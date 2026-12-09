@@ -201,7 +201,7 @@ for (const width of [1280, 390]) {
     await page.evaluate(() => window.KPTURouter.go('basket'));
     await chooseBasketKind(page, 'note');
     await expect(page.locator('[data-note-folder-more]')).toHaveCount(0);
-    await press(page.locator('[data-note-list] [data-quick-big]'));
+    await press(page.locator('[data-note-list] [data-note-new]'));
     await expect(edWin(page)).toBeVisible();
     // 제목 줄에는 [서식 ▾]가 없고, 위 도구 줄 [서식 불러오기](폰은 [넣기 ▾] 안, 넓은 화면은 [⋯] 안 — NOTE-노트편집기PC ③).
     await expect(page.locator('#edWindow [data-edw-form]')).toHaveCount(0);
@@ -226,7 +226,7 @@ for (const width of [1280, 390]) {
     const s = await setup(page);
     await page.evaluate(() => window.KPTURouter.go('basket'));
     await chooseBasketKind(page, 'note');
-    await press(page.locator('[data-note-list] [data-quick-big]'));
+    await press(page.locator('[data-note-list] [data-note-new]'));
     await expect(edWin(page)).toBeVisible();
     await edCmd(edWin(page), 'form', {tap: touch});
     const ask = page.locator('.kptu-ask');
@@ -242,7 +242,7 @@ for (const width of [344, 390, 717, 1280]) {
     await setup(page);
     await page.evaluate(() => window.KPTURouter.go('basket'));
     await chooseBasketKind(page, 'note');
-    await page.locator('[data-note-list] [data-quick-big]').click();
+    await page.locator('[data-note-list] [data-note-new]').click();
     const row = page.locator('#edWindow .edw-title-row');
     await expect(row).toBeVisible();
     await expect(page.locator('#edWindow [data-edw-form]')).toHaveCount(0);

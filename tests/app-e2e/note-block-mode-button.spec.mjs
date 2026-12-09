@@ -138,7 +138,7 @@ for (const width of [1280, 390]) test.describe(`폭 ${width}`, () => {
     test.setTimeout(60000);
     const {posts, errors} = await setup(page, width);
     const prefs = await installViewPrefsServer(page);
-    const bigBtn = page.locator('[data-note-list] [data-quick-big]');
+    const bigBtn = page.locator('[data-note-list] [data-note-new]');
     if (touch) await bigBtn.tap(); else await bigBtn.click();
     const win = page.locator('#edWindow');
     await expect(win.locator('.ProseMirror')).toBeVisible();

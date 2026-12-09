@@ -29,11 +29,10 @@ for (const width of [412, 1440]) test(`paste and drop fill the attach list in ev
   await openHome(page, {beforeLoad: () => page.route('**/rest/v1/app_task_attachments**', r => r.fulfill({json: []}))});
   await page.route(SB + '/rest/v1/app_notes**', r => r.request().method() === 'GET' ? r.fulfill({json: []}) : r.fallback());
 
-  // QUICK-입력정리(2026-11-28): 홈·잊지 말기 손 입력칸은 지웠다 — 같은 고르기 부품의 노트 입력칸으로 본다.
-  await page.evaluate(() => window.KPTURouter.go('basket'));
-  await chooseBasketKind(page, 'note');
-  const home = page.locator('#basketView [data-note-list] [data-home-quick]');
-  await expect(home).toBeVisible();
+  // QUICK-입력정리(2026-11-28)·NQ1(2026-12-09): 홈·잊지 말기 손 입력칸과 노트 목록 입력 줄은 지웠다 — 같은 고르기 부품의 [할 일] 화면 입력칸으로 본다.
+  await page.evaluate(() => window.KPTURouter.go('tasks'));
+  const home = page.locator('#tasksView .home-quick[data-home-quick]');
+  await expect(home.locator('[data-quick-file-picker] .basket-clip')).toBeVisible({timeout: 20000});
   const input = home.locator('[data-quick-input]');
   const rows = home.locator('[data-basket-file]');
   // 1. a picture alone: goes in the list, no letters, named by the minute.
@@ -67,13 +66,6 @@ for (const width of [412, 1440]) test(`paste and drop fill the attach list in ev
   await expect(rows).toHaveCount(21);
   await expect(home.locator('[data-quick-status]')).not.toContainText('20개');
 
-  while (await rows.count()) await rows.first().locator('[data-basket-remove]').click();
-  // 10. the [할 일] screen's own input.
-  await page.evaluate(() => window.KPTURouter.go('tasks'));
-  const tasks = page.locator('#tasksView .home-quick[data-home-quick]');
-  await expect(tasks.locator('[data-quick-file-picker] .basket-clip')).toBeVisible({timeout: 20000});
-  await pasteInto(tasks.locator('[data-quick-input]'), {files: [shot]});
-  await expect(tasks.locator('[data-basket-file]')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 

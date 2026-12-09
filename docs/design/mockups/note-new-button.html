@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>노트 새 노트 단추 시안</title>
+<style>
+:root{--bg:#f4f1ea;--card:#fffdf8;--ink:#2b2a27;--sub:#6b665c;--line:#ddd6c8;--pick:#c2410c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1f1e1c;--card:#2a2926;--ink:#ece8df;--sub:#b3ada1;--line:#46433d}}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 system-ui,"Noto Sans KR",sans-serif}
+main{max-width:1180px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:4px 0 8px}h2{font-size:15px;margin:22px 0 6px}
+p,li{color:var(--ink)}.sub{color:var(--sub);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:10px 0}
+.rec{border-color:var(--pick)}
+.row{display:grid;grid-template-columns:2.2fr 1.6fr 0.9fr;gap:10px;align-items:start}
+.row figure{margin:0}.row img{width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:#fff}
+figcaption{font-size:12px;color:var(--sub);margin-top:2px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+@media (max-width:760px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>노트: 빠른 입력 줄 없애고 '새 노트' 단추 하나 (NQ1, 요청 #3950)</h1>
+<p class="sub">그림은 지금 앱 화면에 가짜 자료를 넣고 단추 자리만 바꿔 찍은 것이다. 주황 점선은 새 단추 자리 표시(실제 화면에는 없음). 폭: PC 1280 · 폴드 펼침 884 · 폰 412.</p>
+
+<div class="card">
+<b>세 안 공통</b>
+<ul>
+<li>노트 화면 위(PC)·아래(폰)의 빠른 입력 줄(클립 · '노트 추가' 칸 · ⤢ · [폴더] · [추가])을 화면에서 지운다(숨김이 아니라 부르는 곳째 삭제). 저장된 노트·서버는 그대로.</li>
+<li>새 단추를 누르면 지금 ⤢ 크게와 같은 큰 쓰기 창이 처음부터 열린다(폰은 화면 전체, PC는 목록 자리 전체).</li>
+<li>새 노트는 <b>지금 보고 있는 폴더</b>에 만들어진다(창 맨 위 [폴더 ▾]에 그 폴더 이름이 미리 들어감, 바꿀 수도 있음). 폴더 밖·최근·목록 보기면 '폴더 없음'.</li>
+<li>보드 빈 곳 우클릭 [새 노트 쓰기], 폴더 ⋯ [새 노트], PC 파일 끌어 놓기도 같은 창을 연다(지금은 입력 줄로 가던 것).</li>
+</ul>
+</div>
+
+<h2>지금</h2>
+<div class="row">
+<figure><img src="note-new-button/now-1280.png" alt="지금 PC"><figcaption>PC: 위에 빠른 입력 줄</figcaption></figure>
+<figure><img src="note-new-button/now-884.png" alt="지금 폴드"><figcaption>폴드 펼침</figcaption></figure>
+<figure><img src="note-new-button/now-412.png" alt="지금 폰"><figcaption>폰: 탭 줄 위 빠른 입력 줄</figcaption></figure>
+</div>
+
+<div class="card rec">
+<h2 style="margin-top:0">A. [+] — 보기 탭 줄 오른쪽 끝 (추천)</h2>
+<p>PC·폴드: 탭 줄 [폴더|목록|…|달력]과 같은 줄 오른쪽 끝 작은 <b>[+ 새 노트]</b>. 폰: 아래 탭 줄 오른쪽 끝 네모 작은 <b>+</b>(보이는 32px, 누르는 범위 44px).</p>
+<div class="row">
+<figure><img src="note-new-button/a-1280.png" alt="A PC"><figcaption>A · PC 1280</figcaption></figure>
+<figure><img src="note-new-button/a-884.png" alt="A 폴드"><figcaption>A · 폴드 884</figcaption></figure>
+<figure><img src="note-new-button/a-412.png" alt="A 폰"><figcaption>A · 폰 412</figcaption></figure>
+</div>
+</div>
+
+<div class="card">
+<h2 style="margin-top:0">B. 연필 — 보기 탭 줄 오른쪽 끝</h2>
+<p>자리는 A와 같고 모양만 연필 아이콘(모든 폭).</p>
+<div class="row">
+<figure><img src="note-new-button/b-1280.png" alt="B PC"><figcaption>B · PC 1280</figcaption></figure>
+<figure><img src="note-new-button/b-884.png" alt="B 폴드"><figcaption>B · 폴드 884</figcaption></figure>
+<figure><img src="note-new-button/b-412.png" alt="B 폰"><figcaption>B · 폰 412</figcaption></figure>
+</div>
+</div>
+
+<div class="card">
+<h2 style="margin-top:0">C. 맨 위 머리 줄 오른쪽</h2>
+<p>폰: 맨 위 '노트' 줄의 찾기 🔍 옆 <b>+</b>. PC·폴드: 맨 위 줄 [+ 추가] 왼쪽 <b>[+ 새 노트]</b>.</p>
+<div class="row">
+<figure><img src="note-new-button/c-1280.png" alt="C PC"><figcaption>C · PC 1280</figcaption></figure>
+<figure><img src="note-new-button/c-884.png" alt="C 폴드"><figcaption>C · 폴드 884</figcaption></figure>
+<figure><img src="note-new-button/c-412.png" alt="C 폰"><figcaption>C · 폰 412</figcaption></figure>
+</div>
+</div>
+
+<h2>비교와 추천</h2>
+<table>
+<tr><th></th><th>좋은 점</th><th>아쉬운 점</th></tr>
+<tr><td><b>A [+]</b></td><td>앱의 기존 규칙과 같다: 달력·하루 기록의 [+]도 폰에서 아래 전환 줄 오른쪽 끝, PC는 작은 [+ ○○](결정 UI-동그란더하기삭제·S48-6). 엄지가 닿는 자리. 사용자 제안 그대로.</td><td>폰 탭 일곱 칸이 오른쪽으로 조금 좁아진다(가장 좁은 344px 폴드 접은 화면에서도 한 줄에 들어감을 시험으로 지킴).</td></tr>
+<tr><td><b>B 연필</b></td><td>'쓰기'라는 뜻이 바로 보인다.</td><td>하단바 [노트] 칸 아이콘도 연필이라 바로 위아래에 같은 그림이 둘 — '노트 화면 가기'와 헷갈린다. 앱의 다른 화면 [+]와 모양이 달라진다.</td></tr>
+<tr><td><b>C 머리 줄</b></td><td>목록 위에 있어 처음 보는 사람도 찾기 쉽다.</td><td>PC는 바로 옆 [+ 추가 ▾ → 노트]와 겹친다(중복). 폰은 엄지에서 멀다.</td></tr>
+</table>
+<p><b>추천: A.</b> 앱 안 다른 화면의 '새로 만들기'와 같은 자리·같은 모양이라 따로 익힐 것이 없고, 줄을 새로 만들지 않아 화면이 그만큼 넓어진다(빠른 입력 줄 한 줄이 통째로 빠짐).</p>
+<p class="sub">함께 만든 초안 PR은 A로 구현했다. B·C로 고르면 단추 모양·자리만 바꾸면 된다(여는 창·폴더 규칙은 같음).</p>
+
+<h2>초안 PR에서 실제로 그린 화면(A안)</h2>
+<p class="sub">PC·폴드 펼침은 공용 작은 버튼 [+ 새 노트], 폰은 일정·하루 기록 [+]와 같은 네모 작은 +. 가장 좁은 폴드 접은 화면(344px)은 탭 칸 폭만 조금 줄어 한 줄에 다 들어간다.</p>
+<div class="row" style="grid-template-columns:2.2fr 1.6fr 0.9fr 0.8fr">
+<figure><img src="note-new-button/impl-1280.png" alt="구현 PC"><figcaption>PC 1280</figcaption></figure>
+<figure><img src="note-new-button/impl-884.png" alt="구현 폴드"><figcaption>폴드 펼침 884</figcaption></figure>
+<figure><img src="note-new-button/impl-412.png" alt="구현 폰"><figcaption>폰 412</figcaption></figure>
+<figure><img src="note-new-button/impl-344.png" alt="구현 폴드 접음"><figcaption>폴드 접음 344</figcaption></figure>
+</div>
+</main>
+</body>
+</html>

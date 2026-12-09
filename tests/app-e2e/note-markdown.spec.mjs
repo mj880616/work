@@ -235,7 +235,7 @@ for(const width of [390,1280]){
  test(`a new note has no [마크다운] box and saves its saved form; typed "1." and dates stay letters ${width}`,async({page})=>{
   await page.setViewportSize({width,height:900});const f=await fixture(page);
   await chooseBasketKind(page,'note');
-  await page.locator('[data-note-list] [data-quick-big]').click();
+  await page.locator('[data-note-list] [data-note-new]').click();
   const editor=edWin(page);await expect(editor).toBeVisible();
   await editor.locator('[data-edw-title]').fill('합성 새 노트');
   await edWinText(page).click();await page.keyboard.insertText('1.하나');await page.keyboard.press('Shift+Enter');await page.keyboard.insertText('2026. 10. 21. 일정');

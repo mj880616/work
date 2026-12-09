@@ -53,10 +53,6 @@
 .basket-summary-label { margin-left:32px; margin-top:0; }
 #basketView .basket-summary-label textarea { width:100%; box-sizing:border-box; min-height:80px; }
 
-#basketView .home-quick { margin:12px 0; }
-#basketView .home-quick-entry { display:flex; align-items:flex-start; gap:8px; }
-#basketView .home-quick-input-wrap { flex:1; min-width:0; position:relative; }
-#basketView [data-quick-basket-options][hidden],#basketView [data-quick-file-picker][hidden] { display:none; }
 #basketView .basket-title { font-size:15px; font-weight:600; }
 #basketView .basket-preview { font-size:13px; color:var(--kptu-muted); }
 #basketView .basket-text-label { margin:10px 0; gap:5px; }
@@ -66,7 +62,6 @@
 #basketView .basket-approval-footer { bottom:calc(var(--kptu-mobile-tab-height,0px) + env(safe-area-inset-bottom)); margin-bottom:0; padding:8px 0; }
 #basketView .basket-approval-footer .basket-actions { justify-content:flex-end; }
 body.kptu-mobile-keyboard #basketView .basket-approval-footer { position:static; }
-#basketView .home-quick-save { background:var(--kptu-primary); color:var(--kptu-on-primary); border:0; }
 
 [data-basket-ocr] { width:100%; min-width:0; }
 .basket-ocr-text { white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -172,6 +167,11 @@ body.kptu-mobile-keyboard #basketView .basket-approval-footer { position:static;
 .note-list-head { display:flex; align-items:center; gap:6px; min-width:0; }
 /* S70-54: 찾기 칸·⋯가 맨 위 줄로 가고 보기 탭만 남는다. 폰은 보기 탭이 아래 전환 줄(자리 없음)이라 이 줄도 자리를 비운다. */
 .note-list-head:not(:has(> :not(.a11y-only):not([hidden]))) { display:none; }
+/* NQ1(2026-12-09 사용자 결정 요청 3950, 시안 A docs/design/mockups/note-new-button.html): 옛 빠른 입력 줄 대신 보기 탭 줄 오른쪽 끝 작은 [+ 새 노트].
+   PC 틀(761px~)은 공용 ② 작은 버튼(button.secondary, 탭 줄과 같은 --ds-compact-height — 화면 새 항목 추가 PC 작은 [+ ○○]), 폰은 ui-standard.css 네모 작은 + 한 규칙(전환 줄 오른쪽 끝). */
+@media (min-width:761px) {
+  #appView #basketView .note-list-head > .nv-new { flex:none; margin-left:auto; }
+}
 .nx-count { flex:none; font-size:12px; color:var(--kptu-muted); white-space:nowrap; }
 .note-folder-status { margin:0 0 6px; color:var(--kptu-muted); font-size:13px; }
 /* UI-고르기막대(S69-85): 모양은 공용 .kptu-selbar(base-ui.css). 여기서는 위에 붙는 자리만. */
@@ -210,8 +210,6 @@ body.kptu-mobile-keyboard #basketView .basket-approval-footer { position:static;
   html:has(#basketView:not(.hidden) > [data-note-host]:not([hidden]) > [data-note-detail]:not([hidden])) #appView > .mobile-shell-header{ display:none; }
   #appView #basketView > [data-note-host] > [data-note-detail] > .basket-detail-head > .note-head-main{ justify-content:flex-end; }
 }
-/* NOTE-큰창잘림: 폰 한 줄 입력칸의 안내 글은 둘째 줄로 내려가 잘리지 않게 한 줄(폰은 폴더 이름을 옆 [폴더 ▾]가 이미 보이므로 '노트 추가'만, home-quick.js). */
-#basketView .home-quick[data-note-only] [data-quick-input]::placeholder { white-space:nowrap; }
 /* BASKET-본문폭(폰·PC 공통): 업데이트 카드는 제목 줄만 오른쪽 버튼([원문 보기]·[복사]) 자리를 비우고, 그 아래 글·표는 카드 오른쪽 끝까지 쓴다.
  (버튼 자리를 본문 오른쪽 안쪽 여백으로 두지 않고, 글 위쪽 오른쪽에 띄운 빈 상자로 만든다 → 첫 두 줄만 비켜 간다.)
  칸이 많은 표는 한 글자씩 줄바꿈하지 않고 옆으로 밀어 본다(날짜 같은 한 덩어리 글은 안 끊긴다). 노트 읽기 화면도 같은 표 규칙. */
@@ -222,16 +220,6 @@ body.kptu-mobile-keyboard #basketView .basket-approval-footer { position:static;
 #appView #basketView .basket-read-text.md-body table{ -webkit-overflow-scrolling:touch; }
 
 /* NOTE-추가폴더표시 → NOTE-입력줄높이(S71-67): 노트 입력 줄 폴더 단추의 모양·높이는 ui-standard.css 'NOTE-입력줄높이' 한 곳. */
-/* NOTE-입력창한줄(S70-05, 명진 11/25 09:30 "pc에서 노트를 입력하세요 입력창 한줄로 / 어차피 크게 누르면 전체화면인데"):
-   PC 노트 입력칸은 늘 한 줄 높이([추가]와 같은 --kptu-control-height)로 고정한다. 글이 길어도 늘지 않고(칸 안에서 넘김), 길게 쓸 때는 칸 안 [⤢ 크게].
-   여러 줄 붙여넣기는 값에 그대로 담긴다(보이는 높이만 한 줄). 줄 높이 = 칸 안 높이라 넘겨 볼 때도 늘 한 줄만 온전히 보인다(반쪽 줄 없음). 크기 손잡이 없음. [폴더 ▾]·[첨부]·[추가]는 칸과 가운데를 맞춘 한 줄, 감싼 상자 여백도 줄인다.
-   폰(760 이하)은 위 ui-standard.css 한 줄 규칙 그대로(이 묶음은 PC만). Enter 동작은 바꾸지 않는다(enter-save.js). */
-@media(min-width:761px) {
-  #appView #basketView .home-quick[data-note-only] { margin:8px 0; padding:6px 8px; }
-  #appView #basketView .home-quick[data-note-only] .home-quick-entry { align-items:center; }
-  #appView #basketView .home-quick[data-note-only] [data-quick-input] { max-height:var(--ds-quick-row-height); resize:none; overflow-y:auto; scrollbar-width:none; }
-  #appView #basketView .home-quick[data-note-only] [data-quick-input]::-webkit-scrollbar { display:none; }
-}
 /* ED③ 노트: 노트 수정 칸의 본문은 새 편집기(ed-editor.js, 모양은 ed-doc.css). 칸 테두리만 둘러 옛 textarea 자리와 같은 폭·높이로 둔다. */
 #basketView .note-editor .note-body-field { display:block; min-width:0; margin:6px 0 0; border:1px solid var(--kptu-border); border-radius:8px; background:var(--kptu-surface); }
 /* NOTE-본문칸여백(S70-38, 2026-11-25 명진 "노트 본문에 너무 딱 맞아서 답답해 위아래 여백이 필요해"): 읽기 본문 상자와 고치기 글 칸은 같은 최소 높이
