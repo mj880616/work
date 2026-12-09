@@ -64,6 +64,8 @@ async function notes(page) {
   await expect(page.locator('[data-nx-count]')).toHaveText('노트 · 3');
 }
 const line = (page, text) => page.locator('#noteRows [data-memo-line]').filter({ hasText: text });
+// MML1(요청 #3961 '메모를 밑줄처럼'): 줄 모양은 밑줄 목록 줄과 같은 공용 줄 부품(색 막대 + 글 + 아래 '종류 · 날짜 · 제목') — note-memo-lines.spec.mjs가 자세히 본다.
+// 여기는 옛 조건 중 그대로인 것: 줄 단추 상자·바탕 없음·왼쪽 정렬·글 아래 둘째 줄·누르는 범위 44px·칩 줄과 간격.
 // NOTE-밑줄탭 ①(2026-11-30 사용자 '메모 보기는 1번 좋아'): 메모 줄 = 테두리 상자 없이 가는 선, 두 줄 왼쪽 정렬(첫 줄 메모 글, 둘째 줄 꼬리표·제목·날짜),
 // 누르는 범위 44px 이상. chips가 있으면 칩 줄과 첫 줄 사이 간격 ≥ 기준값(--ds-gap-pane). 원인: 노트 화면 넓은 단추 규칙이 줄 단추를 상자·가운데 정렬로 그렸다.
 async function expectMemoLines(page, box, chips = '') {
@@ -77,8 +79,9 @@ async function expectMemoLines(page, box, chips = '') {
       rows: rows.map(r => {
         const o = r.querySelector('.memo-line-open'), cs = getComputedStyle(o), t = r.querySelector('.memo-line-text'), m = r.querySelector('.memo-line-meta');
         const rr = o.getBoundingClientRect(), tr = t.getBoundingClientRect(), mr = m.getBoundingClientRect();
+        const ts = getComputedStyle(t), textInner = tr.left + px(ts.borderLeftWidth) + px(ts.paddingLeft);
         return { border: px(cs.borderTopWidth) + px(cs.borderLeftWidth), bg: cs.backgroundColor, align: cs.textAlign, h: rr.height,
-          textLeft: tr.left - rr.left, metaBelow: mr.top >= tr.bottom - 1, metaLeft: mr.left - rr.left, metaHasSrc: !!m.querySelector('.memo-src') && !!m.querySelector('.memo-title') && !!m.querySelector('time') };
+          textLeft: tr.left - rr.left, metaBelow: mr.top >= tr.bottom - 1, metaLeft: mr.left - rr.left, metaAlign: Math.abs(mr.left - textInner), metaHasSrc: !!m.querySelector('.memo-src') && !!m.querySelector('.memo-title') && !!m.querySelector('time') };
       }),
     };
   }, [box, chips]);
@@ -88,8 +91,10 @@ async function expectMemoLines(page, box, chips = '') {
     expect(r.border, '줄에 테두리 상자 없음').toBe(0);
     expect(r.bg, '줄 바탕 없음').toBe('rgba(0, 0, 0, 0)');
     expect(r.align).toBe('left');
-    expect(r.textLeft, '메모 글은 줄 왼쪽에 붙음').toBeLessThanOrEqual(8);
-    expect(r.metaLeft, '둘째 줄도 왼쪽').toBeLessThanOrEqual(8);
+    expect(r.textLeft, '메모 글(색 막대)은 줄 왼쪽에 붙음').toBeLessThanOrEqual(8);
+    // MML1: 아래 '종류 · 날짜 · 제목' 줄은 밑줄 줄처럼 막대 안쪽 글과 같은 왼쪽 선.
+    expect(r.metaLeft, '둘째 줄도 왼쪽').toBeLessThanOrEqual(16);
+    expect(r.metaAlign, '둘째 줄 = 글과 같은 왼쪽 선').toBeLessThanOrEqual(1);
     expect(r.metaBelow, '두 줄').toBe(true);
     expect(r.metaHasSrc).toBe(true);
     expect(r.h, '누르는 범위 44px').toBeGreaterThanOrEqual(44);
@@ -140,7 +145,7 @@ for (const width of [390, 1280]) {
     // 원문이 지워진 메모: 메모·제목 사본은 남고 '원래 기록이 없어요', 누를 단추 없음.
     for (const text of ['지운 노트에 단 메모', '삭제한 저장 글 메모']) {
       await expect(line(page, text)).toContainText('원래 기록이 없어요');
-      await expect(line(page, text).locator('button')).toHaveCount(0);
+      await expect(line(page, text).locator('[data-memo-open]')).toHaveCount(0); // MML1: ⋯(수정·복사·삭제)는 남는다
     }
     await expect(line(page, '지운 노트에 단 메모').locator('.memo-title')).toContainText('지운 가상 노트');
     // 출처 칩으로 거르기.

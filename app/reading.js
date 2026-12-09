@@ -48,7 +48,8 @@ import {readWidthHtml, paintReadWidth} from './reading-width.js'; // READ-본문
 import {copyText} from './copy-text.js';
 import {isPhoneApp} from './phone-push-model.mjs';
 import {bookmarkletLine, saveAddress} from './save-bookmarklet-model.mjs';
-import {createMemoThread, memoRowHtml} from './memo-thread.js';
+import {createMemoThread} from './memo-thread.js';
+import {memoRowHtml, bindMemoLines} from './memo-lines.js'; // MML1: 노트 [메모]와 같은 메모 줄·⋯ 메뉴
 import {memoRows} from './memo-model.mjs';
 import {memosNow, memoState, loadMemos, onMemos, memoExists} from './memo-store.js';
 import {openMemoSource} from './memo-open.js';
@@ -573,7 +574,7 @@ function memosEl() {
   if (!st.ready) { list.append(emptyEl(st.missing ? '메모는 준비 중이에요.' : '메모를 읽지 못했어요.')); return list; }
   const rows = ranked(myMemos(), m => [readingMemoTitle(m), m.quote, m.body]);
   if (!rows.length) list.append(emptyEl(emptyText('memos', 0)));
-  else list.insertAdjacentHTML('beforeend', `<div class="memo-lines">${rows.map(m => memoRowHtml(m, {titleOf: readingMemoTitle, exists: readingMemoExists})).join('')}</div>`);
+  else list.insertAdjacentHTML('beforeend', `<div class="nh-list memo-lines">${rows.map(m => memoRowHtml(m, {titleOf: readingMemoTitle, exists: readingMemoExists})).join('')}</div>`);
   return list;
 }
 function openMemoLine(id) {
@@ -1030,6 +1031,8 @@ function bind() {
   const v = view();
   if (!v || v.dataset.rdBound) return;
   v.dataset.rdBound = '1';
+  // MML1: [메모] 탭 줄 ⋯·우클릭·꾹 누르기 = 메모 줄 메뉴(원문에서 보기·메모 수정·복사·삭제 — memo-lines.js 한 곳).
+  bindMemoLines(v.querySelector('[data-rd-list]'), {openLine: openMemoLine, exists: readingMemoExists});
   v.addEventListener('click', e => {
     const t = e.target;
     const hm = t.closest?.('[data-rd-marks] [data-nh-more]');
