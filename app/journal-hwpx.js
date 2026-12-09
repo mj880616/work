@@ -83,7 +83,7 @@ import {fileDetails as detailFileRows, snapshotRows as detailSnapRows} from './w
 import {sortPicks, droppedOf, keptOf, withPick, pickKey, reviewDue, withReview} from './weekly-picks.mjs'; // S46-22 제안 [×]·학습
 import {learnFor} from './weekly-picks.js';
 import {word} from './brand/brand.mjs';
-import {readMyName} from './weekly-area-groups.js'; // WEEKLY-요약표사업관리마감: 내 이름 읽기 한 곳
+import {readMyName, createWeekGroupSource} from './weekly-area-groups.js'; // WEEKLY-요약표사업관리마감: 내 이름 읽기 한 곳 · PF2: 바탕 열기 전 서버 칸 묶음
 import {iconNode} from './tree-icons.js'; // WEEKLY-아래칸파일만: 아래 칸 파일 줄 그림(공용 줄 그림)
 import {putUploadLabel} from './upload-label.mjs';
 
@@ -447,6 +447,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
   const net = {start:'', pending:0, savedAt:null, failed:false};
   watchDraftWrites(e => {
     if (!e?.start) return;
+    if (e.state === 'saved') savedGroups.forget(); // 서버 칸(고른 자리·첫 초안)이 바뀌었을 수 있다 — 다음에 물을 때 다시 읽는다(보여 준 묶음은 그대로)
     if (net.start !== e.start) Object.assign(net, {start:e.start, pending:0, savedAt:null, failed:false});
     if (e.state === 'saving') { net.pending++; net.failed = false; }
     else {
@@ -906,18 +907,26 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
   // 아직 모르는 주('unknown' — 알게 되면 onBase 로 다시 그려 여기 다시 옴)는 열지 않는다. 열기가 실패해도 같은 주에 되풀이하지 않는다.
   // 2. 1) 요약표가 첫 그림 전에 물어보는 것: 양식 묶음을 아직 기다려야 하나(읽는 중·여는 중). 양식이 없는 주·열렸거나 못 연 주는 기다리지 않는다.
   // 기다리는 동안 표는 구조를 그리지 않는다 — 묶음 없이 먼저 그리면 한 칸씩 밀린 모양이 먼저 보였다가 묶음이 오면 바뀌었다.
+  // PF2-요약표빠르게: 상자가 그 주 바탕을 열기 전에는 서버에 이미 있는 그 주 첫 초안 칸(weekly-area-groups.js savedOnly)으로 묶음을 먼저 안다 —
+  // 드라이브에서 양식 파일을 받아 한글 파일을 풀 때까지 표가 기다리지 않는다. 칸으로 모르는 주('unknown')만 예전처럼 바탕을 연다.
+  const savedGroups = createWeekGroupSource({rt, savedOnly:true, onChange:() => onFlow()});
+  const savedKnown = week => ['ready', 'none'].includes(savedGroups.status(week));
+  const savedNames = week => { const lay = areaLayout(savedGroups.places(week)); return (getWeek().model?.summary?.names ?? []).filter(n => !outOfReport(lay, n)); };
   function groupsPending(week) {
     if (!week || week !== getWeek().start || (state && state.start === week)) return false;
+    if (savedGroups.pending(week)) return true;
+    if (savedKnown(week)) return false;
     const b = baseKnown.get(week);
     if (b === 'none') return false;
     if (b === 'some') return !openFailed.has(week);
     return !baseFailed.has(week);
   }
   // 양식 묶음을 읽지 못한 주(바탕 읽기·열기 실패) — 요약표가 '묶음 없이 사업영역별로 보여요' 한 줄을 안내한다.
-  const groupsFailed = week => !!week && week === getWeek().start && !(state && state.start === week) && (baseFailed.has(week) || openFailed.has(week));
+  const groupsFailed = week => !!week && week === getWeek().start && !(state && state.start === week) && !savedKnown(week) && (baseFailed.has(week) || openFailed.has(week));
   function areaGroups(week) {
     if (state && state.start === week) return groupsOf(state);
-    if (week && week === getWeek().start && groupsAsked !== week && baseState(week) === 'some') { groupsAsked = week; void ensure().catch(() => {}); }
+    if (week && week === getWeek().start && savedGroups.status(week) === 'ready') return savedGroups.groups(week, savedNames(week));
+    if (week && week === getWeek().start && ['unknown', 'failed'].includes(savedGroups.status(week)) && groupsAsked !== week && baseState(week) === 'some') { groupsAsked = week; void ensure().catch(() => {}); }
     return null;
   }
   function tellGroups() {

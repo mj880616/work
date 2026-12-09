@@ -688,6 +688,7 @@ self.mount=(el,{meetings,week,tree=null,groups=null,groupsPending=null,groupsFai
     // 묶음을 기다리며 이미 읽는 중인 같은 주(묶음이 와서 화면이 다시 부른 것)는 다시 읽지 않는다 — 읽던 그림이 묶음과 함께 한 번에 그린다.
     if(state.parked===from&&state.from===from&&state.seen===meetings()&&(!tree||state.treeSeen===tree())){applyFold(state.from);return}
     if(same||(state.editing&&state.from===from)){applyFold(state.from);if(same&&regroup&&!state.editing&&!state.waiting)renderPaper();return} // 쓰는 칸이 있으면 같은 주에서는 다시 그리지 않는다(쓰던 글 보호)
+    if(state.from!==from)state.view=null; // 다른 주로 넘어감: 앞 주 그림(view)은 이 주 것이 아니다 — 이 주를 다 읽기 전에 묶음 소식이 와도 앞 주 그림을 이 주 이름으로 다시 그리지 않는다(PF2)
     state.from=from;state.to=shiftDays(from,6);
   }
   state.seen=meetings();state.stale=false;state.treeSeen=tree?tree():null;

@@ -34,9 +34,19 @@ export function groupsOfRows(mine, names, {places = null} = {}) {
 
 // 서버에 있는 그 주 첫 초안 칸(readProposed 결과) → 양식의 내 줄 목록. 그 초안이 지금 바탕 파일(docId)에서 만든 것일 때만 —
 // 다른 바탕(다른 파일·개인본·파일 올리기)에서 만든 초안이면 null(부르는 쪽이 바탕을 열어 계산한다).
-// 앱이 더한 빈 줄(세부 과제 칸 없음, 열쇠 '사업영역›')은 양식 줄이 아니므로 뺀다.
 export function savedRows(proposed, docId) {
-  if (!proposed || !docId || proposed.base?.document_id !== String(docId) || !Array.isArray(proposed.cells)) return null;
+  if (!proposed || !docId || proposed.base?.document_id !== String(docId)) return null;
+  return proposedRows(proposed);
+}
+// 지난주에 Web2가 만들어 확정한 파일이 이번 주 바탕일 때: 그 파일의 내 줄은 지난주 초안 칸 열쇠 그대로다(앱이 더한 빈 줄은 어느 쪽이든 묶음에 영향 없음).
+// prev = 지난주 draft(서버 그대로), prevProposed = 그 draft 의 readProposed 결과. 확정 파일 id 가 지금 바탕 파일(docId)과 같을 때만.
+export function confirmedRows(prev, prevProposed, docId) {
+  if (!prev || !docId || String(prev.confirmed?.document_id ?? '') !== String(docId)) return null;
+  return proposedRows(prevProposed);
+}
+// 첫 초안 칸 → 내 줄 목록(표 순서, 같은 열쇠는 한 번). 앱이 더한 빈 줄(세부 과제 칸 없음, 열쇠 '사업영역›')은 양식 줄이 아니므로 뺀다.
+export function proposedRows(proposed) {
+  if (!proposed || !Array.isArray(proposed.cells)) return null;
   const rows = [], seen = new Set();
   for (const c of proposed.cells) {
     if (c?.section !== 'summary' || seen.has(c.key)) continue;

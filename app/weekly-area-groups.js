@@ -9,9 +9,10 @@ import {engineForm} from './weekly-engine-form.js';
 import {readWeekDraft, readCarriedPlaces} from './weekly-draft-store.js';
 import {readExtras} from './weekly-feedback.mjs';
 import {reportDay} from './journal-data.js';
-import {groupsOfRows, savedRows} from './weekly-area-group-rows.mjs';
+import {groupsOfRows, savedRows, confirmedRows} from './weekly-area-group-rows.mjs';
 
 const encode = encodeURIComponent;
+const lastWeek = week => new Date(Date.parse(`${week}T00:00:00Z`) - 7 * 86400000).toISOString().slice(0, 10);
 
 // 내 이름(프로필 표시 이름, 없으면 로그인 정보의 이름). 한글 파일 상자(journal-hwpx.js readContext)도 이 한 곳을 쓴다.
 export async function readMyName(rt = window.KPTURuntime) {
@@ -25,7 +26,8 @@ export async function readMyName(rt = window.KPTURuntime) {
 // PF2-요약표빠르게: 바탕 파일(드라이브 받기 수백 KB + 한글 파일 풀기)을 열기 전에, 서버에 이미 있는 그 주 첫 초안 칸(draft.proposed — 주간 보고
 // 상자가 그 주 바탕을 처음 열 때 저장)을 먼저 본다. 그 칸이 지금 바탕 파일에서 만든 것이면 칸 열쇠(첫 칸›세부 과제)가 곧 양식의 내 줄이라
 // 파일을 열지 않고 같은 계산(weekly-area-group-rows.mjs)으로 묶음을 낸다. 서버 읽기 셋(바탕 찾기·그 주 임시저장·이어 쓰는 자리)은 한꺼번에 시작한다.
-// 칸이 없거나 다른 바탕에서 만든 칸이면 예전처럼 바탕을 연다(그 주 처음 한 번 — 주간 보고 상자가 열면 다음부터는 칸으로).
+// 이번 주 칸이 아직 없으면 지난주 칸: 지난주에 Web2가 만든 확정 파일(draft.confirmed.document_id)이 곧 이번 주 바탕이면 그 파일의 내 줄 = 지난주 칸 열쇠.
+// 둘 다 아니면(손으로 고친 수정본·다른 사람 확정본이 바탕 등) 예전처럼 바탕을 연다(주간 보고 상자가 그 주를 열면 다음부터는 칸으로).
 async function openWeek(rt, week, loadLib, {savedOnly = false} = {}) {
   const day = reportDay(week);
   const formP = savedOnly ? null : engineForm(rt);
@@ -33,11 +35,13 @@ async function openWeek(rt, week, loadLib, {savedOnly = false} = {}) {
   const foundP = findBase(rt, day);
   const savedP = readWeekDraft(week, rt).catch(() => null);
   const carriedP = readCarriedPlaces(week, rt).catch(() => null);
-  const [found, saved, carried] = await Promise.all([foundP, savedP, carriedP]);
+  const prevP = readWeekDraft(lastWeek(week), rt).catch(() => null); // 이번 주 칸이 아직 없을 때(그 주 주간 보고를 아직 안 엶): 지난주 확정 파일 = 이번 주 바탕이면 지난주 칸
+  const [found, saved, carried, prev] = await Promise.all([foundP, savedP, carriedP, prevP]);
   if (!found?.doc) return {status:'none'};
   const extras = readExtras(saved?.row?.draft);
   const places = (extras.places ?? carried)?.map ?? null;
-  const rows = savedRows(extras.proposed, found.doc.id);
+  const prevDraft = prev?.row?.draft ?? null;
+  const rows = savedRows(extras.proposed, found.doc.id) ?? confirmedRows(prevDraft, readExtras(prevDraft).proposed, found.doc.id);
   if (rows) return {status:'ready', rows, places};
   if (savedOnly) return {status:'unknown'};
   const nameP = readMyName(rt);
