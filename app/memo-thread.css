@@ -4,17 +4,20 @@
 .memo-th-head { display:flex; align-items:center; gap:8px; margin:0 0 4px; font-size:12px; color:var(--kptu-muted); }
 .memo-th-wait { margin:0; font-size:12px; color:var(--kptu-muted); }
 .memo-th-list { margin:0 0 6px; padding:0; list-style:none; }
-.memo-th-row { display:flex; align-items:baseline; gap:6px; padding:4px 2px; border-bottom:var(--ds-line-width,1px) solid var(--ds-line); font-size:var(--ds-text-read,14px); border-radius:4px; outline-offset:1px; }
-.memo-th-row time { flex:none; font-size:12px; color:var(--kptu-muted); }
-.memo-th-text { flex:1 1 auto; min-width:0; overflow-wrap:anywhere; }
+/* MTL1(요청 3959, 시안 docs/design/mockups/memo-row-full-width.html C): 메모 글은 칸 폭 전부. 날짜(좁은 터치 화면은 + ⋯)는 글 단락 맨 끝의
+   작은 꼬리(.memo-th-tail)로 오른쪽에 띄워 마지막 줄 끝에 붙고, 그 줄에 자리가 없으면 바로 아래 오른쪽. 옛 오른쪽 세로 칸([수정]·✕)은 없앰 — 줄 메뉴로. */
+.memo-th-row { display:block; padding:4px 2px; border-bottom:var(--ds-line-width,1px) solid var(--ds-line); font-size:var(--ds-text-read,14px); border-radius:4px; outline-offset:1px; }
+.memo-th-text { min-width:0; overflow-wrap:anywhere; }
 .memo-th-text p { margin:0; white-space:pre-wrap; }
+.memo-th-text p::after { content:""; display:block; clear:both; }
+.memo-th-tail { float:right; display:inline-flex; align-items:center; gap:2px; margin-left:8px; white-space:nowrap; }
+.memo-th-tail time { font-size:12px; color:var(--kptu-muted); }
 /* READ-메모링크: 메모 글 속 주소(링크만 글자와 다르게 — 밑줄 + 앱 링크 색). 긴 주소는 칸 안에서 줄을 바꾼다. */
 a.memo-th-link { color:var(--kptu-link,var(--kptu-primary-ink)); text-decoration:underline; text-underline-offset:2px; overflow-wrap:anywhere; word-break:break-all; }
 a.memo-th-link:focus-visible { outline:2px solid var(--kptu-link,var(--kptu-primary-ink)); outline-offset:1px; border-radius:2px; }
 .memo-th-quote, .memo-line-text q { display:block; margin:0 0 2px; font-size:12px; color:var(--kptu-muted); }
 .memo-line-text q { display:inline; }
-/* 줄 단추는 공용 6가지 그대로([수정] 글자 버튼 .row-act, ✕ 아이콘 .icon-btn) — 자리만 정한다. */
-.memo-th-row > .memo-th-btn { flex:none; align-self:center; }
+/* 꼬리 ⋯(좁은 터치 화면만)는 공용 아이콘 버튼(.icon-btn) 그대로 — 자리만 꼬리 안. */
 /* S70-06 MEMO-입력칸작게(명진 11/25 09:33 "메모가 없으면 메모칸은 일반적인 댓글창 수준으로"): 쓰기 칸은 댓글창처럼 한 줄 + 같은 줄 오른쪽 작은 [남기기](공용 ② 작은 버튼).
    글만큼 늘고(auto-grow.js data-autogrow="5", 5줄 뒤 칸 안 스크롤) 남기면 다시 한 줄. 크기 손잡이 없음.
    원인: 노트 화면의 넓은 글 칸 규칙(basket.css #basketView textarea — 높이 240px·안쪽 12px·크기 손잡이)이 이 부품 칸에도 걸렸다(다른 화면 넓은 칸 규칙도 같은 위험).

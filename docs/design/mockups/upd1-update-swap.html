@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>새 판 알림 시안 (UPD1, 확정 A)</title>
+<!-- 확정 A(2026-12-09 사용자 결정, PR 댓글 기록): A안으로 정함. 자리 비울 때 저절로 바꾸기는 모든 이용자에게 켠다. B·C는 고르지 않은 안으로 기록만 남긴다. -->
+<!-- UPD1 시안(가짜 자료). 주소 뒤 ?c=A|B|C&w=pc|phone&s=use|write|menu 로 한 장면만 그린다. 앱 코드가 아니다. -->
+<style>
+:root{--bg:#f3f1ea;--surface:#fffefa;--ink:#2a2a23;--muted:#6e6c60;--faint:#8f8c7f;--border:#e2ddd0;--primary:#5c6a35;--primary-ink:#47532a;--soft:#eef0e1;--warn:#9a6a1c}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.5 "Noto Sans CJK KR","Noto Sans KR",sans-serif}
+.line{display:flex;align-items:center;gap:6px;height:32px;padding:0 8px 0 12px;border-bottom:1px solid var(--border);background:var(--soft);font-size:12px}
+.line svg{width:14px;height:14px;fill:none;stroke:var(--primary-ink);stroke-width:1.8;stroke-linecap:round}
+.line .act{color:var(--primary-ink);font-weight:700;text-decoration:underline;text-underline-offset:2px;padding:0 6px}
+.line .x{margin-left:auto;color:var(--muted);padding:0 6px}
+.shell{display:flex;min-height:calc(100vh - var(--top,0px))}
+.nav{width:188px;flex:0 0 auto;margin:12px 0 12px 12px;padding:10px 8px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.nav b{display:block;padding:4px 8px 10px;font-size:13px}
+.nav a{display:flex;align-items:center;height:30px;padding:0 8px;border-radius:6px;color:var(--ink);text-decoration:none}
+.nav a.on{background:var(--soft);color:var(--primary-ink);font-weight:700}
+.nav .acct{position:relative;margin-top:16px;border-top:1px solid var(--border);padding-top:8px}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--primary);margin-left:6px}
+main{flex:1;min-width:0;padding:12px 16px}
+.top{display:flex;align-items:center;gap:8px;height:32px;margin-bottom:8px}
+.top h1{margin:0;font-size:15px}
+.top .sp{flex:1}
+.top .search{width:240px;height:28px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--faint);padding:4px 8px;font-size:12px}
+.list{border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.row{display:flex;gap:10px;align-items:baseline;padding:7px 12px;border-bottom:1px solid var(--border)}
+.row:last-child{border-bottom:0}
+.row time{flex:0 0 auto;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.editor{margin-top:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:10px 12px}
+.editor .t{font-weight:700;margin-bottom:4px}
+.editor p{margin:0 0 4px}
+.caret{display:inline-block;width:1px;height:14px;background:var(--ink);vertical-align:-2px}
+.menu{position:absolute;left:8px;right:8px;bottom:38px;border:1px solid var(--border);border-radius:8px;background:var(--surface);box-shadow:0 4px 14px rgba(0,0,0,.08);padding:4px 0;font-size:12px}
+.menu div{padding:6px 10px}
+.menu .new{color:var(--primary-ink);font-weight:700}
+/* 폰 */
+body.phone .nav{display:none}
+body.phone main{padding:8px 10px 64px}
+body.phone .top .search{display:none}
+.phead{display:none}
+body.phone .phead{display:flex;align-items:center;height:44px;padding:0 12px;border-bottom:1px solid var(--border);background:var(--surface);font-weight:700}
+.tabs{display:none}
+body.phone .tabs{display:flex;position:fixed;left:0;right:0;bottom:0;height:56px;border-top:1px solid var(--border);background:var(--surface)}
+.tabs div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:var(--muted);position:relative}
+.tabs div.on{color:var(--primary-ink);font-weight:700}
+.tabs i{display:block;width:18px;height:18px;border:1.6px solid currentColor;border-radius:4px;margin-bottom:2px}
+.tabs .dot{position:absolute;top:8px;left:calc(50% + 8px);margin:0}
+body.phone .menu{position:fixed;left:auto;right:8px;bottom:62px;width:220px}
+</style>
+</head>
+<body>
+<script>
+const q=new URLSearchParams(location.search),c=q.get('c')||'A',w=q.get('w')||'pc',s=q.get('s')||'use';
+if(w==='phone')document.body.classList.add('phone');
+const icon='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3.2h-3.2"/></svg>';
+let line='';
+if(c==='A')line=`<div class="line">${icon}<span>새 버전이 있어요</span><span class="act">최신화</span><span class="x">✕</span></div>`;
+if(c==='C'&&s==='write')line=`<div class="line">${icon}<span>새 버전이 있어요 · 저장하면 바로 바뀌어요</span><span class="x">✕</span></div>`;
+const rows=[['12/08','가상지부 정례 모임 준비 메모'],['12/07','A노조 교육 자료 고친 점 정리'],['12/06','다음 주 일정 맞추기'],['12/05','사진 묶음 이름 붙이기'],['12/04','작은 회의 기록']].map(([d,t])=>`<div class="row"><time>${d}</time><span>${t}</span></div>`).join('');
+const writing=s==='write'?`<div class="editor"><div class="t">새 노트</div><p>오늘 이야기 나눈 것</p><p>- 다음 모임은 목요일 오후<span class="caret"></span></p></div>`:'';
+const dotB=c==='B'?'<span class="dot"></span>':'';
+const menu=c==='B'&&s==='menu'?'<div class="menu"><div>내 프로필</div><div>앱 정보</div><div class="new">새 버전으로 최신화</div><div>로그아웃</div></div>':'';
+document.body.insertAdjacentHTML('beforeend',`${line}
+<div class="phead">노트</div>
+<div class="shell">
+  <nav class="nav"><b>WORK ON+</b><a>홈</a><a class="on">노트</a><a>일정</a><a>할 일</a><a>자료실</a><div class="acct"><a>계정${dotB}</a>${w==='pc'?menu:''}</div></nav>
+  <main><div class="top"><h1>노트</h1><span class="sp"></span><span class="search">찾기</span></div><div class="list">${rows}</div>${writing}</main>
+</div>
+<div class="tabs"><div><i></i>홈</div><div class="on"><i></i>노트</div><div><i></i>일정</div><div><i></i>할 일</div><div><i></i>메뉴${dotB}</div></div>
+${w==='phone'?menu:''}`);
+</script>
+</body>
+</html>

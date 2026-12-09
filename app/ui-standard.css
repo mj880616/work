@@ -863,7 +863,7 @@
 #appView #basketView .note-files .file-line{ gap:6px; }
 #appView #basketView :is(.note-files,.note-photo-cap) button.note-file-more{ position:relative; width:var(--ds-compact-height); height:var(--ds-compact-height); min-width:0; min-height:0; }
 #appView #basketView :is(.note-files,.note-photo-cap) button.note-file-more::after{ content:""; position:absolute; left:-6px; right:-6px; top:calc(50% - var(--kptu-touch-target,44px) / 2); height:var(--kptu-touch-target,44px); }
-/* NOTE-사진만보기(docs/design/approved/note-photo-only.md): 사진만 있는 노트는 머리 정보 줄 아래 사진을 폭에 맞춰 바로(note-photos.js).
+/* NOTE-사진만보기(docs/design/approved/note-photo-only.md): 사진만 있는 노트는 본문 자리(정보 줄 위, NTM1)에 사진을 폭에 맞춰 바로(note-photos.js).
    칸은 폭 100%·4:3(화면 높이 70%까지) 고정, 사진은 그 안에 맞춰 그린다 — 받는 동안과 받은 뒤 칸 크기가 같다(자리 바뀜 없음).
    아래 작은 흐린 한 줄 '이름 · 크기 ⋯'(⋯ = 첨부 ⋯와 같은 메뉴). */
 #appView #basketView .note-photos{ display:grid; gap:var(--kptu-space-3,12px); margin:0 0 12px; }
