@@ -12,6 +12,7 @@
 // 라우터가 칸을 보이는 바로 그 일 안(kptu:view-changed)에서 줄을 맞추므로 칸이 보일 때 줄은 이미 최종 모양이다(늦게 생기거나 항목 수가 바뀌지 않음).
 // 서버 기능 목록은 loader-v2.js가 첫 그리기 전에 받아 둔 답(고친 이름 약속과 같은 답)을 쓴다. 없으면 null = 빼지 않음(org-biz-tabs.js와 같은 규칙).
 import {ITEMS, subsOf} from './menu-model.mjs';
+import {OPS_CLASS, isOpsEntry} from './ops-mark.mjs';
 import {bindTabSwipe} from './tab-swipe.js';
 
 const boot = globalThis.__KPTU_CUSTOM_WORDS__;
@@ -37,7 +38,7 @@ const stepIn = (view, dir) => { const tabs = groupOf(view)?.tabs || [], at = tab
 /** 줄 안쪽 단추들(시험이 같은 글자를 본다). short = 짧은 이름(있는 탭만, 읽기 이름은 긴 이름). */
 export const tabsHtml = (group, current, short = false) => group.tabs.map(tab => {
   const text = short && tab.short ? tab.short : tab.label;
-  return `<button type="button" class="ds-seg-btn" data-view="${esc(tab.view)}" aria-pressed="${tab.view === current}"${text !== tab.label ? ` aria-label="${esc(tab.label)}"` : ''}>${esc(text)}</button>`;
+  return `<button type="button" class="ds-seg-btn${isOpsEntry(tab) ? ` ${OPS_CLASS}` : ''}" data-view="${esc(tab.view)}" aria-pressed="${tab.view === current}"${text !== tab.label ? ` aria-label="${esc(tab.label)}"` : ''}>${esc(text)}</button>`;
 }).join('');
 // 화면 머리 줄(자리)에 같이 서야 하는 단추가 모두 탭 줄과 같은 줄에 있고 줄 오른쪽 끝 안에 있는가. 보이지 않는 단추는 따지지 않는다.
 // (줄의 scrollWidth는 단추마다 붙은 44px 누르는 범위(::after)까지 세어 쓰지 않는다 — 보이는 단추 자리로만 본다.)

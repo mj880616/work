@@ -31,13 +31,15 @@ const slReady=import('./settings-list.mjs').then(m=>(sl=m));
 // 계정 메뉴(폰 [메뉴] 창·PC 계정 메뉴)에는 없고 여기에만 있다. 줄 목록은 메뉴 모델 한 곳(menu-model.mjs PROFILE_VIEWS)이 정하고,
 // 서버 허용 표(app_my_features)에 그 키가 있는 사람에게만 줄이 있다(숨김이 아니라 목록에서 빼기 — 화면·데이터는 서버가 같은 표로 거절).
 // feeds=null: 아직 기능 목록을 못 받음. 그동안 첫 화면을 그리지 않는다(받은 뒤 한 번에 — 묶음이 나중에 끼어들지 않게). 못 읽으면 빈 목록으로 그린다.
-let feeds=null;
+let feeds=null,ops=null;
 async function loadFeeds(){
   try{
-    const [model,mine]=await Promise.all([import('./menu-model.mjs'),import('./my-features.js')]);
-    feeds=model.profileViews(await mine.myFeaturesOrNull(rt));
+    const [model,mine,mark]=await Promise.all([import('./menu-model.mjs'),import('./my-features.js'),import('./ops-mark.mjs')]);
+    ops=mark;feeds=model.profileViews(await mine.myFeaturesOrNull(rt));
   }catch{feeds=[]}
 }
+// 운영자 전용 항목 배경색(2026-12-09): 운영자 기능 키로만 켜지는 줄(통화·텔레그램 소식·블로그)에 공용 표시(ops-mark.mjs)를 붙인다.
+const feedAttrs=v=>({'data-ps-goto':v.view,...(ops?.isOpsEntry(v)?{class:ops.OPS_CLASS}:{})});
 const pageHtml=key=>`<div class="sl-page ps-page" data-ps-page="${key}" hidden aria-label="${titleOf(key)}"><div class="sl-page-head"><button type="button" class="icon-btn sl-back" data-ps-back aria-label="뒤로">‹</button><h2 class="sl-page-title">${titleOf(key)}</h2></div>${pageBody(key)}</div>`;
 const pageBody=key=>PAGE_BODY[key]||'';
 const PAGE_BODY={
@@ -65,8 +67,8 @@ function renderRoot(){
     +sl.groupHtml([nav('home',text('home')),nav('push',text('push'))],{title:'앱'})
     +sl.groupHtml([nav('backup',text('backup')),show('drive')&&nav('drive',text('drive')),show('mcp')&&nav('mcp',text('mcp'))],{title:'자료'})
     +sl.groupHtml([show('weekly')&&nav('weekly',text('weekly'))],{title:'업무'})
-    +sl.groupHtml(feeds.filter(v=>v.view!=='blog').map(v=>sl.navRow({label:v.label,attrs:{'data-ps-goto':v.view}})),{title:'소식'})
-    +sl.groupHtml(feeds.filter(v=>v.view==='blog').map(v=>sl.navRow({label:v.label,attrs:{'data-ps-goto':v.view}})),{title:'블로그'})
+    +sl.groupHtml(feeds.filter(v=>v.view!=='blog').map(v=>sl.navRow({label:v.label,attrs:feedAttrs(v)})),{title:'소식'})
+    +sl.groupHtml(feeds.filter(v=>v.view==='blog').map(v=>sl.navRow({label:v.label,attrs:feedAttrs(v)})),{title:'블로그'})
     +sl.groupHtml([nav('account',''),show('status')&&nav('status','')]);
 }
 function setSummary(key,next){summaries[key]={show:next?.show!==false,text:String(next?.text||''),known:true};renderRoot();if(page===key&&summaries[key].show===false&&HIDEABLE.includes(key))leavePage()}
