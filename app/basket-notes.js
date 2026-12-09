@@ -54,6 +54,7 @@ import { ghostText, ghostCountText } from './drag-ghost.js';
 import { bindSelectZone } from './text-select-bar.js';
 import { paintMarks, bindMarks, sourceMarks, loadHighlights, onHighlights, revealMark, highlightById, markActions } from './text-highlights.js';
 import { deleteNoteOriginal } from './basket-record-delete.js';
+import { otherDeleteText } from './project-trash-model.mjs'; // NT3: 하위 노트가 있을 때 묻는 글
 import { mountManualLink } from './basket-manual-link.js';
 import { renderMarkdownInto, showPlainText, preloadMarkdown } from './markdown-view.js';
 import { addVideoBoxes } from './video-embed.mjs';
@@ -2658,7 +2659,10 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const current = () => run === epoch && owner === scope() && window.KPTURouter.current === 'basket' && (fromList ? selected?.id !== id : selected?.id === id);
     let result;
     // NOTE-파일붙이기 (2026-10-22 사용자 결정): deleting a note removes it and its links; its files stay in Drive.
-    try { result = await deleteNoteOriginal(id, {rt, isCurrent:current, trash:true, confirmed}); }
+    // NT3: 하위 노트가 있으면 묻는 글에 '하위 노트 N개도 함께'(서버가 함께 휴지통에 넣는다). 글 모양은 휴지통 공용 글(otherDeleteText) 그대로.
+    const subnotes = subtreeIds(notes, id).length - 1;
+    const confirmWords = subnotes > 0 ? info => otherDeleteText('note', '', {noteKind:info.noteKind, attachments:info.attachments, links:info.places + info.otherLinks, subnotes}) : null;
+    try { result = await deleteNoteOriginal(id, {rt, isCurrent:current, trash:true, confirmed, confirmWords}); }
     catch { result = {status:'unknown', message:'결과를 확인하지 못했어요. [노트 최신화]로 실제 상태를 확인해 주세요.'}; }
     finally { busy = false; }
     if (!current() || result.status === 'stale') return;

@@ -64,3 +64,10 @@ test('NT3: 노트를 휴지통에 보내면 목록에서 하위 노트까지 함
   assert.equal((notes.match(/dropTrashed\(id\);/g) || []).length, 3, '한 개 지우기·여러 개 지우기·일기로 보내기');
   assert.doesNotMatch(notes, /notes = notes\.filter\(n => n\.id !== id\); links = links\.filter\(l => l\.note_id !== id\)/);
 });
+test('NT3: 하위 노트가 있는 노트를 지울 때 묻는 글에 하위 노트 수(휴지통 공용 글 한 곳)', async () => {
+  const {otherDeleteText} = await import('../app/project-trash-model.mjs');
+  assert.match(otherDeleteText('note', '', {noteKind: 'note', subnotes: 2}).confirm, /\n하위 노트 2개도 함께 들어가고, 되돌리면 함께 돌아옵니다\./);
+  assert.doesNotMatch(otherDeleteText('note', '', {noteKind: 'note'}).confirm, /하위 노트/);
+  assert.match(notes, /const subnotes = subtreeIds\(notes, id\)\.length - 1;/);
+  assert.match(notes, /deleteNoteOriginal\(id, \{rt, isCurrent:current, trash:true, confirmed, confirmWords\}\)/);
+});
