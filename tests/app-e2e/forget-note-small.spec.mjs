@@ -4,6 +4,7 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {pressRowAct} from './helpers/nbx-act.mjs';
+import {fingerIfPhone} from './helpers/finger.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const cid=n=>`c0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const famId='f0000000-0000-4000-8000-000000000001';
@@ -24,6 +25,7 @@ const eqv=v=>v?.replace(/^eq\./,'');
 
 async function fixture(page,{width=390}={}){
   await page.setViewportSize({width,height:860});
+  await fingerIfPhone(page, width); // 폰 폭 시험은 손가락 기기(helpers/finger.mjs)
   const rows=NOTES(),folders=FOLDERS(),cands=[cand()],fams=family(),f={rows,candPatches:[],famPatches:[],notePosts:[],notePatches:[],remindPatches:[],noteLists:[]};
   await openHome(page,{beforeLoad:async()=>{
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/rpc/app_my_features',r=>r.fulfill({json:['telegram','family']}));

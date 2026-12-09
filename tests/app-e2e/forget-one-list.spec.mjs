@@ -8,7 +8,9 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {pressRowAct} from './helpers/nbx-act.mjs';
-import {openRowMenuOn} from './helpers/finger.mjs'; // PCM2: 넓은 화면은 줄 ⋯ 없음 — 우클릭·꾹 누르기
+import {openRowMenuOn,fingerIfPhone} from './helpers/finger.mjs'; // PCM2: 넓은 화면은 줄 ⋯ 없음 — 우클릭·꾹 누르기
+// PCM2: 넓은 화면(761px~)은 업무 제안·가족·소식 줄 ⋯ 없음(우클릭·꾹 누르기) — 업데이트 줄(u:)은 제 ⋯ 그대로.
+const rowActs4=(width,row='')=>String(row).startsWith('u:')||width<=760?['이미 함','참고함','무시','⋯']:['이미 함','참고함','무시'];
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const cid=n=>`c0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const fid=n=>`a0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
@@ -24,6 +26,7 @@ const nid=n=>`b0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const newsRow=(n,over={})=>({id:nid(n),day:'2026-10-06',source:'telegram',feed_item_id:fid(n),org_name:null,line:`가상 소식 ${n}`,status:'suggested',final_line:null,picked_at:`2026-10-06T0${n}:10:00Z`,decided_at:null,...over});
 async function fixture(page,{failReopen=false,width=390,features=['telegram','family'],lockFeatures=null,news=[],cands=[cand(1),cand(3,{source_kind:'basket',summary:'지어낸 챙길 것'}),cand(5,{status:'tasked',decided_at:'2026-10-06T06:00:00Z'})]}={}){
   await page.setViewportSize({width,height:900});
+  await fingerIfPhone(page,width); // 폰 폭 시험은 손가락 기기(helpers/finger.mjs)
   const lockChecks=[],patches=[],feedback=[],famPatches=[],notePatches=[],rows=notes(),newsPatches=[],orgPosts=[],asked=[],fixes=[],orgDeletes=[],bizPosts=[],bizDeletes=[];
   await openHome(page,{beforeLoad:async()=>{
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/rpc/app_my_features',r=>r.fulfill({json:features}));
@@ -111,8 +114,8 @@ for(const width of [390,884,1280])test(`${width}px: 업무·가족 두 묶음(�
   await expect(line(page,`c:${cid(3)}`).locator('.nbx-meta')).toHaveText('AI 제안잊지 말기에서 · 10/6›');
   // FORGET-줄단추정리: 줄마다 같은 버튼 [이미 함][참고함][무시] + ⋯ 하나, 모든 폭에서 늘 보인다. [할 일로]·노트 갈래·[일정으로]는 ⋯ 안(아래 시험).
   for(const r of [`c:${cid(1)}`,`f:${famId}`,`c:${cid(3)}`,`u:${uid(1)}`]){
-    await expect(line(page,r).locator('.nbx-acts > button')).toHaveText(['이미 함','참고함','무시','⋯']);
-    await expect(line(page,r).locator('.nbx-acts > button:visible')).toHaveText(['이미 함','참고함','무시','⋯']);
+    await expect(line(page,r).locator('.nbx-acts > button')).toHaveText(rowActs4(width,r));
+    await expect(line(page,r).locator('.nbx-acts > button:visible')).toHaveText(rowActs4(width,r));
   }
   await expect(list(page).locator('[data-nbx-act="org"],[data-nbx-act="area"]')).toHaveCount(0);
   // 버튼 줄은 줄마다 한 줄(두 줄로 꺾이지 않음)이고 화면 밖으로 나가지 않는다.
@@ -225,7 +228,7 @@ for(const width of [390,884,1280])test(`소식 줄: '소식 · 텔레그램/통�
   await expect(line(page,`n:${nid(2)}`).locator('.nbx-src')).toHaveText('소식 · 텔레그램');
   await expect(line(page,`n:${nid(4)}`).locator('.nbx-src')).toHaveText('소식 · 통화');
   await expect(line(page,`n:${nid(2)}`).locator('.nbx-body')).toHaveText('가상 지부 · 가상 소식 2');
-  for(const n of [2,4])await expect(line(page,`n:${nid(n)}`).locator('.nbx-acts > button')).toHaveText(['이미 함','참고함','무시','⋯']);
+  for(const n of [2,4])await expect(line(page,`n:${nid(n)}`).locator('.nbx-acts > button')).toHaveText(rowActs4(width));
   await expect(list(page).locator('[data-forget-news-more]')).toHaveCount(0);
   for(const r of await list(page).locator('[data-forget-src="news"] .nbx-acts').evaluateAll(oneLine)){expect(r.one).toBe(true);expect(r.right).toBeLessThanOrEqual(width);}
   // 처리 전 수: 업데이트 1 + 챙길 것 1 + 텔레그램 요청 1 + 가족 1 + 소식 2 = 6 (메뉴 '홈' 표시와 같은 숫자).
@@ -311,7 +314,7 @@ for(const width of [390,1280])test(`소식 줄 새 기준: 이유 한 줄 + 맞�
   // FORGET-줄단추정리: 고른 [일정으로]는 ⋯ 안이라 메뉴에서 굵게(줄 ⋯에 그 이름 표시).
   await expect(line(page,`n:${nid(4)}`).locator('[data-nbx-hint]')).toHaveCount(0);
   expect(await line(page,`n:${nid(4)}`).evaluate(r=>(r.matches('[data-nbx-menu-hint]')?r:r.querySelector('[data-nbx-menu-hint]'))?.dataset.nbxMenuHint)).toBe('event'); // PCM2: 넓은 화면은 ⋯ 대신 줄에
-  await expect(line(page,`n:${nid(4)}`).locator('.nbx-acts > button')).toHaveText(['이미 함','참고함','무시','⋯']);
+  await expect(line(page,`n:${nid(4)}`).locator('.nbx-acts > button')).toHaveText(rowActs4(width));
   await openRowMenuOn(line(page,`n:${nid(4)}`),'.nbx-more');
   await expect(page.locator('#forgetRowMenu .nbx-hint')).toHaveText('일정으로');
   const w=await page.locator('#forgetRowMenu .nbx-hint').evaluate(b=>Number(getComputedStyle(b).fontWeight));
@@ -348,7 +351,7 @@ test('PC 1280: 줄 버튼은 마우스를 올리지 않아도 보이고, 우클�
   const {patches}=await fixture(page,{width:1280});
   const a=line(page,`c:${cid(3)}`),b=line(page,`c:${cid(1)}`);
   await page.mouse.move(2,2);
-  for(const r of [a,b]){expect(await opacity(r.locator('.nbx-acts'))).toBe(1);await expect(r.locator('.nbx-acts > button:visible')).toHaveText(['이미 함','참고함','무시','⋯']);}
+  for(const r of [a,b]){expect(await opacity(r.locator('.nbx-acts'))).toBe(1);await expect(r.locator('.nbx-acts > button:visible')).toHaveText(rowActs4(1280));}
   if(ROW_SHOTS)await page.screenshot({path:`${ROW_SHOTS}/forget-row-pc-1280.png`});
   await page.screenshot({path:info.outputPath('forget-row-pc-1280.png')});
   // 우클릭(줄 내용 위) = 그 줄 ⋯ 메뉴. 챙길 것 줄은 맨 아래 [내 일 아님].
@@ -372,7 +375,7 @@ for(const width of [344,412,884])test(`폰 ${width}(터치): 줄에는 [이미 �
   const ctx=await browser.newContext({hasTouch:true,isMobile:width<761,viewport:{width,height:900}});
   const page=await ctx.newPage();
   const {patches,feedback,famPatches,notePatches}=await fixture(page,{width});
-  for(const r of [`c:${cid(1)}`,`c:${cid(3)}`,`f:${famId}`,`u:${uid(1)}`])await expect(line(page,r).locator('.nbx-acts > button:visible')).toHaveText(['이미 함','참고함','무시','⋯']);
+  for(const r of [`c:${cid(1)}`,`c:${cid(3)}`,`f:${famId}`,`u:${uid(1)}`])await expect(line(page,r).locator('.nbx-acts > button:visible')).toHaveText(rowActs4(width,r));
   // 출처·날짜 글은 줄마다 조금은 남는다(단추가 다 밀어내지 않음 — 0이 아니라 글자 몇 자 + …). 리눅스 CI 글꼴은 로컬보다 넓어 344에서 약 30px.
   for(const w of await list(page).locator('[data-nbx-row] .nbx-row2 > .nbx-meta').evaluateAll(ms=>ms.map(m=>m.getBoundingClientRect().width)))expect(w).toBeGreaterThanOrEqual(24);
   // 줄 버튼은 내용 아래 작은 줄 한 줄(출처 꼬리표와 같은 줄, 아래로 떨어지지 않음).

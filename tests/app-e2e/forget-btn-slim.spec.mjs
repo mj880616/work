@@ -6,7 +6,7 @@
 import {test, expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {pressRowAct} from './helpers/nbx-act.mjs';
-import {openRowMenuOn} from './helpers/finger.mjs'; // PCM2: 넓은 화면은 줄 ⋯ 없음 — 우클릭·꾹 누르기
+import {openRowMenuOn, fingerIfPhone} from './helpers/finger.mjs'; // PCM2: 넓은 화면은 줄 ⋯ 없음 — 우클릭·꾹 누르기
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const cid = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -17,6 +17,7 @@ const cand = (n, over = {}) => ({id: cid(n), kind: 'request', summary: `가짜 �
 // 1번 = AI 제안 줄(챙길 것), 2번 = 텔레그램 줄.
 async function fixture(page, width) {
   await page.setViewportSize({width, height: 900});
+  await fingerIfPhone(page, width); // 폰 폭 시험은 손가락 기기(helpers/finger.mjs)
   const cands = [cand(1, {summary: '가상 지부에 자료 보내기'}), cand(2, {source_kind: 'telegram', summary: '가상 방 요청 확인하기'})];
   const patches = [], feedback = [];
   await openHome(page, {beforeLoad: async () => {
