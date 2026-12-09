@@ -15,7 +15,7 @@ const ROW = { day: '2026-10-06', reads: READS, reads_at: '2026-10-06T10:00:00Z',
 // srv.fail: 다음 쓰기를 거절(403)할지. srv.slow: 쓰기 지연(ms). srv.readHold: 처리 표시 읽기를 붙잡음.
 async function boot(page, width, height) {
   await page.setViewportSize({ width, height });
-  const srv = { errors: [], patches: [], keeps: [], started: [], reads: 0, fail: false, slow: SLOW_MS, news: new Map(READS.map(r => [r.id, { id: r.id, hidden_at: null, starred_at: null }])) };
+  const srv = { errors: [], patches: [], keeps: [], started: [], ratings: [], rateWrites: [], reads: 0, fail: false, slow: SLOW_MS, news: new Map(READS.map(r => [r.id, { id: r.id, hidden_at: null, starred_at: null }])) };
   page.on('pageerror', e => srv.errors.push(e.message));
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const beforeLoad = async () => {
@@ -49,6 +49,18 @@ async function boot(page, width, height) {
       if (req.method() !== 'GET' || !q.has('news_article_id')) return r.fallback();
       const ids = (/^in\.\((.*)\)$/.exec(q.get('news_article_id') || '')?.[1] || '').split(',').filter(Boolean);
       return r.fulfill({ json: ids.map(i => srv.news.get(i)).filter(row => row?.starred_at).map(row => ({ news_article_id: row.id, saved_at: row.starred_at })) });
+    });
+    // 👍·👎 평가 표(지우고 넣기): 쓰기마다 2초 늦게 답한다.
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_read_ratings', async r => {
+      const req = r.request();
+      if (req.method() === 'GET') return r.fulfill({ json: srv.ratings.map(x => ({ news_article_id: x.id, outside_article_id: null, rating: x.rating })) });
+      const q = new URL(req.url()).searchParams;
+      srv.started.push({ kind: 'rate', method: req.method() });
+      await wait(srv.slow);
+      if (srv.fail) return r.fulfill({ status: 403, json: { message: 'denied' } });
+      if (req.method() === 'DELETE') { const id = (q.get('news_article_id') || '').replace(/^eq\./, ''); srv.ratings = srv.ratings.filter(x => x.id !== id); srv.rateWrites.push({ del: id }); return r.fulfill({ status: 204, body: '' }); }
+      const b = req.postDataJSON(); srv.ratings.push({ id: b.news_article_id, rating: b.rating }); srv.rateWrites.push({ put: b.news_article_id, rating: b.rating });
+      return r.fulfill({ status: 201, body: '' });
     });
     await page.route(u => u.origin === SB && u.pathname === '/rest/v1/rpc/app_reading_keep', async r => {
       const body = r.request().postDataJSON(), row = srv.news.get(body.p_article);
@@ -89,6 +101,15 @@ async function swipeOpen(page, locator) {
     });
     await expect(page.locator('[data-row-swipe-key="hide"]')).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15000 });
+}
+// 줄을 조금 밀어 칸을 연다(어떤 칸이 보일지는 부르는 쪽이 기다린다).
+async function swipeOpenAny(page, locator) {
+  await expect(locator).toBeVisible();
+  await locator.evaluate(el => {
+    const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const fire = (type, cx) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: cx, clientY: y }));
+    fire('pointerdown', x); for (let i = 1; i <= 10; i++) fire('pointermove', x - 6 * i); fire('pointerup', x - 60);
+  });
 }
 async function tapKey(page, key) {
   const b = page.locator(`[data-row-swipe-key="${key}"]`);
@@ -226,5 +247,33 @@ test('1280: 누른 뒤 곧바로 다른 화면으로 떠나도 요청은 끝까�
   await expect.poll(() => srv.started.filter(s => s.kind === 'keep' && s.id === uid(2)).map(s => s.on), { timeout: 1000 }).toEqual([true, false]);
   expect(await page.evaluate(() => window.__keep.filter(k => k.path.endsWith('/rpc/app_reading_keep')).every(k => k.keepalive))).toBe(true);
   await expect.poll(() => srv.keeps.length, { timeout: 8000 }).toBe(3);
+  expect(srv.errors).toEqual([]);
+});
+
+test('412: 👍 평가는 누른 즉시 알림·칸이 바뀌고(서버 2초 늦음), 거절하면 값이 돌아온다', async ({ page }) => {
+  test.setTimeout(90000);
+  const srv = await boot(page, 412, 900);
+  await expect(count(page)).toHaveText('3');
+  const like = page.locator('.row-swipe-pair [data-row-swipe-key="like"]');
+  const open = async () => { await expect(async () => { await swipeOpenAny(page, item(page, 1)); await expect(like).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 15000 }); };
+  await open();
+  const t0 = Date.now();
+  await like.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, bubbles: true });
+  await like.dispatchEvent('click');
+  expect(await noticeText(page)).toBe('좋아요 — 다음 추천에 반영해요');
+  expect(Date.now() - t0).toBeLessThan(SLOW_MS); // 서버 답(2초)을 기다리지 않았다
+  expect(srv.rateWrites).toEqual([]);
+  await open();
+  await expect(like).toHaveAttribute('aria-pressed', 'true'); // 다시 열면 이미 눌림(메모리 값이 먼저 바뀜)
+  await expect.poll(() => srv.rateWrites.length, { timeout: 8000 }).toBe(2); // 지우고 넣기
+  expect(srv.rateWrites[1]).toEqual({ put: uid(1), rating: 1 });
+  // 서버 거절: 값이 돌아오고 공용 알림.
+  srv.fail = true;
+  await like.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, bubbles: true });
+  await like.dispatchEvent('click'); // 같은 단추 = 취소
+  expect(await noticeText(page)).toBe('좋아요를 취소했어요');
+  await expect(page.locator('#kptuNotice:not([hidden]) .kptu-notice-text')).toHaveText('저장하지 못했어요', { timeout: 8000 });
+  await open();
+  await expect(like).toHaveAttribute('aria-pressed', 'true');
   expect(srv.errors).toEqual([]);
 });

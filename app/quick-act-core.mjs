@@ -3,7 +3,7 @@
 // 기기에 아무것도 저장하지 않는다(이 탭 메모리만, 서버가 원본).
 export const FAIL_TEXT = '저장하지 못했어요', OFFLINE_TEXT = '인터넷이 끊겨 저장하지 못했어요', RETRY_LABEL = '다시 시도';
 const lines = new Map(); // key → {first(처음 뜻), ok(서버에 들어간 마지막 뜻), latest(누른 마지막 뜻), active(보내는 중), next(기다리는 뜻)}
-let waiters = [], epoch = 0; // epoch: 누른 뜻이 하나 올라올 때마다 +1(읽는 사이 누름이 있었는지 알아보는 값)
+let waiters = [], epoch = 0; const touches = new Map(); // // epoch: 누른 뜻이 하나 올라올 때마다 +1(읽는 사이 누름이 있었는지 알아보는 값)
 
 export const offline = () => globalThis.navigator?.onLine === false;
 function checkIdle() {
@@ -49,7 +49,7 @@ export function quickAct({key, apply, revert, send, fail = ''}) {
   // 줄에 먼저 올리고 화면을 바꾼다 — 화면을 바꾸며 목록 다시 읽기를 부르는 쪽(writesSettled)이 이 뜻을 기다리게.
   let line = lines.get(job.key);
   const fresh = !line, dropped = line?.next || null, latest = line?.latest || null;
-  epoch++;
+  epoch++; touches.set(job.key, (touches.get(job.key) || 0) + 1);
   if (fresh) { line = {key: job.key, first: job, ok: null, latest: job, active: new Set(), next: null}; lines.set(job.key, line); }
   else { line.latest = job; line.next = job; }
   try { job.apply(); }
@@ -68,6 +68,9 @@ export function writesSettled() {
   if (!lines.size) return Promise.resolve();
   return new Promise(resolve => waiters.push(resolve));
 }
+// 그 대상(key)에 뜻이 몇 번 올라왔는지. 서버 줄 하나를 읽기 시작할 때 재 두고, 답을 합칠 때 달라졌으면(그 사이 누름) 그 칸은 화면 값을 지킨다.
+// (본문처럼 기다리게 하고 싶지 않은 읽기용 — 목록 전체는 freshRead.)
+export const touched = key => touches.get(String(key)) || 0;
 // 목록·표시를 서버에서 읽는 함수를 감싼다: 누른 뜻이 다 들어간 뒤에 읽고, 읽는 사이 또 누름이 있었으면(그 답은 옛 값) 다시 읽는다.
 // 늦게 온 옛 읽기가 방금 누른 화면을 덮지 않게 하는 한 가지 길(화면마다 따로 순번을 두지 않음). 세 번까지 다시 읽고 그래도 바쁘면 마지막 답을 쓴다.
 export async function freshRead(read, {tries = 3} = {}) {

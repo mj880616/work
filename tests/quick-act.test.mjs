@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const core = await import('../app/quick-act-core.mjs');
-const { quickAct, writesSettled, freshRead, isPending, setFailReport, FAIL_TEXT } = core;
+const { quickAct, writesSettled, freshRead, touched, isPending, setFailReport, FAIL_TEXT } = core;
 
 // 손으로 끝내는 서버 흉내: send가 부를 때마다 줄에 서고, 시험이 resolve/reject로 답한다.
 function fakeServer() {
@@ -133,6 +133,16 @@ test('freshRead: 읽는 사이 누름이 있었으면 그 답(옛 값)은 버리
   srv.calls[0].resolve();
   assert.equal(await got, 'new');
   assert.equal(reads, 2);
+});
+
+test('touched: 그 대상에 뜻이 올라온 횟수 — 읽는 사이 누름이 있었는지 알아본다', async () => {
+  const srv = fakeServer();
+  const before = touched('t');
+  quickAct({ key: 't', apply() {}, send: srv.send(1) });
+  assert.equal(touched('t'), before + 1);
+  assert.equal(touched('other-t'), 0);
+  await tick(); srv.calls[0].resolve(); await writesSettled();
+  assert.equal(touched('t'), before + 1); // 끝나도 줄지 않는다
 });
 
 test('화면을 닫을 때(pagehide) 차례를 기다리던 마지막 뜻을 바로 보낸다', async () => {
