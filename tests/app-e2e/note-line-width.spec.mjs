@@ -11,10 +11,14 @@ const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 test.use({hasTouch: true});
 const at = '2026-11-13T01:00:00Z';
 const LONG = '노동조합 활동은 조합원의 생활을 지키는 일입니다. '.repeat(12);
+// ED3(사용자 결정 12/09): 코드 칸도 글 폭을 따른다. 띄어쓰기 없는 긴 줄은 칸 안에서 줄바꿈(가로로 넘치지 않음).
+const CODE = 'const veryLongName = ' + 'abcdefghij'.repeat(30) + ';';
+const MD = `마크다운 글 ${LONG}\n\n\`\`\`\n${CODE}\n\`\`\`\n`;
 const doc = {doc: {type: 'doc', content: [
   {type: 'paragraph', attrs: {style: 'body2'}, content: [{type: 'text', text: LONG}]},
   {type: 'table', content: [{type: 'table_row', content: Array.from({length: 8}, (_, i) => ({type: 'table_header', content: [{type: 'paragraph', attrs: {style: 'body2'}, content: [{type: 'text', text: `머리 칸 ${i + 1} 넓은 표`}]}]}))}]},
   {type: 'paragraph', attrs: {style: 'body2'}, content: [{type: 'text', text: '끝 문단'}]},
+  {type: 'code_block', content: [{type: 'text', text: CODE}]},
 ]}, v: 'ed1'};
 async function fixture(page, width, prefs = null) {
   await page.setViewportSize({width, height: 900});
@@ -23,7 +27,7 @@ async function fixture(page, width, prefs = null) {
   page.on('pageerror', e => errors.push(e.message));
   await openHome(page);
   const row = (id, title, raw_text, metadata = {}, extra = {}) => ({id, workspace_id: 'w', kind: 'note', title, raw_text, occurred_at: at, created_at: at, updated_at: at, archived_at: null, ai_export_allowed: true, attachments: [], metadata, ...extra});
-  const rows = [row('n-doc', '표 있는 노트', LONG, {}, {doc}), row('n-plain', '그냥 글', LONG, {markdown: false})];
+  const rows = [row('n-doc', '표 있는 노트', LONG, {}, {doc}), row('n-plain', '그냥 글', LONG, {markdown: false}), row('n-md', '마크다운 코드', MD)];
   await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes', r => { const q = new URL(r.request().url()).searchParams; if (r.request().method() !== 'GET') return r.fulfill({status: 500, json: {}}); if (q.get('metadata')) return r.fulfill({json: []}); return r.fulfill({json: rows.filter(x => !q.get('id') || 'eq.' + x.id === q.get('id'))}); });
   await page.route(SB + '/rest/v1/app_record_links?**', r => new URL(r.request().url()).searchParams.has('note_id') ? r.fulfill({json: []}) : r.fallback());
   await page.evaluate(() => window.KPTURouter.go('basket'));
@@ -166,5 +170,34 @@ test('글 폭 선: 평소엔 1px로 연하고, 올리면 진해지고, 끌 때·
   await page.mouse.move(5, 5);
   await g.focus(); await page.keyboard.press('ArrowRight');
   await expect.poll(async () => (await look()).w).toBe('3px');
+  expect(errors).toEqual([]);
+});
+
+// ED3(요청 #3656, 사용자 결정 12/09 "추천대로"): 노트 코드 칸도 글 폭 조절을 따라 좁아지고 넓어진다. 긴 줄은 칸 안에서 줄바꿈(가로로 넘치지 않음).
+// 편집기 글(.ed-code)과 마크다운 글(pre) 모두. 폰(412)은 글 폭 묶음이 없어 코드 칸 = 글 줄 = 창 폭.
+const codeFits = async (text, code) => {
+  const t = await text.evaluate(el => el.getBoundingClientRect().width), c = await code.evaluate(el => ({w: el.getBoundingClientRect().width, over: el.scrollWidth - el.clientWidth, h: el.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(el).lineHeight) || 20}));
+  return {t, ...c};
+};
+for (const [width, line] of [[1280, 300], [1280, 600], [412, 300]]) test(`코드 칸 폭 = 글 폭, 긴 줄은 줄바꿈 (${width}, ${line / 10}자)`, async ({page}) => {
+  const {errors} = await fixture(page, width, {col_widths: {doc: {line, line_p: line}}});
+  let d = await openNote(page, 'n-doc', width);
+  const p = d.locator('[data-basket-read-text] .ed-doc > p, [data-basket-read-text] .ed-doc > .ed-p').first();
+  const code = d.locator('[data-basket-read-text] .ed-doc > .ed-code');
+  await expect(code).toBeVisible();
+  if (width >= 600) await expect.poll(async () => Math.round((await firstLine(d)).em)).toBe(line / 10);
+  let m = await codeFits(p, code);
+  expect(Math.abs(m.w - m.t)).toBeLessThan(2);
+  expect(m.over).toBeLessThanOrEqual(0);
+  expect(m.h).toBeGreaterThan(m.lh * 2); // 한 줄로 넘치지 않고 여러 줄로 접힘
+  if (process.env.CAPTURE_DIR) await page.screenshot({path: `${process.env.CAPTURE_DIR}/note-code-width-${width}-${line}.png`});
+  // 마크다운 글의 코드 칸(pre)도 같은 규칙.
+  await page.evaluate(() => window.KPTURouter.back?.());
+  d = await openNote(page, 'n-md', width);
+  const mp = d.locator('[data-basket-read-text].md-body > p').first(), pre = d.locator('[data-basket-read-text].md-body > pre');
+  await expect(pre).toBeVisible();
+  m = await codeFits(mp, pre);
+  expect(Math.abs(m.w - m.t)).toBeLessThan(2);
+  expect(m.over).toBeLessThanOrEqual(0);
   expect(errors).toEqual([]);
 });
