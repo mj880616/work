@@ -16,7 +16,8 @@
 //   '관련 시험을 못 찾음'이면, 가장 최근 성공한 main 전체 시험의 사용 지도(scripts/ci/e2e-usage.mjs)에서 그 파일을 실제로 불러온
 //   시험만 고른다(+ 이름으로 부르는 시험·SCREEN_SPECS·시험이 node에서 import하는 경우·지도 뒤에 생긴 시험). 지도가 없거나·덜 모였거나·
 //   오래됐거나·지도에 없는 새 파일이거나·지도에서도 부른 시험이 없으면 전과 같이 전체. FULL_PATTERNS·첫 화면이 부르는 파일·
-//   앱 시작 때 붙는 파일은 지도와 상관없이 전체.
+//   앱 시작 때 붙는 파일은 지도와 상관없이 전체. 이름으로 관련 시험을 찾은 화면 파일도 지도가 있으면 그 파일을 실제로 불러온
+//   시험을 더한다(MAIN-고침 #3910: 파일 이름을 부르지 않고 화면을 여는 시험이 빠져 main이 깨졌다).
 //
 //   node scripts/ci/e2e-select.mjs <changed-list-file> <out.json>
 //       changed-list-file = `git diff --name-only -z base...head` 결과(NUL 또는 줄바꿈 구분).
@@ -525,7 +526,11 @@ export function select(changed, appFiles, testFiles, usage = null) {
       continue;
     }
     hits.forEach(s => picked.add(s));
-    reasons.push(`${file}: 시험 ${hits.size}개`);
+    // MAIN-고침(#3910): 이름으로 찾은 시험만 고르면 파일 이름을 부르지 않고 화면을 여는 시험이 빠진다(글 보기 ⋯ 메뉴 시험).
+    // 사용 지도를 쓸 수 있고 지도가 이 파일을 알면, 지도에서 이 파일을 실제로 불러온 시험도 더한다(지도 없으면 전과 같음).
+    const mapped = usage?.ok && usage.knows(file) ? usage.specsOf(file).filter(s => testFiles.has(s) && !hits.has(s)) : [];
+    mapped.forEach(s => picked.add(s));
+    reasons.push(`${file}: 시험 ${hits.size}개${mapped.length ? ` + 사용 지도 +${mapped.length}` : ''}`);
   }
   const out = picked.size ? {mode: 'some', specs: [...picked].sort(), visual: picked.has(VISUAL_SPEC), reasons} : {mode: 'none', specs: [], visual: false, reasons};
   out.shards = shardsFor(out);

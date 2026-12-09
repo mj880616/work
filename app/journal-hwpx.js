@@ -474,10 +474,14 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
   }
   // S69-67 WEEKLY-저장폴더: 자료실에 저장된 주간보고 자료를 사람마다 고른 저장 폴더에(weekly-save-folder.js — 처음 한 번 묻기, 안 고르면 지금처럼).
   // 저장·내려받기는 기다리지 않는다(폴더 넣기가 안 돼도 저장은 그대로).
-  function toWeeklyFolder(docId) {
+  // 요청 3838 LB4: target = 저장 전에 정한 폴더(weeklyTargetOf — 연도 폴더 포함). 서버가 이미 그 폴더에 만들었으면 'same'(쓰기 없음).
+  function toWeeklyFolder(docId, target = '') {
     if (!docId) return;
-    void import('./weekly-save-folder.js').then(m => m.fileWeeklyReport({docId:String(docId), rt})).catch(() => { /* 폴더 밖에 남음 */ });
+    void import('./weekly-save-folder.js').then(m => m.fileWeeklyReport({docId:String(docId), rt, target:String(target || '')})).catch(() => { /* 폴더 밖에 남음 */ });
   }
+  // 요청 3838 LB4(사용자 결정 12/9 13:58): 내 주간 보고 파일은 처음부터 업무 자료의 '내 주간 보고' 저장 폴더(보고일 해의 연도 폴더)에 만든다 — 드라이브 자리도 그 폴더.
+  // 폴더를 정하지 않았으면 null(지금처럼 저장 뒤 한 번 묻는다). 못 읽어도 저장은 그대로.
+  const weeklyTargetOf = start => import('./weekly-save-folder.js').then(m => m.weeklyTarget({rt, kind:'personal', day:reportDay(start)})).then(f => f?.id || '').catch(() => '');
   // [수정본 업로드]·[수정본 교체]: 그 파일을 이번 주 개인본(최종본)으로 — 그 주 개인본이 있으면 새 판으로 바꾸고, 없으면 새로 저장한다. 묻지 않는다(앞 판은 30일 [이전 파일]).
   async function upFinal(file) {
     const week = getWeek(), c = weekConfirmed();
@@ -491,11 +495,12 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     if (getWeek().start !== week.start) return;
     finalBusy = true; paintConfirm(); say('수정본을 업무 자료에 업로드하는 중…');
     try {
+      const target = await weeklyTargetOf(week.start);
       let result = c?.document_id ? await drive.replaceWeeklyReport(bytes, {fileName:file.name, documentId:c.document_id}, {rt}) : null;
-      if (!result || result.kind === 'gone') result = await drive.saveWeeklyReport(bytes, {fileName:file.name, title:fileNameTitle(file.name), documentDate:reportDay(week.start)}, {rt});
+      if (!result || result.kind === 'gone') result = await drive.saveWeeklyReport(bytes, {fileName:file.name, title:fileNameTitle(file.name), documentDate:reportDay(week.start), folderId:target}, {rt});
       if (result.kind !== 'created' && result.kind !== 'replaced') { say(`업무 자료에 저장하지 못했어요 — ${result.message}`, 'error'); return; }
       const id = String(result.document?.id || c?.document_id || '');
-      toWeeklyFolder(result.document?.id || id);
+      toWeeklyFolder(result.document?.id || id, target);
       const now = new Date().toISOString(), next = {document_id:id, at:c?.at ?? now, final:{at:now, file_name:String(file.name).slice(0, 200)}};
       const open = state && state.start === week.start ? state : null;
       if (open?.store) { open.store.confirmed = next; afterFinal(open, !!c?.document_id); clearTimeout(open.store.timer); await saveDraft(open); }
@@ -1319,12 +1324,12 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
         void recordIssued(s, b.bytes); return;
       }
       const {drive} = await lazy();
-      const prev = c?.document_id || '';
+      const prev = c?.document_id || '', target = await weeklyTargetOf(s.start);
       let result = prev ? await drive.replaceWeeklyReport(f.bytes, {fileName:f.name, documentId:prev}, {rt}) : null;
-      if (!result || result.kind === 'gone') result = await drive.saveWeeklyReport(f.bytes, {fileName:f.name, title:fileNameTitle(f.name), documentDate:reportDay(s.start)}, {rt});
+      if (!result || result.kind === 'gone') result = await drive.saveWeeklyReport(f.bytes, {fileName:f.name, title:fileNameTitle(f.name), documentDate:reportDay(s.start), folderId:target}, {rt});
       if (mine !== run) return;
       const ok = result.kind === 'created' || result.kind === 'replaced';
-      if (ok) toWeeklyFolder(result.document?.id ?? prev);
+      if (ok) toWeeklyFolder(result.document?.id ?? prev, target);
       state.saved = result;
       say(ok ? `"${f.name}"을(를) 내려받았어요. 다음 주 바탕으로 업무 자료에도 저장했어요.${fellNote(f)}${b.docNote ? ` ${b.docNote}` : ''}` : `"${f.name}"을(를) 내려받았어요. 업무 자료에는 저장하지 못했어요 — ${result.message}${fellNote(f)}`, ok && !f.fell ? 'ok' : 'error');
       if (ok && s.store) {

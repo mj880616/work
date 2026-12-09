@@ -105,6 +105,26 @@ export function planWeeklySave({kind = 'personal', saved = null, personal = null
   return {kind: 'ask', guess: guess || null, again: false};
 }
 
+// 요청 3838 LB4(사용자 결정 2026-12-09 13:59 "연도 하위 폴더는 자동으로 — 해가 바뀌면 새 연도 폴더 → 그 안의 개인 주간 보고 폴더"):
+// 정해 둔 폴더의 부모 이름이 네 자리 연도(예: '2026')이고 보고일의 해가 다르면, 같은 자리(부모의 부모 아래)의 그 해 폴더 → 그 안 같은 이름 폴더를 쓴다.
+// 없는 것은 부르는 쪽이 만든다. 부모가 연도 이름이 아니면 정해 둔 폴더 그대로(연도 폴더를 새로 끼워 넣지 않음). 폴더 이름은 사람이 지은 이름을 읽기만 한다.
+// day = 보고일 'YYYY-MM-DD'. 반환 {kind:'none'} | {kind:'use', folder} | {kind:'make', grand, projectId, yearFolder|null, year, name}
+export const YEAR_FOLDER_NAME = /^\d{4}$/;
+const trimName = f => String(f?.name ?? '').trim();
+export function planYearFolder({folder, folders, day} = {}) {
+  const list = listOf(folders), year = String(day || '').slice(0, 4);
+  const mine = folder && list.find(f => f.id === folder.id);
+  if (!mine) return {kind: 'none'};
+  const parent = list.find(f => f.id === mine.parent_id);
+  if (!parent || !YEAR_FOLDER_NAME.test(trimName(parent)) || !YEAR_FOLDER_NAME.test(year) || trimName(parent) === year) return {kind: 'use', folder: mine};
+  const grand = parent.parent_id || null, projectId = parent.project_id || null, name = trimName(mine);
+  if (!name) return {kind: 'use', folder: mine};
+  const yearFolder = list.find(f => (f.parent_id || null) === grand && (f.project_id || null) === projectId && trimName(f) === year) || null;
+  const found = yearFolder && list.find(f => f.parent_id === yearFolder.id && trimName(f) === name);
+  if (found) return {kind: 'use', folder: found};
+  return {kind: 'make', grand, projectId, yearFolder, year, name};
+}
+
 // 안내 글. legacy(팀 칸 없는 서버)는 S69-67 글 그대로('주간 보고 파일'), 나뉜 뒤는 종류 이름('내 주간 보고'·'팀 보고 취합').
 const NAME = Object.freeze({personal: '내 주간 보고', confirmed: '팀 보고 취합'});
 export const WEEKLY_KIND_NAME = NAME;
