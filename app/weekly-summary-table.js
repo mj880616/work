@@ -50,6 +50,18 @@ const cv=v=>String(v??'').split(/([0-9]+)/).map((p,i)=>i%2?`<span class="${p.len
 const shortDay=day=>{const [,m,d]=day.split('-');return `${Number(m)}.${Number(d)}`};
 // 지금 상황을 쓰는 부품(다른 부품은 그 글을 다시 읽는다 — 자기가 쓴 것은 다시 읽지 않음).
 let writing=null,filledWs=''; // filledWs: 처음 한 번 채우기를 끝낸 작업공간(부품끼리 함께 — 한 번만 채움)
+// MF1(main 시험 깨짐 #3929): 글 칸 '초점 빠짐 = 저장하고 닫기'는 사용자가 다른 곳을 누르거나 창을 떠난 때만이다. [주간 정리]처럼 바깥 화면이
+// 통째로 다시 그리며 이 상자를 잠깐 떼었다 붙이면 브라우저가 초점 빠짐(옮겨 간 곳 없음)을 보내는데, 그때 쓰려고 막 연 칸이 바뀐 것 없이 닫혔다.
+// 마지막 누름(포인터)의 시각·자리를 문서 하나에서 기억한다. 옮겨 간 곳 없는 초점 빠짐은, 방금 누른 자리가 아직 화면에 있고 쓰던 칸 바깥일 때(=다른 곳을
+// 누름)나 창을 떠났을 때만 '떠남'이다. 칸을 연 누름(그 칸은 다시 그려져 떨어짐)·누름 없는 초점 빠짐은 다시 그리기로 보고 칸에 초점을 돌려준다.
+let pressed={at:-1e9,target:null};
+const LEAVE_PRESS_MS=1000;
+if(typeof document!=='undefined')document.addEventListener('pointerdown',e=>{pressed={at:Date.now(),target:e.target}},true);
+const leftByRedraw=(e,field)=>{
+  if(e.relatedTarget||typeof document.hasFocus!=='function'||!document.hasFocus())return false;
+  const t=pressed.target,recent=Date.now()-pressed.at<=LEAVE_PRESS_MS;
+  return !(recent&&t?.isConnected&&!field.contains(t));
+};
 function createBizSummary({compact=false}={}){
 let box=null,state=null,listening=false;
 const self={};
@@ -93,6 +105,7 @@ function ensureBox(el){
   box.addEventListener('focusout',e=>{
     if(!state?.editing||state.rendering||!e.target.closest?.('[data-bp-field]'))return;
     const to=e.relatedTarget;if(to&&box.contains(to)&&to.closest?.('[data-bp-field]'))return;
+    if(leftByRedraw(e,e.target.closest('[data-bp-field]'))){const ed=state.editing;queueMicrotask(()=>{const f=$in('[data-bp-field]');if(state?.editing!==ed||!f?.isConnected)return;const a=document.activeElement;if(a&&a!==document.body&&!f.contains(a))return;(f.querySelector('.ed-input')||f).focus({preventScroll:true})});return}
     if(state.pendingSave)return;
     state.pendingSave=saveEdit().finally(()=>{if(state)state.pendingSave=null});
   });
