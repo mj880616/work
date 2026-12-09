@@ -3,7 +3,7 @@
 //   ① 놓은 자리에 올리는 중 칸(진행 막대)을 먼저 잡는다(창 없음).
 //   ② 파일 하나뿐인 노트 만들기: 제목만 있는 노트(createNoteDoc) → 그 노트 첨부로 올리기(기존 basket-files 길, place=board_file —
 //      서버가 'WORK ON+ › 보드에서 올린 파일'을 찾거나 만들어 넣는다. 화면은 폴더 id를 보내지 않는다). 올리기가 실패하면 방금 만든 빈 노트는 지운다.
-//   ③ 그 노트를 지금 보드의 그 자리에 파일 칸 크기로 붙이고 올리는 중 칸을 없앤다. 실패하면 그 칸에 한 줄 + [다시 업로드].
+//   ③ 그 노트를 지금 보드의 그 자리에 파일 칸 크기로 붙이고 올리는 중 칸을 없앤다. 실패하면 그 칸에 한 줄 + [다시 올리기].
 //   [파일] 고르기 창에서 이미 있는 파일 칸 노트를 고르면 올리지 않고 그 노트를 이 보드에 놓기만 한다(파일·노트 하나 그대로).
 // 되돌리기(Ctrl+Z·알림 [되돌리기]) = 이번에 넣은 칸을 보드에서 빼고 새로 만든 노트는 휴지통(파일은 드라이브에 그대로 — 지우지 않음). 다시 실행 = 휴지통에서 되살려 그 자리로.
 // 새 저장소·새 표·새 권한·새 업로드 길 없음. 기기 저장 없음.
@@ -88,7 +88,7 @@ export function createNoteBoardFiles({rt = window.KPTURuntime, notes, boards, bo
     const made = [];
     let fail = '';
     try {
-      // 한 개씩 차례로(공용 올리기 예산과 같은 순서). 실패한 칸은 그 자리에 남아 [다시 업로드]를 기다린다.
+      // 한 개씩 차례로(공용 올리기 예산과 같은 순서). 실패한 칸은 그 자리에 남아 [다시 올리기]를 기다린다.
       for (const s of spots) {
         const tryOne = async () => {
           try { const saved = await one(s.file, s.at, boardId, s.pend); s.pend?.remove(); return saved; }
@@ -100,7 +100,7 @@ export function createNoteBoardFiles({rt = window.KPTURuntime, notes, boards, bo
     } finally { running--; rerender(); }
     const n = made.length;
     const extra = skipped.length ? ` ${skipped.length}개는 넣지 못했어요(${skipped[0].why}).` : '';
-    tell(fail ? (n ? `파일 ${n}개를 넣었어요. 나머지는 칸에서 [다시 업로드]를 눌러 주세요.${extra}` : `${fail}${extra}`) : `파일 ${n}개를 넣었어요.${extra}`, made, [], boardId);
+    tell(fail ? (n ? `파일 ${n}개를 넣었어요. 나머지는 칸에서 [다시 올리기]를 눌러 주세요.${extra}` : `${fail}${extra}`) : `파일 ${n}개를 넣었어요.${extra}`, made, [], boardId);
     return n;
   }
   async function retry(s) {

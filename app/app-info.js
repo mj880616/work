@@ -146,8 +146,8 @@ export function openAppInfo(trigger) {
     if (!state?.ok || !state.version) return;
     const setup = setupFromInfo(await loadPcAppInfo());
     if (!results.isConnected || !setup) return;
-    if (isNewer(setup.version, state.version)) result(results, 'pc', `도우미: 새 판 ${setup.version}이 있어요. 도우미가 스스로 받아요(트레이 [새 버전으로 다시 시작])`, smallLink('내려받기', setup.url, 'apinfoPc'));
-    else result(results, 'pc', `도우미: 최신이에요 (${state.version})`);
+    if (isNewer(setup.version, state.version)) result(results, 'pc', `${PC_HELPER_NAME}: 새 판 ${setup.version}이 있어요. 프로그램이 스스로 받아요(트레이 [새 버전으로 다시 시작])`, smallLink('내려받기', setup.url, 'apinfoPc'));
+    else result(results, 'pc', `${PC_HELPER_NAME}: 최신이에요 (${state.version})`);
   }
   async function runCheck() {
     if (check.disabled) return;
