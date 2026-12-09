@@ -1,5 +1,6 @@
 import {newSince,noticeText} from './release-notes-model.mjs';
-import {readReleaseNotes,canReadReleaseNotes} from './release-notes-read.js';
+import {readReleaseNotes,RELEASE_NOTES_FEATURE} from './release-notes-read.js';
+import {myFeaturesOrNull} from './my-features.js';
 import {putNotice,removeNotice} from './notice-bar.js';
 import {askConfirm} from './small-notice.js';
 // S69-34: 계정 메뉴 '앱 정보'(app-info.js)가 같은 판 정보·같은 확인·같은 다시 읽기를 쓴다(따로 만들지 않음). 확인은 누를 때만(60초 간격 없음).
@@ -19,14 +20,18 @@ export function startVersionNotice(scriptUrl){
   // S70-52 APP-새판알림안뜸: 운영자인지 한 번만 묻고 그 답을 탭이 살아 있는 내내 썼다. 열 때 그 한 번이 실패하면(잠깐 끊김·서버 오류·시간 초과 —
   // my-features.js는 실패를 기억하지 않고 다음 물음에 다시 묻는다) 그 탭·폰 앱은 며칠을 켜 두어도 새 판 안내가 뜨지 않았다.
   // 그래서 '운영자다'를 아직 모르면 새 판을 볼 때마다 서버에 다시 묻는다(새 판이 보일 때만, 한 번에 하나). 판정은 여전히 서버 허용 표다.
-  let operator=false,waiting=null,asking=null;
+  // UPD2(2026-12-09 사용자 결정): 저절로 바꾸기는 모든 로그인 이용자에게 켠다. 줄(안내·[최신화])은 지금처럼 운영자에게만.
+  // 서버 허용 표는 '모른다'(못 읽음)일 때만 다시 묻고, '운영자 아님'으로 한 번 답을 받으면 이 탭에서는 더 묻지 않는다(notOperator).
+  // 묻는 것도 my-features.js의 기억(시작 때 메뉴가 이미 받은 답)을 그대로 쓰므로 이용자에게 새 서버 호출이 늘지 않는다.
+  let operator=false,notOperator=false,waiting=null,asking=null;
   const readNotes=()=>readReleaseNotes({fresh:true});
   let known=null,described=null;
   const readKnown=()=>void readNotes().then(list=>{if(list&&known===null&&waiting===null)known=list.current});
   function askOperator(){
-    if(operator||asking)return;
-    asking=canReadReleaseNotes().then(yes=>{
-      asking=null;if(!yes||stopped)return;
+    if(operator||notOperator||asking)return;
+    asking=myFeaturesOrNull().catch(()=>null).then(list=>{
+      asking=null;if(stopped||!list)return;
+      if(!list.includes(RELEASE_NOTES_FEATURE)){notOperator=true;waiting=null;return}
       operator=true;
       if(waiting)show(waiting);else if(started)readKnown();
     });
@@ -44,7 +49,12 @@ export function startVersionNotice(scriptUrl){
   const visible=()=>document.visibilityState==='visible';
   const fields='input:not([type="hidden"]),textarea,select,[contenteditable="true"],[role="radiogroup"]';
   const value=el=>el.matches('[role="radiogroup"]')?String([...el.querySelectorAll('[role="radio"]')].findIndex(b=>b.getAttribute('aria-checked')==='true')):el.type==='checkbox'||el.type==='radio'?String(el.checked):el.isContentEditable?el.innerHTML:el.value;
-  const editable=el=>el?.matches?.(fields)&&el.closest('.modal,[role="dialog"]');
+  const modalOf=el=>el.closest('.modal,[role="dialog"],dialog');
+  // UPD2: 저절로 바꾸기(quiet)는 창 밖 화면 안 글칸(업무일지 줄·주간 보고 칸·조직/사업 기록 창·노트 보드 등, 각 화면이
+  // kptu:before-reload로 알리지 않는 곳)도 본다. 바로 반영되는 고르기 칸(체크·라디오·선택)과 찾기 칸은 빼고, 글을 쓰는 칸만.
+  // 저장한 뒤에도 값이 처음과 다르게 남는 칸은 '쓰던 것'으로 보여 저절로 바꾸지 않을 수 있다 — 잃는 쪽보다 안 바꾸는 쪽으로 기운다.
+  const viewText=el=>el.matches('textarea,[contenteditable="true"],input:not([type]),input[type="text"],input[type="url"],input[type="email"],input[type="number"],input[type="tel"],input[type="date"],input[type="time"]')&&!el.matches('[role="searchbox"],[role="combobox"],[data-search],[aria-label*="찾기"],[placeholder*="찾기"],[placeholder*="검색"]');
+  const editable=el=>el?.matches?.(fields)&&(modalOf(el)||viewText(el));
   function opened(event){
     const modal=event.detail?.modal;
     if(!modal)return;
@@ -56,7 +66,7 @@ export function startVersionNotice(scriptUrl){
   }
   function remember(event){
     // Explicitly closed/cancelled editors discard their baseline; folded details keep it.
-    for(const el of drafts.keys())if(!el.isConnected||el.closest('.hidden'))drafts.delete(el);
+    for(const el of drafts.keys())if(!el.isConnected||(modalOf(el)&&el.closest('.hidden')))drafts.delete(el);
     const el=event.target.closest?.('[role="radiogroup"]')||event.target;
     if(!editable(el))return;
     const before=['focusin','pointerdown','keydown','click'].includes(event.type);
@@ -69,15 +79,18 @@ export function startVersionNotice(scriptUrl){
   }
   // quiet: 저절로 바꾸기 전 확인(UPD1). 듣는 쪽은 묻지 않고, 저장 안 한 것이 있으면 막기만 한다(preventDefault 또는 otherDraft).
   function allowReload(quiet=false){
-    const changed=[];
+    const changed=[];let viewDraft=false;
     for(const [el,state] of drafts){
       if(!el.isConnected){drafts.delete(el);continue}
-      const modal=el.closest('.modal,[role="dialog"]');
-      if(state.touched&&modal&&!el.closest('.hidden')&&modal.getAttribute('aria-hidden')!=='true'&&value(el)!==state.initial)changed.push(el);
+      if(!state.touched||value(el)===state.initial)continue;
+      const modal=modalOf(el);
+      if(!modal){viewDraft=true;continue}
+      if(!el.closest('.hidden')&&modal.getAttribute('aria-hidden')!=='true'&&(modal.tagName!=='DIALOG'||modal.open))changed.push(el);
     }
     // Project detail owns its existing confirmDiscard flow; cancellation prevents reload.
     const projectDraft=changed.some(el=>el.closest('#ps3Body'));
-    const detail={projectDraft,otherDraft:changed.some(el=>!el.closest('#ps3Body')),quiet};
+    // 창 밖 글칸은 저절로 바꾸기(quiet)에서만 센다. [최신화]를 사람이 누를 때는 지금처럼 각 화면의 알림과 창 안 칸만 본다(괜한 확인창을 늘리지 않음).
+    const detail={projectDraft,otherDraft:changed.some(el=>!el.closest('#ps3Body'))||(quiet&&viewDraft),quiet};
     if(!window.dispatchEvent(new CustomEvent('kptu:before-reload',{cancelable:true,detail})))return false;
     return detail.otherDraft?'ask':true;
   }
@@ -94,7 +107,8 @@ export function startVersionNotice(scriptUrl){
   // UPD1(요청 이슈 3724, docs/design/update-auto-swap.md 추천안 A): 새 판을 알고 있고 쓰던 내용이 하나도 없으면, 화면을 떠날 때(다른 앱·창·탭으로 갈 때)
   // 또는 떠났다가 돌아왔을 때 저절로 새 판으로 바꾼다. 보고 있는 동안에는 바꾸지 않는다(읽던 화면이 갑자기 깜박이지 않게 — 그동안은 위 한 줄만).
   // 쓰던 내용이 있으면 바꾸지 않고 줄을 그대로 두며, 저장(또는 비우기)한 뒤 다음에 떠나거나 돌아올 때 바꾼다. 묻는 창은 띄우지 않는다(quiet).
-  // 운영자에게만 뜨는 새 판 안내와 같은 판정 뒤에서만 한다(latest는 운영자에게만 바뀐다).
+  // UPD2(2026-12-09 사용자 결정 A안 확정): 운영자뿐 아니라 모든 로그인 이용자에게 한다. 이용자에게는 줄 없이 조용히 바꾸기만 한다
+  // (2026-11-15 결정 '이용자는 줄 없음' 유지 — 줄을 새로 보일지는 이번 결정에 없다).
   let wasHidden=false,returning=false;
   const typing=()=>{
     const el=document.activeElement;
@@ -121,10 +135,11 @@ export function startVersionNotice(scriptUrl){
     box=null;
   }
   function show(deployed){
-    if(deployed===current||dismissed.has(deployed)||stopped)return;
-    if(!operator){waiting=deployed;askOperator();return}
-    latest=deployed;
+    if(deployed===current||stopped)return;
+    latest=deployed; // 저절로 바꾸기는 모두에게(줄을 ✕로 닫은 판도 떠날 때 바꾼다)
     if(returning&&swapQuietly())return;
+    if(dismissed.has(deployed)||notOperator)return;
+    if(!operator){waiting=deployed;askOperator();return}
     if(box){void describe(deployed);return}
     // HOME-모바일정리①: 화면 맨 위 얇은 한 줄(아이콘 + 안내 + 글자 버튼 [새로고침] + ✕). PC·폰 같은 모양.
     box=document.createElement('aside');box.id='versionNotice';box.className='kptu-notice-line';box.setAttribute('aria-label','새 버전 안내');
@@ -150,6 +165,8 @@ export function startVersionNotice(scriptUrl){
   function check(){
     if(stopped||!visible()||navigator.onLine===false)return;
     if(flight)return flight;
+    // UPD2: 운영자가 아닌 이용자(줄 없음)는 새 판을 한 번 알면 더 받지 않는다 — 떠나거나 돌아올 때 그 자리에서 바뀌고, 바뀐 화면은 그때 가장 새 판을 연다.
+    if(notOperator&&latest!==current)return;
     if(Date.now()-lastCheck<60*1000)return; // APP-낭비줄이기 ①: 창에 돌아올 때마다 index.html(36KB)을 다시 받지 않게 최소 간격 60초(10분 타이머는 그대로)
     lastCheck=Date.now();
     flight=(async()=>{

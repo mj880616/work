@@ -20,7 +20,7 @@ async function advance(page,ms){
   }
   throw new Error('시험 시계가 '+ms+'ms 가지 않음');
 }
-async function boot(page,{connected=false,featuresDown=null}={}){
+async function boot(page,{connected=false,featuresDown=null,operator=true,featureCalls=null}={}){
   // BUG-main브라우저시험: version-notice.js skips checks while navigator.onLine is false. Chromium
   // derives that value from the host's network interfaces, and a CI runner can report offline even
   // though every request here is mocked. Pin it online; the offline test below overrides it again.
@@ -50,7 +50,7 @@ async function boot(page,{connected=false,featuresDown=null}={}){
     else if(path==='/rest/v1/app_profiles')data=[{user_id:user.id,display_name:'QA'}];
     // UPDATE-운영자전용기록업데이트소식: 새 판 안내 줄은 운영자에게만 뜬다(이 파일은 운영자 화면을 본다. 이용자 쪽은 release-notes.spec.mjs).
     // S70-52: featuresDown.on이면 운영자 판정 읽기가 서버 오류(503) — 열 때 한 번 실패한 경우를 흉내 낸다.
-    else if(path==='/rest/v1/rpc/app_my_features'){if(featuresDown?.on)return route.fulfill({status:503,contentType:'application/json',body:'{}'});data=['dev_inbox'];}
+    else if(path==='/rest/v1/rpc/app_my_features'){if(featureCalls)featureCalls.n++;if(featuresDown?.on)return route.fulfill({status:503,contentType:'application/json',body:'{}'});data=operator?['dev_inbox']:[];}
     else if(path==='/rest/v1/app_spaces')data=[{id:'version-project',workspace_id:workspace.id,name:'QA project',status:'active',owner_id:user.id,metadata:{project_system:'v2',management_version:2}}];
     else if(path==='/rest/v1/app_project_modules')data=[{project_id:'version-project',module_key:'progress',enabled:true,sort_order:10}];
     // MTG-프로젝트합치기 결정 ⑥: 상세 기록 목록에는 정리함 연결 줄만 그려지고 옛 진행 기록 고치기 칸도 없다. 초안은 이 연결 줄의
@@ -347,4 +347,49 @@ test('UPD1: unsaved project draft blocks the automatic swap without a confirm wi
   const dialogs=[];page.on('dialog',d=>{dialogs.push(d.message());return d.dismiss()});
   await setShown(page,'hidden');await stays(page);
   expect(dialogs).toEqual([]);expect(await input.inputValue()).toBe('QA record');
+});
+
+// UPD2(2026-12-09 사용자 결정 A안 확정): 저절로 바꾸기는 운영자가 아닌 이용자에게도 켠다. 이용자에게는 줄이 없다(2026-11-15 결정 유지).
+// 이용자는 '운영자 아님' 답을 한 번 받으면 서버 허용 표를 다시 묻지 않고, 새 판을 안 뒤에는 index.html도 더 받지 않는다.
+test('UPD2: a non-operator user gets no line but leaving the screen swaps to the new version',async({page})=>{
+  const featureCalls={n:0};
+  await boot(page,{operator:false,featureCalls});await page.clock.install();
+  const asked=featureCalls.n;
+  await response(page,current+1);await visible(page);await settled(page);
+  await stays(page);await expect(notice(page)).toHaveCount(0);
+  // 새 판을 안 뒤로는 확인 요청도 허용 표 물음도 늘지 않는다.
+  const started=await page.evaluate(()=>window.__versionChecks.started);
+  await advance(page,CHECK_GAP);await visible(page);await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await stays(page);
+  expect(await page.evaluate(()=>window.__versionChecks.started)).toBe(started);
+  expect(featureCalls.n).toBe(asked);
+  const reloaded=page.waitForEvent('load');await setShown(page,'hidden');await reloaded;
+});
+test('UPD2: a non-operator user coming back to the screen swaps at once',async({page})=>{
+  await boot(page,{operator:false});await page.clock.install();
+  await response(page,current);await setShown(page,'hidden');await stays(page);
+  await advance(page,CHECK_GAP);await response(page,current+1);
+  const reloaded=page.waitForEvent('load');await setShown(page,'visible');await reloaded;
+  await expect(notice(page)).toHaveCount(0);
+});
+test('UPD2: a non-operator user writing in a dialog keeps the old version without a question',async({page})=>{
+  await boot(page,{operator:false});await response(page,current+1);await visible(page);await settled(page);
+  await page.locator('#newEventBtn').click();
+  const field=page.locator('#eventTitle');await field.fill('Unsaved QA');await field.blur();
+  const dialogs=[];page.on('dialog',d=>{dialogs.push(d.message());return d.dismiss()});
+  await setShown(page,'hidden');await stays(page);await setShown(page,'visible');await stays(page);
+  await expect(field).toHaveValue('Unsaved QA');await expect(page.locator('.kptu-ask')).toHaveCount(0);expect(dialogs).toEqual([]);
+  await expect(notice(page)).toHaveCount(0);
+});
+// 창 밖 화면 안 글칸(업무일지 줄·주간 보고 칸·기록 창처럼 화면이 따로 알리지 않는 곳)도 저절로 바꾸기에서는 쓰던 것으로 본다.
+// 시험용 글칸 하나를 화면에 붙여 같은 추적을 본다(고르기 칸·찾기 칸은 세지 않는다).
+test('UPD2: unsaved text in an on-screen field outside dialogs blocks the automatic swap',async({page})=>{
+  await boot(page,{operator:false});await response(page,current+1);await visible(page);await settled(page);
+  await page.evaluate(()=>{for(const [id,html] of [['updLine','<textarea id="updLine" aria-label="QA line"></textarea>'],['updFind','<input id="updFind" type="search" aria-label="QA find">']]){const box=document.createElement('div');box.innerHTML=html;document.querySelector('#calendarView').prepend(box.firstChild)}});
+  await page.locator('#updFind').fill('find');await page.locator('#updFind').blur();
+  await page.locator('#updLine').fill('Unsaved line');await page.locator('#updLine').blur();
+  await setShown(page,'hidden');await stays(page);await setShown(page,'visible');await stays(page);
+  await expect(page.locator('#updLine')).toHaveValue('Unsaved line');
+  await page.locator('#updLine').fill('');await page.locator('#updLine').blur();
+  const reloaded=page.waitForEvent('load');await setShown(page,'hidden');await reloaded;
 });
