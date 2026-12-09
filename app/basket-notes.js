@@ -44,6 +44,7 @@ import { folderPathHtml } from './folder-path.mjs';
 import { createSelectMode } from './select-mode.js';
 import { bindSelectKeys, bindEscClear, renameTarget, confirmDelete, deleteNeedsConfirm } from './select-keys.js'; // UI-목록공용키(S70-18)·K1 지우기 한 규칙(I-6)
 import { notify, askConfirm, askText } from './small-notice.js';
+import { quickAct, freshRead } from './quick-act.js'; // UI-바로반영(이슈 3885): 누르면 화면부터, 서버는 뒤에서
 import { requestNewsItem } from './news-request.mjs';
 import { openOnScreen } from './source-open.js';
 import { createNoteNewsMarks, isNewsAt, NEWS_HL } from './note-news-marks.js';
@@ -1146,7 +1147,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     marksRun = run;
     try {
       // S69-27: 휴지통 수도 같이 기다려 한 번만 그린다(늦게 와서 다시 그리면 막 잡은 줄이 떨어져 나간다 — STAB-노트폴더끌기시험과 같은 까닭).
-      const [result, fold] = await Promise.all([readNoteDocs(rt), readNoteFolders(rt), loadMemos({force:true}), newsMarks.load(), pinLock.ready(), noteTrash.load().catch(() => {}), notePub.load().catch(() => {}), summaryMakingKnown(), noteBlog.load()]);
+      const [result, fold] = await Promise.all([freshRead(() => readNoteDocs(rt)), readNoteFolders(rt), loadMemos({force:true}), newsMarks.load(), pinLock.ready(), noteTrash.load().catch(() => {}), notePub.load().catch(() => {}), summaryMakingKnown(), noteBlog.load()]);
       if (marksRun === run) marksRun = 0;
       if (run !== epoch || owner !== scope()) return;
       notes = result.notes; links = result.links; loaded = true;
@@ -1321,7 +1322,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     }
     renderList(); if (selected?.id === noteId) paintMeta();
     const owner = scope();
-    try { const fresh = await readNoteDocs(rt); if (owner !== scope()) return {ok:false, stale:true}; notes = fresh.notes; links = fresh.links; renderList();
+    try { const fresh = await freshRead(() => readNoteDocs(rt)); // UI-바로반영: 방금 옮기거나 고정한 노트의 쓰기가 들어간 뒤에 읽는다 if (owner !== scope()) return {ok:false, stale:true}; notes = fresh.notes; links = fresh.links; renderList();
       if (selected?.id === noteId) { selected = notes.find(n => n.id === noteId) || selected; paintMeta(); }
       return {ok:true}; }
     catch { return {ok:false}; }
@@ -2151,20 +2152,22 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       if (result.ok) showToast(`'${result.name}' 서식으로 저장했어요. 노트 쓰기 창 [넣기] 안 [서식 불러오기]에서 선택해 쓸 수 있어요.`); else report(result.message);
     } catch { if (owner === scope()) report('서식을 저장하지 못했어요. 다시 해 주세요.'); }
   }
-  async function pin(target = selected) {
-    if (!target || editing || busy || filesGoing(target.id)) return;
-    const note = target, pinned = !notePinnedAt(note), run = ++epoch, owner = scope(); lock(true); report('');
-    try {
-      const saved = await setNotePinned(note, pinned, rt);
-      if (run !== epoch || owner !== scope()) return;
-      notes = notes.map(n => n.id === note.id ? {...n, metadata:saved.metadata, updated_at:saved.updated_at} : n);
-      if (selected?.id === note.id) selected = notes.find(n => n.id === note.id) || selected;
+  // UI-바로반영(이슈 3885): 고정·고정 풀기는 누르는 즉시 목록·글 머리가 바뀌고(맨 위로 올라감), 서버 쓰기는 quick-act.js 줄로 뒤에서.
+  //   같은 노트의 쓰기(고정·폴더 옮기기)는 한 줄로 차례대로·마지막 뜻만. 서버가 거절하면 되돌리고 '…하지 못했어요 [다시 시도]'.
+  //   서버 답(새 updated_at·metadata)은 그 노트에 더 새 뜻이 없을 때만 합친다(opt.latest).
+  function pin(target = selected) {
+    if (!target || editing || filesGoing(target.id)) return;
+    const id = target.id, pinned = !notePinnedAt(target), owner = scope(), at = new Date().toISOString();
+    const put = on => () => {
+      if (owner !== scope()) return;
+      notes = notes.map(n => { if (n.id !== id) return n; const metadata = {...(n.metadata && typeof n.metadata === 'object' ? n.metadata : {})}; if (on) metadata.pinned_at = at; else delete metadata.pinned_at; return {...n, metadata}; });
+      if (selected?.id === id) selected = notes.find(n => n.id === id) || selected;
       renderList(); if (selected) paintRead();
-      showToast(pinned ? '노트를 맨 위에 고정했어요.' : '고정을 풀었어요.');
-    } catch (error) {
-      if (run !== epoch || owner !== scope()) return;
-      report(error?.code === 'note_changed' ? error.message : pinned ? '고정하지 못했어요. 다시 시도해 주세요.' : '고정을 풀지 못했어요. 다시 시도해 주세요.');
-    } finally { if (run === epoch) lock(false); else busy = false; }
+    };
+    quickAct({key: 'note:' + id, apply: put(pinned), revert: put(!pinned), fail: pinned ? '고정하지 못했어요' : '고정을 풀지 못했어요',
+      send: async opt => { const saved = await setNotePinned(notes.find(n => n.id === id) || target, pinned, rt); if (owner === scope() && opt.latest()) applySaved(id, saved); }});
+    report('');
+    showToast(pinned ? '노트를 맨 위에 고정했어요.' : '고정을 풀었어요.');
   }
   // NOTE-링크원문: ⋯ [원문 가져오기] — 노트 위 [가져오기]와 같은 한 길(note-import.js importIntoNote). 끝·실패는 공용 작은 알림과 원문 칸.
   async function importLink(note) {
@@ -2258,27 +2261,44 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     }
   }
   // Moves notes and folders; one notice with [되돌리기] (Ctrl+Z too, small-notice.js) puts each back where it was.
+  // UI-바로반영(이슈 3885): 노트는 누르는 즉시 새 폴더로 옮겨 보이고(알림·[되돌리기]도 곧바로), 서버 쓰기는 노트마다 quick-act.js 줄로 뒤에서
+  //   (같은 노트는 고정과 한 줄 — 차례대로·마지막 뜻만, 거절하면 그 노트만 제자리로 + '옮기지 못했어요 [다시 시도]'). [되돌리기]도 곧바로.
+  //   폴더 옮기기는 이름 폴더를 표로 옮기는 일(adopt)이 먼저 있어 지금처럼 서버 답 뒤에 옮긴다(드묾).
+  const noteInFolder = (note, folder) => {
+    const metadata = {...(note.metadata && typeof note.metadata === 'object' ? note.metadata : {})};
+    if (folder) { metadata.folder_id = folder.id; metadata.folder = String(folder.name || '').trim(); } else { delete metadata.folder_id; delete metadata.folder; }
+    return {...note, metadata};
+  };
+  function moveNote(id, folder, owner) {
+    const before = notes.find(n => n.id === id); if (!before) return;
+    const put = f => () => { if (owner !== scope()) return; notes = notes.map(n => n.id === id ? noteInFolder(n, f) : n); if (selected?.id === id) selected = notes.find(n => n.id === id) || selected; renderList(); if (selected) paintMeta(); };
+    const fromId = folderOf(before), from = fromId ? folderById(fromId) : null;
+    quickAct({key: 'note:' + id, apply: put(folder), revert: put(from), fail: '옮기지 못했어요',
+      send: async opt => { const saved = await setNoteFolderRef(notes.find(n => n.id === id) || before, folder, rt); if (owner === scope() && opt.latest()) applySaved(id, saved); }});
+  }
   async function moveItems(items, targetId, {silent = false} = {}) {
     if (busy || !canEditFolders()) return;
     const target = targetId ? folderById(targetId) : null; if (targetId && !target) return;
-    const owner = scope(), run = ++epoch, done = {notes:[], folders:[]}, total = items.notes.length + items.folders.length;
-    let failed = 0; busy = true; paintSelectBar();
-    try {
-      for (const id of items.folders) {
-        const f = folderById(id); if (!f || f.parent_id === targetId || !canMoveFolder(folders, id, targetId, FOLDER_DEPTH_LIMIT)) { if (f && f.parent_id !== targetId) failed++; continue; }
-        try { if (!f.parent_id) await adopt(id); const row = await updateNoteFolder(id, {parent_id:targetId, sort_order:nextSortOrder(folderSiblings(folders, {free:true, parentId:targetId}))}, rt);
-          if (owner !== scope()) return; folders = folders.map(x => x.id === id ? {...x, ...row} : x); done.folders.push({id, from:f.parent_id || null, order:f.sort_order}); if (targetId) openSet.add(targetId); }
-        catch (error) { failed++; folderSay(noteFolderErrorText(error)); }
-        if (total > 2) folderSay(`옮기는 중 ${done.notes.length + done.folders.length}/${total}`);
-      }
-      for (const id of items.notes) {
-        const note = notes.find(n => n.id === id); if (!note) continue;
-        const from = folderOf(note); if (from === targetId) continue;
-        try { const saved = await setNoteFolderRef(note, target, rt); if (owner !== scope()) return; applySaved(id, saved); done.notes.push({id, from}); }
-        catch { failed++; }
-        if (total > 2) folderSay(`옮기는 중 ${done.notes.length + done.folders.length}/${total}`);
-      }
-    } finally { busy = false; }
+    const owner = scope(), run = ++epoch, done = {notes:[], folders:[]}, total = items.folders.length;
+    let failed = 0;
+    if (items.folders.length) {
+      busy = true; paintSelectBar();
+      try {
+        for (const id of items.folders) {
+          const f = folderById(id); if (!f || f.parent_id === targetId || !canMoveFolder(folders, id, targetId, FOLDER_DEPTH_LIMIT)) { if (f && f.parent_id !== targetId) failed++; continue; }
+          try { if (!f.parent_id) await adopt(id); const row = await updateNoteFolder(id, {parent_id:targetId, sort_order:nextSortOrder(folderSiblings(folders, {free:true, parentId:targetId}))}, rt);
+            if (owner !== scope()) return; folders = folders.map(x => x.id === id ? {...x, ...row} : x); done.folders.push({id, from:f.parent_id || null, order:f.sort_order}); if (targetId) openSet.add(targetId); }
+          catch (error) { failed++; folderSay(noteFolderErrorText(error)); }
+          if (total > 2) folderSay(`옮기는 중 ${done.folders.length}/${total}`);
+        }
+      } finally { busy = false; }
+    }
+    if (owner !== scope()) return;
+    for (const id of items.notes) {
+      const note = notes.find(n => n.id === id); if (!note) continue;
+      const from = folderOf(note); if (from === targetId) continue;
+      moveNote(id, target, owner); done.notes.push({id, from});
+    }
     if (run === epoch) folderSay(failed ? `${failed}개는 옮기지 못했어요. 다시 해 주세요.` : '');
     if (pick.active) { if (failed) pick.items = new Set([...pick.items].filter(k => !done.notes.some(d => 'n:' + d.id === k) && !done.folders.some(d => 'f:' + d.id === k))); else pick.items = null; }
     renderList(); if (selected) paintMeta();
@@ -2287,7 +2307,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const where = target ? `${target.name} 폴더` : OUTSIDE_NAME;
     flash(done);
     notify(`옮겼어요 ${count}개 → ${where}`, {label:`폴더 옮기기 ${count}개`, undo:async () => {
-      for (const d of done.notes) { const note = notes.find(n => n.id === d.id); if (note) applySaved(d.id, await setNoteFolderRef(note, d.from ? folderById(d.from) : null, rt)); }
+      for (const d of done.notes) moveNote(d.id, d.from ? folderById(d.from) : null, owner); // 곧바로 제자리(서버는 앞 쓰기 뒤에 차례대로)
       for (const d of done.folders) { const row = await updateNoteFolder(d.id, {parent_id:d.from, sort_order:d.order}, rt); folders = folders.map(x => x.id === d.id ? {...x, ...row} : x); }
       renderList(); return true;
     }});
@@ -2672,7 +2692,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   async function reload() {
     if (!selected) return;
     const id = selected.id, owner = scope(), run = ++epoch;
-    try { const fresh = await readNoteDocs(rt); if (run !== epoch || owner !== scope()) return; notes = fresh.notes; links = fresh.links; renderList();
+    try { const fresh = await freshRead(() => readNoteDocs(rt)); // UI-바로반영: 방금 옮기거나 고정한 노트의 쓰기가 들어간 뒤에 읽는다 if (run !== epoch || owner !== scope()) return; notes = fresh.notes; links = fresh.links; renderList();
       if (notes.some(n => n.id === id)) open(id); else close({force:true}); }
     catch { if (run === epoch && owner === scope()) say('노트를 다시 불러오지 못했어요. 다시 시도해 주세요.'); }
   }
