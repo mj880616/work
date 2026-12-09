@@ -14,7 +14,8 @@ import {waitHtml, failHtml, emptyHtml} from './wait-state.js';
 // - 기기 저장 없음: 펼친 달·찾기 글자·밀어 둔 줄은 메모리만, 고정·별표는 서버(일기 행 metadata).
 import {readDiaryList, setDiaryMark, diaryPhotos, photoElement, ownerScope} from './diary-data.js';
 import {findFor} from './screen-find.js'; // S70-67 SEARCH-비슷한것찾기: 공용 판정
-import {buildDiaryList, withDoneDays, rowText, dayLabel, diaryPinnedAt, diaryStarredAt, MARK_KEYS} from './diary-list-model.mjs';
+import {buildDiaryList, withDoneDays, rowText, dayLabel, diaryPinnedAt, diaryStarredAt, MARK_KEYS, withMark} from './diary-list-model.mjs';
+import {quickAct, freshRead} from './quick-act.js'; // UI-바로반영(이슈 3885)
 import {odPhotos, odPhotoElement, odTakeWarmMonth} from './diary-onedrive.js';
 import {bindRowSwipe, PICK, EDIT} from './row-swipe.js';
 import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
@@ -39,7 +40,7 @@ export function createDiaryList({host, rt = window.KPTURuntime, odReady = async 
     const run = ++state.epoch, owner = scopeNow();
     state.error = ''; if (!state.loaded) { note.textContent = ''; body.innerHTML = waitHtml({rows:6}); }
     const done = import('./work-day-lines.js').then(m => m.readDoneRecent(rt)).catch(() => null);
-    state.loading = Promise.all([readDiaryList(rt), done]).then(([{rows, truncated}, doneDays]) => {
+    state.loading = Promise.all([freshRead(() => readDiaryList(rt)), done]).then(([{rows, truncated}, doneDays]) => {
       if (run !== state.epoch || owner !== scopeNow()) return;
       Object.assign(state, {owner, loaded:true, rows, done:doneDays, truncated, error:''});
     }, () => {
@@ -116,22 +117,20 @@ export function createDiaryList({host, rt = window.KPTURuntime, odReady = async 
     box.classList.add('has-photo');
   }
 
-  // 📌·★ 바꾸기: 서버에 저장된 뒤 목록을 다시 그린다(실패하면 그대로 두고 알린다).
-  async function toggleMark(day, kind) {
-    const row = rowOf(day); if (!row || state.busy.has(day)) return;
-    const key = MARK_KEYS[kind], on = !(kind === 'pin' ? diaryPinnedAt(row) : diaryStarredAt(row)), owner = state.owner;
-    state.busy.add(day); state.note = ''; paint();
-    try {
-      const saved = await setDiaryMark(row, key, on, rt);
-      if (owner !== state.owner) return;
-      state.rows = state.rows.map(r => (r.journal_day === day ? {...r, metadata:saved.metadata, updated_at:saved.updated_at} : r));
-      onMarked(saved);
-    } catch (error) {
-      if (owner !== state.owner) return;
-      state.note = error?.code === 'note_changed' ? error.message : kind === 'pin' ? '고정을 저장하지 못했어요. 다시 해 주세요.' : '별표를 저장하지 못했어요. 다시 해 주세요.';
-    } finally {
-      if (owner === state.owner) { state.busy.delete(day); paint(); host.querySelector(`[data-diary-lv-star="${CSS.escape(day)}"]`)?.focus({preventScroll:true}); }
-    }
+  // 📌·★ 바꾸기. UI-바로반영(이슈 3885): 누르는 즉시 목록에 보이고(고정은 맨 위로) 서버 쓰기는 quick-act.js 줄로 뒤에서 — 같은 날은 차례대로·마지막 뜻만,
+  //   서버가 거절하면 되돌리고 '…저장하지 못했어요 [다시 시도]'. 서버 답(새 updated_at)은 그 날에 더 새 뜻이 없을 때만 합친다.
+  function toggleMark(day, kind) {
+    const row = rowOf(day); if (!row) return;
+    const key = MARK_KEYS[kind], on = !(kind === 'pin' ? diaryPinnedAt(row) : diaryStarredAt(row)), owner = state.owner, now = new Date();
+    const put = v => () => { if (owner !== state.owner) return; state.rows = state.rows.map(r => (r.journal_day === day ? {...r, metadata:withMark(r.metadata, key, v, now)} : r)); state.note = ''; paint(); };
+    quickAct({key: 'diary:' + day, apply: put(on), revert: put(!on), fail: kind === 'pin' ? '고정을 저장하지 못했어요' : '별표를 저장하지 못했어요',
+      send: async opt => {
+        const saved = await setDiaryMark(rowOf(day) || row, key, on, rt, now);
+        if (owner !== state.owner || !opt.latest()) return;
+        state.rows = state.rows.map(r => (r.journal_day === day ? {...r, metadata:saved.metadata, updated_at:saved.updated_at} : r));
+        onMarked(saved);
+      }});
+    host.querySelector(`[data-diary-lv-star="${CSS.escape(day)}"]`)?.focus({preventScroll:true});
   }
 
   const menu = createAnchoredMenu({id:'diaryListMenu', className:'diary-lv-menu', label:'하루 기록 메뉴', historyKey:'kptuDiaryListMenu', key:t => t.dataset.diaryLvMore,
