@@ -112,7 +112,8 @@ for (const width of [390, 1280]) {
     // 고정 → on top; the menu then says 고정 풀기.
     await press(page, rowMore(page, 'n-plain'), width); await press(page, menu(page).getByRole('button', { name: '고정', exact: true }), width);
     await expect(page.locator('#toast')).toHaveText('노트를 맨 위에 고정했어요.');
-    expect(f.writes).toHaveLength(1); expect(Object.keys(f.writes[0].body)).toEqual(['metadata']);
+    await expect.poll(() => f.writes.length).toBe(1); // UI-바로반영(이슈 3885): 화면이 먼저, 서버 쓰기는 뒤에서
+    expect(Object.keys(f.writes[0].body)).toEqual(['metadata']);
     expect(await page.locator('[data-note-row] .basket-title-text').first().textContent()).toBe('평범한 노트');
     await expect(page.locator('[data-note-row="n-plain"] [data-note-pinned]')).toBeVisible();
     await expect(page.locator('[data-note-detail]')).toBeHidden();
@@ -120,6 +121,7 @@ for (const width of [390, 1280]) {
     await expect(menu(page).locator('button').nth(2)).toHaveText('고정 풀기');
     await press(page, menu(page).getByRole('button', { name: '고정 풀기', exact: true }), width);
     await expect(page.locator('#toast')).toHaveText('고정을 풀었어요.');
+    await expect.poll(() => f.writes.length).toBe(2);
     expect(f.writes[1].body.metadata).toEqual({});
     // 수정 → that note's edit view.
     await press(page, rowMore(page, 'n-md'), width); await press(page, menu(page).getByRole('button', { name: '수정', exact: true }), width);

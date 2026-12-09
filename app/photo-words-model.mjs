@@ -73,3 +73,16 @@ export function planEdit(rows, row, word) {
 
 // 칩 글(화면 읽기 이름): '자동 찾는 말 개' / '찾는 말 바다'.
 export const chipName = row => `${row?.origin === 'auto' ? '자동 찾는 말' : '찾는 말'} ${row?.word ?? ''}`;
+
+// PHO1(요청 3652번 ②): 같은 사진이 두 곳에 있어 한 장으로 합쳐 보일 때, 정보 칸 '찾는 말'은 숨은 사본(다른 출처 칸)에 붙은 말도 함께 보인다.
+// own = 보이는 칸의 줄(숨김 포함), copyRows = 사본들의 줄(숨김 포함). 같은 말(큰·작은 글자 같게)은 한 번 — 보이는 칸 줄이 먼저다.
+// 보이는 칸에서 숨긴 말, 또는 어느 사본에서든 숨긴 말은 사본 쪽에서 다시 나오지 않는다(지운 자동 말은 다시 안 붙음 규칙 그대로).
+export function withCopyWords(own, copyRows) {
+  const key = r => String(r?.word ?? '').toLowerCase();
+  const mine = (Array.isArray(own) ? own : []).filter(r => r && typeof r.word === 'string');
+  const rest = (Array.isArray(copyRows) ? copyRows : []).filter(r => r && typeof r.word === 'string');
+  const block = new Set([...mine.map(key), ...rest.filter(r => r.hidden_at).map(key)]);
+  const out = [...mine];
+  for (const r of rest) { if (r.hidden_at || block.has(key(r))) continue; block.add(key(r)); out.push(r); }
+  return out;
+}

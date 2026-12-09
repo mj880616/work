@@ -363,6 +363,11 @@ function withoutFreshness(url) {
 // never logged (no console calls; Workers Logs are off in wrangler.toml) and these responses are never cached.
 const SHARE_PAGE = '/work/share/';
 const SHARE_READ_URL = 'https://xmlkxfjeagycwttklxjw.supabase.co/functions/v1/share-page-read';
+// SHR1(#3717): Supabase runs an Edge Function in the region closest to its caller. Link-preview fetchers (Telegram's are in
+// Europe) reach a Worker near them, so without this the function ran far from the database (ap-northeast-2) and its
+// several database round trips passed the time limit: the card fell back to the shared one. The Worker (a server, no
+// CORS) asks for the database's region on every lookup. Browsers are unchanged (a custom header would need a preflight).
+const SHARE_READ_HEADERS = Object.freeze({ 'Content-Type': 'application/json', 'x-region': 'ap-northeast-2' });
 const SHARE_TOKEN = /^[0-9a-f]{64}$/;
 // SHARE-보관함·HTML공유: short address = name (a-z 0-9, single hyphens, 2-40) + "-" + 8 letters the DB made (no l·o·0·1).
 // Sent as bokdoong.com/s/<it>; people are sent (302) to the share page on work (not the Web2 host), preview bots get the card here.
@@ -425,7 +430,7 @@ function shareInfo(ask, timeoutMs = SHARE_TITLE_TIMEOUT_MS) {
   const lookup = (async () => {
     const response = await fetch(new Request(SHARE_READ_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: SHARE_READ_HEADERS,
       body: JSON.stringify({ ...ask, preview: true }),
       redirect: 'manual',
       signal: controller.signal
@@ -495,7 +500,7 @@ async function shareImage(ask, timeoutMs = SHARE_IMAGE_TIMEOUT_MS) {
   const lookup = (async () => {
     const response = await fetch(new Request(SHARE_READ_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: SHARE_READ_HEADERS,
       body: JSON.stringify({ ...ask, image: true }),
       redirect: 'manual',
       signal: controller.signal

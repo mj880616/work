@@ -885,7 +885,8 @@ const dateLocked = () => !!edit && (edit.busy || !!edit.pump || (!!edit.row && !
 // '일기에 사진 2장 올렸어요', 못 올렸으면 '일기에 사진 1장 못 올렸어요' + 까닭 + [다시 올리기](못 올린 것만, 누를 때까지 남음).
 // 올라간 사진의 코멘트는 다 올린 뒤 한 번 쓴다(코멘트는 올라간 사진의 Drive ID에 붙으므로). 저장하지 않고 닫은 창과 달리 올린 사진을 다시 빼지 않는다.
 const behindSessions = new Set();
-window.addEventListener('kptu:before-reload', event => { if (event?.detail && [...behindSessions].some(session => session.pump)) event.detail.otherDraft = true; });
+// UPD2: 열려 있는 쓰기 칸의 쓰던 글·고른 사진(dirty)과 저장 중(busy)도 새로 읽기 전에 막는다(저절로 바꾸기·[최신화] 같은 길). 편집기가 창 밖 화면이라 공용 추적에 안 잡힌다.
+window.addEventListener('kptu:before-reload', event => { if (event?.detail && ([...behindSessions].some(session => session.pump) || (!!edit && (edit.busy || dirty())))) event.detail.otherDraft = true; });
 function sendBehind(session, list) {
   session.behind = true; behindSessions.add(session);
   session.note?.close(); session.note = null; session.failNote?.close(); session.failNote = null;
