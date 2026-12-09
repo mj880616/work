@@ -89,3 +89,75 @@ test('접기·펼치기(폭 412 → 700 → 412): 칸 수와 [메뉴] 창 목록
   // 저장값(하단바 5칸)은 바뀌지 않았다.
   expect(await page.evaluate(()=>window.KPTUMenuLayout.current().bar)).toEqual(['home','note','calendar','team','photos']);
 });
+
+// FBB2 빈묶음선없음(VF48 남은 문제): [메뉴] 창 메뉴 묶음이 비면 계정 묶음 아래 구분선과 묶음을 그리지 않는다(빈 자리·빈 선 없음).
+// 위 메뉴가 비고 아래 붙는 메뉴만 남으면 선 위가 빈 묶음이라 아래 칸 선도 긋지 않는다. 남는 메뉴가 있으면 전과 같다.
+const sheetShape=page=>page.locator('#mobileMenu .mobile-menu-panel').evaluate(panel=>{
+  const shown=el=>!!el&&el.getClientRects().length>0;
+  const sep=panel.querySelector(':scope > .mobile-menu-sep'),nav=panel.querySelector('nav[aria-label="더 보기"]');
+  const last=[...panel.children].filter(shown).at(-1);
+  return {sep:shown(sep),nav:shown(nav),tailLine:!!nav?.querySelector('[data-menu-tail-line]'),items:nav?[...nav.querySelectorAll('button')].map(b=>b.dataset.menuId||b.dataset.view):[],last:last?.id||last?.className||last?.tagName};
+});
+for(const [name,width,menuLayout,want] of [
+  ['펼친 폴드 700 · 숨긴 메뉴 빼고 모두 하단바로',700,USER,{sep:false,nav:false,tailLine:false,items:[],last:'mobileAccountGroup'}],
+  ['펼친 폴드 700 · 기본 구성(읽기·조직·사업이 하단바로)',700,null,{sep:false,nav:false,tailLine:false,items:[],last:'mobileAccountGroup'}],
+  ['펼친 폴드 700 · 메뉴가 남으면 그대로',700,{bar:['home','note','calendar','photos'],rest:['read','files','team']},{sep:true,nav:true,tailLine:false,items:['team'],last:'NAV'}],
+  ['펼친 폴드 700 · 위 메뉴가 비고 아래 칸만 남으면 아래 칸 선 없음',700,{bar:['home','note','calendar','photos'],rest:['read','files','bottom','team']},{sep:true,nav:true,tailLine:false,items:['team'],last:'NAV'}],
+  ['접은 폰 412 · 하단바 밖 메뉴를 모두 숨김',412,{bar:['home','note','calendar','files','photos'],rest:['bottom','hidden','read','team']},{sep:false,nav:false,tailLine:false,items:[],last:'mobileAccountGroup'}],
+  ['접은 폰 412 · 위 메뉴와 아래 칸이 다 있으면 선 그대로',412,{bar:['home','note','calendar','files','photos'],rest:['read','bottom','team']},{sep:true,nav:true,tailLine:true,items:['read','team'],last:'NAV'}],
+]){
+  test(`FBB2 [메뉴] 창 빈 묶음: ${name}`,async({page})=>{
+    test.setTimeout(90000);
+    await page.setViewportSize({width,height:width<600?844:820});
+    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    await openHome(page,{features:OPERATOR_MENU_FEATURES,menuLayout});
+    await expect.poll(()=>barIds(page)).toContain('menu');
+    await openSheet(page);
+    await expect.poll(()=>sheetShape(page)).toEqual(want);
+    await closeSheet(page);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('FBB2 접기·펼치기(412 → 700 → 412): 비면 빠졌던 구분선·묶음이 접으면 다시 그려짐',async({page})=>{
+  test.setTimeout(90000);
+  await page.setViewportSize({width:412,height:844});
+  await openHome(page,{features:OPERATOR_MENU_FEATURES,menuLayout:USER});
+  await expect.poll(()=>barIds(page)).toEqual(['home','note','calendar','team','photos','menu']);
+  await page.setViewportSize({width:700,height:820});
+  await expect.poll(()=>barIds(page)).toEqual(['home','note','calendar','team','photos','read','files','menu']);
+  await openSheet(page);
+  expect(await sheetShape(page)).toEqual({sep:false,nav:false,tailLine:false,items:[],last:'mobileAccountGroup'});
+  await closeSheet(page);
+  await page.setViewportSize({width:412,height:844});
+  await expect.poll(()=>barIds(page)).toEqual(['home','note','calendar','team','photos','menu']);
+  await openSheet(page);
+  expect(await sheetShape(page)).toEqual({sep:true,nav:true,tailLine:false,items:['read','files'],last:'NAV'});
+  // 다시 붙은 묶음에서도 줄을 누르면 그 화면으로 간다(같은 노드라 끌기·누르기 처리가 그대로).
+  await page.locator('#mobileMenu nav button[data-menu-id="files"]').click();
+  await expect(page.locator('#mobileMenu')).toBeHidden();
+  await expect.poll(()=>page.evaluate(()=>window.KPTURouter?.currentView?.()||document.querySelector('.view-panel:not(.hidden)')?.id)).not.toBe('homeView');
+});
+
+test('FBB2 펼친 폴드 700 · 위 메뉴가 비고 아래 칸만 남은 [메뉴] 창: 끌어 순서를 바꾸면 아래 칸 안에서만 바뀜(위 메뉴로 새지 않음)',async({page})=>{
+  test.setTimeout(90000);
+  await page.setViewportSize({width:700,height:820});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const {prefs}=await openHome(page,{features:OPERATOR_MENU_FEATURES,menuLayout:{bar:['home','calendar','team'],rest:['note','files','bottom','read','photos']}});
+  await expect.poll(()=>barIds(page)).toEqual(['home','calendar','team','note','files','menu']);
+  await openSheet(page);
+  await expect.poll(()=>sheetShape(page)).toEqual({sep:true,nav:true,tailLine:false,items:['read','photos'],last:'NAV'});
+  const item=id=>page.locator(`#mobileMenu nav button[data-reorder-id="${id}"]`);
+  // 창이 올라오는 움직임이 멈춘 뒤 자리를 읽는다.
+  const steady=async loc=>{let before='';for(let i=0;i<40;i++){const box=await loc.boundingBox(),key=JSON.stringify(box);if(key===before)return box;before=key;await page.waitForTimeout(100);}return loc.boundingBox();};
+  const from=await steady(item('photos')),to=await steady(item('read'));
+  const sx=from.x+from.width/2,sy=from.y+from.height/2;
+  await page.mouse.move(sx,sy);await page.mouse.down();
+  await page.mouse.move(sx,sy-8,{steps:3});
+  await page.mouse.move(sx,to.y+4,{steps:8});
+  await page.mouse.up();
+  await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['note','files','bottom','photos','read']);
+  expect(prefs.value.menu_layout.bar).toEqual(['home','calendar','team']);
+  await expect.poll(()=>sheetShape(page)).toEqual({sep:true,nav:true,tailLine:false,items:['photos','read'],last:'NAV'});
+  expect(errors).toEqual([]);
+});

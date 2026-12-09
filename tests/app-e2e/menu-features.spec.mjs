@@ -12,7 +12,7 @@ const placed=page=>page.evaluate(()=>{
   const view=el=>el.dataset.menuId||el.dataset.view||el.dataset.basketKindNav||''; // NAV-파일·읽기합침: 하위 줄 칸은 칸 이름
   const sheet=document.querySelector('#mobileMenu nav[aria-label="더 보기"]'),nav=document.querySelector('#appNav'),tabs=document.querySelector('#appView .mobile-tabs');
   return {
-    sheet:[...sheet.querySelectorAll('button')].map(view),
+    sheet:sheet?[...sheet.querySelectorAll('button')].map(view):[], // FBB2: 창 메뉴 묶음이 비면 묶음(nav)째 그리지 않는다
     pc:[...nav.querySelectorAll('.nav-btn[data-view],.nav-btn[data-basket-kind-nav]')].map(view),
     bar:[...tabs.querySelectorAll('button[data-view],button[data-basket-kind-nav]')].map(view),
   };

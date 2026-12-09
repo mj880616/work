@@ -41,6 +41,12 @@ const toNodes = html => { const tpl = document.createElement('template'); tpl.in
 const wideBar = globalThis.matchMedia?.(WIDE_BAR_QUERY) || null;
 const isWide = () => !!wideBar?.matches;
 const phoneNow = () => phoneSplit(layout, isWide());
+// FBB2 빈묶음선없음: [메뉴] 창의 메뉴 묶음(구분선 + nav)은 이 그리기 한 곳이 그리거나 뺀다. 묶음이 비면(펼친 폴드에서 남은 메뉴가 모두 하단바로
+// 올라갔거나, 어느 폭이든 하단바 밖 메뉴를 모두 숨겼을 때) 구분선과 묶음을 화면에 두지 않는다(숨김 표시가 아니라 DOM에서 뺌).
+// 빼 둔 동안에도 같은 노드를 다시 붙이도록, 그리기 전(모듈을 읽을 때) 한 번 잡아 둔다. [메뉴] 창 끌기(topbar-actions.js)도 이 노드를 쓴다.
+const sheetPanel = globalThis.document?.querySelector('#mobileMenu .mobile-menu-panel');
+export const sheetNav = sheetPanel?.querySelector('nav[aria-label="더 보기"]') || null;
+const sheetSep = sheetPanel?.querySelector(':scope > .mobile-menu-sep') || null;
 function paintPhone() {
   const phone = phoneNow();
   const tabs = document.querySelector('#appView .mobile-tabs'), menuTab = document.getElementById('mobileMenuTab');
@@ -49,13 +55,19 @@ function paintPhone() {
     for (const node of toNodes(phone.bar.map(id => itemButtonHtml(itemOf(id), 'bar')).join(''))) tabs.insertBefore(node, menuTab);
     tabs.style.setProperty('--kptu-tab-count', String(phone.bar.length + 1));
   }
-  const nav = document.querySelector('#mobileMenu .mobile-menu-panel nav[aria-label="더 보기"]');
+  const nav = sheetNav;
   if (nav) {
     [...nav.children].forEach(el => el.remove());
     // MENU-세칸: 아래 붙는 메뉴(tail)는 [메뉴] 창 맨 아래, 선 하나 아래에(PC 왼쪽 맨 아래 묶음과 같은 규칙). 비면 선도 없다.
+    // FBB2: 위 메뉴가 비면 선 위가 빈 묶음이라 선도 긋지 않는다(계정 묶음 아래 구분선 하나만). 그때 창의 줄은 모두 아래 붙는 메뉴다(data-sheet-tail-only, 끌기가 읽음).
+    const lined = phone.rest.length > 0 && phone.tail.length > 0;
     const html = phone.rest.map(id => itemButtonHtml(itemOf(id), 'sheet')).join('')
-      + (phone.tail.length ? SHEET_TAIL_LINE + phone.tail.map(id => itemButtonHtml(itemOf(id), 'sheet')).join('') : '');
+      + (lined ? SHEET_TAIL_LINE : '') + phone.tail.map(id => itemButtonHtml(itemOf(id), 'sheet')).join('');
     nav.prepend(...toNodes(html));
+    nav.toggleAttribute('data-sheet-tail-only', !phone.rest.length && phone.tail.length > 0);
+    const empty = !phone.rest.length && !phone.tail.length;
+    if (empty) { sheetSep?.remove(); nav.remove(); }
+    else if (!nav.isConnected && sheetPanel) sheetPanel.append(...[sheetSep, nav].filter(Boolean));
   }
 }
 
