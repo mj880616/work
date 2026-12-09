@@ -334,7 +334,8 @@ for (const width of [412, 1280]) test(`노트 [공유…] 링크 칸 [링크 복
     const shareBtn = linkSec(page).locator('[data-ns-act="link-share"]');
     await expect(shareBtn).toBeDisabled();
     expect(Number(await shareBtn.evaluate(el => getComputedStyle(el).opacity))).toBeLessThan(1);
-    await shareBtn.click({ force: true });
+    // 흐린 단추를 눌러도 아무 일 없음(창이 올라오는 중이면 화면 밖일 수 있어 위치 없이 누름).
+    await shareBtn.evaluate(el => el.click());
     expect(server.pages.length).toBe(0);
     expect(await page.evaluate(() => window.__shared.length)).toBe(0);
     let w = await widths(row);
