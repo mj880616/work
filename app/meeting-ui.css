@@ -269,7 +269,7 @@
 #appView #reportTop .report-kind-bar:not(.is-filter-panel)>.report-filter-name::after{content:":"}
 #appView #reportTop .report-kind-bar>.report-filter-name[hidden]{display:none} /* 이름 칸은 짝 상자가 빠지면 함께 빠진다(report-filter-chip.js paint가 hidden을 맞춤) */
 #appView #reportTop .report-kind-bar.is-filter-panel>[hidden]{display:none}
-#meetingModal .report-kind-pick{display:flex;align-items:center;gap:var(--kptu-space-2);min-width:0;margin:0 0 var(--kptu-space-2)}
+#meetingModal .report-kind-pick{display:flex;align-items:center;gap:var(--kptu-space-2);min-width:0;margin:0} /* 아래 간격은 기본정보 격자 간격 하나(V93-FM1, ui-standard.css) */
 #meetingModal .report-kind-pick>#meetingKindPick{flex:0 1 auto;min-width:0;max-width:100%}
 #meetingModal label[hidden],#meetingRoundDetailModal label[hidden]{display:none}
 @media(min-width:600px){
@@ -291,7 +291,8 @@
 .field-btn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* UPD-요약부품통일 ①: 사업 보고 수정 창의 곳마다 요약 칸 + 작은 [AI 요약](바구니 연결 칸과 같은 모양). */
-#meetingRoundDetailModal .report-link-summaries { display:grid; gap:10px; margin-top:8px; }
+/* 숨김(hidden)이면 그리지 않는다. 위 간격은 기본정보 격자 간격 하나(V93-FM1, ui-standard.css). */
+#meetingRoundDetailModal .report-link-summaries:not([hidden]) { display:grid; gap:10px; }
 #meetingRoundDetailModal .report-link-summary textarea { box-sizing:border-box; width:100%; min-height:64px; }
 #meetingRoundDetailModal .report-link-summary button.mini { width:auto; min-width:0; flex:none; box-sizing:border-box; height:var(--ds-compact-height,32px); min-height:var(--ds-compact-height,32px); margin:0; padding:0 var(--ds-compact-pad-x,12px); font-size:var(--ds-compact-text,13px); line-height:1; white-space:nowrap; }
 #meetingRoundDetailModal .ai-summary-row,#meetingRoundDetailModal .ai-summary-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:6px; }

@@ -149,13 +149,13 @@ test('추천: 좋아요·별로예요는 서버에 저장되고 새로고침 뒤
   const dislike = n => rows(page).nth(n).locator('[data-rc-rate="dislike"]');
   await like(0).click();
   await expect(like(0)).toHaveAttribute('aria-pressed', 'true');
-  expect(f.store.ratings.get(uid(1)).rating).toBe(1);
+  await expect.poll(() => f.store.ratings.get(uid(1))?.rating).toBe(1); // UI-바로반영(이슈 3885): 화면이 먼저, 서버 쓰기는 뒤에서
   expect(await noticeText(page)).toContain('좋아요');
   await dislike(1).click();
   await expect(rows(page).last().locator('.rc-open')).toHaveText('가상 기사 2'); // 별로예요 → 맨 아래, 지우지 않음
   await expect(rows(page).last()).toHaveClass(/is-down/);
   await expect(rows(page)).toHaveCount(12);
-  expect(f.store.ratings.get(uid(2)).rating).toBe(-1);
+  await expect.poll(() => f.store.ratings.get(uid(2))?.rating).toBe(-1);
   // 새로고침 뒤: 서버에서 다시 읽어 같은 상태.
   await page.reload();
   await openRecs(page, 1280);
@@ -165,10 +165,10 @@ test('추천: 좋아요·별로예요는 서버에 저장되고 새로고침 뒤
   // 같은 단추를 다시 누르면 취소(서버 줄도 지워짐), 별로예요를 취소하면 제자리로.
   await rows(page).first().locator('[data-rc-rate="like"]').click();
   await expect(rows(page).first().locator('[data-rc-rate="like"]')).toHaveAttribute('aria-pressed', 'false');
-  expect(f.store.ratings.has(uid(1))).toBe(false);
+  await expect.poll(() => f.store.ratings.has(uid(1))).toBe(false);
   await rows(page).last().locator('[data-rc-rate="dislike"]').click();
   await expect(rows(page).nth(1).locator('.rc-open')).toHaveText('가상 기사 2');
-  expect(f.store.ratings.size).toBe(0);
+  await expect.poll(() => f.store.ratings.size).toBe(0);
   expect(f.errors).toEqual([]);
 });
 

@@ -76,15 +76,17 @@ for(const width of [1440,412])test(`${width}: 이번 주 주간 보고 칸 — �
   const paper=dlg.locator('[data-bp-paper]');
   // ① 보고 제목(사실 기록)은 나오고, 내부 정례 회의·늘 빼는 종류는 표와 세부 내용 어디에도 없다. 안내 글·[다시 올리기]도 없다.
   await expect(paper).toContainText('합성 간담회');
-  for(const hidden of ['노조 상집','본부 집행위','궤도 집행국','늘 빼는 종류','뺀 회의','다시 업로드'])await expect(paper).not.toContainText(hidden);
+  for(const hidden of ['노조 상집','본부 집행위','궤도 집행국','늘 빼는 종류','뺀 회의','다시 올리기'])await expect(paper).not.toContainText(hidden);
   // ③ AI: 호출 0, [AI 초안]·(고침)·예전에 저장된 AI 값은 보이지 않는다.
   for(const gone of ['AI 초안','(수정됨)','예전에 저장된 AI 한 줄'])await expect(dlg).not.toContainText(gone);
   // 보고가 있는 줄(세부 과제 '국토부 대응')과 보고가 없는 줄('산자부 대응')이 모두 표에 있다.
   const rowOf=name=>dlg.locator('.biz-sum-table tbody tr',{has:page.locator('td:nth-child(1)',{hasText:name})});
   const withReport=dlg.locator('.biz-sum-table tbody tr',{hasText:TASK_WITH}).first();
   const empty=dlg.locator('.biz-sum-table tbody tr',{hasText:TASK_EMPTY}).first();
-  await expect(withReport.locator('[data-bp-recs]')).toHaveCount(0); // 진행 칸 글이 비어 있으면 보고 제목은 접지 않고 칸에 바로 보인다(12/5 결정)
-  await expect(withReport.locator('[data-bp-rec-inline]')).toContainText('합성 간담회');
+  // V93-BR6(12/9, 12/5 '읽기만으로 바로 보임'을 바꿈): 빈 칸이던 보고 있는 줄은 보고 제목이 칸 글(사람 글과 같은 줄)로 들어오고, 원본은 접힘으로.
+  await expect(withReport.locator('.biz-hand-line')).toContainText(['합성 간담회']);
+  await expect(withReport.locator('[data-bp-rec-inline]')).toHaveCount(0);
+  await expect(withReport.locator('[data-bp-recs]')).toHaveText(/이번 주 기록 1/);
   await expect(empty).toBeVisible();
   await expect(empty.locator('[data-bp-recs]')).toHaveCount(0); // 그 주 기록이 없으면 '이번 주 기록'도 없다
   // ② 보고 없는 줄의 진행 칸: 누르면 글 칸, Ctrl+Enter 저장.

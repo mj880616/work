@@ -1,6 +1,7 @@
 import {waitHtml, failHtml, emptyHtml} from './wait-state.js';
 import {sendSignal, setMark} from './now-marks.js';
-import {deleteMine, dropSaved, DELETE_LABEL, DELETE_BOTH_LABEL, SAVE_LABEL, SAVED_LABEL, SAVED_ARIA, RELEASE_LABEL, RELEASE_ARIA} from './now-row-acts.js';
+import {quickAct, freshRead} from './quick-act.js';
+import {keyOf, deleteMine, dropSaved, DELETE_LABEL, DELETE_BOTH_LABEL, SAVE_LABEL, SAVED_LABEL, SAVED_ARIA, RELEASE_LABEL, RELEASE_ARIA} from './now-row-acts.js';
 import {readMarkOf, readMemoNote, readBody, readArticleCols, readSentences, readSavedDetail} from './feed-shared.js';
 import {createMemoThread} from './memo-thread.js';
 import {requestNoteDocOpen} from './basket-note-tasks.js';
@@ -20,7 +21,7 @@ import {flashDone} from './press-feedback.js';
 import {bindSelectZone} from './text-select-bar.js';
 import {paintMarks, bindMarks, sourceMarks, loadHighlights, highlightsNow, highlightById, onHighlights, noteFromSelection, revealMark, markActions} from './text-highlights.js';
 import {spotOf} from './text-highlights-model.mjs';
-import {detailBody, detailView, detailError, itemKey, RELATED_LABEL, interestHit, needsRead, titlePending, hasMaterial, unreadReason, bodyView, legacyBody, reopenBody, canTranslate, translatedBlocks, translateError, TRANSLATE_FUNCTION, blocksBody, copyArticleText, canHandFill, handInitial, handRequest, handError, HAND_LIMITS, handPhotoKind, handPhotoLine, insertPhotoLine, insertPhotoLines, ownPhotoOf, photoToken, tokensIn, photoFileError, HAND_PHOTOS_MAX, handPhotoCount, bodyFirstUrl, movedUrlValues, textWithUrls, handNoText, handShort, noMaterialLine, SHORT_SUMMARY_TEXT, NO_BODY_SUMMARY_TEXT, editFeedsSummary, canRefetch, canRefetchMenu, unreadLead, isNoMaterial, handBodyRequest, HAND_BODY_MAX, sameDetail, savedUsable, urlLinksHtml} from './now-model.mjs';
+import {detailBody, detailView, detailError, itemKey, RELATED_LABEL, interestHit, needsRead, titlePending, hasMaterial, unreadReason, bodyView, legacyBody, reopenBody, canTranslate, translatedBlocks, translateError, TRANSLATE_FUNCTION, blocksBody, copyArticleText, canHandFill, handInitial, handRequest, handError, HAND_LIMITS, handPhotoKind, handPhotoLine, insertPhotoLine, insertPhotoLines, ownPhotoOf, photoToken, tokensIn, photoFileError, HAND_PHOTOS_MAX, handPhotoCount, bodyFirstUrl, movedUrlValues, textWithUrls, handNoText, handShort, noMaterialLine, SHORT_SUMMARY_TEXT, NO_BODY_SUMMARY_TEXT, editFeedsSummary, canRefetch, canRefetchMenu, unreadLead, isNoMaterial, handBodyRequest, HAND_BODY_MAX, sameDetail, savedUsable, urlLinksHtml, MEDIA_REMOVE_LABEL} from './now-model.mjs';
 import {clipboardFiles} from './paste-files.mjs';
 import {editBlocks, editView, sameBlocks, lostMarks, lostNote, EDIT_LABEL} from './body-edit-model.mjs';
 import {blocksToDoc, docToBlocks} from './body-edit-doc.mjs';
@@ -87,7 +88,7 @@ const DETAIL_TIMEOUT_MS = 75000;
 const saveFailNote = e => (e?.status ? `저장하지 못함 · HTTP ${e.status}` : '저장하지 못함 · 잠시 뒤 다시');
 
 // head: {meta: [글자…], title, origTitle, titleLang, lang, url}. item: {type:'outside'|'news', id}.
-export function createNowDetail({box, topics = () => [], onClose, onChanged, onSignal, onRelated, onRead} = {}) {
+export function createNowDetail({box, topics = () => [], onClose, onChanged, onSignal, onRelated, onRead, mediaOf = () => null, onRemoveMedia = null} = {}) {
   let cur = null; // {item, head, body, detail, failed, unread, making, reading, note, marks, memo(옛 노트 메모), busy, tr:{on, busy, note}, hand:{open, busy, note, init, shown}}
   const details = new Map(); // itemKey → 서버 답(이 탭 메모리만)
   const asking = new Map(); // itemKey → 진행 중인 요약 요청(같은 글 요청이 겹쳐 나가지 않게 — S69-01)
@@ -107,7 +108,7 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
   // S69-01: 화면 쪽 시간 한도 75초(서버 AI 한 요청 30초·잠깐 막힘 한 번 다시 시도 안쪽). 넘으면 기다림을 멈추고 [다시 만들기].
   const askDetail = item => rt().api('/functions/v1/ai-assist', {method: 'POST', body: detailBody(item), singleFlight: false, timeoutMs: DETAIL_TIMEOUT_MS});
   // NEWS-모두에게열기 ③: 글 내용·본문 블록·문장·번역은 공용 표, 별표·보관·숨김·메모는 내 것(feed-shared.js 한 길). item.id = 공용 글 id.
-  const readMarks = item => readMarkOf(item);
+  const readMarks = item => freshRead(() => readMarkOf(item)); // UI-바로반영(이슈 3885): 글을 열며 읽는 사이 [저장]을 누르면 옛 표시가 단추를 덮지 않게 다시 읽는다
   const readMemo = item => readMemoNote(item, MEMO_COLS);
   // 저장 원문 한 줄(없으면 null).
   const readFeedBody = item => readBody(item);
@@ -591,48 +592,35 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
   function close() { seq++; dropField(cur?.edit); cur = null; paint(); }
 
   // ---------- 누르기 ----------
-  async function toggle(act) {
+  // UI-바로반영(이슈 3885): 별표·관심 없음·저장 빼기·삭제는 누르는 즉시 단추(와 목록)를 바꾸고 서버는 뒤에서(quick-act.js — 같은 글은 목록 줄과 한 줄).
+  //   서버가 거절하면 되돌리고 공용 알림 '저장하지 못했어요 [다시 시도]'. 목록을 다시 읽는 쪽(onChanged)은 쓰기가 들어간 뒤에 읽는다.
+  function toggle(act) {
     if (!cur || cur.busy) return;
     if (act === 'star' && cur.marks?.star) { unsave(); return; }
-    const c = cur, item = c.item, m = c.marks || {}, on = !m[act];
-    c.busy = true; c.note = ''; paintActs();
-    try {
-      await setMark(item, act, on);
-      c.marks = {...m, [act]: on};
-      signal(item, on ? act : 'un' + act);
-      onChanged?.(item, act, on);
-    } catch (e) { c.note = saveFailNote(e); }
-    c.busy = false;
-    if (cur === c) { paintActs(); box?.querySelector(`[data-nd-act="${act}"]`)?.focus({preventScroll: true}); }
+    const c = cur, item = c.item, on = !(c.marks || {})[act];
+    const set = v => { c.marks = {...(c.marks || {}), [act]: v}; c.note = ''; onChanged?.(item, act, v); if (cur === c) paintActs(); };
+    quickAct({key: keyOf(item), apply: () => set(on), revert: () => set(!on),
+      send: async opt => { await setMark(item, act, on, opt); signal(item, on ? act : 'un' + act); }});
+    if (cur === c) box?.querySelector(`[data-nd-act="${act}"]`)?.focus({preventScroll: true});
   }
   // [저장됨 ✓] 누르기 = 저장한 글에서 삭제. 줄 ★·밀기와 같은 dropSaved(알림 5초 [되돌리기] — 원래 저장 시각·폴더로).
-  async function unsave() {
+  function unsave() {
     const c = cur;
-    c.busy = true; c.note = ''; paintActs();
-    const mark = on => {
+    c.note = '';
+    dropSaved(c.item, {changed: (item, kind, on) => {
+      if (kind !== 'save') return;
       c.marks = {...(c.marks || {}), star: on};
       onChanged?.(c.item, 'star', on);
-      if (cur === c && !c.busy) paintActs();
-    };
-    try {
-      await dropSaved(c.item, {changed: (item, kind, on) => { if (kind === 'save') mark(on); }});
-      onSignal?.();
-    } catch (e) { c.note = saveFailNote(e); }
-    c.busy = false;
-    if (cur === c) { paintActs(); box?.querySelector('[data-nd-act="star"]')?.focus({preventScroll: true}); }
+      if (cur === c) paintActs();
+    }});
+    onSignal?.();
+    if (cur === c) box?.querySelector('[data-nd-act="star"]')?.focus({preventScroll: true});
   }
-  async function removeCur() {
+  function removeCur() {
     if (!cur || cur.busy) return;
     const c = cur;
-    c.busy = true; c.note = ''; paintActs();
-    try {
-      await deleteMine(c.item, {changed: (item, kind, on) => onChanged?.(item, 'delete', on)});
-      c.busy = false;
-      if (cur === c) onClose?.();
-      return;
-    } catch (e) { c.note = saveFailNote(e); }
-    c.busy = false;
-    if (cur === c) paintActs();
+    deleteMine(c.item, {changed: (item, kind, on) => onChanged?.(item, 'delete', on)});
+    if (cur === c) onClose?.();
   }
   // [번역]: 번역본이 있으면 켜고 끄기만. 없으면 서버 translate(저장본이면 바로 stored) → 줄 읽기 → 블록에 넣기.
   async function toggleTranslate() {
@@ -1010,13 +998,18 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     ? `<button type="button" class="row-act" data-nd-menu="save" aria-label="${RELEASE_ARIA}" title="${RELEASE_ARIA}">${RELEASE_LABEL}</button>`
     : `<button type="button" class="row-act" data-nd-menu="save">${SAVE_LABEL}</button>`);
   function saveFromMenu() { if (cur && !cur.busy) void toggle('star'); }
+  // V93-MD6(2026-12-09 사용자 요청 "글을 읽다가 그 위에 메뉴에서 그 점점점 누르면은 매체 삭제가 나오고"): 원문 ⋯ 맨 끝 [매체 삭제](글자만 경고색).
+  // 그 글의 매체가 켠 매체일 때만(mediaOf — 부른 화면이 매체 표로 판단, 손으로 넣은 글·이미 끈 매체는 없음). 메뉴를 열 때 한 번 그린다.
+  // 누르면 부른 화면의 매체 삭제 한 곳(onRemoveMedia — [매체 ▾] 창 [매체 삭제]와 같은 확인·서버 끔·[되돌리기]). 보던 글은 닫지 않는다.
+  const canRemoveMedia = () => !!(cur && typeof onRemoveMedia === 'function' && mediaOf(cur.item, cur.head));
+  const mediaMenuHtml = () => (canRemoveMedia() ? `<button type="button" class="row-act is-danger" data-nd-menu="media-remove">${MEDIA_REMOVE_LABEL}</button>` : '');
   const obMenu = createAnchoredMenu({id: 'ndObMenu', className: 'topline-add-menu os-menu nd-ob-menu', label: '원문 메뉴', historyKey: 'kptuNowDetailMenu', key: () => (cur ? itemKey(cur.item) : ''),
     canOpen: () => !!cur,
-    render: () => `${part('[data-nd-prose]') ? '<button type="button" class="row-act" data-nd-menu="select">모두 선택</button>' : ''}<button type="button" class="row-act" data-nd-menu="copy">복사</button>${saveMenuHtml()}${canShare() ? `<button type="button" class="row-act" data-nd-menu="share">${SHARE_LABEL}</button>` : ''}${canMenuRefetch() ? '<button type="button" class="row-act" data-nd-menu="refetch">원문 다시 가져오기</button>' : ''}${canEdit() ? '<button type="button" class="row-act" data-nd-menu="edit">수정</button>' : ''}`,
+    render: () => `${part('[data-nd-prose]') ? '<button type="button" class="row-act" data-nd-menu="select">모두 선택</button>' : ''}<button type="button" class="row-act" data-nd-menu="copy">복사</button>${saveMenuHtml()}${canShare() ? `<button type="button" class="row-act" data-nd-menu="share">${SHARE_LABEL}</button>` : ''}${canMenuRefetch() ? '<button type="button" class="row-act" data-nd-menu="refetch">원문 다시 가져오기</button>' : ''}${canEdit() ? '<button type="button" class="row-act" data-nd-menu="edit">수정</button>' : ''}${mediaMenuHtml()}`,
     onAction: (button, active) => {
       if (!cur || active.id !== itemKey(cur.item)) return;
       const a = button.dataset.ndMenu;
-      if (a === 'select') selectAll(); else if (a === 'copy') void copyArticle(part('[data-nd-copy]')); else if (a === 'save') saveFromMenu(); else if (a === 'share') void shareArticle(); else if (a === 'edit') openEdit(); else if (a === 'refetch') void refetchMenu();
+      if (a === 'select') selectAll(); else if (a === 'copy') void copyArticle(part('[data-nd-copy]')); else if (a === 'save') saveFromMenu(); else if (a === 'share') void shareArticle(); else if (a === 'edit') openEdit(); else if (a === 'refetch') void refetchMenu(); else if (a === 'media-remove' && canRemoveMedia()) onRemoveMedia(cur.item, cur.head, part('[data-nd-ob-more]') || box);
     }});
   ndMenus = [obMenu];
   // 고른 글 줄(text-select-bar.js): 이 상세의 원문 칸([data-nd-prose])에서 고른 글만. 출처 = 지금 연 글.

@@ -8,9 +8,9 @@ namespace BasketDrop.App;
 /// </summary>
 internal sealed class HelperForm : Form
 {
-    public const string Lead = "이 프로그램은 PC 파일을 WORK ON+로 올리는 도우미예요.";
+    public const string Lead = "이 프로그램은 PC 파일을 WORK ON+로 올려 줘요.";
     public const string Body = "WORK ON+는 크롬·엣지 같은 인터넷 브라우저에서 씁니다. WORK ON+를 쓰려면 [WORK ON+ 열기]를 누르세요.";
-    public const string Tray = "도우미는 화면 오른쪽 아래 알림 영역에서 조용히 돌아요. 아이콘을 오른쪽 클릭하면 메뉴가 나와요.";
+    public const string Tray = "이 프로그램은 화면 오른쪽 아래 알림 영역에서 조용히 돌아요. 아이콘을 오른쪽 클릭하면 메뉴가 나와요.";
 
     private static HelperForm? _current;
 

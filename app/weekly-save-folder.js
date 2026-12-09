@@ -135,6 +135,38 @@ export function weeklyTarget({rt = window.KPTURuntime, kind = 'personal', day = 
   });
 }
 
+// 요청 3838 LB4: 내보내기를 저장하기 전에 넣을 폴더를 정한다 — 그 종류의 저장 폴더(내 프로필 칸), 보고일의 해가 다르면 연도 폴더 규칙(planYearFolder).
+// 없는 연도 폴더·그 안 폴더는 내 작업공간에 만든다(owner RLS REST, 자료실 폴더 만들기와 같은 길). 드라이브 짝 폴더는 그 뒤 드라이브 맞추기가 만든다.
+// 반환 폴더 줄 | null(정하지 않음·서버 칸 없음·못 읽음 → 지금처럼 저장 뒤 fileWeeklyReport가 묻거나 넣는다). 던지지 않는다.
+export function weeklyTarget({rt = window.KPTURuntime, kind = 'personal', day = ''} = {}) {
+  if (!isWeeklyKind(kind)) return Promise.resolve(null);
+  const owner = ctxOf(rt).user;
+  return queued(async () => {
+    try {
+      const {ws, user} = ctxOf(rt); if (!ws || !user || user !== owner) return null;
+      const pref = await readWeeklyFolders(rt);
+      if (pref.status !== 'ok' || (pref.legacy && kind !== 'personal')) return null;
+      const api = rt.api.bind(rt), got = await readLibraryFolders(api, ws), list = Array.isArray(got) ? [...got] : [];
+      const folder = liveWeeklyFolder(kind === 'personal' ? pref.personal : pref.team, list);
+      if (!folder) return null;
+      const plan = planYearFolder({folder, folders: list, day});
+      if (plan.kind === 'use') return plan.folder;
+      if (plan.kind !== 'make') return null;
+      let year = plan.yearFolder;
+      if (!year) {
+        year = await createLibraryFolder(api, {workspace: ws, project_id: plan.projectId, parent_id: plan.grand, name: plan.year,
+          sort_order: nextSortOrder(folderSiblings(list, {free: true, parentId: plan.grand}))});
+        if (!isFolderId(year?.id)) return folder;
+        list.push(year);
+      }
+      const made = await createLibraryFolder(api, {workspace: ws, project_id: plan.projectId, parent_id: year.id, name: plan.name,
+        sort_order: nextSortOrder(folderSiblings(list, {free: true, parentId: year.id}))});
+      try { window.dispatchEvent(new CustomEvent('kptu:library-folders-changed', {detail: {folder_id: made?.id || year.id}})); } catch { /* 목록 새로 고침 알림만 */ }
+      return isFolderId(made?.id) ? made : folder;
+    } catch (error) { console.warn('weekly target folder', error?.status || '', error?.message || ''); return null; }
+  });
+}
+
 // 막 저장한 주간보고 자료 하나(docId)를 그 종류(kind: 'personal' 내 주간 보고 | 'confirmed' 팀 보고 취합)의 저장 폴더에.
 // 반환 {status:'filed'|'same'|'asked'|'off'|'error'}.
 // target = weeklyTarget이 정한 폴더 id(연도 폴더 포함). 주면 그 폴더가 살아 있을 때 묻지 않고 그 폴더에(서버가 이미 넣었으면 'same').

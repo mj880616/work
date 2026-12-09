@@ -57,7 +57,7 @@ test('letters that look like marks inside a formatted text are escaped, date lin
 });
 
 test('사업 보고 screens use the shared reader and the one write window', () => {
-  const mrd = read('app/meeting-round-detail.js'), team = read('app/team.js'), loader = read('app/view-loader.js');
+  const mrd = read('app/meeting-round-detail.js'), team = read('app/team.js'), loader = read('app/view-loader.js'), write = read('app/record-text-write.js');
   assert.match(mrd, /import \{paintRecordText\} from '\.\/record-text-view\.js'/);
   // S62-02 MTG-원문칸넘침(11/15 명진 '우측 불필요'): 사업 보고 상세의 [원문] 버튼은 없다.
   assert.doesNotMatch(mrd, /rawToggleHtml|mrdResultRaw|mrdSpecialRaw/);
@@ -65,10 +65,14 @@ test('사업 보고 screens use the shared reader and the one write window', () 
   assert.match(mrd, /paintRecordText\(document\.querySelector\('#mrdSpecial'\)/);
   assert.doesNotMatch(mrd, /#mrdResult'\)\.textContent=/);
   // V90-BR1: 글 칸은 노트와 같은 편집기(작은 서식 줄) + [⤢] 같은 쓰기 창, 서식 문서를 글자와 함께 저장.
-  assert.match(mrd, /mountRecordDoc\(document\.querySelector\('#mrdEditTranscript'\)/);
-  assert.match(team, /mountRecordDoc\(\$\('#meetingTranscript'\)/);
+  // V93-PF1: 붙이는 때만 '화면이 보인 뒤 쉬는 틈·창을 열 때'로 미뤘다(같은 mountRecordDoc — record-text-write.js mountRecordDocsLater).
+  assert.match(mrd, /mountRecordDocsLater\('meetings',\[\['#mrdEditTranscript'/);
+  assert.match(mrd, /function mrdStartEdit\(\)\{[^}]*mrdMountEditDocs\(\);/);
+  assert.match(team, /mountRecordDocsLater\('meetings',\[\['#meetingTranscript'/);
+  assert.match(team, /function openMeetingModal\([^)]*\)\{mountEntryDocs\(\);/);
+  assert.match(write, /export function mountRecordDocsLater\(view, fields\)[\s\S]*mountRecordDoc\(box, options\)/);
   assert.match(loader, /meetings:\[[^\]]*'\.\/markdown-view\.css'/);
-  const view = read('app/record-text-view.js'), write = read('app/record-text-write.js');
+  const view = read('app/record-text-view.js');
   assert.match(view, /import\('\.\/markdown-view\.js'\)/); // DOMPurify 정화를 거치는 공용 보기
   assert.match(write, /openEdWindow\(/);
   assert.match(write, /createDocEditor\(/);

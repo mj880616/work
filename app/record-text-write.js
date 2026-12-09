@@ -134,3 +134,15 @@ export function recordDocOf(box) {
   if (!field?.doc || lettersOf(field.doc) !== VALUE.get.call(box)) return null;
   return keptDoc(field.doc);
 }
+
+// V93-PF1(요청 3880): 창 안에 숨어 있는 쓰기 칸(사업 보고 입력 창·고치기 칸)의 편집기는 화면 첫 그림 앞에서 만들지 않는다 — 그 화면(view)이
+// 보이고 한 번 그려진 뒤 쉬는 틈에 붙인다(편집기 프로그램 받기·실행이 첫 열기 앞에서 빠진다). 돌려준 함수를 부르면 바로 붙인다(창을 먼저 열 때).
+// fields: [[칸 선택자, mountRecordDoc 선택값], …]. 붙이는 길은 mountRecordDoc 하나 그대로(두 번 불러도 한 번만 붙음).
+export function mountRecordDocsLater(view, fields) {
+  let done = false;
+  const now = () => { if (done) return; done = true; for (const [selector, options] of fields) { const box = document.querySelector(selector); if (box) mountRecordDoc(box, options); } };
+  const idle = () => requestAnimationFrame(() => setTimeout(() => (window.requestIdleCallback ? window.requestIdleCallback(now, {timeout: 3000}) : now()), 0));
+  if (window.KPTURouter?.current === view) idle();
+  else { const on = event => { if (event.detail?.view !== view) return; window.removeEventListener('kptu:view-changed', on); idle(); }; window.addEventListener('kptu:view-changed', on); }
+  return now;
+}

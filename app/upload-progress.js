@@ -197,7 +197,7 @@ function paintRow(row, job) {
     } else if (job.phase === 'sending' || job.phase === 'waiting') {
       const x = el('button', 'icon-btn up-x', '✕'); x.type = 'button'; x.dataset.upAct = 'cancel'; x.setAttribute('aria-label', `${job.name} 업로드 취소`); acts.append(x);
     } else if (job.phase === 'failed') {
-      if (job.retry) acts.append(textButton('다시', 'retry', `${job.name} 다시 업로드`));
+      if (job.retry) acts.append(textButton('다시', 'retry', `${job.name} 다시 올리기`));
       const x = el('button', 'icon-btn up-x', '✕'); x.type = 'button'; x.dataset.upAct = 'cancel'; x.setAttribute('aria-label', `${job.name} 실패 표시 닫기`); acts.append(x);
     }
   }

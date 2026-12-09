@@ -186,6 +186,7 @@ for (const width of [412, 884, 1280]) {
     await nd.locator('[data-nd-act="star"]').click();
     await expect(nd.locator('[data-nd-act="star"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(nd.locator('[data-nd-act="star"]')).toHaveText('저장됨 ✓'); // S69-03: 눌린 상태 글자
+    await expect.poll(() => server.calls.filter(c => c.what === 'rpc/app_reading_keep').length).toBeGreaterThan(0); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
     expect(server.calls.filter(c => c.what === 'rpc/app_reading_keep').at(-1).body).toEqual({ p_workspace: 'w', p_source: 'outside', p_article: P1, p_on: true, p_saved_at: null });
     expect(server.calls.some(c => c.what === 'app_outside_article_marks' && c.method !== 'GET')).toBe(false);
     await expect.poll(() => server.signals).toEqual([{ workspace_id: 'w', article_id: P1, action: 'star' }]);
@@ -351,12 +352,14 @@ for (const width of [412, 1280]) {
     await star.click();
     await expect(star).toHaveText('저장');
     await expect(star).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(() => server.calls.filter(c => c.what === 'rpc/app_reading_keep').at(-1)?.body.p_on).toBe(false); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
     expect(server.calls.filter(c => c.what === 'rpc/app_reading_keep').at(-1).body).toEqual({ p_workspace: 'w', p_source: 'outside', p_article: P2, p_on: false, p_saved_at: null });
     await expect(page.locator('#kptuNotice:not([hidden]) .kptu-notice-text')).toHaveText('저장한 글에서 삭제했어요');
     await page.waitForTimeout(2500);
     await page.locator('#kptuNotice .kptu-notice-undo').click();
     await expect(star).toHaveText('저장됨 ✓');
     await expect(star).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => server.calls.filter(c => c.what === 'rpc/app_reading_keep').at(-1)?.body.p_on).toBe(true); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
     expect(server.calls.filter(c => c.what === 'rpc/app_reading_keep').at(-1).body).toMatchObject({ p_article: P2, p_on: true, p_saved_at: '2026-10-05T02:00:00Z' });
     await expect(acts.locator('[data-nd-act="dismiss"]')).toHaveCount(0);
 

@@ -178,6 +178,7 @@ for (const width of [412, 884, 1280]) {
     await expect(page.locator('.kptu-ask')).toHaveCount(0); // 되돌릴 수 있어 묻지 않는다
     await expect(page.locator('#kptuNotice .kptu-notice-undo')).toBeVisible();
     // 서버: 보관 함수 하나(끄기) → 읽을 거리 줄 지움 + 별표 폴더 비움. 표시 표의 별표 칸은 없다.
+    await expect.poll(() => savedAt(s, N1)).toBeNull(); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
     expect(s.calls.filter(c => c.what === 'rpc/app_reading_keep').at(-1).body).toEqual({ p_workspace: 'w', p_source: 'news', p_article: N1, p_on: false, p_saved_at: null });
     expect(savedAt(s, N1)).toBeNull();
     expect(s.nmarks.get(N1).folder_id).toBeNull();
@@ -236,8 +237,8 @@ for (const width of [412, 884, 1280]) {
     if (shots) await page.screenshot({ path: `${shots}/detail-from-reading-${width}.png` });
     await det.locator('[data-nd-delete]').click();
     expect(await noticeText(page)).toBe('삭제했어요');
-    await expect.poll(() => savedAt(s, N2)).toBeNull();
-    expect(s.nmarks.get(N2).hidden_at).toBeTruthy();
+    await expect.poll(() => s.nmarks.get(N2).hidden_at).toBeTruthy(); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
+    expect(savedAt(s, N2)).toBeNull();
     expect(s.news.some(n => n.id === N2)).toBe(true); // 공용 기사 행은 그대로
     expect(s.calls.some(c => c.what === 'app_news_articles' && c.method !== 'GET')).toBe(false);
     await page.locator('#kptuNotice .kptu-notice-undo').click();
@@ -301,8 +302,7 @@ test('읽을 거리 412: News에서 보낸 줄을 골라 [삭제] — 묻지 않
   await expect(page.locator('#kptuNotice:not([hidden]) .kptu-notice-text')).toHaveText('2개 삭제했어요');
   await expect(page.locator('.kptu-ask')).toHaveCount(0);
   await expect.poll(() => titles(page)).toEqual([T_R1]);
-  expect(savedAt(s, N1)).toBeNull();
-  expect(savedAt(s, N2)).toBeNull();
+  await expect.poll(() => [savedAt(s, N1), savedAt(s, N2)]).toEqual([null, null]); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
   expect(s.calls.filter(c => c.what === 'rpc/app_reading_keep' && c.body?.p_on === false).map(c => c.body.p_article).sort()).toEqual([N1, N2].sort());
   await page.locator('#kptuNotice .kptu-notice-undo').click();
   await expect.poll(() => titles(page)).toEqual([T_N1, T_R1, T_N2]);

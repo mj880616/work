@@ -370,6 +370,17 @@ export function removePlan(ids = []) {
   }
   return {outside: [...outside], news: [...news]};
 }
+// 매체 수집 멈추기 단추 글자 한 곳(ui-words.md — [매체 ▾] 창 아래 단추·글 읽기 ⋯ 항목).
+export const MEDIA_REMOVE_LABEL = '매체 삭제';
+// V93-MD6 글 읽기 ⋯ [매체 삭제](2026-12-09 사용자 요청 "글을 읽다가 … 점점점 누르면은 매체 삭제가 나오고"): 지금 읽는 글의 매체 줄 하나.
+// 사회운동 글(outside)은 s:키, 언론 기사(news)는 n:키(news- 키만). 매체 표에 없거나(손으로 넣은 글·키 없음) 이미 끈 매체면 null — 메뉴에 항목을 그리지 않는다.
+export function mediaOfItem(type, key, {oc = [], on = [], nc = [], non = []} = {}) {
+  const k = typeof key === 'string' ? key.trim() : '';
+  if (!k) return null;
+  if (type === 'outside') { const s = (oc || []).find(x => x?.key === k); return s && (on || []).includes(k) ? {id: 's:' + k, name: s.name || k} : null; }
+  if (type === 'news') { const s = k.startsWith('news-') ? (nc || []).find(x => x?.key === k) : null; return s && (non || []).includes(k) ? {id: 'n:' + k, name: s.name || k} : null; }
+  return null;
+}
 // 지운 뒤 고른 매체가 남아 있나: 지운 매체(또는 매체가 다 빠진 묶음)를 고르고 있었으면 '전체'로 돌린다.
 export function mediaAfterRemove(pick, ids = [], {oc = [], on = [], nc = [], non = []} = {}) {
   if (!pick || pick === MEDIA_ALL) return MEDIA_ALL;

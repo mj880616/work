@@ -390,13 +390,34 @@ async function loadNow({kit,store,from,areas,tree}){
       filledWs=ws;
     }catch{/* 못 채우면 다음에 다시(빈 칸으로 그림). 글은 로그에 쓰지 않는다 */}
   }
+  const recMap=NM.weekRecords(recs.items,from,NM.rowSpaceMap(tree));
+  rows=await seedNow({kit,rows,from,areas,recMap});
   if(!listening){
     listening=true;
     // 다른 화면(업데이트·소식 [사업])이 사업 기록을 더하면 펼쳐 보이는 이 칸의 '이번 주 기록 n'을 다시 읽는다(쓰는 칸이 있으면 그대로).
     // 다른 화면의 이 부품(홈 [주간 정리]·업무일지·사업 보고)이 지금 상황을 고쳐도 다시 읽는다. 보이지 않을 때 바뀌면 다음에 붙일 때 다시 읽는다.
     window.addEventListener(ND.BIZ_NOW_EVENT,e=>{if(writing===self||!state?.now)return;if(!e.detail?.records&&!e.detail?.week)return;if(state.editing||!box?.isConnected){state.stale=true;return}void paint()});
   }
-  return {status:'ready',rows,recs:NM.weekRecords(recs.items,from,NM.rowSpaceMap(tree)),recsFailed:!!recs.failed};
+  return {status:'ready',rows,recs:recMap,recsFailed:!!recs.failed};
+}
+// V93-BR6(이슈 3881, 사용자 2026-12-09 "요약표는 자유롭게 내가 수기 수정하는 편이 나음"): 그 주 사업 보고 줄·사업 기록 줄을 칸 글 끝에 한 번 덧붙인다(바탕 글).
+// 그 뒤로는 사람이 쓴 글과 똑같이 칸을 눌러 고치고 지운다. 이미 덧붙였거나 지운 줄은 다시 넣지 않는다(그 주 행 auto_lines — 규칙은 business-now-model.mjs seedChange 한 곳).
+// 이번 주부터 앞으로의 주만 덧붙인다(지난 주 표는 그때 글 그대로 — 그 주에 못 넣은 줄은 칸 아래 읽기만). 칸이 아직 없는 서버(적용 전)면 덧붙이지 않는다.
+// 덧붙이기는 그리기 전에 끝난다(표는 한 번에 최종 모양). 못 쓴 칸은 다음에 다시(그 줄은 칸 아래 읽기만으로 보임). 글은 로그에 쓰지 않는다.
+async function seedNow({kit,rows,from,areas,recMap}){
+  const {NM,ND}=kit,rt=window.KPTURuntime;
+  if(!ND.autoReady()||from<weekOf(seoulDateKey(Date.now())).from)return rows;
+  const first=!rows.some(r=>Array.isArray(r.auto_lines)); // 이 작업공간에서 처음 덧붙임(전환 — 이미 글이 있는 칸은 덧붙이지 않음)
+  writing=self;
+  try{
+    for(const a of areas)for(const row of a.rows){
+      const space=String(row.task?.id??a.id);
+      const change=NM.seedChange({rows,spaceId:space,week:from,items:NM.autoItems({reports:row.items||[],records:recMap.get(space)||[]}),first});
+      if(!change)continue;
+      try{rows=await ND.writeNow(rt,{rows,spaceId:space,week:from,change})}catch{/* 다음에 다시 */}
+    }
+  }finally{if(writing===self)writing=null}
+  return rows;
 }
 function toggleRecs(space){
   if(!state?.now)return;
@@ -409,15 +430,20 @@ const findRec=key=>{for(const list of state?.now?.recs?.values?.()||[])for(const
 const recLineHtml=(NM,r)=>`<p class="biz-rec-line">${esc(NM.recordLine(r))}${r.full&&r.full.replace(/\s+/g,' ').trim()!==r.text?` <button type="button" class="row-act" data-bp-raw="${esc(r.key)}" aria-label="${esc(`원문 보기: ${r.text}`)}">원문</button>`:''}</p>`;
 // 이번 주 기록 보이는 방식은 순수 함수 한 곳(business-now-model.mjs recsMode): 진행 칸 글이 비면 칸에 바로 펼침(읽기만 — 기록을 진행 글로 복사하지 않음), 글이 있으면 접힘.
 const recCount=(ref,items)=>items.length+(state.now.recs.get(ref.space)||[]).length;
-const recLinesHtml=(NM,ref,items,records)=>`${factsHtml(items,records)}${(state.now.recs.get(ref.space)||[]).map(r=>recLineHtml(NM,r)).join('')}`;
-// 칸에 바로 펼쳐 보일 기록 목록(글이 비었고 기록이 있을 때만, 아니면 '').
+const recLinesHtml=(NM,ref,items,records,recs=state.now.recs.get(ref.space)||[])=>`${factsHtml(items,records)}${recs.map(r=>recLineHtml(NM,r)).join('')}`;
+// V93-BR6: 아직 칸 글로 들어가지 않은 줄(그 주 행 auto_lines에 없는 것 — 지난 주·못 덧붙인 줄). 칸 글로 들어간 뒤 지운 줄은 여기 없다.
+function pendingOf(ref,items){
+  const keys=state.kit.NM.autoKeys(state.now.rows,ref.space,state.from);
+  return {items:items.filter(it=>!it.meeting||!keys.has(`m:${it.meeting}`)),recs:(state.now.recs.get(ref.space)||[]).filter(r=>!keys.has(`r:${r.key}`))};
+}
+// 칸에 바로 펼쳐 보일 기록 목록(글이 비었고 아직 칸 글로 들어가지 않은 줄이 있을 때 그 줄만, 아니면 '').
 function inlineRecsHtml(ref,items,records,body){
-  const {NM}=state.kit;
-  return NM.recsMode(body,recCount(ref,items))==='inline'?`<div class="biz-rec-list" data-bp-rec-inline>${recLinesHtml(NM,ref,items,records)}</div>`:'';
+  const {NM}=state.kit,p=pendingOf(ref,items);
+  return NM.recsMode(body,recCount(ref,items),p.items.length+p.recs.length)==='inline'?`<div class="biz-rec-list" data-bp-rec-inline>${recLinesHtml(NM,ref,p.items,records,p.recs)}</div>`:'';
 }
 function recsHtml(ref,items,records,body=''){
-  const {NM,chev}=state.kit,n=recCount(ref,items);
-  if(NM.recsMode(body,n)!=='fold')return '';
+  const {NM,chev}=state.kit,n=recCount(ref,items),p=pendingOf(ref,items);
+  if(NM.recsMode(body,n,p.items.length+p.recs.length)!=='fold')return '';
   const open=!!state.openRecs?.has(ref.space);
   const btn=`<button type="button" class="row-act biz-rec-n" data-bp-recs="${esc(ref.space)}" aria-expanded="${open}" aria-label="${esc(`${ref.area} ${ref.task} 이번 주 기록 ${n}`)}">이번 주 기록 ${n} ${chev(open)}</button>`;
   return open?`${btn}<div class="biz-rec-list" data-bp-rec-list>${recLinesHtml(NM,ref,items,records)}</div>`:btn;
@@ -662,6 +688,7 @@ self.mount=(el,{meetings,week,tree=null,groups=null,groupsPending=null,groupsFai
     // 묶음을 기다리며 이미 읽는 중인 같은 주(묶음이 와서 화면이 다시 부른 것)는 다시 읽지 않는다 — 읽던 그림이 묶음과 함께 한 번에 그린다.
     if(state.parked===from&&state.from===from&&state.seen===meetings()&&(!tree||state.treeSeen===tree())){applyFold(state.from);return}
     if(same||(state.editing&&state.from===from)){applyFold(state.from);if(same&&regroup&&!state.editing&&!state.waiting)renderPaper();return} // 쓰는 칸이 있으면 같은 주에서는 다시 그리지 않는다(쓰던 글 보호)
+    if(state.from!==from)state.view=null; // 다른 주로 넘어감: 앞 주 그림(view)은 이 주 것이 아니다 — 이 주를 다 읽기 전에 묶음 소식이 와도 앞 주 그림을 이 주 이름으로 다시 그리지 않는다(PF2)
     state.from=from;state.to=shiftDays(from,6);
   }
   state.seen=meetings();state.stale=false;state.treeSeen=tree?tree():null;

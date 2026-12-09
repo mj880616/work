@@ -151,7 +151,8 @@ function pin(trigger, x, y) {
   const state = { trigger, x, y, observer: null, timer: 0 };
   const menuWidth = () => {
     const panel = document.getElementById(trigger.getAttribute('aria-controls') || '');
-    return parseFloat(panel?.style.width) || panel?.getBoundingClientRect().width || 200;
+    // 그려진 폭(CSS가 정한 폭보다 넓게 그려질 수 있음 — 여는 움직임의 크기 변화는 빼고 잰 offsetWidth)이 먼저, 아직 안 보이면 정해 둔 폭.
+    return panel?.offsetWidth || parseFloat(panel?.style.width) || 200;
   };
   trigger.getBoundingClientRect = () => {
     const w = menuWidth(), left = state.x, top = state.y;

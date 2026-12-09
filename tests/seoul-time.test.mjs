@@ -55,3 +55,13 @@ test('달력은 잘못된 종료일을 걸러내고 나머지 정상 일정을 �
   const good=month.normalizeGoogle({id:'good',start:'2026-10-01T00:30:00+09:00',end:'2026-10-01T01:30:00+09:00'},{});
   assert.equal(good.start.toISOString(),'2026-09-30T15:30:00.000Z');
 });
+// V93-PF1(요청 3880): seoulParts 빠른 길(1990년 뒤 UTC+9 덧셈)은 Intl(Asia/Seoul)과 늘 같은 값이고, 잘못된 값은 전처럼 RangeError다.
+test('seoulParts 빠른 길 = Intl 값(1988 서머타임 앞뒤·자정·연말·윤년·잘못된 값)',()=>{
+  const intl=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+  const viaIntl=at=>{const p=Object.fromEntries(intl.formatToParts(at).map(x=>[x.type,x.value]));return {year:+p.year,month:+p.month-1,day:+p.day,hour:+p.hour,minute:+p.minute,second:+p.second,weekday:new Date(Date.UTC(+p.year,+p.month-1,+p.day)).getUTCDay()}};
+  const samples=['1988-07-01T00:00:00Z','1988-10-08T17:59:59Z','1989-12-31T15:00:00Z','1990-01-01T00:00:00Z','2024-02-28T15:00:00Z','2026-12-31T14:59:59Z','2026-12-31T15:00:00Z','2027-06-30T23:59:59.999Z'];
+  let seed=7;for(let i=0;i<2000;i++){seed=(seed*1103515245+12345)%2147483648;samples.push(new Date(Date.UTC(1985,0,1)+seed*1000).toISOString())}
+  for(const iso of samples)assert.deepEqual(time.seoulParts(iso),viaIntl(new Date(iso)),iso);
+  assert.equal(time.seoulDateKey('2026-10-06'),'2026-10-06');
+  assert.throws(()=>time.seoulParts('잘못된 날'),RangeError);
+});
