@@ -93,7 +93,7 @@ export function createNowMemos({box, query = () => '', rowOf, colsOf, onOpen} = 
     if (b.matches('[data-nm-open]')) {
       const key = b.closest('[data-nw-key]')?.dataset.nwKey || '', e = shown.find(x => x.key === key);
       if (!e?.row) return;
-      if (e.memo) requestMemoReveal(e.type, e.row.id, e.memo.id);
+      if (e.memo) requestMemoReveal(e.type, e.row.id, e.memo.id, e.memo.quote); // HLJ1: 글 일부에 단 메모면 본문 속 그 자리
       onOpen?.({type: e.type, id: e.row.id}, e.row);
     }
   });
