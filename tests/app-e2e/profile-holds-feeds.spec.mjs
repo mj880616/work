@@ -75,7 +75,7 @@ for (const width of [412, 1280]) test(`${width}: 메뉴 창·계정 메뉴에 �
         Math.abs(r.getBoundingClientRect().height - name) <= 1]),
     };
   });
-  await expect.poll(shape).toEqual({ groups: 1, title: '소식', titles: ['앱', '자료', '소식'],
+  await expect.poll(shape).toEqual({ groups: 1, title: '소식', titles: ['앱', '자료', '업무', '소식'], // 업무 = 요청 3838 LB5 '주간 보고 폴더'
     // 다른 줄과 같은 꼴(공용 설정 줄 › , 같은 높이).
     rows: [['calls', '통화', true, true], ['telegram', '텔레그램 소식', true, true]] });
   // 첫 화면을 그린 순간 이미 두 줄(나중에 끼어들지 않음).
@@ -102,7 +102,7 @@ for (const width of [412, 1280]) test(`${width}: 기능 없는 계정 — 계정
   expect(names).not.toContain('통화');
   expect(names).not.toContain('텔레그램 소식');
   await openProfile(page, width);
-  await expect(page.locator('#psRoot .sl-group-title')).toHaveText(['앱', '자료']);
+  await expect(page.locator('#psRoot .sl-group-title')).toHaveText(['앱', '자료', '업무']); // 업무 = 요청 3838 LB5 '주간 보고 폴더'
   await expect(page.locator('#psRoot [data-ps-goto]')).toHaveCount(0);
   await expect(page.locator('#psRoot')).not.toContainText('통화');
   expect(await page.evaluate(() => window.__psFeeds)).toEqual({ first: 0, max: 0 });
