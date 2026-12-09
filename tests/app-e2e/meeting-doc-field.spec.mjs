@@ -45,9 +45,11 @@ async function boot(page,width,meeting={}){
   return state;
 }
 // 폰: CDP 실제 터치(touchStart·touchEnd)로 누른다. PC: 마우스.
+// 폰 창은 아래 [취소][수정 저장] 줄이 붙어 있어, 화면 안에 '보이기만' 하면(scrollIntoViewIfNeeded) 그 줄 밑에 깔린 채 누를 수 있다.
+// 사람이 하듯 누를 것을 화면 가운데로 올린 뒤 누른다(V93-FM1: 기본정보 칸이 낮아져 ⤢가 그 줄 밑에 깔린 채 눌렸다).
 async function press(page,locator,phone){
-  await locator.scrollIntoViewIfNeeded();
-  if(!phone){await locator.click();return}
+  if(!phone){await locator.scrollIntoViewIfNeeded();await locator.click();return}
+  await locator.evaluate(e=>e.scrollIntoView({block:'center'}));
   const b=await locator.boundingBox(),cdp=await page.context().newCDPSession(page),p=[{x:b.x+b.width/2,y:b.y+b.height/2,id:0}];
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:p});
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
