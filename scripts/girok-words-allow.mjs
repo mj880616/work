@@ -3,7 +3,9 @@
 //   file: app/ 아래 경로(끝이 /면 그 폴더 전체). text: 이 조각이 든 글자만(없으면 파일 전체).
 // 꺼진 화면(기록+ faces.mjs GIROK_OFF: News·브리핑 룸·아스날·통화·텔레그램)은 단계 3 다음 PR에서 메뉴·경로를 뺀다.
 // 기록+ 화면에 나오면 안 되는 노조 색 글자(scripts/check-girok-words.mjs·tests/build-pages/girok-face-boot.spec.mjs가 같이 쓴다).
-export const FORBIDDEN = /노동조합|노조|조합원|투쟁|교섭|상집|담당\s?조직|사업\s?영역|사업\s?보고|사업\s?관리|조직|국회|성명서|단협|위원장|지부|지회|쟁의|파업|사업장/;
+// BRAND-이름WORKON+(요청 #3644): 노조 색 낱말을 더 넓히고(임원·분회·집회·대의원·사측·집행부 등), 옛 앱 이름(기록+·WORK ON·Web2·웹2·
+// 업무 현황 앱, 노조+·노동조합+·노조 플러스는 위 '노조'·'노동조합'이 잡는다)도 같이 본다. 이름은 늘 'WORK ON+'.
+export const FORBIDDEN = /노동조합|노조|조합원|투쟁|교섭|상집|담당\s?조직|사업\s?영역|사업\s?보고|사업\s?관리|조직|국회|성명서|단협|위원장|지부|지회|쟁의|파업|사업장|임원|분회|집회|대의원|사측|집행부|기록\+|WORK ON(?!\+)|Web\s?2|웹\s?2|업무 현황 앱/;
 
 // S67-63: 사용 안내 글(빈 화면 안내·앱 내려받기 안내) 파일은 더 엄하게 본다. 위 금지어에 더해, 노조 업무를 전제한
 // 예시 낱말과 '주간 보고'(WORK ON 기본은 '주간 정리')도 기록+ 글자에 남으면 안 된다. 예외(GIROK_ALLOW)는 이 파일들에 쓰지 않는다.
@@ -33,8 +35,6 @@ export const GIROK_ALLOW = Object.freeze([
   { file: 'app/calendar-ref-model.mjs', text: '조합원 총회', reason: '사용자 일정 제목에서 참고 일정을 고르는 낱말 목록(사용자 글 읽기용, 화면 글자 아님)' },
   { file: 'app/calendar-ref-model.mjs', text: '투쟁', reason: '사용자 일정 제목에서 참고 일정을 고르는 낱말 목록(사용자 글 읽기용, 화면 글자 아님)' },
   { file: 'app/calendar-ref-model.mjs', text: '(조직 캘린더 일정)', reason: '주간 정리 AI에 보내는 자료 줄 머리말(서버·AI로 보내는 글, 화면 글자 아님)' },
-  { file: 'app/forget-list.js', text: '- 출처: 노동조합+', reason: "원장 '쓰기요청' 붙여넣기 글 형식: todo-radar-data.js ledgerRequestText와 같은 글자를 찾아 바꿈(겸용, 형식이 얼굴별로 갈리면 안 됨)" },
-  { file: 'app/todo-radar-data.js', text: '- 출처: 노동조합+', reason: "원장 '쓰기요청' 붙여넣기 글 형식(겸용, forget-list.js가 같은 글자로 찾음)" },
   { file: 'app/google-tasks.js', text: '[Google Tasks] 조직 순서표 미등록', reason: '개발자 콘솔 경고(console.warn, 화면 글자 아님)' },
   { file: 'app/legacy/startup-speed.js', reason: '불러오는 곳 없는 옛 classic script(app 어디서도 쓰지 않음)' },
   { file: 'app/task-layout.js', reason: '불러오는 곳 없는 옛 파일(view-loader는 task-layout.css만 씀)' },
@@ -72,6 +72,17 @@ export const GIROK_ALLOW = Object.freeze([
 
   // ── 묶음 D 끝 ──
 
+
+  // ── BRAND-이름WORKON+(요청 #3644): 금지어를 넓히며(임원·분회·집회·대의원·옛 앱 이름 Web2 등) 걸린 화면에 안 나오는 글자 ──
+  { file: 'app/calendar-ref-model.mjs', text: '집회', reason: '사용자 일정 제목에서 참고 일정을 고르는 낱말 목록(사용자 글 읽기용, 화면 글자 아님)' },
+  { file: 'app/calendar-ref-model.mjs', text: '대의원', reason: '사용자 일정 제목에서 참고 일정을 고르는 낱말 목록(사용자 글 읽기용, 화면 글자 아님)' },
+  { file: 'app/hwp-drive.js', text: 'X-Web2-Hwp', reason: '서버 응답 머리글 이름(HTTP 헤더, 화면 글자 아님 — document-actions와 같은 값)' },
+  { file: 'app/ledger-import-model.mjs', text: 'Web2', reason: '사용자 원장 시트의 옛 칸 이름과 맞추는 읽기 값(원장 양식)' },
+  { file: 'app/ledger-import-model.mjs', text: '웹2', reason: '사용자 원장 시트의 옛 칸 이름과 맞추는 읽기 값(원장 양식)' },
+  { file: 'app/photos-model.mjs', text: '.Web2 휴지통', reason: '원드라이브 휴지통 폴더 옛 실제 이름(서버 brand-folders.mjs와 같은 값) — 폴더 이름 거절용, 화면 글자 아님' },
+  { file: 'app/update-requests.js', text: '임원', reason: '옛 표시(이제 화면에서 붙일 수 없음 — UI-요청버튼삭제). 이미 저장된 표시가 있는 사람만 보임(새 사용자에게는 나오지 않음)' },
+  { file: 'app/ARCHITECTURE.html', reason: 'Jekyll이 app/ARCHITECTURE.md로 만드는 개발 문서(앱 화면 아님). 개발 용어 Web2·옛 작업 이름이 그대로 든다' },
+  { file: 'app/weekly-exec-requests.js', text: '임원', reason: '사용자 글에서 요청 줄을 알아보는 낱말(사용자 글 읽기용, 화면 글자 아님)' },
 
   // ── NAV-조직사업합침(2026-11-28 사용자 결정 "조직·사업으로 하고 운영자 외 사용자에게도 그렇게 해줘 거래처 활동 말고") ──
   // [조직·사업] 메뉴 이름과 그 안 큰 탭 이름 [조직 관리][사업 관리]는 WORK ON+ 기본에서도 이 글자다(이 메뉴에 한해 2026-11-20

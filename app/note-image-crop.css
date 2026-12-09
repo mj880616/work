@@ -20,6 +20,19 @@
 .ncrop-bar[hidden] { display: none; }
 .ncrop-ratios { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .ncrop-size { margin-left: auto; font-size: var(--ds-text-meta, 13px); color: var(--kptu-muted); font-variant-numeric: tabular-nums; }
+/* ② 칸에 맞춰 자르기(openFrameCrop, 이슈 3663): 가운데 4:3 칸(.nfc-frame) 밖으로 넘친 사진은 어둡게, 칸 안은 그대로. 사진은 칸 기준 자리(.nfc-anchor)에서 옮긴다. */
+.nfc-stage { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: var(--ds-radius-control, 8px); background: var(--kptu-surface-subtle); cursor: grab; }
+.nfc-stage.is-drag { cursor: grabbing; }
+.nfc-anchor { position: absolute; overflow: visible; pointer-events: none; }
+.nfc-img { position: absolute; left: 0; top: 0; max-width: none; max-height: none; transform-origin: 0 0; pointer-events: none; -webkit-user-drag: none; user-select: none; }
+.nfc-frame { position: absolute; box-sizing: border-box; border-radius: var(--ds-radius-control, 8px); outline: 2px solid var(--kptu-primary); box-shadow: 0 0 0 9999px color-mix(in srgb, var(--kptu-ink) 55%, transparent); }
+.nfc-frame:focus-visible { outline: 3px solid var(--kptu-primary); outline-offset: 2px; }
+.nfc-bar { justify-content: center; }
+.nfc-zoom { display: inline-flex; align-items: center; gap: 4px; }
+.nfc-step { min-width: var(--ds-compact-height-sm, 28px); justify-content: center; }
+.nfc-step:disabled { opacity: .45; }
+.nfc-range { width: min(220px, 40vw); }
+.nfc-bar .ncrop-size { margin-left: 2px; min-width: 3.2em; }
 /* 폰: 전체 화면 */
 @media (max-width: 760px) {
   .ncrop .sfm-card { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; margin: 0; overflow: auto; }

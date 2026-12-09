@@ -129,7 +129,7 @@ export const START_CHOICES = Object.freeze([
     preview: [{columns: ['사업명', '진행', '계획'], rows: [[pv('교육'), pv('1차 교육 마침'), pvOwn], [pv('소식지'), pv('이번 호 초안'), pvOwn]]}]},
   {key: 'org', no: 3, name: word('조직별'), desc: word('맡은 조직마다 상황 한 줄'),
     form: {v: FORM_VERSION, sections: [{id: 's1', title: word('조직별 상황'), level: 1, columns: [word('조직'), '날짜', '상황'], fill: 'org'}]},
-    preview: [{columns: [word('조직'), '날짜', '상황'], rows: [[pv(word('가 지회')), pv('11/11'), pv('새 대표 뽑음')], [pv('나 분회'), pv('11/13'), pv('모임 장소 바뀜')]]}]},
+    preview: [{columns: [word('조직'), '날짜', '상황'], rows: [[pv(word('가 지회')), pv('11/11'), pv('새 대표 뽑음')], [pv(word('나 분회')), pv('11/13'), pv('모임 장소 바뀜')]]}]},
   {key: 'own', no: 4, name: '직접 만들기', desc: '빈 양식에서 칸 이름을 내가 정함',
     form: {v: FORM_VERSION, sections: []},
     preview: [{title: '', lines: [{text: '항목 없음', filled: false}, {text: '+ 항목 추가', filled: false}]}]},

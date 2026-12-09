@@ -12,6 +12,11 @@
 // - merge queue(merge_group)·main push·매일 정기 실행은 이 계산 없이 늘 전체다(workflow가 정함).
 // - 화면 사진 시험(visual-baseline.spec.mjs, 주요 화면 약 20개 × PC·폰)은 PR에서 '화면 파일'을 고쳤을 때만 돈다(CI-사진시험좁히기,
 //   2026-12-09 사용자 결정). 전체(mode 'full')여도 화면 파일이 없으면 사진 시험만 빼고 나머지는 그대로 전체다(결과의 visual·fullSpecs).
+// - 사용 지도(CI-사용지도, 2026-12-09 사용자 결정, 요청 #3852 2번): 전체가 된 이유가 '공용 부품(많은 파일이 함께 씀)'·'공용 부품의 속'·
+//   '관련 시험을 못 찾음'이면, 가장 최근 성공한 main 전체 시험의 사용 지도(scripts/ci/e2e-usage.mjs)에서 그 파일을 실제로 불러온
+//   시험만 고른다(+ 이름으로 부르는 시험·SCREEN_SPECS·시험이 node에서 import하는 경우·지도 뒤에 생긴 시험). 지도가 없거나·덜 모였거나·
+//   오래됐거나·지도에 없는 새 파일이거나·지도에서도 부른 시험이 없으면 전과 같이 전체. FULL_PATTERNS·첫 화면이 부르는 파일·
+//   앱 시작 때 붙는 파일은 지도와 상관없이 전체.
 //
 //   node scripts/ci/e2e-select.mjs <changed-list-file> <out.json>
 //       changed-list-file = `git diff --name-only -z base...head` 결과(NUL 또는 줄바꿈 구분).
@@ -29,6 +34,7 @@ import {existsSync, readdirSync, readFileSync, statSync, writeFileSync} from 'no
 import {basename, join, posix} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {loadUsage} from './e2e-usage.mjs';
 
 export const SPEC_DIR = 'tests/app-e2e';
 // 전체 실행의 갈래 수. 동시 실행 한도(추정 20)보다 작게 둬서 전체 실행이 두 번째 대기 줄을 만들지 않고,
@@ -362,8 +368,42 @@ export function isVisualFile(file, testFiles, deps = visualDeps(testFiles)) {
   return BROWSER_VERSION_PATTERNS.some(re => re.test(file));
 }
 
+// 시험(spec과 그 spec이 부르는 helper)이 node에서 import하는 app 파일. 사용 지도는 브라우저 요청·파일 읽기만 적으므로
+// 시험이 app 모듈을 바로 불러 도는 경우는 여기서 정적으로 센다(spec → helper → app, 그 app 파일이 정적 import로 부르는 app 파일까지).
+const TEST_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"\n]+?\.m?js)['"]/g;
+export function nodeImportsOf(testFiles, appFiles, staticImporters = buildStaticImporters(appFiles)) {
+  const appChildren = new Map();
+  for (const [child, parents] of staticImporters) for (const p of parents) {
+    if (!appChildren.has(p)) appChildren.set(p, new Set());
+    appChildren.get(p).add(child);
+  }
+  const out = new Map();
+  for (const spec of testFiles.keys()) {
+    if (!/^tests\/app-e2e\/[^/]+\.spec\.mjs$/.test(spec)) continue;
+    const apps = new Set();
+    const seen = new Set([spec]);
+    const stack = [spec];
+    while (stack.length) {
+      const cur = stack.pop();
+      if (cur.startsWith('app/')) {
+        for (const child of appChildren.get(cur) || []) if (!seen.has(child)) { seen.add(child); apps.add(child); stack.push(child); }
+        continue;
+      }
+      for (const m of (testFiles.get(cur) || '').matchAll(TEST_IMPORT)) {
+        const target = posix.normalize(posix.join(posix.dirname(cur), m[1]));
+        if (seen.has(target)) continue;
+        if (target.startsWith('app/') && appFiles.has(target)) { seen.add(target); apps.add(target); stack.push(target); }
+        else if (testFiles.has(target)) { seen.add(target); stack.push(target); }
+      }
+    }
+    if (apps.size) out.set(spec, apps);
+  }
+  return out;
+}
+
 // changed: 고친 파일 목록. appFiles·testFiles: Map<경로, 내용>(지금 PR head 기준).
-export function select(changed, appFiles, testFiles) {
+// usage: scripts/ci/e2e-usage.mjs usageState()의 결과(없으면 지도 없음 = 전과 같음).
+export function select(changed, appFiles, testFiles, usage = null) {
   const reasons = [];
   // 사진 시험 포함 여부: 고친 파일 중에 화면 파일이 있을 때만(전체일 때 결과의 visual·fullSpecs로 workflow가 따른다).
   const visualDepsSet = visualDeps(testFiles);
@@ -409,6 +449,23 @@ export function select(changed, appFiles, testFiles) {
     }
     return '';
   };
+  // 사용 지도로 줄이기. 쓸 수 없으면 전과 같이 전체(이유 글에 지도 상태를 붙인다).
+  let nodeImports = null;
+  const fromUsage = (file, why) => {
+    if (!usage?.ok) return {full: `${file}: ${why}${usage?.note ? ` (${usage.note} → 전체)` : ''}`};
+    if (!usage.knows(file)) return {full: `${file}: ${why} — 사용 지도에 없는 새 파일 → 전체`};
+    nodeImports ||= nodeImportsOf(testFiles, appFiles, staticImporters);
+    const hits = new Set(usage.specsOf(file).filter(s => testFiles.has(s)));
+    const fromMap = hits.size;
+    for (const s of specsFor(new Set([file]), specs)) hits.add(s);
+    for (const s of screenSpecsFor(file, testFiles, routeStyles)) hits.add(s);
+    for (const [s, apps] of nodeImports) if (apps.has(file)) hits.add(s);
+    if (!hits.size) return {full: `${file}: ${why} — 사용 지도에서도 이 파일을 부른 시험이 없음 → 전체`};
+    // 지도를 만든 뒤 생긴 시험 파일은 지도에 없으니 함께 돌린다.
+    const fresh = [...specs.keys()].filter(s => !usage.knowsSpec(s));
+    fresh.forEach(s => hits.add(s));
+    return {hits, reason: `${file}: ${why} → 사용 지도로 시험 ${hits.size}개(지도 ${fromMap}${fresh.length ? `·지도 뒤 새 시험 ${fresh.length}` : ''})`};
+  };
   const picked = new Set();
   for (const file of changed) {
     if (FULL_PATTERNS.some(re => re.test(file))) return full(`${file}: 공용 부품·시험 도구·workflow`);
@@ -435,9 +492,22 @@ export function select(changed, appFiles, testFiles) {
     }
     if (!file.startsWith('app/')) continue; // 문서·서버·다른 도구: 화면 시험 무관(전과 같음)
     const why = sharedWhy(file);
-    if (why) return full(`${file}: ${why}`);
-    const owner = sharedOwner(file);
-    if (owner) return full(`${file}: 공용 부품 ${owner}의 속(정적 import)`);
+    // 첫 화면 사슬·첫 화면이 바로 부르는 파일·앱 시작 때 붙는 파일은 늘 전체(모든 시험이 부른다). 많이 쓰는 공용 부품은 사용 지도로.
+    const always = f => FULL_PATTERNS.some(re => re.test(f)) || indexRefs.has(f) || startupRefs.has(f);
+    if (why && always(file)) return full(`${file}: ${why}`);
+    let viaUsage = why ? fromUsage(file, why) : null;
+    if (!viaUsage) {
+      const owner = sharedOwner(file);
+      // 첫 화면 사슬·시작 파일의 속은 늘 전체(OPS-시험선택구멍), 많이 쓰는 공용 부품의 속만 사용 지도로.
+      if (owner && always(owner)) return full(`${file}: 공용 부품 ${owner}의 속(정적 import)`);
+      if (owner) viaUsage = fromUsage(file, `공용 부품 ${owner}의 속(정적 import)`);
+    }
+    if (viaUsage) {
+      if (viaUsage.full) return full(viaUsage.full);
+      viaUsage.hits.forEach(s => picked.add(s));
+      reasons.push(viaUsage.reason);
+      continue;
+    }
     // 앱 파일들은 서로 돌아가며 부르는 곳이 많아(바구니 ↔ 자료실 ↔ 노트 등) 끝까지 따라가면 모두가 걸린다.
     // 그래서 바로 부르는 파일 한 층만 본다(그 파일을 부르는 화면의 시험).
     const plain = plainOf(file);
@@ -447,7 +517,13 @@ export function select(changed, appFiles, testFiles) {
     const dir = file.split('/').length > 2 ? file.split('/')[1] + '/' : '';
     if (dir) for (const [s, text] of specs) if (text.includes(dir)) hits.add(s);
     for (const name of names) for (const s of screenSpecsFor(name, testFiles, routeStyles)) hits.add(s);
-    if (!hits.size) return full(`${file}: 관련 시험을 못 찾음`);
+    if (!hits.size) {
+      const v = fromUsage(file, '관련 시험을 못 찾음');
+      if (v.full) return full(v.full);
+      v.hits.forEach(s => picked.add(s));
+      reasons.push(v.reason);
+      continue;
+    }
     hits.forEach(s => picked.add(s));
     reasons.push(`${file}: 시험 ${hits.size}개`);
   }
@@ -572,7 +648,11 @@ function main(argv) {
   if (!listFile || !outFile) throw new Error('usage: e2e-select.mjs <changed-list-file> <out.json> | --has <out.json> <spec>... | --repeat-targets <changed-list-file> | --repeat <changed-list-file> <out.json>');
   const changed = parseChanged(readFileSync(listFile, 'utf8'));
   const {appFiles, testFiles} = loadRepo('.');
-  const sel = select(changed, appFiles, testFiles);
+  // 사용 지도: workflow가 받아 둔 파일(E2E_USAGE_MAP)과 PR 기준 커밋(E2E_BASE_SHA). 없으면 지도 없음.
+  const usage = loadUsage(process.env.E2E_USAGE_MAP || '', process.env.E2E_BASE_SHA || '');
+  console.log(`사용 지도: ${usage.ok ? '씀' : '안 씀'} — ${usage.note}`);
+  const sel = select(changed, appFiles, testFiles, usage);
+  sel.usage = usage.note;
   writeFileSync(outFile, JSON.stringify(sel, null, 2));
   console.log(`mode=${sel.mode} specs=${sel.specs.length} shards=${sel.shards} visual=${sel.visual}${sel.fullSpecs ? ` fullSpecs=${sel.fullSpecs.length}(사진 시험 뺌)` : ''}`);
   for (const r of sel.reasons) console.log(`- ${r}`);

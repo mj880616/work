@@ -504,9 +504,48 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
         if (r.missing) { say('업무 자료에는 저장했지만 임시저장 칸이 아직 준비되지 않아 기록하지 못했어요.', 'error'); return; }
         onDraft?.(week.start, r.row);
       }
-      say(`"${file.name}"을(를) 이번 주 수정본으로 저장했어요. 다음 주 바탕이 돼요.`, 'ok');
+      const saved = `"${file.name}"을(를) 이번 주 수정본으로 저장했어요. 다음 주 바탕이 돼요.`;
+      say(saved, 'ok');
+      // WEEKLY-수기수정본(요청 3661): 3. 2)·4. 1) 칸은 다음 주부터 조직 기록 창에서 다시 만든다 — 수정본에 새로 쓴 그 칸 줄을 조직 기록으로 채운다.
+      if (isRecordWeek(week.start)) void fillOrgsFrom(week.start, bytes, kind, file.name, saved);
     } catch { say('업무 자료에 저장하지 못했어요. 잠시 뒤 다시 해 주세요.', 'error'); }
     finally { finalBusy = false; paintConfirm(); }
+  }
+  // 수정본 → 조직 기록 채우기(weekly-final-fill.js). 기준은 그 주에 Web2가 내준 초안 줄(draft.issued — 원장 자동 기록과 같은 기준).
+  // 채운 줄이 있으면 상태 줄 끝에 [되돌리기](채운 기록을 휴지통으로). 못 읽거나 채울 줄이 없으면 저장 안내는 그대로 둔다. 글은 로그에 쓰지 않는다.
+  let fillRun = 0, fillUndo = null;
+  async function fillOrgsFrom(start, bytes, kind, name, saved) {
+    const mine = ++fillRun; fillUndo = null;
+    const still = () => mine === fillRun && getWeek().start === start;
+    const tell = (text, kind2 = 'ok', undo = null) => {
+      if (!still()) return;
+      say(`${saved} ${text}`, kind2);
+      if (undo) { fillUndo = undo; status.append(' ', button('되돌리기', 'hwpxFillUndo')); }
+    };
+    let report, lines, issued;
+    try {
+      const {draft} = await lazy();
+      let hwpx = bytes;
+      if (kind !== 'hwpx') { engine ||= createEngine(); hwpx = await engine.toHwpx(bytes, name); }
+      const pkg = await draft.openConfirmed(hwpx);
+      const form = await engineForm(rt);
+      const profile = form.profile ?? baseForm(pkg, draft).profile;
+      if (!profile) { tell(word('양식을 읽지 못해 조직 기록에는 채우지 않았어요.'), 'error'); return; }
+      report = draft.finalReport(pkg, {profile});
+      lines = (await draft.issuedFrom(hwpx, new Date().toISOString(), undefined, {profile}))?.lines ?? [];
+      const read = await readWeekDraft(start, rt);
+      issued = read.missing ? null : read.row?.draft?.issued ?? null;
+    } catch { tell(word('수정본의 조직 줄을 읽지 못해 조직 기록에는 채우지 않았어요.'), 'error'); return; }
+    if (!still()) return;
+    const {fillFromFinal} = await import('./weekly-final-fill.js');
+    const r = await fillFromFinal({rt, week:start, report, lines, issued});
+    if (r.status === 'read_failed') { tell(word('조직 기록을 읽지 못해 채우지 않았어요.'), 'error'); return; }
+    if (r.status === 'no_baseline') { tell(word('받은 초안 기록이 없어 조직 기록에는 채우지 않았어요.')); return; }
+    if (r.status !== 'ok') { tell(word('수정본이 받은 초안과 많이 달라 조직 기록에는 채우지 않았어요.')); return; }
+    const n = r.created.length, skipped = r.counts?.no_org ?? 0;
+    const tail = [skipped ? word(`조직을 찾지 못한 줄 ${skipped}개는 넣지 않았어요.`) : '', r.failed ? `${r.failed}줄은 남기지 못했어요.` : ''].filter(Boolean).join(' ');
+    if (!n) { if (tail) tell(tail, r.failed ? 'error' : 'ok'); return; }
+    tell(`${word(`새로 쓴 조직 줄 ${n}개를 조직 기록에도 남겼어요.`)}${tail ? ` ${tail}` : ''}`, r.failed ? 'error' : 'ok', r.created);
   }
   // [수정본 받기]: 업로드한 수정본 파일 그대로(자료실 그 주 개인본의 지금 판).
   async function getFinal() {
@@ -1114,7 +1153,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     const n = hqFileLines().length;
     const k = discussFileLines().length, docs = (state.discuss ?? []).filter(r => r.file).length;
     const t = titles();
-    p.textContent = `${t.requests}: ${t.hq} ${n ? `${n}줄` : '빈 칸'}, ${t.discuss} ${k ? `${k}줄` : '빈 칸'}${docs ? `(붙인 한글 파일 ${docs}개는 그 안건 아래에 그대로)` : ''}을 넣어요(아래 표에서 수정해요). ${isRecordWeek(state.start) ? `${t.atDetails}은 화면 표 그대로 넣고, 집회 표는 비워요.` : '세부 내용·집회 표는 비워요.'} 바탕과 다른 줄은 파란 글씨가 돼요.`;
+    p.textContent = `${t.requests}: ${t.hq} ${n ? `${n}줄` : '빈 칸'}, ${t.discuss} ${k ? `${k}줄` : '빈 칸'}${docs ? `(붙인 한글 파일 ${docs}개는 그 안건 아래에 그대로)` : ''}을 넣어요(아래 표에서 수정해요). ${isRecordWeek(state.start) ? word`${t.atDetails}은 화면 표 그대로 넣고, 집회 표는 비워요.` : word('세부 내용·집회 표는 비워요.')} 바탕과 다른 줄은 파란 글씨가 돼요.`;
   }
   // ---- 3. 2) 투쟁 사업장 현황 구성 ----
   const siteRows = s => s.sites.map(r => ({index:r.index, org:r.org}));
@@ -1756,6 +1795,11 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     if (b.matches('[data-hwpx-final-pick], [data-hwpx-final-swap]')) { if (!finalBusy) finalInput.click(); return; }
     if (b.matches('[data-hwpx-final-get]')) { void getFinal(); return; }
     if (b.matches('[data-hwpx-form-retry]')) { const again = formRetry; formRetry = null; void again?.(); return; }
+    if (b.matches('[data-hwpx-fill-undo]')) {
+      const created = fillUndo; fillUndo = null; b.remove();
+      if (created?.length) void import('./weekly-final-fill.js').then(m => m.undoFill(created, {rt, notify:text => say(text, 'error')})).then(r => { if (r?.status === 'moved' || r?.status === 'partial') say(word(`채운 조직 기록 ${r.moved.length}줄을 휴지통으로 옮겼어요.`), 'ok'); }).catch(() => say(word('되돌리지 못했어요. 조직 기록에서 삭제해 주세요.'), 'error'));
+      return;
+    }
     if (b.matches('[data-hwpx-draft-retry]')) { if (state?.store) { state.store.dirty = true; state.store.retries = 0; clearTimeout(state.store.retryTimer); state.store.retryTimer = null; void saveDraft(state); } }
     else if (b.matches('[data-hwpx-conflict-pick]')) pickConflict(Number(b.dataset.hwpxConflict), b.dataset.hwpxConflictPick);
     else if (b.matches('[data-hwpx-append]')) { const key = b.dataset.hwpxTarget || doc.getElementById(b.dataset.hwpxPickFrom)?.value; if (!key) return; append(key, b.dataset.hwpxText); const took = state && markPick(state, pickIndex(state).get(b.dataset.hwpxPickKey), 'take'); if (b.closest('[data-hwpx-org-ref]') || took) renderMaterial(); say('붙였어요. 칸에서 수정할 수 있어요.'); }

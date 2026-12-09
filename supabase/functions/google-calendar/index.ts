@@ -86,7 +86,7 @@ async function moveAndUpdateEvent(req:Request,token:string,calendarId:string,eve
     let actual=moved;
     try{actual=await googleReq(eventUrl(targetId),token)}catch{}
     if(!failures.length)failures.push('contents');
-    const stage=failures.join(','),message='캘린더는 옮겨졌지만 '+failures.map(stage=>stage==='milestone'?'프로젝트 주요 일정 연결':stage==='organization'?'담당조직 연결':'일부 내용').join('·')+' 저장에 실패했습니다.'+(failures.includes('contents')?'':' 내용 수정은 적용하지 않았습니다.');
+    const stage=failures.join(','),message='캘린더는 옮겨졌지만 '+failures.map(stage=>stage==='milestone'?'프로젝트 주요 일정 연결':stage==='organization'?'관리 대상 연결':'일부 내용').join('·')+' 저장에 실패했습니다.'+(failures.includes('contents')?'':' 내용 수정은 적용하지 않았습니다.');
     // HTTP 200 carries a structured partial result. A generic HTTP error would hide the
     // actual destination from the runtime and tempt a retry against the old calendar.
     return json({ok:false,moved:true,partial_failure:true,failed_stage:stage,message,event:normEvent(actual,targetId,{})});
