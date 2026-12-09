@@ -40,6 +40,7 @@ import {areaCellParts,cellText,splitCellText} from './weekly-area-cell.mjs'; // 
 // V91-BR2(이슈 3763): 진행 칸 글 = 줄·빈 줄·**굵게** 규칙(cell-format.mjs), 고치기 = 노트와 같은 편집기 작은 모양(cell-doc-edit.js).
 import {cellLines,cellLineHtml} from './cell-format.mjs';
 import {mountCellDoc,dropCellDoc} from './cell-doc-edit.js';
+import {cellRedrawing} from './weekly-cell-edit.js'; // MF2(요청 3943): 화면이 이 상자를 떼었다 다시 붙이는 동안의 focusout은 칸 떠남이 아님
 // S67-41: 이 부품의 모양 파일(part-styles.js 표)을 부품이 열리기 전에 붙인다 — 화면 모양 목록에 없어도 꾸밈 없이 그려지지 않게.
 await partStyles('weekly-summary-table');
 
@@ -92,6 +93,8 @@ function ensureBox(el){
   });
   box.addEventListener('focusout',e=>{
     if(!state?.editing||state.rendering||!e.target.closest?.('[data-bp-field]'))return;
+    // MF2(요청 3943): 주간 정리가 전체를 다시 그리며 이 상자를 잠깐 떼었다 다시 붙이는 중(holdCell)이면 떠남이 아니다 — 저장·닫지 않고, 다시 그린 뒤 초점이 이 칸으로 돌아온다.
+    if(cellRedrawing(e.target))return;
     const to=e.relatedTarget;if(to&&box.contains(to)&&to.closest?.('[data-bp-field]'))return;
     if(state.pendingSave)return;
     state.pendingSave=saveEdit().finally(()=>{if(state)state.pendingSave=null});
@@ -688,6 +691,7 @@ self.mount=(el,{meetings,week,tree=null,groups=null,groupsPending=null,groupsFai
     // 묶음을 기다리며 이미 읽는 중인 같은 주(묶음이 와서 화면이 다시 부른 것)는 다시 읽지 않는다 — 읽던 그림이 묶음과 함께 한 번에 그린다.
     if(state.parked===from&&state.from===from&&state.seen===meetings()&&(!tree||state.treeSeen===tree())){applyFold(state.from);return}
     if(same||(state.editing&&state.from===from)){applyFold(state.from);if(same&&regroup&&!state.editing&&!state.waiting)renderPaper();return} // 쓰는 칸이 있으면 같은 주에서는 다시 그리지 않는다(쓰던 글 보호)
+    if(state.from!==from)state.view=null; // 다른 주로 넘어감: 앞 주 그림(view)은 이 주 것이 아니다 — 이 주를 다 읽기 전에 묶음 소식이 와도 앞 주 그림을 이 주 이름으로 다시 그리지 않는다(PF2)
     state.from=from;state.to=shiftDays(from,6);
   }
   state.seen=meetings();state.stale=false;state.treeSeen=tree?tree():null;

@@ -40,6 +40,7 @@ export function headHtml({title, count = 0, faint = '', open = null, countAttr =
 // - open: {attrs, label} 내용 줄을 누르면 원래 기록을 여는 글자 버튼(업데이트 줄). attrs는 이미 esc된 속성 글.
 // - attrs: li에 더 붙일 속성(이미 esc된 글), below: 줄 아래 더 붙일 HTML(연결된 곳 칩).
 // - more: 줄 ⋯(⑥ 아이콘)에 붙일 속성(이미 esc된 글, 예 data-forget-more="c:…") — 이 줄의 ⋯ 메뉴(우클릭도 같은 메뉴, context-menu.js)를 그리는 쪽이 연다.
+//   dots:false(PCM2 넓은 화면)면 ⋯ 없이 그 속성을 줄(li)에 단다 — 그리는 쪽이 줄 우클릭·꾹 누르기로 같은 메뉴를 연다.
 // - tail: 줄이 제 ⋯를 따로 가진 경우(업데이트 줄 — basket.js 메뉴) 그 ⋯ HTML. 있으면 위 more ⋯는 그리지 않는다(줄마다 ⋯ 하나).
 // - acts: 버튼 목록과 × 대신 쓸 버튼 목록(같은 ③ 글자 버튼, 없앨 수 없는 줄만 — 상대 약속 [원장으로]).
 // UI-잊지말기줄단추 → FORGET-줄단추정리(2026-11-29 사용자 결정 20:27, 폴드 접힘 시안을 보고 "나는 밖에 이미함 참고함 무시 세개가 나와있고 ... 안에 할일로 업무노트에 가족노트에 세개 있으면"):
@@ -72,7 +73,7 @@ export function menuHtml({top = [], rest = [], attr = 'data-nbx-menu-act', hint 
   const tail = rest.map(one).join('') + extra;
   return top.map(one).join('') + (tail ? `<hr class="nbx-menu-sep" role="separator">${tail}` : '');
 }
-export function rowHtml({id, body: rawBody, meta = '', prefix = '', busy = false, src = '', hint = '', why: rawWhy = '', done = '', open = null, attrs = '', tail = '', more = '', below = '', acts = null, notes = null}) {
+export function rowHtml({id, body: rawBody, meta = '', prefix = '', busy = false, src = '', hint = '', why: rawWhy = '', done = '', open = null, attrs = '', tail = '', more = '', dots: drawDots = true, below = '', acts = null, notes = null}) {
   const body = plainText(rawBody), why = plainText(rawWhy), dis = busy ? ' disabled' : '';
   // FORGET-줄단추정리: 줄 버튼은 [이미 함][참고함][무시](acts를 준 줄 — 상대 약속 — 만 그 목록). 나머지는 ⋯ 메뉴(menuActs). notes는 메뉴를 그리는 쪽이 쓴다.
   void notes;
@@ -82,7 +83,7 @@ export function rowHtml({id, body: rawBody, meta = '', prefix = '', busy = false
     : `<button type="button" class="row-act nbx-act" data-nbx-act="${act}"${dis}>${esc(label)}</button>`;
   // AI가 고른 버튼이 ⋯ 안에 있으면 ⋯에 그 이름을 적어 둔다(메뉴를 그리는 쪽이 그 항목을 굵게).
   const menuHint = hint && !list.some(([a]) => a === hint) ? ` data-nbx-menu-hint="${esc(hint)}"` : '';
-  const dots = !acts && !tail && more
+  const dots = !acts && !tail && more && drawDots
     ? `<button type="button" class="icon-btn nbx-more" ${more}${menuHint} aria-label="메뉴: ${esc(body)}" aria-haspopup="true" aria-expanded="false"${dis}><span class="more-dots" aria-hidden="true">⋯</span></button>` : '';
   const right = done
     ? `<span class="nbx-done">${esc(done)}</span>${tail}`
@@ -95,7 +96,10 @@ export function rowHtml({id, body: rawBody, meta = '', prefix = '', busy = false
   const metaHtml = open
     ? `<button type="button" class="row-act nbx-meta nbx-meta-open" data-nbx-open tabindex="-1" aria-hidden="true">${metaIn}<span class="nbx-open-mark">›</span></button>`
     : `<span class="nbx-meta">${metaIn}</span>`;
-  return `<li class="nbx-item" data-nbx-row="${esc(id)}"${attrs ? ' ' + attrs : ''}><p class="nbx-body">${prefix}${text}</p>${why ? `<p class="nbx-why">${esc(why)}</p>` : ''}`
+  // PCM2: ⋯를 그리지 않는 줄(dots:false — 넓은 화면, input-kind.mjs rowDotsShown)은 ⋯의 표시(more·메뉴 굵게)를 줄 자체에 단다 — 줄이 메뉴 주인이고
+  // 우클릭·꾹 누르기(row-menu.js bindRowMenuInput)가 그 줄로 같은 메뉴를 연다. 처리 중(busy)인 줄은 ⋯가 꺼지듯 메뉴 주인 표시도 달지 않는다.
+  const own = !acts && !tail && more && !drawDots && !busy ? ` ${more}${menuHint}` : '';
+  return `<li class="nbx-item" data-nbx-row="${esc(id)}"${own}${attrs ? ' ' + attrs : ''}><p class="nbx-body">${prefix}${text}</p>${why ? `<p class="nbx-why">${esc(why)}</p>` : ''}`
     + `<div class="nbx-row2">${metaHtml}${right}</div>${below}</li>`;
 }
 // 출처 꼬리표 줄([data-nbx-open])을 누르면 그 줄의 내용 버튼을 누른다. 처리했으면 true(부르는 쪽은 그 click을 더 보지 않는다).

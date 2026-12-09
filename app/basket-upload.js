@@ -108,7 +108,7 @@ export function sendFilesBehind({line, key, batch, rt = window.KPTURuntime, send
     if (left.length) {
       const reason = error?.message || '';
       behindNote(batch, {text:`${head}${fileWords(left.map(entry => entry.file))} 못 올렸어요`, note:[sent.length ? `${fileWords(sent)} 올렸어요` : '', reason, extra].filter(Boolean).join(' · '),
-        error:true, ms:0, files, actions:retry ? [{label:'다시 업로드', aria:'못 올린 파일 다시 업로드', run:retry}] : []});
+        error:true, ms:0, files, actions:retry ? [{label:'다시 올리기', aria:'못 올린 파일 다시 올리기', run:retry}] : []});
     } else if (extra) behindNote(batch, {text:okText || `${head}업로드를 마쳤어요`, note:extra, error:true, ms:0, files});
     else if (sent.length) behindNote(batch, {text:okText + (cancelled ? ` · ${cancelled}개 취소` : ''), files});
     else if (cancelled) behindNote(batch, {text:'업로드를 취소했어요', files});

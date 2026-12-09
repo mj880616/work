@@ -133,7 +133,7 @@ for(const width of [412,1280]){
   expect(f.errors).toEqual([]);
  });
 }
-test('basket attachment that did not go up is told by the bottom line, and [다시 업로드] sends only that file to the same update (412)',async({page})=>{
+test('basket attachment that did not go up is told by the bottom line, and [다시 올리기] sends only that file to the same update (412)',async({page})=>{
  await page.setViewportSize({width:412,height:1000});
  const f=await fixture(page),u=await basketUploadFixture(page,f);let open;u.setPending(new Promise(r=>open=r));u.setError({status:400,code:'bad_file',after:1});
  await toBasket(page);await page.locator('[data-basket-row="n"]').click();await noteAction(page,'[data-basket-edit]');
@@ -145,7 +145,7 @@ test('basket attachment that did not go up is told by the bottom line, and [다�
  await expect(notice).toContainText('잊지 말기에 one.txt 올렸어요 · 1개 못 올렸어요');
  await expect(page.locator('#kptuNotice:not([hidden])')).toHaveCount(0);
  if(process.env.CAPTURE_DIR)await page.screenshot({path:`${process.env.CAPTURE_DIR}/update-attach-fail-412.png`});
- u.setError(null);await notice.getByRole('button',{name:'못 올린 파일 다시 업로드'}).click();
+ u.setError(null);await notice.getByRole('button',{name:'못 올린 파일 다시 올리기'}).click();
  await expect(notice).toContainText('잊지 말기에 two.txt 올렸어요');
  expect(u.calls.map(fileOf)).toEqual(['one.txt','two.txt','two.txt']);expect(u.calls.map(noteOf)).toEqual(['n','n','n']); // 올라간 파일은 다시 보내지 않는다
  await expect(page.locator('[data-basket-row-item="n"]')).toContainText('첨부 2개');

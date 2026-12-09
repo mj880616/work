@@ -2,7 +2,7 @@ import {bindRowSwipe, PICK, EDIT} from './row-swipe.js';
 import {notify} from './small-notice.js';
 import {quickAct} from './quick-act.js'; // UI-바로반영(이슈 3885): 누르면 화면부터, 서버는 뒤에서
 import {setMark, setSaved, sendSignal, unstar, restoreStar, removeMine, restoreMine} from './now-marks.js';
-import {openRowMenu, appMenuPoint, ROW_MENU_ICON} from './row-menu.js';
+import {openRowMenu, appMenuPoint, ROW_MENU_ICON, bindRowMenuInput} from './row-menu.js';
 import {BOOKMARK_PATH, rowIconButtonHtml} from './row-marks.mjs';
 import {articleShare, SHARE_LABEL} from './link-share-model.mjs';
 import {shareArticleLink} from './link-share.js'; // 미리 불러 둔다 — 기기 공유 창은 누른 효력이 살아 있을 때만 열린다
@@ -211,5 +211,11 @@ export function bindNowRows(host, {row, itemOf, isSaved = () => false, canDelete
     const title = (titleOf(el) || '').replace(/\s+/g, ' ').trim();
     if (openRowMenu(el, {key: 'now:' + item.type + ':' + item.id, title, items: menuItems(item), at, run: key => run(key, item, el)})) event.preventDefault();
   });
+  // PCM2(사용자 결정 2026-12-09 "꾹누르면 우클릭으로 작동"): 손가락 꾹 누르기 = 위 우클릭과 같은 줄 메뉴(누른 자리에). 이 줄은 꾹 누르기가
+  // 다른 일에 쓰이지 않는다(고르기는 오른쪽 밀기) — 우클릭은 위 처리 그대로 두고 꾹 누르기만 더한다.
+  bindRowMenuInput(host, {item: row, rightClick: false, enabled: () => enabled(), open: (el, at) => {
+    const item = itemOf(el); if (!item) return;
+    openRowMenu(el, {key: 'now:' + item.type + ':' + item.id, title: (titleOf(el) || '').replace(/\s+/g, ' ').trim(), items: menuItems(item), at, run: key => run(key, item)});
+  }});
   return swipe;
 }

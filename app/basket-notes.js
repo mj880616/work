@@ -742,6 +742,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
         await boardLinks.removeMany({textIds:[id], boardId})?.saved;
         showToast('노트로 만들었어요.');
       },
+      textsLoaded:() => boardLinks.load(), // 연 직후 붙여넣기: 상자 목록 읽기가 끝날 때까지(이미 읽었으면 바로)
       canText:() => boardLinks.checkTexts(), mapReady:() => boardLinks.mindmapReady(), canMap:() => boardLinks.checkMindmap(), frameReady:() => boardLinks.frameReady(),
       // S69-91 ①: 글자·도형·꾸미기(꾸미기 칸)·선 넣기(선 점 끝 칸) — 칸이 없는 서버면 단추를 빼고, 눌러도 '준비 중' 한 줄.
       decorReady:() => boardLinks.decorReady(), canDecor:() => boardLinks.checkDecor(), branchReady:() => boardLinks.branchReady(), canBranch:() => boardLinks.checkBranch(), linesReady:() => boardLinks.linesReady(), canLines:() => boardLinks.checkLines(), toast:showToast,
@@ -2036,7 +2037,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       if (!error) { announceUploaded({done, names:sent(), where:'노트', files}); return; }
       if (error.code === 'upload_cancelled') { announceDock({text:'업로드를 취소했어요', files}); return; }
       if (done) announceUploaded({done, names:sent(), failed:left, where:'노트', retry, note:error.message || '', files});
-      else announceDock({text:`노트 첨부 ${left}개 못 올렸어요`, note:error.message || '', error:true, ms:0, files, actions:retry ? [{label:'다시 업로드', aria:'못 올린 파일 다시 업로드', run:retry}] : []});
+      else announceDock({text:`노트 첨부 ${left}개 못 올렸어요`, note:error.message || '', error:true, ms:0, files, actions:retry ? [{label:'다시 올리기', aria:'못 올린 파일 다시 올리기', run:retry}] : []});
     });
   }
   // 올리는 동안에도 잠그는 것: 같은 노트의 빼기·삭제·고정·옮기기. 서버는 올리는 사이 노트가 바뀌면 그 올리기를 거절하므로(updated_at·attachments

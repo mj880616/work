@@ -13,12 +13,15 @@ import { isDelegatedToken } from '../../../supabase/functions/_shared/delegated-
 import { FUNCTION_FEATURES } from '../../../supabase/functions/_shared/ai-features.mjs';
 // PC-끌어놓기세칸 ①: 자료실 받는 폴더 검사(library-files receive=required)도 실제 코드를 그대로 넘긴다.
 import { liveReceiveFolder, receiveWish } from '../../../supabase/functions/_shared/receive-folder.mjs';
+// 요청 #3838 LB4: 정해진 폴더에 처음부터 만들기(library-files folder_id·교체)도 실제 코드를 그대로 넘긴다.
+import { fileIntoFolder, folderWish, readDocumentFolderDrive, readUploadFolder, uploadParents } from '../../../supabase/functions/_shared/upload-folder.mjs';
 
 export const EDGE_SHARED = { withWebCors, applyWebCors, WEB2_ORIGINS, safeErrorMessage, safeErrorLog, SAFE_ERROR_FALLBACK,
   callerOwnerWorkspace, isWorkspaceId, WorkspaceDriveError, workspaceDriveConnected, workspaceDriveToken,
-  calendarAccessToken, CalendarTokenError, EventAttachError, eventFolderOrigin, findEventAttachment, isEventRef, isDelegatedToken, FUNCTION_FEATURES, liveReceiveFolder, receiveWish };
+  calendarAccessToken, CalendarTokenError, EventAttachError, eventFolderOrigin, findEventAttachment, isEventRef, isDelegatedToken, FUNCTION_FEATURES, liveReceiveFolder, receiveWish,
+  fileIntoFolder, folderWish, readDocumentFolderDrive, readUploadFolder, uploadParents };
 globalThis.__edgeShared = EDGE_SHARED;
-export const EDGE_PRELUDE = 'const { withWebCors, safeErrorMessage, safeErrorLog, callerOwnerWorkspace, WorkspaceDriveError, workspaceDriveToken, calendarAccessToken, CalendarTokenError, EventAttachError, eventFolderOrigin, findEventAttachment, isEventRef, isDelegatedToken, FUNCTION_FEATURES, liveReceiveFolder, receiveWish } = globalThis.__edgeShared;\n';
+export const EDGE_PRELUDE = 'const { withWebCors, safeErrorMessage, safeErrorLog, callerOwnerWorkspace, WorkspaceDriveError, workspaceDriveToken, calendarAccessToken, CalendarTokenError, EventAttachError, eventFolderOrigin, findEventAttachment, isEventRef, isDelegatedToken, FUNCTION_FEATURES, liveReceiveFolder, receiveWish, fileIntoFolder, folderWish, readDocumentFolderDrive, readUploadFolder, uploadParents } = globalThis.__edgeShared;\n';
 // import 줄 중 위 공용 도구만 지운다(다른 import는 각 시험이 원래대로 처리).
-export const stripEdgeShared = source => source.replace(/^import .*_shared\/(?:(?:web-cors|safe-error|workspace-drive-token|google-calendar-token|event-attach-file)\.ts|(?:delegated-token-guard|ai-features|receive-folder)\.mjs).*$/gm, '');
+export const stripEdgeShared = source => source.replace(/^import .*_shared\/(?:(?:web-cors|safe-error|workspace-drive-token|google-calendar-token|event-attach-file)\.ts|(?:delegated-token-guard|ai-features|receive-folder|upload-folder)\.mjs).*$/gm, '');
 export const withEdgeShared = source => EDGE_PRELUDE + stripEdgeShared(source);

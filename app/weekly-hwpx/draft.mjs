@@ -17,6 +17,7 @@ import {personalReportFromTeam, effectiveOwners, isMine, ownerNotation} from './
 import {sitePlan, isStageLine, stageOfOrg, weekOf} from '../org-dispute-stage-model.mjs';
 import {issuedFromSections} from '../weekly-lines.mjs';
 import {nameKey as cellNameKey, sameName} from '../weekly-cell-names.mjs';
+import {groupsOfRows, placeOf} from '../weekly-area-group-rows.mjs';
 import {word} from '../brand/brand.mjs';
 // B-4 ④: [확정] 사진의 2. 1) 줄 모양(한글 파일을 만들 때 같이 부름 — 화면 첫 묶음에 넣지 않으려고 이 늦게 부르는 묶음에서 내보냄).
 export {summarySnapshotRow} from '../business-now-model.mjs';
@@ -411,29 +412,10 @@ export function placeChoices(base, me) {
 export function areaGroups(base, me, names, {places = null} = {}) {
   const name = String(me ?? '').trim();
   const mine = effectiveOwners(base?.summary ?? []).filter(e => isMine(e.owner, name) && e.row.keyArea === undefined);
-  if (!mine.length) return null;
-  const first = e => e.area.join(' ').trim(), taskOf = e => e.task.join(' ');
-  const out = new Map();
-  for (const raw of names ?? []) {
-    const area = String(raw ?? '').trim();
-    if (!area || out.has(area)) continue;
-    const pick = placeOf(places, area);
-    const hit = mine.find(e => sameName(first(e), area) && sameName(taskOf(e), area))
-      ?? mine.find(e => sameName(taskOf(e), area))
-      ?? mine.find(e => sameName(first(e), area))
-      ?? (pick ? mine.find(e => sameName(first(e), pick.area) && sameName(taskOf(e), pick.task)) : null);
-    if (hit && first(hit)) out.set(area, first(hit));
-  }
-  // 양식 첫 칸이 모두 사업영역 이름 그대로면(양식 모양 = 화면 모양) 묶을 것이 없다 — 지금 모양 그대로(null).
-  return [...out].some(([area, group]) => !sameName(area, group)) ? out : null;
+  return groupsOfRows(mine.map(e => ({area: e.area.join(' ').trim(), task: e.task.join(' ')})), names, {places});
 }
-// 양식에 자리가 없는 사업영역의 고른 자리(places: Map 또는 객체, 열쇠 = 사업영역 이름) → {area, task} 또는 null.
-export function placeOf(places, area) {
-  if (!places) return null;
-  const list = places instanceof Map ? [...places] : Object.entries(places);
-  const hit = list.find(([k]) => sameName(k, area))?.[1];
-  return hit && String(hit.area ?? '').trim() && String(hit.task ?? '').trim() ? {area: String(hit.area).trim(), task: String(hit.task).trim()} : null;
-}
+// 양식에 자리가 없는 사업영역의 고른 자리 — 계산은 weekly-area-group-rows.mjs 한 곳(PF2-요약표빠르게).
+export {placeOf};
 export const editableOrgs = (base, section = 'orgs') => (base[section] ?? []).map((r, index) => ({index, org: r.org.join(' '), lines: r.status.map(lineText)}));
 
 // 이번 주 기록을 줄 옆에. model = journal-weekly.js weeklySummary 결과.

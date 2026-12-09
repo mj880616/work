@@ -8,6 +8,9 @@ import {test,expect} from '@playwright/test';
 import {folderSheet,pickInSheet} from './helpers/folder-sheet.mjs';
 import {pressRowAct} from './helpers/nbx-act.mjs';
 import {openHome} from './helpers/home-entry.mjs';
+import {openRowMenuOn,fingerIfPhone} from './helpers/finger.mjs'; // PCM2: 넓은 화면은 줄 ⋯ 없음 — 우클릭·꾹 누르기
+// PCM2: 넓은 화면(761px~)은 업무 제안·가족·소식 줄 ⋯ 없음(우클릭·꾹 누르기) — 업데이트 줄(u:)은 제 ⋯ 그대로.
+const rowActs4=(width,row='')=>String(row).startsWith('u:')||width<=760?['이미 함','참고함','무시','⋯']:['이미 함','참고함','무시'];
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const cid=n=>`c0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const famId='f0000000-0000-4000-8000-000000000001';
@@ -28,6 +31,7 @@ const textOf=row=>(row?.doc?.doc?.content||[]).map(p=>(p.content||[]).map(c=>c.t
 
 async function fixture(page,{width=412,features=['telegram'],rows=[OTHER()],cands=[cand(1),cand(2)]}={}){
   await page.setViewportSize({width,height:860});
+  await fingerIfPhone(page,width); // 폰 폭 시험은 손가락 기기(helpers/finger.mjs)
   const fams=family(),f={rows,cands,famCalls:0,famPatches:[],candPatches:[],posts:[],docPatches:[],remind:[]};
   await openHome(page,{beforeLoad:async()=>{
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/rpc/app_my_features',r=>r.fulfill({json:features}));
@@ -77,8 +81,8 @@ for(const width of [412,1280])test(`가족 기능 없는 계정: [업무 노트�
   const row=line(page,`c:${cid(2)}`);
   await expect(row).toBeVisible();
   // FORGET-줄단추정리: 줄에는 [이미 함][참고함][무시] ⋯, [업무 노트에]는 ⋯ 맨 위 [할 일로] 바로 아래. 가족 쪽 버튼·가족 표 읽기는 없다.
-  await expect(row.locator('.nbx-acts > button:visible')).toHaveText(['이미 함','참고함','무시','⋯']);
-  await row.locator('.nbx-more').click();
+  await expect(row.locator('.nbx-acts > button:visible')).toHaveText(rowActs4(width));
+  await openRowMenuOn(row,'.nbx-more');
   await expect(page.locator('#forgetRowMenu [data-nbx-menu-act]')).toHaveText(['할 일로','업무 노트에','일정으로','다른 노트에']);
   await expect(page.locator('#forgetRowMenu [data-nbx-menu-act="note-family"]')).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -124,7 +128,7 @@ test('폴더 고르기를 닫으면 아무것도 쓰지 않고 줄은 그대로'
   await page.waitForTimeout(300);
   expect(f.posts).toHaveLength(0);expect(f.candPatches).toHaveLength(0);
   await expect(line(page,`c:${cid(1)}`)).toBeVisible();
-  await expect(line(page,`c:${cid(1)}`).locator('.nbx-more')).toBeEnabled();
+  expect(await line(page,`c:${cid(1)}`).evaluate(r=>r.hasAttribute('data-forget-more')||!!r.querySelector('.nbx-more:enabled'))).toBe(true); // PCM2: 줄 메뉴가 다시 열린다(⋯ 또는 줄 자체)
 });
 
 for(const width of [412,1280])test(`가족 기능 계정: 가족 줄은 [가족 노트에]만 — 가족 '잊지 말기' 노트 맨 아래(AI 제외 노트에만), 업무 줄은 두 갈래 ${width}`,async({page})=>{
@@ -132,12 +136,12 @@ for(const width of [412,1280])test(`가족 기능 계정: 가족 줄은 [가족 
   const fam=line(page,`f:${famId}`);
   await expect(fam).toBeVisible();
   // FORGET-줄단추정리: 노트 갈래는 ⋯ 맨 위. 가족 줄은 [가족 노트에]만, 업무 줄은 두 갈래.
-  await expect(fam.locator('.nbx-acts > button:visible')).toHaveText(['이미 함','참고함','무시','⋯']);
+  await expect(fam.locator('.nbx-acts > button:visible')).toHaveText(rowActs4(width));
   const menu=page.locator('#forgetRowMenu [data-nbx-menu-act]');
-  await fam.locator('.nbx-more').click();
+  await openRowMenuOn(fam,'.nbx-more');
   await expect(menu).toHaveText(['할 일로','가족 노트에','일정으로','다른 노트에']);
   await page.keyboard.press('Escape');
-  await line(page,`c:${cid(1)}`).locator('.nbx-more').click();
+  await openRowMenuOn(line(page,`c:${cid(1)}`),'.nbx-more');
   await expect(menu).toHaveText(['할 일로','업무 노트에','가족 노트에','일정으로','다른 노트에']);
   await shot(page,`menu-${width}`);
   await page.keyboard.press('Escape');

@@ -132,7 +132,7 @@ for (const width of [412, 1280]) {
   });
 }
 
-test('조직 기록 입력칸: 못 올린 파일은 [다시 업로드]로 못 올린 것만, 같은 업데이트로 (412)', async ({page}) => {
+test('조직 기록 입력칸: 못 올린 파일은 [다시 올리기]로 못 올린 것만, 같은 업데이트로 (412)', async ({page}) => {
   const f = await fixture(page, 412);
   await clickView(page, 'team'); await page.locator('[data-so-org="o"]').first().click();
   await expect(page.locator('#wdInboxClip [data-basket-clip]')).toBeVisible();
@@ -140,7 +140,7 @@ test('조직 기록 입력칸: 못 올린 파일은 [다시 업로드]로 못 �
   await page.locator('#wdInboxText').fill('자료 두 개');
   await page.locator('#wdInboxAttach').setInputFiles([pdf('먼저 자료.pdf'), pdf('빠진 자료.pdf')]);
   await page.locator('#wdInboxSave').click();
-  const again = dock(page).getByRole('button', {name: '못 올린 파일 다시 업로드'});
+  const again = dock(page).getByRole('button', {name: '못 올린 파일 다시 올리기'});
   await expect(dock(page)).toContainText('테스트 조직 기록에 파일 1개 못 올렸어요'); await expect(again).toBeVisible();
   if (SHOTS) await page.screenshot({path: `${SHOTS}/org-fail-412.png`});
   f.failWhen(() => false); await again.click();
