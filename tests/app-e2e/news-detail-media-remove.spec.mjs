@@ -87,6 +87,8 @@ test('글 보기 ⋯ [매체 삭제] 412: 지운 뒤 메뉴에 항목 없음 · 
   await page.locator('.kptu-ask').getByRole('button', { name: '삭제' }).click();
   await expect.poll(() => server.sources.get('news-fake-a').enabled).toBe(false);
   await expect(page.locator('.kptu-ask')).toBeHidden();
+  // 화면 쪽 매체 표 갱신이 끝난 표시 = 알림(서버 답을 받은 뒤 화면 표를 고치고 나서 띄운다). 서버 값만 보고 메뉴를 열면 화면 갱신보다 앞설 수 있다(CI에서 한 번 남).
+  await expect(page.locator('#kptuNotice')).toContainText('매체 1곳 삭제함');
   const names = await openMenu(page);
   expect(names).not.toContain('매체 삭제');
   await page.keyboard.press('Escape');
