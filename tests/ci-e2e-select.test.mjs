@@ -489,6 +489,24 @@ test('사용 지도가 있어도 FULL_PATTERNS·첫 화면이 부르는 파일·
   assert.match(core.reasons.at(-1), /menu-back\.js의 속/);
 });
 
+// MAIN-고침 #3910: 공용 부품이 아닌 화면 파일(이름으로 관련 시험을 찾은 경우)도 지도에서 그 파일을 실제로 부른 시험을 더한다.
+// 고치기 전: 이름으로 찾은 시험만 골라, 파일 이름을 부르지 않고 화면을 여는 시험(예: 글 보기 ⋯ 메뉴를 보는 시험)이 빠져 main에서 깨졌다.
+test('사용 지도 있음 + 이름으로 관련 시험을 찾은 화면 파일 → 지도에서 그 파일을 불러온 시험도 함께', () => {
+  const withOther = new Map([...usageTests, ['tests/app-e2e/drag-menu-copy.spec.mjs', "test('menu', () => {});"]]);
+  const map = mergeShards([
+    {version: 1, shard: 1, total: 1, uses: {
+      'tests/app-e2e/drag-menu-copy.spec.mjs': ['app/calendar.js', 'app/calendar-drag.js', 'app/index.html'],
+      'tests/app-e2e/calendar-month.spec.mjs': ['app/calendar.js', 'app/calendar-drag.js', 'app/index.html'],
+    }},
+  ], {total: 1, sha: 'd'.repeat(40), knownApp: [...app.keys()], knownSpecs: [...withOther.keys()].filter(f => f.endsWith('.spec.mjs')), createdAt: 'x'});
+  const sel = select(['app/calendar-drag.js'], app, withOther, usageState(map, 0));
+  assert.equal(sel.mode, 'some');
+  assert.deepEqual(sel.specs, ['tests/app-e2e/calendar-drag-move.spec.mjs', 'tests/app-e2e/calendar-month.spec.mjs', 'tests/app-e2e/drag-menu-copy.spec.mjs', 'tests/app-e2e/model.spec.mjs']);
+  assert.match(sel.reasons.at(-1), /사용 지도 \+1/);
+  // 지도가 없으면 전과 같이 이름으로 찾은 시험만.
+  assert.deepEqual(select(['app/calendar-drag.js'], app, withOther, null).specs, ['tests/app-e2e/calendar-drag-move.spec.mjs', 'tests/app-e2e/calendar-month.spec.mjs', 'tests/app-e2e/model.spec.mjs']);
+});
+
 test('사용 지도 뒤에 생긴 시험 파일은 지도로 고를 때 함께 돈다', () => {
   const withNew = new Map([...usageTests, ['tests/app-e2e/brand-new.spec.mjs', "test('n', () => {});"]]);
   const sel = select(['app/hub.mjs'], app, withNew, usageState(usageMap(), 0));
