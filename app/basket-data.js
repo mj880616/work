@@ -207,7 +207,7 @@ export async function attachExistingNoteFile(id, hit, rt = window.KPTURuntime, n
   if (hit?.kind === 'document') source = await rt.api(`/rest/v1/app_documents?id=eq.${ref}&workspace_id=eq.${ws}&select=id,title,file_id,file_name,file_size,mime_type`, {singleFlight:false});
   else if (hit?.kind === 'note') source = await rt.api(`/rest/v1/app_notes?id=eq.${ref}&workspace_id=eq.${ws}&select=id,attachments`, {singleFlight:false});
   const entry = Array.isArray(source) && source.length === 1 ? attachEntry(hit.kind, source[0], hit.key) : null;
-  if (!entry) throw fail('붙일 자료를 찾지 못했어요. 지워졌거나 바뀌었을 수 있어요. [그래도 업로드]로 다시 넣어 주세요.', 'existing_missing');
+  if (!entry) throw fail('붙일 자료를 찾지 못했어요. 삭제됐거나 바뀌었을 수 있어요. [그래도 업로드]로 다시 넣어 주세요.', 'existing_missing');
   const base = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${ws}&kind=eq.note`;
   const rows = await rt.api(`${base}&select=id,updated_at,attachments`, {singleFlight:false});
   if (!Array.isArray(rows) || rows.length !== 1 || !rows[0]?.updated_at) throw fail('노트를 찾지 못했어요.', 'note_missing');
