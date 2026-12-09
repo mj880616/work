@@ -12,7 +12,7 @@ import { headCellHtml, nextSort, bindHeadSort, cleanSort, naturalCompare, arrowO
 import { NOTE_LIST_SORT_KEYS, NOTE_COLS } from './view-prefs.js';
 // FOLDER-나무새기준(S51-12): 폴더 나무 줄·상자는 파일·사진·자료실과 같은 공용 부품, 두 손가락은 줄 크기(folder-pinch.js).
 import { ftExplorePress, ftBindTreeArrows } from './folder-tree-press.mjs';
-import { ftFolderRowHtml, ftMoreRowHtml, ftBoxHtml, ftFocusHtml, ftFocusCount, ftEmptyRowHtml, ftCaretHtml, FT_PREVIEW } from './folder-tree-ui.mjs';
+import { ftFolderRowHtml, ftMoreRowHtml, ftBoxHtml, ftFocusHtml, ftFocusCount, ftEmptyRowHtml, ftCaretHtml, ftTogHtml, FT_PREVIEW } from './folder-tree-ui.mjs';
 import { riseFromRow, sinkToRow, topOf } from './folder-focus-motion.js';
 import { recentFolded, toggleRecentFolded } from './recent-fold.js';
 import { fillGestureArea, settleGestureAreas } from './gesture-fill.js';
@@ -435,9 +435,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // NTR1 노트 나무: 노트 줄 앞 꺾쇠(▸ 접힘 · ⌄ 펼침, 폴더 나무 꺾쇠 .ft-tog와 같은 모양). 하위 노트가 없는 줄은 같은 폭 빈 자리.
   // 누르면 그 자리에서 펼치기·접기만(줄 이름 누르기 = 노트 열기는 그대로). 어느 펼침 묶음인지(data-nx-sub-in): PC 오른쪽 칸 = pane, 그 밖 = tree.
   function subTogHtml(r, name) {
-    if (!r.hasSubs || pinLock.noteHidden(r.note)) return '<span class="ft-tog ft-tog-none nx-sub-tog" aria-hidden="true"></span>';
-    const open = !!r.open;
-    return `<button type="button" class="ft-btn ft-tog nx-sub-tog" data-nx-sub-tog="${esc(r.note.id)}" data-nx-sub-in="${r.pane ? 'pane' : 'tree'}" aria-expanded="${open}" aria-label="${esc(name)} 하위 노트 ${r.subCount}개 ${open ? '접기' : '펼치기'}">${chevHtml(false, 'ft-chev')}</button>`;
+    const has = !!r.hasSubs && !pinLock.noteHidden(r.note), open = has && !!r.open;
+    return ftTogHtml({has, open, className:'nx-sub-tog', attrs:has ? {'data-nx-sub-tog':r.note.id, 'data-nx-sub-in':r.pane ? 'pane' : 'tree'} : {}, label:`${name} 하위 노트 ${r.subCount}개 ${open ? '접기' : '펼치기'}`});
   }
   function noteRowHtml(r) {
     // NOTE-주소로 가져오기: 가져오는 중인 노트 줄은 제목 자리에 '○○에서 가져오는 중…'(이번 접속에서 읽는 동안만. 저장된 제목은 그대로다).

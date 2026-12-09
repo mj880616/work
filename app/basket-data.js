@@ -473,7 +473,7 @@ export function setNoteFolderRef(note, folder, rt = window.KPTURuntime, {fromId}
 // NTR1 노트 나무(docs/design/note-tree-records.md 1-2): 노트를 다른 노트 아래로(parentId) 또는 밖으로(null) 옮긴다. 폴더 표시는 folder로 함께 맞춘다
 // (하위 노트는 늘 상위 노트와 같은 폴더). 같은 작업공간·순환·세 단계는 서버 길목(private.app_note_parent_guard)이 다시 지킨다 — 거절은 23514 + NOTE_PARENT_*.
 export function setNoteParent(note, parentId, folder, rt = window.KPTURuntime) {
-  if (!noteParentReady()) return Promise.reject(Object.assign(new Error('하위 노트 기능을 준비하는 중이에요.'), {code:'parent_not_ready'}));
+  if (!noteParentReady()) return Promise.reject(Object.assign(new Error('지금은 노트를 다른 노트 안으로 옮길 수 없어요.'), {code:'parent_not_ready'}));
   const id = folder?.id || null, name = folder ? String(folder.name || '').trim() : null;
   return patchNoteMetadata(note, metadata => {
     if (id) { metadata.folder_id = id; metadata.folder = name; } else { delete metadata.folder_id; delete metadata.folder; }
