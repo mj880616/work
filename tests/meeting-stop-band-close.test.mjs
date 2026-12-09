@@ -4,7 +4,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as sj from '../supabase/functions/meeting-transcribe/server-job.mjs';
-import {stoppedLineText,STOP_CLOSED_TEXT,failText,canRetry} from '../app/meeting-server-job.mjs';
 
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const CHECK=/^[a-z_]{1,40}$/; // migration 20261103170000 app_meeting_server_jobs_error_check
@@ -59,11 +58,5 @@ test('Edge: 다시·단계·실패가 닫음 표시를 이어 가고, job_list�
 });
 
 
-test('녹음 줄 글·닫은 뒤 알림 글',()=>{
-  assert.equal(stoppedLineText({created_at:'2026-11-12T06:34:00Z',seconds:1500,error_code:'daily_limit'}),'멈춘 녹음 정리 · 11/12 15:34 · 25분 · 오늘 AI 한도');
-  assert.equal(stoppedLineText({created_at:'2026-11-12T15:10:00Z',seconds:20,error_code:'gemini_empty'}),'멈춘 녹음 정리 · 11/13 00:10','서울 날짜, 1분 안쪽·짧은 이유 없음은 뺌');
-  assert.equal(stoppedLineText({}),'멈춘 녹음 정리');
-  assert.match(STOP_CLOSED_TEXT,/녹음 줄에서 \[다시\]/);
-  assert.match(failText('daily_limit'),/한도/);
-  assert.equal(canRetry('daily_limit'),true);
-});
+// V93-RM1(2026-12-09 사용자 결정 '올린 녹음 파일을 글로 바꾸는 기능도 같이 지워'): 화면 쪽 멈춤 줄 글(stoppedLineText·STOP_CLOSED_TEXT·failText·canRetry)은
+// 녹음 정리를 지켜보던 화면과 함께 지웠다(없음 확인은 tests/recording-removed.test.mjs). 위 서버 규칙은 Edge가 남아 있어 그대로 본다.

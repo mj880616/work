@@ -2,6 +2,8 @@
 // PC 1280·폰 412에서 ① 앱 어디에도 녹음 단추·녹음 띠·'끝나지 않은 녹음' 줄이 없고, 녹음기 모듈이 붙지 않으며 녹음 서버를 부르지 않는다.
 // ② 사업 보고 고치는 창 머리 줄(PC 오른쪽 칸)·아래 줄(폰 창)의 글자 단추는 [취소][저장]뿐.
 // ③ 이미 저장된 회의 기록·회의 결과·회의록 전문·회의자료의 녹음 파일(데이터)은 그대로 보인다.
+// ④ 2026-12-09 11:35 사용자 결정 '지워'(올린 녹음 파일을 글로 바꾸는 기능도 삭제): 옛 '회의 요약이 준비됐어요' 폰 알림 주소(?rec_job=)로 열어도
+//   사업 관리 화면이 그대로 뜨고, 회의 녹음 서버에는 보고 잇기(join_*) 말고 아무것도 부르지 않는다.
 // 서버는 가짜, 글·이름은 모두 합성 값.
 import {test,expect} from '@playwright/test';
 import {signInWithSession} from './helpers/session-login.mjs';
@@ -17,17 +19,17 @@ const MEETING={id:'meeting-1',workspace_id:'ws',title:'합성 운영 회의',ser
 const AUDIO={id:'doc-audio-1',workspace_id:'ws',meeting_id:'meeting-1',title:'합성 회의 녹음 1.ogg',file_name:'합성 회의 녹음 1.ogg',mime_type:'audio/ogg',
   storage_kind:'drive',drive_file_id:'drive-audio-1',file_size:204800,visibility:'private',created_by:'owner',created_at:'2026-10-10T11:00:00Z',updated_at:'2026-10-10T11:00:00Z'};
 
-async function boot(page,width){
+async function boot(page,width,start='/app/?view=meetings'){
   await page.setViewportSize({width,height:900});
   if(width<=760)await finger(page);
-  const errors=[],recCalls=[];
+  const errors=[],recCalls=[],otherCalls=[];
   page.on('pageerror',e=>errors.push(e.message));
   // 마이크를 쥐려 하면 기록한다(있으면 안 됨).
   await page.addInitScript(()=>{window.__micAsked=0;const md=navigator.mediaDevices;if(md&&md.getUserMedia){md.getUserMedia=async()=>{window.__micAsked++;throw new Error('no mic in test')}}});
   await page.route(`${SB}/**`,async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname;
     const ok=data=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});
-    if(path==='/functions/v1/meeting-transcribe'){const a=url.searchParams.get('action')||'';if(/^rec_/.test(a))recCalls.push(a);return ok({ok:true})}
+    if(path==='/functions/v1/meeting-transcribe'){const a=url.searchParams.get('action')||'';if(/^rec_/.test(a))recCalls.push(a);else if(!/^join_/.test(a))otherCalls.push(a);return ok({ok:true})}
     if(path==='/auth/v1/token')return ok({access_token:'test-access',refresh_token:'test-refresh',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,user:{id:'owner'}});
     if(path==='/auth/v1/user')return ok({id:'owner',email:'owner@example.org'});
     if(path==='/rest/v1/app_workspace_members')return ok([{workspace_id:'ws',user_id:'owner',role:'owner',workspace:{id:'ws',name:'테스트'}}]);
@@ -39,10 +41,10 @@ async function boot(page,width){
     if(path.startsWith('/rest/v1/rpc/'))return ok(null);
     return ok([]);
   });
-  await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(BASE+'/app/?view=meetings')}`);
+  await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(BASE+start)}`);
   await signInWithSession(page,'owner@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
-  return {errors,recCalls};
+  return {errors,recCalls,otherCalls};
 }
 const noRecording=async page=>{
   await expect(page.locator('#recBand, #phoneRecBand, #recPendingLine, #mrdRecordBtn, [data-report-rec], .rec-band, .mrd-record-btn')).toHaveCount(0);
@@ -86,6 +88,20 @@ for(const [label,width] of [['PC',1280],['폰',412]]){
     await page.screenshot({path:test.info().outputPath(`recording-removed-${width}.png`)});
     expect(await page.evaluate(()=>window.__micAsked)).toBe(0);
     expect(recCalls).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
+
+for(const [label,width] of [['PC',1280],['폰',412]]){
+  test(`${label} ${width}: 옛 녹음 정리 알림 주소(?rec_job=)로 열어도 사업 관리 화면이 뜨고, 전사·녹음 서버 동작을 부르지 않는다`,async({page})=>{
+    test.setTimeout(90000);
+    const {errors,recCalls,otherCalls}=await boot(page,width,'/app/?view=reports&rec_job=job-old-1&notice=meeting_done.d2026-12-01');
+    await expect.poll(()=>page.evaluate(()=>!!window.KPTUMeetingJoin),{timeout:15000}).toBe(true);
+    await expect(page.locator('#newMeetingBtn')).toBeVisible();
+    await expect(page.locator('#appView')).not.toContainText('전사');
+    await noRecording(page);
+    expect(recCalls).toEqual([]);
+    expect(otherCalls).toEqual([]);
     expect(errors).toEqual([]);
   });
 }

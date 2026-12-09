@@ -6,7 +6,6 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import * as sj from '../supabase/functions/meeting-transcribe/server-job.mjs';
 import { MESSAGES, STATUS } from '../supabase/functions/meeting-transcribe/model.mjs';
-import { failText, canRetry } from '../app/meeting-server-job.mjs';
 import { prepareMigration } from '../scripts/ops/db-migration-plan.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -100,15 +99,11 @@ test('Edge: 요약 갈래마다 AI 요청 한 번, 끊긴 뒤·[다시] 때 반�
   assert.doesNotMatch(src, /fail_log[:'"]|'fail_log/, 'Edge는 이력 칸을 쓰지 않는다(트리거가 남김)');
 });
 
-test('띠 문구: 요약 시간 초과·요약 끊김을 따로, [다시]로 이어짐, 서버 문구표와 짝', () => {
-  for (const code of ['draft_timeout', 'draft_step_cut']) {
-    assert.ok(MESSAGES[code] && STATUS[code], code);
-    assert.match(failText(code), /전사한 글은 남아 있어요/); assert.match(failText(code), /\[다시\]/);
-    assert.equal(canRetry(code), true);
-  }
-  assert.match(failText('draft_timeout'), /요약이 오래 걸려/);
-  assert.match(failText('draft_step_cut'), /요약이 서버 시간 안에 끝나지 않아/);
-  assert.notEqual(failText('draft_step_cut'), failText('step_cut'));
+// V93-RM1(2026-12-09 사용자 결정 '올린 녹음 파일을 글로 바꾸는 기능도 같이 지워'): 녹음 정리 띠 글(failText·canRetry)은 화면과 함께 지웠다.
+// 서버 문구표 짝은 Edge가 남아 있어 그대로 본다.
+test('서버 문구: 요약 시간 초과·요약 끊김을 따로 둔다(서버 문구표와 HTTP 상태 짝)', () => {
+  for (const code of ['draft_timeout', 'draft_step_cut']) assert.ok(MESSAGES[code] && STATUS[code], code);
+  assert.notEqual(MESSAGES.draft_step_cut, MESSAGES.step_cut);
 });
 
 test('DB: 실패 이력 칸·트리거 migration은 짝 파일 5개와 승인형 workflow 확장 규칙을 통과하고, 새 권한을 주지 않는다', () => {

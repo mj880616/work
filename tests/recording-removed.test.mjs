@@ -1,5 +1,6 @@
 // V93-RM1(요청 #3872, 2026-12-09 사용자 결정 '녹음 기능 전체 삭제 — 녹음은 앱 밖에서만 한다'):
 // 앱 안에서 녹음하는 기능(노트북 녹음·폰 앱 녹음·녹음 띠·[녹음] 단추·마이크 권한)이 화면·경로·불러오기·폰 앱 어디에도 없다.
+// 2026-12-09 11:35 사용자 결정 '지워': 올린 녹음 파일을 글로 바꾸는(전사) 화면 코드도 함께 없다.
 // 이미 저장된 녹음 파일·회의 결과·회의록 전문(데이터)은 지우지 않으므로 그 자료를 보여 주는 길은 남는다(이 시험은 '녹음하는 길'만 본다).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -67,4 +68,34 @@ test('폰 앱은 마이크 권한·녹음 서비스·녹음 위젯 칸이 없다
   assert.doesNotMatch(main, /RecordHub|"rec:|RECORD_AUDIO/);
   assert.equal(has('android-app/app/src/main/res/drawable/widget_tile_record.xml'), false);
   assert.doesNotMatch(read('android-app/app/src/main/java/kr/or/kptu/work/WidgetActions.kt'), /\bRECORD\b/);
+});
+
+// 2026-12-09 11:35 사용자 결정 '지워'(올린 녹음 파일을 글로 바꿔 주는 기능도 같이 지움). 화면·메뉴는 S61-5에 빠졌고, 남은 화면 쪽 전사 코드까지 없앤다.
+// 서버 함수(Edge meeting-transcribe)는 보고 잇기·합치기가 계속 쓰므로 남는다 — 화면이 부르는 것은 join_* 뿐이어야 한다.
+const TRANSCRIBE_NAMES = /\b(isAudioFile|audioCheck|durationText|transcribeFailText|TRANSCRIBE_DISCONNECTED|TRANSCRIBE_EXT|MAX_AUDIO_FILE|MAX_AUDIO_SECONDS|watchServerJob|progressNote|STAGE_STEP|requestFail|OFFLINE_START_TEXT|OPEN_FAIL_TEXT|DISCARD_ASK|discardDoneText|stoppedLineText|STOP_CLOSED_TEXT|meetingDoneNotice)\b/;
+test('녹음 파일을 글로 바꾸는 화면 코드(소리 파일 판별·전사 실패 글·전사 작업 지켜보기)가 app/에 없다', async () => {
+  for (const f of walk(new URL('app', root).pathname)) assert.doesNotMatch(readFileSync(f, 'utf8'), TRANSCRIBE_NAMES, f);
+  const model = await import('../app/meeting-transcript-model.mjs');
+  for (const gone of ['isAudioFile', 'audioCheck', 'durationText', 'transcribeFailText', 'TRANSCRIBE_EXT', 'MAX_AUDIO_FILE']) assert.equal(gone in model, false, gone);
+  const job = await import('../app/meeting-server-job.mjs');
+  for (const gone of ['watchServerJob', 'progressNote', 'STAGE_STEP', 'requestFail', 'failText', 'canRetry', 'DISCARD_ASK', 'meetingDoneNotice']) assert.equal(gone in job, false, gone);
+  // 보고 잇기·합치기 글은 그대로.
+  for (const keep of ['joinFailText', 'joinErrorCode', 'joinUnknown', 'undoFailText', 'joinCanRetry', 'SERVER_TEXT']) assert.equal(keep in job, true, keep);
+});
+
+test('회의 녹음 서버(meeting-transcribe)를 부르는 화면은 보고 잇기·합치기(join_*)만 부른다', () => {
+  const callers = walk(new URL('app', root).pathname).filter(f => /\/functions\/v1\/meeting-transcribe/.test(readFileSync(f, 'utf8')));
+  assert.deepEqual(callers.map(f => f.replace(/^.*\/app\//, 'app/')), ['app/meeting-join.js']);
+  const join = read('app/meeting-join.js');
+  const actions = [...new Set([...join.matchAll(/\bcall\('([a-z_]+)'/g)].map(m => m[1]))].sort();
+  assert.ok(actions.length > 0);
+  for (const a of actions) assert.match(a, /^join_/, a);
+  assert.doesNotMatch(join, /'(upload|transcribe|job_start|job_retry|job_read|job_list|rec_[a-z_]+)'/);
+});
+
+test('회의자료 소리 파일 ⋯·회의 결과 창에 전사 항목이 없다(소리 파일은 열기·내려받기만)', () => {
+  for (const f of ['app/meeting-round-detail.js', 'app/meeting-columns.js', 'app/team.js', 'app/index.html', 'app/files.js']) {
+    const s = read(f);
+    for (const gone of ['data-mrd-transcribe', '녹음 글로 옮기고 요약하기', 'transcribeAttached', 'fillTranscript', '전사해서 결과에 넣기</']) assert.ok(!s.includes(gone), `${f}: ${gone}`);
+  }
 });
