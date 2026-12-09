@@ -83,7 +83,7 @@ test('목록 줄 Shift+F10 [매체 삭제] 1280: 우클릭과 같은 메뉴 · �
   const byMouse = await rightClick(page, 'c1');
   await page.keyboard.press('Escape');
   await expect(menu(page)).toBeHidden();
-  await item(page, 'c1').focus();
+  await item(page, 'c1').locator('.now-open').focus(); // 줄의 글 열기 단추에 초점(키보드로 줄에 가는 길)
   await page.keyboard.press('Shift+F10');
   expect(await names(page)).toEqual(byMouse);
   const before = server.calls.length;
