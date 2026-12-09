@@ -462,3 +462,30 @@ for (const [label, width] of [['phone-390', 390], ['pc-1280', 1280]]) {
     expect(errors).toEqual([]);
   });
 }
+
+// UI-바로반영(요청 이슈 3885): 열면 읽음 점·[읽음]/[안 읽음으로]는 서버(2초 늦음)를 기다리지 않고 바로 바뀌고, 서버 쓰기는 같은 줄에서 차례대로.
+test('바로 반영 1280: 열면 점이 곧바로 꺼지고(서버 2초 늦음), [안 읽음으로]도 곧바로 — 서버에는 차례대로', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openHome(page);
+  const s = await server(page);
+  const started = [];
+  await page.route(SB + '/rest/v1/app_reading_items*', async route => {
+    if (route.request().method() !== 'PATCH') return route.fallback();
+    started.push(route.request().postDataJSON().read_at ?? null);
+    await new Promise(r => setTimeout(r, 2000));
+    return route.fallback();
+  });
+  await goReading(page, 1280);
+  const row = list(page).locator(`.rd-row[data-rd-open="${A}"]`);
+  await expect(row).toHaveClass(/is-unread/);
+  await row.click();
+  await expect(row).not.toHaveClass(/is-unread/, { timeout: 500 }); // 서버(2초)보다 먼저
+  expect(s.patches).toEqual([]);
+  await headAct(page, 'read'); // 첫 쓰기가 도는 사이 [안 읽음으로]
+  await expect(row).toHaveClass(/is-unread/, { timeout: 500 });
+  await expect.poll(() => s.patches.length, { timeout: 8000 }).toBe(2);
+  expect(s.patches.map(p => !!p.body.read_at)).toEqual([true, false]); // 앞 쓰기가 끝난 뒤 차례대로
+  expect(started.length).toBe(2);
+  await expect(row).toHaveClass(/is-unread/);
+});

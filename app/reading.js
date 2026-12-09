@@ -55,7 +55,7 @@ import {SPLIT_QUERY} from './screen-width.mjs';
 import {mountSplitResize} from './split-resize.js';
 import {followPane} from './follow-pane.js';
 import {registerScreenFind, refreshScreenFind, finderOf, toolsBox} from './screen-find.js';
-import {freshRead} from './quick-act.js'; // UI-바로반영(이슈 3885): 저장 빼기 등 누른 뜻이 서버에 들어간 뒤에 목록을 읽는다
+import {freshRead, quickAct, isPending} from './quick-act.js'; // UI-바로반영(이슈 3885): 저장 빼기 등 누른 뜻이 서버에 들어간 뒤에 목록을 읽는다
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const btn = (cls, text, data) => { const b = el('button', cls, text); b.type = 'button'; for (const [k, v] of Object.entries(data || {})) b.dataset[k] = v; return b; };
@@ -168,7 +168,10 @@ async function matchTitles(rows) {
 const titleHold = new Map(); // id → {from: 원래 제목, to: 맞춘 제목}
 function adopt(row, server) {
   if (!row || !server) return row;
+  // UI-바로반영(이슈 3885): 방금 누른(또는 열며 저장 중인) 읽음 표시가 아직 서버에 들어가기 전이면, 그 전에 읽은 서버 줄의 옛 값으로 덮지 않는다.
+  const mine = isPending('reading:' + row.id) ? row.read_at ?? null : undefined;
   Object.assign(row, server);
+  if (mine !== undefined) row.read_at = mine;
   const hold = titleHold.get(row.id);
   if (hold && typeof server.title === 'string') { if (server.title === hold.from) row.title = hold.to; else titleHold.delete(row.id); }
   return row;
@@ -615,7 +618,10 @@ async function openItem(id, {highlight = null, auto = false} = {}) {
   openLayer(id);
   draw();
   if (!auto) void markOpened(id);
-  try { const full = await getItem(id); if (state.open !== id) return; state.body = full?.body || ''; state.bodyFor = id; if (full) adopt(rowOf(id), full); }
+  try {
+    const full = await getItem(id); if (state.open !== id) return; state.body = full?.body || ''; state.bodyFor = id;
+    if (full) adopt(rowOf(id), full);
+  }
   catch { if (state.open === id) { state.body = null; state.bodyFor = 'failed:' + id; } }
   draw();
   const cur = rowOf(id);
@@ -800,24 +806,21 @@ async function addUrl(text) {
 }
 // S68-45(명진 11/23 11:08 "안읽은 글 눌러서 읽었는데 읽음 처리 안됨"): 글 보기를 열면(이 화면 보기·읽을 거리 원문 보기 둘 다) 그 줄을 읽음으로 서버에 저장한다.
 // [읽음]·[안 읽음으로] 단추와 같은 저장 길(setRead). 이미 읽은 줄은 다시 쓰지 않는다(안 읽음으로 되돌린 줄은 다음에 열 때 다시 읽음).
-// 실패하면 점은 그대로 두고 알림 한 줄 — read_at이 비어 있으니 다음에 열 때 다시 저장한다. 같은 줄을 겹쳐 보내지 않는다.
-const readSaving = new Set();
-async function markOpened(id) {
+// UI-바로반영(이슈 3885): 점은 곧바로 지우고 서버는 뒤에서 — [읽음] 단추와 같은 줄(toggleRead). 서버가 거절하면 점이 돌아오고(다음에 열 때 다시 저장)
+// 공용 알림 '저장하지 못했어요 [다시 시도]'. 같은 줄을 겹쳐 보내지 않는다(같은 줄은 차례대로).
+function markOpened(id) {
   const row = rowOf(id);
-  if (!row || row.read_at || readSaving.has(id)) return;
-  const scope = state.scope;
-  readSaving.add(id);
-  try { const got = await setRead(id, true); if (scope === state.scope) adopt(row, got); }
-  catch { if (scope === state.scope) notify('읽음으로 저장하지 못했어요 · 다음에 열 때 다시', {error: true, record: false}); }
-  finally { readSaving.delete(id); }
-  if (scope === state.scope && here()) draw();
+  if (!row || row.read_at) return;
+  toggleRead(id, true, {fail: '읽음으로 저장하지 못했어요'});
 }
-async function toggleRead(id, read) {
+// UI-바로반영(이슈 3885): [읽음]·[안 읽음으로]는 줄을 곧바로 바꾸고 서버는 뒤에서(quick-act.js — 같은 줄은 차례대로·마지막 뜻만,
+//   서버가 거절하면 되돌리고 공용 알림 '저장하지 못했어요 [다시 시도]'). 서버 답 줄로 덮지 않는다(늦게 온 답이 새 뜻을 덮지 않게).
+function toggleRead(id, read, {fail = ''} = {}) {
   const row = rowOf(id);
   if (!row) return;
-  try { adopt(row, await setRead(id, read)); }
-  catch { notify('저장하지 못했어요 · 잠시 뒤 다시', {error: true, record: false}); }
-  draw();
+  const was = row.read_at || null, at = read ? new Date().toISOString() : null;
+  const put = v => () => { const r = rowOf(id); if (r) r.read_at = v; if (window.KPTURouter?.current === 'reading') draw(); };
+  quickAct({key: 'reading:' + id, apply: put(at), revert: put(was), send: opt => setRead(id, read, opt), fail});
 }
 async function pickArea(button, id) {
   const row = rowOf(id);
