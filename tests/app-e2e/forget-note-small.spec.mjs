@@ -25,7 +25,6 @@ const eqv=v=>v?.replace(/^eq\./,'');
 
 async function fixture(page,{width=390}={}){
   await page.setViewportSize({width,height:860});
-  await fingerIfPhone(page, width); // 폰 폭 시험은 손가락 기기(helpers/finger.mjs)
   const rows=NOTES(),folders=FOLDERS(),cands=[cand()],fams=family(),f={rows,candPatches:[],famPatches:[],notePosts:[],notePatches:[],remindPatches:[],noteLists:[]};
   await openHome(page,{beforeLoad:async()=>{
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/rpc/app_my_features',r=>r.fulfill({json:['telegram','family']}));

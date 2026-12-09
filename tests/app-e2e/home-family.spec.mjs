@@ -7,6 +7,7 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {pressRowAct} from './helpers/nbx-act.mjs';
+import {fingerIfPhone} from './helpers/finger.mjs'; // PCM2·C11: 폰 폭 시험은 손가락 기기(좁은 마우스 창은 줄 ⋯ 없음)
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const id=n=>`f0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const FOLDER='a0000000-0000-4000-8000-000000000001',LIST='b0000000-0000-4000-8000-000000000001';
@@ -18,6 +19,7 @@ const LIST_DOC={v:'ed1',doc:{type:'doc',content:[{type:'paragraph',attrs:{style:
 
 async function fixture(page,{features=['calls','telegram','family'],notes=NOTES(),width=390,folders=[{id:FOLDER,parent_id:null,name:'가족',sort_order:0,created_at:'2026-10-01T00:00:00Z'}],lists=[]}={}){
   await page.setViewportSize({width,height:860});
+  await fingerIfPhone(page,width);
   const patches=[],reads=[],notePosts=[],notePatches=[],folderPosts=[];
   const noteRows=new Map(lists.map(l=>[l.id,{...l}]));
   await openHome(page,{beforeLoad:async()=>{
