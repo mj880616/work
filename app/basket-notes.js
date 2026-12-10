@@ -2970,7 +2970,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const subnotes = subtreeIds(notes, id).length - 1;
     const confirmWords = subnotes > 0 ? info => otherDeleteText('note', '', {noteKind:info.noteKind, attachments:info.attachments, links:info.places + info.otherLinks, subnotes}) : null;
     // 하위 노트까지 함께 지우는 길은 길마다(⋯ [삭제]·Delete 키) 늘 묻는다 — 한 노트보다 많이 지우므로(NT3 묻는 글).
-    try { result = await deleteNoteOriginal(id, {rt, isCurrent:current, trash:true, confirmed:confirmed && !(subnotes > 0), confirmWords}); }
+    if (subnotes > 0) confirmed = false;
+    try { result = await deleteNoteOriginal(id, {rt, isCurrent:current, trash:true, confirmed, confirmWords}); }
     catch { result = {status:'unknown', message:'결과를 확인하지 못했어요. [노트 최신화]로 실제 상태를 확인해 주세요.'}; }
     finally { busy = false; }
     if (!current() || result.status === 'stale') return;
