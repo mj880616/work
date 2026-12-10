@@ -977,7 +977,7 @@ html #appView #basketView .note-source-line .note-source-chip { max-width:100%; 
 #basketView .nx-rgroup-row { display:block; }
 #appView #basketView [data-note-rows] button.nx-rgroup { display:flex; align-items:center; gap:var(--ds-button-gap); width:100%; min-height:var(--ds-compact-height); margin:0; padding:0 var(--ds-row-pad-x); border:0; border-top:1px solid var(--kptu-border); background:var(--kptu-surface-subtle); color:var(--kptu-muted); font:inherit; font-size:var(--ds-text-meta); text-align:left; cursor:pointer; }
 #appView #basketView [data-note-rows] button.nx-rgroup:hover { color:var(--kptu-ink); }
-#basketView .nx-rgroup-tog { flex:none; width:1em; font-size:var(--ds-text-meta); }
+#basketView .nx-rgroup-tog { flex:none; }
 #basketView .nx-rgroup-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #basketView .nx-rgroup-n { flex:none; font-variant-numeric:tabular-nums; }
 #basketView .nx-rg-also { margin-left:var(--ds-button-gap); color:var(--kptu-muted); font-size:var(--ds-text-meta); font-weight:normal; white-space:nowrap; }
