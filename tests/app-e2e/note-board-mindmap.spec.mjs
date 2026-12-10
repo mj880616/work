@@ -322,6 +322,33 @@ test('폰: [+ 상자]·막대 [+ 하위]·[+ 형제], 누르면 고르기·다�
   expect(errors).toEqual([]);
 });
 
+// STAB-main간헐(이슈 4041): 새 상자를 저장하는 중(서버 답 전)에 그 상자를 누르면 고른 표시만 잠깐 되고, 저장 답이 와서 임시 상자가 저장된 상자로
+// 바뀔 때 고르기가 사라져 막대가 끝내 안 나왔다(CI main 간헐 — 저장 답이 누르기보다 늦게 온 실행). 저장 중에 고른 상자는 저장된 상자로 고른 채 이어진다.
+test('폰: 저장 답 전에 새 상자를 눌러도 저장 뒤 고른 채 · 막대가 나온다 (412)', async ({ page }) => {
+  const { errors, textRows } = await fixture(page, 412);
+  let release; const held = new Promise(r => { release = r; }); let posted = 0;
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_board_texts', async r => {
+    if (r.request().method() === 'POST') { posted++; await held; }
+    return r.fallback();
+  });
+  await page.locator('[data-nb-add-text]').tap();
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.type('늦은 주제');
+  const blank = await blankPoint(page, 'top');
+  await page.touchscreen.tap(blank.x, blank.y);
+  await expect.poll(() => posted).toBe(1);
+  await expect(node(page, '늦은 주제')).toHaveClass(/nb-pending/);
+  await node(page, '늦은 주제').locator('.nb-tx').tap();
+  await expect(node(page, '늦은 주제')).toHaveClass(/nb-sel/);
+  release();
+  await expect.poll(() => textRows.map(t => t.body)).toEqual(['늦은 주제']);
+  await expect(node(page, '늦은 주제')).not.toHaveClass(/nb-pending/);
+  await expect(node(page, '늦은 주제')).toHaveClass(/nb-sel/);
+  await expect(bar(page)).toBeVisible();
+  await expect(bar(page).locator('[data-nb-bar-child]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('옛 보드(생각 지도 칸 적용 전 서버): 옛 글 상자는 혼자 선 상자로 보이고, 가지·꾸미기는 준비 중 알림, 옮기기·고치기는 된다 (1280)', async ({ page }) => {
   const { errors, textCalls, textRows } = await fixture(page, 1280, { legacy: true, seed: [{ id: 'old1', board_id: BID, body: '옛 글 상자', x: 300, y: 400 }] });
   const old = node(page, '옛 글 상자');

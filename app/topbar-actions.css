@@ -74,6 +74,14 @@
   body.kptu-mobile-keyboard .mobile-tabs{display:none}
   html.ed-window-open .mobile-tabs{display:none}
 }
+/* RLB2(2026-12-10, 사용자 신고 — [읽기] [밑줄]에서 하단바·아래 막대가 함께 사라짐): 폰 브라우저(안드로이드 크롬·삼성 인터넷·폰 앱)는 문서가 화면보다
+   넓으면 고정 자리 기준 창(layout viewport)을 문서 폭에 맞춰 키운다 — 띄어쓰기 없는 긴 글자 한 줄로 412px 화면이 1648×3600이 되어,
+   화면 아래에 붙인 줄(하단바·전환 줄·[+]·시트)이 모두 화면 밖으로 밀렸다. 앱 틀 한 곳에서 가로 넘침을 잘라(clip — 스크롤 상자를 만들지 않아
+   sticky·세로 흐름은 그대로) 어떤 화면의 긴 글자도 문서를 넓히지 못하게 한다. 화면 안 가로 스크롤 상자(표 등)는 자기 상자 안에서 그대로 민다.
+   긴 글자가 잘려 숨지 않게 줄 바꿈은 그 줄 부품이 맡는다(밑줄·메모 줄: news-mark-rows.css). 폰 틀(~760px)과 손가락 기기(펼친 폴드 PC 틀 포함)만. */
+@media(max-width:760px),(hover:none) and (pointer:coarse){
+  #appView{overflow-x:clip}
+}
 
 /* FOLD-넓은화면 A(S57-21, 요청함 11/06 01:18 ① · 시안 docs/design/mockups/fold-wide-screens.html A): 폴드 펼침(600~760px, 폰 틀 — 칸 나누는 폭은
    screen-width.mjs 600px)은 제목만 있던 큰 줄(44px + 아래 12px) 대신 '제목 · 찾기' 낮은 한 줄(36px + 아래 8px)이다. PC 틀(761px~) 위 한 줄과 같은 구성이고,

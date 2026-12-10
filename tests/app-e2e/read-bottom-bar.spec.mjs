@@ -1,6 +1,7 @@
 // RTB2(2026-12-10 사용자 결정, 요청 3992 "D안인데 전체 추천 아스날 드롭다운 메뉴는 C안처럼 읽을거리에서 바로 나오게 그래서 새 글 12도 한줄로 제대로 보이게"):
 // [읽기] 칸 화면은 맨 위 하위 탭 줄([읽을 거리·추천·저장한 글·아스날]) 대신
-// - 아래 떠 있는 막대 한 줄 [읽을 거리 · 저장한 글 · 밑줄 · 메모](폰·폴드 = 노트 보기 막대와 같은 공용 전환 줄 자리, PC 틀 = 화면 아래 가운데),
+// - 아래 떠 있는 막대 한 줄 [읽을 거리 · 저장한 글 · 밑줄 · 메모](폰·펼친 폴드 690 = 노트 보기 막대와 같은 공용 전환 줄 자리).
+//   RBP1(2026-12-10 사용자 "pc에서 하단 탭을 보여주면 어떡해"): PC 틀 1280에는 막대가 없고 왼쪽 [읽기] 아래 줄 넷이 같은 일을 한다(read-bar-phone-only.spec.mjs),
 // - 머리 제목 '읽을 거리 ▾'(누르면 바로 아래 [전체 · 추천 · 아스날] 고르기, 고른 것이 제목에 '추천'), 저장한 글·밑줄·메모는 그 이름(고르기 없음),
 // - 머리 줄 '읽을 거리 ▾ · 새 글 n · 찾기 · [매체 ▾] · ⋯'은 폰 412에서도 한 줄.
 // 옛 주소(?view=recs·arsenal·reading&tab=marks)는 새 자리로, 뒤로가기 = 앞 화면, 막대는 하단바에 가리지 않는다. 글·주소·이름은 모두 예시(가짜 서버).
@@ -9,10 +10,11 @@ import { openHome } from './helpers/home-entry.mjs';
 import { start } from './helpers/news-server.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
+import { readRows, readPicked } from './helpers/read-switch.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const id = n => `a6848000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const WIDTHS = [412, 884, 1280];
+const WIDTHS = [412, 690, 1280];
 const phone = width => width <= 760;
 
 async function readingServer(page) {
@@ -32,7 +34,8 @@ async function readingServer(page) {
 }
 
 const bar = page => page.locator('[data-read-bar]:visible');
-const barItem = (page, item) => bar(page).locator(`[data-read-bar-item="${item}"]`);
+// 누르는 칸: 폰 = 아래 막대 칸, PC = 왼쪽 [읽기] 아래 줄(같은 data-read-bar-item, 같은 길).
+const barItem = (page, item) => page.locator(`[data-read-bar-item="${item}"]:visible`);
 const pick = page => page.locator('[data-read-pick]:visible');
 // 머리 제목 칸: 폰은 앱 머리 이름 칸, PC 틀은 맨 위 위치 줄의 '지금 화면'.
 const title = (page, width) => page.locator(phone(width) ? '[data-mobile-view-name]' : '[data-topline-where] li:last-child');
@@ -49,19 +52,18 @@ async function titleState(page, width, viewName) {
 
 async function barState(page, width, { pressed, viewName }) {
   await expect(page.locator('[data-menu-sub-tabs]')).toHaveCount(0); // 맨 위 하위 탭 줄 없음
+  await expect(readRows(page)).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']);
+  await expect(readPicked(page)).toHaveText([pressed]);
+  await titleState(page, width, viewName);
+  if (!phone(width)) { await expect(page.locator('[data-read-bar]')).toHaveCount(0); return; } // RBP1: PC 틀은 막대 없음
   await expect(bar(page)).toHaveCount(1);
   await expect(bar(page)).toHaveClass(/(^|\s)ds-seg(\s|$)/);
-  await expect(bar(page).locator('.ds-seg-btn')).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']);
-  await expect(bar(page).locator('[aria-pressed="true"]')).toHaveText([pressed]);
-  await titleState(page, width, viewName);
   // 막대는 화면 안, 하단바·화면 밖에 가리지 않는다.
   const b = await box(bar(page)), vh = page.viewportSize().height;
   expect(b.y + b.height).toBeLessThanOrEqual(vh + 0.5);
-  if (phone(width)) {
-    const tabs = await box(page.locator('.mobile-tabs'));
-    expect(b.y + b.height).toBeLessThanOrEqual(tabs.y + 0.5);
-    expect(b.y + b.height).toBeGreaterThan(tabs.y - 4); // 하단바 바로 위(공용 전환 줄 자리)
-  }
+  const tabs = await box(page.locator('.mobile-tabs'));
+  expect(b.y + b.height).toBeLessThanOrEqual(tabs.y + 0.5);
+  expect(b.y + b.height).toBeGreaterThan(tabs.y - 4); // 하단바 바로 위(공용 전환 줄 자리)
 }
 
 for (const width of WIDTHS) {
@@ -158,10 +160,12 @@ for (const width of WIDTHS) {
     await barItem(page, 'saved').click();
     await barState(page, width, { pressed: '저장한 글', viewName: '' });
     await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe(null);
-    // 목록 마지막 줄이 막대에 가리지 않는다(끝까지 내렸을 때).
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const last = await box(list.locator('.rd-row').last()), b = await box(bar(page));
-    expect(last.y + last.height).toBeLessThanOrEqual(b.y + 0.5);
+    // 목록 마지막 줄이 막대에 가리지 않는다(끝까지 내렸을 때 — 막대가 있는 폰 틀).
+    if (phone(width)) {
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const last = await box(list.locator('.rd-row').last()), b = await box(bar(page));
+      expect(last.y + last.height).toBeLessThanOrEqual(b.y + 0.5);
+    }
 
     // 저장한 글 안 보기 바꾸기는 기록 칸을 늘리지 않는다 — 뒤로가기 한 번 = 앞 화면(읽을 거리).
     await page.goBack();
@@ -203,7 +207,7 @@ test('운영자 기능이 없는 사람: 아래 막대는 [저장한 글 · 밑�
 });
 
 // RULE-한번에그리기(AGENTS.md 4절): 화면이 처음 보인 순간부터 아래 막대 칸 수·눌린 칸·제목이 최종 모양(늦게 생기거나 바뀌지 않음).
-for (const width of [412, 1280]) test(`처음 열 때 한 번에 최종 모양 ${width}: 막대 칸·눌린 칸·제목이 보인 뒤 바뀌지 않는다`, async ({ page }) => {
+for (const width of [412, 690]) test(`처음 열 때 한 번에 최종 모양 ${width}: 막대 칸·눌린 칸·제목이 보인 뒤 바뀌지 않는다`, async ({ page }) => {
   test.setTimeout(90000);
   await page.setViewportSize({ width, height: 860 });
   await page.addInitScript(() => {

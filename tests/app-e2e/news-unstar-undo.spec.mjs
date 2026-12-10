@@ -4,6 +4,7 @@ import { openHome } from './helpers/home-entry.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { readRows } from './helpers/read-switch.mjs';
 // S67-11 NEWS-보관빼기(명진 11/19 17:22 "보관기사 어떻게 없애? 저 별 클릭해서 해제 5초 되돌리기 안되나 / 아니면 삭제 가능하게") +
 // S68-24 READ-보관하나로(명진 11/22 "2. A") + S68-27 READ-보관기록일원화(11/22 21:37 "저장된 기록도 일원화"): 보관의 원본은 읽을 거리 표 하나다.
 // News에서 보관한 글도 읽을 거리 줄(원래 글 연결 칸 news_article_id·outside_article_id)이고, 보관·보관 풀기는 서버 함수 app_reading_keep 하나.
@@ -158,7 +159,7 @@ for (const width of [412, 884, 1280]) {
     const { errors, s } = await start(page, width);
     // ② '보관' 탭도 '보관 ↗' 길도 없다(S68-28). RTB2: 화면 안 탭 줄도 없고 아래 막대 [읽을 거리·저장한 글·밑줄·메모] — 보관 칸 없음.
     await expect(root(page).locator('[data-os-tabs]')).toHaveCount(0);
-    await expect(page.locator('[data-read-bar]:visible .ds-seg-btn')).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']);
+    await expect(readRows(page)).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']); // RBP1: 폰 = 아래 막대, PC = 왼쪽 [읽기] 아래 줄
     await expect(root(page).locator('[data-now-panel-saved]')).toHaveCount(0);
     await page.evaluate(() => window.KPTURouter.go('reading'));
     await expect(page.locator('#readingView')).toBeVisible();

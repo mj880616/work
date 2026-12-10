@@ -151,6 +151,7 @@ const needsLines = body => LINE_KEYS.some(k => body[k] != null) || body.shape ==
 export function createBoardLinks({rt = window.KPTURuntime, scope = () => null, onChange = () => {}, toast = () => {}} = {}) {
   let links = [], texts = [], ready = false, v2 = false, lines = false, textsReady = false, mindmap = false, frame = false, decor = false, branch = false, missing = false, loading = null, loadedFor;
   const aliases = new Map(); // BOARD-다시실행: 되살린 칸의 옛 id → 새 id(idNow)
+  // STAB-main간헐(이슈 4041): 저장 중 임시 칸(tempId)이 저장된 칸으로 바뀔 때도 임시 id → 저장된 id를 적는다(보드가 고르기·초점을 저장된 칸으로 잇는다).
   async function load(force = false) {
     const owner = scope();
     if (!force && loadedFor === owner) return loading; // 한 작업공간에 한 번(실패해도 다시 그릴 때마다 묻지 않음 — 선을 그으려 하면 알림)
@@ -240,7 +241,7 @@ export function createBoardLinks({rt = window.KPTURuntime, scope = () => null, o
       const temp = {id:tempId('l'), from_note:null, to_note:null, from_text:null, to_text:null, from_x:null, from_y:null, to_x:null, to_y:null, color:null, width:null, from_side:null, to_side:null, shape:'line', dash:'solid', ends:'end', label:null, bend_x:null, bend_y:null, ...link, pending:true};
       links = [...links, temp]; onChange();
       const owner = scope();
-      try { const saved = await addBoardLink(link, rt, {v2, lines}); if (owner !== scope()) return null; links = links.map(l => (l.id === temp.id ? saved : l)); onChange(); return saved; }
+      try { const saved = await addBoardLink(link, rt, {v2, lines}); if (owner !== scope()) return null; aliases.set(temp.id, saved.id); links = links.map(l => (l.id === temp.id ? saved : l)); onChange(); return saved; }
       catch { if (owner === scope()) await failed('연결선을 저장하지 못했어요. 다시 불러올게요.'); return null; }
     },
     async update(id, patch) {
@@ -277,7 +278,7 @@ export function createBoardLinks({rt = window.KPTURuntime, scope = () => null, o
       const temp = {...nodeShape({id:tempId('t'), board_id:text.board_id, body:text.body, x:text.x, y:text.y}, text), pending:true};
       texts = [...texts, temp]; onChange();
       const owner = scope();
-      try { const saved = await addBoardText(text, rt, {mindmap, frame, decor, branch}); if (owner !== scope()) return null; texts = texts.map(t => (t.id === temp.id ? saved : t)); onChange(); return saved; }
+      try { const saved = await addBoardText(text, rt, {mindmap, frame, decor, branch}); if (owner !== scope()) return null; aliases.set(temp.id, saved.id); texts = texts.map(t => (t.id === temp.id ? saved : t)); onChange(); return saved; }
       catch { if (owner === scope()) await failed('상자를 저장하지 못했어요. 다시 불러올게요.'); return null; }
     },
     async updateText(id, asked) {

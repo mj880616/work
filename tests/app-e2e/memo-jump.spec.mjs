@@ -146,7 +146,7 @@ for (const [label, width] of [['phone-412', 412], ['pc-1280', 1280]]) {
     const errors = await start(page, width, { bodyDelay: 900 });
     await page.evaluate(() => window.KPTURouter.go('outside'));
     await expect(page.locator('#outsideView')).toBeVisible();
-    await tap(page, page.locator('[data-read-bar]:visible [data-read-bar-item="memos"]'), width);
+    await tap(page, page.locator('[data-read-bar-item="memos"]:visible'), width);
     await expect.poll(() => page.evaluate(() => window.KPTURouter?.current)).toBe('reading');
     await tap(page, page.locator(`#readingView [data-rd-memo-list] [data-memo-line="${MQ}"] [data-memo-open]`), width);
     await expect(page.locator(`${OUT} .nd-title`)).toHaveText('가상 긴 성명');

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
+import { readPicked } from './helpers/read-switch.mjs';
 // S62-13 NOTE-News밑줄보관보기(명진 11/15 '가'·'추천대로', 시안 docs/design/mockups/note-news-marks.html ①~④):
 // 노트 [폴더] 목록 맨 아래 'News에서' + [밑줄 n]·[보관한 글 n]. 복사본 없이 News와 같은 서버 자료(app_news_highlights, app_outside_marks·app_news_items 별표)를 읽는다.
 // 밑줄 ⋯ = News 밑줄 메뉴 + [원문에서 보기], 보관한 글 [전체|뉴스|사회운동 글], 노트 검색이 밑줄·보관도 찾음('노트 n · 밑줄 n · 보관 n'),
@@ -162,7 +163,7 @@ test('412: 노트에서 메모를 고치고 밑줄을 지우면 같은 서버 �
   await expect(page.locator('[data-hl-group]')).toHaveText(['전체 1', '읽을 거리 1']);
   // RTB2: [읽기] 아래 막대 [밑줄](읽을 거리 화면에서 눌러 감 — 옛 News [밑줄] 탭 자리): 같은 밑줄 하나, 같은 메모.
   await page.evaluate(() => window.KPTURouter.go('news'));
-  await page.locator('[data-read-bar]:visible [data-read-bar-item="marks"]').tap();
+  await page.locator('[data-read-bar-item="marks"]:visible').tap();
   await expect(page.locator('#readingView [data-rd-marks] .nh-row')).toHaveCount(1);
   await expect(page.locator('#readingView [data-rd-marks] .nh-memo')).toContainText('새 가상 메모');
   expect(errors).toEqual([]);
@@ -223,7 +224,7 @@ test('1280: 밑줄 줄을 누르면 읽을 거리에서 그 글이 열린다', a
   await hlView(page, 1280);
   await box(page).locator('.nh-row').first().locator('[data-nh-open]').click();
   await expect.poll(() => page.evaluate(() => window.KPTURouter.current)).toBe('outside');
-  await expect(page.locator('[data-read-bar]:visible [data-read-bar-item="feed"]')).toHaveAttribute('aria-pressed', 'true'); // RTB2: 화면 안 [밑줄] 탭 없음
+  await expect(readPicked(page)).toHaveText('읽을 거리'); // 폰 = 아래 막대 눌린 칸, PC = 왼쪽 [읽기] 아래 고른 줄(RBP1) — RTB2: 화면 안 [밑줄] 탭 없음
   await expect(page.locator('#outsideRoot')).toHaveAttribute('data-detail', 'open');
   expect(errors).toEqual([]);
 });
