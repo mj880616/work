@@ -1310,7 +1310,10 @@ async function notesInFolderOrder(page, width) {
   const row = id => page.locator(`#noteRows [data-nx-note="${id}"]`).first();
   const open = async () => {
     await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 }); await page.waitForFunction(() => window.KPTURouter?.go); await page.evaluate(() => window.KPTURouter.go('basket')); await chooseBasketKind(page, 'note');
-    if (await row('na').isVisible()) return;
+    // 다 그려짐(STAB-노트폴더끌기시험과 같은 표시): 휴지통 줄 수가 나온 뒤에야 줄 자리가 더 바뀌지 않는다 — 그 전에 끌면 다시 그려져 끌기가 끊긴다.
+    await expect(page.locator('[data-nx-trash-item] .ft-num')).toHaveCount(1);
+    // PC 처음 오른쪽은 '최근' 줄(놓을 곳 아님, 같은 노트 줄이 보인다)이라 늘 그 폴더로 들어간다. 폰은 펼친 채 다시 열리면 그대로.
+    if (width < 1000 && await row('na').isVisible()) return;
     if (width >= 1000) { await page.locator(`[data-nx-tree] [data-nx-folder-more="${F}"]`).click(); await page.locator('#noteDocMenu [data-nx-enter]').click(); }
     else await page.locator(`#noteRows [data-nx-folder="${F}"] .ft-name`).first().tap();
     await expect(row('na')).toBeVisible();
