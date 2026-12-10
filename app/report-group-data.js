@@ -1,4 +1,4 @@
-// NTK1(요청 #4081, docs/design/report-kind-group.md 2·4절): 사업 보고 종류 읽기·바꾸기. 기존 owner-RLS REST 길(rt.api)만 쓴다(새 권한 없음).
+// NTK1(요청 4081번, docs/design/report-kind-group.md 2·4절): 사업 보고 종류 읽기·바꾸기. 기존 owner-RLS REST 길(rt.api)만 쓴다(새 권한 없음).
 // 종류는 DB가 저장할 때 저절로 정한다(migration 20261211070000). 화면이 쓰는 것은 사람이 [종류 바꾸기]로 고른 값(report_group_by = 'user')과
 // [자동으로 되돌리기](둘 다 null — DB가 규칙으로 다시 정함)뿐이다. 기기 저장 없음.
 import { isReportGroup } from './report-group-model.mjs';

@@ -1,4 +1,4 @@
-// NTK1(요청 #4081, docs/design/report-kind-group.md): 사업 보고 영역 폴더 안 종류 묶음 — 글자·차례·묶기 계산 한 곳(순수 함수).
+// NTK1(요청 4081번, docs/design/report-kind-group.md): 사업 보고 영역 폴더 안 종류 묶음 — 글자·차례·묶기 계산 한 곳(순수 함수).
 // 종류 값은 DB 검사(migration 20261211070000 app_meetings_report_group_check)와 같다. 자동 분류는 DB가 저장할 때 한다(화면은 읽기만).
 import { word } from './brand/brand.mjs';
 // 기본 낱말 표(DEFAULT_REPORT_WORDS)는 DB 함수 private.app_report_group_words의 기본 표와 같다(tests/report-group-model.test.mjs가 맞춤).
