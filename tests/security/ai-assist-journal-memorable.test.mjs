@@ -199,15 +199,13 @@ const people={senders:[{id:SELF,workspace_id:WS,name:null,is_self:true},{id:PEER
 const wrongAi=()=>respond(answer([{n:1,kind:'task',org:'',line:'토론회 자료 출력해 지참하기.',why:'자료 지참 요청',from_me:false}]));
 const openTasks=db=>db.app_journal_memorable_picks.filter(p=>p.kind==='task').length;
 
-test('S73-145: 내가 보낸 부탁(원문 보낸 사람이 모두 나)은 잊지 말기 할 일 후보 0, 같은 글을 상대가 보냈으면 1',async()=>{
+test('S73-145·FGS2: 내가 보낸 부탁(원문 보낸 사람이 모두 나)은 잊지 말기 줄 0(할 일·상대 약속 모두, AI도 안 부름), 같은 글을 상대가 보냈으면 1',async()=>{
   const mine=harness({...people,feeds:[ownAsk(F1,'A','2026-11-03T03:00:00Z')],openai:wrongAi});
   assert.equal((await post(mine.handler,ask)).status,200);
   assert.equal(openTasks(mine.db),0,'내가 보낸 부탁은 할 일 후보가 아니다');
-  assert.deepEqual(mine.db.app_journal_memorable_picks.map(p=>p.kind),['promise'],'이미 정한 규칙대로 상대 약속(맨 아래)으로만');
-  // AI 재료에 서버가 정한 보낸 쪽이 들어간다(원문·이름·라벨은 가지 않는다).
-  const m=mine.calls.openai[0].input[1].content;
-  assert.match(m,/보낸 이: 모두 나\(이 사용자\)/);
-  assert.doesNotMatch(m,/09:10|가상상대|지참해 주실/);
+  assert.deepEqual(mine.db.app_journal_memorable_picks.map(p=>p.kind),[],'FGS2: 상대 약속으로도 만들지 않는다');
+  assert.equal(mine.db.app_journal_memorable.length,0,'잊지 말기 줄 자체가 없다');
+  assert.equal(mine.calls.openai.length,0,'내 말만 있는 기록은 AI 재료에도 넣지 않는다');
   // 이름표 읽기는 내 작업공간·GET만.
   assert.ok(mine.calls.rest.filter(c=>['app_tg_day_senders','app_tg_senders'].includes(c.table)).every(c=>c.method==='GET'&&c.query.includes(`workspace_id=eq.${WS}`)));
 
@@ -215,6 +213,24 @@ test('S73-145: 내가 보낸 부탁(원문 보낸 사람이 모두 나)은 잊�
   await post(theirs.handler,ask);
   assert.equal(openTasks(theirs.db),1,'상대가 보낸 같은 부탁은 할 일 후보 하나');
   assert.match(theirs.calls.openai[0].input[1].content,/보낸 이: 다른 사람\(나 없음\)/);
+});
+
+test('FGS2: 섞인 기록(나+남)은 남이 쓴 원문 줄만 재료로 — 내 줄·내 말이 섞인 요약은 AI에 가지 않는다',async()=>{
+  const mixed=feed(F1,'telegram','가상 토론회 자료','2026-11-03T03:00:00Z',{summary:'내가 자료 출력을 부탁하고 상대가 회의 시각을 알림.',room_key:ROOM,
+    raw_text:'09:10 A: 토론회 당일 이 자료도 한 부 출력해서 지참해 주실 수 있을까요\n09:12 B: 네 그리고 내일 10시 가상 회의 자료 회신 부탁드립니다\n추가로 010-1234-5678로 연락 주세요'});
+  const h=harness({...people,feeds:[mixed],openai:()=>respond(answer([{n:1,kind:'task',org:'',line:'가상 회의 자료 회신하기.',why:'회신 부탁',from_me:false}]))});
+  await post(h.handler,ask);
+  const m=h.calls.openai[0].input[1].content;
+  assert.match(m,/보낸 이: 나와 다른 사람/);
+  assert.match(m,/남이 쓴 말: 09:12 B: 네 그리고 내일 10시 가상 회의 자료 회신 부탁드립니다/);
+  assert.match(m,/\[전화\]/,'남의 이어지는 줄도 연락처를 지우고 남긴다');
+  assert.doesNotMatch(m,/지참해 주실|내가 자료 출력을 부탁|010-1234-5678|요약:/,'내 줄·요약은 가지 않는다');
+  assert.equal(openTasks(h.db),1,'남이 한 부탁은 그대로 할 일');
+
+  // AI가 섞인 기록에서 '내가 한 부탁'(from_me=true)을 골라도 텔레그램은 상대 약속으로 만들지 않는다.
+  const h2=harness({...people,feeds:[mixed],openai:()=>respond(answer([{n:1,kind:'task',org:'',line:'상대가 자료 출력하기.',why:'자료 부탁',from_me:true}]))});
+  await post(h2.handler,ask);
+  assert.deepEqual(h2.db.app_journal_memorable_picks.map(p=>p.kind),[],'텔레그램 상대 약속 0');
 });
 
 test("S73-145: '나' 표시를 모르거나 이름표 읽기가 실패하면 이전과 같다(보낸 이 줄 없음, 고르기는 계속)",async()=>{
@@ -237,4 +253,17 @@ test('S73-145: 순수 규칙 — 보낸 쪽 판정과 from_me와 상관없는 �
   assert.equal(jm.askedByMe('task',false,'me'),true);
   assert.equal(jm.askedByMe('task',false,'mixed'),false);
   assert.equal(jm.askedByMe('event',false,'me'),false,'일정·기억할 것은 그대로');
+  // FGS2: 남이 쓴 줄만(이어지는 줄은 앞 줄의 보낸 이를 따름), '나'를 모르면 빈 배열.
+  assert.deepEqual(raw.tgOthersLines('09:00 A: 내 부탁\n이어지는 내 줄\n09:01 B: 네\n이어지는 남 줄\n09:02 A (전달): 내 전달',me),['09:01 B: 네','이어지는 남 줄']);
+  assert.deepEqual(raw.tgOthersLines('09:00 B: 부탁',new Set()),[]);
+  const rows=[{id:'1',source:'telegram',sentBy:'me',title:'t',summary:'',points:[]},{id:'2',source:'telegram',sentBy:'mixed',title:'t',summary:'s',points:['p']},
+    {id:'3',source:'telegram',sentBy:'others',title:'t',summary:'',points:[]},{id:'4',source:'telegram',sentBy:null,title:'t',summary:'',points:[]},
+    {id:'5',source:'call',title:'t',summary:'',points:[]},{id:'6',source:'telegram',sentBy:'mixed',title:'t',summary:'',points:[]}];
+  const kept=jm.memorableOwnFilter(rows,id=>id==='2'?['09:01 B: 네']:[]);
+  assert.deepEqual(kept.map(r=>r.id),['2','3','4','5'],'나만 쓴 기록·남의 줄이 없는 섞인 기록은 뺀다');
+  assert.deepEqual([kept[0].title,kept[0].summary,kept[0].points,kept[0].others],['','',[],'09:01 B: 네']);
+  // 통화의 내가 한 부탁은 그대로 상대 약속(S61-11), 텔레그램은 0.
+  const two=[{id:F1,source:'call',title:'x',summary:'',points:[]},{id:F2,source:'telegram',title:'y',summary:'',points:[]}];
+  const got=jm.parseMemorable(JSON.stringify({items:[{n:1,kind:'task',org:'',line:'통화 부탁',why:'',from_me:true},{n:2,kind:'task',org:'',line:'텔레 부탁',why:'',from_me:true}]}),two);
+  assert.deepEqual(got.map(p=>[p.source,p.kind]),[['call','promise']]);
 });

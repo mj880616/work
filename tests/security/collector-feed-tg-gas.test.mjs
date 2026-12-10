@@ -355,3 +355,29 @@ test('앱 스크립트 파일: 열쇠 만들기는 덮어쓰지 않고 값을 �
   // 열쇠가 없으면 보내지 않는다
   assert.match(tg,/if \(!secret\) return \[\];/);
 });
+
+// FGS2 FORGET-내말빼기(요청 #4007): 수집기가 sender_is_self를 적지 않아도, 1:1 방에서 알아낸 내 번호로 '나' 표시를 붙인다(결정적 규칙).
+test("FGS2: 1:1 방에서 내 번호를 알아내고, 손 표시 없이도 내 메시지는 이름표 self=true로 간다",()=>{
+  const day=(list)=>list.map(m=>G.tgFeedParseMessage(m)).filter(Boolean);
+  const one=day([msg(1,{utc:'2026-10-25T01:00:00Z',sender:'5550001'}),msg(2,{utc:'2026-10-25T01:01:00Z',sender:'7770002'}),msg(3,{utc:'2026-10-25T01:02:00Z',sender:'5550001'})]);
+  assert.equal(G.tgFeedSelfIdFromRoom('5550001',one),'7770002','방 번호가 상대 → 나머지가 나');
+  assert.equal(G.tgFeedSelfIdFromRoom('-100123',one),'','단체방은 알아내지 않는다');
+  assert.equal(G.tgFeedSelfIdFromRoom('5550001',one.filter(m=>m.senderId==='5550001')),'','보낸 이 하나면 모름');
+  assert.equal(G.tgFeedSelfIdFromRoom('9990009',one),'','방 번호가 보낸 이에 없으면 모름');
+  const three=day([msg(1,{utc:'2026-10-25T01:00:00Z',sender:'5550001'}),msg(2,{utc:'2026-10-25T01:01:00Z',sender:'7770002'}),msg(3,{utc:'2026-10-25T01:02:00Z',sender:'8880003'})]);
+  assert.equal(G.tgFeedSelfIdFromRoom('5550001',three),'','셋 이상이면 모름');
+  // 단체방: 수집기 표시 없음 → 내 번호로 표시 → 이름표에 self=true(나), 남은 표시 없음.
+  const group=day([msg(1,{utc:'2026-10-25T01:00:00Z',sender:'4440004'}),msg(2,{utc:'2026-10-25T01:01:00Z',sender:'7770002'})]);
+  const key=(n)=>('0'.repeat(32)+Number(n).toString(16)).slice(-32);
+  assert.equal(plain(G.tgFeedBuildSenders(group,key)).filter(s=>s.self).length,0,'고치기 전: 표시 없음');
+  assert.equal(G.tgFeedMarkSelf(group,'7770002'),1);
+  const list=plain(G.tgFeedBuildSenders(group,key));
+  assert.deepEqual(list.map(s=>[s.label,s.self===true]),[['A',false],['B',true]]);
+  assert.equal(G.tgFeedMarkSelf(group,''),0,'번호를 모르면 아무것도 바꾸지 않는다');
+  // 텔레그램 원래 칸 out=true도 '나'.
+  assert.equal(G.tgFeedParseMessage(msg(9,{utc:'2026-10-25T01:00:00Z',extra:{out:true}})).senderSelf,true);
+  // 가족 방 self 라벨도 같은 표시를 쓴다.
+  const fam=day([msg(1,{utc:'2026-10-25T01:00:00Z',sender:'5550001'}),msg(2,{utc:'2026-10-25T01:01:00Z',sender:'7770002'})]);
+  G.tgFeedMarkSelf(fam,G.tgFeedSelfIdFromRoom('5550001',fam));
+  assert.deepEqual(plain(G.tgFeedSelfLabels(fam,[{sender:'A'},{sender:'B'}])),['B']);
+});

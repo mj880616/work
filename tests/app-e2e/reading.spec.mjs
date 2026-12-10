@@ -2,6 +2,7 @@
 // · [+ 추가](주소 → 넣기 → 기존 note-import로 원문 받아 오기) · 남의 작업공간 줄은 서버가 거절(화면은 한 줄 알림, 요청은 늘 내 작업공간 열쇠).
 // 글·주소는 모두 예시. 서버는 흉내(표는 owner RLS REST, 원문은 Edge note-import).
 import { test, expect } from '@playwright/test';
+import { openRowMenuOn } from './helpers/finger.mjs'; // PCM5: 넓은 화면·마우스는 줄 ⋯ 없이 우클릭·꾹 눌러 고른 뒤 [메뉴]
 import { openHome } from './helpers/home-entry.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
@@ -380,7 +381,7 @@ test('News에서 온 앞부분만 줄: ⋯ [원문 다시 가져오기] → 원�
   });
   await goReading(page, 1280);
   const refetch = async id => {
-    await list(page).locator(`[data-rd-more="${id}"]`).click();
+    await openRowMenuOn(list(page).locator(`.rd-row[data-rd-pick=\"${id}\"]`), '[data-rd-more]');
     await page.locator('#rdRowMenu [data-rd-act="fetch"]').click();
   };
   await refetch(N1);
