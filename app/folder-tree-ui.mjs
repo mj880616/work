@@ -72,13 +72,20 @@ export function ftFolderRowHtml({name, count = null, countLabel = '', depth = 0,
   const ico = icon ?? ftIconHtml({color, open: shown});
   // TREE-탐색기꺾쇠(S70-81b, T10): 펼치기·접기 단추는 폴더 아이콘 왼쪽 작은 회색 꺾쇠(접힘 › / 펼침 ⌄). 하위가 없으면 같은 폭 빈 자리(꺾쇠 없음).
   //  폴더 아이콘은 이름 단추 안(아이콘·이름 누르기 = 오른쪽에 그 폴더).
-  const tog = !toggle ? '' : hasContent
-    ? `<button type="button" class="ft-btn ft-tog"${attrsHtml(toggle.attrs)} aria-expanded="${shown}" aria-label="${esc(toggle.label || `${name} ${shown ? '접기' : '펼치기'}`)}">${chevHtml(false, 'ft-chev')}</button>`
-    : '<span class="ft-tog ft-tog-none" aria-hidden="true"></span>';
+  const tog = !toggle ? '' : ftTogHtml({has: hasContent, open: shown, attrs: toggle.attrs, label: toggle.label || `${name} ${shown ? '접기' : '펼치기'}`});
   return `<div class="${cls}"${attrsHtml(rowAttrs)} style="--ft-depth:${ftDepth(depth)}"${tree ? ' role="treeitem"' : ''}>${tog}`
     + ftMainHtml({cls:mainClass ? ' ' + esc(mainClass) : '', attrs:`${attrsHtml(mainAttrs)}${toggle ? '' : expand}${current ? ' aria-current="true"' : ''}`,
       inner:`${lead}${ico}<span class="ft-name" title="${esc(name)}">${esc(name)}${nameTail}</span>${num}${tag ? `<span class="ft-tag">${esc(tag)}</span>` : ''}${off ? '<span class="ft-offtag">끔</span>' : ''}`})
     + `${after}${more ? ftMoreButtonHtml(more) : ''}</div>`;
+}
+
+// 펼치기·접기 꺾쇠 단추 한 곳(T10 — 폴더 줄 toggle, NTR1 노트 나무의 하위 노트 줄이 함께 쓴다). has=false면 같은 폭 빈 자리(꺾쇠 없음).
+//  className: 그 화면 표시 클래스(예: nx-sub-tog). attrs: 누름을 받는 data 이름과 값. label: 읽기 프로그램 이름.
+export function ftTogHtml({has = true, open = false, attrs = {}, label = '', className = ''} = {}) {
+  const cls = className ? ' ' + esc(className) : '';
+  return has
+    ? `<button type="button" class="ft-btn ft-tog${cls}"${attrsHtml(attrs)} aria-expanded="${!!open}" aria-label="${esc(label)}">${chevHtml(false, 'ft-chev')}</button>`
+    : `<span class="ft-tog ft-tog-none${cls}" aria-hidden="true"></span>`;
 }
 
 // NOTE-폴더디자인통일(S70-82, 명진 11/26 09:27 "노트메뉴 안에 보드쪽, 폴더쪽 디자인이 살짝 달라 … 파일쪽에 맞춰서"): 폴더 안 항목(노트 등) 줄 한 곳.

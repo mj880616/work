@@ -161,7 +161,10 @@ export function paintFlowCells(slot, ctx) {
     parts.push(bar);
   }
   // 줄 ⠿ 에 초점이 있는 채로 다시 그려지면(재료·학습을 늦게 읽어 다시 그림) 같은 줄 손잡이로 초점을 돌려준다 — 키보드로 옮기던 중 초점이 사라지지 않게.
-  const active = doc.activeElement, held = active && slot.contains(active) && active.matches?.('[data-flow-line-grip]') ? active.closest('li[data-flow-line-id]')?.dataset.flowLineId : null;
+  // STAB7: [주간 정리]를 통째로 다시 그리면(늦게 온 읽기) 이 자리가 그리기 전에 잠깐 떼어져 초점이 이미 화면 바탕으로 빠져 있다.
+  // 그때는 손잡이에 초점이 들어올 때 적어 둔 줄(slot.__gripFocus)로 돌려준다 — 초점이 다른 곳에 있으면(사용자가 옮김) 건드리지 않는다.
+  const active = doc.activeElement, lost = !active || active === doc.body;
+  const held = active && slot.contains(active) && active.matches?.('[data-flow-line-grip]') ? active.closest('li[data-flow-line-id]')?.dataset.flowLineId : lost ? slot.__gripFocus ?? null : null;
   slot.replaceChildren(...parts);
   fitAll(slot); // UI-줄입력늘어나기
   if (held && !ui.focusLine) [...slot.querySelectorAll('li[data-flow-line-id]')].find(n => n.dataset.flowLineId === held)?.querySelector('[data-flow-line-grip]:not(:disabled)')?.focus();
@@ -254,6 +257,12 @@ export function paintFlowCells(slot, ctx) {
     else slot.__lineDrag = mountReorder(slot, {listSelector:'ul[data-flow-line-list]', itemSelector:'li[data-flow-line-id]', handleSelector:'[data-flow-line-grip]',
       onDrop:({id, list, index}) => slot.__flow?.moveLine(id, list, index), onStep:(id, dir) => slot.__flow?.stepLine(id, dir),
       canDrag:() => { const u = slot.__flow?.ui; return !!u && !u.busy && !u.editing && !u.adding; }});
+    // STAB7: 줄 손잡이에 초점이 들어오면 그 줄을 적어 둔다. 초점이 나갈 때 손잡이가 화면에 그대로 있으면(사용자가 다른 곳을 누름·창 전환) 지운다 —
+    // 다시 그리기로 떼어져 빠진 것이면(그때 손잡이는 화면에 없음) 남겨 두어 위 그리기가 같은 줄 손잡이로 초점을 돌려준다.
+    if (section !== 'sites') {
+      slot.addEventListener('focusin', event => { const g = event.target.closest?.('[data-flow-line-grip]'); slot.__gripFocus = g ? g.closest('li[data-flow-line-id]')?.dataset.flowLineId ?? null : null; });
+      slot.addEventListener('focusout', event => { const g = event.target; if (!g.matches?.('[data-flow-line-grip]')) return; queueMicrotask(() => { if (g.isConnected && doc.activeElement !== g) slot.__gripFocus = null; }); });
+    }
     slot.addEventListener('change', event => { const sel = event.target.closest?.('select[data-flow-site-pick]'); if (sel?.value) slot.__flow?.addSite(sel.value); });
     slot.addEventListener('click', event => {
       const b = event.target.closest('button');

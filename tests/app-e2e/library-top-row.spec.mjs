@@ -15,12 +15,13 @@ const row=(page,value)=>sheet(page).locator(`[data-sheet-value="${value}"]`);
 const shownDocs=async page=>{await page.locator('#documentList details[data-lu-node]').evaluateAll(xs=>xs.forEach(x=>x.open=true));return page.locator('#documentList [data-lu-document]').evaluateAll(xs=>xs.map(x=>x.dataset.luDocument).sort())};
 // 위쪽 칸들의 자리·높이를 한 번에 잰다(그려진 뒤 evaluate 한 번). S70-54: [+]·⋯는 맨 위 줄 단추 자리(.sf-tools), 찾기는 맨 위 칸.
 const TOP=['#libraryGroupBy','#libraryCategoryPick','#newDocumentBtn','#libraryTopMenuBtn','#gsTopInput','#gsScreenInput','.mobile-shell-header .sf-open','.mobile-shell-header [data-mobile-view-name]'];
+// V93-FT1: 폰 [파일|업무 자료] 탭 줄(하단바 위, .menu-sub-tabs-dock)은 공용 전환 줄이라 '떠 있는 것'에서 뺀다.
 const measure=page=>page.evaluate(sels=>{
   const out={};for(const sel of sels){const el=document.querySelector(sel);if(!el){out[sel]=null;continue}const r=el.getBoundingClientRect(),cs=getComputedStyle(el);
     out[sel]={shown:!!el.getClientRects().length&&cs.visibility!=='hidden'&&r.width>1,x:r.x,right:r.right,mid:r.top+r.height/2,h:Math.round(r.height),pos:cs.position,text:el.textContent.trim()}}
   const bar=document.querySelector('#libraryView .lu-search-row').getBoundingClientRect();
   out.bar={x:bar.x,right:bar.right,top:bar.top,bottom:bar.bottom};
-  out.fixed=[...document.querySelectorAll('#libraryView *')].filter(el=>el.getClientRects().length&&getComputedStyle(el).position==='fixed'&&!el.closest('.modal,[role="dialog"]')).map(el=>el.id||el.className);
+  out.fixed=[...document.querySelectorAll('#libraryView *')].filter(el=>el.getClientRects().length&&getComputedStyle(el).position==='fixed'&&!el.closest('.modal,[role="dialog"],.menu-sub-tabs-dock')).map(el=>el.id||el.className);
   out.overflow=document.documentElement.scrollWidth-innerWidth;
   return out;
 },TOP);
@@ -52,9 +53,9 @@ for(const width of [390,884,1440])test(`자료실 ${width}: 찾기는 맨 위 �
   expect(m['#newDocumentBtn'].text).toBe('');await expect(page.locator('#newDocumentBtn')).toHaveAccessibleName('자료 등록');
   const same=(a,b)=>expect(Math.abs(m[a].mid-m[b].mid),`${a}·${b} 같은 줄`).toBeLessThan(3);
   // 본문 첫 줄 = [사업영역 ▾][분류 ▾](왼쪽 끝부터).
-  // FILES-머리한줄(2026-11-29 사용자 결정): 폰은 [파일][업무 자료][브리핑 룸] 탭 줄 오른쪽 끝에 [사업영역 ▾][분류 ▾](같은 줄), PC는 왼쪽 끝부터.
+  // FILES-머리한줄 → V93-FT1(2026-12-09 사용자 결정): 폰 탭은 하단바 위라 이 줄에 없다. 390은 앱 머리 줄에 다 안 들어가 [사업영역 ▾][분류 ▾]가 본문 첫 줄 왼쪽 끝부터(PC와 같음).
   same('#libraryGroupBy','#libraryCategoryPick');expect(m['#libraryGroupBy'].right).toBeLessThanOrEqual(m['#libraryCategoryPick'].x);
-  if(width<=760)expect(Math.abs(m['#libraryCategoryPick'].right-m.bar.right)).toBeLessThan(2);else expect(Math.abs(m['#libraryGroupBy'].x-m.bar.x)).toBeLessThan(2);
+  expect(Math.abs(m['#libraryGroupBy'].x-m.bar.x)).toBeLessThan(2);
   if(width<=760){
     // 폰: 앱 머리 줄 = 제목 '자료실' ……… ⌕ + ⋯. 고르기 줄은 그 아래.
     await expect(page.locator('#appView > .mobile-shell-header')).toBeVisible();
