@@ -1,22 +1,23 @@
 begin;
 -- 20261210230000_report_area_round_titles의 짝 되돌리기. SQL Editor(폰 경로 C) 전용이다(승인형 DB workflow의 rollback 모드는 표·함수·트리거 지우기를 받지 않는다).
--- 하는 일: ① 자동으로 채운 사업 영역 중 지금도 그 값 그대로인 보고만 다시 비운다(사람이 그 뒤 다른 값·'없음'을 고른 보고는 그대로) — 노트는 거울이 '사업 보고' 바로 아래로 옮긴다.
---   ② 저장 때 채우기 트리거·소급 실행 표·채운 기록 표·새 함수를 지운다. ③ 거울·노트 저장 두 함수를 앞 원문(DB-1 거울·NTR4 저장)으로 되돌린다.
---   ④ 회의 이름이 있는 보고 노트를 다시 맞춰 제목·raw_text를 앞 모양(보고 제목·본문 글만)으로. ⑤ 기록 1행을 지운다.
--- 보고 노트 안 사람 글·사진은 그대로다. 보고 기록 내용은 처음부터 바뀌지 않았다(사업 영역 칸만).
+-- 하는 일: ① 자동으로 채운 사업 영역·차수 중 지금도 그 값 그대로인 보고만 다시 비운다(사람이 그 뒤 다른 값·'없음'을 고른 보고는 그대로) — 노트는 거울이 '사업 보고' 바로 아래로 옮긴다.
+--   ② 저장 때 채우기 트리거 둘·소급 실행 표·채운 기록 표 둘·새 함수를 지운다. ③ 거울·노트 저장 두 함수를 앞 원문(DB-1 거울·NTR4 저장)으로 되돌린다.
+--   ④ 노트가 있는 보고 노트를 모두 다시 맞춰 제목·raw_text를 앞 모양(보고 제목·본문 글만)으로. ⑤ 기록 1행을 지운다.
+-- 보고 노트 안 사람 글·사진은 그대로다. 보고 기록 내용은 바뀌지 않았다(사업 영역·차수 칸만).
 set local lock_timeout = '5s';
 set local statement_timeout = '300s';
 
 do $$
 begin
   if (select count(*) from supabase_migrations.schema_migrations where version = '20261210230000' and name = 'report_area_round_titles') <> 1
-     or to_regclass('public.app_report_area_fills') is null then
+     or to_regclass('public.app_report_area_fills') is null or to_regclass('public.app_report_round_fills') is null then
     raise exception 'REPORT_AREA_ROUND_ROLLBACK_BLOCKED: migration record differs';
   end if;
 end
 $$;
 
 drop trigger if exists app_meetings_area_fill on public.app_meetings;
+drop trigger if exists app_meetings_round_fill on public.app_meetings;
 
 -- ① 자동으로 채운 값 그대로인 보고만 비운다(거울 트리거가 노트를 옮김).
 update public.app_meetings m
@@ -24,11 +25,16 @@ update public.app_meetings m
   from public.app_report_area_fills f
  where f.meeting_id = m.id and f.workspace_id = m.workspace_id and m.business_area_id = f.area_id
    and m.project_id is null and not m.business_area_none;
+update public.app_meetings m
+   set round_no = null
+  from public.app_report_round_fills f
+ where f.meeting_id = m.id and f.workspace_id = m.workspace_id and m.round_no = f.round_no;
 
 drop trigger if exists app_report_area_fill_run on public.app_report_area_fill_runs;
 drop function if exists private.app_report_area_fill_run();
 drop table if exists public.app_report_area_fill_runs;
 drop table if exists public.app_report_area_fills;
+drop table if exists public.app_report_round_fills;
 
 -- ③ 두 함수 앞 원문.
 create or replace function private.app_record_note_report_apply(p_meeting uuid)
@@ -512,21 +518,23 @@ revoke all on function public.app_record_note_save(uuid, jsonb, timestamptz, jso
 grant execute on function public.app_record_note_save(uuid, jsonb, timestamptz, jsonb) to authenticated;
 
 drop function if exists private.app_report_area_fill();
+drop function if exists private.app_report_round_next();
+drop function if exists private.app_report_round_backfill(uuid);
+drop function if exists private.app_report_area_by_name(uuid, text, text);
 drop function if exists private.app_report_area_guess(uuid, uuid, text, text);
 drop function if exists private.app_report_area_root(uuid, uuid);
 drop function if exists private.app_record_note_report_raw(text, text, jsonb);
 drop function if exists private.app_report_area_head(text);
 drop function if exists private.app_report_area_key(text);
 
--- ④ 회의 이름이 있는 보고 노트를 앞 모양으로 다시 맞춘다(같은 거울 함수, 실패하면 다시 맞출 일에 남음).
+-- ④ 노트가 있는 보고 노트를 모두 앞 모양으로 다시 맞춘다(같은 거울 함수, 실패하면 다시 맞출 일에 남음).
 do $$
 declare
   v_id uuid;
 begin
   for v_id in
     select m.id from public.app_meetings m
-     where nullif(pg_catalog.btrim(coalesce(m.series_name, '')), '') is not null
-       and exists (select 1 from public.app_notes n where n.workspace_id = m.workspace_id and n.record_kind = 'report' and n.record_ref = m.id)
+     where exists (select 1 from public.app_notes n where n.workspace_id = m.workspace_id and n.record_kind = 'report' and n.record_ref = m.id)
      order by m.workspace_id, m.meeting_at nulls last, m.id
   loop
     perform private.app_record_note_sync('report', v_id);
