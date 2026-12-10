@@ -39,7 +39,7 @@ async function decode(address) {
 /**
  * @param {{load: () => Promise<string|null>, commit?: (file: File) => Promise<true|string>, trigger?: Element, rectOnly?: boolean, start?: {x:number,y:number,w:number,h:number}|null}} o
  * load: 읽어 올 사진 주소(blob: 또는 https). commit: 올려서 본문에 쓰기 — 성공 true, 실패 일상어 한 줄.
- * rectOnly(보드 사진 자르기, 이슈 3673 ③): 새 사진을 만들지 않고 자른 자리만 돌려준다(원본 그대로). start = 저장돼 있던 자른 자리(비율), 비율 줄 끝 [원래대로].
+ * rectOnly(보드 사진 자르기, 이슈 3673 ③): 새 사진을 만들지 않고 자른 자리만 돌려준다(원본 그대로). start = 저장돼 있던 자른 자리(비율), 비율 줄 끝 [처음으로](자르지 않은 꽉 찬 틀 — 칸 자르기 창의 [처음으로]와 같은 말).
  * @returns {Promise<boolean|{crop: object|null, aspect: number}>} 적용했으면 true(rectOnly는 {crop(null = 자르지 않음), aspect = 보일 가로/세로}), 닫기·취소면 false.
  */
 export async function openImageCrop({load, commit, trigger = document.activeElement, rectOnly = false, start = null}) {
@@ -79,14 +79,14 @@ export async function openImageCrop({load, commit, trigger = document.activeElem
       body.innerHTML = `<div class="ncrop-wrap"><div class="ncrop-stage" data-ncrop-stage hidden><div class="ncrop-clip" aria-hidden="true"><canvas class="ncrop-view"></canvas><i class="ncrop-dim" data-ncrop-dim></i></div>
 <div class="ncrop-box" data-ncrop-box tabindex="0" role="group">${HANDLES.map(h => `<span class="ncrop-h ncrop-h-${h}" data-ncrop-h="${h}" role="button" tabindex="0" aria-label="${HANDLE_NAME[h]} 손잡이 (화살표 키로 크기 바꾸기)"></span>`).join('')}</div></div>
 <div class="ncrop-wait" data-ncrop-wait></div></div>
-<div class="ncrop-bar" data-ncrop-bar hidden><span class="ncrop-ratios" role="group" aria-label="비율">${RATIOS.map(r => `<button type="button" class="ds-chip" data-ncrop-ratio="${r.key}" aria-pressed="${r.key === 'free'}">${r.text}</button>`).join('')}${rectOnly ? '<button type="button" class="ds-chip" data-ncrop-reset>원래대로</button>' : ''}</span><span class="ncrop-size" data-ncrop-size aria-live="off"></span></div>`;
+<div class="ncrop-bar" data-ncrop-bar hidden><span class="ncrop-ratios" role="group" aria-label="비율">${RATIOS.map(r => `<button type="button" class="ds-chip" data-ncrop-ratio="${r.key}" aria-pressed="${r.key === 'free'}">${r.text}</button>`).join('')}${rectOnly ? '<button type="button" class="ds-chip" data-ncrop-reset>처음으로</button>' : ''}</span><span class="ncrop-size" data-ncrop-size aria-live="off"></span></div>`;
       stage = body.querySelector('[data-ncrop-stage]'); view = stage.querySelector('canvas'); dim = stage.querySelector('[data-ncrop-dim]'); box = stage.querySelector('[data-ncrop-box]');
       ratioBar = body.querySelector('[data-ncrop-bar]'); hint = body.querySelector('[data-ncrop-size]');
       return null;
     },
     async onSubmit() {
       if (!source || !rect) return '사진을 불러온 뒤에 눌러 주세요.';
-      if (rectOnly) { finish({crop: rectToCrop(rect, W, H), aspect: rect.w / rect.h}); return true; } // 보드: 자른 자리만(꽉 찬 틀 = 원래대로)
+      if (rectOnly) { finish({crop: rectToCrop(rect, W, H), aspect: rect.w / rect.h}); return true; } // 보드: 자른 자리만(꽉 찬 틀 = 자르지 않음)
       if (isFull(rect, W, H)) { finish(false); return true; } // 자를 곳이 없으면 아무것도 바꾸지 않고 닫는다
       let file;
       try { file = await crop(); } catch { return '자르지 못했어요. 다시 해 주세요.'; }
@@ -144,7 +144,7 @@ export async function openImageCrop({load, commit, trigger = document.activeElem
     paint();
   };
   const onRatio = e => {
-    if (e.target.closest?.('[data-ncrop-reset]') && rect) { // [원래대로] = 꽉 찬 틀(자유 비율)
+    if (e.target.closest?.('[data-ncrop-reset]') && rect) { // [처음으로] = 꽉 찬 틀(자유 비율)
       ratioKey = 'free'; for (const x of ratioBar.querySelectorAll('[data-ncrop-ratio]')) x.setAttribute('aria-pressed', String(x.dataset.ncropRatio === 'free'));
       rect = fullRect(W, H); paint(); return;
     }

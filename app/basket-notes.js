@@ -1343,7 +1343,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       ...(from === 'list' && view === 'board' && boards.isNamed() && onBoard(note, boards.current()) ? [['data-nbb-detach', '보드에서 빼기']] : []),
       // S69-88(명진 11/25 02:48 "노트 내용, 링크는 유지하더라도 텍스트는 다르게"): 이 보드에서만 카드에 보일 글자(별명) · 손으로 정한 카드 크기 되돌리기.
       ...(from === 'list' && view === 'board' && boards.isNamed() && onBoard(note, boards.current()) ? [['data-nbb-label', '보드에 보일 글자']] : []),
-      // BOARD-사진붙이기 ③(요청 #3673): 보드 사진 카드 [자르기] = 노트 자르기 창, 원본 그대로 이 보드 카드에 자른 자리만(막대 [자르기]와 같은 길).
+      // BOARD-사진붙이기 ③(요청 3673): 보드 사진 카드 [자르기] = 노트 자르기 창, 원본 그대로 이 보드 카드에 자른 자리만(막대 [자르기]와 같은 길).
       ...(from === 'list' && view === 'board' && boards.isNamed() && onBoard(note, boards.current()) && photoOnlyFile(note) && !pinLock.noteHidden(note) ? [['data-nbb-crop', '자르기']] : []),
       ...(from === 'list' && view === 'board' && boards.isNamed() && boards.isSized(note) ? [['data-nbb-autosize', '카드 크기 자동']] : []),
       ...(from === 'list' && view === 'board' && boards.isNamed() && !onBoard(note, boards.current()) ? [['data-nbb-attach', '보드에 붙이기']] : []),

@@ -470,7 +470,7 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 :is(.nb-text,.nb-card).nb-drop-swap { outline-style:solid; outline-color:color-mix(in srgb, var(--nb-link-on) 45%, transparent); }
 .nb-text.nb-drop-before { box-shadow:0 -3px 0 0 var(--nb-link-on); }
 .nb-text.nb-drop-after { box-shadow:0 3px 0 0 var(--nb-link-on); }
-/* BOARD-사진붙이기(요청 #3673): 사진 카드 위·아래 가장자리에 놓으면 붙는 자리 = 보라 가로선. 묶음 안 사진을 고르면 묶음 바깥 점선(누르기는 아래 카드로). */
+/* BOARD-사진붙이기(요청 3673): 사진 카드 위·아래 가장자리에 놓으면 붙는 자리 = 보라 가로선. 묶음 안 사진을 고르면 묶음 바깥 점선(누르기는 아래 카드로). */
 .nb-card.nb-card-photo.nb-drop-before { box-shadow:0 -3px 0 0 var(--ds-project-purple); }
 .nb-card.nb-card-photo.nb-drop-after { box-shadow:0 3px 0 0 var(--ds-project-purple); }
 .nb-pile-frame { position:absolute; outline:1px dashed var(--ds-project-purple); outline-offset:3px; border-radius:var(--ds-radius-control); pointer-events:none; z-index:0; }

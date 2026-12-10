@@ -243,7 +243,7 @@ test('폰: 사진을 눌러 고른 뒤 모서리 손잡이를 손가락으로 �
 const cropModal = page => page.locator('#noteCropModal');
 const cropOf = (rows, id) => rows.find(r => r.id === id).metadata.boards[BID].crop ?? null;
 
-test('PC: 고른 사진 막대 [자르기]·우클릭 [자르기] → 노트 자르기 창, 1:1 적용 = 자른 자리만 저장·폭 그대로 높이만, 묶음 아래 사진 따라감, [원래대로]·Ctrl+Z (1280)', async ({ page }) => {
+test('PC: 고른 사진 막대 [자르기]·우클릭 [자르기] → 노트 자르기 창, 1:1 적용 = 자른 자리만 저장·폭 그대로 높이만, 묶음 아래 사진 따라감, [처음으로]·Ctrl+Z (1280)', async ({ page }) => {
   const { errors, rows } = await fixture(page, 1280);
   // p2를 p1 아래에 붙여 묶음으로.
   await mouseDrag(page, await center(card(page, 'p2')), await edge(card(page, 'p1'), 'bottom')); await page.mouse.up();
@@ -253,7 +253,7 @@ test('PC: 고른 사진 막대 [자르기]·우클릭 [자르기] → 노트 자
   await page.locator('[data-nb-bar-crop]').click();
   await expect(cropModal(page)).toBeVisible();
   await expect(cropModal(page).locator('[data-ncrop-stage]')).toBeVisible(); // 사진을 읽음
-  await expect(cropModal(page).locator('[data-ncrop-reset]')).toBeVisible(); // [원래대로]
+  await expect(cropModal(page).locator('[data-ncrop-reset]')).toHaveText('처음으로'); // 자르지 않은 꽉 찬 틀로
   await cropModal(page).locator('[data-ncrop-ratio="1:1"]').click();
   await cropModal(page).locator('[data-sfm-ok]').click();
   await expect(cropModal(page)).toBeHidden();
@@ -275,7 +275,7 @@ test('PC: 고른 사진 막대 [자르기]·우클릭 [자르기] → 노트 자
   expect(place(rows, 'p1').h).toBe(100);
   await page.keyboard.press('Control+y');
   await expect.poll(() => cropOf(rows, 'p1')).toEqual({ x: 0.25, y: 0, w: 0.5, h: 1 });
-  // 우클릭 메뉴 [자르기] → 다시 열면 저장한 자리에서 시작, [원래대로] → 적용 = 자른 자리 지움·원래 비율.
+  // 우클릭 메뉴 [자르기] → 다시 열면 저장한 자리에서 시작, [처음으로] → 적용 = 자른 자리 지움·원래 비율.
   // 시험 시계는 멈춰 있다(home-entry setFixedTime) — 끈 바로 뒤 우클릭을 끌기 끝으로 보는 0.4초를 지나게 시계를 1초 앞으로.
   const now = await page.evaluate(() => Date.now()); await page.clock.setFixedTime(new Date(now + 1000));
   const rc = await center(card(page, 'p1'));
