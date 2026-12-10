@@ -746,9 +746,10 @@ export function mountLibraryFolders({api,esc,state,reload,status,reveal=()=>{},n
     const onCancel=()=>{if(touch?.grabbed)finish();else cancel()};
     area.addEventListener('touchcancel',onCancel);
     // 꾹 누르면 브라우저가 보내는 기본 길게누르기 메뉴와 뗀 직후 따라오는 클릭(자료 열기, 토글 접기)은 막는다.
-    area.addEventListener('contextmenu',e=>{if(touch||Date.now()<suppressUntil||(e.pointerType==='touch'&&e.target.closest?.(ROW)))e.preventDefault()},true);
-    // ⋯ 단추는 따로 누르는 것이라 삼키지 않는다(꾹 눌러 고른 바로 뒤에도 ⋯로 메뉴).
-    area.addEventListener('click',e=>{if(Date.now()<suppressUntil&&!e.target.closest?.('[data-lu-menu],[data-lu-node-menu]')){e.preventDefault();e.stopPropagation()}},true);
+    // PCM3: 고르기 막대 [메뉴]가 보낸 우클릭(e.kptuBarMenu, select-bar.js)은 기기 메뉴가 아니라 앱 메뉴 길이라 막지 않는다.
+    area.addEventListener('contextmenu',e=>{if(!e.kptuBarMenu&&(touch||Date.now()<suppressUntil||(e.pointerType==='touch'&&e.target.closest?.(ROW))))e.preventDefault()},true);
+    // ⋯ 단추·막대 [메뉴]는 따로 누르는 것이라 삼키지 않는다(꾹 눌러 고른 바로 뒤에도 ⋯·[메뉴]로 메뉴).
+    area.addEventListener('click',e=>{if(Date.now()<suppressUntil&&!e.target.closest?.('[data-lu-menu],[data-lu-node-menu],.kptu-sb-menu')){e.preventDefault();e.stopPropagation()}},true);
   }
   // F2 = 포커스가 있는 폴더 줄의 이름 바꾸기. 빈 곳 우클릭 = 그 자리를 품은 가장 가까운 토글의 ⋯ 메뉴(폴더면 폴더 메뉴, 프로젝트·'폴더 밖'이면 [새 폴더]),
   // 어느 토글도 아니면 맨 위 자리의 [새 폴더]. 카드·줄·입력칸·링크·버튼 위의 우클릭은 공용 우클릭(context-menu.js)이 그대로 맡는다.

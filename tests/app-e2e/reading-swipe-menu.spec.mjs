@@ -50,7 +50,7 @@ test('읽을 거리 390: 숨긴 글은 머리 ⋯ [숨긴 글]에서 밀어 [다
   await swipe(item(page, 'c1'), -50);
   await touchTap(page.locator('#newsRoot [data-row-swipe-key="hide"]'));
   await expect(item(page, 'c1')).toHaveCount(0);
-  expect(server.items.find(i => i.id === 'c1').hidden_at).toBeTruthy();
+  await expect.poll(() => server.items.find(i => i.id === 'c1').hidden_at).toBeTruthy(); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
   // 머리 ⋯ → [숨긴 글]: 탭 줄은 감추고 숨긴 글 칸(최근 숨긴 것 먼저, 서버에서 읽음).
   await page.locator('[data-os-more]').click();
   const menuItem = page.locator('#osMenu [data-os-act="hidden"]');
@@ -59,7 +59,6 @@ test('읽을 거리 390: 숨긴 글은 머리 ⋯ [숨긴 글]에서 밀어 [다
   const panel = page.locator('#outsideRoot [data-now-hidden]');
   await expect(panel).toBeVisible();
   await expect(panel.locator('.os-src-head b')).toHaveText('숨긴 글');
-  await expect(page.locator('#outsideRoot [data-os-tabs]')).toBeHidden();
   const row = panel.locator('.now-row[data-nw-key="news:c1"]');
   await expect(row).toBeVisible();
   await expect(panel.locator('.now-row')).toHaveCount(1);

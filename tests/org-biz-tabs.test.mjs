@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {TABS, TAB_VIEWS, tabOfView, visibleTabs, stepTab, swipeStep, SWIPE_MIN, EDGE_SKIP, PC_TAB_MENU_QUERY, TAB_VIEW_OPTIONS, tabViews, hasViewMenu, tabViewOf, tabViewLabel, viewButtonName,
+import {TABS, TAB_VIEWS, tabOfView, visibleTabs, stepTab, PC_TAB_MENU_QUERY, TAB_VIEW_OPTIONS, tabViews, hasViewMenu, tabViewOf, tabViewLabel, viewButtonName,
   WEEK_HEAD_ONE_LINE_QUERY, SHORT_TAB_QUERY, tabText, weekRangeShort, weekNumberShort} from '../app/org-biz-tabs.mjs';
 import {itemOf, subsOf, viewOf} from '../app/menu-model.mjs';
 
@@ -37,13 +37,7 @@ test('좌우 밀기: 왼쪽으로 밀면 다음 탭, 오른쪽이면 앞 탭, �
   assert.equal(stepTab('weekly', -1), 'meetings'); assert.equal(stepTab('team', -1), null);
   assert.equal(stepTab('projects', 1), 'weekly', '사업영역 관리 창(사업 관리 위)에서도 사업 관리 기준');
   assert.equal(stepTab('home', 1), null); assert.equal(stepTab('team', 0), null);
-  const at = {x0: 200, y0: 300};
-  assert.equal(swipeStep({...at, x1: 200 - SWIPE_MIN, y1: 300}), 1, '왼쪽으로 60px = 다음 탭');
-  assert.equal(swipeStep({...at, x1: 200 + SWIPE_MIN, y1: 310}), -1, '오른쪽 = 앞 탭');
-  assert.equal(swipeStep({...at, x1: 200 - SWIPE_MIN + 1, y1: 300}), 0, '짧은 밀기는 아님');
-  assert.equal(swipeStep({...at, x1: 100, y1: 360}), 0, '세로가 가로의 반을 넘으면 굴리기');
-  assert.equal(swipeStep({x0: EDGE_SKIP, y0: 300, x1: EDGE_SKIP + 120, y1: 300}), 0, '왼쪽 끝 24px 안 시작은 폰 뒤로가기 밀기 몫');
-  assert.equal(swipeStep({x0: NaN, y0: 0, x1: 0, y1: 0}), 0);
+  // 좌우 밀기 판정은 tests/side-swipe-model.test.mjs(공용 side-swipe-model.mjs, V93-SW1).
 });
 
 test('자리·주인: 세 칸 맨 위 자리는 index.html에, 그리는 주인은 org-biz-tabs.js 하나, 첫 화면 전에 불러온다', () => {
@@ -52,7 +46,8 @@ test('자리·주인: 세 칸 맨 위 자리는 index.html에, 그리는 주인�
   assert.match(html, /<section id="meetingsView" class="view-panel hidden">\s*<div data-orgbiz-tabs="meetings"><\/div>/);
   assert.match(html, /<div data-orgbiz-tabs="weekly" hidden><\/div>\s*<div id="journalRoot" class="journal"><\/div>/, '주간 보고는 업무일지 칸의 주간 쪽');
   // NAV-파일·읽기합침: 그 뒤에 폰 [파일]·[읽기] 하위 탭 줄 주인(menu-sub-tabs.js)이 같은 묶음으로 붙는다.
-  assert.match(read('app/loader-v2.js'), /import\('\.\/team\.js'\),[\s\S]{0,200}import\('\.\/org-biz-tabs\.js'\),[\s\S]{0,200}import\('\.\/menu-sub-tabs\.js'\)\n  \]\);/);
+  // RTB2: 그 뒤에 [읽기] 아래 막대 주인(read-bar.js)도 같은 묶음으로 붙는다.
+  assert.match(read('app/loader-v2.js'), /import\('\.\/team\.js'\),[\s\S]{0,200}import\('\.\/org-biz-tabs\.js'\),[\s\S]{0,200}import\('\.\/menu-sub-tabs\.js'\),[\s\S]{0,200}import\('\.\/read-bar\.js'\)\n  \]\);/);
   const dom = read('app/org-biz-tabs.js');
   assert.match(dom, /if \(slot\) slot\.hidden = view !== 'weekly';/, '업무일지 칸의 탭 줄은 [주간 보고]일 때만');
   assert.match(dom, /window\.addEventListener\('kptu:view-changed', event => placeHome\(event\.detail\?\.view\)\);/);
@@ -180,7 +175,7 @@ test('NAV-조직사업하위줄: 큰 탭 = [조직·사업] 메뉴 하위 줄(�
   assert.doesNotMatch(model, /\{id: 'team', view: 'team', text: '조직 관리'/);
   assert.match(model, /import \{ITEMS, subsOf\} from '\.\/menu-model\.mjs';/);
   // 폰 하위 탭 줄(menu-sub-tabs.js)은 ownTabs 칸을 빼고, PC 왼쪽 메뉴(index.html)는 빈 상자를 topbar-actions.js가 고친 이름 그대로 그린다.
-  assert.match(read('app/menu-sub-tabs.js'), /ITEMS\.filter\(item => item\.sub && !item\.ownTabs\)/);
+  assert.match(read('app/menu-sub-tabs.js'), /ITEMS\.filter\(item => item\.sub && !item\.ownTabs && !item\.bottomBar\)/); // RTB2: [읽기]는 아래 막대(bottomBar)
   const html = read('app/index.html');
   assert.match(html, /<a class="nav-btn" data-view="team" data-menu-id="team" data-nav-group="team meetings projects weekly" href="\.\/\?view=team">조직·사업<\/a>/);
   assert.match(html, /<div class="nav-sub" role="group" aria-label="조직·사업" data-nav-sub="team"><\/div>/);

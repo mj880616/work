@@ -44,6 +44,11 @@
 //   앱에서 옮긴 직후(드라이브 맞추기 S70-76 drive-mirror가 아직 드라이브를 옮기기 전)를 되돌리지 않게: 연결 줄의 옮긴 시각(moved_at, DB가
 //   옮길 때마다 적음)이 FOLLOW_QUIET_MS 안이면 건너뛰고, 고칠 때도 '그때 본 폴더 그대로이고 옮긴 시각이 여전히 옛날인 줄'만 고친다
 //   (그 사이 앱이 옮겼으면 아무것도 안 바뀜). moved_at 칸이 아직 없으면(DB 적용 전) 따라가기는 통째로 쉰다. 내 토큰(owner RLS)으로만, 드라이브는 읽기만.
+// - V93-LB3(요청 #3838, 사용자 결정 ① '드라이브 맨 위 = 업무 자료 폴더 밖'을 이미 등록된 자료에도): 위 '지금 자료실 폴더가 휴지통이면 그대로'의
+//   예외 하나 — 휴지통 폴더 안 자료(업무 자료 목록에 안 보임)인데 드라이브 파일이 자료실 맨 위(폴더 밖)에 있으면 연결 줄을 거둬 '폴더 밖'으로 보인다.
+//   판정은 _shared/library-mirror.mjs followTarget 한 곳({outside}), 옮긴 시각 규칙(FOLLOW_QUIET_MS)도 같다. 자료 행·드라이브 파일·휴지통 폴더는 그대로
+//   (지우는 것 없음 — 휴지통 폴더를 되살려도 이 자료는 폴더 밖에 남는다). 살아 있는 폴더 안 자료의 드라이브 파일이 맨 위인 것은 지금처럼 앱이 이긴다
+//   (앱에서 올린·바꾼 파일은 먼저 자료실 맨 위에 생기고 드라이브 맞추기가 폴더로 옮기는 중일 수 있음).
 // - 이렇게 들어온 자료는 보통 자료실 자료다(classification_note 앞머리 AUTO_NOTE, document-actions의 '연결만 한 원본' 표식이 아님):
 //   지우면 지금처럼 드라이브 파일도 휴지통으로 간다. 그래야 지운 자료가 다음 확인 때 다시 들어오지 않는다.
 //   (V93-LB2: 공유받은 파일은 원본을 두므로, 드라이브 자료실 나무에 남아 있는 동안은 다음 확인 때 다시 들어온다 — 나무에 보이면 목록에도.)
@@ -208,7 +213,7 @@ export function planAuto({ files, libraryId, registered = new Set(), used = new 
  * S70-73c 드라이브에서 옮긴 등록 자료 → 자료실 폴더를 드라이브 부모의 짝으로. 순수 규칙.
  * docs: [{id, file_id}] · files: 자료실 나무에서 읽은 파일(parents) · items: [{document_id, folder_id, moved_at}]
  * appPair: Map(휴지통 아닌 자료실 폴더 id → 짝 드라이브 id 또는 null) · pairOf: Map(드라이브 폴더 id → 자료실 폴더 id, 휴지통 아님)
- * 답: moves [{docId, from, to}], skipped {...}, more
+ * 답: moves [{docId, from, to}], skipped {...}, more — to null = 폴더 밖(V93-LB3, followTarget {outside})
  */
 export function planFollow({ docs, files, items, appPair = new Map(), pairOf = new Map(), libraryId, now = Date.now(), quietMs = FOLLOW_QUIET_MS, max = FOLLOW_MAX }) {
   const skipped = { loose: 0, trashed: 0, parents: 0, top: 0, nopair: 0, quiet: 0, unknown: 0 };
@@ -222,10 +227,10 @@ export function planFollow({ docs, files, items, appPair = new Map(), pairOf = n
     const item = itemOf.get(d.id) || null;
     // S71-05: 드라이브가 이기는지는 드라이브 맞추기(_shared/library-mirror.mjs mirrorLibrary)와 같은 한 곳(followTarget)에서 정한다.
     const r = followTarget({ item, parents: f.parents, appPair, pairOf, libraryId, now, quietMs });
-    if (!r.to) { if (r.skip !== 'same') skipped[r.skip]++; continue; }
-    const to = r.to;
+    if (!r.to && !r.outside) { if (r.skip !== 'same') skipped[r.skip]++; continue; }
     if (moves.length >= max) { more = true; continue; }
-    moves.push({ docId: d.id, from: item.folder_id, to });
+    // V93-LB3: to null = 폴더 밖(연결 줄을 거둠 — 휴지통 폴더 안 자료인데 드라이브 파일은 자료실 맨 위).
+    moves.push({ docId: d.id, from: item.folder_id, to: r.to || null });
   }
   return { moves, skipped, more };
 }
@@ -236,16 +241,18 @@ export function planFollow({ docs, files, items, appPair = new Map(), pairOf = n
  * files: 이번 훑기의 파일(맨 위 = 부모가 libraryId인 것만 센다) · registered: 등록된 드라이브 id · fileDoc: Map(드라이브 id → 자료 id)
  * items: [{document_id, folder_id}] · liveFolders: Set(휴지통 아닌 자료실 폴더 id) · plan: 맨 위 파일만으로 돌린 planAuto 답
  * topFolders: {paired, unpaired, skipped:{app, secret, name, setting}} — 나무 훑기가 센 맨 위 폴더 수.
- * 답: {files, registered:{outside, live, trashed}, add, skipped:{…planAuto 까닭}, folders:{…}}
+ * 답: {files, registered:{outside, live, trashed, previous}, add, skipped:{…planAuto 까닭}, folders:{…}}
  */
 export function topReport({ files, libraryId, registered = new Set(), fileDoc = new Map(), items = [], liveFolders = new Set(), plan = null, topFolders = null }) {
   const top = (Array.isArray(files) ? files : []).filter(f => isDriveId(f?.id) && f.mimeType !== FOLDER_MIME && (Array.isArray(f.parents) ? f.parents : []).includes(libraryId));
   const itemOf = new Map((Array.isArray(items) ? items : []).filter(i => i?.document_id).map(i => [i.document_id, i.folder_id || null]));
-  const reg = { outside: 0, live: 0, trashed: 0 };
+  const reg = { outside: 0, live: 0, trashed: 0, previous: 0 };
   for (const f of top) {
     if (!registered.has(f.id)) continue;
     const doc = fileDoc.get(f.id);
-    const folder = doc ? itemOf.get(doc) : undefined;
+    // V93-LB3: 지금 파일이 아니라 교체로 남긴 옛 파일(previous_files)로만 등록된 것 — 자료 줄은 새 파일 하나뿐이라 목록에 따로 안 나옴.
+    if (!doc) { reg.previous++; continue; }
+    const folder = itemOf.get(doc);
     if (!folder) reg.outside++; else if (liveFolders.has(folder)) reg.live++; else reg.trashed++;
   }
   const skipped = {};
@@ -405,7 +412,7 @@ export function createDriveAuto(deps) {
     const skip = { follow_off: 0, follow_lost: 0 };
     let items;
     try { items = await pages((a, b) => db.from('app_library_folder_items').select('document_id,folder_id,moved_at').eq('workspace_id', workspaceId).order('document_id').range(a, b), 'items'); }
-    catch { return { moved: 0, more: false, items: null, skipped: { ...skip, follow_off: 1 } }; }
+    catch { return { moved: 0, outside: 0, more: false, items: null, skipped: { ...skip, follow_off: 1 } }; }
     const appPair = new Map();
     for (const f of folders) if (f?.id && !f.deleted_at) appPair.set(f.id, isDriveId(f.drive_folder_id) ? f.drive_folder_id : null);
     for (const [drive, app] of pairOf) if (!appPair.has(app) || !appPair.get(app)) appPair.set(app, drive); // S70-73b가 이번에 만든·연결한 폴더
@@ -414,20 +421,22 @@ export function createDriveAuto(deps) {
     const skipped = { ...skip };
     for (const [k, v] of Object.entries(plan.skipped)) skipped['follow_' + k] = v;
     const groups = new Map();
-    for (const m of plan.moves) { const k = m.from + '>' + m.to; if (!groups.has(k)) groups.set(k, { from: m.from, to: m.to, ids: [] }); groups.get(k).ids.push(m.docId); }
+    for (const m of plan.moves) { const k = m.from + '>' + (m.to || ''); if (!groups.has(k)) groups.set(k, { from: m.from, to: m.to, ids: [] }); groups.get(k).ids.push(m.docId); }
     // 그때 본 폴더 그대로이고 옮긴 시각이 여전히 조용한 시간 밖인 줄만(그 사이 앱이 옮겼으면 0줄).
     const cutoff = new Date(t - FOLLOW_QUIET_MS).toISOString();
-    let moved = 0;
+    let moved = 0, outside = 0;
     for (const g of groups.values()) {
       for (let i = 0; i < g.ids.length; i += INSERT_CHUNK) {
         const ids = g.ids.slice(i, i + INSERT_CHUNK);
-        const up = await db.from('app_library_folder_items').update({ folder_id: g.to }).eq('workspace_id', workspaceId).eq('folder_id', g.from).lt('moved_at', cutoff).in('document_id', ids).select('document_id');
-        if (up?.error) { log('follow_update'); skipped.follow_lost += ids.length; continue; }
+        // V93-LB3: 폴더 밖(to 없음)은 연결 줄을 거둔다 — 같은 조건(그때 본 폴더·옮긴 시각이 여전히 옛날)인 줄만. 자료 행은 그대로.
+        const q = g.to ? db.from('app_library_folder_items').update({ folder_id: g.to }) : db.from('app_library_folder_items').delete();
+        const up = await q.eq('workspace_id', workspaceId).eq('folder_id', g.from).lt('moved_at', cutoff).in('document_id', ids).select('document_id');
+        if (up?.error) { log(g.to ? 'follow_update' : 'follow_outside'); skipped.follow_lost += ids.length; continue; }
         const n = Array.isArray(up?.data) ? up.data.length : 0;
-        moved += n; skipped.follow_lost += ids.length - n;
+        moved += n; if (!g.to) outside += n; skipped.follow_lost += ids.length - n;
       }
     }
-    return { moved, more: plan.more, items, skipped };
+    return { moved, outside, more: plan.more, items, skipped };
   }
 
   async function run() {
@@ -517,7 +526,7 @@ export function createDriveAuto(deps) {
     });
     if (followed.items === null) top.items_unread = true;
     info(top);
-    return { ok: true, added, placed, outside, failed, followed: followed.moved, top, recordings, folders_made: made.made, folders_linked: made.linked, more: plan.more || tree.partial || made.more || followed.more, skipped: { ...plan.skipped, ...made.skipped, ...followed.skipped, ...(outsideLost ? { outside_lost: outsideLost } : {}) } };
+    return { ok: true, added, placed, outside, failed, followed: followed.moved, followed_outside: followed.outside, top, recordings, folders_made: made.made, folders_linked: made.linked, more: plan.more || tree.partial || made.more || followed.more, skipped: { ...plan.skipped, ...made.skipped, ...followed.skipped, ...(outsideLost ? { outside_lost: outsideLost } : {}) } };
   }
   return { run, AutoFail };
 }

@@ -30,7 +30,7 @@
   html body #appView:not(.nav-open)>.app-nav .nav-sub-btn{min-height:36px;padding:3px 2px}
   html body #appView:not(.nav-open)>.app-nav .nav-sub-btn .nav-ico{width:17px;height:17px}
   html body #appView:not(.nav-open)>.app-nav .nav-sub-btn .nav-label{font-size:9.5px}
-  html body #appView:not(.nav-open)>.app-nav .nav-sub-btn[data-goto]{display:none}
+  html body #appView:not(.nav-open)>.app-nav .nav-sub-btn:is([data-goto],[data-nav-entry]){display:none}
   html body #appView.nav-open>.app-nav{width:208px;padding:6px;overflow-y:auto;box-shadow:var(--kptu-shadow-float)}
   html body #appView.nav-open>.app-nav .sidebar-brand{justify-content:flex-start;gap:7px;padding:4px 10px 8px}
   html body #appView.nav-open>.app-nav :is(.nav-btn,.nav-sub-btn){justify-content:flex-start;padding:0 10px}

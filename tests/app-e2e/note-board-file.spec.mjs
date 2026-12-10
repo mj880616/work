@@ -6,7 +6,7 @@ import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 // BOARD-파일바로(사용자 결정 2026-11-28 21:18 "보드에 파일 드래그드롭하면 … 노트 입력 화면창이 켜지고 … 내가 원하는 건 걍 그 파일이 노트에 바로
 // 삽입되는 거임", 21:30 "파일 첨부 기능도 있어야 해. 첨부된 파일은 '보드에서 올린 파일'이나 '잡동사니'로 자동으로 올라가", 21:28 "복붙하더라도 실제 파일이나
 // 노트가 2개 3개 되는 건 아냐"; standard-interactions.md B13).
-// - 사진 아닌 파일을 끌어 놓으면 창 없이 놓은 자리에 파일 칸(종류·이름·크기). 올리는 동안 그 자리에 진행 칸, 실패하면 그 칸에 한 줄 + [다시 업로드].
+// - 사진 아닌 파일을 끌어 놓으면 창 없이 놓은 자리에 파일 칸(종류·이름·크기). 올리는 동안 그 자리에 진행 칸, 실패하면 그 칸에 한 줄 + [다시 올리기].
 // - 올리기는 기존 노트 첨부 길(basket-files)에 place=board_file만 더한다(폴더 id는 보내지 않음 — 서버가 'WORK ON+ › 보드에서 올린 파일'을 정함,
 //   서버 규칙 시험은 tests/security/basket-files-board-file.test.mjs).
 // - [파일] 단추 = 고르기 창(이미 올린 파일 · 맨 아래 [기기에서 업로드]). 있는 파일을 고르면 올리기 요청 없이 칸만.
@@ -102,9 +102,10 @@ test('PC: PDF·한글 파일 끌어 놓기 → 노트 쓰기 창 없이 놓은 �
   await expect(page.locator('[data-nb-pend]')).toHaveCount(0); // 다 올리면 진행 칸은 사라지고 그 자리에 파일 칸
   // 칸 안: 종류 표시·이름·크기.
   const pdf = fileCard(page, '교섭 자료.pdf'), hwp = fileCard(page, '가상지부 안내.hwp');
-  await expect(pdf.locator('.file-kind')).toHaveText('PDF');
-  await expect(hwp.locator('.file-kind')).toHaveText('HWP');
-  await expect(pdf.locator('.nb-file-meta')).toHaveText('2.0 KB');
+  // S87-09 A안: 종류 글자·크기 줄 대신 종류 색 아이콘 + 이름만.
+  await expect(pdf.locator('.nb-file')).toHaveAttribute('data-kind', 'pdf');
+  await expect(hwp.locator('.nb-file')).toHaveAttribute('data-kind', 'hwp');
+  await expect(pdf.locator('.nb-ic')).toBeVisible();
   // 파일 하나뿐인 노트(제목 = 파일 이름, 본문 없음)를 만들고 그 노트 첨부로 올렸다 — 기존 노트 첨부 길 + place=board_file, 폴더 id 없음.
   expect(created.map(c => [c.title, c.raw_text, c.kind])).toEqual([['교섭 자료.pdf', '', 'note'], ['가상지부 안내.hwp', '', 'note']]);
   expect(uploads.map(u => [u.name, u.place])).toEqual([['교섭 자료.pdf', 'board_file'], ['가상지부 안내.hwp', 'board_file']]);
@@ -150,7 +151,7 @@ test('PC: 사진과 파일을 함께 놓으면 사진은 지금처럼 사진 칸
   expect(errors).toEqual([]);
 });
 
-test('PC: 올리기가 실패하면 그 자리 칸에 까닭 한 줄 + [다시 업로드] → 누르면 파일 칸, 빈 노트는 지움 (1280)', async ({ page }) => {
+test('PC: 올리기가 실패하면 그 자리 칸에 까닭 한 줄 + [다시 올리기] → 누르면 파일 칸, 빈 노트는 지움 (1280)', async ({ page }) => {
   const { errors, uploads, deleted } = await fixture(page, 1280, { failOnce: ['잘 안 되는 자료.pdf'] });
   await dropFiles(page, [['잘 안 되는 자료.pdf', 'application/pdf']], { x: 380, y: 220 });
   const pend = page.locator('[data-nb-pend].nb-pend-fail');
@@ -234,7 +235,7 @@ test('폰: 도구 줄 [파일] → [기기에서 업로드] → 파일 칸, 가�
 
 // BOARD-파일바로 글자 대비: 카드 안 보조 글자(크기·잠금 표시)와 이름 글자는 카드 바탕(--nb-paper) 위에서 테마 10개 × 밝은/어두운 모드 모두 4.5:1 이상.
 // 카드 바탕 8색(data-tone 0~7) + 색 없음을 모두 본다.
-test('파일 칸 글자 대비: 테마 10개 × 밝은·어두운 × 카드 바탕 9가지, 이름·크기 글자 모두 4.5:1 이상 (1280)', async ({ page }) => {
+test('파일 칸 글자 대비: 테마 10개 × 밝은·어두운 × 보드 바탕 위, 이름 글자·아이콘 모두 4.5:1 이상 (1280)', async ({ page }) => {
   const { THEMES } = await import('./helpers/theme-list.mjs');
   await fixture(page, 1280);
   await dropFiles(page, [['교섭 자료.pdf', 'application/pdf']], { x: 420, y: 260 });
@@ -246,11 +247,14 @@ test('파일 칸 글자 대비: 테마 10개 × 밝은·어두운 × 카드 바�
     await page.emulateMedia({ colorScheme: scheme });
     for (const theme of THEMES) {
       await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
-      for (const tone of ['', '0', '1', '2', '3', '4', '5', '6', '7']) {
+      for (const tone of ['']) { // S87-09 A안: 카드는 바탕·색 칸이 없다(보드 바탕 위에 바로)
         const got = await fileCards(page).first().evaluate((el, tone) => {
           if (tone) el.dataset.tone = tone; else delete el.dataset.tone;
           const cs = s => getComputedStyle(el.querySelector(s));
-          return { bg: getComputedStyle(el).backgroundColor, name: cs('.nb-file-name').color, meta: cs('.nb-file-meta').color };
+          // S87-09 A안: 카드는 바탕이 없다 — 글자·아이콘 색을 카드 뒤 보드 바탕(가장 가까운 칠한 조상)과 견준다.
+          let bgEl = el, bg = 'rgba(0, 0, 0, 0)';
+          while (bgEl && /rgba\(.*, 0\)$|transparent/.test(bg)) { bg = getComputedStyle(bgEl).backgroundColor; bgEl = bgEl.parentElement; }
+          return { bg, name: cs('.nb-file-name').color, meta: cs('.nb-ic').color };
         }, tone);
         for (const k of ['name', 'meta']) { const r = ratio(got.bg, got[k]); if (r < 4.5) bad.push(`${scheme}/${theme}/tone${tone || '-'}/${k} ${r.toFixed(2)}`); }
       }

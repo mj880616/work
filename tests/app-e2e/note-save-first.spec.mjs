@@ -58,25 +58,24 @@ async function fixture(page, width, {postFails = false} = {}) {
 const pdf = name => ({name, mimeType: 'application/pdf', buffer: Buffer.alloc(64 * 1024, 1)});
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const png = name => ({name, mimeType: 'image/png', buffer: PNG});
-const bar = page => page.locator('[data-note-list] [data-home-quick]');
+// NQ1(2026-12-09): 노트 목록 빠른 입력 줄은 없다 — 새 노트는 보기 탭 줄 [+ 새 노트] → 큰 창 하나.
+const openNew = async page => { await page.locator('[data-note-list] [data-note-new]').click(); await expect(edWin(page)).toBeVisible(); return edWin(page); };
 const dock = page => page.locator('#uploadDock:not([hidden])');
 const noFrameWidth = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
 for (const width of [412, 1280]) {
-  test(`빠른 입력칸 노트 [추가]: 글이 저장되면 입력칸이 바로 풀리고, 파일은 다른 화면으로 가도 그 노트로 끝까지 올라간다 ${width}`, async ({page}) => {
+  test(`새 노트 [+ 새 노트] 큰 창: 글이 저장되면 창이 바로 닫히고, 파일은 다른 화면으로 가도 그 노트로 끝까지 올라간다 ${width}`, async ({page}) => {
     const f = await fixture(page, width);
     f.hold();
-    await bar(page).locator('input[type=file]').setInputFiles([png('현장 사진.png'), pdf('점검표.pdf')]);
-    await bar(page).locator('[data-quick-input]').fill('현장 점검 메모');
-    await bar(page).locator('[data-quick-save]').click();
-    // 글(노트)이 먼저 저장되고 입력칸은 바로 풀린다(올리는 동안 잠그지 않음).
-    await expect(page.locator('#toast')).toHaveText('노트를 추가했어요.');
-    await expect(bar(page).locator('[data-quick-input]')).toHaveValue('');
-    await expect(bar(page).locator('[data-quick-input]')).toBeEnabled();
-    await expect(bar(page).locator('[data-quick-save]')).toBeEnabled();
-    await expect(bar(page).locator('[data-basket-file]')).toHaveCount(0);
+    const win = await openNew(page);
+    await win.locator('#edwNoteAttach').setInputFiles([png('현장 사진.png'), pdf('점검표.pdf')]);
+    await win.locator('[data-edw-title]').fill('현장 점검 메모');
+    await win.locator('[data-edw-save]').click();
+    // 글(노트)이 먼저 저장되고 창은 바로 닫힌다(올리는 동안 잠그지 않음).
+    await expect(edWin(page)).toHaveCount(0);
+    await expect(page.locator('#toast')).toContainText('노트로 저장했어요.');
     await expect.poll(() => f.uploads.length).toBe(1);
-    expect(f.writes[0].body).toMatchObject({kind: 'note', title: '현장 점검 메모', raw_text: '현장 점검 메모'});
+    expect(f.writes[0].body).toMatchObject({kind: 'note', title: '현장 점검 메모'});
     // 묶음 전체가 하단바 위 한 줄에서 끝까지(차례를 기다리는 파일도 센다).
     await expect(dock(page)).toContainText('2개 올리는 중');
     expect(await noFrameWidth(page)).toBe(true);
@@ -95,18 +94,19 @@ for (const width of [412, 1280]) {
     expect(f.errors).toEqual([]);
   });
 
-  test(`빠른 입력칸 노트: 못 올린 파일은 하단 한 줄에 남고 [다시 업로드]는 못 올린 것만 같은 노트로 보낸다 ${width}`, async ({page}) => {
+  test(`새 노트 큰 창: 못 올린 파일은 하단 한 줄에 남고 [다시 올리기]는 못 올린 것만 같은 노트로 보낸다 ${width}`, async ({page}) => {
     const f = await fixture(page, width);
     f.failWhen(name => name === '두번째.pdf');
-    await bar(page).locator('input[type=file]').setInputFiles([pdf('첫번째.pdf'), pdf('두번째.pdf')]);
-    await bar(page).locator('[data-quick-input]').fill('자료 모음');
-    await bar(page).locator('[data-quick-save]').click();
-    await expect(bar(page).locator('[data-quick-input]')).toHaveValue('');
+    const win = await openNew(page);
+    await win.locator('#edwNoteAttach').setInputFiles([pdf('첫번째.pdf'), pdf('두번째.pdf')]);
+    await win.locator('[data-edw-title]').fill('자료 모음');
+    await win.locator('[data-edw-save]').click();
+    await expect(edWin(page)).toHaveCount(0);
     const line = dock(page);
     await expect(line).toContainText('노트에 파일 1개 못 올렸어요');
     await expect(line.locator('.up-dock-note')).toContainText('파일 1개 올렸어요');
-    const again = line.getByRole('button', {name: '못 올린 파일 다시 업로드'});
-    await expect(again).toHaveText('다시 업로드');
+    const again = line.getByRole('button', {name: '못 올린 파일 다시 올리기'});
+    await expect(again).toHaveText('다시 올리기');
     // 누를 때까지 남는다(창은 이미 닫혀 있어 못 올린 줄 모르고 지나가지 않게).
     await page.waitForTimeout(6500); await expect(again).toBeVisible();
     expect(await noFrameWidth(page)).toBe(true);
@@ -123,9 +123,8 @@ for (const width of [412, 1280]) {
   test(`새 노트 큰 창 [저장]: 창이 바로 닫히고 [📎 첨부]는 그 노트로 뒤에서 올라간다 ${width}`, async ({page}) => {
     const f = await fixture(page, width);
     f.hold();
-    await bar(page).locator('[data-quick-input]').fill('큰 창 노트');
-    await bar(page).locator('[data-quick-big]').click();
-    const win = edWin(page); await expect(win).toBeVisible();
+    const win = await openNew(page);
+    await win.locator('[data-edw-title]').fill('큰 창 노트');
     await win.locator('#edwNoteAttach').setInputFiles([pdf('붙임.pdf')]);
     await expect(win.locator('[data-basket-file]')).toContainText('붙임.pdf');
     await win.locator('[data-edw-save]').click();
@@ -147,8 +146,7 @@ for (const width of [412, 1280]) {
 
 test('글 저장이 실패하면 큰 창은 닫히지 않고 파일도 보내지 않는다 (412)', async ({page}) => {
   const f = await fixture(page, 412, {postFails: true});
-  await bar(page).locator('[data-quick-big]').click();
-  const win = edWin(page); await expect(win).toBeVisible();
+  const win = await openNew(page);
   await win.locator('#edwNoteAttach').setInputFiles([pdf('남는 파일.pdf')]);
   await win.locator('.ed-window-body .ProseMirror').click(); await page.keyboard.insertText('저장 실패 노트');
   await win.locator('[data-edw-save]').click();
@@ -157,15 +155,4 @@ test('글 저장이 실패하면 큰 창은 닫히지 않고 파일도 보내지
   await expect(win.locator('[data-basket-file]')).toContainText('남는 파일.pdf');
   expect(f.uploads).toEqual([]);
   expect(f.writes.filter(w => w.method === 'POST')).toHaveLength(1);
-});
-
-test('글 저장이 실패하면 빠른 입력칸은 글과 파일을 그대로 두고 아무것도 보내지 않는다 (412)', async ({page}) => {
-  const f = await fixture(page, 412, {postFails: true});
-  await bar(page).locator('input[type=file]').setInputFiles([pdf('남는 파일.pdf')]);
-  await bar(page).locator('[data-quick-input]').fill('저장 실패');
-  await bar(page).locator('[data-quick-save]').click();
-  await expect(bar(page).locator('[data-quick-status]')).not.toHaveText('');
-  await expect(bar(page).locator('[data-quick-input]')).toHaveValue('저장 실패');
-  await expect(bar(page).locator('[data-basket-file]')).toContainText('남는 파일.pdf');
-  expect(f.uploads).toEqual([]);
 });

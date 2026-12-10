@@ -7,6 +7,7 @@
 import {sectionsOf, moveOrg, moveGroup, renameGroup, ungroup, groupNameProblem, orderValue, TAIL_GROUP} from './org-order-edit.mjs';
 import {word} from './brand/brand.mjs';
 import {createEdgeScroll} from './drag-edge-scroll.js';
+import {ORG_MENU_WORDS as OW, MENU_WORDS} from './menu-words.mjs'; // ORGM1: 화면 글자는 '목록 구분'(옛 '묶음'), 값·저장(org_order)은 그대로
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;'}[c]));
 const MOVE_PX = 6;
@@ -28,7 +29,7 @@ export function sectionsHtml(list, row) {
   const withGrip = o => row(o).replace(/^<div class="so-row([^"]*)"([^>]*)>/, (m, cls, rest) => `<div class="so-row${cls} has-grip"${rest}>${grip('org', o.name, o.name)}`);
   return sections.map(s => {
     const own = s.kind !== 'tail', key = s.kind === 'tail' ? '' : s.name;
-    const head = `<div class="so-group-heading">${own ? grip('group', s.name, `${s.name} 묶음`) : ''}<span>${esc(s.name)}</span><span class="so-group-count">${s.orgs.length}곳</span>${own ? `<button type="button" class="icon-btn so-group-more" data-so-group-more="${esc(s.name)}" aria-haspopup="true" aria-expanded="false" aria-label="${esc(s.name)} 묶음 메뉴"></button>` : ''}</div>`;
+    const head = `<div class="so-group-heading">${own ? grip('group', s.name, `${s.name} ${OW.section}`) : ''}<span>${esc(s.name)}</span><span class="so-group-count">${s.orgs.length}곳</span>${own ? `<button type="button" class="icon-btn so-group-more" data-so-group-more="${esc(s.name)}" aria-haspopup="true" aria-expanded="false" aria-label="${esc(s.name)} ${OW.section} 메뉴"></button>` : ''}</div>`;
     const empty = !s.orgs.length ? `<div class="so-group-empty" data-so-drop-empty>${s.kind === 'pending' ? '여기로 끌어 넣기 · 넣으면 저장돼요' : '여기로 끌어 넣기'}</div>` : '';
     return `<div class="so-org-group" data-so-group="${esc(key)}" data-so-group-kind="${s.kind}"><div class="so-group-card">${head}${s.orgs.map(withGrip).join('')}${empty}</div></div>`;
   }).join('');
@@ -40,7 +41,7 @@ async function save(result, okText) {
   if (!result.changed) { deps.rerender(); return true; }
   if (result.emptied && !pendingNow().includes(result.emptied)) pending.push(result.emptied); // 비게 된 묶음은 빈 묶음으로 남긴다
   const ok = await deps.writeOrder(orderValue(result.value));
-  if (!ok) deps.notify('묶음을 저장하지 못했어요. 잠시 뒤 다시 해 주세요.', {error: true});
+  if (!ok) deps.notify(`${OW.section}을 저장하지 못했어요. 잠시 뒤 다시 해 주세요.`, {error: true});
   else {
     pending = pendingNow().filter(n => !savedNames().includes(n));
     if (okText) deps.toast(okText);
@@ -66,10 +67,10 @@ function groupInsertIndex(name) {
 export function addGroup(name) {
   const v = String(name ?? '').trim(), problem = groupNameProblem(v, allNames());
   if (problem) return problem;
-  if (savedNames().length + pendingNow().length >= 12) return '묶음은 12개까지예요.';
+  if (savedNames().length + pendingNow().length >= 12) return `${OW.section}은 12개까지예요.`;
   pending.push(v);
   deps.rerender();
-  deps.toast(word('묶음을 만들었어요. 조직을 끌어 넣으면 저장돼요.'));
+  deps.toast(word(`${OW.section}을 만들었어요. 조직을 끌어 넣으면 저장돼요.`));
   return null;
 }
 export function renameGroupNamed(from, to) {
@@ -83,11 +84,11 @@ export function renameGroupNamed(from, to) {
   }
   const index = savedNames().indexOf(from), r = renameGroup(prefsOrder(), index, v);
   if (r.error) return Promise.resolve(r.error);
-  return save(r, '묶음 이름을 바꿨어요.').then(ok => (ok ? null : '저장하지 못했어요.'));
+  return save(r, `${OW.section} 이름을 바꿨어요.`).then(ok => (ok ? null : '저장하지 못했어요.'));
 }
 function ungroupNamed(name) {
-  if (pendingNow().includes(name)) { pending = pending.filter(n => n !== name); deps.rerender(); deps.toast('묶음을 풀었어요.'); return; }
-  void save(ungroup(prefsOrder(), savedNames().indexOf(name)), word`묶음을 풀었어요. 조직은 '${TAIL_GROUP}'로 옮겼어요.`);
+  if (pendingNow().includes(name)) { pending = pending.filter(n => n !== name); deps.rerender(); deps.toast(`${OW.section}을 풀었어요.`); return; }
+  void save(ungroup(prefsOrder(), savedNames().indexOf(name)), word`${OW.section}을 풀었어요. 조직은 '${TAIL_GROUP}'로 옮겼어요.`);
 }
 
 // ---- 끌기(포인터) ----
@@ -211,8 +212,8 @@ function onKey(e) {
 // ---- 묶음 ⋯ 메뉴 ----
 async function openGroupMenu(trigger) {
   const {createAnchoredMenu} = await import('./anchored-menu.js');
-  menu ||= createAnchoredMenu({id: 'soGroupMenu', className: 'basket-link-menu so-team-menu', label: '묶음 메뉴', historyKey: 'kptuSoGroupMenu', key: () => 'group',
-    render: () => deps.menuItem('data-so-group-rename', '이름 바꾸기') + deps.menuItem('data-so-group-ungroup', '묶음 풀기'), // 메뉴 글자 줄은 조직 보고 메뉴와 같은 틀
+  menu ||= createAnchoredMenu({id: 'soGroupMenu', className: 'basket-link-menu so-team-menu', label: `${OW.section} 메뉴`, historyKey: 'kptuSoGroupMenu', key: () => 'group',
+    render: () => deps.menuItem('data-so-group-rename', MENU_WORDS.rename) + deps.menuItem('data-so-group-ungroup', OW.ungroupSection), // 메뉴 글자 줄은 조직 보고 메뉴와 같은 틀
     onAction: (button, active) => {
       const name = menuGroup;
       if (button.matches('[data-so-group-rename]')) deps.openGroupEdit(name, active.trigger);

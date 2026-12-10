@@ -39,8 +39,10 @@ export const ftDepth = depth => folderIndent(depth);
 // expanded: 그 화면이 메뉴를 자기 안에 그려 열림 상태를 아는 경우(이 폰 휴지통 시트)만 true.
 // rightClick(UI-PC줄⋯없앰 S73-137, 기준표 C11): 그 화면이 이 줄 메뉴를 우클릭·Shift+F10·메뉴 키로도 같은 항목으로 여는 줄이면 true —
 // 마우스 기기(input-kind.mjs)에서는 ⋯를 그리지 않는다(숨김이 아니라 없음). 손가락 기기는 그대로 그린다. 우클릭 길이 없는 화면은 넘기지 않는다.
-export function ftMoreButtonHtml({attrs = {}, label = '메뉴', className = '', expanded = false, rightClick = false} = {}) {
-  if (rightClick && !rowDotsShown()) return '';
+// touchPath(PCM4): 그 줄에 손가락 메뉴 길(꾹 누르기 = 메뉴, 또는 꾹 눌러 고른 뒤 고르기 막대 [메뉴])이 있으면 true — 마우스 없는 넓은 화면에서도 ⋯ 없음.
+//   없는 줄(꾹 누르기 = 끌기·고를 수 없는 줄)은 넘기지 않는다 — 마우스·터치패드가 있을 때만 ⋯ 없음(input-kind.mjs rowDotsShown).
+export function ftMoreButtonHtml({attrs = {}, label = '메뉴', className = '', expanded = false, rightClick = false, touchPath = false} = {}) {
+  if (rightClick && !rowDotsShown({touchPath})) return '';
   return `<button type="button" class="ft-btn ft-dots${className ? ' ' + className : ''}"${attrsHtml(attrs)} aria-label="${esc(label)}" aria-haspopup="true" aria-expanded="${expanded ? 'true' : 'false'}">${MORE_DOTS}</button>`;
 }
 
@@ -70,13 +72,20 @@ export function ftFolderRowHtml({name, count = null, countLabel = '', depth = 0,
   const ico = icon ?? ftIconHtml({color, open: shown});
   // TREE-탐색기꺾쇠(S70-81b, T10): 펼치기·접기 단추는 폴더 아이콘 왼쪽 작은 회색 꺾쇠(접힘 › / 펼침 ⌄). 하위가 없으면 같은 폭 빈 자리(꺾쇠 없음).
   //  폴더 아이콘은 이름 단추 안(아이콘·이름 누르기 = 오른쪽에 그 폴더).
-  const tog = !toggle ? '' : hasContent
-    ? `<button type="button" class="ft-btn ft-tog"${attrsHtml(toggle.attrs)} aria-expanded="${shown}" aria-label="${esc(toggle.label || `${name} ${shown ? '접기' : '펼치기'}`)}">${chevHtml(false, 'ft-chev')}</button>`
-    : '<span class="ft-tog ft-tog-none" aria-hidden="true"></span>';
+  const tog = !toggle ? '' : ftTogHtml({has: hasContent, open: shown, attrs: toggle.attrs, label: toggle.label || `${name} ${shown ? '접기' : '펼치기'}`});
   return `<div class="${cls}"${attrsHtml(rowAttrs)} style="--ft-depth:${ftDepth(depth)}"${tree ? ' role="treeitem"' : ''}>${tog}`
     + ftMainHtml({cls:mainClass ? ' ' + esc(mainClass) : '', attrs:`${attrsHtml(mainAttrs)}${toggle ? '' : expand}${current ? ' aria-current="true"' : ''}`,
       inner:`${lead}${ico}<span class="ft-name" title="${esc(name)}">${esc(name)}${nameTail}</span>${num}${tag ? `<span class="ft-tag">${esc(tag)}</span>` : ''}${off ? '<span class="ft-offtag">끔</span>' : ''}`})
     + `${after}${more ? ftMoreButtonHtml(more) : ''}</div>`;
+}
+
+// 펼치기·접기 꺾쇠 단추 한 곳(T10 — 폴더 줄 toggle, NTR1 노트 나무의 하위 노트 줄이 함께 쓴다). has=false면 같은 폭 빈 자리(꺾쇠 없음).
+//  className: 그 화면 표시 클래스(예: nx-sub-tog). attrs: 누름을 받는 data 이름과 값. label: 읽기 프로그램 이름.
+export function ftTogHtml({has = true, open = false, attrs = {}, label = '', className = ''} = {}) {
+  const cls = className ? ' ' + esc(className) : '';
+  return has
+    ? `<button type="button" class="ft-btn ft-tog${cls}"${attrsHtml(attrs)} aria-expanded="${!!open}" aria-label="${esc(label)}">${chevHtml(false, 'ft-chev')}</button>`
+    : `<span class="ft-tog ft-tog-none${cls}" aria-hidden="true"></span>`;
 }
 
 // NOTE-폴더디자인통일(S70-82, 명진 11/26 09:27 "노트메뉴 안에 보드쪽, 폴더쪽 디자인이 살짝 달라 … 파일쪽에 맞춰서"): 폴더 안 항목(노트 등) 줄 한 곳.

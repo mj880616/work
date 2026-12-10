@@ -1,4 +1,5 @@
 // REC-한회의로잇기 PR-3(설계 docs/design/rec-join.md 3-3·3-4·3-5절, 시안 docs/design/mockups/rec-join.html ①②③): 두 번 녹음한 회의를 한 보고로.
+// V93-RM1(2026-12-09 사용자 결정 '녹음 기능 전체 삭제, 녹음은 앱 밖에서만'): 아래에 나오는 녹음기(meeting-recorder.js·phone-recorder*.js)는 지웠다. 지금 쓰는 길은 저장한 두 보고 합치기뿐이다.
 // 이 모듈 하나가 아래의 주인이자 유일한 렌더러다(AGENTS.md 5절 one state owner).
 // - 물음: 녹음 정리 결과를 열기 직전(meeting-recorder.js openServerResult가 ask를 부름), 같은 날 녹음으로 쓴 보고가 있을 때만 한 번
 //   '오늘 녹음으로 쓴 보고가 있어요. 같은 회의인가요? · 10:02 ○○ · 녹음 38분' [다른 보고 선택] [새로 만들기] [그 보고에 잇기].

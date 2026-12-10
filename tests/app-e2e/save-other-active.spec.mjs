@@ -4,6 +4,7 @@ import { openSignedIn } from './helpers/session-login.mjs';
 import {openMeetingResult,mrdMenu,closeMeetingResult} from './helpers/meeting-open.mjs';
 import { closeOrganizationDetail } from './helpers/organization-detail.mjs';
 import {fillRecordText} from './helpers/record-doc.mjs';
+import {openRowMenuOn} from './helpers/finger.mjs';
 const BASE=process.env.APP_E2E_ORIGIN||'http://127.0.0.1:8123';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const captures=new WeakMap();
@@ -61,7 +62,8 @@ async function app(page,view,{profile=true,empty=false}={}){
   await page.waitForFunction(view=>window.KPTUViewLoader?.isLoaded(view),view);
   return s;
 }
-async function editDocument(page,id='doc-A'){await revealLibraryRow(page,id);await page.locator(`[data-lu-menu="${id}"]`).click();await page.locator(`[data-lu-edit="${id}"]`).click();await expect(page.locator('#libraryEditModal')).toBeVisible();}
+// PCM3: 넓은 화면 손가락(hasTouch 1280)은 줄 ⋯ 없음 — 공용 도우미가 ⋯ 또는 꾹 눌러 고른 뒤 막대 [메뉴]로 같은 메뉴를 연다.
+async function editDocument(page,id='doc-A'){await revealLibraryRow(page,id);await openRowMenuOn(page.locator(`#documentList [data-lu-document="${id}"]`),'[data-lu-menu]');await page.locator(`[data-lu-edit="${id}"]`).click();await expect(page.locator('#libraryEditModal')).toBeVisible();}
 async function openOrganization(page,id='org-A',tab='basic'){await page.locator(`[data-so-org="${id}"]`).click();await expect(page.locator('#wdModal')).toBeVisible();await expect(page.locator('#wdTitle')).toHaveText(id);await page.locator(`#wdMore [data-wd-tab="${tab}"]`).click();}
 async function openBasic(page,id='org-A'){await openOrganization(page,id);await page.locator('#wdEditBasic').click();}
 async function editMeeting(page,id='meeting-A'){await openMeetingResult(page,id);await expect(page.locator('#meetingRoundDetailModal')).toBeVisible();await mrdMenu(page,'edit');}

@@ -30,7 +30,7 @@
     <ul>
       <li><b>로그인 정보</b>: Google 로그인으로 받는 계정 식별자, 이메일 주소, 이름·프로필 사진(Google 기본 정보). Google 비밀번호는 받지도 저장하지도 않습니다.</li>
       <li><b>프로필</b>: 사용자가 설정에 직접 넣은 소속 이름(조직), 부서명, 이름, 직책.</li>
-      <li><b>사용자가 WORK ON+에 직접 쓴 기록</b>: 일정, 할 일, 프로젝트, 회의 기록, 메모, 올린 자료, 폰 앱으로 녹음한 회의 녹음.</li>
+      <li><b>사용자가 WORK ON+에 직접 쓴 기록</b>: 일정, 할 일, 프로젝트, 회의 기록, 메모, 올린 자료(예전에 앱으로 녹음해 둔 회의 녹음 파일 포함 — 2026년 12월 9일부터 앱 안 녹음 기능은 없습니다).</li>
       <li><b>사용 기록</b>: 가입일, 마지막 사용 시각, AI 기능 사용량(쓴 양과 비용을 세는 숫자).</li>
       <li><b>Google 연결 정보</b>: 사용자가 연결에 동의한 경우 연결을 유지하기 위한 접근·갱신 토큰과 연결한 Google 계정 이메일.</li>
       <li><b>Google에서 가져온 데이터</b>: 아래 3절의 권한으로 읽은 일정·할 일·Drive 파일 정보.</li>
@@ -57,8 +57,8 @@
         <tr><td><code>MANAGE_MEDIA</code></td><td>사진 폴더에서 사진을 옮기거나 지울 때 매번 확인 창을 띄우지 않게 합니다. 사용자가 폰 설정에서 '미디어 관리 허용'을 켠 경우에만 쓰입니다.</td></tr>
         <tr><td><code>MANAGE_EXTERNAL_STORAGE</code></td><td>[파일] 화면의 '이 폰' 저장 공간을 보고 정리합니다. 사용자가 폰 설정에서 '모든 파일 접근'을 직접 켜야 하며, 시스템·다른 앱 전용 칸은 열지 않습니다. 파일 목록과 파일은 서버로 보내지 않습니다.</td></tr>
         <tr><td><code>REQUEST_INSTALL_PACKAGES</code>, <code>UPDATE_PACKAGES_WITHOUT_USER_ACTION</code></td><td>WORK ON+ 앱 자신의 새 판(같은 서명)만 설치합니다. 다른 앱은 설치하지 않습니다.</td></tr>
-        <tr><td><code>RECORD_AUDIO</code>, <code>FOREGROUND_SERVICE</code>, <code>FOREGROUND_SERVICE_MICROPHONE</code></td><td>회의 [녹음]을 누를 때만 마이크를 씁니다. 화면을 꺼도 녹음이 이어지도록 알림을 띄운 채 동작합니다.</td></tr>
-        <tr><td><code>POST_NOTIFICATIONS</code></td><td>녹음 중 표시와, 사진·자료를 올리는 중 표시, 사용자가 켠 WORK ON+ 알림을 보여 줍니다.</td></tr>
+        <tr><td><code>FOREGROUND_SERVICE</code></td><td>아래 '올리는 중' 동작이 앱을 나가도 이어지도록 알림을 띄운 채 동작합니다. 앱은 마이크를 쓰지 않습니다.</td></tr>
+        <tr><td><code>POST_NOTIFICATIONS</code></td><td>사진·자료를 올리는 중 표시, 사용자가 켠 WORK ON+ 알림을 보여 줍니다.</td></tr>
         <tr><td><code>FOREGROUND_SERVICE_DATA_SYNC</code></td><td>사용자가 고른 사진·자료를 앱을 나가거나 화면을 꺼도 끝까지 올리도록, '올리는 중' 알림을 띄운 채 동작합니다. 올리는 곳은 사용자 본인의 WORK ON+ 자료실뿐입니다.</td></tr>
       </tbody>
     </table>

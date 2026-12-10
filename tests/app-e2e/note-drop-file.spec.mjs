@@ -3,9 +3,9 @@ import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 
 // NOTE-목록에파일놓기(S61-16 ①, 요청함 11/12 14:31): PC 파일을 노트 화면 오른쪽 목록(노트 줄 위·빈 자리)에 끌어 오면 목록 칸에
-// '여기 놓으면 새 노트', 놓으면 새 노트 창(⤢와 같은 창)이 그 파일을 붙인 채 뜬다 — 제목 = 파일 이름(확장자 뺌), 초점은 본문,
+// '여기 놓으면 새 노트', 놓으면 새 노트 창([+ 새 노트]와 같은 창)이 그 파일을 붙인 채 뜬다 — 제목 = 파일 이름(확장자 뺌), 초점은 본문,
 // 저장 폴더는 지금 고른 폴더. [저장]을 눌러야 저장(그 전에는 아무 요청도 없음), 닫으면 아무것도 남지 않는다.
-// 노트 줄 위에 놓아도 그 노트에 붙이지 않고 새 노트. 왼쪽 폴더 나무와 위 입력칸은 이 길을 타지 않는다(입력칸은 제 첨부).
+// 노트 줄 위에 놓아도 그 노트에 붙이지 않고 새 노트. 왼쪽 폴더 나무는 이 길을 타지 않는다(NQ1: 옛 위 입력칸은 없다).
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const U = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const FOLDER = '01. 업무 메모';
@@ -58,7 +58,6 @@ async function fixture(page) {
   // 왼쪽 나무에서 '01. 업무 메모'로 들어간다(⋯ → 들어가기, UI-폴더누르기한규칙).
   await page.locator(`[data-nx-tree] [data-nx-folder-more="${U(1)}"]`).click();
   await page.locator('#noteDocMenu [data-nx-enter]').click();
-  await expect(page.locator('[data-note-list] [data-quick-input]')).toHaveAttribute('placeholder', `${FOLDER}에 노트 추가`);
   await expect(page.locator('.nx-pane [data-note-row="n1"]')).toBeVisible();
   return {rows, writes, uploads, errors};
 }
@@ -73,6 +72,7 @@ async function dragTo(page, dt, x, y, {drop = true} = {}) {
   const at = await page.evaluateHandle(([x, y]) => document.elementFromPoint(x, y), [x, y]);
   for (const type of ['dragenter', 'dragover', ...(drop ? ['drop'] : [])]) await at.asElement().dispatchEvent(type, {dataTransfer: dt, clientX: x, clientY: y});
 }
+const pickAttachOnly = async page => { const ask = page.locator('.kptu-ask'); await expect(ask.locator('.kptu-ask-text')).toHaveText('이 파일을 노트로 만들까요?'); await ask.locator('[data-ask-action="attach"]').click(); };
 const center = async l => { const b = await l.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 
 test('파일을 노트 줄 위에 끌어 오면 표시, 놓으면 그 파일을 붙인 새 노트 창 → [저장]해야 고른 폴더에 노트 (1280)', async ({page}) => {
@@ -86,6 +86,8 @@ test('파일을 노트 줄 위에 끌어 오면 표시, 놓으면 그 파일을 
   if (process.env.CAPTURE_DIR) await page.screenshot({path: `${process.env.CAPTURE_DIR}/note-drop-over-1280.png`});
   await dragTo(page, dt, x, y);
   await expect(mark).toHaveCount(0);
+  // NOTE-파일로노트(사용자 결정 가 C): PDF·한글 파일 하나는 [노트로 만들기]/[첨부만]을 먼저 묻는다 — [첨부만]이 전과 같은 새 노트 창.
+  await pickAttachOnly(page);
   const w = page.locator('#edWindow'); await expect(w).toBeVisible();
   // 제목 = 파일 이름(확장자 뺌), 첨부 줄에 그 파일, 폴더 = 지금 고른 폴더, 초점은 본문.
   await expect(w.locator('[data-edw-title]')).toHaveValue('교섭 요구안');
@@ -102,9 +104,6 @@ test('파일을 노트 줄 위에 끌어 오면 표시, 놓으면 그 파일을 
   await expect.poll(() => f.writes.find(x => x.method === 'POST')?.body?.title).toBe('교섭 요구안');
   await expect.poll(() => f.uploads).toEqual([{noteId: 'n-new1', name: '교섭 요구안.pdf'}]);
   await expect.poll(() => f.rows.find(r => r.id === 'n-new1')?.metadata).toMatchObject({folder_id: U(1), folder: FOLDER});
-  // 위 입력칸은 건드리지 않았다(글·첨부 없음).
-  await expect(page.locator('[data-note-list] [data-quick-input]')).toHaveValue('');
-  await expect(page.locator('[data-note-list] [data-home-quick] [data-basket-file]')).toHaveCount(0);
   expect(f.errors).toEqual([]);
 });
 
@@ -117,17 +116,16 @@ test('목록 아래 빈 자리에 여러 파일을 놓으면 한 노트 창에 �
   const w = page.locator('#edWindow'); await expect(w).toBeVisible();
   await expect(w.locator('[data-edw-title]')).toHaveValue('현장 사진');
   await expect(w.locator('[data-edw-attach] [data-basket-file]')).toHaveCount(2);
-  // 닫기 → [저장하지 않고 닫기]: 요청 없음, 입력칸에도 아무것도 넘어가지 않는다.
+  // 닫기 → [저장하지 않고 닫기]: 요청 없음(NQ1: 목록 입력 줄은 없다).
   await w.locator('[data-close="edWindow"]').click();
   await page.getByRole('button', {name: '저장하지 않고 닫기'}).click();
   await expect(page.locator('#edWindow')).toHaveCount(0);
   expect(f.writes).toEqual([]); expect(f.uploads).toEqual([]);
-  await expect(page.locator('[data-note-list] [data-quick-input]')).toHaveValue('');
-  await expect(page.locator('[data-note-list] [data-home-quick] [data-basket-file]')).toHaveCount(0);
+  await expect(page.locator('[data-note-list] [data-quick-input]')).toHaveCount(0);
   expect(f.errors).toEqual([]);
 });
 
-test('왼쪽 폴더 나무에 놓으면 아무 일 없고, 위 입력칸에 놓으면 지금처럼 입력칸 첨부 (1280)', async ({page}) => {
+test('왼쪽 폴더 나무에 놓으면 아무 일 없다 (1280)', async ({page}) => {
   const f = await fixture(page);
   const dt = await files(page, [['안내문.pdf', 'application/pdf']]);
   const [tx, ty] = await center(page.locator(`[data-nx-tree] [data-nx-folder="${U(2)}"]`).first());
@@ -135,11 +133,6 @@ test('왼쪽 폴더 나무에 놓으면 아무 일 없고, 위 입력칸에 놓�
   await expect(page.locator('[data-nx-file-drop]')).toHaveCount(0);
   await dragTo(page, dt, tx, ty);
   await expect(page.locator('#edWindow')).toHaveCount(0);
-  const quick = page.locator('[data-note-list] [data-home-quick]');
-  const [qx, qy] = await center(quick.locator('[data-quick-input]'));
-  await dragTo(page, dt, qx, qy);
-  await expect(page.locator('#edWindow')).toHaveCount(0);
-  await expect(quick.locator('[data-basket-file]')).toContainText('안내문.pdf');
   expect(f.writes).toEqual([]);
   expect(f.errors).toEqual([]);
 });
@@ -155,6 +148,7 @@ test('포스트잇 보기에서도 목록 칸에 놓으면 새 노트 창 (1280)
   await dragTo(page, dt, x, y, {drop: false});
   await expect(wrap).toHaveClass(/nx-file-over/);
   await dragTo(page, dt, x, y);
+  await pickAttachOnly(page);
   await expect(page.locator('#edWindow [data-edw-title]')).toHaveValue('보고서');
   expect(f.writes).toEqual([]);
   expect(f.errors).toEqual([]);

@@ -1,6 +1,7 @@
 // NOTE-노션편집 ①(나) (명진 2026-11-24 21:41 "노션의 자유로운 편집", 11-25 03:19 "블록 끌어오기는 켜고 끌 수 있게 / 때로는 블로그 글
 // 쓰기처럼"): the note editor's block parts, mounted by ed-editor.js (createDocEditor blocks·slash options). Nothing here saves.
-//   - Block handle ⋮⋮ (only while 블록 편집 is on, never on a phone): beside the top-level block under the mouse (a finger on a wider
+//   - Block handle ⋮⋮ (only while 블록 편집 is on, never on a phone): beside the block under the mouse — a top-level block or, TGN1, a line
+//     inside an open 접기 (접기 안 접기도, 3단까지) (a finger on a wider
 //     screen: the block with the cursor). Drag it to move the block (a finger: press and hold the handle, then drag); press it for the block menu (복제·지우기
 //     and 바꾸기: 본문·제목 1~3·글머리·번호·할 일·인용·접기·코드). Off = no handle, no menu, no gutter: the text looks as before (블로그 글쓰기).
 //     순서는 끌기 + 키보드 Alt+↑ / Alt+↓(글자 안 커서 또는 손잡이에 초점) — 메뉴에 순서 단추 없음(S70-04·S70-34, standard-interactions D6).
@@ -12,7 +13,7 @@
 // Every change is one ordinary editor step (↶ undoes it).
 import {DEFAULT_BODY, CHECK_MARKER, PHOTO_ROW_MAX} from './ed-schema.mjs';
 import {createEdgeScroll} from './drag-edge-scroll.js';
-import {menuKindOf, menuKeysFor, COMMON_LABELS} from './ed-block-menu-model.mjs';
+import {menuKindOf, menuKeysFor, COMMON_LABELS, HEAD_TURNS, sectionEnd, canFoldAt} from './ed-block-menu-model.mjs';
 import {blockIcon} from './ed-icons.js';
 import {placeMenuBox, visibleRoom} from './anchored-popup.js';
 
@@ -26,7 +27,7 @@ export const HOLD_MS = 400;
 export const SLASH_ITEMS = [
   ['h1', '제목 1', 'h1 heading 제목 큰제목'], ['h2', '제목 2', 'h2 heading 제목'], ['h3', '제목 3', 'h3 heading 제목 작은제목'],
   ['bullet', '글머리 목록', 'bullet list ul 목록 글머리'], ['ordered', '번호 목록', 'number ordered ol 번호'], ['check', '할 일 체크', 'todo check task 할일 체크'],
-  ['quote', '인용', 'quote 인용'], ['rule', '구분선', 'hr rule divider line 구분선'], ['vrule', '세로 구분선', 'vrule vertical divider line 세로 구분선 세로선'], ['table', '표', 'table 표'],
+  ['quote', '인용', 'quote 인용'], ['rule', '구분선', 'hr rule divider line 구분선'], ['vrule', '세로 구분선', 'vrule vertical divider line columns 세로 구분선 세로선 칸 두칸 좌우'], ['table', '표', 'table 표'],
   ['photo', '사진', 'image photo picture img 사진 그림'], ['toggle', '접기 블록', 'toggle fold details 접기 토글'], ['code', '코드', 'code pre 코드'],
   // NOTE-하위노트: 새 노트를 만들어 이 줄에 그 노트로 가는 제목 줄을 넣는다(노트 열기 화면에서만 — insert.subnote가 있을 때).
   ['subnote', '하위 노트', 'subnote child sub note 하위노트 하위 노트'],
@@ -82,28 +83,68 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   let on = !!handles, gone = false;
   const para = content => N.paragraph.create({style: DEFAULT_BODY}, content || null);
 
-  // ── top-level blocks ──
+  // ── blocks ──
+  // TGN1(요청 4017, 노션처럼 접기 안팎 같은 규칙): 블록 = 문서 바로 아래 줄 + 펼친 접기 블록 안쪽 줄(▸ 머리 줄 다음부터, 접기 안 접기도).
+  // 블록 하나는 문서에서 접기를 따라 내려간 자리 번호 길(path, 예: [2, 1] = 셋째 줄 접기의 안쪽 첫 줄)로 가리키고, 화면 표시(data-ed-block·data-ed-for)는
+  // 그 길을 점으로 이은 글자(key, 맨 바깥 줄은 예전처럼 '3')다. folds = 그 블록을 감싼 접기 수(0 = 맨 바깥).
+  // 표 칸·목록·인용 안쪽 줄은 이번에도 블록이 아니다(그 줄은 감싼 표·목록·인용 블록이 대신한다).
+  const holds = n => n.type === N.doc || n.type === N.toggle;
+  const firstOf = n => (n.type === N.toggle ? 1 : 0); // 접기의 첫 줄(▸ 머리 줄)은 접기 블록 자신의 줄이다
+  const keyOf = path => path.join('.');
+  const offsetIn = (parent, i) => { let off = 0; for (let k = 0; k < i; k++) off += parent.child(k).nodeSize; return off; };
+  // key(또는 맨 바깥 번호) → {node, pos, index: path, key, folds, parent}. 없는 자리면 null. 글자만 보고 정한다(화면과 무관).
+  const blockOf = key => {
+    const path = Array.isArray(key) ? key : String(key).split('.').map(Number);
+    if (!path.length || path.some(i => !Number.isInteger(i) || i < 0)) return null;
+    let node = view.state.doc, start = 0, pos = -1, parent = null;
+    for (const i of path) {
+      if (!holds(node) || i < firstOf(node) || i >= node.childCount) return null;
+      pos = start + offsetIn(node, i); parent = node; node = node.child(i); start = pos + 1;
+    }
+    return {node, pos, index: path, key: keyOf(path), folds: path.length - 1, parent};
+  };
+  // 보이는 블록 전부(문서 차례 — 접기 다음에 그 안쪽 줄). 접힌 접기의 안쪽은 안 보이므로 빠진다.
   const tops = () => {
     const out = [];
-    view.state.doc.forEach((node, offset, index) => { const dom = view.nodeDOM(offset); if (dom && dom.nodeType === 1) out.push({node, pos: offset, index, dom}); });
+    const walk = (parent, start, path) => parent.forEach((node, offset, i) => {
+      if (i < firstOf(parent)) return;
+      const pos = start + offset, dom = view.nodeDOM(pos);
+      if (!dom || dom.nodeType !== 1) return;
+      const p = [...path, i];
+      out.push({node, pos, index: p, key: keyOf(p), dom, folds: path.length, parent});
+      if (node.type === N.toggle && node.attrs.open) walk(node, pos + 1, p);
+    });
+    walk(view.state.doc, 0, []);
     return out;
   };
+  // y 높이의 가장 안쪽 블록(접기 안 줄이면 그 줄, 접기 머리 줄이면 그 접기).
   const topAtY = y => {
     const list = tops();
-    for (const b of list) { const r = b.dom.getBoundingClientRect(); if (y >= r.top - 4 && y <= r.bottom + 4) return b; }
+    for (const slack of [0, 4]) {
+      let hit = null;
+      for (const b of list) { const r = b.dom.getBoundingClientRect(); if (y >= r.top - slack && y <= r.bottom + slack) hit = b; }
+      if (hit) return hit;
+    }
     return null;
   };
+  // 문서 자리 $p(그 자리에 골라진 노드 picked가 있으면 그것까지)를 감싼 가장 안쪽 블록. 문서 → 펼친 접기 → 펼친 접기…로 이어지는 줄만 블록이다.
+  const blockAtResolved = ($p, picked = null) => {
+    const path = [];
+    let parent = view.state.doc;
+    const levels = $p.depth + (picked ? 1 : 0);
+    for (let d = 1; d <= levels; d++) {
+      const i = $p.index(d - 1), node = d <= $p.depth ? $p.node(d) : picked;
+      if (!(parent.type === N.doc || (parent.type === N.toggle && parent.attrs.open && path.length === d - 1)) || i < firstOf(parent)) break;
+      if (path.length !== d - 1) break;
+      path.push(i); parent = node;
+    }
+    return path.length ? blockOf(path) : null;
+  };
+  const withDom = b => { if (!b) return null; const dom = view.nodeDOM(b.pos); return dom && dom.nodeType === 1 ? {...b, dom} : null; };
   const topOfSelection = () => {
     const sel = view.state.selection;
-    if (sel instanceof pm.NodeSelection && sel.$from.depth === 0) {
-      const dom = view.nodeDOM(sel.from);
-      return dom && dom.nodeType === 1 ? {node: sel.node, pos: sel.from, index: sel.$from.index(0), dom} : null;
-    }
-    const $h = sel.$head;
-    if ($h.depth < 1) return null;
-    const index = $h.index(0), pos = $h.before(1);
-    const dom = view.nodeDOM(pos);
-    return dom && dom.nodeType === 1 ? {node: view.state.doc.child(index), pos, index, dom} : null;
+    if (sel instanceof pm.NodeSelection) return withDom(blockAtResolved(sel.$from, sel.node));
+    return withDom(blockAtResolved(sel.$head));
   };
 
   // NOTE-블록선택손잡이(노션 방식): a chosen block (a photo, a row of photos, a file, a rule, a table chosen whole) always shows the
@@ -111,9 +152,11 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   const chosenTop = () => {
     const sel = view.state.selection;
     if (!(sel instanceof pm.NodeSelection)) return null;
-    if (sel.$from.depth === 0) { const t = topOfSelection(); if (t && sel.node.type === N.image) t.photo = sel.from; return t; }
-    const $f = sel.$from;
-    if ($f.depth === 1 && $f.parent.type === N.photo_row) { const pos = $f.before(1), dom = view.nodeDOM(pos); return dom && dom.nodeType === 1 ? {node: $f.parent, pos, index: $f.index(0), dom, photo: sel.from} : null; }
+    const t = topOfSelection();
+    if (!t) return null;
+    // 골라진 것이 블록 자신(문서·접기 안의 사진·선·표 등)이거나, 블록인 사진 묶음 안의 사진 한 장일 때만.
+    if (t.pos === sel.from) { if (sel.node.type === N.image) t.photo = sel.from; return t; }
+    if (sel.$from.parent.type === N.photo_row && t.node.type === N.photo_row && t.pos === sel.$from.before()) { t.photo = sel.from; return t; }
     return null;
   };
   // ── handle ──
@@ -147,7 +190,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     const inside = chosen && phone();
     grip.style.left = `${Math.max(0, Math.round(inside ? Math.max(r.left - host.left + 4, 24 - host.left) : r.left - host.left - 26))}px`;
     grip.classList.toggle('ed-grip-chosen', chosen);
-    grip.dataset.edBlock = String(b.index);
+    grip.dataset.edBlock = b.key;
   };
   // A finger (or pen) press: the handle follows the cursor's block (there is no hover). The last press decides, so a touch screen that
   // also reports hover (a laptop with touch, a phone browser that says "hover") still gets the handle where it tapped.
@@ -162,20 +205,41 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
 
   // ── dragging ──
   let dragging = false;
+  // 놓을 자리(TGN1): {path: 담는 곳(문서 [] 또는 펼친 접기의 길), gap: 그 안의 틈 번호, y, left}. 펼친 접기는 머리 줄 위쪽 반 = 접기 앞,
+  // 그 아래 = 안쪽(안쪽 줄들 사이, 마지막 안쪽 줄 아래 반 = 안쪽 끝, 안쪽이 비었으면 머리 줄 아래 = 안쪽 첫 자리). 접힌 접기는 한 덩어리.
   const gapAtY = y => {
-    const list = tops();
-    for (const b of list) { const r = b.dom.getBoundingClientRect(); if (y < r.top + r.height / 2) return {to: b.index, list}; }
-    return {to: list.length, list};
+    const doc = view.state.doc;
+    const rectAt = pos => { const d = view.nodeDOM(pos); return d && d.nodeType === 1 ? d.getBoundingClientRect() : null; };
+    const walk = (parent, start, path) => {
+      let last = null;
+      for (let i = firstOf(parent); i < parent.childCount; i++) {
+        const node = parent.child(i), pos = start + offsetIn(parent, i), r = rectAt(pos);
+        if (!r) continue;
+        if (node.type === N.toggle && node.attrs.open) {
+          const hr = rectAt(pos + 1) || r;
+          if (y < hr.top + hr.height / 2) return {path, gap: i, y: r.top - 2, left: r.left};
+          if (y < r.bottom) {
+            const inner = walk(node, pos + 1, [...path, i]);
+            if (inner?.gap != null) return inner;
+            const lr = inner?.last;
+            return {path: [...path, i], gap: node.childCount, y: (lr || hr).bottom + 2, left: lr ? lr.left : hr.left};
+          }
+        } else if (y < r.top + r.height / 2) return {path, gap: i, y: r.top - 2, left: r.left};
+        last = r;
+      }
+      return {last};
+    };
+    const hit = walk(doc, 0, []);
+    if (hit.gap != null) return hit;
+    return {path: [], gap: doc.childCount, y: hit.last ? hit.last.bottom + 2 : 0, left: hit.last ? hit.last.left : 0, none: !hit.last};
   };
-  const showLine = (to, list) => {
+  const showLine = g => {
     const host = box.getBoundingClientRect();
-    const ref = list[Math.min(to, list.length - 1)];
-    if (!ref) { line.hidden = true; return; }
-    const r = ref.dom.getBoundingClientRect(), y = to >= list.length ? r.bottom + 2 : r.top - 2;
+    if (!g || g.none) { line.hidden = true; return; }
     line.hidden = false; line.classList.remove('ed-drop-line-v');
-    line.style.top = `${Math.round(y - host.top)}px`; line.style.height = '';
-    line.style.left = `${Math.round(r.left - host.left)}px`;
-    line.style.width = `${Math.round(view.dom.getBoundingClientRect().right - r.left - 12)}px`;
+    line.style.top = `${Math.round(g.y - host.top)}px`; line.style.height = '';
+    line.style.left = `${Math.round(g.left - host.left)}px`;
+    line.style.width = `${Math.round(view.dom.getBoundingClientRect().right - g.left - 12)}px`;
   };
   // 사진 붙이기(노트 ②, 노션 방식): a photo dragged over another photo's left or right edge goes beside it (a vertical line at that edge);
   // over its middle, or between blocks, it goes to the line above or below (the horizontal line as before). Only a photo joins a photo:
@@ -237,7 +301,8 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   // 놓을 자리 표시의 상태 소유자·최종 그리기는 이 함수 하나다(요청 3699): 끄는 길이 손잡이·꾹 눌러 끌기(dragBlock)든 사진을 직접 끄는 브라우저 끌기
   // (nativePhoto)든 같은 계산(joinAt·gapAtY)으로 같은 막대(line)·붙은 모양(preview)을 그리고, 놓을 때는 이 표시가 담은 값(dataset)을 그대로 쓴다 —
   // 그래서 보이는 자리와 놓은 결과가 같다.
-  const aimAt = (x, y, photo) => {
+  // from: 끄는 블록의 key — 자기 안(자기 접기의 안쪽)에는 놓지 않는다(줄을 숨김).
+  const aimAt = (x, y, photo, from = null) => {
     const j = photo ? joinAt(x, y, photo) : null;
     delete line.dataset.edJoin;
     if (j) {
@@ -246,15 +311,18 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       delete line.dataset.edFull; line.dataset.edJoin = `${j.pos}:${j.side}:${j.vert}`; showJoinLine(j); showJoinPreview(j, photo); return;
     }
     delete line.dataset.edFull; hidePreview();
-    const {to, list} = gapAtY(y); line.dataset.edTo = String(to); showLine(to, list);
+    const g = gapAtY(y), src = from == null ? null : blockOf(from)?.index;
+    if (src && g.path.length >= src.length && src.every((v, k) => g.path[k] === v)) { line.dataset.edTo = '-1'; line.hidden = true; return; }
+    line.dataset.edTo = `${keyOf(g.path)}|${g.gap}`; showLine(g);
   };
   // 표시가 담은 놓을 자리를 꺼내(꺼낸 값은 지운다) 한 번의 옮기기로 적는다. photo = 끄는 사진({pos}) 또는 null, from = 끄는 블록의 맨 위 번호.
-  const takeAimed = () => { const a = {to: +(line.dataset.edTo ?? -1), join: line.dataset.edJoin, full: line.dataset.edFull}; delete line.dataset.edJoin; delete line.dataset.edFull; return a; };
+  const aimedTo = v => { if (!v || v === '-1') return null; const [p, g] = v.split('|'); return {path: p ? p.split('.').map(Number) : [], gap: +g}; };
+  const takeAimed = () => { const a = {to: aimedTo(line.dataset.edTo), join: line.dataset.edJoin, full: line.dataset.edFull}; delete line.dataset.edTo; delete line.dataset.edJoin; delete line.dataset.edFull; return a; };
   const applyAimed = (a, photo, from) => {
     if (photo && a.join) { const [pos, side, vert] = a.join.split(':').map(Number); photoMove.move(photo.pos, {join: {pos, side, vert}}); }
     else if (photo && a.full) photoMove.move(photo.pos, {full: true});
-    else if (photo && a.to >= 0) { if (!photoMove.move(photo.pos, {gap: a.to})) moveBlock(from, a.to); }
-    else if (a.to >= 0) moveBlock(from, a.to);
+    else if (photo && a.to) { const at = gapPos(a.to); if (at == null || !photoMove.move(photo.pos, {at})) moveBlock(from, a.to); }
+    else if (a.to) moveBlock(from, a.to);
   };
   const clearAim = () => { line.hidden = true; line.classList.remove('ed-drop-line-v'); hidePreview(); delete line.dataset.edJoin; delete line.dataset.edFull; };
   // 사진을 직접 끌 때(사진 자체가 draggable — 브라우저 끌기): 끄는 동안 같은 표시(aimAt), 놓으면 표시가 가리킨 자리로(applyAimed). Esc는 이번 끌기를 취소한다(D4).
@@ -288,20 +356,32 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     const photo = nativePhoto();
     if (!photo) return false;
     if (nativeCancelled) { nativeEnd(); return true; }
-    aimAt(x, y, photo);
+    aimAt(x, y, photo, blockAtResolved(view.state.doc.resolve(photo.pos), view.state.doc.nodeAt(photo.pos))?.key);
     const a = takeAimed(); nativeShown = false; clearAim();
-    applyAimed(a, photo, view.state.doc.resolve(photo.pos).index(0));
+    applyAimed(a, photo, blockAtResolved(view.state.doc.resolve(photo.pos), view.state.doc.nodeAt(photo.pos))?.key);
     view.focus(); refresh();
     return true;
   };
+  // 틈 {path, gap} → 문서 자리(그 틈에 넣을 곳). 없는 틈이면 null.
+  const gapPos = t => {
+    const h = t.path.length ? blockOf(t.path) : {node: view.state.doc, pos: -1};
+    if (!h || !holds(h.node) || t.gap < firstOf(h.node) || t.gap > h.node.childCount) return null;
+    return h.pos + 1 + offsetIn(h.node, t.gap);
+  };
+  // 블록 from(key)을 틈 to로 옮긴다. to = {path, gap}(다른 접기 안·밖으로도) 또는 숫자(같은 곳 안의 틈 번호, Alt+↑↓). 접기 상한(3단)을 넘으면
+  // 편집기의 정리(ed-editor.js foldLimit)가 넘친 안쪽 접기를 그 자리에 펼친다 — 글자는 잃지 않는다.
   function moveBlock(from, to) {
-    const doc = view.state.doc, at = movedIndex(from, to);
-    if (at < 0 || from < 0 || from >= doc.childCount) return false;
-    const node = doc.child(from);
-    let start = 0; for (let i = 0; i < from; i++) start += doc.child(i).nodeSize;
-    let target = 0; for (let i = 0; i < to; i++) target += doc.child(i).nodeSize;
-    const tr = view.state.tr.delete(start, start + node.nodeSize);
-    const insertAt = to > from ? target - node.nodeSize : target;
+    const b = blockOf(from);
+    if (!b) return false;
+    const t = typeof to === 'number' ? {path: b.index.slice(0, -1), gap: to} : to;
+    if (!t || !Array.isArray(t.path)) return false;
+    const i = b.index[b.index.length - 1];
+    if (keyOf(t.path) === keyOf(b.index.slice(0, -1)) && movedIndex(i, t.gap) < 0) return false;
+    if (t.path.length >= b.index.length && b.index.every((v, k) => t.path[k] === v)) return false; // 자기 안으로는 못 옮김
+    const target = gapPos(t);
+    if (target == null) return false;
+    const node = b.node, tr = view.state.tr.delete(b.pos, b.pos + node.nodeSize);
+    const insertAt = tr.mapping.map(target);
     tr.insert(insertAt, node);
     tr.setSelection(node.isTextblock || !node.isAtom ? pm.TextSelection.near(tr.doc.resolve(insertAt + 1)) : pm.NodeSelection.create(tr.doc, insertAt));
     view.dispatch(tr.scrollIntoView());
@@ -314,7 +394,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   function dragBlock(from, block, x, y, photo = null) {
     let lastX = x, lastY = y, ghost = null, done = false;
     const gdom = photo ? photo.dom : block;
-    const aim = () => aimAt(lastX, lastY, photo);
+    const aim = () => aimAt(lastX, lastY, photo, from);
     const edge = createEdgeScroll({onScroll: () => { if (dragging) aim(); }});
     const shift = y - gdom.getBoundingClientRect().top, shiftX = x - gdom.getBoundingClientRect().left;
     // 사진은 손가락·마우스를 가로로도 따라온다(옆에 붙이려면 옆으로 끌어야 하므로). 글 블록은 세로로만.
@@ -344,15 +424,15 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     };
     return ctl;
   }
-  grip.addEventListener('contextmenu', e => e.preventDefault());
-  grip.addEventListener('pointerdown', e => {
-    if (!shown || e.button > 0) return;
+  // 손잡이 누르기 한 곳(PC 손잡이·폰 줄 손잡이가 같이 쓴다): 마우스 = 움직이면 끌기·그냥 떼면 메뉴, 손가락 = 0.35초 머물면 끌기·짧게 떼면 메뉴.
+  // el: 누른 손잡이, b: {index, dom, photo}. 폰 줄 손잡이(el !== grip)는 메뉴를 그 손잡이 아래(자리가 없으면 위)에 열고, 다시 누르면 닫는다.
+  function pressHandle(e, el, b) {
     e.preventDefault();
-    const from = shown.index, block = shown.dom, mouse = e.pointerType === 'mouse', startY = e.clientY, id = e.pointerId;
+    const from = b.key, block = b.dom, mouse = e.pointerType === 'mouse', startY = e.clientY, id = e.pointerId;
     const startX = e.clientX;
     let hold = null, armed = mouse, moved = false, drag = null, lastX = e.clientX, lastY = e.clientY;
-    try { grip.setPointerCapture(id); } catch { /* 끌기 없이 누르기만 */ }
-    const photoPos = shown.photo, begin = () => { const fig = photoPos != null ? view.nodeDOM(photoPos) : null; drag = dragBlock(from, block, lastX, startY, fig ? photoSourceAt(fig) : null); drag.move(lastX, lastY); try { navigator.vibrate?.(10); } catch {} };
+    try { el.setPointerCapture(id); } catch { /* 끌기 없이 누르기만 */ }
+    const photoPos = b.photo, begin = () => { const fig = photoPos != null ? view.nodeDOM(photoPos) : null; drag = dragBlock(from, block, lastX, startY, fig ? photoSourceAt(fig) : null); el.dataset.edArmed = '1'; drag.move(lastX, lastY); try { navigator.vibrate?.(10); } catch {} };
     if (!mouse) hold = setTimeout(() => { armed = true; begin(); }, 350);
     const move = ev => {
       if (ev.pointerId !== id || drag?.cancelled) return;
@@ -365,18 +445,67 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     };
     const end = ev => {
       if (ev.pointerId !== id) return;
-      clearTimeout(hold);
-      grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', end); grip.removeEventListener('pointercancel', end);
-      try { grip.releasePointerCapture(id); } catch {}
+      clearTimeout(hold); delete el.dataset.edArmed;
+      el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', end); el.removeEventListener('pointercancel', end);
+      try { el.releasePointerCapture(id); } catch {}
       if (drag) { if (drag.cancelled) return; if (ev.type === 'pointerup') drag.drop(); else drag.cancel(); }
-      else if (ev.type === 'pointerup' && !moved) openMenu(from);
+      else if (ev.type === 'pointerup' && !moved) {
+        if (el === grip) openMenu(from);
+        else if (!menu.hidden && opener === el) closeMenu();
+        else openMenu(from, {el});
+      }
     };
-    grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  }
+  grip.addEventListener('contextmenu', e => e.preventDefault());
+  grip.addEventListener('pointerdown', e => {
+    if (!shown || e.button > 0) return;
+    pressHandle(e, grip, shown);
   });
+
+  // ── 폰 줄 손잡이(NOTE-폰줄손잡이, 요청 3723, 2026-12-09 추천안: docs/design/mockups/phone-line-grips.html) ──
+  // 폰(PHONE_TOUCH_QUERY) 노트 편집기는 맨 위 블록마다 글 칸 왼쪽 여백(원래 있던 여백, 넓히지 않음) 안에 연한 ⠿를 늘 둔다.
+  // 짧게 누름 = 그 블록 메뉴(손잡이 아래, 다시 누르면 닫힘), 0.35초 머물렀다 움직임 = 끌어 옮기기(PC 손잡이와 같은 pressHandle).
+  // 자리는 이 한 곳(paintRail)이 정한다: 편집기 한 걸음마다·글 칸 크기가 바뀔 때(사진이 늦게 읽힘 등) 다시 잰다. 글 칸 안 위치라 스크롤에는 다시 그리지 않는다.
+  // 꾹 눌러 잡기(P6)·도구 줄 ⠿ [블록 메뉴]는 그대로 둔다(키보드·보조기기 길은 도구 줄 ⠿).
+  const rail = make('div', 'ed-line-grips'); rail.hidden = true; rail.setAttribute('aria-hidden', 'true');
+  box.append(rail);
+  const railGrip = () => {
+    const g = make('button', 'ed-line-grip'); g.type = 'button'; g.tabIndex = -1; g.append(gripIcon());
+    g.addEventListener('contextmenu', e => e.preventDefault());
+    g.addEventListener('touchmove', e => { if (g.dataset.edArmed && e.cancelable) e.preventDefault(); }, {passive: false});
+    g.addEventListener('pointerdown', e => {
+      if (e.button > 0 || dragging) return;
+      const b = tops().find(x => x.key === g.dataset.edBlock);
+      if (b) pressHandle(e, g, b);
+    });
+    return g;
+  };
+  function paintRail() {
+    if (gone) return;
+    if (!phone()) { rail.hidden = true; rail.replaceChildren(); return; }
+    const host = box.getBoundingClientRect(), input = view.dom.getBoundingClientRect();
+    if (!host.height || !input.height) { rail.hidden = true; return; }
+    const list = tops(), pad = parseFloat(getComputedStyle(view.dom).paddingLeft) || 0;
+    while (rail.children.length > list.length) rail.lastChild.remove();
+    while (rail.children.length < list.length) rail.append(railGrip());
+    rail.style.left = `${Math.round(input.left - host.left + box.scrollLeft)}px`;
+    rail.style.width = `${Math.round(pad)}px`;
+    list.forEach((b, i) => {
+      const g = rail.children[i], r = b.dom.getBoundingClientRect();
+      const lineH = parseFloat(getComputedStyle(b.dom).lineHeight) || 22;
+      g.style.top = `${Math.round(r.top - host.top + box.scrollTop + Math.min(lineH, r.height || lineH) / 2)}px`;
+      g.dataset.edBlock = b.key;
+      g.setAttribute('aria-expanded', String(!menu.hidden && opener === g));
+    });
+    rail.hidden = false;
+  }
+  const railSize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (!dragging) paintRail(); }) : null;
+  railSize?.observe(view.dom);
   grip.addEventListener('keydown', e => {
     if (!shown) return;
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMenu(shown.index); }
-    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); const i = shown.index; moveBlock(i, e.key === 'ArrowUp' ? i - 1 : i + 2); }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMenu(shown.key); }
+    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); const i = shown.index[shown.index.length - 1]; moveBlock(shown.key, e.key === 'ArrowUp' ? i - 1 : i + 2); }
   });
 
   // ── a held block (a phone, P6) ──
@@ -388,9 +517,9 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   //   - a photo, a line, anything without letters holds;
   //   - an empty line with the cursor in it stays the browser's (길게 눌러 붙여넣기).
   const blockOfTarget = (target, y) => {
-    let el = target?.nodeType === 1 ? target : target?.parentElement;
-    while (el && el.parentElement && el.parentElement !== view.dom) el = el.parentElement;
-    if (el && el.parentElement === view.dom) { const b = tops().find(x => x.dom === el); if (b) return b; }
+    const el = target?.nodeType === 1 ? target : target?.parentElement;
+    // TGN1: 누른 자리를 감싼 가장 안쪽 블록(접기 안 줄이면 그 줄).
+    if (el && view.dom.contains(el)) { const list = tops(); for (let i = list.length - 1; i >= 0; i--) if (list[i].dom.contains(el)) return list[i]; }
     return view.dom.contains(target) ? topAtY(y) : null;
   };
   const onLetters = (x, y) => {
@@ -411,7 +540,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     if (t?.closest?.('td,th,.ed-toggle-btn,a,input,textarea,select,button')) return false;
     if (onLetters(e.clientX, e.clientY)) return false;
     const node = b.node, sel = view.state.selection;
-    if (node.isTextblock && !node.content.size && sel.empty && sel.$head.depth >= 1 && sel.$head.index(0) === b.index) return false;
+    if (node.isTextblock && !node.content.size && sel.empty && blockAtResolved(sel.$head)?.key === b.key) return false;
     return true;
   }
   let holding = null; // {id, x, y, b, timer, grabbed, drag}
@@ -448,7 +577,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     if (!h || ev.pointerId !== h.id) return;
     const far = Math.hypot(ev.clientX - h.x, ev.clientY - h.y) > SLOP;
     if (!h.grabbed) { if (far) stopHold(); return; }
-    if (!h.drag && far) { hideLift(); h.drag = dragBlock(h.b.index, h.b.dom, h.x, h.y, h.photo ? photoSourceAt(h.photo.dom) : null); }
+    if (!h.drag && far) { hideLift(); h.drag = dragBlock(h.b.key, h.b.dom, h.x, h.y, h.photo ? photoSourceAt(h.photo.dom) : null); }
     if (h.drag) { ev.preventDefault(); h.drag.move(ev.clientX, ev.clientY); }
   };
   const holdEnd = ev => {
@@ -461,7 +590,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     view.dom.addEventListener('click', eat, true); setTimeout(() => view.dom.removeEventListener('click', eat, true), 400);
     if (h.drag) { if (!h.drag.cancelled) { if (ev.type === 'pointerup') h.drag.drop(); else h.drag.cancel(); } return; }
     // 움직이지 않고 뗌 = 메뉴. 브라우저가 꾹 누르기를 가로채 pointercancel을 내도 같다(실기기: contextmenu 뒤 취소).
-    if (h.b.dom.isConnected) { hideLift(); openMenu(h.b.index, {x: h.x, y: h.y}); showLift(h.b); }
+    if (h.b.dom.isConnected) { hideLift(); openMenu(h.b.key, {x: h.x, y: h.y}); showLift(h.b); }
   };
   view.dom.addEventListener('pointerdown', e => {
     if (!phone() || gone || e.pointerType === 'mouse' || !e.isPrimary || e.button > 0 || dragging) return;
@@ -481,16 +610,15 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   // ── block menu ──
   const menu = make('div', 'ed-menu ed-pop ed-block-menu'); menu.hidden = true; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', '블록 메뉴');
   bar.append(menu);
-  let menuFor = -1, opener = null, extras = [], menuPhoto = null; // menuPhoto: 메뉴가 가리키는 사진 한 장의 자리(없으면 null)
+  let menuFor = null, opener = null, extras = [], menuPhoto = null; // menuPhoto: 메뉴가 가리키는 사진 한 장의 자리(없으면 null)
   const item = (key, text) => { const b = make('button', '', text); b.type = 'button'; b.dataset.edBlockCmd = key; b.setAttribute('role', 'menuitem'); return b; };
-  const turnName = new Map(TURN_ITEMS);
+  const turnName = new Map(TURN_ITEMS), headName = new Map(HEAD_TURNS);
   // at: null = beside the handle (below it, else above; the first item takes the focus); {x, y} = beside a finger (above it when it
   // fits, else below, never under it; the focus stays in the text); {el} = under a toolbar button (the focus stays in the text).
   // 메뉴가 가리키는 사진(NOTE-사진우클릭, 2026-12-07): 사진 한 장을 직접 가리킨 곳(우클릭)의 사진 → 아니면 이 블록 안에서 골라진 사진 → 한 줄 사진 블록은 그 사진.
   // '지금 선택'을 그대로 따르지 않는다: 다른 블록의 사진이 골라져 있어도 이 블록 메뉴가 그 사진에 적용되지 않게 한다(⠿ 메뉴와 우클릭 메뉴가 같은 대상 지정을 쓴다).
-  function photoTarget(node, index, photoPos) {
+  function photoTarget(node, pos, photoPos) {
     if (node.type !== N.image && node.type !== N.photo_row) return null;
-    let pos = 0; for (let i = 0; i < index; i++) pos += view.state.doc.child(i).nodeSize;
     const end = pos + node.nodeSize, inside = p => typeof p === 'number' && p > pos && p < end && view.state.doc.nodeAt(p)?.type === N.image;
     if (node.type === N.image) return pos;
     if (inside(photoPos)) return photoPos;
@@ -498,19 +626,20 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     return sel instanceof pm.NodeSelection && inside(sel.from) ? sel.from : null;
   }
   // at.pointer: 마우스 오른쪽 클릭 — 누른 자리 오른쪽 아래에 열고(안 들어가면 위·왼쪽), 첫 항목에 초점을 준다(키보드로 오가기).
-  function openMenu(index, at = null, photoPos = null) {
-    const node = view.state.doc.maybeChild(index);
-    if (!node) return;
+  function openMenu(key, at = null, photoPos = null) {
+    const blk = blockOf(key);
+    if (!blk) return;
+    const node = blk.node, index = blk.key;
     if (!menu.hidden) closeMenu();
     menuFor = index;
-    menuPhoto = photoTarget(node, index, photoPos);
+    menuPhoto = photoTarget(node, blk.pos, photoPos);
     opener = at?.el || (at ? null : grip);
     const text = isTextual(node);
     // 블록 종류마다 적용되는 항목만(ed-block-menu-model.mjs의 표). 사진·표 항목은 편집기가 그 블록에 쓸 수 있을 때만 준다(insert.extras(node, index) → [{key, text, run, disabled}]).
-    extras = insert.extras ? insert.extras(node, index, menuPhoto) : [];
+    extras = insert.extras ? insert.extras(node, blk.pos, menuPhoto) : [];
     const kind = menuKindOf(node.type.name, {photoChosen: node.type.name === 'photo_row' && menuPhoto !== null && extras.some(e => e.key !== 'wide')});
     menu.replaceChildren();
-    let sepDone = false;
+    let sepDone = false, headSep = false;
     for (const key of menuKeysFor(kind)) {
       if (key.startsWith('x:')) {
         const x = extras.find(e => 'x:' + e.key === key);
@@ -519,9 +648,16 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
         // 켜고 끄는 항목(글 폭 넘게 보기): 켜짐이면 ✓(CSS)로 보이고 보조기기에도 알린다.
         if (typeof x.on === 'boolean') { b.setAttribute('role', 'menuitemcheckbox'); b.setAttribute('aria-checked', x.on ? 'true' : 'false'); }
         menu.append(b);
+      } else if (key.startsWith('head:')) {
+        // TGH1(요청 3973): 접기 블록 ▸ 줄의 크기(본문·제목 1~3). 접기는 그대로, 지금 크기에 ✓.
+        if (!headSep) { menu.append(make('span', 'ed-block-sep ed-block-sep-turn', '바꾸기')); headSep = true; }
+        const b = item(key, headName.get(key.slice(5)) || key.slice(5));
+        const now = node.type === N.toggle && key === 'head:' + kindOf(node.firstChild); b.setAttribute('aria-pressed', String(now)); b.dataset.edCurrent = now ? '1' : '';
+        menu.append(b);
       } else if (key.startsWith('turn:')) {
         if (!sepDone) { menu.append(make('span', 'ed-block-sep ed-block-sep-turn', kind === 'text' ? '바꾸기' : '다른 블록으로')); sepDone = true; }
-        const b = item(key, turnName.get(key.slice(5)) || key.slice(5)); b.disabled = !text;
+        // TGN1: 접기 상한(3단) 안쪽 줄은 '접기 블록'으로 바꾸기가 흐리다(눌러지지 않음).
+        const b = item(key, turnName.get(key.slice(5)) || key.slice(5)); b.disabled = !text || (key === 'turn:toggle' && !canFoldAt(blk.folds));
         const now = text && key === 'turn:' + kindOf(node); b.setAttribute('aria-pressed', String(now)); b.dataset.edCurrent = now ? '1' : '';
         menu.append(b);
       } else { const b = item(key, kind === 'photoRow' && key === 'del' ? '묶음 전체 삭제' : COMMON_LABELS[key] || key); if (key === 'del') b.classList.add('ed-danger'); menu.append(b); }
@@ -552,7 +688,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   function closeMenu(refocus = false) {
     hideLift();
     if (menu.hidden) return false;
-    menu.hidden = true; menuFor = -1; menuPhoto = null; opener?.setAttribute('aria-expanded', 'false'); opener = null;
+    menu.hidden = true; menuFor = null; menuPhoto = null; opener?.setAttribute('aria-expanded', 'false'); opener = null;
     delete menu.dataset.edFor;
     if (refocus) view.focus();
     changed();
@@ -561,15 +697,15 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   // The block the cursor (or the chosen photo, line, table) is in, for the toolbar ⠿ (a phone).
   const cursorIndex = () => {
     const sel = view.state.selection, doc = view.state.doc;
-    if (!doc.childCount) return -1;
-    const $h = sel.$head;
-    if ($h.depth >= 1) return $h.index(0);
-    return Math.min(sel.node ? sel.$from.index(0) : $h.index(0), doc.childCount - 1);
+    if (!doc.childCount) return null;
+    const b = sel instanceof pm.NodeSelection ? blockAtResolved(sel.$from, sel.node) : blockAtResolved(sel.$head);
+    if (b) return b.key;
+    return String(Math.min(sel.$head.index(0), doc.childCount - 1));
   };
   function toggleMenuAt(el) {
     if (!menu.hidden && opener === el) { closeMenu(); return false; }
     const i = cursorIndex();
-    if (i < 0) return false;
+    if (i == null) return false;
     openMenu(i, {el});
     return true;
   }
@@ -602,6 +738,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     root.classList.toggle('ed-blocks-touch', p);
     if (p) { stopHold(); closeMenu(); grip.remove(); shown = null; const c = chosenTop(); if (c) place(c, true); }
     else if (!grip.isConnected) { box.insertBefore(grip, line); place(chosenTop() || topOfSelection(), !!chosenTop()); }
+    paintRail();
     onPhone(p);
   }
   media?.addEventListener?.('change', syncPhone);
@@ -647,10 +784,10 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     }
   }
   // photo: 메뉴가 가리킨 사진 한 장의 자리(복제·삭제는 그 한 장에만, 없으면 블록 전체).
-  function blockCmd(index, cmd, photo = null) {
-    const doc = view.state.doc, node = doc.maybeChild(index);
-    if (!node) return;
-    let pos = 0; for (let i = 0; i < index; i++) pos += doc.child(i).nodeSize;
+  function blockCmd(key, cmd, photo = null) {
+    const doc = view.state.doc, blk = blockOf(key);
+    if (!blk) return;
+    const node = blk.node, pos = blk.pos;
     const end = pos + node.nodeSize, tr = view.state.tr;
     if (cmd.startsWith('x:')) { extras.find(x => 'x:' + x.key === cmd)?.run(); return; }
     if (cmd === 'copy' && node.type === N.photo_row && photo !== null && view.state.doc.nodeAt(photo)?.type === N.image) {
@@ -672,10 +809,36 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
         view.dispatch(tr.scrollIntoView());
         return;
       }
-      if (doc.childCount === 1) tr.replaceWith(pos, end, para()); else tr.delete(pos, end);
+      if (!blk.folds && doc.childCount === 1) tr.replaceWith(pos, end, para()); else tr.delete(pos, end);
       tr.setSelection(pm.TextSelection.near(tr.doc.resolve(Math.min(pos, tr.doc.content.size)), -1));
+    } else if (cmd.startsWith('head:')) {
+      // TGH1: the ▸ line of a fold becomes body text or 제목 1~3 (the same heading node as anywhere else); the fold stays.
+      const want = cmd.slice(5), first = node.type === N.toggle ? node.firstChild : null;
+      if (!first || !first.isTextblock || first.type === N.code_block || kindOf(first) === want) return;
+      const keep = {align: first.attrs.align ?? null, indent: first.attrs.indent || 0};
+      tr.setNodeMarkup(pos + 1, want === 'p' ? N.paragraph : N.heading, want === 'p' ? {style: DEFAULT_BODY, ...keep} : {level: +want[1], ...keep});
+      tr.setSelection(pm.TextSelection.near(tr.doc.resolve(pos + 2)));
     } else if (cmd.startsWith('turn:')) {
       if (!isTextual(node)) return;
+      if (cmd === 'turn:toggle' && !canFoldAt(blk.folds)) return;
+      // TGH1: a heading turned into a fold keeps its size as the ▸ line.
+      // TGN1(요청 4017): 그리고 그 제목부터 다음 같은 급(또는 더 높은 급) 제목 앞까지를 안쪽으로 묶는다 — 문서 맨 바깥에서도, 접기 안에서도 같다.
+      // 접기 안에 들어갈 수 없는 줄(기록 노트 날짜 줄·좌우 칸)을 만나면 그 앞에서 멈춘다.
+      if (cmd === 'turn:toggle' && node.type === N.heading) {
+        const parent = blk.parent, i = blk.index[blk.index.length - 1];
+        const levels = []; parent.forEach(c => levels.push(c.type === N.heading ? c.attrs.level : c.type === N.toggle && c.firstChild?.type === N.heading ? c.firstChild.attrs.level : 0));
+        const stop = sectionEnd(levels, i), parts = [node];
+        let to = end;
+        for (let k = i + 1; k < stop; k++) {
+          const c = parent.child(k);
+          if (!N.toggle.validContent(pm.Fragment.fromArray([...parts, c]))) break;
+          parts.push(c); to += c.nodeSize;
+        }
+        tr.replaceWith(pos, to, N.toggle.create(null, parts));
+        tr.setSelection(pm.TextSelection.near(tr.doc.resolve(pos + 2)));
+        view.dispatch(tr.scrollIntoView());
+        return;
+      }
       const made = build(cmd.slice(5), linesOf(node));
       if (!made) return;
       tr.replaceWith(pos, end, made);
@@ -688,7 +851,14 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   const slashBox = make('div', 'ed-menu ed-pop ed-slash'); slashBox.hidden = true; slashBox.setAttribute('role', 'listbox'); slashBox.setAttribute('aria-label', '넣을 블록');
   bar.append(slashBox);
   let slashAt = null, dismissed = null, active = 0, matches = [];
-  const available = () => SLASH_ITEMS.filter(it => (it[0] !== 'photo' || !!insert.photo) && (it[0] !== 'subnote' || !!insert.subnote));
+  // TGN1: 커서 줄에서 접기를 만들 수 있나 — 접기 머리 줄(▸ 줄)이 아니고, 감싼 접기가 상한(3단)보다 적을 때.
+  const foldHere = () => {
+    const $f = view.state.selection.$from;
+    if ($f.depth >= 2 && $f.node($f.depth - 1).type === N.toggle && $f.index($f.depth - 1) === 0) return false;
+    const b = blockAtResolved($f);
+    return canFoldAt(b ? b.folds : 0);
+  };
+  const available = () => SLASH_ITEMS.filter(it => (it[0] !== 'photo' || !!insert.photo) && (it[0] !== 'subnote' || !!insert.subnote) && (it[0] !== 'toggle' || foldHere()));
   // The '/' word at the end of a paragraph: {from, to, query, kept} when the cursor stands at the end of "/word" that starts the line or follows a space
   // ("12/1" 같은 글자 사이 '/'는 아님). from = the '/' position, kept = the letters before it on the line.
   const slashWord = st => {
@@ -759,11 +929,13 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       case 'quote': go(pm.wrapIn(N.blockquote)); break;
       case 'code': go(pm.setBlockType(N.code_block)); break;
       case 'rule': insert.block(N.horizontal_rule.create()); break;
-      case 'vrule': insert.block(N.vertical_rule.create()); break;
+      // NOTE-칸세로선(요청 3681): 세로 구분선 = 좌우 칸 둘 + 가운데 선(편집기 insert.columns). 없는 곳은 옛 낱개 세로선.
+      case 'vrule': if (insert.columns) insert.columns(); else insert.block(N.vertical_rule.create()); break;
       case 'table': insert.table(); break;
       case 'photo': insert.photo?.(); break;
       case 'subnote': insert.subnote?.(); break;
       case 'toggle': {
+        if (!foldHere()) break;
         const $f = st().selection.$from, start = $f.before(), end = $f.after(), kept = $f.parent.content; // 줄 앞 글자는 접기 줄로 따라간다
         const tr = st().tr.replaceWith(start, end, N.toggle.create(null, para(kept)));
         view.dispatch(tr.setSelection(pm.TextSelection.create(tr.doc, start + 2 + kept.size)).scrollIntoView());
@@ -802,13 +974,14 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     }
     // D6: Alt+↑ / Alt+↓ = 커서가 있는 블록을 한 칸 위·아래로(블록 편집이 켜져 있을 때). 커서는 글자 안 같은 자리에 남는다.
     if (on && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && !v.composing && slashBox.hidden) {
-      const sel = v.state.selection, $h = sel.$head;
-      if ($h.depth < 1 || !sel.empty) return true;
-      const i = $h.index(0), off = $h.pos - $h.before(1), up = e.key === 'ArrowUp';
-      if (!moveBlock(i, up ? i - 1 : i + 2)) return true;
-      const at = up ? i - 1 : i + 1, doc = v.state.doc;
-      let start = 0; for (let k = 0; k < at; k++) start += doc.child(k).nodeSize;
-      const pos = Math.min(start + off, start + doc.child(at).nodeSize - 1);
+      const sel = v.state.selection, $h = sel.$head, b = sel.empty ? blockAtResolved($h) : null;
+      if (!b) return true;
+      // TGN1: 접기 안 줄은 그 접기 안에서 한 칸씩(머리 줄 위로는 안 감).
+      const i = b.index[b.index.length - 1], off = $h.pos - b.pos, up = e.key === 'ArrowUp';
+      if (!moveBlock(b.key, up ? i - 1 : i + 2)) return true;
+      const moved = blockOf([...b.index.slice(0, -1), up ? i - 1 : i + 1]);
+      if (!moved) return true;
+      const pos = Math.min(moved.pos + off, moved.pos + moved.node.nodeSize - 1);
       try { v.dispatch(v.state.tr.setSelection(pm.TextSelection.near(v.state.doc.resolve(pos))).scrollIntoView()); } catch { /* 블록 처음 자리 그대로 */ }
       return true;
     }
@@ -832,13 +1005,14 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     if (gone) return;
     paintSlash();
     if (dragging) return;
+    paintRail();
     const c = chosenTop();
     if (c) { place(c, true); return; }
     if (!on) { place(null); return; }
     // 손잡이 자리는 여기 한 곳에서 정한다: 글이 바뀌었거나 커서가 움직였으면(Enter·글 입력·↑↓·붙여넣기·지우기·'/'·Alt+↑↓) 커서 블록이 이기고,
     // 둘 다 그대로면(마우스만 움직임) 마지막으로 마우스가 가리킨 블록(pointermove가 place)을 그대로 둔다.
     const hover = !touchy() && shown && !shown.chosen && shown.dom.isConnected && shown.doc === view.state.doc && shown.sel.eq(view.state.selection);
-    if (hover) { const b = tops().find(x => x.index === shown.index); place(b || topOfSelection()); }
+    if (hover) { const b = tops().find(x => x.key === shown.key); place(b || topOfSelection()); }
     else place(topOfSelection());
   }
   function setOn(next) {
@@ -849,6 +1023,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   if (!phone()) box.insertBefore(grip, line);
   root.classList.toggle('ed-blocks-touch', phone());
   setOn(on);
+  paintRail();
   // 창 안 스크롤(블록 메뉴·'/' 목록의 긴 목록)은 창을 닫지 않는다. 창 밖(편집기·문서) 스크롤일 때만 닫는다.
   const inPop = e => { const t = e?.target; return t instanceof Node && (menu.contains(t) || slashBox.contains(t)); };
   const onScroll = e => { if (inPop(e)) return; closeMenu(); if ((on || shown?.chosen) && shown?.dom?.isConnected) place(shown, !!shown.chosen); if (!slashBox.hidden) paintSlash(); };
@@ -862,8 +1037,8 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     openPhotoMenu(fig, x, y) {
       const src = photoSourceAt(fig);
       if (!src) return false;
-      const index = view.state.doc.resolve(src.pos).index(0);
-      if (!view.state.doc.maybeChild(index)) return false;
+      const index = blockAtResolved(view.state.doc.resolve(src.pos), view.state.doc.nodeAt(src.pos))?.key;
+      if (index == null) return false;
       try { view.dispatch(view.state.tr.setSelection(pm.NodeSelection.create(view.state.doc, src.pos))); } catch { return false; }
       // 사진을 고르면 브라우저가 그 사진을 화면 안으로 스크롤할 때가 있고, 스크롤은 열린 메뉴를 닫는다(위 onScroll). 그 스크롤이 지난 뒤(다음 그림 그리기)에 메뉴를 연다.
       requestAnimationFrame(() => {
@@ -878,6 +1053,6 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       });
       return true;
     },
-    destroy() { gone = true; stopHold(); media?.removeEventListener?.('change', syncPhone); document.removeEventListener('pointerdown', outside, true); window.removeEventListener('scroll', onScroll, true); view.dom.removeEventListener('dragstart', onNativeStart, true); view.dom.removeEventListener('dragover', onNativeOver); view.dom.removeEventListener('dragleave', onNativeLeave); document.removeEventListener('dragend', onNativeDone, true); document.removeEventListener('drop', onNativeDrop, true); document.removeEventListener('keydown', onNativeKey, true); view.dom.removeEventListener('keydown', composeKey, true); menu.remove(); slashBox.remove(); grip.remove(); line.remove(); lift.remove(); },
+    destroy() { gone = true; stopHold(); media?.removeEventListener?.('change', syncPhone); document.removeEventListener('pointerdown', outside, true); window.removeEventListener('scroll', onScroll, true); view.dom.removeEventListener('dragstart', onNativeStart, true); view.dom.removeEventListener('dragover', onNativeOver); view.dom.removeEventListener('dragleave', onNativeLeave); document.removeEventListener('dragend', onNativeDone, true); document.removeEventListener('drop', onNativeDrop, true); document.removeEventListener('keydown', onNativeKey, true); view.dom.removeEventListener('keydown', composeKey, true); railSize?.disconnect(); rail.remove(); menu.remove(); slashBox.remove(); grip.remove(); line.remove(); lift.remove(); },
   };
 }

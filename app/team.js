@@ -21,7 +21,7 @@ import {newTaskDue} from './task-due.mjs'; // S50-36: 사업 보고 후속 할 �
 // PERF-첫로딩 P5-b(docs/design/first-load.md 10절): 사업 보고 화면·입력 창에만 쓰는 모듈은 team-report-kit.js 한 묶음으로 모아
 // 홈 등 다른 화면이 보이기 전 정적 사슬에서 뺐다. 사업 보고 화면 자료를 읽을 때(loadForView('meetings'))·연결 다시 읽기 때 reportKit()으로 한 번 부른다.
 // 아래 이름들은 묶음이 온 뒤 채워진다 — 그리기·창 열기는 모두 그 뒤에만 불린다(renderMeetings·reportLinkLabel은 오기 전이면 그리지 않음).
-let renderFilterChips,defaultReportAt,isPhotoFile,paintLocalPhotos,REPORT_VIEW_OPTIONS,reportViewOf,shiftMonth,photosByMeeting,calendarHtml,photoViewHtml,mountPhotoView,mountStrips,PC_QUERY,NONE_KEY,sortRecentFirst,MEETING_DOCS_LABEL,meetingColumns,columnsHtml,listHtml,pickMeeting,assignMeetingColors,meetingPaletteColor,nameHash,MEETING_HUES,roundLabel,hasRound,meetingShortName,formatMeetingWhen,pickReportKind,reportWords,isMeetingKind,createFieldRows,mountSplitResize,followPane,stickTop,targetList,targetsLabel,firstProjectId,saveReportTargets,readAllReportTargets,locationAvailable,noteLocationFromMeetings,attendeesAvailable,noteAttendeesFromMeetings,noteAreaFromMeetings,noteAreaNoneFromMeetings,LEGACY_NOTE,mountAreaFields,mountRecordDoc,recordDocOf,docPatch,untaggedInWeek,AREA_NONE,areaRoots,areaChipOptions,matchesAreaChip,areaIdOf,shownReportWeek,inReportWeek,undatedCount,reportWeekLabel,reportDayOf,weekOf,shiftDays,readNameSorts,peekNameSorts,orgSections,withFirstProject,namePlaceOf;
+let renderFilterChips,defaultReportAt,isPhotoFile,paintLocalPhotos,REPORT_VIEW_OPTIONS,reportViewOf,shiftMonth,photosByMeeting,calendarHtml,photoViewHtml,mountPhotoView,mountStrips,PC_QUERY,NONE_KEY,sortRecentFirst,MEETING_DOCS_LABEL,meetingColumns,columnsHtml,listHtml,pickMeeting,assignMeetingColors,meetingPaletteColor,nameHash,MEETING_HUES,roundLabel,hasRound,meetingShortName,formatMeetingWhen,pickReportKind,reportWords,isMeetingKind,createFieldRows,mountSplitResize,followPane,stickTop,targetList,targetsLabel,firstProjectId,saveReportTargets,readAllReportTargets,locationAvailable,noteLocationFromMeetings,attendeesAvailable,noteAttendeesFromMeetings,noteAreaFromMeetings,noteAreaNoneFromMeetings,LEGACY_NOTE,mountAreaFields,mountRecordDoc,mountRecordDocsLater,recordDocOf,docPatch,untaggedInWeek,AREA_NONE,areaRoots,areaChipOptions,matchesAreaChip,areaIdOf,shownReportWeek,inReportWeek,undatedCount,reportWeekLabel,reportDayOf,weekOf,shiftDays,readNameSorts,peekNameSorts,orgSections,withFirstProject,namePlaceOf;
 import {within, isLoadTimeout} from './load-deadline.js';
 import {SPLIT_QUERY} from './screen-width.mjs'; // FOLD-넓은화면 2차: 사업 보고 '목록 | 결과' 칸 나누기 폭은 공용 판정 한 곳(600px~)
 import {word} from './brand/brand.mjs';
@@ -36,15 +36,18 @@ function reportKit(){
   // BIZ-빈표잠깐보임다시: '이번 주 주간보고' 칸 부품도 화면 부품과 함께 받아 둔다 — 칸을 보일 때 같은 순간(동기)에 부품이 그려 빈 칸·표 모양이 한 프레임도 끼지 않게.
   // 칸 부품만 못 받으면 사업 보고 화면은 그대로 열고 칸만 보이지 않는다(알림 한 번).
   return reportKitFlight||=Promise.all([import('./team-report-kit.js'),import('./weekly-summary-table.js').then(m=>{weekBoxKit=m},err=>{weekBoxFailed=true;console.warn('week box load failed',err?.name||'Error')}),import('./weekly-area-groups.js').then(m=>{weekGroupsKit=m},err=>{console.warn('week groups load failed',err?.name||'Error')})]).then(([kit])=>{
-    ({renderFilterChips,defaultReportAt,isPhotoFile,paintLocalPhotos,REPORT_VIEW_OPTIONS,reportViewOf,shiftMonth,photosByMeeting,calendarHtml,photoViewHtml,mountPhotoView,mountStrips,PC_QUERY,NONE_KEY,sortRecentFirst,MEETING_DOCS_LABEL,meetingColumns,columnsHtml,listHtml,pickMeeting,assignMeetingColors,meetingPaletteColor,nameHash,MEETING_HUES,roundLabel,hasRound,meetingShortName,formatMeetingWhen,pickReportKind,reportWords,isMeetingKind,createFieldRows,mountSplitResize,followPane,stickTop,targetList,targetsLabel,firstProjectId,saveReportTargets,readAllReportTargets,locationAvailable,noteLocationFromMeetings,attendeesAvailable,noteAttendeesFromMeetings,noteAreaFromMeetings,noteAreaNoneFromMeetings,LEGACY_NOTE,mountAreaFields,mountRecordDoc,recordDocOf,docPatch,untaggedInWeek,AREA_NONE,areaRoots,areaChipOptions,matchesAreaChip,areaIdOf,shownReportWeek,inReportWeek,undatedCount,reportWeekLabel,reportDay:reportDayOf,weekOf,shiftDays,readNameSorts,peekNameSorts,orgSections,withFirstProject,namePlaceOf}=kit);
+    ({renderFilterChips,defaultReportAt,isPhotoFile,paintLocalPhotos,REPORT_VIEW_OPTIONS,reportViewOf,shiftMonth,photosByMeeting,calendarHtml,photoViewHtml,mountPhotoView,mountStrips,PC_QUERY,NONE_KEY,sortRecentFirst,MEETING_DOCS_LABEL,meetingColumns,columnsHtml,listHtml,pickMeeting,assignMeetingColors,meetingPaletteColor,nameHash,MEETING_HUES,roundLabel,hasRound,meetingShortName,formatMeetingWhen,pickReportKind,reportWords,isMeetingKind,createFieldRows,mountSplitResize,followPane,stickTop,targetList,targetsLabel,firstProjectId,saveReportTargets,readAllReportTargets,locationAvailable,noteLocationFromMeetings,attendeesAvailable,noteAttendeesFromMeetings,noteAreaFromMeetings,noteAreaNoneFromMeetings,LEGACY_NOTE,mountAreaFields,mountRecordDoc,mountRecordDocsLater,recordDocOf,docPatch,untaggedInWeek,AREA_NONE,areaRoots,areaChipOptions,matchesAreaChip,areaIdOf,shownReportWeek,inReportWeek,undatedCount,reportWeekLabel,reportDay:reportDayOf,weekOf,shiftDays,readNameSorts,peekNameSorts,orgSections,withFirstProject,namePlaceOf}=kit);
     meetingPc=window.matchMedia?.(SPLIT_QUERY);meetingWide=window.matchMedia?.('(min-width:1200px)');meetingFramePc=window.matchMedia?.(PC_QUERY);
     for(const q of [meetingPc,meetingWide,meetingFramePc])q?.addEventListener?.('change',()=>{if(workspace?.id)renderMeetings()});
     entryRoundRows=createFieldRows(['meetingRoundNo','meetingShortName']);
     // V90-BR1: 결과 원문·특이사항 = 노트와 같은 편집기(작은 서식 줄) + [⤢] 같은 쓰기 창. 서식 문서는 저장 때 글자와 함께 보낸다(saveMeeting).
-    mountRecordDoc($('#meetingTranscript'),{title:'결과 원문 크게 쓰기'});mountRecordDoc($('#meetingNotes'),{title:'특이사항 크게 쓰기'});
+    // V93-PF1(요청 3880): 입력 창의 두 편집기는 창을 열 때 쓰는 것이라 사업 관리 첫 그림을 기다리게 하지 않는다 — 화면이 보인 뒤 쉬는 틈에 붙이고
+    // (창을 먼저 열면 그때 붙임, openMeetingModal). 편집기 프로그램(ed-editor.js·prosemirror) 받기·실행이 첫 열기 앞에서 빠진다(폰 4배 느린 CPU에서 약 0.5초).
+    mountEntryDocs=mountRecordDocsLater('meetings',[['#meetingTranscript',{title:'결과 원문 크게 쓰기'}],['#meetingNotes',{title:'특이사항 크게 쓰기'}]]);
     reportKitLoaded=true;
   },error=>{reportKitFlight=null;throw error});
 }
+let mountEntryDocs=()=>{}; // 입력 창 편집기 붙이기(묶음이 온 뒤 정해짐). 창을 열 때 부른다.
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const KEY='sb_publishable_X-0lXJztIQUriUidBZ1PLQ_QemTRSpA';
 const GOOGLE_FN=SB+'/functions/v1/google-calendar';
@@ -143,15 +146,21 @@ async function loadForView(view){
      // RULE-한번에그리기: 머리 줄 고르기 상자([종류 ▾][사업영역 ▾][기간 ▾][보기 ▾])와 회의명 묶음은 사업영역 나무·회의명 정리·보고 연결을
      // 받아야 정해진다. 전에는 먼저 그린 뒤 사업영역 나무가 오면 [사업영역 ▾]가 끼어들어(3개 → 4개) 줄이 밀렸다. 이제 다 받은 뒤 한 번 그린다
      // (화면 불러오기 도구가 이 약속을 기다린 뒤 화면을 보인다). 못 읽은 것은 지금처럼 빼고 그린다.
+     // V93-PF1(요청 3880): 보고 연결(app_record_links)·조직 이름·회의명 묶음 읽기는 목록 읽기·화면 묶음 프로그램을 기다릴 까닭이 없다 — 전에는 둘이 다 온
+     // 뒤에야 보내 왕복 두 번(연결 확인 → 연결 줄)이 늘 뒤에 섰다. 처음부터 함께 보낸다(옛 서버에 연결 칸이 없을 때만 목록으로 정함 — report-links.js).
+     // 읽는 함수는 묶음이 다시 내보내는 것과 같은 모듈(report-links.js·meeting-name-sorts.js)을 바로 부른다.
+     const meetingsRead=readMeetings(api,wid);
+     const kitRead=reportKit();
+     const linksRead=readReportLinks(meetingsRead).catch(e=>{console.warn('report links read failed',e);return null});
+     nameSortsAsked=true;const sortsRead=import('./meeting-name-sorts.js').then(m=>m.readSorts()).catch(()=>null);
      [spaces,meetings,documents]=await Promise.all([
        api('/rest/v1/app_spaces?workspace_id=eq.'+wid+'&select=*&order=sort_order.asc,created_at.asc'),
-       readMeetings(api,wid),
+       meetingsRead,
        readDocuments(api,wid),
-       reportKit(),
+       kitRead,
        fetchAreaTree()
      ]);
-     if(readNameSorts)nameSortsAsked=true;
-     await Promise.all([loadReportLinks(),readNameSorts?Promise.resolve().then(readNameSorts).catch(()=>null):null]);
+     await Promise.all([loadReportLinks(linksRead),sortsRead]);
      publishProjects();fillSelects();restoreReportPlace();renderMeetings();
    }
    teamViewLoaded.add(view);
@@ -584,14 +593,14 @@ function paintMeetingUploads(){
 watchUploads(()=>{if(meetingSavePending)paintMeetingUploads()});
 // BIZ-저장먼저닫기: 창이 닫힌 뒤 고른 사진·자료를 공용 뒤 줄 한 묶음으로 넘긴다. 자료실 올리기를 불러오지 못하면 하단바 위 한 줄에 알리고 [다시 올리기]로 같은 파일을 다시 넘긴다(파일은 이 탭 메모리에만).
 // BIZ-보고할일정 PR D(요청 ⑤): picks = 쓰기 창에 미리 골라 둔 그 시각 사진(폰·원드라이브 칸). 창이 닫힌 뒤 여기서 파일로 만들어(prepareTimePhotos) 고른 사진·자료와 한 묶음으로 넘긴다(새 올리기 줄 없음).
-async function sendReportFiles(target,files,ready=null,picks=[]){if(picks?.length){const made=await prepareTimePhotos(target,picks);if(!made)return;files=[...files,...made]}if(!files.length)return;try{await (ready||ensureLibraryUpload());if(typeof window.KPTULibrary?.sendForMeeting!=='function')throw new Error('업무 자료 업로드를 불러오지 못했어요.');window.KPTULibrary.sendForMeeting(target,files)}catch(e){console.warn('report files hand-off failed',e);const photos=files.filter(file=>isPhotoFile?.(file)).length;announceDock({text:sendFailLine({badPhotos:photos,badFiles:files.length-photos}),note:'업무 자료 업로드를 불러오지 못했어요. 잠시 후 다시 올려 주세요.',error:true,ms:0,actions:[{label:'다시 업로드',aria:'못 올린 파일 다시 업로드',run:()=>sendReportFiles(target,files)}]})}}
+async function sendReportFiles(target,files,ready=null,picks=[]){if(picks?.length){const made=await prepareTimePhotos(target,picks);if(!made)return;files=[...files,...made]}if(!files.length)return;try{await (ready||ensureLibraryUpload());if(typeof window.KPTULibrary?.sendForMeeting!=='function')throw new Error('업무 자료 업로드를 불러오지 못했어요.');window.KPTULibrary.sendForMeeting(target,files)}catch(e){console.warn('report files hand-off failed',e);const photos=files.filter(file=>isPhotoFile?.(file)).length;announceDock({text:sendFailLine({badPhotos:photos,badFiles:files.length-photos}),note:'업무 자료 업로드를 불러오지 못했어요. 잠시 후 다시 올려 주세요.',error:true,ms:0,actions:[{label:'다시 올리기',aria:'못 올린 파일 다시 올리기',run:()=>sendReportFiles(target,files)}]})}}
 // 미리 골라 둔 사진을 파일로 만든다(한 장씩 원본 받기 — time-photos.js timePhotoFiles). 그동안은 하단바 위 한 줄 '사진 n장 준비 중'.
 // 읽지 못한 사진은 그 한 줄에 [다시 올리기](그 사진만 다시 읽어 같은 길로). 만드는 사이 계정이 바뀌면 보내지 않는다(null).
 async function prepareTimePhotos(target,picks){const who=user?.id||'';timePhotosPreparing++;const live=announceDock({text:`사진 ${picks.length}장 준비 중`,ms:0});let made={files:[],failed:picks};
   try{const m=await import('./time-photos.js');made=await m.timePhotoFiles(picks)}catch(e){console.warn('time photos prepare failed',e?.message||e)}
   finally{timePhotosPreparing--;live.close()}
   if(!who||user?.id!==who)return null;
-  if(made.failed.length)announceDock({text:sendFailLine({badPhotos:made.failed.length}),note:'사진을 읽지 못했어요. 폰·원드라이브 연결을 확인한 뒤 다시 올려 주세요.',error:true,ms:0,actions:[{label:'다시 업로드',aria:'못 올린 사진 다시 업로드',run:()=>sendReportFiles(target,[],null,made.failed)}]});
+  if(made.failed.length)announceDock({text:sendFailLine({badPhotos:made.failed.length}),note:'사진을 읽지 못했어요. 폰·원드라이브 연결을 확인한 뒤 다시 올려 주세요.',error:true,ms:0,actions:[{label:'다시 올리기',aria:'못 올린 사진 다시 올리기',run:()=>sendReportFiles(target,[],null,made.failed)}]});
   return made.files}
 // S46-20 사진 정리 ⑥(명진 11/01 01:04): 사진 줄 안 '그 시각 사진 [골라 붙이기]'(time-photos.js). 고른 사진만 위 사진 파일과 같은 길(저장할 때 차례로 올림, Drive 첨부).
 // BIZ-보고할일정 PR D: 일정에서 연 창(일정 id + 시각)이면 창을 열 때 그 시각 사진을 미리 골라 둔다(preset). [저장]하면 chosen()을 받아 창을 닫은 뒤 위 길로 올린다.
@@ -666,12 +675,18 @@ const tkey=t=>t.kind+':'+t.id;
 function targetNameOf(t){return (t.kind==='project'?projectName(t.id):orgNames.get(t.id))||entryNames.get(tkey(t))||(t.kind==='project'?word('사업영역'):missingOrganizationLabel(orgNames.size>0))}
 function reportTargetsOf(m){return reportTargetMap.get(m?.id)||(m?.project_id?[{kind:'project',id:m.project_id}]:[])}
 function reportLinkLabel(m){if(!reportKitLoaded)return '';return targetsLabel(reportTargetsOf(m),targetNameOf)}
-async function loadReportLinks(){
+// 보고 연결 지도와 조직 이름을 함께 읽는다(못 읽으면 던짐). meetingsOf: 사업 보고 목록(또는 그 약속) — 서버에 연결 칸이 없을 때만 쓴다.
+async function readReportLinks(meetingsOf){
+  const [map,orgs]=await Promise.all([import('./report-links.js').then(m=>m.readAllReportTargets(meetingsOf)),api('/rest/v1/app_suborganizations?workspace_id=eq.'+workspace.id+'&select=id,name&limit=1000')]);
+  return {map,orgs};
+}
+// early: 화면 첫 읽기가 목록과 함께 미리 보낸 읽기(readReportLinks의 약속, 못 읽었으면 null). 없으면 지금 목록으로 새로 읽는다(다시 읽기·저장 뒤).
+async function loadReportLinks(early){
   try{await reportKit()}catch(e){console.warn('report kit load failed',e?.name||'Error');return}
   noteLocationFromMeetings(meetings);noteAttendeesFromMeetings(meetings);noteAreaFromMeetings(meetings);noteAreaNoneFromMeetings(meetings); // 장소 칸이 서버에 있는지: 이미 읽은 사업 보고 줄(목록 열에 그 칸이 들어 있어, 서버에 없으면 select=*로 다시 읽는다)로 정한다. 입력 창을 열 때 새 요청을 보내지 않는다.
   try{
-    const [map,orgs]=await Promise.all([readAllReportTargets(meetings),api('/rest/v1/app_suborganizations?workspace_id=eq.'+workspace.id+'&select=id,name&limit=1000')]);
-    reportTargetMap=map;orgNames=new Map((orgs||[]).map(o=>[o.id,o.name]));
+    const got=early?await early:await readReportLinks(meetings);
+    if(got){reportTargetMap=got.map;orgNames=new Map((got.orgs||[]).map(o=>[o.id,o.name]))}
   }catch(e){console.warn('report links read failed',e)}
   await rememberAreas();
 }
@@ -704,13 +719,13 @@ async function choosePlaces(trigger){
   }catch(e){setStatus($('#meetingStatus'),e.message||'연결할 곳을 불러오지 못했어요.','error')}
 }
 // REC-한회의로잇기 PR-0 '초안 지키기'(설계 docs/design/rec-join.md 2-3절): 사업 보고 입력 창(#meetingModal)의 쓰던 글을 묻지 않고 비우지 않는다.
-// - 묻는 곳은 창의 주인인 이 파일 한 곳이다. 녹음 네 길·다른 화면이 여는 길이 모두 KPTUReportEntry.open을 지나므로 길마다 따로 막지 않는다.
-// - '쓰던 글' = 창을 연 직후의 글 칸(meetingEntryBase)과 지금이 다름(사람이 쓴 글, 녹음 정리 결과가 채운 글, 후속 할 일 줄, 고른 파일).
+// - 묻는 곳은 창의 주인인 이 파일 한 곳이다. 다른 화면이 여는 길(정리함·일정·조직 등)이 모두 KPTUReportEntry.open을 지나므로 길마다 따로 막지 않는다.
+// - '쓰던 글' = 창을 연 직후의 글 칸(meetingEntryBase)과 지금이 다름(사람이 쓴 글, 다른 화면이 채운 글, 후속 할 일 줄, 고른 파일).
 //   회의명·차수·짧은 이름·장소·일시처럼 고르거나 한 줄로 넣는 값만 바꾼 창은 묻지 않는다(다시 고르면 되는 값, 지금처럼 바로 닫힘).
 // - 닫기(×·Esc·폰 뒤로가기·바깥 누르기)는 쓰던 글이 있으면 [계속 쓰기][닫기]로 묻는다(일기·바구니와 같은 작은 확인창).
-// - 열려 있는 창에 새로 열기(녹음 정리 결과 등)는 쓰던 글이 있으면 [쓰던 창 두기][새로 열기]로 묻는다. 두면 KPTUReportEntry.open은 false.
+// - 열려 있는 창에 새로 열기(다른 화면의 [결과 남기기] 등)는 쓰던 글이 있으면 [쓰던 창 두기][새로 열기]로 묻는다. 두면 KPTUReportEntry.open은 false.
 // - 연 쪽에 알림: onSaved(저장한 보고 행) · onClosed({reason}) — 'closed' 저장하지 않고 닫음, 'replaced' 쓰던 글을 버리고 새로 열기를 고름.
-//   녹음 정리 결과의 '열었음'(서버 job_opened)은 연 쪽(meeting-recorder.js)이 이 두 알림으로 보낸다(창을 열기만 했을 때는 보내지 않음).
+//   (V93-RM1 2026-12-09: 이 알림을 쓰던 녹음기 meeting-recorder.js는 녹음 기능 전체 삭제로 지웠다.)
 const ENTRY_TEXT_IDS=['meetingTranscript','meetingNotes','meetingAttendees','meetingActionTitle'];
 let meetingEntryBase='',meetingEntryOnClosed=null,meetingEntryCloseNote='',entryAsking=false;
 function entrySnapshot(){return JSON.stringify([ENTRY_TEXT_IDS.map(id=>$('#'+id)?.value??''),$$('#meetingActionList .meeting-action-row').map(r=>[r.dataset.title||'',r.dataset.due||'']),meetingUploadEntries.filter(entry=>entry.kind!=='success').length,meetingLibraryPicks.length])}
@@ -801,7 +816,7 @@ function paintEntryKind(){const host=$('#meetingKindPick');if(!host)return;rende
 // MTG-더하기늘고르기(11/14 명진 '거르기 상관 없이 늘 고르기 창'): 사업 보고 [+]는 거르기와 상관없이 늘 '어느 칸에 남길까요?' 창. 거르기가 한 종류면 그 줄만 표시(순서 그대로).
 function openOnelineEntry(trigger){const area=areaChip!=='all'&&areaChip!==AREA_NONE?areaChip:'';import('./report-oneline.js').then(m=>m.openOneline(trigger,{areaId:area,onSaved:row=>{showSaved(row);renderMeetings({resetList:true})}}),err=>toast(err?.message||'한 줄 업데이트 창을 열지 못했어요.'))}
 function newReport(trigger,date=''){const chip=reportChip;pickReportKind(trigger,{title:'어느 칸에 남길까요?',current:isReportKind(chip)?chip:'',onPick:kind=>openMeetingModal({name:kind===chip?newMeetingName():'',kind,trigger,date}),onOneline:()=>openOnelineEntry(trigger)})}
-function openMeetingModal({name='',kind=DEFAULT_KIND,trigger=document.activeElement,targets=[],at='',date='',location='',text='',onSaved=null,onClosed=null,closeNote='',event=null}={}){meetingEntryOnSaved=onSaved;meetingEntryOnClosed=typeof onClosed==='function'?onClosed:null;meetingEntryCloseNote=String(closeNote||'');meetingEntryEvent=event?.id?{id:String(event.id),calendarId:String(event.calendarId||'primary')}:null;meetingEntryPreset=!!meetingEntryEvent&&!!String(at||'').trim();meetingEntryKind=isReportKind(kind)?kind:DEFAULT_KIND;entryRoundRows.paint(true);['meetingTitle','meetingAt','meetingNotes','meetingRoundNo','meetingShortName','meetingTranscript'].forEach(id=>{if($('#'+id))$('#'+id).value=''});meetingRoundEdited=false;meetingUploadEntries=[];meetingLibraryPicks=[];renderMeetingSelectedFiles();if($('#meetingFiles'))$('#meetingFiles').value='';$('#meetingProject').innerHTML=projectOptions(true);meetingEntryTargets=targetList(targets);entryNames=new Map();$('#meetingAt').value=defaultReportAt({at,date});if($('#meetingLocation'))$('#meetingLocation').value=location||'';if($('#meetingAttendees'))$('#meetingAttendees').value='';if(text)$('#meetingTranscript').value=text;paintEntryPlaces();areaFields()?.start({areaId:firstProjectId(meetingEntryTargets)||''});void locationAvailable().then(ok=>{const row=$('#meetingLocationRow');if(row)row.hidden=!ok},()=>{});entryAttendeesOk=false;paintAttendeesRow();void attendeesAvailable().then(ok=>{entryAttendeesOk=!!ok;paintAttendeesRow()},()=>{});installMeetingNamePicker($('#meetingTitle'),'meeting');setupMeetingNamePicker($('#meetingNameSelect'),$('#meetingTitle'),$('#meetingNameMatch'),$('#meetingNameUseMatch'),{current:name,names:meetingNameChoices(DEFAULT_KIND),onChoose:suggestMeetingRound,onCustom:()=>{const round=$('#meetingRoundNo');if(round&&!meetingRoundEdited)round.value=''},area:{get:()=>firstProjectId(meetingEntryTargets)||'',set:id=>{meetingEntryTargets=withFirstProject(meetingEntryTargets,id);paintEntryPlaces();areaFields()?.suggest(firstProjectId(meetingEntryTargets))}}});paintEntryKind();resetMeetingTimePhotos();resetMeetingEventPhotos();openModal('meetingModal',{trigger,initialFocus:isMeetingKind(meetingEntryKind)&&meetingNameChoices(DEFAULT_KIND).length?'#meetingNameSelect':'#meetingTitle',onRequestClose:()=>void requestMeetingClose()});meetingEntryBase=entrySnapshot()}
+function openMeetingModal({name='',kind=DEFAULT_KIND,trigger=document.activeElement,targets=[],at='',date='',location='',text='',onSaved=null,onClosed=null,closeNote='',event=null}={}){mountEntryDocs();meetingEntryOnSaved=onSaved;meetingEntryOnClosed=typeof onClosed==='function'?onClosed:null;meetingEntryCloseNote=String(closeNote||'');meetingEntryEvent=event?.id?{id:String(event.id),calendarId:String(event.calendarId||'primary')}:null;meetingEntryPreset=!!meetingEntryEvent&&!!String(at||'').trim();meetingEntryKind=isReportKind(kind)?kind:DEFAULT_KIND;entryRoundRows.paint(true);['meetingTitle','meetingAt','meetingNotes','meetingRoundNo','meetingShortName','meetingTranscript'].forEach(id=>{if($('#'+id))$('#'+id).value=''});meetingRoundEdited=false;meetingUploadEntries=[];meetingLibraryPicks=[];renderMeetingSelectedFiles();if($('#meetingFiles'))$('#meetingFiles').value='';$('#meetingProject').innerHTML=projectOptions(true);meetingEntryTargets=targetList(targets);entryNames=new Map();$('#meetingAt').value=defaultReportAt({at,date});if($('#meetingLocation'))$('#meetingLocation').value=location||'';if($('#meetingAttendees'))$('#meetingAttendees').value='';if(text)$('#meetingTranscript').value=text;paintEntryPlaces();areaFields()?.start({areaId:firstProjectId(meetingEntryTargets)||''});void locationAvailable().then(ok=>{const row=$('#meetingLocationRow');if(row)row.hidden=!ok},()=>{});entryAttendeesOk=false;paintAttendeesRow();void attendeesAvailable().then(ok=>{entryAttendeesOk=!!ok;paintAttendeesRow()},()=>{});installMeetingNamePicker($('#meetingTitle'),'meeting');setupMeetingNamePicker($('#meetingNameSelect'),$('#meetingTitle'),$('#meetingNameMatch'),$('#meetingNameUseMatch'),{current:name,names:meetingNameChoices(DEFAULT_KIND),onChoose:suggestMeetingRound,onCustom:()=>{const round=$('#meetingRoundNo');if(round&&!meetingRoundEdited)round.value=''},area:{get:()=>firstProjectId(meetingEntryTargets)||'',set:id=>{meetingEntryTargets=withFirstProject(meetingEntryTargets,id);paintEntryPlaces();areaFields()?.suggest(firstProjectId(meetingEntryTargets))}}});paintEntryKind();resetMeetingTimePhotos();resetMeetingEventPhotos();openModal('meetingModal',{trigger,initialFocus:isMeetingKind(meetingEntryKind)&&meetingNameChoices(DEFAULT_KIND).length?'#meetingNameSelect':'#meetingTitle',onRequestClose:()=>void requestMeetingClose()});meetingEntryBase=entrySnapshot()}
 function bind(){
  $('#bootRetryBtn').onclick=()=>{try{window.KPTUAppShell?.postMessage?.('reopen:mark:retry')}catch{}location.reload()};$('#bootLogoutBtn').onclick=logout;$('#accessDeniedLogoutBtn').onclick=logout;
  document.addEventListener('click',async e=>{const b=e.target.closest('button,a');if(!b)return;if(b.dataset.close){if(b.dataset.close==='meetingModal')void requestMeetingClose();else closeModal(b.dataset.close);return}});
@@ -819,28 +834,21 @@ window.__KPTU_TEAM_READY__=init().then(result=>{const state=result==='error'?'er
 
 // MEET-결과3단: 오른쪽 후속 할 일은 할 일·회의가 바뀌거나 회의 결과 창을 닫으면 다시 읽는다(창 안에서 고친 할 일 반영).
 window.addEventListener('kptu:documents-changed',()=>{if(workspace?.id&&teamViewLoaded.has('meetings'))reload(['documents'],renderMeetings).catch(err=>console.error('meeting document count refresh failed',err))});
-/* BIZ-머리한줄(S71-23, 사용자 11/26 "녹음은 + 에 넣고 / 쓰는 법 여기 있을 필요 없고 사업영역 관리도 + 안에 있어도 됨 다른 거랑 좀 구분되기만 하면"):
-   첫 줄 [+] 메뉴 = [새 사업 보고][녹음] / 구분선 / [사업영역 관리](옅은 글자). 예전 첫 줄 [녹음]·⋯(사업영역 관리·쓰는 법)는 없앴다.
+/* BIZ-머리한줄(S71-23, 사용자 11/26): 첫 줄 [+] 메뉴 = [새 사업 보고] / 구분선 / [사업영역 관리](옅은 글자).
+   V93-RM1(2026-12-09 사용자 결정 '녹음 기능 전체 삭제, 녹음은 앱 밖에서만'): 메뉴의 [녹음] 줄은 녹음기와 함께 없앴다.
    공용 메뉴 부품(anchored-menu.js: [+] 바로 아래, 바깥 누르기·Esc·뒤로가기로 닫힘)과 공용 글자 줄 모양(.topline-add-menu).
-   [새 사업 보고]는 예전 [+]와 같다(칸 고르기 → 쓰기 창). [녹음]은 녹음기가 쓸 수 있을 때만 보이고, 모양·시작은 녹음기 모듈이 정한다
-   (노트북 meeting-recorder.js·폰 앱 phone-recorder.js의 recordItem·start — 이 메뉴는 읽기만). [사업영역 관리]는 메뉴가 닫힌 뒤 사업 보고 위의 창(area-window.js). */
-function recorderItem(){
-  const phone=window.KPTUPhoneRecorder,laptop=window.KPTUMeetingRecorder;
-  for(const r of [phone,laptop]){const it=r?.recordItem?.();if(it?.shown)return {...it,start:()=>r.startRecord?.()}}
-  return null;
-}
+   [새 사업 보고]는 예전 [+]와 같다(칸 고르기 → 쓰기 창). [사업영역 관리]는 메뉴가 닫힌 뒤 사업 보고 위의 창(area-window.js). */
 function bindReportAdd(){
   const add=$('#newMeetingBtn');if(!add||add.dataset.reportAddBound)return;add.dataset.reportAddBound='1';
   // HELP-처음쓰는사람안내 ②: 빈 화면 안내의 [+ 사업영역]은 [+] › 사업영역 관리와 같은 창을 연다.
   $('#meetingsView')?.addEventListener('click',e=>{const b=e.target.closest?.('[data-fu-action="meetings"]');if(b)window.KPTUAreaWindow?.open?.({trigger:b})});
-  let menu=null,rec=null;
+  let menu=null;
   add.addEventListener('click',async()=>{
     if(!menu){const {createAnchoredMenu}=await import('./anchored-menu.js');
       menu=createAnchoredMenu({id:'bizAddMenu',className:'topline-add-menu biz-add-menu',label:word('사업 관리 추가'),historyKey:'kptuBizAdd',key:()=>'report',
-        render:()=>{rec=recorderItem();return word('<button type="button" class="row-act" data-report-new>새 사업 보고</button>')+(rec?`<button type="button" class="row-act" data-report-rec${rec.disabled?' disabled':''} aria-pressed="${rec.pressed?'true':'false'}">${esc(rec.label||'녹음')}</button>`:'')+word('<hr class="biz-add-sep" role="separator"><button type="button" class="row-act biz-add-quiet" data-report-areas>사업영역 관리</button>')},
+        render:()=>word('<button type="button" class="row-act" data-report-new>새 사업 보고</button>')+word('<hr class="biz-add-sep" role="separator"><button type="button" class="row-act biz-add-quiet" data-report-areas>사업영역 관리</button>'),
         onAction:(b,{trigger})=>{
           if(b.matches('[data-report-new]'))return void newReport(trigger);
-          if(b.matches('[data-report-rec]'))return void rec?.start?.();
           if(b.matches('[data-report-areas]'))return void window.KPTUAreaWindow?.open?.({trigger});
         }});}
     menu.open(add);

@@ -23,6 +23,9 @@
   .biz-skel-table :is(thead,tbody) :is(th,td):is(:nth-child(1),:nth-child(2),:nth-child(4)){width:10%;padding:4px 2px;line-height:1.2;writing-mode:vertical-rl;text-align:center;vertical-align:middle}
   :is(.biz-sum-table:not(:has(td[data-bp-box="owner"] .cell-edit,.biz-into-pick)),.biz-skel-table) thead th:nth-child(3){width:70%}
   .biz-sum-table :is(.row-more,select,button,input,textarea){writing-mode:horizontal-tb}
+  /* WEEKLY-세로숫자(요청 3661 ②): 세로 글씨 칸의 숫자가 옆으로 눕지 않게 — 1~2자리는 가로로 한 칸에, 그보다 긴 숫자는 한 자씩 세움(weekly-summary-table.js cv). */
+  .biz-sum-table .biz-tcy{text-combine-upright:all}
+  .biz-sum-table .biz-up{text-orientation:upright}
   /* 담당 칸을 고치는 중: 글상자가 쓸 만한 폭이 되도록 4열을 넓힌다(진행 상황 열이 그만큼 줄어듦). */
   .biz-sum-table:has(td[data-bp-box="owner"] .cell-edit) thead th:nth-child(4){width:32%}
   .biz-sum-table:has(td[data-bp-box="owner"] .cell-edit) thead th:nth-child(3){width:34%}
@@ -60,8 +63,14 @@
 .biz-rec-list .biz-cell-line{color:inherit}
 .biz-rec-line{margin:0;padding:1px 0;overflow-wrap:anywhere}
 .biz-now-foot{margin-top:2px}
-/* 홈 안의 1) 표만(createBizSummaryBox): 종이 테두리·여백 없이 표만, 좁으면 가로로 밀림. */
-.biz-week-compact{min-width:0;overflow-x:auto}
+/* V93-BR6: 칸 글로 들어온 뒤에도 칸 아래 '이번 주 기록 n'(원본 보기)이 남는 칸이 많아졌다. 마우스(PC)에서는 이 단추의 넓힌 누르는 자리(손가락 크기)가
+   아래 줄 칸 위 모서리를 덮어, 그 칸을 눌러 고치려다 위 줄 접힘이 열렸다 — 마우스에서는 누르는 자리를 단추 크기로(터치는 손가락 크기 그대로). */
+@media (pointer:fine){.biz-now-foot .biz-rec-n::after{top:0;height:100%}}
+/* 홈 안의 1) 표만(createBizSummaryBox): 종이 테두리·여백 없이 표만, 좁으면 폭에 맞춰 줄바꿈(가로 밀림 없음). */
+/* SC1-요약표안쪽스크롤없음(요청 #3927): 이 상자는 스크롤 칸이 아니다 — 표 전체가 펼쳐지고 화면 스크롤 하나로 본다(meeting-ui.css BIZ-주간표스크롤 11/09와 같은 원칙).
+   전에는 overflow-x:auto 때문에 세로도 스크롤 칸(overflow-y가 auto로 계산됨)이 되어, 표 아래 '뺀 칸 [다시 넣기]' 같은 글자 버튼의 넓힌 누르는 자리(::after)만큼
+   생긴 조금의 세로 넘침에 표 옆 세로 막대가 생기고 머리 줄이 잘려 보였다. 표는 폭 100%·table-layout:fixed라 가로로 넘치지 않는다(폰 412도 시험으로 확인). */
+.biz-week-compact{min-width:0}
 .biz-week-compact .biz-paper{max-width:none;margin:0;padding:0;border:0;background:transparent}
 .biz-week-compact .biz-week-status{margin:2px 0 0;font-size:12px;color:var(--kptu-muted)}
 .biz-week-compact .biz-week-status:empty{display:none}

@@ -20,6 +20,11 @@ const MAX_BODY_BYTES = 64 * 1024;
 // MCP-Claude쓰기 ③(설계 11.3): 파일 직접 올리기 도구 하나만 몸통 12 MB까지(8 MB 파일의 base64 ≈ 10.7 MB + 봉투). 다른 도구는 64 KB 그대로.
 export const ATTACH_LIMITS = Object.freeze({ fileBytes: 8 * 1024 * 1024, bodyBytes: 12 * 1024 * 1024 });
 const BASE64_MAX = Math.ceil(ATTACH_LIMITS.fileBytes / 3) * 4;
+// MCL1(사용자 결정 2026-12-10): 노트 본문은 앱 노트 상한(DB 검사 kind 'note' raw_text ≤ 100000)과 같은 10만 자.
+// 몸통은 노트 두 도구만 768 KB까지: 줄바꿈·탭 말고 제어 문자는 거절하므로 본문 한 글자는 JSON에서 많아야 6자(\uXXXX)
+// → 100,000 × 6 = 600,000 + 제목(200×6)·폴더·봉투 < 786,432. 한글을 그대로 보내면 약 300 KB. 다른 도구는 64 KB 그대로.
+export const NOTE_LIMITS = Object.freeze({ bodyChars: 100000, bodyBytes: 768 * 1024 });
+const NOTE_TOOLS = Object.freeze(['web2_note_create', 'web2_note_edit']);
 const MAX_RESPONSE_CHARS = 60 * 1024;
 
 const READ_ONLY = Object.freeze({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
@@ -167,6 +172,8 @@ const WRITE = Object.freeze({ readOnlyHint: false, destructiveHint: false, idemp
 const OVERWRITE = Object.freeze({ readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false });
 const version = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}(:?\\d{2})?)$', description: '읽은 판(web2_record_get이 준 version 그대로)' };
 const W = (text) => `${text} ${WRITE_RULE}`;
+// IMG1: 본문 그림 쓰는 법(노트 두 도구 설명에 한 줄). 앱은 그 노트 첨부에 있는 그림만 그 자리에 그린다(다른 주소·없는 ID는 그리지 않음).
+const BODY_PHOTO = '본문 그림은 이 노트 첨부의 drive_file_id(web2_record_get의 attachments)로 `![설명](drive:<ID>)` 한 줄(그 줄에 다른 글 없이).';
 
 // 쓰기 묶음(설계 4절). 모두 같은 DB 함수 app_mcp_write(p_tool, p_args) 하나로 간다. multiline = 줄바꿈을 받는 칸.
 export const WRITE_TOOLS = Object.freeze([
@@ -179,14 +186,14 @@ export const WRITE_TOOLS = Object.freeze([
   },
   {
     name: 'web2_note_create', annotations: WRITE, multiline: ['body'],
-    description: W('새 노트를 만든다(마크다운). 폴더는 있는 폴더 이름만. 태그는 본문에 #태그로.'),
-    inputSchema: { type: 'object', additionalProperties: false, required: ['title'], properties: { title: str(200, '제목(한 줄)'), body: str(20000, '본문'), folder: str(50, '폴더 이름') } },
+    description: W(`새 노트를 만든다(마크다운). 폴더는 있는 폴더 이름만. 태그는 본문에 #태그로. ${BODY_PHOTO}`),
+    inputSchema: { type: 'object', additionalProperties: false, required: ['title'], properties: { title: str(200, '제목(한 줄)'), body: str(NOTE_LIMITS.bodyChars, '본문(10만 자까지)'), folder: str(50, '폴더 이름') } },
   },
   {
     name: 'web2_note_edit', annotations: OVERWRITE, multiline: ['body'],
-    description: W('노트의 제목·본문·폴더를 고친다. body는 본문 전체를 바꾼다(편집기 서식은 글로 바뀜, WORK ON+에서 되돌릴 수 있음). 먼저 web2_record_get.'),
+    description: W(`노트의 제목·본문·폴더를 고친다. body는 본문 전체를 바꾼다(편집기 서식은 글로 바뀜, WORK ON+에서 되돌릴 수 있음). 먼저 web2_record_get. ${BODY_PHOTO}`),
     inputSchema: { type: 'object', additionalProperties: false, required: ['note_id', 'base_version'], properties: {
-      note_id: uuid('노트 ID'), base_version: version, title: str(200, '새 제목'), body: str(20000, '새 본문 전체'), folder: str(50, '옮길 폴더 이름') } },
+      note_id: uuid('노트 ID'), base_version: version, title: str(200, '새 제목'), body: str(NOTE_LIMITS.bodyChars, '새 본문 전체(10만 자까지)'), folder: str(50, '옮길 폴더 이름') } },
   },
   {
     name: 'web2_update_create', annotations: WRITE, multiline: ['body'],
@@ -408,6 +415,14 @@ function decodeClaims(token) {
   }
 }
 
+// 몸통 상한(도구별): 파일 직접 올리기 12 MB, 노트 두 도구 768 KB, 나머지(목록·다른 도구) 64 KB.
+function bodyLimit(message) {
+  const name = message.method === 'tools/call' && message.params ? message.params.name : null;
+  if (name === 'web2_attach_file') return ATTACH_LIMITS.bodyBytes;
+  if (NOTE_TOOLS.includes(name)) return NOTE_LIMITS.bodyBytes;
+  return MAX_BODY_BYTES;
+}
+
 async function readCapped(req, max) {
   const length = Number(req.headers.get('Content-Length') || 0);
   if (length > max) return null;
@@ -517,15 +532,13 @@ export function createHandler({ env, fetchImpl = fetch, now = () => new Date() }
     if (!token) return challenge();
     if (!(await verifyToken(token).catch(() => false))) return challenge();
 
-    // 몸통은 열쇠 확인 뒤에만, 상한까지만 읽는다. 64 KB를 넘는 몸통은 파일 직접 올리기 도구 호출일 때만 받는다(설계 11.3).
+    // 몸통은 열쇠 확인 뒤에만, 상한까지만 읽는다. 64 KB를 넘는 몸통은 파일 직접 올리기(설계 11.3)·노트 두 도구(MCL1) 호출일 때만 받는다.
     const text = await readCapped(req, ATTACH_LIMITS.bodyBytes);
     if (text === null) return json(413, { error: 'too_large' });
     let message;
     try { message = JSON.parse(text); } catch { return rpcError(null, -32700, 'parse error'); }
     if (!message || message.jsonrpc !== '2.0' || typeof message.method !== 'string') return rpcError(null, -32600, 'invalid request');
-    if (text.length > MAX_BODY_BYTES && !(message.method === 'tools/call' && message.params && message.params.name === 'web2_attach_file')) {
-      return json(413, { error: 'too_large' });
-    }
+    if (text.length > bodyLimit(message)) return json(413, { error: 'too_large' });
     const { id, method, params } = message;
     if (id === undefined) return new Response(null, { status: 202 }); // 알림(notifications/*)은 답하지 않는다.
 

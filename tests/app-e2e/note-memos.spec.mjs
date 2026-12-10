@@ -6,7 +6,7 @@ import {screenFind} from './helpers/screen-find.mjs';
 
 // S69-94 NOTE-메모통일(명진 11/25 03:14~03:17 "생각 질문 인용 구분은 불필요 / 걍 다 메모로 통일 / 남기는 형식은 댓글인데 부르는 명칭은 메모 남기기 /
 // 메모를 모아두는 화면에서는 메모도 보이지만 그 메모를 남긴 원문 기록으로 연결도 되어야"):
-// - 노트·저장한 글(읽을 거리 글은 now-detail.spec·news-clipping-star.spec)이 같은 메모 칸(memo-thread.js): 시간순 줄 · [수정] · ✕ · [메모 남기기]. 생각·질문·인용 칩 없음.
+// - 노트·저장한 글(읽을 거리 글은 now-detail.spec·news-clipping-star.spec)이 같은 메모 칸(memo-thread.js): 시간순 줄 · 줄 메뉴 [메모 수정]·[메모 삭제](MTL1) · [메모 남기기]. 생각·질문·인용 칩 없음.
 // - 노트 보기 탭 [메모](옛 [댓글]) = 모든 메모 모아 보기: 출처 칩(전체·노트·저장한 글…), 줄 = 메모 + 출처 꼬리표 + 원문 제목.
 //   줄을 누르면 그 원문이 열리고 그 메모로 내려가 잠깐 칠해진다. 원문이 지워졌으면 메모는 남고 '원래 기록이 없어요'(링크만 꺼짐).
 // - 폴더 목록 '밑줄' 아래 '메모' 한 줄 = 같은 [메모] 보기. 태그 칸(V90-TG1) → [태그] 모아 보기는 그대로. 새 표가 없으면(DB 적용 전) 옛 댓글을 메모로 읽음.
@@ -57,6 +57,12 @@ async function fixture(page, width, { table = true } = {}) {
   return { errors, memos, oldReads };
 }
 const tap = async (page, l, width) => { await expect(l).toBeVisible(); if (width < 761) await l.tap(); else await l.click(); };
+// MTL1: 메모 줄 수정·삭제는 줄 메뉴 — 폰은 꼬리 ⋯, PC는 줄 우클릭(줄 ⋯ 없음). 같은 메뉴 [메모 수정][복사][메모 삭제].
+const memoMenu = async (page, rowLoc, item, width) => {
+  if (width < 761) await tap(page, rowLoc.locator('[data-cm-more]'), width);
+  else await rowLoc.click({ button: 'right', position: { x: 20, y: 8 } });
+  await tap(page, page.locator('#rowMenu').getByRole('button', { name: item, exact: true }), width);
+};
 const view = page => page.locator('.nv-switch [data-note-view="comment"]');
 async function notes(page) {
   await page.evaluate(() => window.KPTURouter.go('basket'));
@@ -64,6 +70,8 @@ async function notes(page) {
   await expect(page.locator('[data-nx-count]')).toHaveText('노트 · 3');
 }
 const line = (page, text) => page.locator('#noteRows [data-memo-line]').filter({ hasText: text });
+// MML1(요청 #3961 '메모를 밑줄처럼'): 줄 모양은 밑줄 목록 줄과 같은 공용 줄 부품(색 막대 + 글 + 아래 '종류 · 날짜 · 제목') — note-memo-lines.spec.mjs가 자세히 본다.
+// 여기는 옛 조건 중 그대로인 것: 줄 단추 상자·바탕 없음·왼쪽 정렬·글 아래 둘째 줄·누르는 범위 44px·칩 줄과 간격.
 // NOTE-밑줄탭 ①(2026-11-30 사용자 '메모 보기는 1번 좋아'): 메모 줄 = 테두리 상자 없이 가는 선, 두 줄 왼쪽 정렬(첫 줄 메모 글, 둘째 줄 꼬리표·제목·날짜),
 // 누르는 범위 44px 이상. chips가 있으면 칩 줄과 첫 줄 사이 간격 ≥ 기준값(--ds-gap-pane). 원인: 노트 화면 넓은 단추 규칙이 줄 단추를 상자·가운데 정렬로 그렸다.
 async function expectMemoLines(page, box, chips = '') {
@@ -77,8 +85,9 @@ async function expectMemoLines(page, box, chips = '') {
       rows: rows.map(r => {
         const o = r.querySelector('.memo-line-open'), cs = getComputedStyle(o), t = r.querySelector('.memo-line-text'), m = r.querySelector('.memo-line-meta');
         const rr = o.getBoundingClientRect(), tr = t.getBoundingClientRect(), mr = m.getBoundingClientRect();
+        const ts = getComputedStyle(t), textInner = tr.left + px(ts.borderLeftWidth) + px(ts.paddingLeft);
         return { border: px(cs.borderTopWidth) + px(cs.borderLeftWidth), bg: cs.backgroundColor, align: cs.textAlign, h: rr.height,
-          textLeft: tr.left - rr.left, metaBelow: mr.top >= tr.bottom - 1, metaLeft: mr.left - rr.left, metaHasSrc: !!m.querySelector('.memo-src') && !!m.querySelector('.memo-title') && !!m.querySelector('time') };
+          textLeft: tr.left - rr.left, metaBelow: mr.top >= tr.bottom - 1, metaLeft: mr.left - rr.left, metaAlign: Math.abs(mr.left - textInner), metaHasSrc: !!m.querySelector('.memo-src') && !!m.querySelector('.memo-title') && !!m.querySelector('time') };
       }),
     };
   }, [box, chips]);
@@ -88,8 +97,10 @@ async function expectMemoLines(page, box, chips = '') {
     expect(r.border, '줄에 테두리 상자 없음').toBe(0);
     expect(r.bg, '줄 바탕 없음').toBe('rgba(0, 0, 0, 0)');
     expect(r.align).toBe('left');
-    expect(r.textLeft, '메모 글은 줄 왼쪽에 붙음').toBeLessThanOrEqual(8);
-    expect(r.metaLeft, '둘째 줄도 왼쪽').toBeLessThanOrEqual(8);
+    expect(r.textLeft, '메모 글(색 막대)은 줄 왼쪽에 붙음').toBeLessThanOrEqual(8);
+    // MML1: 아래 '종류 · 날짜 · 제목' 줄은 밑줄 줄처럼 막대 안쪽 글과 같은 왼쪽 선.
+    expect(r.metaLeft, '둘째 줄도 왼쪽').toBeLessThanOrEqual(16);
+    expect(r.metaAlign, '둘째 줄 = 글과 같은 왼쪽 선').toBeLessThanOrEqual(1);
     expect(r.metaBelow, '두 줄').toBe(true);
     expect(r.metaHasSrc).toBe(true);
     expect(r.h, '누르는 범위 44px').toBeGreaterThanOrEqual(44);
@@ -112,8 +123,9 @@ for (const width of [390, 1280]) {
     await expect(th.locator('[data-cm-text]')).toHaveValue('');
     // 저장한 글 [메모] 탭: 이 화면 글에 남긴 메모만(지운 글 메모는 링크 꺼짐).
     if (width < 761) await page.locator('#readingView [data-rd-back]').click();
-    const memoTab = page.locator('#readingView .rd-switch [data-filter-value="memos"]');
-    await expect(memoTab).toHaveText('메모 2');
+    // RTB2(2026-12-10): [메모]는 [읽기] 아래 막대 칸(개수 없음 — 줄 수로 본다).
+    const memoTab = page.locator('[data-read-bar-item="memos"]:visible');
+    await expect(memoTab).toHaveText('메모');
     await memoTab.click();
     await expect(page.locator('#readingView [data-rd-memo-list] [data-memo-line]')).toHaveCount(2);
     await expect(page.locator('#readingView [data-rd-memo-list] .memo-line-off')).toContainText('원래 기록이 없어요');
@@ -140,7 +152,7 @@ for (const width of [390, 1280]) {
     // 원문이 지워진 메모: 메모·제목 사본은 남고 '원래 기록이 없어요', 누를 단추 없음.
     for (const text of ['지운 노트에 단 메모', '삭제한 저장 글 메모']) {
       await expect(line(page, text)).toContainText('원래 기록이 없어요');
-      await expect(line(page, text).locator('button')).toHaveCount(0);
+      await expect(line(page, text).locator('[data-memo-open]')).toHaveCount(0); // MML1: ⋯(수정·복사·삭제)는 남는다
     }
     await expect(line(page, '지운 노트에 단 메모').locator('.memo-title')).toContainText('지운 가상 노트');
     // 출처 칩으로 거르기.
@@ -166,7 +178,7 @@ for (const width of [390, 1280]) {
     await expect(page.locator('[data-note-comments] [data-cm-count]')).toHaveText('메모 1');
     // 노트 메모 칸: [수정]은 그 줄이 쓰기 칸 → 저장하면 글만 고침. 남기기·지우기(되돌리기).
     const nth = page.locator('[data-note-comments]');
-    await tap(page, nth.getByRole('button', { name: '메모 수정' }), width);
+    await memoMenu(page, nth.locator('.memo-th-row').first(), '메모 수정', width);
     await nth.locator('[data-cm-edit-text]').fill('고친 질문?');
     await tap(page, nth.locator('[data-cm-edit-save]'), width);
     await expect(nth.locator('.memo-th-row')).toContainText('고친 질문?');
@@ -176,7 +188,7 @@ for (const width of [390, 1280]) {
     await tap(page, nth.getByRole('button', { name: '메모 남기기', exact: true }), width);
     await expect(nth.locator('[data-cm-count]')).toHaveText('메모 2');
     expect(memos.posts[1]).toEqual({ workspace_id: 'w', target_type: 'note', target_id: N2, target_title: '회의 메모', body: '지울 메모' });
-    await tap(page, nth.locator('.memo-th-row').filter({ hasText: '지울 메모' }).getByRole('button', { name: '메모 삭제' }), width);
+    await memoMenu(page, nth.locator('.memo-th-row').filter({ hasText: '지울 메모' }), '메모 삭제', width);
     await expect(nth.locator('[data-cm-count]')).toHaveText('메모 1');
     expect(memos.deletes).toEqual([memos.posts.length ? 'bbbbbbbb-bbbb-4bbb-8bbb-000000000002' : '']);
     // 검색은 노트 메모 글도 찾는다(목록 보기).

@@ -1,11 +1,11 @@
 # 웹2 폰 앱 (안드로이드·갤럭시 전용)
 
-설계: [docs/design/phone-app-v2.md](../docs/design/phone-app-v2.md). 지금은 단계 ③(홈 화면 위젯)과 [녹음](0.3.3), 위젯 여러 개 ①(0.3.4)·②(0.3.5)·③(0.3.6), 당겨서 새로고침(0.3.7), 앱 스스로 업데이트(0.3.8), 사진 메뉴 폰 사진(0.3.9)까지다.
+설계: [docs/design/phone-app-v2.md](../docs/design/phone-app-v2.md). 지금은 단계 ③(홈 화면 위젯), 위젯 여러 개 ①(0.3.4)·②(0.3.5)·③(0.3.6), 당겨서 새로고침(0.3.7), 앱 스스로 업데이트(0.3.8), 사진 메뉴 폰 사진(0.3.9)까지다. 앱 안 [녹음](0.3.3~0.5.40)은 2026-12-09 사용자 결정으로 없앴다(녹음은 앱 밖에서만, 아래 '녹음' 절).
 
 - 화면은 모두 `https://bokdoong.com/work/app/` 웹이다(0.3.1부터, 주소 이전 ①-D1). 웹을 배포하면 앱을 다시 열 때 바로 반영된다.
 - 앱 안 주소(`ShellRules.isInternalApp`, 시험으로 고정): `https` + 호스트 `bokdoong.com`·`desk.bokdoong.com`·`work.bokdoong.com`·`mj880616.github.io`의 `/work/app/` 아래, 그리고 `bokdoong.com`·`desk`의 맨 앞 `/`(Worker가 Web2로 보냄). desk·work는 넘김(302) 기간 동안 안쪽으로 둔다. 그 밖(`bokdoong.com/p/` 같은 Web1 공개 페이지, 공유 짧은 주소 `bokdoong.com/s/…`, 공유 페이지 `work.bokdoong.com/work/share/`, `work`의 Web1)은 바깥 브라우저 탭으로 연다(설계 `docs/design/domain-move.md` 4.3절).
 - 앱이 맡는 것: 시스템 바 색(웹 theme-color를 따라감), 뒤로가기(`window.KPTUNativeBack`), 로그인 복귀(`kptuwork://auth?handoff=` → 웹 `auth-handoff-client.js`), 바깥 링크(앱 위 브라우저 탭), 파일 선택, 새 버전 줄과 앱 스스로 업데이트(아래), 공유 받기(아래).
-- 앱은 웹 화면의 토큰·업무 데이터를 따로 저장하지 않는다(위젯 세션의 새로고침 토큰 하나만 아래처럼 암호화해 둔다). 요청 권한은 인터넷과 사진 메뉴 '폰 사진'용 사진·동영상 읽기(아래, 0.3.9), [녹음]용 마이크·앞쪽 서비스(마이크)·알림, 앱 스스로 업데이트용 '이 앱에서 설치 허용'(`REQUEST_INSTALL_PACKAGES`)·`UPDATE_PACKAGES_WITHOUT_USER_ACTION`(아래, WorkManager가 일반 권한 몇 개를 자동으로 더함). 백업·새 폰 옮기기에서 앱 저장 공간을 뺀다.
+- 앱은 웹 화면의 토큰·업무 데이터를 따로 저장하지 않는다(위젯 세션의 새로고침 토큰 하나만 아래처럼 암호화해 둔다). 요청 권한은 인터넷과 사진 메뉴 '폰 사진'용 사진·동영상 읽기(아래, 0.3.9), 폰 알림·뒤에서 올리기용 알림·앞쪽 서비스(dataSync), 앱 스스로 업데이트용 '이 앱에서 설치 허용'(`REQUEST_INSTALL_PACKAGES`)·`UPDATE_PACKAGES_WITHOUT_USER_ACTION`(아래, WorkManager가 일반 권한 몇 개를 자동으로 더함). 백업·새 폰 옮기기에서 앱 저장 공간을 뺀다.
 - 앱 ID `kr.or.kptu.work`, 이름 "웹2"는 옛 앱과 같다(설계 D2·D11). 옛 앱은 debug 키 서명이라 덮어 깔리지 않으므로 한 번 지우고 깐다.
 
 ## 공유로 바구니 넣기 (단계 ②)
@@ -34,11 +34,10 @@
 
 ## 위젯 여러 개 (0.3.4, WIDGET-여러개 ①)
 
-- '웹2 빠른 쓰기'(4×1): [할 일] [노트] [사진]. '웹2 한 칸'(1×1): 놓을 때 기능 하나를 고른다(노트 추가·할 일 추가·사진 올리기·녹음 시작). 같은 위젯을 여러 개 놓아 각각 다른 기능을 둔다. 꾹 눌러 다시 고를 수 있다(안드로이드 12+).
+- '웹2 빠른 쓰기'(4×1): [할 일] [노트] [사진]. '웹2 한 칸'(1×1): 놓을 때 기능 하나를 고른다(노트 추가·할 일 추가·사진 올리기). 옛 판에서 [녹음]을 골라 둔 칸은 '선택' 칸으로 바뀌고, 누르면 다시 고른다. 같은 위젯을 여러 개 놓아 각각 다른 기능을 둔다. 꾹 눌러 다시 고를 수 있다(안드로이드 12+).
 - 두 위젯은 서버를 읽지 않는다(위젯 세션·`WidgetRules.allowed` 목록 그대로, 갱신 작업 없음). 칸을 누르면 앱 화면만 연다. 어디로 여는지는 `WidgetActions.target`(시험으로 고정).
 - [할 일]·[노트]: 웹2 상단 [+ 추가]와 같은 쓰기 창(`app/phone-widget-write.js` → `KPTUQuickWrite`). 웹2가 떠 있으면 다리 `write:open:<종류>`로 창만 열고(화면을 다시 불러오지 않음, 웹이 `write:hello`로 준비를 알림), 아니면 `?write=<종류>`로 연다(웹이 읽고 주소에서 지움).
 - [사진]: 내보내지 않은 `PhotoPickActivity`가 사진 고르기(여러 장)·카메라를 띄우고, 고른 사진을 공유 받기와 같은 길(`ShareIntake`, SHARE-바로넣기)로 정리함에 바로 넣는다. 저장소·카메라 권한 없음. 카메라 사진은 카메라 앱이 사진첩 `Pictures/노조+`에 저장하고, 찍지 않고 닫으면 빈 자리를 지운다.
-- [녹음]: 녹음 시작 인텐트(`RecordHub.ACTION_START` → `RecordActionActivity`).
 - 한 칸 위젯이 고른 기능은 앱 전용 설정 파일 `widget_one`(위젯 번호 → 기능 이름, 백업 제외)에만 둔다. 위젯을 지우면 그 줄도 지운다.
 - 색: 앱 아이콘 톤(종이색 #F2EFE6 바탕·남색 #3B4A6B), 어두운 모드는 `values-night`. 폴드 접음·펼침: 빠른 쓰기는 가로로 늘고 줄며, 한 칸은 크기 고정.
 
@@ -80,7 +79,6 @@
 - 처음 한 번 '이 앱에서 설치 허용': 위쪽 줄 '처음 한 번 설치 허용 필요 [허용하기]' → 안내 창(1. [설정 열기] 2. '이 출처 허용' 켜기 3. 뒤로가기) → 설정 화면(`ACTION_MANAGE_UNKNOWN_APP_SOURCES`, 이 앱 자리)이 바로 열린다. 돌아오면 이어서 설치한다.
 - 설치: `PackageInstaller` 세션. 안드로이드 12+는 `setRequireUserAction(USER_ACTION_NOT_REQUIRED)`로 확인 없이 업데이트를 청한다. 시스템이 확인을 원하면(첫 번째 앱 안 업데이트는 설치한 곳이 브라우저라 보통 확인 한 번) 알림 [업데이트] 한 번(화면에서 [지금 업데이트]를 눌렀으면 바로 확인 창). 앱이 스스로 설치한 뒤부터는 확인 없이 될 수 있다(실기기 확인 필요).
 - 언제: 화면을 쓰는 중에는 앱을 닫지 않는다. 위쪽 줄 '준비됨 [지금 업데이트]'를 누르거나, 앱이 뒤에 10분 머물면(WorkManager, 앞에 오면 취소) 설치한다. 로그인 탭·파일 고르기·카메라로 잠깐 뒤에 가는 사이에는 설치하지 않는다.
-- 녹음: 녹음 중·일시정지·[멈추고 정리] 뒤 조각 올리는 중에는 설치하지 않고 '녹음이 끝나면 업데이트'로 미룬다(`UpdateRules.recordingBusy`, 녹음 상태가 바뀌면 다시 본다). 앱이 죽어 남은 녹음(이어서 정리 대기)은 앱 전용 공간에 남아 업데이트 뒤에도 이어서 정리된다.
 - 상태: 받는 중·설치 중은 알림줄 한 줄('웹2 0.3.9 받는 중'·'설치 중', 알림 권한이 없으면 위쪽 줄만). 새 판으로 바뀌면 받은 파일을 지우고 '웹2 <버전>로 업데이트했어요'(`MY_PACKAGE_REPLACED`).
 - 실패: 주소·넘김·크기·sha256·앱 ID·버전·서명 중 하나라도 어긋나거나, 설치가 실패·취소되면 예전처럼 위쪽 줄 [받기](브라우저로 APK 주소).
 
@@ -95,17 +93,10 @@
 - 폰으로 되돌리기(0.4.11, S48-17 PHOTO-지우기두갈래): 상태에 `restore:true`. 웹이 `photos:save:begin`에 `"dir"`(원래 폰 폴더 상대 경로)·`"taken"`(원래 찍은 시각 ms)을 붙이면 그 폴더에 `DATE_TAKEN`을 붙여 넣는다(보이게 한 뒤 한 번 더 적음). 동영상도 받는다(Video 모음, 500MB까지). 사진첩이 받지 않는 맨 위 폴더(`Android/media`·`Download` 등)면 `Pictures/노조+`(동영상 `Movies/노조+`). 규칙은 `PhotoEditRules.restoreDir`(JVM 시험).
 - 공유(0.4.7, PHOTO-폰앱공유): 앱 화면(WebView)에는 `navigator.share`가 없어, 웹 [공유](`app/app-share.js`)가 다리 `out:*`로 넘긴다. `out:hello` → `out:state:{"v":1}`(답이 없으면 옛 앱). `out:start:{"count"}` → 장마다 `out:phone:<번호>`(폰 사진·동영상: 그 MediaStore content URI 그대로, 복사 없음) 또는 `out:begin:{"name","mime","size"}`·`out:part:<base64>`·`out:end`(원드라이브·구글 드라이브: 웹이 받은 그림 바이트를 앱 캐시 `share-out/`에 한 장씩, `FileProvider` `kr.or.kptu.work.shareout`로만 넘김) → 걸음마다 `out:ack:{"ok","step","error"}` → `out:go` = `ACTION_SEND`(한 장)·`ACTION_SEND_MULTIPLE`(여러 장, 20장·한 장 60MB·합계 200MB까지)을 고르기 창으로 → `out:sent:{"ok","error"}`. 받는 앱에는 그 URI의 임시 읽기 허락만 준다. 새 묶음을 시작하면 앞 묶음 캐시 파일을 지운다. 권한 추가 없음(provider는 내보내지 않음). 규칙은 `ShareOutRules`(JVM 시험).
 
-## 녹음 (0.3.3, MTG-폰녹음)
+## 녹음 (0.3.3~0.5.40, 2026-12-09 사용자 결정으로 삭제)
 
-- 자리: 앱 안 사업 보고 위쪽 줄 [녹음](노트북 [녹음]과 같은 자리, `app/phone-recorder.js`가 붙임). 웹 화면이 `rec:hello`를 보내 앱이 답해야 보인다(웹 브라우저·0.3.2 이하 앱에서는 안 보임).
-- 녹음: 앞쪽 서비스 `RecorderService`(foregroundServiceType=microphone)가 MediaRecorder로 OGG/Opus 32kbps, 1채널을 앱 전용 공간 `noBackupFilesDir/rec/seg-<녹음>-<구간>.ogg` 한 파일에 계속 쓴다. 화면이 꺼지거나 다른 앱을 써도 이어진다. 알림줄 '녹음 중 12:34'(시계는 알림이 셈) + [일시정지]/[이어 녹음] + [멈추고 정리].
-- 조각: 1분마다 새로 쓰인 바이트를 조각(파일 안 범위)으로 자른다(`RecordRules.cut`). 서버(`meeting-transcribe` rec_piece)는 조각을 순서대로 이어 한 파일로 만들므로 바이트 순서만 지키면 된다. 구간은 서버 `rec_start` 답의 `piece_seconds`가 300 이상(옛 5분 기준, 한 구간 16조각까지)이면 15분, 1분 기준이면 서버 `segment_seconds`(59분)에서 새 구간 파일로 넘긴다.
-- 올리기: 웹 화면(`app/phone-recorder-core.mjs`)이 웹2 로그인 세션으로 `rec_start`·`rec_piece`를 부른다. 앱은 토큰을 보지 않는다. 조각 내용은 웹이 `./__rec/<한 번 번호>`를 fetch하면 앱이 가로채 흘려준다(`RecordHub.serve`, 서버로 나가지 않음). 대기열 순서·재시도 간격(3·10·30·60초)·서버가 닫은 구간 버리기는 앱 규칙(`RecordRules`, 시험으로 고정).
-- 임시 파일: 다 올린 구간 파일은 바로 지우고, `rec_finish`가 끝나거나 [버리기]하면 상태 파일(`state.json`, 번호·바이트 범위·초만)과 남은 파일을 모두 지운다. 갤러리·공용 폴더에는 남기지 않는다(저장소 권한 없음).
-- 앱이 죽으면(강제 종료·폰 꺼짐) 올린 조각은 서버에, 못 올린 조각은 앱 전용 공간에 남는다. 다시 열면 '끝나지 않은 폰 녹음' 줄 [이어서 정리](남은 조각 올림 → 정리)·[버리기].
-- [멈추고 정리](띠·알림줄): 녹음기를 멈춤 → 남은 조각 올림 → `rec_finish` → 구간마다 전사 → 사업 보고 › 회의 입력 창이 초안을 채운 채 열림(노트북과 같은 `KPTUReportEntry`·`KPTUMeetingTranscriptDraft`). 저장은 사용자가 [저장]. 알림줄 동작은 내보내지 않은 `RecordActionActivity`가 받아 웹2 화면을 앞으로 부른다.
-- 녹음 시작 인텐트: `kr.or.kptu.work.action.REC_START`를 `RecordActionActivity`(내보내지 않음)로 보내면 웹2를 열고 녹음을 시작한다. 홈 위젯 [녹음] 칸이 쓸 자리(위젯 여러 개 작업과 줄 세우기).
-- 권한: 마이크는 처음 녹음할 때 묻고(거절하면 녹음 안 함), 알림(안드로이드 13+)은 한 번만 묻는다(거절해도 녹음은 됨). 소리·토큰은 로그에 쓰지 않는다.
+- 앱 안 녹음(사업 보고 [녹음], 녹음 앞쪽 서비스·알림줄, 홈 위젯 [녹음] 칸, 웹과의 `rec:` 다리·`__rec` 가로채기, 마이크·앞쪽 서비스(마이크) 권한)은 0.5.41에서 없앴다. 녹음은 앱 밖(폰 녹음 앱 등)에서만 한다.
+- 이미 서버에 올라간 녹음·받아쓴 글·회의 기록은 그대로다(서버 쪽은 바꾸지 않음). 옛 판이 앱 전용 공간(`noBackupFilesDir/rec/`)에 남긴 못 올린 조각은 지우지 않고 그대로 두며(앱을 지우면 함께 사라짐), 옛 '녹음' 알림 종류만 폰 설정에서 지운다.
 
 ## 뒤에서 올리기 (APP-뒤에서올리기 1단계, 다음 판)
 
@@ -133,7 +124,7 @@
 | `app/src/main/java/kr/or/kptu/work/ShellRules.kt` | 주소 판정·로그인 복귀 값·바 색·버전 비교·공유 번호·목록 JSON 규칙(단위 시험 대상) |
 | `app/src/main/java/kr/or/kptu/work/ShareIntake.kt` | 공유 받기(메모리 보관·`__share` 가로채기) |
 | `app/src/main/java/kr/or/kptu/work/UpdateCheck.kt` | 공개 릴리스 `phone-app-v*` 최신 버전 확인 |
-| `app/src/main/java/kr/or/kptu/work/UpdateRules.kt` | 앱 스스로 업데이트 규칙(릴리스 고르기·허용 주소·넘김·크기·버전·서명 비교·녹음 중 미룸·상태 줄, 단위 시험 대상) |
+| `app/src/main/java/kr/or/kptu/work/UpdateRules.kt` | 앱 스스로 업데이트 규칙(릴리스 고르기·허용 주소·넘김·크기·버전·서명 비교·상태 줄, 단위 시험 대상) |
 | `app/src/main/java/kr/or/kptu/work/AppUpdater.kt` | 앱 스스로 업데이트(받기·확인·PackageInstaller 설치·알림줄, `UpdateReceiver`·`UpdateInstallWorker`) |
 | `app/src/main/java/kr/or/kptu/work/WidgetAuth.kt` | 위젯 세션(로그인 표시·consume·갱신·로그아웃)과 허용 주소 규칙 |
 | `app/src/main/java/kr/or/kptu/work/WidgetHttp.kt` | 위젯 HTTP(OkHttp) |
@@ -146,13 +137,8 @@
 | `app/src/main/java/kr/or/kptu/work/ActionWidgets.kt` | 빠른 쓰기·한 칸 위젯 그리기, 한 칸 기능 고르기 창, [사진] 고르기·카메라 |
 | `app/src/main/java/kr/or/kptu/work/MiniJson.kt` | 응답 JSON 읽기(JVM 시험용, org.json 대신) |
 | `app/src/main/java/kr/or/kptu/work/PhoneMediaRules.kt`, `PhoneMedia.kt` | 사진 메뉴 폰 사진(주소·열쇠·권한·정렬·쪽·JSON 규칙은 JVM 시험 대상, MediaStore 읽기·그림·폰 휴지통) |
-| `app/src/main/java/kr/or/kptu/work/RecordRules.kt` | 녹음 규칙(조각 자르기·구간 넘김·대기열·재시도·지울 파일·권한·다리 글, 단위 시험 대상) |
-| `app/src/main/java/kr/or/kptu/work/RecordStore.kt` | 녹음 임시 보관(앱 전용 공간, 상태 파일, 조각 읽기, 지우기) |
-| `app/src/main/java/kr/or/kptu/work/RecordHub.kt` | 녹음 한 곳 상태·`__rec` 가로채기·`RecordActionActivity` |
-| `app/src/main/java/kr/or/kptu/work/RecorderService.kt` | 녹음 앞쪽 서비스·알림줄 |
 | `app/src/test/…/ShellRulesTest.kt` | 규칙 단위 시험 |
-| `app/src/test/…/UpdateRulesTest.kt` | 앱 스스로 업데이트 단위 시험(허용 주소·넘김·크기·서명 비교·녹음 중 미룸·실패 시 브라우저 길·토큰 없음) |
-| `app/src/test/…/RecordRulesTest.kt`, `RecordStoreTest.kt` | 녹음 단위 시험(조각 나누기·업로드 재시도·임시 파일 지우기·권한 흐름·다리 글) |
+| `app/src/test/…/UpdateRulesTest.kt` | 앱 스스로 업데이트 단위 시험(허용 주소·넘김·크기·서명 비교·실패 시 브라우저 길·토큰 없음) |
 | `app/src/test/…/Widget*Test.kt`, `MiniJsonTest.kt` | 위젯 단위 시험(Origin 전송, 표시·저장 순서·실패 종류·주소 목록·로그 없음) |
 
 ## 빌드

@@ -60,8 +60,9 @@ export async function addItem(url, title = '') {
     throw e;
   }
 }
-export async function patchItem(id, body) {
-  const row = first(await api(`${T}?id=eq.${enc(id)}&workspace_id=eq.${enc(ws())}&select=${LIST_COLS}`, {method: 'PATCH', prefer: 'return=representation', body: {...body, updated_at: new Date().toISOString()}}));
+// opts.keepalive: 화면을 바로 바꾸고 뒤에서 보내는 쪽(quick-act.js)이 넘긴다 — 화면을 닫아도 끝까지 보낸다.
+export async function patchItem(id, body, {keepalive = false} = {}) {
+  const row = first(await api(`${T}?id=eq.${enc(id)}&workspace_id=eq.${enc(ws())}&select=${LIST_COLS}`, {method: 'PATCH', prefer: 'return=representation', body: {...body, updated_at: new Date().toISOString()}, keepalive}));
   if (!row?.id) throw Object.assign(new Error('gone'), {code: 'gone'});
   emit({id, kind: 'patch'});
   return row;
@@ -70,7 +71,7 @@ export async function removeItem(id) {
   await api(`${T}?id=eq.${enc(id)}&workspace_id=eq.${enc(ws())}`, {method: 'DELETE'});
   emit({id, kind: 'delete'});
 }
-export const setRead = (id, read) => patchItem(id, {read_at: read ? new Date().toISOString() : null});
+export const setRead = (id, read, opts) => patchItem(id, {read_at: read ? new Date().toISOString() : null}, opts);
 export const setArea = (id, areaId) => patchItem(id, {business_area_id: areaId || null});
 
 // 제목 고치기(S69 [수정] 창 — 직접 넣은 줄·News 기능 키가 없을 때). 사이트 칸은 비우면 주소의 사이트 이름으로.

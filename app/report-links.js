@@ -68,7 +68,8 @@ export async function readAllReportTargets(meetings,rt=rtOf()){
     }
     return new Map([...map].map(([id,rows])=>[id,targetsFromLinkRows(rows)]));
   }
-  for(const m of meetings||[])if(m?.project_id)map.set(m.id,[{kind:KIND_PROJECT,id:m.project_id,linkId:null,hasSummary:false}]);
+  // meetings는 목록 또는 그 약속(V93-PF1: 화면 첫 읽기가 목록과 함께 이 읽기를 보낸다).
+  for(const m of (await meetings)||[])if(m?.project_id)map.set(m.id,[{kind:KIND_PROJECT,id:m.project_id,linkId:null,hasSummary:false}]);
   return map;
 }
 // 프로젝트·조직 화면: 이 곳에 연결된 사업 보고(모든 종류), 최근 순. 연결 줄 + 옛 project_id(프로젝트만)를 합친다.

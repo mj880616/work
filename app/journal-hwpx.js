@@ -83,7 +83,7 @@ import {fileDetails as detailFileRows, snapshotRows as detailSnapRows} from './w
 import {sortPicks, droppedOf, keptOf, withPick, pickKey, reviewDue, withReview} from './weekly-picks.mjs'; // S46-22 제안 [×]·학습
 import {learnFor} from './weekly-picks.js';
 import {word} from './brand/brand.mjs';
-import {readMyName} from './weekly-area-groups.js'; // WEEKLY-요약표사업관리마감: 내 이름 읽기 한 곳
+import {readMyName, createWeekGroupSource} from './weekly-area-groups.js'; // WEEKLY-요약표사업관리마감: 내 이름 읽기 한 곳 · PF2: 바탕 열기 전 서버 칸 묶음
 import {iconNode} from './tree-icons.js'; // WEEKLY-아래칸파일만: 아래 칸 파일 줄 그림(공용 줄 그림)
 import {putUploadLabel} from './upload-label.mjs';
 
@@ -447,6 +447,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
   const net = {start:'', pending:0, savedAt:null, failed:false};
   watchDraftWrites(e => {
     if (!e?.start) return;
+    if (e.state === 'saved') savedGroups.forget(); // 서버 칸(고른 자리·첫 초안)이 바뀌었을 수 있다 — 다음에 물을 때 다시 읽는다(보여 준 묶음은 그대로)
     if (net.start !== e.start) Object.assign(net, {start:e.start, pending:0, savedAt:null, failed:false});
     if (e.state === 'saving') { net.pending++; net.failed = false; }
     else {
@@ -474,10 +475,14 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
   }
   // S69-67 WEEKLY-저장폴더: 자료실에 저장된 주간보고 자료를 사람마다 고른 저장 폴더에(weekly-save-folder.js — 처음 한 번 묻기, 안 고르면 지금처럼).
   // 저장·내려받기는 기다리지 않는다(폴더 넣기가 안 돼도 저장은 그대로).
-  function toWeeklyFolder(docId) {
+  // 요청 3838 LB4: target = 저장 전에 정한 폴더(weeklyTargetOf — 연도 폴더 포함). 서버가 이미 그 폴더에 만들었으면 'same'(쓰기 없음).
+  function toWeeklyFolder(docId, target = '') {
     if (!docId) return;
-    void import('./weekly-save-folder.js').then(m => m.fileWeeklyReport({docId:String(docId), rt})).catch(() => { /* 폴더 밖에 남음 */ });
+    void import('./weekly-save-folder.js').then(m => m.fileWeeklyReport({docId:String(docId), rt, target:String(target || '')})).catch(() => { /* 폴더 밖에 남음 */ });
   }
+  // 요청 3838 LB4(사용자 결정 12/9 13:58): 내 주간 보고 파일은 처음부터 업무 자료의 '내 주간 보고' 저장 폴더(보고일 해의 연도 폴더)에 만든다 — 드라이브 자리도 그 폴더.
+  // 폴더를 정하지 않았으면 null(지금처럼 저장 뒤 한 번 묻는다). 못 읽어도 저장은 그대로.
+  const weeklyTargetOf = start => import('./weekly-save-folder.js').then(m => m.weeklyTarget({rt, kind:'personal', day:reportDay(start)})).then(f => f?.id || '').catch(() => '');
   // [수정본 업로드]·[수정본 교체]: 그 파일을 이번 주 개인본(최종본)으로 — 그 주 개인본이 있으면 새 판으로 바꾸고, 없으면 새로 저장한다. 묻지 않는다(앞 판은 30일 [이전 파일]).
   async function upFinal(file) {
     const week = getWeek(), c = weekConfirmed();
@@ -491,11 +496,12 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     if (getWeek().start !== week.start) return;
     finalBusy = true; paintConfirm(); say('수정본을 업무 자료에 업로드하는 중…');
     try {
+      const target = await weeklyTargetOf(week.start);
       let result = c?.document_id ? await drive.replaceWeeklyReport(bytes, {fileName:file.name, documentId:c.document_id}, {rt}) : null;
-      if (!result || result.kind === 'gone') result = await drive.saveWeeklyReport(bytes, {fileName:file.name, title:fileNameTitle(file.name), documentDate:reportDay(week.start)}, {rt});
+      if (!result || result.kind === 'gone') result = await drive.saveWeeklyReport(bytes, {fileName:file.name, title:fileNameTitle(file.name), documentDate:reportDay(week.start), folderId:target}, {rt});
       if (result.kind !== 'created' && result.kind !== 'replaced') { say(`업무 자료에 저장하지 못했어요 — ${result.message}`, 'error'); return; }
       const id = String(result.document?.id || c?.document_id || '');
-      toWeeklyFolder(result.document?.id || id);
+      toWeeklyFolder(result.document?.id || id, target);
       const now = new Date().toISOString(), next = {document_id:id, at:c?.at ?? now, final:{at:now, file_name:String(file.name).slice(0, 200)}};
       const open = state && state.start === week.start ? state : null;
       if (open?.store) { open.store.confirmed = next; afterFinal(open, !!c?.document_id); clearTimeout(open.store.timer); await saveDraft(open); }
@@ -504,9 +510,48 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
         if (r.missing) { say('업무 자료에는 저장했지만 임시저장 칸이 아직 준비되지 않아 기록하지 못했어요.', 'error'); return; }
         onDraft?.(week.start, r.row);
       }
-      say(`"${file.name}"을(를) 이번 주 수정본으로 저장했어요. 다음 주 바탕이 돼요.`, 'ok');
+      const saved = `"${file.name}"을(를) 이번 주 수정본으로 저장했어요. 다음 주 바탕이 돼요.`;
+      say(saved, 'ok');
+      // WEEKLY-수기수정본(요청 3661): 3. 2)·4. 1) 칸은 다음 주부터 조직 기록 창에서 다시 만든다 — 수정본에 새로 쓴 그 칸 줄을 조직 기록으로 채운다.
+      if (isRecordWeek(week.start)) void fillOrgsFrom(week.start, bytes, kind, file.name, saved);
     } catch { say('업무 자료에 저장하지 못했어요. 잠시 뒤 다시 해 주세요.', 'error'); }
     finally { finalBusy = false; paintConfirm(); }
+  }
+  // 수정본 → 조직 기록 채우기(weekly-final-fill.js). 기준은 그 주에 Web2가 내준 초안 줄(draft.issued — 원장 자동 기록과 같은 기준).
+  // 채운 줄이 있으면 상태 줄 끝에 [되돌리기](채운 기록을 휴지통으로). 못 읽거나 채울 줄이 없으면 저장 안내는 그대로 둔다. 글은 로그에 쓰지 않는다.
+  let fillRun = 0, fillUndo = null;
+  async function fillOrgsFrom(start, bytes, kind, name, saved) {
+    const mine = ++fillRun; fillUndo = null;
+    const still = () => mine === fillRun && getWeek().start === start;
+    const tell = (text, kind2 = 'ok', undo = null) => {
+      if (!still()) return;
+      say(`${saved} ${text}`, kind2);
+      if (undo) { fillUndo = undo; status.append(' ', button('되돌리기', 'hwpxFillUndo')); }
+    };
+    let report, lines, issued;
+    try {
+      const {draft} = await lazy();
+      let hwpx = bytes;
+      if (kind !== 'hwpx') { engine ||= createEngine(); hwpx = await engine.toHwpx(bytes, name); }
+      const pkg = await draft.openConfirmed(hwpx);
+      const form = await engineForm(rt);
+      const profile = form.profile ?? baseForm(pkg, draft).profile;
+      if (!profile) { tell(word('양식을 읽지 못해 조직 기록에는 채우지 않았어요.'), 'error'); return; }
+      report = draft.finalReport(pkg, {profile});
+      lines = (await draft.issuedFrom(hwpx, new Date().toISOString(), undefined, {profile}))?.lines ?? [];
+      const read = await readWeekDraft(start, rt);
+      issued = read.missing ? null : read.row?.draft?.issued ?? null;
+    } catch { tell(word('수정본의 조직 줄을 읽지 못해 조직 기록에는 채우지 않았어요.'), 'error'); return; }
+    if (!still()) return;
+    const {fillFromFinal} = await import('./weekly-final-fill.js');
+    const r = await fillFromFinal({rt, week:start, report, lines, issued});
+    if (r.status === 'read_failed') { tell(word('조직 기록을 읽지 못해 채우지 않았어요.'), 'error'); return; }
+    if (r.status === 'no_baseline') { tell(word('받은 초안 기록이 없어 조직 기록에는 채우지 않았어요.')); return; }
+    if (r.status !== 'ok') { tell(word('수정본이 받은 초안과 많이 달라 조직 기록에는 채우지 않았어요.')); return; }
+    const n = r.created.length, skipped = r.counts?.no_org ?? 0;
+    const tail = [skipped ? word(`조직을 찾지 못한 줄 ${skipped}개는 넣지 않았어요.`) : '', r.failed ? `${r.failed}줄은 남기지 못했어요.` : ''].filter(Boolean).join(' ');
+    if (!n) { if (tail) tell(tail, r.failed ? 'error' : 'ok'); return; }
+    tell(`${word(`새로 쓴 조직 줄 ${n}개를 조직 기록에도 남겼어요.`)}${tail ? ` ${tail}` : ''}`, r.failed ? 'error' : 'ok', r.created);
   }
   // [수정본 받기]: 업로드한 수정본 파일 그대로(자료실 그 주 개인본의 지금 판).
   async function getFinal() {
@@ -867,18 +912,26 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
   // 아직 모르는 주('unknown' — 알게 되면 onBase 로 다시 그려 여기 다시 옴)는 열지 않는다. 열기가 실패해도 같은 주에 되풀이하지 않는다.
   // 2. 1) 요약표가 첫 그림 전에 물어보는 것: 양식 묶음을 아직 기다려야 하나(읽는 중·여는 중). 양식이 없는 주·열렸거나 못 연 주는 기다리지 않는다.
   // 기다리는 동안 표는 구조를 그리지 않는다 — 묶음 없이 먼저 그리면 한 칸씩 밀린 모양이 먼저 보였다가 묶음이 오면 바뀌었다.
+  // PF2-요약표빠르게: 상자가 그 주 바탕을 열기 전에는 서버에 이미 있는 그 주 첫 초안 칸(weekly-area-groups.js savedOnly)으로 묶음을 먼저 안다 —
+  // 드라이브에서 양식 파일을 받아 한글 파일을 풀 때까지 표가 기다리지 않는다. 칸으로 모르는 주('unknown')만 예전처럼 바탕을 연다.
+  const savedGroups = createWeekGroupSource({rt, savedOnly:true, onChange:() => onFlow()});
+  const savedKnown = week => ['ready', 'none'].includes(savedGroups.status(week));
+  const savedNames = week => { const lay = areaLayout(savedGroups.places(week)); return (getWeek().model?.summary?.names ?? []).filter(n => !outOfReport(lay, n)); };
   function groupsPending(week) {
     if (!week || week !== getWeek().start || (state && state.start === week)) return false;
+    if (savedGroups.pending(week)) return true;
+    if (savedKnown(week)) return false;
     const b = baseKnown.get(week);
     if (b === 'none') return false;
     if (b === 'some') return !openFailed.has(week);
     return !baseFailed.has(week);
   }
   // 양식 묶음을 읽지 못한 주(바탕 읽기·열기 실패) — 요약표가 '묶음 없이 사업영역별로 보여요' 한 줄을 안내한다.
-  const groupsFailed = week => !!week && week === getWeek().start && !(state && state.start === week) && (baseFailed.has(week) || openFailed.has(week));
+  const groupsFailed = week => !!week && week === getWeek().start && !(state && state.start === week) && !savedKnown(week) && (baseFailed.has(week) || openFailed.has(week));
   function areaGroups(week) {
     if (state && state.start === week) return groupsOf(state);
-    if (week && week === getWeek().start && groupsAsked !== week && baseState(week) === 'some') { groupsAsked = week; void ensure().catch(() => {}); }
+    if (week && week === getWeek().start && savedGroups.status(week) === 'ready') return savedGroups.groups(week, savedNames(week));
+    if (week && week === getWeek().start && ['unknown', 'failed'].includes(savedGroups.status(week)) && groupsAsked !== week && baseState(week) === 'some') { groupsAsked = week; void ensure().catch(() => {}); }
     return null;
   }
   function tellGroups() {
@@ -1280,12 +1333,12 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
         void recordIssued(s, b.bytes); return;
       }
       const {drive} = await lazy();
-      const prev = c?.document_id || '';
+      const prev = c?.document_id || '', target = await weeklyTargetOf(s.start);
       let result = prev ? await drive.replaceWeeklyReport(f.bytes, {fileName:f.name, documentId:prev}, {rt}) : null;
-      if (!result || result.kind === 'gone') result = await drive.saveWeeklyReport(f.bytes, {fileName:f.name, title:fileNameTitle(f.name), documentDate:reportDay(s.start)}, {rt});
+      if (!result || result.kind === 'gone') result = await drive.saveWeeklyReport(f.bytes, {fileName:f.name, title:fileNameTitle(f.name), documentDate:reportDay(s.start), folderId:target}, {rt});
       if (mine !== run) return;
       const ok = result.kind === 'created' || result.kind === 'replaced';
-      if (ok) toWeeklyFolder(result.document?.id ?? prev);
+      if (ok) toWeeklyFolder(result.document?.id ?? prev, target);
       state.saved = result;
       say(ok ? `"${f.name}"을(를) 내려받았어요. 다음 주 바탕으로 업무 자료에도 저장했어요.${fellNote(f)}${b.docNote ? ` ${b.docNote}` : ''}` : `"${f.name}"을(를) 내려받았어요. 업무 자료에는 저장하지 못했어요 — ${result.message}${fellNote(f)}`, ok && !f.fell ? 'ok' : 'error');
       if (ok && s.store) {
@@ -1756,6 +1809,11 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     if (b.matches('[data-hwpx-final-pick], [data-hwpx-final-swap]')) { if (!finalBusy) finalInput.click(); return; }
     if (b.matches('[data-hwpx-final-get]')) { void getFinal(); return; }
     if (b.matches('[data-hwpx-form-retry]')) { const again = formRetry; formRetry = null; void again?.(); return; }
+    if (b.matches('[data-hwpx-fill-undo]')) {
+      const created = fillUndo; fillUndo = null; b.remove();
+      if (created?.length) void import('./weekly-final-fill.js').then(m => m.undoFill(created, {rt, notify:text => say(text, 'error')})).then(r => { if (r?.status === 'moved' || r?.status === 'partial') say(word(`채운 조직 기록 ${r.moved.length}줄을 휴지통으로 옮겼어요.`), 'ok'); }).catch(() => say(word('되돌리지 못했어요. 조직 기록에서 삭제해 주세요.'), 'error'));
+      return;
+    }
     if (b.matches('[data-hwpx-draft-retry]')) { if (state?.store) { state.store.dirty = true; state.store.retries = 0; clearTimeout(state.store.retryTimer); state.store.retryTimer = null; void saveDraft(state); } }
     else if (b.matches('[data-hwpx-conflict-pick]')) pickConflict(Number(b.dataset.hwpxConflict), b.dataset.hwpxConflictPick);
     else if (b.matches('[data-hwpx-append]')) { const key = b.dataset.hwpxTarget || doc.getElementById(b.dataset.hwpxPickFrom)?.value; if (!key) return; append(key, b.dataset.hwpxText); const took = state && markPick(state, pickIndex(state).get(b.dataset.hwpxPickKey), 'take'); if (b.closest('[data-hwpx-org-ref]') || took) renderMaterial(); say('붙였어요. 칸에서 수정할 수 있어요.'); }

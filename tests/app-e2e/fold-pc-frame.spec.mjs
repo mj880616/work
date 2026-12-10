@@ -47,8 +47,10 @@ const MENU=[
   ['조직·사업','.nav-btn[data-view="team"]','team'], // NAV-조직사업합침: 조직 관리·사업 관리 한 메뉴(맨 앞 [조직 관리] 탭)
   ['사진','.nav-btn[data-view="photos"]','photos'],
   ['읽기','.nav-btn[data-menu-id="read"]','outside'],
-  ['저장한 글','.nav-sub-btn[data-view="reading"]','reading',false,true],
-  ['아스날','.nav-sub-btn[data-view="arsenal"]','arsenal',false,true]
+  // RLN1(2026-12-10 사용자 결정, 요청 4014): [읽기] 아래 줄 = 아래 막대 [읽을 거리·저장한 글·밑줄·메모](읽을 거리 줄은 머리와 같은 화면). 아스날은 제목 고르기.
+  ['저장한 글','.nav-sub-btn[data-read-bar-item="saved"]','reading',false,true],
+  ['밑줄','.nav-sub-btn[data-read-bar-item="marks"]','reading',false,true],
+  ['메모','.nav-sub-btn[data-read-bar-item="memos"]','reading',false,true]
 ];
 // UI-폴드메뉴이름: 좁은 칸 양 끝 폭(761·1023)도 본다.
 const SIZES=[{width:884,height:1104,rail:true},{width:1104,height:884,rail:false},{width:900,height:800,rail:true},{width:761,height:900,rail:true},{width:1023,height:768,rail:true}];
@@ -170,7 +172,8 @@ for(const width of [761,884,900,1023])test(`${width}px: 좁은 칸 메뉴 이름
     });
   });
   const names=rows.map(r=>r.name);
-  for(const want of ['일정','할 일','하루 기록','자료 요약','업무 자료','저장한 글'])expect(names,want).toContain(want); // NAV-파일·읽기합침: 통화·텔레그램은 계정 메뉴
+  for(const want of ['일정','할 일','하루 기록','업무 자료','저장한 글'])expect(names,want).toContain(want); // NAV-파일·읽기합침: 통화·텔레그램은 계정 메뉴
+  expect(names,'V93-FT1: 자료 요약 줄 없음').not.toContain('자료 요약');
   const bad=rows.filter(r=>!r.has||r.w<8||!r.below||!r.inside||r.clipped||r.lines>2);
   expect(bad,JSON.stringify(bad)).toEqual([]);
   expect(await overflow(page)).toBeNull();

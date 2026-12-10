@@ -16,7 +16,8 @@ import {sortByName} from './name-order.mjs';
 import {ensureReads, onReads, readState} from './news-reads.js';
 import {dayHtml, daysListHtml} from './news-row.mjs';
 import {liftRelated, LIFT_LABEL} from './news-fold.mjs';
-import {bindNowRows, hoverActsHtml, dropSaved} from './now-row-acts.js';
+import {bindNowRows, hoverActsHtml, dropSaved, keyOf} from './now-row-acts.js';
+import {quickAct, writesSettled, freshRead} from './quick-act.js';
 import {canDeleteNews, setSaved} from './now-marks.js';
 import {ALL, STAR, PAGE_SIZE, KEYWORD_MAX_CHARS, DEFAULT_LIMITS, REGIONS, laneFilter, orderOf, groupItems, errorNote, fillResult, needsAutoFill, cleanWord, normalizeCatalog, normalizeLimits, aiCapped, AI_CAP_NOTE, sourceNote, sourceOn, enabledSourceKeys, itemFolderId, KW_GROUP_SIZE, keywordGroups, keywordGroupLabel} from './news-clipping-model.mjs';
 import {refreshScreenFind} from './screen-find.js';
@@ -261,7 +262,7 @@ async function loadItems({append = false, keep = false} = {}) {
   if (append) { state.more = true; paint(); }
   else { state.failed = false; if (!keep || !state.loaded) { state.loaded = false; state.items = []; } paint(); }
   try {
-    const got = await readItems(w, state.tab, append ? state.raw : 0);
+    const got = await freshRead(() => readItems(w, state.tab, append ? state.raw : 0)); // UI-바로반영(이슈 3885): 누른 뜻이 들어간 뒤에 읽고, 읽는 사이 또 누르면 다시 읽는다(옛 목록이 방금 누른 화면을 덮지 않게)
     if (seq !== loadSeq) return;
     const page = got.rows;
     state.items = append ? [...state.items, ...page.filter(p => !state.items.some(x => x.id === p.id))] : page;
@@ -436,6 +437,21 @@ async function toggleSource(key) {
   catch (e) { state.panelNote = saveFailNote(e); }
   finally { state.saving.delete(tag); paint(); focusAfter(`[data-nc-source="${CSS.escape(key)}"]`); }
 }
+// V93-MD5 매체 삭제(읽을 거리 [매체 ▾] 창 [매체 삭제]): 고른 언론 매체를 한 번에 끈다(서버 app_outside_sources의 news- 줄, 내 작업공간만 — RLS 소유자 전용).
+// 다시 받기는 [언론 매체 켜고 끄기]에서 켠다. 이미 받은 기사는 지우지 않는다. 끈 키 목록을 돌려준다(실패한 키는 빠짐).
+async function setSources(keys, enabled) {
+  const w = workspaceOf();
+  if (!w) return [];
+  await meta();
+  const done = [];
+  for (const key of keys || []) {
+    if (!state.catalog?.some(s => s.key === key)) continue;
+    try { const row = await writeSource(w, key, enabled === true); sourcesRev++; state.sources.set(key, row); done.push(key); }
+    catch { /* 하나 실패해도 나머지는 끈다 — 부른 쪽이 개수로 알린다 */ }
+  }
+  if (done.length) { listDirty = true; now()?.metaChanged?.(metaOf()); paint(); }
+  return done;
+}
 async function addKeyword(raw) {
   const w = workspaceOf();
   if (!w) return;
@@ -481,30 +497,19 @@ async function deleteKeyword(word) {
 // ---------- 별표·폴더(C2) ----------
 async function toggleStar(id, trigger) {
   const w = workspaceOf(), it = state.items.find(x => x.id === id), scope = state.scope;
-  if (!w || !it || state.busy.has('star:' + id)) return;
-  const on = !it.starred_at;
+  if (!w || !it) return;
   // S67-11 NEWS-보관빼기: 별표 빼기는 줄 ★·밀기와 같은 길(5초 [되돌리기], 되돌리면 원래 폴더로).
-  if (!on) {
-    state.busy.add('star:' + id);
-    try { await dropSaved({type: 'news', id}, {changed: rowChanged}); }
-    catch (e) { if (scope === state.scope) { state.notes.set(id, saveFailNote(e)); paint(); } }
-    finally { state.busy.delete('star:' + id); }
-    return;
-  }
-  state.busy.add('star:' + id);
-  try {
-    // S68-27: 보관(별표) = 내 읽을 거리 한 줄(서버 함수 app_reading_keep, now-marks.js setSaved). 줄 칸 starred_at은 그 보관 시각.
-    const res = await setSaved({type: 'news', id}, true);
-    if (scope !== state.scope) return;
-    it.starred_at = res?.saved_at || new Date().toISOString();
-    signal(id, 'star');
-  } catch (e) { if (scope === state.scope) state.notes.set(id, saveFailNote(e)); }
-  finally { state.busy.delete('star:' + id); }
-  if (scope !== state.scope) return;
-  paint();
-  // 별표하면 바로 폴더 고르기(고르지 않고 닫으면 '폴더 없음').
-  if (on && it.starred_at) { await ensureFolders(); if (scope === state.scope) pickFolder(id, root?.querySelector(`[data-nc-star="${CSS.escape(id)}"]`) || trigger); }
-  else root?.querySelector(`[data-nc-star="${CSS.escape(id)}"]`)?.focus({preventScroll: true});
+  // UI-바로반영(이슈 3885): 켜기·빼기 모두 화면이 곧바로 바뀌고 서버는 뒤에서(같은 글은 한 줄로 — 빠르게 눌러도 마지막 뜻만). 실패하면 되돌리고 공용 알림.
+  if (it.starred_at) { dropSaved({type: 'news', id}, {changed: rowChanged}); return; }
+  // S68-27: 보관(별표) = 내 읽을 거리 한 줄(서버 함수 app_reading_keep, now-marks.js setSaved). 줄 칸 starred_at은 그 보관 시각.
+  const here = () => scope === state.scope;
+  quickAct({key: keyOf({type: 'news', id}),
+    apply: () => { it.starred_at = it.starred_at || new Date().toISOString(); state.notes.delete(id); if (here()) paint(); },
+    revert: () => { it.starred_at = null; it.folder_id = null; if (here()) paint(); },
+    send: async opt => { await setSaved({type: 'news', id}, true, opt); signal(id, 'star'); }});
+  // 별표하면 바로 폴더 고르기(고르지 않고 닫으면 '폴더 없음'). 폴더 쓰기는 별표 쓰기가 들어간 뒤에(putInFolder).
+  await ensureFolders();
+  if (here() && it.starred_at) pickFolder(id, root?.querySelector(`[data-nc-star="${CSS.escape(id)}"]`) || trigger);
 }
 // 글 줄 밀기·마우스 단추(NOW-줄밀기): 왼쪽 = 숨기기(hidden_at), 오른쪽 = 보관(= 별표, 다시 밀면 풀기). 사회운동·[보관] 탭과 같은 부품(now-row-acts.js).
 // kind: 'hide'·'delete'(on = 목록에서 빠짐, false = 되돌림 → 다시 읽기) | 'save'(on = 별표 켜짐). 되돌린 별표는 원래 폴더로 서버가 되살리므로 다시 읽는다.
@@ -527,10 +532,15 @@ bindNowRows(root?.querySelector('[data-nc-list]'), {row: '[data-nc-item]', itemO
   onMemo: item => { const it = itemById(item.id); if (it) window.KPTUNow?.memo?.(item, window.KPTUNow.describe('news', it)); }, // V91-HL5: 줄 아이콘·메뉴 [메모]
   // S71-69 SHARE-글공유: 줄 밀기·⋯·우클릭 [공유] = 제목 + 원래 주소(link-share.js).
   shareOf: item => { const it = itemById(item.id); return it && window.KPTUNow?.describe ? window.KPTUNow.describe('news', it) : null; },
+  // V93-MD7: 줄 ⋯·우클릭 맨 끝 [매체 삭제] = 껍데기의 매체 삭제 한 곳(글 보기 ⋯·[매체 ▾] 창과 같은 확인·서버 끔·[되돌리기]).
+  mediaOf: item => { const it = itemById(item.id), N = window.KPTUNow; return it && N?.mediaOf ? N.mediaOf(item, N.describe('news', it)) : null; },
+  onRemoveMedia: (item, anchor) => { const it = itemById(item.id), N = window.KPTUNow; if (it && N?.removeMedia) N.removeMedia(item, N.describe('news', it), anchor); },
   changed: rowChanged});
 async function putInFolder(id, folderId) {
   const w = workspaceOf(), it = state.items.find(x => x.id === id), scope = state.scope;
   if (!w || !it || !it.starred_at) return;
+  await writesSettled(); // 방금 누른 별표 쓰기가 들어간 뒤에 폴더를(서버가 별표를 거절했으면 폴더도 넣지 않음)
+  if (!it.starred_at) return;
   try { const row = await patchItem(w, id, {folder_id: folderId}); if (scope !== state.scope) return; Object.assign(it, row); if (folderId) for (const f of folderPath(state.folders, folderId)) state.openFolders.add(f.id); }
   catch (e) { if (scope === state.scope) state.notes.set(id, saveFailNote(e)); }
   if (scope === state.scope) paint();
@@ -653,7 +663,7 @@ window.addEventListener('kptu:view-changed', event => {
 // News 껍데기가 [언론] 탭을 보일 때 enter()를 부른다(라우터 화면 이름은 outside). 이 모듈이 늦게 불러와졌으면 지금 들어간다.
 // act(): 껍데기 ⋯의 언론 쪽 항목. meta(): 언론 매체 표. repaint(): 위 찾기 칸 글자가 바뀌면 제목 거르기만 다시.
 // repaint({submit}): 찾는 말이 바뀌면 서버 찾기(Enter는 바로). fresh(rows): 다른 칸(상세·[전체])에서 새로 읽은 줄 내용을 이 칸 줄에 반영.
-window.KPTUNews = {refresh: () => { if (find.active()) find.again(); return load(); }, enter: () => enter(), meta: () => meta(), fresh: rows => freshRows(rows),
+window.KPTUNews = {refresh: () => { if (find.active()) find.again(); return load(); }, enter: () => enter(), meta: () => meta(), setSources: (keys, enabled) => setSources(keys, enabled), fresh: rows => freshRows(rows),
   repaint: ({submit = false} = {}) => { find.set(now()?.query?.() || '', {now: submit}); if (state.mode === 'list') paint(); },
   act: mode => { resetIfOwnerChanged(); if (mode === 'fill') fillNow(); else if (mode === 'sources' || mode === 'keywords' || mode === 'folders') openPanel(mode); }};
 if (window.KPTURouter?.current === 'outside' && now()?.tab?.() === 'media') enter();

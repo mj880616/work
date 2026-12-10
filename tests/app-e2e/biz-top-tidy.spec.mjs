@@ -190,19 +190,15 @@ test('390: 추가 + › 새 사업 보고를 누르면 종류를 고른 뒤 사�
   await expect(page.locator('#meetingModal')).toBeVisible();
 });
 
-// BIZ-머리한줄(S71-23): 녹음은 [+] 메뉴 줄 — 녹음 중이면 이름 '녹음 중'·눌림(aria-pressed)·꺼짐·빨간 글자(전 ● 고리와 같은 정보). 기간 정하기 창은 첫 줄 아래 한 줄을 다 쓴다.
-for (const width of [884, 1280]) test(`${width}: [+] 메뉴 녹음 중 표시 · 기간 정하기 창은 한 줄 아래`, async ({page}) => {
+// BIZ-머리한줄(S71-23): 기간 정하기 창은 첫 줄 아래 한 줄을 다 쓴다.
+// V93-RM1(2026-12-09 사용자 결정 '녹음 기능 전체 삭제'): [+] 메뉴의 녹음 줄(녹음 중 표시)은 없다.
+for (const width of [884, 1280]) test(`${width}: [+] 메뉴에 녹음 줄 없음 · 기간 정하기 창은 한 줄 아래`, async ({page}) => {
   const state = makeState();
   await open(page, state, width);
-  // 녹음 상태 표시는 녹음기(meeting-recorder.js recordItem)가 정한다 — 여기서는 녹음 중 값을 넣어 메뉴 모양만 본다.
-  await page.waitForFunction(() => !!window.KPTUMeetingRecorder); // 녹음기는 첫 화면 뒤에 붙는다(loader-v2.js)
-  await page.evaluate(() => { window.KPTUMeetingRecorder.recordItem = () => ({shown: true, disabled: true, label: '녹음 중', pressed: true}); });
   await page.locator('#newMeetingBtn').click();
-  const rec = page.locator('#bizAddMenu [data-report-rec]');
-  await expect(rec).toHaveText('녹음 중');
-  await expect(rec).toHaveAttribute('aria-pressed', 'true');
-  await expect(rec).toBeDisabled();
-  expect(await rec.evaluate(b => getComputedStyle(b).color)).not.toBe(await page.locator('#bizAddMenu [data-report-new]').evaluate(b => getComputedStyle(b).color));
+  await expect(page.locator('#bizAddMenu [data-report-new]')).toBeVisible();
+  await expect(page.locator('#bizAddMenu [data-report-rec]')).toHaveCount(0);
+  await expect(page.locator('#bizAddMenu')).not.toContainText('녹음');
   await page.keyboard.press('Escape');
   await expect(page.locator('#bizAddMenu')).toBeHidden();
   // ORG-탭안보기메뉴 ②: PC는 거르기 상자가 단추 창 안 — 줄 높이는 단추로 재고, 기간은 단추를 열어 고른다.

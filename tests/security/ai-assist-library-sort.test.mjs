@@ -19,7 +19,7 @@ const RC=id(1),GYO=id(2),HOE=id(3),FOREIGN=id(9),D1=id(101),D2=id(102),D3=id(103
 const respond=(body,status=200)=>new Response(typeof body==='string'?body:JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
 const aiText=obj=>({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(obj)}]}],usage:{input_tokens:900,output_tokens:60}});
 
-function harness({openai=null,folders=null}={}){
+function harness({openai=null,folders=null,briefs=[],leak=[]}={}){
   const calls={openai:[],rest:[],logs:[]};
   const db={
     app_workspace_members:[{workspace_id:WS,user_id:OWNER,role:'owner'},{workspace_id:OTHER_WS,user_id:STRANGER,role:'owner'}],
@@ -37,9 +37,10 @@ function harness({openai=null,folders=null}={}){
     ],
     app_library_folder_items:[{document_id:D1,folder_id:RC,workspace_id:WS},{document_id:D2,folder_id:RC,workspace_id:WS},{document_id:D3,folder_id:RC,workspace_id:WS},{document_id:FOREIGN_DOC,folder_id:FOREIGN,workspace_id:OTHER_WS}],
     app_ai_daily_usage:[],
+    app_document_ai_index:briefs,
   };
   const users={'owner-token':OWNER,'stranger-token':STRANGER},wsOwner={[WS]:OWNER,[OTHER_WS]:STRANGER};
-  const visible=(table,row,uid)=>table==='app_workspace_members'?row.user_id===uid:wsOwner[row.workspace_id]===uid;
+  const visible=(table,row,uid)=>leak.includes(table)||table==='app_workspace_members'?row.user_id===uid:wsOwner[row.workspace_id]===uid;
   const cmp=(v,op,val)=>op==='eq'?String(v)===val:op==='gte'?v!=null&&String(v)>=val:op==='lt'?v!=null&&String(v)<val
     :op==='is'?(val==='null'?v==null:String(v)===val):op==='in'?val.replace(/^\(|\)$/g,'').split(',').includes(String(v)):(()=>{throw new Error('op '+op)})();
   const matches=(row,url)=>{for(const [k,v] of url.searchParams){if(['select','limit','order','on_conflict'].includes(k))continue;const i=v.indexOf('.');if(!cmp(row[k],v.slice(0,i),v.slice(i+1)))return false;}return true;};
@@ -128,4 +129,60 @@ test('library_sort answer check: bad names and unknown parent refs are dropped',
   ]}),fref,dref);
   assert.deepEqual(out,[]);
   assert.equal(ls.parseLibrarySort('not json',fref,dref),null);
+});
+
+// LIB-나누기재료사진설명: 서버가 만들어 둔 기록 사진 설명('b1:' 지문 + 'photo:' 모델 행)을 재료 desc로 더한다.
+const IMG=id(104),IMG2=id(105);
+const HASH=n=>'b1:'+String(n).repeat(32).slice(0,32);
+function photoHarness(extra={}){
+  const h=harness({briefs:[
+    {document_id:IMG,workspace_id:WS,content_hash:HASH('a'),summary:'가상 교섭 현수막 사진 연락 010-2222-3333',summary_model:'photo:gpt-x'},
+    {document_id:D1,workspace_id:WS,content_hash:HASH('b'),summary:'글 자료 한두 줄 요약',summary_model:'gpt-x'},
+    {document_id:FOREIGN_DOC,workspace_id:OTHER_WS,content_hash:HASH('c'),summary:'남의 사진 설명',summary_model:'photo:gpt-x'},
+  ],...extra});
+  h.db.app_documents.push(
+    {id:IMG,workspace_id:WS,title:'',file_name:'image.png',category:null,extracted_text:null,extraction_status:'pending'},
+    {id:IMG2,workspace_id:WS,title:'',file_name:'image (1).png',category:null,extracted_text:null,extraction_status:'pending'});
+  h.db.app_library_folder_items.push({document_id:IMG,folder_id:RC,workspace_id:WS},{document_id:IMG2,folder_id:RC,workspace_id:WS});
+  return h;
+}
+
+test('library_sort photo desc: a photo with a server-made description carries it (masked, capped); a text-summary row or no row adds nothing',async()=>{
+  const h=photoHarness();
+  const r=await post(h.handler,{kind:'library_sort',document_ids:[D1,IMG,IMG2]});
+  assert.equal(r.status,200);
+  const sent=sentOf(h);
+  assert.equal(sent.documents[1].desc,'가상 교섭 현수막 사진 연락 [전화]');
+  assert.equal('desc' in sent.documents[0],false,'a text summary (not a photo row) is not sent as desc');
+  assert.deepEqual(Object.keys(sent.documents[2]).sort(),['category','ref','text','title'],'no description → same material as before');
+  assert.match(h.calls.openai[0].input[0].content,/desc/);
+  const raw=JSON.stringify(h.calls.openai);
+  for(const s of ['남의','010-2222',IMG])assert.equal(raw.includes(s),false,s);
+  const read=h.calls.rest.find(c=>c.table==='app_document_ai_index');
+  assert.ok(read&&read.method==='GET'&&read.query.includes(`workspace_id=eq.${WS}`),'read with my workspace filter');
+  assert.equal(h.calls.rest.filter(c=>c.method!=='GET'&&c.table==='app_document_ai_index').length,0,'nothing written to the summary table');
+});
+
+test('library_sort photo desc: capped at LIBRARY_SORT_DESC_CHARS; a row slipping past RLS from another workspace is still dropped',async()=>{
+  assert.equal(ls.LIBRARY_SORT_DESC_CHARS,200);
+  const {material}=ls.librarySortMaterial([{id:IMG,title:'image.png',category:null,text:'',desc:'가'.repeat(500)}],[{id:GYO,name:'교섭',parent_id:null}]);
+  assert.equal(JSON.parse(material).documents[0].desc.length,200);
+  assert.equal(ls.photoDescOf({content_hash:HASH('a'),summary:'x',summary_model:'photo:m'}),'x');
+  assert.equal(ls.photoDescOf({content_hash:'old',summary:'x',summary_model:'photo:m'}),'','old (non b1:) rows are not used');
+  assert.equal(ls.photoDescOf({content_hash:HASH('a'),summary:'x',summary_model:'gpt'}),'');
+  // RLS가 뚫려 남의 행이 와도(가짜 서버에서 그 표만 RLS를 끔) 서버의 작업공간 거르기로 버린다.
+  const h=photoHarness({leak:['app_document_ai_index']});
+  h.db.app_document_ai_index.push({document_id:IMG2,workspace_id:OTHER_WS,content_hash:HASH('d'),summary:'남의 설명 섞임',summary_model:'photo:m'});
+  const r=await post(h.handler,{kind:'library_sort',document_ids:[IMG,IMG2]});
+  assert.equal(r.status,200);
+  assert.equal(JSON.stringify(h.calls.openai).includes('남의'),false);
+});
+
+test('library_sort photo desc: summary table unreadable → sorting goes on without desc',async()=>{
+  const h=photoHarness();
+  delete h.db.app_document_ai_index; // unexpected table → the fake throws → handler must carry on
+  const r=await post(h.handler,{kind:'library_sort',document_ids:[IMG,IMG2]});
+  assert.equal(r.status,200);
+  assert.equal(sentOf(h).documents.some(d=>'desc' in d),false);
+  assert.ok(h.calls.logs.some(l=>l.code==='library_sort_desc_unavailable'));
 });

@@ -169,7 +169,9 @@
     // NAV-조직사업합침: [조직·사업] 큰 탭 줄(조직 관리·사업 관리·주간 보고 칸 맨 위)의 주인. 첫 화면을 열기 전에 붙여 탭 줄이 늦게 생기지 않게.
     import('./org-biz-tabs.js'),
     // NAV-파일·읽기합침: 폰 [파일]·[읽기] 칸 맨 위 하위 탭 줄의 주인. 같은 까닭으로 첫 화면 전에 붙인다.
-    import('./menu-sub-tabs.js')
+    import('./menu-sub-tabs.js'),
+    // RTB2: [읽기] 칸 아래 떠 있는 막대·제목 고르기 창의 주인. 같은 까닭(막대가 늦게 생기지 않게)으로 첫 화면 전에 붙인다.
+    import('./read-bar.js')
   ]);
   // 시작 주소 → 첫 화면 이름(주소만 읽음, 부작용 없음). CSS 미리 받기와 아래 시작 순서가 같은 결과를 쓴다.
   const startRoute=viewLoader=>{
@@ -274,7 +276,7 @@
     // 먼저 누른 화면의 프로그램이 늦게 도착해도, 그 사이 다른 메뉴를 눌렀으면 그 화면을 되가져가지 않는다.
     const turn=window.KPTURouter?.askGo?.();
     loadThen(view,()=>{
-      if(control.dataset?.view||control.dataset?.goto){if(turn===undefined||window.KPTURouter?.stillLatest?.(turn))window.KPTURouter?.go?.(control.dataset.view||control.dataset.goto,{source:'delegated'})} // SUMMARY-자료요약노트 ③: 부른 이름 그대로(옛 brief는 라우터가 노트의 자료 요약 폴더로 바꾼다 — 화면 불러오기용 이름 view로 부르면 그 뜻이 사라진다)
+      if(control.dataset?.view||control.dataset?.goto){if(turn===undefined||window.KPTURouter?.stillLatest?.(turn))window.KPTURouter?.go?.(control.dataset.view||control.dataset.goto,{source:'delegated'})} // 부른 이름 그대로(옛 별칭은 라우터가 바꾼다 — 화면 불러오기용 이름 view로 부르면 별칭의 뜻(ALIAS_SUB 등)이 사라진다)
       else control.click();
     },()=>control.click());
   },true);
@@ -315,9 +317,8 @@
   }
   // SEARCH-전체검색: 첫 화면을 그린 뒤 검색칸(PC 상단 줄)·메뉴 검색 입구를 붙인다. 기다리지 않는다.
   viewLoader.load('search').catch(err=>console.warn('search load failed',err?.name||'Error'));
-  // MTG-노트북녹음: 노트북 [녹음]·녹음 띠의 주인(앱 껍데기 한 곳). 첫 화면 뒤 한 번 붙여 메뉴를 옮겨도 녹음이 이어진다. 기다리지 않는다.
-  import('./meeting-recorder.js').catch(err=>console.warn('meeting recorder load failed',err?.name||'Error'));
-  // REC-한회의로잇기 PR-3: 두 번 녹음한 회의를 한 보고로 — 정리 결과 앞 물음·[그 보고에 잇기]·맨 위 잇는 중/이어 붙였어요 줄의 주인(meeting-join.js). 기다리지 않는다.
+  // V93-RM1(2026-12-09 사용자 결정 '녹음 기능 전체 삭제, 녹음은 앱 밖에서만'): 노트북·폰 앱 녹음기는 불러오지 않는다(파일째 지움).
+  // REC-한회의로잇기 PR-4: 보고 ⋯ [다른 보고에 합치기]·맨 위 합치는 중/합쳤어요 줄·되돌리기의 주인(meeting-join.js). 기다리지 않는다.
   import('./meeting-join.js').catch(err=>console.warn('meeting join load failed',err?.name||'Error'));
   const {startVersionNotice}=await import('./version-notice.js');
   startVersionNotice(window.__KPTU_APP_SCRIPT_URL__);
@@ -351,8 +352,6 @@
   import('./basket-share.js').catch(err=>console.warn('share intake load failed',err?.name||'Error'));
   // APP-폰앱새로 ③: 폰 앱이면 위젯 자동 로그인 다리(phone-widget-auth.js)를 붙인다. 로그인된 화면에서만 여기까지 온다. 앱이 아니면 아무것도 하지 않는다.
   if(/KPTUAndroid/i.test(navigator.userAgent||''))import('./phone-widget-auth.js').catch(err=>console.warn('widget auth load failed',err?.name||'Error'));
-  // MTG-폰녹음: 폰 앱이면 [녹음](앱이 녹음, 화면이 꺼져도 계속)을 붙인다. 앱이 rec:hello에 답해야(0.3.3+) 버튼이 보인다. 기다리지 않는다.
-  if(/KPTUAndroid/i.test(navigator.userAgent||''))import('./phone-recorder.js').catch(err=>console.warn('phone recorder load failed',err?.name||'Error'));
   // WIDGET-여러개 ①: 폰 앱 홈 위젯 [업데이트]·[할 일]·[노트] 칸이 여는 쓰기 창(?write= 또는 앱 다리 write:open). 앱이 아니면 아무것도 하지 않는다.
   if(/KPTUAndroid/i.test(navigator.userAgent||''))import('./phone-widget-write.js').catch(err=>console.warn('widget write load failed',err?.name||'Error'));
   // APP-당겨서새로고침: 폰 앱이면 맨 위에서 당겨 새로고침을 켜고 끄는 다리(pull:on/off)와 저장 안 한 글 확인을 붙인다. 앱이 아니면 아무것도 하지 않는다.

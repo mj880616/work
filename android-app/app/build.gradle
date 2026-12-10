@@ -19,8 +19,8 @@ android {
         applicationId 'kr.or.kptu.work'
         minSdk 29
         targetSdk 36
-        versionCode 97
-        versionName '0.5.40'
+        versionCode 99
+        versionName '0.5.42'
         // S73-132: ML Kit 묶음 모델의 기계어 조각이 CPU 종류마다 들어가 앱이 커진다. 이 앱은 안드로이드 폰(갤럭시) 전용이라 폰 CPU 두 종류만 담는다(x86 에뮬레이터·크롬북 빼기).
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a'
@@ -47,7 +47,7 @@ android {
             applicationId = 'kr.or.kptu.work'
             buildConfigField 'boolean', 'SELF_UPDATE', 'true'
             buildConfigField 'boolean', 'ALL_FILES', 'true'
-            // S70-45 APP-플레이판권한줄이기: 앞쪽 서비스(화면 꺼진 뒤 녹음 잇기·올리는 동안 알림)와 폰 사진 전체 보기. github 판은 그대로 켬.
+            // S70-45 APP-플레이판권한줄이기: 앞쪽 서비스(뒤에서 올리는 동안 알림)와 폰 사진 전체 보기. github 판은 그대로 켬.
             buildConfigField 'boolean', 'FG_SERVICES', 'true'
             buildConfigField 'boolean', 'PHONE_GALLERY', 'true'
             // 로그인 복귀 주소의 native 값(app/native-auth-bridge.js가 이 값으로 돌아갈 앱 패키지를 고른다).
@@ -61,7 +61,7 @@ android {
             buildConfigField 'boolean', 'SELF_UPDATE', 'false'
             buildConfigField 'boolean', 'ALL_FILES', 'false'
             // S70-45(명진 결정 11/25 '플레이 판만 빼고 먼저'): 플레이 검토의 앞쪽 서비스·사진 권한 신고를 피한다.
-            //   FG_SERVICES=false → 녹음은 앱이 켜진 동안만(나가면 일시정지), 뒤에서 올리기는 알림 없는 보통 작업.
+            //   FG_SERVICES=false → 뒤에서 올리기는 알림 없는 보통 작업(앱 안 녹음은 2026-12-09 사용자 결정으로 없앰).
             //   PHONE_GALLERY=false → 사진 메뉴 '폰 사진'(폰 사진 폴더 전체 보기·폴더 바꾸기·정보 고치기)을 다리가 '없음'으로 알려 웹이 그리지 않는다.
             //   권한·서비스 종류는 src/play/AndroidManifest.xml에서 뺀다.
             buildConfigField 'boolean', 'FG_SERVICES', 'false'

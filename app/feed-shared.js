@@ -115,23 +115,24 @@ export async function readHiddenArticles({newsCols, postCols, limit = 100}) {
 }
 // 내 표시 쓰기(숨김·관심 없음·별표 폴더): 줄이 있으면 칸만 고치고, 없으면 넣는다(지울 것만 있고 줄이 없으면 할 일 없음).
 // 돌려줌: 뉴스 {id, folder_id, hidden_at}, 사회운동 {id, dismissed_at}. 보관은 writeSaved.
-async function writeMark(type, given, fields) {
+// keepalive: 누른 즉시 화면을 바꾸는 쪽(quick-act.js)이 넘긴다 — 화면을 닫아도 요청을 끝까지 보낸다(UI-바로반영 이슈 3885).
+async function writeMark(type, given, fields, {keepalive = false} = {}) {
   const t = T[type], w = workspaceOf(), body = markFields(type, fields);
   const id = await articleIdOf(type, given); // 홈 '읽을 만한 글'·AI '함께 볼 것'처럼 옛 id로 오는 글도 공용 id로
   const cols = type === 'news' ? 'article_id,folder_id,hidden_at' : 'article_id,dismissed_at';
-  const patch = () => rt().api(`/rest/v1/${t.mark}?workspace_id=eq.${q(w)}&article_id=eq.${q(id)}&select=${cols}`, {method: 'PATCH', body: {...body, updated_at: new Date().toISOString()}, prefer: 'return=representation', singleFlight: false});
+  const patch = () => rt().api(`/rest/v1/${t.mark}?workspace_id=eq.${q(w)}&article_id=eq.${q(id)}&select=${cols}`, {method: 'PATCH', body: {...body, updated_at: new Date().toISOString()}, prefer: 'return=representation', singleFlight: false, keepalive});
   let row = first(await patch());
   if (!row) {
     if (!Object.values(body).some(Boolean)) return {id, ...Object.fromEntries(Object.keys(body).map(k => [k, null]))};
-    try { row = first(await rt().api(`/rest/v1/${t.mark}?select=${cols}`, {method: 'POST', body: {workspace_id: w, article_id: id, ...body}, prefer: 'return=representation', singleFlight: false})); }
+    try { row = first(await rt().api(`/rest/v1/${t.mark}?select=${cols}`, {method: 'POST', body: {workspace_id: w, article_id: id, ...body}, prefer: 'return=representation', singleFlight: false, keepalive})); }
     catch (e) { if (e?.status !== 409) throw e; row = first(await patch()); } // 같은 때 다른 칸에서 먼저 넣었다 → 고치기
   }
   if (!row || row.article_id !== id) throw new Error('save');
   const {article_id: _a, ...rest} = row;
   return {id: given, ...rest};
 }
-export async function writeNewsMark(id, fields) {
-  const row = await writeMark('news', id, fields);
+export async function writeNewsMark(id, fields, opts) {
+  const row = await writeMark('news', id, fields, opts);
   const w = workspaceOf(), body = markFields('news', fields);
   quiet(() => rt().api(`/rest/v1/${T.news.old.art}?workspace_id=eq.${q(w)}&id=eq.${q(id)}`, {method: 'PATCH', body: {...body, updated_at: new Date().toISOString()}, prefer: 'return=minimal', singleFlight: false}));
   return row;
@@ -155,8 +156,8 @@ export async function readOutsideMarks({saved = true, dismissed = true, embed = 
   ]);
   return outsideMarkRows(m, s);
 }
-export async function writeOutsideMark(id, fields) {
-  const row = await writeMark('outside', id, fields);
+export async function writeOutsideMark(id, fields, opts) {
+  const row = await writeMark('outside', id, fields, opts);
   const w = workspaceOf(), body = markFields('outside', fields), at = new Date().toISOString();
   quiet(async () => {
     const old = first(await rt().api(`/rest/v1/${T.outside.old.mark}?workspace_id=eq.${q(w)}&post_id=eq.${q(id)}&select=post_id`, {method: 'PATCH', body: {...body, updated_at: at}, prefer: 'return=representation', singleFlight: false}));
@@ -179,11 +180,11 @@ export async function readSavedAt(type, ids) {
   return new Map((Array.isArray(rows) ? rows : []).filter(r => hasId(r?.[col])).map(r => [r[col], r.saved_at]));
 }
 // 보관 켜기/끄기 한 길(서버 함수 app_reading_keep). savedAt: 되돌리기 때 원래 보관 시각(켜기만). 돌려줌: 서버 답 {ok, on, id?, saved_at?, removed?}.
-export async function writeSaved(item, on, savedAt = null) {
+export async function writeSaved(item, on, savedAt = null, {keepalive = false} = {}) {
   const w = workspaceOf();
   if (!w || !LINK[item?.type] || !hasId(item.id)) throw new Error('save');
   const id = await articleIdOf(item.type, item.id);
-  const res = await rt().api('/rest/v1/rpc/app_reading_keep', {method: 'POST', body: {p_workspace: w, p_source: item.type, p_article: id, p_on: !!on, p_saved_at: on && savedAt ? savedAt : null}, singleFlight: false});
+  const res = await rt().api('/rest/v1/rpc/app_reading_keep', {method: 'POST', body: {p_workspace: w, p_source: item.type, p_article: id, p_on: !!on, p_saved_at: on && savedAt ? savedAt : null}, singleFlight: false, keepalive});
   if (!res || typeof res !== 'object' || Array.isArray(res) || res.ok !== true) throw new Error('save');
   return res;
 }
@@ -201,12 +202,12 @@ export async function readRatings(limit = 500) {
   return (Array.isArray(rows) ? rows : []).map(r => { const a = one(r); return a && (r.rating === 1 || r.rating === -1) ? {...a, rating: r.rating} : null; }).filter(Boolean);
 }
 // 평가 쓰기. value: 1 | -1 | 0(취소). 돌려줌: 공용 글 id.
-export async function writeRating(item, value) {
+export async function writeRating(item, value, {keepalive = false} = {}) {
   const w = workspaceOf(), col = LINK[item?.type];
   if (!w || !col || !hasId(item.id) || ![1, -1, 0].includes(value)) throw new Error('rate');
   const id = await articleIdOf(item.type, item.id);
-  const drop = () => rt().api(`${RATE}?workspace_id=eq.${q(w)}&${col}=eq.${q(id)}`, {method: 'DELETE', prefer: 'return=minimal', singleFlight: false});
-  const put = () => rt().api(RATE, {method: 'POST', body: {workspace_id: w, [col]: id, rating: value}, prefer: 'return=minimal', singleFlight: false});
+  const drop = () => rt().api(`${RATE}?workspace_id=eq.${q(w)}&${col}=eq.${q(id)}`, {method: 'DELETE', prefer: 'return=minimal', singleFlight: false, keepalive});
+  const put = () => rt().api(RATE, {method: 'POST', body: {workspace_id: w, [col]: id, rating: value}, prefer: 'return=minimal', singleFlight: false, keepalive});
   await drop();
   if (value) {
     try { await put(); }

@@ -13,9 +13,10 @@
 //   단추가 값(data-value: 사업영역 id | AREA_NONE | '')을 갖고, 저장 길은 그대로다.
 import {createChoiceSheet} from './choice-sheet.js';
 import {readMeetingBody} from './report-list-read.js';
-import {untaggedInWeek,presetArea,reportDay,AREA_NONE,hasAreaNone,areaBody,rememberedAreaRows} from './business-area-model.mjs';
+import {untaggedInWeek,presetArea,reportDay,AREA_NONE,hasAreaNone,rememberedAreaRows} from './business-area-model.mjs';
 import {loadReportPlaces,areaNameIn} from './report-places-sheet.js';
 import {openAreaOrgPicker,dismissAreaOrgPicker,usedKeysNow,catalogAreas} from './area-org-picker.js';
+import {saveReportArea} from './business-area-fields.js';
 import {word} from './brand/brand.mjs';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -91,13 +92,7 @@ async function suggestAll(mine){
 }
 
 function status(text){const el=document.querySelector('#reportAreaTagSheet [data-area-tag-status]');if(el)el.textContent=text}
-async function saveOne(rt,workspace,id,value,withNone){
-  const area=areaBody(value,withNone);
-  const rows=await rt.api(`/rest/v1/app_meetings?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${encodeURIComponent(workspace)}&select=*`,{method:'PATCH',body:{...area,updated_at:new Date().toISOString()},prefer:'return=representation'});
-  const row=Array.isArray(rows)&&rows.length===1?rows[0]:null;
-  if(!row||String(row.id)!==String(id)||row.workspace_id!==workspace||String(row.business_area_id||'')!==String(area.business_area_id||'')||(withNone&&row.business_area_none!==area.business_area_none))throw new Error('저장 결과를 확인하지 못했어요.');
-  return row;
-}
+const saveOne=saveReportArea; // 저장 한 길은 business-area-fields.js saveReportArea(사업 보고 ⋯ [사업영역 바꾸기]와 같음)
 
 // BIZ-사업영역기억(11/10): 같은 회의명에서 전에 고른 사업영역·[없음]을 아직 안 단 새 보고에 붙여 저장한다(규칙은 business-area-model.mjs
 // rememberedAreaRows 한 곳). 저장 길은 위 saveOne(app_meetings PATCH, 소유자 RLS·같은 업무공간 조건) 그대로 — 새 DB 칸·기기 저장 없음.

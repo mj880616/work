@@ -537,7 +537,7 @@ test('a preview bot opening a valid ?t= share link gets the page title only, esc
   assert.equal(reads[0].method, 'POST');
   assert.equal(reads[0].type, 'application/json');
   assert.deepEqual(JSON.parse(reads[0].body), { token: SHARE_TOKEN, preview: true });
-  assert.deepEqual(reads[0].headers.sort(), ['content-type']);
+  assert.deepEqual(reads[0].headers.sort(), ['content-type', 'x-region']);
   assert.equal(pages.length, 1);
   assert.equal(pages[0].url, 'https://mj880616.github.io/work/share/');
   assert.equal(pages[0].headers.get('Cookie'), null);
@@ -1643,4 +1643,24 @@ test('blog preview image: /post/<key>/preview-image relays the first photo bytes
   }
   const miss = await request(`https://bokdoong.com/post/${BLOG_KEY}/preview-image`, { upstream: Response.json({ error: 'not_found' }, { status: 404 }) });
   assert.equal(miss.response.status, 404);
+});
+
+// SHR1(#3717): 텔레그램 수집기는 유럽에서 링크를 가져간다. Worker도 그 가까이에서 돌고, 머리가 없으면 share-page-read도
+// 부른 쪽 가까운 지역(유럽)에서 돌아 서울 DB를 여러 번 오가며 2초 상한을 넘겨 일반 카드가 나간다. 모든 Worker 조회는 DB와 같은 지역에서 돌게 묻는다.
+test('every share-page-read lookup from the Worker pins the function to the database region (x-region: ap-northeast-2)', async () => {
+  const cases = [
+    `https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`,
+    `https://work.bokdoong.com/work/share/preview-image?t=${SHARE_TOKEN}`,
+    'https://bokdoong.com/post/abcdef0123',
+    'https://bokdoong.com/post/abcdef0123/preview-image'
+  ];
+  for (const url of cases) {
+    const regions = [];
+    const { reads } = await shareRequest(url, {
+      read: (req) => { regions.push(req.headers.get('x-region')); return Response.json({ error: 'not_found' }, { status: 404 }); }
+    });
+    assert.equal(reads.length, 1, url);
+    assert.deepEqual(regions, ['ap-northeast-2'], url);
+    assert.deepEqual(reads[0].headers.sort(), ['content-type', 'x-region'], url);
+  }
 });

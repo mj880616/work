@@ -57,14 +57,15 @@ test('이름 저장이 실패하면 알리고 고친 이름은 칸에 남는다,
   expect(await page.evaluate(()=>window.__state.profile[0].display_name)).toBe('실패이름');
 });
 
-// S71-35: 옛 초대 링크(?view=profile&join=…)로 내 프로필이 열리면 '내 묶음'이 옮겨 간 조직 관리로 넘긴다(주소의 join은 그대로 둔다).
-test('옛 초대 링크로 내 프로필이 열리면 조직 관리로 넘긴다(join은 주소에 그대로)',async({page})=>{
+// ORGM1(2026-12-09 사용자 결정): 묶음 화면을 내려 옛 초대 링크(?view=profile&join=…)는 아무 일도 하지 않는다 — join만 주소에서 지우고 내 프로필 그대로.
+test('옛 초대 링크로 내 프로필이 열리면 join만 주소에서 지우고 내 프로필에 머문다',async({page})=>{
   await openProfile(page);
   const token='a'.repeat(64);
   await page.evaluate(t=>history.replaceState(null,'',location.pathname+'?view=profile&join='+t),token);
   await page.evaluate(()=>window.KPTURouter.go('profile'));
-  await expect.poll(()=>page.evaluate(()=>window.KPTURouter.current)).toBe('team');
-  expect(new URL(page.url()).searchParams.get('join')).toBe(token);
+  await expect.poll(()=>new URL(page.url()).searchParams.has('join')).toBe(false);
+  expect(await page.evaluate(()=>window.KPTURouter.current)).toBe('profile');
+  expect(new URL(page.url()).searchParams.get('view')).toBe('profile');
 });
 
 test('이름: 바꾸면 바로 저장(저장 단추 없음), 이름이 비면 저장하지 않고 되돌린다',async({page})=>{
@@ -89,18 +90,27 @@ test('이름: 바꾸면 바로 저장(저장 단추 없음), 이름이 비면 �
   await expect(page.locator('#psRoot [data-ps-open="name"] .sl-sum')).toHaveText('이름만');
 });
 
-// S71-34 PROFILE-이름만(사용자 11/26 결정): 기본 정보는 이름(닉네임) 하나. 저장 요청에 소속·부서·직책이 없고, 이미 저장된 값은 지우지 않는다.
+// S71-34 PROFILE-이름만 + UIU2 소속 한 줄(요청 #3638 ④ A, 2026-12-10 사용자 결정): '이름' 장은 이름·소속 두 칸. 서버 칸 그대로(DB 변경 없음).
+// - 옛 소속·부서·직책 값은 소속 칸에 한 줄로 이어 보인다(지우지 않음). 이름만 고치면 저장 요청은 이름만 — 옛 값은 그대로.
+// - 소속 줄을 고치면 union_name=그 줄, department_name·job_title=null(그 한 줄이 셋을 대신).
 // PROFILE-주간캘린더칸삭제: '주간 정리 일정 캘린더' 칸도 없다.
-for(const [label,width] of [['폰 390',390],['폴드 880',880],['PC 1280',1280]]){
-  test(`${label}: 이름 장은 입력칸 하나 — 저장 요청은 이름만, 다시 열어도 그대로, 주간 캘린더 칸 없음`,async({page})=>{
+for(const [label,width] of [['폰 412',412],['폴드 880',880],['PC 1280',1280]]){
+  test(`${label}: 이름 장은 이름·소속 두 칸 — 이름만 고치면 이름만 저장, 옛 소속 값은 한 줄로 보이고 그대로`,async({page})=>{
     await page.setViewportSize({width,height:900});
     await openProfile(page);
     await page.evaluate(()=>{window.__state.profile[0].union_name='가상노동조합 샘플지부';window.__state.profile[0].department_name='샘플사업팀'});
+    await page.evaluate(()=>window.KPTURouter.go('team'));await page.evaluate(()=>window.KPTURouter.go('profile'));
     await openName(page);
     const inputs=page.locator('#profileView [data-ps-page="name"] input');
-    await expect(inputs).toHaveCount(1);
-    expect(await inputs.evaluateAll(xs=>xs.map(x=>x.id))).toEqual(['psName']);
+    expect(await inputs.evaluateAll(xs=>xs.map(x=>x.id))).toEqual(['psName','psAffil']);
     await expect(page.locator('#psName')).toHaveAttribute('aria-label','이름');
+    await expect(page.locator('#psAffil')).toHaveAttribute('aria-label','소속');
+    await expect(page.locator('#psAffil')).toHaveValue('가상노동조합 샘플지부 샘플사업팀 국장');
+    // 두 칸은 같은 묶음 안 두 줄, 왼쪽 이름표 '이름'·'소속', 입력칸 시작이 같은 자리.
+    await expect(page.locator('#profileView [data-ps-page="name"] .ps-field-label')).toHaveText(['이름','소속']);
+    const [a,b]=await inputs.evaluateAll(xs=>xs.map(x=>x.getBoundingClientRect()));
+    expect(Math.abs(a.left-b.left)).toBeLessThan(1);
+    expect(b.top).toBeGreaterThan(a.bottom);
     await expect(page.locator('#profileView [data-ps-page="name"] .sl-note')).toHaveText('닉네임 써도 돼요');
     await expect(page.locator('#psReportPanel,#psReportCalendar,[data-ps-report-summary]')).toHaveCount(0);
     await expect(page.locator('#profileView')).not.toContainText('일정 캘린더');
@@ -113,10 +123,6 @@ for(const [label,width] of [['폰 390',390],['폴드 880',880],['PC 1280',1280]]
     expect(patch).toHaveLength(1);
     expect(Object.keys(patch[0].body).sort()).toEqual(['display_name','updated_at']);
     expect(patch[0].body.display_name).toBe('새닉네임');
-    // 읽기도 이름만(소속·부서·직책을 읽지 않는다).
-    const reads=st.calls.filter(c=>c.method==='GET'&&c.path.includes('/app_profiles?')&&c.path.includes('display_name'));
-    expect(reads.length).toBeGreaterThan(0);
-    for(const c of reads)expect(c.path).not.toMatch(/job_title|union_name|department_name/);
     // 이미 저장된 값은 그대로(지우지 않음).
     const row=st.profile[0];
     expect([row.display_name,row.job_title,row.union_name,row.department_name]).toEqual(['새닉네임','국장','가상노동조합 샘플지부','샘플사업팀']);
@@ -124,6 +130,35 @@ for(const [label,width] of [['폰 390',390],['폴드 880',880],['PC 1280',1280]]
     await page.evaluate(()=>window.KPTURouter.go('team'));await page.evaluate(()=>window.KPTURouter.go('profile'));
     await expect(page.locator('#psRoot [data-ps-open="name"] .sl-sum')).toHaveText('새닉네임');
     await expect(page.locator('#psName')).toHaveValue('새닉네임');
+  });
+
+  test(`${label}: 소속 한 줄을 고치면 그 줄만 소속 칸에 저장(옛 부서·직책은 비움), 비우면 지우기, Enter·다른 화면으로 가도 저장`,async({page})=>{
+    await page.setViewportSize({width,height:900});
+    await openProfile(page);
+    await openName(page);
+    await expect(page.locator('#psAffil')).toHaveValue('국장');
+    await page.fill('#psAffil','  가상노조   정책실 부장 ');
+    await page.locator('#psAffil').press('Enter');
+    await expect(page.locator('#psNameState')).toHaveText('저장했어요');
+    let st=await page.evaluate(()=>window.__state);
+    let patch=st.calls.filter(c=>c.method==='PATCH'&&c.path.includes('/app_profiles?'));
+    expect(patch).toHaveLength(1);
+    expect(Object.keys(patch[0].body).sort()).toEqual(['department_name','job_title','union_name','updated_at']);
+    expect([st.profile[0].union_name,st.profile[0].department_name,st.profile[0].job_title,st.profile[0].display_name]).toEqual(['가상노조 정책실 부장',null,null,'테스터']);
+    await expect(page.locator('#psAffil')).toHaveValue('  가상노조   정책실 부장 ');
+    // 다시 Enter: 바뀐 것 없으면 보내지 않는다.
+    await page.locator('#psAffil').press('Enter');
+    await page.waitForTimeout(150);
+    expect((await page.evaluate(()=>window.__state.calls)).filter(c=>c.method==='PATCH').length).toBe(1);
+    // 비우고 다른 화면으로: 묻지 않고 지우기(null)로 저장.
+    page.on('dialog',d=>{throw Error('unexpected dialog '+d.message())});
+    await page.fill('#psAffil','');
+    await page.evaluate(()=>window.dispatchEvent(new CustomEvent('kptu:before-view-change',{cancelable:true,detail:{view:'team',confirmed:false,ask:()=>false}})));
+    await expect.poll(()=>page.evaluate(()=>window.__state.profile[0].union_name)).toBe(null);
+    // 다시 열면 빈 칸.
+    await page.evaluate(()=>window.KPTURouter.go('team'));await page.evaluate(()=>window.KPTURouter.go('profile'));
+    await openName(page);
+    await expect(page.locator('#psAffil')).toHaveValue('');
   });
 }
 

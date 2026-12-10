@@ -1,6 +1,9 @@
+import {TOGGLE_DEPTH_MAX} from './ed-schema.mjs';
 // NOTE-블록메뉴종류별(2026-12-06): 블록 메뉴에 어떤 항목이 나오는지를 블록 종류마다 한 곳에서 정한다(종류 → 항목 표 하나).
 // 화면(ed-blocks.js)은 이 표만 보고 메뉴를 그린다. 표에 없는 종류가 생기면 기본(복제·삭제)만 나온다.
-// 항목 key: 'copy'·'del' = 공용, 'turn:<종류>' = 바꾸기(글 블록만), 'x:<이름>' = 편집기가 더하는 항목(사진·표 — 편집기가 그 블록에 적용할 수 있을 때만 준다).
+// 항목 key: 'copy'·'del' = 공용, 'turn:<종류>' = 바꾸기(글 블록만), 'x:<이름>' = 편집기가 더하는 항목(사진·표 — 편집기가 그 블록에 적용할 수 있을 때만 준다),
+// 'head:<p|h1|h2|h3>' = 접기 블록 첫 줄(▸ 줄)의 크기만 바꾸기(접기는 그대로, TGH1 요청 3973). 화면 이름은 HEAD_TURNS.
+export const HEAD_TURNS = [['p', '본문'], ['h1', '제목 1'], ['h2', '제목 2'], ['h3', '제목 3']];
 export const COMMON_LABELS = {copy: '복제', del: '삭제'};
 
 // 노드 이름 → 메뉴 종류. photoChosen: 사진 한 장이 골라져 있음(묶음 안 사진 포함).
@@ -22,7 +25,7 @@ const TEXT_TURNS = ['p', 'h1', 'h2', 'h3', 'bullet', 'ordered', 'check', 'quote'
 // 종류 → 항목(차례대로). '바꾸기' 글자 줄은 turn 항목이 하나라도 있을 때만 붙는다.
 export const MENU_BY_KIND = {
   text: ['copy', 'del', ...TEXT_TURNS],
-  toggle: ['copy', 'del', 'turn:p'],
+  toggle: ['copy', 'del', ...HEAD_TURNS.map(([k]) => 'head:' + k), 'turn:p'],
   code: ['copy', 'del', 'turn:p'],
   photo: ['x:crop', 'x:pos', 'x:whole', 'x:align-left', 'x:align-center', 'x:align-right', 'x:size-reset', 'x:apart', 'x:join', 'x:wide', 'copy', 'del'],
   photoRow: ['x:wide', 'copy', 'del'],
@@ -32,3 +35,15 @@ export const MENU_BY_KIND = {
   other: ['copy', 'del'],
 };
 export const menuKeysFor = kind => (MENU_BY_KIND[kind] || MENU_BY_KIND.other).slice();
+
+// TGN1(요청 4017): 접기 안 접기는 3단까지. folds = 그 줄을 감싼 접기 수(맨 바깥 0). 그 줄을 접기로 바꾸면 folds + 1단이 된다.
+export {TOGGLE_DEPTH_MAX};
+export const canFoldAt = folds => (folds || 0) < TOGGLE_DEPTH_MAX;
+// TGN1: 제목 줄을 접기로 바꿀 때 안쪽으로 묶을 범위 — levels[i] = 그 줄이 제목이면 급(1~3, 제목 머리 접기도 그 급), 아니면 0.
+// i번 제목 다음 줄부터, 같은 급이거나 더 높은 급(숫자가 같거나 작은) 제목 바로 앞까지. 돌려주는 값 = 묶음이 끝나는 번호(그 번호는 빠짐).
+export function sectionEnd(levels, i) {
+  const own = levels[i] || 0;
+  if (!own) return i + 1;
+  for (let k = i + 1; k < levels.length; k++) if (levels[k] && levels[k] <= own) return k;
+  return levels.length;
+}

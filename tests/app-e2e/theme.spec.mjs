@@ -256,7 +256,7 @@ for(const theme of Object.keys(primary)){
   await expect(page.locator('#googleCalendarWarning a')).toHaveCSS('color',await token('--kptu-link'));
   await page.locator('#followupFocus').focus();
   await expect(page.locator('#followupFocus')).toHaveCSS('border-color',await token('--kptu-primary-ink'));
-  await expect(page.locator('#followupFocus')).toHaveCSS('box-shadow',(await token('--kptu-primary-soft'))+' 0px 0px 0px 3px');
+  await expect(page.locator('#followupFocus')).toHaveCSS('box-shadow',(await token('--kptu-primary-soft'))+' 0px 0px 0px 3px inset');
  });
 }
 

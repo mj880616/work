@@ -61,7 +61,9 @@ const routeStyles={
 // 받기만 먼저 걸어 둔다(실행 순서는 아래 loaders 그대로). 사슬은 Pages 빌드가 채운다(/*static-chain*/, scripts/build-pages.mjs).
 // 담당조직은 목록만 — 조직 상세는 목록이 보인 뒤 받는다(P5, organization-detail-deferred 시험).
 routeStyles.weekly=routeStyles.home;
-const firstModules={team:/*static-chain*/['./suborganizations.js']};
+// V93-PF1(요청 3880): 조직 관리 첫 그림이 함께 기다리는 묶음 손잡이(org-groups-drag.js, 목록 읽기와 나란히 import())와 [전체 표](org-overview.js)도
+// 뿌리에 적는다 — import()로만 불려 첫 열기 때 그 사슬을 차례로 받았다(폰에서 3단 줄).
+const firstModules={team:/*static-chain*/['./suborganizations.js','./org-groups-drag.js','./org-overview.js']};
 async function prepare(view){
   const key=normalize(view);
   if(!loaded.has(key))for(const path of firstModules[key]||warmModules[key]||[])hint('modulepreload',path);
@@ -224,7 +226,7 @@ async function feedback(){ await module('./feedback-inbox.js'); return {ok:true}
 async function signups(){ await module('./signups-view.js'); return {ok:true} }
 // BLOG ③: 운영자 [블로그](?view=blog, 운영자 기능 키 blog인 계정의 메뉴). 열 때만 불러온다(모듈이 #blogView를 만든다, 쓰기는 서버가 blog 허용 계정만).
 async function blog(){ await module('./blog-view.js'); return {ok:true} }
-// SUMMARY-자료요약노트 ③: 옛 [브리핑 룸] 화면(?view=brief)은 없앴다 — 노트의 '자료 요약' 폴더를 연다(라우터 ALIAS, 이 파일 VIEW_ALIAS와 같은 값).
+// SUMMARY-자료요약노트 ③: 옛 [브리핑 룸] 화면(?view=brief)은 없앴다. V93-FT1(2026-12-09 사용자 결정): 그 옛 주소는 [파일] 화면을 연다(라우터 ALIAS, 이 파일 VIEW_ALIAS와 같은 값).
 // S68-09 READ-읽을거리함: [읽을 거리](?view=reading, 위 메뉴 잊지 말기 다음). 열 때만 불러온다(모듈이 #readingView를 만든다).
 async function reading(){ await screen('./reading.js','__KPTU_READING_READY__'); return {ok:true} }
 // SEC-기능PIN잠금 ②: [잠금](?view=lock, 계정 메뉴) — 잠긴 기능을 열 때도 문지기(feature-lock.js)가 이 화면으로 보낸다. 열 때만 불러온다(모듈이 #lockView를 만든다).
@@ -233,7 +235,7 @@ const loaders={home,weekly,basket,calendar,tasks,diary,projects,library,meetings
 // Retired addresses that open another view (옛 시험판 ?view=hwp-lab → hwp, 새 주소 ?view=reports → meetings 화면, 옛 ?view=media(성명·보도자료) → 자료실). The router uses the same map.
 // NOTE-게시 ③: 옛 [공유 페이지] 화면(?view=pages)은 없앴다 — 노트(정리함 노트 쪽, 라우터 ALIAS_SUB)를 연다.
 // UPDATE-기록숨김(2026-11-28 사용자 결정): 업데이트 기록 화면은 입구를 뺐다 — ?view=updates는 홈(라우터 VIEW_ALIAS와 같은 값, 처음 여는 주소도 화면 모듈을 받지 않음).
-const VIEW_ALIAS={updates:'home',help:'home','hwp-lab':'hwp',reports:'meetings',media:'library',news:'outside',now:'outside',journal:'home',pages:'basket',brief:'basket'};
+const VIEW_ALIAS={updates:'home',help:'home','hwp-lab':'hwp',reports:'meetings',media:'library',news:'outside',now:'outside',journal:'home',pages:'basket',brief:'files'};
 function normalize(view){
   view=VIEW_ALIAS[view]||view;
   return loaders[view]?view:'home'
@@ -276,8 +278,10 @@ const warmModules={
   diary:/*static-chain*/['./diary.js'],
   projects:/*static-chain*/['./project-system-v3.js'],
   library:/*static-chain*/['./library-upload.js'],
-  meetings:/*static-chain*/['./team-report-kit.js','./task-workflow.js','./meeting-round-detail.js','./meeting-from-files.js'],
-  team:/*static-chain*/['./suborganizations.js','./workplace-detail.js'],
+  // V93-PF1(요청 3880): 사업 관리 첫 그림이 기다리는 묶음(team.js reportKit — 주간 보고 칸·사업영역 칸 부품)과 사업영역 나무(fetchAreaTree)도 뿌리에 적는다.
+  // 전에는 이 셋이 import()로만 불려 첫 열기 때 그 사슬(약 10개)을 차례로 받았다(폰에서 4단 줄, 약 0.4초).
+  meetings:/*static-chain*/['./team-report-kit.js','./weekly-summary-table.js','./weekly-area-groups.js','./report-places-sheet.js','./task-workflow.js','./meeting-round-detail.js','./meeting-from-files.js'],
+  team:/*static-chain*/['./suborganizations.js','./org-groups-drag.js','./org-overview.js','./workplace-detail.js'],
   calls:/*static-chain*/['./call-feed.js'],
   telegram:/*static-chain*/['./telegram-feed.js'],
   photos:/*static-chain*/['./photos.js'],
@@ -326,7 +330,8 @@ function warm(){
 // PERF-첫로딩 P5-c: 화면 안에서 뒤늦게 부르는 묶음(예: 홈의 [주간 정리] 묶음)도 같은 받기 도구로 사슬을 한꺼번에 받아만 둔다.
 // 부르는 쪽은 /*static-chain*/ 목록(뿌리만, 빌드가 사슬을 채움)을 넘긴다. 받기만 하고 실행은 부르는 쪽 import() 그대로.
 function preload(paths){for(const path of paths||[])hint('modulepreload',path)}
-window.KPTUViewLoader={load,loadAll,prepare,normalize,warm,preload,style,isLoaded:view=>loaded.has(normalize(view))};
+// loading(view): 그 화면 프로그램을 지금 불러오는 중인지(V93-PF1 — 화면 모듈이 '이번 들어오기에 방금 읽었음'을 알아 같은 읽기를 두 번 하지 않게).
+window.KPTUViewLoader={load,loadAll,prepare,normalize,warm,preload,style,isLoaded:view=>loaded.has(normalize(view)),loading:view=>flights.has(normalize(view))};
 // S67-41: 공용 부품(part-styles.js)이 이 도구를 기다리고 있으면 알려 준다.
 window.dispatchEvent(new Event('kptu:view-loader-installed'));
 })();

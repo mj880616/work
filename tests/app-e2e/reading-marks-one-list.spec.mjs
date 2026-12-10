@@ -5,6 +5,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
+import { readPicked } from './helpers/read-switch.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const A = 'a6900000-0000-4000-8000-000000000001', GONE = 'a6900000-0000-4000-8000-000000000009';
@@ -59,9 +60,11 @@ const quotes = loc => loc.locator('.nh-q').allTextContents();
 async function readingMarks(page) {
   await page.evaluate(() => window.KPTURouter.go('reading'));
   await expect(page.locator('#readingView')).toBeVisible();
-  const tab = readingList(page).locator('.rd-switch [data-filter-value="marks"]');
-  await expect(tab).toHaveText(/^밑줄 \d+$/);
+  // RTB2(2026-12-10): [밑줄]은 [읽기] 아래 막대 칸(개수 없음 — 줄 수로 본다).
+  const tab = page.locator('[data-read-bar-item="marks"]:visible');
+  await expect(tab).toHaveText('밑줄');
   await tab.click();
+  await expect(readPicked(page)).toHaveText('밑줄'); // RBP1: 폰 = 막대 눌린 칸, PC = 왼쪽 고른 줄
   return tab;
 }
 // 노트 보기 [밑줄](NOTE-밑줄탭 — 옛 폴더 '밑줄' 줄 자리)을 열고 출처 칩 '전체 n'으로 개수를 본다.
@@ -90,8 +93,7 @@ for (const [label, width] of [['phone-412', 412], ['pc-1280', 1280]]) {
     const all = marks().map(h => h.quote);
 
     // 저장한 글 [밑줄]: 저장한 글에 든 글의 밑줄만이 아니라 내가 그은 밑줄 전부(지운 글·News·사회운동 글·노트) 5개.
-    let tab = await readingMarks(page);
-    await expect(tab).toHaveText('밑줄 5');
+    await readingMarks(page);
     await expect(readingRows(page)).toHaveCount(5);
     expect(await quotes(readingRows(page))).toEqual(all);
     await expect(readingRows(page).first().locator('.nh-src')).toHaveText('저장한 글');
@@ -105,15 +107,13 @@ for (const [label, width] of [['phone-412', 412], ['pc-1280', 1280]]) {
     await deleteFirst(page, noteRows(page));
     await expect(noteRows(page)).toHaveCount(4);
     expect(s.deletes).toEqual([H(1)]);
-    tab = await readingMarks(page);
-    await expect(tab).toHaveText('밑줄 4');
+    await readingMarks(page);
     await expect(readingRows(page)).toHaveCount(4);
     expect(await quotes(readingRows(page))).toEqual(all.slice(1));
 
     // 저장한 글 [밑줄]에서 지우면 노트 › 밑줄에서도 사라진다.
     await deleteFirst(page, readingRows(page));
     await expect(readingRows(page)).toHaveCount(3);
-    await expect(tab).toHaveText('밑줄 3');
     expect(s.deletes).toEqual([H(1), H(2)]);
     await noteMarks(page, width, 3);
     await expect(noteRows(page)).toHaveCount(3);

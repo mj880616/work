@@ -75,12 +75,19 @@ main{max-width:1120px;margin:0 auto;padding:34px 20px 80px}
 .tab.active{background:var(--kptu-surface);color:var(--kptu-primary-text);box-shadow:0 1px 4px rgba(20,33,48,.07)}
 label{display:flex;flex-direction:column;gap:var(--kptu-space-2);font-size:12px;font-weight:700;color:var(--kptu-muted);margin:var(--kptu-space-3) 0}
 input,select,textarea{width:100%;min-height:var(--kptu-control-height);border:1px solid var(--kptu-border-strong);border-radius:var(--kptu-radius-md);background:var(--kptu-surface);color:var(--kptu-ink);padding:8px var(--kptu-space-3);outline:none}
-input:focus,select:focus,textarea:focus{border-color:var(--kptu-primary-ink);box-shadow:0 0 0 3px var(--kptu-primary-soft)}
+/* AL2(2026-12-10, 요청 #3900): 초점 둘레(옅은 3px 띠)는 칸 안쪽에 그린다(--ds-focus-ring). 바깥에 그리면 글을 쓰는 동안 칸의 보이는 아래 끝이
+   3px 내려가 같은 줄 [저장]·[추가] 단추보다 낮아 보였다. 칸·단추 크기는 그대로, 바깥 끝은 초점 전후 같다. */
+input:focus,select:focus,textarea:focus{border-color:var(--kptu-primary-ink);box-shadow:var(--ds-focus-ring,inset 0 0 0 3px var(--kptu-primary-soft))}
 textarea{resize:vertical}
 .primary,.secondary,.ghost,.danger,.mini{min-height:var(--kptu-control-height);border:1px solid transparent;border-radius:var(--kptu-radius-md);padding:0 var(--kptu-space-3);display:inline-flex;align-items:center;justify-content:center;gap:var(--kptu-space-1);font-size:var(--ds-text-button,13px);font-weight:var(--ds-weight-medium,500);line-height:1;white-space:nowrap;text-decoration:none}
 .mini{min-height:var(--kptu-action-compact-height);font-size:11px;padding:0 var(--kptu-space-2);background:var(--kptu-surface);color:var(--kptu-muted);border-color:var(--kptu-border)}
-.primary{background:var(--kptu-primary);color:var(--kptu-on-primary)}
-.primary:hover{background:var(--kptu-primary-hover)}
+.primary{background:var(--ds-primary-fill,var(--kptu-primary));color:var(--ds-primary-fill-ink,var(--kptu-on-primary))}
+.primary:hover{background:var(--ds-primary-fill-hover,var(--kptu-primary-hover))}
+/* HOME-저장줄맞춤(2026-12-09): 채운 단추의 1px 테두리를 투명으로 두면 배율이 소수(폴드 2.625·PC 140% 등)일 때 바탕 끝이 옆 입력칸 테두리보다
+   1 화면점 위에서 흐려져, 같은 줄 [저장]·[추가]의 아래 끝이 입력칸 아래 선과 어긋나 보였다(배치 좌표는 같음). 테두리를 바탕과 같은 색으로 칠해
+   입력칸 테두리와 같은 방식으로 그린다. 작은 단추(.mini)는 자기 테두리 색 그대로(:where로 세기 0 — 화면별 border-color가 그대로 이긴다). */
+.primary:where(:not(.mini)){border-color:var(--ds-primary-fill,var(--kptu-primary))}
+.primary:where(:not(.mini)):hover{border-color:var(--ds-primary-fill-hover,var(--kptu-primary-hover))}
 .secondary{background:var(--kptu-surface);color:var(--kptu-ink);border-color:var(--kptu-border-strong)}
 .secondary:hover,.mini:hover{background:var(--kptu-surface-subtle);border-color:var(--kptu-border-strong)}
 .ghost{background:transparent;color:var(--kptu-muted)}
@@ -213,7 +220,7 @@ body:has(.kptu-undo-notice) :is(.toast,.kptu-notice){top:calc(var(--kptu-notice-
 #googleConnectBtn::after{content:none}
 
 /* List role typography. Text action buttons share the task-tab size ceiling. */
-:is(#projectsView,#meetingsView,#pagesView,#teamView) button:is(.primary,.secondary):not(.mini){font-size:var(--kptu-text-meta)}
+:is(#projectsView,#meetingsView,#pagesView,#teamView) button:is(.primary,.secondary):not(.mini):where(:not(.modal .field-btn)){font-size:var(--kptu-text-meta)} /* 칸 모양 고르기 버튼은 창 규칙(ui-standard.css .field-btn)이 정한다(V93-FM1). 세기를 올리지 않게 :where() */
 :is(#projectsView,#meetingsView,#pagesView,#teamView) button.mini{font-size:var(--kptu-text-meta)}
 :is(#projectsView,#meetingsView,#pagesView,#teamView) :is(.updated,.muted,.empty.compact){font-size:var(--kptu-text-meta)}
 :is(#projectsView,#meetingsView,#pagesView,#teamView) .empty:not(.compact){font-size:var(--kptu-text-body)}
@@ -536,7 +543,6 @@ mark.hl-mark.hl-pen{background:var(--hl-c)}
 /* V89-HL2 결정 G: 고른 글에 단 메모는 그 문단 아래 한 줄(길면 …, 누르면 펼침). 글자는 data-memo를 ::before로만 그려 글 칸 글자(밑줄 자리 계산)에 섞이지 않는다. */
 .hl-memo-line{display:block;margin:2px 0 6px 10px;-webkit-tap-highlight-color:transparent;padding-left:8px;border-left:2px solid var(--hl-line,var(--kptu-hl-yellow));color:var(--kptu-muted);font-size:var(--ds-text-meta,12px);line-height:1.5;text-indent:0;cursor:pointer;-webkit-user-select:none;user-select:none}
 .hl-memo-line::before{content:attr(data-memo);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hl-memo-line[aria-expanded="true"]::before{white-space:pre-wrap;overflow-wrap:anywhere}
 .hl-memo-line:focus-visible{outline:2px solid var(--kptu-link);outline-offset:1px}
 .hl-dots,.hl-menu-dots{display:inline-flex;flex-wrap:nowrap;align-items:center}
 .hl-menu-dots{padding:2px 6px}

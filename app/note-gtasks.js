@@ -23,6 +23,8 @@ export function noteTaskProvider(noteId, {rt = window.KPTURuntime} = {}) {
       await rt.api(endpoint('toggle'), {method: 'POST', body: {action: 'toggle', task_list_id: '@default', task_id: id, completed: !!completed}});
       told();
     },
-    pick(ids) { return rt.api(endpoint('pick'), {method: 'POST', body: {action: 'pick', task_ids: ids}}); },
+    // 지금 상태 읽기: 같은 내용의 앞선 읽기(다른 화면·앞선 맞추기)가 아직 오는 중이어도 거기에 합류하지 않고 새로 묻는다(STAB-흔들림 3654) —
+    // 합류하면 '구글에서 바뀜' 알림 전에 보낸 옛 답을 받아, 지운 할 일의 연결이 풀리지 않은 채 남았다.
+    pick(ids) { return rt.api(endpoint('pick'), {method: 'POST', body: {action: 'pick', task_ids: ids}, singleFlight: false}); },
   };
 }

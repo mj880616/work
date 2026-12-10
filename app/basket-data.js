@@ -9,6 +9,7 @@ import { bodyWithoutTitleLine } from './note-markdown.mjs';
 import { attachmentName } from './attachment-name.mjs';
 import { withBoardPlace } from './note-boards-model.mjs';
 import {word} from './brand/brand.mjs';
+import {attachEntry} from './same-file-model.mjs'; // DUP1: 붙일 노트 첨부 한 칸(서버에서 다시 읽은 줄로)
 const PAGE_SIZE = 100;
 export function validateNoteText(raw_text) {
   if (typeof raw_text !== 'string' || !raw_text.trim()) throw new Error('글을 입력해 주세요.');
@@ -193,6 +194,29 @@ export async function detachNoteFile(id, fileId, rt = window.KPTURuntime, now = 
   if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 빼 주세요.'), {code:'note_changed'});
   return {row:saved[0], already:false};
 }
+// DUP1(요청 3969) [있는 자료 붙이기]: 이미 내 작업공간에 있는 자료(자료실·사업 보고·조직 기록 자료, 또는 다른 노트·잊지 말기 첨부)의 Drive 파일을
+// 다시 올리지 않고 이 노트의 첨부 한 칸으로 붙인다. Drive 파일은 건드리지 않는다(복사·옮기기·지우기 없음).
+// - 붙일 칸은 화면이 가진 찾기 결과가 아니라 서버에서 그 자료 줄을 다시 읽어(소유자 RLS — 내 작업공간 줄만 돌아옴) 만든다. 못 읽으면 붙이지 않는다.
+// - 쓰기는 [빼기]와 같은 소유자 RLS PATCH(읽은 판 updated_at일 때만) — attachments와 updated_at만. 같은 Drive 파일이 이미 붙어 있으면 다시 붙이지 않는다.
+// - 노트를 지울 때 이 파일은 휴지통으로 가지 않는다: 서버가 다른 노트·자료가 같은 Drive 파일을 쓰면 남긴다(basket-files note-delete referenced).
+// hit: same-file.js가 찾은 곳 {kind:'document'|'note', ref:{id}, key}. 돌려줌 {attachments, already}.
+export async function attachExistingNoteFile(id, hit, rt = window.KPTURuntime, now = new Date()) {
+  const ws = workspace(rt), fail = (message, code) => Object.assign(new Error(message), {code});
+  const ref = encodeURIComponent(String(hit?.ref?.id || ''));
+  let source = null;
+  if (hit?.kind === 'document') source = await rt.api(`/rest/v1/app_documents?id=eq.${ref}&workspace_id=eq.${ws}&select=id,title,file_id,file_name,file_size,mime_type`, {singleFlight:false});
+  else if (hit?.kind === 'note') source = await rt.api(`/rest/v1/app_notes?id=eq.${ref}&workspace_id=eq.${ws}&select=id,attachments`, {singleFlight:false});
+  const entry = Array.isArray(source) && source.length === 1 ? attachEntry(hit.kind, source[0], hit.key) : null;
+  if (!entry) throw fail('붙일 자료를 찾지 못했어요. 삭제됐거나 바뀌었을 수 있어요. [그래도 업로드]로 다시 넣어 주세요.', 'existing_missing');
+  const base = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${ws}&kind=eq.note`;
+  const rows = await rt.api(`${base}&select=id,updated_at,attachments`, {singleFlight:false});
+  if (!Array.isArray(rows) || rows.length !== 1 || !rows[0]?.updated_at) throw fail('노트를 찾지 못했어요.', 'note_missing');
+  const fresh = rows[0], files = Array.isArray(fresh.attachments) ? fresh.attachments : [];
+  if (files.some(file => file?.drive_file_id === entry.drive_file_id)) return {attachments:files, already:true};
+  const saved = await rt.api(`${base}&updated_at=eq.${encodeURIComponent(fresh.updated_at)}&select=id,updated_at,attachments`, {method:'PATCH', prefer:'return=representation', body:{attachments:[...files, entry], updated_at:now.toISOString()}});
+  if (!Array.isArray(saved) || saved.length !== 1) throw fail('노트가 그사이 바뀌었어요. 노트를 다시 열어 첨부를 확인해 주세요.', 'note_changed');
+  return {attachments:Array.isArray(saved[0].attachments) ? saved[0].attachments : [...files, entry], already:false};
+}
 // The database checks the same limits (app_notes_title_check, app_notes_raw_text_check); these give plain messages first.
 export const NOTE_LIMITS = Object.freeze({title:200, text:100000});
 export function validateNoteTitle(title) {
@@ -239,7 +263,8 @@ export async function createNoteDoc({title, raw_text, markdown, doc, ai_export_a
   const metadata = {...(typeof markdown === 'boolean' ? {markdown} : {}), ...(newsId ? {news_item_id:newsId} : {}), ...(postId ? {outside_post_id:postId} : {}),
     ...(folderId && folderName ? {folder_id:folderId, folder:folderName} : {}), ...(family_list === true ? {family_list:true} : {}), ...(family_past === true && family_list !== true ? {family_past:true} : {}),
     ...(family_list !== true && family_past !== true ? {...(work_list === true ? {work_list:true} : {}), ...(work_past === true && work_list !== true ? {work_past:true} : {})} : {}),
-    ...(plainObject(source) && typeof source.url === 'string' ? {source} : {}),
+    // NOTE-파일로노트: 파일로 만든 노트의 상태(kind 'file' 맨 위 노트 / 'file-part' 그 일의 하위 노트, doc-note-import-model.mjs fileSource·partSource가 만든 모양).
+    ...(plainObject(source) && (typeof source.url === 'string' || source.kind === 'file' || source.kind === 'file-part') ? {source} : {}),
     // NOTE-블록모드찾기: 새 노트 큰 창의 [블록 모드] 값을 그 노트에 기억(setNoteBlockEdit과 같은 metadata.block_edit, 새 칸·DB 변경 없음).
     ...(typeof block_edit === 'boolean' ? {block_edit} : {}),
     // SUMMARY-자료요약노트 ①: 자료 요약 표시(metadata.summary = {doc?, by, name?, sig?}). 고정 모양으로만 만들어 쓴다(summary-note-model.mjs), 새 칸·DB 변경 없음.
@@ -258,7 +283,8 @@ export async function createNoteDoc({title, raw_text, markdown, doc, ai_export_a
 // (a pin or folder write does not move updated_at, so it never blocks this save either).
 // FORGET-노트고르기 aiExcluded: the PATCH applies only to a note kept out of AI material (ai_export_allowed=false, family notes); another
 // note is refused the same way (code note_changed), so a family line never lands in a note the AI reads.
-export async function saveNoteDoc(id, {title, raw_text, markdown, doc, version, tags, aiExcluded = false}, rt = window.KPTURuntime) {
+export async function saveNoteDoc(id, {title, raw_text, markdown, doc, version, tags, aiExcluded = false, record = false}, rt = window.KPTURuntime) {
+  if (record) return saveRecordNoteDoc(id, {doc, version, tags}, rt);
   const body = {title:validateNoteTitle(title), raw_text:validateNoteBody(raw_text)};
   // V90-TG1: 고치기 화면의 [저장]은 태그 칸도 함께 보낸다(넘기지 않으면 태그 칸은 그대로).
   if (tags !== undefined) body.tags = validateNoteTags(tags);
@@ -279,6 +305,48 @@ export async function saveNoteDoc(id, {title, raw_text, markdown, doc, version, 
   const saved = await rt.api(`${base}&${guard}`, {method:'PATCH', prefer:'return=representation', body:{...body, metadata:{...old, markdown}, updated_at:new Date().toISOString()}});
   if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
   return saved[0];
+}
+// NTR3 기록 노트(조직 노트 — 날짜 줄이 있는 노트): 본문은 서버 함수 하나(app_record_note_save)로 저장한다. 같은 거래에서 조직 기록도
+// 고친다(날짜 줄 글·날짜 칩·상세, 새 줄, 칩을 지운 줄은 휴지통). 제목·자리는 기록을 따르므로 보내지 않는다. 읽은 판(updated_at)이 아니면 서버가 거절(STALE).
+// 태그는 그 뒤 같은 판에서만 고친다(보통 노트와 같은 PATCH). 돌아오는 값은 노트 한 줄(읽기와 같은 칸).
+export const RECORD_SAVE_MESSAGES = Object.freeze({
+  RECORD_LINE_EMPTY:'날짜 줄 글이 비었어요. 글을 쓰거나 날짜 칩을 삭제해 주세요.',
+  RECORD_LINE_TOO_LONG:'날짜 줄이나 상세 글이 너무 길어요.',
+  RECORD_PARENT_IN_TRASH:'이 기록이 달린 곳이 휴지통에 있어요. 먼저 되살려 주세요.',
+  BAD_INPUT:'날짜 줄 모양을 확인해 주세요(날짜 칩 날짜·상세 자리).',
+});
+export async function saveRecordNoteDoc(id, {doc, version, tags}, rt = window.KPTURuntime) {
+  if (!doc || typeof doc !== 'object') throw new Error('노트 서식을 확인해 주세요.');
+  const changed = () => Object.assign(new Error('노트가 그사이 바뀌었어요. 최신화한 뒤 저장해 주세요.'), {code:'note_changed'});
+  if (typeof version !== 'string' || !Number.isFinite(Date.parse(version))) throw changed();
+  let res;
+  try { res = await rt.api('/rest/v1/rpc/app_record_note_save', {method:'POST', body:{p_note:id, p_doc:doc, p_base:version, p_props:null}}); }
+  catch (error) {
+    const text = `${error?.message || ''} ${error?.code || ''} ${error?.body?.message || ''}`;
+    if (/STALE/.test(text)) throw changed();
+    const key = Object.keys(RECORD_SAVE_MESSAGES).find(k => text.includes(k));
+    if (key) throw Object.assign(new Error(RECORD_SAVE_MESSAGES[key]), {code:'record_refused'});
+    throw error;
+  }
+  if (!res || res.ok !== true || typeof res.updated_at !== 'string') throw changed();
+  if (tags !== undefined) {
+    const where = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.note&updated_at=eq.${encodeURIComponent(res.updated_at)}&select=${noteFields()}`;
+    const row = await readNoteDoc(id, rt);
+    if (row && JSON.stringify(row.tags ?? []) !== JSON.stringify(validateNoteTags(tags))) {
+      const saved = await rt.api(where, {method:'PATCH', prefer:'return=representation', body:{tags:validateNoteTags(tags), updated_at:new Date().toISOString()}});
+      if (!Array.isArray(saved) || saved.length !== 1) throw changed();
+      return saved[0];
+    }
+    if (row) return row;
+  }
+  const row = await readNoteDoc(id, rt);
+  if (!row) throw Object.assign(new Error('노트를 찾지 못했어요.'), {code:'note_missing'});
+  return row;
+}
+// 기록 노트(조직 노트)인지: 읽은 본문 맨 위 단에 날짜 줄(record_line)이 있으면. 저장 길·지운 칩 확인에 쓴다.
+export function recordLinesOf(doc) {
+  const list = doc && doc.v === 'ed1' && Array.isArray(doc.doc?.content) ? doc.doc.content : [];
+  return list.filter(n => n && n.type === 'record_line' && typeof n.attrs?.rid === 'string').map(n => n.attrs.rid);
 }
 // Links, attachments and tasks stay on the same row; its kind and title change and metadata.moved_from_update_at (the time it
 // moved; the work journal's "노트: (title)" line reads it) is added. The other metadata keys are kept: the row is read again
@@ -323,15 +391,16 @@ const metaGuardValue = (key, value) => typeof value === 'string' ? `&metadata->>
 // The same guard as noteTaskGuard (basket-note-tasks.js) for the first recorded task.
 const taskGuard = id => `&metadata->tasks->0->>task_id=${id == null ? 'is.null' : 'eq.' + encodeURIComponent(typeof id === 'string' ? id : JSON.stringify(id))}`;
 const firstTaskId = metadata => { const first = Array.isArray(metadata.tasks) ? metadata.tasks[0] : null; return plainObject(first) ? first.task_id : null; };
-async function patchNoteMetadata(note, change, rt) {
+async function patchNoteMetadata(note, change, rt, extra = null) {
   const base = `/rest/v1/app_notes?id=eq.${encodeURIComponent(note.id)}&workspace_id=eq.${workspace(rt)}&kind=eq.note`;
-  const rows = await rt.api(`${base}&select=id,updated_at,metadata`, {singleFlight:false});
+  const pick = extra ? 'id,updated_at,metadata,parent_note_id' : 'id,updated_at,metadata';
+  const rows = await rt.api(`${base}&select=${pick}`, {singleFlight:false});
   if (!Array.isArray(rows) || rows.length !== 1) throw new Error('노트를 찾지 못했어요.');
   const fresh = rows[0], old = plainObject(fresh.metadata) ? fresh.metadata : {};
   const metadata = change({...old});
-  if (metadata === null) return fresh;
+  if (metadata === null && !extra) return fresh;
   const guard = `updated_at=eq.${encodeURIComponent(fresh.updated_at)}${metaGuardValue('pinned_at', old.pinned_at)}${metaGuardValue('folder', old.folder)}${metaGuardValue('folder_id', old.folder_id)}${requestsGuard(old)}${journalGuard(old)}${taskGuard(firstTaskId(old))}`;
-  const saved = await rt.api(`${base}&${guard}&select=id,updated_at,metadata`, {method:'PATCH', prefer:'return=representation', body:{metadata}});
+  const saved = await rt.api(`${base}&${guard}&select=${pick}`, {method:'PATCH', prefer:'return=representation', body:{...(metadata === null ? {} : {metadata}), ...(extra || {})}});
   if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 눌러 주세요.'), {code:'note_changed'});
   return saved[0];
 }
@@ -468,6 +537,16 @@ export function setNoteFolderRef(note, folder, rt = window.KPTURuntime, {fromId}
     if (id) { metadata.folder_id = id; metadata.folder = name; } else { delete metadata.folder_id; delete metadata.folder; }
     return metadata;
   }, rt);
+}
+// NTR1 노트 나무(docs/design/note-tree-records.md 1-2): 노트를 다른 노트 아래로(parentId) 또는 밖으로(null) 옮긴다. 폴더 표시는 folder로 함께 맞춘다
+// (하위 노트는 늘 상위 노트와 같은 폴더). 같은 작업공간·순환·세 단계는 서버 길목(private.app_note_parent_guard)이 다시 지킨다 — 거절은 23514 + NOTE_PARENT_*.
+export function setNoteParent(note, parentId, folder, rt = window.KPTURuntime) {
+  if (!noteParentReady()) return Promise.reject(Object.assign(new Error('지금은 노트를 다른 노트 안으로 옮길 수 없어요.'), {code:'parent_not_ready'}));
+  const id = folder?.id || null, name = folder ? String(folder.name || '').trim() : null;
+  return patchNoteMetadata(note, metadata => {
+    if (id) { metadata.folder_id = id; metadata.folder = name; } else { delete metadata.folder_id; delete metadata.folder; }
+    return metadata;
+  }, rt, {parent_note_id:parentId || null});
 }
 // FOLDER-순서·색 ②(S49-38 설계 3-3): '내가 정한 순서'는 노트 행의 기존 metadata.order(정수) 하나(새 칸·DB 변경 없음, 고정·폴더·보드와 같은 읽고-지키며-쓰기).
 // 순서 바꾸기는 고치기가 아니라 updated_at(고친 날)을 건드리지 않는다. 값의 뜻·계산은 folder-look-model.mjs(placeAt·sortNotesManual).

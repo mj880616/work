@@ -35,8 +35,11 @@ for(const theme of THEMES){
   const save=page.locator('#homeView [data-journal-save]').first();
   expect(await bg(save)).toBe(primary);
   // 사이드바: 지금 화면 하나만 연한 바탕 + 왼쪽 얇은 선, 주 색으로 채운 항목은 없다.
-  const filled=await nav(page).locator('button,a').evaluateAll(els=>els.filter(e=>e.getClientRects().length&&getComputedStyle(e).backgroundColor!=='rgba(0, 0, 0, 0)').map(e=>e.textContent.trim()));
+  // 운영자 전용 항목 배경색(2026-12-09 사용자 요청, docs/design-decisions.md UI-운영자줄배경색): 운영자 줄(.ds-ops-only)은 고른 표시와 다른 톤다운 바탕(--ds-ops-row-bg)만 깐다.
+  const filled=await nav(page).locator('button,a').evaluateAll(els=>els.filter(e=>e.getClientRects().length&&!e.classList.contains('ds-ops-only')&&getComputedStyle(e).backgroundColor!=='rgba(0, 0, 0, 0)').map(e=>e.textContent.trim()));
   expect(filled).toEqual(['홈']);
+  const opsBg=await rgb(page,'var(--ds-ops-row-bg)');
+  for(const c of await nav(page).locator('.ds-ops-only:visible').evaluateAll(els=>els.map(e=>getComputedStyle(e).backgroundColor))){expect(c).toBe(opsBg);expect(c).not.toBe(soft);expect(c).not.toBe(primary)}
   const home=nav(page).locator('.active:visible, [aria-current]:visible').first();
   expect(await bg(home)).toBe(soft);expect(await shadow(home)).toContain(line);
   expect(await nav(page).locator('button,a').evaluateAll((els,p)=>els.filter(e=>getComputedStyle(e).backgroundColor===p).length,primary)).toBe(0);
@@ -61,8 +64,9 @@ test('PC 1280: 이동 뒤에도 사이드바에 채워진 항목은 지금 화�
  const seen=async name=>{await expect.poll(filledNames).toEqual([name]);await expect(nav(page).locator('.active:visible, [aria-current]:visible')).not.toHaveCount(0)};
  // 자료실 → 파일: 포인터가 이전 항목(자료실) 위에 남아 있어도 표시는 한 곳.
  await nav(page).locator('.nav-sub-btn[data-view="library"]').click(); /* NAV-파일·읽기합침: [파일] 아래 하위 줄 */await expect(page.locator('#libraryView')).toBeVisible();await seen('업무 자료');
- await page.evaluate(()=>window.KPTURouter.go('files'));await expect(page.locator('#filesView')).toBeVisible();await seen('파일');
- await expect(nav(page).locator('[aria-current]')).toHaveCount(1);
+ await page.evaluate(()=>window.KPTURouter.go('files'));await expect(page.locator('#filesView')).toBeVisible();await seen('드라이브');
+ // V93-FT1 보강: [파일] 아래 첫 하위 줄 [드라이브]가 머리와 같은 화면(data-goto) — [일정]·[달력]처럼 채워지는 것은 하위 줄 하나, 지금 화면 표시는 머리(page)와 그 줄(true).
+ await expect(nav(page).locator('[aria-current]')).toHaveCount(2);await expect(nav(page).locator('.nav-btn[data-menu-id="files"]')).toHaveAttribute('aria-current','page');
  // 일정 → 사업 보고: [일정] 머리와 [달력]이 둘 다 채워지지 않는다(MTG-프로젝트합치기 3단계: [프로젝트] 줄은 없다).
  await nav(page).locator('.nav-btn[data-view="calendar"]').click();await expect(page.locator('#calendarView')).toBeVisible();await seen('달력');
  // NAV-조직사업하위줄: [조직·사업] 아래 하위 줄이 생겨 [일정]·[달력]처럼 채워지는 것은 지금 화면 하위 줄 하나(머리 줄은 채우지 않음).

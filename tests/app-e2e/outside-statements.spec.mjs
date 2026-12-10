@@ -7,6 +7,7 @@ import {screenFind} from './helpers/screen-find.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { openPane, pickMedia, leftNames, rightNames } from './helpers/media-picker.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { readRows, readPicked } from './helpers/read-switch.mjs';
 // OUTSIDE-바깥성명 ④ 화면 1 → S51-8 NEWS-전면개편 P4b(docs/design/news-overhaul.md 6.1·6.3절, 시안 mockups/news-overhaul.html): News 목록(?view=outside).
 // 탭 [전체][사회운동][언론][밑줄] + 길 '보관 ↗'(S68-24, [보관] 탭 없앰 — 읽을 거리 [News]로) — 폰 아래 떠 있는 탭 줄·폴드 오른쪽 아래·PC 위, 좌우 밀기 = 탭 이동, 고른 탭은 서버 view_prefs.news_tab.
 // 위 찾기 칸(제목 바로 거르기), [매체: 전체 ▾](자료실 분류 창 부품), 줄은 날짜 묶음 → 흰 상자 안 줄(매체 색 띠·같은 색 이름·분류 꼬리표·시각·★),
@@ -153,7 +154,6 @@ async function openOutside(page, width) {
 const root = page => page.locator('#outsideRoot');
 const rows = (page, panel) => root(page).locator(`${panel} [data-nw-key]`);
 const row = (page, key) => root(page).locator(`[data-nw-key="${key}"]:visible`);
-const tab = (page, id) => root(page).locator(`[data-os-tab="${id}"]`);
 const noWideScroll = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 // 줄·탭 밖(날짜 머리)에서 손가락으로 왼쪽(dx<0)·오른쪽으로 민다.
 async function swipeOn(locator, dx) {
@@ -169,11 +169,9 @@ for (const width of [412, 884, 1280]) {
     test.setTimeout(90000);
     const { errors, server } = await start(page, width);
     await openOutside(page, width);
-    // 탭 다섯(S69-70 [메모] 더함), 처음은 [전체](news_tab·옛 now_tab 둘 다 없음 → 저장 안 함).
-    await expect(root(page).getByRole('tab')).toHaveText(['글', '밑줄', '메모']);
-    // S68-28: 탭 줄에는 탭 다섯만 — 옛 '보관 ↗' 길도 없다(읽을 거리로 보낸 글은 메뉴 '읽을 거리').
-    await expect(root(page).locator('[data-os-tabs] button')).toHaveText(['글', '밑줄', '메모']);
-    await expect(root(page).locator('[data-os-tabs]')).not.toContainText('보관');
+    // RTB2(2026-12-10): 화면 안 탭 줄은 없고 [읽기] 아래 막대(옛 '보관 ↗' 길도 없음). 처음은 [전체](news_tab·옛 now_tab 둘 다 없음 → 저장 안 함).
+    await expect(root(page).getByRole('tab')).toHaveCount(0);
+    await expect(readRows(page)).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']); // RBP1: 폰 = 아래 막대, PC = 왼쪽 [읽기] 아래 줄
     await expect(root(page)).toHaveAttribute('data-tab', 'all');
     await expect(page.locator('#osTitle')).toHaveText('읽을 거리');
     // [전체] = 사회운동 글 + 언론 기사를 시각 최신 순으로(날짜 묶음 → 흰 상자).
@@ -210,11 +208,12 @@ for (const width of [412, 884, 1280]) {
     expect(server.calls.find(c => c.what === 'app_outside_reads' && c.method === 'GET').query).toContain('workspace_id=eq.w');
     expect(await noWideScroll(page)).toBe(true);
 
-    // 탭 자리(명진 11/06): 폰 = 아래 가운데 떠 있음, 폴드 = 오른쪽 아래, PC = 위.
-    const tb = await segBox(root(page).locator('[data-os-tabs]')), vw = width, top = await root(page).locator('[data-nw-all]').boundingBox(); // S70-54: 옛 찾기 줄은 없고 탭 줄 바로 아래가 목록
-    if (width <= 760) { expect(Math.abs(tb.x + tb.width / 2 - vw / 2)).toBeLessThan(4); expect(tb.y).toBeGreaterThan(700); }
-    else if (width < 1200) { expect(vw - (tb.x + tb.width)).toBeLessThan(20); expect(tb.y).toBeGreaterThan(800); }
-    else expect(tb.y + tb.height).toBeLessThanOrEqual(top.y + 1);
+    // RTB2: 아래 막대 자리 — 폰 틀은 하단바 바로 위 가운데. RBP1: PC 틀에는 막대가 없다. 자세한 자리는 read-bottom-bar.spec.mjs·read-bar-phone-only.spec.mjs.
+    if (width <= 760) {
+      const tb = await segBox(page.locator('[data-read-bar]:visible')), vw = width;
+      expect(Math.abs(tb.x + tb.width / 2 - vw / 2)).toBeLessThan(4);
+      expect(tb.y).toBeGreaterThan(700);
+    } else await expect(page.locator('[data-read-bar]')).toHaveCount(0);
 
     // 상세를 열면 읽음 한 줄(on_conflict + ignore-duplicates = 이미 있으면 그대로), 줄은 흐리게.
     await p1.locator('.now-open').click();
@@ -249,7 +248,8 @@ for (const width of [412, 884, 1280]) {
       await openPane(page, group);
       await expect(rightNames(page)).toHaveText(names);
     }
-    await expect(pick.locator('.lu-move-foot')).toBeHidden();
+    // V93-MD5: 아래 줄에는 [매체 삭제] 하나뿐(새 폴더·폴더 밖 단추 없음).
+    await expect(pick.locator('.lu-move-foot button')).toHaveText(['매체 삭제']);
     if (process.env.S62_SHOT) await page.screenshot({ path: `${process.env.S62_SHOT}/news-media-picker-${width}.png` });
     await pickMedia(page, 'g:party', 'g:party');
     await expect(dd).toHaveText('매체: 정당');
@@ -263,17 +263,17 @@ for (const width of [412, 884, 1280]) {
     await pick.locator('[data-lu-move-folder="t:all"]').click();
     await expect(rows(page, '[data-nw-all]')).toHaveCount(POSTS.length + NEWS.length);
 
-    // VIEW-탭거르기통일: 탭은 [글|밑줄|메모] — 폰·폴드는 줄 밖(날짜 머리)을 왼쪽으로 밀면 [밑줄], 오른쪽으로 밀면 다시 [글](마지막 글 칸).
+    // VIEW-탭거르기통일: 탭은 [글|밑줄|메모]. RSW1(2026-12-10 사용자 결정, 요청 3976번): 줄 밖(날짜 머리)을 좌우로 밀어도 보기는 그대로(눌러서만 옮김).
     // 사회운동·언론은 ▾ [매체: …] 맨 위 묶음 줄로 고른다. 고른 글 칸은 서버 view_prefs.news_tab.
     if (width < 1200) {
-      await swipeOn(root(page).locator('[data-nw-all] .nw-day-head').first(), -160);
-      await expect(root(page)).toHaveAttribute('data-tab', 'marks');
-      await expect(root(page).locator('[data-os-tab="marks"]')).toHaveAttribute('aria-selected', 'true');
-      await swipeOn(root(page).locator('[data-now-panel-marks]'), 160);
-      await expect(root(page)).toHaveAttribute('data-tab', 'all');
+      for (const dx of [-160, 160]) {
+        await swipeOn(root(page).locator('[data-nw-all] .nw-day-head').first(), dx);
+        await page.waitForTimeout(150);
+        await expect(root(page)).toHaveAttribute('data-tab', 'all');
+        await expect(readPicked(page)).toHaveText('읽을 거리'); // 폰 = 아래 막대 눌린 칸, PC = 왼쪽 [읽기] 아래 고른 줄(RBP1)
+      }
     }
     await pickNowGroup(page, 'movement');
-    await expect(root(page).locator('[data-os-tab="text"]')).toHaveAttribute('aria-selected', 'true');
     await expect(dd).toHaveText('매체: 사회운동 전체');
     await expect(dd).toHaveClass(/is-set/);
     await expect(root(page)).toHaveAttribute('data-tab', 'movement');
@@ -308,7 +308,6 @@ for (const width of [412, 884, 1280]) {
     const sw = key => root(page).locator(`[data-os-source="${key}"]`);
     await expect(sw('kctu')).toBeVisible();
     await expect(page.locator('.sf-tools [data-nw-media]')).toBeHidden();
-    await expect(root(page).locator('[data-os-tabs]')).toBeHidden();
     await expect(sw('kptu')).toHaveAttribute('aria-checked', 'false');
     await expect(root(page).locator('[data-os-on-count]')).toHaveText('켬 4');
     // NEWS-출처목록가나다: 묶음 순서는 그대로(노동·정당·국제), 묶음 안은 가나다(카탈로그는 민주노총 → 공공운수노조 순서).
@@ -523,15 +522,15 @@ for (const width of [344, 390, 690, 1280]) {
     expect(lb.x - (nb.x + nb.width)).toBeLessThan(16);
     expect(mb.x).toBeGreaterThan(lb.x + lb.width);
     // 한 줄: 이름·새 글·[매체 ▾]·⋯의 세로 가운데가 같은 줄, 머리 줄 높이는 한 줄(48px 이하), 오른쪽 끝이 화면 밖으로 넘지 않음.
-    // S71-59 UI-화면메뉴안으로: PC 틀은 [매체 ▾]·⋯가 맨 위 줄이 아니라 화면 안 탭 줄(전체·사회운동·언론·밑줄·메모) 오른쪽 끝.
+    // S71-59 UI-화면메뉴안으로: PC 틀은 [매체 ▾]·⋯가 맨 위 줄이 아니라 화면 안 첫 줄 오른쪽 끝(RTB2: 화면 안 탭 줄은 없앴다 — 그 화면 첫 줄 자기 줄).
     const mid = b => b.y + b.height / 2;
     if (width <= 760) for (const b of [lb, mb, more]) expect(Math.abs(mid(b) - mid(nb))).toBeLessThan(6);
     else {
       expect(Math.abs(mid(lb) - mid(nb))).toBeLessThan(6);
       await expect(page.locator('[data-app-topline] :is([data-nw-media],[data-os-more])')).toHaveCount(0);
-      const tabs = await page.locator('#outsideRoot > .os-tabs').boundingBox(), view = await page.locator('#outsideView').boundingBox();
-      for (const b of [mb, more]) expect(Math.abs(mid(b) - mid(tabs))).toBeLessThan(6);
-      expect(mb.x).toBeGreaterThan(tabs.x + tabs.width);
+      const view = await page.locator('#outsideView').boundingBox();
+      expect(Math.abs(mid(mb) - mid(more))).toBeLessThan(6);
+      expect(more.x).toBeGreaterThan(mb.x + mb.width - 1);
       expect(view.x + view.width - (more.x + more.width)).toBeLessThanOrEqual(12);
     }
     expect((await line.boundingBox()).height).toBeLessThanOrEqual(48);
@@ -545,8 +544,6 @@ for (const width of [344, 390, 690, 1280]) {
     // [사회운동] 탭: 그 목록의 오늘 묶음(p1 하나, 안 읽음) 수로 바뀐다. [밑줄]은 날짜 묶음이 없어 비운다.
     await pickNowGroup(page, 'movement');
     await expect(lead).toHaveText('새 글 1');
-    await tab(page, 'marks').click();
-    await expect(lead).toBeHidden();
     await pickNowGroup(page, 'all');
     await expect(lead).toHaveText('새 글 2');
     // 긴 매체 이름을 골라도 한 줄 그대로: 넘치지 않고 이름·새 글 수는 잘리지 않는다(좁으면 [매체 ▾] 칩이 먼저 줄어듦).
@@ -592,16 +589,19 @@ for (const width of [412, 690, 1280]) test(`VIEW-탭거르기통일 ${width}: �
   const { errors, server } = await start(page, width);
   await backupStub(page);
   await openOutside(page, width);
-  const tabs = root(page).locator('[data-os-tabs]'), dd = page.locator('[data-nw-media]:visible'), text = tabs.locator('[data-os-tab="text"]');
-  await expect(tabs.getByRole('tab')).toHaveText(['글', '밑줄', '메모']);
+  // RTB2(2026-12-10): 화면 안 [글|밑줄|메모] 탭 줄은 없앴다 — 같은 공용 ⑤ 모양인 [읽기] 아래 막대의 눌린 칸 [읽을 거리]와 ▾를 비교한다.
+  // RBP1: PC 틀에는 아래 막대가 없다 — ▾만 같은 기준 높이·바탕인지 본다.
+  const bar = width <= 760, tabs = page.locator('[data-read-bar]:visible'), dd = page.locator('[data-nw-media]:visible'), text = tabs.locator('[data-read-bar-item="feed"]');
+  await expect(readRows(page)).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']);
   const look = l => l.evaluate(el => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return { h: Math.round(r.height), font: s.fontSize, bg: s.backgroundColor, fg: s.color }; });
-  const t = await look(text), d = await look(dd);
-  expect(t.h).toBe(32); expect(d.h).toBe(32); expect(d.font).toBe(t.font); expect(d.bg).toBe(t.bg); expect(d.fg).toBe(t.fg);
-  expect(t.bg).toBe('rgb(230, 228, 223)'); // 기본 차분한 회색
+  const d = await look(dd);
+  expect(d.h).toBe(32); expect(d.bg).toBe('rgb(230, 228, 223)'); // 기본 차분한 회색
+  if (bar) { const t = await look(text); expect(t.h).toBe(32); expect(d.font).toBe(t.font); expect(d.bg).toBe(t.bg); expect(d.fg).toBe(t.fg); }
+  else await expect(page.locator('[data-read-bar]')).toHaveCount(0);
   await expect(dd).toHaveText('매체: 전체 글'); await expect(dd).not.toHaveClass(/is-set/);
   // ▾ 맨 위 묶음 줄 → 사회운동 글만. 탭은 그대로 [글].
   await pickNowGroup(page, 'movement');
-  await expect(text).toHaveAttribute('aria-selected', 'true');
+  await expect(readPicked(page)).toHaveText('읽을 거리');
   await expect(dd).toHaveText('매체: 사회운동 전체'); await expect(dd).toHaveClass(/is-set/);
   await expect(root(page).locator('[data-os-list] [data-nw-key]').first()).toBeVisible();
   await expect(root(page).locator('[data-now-panel-all]')).toBeHidden();
@@ -609,7 +609,7 @@ for (const width of [412, 690, 1280]) test(`VIEW-탭거르기통일 ${width}: �
   // 화면 열 때 한 번에 최종 모양: ▾ 상자가 처음 보이는 순간부터 글자·탭 칸 수가 바뀌지 않는다(늦게 덮어쓰기 없음).
   await page.addInitScript(() => {
     window.__vfSeen = [];
-    const look = () => { const b = document.querySelector('[data-nw-media]'); if (!b || !b.getClientRects().length) return; const v = `${b.textContent}|${document.querySelectorAll('#outsideRoot [data-os-tab]').length}|${b.className.includes('is-set')}`; if (window.__vfSeen.at(-1) !== v) window.__vfSeen.push(v); };
+    const look = () => { const b = document.querySelector('[data-nw-media]'); if (!b || !b.getClientRects().length) return; const v = `${b.textContent}|${document.querySelectorAll('[data-read-bar] .ds-seg-btn').length}|${b.className.includes('is-set')}`; if (window.__vfSeen.at(-1) !== v) window.__vfSeen.push(v); };
     new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
   });
   await page.reload();
@@ -617,7 +617,7 @@ for (const width of [412, 690, 1280]) test(`VIEW-탭거르기통일 ${width}: �
   await expect(root(page)).toHaveAttribute('data-tab', 'movement');
   await expect(page.locator('[data-nw-media]:visible')).toHaveText('매체: 사회운동 전체');
   await page.waitForTimeout(800);
-  expect(await page.evaluate(() => window.__vfSeen)).toEqual(['매체: 사회운동 전체|3|true']);
+  expect(await page.evaluate(() => window.__vfSeen)).toEqual([`매체: 사회운동 전체|${width <= 760 ? 4 : 0}|true`]);
   // THEME-흙빛·탭색: 메뉴 › 화면 색 창 아래 '버튼·탭 색'(옛 내 프로필 장): 열네 칸, 기본 회색 → 남색.
   await page.locator('#appView>.app-topline [data-account-open]:visible,#mobileMenuTab:visible').click();
   await page.locator(width <= 760 ? '#mobileMenu [data-theme-open]' : '#sidebarThemeBtn').click();
@@ -635,7 +635,7 @@ for (const width of [412, 690, 1280]) test(`VIEW-탭거르기통일 ${width}: �
   await expect(page.locator('#themeModal')).toBeHidden();
   // 다른 화면(읽을 거리·일정 보기 탭)도 같은 바탕색.
   await page.evaluate(() => window.KPTURouter.go('outside'));
-  await expect(text).toHaveCSS('background-color', 'rgb(59, 74, 99)');
+  if (width <= 760) await expect(text).toHaveCSS('background-color', 'rgb(59, 74, 99)');
   await expect(page.locator('[data-nw-media]:visible')).toHaveCSS('background-color', 'rgb(59, 74, 99)');
   await page.evaluate(() => window.KPTURouter.go('calendar'));
   await expect(page.locator('#calendarView .calendar-view-switch [aria-pressed="true"]')).toHaveCSS('background-color', 'rgb(59, 74, 99)');
@@ -650,11 +650,11 @@ for (const width of [412, 690, 1280]) test(`VIEW-탭거르기통일 ${width}: �
   // 어두운 화면에서도 대비 4.5:1 이상.
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.evaluate(() => window.KPTURouter.go('outside'));
-  expect(await text.evaluate(new Function(`return ${CONTRAST}`)())).toBeGreaterThanOrEqual(4.5);
+  if (bar) expect(await text.evaluate(new Function(`return ${CONTRAST}`)())).toBeGreaterThanOrEqual(4.5);
   expect(await page.locator('[data-nw-media]:visible').evaluate(new Function(`return ${CONTRAST}`)())).toBeGreaterThanOrEqual(4.5);
   await page.emulateMedia({ colorScheme: 'light' });
   // 기본 회색으로 돌리면 서버 칸을 지우고 html 속성도 없다. 화면 바꾸기가 끝난 뒤(읽을 거리 탭이 보이고 앱이 준비된 상태) 메뉴를 연다.
-  await expect(text).toBeVisible(); await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
+  await expect(bar ? text : page.locator('[data-nw-media]:visible')).toBeVisible(); await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
   await page.locator('#appView>.app-topline [data-account-open]:visible,#mobileMenuTab:visible').click();
   const themeOpen = page.locator(width <= 760 ? '#mobileMenu [data-theme-open]' : '#sidebarThemeBtn');
   await expect(themeOpen).toBeVisible();

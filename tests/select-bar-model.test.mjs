@@ -57,9 +57,10 @@ test('모양 한 곳: 늘 한 줄(nowrap·고정 높이), 단추 테두리·바�
 
 test('쓰는 곳: 파일·자료실·노트·사진 위 막대가 같은 부품을 쓰고 그린 뒤 맞춘다', () => {
   const files = read('files.js'), lib = read('library-upload.js'), notes = read('basket-notes.js'), photos = read('photos.js'), html = read('index.html');
-  assert.match(files, /function paintBar\(\) \{ return keepFxMenus\(\(\) => \{ paintBarNow\(\); fitSelectBar\(\$\('\[data-fx-bar\]'\)\); \}\); \}/);
-  assert.match(lib, /function luSyncPicks\(\)\{luSyncPicksNow\(\);fitSelectBar\(document\.querySelector\('#librarySelectBar'\)\)\}/);
-  assert.match(notes, /function paintSelectBar\(\) \{ paintSelectBarNow\(\); fitSelectBar\(host\.querySelector\('\[data-nx-select-bar\]'\)\); \}/);
+  // PCM3: 그린 뒤 막대 [메뉴](고른 줄·개수)를 알려 주고 맞춘다.
+  assert.match(files, /function paintBar\(\) \{ return keepFxMenus\(\(\) => \{ paintBarNow\(\); const bar = \$\('\[data-fx-bar\]'\); bindSelectBarMenu\(bar, \{count: fxBarCount, rows: fxBarRows\}\); fitSelectBar\(bar\); \}\); \}/);
+  assert.match(lib, /function luSyncPicks\(\)\{luSyncPicksNow\(\);const bar=document\.querySelector\('#librarySelectBar'\);bindSelectBarMenu\(bar,\{count:luBarCount,rows:luBarRows\}\);fitSelectBar\(bar\)\}/);
+  assert.match(notes, /function paintSelectBar\(\) \{ paintSelectBarNow\(\); const bar = host\.querySelector\('\[data-nx-select-bar\]'\); bindSelectBarMenu\(bar, \{count:barCount, rows:barRows\}\); fitSelectBar\(bar\); \}/);
   assert.match(photos, /class="photos-sel kptu-selbar"/);
   // 자료실 한꺼번에 바꾸기 셋은 늘 ⋯ 안(살릴 것 1).
   for (const k of ['project', 'organization', 'category']) assert.match(html, new RegExp(`data-lu-bulk="${k}"[^>]*data-sb-more`));

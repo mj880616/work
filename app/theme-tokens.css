@@ -88,6 +88,8 @@
   --ds-text-head:15px;
   --ds-text-title:18px;--ds-text-row:13px;--ds-text-meta:12px;--ds-text-section:13px;
   --ds-text-button:13px;--ds-text-read:15px;
+  /* S87-09 보드 노트·파일 카드(A안, docs/design/approved/board-card-A.md): 제목 14px · 아이콘 18px · 노트 아이콘 남색 선 · 고른 카드 연한 남색 바탕. 카드 기본 폭·높이(210×40)는 note-board-model.mjs CARD_W×CARD_H와 같다. */
+  --ds-text-board-card:14px;--ds-board-icon:18px;--ds-board-card-w:210px;--ds-board-card-h:40px;--ds-board-card-ink:#4a5a78;--ds-board-card-sel:rgba(74,90,120,.08);
   /* WEEKLY-제목서식(2026-11-28 사용자 결정 시안 A, docs/design/approved/weekly-tidy.md ③): 주간 보고 화면 제목 세 단계는 노조 한글 양식
      (큰 제목 18pt · 중간 제목 16pt · 작은 제목 14.5pt · 바탕글 13pt, docs/hwp-style-map.md)을 화면 크기로 줄인 값과 양식 색.
      1.(큰 제목) 붉은 갈색 · 1)(중간 제목) 네이비 · (1)(작은 제목) 초록. 본문은 --ds-text-row. 색은 테마와 관계없이 고정, 어두운 바탕은 아래 다크 값. */
@@ -292,6 +294,9 @@
      할 일 체크 움직임(작아짐·물결 → 채움·체크 → 줄 긋기)은 --ds-check-ms 안에 끝난다. */
   --ds-press-scale:.94;--ds-press-scale-wide:.985;--ds-press-tint:rgb(0 0 0 / 14%);--ds-press-ms:40ms;--ds-check-ms:240ms;
   --ds-done-ink:var(--kptu-success);
+  /* 운영자 전용 항목 배경색(2026-12-09 사용자 요청): 서버 허용 표로만 켜지는 메뉴 줄(.ds-ops-only, ops-mark.mjs)의 톤다운 바탕. 눈부시지 않게 흐린 글자색을 바탕에 조금 섞는다.
+     줄에 손을 올리거나(hover) 고른 줄 표시는 각 부품 그대로 이 바탕 위에 덮는다. 어두운 값은 아래 다크 모드 절. */
+  --ds-ops-row-bg:color-mix(in srgb,var(--kptu-muted) 12%,var(--kptu-surface));
 }
 /* 다크 모드(3/3 8-9e-3에서 켬): 기기 설정이 어두우면 Web2 전체(창 포함)가 어두운 값으로 바뀐다.
    값만 바꾸고 규칙은 그대로 토큰을 읽는다. 테마별로는 계정 색(--kptu-primary 계열)만 다시 정한다.
@@ -381,6 +386,7 @@
     --ds-news-tag-politics-soft:#1b2a3d;--ds-news-tag-politics-ink:#9fc4f0;
     --ds-news-tag-intl-soft:#1c3022;--ds-news-tag-intl-ink:#9fd2a9;
     --ds-news-tag-statement-soft:#2b2440;--ds-news-tag-statement-ink:#c8b5ee;
+    --ds-board-card-ink:#9fb0cf;--ds-board-card-sel:rgba(159,176,207,.14);
     --ds-file-pdf-soft:#3d1f1b;--ds-file-pdf-ink:#f2a097;
     --ds-file-hwp-soft:#1b2a3d;--ds-file-hwp-ink:#9fc4f0;
     --ds-file-xls-soft:#1c3022;--ds-file-xls-ink:#9fd2a9;
@@ -407,6 +413,8 @@
     --ds-folder-0-ico:#c99a4a;
     --ds-folder-1-ico:#c27a72;--ds-folder-1-tag:#4b2f2c;--ds-folder-1-paper:#cab0ab;--ds-folder-2-ico:#c79a62;--ds-folder-2-tag:#4a3925;--ds-folder-2-paper:#cbb8a0;--ds-folder-3-ico:#9aad66;--ds-folder-3-tag:#393f26;--ds-folder-3-paper:#bec1b1;--ds-folder-4-ico:#62b3a5;--ds-folder-4-tag:#214440;--ds-folder-4-paper:#b0c6c1;--ds-folder-5-ico:#6ba0c8;--ds-folder-5-tag:#23394a;--ds-folder-5-paper:#b3c1cb;--ds-folder-6-ico:#8f8dcc;--ds-folder-6-tag:#34335a;--ds-folder-6-paper:#b8bbc7;--ds-folder-7-ico:#c283ae;--ds-folder-7-tag:#482c3f;--ds-folder-7-paper:#cab6bf;--ds-folder-8-ico:#9aa5ae;--ds-folder-8-tag:#363d44;--ds-folder-8-paper:#bcc0c4;
     /* 떠 있는 창·동그란 [+]의 그림자와 창 뒤 어둡게 하는 막은 어두운 바탕에서 보이도록 더 진하게. */
+    /* 운영자 전용 항목 배경색 어두운 값: 어두운 바탕에서도 구분되게 조금 더 섞는다. */
+    --ds-ops-row-bg:color-mix(in srgb,var(--kptu-muted) 20%,var(--kptu-surface));
     --kptu-shadow-float:0 8px 24px rgba(0,0,0,.45);--kptu-shadow-modal:0 18px 48px rgba(0,0,0,.55);
   }
   :root[data-theme="navy"]{
@@ -462,6 +470,13 @@
 :root[data-pick-tone="charcoal"]{--ds-pick-bg:#5b5a55;--ds-pick-ink:#f6f4ee;--ds-pick-chev:var(--ds-pick-chev-light)}
 :root[data-pick-tone="navy"]{--ds-pick-bg:#3b4a63;--ds-pick-ink:#f6f4ee;--ds-pick-chev:var(--ds-pick-chev-light)}
 :root[data-pick-tone="forest"]{--ds-pick-bg:#3e5a48;--ds-pick-ink:#f6f4ee;--ds-pick-chev:var(--ds-pick-chev-light)}
+/* AL2(2026-12-10 사용자 "버튼 단추 색깔도 화면 색상에서 정한 색과 연동이 안 되는 듯", 요청 #3900): 주 단추(채운 [저장]·[추가]·[만들기] 등)의 바탕·글자 한 곳.
+   기본은 화면 색의 강조색(--kptu-primary). 화면 색 창 아래 '버튼·탭 색'을 고르면(html data-pick-tone) 탭 고른 칸과 같은 색을 따른다 — 이름이 '버튼·탭 색'인데 탭만 바뀌던 것.
+   주 단추 규칙(base-ui.css .primary와 화면별 주 단추)은 이 토큰만 읽는다. 시험: tests/app-e2e/primary-button-tone.spec.mjs. */
+/* 입력칸 초점 둘레: 칸 안쪽 옅은 띠(바깥 끝은 초점 전후 같음 — 옆 단추와 아래 선이 맞는다). base-ui.css input:focus·날짜 칸이 읽는다. */
+:root{--ds-focus-ring:inset 0 0 0 3px var(--kptu-primary-soft)}
+:root{--ds-primary-fill:var(--kptu-primary);--ds-primary-fill-ink:var(--kptu-on-primary);--ds-primary-fill-hover:var(--kptu-primary-hover)}
+:root[data-pick-tone]{--ds-primary-fill:var(--ds-pick-bg);--ds-primary-fill-ink:var(--ds-pick-ink);--ds-primary-fill-hover:color-mix(in srgb,var(--ds-pick-bg) 88%,var(--ds-pick-ink))}
 /* 어두운 화면: 같은 계열을 어두운 바탕에 섞은 값 + 밝은 글자(대비 4.5:1 이상). */
 @media (prefers-color-scheme:dark){
   :root{--ds-pick-bg:#3d3d38;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark);--ds-pick-chev-on-dark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23ebe9e1' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}

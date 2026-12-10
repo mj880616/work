@@ -4,6 +4,7 @@ import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { readRows } from './helpers/read-switch.mjs';
 // S48-27 OUTSIDE-글상세·관심환류 ③④(docs/design/outside-statements.md 12절, 요청함 11/01 23:12, 명진 결정 23:14·23:16):
 // 메뉴 'News' 하나(S51-17 P5 이름 바꿈) + 탭 [전체] [사회운동] [언론] [보관](S51-8, 마지막 탭 서버 기억 news_tab), 글 줄 전체 누름 → 상세
 // (꼬리 줄·요약·시사점(주요 문장·나와의 연관 접기)·원문 전체·함께 볼 것(접기) + [☆ 별표] [메모] [관심 없음] … [원래 사이트 ↗], S51-14 P4c; S67-09 [보관] 단추는 별표로 합침),
@@ -124,7 +125,9 @@ for (const width of [412, 884, 1280]) {
     // 메뉴 'News' 하나(뉴스 클리핑 칸 없음), 탭 [전체][사회운동][언론][밑줄](S68-24 [보관] 탭 없앰), 처음은 [전체] → [사회운동]으로.
     await expect(page.locator('#osTitle')).toHaveText('읽을 거리');
     await expect(page.locator('.nav-btn[data-view="news"], #mobileMenu [data-view="news"]')).toHaveCount(0);
-    await expect(root(page).getByRole('tab')).toHaveText(['글', '밑줄', '메모']);
+    // RTB2(2026-12-10): 화면 안 [글|밑줄|메모] 탭 줄은 없고 [읽기] 아래 막대(read-bottom-bar.spec.mjs).
+    await expect(root(page).getByRole('tab')).toHaveCount(0);
+    await expect(readRows(page)).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']); // RBP1: 폰 = 아래 막대, PC = 왼쪽 [읽기] 아래 줄
     await expect(root(page)).toHaveAttribute('data-tab', 'all');
     if (width > 760) await expect(detail(page).locator('.nd-title')).toHaveText('[성명] 가상 철도 민영화 반대'); // [전체]에서 맨 위 글을 한 번 연 뒤 탭을 옮긴다
     await pickNowGroup(page, 'movement');
@@ -186,6 +189,7 @@ for (const width of [412, 884, 1280]) {
     await nd.locator('[data-nd-act="star"]').click();
     await expect(nd.locator('[data-nd-act="star"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(nd.locator('[data-nd-act="star"]')).toHaveText('저장됨 ✓'); // S69-03: 눌린 상태 글자
+    await expect.poll(() => server.calls.filter(c => c.what === 'rpc/app_reading_keep').length).toBeGreaterThan(0); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
     expect(server.calls.filter(c => c.what === 'rpc/app_reading_keep').at(-1).body).toEqual({ p_workspace: 'w', p_source: 'outside', p_article: P1, p_on: true, p_saved_at: null });
     expect(server.calls.some(c => c.what === 'app_outside_article_marks' && c.method !== 'GET')).toBe(false);
     await expect.poll(() => server.signals).toEqual([{ workspace_id: 'w', article_id: P1, action: 'star' }]);
@@ -255,7 +259,7 @@ for (const width of [412, 884, 1280]) {
     await page.keyboard.press('Escape');
 
     // 읽을 거리로 보낸 글(S68-24·S68-27·S68-28·S68-29): News 탭 줄에는 '보관' 길이 없고, 메뉴 '읽을 거리' [전체]에 방금 보낸 사회운동 글(P1) + 옮겨 온 글(P2) — 평범한 줄([News] 칩·꼬리표 없음).
-    await expect(root(page).locator('[data-os-tabs] button')).toHaveText(['글', '밑줄', '메모']);
+    await expect(root(page).locator('[data-os-tabs]')).toHaveCount(0);
     await page.evaluate(() => window.KPTURouter.go('reading'));
     const rd = page.locator('#readingView');
     await expect(rd).toBeVisible();
@@ -351,12 +355,14 @@ for (const width of [412, 1280]) {
     await star.click();
     await expect(star).toHaveText('저장');
     await expect(star).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(() => server.calls.filter(c => c.what === 'rpc/app_reading_keep').at(-1)?.body.p_on).toBe(false); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
     expect(server.calls.filter(c => c.what === 'rpc/app_reading_keep').at(-1).body).toEqual({ p_workspace: 'w', p_source: 'outside', p_article: P2, p_on: false, p_saved_at: null });
     await expect(page.locator('#kptuNotice:not([hidden]) .kptu-notice-text')).toHaveText('저장한 글에서 삭제했어요');
     await page.waitForTimeout(2500);
     await page.locator('#kptuNotice .kptu-notice-undo').click();
     await expect(star).toHaveText('저장됨 ✓');
     await expect(star).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => server.calls.filter(c => c.what === 'rpc/app_reading_keep').at(-1)?.body.p_on).toBe(true); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
     expect(server.calls.filter(c => c.what === 'rpc/app_reading_keep').at(-1).body).toMatchObject({ p_article: P2, p_on: true, p_saved_at: '2026-10-05T02:00:00Z' });
     await expect(acts.locator('[data-nd-act="dismiss"]')).toHaveCount(0);
 

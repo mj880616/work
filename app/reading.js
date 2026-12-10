@@ -13,7 +13,7 @@
 //   ② [삭제]는 News 줄 ★ 끄기와 같은 dropSaved(서버 함수 app_reading_keep — 이 줄을 지우고 News 쪽 표시도 끔, 5초 [되돌리기]). 이름은 똑같이 '삭제'.
 //   키가 없거나 답을 모르면 News 쪽 길은 부르지 않는다(연결된 줄도 이 화면 보기로 열고, 삭제는 읽을 거리 지우기).
 // - S68-33 READ-글자크기(명진 11/23 02:30 "+ - 버튼 텍스트 크기"): 글 보기 머리 단추줄 끝 [−][+] — 공용 text-size.js(News 글 상세와 같은 다섯 단계·서버 값 news_font).
-import {DEFAULT_FILTER, keepFilter, filterEntries, filterOptions, nextFilter, entriesOf, linkOf, emptyText, lineOf, stateLine, canRetry, requestLine, paragraphs, sourceOf, readingUrl, isId, refetchBatches, stopsAuto, readingNote} from './reading-model.mjs';
+import {DEFAULT_FILTER, keepFilter, filterEntries, filterOptions, entriesOf, linkOf, emptyText, lineOf, stateLine, canRetry, requestLine, paragraphs, sourceOf, readingUrl, isId, refetchBatches, stopsAuto, readingNote} from './reading-model.mjs';
 import {CHANGED, listItems, getItem, addItem, removeItem, setRead, setArea, setTitle, linkedTitleFixes, saveLinkedTitles, fetchBody, fetching, folderColumn, readFolders, createFolder, renameFolder, deleteFolder, moveFolder, moveItems} from './reading-data.js';
 import {OUTSIDE, OUTSIDE_NAME, ALL, NAME_MAX, FOLDER_DEPTH_LIMIT, keepFolder, folderOfRow, inFolder, folderTreeRows, sortFolders, nextSort, folderName, nameTaken, parentOf, childrenOf, moveBlocked, canMakeIn} from './reading-folders-model.mjs';
 import {folderRowItems} from './folder-row-menu.mjs'; // V91-MU1 ③ 폴더 줄 ⋯ 한 표
@@ -25,7 +25,8 @@ import {highlightRowHtml} from './now-highlights.js';
 import {sourceTag} from './text-highlights-model.mjs';
 import {visibleMarks, marksNewsOn} from './note-news-marks-model.mjs';
 import {requestNewsOpen} from './news-request.mjs';
-import {openOnScreen} from './source-open.js';
+import {openOnScreen, openTelegramItem} from './source-open.js';
+import {lockedLineHtml} from './locked-line.mjs';
 import {requestBasketNote, requestNoteDocOpen} from './basket-note-tasks.js';
 import {createNoteDoc} from './basket-data.js';
 import {bindSelectZone} from './text-select-bar.js';
@@ -36,8 +37,10 @@ import {waitHtml, failHtml, emptyEl} from './wait-state.js';
 import {notify, askConfirm, askText} from './small-notice.js';
 import {word, APP_NAME} from './brand/brand.mjs';
 import {myFeaturesOrNull} from './my-features.js';
-import {bindRowSwipe, claimedSince, PICK, EDIT} from './row-swipe.js';
-import {useSwipe} from './gesture-claim.js';
+import {bindRowSwipe, PICK, EDIT} from './row-swipe.js';
+import {rowDotsShown} from './input-kind.mjs'; // PCM5: 넓은 화면이면 줄 ⋯ 없이 우클릭·꾹 눌러 고른 뒤 막대 [메뉴](C11 판정 한 곳)
+import {appMenuPoint} from './row-menu.js';
+import {bindTouchDrag} from './touch-drag.js';
 import {articleShare, SHARE_LABEL} from './link-share-model.mjs';
 import {shareArticleLink} from './link-share.js';
 import {textSizeHtml, paintTextSize} from './text-size.js';
@@ -47,7 +50,8 @@ import {readWidthHtml, paintReadWidth} from './reading-width.js'; // READ-본문
 import {copyText} from './copy-text.js';
 import {isPhoneApp} from './phone-push-model.mjs';
 import {bookmarkletLine, saveAddress} from './save-bookmarklet-model.mjs';
-import {createMemoThread, memoRowHtml} from './memo-thread.js';
+import {createMemoThread} from './memo-thread.js';
+import {memoRowHtml, bindMemoLines} from './memo-lines.js'; // MML1: 노트 [메모]와 같은 메모 줄·⋯ 메뉴
 import {memoRows} from './memo-model.mjs';
 import {memosNow, memoState, loadMemos, onMemos, memoExists} from './memo-store.js';
 import {openMemoSource} from './memo-open.js';
@@ -55,6 +59,7 @@ import {SPLIT_QUERY} from './screen-width.mjs';
 import {mountSplitResize} from './split-resize.js';
 import {followPane} from './follow-pane.js';
 import {registerScreenFind, refreshScreenFind, finderOf, toolsBox} from './screen-find.js';
+import {freshRead, quickAct, isPending, touched} from './quick-act.js'; // UI-바로반영(이슈 3885): 저장 빼기 등 누른 뜻이 서버에 들어간 뒤에 목록을 읽는다
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const btn = (cls, text, data) => { const b = el('button', cls, text); b.type = 'button'; for (const [k, v] of Object.entries(data || {})) b.dataset[k] = v; return b; };
@@ -93,7 +98,20 @@ const filterFromUrl = () => keepFilter(window.KPTURouter?.place?.('reading')?.ta
 function setFilter(v) {
   state.filter = keepFilter(v);
   window.KPTURouter?.setPlace?.('reading', {tab: state.filter === DEFAULT_FILTER ? null : state.filter});
+  // RTB2: 아래 막대(read-bar.js)·머리 제목(topbar-actions.js)이 지금 보기(저장한 글·밑줄·메모)를 다시 그린다.
+  window.dispatchEvent(new CustomEvent('kptu:read-place', {detail: {view: 'reading', tab: state.filter}}));
 }
+// RTB2(2026-12-10 사용자 결정, 요청 3992): 아래 막대 [저장한 글]·[밑줄]·[메모]는 다른 화면에서 이 화면으로 올 때 볼 보기를 한 번 맡겨 둔다
+// (window.KPTUReadingTabAsk — 전체 검색의 KPTUReadingOpen과 같은 한 번 쓰는 부탁). 들어오는 그 자리에서 그 보기로 한 번에 그린다(먼저 [전체]를 그렸다 바꾸지 않음).
+const peekTabAsk = () => { const t = window.KPTUReadingTabAsk; return typeof t === 'string' ? keepFilter(t) : ''; };
+const takeTabAsk = () => { const t = peekTabAsk(); window.KPTUReadingTabAsk = null; return t; };
+// 이 화면에 있을 때 아래 막대를 누르면 보기만 바꾼다(주소 칸만 고침 — 기록 칸을 늘리지 않는 보기 바꾸기 규칙 그대로).
+window.addEventListener('kptu:reading-tab', event => {
+  if (window.KPTURouter?.current !== 'reading') return;
+  const next = keepFilter(event.detail?.tab || DEFAULT_FILTER);
+  if (next === state.filter) return;
+  setFilter(next); drawList();
+});
 // S70-83 고른 폴더도 보기 탭과 같은 방식(주소 ?folder=에만, 기록 칸 늘리지 않음). 폴더 목록을 읽기 전에는 주소 값을 그대로 들고 있다가 읽은 뒤 맞춘다.
 const folderFromUrl = () => String(window.KPTURouter?.place?.('reading')?.folder || '');
 function setFolder(v) {
@@ -138,15 +156,14 @@ async function load() {
   // S70-83: 폴더 표(app_reading_folders)는 목록과 함께 읽는다. 표나 글의 폴더 칸이 없는 서버(DB 적용 전)면 폴더 없이 지금처럼.
   const folders = readFolders().catch(() => ({ready: false, folders: []}));
   // V91-TT2(저장한 글 첫 열기 깜박임): 줄은 사본 제목 맞춤(matchTitles)까지 마친 뒤 한 번에 state에 넣는다 — 영어 제목이 먼저 그려졌다가 한국어로 바뀌지 않게.
+  // UI-바로반영(이슈 3885): 읽기부터 제목 맞춤까지를 freshRead 한 번으로 — 그 사이 [읽음]을 누르거나 글을 열면(열면 읽음) 다시 읽어, 옛 줄이 방금 바꾼 표시를 덮지 않게.
   let listed = null;
-  try { listed = await listItems(); } catch { /* 아래에서 실패로 */ }
+  try { listed = await freshRead(async () => { const rows = await listItems(); await news; if (rows && state.newsOn) await matchTitles(rows); return rows; }); } catch { /* 아래에서 실패로 */ }
   const got = await folders;
   if (scope === state.scope) { state.folders = sortFolders(got.folders); state.foldersReady = !!got.ready && folderColumn() === true; }
   await news;
-  if (listed) {
-    if (state.newsOn) await matchTitles(listed);
-    state.rows = listed; state.failed = false; state.loaded = true;
-  } else state.failed = true;
+  if (listed) { state.rows = listed; state.failed = false; state.loaded = true; }
+  else state.failed = true;
   void loadHighlights().then(() => draw()).catch(() => {});
   void loadMemos({force: true}); // S69-94: [메모 n]·[메모] 탭·글 아래 메모 칸(다 읽으면 onMemos가 다시 그린다)
 }
@@ -165,9 +182,13 @@ async function matchTitles(rows) {
 // 서버 줄(글 열기·읽음·사업영역 저장의 답)을 메모리 줄에 얹는다. 맞춤 저장이 아직 안 끝났거나 실패했으면 서버 줄은 원래(영어) 제목이라 그냥 얹으면
 // 목록·글 보기 제목이 영어로 되돌아간다 — 서버 제목이 원래 그대로인 동안만 맞춘 제목을 지키고, 서버가 달라졌으면(저장됨·사람이 고침) 서버 값을 따른다.
 const titleHold = new Map(); // id → {from: 원래 제목, to: 맞춘 제목}
-function adopt(row, server) {
+// mark: 그 서버 줄을 읽기 시작할 때 잰 값 {n: touched, busy: 그때 저장 중이었는지}(없으면 지금 저장 중인지만 본다).
+function adopt(row, server, {mark = null} = {}) {
   if (!row || !server) return row;
+  // UI-바로반영(이슈 3885): 방금 누른(또는 열며 저장한) 읽음 표시가 아직 서버에 들어가기 전이거나 그 줄을 읽는 사이에 눌렸으면, 그 전에 읽은 서버 줄의 옛 값으로 덮지 않는다.
+  const key = 'reading:' + row.id, mine = isPending(key) || (mark && (mark.busy || touched(key) !== mark.n)) ? row.read_at ?? null : undefined;
   Object.assign(row, server);
+  if (mine !== undefined) row.read_at = mine;
   const hold = titleHold.get(row.id);
   if (hold && typeof server.title === 'string') { if (server.title === hold.from) row.title = hold.to; else titleHold.delete(row.id); }
   return row;
@@ -209,8 +230,13 @@ function rowEl(e) {
   const dot = el('span', 'rd-dot'); dot.setAttribute('aria-hidden', 'true');
   const title = el('span', 'rd-nm', l.title);
   const meta = el('span', 'rd-meta', [l.site, l.day].filter(Boolean).join(' · '));
-  const more = btn('rd-more icon-btn', '⋯', {rdMore: row.id}); more.setAttribute('aria-label', '저장한 글 메뉴: ' + l.title); more.setAttribute('aria-expanded', 'false');
-  r.append(dot, title, meta, more);
+  r.append(dot, title, meta);
+  // PCM5(2026-12-09 사용자 결정 대안 ①, C11): 줄 ⋯는 판정 한 곳(rowDotsShown)이 그릴 때만 — 넓은 화면은 ⋯ 없이 줄 우클릭·Shift+F10(rowContext)
+  // 또는 손가락 꾹 눌러 고른 뒤 고르기 막대 [메뉴](touchPath: 폰은 오른쪽 밀기, 넓은 화면은 꾹 누르기 = 고르기 — bindRowHold).
+  if (rowDotsShown({touchPath: true})) {
+    const more = btn('rd-more icon-btn', '⋯', {rdMore: row.id}); more.setAttribute('aria-label', '저장한 글 메뉴: ' + l.title); more.setAttribute('aria-expanded', 'false');
+    r.append(more);
+  }
   const tag = areaText(l.area);
   const line = state.lines.get(row.id) || (fetching(row.id) ? stateLine(row, {busy: true}) : '');
   if (tag || line) {
@@ -225,7 +251,7 @@ function rowEl(e) {
 // STAB-main간헐(S73-141): 목록·글 보기는 그릴 때마다 줄과 글 보기 머리를 새로 만들어 ⋯ 단추도 새것이 된다. 글을 열면 받기 전·후로 두 번 그리므로
 // 그 사이에 연 ⋯ 메뉴는 떨어진 옛 단추에 붙어 남고, 항목을 눌러도 공용 메뉴가 '연 단추가 없어졌다'며 동작을 버렸다([읽을 거리에서 보기]가 먹통).
 // 그리기 두 곳을 공용 keepMenus로 감싸 열린 메뉴를 같은 자리(목록 줄 / 글 보기 머리)의 새 ⋯로 옮긴다 — 새 ⋯가 없으면 닫는다.
-const RD_SPOT = {attrs: ['data-rd-more'], zones: ['[data-rd-detail]', '[data-rd-list]']};
+const RD_SPOT = {attrs: ['data-rd-more', 'data-rd-pick'], zones: ['[data-rd-detail]', '[data-rd-list]']};
 function drawList() { keepMenus([menu], RD_SPOT, paintList); }
 function drawDetail() { keepMenus([menu], RD_SPOT, paintDetail); }
 function paintList() {
@@ -269,10 +295,15 @@ function paintList() {
   // S68-48 READ-보기탭아래(명진 11/23 12:42 "안읽음 전체 밑줄도 다른 버튼 있는 메뉴처럼 하단 가운데 정렬"): [안 읽음 n][전체][밑줄]은
   // 위쪽 칩 줄이 아니라 공용 ⑤ 보기 바꾸기(renderFilterChips seg — .ds-seg) 한 줄. 자리는 노트 보기 탭과 같은 공용 규칙(ui-standard.css 폰 전환 줄):
   // 폰·펼친 폴드(~760px) 하단바 바로 위 가운데, PC 틀(761px~) 제목 줄 오른쪽([+ 추가] 앞). 따로 칩 줄은 없다.
-  switchHost ||= el('div', 'rd-switch');
-  renderFilterChips(switchHost, {options: filterOptions(entries, marks ? marks.length : null, memoState().ready ? myMemos().length : null), value: keepFilter(state.filter), label: '저장한 글 보기', seg: true,
-    onChange: v => { setFilter(v); drawList(); }});
-  parts.unshift(switchHost);
+  // RTB2(2026-12-10 사용자 결정, 요청 3992): [밑줄]·[메모]는 [읽기] 아래 막대(read-bar.js)의 칸이 되었다 — 이 줄은 저장한 글 안 거르기 [전체 | 안 읽음 n]만,
+  // 아래가 아니라 목록 맨 위(아래 자리는 막대가 쓴다). 밑줄·메모 보기에서는 이 줄이 없다(그 보기는 내가 남긴 것 모아 보기 — 저장한 글 거르기가 아님).
+  const f = keepFilter(state.filter);
+  if (f === 'all' || f === 'unread') {
+    switchHost ||= el('div', 'rd-switch');
+    renderFilterChips(switchHost, {options: filterOptions(entries).filter(o => o.value === 'all' || o.value === 'unread'), value: f, label: '저장한 글 거르기', seg: true,
+      onChange: v => { setFilter(v); drawList(); }});
+    parts.unshift(switchHost);
+  }
   if (keepFilter(state.filter) === 'marks') { parts.push(marksEl(marks && ranked(marks, h => [h.quote, h.memo, h.source_title]))); box.replaceChildren(...parts); return; }
   if (keepFilter(state.filter) === 'memos') { parts.push(memosEl()); box.replaceChildren(...parts); return; }
   parts.push(folderBoxEl(entries));
@@ -540,26 +571,37 @@ const folderMenu = createAnchoredMenu({id: 'rdFolderMenu', className: 'feed-menu
   }});
 
 // [밑줄] 탭 목록: 노트 › 밑줄과 같은 줄 부품(highlightRowHtml)·같은 출처 꼬리표(sourceTag). 밑줄 줄 ⋯ = 공용 밑줄 메뉴(지우면 두 화면 모두에서 사라짐).
+// RTB2(2026-12-10): 이 목록이 [읽기] 아래 막대 [밑줄] 한 곳이 되어, 옛 읽을 거리 [밑줄] 탭(now-highlights.js)이 하던 잠금 규칙도 여기서 지킨다(SEC-기능PIN잠금):
+// 텔레그램을 잠가 두었으면 텔레그램 밑줄은 줄로 그리지 않고 맨 아래 '텔레그램 밑줄 n줄 · 잠김 [풀기]' 한 줄(공용 locked-line.mjs — 풀기는 공용 잠금 창).
+const tgLocked = () => !!window.KPTUFeatureLock?.hides?.('telegram') && !!window.KPTUFeatureLock?.settings?.();
 function marksEl(marks) {
   const list = el('div', 'rd-rows rd-marks');
   list.dataset.rdMarks = '1';
+  const shown = marks && tgLocked() ? marks.filter(h => h.source_type !== 'telegram') : marks;
+  const hidden = marks ? marks.length - shown.length : 0;
   if (!marks) list.insertAdjacentHTML('beforeend', waitHtml({rows: 4, h: 56}));
-  else if (!marks.length) list.append(emptyEl(emptyText('marks', 0)));
-  else list.insertAdjacentHTML('beforeend', `<div class="nh-list">${marks.map(h => highlightRowHtml(h, {src: sourceTag(h)})).join('')}</div>`);
+  else if (!shown.length) { if (!hidden || findQuery) list.append(emptyEl(emptyText('marks', 0))); }
+  else list.insertAdjacentHTML('beforeend', `<div class="nh-list">${shown.map(h => highlightRowHtml(h, {src: sourceTag(h)})).join('')}</div>`);
+  if (hidden) list.insertAdjacentHTML('beforeend', lockedLineHtml({features: ['telegram'], label: '텔레그램 밑줄', count: hidden, cls: 'nbx-faint forget-locked', attrs: 'data-nh-locked'}));
   return list;
 }
 // S69-94 NOTE-메모통일 [메모] 탭: 이 화면 글(저장한 글)에 남긴 메모 + 읽을 거리에서 저장한 글(연결된 기사·성명)에 남긴 메모. 노트 [메모]와 같은 줄 부품(memoRowHtml).
+// RTB2(2026-12-10 사용자 결정 "밑줄·메모 = 내가 남긴 것 모아 보기(읽을 거리·저장한 글 어디서 남겼든)"): 읽을 거리 글(기사·성명)에 남긴 메모도 모은다
+// (옛 읽을 거리 화면 안 [메모] 탭이 보던 것 — 그 탭은 없앴다). 읽을 거리 기능이 없다는 답이면 그 글 메모는 빼고(눌러도 열 곳이 없다) 밑줄 규칙(visibleMarks newsOn)과 같게 한다.
 // 줄을 누르면 그 글을 열고 그 메모로 내려가 칠한다. 글이 이 목록에서 삭제됐으면 '원래 기록이 없어요'(메모는 그대로).
 const linkedKeys = () => new Set(state.rows.map(linkOf).filter(Boolean).map(l => `${l.type}:${l.id}`));
 function myMemos() {
   const linked = linkedKeys();
-  return memoRows(memosNow().filter(m => m.target_type === 'reading' || linked.has(`${m.target_type}:${m.target_id}`)));
+  const feed = t => state.marksNewsOn !== false && (t === 'outside' || t === 'news');
+  return memoRows(memosNow().filter(m => m.target_type === 'reading' || feed(m.target_type) || linked.has(`${m.target_type}:${m.target_id}`)));
 }
 const readingMemoExists = m => (m.target_type === 'reading' ? (state.loaded ? !!rowOf(m.target_id) : undefined) : memoExists(m));
 const readingMemoTitle = m => (m.target_type === 'reading' && rowOf(m.target_id) ? lineOf(rowOf(m.target_id)).title : m.target_title);
 const memoThread = createMemoThread();
 let memoHost = null;
 onMemos(() => { if (window.KPTURouter?.current === 'reading') drawList(); });
+// 기능 잠금이 풀리거나 다시 잠기면(텔레그램 밑줄 한 줄 ↔ 줄들) 밑줄 보기만 다시 그린다.
+window.addEventListener('kptu:feature-lock-changed', () => { if (window.KPTURouter?.current === 'reading' && keepFilter(state.filter) === 'marks') drawList(); });
 function memosEl() {
   const list = el('div', 'rd-rows rd-memos-list');
   list.dataset.rdMemoList = '1';
@@ -568,7 +610,7 @@ function memosEl() {
   if (!st.ready) { list.append(emptyEl(st.missing ? '메모는 준비 중이에요.' : '메모를 읽지 못했어요.')); return list; }
   const rows = ranked(myMemos(), m => [readingMemoTitle(m), m.quote, m.body]);
   if (!rows.length) list.append(emptyEl(emptyText('memos', 0)));
-  else list.insertAdjacentHTML('beforeend', `<div class="memo-lines">${rows.map(m => memoRowHtml(m, {titleOf: readingMemoTitle, exists: readingMemoExists})).join('')}</div>`);
+  else list.insertAdjacentHTML('beforeend', `<div class="nh-list memo-lines">${rows.map(m => memoRowHtml(m, {titleOf: readingMemoTitle, exists: readingMemoExists})).join('')}</div>`);
   return list;
 }
 function openMemoLine(id) {
@@ -584,6 +626,12 @@ function openMark(h) {
     return;
   }
   if (h.source_type === 'note') { requestBasketNote(h.source_id); void window.KPTURouter?.openFrom?.('basket')?.catch?.(() => {}); return; }
+  // 텔레그램 원문 밑줄: 텔레그램 화면에서 그 방·날·소식 원문을 열고 그 밑줄 자리로(옛 읽을 거리 [밑줄] 탭과 같은 길 — 뒤로가기 한 번 = 이 목록).
+  if (h.source_type === 'telegram') {
+    void openTelegramItem(h.source_id, {highlight: h.id}).then(ok => { if (!ok) notify('원래 글을 찾지 못했어요 · 밑줄은 그대로 있어요', {record: false}); },
+      () => notify('원래 글을 찾지 못했어요 · 밑줄은 그대로 있어요', {record: false}));
+    return;
+  }
   // SUMMARY-자료요약노트 ③: 옛 브리핑 밑줄은 그 자료를 가리키는 요약 노트로(없으면 알림 한 줄, 밑줄은 그대로).
   if (h.source_type === 'brief') {
     void Promise.all([import('./summary-note-create.js'), import('./summary-note-model.mjs')])
@@ -614,7 +662,10 @@ async function openItem(id, {highlight = null, auto = false} = {}) {
   openLayer(id);
   draw();
   if (!auto) void markOpened(id);
-  try { const full = await getItem(id); if (state.open !== id) return; state.body = full?.body || ''; state.bodyFor = id; if (full) adopt(rowOf(id), full); }
+  try {
+    const mark = {n: touched('reading:' + id), busy: isPending('reading:' + id)}, full = await getItem(id); if (state.open !== id) return; state.body = full?.body || ''; state.bodyFor = id;
+    if (full) adopt(rowOf(id), full, {mark});
+  }
   catch { if (state.open === id) { state.body = null; state.bodyFor = 'failed:' + id; } }
   draw();
   const cur = rowOf(id);
@@ -799,24 +850,21 @@ async function addUrl(text) {
 }
 // S68-45(명진 11/23 11:08 "안읽은 글 눌러서 읽었는데 읽음 처리 안됨"): 글 보기를 열면(이 화면 보기·읽을 거리 원문 보기 둘 다) 그 줄을 읽음으로 서버에 저장한다.
 // [읽음]·[안 읽음으로] 단추와 같은 저장 길(setRead). 이미 읽은 줄은 다시 쓰지 않는다(안 읽음으로 되돌린 줄은 다음에 열 때 다시 읽음).
-// 실패하면 점은 그대로 두고 알림 한 줄 — read_at이 비어 있으니 다음에 열 때 다시 저장한다. 같은 줄을 겹쳐 보내지 않는다.
-const readSaving = new Set();
-async function markOpened(id) {
+// UI-바로반영(이슈 3885): 점은 곧바로 지우고 서버는 뒤에서 — [읽음] 단추와 같은 줄(toggleRead). 서버가 거절하면 점이 돌아오고(다음에 열 때 다시 저장)
+// 공용 알림 '저장하지 못했어요 [다시 시도]'. 같은 줄을 겹쳐 보내지 않는다(같은 줄은 차례대로).
+function markOpened(id) {
   const row = rowOf(id);
-  if (!row || row.read_at || readSaving.has(id)) return;
-  const scope = state.scope;
-  readSaving.add(id);
-  try { const got = await setRead(id, true); if (scope === state.scope) adopt(row, got); }
-  catch { if (scope === state.scope) notify('읽음으로 저장하지 못했어요 · 다음에 열 때 다시', {error: true, record: false}); }
-  finally { readSaving.delete(id); }
-  if (scope === state.scope && here()) draw();
+  if (!row || row.read_at) return;
+  toggleRead(id, true, {fail: '읽음으로 저장하지 못했어요'});
 }
-async function toggleRead(id, read) {
+// UI-바로반영(이슈 3885): [읽음]·[안 읽음으로]는 줄을 곧바로 바꾸고 서버는 뒤에서(quick-act.js — 같은 줄은 차례대로·마지막 뜻만,
+//   서버가 거절하면 되돌리고 공용 알림 '저장하지 못했어요 [다시 시도]'). 서버 답 줄로 덮지 않는다(늦게 온 답이 새 뜻을 덮지 않게).
+function toggleRead(id, read, {fail = ''} = {}) {
   const row = rowOf(id);
   if (!row) return;
-  try { adopt(row, await setRead(id, read)); }
-  catch { notify('저장하지 못했어요 · 잠시 뒤 다시', {error: true, record: false}); }
-  draw();
+  const was = row.read_at || null, at = read ? new Date().toISOString() : null;
+  const put = v => () => { const r = rowOf(id); if (r) r.read_at = v; if (window.KPTURouter?.current === 'reading') draw(); };
+  quickAct({key: 'reading:' + id, apply: put(at), revert: put(was), send: opt => setRead(id, read, opt), fail});
 }
 async function pickArea(button, id) {
   const row = rowOf(id);
@@ -947,7 +995,7 @@ async function removeMany(ids) {
 
 let headMenu = false; // 지금 여는 메뉴가 글 보기 머리 ⋯인지(목록 줄 ⋯이면 false)
 const menu = createAnchoredMenu({id: 'rdRowMenu', className: 'feed-menu', label: '저장한 글 메뉴', historyKey: 'kptuReadingRowMenu',
-  key: t => t.dataset.rdMore || '',
+  key: t => t.dataset.rdMore || t.dataset.rdPick || '', // PCM5: ⋯가 없는 줄은 줄 자체가 메뉴 주인(우클릭·막대 [메뉴])
   row: t => t.closest('.rd-row'),
   render: id => {
     const row = rowOf(id);
@@ -979,22 +1027,7 @@ const menu = createAnchoredMenu({id: 'rdRowMenu', className: 'feed-menu', label:
     else if (act === 'delete') void removeAny(id, at);
   }});
 
-// 좌우 밀기: 목록 칸에서 옆으로 밀면 옆 칩으로(세로 스크롤과 구분: 가로 이동이 세로의 2배 이상·60px 이상).
-// UI-줄밀기 Raindrop식(S68-26 2/2): 줄 위에서 시작한 밀기는 줄 밀기가 먼저다(claimedSince) — 그때는 칩을 넘기지 않는다.
-// S71-26: 줄 밖 밀기 자리였던 목록 머리 줄(＋만 있던 줄)이 없어져, 화면 칸 전체(목록 아래 빈 곳 포함)에서 받는다. 글 보기 칸에서 시작한 밀기는 넘기지 않는다.
-function bindSwipe(box) {
-  let x0 = null, y0 = 0, t0 = 0;
-  box.addEventListener('touchstart', e => { if (e.touches.length !== 1 || e.target.closest?.('input,textarea,.rd-switch,[data-rd-detail]')) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); }, {passive: true});
-  box.addEventListener('touchend', e => {
-    if (x0 === null) return;
-    const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
-    x0 = null;
-    if (claimedSince(t0)) return;
-    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 2) return;
-    const next = nextFilter(state.filter, dx < 0 ? 1 : -1);
-    if (next !== state.filter) { useSwipe(e); setFilter(next); drawList(); }
-  }, {passive: true});
-}
+// RSW1(2026-12-10 사용자 결정, 요청 3976번): 칩은 눌러서만 옮긴다 — 목록 칸을 좌우로 밀어 옆 칩으로 넘기던 것(V93-SW1)은 없앴다. 줄 밀기(아래)는 그대로.
 
 // S70-62부터 왼쪽 밀기 칸은 [수정][삭제](아래). 옛 설명 — UI-줄밀기 Raindrop식(S68-26 2/2, 명진 11/22 21:31): 폰 읽을 거리 줄 — 왼쪽으로 밀면 [사업에 연결]·[읽음]/[안 읽음으로],
 // 오른쪽으로 밀면 여러 개 선택(막대 '[전체 선택][삭제]' 두 칸, S70-64b — 읽음은 줄 밀기·⋯로). News에서 보낸 줄도 같은 단추(S68-29).
@@ -1002,7 +1035,7 @@ function bindSwipe(box) {
 // 왼쪽 밀기 맨 끝에 [삭제] — ⋯ [삭제]와 같은 removeAny(직접 넣은 줄은 묻고 지우기, News에서 보낸 줄은 5초 [되돌리기]). 끝까지 밀어도 칸만 열린다.
 function bindRows(box) {
   const keyOf = el => el?.dataset?.rdPick || '';
-  bindRowSwipe(box, {row: '.rd-row[data-rd-pick]', enabled: () => state.loaded && !state.adding,
+  const sw = bindRowSwipe(box, {row: '.rd-row[data-rd-pick]', enabled: () => state.loaded && !state.adding,
     actions: el => {
       const key = keyOf(el);
       const row = rowOf(key);
@@ -1019,14 +1052,54 @@ function bindRows(box) {
       else if (key === 'delete') void removeAny(id, box.querySelector(`[data-rd-more="${CSS.escape(id)}"]`) || el);
     },
     // 고른 줄: [삭제]는 removeMany(⋯ 삭제와 같은 규칙, 묻기·알림은 한 번).
-    select: {attr: 'data-rd-pick', label: '선택한 글', acts: () => [{key: 'delete', label: '삭제', danger: true}],
+    // PCM3: menu = 고른 뒤 막대 [메뉴](글 하나면 그 줄 ⋯ 메뉴, 여러 개면 막대 동작만 — 공용 select-bar.js).
+    select: {attr: 'data-rd-pick', label: '선택한 글', menu: true, acts: () => [{key: 'delete', label: '삭제', danger: true}],
       run: async (key, ids) => { if (key === 'delete') await removeMany(ids); }}});
+  bindRowHold(box, sw);
+  box.addEventListener('contextmenu', rowContext);
+}
+// PCM5: ⋯를 그리지 않은 줄(넓은 화면)의 우클릭·Shift+F10·메뉴 키, 그리고 고르기 막대 [메뉴](select-bar.js가 보낸 우클릭) = 그 줄 ⋯와 같은 메뉴를 누른 자리에.
+// ⋯가 있는 줄(폰)은 지금처럼 공용 우클릭이 그 ⋯를 누른다. 손가락 꾹 누르기가 보낸 우클릭(pointerType touch)은 메뉴가 아니다(아래 꾹 누르기 = 고르기).
+function rowContext(e) {
+  const r = e.target.closest?.('.rd-row[data-rd-pick]');
+  if (!r || r.querySelector('[data-rd-more]')) return;
+  if (hold.holding()) { e.preventDefault(); hold.armNow(); return; }
+  if (e.pointerType === 'touch') { e.preventDefault(); return; }
+  const at = appMenuPoint(e, r, {rowOnly: true});
+  if (!at) return;
+  e.preventDefault();
+  headMenu = false;
+  menu.open(r, {at});
+}
+// PCM5(2026-12-09 사용자 결정 대안 ①, 겹침 표): 넓은 화면(761px~ — 폰 폭은 오른쪽 밀기가 고르기) 손가락 꾹 누르기 = 그 줄 고르기(고르기 중이면 더 고르기),
+// 꾹 눌러 끌어 왼쪽 폴더 줄에 놓기 = 그 폴더로 옮기기(마우스 끌어 놓기와 같은 placeRows — 표준 D5). 공용 손가락 부품 touch-drag.js.
+let hold = {holding: () => false, armNow() {}};
+function bindRowHold(box, sw) {
+  hold = bindTouchDrag(box, {
+    enabled: () => !phone() && state.loaded && !state.adding,
+    pick: t => {
+      const r = t?.closest?.('.rd-row[data-rd-pick]');
+      if (!r || t.closest('button,a,input')) return null;
+      return {id: r.dataset.rdPick, label: lineOf(rowOf(r.dataset.rdPick)).title || '글'};
+    },
+    hold: item => { const r = box.querySelector(`.rd-row[data-rd-pick="${CSS.escape(item.id)}"]`); if (r) sw.pickRow(r); },
+    over: (item, el) => { for (const n of box.querySelectorAll('.nx-drop')) n.classList.remove('nx-drop'); const d = el?.closest?.('[data-rd-drop]'); if (d && state.foldersReady && d.dataset.rdDrop !== ALL) d.classList.add('nx-drop'); },
+    drop: (item, el) => {
+      for (const n of box.querySelectorAll('.nx-drop')) n.classList.remove('nx-drop');
+      const key = el?.closest?.('[data-rd-drop]')?.dataset.rdDrop || '';
+      if (!state.foldersReady || !key || key === ALL) return;
+      void placeRows([item.id], key === OUTSIDE ? null : key);
+    },
+    cancel: () => { for (const n of box.querySelectorAll('.nx-drop')) n.classList.remove('nx-drop'); },
+  });
 }
 
 function bind() {
   const v = view();
   if (!v || v.dataset.rdBound) return;
   v.dataset.rdBound = '1';
+  // MML1: [메모] 탭 줄 ⋯·우클릭·꾹 누르기 = 메모 줄 메뉴(원문에서 보기·메모 수정·복사·삭제 — memo-lines.js 한 곳).
+  bindMemoLines(v.querySelector('[data-rd-list]'), {openLine: openMemoLine, exists: readingMemoExists});
   v.addEventListener('click', e => {
     const t = e.target;
     const hm = t.closest?.('[data-rd-marks] [data-nh-more]');
@@ -1077,7 +1150,7 @@ function bind() {
   // S71-26: ＋는 화면 이름 줄 상자(이 화면 칸 밖)에 있어 같은 동작을 상자에도 붙인다(목록 안 [닫기]와 같은 상태·같은 그리기).
   tools.addEventListener('click', e => { if (e.target.closest?.('[data-rd-add]')) { state.adding = !state.adding; state.addError = ''; drawList(); } });
   const listBox = v.querySelector('[data-rd-list]');
-  if (listBox) { bindSwipe(v); bindRows(listBox); bindFolderDrag(listBox); }
+  if (listBox) { bindRows(listBox); bindFolderDrag(listBox); }
   ftBindTreeArrows(); // 폴더 나무 → ← ↑ ↓(공용, 문서에 한 번만 붙음)
   detailBox = v.querySelector('[data-rd-detail]');
   bindMarks(detailBox);
@@ -1115,7 +1188,7 @@ function takeAsked() {
 }
 
 install(); bind();
-state.filter = filterFromUrl(); state.folder = folderFromUrl();
+state.filter = peekTabAsk() || filterFromUrl(); state.folder = folderFromUrl();
 // RULE-한번에그리기: 첫 읽기·그리기(보기 탭 줄·목록)를 마친 약속을 화면 불러오기 도구(view-loader.js screen)가 기다린 뒤 화면을 보인다.
 // 처음 보일 때는 그 약속을 같이 쓰고(다시 읽지 않음), 그다음 들어올 때부터 다시 읽는다.
 // 두 칸 폭 맨 위 글 저절로 열기(autoOpenTop)·옛 실패 줄 자동 다시 가져오기(autoRefetch)는 이 화면이 지금 화면일 때만이라,
@@ -1123,8 +1196,9 @@ state.filter = filterFromUrl(); state.folder = folderFromUrl();
 const firstDraw = refresh();
 let firstShown = false;
 window.KPTURouter?.on?.('reading', () => {
-  const filter = filterFromUrl(), folder = folderFromUrl(), changed = filter !== state.filter || folder !== state.folder;
+  const asked = takeTabAsk(), filter = asked || filterFromUrl(), folder = folderFromUrl(), changed = filter !== state.filter || folder !== state.folder;
   state.filter = filter; state.folder = folder;
+  if (asked) setFilter(asked); // 맡겨 둔 보기는 주소에도 적는다(새로고침·뒤로 돌아와도 그 보기)
   if (!firstShown) { firstShown = true; if (changed && state.loaded) drawList(); autoOpenTop(); if (state.loaded && !state.failed) void autoRefetch(); void firstDraw.then(takeAsked, takeAsked); return; }
   if (state.loaded) drawList(); void refresh().then(takeAsked);
 });

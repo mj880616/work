@@ -611,6 +611,135 @@ test('mcp claude write db: plan, dry-run, apply, allow table, write switch, scop
    await pool.query('delete from public.app_notes where id in ($1,$2)',[ATT,ATT_UPD]);
   });
 
+  // ---- MCL1 노트 본문 10만 자(20261210150000_mcp_note_body_100k, 사용자 결정 2026-12-10) ----
+  await t.test('MCL1 note body 100k: plan, dry-run, apply, note 99,000 ok and 100,001 refused, update stays 20,000, gate unchanged, rollback',async()=>{
+   const nStem='20261210150000_mcp_note_body_100k',nVersion='20261210150000';
+   const nMig=await read('supabase/migrations/'+nStem+'.sql');
+   const [nPre,nPost,nSnap,nRollback,nSummary]=await Promise.all(['precheck.sql','postcheck.sql','snapshot.sql','rollback.sql','summary.md'].map(k=>read('docs/'+nStem+'.'+k)));
+   const nRun=(mode,id)=>runMigrationPlan(prepareMigration({mode,version:nVersion,runId:id,root}),query,{saveSnapshot:async()=>{}});
+   // 파일: 확장 규칙, 함수 1개, 요약 3줄, 실행권은 authenticated만. 함수 원문은 1판과 세 군데만 다르다(본문 상한 둘·입력 묶음 크기 하나; 문지기·호출 상한·잠금·기록은 그대로).
+   for(const sql of [nPre,nPost,nSnap])assert.equal(checkSQL(sql).baselineNull,false);
+   for(const mode of ['apply','dry-run']){const plan=prepareMigration({mode,version:nVersion,runId:'1',root});assert.equal(plan.rules,'expanded');assert.equal(plan.functions.length,1);}
+   assert.equal(nSummary.trim().split('\n').length,3);
+   const nCode=nMig.replace(/--.*$/gm,'');
+   for(const g of [...nCode.matchAll(/^grant [^;]*;/gim)].map(m=>m[0].replace(/\s+/g,' ')))assert.match(g,/ to authenticated;$/,g);
+   assert.doesNotMatch(nCode,/\bto (anon|public|service_role)\b|security definer|alter table|create policy|drop policy/i);
+   const fnText=sql=>{const i=sql.indexOf('function public.app_mcp_write(p_tool text, p_args jsonb)');const a=sql.indexOf('$$',i)+2;return sql.slice(a,sql.indexOf('$$',a));};
+   const oldText=fnText(migration),newText=fnText(nMig);
+   assert.equal(fnText(nRollback),oldText);
+   assert.equal(newText.replace(/^\s*-- MCL1.*\n/gm,'').replace("'body', 100000, true","'body', 20000, true").replace("'body', case when v_kind = 'note' then 100000 else 20000 end, true","'body', 20000, true")
+    .replace("v_args) <> 'object'\n     or pg_catalog.octet_length(v_args::text) > (case when p_tool in ('web2_note_create', 'web2_note_edit') then 410000 else 60000 end) then","v_args) <> 'object' or pg_catalog.octet_length(v_args::text) > 60000 then"),oldText);
+   // 앱 노트 상한 검사(운영 20261017052234와 같은 모양)를 합성 표에 둔다 — 사전 확인이 이것을 본다.
+   await pool.query(`alter table public.app_notes add constraint app_notes_raw_text_check check (case kind when 'note' then length(raw_text) <= 100000 when 'work' then true else length(raw_text) <= 20000 end) not valid`);
+   await pool.query("update public.app_mcp_write_log set called_at=called_at-interval '1 day'");
+   const nBefore=(await pool.query(nSnap)).rows,nBeforeCheck=await readOnly(nPre);
+   for(const r of nBeforeCheck)if(/^(예|아니오)$/.test(r.value))assert.equal(r.value,'예',r.item);
+   // 적용 전: 2만 자 넘는 노트는 DB가 거절.
+   await refuse(w(delegated(),'web2_note_create',{title:'긴 노트',body:'가'.repeat(20001)}),'BAD_INPUT');
+   {const dr=await nRun('dry-run','9971');assert.equal(dr.ok,true,dr.summary);}
+   assert.deepEqual((await pool.query(nSnap)).rows,nBefore);
+   const ap=await nRun('apply','9972');assert.equal(ap.ok,true,ap.summary);
+   for(const r of await readOnly(nPost))if(/^(예|아니오)$/.test(r.value))assert.equal(r.value,'예',r.item);
+   assert.equal((await readOnly(nPost)).find(r=>r.item==='write function grants').value,nBeforeCheck.find(r=>r.item==='write function grants').value);
+   assert.equal((await nRun('apply','9973')).ok,false);
+   // 노트: 99,000자·100,000자 받음, 100,001자 거절. 고치기도 같다.
+   const big=('가나다라마바사\n').repeat(12375).slice(0,98999)+'끝';
+   const made=await w(delegated(),'web2_note_create',{title:'긴 노트',body:big});
+   assert.equal(made.result.ok,true);assert.equal((await note(made.result.id)).raw_text.length,99000);
+   const full=await w(delegated(),'web2_note_create',{title:'꽉 찬 노트',body:'a'.repeat(100000)});assert.equal(full.result.ok,true);
+   await refuse(w(delegated(),'web2_note_create',{title:'넘친 노트',body:'a'.repeat(100001)}),'BAD_INPUT');
+   // 4바이트 글자(이모지) 10만 개도 받는다(입력 묶음 410000바이트 안). 그보다 큰 묶음은 거절.
+   const emoji=await w(delegated(),'web2_note_create',{title:'이모지 노트',body:'😀'.repeat(100000)});assert.equal(emoji.result.ok,true);
+   await refuse(w(delegated(),'web2_note_create',{title:'넘친 묶음',body:'a',pad:'a'.repeat(410000)}),'BAD_INPUT');
+   await age();
+   // 다른 도구의 입력 묶음은 60000바이트 그대로.
+   await refuse(w(delegated(),'web2_work_line_add',{day:new Date().toISOString().slice(0,10),line:'a',pad:'a'.repeat(60001)}),'BAD_INPUT');
+   await refuse(w(delegated(),'web2_note_edit',{note_id:made.result.id,base_version:made.result.version,body:'a'.repeat(100001)}),'BAD_INPUT');
+   const ed=await w(delegated(),'web2_note_edit',{note_id:made.result.id,base_version:made.result.version,body:big+'끝'});
+   assert.equal(ed.result.ok,true);assert.equal((await note(made.result.id)).raw_text.length,99001);
+   await age();
+   // 업데이트는 2만 자 그대로(만들기·고치기).
+   await refuse(w(delegated(),'web2_update_create',{body:'a'.repeat(20001)}),'BAD_INPUT');
+   const u=(await w(delegated(),'web2_record_get',{kind:'update',id:UPD})).records[0];
+   await refuse(w(delegated(),'web2_update_edit',{item_id:UPD,base_version:u.version,body:'a'.repeat(20001)}),'BAD_INPUT');
+   // 잠금·남의 작업공간은 그대로.
+   await refuse(w(delegated(),'web2_note_create',{title:'잠긴 곳',body:big,folder:'잠긴 폴더'}),'LOCKED');
+   const nb=(await pool.query("select to_jsonb(updated_at)#>>'{}' v from public.app_notes where id=$1",[NOTE_B])).rows[0].v;
+   await refuse(w(delegated(),'web2_note_edit',{note_id:NOTE_B,base_version:nb,body:big}),'NOT_FOUND');
+   assert.equal((await note(NOTE_B)).raw_text,'남의 본문');
+   // 기록 줄에는 글자 수만(내용 없음).
+   const last=(await logRows()).filter(r=>r.target_id===made.result.id);
+   assert.ok(last.some(r=>r.chars_after===99001));
+   await age();
+   // 되돌리기: 카탈로그가 적용 전과 같고, 그사이 쓴 긴 노트는 사용자 자료로 남는다. 다시 2만 자 상한.
+   await pool.query(nRollback);
+   assert.deepEqual((await pool.query(nSnap)).rows,nBefore);
+   assert.deepEqual(await readOnly(nPre),nBeforeCheck);
+   assert.equal((await note(made.result.id)).raw_text.length,99001);
+   await refuse(w(delegated(),'web2_note_create',{title:'긴 노트',body:'가'.repeat(20001)}),'BAD_INPUT');
+   await pool.query('delete from public.app_notes where id in ($1,$2,$3)',[made.result.id,full.result.id,emoji.result.id]);
+   await pool.query('alter table public.app_notes drop constraint app_notes_raw_text_check');
+  });
+
+  // ---- IMG1 고치기 전 읽기에 첨부 목록(20261210180000_mcp_record_get_attachments, 본문 그림 `![설명](drive:<ID>)`) ----
+  await t.test('IMG1 record_get attachments: plan, dry-run, apply, name·type·drive id only in pages of 50, checks unchanged, rollback',async()=>{
+   const mStem='20261210150000_mcp_note_body_100k',gStem='20261210180000_mcp_record_get_attachments',gVersion='20261210180000';
+   const [mMig,mRollback,gMig]=await Promise.all([read('supabase/migrations/'+mStem+'.sql'),read('docs/'+mStem+'.rollback.sql'),read('supabase/migrations/'+gStem+'.sql')]);
+   const [gPre,gPost,gSnap,gRollback,gSummary]=await Promise.all(['precheck.sql','postcheck.sql','snapshot.sql','rollback.sql','summary.md'].map(k=>read('docs/'+gStem+'.'+k)));
+   const gRun=(mode,id)=>runMigrationPlan(prepareMigration({mode,version:gVersion,runId:id,root}),query,{saveSnapshot:async()=>{}});
+   for(const sql of [gPre,gPost,gSnap])assert.equal(checkSQL(sql).baselineNull,false);
+   for(const mode of ['apply','dry-run']){const plan=prepareMigration({mode,version:gVersion,runId:'1',root});assert.equal(plan.rules,'expanded');assert.equal(plan.functions.length,1);}
+   assert.equal(gSummary.trim().split('\n').length,3);
+   const gCode=gMig.replace(/--.*$/gm,'');
+   for(const g of [...gCode.matchAll(/^grant [^;]*;/gim)].map(m=>m[0].replace(/\s+/g,' ')))assert.match(g,/ to authenticated;$/,g);
+   assert.doesNotMatch(gCode,/\bto (anon|public|service_role)\b|security definer|alter table|create policy|drop policy/i);
+   // 함수 원문은 앞 판(10만 자)과 record_get 결과 칸 둘만 다르다. 되돌리기는 앞 판 원문 그대로.
+   const fnText=sql=>{const i=sql.indexOf('function public.app_mcp_write(p_tool text, p_args jsonb)');const a=sql.indexOf('$$',i)+2;return sql.slice(a,sql.indexOf('$$',a));};
+   const prev=fnText(mMig),next=fnText(gMig);
+   assert.equal(fnText(gRollback),prev);
+   const added=next.slice(next.indexOf("'body', private.app_mcp_page(v_note.raw_text, v_page),"),next.indexOf('))));',next.indexOf("'attachments', (select"))+5);
+   assert.equal(next.replace(added,"'body', private.app_mcp_page(v_note.raw_text, v_page))));"),prev);
+   // 앞 판(10만 자)을 먼저 적용해 둔다(운영 순서와 같게).
+   await pool.query(`alter table public.app_notes add constraint app_notes_raw_text_check check (case kind when 'note' then length(raw_text) <= 100000 when 'work' then true else length(raw_text) <= 20000 end) not valid`);
+   {const ap=await runMigrationPlan(prepareMigration({mode:'apply',version:'20261210150000',runId:'9981',root}),query,{saveSnapshot:async()=>{}});assert.equal(ap.ok,true,ap.summary);}
+   await pool.query("update public.app_mcp_write_log set called_at=called_at-interval '1 day'");
+   const gBefore=(await pool.query(gSnap)).rows,gBeforeCheck=await readOnly(gPre);
+   for(const r of gBeforeCheck)if(/^(예|아니오)$/.test(r.value))assert.equal(r.value,'예',r.item);
+   const files=Array.from({length:55},(_,k)=>({drive_file_id:'img1File'+String(k).padStart(3,'0'),file_name:'그림-'+k+'.png',mime_type:'image/png',size_bytes:1234,source:'drive'}));
+   await pool.query('update public.app_notes set attachments=$2::jsonb where id=$1',[NOTE,JSON.stringify(files)]);
+   // 적용 전: 첨부 목록 없음.
+   assert.equal((await w(delegated(),'web2_record_get',{kind:'note',id:NOTE})).records[0].attachments,undefined);
+   await age();
+   {const dr=await gRun('dry-run','9982');assert.equal(dr.ok,true,dr.summary);}
+   assert.deepEqual((await pool.query(gSnap)).rows,gBefore);
+   const ap=await gRun('apply','9983');assert.equal(ap.ok,true,ap.summary);
+   for(const r of await readOnly(gPost))if(/^(예|아니오)$/.test(r.value))assert.equal(r.value,'예',r.item);
+   assert.equal((await readOnly(gPost)).find(r=>r.item==='write function grants').value,gBeforeCheck.find(r=>r.item==='write function grants').value);
+   assert.equal((await gRun('apply','9984')).ok,false);
+   // 1쪽 50개, 2쪽 나머지 5개. 이름·종류·Drive ID만(크기·출처 없음).
+   const r1=(await w(delegated(),'web2_record_get',{kind:'note',id:NOTE})).records[0];
+   assert.equal(r1.attachments_total,55);assert.equal(r1.attachments.length,50);
+   assert.deepEqual(r1.attachments[0],{file_name:'그림-0.png',mime_type:'image/png',drive_file_id:'img1File000'});
+   assert.ok(r1.attachments.every(a=>Object.keys(a).sort().join()==='drive_file_id,file_name,mime_type'));
+   const r2=(await w(delegated(),'web2_record_get',{kind:'note',id:NOTE,page:2})).records[0];
+   assert.deepEqual(r2.attachments.map(a=>a.drive_file_id),['img1File050','img1File051','img1File052','img1File053','img1File054']);
+   await age();
+   // 첨부 없는 업데이트는 빈 목록. 잠금·남의 작업공간은 그대로 거절(첨부 목록도 안 나감).
+   const ru=(await w(delegated(),'web2_record_get',{kind:'update',id:UPD})).records[0];
+   assert.equal(ru.attachments_total,0);assert.deepEqual(ru.attachments,[]);
+   await refuse(w(delegated(),'web2_record_get',{kind:'note',id:NOTE_LOCK}),'LOCKED');
+   await refuse(w(delegated(),'web2_record_get',{kind:'note',id:NOTE_B}),'NOT_FOUND');
+   await age();
+   // 되돌리기: 카탈로그가 적용 전과 같고 첨부 자료는 그대로.
+   await pool.query(gRollback);
+   assert.deepEqual((await pool.query(gSnap)).rows,gBefore);
+   assert.deepEqual(await readOnly(gPre),gBeforeCheck);
+   assert.equal((await note(NOTE)).attachments.length,55);
+   await pool.query("update public.app_notes set attachments='[]' where id=$1",[NOTE]);
+   await pool.query(mRollback);
+   await pool.query('alter table public.app_notes drop constraint app_notes_raw_text_check');
+  });
+
   await t.test('L1 widening (SQL Editor file): delegated tokens reach app_mcp_write and app_mcp_write_tools, never the undo function; rollback returns to 17',async()=>{
    const [pre]=(await pool.query(guardPre)).rows;
    for(const [k,v] of Object.entries(pre))if(k.startsWith('ok_'))assert.equal(v,true,k);

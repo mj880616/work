@@ -150,19 +150,60 @@ object PhotoWordsRules {
         return true
     }
 
-    /** 보내기 결과. */
+    /** 보내기 결과. Rejected = 서버가 보낸 줄 자체를 받지 않음(HTTP 400: 낱말 검사 등 — 같은 줄을 다시 보내도 또 거절된다). */
     sealed class Sent {
         object Ok : Sent()
         object SignedOut : Sent()
         data class Failed(val reason: String) : Sent()
+        object Rejected : Sent()
+    }
+
+    /**
+     * 요청 #3653: 한 묶음이 거절(400)되면 그 묶음 전체를 끝없이 다시 보내며 진행이 멈추던 길을 막는다.
+     * 거절되면 사진 하나씩, 그래도 거절되면 줄 하나씩 보내고, 거절된 줄만 버린다(다른 줄·다른 사진은 저장).
+     * 서버·인터넷 실패(Failed)·로그인 풀림(SignedOut)은 그대로 멈춘다(받은 데까지만 진행). 돌려주는 값: 결과, 버린 줄 수.
+     */
+    fun sendTolerant(rows: List<Row>, send: (List<Row>) -> Sent): Pair<Sent, Int> {
+        val all = send(rows)
+        if (all != Sent.Rejected) return all to 0
+        var dropped = 0
+        for (photo in rows.groupBy { it.itemKey }.values) {
+            when (val one = send(photo)) {
+                Sent.Ok -> {}
+                Sent.Rejected -> for (row in photo) {
+                    when (val r = send(listOf(row))) {
+                        Sent.Ok -> {}
+                        Sent.Rejected -> dropped++
+                        else -> return r to dropped
+                    }
+                }
+                else -> return one to dropped
+            }
+        }
+        return Sent.Ok to dropped
     }
 
     // ── 설정 줄(웹 phone-photo-words-line.js)에 보내는 상태 ──
 
     /** 'words:state:{…}' 글. ready = ok(만들 수 있음)·signin(위젯 로그인 필요)·access(사진 접근 허용 필요). */
-    fun stateMessage(on: Boolean, ready: String, done: Int, total: Int): String {
+    fun stateMessage(on: Boolean, ready: String, done: Int, total: Int, last: Last? = null): String {
         require(ready in setOf("ok", "signin", "access"))
-        return "words:state:{\"on\":$on,\"ready\":\"$ready\",\"done\":${done.coerceAtLeast(0)},\"total\":${total.coerceAtLeast(0)}}"
+        val tail = if (last == null) "" else ",\"last\":\"${last.end.code}\",\"at\":${last.atMs.coerceAtLeast(0L)}"
+        return "words:state:{\"on\":$on,\"ready\":\"$ready\",\"done\":${done.coerceAtLeast(0)},\"total\":${total.coerceAtLeast(0)}$tail}"
+    }
+
+    // ── 멈춤 기록(요청 #3653): 마지막으로 한 번 돈 끝 모양·시각. 설정 줄에 한 줄로 보여 멈춘 까닭을 폰에서 바로 안다. 사진·낱말은 없다. ──
+
+    data class Last(val end: End, val atMs: Long)
+
+    fun encodeLast(l: Last): String = l.end.code + "," + l.atMs
+
+    fun decodeLast(s: String?): Last? {
+        val parts = s?.split(",") ?: return null
+        if (parts.size != 2) return null
+        val end = End.entries.firstOrNull { it.code == parts[0] } ?: return null
+        val at = parts[1].toLongOrNull()?.takeIf { it > 0L } ?: return null
+        return Last(end, at)
     }
 
     /** 이 기능이 없는 판(플레이 판 = 폰 사진 보기 없음)이 보내는 글. 웹은 줄을 그리지 않는다. */
@@ -187,20 +228,26 @@ object PhotoWordsRules {
     /** 실패 뒤 다시 시도 간격의 시작(분, 지수로 늘어난다). */
     const val BACKOFF_MIN = 5L
 
-    /** 한 번 돈 끝 모양. */
-    enum class End {
+    /** 한 번 돈 끝 모양. code = 설정 줄로 보내는 이름(웹 phone-photo-words-line.js LAST와 같음). */
+    enum class End(val code: String) {
         /** 스위치 꺼짐·모델 못 읽음·사진 접근/로그인 필요: 사용자가 앱에서 고쳐야 풀린다(앱을 열면 다시 건다). 위젯 로그인이 없으면 조용히 멈춘다(사용자 결정 2026-12-08). */
-        Blocked,
+        Blocked("blocked"),
         /** 사진 목록을 못 읽음: 잠깐 문제일 수 있어 다시 시도. */
-        ListFailed,
+        ListFailed("list"),
         /** 서버 저장 실패(서버·인터넷): 다시 시도. */
-        SendFailed,
+        SendFailed("send"),
         /** 로그인 풀림: 사용자가 로그인해야 풀린다. */
-        SignedOut,
+        SignedOut("signout"),
         /** 이번 몫을 마쳤고 볼 사진이 더 없다. */
-        Finished,
+        Finished("done"),
         /** 이번 몫(장수·시간 한도)을 마쳤고 볼 사진이 남았다. */
-        Leftover,
+        Leftover("more"),
+        /** 사진 뜻 모델을 못 엶(메모리 부족 등 잠깐 문제일 수 있음): 다시 시도(요청 #3653 — 전에는 6시간을 기다렸다). */
+        ModelFailed("model"),
+        /** 뜻밖의 오류(메모리 부족 포함): 다시 시도(요청 #3653 — 전에는 작업이 '실패'로 끝나 이어 하기·다시 시도가 둘 다 끊겼다). */
+        Crashed("error"),
+        /** 다른 찾는 말 작업이 이미 돌고 있음: 그쪽이 이어 하기를 맡는다(모델을 두 번 올리거나 진행 위치를 서로 덮어쓰지 않게). 기록하지 않는다. */
+        Busy("busy"),
     }
 
     /** verdict: Success = 이번 실행은 정상 끝, Retry = 조금 뒤(지수 간격) 다시. chain = 바로 이어 하는 한 번짜리 작업을 건다. */
@@ -209,14 +256,14 @@ object PhotoWordsRules {
 
     /** 끝 모양 → 다음 일. 남았으면 반드시 이어 하기가 걸리고, 일시 실패는 반드시 다시 시도로 이어진다. */
     fun decide(end: End): Decision = when (end) {
-        End.Blocked, End.SignedOut, End.Finished -> Decision(Verdict.Success, false)
-        End.ListFailed, End.SendFailed -> Decision(Verdict.Retry, false)
+        End.Blocked, End.SignedOut, End.Finished, End.Busy -> Decision(Verdict.Success, false)
+        End.ListFailed, End.SendFailed, End.ModelFailed, End.Crashed -> Decision(Verdict.Retry, false)
         End.Leftover -> Decision(Verdict.Success, true)
     }
 
     /** 이번 실행 뒤 끝 모양: 못 보낸 것이 있으면 실패, 아니면 남은 사진이 있는지로. */
     fun endOf(sent: Sent?, ids: List<Long>, p: Progress): End = when (sent) {
-        is Sent.Failed -> End.SendFailed
+        is Sent.Failed, Sent.Rejected -> End.SendFailed
         Sent.SignedOut -> End.SignedOut
         else -> if (plan(ids, p, 1).isEmpty()) End.Finished else End.Leftover
     }

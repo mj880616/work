@@ -13,7 +13,7 @@ export const NOW_TABS = Object.freeze([
   {id: 'media', label: '언론'},
   // S53-5 NEWS-밑줄모으기: [밑줄](app_news_highlights 모아보기). 마지막 탭 기억(news_tab)의 DB 검사 값에는 아직 없어 이 탭은 기억하지 않는다(SAVED_TAB_IDS).
   {id: 'marks', label: '밑줄'},
-  // S69-70(명진 11/24 20:43): [메모] = 메모 있는 글(글에 [메모]로 남긴 노트 모아보기, now-memos.js). [밑줄]처럼 마지막 탭으로 기억하지 않는다(DB 검사 값 그대로).
+  // S69-70(명진 11/24 20:43): [메모] = 메모 있는 글(글에 [메모]로 남긴 노트 모아보기 — RTB2로 이 화면 칸은 없앴고 값만 남음). [밑줄]처럼 마지막 탭으로 기억하지 않는다(DB 검사 값 그대로).
   {id: 'memos', label: '메모'},
 ]);
 export const NOW_TAB_IDS = Object.freeze(NOW_TABS.map(t => t.id));
@@ -28,19 +28,9 @@ export function startTab(newsTab, oldTab) {
   if (Object.hasOwn(OLD_TAB, oldTab)) return {tab: OLD_TAB[oldTab], migrate: true};
   return {tab: DEFAULT_NOW_TAB, migrate: false};
 }
-// VIEW-탭거르기통일(2026-11-28 사용자 결정 A안, docs/design/approved/view-filter-unify.md): 탭 줄은 보는 방식 세 칸 [글|밑줄|메모]뿐이다.
-// 묶음(사회운동·언론)은 보는 방식이 아니라 거르기라 ▾ [매체: …] 상자 맨 위 줄로 옮겼다. 안쪽 칸은 그대로 다섯(NOW_TABS — 전체·사회운동·언론은 '글' 탭의 세 칸).
-// 마지막 칸 기억(news_tab)도 그대로 all·movement·media(DB 검사 값 그대로).
-export const VIEW_TABS = Object.freeze([{id: 'text', label: '글'}, {id: 'marks', label: '밑줄'}, {id: 'memos', label: '메모'}]);
+// VIEW-탭거르기통일(2026-11-28 사용자 결정 A안): 묶음(사회운동·언론)은 ▾ [매체: …] 상자 맨 위 줄 — 글 칸은 전체·사회운동·언론 셋(마지막 칸 기억 news_tab = 이 셋).
+// RTB2(2026-12-10 사용자 결정, 요청 3992): 화면 안 [글|밑줄|메모] 탭 줄은 없앴다 — 밑줄·메모는 [읽기] 아래 막대(read-bar-model.mjs)가 저장한 글 화면의 모아 보기로 연다.
 export const TEXT_TABS = Object.freeze(['all', 'movement', 'media']);
-export const viewTabOf = tab => (tab === 'marks' || tab === 'memos' ? tab : 'text');
-// 탭 칸 → 안쪽 칸. '글'은 마지막으로 본 글 칸(textTab: 전체·사회운동·언론)으로.
-export const tabFromView = (view, textTab = DEFAULT_NOW_TAB) => (view === 'text' ? (TEXT_TABS.includes(textTab) ? textTab : DEFAULT_NOW_TAB) : keepNowTab(view));
-// 좌우 밀기·←→: 보이는 탭 세 칸 사이로, 끝에서 멈춘다(돌지 않음). 못 가면 null. '글'로 오면 마지막 글 칸.
-export function nowTabAt(tab, step, textTab = DEFAULT_NOW_TAB) {
-  const ids = VIEW_TABS.map(t => t.id), i = ids.indexOf(viewTabOf(keepNowTab(tab))) + step;
-  return i >= 0 && i < ids.length ? tabFromView(ids[i], textTab) : null;
-}
 // 위 찾기 칸의 제목 거르기(화면 목록에서): 띄어쓰기·대소문자 무시, 찾는 말이 없으면 모두 통과.
 const squash = v => String(v ?? '').replace(/\s+/g, '').toLowerCase();
 export function titleHit(texts, query) {
@@ -283,7 +273,8 @@ export function savedRows(marks, news) {
   return out.sort((a, b) => String(b.at).localeCompare(String(a.at)) || a.id.localeCompare(b.id));
 }
 // 다른 화면(읽을 거리·노트)에서 글 하나를 열 때의 탭: 밑줄이면 [밑줄], 언론 기사면 [언론], 사회운동 글이면 [사회운동], 그 밖은 [전체].
-export const openTabFor = (type, highlight = false) => (highlight ? 'marks' : type === 'news' ? 'media' : type === 'outside' ? 'movement' : 'all');
+// RTB2: 밑줄 자리로 여는 글도 그 글이 든 글 칸(밑줄 칸은 없앴다 — 상세가 그 밑줄 자리로 내려간다).
+export const openTabFor = type => (type === 'news' ? 'media' : type === 'outside' ? 'movement' : 'all');
 
 // 상세 꼬리 줄 날짜: 서울 'YYYY. M. D. HH:MM'(시각 00:00이면 날짜만). 모르면 ''.
 export function dateText(iso) {
@@ -353,6 +344,42 @@ export function pickRows({tab, pick = MEDIA_ALL, query = '', ...rest}) {
   const sub = rs => rs.map(r => (r.depth === 0 ? {...r, sub: true} : r));
   const all = [groups[0], groups[1], ...sub(rows.filter(r => /^[gs]:/.test(r.id))), groups[2], ...sub(rows.filter(r => /^[rn]:/.test(r.id)))];
   return {recent: [], all, total: all.length};
+}
+// V93-MD5 매체 삭제(2026-12-09 사용자 요청 "매체 수집을 아예 멈추는 기능 … 골라서 … 목록에서 삭제"): 삭제할 매체 고르기 창의 줄.
+// 켠 매체만(사회운동 단체 s: + 언론 매체 n:), 한 줄 목록 '묶음 › 매체'. 묶음 줄(g:·r:)·글 칸 줄(t:)은 고를 수 없다(매체 하나씩만 끈다).
+export function removeRows({oc = [], on = [], nc = [], non = [], query = ''} = {}) {
+  const all = mediaRows({tab: 'all', oc, on, nc, non, query}).all.filter(r => /^[sn]:/.test(r.id)).map(r => ({...r, name: r.label, depth: 0, current: false}));
+  return {recent: [], all, total: all.length};
+}
+// 고른 줄 id → 서버에 끌 키. outside = app_outside_sources의 사회운동 키, news = 언론 매체(news-) 키. 모르는 id·겹친 id는 뺀다.
+export function removePlan(ids = []) {
+  const outside = new Set(), news = new Set();
+  for (const id of ids || []) {
+    const s = String(id || '');
+    if (s.startsWith('s:') && s.length > 2) outside.add(s.slice(2));
+    else if (s.startsWith('n:') && s.length > 2) news.add(s.slice(2));
+  }
+  return {outside: [...outside], news: [...news]};
+}
+// 매체 수집 멈추기 단추 글자 한 곳(ui-words.md — [매체 ▾] 창 아래 단추·글 읽기 ⋯ 항목).
+export const MEDIA_REMOVE_LABEL = '매체 삭제';
+// V93-MD6 글 읽기 ⋯ [매체 삭제](2026-12-09 사용자 요청 "글을 읽다가 … 점점점 누르면은 매체 삭제가 나오고"): 지금 읽는 글의 매체 줄 하나.
+// 사회운동 글(outside)은 s:키, 언론 기사(news)는 n:키(news- 키만). 매체 표에 없거나(손으로 넣은 글·키 없음) 이미 끈 매체면 null — 메뉴에 항목을 그리지 않는다.
+export function mediaOfItem(type, key, {oc = [], on = [], nc = [], non = []} = {}) {
+  const k = typeof key === 'string' ? key.trim() : '';
+  if (!k) return null;
+  if (type === 'outside') { const s = (oc || []).find(x => x?.key === k); return s && (on || []).includes(k) ? {id: 's:' + k, name: s.name || k} : null; }
+  if (type === 'news') { const s = k.startsWith('news-') ? (nc || []).find(x => x?.key === k) : null; return s && (non || []).includes(k) ? {id: 'n:' + k, name: s.name || k} : null; }
+  return null;
+}
+// 지운 뒤 고른 매체가 남아 있나: 지운 매체(또는 매체가 다 빠진 묶음)를 고르고 있었으면 '전체'로 돌린다.
+export function mediaAfterRemove(pick, ids = [], {oc = [], on = [], nc = [], non = []} = {}) {
+  if (!pick || pick === MEDIA_ALL) return MEDIA_ALL;
+  if ((ids || []).includes(pick)) return MEDIA_ALL;
+  const g = pick.slice(2);
+  if (pick.startsWith('g:')) return (oc || []).some(s => s?.group === g && (on || []).includes(s.key)) ? pick : MEDIA_ALL;
+  if (pick.startsWith('r:')) return (nc || []).some(s => s?.region === g && (non || []).includes(s.key)) ? pick : MEDIA_ALL;
+  return pick;
 }
 // 단추 글자 '매체: 전체 글 ▾'(VIEW-탭거르기통일): 매체를 고르면 그 이름, 아니면 지금 글 칸 묶음 이름.
 export const pickName = (tab, pick, catalogs) => (pick && pick !== MEDIA_ALL ? mediaName(pick, catalogs) : TEXT_GROUP_LABEL[TEXT_TABS.includes(tab) ? tab : DEFAULT_NOW_TAB]);

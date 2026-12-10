@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {ITEMS, BAR_MAX, DEFAULT_BAR, DEFAULT_REST, DEFAULT_TAIL, TAIL_MARK, defaultLayout, normalizeLayout, isDefaultLayout, layoutToPrefs, moveItem, stepItem, pcOrder, pcSplit, pcMoveFor, barItemForView, menuSheetViews, withFeatures, subsOf, viewOf, viewLabel, iconOfView, PROFILE_VIEWS, profileViews} from '../app/menu-model.mjs';
+import {ITEMS, BAR_MAX, DEFAULT_BAR, DEFAULT_REST, DEFAULT_TAIL, TAIL_MARK, defaultLayout, normalizeLayout, isDefaultLayout, layoutToPrefs, moveItem, stepItem, pcOrder, pcSplit, pcMoveFor, barItemForView, menuSheetViews, withFeatures, subsOf, navRowsOf, navRowAt, navRowKey, viewOf, viewLabel, iconOfView, PROFILE_VIEWS, profileViews} from '../app/menu-model.mjs';
 import {dropIndex, dropIndexGrid} from '../app/reorder-drag.js';
 import {validValue} from '../app/view-prefs.js';
 
@@ -371,12 +371,12 @@ test('MULTI-처음쓰는사람 ④ → NAV-파일·읽기합침: withFeatures �
   assert.equal(ITEMS.some(i => i.feature), false, '메뉴 칸 자체에는 운영자 기능 키가 없다');
   const before = withFeatures(d, null);
   assert.deepEqual(before.off, []); assert.deepEqual(before.rest, d.rest); assert.deepEqual(before.tail, d.tail);
-  assert.deepEqual(before.subs, {read: ['outside', 'recs', 'reading', 'arsenal'], files: ['library', 'brief'], team: ['team', 'meetings', 'weekly']}, '답 전(null)에는 빼지 않는다');
+  assert.deepEqual(before.subs, {read: ['outside', 'recs', 'reading', 'arsenal'], files: ['files', 'library'], team: ['team', 'meetings', 'weekly']}, '답 전(null)에는 빼지 않는다');
   assert.deepEqual(before.views, {read: 'outside', files: 'files', team: 'team'}); assert.equal(before.trimmed, false);
   const none = withFeatures(d, []);
   assert.deepEqual(none.off, []);
   assert.deepEqual({bar: none.bar, rest: none.rest, tail: none.tail, hidden: none.hidden}, d, '기능 키 없는 새 계정도 메뉴 칸은 같다');
-  assert.deepEqual(none.subs, {read: ['reading'], files: ['library', 'brief'], team: ['team', 'meetings', 'weekly']}, 'NAV-파일안브리핑: 자료 요약은 운영자 기능 키가 없어 모두에게 · NAV-조직사업하위줄: [조직·사업] 하위 줄도 모두에게');
+  assert.deepEqual(none.subs, {read: ['reading'], files: ['files', 'library'], team: ['team', 'meetings', 'weekly']}, 'V93-FT1 보강: [파일] 하위 줄은 드라이브·업무 자료 둘 · NAV-조직사업하위줄: [조직·사업] 하위 줄도 모두에게');
   assert.deepEqual(none.views, {read: 'reading', files: 'files', team: 'team'}, '[읽기]를 누르면 보이는 첫 하위 화면(저장한 글)');
   assert.equal(none.trimmed, true);
   const op = withFeatures(d, ['calls', 'telegram', 'files', 'gdrive_photos', 'arsenal', 'outside', 'family']);
@@ -387,14 +387,28 @@ test('MULTI-처음쓰는사람 ④ → NAV-파일·읽기합침: withFeatures �
   assert.equal(withFeatures(d, ['arsenal']).views.read, 'reading');
 });
 test('NAV-파일·읽기합침: 하위 줄·누르면 여는 화면·내 프로필 줄의 뜻은 메뉴 모델 한 곳', () => {
-  assert.deepEqual(subsOf('files').map(s => [s.view, s.label, s.feature || '']), [['library', '업무 자료', ''], ['brief', '자료 요약', '']]);
-  assert.deepEqual(subsOf('files', []).map(s => s.view), ['library', 'brief'], '기능 키 없는 계정도 자료 요약 줄이 있다(운영자 기능 아님)');
-  assert.equal(viewLabel('brief'), '자료 요약'); assert.ok(iconOfView('brief'));
+  // V93-FT1 보강(2026-12-09 사용자 결정 "'파일'은 '드라이브'로 바꿔서 넣어 / 파일 / * 드라이브 / * 업무자료"): 하위 줄은 [드라이브|업무 자료], 큰 메뉴 이름은 '파일' 그대로.
+  assert.deepEqual(subsOf('files').map(s => [s.view, s.label, s.feature || '']), [['files', '드라이브', ''], ['library', '업무 자료', '']], 'V93-FT1: [자료 요약] 줄 없음');
+  assert.deepEqual(subsOf('files', []).map(s => s.view), ['files', 'library']);
+  const filesItem = ITEMS.find(i => i.id === 'files');
+  assert.equal(filesItem.label, '파일', '큰 메뉴 이름은 그대로'); assert.equal(filesItem.firstSub, true, '칸을 누르면 첫 하위 줄 [드라이브]');
+  assert.equal(iconOfView('files'), filesItem.icon, '[드라이브] 줄 그림 = [파일] 칸 그림');
+  assert.equal(viewLabel('brief'), ''); assert.equal(iconOfView('brief'), '');
+  assert.equal(ITEMS.find(i => i.id === 'files').subDock, 'bottom', 'V93-FT1: 폰 [파일] 하위 탭 줄은 하단바 위'); assert.equal(ITEMS.filter(i => i.subDock).length, 1, '[읽기]는 그대로(칸 맨 위)');
   assert.deepEqual(subsOf('read').map(s => [s.view, s.label, s.feature || '']), [['outside', '읽을 거리', 'outside'], ['recs', '추천', 'outside'], ['reading', '저장한 글', ''], ['arsenal', '아스날', 'arsenal']]);
   assert.deepEqual(subsOf('calendar'), [], '일정 하위 줄은 index.html 그대로(이 표 밖)');
+  // RLN1(2026-12-10 사용자 결정, 요청 4014): [읽기] 보이는 줄 = 아래 막대와 같은 4줄. 추천·아스날은 '읽을 거리' 줄이 맡는 화면.
+  assert.deepEqual(navRowsOf('read').map(r => [r.id, r.label, r.view, r.views.join(' '), r.tab]), [['feed', '읽을 거리', 'outside', 'outside recs arsenal', ''], ['saved', '저장한 글', 'reading', 'reading', ''], ['marks', '밑줄', 'reading', 'reading', 'marks'], ['memos', '메모', 'reading', 'reading', 'memos']]);
+  assert.deepEqual(navRowsOf('read', []).map(r => r.id), ['saved', 'marks', 'memos'], '운영자 기능이 없으면 읽을 거리 줄 없음');
+  assert.deepEqual(navRowsOf('read', ['arsenal']).map(r => [r.id, r.view]), [['feed', 'arsenal'], ['saved', 'reading'], ['marks', 'reading'], ['memos', 'reading']]);
+  assert.deepEqual(navRowsOf('files').map(r => [r.id, r.view, r.tab]), [['files', 'files', ''], ['library', 'library', '']], 'rows가 없는 칸은 하위 화면 하나가 줄 하나');
+  for (const v of ['outside', 'recs', 'arsenal']) assert.equal(navRowAt('read', v), 'feed', `${v} 화면에서 고른 줄 = 읽을 거리`);
+  assert.equal(navRowAt('read', 'reading'), 'saved'); assert.equal(navRowAt('read', 'reading', 'unread'), 'saved');
+  assert.equal(navRowAt('read', 'reading', 'marks'), 'marks'); assert.equal(navRowAt('read', 'reading', 'memos'), 'memos');
+  assert.equal(navRowAt('read', 'files'), null); assert.equal(navRowAt('files', 'library'), 'library');
   assert.equal(viewOf('files'), 'files'); assert.equal(viewOf('read'), 'outside'); assert.equal(viewOf('read', []), 'reading'); assert.equal(viewOf('nope'), null);
   assert.equal(viewLabel('library'), '업무 자료'); assert.equal(viewLabel('reading'), '저장한 글'); assert.equal(viewLabel('outside'), '읽을 거리');
-  assert.equal(viewLabel('calls'), '통화'); assert.equal(viewLabel('telegram'), '텔레그램 소식'); assert.equal(viewLabel('files'), '파일');
+  assert.equal(viewLabel('calls'), '통화'); assert.equal(viewLabel('telegram'), '텔레그램 소식'); assert.equal(viewLabel('files'), '드라이브');
   assert.ok(iconOfView('calls') && iconOfView('telegram') && iconOfView('library'));
   assert.deepEqual(PROFILE_VIEWS.map(v => [v.view, v.feature]), [['calls', 'calls'], ['telegram', 'telegram'], ['blog', 'blog']]);
   assert.deepEqual(profileViews(null), [], '서버 답 전에는 내 프로필 소식 줄이 없다');
@@ -429,11 +443,14 @@ test('MULTI-하단바기본노트: index.html 처음 모양 = 기본 구성(폰 
   const [main, feed] = side.split('sidebar-spacer');
   assert.deepEqual(ids(main, /<a class="nav-btn[^"]*"[^>]*>/g), pcSplit(d).main);
   assert.deepEqual(ids(feed, /<a class="nav-btn[^"]*"[^>]*>/g), pcSplit(d).tail);
-  // PC 하위 줄: [파일] 아래 업무 자료, [읽기] 아래 읽을 거리(머리와 같은 화면이라 data-goto)·저장한 글·아스날.
-  const subRows = id => [...side.match(new RegExp(`data-nav-sub="${id}">([\\s\\S]*?)</div>`))[1].matchAll(/<a class="nav-sub-btn" data-(view|goto)="([^"]+)"[^>]*>([^<]+)</g)].map(m => [m[1], m[2], m[3]]);
-  assert.deepEqual(subRows('files'), [['view', 'library', '업무 자료'], ['view', 'brief', '자료 요약']]);
-  assert.deepEqual(subRows('read'), [['goto', 'outside', '읽을 거리'], ['view', 'recs', '추천'], ['view', 'reading', '저장한 글'], ['view', 'arsenal', '아스날']]);
-  assert.doesNotMatch(main.replace(/<div class="nav-sub"[\s\S]*?<\/div>/g, '') + tabs + sheet, />자료 요약</, 'NAV-파일안브리핑: 메뉴 칸에 자료 요약 없음([파일] 하위 줄에만)');
+  // PC 하위 줄: [파일] 아래 드라이브(머리와 같은 화면이라 data-goto)·업무 자료. RLN1(2026-12-10 사용자 결정, 요청 4014): [읽기] 아래는 아래 막대와 같은
+  // [읽을 거리 · 저장한 글 · 밑줄 · 메모](메뉴 표 navRowsOf 한 곳) — 추천·아스날 줄 없음. 처음 모양의 열쇠(data-nav-key)가 그리는 곳(topbar-actions.js)과 같아 다시 그리지 않는다.
+  const subRows = id => [...side.match(new RegExp(`data-nav-sub="${id}">([\\s\\S]*?)</div>`))[1].matchAll(/<a class="nav-sub-btn" data-nav-key="([^"]+)"[^>]*>([^<]+)</g)].map(m => [m[1], m[2]]);
+  for (const id of ['files', 'read']) assert.deepEqual(subRows(id), navRowsOf(id).map(r => [navRowKey(r, viewOf(id)), r.label]), id);
+  assert.deepEqual(subRows('files').map(r => r[1]), ['드라이브', '업무 자료']); // V93-FT1: [자료 요약] 줄 없음 · 보강: [드라이브] 줄
+  assert.deepEqual(subRows('read').map(r => r[1]), ['읽을 거리', '저장한 글', '밑줄', '메모']);
+  assert.match(side, /data-goto="files"[^>]*>드라이브</, '[드라이브]는 머리와 같은 화면(data-goto)');
+  assert.doesNotMatch(side + tabs + sheet, />자료 요약</, 'V93-FT1: 메뉴 어디에도 자료 요약 없음(하위 줄 포함)');
   for (const word of ['자료실', '통화', '텔레그램']) assert.doesNotMatch(side + tabs + sheet, new RegExp(`>${word}<`), `메뉴에 '${word}' 칸 없음`);
 });
 
@@ -497,11 +514,12 @@ test('NAV-조직사업합침: 메뉴는 [조직·사업] 하나, 저장된 옛 �
 
 // NAV-파일안브리핑(2026-11-29 20:24 사용자 결정 "브리핑룸도 걍 파일 안에 옮겨요"): [브리핑 룸]은 메뉴 칸이 아니라 [파일] 하위 줄 셋째.
 // 저장된 메뉴 구성의 옛 brief 칸은 [파일] 칸으로 읽는다(먼저 나온 자리 하나 — 하단바에 브리핑 룸만 있던 사람은 그 자리에 [파일]). 저장값은 손대지 않는다.
-test('NAV-파일안브리핑: 메뉴 칸에 자료 요약 없음, [파일] 묶음이 자료 요약 화면을 맡고, 저장된 옛 brief 칸은 [파일]로 읽는다', () => {
+// V93-FT1(2026-12-09 사용자 결정 "자료요약 탭은 파일 메뉴 안에서 삭제"): [파일] 하위 줄의 [자료 요약]도 없앴다. 옛 주소 ?view=brief는 라우터가 [파일]로(별칭).
+test('NAV-파일안브리핑 → V93-FT1: 메뉴 칸·[파일] 하위 줄에 자료 요약 없음, 저장된 옛 brief 칸은 [파일]로 읽는다', () => {
   assert.equal(ITEMS.some(i => i.id === 'brief' || i.view === 'brief'), false, '자료 요약 메뉴 칸 없음');
   const files = ITEMS.find(i => i.id === 'files');
-  assert.deepEqual(files.group, ['files', 'library', 'brief']); assert.equal(files.view, 'files', '누르면 [파일] 탭');
-  assert.equal(barItemForView(defaultLayout(), 'brief'), 'files', '자료 요약 화면에서 하단바 [파일] 칸이 켜진다');
+  assert.deepEqual(files.group, ['files', 'library']); assert.equal(files.view, 'files', '누르면 [드라이브] 탭(화면 files)');
+  assert.ok(!files.sub.some(s => s.view === 'brief'), '[파일] 하위 줄에 자료 요약 없음');
   const once = l => assert.deepEqual(flat(l), ALL(), JSON.stringify(l));
   // 하단바에 브리핑 룸만 둔 사람: 그 자리에 [파일](위 메뉴에 있던 파일 칸은 빠짐).
   const a = normalizeLayout({bar: ['home', 'note', 'brief', 'calendar'], rest: ['files', 'basket', TAIL_MARK, 'photos']});

@@ -108,6 +108,46 @@ for (const width of [1280, 390]) {
     expect(s.errors).toEqual([]);
   });
 
+  // STAB-흔들림 #3654: 같은 할 일을 묻는 앞선 읽기(다른 화면·앞선 맞추기)가 아직 오는 중일 때 구글에서 지워져도, 편집기의 맞추기는 그 옛 읽기에
+  // 합류하지 않고 새로 물어 연결을 푼다. 앞선 읽기의 답을 붙잡아 두고 그 사이에 지운 뒤 알린다(옛 답 = 아직 있음).
+  test(`①-b 앞선 읽기가 오는 중에 구글에서 지워도 연결을 푼다 ${width}`, async ({page}) => {
+    test.setTimeout(60000);
+    await page.setViewportSize({width, height: 900});
+    const picks = {started: 0, finished: 0}, isPick = r => /\/functions\/v1\/google-tasks\?action=pick/.test(r.url());
+    page.on('request', r => { if (isPick(r)) picks.started++; });
+    page.on('requestfinished', r => { if (isPick(r)) picks.finished++; });
+    page.on('requestfailed', r => { if (isPick(r)) picks.finished++; });
+    const s = await setup(page);
+    await openNote(page, touch);
+    await noteMenuAction(page, 'data-note-edit', {width});
+    const field = noteField(page), scope = page.locator('[data-note-body-field]');
+    await press(field.locator('li p').first());
+    await edCmd(scope, 'gtask', {tap: touch});
+    await expect(field.locator('li').first()).toHaveAttribute('data-gtask', 'on');
+    // 앞선 읽기: 같은 내용(g1)을 묻는 요청을 하나 보내 두고 그 답을 붙잡는다(답은 보낸 때 상태 = 아직 있음).
+    // 먼저 편집기 쪽 읽기가 모두 끝나기를 기다린다(붙잡을 것은 이 앞선 읽기 하나뿐).
+    await expect(page.locator('[data-note-body-field] .ed-note')).toContainText('구글 할 일 1개를 만들었어요');
+    await expect.poll(() => picks.started === picks.finished).toBe(true);
+    let release = null, gated = false;
+    const gate = new Promise(r => { release = r; });
+    await page.route(u => u.pathname === '/functions/v1/google-tasks' && u.searchParams.get('action') === 'pick', async r => {
+      if (gated) return r.fallback();
+      gated = true; await gate;
+      return r.fulfill({json: {tasks: [{id: 'g1', title: '보고서 쓰기', status: 'needsAction', taskListId: '@default'}], gone: []}});
+    });
+    await page.evaluate(() => { void window.KPTURuntime.api('/functions/v1/google-tasks?action=pick', {method: 'POST', body: {action: 'pick', task_ids: ['g1']}}).catch(() => {}); });
+    await expect.poll(() => gated).toBe(true);
+    s.google.delete('g1');
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('kptu:google-tasks-changed')));
+    await expect(field.locator('li.ed-gtask')).toHaveCount(0);
+    await expect(page.locator('[data-note-body-field] .ed-note')).toContainText('구글에서 삭제한 할 일 1개');
+    // 붙잡은 옛 답이 나중에 와도 풀린 연결은 그대로다.
+    release();
+    await expect.poll(() => picks.started === picks.finished).toBe(true);
+    await expect(field.locator('li.ed-gtask')).toHaveCount(0);
+    expect(s.errors).toEqual([]);
+  });
+
   test(`② 노트 알림 예약 → 머리 줄 → 끄기 ${width}`, async ({page}) => {
     test.setTimeout(60000);
     await page.setViewportSize({width, height: 900});
@@ -161,7 +201,7 @@ for (const width of [1280, 390]) {
     await page.evaluate(() => window.KPTURouter.go('basket'));
     await chooseBasketKind(page, 'note');
     await expect(page.locator('[data-note-folder-more]')).toHaveCount(0);
-    await press(page.locator('[data-note-list] [data-quick-big]'));
+    await press(page.locator('[data-note-list] [data-note-new]'));
     await expect(edWin(page)).toBeVisible();
     // 제목 줄에는 [서식 ▾]가 없고, 위 도구 줄 [서식 불러오기](폰은 [넣기 ▾] 안, 넓은 화면은 [⋯] 안 — NOTE-노트편집기PC ③).
     await expect(page.locator('#edWindow [data-edw-form]')).toHaveCount(0);
@@ -186,7 +226,7 @@ for (const width of [1280, 390]) {
     const s = await setup(page);
     await page.evaluate(() => window.KPTURouter.go('basket'));
     await chooseBasketKind(page, 'note');
-    await press(page.locator('[data-note-list] [data-quick-big]'));
+    await press(page.locator('[data-note-list] [data-note-new]'));
     await expect(edWin(page)).toBeVisible();
     await edCmd(edWin(page), 'form', {tap: touch});
     const ask = page.locator('.kptu-ask');
@@ -202,7 +242,7 @@ for (const width of [344, 390, 717, 1280]) {
     await setup(page);
     await page.evaluate(() => window.KPTURouter.go('basket'));
     await chooseBasketKind(page, 'note');
-    await page.locator('[data-note-list] [data-quick-big]').click();
+    await page.locator('[data-note-list] [data-note-new]').click();
     const row = page.locator('#edWindow .edw-title-row');
     await expect(row).toBeVisible();
     await expect(page.locator('#edWindow [data-edw-form]')).toHaveCount(0);

@@ -38,6 +38,7 @@ export const PART_STYLES = Object.freeze({
   'marquee-select': ['./marquee-select.css'],
   'folder-dest-sheet': ['./folder-tree.css', './folder-dest-sheet.css'],
   'memo-thread': ['./memo-thread.css'],
+  'memo-lines': ['./news-mark-rows.css', './memo-thread.css'], // MML1: 메모 모아 보기 줄 = 밑줄 줄 공용 모양 + 메모만의 차이
   'lock-pad': ['./lock.css'],
   'trash-row': ['./trash-row.css'],
 });

@@ -43,6 +43,8 @@ async function openDue(page,width,id){
   await expect(dueBox(page)).toBeVisible();
 }
 const updates=calls=>calls.filter(c=>c.action==='update');
+// 판이 올라오는 움직임(bottom-sheet-rise)이 끝날 때까지 — 그 판 자신의 움직임만 기다린다.
+const settled=page=>dueBox(page).evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
 
 for(const width of WIDTHS){
   test(`${width}: 폰은 아래 판 · PC는 ⋯ 메뉴 모양, 줄 날짜는 가짜 오늘에 맞고 한 번 누르면 저장·닫힘·새로 읽어도 유지`,async({page},info)=>{
@@ -140,7 +142,8 @@ for(const width of WIDTHS){
     await expect(dueBox(page)).toHaveCount(0);
     if(sheet(width)){
       // 아래로 밀기: 조금 밀면 제자리, 판 높이의 반쯤 밀면 닫힘. 민 손가락 아래 줄은 눌리지 않는다.
-      await openDue(page,width,'a');
+      // 판이 다 올라온 뒤에 잰다(올라오는 0.16초 동안 재면 손잡이·줄 자리가 아래로 잡힘).
+      await openDue(page,width,'a');await settled(page);
       const handle=await dueBox(page).locator('.bottom-sheet-handle').boundingBox(),x=handle.x+handle.width/2,y=handle.y+handle.height/2;
       await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,y+20,{steps:4});await page.mouse.up();
       await expect(dueBox(page)).toBeVisible();
@@ -154,6 +157,26 @@ for(const width of WIDTHS){
     expect(errors).toEqual([]);
   });
 }
+
+// STAB-흔들림 #3654: 판은 '어디서든' 아래로 밀면 닫힌다 — 줄 위뿐 아니라 판 안 여백(줄 옆·손잡이 둘레)에서 밀어도.
+// 전에는 판 자신이 받은 누름을 모두 바깥(어두운 바탕)으로 보고 버려, 판이 자리를 잡는 사이 잰 줄 자리가 여백에 떨어지면 판이 그대로 남았다.
+// 판이 다 올라온 뒤(움직임 끝) 재고 민다. 바탕 누르기는 그대로 닫기만(밀기 아님).
+for(const width of [412,884])test(`${width}: 판 안 여백에서 아래로 밀어도 닫힌다(저장 없음)`,async({page})=>{
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const calls=await open(page,width,[task('a','2026-10-08')]);
+  await openDue(page,width,'a');
+  await settled(page);
+  const p=await dueBox(page).boundingBox();
+  for(const [x,y] of [[p.x+3,p.y+p.height/2],[p.x+p.width/2+30,p.y+2]]){ // 왼쪽 여백(줄 옆) · 손잡이 옆 윗여백(둘 다 판 자신)
+    if((await page.locator('#taskDueSheet').count())===0)await openDue(page,width,'a');
+    await settled(page);
+    expect(await page.evaluate(([x,y])=>document.elementFromPoint(x,y)?.id,[x,y])).toBe('taskDueSheet');
+    await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,y+90,{steps:6});await page.mouse.up();
+    await expect(dueBox(page)).toHaveCount(0);
+  }
+  expect(updates(calls).length).toBe(0);
+  expect(errors).toEqual([]);
+});
 
 test('쓰는 곳 전부 같은 부품: 홈·업무일지·달력·연결 할 일의 ⋯ [기한 바꾸기]도 task-due-pick.js를 거친다',async({page})=>{
   await page.setViewportSize({width:412,height:844});

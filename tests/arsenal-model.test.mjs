@@ -65,6 +65,10 @@ test('리뷰 묶음은 내용 있는 것만, 통계는 빈 값이 —', () => {
   const sections = reviewSections({summary: ['a', ''], whyLost: ['b'], arteta: [], nextWatch: ['c']});
   assert.deepEqual(sections.map(s => s.key), ['summary', 'decisive', 'nextWatch']);
   assert.deepEqual(sections[0].items, ['a']);
+  // 요청 #3942: '경기 한눈에 보기'만 접는 칸, 승패를 가른 핵심·아르테타의 선택·다음 경기에서 볼 것은 늘 펼침.
+  assert.deepEqual(sections.map(s => s.fold), [true, false, false]);
+  assert.deepEqual(reviewSections({summary: ['a'], decisive: ['b'], arteta: ['c'], nextWatch: ['d']}).map(s => [s.key, s.fold]),
+    [['summary', true], ['decisive', false], ['arteta', false], ['nextWatch', false]]);
   assert.deepEqual(statsOf({stats: {possession: '74%', xg: 1.07}}).map(s => s.value), ['74%', '—', '1.07', '—']);
 });
 

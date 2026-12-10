@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
-import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { clickSheetSub, clickView } from './helpers/shell-navigation.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 // READ-추천 ③(설계 docs/design/reading-recommend.md 3·10절, 승인 시안 docs/design/mockups/reading-recommend.html): '읽기 › 추천' 화면(?view=recs).
 // 가짜 서버만 쓴다(글·매체·키워드 모두 합성). 서버 고르기(ai-assist read_recs)가 준 그날 묶음을 그리고, 평가·하루 개수·날짜·키워드 접힘을 확인한다.
@@ -105,7 +105,12 @@ async function openRecs(page, width) {
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
     await clickSheetSub(page, 'recs');
-  } else await page.locator('#appView>.app-nav').getByRole('link', { name: '추천', exact: true }).click();
+  } else {
+    // RLN1(2026-12-10): PC 왼쪽 [읽기] 줄에 [추천]은 없다('읽을 거리' 줄 → 제목 고르기, read-left-nav.spec.mjs가 지킨다). 이 시험은 추천 화면 자체를 보므로
+    // 읽을 거리 화면(관심 키워드를 따로 읽는다)을 거치지 않고 옛 주소 링크와 같은 한 걸음 길로 바로 연다.
+    await page.waitForFunction(() => window.KPTURouter && document.querySelector('#appView.kptu-ui-ready'));
+    await page.evaluate(() => (window.KPTUDeferredFeatures?.openView?.('recs') ?? window.KPTURouter.go('recs', { source: 'delegated' })));
+  }
   await expect(page.locator('#recsView')).toBeVisible();
   await expect.poll(() => new URL(page.url()).searchParams.get('view')).toBe('recs');
 }
@@ -149,13 +154,13 @@ test('추천: 좋아요·별로예요는 서버에 저장되고 새로고침 뒤
   const dislike = n => rows(page).nth(n).locator('[data-rc-rate="dislike"]');
   await like(0).click();
   await expect(like(0)).toHaveAttribute('aria-pressed', 'true');
-  expect(f.store.ratings.get(uid(1)).rating).toBe(1);
+  await expect.poll(() => f.store.ratings.get(uid(1))?.rating).toBe(1); // UI-바로반영(이슈 3885): 화면이 먼저, 서버 쓰기는 뒤에서
   expect(await noticeText(page)).toContain('좋아요');
   await dislike(1).click();
   await expect(rows(page).last().locator('.rc-open')).toHaveText('가상 기사 2'); // 별로예요 → 맨 아래, 지우지 않음
   await expect(rows(page).last()).toHaveClass(/is-down/);
   await expect(rows(page)).toHaveCount(12);
-  expect(f.store.ratings.get(uid(2)).rating).toBe(-1);
+  await expect.poll(() => f.store.ratings.get(uid(2))?.rating).toBe(-1);
   // 새로고침 뒤: 서버에서 다시 읽어 같은 상태.
   await page.reload();
   await openRecs(page, 1280);
@@ -165,10 +170,10 @@ test('추천: 좋아요·별로예요는 서버에 저장되고 새로고침 뒤
   // 같은 단추를 다시 누르면 취소(서버 줄도 지워짐), 별로예요를 취소하면 제자리로.
   await rows(page).first().locator('[data-rc-rate="like"]').click();
   await expect(rows(page).first().locator('[data-rc-rate="like"]')).toHaveAttribute('aria-pressed', 'false');
-  expect(f.store.ratings.has(uid(1))).toBe(false);
+  await expect.poll(() => f.store.ratings.has(uid(1))).toBe(false);
   await rows(page).last().locator('[data-rc-rate="dislike"]').click();
   await expect(rows(page).nth(1).locator('.rc-open')).toHaveText('가상 기사 2');
-  expect(f.store.ratings.size).toBe(0);
+  await expect.poll(() => f.store.ratings.size).toBe(0);
   expect(f.errors).toEqual([]);
 });
 
@@ -238,7 +243,7 @@ test('추천 ④ AI 갱신: 묶음을 그린 뒤 서버에 후보 만들기를 �
   await expect(page.locator('#recsRoot [data-rc-kw-box]')).toContainText('후보 1');
   await expect(rows(page)).toHaveCount(12); // 묶음은 그대로(후보는 확정해야 다음 묶음에)
   // 1분 안에 다시 들어와도 또 묻지 않는다.
-  await page.locator('#appView>.app-nav').getByRole('link', { name: '추천', exact: true }).click();
+  await clickView(page, 'reading'); await clickView(page, 'recs'); // RLN1: 추천은 왼쪽 줄이 아니라 '읽을 거리' 줄 뒤 제목 고르기 — 다른 화면에 갔다 다시 들어온다
   await expect(rows(page)).toHaveCount(12);
   expect(f.store.learns.length).toBe(1);
   expect(f.errors).toEqual([]);

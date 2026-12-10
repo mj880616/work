@@ -35,12 +35,14 @@ function withWidth(fig, attrs) {
   if (attrs && typeof attrs.width === 'number' && attrs.width > 0) { fig.classList.add('ed-photo-sized'); fig.style.width = attrs.width + 'px'; }
   return fig;
 }
-// 사진 보이는 부분·전체 보이기(이슈 3703): 값은 cleanDoc이 이미 정수·범위로 걸렀다. 모양은 CSS(ed-doc.css)가 변수 3개와 .ed-whole로 그린다(편집기 ed-editor.js photoView와 같은 이름).
+// 사진 보이는 부분·전체 보이기(이슈 3703)·칸 자르기 배율(이슈 3663): 값은 cleanDoc이 이미 정수·범위로 걸렀다. 모양은 CSS(ed-doc.css)가 변수 3개와 .ed-whole로 그린다(편집기 ed-editor.js photoView와 같은 이름).
 function withPhotoLook(fig, attrs) {
   if (!attrs) return fig;
   if (typeof attrs.posx === 'number') fig.style.setProperty('--ed-pos-x', attrs.posx + '%');
   if (typeof attrs.posy === 'number') fig.style.setProperty('--ed-pos-y', attrs.posy + '%');
   if (typeof attrs.whole === 'number' && attrs.whole > 0) { fig.classList.add('ed-whole'); fig.style.setProperty('--ed-ar', String(attrs.whole / 1000)); if (typeof attrs.width === 'number' && attrs.width > 0) fig.style.setProperty('--ed-h', (attrs.width * 0.75) + 'px'); }
+  // 칸에 맞춰 자르기(이슈 3663): 확대 배율(.ed-zoom + --ed-z). 자른 자리는 보이는 부분(--ed-pos-x/y)과 함께 CSS가 그린다(원본 사진 그대로).
+  else if (typeof attrs.zoom === 'number' && attrs.zoom > 100) { fig.classList.add('ed-zoom'); fig.style.setProperty('--ed-z', String(attrs.zoom / 100)); }
   return fig;
 }
 // The address handed in for one photo src, only when it is an https address.
@@ -111,12 +113,38 @@ function block(n) {
       var det = make('details', 'ed-toggle');
       if (a.open !== false) det.setAttribute('open', '');
       var list = n.content || [], head = list[0], sum = make('summary', 'ed-toggle-sum');
-      if (head && head.type === 'paragraph') textBlock(sum, head.content); else sum.appendChild(make('br', 'ed-trail'));
+      // TGH1(요청 3973): a heading ▸ line is the same heading as anywhere else (h2~h4 inside <summary>, same size and level).
+      var headLine = head && (head.type === 'paragraph' || head.type === 'heading');
+      if (head && head.type === 'heading') { sum.className = 'ed-toggle-sum ed-toggle-sum-h ed-toggle-sum-h' + head.attrs.level; sum.appendChild(block(head)); }
+      else if (headLine) textBlock(sum, head.content); else sum.appendChild(make('br', 'ed-trail'));
       // UI-접기꺾쇠: the site's one fold sign (turned when the <details> is open, ui-standard.css; the share page has its own copy of the look).
       var chev = make('i', 'kptu-chev'); chev.setAttribute('aria-hidden', 'true'); sum.insertBefore(chev, sum.firstChild);
       det.appendChild(sum);
-      det.appendChild(blocks(make('div', 'ed-toggle-body'), head && head.type === 'paragraph' ? list.slice(1) : list));
+      det.appendChild(blocks(make('div', 'ed-toggle-body'), headLine ? list.slice(1) : list));
       return det;
+    }
+    // 좌우 칸(NOTE-칸세로선, 요청 3681): 편집기와 같은 모양(ed-doc.css .ed-cols — 두 칸 사이 세로 구분선, 왼쪽 몫 --ed-split).
+    case 'columns': {
+      var cols = make('div', 'ed-cols'), inner = make('div', 'ed-cols-in');
+      if (a.split) cols.style.setProperty('--ed-split', a.split + '%');
+      for (var ci = 0; ci < (n.content || []).length; ci++) inner.appendChild(blocks(make('div', 'ed-col'), n.content[ci].content));
+      cols.appendChild(inner);
+      return cols;
+    }
+    // NTR2 기록 노트: 날짜 줄 = 날짜 칩 + 한 줄, 상세·결과 = 안의 블록(서버가 맞추는 블록이라 테두리로 표시만).
+    case 'record_line': {
+      var rec = make('div', 'ed-rec-line');
+      rec.setAttribute('data-rid', a.rid);
+      if (a.date) rec.appendChild(make('span', 'ed-rec-date', a.date.replace(/-/g, '.')));
+      var recText = make('span', 'ed-rec-text');
+      inline(recText, n.content);
+      rec.appendChild(recText);
+      return rec;
+    }
+    case 'record_detail': case 'record_body': {
+      var recBox = blocks(make('div', 'ed-rec-block ed-' + n.type.replace('_', '-')), n.content);
+      recBox.setAttribute('data-rid', a.rid);
+      return recBox;
     }
     case 'horizontal_rule': return make('hr', 'ed-hr');
     // 세로 구분선(S87-04): 가운데에 서는 짧은 세로 선 하나(편집기와 같은 모양, ed-doc.css .ed-vr).

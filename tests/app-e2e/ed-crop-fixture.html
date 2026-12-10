@@ -18,7 +18,7 @@
 <div id="host"></div>
 <div id="out"></div>
 <script type="module">
-// NOTE-사진자르기 시험 틀(가짜 서버 없이 편집기 + 노트 사진 길의 대역). 합성 그림만.
+// NOTE-사진자르기·칸에 맞춰 자르기(이슈 3663) 시험 틀(가짜 서버 없이 편집기 + 노트 사진 길의 대역). 합성 그림만.
 // 원본 사진: 640×480, 네 칸 색(왼위 빨강·오른위 초록·왼아래 파랑·오른아래 노랑). ?exif=6 이면 JPEG에 EXIF 회전(6)과 위치 표식을 넣어 480×640으로 보이게 한다.
 // window.cropMode: ok | fail | hang (올리기), window.cropLoad: ok | fail | hang (사진 불러오기). window.cropAdds: 올라온 파일의 {name, type, size, exif, w, h, px:[네 칸 색]}.
 import {createDocEditor} from '/app/ed-editor.js';
@@ -41,6 +41,7 @@ async function original() {
 const files = new Map(); // src → object URL
 const origBlob = await original();
 files.set('drive:orig', URL.createObjectURL(origBlob));
+files.set('drive:orig2', files.get('drive:orig')); // 칸에 맞춰 자르기 시험(묶음의 둘째 사진): 같은 그림, 다른 사진 id
 let n = 0;
 async function sample(file) {
   const bmp = await createImageBitmap(file, {imageOrientation: 'from-image'});

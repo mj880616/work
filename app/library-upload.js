@@ -83,7 +83,7 @@ import {readDroppedEntries,readPickedFiles,planFolderUpload,isBigFolder,skippedC
 import {bindLibraryDrop,groupDropTarget,paneDropAt,placeDropTarget,runDropUpload,resultText as luDropResultText,DROP_HINT} from './library-drop.js';
 import {word} from './brand/brand.mjs';
 import {bindSelectKeys,bindEscClear,renameTarget,confirmDelete} from './select-keys.js'; // UI-목록공용키(S70-18)·K1 지우기 한 규칙(I-6)
-import {fitSelectBar, paintSelectAll} from './select-bar.js'; // UI-고르기막대(S69-85): 선택 막대 한 줄 맞추기
+import {fitSelectBar, paintSelectAll, bindSelectBarMenu, isBarMenuEvent} from './select-bar.js'; // UI-고르기막대(S69-85): 선택 막대 한 줄 맞추기 · PCM3 막대 [메뉴]
 import {createDriveAuto,changedLine as luAutoChangedLine} from './library-drive-auto.mjs'; // S70-73 LIB-드라이브자동등록
 const LU_SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const LU_KEY='sb_publishable_X-0lXJztIQUriUidBZ1PLQ_QemTRSpA';
@@ -557,8 +557,8 @@ async function luDropFilesNow(files,target=null,pre=null){
     const note=[why,pre?.skipped?`숨김·빈 파일 ${pre.skipped}개는 건너뛰었어요`:''].filter(Boolean).join(' · ');
     const bad=!!(total.failed.length||total.rest||total.unfiled||total.unlinked),actions=[];
     if(total.done&&okDocs.length===1){const id=okDocs[0].id;actions.push({label:'열기',aria:'올린 자료 열기',run:async()=>{if(window.KPTURouter?.current!=='library')await window.KPTURouter?.go?.('library');window.KPTULibrary?.reveal?.(id)}})}
-    if(pre){const left=entries.filter(x=>!okFiles.has(x.file));if(left.length){const batch={name:pre.title,n:0,total:left.length};actions.push({label:'다시 업로드',aria:'못 올린 파일 다시 업로드',run:()=>{void luDropFilesNow(null,target,{title:pre.title,made:0,skipped:0,entries:left.map(x=>({...x,batch}))})}})}}
-    else if(badFiles.length)actions.push({label:'다시 업로드',aria:'못 올린 파일 다시 업로드',run:()=>{void luDropFilesNow(badFiles,target)}});
+    if(pre){const left=entries.filter(x=>!okFiles.has(x.file));if(left.length){const batch={name:pre.title,n:0,total:left.length};actions.push({label:'다시 올리기',aria:'못 올린 파일 다시 올리기',run:()=>{void luDropFilesNow(null,target,{title:pre.title,made:0,skipped:0,entries:left.map(x=>({...x,batch}))})}})}}
+    else if(badFiles.length)actions.push({label:'다시 올리기',aria:'못 올린 파일 다시 올리기',run:()=>{void luDropFilesNow(badFiles,target)}});
     luDropNote?.close();luDropNote=head?announceDock({text:head,note,error:bad,ms:bad?0:DOCK_DONE_MS,actions,files:entries.map(x=>x.file)}):null; // 새로 놓은 것의 끝이 앞 끝 알림을 갈아 끼운다
     if(stopped&&luIsDriveAuthError(stopped.error))await luMaybeReconnectDrive(stopped.error);
   }catch(e){console.error('library drop upload failed',e);luDropNote?.close();luDropNote=announceDock({text:'올리지 못했어요',note:'잠시 후 다시 놓아 주세요.',error:true,ms:0,files:entries.map(x=>x.file)})}
@@ -775,9 +775,9 @@ const unknownEntries=entries.filter(e=>e.kind==='unknown'),missed=entries.filter
 const fresh=list=>entries.filter(e=>list.includes(e)).map(e=>({...e,kind:'pending',label:e.link?LU_LINK_LABEL:'선택됨',failure:null,retry:undefined}));
 const canRetry=retryEntries.length>0||unknownEntries.length>0;
 const files=entries.map(e=>e.file);
-const offer=(text,{error=true,note=''}={})=>announceDock({text,note,error,ms:0,files,actions:canRetry?[{label:'다시 업로드',aria:'못 올린 파일 다시 업로드',run:()=>{void again()}}]:[]});
+const offer=(text,{error=true,note=''}={})=>announceDock({text,note,error,ms:0,files,actions:canRetry?[{label:'다시 올리기',aria:'못 올린 파일 다시 올리기',run:()=>{void again()}}]:[]});
 const again=async()=>{if(luBackGone(scope))return;let include=false;
-if(unknownEntries.length)include=await askConfirm(null,{text:`업로드 결과를 확인하지 못한 파일 ${unknownEntries.length}개가 있습니다.`,note:'이미 업무 자료에 등록됐다면 다시 업로드할 때 같은 자료가 중복 등록됩니다. 업무 자료 목록에 없는 것을 확인했다면 [다시 업로드]를 눌러 다시 업로드하세요.',ok:'다시 업로드'});
+if(unknownEntries.length)include=await askConfirm(null,{text:`업로드 결과를 확인하지 못한 파일 ${unknownEntries.length}개가 있습니다.`,note:'이미 업무 자료에 등록됐다면 다시 업로드할 때 같은 자료가 중복 등록됩니다. 업무 자료 목록에 없는 것을 확인했다면 [다시 올리기]를 눌러 다시 업로드하세요.',ok:'다시 올리기'});
 if(luBackGone(scope))return;const list=fresh([...retryEntries,...(include?unknownEntries:[])]);
 if(!list.length){offer('결과를 확인하지 못한 파일은 다시 업로드하지 않았어요. 업무 자료 목록에서 등록 여부를 확인한 뒤 다시 올려 주세요.');return}
 if(stopped?.type==='project'&&luReopenUpload(job,list))return;
@@ -844,7 +844,7 @@ const luMeetingSend=createMeetingSend({
   handoff:luMeetingHandoff,
   handedText:uploadReasonText,back:luScreenBack,verify:luMeetingHas,
   fields:(file,target)=>photoUploadFields(file,normalizeUploadMeeting(target)||{},documentCategories()),
-  confirmUnknown:count=>askConfirm(null,{text:`올렸는지 확인하지 못한 파일이 ${count}개 있어요.`,note:word('이미 사업 보고에 붙었다면 다시 올릴 때 같은 자료가 두 번 붙어요. 사업 보고를 열어 없는 것을 확인했다면 [다시 업로드]를 눌러 주세요.'),ok:'다시 업로드'}),
+  confirmUnknown:count=>askConfirm(null,{text:`올렸는지 확인하지 못한 파일이 ${count}개 있어요.`,note:word('이미 사업 보고에 붙었다면 다시 올릴 때 같은 자료가 두 번 붙어요. 사업 보고를 열어 없는 것을 확인했다면 [다시 올리기]를 눌러 주세요.'),ok:'다시 올리기'}),
   report:luMeetingSendReport});
 // MTG-정기회의자료폴더: 사업 보고에 올라간 회의자료(사진 제외)를 그 회의명과 짝인(없으면 이름이 같은) 자료실 폴더로(meeting-folder.js). 없으면 지금처럼.
 // 묶음이 [다시 올리기]로 또 끝나도 이미 넣은 자료는 다시 넣지 않는다(묶음마다 넣은 자료 id를 메모리에만 둔다).
@@ -873,12 +873,12 @@ function luMeetingSendReport(ev){
   if(ev.type==='handed-stopped'){luMeetingNote(batch,{text:luStoppedLine(ev.job?.reason),error:true,back,ms:LU_BACK_FAIL_MS});return}
   // 화면을 벗어나 끊긴 파일을 돌아와 다시 보내는 중(까닭대로 — 인터넷 탓이 아니다).
   if(ev.type==='resumed'){luMeetingNote(batch,{text:`${luAwayWord()} 벗어나 멈췄어요 · 다시 올리는 중`,back});return}
-  if(ev.type==='kept'){luMeetingNote(batch,{text:'확인하지 못한 파일은 다시 올리지 않았어요',note:word('사업 보고를 열어 붙었는지 확인한 뒤 다시 올려 주세요.'),error:true,back,ms:0,actions:[{label:'다시 업로드',aria:'못 올린 파일 다시 업로드',run:retry}]});return}
+  if(ev.type==='kept'){luMeetingNote(batch,{text:'확인하지 못한 파일은 다시 올리지 않았어요',note:word('사업 보고를 열어 붙었는지 확인한 뒤 다시 올려 주세요.'),error:true,back,ms:0,actions:[{label:'다시 올리기',aria:'못 올린 파일 다시 올리기',run:retry}]});return}
   if(ev.type!=='done')return;
   if(ev.sent){if(t.project_id)window.KPTUDriveSummary?.saved?.();window.dispatchEvent(new CustomEvent('kptu:documents-changed',{detail:{project_id:t.project_id||null,meeting_id:t.id}}))}
   // 못 올린 줄의 [다시]도 같은 길(못 올린 것만). 다시 골라야 하는 파일·결과 불명에는 붙이지 않는다.
   if(ev.retry)for(const e of batch.entries)if((e.state==='failed'||e.state==='held')&&!e.fixed)setUploadRetry(e.file,retry);
-  const bad=ev.badPhotos+ev.badFiles,ok=ev.okPhotos+ev.okFiles,again=ev.retry?[{label:'다시 업로드',aria:bad?'못 올린 파일 다시 업로드':'취소한 파일 다시 업로드',run:retry}]:[];
+  const bad=ev.badPhotos+ev.badFiles,ok=ev.okPhotos+ev.okFiles,again=ev.retry?[{label:'다시 올리기',aria:bad?'못 올린 파일 다시 올리기':'취소한 파일 다시 올리기',run:retry}]:[];
   // 못 올린 것이 있으면 한 줄은 짧게('사진 2장 못 올렸어요'), 작은 둘째 줄에 올라간 것과 까닭. 누를 때까지 남는다(저절로 사라지면 못 올린 줄 모르고 지나간다).
   if(bad)luMeetingNote(batch,{text:sendFailLine({badPhotos:ev.badPhotos,badFiles:ev.badFiles}),note:[sendDoneLine({photos:ev.okPhotos,files:ev.okFiles}),ev.message].filter(Boolean).join(' · '),error:true,back,ms:0,actions:again});
   // 화면 쪽은 끝났지만(올림·✕ 취소) 앱이 맡은 파일이 남아 있으면 그 줄을 다시 보인다(다 올렸거나 취소한 것처럼 알리지 않는다). 끝은 앱이 알려 올 때 한 번 더 온다.
@@ -981,7 +981,7 @@ function luPhotoTail(node,photos){
   const setRows=open&&sets.length?`<div class="lu-photo-sets">${sets.map(d=>luDragRowHtml(d,node)).join('')}</div>`:'';
   return `<div class="lu-photo-fold" data-lu-photo-fold="${luEsc(key)}">${photoToggleHtml(luPhotoCount(photos),{open,attrs:` data-lu-photos="${luEsc(key)}"`})}${setRows}${open&&tiles.length?photoTilesHtml(tiles,t=>({attrs:` data-lu-document="${luEsc(t.id)}"`,menu:menu(t),lead:pick(t)}),{label:'사진'}):''}</div>`;
 }
-function luRowHtml(d,node){if(isPhotoSet(d))return luPhotoSetRowHtml(d);const sameTag=luGroupBy==='category'&&node?.category!==undefined&&node.category===categoryOf(d.category),raw=luEsc(d.title||d.file_name||'파일'),view=luPhone()?luDisplayName(d):{name:d.title||d.file_name||'파일',date:luDisplayName(d).date},date=luEsc(view.date),upload=view.date?'':luEsc(luUploadDate(d));return `<article class="lu-row${luPick.items?' lu-row-picking':''}${isLibraryPhoto(d)?' lu-row-photo':''}" role="button" tabindex="0"${luPick.items?' data-press="off"':''} data-lu-document="${luEsc(d.id)}"${sameTag?' data-lu-notag':''}${isNewUpload(d)?' data-lu-new':''}>${luPick.items?`<input type="checkbox" class="lu-pick" data-lu-pick="${luEsc(d.id)}" aria-label="선택: ${raw}"${luPick.items.has(d.id)?' checked':''}>`:''}${(k=>`<span class="lu-file-kind" data-lu-kind="${luKindKey(k)}">${k}</span>`)(luFileKind(d.file_name,d.mime_type))}${isLibraryPhoto(d)?`<span class="lu-thumb" data-lu-thumb="${luEsc(d.id)}" aria-hidden="true"></span>`:''}${sameTag?'':`<span class="lu-row-tag">${categoryTag(d.category)}</span>`}<h3 class="lu-row-title">${luEsc(view.name)}</h3>${date?`<span class="lu-row-date">${date}</span>`:upload?`<span class="lu-row-date lu-row-date-upload">${upload}<small> 올림</small></span>`:''}<button class="icon-btn lu-expand" type="button" hidden aria-expanded="false" aria-label="전체 이름 보기" data-lu-expand="${luEsc(d.id)}"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><!--lu-tail-->${rowDotsShown()?`<button class="icon-btn lu-more-trigger" type="button" aria-label="자료 관리: ${raw}" aria-expanded="false" aria-controls="luMorePanel" data-lu-menu="${luEsc(d.id)}"><span class="more-dots" aria-hidden="true">⋯</span></button>`:''}</article>`}
+function luRowHtml(d,node){if(isPhotoSet(d))return luPhotoSetRowHtml(d);const sameTag=luGroupBy==='category'&&node?.category!==undefined&&node.category===categoryOf(d.category),raw=luEsc(d.title||d.file_name||'파일'),view=luPhone()?luDisplayName(d):{name:d.title||d.file_name||'파일',date:luDisplayName(d).date},date=luEsc(view.date),upload=view.date?'':luEsc(luUploadDate(d));return `<article class="lu-row${luPick.items?' lu-row-picking':''}${isLibraryPhoto(d)?' lu-row-photo':''}" role="button" tabindex="0"${luPick.items?' data-press="off"':''} data-lu-document="${luEsc(d.id)}"${sameTag?' data-lu-notag':''}${isNewUpload(d)?' data-lu-new':''}>${luPick.items?`<input type="checkbox" class="lu-pick" data-lu-pick="${luEsc(d.id)}" aria-label="선택: ${raw}"${luPick.items.has(d.id)?' checked':''}>`:''}${(k=>`<span class="lu-file-kind" data-lu-kind="${luKindKey(k)}">${k}</span>`)(luFileKind(d.file_name,d.mime_type))}${isLibraryPhoto(d)?`<span class="lu-thumb" data-lu-thumb="${luEsc(d.id)}" aria-hidden="true"></span>`:''}${sameTag?'':`<span class="lu-row-tag">${categoryTag(d.category)}</span>`}<h3 class="lu-row-title">${luEsc(view.name)}</h3>${date?`<span class="lu-row-date">${date}</span>`:upload?`<span class="lu-row-date lu-row-date-upload">${upload}<small> 올림</small></span>`:''}<button class="icon-btn lu-expand" type="button" hidden aria-expanded="false" aria-label="전체 이름 보기" data-lu-expand="${luEsc(d.id)}"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><!--lu-tail-->${rowDotsShown({touchPath:true})?`<button class="icon-btn lu-more-trigger" type="button" aria-label="자료 관리: ${raw}" aria-expanded="false" aria-controls="luMorePanel" data-lu-menu="${luEsc(d.id)}"><span class="more-dots" aria-hidden="true">⋯</span></button>`:''}</article>`}
 // UI-PC자료실 C: 검색어가 있을 때 꺼 둔 분류에 걸린 자료 수를 목록 아래에 작게 알리고, [켜기]로 그 분류만 켠다.
 function luOffHint(hidden){if(!hidden.length)return '';const names=[...new Set(hidden.map(d=>topCategoryOf(d.category)))];return `<p class="lu-off-hint" role="status">${luEsc(names.join('·'))} 분류 ${hidden.length}건은 꺼져 있어요 <button type="button" class="lu-off-show" data-lu-show-off="${luEsc(JSON.stringify(names))}">켜기</button></p>`}
 // LIB-토글트리 ②(docs/design/library-tree.md 5절): 목록은 토글 안 토글. 상태 주인은 이 모듈, 그리기는 luRenderLibrary 하나.
@@ -1213,7 +1213,7 @@ function luRenderFolderNav(tree){
   card.dataset.luSplit='1';
   const path=luNavPath(),rows=[];
   const walk=(list,depth)=>{for(const n of list||[]){if(n.kind!=='folder')continue;const kids=(n.children||[]).filter(c=>c.kind==='folder'),open=kids.length>0&&!luNavShut.has(n.id)&&(path.has(n.id)||luNavOpen.has(n.id));
-    const cnt=folderCountOf(n);rows.push(ftFolderRowHtml({name:n.label,count:cnt.text,countLabel:cnt.label,depth,open,hasContent:kids.length>0,color:n.fc,current:n.id===luInFolder,tree:true,tag:n.rc?RECEIVE_MARK:'',mainAttrs:luCanDrag()?{'data-lu-nav':n.id,draggable:'true'}:{'data-lu-nav':n.id},toggle:{attrs:{'data-lu-nav-tog':n.id},label:`${n.label} ${open?'접기':'펼치기'}`},more:{rightClick:true,attrs:{'data-lu-nav-more':n.id},label:`${n.label} 폴더 메뉴`}}));
+    const cnt=folderCountOf(n);rows.push(ftFolderRowHtml({name:n.label,count:cnt.text,countLabel:cnt.label,depth,open,hasContent:kids.length>0,color:n.fc,current:n.id===luInFolder,tree:true,tag:n.rc?RECEIVE_MARK:'',mainAttrs:luCanDrag()?{'data-lu-nav':n.id,draggable:'true'}:{'data-lu-nav':n.id},toggle:{attrs:{'data-lu-nav-tog':n.id},label:`${n.label} ${open?'접기':'펼치기'}`},more:{rightClick:true,touchPath:true,attrs:{'data-lu-nav-more':n.id},label:`${n.label} 폴더 메뉴`}}));
     if(open)walk(kids,depth+1)}};
   walk(tree,0);
   const all=!luInFolder&&!luOutOnly;
@@ -1433,8 +1433,8 @@ const luTwinIds=ids=>withTwins(ids,luTwins,id=>luTwinOpen.has(id));
 function luTwinDocs(id){const t=luTwins.get(id);if(!t||!t.isPrimary||luTwinOpen.has(t.primary))return null;return t.members.map(m=>luDocuments.find(x=>x.id===m)).filter(Boolean)}
 function luDragRowHtml(d,node){const t=luTwins.get(d.id);if(t&&!t.isPrimary&&!luTwinOpen.has(t.primary))return '';let html=luDragRowHtml0(d,node);if(!t)return html;
   if(!t.isPrimary)return html.replace(/^<article (draggable="true" )?class="lu-row/,(m,drag)=>`<article ${drag||''}class="lu-row lu-row-twin`);
-  const open=luTwinOpen.has(d.id),n=t.members.length;
-  return html.replace('<button class="icon-btn lu-expand"',`<button type="button" class="lu-twin-btn" data-lu-twin="${luEsc(d.id)}" aria-expanded="${open}" aria-label="같은 글 원본 ${n}개 ${open?'접기':'펼치기'}">원본 ${n}</button><button class="icon-btn lu-expand"`);
+  const open=luTwinOpen.has(d.id),n=t.members.length,paste=t.kind==='paste'; // LIB-같은시각그림묶기: 같은 시각 그림 묶음은 [그림 n]
+  return html.replace('<button class="icon-btn lu-expand"',`<button type="button" class="lu-twin-btn" data-lu-twin="${luEsc(d.id)}" aria-expanded="${open}" aria-label="${paste?`같은 시각 그림 ${n}장`:`같은 글 원본 ${n}개`} ${open?'접기':'펼치기'}">${paste?'그림':'원본'} ${n}</button><button class="icon-btn lu-expand"`);
 }
 function luDragRowHtml0(d,node){const html=luAddSuggest(luRowHtml(d,node),d,node);if((isPhotoSet(d)&&luGroupBy!=='folder')||!luCanDrag()||!(luGroupBy==='folder'||luGroupBy==='category'||luFolders_.some(f=>(f.project_id||null)===(d.project_id||null))))return html;return html.replace('<article class="lu-row','<article draggable="true" class="lu-row')}
 // LIB-줄안이름바꾸기: 줄 우클릭·⋯ 메뉴의 [이름 바꾸기] 또는 줄을 고른 채 F2 → 창 없이 그 줄 제목이 입력칸이 된다(글자 전체 선택).
@@ -1587,8 +1587,12 @@ function luFollowMenus(doc,folder){
 }
 function luPositionMenu(){
   if(!luActiveMenu)return;
-  const panel=luMenuPanel,rect=luActiveMenu.trigger.getBoundingClientRect(),margin=12,gap=8,width=Math.min(200,innerWidth-margin*2);
-  panel.style.width=width+'px';panel.style.left=Math.max(margin,Math.min(rect.right-width,innerWidth-width-margin))+'px';
+  // 폭을 먼저 정하고 나서 칸 자리를 잰다: 우클릭 자리에 붙인 칸(context-menu.js pinAt)은 메뉴 폭으로 오른쪽 끝을 정하므로,
+  // 폭을 정하기 전에 재면 처음 열 때만 메뉴의 원래 폭으로 재어 왼쪽으로 어긋났다가 다음 틀에서 제자리로 뛰었다(STAB-흔들림 3654).
+  const panel=luMenuPanel,margin=12,gap=8,width=Math.min(200,innerWidth-margin*2);
+  panel.style.width=width+'px';
+  const rect=luActiveMenu.trigger.getBoundingClientRect();
+  panel.style.left=Math.max(margin,Math.min(rect.right-width,innerWidth-width-margin))+'px';
   placeMenuBox(panel,rect,{margin,gap,floor:innerHeight-bottomInset()-8}); // STD-C12: 스크롤 없이 한 번에(공용 부품)
 }
 function luOpenMenu(trigger){
@@ -1600,7 +1604,8 @@ function luOpenMenu(trigger){
   const hwp=luDocuments.find(x=>x.id===id);
   // LIB-후속1 ②: 선택 모드에서 연 메뉴는 고른 것 모두에 대한 메뉴(누른 줄이 아직 안 골라졌으면 더한다).
   if(luPick.items&&!luSelBusy&&hwp&&!luPick.items.has(id)){luPick.items=new Set([...luPick.items,id]);luSyncPicks()}
-  if(luPick.items&&luPick.items.size&&hwp){luMenuPanel.innerHTML=luManyMenuHtml(hwp);luShowMenu(trigger,id);return}
+  // PCM3(1개 = 그 줄 메뉴): 고른 것이 이 자료 하나뿐이면 고르기 중에도 그 자료의 메뉴(고르기 막대 [메뉴]와 같은 규칙 — select-bar-model.mjs sbMenuPlan).
+  if(luPick.items&&luPick.items.size&&hwp&&!(luPick.items.size===1&&luPick.items.has(id))){luMenuPanel.innerHTML=luManyMenuHtml(hwp);luShowMenu(trigger,id);return}
   luMenuPanel.innerHTML=`${luCanGoFolder(trigger,hwp)?`<button type="button" data-lu-goto-folder="${luEsc(id)}">${GOTO_FOLDER_LABEL}</button>`:''}${hwp?`<button type="button" data-lu-pick-start="${luEsc(id)}">선택</button>`:''}<button type="button" data-lu-rename="${luEsc(id)}" aria-keyshortcuts="F2">이름 바꾸기<span class="lu-menu-key" aria-hidden="true">F2</span></button>${luFoldersReady&&hwp?luFolders().moveMenuHtml(hwp,1):''}${hwp?`<button type="button" data-lu-cat-open="${luEsc(id)}" aria-haspopup="true">분류 바꾸기…</button>`:''}${hwp?.file_id&&isHwpName(hwp.file_name)?`<button type="button" data-lu-hwp-edit="${luEsc(id)}">수정</button>`:''}${hwp&&canOpenInDrive(luFileOf(hwp))?`<button type="button" data-lu-drive-open="${luEsc(id)}">Drive에서 열기</button>`:''}${hwp?.file_id?luSummaryEntryHtml(id):''}${[['data-lu-download','내려받기'],...(hwp?[['data-lu-memo',luMemoLabel(id)]]:[])].map(([a,t])=>`<button type="button" ${a}="${luEsc(id)}">${luEsc(t)}</button>`).join('')}<button type="button" data-lu-edit="${luEsc(id)}">정보 수정…</button><hr class="lu-menu-sep" role="separator"><button type="button" class="lu-menu-danger" data-lu-delete="${luEsc(id)}">삭제</button>`;
   luShowMenu(trigger,id);
 }
@@ -1717,7 +1722,7 @@ function luReplaceBehind(editor,file){
     const again=()=>{say(null);job.cancel();run()};
     const go=luBackTail.then(async()=>{
       if(luBackGone(scope)){job.cancel();return}
-      if(job.cancelled()){say({text:'파일 교체를 취소했어요',ms:LU_BACK_FAIL_MS,actions:[{label:'다시 업로드',aria:'취소한 파일 다시 업로드',run:again}]});return}
+      if(job.cancelled()){say({text:'파일 교체를 취소했어요',ms:LU_BACK_FAIL_MS,actions:[{label:'다시 올리기',aria:'취소한 파일 다시 올리기',run:again}]});return}
       job.start();
       const fd=new FormData();
       try{
@@ -1733,11 +1738,11 @@ function luReplaceBehind(editor,file){
         say({text:`‘${label}’ 파일을 바꿨어요`});
       }catch(e){
         if(luBackGone(scope))return;
-        if(e?.code==='upload_cancelled'){say({text:'파일 교체를 취소했어요',ms:LU_BACK_FAIL_MS,actions:[{label:'다시 업로드',aria:'취소한 파일 다시 업로드',run:again}]});return}
+        if(e?.code==='upload_cancelled'){say({text:'파일 교체를 취소했어요',ms:LU_BACK_FAIL_MS,actions:[{label:'다시 올리기',aria:'취소한 파일 다시 올리기',run:again}]});return}
         const w=why(e);
         if(job.phase!=='failed')job.fail(w.message);
         if(w.retry)setUploadRetry(file,again);
-        say({text:`‘${label}’ 파일을 바꾸지 못했어요`,note:w.message,error:true,ms:0,actions:w.retry?[{label:'다시 업로드',aria:'바꾸지 못한 파일 다시 업로드',run:again}]:[]});
+        say({text:`‘${label}’ 파일을 바꾸지 못했어요`,note:w.message,error:true,ms:0,actions:w.retry?[{label:'다시 올리기',aria:'바꾸지 못한 파일 다시 올리기',run:again}]:[]});
         if(w.type==='drive_auth')await luMaybeReconnectDrive(e);
       }finally{fd.delete('file');luBackSending.delete(file)}
     }).catch(e=>console.error('library replace failed',e));
@@ -1936,7 +1941,11 @@ function luPaintSelectActs(barEl,dragging){
   else if(!dragging&&luParkedActs){acts.append(...luParkedActs);luParkedActs=null}
 }
 // UI-고르기막대(S69-85): 막대를 고친 뒤 한 줄 맞추기(공용 select-bar.js — 좁으면 아이콘만, 그래도 모자라면 ⋯로 접음).
-function luSyncPicks(){luSyncPicksNow();fitSelectBar(document.querySelector('#librarySelectBar'))}
+function luSyncPicks(){luSyncPicksNow();const bar=document.querySelector('#librarySelectBar');bindSelectBarMenu(bar,{count:luBarCount,rows:luBarRows});fitSelectBar(bar)}
+// PCM3(2026-12-09 사용자 결정, 대안 ①): 막대 [메뉴] = 고른 줄의 우클릭 메뉴(여러 개면 막대 동작만 — 공용 select-bar.js). 여기서는 '고른 줄'과 개수만.
+// 고른 줄 = 목록의 자료 줄·폴더 머리 줄·탐색기·왼쪽 나무의 폴더 줄 이름 단추(우클릭이 받는 자리 — 두 곳이면 마지막으로 누른 쪽). 옮기는 중·끄는 중은 0개.
+function luBarCount(){return luSelBusy||luDragNow?0:(luPick.items?.size||0)}
+function luBarRows(){return [...document.querySelectorAll('#documentList .lu-row.lu-picked[data-lu-document],#documentList summary.lu-node-head.lu-folder-picked,#documentList [data-lu-pane-i] .ft-row.lu-folder-picked [data-lu-nav],#libraryFolderNav .ft-row.lu-folder-picked [data-lu-nav]')]}
 function luSyncPicksNow(){
   const bar=document.querySelector('#librarySelectBar'),on=!!luPick.items;
   if(bar)bar.hidden=!on;
@@ -2041,7 +2050,7 @@ function luOnRowContext(e){
   own.setAttribute('aria-controls','luMorePanel');window.KPTUContextMenu?.pinAt?.(own,at.x,at.y);luOpenMenu(own);
 }
 function luOnCardContext(e){
-  if(e.defaultPrevented||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey||e.pointerType==='touch'||!LU_SPLIT?.matches||!(LU_FINE?.matches||mouseOnly()))return;
+  if(e.defaultPrevented||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey||e.pointerType==='touch'||!LU_SPLIT?.matches||!(LU_FINE?.matches||mouseOnly()||isBarMenuEvent(e)))return; // PCM3: 막대 [메뉴]가 보낸 우클릭은 손가락 기기에서도 그 폴더 메뉴
   if(luGroupBy!=='folder'||!luFoldersReady)return;
   const t=e.target;if(!(t instanceof Element))return;
   const sel=window.getSelection?.();if(sel&&!sel.isCollapsed&&sel.toString().trim())return;

@@ -32,6 +32,8 @@ import { gatherIntoNewRoot } from '../_shared/gather-folders.mjs';
 // S69-20 ③: 새로 만드는 '자료실' 폴더는 처음부터 앱 폴더와 같게 맞추는 표시(기존 자료가 없으니 바로 '앞으로 같게').
 import { MIRROR_MARK } from '../_shared/library-mirror.mjs';
 import { liveReceiveFolder, receiveWish } from '../_shared/receive-folder.mjs';
+// 요청 #3838 LB4: 정해진 업무 자료 폴더에 처음부터 만들기(folder_id, 내 토큰으로 확인) · 교체는 자료가 든 폴더의 짝 드라이브 폴더에.
+import { fileIntoFolder, folderWish, readDocumentFolderDrive, readUploadFolder, uploadParents } from '../_shared/upload-folder.mjs';
 
 const SB=Deno.env.get('SUPABASE_URL')!;
 const SERVICE=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -59,6 +61,8 @@ async function canEditProject(userId:string,projectId:string){const {data:p}=awa
 const tokenDrive=(token:string)=>(url:string,init:RequestInit={})=>fetch(url,{...init,headers:{...(init.headers||{}),Authorization:`Bearer ${token}`},signal:AbortSignal.timeout(15000)});
 async function ensureRoot(workspaceId:string,token:string){const {data:s}=await admin.from('app_drive_settings').select('root_folder_id').eq('workspace_id',workspaceId).maybeSingle();if(s?.root_folder_id)return s.root_folder_id;const r=await driveFetch('drive_folder','drive_folder_failed','https://www.googleapis.com/drive/v3/files?fields=id',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({name:ROOT_FOLDER_NAME,mimeType:'application/vnd.google-apps.folder'})});const d=await bodyJson(r);if(!r.ok||!d.id){console.error('library-files drive root folder failed',{status:r.status,error:d.error?.message||null});throw driveUnavailable('drive_folder','drive_folder_failed')}await admin.from('app_drive_settings').upsert({workspace_id:workspaceId,root_folder_id:d.id,updated_at:new Date().toISOString()});await gatherIntoNewRoot({drive:tokenDrive(token),rootId:d.id});return d.id}
 async function ensureLibrary(workspaceId:string,token:string){const {data:s}=await admin.from('app_drive_settings').select('library_folder_id').eq('workspace_id',workspaceId).maybeSingle();if(s?.library_folder_id)return s.library_folder_id;const root=await ensureRoot(workspaceId,token);const r=await driveFetch('drive_folder','drive_folder_failed','https://www.googleapis.com/drive/v3/files?fields=id',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({name:'자료실',mimeType:'application/vnd.google-apps.folder',parents:[root],appProperties:{[MIRROR_MARK]:'1'}})});const d=await bodyJson(r);if(!r.ok||!d.id){console.error('library-files drive library folder failed',{status:r.status,error:d.error?.message||null});throw driveUnavailable('drive_folder','drive_folder_failed')}await admin.from('app_drive_settings').upsert({workspace_id:workspaceId,library_folder_id:d.id,updated_at:new Date().toISOString()});return d.id}
+// 요청 #3838 LB4: 짝 드라이브 폴더가 있으면 거기에 먼저 올리고, 그 폴더가 드라이브에서 없어졌거나 거절되면 자료실 맨 위에(지금처럼).
+async function uploadFirst(file:File,parents:string[],token:string){let last:unknown=null;for(const p of parents){try{return await upload(file,p,token)}catch(e){last=e;console.warn('library-files upload parent fallback',{tried:parents.indexOf(p)+1,of:parents.length})}}throw last??driveUnavailable('drive_upload','drive_upload_failed')}
 async function upload(file:File,folder:string,token:string){const init=await driveFetch('drive_upload_init','drive_upload_init_failed','https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,mimeType,webViewLink,size',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':file.type||'application/octet-stream','X-Upload-Content-Length':String(file.size)},body:JSON.stringify({name:file.name,parents:[folder]})});const loc=init.ok?init.headers.get('location'):null;if(!loc){console.error('library-files drive upload init failed',{status:init.status,body:init.ok?'missing location':(await init.text()).slice(0,300)});throw driveUnavailable('drive_upload_init','drive_upload_init_failed')}const up=await driveFetch('drive_upload','drive_upload_failed',loc,{method:'PUT',headers:{'Content-Type':file.type||'application/octet-stream','Content-Length':String(file.size)},body:file});const d=await bodyJson(up);if(!up.ok||!d.id){console.error('library-files drive upload failed',{status:up.status});throw driveUnavailable('drive_upload','drive_upload_failed')}return d}
 // DB 기록 실패 시 이번 요청이 방금 만든 Drive 파일만 지운다. 정리 실패는 원래 오류를 가리지 않고 별도로 남긴다.
 async function discardUploadedFile(fileId:string,token:string){try{const r=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}`,{method:'DELETE',headers:{Authorization:`Bearer ${token}`}});if(!r.ok&&r.status!==404)console.error('library-files orphan cleanup failed',{file_id:fileId,status:r.status,body:(await r.text()).slice(0,300)})}catch(e){console.error('library-files orphan cleanup failed',{file_id:fileId,error:String(e)})}}
@@ -143,7 +147,7 @@ async function inferRecordLine(file:File,model:string,meter:AiMeter):Promise<{li
 // 옛 파일은 Drive에서 지우지 않고 previous_files에 위치를 남긴다. 자료·업무공간은 서버가 DB에서 읽어 확인한다(화면 값 불신). 새 파일 기록이 실패하면 이번 요청이 올린 새 파일만 정리한다.
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PREVIOUS_FILES_MAX=50;
-async function replaceDocument(workspaceId:string,file:File,documentId:string){
+async function replaceDocument(workspaceId:string,file:File,documentId:string,db?:any){
   if(!UUID_RE.test(documentId))throw new UploadError('교체할 자료를 확인할 수 없습니다.',{code:'invalid_request',stage:'validate'});
   const {data:doc,error:readError}=await admin.from('app_documents').select('id,workspace_id,file_id,file_name,mime_type,file_size,drive_url,previous_files').eq('id',documentId).maybeSingle();
   // previous_files 칸이 없는 DB(적용 전)이면 읽기 자체가 실패한다. 파일은 올리지 않고 끝낸다.
@@ -153,7 +157,9 @@ async function replaceDocument(workspaceId:string,file:File,documentId:string){
   if(doc.file_id&&previous.length>=PREVIOUS_FILES_MAX)throw new UploadError('이 자료는 파일을 교체한 횟수가 한도('+PREVIOUS_FILES_MAX+'번)에 도달했습니다.',{status:409,code:'too_many_replacements',stage:'validate'});
   const token=await driveToken(workspaceId);
   const folder=await ensureLibrary(workspaceId,token);
-  const df=await upload(file,folder,token);
+  // 요청 #3838 LB4: 새 판은 자료가 든 폴더의 짝 드라이브 폴더에 바로(옛 판도 그 폴더에 있으므로 맨 위에 남는 파일이 없다). 모르면 지금처럼 맨 위.
+  const pair=db?await readDocumentFolderDrive(db,workspaceId,documentId):null;
+  const df=await uploadFirst(file,uploadParents(pair,folder),token);
   const now=new Date().toISOString();
   const oldEntry=doc.file_id?{file_id:doc.file_id,file_name:doc.file_name??null,mime_type:doc.mime_type??null,file_size:doc.file_size??null,drive_url:doc.drive_url??null,replaced_at:now}:null;
   const patch={
@@ -289,6 +295,18 @@ Deno.serve(withWebCors(async(req:Request)=>{
       if(live.status==='error')throw new UploadError(GENERIC_FAILURE,{status:503,code:'receive_folder_unavailable',stage:'receive',retryable:true});
       if(live.status!=='on')throw new UploadError('받는 폴더가 꺼져 있어요.',{status:409,code:'receive_folder_off',stage:'receive'});
     }
+    // 요청 #3838 LB4: folder_id(정해진 업무 자료 폴더)는 내 로그인 토큰(owner RLS)으로 내 작업공간의 휴지통 아닌 폴더인지 확인한 뒤에만 쓴다.
+    // 남의 폴더·없는 폴더·휴지통 폴더는 Drive·자료 행 전에 거절(404). 화면이 보낸 작업공간 값은 쓰지 않는다.
+    const fw=folderWish(form);
+    if(!fw.ok)throw new UploadError('보낼 폴더를 확인할 수 없습니다.',{code:'folder_invalid',stage:'validate'});
+    let target:{id:string,drive:string|null}|null=null;
+    const userDb=fw.id?userDbFor(req):undefined;
+    if(fw.id){
+      const got=userDb?await readUploadFolder(userDb,wm.workspace_id,fw.id):{status:'error'};
+      if(got.status==='error')throw new UploadError(GENERIC_FAILURE,{status:503,code:'folder_unavailable',stage:'folder',retryable:true});
+      if(got.status!=='ok')throw new UploadError('보낼 폴더를 찾을 수 없습니다.',{status:404,code:'folder_not_found',stage:'folder'});
+      target={id:got.id,drive:got.drive};
+    }
     // ORG-기록첨부(S50-22): mode=record_line은 한 줄 제안만 돌려준다(Drive·자료 행 만들지 않음). AI가 실패해도 200 + line:null(화면이 파일 이름 줄로).
     if(String(form.get('mode')||'')==='record_line'){
       const meter=aiMeter();
@@ -302,7 +320,7 @@ Deno.serve(withWebCors(async(req:Request)=>{
       return json({ok:true,line});
     }
     const replaceId=String(form.get('replace_document_id')||'').trim();
-    if(replaceId)return await replaceDocument(wm.workspace_id,file,replaceId);
+    if(replaceId)return await replaceDocument(wm.workspace_id,file,replaceId,userDbFor(req));
     let projectId=String(form.get('project_id')||'').trim()||null;
     let meetingId=String(form.get('meeting_id')||'').trim()||null;
     if(meetingId){
@@ -349,7 +367,7 @@ Deno.serve(withWebCors(async(req:Request)=>{
     const tags=tagInput?tagInput.split(',').map(x=>x.trim()).filter(Boolean):auto.tags;
     const token=await driveToken(wm.workspace_id);
     const folder=await ensureLibrary(wm.workspace_id,token);
-    const df=await upload(file,folder,token);
+    const df=await uploadFirst(file,uploadParents(target?.drive,folder),token);
     const classificationNote=meetingId?'회의자료 자동등록':titleSource==='content'?'파일명 단서 부족 · 본문 기반 제목 추출 및 자동분류':titleSource==='filename'?'파일명 정돈 및 메타정보 기반 자동분류':'사용자 입력 제목 · 메타정보 자동분류';
     const {data:doc,error}=await admin.from('app_documents').insert({
       workspace_id:wm.workspace_id,project_id:projectId,meeting_id:meetingId,title,category,source:source||null,document_date:documentDate||null,description,tags,
@@ -361,7 +379,10 @@ Deno.serve(withWebCors(async(req:Request)=>{
       await discardUploadedFile(df.id,token);
       throw new UploadError(GENERIC_FAILURE,{status:500,code:'document_record_failed',stage:'db_insert',retryable:true});
     }
-    return json({ok:true,document:doc,auto:{title,category,source,tags,document_date:documentDate,project_id:projectId,meeting_id:meetingId,title_source:titleSource}});
+    // 요청 #3838 LB4: 정한 폴더에 연결(받는 폴더 트리거가 먼저 넣은 줄은 고쳐 씀). 못 하면 자료는 그대로 두고 folder_id:null(화면이 지금처럼 폴더에 넣음).
+    const placed=target&&userDb?await fileIntoFolder(userDb,{workspaceId:wm.workspace_id,documentId:doc.id,folderId:target.id}):false;
+    if(target&&!placed)console.warn('library-files folder place skipped',{stage:'folder_item'});
+    return json({ok:true,document:doc,folder_id:placed?target!.id:null,auto:{title,category,source,tags,document_date:documentDate,project_id:projectId,meeting_id:meetingId,title_source:titleSource}});
   }catch(e){
     if(e instanceof UploadError){if(e.status>=500)console.error('library-files failed',{code:e.code,stage:e.stage});return fail(e)}
     console.error('library-files unexpected failure',safeErrorLog(e));

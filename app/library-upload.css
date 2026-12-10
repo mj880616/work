@@ -375,9 +375,9 @@
 .lu-move-find{flex:none;box-sizing:border-box;width:100%;height:var(--ds-compact-height,32px);margin:0 0 4px;padding:0 8px;font:inherit;font-size:var(--ds-compact-text,13px)}
 .lu-move-list{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
 .lu-move-sec{margin:6px 8px 2px;font-size:var(--ds-text-meta,12px);color:var(--kptu-muted)}
-.lu-move-picker button:not(.lu-move-ok,.lu-move-cancel){display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-height:32px;margin:0;border:0;border-radius:var(--kptu-radius-md);background:transparent;color:var(--kptu-ink);font:inherit;font-size:var(--ds-compact-text,13px);font-weight:var(--ds-weight-regular,400);text-align:left;cursor:pointer}
+.lu-move-picker button:not(.lu-move-ok,.lu-move-cancel,:where(.lu-move-done.danger)){display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-height:32px;margin:0;border:0;border-radius:var(--kptu-radius-md);background:transparent;color:var(--kptu-ink);font:inherit;font-size:var(--ds-compact-text,13px);font-weight:var(--ds-weight-regular,400);text-align:left;cursor:pointer}
 .lu-move-item{padding:0 8px 0 calc(8px + var(--lu-depth,0) * 14px)}
-.lu-move-picker button:is(:hover,:focus-visible):not([aria-disabled="true"],.lu-move-ok,.lu-move-cancel){background:var(--kptu-primary-soft)}
+.lu-move-picker button:is(:hover,:focus-visible):not([aria-disabled="true"],.lu-move-ok,.lu-move-cancel,:where(.lu-move-done.danger)){background:var(--kptu-primary-soft)}
 .lu-move-picker button:focus-visible{outline:2px solid var(--kptu-primary-ink);outline-offset:-2px}
 .lu-move-picker button[aria-disabled="true"]{opacity:.5;cursor:default}
 .lu-move-item[aria-current="true"]{opacity:.6;cursor:default}
@@ -397,7 +397,7 @@
 .lu-move-back .lu-move-chev{margin-left:0}
 .lu-move-nav .lu-move-name{font-weight:var(--ds-weight-medium,500)}
 .lu-move-foot{flex:none;margin-top:4px;padding-top:4px;border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border))}
-.lu-move-foot button:not(.lu-move-ok,.lu-move-cancel){padding:0 8px;color:var(--kptu-primary-ink)}
+.lu-move-foot button:not(.lu-move-ok,.lu-move-cancel,:where(.lu-move-done.danger)){padding:0 8px;color:var(--kptu-primary-ink)}
 /* BRIEF-자료실에서고르기: 여러 개 고르기 창 — 고른 줄 앞 작은 네모(✓), 아래 [넣기 n개]는 가운데 글자. */
 .lu-move-item[aria-pressed]::before{content:"";flex:none;box-sizing:border-box;width:14px;height:14px;border:var(--ds-line-width,1px) solid var(--kptu-muted);border-radius:var(--kptu-radius-sm,4px)}
 .lu-move-item[aria-pressed="true"]::before{content:"✓";display:grid;place-items:center;border-color:var(--kptu-primary-ink);color:var(--kptu-primary-ink);font-size:var(--ds-text-meta,12px);line-height:1}
@@ -405,6 +405,10 @@
 .lu-move-foot .lu-move-done:disabled{opacity:.5;cursor:default}
 /* BOARD-파일바로: [넣기 n개] 아래 다른 길 단추([기기에서 업로드])도 가운데 글자. */
 .lu-move-foot .lu-move-device{justify-content:center}
+/* V93-MD5 매체 창 아래 [매체 삭제]: 가벼운 글자 단추, 삭제라 글자색만 경고색(S8). */
+.lu-move-foot button.lu-move-act{color:var(--kptu-danger)}
+/* [삭제 n개](doneDanger)는 공용 .danger 그대로(채운 경고 바탕·흰 글자) — 위 창 단추 공통 규칙(투명 바탕·파란 글자)에서 뺀다(VF30).
+   뺄 때 :where()로 감싸 공통 규칙의 우선순위를 올리지 않는다(VF31: 올리면 바로 위 [매체 삭제] 경고색 글자가 공통 글자색에 진다). */
 /* LIB-폴더창들어가기: 들어가기 + 선택 + 실행 단추. 선택한 줄은 굵은 글자 + '선택됨'(네모 칸 없음 — 여러 개 고르기와 구별). 아래 [취소]·[여기로 옮기기](공용 secondary·primary). */
 .lu-move-drill .lu-move-item[aria-pressed]::before,.lu-move-drill .lu-move-foot-btn[aria-pressed]::before{content:none}
 .lu-move-drill [aria-pressed="true"]{color:var(--ds-select-ink,var(--kptu-ink));font-weight:var(--ds-weight-medium,500)}
@@ -531,16 +535,17 @@
    모양은 공용 부품: [폴더 ▾]·[분류 ▾] = 고르기 상자(사업 보고 위쪽 고르기와 같은 --ds-select-*·--ds-compact-height), ⌕·+·⋯·✕ = ⑥ 아이콘(icon-btn). 여기는 자리·크기만. */
 #appView #libraryView .library-filter-toolbar .lu-search-row{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;flex:1 1 100%;min-width:0}
 #appView #libraryView .lu-search-row > .lu-pick-row{display:flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0}
-/* 고르기 상자 둘: 같은 높이·글자·선. [분류 ▾]는 단추(체크 여러 개 창), [폴더 ▾]는 고르기 상자(하나만). */
-#appView #libraryView .lu-pick-row > :is(.lu-cat-pick,.lu-top-select){position:relative;display:inline-flex;align-items:center;flex:0 1 auto;min-width:0;max-width:14em;box-sizing:border-box;height:var(--ds-compact-height,32px);min-height:0;margin:0;padding:0 8px;
+/* 고르기 상자 둘: 같은 높이·글자·선. [분류 ▾]는 단추(체크 여러 개 창), [폴더 ▾]는 고르기 상자(하나만).
+   V93-FT1: 폰·폴드(~760px)에서는 두 상자가 앱 머리 줄 제목 오른쪽 자리(.screen-seg-slot, menu-sub-tabs.js)로 옮겨 가도 같은 모양이다. */
+#appView :is(#libraryView .lu-pick-row,.screen-seg-slot) > :is(.lu-cat-pick,.lu-top-select){position:relative;display:inline-flex;align-items:center;flex:0 1 auto;min-width:0;max-width:14em;box-sizing:border-box;height:var(--ds-compact-height,32px);min-height:0;margin:0;padding:0 8px;
   font-size:var(--ds-compact-text,13px);font-weight:var(--ds-weight-medium,500);line-height:1;color:var(--kptu-ink);white-space:nowrap;overflow:visible;
   background-color:var(--ds-select-bg,var(--kptu-surface-subtle));border:var(--ds-line-width,1px) solid var(--ds-line);border-radius:var(--kptu-radius-md);cursor:pointer}
 /* S56-11: 바탕은 색만 정한다(background-color). 줄임 표기 background:는 공용 ▾ 그림(ui-standard.css select 규칙)을 지워 [폴더 ▾]의 ▾가 안 보였다(사진 [전체 ▾]와 같은 원인). */
-#appView #libraryView .lu-pick-row > .lu-top-select{width:auto;field-sizing:content;padding-right:22px;text-overflow:ellipsis}
-#appView #libraryView .lu-pick-row > .lu-cat-pick .lu-cat-pick-text{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#appView :is(#libraryView .lu-pick-row,.screen-seg-slot) > .lu-top-select{width:auto;field-sizing:content;padding-right:22px;text-overflow:ellipsis}
+#appView :is(#libraryView .lu-pick-row,.screen-seg-slot) > .lu-cat-pick .lu-cat-pick-text{min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* S56-11: [분류] 단추의 꺾쇠는 글자가 아니라 공용 고르기 상자 그림(ui-standard.css select 규칙의 쉼표 목록)이다. [폴더] 상자와 모양·자리·굵기가 같다. */
-#appView #libraryView .lu-pick-row > .lu-cat-pick::after{content:"";position:absolute;left:0;right:0;top:calc(50% - var(--kptu-touch-target,44px) / 2);height:var(--kptu-touch-target,44px)}
-#appView #libraryView .lu-pick-row > :is(.lu-cat-pick,.lu-top-select):focus-visible{outline:2px solid var(--kptu-primary-ink);outline-offset:2px}
+#appView :is(#libraryView .lu-pick-row,.screen-seg-slot) > .lu-cat-pick::after{content:"";position:absolute;left:0;right:0;top:calc(50% - var(--kptu-touch-target,44px) / 2);height:var(--kptu-touch-target,44px)}
+#appView :is(#libraryView .lu-pick-row,.screen-seg-slot) > :is(.lu-cat-pick,.lu-top-select):focus-visible{outline:2px solid var(--kptu-primary-ink);outline-offset:2px}
 /* 작은 아이콘 ⌕·+·⋯·✕: ⑥ 아이콘 크기(--ds-compact-height), 선·바탕 없음, 마우스를 올릴 때만 옅은 바탕. 누르는 범위 44px은 위아래로만 ::after. */
 .sf-tools .lu-head-actions :is(#newDocumentBtn,#libraryTopMenuBtn){position:relative;box-sizing:border-box;display:inline-grid;place-items:center;flex:none;width:var(--ds-compact-height,32px);min-width:var(--ds-compact-height,32px);height:var(--ds-compact-height,32px);min-height:0;margin:0;padding:0;border:0;border-radius:var(--kptu-radius-md);background:transparent;box-shadow:none;color:var(--kptu-muted);font-size:var(--ds-compact-text,13px);line-height:1}
 .sf-tools .lu-head-actions :is(#newDocumentBtn,#libraryTopMenuBtn):is(:hover,[aria-expanded="true"]){background:var(--kptu-surface-subtle);color:var(--kptu-ink)}
@@ -551,13 +556,11 @@
   #appView #libraryView .library-filter-toolbar .lu-search-row{flex-wrap:wrap;row-gap:var(--kptu-space-1,4px)}
   #appView #libraryView .lu-search-row > .lu-pick-row{order:3;flex:1 1 100%}
   #appView #libraryView .lu-pick-row > :is(.lu-cat-pick,.lu-top-select){max-width:calc(50% - 3px)}
-  /* FILES-머리한줄(2026-11-29 사용자 결정): 폰은 이 줄 맨 앞에 [파일][업무 자료][브리핑 룸] 탭(menu-sub-tabs.js), 오른쪽에 [폴더 ▾][분류 ▾] — 한 줄.
-     두 상자는 줄어들며 글자를 자르지 않는다(안 들어가면 탭이 짧은 이름, 그래도 안 되면 다음 줄 — 공용 [data-sub-tabs-slot]). */
-  #appView #libraryView .lu-pick-row:has(> .menu-sub-tabs) > :is(.lu-cat-pick,.lu-top-select){flex:none}
-  #appView #libraryView .lu-pick-row > .menu-sub-tabs + .lu-top-select{margin-left:auto}
-  /* 짧은 이름으로도 한 줄에 안 들어가면(menu-sub-tabs.js가 data-sub-tabs-tight — 글꼴이 넓은 기기의 폴드 접힘 등) 두 상자의 안쪽 여백만 좁힌다. ▾ 그림 자리(오른쪽 9px부터 8px)는 그대로. */
-  #appView #libraryView .lu-pick-row[data-sub-tabs-tight]{column-gap:4px}
-  #appView #libraryView .lu-pick-row[data-sub-tabs-tight] > :is(.lu-cat-pick,.lu-top-select){padding-left:5px;padding-right:20px !important}
+  /* FILES-머리한줄 → V93-FT1(2026-12-09 사용자 결정): 폰 탭은 하단바 위라 이 줄에 없다. [폴더 ▾][분류 ▾]는 앱 머리 줄 제목 오른쪽으로 올라가고(menu-sub-tabs.js),
+     안 들어가는 좁은 폭에서만 이 줄에 왼쪽부터 남는다(글자를 자르지 않음). */
+  /* V93-FT1: 앱 머리 줄로 올라간 두 상자가 한 줄에 안 들어가면(menu-sub-tabs.js가 앱 머리 줄 자리에 data-sub-tabs-tight) 두 상자의 안쪽 여백만 좁힌다.
+     ▾ 그림 자리(오른쪽 9px부터 8px)는 그대로. 그래도 안 들어가면 화면 첫 줄에 그대로 남는다. */
+  #appView :is(#libraryView .lu-pick-row,.screen-seg-slot)[data-sub-tabs-tight] > :is(.lu-cat-pick,.lu-top-select){padding-left:5px;padding-right:20px !important} /* 강도는 위 기본 상자 규칙(:is 안 #libraryView)보다 한 단계 위 */
 }
 /* LIB-위쪽한줄: [분류 ▾] 창 줄 끝 자료 수(0도 보임, 소분류 줄은 없음) — 공용 고르기 창 줄 오른쪽 끝 작은 보조 글자. */
 .home-choice-sheet.lu-cat-sheet .lu-cat-sheet-count{flex:none;margin-left:auto;padding-left:8px;font-size:var(--ds-text-meta,12px);font-weight:var(--ds-weight-regular,400);color:var(--kptu-muted);font-variant-numeric:tabular-nums}

@@ -33,13 +33,17 @@ let ui = null, drag = null;
 // 앞 칸 저장이 도는 동안 떠난 칸의 글(칸 → 글). 예전에는 저장 중이면 그 칸 저장을 그냥 버리고, 저장 뒤 다시 그릴 때 서버 글로 덮어 쓴 글이 사라졌다.
 // 저장이 끝나 새 판을 그린 뒤 하나씩 이어 저장한다(그 사이 그 칸은 서버 글로 덮지 않음). 탭 메모리뿐.
 const queued = new Map();
+// STAB8: 앞 저장이 도는 동안 누른 단추 하나(단추 종류 → 값). 저장 중에도 단추는 켜진 모양 그대로라(저장 시작 때 다시 그리지 않음 — 쓰던 칸을 지키려고)
+// 예전에는 그 누름을 그냥 버려 [+ 표 추가]를 눌러도 아무 일이 없었다. 저장이 끝나 새 판을 그린 뒤, 기다리던 칸 저장 다음에 한 번 이어서 한다(겹쳐 누르면 첫 누름 하나만). 탭 메모리뿐.
+const ACTS = Object.freeze(['wdtAdd', 'wdtPut', 'wdtLoad', 'wdtDrop', 'wdtReload', 'wdtDel']);
+let waiting = null;
 const fresh = start => ({start, saving:false, status:'', error:false, sugOpen:true, focus:''});
 const makeId = () => newId().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || `t${Date.now().toString(36)}`;
 
 // slot: 자리, model: weeklySummary 결과(hand·meetings), meetings: 그 주 읽은 사업 보고 행(회의 결과가 있는지·이름), start: 그 주 월요일.
 export function paintDetailTables(slot, {model, meetings = [], start, rt = window.KPTURuntime, onSaved = () => {}, redraw = () => {}}) {
   if (!slot) return;
-  if (!ui || ui.start !== start) { ui = fresh(start); queued.clear(); }
+  if (!ui || ui.start !== start) { ui = fresh(start); queued.clear(); waiting = null; }
   drag?.destroy(); drag = null;
   const doc = slot.ownerDocument;
   const el = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -115,11 +119,11 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
   for (const [cell, value] of queued) { const x = root.querySelector(`[data-wdt-cell="${CSS.escape(cell)}"]`); if (x && x !== doc.activeElement) { x.value = value; fitAll(x); } }
   bind(root);
   if (ui.focus && !active) { root.querySelector(ui.focus)?.focus({preventScroll:false}); ui.focus = ''; }
-  flush();
+  flush(root);
   return;
 
-  // 기다리던 칸 하나를 이 판(새 tables) 기준으로 저장한다 — 저장이 끝나 다시 그리면 다음 칸.
-  function flush() {
+  // 기다리던 칸 하나를 이 판(새 tables) 기준으로 저장한다 — 저장이 끝나 다시 그리면 다음 칸. 칸이 다 끝나면 기다리던 단추 누름 하나(STAB8).
+  function flush(box) {
     if (ui.saving || busy) return;
     for (const [cell, text] of queued) {
       queued.delete(cell);
@@ -130,6 +134,10 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
       void save(l => T.withField(l, id, key, value), null);
       return;
     }
+    if (!waiting) return;
+    const w = waiting; waiting = null;
+    const b = [...box.querySelectorAll('button')].find(x => x.dataset[w.act] === w.value);
+    if (b && !b.disabled) act(b);
   }
 
   // (n) 머리 줄: 차례 + 제목 + ⋮([회의 결과 불러오기](넣은 회의에 결과가 있을 때)·[삭제]).
@@ -158,7 +166,7 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
       }
     });
     bind(box);
-    flush();
+    flush(box);
   }
   function bind(root) {
     root.onclick = onClick; root.onchange = onChange; root.onkeydown = onKey;
@@ -172,8 +180,13 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
   function onClick(event) {
     const b = event.target.closest?.('button');
     if (!b || !event.currentTarget.contains(b) || b.disabled) return;
-    const d = b.dataset, menu = b.closest('details.row-more'); if (menu) menu.open = false;
-    if (ui.saving) return;
+    const menu = b.closest('details.row-more'); if (menu) menu.open = false;
+    if (ui.saving) { const key = ACTS.find(k => k in b.dataset); if (key && !waiting) waiting = {act:key, value:b.dataset[key]}; return; } // 저장이 끝나면 이어서(flush)
+    act(b);
+  }
+  // 단추 하나의 일(바로 누를 때와 저장 뒤 이어서 할 때 같은 길).
+  function act(b) {
+    const d = b.dataset, menu = b.closest('details.row-more');
     if ('wdtAdd' in d) { const id = makeId(); void save(l => T.withTable(l, {id}), '표를 더했어요.', `[data-wdt-cell="${id}:title"]`); return; }
     if (d.wdtPut) { void insert(d.wdtPut, false); return; }
     if (d.wdtLoad) { if (b.getAttribute('aria-disabled') === 'true') return; void insert(d.wdtLoad, true); return; }
@@ -254,13 +267,13 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
         if (pick?.text) out = withLinePick(out, pick);
         return out;
       }}, rt);
-      if (r.missing) { ui = {...fresh(start), status:TEXT.missing, error:true}; redraw(); return false; }
+      if (r.missing) { ui = {...fresh(start), status:TEXT.missing, error:true}; waiting = null; redraw(); return false; }
       ui = {...fresh(start), sugOpen:ui.sugOpen, status:full ? TEXT.full : '', error:full, focus};
       if (done && !full) notify(done, {ms:5000});
       onSaved(r.row);
       return !full;
     } catch {
-      ui = {...ui, saving:false, status:TEXT.saveFailed, error:true}; redraw();
+      ui = {...ui, saving:false, status:TEXT.saveFailed, error:true}; waiting = null; redraw();
       return false;
     }
   }

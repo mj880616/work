@@ -9,7 +9,7 @@ import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기�
 // 두 칸이면 칸마다 '내 PC'를 고른다(왼쪽 내 PC · 오른쪽 원드라이브). 이 단계는 보기·열기만. 문이 답하지 않으면 '내 PC · 꺼짐' 흐린 줄 + 켜는 법.
 // PC 목록·이름은 서버·브라우저 저장소에 남지 않는다. 리눅스·폰 브라우저에서는 문을 두드리지 않는다. 문은 흉내(파일 이름은 모두 가짜).
 // S52-41 FILES-내PC클라우드옮기기: 문이 0.4.0+(can에 read·write·trash)이면 내 PC ↔ 클라우드 복사·옮기기(끌어 놓기 [복사][옮기기]·F5/F6·Ctrl+C/V·고르기 막대).
-//   0.3.x 문(아래 기본 흉내)은 지금처럼 보기·열기만 + '새 판으로 올리면 …' 안내.
+//   0.3.x 문(아래 기본 흉내)은 지금처럼 보기·열기만 + '새 판으로 바꾸면 …' 안내.
 const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36';
 // CSS 값 안의 역슬래시는 한 번 더 막는다(PC 경로 'C:\\문서').
 const at = (attr, v) => `[${attr}="${v.replace(/\\/g, '\\\\')}"]`;
@@ -17,7 +17,7 @@ const root = page => page.locator('#filesRoot');
 const tree = page => root(page).locator('[data-fx-tree]');
 const pane = (page, i) => root(page).locator(`[data-fx-pane-i="${i}"]`);
 const list = page => pane(page, 0).locator('[data-fx-list]');
-const chip = page => root(page).locator('[data-fx-src="pc"]');
+const chip = page => page.locator('[data-fx-srcs] [data-fx-src="pc"]'); // V93-FT1: 폰·폴드는 앱 머리 줄
 const SHOTS = process.env.FILES_PC_SHOTS || '';
 const shot = async (page, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: `${SHOTS}/${name}.png` }); } };
 
@@ -190,7 +190,7 @@ test.describe('윈도우 PC 1440', () => {
     await page.keyboard.press('Escape');
     // 흐린 항목(aria-disabled)은 Playwright가 '못 누름'으로 보고 기다리므로 force로 누른다(실제 화면에서는 눌리고 이유 한 줄).
     await menuDo('삭제');
-    await expect(page.getByText(/새 판\(0\.4\.0\)으로 올리면/).filter({ visible: true }).first()).toBeVisible(); // 우클릭 메뉴(들어가기)의 숨은 안내 글은 빼고 본다
+    await expect(page.getByText(/새 판\(0\.4\.0\)으로 바꾸면/).filter({ visible: true }).first()).toBeVisible(); // 우클릭 메뉴(들어가기)의 숨은 안내 글은 빼고 본다
     await shot(page, 'files-pc-1440');
     await menuDo('이 PC에서 열기');
     await expect.poll(() => st.calls.filter(c => c.path === '/v1/open').map(c => JSON.parse(c.body).path)).toEqual(['C:\\문서\\가짜 회의자료_연습.hwpx']);
@@ -200,7 +200,7 @@ test.describe('윈도우 PC 1440', () => {
     await file.click({ modifiers: ['Control'] });
     await expect(root(page).locator('[data-fx-bar]')).toContainText('내 PC · 보기·열기만');
     await page.keyboard.press('Delete');
-    await expect(page.getByText('새 판(0.4.0)으로 올리면').filter({ visible: true }).first()).toBeVisible(); // 우클릭 메뉴(들어가기)의 숨은 안내 글은 빼고 본다
+    await expect(page.getByText('새 판(0.4.0)으로 바꾸면').filter({ visible: true }).first()).toBeVisible(); // 우클릭 메뉴(들어가기)의 숨은 안내 글은 빼고 본다
     // PC 이름·경로는 서버·주소창 어디에도 없다(브라우저 저장소를 쓰지 않는 것은 tests/pc-files-model.test.mjs가 코드로 본다).
     expect(JSON.stringify(server.calls)).not.toContain('가짜 회의자료');
     expect(JSON.stringify(server.calls)).not.toContain('C:\\\\');
@@ -211,7 +211,7 @@ test.describe('윈도우 PC 1440', () => {
   test("두 칸: 칸마다 '내 PC'를 선택할 수 있다(왼쪽 내 PC · 오른쪽 원드라이브), 내 PC로 보내기는 막고 안내(단추 흐림·F5 안내)", async ({ page }) => {
     test.setTimeout(90000);
     const { errors } = await begin(page);
-    await root(page).locator('[data-fx-view]').click(); // FILES-머리한줄: 보기 단추 하나(한 칸 → 두 칸)
+    await page.locator('[data-fx-view]').click(); // FILES-머리한줄: 보기 단추 하나(한 칸 → 두 칸)
     await expect(pane(page, 1)).toBeVisible();
     await root(page).locator('[data-fx-tree-tog]').click(); // S52-41 ③: 두 칸이면 나무는 접혀 있다
     // 왼쪽 칸(지금 칸)에서 나무 '내 PC' → C:.
@@ -231,10 +231,10 @@ test.describe('윈도우 PC 1440', () => {
     await pane(page, 1).locator('[data-fx-row^="od:"]').first().click({ modifiers: ['Control'] });
     const send = root(page).locator('[data-fx-bar] [data-fx-send="copy"]');
     await expect(send).toBeDisabled();
-    await expect(send).toHaveAttribute('title', /새 판\(0\.4\.0\)으로 올리면/);
+    await expect(send).toHaveAttribute('title', /새 판\(0\.4\.0\)으로 바꾸면/);
     // F5(반대 칸에 복사)도 안내만.
     await page.keyboard.press('F5');
-    await expect(page.getByText('새 판(0.4.0)으로 올리면').filter({ visible: true }).first()).toBeVisible(); // 우클릭 메뉴(들어가기)의 숨은 안내 글은 빼고 본다
+    await expect(page.getByText('새 판(0.4.0)으로 바꾸면').filter({ visible: true }).first()).toBeVisible(); // 우클릭 메뉴(들어가기)의 숨은 안내 글은 빼고 본다
     await shot(page, 'files-pc-two-1440');
     expect(errors).toEqual([]);
   });
@@ -269,7 +269,7 @@ test.describe('윈도우 PC 1440', () => {
 
 // S52-41 FILES-내PC클라우드옮기기: 0.4.0 문. 왼쪽 칸 내 PC › C: › 문서, 오른쪽 칸 원드라이브 › 가짜 문서함.
 async function twoPanes(page) {
-  await root(page).locator('[data-fx-view]').click(); // FILES-머리한줄: 보기 단추 하나(한 칸 → 두 칸)
+  await page.locator('[data-fx-view]').click(); // FILES-머리한줄: 보기 단추 하나(한 칸 → 두 칸)
   await expect(pane(page, 1)).toBeVisible();
   await root(page).locator('[data-fx-tree-tog]').click(); // S52-41 ③: 두 칸이면 나무는 접혀 있다
   await pane(page, 0).locator('.fx-ptop').click({ position: { x: 300, y: 5 } });
@@ -366,9 +366,9 @@ test.describe('윈도우 PC 1440 · 바구니 0.4.0 문(내 PC ↔ 클라우드)
     // S53-12: [휴지통]은 숨기지 않고 흐리게 — 누르면 Delete 키와 같은 '다음 판' 안내 한 줄.
     await expect(bar.locator('[data-fx-trash]')).toHaveAttribute('data-fx-off', 'pc');
     await bar.locator('[data-fx-trash]').click({ force: true });
-    await expect(page.getByText(/새 판\(0\.5\.0\)으로 올리면 내 PC 안 이름 바꾸기/).filter({ visible: true }).first()).toBeVisible(); // 우클릭 메뉴(들어가기)의 숨은 안내 글은 빼고 본다
+    await expect(page.getByText(/새 판\(0\.5\.0\)으로 바꾸면 내 PC 안 이름 바꾸기/).filter({ visible: true }).first()).toBeVisible(); // 우클릭 메뉴(들어가기)의 숨은 안내 글은 빼고 본다
     await page.keyboard.press('Delete');
-    await expect(page.getByText(/새 판\(0\.5\.0\)으로 올리면 내 PC 안 이름 바꾸기/).filter({ visible: true }).first()).toBeVisible(); // 우클릭 메뉴(들어가기)의 숨은 안내 글은 빼고 본다
+    await expect(page.getByText(/새 판\(0\.5\.0\)으로 바꾸면 내 PC 안 이름 바꾸기/).filter({ visible: true }).first()).toBeVisible(); // 우클릭 메뉴(들어가기)의 숨은 안내 글은 빼고 본다
     await bar.locator('[data-fx-copy]').click();
     const dest = root(page).locator('[data-fx-dest]');
     await expect(dest).toBeVisible();
@@ -539,7 +539,7 @@ test.describe('윈도우 PC 1440 · 바구니 0.5.0 문(내 PC 쓰기)', () => {
   test('두 칸: 내 PC 줄을 반대 칸 내 PC 폴더로 끌어 놓으면 [복사][옮기기] → 옮기기, 같은 칸 폴더에 놓으면 묻지 않고 옮기기, Ctrl+C → [여기에 복사]는 같은 이름이면 한 번 묻고 이름 (2)', async ({ page }) => {
     test.setTimeout(150000);
     const { errors, server, st } = await begin(page, { edit: true });
-    await root(page).locator('[data-fx-view]').click(); // FILES-머리한줄: 보기 단추 하나(한 칸 → 두 칸)
+    await page.locator('[data-fx-view]').click(); // FILES-머리한줄: 보기 단추 하나(한 칸 → 두 칸)
     await expect(pane(page, 1)).toBeVisible();
     await root(page).locator('[data-fx-tree-tog]').click();
     await pane(page, 0).locator('.fx-ptop').click({ position: { x: 300, y: 5 } });

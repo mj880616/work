@@ -33,7 +33,6 @@ object WidgetIntents {
             WidgetActions.MAIN -> MainActivity::class.java
             WidgetActions.QUICK_ACTIVITY -> QuickWriteActivity::class.java
             WidgetActions.PHOTO_ACTIVITY -> PhotoPickActivity::class.java
-            WidgetActions.RECORD_ACTIVITY -> RecordActionActivity::class.java
             else -> error("unknown target")
         }
         val intent = Intent(context, cls).setAction(t.action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -54,7 +53,6 @@ object WidgetIntents {
         WidgetAction.TASK -> R.drawable.widget_tile_task
         WidgetAction.NOTE -> R.drawable.widget_tile_note
         WidgetAction.PHOTO -> R.drawable.widget_tile_photo
-        WidgetAction.RECORD -> R.drawable.widget_tile_record
     }
 }
 
@@ -203,7 +201,6 @@ class OneWidgetConfigActivity : Activity() {
         WidgetAction.NOTE -> "노트 추가"
         WidgetAction.TASK -> "할 일 추가"
         WidgetAction.PHOTO -> "사진 올리기"
-        WidgetAction.RECORD -> "녹음 시작"
     }
 
     private fun pick(action: WidgetAction) {

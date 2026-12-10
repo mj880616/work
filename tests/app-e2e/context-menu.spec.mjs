@@ -219,6 +219,21 @@ test('1280 task card: right-click opens the task ⋯ menu at the pointer with th
   expect(await kept(page)).toEqual([false, true]);
   await context.close();
 });
+// STAB-흔들림 #3654: 우클릭이 그 메뉴를 처음 여는 것이어도, 연 그 틀부터 누른 자리다(폭을 정하기 전에 자리를 재어 한 틀 동안 어긋났다가
+// 다음 틀에 제자리로 뛰지 않음 — 공용 메뉴 anchored-menu.js·우클릭 자리 context-menu.js). 같은 틀의 자리와 두 틀 뒤 자리를 한 번에 잰다.
+test('1280 task card: right-click as the first open puts the menu at the pointer in that same frame (no jump a frame later)', async ({ browser }) => {
+  const { context, page } = await openTasks(browser, { width: 1280 });
+  const b = await box(row(page, 'a')), x = Math.round(b.x + b.width * 0.4), y = Math.round(b.y + b.height / 2);
+  const first = await page.evaluate(({ x, y }) => new Promise(done => {
+    document.elementFromPoint(x, y).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 2 }));
+    const m = document.getElementById('gtTaskMenu'), a = m.getBoundingClientRect();
+    requestAnimationFrame(() => requestAnimationFrame(() => { const c = m.getBoundingClientRect(); done({ open: !m.hidden, dx: Math.abs(a.x - c.x), dy: Math.abs(a.y - c.y), left: c.x }); }));
+  }), { x, y });
+  expect(first.open).toBe(true);
+  expect(first.dx, 'same frame vs two frames later (x)').toBeLessThan(2); expect(first.dy, 'same frame vs two frames later (y)').toBeLessThan(2);
+  expect(Math.abs(first.left - x)).toBeLessThanOrEqual(12);
+  await context.close();
+});
 test('390 task card: right-click changes nothing', async ({ browser }) => {
   const { context, page } = await openTasks(browser, { width: 390 }); await watch(page);
   await page.evaluate(() => document.querySelectorAll('#gtTaskBody details').forEach(d => { d.open = true; }));
@@ -252,7 +267,7 @@ test('1280 project detail: right-click on the detail head opens the ⋯ panel at
   const head = page.locator('#ps3Title,#ps3Summary').first(), more = page.locator('#ps3Menu details.ps3-more'), panel = more.locator('.ps3-more-panel');
   const at = await rightClickAt(page, head, 0.2, 0.5);
   await expect(more).toHaveAttribute('open', ''); await expect(panel).toBeVisible();
-  expect(await labels(panel)).toEqual(['완료', '수정', '아래로 접기', '보관', '삭제']);
+  expect(await labels(panel)).toEqual(['완료', '수정', '아래로 접기', '요약표에서 빼기', '보관', '삭제']);
   const b = await box(panel); expect(Math.abs(b.x - at.x)).toBeLessThanOrEqual(12); expect(b.x + b.width).toBeLessThanOrEqual(1280); expect(b.y + b.height).toBeLessThanOrEqual(800);
   expect(Math.min(Math.abs(b.y - at.y), Math.abs(b.y + b.height - at.y))).toBeLessThanOrEqual(12);
   expect(await kept(page)).toEqual([false]);

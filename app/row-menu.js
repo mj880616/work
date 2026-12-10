@@ -109,7 +109,8 @@ const EDITABLE = 'input:not(.lu-pick),textarea,select,[contenteditable=""],[cont
 export function appMenuPoint(e, el = e?.target, {rowOnly = false} = {}) {
   if (!e || e.defaultPrevented || e.pointerType === 'touch') return null;
   // UI-PC줄⋯없앰(S73-137): ⋯를 그리지 않은 줄(rowOnly)은 마우스 기기면 좁은 창에서도 앱 메뉴 — 우클릭이 그 줄 메뉴의 길이다.
-  if (!window.matchMedia('(min-width:761px)').matches && !(rowOnly && mouseOnly())) return null;
+  // PCM3: 고르기 막대 [메뉴](select-bar.js)가 보낸 우클릭은 폭·입력 방식과 상관없이 그 줄 메뉴 — 사람이 앱 단추로 연 메뉴다.
+  if (!e.kptuBarMenu && !window.matchMedia('(min-width:761px)').matches && !(rowOnly && mouseOnly())) return null;
   const target = e.target instanceof Element ? e.target : null;
   if (!target || target.closest(EDITABLE)) return null;
   const keyboard = e.button !== 2;
@@ -121,4 +122,61 @@ export function appMenuPoint(e, el = e?.target, {rowOnly = false} = {}) {
     return {x: Math.round(r.left + Math.min(r.width / 2, 24)), y: Math.round(r.top + Math.min(r.height, 28))};
   }
   return {x: e.clientX, y: e.clientY};
+}
+
+// PCM2(2026-12-09 사용자 결정 "2번 대신 꾹누르면 우클릭으로 작동 (선택이랑 겹치는 경우 있으면 대안제시)"): 줄 메뉴로 가는 손가락 길 한 곳.
+// 손가락으로 줄을 꾹(HOLD_MENU_MS, HOLD_MENU_PX 안에서 움직이지 않고) 누른 뒤 손을 떼면 우클릭과 같은 메뉴를 누른 자리에 연다(짧은 진동,
+// 뗄 때 따라오는 누름은 삼킴, 그 줄 위 기기 기본 꾹 누르기 메뉴는 막음). 꾹 누른 뒤 움직이면 메뉴 없음(밀기·굴리기가 맡는다).
+// 선례(feed-hold.js 통화·텔레그램 줄, cell-menu.js 표 칸)와 같은 값. 꾹 누르기가 이미 고르기·끌기(P4·C6)인 줄에는 붙이지 않는다 —
+// 그런 줄은 고른 뒤 고르기 막대 [메뉴](select-bar.js bindSelectBarMenu, PCM3)가 같은 메뉴를 연다.
+// 같이 마우스 우클릭·Shift+F10·메뉴 키(appMenuPoint rowOnly)도 받는다 — ⋯를 그리지 않은 줄(넓은 화면)의 메뉴 길이라 공용 context-menu.js
+// (줄 안 ⋯를 눌러 여는 방식)에 기대지 않는다.
+// root: 줄들을 담은 칸, item: 줄 선택자, open(row, at): 그 줄 메뉴를 at={x,y}에 연다(⋯를 누른 것과 같은 메뉴), skip: 꾹 누르기를 받지 않을 곳.
+export const HOLD_MENU_MS = 500, HOLD_MENU_PX = 10;
+// rightClick:false = 우클릭은 그 화면이 이미 받는다(꾹 누르기만 더함 — 기기 기본 꾹 누르기 메뉴 막기는 그대로).
+export function bindRowMenuInput(root, {item, open, skip = '', enabled = () => true, rightClick = true} = {}) {
+  if (!root || !item || typeof open !== 'function') return () => {};
+  const rowAt = t => { const el = t instanceof Element ? t.closest(item) : null; return el && root.contains(el) && enabled(el) && !(skip && t.closest(skip)) ? el : null; };
+  let hold = null, swallow = false;
+  // 누르는 사이 화면이 그 줄을 다시 그렸으면(늦게 온 자료) 누른 자리의 새 줄로 연다.
+  const fire = h => { const el = h.el.isConnected ? h.el : rowAt(document.elementFromPoint(h.x, h.y)); if (el) open(el, {x: h.x, y: h.y + 4}); };
+  const down = e => {
+    swallow = false;
+    if (e.pointerType !== 'touch' || !e.isPrimary) { clearTimeout(hold?.timer); hold = null; return; }
+    const target = e.target instanceof Element ? e.target : null, el = target && !target.closest(EDITABLE) ? rowAt(target) : null;
+    clearTimeout(hold?.timer); hold = null;
+    if (!el) return;
+    const h = {id: e.pointerId, x: e.clientX, y: e.clientY, el, held: false};
+    h.timer = setTimeout(() => { if (hold !== h) return; h.held = true; swallow = true; try { navigator.vibrate?.(10); } catch { /* 진동 없음 */ } }, HOLD_MENU_MS);
+    hold = h;
+  };
+  const end = e => {
+    const h = hold; if (!h || e.pointerId !== h.id) return;
+    if (e.type === 'pointermove' && Math.hypot(e.clientX - h.x, e.clientY - h.y) < HOLD_MENU_PX) return;
+    clearTimeout(h.timer); hold = null;
+    if (e.type === 'pointermove') { swallow = false; return; } // 꾹 누른 뒤 움직임 = 메뉴 없음
+    // 손을 뗄 때만 연다(feed-hold.js와 같다 — 그 줄의 기기 기본 꾹 누르기 메뉴는 아래 contextmenu에서 막아 손가락을 거두지 않는다).
+    if (e.type === 'pointerup' && h.held) fire(h); else if (e.type === 'pointercancel') swallow = false;
+  };
+  const context = e => {
+    const target = e.target instanceof Element ? e.target : null, el = target && rowAt(target);
+    if (!el) return;
+    if (e.pointerType === 'touch') { e.preventDefault(); return; } // 꾹 누르기는 위 손가락 길이 맡는다(기기 기본 메뉴 막음)
+    if (!rightClick) return;
+    const at = appMenuPoint(e, el, {rowOnly: true});
+    if (!at) return;
+    e.preventDefault();
+    open(el, at);
+  };
+  const click = e => { if (swallow && root.contains(e.target)) { swallow = false; e.preventDefault(); e.stopImmediatePropagation(); } };
+  root.addEventListener('pointerdown', down);
+  for (const t of ['pointermove', 'pointerup', 'pointercancel']) root.addEventListener(t, end);
+  root.addEventListener('contextmenu', context);
+  window.addEventListener('click', click, true);
+  return () => {
+    root.removeEventListener('pointerdown', down);
+    for (const t of ['pointermove', 'pointerup', 'pointercancel']) root.removeEventListener(t, end);
+    root.removeEventListener('contextmenu', context);
+    window.removeEventListener('click', click, true);
+  };
 }

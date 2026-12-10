@@ -3,7 +3,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as sj from '../supabase/functions/meeting-transcribe/server-job.mjs';
-import {DISCARD_ASK,discardDoneText,meetingDoneNotice} from '../app/meeting-server-job.mjs';
 
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const done={status:'done',error_code:null,opened_at:null};
@@ -43,17 +42,5 @@ test('Edge: job_discard·job_restore는 소유 확인(ownServerJob) 뒤 그 상�
   assert.equal(src.includes('discarded_at'),false,'새 칸 없음(DB 변경 없음)');
 });
 
-// S61-5 REC-전사삭제(명진 11/13): 녹음 띠에 '정리 끝 [초안 열기] [삭제]'는 지금은 없다(초안을 만들지 않음). 버림 표시 서버 규칙·글자는 지난 결과용으로 남는다.
-test('지금은 없음: 녹음 띠에 [초안 열기]·초안 [삭제]가 없고, 저장 끝 띠는 파일 줄 + [닫기]',()=>{
-  const src=read('app/meeting-recorder.js');
-  for(const gone of ["state==='ready'",'초안 열기','data-rec="drop"','job_discard','markNoticeOpened'])assert.ok(!src.includes(gone),gone);
-  const saved=src.slice(src.indexOf("}else if(state==='saved'){"),src.indexOf("}else if(state==='error'){"));
-  assert.match(saved,/savedFilesHtml\(savedFiles,'rec'\)/);
-  assert.match(saved,/data-rec="close">닫기/);
-  const error=src.slice(src.indexOf("}else if(state==='error'){"),src.indexOf('setText(label,l)'));
-  assert.match(error,/data-rec="close">닫기/);
-  assert.deepEqual({...DISCARD_ASK},{text:'이 초안을 삭제할까요?',note:'녹음 소리는 Drive에 남아요.',ok:'삭제',cancel:'취소'});
-  assert.equal(discardDoneText({seconds:1500}),'25분 녹음 초안을 삭제했어요');
-  assert.deepEqual(meetingDoneNotice({finished_at:'2026-11-12T15:30:00Z'}),{kind:'meeting_done',ref_key:'d2026-11-13'},'서울 날짜');
-  assert.equal(meetingDoneNotice({}),null);
-});
+// V93-RM1(2026-12-09 사용자 결정 '녹음 기능 전체 삭제' · '올린 녹음 파일을 글로 바꾸는 기능도 같이 지워'): 녹음 띠와 화면 쪽 초안 삭제 글
+// (meeting-server-job.mjs DISCARD_ASK·discardDoneText·meetingDoneNotice)는 지웠다(없음 확인은 tests/recording-removed.test.mjs). 위 서버 규칙은 Edge가 남아 있어 그대로 본다.

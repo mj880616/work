@@ -76,7 +76,7 @@ import {
 } from "./file-name.ts";
 import {
   LIBRARY_SORT_INSTRUCTIONS, LIBRARY_SORT_MAX_FOLDERS, LIBRARY_SORT_MAX_OUTPUT_TOKENS, LIBRARY_SORT_SCHEMA, librarySortMaterial, parseLibrarySort,
-  parseLibrarySortRequest, type LibrarySortRequest, type SortDoc, type SortFolder,
+  parseLibrarySortRequest, photoDescOf, type LibrarySortRequest, type SortDoc, type SortFolder,
 } from "./library-sort.ts";
 import {
   JOURNAL_DRAFT_BODY_BYTES, JOURNAL_DRAFT_HOUR, JOURNAL_DRAFT_INSTRUCTIONS, JOURNAL_DRAFT_MAX_OUTPUT_TOKENS, JOURNAL_DRAFT_SCHEMA,
@@ -84,7 +84,7 @@ import {
 } from "./journal-draft.ts";
 import {
   MEMORABLE_DAY_CAP, MEMORABLE_INSTRUCTIONS, MEMORABLE_MAX_ITEMS, MEMORABLE_MAX_OUTPUT_TOKENS, MEMORABLE_SCHEMA, memorableDayInRange, memorableDue,
-  memorableMaterial, parseJournalMemorableRequest, parseMemorable, toFeedRow,
+  memorableMaterial, memorableOwnFilter, parseJournalMemorableRequest, parseMemorable, toFeedRow,
 } from "./journal-memorable.ts";
 import type { FeedRow } from "./journal-memorable.ts";
 import {
@@ -101,7 +101,7 @@ import {
   ASK_SCHEMA, ASK_SEARCH_KINDS, askLooksSecret, askMaterial, askNoteAiText, askTgRaw, askOrg, askWords, hitsFromLedger, hitsFromSearch, parseAskAnswer, parseAskRequest, rankHits,
   storedSources, type AskHit, type AskSource,
 } from "./web2-ask.ts";
-import { TG_RAW_MAX_ITEMS, tgNameKey, tgNamesFor, tgSelfFor, tgSentBy } from "./tg-raw.ts";
+import { TG_RAW_MAX_ITEMS, tgNameKey, tgNamesFor, tgOthersLines, tgSelfFor, tgSentBy } from "./tg-raw.ts";
 import {
   cellHabits, draftWheres, learnFromRows, parseWeeklyDraft, parseWeeklyDraftRequest, parseWeeklyReview, parseWeeklyReviewRequest, readFeedbackCell, readPicksCell, readRuleBook, mergeRuleBooks, freshCandidates, reviewSuggestions,
   weeklyDraftMaterial, weeklyReviewMaterial, withReview,
@@ -3889,7 +3889,7 @@ async function runJournalMemorable(ctx: Ctx, input: JournalMemorableInput, deps:
   const room = MEMORABLE_DAY_CAP - picked;
   if (room <= 0) return skip("day_full");
   const { asked, myOrgs, areas, known } = await memorableContext(ctx, day);
-  const rows = feed
+  let rows = feed
     .filter((r) => String((r as Record<string, unknown>)?.workspace_id).toLowerCase() === ctx.workspaceId && sources.includes(String((r as Record<string, unknown>)?.source)))
     .map(toFeedRow).filter((r): r is NonNullable<typeof r> => !!r && !done.has(r.id) && !asked.has(r.id)).slice(0, MEMORABLE_MAX_ITEMS);
   // S73-145 FORGET-내요청빼기: 텔레그램 기록마다 원문 줄의 보낸 사람(이름표의 '나' 표시)으로 보낸 쪽을 정한다(결정적 규칙).
@@ -3902,6 +3902,9 @@ async function runJournalMemorable(ctx: Ctx, input: JournalMemorableInput, deps:
     catch { deps.log("journal_memorable_self_unread"); }
     const byId = new Map(tgFeed.map((r) => [String(r.id).toLowerCase(), tgSentBy(r.raw_text, selfMap.get(tgNameKey(r)))]));
     for (const r of rows) if (r.source === "telegram") r.sentBy = byId.get(r.id) ?? null;
+    // FGS2 FORGET-내말빼기: '나'만 쓴 기록은 빼고, 섞인 기록은 남이 쓴 원문 줄만 재료로(결정적 규칙, journal-memorable.ts memorableOwnFilter).
+    const rawById = new Map(tgFeed.map((r) => [String(r.id).toLowerCase(), tgOthersLines(r.raw_text, selfMap.get(tgNameKey(r)))]));
+    rows = memorableOwnFilter(rows, (id) => rawById.get(id) ?? []);
   }
   const material = memorableMaterial(day, rows, { orgs: myOrgs, areas, known, max: room });
   if (!material) return skip("no_new");
@@ -4655,6 +4658,24 @@ async function runFileName(ctx: Ctx, input: FileNameInput, deps: RadarDeps): Pro
   return json({ ok: true, kind: "file_name", name });
 }
 
+// library_sort 재료용 사진 설명: 자료 id → 설명. 내 로그인 토큰 + 내 작업공간 거르기(owner RLS와 두 겹). 실패는 빈 표(기록만).
+async function readLibrarySortDescs(ctx: Ctx, ids: string[], log: Log): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  try {
+    const rows = await rest(ctx, `${BRIEF_TABLE}?document_id=in.(${ids.join(",")})&workspace_id=eq.${encodeURIComponent(ctx.workspaceId)}&select=document_id,workspace_id,content_hash,summary,summary_model&limit=${ids.length + 1}`);
+    if (!Array.isArray(rows) || rows.length > ids.length) { log("library_sort_desc_unavailable"); return out; }
+    for (const r of rows as Record<string, unknown>[]) {
+      const id = String(r?.document_id ?? "").toLowerCase();
+      if (!ids.includes(id) || String(r?.workspace_id ?? "").toLowerCase() !== ctx.workspaceId) continue;
+      const desc = photoDescOf(r);
+      if (desc) out.set(id, desc);
+    }
+  } catch {
+    log("library_sort_desc_unavailable");
+  }
+  return out;
+}
+
 // ---- 쓰임 library_sort: 받는 폴더 자료 나누기 제안(LIB-받는폴더나누기, library-sort.ts) ---------------------------------------------
 // 저장하지 않는다(제안만). 자료·폴더·자료 연결은 내 로그인 토큰 + 내 작업공간 거르기로만 읽는다(다른 작업공간 것은 RLS와 거르기 두 겹으로 안 보임).
 // 지금 그 자료들이 든 폴더는 후보에서 뺀다. 후보 폴더가 없거나 읽을 자료가 없으면 AI를 부르지 않는다(사용량에 잡지 않음).
@@ -4675,9 +4696,12 @@ async function runLibrarySort(ctx: Ctx, input: LibrarySortInput, deps: RadarDeps
   if (!Array.isArray(docRows) || !Array.isArray(folderRows) || !Array.isArray(itemRows)) throw new Fail(503, "library_unavailable");
   const mine = (r: Record<string, unknown>) => String(r?.workspace_id ?? "").toLowerCase() === ctx.workspaceId;
   const str = (v: unknown) => (typeof v === "string" ? v : "");
+  // LIB-나누기재료사진설명: 서버가 만들어 둔 기록 사진 설명('b1:' 사진 행). 못 읽으면 설명 없이 예전과 같게 진행(나누기는 막지 않음).
+  const descs = await readLibrarySortDescs(ctx, ids, deps.log);
   const docs: SortDoc[] = (docRows as Record<string, unknown>[]).filter((r) => mine(r) && ids.includes(String(r.id).toLowerCase())).map((r) => ({
     id: String(r.id).toLowerCase(), title: str(r.title).trim() || str(r.file_name), category: str(r.category) || null,
     text: r.extraction_status === "ready" ? str(r.extracted_text) : "",
+    desc: descs.get(String(r.id).toLowerCase()) ?? "",
   }));
   if (!docs.length) throw new Fail(404, "not_found");
   const current = new Set((itemRows as Record<string, unknown>[]).filter(mine).map((r) => String(r.folder_id ?? "").toLowerCase()));

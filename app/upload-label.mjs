@@ -13,3 +13,7 @@ export function putUploadLabel(button, text = UPLOAD_WORD) {
   button.classList.add('up-clip-btn');
   return button;
 }
+// PHOTO-실패단추(2026-12-09 16:21 사용자 결정, 요청 #3668): 올리지 못한 자리·줄의 단추는 [다시 올리기]·[지우기].
+// 위 '업로드'(파일 고르기·올리기 단추)와 기준표의 '지우기 → 삭제'에서 이 두 단추만 예외다(docs/design/ui-words.md 'PHOTO-실패단추' 줄).
+export const RETRY_UPLOAD_WORD = '다시 올리기';
+export const DROP_FAILED_WORD = '지우기'; // ui-words-ok — 실패 자리 단추 이름(사용자 결정)

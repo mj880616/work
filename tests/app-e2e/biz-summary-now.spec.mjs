@@ -84,7 +84,10 @@ for(const width of [390,884,1280])test(`${width}px: 사업요약표 지금 상�
   await saveDoc(task);
   await expect(box.locator('[data-bp-status]')).toHaveText('저장했어요.');
   await expect(task.locator('.biz-hand-line')).toHaveText(['합성 이번 주 상황']);
-  expect(db.writes.at(-1)).toMatchObject({m:'POST',workspace_id:s.workspace.id,space_id:'child-a1',week_start:W,body:'합성 이번 주 상황',owner_text:'합성 담당'});
+  // V93-BR6: 처음 덧붙일 때(전환) 글이 이미 있던 이 칸은 그 주 줄을 덧붙이지 않고 '본 것'으로만 이번 주 행을 만들어 두었다 → 고치기는 그 행을 고친다.
+  expect(db.writes.find(w=>w.m==='POST'&&w.space_id==='child-a1'&&w.week_start===W)).toMatchObject({workspace_id:s.workspace.id,body:'- 합성 지난 상황',owner_text:'합성 담당',auto_lines:[{k:'m:m-now',t:''},{k:'r:br-1',t:''}]});
+  expect(db.writes.at(-1)).toMatchObject({m:'PATCH',body:'합성 이번 주 상황'});
+  expect(db.now.find(r=>r.space_id==='child-a1'&&r.week_start===W)).toMatchObject({body:'합성 이번 주 상황',owner_text:'합성 담당'});
   expect(db.now.find(r=>r.space_id==='child-a1'&&r.week_start===FROM).body).toBe('- 합성 지난 상황');
   // 같은 주 담당만 고치면 이번 주 행만 고친다.
   await editCell(page,task.locator('[data-bp-cell="owner"]'));

@@ -46,12 +46,13 @@ test('얼굴 두 벌은 같은 칸을 모두 갖고, 켜진 메뉴·화면은 �
   }
   const menuIds = ITEMS.map(item => item.id);
   assert.deepEqual([...FACES.nojo.menu].sort(), [...menuIds].sort(), '노동조합+는 모든 메뉴가 켜져 있다');
-  // 화면 이름 표(topbar-actions.js VIEW_NAMES) = 지금 있는 화면 전부(NAV-파일안브리핑: 브리핑 룸도 이름이 있다 — '파일 › 브리핑 룸').
+  // 화면 이름 표(topbar-actions.js VIEW_NAMES) = 지금 있는 화면 전부(V93-FT1: 자료 요약(brief)은 화면이 아니다 — 옛 주소는 [파일]).
+  assert.ok(!FACES.nojo.views.includes('brief') && !FACES.girok.views.includes('brief'), 'V93-FT1: 자료 요약 화면 없음');
   const viewNames = [...read('app/topbar-actions.js').match(/const VIEW_NAMES=\{([^}]*)\}/)[1].matchAll(/(?:^|,)(\w+):/g)].map(m => m[1]);
   assert.deepEqual([...FACES.nojo.views].sort(), [...viewNames].sort());
   for (const id of FACES.girok.menu) assert.ok(menuIds.includes(id), `기록+ 메뉴 ${id}`);
   for (const view of FACES.girok.views) assert.ok(FACES.nojo.views.includes(view), `기록+ 화면 ${view}`);
-  for (const off of ['outside', 'brief', 'arsenal', 'calls', 'telegram']) {
+  for (const off of ['outside', 'arsenal', 'calls', 'telegram']) {
     assert.ok(!FACES.girok.menu.includes(off) && !FACES.girok.views.includes(off), `기록+에서 빠지는 ${off}`);
   }
   for (const kept of ['reading', 'library']) assert.ok(FACES.girok.views.includes(kept), `기록+ [읽기]·[파일] 안 하위 화면 ${kept}`);

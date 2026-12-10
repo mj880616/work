@@ -105,6 +105,26 @@ export function planWeeklySave({kind = 'personal', saved = null, personal = null
   return {kind: 'ask', guess: guess || null, again: false};
 }
 
+// 요청 3838 LB4(사용자 결정 2026-12-09 13:59 "연도 하위 폴더는 자동으로 — 해가 바뀌면 새 연도 폴더 → 그 안의 개인 주간 보고 폴더"):
+// 정해 둔 폴더의 부모 이름이 네 자리 연도(예: '2026')이고 보고일의 해가 다르면, 같은 자리(부모의 부모 아래)의 그 해 폴더 → 그 안 같은 이름 폴더를 쓴다.
+// 없는 것은 부르는 쪽이 만든다. 부모가 연도 이름이 아니면 정해 둔 폴더 그대로(연도 폴더를 새로 끼워 넣지 않음). 폴더 이름은 사람이 지은 이름을 읽기만 한다.
+// day = 보고일 'YYYY-MM-DD'. 반환 {kind:'none'} | {kind:'use', folder} | {kind:'make', grand, projectId, yearFolder|null, year, name}
+export const YEAR_FOLDER_NAME = /^\d{4}$/;
+const trimName = f => String(f?.name ?? '').trim();
+export function planYearFolder({folder, folders, day} = {}) {
+  const list = listOf(folders), year = String(day || '').slice(0, 4);
+  const mine = folder && list.find(f => f.id === folder.id);
+  if (!mine) return {kind: 'none'};
+  const parent = list.find(f => f.id === mine.parent_id);
+  if (!parent || !YEAR_FOLDER_NAME.test(trimName(parent)) || !YEAR_FOLDER_NAME.test(year) || trimName(parent) === year) return {kind: 'use', folder: mine};
+  const grand = parent.parent_id || null, projectId = parent.project_id || null, name = trimName(mine);
+  if (!name) return {kind: 'use', folder: mine};
+  const yearFolder = list.find(f => (f.parent_id || null) === grand && (f.project_id || null) === projectId && trimName(f) === year) || null;
+  const found = yearFolder && list.find(f => f.parent_id === yearFolder.id && trimName(f) === name);
+  if (found) return {kind: 'use', folder: found};
+  return {kind: 'make', grand, projectId, yearFolder, year, name};
+}
+
 // 안내 글. legacy(팀 칸 없는 서버)는 S69-67 글 그대로('주간 보고 파일'), 나뉜 뒤는 종류 이름('내 주간 보고'·'팀 보고 취합').
 const NAME = Object.freeze({personal: '내 주간 보고', confirmed: '팀 보고 취합'});
 export const WEEKLY_KIND_NAME = NAME;
@@ -127,4 +147,25 @@ export const WEEKLY_FOLDER_TEXT = Object.freeze({
   menuFailed: '저장 폴더를 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.',
   saveFailed: '저장 폴더를 저장하지 못했어요. 다시 시도해 주세요.',
   putFailed: '주간 보고 파일을 폴더에 넣지 못했어요. 업무 자료에서 옮겨 주세요.',
+  // 요청 3838 LB5: 저장 뒤 안내 끝에 붙는 설정 길(내 프로필 › 주간 보고 폴더). 알림 단추 이름.
+  setting: '설정',
+});
+// 요청 3838 LB5(사용자 결정 2026-12-09 16:11): 내 프로필 '주간 보고 폴더' 장(weekly-folder-settings.js)의 글.
+export const WEEKLY_FOLDER_SETTING_TEXT = Object.freeze({
+  page: '주간 보고 폴더',
+  label: '내 주간 보고 저장 폴더',
+  none: '정하지 않음',
+  gone: '찾을 수 없는 폴더예요. 다른 폴더를 선택하거나 비워 주세요.',
+  goneShort: '찾을 수 없음',
+  pick: '폴더 선택',
+  other: '다른 폴더 선택',
+  clear: '비우기',
+  pickTitle: '주간 보고 저장 폴더',
+  pickGo: '이 폴더로 정하기',
+  note: '주간 보고 한글 파일을 이 업무 자료 폴더에 저장해요. 비우면 다음 저장 때 다시 물어요.',
+  saved: '저장했어요',
+  cleared: '비웠어요. 다음 저장 때 다시 물어요.',
+  saveFailed: '저장 폴더를 저장하지 못했어요. 다시 시도해 주세요.',
+  readFailed: '저장 폴더를 읽지 못했어요.',
+  retry: '다시 읽기',
 });

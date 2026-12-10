@@ -22,7 +22,7 @@ test('창 아래 버튼 줄 공용 규칙이 ui-standard.css 한 곳에 있고 �
   for (const d of ['height:var(--ds-compact-height-sm) !important', 'min-height:var(--ds-compact-height-sm) !important', 'padding:0 var(--ds-compact-pad-x) !important',
     'border:0 !important', 'border-radius:var(--ds-radius-control) !important', 'font-size:var(--ds-text-button) !important', 'font-weight:var(--ds-weight-medium) !important'])
     assert.ok(base.includes(d), '같은 모양: ' + d);
-  assert.match(rule(`${FOOT} button.primary:not(:disabled,.${NOT_FAMILY.join(',.')})`), /background:var\(--kptu-primary\) !important; color:var\(--kptu-on-primary\) !important/, '저장 = 진한 채움(누를 수 있을 때만)');
+  assert.match(rule(`${FOOT} button.primary:not(:disabled,.${NOT_FAMILY.join(',.')})`), /background:var\(--ds-primary-fill,var\(--kptu-primary\)\) !important; color:var\(--ds-primary-fill-ink,var\(--kptu-on-primary\)\) !important/, '저장 = 진한 채움(누를 수 있을 때만, 주 단추 색 토큰 — AL2 버튼·탭 색)');
   // PROFILE-바뀜것없음글자빼기: 누를 수 없는 저장은 진한 채움 규칙에서 빠져 공용 꺼짐 모양(옅은 주 색 바탕)으로 흐리게 보인다.
   assert.ok(!block.includes(`${FOOT} button.primary:not(.${NOT_FAMILY.join(',.')}){`), '꺼진 저장까지 진하게 칠하는 옛 규칙 없음');
   assert.match(ui, /:is\(button\.primary,[^)]*\):disabled:not\(\.icon-btn\)\{ opacity:1 !important; color:var\(--kptu-primary-ink\) !important; background:var\(--kptu-primary-soft\) !important;/, '꺼진 채운 버튼 = 옅은 주 색 바탕');
@@ -95,8 +95,9 @@ test('② 이름이 다른 창 아래 줄(고르기·노트 기록·원드라이
 test('V91-BR3 창 머리 줄 글자 단추(.head-btns): 사업 보고 오른쪽 칸 머리 끝이 이 가족이고, 화면별 높이·글자 규칙이 없다', () => {
   const mrd = readFileSync('app/meeting-round-detail.js', 'utf8');
   assert.match(mrd, /<div class="mrd-head-ends head-btns">/, '머리 끝 줄 = .head-btns');
-  const meeting = readFileSync('app/meeting-ui.css', 'utf8'), rec = readFileSync('app/meeting-recorder.css', 'utf8');
+  const meeting = readFileSync('app/meeting-ui.css', 'utf8');
   assert.doesNotMatch(meeting, /mrd-head-ends \.mrd-editor-actions button\{[^}]*height/, '[취소][저장] 화면별 높이 규칙 없음');
-  assert.doesNotMatch(rec, /#mrdRecordBtn\{[^}]*(height|font-size|padding)/, '[녹음] 화면별 높이·글자·여백 규칙 없음(점 표시만)');
+  // V93-RM1(2026-12-09 사용자 결정 '녹음 기능 전체 삭제'): 머리 줄 [녹음](#mrdRecordBtn)은 없앴다 — 고치는 중 머리 줄은 [취소][저장]만.
+  assert.doesNotMatch(mrd, /mrdRecordBtn/, '[녹음] 단추 없음');
 });
 

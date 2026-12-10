@@ -61,7 +61,7 @@ const noFrameWidth=page=>page.evaluate(()=>document.documentElement.scrollWidth<
 // 화면 사진(CAPTURE_DIR을 줄 때만): 떠 있는 작은 알림이 글을 가리지 않게 사라진 뒤 찍는다.
 const shot=async(page,name)=>{if(!process.env.CAPTURE_DIR)return;await page.locator('#kptuNotice:not([hidden])').waitFor({state:'hidden'});await page.screenshot({path:`${process.env.CAPTURE_DIR}/${name}.png`});};
 async function openWindow(page){
- await page.locator('[data-note-list] [data-quick-big]').click();
+ await page.locator('[data-note-list] [data-note-new]').click();
  const win=edWin(page);await expect(win).toBeVisible();
  await expect(win.locator('[data-edw-url]')).toBeVisible();
  return win;
@@ -217,8 +217,8 @@ test('http 주소·빈 칸은 보내지 않고 바로 알린다',async({page})=>
 
 test('쓰던 글이 있으면 창은 그대로 두고, 가져오는 중에 또 눌러도 거절하지 않고 줄 세운다(한 번에 하나)',async({page})=>{
  const f=await fixture(page,1280),first=f.hold(0),second=f.hold(1);
- await page.locator('[data-note-list] [data-quick-input]').fill('내가 쓰던 메모');
  const win=await openWindow(page);
+ await edWinText(page).click();await page.keyboard.type('내가 쓰던 메모');
  await win.locator('[data-edw-url]').fill(URL1);await win.locator('[data-edw-import-run]').click();
  await expect(win.locator('.ed-window-status')).toContainText('가져오는 중이에요');
  await expect(win.locator('[data-edw-url]')).toHaveValue('');

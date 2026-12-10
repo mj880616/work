@@ -21,7 +21,7 @@ import {waitHtml, emptyEl} from './wait-state.js';
 // (WEEKLY-한글초안 2단계 builds the .hwpx from this grouping) — except the request rows, which journal.js saves through
 // weekly-exec-requests.js. journal.js stays the only renderer of #journalRoot and calls
 // renderWeekly() into the box it owns.
-import {weeklyAreaRecords, isOneline} from './business-area-model.mjs';
+import {weeklyAreaRecords, isOneline, summaryOffIds} from './business-area-model.mjs';
 import {weekDays, workLines, shortDay, reportDay, tasksOn, pendingOn, meetingsOn, meetingLine, orgNewsOn, projectRecordsOn, scheduleDays,
   compareOrgSections, journalMemosOn, documentLine, docDay, sharePageLine, UNSORTED, OTHERS, DONE_TASK_DAYS, doneCoverFrom, pendingCoverTo, PENDING_DAYS, todayKey, WEEK_READ_CAP} from './journal-data.js';
 import {requestTagsHtml, requestPrefix} from './update-requests.js';
@@ -74,8 +74,12 @@ const ok = (materials, source) => materials?.[source]?.status === 'ok' ? materia
 // 사업영역 → 세부 과제 rows of the week. tree: the project catalog's [{project, depth}] (null when it could not be read).
 // records: [{id, name, day, at, text, requests}]. Returns {areas:[{id, name, rows:[{task, items}]}], others:[{name, items}],
 // quiet:[area names without a record]}; without the tree every record goes under its project name in `others`.
-export function placeRecords(records, tree) {
+// V93-BR5(요청 이슈 3870): 요약표에서 뺀 사업영역(metadata.weekly_summary = false, business-area-model.mjs summaryOffIds)은 그 아래 줄과 함께
+// 사업영역 줄(areas·quiet·names)에도, 그 사업영역에 달린 기록(사업영역 밖 others)에도 넣지 않는다 — 화면 표·한글 파일·AI 초안 재료가 모두 이 결과를 쓴다.
+export function placeRecords(records, fullTree) {
   const nodes = new Map(), areas = [], byArea = new Map();
+  const off = summaryOffIds(fullTree), tree = off.size ? fullTree.filter(({project}) => !off.has(String(project?.id))) : fullTree;
+  if (off.size) records = (records || []).filter(record => !off.has(String(record?.id)));
   if (Array.isArray(tree)) {
     let area = null, task = null, order = 0;
     for (const {project, depth} of tree) {
@@ -91,7 +95,8 @@ export function placeRecords(records, tree) {
   const ordered = records.map((record, index) => ({record, index, node:nodes.get(record.id)}))
     .sort((a, b) => (a.node?.order ?? 0) - (b.node?.order ?? 0) || (b.record.first ? 1 : 0) - (a.record.first ? 1 : 0) || String(a.record.day).localeCompare(String(b.record.day)) || Date.parse(a.record.at) - Date.parse(b.record.at) || a.index - b.index);
   for (const {record, node} of ordered) {
-    const item = {day:record.day, text:record.text, requests:record.requests || [], ...(record.file ? {file:record.file} : {}), ...(record.body ? {body:record.body} : {})};
+    // V93-BR6: 사업 보고 줄은 그 보고 id(meeting)·한 줄 업데이트 표시를 함께 — 요약표 칸에 바탕 글로 한 번 덧붙일 때 열쇠(business-now-model.mjs autoItems).
+    const item = {day:record.day, text:record.text, requests:record.requests || [], ...(record.file ? {file:record.file} : {}), ...(record.body ? {body:record.body} : {}), ...(record.meeting ? {meeting:String(record.meeting)} : {}), ...(record.oneline ? {oneline:true} : {})};
     if (!node) {
       const name = record.name || UNSORTED;
       if (!others.has(name)) others.set(name, {items:[], folded:[], dropped:[]});

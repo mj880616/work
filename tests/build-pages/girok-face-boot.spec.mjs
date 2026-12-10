@@ -206,7 +206,7 @@ async function wordsIn(page, list) {
     return { customized: CUSTOMIZED, out: list.map(([text, slot]) => word(text.replace(/\\'/g, "'"), slot)) };
   }, list);
 }
-const VIEWS = ['home', 'meetings', 'team', 'projects', 'calendar', 'diary', 'library', 'profile', 'calls', 'telegram', 'brief'];
+const VIEWS = ['home', 'meetings', 'team', 'projects', 'calendar', 'diary', 'library', 'profile', 'calls', 'telegram']; // V93-FT1: 자료 요약(brief) 화면은 없다(옛 주소는 [파일])
 async function screenTexts(page) {
   const seen = {};
   await settle(page, 'home');
@@ -269,7 +269,7 @@ test('girok 빌드 + 바탕 없음(기본 사용자) + 고친 이름 없음: 화
 });
 
 // S67-57: 내 프로필의 기본 정보 칸(사용자 캡처의 칸들). S71-34: 주간 캘린더 칸은 없앴다.
-// S71-35 ORG-조직관리로모으기: '담당조직 현황'·'내 묶음' 칸은 내 프로필에서 없앴다 — 내 묶음은 조직 관리 목록 아래 접힌 칸, 만들기는 조직 관리 ⋯ 안.
+// S71-35 ORG-조직관리로모으기: '담당조직 현황'·'내 묶음' 칸은 내 프로필에서 없앴다. ORGM1: 조직 관리에서도 내 묶음 칸·만들기 줄을 내렸다.
 // S71-36 PROFILE-설정화면: 첫 화면은 한 줄 메뉴, 이름 칸은 '이름' 장 안 — 첫 화면과 이름 장에 보이는 글자를 본다.
 async function openProfile(page) {
   await page.evaluate(() => window.KPTURouter.go('profile'));
@@ -283,61 +283,54 @@ async function profileTexts(page) {
   all.push(...await shownTexts(page, '#profileView [data-ps-page="name"]'));
   return all;
 }
-const COLLAB = '#soOrganizationList details.so-collab';
-async function openCollab(page) {
+// ORGM1(2026-12-09 사용자 결정): 부서·노조 묶음(내 묶음 칸·⋯ 만들기 줄)은 화면에서 내렸다 — 조직 관리 ⋯ 메뉴 글자만 본다.
+async function openTeamMenu(page) {
   await page.evaluate(() => window.KPTURouter.go('team'));
-  await expect(page.locator(COLLAB)).toHaveCount(1);
+  await expect(page.locator('#soTeamMore')).toBeVisible();
   await page.waitForLoadState('networkidle');
-}
-async function menuCreate(page, kindText) {
   await page.locator('#soTeamMore').click();
   const menu = page.locator('#soTeamMenu');
   await expect(menu).toBeVisible();
-  await menu.getByRole('button', { name: kindText, exact: true }).click();
-  await expect(page.locator(`${COLLAB}[open] .cg-form-title`)).toBeVisible();
+  return menu;
 }
 
-test('girok 빌드 + 고친 이름 없음: 내 프로필 기본 정보·조직 관리 내 묶음에 노조 색 글자가 없다', async ({ page }, testInfo) => {
+test('girok 빌드 + 고친 이름 없음: 내 프로필 기본 정보·조직 관리 ⋯에 노조 색 글자가 없다', async ({ page }, testInfo) => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize({ width: 412, height: 915 });
   await boot(page);
   await openProfile(page);
-  await expect(page.locator('#profileView [data-ps-page="name"] input')).toHaveCount(1);
+  // UIU2(요청 3638 ④ A): 이름 장은 이름·소속 두 칸.
+  expect(await page.locator('#profileView [data-ps-page="name"] input').evaluateAll(xs => xs.map(x => x.id))).toEqual(['psName', 'psAffil']);
   await expect(page.locator('#profileView [data-ps-page="name"] .sl-note')).toHaveText('닉네임 써도 돼요');
   await expect(page.locator('#psReportPanel, #psWorkplacePanel, #psCollabPanel')).toHaveCount(0);
   const bad = (await profileTexts(page)).filter(t => FORBIDDEN.test(t));
   expect(bad, '내 프로필: 기록+ 화면에 노조 색 글자').toEqual([]);
-  await openCollab(page);
-  await menuCreate(page, '소속 묶음 만들기');
-  await expect(page.locator(`${COLLAB} .cg-form-title`)).toHaveText('소속 묶음 만들기');
-  await expect(page.locator(`${COLLAB} .cg-field span`).first()).toHaveText('소속명');
-  const badForm = (await shownTexts(page, COLLAB)).filter(t => FORBIDDEN.test(t));
-  expect(badForm, '묶음 만들기 칸').toEqual([]);
-  await page.screenshot({ path: testInfo.outputPath('girok-phone-team-collab.png'), fullPage: true });
+  const menu = await openTeamMenu(page);
+  await expect(menu.getByRole('button', { name: '목록 구분 만들기', exact: true })).toBeVisible();
+  await expect(menu).not.toContainText('묶음');
+  await expect(page.locator('#soOrganizationList details.so-collab, #soCollabPanel')).toHaveCount(0);
+  const badMenu = (await shownTexts(page, '#soTeamMenu')).filter(t => FORBIDDEN.test(t));
+  expect(badMenu, '조직 관리 ⋯ 메뉴').toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath('girok-phone-team-menu.png'), fullPage: true });
   expect(errors).toEqual([]);
 });
 
 // 사용자(바탕 nojo + 15칸): 소속 칸 이름은 이름 바꾸기 칸이 아니라 바탕 낱말 묶음으로 지금 글자 그대로다(DB 변경 없음).
-test('girok 빌드 + 사용자(바탕 nojo + 15칸): 내 프로필·내 묶음 글자가 지금 화면 그대로다', async ({ page }) => {
+test('girok 빌드 + 사용자(바탕 nojo + 15칸): 내 프로필 글자는 지금 그대로, 조직 관리에 묶음 만들기 줄이 없다', async ({ page }) => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize({ width: 1280, height: 900 });
   await boot(page, MINJIN);
   await openProfile(page);
-  await expect(page.locator('#profileView [data-ps-page="name"] input')).toHaveCount(1);
+  // UIU2(요청 3638 ④ A): 이름 장은 이름·소속 두 칸.
+  expect(await page.locator('#profileView [data-ps-page="name"] input').evaluateAll(xs => xs.map(x => x.id))).toEqual(['psName', 'psAffil']);
   await expect(page.locator('#psName')).toHaveAttribute('aria-label', '이름');
   await expect(page.locator('#psReportPanel, #psWorkplacePanel, #psCollabPanel')).toHaveCount(0);
-  await openCollab(page);
-  await page.locator(`${COLLAB} > summary`).click();
-  await expect(page.locator(`${COLLAB} .cg-muted`).first()).toHaveText('같은 부서·노조 사람과 나눠 봐요. ⋯에서 만들거나 받은 초대 링크를 눌러요.');
-  await page.locator('#soTeamMore').click();
-  await expect(page.locator('#soTeamMenu').getByRole('button', { name: '부서 묶음 만들기', exact: true })).toBeVisible();
-  await expect(page.locator('#soTeamMenu').getByRole('button', { name: '노조 묶음 만들기', exact: true })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await menuCreate(page, '노조 묶음 만들기');
-  await expect(page.locator(`${COLLAB} .cg-form-title`)).toHaveText('노조 묶음 만들기');
-  await expect(page.locator(`${COLLAB} .cg-field span`).first()).toHaveText('노조명');
-  await expect(page.locator(`${COLLAB} [data-cg-in="union"]`)).toHaveAttribute('placeholder', '노조명');
+  const menu = await openTeamMenu(page);
+  await expect(menu.getByRole('button', { name: '부서 묶음 만들기', exact: true })).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: '노조 묶음 만들기', exact: true })).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: '목록 구분 만들기', exact: true })).toBeVisible();
+  await expect(page.locator('#soOrganizationList details.so-collab, #soCollabPanel')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

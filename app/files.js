@@ -37,7 +37,7 @@ import {folderShapeHtml} from './folder-look-model.mjs';
 import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
 import {openRowMenu, appMenuPoint, rowMenuFollower} from './row-menu.js';
 import {sbActHtml, sbCloseHtml} from './select-bar-model.mjs';
-import {fitSelectBar} from './select-bar.js'; // UI-고르기막대(S69-85): 고르기 막대 한 줄 맞추기
+import {fitSelectBar, bindSelectBarMenu} from './select-bar.js'; // UI-고르기막대(S69-85): 고르기 막대 한 줄 맞추기 · PCM3 막대 [메뉴]
 import {treeMenuItems, fileInfoLine} from './files-tree-menu.mjs';
 import {flashRow} from './goto-folder.mjs'; // LIB-최근폴더로가기(S61-12): '최근' 줄 [폴더로 가기] 뒤 그 줄 강조
 import {lastClean, lastPut, lastStart} from './files-last-model.mjs';
@@ -212,7 +212,7 @@ const TWO_SVG = '<svg class="fx-two-ic" width="14" height="14" viewBox="0 0 16 1
 // 그림·이름은 칸 배치(data-fx-two)를 정하는 같은 그리기(paintTop)에서 맞춘다 — 보기 단추와 칸 모양이 늘 같은 때 바뀐다.
 const viewButtonHtml = on => `<button type="button" class="icon-btn fx-view-tog" data-fx-view="${on ? 'two' : 'one'}" data-sub-tabs-line aria-label="보기: ${on ? '두 칸' : '한 칸'}" title="보기: ${on ? '두 칸' : '한 칸'}">${ONE_SVG}${TWO_SVG}</button>`;
 function paintViewButton(on) {
-  const b = $('[data-fx-view]');
+  const b = viewBtn;
   if (!b) return;
   const now = on ? 'two' : 'one', label = `보기: ${on ? '두 칸' : '한 칸'}`;
   if (b.dataset.fxView !== now) b.dataset.fxView = now;
@@ -229,9 +229,9 @@ const paneHtml = i => `<div class="fx-listcol" data-fx-pane-i="${i}"><div class=
 function install() {
   if (document.getElementById('filesView')) return;
   document.getElementById('appView')?.insertAdjacentHTML('beforeend', `<section id="filesView" class="view-panel hidden" aria-labelledby="fxTitle">
-<h2 id="fxTitle" class="screen-title">파일</h2>
+<h2 id="fxTitle" class="screen-title">드라이브</h2>
 <div id="filesRoot" class="fx" data-fx-pane="list">
-<div class="fx-top" data-sub-tabs-slot data-sub-tabs-can-wrap><button type="button" class="icon-btn fx-tree-tog" data-fx-tree-tog aria-pressed="false" aria-label="폴더 나무 열기" title="폴더 나무 열기" hidden>◫</button><nav class="fx-crumb" data-fx-crumb aria-label="위치"></nav>${sortSelectHtml({keys: SORTS, names: SORT_NAME, cur: null, className: 'fx-sort', attrs: 'data-fx-sort', descFirst: SORT_DESC_FIRST})}<button type="button" class="fx-btn fx-mkdir" data-fx-mkdir hidden>새 폴더</button><button type="button" class="fx-btn fx-upload up-clip-btn" data-fx-upload hidden>${uploadLabelHtml()}</button><input type="file" multiple hidden data-fx-file aria-hidden="true" tabindex="-1"><span class="fx-srcs src-chips" data-fx-srcs data-sub-tabs-line role="group" aria-label="파일 출처" hidden>${odLinkButtonHtml('data-fx-src="od" data-src-chip aria-pressed="true"')}<button type="button" class="mini fx-src-btn" data-fx-src="gd" data-src-chip aria-pressed="true" aria-label="구글 드라이브" title="구글 드라이브" hidden>${GDRIVE_SVG}</button><button type="button" class="mini fx-src-btn" data-fx-src="ph" data-src-chip aria-pressed="false" aria-label="이 폰" title="이 폰" hidden>${PHONE_SVG}</button><button type="button" class="mini fx-src-btn" data-fx-src="pc" data-src-chip aria-pressed="false" aria-label="내 PC" title="내 PC" hidden>${PC_SVG}</button></span>${viewButtonHtml(false)}</div>
+<div class="fx-top" data-sub-tabs-slot><button type="button" class="icon-btn fx-tree-tog" data-fx-tree-tog aria-pressed="false" aria-label="폴더 나무 열기" title="폴더 나무 열기" hidden>◫</button><nav class="fx-crumb" data-fx-crumb aria-label="위치"></nav>${sortSelectHtml({keys: SORTS, names: SORT_NAME, cur: null, className: 'fx-sort', attrs: 'data-fx-sort', descFirst: SORT_DESC_FIRST})}<button type="button" class="fx-btn fx-mkdir" data-fx-mkdir hidden>새 폴더</button><button type="button" class="fx-btn fx-upload up-clip-btn" data-fx-upload hidden>${uploadLabelHtml()}</button><input type="file" multiple hidden data-fx-file aria-hidden="true" tabindex="-1"><span class="fx-srcs src-chips" data-fx-srcs data-sub-tabs-line role="group" aria-label="파일 출처" hidden>${odLinkButtonHtml('data-fx-src="od" data-src-chip aria-pressed="true"')}<button type="button" class="mini fx-src-btn" data-fx-src="gd" data-src-chip aria-pressed="true" aria-label="구글 드라이브" title="구글 드라이브" hidden>${GDRIVE_SVG}</button><button type="button" class="mini fx-src-btn" data-fx-src="ph" data-src-chip aria-pressed="false" aria-label="이 폰" title="이 폰" hidden>${PHONE_SVG}</button><button type="button" class="mini fx-src-btn" data-fx-src="pc" data-src-chip aria-pressed="false" aria-label="내 PC" title="내 PC" hidden>${PC_SVG}</button></span>${viewButtonHtml(false)}</div>
 <div class="fx-bar" data-fx-bar role="toolbar" aria-label="선택한 것" hidden></div>
 <p class="fx-note" data-fx-note role="status" hidden></p><div class="fx-connect" data-fx-connect-box role="status" hidden></div>
 <div class="fx-up" data-fx-uprows hidden></div>
@@ -244,6 +244,9 @@ install();
 
 const root = document.getElementById('filesRoot');
 const $ = sel => root?.querySelector(sel);
+// V93-FT1(2026-12-09 사용자 결정, 요청 3879): 폰·폴드(~760px)에서 머리 줄의 출처 그림 단추 묶음·보기 단추는 앱 머리 줄 제목 오른쪽으로 옮겨진다(menu-sub-tabs.js —
+// [data-sub-tabs-line]). 그래서 이 둘은 화면 칸 안에서 찾지 않고 처음 만든 요소를 그대로 쥔다. 누름도 그 요소에 직접 붙인다(아래 headPress — 칸 밖에 있어도 같은 처리).
+const srcsBox = $('[data-fx-srcs]'), viewBtn = $('[data-fx-view]');
 const rt = () => window.KPTURuntime;
 const scopeOf = () => { const c = rt()?.context?.read?.(); return `${c?.user?.id || ''}:${c?.workspace?.id || ''}`; };
 // 칸 하나의 상태(S49-30 두 칸): 위치·목록·정렬·찾기·고르기. pane = 폰 칸 0의 나무/목록(첫 화면은 나무), drop = 폴드 두 칸의 ▾ 나무가 내려와 있는가. seq·fseq·ftimer = 늦게 온 응답 거르기.
@@ -274,12 +277,12 @@ const fresh = () => ({scope: '', status: null, statusFailed: '', statusWhy: '', 
   jobs: [], jobsBatch: null, jobsOpen: false, jobsBusy: false, jobsWere: false});
 const jobsSeen = new Set();
 let state = fresh(), syncTimer = 0, layer = null, entering = null, jobTimer = 0, jobsLayer = null;
-{ const box = $('[data-fx-srcs]'); if (box) reserveSrcs(box); } // FILES-머리한줄: 출처 단추 자리는 모듈을 불러올 때부터(아래 paintSrcs)
+if (srcsBox) reserveSrcs(srcsBox); // FILES-머리한줄: 출처 단추 자리는 모듈을 불러올 때부터(아래 paintSrcs)
 // 지금 칸 · 두 칸인가(폰은 늘 한 칸) · 그려지는 칸들 · 반대 칸 · 칸 번호.
 const P = () => state.panes[state.cur];
-// S70-57(명진 11/26 "메뉴별 검색창은 '<메뉴>에서 찾기'로 통일 / 검색창은 하나로만"): 화면 안 찾기 칸은 없고 맨 위 칸이 '파일에서 찾기'(지금 칸의 setQuery 그대로 —
+// S70-57(명진 11/26 "메뉴별 검색창은 '<메뉴>에서 찾기'로 통일 / 검색창은 하나로만"): 화면 안 찾기 칸은 없고 맨 위 칸이 '드라이브에서 찾기'(V93-FT1 보강: 하위 이름 [드라이브]를 따름, 옛 '파일에서 찾기' — 지금 칸의 setQuery 그대로 —
 // 이름 + 자료실이 이미 읽은 글자, 치면 잠깐 뒤 서버 찾기). 칸 글자는 칸마다(p.findRaw, 화면 메모리만). 위 줄의 나머지 단추는 화면 위 줄(.fx-top)에 그대로.
-registerScreenFind('files', {label: '파일에서 찾기', active: () => window.KPTURouter?.current === 'files',
+registerScreenFind('files', {label: '드라이브에서 찾기', active: () => window.KPTURouter?.current === 'files',
   value: () => { const p = P(); return !p?.query ? '' : cleanQuery(p.findRaw) === p.query ? p.findRaw : p.query; },
   apply: raw => setQuery(P(), raw)});
 // S51-20 ②: 폰(600px 미만)도 [두 칸 보기] — 위·아래 두 칸(시안 files-phone-grid-two-drag.html ②). 켬은 files_two의 narrow 칸.
@@ -912,6 +915,7 @@ function paintPane(p) { paintPaneTop(p); paintList(p); }
 // FILES-다시그리기메뉴자리: 나무·목록·칸 머리·고르기 막대를 다시 그려도 열린 ⋯ 메뉴(줄 메뉴·폴더 색)는 닫지 않고 같은 줄의 새 칸에 붙인다.
 // 그리기 주인(아래 paint* 함수들)이 그리기 전 자리를 적고 그린 뒤 옮긴다(공용 anchored-menu keepMenus). 그 줄이 사라졌거나 안 보이면 그때만 닫는다.
 // data-fx-rmenu·data-fx-rpin: ⋯ 없는 줄(마우스 기기, S73-137)은 줄 자체가 메뉴 자리 — 다시 그려도 새 줄에 붙는다.
+// PCM4: 나무·'그 폴더만' 줄은 한 칸 화면이면 꾹 눌러 고른 뒤 막대 [메뉴]가 손가락 길(touchPath). 두 칸 나무 줄·고정 줄은 고를 수 없어 마우스 없는 넓은 화면에서는 ⋯ 그대로.
 const FX_MENU_SPOT = {attrs: ['data-fx-tmenu', 'data-fx-pin-menu', 'data-fx-fdim', 'data-fx-look', 'data-fx-row', 'data-fx-rmenu', 'data-fx-rpin'], zones: ['[data-fx-pane-i]', '[data-fx-tree]', '[data-fx-ptree]', '[data-fx-bar]', '[data-fx-box]']};
 // 폴더 색 메뉴는 아래(파일 뒤쪽)에서 만들어지므로 그 전의 그리기에서는 줄 메뉴만 본다.
 let fxLookMade = false;
@@ -1132,7 +1136,7 @@ function reserveSrcs(box) {
   }
 }
 function paintSrcs() {
-  const box = $('[data-fx-srcs]');
+  const box = srcsBox;
   if (!box) return;
   if (!state.status) { reserveSrcs(box); return; }
   box.hidden = false;
@@ -1262,7 +1266,7 @@ function pcFolderRowHtml(r, curKey) {
       draggable: full && !PHONE.matches && !TOUCH.matches && (r.source !== PC || pcWrite()) ? 'true' : null, ...rowMenuAttrs(full && r.key, folderKey(r.source, r.parentId))},
     mainAttrs: {'data-fx-go': r.source, 'data-fx-id': r.id || ''},
     toggle: {attrs: {'data-fx-twist': r.key}, label: `${r.name} ${r.open && r.hasKids ? '접기' : '펼치기'}`},
-    more: full ? {attrs: {'data-fx-tmenu': r.key, 'data-fx-tin': folderKey(r.source, r.parentId)}, label: `${r.name} 폴더 메뉴`, rightClick: true} : null});
+    more: full ? {attrs: {'data-fx-tmenu': r.key, 'data-fx-tin': folderKey(r.source, r.parentId)}, label: `${r.name} 폴더 메뉴`, rightClick: true, touchPath: !two()} : null});
 }
 // S69-62 휴지통 보기: 구글 드라이브·원드라이브 상자 맨 아래 회색 '휴지통' 줄(공용 ftTrashRowHtml). 누르면 그 클라우드 휴지통 창(files-trash.js).
 // PHONE-폴더휴지통: 이 폰 상자 맨 아래 '휴지통 n'(앱 휴지통, 비어 있으면 줄 없음). 누르면 이 폰 휴지통 창(files-trash.js openPhoneTrash).
@@ -1416,14 +1420,14 @@ function treeFileHtml(r, depth, parent) {
   state.treeRows.set(key, r);
   return `<div class="ft-row ft-item fx-titem" style="--ft-depth:${depth}" data-ft-parent="${esc(parent)}" data-fx-rmenu="${esc(key)}" data-fx-rin="${esc(parent)}"${depth ? dropIn(parent) : ''}><button type="button" class="ft-btn ft-main" data-fx-tfile="${esc(key)}">`
     + `<span class="fx-tkind" data-kind="${kind}" aria-hidden="true">${esc(kindLabel(r))}</span><span class="ft-name">${esc(r.name)}</span>${r.starred ? STAR_ICO : ''}<span class="ft-num fx-tday">${esc(fileDay(r))}</span></button>`
-    + ftMoreButtonHtml({attrs: {'data-fx-tmenu': key, 'data-fx-tin': parent}, label: `${r.name} 메뉴`, rightClick: true}) + '</div>';
+    + ftMoreButtonHtml({attrs: {'data-fx-tmenu': key, 'data-fx-tin': parent}, label: `${r.name} 메뉴`, rightClick: true, touchPath: !two()}) + '</div>';
 }
 function treeFolderHtml(r) {
   const cnt = countOf(r.source, r.id), full = (state.children.get(r.parent) || []).find(x => x.item_id === r.id);
   if (full) state.treeRows.set(r.key, full);
   return ftFolderRowHtml({name: r.name, count: cnt || null, depth: r.depth, open: r.open, hasContent: r.hasContent || r.open, color: folderLook.color(r.source, r.id), // 펼친 빈 폴더도 펼친 표시(안에 '빈 폴더' 한 줄)
     rowAttrs: {'data-fx-fold': r.key, 'data-fx-drop': r.source === PC && (!pcWrite() || !r.id) ? null : r.key, ...rowMenuAttrs(full && r.key, r.parent)}, mainAttrs: {'data-fx-tog': r.key},
-    more: full ? {attrs: {'data-fx-tmenu': r.key, 'data-fx-tin': r.parent}, label: `${r.name} 폴더 메뉴`, rightClick: true} : null});
+    more: full ? {attrs: {'data-fx-tmenu': r.key, 'data-fx-tin': r.parent}, label: `${r.name} 폴더 메뉴`, rightClick: true, touchPath: !two()} : null});
 }
 // '최근' 상자(자료실 '최근 올린 파일'과 같은 상자, [더보기]면 15개) — 폰 나무·PC 나무가 같은 상자 하나(S51-25).
 function recentBoxHtml() {
@@ -1836,7 +1840,7 @@ function focusFileHtml(p, r, parent, depth = 0) {
   state.treeRows.set(key, r);
   return `<div class="ft-row ft-item fx-titem" style="--ft-depth:${depth}" data-ft-parent="${esc(parent)}"${depth ? ` data-fx-xof="${esc(parent)}"${dropIn(parent)}` : ''}><button type="button" class="${cls}" data-fx-row="${esc(key)}" aria-selected="${sel}">`
     + `${wantsThumb(r) ? thumbHtml(r, 'fx-tthumb') : `<span class="fx-tkind" data-kind="${kind}" aria-hidden="true">${esc(kindLabel(r))}</span>`}<span class="ft-name">${esc(r.name)}</span>${r.starred ? STAR_ICO : ''}<span class="ft-num fx-tday">${esc(fileDay(r))}</span></button>`
-    + ftMoreButtonHtml({attrs: {'data-fx-tmenu': key, 'data-fx-tin': parent}, label: `${r.name} 메뉴`, rightClick: true}) + '</div>';
+    + ftMoreButtonHtml({attrs: {'data-fx-tmenu': key, 'data-fx-tin': parent}, label: `${r.name} 메뉴`, rightClick: true, touchPath: !two()}) + '</div>';
 }
 function focusFolderHtml(p, r, parent, depth = 0) {
   const key = rowKey(r), fk = folderKey(r.source, r.item_id), local = r.source === PC && !pcWrite(), open = xable(p) && p.xopen.has(fk);
@@ -1847,7 +1851,7 @@ function focusFolderHtml(p, r, parent, depth = 0) {
   return ftFolderRowHtml({name: r.name, count: countOf(r.source, r.item_id) || null, depth, open, hasContent: true, color: folderLook.color(r.source, r.item_id),
     mainClass: mark,
     rowAttrs: {'data-ft-parent': parent, 'data-fx-xof': depth ? parent : null, 'data-fx-xkey': open ? fk : null}, mainAttrs: {'data-fx-row': key, 'data-fx-drop': local ? null : fk, 'aria-selected': String(p.sel === key || p.picked.has(key))},
-    more: {attrs: {'data-fx-tmenu': key, 'data-fx-tin': parent}, label: `${r.name} 폴더 메뉴`, rightClick: true}});
+    more: {attrs: {'data-fx-tmenu': key, 'data-fx-tin': parent}, label: `${r.name} 폴더 메뉴`, rightClick: true, touchPath: !two()}});
 }
 function paintFocus(p, list, drawn = '') {
   const w = p.where, parent = folderKey(w.source, w.parent);
@@ -2419,7 +2423,15 @@ const sendButtonsHtml = (i, off, keys) => ['copy', 'move'].map(m => sbActHtml({a
 // S69-89 UI-고르기모드통일(명진 11/25): 고른 줄이 있으면(= 고르기 모드) 폰·브라우저 뒤로가기 한 번 = 고른 것을 모두 풀고 이 화면에 그대로(공용 select-mode.js createBackLayer).
 // 열린 메뉴·창은 라우터 겹 차례대로 먼저 닫힌다. 옮기는 중(state.busy)에는 풀지 않고 겹으로 돌아간다.
 const pickBack = createBackLayer('files-pick', {canLeave: () => !state.busy, onBack: () => { for (const p of state.panes) { p.picked.clear(); p.anchor = ''; } for (const p of state.panes) paintPicks(p); }});
-function paintBar() { return keepFxMenus(() => { paintBarNow(); fitSelectBar($('[data-fx-bar]')); }); }
+function paintBar() { return keepFxMenus(() => { paintBarNow(); const bar = $('[data-fx-bar]'); bindSelectBarMenu(bar, {count: fxBarCount, rows: fxBarRows}); fitSelectBar(bar); }); }
+// PCM3(2026-12-09 사용자 결정, 대안 ①): 막대 [메뉴] = 고른 줄의 우클릭 메뉴(여러 개면 막대 동작만 — 공용 select-bar.js). 여기서는 '고른 줄'과 개수만 알려 준다.
+// 고른 줄 = 지금 칸의 목록 줄·나무 줄(폰·폴드 나무). 붙여 넣기·옮기는 중에는 0개(단추 없음).
+function fxBarCount() { return state.busy || state.clip ? 0 : P().picked.size; }
+function fxBarRows() {
+  // 지금 칸의 목록 줄 먼저 + 나무 줄(같은 것이 두 곳에 보이면 공용 막대는 맨 앞 = 막대가 속한 목록 줄의 메뉴를 연다, PCM4).
+  const pane = paneEl(P()), list = pane ? [...pane.querySelectorAll('[data-fx-row].fx-picked')] : [];
+  return [...list, ...[...(root?.querySelectorAll('.ft-row .ft-main.fx-picked') || [])].filter(b => !list.includes(b))];
+}
 function paintBarNow() {
   pickBack.sync(state.panes.some(p => p.picked.size));
   const bar = $('[data-fx-bar]');
@@ -3726,7 +3738,7 @@ const libStub = (r, owner) => {
 async function sendToLibrary(rows) {
   const list = (rows || []).filter(Boolean), scope = state.scope, owner = scopeOf();
   const pcOk = r => r.source !== PC || pc.canXfer;
-  if (!list.every(pcOk)) notify(word('WORK ON+ 파일 올리기 도우미를 새 판(0.4.0)으로 올리면 내 PC 파일도 업무 자료로 보내요'), {record: false});
+  if (!list.every(pcOk)) notify(word('WORK ON+ 파일 올리기를 새 판(0.4.0)으로 바꾸면 내 PC 파일도 업무 자료로 보내요'), {record: false});
   const files = list.filter(r => !r.is_folder && pcOk(r));
   for (const f of list.filter(r => r.is_folder && pcOk(r))) {
     const tree = await treeRead(f, scope);
@@ -4488,6 +4500,17 @@ function onHeadSort(key, b) {
   const i = paneOfEl(b), p = i >= 0 ? state.panes[i] : P();
   setSort(p, nextSort(curSort(p), key, {descFirst: SORT_DESC_FIRST}), {focusKey: key});
 }
+// V93-FT1: 머리 줄 단추(보기·출처 그림)는 칸 안이든 앱 머리 줄이든 자기 요소가 누름을 받는다(칸 click 처리에서는 뺐다 — 두 번 처리하지 않게).
+function headPress(event) {
+  const b = event.target.closest('button');
+  if (state.dropAsk) dropAskClose();
+  paneSrcClose();
+  if (!b) return;
+  if (b === viewBtn) { setTwo(!two()); viewBtn.focus({preventScroll: true}); return; }
+  if (b.matches('[data-fx-src]') && srcsBox?.contains(b)) srcClick(b.dataset.fxSrc);
+}
+viewBtn?.addEventListener('click', headPress);
+srcsBox?.addEventListener('click', headPress);
 root?.addEventListener('click', event => {
   const b = event.target.closest('button');
   if (state.dropAsk && !event.target.closest('[data-fx-dropask]')) dropAskClose();
@@ -4514,7 +4537,6 @@ root?.addEventListener('click', event => {
     root.querySelector(`[data-fx-photos="${CSS.escape(key)}"]`)?.focus({preventScroll: true});
     return;
   }
-  if (b.matches('[data-fx-view]')) { setTwo(!two()); $('[data-fx-view]')?.focus({preventScroll: true}); return; }
   if (b.matches('[data-fx-fscope]')) { const p = P(); p.ff = filterSet(p.ff, 'scope', b.dataset.fxFscope); paint(); inPane(p, `[data-fx-fscope="${p.ff.scope}"]`)?.focus({preventScroll: true}); return; }
   if (b.matches('[data-fx-fdim]')) { findDimMenu(b); return; }
   if (b.matches('[data-fx-tree-tog]')) { toggleTree(); return; }
@@ -4590,7 +4612,6 @@ root?.addEventListener('click', event => {
   if (b.matches('[data-fx-shelf]')) { goShelf(b.dataset.fxShelf); return; }
   if (b.matches('[data-fx-twist]')) { toggle(b.dataset.fxTwist, b.closest('.nx-tree')); return; }
   if (b.matches('[data-fx-up]')) { const q = P(); if (solo() && q === state.panes[0]) focusUp(); else goUp(); return; }
-  if (b.matches('[data-fx-src]')) { srcClick(b.dataset.fxSrc); return; }
   if (b.matches('[data-fx-connect]')) { void connectGo(b.dataset.fxConnect); return; }
   if (b.matches('[data-fx-pc-knock]')) { pcKnock(); return; }
   if (b.matches('[data-fx-close]')) { closePreview(); return; }
@@ -4795,9 +4816,13 @@ function listMenu(b, event) {
   // S52-44 ⑤: 이 줄을 포함해 여러 개 골랐으면 [여러 개 받기](파일만 zip 하나로).
   const p = P(), many = p.picked.has(key) && p.picked.size > 1 ? pickedRows(p) : [];
   // S70-30 FILES-선택드래그(명진 11/24 "파일에 선택 만들어줘"): 첫 묶음 맨 위 [선택] = 이 줄을 고른 채 고르기 막대(공용 holdPick — 이미 골랐으면 그대로).
-  const items = treeMenuItems(r, {phoneWrite: phoneWrite(), pcWrite: pcWrite(), pcEdit: pcEdit(), copyPath: canCopyPath(), pinned: pinState(r), zip: many.some(x => !x.is_folder), select: true, detail: true, direct: menuDirect(), share: canShare()}).map(it => (it.id === 'only' ? {...it, id: 'go', label: FOLDER_ENTER_LABEL} : it));
+  // PCM4(검증 VF44 ①): 폴더 줄이면 고르기 막대와 같은 [위로]·[아래로](같은 칸 목록의 폴더 차례 — lookButtonsHtml과 같은 lookSibs). 그래야 막대 [메뉴] =
+  // 이 줄 우클릭 메뉴가 막대 단추·나무 줄 메뉴와 같은 일을 담는다. 찾는 중·별표 칸처럼 순서를 못 바꾸는 목록은 없음.
+  const sib = r.is_folder && SOURCES.includes(r.source) && orderable(p) ? lookSibs(p) : [];
+  const items = treeMenuItems(r, {phoneWrite: phoneWrite(), pcWrite: pcWrite(), pcEdit: pcEdit(), copyPath: canCopyPath(), pinned: pinState(r), zip: many.some(x => !x.is_folder), select: true, detail: true, direct: menuDirect(), share: canShare(), sibIndex: sib.indexOf(r.item_id), sibCount: sib.length}).map(it => (it.id === 'only' ? {...it, id: 'go', label: FOLDER_ENTER_LABEL} : it));
   return openRowMenu(b, {key: 'list:' + key, title: r.name, info: rowInfo(r), items, at, note: r.source === PC && !pcWrite() ? PC_READONLY_TEXT : '',
-    run: id => { if (offStop(items, id)) return; if (id === 'select') { if (i >= 0) setCur(i); holdPickRow(key); return; } if (id === 'go') goFolder(r.source, r.item_id, P(), {down: focusBox(P())}); else if (id === 'zip') void zipDownload(many); else void treeAct(id, r, '', b.isConnected ? b : root?.querySelector(`[data-fx-row="${CSS.escape(key)}"]`) || b); }});
+    run: id => { if (offStop(items, id)) return; if (id === 'select') { if (i >= 0) setCur(i); holdPickRow(key); return; }
+      if (id === 'up' || id === 'down') { lookSave(() => folderLook.step(rt(), r.source, sib, r.item_id, id === 'up' ? -1 : 1), '폴더 순서를 저장하지 못했어요.'); return; } if (id === 'go') goFolder(r.source, r.item_id, P(), {down: focusBox(P())}); else if (id === 'zip') void zipDownload(many); else void treeAct(id, r, '', b.isConnected ? b : root?.querySelector(`[data-fx-row="${CSS.escape(key)}"]`) || b); }});
 }
 // PC: 줄을 폴더(목록의 폴더 줄·나무의 폴더)로 끌어 놓아 옮기기. 끈 줄이 고른 것 안이면 고른 것 모두.
 // 두 칸: 반대 칸(그 칸의 지금 폴더 또는 그 칸의 폴더 줄)에 놓으면 '복사 · 옮기기' 작은 고르기.

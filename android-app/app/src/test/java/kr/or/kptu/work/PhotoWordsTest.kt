@@ -227,7 +227,7 @@ class PhotoWordsTest {
         assertTrue(PhotoWordsRules.MORE_DELAY_MIN in 1L..10L)
         // 작업 쪽이 실제로 이 판정대로 이어 하기를 걸고, 앱을 열 때 바로 시작한다(코드 고정).
         val src = File("src/main/java/kr/or/kptu/work/PhotoWords.kt").readText()
-        for (t in listOf("PhotoWordsRules.decide(run(ctx))", "if (d.chain) PhotoWords.continueSoon(ctx)", "OneTimeWorkRequest.Builder(PhotoWordsWorker::class.java)", "ExistingWorkPolicy.APPEND_OR_REPLACE", "ExistingWorkPolicy.KEEP")) {
+        for (t in listOf("PhotoWordsRules.decide(end)", "if (d.chain) WidgetGuard.run { PhotoWords.continueSoon(ctx) }", "OneTimeWorkRequest.Builder(PhotoWordsWorker::class.java)", "ExistingWorkPolicy.APPEND_OR_REPLACE", "ExistingWorkPolicy.KEEP")) {
             assertTrue(t, src.contains(t))
         }
         // 꺼면 이어 하기도 지운다.
@@ -325,5 +325,86 @@ class PhotoWordsTest {
         assertEquals("words:state:{\"on\":false,\"ready\":\"signin\",\"done\":0,\"total\":0}", PhotoWordsRules.stateMessage(false, "signin", -1, -2))
         assertTrue(runCatching { PhotoWordsRules.stateMessage(true, "x", 0, 0) }.isFailure)
         assertEquals("words:state:none", PhotoWordsRules.NONE_MESSAGE)
+        // 멈춤 기록이 있으면 끝 모양 이름·시각만 더한다(사진·낱말 없음).
+        val last = PhotoWordsRules.Last(PhotoWordsRules.End.SendFailed, 1_765_000_000_000L)
+        assertEquals("words:state:{\"on\":true,\"ready\":\"ok\",\"done\":3,\"total\":10,\"last\":\"send\",\"at\":1765000000000}", PhotoWordsRules.stateMessage(true, "ok", 3, 10, last))
+    }
+
+    // ── 요청 #3653: 늘다가 멈추던 남은 길 ──
+
+    private fun row(key: String, word: String) = PhotoWordsRules.Row(key, word, "clip:1:ab-0001", 0.5f, null)
+
+    @Test
+    fun oneRejectedWordDoesNotBlockTheRest() {
+        // 서버가 묶음을 400으로 거절하면 사진 하나씩·줄 하나씩 나눠 보내 거절된 줄만 버린다. 같은 묶음을 끝없이 다시 보내지 않는다.
+        val bad = row("ms:2", "나쁨")
+        val rows = listOf(row("ms:1", "바다"), row("ms:1", "하늘"), bad, row("ms:2", "산"), row("ms:3", "꽃"))
+        val calls = ArrayList<List<PhotoWordsRules.Row>>()
+        val (sent, dropped) = PhotoWordsRules.sendTolerant(rows) { part ->
+            calls += part
+            if (bad in part) PhotoWordsRules.Sent.Rejected else PhotoWordsRules.Sent.Ok
+        }
+        assertEquals(PhotoWordsRules.Sent.Ok, sent)
+        assertEquals(1, dropped)
+        // 거절 안 된 줄은 모두 한 번 이상 받아졌다.
+        val accepted = calls.filter { bad !in it }.flatten().toSet()
+        assertEquals(rows.toSet() - bad, accepted)
+        // 거절이 없으면 한 번만 보낸다.
+        var n = 0
+        assertEquals(PhotoWordsRules.Sent.Ok to 0, PhotoWordsRules.sendTolerant(rows) { n++; PhotoWordsRules.Sent.Ok })
+        assertEquals(1, n)
+        // 나눠 보내는 중 서버·인터넷 실패·로그인 풀림은 그대로 멈춘다(다시 시도로 이어짐).
+        val failed = PhotoWordsRules.sendTolerant(rows) { if (it.size == rows.size) PhotoWordsRules.Sent.Rejected else PhotoWordsRules.Sent.Failed("network") }
+        assertEquals(PhotoWordsRules.Sent.Failed("network"), failed.first)
+        val out = PhotoWordsRules.sendTolerant(rows) { if (it.size == rows.size) PhotoWordsRules.Sent.Rejected else PhotoWordsRules.Sent.SignedOut }
+        assertEquals(PhotoWordsRules.Sent.SignedOut, out.first)
+        // 작업이 실제로 이 길로 보낸다.
+        val src = File("src/main/java/kr/or/kptu/work/PhotoWords.kt").readText()
+        assertTrue(src.contains("PhotoWordsRules.sendTolerant(rows) { session.sendPhotoWords(it) }"))
+    }
+
+    @Test
+    fun serverRejectionIsToldApartFromServerFailure() {
+        val server = FakeServer()
+        val session = signedIn(server)
+        server.postStatus = 400
+        assertEquals(PhotoWordsRules.Sent.Rejected, session.sendPhotoWords(sampleRows()))
+        server.postStatus = 503
+        assertEquals(PhotoWordsRules.Sent.Failed("http_503"), session.sendPhotoWords(sampleRows()))
+        // 혹시 거절이 끝까지 밖으로 나와도 성공으로 치지 않고 다시 시도한다.
+        assertEquals(PhotoWordsRules.End.SendFailed, PhotoWordsRules.endOf(PhotoWordsRules.Sent.Rejected, listOf(1L), PhotoWordsRules.Progress()))
+    }
+
+    @Test
+    fun modelOrUnexpectedErrorsRetryAndOnlyOneRunAtATime() {
+        // 모델 못 엶·뜻밖의 오류(메모리 부족 포함)는 6시간을 기다리지 않고 다시 시도한다.
+        for (e in listOf(PhotoWordsRules.End.ModelFailed, PhotoWordsRules.End.Crashed)) {
+            assertEquals(e.name, PhotoWordsRules.Verdict.Retry, PhotoWordsRules.decide(e).verdict)
+        }
+        // 이미 도는 작업이 있으면 조용히 비켜 준다(그쪽이 이어 하기를 건다).
+        assertEquals(PhotoWordsRules.Decision(PhotoWordsRules.Verdict.Success, false), PhotoWordsRules.decide(PhotoWordsRules.End.Busy))
+        val src = File("src/main/java/kr/or/kptu/work/PhotoWords.kt").readText()
+        for (t in listOf(
+            "RUNNING.compareAndSet(false, true)",
+            "RUNNING.set(false)",
+            "catch (e: Throwable)",
+            "PhotoWordsRules.End.Crashed",
+            "PhotoClip.open(ctx) ?: return PhotoWordsRules.End.ModelFailed",
+            "PhotoWords.saveLast(ctx, end)",
+        )) assertTrue(t, src.contains(t))
+        // 모델을 못 열면 '막힘'(6시간 대기)으로 끝내던 옛 코드가 없다.
+        assertFalse(src.contains("PhotoClip.open(ctx) ?: return PhotoWordsRules.End.Blocked"))
+    }
+
+    @Test
+    fun lastRunRecordRoundTripsAndRejectsJunk() {
+        for (e in PhotoWordsRules.End.entries) {
+            val l = PhotoWordsRules.Last(e, 1_765_000_000_000L)
+            assertEquals(l, PhotoWordsRules.decodeLast(PhotoWordsRules.encodeLast(l)))
+        }
+        for (bad in listOf(null, "", "send", "x,1", "send,0", "send,-3", "send,1,2", "send,abc")) assertEquals(bad, null, PhotoWordsRules.decodeLast(bad))
+        // 웹 줄(phone-photo-words-line.js)이 아는 이름과 같다.
+        val web = File("../../app/phone-photo-words-line.js").readText()
+        for (e in PhotoWordsRules.End.entries) assertTrue(e.code, web.contains("${e.code}:"))
     }
 }

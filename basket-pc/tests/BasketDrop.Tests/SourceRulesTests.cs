@@ -54,7 +54,7 @@ public class SourceRulesTests
         Assert.Contains("if (LaunchArgs.StartedByUser()) HelperForm.ShowOrFocus();", tray);
         Assert.Contains("RegisterWaitForSingleObject(_helperSignal", tray);
         var helper = File.ReadAllText(Path.Combine(Root(), "src", "BasketDrop", "HelperForm.cs"));
-        Assert.Contains("이 프로그램은 PC 파일을 WORK ON+로 올리는 도우미예요.", helper);
+        Assert.Contains("이 프로그램은 PC 파일을 WORK ON+로 올려 줘요.", helper);
         Assert.Contains("Text = \"WORK ON+ 열기\"", helper);
         Assert.Contains("new ProcessStartInfo(NojoPlusWeb.AppUrl) { UseShellExecute = true }", helper);
         var update = File.ReadAllText(Path.Combine(Root(), "src", "BasketDrop", "UpdateService.cs"));

@@ -452,6 +452,8 @@ class WidgetSession(
             for (chunk in rows.chunked(PhotoWordsRules.BATCH)) {
                 val r = send(WidgetRequest("POST", PhotoWordsRules.URL, h, PhotoWordsRules.body(ws, chunk)))
                 if (r.status == 401) return null
+                // 400 = 서버가 이 줄들을 받지 않음(낱말 검사 등). 다시 보내도 같으니 다시 시도 대신 거절로 알린다(요청 #3653).
+                if (r.status == 400) return PhotoWordsRules.Sent.Rejected
                 if (r.status !in 200..299) return PhotoWordsRules.Sent.Failed("http_" + r.status)
             }
             return PhotoWordsRules.Sent.Ok

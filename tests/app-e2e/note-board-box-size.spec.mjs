@@ -218,11 +218,40 @@ test('PC: 가지를 빈 곳에 끌어 두면 그 자리(자동 배치가 덮어�
   await expect(g1).not.toHaveAttribute('data-pinned', '');
   const back = await box(g1), rb2 = await box(node(page, '가운데 주제'));
   expect(back.x).toBeGreaterThan(rb2.x + rb2.width); expect(back.x - (rb2.x + rb2.width)).toBeLessThan(80);
-  // 다른 상자 가운데에 놓으면 지금처럼 그 아래 가지(손으로 둔 표시는 풀린다).
+  // 다른 상자 가운데에 놓으면 두 상자가 자리를 맞바꾼다(BOARD-자리바꾸기 B18 — 가지 관계·순서·손으로 둔 표시도 자리를 따름).
+  const g3 = rowBy(textRows, '가지 셋'), g2row = rowBy(textRows, '가지 둘'), was3 = { parent_id: g3.parent_id, ord: g3.ord, pinned: !!g3.pinned }, was2 = { parent_id: g2row.parent_id, ord: g2row.ord, pinned: !!g2row.pinned };
+  // 끄는 동안 자동 배치가 형제 자리를 다시 잡으므로, 끌기를 시작한 뒤 놓을 칸 가운데를 재고 '자리 바꾸기' 표시를 본 다음 놓는다.
+  const g3c = await center(node(page, '가지 셋'));
+  await page.mouse.move(g3c.x, g3c.y); await page.mouse.down(); await page.mouse.move(g3c.x + 12, g3c.y + 12, { steps: 3 });
   const g2c = await center(node(page, '가지 둘'));
-  await drag(page, await center(node(page, '가지 셋')), g2c, 10);
-  await expect.poll(() => rowBy(textRows, '가지 셋').parent_id).toBe('g2');
-  expect(textCalls.filter(c => c.method === 'PATCH').some(c => c.body.parent_id === 'g2' && c.body.pinned === false)).toBe(true);
+  await page.mouse.move(g2c.x, g2c.y, { steps: 8 });
+  await expect(node(page, '가지 둘')).toHaveClass(/nb-drop-swap/);
+  await page.mouse.up();
+  // 두 상자 저장은 줄마다 따로 가므로 둘 다 기다린다.
+  await expect.poll(() => { const { parent_id, ord, pinned } = rowBy(textRows, '가지 셋'); return { parent_id, ord, pinned: !!pinned }; }).toEqual(was2);
+  await expect.poll(() => { const { parent_id, ord, pinned } = rowBy(textRows, '가지 둘'); return { parent_id, ord, pinned: !!pinned }; }).toEqual(was3);
+  expect(errors).toEqual([]);
+});
+
+// STAB-흔들림 3654: 새 가지(Tab → 쓰기 → Enter)의 저장 답이 늦게 와도, 그사이 사람이 고른 다른 상자의 초점을 빼앗지 않는다.
+// 전에는 늦은 답이 새 상자로 초점을 옮겨, 다른 가지에서 누른 화살표·Alt+화살표가 엉뚱한 상자로 갔다. 만들기(POST) 답을 붙잡아 그 순간을 만든다.
+test('PC: 새 가지 저장 답이 늦게 와도 그사이 고른 상자의 초점은 그대로 (1280)', async ({ page }) => {
+  const { errors, textRows } = await fixture(page, 1280, { seed: [{ id: 'r', board_id: BID, body: '가운데 주제', x: 160, y: 380, font: 3 }, { id: 'g1', board_id: BID, body: '가지 하나', parent_id: 'r', ord: 0, side: 1 }] });
+  let release = null;
+  const gate = new Promise(r => { release = r; });
+  await page.route(u => u.pathname === '/rest/v1/app_note_board_texts', async r => { if (r.request().method() === 'POST') await gate; return r.fallback(); });
+  await node(page, '가운데 주제').locator('.nb-tx').click();
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('가지 둘'); await page.keyboard.press('Enter');
+  // 답을 기다리는 동안 다른 가지를 고르고 화살표로 옆 상자(부모)로 간다.
+  await node(page, '가지 하나').locator('.nb-tx').focus();
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect(node(page, '가운데 주제').locator('.nb-tx')).toBeFocused();
+  release();
+  await expect.poll(() => rowBy(textRows, '가지 둘')?.parent_id).toBe('r');
+  await expect(node(page, '가지 둘')).toHaveCount(1);
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await expect(node(page, '가운데 주제').locator('.nb-tx')).toBeFocused();
   expect(errors).toEqual([]);
 });
 
@@ -282,8 +311,8 @@ test('PC: 노트 카드 크기 손잡이·새로고침 뒤 유지, [보드에 �
   await page.locator('#noteDocMenu [data-nbb-autosize]').click();
   await expect.poll(() => noteRows[0].metadata.boards[BID].w).toBe(undefined);
   expect(noteRows[0].metadata.boards[BID]).toEqual({ x: 40, y: 600, r: 1, z: expect.any(Number), label: '산별 전환 요약' });
-  // 누르면 원래 노트가 열린다(노트 제목 그대로).
-  await card.locator('.nb-open').click();
+  // 더블클릭하면 원래 노트가 열린다(노트 제목 그대로). 한 번 누름은 고르기만(S87-09).
+  await card.locator('.nb-open').dblclick();
   await expect(page.locator('[data-note-detail]')).toBeVisible();
   await expect(page.locator('[data-note-detail]')).toContainText('가 노트');
   await expect(page.locator('[data-note-detail]')).not.toContainText('산별 전환 요약');
