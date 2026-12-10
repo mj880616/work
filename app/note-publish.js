@@ -5,7 +5,7 @@
 // NOTE-게시 ③ 사진: 게시할 때·게시 중 노트를 저장할 때 이 화면(주인 로그인)이 노트 사진을 내 Drive에서 받아(basket-files, 주인만) 줄이고 다시 그려
 // (위치 정보 없음, share-photos.js) 짝 공유 페이지 사진으로 올린다. 짝 페이지 블록에는 '지문 → 사진 id'만 적고, 쓰지 않게 된 사진은 share-page-media
 // 정리(prune: 저장된 블록 기준)로 지운다. 게시 멈춤은 블록을 비우고 정리해 사진 파일까지 지운다(받아 둔 사진 주소도 열리지 않음).
-import {pubStates, pageTitleFor, liveLink, photoKey, mirrorBlocks, readMirror, notePhotoSrcs, PUB_ON, PUB_OFF, PUB_NONE} from './note-publish-model.mjs';
+import {pubStates, pageTitleFor, liveLink, photoKey, mirrorBlocks, readMirror, notePhotoPlan, PUB_ON, PUB_OFF, PUB_NONE} from './note-publish-model.mjs';
 import {shareUrl} from './share-pages-model.mjs';
 import {copyText} from './copy-text.js';
 import {createSharePhotos, shareIdOf} from './share-photos.js';
@@ -80,9 +80,10 @@ export function createNotePublish({rt = window.KPTURuntime} = {}) {
   // 사진 맞추기: 노트 글의 사진(이 노트 첨부만) ↔ 짝 페이지 사진. 이미 올린 사진은 다시 올리지 않는다(같은 지문). 노트마다 한 줄로 차례대로.
   // 한 장을 못 올려도 나머지는 계속하고 {failed}로 알려 준다(그 사진은 받는 화면에서 자리만). 게시 중이 아니면 아무것도 안 한다.
   const lines = new Map();
-  function syncPhotos(note) {
+  // BLP2: onProgress(done, total) = 새로 올리는 사진 진행(사진이 많을 때 화면이 알림 줄에 보여 준다).
+  function syncPhotos(note, {onProgress = null} = {}) {
     const prev = lines.get(note?.id) || Promise.resolve();
-    const job = prev.catch(() => {}).then(() => runSync(note));
+    const job = prev.catch(() => {}).then(() => runSync(note, onProgress));
     lines.set(note?.id, job);
     job.finally(() => { if (lines.get(note?.id) === job) lines.delete(note?.id); }).catch(() => {});
     return job;
@@ -92,34 +93,39 @@ export function createNotePublish({rt = window.KPTURuntime} = {}) {
     if (!Array.isArray(rows) || rows.length !== 1) throw new Error('게시한 페이지를 찾지 못했어요.');
     return readMirror(rows[0].blocks);
   }
-  async function runSync(note) {
+  async function runSync(note, onProgress = null) {
     const cur = note && states.get(note.id);
     if (!cur || cur.state !== PUB_ON) return {failed:0, sent:0};
     const pageId = cur.pageId, have = await mirrorOf(pageId), photos = createSharePhotos({rt, getPageId:() => pageId});
     const entries = [];
-    let failed = 0, sent = 0;
-    for (const src of notePhotoSrcs(note)) {
-      const key = await photoKey(pageId, src);
-      let id = have.get(key) || null;
+    const {srcs, over} = notePhotoPlan(note);
+    let failed = over, sent = 0;
+    const plan = [];
+    for (const src of srcs) { const key = await photoKey(pageId, src); plan.push({src, key, id:have.get(key) || null}); }
+    const total = plan.filter(p => !p.id).length;
+    let done = 0;
+    for (const p of plan) {
+      let id = p.id;
       if (!id) {
         try {
-          const blob = await (await fetch(await diaryPhotoUrl(note.id, src.slice(6), 'large', {rt}))).blob();
+          const blob = await (await fetch(await diaryPhotoUrl(note.id, p.src.slice(6), 'large', {rt}))).blob();
           id = shareIdOf((await photos.add(new File([blob], 'photo', {type:blob.type || 'image/jpeg'}))).src);
           if (id) sent++;
         } catch { id = null; }
+        onProgress?.(++done, total);
       }
-      if (id) entries.push({key, id}); else failed++;
+      if (id) entries.push({key:p.key, id}); else failed++;
     }
     const blocks = mirrorBlocks(entries);
     const now = readMirror(blocks);
     // 바뀐 것이 없으면(같은 사진·같은 차례) 블록을 다시 쓰지 않는다. 정리는 늘 한 번(남은 옛 사진 지우기).
-    if (states.get(note.id)?.state !== PUB_ON) return {failed, sent}; // 그사이 게시를 멈췄으면 쓰지 않는다(멈춤이 비우고 정리한다)
+    if (states.get(note.id)?.state !== PUB_ON) return {failed, over, sent}; // 그사이 게시를 멈췄으면 쓰지 않는다(멈춤이 비우고 정리한다)
     if (sent || now.size !== have.size || [...now].some(([k, v]) => have.get(k) !== v)) {
       const rows = await api(`/rest/v1/app_share_pages?id=eq.${q(pageId)}&workspace_id=eq.${q(ws())}&select=id`, {method:'PATCH', prefer:'return=representation', body:{blocks}});
       if (!Array.isArray(rows) || rows.length !== 1) throw new Error('게시한 사진을 저장하지 못했어요.');
     }
     await photos.prune(() => []);
-    return {failed, sent};
+    return {failed, over, sent};
   }
   async function copy(note) {
     const cur = states.get(note.id);

@@ -124,7 +124,9 @@ for (const width of [412, 884, 1280]) {
     // 메뉴 'News' 하나(뉴스 클리핑 칸 없음), 탭 [전체][사회운동][언론][밑줄](S68-24 [보관] 탭 없앰), 처음은 [전체] → [사회운동]으로.
     await expect(page.locator('#osTitle')).toHaveText('읽을 거리');
     await expect(page.locator('.nav-btn[data-view="news"], #mobileMenu [data-view="news"]')).toHaveCount(0);
-    await expect(root(page).getByRole('tab')).toHaveText(['글', '밑줄', '메모']);
+    // RTB2(2026-12-10): 화면 안 [글|밑줄|메모] 탭 줄은 없고 [읽기] 아래 막대(read-bottom-bar.spec.mjs).
+    await expect(root(page).getByRole('tab')).toHaveCount(0);
+    await expect(page.locator('[data-read-bar]:visible .ds-seg-btn')).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']);
     await expect(root(page)).toHaveAttribute('data-tab', 'all');
     if (width > 760) await expect(detail(page).locator('.nd-title')).toHaveText('[성명] 가상 철도 민영화 반대'); // [전체]에서 맨 위 글을 한 번 연 뒤 탭을 옮긴다
     await pickNowGroup(page, 'movement');
@@ -256,7 +258,7 @@ for (const width of [412, 884, 1280]) {
     await page.keyboard.press('Escape');
 
     // 읽을 거리로 보낸 글(S68-24·S68-27·S68-28·S68-29): News 탭 줄에는 '보관' 길이 없고, 메뉴 '읽을 거리' [전체]에 방금 보낸 사회운동 글(P1) + 옮겨 온 글(P2) — 평범한 줄([News] 칩·꼬리표 없음).
-    await expect(root(page).locator('[data-os-tabs] button')).toHaveText(['글', '밑줄', '메모']);
+    await expect(root(page).locator('[data-os-tabs]')).toHaveCount(0);
     await page.evaluate(() => window.KPTURouter.go('reading'));
     const rd = page.locator('#readingView');
     await expect(rd).toBeVisible();
