@@ -36,13 +36,14 @@ export function relation(a, b, {tagsOf = () => [], folderOf = () => null, kwA = 
   const why = shared.length ? '#' + shared[0] : both.length ? both.slice(0, 2).join(' · ') : '';
   return {score, why: same && !shared.length && both.length < 2 ? (why ? why + ' · 같은 폴더' : '같은 폴더') : why};
 }
-// 관련 노트: 자기 자신·숨긴(잠긴) 노트·가족 노트를 빼고 점수 높은 순 limit개 → [{id, title, why, score}].
-export function relatedNotes(note, notes, {tagsOf, folderOf, hidden = () => false, limit = REL_MAX, titleOf = n => n?.title || ''} = {}) {
+// 관련 노트: 자기 자신·숨긴(잠긴) 노트·가족 노트·이 노트 관련 칸에서 ✕로 뺀 노트(skip)를 빼고 점수 높은 순 limit개 → [{id, title, why, score}].
+// skip을 고르기 전에 빼므로 뺀 자리에는 다음 후보가 올라온다(NOTE-관련숨기기).
+export function relatedNotes(note, notes, {tagsOf, folderOf, hidden = () => false, skip = () => false, limit = REL_MAX, titleOf = n => n?.title || ''} = {}) {
   if (!note?.id || !Array.isArray(notes) || hidden(note)) return [];
   const kwA = keywords(note);
   const family = n => n?.metadata?.family_list === true || n?.metadata?.family_past === true;
   return notes
-    .filter(n => n && n.id !== note.id && !hidden(n) && !family(n))
+    .filter(n => n && n.id !== note.id && !hidden(n) && !family(n) && !skip(n.id))
     .map(n => ({n, r: relation(note, n, {tagsOf, folderOf, kwA})}))
     .filter(x => x.r.score >= MIN_SCORE)
     .sort((x, y) => y.r.score - x.r.score || String(y.n.updated_at || '').localeCompare(String(x.n.updated_at || '')))
@@ -54,8 +55,23 @@ export function docQuery(note) {
   for (const [w] of keywords(note)) if (w.length >= 2 && w.length <= 30) return w;
   return '';
 }
-// 검색 답(cleanServer 모양) → 자료 줄 [{id, title, why}] DOC_MAX개.
-export function docRows(groups, word, max = DOC_MAX) {
+// 검색 답(cleanServer 모양) → 자료 줄 [{id, title, why}] DOC_MAX개. skip(id) = 이 노트에서 ✕로 뺀 자료(빼고 다음 자료가 올라옴).
+export function docRows(groups, word, max = DOC_MAX, skip = () => false) {
   const g = groups instanceof Map ? groups.get('document') : (Array.isArray(groups) ? groups : []).find(x => x?.kind === 'document');
-  return (g?.items || []).filter(it => it?.id && it.source === 'document').slice(0, max).map(it => ({id: it.id, title: String(it.title || '자료'), why: word}));
+  return (g?.items || []).filter(it => it?.id && it.source === 'document' && !skip(it.id)).slice(0, max).map(it => ({id: it.id, title: String(it.title || '자료'), why: word}));
+}
+// NOTE-관련숨기기(요청 #3639 ③ 가안, 사용자 결정 2026-12-11): ✕로 뺀 줄의 열쇠 하나 — 이 노트 · 종류(note|document) · 대상. 서버 표 app_note_related_hidden 한 줄과 같다.
+export const HIDE_KINDS = Object.freeze(['note', 'document']), DOC_ASK_MAX = 8;
+export function hideKey(noteId, kind, id) { return `${String(noteId ?? '').toLowerCase()}|${kind}|${String(id ?? '').toLowerCase()}`; }
+// 서버 줄 [{note_id, target_kind, target_id}] → 열쇠 모음. 모양이 틀린 줄은 버린다.
+export function hiddenSet(rows) {
+  const out = new Set();
+  for (const r of Array.isArray(rows) ? rows : []) if (r?.note_id && r?.target_id && HIDE_KINDS.includes(r.target_kind)) out.add(hideKey(r.note_id, r.target_kind, r.target_id));
+  return out;
+}
+// 이 노트에서 뺀 자료 수만큼 검색을 더 받아 빈자리를 다음 자료로 채운다(DOC_ASK_MAX까지). 뺀 것이 없으면 지금처럼 DOC_MAX.
+export function docAsk(noteId, set) {
+  const head = `${String(noteId ?? '').toLowerCase()}|document|`;
+  let n = 0; for (const k of set || []) if (k.startsWith(head)) n++;
+  return Math.min(DOC_ASK_MAX, DOC_MAX + n);
 }
