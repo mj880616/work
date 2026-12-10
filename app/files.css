@@ -150,7 +150,9 @@
   .fx-top::before { content:""; order:3; flex:0 0 100%; height:0; }
   /* FILES-머리한줄: 첫 줄 = [파일][업무 자료][브리핑 룸] 탭(menu-sub-tabs.js가 이 줄 맨 앞에 넣음) …… 출처 그림 단추 · 보기 단추 하나(오른쪽 끝). */
   .fx-srcs { order:2; margin-left:auto; }
-  #appView #filesView .fx-srcs [data-src-chip] { min-width:28px; width:28px; height:28px; min-height:28px; padding:0; }
+  /* V93-FT1: 폰·폴드(~760px)에서는 출처 그림·보기 단추가 앱 머리 줄 제목 오른쪽(.screen-seg-slot, menu-sub-tabs.js)으로 옮겨 가도 같은 모양 — 이 줄(.fx-top)엔 위치 길·정렬 등만 남는다(첫 줄 나눔 없음). */
+  #appView #filesView .fx-top[data-sub-tabs-lifted]::before { content:none; }
+  #appView :is(#filesView,.screen-seg-slot) .fx-srcs [data-src-chip] { min-width:28px; width:28px; height:28px; min-height:28px; padding:0; }
   .fx-crumb { order:3; flex:1 1 120px; }
   /* FILES-폰폴더위로 ②: 정렬·[새 폴더]·[올리기]는 둘째 줄 오른쪽에 작게. */
   .fx-sort { order:4; height:26px; margin-left:auto; }
@@ -224,27 +226,14 @@
    지금 보기의 그림 하나만 보인다(data-fx-view = one|two, files.js paintViewButton). 누르면 다른 보기. 폰·폴드·PC 같은 단추.
    두 칸 그림은 폰(위·아래 두 칸) 가로 선, 600px~(왼쪽·오른쪽 두 칸)는 돌려서 세로 선. */
 /* FILES-폴드한줄(S73-120): 두 칸 칸 머리의 칸 폴더 나무 단추(fx-pdrop)도 같은 아이콘 단추 — 흰 바탕·테두리 네모가 아니다. 열림은 옅은 강조 바탕. */
-#appView #filesView :is(.fx-view-tog, .fx-pdrop) { position:relative; flex:none; display:inline-grid; place-items:center; box-sizing:border-box; width:var(--ds-compact-height); min-width:var(--ds-compact-height); height:var(--ds-compact-height); min-height:0; margin:0; padding:0; border:0; border-radius:var(--ds-pick-radius); background:transparent; box-shadow:none; color:var(--kptu-muted); }
-#appView #filesView :is(.fx-view-tog, .fx-pdrop):hover { background:var(--kptu-surface-subtle); color:var(--kptu-ink); }
-#appView #filesView :is(.fx-view-tog, .fx-pdrop)::after { content:""; position:absolute; left:0; right:0; top:calc(50% - var(--kptu-touch-target,44px) / 2); height:var(--kptu-touch-target,44px); }
+#appView :is(#filesView,.screen-seg-slot) :is(.fx-view-tog, .fx-pdrop) { position:relative; flex:none; display:inline-grid; place-items:center; box-sizing:border-box; width:var(--ds-compact-height); min-width:var(--ds-compact-height); height:var(--ds-compact-height); min-height:0; margin:0; padding:0; border:0; border-radius:var(--ds-pick-radius); background:transparent; box-shadow:none; color:var(--kptu-muted); }
+#appView :is(#filesView,.screen-seg-slot) :is(.fx-view-tog, .fx-pdrop):hover { background:var(--kptu-surface-subtle); color:var(--kptu-ink); }
+#appView :is(#filesView,.screen-seg-slot) :is(.fx-view-tog, .fx-pdrop)::after { content:""; position:absolute; left:0; right:0; top:calc(50% - var(--kptu-touch-target,44px) / 2); height:var(--kptu-touch-target,44px); }
 .fx-view-tog svg { grid-area:1 / 1; flex:none; }
 .fx-view-tog[data-fx-view="one"] .fx-two-ic, .fx-view-tog[data-fx-view="two"] .fx-one-ic { display:none; }
 @media (min-width:600px) { .fx-two-ic { transform:rotate(90deg); } }
-/* 폰 틀 폴드(600~760px, 탭 줄은 폰 틀에서만 이 줄에 있다) — FILES-폴드한줄(S73-120): PC 한 줄 머리와 같은 부품·같은 차례로 한 줄 =
-   탭 · (두 칸이면 ◫) · 위치 길 · 정렬 · [새 폴더] · [올리기] · 출처 그림 단추 · 보기 단추. 위치 길은 제 글자 폭 그대로(눌러 자르지 않음, 길어도 8칸 폭까지만 재어 봄) —
-   위치 길까지 다 들어갈 때만 한 줄이다(폴더를 옮겨 위치 길·단추가 바뀌면 files.js paintTop이 다시 재게 한다).
-   한 줄에 안 들어가면(menu-sub-tabs.js가 긴 이름 → 짧은 이름 순으로 재어 보고 넷째 단계로 자리에 data-sub-tabs-wrap) 폰(~599px)과 같은 두 줄 —
-   첫 줄 = 탭 · (◫) · 출처 그림 단추 · 보기 단추, 둘째 줄 = 위치 길 · 정렬 · [새 폴더] · [올리기]. 위치 길을 눌러 '원드라이브'를 자르지 않는다(LAYOUT-폭별검사 WL 파일 600). */
-@media (min-width:600px) {
-  #appView #filesView .fx-top:has(> .menu-sub-tabs) > .fx-crumb { flex:0 1 auto; max-width:calc(var(--ds-compact-height) * 8); }
-  #appView #filesView .fx-top:has(> .menu-sub-tabs) > .fx-srcs { margin-left:auto; }
-  #appView #filesView .fx-top[data-sub-tabs-wrap]:has(> .menu-sub-tabs) { row-gap:6px; }
-  #appView #filesView .fx-top[data-sub-tabs-wrap]:has(> .menu-sub-tabs)::before { content:""; order:3; flex:0 0 100%; height:0; }
-  #appView #filesView .fx-top[data-sub-tabs-wrap]:has(> .menu-sub-tabs) > :is(.fx-tree-tog, .fx-srcs, .fx-view-tog) { order:2; }
-  #appView #filesView .fx-top[data-sub-tabs-wrap]:has(> .menu-sub-tabs) > .fx-crumb { order:3; flex:1 1 120px; max-width:none; }
-  #appView #filesView .fx-top[data-sub-tabs-wrap]:has(> .menu-sub-tabs) > .fx-sort { order:4; margin-left:auto; }
-  #appView #filesView .fx-top[data-sub-tabs-wrap]:has(> .menu-sub-tabs) > :is(.fx-mkdir, .fx-upload) { order:5; }
-}
+/* 폰 틀 폴드(600~760px): FILES-폴드한줄(S73-120)의 '탭 · 위치 길 · … · 출처 · 보기 한 줄/두 줄' 규칙은 V93-FT1(2026-12-09)로 없앴다 — 탭은 하단바 위,
+   출처 그림·보기 단추는 앱 머리 줄 제목 오른쪽이라(menu-sub-tabs.js) 이 줄에는 위치 길·정렬·[새 폴더]·[올리기]만 남아 위 기본 줄 규칙(줄바꿈)을 따른다. */
 .fx-listcol { position:relative; }
 .fx[data-fx-two] .fx-main { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:stretch; }
 /* LIB-두칸아래여백 같은 종류(S60-13): [파일] 두 칸도 두 칸 높이를 긴 쪽에 맞추고 목록 아래 줄 두 개쯤(60px) 비운다(칸 상자는 그대로 블록 — 칸 안 스크롤 길 files-pane-scroll 유지). 빈 자리는 칸 상자라 반대 칸에서 끌어 놓으면 그 칸의 지금 폴더. */

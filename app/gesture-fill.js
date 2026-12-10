@@ -99,7 +99,10 @@ function watch() {
   watching = true;
   window.addEventListener('resize', paintAll, {passive: true});
   window.visualViewport?.addEventListener?.('resize', paintAll, {passive: true});
-  window.addEventListener('kptu:view-changed', paintAll);
+  // 화면 바꿈은 그 일 안에서 바로 잰다(FT2, 사실: 숨었다 다시 보인 칸은 숨은 동안 높이를 비워 두므로, 다음 그림 틀까지 기다리면 그 틀 첫머리에
+  // 들어온 손가락 — 손가락 입력은 rAF보다 먼저 처리된다 — 이 아직 짧은 칸 밖에 떨어져 좌우 밀기를 놓쳤다). 같은 화면 바꿈의 다른 받는 곳이
+  // 뒤에서 줄을 바꿀 수 있으므로 다음 틀에서 한 번 더 잰다(같은 값이면 건드리지 않는다 — 깜박임 없음).
+  window.addEventListener('kptu:view-changed', () => { settleGestureAreas(); paintAll(); });
   TOUCH?.addEventListener?.('change', paintAll);
   // 내용이 바뀌어 높이가 달라지면 다시 잰다(칸 높이를 바꾼 뒤 같은 값이면 더 바꾸지 않는다).
   if (typeof ResizeObserver === 'function') new ResizeObserver(paintAll).observe(document.body);
