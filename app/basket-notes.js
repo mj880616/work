@@ -27,7 +27,7 @@ import { formatSeoulTime, seoulDateKey } from './meeting-time.js';
 // [+ 새 노트](data-note-new, 폰은 아래 전환 줄 끝 네모 작은 +)가 처음부터 큰 쓰기 창(note-window.js, ED③ 노트)을 연다.
 // basket.js owns the [메모 | 노트] switch and decides when this host is shown.
 import './enter-save.js'; // UI-엔터저장: shared Enter-to-save rule for the data-enter-save roots below
-import { noteParentReady, createNoteDoc, readNoteDocs, readNoteDoc, detachNoteFile, saveNoteDoc, saveNoteTags, moveToBasket, noteState, validateNoteTitle, validateNoteBody, sortNotes, notePinnedAt, setNotePinned, setNoteFolderRef, setNoteOrder, noteBlockEdit, setNoteBlockEdit } from './basket-data.js';
+import { noteParentReady, createNoteDoc, readNoteDocs, readNoteDoc, detachNoteFile, saveNoteDoc, saveNoteTags, moveToBasket, noteState, validateNoteTitle, validateNoteBody, sortNotes, notePinnedAt, setNotePinned, setNoteFolderRef, setNoteOrder, noteBlockEdit, setNoteBlockEdit, recordLinesOf } from './basket-data.js';
 // NOTE-탐색기(2026-10-28 09:24·10:34·11:01): 폴더 안 폴더(app_note_folders, 100단), 한 줄 노트, 끌어 옮기기·선택 모드·되돌리기.
 import { readNoteFolders, createNoteFolder, updateNoteFolder, deleteNoteFolder, setNoteFolderColor } from './note-folders-data.js';
 // FOLDER-순서·색 ②(S49-38): 폴더 색·끌기 순서 공용 부품(folder-look-model.mjs 계산, folder-look.js 그림, reorder-drag.js 끌기).
@@ -1971,7 +1971,13 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (!textDirty() && !handOff) return await saveFiles();
     const prep = prepareSave({value:field.getValue(handOff ? {waiting:true} : undefined), limit:100000});
     if (!prep.ok) { say(prep.message); return {ok:false, message:prep.message}; }
-    const changes = {title:f.title.value, raw_text:prep.text, doc:prep.value, version:fieldBase, tags:editTags()};
+    // NTR3 기록 노트(읽은 본문에 날짜 줄이 있음): 서버 함수로 저장 — 같은 거래에서 조직 기록도 고친다. 칩을 지운 기록은 휴지통으로 가므로 먼저 묻는다.
+    const recordBase = recordLinesOf(selected.doc), record = recordBase.length > 0;
+    if (record) {
+      const kept = new Set(recordLinesOf(prep.value)), gone = recordBase.filter(rid => !kept.has(rid)).length;
+      if (gone && !(await askConfirm(detail.querySelector('[data-note-save]'), {text:`날짜 칩을 지운 기록 ${gone}개는 휴지통으로 가고 주간보고·업무일지에서 빠져요. 저장할까요?`, ok:'저장', danger:true}))) return {ok:false, message:''};
+    }
+    const changes = {title:f.title.value, raw_text:prep.text, doc:prep.value, version:fieldBase, tags:editTags(), record};
     try { validateNoteTitle(changes.title); validateNoteBody(changes.raw_text); } catch (error) { say(error.message); return {ok:false, message:error.message}; }
     const id = selected.id, run = ++epoch, owner = scope(); lock(true); say('저장 중…');
     try {
@@ -2000,8 +2006,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       return {ok:true};
     } catch (error) {
       if (run !== epoch || owner !== scope()) return {ok:false, message:'화면이 바뀌어 저장 결과를 확인하지 못했어요.'};
-      const changed = error?.code === 'note_changed', message = changed ? error.message : '저장하지 못했어요. 다시 눌러 주세요.';
-      say(changed ? message : '저장하지 못했어요. 다시 시도해 주세요.');
+      const changed = error?.code === 'note_changed', refused = error?.code === 'record_refused', message = changed || refused ? error.message : '저장하지 못했어요. 다시 눌러 주세요.';
+      say(changed || refused ? message : '저장하지 못했어요. 다시 시도해 주세요.');
       if (changed) detail.querySelector('[data-note-reload]').hidden = false;
       return {ok:false, message};
     } finally { if (run === epoch) lock(false); else busy = false; }

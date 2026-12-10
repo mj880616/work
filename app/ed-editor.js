@@ -139,12 +139,14 @@ function buildSchema(pm) {
         parseDOM: [{tag: 'div.ed-toggle', contentElement: '.ed-toggle-body', getAttrs: el => ({open: !el.classList.contains('is-closed')})},
           {tag: 'details', getAttrs: el => ({open: el.hasAttribute('open')})}],
         toDOM: n => ['div', {class: n.attrs.open ? 'ed-toggle' : 'ed-toggle is-closed'}, ['div', {class: 'ed-toggle-body'}, 0]]},
-      // NTR2 기록 노트: 서버가 조직 기록·사업 보고와 맞추는 블록(날짜 줄·상세·결과). 통째 한 덩이(atom)로 읽기 전용으로 보이고
-      // (recordView), 고치거나 지우는 변경은 recordGuard가 받지 않는다. 붙여넣기로는 만들지 않는다(parseDOM 없음 — 글만 들어감).
-      record_line: {group: 'block', content: 'inline*', atom: true, selectable: true, draggable: false,
+      // NTR2 기록 노트: 서버가 조직 기록·사업 보고와 맞추는 블록(날짜 줄·상세·결과). 붙여넣기로는 만들지 않는다(parseDOM 없음 — 글만 들어감).
+      // NTR3: 날짜 줄(날짜 칩 + 한 줄)과 상세는 고친다 — 저장은 서버 함수(app_record_note_save)가 같은 거래에서 조직 기록도 고친다.
+      // 날짜 칩은 달력 칸(recordLineView), 칩을 지우면(✕ 또는 줄 맨 앞 Backspace) 보통 글이 되어 그 기록은 보고에서 빠진다.
+      // 사업 보고 노트의 결과(record_body)는 지금처럼 통째 한 덩이(atom)로 읽기 전용(recordView, recordGuard).
+      record_line: {group: 'block', content: 'inline*', defining: true, draggable: false,
         attrs: {rid: {default: null}, date: {default: null}, at: {default: null}},
-        toDOM: n => ['div', {class: 'ed-rec-line', 'data-rid': n.attrs.rid}, 0]},
-      record_detail: {group: 'block', content: 'block*', atom: true, selectable: true, draggable: false, attrs: {rid: {default: null}},
+        toDOM: n => ['div', {class: 'ed-rec-line', 'data-rid': n.attrs.rid}, ['span', {class: 'ed-rec-text'}, 0]]},
+      record_detail: {group: 'block', content: 'block*', isolating: true, draggable: false, attrs: {rid: {default: null}},
         toDOM: () => ['div', {class: 'ed-rec-block ed-record-detail'}, 0]},
       record_body: {group: 'block', content: 'block*', atom: true, selectable: true, draggable: false, attrs: {rid: {default: null}},
         toDOM: () => ['div', {class: 'ed-rec-block ed-record-body'}, 0]},
@@ -414,8 +416,9 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   const schema = buildSchema(pm);
   const N = schema.nodes, M = schema.marks;
   const start = cleanDoc(value) || emptyDoc();
-  // NTR2: 기록 블록은 읽은 그대로 저장한다(getValue). 서버 지킴이가 글자 그대로 비교한다.
-  let keptRecords = recordNodesOf(value);
+  // NTR2: 결과 블록(record_body)은 읽은 그대로 저장한다(getValue). 서버가 글자 그대로 비교한다. 날짜 줄·상세는 고친 그대로(NTR3).
+  const bodiesOnly = kept => Object.fromEntries(Object.entries(kept).filter(([k]) => k.startsWith('record_body:')));
+  let keptRecords = bodiesOnly(recordNodesOf(value));
   let doc;
   try { doc = pm.Node.fromJSON(schema, start.doc); doc.check(); } catch { doc = pm.Node.fromJSON(schema, emptyDoc().doc); }
 
@@ -1029,14 +1032,23 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // S69-98 NOTE-에버노트 ⑧: the '[[' note list (ed-note-link.js) takes its keys first while it is open.
   let noteLinkPart = null;
   const noteLinkKeys = new pm.Plugin({props: {handleKeyDown: (v, e) => !!noteLinkPart && noteLinkPart.handleKey(v, e)}});
-  // NTR2: 기록 블록(맨 위 단)의 차례·내용이 바뀌는 변경은 받지 않는다(지우기·고치기·옮기기·복제). 다른 글은 그대로 고친다.
-  const recordsOf = d => { const out = []; d.forEach(n => { if (RECORD_NODES.includes(n.type.name)) out.push(n); }); return out; };
+  // NTR2: 결과 블록(record_body, 맨 위 단)의 차례·내용이 바뀌는 변경은 받지 않는다(지우기·고치기·옮기기·복제). 다른 글은 그대로 고친다.
+  // NTR3: 날짜 줄·상세는 고치되 맨 위 단에만 둔다(목록·접기 안으로 들어가는 변경은 받지 않음 — 서버도 거절).
+  const bodiesOf = d => { const out = []; d.forEach(n => { if (n.type.name === 'record_body') out.push(n); }); return out; };
+  const nestedRecord = d => { let found = false; d.forEach(top => { if (!found && top.type.name !== 'record_body') top.descendants(n => { if (RECORD_NODES.includes(n.type.name)) found = true; return !found; }); }); return found; };
   const recordGuard = new pm.Plugin({filterTransaction: (tr, st) => {
     if (!tr.docChanged) return true;
-    const a = recordsOf(st.doc), b = recordsOf(tr.doc);
-    return a.length === b.length && a.every((n, i) => n.eq(b[i]));
+    const a = bodiesOf(st.doc), b = bodiesOf(tr.doc);
+    return a.length === b.length && a.every((n, i) => n.eq(b[i])) && !nestedRecord(tr.doc);
   }});
-  const plugins = [recordGuard, noteLinkKeys, blockKeys, resizePlugin, pm.columnResizing({handleWidth: 6, cellMinWidth: 32, defaultCellMinWidth: 48, View: TableView}),
+  // NTR3: 날짜 줄 맨 앞에서 Backspace = 날짜 칩 지우기(그 줄은 보통 글이 된다). 상세 안 맨 앞 Backspace는 상세 밖으로 나가지 않는다(isolating).
+  const recordKeys = new pm.Plugin({props: {handleKeyDown: (v, e) => {
+    if (e.key !== 'Backspace' || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return false;
+    const {$from, empty} = v.state.selection;
+    if (!empty || $from.parent.type !== N.record_line || $from.parentOffset !== 0 || $from.depth !== 1) return false;
+    unchipAt(v, $from.before(1)); return true;
+  }}});
+  const plugins = [recordGuard, recordKeys, noteLinkKeys, blockKeys, resizePlugin, pm.columnResizing({handleWidth: 6, cellMinWidth: 32, defaultCellMinWidth: 48, View: TableView}),
     pm.history(), ...(shortcuts ? [pm.inputRules({rules: shortcutRules}), pm.keymap(shortcutKeys)] : []),
     pm.keymap(keys), pm.keymap(pm.baseKeymap), pm.gapCursor(), pm.tableEditing(), pastePlugin, endLinePlugin, rowsPlugin, gtaskDedupe(pm, N)];
   // 문서가 그림으로 시작하면 ProseMirror의 첫 선택이 그 그림(블록 선택)이 된다. 아직 아무도 누르지 않았는데 선택돼 있으면
@@ -1069,7 +1081,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   const view = new pm.EditorView(box, {
     state,
     nodeViews: {image: (node, v, getPos) => photoView(node, getPos), photo_row: (node, v, getPos) => photoRowView(node, getPos), file: node => fileView(node), toggle: (node, v, getPos) => toggleView(node, v, getPos),
-      record_line: node => recordView(node), record_detail: node => recordView(node), record_body: node => recordView(node)},
+      record_line: (node, v, getPos) => recordLineView(node, v, getPos), record_body: node => recordView(node)},
     attributes: {class: 'ed-doc ed-input', role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, spellcheck: 'false',
       ...(placeholder ? {'data-placeholder': placeholder} : {})},
     transformPastedHTML: html => cleanPastedHtml(html, outsidePaste?.text || ''),
@@ -1712,6 +1724,36 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     drawn.classList.add('ed-rec-locked');
     drawn.title = '기록 화면에서 고칩니다';
     return {dom: drawn, ignoreMutation: () => true, update: n => n.type === node.type && n.eq(node)};
+  }
+  // NTR3 날짜 줄: [날짜 칩(달력 칸) ✕] + 고치는 한 줄. 칩은 편집기 글 밖(contenteditable=false)이라 글 고치기와 섞이지 않는다.
+  // 날짜를 바꾸면 그 줄의 날짜 칸(attrs.date)만 바뀌고, ✕는 칩을 지워 보통 글로 바꾼다(저장 때 그 기록은 휴지통 — 보고에서 빠짐).
+  function unchipAt(v, pos) {
+    const n = v.state.doc.nodeAt(pos);
+    if (!n || n.type !== N.record_line) return;
+    v.dispatch(v.state.tr.setNodeMarkup(pos, N.paragraph, {style: DEFAULT_BODY}).scrollIntoView());
+  }
+  function recordLineView(node, v, getPos) {
+    const dom = document.createElement('div'), chip = document.createElement('span'), input = document.createElement('input'),
+      drop = document.createElement('button'), text = document.createElement('span');
+    dom.className = 'ed-rec-line';
+    chip.className = 'ed-rec-chip'; chip.contentEditable = 'false';
+    input.type = 'date'; input.className = 'ed-rec-date-input'; input.setAttribute('aria-label', '기록 날짜'); input.required = true;
+    drop.type = 'button'; drop.className = 'ed-rec-unchip'; drop.setAttribute('aria-label', '날짜 칩 지우기(보통 글로)'); drop.title = '날짜 칩 지우기 — 이 줄은 보고에서 빠져요'; drop.textContent = '✕';
+    text.className = 'ed-rec-text';
+    chip.append(input, drop); dom.append(chip, text);
+    const paint = n => { dom.dataset.rid = n.attrs.rid || ''; if (input.value !== (n.attrs.date || '')) input.value = n.attrs.date || ''; };
+    paint(node);
+    input.addEventListener('change', () => {
+      const pos = getPos(), cur = typeof pos === 'number' ? v.state.doc.nodeAt(pos) : null;
+      if (!cur || cur.type !== N.record_line) return;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(input.value)) { input.value = cur.attrs.date || ''; return; }
+      if (input.value !== cur.attrs.date) v.dispatch(v.state.tr.setNodeMarkup(pos, null, {...cur.attrs, date: input.value}));
+    });
+    drop.addEventListener('click', e => { e.preventDefault(); const pos = getPos(); if (typeof pos === 'number') { unchipAt(v, pos); v.focus(); } });
+    return {dom, contentDOM: text,
+      update: n => { if (n.type !== node.type) return false; node = n; paint(n); return true; },
+      stopEvent: e => chip.contains(e.target),
+      ignoreMutation: m => chip.contains(m.target)};
   }
   function toggleView(node, v, getPos) {
     const dom = document.createElement('div'), btnEl = document.createElement('button'), body = document.createElement('div');
@@ -3434,7 +3476,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     setValue(next) {
       const clean = cleanDoc(next) || emptyDoc();
       let d; try { d = pm.Node.fromJSON(schema, clean.doc); d.check(); } catch { return false; }
-      keptRecords = recordNodesOf(next);
+      keptRecords = bodiesOnly(recordNodesOf(next));
       let st = startState(d);
       if (!endsOpen(st.doc)) st = st.apply(st.tr.insert(st.doc.content.size, N.paragraph.create({style: DEFAULT_BODY})).setMeta('addToHistory', false));
       view.updateState(st); paint(); void gtaskPart?.sync(); return true;
