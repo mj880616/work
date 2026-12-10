@@ -366,6 +366,8 @@ async function filesPress(page, width) {
   return { errors, row: tree.locator('[data-fx-fold="od:OD!19"] .ft-main'), press: () => main.click(), dbl: () => main.dblclick(), open: async () => (await main.getAttribute('aria-expanded')) === 'true',
     empty: tree.locator('.ft-empty-row[data-ft-parent="od:OD!19"]'), more: tree.locator('[data-fx-fold="od:OD!19"] [data-fx-tmenu]'), panel: page.locator('#rowMenu') };
 }
+// PCM5(C11): ⋯를 그리지 않은 줄(마우스 기기 — 좁은 창 포함)은 그 줄 우클릭이 같은 메뉴. ⋯가 있으면 ⋯.
+const pressMore = async s => { if (await s.more.count()) await s.more.click(); else await s.row.click({ button: 'right' }); };
 const PRESS_SCREENS = [['자료실', libraryPress], ['파일', filesPress], ['노트', notesPress], ['사진', photosPress]];
 for (const [name, open] of PRESS_SCREENS) test(`T5 ${name} 폰 390: 폴더 이름 누르기 = 그 자리 펼치기·접기(빈 폴더 한 줄, 주소 그대로), 들어가기는 ⋯ 첫 줄`, async ({ page }) => {
   test.setTimeout(90000);
@@ -378,7 +380,7 @@ for (const [name, open] of PRESS_SCREENS) test(`T5 ${name} 폰 390: 폴더 이�
   await s.press();
   await expect.poll(s.open).toBe(false);
   await expect(s.empty).toBeHidden();
-  await s.more.click();
+  await pressMore(s);
   await expect(s.panel.locator('button').first()).toHaveText('이 폴더로 들어가기');
   expect(page.url()).toBe(url0);
   expect(s.errors).toEqual([]);
@@ -459,7 +461,7 @@ for (const [name, open] of PRESS_SCREENS) test(`T8 ${name} 폰 390: 폴더 두 �
   await expect.poll(s.open).toBe(false);
   expect(page.url()).toBe(url0);
   expect(await where()).toBe(at0);
-  await s.more.click();
+  await pressMore(s);
   const enter = s.panel.locator('button').first();
   await expect(enter).toHaveText('이 폴더로 들어가기');
   await enter.click();
