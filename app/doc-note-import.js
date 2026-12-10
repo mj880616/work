@@ -1,4 +1,4 @@
-// NOTE-파일로노트 2단계(요청 4019, 설계 docs/design/doc-to-note.md 6·8절): PDF·한글(HWPX) 파일 → 원문 그대로 노트 나무.
+// NOTE-파일로노트 2·3단계(요청 4019, 설계 docs/design/doc-to-note.md 6·8절): PDF·한글(HWP·HWPX) 파일 → 원문 그대로 노트 나무.
 // 'UX-먼저묻고뒤에처리'와 주소로 가져오기(note-import.js) 흐름을 그대로 본뜬다:
 //   ① 파일을 고르면 맨 위 노트를 바로 만든다(지금 폴더, 제목 = 파일 이름) — 목록 맨 위 줄에 '만드는 중 n/m쪽' 작은 막대(사용자 결정 나 A).
 //   ② 원본 파일을 그 노트에 첨부로 올리고, 이 기기 브라우저에서 읽는다(pdf.js·zip XML — 서버로 내용을 보내지 않음, AI 없음).
@@ -77,16 +77,34 @@ async function readDoc(job) {
   }
   const {readHwpx, hwpxImageBytes} = await import('./hwpx-note-read.mjs');
   setProgress(job, {phase:'reading', step:0, pages:0});
-  const ir = await readHwpx(bytes, {title:fileBaseName(job.file.name)});
+  // 옛 한글(HWP 바이너리): 앱에 든 rhwp(칸막이 iframe)로 열어 HWPX로 바꾼 뒤 같은 길(설계 3-2 H2). 바이너리를 따로 해석하지 않는다.
+  const hwpx = kind === 'hwp' ? await hwpToHwpx(bytes, job.file.name) : bytes;
+  const ir = await readHwpx(hwpx, {title:fileBaseName(job.file.name)});
   setProgress(job, {phase:'reading', step:ir.pages, pages:ir.pages});
   const images = new Map();
   for (const im of ir.images) {
-    try { const raw = await hwpxImageBytes(bytes, im.name); if (raw?.length) images.set(im.ref, new Blob([raw], {type:im.mime})); }
+    try { const raw = await hwpxImageBytes(hwpx, im.name); if (raw?.length) images.set(im.ref, new Blob([raw], {type:im.mime})); }
     catch { /* 꺼내지 못한 그림은 자리만 남는다 */ }
   }
   return {ir, pages:ir.pages, images, close:() => {}};
 }
 
+// HWP → HWPX: 숨긴 칸막이 편집기 하나를 열어 바꾸고 바로 닫는다(회의 파일 글 읽기 createHwpReader와 같은 칸막이).
+async function hwpToHwpx(bytes, name) {
+  const {createSandboxedEditor} = await import('./hwp-frame.js');
+  const host = document.createElement('div');
+  host.setAttribute('aria-hidden', 'true'); host.inert = true;
+  host.style.cssText = 'position:fixed;left:0;top:0;width:800px;height:600px;opacity:0;pointer-events:none;z-index:-1;overflow:hidden';
+  document.body.append(host);
+  let editor = null;
+  try {
+    editor = await createSandboxedEditor(host);
+    try { await editor.loadFile(bytes, name, {skipUnsavedGuard:true}); } catch (error) { throw /암호|password|encrypt|배포용/i.test(String(error?.message || '')) ? fail('encrypted') : error; }
+    const out = await editor.exportHwpx();
+    if (!out?.length) throw fail('read');
+    return out;
+  } finally { try { editor?.destroy(); } catch { /* 닫기 실패는 결과를 바꾸지 않는다 */ } host.remove(); }
+}
 // 같은 그림은 한 노트에 한 번만 올린다(머리말 로고 등).
 async function digest(blob) {
   try { const h = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join(''); }
@@ -204,7 +222,7 @@ globalThis.window?.addEventListener?.('kptu:session-changed', () => lastFail.cle
 // 파일 고르기 창(다시 시도·새 노트 창 [파일]이 같은 것을 쓴다). 고르면 onFile(file).
 export function pickDocFile(onFile) {
   const input = document.createElement('input');
-  input.type = 'file'; input.accept = '.pdf,.hwpx,application/pdf'; input.hidden = true;
+  input.type = 'file'; input.accept = '.pdf,.hwp,.hwpx,application/pdf'; input.hidden = true;
   input.addEventListener('change', () => { const f = input.files?.[0]; input.remove(); if (f) onFile(f); }, {once:true});
   document.body.append(input);
   input.click();

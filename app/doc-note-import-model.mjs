@@ -25,8 +25,7 @@ export function sniffKind(bytes) {
 // 시작 전 검사: 맞으면 null, 아니면 화면 글자.
 export function fileProblem(file) {
   const kind = docKind(file?.name);
-  if (!kind) return 'PDF·한글(HWPX) 파일만 노트로 만들 수 있어요.';
-  if (kind === 'hwp') return '옛 한글(HWP) 파일은 아직 노트로 만들지 못해요. 한글에서 HWPX로 저장해 넣어 주세요.';
+  if (!kind) return 'PDF·한글(HWP·HWPX) 파일만 노트로 만들 수 있어요.';
   if (!file.size) return '빈 파일이에요.';
   if (file.size > FILE_MAX_BYTES) return '50MB까지의 파일만 노트로 만들 수 있어요.';
   return null;
@@ -74,7 +73,7 @@ export function progressValue(p) {
 
 // 실패 이유 → 화면 글자(설계 6절). 이유 코드는 기록에 남겨도 되는 짧은 영문(파일 내용·제목 없음).
 const FAIL = {
-  not_doc:'PDF·한글(HWPX) 파일이 아니에요.',
+  not_doc:'PDF·한글(HWP·HWPX) 파일이 아니에요.',
   encrypted:'암호가 걸린 파일이라 열 수 없어요.',
   too_big:'파일이 너무 커요(50MB·200쪽까지).',
   too_many:`노트가 ${NOTE_COUNT_MAX}개를 넘게 생겨서 멈췄어요.`,

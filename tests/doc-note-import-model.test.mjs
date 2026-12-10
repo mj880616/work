@@ -6,15 +6,16 @@ import {docKind, fileProblem, sniffKind, fileBaseName, fileSource, partSource, r
 import {buildNoteTree} from '../app/doc-note-model.mjs';
 
 
-test('파일 종류·상한: PDF·HWPX만, HWP는 안내, 50MB', () => {
+test('파일 종류·상한: PDF·HWP·HWPX, 50MB', () => {
   assert.equal(docKind('보고서.PDF'), 'pdf'); assert.equal(docKind('a.hwpx'), 'hwpx'); assert.equal(docKind('a.hwp'), 'hwp'); assert.equal(docKind('a.docx'), '');
   assert.equal(fileProblem({name:'a.pdf', size:10}), null);
-  assert.match(fileProblem({name:'a.hwp', size:10}), /HWPX로 저장/);
+  assert.equal(fileProblem({name:'a.hwp', size:10}), null); // 3단계: 옛 HWP도 rhwp로 HWPX로 바꿔 읽는다
   assert.match(fileProblem({name:'a.txt', size:10}), /PDF·한글/);
   assert.match(fileProblem({name:'a.pdf', size:0}), /빈 파일/);
   assert.match(fileProblem({name:'a.pdf', size:FILE_MAX_BYTES + 1}), /50MB/);
   assert.equal(sniffKind(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d])), 'pdf');
   assert.equal(sniffKind(new Uint8Array([0x50, 0x4b, 3, 4])), 'hwpx');
+  assert.equal(sniffKind(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0])), 'hwp');
   assert.equal(sniffKind(new Uint8Array([1, 2, 3, 4])), '');
   assert.equal(fileBaseName('가상 보고서.final.pdf'), '가상 보고서.final');
 });
