@@ -103,15 +103,24 @@ export function fillPhotos(box, note, {rt = window.KPTURuntime} = {}) {
 // photo view (photo-view.js, the same one as the attachment cards) — fillPhotos does this for every reading screen.
 // tasks: S69-97 — the note screen's Google task provider (noteTaskProvider). A check linked to a Google task reads Google's state
 // (the source): the box is redrawn when Google says otherwise. Reading never writes the note; the next edit takes Google's state in.
-export function paintDoc(box, note, {rt, tasks = null} = {}) {
+// NTB2 하위 노트 블록: shape(doc) = 하위 노트 블록을 놓은 본문(노트 화면의 placeSubnotes), subnote(id) = 블록 제목(없으면 그 블록을 그리지 않음).
+export function paintDoc(box, note, {rt, tasks = null, shape = null, subnote = null} = {}) {
   if (!hasDoc(note)) return false;
-  drawDoc(box, note, note.doc, {rt, tasks});
+  drawDoc(box, note, shape ? shape(note.doc) : note.doc, {rt, tasks, subnote});
   return true;
 }
-function drawDoc(box, note, value, {rt, tasks = null} = {}) {
+// NTB2: 본문(doc)이 없는 노트의 하위 노트 블록 — 글 아래에 같은 모양(ed-render.mjs subnote)으로. 그린 블록 수를 돌려준다.
+export function paintSubnoteRows(box, ids, subnote) {
+  const list = Array.isArray(ids) ? ids : [];
+  if (!list.length) { box.replaceChildren(); return 0; }
+  ensureStyles();
+  box.replaceChildren(renderDoc({v: 'ed1', doc: {type: 'doc', content: list.map(id => ({type: 'subnote', attrs: {id}}))}}, null, {subnote}));
+  return box.querySelectorAll('.ed-subnote').length;
+}
+function drawDoc(box, note, value, {rt, tasks = null, subnote = null} = {}) {
   ensureStyles();
   // NOTE-유튜브보기: 노트·업데이트 읽기 화면은 유튜브 링크 아래 영상 칸(▶ 누를 때 재생).
-  const doc = renderDoc(value, null, {videos: true, tasks: true});
+  const doc = renderDoc(value, null, {videos: true, tasks: true, subnote});
   box.replaceChildren(doc);
   box.dataset.noteView = 'doc';
   fillPhotos(box, note, {rt});
@@ -230,8 +239,10 @@ export function noteFiles({getNote, upload, open = url => window.open(url, '_bla
 // lead: NOTE-제목서식줄고정 — the 제목 칸 put in the editor's top band with the button row (createDocEditor lead).
 // blocks: NOTE-노션편집 ①(나) — null, or {on, onToggle(on)} (createDocEditor blocks: the handle ⋮⋮ and the [블록] switch).
 // noteLinks: S69-98 NOTE-에버노트 ⑧ — null, or the '[[' note list's source (createDocEditor noteLinks).
-export async function mountEditField(host, note, {photos = null, files = null, label = '본문', lead = null, blocks = null, noteLinks = null, tasks = null} = {}) {
-  const [{createDocEditor}, start] = await Promise.all([editorModule(), startValue(note)]);
+// shape: NTB2 — the start value with the note's subnote blocks placed (note-subnote-model.mjs placeSubnotes), or null.
+export async function mountEditField(host, note, {photos = null, files = null, label = '본문', lead = null, blocks = null, noteLinks = null, tasks = null, shape = null} = {}) {
+  const [{createDocEditor}, opened] = await Promise.all([editorModule(), startValue(note)]);
+  const start = shape ? shape(opened) : opened;
   // UI-뒤로가기겹규칙: 편집기 안의 작은 상자(글자색 목록·표 칸 메뉴·버튼 줄 판)가 열리면 라우터 겹 하나 — 뒤로가기 = 상자만 닫기(일기·창과 같은 onBox 계약).
   let editor = null, boxLayer = null;
   const dropBox = () => { if (boxLayer) { const l = boxLayer; boxLayer = null; l.close(); } };

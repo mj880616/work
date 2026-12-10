@@ -43,7 +43,9 @@ test('접기·코드는 본문으로만, 구분선·첨부·모르는 종류는 
 });
 
 test('모든 종류에 복제·삭제가 있고, 돌려준 목록을 고쳐도 표는 그대로', () => {
-  for (const [kind, keys] of Object.entries(MENU_BY_KIND)) { assert.ok(keys.includes('copy') && keys.includes('del'), kind); }
+  // NTB2: 하위 노트 블록은 복제가 없다(같은 노트 블록 둘은 첫 것만 보인다) — 삭제만.
+  for (const [kind, keys] of Object.entries(MENU_BY_KIND)) { if (kind === 'subnote') { assert.deepEqual(keys, ['del']); continue; } assert.ok(keys.includes('copy') && keys.includes('del'), kind); }
+  assert.equal(menuKindOf('subnote'), 'subnote');
   menuKeysFor('text').pop();
   assert.equal(MENU_BY_KIND.text.length, 12);
 });

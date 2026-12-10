@@ -17,6 +17,7 @@ export function menuKindOf(typeName, {photoChosen = false} = {}) {
     case 'table': return 'table';
     case 'horizontal_rule': case 'vertical_rule': return 'rule';
     case 'file': return 'file';
+    case 'subnote': return 'subnote';
     default: return 'other';
   }
 }
@@ -32,6 +33,8 @@ export const MENU_BY_KIND = {
   table: ['x:rowBefore', 'x:rowAfter', 'x:colBefore', 'x:colAfter', 'x:rowDel', 'x:colDel', 'x:head', 'x:indent', 'x:outdent', 'x:wide', 'copy', 'del'],
   rule: ['copy', 'del'],
   file: ['copy', 'del'],
+  // NTB2 하위 노트 블록: 복제는 없다(같은 노트 블록 둘은 첫 것만 보인다). 삭제 = 저장할 때 그 하위 노트 휴지통.
+  subnote: ['del'],
   other: ['copy', 'del'],
 };
 export const menuKeysFor = kind => (MENU_BY_KIND[kind] || MENU_BY_KIND.other).slice();
