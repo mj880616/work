@@ -59,7 +59,8 @@ export const isFilePart = (note, job) => note?.metadata?.source?.kind === 'file-
 // 진행 글자(시안 나 A): '만드는 중 12/50쪽', 저장 단계는 '저장하는 중 3/12'.
 export function progressText(p) {
   if (!p) return '';
-  if (p.phase === 'saving') return `저장하는 중 ${p.done || 0}/${p.total || 0}`;
+  // DOCIMP4: 노트 하나에 그림이 많으면 그 노트를 올리는 동안 '3/9'가 그대로라 멈춘 것처럼 보였다 — 그림 차례를 함께 보인다.
+  if (p.phase === 'saving') return `저장하는 중 ${p.done || 0}/${p.total || 0}` + (p.photos > 1 ? ` · 사진 ${Math.min(p.photo || 0, p.photos)}/${p.photos}` : '');
   if (p.phase === 'reading') return p.pages ? `만드는 중 ${p.step || 0}/${p.pages}쪽` : '만드는 중';
   return '';
 }
