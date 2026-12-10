@@ -13,7 +13,7 @@ const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42
 async function fixture(page,width,doc=null){
  await page.setViewportSize({width,height:900});
  const notes=[{id:'n-text',workspace_id:'w',kind:'note',title:'사진 노트',raw_text:'본문 첫 줄',occurred_at:at,created_at:at,updated_at:'2026-10-22T02:00:00Z',archived_at:null,ai_export_allowed:true,attachments:[],metadata:{},doc:null}];
- if(doc){notes[0].doc=doc.doc;notes[0].raw_text=doc.raw_text;}
+ if(doc){notes[0].doc=doc.doc;notes[0].raw_text=doc.raw_text;if(doc.metadata)notes[0].metadata=doc.metadata;if(doc.attachments)notes[0].attachments=doc.attachments;}
  const writes=[],uploads=[],photos=[],errors=[];let stamp=10;
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))errors.push(m.text());});
  await openHome(page);
@@ -82,3 +82,24 @@ test('a drive: photo that is not one of this note\'s attachments shows as a plac
  await expect(read.locator('.ed-photo.is-place')).toHaveCount(1);await expect(read.locator('img')).toHaveCount(0);
  expect(f.photos).toEqual([]);expect(f.errors).toEqual([]);
 });
+// IMG1: a markdown note written through the Claude connection (no doc yet) puts its own attachment's photo in the text as a line of its own,
+// `![설명](drive:<id>)`. The read view shows that photo in place from the note's attachments; an id that is not attached stays a place
+// (asks for nothing), and an outside address stays letters. Nothing is saved by reading.
+for(const width of [390,1280]){
+ test(`markdown note: ![설명](drive:<id>) of its own attachment shows in place, other ids and addresses do not ${width}`,async({page})=>{
+  const raw='## 현장\n\n![현장 사진](drive:photo_md1)\n\n![남의 사진](drive:other_note_file)\n\n![밖 그림](https://img.example/a.png)\n\n끝 줄';
+  const f=await fixture(page,width,{doc:null,raw_text:raw,metadata:{markdown:true},attachments:[{drive_file_id:'photo_md1',file_name:'현장.png',mime_type:'image/png',size_bytes:PNG.length}]});
+  await page.locator('[data-note-row="n-text"]').click();
+  const read=page.locator('[data-note-detail] [data-basket-read-text]');
+  await expect(read).toHaveAttribute('data-note-view','doc');
+  await expect(read.getByRole('heading',{name:'현장'})).toBeVisible();
+  await expect(read.locator('img.ed-photo-img')).toHaveCount(1);
+  await expect(read.locator('.ed-photo.is-place')).toHaveCount(1);
+  await expect(read).not.toContainText('drive:');
+  await expect(read).toContainText('끝 줄');
+  expect(JSON.stringify(f.photos)).toContain('photo_md1');expect(JSON.stringify(f.photos)).not.toContain('other_note_file');
+  expect(f.writes).toEqual([]);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(f.errors).toEqual([]);
+ });
+}

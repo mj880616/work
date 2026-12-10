@@ -11,6 +11,7 @@ import {renderDoc} from './ed-render.mjs';
 import {fileHref} from './ed-schema.mjs';
 import {toTelegram as docTelegram, toHangul} from './ed-text.mjs';
 import {hasDoc, needsMarkdown, noteStartDoc, NOTE_PHOTOS_MAX} from './note-doc.mjs';
+import {hasDrivePhotoLine} from './ed-markdown.mjs';
 import {diaryPhotoUrl, shrinkPhoto as diaryShrink} from './diary-data.js';
 import {attachmentName} from './attachment-name.mjs';
 import {slotLoading, slotImg, slotFailed} from './img-slot.js';
@@ -104,13 +105,28 @@ export function fillPhotos(box, note, {rt = window.KPTURuntime} = {}) {
 // (the source): the box is redrawn when Google says otherwise. Reading never writes the note; the next edit takes Google's state in.
 export function paintDoc(box, note, {rt, tasks = null} = {}) {
   if (!hasDoc(note)) return false;
+  drawDoc(box, note, note.doc, {rt, tasks});
+  return true;
+}
+function drawDoc(box, note, value, {rt, tasks = null} = {}) {
   ensureStyles();
   // NOTE-유튜브보기: 노트·업데이트 읽기 화면은 유튜브 링크 아래 영상 칸(▶ 누를 때 재생).
-  const doc = renderDoc(note.doc, null, {videos: true, tasks: true});
+  const doc = renderDoc(value, null, {videos: true, tasks: true});
   box.replaceChildren(doc);
   box.dataset.noteView = 'doc';
   fillPhotos(box, note, {rt});
   if (tasks) void readTaskState(doc, tasks);
+}
+// IMG1: a markdown note without doc (written through the Claude connection) whose letters put one of its own photos on a line of its
+// own (`![설명](drive:<id>)`). Its read view is the same converted form the edit field opens (noteStartDoc), so the photo shows in place
+// (filled only from this note's attachments, fillPhotos); nothing is saved. Other markdown notes keep the markdown view.
+export const markdownPhotoNote = note => needsMarkdown(note) && hasDrivePhotoLine(note?.raw_text);
+// Returns true when it drew (false: not such a note, markdown-it did not load, or the screen moved on — the caller draws as before).
+export async function paintMarkdownPhotos(box, note, {rt, isCurrent = () => true} = {}) {
+  if (!markdownPhotoNote(note)) return false;
+  const md = await markdownFor(note);
+  if (!md || !isCurrent()) return false;
+  drawDoc(box, note, noteStartDoc(note, md), {rt});
   return true;
 }
 async function readTaskState(doc, tasks) {
