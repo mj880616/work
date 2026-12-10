@@ -1987,7 +1987,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const recordBase = recordLinesOf(selected.doc), record = recordBase.length > 0;
     if (record) {
       const kept = new Set(recordLinesOf(prep.value)), gone = recordBase.filter(rid => !kept.has(rid)).length;
-      if (gone && !(await askConfirm(detail.querySelector('[data-note-save]'), {text:`날짜 칩을 지운 기록 ${gone}개는 휴지통으로 가고 주간보고·업무일지에서 빠져요. 저장할까요?`, ok:'저장', danger:true}))) return {ok:false, message:''};
+      if (gone && !(await askConfirm(detail.querySelector('[data-note-save]'), {text:`날짜 칩을 지운 기록 ${gone}개는 휴지통으로 가고 주간 보고·업무일지에서 빠져요. 저장할까요?`, ok:'저장', danger:true}))) return {ok:false, message:''};
     }
     const changes = {title:f.title.value, raw_text:prep.text, doc:prep.value, version:fieldBase, tags:editTags(), record};
     try { validateNoteTitle(changes.title); validateNoteBody(changes.raw_text); } catch (error) { say(error.message); return {ok:false, message:error.message}; }
