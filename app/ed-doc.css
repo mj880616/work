@@ -534,7 +534,7 @@
 .ed-fmtpop .ed-fmt-strike{text-decoration:line-through;font-size:var(--ds-text-row,13px)}
 .ed-fmtpop .ed-fmt-swatch .ed-hl,.ed-fmtpop .ed-fmt-swatch .ed-c{padding:0 5px;border-radius:3px;font-size:var(--ds-text-row,13px)}
 .ed-fmtpop-sep{align-self:stretch;width:var(--ds-line-width,1px);margin:4px 3px;background:var(--ds-line,var(--kptu-border))}
-/* NTR2 기록 노트(docs/design/note-records-stage2.md): 날짜 줄 = 날짜 칩 + 한 줄, 상세·결과 = 왼쪽 가는 선. 서버가 맞추는 블록이라 편집기에서는 고르기만 된다. */
+/* NTR2 기록 노트(docs/design/note-records-stage2.md): 날짜 줄 = 날짜 칩 + 한 줄, 상세·결과 = 왼쪽 가는 선. NTR3: 편집기에서 날짜 줄·상세는 고치고(칩 = 달력 칸 + ✕), 결과는 고르기만. */
 .ed-doc .ed-rec-line{display:flex;align-items:baseline;gap:.5em;margin:.9em 0 .3em;font-weight:var(--ds-weight-medium,500)}
 .ed-doc .ed-rec-date{flex:none;padding:.05em .55em;border-radius:var(--ds-chip-radius,999px);background:var(--kptu-surface-subtle);color:var(--kptu-muted);font-size:var(--ds-text-meta);font-weight:var(--ds-weight-regular,400);font-variant-numeric:tabular-nums}
 .ed-doc .ed-rec-text{min-width:0;overflow-wrap:anywhere}
@@ -542,3 +542,9 @@
 .ed-doc .ed-record-body{margin-top:0}
 .ed-input .ed-rec-locked{cursor:default}
 .ed-input .ed-rec-locked.ProseMirror-selectednode{outline:var(--ds-line-width,1px) solid var(--kptu-accent,var(--ds-line));outline-offset:.15em;border-radius:var(--ds-radius-control,8px)}
+/* NTR3 편집기 날짜 칩: 달력 칸(input date)을 읽기 칩과 같은 모양으로, ✕는 칩 안 작은 글자 버튼. */
+.ed-input .ed-rec-chip{flex:none;display:inline-flex;align-items:center;gap:.15em;padding:0 .2em 0 .45em;border-radius:var(--ds-chip-radius,999px);background:var(--kptu-surface-subtle);color:var(--kptu-muted);font-size:var(--ds-text-meta);font-weight:var(--ds-weight-regular,400);user-select:none}
+.ed-input .ed-rec-date-input{min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-variant-numeric:tabular-nums}
+.ed-input .ed-rec-unchip{min-width:var(--ds-touch-min,1.6em);min-height:1.6em;padding:0;border:0;border-radius:var(--ds-chip-radius,999px);background:transparent;color:inherit;font:inherit;line-height:1;cursor:pointer}
+.ed-input .ed-rec-unchip:hover,.ed-input .ed-rec-unchip:focus-visible{background:var(--kptu-surface);color:var(--kptu-text)}
+.ed-input .ed-rec-line .ed-rec-text{flex:1;min-width:1em}
