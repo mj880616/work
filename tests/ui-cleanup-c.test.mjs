@@ -38,7 +38,8 @@ test('④ 화면 칸 전체의 버튼 기본 모양(#화면 button)이 글 편�
   // NOTE-유튜브보기(S67-04): 글 속 영상 칸(.ed-video)의 ▶도 뺀다(모양은 ed-doc.css 한 곳).
   // S69-82: 노트 보드 생각 지도 상자 안·선택한 상자 막대(.nb-node-bar·.nb-text)도 뺀다(모양은 공용 icon-btn·ds-chip·ui-swatch).
   // S71-59 UI-화면메뉴안으로: PC 틀 보기 탭 줄 끝 화면 단추 자리(.screen-line-slot)의 ⋯도 뺀다(맨 위 줄에 있을 때와 같은 공용 icon-btn).
-  assert.match(read('basket.css'), /#basketView button:not\(\.ed-editor \*(?:, \.ft-btn)?(?:, \.nbx \*)?(?:, \.nb-node-bar \*, \.nb-text \*(?:, \.nbb-bg \*)?(?:, \.nb-vx \*)?)?(?:, \.up-rows \*)?(?:, \.ds-seg-btn)?(?:, \.screen-line-slot \*)?(?:, \.ed-video \*)?(?:, \.rv-cal-head \*, \.rv-table \*)?(?:, \.nxt-q)?(?:, \.hs-btn)?(?:, \.fr-edit)?(?:, \.fr-acts \*)?(?:, \.row-swipe-acts \*)?\) \{/);
+  // RT1(UI-원문막대A안): 노트 읽기 머리 공용 아이콘 단추(.ds-doc-icon)도 뺀다(모양은 ui-standard.css .ds-doc-icon 한 곳).
+  assert.match(read('basket.css'), /#basketView button:not\(\.ed-editor \*(?:, \.ft-btn)?(?:, \.nbx \*)?(?:, \.nb-node-bar \*, \.nb-text \*(?:, \.nbb-bg \*)?(?:, \.nb-vx \*)?)?(?:, \.up-rows \*)?(?:, \.ds-seg-btn)?(?:, \.ds-doc-icon)?(?:, \.screen-line-slot \*)?(?:, \.ed-video \*)?(?:, \.rv-cal-head \*, \.rv-table \*)?(?:, \.nxt-q)?(?:, \.hs-btn)?(?:, \.fr-edit)?(?:, \.fr-acts \*)?(?:, \.row-swipe-acts \*)?\) \{/);
 });
 
 test('④ 편집 도구줄은 폰·PC 같은 [· ▾] 한 칸(따로 떨어진 [·][▾] 두 칸 없음)', () => {
@@ -82,7 +83,7 @@ test('⑥ 폰 추가 버튼은 위쪽 줄 안 네모 작은 + 한 규칙에 들�
 test('① 위쪽 빈 띠: 노트 수정·통화·텔레그램 상세, 폰 노트 뒤로 가기, 폰 업무일지 날짜 한 번', () => {
   const basket = read('basket.css'), notes = read('basket-notes.js');
   assert.match(notes, /const NOTE_BACK = '<button type="button" class="basket-back note-back" data-note-back aria-label="노트 목록으로"><span aria-hidden="true">‹<\/span> 노트<\/button>';/);
-  assert.match(notes, /<div class="basket-detail-head">\$\{basketBackHtml\(selected\?\.id, NOTE_BACK, rt\)\}<div class="note-head-main"/);
+  assert.match(notes, /<div class="basket-detail-head">\$\{basketBackHtml\(selected\?\.id, NOTE_BACK, rt\)\}<div class="note-head-main(?: ds-doc-icons)?"/);
   // S48-28: 쓰던 글이 있으면 공용 작은 확인창으로 묻고 닫는다(askClose → close).
   assert.match(notes, /hasAttribute\('data-note-back'\)\) void askClose\(b\);/);
   assert.match(basket, /@media\(min-width:761px\)\{\s*#appView #basketView button\.note-back\{ display:none; \}\s*#appView #basketView > \[data-note-host\] \[data-note-detail\] > \.basket-detail-head:not\(:has\(> \[data-basket-return\]\)\):has\(> \.note-head-main\[hidden\]\)\{ display:none; \}/);

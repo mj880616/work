@@ -196,6 +196,9 @@ export function isRecordNode(n) {
 // NOTE-노션편집 ①(나) 접기(toggle): its first paragraph is the line with ▸, the blocks after it fold under it. attrs.open false = folded (saved).
 // TGH1(요청 3973): the ▸ line may also be a heading (제목 1~3, the same heading node as anywhere else). A toggle saved before has a
 // paragraph there and reads as before (body size).
+// TGN1(요청 4017): 접기 안 접기는 3단까지(TOGGLE_DEPTH_MAX). 더 깊이 온 접기(붙여넣기·끌기·옛 자료)는 그 자리에서 펼쳐
+// 머리 줄과 안쪽 블록을 차례대로 놓는다 — 글자·사진은 잃지 않는다. 편집기(ed-editor.js)도 같은 상한으로 고친다.
+export const TOGGLE_DEPTH_MAX = 3;
 const TOP_BLOCKS = {paragraph:1, heading:1, blockquote:1, bullet_list:1, ordered_list:1, horizontal_rule:1, vertical_rule:1, code_block:1, image:1, photo_row:1, file:1, table:1, toggle:1};
 
 function attrsOf(type, a) {
@@ -292,7 +295,7 @@ export function cleanDoc(value) {
   var root = isObject(value) && value.v === DOC_VERSION ? value.doc : (isObject(value) && value.type === 'doc' ? value : null);
   if (!isObject(root) || root.type !== 'doc') return null;
   var budget = {nodes:0, text:0};
-  var content = cleanChildren('doc', root.content, 1, budget);
+  var content = cleanChildren('doc', root.content, 1, budget, 0);
   if (!content.length) content = [emptyParagraph()];
   return {v:DOC_VERSION, doc:{type:'doc', content:content}};
 }
@@ -350,22 +353,29 @@ function tidyPhotoRow(content, attrs) {
   return {content:out, attrs:has ? keep : null};
 }
 
-function cleanChildren(parentType, list, depth, budget) {
+// folds: how many 접기 hold this list (TGN1 — a toggle here would be the (folds + 1)th).
+function cleanChildren(parentType, list, depth, budget, folds) {
   var holds = HOLDS[parentType], out = [];
+  folds = folds || 0;
   if (!Array.isArray(list) || depth > LIMITS.depth) return out;
   for (var i = 0; i < list.length; i++) {
     if (budget.nodes >= LIMITS.nodes) break;
     var n = list[i];
     if (!isObject(n)) continue;
     if (holds === 'block') {
+      // TGN1: 상한보다 깊은 접기는 펼쳐 그 자리에(머리 줄 + 안쪽 블록).
+      if (n.type === 'toggle' && folds >= TOGGLE_DEPTH_MAX) {
+        out.push.apply(out, cleanChildren(parentType, n.content, depth + 1, budget, folds));
+        continue;
+      }
       // 좌우 칸은 맨 위에만: 다른 칸·인용·목록 안에 온 좌우 칸은 그 칸들의 블록을 차례대로 그 자리에 푼다(글자·사진을 잃지 않음).
       if (n.type === 'columns' && parentType !== 'doc') {
         var cols = Array.isArray(n.content) ? n.content : [];
-        for (var c = 0; c < cols.length; c++) if (isObject(cols[c])) out.push.apply(out, cleanChildren(parentType, cols[c].content, depth + 1, budget));
+        for (var c = 0; c < cols.length; c++) if (isObject(cols[c])) out.push.apply(out, cleanChildren(parentType, cols[c].content, depth + 1, budget, folds));
         continue;
       }
       if (TOP_BLOCKS[n.type] || (n.type === 'columns' && parentType === 'doc') || (parentType === 'doc' && isRecordNode(n))) {
-        var b = cleanNode(n, depth, budget);
+        var b = cleanNode(n, depth, budget, folds);
         // A photo row keeps 2..PHOTO_ROW_MAX photos; one photo is that photo again, and photos past the limit start the next row.
         if (b && b.type === 'photo_row') {
           var pics = b.content || [];
@@ -382,16 +392,16 @@ function cleanChildren(parentType, list, depth, budget) {
         var t = textOfAny(n, depth);
         if (t) out.push({type:'paragraph', attrs:{style:DEFAULT_BODY}, content:cleanInline([{type:'text', text:t}], budget, false)});
       }
-    } else if (holds === 'image' && n.type === 'image') { var im = cleanNode(n, depth, budget); if (im) out.push(im); }
-    else if (holds === 'column' && n.type === 'column') { var col = cleanNode(n, depth, budget); if (col) out.push(col); }
-    else if (holds === 'list_item' && n.type === 'list_item') { var li = cleanNode(n, depth, budget); if (li) out.push(li); }
-    else if (holds === 'table_row' && n.type === 'table_row') { var tr = cleanNode(n, depth, budget); if (tr) out.push(tr); }
-    else if (holds === 'cell' && (n.type === 'table_cell' || n.type === 'table_header')) { var td = cleanNode(n, depth, budget); if (td) out.push(td); }
+    } else if (holds === 'image' && n.type === 'image') { var im = cleanNode(n, depth, budget, folds); if (im) out.push(im); }
+    else if (holds === 'column' && n.type === 'column') { var col = cleanNode(n, depth, budget, folds); if (col) out.push(col); }
+    else if (holds === 'list_item' && n.type === 'list_item') { var li = cleanNode(n, depth, budget, folds); if (li) out.push(li); }
+    else if (holds === 'table_row' && n.type === 'table_row') { var tr = cleanNode(n, depth, budget, folds); if (tr) out.push(tr); }
+    else if (holds === 'cell' && (n.type === 'table_cell' || n.type === 'table_header')) { var td = cleanNode(n, depth, budget, folds); if (td) out.push(td); }
   }
   return out;
 }
 
-function cleanNode(n, depth, budget) {
+function cleanNode(n, depth, budget, folds) {
   var type = n.type, holds = HOLDS[type];
   budget.nodes++;
   var node = {type:type}, attrs = attrsOf(type, n.attrs);
@@ -400,7 +410,7 @@ function cleanNode(n, depth, budget) {
   var content;
   if (holds === 'inline') content = cleanInline(n.content, budget, true);
   else if (holds === 'text') content = cleanInline(n.content, budget, false).filter(function (c) { return c.type === 'text'; });
-  else content = cleanChildren(type, n.content, depth + 1, budget);
+  else content = cleanChildren(type, n.content, depth + 1, budget, (folds || 0) + (type === 'toggle' ? 1 : 0));
   // Containers that must hold something get an empty paragraph (list item, quote, cell) or are dropped (list, table, row).
   if (!content.length) {
     if (type === 'list_item' || type === 'blockquote' || type === 'table_cell' || type === 'table_header' || type === 'toggle' || type === 'column') content = [emptyParagraph()];

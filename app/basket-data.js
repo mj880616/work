@@ -282,7 +282,8 @@ export async function createNoteDoc({title, raw_text, markdown, doc, ai_export_a
 // (a pin or folder write does not move updated_at, so it never blocks this save either).
 // FORGET-노트고르기 aiExcluded: the PATCH applies only to a note kept out of AI material (ai_export_allowed=false, family notes); another
 // note is refused the same way (code note_changed), so a family line never lands in a note the AI reads.
-export async function saveNoteDoc(id, {title, raw_text, markdown, doc, version, tags, aiExcluded = false}, rt = window.KPTURuntime) {
+export async function saveNoteDoc(id, {title, raw_text, markdown, doc, version, tags, aiExcluded = false, record = false}, rt = window.KPTURuntime) {
+  if (record) return saveRecordNoteDoc(id, {doc, version, tags}, rt);
   const body = {title:validateNoteTitle(title), raw_text:validateNoteBody(raw_text)};
   // V90-TG1: 고치기 화면의 [저장]은 태그 칸도 함께 보낸다(넘기지 않으면 태그 칸은 그대로).
   if (tags !== undefined) body.tags = validateNoteTags(tags);
@@ -303,6 +304,48 @@ export async function saveNoteDoc(id, {title, raw_text, markdown, doc, version, 
   const saved = await rt.api(`${base}&${guard}`, {method:'PATCH', prefer:'return=representation', body:{...body, metadata:{...old, markdown}, updated_at:new Date().toISOString()}});
   if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
   return saved[0];
+}
+// NTR3 기록 노트(조직 노트 — 날짜 줄이 있는 노트): 본문은 서버 함수 하나(app_record_note_save)로 저장한다. 같은 거래에서 조직 기록도
+// 고친다(날짜 줄 글·날짜 칩·상세, 새 줄, 칩을 지운 줄은 휴지통). 제목·자리는 기록을 따르므로 보내지 않는다. 읽은 판(updated_at)이 아니면 서버가 거절(STALE).
+// 태그는 그 뒤 같은 판에서만 고친다(보통 노트와 같은 PATCH). 돌아오는 값은 노트 한 줄(읽기와 같은 칸).
+export const RECORD_SAVE_MESSAGES = Object.freeze({
+  RECORD_LINE_EMPTY:'날짜 줄 글이 비었어요. 글을 쓰거나 날짜 칩을 삭제해 주세요.',
+  RECORD_LINE_TOO_LONG:'날짜 줄이나 상세 글이 너무 길어요.',
+  RECORD_PARENT_IN_TRASH:'이 기록이 달린 곳이 휴지통에 있어요. 먼저 되살려 주세요.',
+  BAD_INPUT:'날짜 줄 모양을 확인해 주세요(날짜 칩 날짜·상세 자리).',
+});
+export async function saveRecordNoteDoc(id, {doc, version, tags}, rt = window.KPTURuntime) {
+  if (!doc || typeof doc !== 'object') throw new Error('노트 서식을 확인해 주세요.');
+  const changed = () => Object.assign(new Error('노트가 그사이 바뀌었어요. 최신화한 뒤 저장해 주세요.'), {code:'note_changed'});
+  if (typeof version !== 'string' || !Number.isFinite(Date.parse(version))) throw changed();
+  let res;
+  try { res = await rt.api('/rest/v1/rpc/app_record_note_save', {method:'POST', body:{p_note:id, p_doc:doc, p_base:version, p_props:null}}); }
+  catch (error) {
+    const text = `${error?.message || ''} ${error?.code || ''} ${error?.body?.message || ''}`;
+    if (/STALE/.test(text)) throw changed();
+    const key = Object.keys(RECORD_SAVE_MESSAGES).find(k => text.includes(k));
+    if (key) throw Object.assign(new Error(RECORD_SAVE_MESSAGES[key]), {code:'record_refused'});
+    throw error;
+  }
+  if (!res || res.ok !== true || typeof res.updated_at !== 'string') throw changed();
+  if (tags !== undefined) {
+    const where = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.note&updated_at=eq.${encodeURIComponent(res.updated_at)}&select=${noteFields()}`;
+    const row = await readNoteDoc(id, rt);
+    if (row && JSON.stringify(row.tags ?? []) !== JSON.stringify(validateNoteTags(tags))) {
+      const saved = await rt.api(where, {method:'PATCH', prefer:'return=representation', body:{tags:validateNoteTags(tags), updated_at:new Date().toISOString()}});
+      if (!Array.isArray(saved) || saved.length !== 1) throw changed();
+      return saved[0];
+    }
+    if (row) return row;
+  }
+  const row = await readNoteDoc(id, rt);
+  if (!row) throw Object.assign(new Error('노트를 찾지 못했어요.'), {code:'note_missing'});
+  return row;
+}
+// 기록 노트(조직 노트)인지: 읽은 본문 맨 위 단에 날짜 줄(record_line)이 있으면. 저장 길·지운 칩 확인에 쓴다.
+export function recordLinesOf(doc) {
+  const list = doc && doc.v === 'ed1' && Array.isArray(doc.doc?.content) ? doc.doc.content : [];
+  return list.filter(n => n && n.type === 'record_line' && typeof n.attrs?.rid === 'string').map(n => n.attrs.rid);
 }
 // Links, attachments and tasks stay on the same row; its kind and title change and metadata.moved_from_update_at (the time it
 // moved; the work journal's "노트: (title)" line reads it) is added. The other metadata keys are kept: the row is read again
