@@ -33,7 +33,7 @@ for(const width of [1280,760,412]){
     expect(p.bar).toEqual(wide?['home','note','calendar','files','photos','read','team']:['home','note','calendar','files','photos']);
     // [읽기] 칸은 있고(저장한 글은 모두에게), 그 안 운영자 줄(읽을 거리·아스날)만 빠진다 — 칸을 누르면 저장한 글.
     expect(await page.locator('#appView [data-menu-id="read"]').first().getAttribute('data-view')).toBe('reading');
-    if(width>760)await expect(page.locator('#appNav [data-nav-sub="read"] .nav-sub-btn')).toHaveText(['저장한 글']);
+    if(width>760)await expect(page.locator('#appNav [data-nav-sub="read"] .nav-sub-btn')).toHaveText(['저장한 글','밑줄','메모']); // RLN1: 아래 막대와 같은 줄, 읽을 거리 줄만 빠짐
     expect(page.locator('#mobileMenu [data-menu-tail-line]')).toHaveCount(0);
     // 메뉴 편집 창: 뺀 메뉴는 칸에도 미리보기에도 없다.
     await accountButton(page).click();
@@ -77,6 +77,6 @@ test('운영자 기능 답을 못 받으면 메뉴를 빼지 않는다',async({p
   await page.setViewportSize({width:1280,height:900});
   await openHome(page,{fail:'app_my_features'});await settle(page);
   // NAV-파일·읽기합침: 운영자 기능 줄은 [읽기] 하위 줄(읽을 거리·아스날). 답을 못 받으면 빼지 않는다.
-  await expect(page.locator('#appNav [data-nav-sub="read"] .nav-sub-btn')).toHaveText(['읽을 거리','추천','저장한 글','아스날']);
+  await expect(page.locator('#appNav [data-nav-sub="read"] .nav-sub-btn')).toHaveText(['읽을 거리','저장한 글','밑줄','메모']); // RLN1: 아래 막대와 같은 줄
   expect(await page.locator('#appNav [data-menu-id="read"]').getAttribute('data-view')).toBe('outside');
 });
