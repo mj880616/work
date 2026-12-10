@@ -39,13 +39,21 @@ const title = (page, width) => page.locator(phone(width) ? '[data-mobile-view-na
 const current = page => page.evaluate(() => window.KPTURouter?.current);
 const box = async l => { const b = await l.boundingBox(); expect(b).not.toBeNull(); return b; };
 
+// RLB1(2026-12-10 사용자 결정, 요청 4014): 머리 제목 글자는 네 화면 모두 '읽기', 읽을 거리 칸(전체·추천·아스날)만 옆 작은 고르기 단추에 고른 이름.
+// viewName: 읽을 거리 칸이면 고른 이름('전체'·'추천'·'아스날'), 저장한 글·밑줄·메모면 고르기 없음('').
+async function titleState(page, width, viewName) {
+  await expect(title(page, width).locator('.read-title-name')).toHaveText('읽기');
+  if (['전체', '추천', '아스날'].includes(viewName)) await expect(title(page, width).locator('[data-read-pick]')).toHaveText(viewName);
+  else await expect(title(page, width).locator('[data-read-pick]')).toHaveCount(0);
+}
+
 async function barState(page, width, { pressed, viewName }) {
   await expect(page.locator('[data-menu-sub-tabs]')).toHaveCount(0); // 맨 위 하위 탭 줄 없음
   await expect(bar(page)).toHaveCount(1);
   await expect(bar(page)).toHaveClass(/(^|\s)ds-seg(\s|$)/);
   await expect(bar(page).locator('.ds-seg-btn')).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']);
   await expect(bar(page).locator('[aria-pressed="true"]')).toHaveText([pressed]);
-  await expect(title(page, width)).toHaveText(viewName);
+  await titleState(page, width, viewName);
   // 막대는 화면 안, 하단바·화면 밖에 가리지 않는다.
   const b = await box(bar(page)), vh = page.viewportSize().height;
   expect(b.y + b.height).toBeLessThanOrEqual(vh + 0.5);
@@ -64,7 +72,7 @@ for (const width of WIDTHS) {
     else await page.locator('#appView>.app-nav .nav-btn[data-menu-id="read"]').click();
     await expect(page.locator('#outsideView')).toBeVisible();
     await expect(page.locator('#outsideView .os-tabs')).toHaveCount(0); // 화면 안 [글|밑줄|메모] 탭 줄도 없음
-    await barState(page, width, { pressed: '읽을 거리', viewName: '읽을 거리' });
+    await barState(page, width, { pressed: '읽을 거리', viewName: '전체' });
     await pickNowGroup(page, 'media');
     await expect(page.locator('[data-sf-note="outside"]')).toHaveText('새 글 2');
 
@@ -105,10 +113,10 @@ for (const width of WIDTHS) {
     // 뒤로가기 = 앞 화면(추천 → 읽을 거리).
     await page.goBack();
     await expect.poll(() => current(page)).toBe('recs');
-    await expect(title(page, width)).toHaveText('추천');
+    await titleState(page, width, '추천');
     await page.goBack();
     await expect.poll(() => current(page)).toBe('outside');
-    await expect(title(page, width)).toHaveText('읽을 거리');
+    await titleState(page, width, '전체');
     // 아래 막대 [읽을 거리]는 마지막으로 고른 칸으로(저장한 글에 갔다 와도).
     await barItem(page, 'saved').click();
     await expect.poll(() => current(page)).toBe('reading');
@@ -131,24 +139,24 @@ for (const width of WIDTHS) {
 
     await barItem(page, 'saved').click();
     await expect.poll(() => current(page)).toBe('reading');
-    await barState(page, width, { pressed: '저장한 글', viewName: '저장한 글' });
+    await barState(page, width, { pressed: '저장한 글', viewName: '' });
     const list = page.locator('#readingView [data-rd-list]');
     await expect(list.locator('.rd-row')).toHaveCount(25);
     await expect(list.locator('.rd-switch .ds-seg-btn')).toHaveText(['전체', '안 읽음 24']);
 
     await barItem(page, 'marks').click();
-    await barState(page, width, { pressed: '밑줄', viewName: '밑줄' });
+    await barState(page, width, { pressed: '밑줄', viewName: '' });
     await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe('marks');
     await expect(list.locator('[data-rd-marks]')).toBeVisible();
     await expect(list.locator('.rd-switch')).toHaveCount(0);
 
     await barItem(page, 'memos').click();
-    await barState(page, width, { pressed: '메모', viewName: '메모' });
+    await barState(page, width, { pressed: '메모', viewName: '' });
     await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe('memos');
     await expect(list.locator('[data-rd-memo-list]')).toBeVisible();
 
     await barItem(page, 'saved').click();
-    await barState(page, width, { pressed: '저장한 글', viewName: '저장한 글' });
+    await barState(page, width, { pressed: '저장한 글', viewName: '' });
     await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe(null);
     // 목록 마지막 줄이 막대에 가리지 않는다(끝까지 내렸을 때).
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -161,7 +169,7 @@ for (const width of WIDTHS) {
     // 다른 화면에서 막대 [밑줄]을 누르면 저장한 글의 밑줄 보기로 바로(먼저 [전체]를 그렸다 바꾸지 않음).
     await barItem(page, 'marks').click();
     await expect.poll(() => current(page)).toBe('reading');
-    await barState(page, width, { pressed: '밑줄', viewName: '밑줄' });
+    await barState(page, width, { pressed: '밑줄', viewName: '' });
     expect(errors).toEqual([]);
   });
 }
@@ -169,10 +177,10 @@ for (const width of WIDTHS) {
 for (const [query, view, pressed, name] of [
   ['?view=recs', 'recs', '읽을 거리', '추천'],
   ['?view=arsenal', 'arsenal', '읽을 거리', '아스날'],
-  ['?view=reading', 'reading', '저장한 글', '저장한 글'],
-  ['?view=reading&tab=marks', 'reading', '밑줄', '밑줄'],
-  ['?view=reading&tab=memos', 'reading', '메모', '메모'],
-]) for (const width of [412, 1280]) test(`옛 주소 ${query} ${width}: 새 자리(막대 '${pressed}' · 제목 '${name}')로 열린다`, async ({ page }) => {
+  ['?view=reading', 'reading', '저장한 글', ''],
+  ['?view=reading&tab=marks', 'reading', '밑줄', ''],
+  ['?view=reading&tab=memos', 'reading', '메모', ''],
+]) for (const width of [412, 1280]) test(`옛 주소 ${query} ${width}: 새 자리(막대 '${pressed}' · 제목 '읽기${name ? ` · ${name} ▾` : ''}')로 열린다`, async ({ page }) => {
   test.setTimeout(90000);
   await page.setViewportSize({ width, height: 860 });
   const errors = [];
@@ -191,7 +199,7 @@ test('운영자 기능이 없는 사람: 아래 막대는 [저장한 글 · 밑�
   await expect.poll(() => current(page)).toBe('reading');
   await expect(bar(page).locator('.ds-seg-btn')).toHaveText(['저장한 글', '밑줄', '메모']);
   await expect(pick(page)).toHaveCount(0);
-  await expect(page.locator('[data-mobile-view-name]')).toHaveText('저장한 글');
+  await expect(page.locator('[data-mobile-view-name] .read-title-name')).toHaveText('읽기');
 });
 
 // RULE-한번에그리기(AGENTS.md 4절): 화면이 처음 보인 순간부터 아래 막대 칸 수·눌린 칸·제목이 최종 모양(늦게 생기거나 바뀌지 않음).
