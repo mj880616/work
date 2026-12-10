@@ -819,6 +819,9 @@ jobs:
       - name: Check phone note reading head bar shows only while pulling down (NOTE-머리줄스크롤표시)
         run: node --test tests/note-head-peek.test.mjs
 
+      - name: Check file to note parts keep original order, drop headers, split long documents (NOTE-파일로노트)
+        run: node --test tests/doc-note.test.mjs
+
       - name: Check reading head reappears on scroll up model (V91-RD1 읽기-머리다시보기)
         run: node --test tests/read-head-reveal-model.test.mjs
 
