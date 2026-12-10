@@ -161,7 +161,7 @@ test('News [언론] 폰 412: 좌우로 밀어도 탭은 그대로(RSW1), ⋯ 메
   for (const dx of [-120, 120]) {
     await swipe(dx);
     await page.waitForTimeout(150);
-    await expect(page.locator('[data-read-bar-item="feed"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-read-bar] [data-read-bar-item="feed"]')).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate(() => window.KPTURouter?.current)).toBe('outside');
     await expect(page.locator('#nowPanelNews')).toBeVisible();
     await expect(page.locator('#outsideRoot')).toHaveAttribute('data-tab', 'media');
