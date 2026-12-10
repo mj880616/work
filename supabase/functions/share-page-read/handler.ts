@@ -133,22 +133,29 @@ export function noteMirror(blocks: unknown): Map<string, string> | null {
 export async function photoKey(pageId: string, src: string): Promise<string> {
   return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${pageId}:${src}`)));
 }
-// 노트 글 안 사진 칸의 drive: src(중복 없이, MAX_MEDIA개까지).
+// 노트 글 안 사진 칸의 drive: src(중복 없이, MAX_MEDIA개까지). 공유 미리보기 사진(요청 3666, 사진 attrs.cover === true)으로
+// 고른 사진이 있으면 그 사진을 맨 앞에 둔다 — 링크 미리보기는 이 차례의 첫 사진을 쓰고, 글 읽기(사진 서명)는 차례와 무관하다.
 export function noteDriveSrcs(note: NoteRow): string[] {
   const found = new Set<string>();
+  let cover: string | null = null;
   const walk = (node: unknown, depth: number) => {
     if (!node || typeof node !== "object" || depth > MAX_NOTE_DEPTH || found.size >= MAX_MEDIA) return;
     if (Array.isArray(node)) { for (const n of node) walk(n, depth + 1); return; }
     const o = node as Record<string, unknown>;
     if (o.type === "image" && o.attrs && typeof o.attrs === "object") {
-      const src = (o.attrs as Record<string, unknown>).src;
-      if (typeof src === "string" && DRIVE_SRC.test(src)) found.add(src);
+      const a = o.attrs as Record<string, unknown>, src = a.src;
+      if (typeof src === "string" && DRIVE_SRC.test(src)) { found.add(src); if (a.cover === true && !cover) cover = src; }
     }
     if (Array.isArray(o.content)) walk(o.content, depth + 1);
   };
   const d = note.doc && typeof note.doc === "object" ? note.doc as Record<string, unknown> : null;
   if (d && d.v === "ed1") walk(d.doc, 0);
-  return [...found];
+  return coverFirst([...found], cover);
+}
+// 공유 미리보기 사진(요청 3666): 고른 한 장을 맨 앞으로(목록에 있을 때만). 없으면 글 차례 그대로(= 기본, 글 첫 사진).
+export function coverFirst<T>(list: T[], cover: T | null): T[] {
+  if (cover === null || !list.includes(cover)) return list;
+  return [cover, ...list.filter((x) => x !== cover)];
 }
 export const SIGN_SECONDS = 300;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -198,19 +205,20 @@ function blocksPreviewText(blocks: unknown[]): string | null {
 // 글 블록(doc) 안 사진 칸의 src "share:<id>"를 모은다(중복 없이, MAX_MEDIA개까지). 모양이 달라도 오류 없이 건너뛴다.
 export function sharePhotoIds(blocks: unknown[]): string[] {
   const found = new Set<string>();
+  let cover: string | null = null;
   const walk = (node: unknown, depth: number) => {
     if (!node || typeof node !== "object" || depth > 40 || found.size >= MAX_MEDIA) return;
     if (Array.isArray(node)) { for (const n of node) walk(n, depth + 1); return; }
     const o = node as Record<string, unknown>;
     if (o.type === "image" && o.attrs && typeof o.attrs === "object") {
-      const src = (o.attrs as Record<string, unknown>).src;
-      if (typeof src === "string" && src.startsWith("share:") && UUID.test(src.slice(6))) found.add(src.slice(6));
+      const a = o.attrs as Record<string, unknown>, src = a.src;
+      if (typeof src === "string" && src.startsWith("share:") && UUID.test(src.slice(6))) { found.add(src.slice(6)); if (a.cover === true && !cover) cover = src.slice(6); }
     }
     if (Array.isArray(o.content)) walk(o.content, depth + 1);
     if (o.doc) walk(o.doc, depth + 1);
   };
   for (const b of blocks) if (b && typeof b === "object" && (b as Record<string, unknown>).type === "doc") walk((b as Record<string, unknown>).doc, 0);
-  return [...found];
+  return coverFirst([...found], cover);
 }
 
 // BLOG ①: 명진 블로그 화면(bokdoong.com, docs/design/blog.md 5절) 정확히 하나를 더한다.
