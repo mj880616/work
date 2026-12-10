@@ -133,7 +133,7 @@ import {fitHeight} from './auto-grow.js'; // UI-줄입력늘어나기
 import { SPLIT_QUERY } from './screen-width.mjs'; // FILES-폴드나무목록 ⑦: 노트 폴더 나무 | 목록은 펼친 폴드(600px~)부터 — 공용 판정 한 곳
 // NOTE-주소로 가져오기 2단계: 가져오는 중인 노트 줄('○○에서 가져오는 중…')과 열린 노트 맨 위 원문 칸(그리는 곳은 note-import-view.js 한 곳).
 import { NOTE_IMPORT_EVENT, isImporting, importIntoNote } from './note-import.js';
-// NOTE-파일로노트(요청 #4019): PDF·한글 파일 → 노트 나무. 만드는 중인 맨 위 노트 줄의 날짜 자리에 '만드는 중 n/m쪽' 작은 막대(사용자 결정 나 A).
+// NOTE-파일로노트(요청 4019): PDF·한글 파일 → 노트 나무. 만드는 중인 맨 위 노트 줄의 날짜 자리에 '만드는 중 n/m쪽' 작은 막대(사용자 결정 나 A).
 import { DOC_NOTE_EVENT, isMakingDocNote, docNoteProgress, startDocNote } from './doc-note-import.js';
 import { progressText, progressValue, isDocFile } from './doc-note-import-model.mjs';
 import { noteLinkUrl } from './note-import-model.mjs';
