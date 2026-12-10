@@ -1824,7 +1824,14 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // NTB2: 저장한 본문에서 블록을 지운 하위 노트들을 휴지통으로(basket-record-delete.js trashSubnotes — 알림 한 줄 '하위 노트 n개를 휴지통으로 옮겼어요 · 되돌리기').
   async function sendSubsToTrash(parentId, ids, owner) {
     let result;
-    try { result = await trashSubnotes(ids, {rt}); } catch { result = {status:'failed', ids:[]}; }
+    // [되돌리기] 뒤: 노트 목록을 다시 읽어 되살린 하위 노트가 (블록이 없으니) 본문 끝에 다시 보이게 한다.
+    const onRestored = async () => {
+      const fresh = await freshRead(() => readNoteDocs(rt));
+      if (owner !== scope()) return;
+      notes = fresh.notes; links = fresh.links; renderList();
+      if (selected && !editing) { selected = notes.find(n => n.id === selected.id) || selected; paintRead(); }
+    };
+    try { result = await trashSubnotes(ids, {rt, onRestored}); } catch { result = {status:'failed', ids:[]}; }
     if (owner !== scope()) return;
     for (const sid of result.ids || []) dropTrashed(sid);
     if (result.ids?.length) { renderList(); if (selected?.id === parentId && !editing) paintRead(); }

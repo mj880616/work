@@ -291,8 +291,8 @@ async function deleteNoteToTrash(noteId,{rt,isCurrent,confirmed=false,ask,movedT
 
 // NTB2 하위 노트 블록(docs/design/note-child-blocks.md 3-3): 노트 본문에서 하위 노트 블록을 지우고 저장하면 그 하위 노트들을 휴지통으로 —
 // 노트 [삭제]와 같은 휴지통 길(owner-RLS DELETE → 서버가 휴지통 표시, 하위의 하위도 함께)이고 묻기는 부른 쪽이 먼저 한다(2개 이상일 때).
-// 알림은 '하위 노트 n개를 휴지통으로 옮겼어요 · 되돌리기' 한 줄, [되돌리기]는 옮긴 노트를 모두 되살린다. 반환 {status, ids(실제로 간 것)}.
-export async function trashSubnotes(ids,{rt=window.KPTURuntime}={}){
+// 알림은 '하위 노트 n개를 휴지통으로 옮겼어요 · 되돌리기' 한 줄, [되돌리기]는 옮긴 노트를 모두 되살린 뒤 onRestored(열린 노트 화면 다시 읽기)를 부른다. 반환 {status, ids(실제로 간 것)}.
+export async function trashSubnotes(ids,{rt=window.KPTURuntime,onRestored=()=>{}}={}){
   const list=[...new Set((Array.isArray(ids)?ids:[]).map(String))];
   if(!list.length)return {status:'none',ids:[]};
   const owner=scope(rt);
@@ -311,6 +311,7 @@ export async function trashSubnotes(ids,{rt=window.KPTURuntime}={}){
     let failed=null;
     for(const id of gone){const result=await restoreFromTrashKind('note',id,rt);if(!result.ok&&!failed)failed=result.message;}
     window.dispatchEvent(new Event('kptu:basket-notes-restored'));window.dispatchEvent(new Event('kptu:basket-links-changed'));
+    try{await onRestored();}catch{/* 화면 다시 읽기 실패는 되살리기 결과와 무관 */}
     return failed?{status:'failed',message:failed}:{status:'restored',message:TRASH_TEXT.UNDO_DONE};
   }});
   return {status:gone.length===list.length?'deleted':'partial',ids:gone};
