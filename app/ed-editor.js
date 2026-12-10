@@ -60,7 +60,7 @@ import {visibleRoom} from './anchored-popup.js';
 import {noteLinkHref} from './note-link-model.mjs';
 import {TEXT_STYLES, DEFAULT_BODY, BODY_STYLES, TEXT_COLORS, HIGHLIGHTS, LIMITS, PHOTO_ROW_MAX, PHOTO_TILE_MIN, PHOTO_TILE_MAX, PHOTO_STACK_LINES, stackLines, fitRowWidths, fileSizeText, cleanDoc, emptyDoc, safeHref, nextCircled, CHECK_MARKER,
   circled, PHOTO_W_MIN, PHOTO_W_MAX, PHOTO_WHOLE_MIN, PHOTO_WHOLE_MAX, widthsOfRow, tableLayout, scaleWidths, stepWidths, evenWidths, BULLET_MARKERS, ORDER_MARKERS, autoMarker, bulletGlyph, orderedLabel,
-  RECORD_NODES, recordNodesOf, keepRecordNodes} from './ed-schema.mjs';
+  RECORD_NODES, recordNodesOf, keepRecordNodes, TOGGLE_DEPTH_MAX} from './ed-schema.mjs';
 import {renderDoc} from './ed-render.mjs';
 import {looksLikeMarkdown} from './note-markdown.mjs';
 import {markdownToDoc, markdownLettersOf} from './ed-markdown.mjs';
@@ -649,6 +649,27 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (tidyPics(pics).some((p, i) => p !== pics[i])) return true;
     return !pics.some(p => rowOf(p) !== null) && node.attrs.tile != null;
   };
+  // TGN1(요청 #4017): 접기 안 접기는 3단까지(ed-schema TOGGLE_DEPTH_MAX, 저장 정리와 같은 상한). 붙여넣기·끌기·묶기로 더 깊이 들어온 접기는
+  // 그 자리에서 펼친다(머리 줄 + 안쪽 줄이 차례대로 그 자리에 — 글자·사진은 그대로). 어떤 길로 들어와도 여기 한 곳이 고친다.
+  const foldLimit = new pm.Plugin({
+    appendTransaction(trs, old, st) {
+      if (!trs.some(tr => tr.docChanged)) return null;
+      let deep = null;
+      const walk = (node, start, folds) => node.forEach((c, off) => {
+        if (deep) return;
+        const pos = start + off;
+        if (c.type === N.toggle && folds >= TOGGLE_DEPTH_MAX) { deep = {node: c, pos}; return; }
+        if (!c.isLeaf && !c.isTextblock) walk(c, pos + 1, folds + (c.type === N.toggle ? 1 : 0));
+      });
+      const tr = st.tr;
+      for (let guard = 0; guard < 200; guard++) {
+        deep = null; walk(tr.doc, 0, 0);
+        if (!deep) break;
+        tr.replaceWith(deep.pos, deep.pos + deep.node.nodeSize, deep.node.content);
+      }
+      return tr.docChanged ? tr : null;
+    },
+  });
   const rowsPlugin = new pm.Plugin({
     appendTransaction(trs, old, st) {
       if (!trs.some(tr => tr.docChanged)) return null;
@@ -998,7 +1019,11 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   if (tabMoves) { delete keys.Tab; delete keys['Shift-Tab']; }
   // ED③ 노트 shortcuts (only with shortcuts: true). Headings and lists stay what the buttons make (body style, automatic markers).
   // A list or quote is not started inside a table cell, a list item or a code block (only a plain top-level line).
-  const topLine = $s => $s.depth === 1 && $s.parent.type === N.paragraph;
+  // TGN1(요청 #4017): 접기 안쪽 줄도 같은 바로 쓰기(문서 → 접기 → 접기 사슬의 본문 줄). 접기 머리 줄(▸ 줄)은 '# ' 같은 제목만(TGH1) —
+  // 목록·인용·코드·구분선은 머리 줄 자리에 들어갈 수 없어 편집기 규칙이 저절로 거절한다(아래 '---'는 직접 막음).
+  const holdChain = $s => { for (let d = 0; d < $s.depth; d++) { const n = $s.node(d); if (n.type !== N.doc && n.type !== N.toggle) return false; } return true; };
+  const topLine = $s => $s.depth >= 1 && $s.parent.type === N.paragraph && holdChain($s);
+  const foldHead = $s => $s.depth >= 2 && $s.node($s.depth - 1).type === N.toggle && $s.index($s.depth - 1) === 0;
   const onlyTop = rule => { const handler = rule.handler; rule.handler = (st, match, from, to) => topLine(st.doc.resolve(from)) ? handler(st, match, from, to) : null; return rule; };
   const shortcutRules = shortcuts ? [
     onlyTop(pm.textblockTypeInputRule(/^(#{1,3})\s$/, N.heading, m => ({level: m[1].length}))),
@@ -1011,7 +1036,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     onlyTop(pm.wrappingInputRule(/^\s*\[\s?\]\s$/, N.bullet_list, {marker: CHECK_MARKER})),
     new pm.InputRule(/^---$/, (st, match, start) => {
       const $s = st.doc.resolve(start);
-      if (!topLine($s)) return null;
+      if (!topLine($s) || foldHead($s)) return null;
       const from = $s.before(), tr = st.tr.replaceWith(from, $s.after(), [N.horizontal_rule.create(), N.paragraph.create({style: DEFAULT_BODY})]);
       return tr.setSelection(pm.TextSelection.create(tr.doc, from + 2));
     }),
@@ -1038,7 +1063,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   }});
   const plugins = [recordGuard, noteLinkKeys, blockKeys, resizePlugin, pm.columnResizing({handleWidth: 6, cellMinWidth: 32, defaultCellMinWidth: 48, View: TableView}),
     pm.history(), ...(shortcuts ? [pm.inputRules({rules: shortcutRules}), pm.keymap(shortcutKeys)] : []),
-    pm.keymap(keys), pm.keymap(pm.baseKeymap), pm.gapCursor(), pm.tableEditing(), pastePlugin, endLinePlugin, rowsPlugin, gtaskDedupe(pm, N)];
+    pm.keymap(keys), pm.keymap(pm.baseKeymap), pm.gapCursor(), pm.tableEditing(), pastePlugin, endLinePlugin, foldLimit, rowsPlugin, gtaskDedupe(pm, N)];
   // 문서가 그림으로 시작하면 ProseMirror의 첫 선택이 그 그림(블록 선택)이 된다. 아직 아무도 누르지 않았는데 선택돼 있으면
   // 화면엔 표시가 없고, 사용자가 그 그림을 처음 눌러도 '같은 선택'이라 표시(선택 테두리·손잡이)가 안 뜬다 → 처음엔 글 커서로 시작한다.
   const startState = (d) => {
@@ -1245,8 +1270,9 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         // NOTE-사진우클릭(2026-12-07): 사진 메뉴는 '메뉴가 가리키는 사진 한 장'(target = 그 사진의 자리)에만 적용한다 — ⠿ 메뉴와 PC 우클릭이 같은 이 목록을 쓴다.
         // 지금 선택을 따르지 않는다(다른 블록·묶음의 첫 사진이 골라져 있어도 그 사진이 바뀌지 않게). 항목은 실행하기 직전에 그 사진을 고른 뒤 같은 함수를 부른다.
         // 글 폭 넘게 보기·보이는 위치 옮기기 같은 사진 항목이 더해질 때도 여기(와 ed-block-menu-model.mjs의 표)에 한 줄씩 더한다.
-        extras: (node, index, target) => {
-          const at = () => { let pos = 0; for (let i = 0; i < index; i++) pos += view.state.doc.child(i).nodeSize; return pos; };
+        // TGN1: blockPos = 그 블록의 문서 자리(접기 안 블록도).
+        extras: (node, blockPos, target) => {
+          const at = () => blockPos;
           // 글 폭 넘게 보기(이슈 3698): 글 폭 선을 쓰는 화면(노트·일기)의 사진·사진 묶음·표에만. 폰·폴드 접은 화면(600px 미만)은 글 폭을 안 쓰니 없다. 켜짐 표시 = on.
           // 블록 전체에 걸리는 항목이라 가리키는 사진(target)과 무관하게 준다.
           const wide = lineWidth && wideRoom() && (node.type === N.table || node.type === N.photo_row || (node.type === N.image && !node.attrs.wrap))
@@ -2648,10 +2674,10 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (!src || src.type !== N.image) return false;
     if (dest.full) { showNote(`한 줄에는 사진 ${PHOTO_ROW_MAX}장까지 놓을 수 있어요.`); return true; }
     const srcEnd = srcPos + src.nodeSize, $s = st.doc.resolve(srcPos), inRowNow = $s.parent.type === N.photo_row;
-    if (dest.gap != null) {
+    if (dest.at != null) {
+      // dest.at = 놓을 틈의 문서 자리(ed-blocks gapPos — 문서 맨 바깥이나 접기 안).
       if (!inRowNow) return false;
-      let at = 0; for (let i = 0; i < dest.gap && i < st.doc.childCount; i++) at += st.doc.child(i).nodeSize;
-      const tr = st.tr.delete(srcPos, srcEnd), ins = tr.mapping.map(at);
+      const tr = st.tr.delete(srcPos, srcEnd), ins = tr.mapping.map(dest.at);
       tr.insert(ins, src);
       try { tr.setSelection(pm.NodeSelection.create(tr.doc, ins)); } catch { /* the row plugin may move things */ }
       view.dispatch(pm.closeHistory(tr).scrollIntoView()); // 한 동작 = ↶ 한 번(바로 앞 동작과 합쳐지지 않게)
