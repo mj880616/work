@@ -6,9 +6,13 @@
 // 담당 여부 저장(app_suborganization_assignees·app_profile_workplaces)·서버 함수는 그대로다 — 이 화면이 더는 쓰지 않을 뿐, 자료는 지우지 않는다.
 const rt=window.KPTURuntime;
 let user=null,workspaceId=null;
-// S71-34 PROFILE-이름만(사용자 11/26 결정): 기본 정보는 이름(닉네임) 하나다.
-// 소속·부서·직책은 화면에서 받지도 읽지도 보내지도 않는다. 이미 저장된 값과 DB 칸(app_profiles.union_name·department_name·job_title)은 지우지 않는다(사용자 결정 대기).
-const EMPTY_SAVED={name:''};
+// S71-34 PROFILE-이름만(사용자 11/26 결정) + UIU2 소속 한 줄(요청 3638 ④ A, 2026-12-10 사용자 결정, docs/design/ui-unify-3638.md):
+// '이름' 장은 이름(닉네임)과 `소속` 한 줄(자유 입력) 두 칸이다. 서버 칸은 그대로다(DB 변경 없음): 소속은 app_profiles.union_name(60자 한 줄 검사)에 저장한다.
+// 옛 부서·직책 값(department_name·job_title)이 남아 있으면 소속 칸에 이어 한 줄로 보여 준다(지우지 않음). 사람이 소속 줄을 고쳐 저장할 때만
+// 그 한 줄이 셋을 대신하므로 union_name=그 줄, department_name·job_title=null로 함께 보낸다(같은 글이 두 번 이어 보이지 않게). 고치지 않으면 아무것도 보내지 않는다.
+const EMPTY_SAVED={name:'',affil:''};
+const AFFIL_MAX=60;
+const affilOf=p=>[p?.union_name,p?.department_name,p?.job_title].map(v=>String(v||'').replace(/\s+/g,' ').trim()).filter(Boolean).join(' ');
 let saved={...EMPTY_SAVED},bound=false;
 const SAVED_MS=2000;
 const api=(path,options={})=>rt.api(path,options);
@@ -43,7 +47,7 @@ const feedAttrs=v=>({'data-ps-goto':v.view,...(ops?.isOpsEntry(v)?{class:ops.OPS
 const pageHtml=key=>`<div class="sl-page ps-page" data-ps-page="${key}" hidden aria-label="${titleOf(key)}"><div class="sl-page-head"><button type="button" class="icon-btn sl-back" data-ps-back aria-label="뒤로">‹</button><h2 class="sl-page-title">${titleOf(key)}</h2></div>${pageBody(key)}</div>`;
 const pageBody=key=>PAGE_BODY[key]||'';
 const PAGE_BODY={
-  name:`<div class="sl-group"><div class="sl-row"><input id="psName" type="text" placeholder="이름" aria-label="이름" autocomplete="off"></div></div><p class="sl-note">닉네임 써도 돼요</p><p class="sl-status" id="psNameState" role="status" aria-live="polite"></p>`,
+  name:`<div class="sl-group"><div class="sl-row ps-field"><label class="ps-field-label" for="psName">이름</label><input id="psName" type="text" placeholder="이름" aria-label="이름" autocomplete="off"></div><div class="sl-row ps-field"><label class="ps-field-label" for="psAffil">소속</label><input id="psAffil" type="text" placeholder="예: 소속·부서·직책" aria-label="소속" autocomplete="off" maxlength="${AFFIL_MAX}"></div></div><p class="sl-note">닉네임 써도 돼요</p><p class="sl-status" id="psNameState" role="status" aria-live="polite"></p>`,
   home:'<div id="psHomeOffPanel"></div>',
   push:'<div id="psPushPanel"></div>',
   backup:'<div id="psBackupPanel"></div>',
@@ -77,7 +81,7 @@ const pageAvailable=key=>key===''||(PAGES.includes(key)&&(!HIDEABLE.includes(key
 function show(key){
   key=PAGES.includes(key)?key:'';
   if(!pageAvailable(key))key='';
-  if(page==='name'&&key!=='name')void saveName();
+  if(page==='name'&&key!=='name')void saveNamePage();
   const was=page;page=key;
   document.querySelectorAll('#profileView [data-ps-page]').forEach(el=>{el.hidden=el.dataset.psPage!==key});
   if(was!==key){
@@ -98,11 +102,12 @@ function leavePage(){
 }
 async function context(){if(!rt?.session||!(await rt.session.ensure()))return false;user=await api('/auth/v1/user');const rows=await api(`/rest/v1/app_workspace_members?user_id=eq.${user.id}&select=workspace_id&limit=1`);workspaceId=rows?.[0]?.workspace_id||null;return !!workspaceId}
 const nameValue=()=>($('#psName')?.value||'').trim();
-const FIELDS=[['#psName','name']];
+const affilValue=()=>($('#psAffil')?.value||'').replace(/\s+/g,' ').trim();
+const FIELDS=[['#psName','name'],['#psAffil','affil']];
 async function load(){
   if(!user&&!(await context()))return false;
-  const [profile]=await Promise.all([api(`/rest/v1/app_profiles?user_id=eq.${user.id}&select=user_id,display_name&limit=1`),loadFeeds(),loadWeekly()]);
-  const p=profile?.[0]||{},next={name:p.display_name||user.user_metadata?.display_name||''};
+  const [profile]=await Promise.all([api(`/rest/v1/app_profiles?user_id=eq.${user.id}&select=user_id,display_name,union_name,department_name,job_title&limit=1`),loadFeeds(),loadWeekly()]);
+  const p=profile?.[0]||{},next={name:p.display_name||user.user_metadata?.display_name||'',affil:affilOf(p)};
   // 고치던 칸(서버 값과 달라진 칸)은 덮어쓰지 않는다. 고치지 않은 칸만 서버 값으로 맞춘다.
   for(const [id,key] of FIELDS){const el=$(id);if(el&&el.value.trim()===saved[key])el.value=next[key]}
   saved=next;
@@ -146,18 +151,31 @@ function emitProfileChange(){window.dispatchEvent(new CustomEvent('kptu:profile-
 // 이름: 바꾸면 바로 저장(칸을 벗어날 때·Enter·장을 떠날 때). 빈 이름은 저장하지 않고 저장된 이름으로 되돌린다. 저장은 한 줄로 세운다.
 let nameChain=Promise.resolve(),nameSaving=false,nameTimer=null;
 function sayName(text,error=false){const el=$('#psNameState');if(!el)return;el.textContent=text;el.classList.toggle('sl-error',!!error);clearTimeout(nameTimer);if(text&&!error)nameTimer=setTimeout(()=>{if(el.textContent===text)el.textContent=''},SAVED_MS)}
-function saveName(){
-  const value=nameValue(),el=$('#psName');
-  if(!user||value===saved.name)return nameChain;
-  if(!value){if(el)el.value=saved.name;sayName('이름을 입력해 주세요.',true);return nameChain}
+// 저장 하나의 길: 이름·소속 중 바뀐 칸만 보낸다(이름만 바꾸면 display_name만, 소속만 바꾸면 소속 칸만). 빈 소속은 지우기(null)다.
+function patchProfile(body,apply){
   nameSaving=true;
   nameChain=nameChain.then(async()=>{
-    try{await api(`/rest/v1/app_profiles?user_id=eq.${user.id}`,{method:'PATCH',body:{display_name:value,updated_at:new Date().toISOString()}});saved={...saved,name:value};sayName('저장했어요');emitProfileChange()}
+    try{await api(`/rest/v1/app_profiles?user_id=eq.${user.id}`,{method:'PATCH',body:{...body,updated_at:new Date().toISOString()}});apply();sayName('저장했어요');emitProfileChange()}
     catch{sayName('저장하지 못했어요. 다시 해 주세요.',true)}
     finally{nameSaving=false;renderRoot()}
   });
   return nameChain;
 }
+function saveName(){
+  const value=nameValue(),el=$('#psName');
+  if(!user||value===saved.name)return nameChain;
+  if(!value){if(el)el.value=saved.name;sayName('이름을 입력해 주세요.',true);return nameChain}
+  return patchProfile({display_name:value},()=>{saved={...saved,name:value}});
+}
+function saveAffil(){
+  const value=affilValue();
+  if(!user||value===saved.affil)return nameChain;
+  if([...value].length>AFFIL_MAX){sayName(`소속은 ${AFFIL_MAX}자까지 써 주세요.`,true);return nameChain}
+  return patchProfile({union_name:value||null,department_name:null,job_title:null},()=>{saved={...saved,affil:value}});
+}
+// '이름' 장을 떠날 때: 고치던 두 칸 모두.
+function saveNamePage(){void saveName();return saveAffil()}
+const namePageDirty=()=>(nameValue()&&nameValue()!==saved.name)||(!!$('#psAffil')&&affilValue()!==saved.affil);
 function bind(){
   if(bound)return;bound=true;
   const view=$('#profileView');
@@ -169,14 +187,14 @@ function bind(){
     if(go){const view=go.dataset.psGoto,openView=window.KPTUDeferredFeatures?.openView;if(openView)void openView(view);else window.KPTURouter?.go(view,{source:'delegated'});return}
     if(e.target.closest?.('[data-ps-back]'))leavePage();
   });
-  view?.addEventListener('change',e=>{if(e.target.matches?.('#psName'))void saveName()});
-  view?.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('#psName')){e.preventDefault();void saveName()}});
+  view?.addEventListener('change',e=>{if(e.target.matches?.('#psName'))void saveName();else if(e.target.matches?.('#psAffil'))void saveAffil()});
+  view?.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.matches?.('#psName')){e.preventDefault();void saveName()}else if(e.target.matches?.('#psAffil')){e.preventDefault();void saveAffil()}});
   window.KPTURouter?.on?.('profile',detail=>{show(detail?.sub||'');return load()});
   window.addEventListener('kptu:sub-changed',e=>{if(e.detail?.view!=='profile')return;if(!e.detail.sub)entered=false;show(e.detail.sub||'')});
 }
-// 이름 장을 떠나면(다른 화면으로 가도) 고치던 이름을 저장한다. 묻지 않는다(바꾸면 바로 저장).
-window.addEventListener('kptu:before-view-change',e=>{if(window.KPTURouter?.current==='profile'&&e.detail?.view!=='profile'&&page==='name')void saveName()});
-window.addEventListener('beforeunload',e=>{if($('#profileView')&&!$('#profileView').classList.contains('hidden')&&(nameSaving||(page==='name'&&nameValue()&&nameValue()!==saved.name))){e.preventDefault();e.returnValue=''}});
+// 이름 장을 떠나면(다른 화면으로 가도) 고치던 이름·소속을 저장한다. 묻지 않는다(바꾸면 바로 저장).
+window.addEventListener('kptu:before-view-change',e=>{if(window.KPTURouter?.current==='profile'&&e.detail?.view!=='profile'&&page==='name')void saveNamePage()});
+window.addEventListener('beforeunload',e=>{if($('#profileView')&&!$('#profileView').classList.contains('hidden')&&(nameSaving||(page==='name'&&namePageDirty()))){e.preventDefault();e.returnValue=''}});
 // '계정' 장: [내 공간](허용된 사람만 — 서버가 정함, myspace-return.js) · 폰 위젯(폰 앱에서만) · 계정 삭제(따로 떨어진 묶음).
 function renderAccountRows(allowed=window.__KPTU_MYSPACE_ALLOWED__){const box=$('#profileView [data-ps-account-rows]');if(!box||!sl)return;box.innerHTML=allowed?sl.groupHtml([sl.navRow({label:'내 공간',attrs:{id:'psMySpaceEntry','data-goto':'myspace'}})]):''}
 window.addEventListener('kptu:myspace-access',event=>renderAccountRows(event.detail?.allowed));
