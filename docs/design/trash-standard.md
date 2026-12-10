@@ -260,6 +260,8 @@
 
 ### 6-6. 사업 기록 휴지통 ①(Expand, `20261210300000_project_record_trash_cols`) — 읽는 길 전수 표(2026-12-10, TRASH4)
 
+> TRASH4-fix(2026-12-10): 첫 dry-run이 사전 확인에서 멈췄다(진행상황 표 `app_project_workstreams`의 허용 정책이 운영에만 있고 대상이 PUBLIC으로 추정 — SEC-PUBLIC정책표). 이 표들의 숨김 정책은 대상을 **PUBLIC**(모든 역할)으로 둔다. restrictive라 좁히기만 하고, authenticated 대상이면 PUBLIC 허용 정책을 타는 다른 역할을 거르지 못하기 때문이다. 기존 PUBLIC 허용 정책은 바꾸지 않고(별도 정지 지점), 사전 확인이 '진행상황 표에만·대상 PUBLIC 하나·주인 검사 조건식·항상 참 아님·anon/PUBLIC 표 권한 없음'일 때만 통과시킨다.
+
 조직 기록 ①과 같은 틀. 세 표 `app_business_records`(사업 기록 줄)·`app_project_progress_updates`(진행 기록)·`app_project_workstreams`(진행상황)에 `deleted_at` 칸과 restrictive 숨김 정책만 더한다. 아직 아무도 칸을 채우지 않으므로 화면 변화 없음. 진행 기록·진행상황의 허용 정책은 저장소에 없고 운영에만 있어(`20261023232000` 참고) 사전 확인은 이름 대신 '표마다 허용 정책 있음·anon/PUBLIC 대상 정책 없음'을 본다. 시험 `tests/security/project-record-trash-readers.test.mjs`가 아래 목록을 저장소 원문에서 고정한다.
 
 | 읽는 곳 | 종류 | 권한 | 거르기 |
