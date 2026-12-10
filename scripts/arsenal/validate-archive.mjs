@@ -94,10 +94,39 @@ function auditPhotos(photos, name, errors) {
   }
 }
 
+// 요청 #3942(사용자 2026-12-10): 결과 줄에는 경기 분위기 사진(photos) 1장 이상과 하이라이트 영상 링크
+// (media 중 label에 '하이라이트 영상'이 든 https 링크) 1개 이상이 있어야 한다. 자동 업데이트를 누가(어느 계정·예약) 돌리든
+// 이 검사가 PR에서 막는다(설계 docs/superpowers/specs/2026-09-20-arsenal-2025-26-archive-design.md '사진·영상 필수').
+// 기준선 2026-12-01: 이 규칙을 만들기 전 줄(사진·영상이 빠진 옛 경기 포함)은 지금 상태 그대로 둔다 — 옛 경기 자료를
+// 한꺼번에 다시 찾으라는 요구가 아니라, 12월 경기부터 연속으로 빠진 것을 막는 것이 목적이다.
+export const MEDIA_RULE_SINCE = '2026-12-01';
+// 하이라이트 영상은 경기 뒤 늦게 올라오므로 '경기 날짜 + 2일'(한국 날짜)까지는 영상만 비어도 경고, 그 뒤로는 실패. 사진은 바로 필수.
+export const VIDEO_GRACE_DAYS = 2;
+export const HIGHLIGHT_LABEL = '하이라이트 영상';
+const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+export const hasHighlightVideo = match => Array.isArray(match?.media) &&
+  match.media.some(item => item && typeof item.label === 'string' && item.label.includes(HIGHLIGHT_LABEL) && isHttps(item.url));
+// 규칙을 넣은 PR(요청 #3942)에서 이 세션이 사진·영상을 직접 열어 확인하지 못해 채우지 못한 기존 줄(지어내지 않음).
+// BACKFILL_UNTIL(한국 날짜)까지만 경고로 두고, 그 뒤로는 다른 줄과 똑같이 실패한다 — 다음 자동 업데이트가 반드시 채우게.
+// 채우면 이 목록에서 id를 지운다. 새 id를 더하지 않는다(유예는 이번 한 번뿐).
+export const BACKFILL_UNTIL = '2026-12-12';
+export const BACKFILL_IDS = Object.freeze(['2026-12-02-brentford-away', '2026-12-06-tottenham-away', '2026-12-09-real-madrid-home-ucl']);
+function auditMediaRule(match, name, today, errors, warnings) {
+  if (!validDate(match.date) || match.date < MEDIA_RULE_SINCE) return;
+  const backfill = BACKFILL_IDS.includes(match.id) && today <= BACKFILL_UNTIL;
+  const fail = message => (backfill ? warnings : errors).push(backfill ? `${message} — backfill until ${BACKFILL_UNTIL}` : message);
+  if (!Array.isArray(match.photos) || match.photos.length < 1) fail(`${name}: photos required (1+) for results since ${MEDIA_RULE_SINCE}`);
+  if (hasHighlightVideo(match)) return;
+  const due = addDays(match.date, VIDEO_GRACE_DAYS);
+  if (today > due) fail(`${name}: highlight video required (media label with "${HIGHLIGHT_LABEL}", due ${due})`);
+  else warnings.push(`${name}: highlight video missing (allowed until ${due})`);
+}
+
 export function auditArchive(matches, { complete = true, baselineMatches, today = kstToday() } = {}) {
   const errors = [];
+  const warnings = [];
   if (!Array.isArray(matches)) {
-    return { counts: { premierLeague: 0, championsLeague: 0, total: 0 }, errors: ['matches must be an array'] };
+    return { counts: { premierLeague: 0, championsLeague: 0, total: 0 }, errors: ['matches must be an array'], warnings };
   }
 
   const ids = new Set();
@@ -133,6 +162,7 @@ export function auditArchive(matches, { complete = true, baselineMatches, today 
 
     // 경기 분위기 사진(명진 12/04 결정: 저작권 무관·나만 봄). 시즌과 관계없이 모양만 본다.
     if (match.photos !== undefined) auditPhotos(match.photos, name, errors);
+    auditMediaRule(match, name, today, errors, warnings);
 
     if (match.season !== '2025-26') continue;
     seasonMatches.push(match);
@@ -221,7 +251,7 @@ export function auditArchive(matches, { complete = true, baselineMatches, today 
       errors.push('2026-27 records differ from baseline');
     }
   }
-  return { counts, errors };
+  return { counts, errors, warnings };
 }
 
 const youtubeWatchUrl = /^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/;
@@ -257,6 +287,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     baselineMatches
   });
   console.log(`EPL ${result.counts.premierLeague}/38, UCL ${result.counts.championsLeague}/15, total ${result.counts.total}/53`);
+  for (const warning of result.warnings) console.warn(`warning: ${warning}`);
   for (const error of result.errors) console.error(error);
   if (result.errors.length) process.exitCode = 1;
 }

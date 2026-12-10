@@ -20,6 +20,18 @@ const kstToday = new Date(Date.parse(PAGE_NOW) + 9 * 3600e3).toISOString().slice
 const NEXT = context.window.ARSENAL_MATCHES.filter(m => m.upcoming === true && m.date >= kstToday);
 const newest = [...ALL].sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))[0];
 
+// 요청 #3942: 승패를 가른 핵심·아르테타의 선택·다음 경기에서 볼 것 — 늘 펼친 칸(제목 + 글머리 목록, summary 없음), 화면에 보임.
+const OPEN_KEYS = ['decisive', 'arteta', 'nextWatch'];
+async function expectOpenSections(page) {
+  for (const key of OPEN_KEYS) {
+    const sec = review(page).locator(`.ars-sec[data-ars-sec="${key}"]`);
+    await expect(sec).toHaveJSProperty('tagName', 'SECTION');
+    await expect(sec.locator('summary')).toHaveCount(0);
+    await expect(sec.locator('.ars-sec-title')).toBeVisible();
+    await expect(sec.locator('ul > li').first()).toBeVisible();
+  }
+}
+
 async function start(page, width) {
   const errors = [], data = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -76,7 +88,10 @@ test('아스날 폰 390: 메뉴 창 맨 아래에서 열고, 자료는 그때 �
   await expect(review(page)).toContainText('38R');
   await expect(review(page).getByRole('region', { name: '득점·도움 기록' })).toBeVisible();
   await expect(review(page).locator('.ars-sec')).toHaveCount(4);
-  await expect(review(page).locator('.ars-sec[open]')).toHaveCount(1);
+  // 요청 #3942: '경기 한눈에 보기'만 접는 칸(처음 펼침). 나머지 셋은 늘 펼친 칸 — 접기 단추(summary) 없음, 내용은 글머리 목록.
+  await expect(review(page).locator('details.ars-sec')).toHaveCount(1);
+  await expect(review(page).locator('details.ars-sec[open]')).toHaveAttribute('data-ars-sec', 'summary');
+  await expectOpenSections(page);
   for (const link of await review(page).locator('a').all()) {
     expect(await link.getAttribute('href')).toMatch(/^https:\/\//);
     await expect(link).toHaveAttribute('target', '_blank');
@@ -113,6 +128,7 @@ test('아스날 PC 1280: 왼쪽 메뉴 [읽기] 아래 하위 줄에서 열고, 
   await expect(review(page)).toHaveAttribute('data-ars-review', newest.id);
   await expect(rows(page).first()).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#arsenalRoot [data-ars-back]')).toHaveCount(0);
+  await expectOpenSections(page);
   await page.locator('#arsenalRoot [data-ars-season]').selectOption('2025-26');
   await page.locator('#arsenalRoot [data-ars-competition]').selectOption('UEFA Champions League');
   await page.locator('#arsenalRoot [data-ars-row]').filter({ hasText: '파리 생제르맹' }).click();
@@ -154,13 +170,16 @@ test('아스날 PC 1440: 스크롤 막대는 화면 하나, 아래쪽 옛 경기
   expect(head.y).toBeGreaterThanOrEqual(0); expect(head.y).toBeLessThan(200);
   // 접힌 칸 제목 앞 펼침 표시: 공용 꺾쇠(S51-33 UI-접기꺾쇠) — 접힘 ⌄, 펼침 ⌃(180도). 기본 표시는 숨김.
   const mark = s => { const c = getComputedStyle(s, '::before'); return { mask: (c.webkitMaskImage || c.maskImage || '').includes('svg'), turn: c.transform }; };
-  const marks = await review(page).locator('.ars-sec').evaluateAll((list, f) => list.map(d => ({ open: d.open, ...(new Function('return ' + f)())(d.querySelector('summary')) })), mark.toString());
-  expect(marks.length).toBeGreaterThan(1);
+  const marks = await review(page).locator('details.ars-sec').evaluateAll((list, f) => list.map(d => ({ open: d.open, ...(new Function('return ' + f)())(d.querySelector('summary')) })), mark.toString());
+  expect(marks.length).toBe(1);
   for (const m of marks) { expect(m.mask).toBe(true); expect(m.turn).toBe(m.open ? 'matrix(-1, 0, 0, -1, 0, 0)' : 'none'); }
-  const key = await review(page).locator('.ars-sec:not([open])').first().getAttribute('data-ars-sec');
-  const closed = review(page).locator(`.ars-sec[data-ars-sec="${key}"] summary`);
-  await closed.click(); await expect(review(page).locator(`.ars-sec[data-ars-sec="${key}"]`)).toHaveAttribute('open', '');
-  await expect.poll(() => closed.evaluate(s => getComputedStyle(s, '::before').transform)).toBe('matrix(-1, 0, 0, -1, 0, 0)');
+  // 한눈에 보기는 지금처럼 접고 펼 수 있다(접힘 ⌄ / 펼침 ⌃). 늘 펼친 셋은 그대로 보인다.
+  const fold = review(page).locator('details.ars-sec[data-ars-sec="summary"]'), toggle = fold.locator('summary');
+  await toggle.click(); await expect(fold).not.toHaveAttribute('open', '');
+  await expect.poll(() => toggle.evaluate(s => getComputedStyle(s, '::before').transform)).toBe('none');
+  await toggle.click(); await expect(fold).toHaveAttribute('open', '');
+  await expect.poll(() => toggle.evaluate(s => getComputedStyle(s, '::before').transform)).toBe('matrix(-1, 0, 0, -1, 0, 0)');
+  await expectOpenSections(page);
   expect(f.errors).toEqual([]);
 });
 
@@ -204,4 +223,18 @@ test('아스날 PC 1280: 주소의 match 경기가 골라져 있고, 다른 경�
   await page.reload();
   await expect(page.locator('#arsenalView')).toBeVisible();
   await expect(page.locator(`#arsenalRoot [data-ars-row="${newest.id}"]`)).toHaveAttribute('aria-pressed', 'true');
+});
+
+// 요청 #3942: 폰 412에서도 세 칸(승패를 가른 핵심·아르테타의 선택·다음 경기에서 볼 것)은 접기 단추 없이 늘 펼쳐져 있고 가로로 넘치지 않는다.
+test('아스날 폰 412: 리뷰의 세 칸은 늘 펼침(글머리 목록), 한눈에 보기만 접는 칸', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.setViewportSize({ width: 412, height: 915 });
+  await openHome(page, { query: `?view=arsenal&match=${newest.id}` });
+  await expect(review(page)).toHaveAttribute('data-ars-review', newest.id);
+  await expect(review(page).locator('details.ars-sec')).toHaveCount(1);
+  await expect(review(page).locator('details.ars-sec[open]')).toHaveAttribute('data-ars-sec', 'summary');
+  await expectOpenSections(page);
+  expect(await noWideScroll(page)).toBe(true);
+  expect(errors).toEqual([]);
 });
