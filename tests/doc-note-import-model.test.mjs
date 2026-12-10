@@ -39,6 +39,8 @@ test('진행 글자·막대(시안 나 A)', () => {
   assert.equal(progressValue({phase:'reading', step:25, pages:50}), 35);
   assert.equal(progressValue({phase:'saving', done:12, total:12}), 100);
   assert.equal(doneText(5), '노트 5개를 만들었어요.');
+  assert.equal(doneText(5, 0), '노트 5개를 만들었어요.');
+  assert.equal(doneText(5, 3), '노트 5개를 만들었어요 · 못 넣은 그림 3개'); // DOCIMP3: 쪽 그림으로도 못 넣은 그림 수
 });
 
 test('실패 이유: 읽는 쪽 오류 코드 → 짧은 이유 → 일상어', () => {
@@ -48,7 +50,7 @@ test('실패 이유: 읽는 쪽 오류 코드 → 짧은 이유 → 일상어', 
   assert.equal(failReason({code:'upload'}), 'upload');
   assert.equal(failReason(new Error('뭔가')), 'read');
   assert.match(failText('too_many'), /60개/);
-  assert.match(failText('empty'), /스캔/);
+  assert.match(failText('empty'), /글이나 그림이 없어요/); // DOCIMP3: 스캔 쪽은 쪽 그림으로 들어가므로 '스캔은 못 함' 안내를 쓰지 않는다
 });
 
 test('맨 위 노트 본문: 원문 정보 한 줄 + 원본 파일 + 첫 장 앞 글(하위 노트 목록은 화면의 하위 노트 칸이 보임 — 본문에 다시 넣지 않음)', () => {

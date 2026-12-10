@@ -60,20 +60,37 @@ async function readDoc(job) {
   if (kind !== docKind(job.file.name)) throw fail('not_doc');
   if (kind === 'pdf') {
     const lib = await pdfjs();
-    const {readPdf, renderFigure} = await import('./pdf-note-read.mjs');
+    const {readPdf, pageImages} = await import('./pdf-note-read.mjs');
     const task = lib.getDocument({data:bytes.slice(), cMapUrl:new URL('cmaps/', PDF_LIB).href, cMapPacked:true, isEvalSupported:false, disableFontFace:true, useSystemFonts:false, verbosity:0});
     let doc;
     try { doc = await task.promise; } catch (error) { throw error?.name === 'PasswordException' ? fail('encrypted') : error; }
     const pages = doc.numPages;
     setProgress(job, {phase:'reading', step:0, pages});
     const ir = await readPdf(lib, doc, {title:fileBaseName(job.file.name), onPage:n => { if (!sameUser(job)) throw fail('login'); setProgress(job, {phase:'reading', step:n, pages}); }});
-    // 그림 사진: 그 쪽을 다시 열어 그림 자리만 그려 JPEG로(긴 변 1600px).
-    const images = new Map();
-    for (const f of ir.figures) {
-      try { const page = await doc.getPage(f.page); images.set(f.ref, await renderFigure(page, f.box)); page.cleanup?.(); }
-      catch { /* 그리지 못한 그림은 자리('올리지 못한 사진')만 남는다 */ }
+    // 그림 사진(DOCIMP3): 쪽마다 한 번 그려 그림 자리를 잘라 낸다. 자르지 못한 그림은 그 쪽 전체 한 장으로 바꾸고, 그것도 못 하면 못 넣은 그림으로 센다.
+    const images = new Map(), byPage = new Map(), drop = new Set(), swap = new Map();
+    let lost = 0; const why = new Map();
+    for (const f of ir.figures) byPage.set(f.page, [...(byPage.get(f.page) || []), f]);
+    for (const [n, figs] of byPage) {
+      if (!sameUser(job)) throw fail('login');
+      let page = null;
+      try {
+        page = await doc.getPage(n);
+        const out = await pageImages(page, figs);
+        for (const [ref, blob] of out.images) images.set(ref, blob);
+        if (out.page) { images.set(out.page.ref, out.page.blob); swap.set(out.page.replaces[0], {ref:out.page.ref, alt:`${n}쪽 전체`}); out.page.replaces.slice(1).forEach(r => drop.add(r)); }
+        lost += out.lost.length;
+        for (const e of out.errors) why.set(e, (why.get(e) || 0) + 1);
+      } catch (error) {
+        lost += figs.length;
+        const e = String(error?.name || 'Error').replace(/[^A-Za-z]/g, '').slice(0, 40) || 'Error';
+        why.set(e, (why.get(e) || 0) + 1);
+      } finally { page?.cleanup?.(); }
     }
-    return {ir, pages, images, close:() => task.destroy()};
+    if (swap.size || drop.size) ir.blocks = ir.blocks.filter(b => !(b.t === 'img' && drop.has(b.ref))).map(b => (b.t === 'img' && swap.has(b.ref) ? {...b, ...swap.get(b.ref)} : b));
+    // 못 넣은 그림: 숫자와 오류 이름만(내용 없음) — 끝 알림 '못 넣은 그림 n개'와 개발 도구 콘솔에서 본다.
+    if (lost) console.warn('[doc-note] 못 넣은 그림', lost, Object.fromEntries(why));
+    return {ir, pages, images, lost, close:() => task.destroy()};
   }
   const {readHwpx, hwpxImageBytes} = await import('./hwpx-note-read.mjs');
   setProgress(job, {phase:'reading', step:0, pages:0});
@@ -86,7 +103,7 @@ async function readDoc(job) {
     try { const raw = await hwpxImageBytes(hwpx, im.name); if (raw?.length) images.set(im.ref, new Blob([raw], {type:im.mime})); }
     catch { /* 꺼내지 못한 그림은 자리만 남는다 */ }
   }
-  return {ir, pages:ir.pages, images, close:() => {}};
+  return {ir, pages:ir.pages, images, lost:ir.images.filter(im => !images.has(im.ref)).length, close:() => {}};
 }
 
 // HWP → HWPX: 숨긴 칸막이 편집기 하나를 열어 바꾸고 바로 닫는다(회의 파일 글 읽기 createHwpReader와 같은 칸막이).
@@ -181,7 +198,7 @@ async function runJob(job) {
       await setNoteSource({id:job.id}, () => source, job.rt);
     }
     lastFail.delete(job.id);
-    return {state:'ok', count:tree.count};
+    return {state:'ok', count:tree.count, lost:reading.lost || 0};
   } catch (error) {
     const reason = failReason(error);
     lastFail.set(job.id, reason);
@@ -208,9 +225,9 @@ function report(event) {
   if (event.type !== 'done') return;
   const outcome = event.outcome || {state:'failed', reason:'read'};
   if (outcome.state === 'skipped' || outcome.state === 'gone') { emit(job.id, 'gone'); return; }
-  emit(job.id, outcome.state === 'ok' ? 'done' : 'failed', {reason:outcome.reason || null, count:outcome.count || 0});
+  emit(job.id, outcome.state === 'ok' ? 'done' : 'failed', {reason:outcome.reason || null, count:outcome.count || 0, lost:outcome.lost || 0});
   if (!sameUser(job)) return;
-  if (outcome.state === 'ok') notify(doneText(outcome.count), {record:false});
+  if (outcome.state === 'ok') notify(doneText(outcome.count, outcome.lost), {record:false, ...(outcome.lost ? {ms:5000} : {})});
   else notify(failText(outcome.reason), {record:false, ms:5000, actions:[{label:'다시 시도', run:({close}) => { close(); pickAgain({id:job.id, rt:job.rt}); }}]});
 }
 function enqueue(job) {

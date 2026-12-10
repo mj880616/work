@@ -77,7 +77,7 @@ const FAIL = {
   encrypted:'암호가 걸린 파일이라 열 수 없어요.',
   too_big:'파일이 너무 커요(50MB·200쪽까지).',
   too_many:`노트가 ${NOTE_COUNT_MAX}개를 넘게 생겨서 멈췄어요.`,
-  empty:'읽을 글이 없어요. 사진으로 찍은(스캔) PDF는 아직 노트로 만들지 못해요.',
+  empty:'읽을 글이나 그림이 없어요.',
   read:'파일을 읽지 못했어요.',
   upload:'사진이나 원본 파일을 올리지 못했어요.',
   save:'노트를 저장하지 못했어요.',
@@ -93,7 +93,8 @@ export function failReason(error) {
   if (['too_many', 'empty', 'upload', 'save', 'login', 'stopped'].includes(code)) return code;
   return 'read';
 }
-export const doneText = n => `노트 ${n}개를 만들었어요.`;
+// lost = 그리지도 쪽 그림으로 바꾸지도 못한 그림 수(DOCIMP3) — 자리('올리지 못한 사진')만 남은 그림이 있으면 함께 알린다.
+export const doneText = (n, lost = 0) => (lost > 0 ? `노트 ${n}개를 만들었어요 · 못 넣은 그림 ${lost}개` : `노트 ${n}개를 만들었어요.`);
 
 // 맨 위 노트 본문(설계 7절 2): 원문 정보 한 줄 + 원본 파일 + 첫 장 앞 글. file = {src:'drive:<id>', name, size}(올린 원본).
 // 하위 노트 목록은 노트 화면의 '하위 노트' 칸(노트 나무, NTR1)이 보이므로 본문에 연결 줄을 다시 넣지 않는다(같은 목록 두 번 없음).
