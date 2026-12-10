@@ -7,7 +7,7 @@ import {mount as mountMedia, release as releaseMedia} from './arsenal-media.js';
 // - 자료 app/arsenal/matches.js(window.ARSENAL_MATCHES)는 이 화면을 처음 열 때만 불러온다(view-loader가 이 모듈도 열 때만 부름 → 첫 화면 속도 영향 없음).
 // - 위 줄: 시즌·대회 고르기·경기 수(상대 찾기는 맨 위 칸 '아스날에서 찾기', S70-57). 아래: 경기 목록(최신순) + 고른 경기 리뷰.
 //   PC(761px~)는 목록 1/3 · 리뷰 2/3 두 칸, 폰은 목록 → 리뷰 한 칸(KPTURouter.layer, 뒤로 한 번 = 목록).
-// - 리뷰: 날짜·대회·경기장 줄, 점수, 득점·도움, 판정(한 문장 요약, 늘 보임), 묶음 넷(첫 묶음만 펼침), 주요 통계, 영상·참고 링크(https만, 새 탭).
+// - 리뷰: 날짜·대회·경기장 줄, 점수, 득점·도움, 판정(한 문장 요약, 늘 보임), 묶음 넷(한눈에 보기만 접는 칸, 나머지 셋은 늘 펼침), 주요 통계, 영상·참고 링크(https만, 새 탭).
 // 저장하는 것 없음(읽기 전용 화면, 기기 저장 없음). 거르기 값은 이 탭 메모리에만.
 import {ALL, normalizeMatches, seasonsOf, competitionsOf, competitionText, filterMatches, pickMatch, dateText, scoreText,
   goalsOf, reviewSections, statsOf, linksOf, safeUrl, mediaOf, photosOf, RESULT_KIND, upcomingOf, upcomingText, broadcastOf, kstToday} from './arsenal-model.mjs';
@@ -82,7 +82,12 @@ const linkHtml = (url, label) => `<a href="${esc(url)}" target="_blank" rel="noo
 
 function reviewHtml(m) {
   const goalsUrl = safeUrl(m.goalsSource), timeUrl = safeUrl(m.goalsTimeSource);
-  const sections = reviewSections(m).map((s, i) => `<details class="ars-sec" data-ars-sec="${s.key}"${i === 0 ? ' open' : ''}><summary>${esc(s.title)}</summary><ul>${s.items.map(item => `<li>${esc(item)}</li>`).join('')}</ul></details>`).join('');
+  // '경기 한눈에 보기'만 접는 칸(처음 펼침), 나머지 셋은 늘 펼친 칸(제목 + 글머리 목록, 접기 단추 없음, 요청 #3942).
+  const sections = reviewSections(m).map(s => {
+    const items = `<ul>${s.items.map(item => `<li>${esc(item)}</li>`).join('')}</ul>`;
+    return s.fold ? `<details class="ars-sec" data-ars-sec="${s.key}" open><summary>${esc(s.title)}</summary>${items}</details>`
+      : `<section class="ars-sec" data-ars-sec="${s.key}" aria-label="${esc(s.title)}"><h3 class="ars-sec-title">${esc(s.title)}</h3>${items}</section>`;
+  }).join('');
   const media = mediaOf(m).rest, sources = linksOf(m.sources), hasMedia = mediaOf(m).videos.length || photosOf(m).length;
   return `<article class="ars-review" data-ars-review="${esc(m.id)}">
 ${pc.matches ? '' : '<button type="button" class="ars-back" data-ars-back>‹ 목록</button>'}

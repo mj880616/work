@@ -272,3 +272,47 @@ test('removing or changing existing 2026-27 media, or adding a non-video link, i
   badVideo.recent.media = [{ label: '영상', url: 'https://www.youtube.com/watch?v=short' }, ...(badVideo.recent.media ?? [])];
   assert.match(auditArchive(badVideo.data, { complete: false, baselineMatches: original }).errors.join(' '), /2026-27/);
 });
+
+// 요청 #3942: 2026-12-01 이후 결과 줄은 사진 1장 이상 + 하이라이트 영상 링크(label '하이라이트 영상') 1개 이상.
+// 영상은 경기 날짜 + 2일까지는 경고, 그 뒤로는 실패. 사진은 바로 필수. 기준선 전 줄은 그대로 허용.
+const rulePhoto = { url: 'https://img.example/a.jpg', label: '사진', credit: 'AP', link: 'https://img.example/gallery' };
+const resultLine = (patch = {}) => {
+  const data = copy();
+  const line = structuredClone(data.find(m => m.season === '2025-26'));
+  Object.assign(line, { id: 'rule-test', season: '2026-27', date: '2026-12-09', photos: [rulePhoto], media: [video] }, patch);
+  data.push(line);
+  return data;
+};
+const ruleErrors = (data, today) => auditArchive(data, { complete: false, today }).errors.filter(e => e.startsWith('rule-test'));
+
+test('results since 2026-12-01 with a photo and a highlight video pass', () => {
+  assert.deepEqual(ruleErrors(resultLine(), '2026-12-20'), []);
+});
+
+test('results since 2026-12-01 without photos fail at once', () => {
+  assert.match(ruleErrors(resultLine({ photos: [] }), '2026-12-09').join(' '), /photos required/);
+  const data = resultLine();
+  delete data.at(-1).photos;
+  assert.match(ruleErrors(data, '2026-12-09').join(' '), /photos required/);
+});
+
+test('missing highlight video is a warning until date + 2 days, then a failure', () => {
+  const noVideo = () => resultLine({ media: [{ label: '경기 리포트 · ESPN', url: 'https://www.espn.com/x' }] });
+  const early = auditArchive(noVideo(), { complete: false, today: '2026-12-11' });
+  assert.deepEqual(early.errors.filter(e => e.startsWith('rule-test')), []);
+  assert.match(early.warnings.join(' '), /rule-test: highlight video missing/);
+  assert.match(ruleErrors(noVideo(), '2026-12-12').join(' '), /highlight video required/);
+  const data = resultLine();
+  delete data.at(-1).media;
+  assert.match(ruleErrors(data, '2026-12-12').join(' '), /highlight video required/);
+});
+
+test('results before 2026-12-01 and upcoming lines are not held to the photo/video rule', () => {
+  assert.deepEqual(ruleErrors(resultLine({ date: '2026-11-29', photos: [], media: [] }), '2026-12-20'), []);
+});
+
+test('the current archive satisfies the photo/video rule', () => {
+  const current = loadArchive(readFileSync(new URL('../../app/arsenal/matches.js', import.meta.url), 'utf8'));
+  const errors = auditArchive(current, { complete: false }).errors.filter(e => /photos required|highlight video required/.test(e));
+  assert.deepEqual(errors, []);
+});
