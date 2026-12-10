@@ -369,3 +369,23 @@ test('사진이 올라간 뒤 다른 곳에서 글이 바뀌었으면 저장은 
  await expect(f.box).toBeVisible();
  expect(f.notes[0].raw_text).toBe('다른 사람이 고친 글');
 });
+// 요청 3667: 사진이 올라가는 '도중'에 다른 곳에서 글이 바뀌면, 올린 뒤 노트를 다시 읽을 때 그 새 판(남의 고침이 든 판)으로 이 편집의 기준 판을 옮기지 않는다.
+// 옮기면 [저장]이 그 고침을 덮어쓴다. 사진 한 장(다시 읽기가 있는 길)과 사진 글자 읽기 뒤 다시 읽기 둘 다 같은 한 곳(followBase)이 지킨다.
+for(const width of [412,1280]){
+ test(`사진이 올라가는 도중 다른 곳에서 글이 바뀌면 저장은 거절되고 그 고침이 남는다(${width})`,async({page})=>{
+  const f=await fixture(page,{width,upDelay:1500});
+  await pick(page,f.box,[three('가짜.png')]);
+  await expect(f.field.locator('figure.ed-photo .up-tile-over')).toHaveCount(1,{timeout:3000});
+  // 올리는 중에 다른 곳(다른 기기)에서 글을 고쳤다.
+  f.notes[0].raw_text='다른 곳에서 고친 글';f.notes[0].updated_at='2026-10-22T04:00:00Z';
+  await expect.poll(()=>f.uploads.length,{timeout:8000}).toBe(1);
+  await expect(f.field.locator('.up-tile-over')).toHaveCount(0);
+  await page.waitForTimeout(300); // 올린 뒤 다시 읽기가 끝날 때까지
+  await page.keyboard.type(' 내 고침');
+  await save(page).click();
+  await expect(page.locator('body')).toContainText('그사이 바뀌었어요');
+  await expect(f.box).toBeVisible();
+  expect(f.notes[0].raw_text).toBe('다른 곳에서 고친 글');
+  expect(f.errors).toEqual([]);
+ });
+}

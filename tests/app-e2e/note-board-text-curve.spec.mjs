@@ -90,6 +90,45 @@ const blankPoint = (page, from = 'bottom') => page.locator('[data-nb-scroll]').e
 }, from);
 const touch = (cdp, type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p.x, y: p.y, id: i })) });
 async function swipe(cdp, from, to, steps = 10) { for (let i = 1; i <= steps; i++) await touch(cdp, 'touchMove', [{ x: from.x + (to.x - from.x) * i / steps, y: from.y + (to.y - from.y) * i / steps }]); }
+const boardTf = page => page.locator('[data-nb-board]').evaluate(n => n.style.transform);
+const patchCount = calls => calls.filter(x => x.method === 'PATCH').length;
+// #3674 BOARD-선고른뒤휘기: ① 안 고른 선 위 끌기 = 판 이동(선은 직선 그대로, 저장 없음, 메뉴 없음)
+// ② 짧게 누르면 고르기·메뉴 ③ 고른 선을 끌면 곡선(판은 그대로, 끄는 동안 메뉴 숨김) → 저장, 놓으면 고른 채 메뉴가 다시 보인다.
+// cdp가 있으면 손가락(폰), 없으면 마우스(PC).
+async function selectThenBend(page, id, linkCalls, cdp = null) {
+  const drag = async (from, to) => {
+    if (cdp) { await touch(cdp, 'touchStart', [from]); await swipe(cdp, from, to, 6); return () => touch(cdp, 'touchEnd', []); }
+    await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 6 });
+    return () => page.mouse.up();
+  };
+  const before = patchCount(linkCalls), tf0 = await boardTf(page);
+  const m0 = await lineMid(page, id);
+  let end = await drag(m0, { x: m0.x + m0.nx * 60, y: m0.y + m0.ny * 60 });
+  expect(await dOf(page, id)).toMatch(/L/);
+  await end();
+  expect(await boardTf(page)).not.toBe(tf0); // 판이 움직였다
+  await expect(menu(page)).toBeHidden();
+  await expect(page.locator(`[data-nb-line="${id}"]`)).not.toHaveClass(/nb-line-sel/);
+  await page.waitForTimeout(350);
+  expect(patchCount(linkCalls)).toBe(before);
+  // 이 시험은 시계를 멈춰 둔다(openHome) — 판 이동 직후 0.3초 선 누름 막기가 풀리도록 시계를 1초 넘긴다.
+  await page.clock.setFixedTime(await page.evaluate(() => Date.now() + 1000));
+  // 짧게 누르기 = 고르기(메뉴)
+  const m = await lineMid(page, id);
+  if (cdp) await page.touchscreen.tap(m.x, m.y); else await page.mouse.click(m.x, m.y);
+  await expect(menu(page)).toBeVisible();
+  await expect(page.locator(`[data-nb-line="${id}"]`)).toHaveClass(/nb-line-sel/);
+  // 고른 선 끌기 = 곡선
+  const tf1 = await boardTf(page);
+  end = await drag(m, { x: m.x + m.nx * 70, y: m.y + m.ny * 70 });
+  expect(await dOf(page, id)).toMatch(/Q/);
+  await expect(menu(page)).toBeHidden(); // 끄는 동안은 숨김
+  await end();
+  await expect.poll(() => linkCalls.filter(x => x.method === 'PATCH').at(-1)?.body).toEqual({ shape: 'curve', bend_x: expect.any(Number), bend_y: expect.any(Number) });
+  expect(await boardTf(page)).toBe(tf1);
+  await expect(menu(page)).toBeVisible(); // 고른 채(이어 휠 수 있다)
+  await expect(page.locator(`[data-nb-line="${id}"]`)).toHaveClass(/nb-line-sel/);
+}
 const noOverflow = page => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
 test('PC: 상자 만들기·수정·옮기기, 노트↔글 상자 선, 선 끌어 곡선·옮겨도 유지·새로고침 뒤 유지·직선 복귀, 삭제, 노트 목록에 안 나옴 (1440)', async ({ page }) => {
@@ -150,15 +189,9 @@ test('PC: 상자 만들기·수정·옮기기, 노트↔글 상자 선, 선 끌�
   const L1 = linkRows[0].id;
   await expect(page.locator(`[data-nb-line="${L1}"].nb-pending`)).toHaveCount(0);
   expect(await dOf(page, L1)).toMatch(/L/);
-  const m = await lineMid(page, L1);
-  await page.mouse.move(m.x, m.y); await page.mouse.down();
-  await page.mouse.move(m.x + m.nx * 30, m.y + m.ny * 30, { steps: 3 });
-  await page.mouse.move(m.x + m.nx * 70, m.y + m.ny * 70, { steps: 3 });
-  expect(await dOf(page, L1)).toMatch(/Q/);
-  await expect(menu(page)).toBeHidden();
-  await page.mouse.up();
-  await expect.poll(() => linkCalls.filter(x => x.method === 'PATCH').at(-1)?.body).toEqual({ shape: 'curve', bend_x: expect.any(Number), bend_y: expect.any(Number) });
-  await expect(menu(page)).toBeHidden(); // 끌기는 메뉴가 아니다
+  // #3674: 고르지 않은 선은 끌어도 휘지 않는다(판 이동). 먼저 눌러 고른 뒤 끌어야 곡선.
+  await selectThenBend(page, L1, linkCalls);
+  await page.keyboard.press('Escape');
   const bent = { ...linkRows[0] };
   expect(Math.abs(bent.bend_y)).toBeGreaterThan(0.1);
   // 글 상자를 옮겨도 곡선이 따라온다(저장 값은 그대로, 경로는 바뀜).
@@ -190,6 +223,7 @@ test('PC: 상자 만들기·수정·옮기기, 노트↔글 상자 선, 선 끌�
   // 둘째 선: 끌어 휘었다가 거의 일직선 자리로 되돌려 놓으면 직선 그대로(서버에 곡선을 보내지 않음).
   const L2 = linkRows[1].id, patchesBefore = linkCalls.filter(x => x.method === 'PATCH').length;
   const m3 = await lineMid(page, L2);
+  await page.mouse.click(m3.x, m3.y); await expect(menu(page)).toBeVisible(); // 먼저 골라야 휜다(#3674)
   await page.mouse.move(m3.x, m3.y); await page.mouse.down();
   await page.mouse.move(m3.x + m3.nx * 60, m3.y + m3.ny * 60, { steps: 4 });
   expect(await dOf(page, L2)).toMatch(/Q/);
@@ -210,6 +244,7 @@ test('PC: 상자 만들기·수정·옮기기, 노트↔글 상자 선, 선 끌�
   await page.mouse.up();
   await page.waitForTimeout(300);
   expect(linkCalls.filter(x => x.method === 'PATCH').length).toBe(patchesBefore);
+  await page.keyboard.press('Escape'); await expect(menu(page)).toBeHidden(); // 고른 선 풀기
   // 노트 목록·검색에는 글 상자가 없다.
   await page.locator('.nv-switch [data-note-view="list"]').click();
   await expect(page.locator('[data-note-rows]')).toContainText('가 생각');
@@ -277,14 +312,9 @@ test('폰: [+ 상자]·두 번 누르기로 만들기, 누르면 고르기·다�
   expect(linkRows[0]).toMatchObject({ from_text: t1, from_note: null, to_note: 'n3', to_text: null, shape: 'line' });
   const L = linkRows[0].id;
   await expect(page.locator(`[data-nb-line="${L}"].nb-pending`)).toHaveCount(0);
-  // 선 위를 끌면 곡선(판 이동이 아니다).
-  const tf = await page.locator('[data-nb-board]').evaluate(n => n.style.transform);
-  const m = await lineMid(page, L);
-  await touch(cdp, 'touchStart', [m]); await swipe(cdp, m, { x: m.x + m.nx * 60, y: m.y + m.ny * 60 }, 6);
-  expect(await dOf(page, L)).toMatch(/Q/);
-  await touch(cdp, 'touchEnd', []);
-  await expect.poll(() => linkCalls.filter(x => x.method === 'PATCH').at(-1)?.body).toEqual({ shape: 'curve', bend_x: expect.any(Number), bend_y: expect.any(Number) });
-  expect(await page.locator('[data-nb-board]').evaluate(n => n.style.transform)).toBe(tf);
+  // #3674: 고르지 않은 선 위를 끌면 판 이동(휘지 않음), 짧게 눌러 고른 뒤 끌면 곡선(판 이동이 아니다).
+  await selectThenBend(page, L, linkCalls, cdp);
+  await page.keyboard.press('Escape');
   await expect(menu(page)).toBeHidden();
   // 짧게 누르면 선 메뉴(아래 탭에 가리지 않음).
   const m2 = await lineMid(page, L);
