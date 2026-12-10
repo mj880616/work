@@ -96,7 +96,7 @@ export function reportGroupWhy(m) {
   if (!m) return '';
   if (m.report_group_by === 'series') return '자동: 같은 회의 이름 2회 이상';
   if (m.report_group_by === 'word') return '자동: 제목 낱말';
-  if (m.report_group_by === 'ai') return m.report_group_why ? `AI: ${m.report_group_why}` : 'AI가 고름';
+  if (m.report_group_by === 'ai') return m.report_group_why ? `AI: ${m.report_group_why}` : 'AI가 정함';
   if (m.report_group_by === 'none') return '자동으로 못 정함';
   if (!m.report_group_by) return '아직 정하는 중';
   return '';
