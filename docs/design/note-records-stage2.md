@@ -53,3 +53,33 @@
 
 - DB(`supabase/tests/`): 조직 기록 입력 → 조직 노트 자리·날짜 줄·틀 칸, 고침·옮김·휴지통·조직 이름 바뀜이 노트에 반영, 다른 작업공간 노트 안 건드림, 노트에서 기록 부분을 고치면 거절(DB-1).
 - 화면 전후: 조직 기록·사업 보고 화면, 주간보고, 한글 파일 결과는 DB-1에서 바뀌지 않음(읽는 곳 그대로) — 기존 사진 시험 통과로 확인.
+
+## 5. DB-2 모양(노트 → 옛 표) [추천] — NTR3
+
+- 작성: 2026-12-10, 작업 세션 NTR3. DB-1(#3989) 위.
+- **길은 서버 함수 하나**: `public.app_record_note_save(노트 id, 새 본문, 기준 시각)`(SECURITY DEFINER·`search_path=''`, 실행권은 `authenticated`만, anon·PUBLIC 없음). 편집기는 기록 노트를 저장할 때 이 함수만 부른다. 표에 직접 고치는 길(PostgREST update)은 DB-1 지킴이가 그대로 막는다 — 그래서 기록 부분이 바뀌는 길은 이 함수 하나뿐이고, 한 번 부르면 노트와 옛 표가 **같은 거래**에서 함께 바뀐다.
+- 함수 안 순서: ① 로그인·주인 확인(`auth.uid()`와 노트 행의 작업공간으로만, 클라이언트가 보낸 작업공간 값 없음) → ② 기준 시각이 노트 `updated_at`과 다르면 거절(다른 기기에서 먼저 고침) → ③ 서버 쓰기 표시(sync 표시 표) 켜기 → ④ 새 날짜 줄에 기록 id를 서버가 붙여 노트 본문을 먼저 저장 → ⑤ 옛 표를 문장 하나씩(고침·새 줄·휴지통) 맞춤 → DB-1 거울이 그 문장마다 노트를 다시 정리(날짜 최신이 위, 사람 글은 그 기록 id를 따라감) → ⑥ 표시 끄기.
+- **되부름 막기**: 노트 → 옛 표는 트리거가 아니라 이 함수에서만 일어나고, 거울(옛 표 → 노트)은 노트 쪽에 트리거로 옛 표를 다시 쓰지 않는다. 함수는 거울이 도는 중(sync 표시가 이미 켜짐)이면 거절한다. 그래서 두 방향이 서로를 다시 부르는 고리가 없다.
+- 조직 노트(날짜 칩):
+  - 날짜 줄(`record_line`) 글 → 기록 한 줄(`raw_text`, 1~2만 자), 날짜 칩 → `occurred_at`의 날짜(시각은 그대로, 새 줄은 지금 시각), 바로 아래 상세(`record_detail`) → `doc`·`detail_text`.
+  - 기록 id 없는 날짜 줄 = 새 기록 1행(같은 조직·같은 작업공간). 다른 조직·휴지통·없는 id를 가리키면 거절.
+  - 날짜 칩을 지워 날짜 줄이 사라진 기록 = 휴지통(`deleted_at`, 지금 조직 기록 휴지통과 같은 칸). 그 줄의 글은 편집기가 보통 문단으로 남기므로 노트에서 보이고(사용자 결정 '보통 글이 되어 보고에서 빠짐'), 휴지통에서 되살리면 날짜 줄이 다시 생긴다.
+- 보고 노트(틀 칸): 날짜·제목·회의 이름·회차·장소 → `app_meetings` 같은 칸. 결과 블록(`record_body`)은 이번에도 서버만(결과·특이사항·다음 할 일 세 칸을 한 블록으로 보여 주므로 거꾸로 나누는 일은 ⑤ 읽는 곳 옮기기 때 함께) — 사업 보고 화면에서 고친다.
+- 다른 작업공간 0: 남의 노트 id를 넣으면 '없음'과 같은 거절(있는지도 알려 주지 않음). 함수는 노트 행의 작업공간 조직·보고만 건드린다.
+
+## 6. 4단계 소급(④) 설계 — 다음 PR
+
+- 할 일: 휴지통 밖 조직 기록이 있는 조직마다, 휴지통 밖 사업 보고마다 `private.app_record_note_sync`를 한 번씩 부르는 승인형 migration(같은 거래, 실패한 것은 '다시 맞출 일' 표에 개수로). 기존 기록 행은 한 줄도 바꾸지 않고 노트·폴더만 생긴다.
+- 크기: 아래 읽기 전용 SQL로 건수만 센다(내용은 보지 않음, 3절 '남의 기록 안 보기').
+
+```sql
+select
+  (select count(distinct u.organization_id) from public.app_suborganization_updates u where u.deleted_at is null) as org_notes_to_make,
+  (select count(*) from public.app_suborganization_updates u where u.deleted_at is null) as org_lines,
+  (select count(*) from public.app_meetings m where m.deleted_at is null) as report_notes_to_make,
+  (select count(distinct (m.workspace_id, m.series_name)) from public.app_meetings m where m.deleted_at is null and nullif(btrim(m.series_name), '') is not null) as series_notes_upper_bound,
+  (select count(*) from public.app_notes n where n.record_kind is not null) as record_notes_now,
+  (select count(*) from public.app_record_note_pending) as pending_now;
+```
+
+- 한 번에 너무 크면(조직 기록 수만 줄) 작업공간별로 나눠 여러 번 적용한다(같은 함수라 몇 번을 돌려도 결과가 같음).

@@ -33,7 +33,10 @@ const COLOR_NAMES = {red:1, orange:1, green:1, blue:1, purple:1, gray:1};
 const HIGHLIGHT_NAMES = {yellow:1, green:1, blue:1, pink:1, orange:1};
 // Block nodes and what they hold. Inline: text, hard_break.
 export const BLOCK_NODES = ['paragraph', 'heading', 'blockquote', 'bullet_list', 'ordered_list', 'list_item', 'horizontal_rule', 'vertical_rule',
-  'code_block', 'image', 'photo_row', 'file', 'table', 'table_row', 'table_cell', 'table_header', 'toggle'];
+  'code_block', 'image', 'photo_row', 'file', 'table', 'table_row', 'table_cell', 'table_header', 'toggle', 'columns', 'column'];
+// 좌우 칸(NOTE-칸세로선, 요청 3681): columns = 왼쪽·오른쪽 칸(column) 둘, 그 사이에 세로 구분선. 칸 안에는 사진·글 등 아무 블록(좌우 칸 자체는 빼고).
+// split = 왼쪽 칸이 차지하는 몫(%, COLS_SPLIT_MIN~COLS_SPLIT_MAX). 값이 없으면 반반(COLS_SPLIT_DEFAULT). 맨 위(문서 바로 아래)에만 놓인다.
+export const COLS_SPLIT_MIN = 20, COLS_SPLIT_MAX = 80, COLS_SPLIT_DEFAULT = 50;
 // Photo src is our own id, never an address: drive:<Drive file id> (notes·diary·updates, ③) or share:<photo id> (share pages, ②).
 // Until ② a photo is a place only (src null) with its description.
 export const PHOTO_SRC = /^(drive|share):[A-Za-z0-9_-]{1,200}$/;
@@ -173,6 +176,7 @@ const HOLDS = {
   paragraph:'inline', heading:'inline', code_block:'text',
   bullet_list:'list_item', ordered_list:'list_item', table:'table_row', table_row:'cell',
   horizontal_rule:'none', vertical_rule:'none', image:'none', file:'none', photo_row:'image',
+  columns:'column', column:'block',
   record_line:'inline', record_detail:'block', record_body:'block',
 };
 // NTR2 기록 노트(docs/design/note-records-stage2.md): 조직 노트의 날짜 줄(record_line: 날짜 칩 + 한 줄), 그 기록의 상세(record_detail),
@@ -220,6 +224,11 @@ function attrsOf(type, a) {
     return li.checked || li.gtask ? li : null;
   }
   if (type === 'toggle') return a.open === false ? {open:false} : null;
+  if (type === 'columns') {
+    // 범위 밖 숫자는 끝값(끌다 넘긴 값), 숫자가 아니면 반반.
+    var sp = typeof a.split === 'number' && isFinite(a.split) ? Math.round(Math.min(COLS_SPLIT_MAX, Math.max(COLS_SPLIT_MIN, a.split))) : COLS_SPLIT_DEFAULT;
+    return sp !== COLS_SPLIT_DEFAULT ? {split:sp} : null;
+  }
   if (type === 'record_line') {
     var rl = {rid:a.rid};
     if (typeof a.date === 'string' && RECORD_DATE.test(a.date)) rl.date = a.date;
@@ -347,7 +356,13 @@ function cleanChildren(parentType, list, depth, budget) {
     var n = list[i];
     if (!isObject(n)) continue;
     if (holds === 'block') {
-      if (TOP_BLOCKS[n.type] || (parentType === 'doc' && isRecordNode(n))) {
+      // 좌우 칸은 맨 위에만: 다른 칸·인용·목록 안에 온 좌우 칸은 그 칸들의 블록을 차례대로 그 자리에 푼다(글자·사진을 잃지 않음).
+      if (n.type === 'columns' && parentType !== 'doc') {
+        var cols = Array.isArray(n.content) ? n.content : [];
+        for (var c = 0; c < cols.length; c++) if (isObject(cols[c])) out.push.apply(out, cleanChildren(parentType, cols[c].content, depth + 1, budget));
+        continue;
+      }
+      if (TOP_BLOCKS[n.type] || (n.type === 'columns' && parentType === 'doc') || (parentType === 'doc' && isRecordNode(n))) {
         var b = cleanNode(n, depth, budget);
         // A photo row keeps 2..PHOTO_ROW_MAX photos; one photo is that photo again, and photos past the limit start the next row.
         if (b && b.type === 'photo_row') {
@@ -366,6 +381,7 @@ function cleanChildren(parentType, list, depth, budget) {
         if (t) out.push({type:'paragraph', attrs:{style:DEFAULT_BODY}, content:cleanInline([{type:'text', text:t}], budget, false)});
       }
     } else if (holds === 'image' && n.type === 'image') { var im = cleanNode(n, depth, budget); if (im) out.push(im); }
+    else if (holds === 'column' && n.type === 'column') { var col = cleanNode(n, depth, budget); if (col) out.push(col); }
     else if (holds === 'list_item' && n.type === 'list_item') { var li = cleanNode(n, depth, budget); if (li) out.push(li); }
     else if (holds === 'table_row' && n.type === 'table_row') { var tr = cleanNode(n, depth, budget); if (tr) out.push(tr); }
     else if (holds === 'cell' && (n.type === 'table_cell' || n.type === 'table_header')) { var td = cleanNode(n, depth, budget); if (td) out.push(td); }
@@ -385,8 +401,13 @@ function cleanNode(n, depth, budget) {
   else content = cleanChildren(type, n.content, depth + 1, budget);
   // Containers that must hold something get an empty paragraph (list item, quote, cell) or are dropped (list, table, row).
   if (!content.length) {
-    if (type === 'list_item' || type === 'blockquote' || type === 'table_cell' || type === 'table_header' || type === 'toggle') content = [emptyParagraph()];
-    else if (type === 'bullet_list' || type === 'ordered_list' || type === 'table' || type === 'table_row' || type === 'photo_row') return null;
+    if (type === 'list_item' || type === 'blockquote' || type === 'table_cell' || type === 'table_header' || type === 'toggle' || type === 'column') content = [emptyParagraph()];
+    else if (type === 'bullet_list' || type === 'ordered_list' || type === 'table' || type === 'table_row' || type === 'photo_row' || type === 'columns') return null;
+  }
+  // 좌우 칸은 늘 칸 둘: 하나뿐이면 빈 오른쪽 칸을 더하고, 셋 넘게 오면 셋째부터의 블록을 오른쪽 칸 끝에 붙인다.
+  if (type === 'columns') {
+    if (content.length === 1) content.push({type:'column', content:[emptyParagraph()]});
+    if (content.length > 2) { var right = {type:'column', content:content[1].content.slice()}; for (var x = 2; x < content.length; x++) right.content.push.apply(right.content, content[x].content); content = [content[0], right]; }
   }
   if ((type === 'list_item' || type === 'toggle') && content[0].type !== 'paragraph' && !(type === 'toggle' && content[0].type === 'heading')) content.unshift(emptyParagraph());
   if (type === 'photo_row') { var tidy = tidyPhotoRow(content, node.attrs); content = tidy.content; if (tidy.attrs) node.attrs = tidy.attrs; else delete node.attrs; }
