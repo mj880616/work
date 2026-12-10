@@ -2,7 +2,7 @@
 // 화면을 모른다. pdf.js(app/pdf-lib 고정 판)는 부르는 쪽이 열어 넘긴다(lib = pdf.js 모듈, doc = getDocument().promise).
 // 쪽마다: 글 좌표(getTextContent) → 줄 → 문단·제목, 그리기 명령(getOperatorList) → 표 격자·그림 자리.
 // 그림 사진 자르기는 브라우저에서만(renderFigure: 캔버스). 이 파일의 나머지는 Node 시험에서도 돈다.
-import {cleanText, joinLines, lineKey, PAGE_NUMBER, numberedLevel} from './doc-note-model.mjs';
+import {cleanText, joinLines, lineKey, PAGE_NUMBER, numberedLevel, LIST_MARK, KO_END, isTocTitle, TOC_LINE} from './doc-note-model.mjs';
 
 // 상한(설계 9절): 쪽 200, 그림 300.
 export const PDF_PAGE_MAX = 200;
@@ -24,9 +24,35 @@ const SENT_END = /[.!?。」』"'”’)\]]$|다\.?$/;
 const CAPTION = /^\s*[<[(]?\s*(그림|표|사진|도표|Figure|Fig\.?|Table)\s*[\dⅠ-Ⅹ]+([.\-–]\d+)*\s*[>\])]?/i;
 
 // ---------- 그리기 명령 → 선·면·그림 ----------
+// pdf.js 6 경로 자료: 0 moveTo x y · 1 lineTo x y · 2 curveTo 6 · 3 quadraticCurveTo 4 · 4 closePath. 부분 경로(moveTo마다)의 상자와
+// 축에 나란한 네모인지(점 4~5개, 가로·세로 변만)를 돌려준다. 자료를 못 읽으면 minMax 상자 하나.
+export function subPaths(data, mm) {
+  if (!data || typeof data.length !== 'number' || !data.length) return [{box:[mm[0], mm[1], mm[2], mm[3]], rect:false}];
+  const out = []; let cur = null;
+  const open = () => { cur = {pts:[], curve:false}; out.push(cur); };
+  for (let i = 0; i < data.length;) {
+    const c = data[i];
+    if (c === 0) { open(); cur.pts.push([data[i + 1], data[i + 2]]); i += 3; }
+    else if (c === 1) { if (!cur) open(); cur.pts.push([data[i + 1], data[i + 2]]); i += 3; }
+    else if (c === 2) { if (!cur) open(); cur.curve = true; cur.pts.push([data[i + 1], data[i + 2]], [data[i + 3], data[i + 4]], [data[i + 5], data[i + 6]]); i += 7; }
+    else if (c === 3) { if (!cur) open(); cur.curve = true; cur.pts.push([data[i + 1], data[i + 2]], [data[i + 3], data[i + 4]]); i += 5; }
+    else if (c === 4) i += 1;
+    else return [{box:[mm[0], mm[1], mm[2], mm[3]], rect:false}];
+  }
+  return out.filter(p => p.pts.length).map(p => {
+    const xs = p.pts.map(q => q[0]), ys = p.pts.map(q => q[1]);
+    const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    const n = p.pts.length, closed = n === 5 ? Math.hypot(p.pts[4][0] - p.pts[0][0], p.pts[4][1] - p.pts[0][1]) < 0.5 : n === 4;
+    const axis = p.pts.every((q, k) => { const r = p.pts[(k + 1) % n]; return Math.abs(q[0] - r[0]) < 0.5 || Math.abs(q[1] - r[1]) < 0.5; });
+    return {box, rect:!p.curve && closed && axis};
+  });
+}
+const STROKE_OPS = lib => new Set([lib.OPS.stroke, lib.OPS.closeStroke, lib.OPS.fillStroke, lib.OPS.eoFillStroke, lib.OPS.closeFillStroke, lib.OPS.closeEOFillStroke]);
+const STROKE_ONLY = lib => new Set([lib.OPS.stroke, lib.OPS.closeStroke]);
 // pdf.js 6: constructPath args = [칠하기 명령, [경로], minMax(지역 좌표)]. 변환 행렬은 transform·save·restore로 따라간다.
 export function shapesOf(lib, ops, view) {
   const O = lib.OPS, PAINT = new Set([O.fill, O.eoFill, O.stroke, O.fillStroke, O.eoFillStroke, O.closeStroke, O.closeFillStroke, O.closeEOFillStroke]);
+  const STROKE = STROKE_OPS(lib), LINE_ONLY = STROKE_ONLY(lib);
   const IMG = new Set([O.paintImageXObject, O.paintInlineImageXObject, O.paintImageMaskXObject, O.paintImageXObjectRepeat]);
   const pageArea = (view[2] - view[0]) * (view[3] - view[1]);
   let m = [1, 0, 0, 1, 0, 0]; const stack = [];
@@ -41,10 +67,19 @@ export function shapesOf(lib, ops, view) {
     else if (fn === O.constructPath) {
       const op = a && a[0], mm = a && a[2];
       if (!PAINT.has(op) || !mm || mm.length < 4 || !isFinite(mm[0])) continue;
-      const b = boxOf(m, mm[0], mm[1], mm[2], mm[3]);
-      if (bw(b) * bh(b) > pageArea * 0.6) continue; // 쪽 바탕
-      if ((bw(b) < 2.2 && bh(b) >= 4) || (bh(b) < 2.2 && bw(b) >= 4)) rules.push(b); // 선(표 격자·밑줄)
-      else if (bw(b) >= 2.2 && bh(b) >= 2.2) shapes.push(b);
+      // DOCIMP5: 경로 하나에 부분 경로가 여럿일 수 있다(표 선 전체를 한 경로로 칠하는 문서). 부분 경로마다 상자를 따로 본다.
+      // 선만 긋는(stroke) 네모 = 칸 테두리 → 네 변을 선으로(칸마다 네모를 따로 긋는 표, 칸 사이가 떨어진 표).
+      const stroke = STROKE.has(op);
+      for (const sp of subPaths(a[1] && a[1][0], mm)) {
+        const b = boxOf(m, sp.box[0], sp.box[1], sp.box[2], sp.box[3]);
+        if (bw(b) * bh(b) > pageArea * 0.6) continue; // 쪽 바탕
+        if ((bw(b) < 2.2 && bh(b) >= 4) || (bh(b) < 2.2 && bw(b) >= 4)) rules.push(b); // 선(표 격자·밑줄)
+        else if (stroke && sp.rect && bw(b) >= 4 && bh(b) >= 4) {
+          rules.push([b[0], b[1], b[0], b[3]], [b[2], b[1], b[2], b[3]], [b[0], b[1], b[2], b[1]], [b[0], b[3], b[2], b[3]]);
+          if (!LINE_ONLY.has(op)) shapes.push(b); // 칠하고 긋는 네모는 바탕 면도 남긴다(표 안이면 그림에서 빠진다)
+        }
+        else if (bw(b) >= 2.2 && bh(b) >= 2.2) shapes.push(b);
+      }
     } else if (IMG.has(fn)) {
       const b = boxOf(m, 0, 0, 1, 1);
       if (bw(b) >= 16 && bh(b) >= 16) images.push(b);
@@ -74,21 +109,25 @@ function clusterBoxes(list, gap) {
   }
   return groups;
 }
+// 가까운 값(칸마다 따로 그은 테두리가 조금씩 어긋난 두 줄)을 한 줄로: 무리마다 가운데 값.
 function uniq(vals, tol) {
-  const s = vals.slice().sort((a, b) => a - b), out = [];
-  for (const v of s) if (!out.length || v - out[out.length - 1] > tol) out.push(v);
-  return out;
+  const s = vals.slice().sort((a, b) => a - b), groups = [];
+  for (const v of s) if (groups.length && v - groups[groups.length - 1][0] <= tol) groups[groups.length - 1].push(v); else groups.push([v]);
+  return groups.map(g => (g[0] + g[g.length - 1]) / 2);
 }
+// DOCIMP5: 칸 사이를 띄운 표(칸마다 네모를 따로 긋는 문서)는 이웃 칸 테두리가 2~3pt 떨어져 있다 — 묶음 거리 4pt, 같은 줄 판정 4pt.
+// 칸 하나뿐인 표(테두리 상자·요약 상자·표지 상자)는 표가 아니라 상자(frame): 안의 글은 문단으로 흐른다(표 목록에는 두어 그림 판정에서 뺀다).
+const GRID_GAP = 4, GRID_TOL = 4;
 export function tablesOf(rules) {
   const out = [];
-  for (const g of clusterBoxes(rules, 1.5)) {
+  for (const g of clusterBoxes(rules, GRID_GAP)) {
     const hs = g.items.filter(b => bh(b) < 2.2), vs = g.items.filter(b => bw(b) < 2.2);
     if (hs.length < 2 || vs.length < 2) continue;
-    const ys = uniq(hs.map(b => (b[1] + b[3]) / 2), 2).sort((a, b) => b - a); // 위 → 아래
-    const xs = uniq(vs.map(b => (b[0] + b[2]) / 2), 2);
+    const ys = uniq(hs.map(b => (b[1] + b[3]) / 2), GRID_TOL).sort((a, b) => b - a); // 위 → 아래
+    const xs = uniq(vs.map(b => (b[0] + b[2]) / 2), GRID_TOL);
     if (ys.length < 2 || xs.length < 2) continue;
-    const hasV = (x, yTop, yBot) => vs.some(b => Math.abs((b[0] + b[2]) / 2 - x) <= 2 && b[1] <= (yTop + yBot) / 2 && b[3] >= (yTop + yBot) / 2);
-    const hasH = (y, xL, xR) => hs.some(b => Math.abs((b[1] + b[3]) / 2 - y) <= 2 && b[0] <= (xL + xR) / 2 && b[2] >= (xL + xR) / 2);
+    const hasV = (x, yTop, yBot) => vs.some(b => Math.abs((b[0] + b[2]) / 2 - x) <= GRID_TOL && b[1] <= (yTop + yBot) / 2 && b[3] >= (yTop + yBot) / 2);
+    const hasH = (y, xL, xR) => hs.some(b => Math.abs((b[1] + b[3]) / 2 - y) <= GRID_TOL && b[0] <= (xL + xR) / 2 && b[2] >= (xL + xR) / 2);
     const R = ys.length - 1, C = xs.length - 1, taken = Array.from({length:R}, () => Array(C).fill(false)), rows = [];
     for (let r = 0; r < R; r++) {
       const row = [];
@@ -101,7 +140,8 @@ export function tablesOf(rules) {
       }
       rows.push(row);
     }
-    out.push({box:g.box, rows});
+    const cells = rows.reduce((s, r) => s + r.length, 0);
+    out.push({box:g.box, rows, frame:cells === 1});
   }
   return out;
 }
@@ -109,7 +149,9 @@ export function tablesOf(rules) {
 // ---------- 그림 자리 ----------
 // 그림 개체와 (표 밖) 칠한 면을 가까운 것끼리 묶는다. 너무 작은 묶음(글 밑줄·점)은 버린다.
 export function figuresOf({shapes, images}, tables) {
-  const inTable = b => tables.some(t => b[0] >= t.box[0] - 2 && b[2] <= t.box[2] + 2 && b[1] >= t.box[1] - 2 && b[3] <= t.box[3] + 2);
+  // 표 안 면(칸 바탕)은 그림이 아니다. 상자(frame) 안에서는 상자 바탕(상자 넓이 80% 이상)만 뺀다(상자 안 그래프는 그림으로 남게).
+  const within = (b, t) => b[0] >= t.box[0] - 2 && b[2] <= t.box[2] + 2 && b[1] >= t.box[1] - 2 && b[3] <= t.box[3] + 2;
+  const inTable = b => tables.some(t => within(b, t) && (!t.frame || bw(b) * bh(b) >= 0.8 * bw(t.box) * bh(t.box)));
   const parts = [...images, ...shapes.filter(b => !inTable(b))];
   return clusterBoxes(parts, 14).map(g => g.box).filter(b => bw(b) >= 36 && bh(b) >= 24);
 }
@@ -255,6 +297,14 @@ export function pagesToBlocks(pages, opts = {}) {
 
   // 3 표지: 여러 쪽 문서의 첫 쪽에 줄이 적고(8줄 이하) 표가 없으면 표지 — 가장 큰 줄이 문서 제목, 나머지는 버린다.
   let title = '';
+  // 상자(칸 하나 표 — 표지 제목 테두리 등)는 표로 치지 않는다(DOCIMP5).
+  for (const p of pages) p.tables = p.tables.filter(t => !t.frame);
+  // 목차 쪽(DOCIMP5): '목차'·'차례' 제목 줄이 있는 쪽은 통째로 버린다(차례 줄이 장 제목으로 한 번 더 잡혀 같은 장이 두 번 생기지 않게).
+  // 제목 줄 없이 차례 줄(점선 + 쪽 번호)이 셋 이상인 쪽은 차례 줄과 쪽 번호만 남은 줄을 버린다.
+  for (const p of pages) {
+    if (p.lines.some(l => isTocTitle(l.text))) { p.lines = []; p.tables = []; p.figures = []; continue; }
+    if (p.lines.filter(l => TOC_LINE.test(l.text)).length >= 3) p.lines = p.lines.filter(l => !TOC_LINE.test(l.text) && !/^\d{1,4}$/.test(l.text));
+  }
   if (N > 1 && pages[0].lines.length && pages[0].lines.length <= 8 && !pages[0].tables.length) {
     const big = pages[0].lines.slice().sort((a, b) => b.size - a.size)[0];
     title = big.text; pages[0].lines = []; pages[0].figures = [];
@@ -354,13 +404,20 @@ export function pagesToBlocks(pages, opts = {}) {
         continue;
       }
       const fns = l.refs.filter(n => pageNotes[n]).map(n => ({n, text:pageNotes[n]}));
-      const indented = isFinite(left) && l.x0 > left + 0.6 * l.size && l.x0 < left + 4 * l.size;
+      // 줄 잇기(DOCIMP5): 글머리(□ ○ ■ - ① 가. 1) …)로 시작하는 줄은 늘 새 문단. 내어쓰기(글머리 뒤로 들여 쓴 둘째 줄)는 들여 썼어도 이어 붙인다.
+      // 앞 줄이 쪽(단) 오른쪽 끝까지 찼으면 줄 넘김이므로 잇고, 짧게 끝났으면 문장 끝(…다. …임 …함)이거나 다음 줄이 들여 쓰였을 때 새 문단.
+      const marker = LIST_MARK.test(l.text);
       const samePage = prevLine && prevLine.page === p.n;
       const gap = samePage ? prevLine.y - l.y : 0;
-      const newPara = !para || indented || Math.abs(l.size - para.size) > 0.6 || (samePage && gap > pitch * 1.3)
-        || (prevLine && prevLine.x1 < right - 2.5 * prevLine.size && SENT_END.test(prevLine.text))
-        || (!samePage && prevLine && SENT_END.test(prevLine.text));
-      if (newPara) { flush(); para = {t:'p', text:l.text, page:p.n, size:l.size, fns:[]}; }
+      const prevEnd = prevLine && (SENT_END.test(prevLine.text) || KO_END.test(prevLine.text));
+      const prevFull = prevLine && prevLine.x1 >= right - 2.5 * prevLine.size;
+      const indentFromPrev = prevLine && l.x0 > prevLine.x0 + 0.6 * l.size && !(para && para.marker);
+      const firstIndent = isFinite(left) && l.x0 > left + 0.6 * l.size && l.x0 < left + 4 * l.size && !(para && para.marker);
+      const newPara = !para || marker || Math.abs(l.size - para.size) > 0.6 || (samePage && gap > pitch * 1.3)
+        || (samePage && prevFull && indentFromPrev && prevEnd)
+        || (samePage && !prevFull && (prevEnd || indentFromPrev || firstIndent))
+        || (!samePage && prevLine && prevEnd);
+      if (newPara) { flush(); para = {t:'p', text:l.text, page:p.n, size:l.size, fns:[], marker}; }
       else para.text = joinLines(para.text, l.text, prevLine.space);
       if (samePage && gap > 0 && gap < pitch * 1.3 && !newPara) pitch = pitch * 0.8 + gap * 0.2;
       para.fns.push(...fns);
@@ -368,7 +425,7 @@ export function pagesToBlocks(pages, opts = {}) {
     }
   }
   flush();
-  for (const b of blocks) if (b.t === 'p') { delete b.size; if (!b.fns.length) delete b.fns; }
+  for (const b of blocks) if (b.t === 'p') { delete b.size; delete b.marker; if (!b.fns.length) delete b.fns; }
   return {title:title || cleanText(opts.title), pages:N, blocks, figures, scanned:whole.filter(w => w.why === 'scan').map(w => w.page), whole};
 }
 

@@ -19,7 +19,14 @@ export const TREE_DEPTH = 3;
 const NODE_BUDGET = Math.floor(LIMITS.nodes * 0.8);
 
 const CTRL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f￾￿]/g;
-export function cleanText(s) { return String(s == null ? '' : s).replace(CTRL, '').replace(/[ \t ]+/g, ' ').trim(); }
+// 기호 글자 맞추기(DOCIMP5): 글꼴 기호 대응이 그림 글자(◻◼◽◾ — 폰에서 그림 글자로 보임)나 기호 글꼴(Wingdings·Symbol)의
+// 사용자 정의 영역 번호로 나온 글머리를 원문 기호로 바꾼다. 그림 글자 모양 선택자(U+FE0F)는 뺀다. 표에 없는 사용자 정의 영역 글자는 그대로 둔다
+// (깨진 글꼴 판정 pageImageWhy가 본다).
+const SYMBOL = {'\u25FB':'□', '\u25FC':'■', '\u25FD':'▫', '\u25FE':'▪', '\u2B1C':'□', '\u2B1B':'■',
+  '\uF06C':'●', '\uF06E':'■', '\uF06F':'□', '\uF071':'❑', '\uF075':'◆', '\uF076':'❖', '\uF0A1':'○', '\uF0A7':'▪', '\uF0B7':'•', '\uF0D8':'➢', '\uF0FC':'✓'};
+const SYMBOL_RE = new RegExp('[' + Object.keys(SYMBOL).join('') + ']|\uFE0F', 'gu');
+export const fixSymbols = s => String(s).replace(SYMBOL_RE, c => SYMBOL[c] || '');
+export function cleanText(s) { return fixSymbols(String(s == null ? '' : s).replace(CTRL, '')).replace(/[ \t ]+/g, ' ').trim(); }
 
 // ---------- 블록 하나 → ed1 노드 ----------
 const textNode = s => s ? [{type:'text', text:s}] : [];
@@ -139,7 +146,7 @@ function chapterNotes(title, body, depth, max, lead) {
 //   4 제목이 하나도 없고 상한을 넘으면 상한마다 '1부 (a~b쪽)'.
 export function buildNoteTree(ir, opts = {}) {
   const max = Math.max(1000, Number(opts.max) || NOTE_TEXT_MAX);
-  const blocks = (ir && Array.isArray(ir.blocks) ? ir.blocks : []).filter(Boolean);
+  const blocks = dedupeChapters((ir && Array.isArray(ir.blocks) ? ir.blocks : []).filter(Boolean));
   const title = cleanText(ir && ir.title) || cleanText(opts.fileName).replace(/\.[A-Za-z0-9]{1,5}$/, '') || '제목 없음';
   const chapters = blocks.filter(b => b.t === 'h' && b.level === 1).length;
   const total = lenOf(blocks);
@@ -164,6 +171,22 @@ export function buildNoteTree(ir, opts = {}) {
   }
   root.count = countNotes(root);
   return root;
+}
+
+// 같은 장이 두 번 생기지 않게(DOCIMP5, 목차를 못 알아본 문서의 남은 안전장치):
+//   본문이 거의 없는(글 20자 미만, 표·그림 없음) 장 제목이 뒤에 같은 제목(빈칸 무시)으로 다시 나오면 앞의 것(과 그 짧은 본문)을 버린다.
+//   같은 제목 장이 바로 이어 나오면 뒤 제목만 지우고 본문을 앞 장에 잇는다.
+export function dedupeChapters(blocks) {
+  const key = b => cleanText(b.text).replace(/\s+/g, '');
+  const heads = blocks.map((b, i) => (b.t === 'h' && b.level === 1 ? i : -1)).filter(i => i >= 0);
+  const drop = new Set();
+  heads.forEach((i, k) => {
+    const end = k + 1 < heads.length ? heads[k + 1] : blocks.length, body = blocks.slice(i + 1, end);
+    const trivial = lenOf(body) < 20 && !body.some(b => b.t === 'table' || b.t === 'img');
+    if (trivial && heads.slice(k + 1).some(j => key(blocks[j]) === key(blocks[i]))) for (let x = i; x < end; x++) drop.add(x);
+    else if (k > 0 && !drop.has(heads[k - 1]) && key(blocks[heads[k - 1]]) === key(blocks[i])) drop.add(i);
+  });
+  return drop.size ? blocks.filter((_, i) => !drop.has(i)) : blocks;
 }
 
 export function countNotes(note) { return 1 + (note.children || []).reduce((s, c) => s + countNotes(c), 0); }
@@ -208,6 +231,14 @@ export function numberedLevel(text) {
   if (/^[가-하]\s*[.)]/.test(s) || /^\(\d+\)/.test(s)) return 3;
   return 0;
 }
+
+// 글머리(DOCIMP5): 이 기호·번호로 시작하는 줄은 새 항목(새 문단). '-'·'·'는 뒤에 빈칸이 있을 때만(음수·가운뎃점 낱말과 구분).
+export const LIST_MARK = /^\s*(?:[■□▪▫◆◇◈◊○●◎◦•∙❍❑➢▶▷►☞✓✔※★☆]|[-–—·](?=\s)|[①-⑳㉠-㉭㉮-㉻]|[가-하]\s*[.)](?=\s)|\(\s*(?:\d{1,2}|[가-하])\s*\)|\d{1,2}\)(?=\s))/u;
+// 한국 공문서 개조식 문장 끝(…임 …함 …음 …됨): 마침표 없이 끝나는 줄도 문단 끝으로 본다.
+export const KO_END = /[임함음됨옴짐봄줌]\s*[.)]?$/u;
+// 목차(DOCIMP5): '목차'·'차례' 제목 줄, 차례 줄(점선·빈칸 뒤 쪽 번호로 끝남).
+export const isTocTitle = s => /^(?:목\s*차|차\s*례|contents|table\s+of\s+contents)$/i.test(cleanText(s));
+export const TOC_LINE = /(?:[.·…‥ㆍ・∙_\-]\s*){3,}\s*\d{1,4}$/u;
 
 // 줄 잇기: 앞 줄 끝 글자가 띄어쓰기면 한 칸, 아니면 붙인다(PDF 글층 — 사용자 확인 사실). 짐작으로 띄어쓰기를 더하지 않는다.
 export function joinLines(prev, next, prevEndsWithSpace) {
