@@ -24,9 +24,12 @@ test("소식: '내가 ○○지부에 자료 요청'을 할 일(task)로 고른 
   const out=jm.parseMemorable(JSON.stringify({items:[
     {n:1,kind:'task',org:'가상지부',line:'가상지부 자료 보내기.',why:'자료 요청',from_me:true},
     {n:2,kind:'task',org:'가상지부',line:'가상지부에 회신하기.',why:'회신 요청',from_me:false}]}),rows);
-  // S61-11: 버리지 않고 상대 약속(promise)으로 받는다(이유 앞 꼬리도 '상대 약속').
-  assert.deepEqual(out.map(p=>[p.kind,p.reason]),[['promise','상대 약속 · 자료 요청'],['task','할 일 · 회신 요청']]);
-  assert.equal(out[1].feed_item_id,F2);
+  // FGS2(사용자 12/10 "텔 방에 내가 쓴 말은 잊지말기에서 빼줘"): 텔레그램에서 내가 한 부탁은 상대 약속으로도 만들지 않는다.
+  assert.deepEqual(out.map(p=>[p.kind,p.reason]),[['task','할 일 · 회신 요청']]);
+  assert.equal(out[0].feed_item_id,F2);
+  // S61-11: 통화에서 내가 한 부탁은 버리지 않고 상대 약속(promise)으로 받는다(이유 앞 꼬리도 '상대 약속').
+  const call=jm.parseMemorable(JSON.stringify({items:[{n:1,kind:'task',org:'가상지부',line:'가상지부 자료 보내기.',why:'자료 요청',from_me:true}]}),[{...rows[0],source:'call'}]);
+  assert.deepEqual(call.map(p=>[p.kind,p.reason]),[['promise','상대 약속 · 자료 요청']]);
   // 할 일이 아닌 종류(기억할 것·일정)는 방향과 상관없이 받는다(상대가 하기로 한 약속을 기억해 두는 줄).
   const note=jm.parseMemorable(JSON.stringify({items:[{n:1,kind:'note',org:'가상지부',line:'가상지부가 자료 보내기로 함.',why:'내가 요청',from_me:true}]}),rows);
   assert.deepEqual(note.map(p=>p.kind),['note']);

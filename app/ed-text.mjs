@@ -52,6 +52,9 @@ function linesOf(blocks, style, indent = '', depth = {bullet: 0, ordered: 0}) {
       case 'toggle': push(flat(linesOf(node.content, style, indent, depth))); break;
       // 좌우 칸(요청 3681): 글자로는 왼쪽 칸, 그다음 오른쪽 칸 차례(세로선은 글자에 없음).
       case 'columns': case 'column': push(flat(linesOf(node.content, style, indent, depth))); break;
+      // NTR2 기록 노트: 날짜 줄은 '날짜 한 줄', 상세·결과는 안의 블록 그대로.
+      case 'record_line': push(((node.attrs?.date ? node.attrs.date + ' ' : '') + textOf(node)).split('\n').map(l => indent + l)); break;
+      case 'record_detail': case 'record_body': push(flat(linesOf(node.content, style, indent, depth))); break;
       case 'bullet_list': case 'ordered_list': {
         const start = node.type === 'ordered_list' ? (node.attrs?.order ?? 1) : 0;
         const lines = [];
@@ -126,6 +129,8 @@ function blocksHtml(blocks, pad = '', depth = {bullet: 0, ordered: 0}) {
       case 'file': return `<p style="${P}">${pad}${esc(fileText(node))}</p>`;
       case 'blockquote': return blocksHtml(node.content, pad + '&nbsp;&nbsp;', depth);
       case 'columns': case 'column': return blocksHtml(node.content, pad, depth);
+      case 'record_line': return `<p style="${P}">${pad}${node.attrs?.date ? esc(node.attrs.date) + ' ' : ''}${inlineHtml(node) || '<br>'}</p>`;
+      case 'record_detail': case 'record_body': return blocksHtml(node.content, pad, depth);
       case 'toggle': {
         const [first, ...rest] = node.content || [];
         // TGH1: a heading ▸ line goes to 한글 as the same heading (size·bold) as anywhere else.

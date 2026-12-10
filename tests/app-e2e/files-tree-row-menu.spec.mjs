@@ -94,6 +94,16 @@ test('파일 폰 412: 폴더 줄 ⋯ = 새 폴더·올리기·복사·옮기기�
   const { errors, server } = await start(page, 412);
   await openFiles(page, 412);
   const od = tree(page).locator('[data-fx-box="od"]');
+  // V93-FT1: 탭 줄이 하단바 위로 가 나무가 올라와(줄 위 484) 열세 줄 상자(492px)가 줄 위에도 아래에도 다 들어가지 않는다(남은 범위 밖 — PR 본문 9항).
+  // 이 시험의 뜻(줄 바로 위·아래 작은 상자)을 보려고, 한 번 열어 상자 높이를 잰 뒤 나무 위에 빈 칸을 넣어 줄을 위 자리가 상자보다 넉넉한 곳으로 내린다(글꼴마다 줄 자리가 달라 재어서 정함).
+  await od.locator('[data-fx-fold="od:OD!1"] [data-fx-tmenu]').click();
+  await expect(menu(page)).toBeVisible();
+  {
+    const mh = (await menu(page).boundingBox()).height, ry = (await od.locator('[data-fx-fold="od:OD!1"]').boundingBox()).y;
+    await page.keyboard.press('Escape');
+    await expect(menu(page)).toBeHidden();
+    await page.evaluate(h => { const s = document.createElement('div'); s.id = 'e2eTopSpacer'; s.style.height = `${h}px`; document.querySelector('#filesRoot [data-fx-tree]').prepend(s); }, Math.max(0, Math.ceil(mh + 40 - ry)));
+  }
   await od.locator('[data-fx-fold="od:OD!1"] [data-fx-tmenu]').click();
   await expect(menu(page).locator('button')).toHaveText(['이 폴더로 들어가기', '선택', '새 폴더', '이름 바꾸기', '폴더로 옮기기…', '색 선택…', '업로드', '업무 자료로 보내기', '복사', '경로 복사', '위에 고정', '별표', '아래로', '삭제']); // S52-41 ④: 폴더는 [위에 고정] · S53-8 ②: 폴더째 [자료실로 보내기]
   await expect(menu(page).locator('.row-menu-sep')).toHaveText(['업로드']); // V91-MU1 ③ 폴더 줄 ⋯ 한 표: 곁 항목 묶음 앞 가는 선
@@ -133,13 +143,15 @@ test('파일 폰 412: 폴더 줄 ⋯ = 새 폴더·올리기·복사·옮기기�
 
 test('파일 폰 412·폴드 접힘 360: 화면 아래쪽 줄 ⋯ = 줄 바로 위 작은 상자(아래 바에 가리지 않음) · 바깥 누르기 = 닫힘', async ({ page }) => {
   const { errors } = await start(page, 360);
-  await page.setViewportSize({ width: 360, height: 640 });
+  // V93-FT1: 폰 [파일] 탭 줄이 하단바 위(44px)에 붙어, 640 높이에서는 열세 줄짜리 폴더 ⋯ 상자가 맨 아래 줄 위에 다 들어가지 않는다(492px > 남은 483px — 줄에 겹쳐 열림).
+  // 폴드 접힘(가로 344~360)은 세로가 880 안팎이라 700 높이로 본다(줄 위 자리 ≥ 상자 높이).
+  await page.setViewportSize({ width: 360, height: 700 });
   await openFiles(page, 360);
   const od = tree(page).locator('[data-fx-box="od"]');
   const row = od.locator('[data-fx-fold="od:OD!2"]');
   await expect(row).toBeVisible();
-  // 줄을 하단바 바로 위로 내린다(화면 맨 아래 줄을 누른 것과 같음).
-  const tab = await page.locator('#mobileMenuTab').boundingBox();
+  // 줄을 하단바 바로 위로 내린다(화면 맨 아래 줄을 누른 것과 같음). V93-FT1: 하단바 위에 [파일|업무 자료] 탭 줄이 붙어 있으면 그 줄 위가 화면 맨 아래 보이는 자리다.
+  const tab = (await page.locator('#filesView > .menu-sub-tabs-dock').boundingBox()) || await page.locator('#mobileMenuTab').boundingBox();
   await page.evaluate(() => { const s = document.createElement('div'); s.id = 'e2eSpacer'; s.style.height = '2000px'; document.querySelector('#filesRoot').append(s); });
   const r0 = await row.boundingBox();
   await page.evaluate(dy => window.scrollBy(0, dy), r0.y + r0.height - ((tab?.y ?? 640) - 8));

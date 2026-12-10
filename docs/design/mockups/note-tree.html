@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시안 — 노트 나무(노트 안의 노트) · 기록 폴더</title>
+<style>
+:root{--ink:#1f2a27;--muted:#6b7773;--line:#d9e3df;--surface:#fbfdfc;--bg:#eef5f2;--pri:#2f6f5e;--sel:rgba(47,111,94,.10);--drop:rgba(47,111,94,.18)}
+*{box-sizing:border-box}body{margin:0;padding:10px;font:13px/1.45 system-ui,-apple-system,"Noto Sans KR",sans-serif;color:var(--ink);background:#f4f6f5}
+h1{font-size:15px;margin:0 0 4px}p.s{margin:0 0 10px;color:var(--muted)}h2{font-size:13px;margin:16px 0 6px}
+.wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.phone{width:412px;max-width:100%;height:600px;border:1px solid var(--line);border-radius:16px;background:var(--bg);overflow:hidden}
+.pc{width:1280px;max-width:100%;height:460px;border:1px solid var(--line);border-radius:10px;background:var(--bg);display:flex;overflow:hidden}
+.side{width:260px;border-right:1px solid var(--line);padding:6px 0;background:var(--surface)}
+.main{flex:1;padding:8px 14px;overflow:hidden}
+.head{display:flex;align-items:center;gap:6px;padding:8px 12px;font-size:15px;font-weight:600}
+.head small{color:var(--muted);font-weight:400;font-size:12px}
+.row{display:flex;align-items:center;gap:4px;height:30px;padding:0 10px 0 calc(10px + var(--d,0)*16px);white-space:nowrap}
+.row .c{width:14px;color:var(--muted);font-size:10px;text-align:center;flex:none}
+.row .i{width:16px;flex:none;text-align:center}
+.row .n{overflow:hidden;text-overflow:ellipsis}
+.row .k{margin-left:auto;color:var(--muted);font-size:12px}
+.row.f .n{font-weight:500}
+.row.sel{background:var(--sel)}
+.row.drop{background:var(--drop);outline:1.5px dashed var(--pri);outline-offset:-2px}
+.row.rec .i{color:var(--pri)}
+.note{color:var(--muted);font-size:12px;margin:6px 12px}
+.toast{margin:8px 12px;padding:6px 10px;border-radius:8px;background:#2b3330;color:#fff;display:flex;gap:10px;font-size:12px}
+.toast b{color:#9fe0c8;font-weight:500}
+.read{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-top:8px}
+.crumb{color:var(--muted);font-size:12px}
+.subs{border-top:1px solid var(--line);margin-top:10px;padding-top:6px}
+.subs .row{height:26px;padding-left:4px}
+.legend{font-size:12px;color:var(--muted);margin:4px 0 0}
+</style></head><body>
+<h1>시안 — 노트 안의 노트(1단계) · 기록 폴더(2단계)</h1>
+<p class="s">설계: docs/design/note-tree-records.md · 이름은 가짜 · 사용자 방침(추천안대로)으로 고르지 않고 바로 진행</p>
+
+<h2>폰 412 — 폴더 안 목록(1단계)</h2>
+<div class="wrap">
+<div class="phone">
+  <div class="head">회의 정리 <small>· 6</small></div>
+  <div class="row" style="--d:0"><span class="c">▾</span><span class="i">📄</span><span class="n">가상 사업 준비</span><span class="k">2 · 12.09</span></div>
+  <div class="row" style="--d:1"><span class="c"></span><span class="i">📄</span><span class="n">1차 회의 결과</span><span class="k">12.08</span></div>
+  <div class="row" style="--d:1"><span class="c">▸</span><span class="i">📄</span><span class="n">예산 정리</span><span class="k">1 · 12.07</span></div>
+  <div class="row" style="--d:0"><span class="c">▸</span><span class="i">📄</span><span class="n">주간 메모</span><span class="k">3 · 12.05</span></div>
+  <div class="row drop" style="--d:0"><span class="c"></span><span class="i">📄</span><span class="n">하반기 계획</span><span class="k">12.02</span></div>
+  <div class="row sel" style="--d:0"><span class="c"></span><span class="i">📄</span><span class="n">↳ 끄는 중: 자료 목록</span><span class="k"></span></div>
+  <p class="note">▸ = 하위 노트 있음(누르면 그 자리에서 펼침). 노트 줄 가운데에 놓으면 그 노트 안으로(점선), 위·아래 가장자리는 순서 바꾸기, 폴더·빈 곳은 밖으로.</p>
+  <div class="toast">'자료 목록'을 '하반기 계획' 안으로 옮겼어요 <b>되돌리기</b></div>
+  <div class="read">
+    <div class="crumb">가상 사업 준비 › 1차 회의 결과</div>
+    <div style="font-weight:600;margin:4px 0">1차 회의 결과</div>
+    <div>…글…</div>
+    <div class="subs"><div class="crumb">하위 노트 1</div><div class="row"><span class="i">📄</span><span class="n">후속 정리</span></div></div>
+  </div>
+</div>
+</div>
+
+<h2>PC 1280 — 옆 나무 + 오른쪽 목록(1단계 + 2단계 기록 폴더)</h2>
+<div class="pc">
+  <div class="side">
+    <div class="row f" style="--d:0"><span class="c">▾</span><span class="i">🗂</span><span class="n">조직 기록</span><span class="k">14</span></div>
+    <div class="row f sel" style="--d:1"><span class="c">▸</span><span class="i">🗂</span><span class="n">A 조직</span><span class="k">9</span></div>
+    <div class="row f" style="--d:1"><span class="c">▸</span><span class="i">🗂</span><span class="n">B 조직</span><span class="k">5</span></div>
+    <div class="row f" style="--d:0"><span class="c">▾</span><span class="i">🗂</span><span class="n">사업 보고</span><span class="k">7</span></div>
+    <div class="row f" style="--d:1"><span class="c">▾</span><span class="i">🗂</span><span class="n">가상 사업</span><span class="k">7</span></div>
+    <div class="row rec" style="--d:2"><span class="c">▸</span><span class="i">📋</span><span class="n">12.09 정기 회의</span><span class="k">2</span></div>
+    <div class="row rec" style="--d:2"><span class="c"></span><span class="i">📋</span><span class="n">사업 기록</span></div>
+    <div class="row f" style="--d:0"><span class="c">▾</span><span class="i">🗂</span><span class="n">회의 정리</span><span class="k">6</span></div>
+    <div class="row" style="--d:1"><span class="c">▸</span><span class="i">📄</span><span class="n">가상 사업 준비</span><span class="k">2</span></div>
+    <div class="row f" style="--d:0"><span class="c">▸</span><span class="i">🗂</span><span class="n">폴더 없음</span><span class="k">4</span></div>
+  </div>
+  <div class="main">
+    <div class="head" style="padding-left:0">조직 기록 › A 조직 <small>· 9</small></div>
+    <div class="row rec" style="--d:0"><span class="c">▸</span><span class="i">📋</span><span class="n">12.09 · 간담회 결과 한 줄</span><span class="k">1 · 12.09</span></div>
+    <div class="row rec" style="--d:0"><span class="c"></span><span class="i">📋</span><span class="n">12.04 · 현안 확인 한 줄</span><span class="k">12.04</span></div>
+    <div class="row rec" style="--d:0"><span class="c"></span><span class="i">📋</span><span class="n">11.28 · 협의 한 줄</span><span class="k">11.28</span></div>
+    <div class="read">
+      <div class="crumb">조직 기록 › A 조직 › 12.09 간담회</div>
+      <div style="font-weight:600;margin:4px 0">12.09 · 간담회 결과 한 줄 <span class="crumb">(날짜·한 줄은 조직 기록에서 — 고치면 같은 기록이 고쳐짐)</span></div>
+      <div>…자유 글(노트에만)…</div>
+      <div class="subs"><div class="crumb">하위 노트 1</div><div class="row"><span class="i">📄</span><span class="n">참석·후속 정리</span></div></div>
+    </div>
+    <p class="legend">📋 기록 노트(2단계, 서버가 만들고 자리를 정함 — 기록 폴더 밖으로는 못 끎) · 📄 보통 노트 · 🗂 폴더(서랍). 노트 안에는 노트만, 폴더 안에는 폴더·노트.</p>
+  </div>
+</div>
+</body></html>

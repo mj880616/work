@@ -131,6 +131,21 @@ function block(n) {
       cols.appendChild(inner);
       return cols;
     }
+    // NTR2 기록 노트: 날짜 줄 = 날짜 칩 + 한 줄, 상세·결과 = 안의 블록(서버가 맞추는 블록이라 테두리로 표시만).
+    case 'record_line': {
+      var rec = make('div', 'ed-rec-line');
+      rec.setAttribute('data-rid', a.rid);
+      if (a.date) rec.appendChild(make('span', 'ed-rec-date', a.date.replace(/-/g, '.')));
+      var recText = make('span', 'ed-rec-text');
+      inline(recText, n.content);
+      rec.appendChild(recText);
+      return rec;
+    }
+    case 'record_detail': case 'record_body': {
+      var recBox = blocks(make('div', 'ed-rec-block ed-' + n.type.replace('_', '-')), n.content);
+      recBox.setAttribute('data-rid', a.rid);
+      return recBox;
+    }
     case 'horizontal_rule': return make('hr', 'ed-hr');
     // 세로 구분선(S87-04): 가운데에 서는 짧은 세로 선 하나(편집기와 같은 모양, ed-doc.css .ed-vr).
     case 'vertical_rule': { var vr = make('div', 'ed-vr'); vr.setAttribute('role', 'separator'); vr.setAttribute('aria-orientation', 'vertical'); return vr; }

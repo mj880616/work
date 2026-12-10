@@ -105,17 +105,26 @@ test('운영자: PC 왼쪽 메뉴 하위 줄·내 프로필 줄도 같은 표시
   await page.screenshot({path:`${SHOTS}profile-1280${TAG}.png`});
 });
 
-test('운영자: 폰 하위 탭 줄도 같은 표시 (412px)',async({page})=>{
+// RTB1(2026-12-10 사용자 요청 "왜 저장한 글 탭만 흰색이야 통일해요"): 탭 줄(.ds-seg 보기 바꾸기)은 한 줄 안의 탭이 같은 모양이다 —
+// 운영자 표시는 세로 목록 줄(계정 메뉴·PC 왼쪽 하위 줄·내 프로필 줄)에만 두고, 탭 줄에는 붙이지 않는다. 고르지 않은 탭 바탕은 모두 같다.
+const segBgs=page=>page.locator('.ds-seg').filter({visible:true}).evaluateAll(rows=>rows.map(row=>{
+  const btns=[...row.querySelectorAll('.ds-seg-btn')].filter(b=>b.getClientRects().length&&!/^true$/.test(b.getAttribute('aria-pressed')||b.getAttribute('aria-selected')||b.getAttribute('aria-checked')||''));
+  return {ops:btns.filter(b=>b.classList.contains('ds-ops-only')).length,bgs:[...new Set(btns.map(b=>getComputedStyle(b).backgroundColor))]};
+}));
+for(const [width,view] of [[412,'reading'],[412,'outside'],[1280,'reading']])test(`운영자: 탭 줄 안 탭은 모두 같은 바탕 — 운영자 표시 없음 (${width}px, ${view})`,async({page})=>{
   test.setTimeout(60000);
-  await page.setViewportSize({width:412,height:860});
-  await boot(page,{operator:true,view:'reading'});
-  for(const view of ['outside','recs','arsenal'])await expect(page.locator(`.ds-seg-btn[data-view="${view}"]`).filter({visible:true})).toHaveClass(/(^|\s)ds-ops-only(\s|$)/);
-  const saved=page.locator('.ds-seg-btn[data-view="reading"]').filter({visible:true});
-  await expect(saved).toHaveAttribute('aria-pressed','true');
-  await expect(saved).not.toHaveClass(/(^|\s)ds-ops-only(\s|$)/);
-  const {bg,want}=await tintOf(page.locator('.ds-seg-btn[data-view="recs"]').filter({visible:true}));
-  expect(bg).toBe(want);
-  await page.screenshot({path:`${SHOTS}subtabs-412${TAG}.png`});
+  await page.setViewportSize({width,height:860});
+  await boot(page,{operator:true,view});
+  if(phoneLike(width)){
+    const strip=page.locator('[data-menu-sub-tabs="read"]').filter({visible:true});
+    await expect(strip.locator('.ds-seg-btn')).toHaveCount(4);
+    await expect(strip.locator(`.ds-seg-btn[data-view="${view}"]`)).toHaveAttribute('aria-pressed','true');
+  }
+  for(const row of await segBgs(page)){
+    expect(row.ops).toBe(0);
+    expect(row.bgs.length).toBeLessThanOrEqual(1);
+  }
+  await page.screenshot({path:`${SHOTS}subtabs-${width}-${view}${TAG}.png`});
 });
 
 for(const width of [412,1280])test(`이용자: 운영자 줄 0개 (${width}px)`,async({page})=>{

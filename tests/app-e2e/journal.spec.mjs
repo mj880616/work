@@ -3394,6 +3394,11 @@ test('[주간 정리] 2) 세부 내용 표: 앞 칸 저장 답을 기다리는 �
  const part=weekly(page,'meetings'),tables=part.locator('[data-wdt-table]'),cell=(t,k)=>t.locator(`[data-wdt-cell$=":${k}"]`),add=part.locator('[data-wdt-add]');
  const saved=()=>f.exec.rows.find(r=>r.week_start==='2026-11-16')?.draft?.hand?.tables??[];
  await add.click();await expect(tables).toHaveCount(1);
+ // STAB9: 붙잡기 전에 다른 쓰기가 다 끝나 화면이 서버 판을 그렸는지 본다. 첫 표 쓰기와 한글 파일 상자의 첫 쓰기가 부딪치면 상자는 다시 읽고 한 번 더 쓰는데,
+ // 그 쓰기가 붙잡기 뒤에 나가면 답이 붙잡혀 표 칸 저장이 옛 판 번호로 나가고(0줄) 다시 쓰기까지 붙잡혀 멈췄다(시험이 만든 막힘, 앱은 답이 오면 다시 씀).
+ const row=()=>f.exec.rows.find(r=>r.week_start==='2026-11-16');
+ await expect.poll(()=>row()?.draft?.base?.document_id).toBe('doc-team');
+ await expect.poll(async()=>(await part.locator('[data-wdt]').getAttribute('data-wdt-saved'))===row()?.draft_saved_at).toBe(true);
  // 쓰기 답(서버에는 이미 저장됨)을 화면에 늦게 건넨다: 풀어 줄 때까지 붙잡기.
  await page.evaluate(()=>{const of=window.fetch;window.__stab8=new Promise(r=>{window.__stab8Go=r;});
   window.fetch=async(...a)=>{const res=await of(...a);const u=String(a[0]?.url??a[0]),m=String(a[1]?.method??'GET').toUpperCase();if(/app_weekly_exec_requests/.test(u)&&m!=='GET')await window.__stab8;return res;};});
@@ -4899,6 +4904,43 @@ for(const width of [412,1440])test(`[주간 정리] 칸 줄: 빈 줄 섞인 칸�
  const want=width>760?['- 지난주 가-1 진행','- 가운데 줄']:['- 가운데 줄','- 지난주 가-1 진행'];
  expect(report.summary[0].rows[0].progress).toEqual(want);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ expect(f.errors).toEqual([]);
+});
+// STAB7: 화면을 연 뒤 늦게 온 읽기(지난주 사업장 구성)가 [주간 정리]를 통째로 다시 그려도, 이미 잡은(초점) 줄 ⠿ 손잡이 초점이 남아
+// 위 화살표가 그 줄을 옮긴다. 전에는 다시 그리며 칸 자리가 잠깐 떼어져 초점이 화면 바탕으로 빠지고 화살표가 아무 일도 하지 않았다(CI 간헐 실패 원인).
+test('[주간 정리] 칸 줄 ⠿: 늦게 온 읽기로 다시 그려도 잡은 손잡이 초점이 남아 화살표로 옮겨짐 1280',async({page})=>{
+ const f=await hwpxFixture(page,{width:1280});
+ // 늦게 올 읽기: 지난주 사업장 구성(week_start=lt.) — 붙잡아 두었다가 손잡이에 초점을 준 뒤 풀어 준다.
+ let hold=null;
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_weekly_exec_requests',async r=>{
+  const late=r.request().method()==='GET'&&String(new URL(r.request().url()).searchParams.get('week_start')).startsWith('lt.');
+  if(hold&&late){const h=hold;h.seen();await h.wait;}
+  return r.fallback();
+ });
+ await openJournal(page,1280);await openWeekly(page);await openDraft(page);
+ const a1=flowCell(page,'사업영역 가 › 세부 과제 가-1');
+ await a1.getByRole('button',{name:/칸에 줄 추가$/}).click();
+ await a1.locator('[data-flow-input]').fill('둘째 줄');await a1.locator('[data-flow-input]').press('Enter');
+ await expect(cellLines(a1)).toHaveText(['- 지난주 가-1 진행','- 둘째 줄']);
+ const row=()=>f.exec.rows.find(r=>r.week_start==='2026-10-05');
+ await expect.poll(()=>row()?.draft?.rows?.find(r=>r.section==='summary'&&r.key==='사업영역 가›세부 과제 가-1')?.lines).toEqual(['- 지난주 가-1 진행','- 둘째 줄']);
+ let open,seen;const arrived=new Promise(r=>{seen=r;});
+ hold={wait:new Promise(r=>{open=r;}),seen};
+ await page.reload();
+ await expect(page.locator('#journalRoot [data-journal-weekly-root]')).toBeVisible({timeout:20000});
+ await expect(cellLines(a1)).toHaveText(['- 지난주 가-1 진행','- 둘째 줄']);
+ await arrived;
+ const grip=i=>a1.locator(`[data-flow-line="${i}"] [data-flow-line-grip]`);
+ await grip(1).focus();
+ await expect(grip(1)).toBeFocused();
+ // 풀어 준 읽기가 도착해 [주간 정리]를 다시 그린 것까지 본다(칸 줄 자리가 한 번 떼어졌다 다시 붙음).
+ await page.evaluate(()=>{window.__stab7=0;const slot=document.querySelector('#journalRoot [data-weekly-flow-cells="summary"]');new MutationObserver(ms=>{for(const m of ms)for(const n of m.removedNodes)if(n===slot||n.contains?.(slot))window.__stab7++;}).observe(document.querySelector('#journalRoot'),{childList:true,subtree:true});});
+ hold=null;open();
+ await expect.poll(()=>page.evaluate(()=>window.__stab7)).toBeGreaterThan(0);
+ await expect(grip(1)).toBeFocused();
+ await page.keyboard.press('ArrowUp');
+ await expect(cellLines(a1)).toHaveText(['- 둘째 줄','- 지난주 가-1 진행']);
+ await expect(grip(0)).toBeFocused();
  expect(f.errors).toEqual([]);
 });
 const siteNames=page=>page.locator('#journalRoot [data-weekly-flow-cells="sites"] .weekly-flow-label');

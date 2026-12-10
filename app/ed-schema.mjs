@@ -174,7 +174,20 @@ const HOLDS = {
   bullet_list:'list_item', ordered_list:'list_item', table:'table_row', table_row:'cell',
   horizontal_rule:'none', vertical_rule:'none', image:'none', file:'none', photo_row:'image',
   columns:'column', column:'block',
+  record_line:'inline', record_detail:'block', record_body:'block',
 };
+// NTR2 기록 노트(docs/design/note-records-stage2.md): 조직 노트의 날짜 줄(record_line: 날짜 칩 + 한 줄), 그 기록의 상세(record_detail),
+// 사업 보고 노트의 결과(record_body). 서버가 조직 기록·사업 보고와 같은 거래에서 만들고 맞추는 블록이라 문서 맨 위 단에만 있고,
+// 편집기는 읽기 전용으로 보이며(지우기·고치기 거절), 저장할 때는 읽은 그대로 돌려준다(keepRecordNodes — 서버 지킴이가 글자 그대로 비교).
+// rid = 그 기록(조직 기록·사업 보고) id. 모양이 다르면 모르는 블록처럼 글만 문단으로 남는다.
+export const RECORD_NODES = ['record_line', 'record_detail', 'record_body'];
+const RECORD_TOP = {record_line:1, record_detail:1, record_body:1};
+const RECORD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const RECORD_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const RECORD_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
+export function isRecordNode(n) {
+  return isObject(n) && RECORD_TOP.hasOwnProperty(n.type) && isObject(n.attrs) && typeof n.attrs.rid === 'string' && RECORD_ID.test(n.attrs.rid);
+}
 // NOTE-노션편집 ①(나) 접기(toggle): its first paragraph is the line with ▸, the blocks after it fold under it. attrs.open false = folded (saved).
 // TGH1(요청 3973): the ▸ line may also be a heading (제목 1~3, the same heading node as anywhere else). A toggle saved before has a
 // paragraph there and reads as before (body size).
@@ -213,6 +226,13 @@ function attrsOf(type, a) {
     var sp = typeof a.split === 'number' && isFinite(a.split) ? Math.round(Math.min(COLS_SPLIT_MAX, Math.max(COLS_SPLIT_MIN, a.split))) : COLS_SPLIT_DEFAULT;
     return sp !== COLS_SPLIT_DEFAULT ? {split:sp} : null;
   }
+  if (type === 'record_line') {
+    var rl = {rid:a.rid};
+    if (typeof a.date === 'string' && RECORD_DATE.test(a.date)) rl.date = a.date;
+    if (typeof a.at === 'string' && RECORD_AT.test(a.at)) rl.at = a.at;
+    return rl;
+  }
+  if (type === 'record_detail' || type === 'record_body') return {rid:a.rid};
   if (type === 'image') {
     var img = {src:typeof a.src === 'string' && PHOTO_SRC.test(a.src) ? a.src : null, alt:cleanString(a.alt).slice(0, LIMITS.alt)};
     // 크기·정렬·글 옆·묶음 줄·글 폭 넘게·보이는 부분·전체 보이기: 위 photoLook 하나가 거른다.
@@ -339,7 +359,7 @@ function cleanChildren(parentType, list, depth, budget) {
         for (var c = 0; c < cols.length; c++) if (isObject(cols[c])) out.push.apply(out, cleanChildren(parentType, cols[c].content, depth + 1, budget));
         continue;
       }
-      if (TOP_BLOCKS[n.type] || (n.type === 'columns' && parentType === 'doc')) {
+      if (TOP_BLOCKS[n.type] || (n.type === 'columns' && parentType === 'doc') || (parentType === 'doc' && isRecordNode(n))) {
         var b = cleanNode(n, depth, budget);
         // A photo row keeps 2..PHOTO_ROW_MAX photos; one photo is that photo again, and photos past the limit start the next row.
         if (b && b.type === 'photo_row') {
@@ -544,4 +564,24 @@ export function orderedLabel(marker, depth, n) {
   if (m === 'circled') return circled(n) || (n + '.');
   if (m === 'hangul') return n >= 1 && n <= HANGUL_ORDER.length ? HANGUL_ORDER.charAt(n - 1) + '.' : n + '.';
   return n + '.';
+}
+
+// NTR2 기록 노트: 문서 맨 위 단의 기록 블록을 읽은 그대로 모은다(종류:rid → 블록). 편집기가 열 때 한 번 부른다.
+export function recordNodesOf(value) {
+  var out = {}, root = isObject(value) && value.v === DOC_VERSION ? value.doc : null;
+  var list = isObject(root) && Array.isArray(root.content) ? root.content : [];
+  for (var i = 0; i < list.length; i++) if (isRecordNode(list[i])) out[list[i].type + ':' + list[i].attrs.rid] = list[i];
+  return out;
+}
+// 저장할 문서(cleanDoc 결과)의 맨 위 기록 블록을 읽은 그대로로 바꾼다. 서버가 만든 모양과 글자 그대로 같아야 지킴이가 받는다.
+export function keepRecordNodes(clean, kept) {
+  if (!clean || !kept || !clean.doc || !Array.isArray(clean.doc.content)) return clean;
+  var any = false;
+  for (var k in kept) if (kept.hasOwnProperty(k)) { any = true; break; }
+  if (!any) return clean;
+  var content = clean.doc.content.map(function (n) {
+    var key = isRecordNode(n) ? n.type + ':' + n.attrs.rid : '';
+    return key && kept.hasOwnProperty(key) ? kept[key] : n;
+  });
+  return {v:clean.v, doc:{type:'doc', content:content}};
 }

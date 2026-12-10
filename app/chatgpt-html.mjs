@@ -59,6 +59,9 @@ export function htmlFileName(date = new Date()) {
 
 // Inline styles and scripts and data: images/fonts only. Nothing may load, connect, submit or embed.
 export const FRAME_CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src data:; media-src 'none'; connect-src 'none'; frame-src 'none'; child-src 'none'; worker-src 'none'; object-src 'none'; manifest-src 'none'; form-action 'none'; base-uri 'none'";
+// OPS1(요청 3646): 칸막이 안쪽 문서(app/html-frame-host.html)의 meta CSP. FRAME_CSP와 같고, 자기 받기 스크립트(html-frame-host.js)를 위해 script-src에 'self'만 더했다.
+// 써 넣은 HTML 맨 앞의 FRAME_CSP가 겹쳐 적용되므로 그 HTML 안에서는 'self' 스크립트도 막힌다(두 정책 모두 통과해야 실행).
+export const FRAME_HOST_CSP = FRAME_CSP.replace("script-src 'unsafe-inline'", "script-src 'self' 'unsafe-inline'");
 
 // Runs inside the sandbox; it can only tell the parent its own height. The parent checks the sender frame.
 const HEIGHT_SCRIPT = '<script>(function(){var last=0;function send(){var d=document.documentElement,b=document.body;var h=Math.ceil(Math.max(d?d.scrollHeight:0,b?b.scrollHeight:0));if(h&&h!==last){last=h;try{parent.postMessage({type:"web2-html-height",height:h},"*")}catch(e){}}}addEventListener("load",send);addEventListener("resize",send);try{new ResizeObserver(send).observe(document.documentElement)}catch(e){setInterval(send,1000)}send()})()</script>';
