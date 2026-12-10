@@ -611,6 +611,76 @@ test('mcp claude write db: plan, dry-run, apply, allow table, write switch, scop
    await pool.query('delete from public.app_notes where id in ($1,$2)',[ATT,ATT_UPD]);
   });
 
+  // ---- MCL1 노트 본문 10만 자(20261210150000_mcp_note_body_100k, 사용자 결정 2026-12-10) ----
+  await t.test('MCL1 note body 100k: plan, dry-run, apply, note 99,000 ok and 100,001 refused, update stays 20,000, gate unchanged, rollback',async()=>{
+   const nStem='20261210150000_mcp_note_body_100k',nVersion='20261210150000';
+   const nMig=await read('supabase/migrations/'+nStem+'.sql');
+   const [nPre,nPost,nSnap,nRollback,nSummary]=await Promise.all(['precheck.sql','postcheck.sql','snapshot.sql','rollback.sql','summary.md'].map(k=>read('docs/'+nStem+'.'+k)));
+   const nRun=(mode,id)=>runMigrationPlan(prepareMigration({mode,version:nVersion,runId:id,root}),query,{saveSnapshot:async()=>{}});
+   // 파일: 확장 규칙, 함수 1개, 요약 3줄, 실행권은 authenticated만. 함수 원문은 1판과 세 군데만 다르다(본문 상한 둘·입력 묶음 크기 하나; 문지기·호출 상한·잠금·기록은 그대로).
+   for(const sql of [nPre,nPost,nSnap])assert.equal(checkSQL(sql).baselineNull,false);
+   for(const mode of ['apply','dry-run']){const plan=prepareMigration({mode,version:nVersion,runId:'1',root});assert.equal(plan.rules,'expanded');assert.equal(plan.functions.length,1);}
+   assert.equal(nSummary.trim().split('\n').length,3);
+   const nCode=nMig.replace(/--.*$/gm,'');
+   for(const g of [...nCode.matchAll(/^grant [^;]*;/gim)].map(m=>m[0].replace(/\s+/g,' ')))assert.match(g,/ to authenticated;$/,g);
+   assert.doesNotMatch(nCode,/\bto (anon|public|service_role)\b|security definer|alter table|create policy|drop policy/i);
+   const fnText=sql=>{const i=sql.indexOf('function public.app_mcp_write(p_tool text, p_args jsonb)');const a=sql.indexOf('$$',i)+2;return sql.slice(a,sql.indexOf('$$',a));};
+   const oldText=fnText(migration),newText=fnText(nMig);
+   assert.equal(fnText(nRollback),oldText);
+   assert.equal(newText.replace(/^\s*-- MCL1.*\n/gm,'').replace("'body', 100000, true","'body', 20000, true").replace("'body', case when v_kind = 'note' then 100000 else 20000 end, true","'body', 20000, true")
+    .replace("v_args) <> 'object'\n     or pg_catalog.octet_length(v_args::text) > (case when p_tool in ('web2_note_create', 'web2_note_edit') then 410000 else 60000 end) then","v_args) <> 'object' or pg_catalog.octet_length(v_args::text) > 60000 then"),oldText);
+   // 앱 노트 상한 검사(운영 20261017052234와 같은 모양)를 합성 표에 둔다 — 사전 확인이 이것을 본다.
+   await pool.query(`alter table public.app_notes add constraint app_notes_raw_text_check check (case kind when 'note' then length(raw_text) <= 100000 when 'work' then true else length(raw_text) <= 20000 end) not valid`);
+   await pool.query("update public.app_mcp_write_log set called_at=called_at-interval '1 day'");
+   const nBefore=(await pool.query(nSnap)).rows,nBeforeCheck=await readOnly(nPre);
+   for(const r of nBeforeCheck)if(/^(예|아니오)$/.test(r.value))assert.equal(r.value,'예',r.item);
+   // 적용 전: 2만 자 넘는 노트는 DB가 거절.
+   await refuse(w(delegated(),'web2_note_create',{title:'긴 노트',body:'가'.repeat(20001)}),'BAD_INPUT');
+   {const dr=await nRun('dry-run','9971');assert.equal(dr.ok,true,dr.summary);}
+   assert.deepEqual((await pool.query(nSnap)).rows,nBefore);
+   const ap=await nRun('apply','9972');assert.equal(ap.ok,true,ap.summary);
+   for(const r of await readOnly(nPost))if(/^(예|아니오)$/.test(r.value))assert.equal(r.value,'예',r.item);
+   assert.equal((await readOnly(nPost)).find(r=>r.item==='write function grants').value,nBeforeCheck.find(r=>r.item==='write function grants').value);
+   assert.equal((await nRun('apply','9973')).ok,false);
+   // 노트: 99,000자·100,000자 받음, 100,001자 거절. 고치기도 같다.
+   const big=('가나다라마바사\n').repeat(12375).slice(0,98999)+'끝';
+   const made=await w(delegated(),'web2_note_create',{title:'긴 노트',body:big});
+   assert.equal(made.result.ok,true);assert.equal((await note(made.result.id)).raw_text.length,99000);
+   const full=await w(delegated(),'web2_note_create',{title:'꽉 찬 노트',body:'a'.repeat(100000)});assert.equal(full.result.ok,true);
+   await refuse(w(delegated(),'web2_note_create',{title:'넘친 노트',body:'a'.repeat(100001)}),'BAD_INPUT');
+   // 4바이트 글자(이모지) 10만 개도 받는다(입력 묶음 410000바이트 안). 그보다 큰 묶음은 거절.
+   const emoji=await w(delegated(),'web2_note_create',{title:'이모지 노트',body:'😀'.repeat(100000)});assert.equal(emoji.result.ok,true);
+   await refuse(w(delegated(),'web2_note_create',{title:'넘친 묶음',body:'a',pad:'a'.repeat(410000)}),'BAD_INPUT');
+   await age();
+   // 다른 도구의 입력 묶음은 60000바이트 그대로.
+   await refuse(w(delegated(),'web2_work_line_add',{day:new Date().toISOString().slice(0,10),line:'a',pad:'a'.repeat(60001)}),'BAD_INPUT');
+   await refuse(w(delegated(),'web2_note_edit',{note_id:made.result.id,base_version:made.result.version,body:'a'.repeat(100001)}),'BAD_INPUT');
+   const ed=await w(delegated(),'web2_note_edit',{note_id:made.result.id,base_version:made.result.version,body:big+'끝'});
+   assert.equal(ed.result.ok,true);assert.equal((await note(made.result.id)).raw_text.length,99001);
+   await age();
+   // 업데이트는 2만 자 그대로(만들기·고치기).
+   await refuse(w(delegated(),'web2_update_create',{body:'a'.repeat(20001)}),'BAD_INPUT');
+   const u=(await w(delegated(),'web2_record_get',{kind:'update',id:UPD})).records[0];
+   await refuse(w(delegated(),'web2_update_edit',{item_id:UPD,base_version:u.version,body:'a'.repeat(20001)}),'BAD_INPUT');
+   // 잠금·남의 작업공간은 그대로.
+   await refuse(w(delegated(),'web2_note_create',{title:'잠긴 곳',body:big,folder:'잠긴 폴더'}),'LOCKED');
+   const nb=(await pool.query("select to_jsonb(updated_at)#>>'{}' v from public.app_notes where id=$1",[NOTE_B])).rows[0].v;
+   await refuse(w(delegated(),'web2_note_edit',{note_id:NOTE_B,base_version:nb,body:big}),'NOT_FOUND');
+   assert.equal((await note(NOTE_B)).raw_text,'남의 본문');
+   // 기록 줄에는 글자 수만(내용 없음).
+   const last=(await logRows()).filter(r=>r.target_id===made.result.id);
+   assert.ok(last.some(r=>r.chars_after===99001));
+   await age();
+   // 되돌리기: 카탈로그가 적용 전과 같고, 그사이 쓴 긴 노트는 사용자 자료로 남는다. 다시 2만 자 상한.
+   await pool.query(nRollback);
+   assert.deepEqual((await pool.query(nSnap)).rows,nBefore);
+   assert.deepEqual(await readOnly(nPre),nBeforeCheck);
+   assert.equal((await note(made.result.id)).raw_text.length,99001);
+   await refuse(w(delegated(),'web2_note_create',{title:'긴 노트',body:'가'.repeat(20001)}),'BAD_INPUT');
+   await pool.query('delete from public.app_notes where id in ($1,$2,$3)',[made.result.id,full.result.id,emoji.result.id]);
+   await pool.query('alter table public.app_notes drop constraint app_notes_raw_text_check');
+  });
+
   await t.test('L1 widening (SQL Editor file): delegated tokens reach app_mcp_write and app_mcp_write_tools, never the undo function; rollback returns to 17',async()=>{
    const [pre]=(await pool.query(guardPre)).rows;
    for(const [k,v] of Object.entries(pre))if(k.startsWith('ok_'))assert.equal(v,true,k);

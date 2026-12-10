@@ -114,3 +114,16 @@ test('하루 상한·잠금·작업공간은 DB가 정한다: 긴 노트도 DB �
   }
   assert.equal(validateArguments(get('web2_note_create'), { title: 'x', body, workspace_id: 'w' }), 'unknown argument: workspace_id');
 });
+
+test('DB 쓰기 함수도 같은 상한: 노트 두 도구만 본문 10만 자·입력 묶음 410000바이트, 다른 도구는 2만 자·60000바이트 그대로(실제 동작은 DB 시험 MCL1 절)', () => {
+  const sql = readFileSync('supabase/migrations/20261210150000_mcp_note_body_100k.sql', 'utf8').replace(/--.*$/gm, '');
+  assert.match(sql, /private\.app_mcp_w_text\(v_args, 'body', 100000, true\)/);
+  assert.match(sql, /'body', case when v_kind = 'note' then 100000 else 20000 end, true/);
+  assert.match(sql, /\(case when p_tool in \('web2_note_create', 'web2_note_edit'\) then 410000 else 60000 end\)/);
+  assert.equal((sql.match(/'body', 20000, true/g) || []).length, 1); // 업데이트 만들기
+  assert.match(sql, /security invoker\s+set search_path = ''/);
+  assert.doesNotMatch(sql, /\bto (anon|public|service_role)\b|security definer/i);
+  // 입구 상한(UTF-16 단위)이 DB 상한(글자) 안: 입구가 받은 노트 본문은 DB 상한도 넘지 않는다. 묶음도 10만 글자 × 4바이트 + 제목·폴더를 담는다.
+  assert.ok(NOTE_LIMITS.bodyChars <= 100000);
+  assert.ok(100000 * 4 + 200 * 4 + 50 * 4 + 200 < 410000);
+});
