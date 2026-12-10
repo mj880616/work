@@ -157,7 +157,7 @@ test('저장한 글 [밑줄] 탭에서 눌러도 그 밑줄 자리로 간다 (ph
   await server(page);
   await page.evaluate(() => window.KPTURouter.go('reading'));
   await expect(page.locator('#readingView')).toBeVisible();
-  await page.locator('#readingView [data-rd-list] .rd-switch [data-filter-value="marks"]').click();
+  await page.locator('[data-read-bar]:visible [data-read-bar-item="marks"]').click(); // RTB2: [읽기] 아래 막대 [밑줄]
   await page.locator(`#readingView [data-rd-marks] [data-nh-row="${H(1)}"] [data-nh-open]`).click();
   await expect(page.locator('#readingView [data-rd-detail] .rd-title')).toHaveText('가상 긴 글');
   await expect.poll(() => seen(page, H(1)), { timeout: 8000 }).toBe('ok');
