@@ -80,7 +80,7 @@ test('service roots stay on their vanity hosts and retain deployed base paths', 
 
 test('only the selected GitHub Pages trees are proxied', async () => {
   const cases = [
-    ['https://work.bokdoong.com/work/share/share.css?v=1', 'https://mj880616.github.io/work/share/share.css?v=1'],
+    ['https://share.workonplus.com/work/share/share.css?v=1', 'https://mj880616.github.io/work/share/share.css?v=1'],
     ['https://workonplus.com/work/app/sw.js?v=2', 'https://mj880616.github.io/work/app/sw.js?v=2'],
     ['https://work.bokdoong.com/work/about/index.html', 'https://mj880616.github.io/work/about/index.html']
   ];
@@ -96,8 +96,8 @@ test('only the selected GitHub Pages trees are proxied', async () => {
 
 test('unversioned proxied pages and assets bypass Cloudflare cache and revalidate browser caches', async () => {
   for (const url of [
-    'https://work.bokdoong.com/work/share/',
-    'https://work.bokdoong.com/work/share/share.css',
+    'https://share.workonplus.com/work/share/',
+    'https://share.workonplus.com/work/share/share.css',
     'https://work.bokdoong.com/work/about/'
   ]) {
     const { response, calls } = await request(url, {
@@ -265,7 +265,7 @@ test('range requests bypass the edge cache; conditional versioned requests get t
 });
 
 test('conditional and range requests retain HTTP semantics while revalidating', async () => {
-  const conditional = await request('https://work.bokdoong.com/work/share/share.css', {
+  const conditional = await request('https://share.workonplus.com/work/share/share.css', {
     headers: { 'If-None-Match': '"old"' },
     upstream: new Response(null, { status: 304, headers: { ETag: '"current"' } })
   });
@@ -431,7 +431,7 @@ test('assets, share/about pages and the favicon are forwarded without the freshn
     ['https://workonplus.com/work/app/sw.js', 'https://mj880616.github.io/work/app/sw.js'],
     ['https://workonplus.com/work/app/auth-service.js', 'https://mj880616.github.io/work/app/auth-service.js'],
     ['https://workonplus.com/work/app/?v=58', 'https://mj880616.github.io/work/app/?v=58'],
-    ['https://work.bokdoong.com/work/share/', 'https://mj880616.github.io/work/share/'],
+    ['https://share.workonplus.com/work/share/', 'https://mj880616.github.io/work/share/'],
     ['https://work.bokdoong.com/work/about/index.html', 'https://mj880616.github.io/work/about/index.html'],
     ['https://bokdoong.com/favicon.png', 'https://mj880616.github.io/work/personal/portal/favicon.png']
   ]) {
@@ -513,7 +513,7 @@ async function shareRequest(url, { ua = TELEGRAM, read = () => Response.json({ o
 const ogTitle = html => /<meta property="og:title" content="([^"]*)">/.exec(html)?.[1];
 
 test('a preview bot opening a valid ?t= share link gets the page title only, escaped, with no-store', async () => {
-  const { response, text, pages, reads, logged } = await shareRequest(`https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`, {
+  const { response, text, pages, reads, logged } = await shareRequest(`https://share.workonplus.com/work/share/?t=${SHARE_TOKEN}`, {
     read: () => Response.json({ ok: true, page: { title: '가짜 <b>"제목"</b> & \'따옴표\' $& $1', blocks: [{ type: 'summary', text: '본문 비밀' }] } })
   });
   assert.equal(response.status, 200);
@@ -557,7 +557,7 @@ test('invalid, expired, off, draft or failing lookups all give the unchanged sha
     () => { throw new TypeError('network down'); }
   ];
   for (const read of replies) {
-    const { response, text, logged } = await shareRequest(`https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`, { read });
+    const { response, text, logged } = await shareRequest(`https://share.workonplus.com/work/share/?t=${SHARE_TOKEN}`, { read });
     assert.equal(response.status, 200);
     assert.equal(text, SHARE_HTML);
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
@@ -568,7 +568,7 @@ test('invalid, expired, off, draft or failing lookups all give the unchanged sha
 test('a title is flattened to one line and cut to 80 characters before it goes into the card', async () => {
   const cases = [['줄\n바꿈\u0000  끝', '줄 바꿈 끝'], ['가'.repeat(200), '가'.repeat(79) + '…'], ['가'.repeat(80), '가'.repeat(80)]];
   for (const [title, expected] of cases) {
-    const { text } = await shareRequest(`https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`, { read: () => Response.json({ ok: true, page: { title, blocks: [] } }) });
+    const { text } = await shareRequest(`https://share.workonplus.com/work/share/?t=${SHARE_TOKEN}`, { read: () => Response.json({ ok: true, page: { title, blocks: [] } }) });
     assert.equal(ogTitle(text), expected);
   }
 });
@@ -578,7 +578,7 @@ test('a slow lookup is cut off at the time limit and the shared card is served',
   assert.ok(SHARE_TITLE_TIMEOUT_MS > 0 && SHARE_TITLE_TIMEOUT_MS <= 2000);
   let aborted = false;
   const started = Date.now();
-  const { response, text } = await shareRequest(`https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`, {
+  const { response, text } = await shareRequest(`https://share.workonplus.com/work/share/?t=${SHARE_TOKEN}`, {
     read: req => new Promise(resolve => {
       req.signal.addEventListener('abort', () => { aborted = true; });
       setTimeout(() => resolve(Response.json({ ok: true, page: { title: '늦은 가짜 제목', blocks: [] } })), 10000).unref();
@@ -593,7 +593,7 @@ test('a slow lookup is cut off at the time limit and the shared card is served',
 
 test('people opening a share link get the static page without any lookup, and the token never reaches Pages', async () => {
   for (const ua of [BROWSER, '', 'Googlebot/2.1 (+http://www.google.com/bot.html)']) {
-    const { response, text, pages, reads } = await shareRequest(`https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`, { ua });
+    const { response, text, pages, reads } = await shareRequest(`https://share.workonplus.com/work/share/?t=${SHARE_TOKEN}`, { ua });
     assert.equal(response.status, 200);
     assert.equal(text, SHARE_HTML);
     assert.equal(reads.length, 0);
@@ -601,7 +601,7 @@ test('people opening a share link get the static page without any lookup, and th
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
   }
   // Old #t= links: the browser sends no token at all; unchanged behaviour and caching.
-  const old = await shareRequest('https://work.bokdoong.com/work/share/', { ua: BROWSER });
+  const old = await shareRequest('https://share.workonplus.com/work/share/', { ua: BROWSER });
   assert.equal(old.reads.length, 0);
   assert.equal(old.text, SHARE_HTML);
   assert.equal(old.response.headers.get('Cache-Control'), 'no-cache, must-revalidate');
@@ -609,19 +609,19 @@ test('people opening a share link get the static page without any lookup, and th
 
 test('bots get the shared card without a lookup for malformed values, other paths and hosts', async () => {
   for (const url of [
-    'https://work.bokdoong.com/work/share/',
-    'https://work.bokdoong.com/work/share/?t=short',
-    `https://work.bokdoong.com/work/share/?t=${'A'.repeat(64)}`,
-    `https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}&t=${SHARE_TOKEN}`,
-    `https://work.bokdoong.com/work/share/?x=${SHARE_TOKEN}`,
-    `https://work.bokdoong.com/work/share/index.html?t=${SHARE_TOKEN}`,
+    'https://share.workonplus.com/work/share/',
+    'https://share.workonplus.com/work/share/?t=short',
+    `https://share.workonplus.com/work/share/?t=${'A'.repeat(64)}`,
+    `https://share.workonplus.com/work/share/?t=${SHARE_TOKEN}&t=${SHARE_TOKEN}`,
+    `https://share.workonplus.com/work/share/?x=${SHARE_TOKEN}`,
+    `https://share.workonplus.com/work/share/index.html?t=${SHARE_TOKEN}`,
     `https://work.bokdoong.com/work/p/?t=${SHARE_TOKEN}`
   ]) {
     const { reads, pages } = await shareRequest(url);
     assert.equal(reads.length, 0, url);
     if (new URL(url).pathname === '/work/share/') assert.equal(pages[0].url, 'https://mj880616.github.io/work/share/', url);
   }
-  const head = await shareRequest(`https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`, { method: 'HEAD' });
+  const head = await shareRequest(`https://share.workonplus.com/work/share/?t=${SHARE_TOKEN}`, { method: 'HEAD' });
   assert.equal(head.reads.length, 0);
   assert.ok(!head.pages[0].url.includes(SHARE_TOKEN));
   // desk is not the share host: it sends Web1 paths to work as before, without a lookup.
@@ -631,9 +631,9 @@ test('bots get the shared card without a lookup for malformed values, other path
 });
 
 test('a share link without the trailing slash keeps its value on the redirect', async () => {
-  const { response, reads, pages } = await shareRequest(`https://work.bokdoong.com/work/share?t=${SHARE_TOKEN}`);
+  const { response, reads, pages } = await shareRequest(`https://share.workonplus.com/work/share?t=${SHARE_TOKEN}`);
   assert.equal(response.status, 301);
-  assert.equal(response.headers.get('Location'), `https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`);
+  assert.equal(response.headers.get('Location'), `https://share.workonplus.com/work/share/?t=${SHARE_TOKEN}`);
   assert.equal(reads.length, 0);
   assert.equal(pages.length, 0);
 });
@@ -808,7 +808,7 @@ test('work /work/app/** goes to bokdoong.com; Web1 is closed and the share page 
   }
   const workRoot = await request('https://work.bokdoong.com/');
   assert.equal(workRoot.response.headers.get('Location'), 'https://work.bokdoong.com/work/');
-  const share = await request('https://work.bokdoong.com/work/share/');
+  const share = await request('https://share.workonplus.com/work/share/');
   assert.equal(share.response.status, 200);
   assert.equal(share.calls[0].url, 'https://mj880616.github.io/work/share/');
 });
@@ -847,7 +847,7 @@ test('Web1 paths on work get the one-line closed notice with 410 and no-index, n
 
 test('the kept work paths still reach GitHub Pages after Web1 is closed', async () => {
   for (const path of [
-    '/work/share/', '/work/share/share.css', '/work/share/frame.html', '/work/favicon.svg', '/work/about/',
+    '/work/favicon.svg', '/work/about/',
     '/work/about/privacy/', '/work/about/terms/', '/work/about/nojoplus-logo-120.png', '/work/personal/portal/favicon.png'
   ]) {
     const { response, calls } = await request(`https://work.bokdoong.com${path}`);
@@ -855,7 +855,14 @@ test('the kept work paths still reach GitHub Pages after Web1 is closed', async 
     assert.equal(calls.length, 1, path);
     assert.equal(calls[0].url, `https://mj880616.github.io${path}`, path);
   }
-  const shareNoSlash = await request(`https://work.bokdoong.com/work/share?s=abc`);
+  // BLOG 주소 ②: the share page itself moved to share.workonplus.com (301, nothing fetched on the old host).
+  for (const path of ['/work/share/', '/work/share/share.css', '/work/share/frame.html']) {
+    const { response, calls } = await request(`https://work.bokdoong.com${path}`);
+    assert.equal(response.status, 301, path);
+    assert.equal(response.headers.get('Location'), `https://share.workonplus.com${path}`, path);
+    assert.equal(calls.length, 0, path);
+  }
+  const shareNoSlash = await request(`https://share.workonplus.com/work/share?s=abc`);
   assert.equal(shareNoSlash.response.status, 301);
   // Other hosts are untouched by the notice.
   const web2 = await request('https://bokdoong.com/work/app/auth-service.js');
@@ -926,7 +933,7 @@ const SLUG = 'minja-rail-k7q2m9xa';
 test('a person opening bokdoong.com/s/<short address> is sent to the share page on work, nothing is looked up', async () => {
   const { response, reads, pages } = await shareRequest(`https://bokdoong.com/s/${SLUG}`, { ua: 'Mozilla/5.0 (Linux; Android 14) SamsungBrowser/26.0' });
   assert.equal(response.status, 302);
-  assert.equal(response.headers.get('Location'), `https://work.bokdoong.com/work/share/?s=${SLUG}`);
+  assert.equal(response.headers.get('Location'), `https://share.workonplus.com/work/share/?s=${SLUG}`);
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
   assert.match(response.headers.get('X-Robots-Tag'), /noindex/);
   assert.equal(reads.length, 0); assert.equal(pages.length, 0);
@@ -942,7 +949,7 @@ test('a preview bot on bokdoong.com/s/ gets the shared card with the page title 
   assert.ok(!text.includes(SLUG));
 });
 test('a preview bot on work /work/share/?s= also gets the title; malformed short addresses are 404 or the plain card', async () => {
-  const work = await shareRequest(`https://work.bokdoong.com/work/share/?s=${SLUG}`, { read: () => Response.json({ ok: true, page: { title: '제목' } }) });
+  const work = await shareRequest(`https://share.workonplus.com/work/share/?s=${SLUG}`, { read: () => Response.json({ ok: true, page: { title: '제목' } }) });
   assert.equal(ogTitle(work.text), '제목');
   assert.deepEqual(JSON.parse(work.reads[0].body), { slug: SLUG, preview: true });
   assert.equal(work.pages[0].url, 'https://mj880616.github.io/work/share/');
@@ -951,7 +958,7 @@ test('a preview bot on work /work/share/?s= also gets the title; malformed short
     assert.equal(r.response.status, 404, bad); assert.equal(r.reads.length, 0, bad);
   }
   assert.equal((await shareRequest(`https://bokdoong.com/s/${SLUG}?x=1`)).response.status, 404);
-  const plain = await shareRequest('https://work.bokdoong.com/work/share/?s=minja-rail-k7q2');
+  const plain = await shareRequest('https://share.workonplus.com/work/share/?s=minja-rail-k7q2');
   assert.equal(plain.reads.length, 0); assert.equal(ogTitle(plain.text), '공유 페이지');
 });
 
@@ -1083,7 +1090,7 @@ test('nojoplus.com favicon, short share address and about pages', async () => {
   const slug = 'meeting-notes-abcdefgh';
   const short = await request(`https://nojoplus.com/s/${slug}`);
   assert.equal(short.response.status, 302);
-  assert.equal(short.response.headers.get('Location'), `https://work.bokdoong.com/work/share/?s=${slug}`);
+  assert.equal(short.response.headers.get('Location'), `https://share.workonplus.com/work/share/?s=${slug}`);
   assert.equal(short.calls.length, 0);
 
   for (const path of ['/work/about/', '/work/about/privacy/', '/work/about/about.css']) {
@@ -1178,7 +1185,7 @@ test('workonplus.com favicon, short share address and about pages', async () => 
   const slug = 'meeting-notes-abcdefgh';
   const short = await request(`https://workonplus.com/s/${slug}`);
   assert.equal(short.response.status, 302);
-  assert.equal(short.response.headers.get('Location'), `https://work.bokdoong.com/work/share/?s=${slug}`);
+  assert.equal(short.response.headers.get('Location'), `https://share.workonplus.com/work/share/?s=${slug}`);
   assert.equal(short.calls.length, 0);
   const bad = await request('https://workonplus.com/s/x');
   assert.equal(bad.response.status, 404);
@@ -1347,12 +1354,12 @@ test('bokdoong.com sends registered return pages and the phone app calendar retu
 test('bokdoong.com keeps /s/ short addresses, the favicon and the Web1 move to work; other hosts get no notice', async () => {
   const short = await request(`https://bokdoong.com/s/${SLUG}`);
   assert.equal(short.response.status, 302);
-  assert.equal(short.response.headers.get('Location'), `https://work.bokdoong.com/work/share/?s=${SLUG}`);
+  assert.equal(short.response.headers.get('Location'), `https://share.workonplus.com/work/share/?s=${SLUG}`);
   const icon = await request('https://bokdoong.com/favicon.png');
   assert.equal(icon.calls[0].url, 'https://mj880616.github.io/work/personal/portal/favicon.png');
   const about = await request('https://bokdoong.com/work/about/');
   assert.equal(about.response.headers.get('Location'), 'https://work.bokdoong.com/work/about/');
-  for (const url of ['https://work.bokdoong.com/work/share/', 'https://work.bokdoong.com/work/about/', 'https://workonplus.com/work/app/']) {
+  for (const url of ['https://share.workonplus.com/work/share/', 'https://work.bokdoong.com/work/about/', 'https://workonplus.com/work/app/']) {
     const { calls } = await request(url, { upstream: HTML_PAGE() });
     assert.equal(calls.length, 1, url);
   }
@@ -1453,52 +1460,52 @@ const fullInfo = { ok: true, page: { title: '가짜 제목', description: '가�
 
 test('every preview fetcher (Telegram, KakaoTalk, Facebook, X, Slack, Discord, Naver, …) gets title, first sentence and photo; people and search bots do not', async () => {
   for (const ua of PREVIEW_UAS) {
-    const { response, text, reads } = await shareRequest(`https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`, { ua, read: () => Response.json(fullInfo) });
+    const { response, text, reads } = await shareRequest(`https://share.workonplus.com/work/share/?t=${SHARE_TOKEN}`, { ua, read: () => Response.json(fullInfo) });
     assert.equal(response.status, 200, ua);
     assert.equal(reads.length, 1, ua);
     assert.equal(ogTitle(text), '가짜 제목', ua);
     assert.equal(metaOf(text, 'og:description'), '가짜 첫 문장입니다.', ua);
     assert.equal(metaOf(text, 'twitter:description'), '가짜 첫 문장입니다.', ua);
-    assert.equal(metaOf(text, 'og:image'), `https://work.bokdoong.com/work/share/preview-image?t=${SHARE_TOKEN}`, ua);
+    assert.equal(metaOf(text, 'og:image'), `https://share.workonplus.com/work/share/preview-image?t=${SHARE_TOKEN}`, ua);
     assert.equal(metaOf(text, 'twitter:image'), metaOf(text, 'og:image'), ua);
     assert.equal(metaOf(text, 'twitter:card'), 'summary_large_image', ua);
     assert.equal(metaOf(text, 'og:image:width'), undefined, ua);
     assert.equal(response.headers.get('Cache-Control'), 'no-store', ua);
   }
   for (const ua of PEOPLE_UAS) {
-    const { reads, text } = await shareRequest(`https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`, { ua });
+    const { reads, text } = await shareRequest(`https://share.workonplus.com/work/share/?t=${SHARE_TOKEN}`, { ua });
     assert.equal(reads.length, 0, ua);
     assert.equal(text, SHARE_HTML, ua);
   }
 });
 
 test('a card without photo or first sentence keeps the shared icon and plain card; nothing is invented', async () => {
-  const { text, response } = await shareRequest(`https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`, { ua: KAKAO,
+  const { text, response } = await shareRequest(`https://share.workonplus.com/work/share/?t=${SHARE_TOKEN}`, { ua: KAKAO,
     read: () => Response.json({ ok: true, page: { title: '제목만' } }) });
   assert.equal(response.status, 200);
   assert.equal(ogTitle(text), '제목만');
   assert.equal(metaOf(text, 'og:description'), undefined);
-  assert.equal(metaOf(text, 'og:image'), 'https://work.bokdoong.com/work/app/icons/app-icon-512.png');
+  assert.equal(metaOf(text, 'og:image'), 'https://workonplus.com/work/app/icons/app-icon-512.png');
   assert.equal(metaOf(text, 'og:image:width'), '512');
   assert.equal(metaOf(text, 'twitter:card'), 'summary');
   assert.ok(!text.includes('preview-image'));
 });
 
 test('the first sentence is escaped, one line and at most about 120 characters; the lookup shape has no link value in the address', async () => {
-  const { text, reads } = await shareRequest(`https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`, { ua: KAKAO,
+  const { text, reads } = await shareRequest(`https://share.workonplus.com/work/share/?t=${SHARE_TOKEN}`, { ua: KAKAO,
     read: () => Response.json({ ok: true, page: { title: 't', description: '"><script>x</script>\n줄\u0000바꿈 ' + '가'.repeat(300), image: false } }) });
   const d = metaOf(text, 'og:description');
   assert.ok(!text.includes('<script>'));
   assert.ok(!d.includes('\n') && !d.includes('"'));
   assert.ok(Array.from(d.replace(/&[a-z#0-9]+;/g, 'x')).length <= 121, d.length);
   assert.ok(d.endsWith('…'));
-  assert.equal(metaOf(text, 'og:image'), 'https://work.bokdoong.com/work/app/icons/app-icon-512.png');
+  assert.equal(metaOf(text, 'og:image'), 'https://workonplus.com/work/app/icons/app-icon-512.png');
   assert.ok(!reads[0].url.includes(SHARE_TOKEN));
 });
 
 test('a short address (bokdoong.com/s/…) card points the photo at the short address; the token or address never appears elsewhere', async () => {
   const { text, reads } = await shareRequest(`https://bokdoong.com/s/${SLUG}`, { ua: KAKAO, read: () => Response.json(fullInfo) });
-  assert.equal(metaOf(text, 'og:image'), `https://work.bokdoong.com/work/share/preview-image?s=${SLUG}`);
+  assert.equal(metaOf(text, 'og:image'), `https://share.workonplus.com/work/share/preview-image?s=${SLUG}`);
   assert.deepEqual(JSON.parse(reads[0].body), { slug: SLUG, preview: true });
   assert.equal(text.split(SLUG).length - 1, 2, 'only in og:image and twitter:image');
 });
@@ -1506,7 +1513,7 @@ test('a short address (bokdoong.com/s/…) card points the photo at the short ad
 test('preview lookup failing gives the plain card for every fetcher (a missing link looks like a link without text)', async () => {
   for (const ua of [TELEGRAM, KAKAO]) {
     for (const read of [() => Response.json({ error: 'not_found' }, { status: 404 }), () => { throw new TypeError('down'); }, () => Response.json({ ok: true, page: { title: ' ', image: true } })]) {
-      const { text } = await shareRequest(`https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`, { ua, read });
+      const { text } = await shareRequest(`https://share.workonplus.com/work/share/?t=${SHARE_TOKEN}`, { ua, read });
       assert.equal(text, SHARE_HTML);
     }
   }
@@ -1515,7 +1522,7 @@ test('preview lookup failing gives the plain card for every fetcher (a missing l
 test('the card photo: only for a well-formed link value, as the picture bytes of the first photo, cached for minutes', async () => {
   const PIC = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
   for (const ua of [KAKAO, TELEGRAM, BROWSER]) {
-    const { response, reads, pages, logged } = await shareRequest(`https://work.bokdoong.com/work/share/preview-image?t=${SHARE_TOKEN}`, { ua,
+    const { response, reads, pages, logged } = await shareRequest(`https://share.workonplus.com/work/share/preview-image?t=${SHARE_TOKEN}`, { ua,
       read: () => new Response(PIC, { headers: { 'Content-Type': 'image/png' } }) });
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('Content-Type'), 'image/png');
@@ -1528,7 +1535,7 @@ test('the card photo: only for a well-formed link value, as the picture bytes of
     assert.equal(pages.length, 0, 'GitHub Pages never sees it');
     assert.deepEqual(logged, []);
   }
-  const head = await shareRequest(`https://work.bokdoong.com/work/share/preview-image?s=${SLUG}`, { method: 'HEAD', read: () => new Response(PIC, { headers: { 'Content-Type': 'image/jpeg' } }) });
+  const head = await shareRequest(`https://share.workonplus.com/work/share/preview-image?s=${SLUG}`, { method: 'HEAD', read: () => new Response(PIC, { headers: { 'Content-Type': 'image/jpeg' } }) });
   assert.equal(head.response.status, 200);
   assert.equal(head.response.headers.get('Content-Length'), String(PIC.length));
   assert.equal(head.text, '');
@@ -1536,9 +1543,9 @@ test('the card photo: only for a well-formed link value, as the picture bytes of
 });
 
 test('the card photo is the same 404 for no/malformed link value, unknown/off/expired links, odd answers and slow lookups; no lookup without a value', async () => {
-  for (const url of ['https://work.bokdoong.com/work/share/preview-image', 'https://work.bokdoong.com/work/share/preview-image?t=short',
-    `https://work.bokdoong.com/work/share/preview-image?t=${SHARE_TOKEN}&t=${SHARE_TOKEN}`, `https://work.bokdoong.com/work/share/preview-image?x=${SHARE_TOKEN}`,
-    'https://work.bokdoong.com/work/share/preview-image?s=minja-rail-k7q2']) {
+  for (const url of ['https://share.workonplus.com/work/share/preview-image', 'https://share.workonplus.com/work/share/preview-image?t=short',
+    `https://share.workonplus.com/work/share/preview-image?t=${SHARE_TOKEN}&t=${SHARE_TOKEN}`, `https://share.workonplus.com/work/share/preview-image?x=${SHARE_TOKEN}`,
+    'https://share.workonplus.com/work/share/preview-image?s=minja-rail-k7q2']) {
     const { response, reads } = await shareRequest(url);
     assert.equal(response.status, 404, url);
     assert.equal(reads.length, 0, url);
@@ -1555,7 +1562,7 @@ test('the card photo is the same 404 for no/malformed link value, unknown/off/ex
     () => { throw new TypeError('down'); }
   ];
   for (const read of odd) {
-    const { response, text } = await shareRequest(`https://work.bokdoong.com/work/share/preview-image?t=${SHARE_TOKEN}`, { read });
+    const { response, text } = await shareRequest(`https://share.workonplus.com/work/share/preview-image?t=${SHARE_TOKEN}`, { read });
     assert.equal(response.status, 404);
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
     bodies.push(text);
@@ -1566,7 +1573,7 @@ test('the card photo is the same 404 for no/malformed link value, unknown/off/ex
 });
 
 test('the card photo route answers on work only and takes no other method', async () => {
-  const post = await shareRequest(`https://work.bokdoong.com/work/share/preview-image?t=${SHARE_TOKEN}`, { method: 'POST' });
+  const post = await shareRequest(`https://share.workonplus.com/work/share/preview-image?t=${SHARE_TOKEN}`, { method: 'POST' });
   assert.notEqual(post.response.status, 200); assert.equal(post.reads.length, 0);
   const desk = await shareRequest(`https://desk.bokdoong.com/work/share/preview-image?t=${SHARE_TOKEN}`);
   assert.notEqual(desk.response.status, 200); assert.equal(desk.reads.length, 0);
@@ -1649,8 +1656,8 @@ test('blog preview image: /post/<key>/preview-image relays the first photo bytes
 // 부른 쪽 가까운 지역(유럽)에서 돌아 서울 DB를 여러 번 오가며 2초 상한을 넘겨 일반 카드가 나간다. 모든 Worker 조회는 DB와 같은 지역에서 돌게 묻는다.
 test('every share-page-read lookup from the Worker pins the function to the database region (x-region: ap-northeast-2)', async () => {
   const cases = [
-    `https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`,
-    `https://work.bokdoong.com/work/share/preview-image?t=${SHARE_TOKEN}`,
+    `https://share.workonplus.com/work/share/?t=${SHARE_TOKEN}`,
+    `https://share.workonplus.com/work/share/preview-image?t=${SHARE_TOKEN}`,
     'https://bokdoong.com/post/abcdef0123',
     'https://bokdoong.com/post/abcdef0123/preview-image'
   ];
@@ -1727,4 +1734,46 @@ test('share links on share.workonplus.com: people get the static page, preview b
   assert.equal(slash.response.status, 301);
   assert.equal(slash.response.headers.get('Location'), `https://share.workonplus.com/work/share/?t=${SHARE_TOKEN}`);
   assert.equal(slash.reads.length + slash.pages.length, 0);
+});
+
+// BLOG 주소 ②(요청 #3650): links are made on share.workonplus.com; old work.bokdoong.com share links move there with 301
+// (same path and ?query), while link-preview bots keep getting the card and its picture on the old address.
+test('old share links: people go to share.workonplus.com with 301 (same path and value), nothing is looked up or fetched', async () => {
+  for (const [from, to] of [
+    [`https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`, `https://share.workonplus.com/work/share/?t=${SHARE_TOKEN}`],
+    [`https://work.bokdoong.com/work/share?t=${SHARE_TOKEN}`, `https://share.workonplus.com/work/share/?t=${SHARE_TOKEN}`],
+    [`https://work.bokdoong.com/work/share/?s=${SLUG}`, `https://share.workonplus.com/work/share/?s=${SLUG}`],
+    ['https://work.bokdoong.com/work/share/', 'https://share.workonplus.com/work/share/'],
+    ['https://work.bokdoong.com/work/share', 'https://share.workonplus.com/work/share/'],
+  ]) {
+    const { response, reads, pages } = await shareRequest(from, { ua: BROWSER });
+    assert.equal(response.status, 301, from);
+    assert.equal(response.headers.get('Location'), to, from);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store', from);
+    assert.equal(reads.length + pages.length, 0, from);
+  }
+});
+
+test('old share links: preview bots still get the card on the old address; the picture stays there too', async () => {
+  const bot = await shareRequest(`https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`, { read: () => Response.json(fullInfo) });
+  assert.equal(bot.response.status, 200);
+  assert.equal(ogTitle(bot.text), '가짜 제목');
+  assert.equal(metaOf(bot.text, 'og:image'), `https://work.bokdoong.com/work/share/preview-image?t=${SHARE_TOKEN}`);
+  const PICTURE = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+  const image = await shareRequest(`https://work.bokdoong.com/work/share/preview-image?t=${SHARE_TOKEN}`, {
+    read: () => new Response(PICTURE, { headers: { 'Content-Type': 'image/jpeg' } }) });
+  assert.equal(image.response.status, 200);
+  // a bot on an address with no link value is moved like a person
+  const plain = await shareRequest('https://work.bokdoong.com/work/share/');
+  assert.equal(plain.response.status, 301);
+});
+
+test('short addresses: people go to the share page on share.workonplus.com; the bot card photo points there too', async () => {
+  for (const host of ['bokdoong.com', 'nojoplus.com', 'workonplus.com']) {
+    const people = await shareRequest(`https://${host}/s/${SLUG}`, { ua: BROWSER });
+    assert.equal(people.response.status, 302, host);
+    assert.equal(people.response.headers.get('Location'), `https://share.workonplus.com/work/share/?s=${SLUG}`, host);
+  }
+  const bot = await shareRequest(`https://bokdoong.com/s/${SLUG}`, { read: () => Response.json(fullInfo) });
+  assert.equal(metaOf(bot.text, 'og:image'), `https://share.workonplus.com/work/share/preview-image?s=${SLUG}`);
 });

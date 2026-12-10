@@ -437,7 +437,9 @@ jobs:
           check_200 "$LOADER_URL"
           check_200 "$PWA_URL"
           check_200 "$APP_ICON_URL"
-          check_200 'https://work.bokdoong.com/work/share/' 'text/html'
+          # BLOG 주소 ②(요청 #3650): the share page answers on share.workonplus.com; the old share address moves there with 301.
+          check_200 'https://share.workonplus.com/work/share/' 'text/html'
+          check_redirect 'https://work.bokdoong.com/work/share/?s=probe-check-abcdefgh' 'https://share.workonplus.com/work/share/?s=probe-check-abcdefgh' 301
           check_200 'https://work.bokdoong.com/work/about/' 'text/html'
           check_200 'https://nojoplus.com/work/about/' 'text/html'
           check_200 'https://workonplus.com/work/app/' 'text/html'
@@ -493,9 +495,9 @@ jobs:
           # Fail the deploy verification if Cloudflare starts giving browsers a TTL.
           for url in \
             https://workonplus.com/work/app/ \
-            https://work.bokdoong.com/work/share/share.css \
+            https://share.workonplus.com/work/share/share.css \
             "$SW_URL" \
-            https://work.bokdoong.com/work/share/
+            https://share.workonplus.com/work/share/
           do
             headers="$(curl \
               --silent \

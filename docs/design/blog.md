@@ -269,4 +269,5 @@ Expand → Deploy → Verify(`docs/web2-expand-deploy-verify-contract.md`): 주�
 ## 15. 주소 이전 진행 (요청 #3650, 2026-12-10 LANE-OPS)
 
 - **0-① 새 공유 주소(Expand)**: Worker에 `share.workonplus.com` Custom Domain과 그 주소의 공유 화면 규칙(공유 화면·그 화면이 쓰는 앱 파일 8개·`favicon.svg`만, 그 밖은 404 — 앱·about·짧은 주소는 이 주소에서 답하지 않음), 미리보기 카드 사진 주소를 카드를 물은 공유 주소로, `share-page-read` 허용 출처에 `https://share.workonplus.com` 하나. 옛 `work.bokdoong.com` 공유는 그대로 열리고, 앱이 만드는 링크(`SHARE_ORIGIN`)·짧은 주소 302 대상은 아직 옛 주소다.
-- **다음(0-③, 별도 PR)**: 위가 배포·확인된 뒤 `SHARE_ORIGIN`·짧은 주소 대상을 새 주소로, `work.bokdoong.com/work/share/**`와 `bokdoong.com`의 앱·짧은 주소·about을 6-2 표대로 301. 앞 단계 배포 전에 링크를 새 주소로 바꾸면 Edge 허용 출처가 없어 새 링크가 안 열리므로 나눈다.
+- **공유 주소 옮기기(②, 0-①을 배포·확인한 뒤 merge)**: 앱이 만드는 링크(`SHARE_ORIGIN`)·짧은 주소 302 대상·공유 화면 공통 카드(`og:url`·`og:image`)를 새 주소로. 옛 `work.bokdoong.com/work/share/**`는 사람에게 같은 경로·값으로 **301**(`oldShareMove`), 링크 미리보기 수집기는 옛 주소에서도 카드와 카드 사진을 그대로 받는다(이미 보낸 링크의 카드 유지). Worker 배포 확인(`cloudflare-worker-deploy.yml`)도 새 주소 200·옛 주소 301로.
+- **남은 것(6-2 표의 나머지, 별도)**: `bokdoong.com`의 앱 자리(이전 안내)·짧은 주소·about을 `workonplus.com`으로 301, `share-page-read` 허용 출처에서 `work.bokdoong.com` 빼기(6-4 ⑥).

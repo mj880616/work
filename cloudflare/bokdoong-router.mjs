@@ -218,9 +218,23 @@ export const SHARE_APP_FILES = Object.freeze([
   '/work/app/share-pages-model.mjs', '/work/app/ed-schema.mjs', '/work/app/ed-render.mjs', '/work/app/video-embed.mjs'
 ]);
 
-// The hosts that answer the share page (/work/share/**). work.bokdoong.com keeps answering until the 301 step (blog.md 6-4 ③).
+// The hosts that answer the share page (/work/share/**). BLOG 주소 ②(요청 #3650): links are made on SHARE_NEW_HOST; on the old
+// host (work.bokdoong.com) people are sent with 301 to the same path and ?query there (oldShareMove), while link-preview bots
+// still get the card and its picture on the old host, so cards of links already sent keep working.
 export const SHARE_NEW_HOST = 'share.workonplus.com';
-export const SHARE_HOSTS = Object.freeze(new Set(['work.bokdoong.com', SHARE_NEW_HOST]));
+export const SHARE_OLD_HOST = 'work.bokdoong.com';
+export const SHARE_HOSTS = Object.freeze(new Set([SHARE_OLD_HOST, SHARE_NEW_HOST]));
+
+// Old share address → the same path and ?query on the new share host (301), for everything under /work/share except the card
+// picture. "/work/share" without the slash goes straight to "/work/share/" (GitHub Pages would drop the link value).
+export function oldShareMove(host, url) {
+  if (host !== SHARE_OLD_HOST) return null;
+  if (url.pathname !== '/work/share' && !url.pathname.startsWith('/work/share/')) return null;
+  if (url.pathname === SHARE_IMAGE_PATH) return null;
+  const target = new URL(url.pathname === '/work/share' ? SHARE_PAGE : url.pathname, `https://${SHARE_NEW_HOST}`);
+  target.search = url.search;
+  return target.href;
+}
 
 export function shareAppFile(host, path) {
   return SHARE_HOSTS.has(host) && SHARE_APP_FILES.includes(path);
@@ -645,13 +659,18 @@ export default {
       const slug = shortSlugOf(incoming.pathname);
       if (!slug || incoming.search) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } });
       if (request.method === 'GET' && previewBot(request)) {
-        return sharePreview(new Request(new URL(SHARE_PAGE, PAGES_ORIGIN), { method: 'GET', headers: { Accept: 'text/html' }, redirect: 'manual', cache: 'no-store' }), { slug });
+        return sharePreview(new Request(new URL(SHARE_PAGE, PAGES_ORIGIN), { method: 'GET', headers: { Accept: 'text/html' }, redirect: 'manual', cache: 'no-store' }), { slug }, SHARE_NEW_HOST);
       }
       return new Response(null, { status: 302, headers: {
-        Location: `https://work.bokdoong.com${SHARE_PAGE}?s=${slug}`,
+        Location: `https://${SHARE_NEW_HOST}${SHARE_PAGE}?s=${slug}`,
         'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } });
     }
     if (SHARE_HOSTS.has(host) && incoming.pathname === SHARE_IMAGE_PATH) return sharePreviewImage(request, incoming);
+    const moved = oldShareMove(host, incoming);
+    const oldCard = moved && incoming.pathname === SHARE_PAGE && request.method === 'GET' && shareAskOf(incoming) && previewBot(request);
+    if (moved && !oldCard) {
+      return new Response(null, { status: 301, headers: { Location: moved, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } });
+    }
     const sharePage = SHARE_HOSTS.has(host) && incoming.pathname === SHARE_PAGE;
     if (SHARE_HOSTS.has(host) && incoming.pathname === '/work/share' && (incoming.searchParams.has('t') || incoming.searchParams.has('s'))) {
       // GitHub Pages would add the slash but drop the link value (it is never sent there).
