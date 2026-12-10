@@ -122,6 +122,11 @@ test('spec-repeat-check plans on drafts, repeats 20 times without retries and re
   // CI-반복갈래실제수: 갈래 수·시간 제한은 plan이 실제 시험 수(--list)로 정한다.
   assert.match(blocks.plan, /e2e-select\.mjs --repeat /);
   assert.match(blocks['spec-repeat'], /timeout-minutes: \$\{\{ matrix\.timeout \}\}/);
+  // CI-반복좁히기(CIS1): plan이 시험 파일 diff로 고친 시험만 고르고, 반복 칸은 plan이 만든 filter(파일 또는 파일:줄)만 받는다.
+  assert.match(blocks.plan, /git diff --no-renames -U0 "\$BASE_SHA\.\.\.\$HEAD_SHA" -- 'tests\/app-e2e\/\*\.spec\.mjs' > \/tmp\/e2e-spec-diff/);
+  assert.match(blocks.plan, /--repeat \/tmp\/e2e-changed-files \/tmp\/e2e-repeat\.json \/tmp\/e2e-spec-diff/);
+  assert.match(blocks['spec-repeat'], /FILTER: \$\{\{ matrix\.filter \}\}/);
+  assert.match(blocks['spec-repeat'], /bad filter/);
   assert.match(source, /^permissions:\n  contents: read\n/m);
   assert.doesNotMatch(source, /continue-on-error|issues: write|actions: read/);
 });
