@@ -27,7 +27,7 @@ import { formatSeoulTime, seoulDateKey } from './meeting-time.js';
 // [+ 새 노트](data-note-new, 폰은 아래 전환 줄 끝 네모 작은 +)가 처음부터 큰 쓰기 창(note-window.js, ED③ 노트)을 연다.
 // basket.js owns the [메모 | 노트] switch and decides when this host is shown.
 import './enter-save.js'; // UI-엔터저장: shared Enter-to-save rule for the data-enter-save roots below
-import { noteParentReady, createNoteDoc, readNoteDocs, readNoteDoc, detachNoteFile, saveNoteDoc, saveNoteTags, moveToBasket, noteState, validateNoteTitle, validateNoteBody, sortNotes, notePinnedAt, setNotePinned, setNoteFolderRef, setNoteParent, setNoteOrder, noteBlockEdit, setNoteBlockEdit, recordLinesOf } from './basket-data.js';
+import { noteParentReady, createNoteDoc, readNoteDocs, readNoteDoc, detachNoteFile, saveNoteDoc, saveNoteTags, saveNoteDay, moveToBasket, noteState, validateNoteTitle, validateNoteBody, sortNotes, notePinnedAt, setNotePinned, setNoteFolderRef, setNoteParent, setNoteOrder, noteBlockEdit, setNoteBlockEdit, recordLinesOf } from './basket-data.js';
 // NOTE-탐색기(2026-10-28 09:24·10:34·11:01): 폴더 안 폴더(app_note_folders, 100단), 한 줄 노트, 끌어 옮기기·선택 모드·되돌리기.
 import { readNoteFolders, createNoteFolder, updateNoteFolder, deleteNoteFolder, setNoteFolderColor, setNoteFolderSort } from './note-folders-data.js';
 // FOLDER-순서·색 ②(S49-38): 폴더 색·끌기 순서 공용 부품(folder-look-model.mjs 계산, folder-look.js 그림, reorder-drag.js 끌기).
@@ -128,7 +128,7 @@ import { sourceLine, sourceSlot, findSummaryFolder } from './summary-note-model.
 import { noteLinkId } from './note-link-model.mjs'; // S69-98 NOTE-에버노트 ⑧ 노트 연결
 import { listedNotes, childrenOf, pathOf, canAddSubnote, subtreeIds, newSubnote, syncSubnoteTitles, subnoteErrorText, subsFor, canNestUnder, parentIdOf } from './note-subnote-model.mjs'; // NOTE-하위노트: 상위 노트 칸(parent_note_id)을 읽는 계산
 import { openMemoSource, memoLocked } from './memo-open.js';
-// NOTE-달력보기(S67-42): [달력] 보기 — 사업 관리 [달력]과 같은 달력 부품(report-views-model.mjs + rv-* 칸, month-cal.css), 기준은 만든 날.
+// NOTE-달력보기(S67-42): [달력] 보기 — 사업 관리 [달력]과 같은 달력 부품(report-views-model.mjs + rv-* 칸, month-cal.css), 기준은 노트 날짜(NOTE-날짜3가지).
 import { noteCalendarHtml, notesByDay, monthNow, navMonth } from './note-calendar.mjs';
 import {fitHeight} from './auto-grow.js'; // UI-줄입력늘어나기
 import { SPLIT_QUERY } from './screen-width.mjs'; // FILES-폴드나무목록 ⑦: 노트 폴더 나무 | 목록은 펼친 폴드(600px~)부터 — 공용 판정 한 곳
@@ -169,6 +169,10 @@ const newsItemOf = note => { const m = note?.metadata; const id = m && typeof m 
 
 const chipKinds = [['project',word('사업영역')], ['organization',word('담당조직')], ['meeting',word('사업 보고')], ['document','업무 자료'], ['bundle','참고']];
 const day = value => { const d = new Date(value); return Number.isNaN(d.getTime()) ? '' : formatSeoulTime(d, {year:'numeric', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'}); };
+// NOTE-날짜3가지(요청 3641): 노트 날짜 = occurred_at(없으면 만든 날). 만든 날 = created_at, 고친 날 = updated_at. 화면에 '노트의 날짜'로 보이는 자리는 노트 날짜를 쓴다
+// (노트 열기 정보 줄·[목록] '노트 날짜' 칸·[달력]). 만든 날·고친 날은 노트 열기 정보 줄의 작은 글로만 보인다.
+const noteDayAt = note => note?.occurred_at || note?.created_at || '';
+const dayOnly = value => { const d = new Date(value); return Number.isNaN(d.getTime()) ? '' : formatSeoulTime(d, {year:'numeric', month:'numeric', day:'numeric'}); };
 // UI-바구니상세개편: [복사] on every note row and in the read view (same conversion as the write window's 텔레그램용 복사).
 const MORE_ICON = '<span class="more-dots" aria-hidden="true">⋯</span>';
 const PIN_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M6 2.5h4M7 2.5v4l-2.5 3h7L9 6.5v-4M8 9.5v4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -472,8 +476,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // 줄마다 날짜가 세로로 한 줄에 선다. PC·펼친 폴드(600~)는 머리 줄과 같은 그리드, 폰은 제목 한 줄 + 아래 작은 줄(CSS). 폴더 칸은 끝 폴더 이름, 마우스를 올리면 전체 경로.
   // ② '보일 칸'(결정 ⑦가): 켠 칸만 그린다. 칸 차례는 고정(결정 ⑤가) — NOTE_COLS 차례. 제목은 늘 켜짐. 서버 view_prefs.note_cols(없으면 기본 넷).
   const LIST_COLS_DEFAULT = Object.freeze(['folder', 'tags', 'day', 'clip']);
-  const LIST_COL_NAMES = {title:'제목', folder:'폴더', tags:'태그', day:'수정일', made:'작성일', clip:'첨부', memo:'메모', chars:'글자 수', pub:'공유'};
-  const LIST_COL_WIDTH = {folder:120, tags:140, day:64, made:64, clip:48, memo:44, chars:64, pub:52};
+  const LIST_COL_NAMES = {title:'제목', folder:'폴더', tags:'태그', day:'수정일', made:'노트 날짜', clip:'첨부', memo:'메모', chars:'글자 수', pub:'공유'};
+  const LIST_COL_WIDTH = {folder:120, tags:140, day:64, made:72, clip:48, memo:44, chars:64, pub:52};
   const listCols = () => { const v = viewPrefs.getNoteCols?.(); return Array.isArray(v) ? NOTE_COLS.filter(k => v.includes(k)) : [...LIST_COLS_DEFAULT]; };
   const sameCols = (a, b) => a.length === b.length && a.every((k, i) => k === b[i]);
   function setListCols(next) {
@@ -499,7 +503,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       return '';
     };
     return cols.map(key => key === 'day' && !hidden && isMakingDocNote(note.id) ? `<span class="nl-c nl-day" data-nl-cell="day">${docProgHtml(note.id)}</span>` : key === 'day' || key === 'made'
-      ? (at => `<time class="nl-c nl-${key}" data-nl-cell="${key}" datetime="${esc(at || '')}" title="${key === 'day' ? '수정한 날' : '만든 날'} ${esc(day(at))}">${esc(noteLineDate(at))}</time>`)(key === 'day' ? note.updated_at : note.created_at)
+      ? (at => `<time class="nl-c nl-${key}" data-nl-cell="${key}" datetime="${esc(at || '')}" title="${key === 'day' ? `수정한 날 ${esc(day(at))}` : `노트 날짜 ${esc(dayOnly(at))}`}">${esc(noteLineDate(at))}</time>`)(key === 'day' ? note.updated_at : noteDayAt(note))
       : `<span class="nl-c nl-${key}" data-nl-cell="${key}">${cell(key)}</span>`).join('');
   }
   // 머리 줄(PC·펼친 폴드만, 폰은 CSS가 숨김). 칸 오른쪽 금을 끌면 그 칸 너비(공용 col-resize.js, 서버 view_prefs.col_widths.notes, 화면 종류별). 마지막 칸은 금 없음.
@@ -643,7 +647,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   const listRowOf = note => { const fid = folderOf(note), name = fid ? folderName(fid) : null; const fc = fid ? colorOf(folderById(fid)) : null; return {type:'note', note, indent:0, path:name || '', fc, tone:name && !fc ? folderTone(fid) : ''}; };
   // S70-35 NOTE-목록표머리 ①-2(결정 ③가): [목록] 정렬 = 머리 칸 누르기(다시 누르면 반대) 또는 ⋯ 메뉴 '정렬: …'(폰). 상태 주인은 서버 view_prefs.note_list_sort 하나
   // ({key, dir}, 기본 수정일 내림 = 지금 순서). 적용 전(DB 검사가 모를 때)에는 이번 접속만 기억(rejectable). 같은 값이면 수정일 내림, 그다음 id로 줄 세움.
-  const LIST_SORT_NAMES = {title:'제목', folder:'폴더', changed:'수정일', created:'작성일', clip:'첨부', memo:'메모', chars:'글자 수'};
+  const LIST_SORT_NAMES = {title:'제목', folder:'폴더', changed:'수정일', created:'노트 날짜', clip:'첨부', memo:'메모', chars:'글자 수'};
   const LIST_SORT_DESC_FIRST = ['changed', 'created', 'clip', 'memo', 'chars'];
   const LIST_SORT_DEFAULT = Object.freeze({key:'changed', dir:DESC});
   const listSort = () => cleanSort(viewPrefs.getNoteListSort?.(), NOTE_LIST_SORT_KEYS) || LIST_SORT_DEFAULT;
@@ -652,7 +656,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (key === 'title') return hidden ? LOCKED : noteLineTitle(note);
     if (key === 'folder') { const fid = folderOf(note); return fid ? folderName(fid) || '' : ''; }
     if (key === 'changed') return Date.parse(note.updated_at || '') || 0;
-    if (key === 'created') return Date.parse(note.created_at || '') || 0;
+    if (key === 'created') return Date.parse(noteDayAt(note)) || 0; // NOTE-날짜3가지: 'created' 칸 = 노트 날짜(옛 이름 그대로 — 서버 화면 기억 값을 바꾸지 않음)
     if (key === 'clip') return hidden ? 0 : note.attachments?.length || 0;
     if (key === 'chars') return hidden ? 0 : [...String(note.raw_text || '')].length;
     if (key === 'memo') return hidden ? 0 : memoCountOf(note);
@@ -675,7 +679,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   }
   // S73 NOTE-폰머리줄(시안 '가', docs/design/approved/note-list-phone-head.md): 폰(600px 미만) [목록]·[폴더] 맨 위 얇은 머리 줄 — 왼쪽 '노트 N', 오른쪽 '수정한 날 순 ▾'(정렬 고르기)·'칸'(보일 칸).
   // 정렬 값의 주인은 ⋯ 메뉴와 같은 하나(목록 = view_prefs.note_list_sort, 폴더 = note_sort). 이 줄은 값을 보여 주고 같은 setter로 고를 뿐 따로 저장하지 않는다.
-  const PH_SORT_NAMES = {title:'제목 순', folder:'폴더 순', changed:'수정한 날 순', created:'만든 날 순', clip:'첨부 순', memo:'메모 순', chars:'글자 수 순'};
+  const PH_SORT_NAMES = {title:'제목 순', folder:'폴더 순', changed:'수정한 날 순', created:'노트 날짜 순', clip:'첨부 순', memo:'메모 순', chars:'글자 수 순'};
   const phoneSortName = key => key === 'manual' ? NOTE_SORT_NAMES.manual : PH_SORT_NAMES[key] || PH_SORT_NAMES.changed;
   // NOTE-최근5개 → 나무새기준 ① → NOTE-머리한줄: 폰 '최근' 상자(자료실 '최근 올린 파일'과 같은 상자, [더보기]면 15개). 상자 머리 줄은 없다 —
   // 접기·펼치기 '최근 ⌄'는 노트 머리 줄 왼쪽(같은 data-nx-recent-fold, 서버 view_prefs.recent_folded, recent-fold.js). 상자가 있으면 true.
@@ -1147,7 +1151,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const rows = groups.length ? listViewRows(pass) : [];
     rowsBox.innerHTML = rows.length ? rows.map(r => rowHtml(r)).join('') : emptyHtml(!groups.length ? (m ? '맞는 노트 없음' : '태그 없음') : '선택한 태그가 모두 붙은 노트 없음');
   }
-  // NOTE-달력보기 [달력]: 만든 날 칸에 그날 노트 수, 날짜를 누르면 아래에 그날 노트 줄(목록 보기와 같은 rowHtml — 잠긴 폴더 노트는 '잠김',
+  // NOTE-달력보기 [달력]: 노트 날짜 칸에(NOTE-날짜3가지) 그날 노트 수, 날짜를 누르면 아래에 그날 노트 줄(목록 보기와 같은 rowHtml — 잠긴 폴더 노트는 '잠김',
   // 누르면 잠금 풀기 창). 찾는 중이면 맞는 노트만 센다. 고른 날 글자 단추에 초점을 되돌려 키보드로 이어서 고른다.
   function paintCalendarView(rowsBox, m) {
     const keep = rowsBox.contains(document.activeElement) ? document.activeElement : null;
@@ -1437,6 +1441,33 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       draw(sourceSlot(note, gone === true ? true : null));
     });
   }
+  // NOTE-날짜3가지: 정보 줄 오른쪽 끝 = 노트 날짜(공용 날짜 칸 — 누르면 달력, 바꾸면 바로 저장) + 작은 글 '만든 날 · 고친 날'.
+  // 기록 노트(본문에 날짜 줄이 있음)는 날짜를 기록이 정하므로 노트 날짜를 글로만 보인다(바꾸려면 본문 날짜 줄).
+  const noteDaysHtml = note => {
+    const at = noteDayAt(note), key = at ? seoulDateKey(new Date(at)) : '';
+    const fixed = recordLinesOf(note.doc).length > 0;
+    const main = fixed || !key
+      ? `<time class="note-meta-day-text" datetime="${esc(at)}">노트 날짜 ${esc(dayOnly(at))}</time>`
+      : `<span class="note-meta-day-field"><span aria-hidden="true">노트 날짜</span><input type="date" data-note-day value="${esc(key)}" aria-label="노트 날짜"></span>`;
+    return `<span class="note-meta-days" data-note-meta-days>${main}<span class="note-meta-made" data-note-meta-made>만든 날 ${esc(dayOnly(note.created_at))} · 고친 날 ${esc(dayOnly(note.updated_at))}</span></span>`;
+  };
+  let daySaving = false;
+  async function changeNoteDay(input) {
+    const note = selected; if (!note || daySaving) return;
+    const before = seoulDateKey(new Date(noteDayAt(note)));
+    if (!input.value || input.value === before) { input.value = before; return; }
+    daySaving = true; input.disabled = true;
+    try {
+      const saved = await saveNoteDay(note.id, {day:input.value, version:note.updated_at}, rt);
+      notes = notes.map(n => n.id === note.id ? {...n, ...saved} : n);
+      if (selected?.id === note.id) selected = {...selected, ...saved};
+      renderList(); if (selected?.id === note.id) paintMeta();
+      showToast('노트 날짜를 바꿨어요.');
+    } catch (error) {
+      input.value = before;
+      showToast(error?.message || '노트 날짜를 바꾸지 못했어요.');
+    } finally { daySaving = false; input.disabled = false; }
+  }
   let attOpenId = null; // S86-03: 첨부 목록을 펼쳐 둔 노트 id(다른 노트를 열면 저절로 접힘)
   function paintMeta() {
     if (!selected) return;
@@ -1445,14 +1476,15 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const folder = folderName(folderOf(selected));
     // S67-48: #태그 칩(이름 = [태그] 보기로, × = 빼기)과 [+ 태그]. 태그가 없어도 [+ 태그]는 보인다.
     const hash = tagChipsHtml(tagsOfNote(selected), {addOpen:!!readPick?.isOpen()});
-    box.innerHTML = `${folder ? `<span class="note-meta-folder" data-note-meta-folder>폴더 ${esc(folder)}</span>` : ''}<span class="note-meta-tags" data-note-meta-tags>${hash}</span>${tags ? `<span class="basket-note-state">${tags}</span>` : `<span class="basket-note-state"><span class="basket-state-text">${esc(noteState(selected, links).status === '확정' ? '분류 완료' : '연결 없음')}</span></span>`}<time>수정한 날 ${esc(day(selected.updated_at))}</time>${newsItemOf(selected) ? '<button type="button" class="note-meta-news" data-note-news>기사로 가기</button>' : ''}`;
+    box.innerHTML = `${folder ? `<span class="note-meta-folder" data-note-meta-folder>폴더 ${esc(folder)}</span>` : ''}<span class="note-meta-tags" data-note-meta-tags>${hash}</span>${tags ? `<span class="basket-note-state">${tags}</span>` : `<span class="basket-note-state"><span class="basket-state-text">${esc(noteState(selected, links).status === '확정' ? '분류 완료' : '연결 없음')}</span></span>`}${noteDaysHtml(selected)}${newsItemOf(selected) ? '<button type="button" class="note-meta-news" data-note-news>기사로 가기</button>' : ''}`;
     // NEWS-클리핑 C2: 뉴스 클리핑 기사 메모(metadata.news_item_id)인 노트는 [기사로 가기] → 뉴스 클리핑 화면에 그 기사를 연다.
+    box.querySelector('[data-note-day]')?.addEventListener('change', e => void changeNoteDay(e.currentTarget));
     box.querySelector('[data-note-news]')?.addEventListener('click', () => { if (requestNewsItem(newsItemOf(selected))) void openOnScreen('outside'); });
     // UI-일기손질 ⑥: each attachment is the shared file line (meeting-compact.js) with a small [Drive에서 열기] at its end.
     // NOTE-파일붙이기: and a ⋯ after it whose one item, [빼기], takes the file off this note (the Drive file stays).
     // FILE-누르면동작: pressing the line acts by kind (file-actions.js); the small [Drive에서 열기] stays and the ⋯ holds [Drive에서 열기] [내려받기] [빼기].
     // NOTE-사진만보기: 사진만 있는 노트(판정 한 곳 photoOnlyFiles)는 첨부 줄 대신 본문 자리에 사진 칸(note-photos.js — 사진 + 작은 '이름 · 크기 ⋯' 줄).
-    // NTM1(요청 3965번): 노트 보기 차례는 종류와 상관없이 읽기 칸 틀(아래 detail.innerHTML) 한 곳이 정한다 — 본문 내용(원문 칸·글·HTML·사진) → 정보 줄(폴더·태그·상태·수정한 날) → 하위·관련 → 메모 → 첨부.
+    // NTM1(요청 3965번): 노트 보기 차례는 종류와 상관없이 읽기 칸 틀(아래 detail.innerHTML) 한 곳이 정한다 — 본문 내용(원문 칸·글·HTML·사진) → 정보 줄(폴더·태그·상태·노트 날짜) → 하위·관련 → 메모 → 첨부.
     const attBox = detail.querySelector('[data-note-attachments]'), photoFiles = photoOnlyFiles(selected);
     paintNotePhotos(detail.querySelector('[data-note-photos]'), selected, photoFiles, {rt});
     // S86-03 NOTE-첨부접기: 첨부가 있으면 머리 한 줄 '첨부 N개'(누르면 펼침·접음, 기본 접힘) + 목록. 0개·사진만 노트는 아무것도 그리지 않는다.
