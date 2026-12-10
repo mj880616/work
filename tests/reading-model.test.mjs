@@ -156,7 +156,7 @@ test('메뉴: [저장한 글](옛 이름 읽을 거리, S68-34)은 [읽기] 칸 
   const loader = read('app/view-loader.js');
   assert.match(loader, /async function reading\(\)\{ await screen\('\.\/reading\.js','__KPTU_READING_READY__'\); return \{ok:true\} \}/);
   assert.match(loader, /reading:\['\.\/feed\.css',[^\]]*'\.\/reading\.css'/);
-  assert.match(read('app/index.html'), /data-view="reading" href="\.\/\?view=reading">저장한 글</);
+  assert.match(read('app/index.html'), /data-read-bar-item="saved" data-nav-views="reading" href="\.\/\?view=reading">저장한 글</); // RLN1: 왼쪽 줄 = 아래 막대 칸
   const manifest = read('android-app/app/src/main/AndroidManifest.xml');
   const alias = manifest.match(/<activity-alias\s+android:name="\.ShareToReading"[\s\S]*?<\/activity-alias>/)?.[0] || '';
   assert.match(alias, /android:targetActivity="\.MainActivity"/);

@@ -972,9 +972,12 @@
   }
   #appView :is(#outsideView,#recsView,#arsenalView,#readingView).view-panel{ padding-bottom:calc(var(--kptu-touch-target,44px) + 2 * var(--ds-gap-pane) + env(safe-area-inset-bottom))!important; }
 }
-/* 머리 제목 '읽을 거리 ▾'(read-title.js — 폰 앱 머리 이름 칸·PC 위치 줄 마지막 칸): 글자는 그 자리 이름 글자 그대로(굵기·크기 물려받음), 단추 테두리·바탕 없음.
+/* 머리 제목 '읽기' + 고르기 '전체 ▾'(read-title.js — 폰 앱 머리 이름 칸·PC 위치 줄 마지막 칸): 단추 테두리·바탕 없음.
    ▾는 CSS 글자(이름 글자 textContent에 섞이지 않게). 누르는 범위는 공용 44px(::before). 고르기 창은 공용 작은 메뉴(anchored-menu.js) — 고른 칸만 굵게. */
-#appView .read-title-pick{ position:relative; display:inline-flex; align-items:center; gap:var(--ds-sort-mark-gap,2px); margin:0; padding:0; border:0; background:none; color:inherit; font:inherit; white-space:nowrap; cursor:pointer; }
+/* RLB1(2026-12-10 사용자 결정, 요청 4014): 제목 글자는 네 화면 모두 '읽기'(.read-title-name — 그 자리 이름 글자 그대로), 읽을 거리 칸만 옆에 작은 '전체 ▾'
+   (보조 글자 크기·흐린 색·보통 굵기 — 제목보다 한 단계 작게). 둘은 한 줄(줄바꿈 없음). */
+#appView .read-title{ display:inline-flex; align-items:baseline; gap:.4em; min-width:0; white-space:nowrap; }
+#appView .read-title-pick{ position:relative; display:inline-flex; align-items:center; gap:var(--ds-sort-mark-gap,2px); margin:0; padding:0; border:0; background:none; color:var(--kptu-muted); font:inherit; font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular,400); white-space:nowrap; cursor:pointer; }
 #appView .read-title-pick::after{ content:"▾"; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #appView .read-title-pick::before{ content:""; position:absolute; left:0; right:0; top:50%; height:var(--kptu-touch-target,44px); transform:translateY(-50%); }
 #appView .read-title-pick:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:2px; border-radius:var(--ds-radius-control); }
@@ -1222,7 +1225,8 @@ html :is(
 
 /* ③ PC 사이드바(761px~ 왼쪽 세로): 지금 화면 하나만 연한 바탕 + 왼쪽 얇은 선. */
 html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):is(.active,[aria-current]):not(:has(+ .nav-sub)){ color:var(--ds-select-ink); background:var(--ds-select-bg); box-shadow:var(--kptu-shadow-select); font-weight:var(--ds-weight-medium); }
-html #appView > .app-nav .nav-btn:has(+ .nav-sub):is(.active,[aria-current]){ color:var(--kptu-primary-ink); background:transparent; font-weight:var(--ds-weight-medium); }
+/* RLN1(2026-12-10 사용자 결정 "지금 보는 줄만 왼쪽 막대 + 옅은 바탕", 요청 4014): 하위 줄이 있는 칸 머리는 묶음 표시(글자색)만 — 왼쪽 막대도 없다(desktop-ui.css .nav-btn.active의 막대가 새던 것). */
+html #appView > .app-nav .nav-btn:has(+ .nav-sub):is(.active,[aria-current]){ color:var(--kptu-primary-ink); background:transparent; box-shadow:none; font-weight:var(--ds-weight-medium); }
 /* NAV-파일·읽기합침: 하위 줄 안에 칸 머리와 같은 화면 줄(일정의 [달력]처럼 data-goto)이 없는 묶음(지금 기본 메뉴에는 없음 — V93-FT1 보강으로 [파일]에도 [드라이브] 줄이 생겼다. 표시 data-nav-head-page, topbar-actions.js paintNavSubs가 맞춤)은
    칸 머리 화면일 때 칸 머리가 그 '지금 화면 하나'다. (:has() 안에 :has()는 쓸 수 없어 표시로 고른다.) */
 html #appView > .app-nav .nav-btn[data-nav-head-page][aria-current="page"]{ color:var(--ds-select-ink); background:var(--ds-select-bg); box-shadow:var(--kptu-shadow-select); }
@@ -2371,6 +2375,6 @@ button.row-act.is-danger{ color:var(--kptu-danger); }
    보이는지는 서버가 정한다(운영자가 아니면 줄이 없다 — tests/app-e2e/operator-menu-tint.spec.mjs). */
 .account-panel .account-action.ds-ops-only:not(:hover,:focus-visible){ background:var(--ds-ops-row-bg); }
 #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup :is(button,a).account-action.ds-ops-only{ background:var(--ds-ops-row-bg); }
-html #appView > .app-nav .nav-sub-btn.ds-ops-only:not(.active,[aria-current],:hover){ background:var(--ds-ops-row-bg); }
+/* PC 왼쪽 하위 줄(.nav-sub-btn)에는 붙이지 않는다 — 한 묶음 안 줄은 고른 줄만 다르다(RLN1, 2026-12-10 사용자 결정 요청 4014). */
 .sl-group :is(button,a).sl-row.ds-ops-only:not(#sl-none):not(:hover,:focus-visible){ background:var(--ds-ops-row-bg); }
 /* RTB1(2026-12-10): 탭 줄(.ds-seg)에는 운영자 바탕을 깔지 않는다 — 한 줄 안 탭은 모두 같은 모양(menu-sub-tabs.js가 표시를 붙이지 않음). */

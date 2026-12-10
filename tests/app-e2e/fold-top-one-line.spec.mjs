@@ -6,7 +6,8 @@ import { openHome } from './helpers/home-entry.mjs';
 // 사진(S70-57): 앱 머리 줄이 이름 · 찾기('사진에서 찾기') · 출처 아이콘이고, 화면 첫 줄은 도구 줄 한 줄이다(제목 없음).
 // 가짜 서버·가짜 자료만 쓴다(openHome).
 const FOLD = [[690, 1000], [750, 1000]];
-const VIEWS = [['tasks', '할 일'], ['outside', '읽을 거리'], ['basket', '잊지 말기'], ['diary', '하루 기록']];
+// [화면, 찾기 칸 이름, 머리 이름 글자]. RLB1(2026-12-10 사용자 결정): 읽을 거리 머리는 '읽기' + 작은 고르기 '전체'(글자로는 붙어 '읽기전체').
+const VIEWS = [['tasks', '할 일', '할 일'], ['outside', '읽을 거리', '읽기전체'], ['basket', '잊지 말기', '잊지 말기'], ['diary', '하루 기록', '하루 기록']];
 const go = async (page, view) => {
   await page.evaluate(v => window.KPTURouter.go(v), view);
   await page.waitForFunction(v => window.KPTURouter.current === v && !document.querySelector(`#${v}View`)?.classList.contains('hidden'), view);
@@ -28,7 +29,7 @@ for (const [width, height] of FOLD) {
     const entry = page.locator('#homeView [data-journal-find]');
     await expect(entry).toBeVisible({ timeout: 15000 });
     { const m = await head(page); expect(m.shown).toBe(false); const b = await entry.boundingBox(); expect(b.height).toBe(36); }
-    for (const [view, title] of VIEWS) {
+    for (const [view, title, name] of VIEWS) {
       await go(page, view);
       // 다른 화면은 입구 대신 그 화면 찾기 칸('<메뉴>에서 찾기', + 오른쪽 옮겨 온 단추)이 같은 자리·같은 높이다(S70-54·S70-57).
       const find = page.locator('#appView > .mobile-shell-header #gsScreenInput');
@@ -37,7 +38,7 @@ for (const [width, height] of FOLD) {
       await expect(entry, view).toBeHidden();
       const f = await page.evaluate(() => { const h = document.querySelector('#appView > .mobile-shell-header'), n = h.querySelector('[data-mobile-view-name]'), nb = n.getBoundingClientRect(), b = h.querySelector('.mobile-shell-find .gs-field').getBoundingClientRect();
         return { h: h.getBoundingClientRect().height, gap: parseFloat(getComputedStyle(h).marginBottom), name: n.textContent, nameMid: nb.y + nb.height / 2, nameRight: nb.right, mid: b.y + b.height / 2, x: b.x, fh: b.height, docW: document.documentElement.scrollWidth, vw: innerWidth }; });
-      expect(f.name, view).toBe(title);
+      expect(f.name, view).toBe(name);
       // 큰 줄(44 + 12 = 56px) → 낮은 한 줄(36 + 8 = 44px).
       expect(Math.round(f.h), view).toBe(36);
       expect(f.gap, view).toBe(8);
@@ -91,11 +92,11 @@ for (const [width, height] of FOLD) {
 test('접은 폰 412: 앱 머리는 큰 줄 그대로(전체 검색 입구 없음 — 홈에만)', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
   await openHome(page);
-  for (const [view, title] of VIEWS) {
+  for (const [view, title, name] of VIEWS) {
     await go(page, view);
     const m = await head(page);
     expect(m.shown, view).toBe(true);
-    expect(m.name.text, view).toBe(title);
+    expect(m.name.text, view).toBe(name);
     expect(Math.round(m.h), view).toBe(44);
     expect(m.gap, view).toBe(12);
     expect(m.entry, view).toBeNull();

@@ -56,9 +56,13 @@ function go(id) {
   }
   if (to.view !== cur) router.go(to.view, {source: 'delegated'});
 }
-bar.addEventListener('click', event => {
-  const b = event.target.closest('[data-read-bar-item]');
-  if (b) go(b.dataset.readBarItem);
+// 누르기는 아래 막대와 PC 왼쪽 메뉴 [읽기] 하위 줄(topbar-actions.js가 같은 줄 목록으로 그리는 링크, RLN1)이 같은 길 하나.
+// 링크는 새 탭·가운데 누르기면 브라우저에 맡기고(라우터 같은 규칙), 아니면 주소 이동 없이 이 길로.
+document.addEventListener('click', event => {
+  const b = event.target.closest?.('[data-read-bar-item]');
+  if (!b || (b.matches('a[href]') && window.KPTURouter?.leaveToBrowser?.(event, b))) return;
+  if (b.matches('a[href]')) event.preventDefault();
+  go(b.dataset.readBarItem);
 });
 
 // 머리 제목 '읽을 거리 ▾' → 바로 [전체 · 추천 · 아스날] 고르기 창(누른 단추 아래 — 공용 작은 메뉴 부품, 바깥 누름·Esc·뒤로가기로 닫힘).

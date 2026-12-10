@@ -37,13 +37,13 @@ test('칸 → 갈 곳: 읽을 거리는 마지막으로 고른 칸, 밑줄·메�
   assert.deepEqual(targetOf('memos'), {view: 'reading', tab: 'memos'});
 });
 
-test('머리 제목: 읽을 거리 칸은 고르기 단추(고른 이름), 나머지는 그 이름', () => {
-  assert.deepEqual(titleOf('outside'), {text: '읽을 거리', pick: true});
-  assert.deepEqual(titleOf('recs'), {text: '추천', pick: true});
-  assert.deepEqual(titleOf('arsenal'), {text: '아스날', pick: true});
-  assert.deepEqual(titleOf('reading'), {text: '저장한 글', pick: false});
-  assert.deepEqual(titleOf('reading', 'marks'), {text: '밑줄', pick: false});
-  assert.deepEqual(titleOf('reading', 'memos'), {text: '메모', pick: false});
+test('머리 제목(RLB1): 네 화면 모두 글자는 \'읽기\', 읽을 거리 칸만 옆 작은 고르기(고른 이름)', () => {
+  assert.deepEqual(titleOf('outside'), {text: '읽기', pick: '전체'});
+  assert.deepEqual(titleOf('recs'), {text: '읽기', pick: '추천'});
+  assert.deepEqual(titleOf('arsenal'), {text: '읽기', pick: '아스날'});
+  assert.deepEqual(titleOf('reading'), {text: '읽기', pick: ''});
+  assert.deepEqual(titleOf('reading', 'marks'), {text: '읽기', pick: ''});
+  assert.deepEqual(titleOf('reading', 'memos'), {text: '읽기', pick: ''});
   assert.equal(titleOf('files'), null);
   assert.ok(isReadView('recs') && !isReadView('files'));
 });
