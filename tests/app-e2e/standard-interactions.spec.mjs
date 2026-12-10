@@ -1323,7 +1323,8 @@ async function notesInFolderOrder(page, width) {
     errors, writes, ids: notes.map(n => n.id), row, folders,
     order: () => page.locator('#noteRows [data-nx-note]').evaluateAll(els => els.map(el => el.dataset.nxNote)),
     openMenu: async id => { const b = page.locator(`#noteRows [data-note-row-more="${id}"]`).first(); if (await b.count()) await b.click(); else await row(id).click({ button: 'right' }); await expect(page.locator('#noteDocMenu')).toBeVisible(); return page.locator('#noteDocMenu'); },
-    focus: id => row(id).locator('button').first().focus(),
+    // 다시 연 직후 목록이 한 번 더 그려질 수 있어(같은 모양, 줄 요소만 새로) 초점이 그 줄 단추에 실제로 있는지 확인한 뒤 키를 누른다.
+    focus: async id => { const b = () => row(id).locator('button').first(); await expect(async () => { await b().focus(); await expect(b()).toBeFocused({ timeout: 300 }); }).toPass({ timeout: 5000 }); },
     reopen: async () => { await page.reload(); await open(); },
   };
 }
