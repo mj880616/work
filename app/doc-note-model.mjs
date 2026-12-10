@@ -111,7 +111,7 @@ function sectionsAt(list, level) {
 
 // 노트 하나(나무의 한 칸). blocks는 아직 중간 모양, 마지막에 docOf로 ed1을 만든다.
 function noteOf(title, blocks, depth, extra) {
-  return Object.assign({title:cleanText(title).slice(0, 200) || '제목 없음', depth, blocks, pages:pageRange(blocks), children:[]}, extra || {});
+  return Object.assign({title:[...cleanText(String(title ?? '').replace(/[\r\n]+/g, ' '))].slice(0, 200).join('') || '제목 없음', depth, blocks, pages:pageRange(blocks), children:[]}, extra || {});
 }
 
 // 상한을 넘는 묶음을 '(계속 n)' 형제로 잇는다(설계 7절 4).
