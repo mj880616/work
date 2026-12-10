@@ -10,6 +10,7 @@
 // 만든 노트는 일반 노트처럼 AI 재료에 든다(사용자 결정 — ai_export_allowed 기본값). 만든 노트를 AI·공유·발송으로 자동으로 잇지 않는다.
 import {createNoteDoc, saveNoteDoc, saveImportedNote, setNoteSource, readNoteDoc} from './basket-data.js';
 import {createUploadBatch, uploadNoteFiles} from './basket-upload.js';
+import {setUploadRetry} from './upload-progress.js';
 import {notify} from './small-notice.js';
 import {buildNoteTree, flattenTree} from './doc-note-model.mjs';
 import {fileProblem, docKind, sniffKind, fileBaseName, fileSource, partSource, newJobId, failReason, failText, doneText, topDoc, partDoc, partText,
@@ -43,14 +44,49 @@ function setProgress(job, p) {
 }
 
 // 노트 하나에 파일(사진·원본)을 첨부로 올리고 새로 생긴 첨부들을 돌려준다(기존 basket-files 첨부 길, 사진 글자 읽기 없음).
-async function uploadTo(noteId, files, job, attachments = []) {
-  if (!files.length) return {added:[], attachments};
-  const batch = createUploadBatch(noteId, attachments);
-  const before = new Set(attachments.map(a => a?.drive_file_id));
-  batch.entries = files.map(file => ({file, kind:'pending', label:'대기'}));
-  try { await uploadNoteFiles(noteId, batch, {rt:job.rt, isCurrent:() => sameUser(job), photoText:'off'}); }
-  catch (error) { throw Object.assign(fail('upload'), {cause:error}); }
-  return {added:batch.attachments.filter(a => a?.drive_file_id && !before.has(a.drive_file_id)), attachments:batch.attachments};
+// DOCIMP4(사용자 2026-12-10: 폰에서 '저장하는 중 3/9'가 멈추고 '사진 1개 올리는 중 · 마무리 중…'이 끝없이 되풀이):
+//   · 한 장씩 보낸다(added[i] = files[i]의 첨부 — 그림과 첨부의 짝이 차례로 어긋나지 않게).
+//   · 결과를 모르는 실패(다 보낸 뒤 답이 없음·그사이 바뀜·연결 끊김)는 노트를 다시 읽어, 서버가 이미 저장한 그 파일이 있으면 그 drive id를 쓴다(다시 올리지 않음).
+//   · 다시 보내기는 한 파일에 UPLOAD_TRIES번까지, 일 전체 보내기 수는 job.sendCap까지 — 넘으면 실패로 끝낸다(끝없는 되풀이 없음).
+//   · 공용 첨부 길이 실패한 파일에 다는 하단 한 줄 [다시](같은 파일을 이 일 밖에서 또 올림)는 뗀다. 다시 하기는 이 일의 [다시 시도] 하나.
+export const UPLOAD_TRIES = 3;
+const NO_RETRY = new Set(['session_required', 'session_changed', 'upload_cancelled', 'batch_other_row', 'note_not_found', 'file_too_large', 'too_many_attachments']);
+const canRetry = error => !NO_RETRY.has(String(error?.code || '')) && ![400, 401, 403, 404, 413].includes(Number(error?.status) || 0);
+// 이번 보내기 앞에 없던 첨부 중 같은 이름(그림 이름은 노트 안에서 '그림-n'으로 겹치지 않는다).
+const sameFile = (a, file) => (a?.file_name ?? a?.name) === file.name;
+async function uploadTo(noteId, files, job, attachments = [], onEach = () => {}) {
+  let list = attachments;
+  const added = [];
+  onEach(0, files.length);
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    for (let tries = 1; ; tries++) {
+      if (!sameUser(job)) throw fail('login');
+      job.sent = (job.sent || 0) + 1;
+      if (job.sent > (job.sendCap || UPLOAD_TRIES)) throw Object.assign(fail('upload'), {cause:new Error('send_cap')});
+      const before = new Set(list.map(a => a?.drive_file_id));
+      const batch = createUploadBatch(noteId, list);
+      batch.entries = [{file, kind:'pending', label:'대기'}];
+      let error = null, got = null;
+      try {
+        await uploadNoteFiles(noteId, batch, {rt:job.rt, isCurrent:() => sameUser(job), photoText:'off'});
+        list = batch.attachments;
+        got = list.find(a => a?.drive_file_id && !before.has(a.drive_file_id)) || null;
+        if (!got) error = Object.assign(new Error('note_save_result_unknown'), {code:'note_save_result_unknown'});
+      } catch (e) { error = e; setUploadRetry(file, null); }
+      if (got) { added[i] = got; break; }
+      // 서버가 저장했을 수도 있다: 노트를 다시 읽어 그 파일이 새로 붙었으면 그것을 쓴다.
+      const fresh = await readNoteDoc(noteId, job.rt).catch(() => null);
+      if (Array.isArray(fresh?.attachments)) {
+        list = fresh.attachments;
+        got = list.find(a => a?.drive_file_id && !before.has(a.drive_file_id) && sameFile(a, file)) || null;
+        if (got) { added[i] = got; break; }
+      }
+      if (tries >= UPLOAD_TRIES || !canRetry(error)) throw Object.assign(fail('upload'), {cause:error});
+    }
+    onEach(i + 1, files.length);
+  }
+  return {added, attachments:list};
 }
 
 // ---------- 읽기 ----------
@@ -60,20 +96,37 @@ async function readDoc(job) {
   if (kind !== docKind(job.file.name)) throw fail('not_doc');
   if (kind === 'pdf') {
     const lib = await pdfjs();
-    const {readPdf, renderFigure} = await import('./pdf-note-read.mjs');
+    const {readPdf, pageImages} = await import('./pdf-note-read.mjs');
     const task = lib.getDocument({data:bytes.slice(), cMapUrl:new URL('cmaps/', PDF_LIB).href, cMapPacked:true, isEvalSupported:false, disableFontFace:true, useSystemFonts:false, verbosity:0});
     let doc;
     try { doc = await task.promise; } catch (error) { throw error?.name === 'PasswordException' ? fail('encrypted') : error; }
     const pages = doc.numPages;
     setProgress(job, {phase:'reading', step:0, pages});
     const ir = await readPdf(lib, doc, {title:fileBaseName(job.file.name), onPage:n => { if (!sameUser(job)) throw fail('login'); setProgress(job, {phase:'reading', step:n, pages}); }});
-    // 그림 사진: 그 쪽을 다시 열어 그림 자리만 그려 JPEG로(긴 변 1600px).
-    const images = new Map();
-    for (const f of ir.figures) {
-      try { const page = await doc.getPage(f.page); images.set(f.ref, await renderFigure(page, f.box)); page.cleanup?.(); }
-      catch { /* 그리지 못한 그림은 자리('올리지 못한 사진')만 남는다 */ }
+    // 그림 사진(DOCIMP3): 쪽마다 한 번 그려 그림 자리를 잘라 낸다. 자르지 못한 그림은 그 쪽 전체 한 장으로 바꾸고, 그것도 못 하면 못 넣은 그림으로 센다.
+    const images = new Map(), byPage = new Map(), drop = new Set(), swap = new Map();
+    let lost = 0; const why = new Map();
+    for (const f of ir.figures) byPage.set(f.page, [...(byPage.get(f.page) || []), f]);
+    for (const [n, figs] of byPage) {
+      if (!sameUser(job)) throw fail('login');
+      let page = null;
+      try {
+        page = await doc.getPage(n);
+        const out = await pageImages(page, figs);
+        for (const [ref, blob] of out.images) images.set(ref, blob);
+        if (out.page) { images.set(out.page.ref, out.page.blob); swap.set(out.page.replaces[0], {ref:out.page.ref, alt:`${n}쪽 전체`}); out.page.replaces.slice(1).forEach(r => drop.add(r)); }
+        lost += out.lost.length;
+        for (const e of out.errors) why.set(e, (why.get(e) || 0) + 1);
+      } catch (error) {
+        lost += figs.length;
+        const e = String(error?.name || 'Error').replace(/[^A-Za-z]/g, '').slice(0, 40) || 'Error';
+        why.set(e, (why.get(e) || 0) + 1);
+      } finally { page?.cleanup?.(); }
     }
-    return {ir, pages, images, close:() => task.destroy()};
+    if (swap.size || drop.size) ir.blocks = ir.blocks.filter(b => !(b.t === 'img' && drop.has(b.ref))).map(b => (b.t === 'img' && swap.has(b.ref) ? {...b, ...swap.get(b.ref)} : b));
+    // 못 넣은 그림: 숫자와 오류 이름만(내용 없음) — 끝 알림 '못 넣은 그림 n개'와 개발 도구 콘솔에서 본다.
+    if (lost) console.warn('[doc-note] 못 넣은 그림', lost, Object.fromEntries(why));
+    return {ir, pages, images, lost, close:() => task.destroy()};
   }
   const {readHwpx, hwpxImageBytes} = await import('./hwpx-note-read.mjs');
   setProgress(job, {phase:'reading', step:0, pages:0});
@@ -81,12 +134,17 @@ async function readDoc(job) {
   const hwpx = kind === 'hwp' ? await hwpToHwpx(bytes, job.file.name) : bytes;
   const ir = await readHwpx(hwpx, {title:fileBaseName(job.file.name)});
   setProgress(job, {phase:'reading', step:ir.pages, pages:ir.pages});
-  const images = new Map();
+  const images = new Map(), byName = new Map();
   for (const im of ir.images) {
-    try { const raw = await hwpxImageBytes(hwpx, im.name); if (raw?.length) images.set(im.ref, new Blob([raw], {type:im.mime})); }
+    // 같은 그림(같은 BinData)을 여러 자리에 쓴 문서: 한 번만 꺼내 같은 Blob을 준다(DOCIMP4 — 올리기도 한 번).
+    if (byName.has(im.name)) { const b = byName.get(im.name); if (b) images.set(im.ref, b); continue; }
+    let blob = null;
+    try { const raw = await hwpxImageBytes(hwpx, im.name); if (raw?.length) blob = new Blob([raw], {type:im.mime}); }
     catch { /* 꺼내지 못한 그림은 자리만 남는다 */ }
+    byName.set(im.name, blob);
+    if (blob) images.set(im.ref, blob);
   }
-  return {ir, pages:ir.pages, images, close:() => {}};
+  return {ir, pages:ir.pages, images, lost:ir.images.filter(im => !images.has(im.ref)).length, close:() => {}};
 }
 
 // HWP → HWPX: 숨긴 칸막이 편집기 하나를 열어 바꾸고 바로 닫는다(회의 파일 글 읽기 createHwpReader와 같은 칸막이).
@@ -112,6 +170,26 @@ async function digest(blob) {
 }
 const extOf = type => (/png/.test(type) ? 'png' : /gif/.test(type) ? 'gif' : /bmp/.test(type) ? 'bmp' : 'jpg');
 
+// 그림 올리기(장 노트·맨 위 노트 같은 길): 본문 그림 자리의 사진을 그 노트 첨부로 올리고 자리를 채운 본문을 돌려준다(올릴 것이 없으면 null).
+// DOCIMP3: 예전에는 장 노트만 올려, 첫 장 앞(또는 장 제목이 없는 짧은 문서 전체)의 그림은 맨 위 노트에서 '올리지 못한 사진' 자리로만 남았다.
+async function placeImages(noteId, note, doc, images, job, attachments, onEach = () => {}) {
+  if (!waitKeys(doc).length) return null;
+  const files = [], keyFile = new Map(), seen = new Map();
+  for (const b of note.blocks) if (b.t === 'img' && images.has(b.ref)) {
+    const blob = images.get(b.ref), key = `docimg-${b.ref}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40), hash = await digest(blob);
+    // 같은 그림은 한 번만(내용 지문, 지문을 못 내면 같은 Blob — 한글 파일에서 같은 그림을 여러 자리에 쓴 것은 readDoc이 한 Blob으로 준다).
+    const same = hash || blob;
+    if (seen.has(same)) { keyFile.set(key, seen.get(same)); continue; }
+    const file = new File([blob], `그림-${files.length + 1}.${extOf(blob.type)}`, {type:blob.type || 'image/jpeg'});
+    files.push(file); keyFile.set(key, file); seen.set(same, file);
+  }
+  if (!files.length) return null;
+  const up = await uploadTo(noteId, files, job, attachments, onEach);
+  const srcByWait = {};
+  for (const [key, file] of keyFile) { const a = up.added[files.indexOf(file)]; if (a?.drive_file_id) srcByWait[key] = `drive:${a.drive_file_id}`; }
+  return {doc:fillImages(doc, srcByWait), attachments:up.attachments};
+}
+
 // ---------- 일 하나 ----------
 async function runJob(job) {
   if (!sameUser(job)) return {state:'skipped'};
@@ -119,16 +197,20 @@ async function runJob(job) {
   let reading = null;
   try {
     // 원본 파일: 맨 위 노트 첨부(다시 시도면 이미 있다).
-    let original = job.original || null;
+    let original = job.original || null, topAttachments = job.attachments || [];
+    job.sent = 0; job.sendCap = UPLOAD_TRIES; // 원본 한 개 몫(읽은 뒤 그림 수만큼 늘린다)
     if (!original) {
-      const up = await uploadTo(job.id, [job.file], job, job.attachments || []);
-      original = up.added[0] || null;
+      const up = await uploadTo(job.id, [job.file], job, topAttachments);
+      original = up.added[0] || null; topAttachments = up.attachments;
     }
     reading = await readDoc(job);
     const {ir, pages, images} = reading;
     if (!ir.blocks.length) throw fail('empty');
     const tree = buildNoteTree(ir, {fileName:job.file.name});
     if (tree.count > NOTE_COUNT_MAX) throw fail('too_many');
+    // 일 전체 보내기 상한: 노트마다 올릴 그림 수(같은 Blob은 하나)의 합 × UPLOAD_TRIES. 이것을 넘는 보내기는 없다(끝없는 되풀이를 구조로 막음).
+    const photoSends = flattenTree(tree).reduce((sum, {note}) => sum + new Set(note.blocks.filter(b => b.t === 'img' && images.has(b.ref)).map(b => images.get(b.ref))).size, 0);
+    job.sendCap = job.sent + photoSends * UPLOAD_TRIES;
     if (!sameUser(job)) throw fail('login');
     await setNoteSource({id:job.id}, old => fileSource({...(old || {}), name:job.file.name, pages, state:'saving', job:job.job}), job.rt).catch(() => null);
     const order = flattenTree(tree).slice(1); // 맨 위 노트(나무 뿌리)는 이미 있다
@@ -145,23 +227,11 @@ async function runJob(job) {
       } catch (error) { throw Object.assign(fail('save'), {cause:error}); }
       ids.set(note, row.id); made.push(row.id);
       // 그림: 이 노트 첨부로 올리고 자리를 채운다.
-      const keys = waitKeys(doc);
-      if (keys.length) {
-        const files = [], keyFile = new Map(), seen = new Map();
-        for (const b of note.blocks) if (b.t === 'img' && images.has(b.ref)) {
-          const blob = images.get(b.ref), key = `docimg-${b.ref}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40), hash = await digest(blob);
-          if (hash && seen.has(hash)) { keyFile.set(key, seen.get(hash)); continue; }
-          const file = new File([blob], `그림-${files.length + 1}.${extOf(blob.type)}`, {type:blob.type || 'image/jpeg'});
-          files.push(file); keyFile.set(key, file); if (hash) seen.set(hash, file);
-        }
-        if (files.length) {
-          const up = await uploadTo(row.id, files, job, row.attachments || []);
-          const srcByWait = {};
-          for (const [key, file] of keyFile) { const at = files.indexOf(file); const a = up.added[at]; if (a?.drive_file_id) srcByWait[key] = `drive:${a.drive_file_id}`; }
-          const fresh = await readNoteDoc(row.id, job.rt);
-          if (!fresh) throw fail('save');
-          row = await saveNoteDoc(row.id, {title:note.title, raw_text:partText(note), doc:fillImages(doc, srcByWait), version:fresh.updated_at}, job.rt).catch(error => { throw Object.assign(fail('save'), {cause:error}); });
-        }
+      const filled = await placeImages(row.id, note, doc, images, job, row.attachments || [], (photo, photos) => setProgress(job, {phase:'saving', done, total:order.length + 1, photo, photos}));
+      if (filled) {
+        const fresh = await readNoteDoc(row.id, job.rt);
+        if (!fresh) throw fail('save');
+        row = await saveNoteDoc(row.id, {title:note.title, raw_text:partText(note), doc:filled.doc, version:fresh.updated_at}, job.rt).catch(error => { throw Object.assign(fail('save'), {cause:error}); });
       }
       note.row = row;
       setProgress(job, {phase:'saving', done:++done, total:order.length + 1});
@@ -170,7 +240,10 @@ async function runJob(job) {
     const children = tree.children.map(c => ({id:ids.get(c), title:c.title}));
     const made_at = new Date().toLocaleDateString('ko-KR', {year:'numeric', month:'numeric', day:'numeric'});
     const fileBlock = original?.drive_file_id ? {src:`drive:${original.drive_file_id}`, name:job.file.name, size:job.file.size} : null;
-    const doc = topDoc(tree, {fileName:job.file.name, pages, made:made_at, file:fileBlock});
+    let doc = topDoc(tree, {fileName:job.file.name, pages, made:made_at, file:fileBlock});
+    if (!sameUser(job)) throw fail('login');
+    const topFilled = await placeImages(job.id, tree, doc, images, job, topAttachments, (photo, photos) => setProgress(job, {phase:'saving', done, total:order.length + 1, photo, photos}));
+    if (topFilled) doc = topFilled.doc;
     const source = fileSource({name:job.file.name, pages, state:'ok', job:job.job, notes:tree.count});
     const text = [tree.title, ...children.map(c => c.title), partText(tree)].filter(Boolean).join('\n');
     try {
@@ -181,7 +254,7 @@ async function runJob(job) {
       await setNoteSource({id:job.id}, () => source, job.rt);
     }
     lastFail.delete(job.id);
-    return {state:'ok', count:tree.count};
+    return {state:'ok', count:tree.count, lost:reading.lost || 0};
   } catch (error) {
     const reason = failReason(error);
     lastFail.set(job.id, reason);
@@ -208,9 +281,9 @@ function report(event) {
   if (event.type !== 'done') return;
   const outcome = event.outcome || {state:'failed', reason:'read'};
   if (outcome.state === 'skipped' || outcome.state === 'gone') { emit(job.id, 'gone'); return; }
-  emit(job.id, outcome.state === 'ok' ? 'done' : 'failed', {reason:outcome.reason || null, count:outcome.count || 0});
+  emit(job.id, outcome.state === 'ok' ? 'done' : 'failed', {reason:outcome.reason || null, count:outcome.count || 0, lost:outcome.lost || 0});
   if (!sameUser(job)) return;
-  if (outcome.state === 'ok') notify(doneText(outcome.count), {record:false});
+  if (outcome.state === 'ok') notify(doneText(outcome.count, outcome.lost), {record:false, ...(outcome.lost ? {ms:5000} : {})});
   else notify(failText(outcome.reason), {record:false, ms:5000, actions:[{label:'다시 시도', run:({close}) => { close(); pickAgain({id:job.id, rt:job.rt}); }}]});
 }
 function enqueue(job) {
