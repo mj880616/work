@@ -3394,6 +3394,11 @@ test('[주간 정리] 2) 세부 내용 표: 앞 칸 저장 답을 기다리는 �
  const part=weekly(page,'meetings'),tables=part.locator('[data-wdt-table]'),cell=(t,k)=>t.locator(`[data-wdt-cell$=":${k}"]`),add=part.locator('[data-wdt-add]');
  const saved=()=>f.exec.rows.find(r=>r.week_start==='2026-11-16')?.draft?.hand?.tables??[];
  await add.click();await expect(tables).toHaveCount(1);
+ // STAB9: 붙잡기 전에 다른 쓰기가 다 끝나 화면이 서버 판을 그렸는지 본다. 첫 표 쓰기와 한글 파일 상자의 첫 쓰기가 부딪치면 상자는 다시 읽고 한 번 더 쓰는데,
+ // 그 쓰기가 붙잡기 뒤에 나가면 답이 붙잡혀 표 칸 저장이 옛 판 번호로 나가고(0줄) 다시 쓰기까지 붙잡혀 멈췄다(시험이 만든 막힘, 앱은 답이 오면 다시 씀).
+ const row=()=>f.exec.rows.find(r=>r.week_start==='2026-11-16');
+ await expect.poll(()=>row()?.draft?.base?.document_id).toBe('doc-team');
+ await expect.poll(async()=>(await part.locator('[data-wdt]').getAttribute('data-wdt-saved'))===row()?.draft_saved_at).toBe(true);
  // 쓰기 답(서버에는 이미 저장됨)을 화면에 늦게 건넨다: 풀어 줄 때까지 붙잡기.
  await page.evaluate(()=>{const of=window.fetch;window.__stab8=new Promise(r=>{window.__stab8Go=r;});
   window.fetch=async(...a)=>{const res=await of(...a);const u=String(a[0]?.url??a[0]),m=String(a[1]?.method??'GET').toUpperCase();if(/app_weekly_exec_requests/.test(u)&&m!=='GET')await window.__stab8;return res;};});
