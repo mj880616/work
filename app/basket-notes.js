@@ -1234,6 +1234,12 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // ED③ 노트: the body is the new editor (field, mounted by startEdit); the [마크다운] box is gone (결정 11 가; metadata.markdown is kept).
   let subsBase = null; // NTB2: 편집을 열 때(또는 마지막 저장 때) 본문의 하위 노트 블록 — 저장할 때 사라진 블록을 가린다
   let field = null, fieldBase = null, bodyCursor = false, photoTouched = false; // photoTouched: 이 편집에서 사진 올리기를 한 번이라도 시작했다(서버 판이 옮겨졌을 수 있다)
+  // 요청 3667: 이 편집의 기준 판(fieldBase)일 때의 글(제목·본문·서식). 사진·첨부·사진 글자 읽기가 서버 판을 옮기면 기준 판도 따라가지만(내 올리기),
+  // 그 판의 글이 이 글과 다르면(그사이 다른 곳에서 고침) 따라가지 않는다 — 따라가면 내 저장이 그 고침을 덮어쓴다. 판 옮기기는 followBase 한 곳.
+  let fieldText = null;
+  const textOf = row => (row ? {title:row.title ?? '', raw_text:row.raw_text ?? '', doc:JSON.stringify(row.doc ?? null)} : null);
+  const sameText = (row, base) => !!row && !!base && (row.title ?? '') === base.title && (row.raw_text ?? '') === base.raw_text && JSON.stringify(row.doc ?? null) === base.doc;
+  const followBase = row => { if (fieldBase && sameText(row, fieldText) && Date.parse(row.updated_at) > Date.parse(fieldBase)) fieldBase = row.updated_at; };
   detail.addEventListener('focusin', e => { if (editing && e.target?.closest?.('.ProseMirror')) bodyCursor = true; });
   const fields = () => ({title: detail.querySelector('[data-note-title-input]')});
   const textDirty = () => { if (!selected || !editing) return false; const f = fields(); return f.title.value !== (selected.title || '') || !!field?.isChanged() || tagsDirty(); };
@@ -1778,7 +1784,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (!selected || editing || busy) return;
     if (waitLine.going(selected.id)) { report('사진을 올리는 중이에요. 다 올라간 뒤에 수정할 수 있어요.'); return; }
     editing = true; bodyCursor = false; const f = fields(), id = selected.id, run = epoch; f.title.value = selected.title || ''; say('');
-    fieldBase = selected.updated_at; photoTouched = false; editTagList = tagsOfNote(selected);
+    fieldBase = selected.updated_at; fieldText = textOf(selected); photoTouched = false; editTagList = tagsOfNote(selected);
     paintMode(); fitHeight(f.title); f.title.focus(); // UI-줄입력늘어나기: 긴 제목도 열자마자 전체가 보이게
     const host = detail.querySelector('[data-note-body-field]');
     try {
@@ -1790,7 +1796,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       field?.destroy(); field = made; subsBase = made.getValue(); paintEditTags();
     } catch { if (run === epoch && editing) say('수정 화면을 열지 못했어요. 다시 눌러 주세요.'); }
   }
-  const dropField = () => { field?.destroy(); field = null; fieldBase = null; photoTouched = false; editTagList = null; subsBase = null; };
+  const dropField = () => { field?.destroy(); field = null; fieldBase = null; fieldText = null; photoTouched = false; editTagList = null; subsBase = null; };
   // NOTE-노션편집 ①(나): '블록 편집'(손잡이 ⋮⋮) 켜기·끄기. 이 노트에서 고른 값(metadata.block_edit)이 먼저, 없으면 내 기본값(view_prefs.note_blocks), 없으면 끔(글쓰기).
   // [블록]을 누르면 이 노트 값과 내 기본값을 함께 기억한다(서버 저장, 기기 저장 없음). 노트 값 쓰기는 고치기가 아니라 updated_at·저장 판은 그대로다.
   const blocksFor = id => ({
@@ -1951,8 +1957,9 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       const reread = (async () => {
         const row = await readNoteDoc(id, rt);
         if (row && selected?.id === id) {
-          // The new file moved the note's version: the edit keeps its guard on that new version (the photo upload is this edit's own change).
-          if (fieldBase && Date.parse(row.updated_at) > Date.parse(fieldBase)) fieldBase = row.updated_at;
+          // The new file moved the note's version: the edit keeps its guard on that new version (the photo upload is this edit's own change) —
+          // only when the text is still the edit's own (요청 3667: a text changed elsewhere meanwhile keeps the old guard, so the save stops).
+          followBase(row);
           notes = notes.map(n => n.id === id ? row : n); selected = row; renderList(); paintMeta();
         }
         return row;
@@ -2030,8 +2037,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     let row = null;
     try { row = await readNoteDoc(id, rt); } catch {}
     if (!row || !selected || selected.id !== id || !fieldBase) return;
-    const same = row.title === selected.title && row.raw_text === selected.raw_text && JSON.stringify(row.doc ?? null) === JSON.stringify(selected.doc ?? null);
-    if (same && Date.parse(row.updated_at) > Date.parse(fieldBase)) fieldBase = row.updated_at; // 첨부·목록은 건드리지 않는다(올라가는 사진이 그때그때 맞춰 두고, 이 읽기는 그 사이 낡을 수 있다)
+    followBase(row); // 첨부·목록은 건드리지 않는다(올라가는 사진이 그때그때 맞춰 두고, 이 읽기는 그 사이 낡을 수 있다)
   }
   async function saveNote({stay = false} = {}, markHeld = () => {}) {
     if (!selected || !editing || busy) return {ok:false, message:'지금은 저장할 수 없어요.'};
@@ -2089,7 +2095,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
         }
       }
       if (run !== epoch || owner !== scope()) return {ok:false, message:'화면이 바뀌어 저장 결과를 확인하지 못했어요.'};
-      notes = notes.map(n => n.id === id ? note : n); selected = note; fieldBase = note.updated_at; field.markSaved(); subsBase = prep.value; renderList(); paintMeta(); pubPhotos(note);
+      notes = notes.map(n => n.id === id ? note : n); selected = note; fieldBase = note.updated_at; fieldText = textOf(note); field.markSaved(); subsBase = prep.value; renderList(); paintMeta(); pubPhotos(note);
       if (goneSubs.length) void sendSubsToTrash(id, goneSubs, owner);
       if (stay && files) { lock(false); return await saveFiles({textSaved:true}); }
       if (stay) { say(''); return {ok:true, message:'저장했어요'}; }
@@ -2145,8 +2151,9 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
         // Another note on the screen is left as it is; only the list row above changes.
         if (selected?.id === id) {
           selected = row;
-          // These files moved the note's version: an edit open on it keeps its guard on that new version (the upload is its own change).
-          if (fieldBase && Date.parse(row.updated_at) > Date.parse(fieldBase)) fieldBase = row.updated_at;
+          // These files moved the note's version: an edit open on it keeps its guard on that new version (the upload is its own change) —
+          // only when the text is still the edit's own (요청 3667, followBase).
+          followBase(row);
           if (!editing) paintRead(); paintMeta();
           if (bigFiles?.note_id === id) bigFiles.attachments = row.attachments || [];
         }
@@ -2173,7 +2180,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     notes = notes.map(n => n.id === id ? row : n); renderList();
     if (selected?.id === id) {
       selected = row;
-      if (!text && fieldBase && Date.parse(row.updated_at) > Date.parse(fieldBase)) fieldBase = row.updated_at;
+      if (!text) followBase(row);
       if (!editing) paintRead(); paintMeta();
       if (bigFiles?.note_id === id) bigFiles.attachments = row.attachments || [];
     }
