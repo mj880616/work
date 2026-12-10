@@ -604,3 +604,29 @@ test('repeatPlan: 큰 파일에 시험 몇 개를 더한 PR은 24갈래 대신 1
   assert.equal(after.repeat.length, 1);
   assert.equal(after.repeat[0].filter, `${spec}:898`);
 });
+
+test('repeatPlan: 시험 사이에 빈 줄과 함께 새 시험을 더한 PR도 새 시험만(빈 줄·한 줄 주석은 동작을 바꾸지 않음)', async () => {
+  const {planRepeat} = await import('../scripts/ci/e2e-select.mjs');
+  const src = NARROW_SRC + '\n\n// 새 시험\ntest(\'d\', async () => {\n  expect(2).toBe(2);\n});';
+  const list = structuredClone(narrowList);
+  list.suites[0].specs.push({title: 'd', file: NARROW_SPEC, line: 15, column: 1, tests: [{}]});
+  const lister = () => ({status: 0, stdout: JSON.stringify(list), stderr: ''});
+  const files = new Map([[NARROW_SPEC, src]]);
+  const added = [`diff --git a/${NARROW_SPEC} b/${NARROW_SPEC}`, `--- a/${NARROW_SPEC}`, `+++ b/${NARROW_SPEC}`,
+    '@@ -12,0 +13,5 @@', '+', '+// 새 시험', "+test('d', async () => {", '+  expect(2).toBe(2);', '+});'].join('\n');
+  assert.deepEqual(planRepeat([NARROW_SPEC], files, lister, added).repeat.map(p => p.filter), [`${NARROW_SPEC}:15`]);
+  // 같은 빈 줄이라도 기존 줄을 바꾼 hunk(더하기만이 아님)면 전체.
+  const changed = [`diff --git a/${NARROW_SPEC} b/${NARROW_SPEC}`, `--- a/${NARROW_SPEC}`, `+++ b/${NARROW_SPEC}`,
+    '@@ -2,1 +2,1 @@', '-const helper = x => x + 1;', '+', '@@ -12,0 +15,3 @@', "+test('d', async () => {", '+  expect(2).toBe(2);', '+});'].join('\n');
+  assert.deepEqual(planRepeat([NARROW_SPEC], files, lister, changed).repeat.map(p => p.filter), [NARROW_SPEC]);
+});
+
+test('repeatPlan: 시험 밖 템플릿 글 안에 더한 빈 줄·주석 모양 줄은 자료가 바뀐 것이라 전체', async () => {
+  const {planRepeat, codeLineStarts} = await import('../scripts/ci/e2e-select.mjs');
+  const src = ["const FIXTURE = `<div>", '', '// 글자', '</div>`;', "test('a', async () => {", '  expect(FIXTURE).toBeTruthy();', '});'].join('\n');
+  assert.deepEqual([...codeLineStarts(src)], [1, 5, 6, 7]);
+  const list = {errors: [], suites: [{title: NARROW_SPEC, file: NARROW_SPEC, specs: [{title: 'a', file: NARROW_SPEC, line: 5, column: 1, tests: [{}]}], suites: []}]};
+  const lister = () => ({status: 0, stdout: JSON.stringify(list), stderr: ''});
+  const diff = [`diff --git a/${NARROW_SPEC} b/${NARROW_SPEC}`, `--- a/${NARROW_SPEC}`, `+++ b/${NARROW_SPEC}`, '@@ -1,0 +2,2 @@', '+', '+// 글자'].join('\n');
+  assert.deepEqual(planRepeat([NARROW_SPEC], new Map([[NARROW_SPEC, src]]), lister, diff).repeat.map(p => p.filter), [NARROW_SPEC]);
+});

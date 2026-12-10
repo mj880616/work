@@ -287,6 +287,7 @@ export function countListed(report) {
 // 근거: 12/7~12/10 반복 칸 사용 시간의 약 36%가 큰 파일 두 개(시험 약 300개·24갈래)였는데, 그 PR들 대부분은 시험 몇 개를 더한 것이었다.
 // 좁히는 조건(하나라도 어긋나면 전처럼 파일 전체를 반복 — 덜 돌리지 않는 쪽으로 떨어진다):
 // - 고친 줄이 모두 어떤 test( … ) 호출 안에 있다. 시험 밖 줄(import·도움 함수·표·describe·beforeEach·use 등)을 고쳤으면 전체.
+//   예외: 시험 밖에 새로 '더하기만' 한 빈 줄·한 줄 주석(문자열·템플릿·블록 주석 안이 아닌 자리)은 동작을 바꾸지 않아 넘어간다.
 // - 지운 줄은 한 시험 호출 안쪽에서 지운 것만 좁힌다(시험 사이·밖에서 지웠으면 전체).
 // - 새 파일, diff가 없는 파일, serial 묶음이 있는 파일, 괄호를 끝까지 못 맞춘 파일은 전체.
 // 고른 시험은 `파일:줄`(그 줄의 test 호출이 만든 시험 모두 — 반복문으로 만든 폭별 시험 포함)로 부르고, 반복 횟수·재시도(0)는 그대로다.
@@ -295,46 +296,42 @@ export function specChanges(diffText = '') {
   const out = new Map();
   let cur = null;
   let fromNull = false;
+  let hunk = null;
   for (const line of String(diffText).split('\n')) {
-    if (line.startsWith('diff --git ')) { cur = null; fromNull = false; continue; }
+    if (line.startsWith('diff --git ')) { cur = null; hunk = null; fromNull = false; continue; }
     if (line.startsWith('--- ')) { fromNull = line === '--- /dev/null'; continue; }
     if (line.startsWith('+++ ')) {
       const path = line.startsWith('+++ b/') ? line.slice(6) : null;
-      cur = path ? {whole: fromNull, lines: new Set(), dels: []} : null;
+      cur = path ? {whole: fromNull, lines: new Set(), dels: [], text: new Map(), pureAdd: new Set()} : null;
       if (path) out.set(path, cur);
       continue;
     }
-    const m = cur && line.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/);
+    if (cur && hunk && line.startsWith('+')) { cur.text.set(hunk.next, line.slice(1)); hunk.next++; continue; }
+    const m = cur && line.match(/^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
     if (!m) continue;
-    const start = Number(m[1]);
-    const count = m[2] === undefined ? 1 : Number(m[2]);
+    const oldCount = m[1] === undefined ? 1 : Number(m[1]);
+    const start = Number(m[2]);
+    const count = m[3] === undefined ? 1 : Number(m[3]);
+    hunk = {next: start};
     if (count === 0) cur.dels.push(start);
-    for (let i = 0; i < count; i++) cur.lines.add(start + i);
+    for (let i = 0; i < count; i++) { cur.lines.add(start + i); if (oldCount === 0) cur.pureAdd.add(start + i); }
   }
   return out;
 }
-// source의 (line, column)(1부터)에서 시작하는 호출의 여는 괄호 → 닫는 괄호가 있는 줄. 문자열·템플릿·주석·정규식을 건너뛴다.
-// 못 맞추면 null(→ 파일 전체).
-export function callEndLine(source, line, column) {
-  const text = String(source);
-  let idx = 0;
-  for (let l = 1; l < line; l++) { idx = text.indexOf('\n', idx); if (idx < 0) return null; idx++; }
-  idx += Math.max(0, column - 1);
-  const open = text.indexOf('(', idx);
-  if (open < 0 || text.slice(idx, open).includes('\n')) return null;
+// JS 글을 훑는 작은 읽개: 문자열·템플릿·주석·정규식을 건너뛰고 괄호 짝을 맞춘다. span(시작, 끝)은 코드가 아닌 구간(문자열·템플릿·
+// 정규식·블록 주석)을 알린다. code(i, closer): closer를 만나면 그 다음 index, closer가 null이면 파일 끝에서 끝. 짝이 안 맞으면 throw.
+function jsLexer(text, span = () => {}) {
   const pairs = {'(': ')', '[': ']', '{': '}'};
-  const lineAt = i => text.slice(0, i).split('\n').length;
-  // code: closer를 만날 때까지(그 위치 다음 index 반환). 짝이 안 맞으면 throw.
   const code = (i, closer) => {
     const stack = [];
     let prev = '(';
     while (i < text.length) {
       const c = text[i];
-      if (c === '/' && text[i + 1] === '/') { i = text.indexOf('\n', i); if (i < 0) throw new Error('eof'); continue; }
-      if (c === '/' && text[i + 1] === '*') { i = text.indexOf('*/', i + 2); if (i < 0) throw new Error('eof'); i += 2; continue; }
-      if (c === '"' || c === "'") { i = str(i + 1, c); prev = 'a'; continue; }
-      if (c === '`') { i = tpl(i + 1); prev = 'a'; continue; }
-      if (c === '/' && (/[(,=:[!&|?{};+\-*%<>~^]/.test(prev) || /(?:^|[^\w$])(?:return|typeof|case|in|of|void|delete|throw|new|await|yield)\s*$/.test(text.slice(Math.max(0, i - 12), i)))) { i = regex(i + 1); prev = 'a'; continue; }
+      if (c === '/' && text[i + 1] === '/') { const e = text.indexOf('\n', i); if (e < 0) { i = text.length; break; } i = e; continue; }
+      if (c === '/' && text[i + 1] === '*') { const e = text.indexOf('*/', i + 2); if (e < 0) throw new Error('eof'); span(i, e + 2); i = e + 2; continue; }
+      if (c === '"' || c === "'") { const e = str(i + 1, c); span(i, e); i = e; prev = 'a'; continue; }
+      if (c === '`') { const e = tpl(i + 1); span(i, e); i = e; prev = 'a'; continue; }
+      if (c === '/' && (/[(,=:[!&|?{};+\-*%<>~^]/.test(prev) || /(?:^|[^\w$])(?:return|typeof|case|in|of|void|delete|throw|new|await|yield)\s*$/.test(text.slice(Math.max(0, i - 12), i)))) { const e = regex(i + 1); span(i, e); i = e; prev = 'a'; continue; }
       if (pairs[c]) { stack.push(pairs[c]); prev = c; i++; continue; }
       if (c === ')' || c === ']' || c === '}') {
         if (!stack.length) { if (c === closer) return i + 1; throw new Error('mismatch'); }
@@ -344,6 +341,7 @@ export function callEndLine(source, line, column) {
       if (!/\s/.test(c)) prev = c;
       i++;
     }
+    if (closer === null && !stack.length) return text.length;
     throw new Error('eof');
   };
   const str = (i, q) => {
@@ -376,7 +374,35 @@ export function callEndLine(source, line, column) {
     }
     throw new Error('eof');
   };
-  try { return lineAt(code(open + 1, ')') - 1); } catch { return null; }
+  return code;
+}
+const lineOf = (text, i) => text.slice(0, i).split('\n').length;
+// source의 (line, column)(1부터)에서 시작하는 호출의 여는 괄호 → 닫는 괄호가 있는 줄. 못 맞추면 null(→ 파일 전체).
+export function callEndLine(source, line, column) {
+  const text = String(source);
+  let idx = 0;
+  for (let l = 1; l < line; l++) { idx = text.indexOf('\n', idx); if (idx < 0) return null; idx++; }
+  idx += Math.max(0, column - 1);
+  const open = text.indexOf('(', idx);
+  if (open < 0 || text.slice(idx, open).includes('\n')) return null;
+  try { return lineOf(text, jsLexer(text)(open + 1, ')') - 1); } catch { return null; }
+}
+// 줄 첫 글자가 코드 자리(문자열·템플릿·정규식·블록 주석 안이 아님)인 줄 번호 Set. 파일을 끝까지 못 읽으면 null.
+export function codeLineStarts(source) {
+  const text = String(source);
+  const spans = [];
+  try { jsLexer(text, (s, e) => spans.push([s, e]))(0, null); } catch { return null; }
+  const out = new Set();
+  let start = 0;
+  let k = 0;
+  for (let line = 1; start <= text.length; line++) {
+    while (k < spans.length && spans[k][1] <= start) k++;
+    if (!(k < spans.length && spans[k][0] < start && start < spans[k][1])) out.add(line);
+    const nl = text.indexOf('\n', start);
+    if (nl < 0) break;
+    start = nl + 1;
+  }
+  return out;
 }
 // 한 파일을 좁힐 수 있으면 {lines:[고른 test 호출 줄], tests:고른 시험 수}, 아니면 null(파일 전체).
 // listed: Map<줄, {column, count}>(그 줄의 test 호출이 만든 시험 수). change: specChanges의 한 파일 값.
@@ -393,7 +419,14 @@ export function narrowRepeat(source, listed, change) {
   for (let i = 1; i < ranges.length; i++) if (ranges[i].start <= ranges[i - 1].end) return null;
   const hit = new Set();
   const inside = l => ranges.find(r => r.start <= l && l <= r.end);
-  for (const l of change.lines) { const r = inside(l); if (!r) return null; hit.add(r.start); }
+  // 시험 밖에서 새로 더하기만 한 빈 줄·한 줄 주석(코드 자리에서 시작)은 동작을 바꾸지 않으므로 넘어간다(시험 사이 띄움 줄).
+  let codeStarts;
+  const harmless = l => {
+    if (!change.pureAdd?.has(l) || !/^\s*(?:\/\/.*)?$/.test(change.text?.get(l) ?? 'x')) return false;
+    codeStarts ??= codeLineStarts(source);
+    return Boolean(codeStarts?.has(l));
+  };
+  for (const l of change.lines) { const r = inside(l); if (r) { hit.add(r.start); continue; } if (!harmless(l)) return null; }
   for (const d of change.dels) { const r = inside(d); if (!r || d + 1 > r.end) return null; hit.add(r.start); }
   const lines = [...hit].sort((a, b) => a - b);
   return {lines, tests: lines.reduce((n, l) => n + listed.get(l).count, 0)};
