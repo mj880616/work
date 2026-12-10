@@ -95,12 +95,19 @@ test('화면 파일 경계: 설정 칸은 enabled·revoked_before·영역 칸(ar
   assert.match(read('app/profile-settings.js'), /import\('\.\/mcp-read-settings\.js'\)\.then\(m=>m\.mountMcpReadSettings/);
 });
 
-test('3판 영역: 다섯 칸, 가족 방만 기본 꺼짐, 칸이 없으면 기본값, 기록 도구 이름', () => {
-  assert.deepEqual(M.AREAS.map(a => a.key), ['diary', 'calls', 'recordings', 'basket', 'family']);
-  assert.deepEqual(M.AREA_COLUMNS, ['area_diary', 'area_calls', 'area_recordings', 'area_basket', 'area_family']);
-  assert.deepEqual(M.settingsState([{workspace_id: 'w', enabled: false}]).areas, {diary: true, calls: true, recordings: true, basket: true, family: false});
-  assert.deepEqual(M.settingsState([{workspace_id: 'w', enabled: true, area_diary: false, area_family: true}]).areas,
-    {diary: false, calls: true, recordings: true, basket: true, family: true});
+test('3판 영역: 여섯 칸(텔레그램 수집함은 기능 telegram 계정에만 그림), 가족 방만 기본 꺼짐, 칸이 없으면 기본값, 기록 도구 이름', () => {
+  assert.deepEqual(M.AREAS.map(a => a.key), ['diary', 'calls', 'recordings', 'basket', 'family', 'telegram']);
+  assert.deepEqual(M.AREA_COLUMNS, ['area_diary', 'area_calls', 'area_recordings', 'area_basket', 'area_family', 'area_telegram']);
+  assert.deepEqual(M.settingsState([{workspace_id: 'w', enabled: false}]).areas, {diary: true, calls: true, recordings: true, basket: true, family: false, telegram: true});
+  assert.deepEqual(M.settingsState([{workspace_id: 'w', enabled: true, area_diary: false, area_family: true, area_telegram: false}]).areas,
+    {diary: false, calls: true, recordings: true, basket: true, family: true, telegram: false});
+  // TG-수집함찾기 ⑥(요청 #3657): 텔레그램 수집함 줄은 기능 telegram이 있을 때만(없으면 다섯 줄 그대로).
+  assert.deepEqual(M.shownAreas([]).map(a => a.key), ['diary', 'calls', 'recordings', 'basket', 'family']);
+  assert.deepEqual(M.shownAreas(['calls', 'mcp_write']).map(a => a.key), ['diary', 'calls', 'recordings', 'basket', 'family']);
+  assert.deepEqual(M.shownAreas(['telegram']).map(a => a.key), ['diary', 'calls', 'recordings', 'basket', 'family', 'telegram']);
+  assert.deepEqual(M.shownAreas(null).map(a => a.key), ['diary', 'calls', 'recordings', 'basket', 'family']);
+  assert.equal(M.toolLabel('web2_tg_search'), '텔레그램 수집함 찾기');
+  assert.equal(M.toolLabel('web2_tg_get'), '텔레그램 메시지 앞뒤');
   assert.equal(M.toolLabel('web2_call_get'), '통화 한 건');
   assert.equal(M.toolLabel('web2_family_list'), '가족 방 목록');
 });
