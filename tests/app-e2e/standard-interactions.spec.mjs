@@ -1403,8 +1403,8 @@ async function keyLibrary(page) {
       await expect(rows).toHaveCount(4);
     } };
 }
-async function keyNotes(page) {
-  await page.setViewportSize({ width: 1280, height: 900 });
+async function keyNotes(page, width = 1280) {
+  await page.setViewportSize({ width, height: 900 });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await openHome(page);
@@ -1425,7 +1425,7 @@ async function keyNotes(page) {
   await page.route(SB + '/rest/v1/app_record_links?**', r => { const q = new URL(r.request().url()).searchParams; return q.has('note_id') ? r.fulfill({ json: [] }) : r.fallback(); });
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  await treeEnter(page.locator('[data-nx-tree] [data-nx-open]').first()); // 왼쪽 나무 '폴더 없음' = 오른쪽에 노트 3개
+  if (width >= 600) await treeEnter(page.locator('[data-nx-tree] [data-nx-open]').first()); // 왼쪽 나무 '폴더 없음' = 오른쪽에 노트 3개
   const rows = page.locator('#noteRows [data-nx-note]').filter({ visible: true });
   await expect(rows).toHaveCount(3);
   return { errors, rows, total: 3,
@@ -1470,6 +1470,81 @@ for (const [name, open] of KEY_SCREENS) test(`S5 ${name} PC 1280: Ctrl+A = 목�
   await page.keyboard.press('Control+a');
   await expect.poll(s.picked).toBe(s.total);
   expect(await textSelected(page), '화면 글자 전체가 골라지지 않는다').toBe(0);
+  expect(s.errors).toEqual([]);
+});
+// ---------- S2·S3·S4 노트 목록(LIST-DRAG, 요청 #3658 — 노트 주간 점검 #3622 발견 2·3): [파일]·자료실과 같은 규칙 ----------
+// PC 마우스 Ctrl+클릭 = 하나씩 더하기·빼기(노트를 열지 않음), Shift+클릭 = 범위, 줄의 이름 글자 밖(날짜 칸)·목록 빈 곳에서 끌기 = 사각형(공용 marquee-select.js).
+const noteDocOpen = page => new URL(page.url()).searchParams.has('doc');
+test('S3 노트 PC 1280: Ctrl+클릭 = 하나씩 더하기·빼기, 노트는 열리지 않는다', async ({ page }) => {
+  const s = await keyNotes(page);
+  await s.rows.nth(0).locator('[data-note-row]').click({ modifiers: ['Control'] });
+  await expect.poll(s.picked).toBe(1);
+  await expect(page.locator('[data-nx-select-bar]')).toBeVisible();
+  await s.rows.nth(2).locator('[data-note-row]').click({ modifiers: ['Control'] });
+  await expect.poll(s.picked).toBe(2);
+  await s.rows.nth(0).locator('[data-note-row]').click({ modifiers: ['Control'] });
+  await expect.poll(s.picked).toBe(1);
+  await expect(page.locator('#noteRows [data-nx-note].nx-picked')).toHaveAttribute('data-nx-note', await s.id(2));
+  expect(noteDocOpen(page), 'Ctrl+클릭은 노트를 열지 않는다').toBe(false);
+  expect(s.errors).toEqual([]);
+});
+test('S2 노트 PC 1280: Ctrl+클릭 뒤 Shift+클릭 = 그 사이 줄까지 모두', async ({ page }) => {
+  const s = await keyNotes(page);
+  await s.rows.nth(0).locator('[data-note-row]').click({ modifiers: ['Control'] });
+  await expect.poll(s.picked).toBe(1);
+  await s.rows.nth(2).locator('[data-note-row]').click({ modifiers: ['Shift'] });
+  await expect.poll(s.picked).toBe(3);
+  expect(await textSelected(page), 'Shift+클릭이 화면 글자를 칠하지 않는다').toBe(0);
+  expect(noteDocOpen(page)).toBe(false);
+  expect(s.errors).toEqual([]);
+});
+test('S4·S12 노트 PC 1280: 줄 날짜 칸에서 위로 끌면 사각형, 닿은 줄 모두 고르기 · Esc면 처음으로', async ({ page }) => {
+  const s = await keyNotes(page);
+  const date = await s.rows.nth(2).locator('time').boundingBox(), top = await s.rows.nth(0).boundingBox();
+  await page.mouse.move(date.x + date.width / 2, date.y + date.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(date.x - 20, top.y + 4, { steps: 10 });
+  await expect(page.locator('.marquee-box')).toBeVisible();
+  await page.mouse.up();
+  await expect(page.locator('.marquee-box')).toHaveCount(0);
+  await expect.poll(s.picked).toBe(3);
+  await expect(page.locator('[data-nx-select-bar]')).toContainText('3');
+  expect(noteDocOpen(page)).toBe(false);
+  // 끄는 중 Esc = 처음 고른 것(3개) 그대로.
+  await page.mouse.move(date.x + date.width / 2, date.y + date.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(date.x - 20, date.y - 2, { steps: 6 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(page.locator('.marquee-box')).toHaveCount(0);
+  expect(s.errors).toEqual([]);
+});
+test('S4 노트 PC 1280: 목록 아래 빈 곳에서 위로 끌어도 사각형 · 이름 글자를 잡고 끌면 사각형이 아니다', async ({ page }) => {
+  const s = await keyNotes(page);
+  const last = await s.rows.nth(2).boundingBox(), first = await s.rows.nth(1).boundingBox();
+  await page.mouse.move(last.x + last.width * 0.6, last.y + last.height + 16);
+  await page.mouse.down();
+  await page.mouse.move(last.x + last.width * 0.5, first.y + 4, { steps: 10 });
+  await expect(page.locator('.marquee-box')).toBeVisible();
+  await page.mouse.up();
+  // 고르기 막대가 나타나 목록이 밀려도 시작점은 처음 누른 자리에 붙어 있다(공용 부품) — 닿은 줄은 2개 이상.
+  await expect.poll(s.picked).toBeGreaterThanOrEqual(2);
+  await expect(page.locator(`#noteRows [data-nx-note="${await s.id(1)}"]`)).toHaveClass(/nx-picked/);
+  await expect(page.locator(`#noteRows [data-nx-note="${await s.id(2)}"]`)).toHaveClass(/nx-picked/);
+  // 이름 글자 위에서 누르고 움직이면 줄 끌기(HTML 끌기) 쪽 — 사각형은 그리지 않는다.
+  const name = await s.rows.nth(0).locator('.basket-title-text').boundingBox();
+  await page.mouse.move(name.x + 4, name.y + name.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(name.x + 4, name.y + 40, { steps: 6 });
+  await expect(page.locator('.marquee-box')).toHaveCount(0);
+  await page.mouse.up();
+  expect(s.errors).toEqual([]);
+});
+test('S3 노트 폰 412: 줄 누르기 = 노트 열기 그대로(손가락은 꾹 누르기로 고름)', async ({ page }) => {
+  const s = await keyNotes(page, 412);
+  await s.rows.nth(0).locator('[data-note-row]').click();
+  await expect.poll(() => noteDocOpen(page)).toBe(true);
+  expect(await page.locator('#noteRows [data-nx-note].nx-picked').count()).toBe(0);
   expect(s.errors).toEqual([]);
 });
 for (const [name, open] of KEY_SCREENS) test(`K1 ${name} PC 1280: Delete = 고른 것 지우기(되돌리기 있으면 바로·없으면 확인 창)`, async ({ page }) => {
@@ -2318,7 +2393,7 @@ async function notesDragScroll(page, width) {
     // PC: 오른쪽 목록의 노트 → 왼쪽 폴더 나무(따로 굴러가는 칸) 맨 아래 폴더.
     const tree = page.locator('[data-nx-tree]');
     await expect(tree.locator(`[data-nx-folder="${U(139)}"]`)).toHaveCount(1);
-    return { errors, mode: 'mouse', from: page.locator('#noteRows [data-nx-note="n00"]').first(), to: tree.locator(`[data-nx-folder="${U(139)}"]`).first(), box: tree, dir: 'down',
+    return { errors, mode: 'mouse', from: page.locator('#noteRows [data-nx-note="n00"] .basket-title-text').first() /* S12: 이름 글자를 잡아야 줄 끌기(줄 나머지는 사각형) */, to: tree.locator(`[data-nx-folder="${U(139)}"]`).first(), box: tree, dir: 'down',
       done: () => expect.poll(() => folderOf('n00')).toBe(U(139)) };
   }
   // 폰: 첫 화면 나무 맨 아래 '폴더 없음'을 그 자리에서 펼쳐, 맨 아래 노트를 길게 눌러 화면 맨 위 폴더로.
