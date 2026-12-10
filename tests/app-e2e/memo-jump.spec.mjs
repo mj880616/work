@@ -12,6 +12,8 @@ const KO = 'a3000000-0000-4000-8000-000000000001'; // 읽을 거리(사회운동
 const RD = 'a3000000-0000-4000-8000-000000000002'; // 저장한 글
 const HL = 'b3000000-0000-4000-8000-000000000001', HLR = 'b3000000-0000-4000-8000-000000000002';
 const MQ = 'c3000000-0000-4000-8000-000000000001', MW = 'c3000000-0000-4000-8000-000000000002', MR = 'c3000000-0000-4000-8000-000000000003';
+// HLS1: 요약 칸 형광펜(source_part = summary)에 단 메모 — 본문 칸이 아니라 요약 칸 그 자리로.
+const HLS = 'b3000000-0000-4000-8000-000000000003', MS = 'c3000000-0000-4000-8000-000000000004', SUM_Q = '상세 요약';
 const PARAS = 60, AT = 44;
 const para = n => `문단 ${n}: 가상 글의 ${n}번째 대목이에요. 현장 상황을 하나씩 짚어 보며 길게 이어지는 설명이 계속돼요. 같은 말을 돌려 쓰지 않으려고 번호를 붙였어요.`;
 const QUOTE = `가상 글의 ${AT}번째 대목이에요.`;
@@ -38,7 +40,7 @@ async function server(page, { bodyDelay = 0, pic = false, picDelay = 0 } = {}) {
     const table = p.startsWith('/rest/v1/') ? p.slice('/rest/v1/'.length) : '';
     if (table === 'app_outside_articles') return ok([post]);
     if (table === 'app_outside_article_bodies') { if (bodyDelay) await new Promise(f => setTimeout(f, bodyDelay)); return ok([{ state: 'ok', reason: null, blocks }]); }
-    if (table === 'app_news_highlights') return method === 'GET' ? ok([hl(HL, 'outside', KO), hl(HLR, 'reading', RD)]) : route.fulfill({ status: 204 });
+    if (table === 'app_news_highlights') return method === 'GET' ? ok([hl(HL, 'outside', KO), hl(HLR, 'reading', RD), { ...hl(HLS, 'outside', KO), quote: SUM_Q, quote_prefix: '가상 ', quote_suffix: '.', source_part: 'summary' }]) : route.fulfill({ status: 204 });
     if (table === 'app_reading_items') {
       if (method !== 'GET') return ok([]);
       if (q.get('news_article_id') || q.get('outside_article_id')) return ok([]);
@@ -59,6 +61,7 @@ async function server(page, { bodyDelay = 0, pic = false, picDelay = 0 } = {}) {
     memo(MQ, 'outside', KO, '형광펜에 단 가상 메모', QUOTE, '2026-12-08T03:00:00Z'),
     memo(MW, 'outside', KO, '글 전체에 단 가상 메모', null, '2026-12-08T02:00:00Z'),
     memo(MR, 'reading', RD, '저장한 글 형광펜 가상 메모', QUOTE, '2026-12-08T01:00:00Z'),
+    memo(MS, 'outside', KO, '요약 칸 형광펜 가상 메모', SUM_Q, '2026-12-08T00:30:00Z'),
   ] });
 }
 async function start(page, width, opts) {
@@ -137,15 +140,36 @@ for (const [label, width] of [['phone-412', 412], ['pc-1280', 1280]]) {
     expect(errors).toEqual([]);
   });
 
-  test(`읽을 거리 [메모] 탭 줄을 눌러도 본문 속 그 형광펜·메모 자리로 한 번에 (${label})`, async ({ page }) => {
+  // RTB2(2026-12-10 사용자 결정, 요청 3992): 옛 읽을 거리 화면 안 [메모] 탭은 [읽기] 아래 막대 [메모](읽을 거리·저장한 글 어디서 남겼든 모아 보기)가 되었다.
+  test(`읽기 아래 막대 [메모]의 읽을 거리 글 메모 줄을 눌러도 본문 속 그 형광펜·메모 자리로 한 번에 (${label})`, async ({ page }) => {
     test.setTimeout(90000);
     const errors = await start(page, width, { bodyDelay: 900 });
     await page.evaluate(() => window.KPTURouter.go('outside'));
     await expect(page.locator('#outsideView')).toBeVisible();
-    await tap(page, page.locator('#outsideRoot [data-os-tab="memos"]'), width);
-    await tap(page, page.locator(`#outsideRoot [data-now-panel-memos] [data-nw-key="outside:${KO}"] [data-nm-open]`).first(), width);
+    await tap(page, page.locator('[data-read-bar]:visible [data-read-bar-item="memos"]'), width);
+    await expect.poll(() => page.evaluate(() => window.KPTURouter?.current)).toBe('reading');
+    await tap(page, page.locator(`#readingView [data-rd-memo-list] [data-memo-line="${MQ}"] [data-memo-open]`), width);
     await expect(page.locator(`${OUT} .nd-title`)).toHaveText('가상 긴 성명');
     await expect.poll(() => seen(page, OUT, MQ), { timeout: 8000 }).toBe('ok');
+    expect(errors).toEqual([]);
+  });
+
+  test(`요약 칸 형광펜에 단 메모는 요약 칸 그 자리로 한 번에 — 본문이 늦게 와도 (${label})`, async ({ page }) => {
+    test.setTimeout(90000);
+    const errors = await start(page, width, { bodyDelay: 900 });
+    await tap(page, page.locator(`#noteRows [data-memo-line="${MS}"] [data-memo-open]`), width);
+    await expect(page.locator(`${OUT} .nd-title`)).toHaveText('가상 긴 성명');
+    const where = () => page.evaluate(([sel, id]) => {
+      const line = document.querySelector(`${sel} [data-nd-hl-part="summary"] .hl-memo-line[data-memo-id="${id}"]`);
+      if (!line) return 'no-line';
+      if (document.querySelector(`${sel} [data-nd-prose] .hl-memo-line[data-memo-id="${id}"]`)) return 'in-body';
+      const r = line.getClientRects()[0], mark = document.querySelector(`${sel} [data-nd-hl-part="summary"] mark.hl-mark`)?.getClientRects()[0];
+      if (!r || r.top < 0 || r.bottom > innerHeight) return `out ${Math.round(r?.top)}`;
+      return mark && mark.top >= 0 ? 'ok' : 'no-mark';
+    }, [OUT, MS]);
+    await expect.poll(where, { timeout: 8000 }).toBe('ok');
+    await page.waitForTimeout(600);
+    expect(await where()).toBe('ok');
     expect(errors).toEqual([]);
   });
 

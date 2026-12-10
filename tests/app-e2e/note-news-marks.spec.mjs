@@ -160,11 +160,11 @@ test('412: 노트에서 메모를 고치고 밑줄을 지우면 같은 서버 �
   await expect(b.locator('.nh-row')).toHaveCount(1);
   expect(s.deletes).toEqual([HL1]);
   await expect(page.locator('[data-hl-group]')).toHaveText(['전체 1', '읽을 거리 1']);
-  // News [밑줄] 탭: 같은 밑줄 하나, 같은 메모.
+  // RTB2: [읽기] 아래 막대 [밑줄](읽을 거리 화면에서 눌러 감 — 옛 News [밑줄] 탭 자리): 같은 밑줄 하나, 같은 메모.
   await page.evaluate(() => window.KPTURouter.go('news'));
-  await page.locator('#outsideRoot').getByRole('tab', { name: '밑줄' }).click();
-  await expect(page.locator('[data-now-panel-marks] .nh-row')).toHaveCount(1);
-  await expect(page.locator('[data-now-panel-marks] .nh-memo')).toContainText('새 가상 메모');
+  await page.locator('[data-read-bar]:visible [data-read-bar-item="marks"]').tap();
+  await expect(page.locator('#readingView [data-rd-marks] .nh-row')).toHaveCount(1);
+  await expect(page.locator('#readingView [data-rd-marks] .nh-memo')).toContainText('새 가상 메모');
   expect(errors).toEqual([]);
 });
 
@@ -218,12 +218,12 @@ test('1280: 노트 검색이 노트·밑줄·보관을 함께 찾는다(꼬리�
   expect(errors).toEqual([]);
 });
 
-test('1280: 밑줄 줄을 누르면 News [밑줄] 탭에서 그 글이 열린다', async ({ page }) => {
+test('1280: 밑줄 줄을 누르면 읽을 거리에서 그 글이 열린다', async ({ page }) => {
   const { errors } = await fixture(page, 1280);
   await hlView(page, 1280);
   await box(page).locator('.nh-row').first().locator('[data-nh-open]').click();
   await expect.poll(() => page.evaluate(() => window.KPTURouter.current)).toBe('outside');
-  await expect(page.locator('#outsideRoot').getByRole('tab', { name: '밑줄' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('[data-read-bar]:visible [data-read-bar-item="feed"]')).toHaveAttribute('aria-pressed', 'true'); // RTB2: 화면 안 [밑줄] 탭 없음
   await expect(page.locator('#outsideRoot')).toHaveAttribute('data-detail', 'open');
   expect(errors).toEqual([]);
 });
@@ -287,10 +287,7 @@ for (const width of [412, 880, 1280]) {
     await expect(read).toBeVisible();
     await expect(page.locator('#kptuNotice .kptu-notice-text')).toContainText('원문이 바뀌었어요');
     expect(s.hl.some(h => h.id === HL4)).toBe(true);
-    // News [밑줄] 탭에는 노트 밑줄이 없다(그 탭은 News 원문 밑줄만).
-    await page.evaluate(() => window.KPTURouter.go('news'));
-    await page.locator('#outsideRoot').getByRole('tab', { name: '밑줄' }).click();
-    await expect(page.locator('[data-now-panel-marks] .nh-row')).toHaveCount(2);
+    // RTB2: 옛 News [밑줄] 탭(News 원문 밑줄만)은 없앴다 — 밑줄 모아 보기는 [읽기] 아래 막대 [밑줄] 한 곳(노트 밑줄도 함께, reading-marks-one-list.spec.mjs).
     expect(s.deletes).toEqual([]);
     expect(errors).toEqual([]);
   });

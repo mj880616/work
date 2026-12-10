@@ -24,6 +24,8 @@ async function readingServer(page) {
 const list = page => page.locator('#readingView [data-rd-list]');
 const tabs = page => list(page).locator('.rd-switch [data-filter-value]');
 const tab = (page, v) => list(page).locator(`.rd-switch [data-filter-value="${v}"]`);
+// RTB2(2026-12-10): 밑줄·메모 보기는 [읽기] 아래 막대 칸(저장한 글 안 거르기 줄은 [전체 | 안 읽음]만).
+const barTab = (page, v) => page.locator(`[data-read-bar]:visible [data-read-bar-item="${v}"]`);
 async function menuReading(page, width) {
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
@@ -47,7 +49,7 @@ for (const [label, width] of [['pc-1280', 1280], ['phone-390', 390]]) {
     await readingServer(page);
     await menuReading(page, width);
     // 처음: [전체]가 골라져 있고 전체 글(세 줄)이 보인다. 탭 차례는 [전체]가 맨 앞.
-    await expect(tabs(page)).toHaveText(['전체', '안 읽음 1', '밑줄', '메모']);
+    await expect(tabs(page)).toHaveText(['전체', '안 읽음 1']) /* RTB2: 밑줄·메모는 [읽기] 아래 막대 */;
     await expect(tab(page, 'all')).toHaveAttribute('aria-checked', 'true');
     await expect(list(page).locator('.rd-row')).toHaveCount(3);
     expect(new URL(page.url()).searchParams.get('tab')).toBeNull();
@@ -74,8 +76,8 @@ for (const [label, width] of [['pc-1280', 1280], ['phone-390', 390]]) {
     await expect(list(page).locator('.rd-row')).toHaveCount(3);
 
     // 다른 화면에 갔다가 메뉴로 다시 들어와도 [전체].
-    await tab(page, 'marks').click();
-    await expect(tab(page, 'marks')).toHaveAttribute('aria-checked', 'true');
+    await barTab(page, 'marks').click();
+    await expect(barTab(page, 'marks')).toHaveAttribute('aria-pressed', 'true');
     await toHome(page);
     await menuReading(page, width);
     await expect(tab(page, 'all')).toHaveAttribute('aria-checked', 'true');
@@ -88,7 +90,7 @@ for (const [label, width] of [['pc-1280', 1280], ['phone-390', 390]]) {
     await page.setViewportSize({ width, height: 860 });
     await openHome(page, { query: '?view=reading&tab=marks', beforeLoad: () => readingServer(page) });
     await expect(page.locator('#readingView')).toBeVisible();
-    await expect(tab(page, 'marks')).toHaveAttribute('aria-checked', 'true');
-    await expect(tabs(page)).toHaveText(['전체', '안 읽음 1', '밑줄', '메모']);
+    await expect(barTab(page, 'marks')).toHaveAttribute('aria-pressed', 'true');
+    await expect(tabs(page)).toHaveCount(0); // RTB2: 밑줄 보기에는 저장한 글 거르기 줄이 없다
   });
 }

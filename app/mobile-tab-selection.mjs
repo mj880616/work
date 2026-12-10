@@ -4,14 +4,15 @@
 // 지금 메뉴는 위쪽 머리줄 제목이 알려 준다([메뉴]가 고른 것처럼 칠해지던 것을 그만, 펼친 폭의 위쪽 탭 줄도 같은 하단바 부품이라 같다).
 // 진하게 보이는 모양은 CSS가 aria-current="page" 하나만 보고 그린다(aria-expanded는 접근성 표시일 뿐 모양을 켜지 않는다).
 // MENU-HOME-편집: 하단바 칸 구성은 사용자가 정하므로(menu-model.mjs) 어느 화면이 어느 칸인지도 그 구성(layout)에서 읽는다. layout을 안 주면 기본 구성이다.
-import {defaultLayout, barItemForView, menuSheetViews} from './menu-model.mjs';
+import {defaultLayout, barItemForView, barItemIn, menuSheetViews} from './menu-model.mjs';
 export const MENU_SHEET_VIEWS = Object.freeze(menuSheetViews(defaultLayout()));
 
 // view: 라우터가 정한 화면 이름(별칭 적용 뒤). 돌려주는 값: 'menu' | 'schedule' | 'home' | 'basket' | 'projects' | 'team' | null.
-export function selectedMobileTab({view = null, noteMode = false, menuOpen = false, layout = null} = {}) {
+// bar: 그려진 하단바 칸 목록(펼친 폴드면 +2칸 포함, menu-layout.js phone()). 안 주면 layout의 저장된 하단바다.
+export function selectedMobileTab({view = null, noteMode = false, menuOpen = false, layout = null, bar = null} = {}) {
   const shape = layout || defaultLayout();
   if (menuOpen) return 'menu';
-  const own = barItemForView(shape, view, noteMode);
+  const own = Array.isArray(bar) ? barItemIn(bar, view, noteMode) : barItemForView(shape, view, noteMode);
   if (own) return own === 'calendar' ? 'schedule' : own;
   return null;
 }
@@ -31,7 +32,7 @@ export function mobileTabKey(button) {
 let last = {view: null, noteMode: false};
 export function paintMobileTabs(root = document, state = {}) {
   last = {...last, ...state};
-  const selected = selectedMobileTab({...last, menuOpen: !!window.KPTUMobileMenu?.isOpen?.(), layout: window.KPTUMenuLayout?.current?.() || null});
+  const selected = selectedMobileTab({...last, menuOpen: !!window.KPTUMobileMenu?.isOpen?.(), layout: window.KPTUMenuLayout?.current?.() || null, bar: window.KPTUMenuLayout?.phone?.()?.bar || null});
   root.querySelectorAll('.mobile-tabs button').forEach(button => {
     const own = mobileTabKey(button) === selected;
     button.classList.toggle('active', own);

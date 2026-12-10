@@ -27,10 +27,12 @@ for (const width of [412, 1280]) {
     expect(last.y + last.height).toBeLessThanOrEqual(box.y + box.height + 1);
     expect(last.y).toBeGreaterThanOrEqual(box.y);
     if (width <= 760) {
-      // 창이 하단 메뉴 위까지 쓴다(뒤 목록이 비치는 빈 자리 없음), 하단바를 가리지 않는다.
-      const tabs = await page.locator('nav.mobile-tabs').boundingBox();
-      expect(box.y + box.height).toBeLessThanOrEqual(tabs.y + 1);
-      expect(box.y + box.height).toBeGreaterThanOrEqual(tabs.y - 16);
+      // 창이 아래 막대 위까지 쓴다(뒤 목록이 비치는 빈 자리 없음), 하단바·아래 막대를 가리지 않는다.
+      // RTB2: [읽기] 아래 막대(공용 전환 줄, --kptu-switch-dock)가 하단바 바로 위에 있어 창 아래 끝은 그 막대 위.
+      const tabs = await page.locator('nav.mobile-tabs').boundingBox(), dock = await page.locator('[data-read-bar]:visible').boundingBox();
+      expect(box.y + box.height).toBeLessThanOrEqual(dock.y + 1);
+      expect(box.y + box.height).toBeGreaterThanOrEqual(dock.y - 16);
+      expect(dock.y + dock.height).toBeLessThanOrEqual(tabs.y + 1);
       // 두 칸 각각이 아니라 창 전체 하나만 스크롤한다(안쪽 칸 둘은 위에서 스크롤 없음 확인).
       const ov = await Promise.all([left, right].map(l => l.evaluate(el => getComputedStyle(el).overflowY)));
       expect(ov).not.toContain('auto');

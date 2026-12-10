@@ -34,7 +34,8 @@ test('자료실: 손가락 길게 누르기는 목록 상자 전체(왼쪽 나�
 test('자료실: 왼쪽 나무·두 칸 칸 폴더 줄에 ⋯(그 폴더 메뉴) — 손가락 기기는 꾹 누르기가 고르기라 메뉴는 ⋯로', () => {
   const lib = read('library-upload.js'), two = read('library-two-pane.js'), folders = read('library-folders.js');
   // S73-137 UI-PC줄⋯없앰(C11): 손가락 기기만 ⋯(rightClick — 마우스 기기는 같은 메뉴를 우클릭으로, luOnCardContext).
-  assert.match(lib, /more:\{rightClick:true,attrs:\{'data-lu-nav-more':n\.id\},label:`\$\{n\.label\} 폴더 메뉴`\}/);
+  // PCM4: 왼쪽 나무 줄은 꾹 눌러 고른 뒤 막대 [메뉴]가 손가락 길(touchPath) — 마우스 없는 넓은 화면에서도 ⋯ 없음. 두 칸 칸 폴더 줄은 손가락 길이 없어 ⋯ 그대로.
+  assert.match(lib, /more:\{rightClick:true,touchPath:true,attrs:\{'data-lu-nav-more':n\.id\},label:`\$\{n\.label\} 폴더 메뉴`\}/);
   assert.match(two, /more: \{attrs: \{'data-lu-nav-more': n\.id\}, label: `\$\{n\.label\} 폴더 메뉴`, rightClick: true\}/);
   assert.match(folders, /\(t\.dataset\.luNavMore\?'f:'\+t\.dataset\.luNavMore:''\)/, '같은 폴더 메뉴(열쇠 f:id)');
   assert.match(lib, /function luOnNavMore\(e\)\{const b=e\.target\.closest\?\.\('\[data-lu-nav-more\]'\)/);

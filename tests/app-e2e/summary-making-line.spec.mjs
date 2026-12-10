@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 
+// V93-FT1(2026-12-09): 옛 주소 ?view=brief는 [파일] 화면이라 [자료 요약] 폴더는 노트 주소(?view=basket&pane=note&folder=)로 연다.
 // SUMMARY-요약만드는중줄(사용자 결정 2026-12-04, 시안 2): '요약 만드는 중 n건' 한 줄은 노트 화면의 [자료 요약] 폴더 안 맨 위에서만 보인다.
 // 다른 폴더·폴더 목록 첫 화면·자료실 화면에는 없다. 끝나면 저절로 사라진다. 폴더 옆 점 표시는 없다. 가짜 서버·합성 자료만 쓴다(openHome).
 
@@ -34,7 +35,7 @@ async function open(page, width, { folders, query, idle = false }) {
 
 for (const width of [412, 1280]) {
   test(`${width}: 만드는 중 줄은 [자료 요약] 폴더 안 맨 위에만 보이고, 끝나면 사라진다`, async ({ page }) => {
-    const { errors, state } = await open(page, width, { folders: [folder(SUM, '자료 요약', -1), folder(OTHER, '가상 폴더', 0)], query: '?view=brief' });
+    const { errors, state } = await open(page, width, { folders: [folder(SUM, '자료 요약', -1), folder(OTHER, '가상 폴더', 0)], query: `?view=basket&pane=note&folder=${SUM}` });
     await expect.poll(() => page.evaluate(() => new URLSearchParams(location.search).get('folder')), { timeout: 15000 }).toBe(SUM);
     const line = page.locator(LINE);
     await expect(line).toBeVisible({ timeout: 15000 });
@@ -51,7 +52,7 @@ for (const width of [412, 1280]) {
   });
 
   test(`${width}: [자료 요약] 폴더가 아닌 곳(폴더가 없을 때 노트 목록)에는 만드는 중 줄이 없다`, async ({ page }) => {
-    const { errors } = await open(page, width, { folders: [folder(OTHER, '가상 폴더', 0)], query: '?view=brief' });
+    const { errors } = await open(page, width, { folders: [folder(OTHER, '가상 폴더', 0)], query: '?view=basket&pane=note' });
     await expect(page.locator('#basketView')).toBeVisible({ timeout: 15000 });
     // 작업이 도는 동안(첫 확인이 끝난 뒤에도) 줄은 계속 숨겨져 있다.
     await page.waitForTimeout(1500);
@@ -62,7 +63,7 @@ for (const width of [412, 1280]) {
 }
 
 test('1280: 만드는 중 줄은 다른 폴더로 가면 숨고, [자료 요약]으로 돌아오면 다시 보인다', async ({ page }) => {
-  const { errors } = await open(page, 1280, { folders: [folder(SUM, '자료 요약', -1), folder(OTHER, '가상 폴더', 0)], query: '?view=brief' });
+  const { errors } = await open(page, 1280, { folders: [folder(SUM, '자료 요약', -1), folder(OTHER, '가상 폴더', 0)], query: `?view=basket&pane=note&folder=${SUM}` });
   const line = page.locator(LINE);
   await expect(line).toBeVisible({ timeout: 15000 });
   await page.locator(`#basketView [data-nx-tree] [data-nx-open="${OTHER}"]`).click();
@@ -94,7 +95,7 @@ const shifts = frames => {
 for (const width of [412, 1280]) {
   test(`${width}: 만드는 중 작업이 있을 때 [자료 요약] 폴더를 열면 첫 그림부터 줄이 있고 아래가 밀리지 않는다`, async ({ page }) => {
     await recordFrames(page, '#basketView #noteRows > *');
-    const { errors } = await open(page, width, { folders: [folder(SUM, '자료 요약', -1), folder(OTHER, '가상 폴더', 0)], query: '?view=brief' });
+    const { errors } = await open(page, width, { folders: [folder(SUM, '자료 요약', -1), folder(OTHER, '가상 폴더', 0)], query: `?view=basket&pane=note&folder=${SUM}` });
     await expect(page.locator(LINE)).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(1200);
     const r = shifts(await page.evaluate(() => window.__frames));
@@ -106,7 +107,7 @@ for (const width of [412, 1280]) {
 
   test(`${width}: 만드는 중 작업이 없으면 [자료 요약] 폴더에 줄 자리 자체가 없고 아래가 밀리지 않는다`, async ({ page }) => {
     await recordFrames(page, '#basketView #noteRows > *');
-    const { errors } = await open(page, width, { folders: [folder(SUM, '자료 요약', -1), folder(OTHER, '가상 폴더', 0)], query: '?view=brief', idle: true });
+    const { errors } = await open(page, width, { folders: [folder(SUM, '자료 요약', -1), folder(OTHER, '가상 폴더', 0)], query: `?view=basket&pane=note&folder=${SUM}`, idle: true });
     await page.waitForTimeout(1500);
     const r = shifts(await page.evaluate(() => window.__frames));
     expect(r.count).toBeGreaterThan(3);

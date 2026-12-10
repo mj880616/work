@@ -77,17 +77,44 @@ export function askLines(found) {
   return [...found.values()].map(list => list.length > 1 ? `${list[0].line} 외 ${list.length - 1}곳` : list[0].line);
 }
 
-// 답에 따라 나눈다. answer: 'skip'(올리지 않기) · 'use'(있는 것 쓰기) · 그 밖('upload' 그래도 올리기, 또는 고르지 않고 닫음).
+// DUP1(요청 3969): 찾은 곳을 그 자리(노트 첨부)에 그대로 붙일 수 있는가 — Drive 파일 id가 있는 자료실·사업 보고·조직 기록 자료, 또는 노트·잊지 말기 첨부.
+// 할 일 첨부는 붙이지 않는다(노트를 지울 때 '다른 곳이 쓰는 파일인가' 서버 확인이 자료·노트만 보므로 — basket-files note-delete).
+const DRIVE_ID = /^[A-Za-z0-9_-]{1,255}$/;
+export function canAttachHit(h) {
+  if (h?.kind === 'document') return DRIVE_ID.test(String(h.ref?.file_id || '')) && !!h.ref?.id;
+  return h?.kind === 'note' && !!h.ref?.id;
+}
+
+// 답에 따라 나눈다. answer: 'skip'(올리지 않기) · 'use'(있는 자료 붙이기) · 그 밖('upload' 그래도 업로드, 또는 고르지 않고 닫음).
 // 고르지 않고 닫으면(Esc·바깥 누르기·뒤로가기) 고른 파일을 말없이 빼지 않고 그대로 올린다 — 알림은 알리기만, 빼는 것은 직접 고를 때만.
-// 돌려줌: {files: 올릴 파일(같은 것이 없던 것 + 그래도 올리기), used: [{file, hit}], skipped: [File]}. 차례는 처음 고른 차례 그대로.
-export function splitByAnswer(files, found, answer) {
+// usable(hit): 'use'일 때 붙일 수 있는 곳. 파일마다 붙일 수 있는 첫 곳을 쓰고, 붙일 곳이 없는 파일은 그대로 올린다.
+// 돌려줌: {files: 올릴 파일(같은 것이 없던 것 + 그래도 업로드), used: [{file, hit}], skipped: [File]}. 차례는 처음 고른 차례 그대로.
+export function splitByAnswer(files, found, answer, usable = () => true) {
   const out = {files: [], used: [], skipped: []};
   for (const f of files || []) {
     const list = found.get(f);
+    const hit = answer === 'use' && list ? list.find(h => usable(h)) : null;
     if (!list) out.files.push(f);
     else if (answer === 'skip') out.skipped.push(f);
-    else if (answer === 'use') out.used.push({file: f, hit: list[0]});
+    else if (hit) out.used.push({file: f, hit});
     else out.files.push(f);
   }
   return out;
+}
+
+// DUP1: 붙일 노트 첨부 한 칸을 서버에서 다시 읽은 원래 줄로 만든다(화면이 가진 찾기 결과를 그대로 믿지 않음).
+// doc: app_documents 줄 {file_id,file_name,file_size,mime_type} · note: app_notes 줄의 attachments에서 같은 이름·크기 칸. 못 만들면 null.
+const MIME = /^[^/\s]{1,127}\/[^/\s]{1,127}$/;
+export function attachEntry(kind, row, key = '') {
+  let e = null;
+  if (kind === 'document') e = {drive_file_id: row?.file_id, file_name: row?.file_name || row?.title, mime_type: row?.mime_type, size_bytes: Number(row?.file_size)};
+  else if (kind === 'note') {
+    const a = (Array.isArray(row?.attachments) ? row.attachments : []).find(x => sameKey(x?.file_name, x?.size_bytes) === key);
+    if (a) e = {drive_file_id: a.drive_file_id, file_name: a.file_name, mime_type: a.mime_type, size_bytes: Number(a.size_bytes)};
+  }
+  if (!e || !DRIVE_ID.test(String(e.drive_file_id || ''))) return null;
+  const name = String(e.file_name || '');
+  if (!name || [...name].length > 255) return null;
+  if (!Number.isSafeInteger(e.size_bytes) || e.size_bytes < 1 || e.size_bytes > 104857600) return null;
+  return {drive_file_id: e.drive_file_id, file_name: name, mime_type: MIME.test(String(e.mime_type || '')) ? e.mime_type : 'application/octet-stream', size_bytes: e.size_bytes};
 }

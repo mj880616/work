@@ -208,21 +208,29 @@ a.account-action{text-decoration:none;box-sizing:border-box}
    보이는 글자가 없으면 자리째 없다(줄 간격이 남지 않게). 폰에서 찾기 칸을 펼치면(.sf-open) 이름과 함께 비켜 준다. */
 .screen-note-slot{display:flex;align-items:center;flex:none;min-width:0}
 .screen-note-slot:not(:has(>.sf-note:not([hidden]):not(:empty))){display:none}
-.sf-note{font-size:12px;font-weight:var(--ds-weight-regular,400);line-height:1.4;color:var(--kptu-muted);white-space:nowrap}
+/* RTB2: 머리 줄이 모자라면(화면이 data-head-tight를 단다 — 읽을 거리 outside-statements.js fitHead) 칸 사이만 한 단계 좁힌다. */
+#appView > .mobile-shell-header[data-head-tight]{column-gap:var(--ds-gap-bar)}
+/* RTB2: 숫자는 같은 폭(tabular-nums) — '새 글 2' → '새 글 1'처럼 수만 바뀌어도 같은 줄 찾기 칸·단추가 밀리지 않는다. */
+.sf-note{font-size:12px;font-weight:var(--ds-weight-regular,400);line-height:1.4;color:var(--kptu-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .sf-note[hidden],.sf-note:empty{display:none}
 .mobile-shell-header>.screen-note-slot{margin-left:-4px}
 .app-topline .screen-note-slot{margin-left:8px}
 .mobile-shell-header.sf-open>.screen-note-slot{display:none}
-/* V90-TB1(2026-12-08 사용자 결정): 폰·폴드 앱 머리 줄 이름 오른쪽·찾기 앞, 그 화면 전용 작은 보기 탭 자리(조직 관리 [목록|전체 표], org-overview.js). 들어 있는 것이 없으면 자리째 없다(빈자리 없음).
+/* V90-TB1(2026-12-08 사용자 결정): 폰·폴드 앱 머리 줄 이름 오른쪽·찾기 앞, 그 화면 전용 작은 보기 탭 자리(조직 관리 [목록|전체 표], org-overview.js).
+   V93-FT1(2026-12-09 사용자 결정): [파일]·[업무 자료]의 머리 줄 단추(출처 그림·보기 / [폴더 ▾][분류 ▾])도 같은 자리(menu-sub-tabs.js) — 단추 사이는 공용 간격. 들어 있는 것이 없으면 자리째 없다(빈자리 없음).
    모양은 공용 ⑤ 보기 바꾸기(.ds-seg-sm) 그대로 — 누르는 범위 여백만큼 위아래로 나가 줄 높이는 보이는 칸 높이 그대로(.ds-seg 기본 음수 여백). 찾기 칸을 펼치면 이름·메모와 함께 비켜 준다. */
-.screen-seg-slot{display:flex;align-items:center;flex:none;min-width:0}
+.screen-seg-slot{display:flex;align-items:center;flex:none;min-width:0;gap:var(--ds-button-gap)}
+.screen-seg-slot[data-sub-tabs-tight]{gap:var(--kptu-space-1,4px)}
 .screen-seg-slot:not(:has(>:not([hidden],.screen-seg-hold))){display:none}
 .mobile-shell-header.sf-open>.screen-seg-slot{display:none}
 .screen-seg-slot>:is(.so-team-tabs,.screen-seg-hold){margin-bottom:calc(var(--ds-seg-hit) * -1)}
 /* V90-TB2: 늦게 오는 [목록|전체 표]의 자리 미리 잡기(org-team-seg.mjs 자리 표시, 같은 글자·같은 부품이라 폭이 같다). 조직 관리 칸이 열려 있는 폰·폴드에서 자리 표시가 남아 있는(진짜 탭이 아직 안 온) 때만
    자리를 차지하고(보이지는 않는다) 진짜 탭이 들어오는 같은 그림에서 org-overview.js placeTabs가 치운다 — 찾기 칸이 넓었다 좁아지는 일이 없다. 찾기 칸을 펼치면 진짜 탭처럼 함께 비켜 준다. */
+/* V93-FT1: 이 자리를 다른 화면([파일]·[업무 자료] 머리 줄 단추)도 쓰므로 자리 표시는 조직 관리 칸이 열려 있을 때만 자리를 차지한다(다른 화면에서 빈 폭이 생기지 않게). */
 .screen-seg-hold{visibility:hidden;pointer-events:none}
+.screen-seg-slot>.screen-seg-hold{display:none}
 @media (max-width:760px){
   #appView:has(#teamView:not(.hidden)) .mobile-shell-header:not(.sf-open)>.screen-seg-slot:has(>.screen-seg-hold){display:flex}
+  #appView:has(#teamView:not(.hidden)) .mobile-shell-header:not(.sf-open)>.screen-seg-slot>.screen-seg-hold{display:flex}
 }
 .screen-tools:not([data-screen-tools-placed]){display:none}

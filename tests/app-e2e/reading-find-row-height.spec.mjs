@@ -14,8 +14,8 @@ for (const width of [390, 1280]) {
     await expect(page.locator('#outsideRoot [data-nw-top]')).toHaveCount(0);
     const tools = screenTools(page);
     await expect(tools.locator('[data-nw-media]')).toBeVisible();
-    // S71-59 UI-화면메뉴안으로: PC 틀은 [매체 ▾]·⋯가 화면 안 탭 줄 오른쪽 끝 — 그 줄(탭)과 가운데를 맞춘다.
-    const anchor = width > 760 ? page.locator('#outsideRoot > .os-tabs') : page.locator('.mobile-shell-header .sf-open');
+    // S71-59 UI-화면메뉴안으로: PC 틀은 [매체 ▾]·⋯가 화면 안 첫 줄 오른쪽 끝(RTB2: 화면 안 탭 줄은 없앴다 — 둘의 가운데를 서로 맞춘다).
+    const anchor = width > 760 ? tools.locator('[data-nw-media]') : page.locator('.mobile-shell-header .sf-open');
     const [find, media, more] = await Promise.all([box(anchor), box(tools.locator('[data-nw-media]')), box(tools.locator('[data-os-more]'))]);
     const want = await tools.evaluate(el => parseFloat(getComputedStyle(el).getPropertyValue('--ds-compact-height').trim()) || 32);
     for (const b of [media, more]) {

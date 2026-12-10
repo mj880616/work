@@ -113,12 +113,38 @@ function block(n) {
       var det = make('details', 'ed-toggle');
       if (a.open !== false) det.setAttribute('open', '');
       var list = n.content || [], head = list[0], sum = make('summary', 'ed-toggle-sum');
-      if (head && head.type === 'paragraph') textBlock(sum, head.content); else sum.appendChild(make('br', 'ed-trail'));
+      // TGH1(요청 3973): a heading ▸ line is the same heading as anywhere else (h2~h4 inside <summary>, same size and level).
+      var headLine = head && (head.type === 'paragraph' || head.type === 'heading');
+      if (head && head.type === 'heading') { sum.className = 'ed-toggle-sum ed-toggle-sum-h ed-toggle-sum-h' + head.attrs.level; sum.appendChild(block(head)); }
+      else if (headLine) textBlock(sum, head.content); else sum.appendChild(make('br', 'ed-trail'));
       // UI-접기꺾쇠: the site's one fold sign (turned when the <details> is open, ui-standard.css; the share page has its own copy of the look).
       var chev = make('i', 'kptu-chev'); chev.setAttribute('aria-hidden', 'true'); sum.insertBefore(chev, sum.firstChild);
       det.appendChild(sum);
-      det.appendChild(blocks(make('div', 'ed-toggle-body'), head && head.type === 'paragraph' ? list.slice(1) : list));
+      det.appendChild(blocks(make('div', 'ed-toggle-body'), headLine ? list.slice(1) : list));
       return det;
+    }
+    // 좌우 칸(NOTE-칸세로선, 요청 3681): 편집기와 같은 모양(ed-doc.css .ed-cols — 두 칸 사이 세로 구분선, 왼쪽 몫 --ed-split).
+    case 'columns': {
+      var cols = make('div', 'ed-cols'), inner = make('div', 'ed-cols-in');
+      if (a.split) cols.style.setProperty('--ed-split', a.split + '%');
+      for (var ci = 0; ci < (n.content || []).length; ci++) inner.appendChild(blocks(make('div', 'ed-col'), n.content[ci].content));
+      cols.appendChild(inner);
+      return cols;
+    }
+    // NTR2 기록 노트: 날짜 줄 = 날짜 칩 + 한 줄, 상세·결과 = 안의 블록(서버가 맞추는 블록이라 테두리로 표시만).
+    case 'record_line': {
+      var rec = make('div', 'ed-rec-line');
+      rec.setAttribute('data-rid', a.rid);
+      if (a.date) rec.appendChild(make('span', 'ed-rec-date', a.date.replace(/-/g, '.')));
+      var recText = make('span', 'ed-rec-text');
+      inline(recText, n.content);
+      rec.appendChild(recText);
+      return rec;
+    }
+    case 'record_detail': case 'record_body': {
+      var recBox = blocks(make('div', 'ed-rec-block ed-' + n.type.replace('_', '-')), n.content);
+      recBox.setAttribute('data-rid', a.rid);
+      return recBox;
     }
     case 'horizontal_rule': return make('hr', 'ed-hr');
     // 세로 구분선(S87-04): 가운데에 서는 짧은 세로 선 하나(편집기와 같은 모양, ed-doc.css .ed-vr).

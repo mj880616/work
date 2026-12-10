@@ -17,20 +17,22 @@
 // NAV-파일·읽기합침(2026-11-28 19:54·19:55, 2026-11-29 07:21·07:22 사용자 결정): 메뉴 칸을 합쳤다.
 // - [파일] 한 칸 아래 하위 줄 [업무 자료](옛 [자료실], 라우터 library). [파일]을 누르면 파일 화면.
 // - [읽기] 한 칸(id read) 아래 하위 줄 [읽을 거리](outside)·[추천](recs, READ-추천 ③ — 읽을 거리와 같은 기능 키)·[저장한 글](reading)·[아스날](arsenal). [읽기]를 누르면 보이는 첫 하위 화면(viewOf).
-// NAV-파일안브리핑(2026-11-29 20:24 사용자 결정 "브리핑룸도 걍 파일 안에 옮겨요"): [브리핑 룸]은 메뉴 칸이 아니라 [파일] 아래 하위 줄
-//   [파일][업무 자료][브리핑 룸] 중 셋째(라우터 brief 그대로). 옛 brief 칸은 OLD_IDS가 files로 읽는다(저장값은 손대지 않음).
+// NAV-파일안브리핑(2026-11-29 20:24 사용자 결정 "브리핑룸도 걍 파일 안에 옮겨요"): [브리핑 룸]은 메뉴 칸이 아니라 [파일] 아래 하위 줄이었다(뒤에 [자료 요약]).
+//   V93-FT1(2026-12-09 사용자 결정)로 그 하위 줄도 없앴다. 옛 brief 칸은 OLD_IDS가 files로 읽는다(저장값은 손대지 않음).
 // - [통화]·[텔레그램 소식]은 메뉴 칸도 계정 메뉴 줄도 아니다. 내 프로필 화면 안 묶음 '소식'의 줄이다(PROFILE_VIEWS, profile-settings.js가 그린다 —
 //   NAV-프로필안수집, 2026-11-29 19:59 사용자 "통화 텔레그램 소식은 아예 내 프로필을 누르면 나오게 하라는 말").
 // sub: 하위 줄(PC 왼쪽 메뉴의 .nav-sub · 폰은 그 화면 맨 위 하위 탭 줄 menu-sub-tabs.js). feature가 있는 하위 줄은 서버 허용 표에 그 키가 있을 때만
 //   목록에 남는다(subsOf — 화면 숨김이 아니라 목록에서 빼기, 데이터는 서버가 같은 표로 거절한다). firstSub: 칸을 누르면 보이는 첫 하위 화면을 연다.
 // tabSwipe: false — 폰 하위 탭 줄을 좌우 밀기로 넘기지 않는 칸(탭은 눌러서만 옮김). 켜고 끄는 판정은 이 표 한 곳이고 menu-sub-tabs.js가 읽는다.
 //   RSW1(2026-12-10 사용자 결정, 요청 3976번 "읽기에서 좌우 스와이프로 탭 이동 아예 빼자"): [읽기]는 끈다.
+// bottomBar: true — 폰 맨 위 하위 탭 줄(menu-sub-tabs.js)을 두지 않고 그 칸 화면들이 아래 떠 있는 막대를 쓴다.
+//   RTB2(2026-12-10 사용자 결정, 요청 3992): [읽기]는 아래 막대 [읽을 거리 · 저장한 글 · 밑줄 · 메모] + 머리 제목 고르기(read-bar-model.mjs).
 // 화면 내용은 그대로이고 들어가는 길과 이름만 바뀌었다(라우터 화면 이름·주소·서버 이름은 그대로).
 const ICON = Object.freeze({
+  files: 'M3 6h7l2 2h9v11H3zM3 10h18',
   library: 'M4 4h16v5H4zM5 9v11h14V9M10 13h4',
   outside: 'M4 5h11v14H4zM15 8h5v9a2 2 0 0 1-2 2h-3M7 9h5M7 12h5M7 15h3',
   reading: 'M6 3h12v18l-6-4-6 4zM9 8h6M9 11h4',
-  brief: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h4M16 15l2 2-2 2',
   recs: 'M12 3l2.6 5.4 5.9.9-4.3 4.2 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.3l5.9-.9z',
   arsenal: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7l3.5 2.5-1.3 4h-4.4l-1.3-4zM12 3v4m3.5 2.5 4.6-1.5m-5.9 5.5 2.8 3.8m-7.2-3.8L7 17.3m1.5-7.8L3.9 8',
   team: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 9v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 3 4v2',
@@ -50,16 +52,22 @@ export const ITEMS = Object.freeze([
   // 저장된 메뉴 순서의 'basket'은 메뉴 이름이 아니다(normalizeLayout — 저장값은 손대지 않음): 하단바에 있었으면 그 자리에 다른 기본 하단바 칸이 서고(barFill), 다른 칸이면 버려진다.
   // S68-09 READ-읽을거리함: 저장한 글은 모든 사람. NEWS-운영자만(S63-03): 읽을 거리(id outside 시절)는 운영자 기능 키 'outside'. 주소 개편 ② E1: 아스날은 키 'arsenal'.
   // NAV-파일·읽기합침: 셋을 [읽기] 한 칸으로. 자리는 옛 저장한 글 자리(위 메뉴 맨 앞), 옛 reading·outside·news·arsenal 칸은 OLD_IDS가 read로 읽는다.
-  {id: 'read', label: '읽기', view: 'outside', firstSub: true, tabSwipe: false, group: ['outside', 'recs', 'reading', 'arsenal'], icon: ICON.reading,
+  {id: 'read', label: '읽기', view: 'outside', firstSub: true, tabSwipe: false, bottomBar: true, group: ['outside', 'recs', 'reading', 'arsenal'], icon: ICON.reading,
     sub: Object.freeze([sub('outside', '읽을 거리', 'outside'), sub('recs', '추천', 'outside'), sub('reading', '저장한 글'), sub('arsenal', '아스날', 'arsenal')])},
   {id: 'calendar', label: '일정', view: 'calendar', group: ['calendar', 'tasks', 'diary'], icon: 'M5 5h14v16H5zM8 3v4m8-4v4M5 10h14', pc: ['tasks', 'diary']},
   {id: 'note', label: '노트', kind: 'note', icon: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'},
   // MTG-프로젝트합치기 3단계: [프로젝트] 메뉴는 없다. 사업영역 관리 화면(라우터 이름 projects)은 사업 보고 ⋯ 안에서 열고, 하단바·왼쪽 메뉴에서는 사업 보고 칸이 그 화면을 맡는다.
   // FILES-클라우드탐색기 ④·S62-11: [파일](원드라이브·구글 드라이브 탐색기)은 모두에게 — 각자 자기 드라이브·자기 작업공간만(서버 cloud-files·RLS가 owner로 막음).
   // NAV-파일·읽기합침: 옛 [자료실]은 [파일] 아래 하위 줄 [업무 자료](라우터 library 그대로). 옛 library 칸은 OLD_IDS가 files로 읽는다(하단바 자리 그대로).
-  // NAV-파일안브리핑: [브리핑 룸](BRIEF-브리핑룸 ③에서 따로 있던 메뉴 칸)은 [파일] 아래 하위 줄 맨 끝. 운영자 기능 키 없음(모든 사람, 자료는 owner RLS).
-  {id: 'files', label: '파일', view: 'files', group: ['files', 'library', 'brief'], icon: 'M3 6h7l2 2h9v11H3zM3 10h18',
-    sub: Object.freeze([sub('library', '업무 자료', null, '업무'), sub('brief', '자료 요약', null, '요약')])},
+  // V93-FT1(2026-12-09 사용자 결정 "자료요약 탭은 파일 메뉴 안에서 삭제", 요청 3879): 옛 [자료 요약] 하위 줄(노트 '자료 요약' 폴더로 가던 링크, 옛 브리핑 룸)은 없다.
+  //   옛 주소 ?view=brief는 [파일] 화면(라우터 별칭). 노트의 '자료 요약' 폴더·요약 노트·서버 자료는 그대로다(노트 화면 폴더 목록·자료 ⋯ [요약 ›]로 들어간다).
+  // V93-FT1 보강(2026-12-09 13:58 사용자 결정 "큰 메뉴랑 이름이 같아서 … '파일'은 '드라이브'로 바꿔서 넣어 / 파일 / * 드라이브 / * 업무자료"): [파일] 하위 줄은
+  //   [드라이브](라우터 files — 드라이브 파일 탐색 화면, 옛 하위 이름 '파일') · [업무 자료](library) 둘. 큰 메뉴 이름 '파일'은 그대로. firstSub라 칸을 누르면 첫 줄 [드라이브]
+  //   (PC 왼쪽 메뉴는 [읽기]·[조직·사업]처럼 하위 줄에 머리와 같은 화면 줄, 폰 하단바 위 탭 줄도 이 두 줄 그대로). 사람이 고치는 이름 칸이 없는 글자라 서버 설정은 손대지 않는다.
+  // subDock: 폰·폴드(~760px)에서 이 칸 하위 탭 줄의 자리 — 'bottom'이면 하단바 바로 위 가운데 전환 줄(menu-sub-tabs.js, V93-FT1 — [조직·사업] 큰 탭 V90-TB1과 같은 자리),
+  //   그 화면 머리 줄의 같은 줄 단추([data-sub-tabs-line])는 앱 머리 줄 제목 오른쪽(V90-TB1 [목록|전체 표]와 같은 자리)으로 올라간다. 없으면 지금처럼 칸 맨 위(화면 머리 줄 맨 앞).
+  {id: 'files', label: '파일', view: 'files', firstSub: true, group: ['files', 'library'], subDock: 'bottom', icon: ICON.files,
+    sub: Object.freeze([sub('files', '드라이브'), sub('library', '업무 자료')])}, // V93-FT1: 짧은 이름 '업무'는 없앴다(하단바 위 줄은 폭이 넉넉해 늘 긴 이름)
   // NOTE-게시 ③(명진 11/24 21:41 "별도 메뉴에서 공유 페이지 삭제"): [공유 페이지] 메뉴·화면은 없다. 공유는 노트 ⋯ [공유 링크 만들기]로 하고,
   // 옛 주소 ?view=pages는 라우터 별칭으로 노트를 연다. 저장된 메뉴 순서의 'pages'는 모르는 이름이라 버려진다. 표·데이터·받는 화면(share/)은 그대로.
   // NAV-조직사업합침(2026-11-28 사용자 결정 10:22~10:55): 옛 [조직 관리](team)·[사업 관리](meetings) 두 메뉴를 [조직·사업] 하나로 합쳤다.
@@ -312,12 +320,24 @@ export function pcMoveFor(layout, id, slot) {
   return a === 'rest' ? after('rest', prev) : before('rest', next);
 }
 // 폰 하단바에서 이 화면이 어느 칸의 것인가. 칸 이름은 항목 id. 하단바에 없는 화면은 null([메뉴] 칸이 지금 화면).
-export function barItemForView(layout, view, noteMode = false) {
-  const bar = normalizeLayout(layout).bar;
+export const barItemForView = (layout, view, noteMode = false) => barItemIn(normalizeLayout(layout).bar, view, noteMode);
+// FBB1 펼친폴드하단바(요청 3951번): 펼친 폴드(screen-width.mjs WIDE_BAR_QUERY)의 폰 하단바는 저장된 하단바 칸 + 그 다음 WIDE_BAR_EXTRA개다.
+// '그 다음'은 메뉴 수정의 사용자 순서(위 메뉴 → 아래 붙는 메뉴, 숨긴 메뉴 제외) 그대로이고, 저장 칸은 새로 만들지 않는다(bar·BAR_MAX 그대로).
+// 하단바로 올라간 칸은 [메뉴] 창 목록에서 빠진다(같은 메뉴가 두 번 보이지 않게). layout은 화면에 그리는 순서(withFeatures 결과)를 그대로 받는다.
+// fromRest·fromTail: 위 메뉴·아래 칸 맨 앞에서 하단바로 올라간 개수([메뉴] 창 끌기의 자리 번호를 저장 순서 자리로 바꿀 때 쓴다).
+export const WIDE_BAR_EXTRA = 2;
+export function phoneSplit(layout, wide = false) {
+  const bar = [...(layout?.bar || [])], rest = [...(layout?.rest || [])], tail = [...(layout?.tail || [])];
+  if (!wide) return {bar, rest, tail, fromRest: 0, fromTail: 0};
+  const fromRest = Math.min(WIDE_BAR_EXTRA, rest.length), fromTail = Math.min(WIDE_BAR_EXTRA - fromRest, tail.length);
+  return {bar: [...bar, ...rest.slice(0, fromRest), ...tail.slice(0, fromTail)], rest: rest.slice(fromRest), tail: tail.slice(fromTail), fromRest, fromTail};
+}
+// 하단바 칸 목록(그려진 그대로, 펼친 폴드면 +2 포함)에서 이 화면이 어느 칸의 것인가.
+export function barItemIn(bar, view, noteMode = false) {
   if (noteMode) return bar.includes('note') ? 'note' : null;
   for (const id of bar) {
     const item = KNOWN.get(id);
-    if (id === 'note') continue;
+    if (!item || id === 'note') continue;
     if (item.view === view || item.group?.includes(view)) return id;
   }
   return null;

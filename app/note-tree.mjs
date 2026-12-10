@@ -73,7 +73,20 @@ export function placeNotes(notes, folders, folderOf) {
 // FOLDER-나무새기준(S51-12): limit(폴더 id, OUTSIDE 포함) → 그 폴더에 처음 보일 노트 수(Infinity = 다). 넘치면 {type:'more'} 줄 하나(n개 더 보기).
 // 폴더 줄의 hasContent = 안에 폴더나 노트가 있나(없으면 늘 닫힌 그림).
 // emptyRows(UI-폴더이름펼치기 11/24): 펼친 빈 폴더 아래 {type:'empty'} 한 줄('빈 폴더') — 폰 그 자리 펼침 목록만 켠다.
-export function treeRows({folders, notes, folderOf, root = null, isOpen = () => false, matches = null, foldersOnly = false, sort = list => list, limit = () => Infinity, emptyRows = false}) {
+// NTR1 노트 나무(docs/design/note-tree-records.md 1단계): subs = {kidsOf(id) → 하위 노트 목록, isOpen(id)}(note-subnote-model.mjs subsFor)를 주면
+// 노트 줄에 hasSubs·subCount·open을 붙이고, 펼친 노트는 바로 아래에 하위 노트 줄(한 칸 들여, parentNote = 상위 노트 id)을 잇는다. 찾는 중에는 쓰지 않는다.
+const SUB_GUARD = 6;
+function noteRowsOf(n, depth, parent, subs, rows, indentOf, seen = new Set(), parentNote = null) {
+  const kids = subs && !seen.has(n.id) && seen.size < SUB_GUARD ? subs.kidsOf(n.id) : [];
+  const open = kids.length > 0 && !!subs.isOpen(n.id);
+  const row = {type: 'note', id: n.id, note: n, depth, indent: indentOf(depth), parent};
+  if (subs) Object.assign(row, {hasSubs: kids.length > 0, subCount: kids.length, open});
+  if (parentNote) row.parentNote = parentNote;
+  rows.push(row);
+  if (open) { const next = new Set([...seen, n.id]); for (const k of kids) noteRowsOf(k, depth + 1, parent, subs, rows, indentOf, next, n.id); }
+  return rows;
+}
+export function treeRows({folders, notes, folderOf, root = null, isOpen = () => false, matches = null, foldersOnly = false, sort = list => list, limit = () => Infinity, emptyRows = false, subs = null}) {
   const {byFolder, total} = placeNotes(notes, folders, folderOf);
   const hits = matches ? new Map() : null;
   if (matches) {
@@ -94,7 +107,7 @@ export function treeRows({folders, notes, folderOf, root = null, isOpen = () => 
     if (parent === null && root === null) return; // 맨 위의 '폴더 밖' 노트는 맨 아래 따로
     const own = sort((byFolder.get(parent) || []).filter(n => !matches || matches(n)));
     const cap = matches ? Infinity : limit(parent);
-    for (const n of own.slice(0, cap)) rows.push({type: 'note', id: n.id, note: n, depth, indent: folderIndent(depth), parent});
+    for (const n of own.slice(0, cap)) noteRowsOf(n, depth, parent, matches ? null : subs, rows, folderIndent);
     if (own.length > cap) rows.push({type: 'more', id: parent, rest: own.length - cap, depth, indent: folderIndent(depth), parent});
   };
   walk(root, 0);
@@ -104,7 +117,7 @@ export function treeRows({folders, notes, folderOf, root = null, isOpen = () => 
       const open = matches ? true : isOpen(OUTSIDE);
       rows.push({type: 'outside', id: OUTSIDE, name: OUTSIDE_NAME, depth: 0, indent: 0, count: out.length, open, hasContent: true});
       const cap = matches ? Infinity : limit(OUTSIDE);
-      if (open) for (const n of out.slice(0, cap)) rows.push({type: 'note', id: n.id, note: n, depth: 1, indent: 1, parent: OUTSIDE});
+      if (open) for (const n of out.slice(0, cap)) noteRowsOf(n, 1, OUTSIDE, matches ? null : subs, rows, d => d);
       if (open && out.length > cap) rows.push({type: 'more', id: OUTSIDE, rest: out.length - cap, depth: 1, indent: 1, parent: OUTSIDE});
     }
   }
@@ -126,10 +139,10 @@ export function folderContents({folders, notes, folderOf, at = null, matches = n
 // 폰(phone=true): at null = 첫 화면 폴더 목록(맨 위 폴더 + 맨 아래 '폴더 없음'; 폴더가 하나도 없으면 바로 노트),
 //   at OUTSIDE = '폴더 없음' 노트, at 폴더 = 하위 폴더 줄 먼저 + 그 폴더 노트.
 // 찾는 중(matches)이면 둘 다 폴더와 상관없이 맞는 노트 전부(줄마다 폴더 경로).
-export function paneRows({folders, notes, folderOf, at = null, matches = null, phone = false, sort = list => list}) {
+export function paneRows({folders, notes, folderOf, at = null, matches = null, phone = false, sort = list => list, subs = null}) {
   if (matches) return folderContents({folders, notes, folderOf, at, matches, sort});
   const {byFolder, total} = placeNotes(notes, folders, folderOf);
-  const noteRows = list => sort(list).map(n => ({type: 'note', id: n.id, note: n, depth: 0, indent: 0}));
+  const noteRows = list => { const rows = []; for (const n of sort(list)) noteRowsOf(n, 0, undefined, subs, rows, d => d); for (const r of rows) if (r.parent === undefined) delete r.parent; return rows; };
   const folderRows = parent => folderSiblings(folders, {free: true, parentId: parent}).map(f => ({type: 'folder', id: f.id, name: f.name, depth: 0, indent: 0, count: total.get(f.id) || 0, color: colorOf(f), open: false}));
   const inFolder = at && at !== OUTSIDE && folders.some(f => f.id === at) ? at : null;
   // S69-38 UI-탐색기나무누르기: PC·폴드 오른쪽 칸도 그 폴더 바로 안 하위 폴더 줄(누르면 들어감) → 그 폴더 노트. 맨 위·'폴더 없음'은 노트만.

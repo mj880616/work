@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openRowMenuOn } from './helpers/finger.mjs'; // PCM5: 넓은 화면·마우스는 줄 ⋯ 없이 우클릭·꾹 눌러 고른 뒤 [메뉴]
 import { openHome } from './helpers/home-entry.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
@@ -125,9 +126,9 @@ async function goNews(page, width) {
 const root = page => page.locator('#outsideRoot');
 const rlist = page => page.locator('#readingView [data-rd-list]');
 const row = (page, title) => rlist(page).locator('.rd-row', { has: page.locator('.rd-nm', { hasText: title }) });
-// VIEW-탭거르기통일: 전체·사회운동·언론은 ▾ [매체: …] 맨 위 묶음 줄로, 밑줄·메모는 탭으로.
+// VIEW-탭거르기통일: 전체·사회운동·언론은 ▾ [매체: …] 맨 위 묶음 줄로. RTB2: 밑줄·메모는 [읽기] 아래 막대(화면 안 탭 줄 없음).
 const GROUP = { '전체': 'all', '사회운동': 'movement', '언론': 'media' };
-const tab = (page, name) => GROUP[name] ? pickNowGroup(page, GROUP[name]) : root(page).getByRole('tab', { name, exact: true }).click();
+const tab = (page, name) => pickNowGroup(page, GROUP[name]);
 const noWideScroll = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 const shots = process.env.S68_24_SHOTS;
 async function goReading(page, width) {
@@ -155,13 +156,14 @@ for (const width of [412, 884, 1280]) {
   test(`News ${width}: 탭 줄에 '보관' 없음 · 읽을 거리에 [News] 칩·꼬리표 없음 · ⋯ [삭제] + 5초 [되돌리기](원래 자리), 5초 뒤 서버 줄 지워짐`, async ({ page }) => {
     test.setTimeout(90000);
     const { errors, s } = await start(page, width);
-    // ② News 탭 줄: [전체][사회운동][언론][밑줄][메모](S69-70)만 — '보관' 탭도 '보관 ↗' 길도 없다(S68-28). 읽을 거리는 메뉴로.
-    await expect(root(page).locator('[data-os-tabs] button')).toHaveText(['글', '밑줄', '메모']);
+    // ② '보관' 탭도 '보관 ↗' 길도 없다(S68-28). RTB2: 화면 안 탭 줄도 없고 아래 막대 [읽을 거리·저장한 글·밑줄·메모] — 보관 칸 없음.
+    await expect(root(page).locator('[data-os-tabs]')).toHaveCount(0);
+    await expect(page.locator('[data-read-bar]:visible .ds-seg-btn')).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']);
     await expect(root(page).locator('[data-now-panel-saved]')).toHaveCount(0);
     await page.evaluate(() => window.KPTURouter.go('reading'));
     await expect(page.locator('#readingView')).toBeVisible();
     await rlist(page).locator('.rd-switch [data-filter-value="all"]').click();
-    await expect(rlist(page).locator('.rd-switch [data-filter-value]')).toHaveText(['전체', '안 읽음', '밑줄', '메모']);
+    await expect(rlist(page).locator('.rd-switch [data-filter-value]')).toHaveText(['전체', '안 읽음'] /* RTB2: 밑줄·메모는 [읽기] 아래 막대 */);
     await expect(rlist(page).locator('.rd-switch [data-filter-value="news"]')).toHaveCount(0);
     // ① 한 표의 줄을 저장 시각순으로: N1(10/06) · R1(10/05, 같은 주소 사회운동 글에 연결) · N2(10/04). 연결된 줄도 꼬리표 없이 평범한 줄.
     await expect.poll(() => titles(page)).toEqual([T_N1, T_R1, T_N2]);
@@ -170,7 +172,7 @@ for (const width of [412, 884, 1280]) {
     await expect(row(page, T_N1)).toHaveAttribute('aria-label', '가짜 매체 기사 하나 · 가짜일보');
     if (shots) await page.screenshot({ path: `${shots}/reading-news-${width}.png` });
 
-    await row(page, T_N1).locator('[data-rd-more]').click();
+    await openRowMenuOn(row(page, T_N1), '[data-rd-more]');
     await expect(page.locator('#rdRowMenu button')).toHaveText(['수정', '안 읽음으로', '사업에 연결하기', '폴더로 옮기기', '공유', '삭제']);
     await page.locator('#rdRowMenu button', { hasText: '삭제' }).click();
     await expect(row(page, T_N1)).toHaveCount(0);
@@ -192,7 +194,7 @@ for (const width of [412, 884, 1280]) {
     await expect.poll(() => titles(page)).toEqual([T_N1, T_R1, T_N2]); // 원래 자리
 
     // N2도 같은 동작. 5초 뒤 알림이 닫히고 서버 줄은 지워진 채, 다시 들어와도 없다.
-    await row(page, T_N2).locator('[data-rd-more]').click();
+    await openRowMenuOn(row(page, T_N2), '[data-rd-more]');
     await page.locator('#rdRowMenu button', { hasText: '삭제' }).click();
     await expect(row(page, T_N2)).toHaveCount(0);
     await expect(page.locator('#kptuNotice:not([hidden]) .kptu-notice-text')).toHaveText('삭제했어요');
@@ -319,7 +321,7 @@ test('읽을 거리: News 기능이 없는 사람은 [News] 칩이 없고 News �
   const s = await server(page, { plain: true });
   await goReading(page, 1280);
   await rlist(page).locator('.rd-switch [data-filter-value="all"]').click();
-  await expect(rlist(page).locator('.rd-switch [data-filter-value]')).toHaveText(['전체', '안 읽음', '밑줄', '메모']);
+  await expect(rlist(page).locator('.rd-switch [data-filter-value]')).toHaveText(['전체', '안 읽음'] /* RTB2: 밑줄·메모는 [읽기] 아래 막대 */);
   await expect.poll(() => titles(page)).toEqual([T_R1]);
   await expect(rlist(page).locator('.rd-src-tag')).toHaveCount(0);
   await page.waitForTimeout(500);

@@ -4,7 +4,7 @@
 // 읽는 표(app_documents·app_notes·app_task_attachments·자료실 폴더 표)의 소유자 RLS는 이 PR이 바꾸지 않는다(새 서버 함수·권한 없음).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {noteHas, sameKey, sameTargets, inList, noteContains, placeLine, shortDay, docHit, noteHits, taskHit, matchFiles, askLines, splitByAnswer} from '../app/same-file-model.mjs';
+import {noteHas, sameKey, sameTargets, inList, noteContains, placeLine, shortDay, docHit, noteHits, taskHit, matchFiles, askLines, splitByAnswer, canAttachHit, attachEntry} from '../app/same-file-model.mjs';
 import {findSameFiles, screenSameFiles, takeAfterSameCheck} from '../app/same-file.js';
 import {readFileSync} from 'node:fs';
 import {jsonbContains} from './security/helpers/postgrest-jsonb.mjs'; // 실제 PostgREST·Postgres jsonb @> 답 흉내
@@ -123,9 +123,17 @@ test('묻기: 같은 것만 모아 한 번, 나머지는 바로', async () => {
   assert.equal(seen.note, '나머지 1개는 바로 올려요');
   assert.deepEqual(seen.actions.map(x => x.label), ['올리지 않기', '그래도 업로드']);
   assert.deepEqual(r.files, [b]);
-  const r2 = await screenSameFiles([a, b], {find, useExisting: true, ask: async (anchor, o) => { seen = o; return 'use'; }});
-  assert.deepEqual(seen.actions.map(x => x.label), ['올리지 않기', '그래도 업로드', '있는 것 쓰기']);
-  assert.equal(r2.used[0].file, a);
+  // DUP1(요청 #3969): 붙일 수 있는 곳(노트 첨부로)이 있으면 진한 [있는 자료 붙이기], [그래도 업로드]는 보조, [올리지 않기]는 글자 단추.
+  // 찾은 곳이 붙일 수 없는 곳뿐이면(위 줄 — Drive id 없음) useExisting이어도 [있는 자료 붙이기]는 없다.
+  const r1 = await screenSameFiles([a, b], {find, useExisting: true, ask: async (anchor, o) => { seen = o; return 'upload'; }});
+  assert.deepEqual(seen.actions.map(x => x.label), ['올리지 않기', '그래도 업로드']);
+  assert.deepEqual(r1.files, [a, b]);
+  const doc = {kind: 'document', ref: {id: 'd1', file_id: 'drive_doc'}, line: '업무 자료 › a.hwp'};
+  const findDoc = async files => new Map([[files[0], [{kind: 'task', ref: {}, line: '할 일 첨부 › a.hwp'}, doc]]]);
+  const r2 = await screenSameFiles([a, b], {find: findDoc, useExisting: true, ask: async (anchor, o) => { seen = o; return 'use'; }});
+  assert.deepEqual(seen.actions.map(x => [x.label, x.kind]), [['올리지 않기', 'row-act'], ['그래도 업로드', 'secondary'], ['있는 자료 붙이기', 'primary']]);
+  assert.equal(r2.used[0].file, a); assert.equal(r2.used[0].hit, doc, '할 일 첨부(붙이지 않음)를 건너 붙일 수 있는 첫 곳');
+  assert.deepEqual(r2.files, [b]);
   let took = null;
   await takeAfterSameCheck([a], list => { took = list; }, {find, ask: async () => 'skip'});
   assert.equal(took, null, '올릴 것이 없으면 부르지 않음');
@@ -157,4 +165,23 @@ test('찾는 사이 이미 대기에서 나간 파일(still=false)은 묻지 않
   const half = await screenSameFiles([a, b], {find, still: f => f === b, ask: async (anchor, o) => { seen = o; return 'skip'; }});
   assert.deepEqual(seen.lines, ['업데이트 › b.txt']);
   assert.deepEqual(half.skipped, [b]);
+});
+
+// DUP1(요청 #3969): 붙일 수 있는 곳과, 서버에서 다시 읽은 줄로 만드는 노트 첨부 한 칸.
+test('있는 자료 붙이기: 붙일 수 있는 곳 · 첨부 칸은 서버 줄에서 DB 검사 모양 그대로', () => {
+  assert.equal(canAttachHit({kind: 'document', ref: {id: 'd', file_id: 'abc_1-2'}}), true);
+  assert.equal(canAttachHit({kind: 'document', ref: {id: 'd', file_id: null}}), false, 'Drive 파일 없는 자료');
+  assert.equal(canAttachHit({kind: 'document', ref: {id: 'd', file_id: 'a/b'}}), false);
+  assert.equal(canAttachHit({kind: 'note', ref: {id: 'n'}}), true);
+  assert.equal(canAttachHit({kind: 'task', ref: {drive_file_id: 'x'}}), false, '할 일 첨부는 붙이지 않음');
+  assert.deepEqual(attachEntry('document', {file_id: 'drv', file_name: '가.pdf', file_size: 10, mime_type: 'application/pdf', title: 'x'}),
+    {drive_file_id: 'drv', file_name: '가.pdf', mime_type: 'application/pdf', size_bytes: 10});
+  assert.equal(attachEntry('document', {file_id: 'drv', file_name: '가.pdf', file_size: 10, mime_type: null}).mime_type, 'application/octet-stream');
+  assert.equal(attachEntry('document', {file_id: 'drv', file_name: '가.pdf', file_size: 104857601}), null, '100MiB 넘음');
+  assert.equal(attachEntry('document', {file_id: '', file_name: '가.pdf', file_size: 1}), null);
+  const key = sameKey('나.hwp', 7);
+  const row = {attachments: [{drive_file_id: 'o1', file_name: '다.hwp', size_bytes: 7, mime_type: 'application/x-hwp'}, {drive_file_id: 'n1', file_name: '나.hwp', size_bytes: 7, mime_type: 'application/x-hwp', ocr: {state: 'unread'}}]};
+  assert.deepEqual(attachEntry('note', row, key), {drive_file_id: 'n1', file_name: '나.hwp', mime_type: 'application/x-hwp', size_bytes: 7}, 'ocr 칸은 옮기지 않음');
+  assert.equal(attachEntry('note', row, sameKey('없음', 1)), null);
+  assert.deepEqual(splitByAnswer([file('a', 1)], new Map(), 'use'), {files: [file('a', 1)], used: [], skipped: []});
 });
