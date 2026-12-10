@@ -73,7 +73,7 @@ for (const [name, size] of [['PC 1280', {width: 1280, height: 860}], ['폰 412',
   test.use({viewport: size, hasTouch: size.width < 761});
   const press = l => (size.width < 761 ? l.tap() : l.click());
   const openRow = async (page, id) => press(page.locator(`[data-note-row="${id}"]`).first());
-  const goSub = async (page, title) => press(page.locator('[data-note-subs] .note-sub-row', {hasText: title}));
+  const goSub = async (page, title) => press(page.locator('[data-note-read] .ed-subnote', {hasText: title}));
   const back = page => page.evaluate(() => history.back());
   async function slash(page, typed) {
     await noteMenuAction(page, 'data-note-edit', {width: size.width});
@@ -96,7 +96,7 @@ for (const [name, size] of [['PC 1280', {width: 1280, height: 860}], ['폰 412',
     await expect(page.locator('#toast')).toContainText('하위 노트를 만들었어요.');
     expect(f.posts.map(b => b.parent_note_id)).toEqual([C]);
     await press(page.locator('[data-note-detail] [data-note-save]'));
-    await expect(page.locator('[data-note-detail] [data-note-subs] .note-sub-row')).toHaveText(['셋째 시험 노트', '새 하위 노트']);
+    await expect(page.locator('[data-note-detail] [data-note-read] .ed-subnote')).toHaveText(['셋째 시험 노트', '새 하위 노트']); // NTB2: 본문 속 블록 — 블록 없던 하위 노트는 열 때 끝에, '/' 블록은 커서 자리(끝)
     // 셋째 단계 열기: 위 줄 '상위 › 둘째 › 이 노트'
     await goSub(page, '새 하위 노트'); await expect(text(page)).toContainText('새 하위 노트');
     await expect(crumb(page).locator('.note-crumb-up')).toHaveText(['상위 시험 노트', '둘째 시험 노트']);
@@ -123,10 +123,10 @@ for (const [name, size] of [['PC 1280', {width: 1280, height: 860}], ['폰 412',
     await openRow(page, P); await goSub(page, '둘째 시험 노트'); await goSub(page, '셋째 시험 노트');
     await expect(text(page)).toContainText('셋째 시험 노트 본문');
     await expect(crumb(page).locator('.note-crumb-up')).toHaveText(['상위 시험 노트', '둘째 시험 노트']);
-    await expect(page.locator('[data-note-detail] [data-note-subs]')).toBeHidden();
+    await expect(page.locator('[data-note-detail] [data-note-read] .ed-subnote')).toHaveCount(0);
     await press(crumb(page).locator('.note-crumb-up', {hasText: '둘째 시험 노트'}));
     await expect(text(page)).toContainText('둘째 시험 노트 본문');
-    await expect(page.locator('[data-note-detail] [data-note-subs] .note-sub-row')).toHaveText(['셋째 시험 노트']);
+    await expect(page.locator('[data-note-detail] [data-note-read] .ed-subnote')).toHaveText(['셋째 시험 노트']);
     await back(page); await expect(text(page)).toContainText('상위 시험 노트 본문');
     expect(f.errors).toEqual([]);
   });
