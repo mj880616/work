@@ -1,6 +1,7 @@
 // Fresh local PostgreSQL only. No Supabase or production credentials. All data synthetic (no real business or record text).
 // TRASH-사업기록 ①(20261210300000_project_record_trash_cols, 이슈 #3636): 사업 기록 세 표에 deleted_at 칸 + restrictive 숨김 정책(Expand).
-// - plan(확장 규칙)·사전 조건 멈춤(알려지지 않은 DEFINER 함수·보기·INVOKER가 아닌 읽기 함수·이미 있는 칸·anon 정책)·dry-run·apply·사후 확인(해시 같음)·두 번째 apply 거절.
+// - plan(확장 규칙)·사전 조건 멈춤(알려지지 않은 DEFINER 함수·보기·INVOKER가 아닌 읽기 함수·이미 있는 칸·anon 정책·넓은 PUBLIC 정책·anon/PUBLIC 표 권한)
+// - TRASH4-fix: 진행상황 표는 운영처럼 PUBLIC 대상 허용 정책(주인 검사)으로 만든다 — 옛 사전 확인은 여기서 멈췄고, 고친 사전 확인은 통과하며 숨김 정책은 PUBLIC 대상이다·dry-run·apply·사후 확인(해시 같음)·두 번째 apply 거절.
 // - 적용 직후 화면 변화 없음: 주인은 전과 같은 줄을 보고, 사업 기록 줄 넣기·고치기·지우기가 그대로 된다.
 // - 휴지통 행(시험에서만 postgres가 표시)은 주인 읽기·INVOKER 함수(실제 사업 기록 지킴이 + 읽기 함수 모양)에서 빠지고, 주인이 직접 표시할 수 없다.
 //   남의 작업공간 0, anon은 여전히 못 읽음, service_role은 정책을 건너뛴다(그래서 서버 키 Edge는 직접 거른다).
@@ -37,11 +38,23 @@ const projectTables=`
   ${['app_project_workstreams','app_project_progress_updates'].map(t=>`
   alter table public.${t} enable row level security;
   revoke all on public.${t} from public, anon, authenticated, service_role;
-  grant select, insert, update, delete on public.${t} to authenticated, service_role;
-  create policy synthetic_space_owner_select on public.${t} for select to authenticated using (exists (select 1 from public.app_spaces s where s.id = project_id and private.app_is_workspace_owner(s.workspace_id)));
-  create policy synthetic_space_owner_write on public.${t} for all to authenticated
+  grant select, insert, update, delete on public.${t} to authenticated, service_role;`).join('')}
+  -- 진행 기록: 20261023232000이 대상을 authenticated로 좁힌 운영 모양.
+  create policy synthetic_space_owner_select on public.app_project_progress_updates for select to authenticated using (exists (select 1 from public.app_spaces s where s.id = project_id and private.app_is_workspace_owner(s.workspace_id)));
+  create policy synthetic_space_owner_write on public.app_project_progress_updates for all to authenticated
     using (exists (select 1 from public.app_spaces s where s.id = project_id and private.app_is_workspace_owner(s.workspace_id)))
-    with check (exists (select 1 from public.app_spaces s where s.id = project_id and private.app_is_workspace_owner(s.workspace_id)));`).join('')}
+    with check (exists (select 1 from public.app_spaces s where s.id = project_id and private.app_is_workspace_owner(s.workspace_id)));
+  -- 진행상황: 정책 정의가 저장소에 없고 운영에만 있는 표. 운영처럼 TO 절 없이(대상 PUBLIC) 공간 권한 함수(주인 검사)로 만든다(TRASH4-fix: 이 모양에서 옛 사전 확인이 멈췄다).
+  create function private.app_can_view_space(p_space uuid) returns boolean language sql stable security definer set search_path = pg_catalog, public as $f$
+    select coalesce((select private.app_is_workspace_owner(s.workspace_id) from public.app_spaces s where s.id = p_space), false) $f$;
+  create function private.app_can_edit_space(p_space uuid) returns boolean language sql stable security definer set search_path = pg_catalog, public as $f$
+    select coalesce((select private.app_is_workspace_owner(s.workspace_id) from public.app_spaces s where s.id = p_space), false) $f$;
+  revoke all on function private.app_can_view_space(uuid), private.app_can_edit_space(uuid) from public, anon;
+  grant execute on function private.app_can_view_space(uuid), private.app_can_edit_space(uuid) to authenticated;
+  create policy synthetic_ws_select on public.app_project_workstreams for select using (private.app_can_view_space(project_id));
+  create policy synthetic_ws_insert on public.app_project_workstreams for insert with check (private.app_can_edit_space(project_id));
+  create policy synthetic_ws_update on public.app_project_workstreams for update using (private.app_can_edit_space(project_id)) with check (private.app_can_edit_space(project_id));
+  create policy synthetic_ws_delete on public.app_project_workstreams for delete using (private.app_can_edit_space(project_id));
   insert into public.app_project_workstreams(id, project_id, title) values ('${id(1)}', '${PROJECT_A}', '합성 진행상황'), ('${id(2)}', '${PROJECT_A}', '합성 진행상황 둘'), ('${id(3)}', '${PROJECT_B}', '남의 진행상황');
   insert into public.app_project_progress_updates(id, project_id, summary) values ('${id(11)}', '${PROJECT_A}', '합성 진행 기록'), ('${id(12)}', '${PROJECT_A}', '합성 진행 기록 둘'), ('${id(13)}', '${PROJECT_B}', '남의 진행 기록');`;
 
@@ -115,7 +128,7 @@ test('project record trash columns: plan, guards, dry-run, apply, hidden rows, o
    for(const k of ['known readers definition hash','other policies hash','table grants hash','other columns hash'])assert.match(beforeCheck[k],/^[0-9a-f]{32}$/,k);
   });
 
-  await t.test('guard stops: unknown definer reader, a reader turned definer, a view, an existing column, a missing reader, an anon policy',async()=>{
+  await t.test('guard stops: unknown definer reader, a reader turned definer, a view, an existing column, a missing reader, an anon policy, wide PUBLIC policies or grants',async()=>{
    for(const change of [
     `create function public.synthetic_leak() returns bigint language sql security definer set search_path = '' as $f$ select count(*) from public.app_business_records $f$`,
     `create or replace function public.app_mcp_project_status(p_project text default null) returns jsonb language sql stable security definer set search_path = '' as $f$ select pg_catalog.to_jsonb((select count(*) from public.app_project_workstreams)) $f$`,
@@ -123,6 +136,13 @@ test('project record trash columns: plan, guards, dry-run, apply, hidden rows, o
     `alter table public.app_project_workstreams add column deleted_at timestamptz`,
     `drop function public.app_mcp_write_undo(uuid)`,
     `create policy synthetic_anon on public.app_project_progress_updates for select to anon using (true)`,
+    // TRASH4-fix: PUBLIC 대상 정책은 진행상황 표에서만, 주인 검사·표 권한 없음일 때만 받는다.
+    `create policy synthetic_public_biz on public.app_business_records for select using (private.app_is_workspace_owner(workspace_id))`,
+    `create policy synthetic_public_progress on public.app_project_progress_updates for select using (private.app_can_view_space(project_id))`,
+    `create policy synthetic_public_true on public.app_project_workstreams for select using (true)`,
+    `create policy synthetic_public_nocheck on public.app_project_workstreams for select using (project_id is not null)`,
+    `grant select on public.app_project_workstreams to anon`,
+    `grant select on public.app_project_workstreams to public`,
    ]){
     const c=await pool.connect();
     try{await c.query('begin');await c.query(change);
@@ -178,6 +198,11 @@ test('project record trash columns: plan, guards, dry-run, apply, hidden rows, o
    assert.deepEqual(await seen(stranger,'app_project_workstreams'),[id(3)]);
    assert.equal(await stranger(async c=>(await c.query('select count(*)::int n from public.app_business_records where workspace_id=$1',[WS_A])).rows[0].n),0);
    for(const tb of TABLES)await assert.rejects(as('anon','',c=>c.query(`select id from public.${tb}`)),{code:'42501'},tb);
+   // 진행상황 표의 PUBLIC 허용 정책을 타는 역할(시험용 역할, anon과 달리 표 권한을 줌)에도 숨김 정책이 걸린다: PUBLIC 대상 restrictive.
+   await q("do $$ begin if not exists (select 1 from pg_roles where rolname='synthetic_other') then create role synthetic_other nologin; end if; end $$");
+   await q('grant usage on schema public, private to synthetic_other; grant select on public.app_project_workstreams, public.app_spaces to synthetic_other; grant execute on function private.app_can_view_space(uuid), private.app_is_workspace_owner(uuid) to synthetic_other');
+   assert.deepEqual(await seen(fn=>as('synthetic_other',OWNER,fn),'app_project_workstreams'),[id(2)]);
+   await q('revoke select on public.app_project_workstreams, public.app_spaces from synthetic_other; revoke usage on schema public, private from synthetic_other; revoke execute on function private.app_can_view_space(uuid), private.app_is_workspace_owner(uuid) from synthetic_other');
    // service_role은 RLS를 건너뛴다 → 서버 키로 읽는 Edge(drive-summary)가 deleted_at=is.null을 직접 보내는 까닭.
    assert.equal(await as('service_role','',async c=>(await c.query('select count(*)::int n from public.app_project_progress_updates where id=$1',[id(11)])).rows[0].n),1);
    assert.equal(await as('service_role','',async c=>(await c.query('select count(*)::int n from public.app_project_progress_updates where id=$1 and deleted_at is null',[id(11)])).rows[0].n),0);

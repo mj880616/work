@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 // TRASH-사업기록 ①(20261210300000_project_record_trash_cols, 이슈 #3636): 사업 기록 세 표의 휴지통 행(deleted_at)이 다른 길로 새지 않게 하는 구조 시험.
 // 세 표: app_business_records(사업 기록 줄) · app_project_progress_updates(진행 기록) · app_project_workstreams(진행상황).
-// 숨김 정책(restrictive, authenticated)은 로그인 사용자 권한으로 읽는 길(화면 REST, SECURITY INVOKER 함수, 사용자 토큰 Edge)을 모두 거른다.
+// 숨김 정책(restrictive, 대상 PUBLIC = 모든 역할, TRASH4-fix)은 로그인 사용자 권한으로 읽는 길(화면 REST, SECURITY INVOKER 함수, 사용자 토큰 Edge)을 모두 거른다.
 // 정책을 건너뛰는 길은 SECURITY DEFINER 함수(또는 보기)와 서버 키(service_role) Edge뿐이다. 이 시험은 그 목록을 저장소 원문에서 고정한다.
 // 새 읽기 길이 생기면 여기서 실패하므로, 그때 거르기를 넣고 목록(과 migration 사전 확인 목록)을 고친다.
 const root = new URL('../../', import.meta.url);
@@ -80,7 +80,7 @@ test('migration: 칸 3개·restrictive 숨김 정책 3개만, 사전·사후 확
   const code = sql.replace(/--[^\n]*/g, '');
   for (const t of ['app_business_records', 'app_project_progress_updates', 'app_project_workstreams']) {
     assert.match(sql, new RegExp(`alter table public\\.${t} add column deleted_at timestamptz;`));
-    assert.match(sql, new RegExp(`create policy ${t}_trash_hidden on public\\.${t} as restrictive for all to authenticated\\s+using \\(deleted_at is null\\) with check \\(deleted_at is null\\);`));
+    assert.match(sql, new RegExp(`create policy ${t}_trash_hidden on public\\.${t} as restrictive for all to public\\s+using \\(deleted_at is null\\) with check \\(deleted_at is null\\);`));
   }
   assert.doesNotMatch(code, /\bgrant\b|security definer|create (?:or replace )?function|create trigger|\bdrop\b|\bupdate public\.|\bdelete from public\./i);
   for (const file of [MIGRATION, `docs/${STEM}.precheck.sql`, `docs/${STEM}.postcheck.sql`]) {
