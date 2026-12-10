@@ -10,7 +10,8 @@ import {PROP_TYPES, PROP_TYPE_NAMES, PROP_FOLD_AT, PROP_FOLD_SHOW, STATUS_GROUPS
   addProp, renameProp, setUnit, removeProp, restoreProp, moveProp, placeProp, addOption, renameOption, colorOption, groupOption, removeOption, setValue, parseInput, optionOf} from './note-props-model.mjs';
 import {openBottomSheet, sheetWide} from './bottom-sheet.js';
 import {placeAnchored, clearAnchored} from './anchored-popup.js';
-import {createDragGhost} from './drag-ghost.js'; // D1 끄는 동안 따라오는 반투명 칩
+import {createDragGhost} from './drag-ghost.js';
+import {emptyHtml} from './wait-state.js'; // 빈 칸 글은 공용 부품 // D1 끄는 동안 따라오는 반투명 칩
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
 const GROUP_NAMES = {todo:'할 일', doing:'진행', done:'끝'};
@@ -82,7 +83,7 @@ function editorHtml(folder, folders) {
   const ownRows = own.map(p => `<div class="np-ed-row" data-np-ed-row="${esc(p.id)}"><div class="np-ed-line"><span class="np-ed-grip" data-np-ed-grip="${esc(p.id)}" title="끌어서 차례 바꾸기 (Alt+↑↓)" aria-hidden="true">⠿</span><input class="np-ed-in np-ed-name" data-np-ed-name="${esc(p.id)}" value="${esc(p.name)}" maxlength="${NAME_MAX}" aria-label="속성 이름 (Alt+↑↓로 차례)" autocomplete="off"><span class="np-ed-type">${PROP_TYPE_NAMES[p.type]}</span>${p.type === 'number' ? `<input class="np-ed-in np-ed-unit" data-np-ed-unit="${esc(p.id)}" value="${esc(p.unit || '')}" maxlength="${UNIT_MAX}" placeholder="단위" aria-label="단위" autocomplete="off">` : ''}<button type="button" class="icon-btn np-ed-x" data-np-ed-remove="${esc(p.id)}" aria-label="${esc(p.name)} 삭제" title="삭제">✕</button></div>${p.type === 'select' || p.type === 'status' ? `<div class="np-ed-opts">${optRows(p)}<button type="button" class="row-act" data-np-ed-opt-add="${esc(p.id)}">+ 항목</button></div>` : ''}</div>`).join('');
   const inhRows = inherited.map(p => `<div class="np-ed-row is-inherited" data-np-ed-inherited="${esc(p.id)}"><div class="np-ed-line"><span class="np-ed-name-text">${esc(p.name)}</span><span class="np-ed-type">${PROP_TYPE_NAMES[p.type]} · ${parentName(p.from)}에서</span></div></div>`).join('');
   const goneRows = gone.map(p => `<div class="np-ed-row is-gone"><div class="np-ed-line"><span class="np-ed-name-text">${esc(p.name)}</span><span class="np-ed-type">${PROP_TYPE_NAMES[p.type]}</span><button type="button" class="row-act" data-np-ed-restore="${esc(p.id)}">되살리기</button></div></div>`).join('');
-  return `<div class="np-ed" data-np-ed><p class="np-ed-head">속성 칸 · ${esc(folder.name)}</p>${inhRows}<div class="np-ed-list" data-np-ed-list>${ownRows}</div>${!own.length && !inherited.length ? '<p class="np-ed-empty">아직 속성 칸이 없어요.</p>' : ''}<div class="np-ed-add" role="group" aria-label="속성 더하기"><span class="np-ed-add-label">+ 속성</span>${PROP_TYPES.map(t => `<button type="button" class="ds-chip" data-np-ed-add="${t}">${PROP_TYPE_NAMES[t]}</button>`).join('')}</div>${gone.length ? `<details class="np-ed-gone"><summary>삭제한 칸 ${gone.length}</summary>${goneRows}</details>` : ''}</div>`;
+  return `<div class="np-ed" data-np-ed><p class="np-ed-head">속성 칸 · ${esc(folder.name)}</p>${inhRows}<div class="np-ed-list" data-np-ed-list>${ownRows}</div>${!own.length && !inherited.length ? emptyHtml('속성 칸 없음') : ''}<div class="np-ed-add" role="group" aria-label="속성 더하기"><span class="np-ed-add-label">+ 속성</span>${PROP_TYPES.map(t => `<button type="button" class="ds-chip" data-np-ed-add="${t}">${PROP_TYPE_NAMES[t]}</button>`).join('')}</div>${gone.length ? `<details class="np-ed-gone"><summary>삭제한 칸 ${gone.length}</summary>${goneRows}</details>` : ''}</div>`;
 }
 let editor = null;
 export const propsEditorOpen = () => !!editor;

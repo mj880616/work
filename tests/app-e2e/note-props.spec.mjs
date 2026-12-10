@@ -64,7 +64,7 @@ for (const width of [412, 1280]) {
   test(`폴더 [속성 칸…]으로 칸을 만들면 노트에 보이고, 값을 고치면 서버에 바로 저장·다시 열어도 같음 (${width})`, async ({ page }) => {
     const f = await fixture(page, width);
     await openEditor(page, U(3));
-    await expect(editor(page)).toContainText('아직 속성 칸이 없어요');
+    await expect(editor(page)).toContainText('속성 칸 없음');
     // [+ 속성] 날짜 → 이름 '회의일'
     await editor(page).locator('[data-np-ed-add="date"]').click();
     await expect.poll(() => f.rpc.length).toBe(1);

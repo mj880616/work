@@ -1022,5 +1022,4 @@ html #appView #basketView .note-source-line .note-source-chip { max-width:100%; 
 .np-ed-dot .np-tag { width:var(--ds-color-dot, 12px); height:var(--ds-color-dot, 12px); padding:0; border-radius:50%; line-height:0; }
 .np-ed-add { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-top:4px; }
 .np-ed-add-label { font-size:var(--ds-text-meta); color:var(--kptu-muted); }
-.np-ed-empty { margin:0; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 .np-ed-gone > summary { cursor:pointer; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
