@@ -2,8 +2,8 @@ import {holdToast as kptuHoldToast,notify as kptuNotify} from './small-notice.js
 import {viewPrefs,THEMES,DEFAULT_THEME} from './view-prefs.js';
 import {mountPickToneSettings} from './pick-tone.js'; // THEME-흙빛·탭색: 화면 색 창 아래 '버튼·탭 색' 칸(같은 저장 문 view_prefs.pick_tone)
 import {repaintMobileTabs} from './mobile-tab-selection.mjs';
-import {pcSplit,itemOf,isDefaultLayout,pcMoveFor,hideItem,BAR_MAX,subsOf,viewOf,iconOfView,ITEMS} from './menu-model.mjs';
-import {isOpsEntry,markOps} from './ops-mark.mjs';
+import {pcSplit,itemOf,isDefaultLayout,pcMoveFor,hideItem,BAR_MAX,navRowsOf,navRowKey,viewOf,iconOfView,ITEMS} from './menu-model.mjs';
+import {markOps} from './ops-mark.mjs';
 import {APP_NAME,word} from './brand/brand.mjs';
 import {mountReorder,dropIndex,dropIndexGrid} from './reorder-drag.js'; // MENU-왼쪽메뉴바로끌기: 메뉴 편집 창과 같은 끌기 부품
 import {openRowMenu,appMenuPoint} from './row-menu.js'; // 왼쪽 메뉴 우클릭: 공용 줄 메뉴(UI-PC우클릭과 같은 모양)
@@ -157,6 +157,7 @@ const iconRows=[...buttonByKey].map(([key,button])=>[button,itemOf(key)?.icon]);
 const subIcon=button=>SUB_ICONS[button.dataset.view]||iconOfView(button.dataset.view||button.dataset.goto);
 appNav?.querySelectorAll('.nav-sub-btn[data-view]').forEach(button=>iconRows.push([button,subIcon(button)]));
 appNav?.querySelectorAll('[data-nav-sub] .nav-sub-btn[data-goto]').forEach(button=>iconRows.push([button,subIcon(button)]));
+appNav?.querySelectorAll('[data-nav-sub] .nav-sub-btn[data-read-bar-item]').forEach(button=>iconRows.push([button,navRowsOf(button.closest('[data-nav-sub]').dataset.navSub).find(r=>r.id===button.dataset.readBarItem)?.icon]));
 const decorate=([button,d])=>{
   if(!d||button.querySelector('.nav-ico'))return;
   const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('class','nav-ico');
@@ -166,7 +167,7 @@ const decorate=([button,d])=>{
   button.append(svg,label);button.title=label.textContent.replace(/\s*›\s*$/,'').trim();
 };
 iconRows.forEach(decorate);
-// NAV-파일·읽기합침: [파일]·[읽기] 아래 하위 줄은 메뉴 뜻(menu-model.mjs subsOf·viewOf) 그대로 — 서버 기능 목록에 없는 운영자 줄(읽을 거리·아스날)은 목록에서 빼고,
+// NAV-파일·읽기합침: [파일]·[읽기] 아래 하위 줄은 메뉴 뜻(menu-model.mjs navRowsOf·viewOf) 그대로 — 서버 기능 목록에 없는 운영자 줄(읽을 거리·아스날)은 목록에서 빼고,
 // 칸을 누르면 여는 화면(보이는 첫 하위 화면)을 칸 머리에 둔다. 머리와 같은 화면인 줄은 [일정]의 [달력]처럼 data-goto(같은 화면 두 번째 칸이 아님).
 // 처음 모양(index.html)과 같으면 다시 그리지 않는다. 기능 목록은 첫 그리기 전에 받아 둔 답이라(menu-layout.js) 화면이 처음 보일 때 이미 최종 모양이다.
 // NAV-조직사업하위줄: [조직·사업] 아래 하위 줄(조직 관리·사업 관리·주간 보고)도 같은 길. 이름은 고친 이름 칸을 거친 글자(word(이름, wordSlot) — 큰 탭과 같은 이름)라
@@ -179,17 +180,19 @@ function paintNavSubs(layout){
     const head=appNav.querySelector(`.nav-btn[data-menu-id="${item.id}"]`),box=appNav.querySelector(`[data-nav-sub="${item.id}"]`);
     if(!head||!box)continue;
     const entry=layout?.views?.[item.id]||viewOf(item.id,null),shown=layout?.subs?.[item.id];
-    const subs=subsOf(item.id,null).filter(s=>!Array.isArray(shown)||shown.includes(s.view));
-    const want=subs.map(s=>`${s.view===entry?'g':'v'}:${s.view}:${subLabel(s)}`).join(),have=[...box.querySelectorAll('.nav-sub-btn')].map(b=>`${b.dataset.goto?`g:${b.dataset.goto}`:`v:${b.dataset.view}`}:${(b.querySelector('.nav-label')||b).textContent}`).join();
+    // RLN1(2026-12-10 사용자 결정, 요청 4014): 줄 목록은 메뉴 표 navRowsOf 한 곳([읽기]는 아래 막대와 같은 [읽을 거리·저장한 글·밑줄·메모]).
+    const rows=navRowsOf(item.id,null).map(r=>({...r,views:r.views.filter(v=>!Array.isArray(shown)||shown.includes(v))})).filter(r=>r.views.length).map(r=>({...r,view:r.views[0]}));
+    const keyOf=r=>navRowKey(r,entry,subLabel(r));
+    const want=rows.map(keyOf).join(),have=[...box.querySelectorAll('.nav-sub-btn')].map(b=>b.dataset.navKey||'').join();
     if(head.dataset.view!==entry){head.dataset.view=entry;head.setAttribute('href',`./?view=${entry}`)}
-    head.toggleAttribute('data-nav-head-page',!subs.some(s=>s.view===entry)); // 하위 줄에 머리와 같은 화면 줄이 없으면 머리가 그 화면의 표시(ui-standard.css)
-    // 운영자 전용 항목 배경색: index.html이 처음 그려 둔 줄(같으면 다시 그리지 않음)에도 같은 표시를 맞춘다 — 메뉴 모델의 기능 키 한 곳으로.
-    if(want===have){box.querySelectorAll('.nav-sub-btn').forEach(b=>markOps(b,isOpsEntry(subs.find(s=>s.view===(b.dataset.goto||b.dataset.view)))));continue}
-    box.replaceChildren(...subs.map(s=>{
-      const a=document.createElement('a');a.className='nav-sub-btn';a.href=`./?view=${s.view}`;a.textContent=subLabel(s);
-      if(s.view===entry)a.dataset.goto=s.view;else a.dataset.view=s.view;
-      if(isOpsEntry(s))markOps(a); // 운영자 기능 키로만 켜지는 하위 줄(읽을 거리·추천·아스날)
-      decorate([a,s.icon]);return a;
+    head.toggleAttribute('data-nav-head-page',!rows.some(r=>r.views.includes(entry))); // 하위 줄에 머리와 같은 화면 줄이 없으면 머리가 그 화면의 표시(ui-standard.css)
+    if(want!==have)box.replaceChildren(...rows.map(r=>{
+      const a=document.createElement('a');a.className='nav-sub-btn';a.href=`./?view=${r.view}${r.tab?`&tab=${r.tab}`:''}`;a.textContent=subLabel(r);a.dataset.navKey=keyOf(r);
+      // 보이는 줄 목록이 화면 목록과 다른 칸(rows — [읽기]): 누르기는 아래 막대와 같은 길(read-bar.js data-read-bar-item), 고른 표시는 라우터가 맡는 화면·보기로(data-nav-views·data-nav-tab).
+      if(item.rows){a.dataset.readBarItem=r.id;a.dataset.navViews=r.views.join(' ');if(r.tab)a.dataset.navTab=r.tab;if(r.view===entry&&!r.tab)a.dataset.navEntry='';}
+      else if(r.view===entry)a.dataset.goto=r.view;else a.dataset.view=r.view;
+      // 운영자 전용 바탕(.ds-ops-only)은 하위 줄에 붙이지 않는다 — 한 묶음 안 줄은 고른 줄만 다르다(RLN1, docs/design-decisions.md UI-운영자줄배경색).
+      decorate([a,r.icon]);return a;
     }));
   }
   window.KPTURouter?.syncNavigation?.();
@@ -348,7 +351,7 @@ function paintMobileName(view=window.KPTURouter?.current){
   else name.textContent=view==='home'?'':({basket:document.getElementById('basketView')?.dataset.kind==='note'?'노트':'잊지 말기',calendar:'일정',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),team:'조직·사업',meetings:'조직·사업',weekly:'조직·사업',library:'업무 자료',files:'드라이브',hwp:'HWP 편집',profile:'내 프로필',updates:'업데이트 기록',whatsnew:'업데이트 소식',lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',recs:'추천',outside:'읽을 거리',reading:'저장한 글'})[view]||'';
   const head=name.closest('.mobile-shell-header');if(head)head.hidden=!name.textContent;
 }
-window.addEventListener('kptu:read-place',()=>{const v=window.KPTURouter?.current;if(readTitle(v)){paintMobileName(v);paintWhere(v)}});
+window.addEventListener('kptu:read-place',()=>{const v=window.KPTURouter?.current;if(readTitle(v)){paintMobileName(v);paintWhere(v)}window.KPTURouter?.syncNavigation?.()}); // RLN1: 저장한 글 보기가 바뀌면 왼쪽 [읽기] 줄의 고른 표시도(라우터 한 곳)
 // [+ 추가] (UI-디자인손질 8, BASKET-업데이트통합 PR 2, ED③): openWriter('update') opens the update's big window (update-window.js) with no place
 // (= the basket). QUICK-입력정리: [+ 추가] no longer offers it. SHARE-노트로(2026-11-28): the phone widget [업데이트] cell is gone too, so no
 // screen calls KPTUQuickWrite.open('update') now; it stays only because the browser tests open the update window through it (PR 본문 '범위 밖 발견사항').
