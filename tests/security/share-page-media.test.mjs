@@ -288,3 +288,15 @@ test('share-page-media is registered (verify_jwt=true) and the index keeps the s
  assert.match(index,/asUser\(token\)\.from\("app_share_pages"\)/);
  assert.doesNotMatch(index,/admin\.from\(/);
 });
+test('BLP2 prune: a page with more used photos than one prune removes still reaches the unused ones; more:true until done',async()=>{
+ const {state,handler}=media();
+ const id=n=>'41000000-0000-4000-8000-'+String(n).padStart(12,'0');
+ const used=[],gone=[];
+ for(let i=1;i<=150;i++){put(state,id(i));used.push(id(i));}   // 150 used photos first (older records)
+ for(let i=151;i<=330;i++){put(state,id(i));gone.push(id(i));} // 180 not used any more
+ state.blocks.set(PAGE,saved(...used));
+ assert.deepEqual(await (await json(handler,{action:'prune',page_id:PAGE})).json(),{ok:true,removed:100,failed:0,more:true});
+ assert.deepEqual(await (await json(handler,{action:'prune',page_id:PAGE})).json(),{ok:true,removed:80,failed:0});
+ assert.ok(used.every(i=>state.rows.has(i)),'used photos stay');
+ assert.ok(gone.every(i=>!state.rows.has(i)&&!state.files.has(`${PAGE}/${i}.jpg`)));
+});

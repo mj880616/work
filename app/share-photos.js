@@ -9,6 +9,7 @@ import {shrinkPhoto} from './diary-data.js';
 export const SHARE_PHOTO_EDGE = 1600;
 export const SHARE_PHOTO_MAX = 40;
 const FRESH_MS = 8 * 60 * 1000;
+export const PRUNE_ROUNDS = 8; // prune calls in a row at most (server removes 100 a call; a published page holds up to 500 photos)
 const PHOTO_ID = /^share:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 export const shareIdOf = src => { const m = PHOTO_ID.exec(String(src || '')); return m ? m[1] : null; };
 
@@ -75,10 +76,17 @@ export function createSharePhotos({rt = window.KPTURuntime, getPageId, fetcher =
     const keep = [...new Set(keepNow())];
     if (!pageId || (swept && ![...seen].some(id => !keep.includes(id)))) return {skipped: true};
     try {
-      const data = await call(JSON.stringify({action: 'prune', page_id: pageId, keep: keep.slice(0, 200)}), {'Content-Type': 'application/json'});
+      // BLP2: the server removes PRUNE_MAX photos a call and says more:true when unused ones are left (a page with many photos):
+      // ask again until none are left (bounded), so taking a page down never leaves files behind.
+      let removed = 0, failed = 0, data = null;
+      for (let round = 0; round < PRUNE_ROUNDS; round++) {
+        data = await call(JSON.stringify({action: 'prune', page_id: pageId, keep: keep.slice(0, 200)}), {'Content-Type': 'application/json'});
+        removed += data.removed || 0; failed += data.failed || 0;
+        if (!data.more || data.failed) break;
+      }
       // Something left (a file the bucket did not remove): keep the ids, so the next save or close asks again.
-      if (!data.failed) { swept = true; for (const id of [...seen]) if (!keep.includes(id)) { seen.delete(id); cache.delete(id); } }
-      return {removed: data.removed || 0, failed: data.failed || 0};
+      if (!failed && !data?.more) { swept = true; for (const id of [...seen]) if (!keep.includes(id)) { seen.delete(id); cache.delete(id); } }
+      return {removed, failed};
     } catch { return {error: true}; }
   }
   // Fresh addresses for the given photo ids (one request for the ones that are missing or old).

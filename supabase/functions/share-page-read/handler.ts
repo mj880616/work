@@ -9,8 +9,8 @@
 // SHARE-미리보기풍부(S86-09): preview:true는 제목·글 첫머리(글자만, 약 120자)·첫 사진이 있는지만, image:true는 그 첫 사진의 줄인 그림 한 장만 돌려준다.
 // 둘 다 링크 값을 아는 요청에만 열리고, 링크가 꺼짐·기한 지남·초안이면 다른 요청과 같은 404다. Drive 번호·원본 사진 주소·작성자 정보는 담지 않는다.
 // BLOG ①(docs/design/blog.md 4절): {blog:…} 모양은 블로그 길(./blog.ts)로 간다. 링크 길 코드는 그대로다.
-import { type BlogReader, type BlogRequest, parseBlogRequest, readBlog } from "./blog.ts";
-import { photoLook } from "../_shared/ed-schema.mjs";
+import { type BlogReader, type BlogRequest, parseBlogRequest, readBlog, signPhotos, SIGN_BATCH } from "./blog.ts";
+import { photoLook, PUBLISH_PHOTO_MAX } from "../_shared/ed-schema.mjs";
 
 export type ShareLinkRow = {
   page_id: string;
@@ -31,6 +31,8 @@ export type ShareReader = {
   // ED-통합편집기 ②: 이 페이지 소속으로 기록된 사진만(page_id로 거른다). 주소는 짧게(SIGN_SECONDS) 발급한다.
   mediaForPage?(pageId: string, ids: string[]): Promise<{ id: string; storage_path: string }[]>;
   signMedia?(path: string, seconds: number): Promise<string | null>;
+  // BLP2: 여러 사진 주소를 한 번에(저장소 createSignedUrls). 반환 = 경로 → 주소. 없으면 signMedia를 동시에 부른다.
+  signMediaMany?(paths: string[], seconds: number): Promise<Map<string, string>>;
   // 링크 미리보기 그림: 이 페이지 사진 한 장(저장 경로)의 줄인 그림. 없거나 못 받으면 null. 주소는 밖으로 나가지 않고 그림 바이트만 나간다.
   imageForPath?(path: string): Promise<{ bytes: Uint8Array; type: string } | null>;
   // SHARE-보관함·HTML공유: 짧은 주소 지문 → 그 짧은 주소가 붙은 링크의 지문. 페이지의 가장 최근 HTML 판(없으면 null).
@@ -131,7 +133,7 @@ export function noteMirror(blocks: unknown): Map<string, string> | null {
 export async function photoKey(pageId: string, src: string): Promise<string> {
   return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${pageId}:${src}`)));
 }
-// 노트 글 안 사진 칸의 drive: src(중복 없이, 60개까지).
+// 노트 글 안 사진 칸의 drive: src(중복 없이, MAX_MEDIA개까지).
 export function noteDriveSrcs(note: NoteRow): string[] {
   const found = new Set<string>();
   const walk = (node: unknown, depth: number) => {
@@ -150,7 +152,9 @@ export function noteDriveSrcs(note: NoteRow): string[] {
 }
 export const SIGN_SECONDS = 300;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const MAX_MEDIA = 60;
+// 한 글에서 서명하는 사진 수의 한도 = 화면이 사본으로 올리는 한도(app/note-publish-model.mjs MIRROR_MAX). 같은 한 값(ed-schema PUBLISH_PHOTO_MAX)을 쓴다.
+// 서명은 SIGN_BATCH장씩 묶어 한 번에(blog.ts signPhotos). 큰 값은 악용(한 요청에 끝없이 서명) 막기용이다.
+export const MAX_MEDIA = PUBLISH_PHOTO_MAX;
 
 // SHARE-미리보기풍부: 링크 미리보기 설명 = 글 첫머리(글자만). 사진·파일 칸은 건너뛰고, 줄바꿈·제어문자는 공백 하나로, 약 120자에서 …로 자른다.
 export const PREVIEW_TEXT_MAX = 120;
@@ -191,7 +195,7 @@ function blocksPreviewText(blocks: unknown[]): string | null {
   return cleanPreviewText(parts.join(" "));
 }
 
-// 글 블록(doc) 안 사진 칸의 src "share:<id>"를 모은다(중복 없이, 60개까지). 모양이 달라도 오류 없이 건너뛴다.
+// 글 블록(doc) 안 사진 칸의 src "share:<id>"를 모은다(중복 없이, MAX_MEDIA개까지). 모양이 달라도 오류 없이 건너뛴다.
 export function sharePhotoIds(blocks: unknown[]): string[] {
   const found = new Set<string>();
   const walk = (node: unknown, depth: number) => {
@@ -383,7 +387,7 @@ export function createShareReadHandler(
         let path: string | null = null;
         try {
           if (orderedIds.length && reader.mediaForPage && reader.imageForPath) {
-            const rows = await reader.mediaForPage(link.page_id, orderedIds.slice(0, MAX_MEDIA));
+            const rows = await reader.mediaForPage(link.page_id, orderedIds.slice(0, SIGN_BATCH));
             for (const id of orderedIds) {
               const row = rows.find((r) => r.id === id && typeof r.storage_path === "string" && r.storage_path.length > 0);
               if (row) { path = row.storage_path; break; }
@@ -429,7 +433,7 @@ export function createShareReadHandler(
           }
           // NOTE-게시 ③: 거울에 있는 사진만 이 페이지 소속 사진 기록으로 짧게 서명한다. 사진 쪽 문제는 글 읽기를 막지 않는다(자리만 남음).
           const photos = new Map<string, string>(), media: Record<string, string> = {};
-          if (mirror && mirror.size && reader.mediaForPage && reader.signMedia) {
+          if (mirror && mirror.size && reader.mediaForPage && (reader.signMediaMany || reader.signMedia)) {
             try {
               const wanted = new Map<string, string>();
               for (const src of noteDriveSrcs(note!)) {
@@ -437,15 +441,8 @@ export function createShareReadHandler(
                 if (id) wanted.set(src, id);
               }
               const ids = [...new Set(wanted.values())];
-              const signed = new Map<string, string>();
-              if (ids.length) {
-                for (const row of await reader.mediaForPage(link.page_id, ids)) {
-                  if (!ids.includes(row.id)) continue;
-                  const url = await reader.signMedia(row.storage_path, SIGN_SECONDS);
-                  if (url) signed.set(row.id, url);
-                }
-              }
-              for (const [src, id] of wanted) if (signed.has(id)) { photos.set(src, id); media[id] = signed.get(id)!; }
+              const signed = await signPhotos(reader, link.page_id, ids, SIGN_SECONDS);
+              for (const [src, id] of wanted) if (Object.hasOwn(signed, id)) { photos.set(src, id); media[id] = signed[id]; }
             } catch { log("share_page_media_unavailable"); photos.clear(); for (const k of Object.keys(media)) delete media[k]; }
           }
           return reply({ ok: true, page: { title, blocks: noteBlocks(note!, photos) }, ...(photos.size ? { media } : {}) }, 200);
@@ -470,15 +467,12 @@ export function createShareReadHandler(
         }
       }
       // 사진 주소: 링크가 살아 있고 게시된 페이지일 때만, 그 페이지 소속으로 기록된 사진에만 만든다. 사진 쪽 문제는 글 읽기를 막지 않는다.
-      const media: Record<string, string> = {};
-      const ids = reader.mediaForPage && reader.signMedia ? sharePhotoIds(page.blocks) : [];
+      // BLP2: 사진이 많아도 묶음 서명 한 번(blog.ts signPhotos). 실패하면 사진만 비운다(글은 그대로).
+      let media: Record<string, string> = {};
+      const ids = reader.mediaForPage && (reader.signMediaMany || reader.signMedia) ? sharePhotoIds(page.blocks) : [];
       if (ids.length) {
-        try {
-          for (const row of await reader.mediaForPage!(link.page_id, ids)) {
-            const url = await reader.signMedia!(row.storage_path, SIGN_SECONDS);
-            if (url) media[row.id] = url;
-          }
-        } catch { log("share_page_media_unavailable"); }
+        try { media = await signPhotos(reader, link.page_id, ids, SIGN_SECONDS); }
+        catch { log("share_page_media_unavailable"); }
       }
       return reply({ ok: true, page: { title: page.title, blocks: page.blocks }, ...(ids.length ? { media } : {}) }, 200);
     } catch {
