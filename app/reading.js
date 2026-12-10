@@ -1164,7 +1164,7 @@ function bind() {
     if ((k === 'fetching' || k === 'fetched') && window.KPTURouter?.current === 'reading') draw();
   });
   // 글 화면 모양(‹ 단추·두 칸·좁은 칸 따라가기)은 폭으로만 정해진다 → 폭이 바뀔 때만 다시 그린다.
-  // READ-메모키보드(#4102): 폰 앱은 자판이 올라오면 창 높이만 줄어든다(resizes-content). 그때 다시 그리면 메모 칸이 문서에서 잠깐 빠져
+  // READ-메모키보드(요청 4102): 폰 앱은 자판이 올라오면 창 높이만 줄어든다(resizes-content). 그때 다시 그리면 메모 칸이 문서에서 잠깐 빠져
   // 초점을 잃고 자판이 바로 내려갔다. 높이만 바뀐 것(자판·주소창)은 그리지 않는다.
   let drawnWidth = window.innerWidth;
   window.addEventListener('resize', () => {
