@@ -74,15 +74,19 @@ function titleRow({value = '', folder = null, target = null, placeholder = '제�
 
 // NOTE-주소로 가져오기 2단계(안 A, 시안 docs/design/mockups/note-import-by-url.html): 새 노트 창 제목 줄 아래 주소 칸 [주소 | 가져오기].
 // 이 줄은 모양만 만든다: 누르면 run(주소 글자)를 부른다. 주소 칸의 Enter도 [가져오기]다(저장이 아님).
-function importRow({run}) {
+// NOTE-파일로노트(사용자 결정 2026-12-10 가 D): 같은 줄 끝 [파일] — PDF·한글(HWP·HWPX)을 골라 원문 그대로 노트 나무로 만든다(doc-note-import.js, 뒤에서).
+function importRow({run, runFile}) {
   const node = document.createElement('div'); node.className = 'edw-import-row'; node.dataset.edwImport = '';
   const label = document.createElement('label'); label.className = 'a11y-only'; label.htmlFor = 'edwNoteUrl'; label.textContent = '가져올 글의 주소';
   const input = document.createElement('input');
   input.id = 'edwNoteUrl'; input.type = 'url'; input.inputMode = 'url'; input.autocomplete = 'off'; input.autocapitalize = 'off'; input.spellcheck = false;
   input.dataset.edwUrl = ''; input.dataset.enterField = 'off'; input.placeholder = '주소를 넣으면 글을 가져와요 (https://…)'; input.setAttribute('enterkeyhint', 'go');
   const button = document.createElement('button'); button.type = 'button'; button.className = 'secondary'; button.dataset.edwImportRun = ''; button.textContent = '가져오기';
-  node.append(iconNode('link', {size: 16}), label, input, button);
+  const file = document.createElement('button'); file.type = 'button'; file.className = 'secondary'; file.dataset.edwImportFile = ''; file.textContent = '파일';
+  file.title = 'PDF·한글(HWP·HWPX) 파일로 노트 만들기'; file.setAttribute('aria-label', 'PDF·한글 파일로 노트 만들기');
+  node.append(iconNode('link', {size: 16}), label, input, button, file);
   button.addEventListener('click', () => run());
+  file.addEventListener('click', () => runFile());
   input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); run(); } });
   return {node, input, button};
 }
@@ -243,7 +247,26 @@ export function openNoteWindow({text = '', title = '새 노트', rt = window.KPT
       say(error?.message && /[가-힣]/.test(error.message) ? error.message : '가져오기를 시작하지 못했어요. 다시 눌러 주세요.');
     }
   }
-  const urlRow = target ? null : importRow({run: () => void runImport()});
+  // NOTE-파일로노트: [파일] = 파일을 고르면 맨 위 노트를 바로 만들고 읽기·나누기·사진 올리기는 뒤에서 한다(창 닫기·쓰던 글 처리는 [가져오기]와 같다).
+  async function runFile() {
+    if (rt.session.read()?.user?.id !== owner) { say('로그인 정보가 바뀌었어요. 다시 열어 주세요.'); return; }
+    const {pickDocFile, startDocNote} = await import('./doc-note-import.js');
+    pickDocFile(async file => {
+      say('');
+      try {
+        const folderId = noteFolder?.get?.() || null;
+        const note = await startDocNote({file, folder: folderId ? {id: folderId, name: noteFolder.label()} : null, rt});
+        if (!handle || handle.closed) return;
+        if (handle.changed) { say('노트로 만드는 중이에요. 끝나면 알려 드릴게요. 쓰던 글은 그대로예요.'); return; }
+        saved = {kind: 'note', id: note.id, imported: true};
+        handle.close();
+      } catch (error) {
+        if (handle?.closed) return;
+        say(error?.message && /[가-힣]/.test(error.message) ? error.message : '파일로 노트를 만들지 못했어요. 다시 해 주세요.');
+      }
+    });
+  }
+  const urlRow = target ? null : importRow({run: () => void runImport(), runFile: () => void runFile()});
   const headNode = urlRow ? document.createElement('div') : head.row;
   if (urlRow) { headNode.className = 'edw-head-wrap'; headNode.append(head.row, urlRow.node); }
   async function addTo({value, typed, heading}) {

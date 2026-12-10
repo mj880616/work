@@ -43,7 +43,7 @@ import { sheetTitle } from './folder-dest-sheet.mjs';
 import { folderPathHtml } from './folder-path.mjs';
 import { createSelectMode } from './select-mode.js';
 import { bindSelectKeys, bindEscClear, renameTarget, confirmDelete, deleteNeedsConfirm } from './select-keys.js'; // UI-목록공용키(S70-18)·K1 지우기 한 규칙(I-6)
-import { notify, askConfirm, askText } from './small-notice.js';
+import { notify, askConfirm, askText, askActions } from './small-notice.js';
 import { quickAct, freshRead } from './quick-act.js'; // UI-바로반영(이슈 3885): 누르면 화면부터, 서버는 뒤에서
 import { requestNewsItem } from './news-request.mjs';
 import { openOnScreen } from './source-open.js';
@@ -134,6 +134,9 @@ import {fitHeight} from './auto-grow.js'; // UI-줄입력늘어나기
 import { SPLIT_QUERY } from './screen-width.mjs'; // FILES-폴드나무목록 ⑦: 노트 폴더 나무 | 목록은 펼친 폴드(600px~)부터 — 공용 판정 한 곳
 // NOTE-주소로 가져오기 2단계: 가져오는 중인 노트 줄('○○에서 가져오는 중…')과 열린 노트 맨 위 원문 칸(그리는 곳은 note-import-view.js 한 곳).
 import { NOTE_IMPORT_EVENT, isImporting, importIntoNote } from './note-import.js';
+// NOTE-파일로노트(요청 4019): PDF·한글 파일 → 노트 나무. 만드는 중인 맨 위 노트 줄의 날짜 자리에 '만드는 중 n/m쪽' 작은 막대(사용자 결정 나 A).
+import { DOC_NOTE_EVENT, isMakingDocNote, docNoteProgress, startDocNote } from './doc-note-import.js';
+import { progressText, progressValue, isDocFile } from './doc-note-import-model.mjs';
 import { noteLinkUrl } from './note-import-model.mjs';
 // NOTE-게시 ②(docs/design/note-publish.md): 노트 ⋯ [공유 링크 만들기]·[링크 복사]·[게시 멈춤], 읽기 머리 한 줄, [목록] '게시 중' 거르기.
 import { createNotePublish } from './note-publish.js';
@@ -292,7 +295,19 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // 노트 줄 위에 놓아도 그 노트에 붙이지 않고 새 노트다. 왼쪽 폴더 나무·보드 목록은 받지 않는다.
   // 끌기는 문서 전체에서 듣는다: 목록이 짧으면 그 아래 빈 자리는 노트 화면 바깥 칸이라, 목록 칸과 같은 열(가로 범위)이고 목록 위끝보다
   // 아래면 받는다. 저장 폴더는 [+ 새 노트]와 같은 addTarget()(지금 보던 폴더).
-  bindNoteFileDrop({zone:document, onFiles:files => void openNew(files), target:e => {
+  // NOTE-파일로노트(사용자 결정 가 C): PDF·한글 파일 하나를 놓으면 [노트로 만들기]·[첨부만]을 묻는다(첨부만 = 전처럼 새 노트 창 + 첨부).
+  async function dropped(files) {
+    if (files.length !== 1 || !isDocFile(files[0])) { void openNew(files); return; }
+    const anchor = host.querySelector('.nx-pane') || list;
+    const pick = await askActions(anchor, {text:'이 파일을 노트로 만들까요?', note:'글·표·그림을 원문 그대로 옮기고, 긴 문서는 장마다 하위 노트로 나눠요.',
+      actions:[{value:'attach', label:'첨부만', kind:'secondary'}, {value:'make', label:'노트로 만들기', kind:'primary'}]});
+    if (pick === 'attach') { void openNew(files); return; }
+    if (pick !== 'make') return;
+    const fid = addTarget();
+    try { await startDocNote({file:files[0], folder:fid ? {id:fid, name:folderName(fid)} : null, rt}); }
+    catch (error) { notify(error?.message && /[가-힣]/.test(error.message) ? error.message : '파일로 노트를 만들지 못했어요. 다시 해 주세요.', {record:false, ms:5000}); }
+  }
+  bindNoteFileDrop({zone:document, onFiles:files => void dropped(files), target:e => {
     if (!host.isConnected || host.hidden || !host.offsetParent || list.hidden || selected || busy || bigWriter || bigWindowOpen()) return null;
     const t = e.target instanceof Element ? e.target : null;
     if (!t || t.closest('[data-nx-tree], [data-nbb-side], [data-nx-select-bar], #noteDocMenu, [data-note-detail], [role="dialog"], nav, header')) return null;
@@ -441,12 +456,14 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const has = !!r.hasSubs && !pinLock.noteHidden(r.note), open = has && !!r.open;
     return ftTogHtml({has, open, className:'nx-sub-tog', attrs:has ? {'data-nx-sub-tog':r.note.id, 'data-nx-sub-in':r.pane ? 'pane' : 'tree'} : {}, label:`${name} 하위 노트 ${r.subCount}개 ${open ? '접기' : '펼치기'}`});
   }
+  // NOTE-파일로노트: 만드는 중 표시(작은 글 + 가는 막대). 값이 오면 그 자리만 고친다(paintDocProg) — 줄을 다시 그리지 않는다.
+  const docProgHtml = id => { const p = docNoteProgress(id), v = progressValue(p); return `<span class="dn-prog" data-dn-prog="${esc(id)}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}" aria-label="노트로 만드는 중"><span class="dn-prog-t">${esc(progressText(p) || '만드는 중')}</span><i><b style="--dn-v:${v}%"></b></i></span>`; };
   function noteRowHtml(r) {
     // NOTE-주소로 가져오기: 가져오는 중인 노트 줄은 제목 자리에 '○○에서 가져오는 중…'(이번 접속에서 읽는 동안만. 저장된 제목은 그대로다).
     const note = r.note, hidden = pinLock.noteHidden(note), importing = !hidden && isImporting(note.id), title = hidden ? LOCKED : importing ? busyTitle(noteSource(note)) : noteLineTitle(note), name = [...title].slice(0, 40).join(''), key = 'n:' + note.id;
     // S69-27 PC·폴드 왼쪽 나무 안 노트 줄(side): 좁은 칸이라 제목(+ 고정·첨부 표시)만, 태그·폴더·날짜는 오른쪽 노트 안에서 본다. 지금 연 노트는 표시.
-    const side = !!r.side, now = side && selected?.id === note.id;
-    return `<div class="basket-row-item note-row-item nx-row nx-note${r.tree ? ' ft-item' : ''}${side ? ' nx-side' : ''}${r.cols ? ' nl-cols' : ''}${now ? ' nx-current' : ''}${isPicked(key) ? ' nx-picked' : ''}"${importing ? ' data-ni-busy' : ''} data-nx-note="${esc(note.id)}"${hidden ? ' data-nx-locked' : ''} data-reorder-id="n:${esc(note.id)}"${r.recent ? ' data-nx-recent-row' : ''}${r.tree && r.parent !== undefined ? ` data-ft-parent="${esc(r.parent ?? '')}"` : ''}${side ? ' role="treeitem"' : ''} style="--nx-indent:${r.indent};--ft-depth:${r.indent}">${r.slot ? subTogHtml(r, name) : ''}<button type="button" class="basket-row-more" data-note-row-more="${esc(note.id)}" aria-label="${esc(name)} 메뉴" aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu">${MORE_ICON}</button><button type="button" class="basket-row note-row" data-note-row="${esc(note.id)}"${now ? ' aria-current="true"' : ''}${side ? ` title="${esc([...title].slice(0, 80).join(''))}"` : ''}${pick.active ? ` aria-pressed="${isPicked(key)}"` : ''}><b class="basket-title">${notePinnedAt(note) && !hidden ? `<span class="note-pin" data-note-pinned>${PIN_ICON}<span class="a11y-only">고정됨: </span></span>` : ''}<span class="basket-title-text">${esc([...title].slice(0, 80).join(''))}</span></b>${r.cols ? listCellsHtml(r, note, hidden, importing, r.cols) : `${hidden || importing || side ? '' : rowTagsHtml(note)}${r.path && !side ? `<span class="row-tail nx-path"${r.fc ? ` data-fc="${r.fc}"` : r.tone ? ` data-tone="${r.tone}"` : ''}${r.recent ? ' data-nx-recent-folder' : ''}>${r.recent ? '<span class="a11y-only">폴더: </span>' : ''}${esc(r.path)}</span>` : ''}${note.attachments?.length && !hidden ? `<span class="nx-clip" aria-label="첨부 ${note.attachments.length}개">${iconSvg('clip', {size: 12})}</span>` : ''}${side ? '' : `<time datetime="${esc(note.updated_at || '')}" title="수정한 날 ${esc(day(note.updated_at))}">${esc(noteLineDate(note.updated_at))}</time>`}`}</button></div>`;
+    const side = !!r.side, now = side && selected?.id === note.id, making = !hidden && isMakingDocNote(note.id);
+    return `<div class="basket-row-item note-row-item nx-row nx-note${r.tree ? ' ft-item' : ''}${side ? ' nx-side' : ''}${r.cols ? ' nl-cols' : ''}${now ? ' nx-current' : ''}${isPicked(key) ? ' nx-picked' : ''}"${importing ? ' data-ni-busy' : ''} data-nx-note="${esc(note.id)}"${hidden ? ' data-nx-locked' : ''} data-reorder-id="n:${esc(note.id)}"${r.recent ? ' data-nx-recent-row' : ''}${r.tree && r.parent !== undefined ? ` data-ft-parent="${esc(r.parent ?? '')}"` : ''}${side ? ' role="treeitem"' : ''} style="--nx-indent:${r.indent};--ft-depth:${r.indent}">${r.slot ? subTogHtml(r, name) : ''}<button type="button" class="basket-row-more" data-note-row-more="${esc(note.id)}" aria-label="${esc(name)} 메뉴" aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu">${MORE_ICON}</button><button type="button" class="basket-row note-row" data-note-row="${esc(note.id)}"${now ? ' aria-current="true"' : ''}${side ? ` title="${esc([...title].slice(0, 80).join(''))}"` : ''}${pick.active ? ` aria-pressed="${isPicked(key)}"` : ''}><b class="basket-title">${notePinnedAt(note) && !hidden ? `<span class="note-pin" data-note-pinned>${PIN_ICON}<span class="a11y-only">고정됨: </span></span>` : ''}<span class="basket-title-text">${esc([...title].slice(0, 80).join(''))}</span></b>${r.cols ? listCellsHtml(r, note, hidden, importing, r.cols) : `${hidden || importing || side ? '' : rowTagsHtml(note)}${r.path && !side ? `<span class="row-tail nx-path"${r.fc ? ` data-fc="${r.fc}"` : r.tone ? ` data-tone="${r.tone}"` : ''}${r.recent ? ' data-nx-recent-folder' : ''}>${r.recent ? '<span class="a11y-only">폴더: </span>' : ''}${esc(r.path)}</span>` : ''}${note.attachments?.length && !hidden ? `<span class="nx-clip" aria-label="첨부 ${note.attachments.length}개">${iconSvg('clip', {size: 12})}</span>` : ''}${side ? '' : making ? docProgHtml(note.id) : `<time datetime="${esc(note.updated_at || '')}" title="수정한 날 ${esc(day(note.updated_at))}">${esc(noteLineDate(note.updated_at))}</time>`}`}</button></div>`;
   }
   // S70-35 NOTE-목록표머리 ①(docs/design/note-list-columns.md): [목록] 보기 줄은 칸마다 자리가 늘 있는 칸(폴더 | 태그 | 수정일 | 첨부) — 빈 값도 빈칸으로 둬서
   // 줄마다 날짜가 세로로 한 줄에 선다. PC·펼친 폴드(600~)는 머리 줄과 같은 그리드, 폰은 제목 한 줄 + 아래 작은 줄(CSS). 폴더 칸은 끝 폴더 이름, 마우스를 올리면 전체 경로.
@@ -478,7 +495,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       if (key === 'pub') return notePub.isOn(note.id) ? '<span class="nl-pub">게시 중</span>' : '';
       return '';
     };
-    return cols.map(key => key === 'day' || key === 'made'
+    return cols.map(key => key === 'day' && !hidden && isMakingDocNote(note.id) ? `<span class="nl-c nl-day" data-nl-cell="day">${docProgHtml(note.id)}</span>` : key === 'day' || key === 'made'
       ? (at => `<time class="nl-c nl-${key}" data-nl-cell="${key}" datetime="${esc(at || '')}" title="${key === 'day' ? '수정한 날' : '만든 날'} ${esc(day(at))}">${esc(noteLineDate(at))}</time>`)(key === 'day' ? note.updated_at : note.created_at)
       : `<span class="nl-c nl-${key}" data-nl-cell="${key}">${cell(key)}</span>`).join('');
   }
@@ -2248,6 +2265,22 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     repaint();
   }
   window.addEventListener(NOTE_IMPORT_EVENT, e => { void syncImported(e.detail?.id, e.detail?.phase); });
+  // NOTE-파일로노트: 진행 값은 그 줄의 막대만 고치고, 만들기·끝·실패 때만 목록을 읽는다(끝나면 하위 노트까지 한 번에 보이게 목록 전체를 다시 읽음).
+  function paintDocProg(id) {
+    const p = docNoteProgress(id), v = progressValue(p);
+    for (const el of host.querySelectorAll(`[data-dn-prog="${CSS.escape(id)}"]`)) {
+      el.setAttribute('aria-valuenow', String(v));
+      const t = el.querySelector('.dn-prog-t'); if (t) t.textContent = progressText(p) || '만드는 중';
+      el.querySelector('b')?.style.setProperty('--dn-v', v + '%');
+    }
+  }
+  window.addEventListener(DOC_NOTE_EVENT, e => {
+    const {id, phase} = e.detail || {};
+    if (!loaded || !id) return;
+    if (phase === 'progress') { paintDocProg(id); return; }
+    if (phase === 'done' || phase === 'failed' || phase === 'gone') { void refresh(); return; }
+    void syncImported(id, phase === 'created' ? 'done' : phase);
+  });
   function folderSay(text) { const p = host.querySelector('[data-note-folder-status]'); p.textContent = text; p.hidden = !text; }
   const notReady = () => { folderSay(foldersMissing ? '폴더 정리는 준비 중이에요. 지금은 폴더를 볼 수만 있어요.' : '폴더 목록을 읽지 못했어요. 다시 불러온 뒤 해 주세요.'); };
   // NOTE-추가폴더표시: the folder a NEW note goes into — the entered folder (at), unless another was picked on the write window's

@@ -41,6 +41,9 @@ const REVIEWED = {
   // 맞추기 실패 기록: 조직의 workspace_id만 읽어 '다시 맞출 일' 표(API 권한 없음)에 적는다.
   'private.app_record_note_sync': /select s\.workspace_id into v_ws from public\.app_suborganizations s where s\.id = p_ref/i,
   // NTR3 기록 노트 저장(20261210110000): 노트 행 주인 확인 뒤, 그 노트의 조직을 노트 행의 작업공간으로만 찾는다(이름은 읽지 않음, 돌려주는 값은 개수뿐).
+  // NTR4 옛 기록 소급(20261210210000): 실행 표 트리거로만 불리고(실행권 없음) 조직 id만 골라 거울 함수에 넘긴다. 모든 작업공간을 돌지만
+  // 조직 이름은 읽지 않고, 노트는 거울 함수가 그 조직 행의 작업공간에만 쓴다. 실행 줄에는 건수만 남는다.
+  'private.app_record_note_backfill': /select o\.id from public\.app_suborganizations o\s+where o\.deleted_at is null and \(new\.workspace_id is null or o\.workspace_id = new\.workspace_id\)[\s\S]*l\.workspace_id = o\.workspace_id[\s\S]*b\.workspace_id = o\.workspace_id/i,
   'public.app_record_note_save': /not private\.app_is_workspace_owner\(n\.workspace_id\)[\s\S]*from public\.app_suborganizations s\s+where s\.id = n\.record_ref and s\.workspace_id = n\.workspace_id/i,
 };
 
