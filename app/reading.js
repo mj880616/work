@@ -1163,7 +1163,16 @@ function bind() {
     const k = e.detail?.kind;
     if ((k === 'fetching' || k === 'fetched') && window.KPTURouter?.current === 'reading') draw();
   });
-  window.addEventListener('resize', () => { if (window.KPTURouter?.current === 'reading') drawDetail(); });
+  // 글 화면 모양(‹ 단추·두 칸·좁은 칸 따라가기)은 폭으로만 정해진다 → 폭이 바뀔 때만 다시 그린다.
+  // READ-메모키보드(#4102): 폰 앱은 자판이 올라오면 창 높이만 줄어든다(resizes-content). 그때 다시 그리면 메모 칸이 문서에서 잠깐 빠져
+  // 초점을 잃고 자판이 바로 내려갔다. 높이만 바뀐 것(자판·주소창)은 그리지 않는다.
+  let drawnWidth = window.innerWidth;
+  window.addEventListener('resize', () => {
+    const w = window.innerWidth;
+    if (w === drawnWidth) return;
+    drawnWidth = w;
+    if (window.KPTURouter?.current === 'reading') drawDetail();
+  });
   // 폴드를 펼치거나 접으면(칸 나누기 폭을 넘나들면): 펼침 = 두 칸(열린 글이 없으면 맨 위 글), 접힘 = 한 칸(열린 글이 있으면 글 화면, 뒤로 = 목록).
   PHONE?.addEventListener?.('change', () => { if (window.KPTURouter?.current === 'reading' && state.loaded) drawList(); });
   SPLIT?.addEventListener?.('change', () => {
