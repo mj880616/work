@@ -655,7 +655,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     flushNudge();
     const first = key !== boardKey;
     if (editing && (first || (!editing.isNew && !textList.some(t => t.id === editing.id)))) endEdit(false);
-    if (first) { closeBar(); textSel = null; }
+    if (first) { closeBar(); textSel = null; noteDraft?.cancel(); } // 다른 보드로 가면 쓰던 새 노트 제목은 만들지 않는다
     const focused = document.activeElement?.closest?.('[data-nb-card]')?.dataset.nbCard, focusLine = document.activeElement?.closest?.('[data-nb-hit]')?.dataset.nbHit;
     const focusText = document.activeElement?.closest?.('.nb-tx') ? liveText(document.activeElement.closest('[data-nb-text]')?.dataset.nbText) : null;
     opts = {visible, pickActive, removable};
@@ -2452,6 +2452,42 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     };
   }
 
+  // ---- BOARD-그자리새노트(#3642 결정 D, 2026-12-01 사용자 승인 시안): 빈 곳 우클릭 [새 노트 쓰기] → 큰 쓰기 창이 아니라 그 자리에 노트 아이콘 + 제목 입력칸.
+  // Enter(한글 조합 중 Enter는 글자 확정만) = 그 제목으로 새 노트를 그 보드 그 자리에(저장은 부르는 쪽 onNoteTitle — 노트 만들기·보드 자리 저장, owner 길 그대로).
+  // Esc·빈 채로 벗어나기 = 만들지 않음. 글이 있는 채 벗어나기(바깥 누름) = 저장(상자 쓰기와 같은 규칙). 서버에 쓰기 전까지 화면 표시일 뿐이다.
+  let noteDraft = null;
+  function newNoteAt(clientX, clientY, onNoteTitle) {
+    if (typeof onNoteTitle !== 'function') return false;
+    noteDraft?.cancel();
+    if (editing) void endEdit(true);
+    select(null); clearMulti(); closeLineMenu();
+    const at = pointOf({clientX, clientY}), el = document.createElement('div');
+    el.className = 'nb-card nb-card-plain nb-newnote'; el.dataset.nbNewnote = '';
+    el.style.cssText = `left:${Math.round(at.x)}px;top:${Math.round(at.y)}px;z-index:${topZ(places) + 2}`;
+    el.innerHTML = `<span class="nb-open">${NOTE_CARD_ICON}<input type="text" class="nb-newnote-input" data-nb-newnote-input maxlength="200" aria-label="새 노트 제목" placeholder="노트 제목" enterkeyhint="done"></span>`;
+    el.addEventListener('pointerdown', e => e.stopPropagation());
+    el.addEventListener('click', e => e.stopPropagation());
+    pendingBox.append(el);
+    const input = el.querySelector('input');
+    let done = false;
+    const end = save => {
+      if (done) return; done = true; noteDraft = null;
+      const title = [...input.value.trim()].slice(0, 200).join('');
+      el.remove();
+      if (save && title) onNoteTitle(title, {x:clampCoord(at.x + CARD_W / 2), y:clampCoord(at.y + CARD_H / 2)}); // 붙이는 자리는 카드 가운데(dropPlace) — 카드 왼쪽 위가 입력칸 자리
+    };
+    input.addEventListener('keydown', e => {
+      if (e.isComposing || e.keyCode === 229) return; // 한글 조합 중 Enter·Esc는 글자 확정
+      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); end(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); }
+      else e.stopPropagation(); // 판 키(Delete·Ctrl+C 등)로 가지 않게
+    });
+    input.addEventListener('blur', () => setTimeout(() => end(true), 0));
+    noteDraft = {cancel:() => end(false)};
+    input.focus({preventScroll:true});
+    return true;
+  }
+
   // ---- S71-52 ② 이 가지만 보기: 그 주제와 그 아래만 또렷하게, 나머지(다른 주제·카드·선)는 흐리게. 위 줄 [전체 보기]로 돌아온다. ----
   function paintFocusBar() { box.toggleAttribute('data-nb-focus', !!focusSet); focusBar.hidden = !focusSet; }
   function paintFocusAll() {
@@ -2565,7 +2601,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   for (const t of ['click', 'dblclick', 'contextmenu', 'wheel']) mini.addEventListener(t, e => e.stopPropagation());
   paintMiniOpen();
   return {
-    pendingFile, pickDeviceFiles,
+    pendingFile, pickDeviceFiles, newNoteAt,
     paint(args) { const id = menu?.id; paint(args); keepMenu(id); },
     setBg: bg => applyBg(bg),
     relink(args) { const id = menu?.id; relink(args); keepMenu(id); },
