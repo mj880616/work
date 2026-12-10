@@ -8,7 +8,7 @@
 // under its line (video-embed.mjs: a thumbnail, and the youtube-nocookie player only after ▶ is pressed).
 // The Web1 reader imports this file, so it keeps to syntax older Samsung Internet parses: no ?. ?? replaceChildren
 // structuredClone .at( (BUG-공유페이지삼성). Class and id names never contain "share".
-import {cleanDoc, safeHref, widthsOfRow, tableLayout, pagePhotoId, fileHref, fileSizeText, PHOTO_STACK_LINES} from './ed-schema.mjs';
+import {cleanDoc, safeHref, widthsOfRow, tableLayout, pagePhotoId, fileHref, fileSizeText, PHOTO_STACK_LINES, leadShape} from './ed-schema.mjs';
 import {addVideoBoxes} from './video-embed.mjs';
 
 function make(tag, className, text) {
@@ -186,6 +186,7 @@ function block(n) {
       var line = make('div', 'ed-photo-row');
       line.setAttribute('data-count', String((n.content || []).length));
       blocks(line, n.content);
+      if (a.look === 'lead') return leadPhotos(line);
       return stackPhotos(line, n);
     }
     // S48-21 [파일]: a small card (name · size). A note's own file opens its Drive page (the owner's Drive login decides who sees it);
@@ -278,6 +279,19 @@ function stackPhotos(line, n) {
   var solo = make('div', 'ed-stack-wrap'), box = make('div', 'ed-stack-frame');
   box.appendChild(line); solo.appendChild(box);
   return solo;
+}
+// 대표 1장 + 작은 사진 격자(요청 3713): 첫 사진이 큰 칸, 나머지는 작은 칸 PHOTO_LEAD_SMALL장까지. 더 있으면 마지막 작은 칸에 '+N'을 겹친다
+// (안 보이는 사진도 문서에 남아 크게 보기에서 넘겨 본다 — '+N' 칸을 누르면 그 사진부터 크게 보기). 칸 배치·'+N'은 ed-doc.css .ed-lead 한 곳
+// (편집기와 같은 규칙: data-lead-k = 보이는 작은 칸 수, --ed-more = '+N' 글자, is-folded = 접힘).
+function leadPhotos(line) {
+  var shape = leadShape(line.children.length);
+  line.classList.add('ed-lead');
+  line.setAttribute('data-lead-k', String(shape.k));
+  if (shape.more > 0) {
+    line.classList.add('is-folded');
+    line.style.setProperty('--ed-more', '"+' + shape.more + '"');
+  }
+  return line;
 }
 function blocks(parent, list) {
   for (var i = 0; i < (list || []).length; i++) {

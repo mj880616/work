@@ -372,6 +372,22 @@
 .ed-doc .ed-photo-row.ed-stack.is-folded>.ed-over{display:none}
 .ed-input .ed-photo-row.ed-stack.is-folded>.ed-over.ProseMirror-selectednode{display:flex}
 .ed-input .ed-photo-row.ed-stack .ed-photo-handle{display:none}
+/* 대표 1장 + 작은 사진 격자(요청 3713, photo_row.look='lead'): 첫 사진 = 왼쪽 큰 칸(작은 칸 두 줄 높이), 나머지 = 오른쪽 작은 칸(2×2). 칸은 모두 4:3이라
+   큰 칸 폭(2fr) = 작은 칸 둘 폭이면 높이도 작은 칸 두 줄과 같다. data-lead-k = 보이는 작은 칸 수(1~4, 편집기·읽기가 같은 값 — ed-schema leadShape),
+   작은 칸이 4장보다 많으면 is-folded로 5째부터 접고 마지막 작은 칸에 '+N'(--ed-more)을 겹친다(누르면 읽기 화면은 그 사진부터 크게 보기, 편집기는 아래 [+N장 펼치기]). */
+.ed-doc .ed-photo-row.ed-lead{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);grid-auto-rows:auto;align-items:start;gap:4px;width:100%;max-width:100%;margin:.6em 0 .9em;overflow:visible;scroll-snap-type:none}
+.ed-doc .ed-photo-row.ed-lead[data-lead-k="2"]{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.ed-doc .ed-photo-row.ed-lead[data-lead-k="1"]{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.ed-doc .ed-lead-wrap>.ed-photo-row.ed-lead{margin:0}
+.ed-doc .ed-photo-row.ed-lead>.ed-photo{width:auto!important;min-width:0;max-width:none;margin:0;flex:none;grid-row:auto;grid-column:auto}
+.ed-doc .ed-photo-row.ed-lead>.ed-photo:first-child{grid-column:1;grid-row:1 / span 2}
+.ed-doc .ed-photo-row.ed-lead[data-lead-k="1"]>.ed-photo:first-child{grid-row:1}
+.ed-doc .ed-photo-row.ed-lead>.ed-photo:not(.is-place) .ed-photo-img,.ed-doc .ed-photo-row.ed-lead>.ed-photo.ed-whole:not(.is-place) .ed-photo-img{width:100%;height:auto;max-width:100%;aspect-ratio:4/3;object-fit:cover;object-position:var(--ed-pos-x,50%) var(--ed-pos-y,50%)}
+.ed-doc .ed-photo-row.ed-lead>.ed-photo.ed-whole:not(.is-place) .ed-photo-img{object-fit:contain}
+.ed-doc .ed-photo-row.ed-lead>.ed-photo.ed-whole:not(.is-place){width:auto!important}
+.ed-doc .ed-photo-row.ed-lead>.ed-photo.is-place{aspect-ratio:4/3;padding:0;justify-content:center;align-self:stretch}
+.ed-doc .ed-photo-row.ed-lead.is-folded>.ed-photo:nth-child(n+6){display:none}
+.ed-doc .ed-photo-row.ed-lead.is-folded>.ed-photo:nth-child(5)::after{content:var(--ed-more,"");position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--ds-photo-scrim);color:var(--ds-photo-ink);font-size:var(--ds-text-section);font-weight:600;border-radius:inherit;pointer-events:none}
 .ed-doc .ed-stack-more{display:block;margin:4px 0 0;min-height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:var(--ds-line-width,1px) solid var(--kptu-border);border-radius:var(--ds-chip-radius);background:var(--kptu-surface-subtle);color:var(--kptu-muted);font-size:var(--ds-text-meta,12px);cursor:pointer}
 .ed-doc .ed-stack-more[hidden]{display:none}
 .ed-doc .ed-stack-more:hover{border-color:var(--kptu-border-strong)}
