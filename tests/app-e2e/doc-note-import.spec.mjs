@@ -279,6 +279,10 @@ for (const width of [412, 1280]) {
     const f = await fixture(page, width, {delay:150, lostReply:(n, name) => { if (lostOnce || !ch2Pic(name)) return false; lostOnce = true; return true; }});
     await page.evaluate(() => { window.__dn = []; addEventListener('kptu:doc-note', e => { if (e.detail?.phase === 'progress') window.__dn.push(e.detail.progress); }); });
     await chooseFile(page, '가상 그림 많은 보고서.hwpx', MANY.bytes, 'application/hwp+zip');
+    // 그 노트 그림을 올리는 동안 목록 줄에 그림 차례가 보이고, 줄이 화면 밖으로 넘치지 않는다.
+    await expect(page.locator(`[data-dn-prog="${uuid(1)}"]`)).toContainText(/저장하는 중 \d+\/\d+ · 사진 \d\/5/, {timeout:20000});
+    await shot(page, `doc-note-photos-${width}`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await noticeIs(page, '노트 5개를 만들었어요.');
     const top = uuid(1), kids = childrenOf(f, top), ch2 = kids.find(k => k.title === '제2장 현황 분석');
     // 제2장: 그림 자리 10곳, 서로 다른 그림 5장 → 올리기 요청 5번(같은 그림·답이 끊긴 그림을 다시 보내지 않음).
