@@ -183,7 +183,7 @@ const HOLDS = {
   subnote:'none',
 };
 // NTB2 하위 노트 블록(docs/design/note-child-blocks.md 3절): 본문 속 한 줄 = 하위 노트 하나. id(소문자 uuid)만 든다 — 제목은 그릴 때마다
-// 노트 목록에서 읽는다. 관계의 진실은 app_notes.parent_note_id이고 이 블록은 '어디에 보일지' 자리뿐이다. 맨 위 단과 접기 안에만 놓인다
+// 노트 목록에서 읽는다. 관계의 진실은 노트의 상위 노트 칸(parent_note_id)이고 이 블록은 '어디에 보일지' 자리뿐이다. 맨 위 단과 접기 안에만 놓인다
 // (다른 칸·목록·인용 안에 온 것은 빠지고, 그 하위 노트는 본문 끝에 다시 보인다 — note-subnote-model.mjs placeSubnotes).
 export const SUBNOTE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 function subnoteOf(n) {

@@ -189,10 +189,10 @@ for (const [name, size] of [['폰 412', {width: 412, height: 860}], ['폴드 884
     for (let i = 0; i < 2; i++) { await press(editBlocks(page).first()); await page.keyboard.press('Delete'); }
     await expect(editBlocks(page)).toHaveCount(0);
     await save(page);
-    expect(await answerAsk(page, false)).toContain('지운 하위 노트 2개도 휴지통으로 옮길까요?');
+    expect(await answerAsk(page, false)).toContain('삭제한 하위 노트 2개도 휴지통으로 옮길까요?');
     expect(f.deletes).toEqual([A]);
     await save(page);
-    expect(await answerAsk(page, true)).toContain('지운 하위 노트 2개도');
+    expect(await answerAsk(page, true)).toContain('삭제한 하위 노트 2개도');
     await expect(notice).toContainText('하위 노트 2개를 휴지통으로 옮겼어요.');
     expect(f.deletes.slice(1).sort()).toEqual([A, B].sort());
     // 회차 노트 블록(서버가 만든 기록)은 지우기를 막는다.
@@ -202,7 +202,7 @@ for (const [name, size] of [['폰 412', {width: 412, height: 860}], ['폴드 884
     await press(editBlocks(page).first());
     await page.keyboard.press('Delete');
     await expect(editBlocks(page)).toHaveCount(3);
-    await expect(page.locator('[data-note-detail]')).toContainText('회차 기록은 사업 보고에서 지워요.');
+    await expect(page.locator('[data-note-detail]')).toContainText('서버가 만든 기록 블록은 삭제할 수 없어요.');
     expect(f.errors).toEqual([]);
   });
 });

@@ -1084,7 +1084,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (!tr.docChanged || !noteLinks?.locked) return true;
     const after = new Set(lockedSubs(tr.doc));
     if (lockedSubs(st.doc).every(id => after.has(id))) return true;
-    if (Date.now() - lockedSaid > 1500) { lockedSaid = Date.now(); showNote('회차 기록은 사업 보고에서 지워요.'); }
+    if (Date.now() - lockedSaid > 1500) { lockedSaid = Date.now(); showNote('서버가 만든 기록 블록은 삭제할 수 없어요.'); }
     return false;
   }});
   const recordGuard = new pm.Plugin({filterTransaction: (tr, st) => {

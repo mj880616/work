@@ -1837,7 +1837,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (owner !== scope()) return;
     for (const sid of result.ids || []) dropTrashed(sid);
     if (result.ids?.length) { renderList(); if (selected?.id === parentId && !editing) paintRead(); }
-    if (result.status !== 'deleted' && result.status !== 'stale') showToast(result.message || '지운 하위 노트를 휴지통으로 옮기지 못했어요. 목록에서 직접 지워 주세요.');
+    if (result.status !== 'deleted' && result.status !== 'stale') showToast(result.message || '삭제한 하위 노트를 휴지통으로 옮기지 못했어요. 목록에서 직접 삭제해 주세요.');
   }
   // 읽기 화면 위 '상위 노트 › 이 노트' 줄(위로 돌아가기). 칸이 서버에 없으면 없다.
   // NTB2(docs/design/note-child-blocks.md): 글 아래 '하위 노트 n' 칸은 없어졌다 — 하위 노트는 본문 속 블록으로 보인다(아래 withBlocks·paintSubBlocks).
@@ -2061,7 +2061,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     // NTB2: 연 때 본 하위 노트 블록 중 저장할 본문에서 사라진 것 = 그 하위 노트 휴지통(자리만 바뀐 것·회차 노트·다른 곳으로 옮겨진 노트는 아님). 2개 이상이면 한 번 묻는다.
     const parentKey = String(selected.id).toLowerCase();
     const goneSubs = subsBase ? removedSubnotes(subsBase, prep.value, sid => { const row = findNote(sid); return !!row && parentIdOf(row) === parentKey && !isReportNote(row); }) : [];
-    if (goneSubs.length > 1 && !(await askConfirm(detail.querySelector('[data-note-save]'), {text:`지운 하위 노트 ${goneSubs.length}개도 휴지통으로 옮길까요?`, ok:'저장', danger:true}))) return {ok:false, message:''};
+    if (goneSubs.length > 1 && !(await askConfirm(detail.querySelector('[data-note-save]'), {text:`삭제한 하위 노트 ${goneSubs.length}개도 휴지통으로 옮길까요?`, ok:'저장', danger:true}))) return {ok:false, message:''};
     const changes = {title:f.title.value, raw_text:prep.text, doc:prep.value, version:fieldBase, tags:editTags(), record};
     try { validateNoteTitle(changes.title); validateNoteBody(changes.raw_text); } catch (error) { say(error.message); return {ok:false, message:error.message}; }
     const id = selected.id, run = ++epoch, owner = scope(); lock(true); say('저장 중…');
