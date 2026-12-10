@@ -57,6 +57,15 @@ export const PUBLISH_PHOTO_MAX = 500;
 // 줄 번호가 하나도 없는 묶음은 옛 '한 줄 묶음' 그대로. 줄은 '이어진 같은 번호'로 읽어 0부터 빈틈없이 다시 매긴다(stackLines).
 // 세로로 PHOTO_STACK_LINES줄 넘게 쌓이면 처음 그 줄까지만 보이고 나머지는 '+N장 더보기'로 접는다(편집기·읽기·공유 페이지 같음).
 export const PHOTO_TILE_MIN = 72, PHOTO_TILE_MAX = 480, PHOTO_STACK_LINES = 4;
+// 대표 1장 + 작은 사진 격자(요청 3713): 묶음(photo_row.look = 'lead')의 첫 사진이 왼쪽 큰 칸, 나머지는 오른쪽 작은 칸 격자(2×2).
+// 작은 칸은 PHOTO_LEAD_SMALL장까지 보이고, 더 있으면 마지막 칸에 '+N'(N = 안 보이는 장수)을 겹쳐 보인다(편집기·읽기·공유 페이지 같음).
+// 대표 묶음은 줄 번호(위아래 붙임)·칸 크기(tile)를 갖지 않는다 — 두 모양은 함께 쓰지 않는다.
+export const PHOTO_LEAD_SMALL = 4;
+// count = 묶음 사진 수. k = 보이는 작은 칸 수, more = 접혀 안 보이는 장수('+N').
+export function leadShape(count) {
+  var small = Math.max(0, count - 1), shown = Math.min(small, PHOTO_LEAD_SMALL);
+  return {k:shown, more:small - shown};
+}
 // rows = 사진 차례대로의 줄 값(정수, 없으면 null). 반환 = 같은 길이의 0부터 이어진 줄 번호. 값이 바뀌는 곳마다 새 줄이다.
 export function stackLines(rows) {
   var out = [], line = -1, prev;
@@ -178,7 +187,16 @@ const HOLDS = {
   horizontal_rule:'none', vertical_rule:'none', image:'none', file:'none', photo_row:'image',
   columns:'column', column:'block',
   record_line:'inline', record_detail:'block', record_body:'block',
+  subnote:'none',
 };
+// NTB2 하위 노트 블록(docs/design/note-child-blocks.md 3절): 본문 속 한 줄 = 하위 노트 하나. id(소문자 uuid)만 든다 — 제목은 그릴 때마다
+// 노트 목록에서 읽는다. 관계의 진실은 노트의 상위 노트 칸(parent_note_id)이고 이 블록은 '어디에 보일지' 자리뿐이다. 맨 위 단과 접기 안에만 놓인다
+// (다른 칸·목록·인용 안에 온 것은 빠지고, 그 하위 노트는 본문 끝에 다시 보인다 — note-subnote-model.mjs placeSubnotes).
+export const SUBNOTE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+function subnoteOf(n) {
+  var id = isObject(n.attrs) && typeof n.attrs.id === 'string' ? n.attrs.id.toLowerCase() : '';
+  return SUBNOTE_ID.test(id) ? {type:'subnote', attrs:{id:id}} : null;
+}
 // NTR2 기록 노트(docs/design/note-records-stage2.md): 조직 노트의 날짜 줄(record_line: 날짜 칩 + 한 줄), 그 기록의 상세(record_detail),
 // 사업 보고 노트의 결과(record_body). 서버가 조직 기록·사업 보고와 같은 거래에서 만들고 맞추는 블록이라 문서 맨 위 단에만 있고,
 // 편집기는 읽기 전용으로 보이며(지우기·고치기 거절), 저장할 때는 읽은 그대로 돌려준다(keepRecordNodes — 서버 지킴이가 글자 그대로 비교).
@@ -251,7 +269,8 @@ function attrsOf(type, a) {
   if (type === 'photo_row') {
     var pr = intIn(a.tile, PHOTO_TILE_MIN, PHOTO_TILE_MAX, 0) ? {tile:a.tile} : {};
     if (a.wide === true) pr.wide = true;
-    return pr.tile || pr.wide ? pr : null;
+    if (a.look === 'lead') { pr.look = 'lead'; delete pr.tile; }
+    return pr.tile || pr.wide || pr.look ? pr : null;
   }
   // 표: 글 폭 넘게 보기(켜면 본문 칸 폭에 맞춤).
   if (type === 'table') {
@@ -334,8 +353,9 @@ function soloPhoto(im) {
 }
 // 묶음 정리: 줄 번호가 하나라도 있으면 위아래 묶음이다 — 줄 번호를 이어서 빈틈없이 다시 매기고, 없으면 칸 크기도 버린다(옛 한 줄 묶음).
 function tidyPhotoRow(content, attrs) {
-  var any = false, i;
-  for (i = 0; i < content.length; i++) if (content[i].attrs && content[i].attrs.row != null) any = true;
+  var any = false, i, lead = !!(attrs && attrs.look === 'lead');
+  // 대표 묶음(요청 3713)은 줄 번호를 갖지 않는다.
+  if (!lead) for (i = 0; i < content.length; i++) if (content[i].attrs && content[i].attrs.row != null) any = true;
   var out = [];
   var lines = stackLines(content.map(function (c) { return c.attrs && typeof c.attrs.row === 'number' ? c.attrs.row : null; }));
   for (i = 0; i < content.length; i++) {
@@ -348,6 +368,7 @@ function tidyPhotoRow(content, attrs) {
   var keep = {}, has = false;
   if (any && attrs && attrs.tile) { keep.tile = attrs.tile; has = true; }
   if (attrs && attrs.wide) { keep.wide = true; has = true; }
+  if (lead) { keep.look = 'lead'; has = true; }
   return {content:out, attrs:has ? keep : null};
 }
 
@@ -361,6 +382,11 @@ function cleanChildren(parentType, list, depth, budget, folds) {
     var n = list[i];
     if (!isObject(n)) continue;
     if (holds === 'block') {
+      if (n.type === 'subnote') {
+        var sn = (parentType === 'doc' || parentType === 'toggle') ? subnoteOf(n) : null;
+        if (sn) { budget.nodes++; out.push(sn); }
+        continue;
+      }
       // TGN1: 상한보다 깊은 접기는 펼쳐 그 자리에(머리 줄 + 안쪽 블록).
       if (n.type === 'toggle' && folds >= TOGGLE_DEPTH_MAX) {
         out.push.apply(out, cleanChildren(parentType, n.content, depth + 1, budget, folds));

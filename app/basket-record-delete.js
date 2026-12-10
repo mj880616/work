@@ -289,6 +289,34 @@ async function deleteNoteToTrash(noteId,{rt,isCurrent,confirmed=false,ask,movedT
   }});
 }
 
+// NTB2 하위 노트 블록(docs/design/note-child-blocks.md 3-3): 노트 본문에서 하위 노트 블록을 지우고 저장하면 그 하위 노트들을 휴지통으로 —
+// 노트 [삭제]와 같은 휴지통 길(owner-RLS DELETE → 서버가 휴지통 표시, 하위의 하위도 함께)이고 묻기는 부른 쪽이 먼저 한다(2개 이상일 때).
+// 알림은 '하위 노트 n개를 휴지통으로 옮겼어요 · 되돌리기' 한 줄, [되돌리기]는 옮긴 노트를 모두 되살린 뒤 onRestored(열린 노트 화면 다시 읽기)를 부른다. 반환 {status, ids(실제로 간 것)}.
+export async function trashSubnotes(ids,{rt=window.KPTURuntime,onRestored=()=>{}}={}){
+  const list=[...new Set((Array.isArray(ids)?ids:[]).map(String))];
+  if(!list.length)return {status:'none',ids:[]};
+  const owner=scope(rt);
+  const first=await readTrashKind('note',rt);
+  if(first.state!==TRASH_STATE.READY)return {status:'failed',ids:[],message:otherDeleteBlockedText('note',first.state)};
+  let workspaceId;try{workspaceId=workspaceOf(rt);}catch{return {status:'stale',ids:[]};}
+  const expectedSessionEpoch=sessionEpoch(rt);
+  for(const id of list){try{await rt.api(noteDeletePath(id,workspaceId),{method:'DELETE',prefer:'return=representation',expectedSessionEpoch});}catch{/* 도착은 아래 목록으로 확인 */}}
+  if(owner!==scope(rt))return {status:'stale',ids:[]};
+  const after=await readTrashKind('note',rt),inTrash=new Set(after.state===TRASH_STATE.READY?after.rows.map(row=>String(row.id).toLowerCase()):[]);
+  const gone=list.filter(id=>inTrash.has(id.toLowerCase()));
+  window.dispatchEvent(new Event('kptu:basket-links-changed'));
+  if(!gone.length)return {status:'failed',ids:[],message:RECORD_DELETE_TEXT.NOTE_FAILED};
+  offerUndoNotice({text:`하위 노트 ${gone.length}개를 휴지통으로 옮겼어요.`,onUndo:async()=>{
+    if(owner!==scope(rt))return {status:'stale'};
+    let failed=null;
+    for(const id of gone){const result=await restoreFromTrashKind('note',id,rt);if(!result.ok&&!failed)failed=result.message;}
+    window.dispatchEvent(new Event('kptu:basket-notes-restored'));window.dispatchEvent(new Event('kptu:basket-links-changed'));
+    try{await onRestored();}catch{/* 화면 다시 읽기 실패는 되살리기 결과와 무관 */}
+    return failed?{status:'failed',message:failed}:{status:'restored',message:TRASH_TEXT.UNDO_DONE};
+  }});
+  return {status:gone.length===list.length?'deleted':'partial',ids:gone};
+}
+
 // RECORD-기록하나로(S71-71): 조직·사업 기록 줄의 [삭제]는 그 연결 줄만 지운다(disconnectWithUndo). 기록 줄에서 원문 노트를 휴지통에 보내는 길은 없다.
 
 // describe: the confirmation text for a row that is not a basket memo (JOURNAL-일기: "…일기를 지웁니다").

@@ -188,6 +188,25 @@ for (const width of [412, 884, 1280]) test(`동의 화면: 읽기만·볼 수 �
   expect(state.errors).toEqual([]);
 });
 
+// TG-수집함찾기 ⑥(docs/design/telegram-archive-search.md 6절, 요청 #3657): 운영자 기능 telegram이 있는 계정만 '텔레그램 수집함' 줄(기본 켬).
+test('칸: 기능 telegram이 있으면 처음 보일 때부터 여섯째 줄 텔레그램 수집함(기본 켬), 끄면 area_telegram만 저장', async ({page}) => {
+  const state = await boot(page, {features: ['telegram']});
+  await openProfile(page);
+  const p = panel(page);
+  const areas = p.locator('[data-mr-area]');
+  await expect(p.locator('[data-mr-enabled]')).toBeVisible({timeout: 15000});
+  expect(await areas.evaluateAll(list => list.map(i => i.getAttribute('data-mr-area')))).toEqual(['diary', 'calls', 'recordings', 'basket', 'family', 'telegram']);
+  const tg = p.locator('[data-mr-area="telegram"]');
+  await expect(tg).toBeChecked();
+  await expect(p.locator('.sl-row:has([data-mr-area="telegram"])')).toContainText('텔레그램 수집함');
+  await tg.uncheck();
+  await expect.poll(() => state.patches.length).toBe(1);
+  expect(state.patches).toEqual([{area_telegram: false}]);
+  await expect(tg).not.toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+  expect(state.errors).toEqual([]);
+});
+
 test('동의 화면: [허락]은 approve 하나 보내고 claude.ai 되돌아올 주소로 간다', async ({page}) => {
   const state = await boot(page, {details: DETAILS});
   await openConsent(page);

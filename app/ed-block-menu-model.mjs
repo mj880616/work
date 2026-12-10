@@ -17,6 +17,7 @@ export function menuKindOf(typeName, {photoChosen = false} = {}) {
     case 'table': return 'table';
     case 'horizontal_rule': case 'vertical_rule': return 'rule';
     case 'file': return 'file';
+    case 'subnote': return 'subnote';
     default: return 'other';
   }
 }
@@ -27,11 +28,14 @@ export const MENU_BY_KIND = {
   text: ['copy', 'del', ...TEXT_TURNS],
   toggle: ['copy', 'del', ...HEAD_TURNS.map(([k]) => 'head:' + k), 'turn:p'],
   code: ['copy', 'del', 'turn:p'],
-  photo: ['x:crop', 'x:pos', 'x:whole', 'x:align-left', 'x:align-center', 'x:align-right', 'x:size-reset', 'x:apart', 'x:join', 'x:wide', 'copy', 'del'],
-  photoRow: ['x:wide', 'copy', 'del'],
+  // 대표 1장 + 작은 사진(요청 3713): x:lead = 묶음 모양 켜고 끄기, x:lead-pick = 이 사진을 대표(큰 칸)로.
+  photo: ['x:crop', 'x:pos', 'x:whole', 'x:align-left', 'x:align-center', 'x:align-right', 'x:size-reset', 'x:apart', 'x:join', 'x:lead-pick', 'x:lead', 'x:wide', 'copy', 'del'],
+  photoRow: ['x:lead', 'x:wide', 'copy', 'del'],
   table: ['x:rowBefore', 'x:rowAfter', 'x:colBefore', 'x:colAfter', 'x:rowDel', 'x:colDel', 'x:head', 'x:indent', 'x:outdent', 'x:wide', 'copy', 'del'],
   rule: ['copy', 'del'],
   file: ['copy', 'del'],
+  // NTB2 하위 노트 블록: 복제는 없다(같은 노트 블록 둘은 첫 것만 보인다). 삭제 = 저장할 때 그 하위 노트 휴지통.
+  subnote: ['del'],
   other: ['copy', 'del'],
 };
 export const menuKeysFor = kind => (MENU_BY_KIND[kind] || MENU_BY_KIND.other).slice();

@@ -58,7 +58,7 @@ import {mountGtasks, gtaskDedupe} from './ed-gtasks.js';
 import {mountNoteLink} from './ed-note-link.js';
 import {visibleRoom} from './anchored-popup.js';
 import {noteLinkHref} from './note-link-model.mjs';
-import {TEXT_STYLES, DEFAULT_BODY, BODY_STYLES, TEXT_COLORS, HIGHLIGHTS, LIMITS, PHOTO_ROW_MAX, PHOTO_TILE_MIN, PHOTO_TILE_MAX, PHOTO_STACK_LINES, stackLines, fitRowWidths, fileSizeText, cleanDoc, emptyDoc, safeHref, nextCircled, CHECK_MARKER,
+import {TEXT_STYLES, DEFAULT_BODY, BODY_STYLES, TEXT_COLORS, HIGHLIGHTS, LIMITS, PHOTO_ROW_MAX, PHOTO_TILE_MIN, PHOTO_TILE_MAX, PHOTO_STACK_LINES, leadShape, stackLines, fitRowWidths, fileSizeText, cleanDoc, emptyDoc, safeHref, nextCircled, CHECK_MARKER,
   circled, PHOTO_W_MIN, PHOTO_W_MAX, PHOTO_WHOLE_MIN, PHOTO_WHOLE_MAX, widthsOfRow, tableLayout, scaleWidths, stepWidths, evenWidths, BULLET_MARKERS, ORDER_MARKERS, autoMarker, bulletGlyph, orderedLabel, COLS_SPLIT_MIN, COLS_SPLIT_MAX, COLS_SPLIT_DEFAULT,
   RECORD_NODES, recordNodesOf, keepRecordNodes, TOGGLE_DEPTH_MAX} from './ed-schema.mjs';
 import {renderDoc} from './ed-render.mjs';
@@ -101,6 +101,8 @@ const COLOR_KEYS = TEXT_COLORS.map(([v]) => v), HIGHLIGHT_KEYS = HIGHLIGHTS.map(
 const colsSplitOf = val => { if (!Number.isFinite(val)) return null; const r = Math.round(Math.min(COLS_SPLIT_MAX, Math.max(COLS_SPLIT_MIN, val))); return r === COLS_SPLIT_DEFAULT ? null : r; };
 const nameFrom = (el, prefix, list) => { const m = new RegExp(`\\b${prefix}-([a-z]+)\\b`).exec(el.className || ''); return m && list.includes(m[1]) ? m[1] : null; };
 
+// NTB2: 하위 노트 블록 복사 글자(toDOM)가 쓸 제목 — 그린 블록(subnoteView)이 적어 둔다.
+const SUBNOTE_TITLES = new Map();
 function buildSchema(pm) {
   const tables = pm.tableNodes({tableGroup: 'block', cellContent: 'block+', cellAttributes: {}});
   // 글 폭 넘게 보기(이슈 3698) · 들여쓰기(이슈 3718, 문단·제목과 같은 1–8단계). 복사·붙여넣기에서도 단계가 따라가도록 DOM 쪽에도 싣는다.
@@ -110,7 +112,8 @@ function buildSchema(pm) {
   return new pm.Schema({
     nodes: {
       // 좌우 칸(columns, 요청 3681)은 맨 위에만 놓이므로 'top' 묶음: 칸·인용·목록·표 칸 안(block+)에는 들어가지 않는다.
-      doc: {content: '(block | top)+'},
+      // NTB2 하위 노트 블록(subnote, 'sub' 묶음): 맨 위 단과 접기 안에만 놓인다(ed-schema.mjs와 같은 규칙).
+      doc: {content: '(block | top | sub)+'},
       paragraph: {group: 'block', content: 'inline*', attrs: {style: {default: DEFAULT_BODY}, align: {default: null}, indent: {default: 0}},
         parseDOM: [{tag: 'p', getAttrs: el => ({style: styleOf(el), align: alignOf(el), indent: indentOf(el)})}],
         toDOM: n => ['p', {class: blockClass(`ed-p ed-${n.attrs.style}`, n.attrs)}, 0]},
@@ -138,7 +141,7 @@ function buildSchema(pm) {
         }},
       // NOTE-노션편집 ①(나) 접기: the first paragraph is the ▸ line; open false folds the rest (saved). Drawn by toggleView in the editor.
       // TGH1(요청 3973): the ▸ line may be a heading too — [본문 ▾] 제목 1~3 and the block menu set it (same heading node, same size).
-      toggle: {group: 'block', content: '(paragraph | heading) block*', defining: true, attrs: {open: {default: true}},
+      toggle: {group: 'block', content: '(paragraph | heading) (block | sub)*', defining: true, attrs: {open: {default: true}},
         parseDOM: [{tag: 'div.ed-toggle', contentElement: '.ed-toggle-body', getAttrs: el => ({open: !el.classList.contains('is-closed')})},
           {tag: 'details', getAttrs: el => ({open: el.hasAttribute('open')})}],
         toDOM: n => ['div', {class: n.attrs.open ? 'ed-toggle' : 'ed-toggle is-closed'}, ['div', {class: 'ed-toggle-body'}, 0]]},
@@ -171,11 +174,16 @@ function buildSchema(pm) {
         toDOM: n => ['figure', {class: 'ed-photo is-place ed-center', 'data-alt': n.attrs.alt, contenteditable: 'false'},
           ['span', {class: 'ed-photo-mark'}, '사진 자리'], ['figcaption', {class: 'ed-photo-cap'}, n.attrs.alt || '사진은 다음 단계부터 넣을 수 있어요']]},
       // S48-21 사진 나란히: 2..PHOTO_ROW_MAX photos on one line (rowsPlugin unwraps a row left with one photo).
-      photo_row: {group: 'block', content: 'image+', attrs: {tile: {default: null}, wide: {default: null}}, parseDOM: [{tag: 'div.ed-photo-row'}], toDOM: () => ['div', {class: 'ed-photo-row'}, 0]},
+      photo_row: {group: 'block', content: 'image+', attrs: {tile: {default: null}, wide: {default: null}, look: {default: null}}, parseDOM: [{tag: 'div.ed-photo-row'}], toDOM: () => ['div', {class: 'ed-photo-row'}, 0]},
       // S48-21 [파일]: a file card (our own id, name and size). Pasted HTML never makes one (no parseDOM).
       file: {group: 'block', atom: true, selectable: true, draggable: false,
         attrs: {src: {default: null}, name: {default: ''}, size: {default: null}},
         toDOM: n => ['div', {class: 'ed-file', contenteditable: 'false'}, ['span', {class: 'ed-file-name'}, n.attrs.name || '파일']]},
+      // NTB2 하위 노트 블록(docs/design/note-child-blocks.md): 노트 그림 + 제목 한 줄(subnoteView가 그린다). id만 저장, 제목은 노트 목록에서 읽는다.
+      // 붙여넣기로는 만들지 않는다(parseDOM 없음): 복사하면 그 노트로 가는 보통 링크 줄이 되어, 다른 노트에 붙여도 노트가 옮겨지지 않는다
+      // (같은 노트에 붙인 링크 줄은 다시 열 때 블록으로 보인다 — note-subnote-model.mjs linkLineId).
+      subnote: {group: 'sub', atom: true, selectable: true, draggable: true, attrs: {id: {default: null}},
+        toDOM: n => ['p', {class: `ed-p ed-${DEFAULT_BODY}`}, ['a', {href: noteLinkHref(n.attrs.id, location.href) || '#'}, SUBNOTE_TITLES.get(n.attrs.id) || '하위 노트']]},
       ...tables,
       text: {group: 'inline'},
       hard_break: {group: 'inline', inline: true, selectable: false, leafText: () => '\n', parseDOM: [{tag: 'br'}], toDOM: () => ['br']},
@@ -648,7 +656,9 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // S87-03: 줄 번호(image.row)는 늘 0부터 빈틈없이 이어지고(stackLines), 줄 번호가 없는 묶음엔 칸 크기(tile)도 없다. 묶음 밖 사진엔 줄 번호가 없다.
   const rowOf = p => (typeof p.attrs.row === 'number' ? p.attrs.row : null);
   const stackRowsOf = node => { const r = []; node.forEach(p => r.push(rowOf(p))); return r; };
-  const isStackRow = node => node.type === N.photo_row && node.childCount > 0 && stackRowsOf(node).every(v => v !== null);
+  // 대표 묶음(요청 3713, photo_row.look = 'lead')은 위아래 묶음이 아니다: 줄 번호·칸 크기를 갖지 않는다(아래 rowsPlugin이 지운다).
+  const isLeadRow = node => node.type === N.photo_row && node.attrs.look === 'lead';
+  const isStackRow = node => node.type === N.photo_row && !isLeadRow(node) && node.childCount > 0 && stackRowsOf(node).every(v => v !== null);
   const tidyPics = pics => {
     const rows = pics.map(rowOf);
     if (rows.every(v => v === null)) return pics.map(p => (p.attrs.row == null ? p : p.type.create({...p.attrs, row: null})));
@@ -657,6 +667,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   };
   const rowUntidy = node => {
     const pics = []; node.forEach(p => pics.push(p));
+    if (isLeadRow(node)) return node.attrs.tile != null || pics.some(p => rowOf(p) !== null);
     if (tidyPics(pics).some((p, i) => p !== pics[i])) return true;
     return !pics.some(p => rowOf(p) !== null) && node.attrs.tile != null;
   };
@@ -700,7 +711,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         if (solo) { tr.setNodeAttribute(pos, 'row', null); continue; }
         if (!split) {
           const pics = []; node.forEach(p => pics.push(p));
-          const fixed = tidyPics(pics);
+          const fixed = isLeadRow(node) ? pics.map(p => (p.attrs.row == null ? p : p.type.create({...p.attrs, row: null}))) : tidyPics(pics);
           let off = pos + 1;
           pics.forEach((p, i) => { if (fixed[i] !== p) tr.setNodeAttribute(off, 'row', fixed[i].attrs.row); off += p.nodeSize; });
           if (!fixed.some(p => rowOf(p) !== null) && node.attrs.tile != null) tr.setNodeAttribute(pos, 'tile', null);
@@ -711,6 +722,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         for (let i = 0; i < pics.length; i += PHOTO_ROW_MAX) {
           const part = tidyPics(pics.slice(i, i + PHOTO_ROW_MAX));
           if (part.length === 1) parts.push(part[0].attrs.row == null ? part[0] : part[0].type.create({...part[0].attrs, row: null}));
+          else if (isLeadRow(node)) parts.push(N.photo_row.create({look: 'lead', wide: node.attrs.wide}, part.map(p => (p.attrs.row == null ? p : p.type.create({...p.attrs, row: null})))));
           else parts.push(N.photo_row.create(part.some(p => rowOf(p) !== null) && node.attrs.tile ? {tile: node.attrs.tile} : null, part));
         }
         tr.replaceWith(pos, pos + node.nodeSize, parts);
@@ -964,7 +976,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (!parent.isTextblock || (dir < 0 ? $c.parentOffset !== 0 : $c.parentOffset !== parent.content.size)) return false;
     const $edge = state.doc.resolve(dir < 0 ? $c.before() : $c.after());
     const other = dir < 0 ? $edge.nodeBefore : $edge.nodeAfter;
-    if (!other || !(other.type === N.table || other.type === N.image || other.type === N.photo_row || other.type === N.file || other.type === N.horizontal_rule || other.type === N.vertical_rule)) return false;
+    if (!other || !(other.type === N.table || other.type === N.image || other.type === N.photo_row || other.type === N.file || other.type === N.subnote || other.type === N.horizontal_rule || other.type === N.vertical_rule)) return false;
     if (!dispatch) return true;
     // An empty line between a block and the end goes first only when it is not the last line (the end line always stays).
     const at = dir < 0 ? $edge.pos - other.nodeSize : $edge.pos;
@@ -1069,6 +1081,16 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // NTR3: 날짜 줄·상세는 고치되 맨 위 단에만 둔다(목록·접기 안으로 들어가는 변경은 받지 않음 — 서버도 거절).
   const bodiesOf = d => { const out = []; d.forEach(n => { if (n.type.name === 'record_body') out.push(n); }); return out; };
   const nestedRecord = d => { let found = false; d.forEach(top => { if (!found && top.type.name !== 'record_body') top.descendants(n => { if (RECORD_NODES.includes(n.type.name)) found = true; return !found; }); }); return found; };
+  // NTB2: 서버가 만든 회차 노트의 하위 노트 블록(noteLinks.locked)은 지우지 않는다(자리 옮기기는 받는다). 막으면 한 줄 알림.
+  const lockedSubs = d => { const out = []; d.descendants(n => { if (n.type === N.subnote && noteLinks?.locked?.(n.attrs.id)) out.push(n.attrs.id); return n.type === N.toggle; }); return out; };
+  let lockedSaid = 0;
+  const subnoteGuard = new pm.Plugin({filterTransaction: (tr, st) => {
+    if (!tr.docChanged || !noteLinks?.locked) return true;
+    const after = new Set(lockedSubs(tr.doc));
+    if (lockedSubs(st.doc).every(id => after.has(id))) return true;
+    if (Date.now() - lockedSaid > 1500) { lockedSaid = Date.now(); showNote('서버가 만든 기록 블록은 삭제할 수 없어요.'); }
+    return false;
+  }});
   const recordGuard = new pm.Plugin({filterTransaction: (tr, st) => {
     if (!tr.docChanged) return true;
     const a = bodiesOf(st.doc), b = bodiesOf(tr.doc);
@@ -1081,7 +1103,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (!empty || $from.parent.type !== N.record_line || $from.parentOffset !== 0 || $from.depth !== 1) return false;
     unchipAt(v, $from.before(1)); return true;
   }}});
-  const plugins = [recordGuard, recordKeys, noteLinkKeys, blockKeys, resizePlugin, pm.columnResizing({handleWidth: 6, cellMinWidth: 32, defaultCellMinWidth: 48, View: TableView}),
+  const plugins = [recordGuard, subnoteGuard, recordKeys, noteLinkKeys, blockKeys, resizePlugin, pm.columnResizing({handleWidth: 6, cellMinWidth: 32, defaultCellMinWidth: 48, View: TableView}),
     pm.history(), ...(shortcuts ? [pm.inputRules({rules: shortcutRules}), pm.keymap(shortcutKeys)] : []),
     pm.keymap(keys), pm.keymap(pm.baseKeymap), pm.gapCursor(), pm.tableEditing(), pastePlugin, endLinePlugin, foldLimit, rowsPlugin, gtaskDedupe(pm, N)];
   // 문서가 그림으로 시작하면 ProseMirror의 첫 선택이 그 그림(블록 선택)이 된다. 아직 아무도 누르지 않았는데 선택돼 있으면
@@ -1113,7 +1135,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   let built = false;
   const view = new pm.EditorView(box, {
     state,
-    nodeViews: {columns: (node, v, getPos) => colsView(node, v, getPos), image: (node, v, getPos) => photoView(node, getPos), photo_row: (node, v, getPos) => photoRowView(node, getPos), file: node => fileView(node), toggle: (node, v, getPos) => toggleView(node, v, getPos),
+    nodeViews: {columns: (node, v, getPos) => colsView(node, v, getPos), image: (node, v, getPos) => photoView(node, getPos), photo_row: (node, v, getPos) => photoRowView(node, getPos), file: node => fileView(node), subnote: node => subnoteView(node), toggle: (node, v, getPos) => toggleView(node, v, getPos),
       record_line: (node, v, getPos) => recordLineView(node, v, getPos), record_body: node => recordView(node)},
     attributes: {class: 'ed-doc ed-input', role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, spellcheck: 'false',
       ...(placeholder ? {'data-placeholder': placeholder} : {})},
@@ -1269,6 +1291,23 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // 켠 상태는 그 블록의 속성(wide)으로 노트 내용에 저장된다(새 저장소 없음). 블록 메뉴 항목과 마우스를 올리면 나오는 ↔ 단추가 같은 토글을 쓴다.
   const wideMedia = window.matchMedia?.('(min-width: 600px)');
   const wideRoom = () => !wideMedia || wideMedia.matches;
+  // 대표 1장 + 작은 사진(요청 3713): 켜면 줄 번호·칸 크기는 rowsPlugin이 지운다(두 모양은 함께 쓰지 않는다). 되돌리기 한 번 = 이 한 동작.
+  const toggleLead = pos => {
+    const node = typeof pos === 'number' ? view.state.doc.nodeAt(pos) : null;
+    if (!node || node.type !== N.photo_row) return;
+    const on = !isLeadRow(node);
+    view.dispatch(pm.closeHistory(view.state.tr.setNodeMarkup(pos, undefined, {...node.attrs, look: on ? 'lead' : null, tile: on ? null : node.attrs.tile})));
+    say(on ? '대표 1장 + 작은 사진 모양으로 바꿨어요.' : '한 줄 묶음으로 바꿨어요.');
+  };
+  // 대표 사진 바꾸기: 그 사진을 묶음 맨 앞(큰 칸)으로 옮기고 그 사진을 고른 채로 둔다.
+  const leadPick = pos => {
+    const st = view.state, c = photoAt(st, pos);
+    if (!c?.row || !isLeadRow(c.row.node) || pos === c.row.pos + 1) return;
+    const tr = st.tr.delete(pos, pos + c.node.nodeSize).insert(c.row.pos + 1, c.node);
+    try { tr.setSelection(pm.NodeSelection.create(tr.doc, c.row.pos + 1)); } catch { /* 고르기 없이도 옮겨졌다 */ }
+    view.dispatch(pm.closeHistory(tr).scrollIntoView());
+    say('대표 사진을 바꿨어요.');
+  };
   const toggleWide = pos => {
     const node = view.state.doc.nodeAt(pos);
     if (!node || !(node.type === N.table || node.type === N.photo_row || node.type === N.image)) return;
@@ -1278,11 +1317,13 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   if (blocks || slash) {
     blockPart = mountBlocks({pm, view, schema, root, box, bar, handles: !!blocks?.on, grab: !!blocks, slash,
       insert: {block: node => insertBlock(node), columns: () => insertColumns(), table: () => insertBlock(newTable(2, 2)), photo: photos ? () => photoAction() : null,
-        // NOTE-하위노트: '/' › 하위 노트 — 여는 곳(noteLinks.subnote)이 새 노트를 만들어 {id, title}을 주면 그 노트로 가는 보통 링크 한 줄을 넣는다(실패하면 여는 곳이 알린다).
+        // NOTE-하위노트: '/' › 하위 노트 — 여는 곳(noteLinks.subnote)이 새 노트를 만들어 {id, title}을 주면 그 자리에 하위 노트 블록을 넣는다(실패하면 여는 곳이 알린다).
         subnote: noteLinks?.subnote ? async () => {
-          const made = await noteLinks.subnote().catch(() => null), href = made ? noteLinkHref(made.id, noteLinks.base()) : '';
-          if (!made || !href || !view.dom.isConnected) return;
-          insertBlock(N.paragraph.create({style: DEFAULT_BODY}, schema.text(String(made.title || '하위 노트'), [M.link.create({href})])));
+          // NTB2: 링크 줄 대신 하위 노트 블록(커서 자리)을 넣는다.
+          const made = await noteLinks.subnote().catch(() => null);
+          if (!made?.id || !view.dom.isConnected) return;
+          SUBNOTE_TITLES.set(String(made.id).toLowerCase(), String(made.title || '하위 노트'));
+          insertBlock(N.subnote.create({id: String(made.id).toLowerCase()}));
           view.focus();
         } : null,
         // 블록 메뉴에 편집기가 더하는 항목(어느 항목이 어느 종류에 나오는지는 ed-block-menu-model.mjs의 표가 정한다):
@@ -1311,7 +1352,10 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           }
           if (node.type !== N.image && node.type !== N.photo_row) return [];
           const c = typeof target === 'number' ? photoAt(view.state, target) : null;
-          if (!c) return wide;
+          // 대표 1장 + 작은 사진(요청 3713): 묶음 전체에 걸리는 켜고 끄기(가리키는 사진과 무관, 묶음 메뉴와 묶음 안 사진 메뉴 둘 다).
+          const rowNode = node.type === N.photo_row ? node : c?.row?.node, rowPos = node.type === N.photo_row ? blockPos : c?.row?.pos;
+          const lead = rowNode ? [{key: 'lead', text: '대표 1장 + 작은 사진', on: isLeadRow(rowNode), run: () => toggleLead(rowPos)}] : [];
+          if (!c) return lead.concat(wide);
           const out = [], on = fn => () => { pickPhoto(c.pos); fn(); };
           // [자르기]: 묶음 칸(4:3)에 잘려 보이는 사진은 칸에 맞춰 확대·옮겨 자르는 창(원본 그대로, 자른 자리만 저장 — 이슈 3663),
           // 혼자 놓인 사진(노트만)은 잘라 새 사진 한 장으로 바꾸는 창(NOTE-사진자르기). 둘 다 같은 부품(note-image-crop.js).
@@ -1329,7 +1373,9 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           if (c.node.attrs.width) out.push({key: 'size-reset', text: '원래 크기', run: on(() => view.dispatch(view.state.tr.setNodeAttribute(c.pos, 'width', null)))});
           if (c.row) out.push({key: 'apart', text: '따로 놓기', run: on(apartPhoto)});
           else out.push({key: 'join', text: '옆 사진과 나란히', run: on(joinPhoto), disabled: !canJoin(view.state, c)});
-          return out.concat(wide);
+          // 대표 사진 바꾸기(요청 3713): 대표 묶음의 작은 사진을 맨 앞(큰 칸)으로. 이미 대표면 흐리다.
+          if (c.row && isLeadRow(c.row.node)) out.push({key: 'lead-pick', text: '대표 사진으로', run: () => leadPick(c.pos), disabled: c.pos === c.row.pos + 1});
+          return out.concat(lead, wide);
         }},
       photoMove: photos ? {move: movePhoto, full: rowFull} : null,
       changed: () => { syncBox(); syncBlocksButton(); }, onPhone: () => syncBlocksButton()});
@@ -1950,10 +1996,11 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // 크기 손잡이(오른쪽 가장자리·오른쪽 아래 모서리, 손가락도)로 한 칸 크기를 끌어 바꾼다(저장 = photo_row.tile). 줄 번호 없는 옛 묶음은 틀 없이 그대로.
   function photoRowView(node, getPos) {
     const mk = (tag, cls) => { const e = document.createElement(tag); e.className = cls; return e; };
+    if (isLeadRow(node)) return leadRowView(node, mk);
     if (!isStackRow(node)) {
       const d = mk('div', 'ed-photo-row');
       d.classList.toggle('ed-wide', node.attrs.wide === true);
-      return {dom: d, contentDOM: d, update: n => { if (n.type !== node.type || isStackRow(n)) return false; node = n; d.classList.toggle('ed-wide', node.attrs.wide === true); return true; }};
+      return {dom: d, contentDOM: d, update: n => { if (n.type !== node.type || isStackRow(n) || isLeadRow(n)) return false; node = n; d.classList.toggle('ed-wide', node.attrs.wide === true); return true; }};
     }
     const outer = mk('div', 'ed-stack-wrap'), frame = mk('div', 'ed-stack-frame'), content = mk('div', 'ed-photo-row ed-stack');
     const more = mk('button', 'ed-stack-more'); more.type = 'button'; more.contentEditable = 'false';
@@ -2009,6 +2056,33 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       dom: outer, contentDOM: content,
       update(n) { if (n.type !== node.type || !isStackRow(n)) return false; node = n; paint(); return true; },
       stopEvent: e => frame.contains(e.target) && grabs.includes(e.target) || more.contains(e.target),
+      ignoreMutation: m => (m.type === 'selection' ? false : !content.contains(m.target) || (m.target === content && m.type === 'attributes')),
+    };
+  }
+  // 대표 1장 + 작은 사진 격자(요청 3713): 칸 배치는 읽기 화면과 같은 CSS(.ed-lead, data-lead-k·--ed-more·is-folded — ed-render.mjs leadPhotos와 같은 값).
+  // 편집기는 접힌 사진도 고칠 수 있게 아래 [+N장 펼치기]로 그 자리에서 펼친다(위아래 묶음의 접기 단추와 같은 부품·같은 글자).
+  function leadRowView(node, mk) {
+    const outer = mk('div', 'ed-stack-wrap ed-lead-wrap'), content = mk('div', 'ed-photo-row ed-lead');
+    const more = mk('button', 'ed-stack-more'); more.type = 'button'; more.contentEditable = 'false';
+    outer.append(content, more);
+    let open = false;
+    const paint = () => {
+      outer.classList.toggle('ed-wide', node.attrs.wide === true);
+      const shape = leadShape(node.childCount);
+      content.dataset.leadK = String(shape.k);
+      if (shape.more > 0) content.style.setProperty('--ed-more', `"+${shape.more}"`); else content.style.removeProperty('--ed-more');
+      content.classList.toggle('is-folded', shape.more > 0 && !open);
+      more.hidden = !(shape.more > 0);
+      more.textContent = open ? '접기' : `+${shape.more}장 펼치기`;
+      more.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    more.addEventListener('mousedown', e => e.preventDefault());
+    more.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); open = !open; paint(); });
+    paint();
+    return {
+      dom: outer, contentDOM: content,
+      update(n) { if (n.type !== node.type || !isLeadRow(n)) return false; node = n; paint(); return true; },
+      stopEvent: e => more.contains(e.target),
       ignoreMutation: m => (m.type === 'selection' ? false : !content.contains(m.target) || (m.target === content && m.type === 'attributes')),
     };
   }
@@ -2211,6 +2285,31 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       dom.append(open);
     }
     return {dom, stopEvent: e => !!e.target.closest?.('.ed-file-open'), ignoreMutation: () => true};
+  }
+  // NTB2 하위 노트 블록: 노트 그림 + 제목 한 줄(읽기 화면 ed-render.mjs와 같은 모양·이름). 누르면 블록이 골라진다(손잡이로 끌기, Delete로 지우기).
+  // 제목은 여는 곳의 노트 목록(noteLinks)에서 읽는다 — 잠긴 노트는 '잠긴 노트', 목록에 없으면 '하위 노트'.
+  function subnoteTitle(id) {
+    const key = String(id || '').toLowerCase();
+    const row = (noteLinks?.notes?.() || []).find(n => String(n?.id || '').toLowerCase() === key);
+    if (!row) return SUBNOTE_TITLES.get(key) || '하위 노트';
+    if (noteLinks.hidden?.(row)) return '잠긴 노트';
+    return String(noteLinks.titleOf?.(row) || row.title || '제목 없음');
+  }
+  function subnoteView(node) {
+    const dom = document.createElement('div');
+    dom.className = 'ed-subnote'; dom.contentEditable = 'false';
+    const paint = n => {
+      const id = String(n.attrs.id || '').toLowerCase(), title = subnoteTitle(id);
+      if (title !== '잠긴 노트') SUBNOTE_TITLES.set(id, title);
+      dom.dataset.subnote = id;
+      const mark = document.createElement('span'); mark.className = 'ed-subnote-mark'; mark.setAttribute('aria-hidden', 'true');
+      const name = document.createElement('span'); name.className = 'ed-subnote-name'; name.textContent = title;
+      dom.replaceChildren(mark, name);
+      dom.classList.toggle('is-locked', !!noteLinks?.locked?.(id));
+    };
+    paint(node);
+    return {dom, ignoreMutation: () => true,
+      update(n) { if (n.type !== node.type) return false; if (n.attrs.id !== node.attrs.id) paint(n); node = n; return true; }};
   }
   // Puts a block in at the given document position (a drop), else at the cursor.
   const moveCursorTo = at => {

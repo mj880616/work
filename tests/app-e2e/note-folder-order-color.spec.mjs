@@ -28,7 +28,7 @@ async function fixture(page, width, { child = false } = {}) {
     row('n3', '다 노트', '2026-10-14T01:00:00Z', { folder_id: U(1), folder: '갑 폴더', ...on(24, 90) }),
     row('n4', '라 노트', '2026-10-10T01:00:00Z', { folder_id: U(2), folder: '을 폴더', ...on(200, 90) }),
   ];
-  const mk = (n, name, order) => ({ id: U(n), workspace_id: 'w', parent_id: null, name, sort_order: order, created_at: `2026-10-0${n}T00:00:00Z`, color: null });
+  const mk = (n, name, order) => ({ id: U(n), workspace_id: 'w', parent_id: null, name, sort_order: order, created_at: `2026-10-0${n}T00:00:00Z`, color: null, note_sort: null });
   const folders = [mk(1, '갑 폴더', 1024), mk(2, '을 폴더', 2048), mk(3, '병 폴더', 3072)];
   if (child) folders[2].parent_id = U(1); // LIB-나무접기 시험: 병 폴더를 갑 폴더 안에
   await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes', async r => {
@@ -49,8 +49,14 @@ async function fixture(page, width, { child = false } = {}) {
     const x = folders.find(f => f.id === body.p_id); if (!x) return r.fulfill({ status: 403, json: { message: 'NOTE_FOLDER_COLOR_FORBIDDEN' } });
     x.color = body.p_color; return r.fulfill({ json: { ok: true, id: body.p_id, color: body.p_color } });
   });
+  // NOR1: 폴더마다 정렬 — 서버 함수(owner만)로만 쓴다.
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/rpc/app_note_folder_set_sort', async r => {
+    const body = r.request().postDataJSON(); rpc.push(body);
+    const x = folders.find(f => f.id === body.p_id); if (!x) return r.fulfill({ status: 403, json: { message: 'NOTE_FOLDER_SORT_FORBIDDEN' } });
+    x.note_sort = body.p_sort; return r.fulfill({ json: { ok: true, id: body.p_id, note_sort: body.p_sort } });
+  });
   await page.route(SB + '/rest/v1/app_record_links?**', r => { const q = new URL(r.request().url()).searchParams; return q.has('note_id') ? r.fulfill({ json: [] }) : r.fallback(); });
-  const show = async () => { await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 }); await page.waitForFunction(() => window.KPTURouter?.go); await page.evaluate(() => window.KPTURouter.go('basket')); await chooseBasketKind(page, 'note'); await expect(page.locator('[data-nx-count]')).toHaveText('노트 · 4');
+  const show = async () => { await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 }); await page.waitForFunction(() => window.KPTURouter?.go); await page.evaluate(() => window.KPTURouter.go('basket')); await chooseBasketKind(page, 'note'); await expect(page.locator('[data-nx-count]')).toHaveText(`노트 · ${rows.length}`);
     // 다 그려짐: 폴더 아래 특별 줄(휴지통 — NOTE-밑줄탭 뒤 '밑줄'·'메모' 줄은 없음)의 수가 나온 뒤에야 줄 자리가 더 바뀌지 않는다 —
     // 그 전에 줄 위치를 읽으면 다시 그려져 떨어진 줄(boundingBox null)을 읽는다(STAB-노트폴더끌기시험).
     await expect(page.locator('[data-nx-trash-item] .ft-num')).toHaveCount(1); };
@@ -207,23 +213,25 @@ test.describe('PC 1440', () => {
     expect(f.errors).toEqual([]);
   });
 
-  // V91-NM1(2026-12-08 사용자 "노트 정렬: 내가 정한 순서로 이것도 없애"): 메뉴의 [노트 정렬: …] 줄은 없다.
-  test('노트 순서: 정렬이 [수정한 날]이면 끌어도 안내만, 빈 곳 메뉴에 정렬 줄이 없다', async ({ page }) => {
+  // V91-NM1(2026-12-08 사용자 "노트 정렬: 내가 정한 순서로 이것도 없애"): 메뉴의 [노트 정렬: 내가 정한 순서로] 줄은 없다.
+  // NOR1(2026-12-10 사용자 "요거 어케 안되나? 순서 바꾸고 싶은데"): 수정한 날 순 폴더에서도 끌어 놓으면 그 자리로 옮기고 그 폴더만 '내가 정한 순서'가 된다.
+  test('노트 순서: [수정한 날] 폴더에서 끌어 놓으면 그 자리로, 그 폴더만 내가 정한 순서(서버), 빈 곳 메뉴에 내가 정한 순서 줄은 없다', async ({ page }) => {
     const f = await fixture(page, 1440);
     await enterNxFolder(page, U(1));
     expect(await noteOrder(page)).toEqual(['n1', 'n2', 'n3']);
     await expect(page.locator('#noteRows [data-nl-head] .hs-on')).toHaveCount(1); // 수정한 날 순 = 머리 칸 정렬 표시 하나
-    // 빈 곳 메뉴에 정렬 줄이 없다(끌기 전에 연다 — 끌기 직후 누름 삼킴과 겹치지 않게).
     await openNoteBlankMenu(page);
-    await expect(page.locator('#noteDocMenu [data-nx-sort]')).toHaveCount(0);
-    await expect(page.locator('#noteDocMenu button', { hasText: '노트 정렬' })).toHaveCount(0);
+    await expect(page.locator('#noteDocMenu button', { hasText: '내가 정한 순서' })).toHaveCount(0);
+    await expect(page.locator('#noteDocMenu [data-nx-sort-changed]')).toHaveCount(0); // 이미 수정한 날 순이면 되돌리는 줄도 없다
     await page.keyboard.press('Escape');
     await expect(page.locator('#noteDocMenu')).toBeHidden();
-    // 고친 날 정렬: 같은 폴더 안 노트 위에 놓으면 아무것도 저장하지 않고 안내(없는 메뉴를 가리키지 않는다).
     await mouseDrag(page, '#noteRows [data-nx-note="n3"]', '#noteRows [data-nx-note="n1"]', 'before');
-    await expect(page.locator('#kptuNotice')).toContainText('수정한 날 순');
-    expect(f.writes.filter(w => w.table === 'notes')).toEqual([]);
-    expect(await noteOrder(page)).toEqual(['n1', 'n2', 'n3']);
+    await expect.poll(() => noteOrder(page)).toEqual(['n3', 'n1', 'n2']);
+    await expect.poll(() => f.folders[0].note_sort).toBe('manual');
+    expect(f.rpc).toEqual([{ p_id: U(1), p_sort: 'manual' }]);
+    expect(f.folders[1].note_sort).toBe(null); // 다른 폴더는 그대로
+    await expect(page.locator('#noteRows [data-nl-head] .hs-on')).toHaveCount(0);
+    expect(f.rows.find(r => r.id === 'n3').updated_at).toBe('2026-10-14T01:00:00Z'); // 순서는 고친 날을 바꾸지 않는다
     expect(f.errors).toEqual([]);
   });
 
@@ -334,6 +342,98 @@ test.describe('폰 412', () => {
     await page.reload(); await f.show();
     await expect.poll(order).toEqual([U(3), U(1), U(2)]);
     await cdp.detach();
+    expect(f.errors).toEqual([]);
+  });
+  // NOR1: 폰 첫 화면 폴더 펼침 안에서 꾹 눌러 끌어 노트 순서 바꾸기 → 그 폴더만 내가 정한 순서(서버), 새로고침 뒤에도 그대로,
+  // 폴더 ⋯ [정렬: 수정한 날]로 다시 수정한 날 순(순서 값은 지우지 않음).
+  test('NOR1 폴더 안 노트를 꾹 눌러 끌어 순서 바꾸기(새로고침해도 그대로), 폴더 ⋯ [정렬: 수정한 날]로 되돌리기', async ({ page }) => {
+    const f = await fixture(page, 412);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p.x, y: p.y, id: i })) });
+    const center = async sel => { const r = await page.locator(sel).first().boundingBox(); return { x: r.x + Math.min(60, r.width / 2), y: r.y + r.height / 2, top: r.y + r.height * 0.1 }; };
+    const open = async () => { if (!(await page.locator('#noteRows [data-nx-note="n1"]').isVisible())) await page.locator(`#noteRows [data-nx-folder="${U(1)}"] .ft-name`).first().tap(); await expect(page.locator('#noteRows [data-nx-note="n1"]')).toBeVisible(); };
+    await open();
+    expect(await noteOrder(page)).toEqual(['n1', 'n2', 'n3']);
+    await page.waitForTimeout(700);
+    const a = await center('#noteRows [data-nx-note="n3"]'), b = await center('#noteRows [data-nx-note="n1"]');
+    await touch('touchStart', [{ x: a.x, y: a.y }]); await page.waitForTimeout(650);
+    await touch('touchMove', [{ x: a.x, y: a.y - 20 }]); await touch('touchMove', [{ x: b.x, y: (a.y + b.top) / 2 }]); await touch('touchMove', [{ x: b.x, y: b.top }]);
+    await expect(page.locator('#noteRows [data-nx-note="n1"]')).toHaveClass(/nx-line-before/);
+    await touch('touchEnd', []);
+    await expect.poll(() => noteOrder(page)).toEqual(['n3', 'n1', 'n2']);
+    await expect.poll(() => f.folders[0].note_sort).toBe('manual');
+    expect(f.folders[1].note_sort).toBe(null);
+    await expect(page.locator('#kptuNotice')).not.toContainText('바꿀 수 없어요');
+    // 새로고침해도 그대로(서버 값).
+    await page.reload(); await f.show(); await open();
+    await expect.poll(() => noteOrder(page)).toEqual(['n3', 'n1', 'n2']);
+    // 폴더 ⋯ [정렬: 수정한 날] → 다시 수정한 날 순(순서 값은 노트에 남는다).
+    await tick(page); await page.waitForTimeout(700);
+    await page.locator(`#noteRows [data-nx-folder-more="${U(1)}"]`).tap();
+    await rootMenu(page).locator('[data-nx-sort-changed]').tap();
+    await expect.poll(() => noteOrder(page)).toEqual(['n1', 'n2', 'n3']);
+    expect(f.folders[0].note_sort).toBe('changed');
+    expect(typeof f.rows.find(r => r.id === 'n3').metadata.order).toBe('number');
+    // 수정한 날 순 폴더의 ⋯에는 그 줄이 없다.
+    await tick(page); await page.waitForTimeout(700);
+    await page.locator(`#noteRows [data-nx-folder-more="${U(1)}"]`).tap();
+    await expect(rootMenu(page).locator('[data-nx-sort-changed]')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await cdp.detach();
+    expect(f.errors).toEqual([]);
+  });
+});
+
+// NOR1 PC 1280: 수정한 날 순 폴더에서 끌어 놓기 → 그 자리·그 폴더만 내가 정한 순서·새로고침 뒤 유지, 머리 칸 정렬을 누르면 수정한 날 순으로(순서 값은 남음),
+// 다른 폴더는 그대로. 기록 폴더(서버가 만든 폴더, 노트가 record_kind를 가짐)도 같은 규칙으로 끈다.
+test.describe('NOR1 PC 1280', () => {
+  test.use({ hasTouch: false });
+  test('NOR1 끌어 놓기 → 그 자리·서버 유지·다른 폴더 그대로·머리 정렬로 되돌리기·Alt+↓', async ({ page }) => {
+    const f = await fixture(page, 1280);
+    await enterNxFolder(page, U(1));
+    expect(await noteOrder(page)).toEqual(['n1', 'n2', 'n3']);
+    await mouseDrag(page, '#noteRows [data-nx-note="n1"]', '#noteRows [data-nx-note="n3"]', 'after');
+    await expect.poll(() => noteOrder(page)).toEqual(['n2', 'n3', 'n1']);
+    await expect.poll(() => f.folders[0].note_sort).toBe('manual');
+    expect(f.folders[1].note_sort).toBe(null);
+    await page.reload(); await f.show();
+    await enterNxFolder(page, U(1));
+    await expect.poll(() => noteOrder(page)).toEqual(['n2', 'n3', 'n1']);
+    // 키보드 Alt+↓ = 끌기와 같다(이미 내가 정한 순서).
+    await tick(page);
+    await page.locator('#noteRows [data-nx-note="n2"] button').first().focus();
+    await page.keyboard.press('Alt+ArrowDown');
+    await expect.poll(() => noteOrder(page)).toEqual(['n3', 'n2', 'n1']);
+    // 다른 폴더(을)는 수정한 날 순 그대로 — 머리 칸에 정렬 표시.
+    await enterNxFolder(page, U(2));
+    await expect(page.locator('#noteRows [data-nl-head] .hs-on')).toHaveCount(1);
+    // 갑 폴더 머리 칸(제목)을 누르면 그 칸 정렬로(폴더 값 changed = 내가 정한 순서 끝), 순서 값은 지우지 않는다.
+    await enterNxFolder(page, U(1));
+    await expect(page.locator('#noteRows [data-nl-head] .hs-on')).toHaveCount(0);
+    await page.locator('#noteRows [data-nl-head] [data-head-sort="title"]').click();
+    await expect.poll(() => f.folders[0].note_sort).toBe('changed');
+    await expect.poll(() => noteOrder(page)).toEqual(['n1', 'n2', 'n3']);
+    expect(typeof f.rows.find(r => r.id === 'n1').metadata.order).toBe('number');
+    expect(f.errors).toEqual([]);
+  });
+
+  test('NOR1 기록 폴더 안 기록 노트도 끌어서 순서 바꾸기(제목·본문·폴더는 그대로)', async ({ page }) => {
+    const f = await fixture(page, 1280);
+    // 을 폴더를 서버가 만든 기록 폴더처럼: 기록 노트 셋(record_kind org).
+    f.folders[1].name = '가상 기록';
+    const mkRec = (id, title, at) => ({ ...structuredClone(f.rows[3]), id, title, raw_text: title, updated_at: at, created_at: at, occurred_at: at, record_kind: 'org', record_ref: U(900 + Number(id.slice(1))), metadata: { folder_id: U(2), folder: '가상 기록' } });
+    f.rows.push(mkRec('r1', 'A노조', '2026-10-12T01:00:00Z'), mkRec('r2', '가상지부', '2026-10-11T01:00:00Z'));
+    await page.reload(); await f.show();
+    await enterNxFolder(page, U(2));
+    await expect.poll(() => noteOrder(page)).toEqual(['r1', 'r2', 'n4']);
+    await mouseDrag(page, '#noteRows [data-nx-note="n4"]', '#noteRows [data-nx-note="r1"]', 'before');
+    await expect.poll(() => noteOrder(page)).toEqual(['n4', 'r1', 'r2']);
+    await expect.poll(() => f.folders[1].note_sort).toBe('manual');
+    // 기록 노트에 쓴 것은 순서 값뿐(서버 지킴이가 막는 제목·폴더·기록 칸은 보내지 않는다).
+    for (const w of f.writes.filter(w => w.table === 'notes' && /^r/.test(w.id))) {
+      expect(Object.keys(w.body).sort()).toEqual(['metadata']);
+      expect(w.body.metadata.folder_id).toBe(U(2));
+    }
     expect(f.errors).toEqual([]);
   });
 });

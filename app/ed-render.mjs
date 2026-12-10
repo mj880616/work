@@ -8,7 +8,7 @@
 // under its line (video-embed.mjs: a thumbnail, and the youtube-nocookie player only after ▶ is pressed).
 // The Web1 reader imports this file, so it keeps to syntax older Samsung Internet parses: no ?. ?? replaceChildren
 // structuredClone .at( (BUG-공유페이지삼성). Class and id names never contain "share".
-import {cleanDoc, safeHref, widthsOfRow, tableLayout, pagePhotoId, fileHref, fileSizeText, PHOTO_STACK_LINES} from './ed-schema.mjs';
+import {cleanDoc, safeHref, widthsOfRow, tableLayout, pagePhotoId, fileHref, fileSizeText, PHOTO_STACK_LINES, leadShape} from './ed-schema.mjs';
 import {addVideoBoxes} from './video-embed.mjs';
 
 function make(tag, className, text) {
@@ -186,10 +186,25 @@ function block(n) {
       var line = make('div', 'ed-photo-row');
       line.setAttribute('data-count', String((n.content || []).length));
       blocks(line, n.content);
+      if (a.look === 'lead') return leadPhotos(line);
       return stackPhotos(line, n);
     }
     // S48-21 [파일]: a small card (name · size). A note's own file opens its Drive page (the owner's Drive login decides who sees it);
     // any other src stays a card with no link.
+    // NTB2 하위 노트 블록: 노트 그림 + 제목 한 줄(그 노트로 가는 링크). Web2 노트 읽기 화면만 options.subnote(id → {title, href}, 못 보이면 null)를 준다 —
+    // 그 밖(공유 페이지·Web1·다른 읽기)은 그리지 않는다(비공개 노트 제목이 새지 않게, docs/design/note-child-blocks.md 5절).
+    case 'subnote': {
+      var got = SUBNOTE ? SUBNOTE(a.id) : null;
+      if (!got || !got.title) return null;
+      var title = got.title, link = safeHref(got.href || '');
+      var row = make('a', 'ed-subnote');
+      if (link) row.setAttribute('href', link);
+      row.setAttribute('data-subnote', a.id);
+      var mark = make('span', 'ed-subnote-mark'); mark.setAttribute('aria-hidden', 'true');
+      row.appendChild(mark);
+      row.appendChild(make('span', 'ed-subnote-name', title));
+      return row;
+    }
     case 'file': {
       var href = fileHref(a.src), card = make(href ? 'a' : 'div', 'ed-file');
       if (href) { card.setAttribute('href', href); card.setAttribute('target', '_blank'); card.setAttribute('rel', 'noopener noreferrer'); }
@@ -265,6 +280,19 @@ function stackPhotos(line, n) {
   box.appendChild(line); solo.appendChild(box);
   return solo;
 }
+// 대표 1장 + 작은 사진 격자(요청 3713): 첫 사진이 큰 칸, 나머지는 작은 칸 PHOTO_LEAD_SMALL장까지. 더 있으면 마지막 작은 칸에 '+N'을 겹친다
+// (안 보이는 사진도 문서에 남아 크게 보기에서 넘겨 본다 — '+N' 칸을 누르면 그 사진부터 크게 보기). 칸 배치·'+N'은 ed-doc.css .ed-lead 한 곳
+// (편집기와 같은 규칙: data-lead-k = 보이는 작은 칸 수, --ed-more = '+N' 글자, is-folded = 접힘).
+function leadPhotos(line) {
+  var shape = leadShape(line.children.length);
+  line.classList.add('ed-lead');
+  line.setAttribute('data-lead-k', String(shape.k));
+  if (shape.more > 0) {
+    line.classList.add('is-folded');
+    line.style.setProperty('--ed-more', '"+' + shape.more + '"');
+  }
+  return line;
+}
 function blocks(parent, list) {
   for (var i = 0; i < (list || []).length; i++) {
     var node = block(list[i]);
@@ -278,13 +306,15 @@ function blocks(parent, list) {
 // The document as one <div class="ed-doc">. A value that is not a document draws an empty box.
 // media: {photo id: https address} for the photos of this page, or nothing.
 // options.videos: true draws the YouTube video boxes (NOTE-유튜브보기). Off by default (the Web1 reader passes only media).
-var TASKS = false;
+// options.subnote: NTB2 — a function (note id → title, or null to leave the block out). Without it no subnote block is drawn.
+var TASKS = false, SUBNOTE = null;
 export function renderDoc(value, media, options) {
   var box = make('div', 'ed-doc');
   var clean = cleanDoc(value);
   MEDIA = media && typeof media === 'object' ? media : null;
   TASKS = !!(options && options.tasks === true);
-  try { if (clean) blocks(box, clean.doc.content); } finally { MEDIA = null; TASKS = false; }
+  SUBNOTE = options && typeof options.subnote === 'function' ? options.subnote : null;
+  try { if (clean) blocks(box, clean.doc.content); } finally { MEDIA = null; TASKS = false; SUBNOTE = null; }
   if (options && options.videos === true) addVideoBoxes(box);
   return box;
 }
