@@ -84,7 +84,7 @@ import {
 } from "./journal-draft.ts";
 import {
   MEMORABLE_DAY_CAP, MEMORABLE_INSTRUCTIONS, MEMORABLE_MAX_ITEMS, MEMORABLE_MAX_OUTPUT_TOKENS, MEMORABLE_SCHEMA, memorableDayInRange, memorableDue,
-  memorableMaterial, parseJournalMemorableRequest, parseMemorable, toFeedRow,
+  memorableMaterial, memorableOwnFilter, parseJournalMemorableRequest, parseMemorable, toFeedRow,
 } from "./journal-memorable.ts";
 import type { FeedRow } from "./journal-memorable.ts";
 import {
@@ -101,7 +101,7 @@ import {
   ASK_SCHEMA, ASK_SEARCH_KINDS, askLooksSecret, askMaterial, askNoteAiText, askTgRaw, askOrg, askWords, hitsFromLedger, hitsFromSearch, parseAskAnswer, parseAskRequest, rankHits,
   storedSources, type AskHit, type AskSource,
 } from "./web2-ask.ts";
-import { TG_RAW_MAX_ITEMS, tgNameKey, tgNamesFor, tgSelfFor, tgSentBy } from "./tg-raw.ts";
+import { TG_RAW_MAX_ITEMS, tgNameKey, tgNamesFor, tgOthersLines, tgSelfFor, tgSentBy } from "./tg-raw.ts";
 import {
   cellHabits, draftWheres, learnFromRows, parseWeeklyDraft, parseWeeklyDraftRequest, parseWeeklyReview, parseWeeklyReviewRequest, readFeedbackCell, readPicksCell, readRuleBook, mergeRuleBooks, freshCandidates, reviewSuggestions,
   weeklyDraftMaterial, weeklyReviewMaterial, withReview,
@@ -3889,7 +3889,7 @@ async function runJournalMemorable(ctx: Ctx, input: JournalMemorableInput, deps:
   const room = MEMORABLE_DAY_CAP - picked;
   if (room <= 0) return skip("day_full");
   const { asked, myOrgs, areas, known } = await memorableContext(ctx, day);
-  const rows = feed
+  let rows = feed
     .filter((r) => String((r as Record<string, unknown>)?.workspace_id).toLowerCase() === ctx.workspaceId && sources.includes(String((r as Record<string, unknown>)?.source)))
     .map(toFeedRow).filter((r): r is NonNullable<typeof r> => !!r && !done.has(r.id) && !asked.has(r.id)).slice(0, MEMORABLE_MAX_ITEMS);
   // S73-145 FORGET-내요청빼기: 텔레그램 기록마다 원문 줄의 보낸 사람(이름표의 '나' 표시)으로 보낸 쪽을 정한다(결정적 규칙).
@@ -3902,6 +3902,9 @@ async function runJournalMemorable(ctx: Ctx, input: JournalMemorableInput, deps:
     catch { deps.log("journal_memorable_self_unread"); }
     const byId = new Map(tgFeed.map((r) => [String(r.id).toLowerCase(), tgSentBy(r.raw_text, selfMap.get(tgNameKey(r)))]));
     for (const r of rows) if (r.source === "telegram") r.sentBy = byId.get(r.id) ?? null;
+    // FGS2 FORGET-내말빼기: '나'만 쓴 기록은 빼고, 섞인 기록은 남이 쓴 원문 줄만 재료로(결정적 규칙, journal-memorable.ts memorableOwnFilter).
+    const rawById = new Map(tgFeed.map((r) => [String(r.id).toLowerCase(), tgOthersLines(r.raw_text, selfMap.get(tgNameKey(r)))]));
+    rows = memorableOwnFilter(rows, (id) => rawById.get(id) ?? []);
   }
   const material = memorableMaterial(day, rows, { orgs: myOrgs, areas, known, max: room });
   if (!material) return skip("no_new");
