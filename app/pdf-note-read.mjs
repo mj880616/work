@@ -147,7 +147,7 @@ export function trailingSpaces(lib, ops, items) {
     }
     return !!spaceAfter[cur - 1];
   });
-  out.text = text;
+  out.text = text; out.hasSpace = hasSpace;
   return out;
 }
 
@@ -172,6 +172,8 @@ export function linesOf(items, spaces) {
   }
   for (const l of lines) {
     l.parts.sort((a, b) => a.x0 - b.x0);
+    // 글자 하나씩 따로 놓인 자간 글(묶음마다 한 글자): 줄의 묶음 60% 이상이 한 글자면 줄 전체를 자간 글로 본다(실제 빈칸 글자로만 띄움).
+    if (spaces.hasSpace && l.parts.length >= 4 && l.parts.filter(p => [...p.str.trim()].length === 1).length >= l.parts.length * 0.6) for (const p of l.parts) p.tracked = true;
     let text = '';
     l.parts.forEach((p, i) => {
       const prev = l.parts[i - 1];

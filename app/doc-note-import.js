@@ -129,6 +129,24 @@ async function digest(blob) {
 }
 const extOf = type => (/png/.test(type) ? 'png' : /gif/.test(type) ? 'gif' : /bmp/.test(type) ? 'bmp' : 'jpg');
 
+// 그림 올리기(장 노트·맨 위 노트 같은 길): 본문 그림 자리의 사진을 그 노트 첨부로 올리고 자리를 채운 본문을 돌려준다(올릴 것이 없으면 null).
+// DOCIMP3: 예전에는 장 노트만 올려, 첫 장 앞(또는 장 제목이 없는 짧은 문서 전체)의 그림은 맨 위 노트에서 '올리지 못한 사진' 자리로만 남았다.
+async function placeImages(noteId, note, doc, images, job, attachments) {
+  if (!waitKeys(doc).length) return null;
+  const files = [], keyFile = new Map(), seen = new Map();
+  for (const b of note.blocks) if (b.t === 'img' && images.has(b.ref)) {
+    const blob = images.get(b.ref), key = `docimg-${b.ref}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40), hash = await digest(blob);
+    if (hash && seen.has(hash)) { keyFile.set(key, seen.get(hash)); continue; }
+    const file = new File([blob], `그림-${files.length + 1}.${extOf(blob.type)}`, {type:blob.type || 'image/jpeg'});
+    files.push(file); keyFile.set(key, file); if (hash) seen.set(hash, file);
+  }
+  if (!files.length) return null;
+  const up = await uploadTo(noteId, files, job, attachments);
+  const srcByWait = {};
+  for (const [key, file] of keyFile) { const a = up.added[files.indexOf(file)]; if (a?.drive_file_id) srcByWait[key] = `drive:${a.drive_file_id}`; }
+  return {doc:fillImages(doc, srcByWait), attachments:up.attachments};
+}
+
 // ---------- 일 하나 ----------
 async function runJob(job) {
   if (!sameUser(job)) return {state:'skipped'};
@@ -136,10 +154,10 @@ async function runJob(job) {
   let reading = null;
   try {
     // 원본 파일: 맨 위 노트 첨부(다시 시도면 이미 있다).
-    let original = job.original || null;
+    let original = job.original || null, topAttachments = job.attachments || [];
     if (!original) {
-      const up = await uploadTo(job.id, [job.file], job, job.attachments || []);
-      original = up.added[0] || null;
+      const up = await uploadTo(job.id, [job.file], job, topAttachments);
+      original = up.added[0] || null; topAttachments = up.attachments;
     }
     reading = await readDoc(job);
     const {ir, pages, images} = reading;
@@ -162,23 +180,11 @@ async function runJob(job) {
       } catch (error) { throw Object.assign(fail('save'), {cause:error}); }
       ids.set(note, row.id); made.push(row.id);
       // 그림: 이 노트 첨부로 올리고 자리를 채운다.
-      const keys = waitKeys(doc);
-      if (keys.length) {
-        const files = [], keyFile = new Map(), seen = new Map();
-        for (const b of note.blocks) if (b.t === 'img' && images.has(b.ref)) {
-          const blob = images.get(b.ref), key = `docimg-${b.ref}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40), hash = await digest(blob);
-          if (hash && seen.has(hash)) { keyFile.set(key, seen.get(hash)); continue; }
-          const file = new File([blob], `그림-${files.length + 1}.${extOf(blob.type)}`, {type:blob.type || 'image/jpeg'});
-          files.push(file); keyFile.set(key, file); if (hash) seen.set(hash, file);
-        }
-        if (files.length) {
-          const up = await uploadTo(row.id, files, job, row.attachments || []);
-          const srcByWait = {};
-          for (const [key, file] of keyFile) { const at = files.indexOf(file); const a = up.added[at]; if (a?.drive_file_id) srcByWait[key] = `drive:${a.drive_file_id}`; }
-          const fresh = await readNoteDoc(row.id, job.rt);
-          if (!fresh) throw fail('save');
-          row = await saveNoteDoc(row.id, {title:note.title, raw_text:partText(note), doc:fillImages(doc, srcByWait), version:fresh.updated_at}, job.rt).catch(error => { throw Object.assign(fail('save'), {cause:error}); });
-        }
+      const filled = await placeImages(row.id, note, doc, images, job, row.attachments || []);
+      if (filled) {
+        const fresh = await readNoteDoc(row.id, job.rt);
+        if (!fresh) throw fail('save');
+        row = await saveNoteDoc(row.id, {title:note.title, raw_text:partText(note), doc:filled.doc, version:fresh.updated_at}, job.rt).catch(error => { throw Object.assign(fail('save'), {cause:error}); });
       }
       note.row = row;
       setProgress(job, {phase:'saving', done:++done, total:order.length + 1});
@@ -187,7 +193,10 @@ async function runJob(job) {
     const children = tree.children.map(c => ({id:ids.get(c), title:c.title}));
     const made_at = new Date().toLocaleDateString('ko-KR', {year:'numeric', month:'numeric', day:'numeric'});
     const fileBlock = original?.drive_file_id ? {src:`drive:${original.drive_file_id}`, name:job.file.name, size:job.file.size} : null;
-    const doc = topDoc(tree, {fileName:job.file.name, pages, made:made_at, file:fileBlock});
+    let doc = topDoc(tree, {fileName:job.file.name, pages, made:made_at, file:fileBlock});
+    if (!sameUser(job)) throw fail('login');
+    const topFilled = await placeImages(job.id, tree, doc, images, job, topAttachments);
+    if (topFilled) doc = topFilled.doc;
     const source = fileSource({name:job.file.name, pages, state:'ok', job:job.job, notes:tree.count});
     const text = [tree.title, ...children.map(c => c.title), partText(tree)].filter(Boolean).join('\n');
     try {
