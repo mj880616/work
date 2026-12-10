@@ -60,7 +60,7 @@ export function docRows(groups, word, max = DOC_MAX, skip = () => false) {
   const g = groups instanceof Map ? groups.get('document') : (Array.isArray(groups) ? groups : []).find(x => x?.kind === 'document');
   return (g?.items || []).filter(it => it?.id && it.source === 'document' && !skip(it.id)).slice(0, max).map(it => ({id: it.id, title: String(it.title || '자료'), why: word}));
 }
-// NOTE-관련숨기기(요청 #3639 ③ 가안, 사용자 결정 2026-12-11): ✕로 뺀 줄의 열쇠 하나 — 이 노트 · 종류(note|document) · 대상. 서버 표 app_note_related_hidden 한 줄과 같다.
+// NOTE-관련숨기기(요청 3639번 ③ 가안, 사용자 결정 2026-12-11): ✕로 뺀 줄의 열쇠 하나 — 이 노트 · 종류(note|document) · 대상. 서버 표 app_note_related_hidden 한 줄과 같다.
 export const HIDE_KINDS = Object.freeze(['note', 'document']), DOC_ASK_MAX = 8;
 export function hideKey(noteId, kind, id) { return `${String(noteId ?? '').toLowerCase()}|${kind}|${String(id ?? '').toLowerCase()}`; }
 // 서버 줄 [{note_id, target_kind, target_id}] → 열쇠 모음. 모양이 틀린 줄은 버린다.

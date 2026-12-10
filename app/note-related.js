@@ -2,7 +2,7 @@
 // 나가지 않음)와 자료(기존 전체 검색 RPC app_search_records, owner RLS, 대표 낱말 하나로 한 번 — 같은 노트는 이 로그인 동안 다시 묻지 않음).
 // AI를 부르지 않는다. 접을 수 있는 <details>(기본 펼침 — 사진만 있는 노트는 기본 접힘, 펼침 여부는 종류마다 이 화면 메모리에만). 줄을 누르면 그 노트·자료를 연다.
 // 이 칸의 그리기 주인은 이 모듈 하나(paintRelated)다. 계산은 note-related-model.mjs.
-// NOTE-관련숨기기(요청 #3639 ③ 가안, 사용자 결정 2026-12-11, 시안 docs/design/approved/note-related-dismiss.html): 줄마다 ✕ — 누르면 이 노트의 관련 칸에서만
+// NOTE-관련숨기기(요청 3639번 ③ 가안, 사용자 결정 2026-12-11, 시안 docs/design/approved/note-related-dismiss.html): 줄마다 ✕ — 누르면 이 노트의 관련 칸에서만
 // 그 줄을 뺀다(노트·자료 자체는 그대로, 다른 노트 추천도 그대로). 뺀 기록은 서버 표(note-related-hidden-data.js), 알림 '추천에서 뺐어요 [되돌리기]'(공용 small-notice).
 // 뺀 기록을 받은 뒤에 한 번 그린다(뺀 줄이 잠깐 보였다 사라지지 않게). 표가 없는 서버(적용 전)는 ✕ 없이 지금처럼 그린다.
 import {relatedNotes, docQuery, docRows, hideKey, hiddenSet, docAsk} from './note-related-model.mjs';
