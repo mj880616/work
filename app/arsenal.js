@@ -82,7 +82,7 @@ const linkHtml = (url, label) => `<a href="${esc(url)}" target="_blank" rel="noo
 
 function reviewHtml(m) {
   const goalsUrl = safeUrl(m.goalsSource), timeUrl = safeUrl(m.goalsTimeSource);
-  // '경기 한눈에 보기'만 접는 칸(처음 펼침), 나머지 셋은 늘 펼친 칸(제목 + 글머리 목록, 접기 단추 없음, 요청 #3942).
+  // '경기 한눈에 보기'만 접는 칸(처음 펼침), 나머지 셋은 늘 펼친 칸(제목 + 글머리 목록, 접기 단추 없음, 요청 3942).
   const sections = reviewSections(m).map(s => {
     const items = `<ul>${s.items.map(item => `<li>${esc(item)}</li>`).join('')}</ul>`;
     return s.fold ? `<details class="ars-sec" data-ars-sec="${s.key}" open><summary>${esc(s.title)}</summary>${items}</details>`
