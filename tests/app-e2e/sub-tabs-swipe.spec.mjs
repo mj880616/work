@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { openReadPlace } from './helpers/shell-navigation.mjs';
 
 // V89-SW1 P1(결정 장부): 폰 하위 탭 줄은 좌우로 밀어 옆 탭으로 간다(공용 tab-swipe.js). 손짓은 실제 터치(CDP Input.dispatchTouchEvent)로 넣는다. 가짜 서버·합성 자료만 쓴다.
 // RSW1(2026-12-10 사용자 결정, 요청 3976번 "읽기에서 좌우 스와이프로 탭 이동 아예 빼자"): [읽기](읽을 거리·추천·저장한 글·아스날)는 하위 탭·[글|밑줄|메모]·
@@ -12,7 +13,8 @@ const view = page => page.evaluate(() => window.KPTURouter?.current);
 async function swipe(page, view, dx, { at = null } = {}) {
   const cdp = await page.context().newCDPSession(page);
   const p = at || await page.evaluate(sel => {
-    const r = document.querySelector(`${sel} [data-menu-sub-tabs]`).getBoundingClientRect();
+    // RTB2: [읽기] 칸은 맨 위 하위 탭 줄이 없다 — 앱 머리 줄 아래에서 민다.
+    const r = (document.querySelector(`${sel} [data-menu-sub-tabs]`) || document.querySelector('#appView > .mobile-shell-header')).getBoundingClientRect();
     return { x: Math.round(innerWidth / 2), y: Math.round(r.bottom + 200) };
   }, PANEL[view]);
   const x0 = p.x - Math.sign(dx) * Math.abs(dx) / 2;
@@ -29,15 +31,16 @@ async function open(page, query) {
 async function expectStays(page, v) { await page.waitForTimeout(400); expect(await view(page)).toBe(v); }
 
 const url = page => page.evaluate(() => location.pathname + location.search + location.hash);
-const osTab = page => page.locator('#outsideView [data-os-tab][aria-selected="true"]').getAttribute('data-os-tab');
+const barNow = page => page.locator('[data-read-bar]:visible [aria-pressed="true"]').getAttribute('data-read-bar-item');
 const rdChip = page => page.evaluate(() => document.querySelector('#readingView [data-filter-value][aria-checked="true"]')?.dataset.filterValue || '');
 
-test('P1 [읽기] 하위 탭 폰 412(RSW1): 네 하위 탭 어디서 좌우로 밀어도 화면·주소 그대로, 누르면 옮김, 뒤로가기 = 이전 하위 화면', async ({ page }) => {
+test('P1 [읽기] 폰 412(RSW1·RTB2): 추천·저장한 글·아스날 어디서 좌우로 밀어도 화면·주소 그대로, 누르면 옮김(아래 막대·제목 고르기), 뒤로가기 = 이전 화면', async ({ page }) => {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await open(page, '?view=recs');
-  await expect(page.locator('#recsView [data-menu-sub-tabs] button')).toHaveCount(4);
+  await expect(page.locator('[data-menu-sub-tabs]')).toHaveCount(0);
+  await expect(page.locator('[data-read-bar]:visible button')).toHaveCount(4);
   for (const v of ['recs', 'reading', 'arsenal']) {
-    if (v !== 'recs') { await page.locator(`${PANEL[await view(page)]} [data-menu-sub-tabs] [data-view="${v}"]`).click(); await expect.poll(() => view(page)).toBe(v); }
+    if (v !== 'recs') { await openReadPlace(page, v); await expect.poll(() => view(page)).toBe(v); }
     const before = await url(page);
     for (const dx of [-140, 140]) { await swipe(page, v, dx); await expectStays(page, v); }
     expect(await url(page)).toBe(before);
@@ -49,17 +52,18 @@ test('P1 [읽기] 하위 탭 폰 412(RSW1): 네 하위 탭 어디서 좌우로 �
   expect(errors).toEqual([]);
 });
 
-test('P1 [읽기] 읽을 거리·저장한 글 폰 412(RSW1): [글|밑줄|메모] 보기와 [저장한 글] 칩도 좌우로 밀어도 그대로', async ({ page }) => {
+test('P1 [읽기] 읽을 거리·저장한 글 폰 412(RSW1·RTB2): 아래 막대 칸과 [저장한 글] 칩도 좌우로 밀어도 그대로', async ({ page }) => {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await open(page, '?view=outside');
-  await expect(page.locator('#outsideView [data-os-tab]')).toHaveCount(3);
+  await expect(page.locator('#outsideView [data-os-tab]')).toHaveCount(0);
   const before = await url(page);
-  for (const dx of [-140, -140, 140]) { await swipe(page, 'outside', dx); await expectStays(page, 'outside'); expect(await osTab(page)).toBe('text'); }
+  for (const dx of [-140, -140, 140]) { await swipe(page, 'outside', dx); await expectStays(page, 'outside'); expect(await barNow(page)).toBe('feed'); }
   expect(await url(page)).toBe(before);
   // 누르면 옮긴다(대조).
-  await page.locator('#outsideView [data-os-tab="marks"]').click();
-  await expect.poll(() => osTab(page)).toBe('marks');
-  await page.locator('#outsideView [data-menu-sub-tabs] [data-view="reading"]').click();
+  await page.locator('[data-read-bar]:visible [data-read-bar-item="marks"]').click();
+  await expect.poll(() => barNow(page)).toBe('marks');
+  await page.locator('[data-read-bar]:visible [data-read-bar-item="saved"]').click();
+  await expect.poll(() => barNow(page)).toBe('saved');
   await expect.poll(() => view(page)).toBe('reading');
   await expect.poll(() => rdChip(page)).not.toBe('');
   const chip = await rdChip(page), at = await url(page);

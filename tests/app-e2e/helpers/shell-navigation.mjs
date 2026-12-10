@@ -135,7 +135,27 @@ export async function clickSheetSub(page,view){
   const first=await cell.getAttribute('data-view');
   await cell.click();
   await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden')&&document.querySelector('#mobileMenu')?.hidden!==false,first);
-  if(first!==view)await page.locator(`#${first}View [data-menu-sub-tabs] [data-view="${view}"]`).click();
+  if(first!==view){
+    if(group==='read')await openReadPlace(page,view);
+    else await page.locator(`#${first}View [data-menu-sub-tabs] [data-view="${view}"]`).click();
+  }
+  await page.waitForFunction(v=>window.KPTURouter?.current===v,view);
+}
+
+// RTB2(2026-12-10 사용자 결정, 요청 3992): [읽기] 칸 안에서 다른 화면으로 가는 사람의 길 — 맨 위 하위 탭 줄은 없고,
+// 저장한 글은 아래 막대 [저장한 글], 읽을 거리 칸(전체·추천·아스날)은 아래 막대 [읽을 거리] → 머리 제목 '읽을 거리 ▾' 고르기 창.
+// 폰은 앱 머리 이름 칸의 제목 단추, PC 틀은 맨 위 위치 줄의 제목 단추를 누른다(보이는 것 하나).
+export async function openReadPlace(page,view){
+  const bar=page.locator('[data-read-bar]:visible');
+  if(view==='reading'){await bar.locator('[data-read-bar-item="saved"]').click();await page.waitForFunction(()=>window.KPTURouter?.current==='reading');return}
+  const cur=await page.evaluate(()=>window.KPTURouter?.current);
+  if(!['outside','recs','arsenal'].includes(cur)){
+    await bar.locator('[data-read-bar-item="feed"]').click();
+    await page.waitForFunction(()=>['outside','recs','arsenal'].includes(window.KPTURouter?.current));
+  }
+  if(await page.evaluate(()=>window.KPTURouter?.current)===view)return;
+  await page.locator('[data-read-pick]:visible').click();
+  await page.locator(`#readPickMenu [data-read-pick-view="${view}"]`).click();
   await page.waitForFunction(v=>window.KPTURouter?.current===v,view);
 }
 

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { openReadPlace } from './helpers/shell-navigation.mjs';
 
 // NAV-파일·읽기합침(2026-11-28 19:54·19:55, 2026-11-29 07:21·07:22 사용자 결정):
 // - 메뉴 [파일] 한 칸, 그 아래 하위 줄 [업무 자료](옛 자료실). 메뉴 [읽기] 한 칸, 그 아래 [읽을 거리][추천][저장한 글][아스날].
@@ -87,8 +88,10 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
   for (const next of ['reading', 'arsenal']) {
     if (width > 760) await page.locator(`#appView > .app-nav [data-nav-sub="read"] [data-view="${next}"]`).click();
     else {
-      await expect(strip(page, await view(page)).locator('button')).toHaveText(['읽을 거리', '추천', '저장한 글', '아스날']);
-      await strip(page, await view(page)).locator(`[data-view="${next}"]`).click();
+      // RTB2(2026-12-10 사용자 결정, 요청 3992): 폰 [읽기]는 맨 위 하위 탭 줄 대신 아래 막대 + 제목 '읽을 거리 ▾' 고르기(read-bottom-bar.spec.mjs가 자세히 지킨다).
+      await expect(page.locator(`#${await view(page)}View [data-menu-sub-tabs]`)).toHaveCount(0);
+      await expect(page.locator('[data-read-bar]:visible .ds-seg-btn')).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']);
+      await openReadPlace(page, next);
     }
     await expectView(page, next);
     if (width > 760) await expect(pcHead(page, 'read')).toHaveClass(/active/);
@@ -168,7 +171,7 @@ test('저장된 메뉴 구성의 옛 칸은 합쳐 먼저 나온 자리를 지�
   await bar.nth(2).click();
   await expectView(page, 'outside');
   await expect(bar.nth(2)).toHaveAttribute('aria-current', 'page');
-  await strip(page, 'outside').locator('[data-view="reading"]').click();
+  await openReadPlace(page, 'reading'); // RTB2: 아래 막대 [저장한 글]
   await expectView(page, 'reading');
   await expect(bar.nth(2)).toHaveAttribute('aria-current', 'page');
 });

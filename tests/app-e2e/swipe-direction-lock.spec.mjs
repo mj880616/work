@@ -10,7 +10,8 @@ import { openHome } from './helpers/home-entry.mjs';
 test.use({ hasTouch: true });
 
 const view = page => page.evaluate(() => window.KPTURouter?.current);
-const smallTab = page => page.locator('#outsideView [data-os-tab][aria-selected="true"]').textContent().then(t => t.trim());
+// RTB2(2026-12-10): 화면 안 [글|밑줄|메모] 탭 줄 대신 [읽기] 아래 막대 — 눌린 칸 글자를 본다.
+const smallTab = page => page.locator('[data-read-bar]:visible [aria-pressed="true"]').textContent().then(t => t.trim());
 const scrollTop = page => page.evaluate(() => document.scrollingElement.scrollTop);
 
 // 손가락 길 [[x, y], ...]: 첫 점에 대고, 점마다 움직이고, 마지막 점에서 뗀다. 떼기 전 화면 한 장을 기다려 마지막 움직임이 먼저 닿게 한다
@@ -35,16 +36,16 @@ async function openOutside(page) {
   await page.setViewportSize({ width: 412, height: 860 });
   await openHome(page, { menuLayout: null, query: '?view=outside' });
   await expect.poll(() => view(page)).toBe('outside');
-  await expect(page.locator('#outsideView [data-os-tab]')).toHaveCount(3);
+  await expect(page.locator('[data-read-bar]:visible button')).toHaveCount(4);
   // 목록 칸에 긴 빈 칸(글 줄이 아닌 곳 — 줄 밀기 몫이 아님)을 더해 화면이 위아래로 굴러가게 한다.
   await page.evaluate(() => {
     // 목록 칸(.os-list)은 늦게 온 읽기로 다시 그려질 수 있어 그 바로 뒤(같은 #outsideRoot 안)에 둔다.
     const list = document.querySelector('#outsideRoot .os-list');
     const fill = document.createElement('div'); fill.id = 'swFill'; fill.style.height = '3000px'; list.after(fill);
   });
-  expect(await smallTab(page)).toBe('글');
+  expect(await smallTab(page)).toBe('읽을 거리');
 }
-async function expectSame(page, small = '글') {
+async function expectSame(page, small = '읽을 거리') {
   await page.waitForTimeout(400);
   await settle(page);
   expect(await view(page)).toBe('outside');
