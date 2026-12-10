@@ -129,7 +129,7 @@ for (const width of [412, 1280]) {
     const detail = page.locator('[data-note-detail]');
     await expect(detail.locator('[data-basket-read-text]')).toContainText('가상 보고서.pdf · 5쪽');
     await expect(detail.locator('[data-note-source]')).toBeHidden();
-    await expect(detail.locator('[data-note-subs]')).toContainText('제2장 현황 분석');
+    await expect(detail.locator('[data-note-read] .ed-subnote', {hasText: '제2장 현황 분석'})).toBeVisible(); // NTB2: 장 노트는 본문 끝 블록
     await shot(page, `doc-note-top-${width}`);
     expect(f.other).toEqual([]);
     expect(f.errors).toEqual([]);

@@ -1288,7 +1288,47 @@ async function notesOrder(page, width) {
     reopen: async () => { await page.reload(); await show(); await expect(row(U(100))).toBeVisible(); },
   };
 }
-const ORDER_SCREENS = [['노트 폴더', notesOrder]];
+// NOR1(2026-12-10 사용자 "순서 바꾸고 싶은데"): 폴더 안 노트 — 처음은 수정한 날 순(폴더 정렬 없음). 끌어 놓으면 그 폴더만 내가 정한 순서(서버 함수)로 바뀌고 순서가 남는다.
+// 폰은 첫 화면 폴더를 펼친 자리(#noteRows), PC는 그 폴더로 들어간 오른쪽 목록. 노트 ids는 수정한 날 내림 = 이름 차례.
+async function notesInFolderOrder(page, width) {
+  await page.setViewportSize({ width, height: 900 });
+  const errors = [], writes = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await openHome(page);
+  await installViewPrefsServer(page);
+  const F = U(300), folders = [{ id: F, workspace_id: 'w', parent_id: null, name: '가상 폴더', sort_order: 1024, created_at: '2026-10-01T00:00:00Z', color: null, note_sort: null }];
+  const notes = ['na', 'nb', 'nc', 'nd'].map((id, i) => { const t = `2026-10-${String(20 - i).padStart(2, '0')}T01:00:00Z`; return { id, workspace_id: 'w', kind: 'note', title: '가상 노트 ' + id, raw_text: '본문', occurred_at: t, created_at: t, updated_at: t, archived_at: null, ai_export_allowed: true, attachments: [], metadata: { folder_id: F, folder: '가상 폴더' } }; });
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes', r => {
+    const req = r.request(), q = new URL(req.url()).searchParams, pick = x => (!q.get('kind') || 'eq.' + x.kind === q.get('kind')) && (!q.get('id') || 'eq.' + x.id === q.get('id'));
+    if (req.method() === 'GET') return r.fulfill({ json: notes.filter(pick).map(x => structuredClone(x)) });
+    if (req.method() === 'PATCH') { const body = req.postDataJSON(), hit = notes.filter(pick); writes.push({ id: (q.get('id') || '').slice(3), body }); hit.forEach(x => Object.assign(x, structuredClone(body))); return r.fulfill({ json: hit.map(x => structuredClone(x)) }); }
+    return r.fulfill({ status: 500, json: {} });
+  });
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_folders', r => r.request().method() === 'GET' ? r.fulfill({ json: structuredClone(folders) }) : r.fulfill({ status: 500, json: {} }));
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/rpc/app_note_folder_set_sort', r => { const b = r.request().postDataJSON(); folders[0].note_sort = b.p_sort; return r.fulfill({ json: { ok: true, id: b.p_id, note_sort: b.p_sort } }); });
+  await page.route(SB + '/rest/v1/app_record_links?**', r => { const q = new URL(r.request().url()).searchParams; return q.has('note_id') ? r.fulfill({ json: [] }) : r.fallback(); });
+  const row = id => page.locator(`#noteRows [data-nx-note="${id}"]`).first();
+  const open = async () => {
+    await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 }); await page.waitForFunction(() => window.KPTURouter?.go); await page.evaluate(() => window.KPTURouter.go('basket')); await chooseBasketKind(page, 'note');
+    // 다 그려짐(STAB-노트폴더끌기시험과 같은 표시): 휴지통 줄 수가 나온 뒤에야 줄 자리가 더 바뀌지 않는다 — 그 전에 끌면 다시 그려져 끌기가 끊긴다.
+    await expect(page.locator('[data-nx-trash-item] .ft-num')).toHaveCount(1);
+    // PC 처음 오른쪽은 '최근' 줄(놓을 곳 아님, 같은 노트 줄이 보인다)이라 늘 그 폴더로 들어간다. 폰은 펼친 채 다시 열리면 그대로.
+    if (width < 1000 && await row('na').isVisible()) return;
+    if (width >= 1000) { await page.locator(`[data-nx-tree] [data-nx-folder-more="${F}"]`).click(); await page.locator('#noteDocMenu [data-nx-enter]').click(); }
+    else await page.locator(`#noteRows [data-nx-folder="${F}"] .ft-name`).first().tap();
+    await expect(row('na')).toBeVisible();
+  };
+  await open();
+  return {
+    errors, writes, ids: notes.map(n => n.id), row, folders,
+    order: () => page.locator('#noteRows [data-nx-note]').evaluateAll(els => els.map(el => el.dataset.nxNote)),
+    openMenu: async id => { const b = page.locator(`#noteRows [data-note-row-more="${id}"]`).first(); if (await b.count()) await b.click(); else await row(id).click({ button: 'right' }); await expect(page.locator('#noteDocMenu')).toBeVisible(); return page.locator('#noteDocMenu'); },
+    // 다시 연 직후 목록이 한 번 더 그려질 수 있어(같은 모양, 줄 요소만 새로) 초점이 그 줄 단추에 실제로 있는지 확인한 뒤 키를 누른다.
+    focus: async id => { const b = () => row(id).locator('button').first(); await expect(async () => { await b().focus(); await expect(b()).toBeFocused({ timeout: 300 }); }).toPass({ timeout: 5000 }); },
+    reopen: async () => { await page.reload(); await open(); },
+  };
+}
+const ORDER_SCREENS = [['노트 폴더', notesOrder], ['노트 폴더 안 노트', notesInFolderOrder]];
 for (const [name, open] of ORDER_SCREENS) for (const width of [390, 1280]) test.describe(`D6 ${name} ${width}`, () => {
   if (width < 1000) test.use({ hasTouch: true });
   test(`D6 ${name} ${width}: ⋯ 메뉴에 위로·아래로 없음, 끌어서 순서 바꾸기(새로고침해도 그대로), Alt+↑↓`, async ({ page }) => {

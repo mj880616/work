@@ -257,3 +257,26 @@
 - **C15**: PC 우클릭은 창 어디서나 [휴지통 비우기] 한 줄(창 머리·목록에 `data-ctx-trash`). 폰 꾹 누르기는 C6대로 줄 고르기(비우기는 머리 [휴지통 비우기]).
 - 사업 관리 보관 창 [휴지통] 탭에도 종류 '조직 기록'으로 함께 보인다(같은 서버 목록).
 - 남은 것: 30일 자동 비우기(6-3), 찾기(`app_search_records`)가 휴지통 담당조직의 기록을 거르지 않는 문제(③, 별도 PR).
+
+### 6-6. 사업 기록 휴지통 ①(Expand, `20261210300000_project_record_trash_cols`) — 읽는 길 전수 표(2026-12-10, TRASH4)
+
+> TRASH4-fix(2026-12-10): 첫 dry-run이 사전 확인에서 멈췄다(진행상황 표 `app_project_workstreams`의 허용 정책이 운영에만 있고 대상이 PUBLIC으로 추정 — SEC-PUBLIC정책표). 이 표들의 숨김 정책은 대상을 **PUBLIC**(모든 역할)으로 둔다. restrictive라 좁히기만 하고, authenticated 대상이면 PUBLIC 허용 정책을 타는 다른 역할을 거르지 못하기 때문이다. 기존 PUBLIC 허용 정책은 바꾸지 않고(별도 정지 지점), 사전 확인이 '진행상황 표에만·대상 PUBLIC 하나·주인 검사 조건식·항상 참 아님·anon/PUBLIC 표 권한 없음'일 때만 통과시킨다.
+
+조직 기록 ①과 같은 틀. 세 표 `app_business_records`(사업 기록 줄)·`app_project_progress_updates`(진행 기록)·`app_project_workstreams`(진행상황)에 `deleted_at` 칸과 restrictive 숨김 정책만 더한다. 아직 아무도 칸을 채우지 않으므로 화면 변화 없음. 진행 기록·진행상황의 허용 정책은 저장소에 없고 운영에만 있어(`20261023232000` 참고) 사전 확인은 이름 대신 '표마다 허용 정책 있음·anon/PUBLIC 대상 정책 없음'을 본다. 시험 `tests/security/project-record-trash-readers.test.mjs`가 아래 목록을 저장소 원문에서 고정한다.
+
+| 읽는 곳 | 종류 | 권한 | 거르기 |
+| --- | --- | --- | --- |
+| `private.app_business_records_guard` | 사업 기록 줄 지킴이(하루 50줄 세기 등) | INVOKER | 숨김 정책(휴지통 줄은 세지 않음) |
+| `private.app_report_line_marks_guard` | 보고 표시 지킴이 | INVOKER | 숨김 정책 |
+| `public.app_mcp_business_reports`·`app_mcp_project_status` | Claude 연결 읽기 | INVOKER | 숨김 정책 |
+| `public.app_mcp_write`·`app_mcp_write_undo` | Claude 연결 쓰기·되돌리기 | INVOKER | 숨김 정책 |
+| `private.app_record_overlap_guard` | 겹침 검사 | INVOKER | 숨김 정책 |
+| `public.app_search_records` | 찾기 | INVOKER | 숨김 정책 |
+| `private.app_workstream_in_context` | 참조 검사(참/거짓만) | DEFINER | 해당 없음(내용 안 내보냄) |
+| `private.app_unlink_retained_project_records` | 사업 삭제 때 연결 비우기 트리거 | DEFINER | 해당 없음(휴지통 줄도 비워야 맞음) |
+| Edge `drive-summary`(`core.mjs`) | 요약 사본(진행상황·진행 기록) | **service_role** | `deleted_at=is.null` 직접(DB 적용 뒤 배포) |
+| Edge `ai-assist`(`handler.ts`, 사업 기록 줄) | AI 자동 기록 재료 | 사용자 토큰 | 숨김 정책 |
+| Edge `record-backup`(`model.mjs`) | 내 기록 백업 | 사용자 토큰 | 숨김 정책 |
+| 화면 REST(`business-now-data.js`·`project-system-v3.js`·`journal-data.js`·`overlap-data.js`·`quick-save.js` 등) | 화면 | 사용자 토큰 | 숨김 정책 |
+
+다음 ②(줄 세움): 삭제 가로채기 트리거 3개, `app_trash_list/restore/purge` 종류 `project_record`(사업이 휴지통이면 되살리기 `TRASH_PARENT_IN_TRASH`), 화면(삭제 = 묻지 않고 휴지통 + [되돌리기], 사업 관리 휴지통 창, 우클릭 [휴지통 비우기]). ②의 DB 적용은 drive-summary ① 판 배포를 확인한 뒤에만. 그 뒤 저장한 글(`reading`) ①·②, 30일 자동 비우기(6-3), 자료실(`document`, LIBX2 뒤).

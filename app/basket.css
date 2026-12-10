@@ -786,17 +786,14 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 #noteShareSheet .ns-switch[aria-checked="true"] .ns-knob { transform:translateX(calc(var(--ds-switch-width) - var(--ds-switch-knob) - 2 * var(--ds-switch-inset))); }
 #noteShareSheet .ns-switch:disabled { opacity:.45; }
 @media (prefers-reduced-motion:reduce) { #noteShareSheet .ns-switch::before, #noteShareSheet .ns-switch .ns-knob { transition:none; } }
-/* NOTE-하위노트: 읽기 맨 위 '상위 노트 › 이 노트' 줄(위로 돌아가기)과 글 아래 '하위 노트' 목록. 글 크기·줄 높이는 공용 기준값만. */
+/* NOTE-하위노트: 읽기 맨 위 '상위 노트 › 이 노트' 줄(위로 돌아가기). 글 크기·줄 높이는 공용 기준값만.
+   NTB2: 하위 노트는 본문 속 블록(ed-doc.css .ed-subnote) — 본문(doc)이 없는 노트만 글 바로 아래 칸(.note-sub-box)에 같은 블록으로 이어 보인다. */
 #basketView .note-crumb { display:flex; flex-wrap:wrap; align-items:center; gap:0 var(--kptu-space-1); margin:0 0 var(--kptu-space-2); font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #basketView .note-crumb[hidden], #basketView .note-sub-box[hidden] { display:none; }
 #appView #basketView button.row-act.note-crumb-up { display:inline-block; width:auto; max-width:14em; margin:0; padding:var(--kptu-space-1); color:var(--kptu-primary-text); font:inherit; text-align:left; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; text-decoration:underline; }
 #basketView .note-crumb-sep { color:var(--kptu-muted); }
 #basketView .note-crumb-here { color:var(--kptu-ink); font-weight:var(--ds-weight-medium); }
-#basketView .note-sub-box { margin:var(--kptu-space-2) 0 var(--kptu-space-1); border-top:1px solid var(--kptu-border); padding-top:var(--kptu-space-1); }
-#basketView .note-sub-head { margin:0; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
-/* 하위 노트 줄글자 줄 한 줄씩 왼쪽 정렬(전역 단추 모양 — 가운데 정렬·테두리·둥근 바탕 — 을 같은 자리 규칙으로 덮는다). */
-#appView #basketView button.row-act.note-sub-row { display:block; width:100%; margin:0; padding:var(--kptu-space-2) var(--kptu-space-1); color:var(--kptu-ink); font:inherit; font-size:var(--ds-text-row); text-align:left; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-#appView #basketView button.row-act.note-sub-row:hover, #appView #basketView button.row-act.note-sub-row:focus-visible { text-decoration:underline; }
+#basketView .note-sub-box { margin:0 0 var(--kptu-space-1); }
 /* S69-98 NOTE-에버노트 ⑦ 관련 노트·자료(note-related.js): 노트 읽기 아래 접는 칸 하나, 줄은 촘촘하게 한 줄씩. */
 #basketView .note-rel-box { margin: 6px 0 2px; }
 #basketView .note-rel { border-top: 1px solid var(--kptu-border); padding-top: 4px; }
