@@ -5,6 +5,7 @@
 import { test, expect } from '@playwright/test';
 import { start } from './helpers/news-server.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { readPicked } from './helpers/read-switch.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const rid = n => `a6849000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -38,7 +39,8 @@ async function savedServer(page) {
 }
 
 const bar = page => page.locator('[data-read-bar]');
-const barItem = (page, item) => page.locator(`[data-read-bar] [data-read-bar-item="${item}"]`);
+// 누르는 칸: 폰 = 아래 막대 칸, PC = 왼쪽 [읽기] 아래 줄(RBP1 — PC 틀에는 막대가 없다, 같은 길).
+const barItem = (page, item) => page.locator(`[data-read-bar-item="${item}"]:visible`);
 const tabs = page => page.locator('#appView > .mobile-tabs');
 const title = (page, width) => page.locator(phone(width) ? '[data-mobile-view-name]' : '[data-topline-where] li:last-child');
 const pick = page => page.locator('[data-read-pick]:visible');
@@ -46,6 +48,8 @@ const current = page => page.evaluate(() => window.KPTURouter?.current);
 
 // 막대·하단바(폰)가 실제로 화면 안에 보이는지(고정 자리가 풀려 문서 끝으로 밀려도 실패한다).
 async function barsShown(page, width, pressed) {
+  await expect(readPicked(page)).toHaveText([pressed]);
+  if (!phone(width)) { await expect(bar(page)).toHaveCount(0); return; } // RBP1: PC 틀은 막대 없음
   await expect(bar(page)).toBeVisible();
   await expect(bar(page).locator('[aria-pressed="true"]')).toHaveText([pressed]);
   const vh = page.viewportSize().height;

@@ -180,7 +180,7 @@ for (const [label, width, touch] of [['폰 412 손가락', 412, true], ['PC 1280
 
       // ③ 모아 보기([읽기] 아래 막대 [밑줄] — RTB2): 요약 칸 줄에는 '요약', 본문 줄에는 칸 이름 없음.
       if (touch) await nd(page).locator('[data-nd-close]').tap();
-      await page.locator('[data-read-bar]:visible [data-read-bar-item="marks"]').click();
+      await page.locator('[data-read-bar-item="marks"]:visible').click();
       const rows = page.locator('#readingView [data-rd-marks] [data-nh-row]');
       await expect(rows).toHaveCount(3);
       const parts = await rows.evaluateAll(rs => rs.map(r => [r.querySelector('.nh-q').textContent, r.querySelector('[data-nh-part]')?.textContent || '']));

@@ -59,7 +59,7 @@ const path = (x, y, dx, dy, n = 10) => Array.from({ length: n + 1 }, (_, i) => [
 const tick = async page => { await page.clock.setFixedTime(await page.evaluate(() => Date.now() + 1000)); };
 const tab = (list, v) => list.locator(`.rd-switch [data-filter-value="${v}"]`);
 // RTB2(2026-12-10): [밑줄]은 [읽기] 아래 막대 칸(저장한 글 안 거르기 줄은 [전체 | 안 읽음]만).
-const markTab = page => page.locator('[data-read-bar]:visible [data-read-bar-item="marks"]');
+const markTab = page => page.locator('[data-read-bar-item="marks"]:visible');
 const rows = list => list.locator('.rd-row[data-rd-open]');
 const cells = list => list.locator('[data-row-swipe-act="end"]');
 const detail = page => page.locator('#readingView [data-rd-detail]:not([hidden]) .rd-title');

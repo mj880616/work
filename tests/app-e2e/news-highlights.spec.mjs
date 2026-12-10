@@ -162,7 +162,7 @@ for (const width of [412, 1440]) {
     // [밑줄] 탭: 새 것이 위, 글·매체·제목. 찾기 칸이 밑줄 글도 찾는다. 누르면 그 글의 그 자리.
     if (width <= 760) await page.goBack();
     // RTB2(2026-12-10): 옛 [밑줄] 탭은 [읽기] 아래 막대 [밑줄](저장한 글 화면의 모아 보기).
-    await page.locator('[data-read-bar]:visible [data-read-bar-item="marks"]').click();
+    await page.locator('[data-read-bar-item="marks"]:visible').click();
     const rows = page.locator('#readingView [data-rd-marks] [data-nh-row]');
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText(QUOTE);

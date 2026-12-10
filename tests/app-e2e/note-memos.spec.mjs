@@ -124,7 +124,7 @@ for (const width of [390, 1280]) {
     // 저장한 글 [메모] 탭: 이 화면 글에 남긴 메모만(지운 글 메모는 링크 꺼짐).
     if (width < 761) await page.locator('#readingView [data-rd-back]').click();
     // RTB2(2026-12-10): [메모]는 [읽기] 아래 막대 칸(개수 없음 — 줄 수로 본다).
-    const memoTab = page.locator('[data-read-bar]:visible [data-read-bar-item="memos"]');
+    const memoTab = page.locator('[data-read-bar-item="memos"]:visible');
     await expect(memoTab).toHaveText('메모');
     await memoTab.click();
     await expect(page.locator('#readingView [data-rd-memo-list] [data-memo-line]')).toHaveCount(2);
