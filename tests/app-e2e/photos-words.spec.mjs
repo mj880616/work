@@ -35,7 +35,7 @@ function wordsServer() {
 }
 
 async function fixture(page, { many = false } = {}) {
-  const state = { errors: [], lib: [], picks: [], posts: [], patches: [], deletes: [], finds: [], learns: [], failPost: false };
+  const state = { errors: [], lib: [], picks: [], posts: [], patches: [], deletes: [], finds: [], learns: [], skips: [], skipPosts: [], failPost: false };
   const first = many ? [PAGE[0], ...MANY, PAGE[1]] : PAGE;
   const words = wordsServer();
   words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'OLD1', word: '가짜말', origin: 'me' });
@@ -64,6 +64,13 @@ async function fixture(page, { many = false } = {}) {
       const items = [...keys.values()].filter(x => x.set.size === b.p_words.length).map(x => ({ s: x.s, k: x.k, d: ALL.find(p => p.id === x.k)?.day || null, w: 'word' }));
       return r.fulfill({ json: { items, more: false } });
     });
+    // PHO3 ③: 거절한 추천 표(app_photo_word_skips) — 주인 한 작업공간, 메모리 줄.
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_photo_word_skips', r => {
+      const req = r.request(), u = new URL(req.url()), eq = name => (u.searchParams.get(name) || '').replace(/^eq\./, '');
+      if (req.method() === 'GET') return r.fulfill({ json: state.skips.filter(x => x.workspace_id === eq('workspace_id') && x.source === eq('source') && x.item_key === eq('item_key')).map(x => ({ word: x.word })) });
+      if (req.method() === 'POST') { const b = req.postDataJSON(); state.skipPosts.push(b); if (!state.skips.some(x => x.item_key === b.item_key && x.word === b.word)) state.skips.push(b); return r.fulfill({ status: 201, body: '' }); }
+      return r.fulfill({ status: 405, body: '' });
+    });
     // PHO3 ②: 자동 말을 고치면 짝 기록 함수(app_photo_word_learn) 한 번.
     await page.route(u => u.origin === SB && u.pathname === '/rest/v1/rpc/app_photo_word_learn', r => { state.learns.push(r.request().postDataJSON()); return state.failLearn ? r.fulfill({ status: 404, json: { code: 'PGRST202', message: 'not found' } }) : r.fulfill({ status: 204, body: '' }); });
     await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_photo_words', async r => {
@@ -73,8 +80,8 @@ async function fixture(page, { many = false } = {}) {
         const keyQ = u.searchParams.get('item_key') || '';
         // item_key=in.("a","b") — 여러 장 공통 말 읽기.
         const keys = keyQ.startsWith('in.(') ? [...keyQ.slice(4, -1).matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(x => x[1].replace(/\\(.)/g, '$1')) : [eq('item_key')];
-        const live = u.searchParams.get('hidden_at') === 'is.null';
-        return r.fulfill({ json: words.rows.filter(x => x.workspace_id === eq('workspace_id') && x.source === eq('source') && keys.includes(x.item_key) && (!live || !x.hidden_at)) });
+        const live = u.searchParams.get('hidden_at') === 'is.null', origin = u.searchParams.get('origin') ? eq('origin') : null;
+        return r.fulfill({ json: words.rows.filter(x => x.workspace_id === eq('workspace_id') && x.source === eq('source') && keys.includes(x.item_key) && (!live || !x.hidden_at) && (!origin || x.origin === origin)) });
       }
       if (m === 'POST') {
         if (state.failPost) return r.fulfill({ status: 403, json: { code: '42501', message: 'permission denied' } });
@@ -580,6 +587,43 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       await expect.poll(() => chipTexts(dlg)).toEqual(['가짜산책×', '가짜고양이×']);
       expect(state.posts.some(p => p.word === '가짜고양이' && p.origin === 'me')).toBe(true);
       await expect(page.locator('.kptu-notice:not([hidden])', { hasText: '찾는 말을 저장하지 못했어요' })).toHaveCount(0);
+      expect(state.errors).toEqual([]);
+    });
+
+    test('PHO3 ③ 같은 날 30분 안 사진의 내 말 = 추천(점선·추천) · 누르면 내 말로 저장 · ×는 서버에 거절 기록, 다시 열어도 안 보임 · 먼 사진엔 추천 없음', async ({ page }) => {
+      const state = await fixture(page, { many: true });
+      // M01 01:00, M02 01:05, M03 01:10 … 5분 간격. M02·M03에 내 말, M03에는 자동 말(추천 안 됨).
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M02', word: '가짜소풍', origin: 'me' });
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M03', word: '가짜소풍', origin: 'me' });
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M03', word: '가짜공원', origin: 'me' });
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M03', word: '가짜나무', origin: 'auto', label: 'clip:1:food-0001' });
+      await openPhotos(page);
+      await expect(cells(page).first()).toBeVisible();
+      await openViewerInfo(page, 'M01');
+      const sug = infoPanel(page).locator('dd[data-strip-words] .pi-chip.sug');
+      await expect(sug).toHaveText(['추천가짜소풍×', '추천가짜공원×']); // 많이 붙은 순, 자동 말은 추천 안 함
+      // 모양 구분: 추천 = 짧은 점선(dotted), 자동 = 긴 점선(dashed).
+      expect(await sug.first().evaluate(n => getComputedStyle(n).borderTopStyle)).toBe('dotted');
+      // 누르면 그 사진의 내 말로 저장(POST origin me) → 추천에서 빠지고 내 말 칩.
+      await sug.first().locator('[data-strip-sug-add]').click();
+      await expect.poll(() => state.posts.some(p => p.item_key === 'M01' && p.word === '가짜소풍' && p.origin === 'me' && p.workspace_id === 'w')).toBe(true);
+      await expect(infoPanel(page).locator('.pi-chip.me')).toHaveText(['가짜소풍']);
+      await expect(sug).toHaveText(['추천가짜공원×']);
+      // × = 이 사진에 다시 추천 안 함(서버 기록 한 줄, 작은 글자).
+      await sug.first().locator('[data-strip-sug-x]').click();
+      await expect(sug).toHaveCount(0);
+      await expect.poll(() => state.skipPosts).toEqual([{ workspace_id: 'w', source: 'onedrive', item_key: 'M01', word: '가짜공원' }]);
+      await viewer(page).locator('[data-diary-viewer-close]').click();
+      await expect(viewer(page)).toBeHidden();
+      await openViewerInfo(page, 'M01');
+      await expect(infoPanel(page).locator('.pi-chip.me')).toHaveText(['가짜소풍']);
+      await expect(sug).toHaveCount(0);
+      await viewer(page).locator('[data-diary-viewer-close]').click();
+      await expect(viewer(page)).toBeHidden();
+      // 먼 사진(M27, 2시간 넘게 뒤)에는 추천이 없다.
+      await openViewerInfo(page, 'M27');
+      await expect(infoPanel(page).locator('dd[data-strip-words] [data-strip-word-add]')).toHaveCount(1);
+      await expect(sug).toHaveCount(0);
       expect(state.errors).toEqual([]);
     });
 

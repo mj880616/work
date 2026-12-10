@@ -343,6 +343,8 @@
 #appView #photosView .diary-viewer-info .pi-chip-add{padding:0 var(--ds-chip-row-pad-x);height:var(--ds-chip-row-height);color:var(--ds-photo-ink)}
 #appView #photosView .diary-viewer-info .pi-chip-input{font-size:var(--ds-text-meta);min-height:0;height:100%;padding:0 var(--ds-chip-row-pad-x);border:0;background:transparent;color:inherit;width:9em;max-width:100%;outline:0}
 #appView #photosView .diary-viewer-info .pi-chip[data-strip-editing]{outline:1px solid var(--ds-photo-ink)}
+/* PHO3 ③(요청 4092번): 추천 칩 — 자동 칩(긴 점선·'자동')과 구분해 짧은 점선(dotted)·'추천'. 글자는 자동 칩과 같은 대비. */
+#appView #photosView .diary-viewer-info .pi-chip.sug{background:transparent;border:1px dotted var(--pi-auto-ink);color:var(--pi-auto-ink)}
 @keyframes pi-wiggle{from{transform:rotate(-1.5deg)}to{transform:rotate(1.5deg)}}
 @media (prefers-reduced-motion:no-preference){
   #appView #photosView .diary-viewer-info dd[data-editing=all] .pi-chip:not([data-strip-editing]){animation:pi-wiggle .16s ease-in-out infinite alternate}
