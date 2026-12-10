@@ -156,8 +156,8 @@
   .quick-links-panel .ql-btn:hover:not(:disabled){background:var(--kptu-primary-soft)}
   .quick-links-panel .ql-btn:disabled{opacity:.55;cursor:default}
   .quick-links-panel .ql-btn:focus-visible,.quick-links-panel .ql-handle:focus-visible{outline:2px solid var(--kptu-primary-ink);outline-offset:1px}
-  .quick-links-panel .ql-primary{background:var(--kptu-primary);border-color:var(--kptu-primary);color:var(--kptu-on-primary)}
-  .quick-links-panel .ql-primary:hover:not(:disabled){background:var(--kptu-primary)}
+  .quick-links-panel .ql-primary{background:var(--ds-primary-fill,var(--kptu-primary));border-color:var(--ds-primary-fill,var(--kptu-primary));color:var(--ds-primary-fill-ink,var(--kptu-on-primary))}
+  .quick-links-panel .ql-primary:hover:not(:disabled){background:var(--ds-primary-fill,var(--kptu-primary))}
   .quick-links-panel .ql-remove{color:var(--kptu-danger);border-color:transparent;background:transparent}
   .quick-links-panel .ql-edit-list{margin:0;padding:0;list-style:none;display:grid;gap:4px}
   .quick-links-panel .ql-edit-row{display:grid;grid-template-columns:28px minmax(0,2fr) minmax(0,3fr) auto;align-items:center;gap:6px;border-radius:var(--kptu-radius-sm)}

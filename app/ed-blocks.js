@@ -27,7 +27,7 @@ export const HOLD_MS = 400;
 export const SLASH_ITEMS = [
   ['h1', '제목 1', 'h1 heading 제목 큰제목'], ['h2', '제목 2', 'h2 heading 제목'], ['h3', '제목 3', 'h3 heading 제목 작은제목'],
   ['bullet', '글머리 목록', 'bullet list ul 목록 글머리'], ['ordered', '번호 목록', 'number ordered ol 번호'], ['check', '할 일 체크', 'todo check task 할일 체크'],
-  ['quote', '인용', 'quote 인용'], ['rule', '구분선', 'hr rule divider line 구분선'], ['vrule', '세로 구분선', 'vrule vertical divider line 세로 구분선 세로선'], ['table', '표', 'table 표'],
+  ['quote', '인용', 'quote 인용'], ['rule', '구분선', 'hr rule divider line 구분선'], ['vrule', '세로 구분선', 'vrule vertical divider line columns 세로 구분선 세로선 칸 두칸 좌우'], ['table', '표', 'table 표'],
   ['photo', '사진', 'image photo picture img 사진 그림'], ['toggle', '접기 블록', 'toggle fold details 접기 토글'], ['code', '코드', 'code pre 코드'],
   // NOTE-하위노트: 새 노트를 만들어 이 줄에 그 노트로 가는 제목 줄을 넣는다(노트 열기 화면에서만 — insert.subnote가 있을 때).
   ['subnote', '하위 노트', 'subnote child sub note 하위노트 하위 노트'],
@@ -929,7 +929,8 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       case 'quote': go(pm.wrapIn(N.blockquote)); break;
       case 'code': go(pm.setBlockType(N.code_block)); break;
       case 'rule': insert.block(N.horizontal_rule.create()); break;
-      case 'vrule': insert.block(N.vertical_rule.create()); break;
+      // NOTE-칸세로선(요청 3681): 세로 구분선 = 좌우 칸 둘 + 가운데 선(편집기 insert.columns). 없는 곳은 옛 낱개 세로선.
+      case 'vrule': if (insert.columns) insert.columns(); else insert.block(N.vertical_rule.create()); break;
       case 'table': insert.table(); break;
       case 'photo': insert.photo?.(); break;
       case 'subnote': insert.subnote?.(); break;

@@ -7,5 +7,5 @@
 #basketView .quick-pill-button { min-height:30px; font-family:inherit; font-size:12px; }
 /* Retain a 44px target around the 30px painted pill, as in base-ui.css. */
 #basketView .quick-pill-button::after,.quick-pill-button::after { content:""; position:absolute; left:0; right:0; top:calc(50% - 22px); height:44px; }
-#basketView .quick-pill-primary { background:var(--kptu-primary); color:var(--kptu-on-primary); }
+#basketView .quick-pill-primary { background:var(--ds-primary-fill,var(--kptu-primary)); color:var(--ds-primary-fill-ink,var(--kptu-on-primary)); }
 #basketView .quick-text-link { padding:1px 6px; border-radius:0; font-family:inherit; font-size:12px; }
