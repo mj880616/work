@@ -72,8 +72,8 @@ test('편집기 연결: 결과 블록은 읽기 전용 덩이·바꾸기 거절�
   // 결과 블록 차례·내용 거절, 기록 블록은 맨 위 단에만(목록·접기 안으로 들어가는 변경 거절).
   assert.match(src, /const recordGuard = new pm\.Plugin\(\{filterTransaction:/);
   assert.match(src, /&& !nestedRecord\(tr\.doc\);/);
-  assert.match(src, /const plugins = \[recordGuard, recordKeys,/);
+  assert.match(src, /const plugins = \[recordGuard, subnoteGuard, recordKeys,/);
   // 기록 블록은 붙여넣기로 만들어지지 않는다(parseDOM 없음).
-  const specs = src.slice(src.indexOf('record_line: {group'), src.indexOf('horizontal_rule: {group'));
+  const specs = src.slice(src.indexOf('record_line: {group'), src.indexOf('horizontal_rule: {group')) + src.slice(src.indexOf('subnote: {group'), src.indexOf('...tables,'));
   assert.doesNotMatch(specs, /parseDOM/);
 });
