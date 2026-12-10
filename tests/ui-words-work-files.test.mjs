@@ -43,7 +43,7 @@ test("'업무 자료' 뒤 조사는 받침 없는 꼴(는·를·가·와·로)",
 
 test('대표 자리: 메뉴 하위 줄·화면 제목·찾기 칸·HWP 편집 단추·검색 종류가 업무 자료', () => {
   const html = readFileSync('app/index.html', 'utf8');
-  assert.match(html, /<a class="nav-sub-btn" data-view="library" href="\.\/\?view=library">업무 자료<\/a>/);
+  assert.match(html, /<a class="nav-sub-btn"[^>]* data-view="library" href="\.\/\?view=library">업무 자료<\/a>/);
   assert.match(html, /<h2 class="screen-title">업무 자료<\/h2>/);
   assert.match(html, /<span class="up-clip-t">업무 자료에 업로드<\/span>/);
   assert.match(readFileSync('app/library-upload.js', 'utf8'), /label:'업무 자료에서 찾기'/);

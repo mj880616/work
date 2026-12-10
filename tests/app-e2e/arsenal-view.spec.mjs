@@ -6,7 +6,7 @@ import { innerScrollers, docScroll } from './helpers/one-scroll.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { checkSplit } from './helpers/split-check.mjs';
 import { screenFind } from './helpers/screen-find.mjs';
-import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { clickSheetSub, clickView } from './helpers/shell-navigation.mjs';
 // 주소 개편 ② E1(docs/design/domain-move.md 2절): Web2 '아스날' 메뉴(?view=arsenal).
 // 메뉴 창 맨 아래(폰)·사이드바 맨 아래 묶음 끝(PC), 경기 자료 app/arsenal/matches.js는 이 화면을 처음 열 때만 한 번 불러온다.
 // 시즌·대회 거르기·상대 찾기(S70-57: 맨 위 칸 '아스날에서 찾기'), 목록 → 리뷰(폰은 한 칸 + 뒤로가기 = 목록, PC는 두 칸), 바깥 링크는 https·새 탭.
@@ -34,7 +34,7 @@ async function openArsenal(page, width) {
     // NAV-파일·읽기합침: [아스날]은 [읽기] 칸 안 하위 줄(폰은 [읽기] 화면 맨 위 하위 탭).
     await page.locator('#mobileMenuTab').click();
     await clickSheetSub(page, 'arsenal');
-  } else await page.locator('#appView>.app-nav').getByRole('link', { name: '아스날', exact: true }).click();
+  } else await clickView(page, 'arsenal'); // RLN1: 왼쪽 [읽기] 줄 '읽을 거리' → 제목 고르기 [아스날]
   await expect(page.locator('#arsenalView')).toBeVisible();
   await expect.poll(() => new URL(page.url()).searchParams.get('view')).toBe('arsenal');
 }
@@ -104,7 +104,8 @@ test('아스날 폰 390: 메뉴 창 맨 아래에서 열고, 자료는 그때 �
 test('아스날 PC 1280: 왼쪽 메뉴 [읽기] 아래 하위 줄에서 열고, 목록·리뷰 두 칸, 맨 위 경기가 골라져 있음', async ({ page }) => {
   const f = await start(page, 1280);
   // NAV-파일·읽기합침: [아스날]은 왼쪽 메뉴 [읽기] 아래 하위 줄 맨 끝.
-  await expect(page.locator('#appView>.app-nav [data-nav-sub="read"] .nav-sub-btn').last()).toHaveText('아스날');
+  // RLN1(2026-12-10 사용자 결정, 요청 4014): 왼쪽 [읽기] 아래 줄은 [읽을 거리·저장한 글·밑줄·메모] — 아스날은 '읽을 거리' 줄이 맡는 화면(제목 고르기).
+  await expect(page.locator('#appView>.app-nav [data-nav-sub="read"] .nav-sub-btn')).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']);
   expect(f.data).toEqual([]);
   await openArsenal(page, 1280);
   await expect(rows(page)).toHaveCount(ALL.length);

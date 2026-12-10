@@ -143,7 +143,7 @@ import { noteShareText, noteFileName, NOTE_SHARE_NOTE } from './note-share-model
 import { shareNoteText, shareNoteFile, openNoteSharePanel, repaintNoteSharePanel, canShareLink } from './note-share.js';
 import { shareArticleLink } from './link-share.js';
 import { sharePanelView, shareOnText, shareChipText, SHARE_MENU_LABEL } from './note-share-panel-model.mjs';
-import { PUB_ON } from './note-publish-model.mjs';
+import { PUB_ON, photoProgress, MIRROR_MAX } from './note-publish-model.mjs';
 import { paintNoteSource } from './note-import-view.js';
 import { busyTitle, noteSource } from './note-import-model.mjs';
 import {word} from './brand/brand.mjs';
@@ -998,10 +998,15 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // NOTE-게시 ③: 게시할 때·게시 중 노트를 저장한 뒤 사진을 받는 사람 쪽에도 맞춘다(뒤에서, 화면을 막지 않음). 못 올린 사진만 한 줄로 알린다.
   function pubPhotos(note) {
     if (!note?.id || !notePub.isOn(note.id)) return;
-    const owner = scope();
-    notePub.syncPhotos(note).then(r => {
-      if (owner === scope() && r?.failed) notify(`사진 ${r.failed}장은 링크에서 보이지 않아요. 노트를 다시 저장하면 다시 올려요.`, {error:true, record:false});
-    }, () => { if (owner === scope()) notify('게시한 노트 사진을 맞추지 못했어요. 노트를 다시 저장해 주세요.', {error:true, record:false}); });
+    const owner = scope(), progress = photoProgress((text, o) => owner === scope() ? notify(text, o) : null);
+    // BLP2: 새로 올릴 사진이 많으면 알림 줄에 '사진 올리는 중 n/전체'. 끝나면 닫는다(못 올린 사진이 있으면 그 알림이 이어받음).
+    notePub.syncPhotos(note, {onProgress:(d, t) => progress.step(d, t)}).then(r => {
+      progress.close();
+      // BLP2: 한 글 한도를 넘은 사진은 다시 저장해도 채워지지 않으니 까닭을 따로 말한다.
+      const left = (r?.failed || 0) - (r?.over || 0);
+      if (owner === scope() && r?.failed) notify([left > 0 ? `사진 ${left}장은 링크에서 보이지 않아요. 노트를 다시 저장하면 다시 올려요.` : '',
+        r.over ? `사진 ${r.over}장은 한 글 ${MIRROR_MAX}장을 넘어 링크에 올리지 않았어요.` : ''].filter(Boolean).join(' '), {error:true, record:false});
+    }, () => { progress.close(); if (owner === scope()) notify('게시한 노트 사진을 맞추지 못했어요. 노트를 다시 저장해 주세요.', {error:true, record:false}); });
   }
   // V91-NM1 ② NOTE-공유하나로(이슈 3790, 확정 시안 docs/design/approved/note-share-one.html): 옛 [공유]·[공유 링크 만들기·링크 복사·게시 멈춤]·
   // [블로그에 게시·다시 게시·공개 끄기]를 [공유…] 한 줄 → 창 하나(note-share.js)로. 서버 길은 그대로: 링크 = notePub(owner RLS, note-publish.js),

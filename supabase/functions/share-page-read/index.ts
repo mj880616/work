@@ -179,6 +179,17 @@ Deno.serve(createShareReadHandler({
     const { data, error } = await admin.storage.from("share-page-media").createSignedUrl(path, seconds);
     return error || !data ? null : data.signedUrl;
   },
+  // BLP2: 링크 길도 한 글의 사진 주소를 묶음마다 한 번에 받는다(handler는 SIGN_BATCH장씩 묶어 부름). 못 받은 경로는 빠진다(그 사진은 자리만).
+  async signMediaMany(paths, seconds) {
+    const out = new Map<string, string>();
+    if (!paths.length) return out;
+    const { data, error } = await admin.storage.from("share-page-media").createSignedUrls(paths, seconds);
+    if (error || !Array.isArray(data)) throw new Error("media sign failed");
+    for (const row of data) {
+      if (row && !row.error && typeof row.path === "string" && typeof row.signedUrl === "string" && paths.includes(row.path)) out.set(row.path, row.signedUrl);
+    }
+    return out;
+  },
   // 링크 미리보기 그림(image:true): 줄인 그림(긴 변 1200px 이하)을 먼저 받고, 안 되면 원래 그림을 받되 1.5MB를 넘으면 쓰지 않는다.
   // 서명 주소(60초)는 이 함수 안에서만 쓰고 밖으로 내보내지 않는다. 4초 안에 못 받으면 그림 없음.
   async imageForPath(path) {

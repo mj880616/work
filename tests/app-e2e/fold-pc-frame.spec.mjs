@@ -47,8 +47,10 @@ const MENU=[
   ['조직·사업','.nav-btn[data-view="team"]','team'], // NAV-조직사업합침: 조직 관리·사업 관리 한 메뉴(맨 앞 [조직 관리] 탭)
   ['사진','.nav-btn[data-view="photos"]','photos'],
   ['읽기','.nav-btn[data-menu-id="read"]','outside'],
-  ['저장한 글','.nav-sub-btn[data-view="reading"]','reading',false,true],
-  ['아스날','.nav-sub-btn[data-view="arsenal"]','arsenal',false,true]
+  // RLN1(2026-12-10 사용자 결정, 요청 4014): [읽기] 아래 줄 = 아래 막대 [읽을 거리·저장한 글·밑줄·메모](읽을 거리 줄은 머리와 같은 화면). 아스날은 제목 고르기.
+  ['저장한 글','.nav-sub-btn[data-read-bar-item="saved"]','reading',false,true],
+  ['밑줄','.nav-sub-btn[data-read-bar-item="marks"]','reading',false,true],
+  ['메모','.nav-sub-btn[data-read-bar-item="memos"]','reading',false,true]
 ];
 // UI-폴드메뉴이름: 좁은 칸 양 끝 폭(761·1023)도 본다.
 const SIZES=[{width:884,height:1104,rail:true},{width:1104,height:884,rail:false},{width:900,height:800,rail:true},{width:761,height:900,rail:true},{width:1023,height:768,rail:true}];
