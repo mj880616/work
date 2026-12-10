@@ -8,8 +8,8 @@ import { TOPIC_REGIONS, topicSourceKeys, parseInput, runNewsBackfill, renderSumm
 const SECRET = 'secret-value-for-test-1234567890';
 const reply = (body, status = 200) => new Response(JSON.stringify(body), { status });
 
-test('주제 묶음 목록: 카탈로그 life·culture·history·football·tech 매체만, 순서·중복 없음', () => {
-  assert.deepEqual([...TOPIC_REGIONS], ['life', 'culture', 'history', 'football', 'tech']);
+test('주제 묶음 목록: 카탈로그 주제 묶음(tech·football·life·culture·history — 언론 묶음이 아닌 region) 매체만, 순서·중복 없음', () => {
+  assert.deepEqual([...TOPIC_REGIONS].sort(), ['culture', 'football', 'history', 'life', 'tech']);
   const keys = topicSourceKeys();
   const expected = NEWS_CATALOG.filter(s => TOPIC_REGIONS.includes(s.region)).map(s => s.key);
   assert.deepEqual(keys, expected);

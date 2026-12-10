@@ -1,12 +1,14 @@
 // 뉴스 소급 수집(손으로만 실행): .github/workflows/news-backfill.yml이 부르는 스크립트.
 // news-feed POST ?action=backfill {source, days}(Edge, cron 비밀값 필수, 한 번에 최대 120건)를 매체 한 곳씩 순서대로 부른다.
-// source는 매체 키 하나 또는 'topic-all'(카탈로그 region life·culture·history·football·tech 매체 전부). 한 곳이 실패해도 다음으로 계속한다.
+// source는 매체 키 하나 또는 'topic-all'(카탈로그의 주제 묶음 매체 전부 — 언론 묶음(국내·사설·칼럼·해외)이 아닌 region, 정하는 곳은 news-catalog.ts 한 곳).
+// 한 곳이 실패해도 다음으로 계속한다.
 // 비밀값은 환경변수로만 받고 출력하지 않는다. 응답은 건수·상태 코드만 읽는다(기사 제목·본문·주소는 받아도 담지 않고 찍지 않음).
 import { appendFileSync } from 'node:fs';
-import { NEWS_CATALOG } from '../../supabase/functions/_shared/news-catalog.ts';
+import { NEWS_CATALOG, NEWS_TOPIC_REGIONS, newsTopicKeys } from '../../supabase/functions/_shared/news-catalog.ts';
 
 export const FUNCTION_BASE = 'https://xmlkxfjeagycwttklxjw.supabase.co/functions/v1/news-feed';
-export const TOPIC_REGIONS = Object.freeze(['life', 'culture', 'history', 'football', 'tech']);
+// RC1: 주제 묶음 region 목록을 여기 다시 적지 않는다(새 카테고리를 더하면 저절로 들어오게) — 카탈로그 값 그대로.
+export const TOPIC_REGIONS = NEWS_TOPIC_REGIONS;
 export const DEFAULT_DAYS = 30;
 export const MAX_DAYS = 35;
 const KEY = /^news-[a-z0-9-]{1,34}$/;
@@ -22,8 +24,7 @@ export class BackfillFailure extends Error {
   }
 }
 
-export const topicSourceKeys = (catalog = NEWS_CATALOG) =>
-  [...new Set(catalog.filter(s => TOPIC_REGIONS.includes(s.region)).map(s => s.key))];
+export const topicSourceKeys = (catalog = NEWS_CATALOG) => newsTopicKeys(catalog);
 
 export function parseInput({ source, days } = {}, catalog = NEWS_CATALOG) {
   const d = days === undefined || days === '' ? String(DEFAULT_DAYS) : days;
