@@ -309,14 +309,14 @@ export async function saveNoteDoc(id, {title, raw_text, markdown, doc, version, 
 // 고친다(날짜 줄 글·날짜 칩·상세, 새 줄, 칩을 지운 줄은 휴지통). 제목·자리는 기록을 따르므로 보내지 않는다. 읽은 판(updated_at)이 아니면 서버가 거절(STALE).
 // 태그는 그 뒤 같은 판에서만 고친다(보통 노트와 같은 PATCH). 돌아오는 값은 노트 한 줄(읽기와 같은 칸).
 export const RECORD_SAVE_MESSAGES = Object.freeze({
-  RECORD_LINE_EMPTY:'날짜 줄 글이 비었어요. 글을 쓰거나 날짜 칩을 지워 주세요.',
+  RECORD_LINE_EMPTY:'날짜 줄 글이 비었어요. 글을 쓰거나 날짜 칩을 삭제해 주세요.',
   RECORD_LINE_TOO_LONG:'날짜 줄이나 상세 글이 너무 길어요.',
-  RECORD_PARENT_IN_TRASH:'이 기록의 조직이 휴지통에 있어요. 조직을 먼저 되살려 주세요.',
+  RECORD_PARENT_IN_TRASH:'이 기록이 달린 곳이 휴지통에 있어요. 먼저 되살려 주세요.',
   BAD_INPUT:'날짜 줄 모양을 확인해 주세요(날짜 칩 날짜·상세 자리).',
 });
 export async function saveRecordNoteDoc(id, {doc, version, tags}, rt = window.KPTURuntime) {
   if (!doc || typeof doc !== 'object') throw new Error('노트 서식을 확인해 주세요.');
-  const changed = () => Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
+  const changed = () => Object.assign(new Error('노트가 그사이 바뀌었어요. 최신화한 뒤 저장해 주세요.'), {code:'note_changed'});
   if (typeof version !== 'string' || !Number.isFinite(Date.parse(version))) throw changed();
   let res;
   try { res = await rt.api('/rest/v1/rpc/app_record_note_save', {method:'POST', body:{p_note:id, p_doc:doc, p_base:version, p_props:null}}); }

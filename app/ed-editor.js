@@ -1738,7 +1738,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     dom.className = 'ed-rec-line';
     chip.className = 'ed-rec-chip'; chip.contentEditable = 'false';
     input.type = 'date'; input.className = 'ed-rec-date-input'; input.setAttribute('aria-label', '기록 날짜'); input.required = true;
-    drop.type = 'button'; drop.className = 'ed-rec-unchip'; drop.setAttribute('aria-label', '날짜 칩 지우기(보통 글로)'); drop.title = '날짜 칩 지우기 — 이 줄은 보고에서 빠져요'; drop.textContent = '✕';
+    drop.type = 'button'; drop.className = 'ed-rec-unchip'; drop.setAttribute('aria-label', '날짜 칩 삭제(보통 글로)'); drop.title = '날짜 칩 삭제 — 이 줄은 보고에서 빠져요'; drop.textContent = '✕';
     text.className = 'ed-rec-text';
     chip.append(input, drop); dom.append(chip, text);
     const paint = n => { dom.dataset.rid = n.attrs.rid || ''; if (input.value !== (n.attrs.date || '')) input.value = n.attrs.date || ''; };
