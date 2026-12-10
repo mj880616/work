@@ -688,7 +688,8 @@
       if(!rows.length)return;
       const hits=rows.filter(btn=>btn.dataset.navViews.split(' ').includes(target));
       const pick=hits.find(btn=>btn.dataset.navTab&&btn.dataset.navTab===tab)||hits.find(btn=>!btn.dataset.navTab)||null;
-      rows.forEach(btn=>{btn.classList.toggle('active',btn===pick);if(btn===pick)btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current');});
+      // 칸 머리와 같은 화면 줄(data-nav-entry = 그 화면)은 [일정]의 [달력]처럼 그 화면에서 '같은 화면 줄'(true) — 머리가 이 화면(page)이다.
+      rows.forEach(btn=>{btn.classList.toggle('active',btn===pick);if(btn===pick)btn.setAttribute('aria-current',btn.dataset.navEntry===target?'true':'page');else btn.removeAttribute('aria-current');});
     });
     // UI-모바일메뉴순서: the phone bottom tabs are marked in one place (mobile-tab-selection.mjs): exactly one is current —
     // [메뉴] while its sheet is open, else the tab of this screen ([메뉴] for screens reached through the sheet).
