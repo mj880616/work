@@ -972,7 +972,7 @@
 #appView .read-title-pick::after{ content:"▾"; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #appView .read-title-pick::before{ content:""; position:absolute; left:0; right:0; top:50%; height:var(--kptu-touch-target,44px); transform:translateY(-50%); }
 #appView .read-title-pick:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:2px; border-radius:var(--ds-radius-control); }
-.read-pick-menu button[aria-pressed="true"]{ font-weight:var(--ds-weight-medium); }
+.topline-add-menu.read-pick-menu button.row-act[aria-pressed="true"]{ font-weight:var(--ds-weight-strong); }
 
 /* ───────── UI-할일입력(2026-10-18 사용자 결정): 일정 [할 일]은 공용 [+] 대신 늘 보이는 입력 칸 + [추가] ─────────
    그리는 주인은 google-tasks.js가 붙이는 공용 빠른 입력(home-quick.js, taskOnly) 하나다. 모양은 바구니 메모 입력과 같다:
