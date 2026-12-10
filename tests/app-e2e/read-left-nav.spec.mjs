@@ -2,7 +2,8 @@
 // (메뉴 표 menu-model.mjs navRowsOf 한 곳 — 두 벌 목록 없음). 추천·아스날은 왼쪽 줄이 아니라 '읽을 거리' 줄이 맡는 화면(제목 '읽을 거리 ▾' 고르기).
 // 한 묶음 안 줄은 같은 모양이고(회색 칸 = 운영자 표시 없음) 지금 보는 줄 하나만 '왼쪽 막대 + 옅은 바탕'(선택 표시 규칙, --ds-select-bg·--kptu-shadow-select).
 // 옛 주소(?view=recs·arsenal·reading&tab=marks)로 열어도 그 화면 그대로, 왼쪽은 그 화면을 맡는 줄이 고른 줄. 폰 412는 아래 막대가 같은 구성.
-// 같은 종류 전수: 왼쪽 하위 줄이 있는 모든 묶음(일정·파일·읽기·조직·사업)에서 고른 줄은 묶음마다 하나 이하, 운영자 표시 0개.
+// 같은 종류 전수: 왼쪽 하위 줄이 있는 모든 묶음(일정·파일·읽기·조직·사업)에서 고른 줄은 묶음마다 하나 이하, 운영자 표시 0개, 왼쪽 막대는 메뉴 전체에서 하나
+// (하위 줄이 있는 칸 머리에 새던 막대 — desktop-ui.css .nav-btn.active — 도 같은 원인 '고른 표시 둘'이라 같이 고침).
 // 서버는 page.route로 흉내 낸다(운영자 기능 키 있음, 자료는 빈 목록).
 import { appOrigin } from './helpers/test-origin.mjs';
 import { test, expect } from '@playwright/test';
@@ -43,6 +44,8 @@ async function look(page) {
     return rows.map(r => { const s = getComputedStyle(r); return { on: r.matches('.active,[aria-current]'), sel: s.backgroundColor === want, bar: /inset/.test(s.boxShadow) || s.boxShadow.includes('px 0px 0px'), clear: s.backgroundColor === 'rgba(0, 0, 0, 0)', ops: r.classList.contains('ds-ops-only') }; });
   });
 }
+// 왼쪽 막대(--kptu-shadow-select, inset 그림자)가 보이는 메뉴 줄 이름들.
+const barred = page => nav(page).locator('a,button').evaluateAll(els => els.filter(e => e.getClientRects().length && /inset/.test(getComputedStyle(e).boxShadow)).map(e => e.textContent.trim()));
 async function onlyOne(page, name) {
   await expect.poll(() => picked(readRows(page))).toEqual([name]);
   await page.mouse.move(0, 0);
@@ -50,6 +53,7 @@ async function onlyOne(page, name) {
     expect(r.ops).toBe(false);
     if (r.on) { expect(r.sel).toBe(true); expect(r.bar).toBe(true); } else expect(r.clear).toBe(true);
   }
+  expect(await barred(page)).toEqual([name]); // [읽기] 머리에도 막대 없음
 }
 
 test('PC 1280: 왼쪽 [읽기] 아래 줄 = 아래 막대와 같은 네 줄·순서, 회색 칸 없음, 고른 줄 하나만', async ({ page }) => {
@@ -99,7 +103,7 @@ test('PC 1280: 운영자 기능이 없으면 [저장한 글 · 밑줄 · 메모]
   await onlyOne(page, '저장한 글');
 });
 
-// 같은 종류 전수: 왼쪽 하위 줄이 있는 묶음마다 고른 줄은 하나 이하이고 운영자 표시(회색 칸)는 없다.
+// 같은 종류 전수: 왼쪽 하위 줄이 있는 묶음마다 고른 줄은 하나 이하이고 운영자 표시(회색 칸)는 없다. 왼쪽 막대는 메뉴 전체에서 하나(칸 머리 막대 없음).
 for (const path of ['?view=calendar', '?view=tasks', '?view=files', '?view=library', '?view=team', '?view=meetings', '?view=recs', '?view=reading&tab=marks']) {
   test(`PC 1280 전수 ${path}: 하위 줄 묶음마다 고른 줄 하나 이하, 회색 칸 없음`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 860 });
@@ -108,6 +112,8 @@ for (const path of ['?view=calendar', '?view=tasks', '?view=files', '?view=libra
     const boxes = await nav(page).locator('.nav-sub').evaluateAll(bs => bs.map(b => ({ n: [...b.querySelectorAll('.nav-sub-btn')].filter(r => r.matches('.active,[aria-current]')).length, ops: b.querySelectorAll('.ds-ops-only').length })));
     expect(boxes.length).toBeGreaterThanOrEqual(4);
     for (const b of boxes) { expect(b.n).toBeLessThanOrEqual(1); expect(b.ops).toBe(0); }
+    await page.mouse.move(0, 0);
+    expect(await barred(page)).toHaveLength(1); // 왼쪽 막대(고른 표시)는 메뉴 전체에서 지금 보는 줄 하나 — 칸 머리에는 없다
   });
 }
 

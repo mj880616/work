@@ -1221,7 +1221,8 @@ html :is(
 
 /* ③ PC 사이드바(761px~ 왼쪽 세로): 지금 화면 하나만 연한 바탕 + 왼쪽 얇은 선. */
 html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):is(.active,[aria-current]):not(:has(+ .nav-sub)){ color:var(--ds-select-ink); background:var(--ds-select-bg); box-shadow:var(--kptu-shadow-select); font-weight:var(--ds-weight-medium); }
-html #appView > .app-nav .nav-btn:has(+ .nav-sub):is(.active,[aria-current]){ color:var(--kptu-primary-ink); background:transparent; font-weight:var(--ds-weight-medium); }
+/* RLN1(2026-12-10 사용자 결정 "지금 보는 줄만 왼쪽 막대 + 옅은 바탕", 요청 4014): 하위 줄이 있는 칸 머리는 묶음 표시(글자색)만 — 왼쪽 막대도 없다(desktop-ui.css .nav-btn.active의 막대가 새던 것). */
+html #appView > .app-nav .nav-btn:has(+ .nav-sub):is(.active,[aria-current]){ color:var(--kptu-primary-ink); background:transparent; box-shadow:none; font-weight:var(--ds-weight-medium); }
 /* NAV-파일·읽기합침: 하위 줄 안에 칸 머리와 같은 화면 줄(일정의 [달력]처럼 data-goto)이 없는 묶음(지금 기본 메뉴에는 없음 — V93-FT1 보강으로 [파일]에도 [드라이브] 줄이 생겼다. 표시 data-nav-head-page, topbar-actions.js paintNavSubs가 맞춤)은
    칸 머리 화면일 때 칸 머리가 그 '지금 화면 하나'다. (:has() 안에 :has()는 쓸 수 없어 표시로 고른다.) */
 html #appView > .app-nav .nav-btn[data-nav-head-page][aria-current="page"]{ color:var(--ds-select-ink); background:var(--ds-select-bg); box-shadow:var(--kptu-shadow-select); }

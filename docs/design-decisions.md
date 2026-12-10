@@ -1849,5 +1849,6 @@ PC(1024px~) 담당조직 상세 칸만 바꾼다. 왼쪽 조직 목록과 폰·7
 - PC 왼쪽 메뉴 [읽기] 아래 줄 = 아래 막대와 같은 [읽을 거리 · 저장한 글 · 밑줄 · 메모]. 추천·아스날은 왼쪽 줄이 아니라 '읽을 거리' 줄이 맡는 화면이고, 제목 '읽을 거리 ▾' 고르기 [전체 · 추천 · 아스날]로 간다(RTB2 D안).
 - 줄 목록은 메뉴 표 한 곳(`app/menu-model.mjs` 그 칸의 `rows` → `navRowsOf`)을 왼쪽 줄(`topbar-actions.js`)과 아래 막대(`read-bar-model.mjs`)가 같이 읽는다 — 두 벌 목록 없음. 운영자 기능이 없는 사람은 둘 다 [저장한 글 · 밑줄 · 메모].
 - 고른 줄은 묶음마다 하나: 맡는 화면(`data-nav-views`)과 한 화면 안 보기(`data-nav-tab`)로 라우터 한 곳(`app-router.js` syncNavigationState, `navRowAt`과 같은 규칙)이 정한다. 추천·아스날(옛 주소 포함)에서는 '읽을 거리' 줄, `?view=reading&tab=marks`는 '밑줄' 줄.
+- 하위 줄이 있는 칸 머리([일정]·[파일]·[읽기]·[조직·사업])는 묶음 표시(글자색)만 — 왼쪽 막대·바탕 없음. 왼쪽 막대는 메뉴 전체에서 지금 보는 줄 하나(`ui-standard.css` 칸 머리 규칙에 `box-shadow:none` — `desktop-ui.css` `.nav-btn.active`의 막대가 머리에 새던 것, 같은 종류 전수).
 - 누르기는 아래 막대와 같은 길 하나(`read-bar.js` — 읽을 거리 = 마지막으로 고른 읽을 거리 칸). 회색 칸(운영자 표시)은 하위 줄에 없다(위 UI-운영자줄배경색 RLN1 고침).
 - 시험: `tests/app-e2e/read-left-nav.spec.mjs`(PC 1280 네 줄·순서·고른 줄 하나·옛 주소, 같은 종류 전수, 폰 412 막대), `tests/menu-model.test.mjs`.
