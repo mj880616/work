@@ -192,7 +192,7 @@ export function isRecordNode(n) {
 // NOTE-노션편집 ①(나) 접기(toggle): its first paragraph is the line with ▸, the blocks after it fold under it. attrs.open false = folded (saved).
 // TGH1(요청 3973): the ▸ line may also be a heading (제목 1~3, the same heading node as anywhere else). A toggle saved before has a
 // paragraph there and reads as before (body size).
-// TGN1(요청 #4017): 접기 안 접기는 3단까지(TOGGLE_DEPTH_MAX). 더 깊이 온 접기(붙여넣기·끌기·옛 자료)는 그 자리에서 펼쳐
+// TGN1(요청 4017): 접기 안 접기는 3단까지(TOGGLE_DEPTH_MAX). 더 깊이 온 접기(붙여넣기·끌기·옛 자료)는 그 자리에서 펼쳐
 // 머리 줄과 안쪽 블록을 차례대로 놓는다 — 글자·사진은 잃지 않는다. 편집기(ed-editor.js)도 같은 상한으로 고친다.
 export const TOGGLE_DEPTH_MAX = 3;
 const TOP_BLOCKS = {paragraph:1, heading:1, blockquote:1, bullet_list:1, ordered_list:1, horizontal_rule:1, vertical_rule:1, code_block:1, image:1, photo_row:1, file:1, table:1, toggle:1};

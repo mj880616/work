@@ -649,7 +649,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (tidyPics(pics).some((p, i) => p !== pics[i])) return true;
     return !pics.some(p => rowOf(p) !== null) && node.attrs.tile != null;
   };
-  // TGN1(요청 #4017): 접기 안 접기는 3단까지(ed-schema TOGGLE_DEPTH_MAX, 저장 정리와 같은 상한). 붙여넣기·끌기·묶기로 더 깊이 들어온 접기는
+  // TGN1(요청 4017): 접기 안 접기는 3단까지(ed-schema TOGGLE_DEPTH_MAX, 저장 정리와 같은 상한). 붙여넣기·끌기·묶기로 더 깊이 들어온 접기는
   // 그 자리에서 펼친다(머리 줄 + 안쪽 줄이 차례대로 그 자리에 — 글자·사진은 그대로). 어떤 길로 들어와도 여기 한 곳이 고친다.
   const foldLimit = new pm.Plugin({
     appendTransaction(trs, old, st) {
@@ -1019,7 +1019,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   if (tabMoves) { delete keys.Tab; delete keys['Shift-Tab']; }
   // ED③ 노트 shortcuts (only with shortcuts: true). Headings and lists stay what the buttons make (body style, automatic markers).
   // A list or quote is not started inside a table cell, a list item or a code block (only a plain top-level line).
-  // TGN1(요청 #4017): 접기 안쪽 줄도 같은 바로 쓰기(문서 → 접기 → 접기 사슬의 본문 줄). 접기 머리 줄(▸ 줄)은 '# ' 같은 제목만(TGH1) —
+  // TGN1(요청 4017): 접기 안쪽 줄도 같은 바로 쓰기(문서 → 접기 → 접기 사슬의 본문 줄). 접기 머리 줄(▸ 줄)은 '# ' 같은 제목만(TGH1) —
   // 목록·인용·코드·구분선은 머리 줄 자리에 들어갈 수 없어 편집기 규칙이 저절로 거절한다(아래 '---'는 직접 막음).
   const holdChain = $s => { for (let d = 0; d < $s.depth; d++) { const n = $s.node(d); if (n.type !== N.doc && n.type !== N.toggle) return false; } return true; };
   const topLine = $s => $s.depth >= 1 && $s.parent.type === N.paragraph && holdChain($s);

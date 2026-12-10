@@ -36,7 +36,7 @@ export const MENU_BY_KIND = {
 };
 export const menuKeysFor = kind => (MENU_BY_KIND[kind] || MENU_BY_KIND.other).slice();
 
-// TGN1(요청 #4017): 접기 안 접기는 3단까지. folds = 그 줄을 감싼 접기 수(맨 바깥 0). 그 줄을 접기로 바꾸면 folds + 1단이 된다.
+// TGN1(요청 4017): 접기 안 접기는 3단까지. folds = 그 줄을 감싼 접기 수(맨 바깥 0). 그 줄을 접기로 바꾸면 folds + 1단이 된다.
 export {TOGGLE_DEPTH_MAX};
 export const canFoldAt = folds => (folds || 0) < TOGGLE_DEPTH_MAX;
 // TGN1: 제목 줄을 접기로 바꿀 때 안쪽으로 묶을 범위 — levels[i] = 그 줄이 제목이면 급(1~3, 제목 머리 접기도 그 급), 아니면 0.

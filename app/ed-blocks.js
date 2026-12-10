@@ -1,6 +1,7 @@
 // NOTE-노션편집 ①(나) (명진 2026-11-24 21:41 "노션의 자유로운 편집", 11-25 03:19 "블록 끌어오기는 켜고 끌 수 있게 / 때로는 블로그 글
 // 쓰기처럼"): the note editor's block parts, mounted by ed-editor.js (createDocEditor blocks·slash options). Nothing here saves.
-//   - Block handle ⋮⋮ (only while 블록 편집 is on, never on a phone): beside the top-level block under the mouse (a finger on a wider
+//   - Block handle ⋮⋮ (only while 블록 편집 is on, never on a phone): beside the block under the mouse — a top-level block or, TGN1, a line
+//     inside an open 접기 (접기 안 접기도, 3단까지) (a finger on a wider
 //     screen: the block with the cursor). Drag it to move the block (a finger: press and hold the handle, then drag); press it for the block menu (복제·지우기
 //     and 바꾸기: 본문·제목 1~3·글머리·번호·할 일·인용·접기·코드). Off = no handle, no menu, no gutter: the text looks as before (블로그 글쓰기).
 //     순서는 끌기 + 키보드 Alt+↑ / Alt+↓(글자 안 커서 또는 손잡이에 초점) — 메뉴에 순서 단추 없음(S70-04·S70-34, standard-interactions D6).
@@ -83,7 +84,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   const para = content => N.paragraph.create({style: DEFAULT_BODY}, content || null);
 
   // ── blocks ──
-  // TGN1(요청 #4017, 노션처럼 접기 안팎 같은 규칙): 블록 = 문서 바로 아래 줄 + 펼친 접기 블록 안쪽 줄(▸ 머리 줄 다음부터, 접기 안 접기도).
+  // TGN1(요청 4017, 노션처럼 접기 안팎 같은 규칙): 블록 = 문서 바로 아래 줄 + 펼친 접기 블록 안쪽 줄(▸ 머리 줄 다음부터, 접기 안 접기도).
   // 블록 하나는 문서에서 접기를 따라 내려간 자리 번호 길(path, 예: [2, 1] = 셋째 줄 접기의 안쪽 첫 줄)로 가리키고, 화면 표시(data-ed-block·data-ed-for)는
   // 그 길을 점으로 이은 글자(key, 맨 바깥 줄은 예전처럼 '3')다. folds = 그 블록을 감싼 접기 수(0 = 맨 바깥).
   // 표 칸·목록·인용 안쪽 줄은 이번에도 블록이 아니다(그 줄은 감싼 표·목록·인용 블록이 대신한다).
@@ -821,7 +822,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       if (!isTextual(node)) return;
       if (cmd === 'turn:toggle' && !canFoldAt(blk.folds)) return;
       // TGH1: a heading turned into a fold keeps its size as the ▸ line.
-      // TGN1(요청 #4017): 그리고 그 제목부터 다음 같은 급(또는 더 높은 급) 제목 앞까지를 안쪽으로 묶는다 — 문서 맨 바깥에서도, 접기 안에서도 같다.
+      // TGN1(요청 4017): 그리고 그 제목부터 다음 같은 급(또는 더 높은 급) 제목 앞까지를 안쪽으로 묶는다 — 문서 맨 바깥에서도, 접기 안에서도 같다.
       // 접기 안에 들어갈 수 없는 줄(기록 노트 날짜 줄·좌우 칸)을 만나면 그 앞에서 멈춘다.
       if (cmd === 'turn:toggle' && node.type === N.heading) {
         const parent = blk.parent, i = blk.index[blk.index.length - 1];
