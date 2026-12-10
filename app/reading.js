@@ -25,7 +25,8 @@ import {highlightRowHtml} from './now-highlights.js';
 import {sourceTag} from './text-highlights-model.mjs';
 import {visibleMarks, marksNewsOn} from './note-news-marks-model.mjs';
 import {requestNewsOpen} from './news-request.mjs';
-import {openOnScreen} from './source-open.js';
+import {openOnScreen, openTelegramItem} from './source-open.js';
+import {lockedLineHtml} from './locked-line.mjs';
 import {requestBasketNote, requestNoteDocOpen} from './basket-note-tasks.js';
 import {createNoteDoc} from './basket-data.js';
 import {bindSelectZone} from './text-select-bar.js';
@@ -562,12 +563,18 @@ const folderMenu = createAnchoredMenu({id: 'rdFolderMenu', className: 'feed-menu
   }});
 
 // [밑줄] 탭 목록: 노트 › 밑줄과 같은 줄 부품(highlightRowHtml)·같은 출처 꼬리표(sourceTag). 밑줄 줄 ⋯ = 공용 밑줄 메뉴(지우면 두 화면 모두에서 사라짐).
+// RTB2(2026-12-10): 이 목록이 [읽기] 아래 막대 [밑줄] 한 곳이 되어, 옛 읽을 거리 [밑줄] 탭(now-highlights.js)이 하던 잠금 규칙도 여기서 지킨다(SEC-기능PIN잠금):
+// 텔레그램을 잠가 두었으면 텔레그램 밑줄은 줄로 그리지 않고 맨 아래 '텔레그램 밑줄 n줄 · 잠김 [풀기]' 한 줄(공용 locked-line.mjs — 풀기는 공용 잠금 창).
+const tgLocked = () => !!window.KPTUFeatureLock?.hides?.('telegram') && !!window.KPTUFeatureLock?.settings?.();
 function marksEl(marks) {
   const list = el('div', 'rd-rows rd-marks');
   list.dataset.rdMarks = '1';
+  const shown = marks && tgLocked() ? marks.filter(h => h.source_type !== 'telegram') : marks;
+  const hidden = marks ? marks.length - shown.length : 0;
   if (!marks) list.insertAdjacentHTML('beforeend', waitHtml({rows: 4, h: 56}));
-  else if (!marks.length) list.append(emptyEl(emptyText('marks', 0)));
-  else list.insertAdjacentHTML('beforeend', `<div class="nh-list">${marks.map(h => highlightRowHtml(h, {src: sourceTag(h)})).join('')}</div>`);
+  else if (!shown.length) { if (!hidden || findQuery) list.append(emptyEl(emptyText('marks', 0))); }
+  else list.insertAdjacentHTML('beforeend', `<div class="nh-list">${shown.map(h => highlightRowHtml(h, {src: sourceTag(h)})).join('')}</div>`);
+  if (hidden) list.insertAdjacentHTML('beforeend', lockedLineHtml({features: ['telegram'], label: '텔레그램 밑줄', count: hidden, cls: 'nbx-faint forget-locked', attrs: 'data-nh-locked'}));
   return list;
 }
 // S69-94 NOTE-메모통일 [메모] 탭: 이 화면 글(저장한 글)에 남긴 메모 + 읽을 거리에서 저장한 글(연결된 기사·성명)에 남긴 메모. 노트 [메모]와 같은 줄 부품(memoRowHtml).
@@ -585,6 +592,8 @@ const readingMemoTitle = m => (m.target_type === 'reading' && rowOf(m.target_id)
 const memoThread = createMemoThread();
 let memoHost = null;
 onMemos(() => { if (window.KPTURouter?.current === 'reading') drawList(); });
+// 기능 잠금이 풀리거나 다시 잠기면(텔레그램 밑줄 한 줄 ↔ 줄들) 밑줄 보기만 다시 그린다.
+window.addEventListener('kptu:feature-lock-changed', () => { if (window.KPTURouter?.current === 'reading' && keepFilter(state.filter) === 'marks') drawList(); });
 function memosEl() {
   const list = el('div', 'rd-rows rd-memos-list');
   list.dataset.rdMemoList = '1';
@@ -609,6 +618,12 @@ function openMark(h) {
     return;
   }
   if (h.source_type === 'note') { requestBasketNote(h.source_id); void window.KPTURouter?.openFrom?.('basket')?.catch?.(() => {}); return; }
+  // 텔레그램 원문 밑줄: 텔레그램 화면에서 그 방·날·소식 원문을 열고 그 밑줄 자리로(옛 읽을 거리 [밑줄] 탭과 같은 길 — 뒤로가기 한 번 = 이 목록).
+  if (h.source_type === 'telegram') {
+    void openTelegramItem(h.source_id, {highlight: h.id}).then(ok => { if (!ok) notify('원래 글을 찾지 못했어요 · 밑줄은 그대로 있어요', {record: false}); },
+      () => notify('원래 글을 찾지 못했어요 · 밑줄은 그대로 있어요', {record: false}));
+    return;
+  }
   // SUMMARY-자료요약노트 ③: 옛 브리핑 밑줄은 그 자료를 가리키는 요약 노트로(없으면 알림 한 줄, 밑줄은 그대로).
   if (h.source_type === 'brief') {
     void Promise.all([import('./summary-note-create.js'), import('./summary-note-model.mjs')])

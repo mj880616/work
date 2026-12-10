@@ -96,6 +96,7 @@ function fitHead() {
   const b = tools.querySelector('[data-nw-media]'), line = tools.closest('.mobile-shell-header, [data-app-topline]');
   if (!b) return;
   b.classList.remove('is-tight'); b.style.removeProperty('--nw-dd-max');
+  line?.removeAttribute('data-head-tight');
   if (!line || tools.hidden || !line.offsetParent) return;
   // 모자란 폭 = 머리 줄 밖으로 넘친 만큼 + 화면 이름·새 글 수가 잘린 만큼 + 찾기 자리(돋보기)가 눌린 만큼(줄어들 수 있는 칸은 넘치기 전에 먼저 눌린다).
   const name = line.querySelector('[data-mobile-view-name], .topline-where [aria-current]'), find = line.querySelector('.mobile-shell-find');
@@ -106,6 +107,8 @@ function fitHead() {
   const over = () => out() + cut(name) + cut(note) + squeezed(find);
   if (over() <= 1) return;
   b.classList.add('is-tight');
+  // RTB2: 제목이 '읽을 거리 ▾' 단추라 아주 좁은 폰(344 등)에서는 머리 줄 칸 사이를 한 단계 좁힌다(글자·단추 크기는 그대로, CSS topbar-actions.css).
+  if (over() > 1) line.setAttribute('data-head-tight', '');
   for (let i = 0; i < 3; i++) { // 칩을 줄이면 다른 칸이 다시 펴지므로 두세 번 맞춘다
     const left = over();
     if (left <= 1) break;
