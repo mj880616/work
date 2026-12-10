@@ -155,18 +155,21 @@ export function createBasketHandler(
       let previous: Attachment[] = [];
       let updatedAt = "";
       let noteKind = "";
-      if (noteId) {
-        stage = "note_lookup";
-        // TRASH-다른삭제 5단계: 서버 키는 RLS(휴지통 숨김 정책)를 건너뛰므로 휴지통 노트(deleted_at 있음)에는 첨부를 올리지 않는다.
-        // DB 적용 전에는 deleted_at 칸이 없어 42703으로 거절되므로, 그때만 거르기 없이 한 번 더 읽는다.
+      // TRASH-다른삭제 5단계: 서버 키는 RLS(휴지통 숨김 정책)를 건너뛰므로 휴지통 노트(deleted_at 있음)에는 첨부를 올리지 않는다.
+      // DB 적용 전에는 deleted_at 칸이 없어 42703으로 거절되므로, 그때만 거르기 없이 한 번 더 읽는다. 첫 읽기와 저장 직전 다시 읽기(요청 3669)가 이 한 길을 쓴다.
+      const readNote = async () => {
         const lookup = (live: boolean) => {
           const query = admin.from("app_notes").select(
             "id,kind,attachments,updated_at",
-          ).eq("id", noteId).eq("workspace_id", member.workspace_id);
+          ).eq("id", noteId!).eq("workspace_id", member.workspace_id);
           return (live ? query.is("deleted_at", null) : query).maybeSingle();
         };
-        let found = await lookup(true);
-        if (found.error?.code === "42703") found = await lookup(false);
+        const found = await lookup(true);
+        return found.error?.code === "42703" ? await lookup(false) : found;
+      };
+      if (noteId) {
+        stage = "note_lookup";
+        const found = await readNote();
         const { data: note, error } = found;
         if (error) throw new UploadError(503, "note_lookup_failed", stage);
         if (!note) throw new UploadError(404, "note_not_found", stage);
@@ -252,14 +255,7 @@ export function createBasketHandler(
         for (let turn = 0; ; turn++) {
           const result = await saveOnce();
           if (result.error || result.data || turn >= NOTE_SAVE_RETRIES) return result;
-          const lookup = (live: boolean) => {
-            const query = admin.from("app_notes").select(
-              "id,kind,attachments,updated_at",
-            ).eq("id", noteId!).eq("workspace_id", member.workspace_id);
-            return (live ? query.is("deleted_at", null) : query).maybeSingle();
-          };
-          let again = await lookup(true);
-          if (again.error?.code === "42703") again = await lookup(false);
+          const again = await readNote();
           const now = again.data;
           if (
             again.error || !now || !Array.isArray(now.attachments) ||
