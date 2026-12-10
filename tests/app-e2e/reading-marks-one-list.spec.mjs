@@ -5,6 +5,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
+import { readPicked } from './helpers/read-switch.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const A = 'a6900000-0000-4000-8000-000000000001', GONE = 'a6900000-0000-4000-8000-000000000009';
@@ -60,10 +61,10 @@ async function readingMarks(page) {
   await page.evaluate(() => window.KPTURouter.go('reading'));
   await expect(page.locator('#readingView')).toBeVisible();
   // RTB2(2026-12-10): [밑줄]은 [읽기] 아래 막대 칸(개수 없음 — 줄 수로 본다).
-  const tab = page.locator('[data-read-bar]:visible [data-read-bar-item="marks"]');
+  const tab = page.locator('[data-read-bar-item="marks"]:visible');
   await expect(tab).toHaveText('밑줄');
   await tab.click();
-  await expect(tab).toHaveAttribute('aria-pressed', 'true');
+  await expect(readPicked(page)).toHaveText('밑줄'); // RBP1: 폰 = 막대 눌린 칸, PC = 왼쪽 고른 줄
   return tab;
 }
 // 노트 보기 [밑줄](NOTE-밑줄탭 — 옛 폴더 '밑줄' 줄 자리)을 열고 출처 칩 '전체 n'으로 개수를 본다.

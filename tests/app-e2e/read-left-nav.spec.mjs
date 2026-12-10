@@ -2,6 +2,7 @@
 // (메뉴 표 menu-model.mjs navRowsOf 한 곳 — 두 벌 목록 없음). 추천·아스날은 왼쪽 줄이 아니라 '읽을 거리' 줄이 맡는 화면(제목 '읽을 거리 ▾' 고르기).
 // 한 묶음 안 줄은 같은 모양이고(회색 칸 = 운영자 표시 없음) 지금 보는 줄 하나만 '왼쪽 막대 + 옅은 바탕'(선택 표시 규칙, --ds-select-bg·--kptu-shadow-select).
 // 옛 주소(?view=recs·arsenal·reading&tab=marks)로 열어도 그 화면 그대로, 왼쪽은 그 화면을 맡는 줄이 고른 줄. 폰 412는 아래 막대가 같은 구성.
+// RBP1(2026-12-10 사용자 "pc에서 하단 탭을 보여주면 어떡해"): PC 틀에는 아래 막대가 없다 — 이 줄이 그 일을 한다.
 // 같은 종류 전수: 왼쪽 하위 줄이 있는 모든 묶음(일정·파일·읽기·조직·사업)에서 고른 줄은 묶음마다 하나 이하, 운영자 표시 0개, 왼쪽 막대는 메뉴 전체에서 하나
 // (하위 줄이 있는 칸 머리에 새던 막대 — desktop-ui.css .nav-btn.active — 도 같은 원인 '고른 표시 둘'이라 같이 고침).
 // 서버는 page.route로 흉내 낸다(운영자 기능 키 있음, 자료는 빈 목록).
@@ -62,7 +63,7 @@ test('PC 1280: 왼쪽 [읽기] 아래 줄 = 아래 막대와 같은 네 줄·순
   await page.setViewportSize({ width: 1280, height: 860 });
   await boot(page, '?view=outside');
   await expect(readRows(page)).toHaveText(ROWS);
-  await expect(page.locator('[data-read-bar]:visible .ds-seg-btn')).toHaveText(ROWS); // 아래 막대와 같은 구성·순서
+  await expect(page.locator('[data-read-bar]')).toHaveCount(0); // RBP1: PC 틀에는 아래 막대가 없다(이 줄이 같은 일)
   await onlyOne(page, '읽을 거리');
   await page.screenshot({ path: `${SHOTS}pc-1280-outside.png` });
   // 왼쪽 줄을 누르면 그 자리, 고른 줄은 늘 하나.
@@ -71,7 +72,7 @@ test('PC 1280: 왼쪽 [읽기] 아래 줄 = 아래 막대와 같은 네 줄·순
     await expect.poll(() => current(page)).toBe(view);
     await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe(tab);
     await onlyOne(page, name);
-    await expect(page.locator(`[data-read-bar]:visible [aria-pressed="true"]`)).toHaveText([name]); // 아래 막대도 같은 칸
+    await expect(page.locator('[data-read-bar]')).toHaveCount(0); // RBP1: 어느 화면에서도 아래 막대 없음
   }
   // 추천·아스날(제목 고르기)에서도 왼쪽은 '읽을 거리' 줄.
   for (const view of ['recs', 'arsenal']) {
@@ -95,11 +96,11 @@ for (const [path, view, name] of [['?view=recs', 'recs', '읽을 거리'], ['?vi
   });
 }
 
-test('PC 1280: 운영자 기능이 없으면 [저장한 글 · 밑줄 · 메모] — 아래 막대와 같다', async ({ page }) => {
+test('PC 1280: 운영자 기능이 없으면 [저장한 글 · 밑줄 · 메모] — 폰 아래 막대와 같은 구성', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   await boot(page, '?view=reading', { features: [] });
   await expect(readRows(page)).toHaveText(['저장한 글', '밑줄', '메모']);
-  await expect(page.locator('[data-read-bar]:visible .ds-seg-btn')).toHaveText(['저장한 글', '밑줄', '메모']);
+  await expect(page.locator('[data-read-bar]')).toHaveCount(0); // RBP1
   await onlyOne(page, '저장한 글');
 });
 

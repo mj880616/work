@@ -7,6 +7,7 @@ import { openHome } from './helpers/home-entry.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 import { installTgServer, telegramRows, T } from './helpers/tg-room-day-server.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { readPicked } from './helpers/read-switch.mjs';
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const QUOTE = '다음 주 화요일 두 시로 잡혔어요';
 // 긴 글(6줄 접힘) 맨 끝의 밑줄.
@@ -46,7 +47,7 @@ async function fixture(page, width, { locked = false } = {}) {
     await clickSheetSub(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 → 읽을 거리
   } else await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click(); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
   await expect(page.locator('#outsideView')).toBeVisible();
-  await page.locator('[data-read-bar]:visible [data-read-bar-item="marks"]').click();
+  await page.locator('[data-read-bar-item="marks"]:visible').click();
   await expect(page.locator('#readingView [data-rd-marks]')).toBeVisible();
   await expect(page.locator('#readingView [data-nh-row]')).toHaveCount(locked ? 0 : 2);
   return errors;
@@ -70,7 +71,7 @@ for (const width of [412, 1280]) {
     await expect(mark).not.toHaveAttribute('data-journal-flash', /.*/, { timeout: 5000 });
     await back(page, width);
     await expect(page.locator('#readingView')).toBeVisible();
-    await expect(page.locator('[data-read-bar]:visible [data-read-bar-item="marks"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(readPicked(page)).toHaveText('밑줄'); // 폰 = 아래 막대 눌린 칸, PC = 왼쪽 [읽기] 아래 고른 줄(RBP1)
     await expect(row(page, QUOTE)).toBeVisible();
     expect(errors).toEqual([]);
   });

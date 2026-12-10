@@ -111,11 +111,12 @@ for(const [width,view] of [[412,'reading'],[412,'outside'],[1280,'reading']])tes
   test.setTimeout(60000);
   await page.setViewportSize({width,height:860});
   await boot(page,{operator:true,view});
-  // RTB2(2026-12-10 사용자 결정, 요청 3992): [읽기] 칸은 맨 위 하위 탭 줄 대신 아래 막대 [읽을 거리·저장한 글·밑줄·메모](모든 폭) — 그 막대도 같은 규칙.
+  // RTB2(2026-12-10 사용자 결정, 요청 3992): [읽기] 칸은 맨 위 하위 탭 줄 대신 아래 막대 [읽을 거리·저장한 글·밑줄·메모](폰 틀) — 그 막대도 같은 규칙.
   await expect(page.locator('[data-menu-sub-tabs="read"]')).toHaveCount(0);
+  // RBP1(2026-12-10 사용자 "pc에서 하단 탭을 보여주면 어떡해"): 아래 막대는 폰 틀에만 — PC 틀은 왼쪽 하위 줄이 맡아 막대가 없다.
   const strip=page.locator('[data-read-bar]').filter({visible:true});
-  await expect(strip.locator('.ds-seg-btn')).toHaveCount(4);
-  await expect(strip.locator(`.ds-seg-btn[data-read-bar-item="${view==='reading'?'saved':'feed'}"]`)).toHaveAttribute('aria-pressed','true');
+  await expect(strip.locator('.ds-seg-btn')).toHaveCount(width<=760?4:0);
+  if(width<=760)await expect(strip.locator(`.ds-seg-btn[data-read-bar-item="${view==='reading'?'saved':'feed'}"]`)).toHaveAttribute('aria-pressed','true');
   for(const row of await segBgs(page)){
     expect(row.ops).toBe(0);
     expect(row.bgs.length).toBeLessThanOrEqual(1);
