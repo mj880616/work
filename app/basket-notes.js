@@ -32,7 +32,7 @@ import { noteParentReady, createNoteDoc, readNoteDocs, readNoteDoc, detachNoteFi
 import { readNoteFolders, createNoteFolder, updateNoteFolder, deleteNoteFolder, setNoteFolderColor, setNoteFolderSort } from './note-folders-data.js';
 // FOLDER-순서·색 ②(S49-38): 폴더 색·끌기 순서 공용 부품(folder-look-model.mjs 계산, folder-look.js 그림, reorder-drag.js 끌기).
 import { mountReorder } from './reorder-drag.js';
-import { bindMarquee, onGrip } from './marquee-select.js'; // LIST-DRAG(#3658): 노트 목록 사각형 고르기(S4·S12)
+import { bindMarquee, onGrip } from './marquee-select.js'; // LIST-DRAG(요청 3658): 노트 목록 사각형 고르기(S4·S12)
 import { MOUSE_QUERY } from './input-kind.mjs';
 import { folderIconHtml, colorChoiceHtml, colorFromButton } from './folder-look.js';
 import { colorOf, sortNotesManual, placeAt, stepPlan, noteOrderOf, isSamePlace, NOTE_SORT_NAMES, isNoteSort, folderDropPlan } from './folder-look-model.mjs';
@@ -2604,7 +2604,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     pick.toggle(keys, {anchor:false});
     renderList();
   }
-  // LIST-DRAG(요청 #3658, 기준표 S2·S3 — [파일]·자료실과 같은 규칙): PC 마우스 Ctrl(⌘)+클릭 = 하나씩 더하기·빼기(고르기 중이 아니어도 켬),
+  // LIST-DRAG(요청 3658, 기준표 S2·S3 — [파일]·자료실과 같은 규칙): PC 마우스 Ctrl(⌘)+클릭 = 하나씩 더하기·빼기(고르기 중이 아니어도 켬),
   // Shift+클릭 = 마지막으로 고른 줄(없으면 지금 연 노트)부터 누른 줄까지. 고른 상태 주인은 공용 선택 모드(select-mode.js pick) 하나.
   // 반환: 이 누름을 고르기로 받았는지(받았으면 노트를 열지 않는다).
   function modPick(key, e) {
@@ -2750,7 +2750,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   const blankOver = hit => (wideList.matches && blankRootAt(hit, {zone:'[data-nx-tree]', rows:'.ft-row,[data-reorder-id],[data-nx-box="recent"],[data-nx-box="more"]'}) && keyEls('o').length ? 'o' : null);
   mountReorder(host, {whole:true, altStep:true, onStep:(key, dir) => stepKey(key, dir), zones:{resolve:resolveOver, blank:blankOver}, onHover:showHover, onDrop:handleDrop, onHold:handleHold, ghost:(el, key) => dragLabel(key),
     canDrag:key => (key.startsWith('n:') || key.startsWith('f:')) && canReorder() && !busy, canHold:key => holdKey(key) && !busy});
-  // LIST-DRAG(요청 #3658, 기준표 S4·S12 — [파일]·자료실과 같은 공용 marquee-select.js): PC 마우스로 노트 목록(폴더 보기·목록 보기)의 빈 곳에서 끌면 사각형,
+  // LIST-DRAG(요청 3658, 기준표 S4·S12 — [파일]·자료실과 같은 공용 marquee-select.js): PC 마우스로 노트 목록(폴더 보기·목록 보기)의 빈 곳에서 끌면 사각형,
   // 닿은 노트 줄·폴더 줄을 고른다. 줄은 아이콘 + 이름 글자 위만 '잡아 옮기기'(공용 onGrip), 같은 줄의 나머지(날짜·태그·폴더 칸·이름 오른쪽 빈 곳)는 빈 곳.
   // 왼쪽 나무 줄·단추·입력칸·메뉴·고르기 막대는 건드리지 않는다. Ctrl·Shift와 끌면 더하기. 고른 상태 주인은 선택 모드 pick 하나(따로 목록을 두지 않음).
   const NX_GRIP = {icon:'.ft-ico,.note-pin', name:'.basket-title-text,.ft-name'};
