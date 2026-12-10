@@ -208,6 +208,21 @@ test('NTR3 DB-2: saving a record note writes the org records and business report
    const touched=structuredClone(note.doc);touched.doc.content[0].content=[{type:'text',text:'몰래'}];
    await assert.rejects(q('update public.app_notes set doc=$2 where id=$1',[note.id,touched]),/RECORD_NOTE_SERVER_PART/);
   });
+  await t.test('weekly report, work journal and HWP inputs are the same: a note save leaves the record row exactly as the org record screen would',async()=>{
+   // 주간보고·업무일지·한글 파일은 조직 기록 행(raw_text·detail_text·occurred_at·deleted_at·doc)을 읽는다(⑤ 전까지 그대로).
+   // 같은 고침을 기록 화면(표 PATCH)과 노트 저장(이 함수)으로 각각 한 뒤 두 행의 읽는 칸이 같은지 본다.
+   await q("insert into public.app_suborganization_updates(id,organization_id,occurred_at,raw_text,detail_text) values ($1,$3,'2026-11-10 09:15+09','화면 쪽','상세'),($2,$3,'2026-11-10 09:15+09','노트 쪽','상세')",[id(41),id(42),ORG_A]);
+   await q("update public.app_suborganization_updates set raw_text='같은 고침', detail_text='새 상세\n둘째', occurred_at='2026-11-12 09:15+09', doc=null where id=$1",[id(41)]);
+   note=await orgNote();
+   const c=structuredClone(note.doc.doc.content);
+   const i=c.findIndex(x=>x.type==='record_line'&&x.attrs.rid===id(42));
+   c[i].content=[{type:'text',text:'같은 고침'}];c[i].attrs.date='2026-11-12';
+   c[i+1].content=[para('새 상세'),para('둘째')];
+   await save(note.id,c,note.updated_at);
+   const read=async rid=>(await pool.query("select raw_text,detail_text,occurred_at,deleted_at,doc,organization_id from public.app_suborganization_updates where id=$1",[rid])).rows[0];
+   assert.deepEqual(await read(id(42)),await read(id(41)));
+   note=await orgNote();
+  });
   await t.test('other workspaces: a stranger gets NOT_FOUND for my note and cannot reach my org through their own note',async()=>{
    await assert.rejects(save(note.id,note.doc.doc.content,note.updated_at,null,STRANGER),/NOT_FOUND/);
    await as('authenticated',STRANGER,c=>c.query("insert into public.app_suborganization_updates(organization_id,raw_text) values ($1,'B 기록')",[ORG_B]));
