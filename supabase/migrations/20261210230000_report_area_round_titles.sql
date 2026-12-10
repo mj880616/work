@@ -103,7 +103,7 @@ security definer
 set search_path = ''
 as $$
   select case when pg_catalog.char_length(h) >= 2 then h end
-    from (select pg_catalog.lower(pg_catalog.regexp_replace(coalesce(pg_catalog.substring(coalesce(p, '') from '^[^0-9]*'), ''),
+    from (select pg_catalog.lower(pg_catalog.regexp_replace(coalesce(pg_catalog.substring(coalesce(p, ''), '^[^0-9]*'), ''),
                    '[[:space:][:punct:]·ㆍ・]+', '', 'g')) as h) x
 $$;
 
@@ -203,8 +203,8 @@ begin
     v_area := private.app_report_area_guess(new.workspace_id, new.id, new.series_name, new.title);
     if v_area is not null then
       new.business_area_id := v_area;
-      insert into public.app_report_area_fills (meeting_id, workspace_id, area_id, how) values (new.id, new.workspace_id, v_area, 'save')
-        on conflict (meeting_id) do update set area_id = excluded.area_id, how = excluded.how, at = pg_catalog.now();
+      delete from public.app_report_area_fills where meeting_id = new.id;
+      insert into public.app_report_area_fills (meeting_id, workspace_id, area_id, how) values (new.id, new.workspace_id, v_area, 'save');
     end if;
   end if;
   return new;
@@ -779,7 +779,8 @@ begin
                and m.business_area_id is null and m.project_id is null and not m.business_area_none) g
      where g.area is not null;
     exit when v_ids is null;
-    with u as (select x.id, x.area from pg_catalog.unnest(v_ids, v_areas) x(id, area)),
+    delete from public.app_report_area_fills f where f.meeting_id = any (v_ids);
+    with u as (select x.id, x.area from rows from (pg_catalog.unnest(v_ids), pg_catalog.unnest(v_areas)) x(id, area)),
     done as (
       update public.app_meetings m set business_area_id = u.area
         from u
@@ -787,8 +788,7 @@ begin
       returning m.id, m.workspace_id, m.business_area_id
     )
     insert into public.app_report_area_fills (meeting_id, workspace_id, area_id, how)
-    select d.id, d.workspace_id, d.business_area_id, 'backfill' from done d
-    on conflict (meeting_id) do update set area_id = excluded.area_id, how = excluded.how, at = pg_catalog.now();
+    select d.id, d.workspace_id, d.business_area_id, 'backfill' from done d;
     get diagnostics v_n = row_count;
     new.filled := new.filled + v_n;
     v_round := v_round + 1;
