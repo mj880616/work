@@ -7,15 +7,15 @@ import { openReadPlace } from './helpers/shell-navigation.mjs';
 // [저장한 글] 칩 모두 밀어도 그대로(눌러서만 옮김). 켜고 끄는 판정은 menu-model.mjs의 tabSwipe 한 곳. [파일] 하위 탭 밀기와 줄 밀기는 그대로.
 test.use({ hasTouch: true });
 
-const PANEL = { files: '#filesView', library: '#libraryView', brief: '#briefView', outside: '#outsideView', recs: '#recsView', reading: '#readingView', arsenal: '#arsenalView' };
+const PANEL = { files: '#filesView', library: '#libraryView', outside: '#outsideView', recs: '#recsView', reading: '#readingView', arsenal: '#arsenalView' };
 const view = page => page.evaluate(() => window.KPTURouter?.current);
 
 async function swipe(page, view, dx, { at = null } = {}) {
   const cdp = await page.context().newCDPSession(page);
   const p = at || await page.evaluate(sel => {
-    // RTB2: [읽기] 칸은 맨 위 하위 탭 줄이 없다 — 앱 머리 줄 아래에서 민다.
-    const r = (document.querySelector(`${sel} [data-menu-sub-tabs]`) || document.querySelector('#appView > .mobile-shell-header')).getBoundingClientRect();
-    return { x: Math.round(innerWidth / 2), y: Math.round(r.bottom + 200) };
+    // V93-FT1: 하단바 위 탭 줄([파일])이면 화면 가운데 높이에서 민다(줄 아래 200px은 화면 밖). RTB2: [읽기] 칸은 하위 탭 줄이 없다 — 앱 머리 줄 아래에서 민다.
+    const el = document.querySelector(`${sel} [data-menu-sub-tabs]`), r = (el || document.querySelector('#appView > .mobile-shell-header')).getBoundingClientRect();
+    return { x: Math.round(innerWidth / 2), y: el && getComputedStyle(el).position === 'fixed' ? Math.round(innerHeight / 2) : Math.round(r.bottom + 200) };
   }, PANEL[view]);
   const x0 = p.x - Math.sign(dx) * Math.abs(dx) / 2;
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: p.y }] });
@@ -92,14 +92,16 @@ test('P1 하위 탭 밀기: 가로 스크롤 칸·입력 칸·글 쓰는 칸·�
   await expect.poll(() => view(page)).toBe('library');
 });
 
-test('P1 [파일] 하위 탭 폰 412: 회귀 없음 — 왼쪽으로 업무 자료·자료 요약 링크, 오른쪽으로 앞 탭, 맨 앞에서 그대로, 뒤로가기', async ({ page }) => {
+test('P1 [파일] 하위 탭 폰 412: 회귀 없음 — 왼쪽으로 업무 자료, 맨 끝·맨 앞에서 그대로(V93-FT1: 자료 요약 없음), 뒤로가기', async ({ page }) => {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await open(page, '?view=files');
   await swipe(page, 'files', -140);
   await expect.poll(() => view(page)).toBe('library');
-  await swipe(page, 'library', -140); // [자료 요약]은 화면 칸이 없는 링크 — 노트의 '자료 요약' 폴더로 간다(SUMMARY-자료요약노트 ③)
-  await expect.poll(() => view(page)).toBe('basket');
+  await swipe(page, 'library', -140); // V93-FT1: [자료 요약] 줄은 없앴다 — 맨 끝
+  await expectStays(page, 'library');
   await page.goBack();
+  await expect.poll(() => view(page)).toBe('files');
+  await page.goForward();
   await expect.poll(() => view(page)).toBe('library');
   await swipe(page, 'library', 140);
   await expect.poll(() => view(page)).toBe('files');

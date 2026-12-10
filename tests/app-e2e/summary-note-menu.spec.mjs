@@ -1,4 +1,4 @@
-// SUMMARY-자료요약노트 ③: 옛 [브리핑 룸] 화면은 없다 — 메뉴 [파일] › [자료 요약]·옛 주소(?view=brief)는 노트의 '자료 요약' 폴더로 간다.
+// V93-FT1(2026-12-09 사용자 결정): 메뉴 [파일] › [자료 요약] 줄은 없고 옛 주소(?view=brief)는 [파일] 화면이다. 그 전(SUMMARY-자료요약노트 ③): 옛 [브리핑 룸] 화면은 없다 — 메뉴 [파일] › [자료 요약]·옛 주소(?view=brief)는 노트의 '자료 요약' 폴더로 간다.
 // 같은 자리 점검: 요약 노트 위 '원문' 줄이 상위 노트 줄·글·하위 노트 목록과 겹치지 않는다. 합성 자료만. 폰 412·PC 1280.
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
@@ -31,9 +31,14 @@ for (const [name, size] of [['PC 1280', {width: 1280, height: 800}], ['폰 412',
   test.describe(name, () => {
     test.use({viewport: size});
 
-    test('옛 주소·라우터 brief = 노트 화면의 자료 요약 폴더(옛 브리핑 화면은 없다)', async ({page}) => {
+    test('V93-FT1: 라우터 brief = [파일] 화면(옛 브리핑·자료 요약 화면은 없다) · 노트의 자료 요약 폴더는 노트 주소로 그대로 열린다', async ({page}) => {
       const errors = await fixture(page);
       await page.evaluate(() => window.KPTURouter.go('brief'));
+      await expect.poll(() => page.evaluate(() => window.KPTURouter.current)).toBe('files');
+      await expect(page.locator('#briefView')).toHaveCount(0);
+      const at = new URL(page.url());
+      at.search = `?view=basket&pane=note&folder=${F}`;
+      await page.goto(at.href);
       await expect(page.locator('#basketView')).toBeVisible();
       await expect(page.locator('#basketView')).toHaveAttribute('data-kind', 'note');
       await expect.poll(() => page.evaluate(() => window.KPTURouter.current)).toBe('basket');

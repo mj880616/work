@@ -82,11 +82,15 @@ function hostFor(box) {
   return WIDE.matches ? lineSlot(box.dataset.sfView, box.dataset.sfTools) : document.querySelector('[data-screen-tools="head"]');
 }
 function place() {
+  let changed = false;
   for (const [key, box] of boxes) {
-    const host = hostFor(box);
-    if (host && box.parentElement !== host) host.append(box);
-    box.hidden = key !== current?.key;
+    const host = hostFor(box), hide = key !== current?.key;
+    if (host && box.parentElement !== host) { host.append(box); changed = true; }
+    if (box.hidden !== hide) { box.hidden = hide; changed = true; }
   }
+  // V93-FT1: 앱 머리 줄의 화면 단추 상자가 보이거나 숨었다(화면 모듈이 처음 열 때 늦게 등록할 수 있다) — 같은 머리 줄에 단추를 올리는 menu-sub-tabs.js가
+  // 같은 일 안에서 다시 잰다(상자가 붙는 그림부터 최종 모양).
+  if (changed) window.dispatchEvent(new CustomEvent('kptu:head-tools-changed'));
   const noteHost = document.querySelector(WIDE.matches ? '[data-screen-note="top"]' : '[data-screen-note="head"]');
   for (const [key, el] of notes) {
     if (noteHost && el.parentElement !== noteHost) noteHost.append(el);

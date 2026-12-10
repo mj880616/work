@@ -276,7 +276,7 @@
     // 먼저 누른 화면의 프로그램이 늦게 도착해도, 그 사이 다른 메뉴를 눌렀으면 그 화면을 되가져가지 않는다.
     const turn=window.KPTURouter?.askGo?.();
     loadThen(view,()=>{
-      if(control.dataset?.view||control.dataset?.goto){if(turn===undefined||window.KPTURouter?.stillLatest?.(turn))window.KPTURouter?.go?.(control.dataset.view||control.dataset.goto,{source:'delegated'})} // SUMMARY-자료요약노트 ③: 부른 이름 그대로(옛 brief는 라우터가 노트의 자료 요약 폴더로 바꾼다 — 화면 불러오기용 이름 view로 부르면 그 뜻이 사라진다)
+      if(control.dataset?.view||control.dataset?.goto){if(turn===undefined||window.KPTURouter?.stillLatest?.(turn))window.KPTURouter?.go?.(control.dataset.view||control.dataset.goto,{source:'delegated'})} // 부른 이름 그대로(옛 별칭은 라우터가 바꾼다 — 화면 불러오기용 이름 view로 부르면 별칭의 뜻(ALIAS_SUB 등)이 사라진다)
       else control.click();
     },()=>control.click());
   },true);
