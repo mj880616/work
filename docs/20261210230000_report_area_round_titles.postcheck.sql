@@ -14,7 +14,7 @@ parts as (select (to_regclass('public.app_report_area_fills') is not null)::int+
 fns as (select (select md5(prosrc) from pg_proc where oid=to_regprocedure('private.app_record_note_report_apply(uuid)')) as apply_md5,
   (select md5(prosrc) from pg_proc where oid=to_regprocedure('public.app_record_note_save(uuid,jsonb,timestamp with time zone,jsonb)')) as save_md5)
 select 'record, parts and function texts agree' as item,case when (history.n=0 and parts.n=0 and fns.apply_md5='229c54b014bc98731c9bd6df4876493a' and fns.save_md5='199c3a1421cf5cce8fd541f981804537')
-  or (history.n=1 and history.named=1 and parts.n=16 and fns.apply_md5='4fe1a8f4426c947681f477b99c471bb8' and fns.save_md5='1ae67ba4e09be8c70a404123f11bca45') then '예' else '아니오' end as value
+  or (history.n=1 and history.named=1 and parts.n=16 and fns.apply_md5='6f87e59923affa0dd86ff6152662a317' and fns.save_md5='1ae67ba4e09be8c70a404123f11bca45') then '예' else '아니오' end as value
   from history,parts,fns
 union all select 'private functions definer with fixed path, no execute grant',case when not exists(select 1 from pg_proc p join pg_namespace s on s.oid=p.pronamespace
   where s.nspname='private' and p.proname in ('app_record_note_report_apply','app_report_area_key','app_report_area_head','app_report_area_root','app_report_area_guess',

@@ -1,7 +1,8 @@
 // Fresh local PostgreSQL only. No Supabase, Google or production credentials. All data synthetic('가상 사업'·'A노조'·'정례 회의').
 // NTR5: 20261210230000_report_area_round_titles — ① 사업 영역을 비워 두고 저장한 보고에 같은 작업공간의 비슷한 보고(같은 회의 이름 → 같은 제목 →
 //   같은 제목 앞부분)의 가장 최근 사업 영역을 서버가 채운다(저장 때 + 옛 보고 소급, 사람이 고른 값·'없음'은 그대로, 다른 작업공간은 안 봄).
-//   ② 묶음 노트 아래 회차 노트 제목 = 'YYYY.MM.DD · N차', 찾기용 raw_text 첫 줄 = 회의 이름.
+//   ⑷ 지난 보고로 못 정하면 제목·회의 이름 안의 프로젝트·연결 담당조직 이름(가장 긴 이름, 갈리면 비움). 차수: 묶음마다 모순 없이 정해지는 빈 차수만 채움.
+//   ② 보고 노트 제목 = 'YYMMDD_제N차_이름'(차수 없으면 'YYMMDD_이름'), 찾기용 raw_text 첫 줄 = 회의 이름.
 // 고치기 전(NTR4까지): 빈 보고는 '사업 보고' 바로 아래, 같은 회의 이름 회차 노트가 모두 같은 제목 — 첫 시험이 재현한다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -118,7 +119,8 @@ const shape5=`
   end $$;
   create trigger app_meetings_workspace_consistency before insert or update on public.app_meetings for each row execute function private.app_enforce_workspace_links();
   insert into public.app_spaces(id,workspace_id,name) values ('${PROJECT_A3}','${WS_A}','둘째 사업'),('${PROJECT_T}','${WS_A}','지운 사업');
-  update public.app_spaces set deleted_at = now() where id = '${PROJECT_T}';`;
+  update public.app_spaces set deleted_at = now() where id = '${PROJECT_T}';
+  alter table public.app_record_links add column source_meeting_id uuid references public.app_meetings(id) on delete cascade;`;
 
 test('NTR5: empty business areas filled from similar reports, round notes titled by date and round',async t=>{
  let cluster,pool;
@@ -149,7 +151,8 @@ test('NTR5: empty business areas filled from similar reports, round notes titled
      left join public.app_notes p on p.id=n.parent_note_id where n.record_kind='report' and n.record_ref=$1`,[m])).rows[0];
 
   // 옛 보고(이 migration 전): 거울이 노트를 이미 만든 상태. 시각은 서울 기준.
-  const R={};for(let i=1;i<=16;i++)R[i]=id(600+i);
+  const R={};for(let i=1;i<=20;i++)R[i]=id(600+i);
+  const roundOf=async m=>(await pool.query('select round_no from public.app_meetings where id=$1',[m])).rows[0].round_no;
   const RB=id(690);
   await t.test('before the fix: reports saved without an area sit right under the report folder, round notes share one title',async()=>{
    await report(R[10],{title:'정례 회의 0차',series:'정례 회의',at:'2026-10-01 14:00+09',none:true});           // 오래전 '없음'(더 최근 보고가 이긴다)
@@ -169,7 +172,14 @@ test('NTR5: empty business areas filled from similar reports, round notes titled
    await report(R[14],{title:'단독 간담회',series:'연쇄 모임',at:'2026-11-21 10:00+09'});                         // ⑵ → '둘째 사업'
    await report(R[15],{title:'zzz',series:'연쇄 모임',at:'2026-11-14 10:00+09'});                                 // 위가 채워진 뒤에야 ⑴로 채워짐
    await report(R[16],{title:'정례 회의',series:'정례 회의',at:'2026-11-30 10:00+09',kind:'oneline'});            // 한 줄 업데이트는 손대지 않음
-   for(const k of [2,3,5,7,9,12,13,14,15,16])assert.equal(await areaOf(R[k]),null,'r'+k);
+   // ⑷ 이름으로: 하위 프로젝트 이름 → 그 맨 위, 연결 담당조직 이름(연결 사업 영역 하나) → 그 영역, 가장 긴 이름끼리 갈림·조직 연결이 둘 → 비움.
+   await report(R[17],{title:'세부 과제 점검',at:'2026-11-08 10:00+09'});                                         // '세부 과제'(가상 사업 아래) → 가상 사업
+   await report(R[18],{title:'둘째 사업 세부 과제 회의',at:'2026-11-08 11:00+09'});                              // 같은 길이 두 이름, 영역이 다름 → 비움
+   await report(R[19],{title:'C 조직 간담회',at:'2026-11-08 12:00+09'});                                          // C 조직은 '둘째 사업' 보고에만 연결 → 둘째 사업
+   await report(R[20],{title:'A 조직 협의',at:'2026-11-08 13:00+09'});                                            // A 조직은 두 사업 영역에 연결 → 비움
+   await pool.query(`insert into public.app_record_links(workspace_id,organization_id,source_meeting_id,status) values
+     ($1,$2,$3,'confirmed'),($1,$4,$3,'confirmed'),($1,$4,$5,'confirmed')`,[WS_A,ORG_C,R[4],ORG_A,R[1]]);
+   for(const k of [2,3,5,7,9,12,13,14,15,16,17,18,19,20])assert.equal(await areaOf(R[k]),null,'r'+k);
    const n2=await noteOf(R[2]);
    assert.deepEqual([n2.title,n2.folder,n2.parent],['정례 회의','사업 보고','정례 회의']);
    assert.equal((await noteOf(R[1])).title,'정례 회의'); // 같은 회의 이름 회차가 모두 같은 제목(증상 ②)
@@ -187,7 +197,8 @@ test('NTR5: empty business areas filled from similar reports, round notes titled
    assert.doesNotMatch(code,/\bto (anon|public|service_role)\b|rtw_|disable row level|(create|alter|drop) policy|set_config|execute format/i);
    assert.deepEqual([...code.matchAll(/\bgrant (?:execute|select|insert|update|delete|all)\b[^;]+;/gi)].map(m=>m[0]),['grant execute on function public.app_record_note_save(uuid, jsonb, timestamptz, jsonb) to authenticated;']);
    yes(check);
-   assert.equal(v(check)['empty reports'],'11'); // 빈 보고 아홉 + 합성 기본 보고 둘(이름 없음)
+   assert.equal(v(check)['empty reports'],'15'); // 빈 보고 열셋 + 합성 기본 보고 둘(이름 없음)
+   assert.equal(v(check)['series reports without round'],'10'); // 다른 작업공간 보고 하나 포함(개수만)
   });
 
   await t.test('dry-run leaves no trace; apply fills by the three rules, moves the notes and titles round notes by date and round',async()=>{
@@ -196,21 +207,34 @@ test('NTR5: empty business areas filled from similar reports, round notes titled
    assert.equal(await areaOf(R[2]),null);
    await pool.query(F.migration);assert.equal(await history(),1);
    yes((await pool.query(F.postcheck)).rows);
-   const want={2:PROJECT_A,3:PROJECT_A,5:PROJECT_A3,7:PROJECT_A3,14:PROJECT_A3,15:PROJECT_A3};
+   const want={2:PROJECT_A,3:PROJECT_A,5:PROJECT_A3,7:PROJECT_A3,14:PROJECT_A3,15:PROJECT_A3,17:PROJECT_A,19:PROJECT_A3};
    for(const [k,a] of Object.entries(want))assert.equal(await areaOf(R[k]),a,'r'+k);
-   for(const k of [9,12,13,16])assert.equal(await areaOf(R[k]),null,'r'+k);
+   for(const k of [9,12,13,16,18,20])assert.equal(await areaOf(R[k]),null,'r'+k);
+   // 차수: 정례 회의(앞 '0차'는 1차보다 앞이라 정할 수 없음 → 비움, 뒤는 마지막 + 1), 차수가 모두 빈 묶음은 날짜순 1차부터, 보고 하나뿐인 묶음은 그대로.
+   const rounds={10:null,1:1,2:2,3:3,8:1,9:2,11:1,12:2,15:1,14:2,13:null,16:null};
+   for(const [k,r] of Object.entries(rounds))assert.equal(await roundOf(R[k]),r,'round r'+k);
+   assert.equal((await pool.query("select count(*)::int n from public.app_report_round_fills where how='backfill'")).rows[0].n,7);
    assert.equal(await areaOf(R[1]),PROJECT_A2); // 사람이 고른 값 그대로
    assert.equal((await pool.query('select business_area_none x from public.app_meetings where id=$1',[R[8]])).rows[0].x,true);
-   const run=(await pool.query('select workspace_id,filled,left_empty,series_notes,pending_left from public.app_report_area_fill_runs')).rows;
-   assert.deepEqual(run,[{workspace_id:null,filled:6,left_empty:5,series_notes:13,pending_left:0}]);
-   assert.equal((await pool.query("select count(*)::int n from public.app_report_area_fills where how='backfill'")).rows[0].n,6);
-   // 노트: 사업 영역 폴더·묶음 노트 아래로, 회차 제목은 날짜·차수.
+   const notes=(await pool.query("select count(*)::int n from public.app_notes where record_kind='report'")).rows[0].n;
+   const run=(await pool.query('select workspace_id,filled,left_empty,round_filled,round_left,notes_synced,pending_left from public.app_report_area_fill_runs')).rows;
+   assert.deepEqual(run,[{workspace_id:null,filled:8,left_empty:7,round_filled:7,round_left:1,notes_synced:notes,pending_left:0}]);
+   assert.equal((await pool.query("select count(*)::int n from public.app_report_area_fills where how='backfill'")).rows[0].n,8);
+   // 노트: 사업 영역 폴더·묶음 노트 아래로, 제목은 'YYMMDD_제N차_회의 이름'(차수 없으면 'YYMMDD_이름', 혼자인 노트는 보고 제목).
    const n2=await noteOf(R[2]);
-   assert.deepEqual([n2.title,n2.folder,n2.parent],['2026.11.11 · 2차','가상 사업','정례 회의']);
-   assert.deepEqual([(await noteOf(R[1])).title,(await noteOf(R[1])).parent],['2026.11.04 · 1차','정례 회의']);
-   assert.deepEqual([(await noteOf(R[3])).title,(await noteOf(R[3])).folder,(await noteOf(R[3])).parent],['2026.11.18','가상 사업','정례회의']); // 차수 없으면 날짜만
-   assert.deepEqual([(await noteOf(R[5])).title,(await noteOf(R[5])).folder,(await noteOf(R[5])).parent],['단독  간담회','둘째 사업',null]); // 혼자인 노트는 보고 제목
-   assert.deepEqual([(await noteOf(R[9])).title,(await noteOf(R[9])).folder],['2026.11.09','사업 보고']);
+   assert.deepEqual([n2.title,n2.folder,n2.parent],['261111_제2차_정례 회의','가상 사업','정례 회의']);
+   assert.deepEqual([(await noteOf(R[1])).title,(await noteOf(R[1])).parent],['261104_제1차_정례 회의','정례 회의']);
+   assert.deepEqual([(await noteOf(R[3])).title,(await noteOf(R[3])).folder,(await noteOf(R[3])).parent],['261118_제3차_정례회의','가상 사업','정례회의']);
+   assert.deepEqual([(await noteOf(R[10])).title,(await noteOf(R[10])).folder],['261001_정례 회의','사업 보고']); // 차수 없으면 날짜_이름
+   assert.deepEqual([(await noteOf(R[5])).title,(await noteOf(R[5])).folder,(await noteOf(R[5])).parent],['261120_단독  간담회','둘째 사업',null]); // 혼자인 노트
+   assert.deepEqual([(await noteOf(R[14])).title,(await noteOf(R[14])).parent],['261121_제2차_연쇄 모임','연쇄 모임']); // 이름 = 회의 이름
+   assert.deepEqual([(await noteOf(R[9])).title,(await noteOf(R[9])).folder],['261109_제2차_없음 회의','사업 보고']);
+   assert.deepEqual([(await noteOf(R[19])).title,(await noteOf(R[19])).folder],['261108_C 조직 간담회','둘째 사업']);
+   // 묶음 노트 제목은 회의 이름 그대로, 날짜가 있는 보고 노트는 모두 새 모양.
+   assert.equal((await pool.query("select count(*)::int n from public.app_notes where record_kind='report_series' and title !~ '^[0-9]{6}_'")).rows[0].n,
+     (await pool.query("select count(*)::int n from public.app_notes where record_kind='report_series'")).rows[0].n);
+   assert.equal((await pool.query(`select count(*)::int n from public.app_notes n join public.app_meetings m on m.id=n.record_ref
+     where n.record_kind='report' and m.meeting_at is not null and n.title !~ '^[0-9]{6}_(제[0-9]+차_)?.'`)).rows[0].n,0);
    // 찾기: 회의 이름이 raw_text 첫 줄(제목이 다르면 둘째 줄에 제목) — 화면·서버 찾기(제목 + raw_text)로 회의 이름이 찾힌다.
    assert.match(n2.raw_text,/^정례 회의(\n|$)/);
    assert.match((await noteOf(R[14])).raw_text,/^연쇄 모임\n단독 간담회(\n|$)/);
@@ -227,18 +251,18 @@ test('NTR5: empty business areas filled from similar reports, round notes titled
   });
 
   await t.test('backfill is idempotent: a second run (whole or one workspace) fills nothing and leaves every report and note the same',async()=>{
-   const snap=async()=>(await pool.query('select n.id,n.title,n.raw_text,n.doc,n.metadata,n.parent_note_id,n.record_props,m.business_area_id from public.app_notes n left join public.app_meetings m on m.id=n.record_ref where n.record_kind is not null order by n.id')).rows;
+   const snap=async()=>(await pool.query('select n.id,n.title,n.raw_text,n.doc,n.metadata,n.parent_note_id,n.record_props,m.business_area_id,m.round_no from public.app_notes n left join public.app_meetings m on m.id=n.record_ref where n.record_kind is not null order by n.id')).rows;
    const a=await snap();
    await pool.query('insert into public.app_report_area_fill_runs(workspace_id) values (null),($1)',[WS_A]);
    assert.deepEqual(await snap(),a);
-   const runs=(await pool.query('select workspace_id,filled,left_empty from public.app_report_area_fill_runs order by id')).rows;
-   assert.deepEqual(runs.slice(1),[{workspace_id:null,filled:0,left_empty:5},{workspace_id:WS_A,filled:0,left_empty:4}]);
+   const runs=(await pool.query('select workspace_id,filled,left_empty,round_filled,round_left from public.app_report_area_fill_runs order by id')).rows;
+   assert.deepEqual(runs.slice(1),[{workspace_id:null,filled:0,left_empty:7,round_filled:0,round_left:1},{workspace_id:WS_A,filled:0,left_empty:6,round_filled:0,round_left:1}]);
   });
 
   await t.test('every save path fills on the server: a new empty report gets the area; a chosen area, "no area" and other workspaces stay',async()=>{
    const N=k=>id(700+k);
    assert.equal(await report(N(1),{title:'정례 회의',series:'정례 회의',at:'2026-12-02 14:00+09',round:3}),PROJECT_A);
-   assert.equal((await noteOf(N(1))).title,'2026.12.02 · 3차');
+   assert.equal((await noteOf(N(1))).title,'261202_제3차_정례 회의');
    assert.equal((await noteOf(N(1))).folder,'가상 사업');
    assert.equal((await pool.query('select how,area_id from public.app_report_area_fills where meeting_id=$1',[N(1)])).rows[0].how,'save');
    assert.equal(await report(N(2),{title:'정례 회의',series:'정례 회의',at:'2026-12-09 14:00+09',none:true}),null);         // '없음'을 고름
@@ -246,6 +270,16 @@ test('NTR5: empty business areas filled from similar reports, round notes titled
    assert.equal(await report(N(4),{title:'zzz 새 이름',at:'2026-12-10 15:00+09'}),null);                                      // 근거 없음
    // 같은 이름의 가장 최근 보고가 이제 '둘째 사업'(N3) → 다음 새 보고는 그 값(가장 최근이 이김).
    assert.equal(await report(N(5),{title:'정례 회의',series:'정례 회의',at:'2026-12-11 14:00+09'}),PROJECT_A3);
+   // 차수: 차수 있는 묶음의 새 보고는 마지막 + 1(N2 → 4, N3 → 5, N5 → 6), 사람이 넣은 차수(N1 3)는 그대로, 더 이른 날짜로 끼어드는 보고는 비워 둠.
+   assert.deepEqual([await roundOf(N(1)),await roundOf(N(2)),await roundOf(N(3)),await roundOf(N(5))],[3,4,5,6]);
+   assert.equal((await pool.query('select how,round_no from public.app_report_round_fills where meeting_id=$1',[N(5)])).rows[0].how,'save');
+   assert.equal((await noteOf(N(5))).title,'261211_제6차_정례 회의');
+   await report(N(7),{title:'정례 회의',series:'정례 회의',at:'2026-11-25 14:00+09'});
+   assert.equal(await roundOf(N(7)),null);
+   assert.equal((await noteOf(N(7))).title,'261125_정례 회의');
+   // 다른 작업공간의 같은 이름 묶음 차수는 쓰지 않는다.
+   await report(N(8),{ws:WS_B,title:'정례 회의',series:'정례 회의',at:'2026-12-20 14:00+09',who:STRANGER});
+   assert.equal(await roundOf(N(8)),null);
    // 다른 작업공간 사람이 같은 이름으로 저장해도 이 작업공간 보고를 근거로 쓰지 않는다.
    assert.equal(await report(N(6),{ws:WS_B,title:'정례 회의',series:'정례 회의',at:'2026-12-02 14:00+09',who:STRANGER}),null);
    // 이름을 고친 빈 보고는 새 이름으로 채워진다. 사람이 꼬리표를 빼면(이름은 그대로) 다시 채우지 않는다.
@@ -266,7 +300,7 @@ test('NTR5: empty business areas filled from similar reports, round notes titled
    const r=await as('authenticated',OWNER,c=>c.query('select public.app_record_note_save($1,$2,$3,$4) r',[n.id,{v:'ed1',doc:{type:'doc',content}},n.updated_at,{round:5}])).then(x=>x.rows[0].r);
    assert.equal(r.ok,true);
    const m=await noteOf(R[2]);
-   assert.equal(m.title,'2026.11.11 · 5차');
+   assert.equal(m.title,'261111_제5차_정례 회의');
    assert.match(m.raw_text,/^정례 회의\n/);
    assert.match(m.raw_text,/내 메모$/);
   });
@@ -276,11 +310,15 @@ test('NTR5: empty business areas filled from similar reports, round notes titled
    await pool.query(F.rollback);
    assert.equal(await history(),0);assert.deepEqual((await pool.query(F.snapshot)).rows,before);
    yes((await pool.query(F.postcheck)).rows);
-   for(const k of [2,3,5,14,15])assert.equal(await areaOf(R[k]),null,'r'+k);
+   for(const k of [2,3,5,14,15,17,19])assert.equal(await areaOf(R[k]),null,'r'+k);
+   // 자동 차수 그대로인 보고만 비우고, 사람이 넣은 차수(R1 1·R2 5·N1 3)는 그대로.
+   for(const k of [3,8,9,11,12,14,15])assert.equal(await roundOf(R[k]),null,'round r'+k);
+   assert.deepEqual([await roundOf(R[1]),await roundOf(R[2]),await roundOf(id(707)),await roundOf(id(701))],[1,5,null,3]);
    assert.equal(await areaOf(R[7]),PROJECT_A);
    assert.equal(await areaOf(R[1]),PROJECT_A2);
    const n2=await noteOf(R[2]);
    assert.deepEqual([n2.title,n2.folder],['정례 회의','사업 보고']);
+   assert.equal((await noteOf(R[5])).title,'단독  간담회');
    assert.doesNotMatch(n2.raw_text,/^정례 회의\n/);
    assert.match(n2.raw_text,/내 메모/); // 사람 글은 그대로
    // 새 보고는 더 이상 채워지지 않는다.
@@ -289,7 +327,7 @@ test('NTR5: empty business areas filled from similar reports, round notes titled
    yes((await pool.query(F.postcheck)).rows);
    // 되돌리기가 자동 값(N1·N5)을 비웠으니 같은 이름의 가장 최근 정한 보고는 '없음'(N2) → 비워 둠.
    assert.equal(await areaOf(R[2]),null);
-   assert.equal((await noteOf(R[2])).title,'2026.11.11 · 5차');
+   assert.equal((await noteOf(R[2])).title,'261111_제5차_정례 회의');
   });
  }finally{
   if(pool)await closePool(pool);

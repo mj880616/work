@@ -392,6 +392,8 @@ begin
         end if;
       end if;
     end loop;
+    delete from public.app_report_round_fills f
+     where f.meeting_id in (select x.id from rows from (pg_catalog.unnest(v_ids), pg_catalog.unnest(v_set)) x(id, r) where x.r is not null);
     with u as (select x.id, x.r from rows from (pg_catalog.unnest(v_ids), pg_catalog.unnest(v_set)) x(id, r) where x.r is not null),
     done as (
       update public.app_meetings m set round_no = u.r
@@ -401,7 +403,6 @@ begin
     ), logged as (
       insert into public.app_report_round_fills (meeting_id, workspace_id, round_no, how)
       select d.id, d.workspace_id, d.round_no, 'backfill' from done d
-      on conflict (meeting_id) do update set round_no = excluded.round_no, how = excluded.how, at = excluded.at
       returning 1
     )
     select pg_catalog.count(*)::integer into v_cnt from logged;
