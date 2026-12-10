@@ -2,17 +2,17 @@
 // 표가 아직 없으면(DB 적용 전, PostgREST 404/PGRST205) readNoteFolders가 {ready:false}를 돌려주고 화면은 노트에 적힌 이름 폴더를 읽기 전용으로 보인다.
 // 기기 저장 없음. 노트가 어느 폴더에 있는지는 basket-data.js setNoteFolderRef(노트 metadata)가 적는다.
 const ws = rt => { const id = rt.context.read()?.workspace?.id; if (!id) throw new Error('작업공간을 확인하지 못했어요.'); return encodeURIComponent(id); };
-// color: FOLDER-순서·색 ②(migration 20261104200500, 1~8 또는 null). 적용 전이면 이 칸 읽기가 400이라 color 없이 다시 읽는다(readNoteFolders).
+// color: FOLDER-순서·색 ②(migration 20261104200500, 1~8 또는 null). note_sort: NOR1(migration 20261211000000, 폴더마다 정렬 changed·manual 또는 null).
+// 적용 전이면 그 칸 읽기가 400(42703)이라 뒤 칸부터 하나씩 빼고 다시 읽는다(readNoteFolders).
 const FIELDS_BASE = 'id,parent_id,name,sort_order,created_at';
-const FIELDS = FIELDS_BASE + ',color';
+const FIELDS_TRIES = [FIELDS_BASE + ',color,note_sort', FIELDS_BASE + ',color', FIELDS_BASE];
+const missingColumn = error => /(^|\D)400(\D|$)|42703|color|note_sort/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`);
 export async function readNoteFolders(rt = window.KPTURuntime) {
   try {
     let rows;
-    try { rows = await rt.api(`/rest/v1/app_note_folders?workspace_id=eq.${ws(rt)}&select=${FIELDS}&order=sort_order.asc,created_at.asc&limit=2000`); }
-    catch (error) {
-      // color 칸이 아직 없는 서버(DB 적용 전): 칸 이름 때문에 거절됐으면(400/42703) color 없이 다시 읽는다. 그 밖의 오류는 아래 처리 그대로.
-      if (!/(^|\D)400(\D|$)|42703|color/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`)) throw error;
-      rows = await rt.api(`/rest/v1/app_note_folders?workspace_id=eq.${ws(rt)}&select=${FIELDS_BASE}&order=sort_order.asc,created_at.asc&limit=2000`);
+    for (let i = 0; ; i++) {
+      try { rows = await rt.api(`/rest/v1/app_note_folders?workspace_id=eq.${ws(rt)}&select=${FIELDS_TRIES[i]}&order=sort_order.asc,created_at.asc&limit=2000`); break; }
+      catch (error) { if (i === FIELDS_TRIES.length - 1 || !missingColumn(error)) throw error; } // 칸 이름 때문에 거절됐으면 칸을 하나 빼고 다시. 그 밖의 오류는 아래 처리 그대로.
     }
     return {ready: true, folders: Array.isArray(rows) ? rows : []};
   } catch (error) {
@@ -43,4 +43,12 @@ export async function setNoteFolderColor(id, color, rt = window.KPTURuntime) {
   const result = await rt.api('/rest/v1/rpc/app_note_folder_set_color', {method: 'POST', body: {p_id: id, p_color: color}, singleFlight: false});
   if (!result || result.ok !== true) throw new Error('폴더 색을 저장하지 못했어요.');
   return color;
+}
+// NOR1 폴더마다 노트 정렬('changed'·'manual', null = 작업공간 설정 note_sort를 따름): 표 권한을 넓히지 않고 서버 함수(owner만)로만 쓴다.
+// 적용 전이면 이 호출이 404/42883으로 실패해 부르는 쪽이 알린다(순서 값은 그대로 남는다).
+export async function setNoteFolderSort(id, sort, rt = window.KPTURuntime) {
+  if (sort !== null && sort !== 'changed' && sort !== 'manual') throw new Error('폴더 정렬을 확인하지 못했어요.');
+  const result = await rt.api('/rest/v1/rpc/app_note_folder_set_sort', {method: 'POST', body: {p_id: id, p_sort: sort}, singleFlight: false});
+  if (!result || result.ok !== true) throw new Error('폴더 정렬을 저장하지 못했어요.');
+  return sort;
 }
