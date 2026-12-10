@@ -22,6 +22,7 @@ function fakeDrive(init = {}, { fail = () => null } = {}) {
       calls.push(['patch', id, p]); check('patch', id);
       const m = items.get(id); if (!m) throw new DriveFail(404);
       if (p.name) m.name = p.name;
+      if ('trashed' in p) m.trashed = p.trashed;
       if (p.appProperties) m.appProperties = { ...(m.appProperties || {}), ...p.appProperties };
       if (p.addParents) { const rm = String(p.removeParents || '').split(',').filter(Boolean); m.parents = [...m.parents.filter(x => !rm.includes(x)), p.addParents]; }
     },
@@ -116,8 +117,8 @@ test("'auto'(맞춘 뒤 앞으로): 이름 바꾸기·옮기기(부모 바뀜)·
   assert.equal(r.files_moved, 3);
 });
 
-test('짝 드라이브 폴더가 드라이브에서 지워졌으면 다시 만들고 짝을 바꾼다(비교-교체)', async () => {
-  const drive = fakeDrive({ [LIB]: libMeta(true), goneFolder000001: folder('A', LIB, { trashed: true }) });
+test('짝 드라이브 폴더가 드라이브에서 아주 없어졌으면 다시 만들고 짝을 바꾼다(비교-교체)', async () => {
+  const drive = fakeDrive({ [LIB]: libMeta(true) });
   const db = fakeDb({ folders: [{ id: F(1), parent_id: null, name: 'A', sort_order: 1, drive_folder_id: 'goneFolder000001' }] });
   const r = await mirrorLibrary({ libraryId: LIB, db, drive });
   assert.equal(r.folders_made, 1);
