@@ -9,7 +9,11 @@ const SERVICES = Object.freeze({
   'arsenal.bokdoong.com': {
     root: '/work/personal/arsenal-match-archive/',
     prefix: '/work/personal/arsenal-match-archive/'
-  }
+  },
+  // BLOG 주소 ①(docs/design/blog.md 6-4 ①, 요청 #3650): the new share address. Only the share page, the few app files it
+  // draws with and favicon.svg are answered here (allowedPath); everything else is 404. It is a different origin from the
+  // app (workonplus.com), so a fault in the page that draws shared writing never reaches the app's sign-in.
+  'share.workonplus.com': { root: '/work/share/', prefix: '/work/share/' }
 });
 
 // DOMAIN-주소이전 ①-D1: Web2 (/work/app/**) is served on bokdoong.com only, with the Web2 rules (HTML freshness,
@@ -214,8 +218,12 @@ export const SHARE_APP_FILES = Object.freeze([
   '/work/app/share-pages-model.mjs', '/work/app/ed-schema.mjs', '/work/app/ed-render.mjs', '/work/app/video-embed.mjs'
 ]);
 
+// The hosts that answer the share page (/work/share/**). work.bokdoong.com keeps answering until the 301 step (blog.md 6-4 ③).
+export const SHARE_NEW_HOST = 'share.workonplus.com';
+export const SHARE_HOSTS = Object.freeze(new Set(['work.bokdoong.com', SHARE_NEW_HOST]));
+
 export function shareAppFile(host, path) {
-  return host === 'work.bokdoong.com' && SHARE_APP_FILES.includes(path);
+  return SHARE_HOSTS.has(host) && SHARE_APP_FILES.includes(path);
 }
 
 function movesToWeb2(host, path) {
@@ -274,6 +282,9 @@ function web1ClosedResponse(method) {
 }
 
 function allowedPath(host, path) {
+  if (host === SHARE_NEW_HOST) {
+    return path.startsWith(SERVICES[host].prefix) || SHARE_APP_FILES.includes(path) || path === '/work/favicon.svg';
+  }
   if (web2Host(host)) {
     return path === '/favicon.png' || path === '/favicon.ico' || path.startsWith(WEB2_PREFIX) || newHostKept(host, path);
   }
@@ -461,7 +472,7 @@ export function cleanShareDescription(raw) {
 }
 
 // info = {title, description?, image?}; ask = {token}|{slug} decides the (token-checked) picture address.
-export function withSharePreview(html, info, ask) {
+export function withSharePreview(html, info, ask, host = 'work.bokdoong.com') {
   const safe = escapeHtml(info.title);
   // Replacement functions, so "$&" and similar in a title stay literal.
   let out = html
@@ -477,7 +488,8 @@ export function withSharePreview(html, info, ask) {
   }
   if (info.image) {
     const query = ask.token ? `t=${ask.token}` : `s=${ask.slug}`;
-    const src = escapeHtml(`https://work.bokdoong.com${SHARE_IMAGE_PATH}?${query}`);
+    // The picture is answered on the share host the card was asked on (SHARE_HOSTS), never on another host.
+    const src = escapeHtml(`https://${SHARE_HOSTS.has(host) ? host : 'work.bokdoong.com'}${SHARE_IMAGE_PATH}?${query}`);
     // The shared icon (512px) and its size are replaced; the real size is unknown, so none is claimed.
     out = out
       .replace(/<meta property="og:image" content="[^"]*">/, () => `<meta property="og:image" content="${src}">`)
@@ -532,7 +544,7 @@ async function sharePreviewImage(request, incoming) {
     'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' } });
 }
 
-async function sharePreview(upstreamRequest, ask) {
+async function sharePreview(upstreamRequest, ask, host) {
   const [upstream, info] = await Promise.all([fetch(upstreamRequest), shareInfo(ask)]);
   const headers = new Headers(upstream.headers);
   headers.set('Cache-Control', 'no-store');
@@ -543,7 +555,7 @@ async function sharePreview(upstreamRequest, ask) {
   }
   const html = await upstream.text();
   for (const name of ['Content-Length', 'Content-Encoding', 'ETag', 'Last-Modified']) headers.delete(name);
-  return new Response(info ? withSharePreview(html, info, ask) : html, { status: 200, headers });
+  return new Response(info ? withSharePreview(html, info, ask, host) : html, { status: 200, headers });
 }
 
 // info = {title, description?, image?}. The blog page has no card tags of its own, so they are added (HTML-escaped).
@@ -639,9 +651,9 @@ export default {
         Location: `https://work.bokdoong.com${SHARE_PAGE}?s=${slug}`,
         'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } });
     }
-    if (host === 'work.bokdoong.com' && incoming.pathname === SHARE_IMAGE_PATH) return sharePreviewImage(request, incoming);
-    const sharePage = host === 'work.bokdoong.com' && incoming.pathname === SHARE_PAGE;
-    if (host === 'work.bokdoong.com' && incoming.pathname === '/work/share' && (incoming.searchParams.has('t') || incoming.searchParams.has('s'))) {
+    if (SHARE_HOSTS.has(host) && incoming.pathname === SHARE_IMAGE_PATH) return sharePreviewImage(request, incoming);
+    const sharePage = SHARE_HOSTS.has(host) && incoming.pathname === SHARE_PAGE;
+    if (SHARE_HOSTS.has(host) && incoming.pathname === '/work/share' && (incoming.searchParams.has('t') || incoming.searchParams.has('s'))) {
       // GitHub Pages would add the slash but drop the link value (it is never sent there).
       incoming.pathname = SHARE_PAGE;
       return Response.redirect(incoming.href, 301);
@@ -687,7 +699,7 @@ export default {
     if (shareAsk && request.method === 'GET' && previewBot(request)) {
       // The bot gets the full page every time: no conditional or partial answers to rewrite.
       for (const name of ['If-None-Match', 'If-Modified-Since', 'Range']) headers.delete(name);
-      return sharePreview(new Request(originUrl, { method: 'GET', headers, redirect: 'manual', cache: 'no-store' }), shareAsk);
+      return sharePreview(new Request(originUrl, { method: 'GET', headers, redirect: 'manual', cache: 'no-store' }), shareAsk, host);
     }
     const upstream = await fetch(new Request(originUrl, {
       method: request.method,
