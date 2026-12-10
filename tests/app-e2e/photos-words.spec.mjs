@@ -35,7 +35,7 @@ function wordsServer() {
 }
 
 async function fixture(page, { many = false } = {}) {
-  const state = { errors: [], lib: [], picks: [], posts: [], patches: [], deletes: [], finds: [], failPost: false };
+  const state = { errors: [], lib: [], picks: [], posts: [], patches: [], deletes: [], finds: [], learns: [], failPost: false };
   const first = many ? [PAGE[0], ...MANY, PAGE[1]] : PAGE;
   const words = wordsServer();
   words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'OLD1', word: '가짜말', origin: 'me' });
@@ -64,6 +64,8 @@ async function fixture(page, { many = false } = {}) {
       const items = [...keys.values()].filter(x => x.set.size === b.p_words.length).map(x => ({ s: x.s, k: x.k, d: ALL.find(p => p.id === x.k)?.day || null, w: 'word' }));
       return r.fulfill({ json: { items, more: false } });
     });
+    // PHO3 ②: 자동 말을 고치면 짝 기록 함수(app_photo_word_learn) 한 번.
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/rpc/app_photo_word_learn', r => { state.learns.push(r.request().postDataJSON()); return state.failLearn ? r.fulfill({ status: 404, json: { code: 'PGRST202', message: 'not found' } }) : r.fulfill({ status: 204, body: '' }); });
     await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_photo_words', async r => {
       const req = r.request(), u = new URL(req.url()), m = req.method();
       const eq = name => (u.searchParams.get(name) || '').replace(/^eq\./, '');
@@ -268,6 +270,7 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       await expect.poll(() => chipTexts(dlg)).toEqual(['가짜한강×', '가짜바다×']);
       await expect(page.locator('.kptu-notice')).toContainText('찾는 말을 삭제했어요');
       expect(state.words.rows.find(r => r.word === '가짜개')?.hidden_at).toBeTruthy();
+      expect(state.learns).toEqual([]); // PHO3 ②: 지우기만은 짝이 아니다(지운 수는 서버 트리거가 센다)
       // 내 말 삭제 = 줄 삭제.
       await words.getByRole('button', { name: '찾는 말 가짜바다, 삭제' }).click();
       await expect.poll(() => state.deletes.length).toBe(1);
@@ -371,7 +374,9 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       state.failPost = true;
       let release;
       const held = new Promise(r => { release = r; });
-      await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_photo_words', async r => { if (r.request().method() === 'POST') await held; return r.fallback(); });
+      // PHO3 ②: 자동 말을 고치면 짝 기록 함수(app_photo_word_learn) 한 번.
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/rpc/app_photo_word_learn', r => { state.learns.push(r.request().postDataJSON()); return state.failLearn ? r.fulfill({ status: 404, json: { code: 'PGRST202', message: 'not found' } }) : r.fulfill({ status: 204, body: '' }); });
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_photo_words', async r => { if (r.request().method() === 'POST') await held; return r.fallback(); });
       await dlg.locator('[data-pi-words]').getByRole('button', { name: '+ 추가' }).click();
       await typeKorean(dlg.locator('[data-pi-word-input="new"]'), '가짜실패');
       await save.click();
@@ -535,6 +540,8 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       await expect(infoChips(page)).toHaveCount(2);
       await expect(infoChips(page).filter({ hasText: '가짜고양이' })).toHaveClass(/\bme\b/);
       expect(state.words.rows.find(r => r.word === '가짜개').hidden_at).toBeTruthy(); // 줄은 남아 다시 안 붙음
+      // PHO3 ②: 자동 말을 고치면 (자동 말 → 고친 말) 짝을 내 작업공간에 기록(다음 자동 달기에서 서버가 바꿔 단다).
+      await expect.poll(() => state.learns).toEqual([{ p_workspace: 'w', p_from: '가짜개', p_to: '가짜고양이' }]);
       // 줄 끝 [+] = 입력 → Enter 저장.
       await infoPanel(page).locator('[data-strip-word-add]').click();
       const add = infoPanel(page).locator('[data-strip-word-input="new"]');
@@ -557,6 +564,24 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       await page.keyboard.press('Escape'); // Esc = 고치는 상태 끝
       await expect(infoPanel(page).locator('dd[data-strip-words]')).not.toHaveAttribute('data-editing', /./);
       await expect(viewer(page)).toBeVisible(); // Esc는 고치는 상태만 끝낸다(크게 보기는 그대로)
+      expect(state.errors).toEqual([]);
+    });
+
+    test('PHO3 ② 정보 수정에서 자동 말 고치기 = 짝 기록 · 짝 기록이 실패해도(적용 전) 고친 말은 저장되고 실패 알림 없음', async ({ page }) => {
+      const state = await fixture(page);
+      state.failLearn = true;
+      await openPhotos(page);
+      await expect(cells(page).first()).toBeVisible();
+      const dlg = await openInfo(page, 'O1');
+      await expect.poll(() => chipTexts(dlg)).toEqual(['자동가짜개×', '가짜산책×']);
+      await dlg.locator('[data-pi-words]').getByRole('button', { name: '자동 찾는 말 가짜개, 수정' }).click();
+      const edit = dlg.locator('[data-pi-word-input]');
+      await edit.fill('가짜고양이');
+      await edit.press('Enter');
+      await expect.poll(() => state.learns).toEqual([{ p_workspace: 'w', p_from: '가짜개', p_to: '가짜고양이' }]);
+      await expect.poll(() => chipTexts(dlg)).toEqual(['가짜산책×', '가짜고양이×']);
+      expect(state.posts.some(p => p.word === '가짜고양이' && p.origin === 'me')).toBe(true);
+      await expect(page.locator('.kptu-notice:not([hidden])', { hasText: '찾는 말을 저장하지 못했어요' })).toHaveCount(0);
       expect(state.errors).toEqual([]);
     });
 
