@@ -1,7 +1,7 @@
 // NOTE-파일로노트(요청 #4019, 설계 docs/design/doc-to-note.md 3-2 H1): HWPX 파일 바이트 → 중간 모양(doc-note-model.mjs 머리 설명).
 // zip(Contents/section*.xml, Contents/header.xml, BinData/*)을 풀어 문단·제목(개요 스타일)·표(병합 칸)·그림·각주를 원문 차례 그대로 꺼낸다.
 // 글자만 꺼낸다(HTML로 넣지 않음). 머리말·꼬리말·쪽 번호·숨은 개체는 읽지 않는다. 브라우저와 Node(시험) 모두에서 돈다.
-import {cleanText, numberedLevel} from './doc-note-model.mjs';
+import {cleanText, numberedLevel, isTocTitle, TOC_LINE} from './doc-note-model.mjs';
 
 // 압축 폭탄 막기(설계 9절): 항목 2000개, 풀린 크기 200MB, XML 한 파일 30MB.
 export const ZIP_ENTRY_MAX = 2000;
@@ -108,6 +108,18 @@ export async function readHwpx(bytes, opts = {}) {
     for (const p of els(els(sec)[0] || sec)) if (p.name === 'p') paragraph(p, raw, ctx);
   }
 
+  // 목차(DOCIMP5): '목차'·'차례' 제목 문단과 그 뒤 차례 줄(탭·점선 뒤 쪽 번호), 제목 없이 이어진 차례 줄 셋 이상은 버린다
+  // (차례 줄이 장 제목으로 한 번 더 잡혀 같은 장이 두 번 생기지 않게). 차례 줄 사이 짧은 줄(줄 넘긴 차례 글)도 함께.
+  const isToc = r => r && r.kind === 'p' && r.toc;
+  for (let i = 0; i < raw.length; i++) {
+    const titled = raw[i].kind === 'p' && isTocTitle(raw[i].text);
+    if (!titled && !isToc(raw[i])) continue;
+    let j = titled ? i + 1 : i;
+    while (j < raw.length && (isToc(raw[j]) || (raw[j].kind === 'p' && raw[j].text.length <= 20 && isToc(raw[j + 1])))) j++;
+    if (titled || raw.slice(i, j).filter(isToc).length >= 3) { raw.splice(i, j - i); i--; }
+    else i = j - 1;
+  }
+
   // 본문 글자 크기 = 글자 수로 가장 많은 크기. 제목 판정은 PDF와 같은 규칙(스타일 개요 단계가 있으면 그것이 먼저).
   const count = new Map();
   for (const r of raw) if (r.kind === 'p') count.set(r.size, (count.get(r.size) || 0) + r.text.length);
@@ -194,12 +206,21 @@ function paragraph(p, raw, ctx) {
     }
   }
   const t = cleanText(text);
-  if (t) raw.push({kind:'p', text:t, size:size || 10, bold:any && bold, outline:outline > 0 && outline <= 9 ? outline : 0, fns, page:ctx.page});
+  // 차례 줄: 탭(점선 채움) 뒤 쪽 번호로 끝나거나 점선 + 쪽 번호로 끝나는 문단.
+  const toc = /\d{1,4}$/.test(t) && (TOC_LINE.test(t) || [...walk(p, 'tab')].some(k => k.attrs.leader && !/^(0|NONE)$/i.test(k.attrs.leader)));
+  if (t) raw.push({kind:'p', text:t, size:size || 10, bold:any && bold, outline:outline > 0 && outline <= 9 ? outline : 0, fns, page:ctx.page, toc});
   else if (fns.length && raw.length && raw[raw.length - 1].kind === 'p') raw[raw.length - 1].fns.push(...fns);
   for (const f of after) f();
 }
 
 function table(tbl, raw, ctx) {
+  // 칸 하나뿐인 표(테두리 상자·요약 상자·표지 상자, DOCIMP5)는 표가 아니라 상자: 안의 문단(안에 든 표·그림 포함)을 그대로 흐름에 넣는다.
+  const trs = els(tbl).filter(k => k.name === 'tr'), tcs = trs.flatMap(tr => els(tr).filter(k => k.name === 'tc'));
+  if (tcs.length === 1) {
+    const sub = child(tcs[0], 'subList') || tcs[0];
+    for (const p of els(sub)) if (p.name === 'p') paragraph(p, raw, ctx);
+    return;
+  }
   const rows = [];
   for (const tr of els(tbl)) {
     if (tr.name !== 'tr') continue;

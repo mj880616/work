@@ -178,7 +178,16 @@ const HOLDS = {
   horizontal_rule:'none', vertical_rule:'none', image:'none', file:'none', photo_row:'image',
   columns:'column', column:'block',
   record_line:'inline', record_detail:'block', record_body:'block',
+  subnote:'none',
 };
+// NTB2 하위 노트 블록(docs/design/note-child-blocks.md 3절): 본문 속 한 줄 = 하위 노트 하나. id(소문자 uuid)만 든다 — 제목은 그릴 때마다
+// 노트 목록에서 읽는다. 관계의 진실은 노트의 상위 노트 칸(parent_note_id)이고 이 블록은 '어디에 보일지' 자리뿐이다. 맨 위 단과 접기 안에만 놓인다
+// (다른 칸·목록·인용 안에 온 것은 빠지고, 그 하위 노트는 본문 끝에 다시 보인다 — note-subnote-model.mjs placeSubnotes).
+export const SUBNOTE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+function subnoteOf(n) {
+  var id = isObject(n.attrs) && typeof n.attrs.id === 'string' ? n.attrs.id.toLowerCase() : '';
+  return SUBNOTE_ID.test(id) ? {type:'subnote', attrs:{id:id}} : null;
+}
 // NTR2 기록 노트(docs/design/note-records-stage2.md): 조직 노트의 날짜 줄(record_line: 날짜 칩 + 한 줄), 그 기록의 상세(record_detail),
 // 사업 보고 노트의 결과(record_body). 서버가 조직 기록·사업 보고와 같은 거래에서 만들고 맞추는 블록이라 문서 맨 위 단에만 있고,
 // 편집기는 읽기 전용으로 보이며(지우기·고치기 거절), 저장할 때는 읽은 그대로 돌려준다(keepRecordNodes — 서버 지킴이가 글자 그대로 비교).
@@ -361,6 +370,11 @@ function cleanChildren(parentType, list, depth, budget, folds) {
     var n = list[i];
     if (!isObject(n)) continue;
     if (holds === 'block') {
+      if (n.type === 'subnote') {
+        var sn = (parentType === 'doc' || parentType === 'toggle') ? subnoteOf(n) : null;
+        if (sn) { budget.nodes++; out.push(sn); }
+        continue;
+      }
       // TGN1: 상한보다 깊은 접기는 펼쳐 그 자리에(머리 줄 + 안쪽 블록).
       if (n.type === 'toggle' && folds >= TOGGLE_DEPTH_MAX) {
         out.push.apply(out, cleanChildren(parentType, n.content, depth + 1, budget, folds));
