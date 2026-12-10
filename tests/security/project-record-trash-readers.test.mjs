@@ -1,0 +1,133 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+
+// TRASH-사업기록 ①(20261210300000_project_record_trash_cols, 이슈 #3636): 사업 기록 세 표의 휴지통 행(deleted_at)이 다른 길로 새지 않게 하는 구조 시험.
+// 세 표: app_business_records(사업 기록 줄) · app_project_progress_updates(진행 기록) · app_project_workstreams(진행상황).
+// 숨김 정책(restrictive, authenticated)은 로그인 사용자 권한으로 읽는 길(화면 REST, SECURITY INVOKER 함수, 사용자 토큰 Edge)을 모두 거른다.
+// 정책을 건너뛰는 길은 SECURITY DEFINER 함수(또는 보기)와 서버 키(service_role) Edge뿐이다. 이 시험은 그 목록을 저장소 원문에서 고정한다.
+// 새 읽기 길이 생기면 여기서 실패하므로, 그때 거르기를 넣고 목록(과 migration 사전 확인 목록)을 고친다.
+const root = new URL('../../', import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), 'utf8');
+const TABLE_RX = /app_(business_records|project_progress_updates|project_workstreams)(?![a-z0-9_])/;
+const STEM = '20261210300000_project_record_trash_cols';
+const MIGRATION = `supabase/migrations/${STEM}.sql`;
+
+function latestFunctions() {
+  const dir = new URL('supabase/migrations/', root);
+  const files = readdirSync(dir).filter((f) => /^\d{14}_.*\.sql$/.test(f)).sort();
+  const latest = new Map();
+  const head = /create\s+(?:or\s+replace\s+)?function\s+([\w.]+)\s*\(/gi;
+  for (const file of files) {
+    const sql = readFileSync(new URL(file, dir), 'utf8');
+    for (const m of sql.matchAll(head)) {
+      let name = m[1].toLowerCase();
+      if (!name.includes('.')) name = `public.${name}`;
+      const rest = sql.slice(m.index);
+      const tag = rest.match(/\sas\s+(\$[\w]*\$)/i);
+      if (!tag) continue;
+      const start = tag.index + tag[0].length;
+      latest.set(name, { file, header: rest.slice(0, tag.index), body: rest.slice(start, rest.indexOf(tag[1], start)) });
+    }
+    for (const m of sql.matchAll(/drop\s+function\s+(?:if\s+exists\s+)?([\w.]+)/gi)) {
+      let name = m[1].toLowerCase();
+      if (!name.includes('.')) name = `public.${name}`;
+      latest.delete(name);
+    }
+  }
+  return latest;
+}
+
+// 이름 → migration 사전 확인에 쓰는 서명.
+const KNOWN_READERS = {
+  'private.app_business_records_guard': 'private.app_business_records_guard()',
+  'private.app_record_overlap_guard': 'private.app_record_overlap_guard()',
+  'private.app_report_line_marks_guard': 'private.app_report_line_marks_guard()',
+  'public.app_mcp_business_reports': 'public.app_mcp_business_reports(date,date,text)',
+  'public.app_mcp_project_status': 'public.app_mcp_project_status(text)',
+  'public.app_mcp_write': 'public.app_mcp_write(text,jsonb)',
+  'public.app_mcp_write_undo': 'public.app_mcp_write_undo(uuid)',
+  'public.app_search_records': 'public.app_search_records(text,text[],integer,integer,text)',
+};
+// 내용을 내보내지 않는 DEFINER 둘: 참조 검사(참/거짓)와 사업 삭제 때 연결 비우기(휴지통 행도 비워야 맞음).
+const ALLOWED_DEFINERS = {
+  'private.app_unlink_retained_project_records': 'private.app_unlink_retained_project_records()',
+  'private.app_workstream_in_context': 'private.app_workstream_in_context(uuid,uuid,uuid)',
+};
+
+test('세 표를 읽는 DB 함수: INVOKER 8개(숨김 정책이 거른다) + 내용을 내보내지 않는 DEFINER 2개', () => {
+  const readers = [...latestFunctions()].filter(([, f]) => TABLE_RX.test(f.body));
+  const definers = readers.filter(([, f]) => /security\s+definer/i.test(f.header)).map(([n]) => n).sort();
+  const invokers = readers.filter(([, f]) => !/security\s+definer/i.test(f.header));
+  assert.deepEqual(invokers.map(([n]) => n).sort(), Object.keys(KNOWN_READERS).sort(),
+    '세 표를 읽는 함수가 바뀌었다: INVOKER면 이 목록과 migration 사전 확인 목록에 더하고, DEFINER면 deleted_at is null 거르기를 넣는다');
+  assert.deepEqual(definers, Object.keys(ALLOWED_DEFINERS).sort(), '세 표를 읽는 새 DEFINER 함수: deleted_at is null 거르기와 주인 확인을 넣고 목록을 고친다');
+  const latest = latestFunctions();
+  assert.match(latest.get('private.app_workstream_in_context').header, /returns\s+boolean/i, '참조 검사는 참/거짓만');
+  assert.match(latest.get('private.app_unlink_retained_project_records').header, /returns\s+trigger/i, '연결 비우기는 트리거로만');
+});
+
+test('세 표를 읽는 보기(view)를 만들지 않는다', () => {
+  const dir = new URL('supabase/migrations/', root);
+  for (const file of readdirSync(dir).filter((f) => /^\d{14}_.*\.sql$/.test(f))) {
+    const sql = readFileSync(new URL(file, dir), 'utf8');
+    for (const m of sql.matchAll(/create\s+(?:or\s+replace\s+)?(?:materialized\s+)?view\s[^;]*;/gi)) assert.doesNotMatch(m[0], TABLE_RX, file);
+  }
+});
+
+test('migration: 칸 3개·restrictive 숨김 정책 3개만, 사전·사후 확인 목록이 위와 같다', () => {
+  const sql = read(MIGRATION);
+  const code = sql.replace(/--[^\n]*/g, '');
+  for (const t of ['app_business_records', 'app_project_progress_updates', 'app_project_workstreams']) {
+    assert.match(sql, new RegExp(`alter table public\\.${t} add column deleted_at timestamptz;`));
+    assert.match(sql, new RegExp(`create policy ${t}_trash_hidden on public\\.${t} as restrictive for all to authenticated\\s+using \\(deleted_at is null\\) with check \\(deleted_at is null\\);`));
+  }
+  assert.doesNotMatch(code, /\bgrant\b|security definer|create (?:or replace )?function|create trigger|\bdrop\b|\bupdate public\.|\bdelete from public\./i);
+  for (const file of [MIGRATION, `docs/${STEM}.precheck.sql`, `docs/${STEM}.postcheck.sql`]) {
+    const text = read(file);
+    for (const sig of [...Object.values(KNOWN_READERS), ...Object.values(ALLOWED_DEFINERS)]) assert.ok(text.includes(`to_regprocedure('${sig}')`), `${file}: ${sig}`);
+  }
+  for (const k of ['precheck', 'postcheck', 'snapshot', 'rollback']) assert.match(read(`docs/${STEM}.${k}.sql`), /\S/);
+  assert.match(read(`docs/${STEM}.summary.md`), /^무엇이 바뀌나:[\s\S]*잘못되면:[\s\S]*되돌리는 법:/);
+});
+
+// Edge: 세 표를 읽는 파일과 그 열쇠. 서버 키(service_role) 읽기는 deleted_at=is.null을 직접 보낸다.
+const EDGE_READERS = {
+  'supabase/functions/ai-assist/handler.ts': 'user',
+  'supabase/functions/ai-assist/ledger-auto.ts': 'comment',
+  'supabase/functions/drive-summary/core.mjs': 'service',
+  'supabase/functions/record-backup/model.mjs': 'user',
+};
+function walk(dir, out = []) {
+  for (const e of readdirSync(new URL(dir, root), { withFileTypes: true })) {
+    const p = `${dir}${e.name}`;
+    if (e.isDirectory()) walk(`${p}/`, out);
+    else if (/\.(ts|mjs|js)$/.test(e.name)) out.push(p);
+  }
+  return out;
+}
+
+test('세 표를 읽는 Edge 파일은 정해진 4개뿐이다', () => {
+  const found = walk('supabase/functions/').filter((p) => TABLE_RX.test(read(p))).sort();
+  assert.deepEqual(found, Object.keys(EDGE_READERS).sort(), '서버 키로 읽으면 deleted_at=is.null을 넣고, 사용자 토큰이면 그대로 두고 이 목록을 고친다');
+  // ledger-auto.ts는 표 이름을 설명 주석에만 쓴다(읽기는 handler.ts가 사용자 토큰으로).
+  const code = read('supabase/functions/ai-assist/ledger-auto.ts').replace(/\/\/[^\n]*/g, '');
+  assert.doesNotMatch(code, TABLE_RX);
+});
+
+test('drive-summary(서버 키): 진행상황·진행 기록 읽기에 deleted_at=is.null과 사업 휴지통 거르기가 함께 있다', () => {
+  const core = read('supabase/functions/drive-summary/core.mjs');
+  for (const t of ['app_project_workstreams', 'app_project_progress_updates']) {
+    const reads = core.match(new RegExp(`dbRows\\('${t}',[^\\n]*`, 'g')) || [];
+    assert.equal(reads.length, 1, t);
+    assert.match(reads[0], /deleted_at: 'is\.null'/, t);
+    assert.match(reads[0], /projectScope/, t);
+  }
+  assert.match(core, /'project\.deleted_at': 'is\.null'/);
+});
+
+test('ai-assist·record-backup: 세 표는 사용자 토큰으로만 읽는다(숨김 정책이 거른다)', () => {
+  assert.doesNotMatch(read('supabase/functions/ai-assist/handler.ts'), /SERVICE_ROLE/i);
+  assert.doesNotMatch(read('supabase/functions/ai-assist/index.ts'), /SERVICE_ROLE/i);
+  assert.doesNotMatch(read('supabase/functions/record-backup/handler.ts'), /SERVICE_ROLE/i);
+});
