@@ -1,5 +1,5 @@
 // Fresh local PostgreSQL only. No Supabase, Google or production credentials. All data synthetic('가상 사업'·'둘째 사업'·'정례 회의').
-// NTR6: 20261211010000_report_series_one_note — 사업 보고의 사업 영역을 넣거나 바꾸면 같은 회의 이름의 묶음 노트가 영역 폴더에 새로 생기고
+// NTR6: 20261211020000_report_series_one_note — 사업 보고의 사업 영역을 넣거나 바꾸면 같은 회의 이름의 묶음 노트가 영역 폴더에 새로 생기고
 //   '사업 보고' 바로 아래 옛 묶음 노트가 남던 일(두 벌). 고친 뒤: 회의 이름 하나에 묶음 노트 하나, 영역이 바뀌면 옮김, 이미 생긴 두 벌은 합침.
 // 고치기 전(NTR5까지) 증상을 첫 시험이 재현한다.
 import test from 'node:test';
@@ -14,7 +14,7 @@ import pg from 'pg';
 import {trackPool,closePool} from './pg-close.mjs';
 import {fixture,OWNER,STRANGER,WS_A,WS_B,ORG_A,ORG_B,PROJECT_A,PROJECT_A2,PROJECT_B} from './basket4-fixture.mjs';
 import {prepareMigration,checkSQL} from '../../scripts/ops/db-migration-plan.mjs';
-const MIG={version:'20261211010000',name:'report_series_one_note'};
+const MIG={version:'20261211020000',name:'report_series_one_note'};
 const stemOf=m=>m.version+'_'+m.name;
 const read=path=>readFile(new URL('../../'+path,import.meta.url),'utf8');
 const root=new URL('../../',import.meta.url).pathname;
