@@ -208,7 +208,10 @@ a.account-action{text-decoration:none;box-sizing:border-box}
    보이는 글자가 없으면 자리째 없다(줄 간격이 남지 않게). 폰에서 찾기 칸을 펼치면(.sf-open) 이름과 함께 비켜 준다. */
 .screen-note-slot{display:flex;align-items:center;flex:none;min-width:0}
 .screen-note-slot:not(:has(>.sf-note:not([hidden]):not(:empty))){display:none}
-.sf-note{font-size:12px;font-weight:var(--ds-weight-regular,400);line-height:1.4;color:var(--kptu-muted);white-space:nowrap}
+/* RTB2: 머리 줄이 모자라면(화면이 data-head-tight를 단다 — 읽을 거리 outside-statements.js fitHead) 칸 사이만 한 단계 좁힌다. */
+#appView > .mobile-shell-header[data-head-tight]{column-gap:var(--ds-gap-bar)}
+/* RTB2: 숫자는 같은 폭(tabular-nums) — '새 글 2' → '새 글 1'처럼 수만 바뀌어도 같은 줄 찾기 칸·단추가 밀리지 않는다. */
+.sf-note{font-size:12px;font-weight:var(--ds-weight-regular,400);line-height:1.4;color:var(--kptu-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .sf-note[hidden],.sf-note:empty{display:none}
 .mobile-shell-header>.screen-note-slot{margin-left:-4px}
 .app-topline .screen-note-slot{margin-left:8px}

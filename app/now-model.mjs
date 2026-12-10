@@ -13,7 +13,7 @@ export const NOW_TABS = Object.freeze([
   {id: 'media', label: '언론'},
   // S53-5 NEWS-밑줄모으기: [밑줄](app_news_highlights 모아보기). 마지막 탭 기억(news_tab)의 DB 검사 값에는 아직 없어 이 탭은 기억하지 않는다(SAVED_TAB_IDS).
   {id: 'marks', label: '밑줄'},
-  // S69-70(명진 11/24 20:43): [메모] = 메모 있는 글(글에 [메모]로 남긴 노트 모아보기, now-memos.js). [밑줄]처럼 마지막 탭으로 기억하지 않는다(DB 검사 값 그대로).
+  // S69-70(명진 11/24 20:43): [메모] = 메모 있는 글(글에 [메모]로 남긴 노트 모아보기 — RTB2로 이 화면 칸은 없앴고 값만 남음). [밑줄]처럼 마지막 탭으로 기억하지 않는다(DB 검사 값 그대로).
   {id: 'memos', label: '메모'},
 ]);
 export const NOW_TAB_IDS = Object.freeze(NOW_TABS.map(t => t.id));
@@ -28,19 +28,9 @@ export function startTab(newsTab, oldTab) {
   if (Object.hasOwn(OLD_TAB, oldTab)) return {tab: OLD_TAB[oldTab], migrate: true};
   return {tab: DEFAULT_NOW_TAB, migrate: false};
 }
-// VIEW-탭거르기통일(2026-11-28 사용자 결정 A안, docs/design/approved/view-filter-unify.md): 탭 줄은 보는 방식 세 칸 [글|밑줄|메모]뿐이다.
-// 묶음(사회운동·언론)은 보는 방식이 아니라 거르기라 ▾ [매체: …] 상자 맨 위 줄로 옮겼다. 안쪽 칸은 그대로 다섯(NOW_TABS — 전체·사회운동·언론은 '글' 탭의 세 칸).
-// 마지막 칸 기억(news_tab)도 그대로 all·movement·media(DB 검사 값 그대로).
-export const VIEW_TABS = Object.freeze([{id: 'text', label: '글'}, {id: 'marks', label: '밑줄'}, {id: 'memos', label: '메모'}]);
+// VIEW-탭거르기통일(2026-11-28 사용자 결정 A안): 묶음(사회운동·언론)은 ▾ [매체: …] 상자 맨 위 줄 — 글 칸은 전체·사회운동·언론 셋(마지막 칸 기억 news_tab = 이 셋).
+// RTB2(2026-12-10 사용자 결정, 요청 3992): 화면 안 [글|밑줄|메모] 탭 줄은 없앴다 — 밑줄·메모는 [읽기] 아래 막대(read-bar-model.mjs)가 저장한 글 화면의 모아 보기로 연다.
 export const TEXT_TABS = Object.freeze(['all', 'movement', 'media']);
-export const viewTabOf = tab => (tab === 'marks' || tab === 'memos' ? tab : 'text');
-// 탭 칸 → 안쪽 칸. '글'은 마지막으로 본 글 칸(textTab: 전체·사회운동·언론)으로.
-export const tabFromView = (view, textTab = DEFAULT_NOW_TAB) => (view === 'text' ? (TEXT_TABS.includes(textTab) ? textTab : DEFAULT_NOW_TAB) : keepNowTab(view));
-// 좌우 밀기·←→: 보이는 탭 세 칸 사이로, 끝에서 멈춘다(돌지 않음). 못 가면 null. '글'로 오면 마지막 글 칸.
-export function nowTabAt(tab, step, textTab = DEFAULT_NOW_TAB) {
-  const ids = VIEW_TABS.map(t => t.id), i = ids.indexOf(viewTabOf(keepNowTab(tab))) + step;
-  return i >= 0 && i < ids.length ? tabFromView(ids[i], textTab) : null;
-}
 // 위 찾기 칸의 제목 거르기(화면 목록에서): 띄어쓰기·대소문자 무시, 찾는 말이 없으면 모두 통과.
 const squash = v => String(v ?? '').replace(/\s+/g, '').toLowerCase();
 export function titleHit(texts, query) {
@@ -283,7 +273,8 @@ export function savedRows(marks, news) {
   return out.sort((a, b) => String(b.at).localeCompare(String(a.at)) || a.id.localeCompare(b.id));
 }
 // 다른 화면(읽을 거리·노트)에서 글 하나를 열 때의 탭: 밑줄이면 [밑줄], 언론 기사면 [언론], 사회운동 글이면 [사회운동], 그 밖은 [전체].
-export const openTabFor = (type, highlight = false) => (highlight ? 'marks' : type === 'news' ? 'media' : type === 'outside' ? 'movement' : 'all');
+// RTB2: 밑줄 자리로 여는 글도 그 글이 든 글 칸(밑줄 칸은 없앴다 — 상세가 그 밑줄 자리로 내려간다).
+export const openTabFor = type => (type === 'news' ? 'media' : type === 'outside' ? 'movement' : 'all');
 
 // 상세 꼬리 줄 날짜: 서울 'YYYY. M. D. HH:MM'(시각 00:00이면 날짜만). 모르면 ''.
 export function dateText(iso) {

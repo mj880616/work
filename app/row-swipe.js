@@ -11,7 +11,7 @@
 //   actions:row=>({start:PICK|{key,label,tone,icon}|null, end:[{key,label,tone,icon}, …]|{…}|null}), run:(key,row)=>void,
 //   select:{attr:'줄 id 속성', acts:()=>[{key,label,danger}], run:(key,ids)=>Promise, open?:row=>void(그 목록에 이미 있는 고르기를 여는 길)},
 //   key?:row=>'줄 열쇠'(없으면 select.attr)})
-// 돌려주는 것: {close, picking, stopPicking, hold, restore, keep} — 목록을 통째로 다시 그리는 주인은 그리기를 keep(paint)로 감싼다
+// 돌려주는 것: {close, picking, stopPicking, pickRow, hold, restore, keep} — 목록을 통째로 다시 그리는 주인은 그리기를 keep(paint)로 감싼다
 //   (또는 그리기 전 hold(), 그린 뒤 restore(held) — 아래 '열린 칸 지키기').
 import {swipeIntent, swipeEdge, rowOffset, rowSettle, openOffset, cellWidth, endCells, isPair, sides, pickedLabel, SWIPE_BTN} from './row-swipe-model.mjs';
 import {claimGesture, claimedSince} from './gesture-claim.js';
@@ -43,7 +43,7 @@ let roots = 0;
 export {claimedSince};
 
 export function bindRowSwipe(root, {row, enabled = () => true, actions, run, select = null, key = null}) {
-  const none = {close() {}, picking:() => false, stopPicking() {}, hold:() => null, restore() {}, keep:paint => paint()};
+  const none = {close() {}, picking:() => false, stopPicking() {}, pickRow() {}, hold:() => null, restore() {}, keep:paint => paint()};
   if (!root || root.dataset.rowSwipe) return none;
   const rootId = String(++roots);
   root.dataset.rowSwipe = rootId;
@@ -125,6 +125,13 @@ export function bindRowSwipe(root, {row, enabled = () => true, actions, run, sel
     pick.start([idOf(el)].filter(Boolean)); paintPick();
   }
   function stopPicking() { if (pick?.stop()) paintPick(); }
+  // PCM5: 밀기 밖의 고르기 길(넓은 화면 손가락 꾹 누르기 — 목록 주인이 붙임)이 그 줄을 고른다. 고르기 중이면 더 고르기(풀지 않음 — P4 꾹 누르기와 같음).
+  function pickRow(el) {
+    const id = select ? idOf(el) : '';
+    if (!id) return;
+    if (select.open || !picking()) { startPick(el); return; }
+    if (!pick.has(id)) { pick.toggle([id]); paintPick(); }
+  }
   function ensureBar() {
     if (bar?.isConnected) return bar;
     bar ||= document.createElement('div');
@@ -277,5 +284,5 @@ export function bindRowSwipe(root, {row, enabled = () => true, actions, run, sel
   }
   // keep(paint): 그리기 하나를 hold·restore로 감싼다(공용 keepMenus와 같은 꼴).
   function keep(paint) { const held = hold(); try { return paint(); } finally { restore(held); } }
-  return {close, picking, stopPicking, hold, restore, keep};
+  return {close, picking, stopPicking, pickRow, hold, restore, keep};
 }

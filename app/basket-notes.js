@@ -64,6 +64,7 @@ import { GOTO_FOLDER_LABEL, flashRow } from './goto-folder.mjs'; // LIB-최근�
 import { flashDone } from './press-feedback.js'; // UI-눌림느낌: the pressed [복사] turns into '✓' for 1.5s
 import { bigWindowOpen } from './big-window-open.js';
 import { bindNoteFileDrop, droppedTitle } from './note-file-drop.js';
+import {docIconBtn} from './icons.js';
 import { zoomFoldControl, zoomScale, bindZoomKeys, NOTE_ZOOM_EVENT } from './note-zoom.js'; // NOTE-내용확대축소: 노트 글·HTML 첨부 내용만 배율 // NOTE-목록에파일놓기: 목록에 PC 파일을 놓으면 그 파일로 새 노트 창
 import { mountLineWidth } from './line-width.js'; // NOTE-글폭: 노트 글 줄 폭 손잡이
 // ED③ 노트: the note's body is the new editor (note-body.js); its big window is note-window.js.
@@ -143,7 +144,7 @@ import { noteShareText, noteFileName, NOTE_SHARE_NOTE } from './note-share-model
 import { shareNoteText, shareNoteFile, openNoteSharePanel, repaintNoteSharePanel, canShareLink } from './note-share.js';
 import { shareArticleLink } from './link-share.js';
 import { sharePanelView, shareOnText, shareChipText, SHARE_MENU_LABEL } from './note-share-panel-model.mjs';
-import { PUB_ON } from './note-publish-model.mjs';
+import { PUB_ON, photoProgress, MIRROR_MAX } from './note-publish-model.mjs';
 import { paintNoteSource } from './note-import-view.js';
 import { busyTitle, noteSource } from './note-import-model.mjs';
 import {word} from './brand/brand.mjs';
@@ -169,7 +170,10 @@ const day = value => { const d = new Date(value); return Number.isNaN(d.getTime(
 const MORE_ICON = '<span class="more-dots" aria-hidden="true">⋯</span>';
 const PIN_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M6 2.5h4M7 2.5v4l-2.5 3h7L9 6.5v-4M8 9.5v4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const LOCKED = '잠김';
-const COPY_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 3.5v-.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+// RT1(요청 3677, UI-원문막대A안): 노트 읽기 머리 [복사][⋯]는 저장한 글·읽을 거리 글 보기와 같은 공용 아이콘 단추(icons.js docIconBtn,
+// 모양은 ui-standard.css .ds-doc-icon 한 곳 — 보이는 --ds-compact-height 정사각·선 없음·누르는 범위 44px). 동작 표시(data-*)는 그대로.
+const NOTE_HEAD_ICONS = docIconBtn({icon: 'copy', label: '복사', attrs: 'data-note-telegram'})
+  + docIconBtn({icon: 'more', label: '이 노트 메뉴', cls: 'basket-more-trigger', attrs: 'data-note-more data-ctx="area" aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu"'});
 function showToast(message) {
   const toast = document.querySelector('#toast'); if (!toast) return;
   toast.textContent = message; kptuHoldToast(toast);
@@ -998,10 +1002,15 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // NOTE-게시 ③: 게시할 때·게시 중 노트를 저장한 뒤 사진을 받는 사람 쪽에도 맞춘다(뒤에서, 화면을 막지 않음). 못 올린 사진만 한 줄로 알린다.
   function pubPhotos(note) {
     if (!note?.id || !notePub.isOn(note.id)) return;
-    const owner = scope();
-    notePub.syncPhotos(note).then(r => {
-      if (owner === scope() && r?.failed) notify(`사진 ${r.failed}장은 링크에서 보이지 않아요. 노트를 다시 저장하면 다시 올려요.`, {error:true, record:false});
-    }, () => { if (owner === scope()) notify('게시한 노트 사진을 맞추지 못했어요. 노트를 다시 저장해 주세요.', {error:true, record:false}); });
+    const owner = scope(), progress = photoProgress((text, o) => owner === scope() ? notify(text, o) : null);
+    // BLP2: 새로 올릴 사진이 많으면 알림 줄에 '사진 올리는 중 n/전체'. 끝나면 닫는다(못 올린 사진이 있으면 그 알림이 이어받음).
+    notePub.syncPhotos(note, {onProgress:(d, t) => progress.step(d, t)}).then(r => {
+      progress.close();
+      // BLP2: 한 글 한도를 넘은 사진은 다시 저장해도 채워지지 않으니 까닭을 따로 말한다.
+      const left = (r?.failed || 0) - (r?.over || 0);
+      if (owner === scope() && r?.failed) notify([left > 0 ? `사진 ${left}장은 링크에서 보이지 않아요. 노트를 다시 저장하면 다시 올려요.` : '',
+        r.over ? `사진 ${r.over}장은 한 글 ${MIRROR_MAX}장을 넘어 링크에 올리지 않았어요.` : ''].filter(Boolean).join(' '), {error:true, record:false});
+    }, () => { progress.close(); if (owner === scope()) notify('게시한 노트 사진을 맞추지 못했어요. 노트를 다시 저장해 주세요.', {error:true, record:false}); });
   }
   // V91-NM1 ② NOTE-공유하나로(이슈 3790, 확정 시안 docs/design/approved/note-share-one.html): 옛 [공유]·[공유 링크 만들기·링크 복사·게시 멈춤]·
   // [블로그에 게시·다시 게시·공개 끄기]를 [공유…] 한 줄 → 창 하나(note-share.js)로. 서버 길은 그대로: 링크 = notePub(owner RLS, note-publish.js),
@@ -1580,7 +1589,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     ++epoch; dropField(); editing = false; linkOpen = false; placeDetail(); onOpenChange(true);
     // UI-엔터저장: title Enter / body Ctrl+Enter (PC) save through the shared rule (enter-save.js).
     detail.dataset.enterSave = '[data-note-save]';
-    detail.innerHTML = `<div class="basket-detail-head">${basketBackHtml(selected?.id, NOTE_BACK, rt)}<div class="note-head-main" data-note-head-main><button type="button" class="basket-icon-button" data-note-telegram aria-label="복사" title="복사">${COPY_ICON}</button><button type="button" class="basket-icon-button basket-more-trigger" data-note-more data-ctx="area" aria-label="이 노트 메뉴" title="메뉴" aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu">${MORE_ICON}</button></div></div><div class="basket-read note-read" data-note-read><nav class="note-crumb" data-note-crumb aria-label="상위 노트" hidden></nav><p class="note-pub-line" data-note-pub-line hidden></p><p class="note-pub-line note-alarm-line" data-note-alarm-line hidden><button type="button" class="row-act note-pub-act" data-note-alarm-open></button></p><div class="ni" data-note-source hidden></div><p class="note-source-line" data-note-summary-source hidden></p><div class="basket-read-text line-w" data-basket-read-text tabindex="-1" role="region" aria-label="노트 본문"></div><div class="basket-html-views" data-basket-html-views tabindex="-1" role="region" aria-label="HTML 첨부 화면"></div><div class="note-photos" data-note-photos tabindex="-1" role="region" aria-label="사진" hidden></div><p class="basket-note-meta" data-note-meta></p><div data-note-tag-pick hidden></div><section class="note-sub-box" data-note-subs aria-label="하위 노트" hidden></section><section class="note-rel-box" data-note-related aria-label="연결·관련 노트" hidden></section><section class="memo-th" data-note-comments aria-label="메모"></section></div><div class="basket-editor note-editor" data-note-editor hidden><label class="basket-text-label">노트 제목<textarea rows="1" data-note-title-input data-autogrow data-enter-field="single" autocomplete="off" enterkeyhint="done"></textarea></label><div class="note-body-field" data-note-body-field role="group" aria-label="본문"></div><div class="note-edit-tags" data-note-edit-tags role="group" aria-label="태그"><span class="note-meta-tags" data-note-edit-tag-chips></span><div data-note-edit-tag-pick hidden></div></div></div><div data-note-attachments class="note-files" tabindex="-1" role="region" aria-label="첨부 파일"></div><button type="button" data-note-reload hidden>노트 최신화</button><div data-basket-manual hidden></div><div class="basket-actions note-edit-actions save-row save-row-sticky" data-note-edit-actions hidden><button type="button" class="secondary save-row-start" data-note-big-write>큰 창에서 수정</button><button type="button" class="secondary" data-note-cancel>취소</button><button type="button" class="primary" data-note-save>저장</button></div><p data-basket-status role="status"></p>`;
+    detail.innerHTML = `<div class="basket-detail-head">${basketBackHtml(selected?.id, NOTE_BACK, rt)}<div class="note-head-main ds-doc-icons" data-note-head-main>${NOTE_HEAD_ICONS}</div></div><div class="basket-read note-read" data-note-read><nav class="note-crumb" data-note-crumb aria-label="상위 노트" hidden></nav><p class="note-pub-line" data-note-pub-line hidden></p><p class="note-pub-line note-alarm-line" data-note-alarm-line hidden><button type="button" class="row-act note-pub-act" data-note-alarm-open></button></p><div class="ni" data-note-source hidden></div><p class="note-source-line" data-note-summary-source hidden></p><div class="basket-read-text line-w" data-basket-read-text tabindex="-1" role="region" aria-label="노트 본문"></div><div class="basket-html-views" data-basket-html-views tabindex="-1" role="region" aria-label="HTML 첨부 화면"></div><div class="note-photos" data-note-photos tabindex="-1" role="region" aria-label="사진" hidden></div><p class="basket-note-meta" data-note-meta></p><div data-note-tag-pick hidden></div><section class="note-sub-box" data-note-subs aria-label="하위 노트" hidden></section><section class="note-rel-box" data-note-related aria-label="연결·관련 노트" hidden></section><section class="memo-th" data-note-comments aria-label="메모"></section></div><div class="basket-editor note-editor" data-note-editor hidden><label class="basket-text-label">노트 제목<textarea rows="1" data-note-title-input data-autogrow data-enter-field="single" autocomplete="off" enterkeyhint="done"></textarea></label><div class="note-body-field" data-note-body-field role="group" aria-label="본문"></div><div class="note-edit-tags" data-note-edit-tags role="group" aria-label="태그"><span class="note-meta-tags" data-note-edit-tag-chips></span><div data-note-edit-tag-pick hidden></div></div></div><div data-note-attachments class="note-files" tabindex="-1" role="region" aria-label="첨부 파일"></div><button type="button" data-note-reload hidden>노트 최신화</button><div data-basket-manual hidden></div><div class="basket-actions note-edit-actions save-row save-row-sticky" data-note-edit-actions hidden><button type="button" class="secondary save-row-start" data-note-big-write>큰 창에서 수정</button><button type="button" class="secondary" data-note-cancel>취소</button><button type="button" class="primary" data-note-save>저장</button></div><p data-basket-status role="status"></p>`;
     manual.attach(detail.querySelector('[data-basket-manual]'));
     makeTagPicks();
     // NOTE-내용확대축소(S61-16 ③): 읽기 머리 줄 [−] 100% [+] — 노트 글(--note-zoom)과 HTML 첨부(html-frame.js가 다시 그림)만 바뀐다.

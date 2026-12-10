@@ -23,6 +23,7 @@ export const HTML_FRAME_TEXT = Object.freeze({
 });
 const OLD_SERVER = new Set(['document_id가 필요합니다.', 'Unknown action']);
 const MIN_HEIGHT = 120, MAX_HEIGHT = 20000;
+const FRAME_HOST_URL = new URL('./html-frame-host.html', import.meta.url).href;
 const fail = (kind, message) => Object.assign(new Error(message), {kind});
 
 export async function openBasketHtml(noteId, fileId, options = {}) {
@@ -138,7 +139,17 @@ export function mountHtmlFrame(host, html, {title = 'ChatGPT HTML', showTitle = 
       note.textContent = HTML_FRAME_TEXT.left;
       again.hidden = false;
     });
-    frame.srcdoc = frameDocument(html, {zoom: zoomScale(shownZoom)});
+    // OPS1(요청 3646): srcdoc이 아니라 같은 주소의 안쪽 문서를 열고, 그 문서가 준비됐다고 알리면 HTML을 한 번 넘긴다(html-frame-host.js).
+    // srcdoc은 Web2 화면의 CSP를 물려받아 화면이 스크립트를 막으면 HTML 속 스크립트도 막히기 때문이다. 첫 load는 넘긴 HTML까지 그린 뒤 한 번 난다.
+    const doc = frameDocument(html, {zoom: zoomScale(shownZoom)}), view = frame;
+    const onReady = event => {
+      if (event.source !== view.contentWindow || event.data?.type !== 'web2-html-frame-ready') return;
+      window.removeEventListener('message', onReady);
+      view.contentWindow.postMessage({type: 'web2-html-frame', html: doc}, '*');
+    };
+    window.addEventListener('message', onReady);
+    frame.addEventListener('load', () => window.removeEventListener('message', onReady), {once: true});
+    frame.src = FRAME_HOST_URL;
     frames.add(frame);
     again.hidden = true;
     box.append(frame);

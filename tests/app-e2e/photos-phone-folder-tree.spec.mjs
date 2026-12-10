@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openRowMenuOn } from './helpers/finger.mjs'; // PCM5: 넓은 화면·마우스 기기는 폴더 줄 ⋯ 없이 우클릭·꾹 눌러 고른 뒤 [메뉴]
 import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { clickView } from './helpers/shell-navigation.mjs';
@@ -104,7 +105,7 @@ for (const vp of [{ name: '폰 390', width: 390, height: 844 }, { name: '폴드 
       await rowOf(page, 'A/').locator('[data-photos-ftog]').click();
       await expect.poll(() => shape(page).then(s => s.map(r => r[0]))).toEqual(['A/', AB, ABC, D]);
       // 묶음 줄 ⋯: 들어갈 사진이 없어 [이 폴더로 들어가기]가 없다. 사진이 든 폴더 ⋯는 첫 줄이 들어가기.
-      await rowOf(page, 'A/').locator('[data-photos-pf-more]').click();
+      await openRowMenuOn(rowOf(page, 'A/'), '[data-photos-pf-more]'); // PCM5: 넓은 화면은 ⋯ 없이 꾹 눌러 고른 뒤 [메뉴]
       await expect(page.locator('#photosPhoneFolderMenu')).toBeVisible();
       await expect(page.locator('#photosPhoneFolderMenu [data-pfm-enter]')).toHaveCount(0);
       await page.keyboard.press('Escape');

@@ -60,6 +60,13 @@ const TRASH_DEFINERS = [
   'public.app_trash_restore',
 ];
 
+// NTR2 기록 노트 거울(20261210100000): 조직 기록이 바뀔 때 트리거로만 불려(실행권 없음) 그 조직 주인 작업공간의 기록 노트를 맞춘다.
+// 아무것도 돌려주지 않고(returns void), 조직 기록을 읽는 구문마다 휴지통 밖 행(deleted_at is null)만 고른다.
+const MIRROR_DEFINERS = ['private.app_record_note_org_apply'];
+// NTR3 기록 노트 저장(20261210110000): authenticated가 부르는 DEFINER. 노트 행 주인 확인 뒤 그 노트의 조직 기록만 읽고 쓴다.
+// 읽거나 고치는 구문마다 휴지통 밖 행(deleted_at is null)과 그 조직(v_org.id)으로 묶고, 돌려주는 값은 개수와 노트 updated_at뿐(기록 내용 없음).
+const SAVE_DEFINERS = ['public.app_record_note_save'];
+
 test('세 표를 읽는 DB 함수: INVOKER 7개(숨김 정책이 거른다) + 휴지통 DEFINER 4개(주인·휴지통 행만)', () => {
   const readers = [...latestFunctions()].filter(([, f]) => TABLE_RX.test(f.body));
   const definers = readers.filter(([, f]) => /security\s+definer/i.test(f.header));
@@ -67,8 +74,30 @@ test('세 표를 읽는 DB 함수: INVOKER 7개(숨김 정책이 거른다) + �
   assert.deepEqual(invokers.map(([n]) => n).sort(), KNOWN_READERS,
     '세 표를 읽는 함수가 바뀌었다: INVOKER면 이 목록과 migration 사전 확인 목록에 더하고, DEFINER면 deleted_at is null 거르기를 넣는다');
   for (const [name, f] of invokers) assert.match(f.header, /security\s+invoker/i, `${name}(${f.file}): INVOKER여야 숨김 정책이 닿는다`);
-  assert.deepEqual(definers.map(([n]) => n).sort(), TRASH_DEFINERS, '세 표를 읽는 새 DEFINER 함수: 휴지통 함수가 아니면 deleted_at is null 거르기와 주인 확인을 넣는다');
-  for (const [name, f] of definers) {
+  assert.deepEqual(definers.map(([n]) => n).sort(), [...TRASH_DEFINERS, ...MIRROR_DEFINERS, ...SAVE_DEFINERS].sort(), '세 표를 읽는 새 DEFINER 함수: 휴지통 함수가 아니면 deleted_at is null 거르기와 주인 확인을 넣는다');
+  for (const [name, f] of definers.filter(([n]) => MIRROR_DEFINERS.includes(n))) {
+    assert.match(f.header, /set\s+search_path\s*=\s*''/i, name);
+    assert.match(f.header, /returns\s+void/i, `${name}: 돌려주는 값 없음`);
+    const uses = f.body.split(/;\s*\n/).filter((s) => /public\.app_suborganization_updates(?![a-z0-9_])/.test(s));
+    assert.ok(uses.length, name);
+    for (const s of uses) assert.match(s, /deleted_at is null/, `${name}: 조직 기록 구문에 휴지통 밖 조건`);
+    assert.doesNotMatch(f.body, /app_suborganization_(status_items|timeline)(?![a-z0-9_])/, `${name}: 조직 기록 표만 읽는다`);
+  }
+  for (const [name, f] of definers.filter(([n]) => SAVE_DEFINERS.includes(n))) {
+    assert.match(f.header, /set\s+search_path\s*=\s*''/i, name);
+    assert.match(f.body, /not private\.app_is_workspace_owner\(n\.workspace_id\)/, `${name}: 노트 주인 확인`);
+    const uses = f.body.split(/;\s*\n/).filter((s) => /public\.app_suborganization_updates(?![a-z0-9_])/.test(s) && !/\binsert into public\.app_suborganization_updates\b/i.test(s));
+    assert.equal(uses.length, 3, name); // 읽기 1 + 고치기 1 + 휴지통 1(새 기록 넣기는 v_org.id로만)
+    assert.match(f.body, /insert into public\.app_suborganization_updates[^;]*select a\.id, v_org\.id,/, `${name}: 새 기록은 그 노트의 조직으로만`);
+    for (const s of uses) {
+      assert.match(s, /deleted_at is null/, `${name}: 조직 기록 구문에 휴지통 밖 조건`);
+      assert.match(s, /organization_id = v_org\.id/, `${name}: 그 노트의 조직만`);
+    }
+    for (const ret of f.body.match(/return pg_catalog\.jsonb_build_object\([^;]*\)/g) || [])
+      assert.match(ret, /^return pg_catalog\.jsonb_build_object\('ok', true, 'updated_at', v_at, 'added', (0|v_added), 'changed', v_upd, 'trashed', (0|v_trash)\)$/, `${name}: 개수만 돌려줌`);
+    assert.doesNotMatch(f.body, /app_suborganization_(status_items|timeline)(?![a-z0-9_])/, `${name}: 조직 기록 표만`);
+  }
+  for (const [name, f] of definers.filter(([n]) => !MIRROR_DEFINERS.includes(n) && !SAVE_DEFINERS.includes(n))) {
     assert.match(f.header, /set\s+search_path\s*=\s*''/i, name);
     // 세 표를 가리키는 줄마다(조인 포함) 같은 구문 안에 휴지통 행 조건이 있다.
     for (const t of ['updates', 'status_items', 'timeline']) {

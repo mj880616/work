@@ -77,8 +77,8 @@
 | 도구 | 입력 | 하는 일 | 표시 |
 | --- | --- | --- | --- |
 | `web2_record_get` | `kind`(note·update·work·org_record·business_record), `id` 또는 `day`(업무일지), `page` | 고치기 전 지금 글 전체(8,000자 쪽 나눔)·`updated_at` | 읽기 |
-| `web2_note_create` | `title`(200), `body`(20,000), `folder`(50, 있는 폴더 이름) | 새 노트(마크다운 표시) | 쓰기 |
-| `web2_note_edit` | `note_id`, `base_version`, `title`·`body`·`folder` 중 하나 이상 | 노트 고치기 | 쓰기 |
+| `web2_note_create` | `title`(200), `body`(100,000 — 앱 노트 상한과 같음, MCL1 2026-12-10), `folder`(50, 있는 폴더 이름) | 새 노트(마크다운 표시) | 쓰기 |
+| `web2_note_edit` | `note_id`, `base_version`, `title`·`body`(100,000)·`folder` 중 하나 이상 | 노트 고치기 | 쓰기 |
 | `web2_update_create` | `body`(20,000), `day`(선택) | 새 업데이트 | 쓰기 |
 | `web2_update_edit` | `item_id`, `base_version`, `body` | 업데이트 고치기 | 쓰기 |
 | `web2_trash` | `kind`(note·update), `id`, `base_version` | 휴지통으로(되살리기 가능) | 지우기(되돌릴 수 있음) |
@@ -198,6 +198,7 @@ claude.ai ─도구 호출(위임 열쇠)─▶ mcp-read ─같은 열쇠 그대
 | --- | --- | --- |
 | (가) 직접 올리기 파일 크기 | **8 MB**(8,388,608 바이트) | base64로 약 10.7 MB. Supabase Edge 함수는 메모리 256 MB·CPU 2초(문서 기준, 대기 시간 제외)가 실제 한도이고 요청 몸통 크기 한도는 문서에 따로 없다(추정, 운영에서 8 MB 시험으로 확인). `mcp-read`는 글(최대 12 MB, JS 글자열로 약 24 MB)·해석본·전달본을, `basket-files`는 글·해석본·풀어 낸 바이트(8 MB)를 한꺼번에 들어 최대 약 80 MB — 256 MB의 1/3 안. base64 풀기·JSON 해석은 10 MB 기준 수십 ms로 CPU 2초 안. Claude 응답 10초 제한(읽기 설계 4.4) 안에 Drive 올리기를 끝내야 해서 수십 MB로 더 올리지 않는다 |
 | (가) `mcp-read` 입구 몸통 | 이 도구만 **12 MB**, 나머지 도구는 그대로 64 KB | 8 MB base64 + JSON-RPC 봉투 여유. 열쇠 확인이 끝난 뒤에만 몸통을 읽는다(비로그인은 몸통 읽기 전 401) |
+| (가') `mcp-read` 입구 몸통(MCL1, 2026-12-10) | 노트 두 도구(`web2_note_create`·`web2_note_edit`)만 **768 KB**, DB 입력 묶음은 노트 두 도구만 410000바이트 | 본문 10만 자 × JSON 이스케이프 최대 6자 + 봉투 / 10만 글자 × UTF-8 최대 4바이트. 다른 도구는 64 KB·60000바이트 그대로 |
 | (나) 드라이브 파일 | **100 MB** | Web2 기존 첨부 상한(사실: `basket-files` `MAX_FILE`). 바이트가 Edge를 지나지 않는 서버 쪽 복사라 메모리와 무관 |
 | 한 번 호출 파일 수 | **1개** | 1판 원칙 '한 번에 한 건'(5.1-2) |
 | 노트 하나 첨부 수 | **20개** | 기존 상한(`MAX_ATTACHMENTS`) 그대로 |

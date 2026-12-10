@@ -25,6 +25,8 @@
 //   목록에 남는다(subsOf — 화면 숨김이 아니라 목록에서 빼기, 데이터는 서버가 같은 표로 거절한다). firstSub: 칸을 누르면 보이는 첫 하위 화면을 연다.
 // tabSwipe: false — 폰 하위 탭 줄을 좌우 밀기로 넘기지 않는 칸(탭은 눌러서만 옮김). 켜고 끄는 판정은 이 표 한 곳이고 menu-sub-tabs.js가 읽는다.
 //   RSW1(2026-12-10 사용자 결정, 요청 3976번 "읽기에서 좌우 스와이프로 탭 이동 아예 빼자"): [읽기]는 끈다.
+// bottomBar: true — 폰 맨 위 하위 탭 줄(menu-sub-tabs.js)을 두지 않고 그 칸 화면들이 아래 떠 있는 막대를 쓴다.
+//   RTB2(2026-12-10 사용자 결정, 요청 3992): [읽기]는 아래 막대 [읽을 거리 · 저장한 글 · 밑줄 · 메모] + 머리 제목 고르기(read-bar-model.mjs).
 // 화면 내용은 그대로이고 들어가는 길과 이름만 바뀌었다(라우터 화면 이름·주소·서버 이름은 그대로).
 const ICON = Object.freeze({
   files: 'M3 6h7l2 2h9v11H3zM3 10h18',
@@ -50,7 +52,7 @@ export const ITEMS = Object.freeze([
   // 저장된 메뉴 순서의 'basket'은 메뉴 이름이 아니다(normalizeLayout — 저장값은 손대지 않음): 하단바에 있었으면 그 자리에 다른 기본 하단바 칸이 서고(barFill), 다른 칸이면 버려진다.
   // S68-09 READ-읽을거리함: 저장한 글은 모든 사람. NEWS-운영자만(S63-03): 읽을 거리(id outside 시절)는 운영자 기능 키 'outside'. 주소 개편 ② E1: 아스날은 키 'arsenal'.
   // NAV-파일·읽기합침: 셋을 [읽기] 한 칸으로. 자리는 옛 저장한 글 자리(위 메뉴 맨 앞), 옛 reading·outside·news·arsenal 칸은 OLD_IDS가 read로 읽는다.
-  {id: 'read', label: '읽기', view: 'outside', firstSub: true, tabSwipe: false, group: ['outside', 'recs', 'reading', 'arsenal'], icon: ICON.reading,
+  {id: 'read', label: '읽기', view: 'outside', firstSub: true, tabSwipe: false, bottomBar: true, group: ['outside', 'recs', 'reading', 'arsenal'], icon: ICON.reading,
     sub: Object.freeze([sub('outside', '읽을 거리', 'outside'), sub('recs', '추천', 'outside'), sub('reading', '저장한 글'), sub('arsenal', '아스날', 'arsenal')])},
   {id: 'calendar', label: '일정', view: 'calendar', group: ['calendar', 'tasks', 'diary'], icon: 'M5 5h14v16H5zM8 3v4m8-4v4M5 10h14', pc: ['tasks', 'diary']},
   {id: 'note', label: '노트', kind: 'note', icon: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'},

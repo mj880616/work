@@ -4,6 +4,8 @@ import {noteMenuAction} from './helpers/note-menu.mjs';
 import { basketKindButton, openKindMenu, openForget } from './helpers/basket-kind.mjs';
 import { expectNoteTitle } from './helpers/note-title.mjs';
 import { closeNote } from './helpers/note-close.mjs';
+import { appOrigin } from './helpers/test-origin.mjs';
+import { WEB2_ENFORCE_CSP } from '../../cloudflare/web2-csp.mjs';
 // BUG-노트HTML표시: a note's .html attachment (ChatGPT HTML) shows in the same sandboxed frame as the memo read view
 // (html-frame.js, document-actions `html-view`), so a note made only of HTML no longer says "본문이 없는 노트입니다.".
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -25,11 +27,14 @@ function store(){
   row('n-empty','note','빈 노트','',[],'2026-10-18T01:00:00Z'),
  ];
 }
-async function fixture(page){
+async function fixture(page,{enforceCsp=false}={}){
  const rows=store(),writes=[],errors=[],htmlCalls=[],outside=[];
+ // OPS1: the same blocking CSP the Worker puts on the Web2 first page (scripts only). srcdoc frames would inherit it.
+ if(enforceCsp)await page.route(u=>u.origin===appOrigin&&(u.pathname==='/app/'||u.pathname==='/app/index.html'),async r=>{const res=await r.fetch();await r.fulfill({response:res,headers:{...res.headers(),'content-security-policy':WEB2_ENFORCE_CSP}});});
  page.on('pageerror',e=>errors.push(e.message));
- // Any http(s) request made by a frame (not the Web2 page) is a leak.
- page.on('request',r=>{const u=new URL(r.url());if((u.protocol==='http:'||u.protocol==='https:')&&r.frame()!==page.mainFrame())outside.push(r.url());});
+ // Any http(s) request made by a frame (not the Web2 page) is a leak — except the frame's own empty host page and its receiver script
+ // (OPS1: html-frame-host.html/.js on the Web2 address; the HTML itself is handed over by postMessage, never fetched).
+ page.on('request',r=>{const u=new URL(r.url());if((u.protocol==='http:'||u.protocol==='https:')&&r.frame()!==page.mainFrame()&&!/\/app\/html-frame-host\.(html|js)$/.test(u.pathname))outside.push(r.url());});
  await openHome(page);
  await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_notes',async r=>{
   const req=r.request(),q=new URL(req.url()).searchParams;
@@ -44,12 +49,28 @@ async function fixture(page){
  await expect(page.locator('[data-basket-row="m-html"]')).toBeVisible();
  return {rows,writes,errors,htmlCalls,outside};
 }
+// The written frame document (opaque origin, so read through Playwright's frame handle, not the DOM).
+async function frameHtml(locator){const handle=await locator.elementHandle();const inner=await handle?.contentFrame();return inner?inner.evaluate(()=>document.documentElement.outerHTML).catch(()=>''):'';}
 async function press(page,locator,width){
  await expect(locator).toBeVisible();
  // Phone: a real touch tap (Playwright waits for the element to be stable, even if the list repaints).
  if(width<761)await locator.tap();else await locator.click();
 }
 const openNote=async(page,id,width)=>{await openKindMenu(page,'note');await press(page,basketKindButton(page,'note'),width);await press(page,page.locator(`[data-note-row="${id}"]`),width);return page.locator('[data-note-detail]');};
+
+// OPS1(#3646) CSP 2단계: Web2 첫 화면이 스크립트를 막아도(막는 CSP) HTML 속 스크립트는 칸막이 안에서 그대로 돈다(안쪽 문서는 첫 화면 CSP를 물려받지 않음).
+test('with the blocking Web2 CSP on the page, the HTML frame still runs its own script and stays cut off', async ({page})=>{
+ await page.setViewportSize({width:1280,height:900});
+ const blocked=[];await page.addInitScript(()=>addEventListener('securitypolicyviolation',e=>{window.__cspBlocked=(window.__cspBlocked||[]).concat(e.effectiveDirective);},true));
+ const f=await fixture(page,{enforceCsp:true});
+ const probe=page.evaluate(()=>new Promise(resolve=>addEventListener('message',e=>{if(e.data?.type==='web2-note-probe')resolve(e.data.parent);})));
+ const detail=await openNote(page,'n-html',1280);
+ await expect(page.frameLocator('[data-basket-html-view="note_html"] iframe').locator('#card')).toContainText('GPT 카드 정리 note_html');
+ expect(await probe).toMatch(/^blocked:/);
+ expect(await page.evaluate(()=>window.__cspBlocked||[])).toEqual(blocked);
+ await expect(detail.locator('iframe.html-frame-view')).toHaveAttribute('sandbox','allow-scripts');
+ expect(f.outside).toEqual([]);expect(f.errors).toEqual([]);
+});
 
 for(const width of [390,1280]){
  test(`a note with only an .html attachment shows it in the sandboxed frame, no "no body" sentence ${width}`,async({page})=>{
@@ -61,9 +82,11 @@ for(const width of [390,1280]){
   await expect(frame).toHaveCount(1);
   await expect(frame).toHaveAttribute('sandbox','allow-scripts');
   await expect(frame).toHaveAttribute('referrerpolicy','no-referrer');
+  // OPS1: the frame opens the Web2 host page (not srcdoc, which would inherit the Web2 page's CSP); the HTML is handed over once.
+  await expect(frame).not.toHaveAttribute('srcdoc',/./);
+  await expect(frame).toHaveAttribute('src',/\/app\/html-frame-host\.html$/);
   // The CSP that blocks every network request comes first in the frame document.
-  const srcdoc=await frame.getAttribute('srcdoc');
-  expect(srcdoc).toMatch(/^<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="default-src 'none'/);
+  await expect.poll(()=>frameHtml(frame)).toMatch(/^<html[^>]*><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'/);
   await expect(page.frameLocator('[data-basket-html-view="note_html"] iframe').locator('#card')).toContainText('GPT 카드 정리 note_html');
   expect(await probe).toMatch(/^blocked:/);
   expect(f.htmlCalls).toEqual([{action:'html-view',note_id:'n-html',drive_file_id:'note_html'}]);

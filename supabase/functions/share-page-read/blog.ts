@@ -37,6 +37,29 @@ export type BlogReader = {
   signMediaMany?(paths: string[], seconds: number): Promise<Map<string, string>>;
 };
 
+// BLP2: 한 글의 사진 주소 만들기(링크 길·블로그 길이 함께 씀). 사진 id를 SIGN_BATCH장씩 묶어 묶음마다 기록 한 번(이 페이지 소속만)·
+// 서명 한 번(signMediaMany, 저장소 createSignedUrls)으로 받는다. 묶음들은 함께 돈다(사진 120장 = 묶음 2개, 기다림은 한 번).
+// 묶는 까닭: 기록 질의는 id 목록이 주소에 들어가 길이가 커지고, 서명도 한 번에 너무 많이 보내지 않게. 반환 = 사진 id → 주소(못 받은 사진은 빠짐).
+// 하나라도 실패하면 던진다(부르는 쪽이 사진만 비우고 글은 그대로 보여 줌).
+export const SIGN_BATCH = 100;
+type PhotoSigner = Pick<BlogReader, "mediaForPage" | "signMedia" | "signMediaMany">;
+export async function signPhotos(reader: PhotoSigner, pageId: string, ids: string[], seconds: number): Promise<Record<string, string>> {
+  const media: Record<string, string> = {};
+  if (!ids.length || !reader.mediaForPage || !(reader.signMediaMany || reader.signMedia)) return media;
+  const batches: string[][] = [];
+  for (let i = 0; i < ids.length; i += SIGN_BATCH) batches.push(ids.slice(i, i + SIGN_BATCH));
+  const parts = await Promise.all(batches.map(async (batch) => {
+    const rows = (await reader.mediaForPage!(pageId, batch)).filter((row) => batch.includes(row.id) && typeof row.storage_path === "string");
+    const signed = reader.signMediaMany
+      ? await reader.signMediaMany(rows.map((r) => r.storage_path), seconds)
+      : new Map((await Promise.all(rows.map(async (r) => [r.storage_path, await reader.signMedia!(r.storage_path, seconds)] as const)))
+        .filter((e): e is readonly [string, string] => typeof e[1] === "string"));
+    return rows.map((row) => [row.id, signed.get(row.storage_path)] as const);
+  }));
+  for (const part of parts) for (const [id, url] of part) if (typeof url === "string") media[id] = url;
+  return media;
+}
+
 export const BLOG_KEY = /^[0-9a-f]{10}$/;
 export const BLOG_PAGE_SIZE = 30;
 export const BLOG_MAX_PAGE = 1000;
@@ -161,7 +184,7 @@ export async function readBlog(
     const ordered = reader.mediaForPage ? photos.ids(blocks) : [];
     if (ordered.length) {
       try {
-        const rows = await reader.mediaForPage!(one.page.id, ordered);
+        const rows = await reader.mediaForPage!(one.page.id, ordered.slice(0, SIGN_BATCH));
         for (const id of ordered) {
           const row = rows.find((r) => r.id === id && typeof r.storage_path === "string" && r.storage_path.length > 0);
           if (row) { path = row.storage_path; break; }
@@ -178,17 +201,8 @@ export async function readBlog(
     const blocks = one.page.blocks as unknown[];
     const ids = reader.mediaForPage && (reader.signMediaMany || reader.signMedia) ? photos.ids(blocks) : [];
     if (ids.length) {
-      try {
-        const rows = (await reader.mediaForPage!(one.page.id, ids)).filter((row) => ids.includes(row.id) && typeof row.storage_path === "string");
-        const signed = reader.signMediaMany
-          ? await reader.signMediaMany(rows.map((r) => r.storage_path), photos.seconds)
-          : new Map((await Promise.all(rows.map(async (r) => [r.storage_path, await reader.signMedia!(r.storage_path, photos.seconds)] as const)))
-            .filter((e): e is readonly [string, string] => typeof e[1] === "string"));
-        for (const row of rows) {
-          const url = signed.get(row.storage_path);
-          if (typeof url === "string") media[row.id] = url;
-        }
-      } catch { photos.log("blog_media_unavailable"); for (const k of Object.keys(media)) delete media[k]; }
+      try { Object.assign(media, await signPhotos(reader, one.page.id, ids, photos.seconds)); }
+      catch { photos.log("blog_media_unavailable"); }
     }
     return { one, blocks, ids };
   };

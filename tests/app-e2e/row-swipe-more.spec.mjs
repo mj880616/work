@@ -227,13 +227,17 @@ test('읽을 거리 412: 줄 위 좌우 밀기도 줄 밖(화면 칸 빈 곳) �
   expect(errors).toEqual([]);
 });
 
-test('읽을 거리 1280: PC는 줄 밀기 없음(⋯ 그대로)', async ({ page }) => {
+test('읽을 거리 1280: PC는 줄 밀기 없음(⋯ 없이 우클릭 — PCM5)', async ({ page }) => {
   test.setTimeout(90000);
   const { s, errors, list } = await openReading(page, 1280);
   await swipe(rdRow(list, RA), -200);
   await expect(page.locator('#readingView [data-row-swipe-act]')).toHaveCount(0);
   await expect(page.locator('#readingView .row-swipe-pickbar')).toHaveCount(0);
-  await expect(rdRow(list, RA).locator('[data-rd-more]')).toBeVisible();
+  // PCM5(C11): 넓은 화면은 줄 ⋯ 없음 — 그 줄 우클릭이 같은 메뉴.
+  await expect(rdRow(list, RA).locator('[data-rd-more]')).toHaveCount(0);
+  await rdRow(list, RA).click({ button: 'right', position: { x: 12, y: 8 } });
+  await expect(page.locator('#rdRowMenu')).toBeVisible();
+  await page.keyboard.press('Escape');
   expect(s.patches).toEqual([]);
   expect(errors).toEqual([]);
 });

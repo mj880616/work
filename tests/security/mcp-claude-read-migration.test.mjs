@@ -101,6 +101,9 @@ test('excluded forever: no function names diary, basket, work journal, call, tra
     // TRASH-조직기록 ②(20261208200000_org_record_trash_db): 쓰기 되돌리기(app_mcp_write_undo)를 같은 서명·같은 권한으로 바꿔 조직 기록 '만들기' 되돌리기를 휴지통으로
     // (시험은 tests/auth-handoff/org-record-trash-db.test.mjs). 새 app_mcp_ 함수는 만들지 않는다.
     && f !== '20261208200000_org_record_trash_db.sql'
+    // MCL1(20261210150000_mcp_note_body_100k): 쓰기 함수(app_mcp_write)를 같은 서명·같은 권한으로 다시 만들어 노트 본문 상한만 10만 자로
+    // (시험은 tests/auth-handoff/mcp-claude-write-db.test.mjs MCL1 절·tests/security/mcp-note-body-limit.test.mjs). 새 app_mcp_ 함수는 만들지 않는다.
+    && f !== '20261210150000_mcp_note_body_100k.sql'
     && /function (public|private)\.app_mcp_/.test(readFileSync(`supabase/migrations/${f}`, 'utf8')));
   assert.deepEqual(others, []);
 });

@@ -59,7 +59,9 @@ import {mountNoteLink} from './ed-note-link.js';
 import {visibleRoom} from './anchored-popup.js';
 import {noteLinkHref} from './note-link-model.mjs';
 import {TEXT_STYLES, DEFAULT_BODY, BODY_STYLES, TEXT_COLORS, HIGHLIGHTS, LIMITS, PHOTO_ROW_MAX, PHOTO_TILE_MIN, PHOTO_TILE_MAX, PHOTO_STACK_LINES, stackLines, fitRowWidths, fileSizeText, cleanDoc, emptyDoc, safeHref, nextCircled, CHECK_MARKER,
-  circled, PHOTO_W_MIN, PHOTO_W_MAX, PHOTO_WHOLE_MIN, PHOTO_WHOLE_MAX, widthsOfRow, tableLayout, scaleWidths, stepWidths, evenWidths, BULLET_MARKERS, ORDER_MARKERS, autoMarker, bulletGlyph, orderedLabel} from './ed-schema.mjs';
+  circled, PHOTO_W_MIN, PHOTO_W_MAX, PHOTO_WHOLE_MIN, PHOTO_WHOLE_MAX, widthsOfRow, tableLayout, scaleWidths, stepWidths, evenWidths, BULLET_MARKERS, ORDER_MARKERS, autoMarker, bulletGlyph, orderedLabel, COLS_SPLIT_MIN, COLS_SPLIT_MAX, COLS_SPLIT_DEFAULT,
+  RECORD_NODES, recordNodesOf, keepRecordNodes} from './ed-schema.mjs';
+import {renderDoc} from './ed-render.mjs';
 import {looksLikeMarkdown} from './note-markdown.mjs';
 import {markdownToDoc, markdownLettersOf} from './ed-markdown.mjs';
 import {toPlain} from './ed-text.mjs';
@@ -95,6 +97,8 @@ const indentOf = el => { const m = /\bed-indent-([1-8])\b/.exec(el.className || 
 const headingLevel = el => { const m = /\bed-h([123])\b/.exec(el.className || ''); return m ? +m[1] : Math.min(3, +el.tagName.slice(1)); };
 const blockClass = (cls, attrs) => [cls, attrs.align ? `ed-${attrs.align}` : '', attrs.indent ? `ed-indent-${attrs.indent}` : ''].filter(Boolean).join(' ');
 const COLOR_KEYS = TEXT_COLORS.map(([v]) => v), HIGHLIGHT_KEYS = HIGHLIGHTS.map(([v]) => v);
+// 좌우 칸 왼쪽 몫: 범위 밖은 끝값, 반반(기본)이나 숫자가 아니면 null(저장하지 않음).
+const colsSplitOf = val => { if (!Number.isFinite(val)) return null; const r = Math.round(Math.min(COLS_SPLIT_MAX, Math.max(COLS_SPLIT_MIN, val))); return r === COLS_SPLIT_DEFAULT ? null : r; };
 const nameFrom = (el, prefix, list) => { const m = new RegExp(`\\b${prefix}-([a-z]+)\\b`).exec(el.className || ''); return m && list.includes(m[1]) ? m[1] : null; };
 
 function buildSchema(pm) {
@@ -105,7 +109,8 @@ function buildSchema(pm) {
     toDOM: n => ['table', n.attrs.indent ? {class: `ed-indent-${n.attrs.indent}`} : {}, ['tbody', 0]]};
   return new pm.Schema({
     nodes: {
-      doc: {content: 'block+'},
+      // 좌우 칸(columns, 요청 3681)은 맨 위에만 놓이므로 'top' 묶음: 칸·인용·목록·표 칸 안(block+)에는 들어가지 않는다.
+      doc: {content: '(block | top)+'},
       paragraph: {group: 'block', content: 'inline*', attrs: {style: {default: DEFAULT_BODY}, align: {default: null}, indent: {default: 0}},
         parseDOM: [{tag: 'p', getAttrs: el => ({style: styleOf(el), align: alignOf(el), indent: indentOf(el)})}],
         toDOM: n => ['p', {class: blockClass(`ed-p ed-${n.attrs.style}`, n.attrs)}, 0]},
@@ -137,9 +142,23 @@ function buildSchema(pm) {
         parseDOM: [{tag: 'div.ed-toggle', contentElement: '.ed-toggle-body', getAttrs: el => ({open: !el.classList.contains('is-closed')})},
           {tag: 'details', getAttrs: el => ({open: el.hasAttribute('open')})}],
         toDOM: n => ['div', {class: n.attrs.open ? 'ed-toggle' : 'ed-toggle is-closed'}, ['div', {class: 'ed-toggle-body'}, 0]]},
+      // NTR2 기록 노트: 서버가 조직 기록·사업 보고와 맞추는 블록(날짜 줄·상세·결과). 통째 한 덩이(atom)로 읽기 전용으로 보이고
+      // (recordView), 고치거나 지우는 변경은 recordGuard가 받지 않는다. 붙여넣기로는 만들지 않는다(parseDOM 없음 — 글만 들어감).
+      record_line: {group: 'block', content: 'inline*', atom: true, selectable: true, draggable: false,
+        attrs: {rid: {default: null}, date: {default: null}, at: {default: null}},
+        toDOM: n => ['div', {class: 'ed-rec-line', 'data-rid': n.attrs.rid}, 0]},
+      record_detail: {group: 'block', content: 'block*', atom: true, selectable: true, draggable: false, attrs: {rid: {default: null}},
+        toDOM: () => ['div', {class: 'ed-rec-block ed-record-detail'}, 0]},
+      record_body: {group: 'block', content: 'block*', atom: true, selectable: true, draggable: false, attrs: {rid: {default: null}},
+        toDOM: () => ['div', {class: 'ed-rec-block ed-record-body'}, 0]},
       horizontal_rule: {group: 'block', parseDOM: [{tag: 'hr'}], toDOM: () => ['hr', {class: 'ed-hr'}]},
       // 세로 구분선(S87-04): 읽기·공유와 같은 모양(div.ed-vr). 칸 없는 낱개 블록이라 구분선처럼 고르고 지운다.
       vertical_rule: {group: 'block', parseDOM: [{tag: 'div.ed-vr'}], toDOM: () => ['div', {class: 'ed-vr', role: 'separator', 'aria-orientation': 'vertical'}]},
+      // 좌우 칸(NOTE-칸세로선, 요청 3681): 왼쪽·오른쪽 칸 둘과 그 사이 세로 구분선. split = 왼쪽 몫(%), 없으면 반반. 편집기에서는 colsView가 선 끌기를 더한다.
+      columns: {group: 'top', content: 'column column', isolating: true, attrs: {split: {default: null}},
+        parseDOM: [{tag: 'div.ed-cols', contentElement: '.ed-cols-in', getAttrs: el => ({split: colsSplitOf(parseFloat(el.style.getPropertyValue('--ed-split')))})}],
+        toDOM: n => ['div', {class: 'ed-cols', style: n.attrs.split ? `--ed-split:${n.attrs.split}%` : null}, ['div', {class: 'ed-cols-in'}, 0]]},
+      column: {content: 'block+', isolating: true, parseDOM: [{tag: 'div.ed-col'}], toDOM: () => ['div', {class: 'ed-col'}, 0]},
       code_block: {group: 'block', content: 'text*', marks: '', code: true, defining: true,
         parseDOM: [{tag: 'pre', preserveWhitespace: 'full'}], toDOM: () => ['pre', {class: 'ed-code'}, ['code', 0]]},
       // Our own photo (a place until ②). Pasted <img> never becomes one: transformPastedHTML turns it into letters first.
@@ -403,6 +422,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   const schema = buildSchema(pm);
   const N = schema.nodes, M = schema.marks;
   const start = cleanDoc(value) || emptyDoc();
+  // NTR2: 기록 블록은 읽은 그대로 저장한다(getValue). 서버 지킴이가 글자 그대로 비교한다.
+  let keptRecords = recordNodesOf(value);
   let doc;
   try { doc = pm.Node.fromJSON(schema, start.doc); doc.check(); } catch { doc = pm.Node.fromJSON(schema, emptyDoc().doc); }
 
@@ -1016,7 +1037,14 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // S69-98 NOTE-에버노트 ⑧: the '[[' note list (ed-note-link.js) takes its keys first while it is open.
   let noteLinkPart = null;
   const noteLinkKeys = new pm.Plugin({props: {handleKeyDown: (v, e) => !!noteLinkPart && noteLinkPart.handleKey(v, e)}});
-  const plugins = [noteLinkKeys, blockKeys, resizePlugin, pm.columnResizing({handleWidth: 6, cellMinWidth: 32, defaultCellMinWidth: 48, View: TableView}),
+  // NTR2: 기록 블록(맨 위 단)의 차례·내용이 바뀌는 변경은 받지 않는다(지우기·고치기·옮기기·복제). 다른 글은 그대로 고친다.
+  const recordsOf = d => { const out = []; d.forEach(n => { if (RECORD_NODES.includes(n.type.name)) out.push(n); }); return out; };
+  const recordGuard = new pm.Plugin({filterTransaction: (tr, st) => {
+    if (!tr.docChanged) return true;
+    const a = recordsOf(st.doc), b = recordsOf(tr.doc);
+    return a.length === b.length && a.every((n, i) => n.eq(b[i]));
+  }});
+  const plugins = [recordGuard, noteLinkKeys, blockKeys, resizePlugin, pm.columnResizing({handleWidth: 6, cellMinWidth: 32, defaultCellMinWidth: 48, View: TableView}),
     pm.history(), ...(shortcuts ? [pm.inputRules({rules: shortcutRules}), pm.keymap(shortcutKeys)] : []),
     pm.keymap(keys), pm.keymap(pm.baseKeymap), pm.gapCursor(), pm.tableEditing(), pastePlugin, endLinePlugin, rowsPlugin, gtaskDedupe(pm, N)];
   // 문서가 그림으로 시작하면 ProseMirror의 첫 선택이 그 그림(블록 선택)이 된다. 아직 아무도 누르지 않았는데 선택돼 있으면
@@ -1025,7 +1053,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     const st0 = pm.EditorState.create({doc: d, plugins});
     if (!(st0.selection instanceof pm.NodeSelection)) return st0;
     let at = -1;
-    d.descendants((n, pos) => { if (at < 0 && n.isTextblock) at = pos + 1; return at < 0; });
+    d.descendants((n, pos) => { if (RECORD_NODES.includes(n.type.name)) return false; if (at < 0 && n.isTextblock) at = pos + 1; return at < 0; });
     return at < 0 ? st0 : st0.apply(st0.tr.setSelection(pm.TextSelection.create(d, at)).setMeta('addToHistory', false));
   };
   let state = startState(doc);
@@ -1048,7 +1076,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   let built = false;
   const view = new pm.EditorView(box, {
     state,
-    nodeViews: {image: (node, v, getPos) => photoView(node, getPos), photo_row: (node, v, getPos) => photoRowView(node, getPos), file: node => fileView(node), toggle: (node, v, getPos) => toggleView(node, v, getPos)},
+    nodeViews: {columns: (node, v, getPos) => colsView(node, v, getPos), image: (node, v, getPos) => photoView(node, getPos), photo_row: (node, v, getPos) => photoRowView(node, getPos), file: node => fileView(node), toggle: (node, v, getPos) => toggleView(node, v, getPos),
+      record_line: node => recordView(node), record_detail: node => recordView(node), record_body: node => recordView(node)},
     attributes: {class: 'ed-doc ed-input', role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, spellcheck: 'false',
       ...(placeholder ? {'data-placeholder': placeholder} : {})},
     transformPastedHTML: html => cleanPastedHtml(html, outsidePaste?.text || ''),
@@ -1211,7 +1240,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // NOTE-노션편집 ①(나): the block parts (handle ⋮⋮ and its menu, the '/' list). Made for the openers that ask (notes); none elsewhere.
   if (blocks || slash) {
     blockPart = mountBlocks({pm, view, schema, root, box, bar, handles: !!blocks?.on, grab: !!blocks, slash,
-      insert: {block: node => insertBlock(node), table: () => insertBlock(newTable(2, 2)), photo: photos ? () => photoAction() : null,
+      insert: {block: node => insertBlock(node), columns: () => insertColumns(), table: () => insertBlock(newTable(2, 2)), photo: photos ? () => photoAction() : null,
         // NOTE-하위노트: '/' › 하위 노트 — 여는 곳(noteLinks.subnote)이 새 노트를 만들어 {id, title}을 주면 그 노트로 가는 보통 링크 한 줄을 넣는다(실패하면 여는 곳이 알린다).
         subnote: noteLinks?.subnote ? async () => {
           const made = await noteLinks.subnote().catch(() => null), href = made ? noteLinkHref(made.id, noteLinks.base()) : '';
@@ -1489,6 +1518,26 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     }
     view.dispatch(tr.scrollIntoView());
   }
+  // 좌우 칸 넣기: 맨 위에만 놓이므로 커서가 있는 맨 위 블록 뒤(빈 줄이면 그 자리)에 넣고, 커서를 왼쪽 칸 첫 줄로.
+  function insertColumns() {
+    const st = view.state, $from = st.selection.$from, para = () => N.paragraph.create({style: DEFAULT_BODY});
+    const node = N.columns.create(null, [N.column.create(null, para()), N.column.create(null, para())]);
+    const tr = st.tr;
+    let at;
+    if ($from.depth === 0) at = st.selection.from;
+    else {
+      const top = $from.node(1), emptyTop = top.type === N.paragraph && !top.content.size;
+      at = $from.before(1);
+      if (emptyTop) tr.replaceWith(at, $from.after(1), node);
+      else { at = $from.after(1); tr.insert(at, node); }
+    }
+    if ($from.depth === 0) tr.insert(at, node);
+    const end = at + node.nodeSize;
+    if (!tr.doc.resolve(end).nodeAfter) tr.insert(end, para());
+    tr.setSelection(pm.TextSelection.create(tr.doc, at + 3));
+    view.dispatch(tr.scrollIntoView());
+    view.focus();
+  }
   function insertText(text) {
     const st = view.state;
     // Paired brackets go in around the cursor (the cursor between them).
@@ -1684,6 +1733,66 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     : '이 글에는 사진·파일을 넣을 수 없어요. 공유 페이지·노트 글쓰기에서 넣을 수 있어요.');
   // A photo in the text: our own id only. A saved place (no src) or a photo without an address shows as a place.
   // NOTE-노션편집 ①(나) 접기: [▸] before the first line opens or folds the rest (saved on the block; ↶ undoes it).
+  // 좌우 칸 세로 구분선(NOTE-칸세로선, 요청 3681): 두 칸 사이 선을 마우스·손가락으로 좌우로 끌면 왼쪽 몫이 바뀐다(놓을 때 한 번 저장 = ↶ 한 번,
+  // Esc·취소 = 그대로). 키보드: 선에 초점 → ←/→ 5%씩, Home/End 끝까지. 선 모양은 CSS(.ed-col + .ed-col 왼쪽 줄)라 읽기·공유와 같다.
+  function colsView(node, v, getPos) {
+    const dom = document.createElement('div'), inner = document.createElement('div'), bar = document.createElement('div');
+    dom.className = 'ed-cols'; inner.className = 'ed-cols-in';
+    bar.className = 'ed-cols-bar'; bar.contentEditable = 'false'; bar.tabIndex = 0;
+    bar.setAttribute('role', 'separator'); bar.setAttribute('aria-orientation', 'vertical'); bar.setAttribute('aria-label', '칸 나누는 선');
+    bar.setAttribute('aria-valuemin', String(COLS_SPLIT_MIN)); bar.setAttribute('aria-valuemax', String(COLS_SPLIT_MAX));
+    dom.append(inner, bar);
+    const show = split => { const val = split || COLS_SPLIT_DEFAULT; dom.style.setProperty('--ed-split', `${val}%`); bar.setAttribute('aria-valuenow', String(val)); };
+    show(node.attrs.split);
+    const save = val => {
+      const pos = getPos(); if (typeof pos !== 'number') return;
+      const cur = v.state.doc.nodeAt(pos); if (!cur || cur.type !== N.columns) return;
+      const next = colsSplitOf(val);
+      if ((cur.attrs.split || COLS_SPLIT_DEFAULT) === (next || COLS_SPLIT_DEFAULT)) { show(cur.attrs.split); return; }
+      const tr = v.state.tr.setNodeMarkup(pos, null, {...cur.attrs, split: next});
+      pm.closeHistory?.(tr); // 선 옮기기는 그것만 ↶ 한 번(바로 앞 글쓰기와 묶이지 않게)
+      v.dispatch(tr);
+    };
+    bar.addEventListener('mousedown', e => e.preventDefault());
+    bar.addEventListener('pointerdown', down => {
+      if (down.button > 0) return;
+      down.preventDefault(); down.stopPropagation();
+      const id = down.pointerId, start = node.attrs.split || COLS_SPLIT_DEFAULT;
+      let now = start, done = false;
+      try { bar.setPointerCapture(id); } catch { /* 누르기만 */ }
+      dom.classList.add('is-moving');
+      const at = x => { const r = inner.getBoundingClientRect(); return r.width ? Math.round(Math.min(COLS_SPLIT_MAX, Math.max(COLS_SPLIT_MIN, (x - r.left) / r.width * 100))) : start; };
+      const move = e => { if (e.pointerId !== id) return; e.preventDefault(); now = at(e.clientX); show(now); };
+      const stop = (e, keep) => {
+        if (done || (e && e.pointerId !== undefined && e.pointerId !== id)) return; done = true;
+        bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', cancel); document.removeEventListener('keydown', esc, true);
+        try { bar.releasePointerCapture(id); } catch {}
+        dom.classList.remove('is-moving');
+        if (keep) save(now); else show(node.attrs.split);
+      };
+      const up = e => stop(e, true), cancel = e => stop(e, false);
+      const esc = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); stop(null, false); } };
+      bar.addEventListener('pointermove', move); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', cancel); document.addEventListener('keydown', esc, true);
+    });
+    bar.addEventListener('keydown', e => {
+      const cur = node.attrs.split || COLS_SPLIT_DEFAULT;
+      const next = e.key === 'ArrowLeft' ? cur - 5 : e.key === 'ArrowRight' ? cur + 5 : e.key === 'Home' ? COLS_SPLIT_MIN : e.key === 'End' ? COLS_SPLIT_MAX : null;
+      if (next == null) return;
+      e.preventDefault(); e.stopPropagation();
+      save(Math.min(COLS_SPLIT_MAX, Math.max(COLS_SPLIT_MIN, next)));
+    });
+    return {dom, contentDOM: inner,
+      update(n) { if (n.type !== node.type) return false; node = n; if (!dom.classList.contains('is-moving')) show(n.attrs.split); return true; },
+      stopEvent: e => bar.contains(e.target), ignoreMutation: m => bar.contains(m.target) || (m.type === 'attributes' && m.target === dom)};
+  }
+  // NTR2: 기록 블록 하나 = 읽기 화면과 같은 모양(ed-render)의 읽기 전용 덩이. 안쪽 글은 편집기가 다루지 않는다(contentDOM 없음).
+  function recordView(node) {
+    const drawn = renderDoc({v: 'ed1', doc: {type: 'doc', content: [node.toJSON()]}}).firstElementChild || document.createElement('div');
+    drawn.contentEditable = 'false';
+    drawn.classList.add('ed-rec-locked');
+    drawn.title = '기록 화면에서 고칩니다';
+    return {dom: drawn, ignoreMutation: () => true, update: n => n.type === node.type && n.eq(node)};
+  }
   function toggleView(node, v, getPos) {
     const dom = document.createElement('div'), btnEl = document.createElement('button'), body = document.createElement('div');
     // UI-접기꺾쇠: the site's one fold sign (⌄ folded, ⌃ open — turned by aria-expanded, ui-standard.css), not a triangle.
@@ -2713,7 +2822,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     strike: () => pm.toggleMark(M.strike)(view.state, view.dispatch),
     quote: toggleQuote,
     rule: () => insertBlock(N.horizontal_rule.create()),
-    vrule: () => insertBlock(N.vertical_rule.create()),
+    // NOTE-칸세로선(요청 3681): 세로 구분선 = 좌우 칸 둘 + 가운데 선(낱개 세로선은 옛 글에만 남아 그대로 보인다).
+    vrule: () => insertColumns(),
     nowStamp: () => view.dispatch(view.state.tr.insertText(nowText()).scrollIntoView()),
     photo: () => photoAction(),
     scan: () => pickScan(),
@@ -3350,7 +3460,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (content.length === node.content.length && content.every((c, i) => c === node.content[i])) return node;
     return node.type === 'photo_row' && !content.length ? null : {...node, content};
   };
-  function getValue({waiting = false} = {}) { if (waiting) waitSnapshot = new Map(); return cleanDoc({v: 'ed1', doc: localPhotos.size ? withoutLocal(view.state.doc.toJSON(), waiting) : view.state.doc.toJSON()}); }
+  function getValue({waiting = false} = {}) { if (waiting) waitSnapshot = new Map(); return keepRecordNodes(cleanDoc({v: 'ed1', doc: localPhotos.size ? withoutLocal(view.state.doc.toJSON(), waiting) : view.state.doc.toJSON()}), keptRecords); }
   const pendingInfos = () => { const out = []; view.state.doc.descendants(n => { const info = n.type === N.image ? localPhotos.get(n.attrs.src) : null; if (info && !info.done && !info.unreadable && !out.includes(info)) out.push(info); }); return out; };
   const pendingCount = () => pendingInfos().length;
   let handedOver = false;
@@ -3405,6 +3515,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     setValue(next) {
       const clean = cleanDoc(next) || emptyDoc();
       let d; try { d = pm.Node.fromJSON(schema, clean.doc); d.check(); } catch { return false; }
+      keptRecords = recordNodesOf(next);
       let st = startState(d);
       if (!endsOpen(st.doc)) st = st.apply(st.tr.insert(st.doc.content.size, N.paragraph.create({style: DEFAULT_BODY})).setMeta('addToHistory', false));
       view.updateState(st); paint(); void gtaskPart?.sync(); return true;

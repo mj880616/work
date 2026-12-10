@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openRowMenuOn } from './helpers/finger.mjs'; // PCM5: 넓은 화면·마우스 기기는 폴더 줄 ⋯ 없이 우클릭·꾹 눌러 고른 뒤 [메뉴]
 import { start, openFiles, phoneFolder, setFilesView } from './helpers/files-server.mjs';
 import { bootLibrary, libFolder } from './helpers/library-folder-server.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
@@ -405,7 +406,7 @@ for (const width of [412, 884]) test(`사진 ${width}: 폴더 누르기 = 늘 �
   await shot(page, `photos-${width}-empty-expand`);
   await box.locator('[data-photos-ftog="o:S3"]').click(); // 다시 누르면 접힘
   await expect(box.locator('.ft-empty-row[data-ft-parent="o:S3"]')).toHaveCount(0);
-  await box.locator('[data-photos-fx-more="S3"]').click(); // 그 폴더만 = ⋯ 첫 줄
+  await openRowMenuOn(box.locator('.ft-row[data-photos-folder="S3"]').first(), '[data-photos-fx-more]'); // 그 폴더만 = ⋯(넓은 화면은 우클릭·[메뉴]) 첫 줄
   await expect(page.locator('#photosFolderMenu button').first()).toHaveText('이 폴더로 들어가기');
   await page.locator('#photosFolderMenu [data-fm-enter]').click();
   await expect(ph(page).locator('.photos-fx-path')).toBeVisible();
