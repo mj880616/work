@@ -174,6 +174,7 @@ export function notePhotos({getNote, upload, rt = window.KPTURuntime}) {
     max: NOTE_PHOTOS_MAX,
     scan: true,
     crop: true, // NOTE-사진자르기: 블록 메뉴 [자르기](노트 사진만)
+    cover: true, // 공유 미리보기 사진(요청 #3666): 블록 메뉴 [공유 미리보기 사진으로](노트 사진만)
     // PHOTO-넣기빠르게(S86-07): 고르는 즉시 기기 안 사본이 자리에 보이고, 줄여서(prepare) 뒤에서 올린다(편집기 photosInstant).
     instant: true,
     prepare: preparePhoto,

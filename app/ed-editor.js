@@ -166,7 +166,7 @@ function buildSchema(pm) {
       // Our own photo (a place until ②). Pasted <img> never becomes one: transformPastedHTML turns it into letters first.
       // S48-21: a photo drags (to set it beside another photo: handleDrop).
       image: {group: 'block', atom: true, selectable: true, draggable: true,
-        attrs: {src: {default: null}, alt: {default: ''}, align: {default: null}, width: {default: null}, wrap: {default: null}, row: {default: null}, wait: {default: null}, wide: {default: null}, posx: {default: null}, posy: {default: null}, whole: {default: null}, zoom: {default: null}},
+        attrs: {src: {default: null}, alt: {default: ''}, align: {default: null}, width: {default: null}, wrap: {default: null}, row: {default: null}, wait: {default: null}, wide: {default: null}, posx: {default: null}, posy: {default: null}, whole: {default: null}, zoom: {default: null}, cover: {default: null}},
         parseDOM: [{tag: 'figure.ed-photo', getAttrs: el => ({src: null, alt: el.getAttribute('data-alt') || ''})}],
         toDOM: n => ['figure', {class: 'ed-photo is-place ed-center', 'data-alt': n.attrs.alt, contenteditable: 'false'},
           ['span', {class: 'ed-photo-mark'}, '사진 자리'], ['figcaption', {class: 'ed-photo-cap'}, n.attrs.alt || '사진은 다음 단계부터 넣을 수 있어요']]},
@@ -1325,6 +1325,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           }
           if (!c.row) for (const [v, text] of [['left', '왼쪽 정렬'], ['center', '가운데 정렬'], ['right', '오른쪽 정렬']]) out.push({key: 'align-' + v, text, run: on(() => setAlign(v)), disabled: (c.node.attrs.align || 'center') === v});
           if (c.node.attrs.src) out.push({key: 'caption', text: c.node.attrs.alt ? '설명 수정' : '설명 추가', run: on(() => editCaption(c.pos))});
+          // 공유 미리보기 사진(요청 #3666): 노트(photos.cover)만. 한 장을 고르면 다른 사진의 표시는 지워지고, 다시 누르면 해제(기본 = 글 첫 사진).
+          if (photos?.cover && c.node.attrs.src) out.push({key: 'cover', text: '공유 미리보기 사진으로', on: c.node.attrs.cover === true, run: () => toggleCover(c.pos)});
           if (!c.row) for (const [v, text] of [['left', '사진 왼쪽·글 오른쪽'], ['right', '사진 오른쪽·글 왼쪽'], [null, '사진 위·글 아래']]) out.push({key: 'wrap-' + v, text, run: on(() => setWrap(v)), disabled: (c.node.attrs.wrap || null) === v});
           if (c.node.attrs.width) out.push({key: 'size-reset', text: '원래 크기', run: on(() => view.dispatch(view.state.tr.setNodeAttribute(c.pos, 'width', null)))});
           if (c.row) out.push({key: 'apart', text: '따로 놓기', run: on(apartPhoto)});
@@ -2659,6 +2661,16 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     say('사진을 칸에 맞춰 잘랐어요. 원본은 그대로예요.');
   }
   const shownImage = pos => { const fig = view.nodeDOM(pos), img = fig && fig.nodeType === 1 ? fig.querySelector('img.ed-photo-img') : null; return img && img.naturalWidth > 0 && img.naturalHeight > 0 ? img : null; };
+  // 공유 미리보기 사진(요청 #3666): 글 전체에서 한 장만 표시한다. 고른 사진이 이미 표시면 해제(기본 = 글 첫 사진으로 돌아감). 노트 내용(서버)에 저장된다.
+  function toggleCover(pos) {
+    const node = view.state.doc.nodeAt(pos);
+    if (!node || node.type !== N.image || !node.attrs.src) return;
+    const turnOn = node.attrs.cover !== true, tr = view.state.tr;
+    view.state.doc.descendants((n, p) => { if (n.type === N.image && n.attrs.cover && p !== pos) tr.setNodeAttribute(p, 'cover', null); });
+    tr.setNodeAttribute(pos, 'cover', turnOn ? true : null);
+    view.dispatch(pm.closeHistory(tr));
+    say(turnOn ? '이 사진이 공유 링크 미리보기에 나와요.' : '공유 링크 미리보기는 글 첫 사진으로 돌아가요.');
+  }
   function toggleWhole(c) {
     if (!canLook(c)) return;
     const tr = view.state.tr;
