@@ -50,7 +50,7 @@ test('실패 이유: 읽는 쪽 오류 코드 → 짧은 이유 → 일상어', 
   assert.equal(failReason({code:'upload'}), 'upload');
   assert.equal(failReason(new Error('뭔가')), 'read');
   assert.match(failText('too_many'), /60개/);
-  assert.match(failText('empty'), /글이나 그림이 없어요/); // DOCIMP3: 스캔 쪽은 쪽 그림으로 들어가므로 '스캔은 못 함' 안내를 쓰지 않는다
+  assert.match(failText('empty'), /글이나 그림을 찾지 못했어요/); // DOCIMP3: 스캔 쪽은 쪽 그림으로 들어가므로 '스캔은 못 함' 안내를 쓰지 않는다
 });
 
 test('맨 위 노트 본문: 원문 정보 한 줄 + 원본 파일 + 첫 장 앞 글(하위 노트 목록은 화면의 하위 노트 칸이 보임 — 본문에 다시 넣지 않음)', () => {
