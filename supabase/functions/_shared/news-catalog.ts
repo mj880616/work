@@ -39,6 +39,12 @@ export const OPEN_ARTICLE_KEY = "open";
 //   beat도 같은 이름 — 거르지 않고 받되 등급 3·분야 칸 비움(news-rank.ts). daily = 그 매체에서 하루(서울 날짜)에 새로 받는 글 수 상한(news-feed runMedia).
 export type NewsRegion = "domestic" | "foreign" | "opinion" | "tech" | "football" | "life" | "culture" | "history";
 export const NEWS_REGIONS: readonly NewsRegion[] = Object.freeze(["domestic", "opinion", "tech", "football", "life", "culture", "history", "foreign"] as NewsRegion[]);
+// RC1(요청 #3680, 2026-12-09): '주제 묶음'(읽을 거리 카테고리 — AI 코딩·축구·취미·생활·책·문화·역사 …)을 정하는 곳은 여기 한 곳이다.
+//   언론 묶음(국내·사설·칼럼·해외) 셋이 아니면 모두 주제 묶음이다 — 새 카테고리(region)를 더하면 소급 수집(scripts/ops/news-backfill.mjs topic-all)·
+//   주제 매체 35일 보관 목록 검사(tests/news-topic-*.test.mjs)에 저절로 들어간다. 다른 파일에 region 이름 목록을 다시 적지 않는다.
+export const NEWS_PRESS_REGIONS: readonly string[] = Object.freeze(["domestic", "opinion", "foreign"]);
+export const isNewsTopicRegion = (region: unknown): boolean => typeof region === "string" && region !== "" && !NEWS_PRESS_REGIONS.includes(region);
+export const NEWS_TOPIC_REGIONS: readonly NewsRegion[] = Object.freeze(NEWS_REGIONS.filter(isNewsTopicRegion));
 export type NewsSource = OutsideSource & { region: NewsRegion; paid?: boolean; take?: "all" | "keywords"; on?: true; linkOut?: true; httpsLinks?: true;
   beat?: "labor" | "tech" | "football" | "leisure"; daily?: number; sections?: readonly ("society" | "politics" | "economy" | "mixed" | "opinion")[]; mixedAs?: "society" | "politics" | "economy";
   // S70-17b NEWS-제목꼭얻기: 같은 기사 알아보기(공유·모바일·amp 주소처럼 모양이 달라도 기사 번호가 같으면 같은 기사). _shared/same-article.ts가 쓴다.
@@ -525,6 +531,10 @@ export const NEWS_CATALOG: readonly NewsSource[] = Object.freeze([
 ] as NewsSource[]);
 
 export const NEWS_SOURCE_KEYS: readonly string[] = Object.freeze(NEWS_CATALOG.map((s) => s.key));
+// 주제 묶음 매체 키(카탈로그 차례, 중복 없음). catalog를 넘기면 그 목록에서 같은 규칙으로 고른다(시험·소급 스크립트).
+export function newsTopicKeys(catalog: readonly { key: string; region: string }[] = NEWS_CATALOG): string[] {
+  return [...new Set(catalog.filter((s) => isNewsTopicRegion(s.region)).map((s) => s.key))];
+}
 export function newsSourceByKey(key: unknown): NewsSource | null {
   return typeof key === "string" ? NEWS_CATALOG.find((s) => s.key === key) ?? null : null;
 }

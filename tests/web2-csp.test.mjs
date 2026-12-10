@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import router from '../cloudflare/bokdoong-router.mjs';
-import {WEB2_CSP, WEB2_REFERRER_POLICY, WEB2_REPORTING_ENDPOINTS, CSP_REPORT_URL, CSP_REPORT_GROUP, THEME_BOOTSTRAP_HASH, web2Csp, web2CspPage} from '../cloudflare/web2-csp.mjs';
+import {WEB2_CSP, WEB2_ENFORCE_CSP, WEB2_ENFORCE_DIRECTIVES, WEB2_REFERRER_POLICY, WEB2_REPORTING_ENDPOINTS, CSP_REPORT_URL, CSP_REPORT_GROUP, THEME_BOOTSTRAP_HASH, web2Csp, web2CspPage} from '../cloudflare/web2-csp.mjs';
 
 const PAGES = ['app/index.html', 'app/login/index.html', 'app/oauth-consent/index.html'];
 const directive = name => WEB2_CSP.split('; ').find(part => part.startsWith(name + ' '))?.split(' ').slice(1) || null;
@@ -49,6 +49,19 @@ test('정책: 옛 Web1 게시판 원문 주소·wss: 없음, 앱 코드도 그 �
   assert.ok(!connect.includes('https://raw.githubusercontent.com'));
   assert.ok(!connect.some(v => v.startsWith('wss:')));
   for (const file of ['app/index.html', 'app/app.js', 'app/loader-v2.js']) assert.doesNotMatch(readFileSync(file, 'utf8'), /raw\.githubusercontent\.com/);
+});
+
+// OPS1(#3646) 2단계 준비(Worker가 붙이는 것은 다음 PR): 막는 정책은 스크립트 쪽 지시어만, 값은 보고 전용 정책과 한 글자도 다르지 않고, 넓히는 값이 없다.
+test('막는 정책: 스크립트·작업자·플러그인·base·끼워 넣기만, 1단계 값 그대로, 보고 지시어 없음', () => {
+  const enforce = WEB2_ENFORCE_CSP.split('; ');
+  assert.deepEqual(enforce.map(part => part.split(' ')[0]), [...WEB2_ENFORCE_DIRECTIVES]);
+  assert.deepEqual(WEB2_ENFORCE_DIRECTIVES, ['script-src', 'script-src-attr', 'worker-src', 'object-src', 'base-uri', 'frame-ancestors']);
+  for (const part of enforce) assert.ok(WEB2_CSP.split('; ').includes(part), part);
+  assert.ok(!/report-(uri|to)/.test(WEB2_ENFORCE_CSP));
+  for (const bad of ["'unsafe-inline'", "'unsafe-eval'", 'https:', '*', 'data:']) assert.ok(!enforce[0].split(' ').includes(bad), bad);
+  assert.ok(enforce.includes("frame-ancestors 'self'"));
+  assert.ok(enforce.includes("object-src 'none'"));
+  assert.ok(enforce.includes("script-src-attr 'none'"));
 });
 
 // SEC-Web2CSP I-5 보고 받는 곳: 보고 전용 정책에 report-to(새 방식)·report-uri(옛 방식)가 붙고, 둘 다 Edge csp-report 하나를 가리킨다.

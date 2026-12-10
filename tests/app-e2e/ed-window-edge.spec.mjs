@@ -35,7 +35,7 @@ async function openNoteList(page, count = 14) {
   await expect(page.locator('[data-note-row="n0"]')).toBeVisible();
 }
 async function openNewNote(page) {
-  await page.locator('[data-note-list] [data-quick-big]').click();
+  await page.locator('[data-note-list] [data-note-new]').click();
   await expect(edWin(page)).toBeVisible();
   await expect(edWin(page)).toHaveAttribute('data-ed-nav', 'side');
   await expect(edWin(page).locator('.ed-window-body .ProseMirror')).toBeVisible();
@@ -132,7 +132,7 @@ for (const dsf of [1, 1.25, 1.5]) {
       await openNoteList(page);
       await page.locator('#appView > .app-topline .topline-nav-toggle').click();
       await expect(page.locator('#appView')).toHaveClass(/nav-collapsed/);
-      await page.locator('[data-note-list] [data-quick-big]').click();
+      await page.locator('[data-note-list] [data-note-new]').click();
       await expect(edWin(page)).toBeVisible();
       await expect(edWin(page).locator('.ed-window-body .ProseMirror')).toBeVisible();
       const f = await frame(page);

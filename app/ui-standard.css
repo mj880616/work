@@ -345,7 +345,7 @@
      달력·일기는 전환 줄 안(아래 S48-6), 사업 보고는 맨 위 줄(meeting-ui.css), 원장은 찾기 줄 오른쪽 끝, 공유 페이지는 첫 줄(누르면 작은 메뉴).
      같은 버튼(같은 창)의 모양만 바꾼다. 아래 한 규칙이 네모 작은 +의 모양이고, 새 화면도 이 모양을 쓴다.
      목록이 바뀌면 tests/ui-cleanup-c.test.mjs가 화면 버튼 목록과 맞는지 본다. */
-  #appView :is(#calendarView .calendar-toolbar #newEventBtn,#diaryView #newDiaryBtn){
+  #appView :is(#calendarView .calendar-toolbar #newEventBtn,#diaryView #newDiaryBtn,#basketView [data-note-list] [data-note-new]){
     position:relative; box-sizing:border-box; display:grid; place-items:center; width:var(--ds-compact-height); min-width:var(--ds-compact-height); height:var(--ds-compact-height); min-height:var(--ds-compact-height);
     margin:0; padding:0; border:0; border-radius:var(--ds-radius-control); color:var(--kptu-primary-ink); background:var(--kptu-surface);
     /* 선은 테두리 대신 안쪽 그림자: 테두리 두께만큼 누르는 범위(::after 44px)가 밀리지 않게. */
@@ -353,20 +353,22 @@
   }
   #appView #calendarView .calendar-toolbar #newEventBtn > *{ display:none; }
   /* + 는 글자 대신 선으로 그린 SVG 아이콘(8-9e-3): 글꼴 높이 때문에 위로 치우치지 않게 가로·세로 정가운데. 장식이라 낭독되지 않는다(이름은 aria-label이나 버튼 글자). */
-  #appView :is(#calendarView .calendar-toolbar #newEventBtn,#diaryView #newDiaryBtn)::before{
+  #appView :is(#calendarView .calendar-toolbar #newEventBtn,#diaryView #newDiaryBtn,#basketView [data-note-list] [data-note-new])::before{
     content:""; position:absolute; inset:0; margin:auto; display:block; width:18px; height:18px; background:var(--kptu-primary-ink);
     -webkit-mask:var(--ds-fab-plus) center / 18px 18px no-repeat; mask:var(--ds-fab-plus) center / 18px 18px no-repeat;
   }
-  #appView :is(#calendarView .calendar-toolbar #newEventBtn,#diaryView #newDiaryBtn)::after{
+  #appView :is(#calendarView .calendar-toolbar #newEventBtn,#diaryView #newDiaryBtn,#basketView [data-note-list] [data-note-new])::after{
     content:""; position:absolute; inset:calc((var(--ds-compact-height) - var(--kptu-touch-target,44px)) / 2); width:auto; height:auto; border-radius:var(--ds-radius-control);
   }
-  #appView :is(#calendarView .calendar-toolbar #newEventBtn,#diaryView #newDiaryBtn):focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:2px; }
+  #appView :is(#calendarView .calendar-toolbar #newEventBtn,#diaryView #newDiaryBtn,#basketView [data-note-list] [data-note-new]):focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:2px; }
   /* 목록 마지막 줄 아래 여백: 폰에는 떠 있는 [+]가 없으므로 아래 전환 줄 몫만(자료실은 library-upload.css). */
   #appView :is(#projectsView,#meetingsView).view-panel{ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
   /* UI-보기줄자리(S56-9): 조직 보고도 목록 끝 여백을 아래 전환 줄 몫만큼 — 맨 아래 줄이 [목록|전체 표]에 가리지 않게. */
   #appView #teamView.view-panel{ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
   /* S68-48: 저장한 글도 목록 끝 여백을 아래 전환 줄 몫만큼 — 마지막 줄이 [안 읽음|전체|밑줄]에 가리지 않게. */
   #appView #readingView.view-panel{ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
+  /* V93-FT1: [파일]·[업무 자료]도 목록 끝 여백을 아래 전환 줄 몫만큼 — 마지막 줄이 [파일|업무 자료]에 가리지 않게. */
+  #appView :is(#filesView,#libraryView).view-panel{ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
   /* 일정은 달력 칸이 화면 아래까지 차도록 높이를 재므로(calendar-month-view.js) 여백 대신 기존 끝 여백(::after)을 탭·전환 줄만큼 둔다.
      S48-6: [+]는 전환 줄 안(아래 'UI-폰달력월보기 결정 6')이라 [+] 몫은 더하지 않는다 — 달력 아래끝이 전환 줄 바로 위(8px 띄움). */
   #appView #calendarView:not(.hidden)::after{ height:calc(var(--kptu-mobile-tab-height,0px) + var(--kptu-switch-dock,0px) + 8px); }
@@ -374,25 +376,22 @@
   /* 할 일·노트 빠른 입력(QUICK-입력정리: 홈·잊지 말기 입력칸은 지움): 하단 탭 바로 위에 붙인다(입력칸·[추가]가 맨 아래).
      자판이 열리면 탭이 사라지고(--kptu-mobile-tab-height 0) 자판 바로 위로 올라온다(--kptu-keyboard-inset, topbar-actions.js).
      카드·목록은 그 위에서 스크롤하고, 입력칸 높이(--kptu-quick-dock, home-quick.js)만큼 아래를 비운다. */
-  #appView :is(#basketView,#tasksView) .home-quick[data-home-quick]{
+  #appView #tasksView .home-quick[data-home-quick]{
     position:fixed; z-index:29; left:0; right:0; bottom:calc(var(--kptu-mobile-tab-height,0px) + var(--kptu-switch-dock,0px) + env(safe-area-inset-bottom) + var(--kptu-keyboard-inset,0px));
     box-sizing:border-box; display:flex; flex-direction:column; gap:8px; max-height:calc(100dvh - var(--kptu-mobile-tab-height,0px) - var(--kptu-switch-dock,0px) - 56px); overflow-y:auto; margin:0;
     padding:8px calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left));
     border:0; border-top:var(--ds-line-width) solid var(--ds-line); border-radius:0; background:var(--kptu-surface); box-shadow:none;
   }
   /* 맨 아래 입력칸. */
-  #appView :is(#basketView,#tasksView) .home-quick .home-quick-entry{ order:2; }
-  #appView :is(#basketView,#tasksView) .home-quick > *{ grid-row:auto; margin-top:0; }
+  #appView #tasksView .home-quick .home-quick-entry{ order:2; }
+  #appView #tasksView .home-quick > *{ grid-row:auto; margin-top:0; }
   /* QUICK-입력정리: 잊지 말기 목록에는 입력칸이 없어 아래 전환 줄 몫만 비운다(빈 띠 없음). */
   #appView #basketView.view-panel:has([data-basket-list]:not([hidden])){ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
-  #appView #tasksView.view-panel,#appView #basketView.view-panel:has(> [data-note-host]:not([hidden]) > [data-note-list]:not([hidden])){ padding-bottom:calc(var(--kptu-quick-dock,120px) + var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
+  #appView #tasksView.view-panel{ padding-bottom:calc(var(--kptu-quick-dock,120px) + var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
+  /* NQ1(2026-12-09 사용자 결정 요청 3950): 노트 목록에는 빠른 입력 줄이 없다 — [+ 새 노트]는 전환 줄 안(아래 S48-6)이라 전환 줄 몫 + 16px만. */
+  #appView #basketView.view-panel:has(> [data-note-host]:not([hidden]) > [data-note-list]:not([hidden])){ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
   /* UI-작은알림자리: 작은 알림은 화면 위쪽(base-ui.css --kptu-notice-top)이라 화면별 bottom 올리기는 없앴다. */
 
-  /* 노트 입력칸: 한 줄(테두리 하나, 크기 조절 손잡이 없음). 첨부 클립은 입력칸 왼쪽 그대로(글자 시작은 UI-입력칸첨부간격 규칙). */
-  #appView #basketView .home-quick [data-quick-input]{ box-sizing:border-box; height:var(--ds-control-height); min-height:var(--ds-control-height); padding:12px 10px 11px; font-size:14px; line-height:21px; resize:none; overflow-y:auto; }
-  #appView #basketView .home-quick [data-quick-file-picker]{ top:1px; left:1px; }
-  #appView #basketView .home-quick .home-quick-entry{ align-items:stretch; }
-  /* NOTE-파일붙이기: 노트 입력칸도 업데이트 입력칸처럼 왼쪽에 클립 자리를 둔다(글자 시작은 아래 UI-입력칸첨부간격 한 규칙). */
 
   /* BASKET-정리함한화면: 폰 화면 제목은 위 머리줄이 맡고, 화면 맨 위에는 '챙길 것 n · 업데이트 n · 마지막 찾기' 한 줄과 작은 [다시 찾기]만. 노트 쪽은 이 줄이 없다. */
   #appView #basketView[data-kind="note"] > .basket-head{ display:none; }
@@ -647,6 +646,23 @@
   #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup button[data-kptu-logout]{ margin-left:auto; color:var(--kptu-danger); }
 }
 @media(max-width:760px) and (prefers-reduced-motion:reduce){ #appView .mobile-menu-panel{ animation:none; transition:none; } }
+/* FMN1 메뉴창오른쪽(요청 #3948, 2026-12-09 사용자: 펼친 폴드에서 [메뉴] 창이 화면 가로 전체로 깔림 → [메뉴] 단추가 있는 오른쪽에만):
+   펼친 폴드(600~760px, 폰 틀 — 칸 나누는 폭 screen-width.mjs SPLIT_QUERY와 같은 값)에서 [메뉴] 창은 하단바 바로 위 오른쪽에 붙은 좁은 창이다.
+   폭은 내용만큼(가장 긴 줄), 화면 절반을 넘지 않는다. 설정 링크·운영 줄·메뉴 칸이 모두 한 줄에 하나씩 세로로 쌓인다(줄 간격 44px = 누르는 범위).
+   접은 폰(600px 미만)은 위 규칙 그대로(가로 전체 판). 창은 열 때부터 이 모양이다(CSS 폭 구간 하나, 스크립트로 옮기지 않음).
+   어두운 바탕·손잡이·아래로 밀어 닫기·뒤로가기·Esc는 그대로. */
+@media(min-width:600px) and (max-width:760px){
+  #appView #mobileMenu .mobile-menu-panel{
+    left:auto; right:calc(var(--ds-button-gap) + env(safe-area-inset-right)); bottom:var(--ds-button-gap);
+    width:max-content; min-width:calc(var(--ds-sheet-width) / 2.5); max-width:calc(50% - var(--ds-button-gap));
+    max-height:calc(100% - 56px); padding:0 var(--ds-row-pad-x) var(--ds-row-pad-x);
+    border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-box);
+  }
+  #appView #mobileMenu .mobile-menu-panel nav{ grid-template-columns:minmax(0,1fr); }
+  #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup > div{ flex-direction:column; flex-wrap:nowrap; align-items:stretch; }
+  #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup :is(button,a).account-action{ width:100%; }
+  #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup button[data-kptu-logout]{ margin-left:0; }
+}
 
 /* 6 바구니 메모 읽기·수정: 제목 자리 "‹ 바구니"와 이 메모의 [⋯](수정·원문 그대로 보기·보관·삭제). 연결·날짜는 본문 아래 한 줄. */
 #appView #basketView .basket-detail-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:var(--kptu-touch-target,44px); margin:0 0 8px; }
@@ -893,6 +909,10 @@
      [조직|사업|주간 보고](org-biz-tabs.js, .orgbiz-tabs)이 같은 전환 줄(아래 가운데)이다 — 맨 위 따로 있던 탭 줄은 없다. 담당조직 [목록|전체 표](#soTeamTabs)는 이 줄을 떠나
      앱 머리 줄 제목 오른쪽(아래 .screen-seg-slot, org-overview.js)으로 올라갔다. 끝 여백은 아래 #teamView·#meetingsView·#homeView 규칙이 --kptu-switch-dock 몫을 이미 비운다. */
   html:has(:where(#appView :is(#teamView,#meetingsView,#homeView):not(.hidden) > [data-orgbiz-tabs].orgbiz-tabs:not([hidden]))){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
+  /* V93-FT1(2026-12-09 사용자 결정, 요청 3879 "파일 업무자료 탭 위치를 하단바 위 중앙으로"): 폰·폴드(~760px) [파일] 칸(파일·업무 자료)의 하위 탭 줄 [파일|업무 자료]
+     (menu-sub-tabs.js, menu-model.mjs subDock 'bottom' → .menu-sub-tabs-dock)도 같은 전환 줄(아래 가운데)이다 — 칸 맨 위 탭 줄은 없다. 화면 머리 줄에 같이 서던 단추는 앱 머리 줄 제목 오른쪽.
+     목록 끝 여백은 아래 #filesView·#libraryView 규칙이 --kptu-switch-dock 몫을 비운다. */
+  html:has(:where(#appView :is(#filesView,#libraryView):not(.hidden) > .menu-sub-tabs-dock:not([hidden]))){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
   /* S68-48 READ-보기탭아래(명진 11/23 12:42): 폰 저장한 글 [안 읽음 n|전체|밑줄](reading.js .rd-switch)도 같은 전환 줄(아래 가운데). 글을 연 폰 화면(목록 숨김)에는 없다. */
   html:has(:where(#appView #readingView:not(.hidden) [data-rd-list]:not([hidden]) .rd-switch)){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
   /* LIB-위쪽한줄: 자료실은 아래 알약이 없어 --kptu-switch-dock을 쓰지 않는다. S70-54: 앱 머리 '자료실'에 찾기 돋보기·[+]·⋯(맨 위 칸 하나로), 화면 첫 줄은 고르기 둘. */
@@ -907,14 +927,14 @@
 
   /* 자리만(UI-보기탭한모양 S52-17): 모양은 공용 ⑤ 보기 바꾸기(.ds-seg) 그대로. 이 줄은 아래 탭 바로 위 화면 기준 fixed 한 줄(44px)이고,
      묶음 밖 줄 바탕은 아래 탭과 같은 색으로 화면 폭을 채운다(뒤 목록이 비치지 않게). 칸이 적어 옆으로 밀 일이 없으므로 줄 바탕 판이 잘리지 않게 넘침은 보이게 둔다. */
-  #appView :is(.schedule-switch,.nv-switch,.orgbiz-tabs,.rd-switch):not([hidden]){
+  #appView :is(.schedule-switch,.nv-switch,.orgbiz-tabs,.rd-switch,.menu-sub-tabs-dock):not([hidden]){
     position:fixed; z-index:28; left:0; right:0; bottom:calc(var(--kptu-mobile-tab-height,0px) + env(safe-area-inset-bottom));
     display:flex; max-width:calc(100% - 24px); margin:0 auto; overflow:visible;
     background:var(--kptu-surface);
     box-shadow:0 0 0 100vmax var(--kptu-surface); clip-path:inset(0 -100vmax);
   }
   /* 칠한 줄 바탕은 누름을 받지 않으므로, 같은 자리에 보이지 않는 판을 깔아 알약 옆을 눌러도 뒤 화면이 눌리지 않게 한다. */
-  #appView :is(.schedule-switch,.nv-switch,.orgbiz-tabs,.rd-switch):not([hidden])::before{
+  #appView :is(.schedule-switch,.nv-switch,.orgbiz-tabs,.rd-switch,.menu-sub-tabs-dock):not([hidden])::before{
     content:""; position:absolute; z-index:-1; left:-100vmax; right:-100vmax; top:0; bottom:0;
   }
   /* UI-폴드보기탭가운데(S68-44, 명진 11/23 11:43): 펼친 폴드(600~760px, 폰 틀 — 공용 판정 screen-width.mjs)도 접은 폰과 같이 이 줄 하나로 아래 가운데.
@@ -923,10 +943,15 @@
   /* S48-6 UI-폰달력월보기 결정 6(2026-11-02 명진, #1708 시안 안 a): 전환 줄이 있는 일정 화면(달력·일기)의 [+]는
      전환 줄 오른쪽 끝에 놓는다(모양은 위 네모 작은 + 한 규칙). 달력 칸·목록을 가리지 않고 높이도 늘지 않는다.
      같은 버튼(같은 창)의 자리만 정한다. 자판이 열리면 숨는 규칙은 맨 아래 UI-자판가림 그대로. */
-  #appView :is(#calendarView .calendar-toolbar #newEventBtn,#diaryView #newDiaryBtn){
+  #appView :is(#calendarView .calendar-toolbar #newEventBtn,#diaryView #newDiaryBtn,#basketView [data-note-list] [data-note-new]){
     position:fixed; z-index:29; right:calc(12px + env(safe-area-inset-right));
     bottom:calc(var(--kptu-mobile-tab-height,0px) + env(safe-area-inset-bottom) + (var(--kptu-touch-target,44px) - var(--ds-compact-height)) / 2);
   }
+  /* NQ1(2026-12-09 사용자 결정 요청 3950, 시안 A docs/design/mockups/note-new-button.html): 노트 [+ 새 노트]도 같은 자리(전환 줄 오른쪽 끝).
+     보기 탭은 가운데 그대로(UI-폴드보기탭가운데 S68-44)이고, 양쪽에 [+] 몫(12px + 네모 + 사이 8px)을 비워 [+]와 겹치지 않는다.
+     일곱 칸이 그 폭보다 넓으면(좁은 폰·폴드 접은 화면) 칸 최소 폭만 풀어 함께 줄어든다(글자·높이는 그대로, 넘쳐 잘리지 않게). */
+  #appView #basketView [data-note-list] .nv-switch:not([hidden]){ max-width:calc(100% - 2 * (12px + var(--ds-compact-height) + 8px)); }
+  #appView #basketView [data-note-list] .nv-switch:not([hidden]) > button.ds-seg-btn{ flex:0 1 auto; min-width:0; }
   /* 일기 목록 끝 여백: [+]가 전환 줄 안이라 전환 줄 + 16px만. */
   #appView #diaryView.view-panel{ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
 
@@ -950,19 +975,12 @@
 #appView #tasksView .home-quick .home-quick-detail[hidden]{ display:none; }
 #appView #tasksView .home-quick .home-quick-detail:hover{ background:var(--kptu-primary-soft); color:var(--kptu-primary-ink); }
 #appView #tasksView .home-quick .home-quick-detail:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:-2px; }
-/* BASKET-업데이트통합 PR 2: 홈·바구니 입력 칸 안 오른쪽 끝 [크게](큰 창에서 쓰기). [할 일] 화면 [+]와 같은 자리·크기(그림 16px, 누르는 범위 44px).
-   [할 일] 탭에서는 숨는다. 글이 아이콘 밑으로 들어가지 않게 오른쪽을 비운다. */
-#appView #basketView .home-quick [data-quick-input]{ padding-right:44px; }
-#appView #basketView .home-quick .home-quick-big{ box-sizing:border-box; position:absolute; top:0; right:0; z-index:1; display:grid; place-items:center; width:var(--kptu-touch-target,44px); min-width:var(--kptu-touch-target,44px); height:var(--ds-control-height); min-height:var(--ds-control-height); margin:0; padding:0; border:0; border-radius:var(--ds-radius-control); background:transparent; color:var(--kptu-muted); cursor:pointer; box-shadow:none; }
-#appView #basketView .home-quick .home-quick-big[hidden]{ display:none; }
-#appView #basketView .home-quick .home-quick-big:hover{ background:var(--kptu-primary-soft); color:var(--kptu-primary-ink); }
-#appView #basketView .home-quick .home-quick-big:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:-2px; }
 #appView #tasksView .home-quick [data-quick-status]{ font-size:12px; color:var(--kptu-danger); }
 /* UI-빈입력안내: 홈·바구니 업데이트 입력에서 글 없이 [추가]를 누르면 입력칸 바로 아래 작은 안내 한 줄(오류 빨강·테두리 없음).
    글자는 목록 빈 안내("아직 업데이트가 없어요")와 같은 크기·회색. 글을 쓰기 시작하면 사라진다(home-quick.js). 폰은 입력칸 아래 순서. */
-#appView :is(#basketView,#tasksView) .home-quick .home-quick-hint{ margin:0; font-size:var(--ds-text-section); line-height:1.5; font-weight:var(--ds-weight-regular,400); color:var(--kptu-muted); }
-#appView :is(#basketView,#tasksView) .home-quick .home-quick-hint:empty{ display:none; }
-@media(max-width:760px){ #appView :is(#basketView,#tasksView) .home-quick .home-quick-hint{ order:3; } }
+#appView #tasksView .home-quick .home-quick-hint{ margin:0; font-size:var(--ds-text-section); line-height:1.5; font-weight:var(--ds-weight-regular,400); color:var(--kptu-muted); }
+#appView #tasksView .home-quick .home-quick-hint:empty{ display:none; }
+@media(max-width:760px){ #appView #tasksView .home-quick .home-quick-hint{ order:3; } }
 #appView #tasksView .home-quick [data-quick-status]:empty{ display:none; }
 #appView #tasksView .home-quick [data-quick-status] button{ min-height:var(--kptu-touch-target,44px); margin-top:4px; }
 #appView #tasksView .home-quick :disabled{ cursor:wait; opacity:.65; }
@@ -987,12 +1005,6 @@
 #appView #basketView .basket-edit-actions .basket-clip:hover{ background:var(--kptu-primary-soft); }
 #appView :is(#homeView,#basketView) .basket-clip .basket-clip-icon{ flex:0 0 auto; color:var(--kptu-link); }
 #appView :is(#homeView,#basketView) .basket-clip .basket-clip-count{ top:-6px; right:-6px; }
-#appView #basketView .home-quick-input-wrap .basket-clip .basket-clip-label{ display:none; }
-#appView #basketView .home-quick-input-wrap .basket-clip .basket-clip-count{ top:2px; right:0; }
-@media(min-width:761px){
-  #appView #basketView .home-quick [data-quick-input]{ padding-left:10px; }
-  #appView #basketView .home-quick .home-quick-entry{ align-items:flex-start; }
-}
 
 /* UI-바구니상세개편(2026-10-20): 업데이트 상세는 카드 하나 — 글(오른쪽 위 작은 아이콘 [원문 토글]·[복사]) · 분류·시각 ·
    첨부(사진 작은 미리보기 / 그 밖은 종류 표시, 이름·크기 아래 아이콘 붙은 작은 글자 링크) · 사진 속 글자 · 맨 아래 동작 한 줄. 폰은 위아래로 쌓인다. */
@@ -1091,18 +1103,18 @@ body:has(.basket-photo-view) > :is(.kptu-ask,.kptu-notice,.kptu-undo-notice,.toa
    일정 머리줄([+ 일정 등록]·화살표)은 이번에 제외(다른 작업과 겹침). 바구니 업데이트 입력칸(여러 줄 72px)과 일지 입력칸(2줄)은 높이 그대로. */
 @media(min-width:761px){
   #appView #homeView .journal-line-row button[data-journal-save],
-  #appView :is(#basketView,#tasksView) .home-quick button.home-quick-save{ height:var(--kptu-control-height); min-height:var(--kptu-control-height); }
+  #appView #tasksView .home-quick button.home-quick-save{ height:var(--kptu-control-height); min-height:var(--kptu-control-height); }
   /* 한 줄 입력칸: 글줄 21px + 위 7px·아래 6px + 테두리(화면에 1px씩) = 36px. 홈은 길게 쓰면 지금처럼 늘어나고 5줄에서 멈춘다(home-quick.js). */
   #appView #tasksView .home-quick[data-home-quick] [data-quick-input]{ height:var(--kptu-control-height); min-height:var(--kptu-control-height); padding-top:7px; padding-bottom:6px; }
-  #appView #basketView .home-quick .home-quick-big,#appView #tasksView .home-quick .home-quick-detail{ height:var(--kptu-control-height); min-height:var(--kptu-control-height); }
+  #appView #tasksView .home-quick .home-quick-detail{ height:var(--kptu-control-height); min-height:var(--kptu-control-height); }
   /* SHARE-현장공유 PR 2: 공유 페이지 화면의 큰 버튼([새 공유 페이지]·[저장]·[링크 만들기]·[다시 불러오기])도 같은 36px. 작은 보조 버튼(.sp-tool)은 그대로. */
   #appView #pagesView .sp-root button.primary:not(.icon-btn){ position:relative; height:var(--kptu-control-height); min-height:var(--kptu-control-height); }
   /* UI-버튼크기전수: 머리줄의 [+ HTML]과 [+ 새 공유 페이지]는 한 줄이라 같은 작은 버튼 높이(.btn-row). 이 묶음은 PC 폭(761px~)이고 폰은 첫 줄 네모 작은 +(.sp-add) 하나. */
   #appView #pagesView .sp-root .sp-head-actions.btn-row > button.primary:not(.icon-btn){ height:var(--ds-compact-height); min-height:var(--ds-compact-height); }
   #appView #pagesView .sp-root button.secondary:not(.icon-btn){ position:relative; height:var(--ds-compact-height); min-height:var(--ds-compact-height); padding:0 var(--ds-compact-pad-x); }
   #appView #pagesView .sp-root :is(button.primary,button.secondary):not(.icon-btn)::after{ content:""; position:absolute; left:0; right:0; top:calc(50% - var(--kptu-touch-target,44px) / 2); height:var(--kptu-touch-target,44px); }
-  #appView :is(#basketView,#tasksView) .home-quick button.home-quick-save::after,
-  #appView #basketView .home-quick .home-quick-big::after,#appView #tasksView .home-quick .home-quick-detail::after{ content:""; position:absolute; inset:auto; left:0; right:0; top:calc(50% - var(--kptu-touch-target,44px) / 2); width:auto; min-width:0; height:var(--kptu-touch-target,44px); min-height:0; }
+  #appView #tasksView .home-quick button.home-quick-save::after,
+  #appView #tasksView .home-quick .home-quick-detail::after{ content:""; position:absolute; inset:auto; left:0; right:0; top:calc(50% - var(--kptu-touch-target,44px) / 2); width:auto; min-width:0; height:var(--kptu-touch-target,44px); min-height:0; }
 }
 
 /* UI-PC다듬기묶음 ②(2026-10-20 요청함 16:32): 일정 머리줄 [+ 일정 등록]은 UI-PC버튼36(#758)에서 제외돼 큰 버튼(--ds-control-height 46px)으로 남았고,
@@ -1188,8 +1200,8 @@ html :is(
 /* ③ PC 사이드바(761px~ 왼쪽 세로): 지금 화면 하나만 연한 바탕 + 왼쪽 얇은 선. */
 html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):is(.active,[aria-current]):not(:has(+ .nav-sub)){ color:var(--ds-select-ink); background:var(--ds-select-bg); box-shadow:var(--kptu-shadow-select); font-weight:var(--ds-weight-medium); }
 html #appView > .app-nav .nav-btn:has(+ .nav-sub):is(.active,[aria-current]){ color:var(--kptu-primary-ink); background:transparent; font-weight:var(--ds-weight-medium); }
-/* NAV-파일·읽기합침: 하위 줄 안에 칸 머리와 같은 화면 줄(일정의 [달력]처럼 data-goto)이 없는 묶음([파일] 아래 [업무 자료]뿐 — 표시 data-nav-head-page, topbar-actions.js paintNavSubs가 맞춤)은
-   칸 머리 화면(파일)일 때 칸 머리가 그 '지금 화면 하나'다. (:has() 안에 :has()는 쓸 수 없어 표시로 고른다.) */
+/* NAV-파일·읽기합침: 하위 줄 안에 칸 머리와 같은 화면 줄(일정의 [달력]처럼 data-goto)이 없는 묶음(지금 기본 메뉴에는 없음 — V93-FT1 보강으로 [파일]에도 [드라이브] 줄이 생겼다. 표시 data-nav-head-page, topbar-actions.js paintNavSubs가 맞춤)은
+   칸 머리 화면일 때 칸 머리가 그 '지금 화면 하나'다. (:has() 안에 :has()는 쓸 수 없어 표시로 고른다.) */
 html #appView > .app-nav .nav-btn[data-nav-head-page][aria-current="page"]{ color:var(--ds-select-ink); background:var(--ds-select-bg); box-shadow:var(--kptu-shadow-select); }
 html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):not(.active,[aria-current]){ font-weight:var(--ds-weight-regular); }
 @media(hover:hover){
@@ -1221,7 +1233,7 @@ html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):not(.active,[
 /* UI-입력칸첨부간격(2026-10-30): 폰(~760px)에서 클립이 입력칸 안 왼쪽에 있을 때 글자 시작 자리는 이 한 규칙이 정한다(홈 업데이트·할 일,
    정리함 업데이트, 노트, [할 일] 화면 모두). 클립 칸(왼쪽 1px + 44px) 오른쪽 끝에서 8px 띄운다. 전에는 화면·모드마다 44px·46px이라 글자가 클립 칸에 붙었다.
    PC(761px~)도 같다(NOTE-입력줄높이 S71-67: 클립은 늘 입력칸 안). */
-#appView :is(#basketView,#tasksView) .home-quick .home-quick-input-wrap:has(> [data-quick-file-picker]:not([hidden])) [data-quick-input]{ padding-left:calc(1px + var(--kptu-touch-target,44px) + 8px); }
+#appView #tasksView .home-quick .home-quick-input-wrap:has(> [data-quick-file-picker]:not([hidden])) [data-quick-input]{ padding-left:calc(1px + var(--kptu-touch-target,44px) + 8px); }
 #appView #tasksView .home-quick [data-quick-basket-options]{ min-width:0; }
 /* UI-버튼기준(2026-10-22 사용자 결정): 안내·상태 줄 안의 보조 버튼은 글자 버튼. 일정 '최신 아님 · 마지막 확인 HH:MM [다시 시도]' 줄이 위
    화면별 기본 버튼 규칙(높이 46px·테두리)을 그대로 받아 안내 글자보다 커 보였다. 안내 글자 옆 작은 글자 버튼(보이는 높이 --ds-compact-height-sm 28px·
@@ -1268,13 +1280,11 @@ html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):not(.active,[
 #appView #homeView .journal-line-row button[data-journal-save]{ height:var(--kptu-control-height); min-height:var(--kptu-control-height); }
 /* ⑦ 폰 빠른 입력 [추가] 46 → 36px(입력칸 첫 줄 가운데), 입력칸 안 [큰 창에서 쓰기]는 보이는 32px. 누르는 범위 44px. */
 @media(max-width:760px){
-  #appView :is(#basketView,#tasksView) .home-quick button.home-quick-save{
+  #appView #tasksView .home-quick button.home-quick-save{
     position:relative; align-self:flex-start; height:var(--kptu-control-height); min-height:var(--kptu-control-height); margin-top:calc((var(--ds-control-height) - var(--kptu-control-height)) / 2);
   }
-  #appView #basketView .home-quick .home-quick-big,
   #appView #tasksView .home-quick .home-quick-detail{ top:calc((var(--ds-control-height) - var(--ds-compact-height)) / 2); height:var(--ds-compact-height); min-height:var(--ds-compact-height); }
-  #appView :is(#basketView,#tasksView) .home-quick button.home-quick-save::after,
-  #appView #basketView .home-quick .home-quick-big::after,
+  #appView #tasksView .home-quick button.home-quick-save::after,
   #appView #tasksView .home-quick .home-quick-detail::after{ content:""; position:absolute; inset:auto; left:0; right:0; top:calc(50% - var(--kptu-touch-target,44px) / 2); width:auto; min-width:0; height:var(--kptu-touch-target,44px); min-height:0; }
 }
 
@@ -1547,7 +1557,7 @@ button.secondary:not(.icon-btn){ border-color:var(--ds-line); }
    UI-화살표선명(S71): ▾는 그라데이션 반쪽 두 장(계단·흐림·이음매 어긋남) 대신 벡터 세모 한 장(--ds-select-arrow, 테마마다 --kptu-muted 색으로 theme-tokens.css에 둠).
    data: 그림 안에서는 var()·currentColor를 못 쓰므로 색마다 토큰을 둔다. 같은 8×4 세모 모양·자리 그대로. 재발 방지: tests/select-arrow.test.mjs.
    S56-11: 고르기 창을 여는 단추라도 '고르기 상자' 자리에 놓이면 같은 ▾ 그림을 쓴다(자료실 [분류 ▾] — 옆 [폴더 ▾]와 한 모양). 쉼표 목록이라 select 쪽 강도는 그대로다. */
-select:not([multiple],[size]),#libraryView button.lu-cat-pick,#reportTop button.report-filter-chip{
+select:not([multiple],[size]),:is(#libraryView,.screen-seg-slot) button.lu-cat-pick,#reportTop button.report-filter-chip{
   background-image:var(--ds-select-arrow); background-position:right 9px center; background-size:8px 4px; background-repeat:no-repeat;
 }
 .date-field{ position:relative; display:inline-flex; max-width:100%; min-width:0; vertical-align:middle; }
@@ -1586,7 +1596,7 @@ li:where(:has(> label > input:is([type="checkbox"],[type="radio"]))){ list-style
 button.icon-btn:is([aria-label$="닫기"],[data-close]){ border-color:transparent; background:transparent; color:var(--kptu-muted); }
 button.icon-btn:is([aria-label$="닫기"],[data-close]):hover{ color:var(--kptu-ink); }
 /* ③ 고르기 상자 ▾ 자리: 화면 규칙이 padding을 정해도 글자가 ▾ 밑으로 들어가지 않게 오른쪽 여백만 한 곳에서 고정한다. */
-select:not([multiple],[size],[hidden]),#libraryView button.lu-cat-pick,#reportTop button.report-filter-chip{ padding-right:26px !important; }
+select:not([multiple],[size],[hidden]),:is(#libraryView,.screen-seg-slot) button.lu-cat-pick,#reportTop button.report-filter-chip{ padding-right:26px !important; }
 /* S67-75: 고르기 상자 자리에 놓인 '여러 상자를 여는 칩'(사업 관리 폰 윗줄 걸러보기 칩)은 고르기 상자와 같은 높이·테두리·모서리·바탕, 고른 게 있으면 진한 선. */
 button.report-filter-chip{ height:var(--ds-compact-height); min-height:var(--ds-compact-height); border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-control); background-color:var(--ds-select-bg,var(--kptu-surface)); }
 button.report-filter-chip.is-on{ border-color:var(--ds-select-line,var(--kptu-border-strong)); } /* S56-11: ▾ 그림을 쓰는 고르기 단추도 같은 여백 */
@@ -1716,12 +1726,12 @@ button.report-filter-chip.is-on{ border-color:var(--ds-select-line,var(--kptu-bo
    폰에서 자판이 열리면(accessibility-dialog.js 공용 감지 하나: body.kptu-mobile-keyboard, 쓰는 칸에 data-keyboard-field)
    화면 아래에 붙은 줄은 모두 숨는다. 그 줄 안의 칸에 쓰는 중일 때만 그 줄이 남는다(홈 빠른 입력에 쓰면 빠른 입력은 자판 위에).
    자판을 내리면 돌아온다. 아래에 붙는 줄을 새로 만들면 이 목록에 더한다(tests/ui-keyboard-cover.test.mjs가 CSS 전체를 보고 막는다).
-   목록: 아래 탭, 일정·일기 [+](전환 줄 안), 빠른 입력(홈·정리함·할 일), 전환 줄([달력·할 일·업무일지·일기]·노트 보기·[조직·사업] 큰 탭 [조직|사업|주간 보고](V90-TB1)·저장한 글 [안 읽음|전체|밑줄]), 긴 글 저장 줄, 사진 도구줄·빠른 넘김 막대, 되돌리기 알림, [파일] 전송 줄, 원문 고른 글 줄(S53-5 .hl-bar), 홈 잊지 말기 줄(HOME-잊지말기줄하단). 주간 보고 아래 파일 칸은 고정을 풀어(WEEKLY-파일칸고정풀기) 목록에서 뺐다. */
+   목록: 아래 탭, 일정·일기 [+](전환 줄 안), 빠른 입력(홈·정리함·할 일), 전환 줄([달력·할 일·업무일지·일기]·노트 보기·[조직·사업] 큰 탭 [조직|사업|주간 보고](V90-TB1)·[파일] 하위 탭 [파일|업무 자료](V93-FT1)·저장한 글 [안 읽음|전체|밑줄]), 긴 글 저장 줄, 사진 도구줄·빠른 넘김 막대, 되돌리기 알림, [파일] 전송 줄, 원문 고른 글 줄(S53-5 .hl-bar), 홈 잊지 말기 줄(HOME-잊지말기줄하단). 주간 보고 아래 파일 칸은 고정을 풀어(WEEKLY-파일칸고정풀기) 목록에서 뺐다. */
 body.kptu-mobile-keyboard :is(
   .mobile-tabs,
-  #appView :is(#calendarView .calendar-toolbar #newEventBtn,#diaryView #newDiaryBtn),
-  #appView :is(#basketView,#tasksView) .home-quick[data-home-quick],
-  #appView :is(.schedule-switch,.nv-switch,.orgbiz-tabs,.rd-switch),
+  #appView :is(#calendarView .calendar-toolbar #newEventBtn,#diaryView #newDiaryBtn,#basketView [data-note-list] [data-note-new]),
+  #appView #tasksView .home-quick[data-home-quick],
+  #appView :is(.schedule-switch,.nv-switch,.orgbiz-tabs,.rd-switch,.menu-sub-tabs-dock),
   .save-row-sticky,
   #appView #photosView .photos-act,
   #appView #photosView .photos-rail,
@@ -1907,37 +1917,25 @@ body:has(.modal:not(.hidden):not([role="region"]), #appView .view-panel:not(.hid
    홈·잊지 말기·노트·[할 일])은 한 줄 = [입력칸(안 왼쪽 클립 = 첨부, 안 오른쪽 ⤢ = 크게)] [폴더 아이콘](노트만) [추가](글자·진한 바탕).
    세 칸은 폰·폴드·PC 모두 같은 높이 하나(--ds-quick-row-height 40px). 칸 안 클립·⤢는 칸 안쪽 높이(40 - 2), 누르는 범위는 ::after로 44px.
    홈은 길게 쓰면 지금처럼 글만큼 늘고(home-quick.js size, 5줄까지) 단추는 첫 줄 옆에 그대로 있다. 다른 화면 CSS는 이 높이를 따로 정하지 않는다. */
-#appView :is(#basketView,#tasksView) .home-quick[data-home-quick] .home-quick-entry{ align-items:flex-start; gap:6px; }
-#appView :is(#basketView,#tasksView) .home-quick[data-home-quick] .home-quick-entry [data-quick-input]{
+#appView #tasksView .home-quick[data-home-quick] .home-quick-entry{ align-items:flex-start; gap:6px; }
+#appView #tasksView .home-quick[data-home-quick] .home-quick-entry [data-quick-input]{
   box-sizing:border-box; height:var(--ds-quick-row-height); min-height:var(--ds-quick-row-height); padding-top:9px; padding-bottom:8px; line-height:21px; font-size:14px;
 }
 /* 늘지 않는 칸(잊지 말기·노트·[할 일]): 한 줄 고정, 넘치는 글은 칸 안에서 넘긴다(반쪽 줄이 보이지 않게 줄 높이 = 칸 안 높이). */
-#appView :is(#basketView,#tasksView) .home-quick[data-home-quick] .home-quick-entry [data-quick-input]{ resize:none; max-height:var(--ds-quick-row-height); padding-top:0; padding-bottom:0; line-height:calc(var(--ds-quick-row-height) - 2px); }
-#appView :is(#basketView,#tasksView) .home-quick[data-home-quick] .home-quick-entry :is(.home-quick-save,.home-quick-folder){
+#appView #tasksView .home-quick[data-home-quick] .home-quick-entry [data-quick-input]{ resize:none; max-height:var(--ds-quick-row-height); padding-top:0; padding-bottom:0; line-height:calc(var(--ds-quick-row-height) - 2px); }
+#appView #tasksView .home-quick[data-home-quick] .home-quick-entry .home-quick-save{
   box-sizing:border-box; position:relative; flex:0 0 auto; align-self:flex-start; height:var(--ds-quick-row-height); min-height:var(--ds-quick-row-height); max-height:none; margin:0;
 }
-#appView :is(#basketView,#tasksView) .home-quick[data-home-quick] .home-quick-entry .home-quick-save{
+#appView #tasksView .home-quick[data-home-quick] .home-quick-entry .home-quick-save{
   min-width:0; padding:0 14px; font-size:13px; font-weight:var(--ds-weight-medium,500); line-height:1;
   color:var(--kptu-on-primary); background:var(--kptu-primary); border:0; border-radius:var(--ds-radius-control);
 }
 /* 폴더 단추: 폴더 없음 = 정사각 아이콘(공용 폴더 그림·기본 폴더 색), 고른 폴더 = 그 폴더 색 아이콘 + 작은 이름(넘치면 '…'). */
-#appView #basketView .home-quick[data-home-quick] .home-quick-entry .home-quick-folder{
-  display:inline-flex; align-items:center; justify-content:center; gap:4px; width:auto; min-width:var(--ds-quick-row-height); max-width:9em; padding:0 10px;
-  font-family:inherit; font-size:12px; font-weight:var(--ds-weight-medium,500); line-height:1; white-space:nowrap; color:var(--kptu-muted);
-  background:var(--kptu-surface); border:var(--ds-line-width,1px) solid var(--ds-line); border-radius:var(--ds-radius-control);
-}
-#appView #basketView .home-quick[data-home-quick] .home-quick-entry .home-quick-folder:not([data-quick-folder-on]){ width:var(--ds-quick-row-height); padding:0; }
-#appView #basketView .home-quick[data-home-quick] .home-quick-entry .home-quick-folder[hidden]{ display:none; }
-#appView #basketView .home-quick[data-home-quick] .home-quick-entry .home-quick-folder:hover{ background:var(--kptu-primary-soft); }
-#appView #basketView .home-quick .home-quick-folder .home-quick-folder-ico{ flex:0 0 auto; }
-#appView #basketView .home-quick .home-quick-folder .home-quick-folder-ico svg{ width:18px; height:18px; }
-#appView #basketView .home-quick .home-quick-folder .home-quick-folder-name{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-@media(max-width:760px){ #appView #basketView .home-quick[data-home-quick] .home-quick-entry .home-quick-folder{ max-width:6.5em; } }
 /* 칸 안 클립(첨부)·⤢(크게): 폭 44px · 높이는 칸 안쪽(40 - 2), 누르는 범위 44px. 글자 시작 자리는 위 'UI-입력칸첨부간격' 규칙 하나. */
-#appView :is(#basketView,#tasksView) .home-quick[data-home-quick] .home-quick-input-wrap > [data-quick-file-picker]{ position:absolute; top:1px; left:1px; z-index:1; width:var(--kptu-touch-target,44px); height:calc(var(--ds-quick-row-height) - 2px); flex:none; }
-#appView :is(#basketView,#tasksView) .home-quick[data-home-quick] .home-quick-input-wrap > [data-quick-file-picker] .basket-clip{ position:relative; width:var(--kptu-touch-target,44px); min-width:0; height:calc(var(--ds-quick-row-height) - 2px); min-height:0; padding:0; border:0; background:transparent; }
-#appView :is(#basketView,#tasksView) .home-quick[data-home-quick] .home-quick-input-wrap :is(.home-quick-big,.home-quick-detail){ top:1px; right:1px; width:var(--kptu-touch-target,44px); min-width:0; height:calc(var(--ds-quick-row-height) - 2px); min-height:0; }
-#appView :is(#basketView,#tasksView) .home-quick[data-home-quick] .home-quick-entry :is(.home-quick-save,.home-quick-folder,.home-quick-big,.home-quick-detail,.basket-clip)::after{
+#appView #tasksView .home-quick[data-home-quick] .home-quick-input-wrap > [data-quick-file-picker]{ position:absolute; top:1px; left:1px; z-index:1; width:var(--kptu-touch-target,44px); height:calc(var(--ds-quick-row-height) - 2px); flex:none; }
+#appView #tasksView .home-quick[data-home-quick] .home-quick-input-wrap > [data-quick-file-picker] .basket-clip{ position:relative; width:var(--kptu-touch-target,44px); min-width:0; height:calc(var(--ds-quick-row-height) - 2px); min-height:0; padding:0; border:0; background:transparent; }
+#appView #tasksView .home-quick[data-home-quick] .home-quick-input-wrap .home-quick-detail{ top:1px; right:1px; width:var(--kptu-touch-target,44px); min-width:0; height:calc(var(--ds-quick-row-height) - 2px); min-height:0; }
+#appView #tasksView .home-quick[data-home-quick] .home-quick-entry :is(.home-quick-save,.home-quick-detail,.basket-clip)::after{
   content:""; position:absolute; inset:auto; left:calc(50% - max(50%, var(--kptu-touch-target,44px) / 2)); right:auto; top:calc(50% - var(--kptu-touch-target,44px) / 2); width:max(100%, var(--kptu-touch-target,44px)); min-width:0; height:var(--kptu-touch-target,44px);
 }
 
@@ -2301,6 +2299,9 @@ button.icon-btn{ border-color:transparent; background:transparent; box-shadow:no
 #appView [data-sub-tabs-slot] > .menu-sub-tabs{ order:-1; flex:none; margin-bottom:calc(var(--ds-seg-hit) * -1); }
 /* 짧은 이름일 때(좁은 폭)는 칸 안 여백도 좁게 — 글자 폭만큼(누르는 폭은 공용 최소 폭 그대로). 폴드 접힘 344에서 [업무 자료] 탭 [폴더 ▾][분류: 회의 빼고 ▾]까지 한 줄. */
 #appView [data-sub-tabs-slot] > .menu-sub-tabs[data-sub-tabs-short] > button.ds-seg-btn{ padding:0 calc(var(--ds-seg-inset) * 2); }
+/* V93-FT1(2026-12-09 사용자 결정): 하단 전환 줄 묶음([파일])은 머리 줄 단추를 앱 머리 줄로 올리고(menu-sub-tabs.js [data-sub-tabs-lifted]), 남은 부품이 하나도 안 보이면
+   그 줄은 자리째 접는다([data-sub-tabs-empty] — 빈 줄의 선·여백이 남지 않게). 위치 길 등이 보이면 줄은 그대로다. */
+#appView [data-sub-tabs-slot][data-sub-tabs-empty]{ display:none; }
 
 
 /* LIST-정렬꺾쇠(사용자 결정 2026-11-28 시안 A, docs/design/approved/list-sort-chevron.md): 머리 줄 있는 모든 목록(노트 [목록]·[폴더] 오른쪽, [파일], 브리핑 룸 등)의 머리 칸 정렬 표시 — 공용 한 곳.
@@ -2342,3 +2343,11 @@ button.icon-btn{ border-color:transparent; background:transparent; box-shadow:no
 .row-acts button.row-act,button.row-act.is-now{ font-size:var(--ds-text-meta); }
 button.row-act.is-now{ color:var(--kptu-ink); text-decoration:underline; text-underline-offset:.2em; }
 button.row-act.is-danger{ color:var(--kptu-danger); }
+/* 운영자 전용 항목 배경색(2026-12-09 사용자 요청, docs/design-decisions.md '운영자 전용 항목 배경색'): 서버 허용 표로만 켜지는 줄에 붙는 공용 표시(.ds-ops-only, ops-mark.mjs)의
+   모양은 여기 한 곳. 바탕만 톤다운 색(--ds-ops-row-bg)으로 깔고 줄 높이·글자·간격은 각 부품 그대로. 손을 올린 줄·고른 줄·눌린 탭은 각 부품의 바탕을 그대로 쓴다.
+   보이는지는 서버가 정한다(운영자가 아니면 줄이 없다 — tests/app-e2e/operator-menu-tint.spec.mjs). */
+.account-panel .account-action.ds-ops-only:not(:hover,:focus-visible){ background:var(--ds-ops-row-bg); }
+#appView #mobileMenu .mobile-menu-panel #mobileAccountGroup :is(button,a).account-action.ds-ops-only{ background:var(--ds-ops-row-bg); }
+html #appView > .app-nav .nav-sub-btn.ds-ops-only:not(.active,[aria-current],:hover){ background:var(--ds-ops-row-bg); }
+.sl-group :is(button,a).sl-row.ds-ops-only:not(#sl-none):not(:hover,:focus-visible){ background:var(--ds-ops-row-bg); }
+/* RTB1(2026-12-10): 탭 줄(.ds-seg)에는 운영자 바탕을 깔지 않는다 — 한 줄 안 탭은 모두 같은 모양(menu-sub-tabs.js가 표시를 붙이지 않음). */

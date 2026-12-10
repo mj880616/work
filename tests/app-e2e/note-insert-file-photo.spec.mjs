@@ -61,10 +61,9 @@ const noFrameWidth=page=>page.evaluate(()=>document.documentElement.scrollWidth<
 for(const width of [412,1280]){
  test(`새 노트 창: [넣기] 사진·파일이 저장 전에 들어가고, 저장하면 그 노트 첨부로 올라가 글 안 자리가 진짜 id로 바뀐다 ${width}`,async({page})=>{
   const f=await fixture(page,width);
-  await page.locator('[data-note-list] [data-quick-input]').fill('현장 점검');
-  await page.locator('[data-note-list] [data-quick-big]').click();
+  await page.locator('[data-note-list] [data-note-new]').click();
   const win=edWin(page);await expect(win).toBeVisible();
-  await edWinText(page).click();await page.keyboard.press('Control+End');
+  await edWinText(page).click();await page.keyboard.type('현장 점검');await page.keyboard.press('Control+End');
   await insertPick(page,win,width,'photo',[{name:'현장.png',mimeType:'image/png',buffer:PNG}]);
   const img=edWinText(page).locator('img.ed-photo-img');
   await expect(img).toHaveCount(1);
@@ -109,7 +108,7 @@ for(const width of [412,1280]){
 
 test('새 노트 창: 사진을 넣고 저장하지 않고 닫으면 아무것도 올라가지 않는다',async({page})=>{
  const f=await fixture(page,412);
- await page.locator('[data-note-list] [data-quick-big]').click();
+ await page.locator('[data-note-list] [data-note-new]').click();
  const win=edWin(page);await expect(win).toBeVisible();
  await edWinText(page).click();
  await insertPick(page,win,412,'photo',[{name:'a.png',mimeType:'image/png',buffer:PNG}]);

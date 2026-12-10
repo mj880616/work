@@ -11,6 +11,7 @@
 
 // 대상 종류 → 출처 꼬리표·거르기 묶음. news·outside는 둘 다 '읽을 거리'(기사·성명 화면) 한 칩.
 // brief(브리핑 룸 자료)는 DB가 받기만 하고 아직 쓰는 화면이 없다(브리핑 [답글]은 지금처럼 노트 한 장 — S69-95에서 옮김).
+import {MENU_WORDS} from './menu-words.mjs'; // MML1: 메모 줄 메뉴 글자
 import {word} from './brand/brand.mjs'; // S69-95: 얼굴(기록+·노조+)과 사람마다 고친 이름을 따르는 메뉴 낱말
 export const MEMO_TARGETS = Object.freeze({
   note: Object.freeze({label: '노트', group: 'note'}),
@@ -125,6 +126,17 @@ export function memoLink(memo, exists = () => undefined) {
 }
 // 원문이 없을 때의 한 줄(링크만 꺼짐, 메모는 그대로).
 export const GONE_LINE = '원래 기록이 없어요';
+
+// MML1(요청 3961): 모아 보기 메모 줄 ⋯·우클릭·꾹 누르기 메뉴 항목 한 표(MN 규칙 — 8줄 안쪽·항목 2개 이상·글자는 menu-words.mjs).
+// 순서 = 밑줄 줄 메뉴와 같은 갈래(원문에서 보기 · 메모 수정 · 복사 — 삭제). open = 원문이 열리나, edit = 고칠 수 있나(옛 댓글 표로 읽는 동안은 못 고침).
+export function memoMenuItems({open = true, edit = true} = {}) {
+  return [
+    open && {id: 'open', label: '원문에서 보기'},
+    edit && {id: 'edit', label: '메모 수정'},
+    {id: 'copy', label: '복사'},
+    {id: 'delete', label: MENU_WORDS.delete, last: true},
+  ].filter(Boolean);
+}
 
 // 옛 노트 댓글 줄(app_note_comments — 새 표가 아직 없을 때만 읽는다) → 메모 모양.
 export const fromNoteComment = c => ({id: c.id, target_type: 'note', target_id: c.note_id, target_title: null, body: c.body, quote: c.quote || null, kind: c.kind || null,

@@ -1,4 +1,4 @@
-// SEC-Web2CSP 1단계(보고만 하기): Web2 첫 화면(app/index.html)과 로그인 화면(app/login/)의 콘텐츠 보안 정책.
+// SEC-Web2CSP 1단계(보고만 하기) + 2단계 첫 판(스크립트 쪽만 막기, 아래 WEB2_ENFORCE_CSP): Web2 첫 화면(app/index.html)과 로그인 화면(app/login/)의 콘텐츠 보안 정책.
 // GitHub Pages는 응답 헤더를 못 바꾸고, Content-Security-Policy-Report-Only는 <meta>로 넣으면 브라우저가 무시한다(CSP3 명세).
 // 그래서 bokdoong.com 앞의 Worker(bokdoong-router.mjs)가 이 두 화면 응답에만 Report-Only 헤더로 붙인다. 막지 않고 위반만 알린다.
 // 같은 문자열을 E2E(tests/app-e2e/web2-csp-report-only.spec.mjs)가 그대로 붙여 16개 메뉴에서 위반 0개를 확인한다.
@@ -69,6 +69,17 @@ export function web2Csp(reportUrl = CSP_REPORT_URL) {
   return directives.map(([name, values]) => `${name} ${values.join(' ')}`).join('; ');
 }
 export const WEB2_CSP = web2Csp();
+
+// OPS1(#3646) CSP 2단계 첫 판(2-1, docs/design/web2-security-headers.md 4절 4번): 스크립트 쪽만 실제로 막는다.
+// 값은 위 1단계 정책(DIRECTIVES)에서 그대로 골라 쓰므로 두 정책이 어긋날 수 없다. 스타일·그림·연결 등 나머지는 계속 보고만 한다(2-2단계는 따로).
+// 보고 지시어(report-uri·report-to)는 붙이지 않는다: 같은 지시어·같은 값이 보고 전용 정책에도 있어 위반은 거기서 한 번만 보고된다(두 번 세지 않게).
+// frame-ancestors 'self'를 함께 넣어, 이 두 화면에서는 SEC-보안헤더의 막는 CSP(frame-ancestors 한 줄)를 이 값이 대신한다.
+// worker-src를 함께 넣는 까닭: 없으면 브라우저가 작업자(pdf.js blob: worker·서비스워커)를 script-src로 판정해 blob: 작업자가 막힌다.
+export const WEB2_ENFORCE_DIRECTIVES = Object.freeze(['script-src', 'script-src-attr', 'worker-src', 'object-src', 'base-uri', 'frame-ancestors']);
+export const WEB2_ENFORCE_CSP = WEB2_ENFORCE_DIRECTIVES
+  .map(name => DIRECTIVES.find(([directive]) => directive === name))
+  .map(([name, values]) => `${name} ${values.join(' ')}`)
+  .join('; ');
 export const WEB2_REFERRER_POLICY = 'strict-origin-when-cross-origin';
 
 // 이 정책을 붙이는 Web2 화면: 첫 화면과 로그인 화면만. 공유 페이지(/work/share/)는 자기 meta CSP가 있고, 다른 app/*.html은 범위 밖.

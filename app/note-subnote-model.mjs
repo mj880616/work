@@ -133,3 +133,40 @@ export function subnoteErrorText(error, fallback = SUBNOTE_FAIL) {
   const message = String(error?.message || '').trim();
   return /[가-힣]/.test(message) ? message : fallback;
 }
+
+// NTR1 노트 나무(요청 #3984, docs/design/note-tree-records.md 1단계): 끌어서 노트 안·밖으로 옮기기의 순수 판정.
+// 한 노트 아래로 몇 단계가 매달려 있나(자기 포함, 하위가 없으면 1). 순환이 와도 멈춘다.
+export function heightOf(notes, id) {
+  const list = Array.isArray(notes) ? notes : [];
+  const walk = (key, seen) => {
+    let best = 0;
+    for (const n of list) {
+      const k = String(n?.id || '').toLowerCase();
+      if (k && !seen.has(k) && parentIdOf(n) === key) best = Math.max(best, walk(k, new Set([...seen, k])));
+    }
+    return best + 1;
+  };
+  const key = String(id || '').toLowerCase();
+  return key ? walk(key, new Set([key])) : 0;
+}
+// 고른 노트들(ids)을 target 노트 아래로 넣을 수 있나. 자기·자기 아래로는 안 되고(서버 NOTE_PARENT_CYCLE),
+// target 단계 + 옮길 노트 높이가 세 단계를 넘으면 안 된다(서버 NOTE_PARENT_DEPTH). 이미 그 아래인 노트만 고르면 바뀔 것이 없어 안 된다.
+export function canNestUnder(notes, ids, target) {
+  const list = Array.isArray(notes) ? notes : [], map = byId(list), to = String(target || '').toLowerCase();
+  const keys = [...new Set((Array.isArray(ids) ? ids : []).map(x => String(x || '').toLowerCase()).filter(Boolean))];
+  if (!to || !map.has(to) || !keys.length || keys.some(k => !map.has(k))) return false;
+  if (keys.some(k => subtreeIds(list, k).includes(to))) return false;
+  if (keys.every(k => parentIdOf(map.get(k)) === to)) return false;
+  const base = depthOf(list, to);
+  return keys.every(k => base + heightOf(list, k) <= SUBNOTE_DEPTH);
+}
+// 나무 줄 재료: 노트 → 펼칠 하위 노트(읽어 둔 노트 안에서). 폴더 목록 계산(note-tree.mjs treeRows·paneRows)이 받는 subs 묶음을 만든다.
+export function subsFor(notes, isOpen = () => false, sort = list => list) {
+  const list = Array.isArray(notes) ? notes : [];
+  const kids = new Map();
+  for (const n of list) { const p = parentIdOf(n); if (p) { if (!kids.has(p)) kids.set(p, []); kids.get(p).push(n); } }
+  return {
+    kidsOf: id => { const got = kids.get(String(id || '').toLowerCase()); return got ? sort(childrenOf(got.concat(), id)) : []; },
+    isOpen,
+  };
+}

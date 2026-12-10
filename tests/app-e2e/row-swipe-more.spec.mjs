@@ -206,7 +206,7 @@ test('읽을 거리 412: 고른 줄 [삭제] — 한 번만 묻고, 취소하면
   expect(errors).toEqual([]);
 });
 
-test('읽을 거리 412: 줄 위 좌우 밀기는 칩을 넘기지 않고, 줄 밖(화면 칸 빈 곳)에서 밀면 옆 칩', async ({ page }) => {
+test('읽을 거리 412: 줄 위 좌우 밀기도 줄 밖(화면 칸 빈 곳) 밀기도 칩을 넘기지 않는다(RSW1)', async ({ page }) => {
   test.setTimeout(90000);
   const { errors, list } = await openReading(page, 412);
   const allChip = list.locator('.rd-switch [data-filter-value="all"]');
@@ -221,17 +221,23 @@ test('읽을 거리 412: 줄 위 좌우 밀기는 칩을 넘기지 않고, 줄 �
   await page.keyboard.press('Escape'); // S70-64b: [✕]·[그만] 없음 — Esc(폰은 뒤로가기)로 끝
   await tick(page);
   await both(page.locator('#readingView .rd-wrap'), -160); // S71-26: 목록 머리 줄이 없어 줄 밖 = 화면 칸 빈 곳
-  await expect(allChip).toHaveAttribute('aria-checked', 'false');
+  await page.waitForTimeout(200);
+  await expect(allChip).toHaveAttribute('aria-checked', 'true'); // RSW1(2026-12-10 사용자 결정, 요청 3976번): [읽기]는 좌우 밀기로 탭을 옮기지 않는다
+  await expect(ends(list)).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
-test('읽을 거리 1280: PC는 줄 밀기 없음(⋯ 그대로)', async ({ page }) => {
+test('읽을 거리 1280: PC는 줄 밀기 없음(⋯ 없이 우클릭 — PCM5)', async ({ page }) => {
   test.setTimeout(90000);
   const { s, errors, list } = await openReading(page, 1280);
   await swipe(rdRow(list, RA), -200);
   await expect(page.locator('#readingView [data-row-swipe-act]')).toHaveCount(0);
   await expect(page.locator('#readingView .row-swipe-pickbar')).toHaveCount(0);
-  await expect(rdRow(list, RA).locator('[data-rd-more]')).toBeVisible();
+  // PCM5(C11): 넓은 화면은 줄 ⋯ 없음 — 그 줄 우클릭이 같은 메뉴.
+  await expect(rdRow(list, RA).locator('[data-rd-more]')).toHaveCount(0);
+  await rdRow(list, RA).click({ button: 'right', position: { x: 12, y: 8 } });
+  await expect(page.locator('#rdRowMenu')).toBeVisible();
+  await page.keyboard.press('Escape');
   expect(s.patches).toEqual([]);
   expect(errors).toEqual([]);
 });

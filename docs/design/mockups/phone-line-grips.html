@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>폰 줄 손잡이 시안</title>
+<style>
+:root{--ink:#2b2a25;--faint:#8f8c7f;--line:#d8d5c8;--soft:#f1efe7;--bg:#fbfaf6}
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font:14px/1.6 system-ui,sans-serif}
+h1{font-size:16px;margin:0 0 8px}h2{font-size:14px;margin:16px 0 6px}
+.wrap{display:flex;gap:16px;flex-wrap:wrap}
+.phone{width:300px;border:1px solid var(--line);border-radius:16px;background:#fff;padding:8px 0;position:relative}
+.phone .row{position:relative;padding:4px 14px 4px 18px;min-height:24px}
+.phone .g{position:absolute;left:2px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--faint)}
+.phone .row.on{background:var(--soft)}
+.phone .row.on .g{color:var(--ink)}
+.menu{position:absolute;left:18px;top:62px;width:150px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.12);padding:4px 0}
+.menu div{padding:4px 10px}.menu .sep{font-size:12px;color:var(--faint);border-top:1px solid var(--line);margin-top:2px}
+ul{margin:4px 0;padding-left:18px}
+</style></head><body>
+<h1>폰 노트 편집기: 줄마다 블록 손잡이 ⠿ (추천안 하나)</h1>
+<div class="wrap">
+<div class="phone" aria-label="폰 편집기 모양">
+  <div class="row"><svg class="g" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></g></svg><b>회의 메모</b></div>
+  <div class="row on"><svg class="g" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></g></svg>오늘 정한 것은 세 가지다.</div>
+  <div class="row"><svg class="g" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></g></svg>다음 주까지 자료를 모은다.</div>
+  <div class="row"><svg class="g" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></g></svg>남은 일은 따로 적는다.</div>
+  <div class="menu" aria-label="블록 메뉴 모양"><div>복제</div><div>삭제</div><div class="sep">바꾸기</div><div>본문 ✓</div><div>제목 1</div><div>…</div></div>
+</div>
+<div style="max-width:520px">
+<h2>추천안</h2>
+<ul>
+<li>폰 노트 편집기는 <b>평소에도</b> 맨 위 블록(문단·제목·목록 묶음·사진·표 등)마다 연한 ⠿를 둔다. 블록 모드를 켤 필요 없음.</li>
+<li>⠿는 글 칸의 <b>원래 왼쪽 여백(약 18px) 안</b>에 선다. 여백을 넓히지 않으므로 글 폭·줄 간격은 지금 그대로.</li>
+<li>짧게 누름 = 그 블록 메뉴(손잡이 아래, 다시 누르면 닫힘). 0.35초 머물렀다 움직이면 끌어 옮기기. 꾹 눌러 잡기·도구 줄 ⠿는 그대로.</li>
+<li>화면을 열 때 이미 그려진다(나중에 생기는 깜박임 없음). 끄는 동안은 숨긴다.</li>
+</ul>
+<h2>이유</h2>
+<ul>
+<li>"글 폭 안 밀리게"를 지키려면 새 여백을 만들 수 없다 → 원래 여백 안이 유일한 자리.</li>
+<li>누르는 칸은 여백 폭(약 18px) × 28px. 권장 44px보다 좁지만, 넓히면 글 첫 글자와 겹쳐 글 고르기를 방해한다. 세로로는 블록마다 따로라 이웃 손잡이와 겹치지 않는다.</li>
+<li>왼쪽 끝 밀기(뒤로가기)는 가로 밀기라, 손잡이의 누르기·세로 끌기와 섞이지 않는다.</li>
+<li>연한 색(흐린 글자색)이라 글 읽기를 방해하지 않고, 누르는 동안만 진하게.</li>
+</ul>
+</div></div>
+</body></html>

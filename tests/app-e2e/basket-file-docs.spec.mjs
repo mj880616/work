@@ -8,6 +8,7 @@ import {openHome} from './helpers/home-entry.mjs';
 import {clickView} from './helpers/shell-navigation.mjs';
 import { pickBasketView, openBasketUpdate } from './helpers/forget-view.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
+import {openRowMenuOn} from './helpers/finger.mjs';
 
 // UI-바구니첨부메모 PR 1: 글 없는 첨부 메모 화면(①~⑥), 프로젝트 [자료로 넣기](⑦⑧), 프로젝트 [자료] 묶음·전체 보기(⑩),
 // 분류 7개 칩·꼬리표(⑪, 저장 값은 그대로). Supabase REST·Edge 경계만 합성이고 화면은 실제 앱이다.
@@ -341,14 +342,14 @@ test('the library forms choose one of the 7 categories; an old value is shown as
  await page.locator('#newDocumentBtn').click();
  await expect(page.locator('#docCategory option')).toHaveText(['자동 분류','교섭','투쟁','교육','선전','정책','회의','기타']);await expect(page.locator('#docCategory')).toHaveValue('');
  await page.locator('[data-close="documentModal"]').click();
- await page.locator('[data-lu-document="d1"] .lu-more-trigger').click();await page.locator('#luMorePanel [data-lu-edit]').click();
+ await openRowMenuOn(page.locator('#documentList [data-lu-document="d1"]'),'.lu-more-trigger');await page.locator('#luMorePanel [data-lu-edit]').click(); // PCM3: 넓은 손가락 화면은 ⋯ 대신 꾹 눌러 고른 뒤 막대 [메뉴]
  await expect(page.locator('#libraryEditModal')).toBeVisible();await expect(page.locator('#libraryEditCategory')).toHaveValue('정책');
  await page.locator('#libraryEditTitle').fill('국토부 지침(정리)');await page.locator('#libraryEditSave').click();
  await expect.poll(()=>f.calls('app_documents','PATCH').length).toBe(1);
  expect(f.calls('app_documents','PATCH')[0].body.category).toBe('정부자료');
  // 요청 도착은 저장 끝이 아니다: 서버 답을 받아 목록을 그리고 창이 닫힌 뒤 다음 ⋯를 연다(STAB-저장먼저닫기흔들림).
  await expect(page.locator('#libraryEditModal')).toBeHidden();
- await page.locator('[data-lu-document="d1"] .lu-more-trigger').click();await page.locator('#luMorePanel [data-lu-edit]').click();
+ await openRowMenuOn(page.locator('#documentList [data-lu-document="d1"]'),'.lu-more-trigger');await page.locator('#luMorePanel [data-lu-edit]').click();
  await page.locator('#libraryEditCategory').selectOption('교섭');await page.locator('#libraryEditSave').click();
  await expect.poll(()=>f.calls('app_documents','PATCH').length).toBe(2);
  expect(f.calls('app_documents','PATCH')[1].body.category).toBe('교섭');

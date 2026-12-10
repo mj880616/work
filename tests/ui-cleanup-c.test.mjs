@@ -56,6 +56,8 @@ const SQUARE = [
   // LIB-위쪽한줄(11/09): 자료실 [+]도 폰·PC 모두 위 줄 오른쪽 작은 아이콘이라 이 목록에 없다(별도 시험 library-top-row.spec.mjs).
   // BIZ-위쪽정돈(B안, 11/09): 사업 보고 [+]도 마찬가지(별도 시험 biz-top-tidy.spec.mjs).
   ['#diaryView #newDiaryBtn', 'diary.js', /id="newDiaryBtn"/],
+  // NQ1(2026-12-09 사용자 결정 요청 3950): 노트 [+ 새 노트]도 폰은 전환 줄 오른쪽 끝 네모 작은 +(PC는 보기 탭 줄 끝 작은 [+ 새 노트]).
+  ['#basketView [data-note-list] [data-note-new]', 'basket-notes.js', /data-note-new aria-label="새 노트"/],
 ];
 test('⑥ 폰 추가 버튼은 위쪽 줄 안 네모 작은 + 한 규칙에 들고, 떠 있는 동그란 [+]는 없다', () => {
   const css = read('ui-standard.css');

@@ -137,7 +137,7 @@ test('저장한 글 412 실제 손가락: 조금·끝까지·빠르게 왼쪽 �
   expect(errors).toEqual([]);
 });
 
-test('저장한 글 412 실제 손가락: 세로 스크롤은 밀기가 아니고, 오른쪽 끝까지는 [선택] 칸만(누르면 선택), 줄 위 좌우 밀기는 탭을 넘기지 않고 줄 밖에서는 넘긴다', async ({ page }) => {
+test('저장한 글 412 실제 손가락: 세로 스크롤은 밀기가 아니고, 오른쪽 끝까지는 [선택] 칸만(누르면 선택), 줄 위 좌우 밀기도 줄 밖 밀기도 탭을 넘기지 않는다(RSW1)', async ({ page }) => {
   test.setTimeout(120000);
   const { s, errors, list, cdp } = await openReading(page, 412);
   await expect(allTab(list)).toHaveAttribute('aria-checked', 'true');
@@ -169,7 +169,7 @@ test('저장한 글 412 실제 손가락: 세로 스크롤은 밀기가 아니�
   await expect(detail(page)).toHaveCount(0);
   await page.keyboard.press('Escape'); // S70-64b: [✕]·[그만] 없음 — Esc(폰은 뒤로가기)로 끝
   await expect(bar).toBeHidden();
-  // ④ 줄 밖에서 왼쪽으로 밀면 옆 탭. S71-26: 목록 머리 줄(＋만 있던 줄)이 없어져 줄 밖 = 마지막 줄 아래 빈 곳(하단 전환 줄 위).
+  // ④ 줄 밖에서 왼쪽으로 밀어도 탭은 그대로(RSW1(2026-12-10 사용자 결정, 요청 3976번): [읽기]는 좌우 밀기로 탭을 옮기지 않는다). S71-26: 목록 머리 줄(＋만 있던 줄)이 없어져 줄 밖 = 마지막 줄 아래 빈 곳(하단 전환 줄 위).
   await tick(page);
   const last = list.locator('.rd-row[data-rd-open]').last();
   // 맨 끝까지 굴린다(실제 굴림 입력 — 화면 자리 되돌리기가 멈춘다).
@@ -184,7 +184,8 @@ test('저장한 글 412 실제 손가락: 세로 스크롤은 밀기가 아니�
   const y = lb.y + lb.height + 13; // 줄 가장자리 가까이는 손가락 보정이 줄로 붙인다 — 빈 곳(화면 칸 아래 여백 16px) 안쪽
   expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id, [lb.x + lb.width / 2 + 60, y]), '줄 밖(화면 칸 빈 곳)').toBe('readingView');
   await finger(page, cdp, path(lb.x + lb.width / 2 + 60, y, -160, 0));
-  await expect(allTab(list)).toHaveAttribute('aria-checked', 'false');
+  await page.waitForTimeout(200);
+  await expect(allTab(list)).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('#readingView .row-swipe-acts')).toHaveCount(0);
   await nothingDeleted(page, s);
   expect(s.patches).toEqual([]);

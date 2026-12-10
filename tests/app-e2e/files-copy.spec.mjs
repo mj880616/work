@@ -137,7 +137,7 @@ test('폰 412: 꾹 눌러 선택 → [복사] → 하단바 위 받을 곳 창, 
   await expect(bar(page).locator('.fx-bar-t')).toHaveText('3개');
   // UI-고르기막대(S69-85): 왼쪽 [✕](선택 풀기) + 오른쪽 단추, 휴지통은 맨 끝(별 모양은 아이콘).
   await expect(bar(page).locator('button:visible').first()).toHaveAttribute('aria-label', '선택 끝내기');
-  await expect(bar(page).locator('button.kptu-sb-act:not(.kptu-sb-close):visible')).toHaveText(['복사', '옮기기', '업무 자료로', '별표', '삭제']);
+  await expect(bar(page).locator('button.kptu-sb-act:not(.kptu-sb-close):visible')).toHaveText(['메뉴', '복사', '옮기기', '업무 자료로', '별표', '삭제']); // PCM3: 맨 앞 [메뉴] = 고른 줄의 메뉴
   await shot(page, 'files-copy-bar-412');
   await bar(page).locator('[data-fx-copy]').click();
   await expect(sheet(page)).toBeVisible();

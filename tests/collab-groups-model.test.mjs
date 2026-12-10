@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync, readdirSync, existsSync} from 'node:fs';
 import {
   errorText, errorCode, cleanName, groupName, groupMeta, createDefaults, createReady, createArgs,
-  inviteUrl, tokenFromUrl, urlWithoutToken, inviteSummary, CREATED_TEXT,
+  inviteUrl, tokenFromUrl, urlWithoutToken, inviteSummary, CREATED_TEXT, dropInviteToken,
 } from '../app/collab-groups-model.mjs';
 
 const TOKEN = 'a'.repeat(32) + '0123456789abcdef0123456789abcdef';
@@ -49,13 +49,21 @@ test('invite link: team view (S71-35) + join param only for a 64-hex token; read
   assert.equal(inviteSummary({kind: 'dept', union_name: '가상노조', dept_name: '정책실', admin_name: '가상 관리자', admin_title: '부장', member_count: 3}), '가상노조 정책실 부서 · 가상 관리자 부장 외 2명');
 });
 
-test('screen calls only app_collab_* RPCs, never tables, ids or device storage', () => {
-  const src = readFileSync(new URL('../app/collab-groups.js', import.meta.url), 'utf8');
-  const calls = [...src.matchAll(/'(app_[a-z_]+)'/g)].map(m => m[1]);
-  assert.deepEqual([...new Set(calls)].sort(), ['app_collab_admin_move', 'app_collab_group_create', 'app_collab_invite_accept', 'app_collab_invite_create',
-    'app_collab_invite_peek', 'app_collab_invite_revoke_all', 'app_collab_leave', 'app_collab_member_remove', 'app_collab_my_groups', 'app_collab_request_decide']);
-  // 기기 저장소 이름은 글자 그대로 쓰지 않는다(browser-storage-audit가 실제 사용으로 셈).
-  assert.doesNotMatch(src, /\/rest\/v1\/app_|(?:local|session)Storage|indexed[D]B|p_workspace|p_user|workspace_id|user_id/);
-  // 받은 링크는 읽자마자 주소에서 지운다.
-  assert.match(src, /replaceState\([^)]*urlWithoutToken/);
+// ORGM1(2026-12-09 사용자 결정): 묶음 화면(collab-groups.js·조직 관리 '내 묶음' 칸·⋯ 만들기 줄)은 내렸다. 서버 함수는 그대로 두고 화면은 부르지 않는다.
+test('ORGM1: 묶음 화면 모듈이 없고, 앱 화면 코드는 app_collab_* 서버 함수를 부르지 않는다', () => {
+  assert.equal(existsSync(new URL('../app/collab-groups.js', import.meta.url)), false);
+  const dir = new URL('../app/', import.meta.url);
+  const hits = readdirSync(dir).filter(f => /\.(m?js|html)$/.test(f))
+    .filter(f => /rpc\/app_collab_|['"`]app_collab_[a-z_]+['"`]/.test(readFileSync(new URL(f, dir), 'utf8')));
+  assert.deepEqual(hits, []);
+});
+test('ORGM1: 받은 초대 링크는 주소에서 join만 지우고 아무것도 부르지 않는다(dropInviteToken)', () => {
+  const calls = [];
+  const fake = href => ({location: {href}, history: {state: {k: 1}, replaceState: (st, t, url) => calls.push({st, url})}});
+  assert.equal(dropInviteToken(fake(`https://x.test/app/?view=team&join=${TOKEN}&org=1#a`)), true);
+  assert.deepEqual(calls, [{st: {k: 1}, url: '/app/?view=team&org=1#a'}]);
+  assert.equal(dropInviteToken(fake('https://x.test/app/?view=team&join=bad')), true); // 잘못된 글자도 지운다
+  assert.equal(dropInviteToken(fake('https://x.test/app/?view=team')), false);
+  assert.equal(calls.length, 2);
+  assert.equal(dropInviteToken(null), false);
 });
