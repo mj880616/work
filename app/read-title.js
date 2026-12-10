@@ -28,7 +28,7 @@ export function readTitleNode(title, {page = false} = {}) {
   b.setAttribute('aria-haspopup', 'true');
   b.setAttribute('aria-expanded', 'false');
   b.setAttribute('aria-controls', 'readPickMenu');
-  b.setAttribute('aria-label', `읽을 거리 고르기: ${title.pick}`);
+  b.setAttribute('aria-label', `읽을 거리 선택: ${title.pick}`);
   b.textContent = title.pick;
   box.append(b);
   return box;
