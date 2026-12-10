@@ -39,6 +39,15 @@ async function fixture(page, width, opts = {}) {
   ];
   // S67-09: 옛 보관 표시는 DB(20261119120000)가 별표(같은 시각)로 채웠다 — 옮긴 뒤 모양(보관 = 별표).
   const marks = [{ post_id: POST1, starred_at: '2026-10-05T03:00:00Z', archived_at: '2026-10-05T03:00:00Z', app_outside_posts: { id: POST1, source_key: 'kctu', kind: 'statement', lang: 'ko', title: '현장 노동자 안전 가상 증언 모음', title_ko: null, url: 'https://example.org/p1', published_at: '2026-10-03T00:00:00Z', fetched_at: '2026-10-03T00:10:00Z', summary_ko: null, key_sentences: [], has_body: false } }];
+  // SVN1(요청 이슈 3985): 저장한 글 표(app_reading_items) 줄 전체 — 저장한 글 화면·노트 '저장한 글' 칸이 함께 읽는 같은 목록.
+  // News에서 저장한 줄(원래 글 연결 칸 있음) + opts.shared(폰 공유하기로 넣은 줄 — 연결 칸 없음, 주소 꼴 사이트).
+  const READ = n => `e6000000-0000-4000-8000-00000000000${n}`;
+  s.reading = [
+    ...marks.map(m => ({ id: 'r-' + m.post_id, url: m.app_outside_posts.url, title: m.app_outside_posts.title, site: 'example.org', saved_at: m.starred_at, read_at: null, body_state: 'pending', body_at: null, business_area_id: null, updated_at: m.starred_at, origin: 'outside', news_article_id: null, outside_article_id: m.post_id, folder_id: null })),
+    ...news.filter(x => x.starred_at).map(a => ({ id: 'r-' + a.id, url: a.url, title: a.title, site: 'example.org', saved_at: a.starred_at, read_at: null, body_state: 'pending', body_at: null, business_area_id: null, updated_at: a.starred_at, origin: 'news', news_article_id: a.id, outside_article_id: null, folder_id: null })),
+    ...(opts.shared ? [{ id: READ(1), url: 'https://news.example.com/x/1', title: '가상 공유 글', site: 'news.example.com', saved_at: '2026-10-07T00:30:00Z', read_at: null, body_state: 'ok', body_at: null, business_area_id: null, updated_at: '2026-10-07T00:30:00Z', origin: 'direct', news_article_id: null, outside_article_id: null, folder_id: null }] : []),
+  ];
+  s.readingDeletes = [];
   await page.route(u => u.origin === SB && u.pathname.startsWith('/rest/v1/'), async r => {
     const req = r.request(), u = new URL(req.url()), table = u.pathname.slice('/rest/v1/'.length), method = req.method(), q = u.searchParams;
     const id = (q.get('id') || '').replace(/^eq\./, '');
@@ -56,6 +65,16 @@ async function fixture(page, width, opts = {}) {
       return r.fulfill({ json: structuredClone(marks).map(({ post_id, starred_at, app_outside_posts }) => ({ outside_article_id: post_id, saved_at: starred_at, app_outside_articles: app_outside_posts })) });
     if (table === 'app_reading_items' && method === 'GET' && q.get('news_article_id') === 'not.is.null')
       return r.fulfill({ json: structuredClone(news.filter(x => x.starred_at)).map(({ starred_at, folder_id, ...a }) => ({ id: 'r-' + a.id, saved_at: starred_at, app_news_articles: { ...a, app_news_marks: [{ folder_id: folder_id ?? null, hidden_at: null, keywords: [] }] } })) });
+    if (table === 'app_reading_items' && method === 'GET' && !q.get('outside_article_id') && !q.get('news_article_id')) {
+      const url = (q.get('url') || '').replace(/^eq\./, '');
+      return r.fulfill({ json: structuredClone(s.reading.filter(x => (!id || x.id === id) && (!url || x.url === url))) });
+    }
+    if (table === 'app_reading_items' && method === 'POST') {
+      const body = req.postDataJSON(), row = { id: READ(s.reading.length + 2), read_at: null, body_state: 'pending', body_at: null, business_area_id: null, saved_at: '2026-10-08T00:00:00Z', updated_at: '2026-10-08T00:00:00Z', origin: 'direct', news_article_id: null, outside_article_id: null, folder_id: null, ...body };
+      s.reading.unshift(row);
+      return r.fulfill({ status: 201, json: [structuredClone(row)] });
+    }
+    if (table === 'app_reading_items' && method === 'DELETE') { s.readingDeletes.push(id); s.reading = s.reading.filter(x => x.id !== id); return r.fulfill({ status: 204 }); }
     if (table === 'app_outside_article_marks' && method === 'GET') return r.fulfill({ json: [] });
     if (table === 'app_news_marks' && method === 'GET') return r.fulfill({ json: [] });
     if (table === 'app_news_articles' && method === 'GET') return r.fulfill({ json: structuredClone(id ? news.filter(x => x.id === id) : news).map(({ starred_at, folder_id, ...a }) => ({ ...a, app_news_marks: [{ folder_id: folder_id ?? null, hidden_at: null, keywords: [] }], app_reading_items: starred_at ? [{ saved_at: starred_at }] : [] })) });
@@ -149,11 +168,11 @@ test('412: 노트에서 메모를 고치고 밑줄을 지우면 같은 서버 �
   expect(errors).toEqual([]);
 });
 
-test('880: 보관한 글 — [전체|뉴스|사회운동 글] 거르기, 줄 ⋯ = 보관 풀기, 줄을 누르면 News 그 글', async ({ page }) => {
+test('880: 저장한 글 — [전체|뉴스|사회운동 글|직접 넣은 글] 거르기, 줄 ⋯ = 저장 빼기, 줄을 누르면 News 그 글', async ({ page }) => {
   const { errors } = await fixture(page, 880);
   await navRow(page, 'news-saved', 880).click();
   const b = box(page);
-  await expect(b.locator('[data-nnm-kind]')).toHaveText(['전체', '뉴스', '사회운동 글']);
+  await expect(b.locator('[data-nnm-kind]')).toHaveText(['전체', '뉴스', '사회운동 글', '직접 넣은 글']);
   await expect(b.locator('.nnm-sv')).toHaveCount(3);
   await expect(b.locator('.nnm-sv').first().locator('.nnm-t')).toHaveText('현장 노동자 안전 가상 증언 모음');
   // 보관 = 별표(S67-09): 사회운동 글 줄도 ★, '보관' 글씨 없음.
@@ -291,5 +310,42 @@ for (const width of [412, 880, 1280]) {
     await expect(list.locator('.nx-outside')).toHaveCount(width < 600 ? 0 : 1);
     await expect(page.locator('#basketView [data-nx-recent]:visible')).toHaveCount(0);
     if (SHOTS24) await page.screenshot({ path: SHOTS24 + `note-folder-list-new-account-${width}.png` });
+  });
+}
+
+// SVN1(요청 이슈 3985, 2026-12-10 사용자 "인터넷에서 공유하기 해서 앱으로 저장한 글… 노트 저장한글 폴더에서 안보이는 문제. 보이길 원함"):
+// 폰 공유하기·주소 넣기로 저장한 글(원래 글 연결이 없는 줄)도 노트 '저장한 글' 칸에 바로 보이고, 개수·날짜·출처가 저장한 글 목록과 같다.
+// 지우면 같은 표의 줄이 지워진다(양쪽 같이). 새로 공유하기로 넣으면(저장한 글 표 쓰기 → 바뀜 알림) 노트 칸도 다시 읽는다.
+for (const width of [412, 1280]) {
+  test(`${width}: 공유하기로 저장한 글도 노트 저장한 글 칸에 — 저장한 글 목록과 같은 개수·저장한 날·사이트, 삭제·새로 넣기도 양쪽 같이`, async ({ page }) => {
+    const { s, errors } = await fixture(page, width, { shared: true });
+    const total = () => page.evaluate(() => import('./reading-data.js').then(m => m.listItems()).then(rows => rows.length));
+    await expect(navRow(page, 'news-saved', width).locator('.ft-num')).toHaveText(String(await total()));
+    await expect(navRow(page, 'news-saved', width).locator('.ft-num')).toHaveText('4');
+    await press(page, navRow(page, 'news-saved', width), width);
+    const b = box(page);
+    await expect(b.locator('[data-nnm-kind]')).toHaveText(['전체', '뉴스', '사회운동 글', '직접 넣은 글']);
+    await expect(b.locator('.nnm-sv')).toHaveCount(4);
+    // 저장한 글 목록과 같은 차례(저장한 날 새 것이 위)·같은 줄 값(사이트 · 저장한 날).
+    const first = b.locator('.nnm-sv').first();
+    await expect(first.locator('.nnm-t')).toHaveText('가상 공유 글');
+    await expect(first.locator('.nnm-m')).toHaveText('news.example.com · 10/07');
+    await expect(b.locator('.nnm-sv').nth(1).locator('.nnm-m')).toHaveText('example.org · 10/05');
+    await press(page, b.locator('[data-nnm-kind="direct"]'), width);
+    await expect(b.locator('.nnm-sv')).toHaveCount(1);
+    await press(page, b.locator('[data-nnm-kind="all"]'), width);
+    // 줄 ⋯ [삭제] → 묻고 → 저장한 글 표에서 지움 → 두 목록 모두 3.
+    await press(page, first.locator('[data-now-more]'), width);
+    await press(page, page.locator('#rowMenu [data-row-item="delete"]'), width);
+    await press(page, page.locator('.kptu-ask-actions .primary'), width);
+    await expect.poll(() => s.readingDeletes).toEqual(['e6000000-0000-4000-8000-000000000001']);
+    await expect(b.locator('.nnm-sv')).toHaveCount(3);
+    if (width >= 600) await expect(navRow(page, 'news-saved', width).locator('.ft-num')).toHaveText('3');
+    expect(await total()).toBe(3);
+    // 폰 공유하기와 같은 저장 길(reading-data.js addItem)로 새 글을 넣으면 노트 칸에 바로 보인다.
+    await page.evaluate(() => import('./reading-data.js').then(m => m.addItem('https://news.example.com/x/2', '가상 새 공유 글')));
+    await expect(b.locator('.nnm-sv')).toHaveCount(4);
+    await expect(b.locator('.nnm-sv').first().locator('.nnm-t')).toHaveText('가상 새 공유 글');
+    expect(errors).toEqual([]);
   });
 }

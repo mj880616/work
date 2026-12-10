@@ -3,8 +3,7 @@
 // 여기서는 거르기·세기·줄 값만 만든다. 복사본·기기 저장 없음.
 import {hlHit, shortDay} from './text-highlights-model.mjs';
 import {titleHit} from './now-model.mjs';
-import {itemView} from './news-clipping-model.mjs';
-import {postView} from './outside-statements-model.mjs';
+import {entriesOf, lineOf} from './reading-model.mjs';
 
 // S69-04 MARK-밑줄한목록(명진 11/24 "노트 밑줄에 있는 것들 저장한 글 밑줄에 없음 두개 동기화"): 내가 그은 밑줄을 보이는 한 규칙.
 // 노트 › 밑줄(note-news-marks.js)과 저장한 글 [밑줄] 탭(reading.js)이 같은 원본(text-highlights.js가 들고 있는 app_news_highlights 목록)을
@@ -25,37 +24,41 @@ export const isNewsAt = v => v === NEWS_HL || v === NEWS_SAVED;
 // NOTE-News에서글자빼기(11/15 20:42 명진): 폴더 목록과 두 줄 사이는 글자 없는 얇은 줄만(밑줄이 노트·텔레그램에서도 오므로 'News에서' 이름표를 뺐다).
 export const NEWS_NAMES = Object.freeze({[NEWS_HL]: '밑줄', [NEWS_SAVED]: '저장한 글'});
 
-// [보관한 글] 거르기: 전체 | 뉴스 | 사회운동 글.
+// SVN1(요청 이슈 3985, 2026-12-10 사용자 "인터넷에서 공유하기 해서 앱으로 저장한 글… 노트 저장한글 폴더에서 안보이는 문제. 보이길 원함"):
+// 노트 '저장한 글' 칸은 읽기 › [저장한 글] 목록과 같은 표(app_reading_items) 같은 읽기(reading-data.js listItems)의 같은 줄을 보인다.
+// 옛 칸은 그 표에서 News 글(언론 기사·사회운동 글)을 가리키는 줄만 따로 읽어(now-saved.js readSavedRows) 폰 공유하기·주소 직접 넣기로
+// 저장한 줄(원래 글 연결 칸이 빈 줄)이 빠졌고, 날짜는 글 날짜·출처는 매체 이름이라 저장한 글 목록(저장한 날·사이트)과 달랐다.
+// 이제 줄 = reading-model.mjs entriesOf(저장한 날 새 것이 위), 줄 값 = lineOf(제목·사이트·저장한 날) — 두 목록이 한 규칙이라 개수·차례·날짜·출처가 같다.
+// 거르기: 전체 | 뉴스 | 사회운동 글 | 직접 넣은 글(원래 글 연결이 없는 줄 — 공유하기·주소 넣기).
 export const SAVED_KINDS = Object.freeze([
   {id: 'all', label: '전체'},
   {id: 'news', label: '뉴스'},
   {id: 'outside', label: '사회운동 글'},
+  {id: 'direct', label: '직접 넣은 글'},
 ]);
 export const keepSavedKind = v => (SAVED_KINDS.some(k => k.id === v) ? v : 'all');
-export const filterSavedKind = (rows, kind) => {
+export const savedEntries = rows => entriesOf(rows);
+export const savedKind = e => e?.link?.type || 'direct';
+export const filterSavedKind = (entries, kind) => {
   const k = keepSavedKind(kind);
-  return (rows || []).filter(r => k === 'all' || r?.type === k);
+  return (entries || []).filter(e => k === 'all' || savedKind(e) === k);
 };
 
-// 보관한 글 줄 값: 제목 · 매체 · 날짜(MM/DD) · ★(보관 = 별표, S67-09). nameOf(source_key) → 사회운동 매체 이름(모르면 null).
-export function savedLine(r, nameOf = () => null) {
-  const row = r?.row || {};
-  if (r?.type === 'news') {
-    const v = itemView(row);
-    return {key: `news:${r.id}`, type: 'news', id: r.id, title: v.title, media: v.publisher || '', day: shortDay(row.published_at || row.created_at), star: true};
-  }
-  const v = postView(row);
-  return {key: `outside:${r?.id}`, type: 'outside', id: r?.id, title: v.title || '제목 없음', media: nameOf(row.source_key) || '사회운동', day: shortDay(row.published_at || row.fetched_at), star: !!r?.star};
+// 저장한 글 줄 값(읽기 › 저장한 글 줄과 같은 lineOf): 제목 · 사이트 · 저장한 날(MM/DD) · 책갈피(저장 표시).
+// key: News 글을 가리키는 줄은 'news:<기사 id>'·'outside:<글 id>'(줄 메뉴·밀기 = News와 같은 저장 빼기), 그 밖은 'reading:<줄 id>'.
+export function savedLine(e) {
+  const l = lineOf(e?.row), link = e?.link || null;
+  return {key: link ? `${link.type}:${link.id}` : `reading:${e?.key}`, id: e?.key, link, title: l.title, media: l.site || '', day: l.day, star: true};
 }
 
-// 노트 검색 칸 글자로 찾기: 밑줄은 고른 글·메모·기사 제목·매체(News [밑줄] 탭과 같은 hlHit), 보관한 글은 제목(News [보관] 탭과 같은 titleHit).
+// 노트 검색 칸 글자로 찾기: 밑줄은 고른 글·메모·기사 제목·매체(News [밑줄] 탭과 같은 hlHit), 저장한 글은 제목·사이트(저장한 글 찾기와 같은 두 칸).
 // query는 노트 검색과 같은 글자(소문자로 바꾼 값이어도 그대로 맞는다).
-export function newsSearch({highlights, saved, query, nameOf} = {}) {
+export function newsSearch({highlights, saved, query} = {}) {
   const q = String(query ?? '').trim();
   if (!q) return {highlights: [], saved: []};
   return {
     highlights: (highlights || []).filter(h => hlHit(h, q)),
-    saved: (saved || []).filter(r => { const l = savedLine(r, nameOf); return titleHit([l.title, r?.row?.title], q); }),
+    saved: (saved || []).filter(e => { const l = savedLine(e); return titleHit([l.title, l.media], q); }),
   };
 }
 

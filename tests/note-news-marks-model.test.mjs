@@ -1,44 +1,51 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {visibleMarks, marksNewsOn, NEWS_HL, NEWS_SAVED, isNewsAt, SAVED_KINDS, keepSavedKind, filterSavedKind, savedLine, newsSearch, searchHead, HL_GROUPS, hlGroup, hlGroupsPresent, keepHlGroup, hlRowsOf} from '../app/note-news-marks-model.mjs';
+import {visibleMarks, marksNewsOn, NEWS_HL, NEWS_SAVED, isNewsAt, SAVED_KINDS, keepSavedKind, filterSavedKind, savedEntries, savedKind, savedLine, newsSearch, searchHead, HL_GROUPS, hlGroup, hlGroupsPresent, keepHlGroup, hlRowsOf} from '../app/note-news-marks-model.mjs';
 import {sourceTag} from '../app/text-highlights-model.mjs';
 import {OUTSIDE, RECENT} from '../app/note-tree.mjs';
 // S62-13 NOTE-News밑줄보관보기: 노트 'News에서' 두 줄의 순수 계산 + 구조 약속(복사본·기기 저장·새 읽기 길 없음). 글은 모두 가상.
 const ID = n => `a7000000-0000-4000-8000-00000000000${n}`;
-const saved = [
-  {type: 'outside', id: ID(1), star: true, row: {id: ID(1), source_key: 'x1', kind: 'statement', lang: 'ko', title: '가상 증언 모음', published_at: '2026-10-03T00:00:00Z'}},
-  {type: 'news', id: ID(2), star: true, row: {id: ID(2), title: '가상 철도 기사', publisher: '가상일보', url: 'https://example.org/a', lang: 'ko', state: 'ok', published_at: '2026-10-04T00:00:00Z'}},
+// SVN1(요청 이슈 3985): 저장한 글 칸의 줄 = 읽기 › 저장한 글과 같은 표(app_reading_items) 줄. 셋째 줄은 폰 공유하기로 넣은 줄(원래 글 연결 없음).
+const rows = [
+  {id: ID(5), url: 'https://example.org/p1', title: '가상 증언 모음', site: 'example.org', saved_at: '2026-10-05T03:00:00Z', outside_article_id: ID(1)},
+  {id: ID(6), url: 'https://example.org/a', title: '가상 철도 기사', site: 'example.org', saved_at: '2026-10-04T02:00:00Z', news_article_id: ID(2)},
+  {id: ID(7), url: 'https://news.example.com/x/1', title: '가상 공유 글', site: 'news.example.com', saved_at: '2026-12-10T00:30:00Z', news_article_id: null, outside_article_id: null},
 ];
+const saved = savedEntries(rows);
 const hl = [{id: ID(3), quote: '가상 점검 인력', memo: '국감', source_title: '가상 철도 기사', source_media: '가상일보'}, {id: ID(4), quote: '다른 글', memo: null, source_title: '예산', source_media: '가상뉴스'}];
 
 test('자리 값은 폴더 없음·최근과 겹치지 않는다', () => {
   assert.ok(isNewsAt(NEWS_HL) && isNewsAt(NEWS_SAVED));
   assert.ok(!isNewsAt(OUTSIDE) && !isNewsAt(RECENT) && !isNewsAt(null) && !isNewsAt(ID(1)));
 });
-test('보관한 글 거르기 [전체|뉴스|사회운동 글]', () => {
-  assert.deepEqual(SAVED_KINDS.map(k => k.label), ['전체', '뉴스', '사회운동 글']);
+test('저장한 글 거르기 [전체|뉴스|사회운동 글|직접 넣은 글] — 저장한 글 목록과 같은 줄·같은 차례(저장한 날 새 것이 위)', () => {
+  assert.deepEqual(SAVED_KINDS.map(k => k.label), ['전체', '뉴스', '사회운동 글', '직접 넣은 글']);
   assert.equal(keepSavedKind('zzz'), 'all');
+  assert.deepEqual(saved.map(e => e.key), [ID(7), ID(5), ID(6)]);
+  assert.deepEqual(saved.map(savedKind), ['direct', 'outside', 'news']);
   assert.equal(filterSavedKind(saved, 'news').length, 1);
-  assert.equal(filterSavedKind(saved, 'outside')[0].id, ID(1));
-  assert.equal(filterSavedKind(saved, 'all').length, 2);
+  assert.equal(filterSavedKind(saved, 'outside')[0].key, ID(5));
+  assert.equal(filterSavedKind(saved, 'direct')[0].key, ID(7));
+  assert.equal(filterSavedKind(saved, 'all').length, 3);
 });
-test('보관한 글 줄 값: 뉴스·사회운동 글 모두 별표(보관 = 별표), 사회운동 글은 이름을 모르면 사회운동', () => {
-  const n = savedLine(saved[1]), o = savedLine(saved[0]), named = savedLine(saved[0], () => '가상 단체');
-  assert.deepEqual([n.title, n.media, n.day, n.star, n.key], ['가상 철도 기사', '가상일보', '10/04', true, `news:${ID(2)}`]);
-  assert.deepEqual([o.media, o.star, o.day], ['사회운동', true, '10/03']);
-  assert.equal(named.media, '가상 단체');
+test('저장한 글 줄 값 = 저장한 글 목록 줄(lineOf): 제목 · 사이트 · 저장한 날, News 글은 그 글 키·그 밖은 줄 키', () => {
+  const [d, o, n] = saved.map(e => savedLine(e));
+  assert.deepEqual([n.title, n.media, n.day, n.star, n.key], ['가상 철도 기사', 'example.org', '10/04', true, `news:${ID(2)}`]);
+  assert.deepEqual([o.key, o.day], [`outside:${ID(1)}`, '10/05']);
+  assert.deepEqual([d.title, d.media, d.day, d.key, d.link], ['가상 공유 글', 'news.example.com', '12/10', `reading:${ID(7)}`, null]);
 });
 test('노트 검색: 밑줄은 글·메모·제목·매체, 보관은 제목(띄어쓰기·대소문자 무시)', () => {
   assert.deepEqual(newsSearch({highlights: hl, saved, query: '철도'}).highlights.map(h => h.id), [ID(3)]);
   assert.deepEqual(newsSearch({highlights: hl, saved, query: '국감'}).highlights.map(h => h.id), [ID(3)]);
-  assert.deepEqual(newsSearch({highlights: hl, saved, query: '가상 철도'}).saved.map(r => r.id), [ID(2)]);
+  assert.deepEqual(newsSearch({highlights: hl, saved, query: '가상 철도'}).saved.map(e => e.key), [ID(6)]);
+  assert.deepEqual(newsSearch({highlights: hl, saved, query: '공유 글'}).saved.map(e => e.key), [ID(7)]);
   assert.deepEqual(newsSearch({highlights: hl, saved, query: ''}), {highlights: [], saved: []});
   assert.equal(searchHead(2, 1, 0), '노트 2 · 밑줄 1 · 저장한 글 0');
 });
 test('구조: News와 같은 읽기 길·같은 밑줄 목록을 쓰고 따로 서버 주소를 부르지 않는다(기기 저장 금지는 CI audit가 본다)', () => {
   const src = readFileSync(new URL('../app/note-news-marks.js', import.meta.url), 'utf8');
-  assert.match(src, /readSavedRows/);
+  assert.match(src, /listItems\(\)/, '저장한 글 칸은 저장한 글 화면과 같은 읽기(reading-data.js listItems)');
   assert.match(src, /highlightsNow\(\)/);
   assert.doesNotMatch(src, /\/rest\/v1\//, '노트 쪽은 따로 서버 주소를 부르지 않는다(now-saved.js·text-highlights.js 길 재사용)');
   const saver = readFileSync(new URL('../app/now-saved.js', import.meta.url), 'utf8');
