@@ -818,6 +818,7 @@ window.addEventListener('kptu:view-prefs-rejected',event=>{
 const show=state=>{
   logoutButtons.forEach(button=>button.classList.toggle('hidden',state!=='workspace'));
   accounts.forEach(account=>account.host.classList.toggle('hidden',state!=='workspace'));
+  topline?.querySelector('[data-settings-open]')?.classList.toggle('hidden',state!=='workspace'); // UIU3: [⚙ 설정]도 계정 단추와 같이
   if(state!=='workspace')closeAccount();
   if(state!=='workspace')closeMobile();
   if(state!=='workspace')closeTheme();
