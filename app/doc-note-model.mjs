@@ -116,7 +116,7 @@ function noteOf(title, blocks, depth, extra) {
 
 // 상한을 넘는 묶음을 '(계속 n)' 형제로 잇는다(설계 7절 4).
 function withContinuations(title, blocks, depth, max, extra) {
-  const parts = chunkBlocks(blocks, max);
+  const parts = blocks.length ? chunkBlocks(blocks, max) : [[]];
   return parts.map((part, i) => noteOf(i ? `${title} (계속 ${i + 1})` : title, part, depth, extra));
 }
 
