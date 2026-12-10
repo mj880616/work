@@ -112,7 +112,7 @@ JPEG·PNG 첨부는 업로드가 성공한 뒤 웹 화면이 별도 요청으로
 
 - 로그인 화면(`app/login/`)은 **이메일·비밀번호**(`POST /auth/v1/token?grant_type=password`, `auth-service.js`)와 **구글**(`/auth/v1/authorize?provider=google&redirect_to=…`)을 둘 다 제공한다. 사용자가 실제로 쓰는 쪽은 이 세션에서 확인하지 못했다(D10).
 - 웹은 로그인 결과 전체(접근 토큰·새로고침 토큰 포함)를 브라우저 `localStorage`의 `kptu_collab_session_v1`에 둔다. 브라우저 안에서는 그렇게 하지만, PC 프로그램이 같은 방식으로 파일에 두면 안 된다.
-- 이전 윈도우 래퍼(`windows-app/`, 개발 중단·보관)와 안드로이드 앱은 `native-callback.html` → `auth-handoff` 함수 → `kptuwork://` 방식으로 로그인 정보를 앱에 넘겼다. 이 함수는 허용 Origin이 브라우저 주소 3개뿐이고 `Origin` 머리가 없는 프로그램 요청은 403이다(`auth-handoff/index.ts`). 이 방식을 PC 프로그램에 되살리는 것은 **추천하지 않는다**: 중단된 구조를 되살리지 않는 규칙(AGENTS §4)과, 새로 고침 토큰이 주소줄을 거치는 문제, `auth-handoff` 수정이 필요한 점 때문이다.
+- 이전 윈도우 래퍼(`windows-app/`, 개발 중단·보관, 지움(12/11, 공개 저장소 청소))와 안드로이드 앱은 `native-callback.html` → `auth-handoff` 함수 → `kptuwork://` 방식으로 로그인 정보를 앱에 넘겼다. 이 함수는 허용 Origin이 브라우저 주소 3개뿐이고 `Origin` 머리가 없는 프로그램 요청은 403이다(`auth-handoff/index.ts`). 이 방식을 PC 프로그램에 되살리는 것은 **추천하지 않는다**: 중단된 구조를 되살리지 않는 규칙(AGENTS §4)과, 새로 고침 토큰이 주소줄을 거치는 문제, `auth-handoff` 수정이 필요한 점 때문이다.
 - Supabase 프로젝트와 로그인(Auth)은 **읽생기(RTW)와 공유**한다(AGENTS §5). 허용 주소 목록(Redirect URLs)은 프로젝트 전체 설정이다(`docs/bokdoong-domain.md`).
 - Edge 쪽 권한 확인은 서버가 맡는다: 토큰 검증 + `app_workspace_members.role=owner`. 프로그램이 보내는 사용자·업무 공간 값은 믿지 않는다. 그래서 프로그램에서 새로운 권한 경로는 생기지 않는다.
 
@@ -169,7 +169,7 @@ A를 쓸 때 정해야 할 것 (모두 "확인 필요"):
 | 구석 마우스 감지·항상 위·Win+D 처리 | 윈도우 API 직접 | 윈도우 API를 Rust로 호출 | 제한적 | 가능하나 취약 |
 | 서명 없는 앱 경고 | 있음 | 있음 | 있음 | 있음(오탐 많음, 아래) |
 | 자동 업데이트 | 추가 라이브러리 | 내장 도구(별도 서명 키) | 라이브러리 | 직접 구현 |
-| 이 저장소 윈도우 빌드 | **사실: `windows-app/KPTUWork.csproj` + `build-windows-app.yml`이 .NET 8 `windows-latest`에서 빌드** | Rust 빌드 환경 새로 필요 | Node 빌드 새로 필요 | 컴파일 exe가 백신 오탐 흔함 |
+| 이 저장소 윈도우 빌드 | **사실(당시, 둘 다 지움(12/11, 공개 저장소 청소)): `windows-app/KPTUWork.csproj` + `build-windows-app.yml`이 .NET 8 `windows-latest`에서 빌드** | Rust 빌드 환경 새로 필요 | Node 빌드 새로 필요 | 컴파일 exe가 백신 오탐 흔함 |
 | 비개발자 유지보수(AI가 고침) | 코드가 읽기 쉽고 예시 많음 | Rust+웹 두 가지 | 웹 기술, 패키지 많음 | 스크립트 작지만 보안상 토큰 다루기 부적합 |
 
 **추천: .NET 데스크톱 프로그램(WinForms로 시작).** 이유: ① 이 프로그램의 핵심이 모두 윈도우 기본 기능(단축키, 끌어다 놓기, 클립보드 사진, 자격 증명 관리자, 구석 감지, 항상 위 창)이고 .NET이 가장 직접 쓴다. ② 이 저장소에 이미 윈도우 러너 빌드 경험과 단일 실행 + 파이프 전달 코드가 있다(참고용으로만 보며 보관 폴더 `windows-app/`는 되살리지 않고 새 폴더에 만든다). ③ 웹뷰가 필요 없다. 화면은 작은 창뿐이다.
@@ -287,7 +287,7 @@ A를 쓸 때 정해야 할 것 (모두 "확인 필요"):
 1. `docs/web2-env6b-edge-source.md` 4절 3번은 "`auth-handoff` 봉인 토큰은 1회용 확인이 없다"고 적지만, 현재 `supabase/functions/auth-handoff/index.ts`는 일회용 소비(`app_consume_auth_handoff`)를 구현했다(커밋 `2b14a5b9`, SEC-1). 문서 설명과 코드가 다르다. 운영 배포 상태(5절 표는 v3, 09-12)와 코드의 일치 여부는 확인하지 못했다.
 2. `docs/basket-design.md` 2절은 "사진 붙여넣기"를 확정 동작으로 적지만 현재 웹 코드에는 클립보드 사진을 첨부로 받는 처리가 보이지 않는다(`app/`에서 `clipboardData`는 HTML 문서 붙여넣기만 처리). 원장에서 해당 행의 완료 여부를 확인할 필요가 있다.
 3. `basket-files/README.md` 첫 문단에 "배포 대기·운영 DB/Edge 적용 전에는 화면에서 호출하지 않는다"가 남아 있으나 실제로는 v5까지 배포되어 있다(Edge 표 32번). 문서 정리 대상.
-4. `windows-app/`(.NET 8, WebView2 래퍼)는 개발 중단 상태로 보관 중이다. `windows-app` 빌드 workflow는 수동 실행 전용이다. 이 설계의 새 프로그램과는 별개로 두며 이번에 건드리지 않았다.
+4. `windows-app/`(.NET 8, WebView2 래퍼)는 개발 중단 상태로 보관 중이었다(지움(12/11, 공개 저장소 청소), workflow 함께). `windows-app` 빌드 workflow는 수동 실행 전용이다. 이 설계의 새 프로그램과는 별개로 두며 이번에 건드리지 않았다.
 5. `basket-files`는 형식(확장자·내용) 제한이 없고 CORS가 `*`다. 본인 전용 로그인·소유자 확인이 있어 당장 문제는 아니지만, 서버 쪽 형식·요청 출처 정책은 보안 정리 때 검토할 수 있다.
 
 ## 부록. 읽은 파일
