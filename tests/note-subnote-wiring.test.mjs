@@ -14,20 +14,24 @@ test('폴더 나무·목록은 listed()로 읽는다(하위 노트 제외, 찾�
   }
   assert.match(notes, /listed\(\)\.filter\(n => folderOf\(n\) === null\)/);
 });
-test('읽기 화면: 상위 노트 줄·하위 노트 목록 자리와 칸이 없을 때 숨김', () => {
+test('읽기 화면: 상위 노트 줄은 칸이 없을 때 숨김, NTB2 하위 노트는 본문 블록(글 아래 \'하위 노트 n\' 칸 없음)', () => {
   assert.match(notes, /data-note-crumb aria-label="상위 노트" hidden/);
-  assert.match(notes, /data-note-subs aria-label="하위 노트" hidden/);
+  // 본문(doc)이 없는 노트만 글 바로 아래 칸에 같은 블록으로(제목 줄 없음).
+  assert.match(notes, /aria-label="노트 본문"><\/div><section class="note-sub-box" data-note-subs aria-label="하위 노트" hidden><\/section>/);
+  assert.doesNotMatch(notes, /note-sub-head|하위 노트 \$\{kids\.length\}/);
   assert.match(notes, /const ready = noteParentReady\(\) && !!selected;/);
   assert.match(notes, /paintRelatedNow\(\); paintSubs\(\);/);
-  assert.match(notes, /selected = withSubTitles\(notes\.find\(n => n\.id === id\)\)/);
+  assert.match(notes, /selected = notes\.find\(n => n\.id === id\); if \(!selected\) return;/);
+  assert.match(notes, /shape:docSubs \? withBlocks : null, subnote:subTitle/);
   assert.match(css, /\.note-crumb-up/);
-  assert.match(css, /\.note-sub-row/);
+  assert.doesNotMatch(css, /\.note-sub-row/);
 });
 test('/ 메뉴 하위 노트는 칸이 준비됐을 때만(subnote null이면 항목 없음), 만들기는 기존 노트 저장 길(createNoteDoc)로', () => {
   assert.match(notes, /subnote:noteParentReady\(\) && canAddSubnote\(notes, id\) \? \(\) => makeSubnote\(id\) : null/); // NT3: 세 단계째에는 없음
   assert.match(notes, /createNoteDoc\(newSubnote\(parent\), rt\)/);
   assert.match(blocks, /it\[0\] !== 'subnote' \|\| !!insert\.subnote/);
   assert.match(editor, /subnote: noteLinks\?\.subnote \? async \(\) =>/);
+  assert.match(editor, /insertBlock\(N\.subnote\.create\(\{id: String\(made\.id\)\.toLowerCase\(\)\}\)\);/); // NTB2: 링크 줄 대신 블록
 });
 test('서버에 칸이 없으면 지금 칸으로 읽고 보내지 않는다(깨지지 않음), 칸이 있으면 모든 읽기·저장 답에 같이 받는다', () => {
   assert.match(data, /let parentColumn = null;/);
@@ -47,10 +51,9 @@ test('하위 노트 뒤로가기: 열 때 겹을 쌓고, 뒤로가기·Esc·위 
   const back = notes.slice(notes.indexOf('function pushSubLayer'), notes.indexOf('// 뒤로가기(겹 닫기)는 라우터가'));
   assert.doesNotMatch(back, /setTimeout|requestAnimationFrame|MutationObserver/);
 });
-test('하위 노트 줄·위 줄은 공용 row-act 버튼 + 왼쪽 정렬 글자 줄만(버튼 모양 선언은 화면 CSS에 쓰지 않음, px 직접값 없음)', () => {
-  const rules = css.split('\n').filter(l => /note-sub-row|note-crumb-up|note-sub-head|note-crumb \{/.test(l)).join('\n');
-  assert.match(rules, /button\.row-act\.note-sub-row \{[^}]*text-align:left[^}]*\}/);
-  assert.match(rules, /button\.row-act\.note-sub-row \{[^}]*font-size:var\(--ds-text-row\)/);
+test('위 줄은 공용 row-act 버튼 + 왼쪽 정렬 글자 줄만(버튼 모양 선언은 화면 CSS에 쓰지 않음, px 직접값 없음)', () => {
+  const rules = css.split('\n').filter(l => /note-crumb-up|note-crumb \{/.test(l)).join('\n');
+  assert.match(rules, /button\.row-act\.note-crumb-up \{[^}]*text-align:left[^}]*\}/);
   assert.doesNotMatch(rules, /(?:^|[;{ ])(?:min-)?height:|border(?:-radius)?:|background:/m, '높이·모서리·바탕·테두리는 ui-standard.css 공용 규칙에 맡김');
   assert.doesNotMatch(rules, /\d+px/, 'px 직접값 금지');
   assert.match(notes, /b\.className = 'row-act ' \+ cls/);

@@ -240,8 +240,8 @@ export function noteFiles({getNote, upload, open = url => window.open(url, '_bla
 // noteLinks: S69-98 NOTE-에버노트 ⑧ — null, or the '[[' note list's source (createDocEditor noteLinks).
 // shape: NTB2 — the start value with the note's subnote blocks placed (note-subnote-model.mjs placeSubnotes), or null.
 export async function mountEditField(host, note, {photos = null, files = null, label = '본문', lead = null, blocks = null, noteLinks = null, tasks = null, shape = null} = {}) {
-  const [{createDocEditor}, first] = await Promise.all([editorModule(), startValue(note)]);
-  const start = shape ? shape(first) : first;
+  const [{createDocEditor}, opened] = await Promise.all([editorModule(), startValue(note)]);
+  const start = shape ? shape(opened) : opened;
   // UI-뒤로가기겹규칙: 편집기 안의 작은 상자(글자색 목록·표 칸 메뉴·버튼 줄 판)가 열리면 라우터 겹 하나 — 뒤로가기 = 상자만 닫기(일기·창과 같은 onBox 계약).
   let editor = null, boxLayer = null;
   const dropBox = () => { if (boxLayer) { const l = boxLayer; boxLayer = null; l.close(); } };
