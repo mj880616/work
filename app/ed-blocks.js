@@ -610,6 +610,8 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   // ── block menu ──
   const menu = make('div', 'ed-menu ed-pop ed-block-menu'); menu.hidden = true; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', '블록 메뉴');
   bar.append(menu);
+  // 묶음 전체에 걸리는 항목(가리키는 사진이 없어도 나온다) — 이것만 있으면 묶음 메뉴, 사진 항목이 있으면 사진 메뉴.
+  const ROW_WIDE_KEYS = new Set(['wide', 'lead']);
   let menuFor = null, opener = null, extras = [], menuPhoto = null; // menuPhoto: 메뉴가 가리키는 사진 한 장의 자리(없으면 null)
   const item = (key, text) => { const b = make('button', '', text); b.type = 'button'; b.dataset.edBlockCmd = key; b.setAttribute('role', 'menuitem'); return b; };
   const turnName = new Map(TURN_ITEMS), headName = new Map(HEAD_TURNS);
@@ -637,7 +639,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     const text = isTextual(node);
     // 블록 종류마다 적용되는 항목만(ed-block-menu-model.mjs의 표). 사진·표 항목은 편집기가 그 블록에 쓸 수 있을 때만 준다(insert.extras(node, index) → [{key, text, run, disabled}]).
     extras = insert.extras ? insert.extras(node, blk.pos, menuPhoto) : [];
-    const kind = menuKindOf(node.type.name, {photoChosen: node.type.name === 'photo_row' && menuPhoto !== null && extras.some(e => e.key !== 'wide')});
+    const kind = menuKindOf(node.type.name, {photoChosen: node.type.name === 'photo_row' && menuPhoto !== null && extras.some(e => !ROW_WIDE_KEYS.has(e.key))});
     menu.replaceChildren();
     let sepDone = false, headSep = false;
     for (const key of menuKeysFor(kind)) {

@@ -695,8 +695,11 @@ async function mountField(session) {
     const used = session.startDoc;
     // S67-20(요청함 11/20 07:58): 글 칸에도 노트와 같은 [넣기 ▾] › [사진]. 붙여 넣거나 끌어 놓은 사진도 이제 글 안 사진이 된다(S52-21 ④의
     // '그날 사진으로 보내기'를 바꿈 — 그날 사진은 위 [사진 n/20]으로). 글 안 사진은 그날 일기에 올린 사본이라 폰·원드라이브 원본을 지워도 남는다.
+    // 요청 3665: 노트와 같은 편집 도구 — 블록 손잡이·블록 메뉴(사진 끌어 붙이기·줄 바꾸기·정렬·크기·따로 놓기·대표 모양, PC 사진 우클릭 메뉴)와
+    // 사진 [자르기](잘린 사진은 이 일기에 새로 올린 사본, 노트와 같은 note-image-crop.js). 블록 켜기·끄기는 노트와 같은 내 기본값(서버 view_prefs.note_blocks) 하나다.
     const field = await createDocEditor({host:session.host, value:used, label:'하루 기록 글', placeholder:'오늘 있었던 일을 적어 보세요(사진만 남겨도 돼요)', shortcuts:true, lineWidth:true, onBox,
-      photos:{...bodyPhotos(session), existing:() => (edit === session ? topPhotoIds().map(id => ({src:'drive:' + id})) : []), choose:(list, at) => choosePhoto(at)}});
+      blocks:{on:viewPrefs.get('note_blocks') === true, onToggle:on => viewPrefs.set('note_blocks', on, {rejectable:true})},
+      photos:{...bodyPhotos(session), crop:true, existing:() => (edit === session ? topPhotoIds().map(id => ({src:'drive:' + id})) : []), choose:(list, at) => choosePhoto(at)}});
     if (edit !== session) { field.destroy(); return; }
     if (session.startDoc !== used) field.setValue(session.startDoc);
     session.field = field; session.baseJson = JSON.stringify(field.getValue());
