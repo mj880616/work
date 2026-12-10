@@ -74,14 +74,14 @@ test('mcp-read: basket-files 거절 코드는 일상어 코드로', async () => 
   assert.match((await res.json()).result.content[0].text, /^NOT_ALLOWED:/);
 });
 
-test('mcp-read: 몸통 64 KB 넘으면 파일 직접 올리기만 받고(12 MB까지), 다른 도구·목록은 413', async () => {
+test('mcp-read: 몸통 64 KB 넘으면 파일 직접 올리기만 받고(12 MB까지), 노트 밖 다른 도구·목록은 413', async () => {
   const big = Buffer.alloc(300 * 1024, 7).toString('base64');
   const calls = [];
   const ok = await createHandler({ env, fetchImpl: entry(calls) })(post(callFile(fileArgs({ content_base64: big }))));
   assert.equal(ok.status, 200);
   assert.equal(calls.filter((c) => c.url.includes('basket-files')).length, 1);
-  const other = await createHandler({ env, fetchImpl: entry([]) })(post({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'web2_note_create', arguments: { title: 'x', body: 'a'.repeat(70 * 1024) } } }));
-  assert.equal(other.status, 413);
+  const other = await createHandler({ env, fetchImpl: entry([]) })(post({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'web2_update_create', arguments: { body: 'a'.repeat(70 * 1024) } } }));
+  assert.equal(other.status, 413); // 노트 두 도구(768 KB)는 tests/security/mcp-note-body-limit.test.mjs
   const list = await createHandler({ env, fetchImpl: entry([]) })(post({ jsonrpc: '2.0', id: 4, method: 'tools/list', params: { pad: 'a'.repeat(70 * 1024) } }));
   assert.equal(list.status, 413);
   const huge = await createHandler({ env, fetchImpl: entry([]) })(post(null, 'x'.repeat(ATTACH_LIMITS.bodyBytes + 1)));
