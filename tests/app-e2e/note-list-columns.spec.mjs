@@ -3,6 +3,7 @@ import { openNoteBlankMenu } from './helpers/note-blank-menu.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
 // S70-35 NOTE-목록표머리 ①(설계 docs/design/note-list-columns.md, 명진 11/25 10:54 "노트 목록화면 제목줄을 만들어주고 … 드래그해서 열 간격 조절" ·
 // "스크롤할 때 제목줄은 틀고정"): 노트 [목록] 보기 머리 줄(제목 | 폴더 | 태그 | 수정일 | 첨부), 칸 자리 맞춤, 틀 고정, 칸 너비 끌기(서버 저장), 폰은 아래 작은 줄.
 // 이름·내용은 모두 가짜. 서버는 흉내 낸다(기기 저장 없음).
@@ -95,7 +96,7 @@ for (const width of [880, 1280]) test(`${width}: 머리 줄 고정 — 목록을
 
 test('PC 1280: 고르기 막대와 머리 줄이 겹치지 않음', async ({ page }) => {
   const s = await fixture(page, 1280);
-  await rowsBox(page).locator('[data-note-row-more="n3"]').click();
+  await openNoteRowMenu(page, 'n3');
   await page.locator('#noteDocMenu [data-nx-select]').click();
   const bar = page.locator('#basketView [data-nx-select-bar]');
   await expect(bar).toBeVisible();
@@ -439,6 +440,9 @@ test('PC 1280: 폰 머리 줄은 없다(표 머리 줄만)', async ({ page }) =>
 });
 
 // UI-줄점세로(사용자 시안 '나'): 줄 끝 ⋯는 네모 테두리·배경 없는 회색 세로 점. 칸 폭은 좁고(제목이 더 길게), 누르는 범위는 손가락 크기(44px) 그대로.
+// LIST-DRAG(요청 3658 ④, C11): 줄 ⋯는 손가락 기기에만 그린다 — 손가락 폰으로 본다.
+test.describe('폰 손가락', () => {
+  test.use({ hasTouch: true, isMobile: true });
 test('폰 412: 노트 줄 ⋯ = 테두리·배경 없는 세로 점, 폭 32, 누르는 범위 44', async ({ page }) => {
   const s = await fixture(page, 412);
   const more = rowsBox(page).locator('[data-note-row-more]').first();
@@ -460,7 +464,8 @@ test('폰 412: 노트 줄 ⋯ = 테두리·배경 없는 세로 점, 폭 32, 누
   const gap = await rowsBox(page).locator('.nl-cols').first().evaluate(row => row.getBoundingClientRect().right - parseFloat(getComputedStyle(row.querySelector('.basket-row')).paddingRight) - row.querySelector('.basket-title').getBoundingClientRect().left > 0);
   expect(gap).toBe(true);
   expect(s.errors).toEqual([]);
-});
+});});
+
 
 test('폰 412: 폴더 줄 ⋯(공용 .ft-dots)도 세로 점이고 머리·도구 줄 ⋯는 가로 점 그대로', async ({ page }) => {
   const s = await fixture(page, 412);

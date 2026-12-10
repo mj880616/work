@@ -10,6 +10,7 @@ import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { answerAsk } from './helpers/small-notice.mjs';
 import { testOrigin } from './helpers/test-origin.mjs';
+import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const ORIGIN = testOrigin;
@@ -175,7 +176,7 @@ async function openNotes(page, server) {
   await expect(page.locator('#noteRows [data-note-row]')).toHaveCount(3);
 }
 async function rowMenu(page, id) {
-  await page.locator(`#noteRows [data-note-row-more="${id}"]`).click();
+  await openNoteRowMenu(page, id, { root: '#noteRows' });
   await expect(menu(page)).toBeVisible();
   return menu(page).locator('button').allTextContents();
 }
