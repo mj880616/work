@@ -2605,6 +2605,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   paintMiniOpen();
   return {
     pendingFile, pickDeviceFiles, newNoteAt,
+    newTextAt: (clientX, clientY) => { if (!canText() || opts.pickActive) return; select(null); clearMulti(); closeLineMenu(); newText(pointOf({clientX, clientY})); },
     paint(args) { const id = menu?.id; paint(args); keepMenu(id); },
     setBg: bg => applyBg(bg),
     relink(args) { const id = menu?.id; relink(args); keepMenu(id); },

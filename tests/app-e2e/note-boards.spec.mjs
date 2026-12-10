@@ -426,7 +426,7 @@ test('PC: 노트 목록 줄 끌기 = 줄 이름 칩 하나(화면 안·톤다운
 
 // BOARD-그자리새노트(#3642 결정 D, 2026-12-01 사용자 승인 시안): 빈 판 우클릭 [새 노트 쓰기] → 큰 쓰기 창이 아니라 우클릭한 그 자리에
 // 노트 아이콘 + 제목 입력칸. Enter = 제목만 있는 새 노트가 그 보드 그 자리에(서버 노트 만들기 + 보드 자리 저장). Esc·빈 채로 벗어나면 안 만듦.
-for (const width of [1280, 412]) test(`PC 마우스: 빈 판 우클릭 [새 노트 쓰기] = 그 자리 제목 입력칸, Enter 저장·Esc·빈 채 벗어나기 = 안 만듦 (${width})`, async ({ page }) => {
+for (const width of [1280, 412]) test(`PC 마우스: 빈 판 우클릭 [새 노트 쓰기] = 그 자리 제목 입력칸, Enter 저장·Esc·빈 채 벗어나기 = 안 만듦, [새 상자] (${width})`, async ({ page }) => {
   const id = 'b1a2b3c4';
   const { rows, writes, errors } = await fixture(page, width, { note_view: 'board', note_boards: [{ id, name: '교섭' }], note_board: id });
   const posts = [];
@@ -474,5 +474,18 @@ for (const width of [1280, 412]) test(`PC 마우스: 빈 판 우클릭 [새 노�
   await expect(input).toHaveCount(0);
   await page.waitForTimeout(300);
   expect(posts.length).toBe(1);
+  // ④ 머리줄 시안 B: 빈 판 우클릭 메뉴 [새 상자] = 그 자리 새 상자 입력칸(메뉴 순서: 새 상자 · 새 노트 쓰기 · 내보내기)
+  const b2 = await boardBox.boundingBox(), at2 = { x: b2.x + Math.min(240, b2.width / 2), y: b2.y + Math.min(300, b2.height / 2) };
+  await page.mouse.click(at2.x, at2.y, { button: 'right' });
+  const names = (await menu.locator('button').allInnerTexts()).map(t => t.trim());
+  expect(names.indexOf('새 상자')).toBeGreaterThanOrEqual(0);
+  expect(names.indexOf('새 상자')).toBeLessThan(names.indexOf('새 노트 쓰기'));
+  await menu.locator('[data-nbb-newbox]').click();
+  const draft = page.locator('[data-nb-texts] [data-nb-text="__draft"]');
+  await expect(draft).toHaveCount(1);
+  await expect(page.locator('[data-nb-text-edit]')).toBeFocused();
+  const db = await draft.boundingBox();
+  expect(Math.abs(db.x - at2.x)).toBeLessThan(200); expect(Math.abs(db.y - at2.y)).toBeLessThan(60);
+  await page.keyboard.press('Escape');
   expect(errors).toEqual([]);
 });
