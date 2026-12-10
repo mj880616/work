@@ -1,14 +1,16 @@
 // NTK1(요청 #4081, docs/design/report-kind-group.md): 사업 보고 영역 폴더 안 종류 묶음 — 글자·차례·묶기 계산 한 곳(순수 함수).
 // 종류 값은 DB 검사(migration 20261211070000 app_meetings_report_group_check)와 같다. 자동 분류는 DB가 저장할 때 한다(화면은 읽기만).
+import { word } from './brand/brand.mjs';
 // 기본 낱말 표(DEFAULT_REPORT_WORDS)는 DB 함수 private.app_report_group_words의 기본 표와 같다(tests/report-group-model.test.mjs가 맞춤).
 
+// 화면 글자는 얼굴별(WORK ON+ 기본 얼굴은 app/brand/girok-words.mjs '…#rgroup' — 노조 색 글자 없이). 값(id)은 얼굴과 상관없이 같다.
 export const REPORT_GROUPS = Object.freeze([
-  ['regular', '정기 회의'],
-  ['branch', '산하조직'],
-  ['negotiation', '교섭·협의'],
-  ['action', '투쟁·행동'],
-  ['policy', '국회·정책'],
-  ['other', '기타'],
+  ['regular', word('정기 회의', 'rgroup')],
+  ['branch', word('산하조직', 'rgroup')],
+  ['negotiation', word('교섭·협의', 'rgroup')],
+  ['action', word('투쟁·행동', 'rgroup')],
+  ['policy', word('국회·정책', 'rgroup')],
+  ['other', word('기타', 'rgroup')],
 ]);
 export const REPORT_GROUP_IDS = Object.freeze(REPORT_GROUPS.map(([id]) => id));
 const LABELS = new Map(REPORT_GROUPS);
