@@ -149,6 +149,26 @@ export async function saveNoteTags(id, {tags, version}, rt = window.KPTURuntime,
   if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
   return saved[0];
 }
+// NOTE-날짜3가지(요청 3641): 노트 날짜 = app_notes.occurred_at(처음부터 있던 칸, not null 기본값 = 만든 때 — 빈 값이 없어 채울 것도 없다).
+// 만든 날(created_at)·고친 날(updated_at)은 서버 값 그대로, 사용자는 노트 날짜만 고친다. 날짜(YYYY-MM-DD) 하나를 받아 서울 그날 정오로 둔다
+// (어느 시간대에서 읽어도 같은 날). 읽은 판(updated_at)이 그대로일 때만 저장하고(다른 곳에서 바뀌었으면 거절), 고친 날도 지금으로 옮긴다.
+// 기록 노트(본문에 날짜 줄이 있는 노트)의 날짜는 기록이 정하므로 화면이 이 함수를 부르지 않는다.
+export const NOTE_DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+export function noteDayValue(day) {
+  const m = NOTE_DAY_RE.exec(String(day || ''));
+  if (!m) return null;
+  const at = new Date(`${m[1]}-${m[2]}-${m[3]}T12:00:00+09:00`);
+  return Number.isNaN(at.getTime()) || at.toISOString().slice(0, 10) !== `${m[1]}-${m[2]}-${m[3]}` ? null : at.toISOString();
+}
+export async function saveNoteDay(id, {day, version}, rt = window.KPTURuntime, now = new Date()) {
+  const at = noteDayValue(day);
+  if (!at) throw Object.assign(new Error('날짜를 확인해 주세요.'), {code:'note_day_invalid'});
+  if (typeof version !== 'string' || !Number.isFinite(Date.parse(version))) throw Object.assign(new Error('노트를 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
+  const where = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.note&updated_at=eq.${encodeURIComponent(version)}&select=${noteFields()}`;
+  const saved = await rt.api(where, {method:'PATCH', prefer:'return=representation', body:{occurred_at:at, updated_at:now.toISOString()}});
+  if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
+  return saved[0];
+}
 // MEMO-노트: notes are listed by the day they were last changed.
 // ED③ 노트: doc = the new editor's saved form ({v:'ed1', doc}; null = a note written before it, shown the old way).
 // V90-TG1: tags = 노트 태그 칸(app_notes.tags, migration 20261208210000 — 이 화면은 그 칸이 운영에 적용된 뒤에만 배포한다).
