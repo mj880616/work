@@ -83,7 +83,7 @@ export const photoStripWordsChanged = () => viewer?.wordsChanged?.();
 //   findWord(word)가 있으면 칩이 단추 — 누르면 크게 보기를 닫고 그 낱말로 사진 찾기(부르는 화면의 찾기 길).
 //   길이 길면 앞을 '…'로 줄이고 '…'를 누르면 전체, 길을 누르면 open()(그 폴더 열기 — 크게 보기는 닫는다). open이 없으면 글자만.
 //  isStarred(item), toggleStar(item): 별표(서버 저장은 부르는 쪽)
-//  deletable(item) → {ok, title}, take(item) → token|null(목록에서 빼고 다시 그림), restore(token), commit(token, {keepalive}) → Promise,
+//  deletable(item) → {ok, title, remain?}, take(item) → token|null(목록에서 빼고 다시 그림), restore(token), commit(token, {keepalive}) → Promise,
 //  errorText(error), onError(text): 닫힌 뒤 실패 알림, onClose({starChanged, restore})
 //  (PHOTO-사진메뉴 2차, 선택) play(item) → Promise<주소>: item.video면 칸 위 ▶를 누를 때 받아 <video>로 재생(주소는 메모리에만, 닫으면 버림).
 //  (PHOTO-전체화면확대, 선택) hires(item) → Promise<주소 | {url, revoke}>: 확대할 때 받을 원본 해상도 그림 주소. revoke:true면 다 쓰고 놓는다(blob:).
@@ -523,12 +523,14 @@ export function openPhotoStrip(opts) {
   }
   function plainDelete(item) {
     if (viewer?.box !== box || items[at] !== item) return; // 고르는 사이 다른 장으로 넘겼거나 닫았다
+    // PHO2: deletable이 remain(같은 사진이 다른 곳에 남는다는 한 줄)을 주면 알림 끝에 붙인다 — 폰은 단추 설명이 안 보인다. 목록에서 빼기 전에 읽는다.
+    const remain = deletable(item)?.remain || '';
     if (pending) commitPending(); // 앞서 지운 사진은 지금 보낸다(되돌리기는 마지막 한 장만)
     const token = take(item);
     if (!token) return;
     pending = {token, id:item.id, commit, restore, errorText, onError, timer:setTimeout(() => commitPending(), UNDO_MS)};
     reload(null);
-    if (viewer) { clearTimeout(noteTimer); noteText('휴지통으로 옮겼어요'); viewer.undoShown(true); }
+    if (viewer) { clearTimeout(noteTimer); noteText(remain ? `휴지통으로 옮겼어요 · ${remain}` : '휴지통으로 옮겼어요'); viewer.undoShown(true); }
   }
   // OD-공유고침: [공유]는 화면에 이미 뜬 그림의 바이트를 바로 넘긴다(photo-share.js). 아직 안 떴을 때만 '사진 받는 중…'을 띄우고 뜨면 넘긴다.
   // 원드라이브 그림 주소는 로그인 없이 열리는 임시 주소라 링크로 넘기지 않는다.

@@ -150,3 +150,28 @@ test.describe('PC 1280 지우기', () => {
     expect(state.errors).toEqual([]);
   });
 });
+
+// PHO2(요청 3652번 ①, 검증 의견): 폰에서 사진을 지우는 주된 길은 크게 보기 [삭제]다. 그 알림에도 어느 곳 것을 지웠고 어디에 남는지 한 줄.
+// (전에는 '휴지통으로 옮겼어요'뿐이고 그 한 줄은 단추 설명 — 폰에서는 안 보임 — 에만 있었다.)
+for (const [label, width, height] of [['폰 412', 412, 915], ['PC 1280', 1280, 900]]) {
+  test.describe(`${label} 크게 보기 지우기`, () => {
+    test.use({ viewport: { width, height } });
+    test('크게 보기 [삭제] 알림에 지우기 대상·남는 곳 한 줄 · 다른 사진은 없음', async ({ page }) => {
+      const state = await fixture(page);
+      await openPhotos(page, width);
+      await expect.poll(() => ids(page)).toEqual(['gd:G1', 'O1', 'gd:G4', 'O2']);
+      const noteText = viewer(page).locator('[data-diary-viewer-note-text]');
+      await page.locator('#photosRoot [data-photos-list] [data-photos-id="O1"]').click();
+      await expect(viewer(page)).toBeVisible();
+      await viewer(page).locator('.diary-viewer-actions [data-od-delete]').click();
+      await expect(noteText).toHaveText(`휴지통으로 옮겼어요 · ${REMAIN}`);
+      await viewer(page).locator('[data-diary-viewer-close]').click();
+      await expect(viewer(page)).toBeHidden();
+      await page.locator('#photosRoot [data-photos-list] [data-photos-id="O2"]').click();
+      await expect(viewer(page)).toBeVisible();
+      await viewer(page).locator('.diary-viewer-actions [data-od-delete]').click();
+      await expect(noteText).toHaveText('휴지통으로 옮겼어요');
+      expect(state.errors).toEqual([]);
+    });
+  });
+}

@@ -1814,7 +1814,7 @@ async function readWordsWithCopies(item) {
   const [own, ...rest] = await Promise.all([readPhotoWords(rt, item), ...cs.map(c => readPhotoWords(rt, c).catch(() => []))]);
   return cs.length ? withCopyWords(own, rest.flat()) : own;
 }
-const withRemain = (item, d) => { const n = d.ok ? remainNote([item], copyMap) : ''; return n ? {...d, title:`${d.title} · ${n}`} : d; };
+const withRemain = (item, d) => { const n = d.ok ? remainNote([item], copyMap) : ''; return n ? {...d, title:`${d.title} · ${n}`, remain:n} : d; };
 // own = 다른 목록(폴더 안 처음 몇 장 등)의 크게 보기 {list, take, restore, commit}.
 function openViewer(index, own = null) {
   if (photoStripOpen()) return;
@@ -1840,6 +1840,7 @@ function openViewer(index, own = null) {
     isStarred, toggleStar:item => { starsChanged(); return toggleStar(item); },
     // 못 지우는 까닭 글은 고르기 줄·사진 ⋯와 같은 한 곳(photoOffWhy, S53-12).
     // PHO1: 같은 사진이 다른 곳에도 있으면 단추 설명 끝에 '… 것만 삭제해요 · 같은 사진이 …에 남아요'.
+    // PHO2: 같은 한 줄(remain)을 지운 뒤 크게 보기 알림에도 붙인다(폰은 단추 설명이 안 보여서).
     deletable:item => withRemain(item, item?.kind === 'phone' ? {ok:phone.state().trash, title:phone.state().trash ? '폰 휴지통으로' : photoOffWhy('delete', 'phone')}
       : item?.kind === 'gdrive' ? {ok:gdUsable() && !busy, title:!gdUsable() ? photoOffWhy('delete', 'gdrive') : busy ? '다른 일을 하는 중이에요. 잠시 뒤 다시 눌러 주세요.' : '구글 드라이브 휴지통으로(확인 한 번)'}
       : {ok:od.canDelete, title:od.canDelete ? 'WORK ON+ 휴지통으로' : photoOffWhy('delete', 'od')}),
