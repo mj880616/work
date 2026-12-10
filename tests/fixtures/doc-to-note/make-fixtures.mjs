@@ -61,7 +61,7 @@ function pdfHtml(photoDataUrl) {
 .head{position:absolute;top:10mm;right:22mm;font-size:8.5pt;color:#555}.foot{position:absolute;bottom:9mm;left:0;right:0;text-align:center;font-size:9pt}
 .cover{display:flex;flex-direction:column;justify-content:center;text-align:center}.cover-title{font-size:26pt;margin:0 0 8mm}.cover-sub{font-size:12pt}.cover-org{font-size:12pt;margin-top:30mm}
 .h1{font-family:'Noto Sans CJK KR',sans-serif;font-weight:700;font-size:17pt;margin:6mm 0 3mm}.h2{font-family:'Noto Sans CJK KR',sans-serif;font-weight:700;font-size:13.5pt;margin:5mm 0 2mm}.h3{font-family:'Noto Sans CJK KR',sans-serif;font-weight:700;font-size:11.5pt;margin:4mm 0 1.5mm}
-.p{font-size:10.5pt;line-height:1.75;margin:0 0 3mm;text-align:justify}sup{font-size:7pt}
+.p{font-size:10.5pt;line-height:1.75;margin:0 0 3mm;text-align:justify;white-space:break-spaces}sup{font-size:7pt}
 table{border-collapse:collapse;margin:0 auto 4mm;font-size:10pt}th,td{border:0.8pt solid #333;padding:1.6mm 5mm;text-align:center}th{background:#e6e9ee}
 .cap{text-align:center;font-size:9.5pt;font-weight:700;margin:2mm 0}figure{margin:3mm 0;text-align:center}figcaption{font-size:9.5pt;margin-top:1.5mm}
 .notes{position:absolute;left:22mm;right:22mm;bottom:17mm;border-top:0.6pt solid #333;padding-top:1.5mm;font-size:8pt;line-height:1.5}.notes p{margin:0}
