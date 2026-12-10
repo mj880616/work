@@ -24,8 +24,9 @@
 //       out.json = {mode:'none'|'some'|'full', specs:[…], reasons:[…], shards:n}
 //   node scripts/ci/e2e-select.mjs --repeat-targets <changed-list-file>
 //       20번 반복 대상 시험 파일(줄마다 하나, 없으면 빈 글).
-//   node scripts/ci/e2e-select.mjs --repeat <changed-list-file> <out.json>
-//       반복 대상의 실제 시험 수(playwright --list)로 갈래를 정한다. out.json = {repeat:[{spec,shard,total,timeout}], notes:[…]}.
+//   node scripts/ci/e2e-select.mjs --repeat <changed-list-file> <out.json> [<spec-diff-file>]
+//       반복 대상의 실제 시험 수(playwright --list)로 갈래를 정한다. out.json = {repeat:[{spec,filter,shard,total,timeout}], notes:[…]}.
+//       spec-diff-file(`git diff -U0 base...head -- 'tests/app-e2e/*.spec.mjs'`)을 주면 고친 시험만 반복한다(아래 narrowRepeat).
 //       목록을 못 얻으면 실패(종료 코드 1).
 //   node scripts/ci/e2e-select.mjs --plan <out.json> <draft:true|false>
 //       PR 한 번의 화면 시험 칸 출력(GITHUB_OUTPUT 줄: e2e·full·deferred·shards·specs). 초안이면 전체를 미룬다(아래 prPlan).
@@ -282,13 +283,185 @@ export function countListed(report) {
   for (const suite of report.suites) walk(suite, suite.file);
   return counts;
 }
+// CI-반복좁히기(CIS1, 2026-12-10, 요청 #3691 '검사 속도 병목'): 시험 파일 안에서 이 PR이 고친 시험만 20번 반복한다.
+// 근거: 12/7~12/10 반복 칸 사용 시간의 약 36%가 큰 파일 두 개(시험 약 300개·24갈래)였는데, 그 PR들 대부분은 시험 몇 개를 더한 것이었다.
+// 좁히는 조건(하나라도 어긋나면 전처럼 파일 전체를 반복 — 덜 돌리지 않는 쪽으로 떨어진다):
+// - 고친 줄이 모두 어떤 test( … ) 호출 안에 있다. 시험 밖 줄(import·도움 함수·표·describe·beforeEach·use 등)을 고쳤으면 전체.
+//   예외: 시험 밖에 새로 '더하기만' 한 빈 줄·한 줄 주석(문자열·템플릿·블록 주석 안이 아닌 자리)은 동작을 바꾸지 않아 넘어간다.
+// - 지운 줄은 한 시험 호출 안쪽에서 지운 것만 좁힌다(시험 사이·밖에서 지웠으면 전체).
+// - 새 파일, diff가 없는 파일, serial 묶음이 있는 파일, 괄호를 끝까지 못 맞춘 파일은 전체.
+// 고른 시험은 `파일:줄`(그 줄의 test 호출이 만든 시험 모두 — 반복문으로 만든 폭별 시험 포함)로 부르고, 반복 횟수·재시도(0)는 그대로다.
+// 한 파일의 diff(-U0)에서 head 쪽 고친 줄과 지운 자리. 새 파일이면 whole.
+export function specChanges(diffText = '') {
+  const out = new Map();
+  let cur = null;
+  let fromNull = false;
+  let hunk = null;
+  for (const line of String(diffText).split('\n')) {
+    if (line.startsWith('diff --git ')) { cur = null; hunk = null; fromNull = false; continue; }
+    if (line.startsWith('--- ')) { fromNull = line === '--- /dev/null'; continue; }
+    if (line.startsWith('+++ ')) {
+      const path = line.startsWith('+++ b/') ? line.slice(6) : null;
+      cur = path ? {whole: fromNull, lines: new Set(), dels: [], text: new Map(), pureAdd: new Set()} : null;
+      if (path) out.set(path, cur);
+      continue;
+    }
+    if (cur && hunk && line.startsWith('+')) { cur.text.set(hunk.next, line.slice(1)); hunk.next++; continue; }
+    const m = cur && line.match(/^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
+    if (!m) continue;
+    const oldCount = m[1] === undefined ? 1 : Number(m[1]);
+    const start = Number(m[2]);
+    const count = m[3] === undefined ? 1 : Number(m[3]);
+    hunk = {next: start};
+    if (count === 0) cur.dels.push(start);
+    for (let i = 0; i < count; i++) { cur.lines.add(start + i); if (oldCount === 0) cur.pureAdd.add(start + i); }
+  }
+  return out;
+}
+// JS 글을 훑는 작은 읽개: 문자열·템플릿·주석·정규식을 건너뛰고 괄호 짝을 맞춘다. span(시작, 끝)은 코드가 아닌 구간(문자열·템플릿·
+// 정규식·블록 주석)을 알린다. code(i, closer): closer를 만나면 그 다음 index, closer가 null이면 파일 끝에서 끝. 짝이 안 맞으면 throw.
+function jsLexer(text, span = () => {}) {
+  const pairs = {'(': ')', '[': ']', '{': '}'};
+  const code = (i, closer) => {
+    const stack = [];
+    let prev = '(';
+    while (i < text.length) {
+      const c = text[i];
+      if (c === '/' && text[i + 1] === '/') { const e = text.indexOf('\n', i); if (e < 0) { i = text.length; break; } i = e; continue; }
+      if (c === '/' && text[i + 1] === '*') { const e = text.indexOf('*/', i + 2); if (e < 0) throw new Error('eof'); span(i, e + 2); i = e + 2; continue; }
+      if (c === '"' || c === "'") { const e = str(i + 1, c); span(i, e); i = e; prev = 'a'; continue; }
+      if (c === '`') { const e = tpl(i + 1); span(i, e); i = e; prev = 'a'; continue; }
+      if (c === '/' && (/[(,=:[!&|?{};+\-*%<>~^]/.test(prev) || /(?:^|[^\w$])(?:return|typeof|case|in|of|void|delete|throw|new|await|yield)\s*$/.test(text.slice(Math.max(0, i - 12), i)))) { const e = regex(i + 1); span(i, e); i = e; prev = 'a'; continue; }
+      if (pairs[c]) { stack.push(pairs[c]); prev = c; i++; continue; }
+      if (c === ')' || c === ']' || c === '}') {
+        if (!stack.length) { if (c === closer) return i + 1; throw new Error('mismatch'); }
+        if (stack.pop() !== c) throw new Error('mismatch');
+        prev = 'a'; i++; continue;
+      }
+      if (!/\s/.test(c)) prev = c;
+      i++;
+    }
+    if (closer === null && !stack.length) return text.length;
+    throw new Error('eof');
+  };
+  const str = (i, q) => {
+    while (i < text.length) {
+      if (text[i] === '\\') { i += 2; continue; }
+      if (text[i] === q) return i + 1;
+      if (text[i] === '\n') throw new Error('newline in string');
+      i++;
+    }
+    throw new Error('eof');
+  };
+  const tpl = i => {
+    while (i < text.length) {
+      if (text[i] === '\\') { i += 2; continue; }
+      if (text[i] === '`') return i + 1;
+      if (text[i] === '$' && text[i + 1] === '{') { i = code(i + 2, '}'); continue; }
+      i++;
+    }
+    throw new Error('eof');
+  };
+  const regex = i => {
+    let cls = false;
+    while (i < text.length) {
+      const c = text[i];
+      if (c === '\\') { i += 2; continue; }
+      if (c === '\n') throw new Error('newline in regex');
+      if (c === '[') cls = true; else if (c === ']') cls = false;
+      else if (c === '/' && !cls) { i++; while (/[a-z]/i.test(text[i] || '')) i++; return i; }
+      i++;
+    }
+    throw new Error('eof');
+  };
+  return code;
+}
+const lineOf = (text, i) => text.slice(0, i).split('\n').length;
+// source의 (line, column)(1부터)에서 시작하는 호출의 여는 괄호 → 닫는 괄호가 있는 줄. 못 맞추면 null(→ 파일 전체).
+export function callEndLine(source, line, column) {
+  const text = String(source);
+  let idx = 0;
+  for (let l = 1; l < line; l++) { idx = text.indexOf('\n', idx); if (idx < 0) return null; idx++; }
+  idx += Math.max(0, column - 1);
+  const open = text.indexOf('(', idx);
+  if (open < 0 || text.slice(idx, open).includes('\n')) return null;
+  try { return lineOf(text, jsLexer(text)(open + 1, ')') - 1); } catch { return null; }
+}
+// 줄 첫 글자가 코드 자리(문자열·템플릿·정규식·블록 주석 안이 아님)인 줄 번호 Set. 파일을 끝까지 못 읽으면 null.
+export function codeLineStarts(source) {
+  const text = String(source);
+  const spans = [];
+  try { jsLexer(text, (s, e) => spans.push([s, e]))(0, null); } catch { return null; }
+  const out = new Set();
+  let start = 0;
+  let k = 0;
+  for (let line = 1; start <= text.length; line++) {
+    while (k < spans.length && spans[k][1] <= start) k++;
+    if (!(k < spans.length && spans[k][0] < start && start < spans[k][1])) out.add(line);
+    const nl = text.indexOf('\n', start);
+    if (nl < 0) break;
+    start = nl + 1;
+  }
+  return out;
+}
+// 한 파일을 좁힐 수 있으면 {lines:[고른 test 호출 줄], tests:고른 시험 수}, 아니면 null(파일 전체).
+// listed: Map<줄, {column, count}>(그 줄의 test 호출이 만든 시험 수). change: specChanges의 한 파일 값.
+export function narrowRepeat(source, listed, change) {
+  if (!change || change.whole || (!change.lines.size && !change.dels.length) || !listed?.size) return null;
+  if (/\bserial\b/.test(String(source))) return null;
+  const ranges = [];
+  for (const [line, {column}] of listed) {
+    const end = callEndLine(source, line, column);
+    if (end == null || end < line) return null;
+    ranges.push({start: line, end});
+  }
+  ranges.sort((a, b) => a.start - b.start);
+  for (let i = 1; i < ranges.length; i++) if (ranges[i].start <= ranges[i - 1].end) return null;
+  const hit = new Set();
+  const inside = l => ranges.find(r => r.start <= l && l <= r.end);
+  // 시험 밖에서 새로 더하기만 한 빈 줄·한 줄 주석(코드 자리에서 시작)은 동작을 바꾸지 않으므로 넘어간다(시험 사이 띄움 줄).
+  let codeStarts;
+  const harmless = l => {
+    if (!change.pureAdd?.has(l) || !/^\s*(?:\/\/.*)?$/.test(change.text?.get(l) ?? 'x')) return false;
+    codeStarts ??= codeLineStarts(source);
+    return Boolean(codeStarts?.has(l));
+  };
+  for (const l of change.lines) { const r = inside(l); if (r) { hit.add(r.start); continue; } if (!harmless(l)) return null; }
+  for (const d of change.dels) { const r = inside(d); if (!r || d + 1 > r.end) return null; hit.add(r.start); }
+  const lines = [...hit].sort((a, b) => a - b);
+  return {lines, tests: lines.reduce((n, l) => n + listed.get(l).count, 0)};
+}
+// 목록 보고서 → 파일마다 Map<test 호출 줄, {column, count}>(줄·칸이 없는 항목이 있으면 그 파일은 null → 전체).
+export function listedLines(report) {
+  const out = new Map();
+  const walk = (suite, file) => {
+    const f = suite.file || file;
+    for (const spec of suite.specs || []) {
+      const key = String(spec.file || f).split('\\').join('/');
+      if (out.get(key) === null) continue;
+      if (!Number.isInteger(spec.line) || spec.line < 1 || !Number.isInteger(spec.column)) { out.set(key, null); continue; }
+      const m = out.get(key) || new Map();
+      const cur = m.get(spec.line) || {column: spec.column, count: 0};
+      cur.count += (spec.tests || []).length;
+      m.set(spec.line, cur);
+      out.set(key, m);
+    }
+    for (const child of suite.suites || []) walk(child, f);
+  };
+  for (const suite of report.suites || []) walk(suite, suite.file);
+  return out;
+}
 // counts: Map<spec, 실제 시험 수>. 대상마다 실제 수가 없거나 0이면 실패(덜 돌리지 않음).
-export function repeatPlan(targets, counts) {
+// narrow: Map<spec, narrowRepeat 결과>(없으면 파일 전체). filter = playwright에 넘길 인자(파일 또는 '파일:줄' 여럿, 공백 구분).
+export function repeatPlan(targets, counts, narrow = new Map()) {
   const out = [];
   const notes = [];
   for (const spec of targets) {
-    const tests = counts.get(spec);
-    if (!Number.isInteger(tests) || tests < 1) throw new Error(`${spec}: 실제 시험 수를 셀 수 없음(목록에 없음)`);
+    const all = counts.get(spec);
+    if (!Number.isInteger(all) || all < 1) throw new Error(`${spec}: 실제 시험 수를 셀 수 없음(목록에 없음)`);
+    const picked = narrow.get(spec);
+    const tests = picked ? picked.tests : all;
+    const filter = picked ? picked.lines.map(l => `${spec}:${l}`).join(' ') : spec;
     const total = Math.min(MAX_REPEAT_PARTS, Math.max(1, Math.ceil(tests / TESTS_PER_PART)));
     const runs = Math.ceil((tests * REPEAT_COUNT) / total);
     const minutes = (runs * SECONDS_PER_RUN) / 60;
@@ -297,8 +470,8 @@ export function repeatPlan(targets, counts) {
       throw new Error(`${spec}: 시험 ${tests}개 × ${REPEAT_COUNT}번을 ${total}갈래로 나눠도 갈래마다 약 ${minutes.toFixed(1)}분 — 시간 제한 ${MAX_PART_TIMEOUT_MINUTES}분을 넘음(시험 파일을 나눠야 함)`);
     }
     const over = minutes > PART_BUDGET_MINUTES;
-    notes.push({spec, tests, total, runs, minutes: Math.round(minutes * 10) / 10, timeout, over});
-    for (let shard = 1; shard <= total; shard++) out.push({spec, shard, total, timeout});
+    notes.push({spec, tests, all, narrowed: Boolean(picked), total, runs, minutes: Math.round(minutes * 10) / 10, timeout, over});
+    for (let shard = 1; shard <= total; shard++) out.push({spec, filter, shard, total, timeout});
   }
   return {repeat: out, notes};
 }
@@ -307,21 +480,31 @@ export function listWithPlaywright(specs) {
   const r = spawnSync('npx', ['playwright', 'test', ...specs, '--browser=chromium', '--list', '--reporter=json'], {encoding: 'utf8', maxBuffer: 256 * 1024 * 1024});
   return {status: r.status, stdout: r.stdout || '', stderr: r.stderr || String(r.error || '')};
 }
-export function planRepeat(changed, testFiles, lister = listWithPlaywright) {
+export function planRepeat(changed, testFiles, lister = listWithPlaywright, diffText = null) {
   const targets = repeatTargets(changed, testFiles);
   if (!targets.length) return {repeat: [], notes: []};
   const res = lister(targets);
   if (res.status !== 0) throw new Error(`playwright --list 실패(종료 ${res.status}): ${String(res.stderr).trim().split('\n').slice(-3).join(' / ')}`);
   let report;
   try { report = JSON.parse(res.stdout); } catch { throw new Error('playwright --list 결과를 JSON으로 읽지 못함'); }
-  return repeatPlan(targets, countListed(report));
+  const counts = countListed(report);
+  const narrow = new Map();
+  if (diffText != null) {
+    const changes = specChanges(diffText);
+    const lines = listedLines(report);
+    for (const spec of targets) {
+      const picked = narrowRepeat(testFiles.get(spec) || '', lines.get(spec), changes.get(spec));
+      if (picked && picked.tests > 0 && picked.tests <= (counts.get(spec) || 0)) narrow.set(spec, picked);
+    }
+  }
+  return repeatPlan(targets, counts, narrow);
 }
 export function repeatSummary({repeat, notes}, testFiles) {
   const lines = [`repeat(${REPEAT_COUNT}번)=${repeat.length}칸`];
   if (!notes.length) return [...lines, '대상 없음'].join('\n');
-  lines.push('', '| 시험 파일 | 실제 시험 수 | 옛 정규식 수 | 갈래 | 갈래당 실행 | 예상(분) | 시간 제한(분) | 목표 20분 |', '|---|---|---|---|---|---|---|---|');
+  lines.push('', '| 시험 파일 | 반복할 시험 수 | 파일 전체 시험 수 | 옛 정규식 수 | 갈래 | 갈래당 실행 | 예상(분) | 시간 제한(분) | 목표 20분 |', '|---|---|---|---|---|---|---|---|---|');
   for (const n of notes) {
-    lines.push(`| ${n.spec} | ${n.tests} | ${countTests(testFiles.get(n.spec) || '')} | ${n.total} | ${n.runs} | ${n.minutes} | ${n.timeout} | ${n.over ? '넘음(시간 제한을 늘림)' : '안 넘음'} |`);
+    lines.push(`| ${n.spec} | ${n.tests}${n.narrowed ? '(고친 시험만)' : '(파일 전체)'} | ${n.all ?? n.tests} | ${countTests(testFiles.get(n.spec) || '')} | ${n.total} | ${n.runs} | ${n.minutes} | ${n.timeout} | ${n.over ? '넘음(시간 제한을 늘림)' : '안 넘음'} |`);
   }
   lines.push('', `근거: 시험 한 번 평균 ${SECONDS_PER_RUN}초(workers 2, 실행 46321940752 journal 3/7 갈래 700번 28.9분), 갈래당 시험 ${TESTS_PER_PART}개·최대 ${MAX_REPEAT_PARTS}갈래, 시간 제한 = max(${BASE_PART_TIMEOUT_MINUTES}, 올림(예상 × 1.5 + ${SETUP_MINUTES}))`);
   return lines.join('\n');
@@ -626,9 +809,10 @@ function main(argv) {
     return;
   }
   if (argv[0] === '--repeat') {
-    const [, listFile, outFile] = argv;
+    const [, listFile, outFile, diffFile] = argv;
     const {testFiles} = loadRepo('.');
-    const plan = planRepeat(parseChanged(readFileSync(listFile, 'utf8')), testFiles);
+    const diffText = diffFile ? readFileSync(diffFile, 'utf8') : null;
+    const plan = planRepeat(parseChanged(readFileSync(listFile, 'utf8')), testFiles, listWithPlaywright, diffText);
     writeFileSync(outFile, JSON.stringify(plan, null, 2));
     console.log(repeatSummary(plan, testFiles));
     return;

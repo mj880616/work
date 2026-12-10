@@ -1,4 +1,4 @@
-// S87-04 ① 구분선(가로·세로)을 '/' 목록과 [넣기 ▾] 목록에서 넣고·지우고·저장 뒤 다시 열고·읽기 화면에서 같은 모양으로 그린다.
+// S87-04 ① 구분선(가로·세로 — 세로는 NOTE-칸세로선부터 좌우 칸)을 '/' 목록과 [넣기 ▾] 목록에서 넣고·지우고·저장 뒤 다시 열고·읽기 화면에서 같은 모양으로 그린다.
 // ② 사진 묶음의 좌우·상하 스크롤 막대는 보이지 않되, 손가락 스크롤(CDP Input.dispatchTouchEvent)은 그대로 된다.
 // 노트·하루기록·공유 페이지가 같은 공용 편집기·ed-render.mjs를 쓰므로 공용 편집기 시험 문서로 본다. 합성 데이터만.
 import {test, expect} from '@playwright/test';
@@ -35,25 +35,38 @@ for (const [label, viewport] of [['PC 1280', {width: 1280, height: 800}], ['폰 
       await expect(list(page).getByRole('option')).toHaveText([/구분선/, /세로 구분선/]);
     });
 
-    test("'/' 로 세로 구분선·가로 구분선 넣기 → 지우기 → 되돌리기 → 저장 값 다시 열기 → 읽기 화면 같은 모양", async ({page}) => {
+    // NOTE-칸세로선(요청 3681): '/' 세로 구분선 = 좌우 칸 둘 + 가운데 선(columns). 예전 낱개 세로선(vertical_rule) 글은 그대로 보이고 지운다.
+    test("'/' 로 세로 구분선(좌우 칸)·가로 구분선 넣기 → 저장 값 다시 열기 → 읽기 화면 같은 모양", async ({page}) => {
       await open(page);
       await body(page).click();
       await page.keyboard.type('위');
       await page.keyboard.press('Enter');
       await page.keyboard.type('/세로');
       await page.keyboard.press('Enter');
-      await expect(page.locator('.ed-input .ed-vr')).toHaveCount(1);
+      await expect(page.locator('.ed-input .ed-cols .ed-col')).toHaveCount(2);
+      await page.keyboard.type('왼');
+      await page.locator('.ed-input .ed-cols .ed-col').nth(1).click();
+      await page.keyboard.press('Control+End');
       await page.keyboard.type('/구분선');
       await page.keyboard.press('Enter');
       await expect(page.locator('.ed-input hr.ed-hr')).toHaveCount(1);
-      expect(await types(page)).toContain('vertical_rule');
-      expect(await types(page)).toContain('horizontal_rule');
+      expect(await types(page)).toContain('columns');
       // 저장 값 → 다시 열기
       const saved = await page.evaluate(() => window.ed.getValue());
       await open(page, saved);
-      await expect(page.locator('.ed-input .ed-vr')).toHaveCount(1);
+      await expect(page.locator('.ed-input .ed-cols .ed-col')).toHaveCount(2);
       await expect(page.locator('.ed-input hr.ed-hr')).toHaveCount(1);
-      // 읽기 화면(ed-render.mjs, 공유 페이지·노트 읽기가 같은 부품): 같은 모양
+      // 읽기 화면(ed-render.mjs, 공유 페이지·노트 읽기가 같은 부품): 같은 칸·같은 선
+      await page.evaluate(() => window.renderOut());
+      const cols = page.locator('#out .ed-cols .ed-col');
+      await expect(cols).toHaveCount(2);
+      expect(parseFloat(await cols.nth(1).evaluate(el => getComputedStyle(el).borderLeftWidth))).toBeGreaterThan(0);
+      await expect(page.locator('#out hr.ed-hr')).toHaveCount(1);
+    });
+
+    test('예전 낱개 세로선 글: 그대로 보이고(편집·읽기) 고른 뒤 Backspace로 지우고 ↶로 되돌린다', async ({page}) => {
+      await open(page, doc([para('위'), {type: 'vertical_rule'}, para('아래')]));
+      await expect(page.locator('.ed-input .ed-vr')).toHaveCount(1);
       await page.evaluate(() => window.renderOut());
       const vr = page.locator('#out .ed-vr');
       await expect(vr).toHaveCount(1);
@@ -61,8 +74,6 @@ for (const [label, viewport] of [['PC 1280', {width: 1280, height: 800}], ['폰 
       const box = await vr.boundingBox();
       expect(box.height).toBeGreaterThan(20);
       expect(box.width).toBeLessThan(4);
-      await expect(page.locator('#out hr.ed-hr')).toHaveCount(1);
-      // 지우기: 세로 구분선을 눌러 고르고 Backspace
       await page.locator('.ed-input .ed-vr').click();
       await page.keyboard.press('Backspace');
       await expect(page.locator('.ed-input .ed-vr')).toHaveCount(0);
@@ -76,7 +87,8 @@ for (const [label, viewport] of [['PC 1280', {width: 1280, height: 800}], ['폰 
       await body(page).click();
       await page.keyboard.type('가나다');
       await edPress(page, '세로 구분선', {tap: label.startsWith('폰')});
-      await expect(page.locator('.ed-input .ed-vr')).toHaveCount(1);
+      await expect(page.locator('.ed-input .ed-cols .ed-col')).toHaveCount(2); // NOTE-칸세로선: 좌우 칸
+      await expect(page.locator('.ed-input .ed-vr')).toHaveCount(0);
       await body(page).click();
       await edPress(page, '구분선', {tap: label.startsWith('폰')});
       await expect(page.locator('.ed-input hr.ed-hr')).toHaveCount(1);

@@ -66,7 +66,7 @@ test('목록 머리 제목 안 잘림 PC 1280: 글을 열어 왼쪽 칸이 좁�
 test('목록 머리 폰 390: 화면 이름은 앱 머리 줄 한 번(머리 줄 제목 없음), ＋는 앱 머리 줄, 탭은 하단바 위 전환 줄', async ({ page }) => {
   test.setTimeout(60000);
   const { errors, head } = await open(page, 390);
-  await expect(page.locator('.mobile-shell-header [data-mobile-view-name]')).toHaveText('저장한 글');
+  await expect(page.locator('.mobile-shell-header [data-mobile-view-name]')).toHaveText('읽기'); // RLB1: [읽기] 네 화면 머리 이름은 '읽기'
   await expect(head.locator('.rd-title')).toHaveCount(0);
   expect(await clipped(head)).toEqual([]);
   await expect(head.locator('.rd-head, .rd-add')).toHaveCount(0);

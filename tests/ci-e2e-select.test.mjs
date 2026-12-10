@@ -524,3 +524,109 @@ test('사용 지도: workflow가 모으는 갈래 수(merge 인자)도 MAX_SHARD
   assert.match(wf, /NODE_OPTIONS: \$\{\{ needs\.changes\.outputs\.usage == 'true' && format\('--require \{0\}\/scripts\/ci\/e2e-usage-preload\.cjs'/);
   assert.match(wf, /usage-map:\n[\s\S]*?continue-on-error: true/);
 });
+
+// CI-반복좁히기(CIS1, 2026-12-10, 요청 #3691): 20번 반복은 파일 안에서 이 PR이 고친 시험만(test 호출 안쪽만 고쳤을 때).
+// 시험 밖 줄·새 파일·serial·지운 시험·괄호를 못 맞춘 파일은 전처럼 파일 전체(덜 돌리지 않는 쪽으로 떨어진다).
+const NARROW_SRC = [
+  "import { test, expect } from '@playwright/test';", // 1
+  'const helper = x => x + 1;', // 2
+  "test('a', async () => {", // 3
+  '  expect(helper(1)).toBe(2);', // 4
+  '});', // 5
+  'for (const w of [390, 1280]) test(`b ${w} ${"(" + \')\'}`, async () => {', // 6
+  '  const re = /[)(]+\\//g; // ) 주석 속 괄호', // 7
+  '  /* ( */ expect(`${w}`.replace(re, "")).toBeTruthy();', // 8
+  '});', // 9
+  "test('c', async () => {", // 10
+  '  expect(1).toBe(1);', // 11
+  '});', // 12
+].join('\n');
+const NARROW_SPEC = 'tests/app-e2e/narrow.spec.mjs';
+const narrowList = {errors: [], suites: [{title: NARROW_SPEC, file: NARROW_SPEC, specs: [
+  {title: 'a', file: NARROW_SPEC, line: 3, column: 1, tests: [{}]},
+  {title: 'b 390', file: NARROW_SPEC, line: 6, column: 30, tests: [{}]},
+  {title: 'b 1280', file: NARROW_SPEC, line: 6, column: 30, tests: [{}]},
+  {title: 'c', file: NARROW_SPEC, line: 10, column: 1, tests: [{}]},
+], suites: []}]};
+const narrowLister = () => ({status: 0, stdout: JSON.stringify(narrowList), stderr: ''});
+const diffOf = (hunks, {created = false} = {}) => [
+  `diff --git a/${NARROW_SPEC} b/${NARROW_SPEC}`, created ? '--- /dev/null' : `--- a/${NARROW_SPEC}`, `+++ b/${NARROW_SPEC}`, ...hunks.map(h => `${h}\n+x`),
+].join('\n');
+
+test('callEndLine: 문자열·템플릿·정규식·주석 속 괄호를 건너뛰고 test 호출이 끝나는 줄을 찾는다', async () => {
+  const {callEndLine} = await import('../scripts/ci/e2e-select.mjs');
+  assert.equal(callEndLine(NARROW_SRC, 3, 1), 5);
+  assert.equal(callEndLine(NARROW_SRC, 6, 30), 9);
+  assert.equal(callEndLine(NARROW_SRC, 10, 1), 12);
+  assert.equal(callEndLine("test('x', () => {", 1, 1), null); // 짝이 안 맞으면 null(→ 전체)
+});
+
+test('repeatPlan: 시험 안쪽만 고쳤으면 그 시험(반복문 폭별 포함)만 파일:줄로 반복한다', async () => {
+  const {planRepeat} = await import('../scripts/ci/e2e-select.mjs');
+  const files = new Map([[NARROW_SPEC, NARROW_SRC]]);
+  const one = planRepeat([NARROW_SPEC], files, narrowLister, diffOf(['@@ -8 +8 @@']));
+  assert.deepEqual(one.repeat.map(p => p.filter), [`${NARROW_SPEC}:6`]);
+  assert.equal(one.notes[0].tests, 2);
+  assert.equal(one.notes[0].all, 4);
+  const two = planRepeat([NARROW_SPEC], files, narrowLister, diffOf(['@@ -4 +4 @@', '@@ -11,0 +11,1 @@']));
+  assert.deepEqual(two.repeat.map(p => p.filter), [`${NARROW_SPEC}:3 ${NARROW_SPEC}:10`]);
+  // 시험 안쪽에서 줄만 지운 경우도 그 시험만.
+  assert.deepEqual(planRepeat([NARROW_SPEC], files, narrowLister, diffOf(['@@ -5,1 +4,0 @@'])).repeat.map(p => p.filter), [`${NARROW_SPEC}:3`]);
+});
+
+test('repeatPlan: 시험 밖 줄·새 파일·시험 사이 지우기·serial·diff 없음이면 파일 전체(전과 같음)', async () => {
+  const {planRepeat} = await import('../scripts/ci/e2e-select.mjs');
+  const files = new Map([[NARROW_SPEC, NARROW_SRC]]);
+  const whole = diff => planRepeat([NARROW_SPEC], files, narrowLister, diff).repeat.map(p => p.filter);
+  assert.deepEqual(whole(diffOf(['@@ -2 +2 @@'])), [NARROW_SPEC]); // 도움 함수
+  assert.deepEqual(whole(diffOf(['@@ -1 +1 @@'])), [NARROW_SPEC]); // import
+  assert.deepEqual(whole(diffOf(['@@ -4 +4 @@', '@@ -2 +2 @@'])), [NARROW_SPEC]); // 안쪽 + 바깥
+  assert.deepEqual(whole(diffOf(['@@ -6,3 +5,0 @@'])), [NARROW_SPEC]); // 시험 사이(경계)에서 지움
+  assert.deepEqual(whole(diffOf(['@@ -0,0 +1,12 @@'], {created: true})), [NARROW_SPEC]); // 새 파일
+  assert.deepEqual(whole(''), [NARROW_SPEC]); // diff에 그 파일이 없음
+  assert.deepEqual(whole(null), [NARROW_SPEC]); // diff를 안 줌(옛 호출)
+  const serial = new Map([[NARROW_SPEC, NARROW_SRC + "\ntest.describe.configure({ mode: 'serial' });"]]);
+  assert.deepEqual(planRepeat([NARROW_SPEC], serial, narrowLister, diffOf(['@@ -8 +8 @@'])).repeat.map(p => p.filter), [NARROW_SPEC]);
+});
+
+test('repeatPlan: 큰 파일에 시험 몇 개를 더한 PR은 24갈래 대신 1갈래(칸 절약)', async () => {
+  const {planRepeat, MAX_REPEAT_PARTS} = await import('../scripts/ci/e2e-select.mjs');
+  const spec = 'tests/app-e2e/big.spec.mjs';
+  const lines = [];
+  const specs = [];
+  for (let i = 0; i < 300; i++) { lines.push(`test('t${i}', async () => {`, '  await 1;', '});'); specs.push({title: `t${i}`, file: spec, line: i * 3 + 1, column: 1, tests: [{}]}); }
+  const lister = () => ({status: 0, stdout: JSON.stringify({errors: [], suites: [{title: spec, file: spec, specs, suites: []}]}), stderr: ''});
+  const files = new Map([[spec, lines.join('\n')]]);
+  const before = planRepeat([spec], files, lister);
+  assert.equal(before.repeat.length, MAX_REPEAT_PARTS);
+  const diff = [`diff --git a/${spec} b/${spec}`, `--- a/${spec}`, `+++ b/${spec}`, '@@ -899,0 +898,3 @@', '+x'].join('\n');
+  const after = planRepeat([spec], files, lister, diff);
+  assert.equal(after.repeat.length, 1);
+  assert.equal(after.repeat[0].filter, `${spec}:898`);
+});
+
+test('repeatPlan: 시험 사이에 빈 줄과 함께 새 시험을 더한 PR도 새 시험만(빈 줄·한 줄 주석은 동작을 바꾸지 않음)', async () => {
+  const {planRepeat} = await import('../scripts/ci/e2e-select.mjs');
+  const src = NARROW_SRC + '\n\n// 새 시험\ntest(\'d\', async () => {\n  expect(2).toBe(2);\n});';
+  const list = structuredClone(narrowList);
+  list.suites[0].specs.push({title: 'd', file: NARROW_SPEC, line: 15, column: 1, tests: [{}]});
+  const lister = () => ({status: 0, stdout: JSON.stringify(list), stderr: ''});
+  const files = new Map([[NARROW_SPEC, src]]);
+  const added = [`diff --git a/${NARROW_SPEC} b/${NARROW_SPEC}`, `--- a/${NARROW_SPEC}`, `+++ b/${NARROW_SPEC}`,
+    '@@ -12,0 +13,5 @@', '+', '+// 새 시험', "+test('d', async () => {", '+  expect(2).toBe(2);', '+});'].join('\n');
+  assert.deepEqual(planRepeat([NARROW_SPEC], files, lister, added).repeat.map(p => p.filter), [`${NARROW_SPEC}:15`]);
+  // 같은 빈 줄이라도 기존 줄을 바꾼 hunk(더하기만이 아님)면 전체.
+  const changed = [`diff --git a/${NARROW_SPEC} b/${NARROW_SPEC}`, `--- a/${NARROW_SPEC}`, `+++ b/${NARROW_SPEC}`,
+    '@@ -2,1 +2,1 @@', '-const helper = x => x + 1;', '+', '@@ -12,0 +15,3 @@', "+test('d', async () => {", '+  expect(2).toBe(2);', '+});'].join('\n');
+  assert.deepEqual(planRepeat([NARROW_SPEC], files, lister, changed).repeat.map(p => p.filter), [NARROW_SPEC]);
+});
+
+test('repeatPlan: 시험 밖 템플릿 글 안에 더한 빈 줄·주석 모양 줄은 자료가 바뀐 것이라 전체', async () => {
+  const {planRepeat, codeLineStarts} = await import('../scripts/ci/e2e-select.mjs');
+  const src = ["const FIXTURE = `<div>", '', '// 글자', '</div>`;', "test('a', async () => {", '  expect(FIXTURE).toBeTruthy();', '});'].join('\n');
+  assert.deepEqual([...codeLineStarts(src)], [1, 5, 6, 7]);
+  const list = {errors: [], suites: [{title: NARROW_SPEC, file: NARROW_SPEC, specs: [{title: 'a', file: NARROW_SPEC, line: 5, column: 1, tests: [{}]}], suites: []}]};
+  const lister = () => ({status: 0, stdout: JSON.stringify(list), stderr: ''});
+  const diff = [`diff --git a/${NARROW_SPEC} b/${NARROW_SPEC}`, `--- a/${NARROW_SPEC}`, `+++ b/${NARROW_SPEC}`, '@@ -1,0 +2,2 @@', '+', '+// 글자'].join('\n');
+  assert.deepEqual(planRepeat([NARROW_SPEC], new Map([[NARROW_SPEC, src]]), lister, diff).repeat.map(p => p.filter), [NARROW_SPEC]);
+});

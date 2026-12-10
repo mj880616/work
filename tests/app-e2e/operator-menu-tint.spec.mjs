@@ -79,18 +79,14 @@ for(const width of [412,1280])test(`운영자: 계정 메뉴의 운영자 줄만
   await page.screenshot({path:`${SHOTS}account-${width}${TAG}.png`});
 });
 
-test('운영자: PC 왼쪽 메뉴 하위 줄·내 프로필 줄도 같은 표시 (1280px)',async({page})=>{
+test('운영자: 내 프로필 줄은 같은 표시, PC 왼쪽 메뉴 하위 줄은 표시 없음 (1280px)',async({page})=>{
   test.setTimeout(60000);
   await page.setViewportSize({width:1280,height:860});
   await boot(page,{operator:true});
   const nav=page.locator('#appView>.app-nav');
-  // 읽기 하위 줄: 읽을 거리·추천·아스날은 운영자 기능 키, 저장한 글은 모두에게.
-  for(const view of ['recs','reading','arsenal']){
-    const row=nav.locator(`.nav-sub-btn[data-view="${view}"],.nav-sub-btn[data-goto="${view}"]`);
-    await expect(row).toHaveCount(1);
-    if(view==='reading')await expect(row).not.toHaveClass(/(^|\s)ds-ops-only(\s|$)/);
-    else await expect(row).toHaveClass(/(^|\s)ds-ops-only(\s|$)/);
-  }
+  // RLN1(2026-12-10 사용자 결정, 요청 4014 "회색 칸 없앰"): 왼쪽 하위 줄은 한 묶음 안 줄이 같은 모양이고 고른 줄만 다르다 — 운영자 표시를 붙이지 않는다.
+  await expect(nav.locator('[data-nav-sub="read"] .nav-sub-btn')).toHaveText(['읽을 거리','저장한 글','밑줄','메모']);
+  await expect(nav.locator('.nav-sub-btn.ds-ops-only')).toHaveCount(0);
   await page.goto(origin+'/app/?view=profile');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
   for(const view of ['calls','telegram','blog']){

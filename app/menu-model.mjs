@@ -27,12 +27,18 @@
 //   RSW1(2026-12-10 사용자 결정, 요청 3976번 "읽기에서 좌우 스와이프로 탭 이동 아예 빼자"): [읽기]는 끈다.
 // bottomBar: true — 폰 맨 위 하위 탭 줄(menu-sub-tabs.js)을 두지 않고 그 칸 화면들이 아래 떠 있는 막대를 쓴다.
 //   RTB2(2026-12-10 사용자 결정, 요청 3992): [읽기]는 아래 막대 [읽을 거리 · 저장한 글 · 밑줄 · 메모] + 머리 제목 고르기(read-bar-model.mjs).
+// rows: 보이는 줄 목록이 하위 화면 목록(sub)과 다른 칸. 줄 하나가 하위 화면 여럿을 맡거나(views) 한 화면 안 보기(tab)를 연다.
+//   PC 왼쪽 하위 줄(topbar-actions.js)과 [읽기] 아래 막대(read-bar-model.mjs)가 같은 이 표 하나(navRowsOf)를 읽는다 — 두 벌 목록 없음.
+//   RLN1(2026-12-10 사용자 결정, 요청 4014): [읽기] 왼쪽 하위 줄 = 아래 막대와 같은 [읽을 거리 · 저장한 글 · 밑줄 · 메모]. 추천·아스날은 줄이 아니라
+//   '읽을 거리' 줄이 맡는 화면(제목 '읽을 거리 ▾' 고르기 [전체·추천·아스날]로 간다). sub는 화면 목록(기능 키·머리 이름·잠금 줄이 읽는다) 그대로다.
 // 화면 내용은 그대로이고 들어가는 길과 이름만 바뀌었다(라우터 화면 이름·주소·서버 이름은 그대로).
 const ICON = Object.freeze({
   files: 'M3 6h7l2 2h9v11H3zM3 10h18',
   library: 'M4 4h16v5H4zM5 9v11h14V9M10 13h4',
   outside: 'M4 5h11v14H4zM15 8h5v9a2 2 0 0 1-2 2h-3M7 9h5M7 12h5M7 15h3',
   reading: 'M6 3h12v18l-6-4-6 4zM9 8h6M9 11h4',
+  marks: 'M7 4v7a5 5 0 0 0 10 0V4M5 20h14',
+  memos: 'M5 4h14v11l-5 5H5zM14 20v-5h5M8 8h8M8 12h5',
   recs: 'M12 3l2.6 5.4 5.9.9-4.3 4.2 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.3l5.9-.9z',
   arsenal: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7l3.5 2.5-1.3 4h-4.4l-1.3-4zM12 3v4m3.5 2.5 4.6-1.5m-5.9 5.5 2.8 3.8m-7.2-3.8L7 17.3m1.5-7.8L3.9 8',
   team: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 9v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 3 4v2',
@@ -45,6 +51,8 @@ const ICON = Object.freeze({
 // short: 좁은 폭에서 한 줄에 안 들어갈 때만 쓰는 짧은 이름(FILES-머리한줄 — 읽기 이름은 늘 긴 이름, menu-sub-tabs.js가 폭을 재어 고른다).
 // wordSlot: 이름을 word(이름, 자리)로 그리는 줄(사람이 고친 이름 칸이 있는 줄 — [조직·사업]의 '조직 관리#tab'·'사업 관리#tab', custom-words-model.mjs).
 const sub = (view, label, feature, short, wordSlot) => Object.freeze({view, label, icon: ICON[view], ...(feature ? {feature} : {}), ...(short ? {short} : {}), ...(wordSlot ? {wordSlot} : {})});
+// 보이는 줄(rows): id, 이름, 맡는 하위 화면들(views — 기능 키는 그 화면의 sub에서), 한 화면 안 보기(tab, 없으면 '').
+const row = (id, label, views, tab = '', icon = ICON[tab || views[0]]) => Object.freeze({id, label, views: Object.freeze(views), tab, icon});
 export const ITEMS = Object.freeze([
   {id: 'home', label: '홈', view: 'home', icon: 'M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9'},
   // NAV-잊지말기메뉴뺌(2026-11-30 16:45 사용자 결정 "메뉴에 잊지 말기는 아예 없애주고 … 그 소식이 있을 때마다 보이는 그걸로만 하자"): [잊지 말기]는 메뉴 칸이 아니다
@@ -53,7 +61,8 @@ export const ITEMS = Object.freeze([
   // S68-09 READ-읽을거리함: 저장한 글은 모든 사람. NEWS-운영자만(S63-03): 읽을 거리(id outside 시절)는 운영자 기능 키 'outside'. 주소 개편 ② E1: 아스날은 키 'arsenal'.
   // NAV-파일·읽기합침: 셋을 [읽기] 한 칸으로. 자리는 옛 저장한 글 자리(위 메뉴 맨 앞), 옛 reading·outside·news·arsenal 칸은 OLD_IDS가 read로 읽는다.
   {id: 'read', label: '읽기', view: 'outside', firstSub: true, tabSwipe: false, bottomBar: true, group: ['outside', 'recs', 'reading', 'arsenal'], icon: ICON.reading,
-    sub: Object.freeze([sub('outside', '읽을 거리', 'outside'), sub('recs', '추천', 'outside'), sub('reading', '저장한 글'), sub('arsenal', '아스날', 'arsenal')])},
+    sub: Object.freeze([sub('outside', '읽을 거리', 'outside'), sub('recs', '추천', 'outside'), sub('reading', '저장한 글'), sub('arsenal', '아스날', 'arsenal')]),
+    rows: Object.freeze([row('feed', '읽을 거리', ['outside', 'recs', 'arsenal']), row('saved', '저장한 글', ['reading']), row('marks', '밑줄', ['reading'], 'marks'), row('memos', '메모', ['reading'], 'memos')])},
   {id: 'calendar', label: '일정', view: 'calendar', group: ['calendar', 'tasks', 'diary'], icon: 'M5 5h14v16H5zM8 3v4m8-4v4M5 10h14', pc: ['tasks', 'diary']},
   {id: 'note', label: '노트', kind: 'note', icon: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'},
   // MTG-프로젝트합치기 3단계: [프로젝트] 메뉴는 없다. 사업영역 관리 화면(라우터 이름 projects)은 사업 보고 ⋯ 안에서 열고, 하단바·왼쪽 메뉴에서는 사업 보고 칸이 그 화면을 맡는다.
@@ -142,6 +151,24 @@ export const featureOfView = view => SUB_VIEWS.get(view)?.feature || null;
 const allowed = (entry, features) => !entry.feature || !Array.isArray(features) || features.includes(entry.feature);
 /** 메뉴 칸의 하위 줄 목록. features가 목록이 아니면(서버 답 전) 빼지 않는다 — 운영자 화면이 답을 기다리는 동안 줄이 빠졌다 생기지 않게. */
 export const subsOf = (id, features = null) => (KNOWN.get(id)?.sub || []).filter(s => allowed(s, features));
+/** 메뉴 칸의 보이는 줄 목록(PC 왼쪽 하위 줄·[읽기] 아래 막대가 같이 읽는다). rows가 없는 칸은 하위 화면 하나가 줄 하나.
+ * 줄: {id, label, view(누르면 여는 화면 = 맡는 화면 중 이 사람에게 있는 첫 화면), views(이 사람에게 있는 맡는 화면들), tab, icon, short?, wordSlot?, feature?}.
+ * 맡는 화면이 하나도 없는 줄(운영자 기능이 없는 사람의 '읽을 거리')은 빠진다. features null = 모름(빼지 않음). */
+export function navRowsOf(id, features = null) {
+  const item = KNOWN.get(id);
+  if (!item) return [];
+  const subs = subsOf(id, features);
+  if (!item.rows) return subs.map(s => Object.freeze({...s, id: s.view, views: Object.freeze([s.view]), tab: ''}));
+  const have = new Set(subs.map(s => s.view));
+  return item.rows.map(r => ({...r, views: Object.freeze(r.views.filter(v => have.has(v)))})).filter(r => r.views.length).map(r => Object.freeze({...r, view: r.views[0]}));
+}
+/** 그려 둔 하위 줄이 지금 줄 목록과 같은지 보는 열쇠(PC 왼쪽 하위 줄 data-nav-key — index.html 처음 모양과 같으면 다시 그리지 않는다). label = 보이는 이름(고친 이름 칸을 거친 글자). */
+export const navRowKey = (r, entry, label = r.label) => `${r.id}:${r.view === entry && !r.tab ? 'g' : 'v'}:${r.views.join(' ')}:${r.tab}:${label}`;
+/** 지금 화면(view)·그 화면 안 보기(tab) → 그 칸에서 고른 줄 id(없으면 null). 보기가 맞는 줄이 먼저, 없으면 보기 없는 줄. */
+export function navRowAt(id, view, tab = '', features = null) {
+  const rows = navRowsOf(id, features).filter(r => r.views.includes(view));
+  return (rows.find(r => r.tab && r.tab === tab) || rows.find(r => !r.tab))?.id || null;
+}
 /** 메뉴 칸을 누르면 여는 화면. firstSub 칸은 보이는 첫 하위 화면([읽기] → 읽을 거리, 운영자 기능이 없는 사람은 저장한 글). */
 export function viewOf(id, features = null) {
   const item = KNOWN.get(id);

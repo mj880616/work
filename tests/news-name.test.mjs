@@ -39,8 +39,9 @@ test("화면 이름은 '읽을 거리'(라우터 outside·기능 키 outside 그
   assert.equal(read?.label, '읽기');
   assert.deepEqual(read.sub.map(s => [s.view, s.label, s.feature || '']), [['outside', '읽을 거리', 'outside'], ['recs', '추천', 'outside'], ['reading', '저장한 글', ''], ['arsenal', '아스날', 'arsenal']]);
   const html = readFileSync(join(APP, 'index.html'), 'utf8');
-  assert.match(html, /data-goto="outside" href="\.\/\?view=news">읽을 거리</);
-  assert.match(html, /data-view="reading" href="\.\/\?view=reading">저장한 글</);
+  // RLN1(2026-12-10 사용자 결정, 요청 4014): 왼쪽 하위 줄은 아래 막대와 같은 [읽을 거리 · 저장한 글 · 밑줄 · 메모](추천·아스날은 '읽을 거리' 줄이 맡는 화면).
+  assert.match(html, /data-read-bar-item="feed" data-nav-views="outside recs arsenal" data-nav-entry="outside" href="\.\/\?view=outside">읽을 거리</);
+  assert.match(html, /data-read-bar-item="saved" data-nav-views="reading" href="\.\/\?view=reading">저장한 글</);
   const top = readFileSync(join(APP, 'topbar-actions.js'), 'utf8');
   assert.equal((top.match(/outside:'읽을 거리'/g) || []).length, 2, '폰 머리줄·위쪽 줄 화면 이름');
   assert.match(top, /reading:'저장한 글'/);

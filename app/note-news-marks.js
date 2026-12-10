@@ -4,6 +4,7 @@ import {treeIconHtml} from './tree-icons.js';
 import {loadHighlights, highlightsNow, onHighlightRows, openMarkMenu} from './text-highlights.js';
 import {highlightRowHtml} from './now-highlights.js';
 import {readSavedRows} from './now-saved.js';
+import {CHANGED as READING_CHANGED, listItems, removeItem} from './reading-data.js';
 import {freshRead} from './quick-act.js';
 import {myFeaturesOrNull} from './my-features.js';
 import {bindNowRows, hoverActsHtml} from './now-row-acts.js';
@@ -11,10 +12,16 @@ import {ribbonHtml} from './row-marks.mjs';
 import {canDeleteNews} from './now-marks.js';
 import {requestNewsOpen} from './news-request.mjs';
 import {openOnScreen} from './source-open.js';
-import {notify} from './small-notice.js';
+import {notify, askConfirm} from './small-notice.js';
+import {openRowMenu, appMenuPoint} from './row-menu.js';
 import {sourceTag, quoteGone} from './text-highlights-model.mjs';
-import {visibleMarks, marksNewsOn, NEWS_HL, NEWS_SAVED, isNewsAt, NEWS_NAMES, SAVED_KINDS, keepSavedKind, filterSavedKind, savedLine, newsSearch, searchHead, hlGroupsPresent, keepHlGroup, hlRowsOf} from './note-news-marks-model.mjs';
-const readSavedFresh = () => freshRead(() => readSavedRows()); // UI-바로반영(이슈 3885): 누른 뜻이 서버에 들어간 뒤에 읽는다(옛 목록이 방금 누른 화면을 덮지 않게)
+import {visibleMarks, marksNewsOn, NEWS_HL, NEWS_SAVED, isNewsAt, NEWS_NAMES, SAVED_KINDS, keepSavedKind, filterSavedKind, savedEntries, savedLine, newsSearch, searchHead, hlGroupsPresent, keepHlGroup, hlRowsOf} from './note-news-marks-model.mjs';
+// SVN1(요청 이슈 3985): '저장한 글' 칸의 줄은 읽기 › 저장한 글과 같은 읽기(reading-data.js listItems — 표 app_reading_items 전부)에서 온다.
+// 폰 공유하기·주소 직접 넣기·News 저장 어느 길로 넣었든 같은 표의 줄이라 저절로 함께 보인다(따로 채우기·복사본 없음).
+// UI-바로반영(이슈 3885): 누른 뜻이 서버에 들어간 뒤에 읽는다(옛 목록이 방금 누른 화면을 덮지 않게).
+const readSavedFresh = () => freshRead(() => listItems()).then(rows => (Array.isArray(rows) ? savedEntries(rows) : null));
+// 내가 넣은 기사의 [기사 삭제] 판단에만 쓰는 News 글 칸(기사 origin·manual_at). 못 읽어도 줄은 그대로 보인다.
+const readArticles = () => readSavedRows().then(rows => new Map((rows || []).filter(r => r?.type === 'news').map(r => [r.id, r.row]))).catch(() => new Map());
 // NOTE-News밑줄보관보기(명진 11/15 '가'·'추천대로', 시안 docs/design/mockups/note-news-marks.html ①~④):
 // 노트 [폴더] 목록 맨 아래(폴더 없음 밑) 얇은 줄 'News에서' + [밑줄 n]·[보관한 글 n]. 노트가 아니라 News와 같은 서버 자료를 그대로 읽어 보인다 —
 // 밑줄은 text-highlights.js가 들고 있는 같은 목록(News에서 지우거나 메모를 고치면 이 칸도 바로 같게), 보관한 글은 읽을 거리 [News]와 같은 읽기(now-saved.js readSavedRows — S68-24 News [보관] 탭은 없앰).
@@ -32,13 +39,12 @@ const readSavedFresh = () => freshRead(() => readSavedRows()); // UI-바로반�
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const MORE = '<span class="more-dots" aria-hidden="true">⋯</span>';
-const nameOf = key => window.KPTUOutside?.sourceName?.(key) || null;
 
 // onChange(): 자료가 새로 왔다(껍데기가 목록을 다시 그린다 — 줄 수·찾은 수가 바뀜).
 // openNote(noteId, highlightId): 노트 밑줄을 그 노트 그 자리로 연다. noteText(noteId): 노트 글자(raw_text), 노트가 없으면 null, 아직 모르면 undefined.
 // noteHidden(noteId): 그 노트가 잠근 노트 폴더에 있어 가려졌나(SEC-기능PIN잠금 S67-14) — 그 노트 밑줄은 '밑줄' 목록에 두지 않는다.
 export function createNoteNewsMarks({head, box, onChange = () => {}, openNote = null, noteText = () => undefined, noteHidden = () => false} = {}) {
-  let saved = null, savedFailed = false, hlFailed = false, kind = 'all', seq = 0, off = false;
+  let saved = null, savedFailed = false, hlFailed = false, kind = 'all', seq = 0, off = false, arts = new Map();
   // NEWS-운영자만(S63-03): News는 운영자 기능 키 'outside'가 있는 계정만. 키가 없다는 답이면 '보관한 글' 줄을 빼고(읽지도 않음) 밑줄은 노트 밑줄만 보인다
   // (News·텔레그램 밑줄은 누르면 News로 가므로). 모인 밑줄·보관은 지우지 않는다. 답을 모르면(null) 지금처럼 다 보인다(메뉴 myFeaturesOrNull 규칙과 같음).
   let newsOn = true;
@@ -52,8 +58,9 @@ export function createNoteNewsMarks({head, box, onChange = () => {}, openNote = 
     if (my !== seq) return;
     newsOn = marksNewsOn(features);
     if (!newsOn) { saved = []; savedFailed = false; }
-    const [hl, sv] = await Promise.allSettled([loadHighlights({force: true}), newsOn ? readSavedFresh() : Promise.resolve([])]);
+    const [hl, sv, ar] = await Promise.allSettled([loadHighlights({force: true}), newsOn ? readSavedFresh() : Promise.resolve([]), newsOn ? readArticles() : Promise.resolve(new Map())]);
     if (my !== seq) return;
+    if (ar.status === 'fulfilled') arts = ar.value;
     hlFailed = hl.status === 'rejected' && !highlightsNow();
     if (sv.status === 'fulfilled' && sv.value) { saved = sv.value; savedFailed = false; }
     else if (sv.status === 'rejected' || sv.value === null) savedFailed = !saved;
@@ -65,6 +72,8 @@ export function createNoteNewsMarks({head, box, onChange = () => {}, openNote = 
     try { const got = await readSavedFresh(); if (my === seq && got) { saved = got; savedFailed = false; } } catch { /* 그대로 */ }
     if (my === seq) onChange();
   }
+  // 저장한 글 표가 바뀌면(공유하기로 넣기·저장한 글 화면에서 삭제 등 reading-data.js 쓰기) 이 칸도 다시 읽는다 — 두 목록이 늘 같다.
+  window.addEventListener(READING_CHANGED, () => { if (!off && saved) void reloadSaved(); });
   onHighlightRows(() => { if (!off) onChange(); }); // V91-HL4: 밑줄·형광 줄 메모가 바뀌면
   const svCount = () => saved?.length ?? null;
 
@@ -83,12 +92,13 @@ export function createNoteNewsMarks({head, box, onChange = () => {}, openNote = 
   const gone = h => { if (h?.source_type !== 'note') return false; const t = noteText(h.source_id); return t !== undefined && quoteGone(t, h.quote); };
   const hlRows = (list, tag = '') => list.map(h => highlightRowHtml(h, {tag, src: sourceTag(h), gone: gone(h)})).join('');
   function savedRowHtml(r, tag = '') {
-    const l = savedLine(r, nameOf);
+    const l = savedLine(r);
     // 보관 = 별표(S67-09). S67-11: ★은 단추 — 누르면 보관에서 빼기(News 줄 ★과 같은 dropSaved, 5초 [되돌리기]). 찾기 결과 꼬리표 줄은 그대로 글자.
     const mark = tag ? `<span class="nnm-tag">${esc(tag)}</span>` : '';
     const star = tag ? '' : ribbonHtml('nnm-star'); // V91-HL5: 별표 대신 책갈피 리본(News 줄과 같은 부품 row-marks.mjs)
-    const del = r.type === 'news' && canDeleteNews(r.row);
-    return `<div class="nnm-sv now-row" data-nw-key="${esc(l.key)}">${star}<button type="button" class="ghost nnm-open" data-nnm-saved="${esc(l.key)}">${mark}<span class="nnm-t">${esc(l.title)}</span><span class="nnm-m">${esc([l.media, l.day].filter(Boolean).join(' · '))}</span></button>${hoverActsHtml({saved: true, canDelete: del})}<button type="button" class="icon-btn basket-row-more" data-now-more aria-haspopup="true" aria-expanded="false" aria-label="저장한 글 메뉴">${MORE}</button></div>`;
+    const del = l.link?.type === 'news' && canDeleteNews(arts.get(l.link.id));
+    // 원래 글 연결이 없는 줄(공유하기·주소 넣기)은 마우스 단추 없이 ⋯·우클릭 [삭제]만(저장한 글 화면 직접 넣은 줄 삭제와 같은 묻고 지우기).
+    return `<div class="nnm-sv now-row" data-nw-key="${esc(l.key)}">${star}<button type="button" class="ghost nnm-open" data-nnm-saved="${esc(l.key)}">${mark}<span class="nnm-t">${esc(l.title)}</span><span class="nnm-m">${esc([l.media, l.day].filter(Boolean).join(' · '))}</span></button>${l.link ? hoverActsHtml({saved: true, canDelete: del}) : ''}<button type="button" class="icon-btn basket-row-more" data-now-more aria-haspopup="true" aria-expanded="false" aria-label="저장한 글 메뉴">${MORE}</button></div>`;
   }
   // 밑줄 목록(노트 [밑줄] 보기): group = 출처 칩, query = 위 찾기 칸 글자.
   function hlListHtml({group = '', query = ''} = {}) {
@@ -113,7 +123,7 @@ export function createNoteNewsMarks({head, box, onChange = () => {}, openNote = 
     if (hlView) { head.hidden = true; head.replaceChildren(); box.hidden = false; box.innerHTML = hlListHtml({group, query}); return; }
     if (!folderView) { clear(); return; }
     if (query) {
-      const hit = newsSearch({highlights: hlNow() || [], saved: saved || [], query, nameOf});
+      const hit = newsSearch({highlights: hlNow() || [], saved: saved || [], query});
       head.hidden = false;
       head.innerHTML = `<span class="nnm-q">'${esc(query)}' 찾은 것</span><span class="nnm-n">${esc(searchHead(notes, hit.highlights.length, hit.saved.length))}</span>`;
       const rows = hlRows(hit.highlights, '밑줄') + hit.saved.map(r => savedRowHtml(r, '저장한 글')).join('');
@@ -135,10 +145,30 @@ export function createNoteNewsMarks({head, box, onChange = () => {}, openNote = 
   }
   function clear() { if (head) { head.hidden = true; head.replaceChildren(); } if (box) { box.hidden = true; box.replaceChildren(); } }
   // 노트 검색에 걸린 밑줄·보관 수(껍데기의 '맞는 노트 없음'을 가린다).
-  const hits = query => { if (!query) return 0; const h = newsSearch({highlights: hlNow() || [], saved: saved || [], query, nameOf}); return h.highlights.length + h.saved.length; };
+  const hits = query => { if (!query) return 0; const h = newsSearch({highlights: hlNow() || [], saved: saved || [], query}); return h.highlights.length + h.saved.length; };
 
   // S71-76 NAV-뒤로가기직전화면: 다른 화면(읽을 거리·저장한 글·브리핑 룸)으로 가는 길은 openOnScreen 한 길 — 뒤로가기 한 번 = 노트 그 목록 그 자리.
   const goNews = () => openOnScreen('outside');
+  const readingIdOf = el => { const k = String(el?.dataset?.nwKey || ''); return k.startsWith('reading:') ? k.slice('reading:'.length) : ''; };
+  // 줄 열기: News 글을 가리키는 줄은 News 그 글(옛 길 그대로), 그 밖은 저장한 글 화면 그 글(밑줄 '저장한 글' 출처와 같은 길).
+  function openSaved(key) {
+    if (key.startsWith('reading:')) { window.KPTUReadingOpen = {id: key.slice('reading:'.length)}; void openOnScreen('reading'); return; }
+    const [type, id] = key.split(':');
+    if (requestNewsOpen({type, id})) void goNews();
+  }
+  async function removePlain(id, anchor) {
+    if (!(await askConfirm(anchor, {text: '이 글을 삭제할까요?', ok: '삭제'}))) return;
+    try { await removeItem(id); }
+    catch { notify('삭제하지 못했어요 · 잠시 뒤 다시', {error: true, record: false}); return; }
+    if (saved) saved = saved.filter(e => e.key !== id);
+    notify('삭제했어요', {record: false});
+    onChange();
+  }
+  function plainMenu(trigger, el, at = null) {
+    const id = readingIdOf(el);
+    openRowMenu(trigger, {key: 'reading:' + id, title: (el.querySelector('.nnm-t')?.textContent || '').trim(), at, row: el,
+      items: [{id: 'delete', label: '삭제'}], run: k => { if (k === 'delete') void removePlain(id, el); }});
+  }
   const openSummaryForMark = async h => {
     try {
       const [m, model] = await Promise.all([import('./summary-note-create.js'), import('./summary-note-model.mjs')]);
@@ -160,12 +190,21 @@ export function createNoteNewsMarks({head, box, onChange = () => {}, openNote = 
     if (b.matches('[data-nh-more]') && b.dataset.hlId) { openMarkMenu(b, {onSource: openHighlight}); return; }
     if (b.matches('[data-nh-open]')) { openHighlight((hlNow() || []).find(x => x.id === b.dataset.nhOpen)); return; }
     if (b.matches('[data-nnm-kind]')) { kind = keepSavedKind(b.dataset.nnmKind); onChange(); box.querySelector(`[data-nnm-kind="${kind}"]`)?.focus({preventScroll: true}); return; }
-    if (b.matches('[data-nnm-saved]')) { const [type, id] = String(b.dataset.nnmSaved).split(':'); if (requestNewsOpen({type, id})) void goNews(); return; }
+    if (b.matches('[data-nnm-saved]')) { openSaved(String(b.dataset.nnmSaved)); return; }
+    if (b.matches('[data-now-more]')) { const el = b.closest('[data-nw-key]'); if (readingIdOf(el)) plainMenu(b, el); return; }
+  });
+  // 원래 글 연결이 없는 줄 우클릭(PC) — News 줄은 bindNowRows가 연다.
+  box?.addEventListener('contextmenu', e => {
+    const el = e.target.closest?.('[data-nw-key]');
+    if (!el || !box.contains(el) || !readingIdOf(el)) return;
+    const at = appMenuPoint(e, el); if (!at) return;
+    e.preventDefault();
+    plainMenu(el, el, at);
   });
   bindNowRows(box, {row: '[data-nw-key]', saved: true, titleOf: el => el.querySelector('.nnm-t')?.textContent || '',
     itemOf: el => { const [type, id] = String(el.dataset.nwKey || '').split(':'); return (type === 'outside' || type === 'news') && id ? {type, id} : null; },
-    canDelete: item => item.type === 'news' && canDeleteNews((saved || []).find(r => r.type === 'news' && r.id === item.id)?.row),
-    changed: (item, k, on) => { if ((k === 'release' || (k === 'delete' && on)) && saved) saved = saved.filter(r => !(r.type === item.type && r.id === item.id)); onChange(); void reloadSaved(); }});
-  return {load, paint, navHtml, hits, clear, hlGroups, keepGroup, reset: () => { seq++; off = true; newsOn = true; saved = null; savedFailed = false; hlFailed = false; kind = 'all'; clear(); }};
+    canDelete: item => item.type === 'news' && canDeleteNews(arts.get(item.id)),
+    changed: (item, k, on) => { if ((k === 'release' || (k === 'delete' && on)) && saved) saved = saved.filter(e => !(e.link?.type === item.type && e.link?.id === item.id)); onChange(); void reloadSaved(); }});
+  return {load, paint, navHtml, hits, clear, hlGroups, keepGroup, reset: () => { seq++; off = true; newsOn = true; saved = null; savedFailed = false; hlFailed = false; kind = 'all'; arts = new Map(); clear(); }};
 }
 export {NEWS_HL, NEWS_SAVED, isNewsAt};
