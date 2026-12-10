@@ -374,8 +374,6 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       state.failPost = true;
       let release;
       const held = new Promise(r => { release = r; });
-      // PHO3 ②: 자동 말을 고치면 짝 기록 함수(app_photo_word_learn) 한 번.
-    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/rpc/app_photo_word_learn', r => { state.learns.push(r.request().postDataJSON()); return state.failLearn ? r.fulfill({ status: 404, json: { code: 'PGRST202', message: 'not found' } }) : r.fulfill({ status: 204, body: '' }); });
     await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_photo_words', async r => { if (r.request().method() === 'POST') await held; return r.fallback(); });
       await dlg.locator('[data-pi-words]').getByRole('button', { name: '+ 추가' }).click();
       await typeKorean(dlg.locator('[data-pi-word-input="new"]'), '가짜실패');
