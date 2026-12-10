@@ -45,6 +45,9 @@ const REVIEWED = {
   // 조직 이름은 읽지 않고, 노트는 거울 함수가 그 조직 행의 작업공간에만 쓴다. 실행 줄에는 건수만 남는다.
   'private.app_record_note_backfill': /select o\.id from public\.app_suborganizations o\s+where o\.deleted_at is null and \(new\.workspace_id is null or o\.workspace_id = new\.workspace_id\)[\s\S]*l\.workspace_id = o\.workspace_id[\s\S]*b\.workspace_id = o\.workspace_id/i,
   'public.app_record_note_save': /not private\.app_is_workspace_owner\(n\.workspace_id\)[\s\S]*from public\.app_suborganizations s\s+where s\.id = n\.record_ref and s\.workspace_id = n\.workspace_id/i,
+  // NTR5 사업 영역 이름으로 찾기(20261210230000): 트리거·소급에서만 불리고(실행권 없음) 조직 이름은 그 보고 작업공간(p_ws) 안에서 비교에만 쓴다.
+  // 돌려주는 값은 같은 작업공간 사업 영역 id 하나뿐(이름 없음). 연결 줄·보고도 같은 작업공간만.
+  'private.app_report_area_by_name': /from public\.app_suborganizations so[\s\S]*l\.workspace_id = p_ws[\s\S]*m\.workspace_id = p_ws[\s\S]*where so\.workspace_id = p_ws/i,
 };
 
 test('조직 표를 읽는 SECURITY DEFINER 함수는 검토한 목록뿐이고, 모두 작업공간 조건으로 묶인다', () => {
