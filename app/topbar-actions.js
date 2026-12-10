@@ -342,8 +342,8 @@ window.addEventListener('kptu:view-changed',event=>{
   // 본문 날짜 줄 끝 돋보기(journal.js). 전체 검색 화면은 이름('검색')이 있어 머리줄(그 칸)이 보인다(이름 글자는 topbar-actions.css가 뺀다).
   paintMobileName(event.detail?.view);
 });
-// RTB2(2026-12-10 사용자 결정, 요청 3992): 폰 머리 이름 칸의 유일한 그리는 곳. [읽기] 화면은 read-title.js 마디(읽을 거리 칸은 '읽을 거리 ▾' 고르기 단추,
-// 저장한 글 화면은 지금 보기 이름 — 저장한 글·밑줄·메모), 그 밖은 화면 이름 글자. 저장한 글 보기가 바뀌면(kptu:read-place) 다시 그린다.
+// RTB2(2026-12-10 사용자 결정, 요청 3992): 폰 머리 이름 칸의 유일한 그리는 곳. [읽기] 화면은 read-title.js 마디('읽기' + 읽을 거리 칸만 작은 '전체 ▾' — RLB1),
+// 그 밖은 화면 이름 글자. 저장한 글 보기가 바뀌면(kptu:read-place) 다시 그린다.
 function paintMobileName(view=window.KPTURouter?.current){
   const name=document.querySelector('[data-mobile-view-name]');if(!name)return;
   const read=readTitle(view);
@@ -645,10 +645,11 @@ function paintWhere(view=window.KPTURouter?.current){
   if(!whereList)return;
   // HOME-업무일지홈: 홈 본문 맨 위가 고른 날짜 제목이라(journal.js) 상단 줄에는 날짜를 두지 않는다.
   const parts=[];
-  const groupKey=GROUPS[view]||null;
+  // RLB1(2026-12-10 사용자 결정, 요청 4014): [읽기] 네 화면의 이름은 묶음 이름과 같은 '읽기' 하나(read-title.js) — 묶음 머리 '읽기 ›'를 앞에 또 두지 않는다.
+  const read=readTitle(view);
+  const groupKey=read?null:GROUPS[view]||null;
   if(groupKey)parts.push({name:GROUP_HEAD[groupKey].name,go:GROUP_HEAD[groupKey].view});
   // BASKET-정리함이름: 정리함 and 노트 are two menu items, so the top line names the one shown (no group word).
-  const read=readTitle(view); // RTB2: [읽기] 화면 이름은 제목 고르기와 같은 뜻(읽을 거리·추천·아스날·저장한 글·밑줄·메모)
   const screenName=read?read.text:view==='basket'&&basketKind==='note'?'노트':VIEW_NAMES[view]||'';
   parts.push({name:screenName,read});
   // UI-PC손맛묶음 ⑤: the browser tab names the screen shown (one painter: this one). The open item's name is not put in the tab.

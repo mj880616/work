@@ -1,7 +1,7 @@
 // RTB2(2026-12-10 사용자 결정, 요청 이슈 3992 "D안 + 고르기는 C안처럼 제목에서"): [읽기] 칸의 아래 떠 있는 막대·머리 제목 고르기의 순수 계산.
 // DOM·네트워크 없음(node --test로 시험). 그리기는 read-bar.js(아래 막대·고르기 창)와 read-title.js(머리 제목 단추) 둘이 이 결과대로만 한다.
 // - 아래 막대 한 줄: [읽을 거리 · 저장한 글 · 밑줄 · 메모]. 맨 위 하위 탭 줄([읽을 거리·추천·저장한 글·아스날])은 없다(menu-model.mjs bottomBar).
-// - '읽을 거리' 안에서 [전체 · 추천 · 아스날]을 고른다: 머리 제목 '읽을 거리 ▾'를 누르면 바로 고르기 창. 고른 것이 제목에 보인다('추천 ▾').
+// - '읽을 거리' 안에서 [전체 · 추천 · 아스날]을 고른다: 머리 제목 '읽기' 옆 작은 '전체 ▾'를 누르면 바로 고르기 창. 고른 것이 그 자리에 보인다('추천 ▾', RLB1).
 // - 밑줄·메모 = 내가 남긴 것 모아 보기(읽을 거리·저장한 글 어디서 남겼든) — 저장한 글 화면(reading)의 밑줄·메모 보기 한 곳이 그린다.
 // - 라우터 화면 이름·주소(?view=outside|recs|reading|arsenal, reading ?tab=marks|memos)는 그대로라 옛 주소·뒤로가기가 그대로 새 자리로 열린다.
 // RLN1(2026-12-10, 요청 4014): 막대 칸 목록·눌린 칸은 메뉴 표의 [읽기] 줄 목록(menu-model.mjs navRowsOf·navRowAt) 한 곳 — PC 왼쪽 하위 줄과 같은 목록.
@@ -35,9 +35,10 @@ export function targetOf(id, {lastFeed = '', features = null} = {}) {
   return null;
 }
 
-/** 머리 제목. 읽을 거리 칸은 고르기 단추(pick: true) — 전체면 '읽을 거리', 아니면 고른 이름. 나머지는 그 이름(고르기 없음). */
-export function titleOf(view, tab = '') {
-  if (isFeedView(view)) return {text: view === 'outside' ? '읽을 거리' : PICK_LABEL[view], pick: true};
+/** 머리 제목. RLB1(2026-12-10 사용자 결정, 요청 4014 "머리 제목은 네 화면 모두 '읽기' 고정, 읽을 거리 화면만 옆에 작은 '전체 ▾'"):
+ *  글자는 늘 '읽기'(text), 읽을 거리 칸(전체·추천·아스날)에서만 옆 작은 고르기 단추(pick = 고른 이름). 저장한 글·밑줄·메모는 pick 없음(막대가 그 칸을 보인다). */
+export function titleOf(view) {
+  if (isFeedView(view)) return {text: '읽기', pick: PICK_LABEL[view]};
   if (view !== 'reading') return null;
-  return {text: tab === 'marks' ? '밑줄' : tab === 'memos' ? '메모' : '저장한 글', pick: false};
+  return {text: '읽기', pick: ''};
 }
