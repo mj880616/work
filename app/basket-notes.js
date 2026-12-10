@@ -717,6 +717,29 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const photo = photoOnlyFile(note);
     return {title:[...noteLineTitle(note)].slice(0, 60).join(''), photo, file:photo ? null : fileOnlyFile(note)};
   }
+  // BOARD-그자리새노트(이슈 3642 결정 D): 빈 판 우클릭 자리. [새 노트 쓰기]는 그 자리 제목 입력칸(note-board newNoteAt) → Enter = 제목만 있는 새 노트를
+  // 그 보드 그 자리에(노트 만들기 createNoteDoc·보드 자리 boards.attach — owner 길 그대로, 새 표·권한 없음). 자리가 없으면(키보드로 메뉴) 판 가운데.
+  let boardMenuAt = null;
+  // 머리줄 시안 B(이슈 3642): 빈 판 우클릭 [새 상자] = 그 자리 새 상자(도구 줄 [+ 상자]·빈 곳 두 번 누르기와 같은 newText).
+  function newBoxOnBoard() {
+    const at = boardMenuAt; boardMenuAt = null;
+    const r = host.querySelector('[data-nb-scroll]')?.getBoundingClientRect();
+    board?.newTextAt(at?.x ?? (r ? r.left + r.width / 2 : 0), at?.y ?? (r ? r.top + r.height / 2 : 0));
+  }
+  function newNoteOnBoard() {
+    const at = boardMenuAt; boardMenuAt = null;
+    const r = host.querySelector('[data-nb-scroll]')?.getBoundingClientRect();
+    const x = at?.x ?? (r ? r.left + r.width / 2 : 0), y = at?.y ?? (r ? r.top + r.height / 2 : 0);
+    const boardId = boards.current();
+    if (!board || !boardId || !board.newNoteAt(x, y, async (title, point) => {
+      if (pick.active || busy) return;
+      let row;
+      try { row = await createNoteDoc({title, raw_text:''}, rt); } catch (e) { showToast(e?.message || '노트를 만들지 못했어요.'); return; }
+      takeNote(row);
+      if (boards.current() !== boardId) { showToast('노트를 만들었어요.'); return; }
+      boards.attach([row.id], point);
+    })) void openNew();
+  }
   let miniSession = null; // 미니맵 접기·펴기 — 이번 접속 화면 메모리(저장 없음)
   function paintBoard(m) {
     const box = host.querySelector('[data-note-board]');
@@ -731,7 +754,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       
       onMenu:(btn, x, y) => { window.KPTUContextMenu?.pinAt?.(btn, x, y); rowMenu(btn); },
       onCardLabel:(id, btn) => { const note = notes.find(n => n.id === id); if (note && !busy) void boards.relabel(note, btn); }, // BOARD-칸한종류: 카드 막대 [수정]
-      onBackgroundMenu:(x, y) => { if (busy || selected) return; window.KPTUContextMenu?.pinAt?.(box, x, y); openMenu(box, null, 'board'); },
+      onBackgroundMenu:(x, y) => { if (busy || selected) return; boardMenuAt = {x, y}; window.KPTUContextMenu?.pinAt?.(box, x, y); openMenu(box, null, 'board'); },
       onLinkAdd:link => boardLinks.add(link), onLinkChange:(id, patch) => { void boardLinks.update(id, patch); }, onLinkRemove:id => { void boardLinks.remove(id); },
       // S68-38c 글 상자 → S69-82 생각 지도 상자(그 보드에만 있는 짧은 글·가지, 서버 표 app_note_board_texts — 노트 목록·검색·폴더·태그와 무관).
       onTextAdd:text => boardLinks.addText(text), onTextChange:(id, patch) => { void boardLinks.updateText(id, patch); }, onTextsChange:list => { void boardLinks.updateTexts(list); },
@@ -1266,7 +1289,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   const menuItems = (note, from, folderId = null, {goto = false} = {}) => {
     if (from === 'file') return [['data-note-file-rename', '이름 수정'], ['data-note-file-detach', '빼기'], ['data-note-file-delete', '삭제', 'basket-menu-danger']];
     // UI-우클릭전수(2026-11-03): 빈 보드 우클릭 메뉴. [새 노트 쓰기]는 [+ 새 노트]와 같은 큰 쓰기 창(NQ1).
-    if (from === 'board') return [['data-nbb-newnote', '새 노트 쓰기'], ['data-nbb-export-pdf', 'PDF로 내보내기'], ['data-nbb-export-html', 'HTML로 내보내기']]; // S70-32 ③ (S71-50: 위에 배경색 고르기 — openMenu)
+    if (from === 'board') return [['data-nbb-newbox', '새 상자'], ['data-nbb-newnote', '새 노트 쓰기'], ['data-nbb-export-pdf', 'PDF로 내보내기'], ['data-nbb-export-html', 'HTML로 내보내기']]; // S70-32 ③ (S71-50: 위에 배경색 고르기 — openMenu)
     // ② '보일 칸': 체크 줄(누르면 그 칸 켜기·끄기, 메뉴는 열린 채). 제목은 늘 켜짐이라 없다. 맨 아래 [기본으로].
     if (from === 'cols') { const on = listCols(); return [...NOTE_COLS.map(k => [`data-nl-col-toggle="${k}" role="menuitemcheckbox" aria-checked="${on.includes(k)}"`, `<span class="nl-check" aria-hidden="true">${on.includes(k) ? '✓' : ''}</span>${LIST_COL_NAMES[k]}`]), ['data-nl-cols-reset', '기본으로']]; }
     // 폰 머리 줄 '수정한 날 순 ▾': ⋯ 메뉴의 정렬과 같은 값을 바로 고른다(폴더 = 수정한 날·내가 정한 순서, 목록 = 보일 칸의 정렬 칸).
@@ -2971,7 +2994,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       else if (b.hasAttribute('data-nx-sel-close')) endSelect();
       return;
     }
-    if (from.from === 'board') { if (b.hasAttribute('data-nbb-newnote')) void openNew(); else if (b.hasAttribute('data-nbb-export-pdf')) void exportThisBoard('pdf'); else if (b.hasAttribute('data-nbb-export-html')) void exportThisBoard('html'); return; }
+    if (from.from === 'board') { if (b.hasAttribute('data-nbb-newbox')) newBoxOnBoard(); else if (b.hasAttribute('data-nbb-newnote')) newNoteOnBoard(); else if (b.hasAttribute('data-nbb-export-pdf')) void exportThisBoard('pdf'); else if (b.hasAttribute('data-nbb-export-html')) void exportThisBoard('html'); return; }
     if (from.from === 'head' && b.hasAttribute('data-nx-hwp')) { openHwpView(); return; }
     if (from.from === 'folder' || from.from === 'head') {
       const id = from.from === 'folder' ? from.folderId : at === OUTSIDE ? null : at;
