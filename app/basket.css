@@ -475,6 +475,7 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 .nb-card.nb-card-photo.nb-drop-after { box-shadow:0 3px 0 0 var(--ds-project-purple); }
 .nb-pile-frame { position:absolute; outline:1px dashed var(--ds-project-purple); outline-offset:3px; border-radius:var(--ds-radius-control); pointer-events:none; z-index:0; }
 .nb-pile-frame[hidden] { display:none; }
+.nb:not(.nb-wiring,[data-nb-small]) .nb-card.nb-pile-on:not(.nb-multi) .nb-rz { display:block; } /* ② 묶음 크기 손잡이: 묶음 안 사진을 고르면 */
 /* 글 고치기: 상자 안 글(.nb-tx)은 보이지 않게 폭·높이만 잡고, 입력칸이 그 위에 겹친다(상자가 글 길이만큼 늘고 줄어듦). */
 .nb-text.nb-editing { cursor:text; }
 .nb-text.nb-editing .nb-tx { visibility:hidden; min-width:4em; }

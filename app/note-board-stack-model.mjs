@@ -124,3 +124,42 @@ export function stackFrame(places, id, isPhoto) {
   for (const k of ids) { const p = places.get(k), s = sizeOf(p); x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + s.w); y1 = Math.max(y1, p.y + s.h); }
   return {x:x0, y:y0, w:x1 - x0, h:y1 - y0};
 }
+
+// ---- BOARD-사진붙이기 ②(사용자 결정 ② '사진은 비율 유지, 묶음은 함께'): 크기 ----
+// 사진 카드는 네 모서리 손잡이만(옆 손잡이 없음 — 찌그러짐 방지), 묶음은 맨 아래 사진의 오른쪽 아래 손잡이 하나.
+export const PHOTO_HANDLES = Object.freeze(['nw', 'ne', 'se', 'sw']);
+export const STACK_HANDLES = Object.freeze(['se']);
+// 카드에 그릴 크기 손잡이: 사진 아님 = all, 혼자 사진 = 네 모서리, 묶음 = 맨 아래 사진만 오른쪽 아래.
+export function photoHandles(places, id, isPhoto, all) {
+  if (!isPhoto(id)) return all;
+  const ids = stackIdsOf(places, id, isPhoto);
+  if (ids.length < 2) return PHOTO_HANDLES;
+  return ids.at(-1) === id ? STACK_HANDLES : [];
+}
+const scaleFor = (start, handle, dx, dy) => {
+  const w = handle.includes('w') ? start.w - dx : start.w + dx, h = handle.includes('n') ? start.h - dy : start.h + dy;
+  const sx = w / Math.max(1, start.w), sy = h / Math.max(1, start.h);
+  return Math.abs(sx - 1) >= Math.abs(sy - 1) ? sx : sy; // 더 많이 끈 쪽을 따른다
+};
+// 비율 그대로 크기(모서리 손잡이). start = {x, y, w, h}, 반대편 모서리는 제자리. lim = {wMin, wMax, hMin, hMax}.
+export function ratioResize(start, handle, dx, dy, lim) {
+  const lo = Math.max(lim.wMin / start.w, lim.hMin / start.h), hi = Math.min(lim.wMax / start.w, lim.hMax / start.h);
+  const s = Math.max(lo, Math.min(Math.max(lo, hi), scaleFor(start, handle, dx, dy)));
+  const w = Math.round(start.w * s), h = Math.round(start.h * s);
+  return {x:Math.round(handle.includes('w') ? start.x + start.w - w : start.x), y:Math.round(handle.includes('n') ? start.y + start.h - h : start.y), w, h};
+}
+// 묶음 크기: 오른쪽 아래 손잡이를 (dx, dy)만큼 → 모두 같은 새 폭(높이는 각 사진 비율), 묶음 맨 위 왼쪽은 제자리.
+// 돌려주는 값: Map id → {x, y, w, h, stack}. 폭 범위 안, 어느 사진 높이도 범위를 넘지 않게.
+export function stackResize(places, ids, dx, dy, lim) {
+  if (!ids?.length) return new Map();
+  const top = places.get(ids[0]), w0 = sizeOf(top).w;
+  const h0 = ids.reduce((s, id) => s + fitHeight(places.get(id), w0), 0);
+  const s = scaleFor({w:w0, h:h0}, 'se', dx, dy);
+  // 어느 사진도 높이 범위를 넘지 않는 폭 범위(사진마다 높이 = 폭 × 비율).
+  let lo = lim.wMin, hi = lim.wMax;
+  for (const id of ids) { const z = sizeOf(places.get(id)), r = z.h / Math.max(1, z.w); lo = Math.max(lo, Math.ceil(lim.hMin / r)); hi = Math.min(hi, Math.floor(lim.hMax / r)); }
+  const w = Math.max(lo, Math.min(Math.max(lo, hi), Math.round(w0 * s)));
+  const packed = packColumn(places, ids, top.x, top.y, w), out = new Map();
+  for (const [id, r] of packed) out.set(id, {...r, stack:places.get(id).stack});
+  return out;
+}
