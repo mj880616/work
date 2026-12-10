@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시안: 탈퇴 전 마지막 백업 · 구독 칸</title>
+<style>
+:root{--bg:#f3f0e8;--card:#fffdf8;--line:#e3ded2;--ink:#2b2a26;--sub:#7a766c;--olive:#5b6b33;--danger:#9b3b2f;--warn:#fff4e5}
+*{box-sizing:border-box}
+body{margin:0;background:#dcd8cf;font:14px/1.45 "Noto Sans KR",system-ui,sans-serif;color:var(--ink);padding:16px}
+h1{font-size:18px;margin:0 0 4px}.lead{color:#555;margin:0 0 12px;font-size:13px;max-width:1300px}
+.row{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.cap{font-size:12px;color:#444;margin:0 0 6px;font-weight:600;width:412px}
+.frame{background:var(--bg);border:1px solid #bbb;border-radius:14px;overflow:hidden;width:412px;height:640px;position:relative}
+.top{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--card);font-weight:700;font-size:15px}
+.top .bk{color:var(--sub);font-weight:400}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:8px 10px;padding:9px 11px}
+.ln{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13px}
+.ln:first-child{border-top:0}.ln .r{margin-left:auto;color:var(--sub);font-size:12px}
+.muted{color:var(--sub);font-size:12px}
+.btn{display:inline-block;border:1px solid var(--line);background:#fff;border-radius:7px;padding:4px 10px;font-size:12.5px}
+.btn.p{background:var(--olive);color:#fff;border-color:var(--olive)}.btn.d{background:var(--danger);color:#fff;border-color:var(--danger)}.btn.dis{opacity:.45}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.18)}
+.dlg{position:absolute;left:12px;right:12px;top:90px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.steps{display:flex;gap:6px;font-size:11.5px;color:var(--sub);margin-bottom:8px}.steps b{color:var(--ink)}
+.acts{display:flex;gap:6px;justify-content:flex-end;margin-top:10px}
+.chk{font-size:12.5px;display:flex;gap:6px;align-items:center;padding:3px 0}
+.note{font-size:12px;color:#555;margin:8px 10px}
+</style>
+</head>
+<body>
+<h1>시안: 요청 #3648 — 탈퇴 전 마지막 백업(L1 가) · 구독 칸(판매 뒤)</h1>
+<p class="lead">폰 412 기준, 이름·날짜는 가짜, 금액은 쓰지 않는다. 결정 번호는 docs/design/sell-backup-leave.md 표.</p>
+<div class="row">
+ <div>
+  <p class="cap">1. [계정 삭제] 1단계 — 먼저 내 드라이브에 백업(건너뛸 수 있음)</p>
+  <div class="frame">
+   <div class="top"><span class="bk">‹</span>내 프로필</div>
+   <div class="card"><div class="ln">계정<span class="r">가짜@메일</span></div><div class="ln"><span class="btn">계정 삭제</span></div></div>
+   <div class="dim"></div>
+   <div class="dlg">
+    <div class="steps"><b>① 백업</b> › ② 확인</div>
+    <div style="font-weight:700;margin-bottom:4px">지우기 전에 내 드라이브에 백업할까요?</div>
+    <p class="muted" style="margin:0 0 6px">삭제하면 운영자도 되살릴 수 없어요. 백업은 내 구글 드라이브 'WORK ON+ 백업' 폴더에만 생겨요.</p>
+    <div class="chk">☑ 노트</div><div class="chk">☑ 조직 보고 · 사업 보고</div><div class="chk">☑ 회의 · 주간 보고</div><div class="chk muted">… 6가지 모두 고름</div>
+    <div class="acts"><span class="btn">건너뛰기</span><span class="btn p">지금 백업</span></div>
+    <p class="muted" style="margin:6px 0 0">드라이브를 연결하지 않았으면 이 단계 대신 한 줄: '드라이브가 연결돼 있지 않아 백업할 수 없어요' + [다음]</p>
+   </div>
+  </div>
+ </div>
+ <div>
+  <p class="cap">2. 백업이 끝나면 ② 확인(지금 창 그대로 + 구글 연결도 끊는다는 한 줄, L2 가)</p>
+  <div class="frame">
+   <div class="top"><span class="bk">‹</span>내 프로필</div>
+   <div class="dim"></div>
+   <div class="dlg">
+    <div class="steps">① 백업 ✓ › <b>② 확인</b></div>
+    <p style="margin:0 0 6px;font-size:13px">서버에 저장된 내 기록을 모두 삭제하고 로그아웃해요. <b>되돌릴 수 없어요.</b> 구글 연결도 함께 끊어요.</p>
+    <p class="muted" style="margin:0 0 6px">백업: 12.11 14:02 · WORK ON+ 백업/2026-12-11 ↗</p>
+    <p class="muted" style="margin:0">▸ 삭제되는 것 · 남는 것</p>
+    <div class="ln" style="margin-top:6px">확인을 위해 '삭제' 입력<span class="r"><span class="btn" style="width:90px">&nbsp;</span></span></div>
+    <div class="acts"><span class="btn">취소</span><span class="btn d dis">계정 삭제</span></div>
+   </div>
+  </div>
+ </div>
+ <div>
+  <p class="cap">3. (판매 뒤) 내 프로필 '구독' 칸 한 줄 + 구독 중 삭제는 해지 먼저(L3 가)</p>
+  <div class="frame">
+   <div class="top"><span class="bk">‹</span>내 프로필</div>
+   <div class="card">
+    <div class="ln"><b>구독</b><span class="r">무료 기간 · ○월 ○일까지</span></div>
+    <div class="ln"><span class="muted">끝나면 읽기·내보내기·백업은 계속, 새로 쓰기·AI만 멈춰요(P1 가)</span></div>
+    <div class="ln"><span class="btn">구독 관리 ↗</span><span class="r">결제는 결제 대행 화면에서</span></div>
+   </div>
+   <div class="card">
+    <div class="ln"><b>계정</b></div>
+    <div class="ln" style="background:var(--warn);border-radius:6px;padding:6px 8px">구독 중이라 삭제할 수 없어요. 먼저 구독을 해지해 주세요. <span class="btn" style="margin-left:auto">구독 관리 ↗</span></div>
+   </div>
+   <p class="note">폰 앱에는 결제 단추·결제 주소를 두지 않는다(11/14 결정: 앱은 로그인만).</p>
+  </div>
+ </div>
+</div>
+</body>
+</html>

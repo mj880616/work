@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시안: 공유 2단계 · 지금 상황 · 사람별 AI 사용</title>
+<style>
+:root{--bg:#f3f0e8;--card:#fffdf8;--line:#e3ded2;--ink:#2b2a26;--sub:#7a766c;--olive:#5b6b33;--sel:#edf0e2;--warn:#fff4e5}
+*{box-sizing:border-box}
+body{margin:0;background:#dcd8cf;font:14px/1.45 "Noto Sans KR",system-ui,sans-serif;color:var(--ink);padding:16px}
+h1{font-size:18px;margin:0 0 4px}.lead{color:#555;margin:0 0 12px;font-size:13px;max-width:1300px}
+.row{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.cap{font-size:12px;color:#444;margin:0 0 6px;font-weight:600;width:412px}
+.frame{background:var(--bg);border:1px solid #bbb;border-radius:14px;overflow:hidden;width:412px;min-height:640px}
+.top{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--card);font-weight:700;font-size:15px}
+.top .bk{color:var(--sub);font-weight:400}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:8px 10px;padding:9px 11px}
+.ln{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13px}
+.ln:first-child{border-top:0}.ln .r{margin-left:auto;color:var(--sub);font-size:12px}
+.muted{color:var(--sub);font-size:12px}
+.btn{display:inline-block;border:1px solid var(--line);background:#fff;border-radius:7px;padding:3px 9px;font-size:12.5px}
+.btn.p{background:var(--olive);color:#fff;border-color:var(--olive)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}.seg span{padding:3px 9px;font-size:12.5px}.seg .on{background:var(--sel);font-weight:600}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);border-radius:14px 14px 0 0;padding:12px;box-shadow:0 -6px 18px rgba(0,0,0,.08)}
+.rel{position:relative}.dim{position:absolute;inset:0;background:rgba(0,0,0,.18)}
+.tag{font-size:11px;color:var(--olive);border:1px solid #cdd5b6;border-radius:9px;padding:0 6px}
+.bar{height:6px;border-radius:3px;background:#e9e5da;width:90px;overflow:hidden}.bar i{display:block;height:100%;background:#9aa67a}
+.bar.hi i{background:#c9a15a}
+details summary{cursor:pointer;list-style:none}
+.note{font-size:12px;color:#555;margin:8px 10px}
+</style>
+</head>
+<body>
+<h1>시안: 요청 #3649 — 공유 2단계 · 맥락 기억 '지금 상황' · 운영자 사람별 AI 사용</h1>
+<p class="lead">폰 412 기준. 이름·숫자는 모두 가짜이고 금액 숫자는 쓰지 않는다(○원). 각 화면의 결정 번호는 설계 문서 표(collab-sharing.md 14절 S1~S5, context-memory.md 9절 C1~C6, ai-cost-view.md 8절 A1~A4)의 추천안이다.</p>
+<div class="row">
+ <div>
+  <p class="cap">1. 사업 줄 ⋯ [공유…] 창(S1·S4 가) — 묶음이 있으면 고르기, 없으면 '초대 링크로 묶기' 한 줄</p>
+  <div class="frame rel" style="height:640px">
+   <div class="top"><span class="bk">‹</span>사업 관리</div>
+   <div class="card"><div class="ln">가상 행사 준비<span class="r">⋯</span></div><div class="ln">가상 교육 과정<span class="r">⋯</span></div><div class="ln">가상 홍보물<span class="r">⋯</span></div></div>
+   <div class="card"><details open><summary class="muted">▾ 공유받은 사업 1</summary><div class="ln">가상 공동 행사 <span class="tag">공유받음 · 보기만</span><span class="r">가상부서</span></div></details></div>
+   <div class="dim"></div>
+   <div class="sheet">
+    <div style="font-weight:700;margin-bottom:6px">'가상 행사 준비' 공유</div>
+    <div class="ln">묶음<span class="r"><span class="btn">가상노조 가상부서 ▾</span></span></div>
+    <div class="ln">권한<span class="r"><span class="seg"><span class="on">보기만</span><span style="opacity:.45">쓰기까지(다음 단계)</span></span></span></div>
+    <p class="muted" style="margin:6px 0">묶음 사람만 봅니다. 언제든 끌 수 있어요. 첨부 원본·사람 정보·수집·통화 기록은 보이지 않아요.</p>
+    <div class="ln" style="border-top:1px dashed var(--line)"><span class="muted">묶음이 없을 때 → </span><span class="btn">초대 링크로 묶기</span></div>
+    <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:8px"><span class="btn">취소</span><span class="btn p">공유</span></div>
+   </div>
+  </div>
+ </div>
+ <div>
+  <p class="cap">2. 프로젝트 상세 맨 위 '지금 상황'(C5·C6 가) — 한 문장 늘 보임, 나머지 접기, 고친 때 작은 글</p>
+  <div class="frame">
+   <div class="top"><span class="bk">‹</span>가상 행사 준비</div>
+   <div class="card">
+    <div style="font-size:13px"><b>지금 상황</b> · 장소 계약을 마치고 안내문 초안을 고치는 중이에요.</div>
+    <details><summary class="muted">▸ 더 보기 · 어제 저녁 고침</summary>
+     <div class="ln">다음 일정<span class="r">12.18 (금) 안내문 확정</span></div>
+     <div class="ln">걸린 일<span class="r">참가 인원 확정 대기</span></div>
+     <div class="ln">근거 기록<span class="r">3개 ›</span></div>
+    </details>
+   </div>
+   <div class="card"><div class="ln"><b>사업 기록</b><span class="r">+ 기록</span></div><div class="ln">12.10 장소 계약 마침<span class="r">⋯</span></div><div class="ln">12.08 안내문 초안<span class="r">⋯</span></div></div>
+   <p class="note">사람이 원장·카드를 관리하지 않는다. 카드는 바뀐 대상만 하루 2번(앱을 연 사람) 뒤에서 고친다.</p>
+  </div>
+ </div>
+ <div>
+  <p class="cap">3. 운영자 프로필 'AI 비용' 안 접힌 '사람별'(A1·A2 가) — 이메일·이번 달 사용·한도 닿음·마지막 사용 날만</p>
+  <div class="frame">
+   <div class="top"><span class="bk">‹</span>내 프로필</div>
+   <div class="card">
+    <div class="ln"><b>AI 비용</b><span class="r">12월 1~11일 · 합계 ○원 · 월말 약 ○원</span></div>
+    <details><summary class="muted">▸ 기능별 7개 · 가장 큰 곳 원장 자동 기록 ○원</summary></details>
+    <details open><summary class="muted">▾ 사람별 4명 · 한도 닿음 1</summary>
+     <div class="ln">a***@가짜.메일<span class="r"><span class="bar hi"><i style="width:100%"></i></span></span><span class="tag">닿음</span></div>
+     <div class="ln">b***@가짜.메일<span class="r"><span class="bar"><i style="width:62%"></i></span></span><span class="muted">12.10</span></div>
+     <div class="ln">c***@가짜.메일<span class="r"><span class="bar"><i style="width:15%"></i></span></span><span class="muted">12.02</span></div>
+     <div class="ln">d***@가짜.메일<span class="r"><span class="bar"><i style="width:0%"></i></span></span><span class="muted">—</span></div>
+    </details>
+    <details><summary class="muted">▸ 한도·자동 충전</summary></details>
+   </div>
+   <p class="note">무엇에 썼는지(기능·내용)는 사람별로 보이지 않는다. 이용자 화면은 그대로(한도에 닿았을 때만 한 줄).</p>
+  </div>
+ </div>
+</div>
+</body>
+</html>
