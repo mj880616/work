@@ -36,6 +36,9 @@ test('진행 글자·막대(시안 나 A)', () => {
   assert.equal(progressText({phase:'reading', step:12, pages:50}), '만드는 중 12/50쪽');
   assert.equal(progressText({phase:'reading', step:0, pages:0}), '만드는 중');
   assert.equal(progressText({phase:'saving', done:3, total:12}), '저장하는 중 3/12');
+  // DOCIMP4: 노트 하나의 그림을 올리는 동안 그림 차례(한 장뿐이면 덧붙이지 않음).
+  assert.equal(progressText({phase:'saving', done:3, total:9, photo:4, photos:20}), '저장하는 중 3/9 · 사진 4/20');
+  assert.equal(progressText({phase:'saving', done:3, total:9, photo:0, photos:1}), '저장하는 중 3/9');
   assert.equal(progressValue({phase:'reading', step:25, pages:50}), 35);
   assert.equal(progressValue({phase:'saving', done:12, total:12}), 100);
   assert.equal(doneText(5), '노트 5개를 만들었어요.');

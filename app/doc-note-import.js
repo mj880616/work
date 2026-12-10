@@ -52,7 +52,8 @@ function setProgress(job, p) {
 export const UPLOAD_TRIES = 3;
 const NO_RETRY = new Set(['session_required', 'session_changed', 'upload_cancelled', 'batch_other_row', 'note_not_found', 'file_too_large', 'too_many_attachments']);
 const canRetry = error => !NO_RETRY.has(String(error?.code || '')) && ![400, 401, 403, 404, 413].includes(Number(error?.status) || 0);
-const sameFile = (a, file) => (a?.file_name ?? a?.name) === file.name && Number(a?.size_bytes ?? a?.size) === file.size;
+// 이번 보내기 앞에 없던 첨부 중 같은 이름(그림 이름은 노트 안에서 '그림-n'으로 겹치지 않는다).
+const sameFile = (a, file) => (a?.file_name ?? a?.name) === file.name;
 async function uploadTo(noteId, files, job, attachments = [], onEach = () => {}) {
   let list = attachments;
   const added = [];

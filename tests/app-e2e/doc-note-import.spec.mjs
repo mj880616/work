@@ -6,6 +6,7 @@ import { edWin } from './helpers/note-editor.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 import { makePdf, longReportPages } from '../fixtures/doc-to-note/long-pdf.mjs';
 import { makeDesignPdf } from '../fixtures/doc-to-note/design-pdf.mjs';
+import { makeManyPicturesHwpx } from '../fixtures/doc-to-note/many-pictures-hwpx.mjs';
 // NOTE-파일로노트 2단계(요청 #4019, 설계 docs/design/doc-to-note.md, 사용자 결정 2026-12-10: 가 D+C · 나 A · 다 A · AI 읽기 켬).
 // 새 노트 창 주소 줄 [파일] → PDF·HWPX를 고르면 맨 위 노트가 바로 생기고(창 닫힘), 뒤에서 읽어 장마다 하위 노트·그림은 그 노트 첨부·맨 위 노트에 원본·연결 줄.
 // 실패하면 만들다 만 하위 노트는 휴지통으로(DELETE), 맨 위 노트는 남아 [다시 시도]. PC는 노트 목록에 끌어 놓아도 된다([노트로 만들기]/[첨부만]).
@@ -18,7 +19,7 @@ const TITLE = '가상 도시 자전거 이용 실태 연구', CHAPTERS = ['요�
 const at = '2026-10-03T01:00:00Z';
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-async function fixture(page, width, {failUpload = null} = {}) {
+async function fixture(page, width, {failUpload = null, lostReply = null, delay = 0} = {}) {
   await page.setViewportSize({width, height:900});
   const notes = [{id:uuid(900), workspace_id:'w', kind:'note', title:'읽을 글 모음', raw_text:'예시 메모', occurred_at:at, created_at:at, updated_at:'2026-10-03T02:00:00Z', archived_at:null, ai_export_allowed:true, attachments:[], metadata:{}, doc:null, parent_note_id:null}];
   const writes = [], uploads = [], deletes = [], errors = [], other = [];
@@ -52,15 +53,18 @@ async function fixture(page, width, {failUpload = null} = {}) {
   // 만든 노트로는 AI·공유·발송 쪽 서버를 부르지 않는다(홈 배경 하루 부탁은 기본 가짜 서버로).
   const HOME_BACKGROUND_ASKS = ['home_day_picks', 'todo_radar', 'work_scope', 'journal_memorable'];
   await page.route(u => u.origin === SB && /^\/functions\/v1\/(ai-assist|note-ai-title|page-share|telegram)/.test(u.pathname), r => { if (new URL(r.request().url()).pathname === '/functions/v1/ai-assist') { let kind = null; try { kind = r.request().postDataJSON()?.kind; } catch {} if (HOME_BACKGROUND_ASKS.includes(kind)) return r.fallback(); } other.push(new URL(r.request().url()).pathname); return r.fulfill({json:{ok:false}}); });
-  await page.route(SB + '/functions/v1/basket-files**', r => {
+  await page.route(SB + '/functions/v1/basket-files**', async r => {
     const raw = r.request().postDataBuffer()?.toString('latin1') || '';
     const noteId = raw.match(/name="note_id"\r\n\r\n([^\r]+)/)?.[1], name = Buffer.from(raw.match(/filename="([^"]*)"/)?.[1] || '', 'latin1').toString('utf8');
     const n = uploads.push({noteId, name, bytes:raw.length});
-    if (failUpload && failUpload(n, name)) return r.fulfill({status:500, json:{error:'첨부 저장 실패', code:'drive_failed'}});
+    if (delay) await new Promise(ok => setTimeout(ok, delay)); // 느린 망 흉내(폰)
+    if (failUpload && failUpload(n, name)) return r.fulfill({status:503, json:{error:'첨부 저장 실패', code:'drive_failed'}});
     const x = notes.find(row => row.id === noteId);
     if (!x) return r.fulfill({status:404, json:{error:'첨부를 저장하지 못했어요.', code:'note_not_found'}});
     x.attachments = [...x.attachments, {drive_file_id:'up' + n, file_name:name, mime_type:/\.pdf$/.test(name) ? 'application/pdf' : 'image/jpeg', size_bytes:/\.pdf$/.test(name) ? PDF.length : 100}];
     x.updated_at = `2026-10-06T01:02:${String(stamp++).padStart(2, '0')}Z`;
+    // 서버는 저장했는데 답이 오다 끊김(폰 망 바뀜 흉내): 화면은 결과를 모른다.
+    if (lostReply && lostReply(n, name)) return r.fulfill({status:502, body:'bad gateway'});
     return r.fulfill({json:{ok:true, note_id:x.id, attachments:x.attachments}});
   });
   await page.evaluate(() => window.KPTURouter.go('basket'));
@@ -263,3 +267,60 @@ test('PC 노트 목록에 PDF를 끌어 놓으면 [노트로 만들기]/[첨부�
   expect(childrenOf(f, uuid(1)).map(n => n.title)).toEqual(CHAPTERS);
   expect(f.errors).toEqual([]);
 });
+
+// DOCIMP4(사용자 2026-12-10 폰: '저장하는 중 3/9'에서 멈추고 '사진 1개 올리는 중 · 마무리 중…'이 끝없이 — 같은 사진을 올리고 또 올림).
+// 그림 많은 한글 문서(같은 그림을 여러 자리에 다시 씀) + 느린 망: 그림마다 올리기 요청은 한 번, 답이 끊긴 올리기는 노트를 다시 읽어 이미 붙은 것을 쓴다
+// (다시 올리지 않음). 진행 줄은 그림 차례를 보인다. 계속 실패하면 정해진 횟수만 보내고 실패로 끝난다(무한 대기·되풀이 없음).
+const MANY = makeManyPicturesHwpx();
+for (const width of [412, 1280]) {
+  test(`그림 많은 한글 문서: 그림마다 올리기 요청 1번, 답이 끊긴 올리기는 다시 보내지 않고 끝까지 ${width}`, async ({page}) => {
+    const ch2Pic = name => /^그림-2\./.test(name);
+    let lostOnce = false;
+    const f = await fixture(page, width, {delay:150, lostReply:(n, name) => { if (lostOnce || !ch2Pic(name)) return false; lostOnce = true; return true; }});
+    await page.evaluate(() => { window.__dn = []; addEventListener('kptu:doc-note', e => { if (e.detail?.phase === 'progress') window.__dn.push(e.detail.progress); }); });
+    await chooseFile(page, '가상 그림 많은 보고서.hwpx', MANY.bytes, 'application/hwp+zip');
+    await noticeIs(page, '노트 5개를 만들었어요.');
+    const top = uuid(1), kids = childrenOf(f, top), ch2 = kids.find(k => k.title === '제2장 현황 분석');
+    // 제2장: 그림 자리 10곳, 서로 다른 그림 5장 → 올리기 요청 5번(같은 그림·답이 끊긴 그림을 다시 보내지 않음).
+    const sent = f.uploads.filter(u => u.noteId === ch2.id).map(u => u.name);
+    expect(sent).toEqual(['그림-1.png', '그림-2.png', '그림-3.png', '그림-4.png', '그림-5.png']);
+    expect(new Set(f.uploads.map(u => u.noteId + '|' + u.name)).size).toBe(f.uploads.length);
+    const imgs = ch2.doc.doc.content.filter(n => n.type === 'image');
+    expect(imgs).toHaveLength(MANY.places);
+    for (const im of imgs) { expect(im.attrs.src).toMatch(/^drive:up\d+$/); expect(im.attrs.wait).toBeUndefined(); }
+    // 같은 그림 자리는 같은 첨부를 가리킨다(이미 올린 것은 drive id로 다시 씀).
+    expect(new Set(imgs.map(im => im.attrs.src)).size).toBe(MANY.distinct);
+    expect(ch2.attachments).toHaveLength(MANY.distinct);
+    // 진행 줄: 그 노트 그림을 올리는 동안 그림 차례가 오른다('저장하는 중 n/m · 사진 k/5').
+    const seen = await page.evaluate(() => window.__dn);
+    expect(seen.filter(p => p.photos === MANY.distinct).map(p => p.photo)).toEqual([0, 1, 2, 3, 4, 5]);
+    await expect(page.locator('[data-dn-prog]')).toHaveCount(0);
+    expect(f.deletes).toEqual([]);
+    expect(f.errors).toEqual([]);
+  });
+
+  test(`그림 올리기가 계속 실패하면 정해진 횟수만 보내고 실패로 끝남 — [다시 시도] 보임 ${width}`, async ({page}) => {
+    const f = await fixture(page, width, {delay:100, failUpload:(n, name) => /^그림/.test(name)});
+    await chooseFile(page, '가상 그림 많은 보고서.hwpx', MANY.bytes, 'application/hwp+zip');
+    await noticeIs(page, '사진이나 원본 파일을 올리지 못했어요.');
+    const top = uuid(1);
+    // 첫 그림 하나를 3번(처음 1 + 다시 2) 보내고 멈춘다. 다음 그림·다음 노트로 넘어가 끝없이 보내지 않는다.
+    const pics = f.uploads.filter(u => /^그림/.test(u.name));
+    expect(pics.map(u => u.name)).toEqual(['그림-1.png', '그림-1.png', '그림-1.png']);
+    expect(new Set(pics.map(u => u.noteId)).size).toBe(1);
+    await page.waitForTimeout(1500);
+    expect(f.uploads.filter(u => /^그림/.test(u.name))).toHaveLength(3);
+    // 만들다 만 하위 노트는 휴지통으로, 맨 위 노트는 실패 표시 + [다시 시도].
+    expect(childrenOf(f, top)).toEqual([]);
+    expect(f.notes.find(n => n.id === top).metadata.source).toMatchObject({state:'failed', reason:'upload'});
+    await expect(page.locator('[data-dn-prog]')).toHaveCount(0);
+    await page.locator(`[data-note-row="${top}"]`).click();
+    const warn = page.locator('[data-note-source] [data-dn-fail="upload"]');
+    await expect(warn).toContainText('사진이나 원본 파일을 올리지 못했어요.');
+    await expect(warn.locator('[data-dn-retry]')).toBeVisible();
+    // 하단 한 줄에 이 일 밖에서 같은 사진을 또 올리는 [다시]가 남지 않는다(다시 하기는 [다시 시도] 하나).
+    const retries = await page.evaluate(async () => (await import('/app/upload-progress.js')).uploadJobs().filter(j => j.retry).length);
+    expect(retries).toBe(0);
+    expect(f.errors).toEqual([]);
+  });
+}
