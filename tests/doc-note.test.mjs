@@ -7,7 +7,8 @@ import {crc32} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import {dirname, join} from 'node:path';
 import {buildNoteTree, docOf, plainOf, flattenTree, countNotes, joinLines, NOTE_TEXT_MAX, blockTextLength} from '../app/doc-note-model.mjs';
-import {readPdf} from '../app/pdf-note-read.mjs';
+import * as R from '../app/pdf-note-read.mjs';
+const {readPdf, trailingSpaces, linesOf, pageImages, pageScale, PAGE_CANVAS_MAX} = R;
 import {readHwpx, zipEntries, parseXml, DocReadError} from '../app/hwpx-note-read.mjs';
 import {makePdf, sentence, longReportPages} from './fixtures/doc-to-note/long-pdf.mjs';
 
@@ -248,4 +249,69 @@ test('깨진 파일·압축 폭탄은 읽기 전에 오류 코드로 멈춘다(�
   // XML 파서: 속성·글자만, 엔티티는 글자로.
   const x = parseXml('<a:r x="1 &lt; 2"><b>가&#44032;</b><c/></a:r>');
   assert.equal(x.kids[0].name, 'r'); assert.equal(x.kids[0].attrs.x, '1 < 2'); assert.equal(x.kids[0].kids[0].kids[0], '가가');
+});
+
+// ---------- DOCIMP3: 사진 많은 디자인 PDF ----------
+test('디자인 PDF: 큰 사진 쪽·스캔 쪽·깨진 글꼴 쪽은 쪽 그림 한 장 + 읽힌 글은 그 아래, 보통 쪽 사진은 그림마다', async () => {
+  const {makeDesignPdf} = await import('./fixtures/doc-to-note/design-pdf.mjs');
+  const ir = await readPdfBytes(makeDesignPdf());
+  assert.equal(ir.title, 'Fictional Design Booklet');
+  assert.deepEqual(ir.whole, [{page:2, why:'design'}, {page:4, why:'scan'}, {page:5, why:'font'}]);
+  assert.deepEqual(ir.scanned, [4]);
+  // 쪽 그림은 쪽 상자 전체, 보통 쪽(3쪽) 사진 세 장(RGB·CMYK·투명 가리개)은 따로.
+  assert.deepEqual(ir.figures.map(f => [f.page, !!f.whole]), [[2, true], [3, false], [3, false], [3, false], [4, true], [5, true]]);
+  for (const f of ir.figures.filter(f => f.whole)) assert.deepEqual(f.box, [0, 0, 595, 842]);
+  // 2쪽: 쪽 그림이 맨 위, 그 아래 제목(자간 넓은 글이 붙어서)·사진 위에 얹힌 본문 문단.
+  const p2 = ir.blocks.filter(b => b.page === 2);
+  assert.deepEqual(p2.map(b => b.t), ['img', 'h', 'p']);
+  assert.equal(p2[0].alt, '2쪽 전체');
+  assert.equal(p2[1].text, 'BIGGER STRONGER');
+  assert.match(p2[2].text, /^This fictional newsletter page/);
+  // 5쪽: 깨진 글(사용자 정의 영역 글자)은 본문으로 넣지 않는다.
+  assert.ok(!ir.blocks.some(b => /[-]/u.test(b.text || '')), '깨진 글자가 본문에 남음');
+  assert.deepEqual(ir.blocks.filter(b => b.page === 5).map(b => b.alt), ['5쪽 전체']);
+});
+
+test('자간 넓은 글: 글자 사이 끼운 빈칸은 붙이고, 실제 빈칸 글자 자리와 보통 띄어쓰기는 그대로', async () => {
+  const lib = await pdfLib();
+  const S = lib.OPS.showText;
+  const glyphs = s => [...s].map(ch => ({unicode:ch}));
+  // '더 크 고 더 강 한'(pdf.js가 자간 틈에 빈칸을 끼운 글) + 실제 빈칸 글자는 낱말 뒤에만.
+  const ops = {fnArray:[S, S, S], argsArray:[[glyphs('더 ')], [glyphs('크고 ')], [glyphs('더 강한')]]};
+  const item = (str, x, w) => ({str, transform:[30, 0, 0, 30, x, 700], width:w, fontName:'f'});
+  const items = [item('더', 40, 28), item('크 고', 112, 73), item('더', 230, 28), item('강 한', 300, 73)];
+  const spaces = trailingSpaces(lib, ops, items);
+  assert.equal(linesOf(items, spaces)[0].text, '더 크고 더 강한');
+  // 글자마다 따로 놓인 자간 글(묶음 하나에 한 글자).
+  const ops2 = {fnArray:[S], argsArray:[[glyphs('BIG BOX')]]};
+  const one = [...'BIGBOX'].map((ch, k) => item(ch, 40 + k * 40 + (k >= 3 ? 30 : 0), 20));
+  assert.equal(linesOf(one, trailingSpaces(lib, ops2, one))[0].text, 'BIG BOX');
+  // 보통 글: 낱말 묶음 사이 위치 틈은 그대로 띄어쓰기(빈칸 글자가 없는 문서 포함).
+  const ops3 = {fnArray:[S], argsArray:[[glyphs('가상의소식지본문')]]};
+  const words = [item('가상의', 40, 80), item('소식지', 130, 80), item('본문', 220, 55)];
+  assert.equal(linesOf(words, trailingSpaces(lib, ops3, words))[0].text, '가상의 소식지 본문');
+});
+
+test('그림 사진: 쪽마다 한 번 그리고, 큰 배율 실패는 작게 다시, 자르지 못한 그림은 쪽 그림 한 장으로', async () => {
+  const page = {view:[0, 0, 595, 842]};
+  const figs = [{ref:'p3f1', box:[50, 470, 270, 620]}, {ref:'p3f2', box:[320, 470, 540, 620]}, {ref:'p3f3', box:[50, 260, 270, 410]}];
+  const blob = n => ({size:n});
+  // 1) 큰 배율 그리기 실패 → 쪽 긴 변 1600px로 다시 → 세 장 모두.
+  let draws = [];
+  let out = await pageImages(page, figs, {draw:async (pg, s) => { draws.push(s); if (draws.length === 1) throw Object.assign(new Error('x'), {name:'RangeError'}); return {canvas:{}}; }, crop:async () => blob(10)});
+  assert.equal(draws.length, 2);
+  assert.ok(draws[0] > draws[1] && Math.abs(draws[1] * 842 - 1600) < 1, `배율 ${draws}`);
+  assert.deepEqual([...out.images.keys()], ['p3f1', 'p3f2', 'p3f3']);
+  assert.equal(out.page, null); assert.deepEqual(out.lost, []); assert.deepEqual(out.errors, ['RangeError']);
+  // 2) 그림 둘을 못 자르면 → 쪽 그림 한 장이 첫 실패 자리를 대신하고, 나머지 실패 자리는 뺀다.
+  out = await pageImages(page, figs, {draw:async () => ({canvas:{}}), crop:async (d, box) => { if (box === figs[0].box || box === figs[2].box) throw Object.assign(new Error('x'), {name:'EncodeError'}); return blob(box === page.view ? 99 : 10); }});
+  assert.deepEqual([...out.images.keys()], ['p3f2']);
+  assert.deepEqual(out.page, {ref:'p3f1w', blob:blob(99), replaces:['p3f1', 'p3f3']});
+  assert.deepEqual(out.lost, []);
+  // 3) 쪽을 아예 못 그리면 → 못 넣은 그림으로 센다(오류 이름만).
+  out = await pageImages(page, figs, {draw:async () => { throw new TypeError('secret text'); }, crop:async () => blob(1)});
+  assert.deepEqual(out.lost, ['p3f1', 'p3f2', 'p3f3']);
+  assert.ok(out.errors.every(e => e === 'TypeError'));
+  // 배율 상한: 작은 그림이어도 쪽 캔버스는 긴 변 4096px 안.
+  assert.ok(pageScale([0, 0, 1190, 842], [{box:[0, 0, 40, 30]}]) * 1190 <= PAGE_CANVAS_MAX);
 });
