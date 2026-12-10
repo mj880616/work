@@ -126,7 +126,7 @@ for (const [width, height] of [FOLD, PC]) {
     await expect(ndetail(page).locator('.nd .ds-doc-title')).toBeVisible();
     await expect(page.locator('#outsideRoot')).toHaveAttribute('data-detail', 'open');
     await expect(page.locator('#nowMain')).toBeVisible();
-    await expect(page.locator('[data-read-bar]:visible')).toHaveCount(1); // RTB2: 화면 안 탭 줄 대신 아래 막대(두 칸에서도 그대로)
+    await expect(page.locator('[data-read-bar]:visible')).toHaveCount(width <= 760 ? 1 : 0); // RTB2: 화면 안 탭 줄 대신 아래 막대(두 칸 폴드에서도 그대로), RBP1: PC 틀은 없음
     expect(await sideBySide(page, '#nowMain', '#outsideRoot [data-now-detail]')).toBe(true);
     await expect(ndetail(page).locator('.nd-back')).toBeHidden();
     // ② 둘째 글을 누르면 오른쪽만 바뀐다.

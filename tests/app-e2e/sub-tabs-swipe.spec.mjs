@@ -64,9 +64,9 @@ test('P1 [읽기] 읽을 거리·저장한 글 폰 412(RSW1·RTB2): 아래 막�
   for (const dx of [-140, -140, 140]) { await swipe(page, 'outside', dx); await expectStays(page, 'outside'); expect(await barNow(page)).toBe('feed'); }
   expect(await url(page)).toBe(before);
   // 누르면 옮긴다(대조).
-  await page.locator('[data-read-bar]:visible [data-read-bar-item="marks"]').click();
+  await page.locator('[data-read-bar-item="marks"]:visible').click();
   await expect.poll(() => barNow(page)).toBe('marks');
-  await page.locator('[data-read-bar]:visible [data-read-bar-item="saved"]').click();
+  await page.locator('[data-read-bar-item="saved"]:visible').click();
   await expect.poll(() => barNow(page)).toBe('saved');
   await expect.poll(() => view(page)).toBe('reading');
   await expect.poll(() => rdChip(page)).not.toBe('');

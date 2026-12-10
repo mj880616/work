@@ -73,7 +73,7 @@ export async function clickView(page,view){
     const tab=()=>page.locator(`#appView [data-menu-sub-tabs] [data-view="${view}"]:visible`);
     // RTB2(2026-12-10): [읽기] 칸은 맨 위 하위 탭 줄 대신 아래 막대·제목 고르기(openReadPlace). 그 칸 화면에 이미 있으면 그 길로 바로.
     const readNow=()=>page.evaluate(()=>['outside','recs','reading','arsenal'].includes(window.KPTURouter?.current));
-    if(SUB_GROUP[view]==='read'&&await readNow()&&await page.locator('[data-read-bar]').count()){
+    if(SUB_GROUP[view]==='read'&&await readNow()&&await page.locator('[data-read-bar-item]:visible').count()){
       await openReadPlace(page,view);
       await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden'),view);
       return;
@@ -167,13 +167,16 @@ export async function clickSheetSub(page,view){
 // 저장한 글은 아래 막대 [저장한 글], 읽을 거리 칸(전체·추천·아스날)은 아래 막대 [읽을 거리] → 머리 제목 '읽을 거리 ▾' 고르기 창.
 // 폰은 앱 머리 이름 칸의 제목 단추, PC 틀은 맨 위 위치 줄의 제목 단추를 누른다(보이는 것 하나).
 export async function openReadPlace(page,view){
-  const bar=page.locator('[data-read-bar]:visible');
+  // RBP1(2026-12-10): 아래 막대는 폰 틀(760px 이하)에만 있다. PC 틀은 같은 칸(data-read-bar-item)이 왼쪽 [읽기] 아래 줄이고,
+  // 좁은 PC 틀(884)에서 안 보이는 첫 줄 '읽을 거리'는 칸 머리 [읽기]가 맡는다.
+  const phone=(page.viewportSize()?.width??0)<=760, bar=page.locator('[data-read-bar]:visible');
+  const item=id=>page.locator(`[data-read-bar-item="${id}"]:visible`);
   // 좁은 폰에서 글을 열어 둔 화면에는 막대가 없다(목록 대신 상세 한 칸) — 사람처럼 글 머리 [‹ 목록으로]로 목록에 돌아온 뒤 누른다.
-  if(!(await bar.count())){await page.locator('#outsideRoot [data-nd-close]:visible, #readingView [data-rd-back]:visible').first().click();await bar.first().waitFor()}
-  if(view==='reading'){await bar.locator('[data-read-bar-item="saved"]').click();await page.waitForFunction(()=>window.KPTURouter?.current==='reading');return}
+  if(phone&&!(await bar.count())){await page.locator('#outsideRoot [data-nd-close]:visible, #readingView [data-rd-back]:visible').first().click();await bar.first().waitFor()}
+  if(view==='reading'){await item('saved').click();await page.waitForFunction(()=>window.KPTURouter?.current==='reading');return}
   const cur=await page.evaluate(()=>window.KPTURouter?.current);
   if(!['outside','recs','arsenal'].includes(cur)){
-    await bar.locator('[data-read-bar-item="feed"]').click();
+    if(await item('feed').count())await item('feed').click();else await page.locator('#appView>.app-nav .nav-btn[data-menu-id="read"]:visible').click();
     await page.waitForFunction(()=>['outside','recs','arsenal'].includes(window.KPTURouter?.current));
   }
   if(await page.evaluate(()=>window.KPTURouter?.current)===view)return;
