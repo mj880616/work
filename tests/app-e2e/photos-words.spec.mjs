@@ -7,7 +7,8 @@ import { screenFind, screenFindLocator } from './helpers/screen-find.mjs';
 // 원드라이브 목록(처음 쪽에는 없는 옛 사진 OLD1 — 고른 id 받기 star_ids로만 나옴). 시험 자료는 가짜 낱말·가짜 열쇠만.
 // 지킬 것: ① 찾는 말로 찾으면 받아 두지 않은 사진이 바로 보이고, 다음 쪽 받기·[더 찾기]·'받은 N장'이 없다(밑 줄 '찾은 사진 N장', 칸에 '찾는 말').
 // ② 정보 수정 '찾는 말' 칩: 더하기·수정·삭제가 누르는 즉시 서버로 가고, 창을 새로 열어도 그대로. 삭제한 자동 말은 폰이 다시 넣어도 안 보인다.
-// ③ S73-140 크게 보기 [정보] 칸 '찾는 말' 줄: 자동(점선+'자동')·직접(색) 칩, 말이 없으면 줄 없음, 정보 수정에서 더하면 보임, 칩 누르면 그 낱말로 사진 찾기.
+// ③ S73-140 크게 보기 [정보] 칸 '찾는 말' 줄: 자동(점선+'자동')·직접(색) 칩, 정보 수정에서 더하면 보임, 칩 누르면 그 낱말로 사진 찾기.
+//   PHO3(요청 4092번 ①, 2026-12-11 사용자 결정): 말이 없어도 줄은 늘 보이고 끝 [+]로 그 자리에서 더한다(예전 '없으면 줄 없음'을 바꿈).
 // 남의 작업공간 거절은 서버(RLS·INVOKER) 몫이라 tests/security 정적·PostgreSQL 시험이 지킨다.
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const CDN = 'https://od-thumb.example.test';
@@ -421,7 +422,7 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       await expect.poll(() => chipTexts(dlg)).toEqual(['자동가짜개×', '가짜강×', '가짜숲×']);
       expect(state.errors).toEqual([]);
     });
-    test('S73-140 크게 보기 정보 칸 찾는 말 줄: 자동·직접 칩 구분 · 위치 자리 다음 · 없는 사진은 줄 없음 · 칩 누르면 그 말로 사진 찾기', async ({ page }) => {
+    test('S73-140 크게 보기 정보 칸 찾는 말 줄: 자동·직접 칩 구분 · 위치 자리 다음 · 없는 사진도 빈 줄 + [+] · 칩 누르면 그 말로 사진 찾기', async ({ page }) => {
       const state = await fixture(page);
       await openPhotos(page);
       await expect(cells(page).first()).toBeVisible();
@@ -454,13 +455,16 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       // 칩 높이는 정보 수정 창 칩과 같은 기준값(--ds-chip-row-height).
       const h = await me.evaluate(n => [n.getBoundingClientRect().height, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ds-chip-row-height')) || 0]);
       if (h[1]) expect(Math.abs(h[0] - h[1])).toBeLessThan(1.5);
-      // 찾는 말이 없는 사진(O2)으로 넘기면 줄 자체가 없다(빈 안내 없음).
+      // PHO3 ①: 찾는 말이 없는 사진(O2)도 같은 자리에 줄이 있고 칩 없이 [+] 하나(빈 안내 글 없음).
       await viewer(page).locator('[data-diary-viewer-close]').click();
       await expect(viewer(page)).toBeHidden();
       await openViewerInfo(page, 'O2');
       await expect(infoPanel(page).locator('dt', { hasText: '파일' })).toBeVisible();
-      expect(await infoNames(page)).not.toContain('찾는 말');
-      await expect(infoPanel(page).locator('[data-strip-words]')).toHaveCount(0);
+      const names2 = await infoNames(page);
+      expect(names2.indexOf('찾는 말')).toBe(names2.indexOf('출처') + (names2.includes('위치') ? 2 : 1));
+      await expect(infoPanel(page).locator('[data-strip-words]')).toHaveCount(1);
+      await expect(infoChips(page)).toHaveCount(0);
+      await expect(infoPanel(page).locator('[data-strip-words] [data-strip-word-add]')).toHaveCount(1);
       await viewer(page).locator('[data-diary-viewer-close]').click();
       // 칩 누르기 = 크게 보기를 닫고 그 낱말로 사진 찾기(맨 위 '사진에서 찾기' 칸에 그 말, 서버 찾기 한 번).
       await openViewerInfo(page, 'O1');
@@ -569,13 +573,37 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       expect(await infoPanel(page).locator('.pi-chip:not([data-strip-editing])').first().evaluate(n => getComputedStyle(n).animationName)).toBe('none');
     });
 
+    test('PHO3 ① 찾는 말 없는 사진: 정보 칸 빈 줄 끝 [+] → 그 자리 입력 → 서버 저장 · 칩 보임 · 다시 열어도 그대로 · 내 작업공간 줄만', async ({ page }) => {
+      const state = await fixture(page);
+      await openPhotos(page);
+      await expect(cells(page).first()).toBeVisible();
+      await openViewerInfo(page, 'O2');
+      await expect(infoChips(page)).toHaveCount(0);
+      await infoPanel(page).locator('[data-strip-words] [data-strip-word-add]').click();
+      const add = infoPanel(page).locator('[data-strip-word-input="new"]');
+      await expect(add).toBeFocused();
+      await add.fill('가짜바다 가짜노을');
+      await add.press('Enter');
+      await expect.poll(() => state.posts.filter(p => p.item_key === 'O2').length).toBe(2);
+      expect(state.posts.filter(p => p.item_key === 'O2').every(p => p.workspace_id === 'w' && p.source === 'onedrive' && p.origin === 'me')).toBe(true);
+      await expect(infoChips(page)).toHaveCount(2);
+      await expect(infoChips(page).nth(0)).toHaveText('가짜바다');
+      await expect(infoChips(page).nth(0)).toHaveClass(/\bme\b/);
+      // 다시 열면 서버에서 읽은 그대로.
+      await viewer(page).locator('[data-diary-viewer-close]').click();
+      await expect(viewer(page)).toBeHidden();
+      await openViewerInfo(page, 'O2');
+      await expect(infoChips(page)).toHaveText(['가짜바다', '가짜노을']);
+      expect(state.errors).toEqual([]);
+    });
+
     test('S73-140 정보 수정에서 찾는 말을 더한 뒤 닫으면 크게 보기 정보 칸에 보임', async ({ page }) => {
       const state = await fixture(page);
       await openPhotos(page);
       await expect(cells(page).first()).toBeVisible();
       await openViewerInfo(page, 'O2');
       await expect(infoPanel(page).locator('dt', { hasText: '파일' })).toBeVisible();
-      await expect(infoPanel(page).locator('[data-strip-words]')).toHaveCount(0);
+      await expect(infoChips(page)).toHaveCount(0);
       await viewer(page).locator('[data-diary-viewer-close]').click();
       await expect(viewer(page)).toBeHidden();
       const dlg = await openInfo(page, 'O2');
