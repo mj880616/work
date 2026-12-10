@@ -24,8 +24,8 @@
 .fx-dest .fx-btn { height:32px; padding:0 12px; border:.5px solid var(--kptu-border-strong); border-radius:var(--kptu-radius-sm); background:var(--kptu-surface); color:var(--kptu-ink); font:inherit; font-size:13px; cursor:pointer; }
 .fx-dest .fx-btn:hover:not(:disabled) { background:var(--kptu-surface-subtle); }
 .fx-dest .fx-btn:disabled { opacity:.5; cursor:default; }
-.fx-dest .fx-pri { background:var(--kptu-primary); border-color:var(--kptu-primary); color:var(--kptu-on-primary); }
-.fx-dest .fx-pri:hover:not(:disabled) { background:var(--kptu-primary); filter:brightness(1.05); }
+.fx-dest .fx-pri { background:var(--ds-primary-fill,var(--kptu-primary)); border-color:var(--ds-primary-fill,var(--kptu-primary)); color:var(--ds-primary-fill-ink,var(--kptu-on-primary)); }
+.fx-dest .fx-pri:hover:not(:disabled) { background:var(--ds-primary-fill,var(--kptu-primary)); filter:brightness(1.05); }
 /* 다른 화면에서 여는 창(dialog showModal): 브라우저 기본 dialog 자리·테두리를 지우고 위 .fx-dest 자리를 쓴다. 바탕은 ::backdrop. */
 dialog.fd-sheet { margin:0; padding:0; border:0; inset:auto 0 calc(var(--kptu-mobile-tab-height,0px) + var(--kptu-switch-dock,0px) + env(safe-area-inset-bottom,0px)) 0; max-width:none; width:auto; overflow:hidden; }
 dialog.fd-sheet:not([open]) { display:none; }
