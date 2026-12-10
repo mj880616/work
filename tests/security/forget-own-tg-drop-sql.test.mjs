@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 
 // FGS2 FORGET-내말빼기: 이미 만들어진 줄 옮기기 migration이 서버 판정(tg-raw.ts)과 같은 줄 모양을 쓰고,
 // 지우지 않고 '무시' 상태로만 옮기며, 되돌리기가 같은 표시 시각의 줄만 되돌리는지 본다.
-const read=(p)=>readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
+const read=(p)=>readFileSync(new URL(`../../${p}`,import.meta.url),'utf8');
 const sql=read('supabase/migrations/20261210120000_forget_own_tg_drop.sql');
 const back=read('docs/20261210120000_forget_own_tg_drop.rollback.sql');
 const raw=read('supabase/functions/ai-assist/tg-raw.ts');
