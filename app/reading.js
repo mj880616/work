@@ -38,6 +38,9 @@ import {notify, askConfirm, askText} from './small-notice.js';
 import {word, APP_NAME} from './brand/brand.mjs';
 import {myFeaturesOrNull} from './my-features.js';
 import {bindRowSwipe, PICK, EDIT} from './row-swipe.js';
+import {rowDotsShown} from './input-kind.mjs'; // PCM5: 넓은 화면이면 줄 ⋯ 없이 우클릭·꾹 눌러 고른 뒤 막대 [메뉴](C11 판정 한 곳)
+import {appMenuPoint} from './row-menu.js';
+import {bindTouchDrag} from './touch-drag.js';
 import {articleShare, SHARE_LABEL} from './link-share-model.mjs';
 import {shareArticleLink} from './link-share.js';
 import {textSizeHtml, paintTextSize} from './text-size.js';
@@ -227,8 +230,13 @@ function rowEl(e) {
   const dot = el('span', 'rd-dot'); dot.setAttribute('aria-hidden', 'true');
   const title = el('span', 'rd-nm', l.title);
   const meta = el('span', 'rd-meta', [l.site, l.day].filter(Boolean).join(' · '));
-  const more = btn('rd-more icon-btn', '⋯', {rdMore: row.id}); more.setAttribute('aria-label', '저장한 글 메뉴: ' + l.title); more.setAttribute('aria-expanded', 'false');
-  r.append(dot, title, meta, more);
+  r.append(dot, title, meta);
+  // PCM5(2026-12-09 사용자 결정 대안 ①, C11): 줄 ⋯는 판정 한 곳(rowDotsShown)이 그릴 때만 — 넓은 화면은 ⋯ 없이 줄 우클릭·Shift+F10(rowContext)
+  // 또는 손가락 꾹 눌러 고른 뒤 고르기 막대 [메뉴](touchPath: 폰은 오른쪽 밀기, 넓은 화면은 꾹 누르기 = 고르기 — bindRowHold).
+  if (rowDotsShown({touchPath: true})) {
+    const more = btn('rd-more icon-btn', '⋯', {rdMore: row.id}); more.setAttribute('aria-label', '저장한 글 메뉴: ' + l.title); more.setAttribute('aria-expanded', 'false');
+    r.append(more);
+  }
   const tag = areaText(l.area);
   const line = state.lines.get(row.id) || (fetching(row.id) ? stateLine(row, {busy: true}) : '');
   if (tag || line) {
@@ -243,7 +251,7 @@ function rowEl(e) {
 // STAB-main간헐(S73-141): 목록·글 보기는 그릴 때마다 줄과 글 보기 머리를 새로 만들어 ⋯ 단추도 새것이 된다. 글을 열면 받기 전·후로 두 번 그리므로
 // 그 사이에 연 ⋯ 메뉴는 떨어진 옛 단추에 붙어 남고, 항목을 눌러도 공용 메뉴가 '연 단추가 없어졌다'며 동작을 버렸다([읽을 거리에서 보기]가 먹통).
 // 그리기 두 곳을 공용 keepMenus로 감싸 열린 메뉴를 같은 자리(목록 줄 / 글 보기 머리)의 새 ⋯로 옮긴다 — 새 ⋯가 없으면 닫는다.
-const RD_SPOT = {attrs: ['data-rd-more'], zones: ['[data-rd-detail]', '[data-rd-list]']};
+const RD_SPOT = {attrs: ['data-rd-more', 'data-rd-pick'], zones: ['[data-rd-detail]', '[data-rd-list]']};
 function drawList() { keepMenus([menu], RD_SPOT, paintList); }
 function drawDetail() { keepMenus([menu], RD_SPOT, paintDetail); }
 function paintList() {
@@ -987,7 +995,7 @@ async function removeMany(ids) {
 
 let headMenu = false; // 지금 여는 메뉴가 글 보기 머리 ⋯인지(목록 줄 ⋯이면 false)
 const menu = createAnchoredMenu({id: 'rdRowMenu', className: 'feed-menu', label: '저장한 글 메뉴', historyKey: 'kptuReadingRowMenu',
-  key: t => t.dataset.rdMore || '',
+  key: t => t.dataset.rdMore || t.dataset.rdPick || '', // PCM5: ⋯가 없는 줄은 줄 자체가 메뉴 주인(우클릭·막대 [메뉴])
   row: t => t.closest('.rd-row'),
   render: id => {
     const row = rowOf(id);
@@ -1027,7 +1035,7 @@ const menu = createAnchoredMenu({id: 'rdRowMenu', className: 'feed-menu', label:
 // 왼쪽 밀기 맨 끝에 [삭제] — ⋯ [삭제]와 같은 removeAny(직접 넣은 줄은 묻고 지우기, News에서 보낸 줄은 5초 [되돌리기]). 끝까지 밀어도 칸만 열린다.
 function bindRows(box) {
   const keyOf = el => el?.dataset?.rdPick || '';
-  bindRowSwipe(box, {row: '.rd-row[data-rd-pick]', enabled: () => state.loaded && !state.adding,
+  const sw = bindRowSwipe(box, {row: '.rd-row[data-rd-pick]', enabled: () => state.loaded && !state.adding,
     actions: el => {
       const key = keyOf(el);
       const row = rowOf(key);
@@ -1047,6 +1055,43 @@ function bindRows(box) {
     // PCM3: menu = 고른 뒤 막대 [메뉴](글 하나면 그 줄 ⋯ 메뉴, 여러 개면 막대 동작만 — 공용 select-bar.js).
     select: {attr: 'data-rd-pick', label: '선택한 글', menu: true, acts: () => [{key: 'delete', label: '삭제', danger: true}],
       run: async (key, ids) => { if (key === 'delete') await removeMany(ids); }}});
+  bindRowHold(box, sw);
+  box.addEventListener('contextmenu', rowContext);
+}
+// PCM5: ⋯를 그리지 않은 줄(넓은 화면)의 우클릭·Shift+F10·메뉴 키, 그리고 고르기 막대 [메뉴](select-bar.js가 보낸 우클릭) = 그 줄 ⋯와 같은 메뉴를 누른 자리에.
+// ⋯가 있는 줄(폰)은 지금처럼 공용 우클릭이 그 ⋯를 누른다. 손가락 꾹 누르기가 보낸 우클릭(pointerType touch)은 메뉴가 아니다(아래 꾹 누르기 = 고르기).
+function rowContext(e) {
+  const r = e.target.closest?.('.rd-row[data-rd-pick]');
+  if (!r || r.querySelector('[data-rd-more]')) return;
+  if (hold.holding()) { e.preventDefault(); hold.armNow(); return; }
+  if (e.pointerType === 'touch') { e.preventDefault(); return; }
+  const at = appMenuPoint(e, r, {rowOnly: true});
+  if (!at) return;
+  e.preventDefault();
+  headMenu = false;
+  menu.open(r, {at});
+}
+// PCM5(2026-12-09 사용자 결정 대안 ①, 겹침 표): 넓은 화면(761px~ — 폰 폭은 오른쪽 밀기가 고르기) 손가락 꾹 누르기 = 그 줄 고르기(고르기 중이면 더 고르기),
+// 꾹 눌러 끌어 왼쪽 폴더 줄에 놓기 = 그 폴더로 옮기기(마우스 끌어 놓기와 같은 placeRows — 표준 D5). 공용 손가락 부품 touch-drag.js.
+let hold = {holding: () => false, armNow() {}};
+function bindRowHold(box, sw) {
+  hold = bindTouchDrag(box, {
+    enabled: () => !phone() && state.loaded && !state.adding,
+    pick: t => {
+      const r = t?.closest?.('.rd-row[data-rd-pick]');
+      if (!r || t.closest('button,a,input')) return null;
+      return {id: r.dataset.rdPick, label: lineOf(rowOf(r.dataset.rdPick)).title || '글'};
+    },
+    hold: item => { const r = box.querySelector(`.rd-row[data-rd-pick="${CSS.escape(item.id)}"]`); if (r) sw.pickRow(r); },
+    over: (item, el) => { for (const n of box.querySelectorAll('.nx-drop')) n.classList.remove('nx-drop'); const d = el?.closest?.('[data-rd-drop]'); if (d && state.foldersReady && d.dataset.rdDrop !== ALL) d.classList.add('nx-drop'); },
+    drop: (item, el) => {
+      for (const n of box.querySelectorAll('.nx-drop')) n.classList.remove('nx-drop');
+      const key = el?.closest?.('[data-rd-drop]')?.dataset.rdDrop || '';
+      if (!state.foldersReady || !key || key === ALL) return;
+      void placeRows([item.id], key === OUTSIDE ? null : key);
+    },
+    cancel: () => { for (const n of box.querySelectorAll('.nx-drop')) n.classList.remove('nx-drop'); },
+  });
 }
 
 function bind() {

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openRowMenuOn } from './helpers/finger.mjs'; // PCM5: 넓은 화면·마우스는 줄 ⋯ 없이 우클릭·꾹 눌러 고른 뒤 [메뉴]
 import { openHome } from './helpers/home-entry.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
@@ -171,7 +172,7 @@ for (const width of [412, 884, 1280]) {
     await expect(row(page, T_N1)).toHaveAttribute('aria-label', '가짜 매체 기사 하나 · 가짜일보');
     if (shots) await page.screenshot({ path: `${shots}/reading-news-${width}.png` });
 
-    await row(page, T_N1).locator('[data-rd-more]').click();
+    await openRowMenuOn(row(page, T_N1), '[data-rd-more]');
     await expect(page.locator('#rdRowMenu button')).toHaveText(['수정', '안 읽음으로', '사업에 연결하기', '폴더로 옮기기', '공유', '삭제']);
     await page.locator('#rdRowMenu button', { hasText: '삭제' }).click();
     await expect(row(page, T_N1)).toHaveCount(0);
@@ -193,7 +194,7 @@ for (const width of [412, 884, 1280]) {
     await expect.poll(() => titles(page)).toEqual([T_N1, T_R1, T_N2]); // 원래 자리
 
     // N2도 같은 동작. 5초 뒤 알림이 닫히고 서버 줄은 지워진 채, 다시 들어와도 없다.
-    await row(page, T_N2).locator('[data-rd-more]').click();
+    await openRowMenuOn(row(page, T_N2), '[data-rd-more]');
     await page.locator('#rdRowMenu button', { hasText: '삭제' }).click();
     await expect(row(page, T_N2)).toHaveCount(0);
     await expect(page.locator('#kptuNotice:not([hidden]) .kptu-notice-text')).toHaveText('삭제했어요');
