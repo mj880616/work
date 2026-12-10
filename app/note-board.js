@@ -79,7 +79,7 @@ import { pastedText, pastePlace, nextPastePlace, BOARD_CLIP, copyBoxes, readClip
 import { HANDLES, HANDLE_NAMES, FRAME_LIMITS, SNAP_PX, resizeRect, snapMove, arrowStep, sizePatch } from './note-board-frame-model.mjs';
 import { cardLabel, placeFields } from './note-board-model.mjs';
 import { canSwap, swapPlan } from './note-board-swap-model.mjs';
-import { stackIdsOf, stackZone, stackPlan, pullPlan, applyStack, stackFrame } from './note-board-stack-model.mjs'; // BOARD-사진붙이기(요청 #3673)
+import { stackIdsOf, stackZone, stackPlan, pullPlan, applyStack, stackFrame } from './note-board-stack-model.mjs'; // BOARD-사진붙이기(요청 3673)
 import { isPointEnd, pointRect, endPatch, SHAPE_NAMES as LINE_SHAPE_NAMES } from './note-board-links-model.mjs';
 import { isFree, SHAPE_KINDS, SHAPE_KIND_NAMES, PALETTE, NONE, STROKE_WIDTHS, ALPHAS, ALIGNS, ALIGN_NAMES, LINE_KINDS, LINE_KIND_NAMES,
   colorVar, lineVar, decorStyle, lookAttrs, shapeSvgPoints, zFront, zBack, zIndexes, duplicateSpec, newShapeSpec, newLineSpec } from './note-board-decor-model.mjs';
@@ -1086,7 +1086,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (d.textIds?.size) moveTexts(multiTexts(), dx, dy); // 함께 고른 상자도 같은 만큼
     paintStackFrame();
   }
-  // ---- BOARD-사진붙이기(요청 #3673, 시안 ①A): 사진 카드 위아래 붙이기(묶음) — 계산은 note-board-stack-model.mjs, 저장은 카드 자리(onMove) 하나 ----
+  // ---- BOARD-사진붙이기(요청 3673, 시안 ①A): 사진 카드 위아래 붙이기(묶음) — 계산은 note-board-stack-model.mjs, 저장은 카드 자리(onMove) 하나 ----
   // 판 좌표 p가 다른 사진 카드(skip 빼고, 보이는 것)의 위·아래 가장자리(높이 1/4)에 있으면 {id, zone:'before'|'after'}. 겹치면 위(z 큰) 카드.
   function stackHitAt(p, skip) {
     let best = null;
