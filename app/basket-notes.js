@@ -170,8 +170,8 @@ const newsItemOf = note => { const m = note?.metadata; const id = m && typeof m 
 
 const chipKinds = [['project',word('사업영역')], ['organization',word('담당조직')], ['meeting',word('사업 보고')], ['document','업무 자료'], ['bundle','참고']];
 const day = value => { const d = new Date(value); return Number.isNaN(d.getTime()) ? '' : formatSeoulTime(d, {year:'numeric', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'}); };
-// NOTE-날짜3가지(요청 3641): 노트 날짜 = occurred_at(없으면 만든 날). 만든 날 = created_at, 고친 날 = updated_at. 화면에 '노트의 날짜'로 보이는 자리는 노트 날짜를 쓴다
-// (노트 열기 정보 줄·[목록] '노트 날짜' 칸·[달력]). 만든 날·고친 날은 노트 열기 정보 줄의 작은 글로만 보인다.
+// NOTE-날짜3가지(요청 3641): 노트 날짜 = occurred_at(없으면 만든 날). 만든 날 = created_at, 수정한 날 = updated_at. 화면에 '노트의 날짜'로 보이는 자리는 노트 날짜를 쓴다
+// (노트 열기 정보 줄·[목록] '노트 날짜' 칸·[달력]). 만든 날·수정한 날은 노트 열기 정보 줄의 작은 글로만 보인다.
 const noteDayAt = note => note?.occurred_at || note?.created_at || '';
 const dayOnly = value => { const d = new Date(value); return Number.isNaN(d.getTime()) ? '' : formatSeoulTime(d, {year:'numeric', month:'numeric', day:'numeric'}); };
 // UI-바구니상세개편: [복사] on every note row and in the read view (same conversion as the write window's 텔레그램용 복사).
@@ -1443,7 +1443,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       draw(sourceSlot(note, gone === true ? true : null));
     });
   }
-  // NOTE-날짜3가지: 정보 줄 오른쪽 끝 = 노트 날짜(공용 날짜 칸 — 누르면 달력, 바꾸면 바로 저장) + 작은 글 '만든 날 · 고친 날'.
+  // NOTE-날짜3가지: 정보 줄 오른쪽 끝 = 노트 날짜(공용 날짜 칸 — 누르면 달력, 바꾸면 바로 저장) + 작은 글 '만든 날 · 수정한 날'.
   // 기록 노트(본문에 날짜 줄이 있음)는 날짜를 기록이 정하므로 노트 날짜를 글로만 보인다(바꾸려면 본문 날짜 줄).
   const noteDaysHtml = note => {
     const at = noteDayAt(note), key = at ? seoulDateKey(new Date(at)) : '';
@@ -1451,7 +1451,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const main = fixed || !key
       ? `<time class="note-meta-day-text" datetime="${esc(at)}">노트 날짜 ${esc(dayOnly(at))}</time>`
       : `<span class="note-meta-day-field"><span aria-hidden="true">노트 날짜</span><input type="date" data-note-day value="${esc(key)}" aria-label="노트 날짜"></span>`;
-    return `<span class="note-meta-days" data-note-meta-days>${main}<span class="note-meta-made" data-note-meta-made>만든 날 ${esc(dayOnly(note.created_at))} · 고친 날 ${esc(dayOnly(note.updated_at))}</span></span>`;
+    return `<span class="note-meta-days" data-note-meta-days>${main}<span class="note-meta-made" data-note-meta-made>만든 날 ${esc(dayOnly(note.created_at))} · 수정한 날 ${esc(dayOnly(note.updated_at))}</span></span>`;
   };
   let daySaving = false;
   async function changeNoteDay(input) {

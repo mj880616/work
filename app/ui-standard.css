@@ -676,7 +676,7 @@
 #appView #basketView button:is([data-basket-note-more],[data-note-more]):not(.ds-doc-icon){ /* RT1: 노트 읽기 머리 ⋯는 공용 .ds-doc-icon 모양 */ width:var(--kptu-touch-target,44px); min-width:var(--kptu-touch-target,44px); min-height:var(--kptu-touch-target,44px); padding:0; border:0; background:transparent; color:var(--kptu-muted); font-size:22px; line-height:1; }
 #appView #basketView .basket-note-meta{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; margin:0 0 12px; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #appView #basketView .basket-note-meta time{ margin-left:auto; }
-/* NOTE-날짜3가지(요청 3641): 정보 줄 오른쪽 끝 = 노트 날짜(공용 날짜 칸, 작은 높이) + 작은 글 '만든 날 · 고친 날'. 좁으면 다음 줄로 내려간다. */
+/* NOTE-날짜3가지(요청 3641): 정보 줄 오른쪽 끝 = 노트 날짜(공용 날짜 칸, 작은 높이) + 작은 글 '만든 날 · 수정한 날'. 좁으면 다음 줄로 내려간다. */
 #appView #basketView .basket-note-meta .note-meta-days{ margin-left:auto; display:inline-flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:var(--ds-button-gap); }
 #appView #basketView .basket-note-meta .note-meta-days time{ margin-left:0; }
 #appView #basketView .basket-note-meta .note-meta-day-field{ display:inline-flex; align-items:center; gap:var(--ds-button-gap); }

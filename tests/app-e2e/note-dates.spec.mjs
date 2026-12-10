@@ -2,9 +2,9 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { basketKindButton, openKindMenu } from './helpers/basket-kind.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
-// NOTE-날짜3가지(요청 #3641): 노트에는 날짜가 셋 — 노트 날짜(occurred_at, 사용자가 고침)·만든 날(created_at)·고친 날(updated_at).
-// 노트 열기 정보 줄 오른쪽 끝에 '노트 날짜'(공용 날짜 칸 — 누르면 달력, 바꾸면 바로 저장)와 작은 글 '만든 날 · 고친 날'.
-// 저장은 읽은 판(updated_at)이 그대로일 때만(PATCH 조건), 고친 날도 지금으로 옮긴다. [목록] '노트 날짜' 칸·정렬이 같은 값을 쓴다.
+// NOTE-날짜3가지(요청 #3641): 노트에는 날짜가 셋 — 노트 날짜(occurred_at, 사용자가 고침)·만든 날(created_at)·수정한 날(updated_at).
+// 노트 열기 정보 줄 오른쪽 끝에 '노트 날짜'(공용 날짜 칸 — 누르면 달력, 바꾸면 바로 저장)와 작은 글 '만든 날 · 수정한 날'.
+// 저장은 읽은 판(updated_at)이 그대로일 때만(PATCH 조건), 수정한 날도 지금으로 옮긴다. [목록] '노트 날짜' 칸·정렬이 같은 값을 쓴다.
 // 기록 노트(본문에 날짜 줄)는 날짜를 기록이 정하므로 글로만 보인다. 자료는 모두 가짜(네트워크 없음).
 test.use({hasTouch:true});
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -39,7 +39,7 @@ async function fixture(page,width,{prefs=null,extra=[],first=null}={}){
 }
 
 for(const width of [412,1280]){
-  test(`노트 열기: 노트 날짜(달력 칸)·만든 날·고친 날, 노트 날짜를 바꾸면 판 조건으로 저장 (${width})`,async({page})=>{
+  test(`노트 열기: 노트 날짜(달력 칸)·만든 날·수정한 날, 노트 날짜를 바꾸면 판 조건으로 저장 (${width})`,async({page})=>{
     const f=await fixture(page,width);
     await page.locator('[data-note-row="d-one"]').click();
     const days=page.locator('[data-note-detail] [data-note-meta] [data-note-meta-days]');
@@ -48,7 +48,7 @@ for(const width of [412,1280]){
     await expect(input).toHaveValue('2026-11-20');
     await expect(input).toHaveAttribute('aria-label','노트 날짜');
     await expect(days.locator('[data-note-meta-made]')).toContainText('만든 날');
-    await expect(days.locator('[data-note-meta-made]')).toContainText('고친 날');
+    await expect(days.locator('[data-note-meta-made]')).toContainText('수정한 날');
     await expect(days.locator('.date-field')).toBeVisible(); // 공용 날짜 칸(누르면 달력)
     // 정보 줄은 화면 밖으로 넘치지 않는다(폰 412에서도).
     const box=await days.boundingBox(),vw=page.viewportSize().width;
