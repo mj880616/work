@@ -266,6 +266,8 @@ function attrsOf(type, a) {
     for (var lk in look) img[lk] = look[lk];
     // 올리는 중 표(S87-05): 사진 주소가 아직 없는 자리에만 남는다(주소가 생기면 버린다).
     if (!img.src && typeof a.wait === 'string' && WAIT_ID.test(a.wait)) img.wait = a.wait;
+    // 공유 미리보기 사진(요청 3666): 노트 주인이 고른 한 장. 주소가 있는 사진에만 true로 남는다(한 장만 두는 것은 편집기가, 서버는 첫 표시를 쓴다).
+    if (img.src && a.cover === true) img.cover = true;
     return img;
   }
   if (type === 'photo_row') {

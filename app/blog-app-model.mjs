@@ -73,6 +73,8 @@ export function blogBlocks(note, photos = new Map()) {
         if (shared && UUID.test(shared.id)) { attrs.src = `share:${shared.id}`; if (HEX64.test(shared.key || '')) attrs.key = shared.key; }
         if (typeof a.alt === 'string') attrs.alt = [...a.alt].slice(0, 200).join('');
         Object.assign(attrs, photoLook(a));
+        // 공유 미리보기 사진(요청 3666): 노트에서 고른 한 장 표시를 사본에도 싣는다(서버 미리보기가 이 사진을 먼저 쓴다).
+        if (attrs.src && a.cover === true) attrs.cover = true;
         out.attrs = attrs;
       } else if (k === 'attrs' && node.type === 'file') {
         const a = v && typeof v === 'object' ? v : {}, attrs = {};

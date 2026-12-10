@@ -34,6 +34,7 @@ if (params.has('prefs')) {
 window.viewPrefs = viewPrefs;
 // ?photos=1 / ?files=1 — stand-ins for the opener's [사진] (a grey picture) and [파일] (opened addresses in window.opened).
 const PIXEL = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><rect width="40" height="30" fill="#bbb"/></svg>');
+// ?cover=1 — notes' [공유 미리보기 사진으로] in the photo menu (photos.cover, 요청 3666).
 // ?tall=1 — the photos are tall (300x450, 2:3) so a 4:3 tile crops them (NOTE-사진위치).
 const TALL = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450"><rect width="300" height="450" fill="#bbb"/></svg>');
 let n = 0;
@@ -47,7 +48,7 @@ const fromLink = params.has('fromlink') ? async url => {
   if (answer === 'ok') return new File([PNG1], 'x.png', {type: 'image/png'});
   throw Object.assign(new Error('x'), {imageLinkFail: answer});
 } : undefined;
-const photos = params.has('photos') ? {max: 40, add: async () => { window.photoAdds++; return {src: `share:p${++n}`}; }, url: async () => (params.has('tall') ? TALL : PIXEL), ...(fromLink ? {fromLink} : {})} : null;
+const photos = params.has('photos') ? {max: 40, add: async () => { window.photoAdds++; return {src: `share:p${++n}`}; }, url: async () => (params.has('tall') ? TALL : PIXEL), ...(fromLink ? {fromLink} : {}), ...(params.has('cover') ? {cover: true} : {})} : null;
 window.opened = [];
 const files = params.has('files') ? {add: async file => ({src: `drive:f${++n}`, name: file.name, size: file.size}), open: src => { window.opened.push(src); }} : null;
 // ?row=1 — the opener's own attachment row instead (update windows: onFiles); the chosen names land in window.rowFiles.
