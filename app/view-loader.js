@@ -226,7 +226,7 @@ async function feedback(){ await module('./feedback-inbox.js'); return {ok:true}
 async function signups(){ await module('./signups-view.js'); return {ok:true} }
 // BLOG ③: 운영자 [블로그](?view=blog, 운영자 기능 키 blog인 계정의 메뉴). 열 때만 불러온다(모듈이 #blogView를 만든다, 쓰기는 서버가 blog 허용 계정만).
 async function blog(){ await module('./blog-view.js'); return {ok:true} }
-// SUMMARY-자료요약노트 ③: 옛 [브리핑 룸] 화면(?view=brief)은 없앴다 — 노트의 '자료 요약' 폴더를 연다(라우터 ALIAS, 이 파일 VIEW_ALIAS와 같은 값).
+// SUMMARY-자료요약노트 ③: 옛 [브리핑 룸] 화면(?view=brief)은 없앴다. V93-FT1(2026-12-09 사용자 결정): 그 옛 주소는 [파일] 화면을 연다(라우터 ALIAS, 이 파일 VIEW_ALIAS와 같은 값).
 // S68-09 READ-읽을거리함: [읽을 거리](?view=reading, 위 메뉴 잊지 말기 다음). 열 때만 불러온다(모듈이 #readingView를 만든다).
 async function reading(){ await screen('./reading.js','__KPTU_READING_READY__'); return {ok:true} }
 // SEC-기능PIN잠금 ②: [잠금](?view=lock, 계정 메뉴) — 잠긴 기능을 열 때도 문지기(feature-lock.js)가 이 화면으로 보낸다. 열 때만 불러온다(모듈이 #lockView를 만든다).
@@ -235,7 +235,7 @@ const loaders={home,weekly,basket,calendar,tasks,diary,projects,library,meetings
 // Retired addresses that open another view (옛 시험판 ?view=hwp-lab → hwp, 새 주소 ?view=reports → meetings 화면, 옛 ?view=media(성명·보도자료) → 자료실). The router uses the same map.
 // NOTE-게시 ③: 옛 [공유 페이지] 화면(?view=pages)은 없앴다 — 노트(정리함 노트 쪽, 라우터 ALIAS_SUB)를 연다.
 // UPDATE-기록숨김(2026-11-28 사용자 결정): 업데이트 기록 화면은 입구를 뺐다 — ?view=updates는 홈(라우터 VIEW_ALIAS와 같은 값, 처음 여는 주소도 화면 모듈을 받지 않음).
-const VIEW_ALIAS={updates:'home',help:'home','hwp-lab':'hwp',reports:'meetings',media:'library',news:'outside',now:'outside',journal:'home',pages:'basket',brief:'basket'};
+const VIEW_ALIAS={updates:'home',help:'home','hwp-lab':'hwp',reports:'meetings',media:'library',news:'outside',now:'outside',journal:'home',pages:'basket',brief:'files'};
 function normalize(view){
   view=VIEW_ALIAS[view]||view;
   return loaders[view]?view:'home'

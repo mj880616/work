@@ -809,6 +809,8 @@ function mountScreenFind() {
   sfOpen = el('button', 'sf-open'); sfOpen.type = 'button'; sfOpen.append(icon('search', 'gs-icon'));
   sfOpen.addEventListener('click', openPhoneFind);
   slot.append(sfOpen, sfInput.wrap);
+  // V93-FT1: 앱 머리 줄에 돋보기가 붙었다 — 같은 머리 줄에 단추를 올리는 menu-sub-tabs.js가 같은 일 안에서 다시 잰다(screen-find.js와 같은 알림).
+  window.dispatchEvent(new CustomEvent('kptu:head-tools-changed'));
 }
 function openPhoneFind() { shellHead()?.classList.add('sf-open'); sfInput?.input.focus({preventScroll: true}); }
 function closePhoneFind() { shellHead()?.classList.remove('sf-open'); }
