@@ -172,6 +172,8 @@ const WRITE = Object.freeze({ readOnlyHint: false, destructiveHint: false, idemp
 const OVERWRITE = Object.freeze({ readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false });
 const version = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}(:?\\d{2})?)$', description: '읽은 판(web2_record_get이 준 version 그대로)' };
 const W = (text) => `${text} ${WRITE_RULE}`;
+// IMG1: 본문 그림 쓰는 법(노트 두 도구 설명에 한 줄). 앱은 그 노트 첨부에 있는 그림만 그 자리에 그린다(다른 주소·없는 ID는 그리지 않음).
+const BODY_PHOTO = '본문 그림은 이 노트 첨부의 drive_file_id(web2_record_get의 attachments)로 `![설명](drive:<ID>)` 한 줄(그 줄에 다른 글 없이).';
 
 // 쓰기 묶음(설계 4절). 모두 같은 DB 함수 app_mcp_write(p_tool, p_args) 하나로 간다. multiline = 줄바꿈을 받는 칸.
 export const WRITE_TOOLS = Object.freeze([
@@ -184,12 +186,12 @@ export const WRITE_TOOLS = Object.freeze([
   },
   {
     name: 'web2_note_create', annotations: WRITE, multiline: ['body'],
-    description: W('새 노트를 만든다(마크다운). 폴더는 있는 폴더 이름만. 태그는 본문에 #태그로.'),
+    description: W(`새 노트를 만든다(마크다운). 폴더는 있는 폴더 이름만. 태그는 본문에 #태그로. ${BODY_PHOTO}`),
     inputSchema: { type: 'object', additionalProperties: false, required: ['title'], properties: { title: str(200, '제목(한 줄)'), body: str(NOTE_LIMITS.bodyChars, '본문(10만 자까지)'), folder: str(50, '폴더 이름') } },
   },
   {
     name: 'web2_note_edit', annotations: OVERWRITE, multiline: ['body'],
-    description: W('노트의 제목·본문·폴더를 고친다. body는 본문 전체를 바꾼다(편집기 서식은 글로 바뀜, WORK ON+에서 되돌릴 수 있음). 먼저 web2_record_get.'),
+    description: W(`노트의 제목·본문·폴더를 고친다. body는 본문 전체를 바꾼다(편집기 서식은 글로 바뀜, WORK ON+에서 되돌릴 수 있음). 먼저 web2_record_get. ${BODY_PHOTO}`),
     inputSchema: { type: 'object', additionalProperties: false, required: ['note_id', 'base_version'], properties: {
       note_id: uuid('노트 ID'), base_version: version, title: str(200, '새 제목'), body: str(NOTE_LIMITS.bodyChars, '새 본문 전체(10만 자까지)'), folder: str(50, '옮길 폴더 이름') } },
   },

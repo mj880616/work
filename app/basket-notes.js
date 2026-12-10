@@ -67,7 +67,7 @@ import { bindNoteFileDrop, droppedTitle } from './note-file-drop.js';
 import { zoomFoldControl, zoomScale, bindZoomKeys, NOTE_ZOOM_EVENT } from './note-zoom.js'; // NOTE-내용확대축소: 노트 글·HTML 첨부 내용만 배율 // NOTE-목록에파일놓기: 목록에 PC 파일을 놓으면 그 파일로 새 노트 창
 import { mountLineWidth } from './line-width.js'; // NOTE-글폭: 노트 글 줄 폭 손잡이
 // ED③ 노트: the note's body is the new editor (note-body.js); its big window is note-window.js.
-import { paintDoc, docCopy, mountEditField, notePhotos, noteFiles, startValue } from './note-body.js';
+import { paintDoc, paintMarkdownPhotos, docCopy, mountEditField, notePhotos, noteFiles, startValue } from './note-body.js';
 import { prepareSave } from './ed-window-model.mjs';
 import { toPlain } from './ed-text.mjs';
 import { driveFileUrl, fileSize, createUploadBatch, uploadNoteFiles, noteFileLine } from './basket-upload.js';
@@ -1098,7 +1098,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     try {
       const raw = note.raw_text || '';
       if (!paintDoc(box, note, {rt})) {
-        if (raw && noteMarkdown(note)) await renderMarkdownInto(box, raw, {});
+        if (raw && noteMarkdown(note)) { if (!(await paintMarkdownPhotos(box, note, {rt}))) await renderMarkdownInto(box, raw, {}); }
         else showPlainText(box, raw);
       }
       // 글 속 사진이 다 뜰 때까지(못 뜬 사진은 빈 자리) — 10초 안.
@@ -1560,7 +1560,9 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     text.dataset.noteView = noteMarkdown(selected) ? 'markdown' : 'plain';
     // NOTE-유튜브보기: 있는 그대로 보기에서도 글 속 유튜브 주소마다 영상 칸(글 끝에, ▶ 누를 때 재생). 글자는 그대로.
     if (!noteMarkdown(selected)) { addVideoBoxes(text, {whole: true}); noteMarksNow(); return; }
-    void renderMarkdownInto(text, raw, {isCurrent: () => owner === scope() && selected?.id === id && !editing, videos: true}).then(() => { if (owner === scope() && selected?.id === id) noteMarksNow(); });
+    const isCurrent = () => owner === scope() && selected?.id === id && !editing, marks = () => { if (owner === scope() && selected?.id === id) noteMarksNow(); };
+    // IMG1: a markdown note with its own photo on a line (`![설명](drive:<id>)`, Claude connection) reads its converted form with the photo in place.
+    void paintMarkdownPhotos(text, selected, {rt, isCurrent}).then(drew => drew ? marks() : renderMarkdownInto(text, raw, {isCurrent, videos: true}).then(marks));
   }
   function paintMode() {
     if (!selected) return;
