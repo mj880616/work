@@ -713,7 +713,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const photo = photoOnlyFile(note);
     return {title:[...noteLineTitle(note)].slice(0, 60).join(''), photo, file:photo ? null : fileOnlyFile(note)};
   }
-  // BOARD-그자리새노트(#3642 결정 D): 빈 판 우클릭 자리. [새 노트 쓰기]는 그 자리 제목 입력칸(note-board newNoteAt) → Enter = 제목만 있는 새 노트를
+  // BOARD-그자리새노트(이슈 3642 결정 D): 빈 판 우클릭 자리. [새 노트 쓰기]는 그 자리 제목 입력칸(note-board newNoteAt) → Enter = 제목만 있는 새 노트를
   // 그 보드 그 자리에(노트 만들기 createNoteDoc·보드 자리 boards.attach — owner 길 그대로, 새 표·권한 없음). 자리가 없으면(키보드로 메뉴) 판 가운데.
   let boardMenuAt = null;
   function newNoteOnBoard() {
