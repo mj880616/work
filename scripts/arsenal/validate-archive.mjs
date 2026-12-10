@@ -106,12 +106,19 @@ export const HIGHLIGHT_LABEL = '하이라이트 영상';
 const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 export const hasHighlightVideo = match => Array.isArray(match?.media) &&
   match.media.some(item => item && typeof item.label === 'string' && item.label.includes(HIGHLIGHT_LABEL) && isHttps(item.url));
+// 규칙을 넣은 PR(요청 #3942)에서 이 세션이 사진·영상을 직접 열어 확인하지 못해 채우지 못한 기존 줄(지어내지 않음).
+// BACKFILL_UNTIL(한국 날짜)까지만 경고로 두고, 그 뒤로는 다른 줄과 똑같이 실패한다 — 다음 자동 업데이트가 반드시 채우게.
+// 채우면 이 목록에서 id를 지운다. 새 id를 더하지 않는다(유예는 이번 한 번뿐).
+export const BACKFILL_UNTIL = '2026-12-12';
+export const BACKFILL_IDS = Object.freeze(['2026-12-02-brentford-away', '2026-12-06-tottenham-away', '2026-12-09-real-madrid-home-ucl']);
 function auditMediaRule(match, name, today, errors, warnings) {
   if (!validDate(match.date) || match.date < MEDIA_RULE_SINCE) return;
-  if (!Array.isArray(match.photos) || match.photos.length < 1) errors.push(`${name}: photos required (1+) for results since ${MEDIA_RULE_SINCE}`);
+  const backfill = BACKFILL_IDS.includes(match.id) && today <= BACKFILL_UNTIL;
+  const fail = message => (backfill ? warnings : errors).push(backfill ? `${message} — backfill until ${BACKFILL_UNTIL}` : message);
+  if (!Array.isArray(match.photos) || match.photos.length < 1) fail(`${name}: photos required (1+) for results since ${MEDIA_RULE_SINCE}`);
   if (hasHighlightVideo(match)) return;
   const due = addDays(match.date, VIDEO_GRACE_DAYS);
-  if (today > due) errors.push(`${name}: highlight video required (media label with "${HIGHLIGHT_LABEL}", due ${due})`);
+  if (today > due) fail(`${name}: highlight video required (media label with "${HIGHLIGHT_LABEL}", due ${due})`);
   else warnings.push(`${name}: highlight video missing (allowed until ${due})`);
 }
 

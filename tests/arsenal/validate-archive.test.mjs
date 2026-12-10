@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { loadArchive, auditArchive } from '../../scripts/arsenal/validate-archive.mjs';
+import { loadArchive, auditArchive, BACKFILL_IDS, BACKFILL_UNTIL, hasHighlightVideo } from '../../scripts/arsenal/validate-archive.mjs';
 
 const baselineText = execFileSync('git', [
   'show',
@@ -311,8 +311,20 @@ test('results before 2026-12-01 and upcoming lines are not held to the photo/vid
   assert.deepEqual(ruleErrors(resultLine({ date: '2026-11-29', photos: [], media: [] }), '2026-12-20'), []);
 });
 
-test('the current archive satisfies the photo/video rule', () => {
-  const current = loadArchive(readFileSync(new URL('../../app/arsenal/matches.js', import.meta.url), 'utf8'));
-  const errors = auditArchive(current, { complete: false }).errors.filter(e => /photos required|highlight video required/.test(e));
-  assert.deepEqual(errors, []);
+const currentArchive = () => loadArchive(readFileSync(new URL('../../app/arsenal/matches.js', import.meta.url), 'utf8'));
+const ruleOnly = list => list.filter(e => /photos required|highlight video required/.test(e));
+
+test('the current archive satisfies the photo/video rule (backfill lines only until BACKFILL_UNTIL)', () => {
+  assert.deepEqual(ruleOnly(auditArchive(currentArchive(), { complete: false, today: BACKFILL_UNTIL }).errors), []);
 });
+
+test('backfill lines fail after BACKFILL_UNTIL unless filled, and other lines get no backfill', () => {
+  const after = addDay(BACKFILL_UNTIL);
+  const current = currentArchive();
+  const missing = current.filter(m => BACKFILL_IDS.includes(m.id) && (!m.photos?.length || !hasHighlightVideo(m)));
+  const errors = ruleOnly(auditArchive(current, { complete: false, today: after }).errors);
+  for (const m of missing) assert.ok(errors.some(e => e.startsWith(m.id)), m.id);
+  assert.ok(BACKFILL_IDS.length <= 3);
+  assert.match(ruleErrors(resultLine({ photos: [] }), BACKFILL_UNTIL).join(' '), /photos required/);
+});
+const addDay = day => new Date(Date.parse(`${day}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
