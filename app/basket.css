@@ -966,3 +966,8 @@ html #appView #basketView .note-source-line .note-source-chip { max-width:100%; 
 .nb-card-plain .nb-file[data-kind="xls"] .nb-ic { color:var(--ds-file-xls-ink); }
 .nb-card-plain .nb-file[data-kind="doc"] .nb-ic { color:var(--ds-file-doc-ink); }
 .nb-card-plain .nb-file[data-kind="ppt"] .nb-ic { color:var(--ds-file-ppt-ink); }
+/* NOTE-파일로노트(요청 #4019, 사용자 결정 나 A): 만드는 중인 맨 위 노트 줄 — 날짜 자리에 '만드는 중 n/m쪽' 작은 글 + 가는 막대. */
+#appView #basketView .nx-note .dn-prog { flex:none; display:inline-flex; align-items:center; gap:6px; font-size:var(--ds-text-meta); color:var(--kptu-muted); white-space:nowrap; }
+#appView #basketView .nx-note .dn-prog i { display:block; width:56px; height:3px; border-radius:2px; background:var(--kptu-border); overflow:hidden; }
+#appView #basketView .nx-note .dn-prog b { display:block; width:var(--dn-v, 0%); height:100%; background:var(--kptu-accent, currentColor); transition:width .2s; }
+@media (prefers-reduced-motion: reduce) { #appView #basketView .nx-note .dn-prog b { transition:none; } }
