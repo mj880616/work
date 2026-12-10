@@ -123,6 +123,14 @@ function block(n) {
       det.appendChild(blocks(make('div', 'ed-toggle-body'), headLine ? list.slice(1) : list));
       return det;
     }
+    // 좌우 칸(NOTE-칸세로선, 요청 3681): 편집기와 같은 모양(ed-doc.css .ed-cols — 두 칸 사이 세로 구분선, 왼쪽 몫 --ed-split).
+    case 'columns': {
+      var cols = make('div', 'ed-cols'), inner = make('div', 'ed-cols-in');
+      if (a.split) cols.style.setProperty('--ed-split', a.split + '%');
+      for (var ci = 0; ci < (n.content || []).length; ci++) inner.appendChild(blocks(make('div', 'ed-col'), n.content[ci].content));
+      cols.appendChild(inner);
+      return cols;
+    }
     // NTR2 기록 노트: 날짜 줄 = 날짜 칩 + 한 줄, 상세·결과 = 안의 블록(서버가 맞추는 블록이라 테두리로 표시만).
     case 'record_line': {
       var rec = make('div', 'ed-rec-line');

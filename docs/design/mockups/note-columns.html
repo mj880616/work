@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>좌우 칸 세로선 시안</title>
+<style>
+:root{--ink:#2b2a25;--faint:#8f8c7f;--line:#bdb9ab;--pri:#4d6a8f;--bg:#fbfaf6}
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font:14px/1.6 system-ui,sans-serif}
+h1{font-size:16px;margin:0 0 8px}h2{font-size:14px;margin:16px 0 6px}
+.wrap{display:flex;gap:16px;flex-wrap:wrap}
+.phone{width:300px;border:1px solid #d8d5c8;border-radius:16px;background:#fff;padding:12px 14px 12px 18px}
+.cols{display:grid;grid-template-columns:38% 1fr;position:relative;margin:8px 0}
+.cols>div{padding-right:10px}.cols>div+div{padding:0 0 0 10px;border-left:1px solid var(--line)}
+.ph{height:110px;border-radius:6px;background:linear-gradient(135deg,#c9d3c2,#e6e0cf)}
+.bar{position:absolute;top:0;bottom:0;left:38%;width:2px;transform:translateX(-50%);background:var(--pri)}
+.tip{font-size:12px;color:var(--faint)}
+ul{margin:4px 0;padding-left:18px}
+</style></head><body>
+<h1>노트 세로 구분선 = 좌우 칸 + 가운데 선 (추천안 하나)</h1>
+<div class="wrap">
+<div class="phone">
+  <p>현장 다녀온 내용</p>
+  <div class="cols"><div><div class="ph"></div></div><div>사진 옆에 설명 글을 쓴다. 칸 안에서 줄바꿈·목록·사진 다 된다.</div></div>
+  <p class="tip">평소 모양(선은 연한 한 줄)</p>
+  <div class="cols"><div>왼쪽 글 칸</div><div>오른쪽 글 칸</div><span class="bar"></span></div>
+  <p class="tip">선을 누르고 좌우로 끄는 중(진한 선) — 놓으면 그 자리에 저장</p>
+</div>
+<div style="max-width:520px">
+<h2>추천안</h2>
+<ul>
+<li>'/' 세로 구분선(넣기 메뉴 세로 구분선도) = <b>좌우 칸 둘 + 가운데 세로선</b>. 칸마다 글·사진·목록·표를 자유롭게.</li>
+<li>선을 좌우로 끌면 칸 폭이 바뀐다(20%~80%). 놓을 때 저장, ↶ 한 번에 되돌림, 끄는 중 Esc = 그대로. 키보드는 선에 초점 → ←/→.</li>
+<li>폰에서도 나란히(좁아도 칸 안 사진은 칸 폭에 맞춤). 읽기·공유 페이지·블로그도 같은 모양.</li>
+<li>예전에 넣은 낱개 세로선은 지금 모양 그대로 보인다(바꾸지 않음).</li>
+</ul>
+<h2>이유</h2>
+<ul>
+<li>"좌우에 사진이든 글이든 쓸 수 있어야 의미" → 선만 따로 두지 않고 칸 둘을 한 블록으로 묶어야 선 좌우가 정해진다.</li>
+<li>"위치를 좌우로 옮길 수 있어야" → 선 자체를 끄는 손잡이로(따로 단추를 두지 않음, 표 칸 폭 끌기와 같은 손짓).</li>
+<li>칸은 둘만: 셋 이상은 폰에서 너무 좁아진다. 칸 안에 또 칸은 두지 않는다(맨 위에만).</li>
+</ul>
+</div></div>
+</body></html>

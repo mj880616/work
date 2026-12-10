@@ -300,7 +300,8 @@ test('girok 빌드 + 고친 이름 없음: 내 프로필 기본 정보·조직 �
   await page.setViewportSize({ width: 412, height: 915 });
   await boot(page);
   await openProfile(page);
-  await expect(page.locator('#profileView [data-ps-page="name"] input')).toHaveCount(1);
+  // UIU2(요청 3638 ④ A): 이름 장은 이름·소속 두 칸.
+  expect(await page.locator('#profileView [data-ps-page="name"] input').evaluateAll(xs => xs.map(x => x.id))).toEqual(['psName', 'psAffil']);
   await expect(page.locator('#profileView [data-ps-page="name"] .sl-note')).toHaveText('닉네임 써도 돼요');
   await expect(page.locator('#psReportPanel, #psWorkplacePanel, #psCollabPanel')).toHaveCount(0);
   const bad = (await profileTexts(page)).filter(t => FORBIDDEN.test(t));
@@ -322,7 +323,8 @@ test('girok 빌드 + 사용자(바탕 nojo + 15칸): 내 프로필 글자는 지
   await page.setViewportSize({ width: 1280, height: 900 });
   await boot(page, MINJIN);
   await openProfile(page);
-  await expect(page.locator('#profileView [data-ps-page="name"] input')).toHaveCount(1);
+  // UIU2(요청 3638 ④ A): 이름 장은 이름·소속 두 칸.
+  expect(await page.locator('#profileView [data-ps-page="name"] input').evaluateAll(xs => xs.map(x => x.id))).toEqual(['psName', 'psAffil']);
   await expect(page.locator('#psName')).toHaveAttribute('aria-label', '이름');
   await expect(page.locator('#psReportPanel, #psWorkplacePanel, #psCollabPanel')).toHaveCount(0);
   const menu = await openTeamMenu(page);

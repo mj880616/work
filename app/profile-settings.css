@@ -4,6 +4,8 @@
 #profileView .ps-page{margin-inline:auto}
 #profileView .sl-row > input.ps-push-time{flex:none;width:auto;min-width:7.2em;height:var(--ds-compact-height-sm,28px);min-height:0;padding:0 6px;font-size:var(--ds-compact-text)}
 #profileView .ps-push-quiet-row{gap:6px}
+/* UIU2 소속 한 줄(요청 3638 ④ A): '이름' 장의 두 칸은 왼쪽 이름표 + 입력칸. 이름표 폭은 글자 기준(em)이라 두 줄 입력칸 시작이 맞는다. */
+#profileView .ps-field-label{flex:0 0 4em;color:var(--kptu-muted);font-size:var(--ds-text-meta,12px)}
 #profileView .ps-push-recent[data-opened] .sl-label{color:var(--kptu-muted)}
 #profileView .mr-log{list-style:none;margin:0;padding:0}
 #profileView .mr-log > li + li{border-top:var(--ds-line-width,.5px) solid var(--ds-line)}
