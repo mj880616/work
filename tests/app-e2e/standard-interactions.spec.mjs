@@ -302,7 +302,7 @@ const PICK_SCREENS = [
     await page.locator('#noteDocMenu').getByRole('button', { name: /옮기기/ }).first().click();
   }, req => req.url().includes('/rest/v1/app_note_folders') && req.method() === 'PATCH'],
   ['사진', photos, async page => {
-    await page.locator('#photosRoot [data-photos-fx-more="S0"]').first().click();
+    await openRowMenuOn(page.locator('#photosRoot .ft-row[data-photos-folder="S0"]').first(), '[data-photos-fx-more]'); // PCM5: 마우스 기기는 ⋯ 없이 줄 우클릭
     await page.locator('#photosFolderMenu').getByRole('button', { name: '폴더로 옮기기…' }).click();
   }, req => req.url().includes('/functions/v1/onedrive-photos') && /folder-move|move/.test(req.postData() || '')],
 ];
