@@ -40,6 +40,8 @@ const REVIEWED = {
   'private.app_record_note_org_apply': /where n\.workspace_id = o\.workspace_id and n\.record_kind = 'org' and n\.record_ref = o\.id/i,
   // 맞추기 실패 기록: 조직의 workspace_id만 읽어 '다시 맞출 일' 표(API 권한 없음)에 적는다.
   'private.app_record_note_sync': /select s\.workspace_id into v_ws from public\.app_suborganizations s where s\.id = p_ref/i,
+  // NTR3 기록 노트 저장(20261210110000): 노트 행 주인 확인 뒤, 그 노트의 조직을 노트 행의 작업공간으로만 찾는다(이름은 읽지 않음, 돌려주는 값은 개수뿐).
+  'public.app_record_note_save': /not private\.app_is_workspace_owner\(n\.workspace_id\)[\s\S]*from public\.app_suborganizations s\s+where s\.id = n\.record_ref and s\.workspace_id = n\.workspace_id/i,
 };
 
 test('조직 표를 읽는 SECURITY DEFINER 함수는 검토한 목록뿐이고, 모두 작업공간 조건으로 묶인다', () => {
