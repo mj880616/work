@@ -1952,7 +1952,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       drop = document.createElement('button'), text = document.createElement('span');
     dom.className = 'ed-rec-line';
     chip.className = 'ed-rec-chip'; chip.contentEditable = 'false';
-    input.type = 'date'; input.className = 'ed-rec-date-input'; input.setAttribute('aria-label', '조직 기록에 등록된 날짜'); input.required = true;
+    input.type = 'date'; input.className = 'ed-rec-date-input'; input.setAttribute('aria-label', '기록에 등록된 날짜'); input.required = true;
     drop.type = 'button'; drop.className = 'ed-rec-unchip'; drop.setAttribute('aria-label', '날짜 칩 삭제(보통 글로)'); drop.title = '날짜 칩 삭제 — 이 줄은 보고에서 빠져요'; drop.textContent = '✕';
     text.className = 'ed-rec-text';
     chip.append(input, drop); dom.append(chip, text);

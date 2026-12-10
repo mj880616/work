@@ -79,7 +79,7 @@ for (const [name, size] of [['PC 1280', {width: 1280, height: 860}], ['폰 412',
     const {saves, patches, errors} = await fixture(page);
     await openNote(page, ORG, '둘째 기록');
     // 등록된 날짜 칩 읽기 이름(채운 칩 + ✓는 그림).
-    await expect(page.locator('[data-note-detail] [data-basket-read-text] .ed-rec-date').first()).toHaveAttribute('title', '조직 기록에 등록된 날짜');
+    await expect(page.locator('[data-note-detail] [data-basket-read-text] .ed-rec-date').first()).toHaveAttribute('title', '기록에 등록된 날짜');
     await expect(addBtn(page)).toBeVisible();
     await expect(addBtn(page)).toHaveText('+ 기록');
     await press(addBtn(page));

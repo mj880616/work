@@ -184,7 +184,7 @@ const LOCKED = '잠김';
 // RT1(요청 3677, UI-원문막대A안): 노트 읽기 머리 [복사][⋯]는 저장한 글·읽을 거리 글 보기와 같은 공용 아이콘 단추(icons.js docIconBtn,
 // 모양은 ui-standard.css .ds-doc-icon 한 곳 — 보이는 --ds-compact-height 정사각·선 없음·누르는 범위 44px). 동작 표시(data-*)는 그대로.
 // NRI2(요청 4088, docs/design/note-record-input.md 2-1): 조직 노트 머리 [+ 기록] — 작은 글자 단추(굵지 않음). 조직 노트일 때만 보인다(paintRead가 연 노트로 한 번에 정함).
-const NOTE_HEAD_ICONS = '<button type="button" class="row-act note-add-record" data-note-add-record aria-label="조직 기록 한 줄 더하기" hidden>+ 기록</button>'
+const NOTE_HEAD_ICONS = '<button type="button" class="row-act note-add-record" data-note-add-record aria-label="기록 한 줄 더하기" hidden>+ 기록</button>'
   + docIconBtn({icon: 'copy', label: '복사', attrs: 'data-note-telegram'})
   + docIconBtn({icon: 'more', label: '이 노트 메뉴', cls: 'basket-more-trigger', attrs: 'data-note-more data-ctx="area" aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu"'});
 function showToast(message) {

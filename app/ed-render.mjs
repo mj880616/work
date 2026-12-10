@@ -136,7 +136,7 @@ function block(n) {
       var rec = make('div', 'ed-rec-line');
       rec.setAttribute('data-rid', a.rid);
       // NRI2: 날짜 칩 = 조직 기록에 등록된 날짜(채운 칩 + ✓는 ed-doc.css). 읽기 이름도 같은 뜻으로.
-      if (a.date) { var recDay = make('span', 'ed-rec-date', a.date.replace(/-/g, '.')); recDay.setAttribute('title', '조직 기록에 등록된 날짜'); rec.appendChild(recDay); }
+      if (a.date) { var recDay = make('span', 'ed-rec-date', a.date.replace(/-/g, '.')); recDay.setAttribute('title', '기록에 등록된 날짜'); rec.appendChild(recDay); }
       var recText = make('span', 'ed-rec-text');
       inline(recText, n.content);
       rec.appendChild(recText);
