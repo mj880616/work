@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openRowMenuOn } from './helpers/finger.mjs'; // PCM5: 넓은 화면·마우스는 줄 ⋯ 없이 우클릭·꾹 눌러 고른 뒤 [메뉴]
 import { openHome } from './helpers/home-entry.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
@@ -164,7 +165,7 @@ for (const width of [412, 1280]) {
   test(`목록 ⋯ [수정] ${width}: 직접 넣은 줄은 이 화면 칸 → 저장 → 목록 갱신`, async ({ page }) => {
     test.setTimeout(90000);
     const { errors, s } = await start(page, width);
-    await row(page, D1).locator('[data-rd-more]').click();
+    await openRowMenuOn(row(page, D1), '[data-rd-more]');
     await expect(page.locator('#rdRowMenu button').first()).toHaveText('수정');
     await page.locator('#rdRowMenu button', { hasText: '수정' }).click();
     const form = rdetail(page).locator('[data-rd-edit-form]');
@@ -191,7 +192,7 @@ for (const width of [412, 1280]) {
   test(`목록 ⋯ [수정] ${width}: News 뉴스 기사 줄은 그 글 보기의 [수정] 창이 바로(같은 칸), 짧은 손 본문은 요약 대신 한 줄 → [원문 다시 가져오기]`, async ({ page }) => {
     test.setTimeout(90000);
     const { errors, s } = await start(page, width);
-    await row(page, RN1).locator('[data-rd-more]').click();
+    await openRowMenuOn(row(page, RN1), '[data-rd-more]');
     await page.locator('#rdRowMenu button', { hasText: '수정' }).click();
     const form = nd(page).locator('[data-nd-hand-form]');
     await expect(form).toBeVisible();

@@ -112,7 +112,15 @@ for (const vp of [{ name: '폰 390', width: 390, height: 844 }, { name: '폴드 
       await expect(page.locator('#photosRoot [data-photos-fact] button:visible').first()).toHaveText('들어가기');
       await row(page, '[data-photos-pf="Pictures/Trip/"]').locator('.ft-main').tap();
       await expect(page.locator('#photosRoot [data-photos-fsel-count]')).toHaveText('2개 선택됨');
-      await row(page, '[data-photos-pf="Pictures/Trip/"]').locator('.nx-more').tap();
+      // 폰은 줄 ⋮ = 그 줄 메뉴. 넓은 화면(폴드)은 줄 ⋮가 없다(PCM5, C11) — 하나만 고른 뒤 막대 [메뉴] = 그 줄 메뉴.
+      const dots = row(page, '[data-photos-pf="Pictures/Trip/"]').locator('.nx-more');
+      if (vp.width <= 760) await dots.tap();
+      else {
+        await expect(dots).toHaveCount(0);
+        await row(page, '[data-photos-folder="S1"]').locator('.ft-main').tap(); // 하나 풀기 → 1개
+        await expect(page.locator('#photosRoot [data-photos-fsel-count]')).toHaveText('1개 선택됨');
+        await page.locator('#photosRoot [data-photos-fact-more]').tap();
+      }
       await expect(page.locator('#photosPhoneFolderMenu')).toBeVisible();
       expect(state.errors).toEqual([]);
     });

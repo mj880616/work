@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openRowMenuOn } from './helpers/finger.mjs'; // PCM5: 넓은 화면·마우스는 줄 ⋯ 없이 우클릭·꾹 눌러 고른 뒤 [메뉴]
 import { openHome } from './helpers/home-entry.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
 // S70-83 READ-저장한글폴더(사용자 결정 2026-11-26 — PC도 목록|글 두 칸, 저장한 글에 폴더):
@@ -122,7 +123,7 @@ for (const [width, height] of [[1280, 900], [1600, 1000], [690, 830]]) {
       expect(s.moves[0]).toEqual({ ids: [id(2)], folder_id: fid });
     } else {
       // 폴드는 손가락 기기라 ⋯ [폴더로 옮기기](공용 옮길 곳 창).
-      await list(page).locator(`[data-rd-more="${id(2)}"]`).click();
+      await openRowMenuOn(list(page).locator(`.rd-row[data-rd-pick=\"${id(2)}\"]`), '[data-rd-more]');
       await page.locator('#rdRowMenu [data-rd-act="folder"]').click();
       const sheet = page.locator('dialog[data-fd-sheet]');
       await expect(sheet).toBeVisible();
@@ -171,7 +172,7 @@ test('저장한 글 폰 390: 한 칸 그대로 · 폴더 상자 공용 줄(폰 �
   // 폰 폴더 줄은 [파일]과 같은 공용 높이(표준 L1 폰 44px).
   const h = await frow(page, FOLDER).evaluate(n => Math.round(n.getBoundingClientRect().height));
   expect(h).toBeGreaterThanOrEqual(40);
-  await list(page).locator(`[data-rd-more="${id(3)}"]`).click();
+  await openRowMenuOn(list(page).locator(`.rd-row[data-rd-pick=\"${id(3)}\"]`), '[data-rd-more]');
   await page.locator('#rdRowMenu [data-rd-act="folder"]').click();
   const sheet = page.locator('dialog[data-fd-sheet]');
   await expect(sheet).toBeVisible();
@@ -235,7 +236,7 @@ for (const width of [1280, 390]) {
     await expect(frow(page, 'all').locator('.ft-num')).toHaveText('3');
     await expect(page.locator('[data-rd-folder-add]')).toHaveCount(0);
     await expect(rows(page).first()).not.toHaveAttribute('draggable', 'true');
-    await list(page).locator(`[data-rd-more="${id(1)}"]`).click();
+    await openRowMenuOn(list(page).locator(`.rd-row[data-rd-pick=\"${id(1)}\"]`), '[data-rd-more]');
     await expect(page.locator('#rdRowMenu [data-rd-act="delete"]')).toBeVisible();
     await expect(page.locator('#rdRowMenu [data-rd-act="folder"]')).toHaveCount(0);
     await page.keyboard.press('Escape');
@@ -309,7 +310,7 @@ for (const [width, height, touch] of [[1280, 900, false], [412, 915, true]]) {
       const C2 = await newChild(page, s, C, '더 아래', touch);
       await expect.poll(() => depthOf(frow(page, C2))).toBe('2');
       // 글 2를 C로(⋯ [폴더로 옮기기] — 옮길 곳 창 나무에 하위 폴더가 보임).
-      await list(page).locator(`[data-rd-more="${id(2)}"]`).click();
+      await openRowMenuOn(list(page).locator(`.rd-row[data-rd-pick=\"${id(2)}\"]`), '[data-rd-more]');
       await page.locator('#rdRowMenu [data-rd-act="folder"]').click();
       const sheet = page.locator('dialog[data-fd-sheet]');
       await expect(sheet).toBeVisible();
