@@ -2350,4 +2350,4 @@ button.row-act.is-danger{ color:var(--kptu-danger); }
 #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup :is(button,a).account-action.ds-ops-only{ background:var(--ds-ops-row-bg); }
 html #appView > .app-nav .nav-sub-btn.ds-ops-only:not(.active,[aria-current],:hover){ background:var(--ds-ops-row-bg); }
 .sl-group :is(button,a).sl-row.ds-ops-only:not(#sl-none):not(:hover,:focus-visible){ background:var(--ds-ops-row-bg); }
-.ds-seg button.ds-seg-btn.ds-ops-only:not([aria-pressed="true"],[aria-selected="true"],[aria-checked="true"]){ background:var(--ds-ops-row-bg); }
+/* RTB1(2026-12-10): 탭 줄(.ds-seg)에는 운영자 바탕을 깔지 않는다 — 한 줄 안 탭은 모두 같은 모양(menu-sub-tabs.js가 표시를 붙이지 않음). */

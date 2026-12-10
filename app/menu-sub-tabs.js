@@ -18,7 +18,6 @@
 // 라우터가 칸을 보이는 바로 그 일 안(kptu:view-changed)에서 줄을 맞추므로 칸이 보일 때 줄은 이미 최종 모양이다(늦게 생기거나 항목 수가 바뀌지 않음).
 // 서버 기능 목록은 loader-v2.js가 첫 그리기 전에 받아 둔 답(고친 이름 약속과 같은 답)을 쓴다. 없으면 null = 빼지 않음(org-biz-tabs.js와 같은 규칙).
 import {ITEMS, subsOf} from './menu-model.mjs';
-import {OPS_CLASS, isOpsEntry} from './ops-mark.mjs';
 import {bindTabSwipe} from './tab-swipe.js';
 
 const boot = globalThis.__KPTU_CUSTOM_WORDS__;
@@ -40,10 +39,11 @@ const PANEL = {files: 'filesView', library: 'libraryView', outside: 'outsideView
 // 받지 않는 묶음은 메뉴 표(menu-model.mjs)의 tabSwipe: false 한 곳이 정한다 — RSW1(2026-12-10 사용자 결정, 요청 3976번): [읽기]는 눌러서만 옮긴다.
 const stepIn = (view, dir) => { const tabs = groupOf(view)?.tabs || [], at = tabs.findIndex(tab => tab.view === view); return at < 0 ? null : tabs[at + dir]?.view || null; };
 
-/** 줄 안쪽 단추들(시험이 같은 글자를 본다). short = 짧은 이름(있는 탭만, 읽기 이름은 긴 이름). */
+/** 줄 안쪽 단추들(시험이 같은 글자를 본다). short = 짧은 이름(있는 탭만, 읽기 이름은 긴 이름).
+ *  RTB1(2026-12-10 사용자 요청 "저장한 글 탭만 흰색 — 통일"): 탭 줄 안 탭은 모두 같은 모양이다. 운영자 표시(ops-mark.mjs)는 세로 목록 줄에만 붙이고 이 줄에는 붙이지 않는다. */
 export const tabsHtml = (group, current, short = false) => group.tabs.map(tab => {
   const text = short && tab.short ? tab.short : tab.label;
-  return `<button type="button" class="ds-seg-btn${isOpsEntry(tab) ? ` ${OPS_CLASS}` : ''}" data-view="${esc(tab.view)}" aria-pressed="${tab.view === current}"${text !== tab.label ? ` aria-label="${esc(tab.label)}"` : ''}>${esc(text)}</button>`;
+  return `<button type="button" class="ds-seg-btn" data-view="${esc(tab.view)}" aria-pressed="${tab.view === current}"${text !== tab.label ? ` aria-label="${esc(tab.label)}"` : ''}>${esc(text)}</button>`;
 }).join('');
 // 화면 머리 줄(자리)에 같이 서야 하는 단추가 모두 탭 줄과 같은 줄에 있고 줄 오른쪽 끝 안에 있는가. 보이지 않는 단추는 따지지 않는다.
 // (줄의 scrollWidth는 단추마다 붙은 44px 누르는 범위(::after)까지 세어 쓰지 않는다 — 보이는 단추 자리로만 본다.)
