@@ -119,7 +119,7 @@ test('News 폰 412: 글 아래 빈 곳에서 좌우로 밀어도 탭은 그대�
     // RTB2: 화면 안 [글|밑줄|메모] 탭 줄은 없고 아래 막대(read-bar.js) — 밀어도 같은 화면·같은 칸·막대 [읽을 거리] 그대로.
     expect(await page.evaluate(() => window.KPTURouter?.current)).toBe('outside');
     await expect(page.locator('#outsideRoot')).toHaveAttribute('data-tab', 'media');
-    await expect(page.locator('[data-read-bar-item="feed"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-read-bar] [data-read-bar-item="feed"]')).toHaveAttribute('aria-pressed', 'true');
   }
   expect(errors).toEqual([]);
 });

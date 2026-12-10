@@ -470,6 +470,13 @@
 :root[data-pick-tone="charcoal"]{--ds-pick-bg:#5b5a55;--ds-pick-ink:#f6f4ee;--ds-pick-chev:var(--ds-pick-chev-light)}
 :root[data-pick-tone="navy"]{--ds-pick-bg:#3b4a63;--ds-pick-ink:#f6f4ee;--ds-pick-chev:var(--ds-pick-chev-light)}
 :root[data-pick-tone="forest"]{--ds-pick-bg:#3e5a48;--ds-pick-ink:#f6f4ee;--ds-pick-chev:var(--ds-pick-chev-light)}
+/* AL2(2026-12-10 사용자 "버튼 단추 색깔도 화면 색상에서 정한 색과 연동이 안 되는 듯", 요청 #3900): 주 단추(채운 [저장]·[추가]·[만들기] 등)의 바탕·글자 한 곳.
+   기본은 화면 색의 강조색(--kptu-primary). 화면 색 창 아래 '버튼·탭 색'을 고르면(html data-pick-tone) 탭 고른 칸과 같은 색을 따른다 — 이름이 '버튼·탭 색'인데 탭만 바뀌던 것.
+   주 단추 규칙(base-ui.css .primary와 화면별 주 단추)은 이 토큰만 읽는다. 시험: tests/app-e2e/primary-button-tone.spec.mjs. */
+/* 입력칸 초점 둘레: 칸 안쪽 옅은 띠(바깥 끝은 초점 전후 같음 — 옆 단추와 아래 선이 맞는다). base-ui.css input:focus·날짜 칸이 읽는다. */
+:root{--ds-focus-ring:inset 0 0 0 3px var(--kptu-primary-soft)}
+:root{--ds-primary-fill:var(--kptu-primary);--ds-primary-fill-ink:var(--kptu-on-primary);--ds-primary-fill-hover:var(--kptu-primary-hover)}
+:root[data-pick-tone]{--ds-primary-fill:var(--ds-pick-bg);--ds-primary-fill-ink:var(--ds-pick-ink);--ds-primary-fill-hover:color-mix(in srgb,var(--ds-pick-bg) 88%,var(--ds-pick-ink))}
 /* 어두운 화면: 같은 계열을 어두운 바탕에 섞은 값 + 밝은 글자(대비 4.5:1 이상). */
 @media (prefers-color-scheme:dark){
   :root{--ds-pick-bg:#3d3d38;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark);--ds-pick-chev-on-dark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23ebe9e1' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}

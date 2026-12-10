@@ -51,7 +51,7 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
   for (const gone of GONE) expect(names, `메뉴 칸에 '${gone}' 없음`).not.toContain(gone);
   if (width > 760) {
     await expect(pcSubs(page, 'files')).toHaveText(['드라이브', '업무 자료']); // NAV-파일안브리핑 → V93-FT1: 자료 요약 없음
-    await expect(pcSubs(page, 'read')).toHaveText(['읽을 거리', '추천', '저장한 글', '아스날']);
+    await expect(pcSubs(page, 'read')).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']); // RLN1(2026-12-10 사용자 결정, 요청 4014): 아래 막대와 같은 줄
     // 하위 줄 모양은 [일정] 아래 줄과 같은 부품(.nav-sub-btn).
     await expect(page.locator('#appView > .app-nav [data-nav-sub="read"]')).toHaveClass(/nav-sub/);
   } else {
@@ -86,7 +86,10 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
   await openMenuItem(page, width, 'read');
   await expectView(page, 'outside');
   for (const next of ['reading', 'arsenal']) {
-    if (width > 760) await page.locator(`#appView > .app-nav [data-nav-sub="read"] [data-view="${next}"]`).click();
+    if (width > 760) { // RLN1: 저장한 글은 왼쪽 줄, 아스날은 '읽을 거리' 줄 → 제목 고르기
+      if (next === 'reading') await page.locator('#appView > .app-nav [data-nav-sub="read"] [data-read-bar-item="saved"]').click();
+      else { await page.locator('#appView > .app-nav [data-nav-sub="read"] [data-read-bar-item="feed"]').click(); await expectView(page, 'outside'); await openReadPlace(page, next); }
+    }
     else {
       // RTB2(2026-12-10 사용자 결정, 요청 3992): 폰 [읽기]는 맨 위 하위 탭 줄 대신 아래 막대 + 제목 '읽을 거리 ▾' 고르기(read-bottom-bar.spec.mjs가 자세히 지킨다).
       await expect(page.locator(`#${await view(page)}View [data-menu-sub-tabs]`)).toHaveCount(0);
@@ -97,7 +100,7 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
     if (width > 760) await expect(pcHead(page, 'read')).toHaveClass(/active/);
   }
   // 뒤로가기 = 이전 화면. RTB2: 폰은 저장한 글 → 아래 막대 [읽을 거리](읽을 거리 한 걸음) → 제목 고르기 [아스날]이라 한 걸음이 더 있다.
-  if (width <= 760) { await page.goBack(); await expectView(page, 'outside'); }
+  await page.goBack(); await expectView(page, 'outside'); // RLN1: PC도 왼쪽 '읽을 거리' 줄 → 제목 고르기 [아스날]이라 한 걸음이 더 있다
   await page.goBack();
   await expectView(page, 'reading');
   await page.goBack();
@@ -115,7 +118,7 @@ for (const width of [412, 1280]) test(`${width}: 운영자 기능이 없는 계�
   expect(names.filter(t => t === '읽기')).toHaveLength(1);
   for (const gone of GONE) expect(names).not.toContain(gone);
   if (width > 760) {
-    await expect(pcSubs(page, 'read')).toHaveText(['저장한 글']);
+    await expect(pcSubs(page, 'read')).toHaveText(['저장한 글', '밑줄', '메모']); // RLN1: 아래 막대와 같은 줄, 읽을 거리 줄만 빠짐
     await expect(pcSubs(page, 'files')).toHaveText(['드라이브', '업무 자료']);
   }
   await openMenuItem(page, width, 'read');
@@ -194,5 +197,5 @@ for (const features of [[], ['arsenal', 'calls', 'files', 'outside', 'telegram']
   await page.waitForTimeout(800);
   const seen = await page.evaluate(() => [...new Set(window.__menuSeen)]);
   expect(seen).toHaveLength(1);
-  expect(seen[0]).toBe(features.length ? '7:4:outside:2' : '7:1:reading:2'); // NAV-파일안브리핑: 브리핑 룸 칸 없음 · NAV-잊지말기홈맨아래: 잊지 말기 칸 없음(메뉴 칸 7, [메뉴] 창 2)
+  expect(seen[0]).toBe(features.length ? '7:4:outside:2' : '7:3:reading:2'); // NAV-파일안브리핑: 브리핑 룸 칸 없음 · NAV-잊지말기홈맨아래: 잊지 말기 칸 없음(메뉴 칸 7, [메뉴] 창 2)
 });

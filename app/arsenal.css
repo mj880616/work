@@ -57,6 +57,8 @@
 #appView #arsenalView .ars-sec summary{ display:flex; align-items:center; gap:4px; min-height:var(--kptu-touch-target,44px); font-size:var(--ds-text-row,14px); font-weight:var(--ds-weight-medium,500); cursor:pointer; list-style:none; }
 /* UI-칸안스크롤하나로 ②: 접힌 칸 제목 앞 펼침 표시(▸ 접힘 / ▾ 펼침, 앱의 다른 접힌 칸과 같은 글자). display:flex라 기본 표시가 사라졌었다. */
 #appView #arsenalView .ars-sec summary::-webkit-details-marker{ display:none; }
+/* 요청 #3942: 늘 펼친 칸 제목(승패를 가른 핵심·아르테타의 선택·다음 경기에서 볼 것). 접는 칸 제목과 같은 글자·높이, 누르지 않음. */
+#appView #arsenalView .ars-sec-title{ display:flex; align-items:center; min-height:var(--kptu-touch-target,44px); margin:0; font-size:var(--ds-text-row,14px); font-weight:var(--ds-weight-medium,500); }
 #appView #arsenalView .ars-sec ul{ margin:0 0 8px; padding-left:18px; line-height:1.6; }
 #appView #arsenalView .ars-sec li + li{ margin-top:4px; }
 #appView #arsenalView .ars-stats{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; padding-top:8px; border-top:var(--ds-line-width,.5px) solid var(--ds-line); text-align:center; }

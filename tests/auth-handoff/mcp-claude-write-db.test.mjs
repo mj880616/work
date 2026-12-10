@@ -681,6 +681,65 @@ test('mcp claude write db: plan, dry-run, apply, allow table, write switch, scop
    await pool.query('alter table public.app_notes drop constraint app_notes_raw_text_check');
   });
 
+  // ---- IMG1 고치기 전 읽기에 첨부 목록(20261210180000_mcp_record_get_attachments, 본문 그림 `![설명](drive:<ID>)`) ----
+  await t.test('IMG1 record_get attachments: plan, dry-run, apply, name·type·drive id only in pages of 50, checks unchanged, rollback',async()=>{
+   const mStem='20261210150000_mcp_note_body_100k',gStem='20261210180000_mcp_record_get_attachments',gVersion='20261210180000';
+   const [mMig,mRollback,gMig]=await Promise.all([read('supabase/migrations/'+mStem+'.sql'),read('docs/'+mStem+'.rollback.sql'),read('supabase/migrations/'+gStem+'.sql')]);
+   const [gPre,gPost,gSnap,gRollback,gSummary]=await Promise.all(['precheck.sql','postcheck.sql','snapshot.sql','rollback.sql','summary.md'].map(k=>read('docs/'+gStem+'.'+k)));
+   const gRun=(mode,id)=>runMigrationPlan(prepareMigration({mode,version:gVersion,runId:id,root}),query,{saveSnapshot:async()=>{}});
+   for(const sql of [gPre,gPost,gSnap])assert.equal(checkSQL(sql).baselineNull,false);
+   for(const mode of ['apply','dry-run']){const plan=prepareMigration({mode,version:gVersion,runId:'1',root});assert.equal(plan.rules,'expanded');assert.equal(plan.functions.length,1);}
+   assert.equal(gSummary.trim().split('\n').length,3);
+   const gCode=gMig.replace(/--.*$/gm,'');
+   for(const g of [...gCode.matchAll(/^grant [^;]*;/gim)].map(m=>m[0].replace(/\s+/g,' ')))assert.match(g,/ to authenticated;$/,g);
+   assert.doesNotMatch(gCode,/\bto (anon|public|service_role)\b|security definer|alter table|create policy|drop policy/i);
+   // 함수 원문은 앞 판(10만 자)과 record_get 결과 칸 둘만 다르다. 되돌리기는 앞 판 원문 그대로.
+   const fnText=sql=>{const i=sql.indexOf('function public.app_mcp_write(p_tool text, p_args jsonb)');const a=sql.indexOf('$$',i)+2;return sql.slice(a,sql.indexOf('$$',a));};
+   const prev=fnText(mMig),next=fnText(gMig);
+   assert.equal(fnText(gRollback),prev);
+   const added=next.slice(next.indexOf("'body', private.app_mcp_page(v_note.raw_text, v_page),"),next.indexOf('))));',next.indexOf("'attachments', (select"))+5);
+   assert.equal(next.replace(added,"'body', private.app_mcp_page(v_note.raw_text, v_page))));"),prev);
+   // 앞 판(10만 자)을 먼저 적용해 둔다(운영 순서와 같게).
+   await pool.query(`alter table public.app_notes add constraint app_notes_raw_text_check check (case kind when 'note' then length(raw_text) <= 100000 when 'work' then true else length(raw_text) <= 20000 end) not valid`);
+   {const ap=await runMigrationPlan(prepareMigration({mode:'apply',version:'20261210150000',runId:'9981',root}),query,{saveSnapshot:async()=>{}});assert.equal(ap.ok,true,ap.summary);}
+   await pool.query("update public.app_mcp_write_log set called_at=called_at-interval '1 day'");
+   const gBefore=(await pool.query(gSnap)).rows,gBeforeCheck=await readOnly(gPre);
+   for(const r of gBeforeCheck)if(/^(예|아니오)$/.test(r.value))assert.equal(r.value,'예',r.item);
+   const files=Array.from({length:55},(_,k)=>({drive_file_id:'img1File'+String(k).padStart(3,'0'),file_name:'그림-'+k+'.png',mime_type:'image/png',size_bytes:1234,source:'drive'}));
+   await pool.query('update public.app_notes set attachments=$2::jsonb where id=$1',[NOTE,JSON.stringify(files)]);
+   // 적용 전: 첨부 목록 없음.
+   assert.equal((await w(delegated(),'web2_record_get',{kind:'note',id:NOTE})).records[0].attachments,undefined);
+   await age();
+   {const dr=await gRun('dry-run','9982');assert.equal(dr.ok,true,dr.summary);}
+   assert.deepEqual((await pool.query(gSnap)).rows,gBefore);
+   const ap=await gRun('apply','9983');assert.equal(ap.ok,true,ap.summary);
+   for(const r of await readOnly(gPost))if(/^(예|아니오)$/.test(r.value))assert.equal(r.value,'예',r.item);
+   assert.equal((await readOnly(gPost)).find(r=>r.item==='write function grants').value,gBeforeCheck.find(r=>r.item==='write function grants').value);
+   assert.equal((await gRun('apply','9984')).ok,false);
+   // 1쪽 50개, 2쪽 나머지 5개. 이름·종류·Drive ID만(크기·출처 없음).
+   const r1=(await w(delegated(),'web2_record_get',{kind:'note',id:NOTE})).records[0];
+   assert.equal(r1.attachments_total,55);assert.equal(r1.attachments.length,50);
+   assert.deepEqual(r1.attachments[0],{file_name:'그림-0.png',mime_type:'image/png',drive_file_id:'img1File000'});
+   assert.ok(r1.attachments.every(a=>Object.keys(a).sort().join()==='drive_file_id,file_name,mime_type'));
+   const r2=(await w(delegated(),'web2_record_get',{kind:'note',id:NOTE,page:2})).records[0];
+   assert.deepEqual(r2.attachments.map(a=>a.drive_file_id),['img1File050','img1File051','img1File052','img1File053','img1File054']);
+   await age();
+   // 첨부 없는 업데이트는 빈 목록. 잠금·남의 작업공간은 그대로 거절(첨부 목록도 안 나감).
+   const ru=(await w(delegated(),'web2_record_get',{kind:'update',id:UPD})).records[0];
+   assert.equal(ru.attachments_total,0);assert.deepEqual(ru.attachments,[]);
+   await refuse(w(delegated(),'web2_record_get',{kind:'note',id:NOTE_LOCK}),'LOCKED');
+   await refuse(w(delegated(),'web2_record_get',{kind:'note',id:NOTE_B}),'NOT_FOUND');
+   await age();
+   // 되돌리기: 카탈로그가 적용 전과 같고 첨부 자료는 그대로.
+   await pool.query(gRollback);
+   assert.deepEqual((await pool.query(gSnap)).rows,gBefore);
+   assert.deepEqual(await readOnly(gPre),gBeforeCheck);
+   assert.equal((await note(NOTE)).attachments.length,55);
+   await pool.query("update public.app_notes set attachments='[]' where id=$1",[NOTE]);
+   await pool.query(mRollback);
+   await pool.query('alter table public.app_notes drop constraint app_notes_raw_text_check');
+  });
+
   await t.test('L1 widening (SQL Editor file): delegated tokens reach app_mcp_write and app_mcp_write_tools, never the undo function; rollback returns to 17',async()=>{
    const [pre]=(await pool.query(guardPre)).rows;
    for(const [k,v] of Object.entries(pre))if(k.startsWith('ok_'))assert.equal(v,true,k);

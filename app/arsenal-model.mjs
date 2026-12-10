@@ -90,13 +90,14 @@ export function goalsOf(match, side) {
   }));
 }
 
-// 리뷰 묶음 넷. 첫 묶음만 펼쳐 두고 나머지는 접는다(한 문장 요약 = 판정은 늘 보임).
+// 리뷰 묶음 넷(내용은 모두 글머리 목록). '경기 한눈에 보기'만 접는 칸(처음엔 펼침)이고,
+// 나머지 셋(승패를 가른 핵심·아르테타의 선택·다음 경기에서 볼 것)은 늘 펼쳐 둔다 — 접기 단추 없음(요청 #3942, 사용자 2026-12-10).
 export function reviewSections(match) {
   return [
-    {key: 'summary', title: '경기 한눈에 보기', items: list(match?.summary)},
-    {key: 'decisive', title: '승패를 가른 핵심', items: list(match?.decisive || match?.whyLost)},
-    {key: 'arteta', title: '아르테타의 선택', items: list(match?.arteta)},
-    {key: 'nextWatch', title: '다음 경기에서 볼 것', items: list(match?.nextWatch)}
+    {key: 'summary', title: '경기 한눈에 보기', items: list(match?.summary), fold: true},
+    {key: 'decisive', title: '승패를 가른 핵심', items: list(match?.decisive || match?.whyLost), fold: false},
+    {key: 'arteta', title: '아르테타의 선택', items: list(match?.arteta), fold: false},
+    {key: 'nextWatch', title: '다음 경기에서 볼 것', items: list(match?.nextWatch), fold: false}
   ].filter(section => section.items.length);
 }
 

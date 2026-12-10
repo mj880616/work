@@ -57,16 +57,22 @@ test('글로 바꾸기·마크다운: 날짜 줄은 날짜 + 한 줄, 상세·�
   assert.match(md, /상세 글/);
 });
 
-test('편집기 연결: 기록 블록 schema·읽기 전용 덩이·바꾸기 거절·저장 때 되돌려 넣기', () => {
+test('편집기 연결: 결과 블록은 읽기 전용 덩이·바꾸기 거절·저장 때 되돌려 넣기, 날짜 줄·상세는 고침(NTR3)', () => {
   const src = readFileSync('app/ed-editor.js', 'utf8');
-  for (const name of RECORD_NODES) {
-    assert.match(src, new RegExp(`${name}: \\{group: 'block', content: '[a-z*]+', atom: true`), name + ' schema');
-    assert.match(src, new RegExp(`${name}: node => recordView\\(node\\)`), name + ' view');
-  }
-  assert.match(src, /const recordGuard = new pm\.Plugin\(\{filterTransaction:/);
-  assert.match(src, /const plugins = \[recordGuard,/);
+  // 결과(record_body): 통째 한 덩이·읽기 전용·저장 때 읽은 그대로.
+  assert.match(src, /record_body: \{group: 'block', content: 'block\*', atom: true/);
+  assert.match(src, /record_body: node => recordView\(node\)/);
   assert.match(src, /return keepRecordNodes\(cleanDoc\(/);
-  assert.match(src, /keptRecords = recordNodesOf\(next\);/);
+  assert.match(src, /keptRecords = bodiesOnly\(recordNodesOf\(next\)\);/);
+  // 날짜 줄·상세: 고치는 블록(atom 아님). 날짜 줄은 칩(달력 칸) + 고치는 한 줄, 상세는 안 블록을 고친다.
+  assert.match(src, /record_line: \{group: 'block', content: 'inline\*', defining: true, draggable: false,/);
+  assert.match(src, /record_detail: \{group: 'block', content: 'block\*', isolating: true, draggable: false,/);
+  assert.match(src, /record_line: \(node, v, getPos\) => recordLineView\(node, v, getPos\)/);
+  assert.match(src, /input\.type = 'date'/);
+  // 결과 블록 차례·내용 거절, 기록 블록은 맨 위 단에만(목록·접기 안으로 들어가는 변경 거절).
+  assert.match(src, /const recordGuard = new pm\.Plugin\(\{filterTransaction:/);
+  assert.match(src, /&& !nestedRecord\(tr\.doc\);/);
+  assert.match(src, /const plugins = \[recordGuard, recordKeys,/);
   // 기록 블록은 붙여넣기로 만들어지지 않는다(parseDOM 없음).
   const specs = src.slice(src.indexOf('record_line: {group'), src.indexOf('horizontal_rule: {group'));
   assert.doesNotMatch(specs, /parseDOM/);

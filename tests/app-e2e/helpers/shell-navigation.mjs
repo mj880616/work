@@ -57,6 +57,17 @@ export async function clickView(page,view){
   // 폰은 사람처럼 메뉴 칸([파일]·[읽기])을 누른 뒤 그 화면 맨 위 하위 탭 줄을 누른다(이미 그 묶음 화면이면 탭 줄만).
   // NAV-파일안브리핑(2026-11-29): [브리핑 룸](brief)도 [파일] 아래 하위 줄 셋째. 옛 판 화면([메뉴] 창에 브리핑 룸 칸이 있는 main 기준 페이지)은 아래 [메뉴] 창 길 그대로.
   const SUB_GROUP={library:'files',brief:'files',outside:'read',recs:'read',reading:'read',arsenal:'read'};
+  // RLN1(2026-12-10): PC 왼쪽 메뉴 [읽기] 아래 줄은 아래 막대와 같은 [읽을 거리·저장한 글·밑줄·메모] — 추천·아스날은 '읽을 거리' 줄 뒤 제목 고르기.
+  // 사람처럼 그 줄(좁은 PC 틀에서 숨은 '읽을 거리' 줄이면 머리 [읽기])을 누르고, 아직 그 화면이 아니면 제목 고르기(openReadPlace).
+  const readHead=page.locator('#appView>.app-nav .nav-btn[data-menu-id="read"]:visible');
+  if(newMenu&&SUB_GROUP[view]==='read'&&await readHead.count()){
+    const row=page.locator(`#appView>.app-nav [data-nav-sub="read"] [data-read-bar-item="${view==='reading'?'saved':'feed'}"]:visible`);
+    if(await row.count())await row.click();else await readHead.click();
+    await page.waitForFunction(()=>['outside','recs','reading','arsenal'].includes(window.KPTURouter?.current));
+    if(await page.evaluate(()=>window.KPTURouter?.current)!==view)await openReadPlace(page,view);
+    await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden'),view);
+    return;
+  }
   const oldBrief=view==='brief'&&await page.locator('#mobileMenu nav [data-view="brief"]').count()>0;
   if(newMenu&&SUB_GROUP[view]&&!oldBrief&&!await navigationButton(page,view).count()){
     const tab=()=>page.locator(`#appView [data-menu-sub-tabs] [data-view="${view}"]:visible`);

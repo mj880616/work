@@ -55,6 +55,20 @@
 /* 세로 구분선(S87-04): 가운데에 서는 짧은 세로 선 하나. 가로 구분선과 같은 선 굵기·색. */
 .ed-doc .ed-vr{width:0;height:2.4em;margin:.6em auto;border:0;border-left:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));clear:both}
 .ed-input .ed-vr.ProseMirror-selectednode{outline:2px solid var(--kptu-primary);outline-offset:4px}
+/* NOTE-칸세로선(요청 3681, 추천안 docs/design/mockups/note-columns.html): 좌우 칸 둘 + 그 사이 세로 구분선. 왼쪽 몫 --ed-split(기본 반반).
+   선은 오른쪽 칸 왼쪽 줄이라 편집기·읽기·공유 페이지가 같다. 폰에서도 나란히(좁아도 칸 안 사진·글은 칸 폭에 맞춘다). */
+.ed-doc .ed-cols{position:relative;margin:.6em 0;clear:both}
+.ed-doc .ed-cols-in{display:grid;grid-template-columns:minmax(0,var(--ed-split,50%)) minmax(0,1fr);align-items:stretch}
+.ed-doc .ed-col{min-width:0;padding-right:var(--ds-gap-pane,10px);box-sizing:border-box}
+.ed-doc .ed-col+.ed-col{padding-right:0;padding-left:var(--ds-gap-pane,10px);border-left:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border))}
+.ed-doc .ed-col>:first-child{margin-top:0}
+.ed-doc .ed-col>:last-child{margin-bottom:0}
+.ed-doc .ed-col .ed-photo,.ed-doc .ed-col .ed-photo img,.ed-doc .ed-col .ed-photo-row{max-width:100%}
+/* 편집기만: 선 위 끌기 칸(보이지 않는 띠, 올리거나 끄는 동안·초점일 때 진한 선). */
+.ed-input .ed-cols-bar{position:absolute;top:0;bottom:0;left:var(--ed-split,50%);width:var(--ds-compact-height-sm,28px);transform:translateX(-50%);cursor:col-resize;touch-action:none;z-index:2;outline:none;-webkit-user-select:none;user-select:none}
+.ed-input .ed-cols-bar::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;transform:translateX(-50%);border-radius:1px;background:transparent}
+.ed-input .ed-cols-bar:hover::before,.ed-input .ed-cols.is-moving .ed-cols-bar::before,.ed-input .ed-cols-bar:focus-visible::before{background:var(--kptu-primary)}
+.ed-input .ed-cols.is-moving{cursor:col-resize;-webkit-user-select:none;user-select:none}
 .ed-doc .ed-code{margin:.4em 0 .8em;padding:10px 12px;border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface-subtle);font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .ed-doc .ed-link{color:var(--kptu-link);text-decoration:underline}
 .ed-doc .ed-photo{display:flex;flex-direction:column;align-items:center;gap:4px;margin:.6em auto .9em;padding:18px 12px;max-width:420px;border:1px dashed var(--kptu-border-strong);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface-subtle);color:var(--kptu-muted);text-align:center}
@@ -520,7 +534,7 @@
 .ed-fmtpop .ed-fmt-strike{text-decoration:line-through;font-size:var(--ds-text-row,13px)}
 .ed-fmtpop .ed-fmt-swatch .ed-hl,.ed-fmtpop .ed-fmt-swatch .ed-c{padding:0 5px;border-radius:3px;font-size:var(--ds-text-row,13px)}
 .ed-fmtpop-sep{align-self:stretch;width:var(--ds-line-width,1px);margin:4px 3px;background:var(--ds-line,var(--kptu-border))}
-/* NTR2 기록 노트(docs/design/note-records-stage2.md): 날짜 줄 = 날짜 칩 + 한 줄, 상세·결과 = 왼쪽 가는 선. 서버가 맞추는 블록이라 편집기에서는 고르기만 된다. */
+/* NTR2 기록 노트(docs/design/note-records-stage2.md): 날짜 줄 = 날짜 칩 + 한 줄, 상세·결과 = 왼쪽 가는 선. NTR3: 편집기에서 날짜 줄·상세는 고치고(칩 = 달력 칸 + ✕), 결과는 고르기만. */
 .ed-doc .ed-rec-line{display:flex;align-items:baseline;gap:.5em;margin:.9em 0 .3em;font-weight:var(--ds-weight-medium,500)}
 .ed-doc .ed-rec-date{flex:none;padding:.05em .55em;border-radius:var(--ds-chip-radius,999px);background:var(--kptu-surface-subtle);color:var(--kptu-muted);font-size:var(--ds-text-meta);font-weight:var(--ds-weight-regular,400);font-variant-numeric:tabular-nums}
 .ed-doc .ed-rec-text{min-width:0;overflow-wrap:anywhere}
@@ -528,3 +542,9 @@
 .ed-doc .ed-record-body{margin-top:0}
 .ed-input .ed-rec-locked{cursor:default}
 .ed-input .ed-rec-locked.ProseMirror-selectednode{outline:var(--ds-line-width,1px) solid var(--kptu-accent,var(--ds-line));outline-offset:.15em;border-radius:var(--ds-radius-control,8px)}
+/* NTR3 편집기 날짜 칩: 달력 칸(input date)을 읽기 칩과 같은 모양으로, ✕는 칩 안 작은 글자 버튼. */
+.ed-input .ed-rec-chip{flex:none;display:inline-flex;align-items:center;gap:.15em;padding:0 .2em 0 .45em;border-radius:var(--ds-chip-radius,999px);background:var(--kptu-surface-subtle);color:var(--kptu-muted);font-size:var(--ds-text-meta);font-weight:var(--ds-weight-regular,400);user-select:none}
+.ed-input .ed-rec-date-input{min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-variant-numeric:tabular-nums}
+.ed-input .ed-rec-unchip{min-width:var(--ds-touch-min,1.6em);min-height:1.6em;padding:0;border:0;border-radius:var(--ds-chip-radius,999px);background:transparent;color:inherit;font:inherit;line-height:1;cursor:pointer}
+.ed-input .ed-rec-unchip:hover,.ed-input .ed-rec-unchip:focus-visible{background:var(--kptu-surface);color:var(--kptu-text)}
+.ed-input .ed-rec-line .ed-rec-text{flex:1;min-width:1em}

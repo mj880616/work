@@ -66,7 +66,8 @@
 .html-frame-full { position:fixed; inset:0; z-index:1000; margin:0; border-radius:0; padding:max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)); }
 .html-frame-full .html-frame-view { flex:1 1 auto; height:auto !important; min-height:0; }
 /* NOTE-내용확대축소(S61-16 ③): [−] 100% [+] 작은 묶음(노트 읽기 머리 줄·HTML 칸 머리 줄 공용). 노트 안 HTML은 머리 줄 묶음을 쓰고, [크게 보기]에서만 칸 머리 줄에 보인다. */
+/* RT1(UI-원문막대A안): 단추 모양은 공용 아이콘 단추(.ds-doc-icons .ds-doc-icon, ui-standard.css) — 틀 없음. 여기는 자리·비율 글자만. */
 .nz-zoom { display:inline-flex; align-items:center; flex:0 0 auto; }
-.nz-zoom .ds-seg-btn { min-width:28px; font-variant-numeric:tabular-nums; }
-.nz-zoom [data-note-zoom-reset] { min-width:52px; display:inline-flex; flex-direction:row; align-items:center; justify-content:center; white-space:nowrap; } /* S69-33: 비율 글자 + 작은 세모(누르면 단계 목록) */
+.html-frame-bar > .nz-zoom { margin-left:0; } /* 칸 머리 줄에서는 맨 앞 자리 그대로(.ds-doc-icons의 오른쪽 붙기 없음) */
+.nz-zoom .ds-doc-icon[data-note-zoom-reset] { min-width:6ch; display:inline-flex; flex-direction:row; align-items:center; justify-content:center; white-space:nowrap; font-variant-numeric:tabular-nums; } /* S69-33: 비율 글자 + 작은 세모(누르면 단계 목록) */
 [data-note-read] .html-frame:not(.html-frame-full) .html-frame-zoom { display:none; }
