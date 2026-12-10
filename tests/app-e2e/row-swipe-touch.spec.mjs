@@ -177,7 +177,7 @@ test('저장한 글 412 실제 손가락: 세로 스크롤은 밀기가 아니�
   await expect(async () => {
     await page.mouse.wheel(0, 4000);
     await page.waitForTimeout(200);
-    const lb = await last.boundingBox(), sb = await allTab(list).boundingBox();
+    const lb = await last.boundingBox(), sb = await page.locator('[data-read-bar]:visible').boundingBox(); // RTB2: 아래 전환 줄 = [읽기] 아래 막대
     expect(lb.y + lb.height + 8, '마지막 줄 아래 빈 곳이 전환 줄 위').toBeLessThan(sb.y - 2);
   }).toPass({ timeout: 10000 });
   const lb = await last.boundingBox();

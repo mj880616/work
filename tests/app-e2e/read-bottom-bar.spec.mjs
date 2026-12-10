@@ -193,3 +193,24 @@ test('운영자 기능이 없는 사람: 아래 막대는 [저장한 글 · 밑�
   await expect(pick(page)).toHaveCount(0);
   await expect(page.locator('[data-mobile-view-name]')).toHaveText('저장한 글');
 });
+
+// RULE-한번에그리기(AGENTS.md 4절): 화면이 처음 보인 순간부터 아래 막대 칸 수·눌린 칸·제목이 최종 모양(늦게 생기거나 바뀌지 않음).
+for (const width of [412, 1280]) test(`처음 열 때 한 번에 최종 모양 ${width}: 막대 칸·눌린 칸·제목이 보인 뒤 바뀌지 않는다`, async ({ page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width, height: 860 });
+  await page.addInitScript(() => {
+    window.__rbSeen = [];
+    const look = () => {
+      const b = document.querySelector('[data-read-bar]');
+      if (!b || !b.getClientRects().length || document.querySelector('#appView:not(.kptu-ui-ready)')) return;
+      const t = document.querySelector('[data-read-pick]') || document.querySelector('[data-mobile-view-name]');
+      const v = `${b.querySelectorAll('.ds-seg-btn').length}|${b.querySelector('[aria-pressed="true"]')?.textContent}|${t?.textContent || ''}`;
+      if (window.__rbSeen.at(-1) !== v) window.__rbSeen.push(v);
+    };
+    new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+  });
+  await openHome(page, { query: '?view=recs' });
+  await expect.poll(() => current(page)).toBe('recs');
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => window.__rbSeen)).toEqual(['4|읽을 거리|추천']);
+});

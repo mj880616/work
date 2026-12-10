@@ -96,7 +96,8 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
     await expectView(page, next);
     if (width > 760) await expect(pcHead(page, 'read')).toHaveClass(/active/);
   }
-  // 뒤로가기 = 이전 하위 화면.
+  // 뒤로가기 = 이전 화면. RTB2: 폰은 저장한 글 → 아래 막대 [읽을 거리](읽을 거리 한 걸음) → 제목 고르기 [아스날]이라 한 걸음이 더 있다.
+  if (width <= 760) { await page.goBack(); await expectView(page, 'outside'); }
   await page.goBack();
   await expectView(page, 'reading');
   await page.goBack();
