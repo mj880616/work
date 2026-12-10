@@ -50,7 +50,7 @@ import {readWidthHtml, paintReadWidth} from './reading-width.js'; // READ-본문
 import {copyText} from './copy-text.js';
 import {isPhoneApp} from './phone-push-model.mjs';
 import {bookmarkletLine, saveAddress} from './save-bookmarklet-model.mjs';
-import {createMemoThread} from './memo-thread.js';
+import {createMemoThread, keepHostFocus} from './memo-thread.js';
 import {memoRowHtml, bindMemoLines} from './memo-lines.js'; // MML1: 노트 [메모]와 같은 메모 줄·⋯ 메뉴
 import {memoRows} from './memo-model.mjs';
 import {memosNow, memoState, loadMemos, onMemos, memoExists} from './memo-store.js';
@@ -730,10 +730,12 @@ function paintDetail() {
   if (!memoHost) { memoHost = el('section', 'memo-th rd-memos'); memoHost.dataset.rdMemos = '1'; memoHost.setAttribute('aria-label', '메모'); }
   parts.push(memoHost);
   headReveal?.destroy(); headReveal = null;
-  const zone = el('div', 'rd-zone'); zone.append(...parts); // 머리가 그 칸의 첫 자식 — 머리 위치를 재는 기준(read-head-reveal.js)
-  box.replaceChildren(zone);
-  headReveal = bindReadHeadReveal(zone);
+  // 메모 칸은 같은 요소를 새 묶음으로 옮겨 붙인다. 붙어 있을 때 먼저 그리고(paint가 쓰던 칸 초점을 넘김), 옮길 때 빠지는 초점·커서는
+  // 공용 keepHostFocus가 돌려준다 — 요청 4101: 다시 그릴 때 메모 칸 초점이 빠져 폰 키보드가 바로 내려갔다.
   memoThread.attach(memoHost, {type: 'reading', id: row.id, title: l.title});
+  const zone = el('div', 'rd-zone'); // 머리가 그 칸의 첫 자식 — 머리 위치를 재는 기준(read-head-reveal.js)
+  keepHostFocus(memoHost, () => { zone.append(...parts); box.replaceChildren(zone); });
+  headReveal = bindReadHeadReveal(zone);
   box.hidden = false;
   if (split()) { followPane(box, {narrow: !wide(), reset: followed !== row.id}); followed = row.id; }
   paintTextSize(box);
@@ -1163,7 +1165,14 @@ function bind() {
     const k = e.detail?.kind;
     if ((k === 'fetching' || k === 'fetched') && window.KPTURouter?.current === 'reading') draw();
   });
-  window.addEventListener('resize', () => { if (window.KPTURouter?.current === 'reading') drawDetail(); });
+  // 글 보기 모양(두 칸·좁은 칸)은 폭만 따른다. 높이만 바뀐 resize(폰 키보드가 오르내림)는 다시 그리지 않는다 — 요청 4101: 다시 그리면 메모 칸 초점이 빠져 키보드가 바로 내려갔다.
+  let lastW = window.innerWidth;
+  window.addEventListener('resize', () => {
+    const w = window.innerWidth;
+    if (w === lastW) return;
+    lastW = w;
+    if (window.KPTURouter?.current === 'reading') drawDetail();
+  });
   // 폴드를 펼치거나 접으면(칸 나누기 폭을 넘나들면): 펼침 = 두 칸(열린 글이 없으면 맨 위 글), 접힘 = 한 칸(열린 글이 있으면 글 화면, 뒤로 = 목록).
   PHONE?.addEventListener?.('change', () => { if (window.KPTURouter?.current === 'reading' && state.loaded) drawList(); });
   SPLIT?.addEventListener?.('change', () => {

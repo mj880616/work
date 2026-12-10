@@ -68,6 +68,7 @@ export function createMemoThread({onChange = () => {}} = {}) {
     const rows = memosOf(memosNow(), target.type, target.id);
     const canWrite = !st.legacy || target.type === 'note', canEdit = !st.legacy;
     const keepFocus = box.contains(document.activeElement) && document.activeElement.matches?.('[data-cm-text]');
+    const keepAt = keepFocus ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null; // 다시 그려도 커서 자리 그대로
     // 누른 쓰기 칸(.memo-th-open)은 메모 목록이 늦게 와 다시 그려도 큰 채로. 남긴 직후(save가 openOff를 켬)만 한 줄로 돌아간다.
     const keepOpen = !openOff && !!box.querySelector('[data-cm-text].memo-th-open');
     openOff = false;
@@ -76,7 +77,7 @@ export function createMemoThread({onChange = () => {}} = {}) {
       ? `<div class="memo-th-write" data-cm-write data-enter-save="[data-cm-save]"><label class="a11y-only" for="${uid}">메모 남기기</label><div class="memo-th-line"><textarea id="${uid}" data-cm-text rows="1" data-autogrow="5" maxlength="${MEMO_LIMITS.body}" placeholder="메모 남기기…"></textarea><button type="button" class="secondary memo-th-save" data-cm-save aria-label="메모 남기기" disabled>남기기</button></div><p class="memo-th-status" data-cm-status role="status" hidden></p></div>`
       : '<p class="memo-th-wait" data-cm-wait>메모는 준비 중이에요.</p>'}`;
     const ta = box.querySelector('[data-cm-text]');
-    if (ta) { ta.value = drafts.get(key()) || ''; if (keepOpen) ta.classList.add('memo-th-open'); canSave(); if (keepFocus) ta.focus({preventScroll: true}); }
+    if (ta) { ta.value = drafts.get(key()) || ''; if (keepOpen) ta.classList.add('memo-th-open'); canSave(); if (keepFocus) { ta.focus({preventScroll: true}); try { ta.setSelectionRange(...keepAt); } catch { /* 고를 수 없는 칸 */ } } }
     fitAll(box); // 쓰던 글·고치는 글이 있으면 열자마자 그만큼(없으면 한 줄)
     if (editing) box.querySelector('[data-cm-edit-text]')?.focus({preventScroll: true});
     showReveal();
@@ -193,6 +194,15 @@ export function createMemoThread({onChange = () => {}} = {}) {
 // 모아 보기 칩(출처 묶음) 줄. NOTE-밑줄탭: 칩마다 개수(groups[].count — '전체 3'), 노트 [밑줄] 보기도 같은 꼴(attr = 'data-hl-group').
 export const memoChipsHtml = (groups, current, {attr = 'data-memo-group'} = {}) => groups.map(g => `<button type="button" class="ds-chip nt-chip" ${attr}="${esc(g.key)}" aria-pressed="${(current || '') === g.key}">${esc(g.label)}${g.count === undefined ? '' : ` <span class="nt-num">${esc(g.count)}</span>`}</button>`).join('');
 
+// 메모 칸(host)을 다시 그려진 화면 속 새 자리로 옮길 때(move) 쓰던 칸의 초점·커서를 지킨다 — 칸을 문서에서 떼었다 붙이면 브라우저가 초점을 놓아
+// 폰 키보드가 내려간다(요청 4101). 메모 칸을 옮겨 붙이는 곳은 모두 이것 하나로(아래 createMemoSlots, reading.js 글 보기).
+// 칸 안을 다시 그리는 attach(paint)는 move 전에 부른다(칸이 아직 붙어 있어야 paint가 초점을 새 쓰기 칸으로 넘긴다).
+export function keepHostFocus(host, move) {
+  const a = host?.contains(document.activeElement) ? document.activeElement : null, at = a && 'selectionStart' in a ? [a.selectionStart, a.selectionEnd] : null;
+  move();
+  if (a?.isConnected && document.activeElement !== a) { a.focus({preventScroll: true}); if (at) try { a.setSelectionRange(...at); } catch { /* 고를 수 없는 칸 */ } }
+}
+
 // S69-95 NOTE-메모넓히기: 다시 그려지는 목록 안 원문마다(텔레그램 소식 줄처럼 펼친 것만) 메모 칸을 끼우는 손잡이. 같은 메모 칸 부품(createMemoThread)을
 // 원문마다 하나씩 두고, 칸 요소는 다시 그려도 같은 것을 끼운다(쓰던 글·초점 유지). 목록이 그 자리를 더는 그리지 않으면 그 칸을 버린다.
 // 자리: memoSlotHtml(type, id) — 부르는 화면이 원문 아래에 그린다. 끼우기: mount(root, key → {type, id, title}|null).
@@ -211,11 +221,8 @@ export function createMemoSlots({cls = ''} = {}) {
           host.className = `memo-th${cls ? ` ${cls}` : ''}`; host.dataset.memoHost = key; host.setAttribute('aria-label', '메모');
           s = {host, thread: createMemoThread()}; slots.set(key, s);
         }
-        // 칸을 옮기면 브라우저가 초점을 놓는다: 쓰던 칸이면 같은 자리(커서 그대로)로 돌려준다.
-        const a = s.host.contains(document.activeElement) ? document.activeElement : null, at = a && 'selectionStart' in a ? [a.selectionStart, a.selectionEnd] : null;
-        spot.replaceWith(s.host);
-        s.thread.attach(s.host, t);
-        if (a?.isConnected && document.activeElement !== a) { a.focus({preventScroll: true}); if (at) try { a.setSelectionRange(...at); } catch { /* 고를 수 없는 칸 */ } }
+        s.thread.attach(s.host, t); // 옮기기 전에 그린다 — 쓰던 칸이면 paint가 새 칸에 초점을 넘기고, 옮길 때 빠지는 초점은 keepHostFocus가 돌려준다.
+        keepHostFocus(s.host, () => spot.replaceWith(s.host));
       }
       for (const [key, s] of slots) if (!s.host.isConnected) { s.thread.destroy(); slots.delete(key); }
     },
