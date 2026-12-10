@@ -72,6 +72,7 @@ async function dragTo(page, dt, x, y, {drop = true} = {}) {
   const at = await page.evaluateHandle(([x, y]) => document.elementFromPoint(x, y), [x, y]);
   for (const type of ['dragenter', 'dragover', ...(drop ? ['drop'] : [])]) await at.asElement().dispatchEvent(type, {dataTransfer: dt, clientX: x, clientY: y});
 }
+const pickAttachOnly = async page => { const ask = page.locator('.kptu-ask'); await expect(ask.locator('.kptu-ask-text')).toHaveText('이 파일을 노트로 만들까요?'); await ask.locator('[data-ask-action="attach"]').click(); };
 const center = async l => { const b = await l.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 
 test('파일을 노트 줄 위에 끌어 오면 표시, 놓으면 그 파일을 붙인 새 노트 창 → [저장]해야 고른 폴더에 노트 (1280)', async ({page}) => {
@@ -85,6 +86,8 @@ test('파일을 노트 줄 위에 끌어 오면 표시, 놓으면 그 파일을 
   if (process.env.CAPTURE_DIR) await page.screenshot({path: `${process.env.CAPTURE_DIR}/note-drop-over-1280.png`});
   await dragTo(page, dt, x, y);
   await expect(mark).toHaveCount(0);
+  // NOTE-파일로노트(사용자 결정 가 C): PDF·한글 파일 하나는 [노트로 만들기]/[첨부만]을 먼저 묻는다 — [첨부만]이 전과 같은 새 노트 창.
+  await pickAttachOnly(page);
   const w = page.locator('#edWindow'); await expect(w).toBeVisible();
   // 제목 = 파일 이름(확장자 뺌), 첨부 줄에 그 파일, 폴더 = 지금 고른 폴더, 초점은 본문.
   await expect(w.locator('[data-edw-title]')).toHaveValue('교섭 요구안');
@@ -145,6 +148,7 @@ test('포스트잇 보기에서도 목록 칸에 놓으면 새 노트 창 (1280)
   await dragTo(page, dt, x, y, {drop: false});
   await expect(wrap).toHaveClass(/nx-file-over/);
   await dragTo(page, dt, x, y);
+  await pickAttachOnly(page);
   await expect(page.locator('#edWindow [data-edw-title]')).toHaveValue('보고서');
   expect(f.writes).toEqual([]);
   expect(f.errors).toEqual([]);

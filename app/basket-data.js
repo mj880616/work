@@ -263,7 +263,8 @@ export async function createNoteDoc({title, raw_text, markdown, doc, ai_export_a
   const metadata = {...(typeof markdown === 'boolean' ? {markdown} : {}), ...(newsId ? {news_item_id:newsId} : {}), ...(postId ? {outside_post_id:postId} : {}),
     ...(folderId && folderName ? {folder_id:folderId, folder:folderName} : {}), ...(family_list === true ? {family_list:true} : {}), ...(family_past === true && family_list !== true ? {family_past:true} : {}),
     ...(family_list !== true && family_past !== true ? {...(work_list === true ? {work_list:true} : {}), ...(work_past === true && work_list !== true ? {work_past:true} : {})} : {}),
-    ...(plainObject(source) && typeof source.url === 'string' ? {source} : {}),
+    // NOTE-파일로노트: 파일로 만든 노트의 상태(kind 'file' 맨 위 노트 / 'file-part' 그 일의 하위 노트, doc-note-import-model.mjs fileSource·partSource가 만든 모양).
+    ...(plainObject(source) && (typeof source.url === 'string' || source.kind === 'file' || source.kind === 'file-part') ? {source} : {}),
     // NOTE-블록모드찾기: 새 노트 큰 창의 [블록 모드] 값을 그 노트에 기억(setNoteBlockEdit과 같은 metadata.block_edit, 새 칸·DB 변경 없음).
     ...(typeof block_edit === 'boolean' ? {block_edit} : {}),
     // SUMMARY-자료요약노트 ①: 자료 요약 표시(metadata.summary = {doc?, by, name?, sig?}). 고정 모양으로만 만들어 쓴다(summary-note-model.mjs), 새 칸·DB 변경 없음.

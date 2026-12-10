@@ -85,7 +85,7 @@ html .modal.ed-window .edw-place-row button[data-edw-place]::after { content:"";
 .edw-import-row[hidden] { display:none; }
 .edw-import-row .ui-ico { flex:none; display:inline-flex; color:var(--kptu-muted); }
 html .modal.ed-window .edw-import-row input[data-edw-url] { flex:1 1 auto; min-width:0; box-sizing:border-box; height:var(--ds-compact-height, 32px); margin:0; padding:0 4px; font:inherit; font-size:var(--ds-text-row, 14px); color:var(--kptu-ink); background:transparent; border:0; outline:none; }
-.edw-import-row [data-edw-import-run] { flex:none; }
+.edw-import-row [data-edw-import-run], .edw-import-row [data-edw-import-file] { flex:none; }
 html .modal.ed-window .edw-title-row [hidden] { display:none; }
 html .modal.ed-window .edw-title-row [data-edw-target].is-on { border-color:var(--kptu-primary); background:var(--kptu-primary-soft); }
 html .modal.ed-window .edw-title-row button[data-edw-target] { max-width:min(14em, 45vw); }
