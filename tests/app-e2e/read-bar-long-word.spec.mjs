@@ -76,9 +76,17 @@ test('폰(기기 흉내): 띄어쓰기 없는 긴 글자가 있는 밑줄·메�
     await expect(page.locator('#readingView [data-rd-marks] .nh-row')).toHaveCount(12);
     await barsOnScreen(page, '밑줄');
     // 긴 출처 제목·매체 이름은 잘려 숨지 않고 줄을 바꿔 줄 칸 안에 들어온다.
-    const spill = await page.evaluate(() => [...document.querySelectorAll('#readingView [data-rd-marks] .nh-row *')]
-      .filter(e => e.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5).length);
-    expect(spill).toBe(0);
+    // 상자가 아니라 글자 자체를 잰다(상자는 칸 안이어도 글자가 넘쳐 잘릴 수 있다).
+    const spill = await page.evaluate(() => {
+      const edge = document.querySelector('#readingView [data-rd-marks]').getBoundingClientRect().right + 0.5, out = [];
+      const walk = document.createTreeWalker(document.querySelector('#readingView [data-rd-marks]'), NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const r = document.createRange(); r.selectNodeContents(n);
+        if ([...r.getClientRects()].some(b => b.right > edge)) out.push(n.textContent.slice(0, 30));
+      }
+      return out;
+    });
+    expect(spill).toEqual([]);
 
     await barItem(page, 'memos').tap();
     await expect(page.locator('#readingView [data-rd-memo-list] .nh-row')).toHaveCount(4);
