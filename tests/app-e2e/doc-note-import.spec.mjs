@@ -12,7 +12,7 @@ import { makePdf, longReportPages } from '../fixtures/doc-to-note/long-pdf.mjs';
 test.use({hasTouch:true});
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const FIX = new URL('../fixtures/doc-to-note/', import.meta.url);
-const PDF = readFileSync(new URL('report.pdf', FIX)), HWPX = readFileSync(new URL('report.hwpx', FIX));
+const PDF = readFileSync(new URL('report.pdf', FIX)), HWPX = readFileSync(new URL('report.hwpx', FIX)), HWP = readFileSync(new URL('report.hwp', FIX));
 const TITLE = '가상 도시 자전거 이용 실태 연구', CHAPTERS = ['요약', '제1장 서론', '제2장 현황 분석', '제3장 결론 및 제언'];
 const at = '2026-10-03T01:00:00Z';
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -160,6 +160,28 @@ test('HWPX도 같은 나무: 장 하위 노트 4개, 그림 두 장은 파일 �
   expect(f.uploads.map(u => u.name)).toEqual(['가상 보고서.hwpx', '그림-1.png', '그림-2.png']);
   expect(f.errors).toEqual([]);
 });
+
+// 3단계: 옛 한글(HWP 바이너리)은 앱에 든 rhwp(칸막이 iframe)로 HWPX로 바꿔 같은 길을 탄다(시험 HWP는 make-hwp.mjs가 같은 글로 만든 것).
+for (const width of [412, 1280]) {
+  test(`옛 한글(HWP)도 HWPX와 같은 나무: 장 하위 노트 4개·그림 두 장·원본 첨부 ${width}`, async ({page}) => {
+    const f = await fixture(page, width);
+    const t0 = Date.now();
+    await chooseFile(page, '가상 보고서.hwp', HWP, 'application/x-hwp');
+    await noticeIs(page, '노트 5개를 만들었어요.');
+    console.log(`HWP → 노트 ${width}: ${Date.now() - t0}ms`);
+    const top = f.notes.find(n => n.id === uuid(1));
+    expect(top.title).toBe(TITLE);
+    const kids = childrenOf(f, top.id);
+    expect(kids.map(n => n.title)).toEqual(CHAPTERS);
+    const ch2 = kids.find(k => k.title === '제2장 현황 분석');
+    expect(ch2.doc.doc.content.filter(n => n.type === 'image').map(n => n.attrs.alt)).toEqual(['그림 1. 시간대별 대여 건수(지어낸 숫자)', '그림 2. 대여소 모습(지어낸 그림)']);
+    expect(ch2.doc.doc.content.some(n => n.type === 'table')).toBe(true);
+    expect(f.uploads.map(u => u.name)).toEqual(['가상 보고서.hwp', '그림-1.png', '그림-2.png']);
+    // 바꾸던 칸막이 편집기는 끝나면 남지 않는다.
+    await expect(page.locator('iframe[sandbox]')).toHaveCount(0);
+    expect(f.errors).toEqual([]);
+  });
+}
 
 test('그림을 못 올리면 만들다 만 하위 노트는 휴지통으로, 맨 위 노트는 원본과 함께 남아 [다시 시도] (1280)', async ({page}) => {
   // 첫 올리기(원본)는 되고, 그림 올리기는 실패.

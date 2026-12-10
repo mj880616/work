@@ -74,7 +74,7 @@ function titleRow({value = '', folder = null, target = null, placeholder = '제�
 
 // NOTE-주소로 가져오기 2단계(안 A, 시안 docs/design/mockups/note-import-by-url.html): 새 노트 창 제목 줄 아래 주소 칸 [주소 | 가져오기].
 // 이 줄은 모양만 만든다: 누르면 run(주소 글자)를 부른다. 주소 칸의 Enter도 [가져오기]다(저장이 아님).
-// NOTE-파일로노트(사용자 결정 2026-12-10 가 D): 같은 줄 끝 [파일] — PDF·한글(HWPX)을 골라 원문 그대로 노트 나무로 만든다(doc-note-import.js, 뒤에서).
+// NOTE-파일로노트(사용자 결정 2026-12-10 가 D): 같은 줄 끝 [파일] — PDF·한글(HWP·HWPX)을 골라 원문 그대로 노트 나무로 만든다(doc-note-import.js, 뒤에서).
 function importRow({run, runFile}) {
   const node = document.createElement('div'); node.className = 'edw-import-row'; node.dataset.edwImport = '';
   const label = document.createElement('label'); label.className = 'a11y-only'; label.htmlFor = 'edwNoteUrl'; label.textContent = '가져올 글의 주소';
@@ -83,7 +83,7 @@ function importRow({run, runFile}) {
   input.dataset.edwUrl = ''; input.dataset.enterField = 'off'; input.placeholder = '주소를 넣으면 글을 가져와요 (https://…)'; input.setAttribute('enterkeyhint', 'go');
   const button = document.createElement('button'); button.type = 'button'; button.className = 'secondary'; button.dataset.edwImportRun = ''; button.textContent = '가져오기';
   const file = document.createElement('button'); file.type = 'button'; file.className = 'secondary'; file.dataset.edwImportFile = ''; file.textContent = '파일';
-  file.title = 'PDF·한글(HWPX) 파일로 노트 만들기'; file.setAttribute('aria-label', 'PDF·한글 파일로 노트 만들기');
+  file.title = 'PDF·한글(HWP·HWPX) 파일로 노트 만들기'; file.setAttribute('aria-label', 'PDF·한글 파일로 노트 만들기');
   node.append(iconNode('link', {size: 16}), label, input, button, file);
   button.addEventListener('click', () => run());
   file.addEventListener('click', () => runFile());
