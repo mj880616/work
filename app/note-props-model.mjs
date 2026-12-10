@@ -1,0 +1,175 @@
+// NTP 노트 속성(요청 #3640, 설계 docs/design/note-properties.md 2절, 사용자 결정 2026-12-11 '추천안 그대로') — 화면 없는 계산 한 곳.
+// 칸 세트(폴더 app_note_folders.props_def): [{id 'p_'+8, name 1~20자, type, options?[{id 'o_'+8, name, color? 1~8, group?}], unit?, removed?}]
+// 값(노트 app_notes.props): {"p_xxxxxxxx": 글|숫자|참거짓}. 값은 고르기 항목 id로 둔다(이름·색을 바꿔도 노트를 다시 쓰지 않음).
+// 하위 폴더는 위 폴더 칸을 물려받고 자기 칸을 더한다(effectiveProps). 노트를 다른 폴더로 옮겨도 값은 지우지 않는다 — 새 폴더에 그 칸이 없으면
+// 보이지 않는 '숨은 값'으로 남고, 돌아오면 다시 보인다. 칸을 지우면(removed) 칸 세트에서만 빠지고 노트 값은 남아 되살리면 다시 보인다.
+// 서버 검사(supabase/migrations/20261211080000_note_properties.sql)와 같은 숫자를 쓴다.
+export const PROP_TYPES = ['date', 'select', 'status', 'check', 'number', 'text'];
+export const PROP_TYPE_NAMES = {date:'날짜', select:'선택', status:'상태', check:'체크', number:'숫자', text:'글'};
+export const PROP_LIMIT = 20, PROP_ALL_LIMIT = 40, OPTION_LIMIT = 30, NAME_MAX = 20, UNIT_MAX = 10, TEXT_MAX = 200, PROPS_BYTES = 16384;
+export const STATUS_GROUPS = ['todo', 'doing', 'done'];
+export const PROP_FOLD_AT = 6, PROP_FOLD_SHOW = 4; // 속성이 6개를 넘으면 처음 4개만 보이고 [속성 n개 더](설계 2-3)
+const ID_RE = /^p_[A-Za-z0-9]{8}$/, OPT_RE = /^o_[A-Za-z0-9]{8}$/, DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const ALNUM = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+function randomId(prefix, used = new Set(), rand = globalThis.crypto) {
+  for (;;) {
+    const bytes = new Uint8Array(8); rand.getRandomValues(bytes);
+    const id = prefix + [...bytes].map(b => ALNUM[b % ALNUM.length]).join('');
+    if (!used.has(id)) return id;
+  }
+}
+export const newPropId = (def = [], rand) => randomId('p_', new Set((def || []).map(p => p.id)), rand);
+export const newOptionId = (options = [], rand) => randomId('o_', new Set((options || []).map(o => o.id)), rand);
+export const cleanName = name => String(name ?? '').replace(/\s+/g, ' ').trim();
+const nameOk = name => typeof name === 'string' && [...name].length <= NAME_MAX && cleanName(name).length >= 1;
+const live = def => (Array.isArray(def) ? def : []).filter(p => p && !p.removed);
+
+// 그 폴더에서 보이는 칸: 맨 위 폴더 칸부터 아래로, 각 폴더의 지우지 않은 칸. 같은 id는 한 번만. from = 그 칸을 만든 폴더.
+export function effectiveProps(folderId, folders = []) {
+  const byId = new Map((folders || []).map(f => [f.id, f]));
+  const chain = [];
+  for (let id = folderId, guard = 0; id && byId.has(id) && guard < 200; guard++) { const f = byId.get(id); chain.unshift(f); id = f.parent_id; }
+  const seen = new Set(), out = [];
+  for (const f of chain) for (const p of live(f.props_def)) if (!seen.has(p.id)) { seen.add(p.id); out.push({...p, from:f.id, inherited:f.id !== folderId}); }
+  return out;
+}
+export const ownProps = folder => live(folder?.props_def);
+export const removedProps = folder => (Array.isArray(folder?.props_def) ? folder.props_def : []).filter(p => p && p.removed);
+
+// 칸 세트 검사(서버 app_note_folder_set_props_def와 같은 규칙). 틀리면 사람 말 하나를 던진다.
+export function validateDef(def) {
+  if (def === null) return def;
+  const fail = () => { throw new Error('속성 칸을 확인해 주세요.'); };
+  if (!Array.isArray(def) || def.length > PROP_ALL_LIMIT || live(def).length > PROP_LIMIT) fail();
+  if (new TextEncoder().encode(JSON.stringify(def)).length > PROPS_BYTES) fail();
+  const ids = new Set();
+  for (const p of def) {
+    if (!p || typeof p !== 'object' || Array.isArray(p) || !ID_RE.test(p.id) || ids.has(p.id) || !nameOk(p.name) || !PROP_TYPES.includes(p.type)) fail();
+    if (Object.keys(p).some(k => !['id', 'name', 'type', 'options', 'unit', 'removed'].includes(k))) fail();
+    if ('removed' in p && typeof p.removed !== 'boolean') fail();
+    if ('unit' in p && (p.type !== 'number' || typeof p.unit !== 'string' || [...p.unit].length > UNIT_MAX)) fail();
+    if ('options' in p) {
+      if (!['select', 'status'].includes(p.type) || !Array.isArray(p.options) || p.options.length > OPTION_LIMIT) fail();
+      const oids = new Set();
+      for (const o of p.options) {
+        if (!o || typeof o !== 'object' || !OPT_RE.test(o.id) || oids.has(o.id) || !nameOk(o.name)) fail();
+        if (Object.keys(o).some(k => !['id', 'name', 'color', 'group'].includes(k))) fail();
+        if (o.color != null && !(Number.isInteger(o.color) && o.color >= 1 && o.color <= 8)) fail();
+        if (o.group != null && (p.type !== 'status' || !STATUS_GROUPS.includes(o.group))) fail();
+        oids.add(o.id);
+      }
+    }
+    ids.add(p.id);
+  }
+  return def;
+}
+
+// 칸 세트 고치기(새 배열을 돌려준다 — 저장은 부르는 쪽, 실패하면 앞 배열 그대로).
+export function addProp(def, type, rand) {
+  if (!PROP_TYPES.includes(type)) throw new Error('속성 종류를 확인해 주세요.');
+  const list = Array.isArray(def) ? def : [];
+  if (live(list).length >= PROP_LIMIT) throw new Error(`속성 칸은 ${PROP_LIMIT}개까지예요.`);
+  if (list.length >= PROP_ALL_LIMIT) throw new Error('삭제한 칸을 정리한 뒤 더해 주세요.');
+  const p = {id:newPropId(list, rand), name:PROP_TYPE_NAMES[type], type};
+  // '상태'는 처음 만들 때 세 묶음 항목 하나씩(설계 2-1 — 고르기와 같은 코드, 틀 하나 제공).
+  if (type === 'status') p.options = [['할 일', 'todo', 1], ['진행', 'doing', 3], ['끝', 'done', 5]].reduce((opts, [name, group, color]) => [...opts, {id:newOptionId(opts, rand), name, color, group}], []);
+  if (type === 'select') p.options = [];
+  return {def:[...list, p], prop:p};
+}
+const patch = (def, id, fn) => (Array.isArray(def) ? def : []).map(p => (p.id === id ? fn(p) : p));
+export function renameProp(def, id, name) {
+  const n = cleanName(name); if (!nameOk(n)) throw new Error(`속성 이름은 1~${NAME_MAX}자로 써 주세요.`);
+  return patch(def, id, p => ({...p, name:n}));
+}
+export function setUnit(def, id, unit) {
+  const u = cleanName(unit); if ([...u].length > UNIT_MAX) throw new Error(`단위는 ${UNIT_MAX}자까지예요.`);
+  return patch(def, id, p => { const {unit:_, ...rest} = p; return u ? {...rest, unit:u} : rest; });
+}
+export const removeProp = (def, id) => patch(def, id, p => ({...p, removed:true}));
+export function restoreProp(def, id) {
+  if (live(def).length >= PROP_LIMIT) throw new Error(`속성 칸은 ${PROP_LIMIT}개까지예요.`);
+  return patch(def, id, p => { const {removed:_, ...rest} = p; return rest; });
+}
+// 차례: 지우지 않은 칸 사이에서 한 칸 위·아래(키보드 Alt+↑↓) 또는 다른 칸 자리로(끌기). 지운 칸은 제자리.
+export function moveProp(def, id, step) {
+  const list = Array.isArray(def) ? [...def] : [], vis = list.filter(p => !p.removed), i = vis.findIndex(p => p.id === id), j = i + step;
+  if (i < 0 || j < 0 || j >= vis.length) return list;
+  return placeProp(list, id, vis[j].id, step > 0 ? 'after' : 'before');
+}
+export function placeProp(def, id, targetId, where = 'before') {
+  const list = Array.isArray(def) ? [...def] : [], from = list.findIndex(p => p.id === id);
+  if (from < 0 || id === targetId) return list;
+  const [item] = list.splice(from, 1);
+  let to = list.findIndex(p => p.id === targetId); if (to < 0) return def;
+  if (where === 'after') to += 1;
+  list.splice(to, 0, item);
+  return list;
+}
+export function addOption(def, id, name, rand) {
+  const n = cleanName(name); if (!nameOk(n)) throw new Error(`항목 이름은 1~${NAME_MAX}자로 써 주세요.`);
+  return patch(def, id, p => {
+    const opts = Array.isArray(p.options) ? p.options : [];
+    if (opts.length >= OPTION_LIMIT) throw new Error(`항목은 ${OPTION_LIMIT}개까지예요.`);
+    const o = {id:newOptionId(opts, rand), name:n, color:(opts.length % 8) + 1};
+    if (p.type === 'status') o.group = 'todo';
+    return {...p, options:[...opts, o]};
+  });
+}
+const patchOption = (def, id, oid, fn) => patch(def, id, p => ({...p, options:(p.options || []).map(o => (o.id === oid ? fn(o) : o))}));
+export function renameOption(def, id, oid, name) {
+  const n = cleanName(name); if (!nameOk(n)) throw new Error(`항목 이름은 1~${NAME_MAX}자로 써 주세요.`);
+  return patchOption(def, id, oid, o => ({...o, name:n}));
+}
+export const colorOption = (def, id, oid, color) => patchOption(def, id, oid, o => ({...o, color:Number.isInteger(color) && color >= 1 && color <= 8 ? color : (o.color || 1) % 8 + 1}));
+export const groupOption = (def, id, oid, group) => patchOption(def, id, oid, o => ({...o, group:STATUS_GROUPS.includes(group) ? group : 'todo'}));
+export const removeOption = (def, id, oid) => patch(def, id, p => ({...p, options:(p.options || []).filter(o => o.id !== oid)}));
+
+// 값 하나 바꾸기: 빈 값(null·''·체크 끔은 false로 남김)이면 그 칸 키를 뺀다. 다른 칸(숨은 값 포함)은 그대로.
+export function setValue(props, id, value) {
+  const out = {...(props && typeof props === 'object' && !Array.isArray(props) ? props : {})};
+  if (value === null || value === undefined || value === '') delete out[id]; else out[id] = value;
+  return Object.keys(out).length ? out : null;
+}
+export function validateProps(props) {
+  if (props === null) return null;
+  const fail = () => { throw new Error('속성 값을 확인해 주세요.'); };
+  if (!props || typeof props !== 'object' || Array.isArray(props)) fail();
+  for (const [k, v] of Object.entries(props)) {
+    if (!ID_RE.test(k)) fail();
+    if (!(v === null || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && [...v].length <= TEXT_MAX))) fail();
+  }
+  if (new TextEncoder().encode(JSON.stringify(props)).length > PROPS_BYTES) fail();
+  return props;
+}
+// 입력 글 → 저장 값. 숫자는 쉼표를 빼고 읽는다. 틀리면 {ok:false, message}.
+export function parseInput(prop, raw) {
+  const text = String(raw ?? '').trim();
+  if (!text) return {ok:true, value:null};
+  if (prop.type === 'number') {
+    const n = Number(text.replace(/,/g, ''));
+    return Number.isFinite(n) ? {ok:true, value:n} : {ok:false, message:'숫자로 써 주세요.'};
+  }
+  if (prop.type === 'date') {
+    const m = DAY_RE.exec(text); const d = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+    return d && d.toISOString().slice(0, 10) === text ? {ok:true, value:text} : {ok:false, message:'날짜를 확인해 주세요.'};
+  }
+  if (prop.type === 'text') return [...text].length <= TEXT_MAX ? {ok:true, value:text} : {ok:false, message:`글은 ${TEXT_MAX}자까지예요.`};
+  return {ok:true, value:text};
+}
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+// 화면 글자(칸 안·폰 작은 줄 같은 글): 날짜 12.18 (목) · 숫자 1,200,000원 · 체크 ✓ · 고르기 항목 이름. 빈 값·지운 항목 = ''.
+export function formatValue(prop, value) {
+  if (value === null || value === undefined || value === '') return '';
+  if (prop.type === 'date') {
+    const m = DAY_RE.exec(String(value)); if (!m) return '';
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return `${m[2]}.${m[3]} (${WEEK[d.getUTCDay()]})`;
+  }
+  if (prop.type === 'number') return typeof value === 'number' ? value.toLocaleString('ko-KR', {maximumFractionDigits:10}) + (prop.unit || '') : '';
+  if (prop.type === 'check') return value === true ? '✓' : '';
+  if (prop.type === 'select' || prop.type === 'status') return optionOf(prop, value)?.name || '';
+  return String(value);
+}
+export const optionOf = (prop, value) => (prop.options || []).find(o => o.id === value) || null;
+// 노트에 보일 속성 줄: 지금 폴더의 칸과 그 값(숨은 값은 빠짐).
+export const noteProps = (note, folderId, folders) => effectiveProps(folderId, folders).map(prop => ({prop, value:note?.props?.[prop.id] ?? null}));

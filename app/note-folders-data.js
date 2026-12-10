@@ -5,8 +5,9 @@ const ws = rt => { const id = rt.context.read()?.workspace?.id; if (!id) throw n
 // color: FOLDER-순서·색 ②(migration 20261104200500, 1~8 또는 null). note_sort: NOR1(migration 20261211000000, 폴더마다 정렬 changed·manual 또는 null).
 // 적용 전이면 그 칸 읽기가 400(42703)이라 뒤 칸부터 하나씩 빼고 다시 읽는다(readNoteFolders).
 const FIELDS_BASE = 'id,parent_id,name,sort_order,created_at';
-const FIELDS_TRIES = [FIELDS_BASE + ',color,note_sort', FIELDS_BASE + ',color', FIELDS_BASE];
-const missingColumn = error => /(^|\D)400(\D|$)|42703|color|note_sort/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`);
+// NTP 노트 속성(migration 20261211080000): props_def(칸 세트)·table_view(표 설정). 적용 전이면 이 두 칸부터 빼고 다시 읽는다.
+const FIELDS_TRIES = [FIELDS_BASE + ',color,note_sort,props_def,table_view', FIELDS_BASE + ',color,note_sort', FIELDS_BASE + ',color', FIELDS_BASE];
+const missingColumn = error => /(^|\D)400(\D|$)|42703|color|note_sort|props_def|table_view/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`);
 export async function readNoteFolders(rt = window.KPTURuntime) {
   try {
     let rows;
@@ -51,4 +52,11 @@ export async function setNoteFolderSort(id, sort, rt = window.KPTURuntime) {
   const result = await rt.api('/rest/v1/rpc/app_note_folder_set_sort', {method: 'POST', body: {p_id: id, p_sort: sort}, singleFlight: false});
   if (!result || result.ok !== true) throw new Error('폴더 정렬을 저장하지 못했어요.');
   return sort;
+}
+// NTP 노트 속성: 폴더 칸 세트(props_def, 배열 또는 null) — 표 권한을 넓히지 않고 서버 함수(owner만, 모양 검사)로만 쓴다.
+// 적용 전이면 이 호출이 404/42883으로 실패해 부르는 쪽이 앞 칸 세트로 되돌리고 알린다.
+export async function setNoteFolderProps(id, def, rt = window.KPTURuntime) {
+  const result = await rt.api('/rest/v1/rpc/app_note_folder_set_props_def', {method: 'POST', body: {p_id: id, p_def: def}, singleFlight: false});
+  if (!result || result.ok !== true) throw new Error('속성 칸을 저장하지 못했어요.');
+  return result.props_def ?? null;
 }

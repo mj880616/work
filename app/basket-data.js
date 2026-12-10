@@ -10,6 +10,7 @@ import { attachmentName } from './attachment-name.mjs';
 import { withBoardPlace } from './note-boards-model.mjs';
 import {word} from './brand/brand.mjs';
 import {attachEntry} from './same-file-model.mjs'; // DUP1: 붙일 노트 첨부 한 칸(서버에서 다시 읽은 줄로)
+import {validateProps} from './note-props-model.mjs'; // NTP 노트 속성 값 검사(서버 표 검사와 같은 규칙)
 const PAGE_SIZE = 100;
 export function validateNoteText(raw_text) {
   if (typeof raw_text !== 'string' || !raw_text.trim()) throw new Error('글을 입력해 주세요.');
@@ -149,6 +150,16 @@ export async function saveNoteTags(id, {tags, version}, rt = window.KPTURuntime,
   if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
   return saved[0];
 }
+// NTP 노트 속성(요청 #3640): 값(app_notes.props, migration 20261211080000)만 바꾸는 저장. 태그와 같은 owner-RLS PATCH, 읽은 판(updated_at)이
+// 그대로일 때만(다른 곳에서 바뀌었으면 note_changed), 속성도 내용이라 수정한 날을 지금으로 옮긴다(설계 결정 ⑦). 숨은 값(다른 폴더 칸 값)도 함께 보낸다.
+export async function saveNoteProps(id, {props, version}, rt = window.KPTURuntime, now = new Date()) {
+  const checked = validateProps(props);
+  if (typeof version !== 'string' || !Number.isFinite(Date.parse(version))) throw Object.assign(new Error('노트를 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
+  const where = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.note&updated_at=eq.${encodeURIComponent(version)}&select=${noteFields()}`;
+  const saved = await rt.api(where, {method:'PATCH', prefer:'return=representation', body:{props:checked, updated_at:now.toISOString()}});
+  if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
+  return saved[0];
+}
 // NOTE-날짜3가지(요청 3641): 노트 날짜 = app_notes.occurred_at(처음부터 있던 칸, not null 기본값 = 만든 때 — 빈 값이 없어 채울 것도 없다).
 // 만든 날(created_at)·고친 날(updated_at)은 서버 값 그대로, 사용자는 노트 날짜만 고친다. 날짜(YYYY-MM-DD) 하나를 받아 서울 그날 정오로 둔다
 // (어느 시간대에서 읽어도 같은 날). 읽은 판(updated_at)이 그대로일 때만 저장하고(다른 곳에서 바뀌었으면 거절), 고친 날도 지금으로 옮긴다.
@@ -172,7 +183,8 @@ export async function saveNoteDay(id, {day, version}, rt = window.KPTURuntime, n
 // MEMO-노트: notes are listed by the day they were last changed.
 // ED③ 노트: doc = the new editor's saved form ({v:'ed1', doc}; null = a note written before it, shown the old way).
 // V90-TG1: tags = 노트 태그 칸(app_notes.tags, migration 20261208210000 — 이 화면은 그 칸이 운영에 적용된 뒤에만 배포한다).
-const NOTE_FIELDS = 'id,title,raw_text,occurred_at,created_at,updated_at,archived_at,ai_export_allowed,attachments,metadata,doc,tags';
+// NTP: props = 노트 속성 값(app_notes.props, migration 20261211080000 — 이 화면은 그 칸이 운영에 적용된 뒤에만 배포한다).
+const NOTE_FIELDS = 'id,title,raw_text,occurred_at,created_at,updated_at,archived_at,ai_export_allowed,attachments,metadata,doc,tags,props';
 // NOTE-하위노트: 상위 노트 칸(app_notes.parent_note_id, migration 20261203120000)이 서버에 아직 없으면 지금 칸들로만 읽고(parentColumn=false)
 // 하위 노트 기능만 '준비 중'으로 둔다(메뉴 항목 없음). 칸이 있으면 모든 노트 읽기·저장 답에 같이 받아, 저장 뒤에도 하위 노트가 최상위로 튀지 않는다.
 let parentColumn = null;
