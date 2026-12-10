@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {NOW_TABS, VIEW_TABS, TEXT_TABS, viewTabOf, tabFromView, pickRows, pickName, pickIsSet, NOW_TAB_IDS, SAVED_TAB_IDS, keepNowTab, nowTabAt, startTab, titleHit, mediaRows, mediaFits, keepMedia, mediaName, outsideKeysOf, newsKeysOf, mergeFeed, detailBody, signalBody, cleanTopic, confirmedTopics, candidateRows, interestHit, detailView, relatedTarget, detailError, savedRows, openTabFor, dateText, canTranslate, translatedBlocks, translateError, TRANSLATE_REST_MARK, TRANSLATE_FUNCTION, blocksBody, copyArticleText} from '../app/now-model.mjs';
+import {NOW_TABS, TEXT_TABS, pickRows, pickName, pickIsSet, NOW_TAB_IDS, SAVED_TAB_IDS, keepNowTab, startTab, titleHit, mediaRows, mediaFits, keepMedia, mediaName, outsideKeysOf, newsKeysOf, mergeFeed, detailBody, signalBody, cleanTopic, confirmedTopics, candidateRows, interestHit, detailView, relatedTarget, detailError, savedRows, openTabFor, dateText, canTranslate, translatedBlocks, translateError, TRANSLATE_REST_MARK, TRANSLATE_FUNCTION, blocksBody, copyArticleText} from '../app/now-model.mjs';
 import {NEWS_TABS} from '../app/view-prefs.js';
 import {readFileSync} from 'node:fs';
 // OUTSIDE-글상세·관심환류 ③④(설계 docs/design/outside-statements.md 12절): Now 화면 순수 계산.
@@ -18,22 +18,8 @@ test('탭은 [전체][사회운동][언론][밑줄][메모]([보관] 탭 없앰 
   assert.equal(keepNowTab('marks'), 'marks');
   assert.equal(keepNowTab('media'), 'media');
   for (const v of [undefined, '', 'news', 'outside', null, 'archive']) assert.equal(keepNowTab(v), 'all');
-  // VIEW-탭거르기통일: 보이는 탭은 [글][밑줄][메모] 세 칸. 밀기는 그 사이로, '글'로 오면 마지막 글 칸(전체·사회운동·언론).
-  assert.deepEqual(VIEW_TABS.map(t => t.label), ['글', '밑줄', '메모']);
+  // RTB2: 화면 안 탭 줄은 없고 글 칸 셋(전체·사회운동·언론)만 — 마지막 칸 기억 값과 같다.
   assert.deepEqual(TEXT_TABS, SAVED_TAB_IDS);
-  for (const t of ['all', 'movement', 'media']) assert.equal(viewTabOf(t), 'text');
-  assert.equal(viewTabOf('marks'), 'marks');
-  assert.equal(nowTabAt('all', 1), 'marks');
-  assert.equal(nowTabAt('movement', 1), 'marks');
-  assert.equal(nowTabAt('media', 1), 'marks');
-  assert.equal(nowTabAt('marks', 1), 'memos');
-  assert.equal(nowTabAt('memos', 1), null);
-  assert.equal(nowTabAt('all', -1), null);
-  assert.equal(nowTabAt('marks', -1), 'all');
-  assert.equal(nowTabAt('marks', -1, 'media'), 'media');
-  assert.equal(nowTabAt('marks', -1, 'archive'), 'all');
-  assert.equal(tabFromView('text', 'movement'), 'movement');
-  assert.equal(tabFromView('memos', 'movement'), 'memos');
 });
 
 test('▾ [매체: …] 창(VIEW-탭거르기통일): 맨 위 묶음 줄 셋은 늘 보이고, 그 아래 지금 글 칸의 매체 줄', () => {
@@ -133,7 +119,7 @@ test('보관한 글: 두 쪽 별표를 최근 순 한 목록(보관 = 별표, S6
   assert.equal(openTabFor('news'), 'media');
   assert.equal(openTabFor('outside'), 'movement');
   assert.equal(openTabFor('telegram'), 'all');
-  assert.equal(openTabFor('news', true), 'marks');
+  assert.equal(openTabFor('news', true), 'media', 'RTB2: 밑줄 자리로 여는 글도 그 글 칸');
 });
 
 test('상세 날짜: 서울 시각, 자정이면 날짜만', () => {

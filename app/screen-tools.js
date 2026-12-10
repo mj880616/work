@@ -38,7 +38,7 @@ const LINES = {
   // 761px에서 이미 꽉 차 단추를 더하면 옆으로 넘친다(잰 값: 줄 끝 836px).
   calendar: {top: true},
   // 조직 관리: ORG-탭안보기메뉴(2026-11-29) — PC에는 [목록|전체 표] 줄이 없다(큰 탭 안 보기 메뉴). ⋯는 큰 탭 줄 바로 뒤 자리(own)이고 CSS가 같은 한 줄 오른쪽 끝에 놓는다.
-  outside: {grid: '#outsideRoot > .os-tabs'}, // 읽을 거리: 탭 줄(전체·사회운동·언론·밑줄·메모, 두 칸 격자 첫 줄)
+  // 읽을 거리: RTB2(2026-12-10)로 화면 안 탭 줄(두 칸 격자 첫 줄)을 없앴다 — 칸 맨 위 자기 줄(own).
 };
 // 줄 후보 중 지금 보이는 첫 줄. 하나도 안 보이면(화면이 숨었거나 글을 연 동안) 있는 첫 줄 — 자리는 그대로 두고 상자는 그 줄과 같이 숨는다.
 const seen = el => (el.checkVisibility ? el.checkVisibility() : !el.closest('[hidden]'));

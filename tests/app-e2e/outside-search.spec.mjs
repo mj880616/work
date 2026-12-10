@@ -131,8 +131,8 @@ for (const width of [412, 1280]) {
     await find.fill('구조조정');
     await find.press('Enter');
     await expect(box.locator('.osq-outside .osq-hit')).toHaveCount(2);
-    // 탭을 옮겨도 결과 칸은 목록 위에 그대로(찾기 칸은 모든 탭 공통).
-    await root.getByRole('tab', { name: '밑줄' }).click();
+    // 글 칸을 옮겨도 결과 칸은 목록 위에 그대로(찾기 칸은 모든 칸 공통). RTB2: 화면 안 탭 줄은 없고 칸은 ▾ [매체: …] 묶음으로 고른다.
+    await pickNowGroup(page, 'movement');
     await expect(box).toBeVisible();
     expect(errors).toEqual([]);
   });

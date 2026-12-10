@@ -151,17 +151,18 @@ test('News [언론] 폰 412: 좌우로 밀어도 탭은 그대로(RSW1), ⋯ 메
   await openNews(page, 412);
   await expect(items(page)).toHaveCount(5);
   const swipe = async dx => page.evaluate(async d => {
-    const el = document.querySelector('#outsideRoot [data-os-tabs]'), r = el.getBoundingClientRect();
+    const el = document.querySelector('#outsideRoot [data-read-bar]'), r = el.getBoundingClientRect(); // RTB2: 아래 막대(옛 [글|밑줄|메모] 탭 줄 자리)
     const x = r.left + r.width / 2, y = r.top + 12;
     const t = (cx) => new Touch({ identifier: 1, target: el, clientX: cx, clientY: y });
     el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [t(x)], changedTouches: [t(x)] }));
     el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [t(x + d)] }));
   }, dx);
-  // 탭 줄 [글|밑줄|메모]. RSW1(2026-12-10 사용자 결정, 요청 3976번): 좌우로 밀어도 탭·글 칸은 그대로(눌러서만 옮김).
+  // RSW1(2026-12-10 사용자 결정, 요청 3976번): 좌우로 밀어도 탭·글 칸은 그대로(눌러서만 옮김). RTB2: 아래 막대 [읽을 거리] 그대로.
   for (const dx of [-120, 120]) {
     await swipe(dx);
     await page.waitForTimeout(150);
-    await expect(page.locator('#outsideRoot [data-os-tab="text"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('[data-read-bar-item="feed"]')).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate(() => window.KPTURouter?.current)).toBe('outside');
     await expect(page.locator('#nowPanelNews')).toBeVisible();
     await expect(page.locator('#outsideRoot')).toHaveAttribute('data-tab', 'media');
   }
