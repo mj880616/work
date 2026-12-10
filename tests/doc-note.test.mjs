@@ -315,3 +315,51 @@ test('그림 사진: 쪽마다 한 번 그리고, 큰 배율 실패는 작게 �
   // 배율 상한: 작은 그림이어도 쪽 캔버스는 긴 변 4096px 안.
   assert.ok(pageScale([0, 0, 1190, 842], [{box:[0, 0, 40, 30]}]) * 1190 <= PAGE_CANVAS_MAX);
 });
+
+// ---------- DOCIMP5: 해설서 모양 문서(표지 상자·목차 쪽·글머리 내어쓰기·칸 사이 떨어진 표·요약 상자·그림 글자 글머리) ----------
+const guide = JSON.parse(readFileSync(join(FIX, 'guide-expected.json'), 'utf8'));
+function checkGuide(ir, label) {
+  const list = flattenTree(buildNoteTree(ir)).map(x => x.note);
+  // 목차 쪽 차례 줄이 장으로 한 번 더 생기지 않는다(장 셋, 같은 제목 없음).
+  assert.deepEqual(list.map(n => n.title), guide.notes.map(n => n.title), `${label}: 노트 제목 차례`);
+  list.forEach((n, i) => {
+    const got = shape(n).map(b => b.type === 'table' ? {...b, cells:docOf(n).doc.content.find(x => x.type === 'table').content.map(r => r.content.map(textOf))} : b);
+    assert.deepEqual(got, guide.notes[i].blocks, `${label}: '${n.title}' 블록 차례`);
+  });
+  const all = list.flatMap(n => docOf(n).doc.content.map(textOf));
+  for (const d of guide.dropLines) assert.ok(!all.includes(d), `${label}: 버릴 줄 '${d}'가 남음`);
+  assert.ok(!all.some(t => /[◻◼️]/u.test(t)), `${label}: 그림 글자 글머리가 남음`);
+}
+test('해설서 PDF: 표 격자(칸 사이 떨어진 테두리·병합)·줄 넘긴 문장 잇기·글머리 새 문단·목차 쪽·표지 상자·기호 글자', async () => {
+  const ir = await readPdfBytes(readFileSync(join(FIX, 'guide.pdf')));
+  assert.equal(ir.title, guide.notes[0].title);
+  assert.equal(ir.figures.length, 0, '표·상자가 그림으로 잡힘');
+  checkGuide(ir, '해설서 PDF');
+});
+test('해설서 HWPX: 칸 하나 상자는 문단으로, 목차(점선 탭 차례 줄)는 버림, 기호 글자는 원문 기호로', async () => {
+  const ir = await readHwpx(readFileSync(join(FIX, 'guide.hwpx')));
+  assert.equal(ir.title, guide.notes[0].title);
+  checkGuide(ir, '해설서 HWPX');
+});
+test('같은 장 두 번 막기: 본문 없는 장 제목이 뒤에 다시 나오면 앞의 것을, 바로 이어진 같은 제목은 하나로', async () => {
+  const {dedupeChapters} = await import('../app/doc-note-model.mjs');
+  const h = text => ({t:'h', level:1, text}), p = text => ({t:'p', text});
+  const blocks = [h('가상 약정'), h('가상 세부 약정 해설'), p('및'), h('가상 약정'), p('본문 하나입니다. 충분히 긴 글입니다.'), h('가상 세부 약정  해설'), p('본문 둘도 충분히 길게 쓴 문단입니다.'), h('가상 세부 약정 해설'), p('본문 셋')];
+  assert.deepEqual(dedupeChapters(blocks).map(b => b.text), ['가상 약정', '본문 하나입니다. 충분히 긴 글입니다.', '가상 세부 약정  해설', '본문 둘도 충분히 길게 쓴 문단입니다.', '본문 셋']);
+});
+test('기호 글자: 그림 글자·기호 글꼴 번호를 원문 기호로, 모르는 사용자 정의 영역 글자는 그대로', async () => {
+  const {cleanText, LIST_MARK} = await import('../app/doc-note-model.mjs');
+  assert.equal(cleanText('◻ 세부'), '□ 세부');
+  assert.equal(cleanText('◼️ 범위'), '■ 범위');
+  assert.equal(cleanText(' 가  나'), '■ 가 ▪ 나');
+  assert.equal(cleanText(''), '');
+  for (const s of ['□ 가', '○ 나', '- 다', '① 라', '가. 마', '(1) 바', '1) 사', '※ 아']) assert.ok(LIST_MARK.test(s), s);
+  for (const s of ['-3도', '1.5배', '가나다', '2조 2,079억원']) assert.ok(!LIST_MARK.test(s), s);
+});
+test('표 선: 한 경로의 부분 경로마다, 긋기 네모는 네 변으로', () => {
+  const sp = R.subPaths([0, 0, 0, 1, 10, 0, 1, 10, 5, 1, 0, 5, 4, 0, 20, 0, 1, 20, 30, 0, 40, 0, 2, 41, 1, 42, 2, 43, 3], [0, 0, 43, 30]);
+  assert.equal(sp.length, 3);
+  assert.deepEqual(sp[0], {box:[0, 0, 10, 5], rect:true});
+  assert.deepEqual(sp[1], {box:[20, 0, 20, 30], rect:false});
+  assert.equal(sp[2].rect, false);
+});
