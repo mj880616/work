@@ -1755,7 +1755,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
       const free = l && !l.pending && hit.hasAttribute('data-nb-free-line') && linesReady();
       if (free) lmove = {id:l.id, pointerId:e.pointerId, x:e.clientX, y:e.clientY, start:pointOf(e), touch:e.pointerType !== 'mouse', moved:false, dx:0, dy:0};
       else if (l && !l.pending && lineSel === l.id) bend = {id:l.id, pointerId:e.pointerId, x:e.clientX, y:e.clientY, touch:e.pointerType !== 'mouse', moved:false, now:null};
-      else if (l && !l.pending) { startPan(); pan.line = l.id; }
+      else if (l && !l.pending) pan = {pointerId:e.pointerId, x:e.clientX, y:e.clientY, view:{...view}, moved:false, line:l.id}; // 잡기는 움직인 뒤에(짧게 누름의 click이 선에 가야 메뉴가 바깥 누름으로 닫히지 않는다)
       return;
     }
     // 빈 곳: 손가락 = 판 이동, 마우스 = 사각형 고르기(marquee-select가 mousedown에서 맡는다) — 끌지 않고 떼면 고르기 풀기.
@@ -1805,7 +1805,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (pan && e.pointerId === pan.pointerId) {
       const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
       if (!pan.moved && Math.hypot(dx, dy) <= (e.pointerType === 'mouse' ? 3 : SLOP)) return;
-      if (!pan.moved) { pan.moved = true; dragOn(true); box.classList.add('nb-panning'); }
+      if (!pan.moved) { pan.moved = true; dragOn(true); box.classList.add('nb-panning'); if (pan.line) try { scroll.setPointerCapture(e.pointerId); } catch { /* 잡기 실패해도 움직임은 받는다 */ } }
       e.preventDefault(); setView({...pan.view, x:pan.view.x + dx, y:pan.view.y + dy}); return;
     }
     if (!drag || e.pointerId !== drag.pointerId) return;
@@ -2396,7 +2396,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     const o = links.find(k => k.id === was); if (o && lineEls.has(was)) paintLine(o);
     if (focus && id) lineEls.get(id)?.querySelector('.nb-hit')?.focus({preventScroll:true});
   }
-  function closeLineMenuIfOutside(target) { if (menu && !menu.el.hidden && !menu.el.contains(target)) closeLineMenu(); }
+  function closeLineMenuIfOutside(target) { if (menu && !menu.el.hidden && !menu.el.contains(target) && !lineEls.get(menu.id)?.contains(target)) closeLineMenu(); } // 고른 선 위 누름은 바깥이 아니다(고른 채 끌어 휘기, #3674)
   async function lineAction(b) {
     const l = links.find(k => k.id === menu?.id); if (!l) { closeLineMenu(); return; }
     if (b.hasAttribute('data-nb-lm-tint')) { menu.tintOpen = !menu.tintOpen; refreshMenu(); return; } // 색 칸은 눌러야 펼침(메뉴를 작게)

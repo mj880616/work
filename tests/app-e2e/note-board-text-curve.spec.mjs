@@ -111,6 +111,8 @@ async function selectThenBend(page, id, linkCalls, cdp = null) {
   await expect(page.locator(`[data-nb-line="${id}"]`)).not.toHaveClass(/nb-line-sel/);
   await page.waitForTimeout(350);
   expect(patchCount(linkCalls)).toBe(before);
+  // 이 시험은 시계를 멈춰 둔다(openHome) — 판 이동 직후 0.3초 선 누름 막기가 풀리도록 시계를 1초 넘긴다.
+  await page.clock.setFixedTime(await page.evaluate(() => Date.now() + 1000));
   // 짧게 누르기 = 고르기(메뉴)
   const m = await lineMid(page, id);
   if (cdp) await page.touchscreen.tap(m.x, m.y); else await page.mouse.click(m.x, m.y);
@@ -242,6 +244,7 @@ test('PC: 상자 만들기·수정·옮기기, 노트↔글 상자 선, 선 끌�
   await page.mouse.up();
   await page.waitForTimeout(300);
   expect(linkCalls.filter(x => x.method === 'PATCH').length).toBe(patchesBefore);
+  await page.keyboard.press('Escape'); await expect(menu(page)).toBeHidden(); // 고른 선 풀기
   // 노트 목록·검색에는 글 상자가 없다.
   await page.locator('.nv-switch [data-note-view="list"]').click();
   await expect(page.locator('[data-note-rows]')).toContainText('가 생각');
