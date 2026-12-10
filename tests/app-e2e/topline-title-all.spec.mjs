@@ -26,8 +26,9 @@ test('PC 1280: 홈(업무일지)은 상단 줄에 ‘홈’만(고른 날은 본
   await clickView(page, 'home');
   await expect(where(page).locator('li')).toHaveText(['홈']);
   await page.evaluate(() => window.KPTURouter.go('files'));
-  await expect(where(page).locator('li')).toHaveText(['파일', '합성 파일 자리']);
+  // V93-FT1 보강(2026-12-09 사용자 결정): [파일] 아래 하위 줄 [드라이브] — 업무 자료처럼 '파일 › 드라이브'.
+  await expect(where(page).locator('li')).toHaveText(['파일', '드라이브', '합성 파일 자리']);
   await send(page, 'files', null);
-  await expect(where(page).locator('li')).toHaveText(['파일']);
+  await expect(where(page).locator('li')).toHaveText(['파일', '드라이브']);
   expect(errors).toEqual([]);
 });

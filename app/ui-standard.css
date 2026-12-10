@@ -367,6 +367,8 @@
   #appView #teamView.view-panel{ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
   /* S68-48: 저장한 글도 목록 끝 여백을 아래 전환 줄 몫만큼 — 마지막 줄이 [안 읽음|전체|밑줄]에 가리지 않게. */
   #appView #readingView.view-panel{ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
+  /* V93-FT1: [파일]·[업무 자료]도 목록 끝 여백을 아래 전환 줄 몫만큼 — 마지막 줄이 [파일|업무 자료]에 가리지 않게. */
+  #appView :is(#filesView,#libraryView).view-panel{ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
   /* 일정은 달력 칸이 화면 아래까지 차도록 높이를 재므로(calendar-month-view.js) 여백 대신 기존 끝 여백(::after)을 탭·전환 줄만큼 둔다.
      S48-6: [+]는 전환 줄 안(아래 'UI-폰달력월보기 결정 6')이라 [+] 몫은 더하지 않는다 — 달력 아래끝이 전환 줄 바로 위(8px 띄움). */
   #appView #calendarView:not(.hidden)::after{ height:calc(var(--kptu-mobile-tab-height,0px) + var(--kptu-switch-dock,0px) + 8px); }
@@ -907,6 +909,10 @@
      [조직|사업|주간 보고](org-biz-tabs.js, .orgbiz-tabs)이 같은 전환 줄(아래 가운데)이다 — 맨 위 따로 있던 탭 줄은 없다. 담당조직 [목록|전체 표](#soTeamTabs)는 이 줄을 떠나
      앱 머리 줄 제목 오른쪽(아래 .screen-seg-slot, org-overview.js)으로 올라갔다. 끝 여백은 아래 #teamView·#meetingsView·#homeView 규칙이 --kptu-switch-dock 몫을 이미 비운다. */
   html:has(:where(#appView :is(#teamView,#meetingsView,#homeView):not(.hidden) > [data-orgbiz-tabs].orgbiz-tabs:not([hidden]))){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
+  /* V93-FT1(2026-12-09 사용자 결정, 요청 3879 "파일 업무자료 탭 위치를 하단바 위 중앙으로"): 폰·폴드(~760px) [파일] 칸(파일·업무 자료)의 하위 탭 줄 [파일|업무 자료]
+     (menu-sub-tabs.js, menu-model.mjs subDock 'bottom' → .menu-sub-tabs-dock)도 같은 전환 줄(아래 가운데)이다 — 칸 맨 위 탭 줄은 없다. 화면 머리 줄에 같이 서던 단추는 앱 머리 줄 제목 오른쪽.
+     목록 끝 여백은 아래 #filesView·#libraryView 규칙이 --kptu-switch-dock 몫을 비운다. */
+  html:has(:where(#appView :is(#filesView,#libraryView):not(.hidden) > .menu-sub-tabs-dock:not([hidden]))){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
   /* S68-48 READ-보기탭아래(명진 11/23 12:42): 폰 저장한 글 [안 읽음 n|전체|밑줄](reading.js .rd-switch)도 같은 전환 줄(아래 가운데). 글을 연 폰 화면(목록 숨김)에는 없다. */
   html:has(:where(#appView #readingView:not(.hidden) [data-rd-list]:not([hidden]) .rd-switch)){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
   /* LIB-위쪽한줄: 자료실은 아래 알약이 없어 --kptu-switch-dock을 쓰지 않는다. S70-54: 앱 머리 '자료실'에 찾기 돋보기·[+]·⋯(맨 위 칸 하나로), 화면 첫 줄은 고르기 둘. */
@@ -921,14 +927,14 @@
 
   /* 자리만(UI-보기탭한모양 S52-17): 모양은 공용 ⑤ 보기 바꾸기(.ds-seg) 그대로. 이 줄은 아래 탭 바로 위 화면 기준 fixed 한 줄(44px)이고,
      묶음 밖 줄 바탕은 아래 탭과 같은 색으로 화면 폭을 채운다(뒤 목록이 비치지 않게). 칸이 적어 옆으로 밀 일이 없으므로 줄 바탕 판이 잘리지 않게 넘침은 보이게 둔다. */
-  #appView :is(.schedule-switch,.nv-switch,.orgbiz-tabs,.rd-switch):not([hidden]){
+  #appView :is(.schedule-switch,.nv-switch,.orgbiz-tabs,.rd-switch,.menu-sub-tabs-dock):not([hidden]){
     position:fixed; z-index:28; left:0; right:0; bottom:calc(var(--kptu-mobile-tab-height,0px) + env(safe-area-inset-bottom));
     display:flex; max-width:calc(100% - 24px); margin:0 auto; overflow:visible;
     background:var(--kptu-surface);
     box-shadow:0 0 0 100vmax var(--kptu-surface); clip-path:inset(0 -100vmax);
   }
   /* 칠한 줄 바탕은 누름을 받지 않으므로, 같은 자리에 보이지 않는 판을 깔아 알약 옆을 눌러도 뒤 화면이 눌리지 않게 한다. */
-  #appView :is(.schedule-switch,.nv-switch,.orgbiz-tabs,.rd-switch):not([hidden])::before{
+  #appView :is(.schedule-switch,.nv-switch,.orgbiz-tabs,.rd-switch,.menu-sub-tabs-dock):not([hidden])::before{
     content:""; position:absolute; z-index:-1; left:-100vmax; right:-100vmax; top:0; bottom:0;
   }
   /* UI-폴드보기탭가운데(S68-44, 명진 11/23 11:43): 펼친 폴드(600~760px, 폰 틀 — 공용 판정 screen-width.mjs)도 접은 폰과 같이 이 줄 하나로 아래 가운데.
@@ -1195,8 +1201,8 @@ html :is(
 /* ③ PC 사이드바(761px~ 왼쪽 세로): 지금 화면 하나만 연한 바탕 + 왼쪽 얇은 선. */
 html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):is(.active,[aria-current]):not(:has(+ .nav-sub)){ color:var(--ds-select-ink); background:var(--ds-select-bg); box-shadow:var(--kptu-shadow-select); font-weight:var(--ds-weight-medium); }
 html #appView > .app-nav .nav-btn:has(+ .nav-sub):is(.active,[aria-current]){ color:var(--kptu-primary-ink); background:transparent; font-weight:var(--ds-weight-medium); }
-/* NAV-파일·읽기합침: 하위 줄 안에 칸 머리와 같은 화면 줄(일정의 [달력]처럼 data-goto)이 없는 묶음([파일] 아래 [업무 자료]뿐 — 표시 data-nav-head-page, topbar-actions.js paintNavSubs가 맞춤)은
-   칸 머리 화면(파일)일 때 칸 머리가 그 '지금 화면 하나'다. (:has() 안에 :has()는 쓸 수 없어 표시로 고른다.) */
+/* NAV-파일·읽기합침: 하위 줄 안에 칸 머리와 같은 화면 줄(일정의 [달력]처럼 data-goto)이 없는 묶음(지금 기본 메뉴에는 없음 — V93-FT1 보강으로 [파일]에도 [드라이브] 줄이 생겼다. 표시 data-nav-head-page, topbar-actions.js paintNavSubs가 맞춤)은
+   칸 머리 화면일 때 칸 머리가 그 '지금 화면 하나'다. (:has() 안에 :has()는 쓸 수 없어 표시로 고른다.) */
 html #appView > .app-nav .nav-btn[data-nav-head-page][aria-current="page"]{ color:var(--ds-select-ink); background:var(--ds-select-bg); box-shadow:var(--kptu-shadow-select); }
 html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):not(.active,[aria-current]){ font-weight:var(--ds-weight-regular); }
 @media(hover:hover){
@@ -1552,7 +1558,7 @@ button.secondary:not(.icon-btn){ border-color:var(--ds-line); }
    UI-화살표선명(S71): ▾는 그라데이션 반쪽 두 장(계단·흐림·이음매 어긋남) 대신 벡터 세모 한 장(--ds-select-arrow, 테마마다 --kptu-muted 색으로 theme-tokens.css에 둠).
    data: 그림 안에서는 var()·currentColor를 못 쓰므로 색마다 토큰을 둔다. 같은 8×4 세모 모양·자리 그대로. 재발 방지: tests/select-arrow.test.mjs.
    S56-11: 고르기 창을 여는 단추라도 '고르기 상자' 자리에 놓이면 같은 ▾ 그림을 쓴다(자료실 [분류 ▾] — 옆 [폴더 ▾]와 한 모양). 쉼표 목록이라 select 쪽 강도는 그대로다. */
-select:not([multiple],[size]),#libraryView button.lu-cat-pick,#reportTop button.report-filter-chip{
+select:not([multiple],[size]),:is(#libraryView,.screen-seg-slot) button.lu-cat-pick,#reportTop button.report-filter-chip{
   background-image:var(--ds-select-arrow); background-position:right 9px center; background-size:8px 4px; background-repeat:no-repeat;
 }
 .date-field{ position:relative; display:inline-flex; max-width:100%; min-width:0; vertical-align:middle; }
@@ -1591,7 +1597,7 @@ li:where(:has(> label > input:is([type="checkbox"],[type="radio"]))){ list-style
 button.icon-btn:is([aria-label$="닫기"],[data-close]){ border-color:transparent; background:transparent; color:var(--kptu-muted); }
 button.icon-btn:is([aria-label$="닫기"],[data-close]):hover{ color:var(--kptu-ink); }
 /* ③ 고르기 상자 ▾ 자리: 화면 규칙이 padding을 정해도 글자가 ▾ 밑으로 들어가지 않게 오른쪽 여백만 한 곳에서 고정한다. */
-select:not([multiple],[size],[hidden]),#libraryView button.lu-cat-pick,#reportTop button.report-filter-chip{ padding-right:26px !important; }
+select:not([multiple],[size],[hidden]),:is(#libraryView,.screen-seg-slot) button.lu-cat-pick,#reportTop button.report-filter-chip{ padding-right:26px !important; }
 /* S67-75: 고르기 상자 자리에 놓인 '여러 상자를 여는 칩'(사업 관리 폰 윗줄 걸러보기 칩)은 고르기 상자와 같은 높이·테두리·모서리·바탕, 고른 게 있으면 진한 선. */
 button.report-filter-chip{ height:var(--ds-compact-height); min-height:var(--ds-compact-height); border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-control); background-color:var(--ds-select-bg,var(--kptu-surface)); }
 button.report-filter-chip.is-on{ border-color:var(--ds-select-line,var(--kptu-border-strong)); } /* S56-11: ▾ 그림을 쓰는 고르기 단추도 같은 여백 */
@@ -1721,12 +1727,12 @@ button.report-filter-chip.is-on{ border-color:var(--ds-select-line,var(--kptu-bo
    폰에서 자판이 열리면(accessibility-dialog.js 공용 감지 하나: body.kptu-mobile-keyboard, 쓰는 칸에 data-keyboard-field)
    화면 아래에 붙은 줄은 모두 숨는다. 그 줄 안의 칸에 쓰는 중일 때만 그 줄이 남는다(홈 빠른 입력에 쓰면 빠른 입력은 자판 위에).
    자판을 내리면 돌아온다. 아래에 붙는 줄을 새로 만들면 이 목록에 더한다(tests/ui-keyboard-cover.test.mjs가 CSS 전체를 보고 막는다).
-   목록: 아래 탭, 일정·일기 [+](전환 줄 안), 빠른 입력(홈·정리함·할 일), 전환 줄([달력·할 일·업무일지·일기]·노트 보기·[조직·사업] 큰 탭 [조직|사업|주간 보고](V90-TB1)·저장한 글 [안 읽음|전체|밑줄]), 긴 글 저장 줄, 사진 도구줄·빠른 넘김 막대, 되돌리기 알림, [파일] 전송 줄, 원문 고른 글 줄(S53-5 .hl-bar), 홈 잊지 말기 줄(HOME-잊지말기줄하단). 주간 보고 아래 파일 칸은 고정을 풀어(WEEKLY-파일칸고정풀기) 목록에서 뺐다. */
+   목록: 아래 탭, 일정·일기 [+](전환 줄 안), 빠른 입력(홈·정리함·할 일), 전환 줄([달력·할 일·업무일지·일기]·노트 보기·[조직·사업] 큰 탭 [조직|사업|주간 보고](V90-TB1)·[파일] 하위 탭 [파일|업무 자료](V93-FT1)·저장한 글 [안 읽음|전체|밑줄]), 긴 글 저장 줄, 사진 도구줄·빠른 넘김 막대, 되돌리기 알림, [파일] 전송 줄, 원문 고른 글 줄(S53-5 .hl-bar), 홈 잊지 말기 줄(HOME-잊지말기줄하단). 주간 보고 아래 파일 칸은 고정을 풀어(WEEKLY-파일칸고정풀기) 목록에서 뺐다. */
 body.kptu-mobile-keyboard :is(
   .mobile-tabs,
   #appView :is(#calendarView .calendar-toolbar #newEventBtn,#diaryView #newDiaryBtn,#basketView [data-note-list] [data-note-new]),
   #appView #tasksView .home-quick[data-home-quick],
-  #appView :is(.schedule-switch,.nv-switch,.orgbiz-tabs,.rd-switch),
+  #appView :is(.schedule-switch,.nv-switch,.orgbiz-tabs,.rd-switch,.menu-sub-tabs-dock),
   .save-row-sticky,
   #appView #photosView .photos-act,
   #appView #photosView .photos-rail,
@@ -2294,6 +2300,9 @@ button.icon-btn{ border-color:transparent; background:transparent; box-shadow:no
 #appView [data-sub-tabs-slot] > .menu-sub-tabs{ order:-1; flex:none; margin-bottom:calc(var(--ds-seg-hit) * -1); }
 /* 짧은 이름일 때(좁은 폭)는 칸 안 여백도 좁게 — 글자 폭만큼(누르는 폭은 공용 최소 폭 그대로). 폴드 접힘 344에서 [업무 자료] 탭 [폴더 ▾][분류: 회의 빼고 ▾]까지 한 줄. */
 #appView [data-sub-tabs-slot] > .menu-sub-tabs[data-sub-tabs-short] > button.ds-seg-btn{ padding:0 calc(var(--ds-seg-inset) * 2); }
+/* V93-FT1(2026-12-09 사용자 결정): 하단 전환 줄 묶음([파일])은 머리 줄 단추를 앱 머리 줄로 올리고(menu-sub-tabs.js [data-sub-tabs-lifted]), 남은 부품이 하나도 안 보이면
+   그 줄은 자리째 접는다([data-sub-tabs-empty] — 빈 줄의 선·여백이 남지 않게). 위치 길 등이 보이면 줄은 그대로다. */
+#appView [data-sub-tabs-slot][data-sub-tabs-empty]{ display:none; }
 
 
 /* LIST-정렬꺾쇠(사용자 결정 2026-11-28 시안 A, docs/design/approved/list-sort-chevron.md): 머리 줄 있는 모든 목록(노트 [목록]·[폴더] 오른쪽, [파일], 브리핑 룸 등)의 머리 칸 정렬 표시 — 공용 한 곳.
@@ -2342,4 +2351,4 @@ button.row-act.is-danger{ color:var(--kptu-danger); }
 #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup :is(button,a).account-action.ds-ops-only{ background:var(--ds-ops-row-bg); }
 html #appView > .app-nav .nav-sub-btn.ds-ops-only:not(.active,[aria-current],:hover){ background:var(--ds-ops-row-bg); }
 .sl-group :is(button,a).sl-row.ds-ops-only:not(#sl-none):not(:hover,:focus-visible){ background:var(--ds-ops-row-bg); }
-.ds-seg button.ds-seg-btn.ds-ops-only:not([aria-pressed="true"],[aria-selected="true"],[aria-checked="true"]){ background:var(--ds-ops-row-bg); }
+/* RTB1(2026-12-10): 탭 줄(.ds-seg)에는 운영자 바탕을 깔지 않는다 — 한 줄 안 탭은 모두 같은 모양(menu-sub-tabs.js가 표시를 붙이지 않음). */

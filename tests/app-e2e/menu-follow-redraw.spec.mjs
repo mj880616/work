@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openRowMenuOn } from './helpers/finger.mjs';
 import { start, openFiles, treeGo } from './helpers/files-server.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
@@ -20,6 +21,11 @@ async function redraw(page, trigger, fire) {
 async function nextTo(panel, trigger) {
   const p = await panel.boundingBox(), t = await trigger.boundingBox();
   return Math.min(Math.abs(p.y - (t.y + t.height)), Math.abs(p.y + p.height - t.y)) < 24;
+}
+// 우클릭으로 연 메뉴(줄 ⋯가 없는 넓은 화면·마우스 — PCM5)는 누른 자리 옆: 상자 위 끝이 그 줄 높이 안(위·아래 24px 여유).
+async function atRow(panel, row) {
+  const p = await panel.boundingBox(), t = await row.boundingBox();
+  return p.y >= t.y - 24 && p.y <= t.y + t.height + 24;
 }
 const prefsReady = page => () => page.evaluate(() => window.dispatchEvent(new CustomEvent('kptu:view-prefs-ready')));
 
@@ -53,13 +59,14 @@ for (const width of [412, 1280]) test.describe(`다시 그려도 메뉴 자리 $
     await clickView(page, 'photos');
     await expect(page.locator('#photosView')).toBeVisible();
     await page.locator('[data-sf-tools="photos"] [data-photos-view]').selectOption('folders');
-    const more = page.locator('#photosRoot [data-photos-fx-more="S2"]').first(), panel = page.locator('#photosFolderMenu');
-    await more.click();
+    // PCM5(C11): 넓은 화면·마우스 기기는 폴더 줄 ⋯ 없이 그 줄 우클릭(메뉴 주인 = 줄) — 손가락 폰은 ⋯.
+    const row = page.locator('#photosRoot .ft-row[data-photos-folder="S2"]').first(), panel = page.locator('#photosFolderMenu');
+    const more = (await openRowMenuOn(row, '[data-photos-fx-more]')) === 'dots' ? row.locator('[data-photos-fx-more]') : row;
     await expect(panel).toBeVisible();
     await redraw(page, more, prefsReady(page));
     await expect(panel).toBeVisible();
     await expect(more).toHaveAttribute('aria-expanded', 'true');
-    expect(await nextTo(panel, more)).toBe(true);
+    expect(await (more === row ? atRow : nextTo)(panel, more)).toBe(true);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${width < 761 ? 'phone' : 'pc'}-${width}-photos-folder-menu-kept.png` });
     // 다시 그린 뒤에도 그 폴더에 대해 실행된다: [색 선택…] → 색 고르기 칸.
     await panel.getByRole('button', { name: '색 선택…', exact: true }).click();

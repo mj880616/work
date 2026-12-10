@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openRowMenuOn } from './helpers/finger.mjs';
 import { openSavedDoc, openNewsDoc, READ_ID } from './helpers/doc-view.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 // S71-69 SHARE-글공유 ①(사용자 결정 2026-11-26 "기사는 링크로 공유"): 읽을 거리·저장한 글 [공유] = 제목 + 원래 주소.
@@ -45,8 +46,8 @@ for (const width of [390, 1280]) {
     }
     // 목록 줄 ⋯ [공유]도 같은 일(PC는 두 칸이라 목록이 보이고, 폰은 목록으로 돌아가서).
     if (width <= 760) await detail.locator('[data-rd-back]').click();
-    const more = page.locator(`#readingView .rd-row [data-rd-more="${READ_ID}"]:not([data-rd-head-more])`).first();
-    await more.click();
+    // PCM5: 넓은 화면·마우스 기기는 줄 ⋯ 없이 그 줄 우클릭(공용 도우미 — 손가락 폰은 ⋯).
+    await openRowMenuOn(page.locator(`#readingView [data-rd-list] .rd-row[data-rd-pick="${READ_ID}"]`).first(), '[data-rd-more]');
     const menu = page.locator('#rdRowMenu');
     await expect(menu.getByRole('button', { name: '공유' })).toBeVisible();
     await menu.getByRole('button', { name: '공유' }).click();

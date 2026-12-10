@@ -41,10 +41,21 @@ async function openNote(page, id, width) {
 const head = d => d.locator('[data-note-head-main] [data-note-zoom]');
 const textZoom = d => d.locator('[data-basket-read-text]').evaluate(el => getComputedStyle(el).zoom);
 const frame = d => d.locator('[data-basket-html-view="h1"] iframe.html-frame-view');
-const frameZoom = async d => { const s = await frame(d).getAttribute('srcdoc'); return /<style>html\{zoom:([0-9.]+)\}<\/style>/.exec(s)?.[1] || '1'; };
+// OPS1(#3646): 칸막이는 srcdoc이 아니라 Web2 안쪽 문서(html-frame-host.html)를 열고 HTML을 넘겨받아 쓴다. 쓴 문서를 Playwright 틀 손잡이로 읽는다(고유 origin).
+const frameHtml = async d => {
+  const inner = await (await frame(d).elementHandle())?.contentFrame();
+  return inner ? inner.evaluate(() => document.documentElement.outerHTML).catch(() => '') : '';
+};
+// 아직 HTML을 넘겨받기 전(안쪽 문서만 있음)이면 null — 그 뒤 값을 기다리도록 expect.poll로 본다.
+const frameZoom = async d => {
+  const s = await frameHtml(d);
+  if (!/<meta http-equiv="Content-Security-Policy"[^>]*default-src 'none'[^>]*script-src 'unsafe-inline'/.test(s)) return null;
+  return /<style>html\{zoom:([0-9.]+)\}<\/style>/.exec(s)?.[1] || '1';
+};
 const frameSafe = async d => {
   await expect(frame(d)).toHaveAttribute('sandbox', 'allow-scripts');
-  expect(await frame(d).getAttribute('srcdoc')).toMatch(/^<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="default-src 'none'/);
+  await expect(frame(d)).toHaveAttribute('src', /\/app\/html-frame-host\.html$/);
+  await expect.poll(() => frameHtml(d)).toMatch(/^<html[^>]*><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'/);
 };
 
 for (const width of [1280, 412]) test(`[+]·[−]·숫자: 노트 글과 HTML 내용만 바뀌고 머리 줄·메뉴는 그대로, 서버에 한 값 ${width}`, async ({page}) => {
@@ -56,7 +67,7 @@ for (const width of [1280, 412]) test(`[+]·[−]·숫자: 노트 글과 HTML �
   await expect(z.locator('[data-note-zoom-reset]')).toHaveText('110%');
   expect(await textZoom(d)).toBe('1.1');
   await expect(frame(d)).toHaveCount(1);
-  expect(await frameZoom(d)).toBe('1.1');
+  await expect.poll(() => frameZoom(d)).toBe('1.1');
   await frameSafe(d);
   const more = d.locator('[data-note-more]'), moreBox = await more.boundingBox();
   const h0 = await frame(d).evaluate(el => el.getBoundingClientRect().height);
