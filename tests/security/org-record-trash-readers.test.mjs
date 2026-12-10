@@ -60,6 +60,10 @@ const TRASH_DEFINERS = [
   'public.app_trash_restore',
 ];
 
+// NTR2 기록 노트 거울(20261210100000): 조직 기록이 바뀔 때 트리거로만 불려(실행권 없음) 그 조직 주인 작업공간의 기록 노트를 맞춘다.
+// 아무것도 돌려주지 않고(returns void), 조직 기록을 읽는 구문마다 휴지통 밖 행(deleted_at is null)만 고른다.
+const MIRROR_DEFINERS = ['private.app_record_note_org_apply'];
+
 test('세 표를 읽는 DB 함수: INVOKER 7개(숨김 정책이 거른다) + 휴지통 DEFINER 4개(주인·휴지통 행만)', () => {
   const readers = [...latestFunctions()].filter(([, f]) => TABLE_RX.test(f.body));
   const definers = readers.filter(([, f]) => /security\s+definer/i.test(f.header));
@@ -67,8 +71,16 @@ test('세 표를 읽는 DB 함수: INVOKER 7개(숨김 정책이 거른다) + �
   assert.deepEqual(invokers.map(([n]) => n).sort(), KNOWN_READERS,
     '세 표를 읽는 함수가 바뀌었다: INVOKER면 이 목록과 migration 사전 확인 목록에 더하고, DEFINER면 deleted_at is null 거르기를 넣는다');
   for (const [name, f] of invokers) assert.match(f.header, /security\s+invoker/i, `${name}(${f.file}): INVOKER여야 숨김 정책이 닿는다`);
-  assert.deepEqual(definers.map(([n]) => n).sort(), TRASH_DEFINERS, '세 표를 읽는 새 DEFINER 함수: 휴지통 함수가 아니면 deleted_at is null 거르기와 주인 확인을 넣는다');
-  for (const [name, f] of definers) {
+  assert.deepEqual(definers.map(([n]) => n).sort(), [...TRASH_DEFINERS, ...MIRROR_DEFINERS].sort(), '세 표를 읽는 새 DEFINER 함수: 휴지통 함수가 아니면 deleted_at is null 거르기와 주인 확인을 넣는다');
+  for (const [name, f] of definers.filter(([n]) => MIRROR_DEFINERS.includes(n))) {
+    assert.match(f.header, /set\s+search_path\s*=\s*''/i, name);
+    assert.match(f.header, /returns\s+void/i, `${name}: 돌려주는 값 없음`);
+    const uses = f.body.split(/;\s*\n/).filter((s) => /public\.app_suborganization_updates(?![a-z0-9_])/.test(s));
+    assert.ok(uses.length, name);
+    for (const s of uses) assert.match(s, /deleted_at is null/, `${name}: 조직 기록 구문에 휴지통 밖 조건`);
+    assert.doesNotMatch(f.body, /app_suborganization_(status_items|timeline)(?![a-z0-9_])/, `${name}: 조직 기록 표만 읽는다`);
+  }
+  for (const [name, f] of definers.filter(([n]) => !MIRROR_DEFINERS.includes(n))) {
     assert.match(f.header, /set\s+search_path\s*=\s*''/i, name);
     // 세 표를 가리키는 줄마다(조인 포함) 같은 구문 안에 휴지통 행 조건이 있다.
     for (const t of ['updates', 'status_items', 'timeline']) {

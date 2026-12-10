@@ -3,6 +3,7 @@
 // 링크 게시(note-publish.js)와는 따로 켠다.
 import {blogStore} from './blog-store.js';
 import {cleanName, postUrl} from './blog-app-model.mjs';
+import {photoProgress, photoMissText} from './note-publish-model.mjs';
 import {copyText} from './copy-text.js';
 
 const esc = text => String(text ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
@@ -17,7 +18,7 @@ export function createNoteBlog({rt = window.KPTURuntime} = {}) {
   const url = noteId => postUrl(store.postFor(noteId)?.key);
 
   // 고르기 창: 게시판 라디오 + 새 게시판 한 줄(+ 블로그가 꺼져 있으면 이름 한 줄). 올리는 일은 store.publish가 한다.
-  async function pick(note, trigger) {
+  async function pick(note, trigger, onProgress = null) {
     const {openFormModal} = await import('./small-form-modal.js');
     let result = null;
     await new Promise(resolve => {
@@ -39,7 +40,7 @@ export function createNoteBlog({rt = window.KPTURuntime} = {}) {
             if (!store.enabled()) await store.enable(root.querySelector('[data-bg-title]')?.value || '');
             const boardId = newName ? await store.addBoard(newName) : root.querySelector('input[name="bgBoard"]:checked')?.value;
             if (!boardId) return '게시판을 선택하거나 새 이름을 적어 주세요.';
-            result = await store.publish(note, boardId);
+            result = await store.publish(note, boardId, {onProgress});
             return true;
           } catch (e) { return sessionOver(e) ? '로그인이 끝났어요. 다시 로그인해 주세요.' : (e?.code ? e.message : '올리지 못했어요. 다시 시도해 주세요.'); }
         }
@@ -54,23 +55,26 @@ export function createNoteBlog({rt = window.KPTURuntime} = {}) {
   // 공유 창의 스위치·단추가 이미 그 일을 분명히 고른 것이라 따로 묻지 않는다(창 안 글이 무슨 일이 생기는지 말한다). ui = {notify, anchor, board}. 성공하면 true.
   async function act(kind, note, {notify, anchor, board = ''}) {
     const fail = (e, text) => notify(sessionOver(e) ? '로그인이 끝났어요. 다시 로그인해 주세요.' : (e?.code ? e.message : text), {error: true, record: false});
+    // BLP2: 새로 올릴 사진이 많으면 알림 줄에 '사진 올리는 중 n/전체'(끝 알림이 그 자리를 이어받는다).
+    const progress = photoProgress(notify), onProgress = (d, t) => progress.step(d, t);
     try {
       if (kind === 'make' || kind === 'up') {
-        const done = kind === 'make' ? await pick(note, anchor) : await store.publish(note, board);
-        if (!done) return false;
+        const done = kind === 'make' ? await pick(note, anchor, onProgress) : await store.publish(note, board, {onProgress});
+        if (!done) { progress.close(); return false; }
         const copied = await copyText(postUrl(done.post?.key) || '').catch(() => false);
-        notify(`블로그에 올렸어요${copied ? ' · 주소를 복사했어요' : ''}${done.failed ? ` · 사진 ${done.failed}장은 올리지 못했어요` : ''}`, {record: false});
+        notify(`블로그에 올렸어요${copied ? ' · 주소를 복사했어요' : ''}${done.failed ? ` · ${photoMissText(done)}` : ''}`, {record: false});
         return true;
       }
       if (kind === 'again') {
-        const done = await store.republish(note);
-        notify(`지금 노트로 바꿨어요${done.failed ? ` · 사진 ${done.failed}장은 올리지 못했어요` : ''}`, {record: false});
+        const done = await store.republish(note, {onProgress});
+        notify(`지금 노트로 바꿨어요${done.failed ? ` · ${photoMissText(done)}` : ''}`, {record: false});
         return true;
       }
       await store.unpublish(note.id);
       notify('블로그에서 내렸어요', {record: false});
       return true;
     } catch (e) {
+      progress.close();
       fail(e, kind === 'again' ? '바꾸지 못했어요. 다시 시도해 주세요.' : kind === 'off' ? '내리지 못했어요. 다시 시도해 주세요.' : '올리지 못했어요. 다시 시도해 주세요.');
       return false;
     }

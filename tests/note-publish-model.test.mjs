@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {pubStates, pageTitleFor, liveLink, pubMenu, PUB_ON, PUB_OFF, PUB_NONE, photoKey, mirrorBlocks, readMirror, notePhotoSrcs, MIRROR_MAX} from '../app/note-publish-model.mjs';
-import {noteMirror, photoKey as serverKey} from '../supabase/functions/share-page-read/handler.ts';
+import {pubStates, pageTitleFor, liveLink, pubMenu, PUB_ON, PUB_OFF, PUB_NONE, photoKey, mirrorBlocks, readMirror, notePhotoSrcs, notePhotoPlan, MIRROR_MAX} from '../app/note-publish-model.mjs';
+import {noteMirror, photoKey as serverKey, sharePhotoIds} from '../supabase/functions/share-page-read/handler.ts';
 import {usedPhotoIds} from '../supabase/functions/share-page-media/handler.ts';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -83,7 +83,7 @@ test('NOTE-게시 ③ 사진 거울: 지문은 화면·서버가 같은 셈이�
   assert.equal(noteMirror([{type:'summary', text:'옛 블록'}]), null);
   assert.equal(noteMirror([{type:'doc', doc:{v:'ed1', doc:{type:'doc', content:[{type:'paragraph'}]}}}]), null, '글이 든 옛 페이지는 거울이 아니다');
   assert.equal(readMirror([{type:'summary'}]).size, 0);
-  assert.equal(mirrorBlocks(Array.from({length:30}, (_, i) => ({key:k, id:SID(i + 1)})))[0].doc.doc.content.length, MIRROR_MAX);
+  assert.equal(mirrorBlocks(Array.from({length:MIRROR_MAX + 10}, (_, i) => ({key:k, id:SID(i + 1)})))[0].doc.doc.content.length, MIRROR_MAX);
 });
 
 test('NOTE-게시 ③ 올릴 사진: 글 안 사진 칸 중 이 노트 첨부만(파일 칸·다른 노트 파일·겹친 것 빼고 차례대로)', () => {
@@ -103,7 +103,7 @@ test('NOTE-게시 ③ 올릴 사진: 글 안 사진 칸 중 이 노트 첨부만
 test('NOTE-게시 ③ 화면 코드: 사진은 주인 로그인으로만(basket-files 사진 → share-page-media), 게시 멈춤은 거울을 비우고 정리', () => {
   const src = read('app/note-publish.js').replace(/^\s*\/\/.*$/gm, '');
   assert.match(src, /import \{createSharePhotos, shareIdOf\} from '\.\/share-photos\.js';/);
-  assert.match(src, /diaryPhotoUrl\(note\.id, src\.slice\(6\), 'large', \{rt\}\)/);
+  assert.match(src, /diaryPhotoUrl\(note\.id, (?:p\.)?src\.slice\(6\), 'large', \{rt\}\)/);
   assert.match(src, /setStatus\(cur\.pageId, 'draft', null, \{blocks:\[\]\}\)/);
   assert.match(src, /prune\(\(\) => \[\]\)/);
   assert.doesNotMatch(src, /functions\/v1\//, '서버 함수는 기존 모듈(share-photos·diary-data)로만 부른다');
@@ -120,4 +120,74 @@ test('노트 화면: 메뉴 칸은 잠근 폴더 판정을 거치고, 받는 화
   assert.match(notes, /pub:\{ready:notePub\.isReady\(\), state:notePub\.stateOf\(note\.id\), locked:pinLock\.noteInLockedFolder\(note\)\}/);
   assert.match(notes, /if \(locked && !\['link-off', 'blog-off'\]\.includes\(act\)\) return;/);
   assert.match(read('share/share.js'), /사진은 이 링크에서 보이지 않아요\./);
+});
+
+// BLP1: 앞쪽 한 장 사진 2개 + 뒤쪽 한 줄(3장) 사진 여러 줄 + 표·접기 안 사진 — 블로그·링크 게시 사본이 뒤쪽 사진을 빠뜨리지 않는다.
+const blpDoc = () => {
+  const img = i => ({type:'image', attrs:{src:'drive:p' + i}});
+  const content = [img(1), {type:'paragraph'}, img(2)];
+  let i = 3;
+  for (let r = 0; r < 8; r++) { content.push({type:'photo_row', content:[img(i++), img(i++), img(i++)]}); }
+  content.push({type:'table', content:[{type:'table_row', content:[{type:'table_cell', content:[img(i++)]}]}]});
+  content.push({type:'toggle', content:[{type:'paragraph'}, img(i++)]});
+  return {doc:{v:'ed1', doc:{type:'doc', content}}, attachments:Array.from({length:i - 1}, (_, k) => ({drive_file_id:'p' + (k + 1)})), count:i - 1};
+};
+test('BLP1 사본 사진 한도: 뒤쪽 한 줄 사진·표·접기 안 사진까지 모두(28장) — 예전 20장 한도로 21번째부터 빠지던 것', () => {
+  const note = blpDoc();
+  assert.equal(note.count, 28);
+  const srcs = notePhotoSrcs(note);
+  assert.equal(srcs.length, 28);
+  assert.equal(srcs.at(-1), 'drive:p28');
+  assert.deepEqual(notePhotoPlan(note), {srcs, over:0});
+});
+test('BLP2 사본 사진 한도는 받는 서버가 한 글에서 서명하는 수와 같은 한 값(500, ed-schema PUBLISH_PHOTO_MAX)이고, 넘는 사진은 조용히 빼지 않고 센다', () => {
+  assert.equal(MIRROR_MAX, 500);
+  assert.match(read('supabase/functions/share-page-read/handler.ts'), /export const MAX_MEDIA = PUBLISH_PHOTO_MAX;/);
+  const img = i => ({type:'image', attrs:{src:'drive:q' + i}});
+  const content = [];
+  for (let i = 1; i <= 506; i += 3) content.push({type:'photo_row', content:[img(i), img(i + 1), img(i + 2)]});
+  const note = {doc:{v:'ed1', doc:{type:'doc', content}}, attachments:Array.from({length:508}, (_, k) => ({drive_file_id:'q' + (k + 1)}))};
+  const plan = notePhotoPlan(note);
+  assert.equal(plan.srcs.length, 500);
+  assert.equal(plan.over, 7); // 3장씩 169줄 = 507장
+  // 120장 글은 한도 안이라 모두 올린다(예전 60장 한도에서 61번째부터 빠지던 것).
+  const n120 = {doc:{v:'ed1', doc:{type:'doc', content:content.slice(0, 40)}}, attachments:note.attachments};
+  assert.deepEqual(notePhotoPlan(n120).over, 0);
+  assert.equal(notePhotoPlan(n120).srcs.length, 120);
+  // 링크 게시 사본(짝 페이지)도 500장 그대로 받는 서버 거울 검사를 지난다.
+  const blocks = mirrorBlocks(plan.srcs.map((_, i) => ({key:String(i).padStart(64, 'b'), id:SID(i + 1)})));
+  assert.equal(blocks[0].doc.doc.content.length, 500);
+  assert.equal(noteMirror(blocks)?.size, 500);
+});
+test('BLP1 서버 sharePhotoIds: 한 줄 사진·표·접기 안 share: 사진을 차례대로 모두 모은다', () => {
+  const img = i => ({type:'image', attrs:{src:'share:' + SID(i)}});
+  const content = [img(1), img(2)];
+  let i = 3;
+  for (let r = 0; r < 8; r++) content.push({type:'photo_row', content:[img(i++), img(i++), img(i++)]});
+  content.push({type:'table', content:[{type:'table_row', content:[{type:'table_cell', content:[img(i++)]}]}]});
+  content.push({type:'toggle', content:[{type:'paragraph'}, img(i++)]});
+  const ids = sharePhotoIds([{type:'doc', doc:{v:'ed1', doc:{type:'doc', content}}}]);
+  assert.equal(ids.length, 28);
+  assert.equal(ids[2], SID(3));
+  assert.equal(ids.at(-1), SID(28));
+});
+test('BLP2 올리기 진행: 새로 올릴 사진이 10장 이상일 때만 알림 줄에 n/전체를 고쳐 쓰고, 끝나면 닫는다', async () => {
+  const {photoProgress, progressText, PROGRESS_FROM} = await import('../app/note-publish-model.mjs');
+  assert.equal(PROGRESS_FROM, 10);
+  const shown = []; let closed = 0;
+  const p = photoProgress((text, o) => { shown.push([text, o.record, o.ms > 0]); return {close: () => closed++}; });
+  p.step(1, 9);
+  assert.equal(shown.length, 0, '사진이 적으면 진행을 띄우지 않는다');
+  p.step(1, 120); p.step(2, 120);
+  assert.deepEqual(shown, [[progressText(1, 120), false, true], ['사진 올리는 중 2/120', false, true]]);
+  p.close(); p.close();
+  assert.equal(closed, 1);
+  photoProgress(null).step(5, 50); // 알림이 없으면 아무것도 안 함
+});
+test('BLP2 못 올린 사진 알림: 한도를 넘은 사진은 까닭(한 글 500장)을 따로 말한다', async () => {
+  const {photoMissText} = await import('../app/note-publish-model.mjs');
+  assert.equal(photoMissText({failed:0, over:0}), '');
+  assert.equal(photoMissText({failed:2, over:0}), '사진 2장은 올리지 못했어요');
+  assert.equal(photoMissText({failed:7, over:7}), '사진 7장은 한 글 500장을 넘어 올리지 않았어요');
+  assert.equal(photoMissText({failed:9, over:7}), '사진 2장은 올리지 못했어요 · 사진 7장은 한 글 500장을 넘어 올리지 않았어요');
 });

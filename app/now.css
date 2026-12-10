@@ -14,8 +14,7 @@
   #appView #outsideView .now-main,#appView #outsideView .os.now[data-detail="open"] > .now-main{ display:flex; max-width:none; }
   #appView #outsideView .now-detail{ display:block; padding-left:12px; border-left:var(--ds-line-width,.5px) solid var(--ds-line); }
   #appView #outsideView .nd-back{ display:none; }
-  /* UI-Now PC정돈: 탭 줄은 두 칸 위로 가로 전체(아래선이 왼쪽 칸에서만 끊기지 않게). 상세가 안 열린 때(글 없는 탭 포함)는 안내 상자 없이 목록이 폭 전체를 쓴다. */
-  #appView #outsideView .os.now > .os-tabs{ grid-column:1 / -1; }
+  /* UI-Now PC정돈: 상세가 안 열린 때(글 없는 탭 포함)는 안내 상자 없이 목록이 폭 전체를 쓴다(RTB2: 화면 안 탭 줄은 없앴다 — 아래 막대 read-bar.js). */
   #appView #outsideView .os.now[data-detail="closed"]{ grid-template-columns:minmax(0,1fr); }
   #appView #outsideView .os.now[data-detail="closed"] > .now-detail{ display:none; }
   /* 문장 찾기 결과 칸 거르기 줄: 넓은 화면에서는 기간 | 묶음 | 찾기 방식을 엷은 세로선으로 나눠 한 줄로(좁으면 줄바꿈) */
@@ -27,7 +26,11 @@
 /* READ-본문폭: 넓게·가득은 목록 칸을 더 줄여 글 칸을 넓힌다(단계 속성 data-read-width는 reading-width.js가 칠함). */
 @media (min-width:600px){ #appView #outsideView .os.now:is([data-read-width="wide"],[data-read-width="full"]){ --ds-split-list-min:120px; } }
 /* PC 오른쪽 글 칸의 붙기·높이는 공용 follow-pane(.kptu-follow-pane, desktop-ui.css UI-두칸높이) 한 곳이 정한다(outside-statements.js openDetail). */
-@media(max-width:599px){ #appView #outsideView .os.now[data-detail="open"] > .os-tabs{ display:none; } }
+/* RTB2: 좁은 폰(두 칸이 아닌 폭)에서 글을 열면(목록 대신 상세 한 칸) [읽기] 아래 막대를 두지 않는다(옛 화면 안 탭 줄과 같은 조건 — 막대는 이 칸 안, read-bar.js) — 전환 줄 몫(--kptu-switch-dock)도 0. */
+@media(max-width:599px){
+  #appView #outsideView .os.now[data-detail="open"] > .rd-bar{ display:none; }
+  html:has(#appView #outsideView:not(.hidden) .os.now[data-detail="open"]){ --kptu-switch-dock:0px; }
+}
 #appView #outsideView :is([data-now-panel-all],[data-now-panel-news],.now-interests)[hidden]{ display:none; }
 
 /* ---- S51-8 NEWS-전면개편 P4b News 목록(시안 news-overhaul.html ①·③) ----
@@ -64,18 +67,6 @@
 #appView #outsideView .os-intl-sum::-webkit-details-marker{ display:none; }
 #appView #outsideView .os-intl-sum:focus-visible{ outline:2px solid var(--kptu-primary-ink,var(--kptu-primary)); outline-offset:-2px; }
 
-/* 탭 자리(명진 11/06 01:25): 폰 세로 = 아래 가운데 떠 있는 둥근 탭 줄(하단바 위), 폴드 펼침(761~1199px) = 오른쪽 아래, PC(1200px~) = 위. 모양은 어디서나 공용 ⑤ 보기 바꾸기(UI-보기탭한모양). */
-@media (max-width:1199px){
-  #appView #outsideView .os.now > .os-tabs{ position:fixed; z-index:30; margin:0; }
-  /* 떠 있는 탭 줄에 마지막 줄이 가리지 않게 목록 아래 여백 */
-  #appView #outsideView .now-main{ padding-bottom:52px; }
-}
-@media (max-width:760px){
-  #appView #outsideView .os.now > .os-tabs{ left:50%; transform:translateX(-50%); bottom:calc(var(--kptu-mobile-tab-height,0px) + var(--kptu-switch-dock,0px) + env(safe-area-inset-bottom,0px)); }
-}
-@media (min-width:761px) and (max-width:1199px){
-  #appView #outsideView .os.now > .os-tabs{ right:12px; bottom:calc(6px + env(safe-area-inset-bottom,0px)); }
-}
 /* 매체 고르기 창(library-move-picker.js 같은 부품): 고른 줄은 흐리지 않고 굵게, 색 점. */
 #nwMediaPicker .lu-move-item{ justify-content:flex-start; gap:6px; }
 #nwMediaPicker .lu-move-item .lu-move-tag{ margin-left:auto; }
@@ -226,17 +217,9 @@
 #appView #outsideView .nd-fig figcaption{ margin-top:3px; font-size:12px; line-height:1.45; color:var(--kptu-muted); }
 /* 글 머리 첫 줄 끝 ↗ 원래 페이지 — 모양은 공용 .ds-doc-icon(선·밑줄 없음). */
 #appView #outsideView .nd-top .nd-site{ font-size:var(--ds-text-row); text-decoration:none; }
-/* S53-5 NEWS-밑줄모으기 [밑줄] 탭(now-highlights.js, 시안 news-highlights.html ③): 고른 글(노란 띠) · 메모 · 매체·날짜·제목 · ⋯. 촘촘하게. */
-#appView #outsideView .now-marks{ display:flex; flex-direction:column; gap:4px; min-width:0; }
-#appView #outsideView .now-marks[hidden]{ display:none; }
-/* S69-70 [메모] 탭(메모 있는 글): 글 줄 아래 메모 첫 줄을 작게, 글을 못 찾은 메모는 메모만 한 줄. */
-#appView #outsideView .now-memos{ display:flex; flex-direction:column; gap:4px; min-width:0; }
-#appView #outsideView .now-memos[hidden]{ display:none; }
+/* S69-70 글 줄 아래 메모 첫 줄을 작게(news-row.mjs). */
 #appView #outsideView .nw-memo{ margin:2px 0 0; font-size:12px; color:var(--kptu-ink); opacity:.85; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #appView #outsideView :is(.nw-memo,.nm-note) .nm-k{ margin-right:4px; font-size:11px; color:var(--kptu-muted); }
-#appView #outsideView .nm-alone{ position:relative; }
-#appView #outsideView .nm-alone .nm-note{ font-weight:400; text-align:left; }
-#appView #outsideView .nm-memo-locked{ color:var(--kptu-muted); }
 #appView #outsideView .nm-more-line{ margin:4px 0 0; text-align:center; }
 #appView #outsideView .nh-head{ display:flex; justify-content:flex-end; }
 /* 밑줄 줄 모양(.nh-row …)·밑줄 메뉴는 news-mark-rows.css 한 곳(노트 'News에서 › 밑줄'도 같은 줄, NOTE-News밑줄보관보기). */
