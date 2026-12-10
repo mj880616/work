@@ -45,8 +45,12 @@ test('P1 [읽기] 폰 412(RSW1·RTB2): 추천·저장한 글·아스날 어디�
     for (const dx of [-140, 140]) { await swipe(page, v, dx); await expectStays(page, v); }
     expect(await url(page)).toBe(before);
   }
+  // 뒤로가기 = 이전 화면. RTB2: 저장한 글 → 아래 막대 [읽을 거리](마지막으로 본 추천) → 제목 고르기 [아스날] — 앞 화면은 추천.
+  await page.goBack();
+  await expect.poll(() => view(page)).toBe('recs');
   await page.goBack();
   await expect.poll(() => view(page)).toBe('reading');
+  await page.goForward();
   await page.goForward();
   await expect.poll(() => view(page)).toBe('arsenal');
   expect(errors).toEqual([]);

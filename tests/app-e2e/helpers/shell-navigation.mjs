@@ -147,8 +147,8 @@ export async function clickSheetSub(page,view){
 // 폰은 앱 머리 이름 칸의 제목 단추, PC 틀은 맨 위 위치 줄의 제목 단추를 누른다(보이는 것 하나).
 export async function openReadPlace(page,view){
   const bar=page.locator('[data-read-bar]:visible');
-  // 좁은 폰에서 글을 열어 둔 화면에는 막대가 없다(목록 대신 상세 한 칸) — 사람처럼 뒤로가기로 목록에 돌아온 뒤 누른다.
-  if(!(await bar.count())){await page.goBack();await bar.first().waitFor()}
+  // 좁은 폰에서 글을 열어 둔 화면에는 막대가 없다(목록 대신 상세 한 칸) — 사람처럼 글 머리 [‹ 목록으로]로 목록에 돌아온 뒤 누른다.
+  if(!(await bar.count())){await page.locator('#outsideRoot [data-nd-close]:visible, #readingView [data-rd-back]:visible').first().click();await bar.first().waitFor()}
   if(view==='reading'){await bar.locator('[data-read-bar-item="saved"]').click();await page.waitForFunction(()=>window.KPTURouter?.current==='reading');return}
   const cur=await page.evaluate(()=>window.KPTURouter?.current);
   if(!['outside','recs','arsenal'].includes(cur)){

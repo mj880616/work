@@ -11,7 +11,8 @@ test.use({ hasTouch: true });
 
 const view = page => page.evaluate(() => window.KPTURouter?.current);
 // RTB2(2026-12-10): 화면 안 [글|밑줄|메모] 탭 줄 대신 [읽기] 아래 막대 — 눌린 칸 글자를 본다.
-const smallTab = page => page.locator('[data-read-bar]:visible [aria-pressed="true"]').textContent().then(t => t.trim());
+// 글을 연 좁은 폰 화면에서는 막대가 숨지만 눌린 칸은 그대로라 숨은 막대에서도 읽는다.
+const smallTab = page => page.locator('[data-read-bar] [aria-pressed="true"]').textContent().then(t => t.trim());
 const scrollTop = page => page.evaluate(() => document.scrollingElement.scrollTop);
 
 // 손가락 길 [[x, y], ...]: 첫 점에 대고, 점마다 움직이고, 마지막 점에서 뗀다. 떼기 전 화면 한 장을 기다려 마지막 움직임이 먼저 닿게 한다
