@@ -248,16 +248,23 @@ export function placeSubnotes(value, kids) {
   const doc = {...(root && typeof root === 'object' ? root : {}), type:'doc', content};
   return {value:value?.doc && typeof value.doc === 'object' ? {...value, doc} : {v:'ed1', doc}, ids:seen, changed:true};
 }
-// 본문에 든 하위 노트 블록 id(옛 링크 줄은 세지 않는다 — 저장할 때 편집기가 블록으로 바꿔 둔다). 맨 위 단·접기 안.
-export function subnoteIdsIn(value) {
+// 본문에 든 하위 노트 블록 id(맨 위 단·접기 안). links: 옛 링크 줄(linkLineId)도 센다 — 편집기에서 블록을 잘라 붙이면 링크 줄이 되므로 저장 판정에 쓴다.
+export function subnoteIdsIn(value, {links = false} = {}) {
   const out = [];
-  const walk = nodes => { for (const n of Array.isArray(nodes) ? nodes : []) { if (n?.type === SUBNOTE_NODE) { const id = lowerId(n.attrs?.id); if (id && !out.includes(id)) out.push(id); } else if (n?.type === 'toggle') walk(n.content); } };
+  const add = id => { if (id && !out.includes(id)) out.push(id); };
+  const walk = nodes => {
+    for (const n of Array.isArray(nodes) ? nodes : []) {
+      if (n?.type === SUBNOTE_NODE) add(lowerId(n.attrs?.id));
+      else if (n?.type === 'toggle') walk(n.content);
+      else if (links) add(linkLineId(n));
+    }
+  };
   walk(rootOf(value)?.content);
   return out;
 }
-// 저장 때 판정: 연 때 본 블록(before) 중 저장할 본문(after)에 없는 것 = 휴지통으로 보낼 하위 노트. 같은 노트 안에서 자리만 바뀐 것은 남는다.
-// keep(id) = 아직 이 노트의 하위 노트이고 지울 수 있는 것(회차 노트·다른 곳으로 옮겨진 노트는 빼고 판정).
+// 저장 때 판정: 연 때 본 블록(before) 중 저장할 본문(after)에 없는 것 = 휴지통으로 보낼 하위 노트. 같은 노트 안에서 자리만 바뀐 것
+// (끌어 옮기기·잘라 붙이기로 링크 줄이 된 것 포함)은 남는다. keep(id) = 아직 이 노트의 하위 노트이고 지울 수 있는 것(회차 노트·다른 곳으로 옮겨진 노트는 빼고 판정).
 export function removedSubnotes(before, after, keep = () => true) {
-  const now = new Set(subnoteIdsIn(after));
+  const now = new Set(subnoteIdsIn(after, {links:true}));
   return subnoteIdsIn(before).filter(id => !now.has(id) && keep(id));
 }

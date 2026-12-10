@@ -135,7 +135,7 @@ async function runJob(job) {
     const ids = new Map([[tree, job.id]]);
     setProgress(job, {phase:'saving', done:0, total:order.length + 1});
     let done = 0;
-    // 부모 먼저 만든다(나무 차례). 하위 노트 목록은 노트 화면의 '하위 노트' 칸이 보이므로 본문에 연결 줄을 따로 넣지 않는다(같은 목록 두 번 없음).
+    // 부모 먼저 만든다(나무 차례). 본문에 연결 줄을 따로 넣지 않는다 — 노트 화면이 블록 없는 하위 노트를 본문 끝에 하위 노트 블록으로 이어 보여 준다(NTB2, 장 차례 = 만든 차례).
     for (const {note, parent} of order) {
       if (!sameUser(job)) throw fail('login');
       const doc = partDoc(note);

@@ -190,6 +190,19 @@ function block(n) {
     }
     // S48-21 [파일]: a small card (name · size). A note's own file opens its Drive page (the owner's Drive login decides who sees it);
     // any other src stays a card with no link.
+    // NTB2 하위 노트 블록: 노트 그림 + 제목 한 줄. Web2 노트 읽기 화면만 options.subnote(id → 제목, 못 보이면 null)를 준다 —
+    // 그 밖(공유 페이지·Web1·다른 읽기)은 그리지 않는다(비공개 노트 제목이 새지 않게, docs/design/note-child-blocks.md 5절).
+    case 'subnote': {
+      var title = SUBNOTE ? SUBNOTE(a.id) : null;
+      if (title === null || title === undefined) return null;
+      var row = make('button', 'ed-subnote');
+      row.setAttribute('type', 'button');
+      row.setAttribute('data-subnote', a.id);
+      var mark = make('span', 'ed-subnote-mark'); mark.setAttribute('aria-hidden', 'true');
+      row.appendChild(mark);
+      row.appendChild(make('span', 'ed-subnote-name', title));
+      return row;
+    }
     case 'file': {
       var href = fileHref(a.src), card = make(href ? 'a' : 'div', 'ed-file');
       if (href) { card.setAttribute('href', href); card.setAttribute('target', '_blank'); card.setAttribute('rel', 'noopener noreferrer'); }
@@ -278,13 +291,15 @@ function blocks(parent, list) {
 // The document as one <div class="ed-doc">. A value that is not a document draws an empty box.
 // media: {photo id: https address} for the photos of this page, or nothing.
 // options.videos: true draws the YouTube video boxes (NOTE-유튜브보기). Off by default (the Web1 reader passes only media).
-var TASKS = false;
+// options.subnote: NTB2 — a function (note id → title, or null to leave the block out). Without it no subnote block is drawn.
+var TASKS = false, SUBNOTE = null;
 export function renderDoc(value, media, options) {
   var box = make('div', 'ed-doc');
   var clean = cleanDoc(value);
   MEDIA = media && typeof media === 'object' ? media : null;
   TASKS = !!(options && options.tasks === true);
-  try { if (clean) blocks(box, clean.doc.content); } finally { MEDIA = null; TASKS = false; }
+  SUBNOTE = options && typeof options.subnote === 'function' ? options.subnote : null;
+  try { if (clean) blocks(box, clean.doc.content); } finally { MEDIA = null; TASKS = false; SUBNOTE = null; }
   if (options && options.videos === true) addVideoBoxes(box);
   return box;
 }

@@ -389,7 +389,7 @@
 .ed-doc .ed-file-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ed-doc .ed-file-size{flex:0 0 auto;color:var(--kptu-muted);font-size:var(--ds-text-meta,12px)}
 .ed-doc .ed-file-open{flex:0 0 auto;height:24px;padding:0 8px;border:var(--ds-line-width,1px) solid var(--kptu-border);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface);color:var(--kptu-primary-ink);font:inherit;font-size:var(--ds-text-meta,12px);cursor:pointer}
-.ed-input .ed-file.ProseMirror-selectednode,.ed-input .ed-photo-row.ProseMirror-selectednode{outline:2px solid var(--kptu-primary);outline-offset:2px}
+.ed-input .ed-file.ProseMirror-selectednode,.ed-input .ed-subnote.ProseMirror-selectednode,.ed-input .ed-photo-row.ProseMirror-selectednode{outline:2px solid var(--kptu-primary);outline-offset:2px}
 /* NOTE-글폭(S61-21, 요청함 11/13): 노트·일기·큰 쓰기 창의 글 줄은 한 줄 약 40자(40em, 글자 크기·배율을 따라감)까지, 남는 자리는 비움(왼쪽 맞춤).
    폭은 --line-em(문서 뿌리 html, line-width.js가 서버 값으로 넣음) 하나. .line-w를 붙인 곳만 묶는다(공유 페이지는 그대로).
    --line-w는 숫자 길이로 등록해 .line-w(또는 그 안 .ed-doc)의 글자 크기로 한 번 계산된 px가 아래로 내려간다(제목 1처럼 큰 글자 줄도 같은 폭).
@@ -548,3 +548,10 @@
 .ed-input .ed-rec-unchip{min-width:var(--ds-touch-min,1.6em);min-height:1.6em;padding:0;border:0;border-radius:var(--ds-chip-radius,999px);background:transparent;color:inherit;font:inherit;line-height:1;cursor:pointer}
 .ed-input .ed-rec-unchip:hover,.ed-input .ed-rec-unchip:focus-visible{background:var(--kptu-surface);color:var(--kptu-text)}
 .ed-input .ed-rec-line .ed-rec-text{flex:1;min-width:1em}
+
+/* NTB2 하위 노트 블록(docs/design/note-child-blocks.md 가안): 노트 그림 + 제목 한 줄, 목록 줄 높이. 읽기(button)·편집기(div) 같은 모양. */
+.ed-doc .ed-subnote{display:flex;align-items:center;gap:.45em;width:100%;box-sizing:border-box;margin:.15em 0;padding:.2em .3em;border:0;border-radius:var(--ds-radius-control,8px);background:none;color:var(--kptu-ink);font:inherit;line-height:1.5;text-align:left;cursor:pointer}
+.ed-doc button.ed-subnote:hover,.ed-doc button.ed-subnote:focus-visible{background:var(--kptu-surface-subtle)}
+.ed-doc .ed-subnote-mark{flex:0 0 auto;width:1.15em;height:1.15em;background:var(--kptu-muted);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h7'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h7'/%3E%3C/svg%3E") center/contain no-repeat}
+.ed-doc .ed-subnote-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline;text-decoration-color:var(--kptu-border-strong);text-underline-offset:.2em}
+.ed-input .ed-subnote{cursor:default}
