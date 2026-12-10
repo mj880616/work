@@ -151,7 +151,7 @@ const needsLines = body => LINE_KEYS.some(k => body[k] != null) || body.shape ==
 export function createBoardLinks({rt = window.KPTURuntime, scope = () => null, onChange = () => {}, toast = () => {}} = {}) {
   let links = [], texts = [], ready = false, v2 = false, lines = false, textsReady = false, mindmap = false, frame = false, decor = false, branch = false, missing = false, loading = null, loadedFor;
   const aliases = new Map(); // BOARD-다시실행: 되살린 칸의 옛 id → 새 id(idNow)
-  // STAB-main간헐(#4041): 저장 중 임시 칸(tempId)이 저장된 칸으로 바뀔 때도 임시 id → 저장된 id를 적는다(보드가 고르기·초점을 저장된 칸으로 잇는다).
+  // STAB-main간헐(이슈 4041): 저장 중 임시 칸(tempId)이 저장된 칸으로 바뀔 때도 임시 id → 저장된 id를 적는다(보드가 고르기·초점을 저장된 칸으로 잇는다).
   async function load(force = false) {
     const owner = scope();
     if (!force && loadedFor === owner) return loading; // 한 작업공간에 한 번(실패해도 다시 그릴 때마다 묻지 않음 — 선을 그으려 하면 알림)

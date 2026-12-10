@@ -205,7 +205,7 @@ async function watchDrive(context){
   await context.route('https://drive.google.com/**',route=>{urls.push(route.request().url());return route.fulfill({status:200,contentType:'text/html',body:'<title>drive</title>'})});
   return urls;
 }
-// STAB-main간헐(#4041): 편집 창은 연결 줄(사업영역·조직)을 다 읽으면 길어져 폰에서 창 전체가 위로 옮겨 간다. 칸마다 따로 boundingBox()로 재면
+// STAB-main간헐(이슈 4041): 편집 창은 연결 줄(사업영역·조직)을 다 읽으면 길어져 폰에서 창 전체가 위로 옮겨 간다. 칸마다 따로 boundingBox()로 재면
 // 그 사이에 창이 옮겨 가 서로 다른 순간의 자리를 견주게 된다(CI: 제목 칸은 옮기기 전, 첨부 줄은 옮긴 뒤 → 첨부가 제목 위로 읽힘).
 // 견주는 칸들은 한 번에(같은 그림 순간에) 잰다. 선택자마다 첫 요소.
 const sameFrame=(page,sels)=>page.evaluate(sels=>Object.fromEntries(Object.entries(sels).map(([k,s])=>{const r=document.querySelector(s).getBoundingClientRect();return[k,{x:r.x,y:r.y,width:r.width,height:r.height}]})),sels);

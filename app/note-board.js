@@ -724,7 +724,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   const dragOn = on => document.documentElement.classList.toggle('nb-drag-on', on);
 
   // ---- 고르기 ----
-  // STAB-main간헐(#4041): 저장 중(임시 id)에 고르거나 초점을 둔 상자는 저장 답으로 id가 바뀌어도 저장된 상자로 잇는다(idNow — 바뀐 id 한 곳).
+  // STAB-main간헐(이슈 4041): 저장 중(임시 id)에 고르거나 초점을 둔 상자는 저장 답으로 id가 바뀌어도 저장된 상자로 잇는다(idNow — 바뀐 id 한 곳).
   // 없어진 상자면 null. paint·relink가 목록을 받을 때 고르기·초점 둘 다 이 길로.
   function liveText(id) { if (!id || textById.has(id)) return id || null; const now = idNow(id); return textById.has(now) ? now : null; }
   function selectText(id) {
