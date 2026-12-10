@@ -86,7 +86,7 @@ test('저장 판정: 사라진 블록만 휴지통 — 자리 바뀜·잘라 붙
 
 test('읽기 그리기: 노트 화면만 제목을 주고(subnote), 공유 페이지·다른 읽기는 블록을 그리지 않는다', () => {
   const src = readFileSync(new URL('../app/ed-render.mjs', import.meta.url), 'utf8');
-  assert.match(src, /case 'subnote': \{\n      var title = SUBNOTE \? SUBNOTE\(a\.id\) : null;\n      if \(title === null \|\| title === undefined\) return null;/);
+  assert.match(src, /case 'subnote': \{\n      var got = SUBNOTE \? SUBNOTE\(a\.id\) : null;\n      if \(!got \|\| !got\.title\) return null;/);
   assert.match(src, /SUBNOTE = options && typeof options\.subnote === 'function' \? options\.subnote : null;/);
   // 공유 페이지 읽기(share/)는 subnote를 넘기지 않는다.
   for (const f of ['../share/share.js', '../app/sr-render.mjs']) {

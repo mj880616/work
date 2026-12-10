@@ -550,8 +550,8 @@
 .ed-input .ed-rec-line .ed-rec-text{flex:1;min-width:1em}
 
 /* NTB2 하위 노트 블록(docs/design/note-child-blocks.md 가안): 노트 그림 + 제목 한 줄, 목록 줄 높이. 읽기(button)·편집기(div) 같은 모양. */
-.ed-doc .ed-subnote{display:flex;align-items:center;gap:.45em;width:100%;box-sizing:border-box;margin:.15em 0;padding:.2em .3em;border:0;border-radius:var(--ds-radius-control,8px);background:none;color:var(--kptu-ink);font:inherit;line-height:1.5;text-align:left;cursor:pointer}
-.ed-doc button.ed-subnote:hover,.ed-doc button.ed-subnote:focus-visible{background:var(--kptu-surface-subtle)}
+.ed-doc .ed-subnote{display:flex;align-items:center;gap:.45em;width:100%;box-sizing:border-box;margin:.15em 0;padding:.2em .3em;border-radius:var(--ds-radius-control,8px);color:var(--kptu-ink);line-height:1.5;text-decoration:none;cursor:pointer}
+.ed-doc a.ed-subnote:hover,.ed-doc a.ed-subnote:focus-visible{background:var(--kptu-surface-subtle)}
 .ed-doc .ed-subnote-mark{flex:0 0 auto;width:1.15em;height:1.15em;background:var(--kptu-muted);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h7'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h7'/%3E%3C/svg%3E") center/contain no-repeat}
 .ed-doc .ed-subnote-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline;text-decoration-color:var(--kptu-border-strong);text-underline-offset:.2em}
 .ed-input .ed-subnote{cursor:default}

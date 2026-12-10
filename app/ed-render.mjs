@@ -190,13 +190,14 @@ function block(n) {
     }
     // S48-21 [파일]: a small card (name · size). A note's own file opens its Drive page (the owner's Drive login decides who sees it);
     // any other src stays a card with no link.
-    // NTB2 하위 노트 블록: 노트 그림 + 제목 한 줄. Web2 노트 읽기 화면만 options.subnote(id → 제목, 못 보이면 null)를 준다 —
+    // NTB2 하위 노트 블록: 노트 그림 + 제목 한 줄(그 노트로 가는 링크). Web2 노트 읽기 화면만 options.subnote(id → {title, href}, 못 보이면 null)를 준다 —
     // 그 밖(공유 페이지·Web1·다른 읽기)은 그리지 않는다(비공개 노트 제목이 새지 않게, docs/design/note-child-blocks.md 5절).
     case 'subnote': {
-      var title = SUBNOTE ? SUBNOTE(a.id) : null;
-      if (title === null || title === undefined) return null;
-      var row = make('button', 'ed-subnote');
-      row.setAttribute('type', 'button');
+      var got = SUBNOTE ? SUBNOTE(a.id) : null;
+      if (!got || !got.title) return null;
+      var title = got.title, link = safeHref(got.href || '');
+      var row = make('a', 'ed-subnote');
+      if (link) row.setAttribute('href', link);
       row.setAttribute('data-subnote', a.id);
       var mark = make('span', 'ed-subnote-mark'); mark.setAttribute('aria-hidden', 'true');
       row.appendChild(mark);

@@ -126,7 +126,7 @@ import { memoRowHtml, bindMemoLines } from './memo-lines.js'; // MML1: 메모 �
 import { paintRelated } from './note-related.js'; // S69-98 NOTE-에버노트 ⑦ 관련 노트
 import { requestLibraryDocument } from './basket-library-send.js';
 import { sourceLine, sourceSlot, findSummaryFolder } from './summary-note-model.mjs';
-import { noteLinkId } from './note-link-model.mjs'; // S69-98 NOTE-에버노트 ⑧ 노트 연결
+import { noteLinkId, noteLinkHref } from './note-link-model.mjs'; // S69-98 NOTE-에버노트 ⑧ 노트 연결
 import { listedNotes, childrenOf, pathOf, canAddSubnote, subtreeIds, newSubnote, subnoteErrorText, subsFor, canNestUnder, parentIdOf, placeSubnotes, subnoteIdsIn, removedSubnotes, isReportNote, endOrder } from './note-subnote-model.mjs'; // NOTE-하위노트: 상위 노트 칸(parent_note_id)을 읽는 계산
 import { openMemoSource, memoLocked } from './memo-open.js';
 // NOTE-달력보기(S67-42): [달력] 보기 — 사업 관리 [달력]과 같은 달력 부품(report-views-model.mjs + rv-* 칸, month-cal.css), 기준은 만든 날.
@@ -1576,13 +1576,15 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       if (!editing) paintRead();
     }}).busy;
     // NTB2: 하위 노트는 본문 속 블록. 본문(doc)이 있으면 그 안에(withBlocks), 없으면 글 바로 아래 칸에 같은 블록으로.
-    const docNote = hasDoc(selected), subs = paintSubBlocks(docNote), docSubs = docNote ? subnoteIdsIn(withBlocks(selected.doc)).length : 0;
+    // 본문이 빈 노트(서버가 만든 사업 보고 묶음 등)는 블록만 든 본문으로 그린다 — 다른 노트처럼 본문 칸 안에.
+    const blockOnly = !hasDoc(selected) && !raw && kidsOf(selected).length > 0;
+    const docNote = blockOnly || hasDoc(selected), subs = paintSubBlocks(docNote), docSubs = docNote ? subnoteIdsIn(withBlocks(blockOnly ? null : selected.doc)).length : 0;
     const blank = !raw && !docSubs;
     text.hidden = importing || (blank && (htmlCount > 0 || files > 0 || subs > 0));
     text.classList.toggle('basket-read-empty', blank);
     if (blank) return showPlainText(text, htmlCount || files || subs ? '' : '본문이 없는 노트입니다.');
     // ED③ 노트: a note saved in the new editor reads its saved form (ed-render: headings, tables, colours, photos of this note).
-    if (paintDoc(text, selected, {rt, tasks:noteTaskProvider(selected.id, {rt}), shape:docSubs ? withBlocks : null, subnote:subTitle})) { paintWaits(); noteMarksNow(); return; }
+    if (paintDoc(text, blockOnly ? {...selected, doc:withBlocks(null)} : selected, {rt, tasks:noteTaskProvider(selected.id, {rt}), shape:docSubs ? withBlocks : null, subnote:subTitle})) { paintWaits(); noteMarksNow(); return; }
     showPlainText(text, raw);
     // NOTE-마크다운선택: a note with 마크다운 off is shown exactly as written (no list, heading or indent made from its lines).
     text.dataset.noteView = noteMarkdown(selected) ? 'markdown' : 'plain';
@@ -1854,7 +1856,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   const kidsOf = note => (note && noteParentReady() ? childrenOf(notes, note.id) : []);
   const findNote = id => notes.find(n => String(n.id).toLowerCase() === String(id || '').toLowerCase()) || null;
   // 읽기 화면 블록의 제목(id → 제목, 그리지 않을 것은 null). 잠긴 노트는 제목 대신 '잠긴 노트'.
-  const subTitle = id => { const row = findNote(id); return row ? (pinLock.noteHidden(row) ? '잠긴 노트' : noteLineTitle(row)) : null; };
+  const subTitle = id => { const row = findNote(id); return row ? {title:pinLock.noteHidden(row) ? '잠긴 노트' : noteLineTitle(row), href:noteLinkHref(row.id, location.href)} : null; };
   // 본문(doc)이 있는 노트: 하위 노트 블록을 놓은 본문(메모리에서만 — 저장하지 않는다. 사람이 고쳐 저장할 때 그 모양으로 굳는다).
   const withBlocks = value => placeSubnotes(value, kidsOf(selected)).value;
   // 본문(doc)이 없는 노트(마크다운·있는 그대로 글): 하위 노트 블록을 글 바로 아래에 같은 모양으로 이어 그린다(본문 끝에 이어 보이기).
@@ -1865,10 +1867,10 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     box.hidden = !drew;
     return drew;
   }
-  // 블록을 누르면 그 하위 노트로(잠긴 노트는 한 줄 알림).
+  // 블록을 누르면 그 하위 노트로(잠긴 노트는 한 줄 알림). 블록은 그 노트로 가는 링크라 아래 노트 연결 링크 누르기보다 먼저 받고 거기서 멈춘다.
   detail.addEventListener('click', e => {
-    const b = e.target.closest?.('[data-note-read] button.ed-subnote[data-subnote]'); if (!b || busy) return;
-    e.preventDefault();
+    const b = e.target.closest?.('[data-note-read] a.ed-subnote[data-subnote]'); if (!b) return;
+    e.preventDefault(); e.stopImmediatePropagation(); if (busy) return;
     const row = findNote(b.dataset.subnote);
     if (!row || pinLock.noteHidden(row)) { showToast(row ? '잠긴 노트예요.' : '하위 노트를 찾지 못했어요. 삭제됐을 수 있어요.'); return; }
     open(row.id);
