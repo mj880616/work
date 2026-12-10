@@ -438,7 +438,10 @@ for (const width of [1280, 412]) test(`PC 마우스: 빈 판 우클릭 [새 노�
     return r.fulfill({ status: 201, json: [structuredClone(row)] });
   });
   const boardBox = page.locator('[data-note-board]'), input = page.locator('[data-nb-newnote-input]'), menu = page.locator('#noteDocMenu');
+  // 판이 다 그려진 뒤(보드 목록·판 읽기가 끝나 판 칸이 보일 때) 누른다 — 그 전에는 판 칸 크기가 없다.
+  await expect(boardBox.locator('[data-nb-scroll]')).toBeVisible();
   const open = async () => {
+    await expect(boardBox).toBeVisible();
     const b = await boardBox.boundingBox(), at = { x: b.x + Math.min(260, b.width / 2), y: b.y + Math.min(320, b.height / 2) };
     await page.mouse.click(at.x, at.y, { button: 'right' });
     await expect(menu.locator('[data-nbb-newnote]')).toBeVisible();
