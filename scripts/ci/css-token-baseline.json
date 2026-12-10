@@ -186,7 +186,7 @@
       "buttonHeight": 0
     },
     "app/suborganizations.css": {
-      "fontSize": 9,
+      "fontSize": 7,
       "buttonHeight": 0
     },
     "app/task-layout.css": {
@@ -206,7 +206,7 @@
       "buttonHeight": 3
     },
     "app/ui-standard.css": {
-      "fontSize": 39,
+      "fontSize": 37,
       "buttonHeight": 18
     },
     "app/weekly-org-lines.css": {

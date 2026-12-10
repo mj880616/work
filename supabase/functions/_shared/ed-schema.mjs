@@ -172,8 +172,23 @@ const HOLDS = {
   paragraph:'inline', heading:'inline', code_block:'text',
   bullet_list:'list_item', ordered_list:'list_item', table:'table_row', table_row:'cell',
   horizontal_rule:'none', vertical_rule:'none', image:'none', file:'none', photo_row:'image',
+  record_line:'inline', record_detail:'block', record_body:'block',
 };
+// NTR2 기록 노트(docs/design/note-records-stage2.md): 조직 노트의 날짜 줄(record_line: 날짜 칩 + 한 줄), 그 기록의 상세(record_detail),
+// 사업 보고 노트의 결과(record_body). 서버가 조직 기록·사업 보고와 같은 거래에서 만들고 맞추는 블록이라 문서 맨 위 단에만 있고,
+// 편집기는 읽기 전용으로 보이며(지우기·고치기 거절), 저장할 때는 읽은 그대로 돌려준다(keepRecordNodes — 서버 지킴이가 글자 그대로 비교).
+// rid = 그 기록(조직 기록·사업 보고) id. 모양이 다르면 모르는 블록처럼 글만 문단으로 남는다.
+export const RECORD_NODES = ['record_line', 'record_detail', 'record_body'];
+const RECORD_TOP = {record_line:1, record_detail:1, record_body:1};
+const RECORD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const RECORD_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const RECORD_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
+export function isRecordNode(n) {
+  return isObject(n) && RECORD_TOP.hasOwnProperty(n.type) && isObject(n.attrs) && typeof n.attrs.rid === 'string' && RECORD_ID.test(n.attrs.rid);
+}
 // NOTE-노션편집 ①(나) 접기(toggle): its first paragraph is the line with ▸, the blocks after it fold under it. attrs.open false = folded (saved).
+// TGH1(요청 3973): the ▸ line may also be a heading (제목 1~3, the same heading node as anywhere else). A toggle saved before has a
+// paragraph there and reads as before (body size).
 const TOP_BLOCKS = {paragraph:1, heading:1, blockquote:1, bullet_list:1, ordered_list:1, horizontal_rule:1, vertical_rule:1, code_block:1, image:1, photo_row:1, file:1, table:1, toggle:1};
 
 function attrsOf(type, a) {
@@ -204,6 +219,13 @@ function attrsOf(type, a) {
     return li.checked || li.gtask ? li : null;
   }
   if (type === 'toggle') return a.open === false ? {open:false} : null;
+  if (type === 'record_line') {
+    var rl = {rid:a.rid};
+    if (typeof a.date === 'string' && RECORD_DATE.test(a.date)) rl.date = a.date;
+    if (typeof a.at === 'string' && RECORD_AT.test(a.at)) rl.at = a.at;
+    return rl;
+  }
+  if (type === 'record_detail' || type === 'record_body') return {rid:a.rid};
   if (type === 'image') {
     var img = {src:typeof a.src === 'string' && PHOTO_SRC.test(a.src) ? a.src : null, alt:cleanString(a.alt).slice(0, LIMITS.alt)};
     // 크기·정렬·글 옆·묶음 줄·글 폭 넘게·보이는 부분·전체 보이기: 위 photoLook 하나가 거른다.
@@ -324,7 +346,7 @@ function cleanChildren(parentType, list, depth, budget) {
     var n = list[i];
     if (!isObject(n)) continue;
     if (holds === 'block') {
-      if (TOP_BLOCKS[n.type]) {
+      if (TOP_BLOCKS[n.type] || (parentType === 'doc' && isRecordNode(n))) {
         var b = cleanNode(n, depth, budget);
         // A photo row keeps 2..PHOTO_ROW_MAX photos; one photo is that photo again, and photos past the limit start the next row.
         if (b && b.type === 'photo_row') {
@@ -365,7 +387,7 @@ function cleanNode(n, depth, budget) {
     if (type === 'list_item' || type === 'blockquote' || type === 'table_cell' || type === 'table_header' || type === 'toggle') content = [emptyParagraph()];
     else if (type === 'bullet_list' || type === 'ordered_list' || type === 'table' || type === 'table_row' || type === 'photo_row') return null;
   }
-  if ((type === 'list_item' || type === 'toggle') && content[0].type !== 'paragraph') content.unshift(emptyParagraph());
+  if ((type === 'list_item' || type === 'toggle') && content[0].type !== 'paragraph' && !(type === 'toggle' && content[0].type === 'heading')) content.unshift(emptyParagraph());
   if (type === 'photo_row') { var tidy = tidyPhotoRow(content, node.attrs); content = tidy.content; if (tidy.attrs) node.attrs = tidy.attrs; else delete node.attrs; }
   if (content.length) node.content = content;
   return node;
@@ -523,4 +545,24 @@ export function orderedLabel(marker, depth, n) {
   if (m === 'circled') return circled(n) || (n + '.');
   if (m === 'hangul') return n >= 1 && n <= HANGUL_ORDER.length ? HANGUL_ORDER.charAt(n - 1) + '.' : n + '.';
   return n + '.';
+}
+
+// NTR2 기록 노트: 문서 맨 위 단의 기록 블록을 읽은 그대로 모은다(종류:rid → 블록). 편집기가 열 때 한 번 부른다.
+export function recordNodesOf(value) {
+  var out = {}, root = isObject(value) && value.v === DOC_VERSION ? value.doc : null;
+  var list = isObject(root) && Array.isArray(root.content) ? root.content : [];
+  for (var i = 0; i < list.length; i++) if (isRecordNode(list[i])) out[list[i].type + ':' + list[i].attrs.rid] = list[i];
+  return out;
+}
+// 저장할 문서(cleanDoc 결과)의 맨 위 기록 블록을 읽은 그대로로 바꾼다. 서버가 만든 모양과 글자 그대로 같아야 지킴이가 받는다.
+export function keepRecordNodes(clean, kept) {
+  if (!clean || !kept || !clean.doc || !Array.isArray(clean.doc.content)) return clean;
+  var any = false;
+  for (var k in kept) if (kept.hasOwnProperty(k)) { any = true; break; }
+  if (!any) return clean;
+  var content = clean.doc.content.map(function (n) {
+    var key = isRecordNode(n) ? n.type + ':' + n.attrs.rid : '';
+    return key && kept.hasOwnProperty(key) ? kept[key] : n;
+  });
+  return {v:clean.v, doc:{type:'doc', content:content}};
 }

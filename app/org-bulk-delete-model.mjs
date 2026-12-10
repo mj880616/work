@@ -1,8 +1,9 @@
-// S67-53 ORG-여러개삭제(사용자 11/20 22:48·22:54): 조직 관리 목록의 '여러 개 선택해 삭제' 글자와 판정(순수 함수, 화면·서버 없음).
+// S67-53 ORG-여러개삭제(사용자 11/20 22:48·22:54): 조직 관리 목록의 '여러 개 선택'(ORGM1 전 '여러 개 선택해 삭제') 글자와 판정(순수 함수, 화면·서버 없음).
 // (참고 묶음 목록의 여러 개 삭제는 ORG-참고묶음삭제 S71-22에서 화면과 함께 없앴다.)
 // 담당조직은 한 개 삭제와 같은 규칙(TRASH-화면2): 휴지통으로 옮기고, 연결된 조직 보고·담당자는 그대로 남으며 휴지통에서 되돌릴 수 있다.
 
 import {word} from './brand/brand.mjs'; // 사람마다 고친 이름(담당조직·조직 보고 등)으로 보인다(APP-기록+이름바꾸기)
+import {ORG_MENU_WORDS} from './menu-words.mjs'; // ORGM1: ⋯ 항목 글자 한 곳
 
 // 조직 보고 개수를 셀 때 한 번에 묻는 조직 수(주소 길이를 넘지 않게).
 export const COUNT_CHUNK = 40;
@@ -14,7 +15,7 @@ export function chunks(ids, size = COUNT_CHUNK) {
 export const orgRecordCountPath = ids => `/rest/v1/app_suborganization_updates?organization_id=in.(${ids.map(encodeURIComponent).join(',')})&select=id`;
 
 export const ORG_PICK_TEXT = Object.freeze({
-  MENU: '여러 개 선택해 삭제',
+  MENU: ORG_MENU_WORDS.pick, // ORGM1(2026-12-09): ⋯ [여러 개 선택] — 고른 뒤 고르기 막대 [삭제]
   ALL: '모두 선택',
   DELETE: '삭제',
   CANCEL: '취소',

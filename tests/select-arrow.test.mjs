@@ -9,7 +9,7 @@ const read = f => readFileSync(new URL('../app/' + f, import.meta.url), 'utf8');
 test('공용 고르기 상자·날짜 칸 ▾는 벡터 세모 토큰 하나로 그린다', () => {
   const ui = read('ui-standard.css');
   assert.doesNotMatch(ui, /linear-gradient\(45deg,\s*transparent 50%/, '그라데이션 반쪽 세모가 남아 있음');
-  const rule = ui.match(/select:not\(\[multiple\],\[size\]\),#libraryView button\.lu-cat-pick,#reportTop button\.report-filter-chip\{([^}]*)\}/);
+  const rule = ui.match(/select:not\(\[multiple\],\[size\]\),:is\(#libraryView,\.screen-seg-slot\) button\.lu-cat-pick,#reportTop button\.report-filter-chip\{([^}]*)\}/);
   assert.ok(rule, '공용 ▾ 규칙을 찾지 못함');
   assert.match(rule[1], /background-image:var\(--ds-select-arrow\)/);
   assert.match(rule[1], /background-size:8px 4px/);

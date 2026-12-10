@@ -109,7 +109,8 @@ const EDITABLE = 'input:not(.lu-pick),textarea,select,[contenteditable=""],[cont
 export function appMenuPoint(e, el = e?.target, {rowOnly = false} = {}) {
   if (!e || e.defaultPrevented || e.pointerType === 'touch') return null;
   // UI-PC줄⋯없앰(S73-137): ⋯를 그리지 않은 줄(rowOnly)은 마우스 기기면 좁은 창에서도 앱 메뉴 — 우클릭이 그 줄 메뉴의 길이다.
-  if (!window.matchMedia('(min-width:761px)').matches && !(rowOnly && mouseOnly())) return null;
+  // PCM3: 고르기 막대 [메뉴](select-bar.js)가 보낸 우클릭은 폭·입력 방식과 상관없이 그 줄 메뉴 — 사람이 앱 단추로 연 메뉴다.
+  if (!e.kptuBarMenu && !window.matchMedia('(min-width:761px)').matches && !(rowOnly && mouseOnly())) return null;
   const target = e.target instanceof Element ? e.target : null;
   if (!target || target.closest(EDITABLE)) return null;
   const keyboard = e.button !== 2;
@@ -127,7 +128,7 @@ export function appMenuPoint(e, el = e?.target, {rowOnly = false} = {}) {
 // 손가락으로 줄을 꾹(HOLD_MENU_MS, HOLD_MENU_PX 안에서 움직이지 않고) 누른 뒤 손을 떼면 우클릭과 같은 메뉴를 누른 자리에 연다(짧은 진동,
 // 뗄 때 따라오는 누름은 삼킴, 그 줄 위 기기 기본 꾹 누르기 메뉴는 막음). 꾹 누른 뒤 움직이면 메뉴 없음(밀기·굴리기가 맡는다).
 // 선례(feed-hold.js 통화·텔레그램 줄, cell-menu.js 표 칸)와 같은 값. 꾹 누르기가 이미 고르기·끌기(P4·C6)인 줄에는 붙이지 않는다 —
-// 그런 줄은 input-kind.mjs rowDotsShown()에 holdMenu를 넘기지 않아, 마우스 없는 넓은 화면에서도 ⋯가 남는다.
+// 그런 줄은 고른 뒤 고르기 막대 [메뉴](select-bar.js bindSelectBarMenu, PCM3)가 같은 메뉴를 연다.
 // 같이 마우스 우클릭·Shift+F10·메뉴 키(appMenuPoint rowOnly)도 받는다 — ⋯를 그리지 않은 줄(넓은 화면)의 메뉴 길이라 공용 context-menu.js
 // (줄 안 ⋯를 눌러 여는 방식)에 기대지 않는다.
 // root: 줄들을 담은 칸, item: 줄 선택자, open(row, at): 그 줄 메뉴를 at={x,y}에 연다(⋯를 누른 것과 같은 메뉴), skip: 꾹 누르기를 받지 않을 곳.

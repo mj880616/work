@@ -532,6 +532,9 @@ bindNowRows(root?.querySelector('[data-nc-list]'), {row: '[data-nc-item]', itemO
   onMemo: item => { const it = itemById(item.id); if (it) window.KPTUNow?.memo?.(item, window.KPTUNow.describe('news', it)); }, // V91-HL5: 줄 아이콘·메뉴 [메모]
   // S71-69 SHARE-글공유: 줄 밀기·⋯·우클릭 [공유] = 제목 + 원래 주소(link-share.js).
   shareOf: item => { const it = itemById(item.id); return it && window.KPTUNow?.describe ? window.KPTUNow.describe('news', it) : null; },
+  // V93-MD7: 줄 ⋯·우클릭 맨 끝 [매체 삭제] = 껍데기의 매체 삭제 한 곳(글 보기 ⋯·[매체 ▾] 창과 같은 확인·서버 끔·[되돌리기]).
+  mediaOf: item => { const it = itemById(item.id), N = window.KPTUNow; return it && N?.mediaOf ? N.mediaOf(item, N.describe('news', it)) : null; },
+  onRemoveMedia: (item, anchor) => { const it = itemById(item.id), N = window.KPTUNow; if (it && N?.removeMedia) N.removeMedia(item, N.describe('news', it), anchor); },
   changed: rowChanged});
 async function putInFolder(id, folderId) {
   const w = workspaceOf(), it = state.items.find(x => x.id === id), scope = state.scope;

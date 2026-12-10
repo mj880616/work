@@ -3,10 +3,11 @@ import {viewPrefs,THEMES,DEFAULT_THEME} from './view-prefs.js';
 import {mountPickToneSettings} from './pick-tone.js'; // THEME-흙빛·탭색: 화면 색 창 아래 '버튼·탭 색' 칸(같은 저장 문 view_prefs.pick_tone)
 import {repaintMobileTabs} from './mobile-tab-selection.mjs';
 import {pcSplit,itemOf,isDefaultLayout,pcMoveFor,hideItem,BAR_MAX,subsOf,viewOf,iconOfView,ITEMS} from './menu-model.mjs';
+import {isOpsEntry,markOps} from './ops-mark.mjs';
 import {APP_NAME,word} from './brand/brand.mjs';
 import {mountReorder,dropIndex,dropIndexGrid} from './reorder-drag.js'; // MENU-왼쪽메뉴바로끌기: 메뉴 편집 창과 같은 끌기 부품
 import {openRowMenu,appMenuPoint} from './row-menu.js'; // 왼쪽 메뉴 우클릭: 공용 줄 메뉴(UI-PC우클릭과 같은 모양)
-import {currentFeatures} from './menu-layout.js';
+import {currentFeatures,sheetNav} from './menu-layout.js'; // FBB2: [메뉴] 창 메뉴 묶음은 비면 DOM에서 빠지므로 그리는 곳이 잡아 둔 같은 노드를 쓴다
 import {downloadPlan,loadPhoneAppInfo,pcPlan,loadPcAppInfo,PC_BUTTON} from './app-download.mjs';
 import {shellOf} from './app-info-model.mjs'; // S69-34 APP-업데이트확인: 계정 메뉴 '앱 정보' 줄 오른쪽 판(폰 앱·옛 윈도우 앱)
 import {installPlan,isStandalone,runInstall} from './pwa-install.mjs'; // S63-09 PC도우미구분: PC 브라우저 계정 메뉴 [PC에 앱 설치] // APP-앱내려받기버튼: 계정 메뉴 '앱 내려받기'(윈도우 PC는 보조 프로그램)
@@ -69,7 +70,8 @@ const accounts=logoutButtons.map(logout=>{
 // S68-36 메뉴 창 정리(명진 11/23 확정): 계정 줄은 두 묶음 — 자주 안 쓰는 설정 링크(내 프로필 · 업데이트 소식 · 앱 정보 · 메뉴 수정 · 화면 색 · 잠금 · 의견 보내기)
 // 다음에 운영자 줄(업데이트 기록 · 가입자 현황 · 받은 의견 — 보이는 조건은 그대로 서버 기능 확인 결과), 맨 끝 로그아웃. PC 계정 메뉴도 같은 순서.
 function settingsRows(a){return [a.profile,a.whatsnew,a.appInfo,a.appInstall,a.appDl,a.menuEdit,a.theme,a.lockRow,a.feedback].filter(Boolean)}
-function opsRows(a){return [UPDATES_LOG_ENTRY?a.updates:null,a.signups,a.inbox].filter(Boolean)}
+// 운영자 전용 항목 배경색(2026-12-09): 이 묶음의 줄은 모두 운영자 줄이라 공용 표시(ops-mark.mjs)를 붙인다. 보이는 조건은 위 서버 기능 확인 그대로.
+function opsRows(a){return [UPDATES_LOG_ENTRY?a.updates:null,a.signups,a.inbox].filter(Boolean).map(row=>markOps(row))}
 // APP-앱내려받기버튼: 계정 메뉴의 '앱 내려받기' 줄 하나(사이드바·위쪽 계정 메뉴가 같은 모양). 주소는 배포 때 정한 최신 폰 앱 판(app/phone-app.json)을 읽어 채운다.
 // BASKET-노조플러스업로드: 윈도우 PC 브라우저에서는 같은 줄이 최신 PC 보조 프로그램(WORK ON+ 파일 올리기) 설치 파일(app/pc-app.json), 누르면 설명·경고 안내.
 function appDownloadRow(){
@@ -180,10 +182,12 @@ function paintNavSubs(layout){
     const want=subs.map(s=>`${s.view===entry?'g':'v'}:${s.view}:${subLabel(s)}`).join(),have=[...box.querySelectorAll('.nav-sub-btn')].map(b=>`${b.dataset.goto?`g:${b.dataset.goto}`:`v:${b.dataset.view}`}:${(b.querySelector('.nav-label')||b).textContent}`).join();
     if(head.dataset.view!==entry){head.dataset.view=entry;head.setAttribute('href',`./?view=${entry}`)}
     head.toggleAttribute('data-nav-head-page',!subs.some(s=>s.view===entry)); // 하위 줄에 머리와 같은 화면 줄이 없으면 머리가 그 화면의 표시(ui-standard.css)
-    if(want===have)continue;
+    // 운영자 전용 항목 배경색: index.html이 처음 그려 둔 줄(같으면 다시 그리지 않음)에도 같은 표시를 맞춘다 — 메뉴 모델의 기능 키 한 곳으로.
+    if(want===have){box.querySelectorAll('.nav-sub-btn').forEach(b=>markOps(b,isOpsEntry(subs.find(s=>s.view===(b.dataset.goto||b.dataset.view)))));continue}
     box.replaceChildren(...subs.map(s=>{
       const a=document.createElement('a');a.className='nav-sub-btn';a.href=`./?view=${s.view}`;a.textContent=subLabel(s);
       if(s.view===entry)a.dataset.goto=s.view;else a.dataset.view=s.view;
+      if(isOpsEntry(s))markOps(a); // 운영자 기능 키로만 켜지는 하위 줄(읽을 거리·추천·아스날)
       decorate([a,s.icon]);return a;
     }));
   }
@@ -333,7 +337,7 @@ window.addEventListener('kptu:view-changed',event=>{
   // APP-위여백: 홈은 본문 맨 위 날짜가 제목이라 폰 머리줄에 쓸 이름이 없다. 이름이 없으면 머리줄 전체가 자리를 비운다(빈 44px+12px 칸이 남지 않게).
   // S71-41 HOME-머리한줄(사용자 요청 11/26): 홈은 머리줄을 두지 않는다 — '전체 검색' 입구는
   // 본문 날짜 줄 끝 돋보기(journal.js). 전체 검색 화면은 이름('검색')이 있어 머리줄(그 칸)이 보인다(이름 글자는 topbar-actions.css가 뺀다).
-  const name=document.querySelector('[data-mobile-view-name]');if(name){name.textContent=home?'':({basket:document.getElementById('basketView')?.dataset.kind==='note'?'노트':'잊지 말기',calendar:'일정',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),team:'조직·사업',meetings:'조직·사업',weekly:'조직·사업',library:'업무 자료',files:'파일',hwp:'HWP 편집',profile:'내 프로필',updates:'업데이트 기록',whatsnew:'업데이트 소식',lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',recs:'추천',outside:'읽을 거리',reading:'저장한 글'})[event.detail?.view]||'';const head=name.closest('.mobile-shell-header');if(head)head.hidden=!name.textContent}
+  const name=document.querySelector('[data-mobile-view-name]');if(name){name.textContent=home?'':({basket:document.getElementById('basketView')?.dataset.kind==='note'?'노트':'잊지 말기',calendar:'일정',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),team:'조직·사업',meetings:'조직·사업',weekly:'조직·사업',library:'업무 자료',files:'드라이브',hwp:'HWP 편집',profile:'내 프로필',updates:'업데이트 기록',whatsnew:'업데이트 소식',lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',recs:'추천',outside:'읽을 거리',reading:'저장한 글'})[event.detail?.view]||'';const head=name.closest('.mobile-shell-header');if(head)head.hidden=!name.textContent}
 });
 // [+ 추가] (UI-디자인손질 8, BASKET-업데이트통합 PR 2, ED③): openWriter('update') opens the update's big window (update-window.js) with no place
 // (= the basket). QUICK-입력정리: [+ 추가] no longer offers it. SHARE-노트로(2026-11-28): the phone widget [업데이트] cell is gone too, so no
@@ -465,16 +469,17 @@ if(appNav){
 }
 // 폰 [메뉴] 창: 줄을 길게 눌러 끌면 바로 위 메뉴 ↔ 아래 붙는 메뉴 순서가 바뀐다(메뉴 편집 창 끌기와 같은 부품·같은 저장). 하단바 칸은 이 창에 없다(칸 수 제한·숨김 규칙 그대로).
 // 처음 모양(index.html)의 줄에는 id 표시가 없어 여기서 달고, 순서를 바꾼 뒤에는 menu-layout.js가 줄을 만들 때 단다.
-const sheetNav=mobilePanel?.querySelector('nav[aria-label="더 보기"]');
 const tagSheet=()=>sheetNav?.querySelectorAll('button[data-view],button[data-basket-kind-nav]').forEach(button=>{if(!button.dataset.reorderId)button.dataset.reorderId=button.dataset.basketKindNav==='note'?'note':button.dataset.menuId||button.dataset.view}); // NAV-파일·읽기합침: 하위 줄 칸은 칸 이름
 function sheetDropAt(x,y,dragEl){
   const line=sheetNav.querySelector('[data-menu-tail-line]');
   const items=[...sheetNav.querySelectorAll('[data-reorder-id]')].filter(btn=>btn!==dragEl);
-  const upper=line?items.filter(btn=>!!(btn.compareDocumentPosition(line)&Node.DOCUMENT_POSITION_FOLLOWING)):items;
+  // FBB2: 위 메뉴가 비어 선이 없으면(data-sheet-tail-only) 창의 줄은 모두 아래 붙는 메뉴다.
+  const tailOnly=!line&&sheetNav.hasAttribute('data-sheet-tail-only');
+  const upper=tailOnly?[]:line?items.filter(btn=>!!(btn.compareDocumentPosition(line)&Node.DOCUMENT_POSITION_FOLLOWING)):items;
   // [메뉴] 창은 두 칸 격자일 수 있어(폰 폭) 가로·세로를 함께 본다(dropIndexGrid).
   const at=dropIndexGrid(items.map(btn=>btn.getBoundingClientRect()),x,y);
   // 위 메뉴 끝 ↔ 아래 붙는 메뉴 첫 줄 사이(선 위·아래 어디서나 같은 자리 번호)에서는 선보다 아래쪽에서 놓았을 때만 아래 칸.
-  const part=line&&(at>upper.length||(at===upper.length&&y>=line.getBoundingClientRect().top))?'tail':'rest';
+  const part=tailOnly||line&&(at>upper.length||(at===upper.length&&y>=line.getBoundingClientRect().top))?'tail':'rest';
   const list=part==='tail'?items.slice(upper.length):upper,index=part==='tail'?at-upper.length:at;
   const before=list[index]||null;
   return {listId:part,index,before,after:before?null:list.at(-1)||null};
@@ -482,7 +487,7 @@ function sheetDropAt(x,y,dragEl){
 if(sheetNav){
   tagSheet();window.addEventListener('kptu:menu-layout-applied',tagSheet);
   mountReorder(sheetNav,{whole:true,early:true,itemSelector:'button[data-reorder-id]',scroller:()=>mobilePanel,resolve:sheetDropAt,
-    onDrop:({id,list,index})=>{dragEndedAt=performance.now();window.KPTUMenuLayout?.move(id,list,index)}}); // 끌기를 마친 뒤 따라오는 클릭은 위 닫기 처리가 삼킨다(dragEndedAt)
+    onDrop:({id,list,index})=>{dragEndedAt=performance.now();window.KPTUMenuLayout?.moveFromSheet(id,list,index)}}); // FBB1: 펼친 폴드면 하단바로 올라간 칸만큼 자리를 맞춘다 // 끌기를 마친 뒤 따라오는 클릭은 위 닫기 처리가 삼킨다(dragEndedAt)
 }
 syncMobile();
 placeSidebar();
@@ -613,11 +618,11 @@ paintSteps();
 // S71-61 HWP-노트안으로: HWP 편집은 노트 안 화면이다(노트 › HWP 편집, [노트]를 누르면 노트로).
 // NAV-조직사업합침: [조직·사업] 안 큰 탭 셋(조직 관리·사업 관리·주간 보고)은 '조직·사업 › 탭 이름'(머리 글자를 누르면 맨 앞 [조직 관리]).
 // 폰 머리줄 이름은 세 탭 모두 메뉴 이름 '조직·사업'(탭 이름은 바로 아래 큰 탭 줄이 보여 준다).
-// NAV-파일·읽기합침: [파일] 아래 [업무 자료]는 '파일 › 업무 자료'(NAV-파일안브리핑: [브리핑 룸]은 '파일 › 브리핑 룸'), [읽기] 안 세 화면은 '읽기 › 읽을 거리|저장한 글|아스날'(머리 글자를 누르면 [읽기]가 여는 첫 화면).
+// NAV-파일·읽기합침: [파일] 아래 [업무 자료]는 '파일 › 업무 자료'(V93-FT1 보강: [드라이브]는 '파일 › 드라이브' — 하위 이름이 큰 메뉴와 달라져 [읽기]처럼 머리 글자를 붙인다), [읽기] 안 세 화면은 '읽기 › 읽을 거리|저장한 글|아스날'(머리 글자를 누르면 [읽기]가 여는 첫 화면).
 // 폰 머리줄 이름은 그 화면 이름([일정]의 '할 일'처럼 — 머리줄 찾기 칸 '<화면 이름>에서 찾기'와 같은 이름, 메뉴 칸은 바로 아래 하위 탭 줄이 보여 준다, menu-sub-tabs.js).
-const GROUPS={calendar:'schedule',tasks:'schedule',diary:'schedule',projects:'reports',hwp:'note',team:'orgbiz',meetings:'orgbiz',weekly:'orgbiz',library:'files',outside:'read',recs:'read',reading:'read',arsenal:'read'};
+const GROUPS={calendar:'schedule',tasks:'schedule',diary:'schedule',projects:'reports',hwp:'note',team:'orgbiz',meetings:'orgbiz',weekly:'orgbiz',library:'files',files:'files',outside:'read',recs:'read',reading:'read',arsenal:'read'};
 const GROUP_HEAD={schedule:{name:'일정',view:'calendar'},orgbiz:{name:'조직·사업',view:'team'},reports:{name:word('사업 관리','tab'),view:'meetings'},note:{name:'노트',view:'note'},files:{name:'파일',view:'files'},read:{name:'읽기',get view(){return viewOf('read',currentFeatures())}}};
-const VIEW_NAMES={home:'홈',basket:'잊지 말기',reading:'저장한 글',calendar:'달력',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),library:'업무 자료',files:'파일',meetings:word('사업 관리','tab'),team:word('조직 관리','tab'),weekly:word('주간 보고','tab'),hwp:'HWP 편집',profile:'내 프로필',updates:'업데이트 기록',whatsnew:'업데이트 소식',lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',recs:'추천',outside:'읽을 거리',brief:'자료 요약'};
+const VIEW_NAMES={home:'홈',basket:'잊지 말기',reading:'저장한 글',calendar:'달력',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),library:'업무 자료',files:'드라이브',meetings:word('사업 관리','tab'),team:word('조직 관리','tab'),weekly:word('주간 보고','tab'),hwp:'HWP 편집',profile:'내 프로필',updates:'업데이트 기록',whatsnew:'업데이트 소식',lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',recs:'추천',outside:'읽을 거리'};
 const whereList=topline?.querySelector('[data-topline-where]');
 // APP-올인원다이어리 단계 2: 앱 이름·노조 색 화면 이름은 얼굴(app/brand/brand.mjs)에서. WORK ON+ 얼굴은 글자 그대로.
 const APP_TITLE=APP_NAME;

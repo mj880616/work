@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openRowMenuOn } from './helpers/finger.mjs'; // PCM5: 넓은 화면·마우스 기기는 폴더 줄 ⋯ 없이 우클릭·꾹 눌러 고른 뒤 [메뉴]
 import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { clickView } from './helpers/shell-navigation.mjs';
@@ -75,7 +76,7 @@ const plainIcon = async (page, id) => { const el = folderIcon(page, id); if (awa
 // UI-폴더이름펼치기(명진 11/24 18:09): 폰 나무 이름 누르기도 펼치기·접기만이라 폰·폴드 폴더 ⋯에도 첫 줄 [이 폴더로 들어가기].
 const enterItem = () => ['이 폴더로 들어가기'];
 async function openFolderMenu(page, id) {
-  await root(page).locator(`[data-photos-fx-more="${id}"]`).first().click();
+  await openRowMenuOn(root(page).locator(`.ft-row[data-photos-folder="${id}"]`).first(), '[data-photos-fx-more]');
   await expect(page.locator('#photosFolderMenu')).toBeVisible();
 }
 async function pickFolderColor(page, id, name) {

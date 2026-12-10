@@ -101,27 +101,5 @@ for(const width of [390,1280])test(`정리함 업데이트 수정 [큰 창에서
  expect(f.errors).toEqual([]);
 });
 
-// BUG-폰바구니첨부 → ED③ 노트: the note list's own input hands its file batch to the note's new big window (#edWindow). That window
-// writes a note only (no [업데이트] switch; an update is written from the update input), and [저장] sends the input's files with the new
-// note (its id), once; the input's file list empties afterwards.
-for(const width of [390,1280])test(`노트 입력칸의 파일: [크게] 새 노트 창에서 저장하면 노트에 붙고 입력칸 비움 ${width}`,async({page})=>{
- const f=await fixture(page,width);
- await page.evaluate(()=>window.KPTURouter.go('basket'));
- // [노트] is its own menu item: the sidebar row on a PC, the [메뉴] sheet row on a phone.
- await chooseBasketKind(page,'note');
- const q=page.locator('#basketView [data-note-list] [data-quick-big]:visible').first();
- const qclip=page.locator('#basketView [data-note-list] [data-quick-file-picker] [data-basket-clip]');
- await page.locator('#basketView [data-note-list] [data-quick-input]').click();
- await chooseFile(page,qclip,'m.txt');await expect(qclip.locator('[data-basket-count]')).toHaveText('1');
- await q.click();
- const e=page.locator('#edWindow');await expect(e).toBeVisible();
- await expect(e.locator('[data-edw-attach] [data-basket-file]')).toHaveCount(1);
- const text=e.locator('.ed-window-body .ProseMirror');await text.click();await page.keyboard.insertText('파일 붙은 노트');
- await e.locator('[data-edw-save]').click();
- await expect(page.locator('#edWindow')).toHaveCount(0);
- // 창이 먼저 닫히고 파일은 그 노트의 뒤 줄에서 간다(BIZ-저장먼저닫기 2차) — 닫힌 직후 바로 세지 않고 보낼 때까지 기다린다(STAB: CI shard 5).
- await expect.poll(()=>f.uploads.length).toBe(1);
- expect(f.notes).toHaveLength(1);expect(f.uploads).toHaveLength(1);expect(f.uploads[0]).toContain('filename="m.txt"');expect(f.uploads[0]).toContain('name="note_id"');
- await expect(qclip.locator('[data-basket-count]')).toBeHidden();
- expect(f.errors).toEqual([]);
-});
+// BUG-폰바구니첨부 → ED③ 노트 → NQ1(2026-12-09): 노트 목록 입력 줄은 없어 그 파일을 새 노트 창으로 넘기는 길도 없다 — 새 노트 창 [📎 첨부]는
+// tests/app-e2e/note-save-first.spec.mjs·note-file-attach.spec.mjs가 본다.

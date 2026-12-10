@@ -77,33 +77,32 @@ const fileBuffer = name => ({name, mimeType: 'application/pdf', buffer: Buffer.f
 const noFrameWidth = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
 for (const width of [390, 1280]) {
-  test(`note input clip: text + file adds the note, then the file with its id; files only is titled by the file ${width}`, async ({page}) => {
+  // NQ1(2026-12-09): 노트 목록 입력 줄(클립)은 없다 — 새 노트의 파일은 [+ 새 노트] 큰 창 [📎 첨부]로 받는다(같은 노트 첨부 서버 길).
+  test(`new note window [📎 첨부]: text + file adds the note, then the file with its id; files only is titled by the file ${width}`, async ({page}) => {
     const f = await fixture(page, width);
-    const bar = page.locator('[data-note-list] [data-home-quick]'), clip = bar.locator('[data-quick-file-picker] .basket-clip');
-    await expect(clip).toBeVisible(); await expect(clip).toHaveAccessibleName('파일 첨부');
-    // 44px touch target, inside the docked bar on a phone / before [추가] on a PC.
-    const box = await clip.boundingBox(); expect(box.height).toBeGreaterThanOrEqual(32);
-    await bar.locator('input[type=file]').setInputFiles([fileBuffer('교섭 일정.pdf')]);
-    await expect(bar.locator('[data-basket-file]')).toContainText('교섭 일정.pdf');
-    await expect(clip.locator('[data-basket-count]')).toHaveText('1');
-    await bar.locator('[data-quick-input]').fill('교섭 준비');
-    if (process.env.CAPTURE_DIR) await page.screenshot({path: `${process.env.CAPTURE_DIR}/note-input-clip-${width}.png`});
-    await press(page, bar.locator('[data-quick-save]'), width);
-    // BIZ-저장먼저닫기 2차: 글(노트)이 저장되면 입력칸은 바로 풀리고, 파일은 그 노트 id로 뒤에서 올라간다(끝은 하단바 위 한 줄).
-    await expect(page.locator('#toast')).toHaveText('노트를 추가했어요.');
-    expect(f.writes[0]).toEqual({method: 'POST', body: {workspace_id: 'w', kind: 'note', title: '교섭 준비', raw_text: '교섭 준비', metadata: {markdown: false}}});
+    const openNew = async () => { await press(page, page.locator('[data-note-list] [data-note-new]'), width); await expect(page.locator('#edWindow')).toBeVisible(); return page.locator('#edWindow'); };
+    let win = await openNew();
+    await win.locator('#edwNoteAttach').setInputFiles([fileBuffer('교섭 일정.pdf')]);
+    await expect(win.locator('[data-basket-file]')).toContainText('교섭 일정.pdf');
+    await win.locator('[data-edw-title]').fill('교섭 준비');
+    await win.locator('.ed-window-body .ProseMirror').click(); await page.keyboard.type('교섭 준비 본문');
+    if (process.env.CAPTURE_DIR) await page.screenshot({path: `${process.env.CAPTURE_DIR}/note-window-clip-${width}.png`});
+    await win.locator('[data-edw-save]').click();
+    // BIZ-저장먼저닫기 2차: 글(노트)이 저장되면 창은 바로 닫히고, 파일은 그 노트 id로 뒤에서 올라간다(끝은 하단바 위 한 줄).
+    await expect(page.locator('#edWindow')).toHaveCount(0);
+    expect(f.writes[0]).toMatchObject({method: 'POST', body: {workspace_id: 'w', kind: 'note', title: '교섭 준비', raw_text: '교섭 준비 본문'}});
     await expect.poll(() => f.uploads).toEqual([{noteId: 'new-1', name: '교섭 일정.pdf', rawText: false}]);
     await expect(page.locator('#uploadDock')).toContainText('노트에 파일 1개 올렸어요');
-    await expect(bar.locator('[data-quick-input]')).toHaveValue(''); await expect(bar.locator('[data-basket-file]')).toHaveCount(0);
-    await expect(bar.locator('[data-quick-lock]')).toBeHidden();
-    // NOTE-탐색기 ②: the one-line row marks files with 📎 (its name says how many).
-    await expect(page.locator('[data-note-row="new-1"] .nx-clip')).toHaveAttribute('aria-label', '첨부 1개');
     // Files only: the first file's name is the title, the body stays empty.
-    await bar.locator('input[type=file]').setInputFiles([fileBuffer('현장 사진 모음.pdf')]);
-    await press(page, bar.locator('[data-quick-save]'), width);
+    if (width < 761) { await page.locator('[data-note-detail] [data-basket-read-text]').press('Escape'); await expect(page.locator('[data-note-detail]')).toBeHidden(); }
+    // NOTE-탐색기 ②: the one-line row marks files with 📎 (its name says how many).
+    await expect(page.locator('[data-note-row="new-1"] .nx-clip').first()).toHaveAttribute('aria-label', '첨부 1개');
+    win = await openNew();
+    await win.locator('#edwNoteAttach').setInputFiles([fileBuffer('현장 사진 모음.pdf')]);
+    await win.locator('[data-edw-save]').click();
+    await expect(page.locator('#edWindow')).toHaveCount(0);
     await expect.poll(() => f.uploads.length).toBe(2);
-    await expect(bar.locator('[data-basket-file]')).toHaveCount(0);
-    expect(f.writes[1].body).toEqual({workspace_id: 'w', kind: 'note', title: '현장 사진 모음.pdf', raw_text: '', metadata: {markdown: false}});
+    expect(f.writes.filter(w => w.method === 'POST')[1].body).toMatchObject({workspace_id: 'w', kind: 'note', title: '현장 사진 모음.pdf', raw_text: ''});
     expect(f.uploads[1]).toEqual({noteId: f.notes.find(n => n.title === '현장 사진 모음.pdf').id, name: '현장 사진 모음.pdf', rawText: false});
     expect(await noFrameWidth(page)).toBe(true);
     expect(f.errors).toEqual([]);

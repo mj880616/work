@@ -39,7 +39,7 @@ async function addOrg(page,name){
   await expect(page.locator('#soEditModal')).toBeHidden();await expect(rowOf(page,name)).toHaveCount(1);
 }
 
-for(const width of [412,1280])test(`새 담당자: [묶음 만들기]로 만들고 조직을 끌어 넣기·순서·이름 바꾸기·풀기 ${width}px`,async({page})=>{
+for(const width of [412,1280])test(`새 담당자: [목록 구분 만들기](옛 '묶음 만들기')로 만들고 조직을 끌어 넣기·순서·이름 바꾸기·풀기 ${width}px`,async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.setViewportSize({width,height:900});await page.goto(base+'?orgs=none');await phoneShell(page);
   for(const n of ['가상가지부','가상나지부','가상다지부'])await addOrg(page,n);
@@ -48,11 +48,12 @@ for(const width of [412,1280])test(`새 담당자: [묶음 만들기]로 만들�
   // 묶음 만들기는 화면 ⋯ 메뉴 줄(맨 위 줄 단추는 ⋯ 하나 — S71-35)
   await expect(page.locator('#soTeamTools button:visible')).toHaveCount(1); // ORG-머리줄한줄: 화면 이름 줄 자리(#soTeamTools)
   await page.locator('#soTeamMore').click();
-  await expect(page.locator('#soTeamMenu button').first()).toHaveText('새 담당조직'); // S71-35: 맨 위 '새 담당조직' ─ 부서·노조 묶음 만들기 ─ [묶음 만들기]
+  await expect(page.locator('#soTeamMenu button').first()).toHaveText('새 담당조직'); // ORGM1: 맨 위 [새 담당조직 · 목록 구분 만들기]
+  await expect(page.locator('#soTeamMenu button').nth(1)).toHaveText('목록 구분 만들기');
   if(SHOTS)await page.screenshot({path:`${SHOTS}/groups-screen-menu-${width}.png`});
-  await page.locator('#soTeamMenu').getByRole('button',{name:'묶음 만들기',exact:true}).click();
-  await expect(page.locator('#soGroupHeading')).toHaveText('묶음 만들기');await expect(page.locator('#soGroupName')).toBeFocused();
-  await page.locator('#soSaveGroup').click();await expect(page.locator('#soGroupStatus')).toHaveText('묶음 이름을 입력해 주세요.');
+  await page.locator('#soTeamMenu').getByRole('button',{name:'목록 구분 만들기',exact:true}).click();
+  await expect(page.locator('#soGroupHeading')).toHaveText('목록 구분 만들기');await expect(page.locator('#soGroupName')).toBeFocused();
+  await page.locator('#soSaveGroup').click();await expect(page.locator('#soGroupStatus')).toHaveText('목록 구분 이름을 입력해 주세요.');
   await page.locator('#soGroupName').fill('그 외');await page.locator('#soSaveGroup').click();await expect(page.locator('#soGroupStatus')).toContainText('쓸 수 없어요');
   await page.locator('#soGroupName').fill('병원');await page.locator('#soSaveGroup').click();await expect(page.locator('#soGroupModal')).toBeHidden();
   // 빈 묶음은 화면에만(값은 아직 없음), 조직 줄마다 손잡이
@@ -75,20 +76,20 @@ for(const width of [412,1280])test(`새 담당자: [묶음 만들기]로 만들�
   // 묶음 ⋯: [이름 바꾸기][묶음 풀기]
   await groupCard(page,'병원').locator('[data-so-group-more]').click();
   const menu=page.locator('#soGroupMenu');await expect(menu).toBeVisible();
-  expect((await menu.locator('button').allTextContents()).map(x=>x.trim())).toEqual(['이름 바꾸기','묶음 풀기']);
+  expect((await menu.locator('button').allTextContents()).map(x=>x.trim())).toEqual(['이름 바꾸기','목록 구분 풀기']);
   if(SHOTS)await page.screenshot({path:`${SHOTS}/groups-menu-${width}.png`});
   await menu.getByRole('button',{name:'이름 바꾸기'}).click();
-  await expect(page.locator('#soGroupHeading')).toHaveText('묶음 이름 바꾸기');await expect(page.locator('#soGroupName')).toHaveValue('병원');
+  await expect(page.locator('#soGroupHeading')).toHaveText('목록 구분 이름 바꾸기');await expect(page.locator('#soGroupName')).toHaveValue('병원');
   await page.locator('#soGroupName').fill('의료');await page.locator('#soSaveGroup').click();
   await expect.poll(()=>order(page)).toEqual({groups:[{name:'의료',orgs:['가상나지부','가상다지부']}],hidden:[]});
   await expect(page.locator('.so-group-heading')).toHaveText(['의료2곳','그 외1곳']);
   // 알림은 공용 작은 알림 틀(#toast.toast) — 화면 위쪽 가운데, 어두운 바탕
-  const toast=page.locator('#toast');await expect(toast).toHaveText('묶음 이름을 바꿨어요.');await expect(toast).toBeVisible();
+  const toast=page.locator('#toast');await expect(toast).toHaveText('목록 구분 이름을 바꿨어요.');await expect(toast).toBeVisible();
   const tb=await toast.boundingBox();expect(Math.abs(tb.x+tb.width/2-width/2)).toBeLessThanOrEqual(2);
   expect(await toast.evaluate(el=>getComputedStyle(el).position)).toBe('fixed');
   await headAboveList(page);
   if(SHOTS)await page.screenshot({path:`${SHOTS}/groups-filled-${width}.png`});
-  await groupCard(page,'의료').locator('[data-so-group-more]').click();await page.locator('#soGroupMenu').getByRole('button',{name:'묶음 풀기'}).click();
+  await groupCard(page,'의료').locator('[data-so-group-more]').click();await page.locator('#soGroupMenu').getByRole('button',{name:'목록 구분 풀기'}).click();
   // 묶음을 풀면 조직은 '그 외'로, 값이 비면 설정을 지운다(처음 상태 = 가나다순 한 목록)
   await expect.poll(()=>order(page)).toBeNull();
   await expect(page.locator('.so-group-heading')).toHaveCount(0);await expect(rowOf(page,'가상가지부')).toHaveCount(1);

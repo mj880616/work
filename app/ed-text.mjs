@@ -50,6 +50,9 @@ function linesOf(blocks, style, indent = '', depth = {bullet: 0, ordered: 0}) {
       case 'blockquote': push(flat(linesOf(node.content, style, indent, depth))); break;
       // NOTE-노션편집 ①(나) 접기: its first line, then what folds under it (folded or not, the letters are all there; no fold sign in letters).
       case 'toggle': push(flat(linesOf(node.content, style, indent, depth))); break;
+      // NTR2 기록 노트: 날짜 줄은 '날짜 한 줄', 상세·결과는 안의 블록 그대로.
+      case 'record_line': push(((node.attrs?.date ? node.attrs.date + ' ' : '') + textOf(node)).split('\n').map(l => indent + l)); break;
+      case 'record_detail': case 'record_body': push(flat(linesOf(node.content, style, indent, depth))); break;
       case 'bullet_list': case 'ordered_list': {
         const start = node.type === 'ordered_list' ? (node.attrs?.order ?? 1) : 0;
         const lines = [];
@@ -123,10 +126,14 @@ function blocksHtml(blocks, pad = '', depth = {bullet: 0, ordered: 0}) {
       case 'photo_row': return `<p style="${P};text-align:center">${esc((node.content || []).map(photoText).join(' '))}</p>`;
       case 'file': return `<p style="${P}">${pad}${esc(fileText(node))}</p>`;
       case 'blockquote': return blocksHtml(node.content, pad + '&nbsp;&nbsp;', depth);
+      case 'record_line': return `<p style="${P}">${pad}${node.attrs?.date ? esc(node.attrs.date) + ' ' : ''}${inlineHtml(node) || '<br>'}</p>`;
+      case 'record_detail': case 'record_body': return blocksHtml(node.content, pad, depth);
       case 'toggle': {
         const [first, ...rest] = node.content || [];
-        const head = first && first.type === 'paragraph' ? `<p style="${P}">${pad}${inlineHtml(first)}</p>` : '';
-        return head + blocksHtml(first && first.type === 'paragraph' ? rest : node.content, pad + '&nbsp;&nbsp;', depth);
+        // TGH1: a heading ▸ line goes to 한글 as the same heading (size·bold) as anywhere else.
+        const line = first && (first.type === 'paragraph' || first.type === 'heading');
+        const head = !line ? '' : first.type === 'heading' ? blocksHtml([first], pad, depth) : `<p style="${P}">${pad}${inlineHtml(first)}</p>`;
+        return head + blocksHtml(line ? rest : node.content, pad + '&nbsp;&nbsp;', depth);
       }
       case 'bullet_list': case 'ordered_list': {
         const start = node.type === 'ordered_list' ? (node.attrs?.order ?? 1) : 0;

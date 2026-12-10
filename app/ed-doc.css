@@ -11,9 +11,10 @@
 .ed-doc .ed-body2{font-size:var(--ds-text-read,15px)}
 .ed-doc .ed-body3{font-size:13px;color:var(--kptu-muted)}
 .ed-doc .ed-h{margin:1.1em 0 .45em;font-weight:var(--ds-weight-medium,600);line-height:1.35;color:var(--kptu-ink)}
-.ed-doc .ed-h1{font-size:24px}
-.ed-doc .ed-h2{font-size:20px}
-.ed-doc .ed-h3{font-size:17px}
+/* TGH1(요청 3973): 제목 크기 접기 줄의 꺾쇠 자리(편집기 [꺾쇠] 단추·읽기 꺾쇠)도 그 제목과 같은 크기 기준(새 크기 값 없음). */
+.ed-doc .ed-h1,.ed-input .ed-toggle-h1>.ed-toggle-btn,.ed-doc .ed-toggle-sum-h1>.kptu-chev{font-size:24px}
+.ed-doc .ed-h2,.ed-input .ed-toggle-h2>.ed-toggle-btn,.ed-doc .ed-toggle-sum-h2>.kptu-chev{font-size:20px}
+.ed-doc .ed-h3,.ed-input .ed-toggle-h3>.ed-toggle-btn,.ed-doc .ed-toggle-sum-h3>.kptu-chev{font-size:17px}
 .ed-doc .ed-center{text-align:center}
 /* ED-기본기보강: 오른쪽·양쪽 정렬, 들여쓰기 1~8단(한 단 2em), 글자색·형광펜(이름만 저장, 색은 테마 토큰이라 다크 모드도 따라감) */
 .ed-doc .ed-right{text-align:right}
@@ -443,6 +444,14 @@
 .ed-doc .ed-toggle-body>.ed-p:first-child{margin-bottom:.15em}
 .ed-input .ed-toggle-btn{position:absolute;left:0;top:.1em;display:inline-flex;align-items:center;justify-content:center;width:1.2em;height:1.4em;min-height:0;padding:0;border:0;background:none;color:var(--kptu-muted);font:inherit;cursor:pointer}
 .ed-input .ed-toggle.is-closed>.ed-toggle-body>:not(:first-child){display:none}
+/* TGH1(요청 3973): 접기 줄이 제목 1~3이면 그 줄은 다른 곳의 제목과 같은 크기·굵기(같은 .ed-h), 위 여백만 접기 줄처럼 없앤다.
+   꺾쇠는 그 제목 줄 높이의 가운데(편집기: 단추 높이 = 제목 줄 높이, 읽기: summary 가운데 맞춤), 꺾쇠 그림은 본문 꺾쇠와 비슷한 크기(.75em). */
+.ed-doc .ed-toggle-body>.ed-h:first-child,.ed-doc .ed-toggle-sum>.ed-h{margin-top:0;margin-bottom:.15em}
+.ed-input .ed-toggle-hh>.ed-toggle-btn{top:0;height:1.35em}
+.ed-input .ed-toggle-hh>.ed-toggle-btn>.kptu-chev,.ed-doc details.ed-toggle>summary.ed-toggle-sum-h>.kptu-chev{width:.75em;height:.75em}
+.ed-doc details.ed-toggle>summary.ed-toggle-sum-h{display:flex;align-items:center}
+.ed-doc details.ed-toggle>summary.ed-toggle-sum-h>.kptu-chev{top:auto}
+.ed-doc details.ed-toggle>summary.ed-toggle-sum-h>.ed-h{flex:1 1 auto;min-width:0;margin-bottom:0}
 /* NOTE-노션편집 ①(나) 블록 편집: 켜면 글 왼쪽에 손잡이 ⋮⋮ 자리(조금 넓은 왼쪽 여백)만 생기고, 끄면 지금 글쓰기 화면 그대로(테두리·여백 표시 없음). */
 .ed-has-blocks .ed-box{position:relative}
 .ed-blocks-on:not(.ed-blocks-touch) .ed-input{padding-left:34px}
@@ -454,6 +463,13 @@
 .ed-grip:hover,.ed-grip[aria-expanded="true"]{background:var(--kptu-surface-subtle);color:var(--kptu-ink)}
 .ed-grip:focus-visible{outline:2px solid var(--kptu-info);outline-offset:1px}
 .ed-grip[hidden],.ed-drop-line[hidden]{display:none}
+/* NOTE-폰줄손잡이(요청 3723, 추천안 docs/design/mockups/phone-line-grips.html): 폰 노트 편집기는 맨 위 블록마다 글 칸의 원래 왼쪽 여백 안에 연한 ⠿.
+   여백을 넓히지 않으므로 글 폭·줄 간격은 그대로. 누르는 칸 = 여백 폭 × 기준 높이(--ds-compact-height-sm), 끄는 동안은 숨긴다. 자리는 ed-blocks.js paintRail 한 곳. */
+.ed-line-grips{position:absolute;top:0;z-index:3;height:0}
+.ed-line-grips[hidden],.ed-dragging .ed-line-grips{display:none}
+.ed-line-grip{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center;height:var(--ds-compact-height-sm);min-height:0;margin:0;padding:0;border:0;border-radius:var(--ds-radius-control,6px);background:transparent;color:var(--kptu-faint);transform:translateY(-50%);touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.ed-line-grip svg{width:14px;height:14px}
+.ed-line-grip[aria-expanded="true"],.ed-line-grip[data-ed-armed]{background:var(--kptu-surface-subtle);color:var(--kptu-ink)}
 .ed-dragging,.ed-dragging *{cursor:grabbing}
 .ed-dragging .ed-input{-webkit-user-select:none;user-select:none}
 .ed-drop-line{position:absolute;z-index:4;height:2px;border-radius:1px;background:var(--kptu-primary);pointer-events:none}
@@ -504,3 +520,11 @@
 .ed-fmtpop .ed-fmt-strike{text-decoration:line-through;font-size:var(--ds-text-row,13px)}
 .ed-fmtpop .ed-fmt-swatch .ed-hl,.ed-fmtpop .ed-fmt-swatch .ed-c{padding:0 5px;border-radius:3px;font-size:var(--ds-text-row,13px)}
 .ed-fmtpop-sep{align-self:stretch;width:var(--ds-line-width,1px);margin:4px 3px;background:var(--ds-line,var(--kptu-border))}
+/* NTR2 기록 노트(docs/design/note-records-stage2.md): 날짜 줄 = 날짜 칩 + 한 줄, 상세·결과 = 왼쪽 가는 선. 서버가 맞추는 블록이라 편집기에서는 고르기만 된다. */
+.ed-doc .ed-rec-line{display:flex;align-items:baseline;gap:.5em;margin:.9em 0 .3em;font-weight:var(--ds-weight-medium,500)}
+.ed-doc .ed-rec-date{flex:none;padding:.05em .55em;border-radius:var(--ds-chip-radius,999px);background:var(--kptu-surface-subtle);color:var(--kptu-muted);font-size:var(--ds-text-meta);font-weight:var(--ds-weight-regular,400);font-variant-numeric:tabular-nums}
+.ed-doc .ed-rec-text{min-width:0;overflow-wrap:anywhere}
+.ed-doc .ed-rec-block{margin:.2em 0 .6em;padding-left:.75em;border-left:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border))}
+.ed-doc .ed-record-body{margin-top:0}
+.ed-input .ed-rec-locked{cursor:default}
+.ed-input .ed-rec-locked.ProseMirror-selectednode{outline:var(--ds-line-width,1px) solid var(--kptu-accent,var(--ds-line));outline-offset:.15em;border-radius:var(--ds-radius-control,8px)}
