@@ -9,7 +9,7 @@
 // - 연결선: 손잡이(상·하·좌·우)를 끌어 다른 카드에 놓으면 화살표(놓은 곳에 가까운 변). 기본 곡선·실선·끝에 화살촉. 선을 누르면 작은 메뉴
 //   [실선|점선] [직선으로] [→|↔|없음] [뒤집기] [글자] [삭제]. 카드를 옮기면 선이 따라온다. 선 계산은 note-board-links-model.mjs,
 //   저장은 부르는 쪽(onLinkAdd·onLinkChange·onLinkRemove → note-board-links-data.js, 서버 표 app_note_board_links).
-//   S68-38c(명진 11/23 08:32): 새 선은 직선. 선 위 아무 곳을 누른 채 끌면 그 점을 지나는 곡선(끄는 동안 바로 보임, 판 이동보다 먼저),
+//   S68-38c(명진 11/23 08:32): 새 선은 직선. 고른 선(먼저 짧게 눌러 고름, 이슈 3674) 위를 누른 채 끌면 그 점을 지나는 곡선(끄는 동안 바로 보임, 안 고른 선 위 끌기는 판 이동),
 //   거의 일직선으로 되돌리면 직선. 짧게 누르면 선 메뉴(끌기/누르기는 움직인 거리로 구분). 지나는 점은 두 끝점 기준 상대 위치로 저장(카드를 옮겨도 따라옴).
 // - 생각 지도 상자(S69-82, 명진 11/24 23:51 "전체를 브레인 스토밍 마인드맵 하게", 설계 docs/design/note-board-mindmap.md — 옛 S68-38c 글 상자를 바꿈):
 //   그 보드에만 있는 짧은 글(노트가 아님, 서버 표 app_note_board_texts). [+ 주제]·빈 곳 두 번 누르기(PC 더블클릭) = 혼자 선 상자(뿌리).
@@ -403,7 +403,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     const look = [l.color != null ? `--nb-line-c:${lineVar(l.color)}` : '', l.width ? `--nb-line-w:${l.width}px` : ''].filter(Boolean).join(';');
     const free = isPointEnd(l, 'from') && isPointEnd(l, 'to') && !isBent(l);
     const grips = sel && !l.pending && linesReady() ? ['from', 'to'].map(side => { const p = side === 'from' ? g.from : g.to; return `<circle class="nb-lend" cx="${Math.round(p.x)}" cy="${Math.round(p.y)}" r="7" data-nb-lend="${side}" data-nb-lend-of="${esc(l.id)}"><title>${side === 'from' ? '시작' : '끝'} 끝 옮기기 · 상자에 놓으면 붙음</title></circle>`; }).join('') : '';
-    return `<path class="nb-line${l.dash === 'dashed' ? ' nb-dashed' : ''}"${look ? ` style="${look}"` : ''} d="${g.d}" marker-start="${start}" marker-end="${end}"/>${label}<path class="nb-hit" d="${g.d}" tabindex="0" role="button" aria-label="${esc(lineLabel(l))}" aria-haspopup="dialog" aria-description="${free ? '누르면 메뉴, 끌면 옮기기' : '누르면 메뉴, 끌면 곡선'}" data-nb-hit="${esc(l.id)}"${free ? ' data-nb-free-line' : ''}/>${grips}`;
+    return `<path class="nb-line${l.dash === 'dashed' ? ' nb-dashed' : ''}"${look ? ` style="${look}"` : ''} d="${g.d}" marker-start="${start}" marker-end="${end}"/>${label}<path class="nb-hit" d="${g.d}" tabindex="0" role="button" aria-label="${esc(lineLabel(l))}" aria-haspopup="dialog" aria-description="${free ? '누르면 메뉴, 끌면 옮기기' : '누르면 선택, 선택한 뒤 끌면 곡선'}" data-nb-hit="${esc(l.id)}"${free ? ' data-nb-free-line' : ''}/>${grips}`;
   }
   const placeOfNow = id => {
     if (drag?.moving && drag.now) { if (drag.id === id) return drag.now; const g = drag.group?.find(k => k.id === id); if (g?.now) return {...g.place, ...g.now}; }
@@ -1131,7 +1131,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   }
 
   // ---- 선 가운데 끌어 곡선(조절점 하나, 끄는 동안 바로 보임) ----
-  function cancelBend() { if (!bend) return; const b = bend; bend = null; dragOn(false); const l = links.find(k => k.id === b.id); if (l && lineEls.has(l.id)) paintLine(l); }
+  function cancelBend() { if (!bend) return; const b = bend; bend = null; dragOn(false); showMenuAgain(); const l = links.find(k => k.id === b.id); if (l && lineEls.has(l.id)) paintLine(l); }
   function followBend(e) {
     const l = links.find(k => k.id === bend.id); if (!l) { cancelBend(); return; }
     const g = linkGeometry(lineEndRect(l, 'from'), lineEndRect(l, 'to'), {...l, shape:'line', bend_x:null, bend_y:null});
@@ -1139,7 +1139,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     paintLine(l);
   }
   function finishBend() {
-    const b = bend; bend = null; dragOn(false); bendEnded = true; // 끌기 끝에 따라오는 click은 메뉴가 아니다(다음 누름에서 풀림)
+    const b = bend; bend = null; dragOn(false); bendEnded = true; showMenuAgain(); // 끌기 끝에 따라오는 click은 메뉴가 아니다(다음 누름에서 풀림). 선은 고른 채(이어 휘기)
     const l = links.find(k => k.id === b.id); if (!l) return;
     const patch = bendPatch(b.now);
     if (Object.entries(patch).every(([k, v]) => l[k] === v)) { if (lineEls.has(l.id)) paintLine(l); return; }
@@ -1750,10 +1750,12 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
       return;
     }
     const hit = e.target.closest?.('[data-nb-hit]');
-    if (hit) { // 선: 끌면 곡선(판 이동보다 먼저), 짧게 누르면 메뉴(click이 맡는다)
+    if (hit) { // 선: 짧게 누르면 고르기·메뉴. BOARD-선고른뒤휘기(이슈 3674): 고른 선만 끌면 곡선, 안 고른 선 위 끌기는 빈 곳과 같은 판 이동(휘지 않음)
       const l = links.find(k => k.id === hit.dataset.nbHit);
-      if (l && !l.pending && hit.hasAttribute('data-nb-free-line') && linesReady()) lmove = {id:l.id, pointerId:e.pointerId, x:e.clientX, y:e.clientY, start:pointOf(e), touch:e.pointerType !== 'mouse', moved:false, dx:0, dy:0};
-      else if (l && !l.pending) bend = {id:l.id, pointerId:e.pointerId, x:e.clientX, y:e.clientY, touch:e.pointerType !== 'mouse', moved:false, now:null};
+      const free = l && !l.pending && hit.hasAttribute('data-nb-free-line') && linesReady();
+      if (free) lmove = {id:l.id, pointerId:e.pointerId, x:e.clientX, y:e.clientY, start:pointOf(e), touch:e.pointerType !== 'mouse', moved:false, dx:0, dy:0};
+      else if (l && !l.pending && lineSel === l.id) bend = {id:l.id, pointerId:e.pointerId, x:e.clientX, y:e.clientY, touch:e.pointerType !== 'mouse', moved:false, now:null};
+      else if (l && !l.pending) pan = {pointerId:e.pointerId, x:e.clientX, y:e.clientY, view:{...view}, moved:false, line:l.id}; // 잡기는 움직인 뒤에(짧게 누름의 click이 선에 가야 메뉴가 바깥 누름으로 닫히지 않는다)
       return;
     }
     // 빈 곳: 손가락 = 판 이동, 마우스 = 사각형 고르기(marquee-select가 mousedown에서 맡는다) — 끌지 않고 떼면 고르기 풀기.
@@ -1783,7 +1785,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (bend && e.pointerId === bend.pointerId) {
       if (!bend.moved) {
         if (Math.hypot(e.clientX - bend.x, e.clientY - bend.y) <= (bend.touch ? SLOP : 4)) return;
-        bend.moved = true; dragOn(true); closeLineMenu();
+        bend.moved = true; dragOn(true); if (menu?.el && !menu.el.hidden) menu.el.style.visibility = 'hidden'; // 고른 채 휜다(메뉴는 끄는 동안만 숨김, 놓으면 다시)
         try { scroll.setPointerCapture(e.pointerId); } catch { /* 잡기 실패해도 움직임은 받는다 */ }
       }
       e.preventDefault(); followBend(e); return;
@@ -1803,7 +1805,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (pan && e.pointerId === pan.pointerId) {
       const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
       if (!pan.moved && Math.hypot(dx, dy) <= (e.pointerType === 'mouse' ? 3 : SLOP)) return;
-      if (!pan.moved) { pan.moved = true; dragOn(true); box.classList.add('nb-panning'); }
+      if (!pan.moved) { pan.moved = true; dragOn(true); box.classList.add('nb-panning'); if (pan.line) try { scroll.setPointerCapture(e.pointerId); } catch { /* 잡기 실패해도 움직임은 받는다 */ } }
       e.preventDefault(); setView({...pan.view, x:pan.view.x + dx, y:pan.view.y + dy}); return;
     }
     if (!drag || e.pointerId !== drag.pointerId) return;
@@ -1840,6 +1842,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (tdrag && e.pointerId === tdrag.pointerId) { if (e.type === 'pointercancel') cancelTextDrag(); else { if (tdrag.moving) tdrag.last = {clientX:e.clientX, clientY:e.clientY, altKey:e.altKey}; finishTextDrag(e); } return; } // 손 뗀 자리 그대로(마지막 움직임이 늦어도)
     if (pan && e.pointerId === pan.pointerId) {
       const p = pan; pan = null; dragOn(false); box.classList.remove('nb-panning');
+      if (p.line && !p.moved) { if (e.type !== 'pointercancel' && Date.now() >= linesQuietUntil) { bendEnded = true; openLineMenu(p.line, e.clientX, e.clientY); } return; } // 안 고른 선 짧게 누름 = 고르기·메뉴
       if (!p.moved && e.type !== 'pointercancel') { // 빈 곳 누름 = 고르기 풀기(쓰던 상자는 저장), 폰에서 빠르게 두 번 = 새 상자
         // S69-82: 쓰던 상자는 여기서 바로 저장한다. 입력칸이 초점을 잃는 것(blur)에만 기대면, 폰이 이 누름을 두 번 누르기 손짓으로 삼켜
         // 흉내 마우스 누름이 오지 않을 때 입력칸이 열린 채 남았다.
@@ -2393,7 +2396,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     const o = links.find(k => k.id === was); if (o && lineEls.has(was)) paintLine(o);
     if (focus && id) lineEls.get(id)?.querySelector('.nb-hit')?.focus({preventScroll:true});
   }
-  function closeLineMenuIfOutside(target) { if (menu && !menu.el.hidden && !menu.el.contains(target)) closeLineMenu(); }
+  function closeLineMenuIfOutside(target) { if (menu && !menu.el.hidden && !menu.el.contains(target) && !lineEls.get(menu.id)?.contains(target)) closeLineMenu(); } // 고른 선 위 누름은 바깥이 아니다(고른 채 끌어 휘기, 이슈 3674)
   async function lineAction(b) {
     const l = links.find(k => k.id === menu?.id); if (!l) { closeLineMenu(); return; }
     if (b.hasAttribute('data-nb-lm-tint')) { menu.tintOpen = !menu.tintOpen; refreshMenu(); return; } // 색 칸은 눌러야 펼침(메뉴를 작게)
