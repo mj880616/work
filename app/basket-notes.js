@@ -71,7 +71,7 @@ import {docIconBtn} from './icons.js';
 import { zoomFoldControl, zoomScale, bindZoomKeys, NOTE_ZOOM_EVENT } from './note-zoom.js'; // NOTE-내용확대축소: 노트 글·HTML 첨부 내용만 배율 // NOTE-목록에파일놓기: 목록에 PC 파일을 놓으면 그 파일로 새 노트 창
 import { mountLineWidth } from './line-width.js'; // NOTE-글폭: 노트 글 줄 폭 손잡이
 // ED③ 노트: the note's body is the new editor (note-body.js); its big window is note-window.js.
-import { dropEmptyNewLines } from './record-line-model.mjs';
+import { dropEmptyNewLines, adoptDateLines } from './record-line-model.mjs';
 import { paintDoc, paintMarkdownPhotos, docCopy, mountEditField, notePhotos, noteFiles, startValue, paintSubnoteRows } from './note-body.js';
 import { prepareSave } from './ed-window-model.mjs';
 import { toPlain } from './ed-text.mjs';
@@ -1852,7 +1852,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       // NOTE-제목서식줄고정(S61-16 ②): 제목 칸은 서식 줄과 한 묶음으로 편집기 위 띠에 들어가 위에 붙는다(닫으면 제자리로 돌아온다).
       // NTB2: 편집기는 하위 노트 블록을 놓은 본문으로 연다(블록 없는 하위 노트는 끝에, 옛 링크 줄은 블록으로 — 저장할 때 그 모양으로 굳는다).
       const made = await mountEditField(host, selected, {photos:photosFor(id), files:filesFor(id), lead:f.title.closest('label'), blocks:blocksFor(id), noteLinks:linksFor(id), tasks:noteTaskProvider(id, {rt}),
-        shape:value => (noteParentReady() ? placeSubnotes(value, childrenOf(notes, id)).value : value), records:isOrgNote(selected) ? {org:true} : null});
+        shape:value => (noteParentReady() ? placeSubnotes(value, childrenOf(notes, id)).value : value), records:{org:isOrgNote(selected)}});
       if (run !== epoch || !editing || selected?.id !== id || !host.isConnected) { made.destroy(); return; }
       field?.destroy(); field = made; subsBase = made.getValue(); paintEditTags();
     } catch { if (run === epoch && editing) say('수정 화면을 열지 못했어요. 다시 눌러 주세요.'); }
@@ -2139,7 +2139,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const recordBase = recordLinesOf(selected.doc), record = isRecordLineNote(selected);
     if (record) {
       // NRI2: 새로 넣고 글을 쓰지 않은 날짜 줄은 저장하지 않는다(빈 기록을 만들지 않음 — 설계 2-1).
-      const kept0 = dropEmptyNewLines(prep.value, recordBase); prep.value = kept0.value;
+      // NRI2 A-2: 조직 노트에 들어온 모양만 같은 날짜 줄(date_line)은 등록 줄로 — 조직 노트 안에서 넣은 날짜 줄은 모두 등록된다.
+      const kept0 = dropEmptyNewLines(isOrgNote(selected) ? adoptDateLines(prep.value) : prep.value, recordBase); prep.value = kept0.value;
       const kept = new Set(recordLinesOf(prep.value)), gone = recordBase.filter(rid => !kept.has(rid)).length;
       if (gone && !(await askConfirm(detail.querySelector('[data-note-save]'), {text:`날짜 칩을 지운 기록 ${gone}개는 휴지통으로 가고 주간 보고·업무일지에서 빠져요. 저장할까요?`, ok:'저장', danger:true}))) return {ok:false, message:''};
     }

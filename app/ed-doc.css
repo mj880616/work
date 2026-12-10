@@ -573,6 +573,9 @@
 .ed-input .ed-rec-line.is-moved{animation:ed-rec-moved .9s ease-out}
 @keyframes ed-rec-moved{from{background:var(--kptu-warning-soft)}to{background:transparent}}
 @media (prefers-reduced-motion:reduce){.ed-input .ed-rec-line.is-moved{animation:none}}
+/* NRI2 A-2: 모양만 같은 날짜 줄(조직 노트 밖) — 테두리만 있는 칩, ✓ 없음. */
+.ed-doc .ed-date-line .ed-rec-date,.ed-input .ed-date-line .ed-rec-chip{background:transparent;color:var(--kptu-muted);box-shadow:inset 0 0 0 var(--ds-line-width,1px) var(--kptu-border-strong)}
+.ed-doc .ed-date-line .ed-rec-date::after,.ed-input .ed-date-line .ed-rec-chip::after{content:none}
 
 /* NTB2 하위 노트 블록(docs/design/note-child-blocks.md 가안): 노트 그림 + 제목 한 줄, 목록 줄 높이. 읽기(button)·편집기(div) 같은 모양. */
 .ed-doc .ed-subnote{display:flex;align-items:center;gap:.45em;width:100%;box-sizing:border-box;margin:.15em 0;padding:.2em .3em;border-radius:var(--ds-radius-control,8px);color:var(--kptu-ink);line-height:1.5;text-decoration:none;cursor:pointer}

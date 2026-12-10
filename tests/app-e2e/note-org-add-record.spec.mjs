@@ -1,7 +1,7 @@
 // NRI2 조직 노트 [+ 기록](요청 #4088, docs/design/note-record-input.md 2절 A-1).
 // 조직 노트(record_kind 'org') 머리 [+ 기록] → 수정 화면, 첫 날짜 줄 위에 오늘 날짜 칩 + 빈 줄, 커서는 그 줄. 쓰고 저장하면 서버 함수 하나로(조직 기록 1행은 서버가).
-// 날짜 칩을 과거로 고르면 그 순간 날짜 순서 자리로 옮기고 잠깐 칠함. 빈 채로 둔 새 줄은 저장하지 않는다. '/' › 날짜 줄은 조직 노트에서만.
-// 보통 노트에는 [+ 기록]·'/ 날짜 줄'이 없다. 날짜 줄이 하나도 없는 조직 노트도 서버 함수로 저장한다.
+// 날짜 칩을 과거로 고르면 그 순간 날짜 순서 자리로 옮기고 잠깐 칠함. 빈 채로 둔 새 줄은 저장하지 않는다.
+// 보통 노트에는 [+ 기록]이 없고 '/ 날짜 줄'은 모양만 같은 줄(등록 안 됨, A-2). 붙여넣기: 등록 줄 → 다른 노트에서는 모양만, 모양만 같은 줄 → 조직 노트에서는 새 등록 줄. 날짜 줄이 하나도 없는 조직 노트도 서버 함수로 저장한다.
 // 가짜 서버, 합성 노트만('A 조직'·'B 조직'·'메모'). PC 1280·폰 412.
 import {test, expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
@@ -181,15 +181,79 @@ for (const [name, size] of [['PC 1280', {width: 1280, height: 860}], ['폰 412',
     expect(errors).toEqual([]);
   });
 
-  test('A6 보통 노트에는 [+ 기록]도 \'/ 날짜 줄\'도 없다', async ({page}) => {
+  test('A6 보통 노트에는 [+ 기록]이 없다(\'/ 날짜 줄\'은 모양만 같은 줄 — B1)', async ({page}) => {
     const {errors} = await fixture(page);
     await openNote(page, PLAIN, '보통 글');
     await expect(addBtn(page)).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+
+  // NRI2 A-2: 다른 노트의 날짜 줄은 모양만 같다(등록 안 됨, 테두리 칩). 조직 노트에 붙여 넣으면 등록 줄(새 기록)이 된다.
+  const pasteHtml = (page, html) => page.evaluate(h => {
+    const dt = new DataTransfer(); dt.setData('text/html', h); dt.setData('text/plain', 'x');
+    document.querySelector('[data-note-detail] [data-note-body-field] .ProseMirror').dispatchEvent(new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true}));
+  }, html);
+
+  test('B1 보통 노트 \'/ 날짜 줄\' = 모양만 같은 줄(테두리 칩, ✓ 없음) — 보통 저장, 조직 기록 함수 안 부름', async ({page}) => {
+    const {saves, patches, errors} = await fixture(page);
+    await openNote(page, PLAIN, '보통 글');
     await noteMenuAction(page, 'data-note-edit', {width: size.width});
     const field = noteField(page); await expect(field).toBeVisible();
     await field.locator(':scope > p').last().click();
+    await page.keyboard.press('End'); await page.keyboard.press('Enter');
     await page.keyboard.insertText('/날짜');
-    await expect(page.locator('.ed-slash [role="option"]', {hasText: '날짜 줄'})).toHaveCount(0);
+    await press(page.locator('.ed-slash [role="option"]', {hasText: '날짜 줄'}));
+    const loose = field.locator('.ed-rec-line.ed-date-line');
+    await expect(loose).toHaveCount(1);
+    await expect(loose.locator('input.ed-rec-date-input')).toHaveAttribute('aria-label', '날짜(등록 안 됨)');
+    const after = await loose.locator('.ed-rec-chip').evaluate(el => getComputedStyle(el, '::after').content);
+    expect(after).toBe('none');
+    await page.keyboard.insertText('개인 메모 날짜');
+    await press(page.locator('[data-note-detail] [data-note-save]'));
+    await expect.poll(() => patches.filter(p => p.body.doc).length).toBe(1);
+    expect(saves).toEqual([]);
+    const sent = patches.find(p => p.body.doc).body.doc.doc.content;
+    expect(sent.filter(n => n.type === 'date_line').map(n => [n.attrs.date, JSON.stringify(n.content)])).toEqual([['2026-10-06', JSON.stringify([{type: 'text', text: '개인 메모 날짜'}])]]);
+    expect(sent.some(n => n.type === 'record_line')).toBe(false);
+    await expect(page.locator('[data-note-detail] [data-basket-read-text] .ed-date-line .ed-rec-date')).toHaveAttribute('title', '날짜(등록 안 됨)');
+    expect(errors).toEqual([]);
+  });
+
+  test('B2 붙여넣기: 조직 노트 등록 줄을 다른 노트에 붙이면 모양만 같은 줄(기록 id 안 옮김) — 보통 저장', async ({page}) => {
+    const {saves, patches, errors} = await fixture(page);
+    // 보통 노트에 조직 노트 날짜 줄(복사한 모양) 붙이기 → 기록 id 없는 date_line.
+    await openNote(page, PLAIN, '보통 글');
+    await noteMenuAction(page, 'data-note-edit', {width: size.width});
+    const field = noteField(page); await expect(field).toBeVisible();
+    await field.locator(':scope > p').last().click();
+    await page.keyboard.press('End'); await page.keyboard.press('Enter');
+    await pasteHtml(page, `<div data-pm-slice="0 0 []" class="ed-rec-line" data-rid="${RID}" data-date="2026-10-05"><span class="ed-rec-text">복사한 기록</span></div>`);
+    await expect(field.locator('.ed-date-line .ed-rec-text')).toHaveText('복사한 기록');
+    await press(page.locator('[data-note-detail] [data-note-save]'));
+    await expect.poll(() => patches.filter(p => p.body.doc).length).toBe(1);
+    const plain = patches.find(p => p.body.doc).body.doc.doc.content;
+    expect(plain.filter(n => n.type === 'date_line').map(n => n.attrs)).toEqual([{date: '2026-10-05'}]);
+    expect(JSON.stringify(plain)).not.toContain(RID);
+    expect(saves).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('B3 붙여넣기: 날짜 줄(모양만)을 조직 노트에 붙이면 새 등록 줄 — 저장은 서버 함수로', async ({page}) => {
+    const {saves, errors} = await fixture(page);
+    await press(page.locator(`[data-note-row="${EMPTY}"]`).first());
+    await press(addBtn(page));
+    const field = noteField(page); await expect(field.locator('.ed-rec-line')).toHaveCount(1);
+    await page.keyboard.insertText('먼저 쓴 기록');
+    await field.locator(':scope > p').last().click();
+    await pasteHtml(page, '<div data-pm-slice="0 0 []" class="ed-rec-line ed-date-line" data-date="2026-10-02"><span class="ed-rec-text">옮겨 온 메모</span></div>');
+    await expect(field.locator('.ed-rec-line:not(.ed-date-line) .ed-rec-text')).toHaveText(['먼저 쓴 기록', '옮겨 온 메모']);
+    await press(page.locator('[data-note-detail] [data-note-save]'));
+    await expect.poll(() => saves.length).toBe(1);
+    const lines = saves[0].p_doc.doc.content.filter(n => n.type === 'record_line');
+    expect(lines.map(n => n.attrs.date)).toEqual(['2026-10-06', '2026-10-02']);
+    expect(lines[1].attrs.rid).toMatch(/^[0-9a-f-]{36}$/);
+    expect(saves[0].p_doc.doc.content.some(n => n.type === 'date_line')).toBe(false);
     expect(errors).toEqual([]);
   });
 });
+

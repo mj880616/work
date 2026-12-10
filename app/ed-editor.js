@@ -152,7 +152,12 @@ function buildSchema(pm) {
       // 사업 보고 노트의 결과(record_body)는 지금처럼 통째 한 덩이(atom)로 읽기 전용(recordView, recordGuard).
       record_line: {group: 'block', content: 'inline*', defining: true, draggable: false,
         attrs: {rid: {default: null}, date: {default: null}, at: {default: null}},
-        toDOM: n => ['div', {class: 'ed-rec-line', 'data-rid': n.attrs.rid}, ['span', {class: 'ed-rec-text'}, 0]]},
+        toDOM: n => ['div', {class: 'ed-rec-line', 'data-rid': n.attrs.rid, 'data-date': n.attrs.date}, ['span', {class: 'ed-rec-text'}, 0]]},
+      // NRI2 A-2: 모양만 같은 날짜 줄(date_line — 조직 노트 밖, 등록 안 됨). 복사해 붙여 넣으면 등록 줄·이 줄 모두 이 모양으로 읽고(아래 붙여넣기 규칙),
+      // 조직 노트 편집기는 붙여 넣는 순간 등록 줄로 바꾼다(transformPasted — 새 기록). 기록 id를 옮겨 오지 않으므로 원래 기록은 그대로.
+      date_line: {group: 'block', content: 'inline*', defining: true, attrs: {date: {default: null}},
+        parseDOM: [{tag: 'div.ed-rec-line[data-date]', contentElement: '.ed-rec-text', priority: 60, getAttrs: el => (/^\d{4}-\d{2}-\d{2}$/.test(el.getAttribute('data-date') || '') ? {date: el.getAttribute('data-date')} : false)}],
+        toDOM: n => ['div', {class: 'ed-rec-line ed-date-line', 'data-date': n.attrs.date}, ['span', {class: 'ed-rec-text'}, 0]]},
       record_detail: {group: 'block', content: 'block*', isolating: true, draggable: false, attrs: {rid: {default: null}},
         toDOM: () => ['div', {class: 'ed-rec-block ed-record-detail'}, 0]},
       record_body: {group: 'block', content: 'block*', atom: true, selectable: true, draggable: false, attrs: {rid: {default: null}},
@@ -1103,7 +1108,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   const recordKeys = new pm.Plugin({props: {handleKeyDown: (v, e) => {
     if (e.key !== 'Backspace' || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return false;
     const {$from, empty} = v.state.selection;
-    if (!empty || $from.parent.type !== N.record_line || $from.parentOffset !== 0 || $from.depth !== 1) return false;
+    if (!empty || ($from.parent.type !== N.record_line && $from.parent.type !== N.date_line) || $from.parentOffset !== 0 || $from.depth !== 1) return false;
     unchipAt(v, $from.before(1)); return true;
   }}});
   const plugins = [recordGuard, subnoteGuard, recordKeys, noteLinkKeys, blockKeys, resizePlugin, pm.columnResizing({handleWidth: 6, cellMinWidth: 32, defaultCellMinWidth: 48, View: TableView}),
@@ -1139,7 +1144,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   const view = new pm.EditorView(box, {
     state,
     nodeViews: {columns: (node, v, getPos) => colsView(node, v, getPos), image: (node, v, getPos) => photoView(node, getPos), photo_row: (node, v, getPos) => photoRowView(node, getPos), file: node => fileView(node), subnote: node => subnoteView(node), toggle: (node, v, getPos) => toggleView(node, v, getPos),
-      record_line: (node, v, getPos) => recordLineView(node, v, getPos), record_body: node => recordView(node)},
+      record_line: (node, v, getPos) => recordLineView(node, v, getPos), date_line: (node, v, getPos) => recordLineView(node, v, getPos), record_body: node => recordView(node)},
     attributes: {class: 'ed-doc ed-input', role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, spellcheck: 'false',
       ...(placeholder ? {'data-placeholder': placeholder} : {})},
     transformPastedHTML: html => cleanPastedHtml(html, outsidePaste?.text || ''),
@@ -1153,6 +1158,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         const split = json && splitBlankLines(json, {style: at.type === N.paragraph ? at.attrs.style : DEFAULT_BODY});
         if (split && split !== json) slice = pm.Slice.fromJSON(schema, split);
       }
+      slice = dateLinesFor(slice);
       const only = slice.content.childCount === 1 && slice.content.firstChild;
       if (!only || only.type !== N.table || (slice.openStart === 0 && slice.openEnd === 0) || pm.isInTable(v.state)) return slice;
       return new pm.Slice(slice.content, 0, 0);
@@ -1322,7 +1328,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       insert: {block: node => insertBlock(node), columns: () => insertColumns(), table: () => insertBlock(newTable(2, 2)), photo: photos ? () => photoAction() : null,
         // NOTE-하위노트: '/' › 하위 노트 — 여는 곳(noteLinks.subnote)이 새 노트를 만들어 {id, title}을 주면 그 자리에 하위 노트 블록을 넣는다(실패하면 여는 곳이 알린다).
         // NRI2: '/' › 날짜 줄 — 조직 노트에서만(records.org). 커서 줄(맨 위 단 문단)을 오늘 날짜 줄로 바꿔 날짜 자리로, 그 밖에서는 [+ 기록]과 같이 맨 위에.
-        dateline: records?.org ? () => slashDateLine() : null,
+        // NRI2 A-2: 다른 노트(records.org 아님)는 모양만 같은 날짜 줄(date_line — 등록 안 됨).
+        dateline: records ? () => slashDateLine() : null,
         subnote: noteLinks?.subnote ? async () => {
           // NTB2: 링크 줄 대신 하위 노트 블록(커서 자리)을 넣는다.
           const made = await noteLinks.subnote().catch(() => null);
@@ -1886,6 +1893,18 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   }
   // NTR3 날짜 줄: [날짜 칩(달력 칸) ✕] + 고치는 한 줄. 칩은 편집기 글 밖(contenteditable=false)이라 글 고치기와 섞이지 않는다.
   // 날짜를 바꾸면 그 줄의 날짜 칸(attrs.date)만 바뀌고, ✕는 칩을 지워 보통 글로 바꾼다(저장 때 그 기록은 휴지통 — 보고에서 빠짐).
+  // NRI2 A-2 붙여넣기: 조직 노트 편집기는 날짜 줄(모양만)을 등록 줄(새 임시 id)로, 다른 편집기는 등록 줄을 모양만 같은 줄로(기록 id를 옮기지 않음).
+  // 등록 줄은 parseDOM이 없어 붙여넣기로는 늘 date_line으로 읽히므로, 여기서 조직 노트만 바꾸면 된다(다른 곳은 이미 date_line).
+  function dateLinesFor(slice) {
+    if (!records?.org) return slice;
+    let changed = false;
+    const map = frag => { const out = []; frag.forEach(n => {
+      if (n.type === N.date_line) { changed = true; out.push(N.record_line.create({rid: newRecordId(), date: n.attrs.date}, n.content)); }
+      else out.push(n.isLeaf || !n.content.size ? n : n.copy(map(n.content)));
+    }); return pm.Fragment.fromArray(out); };
+    const content = map(slice.content);
+    return changed ? new pm.Slice(content, slice.openStart, slice.openEnd) : slice;
+  }
   // NRI2 날짜 줄 넣기·옮기기(docs/design/note-record-input.md 2-1). 맨 위 단 블록을 짧은 표로 바꿔 record-line-model.mjs가 자리를 정한다.
   const topItems = d => { const out = []; d.forEach((n, off) => out.push({node: n, pos: off,
     kind: n.type === N.record_line ? 'line' : n.type === N.record_detail ? 'detail' : 'other', date: n.attrs?.date || '',
@@ -1935,6 +1954,12 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   }
   function slashDateLine() {
     const st = view.state, $f = st.selection.$from;
+    if (!records?.org) {
+      // 다른 노트: 쓰던 맨 위 단 줄을 오늘 날짜 줄(모양만)로. 목록·접기 안이면 그 맨 위 블록 아래에 새 줄.
+      if ($f.depth === 1 && $f.parent.type === N.paragraph) view.dispatch(st.tr.setNodeMarkup($f.before(1), N.date_line, {date: seoulToday()}));
+      else { const at = $f.after(1), tr = st.tr.insert(at, N.date_line.create({date: seoulToday()})); view.dispatch(tr.setSelection(pm.TextSelection.create(tr.doc, at + 1)).scrollIntoView()); }
+      view.focus(); return;
+    }
     if ($f.depth !== 1 || $f.parent.type !== N.paragraph) { addRecordLine(); return; }
     const pos = $f.before(1), date = seoulToday();
     const tr = st.tr.setNodeMarkup(pos, N.record_line, {rid: newRecordId(), date});
@@ -1944,7 +1969,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   }
   function unchipAt(v, pos) {
     const n = v.state.doc.nodeAt(pos);
-    if (!n || n.type !== N.record_line) return;
+    if (!n || (n.type !== N.record_line && n.type !== N.date_line)) return;
     v.dispatch(v.state.tr.setNodeMarkup(pos, N.paragraph, {style: DEFAULT_BODY}).scrollIntoView());
   }
   function recordLineView(node, v, getPos) {
@@ -1956,13 +1981,22 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     drop.type = 'button'; drop.className = 'ed-rec-unchip'; drop.setAttribute('aria-label', '날짜 칩 삭제(보통 글로)'); drop.title = '날짜 칩 삭제 — 이 줄은 보고에서 빠져요'; drop.textContent = '✕';
     text.className = 'ed-rec-text';
     chip.append(input, drop); dom.append(chip, text);
-    const paint = n => { dom.dataset.rid = n.attrs.rid || ''; if (input.value !== (n.attrs.date || '')) input.value = n.attrs.date || ''; };
+    // NRI2 A-2: 모양만 같은 날짜 줄은 테두리 칩(✓ 없음) — 등록되지 않음을 칩 하나로 가른다.
+    const loose = node.type === N.date_line;
+    if (loose) {
+      dom.classList.add('ed-date-line'); input.setAttribute('aria-label', '날짜(등록 안 됨)');
+      chip.title = '이 노트의 날짜 줄은 기록에 등록되지 않아요'; drop.setAttribute('aria-label', '날짜 칩 삭제(보통 글로)'); drop.title = '날짜 칩 삭제';
+    }
+    const paint = n => { if (!loose) dom.dataset.rid = n.attrs.rid || ''; if (input.value !== (n.attrs.date || '')) input.value = n.attrs.date || ''; };
     paint(node);
     input.addEventListener('change', () => {
       const pos = getPos(), cur = typeof pos === 'number' ? v.state.doc.nodeAt(pos) : null;
-      if (!cur || cur.type !== N.record_line) return;
+      if (!cur || (cur.type !== N.record_line && cur.type !== N.date_line)) return;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(input.value)) { input.value = cur.attrs.date || ''; return; }
-      if (input.value !== cur.attrs.date) setLineDate(pos, input.value);
+      if (input.value === cur.attrs.date) return;
+      // 모양만 같은 줄은 날짜만 바꾼다(기록 차례가 없는 노트 — 자리 그대로).
+      if (cur.type === N.date_line) v.dispatch(v.state.tr.setNodeMarkup(pos, null, {date: input.value}));
+      else setLineDate(pos, input.value);
     });
     drop.addEventListener('click', e => { e.preventDefault(); const pos = getPos(); if (typeof pos === 'number') { unchipAt(v, pos); v.focus(); } });
     return {dom, contentDOM: text,

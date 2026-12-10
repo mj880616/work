@@ -82,3 +82,12 @@ export function dropEmptyNewLines(value, knownRids) {
   });
   return dropped ? {value: {...value, doc: {...value.doc, content: out.length ? out : [{type: 'paragraph', attrs: {style: 'body2'}}]}}, dropped} : {value, dropped: 0};
 }
+
+// NRI2 A-2: 조직 노트 본문 맨 위 단의 모양만 같은 날짜 줄(date_line)을 등록 줄(record_line, 새 임시 id)로 — 저장 직전 한 곳.
+// 편집기가 붙여 넣을 때 이미 바꾸지만, 다른 길(옛 화면·연결 쓰기)로 들어온 줄도 조직 노트에서 저장되면 등록 줄이 된다.
+export function adoptDateLines(value, makeId = newRecordId) {
+  const list = value && value.v === 'ed1' && Array.isArray(value.doc?.content) ? value.doc.content : null;
+  if (!list || !list.some(n => n && n.type === 'date_line')) return value;
+  const content = list.map(n => (n && n.type === 'date_line' ? {...n, type: 'record_line', attrs: {rid: makeId(), date: n.attrs?.date}} : n));
+  return {...value, doc: {...value.doc, content}};
+}
