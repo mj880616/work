@@ -657,13 +657,13 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (editing && (first || (!editing.isNew && !textList.some(t => t.id === editing.id)))) endEdit(false);
     if (first) { closeBar(); textSel = null; }
     const focused = document.activeElement?.closest?.('[data-nb-card]')?.dataset.nbCard, focusLine = document.activeElement?.closest?.('[data-nb-hit]')?.dataset.nbHit;
-    const focusText = document.activeElement?.closest?.('.nb-tx') ? document.activeElement.closest('[data-nb-text]')?.dataset.nbText : null;
+    const focusText = document.activeElement?.closest?.('.nb-tx') ? liveText(document.activeElement.closest('[data-nb-text]')?.dataset.nbText) : null;
     opts = {visible, pickActive, removable};
     if (first) focusRoot = focusOf.get(boardKey) ?? null; // S71-52 ②: 보드마다 보던 가지(이번 접속만)
     key = boardKey;
     pendingBox?.querySelectorAll('[data-nb-pend]').forEach(el => { el.hidden = el.dataset.nbPendKey !== key; }); // BOARD-파일바로: 올리는 칸은 그 보드에서만
     texts = textList; textById = new Map(textList.map(t => [t.id, t])); shadowTexts(textList);
-    if (textSel && !textById.has(textSel)) textSel = null;
+    textSel = liveText(textSel);
     places = layoutBoard(notes, folderOf, placeOf); shadowPlaces(); shown = notes; byId = new Map(notes.map(n => [n.id, n]));
     infoOf = new Map(notes.map(n => { const fid = folderOf(n); return [n.id, {...cardText(n, fid), folderId:fid, color:fid ? colorOfFolder(fid) : null, picked:isPicked(n.id)}]; }));
     renderTexts(); // S71-51: 카드 아래 가지는 카드 자리로 배치하므로 카드 자리(places) 다음에
@@ -697,10 +697,10 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (lmove && !list.some(l => l.id === lmove.id && !l.pending)) { lmove = null; dragOn(false); }
     if (editing && !editing.isNew && !textList.some(t => t.id === editing.id)) endEdit(false);
     texts = textList; textById = new Map(textList.map(t => [t.id, t])); shadowTexts(textList);
-    if (textSel && !textById.has(textSel)) textSel = null;
+    textSel = liveText(textSel);
     if (wire && !places.has(wire.from) && !textById.has(wire.from)) cancelWire();
     const focusLine = document.activeElement?.closest?.('[data-nb-hit]')?.dataset.nbHit;
-    const focusText = document.activeElement?.closest?.('.nb-tx') ? document.activeElement.closest('[data-nb-text]')?.dataset.nbText : null;
+    const focusText = document.activeElement?.closest?.('.nb-tx') ? liveText(document.activeElement.closest('[data-nb-text]')?.dataset.nbText) : null;
     renderTexts();
     if ([...multi].some(k => !okMulti(k))) setMulti(multi);
     links = list; linkOn = new Set(list.filter(lineOn).map(l => l.id)); indexLinks();
@@ -724,6 +724,9 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   const dragOn = on => document.documentElement.classList.toggle('nb-drag-on', on);
 
   // ---- 고르기 ----
+  // STAB-main간헐(#4041): 저장 중(임시 id)에 고르거나 초점을 둔 상자는 저장 답으로 id가 바뀌어도 저장된 상자로 잇는다(idNow — 바뀐 id 한 곳).
+  // 없어진 상자면 null. paint·relink가 목록을 받을 때 고르기·초점 둘 다 이 길로.
+  function liveText(id) { if (!id || textById.has(id)) return id || null; const now = idNow(id); return textById.has(now) ? now : null; }
   function selectText(id) {
     if (textSel === id) return;
     textEls.get(textSel)?.classList.remove('nb-sel');

@@ -205,6 +205,10 @@ async function watchDrive(context){
   await context.route('https://drive.google.com/**',route=>{urls.push(route.request().url());return route.fulfill({status:200,contentType:'text/html',body:'<title>drive</title>'})});
   return urls;
 }
+// STAB-main간헐(#4041): 편집 창은 연결 줄(사업영역·조직)을 다 읽으면 길어져 폰에서 창 전체가 위로 옮겨 간다. 칸마다 따로 boundingBox()로 재면
+// 그 사이에 창이 옮겨 가 서로 다른 순간의 자리를 견주게 된다(CI: 제목 칸은 옮기기 전, 첨부 줄은 옮긴 뒤 → 첨부가 제목 위로 읽힘).
+// 견주는 칸들은 한 번에(같은 그림 순간에) 잰다. 선택자마다 첫 요소.
+const sameFrame=(page,sels)=>page.evaluate(sels=>Object.fromEntries(Object.entries(sels).map(([k,s])=>{const r=document.querySelector(s).getBoundingClientRect();return[k,{x:r.x,y:r.y,width:r.width,height:r.height}]})),sels);
 const withLines=['내 메모',line('n1','회의록 최종.pdf'),line('n2','자료 모음.xlsx')].join('\n');
 
 test('phone: edit window shows 첨부 under 할 일, the memo box holds only the memo, 열기 and 내려받기 use Drive',async({browser})=>{
@@ -216,7 +220,7 @@ test('phone: edit window shows 첨부 under 할 일, the memo box holds only the
   await expect(page.locator('#gtEditNotes')).toHaveValue('내 메모');
   await expect(att.locator('.gt-att-name')).toHaveText(['회의록 최종.pdf','자료 모음.xlsx']);
   // Right under the 할 일 box, above the 기한 row.
-  const t=await page.locator('#gtEditTitle').boundingBox(),a=await att.boundingBox(),d=await page.locator('#gtEditDue').boundingBox();
+  const {t,a,d}=await sameFrame(page,{t:'#gtEditTitle',a:'#gtEditAttach',d:'#gtEditDue'});
   expect(a.y).toBeGreaterThanOrEqual(t.y+t.height-1);expect(a.y+a.height).toBeLessThanOrEqual(d.y+1);
   // 줄 안에 테두리 단추가 없다(⋯ 하나와 이름만).
   expect(await att.locator('.gt-att-row').first().evaluate(r=>[...r.querySelectorAll(':scope > button')].filter(b=>{const c=getComputedStyle(b);return parseFloat(c.borderTopWidth)>0&&!/rgba\(0, 0, 0, 0\)|transparent/.test(c.borderTopColor)}).length)).toBe(0);
@@ -277,7 +281,7 @@ for(const viewport of [{width:412,height:915}]){
     await expect(att.locator('.gt-att-row').first().locator('.gt-att-open')).toHaveAttribute('data-fa-menu','open');
     await expect(att.locator('.gt-att-row').first().locator('.row-more-menu button')).toHaveText(['내려받기','교체','빼기']);
     // 이름과 ⋯가 한 줄.
-    const n=await att.locator('.gt-att-row').first().locator('.gt-att-open').boundingBox(),m=await att.locator('.gt-att-row').first().locator('details.row-more>summary').boundingBox();
+    const {n,m}=await sameFrame(page,{n:'#gtEditAttach .gt-att-row .gt-att-open',m:'#gtEditAttach .gt-att-row details.row-more>summary'});
     expect(Math.abs((n.y+n.height/2)-(m.y+m.height/2))).toBeLessThan(8);
     expect(await noSideScroll(page)).toBe(true);
 
