@@ -9,7 +9,7 @@
 //   처음 한 장을 옮기는 순간 아직 저장 안 된 노트들도 지금 보이는 자리로 함께 저장한다(다른 칸이 튀지 않게, basket-notes.js).
 // - S69-88(명진 11/25 02:46~02:48 "크기 조절 … 높이 폭 모두", "노트 내용, 링크는 유지하더라도 텍스트는 다르게"): 카드 자리 값에 손으로 정한 크기(w·h, 비면 CARD_W×CARD_H)와
 //   그 보드에서만 보일 글자(label, 비면 노트 제목)를 함께 둔다 — {x, y, r, z, w?, h?, label?}. 노트 제목·내용·연결은 그대로(누르면 그 노트가 열림).
-// - BOARD-사진붙이기(요청 #3673): 사진 카드 자리 값에 묶음 표시 stack('s' + 6~12자)을 함께 둔다 — {…, stack?}. 계산은 note-board-stack-model.mjs.
+// - BOARD-사진붙이기(요청 3673): 사진 카드 자리 값에 묶음 표시 stack('s' + 6~12자)을 함께 둔다 — {…, stack?}. 계산은 note-board-stack-model.mjs.
 // - 칸 기본 크기는 모두 같다(CARD_W×CARD_H). 색은 폴더마다 다른 연한 색(tone 0~7, 노랑 없음 — 색 값은 basket.css), 폴더 없음은 'none'.
 import { clampCoord, okCoord, COORD_LIMIT } from './note-board-coord.mjs';
 import { cardLook } from './note-board-decor-model.mjs';

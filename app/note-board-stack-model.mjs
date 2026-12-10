@@ -1,4 +1,4 @@
-// BOARD-사진붙이기 ①(요청 #3673, 사용자 2026-12-11 결정 '추천대로' — 시안 docs/design/approved/board-photo-stack-crop.html ①A):
+// BOARD-사진붙이기 ①(요청 3673, 사용자 2026-12-11 결정 '추천대로' — 시안 docs/design/approved/board-photo-stack-crop.html ①A):
 // 보드 사진 카드 위아래 붙이기(묶음) 계산(화면 없음, 시험 가능). 그리는 곳·저장 길은 note-board.js 한 곳(카드 자리 저장 onMove).
 // - 사진 카드를 끌어 다른 사진 카드의 위·아래 가장자리(그 카드 높이의 STACK_EDGE = 1/4)에 놓으면 그 위·아래에 같은 폭으로 붙어 한 묶음이 된다.
 //   가운데에 놓으면 지금처럼 자리 바꾸기(B18, note-board-swap-model.mjs). 좌우로 붙이기는 하지 않는다(사용자 결정 ④).
