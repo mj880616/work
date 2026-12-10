@@ -5,6 +5,7 @@ import { basketKindButton, openKindMenu } from './helpers/basket-kind.mjs';
 import { edWin } from './helpers/note-editor.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 import { makePdf, longReportPages } from '../fixtures/doc-to-note/long-pdf.mjs';
+import { makeDesignPdf } from '../fixtures/doc-to-note/design-pdf.mjs';
 // NOTE-파일로노트 2단계(요청 #4019, 설계 docs/design/doc-to-note.md, 사용자 결정 2026-12-10: 가 D+C · 나 A · 다 A · AI 읽기 켬).
 // 새 노트 창 주소 줄 [파일] → PDF·HWPX를 고르면 맨 위 노트가 바로 생기고(창 닫힘), 뒤에서 읽어 장마다 하위 노트·그림은 그 노트 첨부·맨 위 노트에 원본·연결 줄.
 // 실패하면 만들다 만 하위 노트는 휴지통으로(DELETE), 맨 위 노트는 남아 [다시 시도]. PC는 노트 목록에 끌어 놓아도 된다([노트로 만들기]/[첨부만]).
@@ -129,6 +130,33 @@ for (const width of [412, 1280]) {
     expect(f.other).toEqual([]);
     expect(f.errors).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
+// DOCIMP3(사용자 2026-12-10: 사진 많은 PDF에서 '올리지 못한 사진'이 줄줄이 나옴): 지어낸 디자인 PDF — 큰 사진 쪽·스캔 쪽·깨진 글꼴 쪽은 쪽 그림,
+// 보통 쪽 사진(RGB·CMYK·투명 가리개)은 그림마다. 모든 그림 자리가 실제 사진으로 채워지고('올리지 못한 사진' 0), 자간 넓은 제목은 붙어서 나온다.
+for (const width of [412, 1280]) {
+  test(`사진 많은 디자인 PDF: 그림 자리 모두 실제 사진(쪽 그림 3장 + 그림 3장), 자간 넓은 제목은 붙은 글 ${width}`, async ({page}) => {
+    const f = await fixture(page, width);
+    await chooseFile(page, '가상 소책자.pdf', makeDesignPdf(), 'application/pdf');
+    await expect(edWin(page)).toHaveCount(0);
+    await noticeIs(page, /^노트 \d+개를 만들었어요\.$/);
+    const top = uuid(1), parts = f.notes.filter(n => n.metadata?.source?.kind === 'file-part' || n.id === top);
+    const images = parts.flatMap(n => (n.doc?.doc?.content || []).filter(b => b.type === 'image'));
+    expect(images).toHaveLength(6);
+    for (const im of images) { expect(im.attrs.src).toMatch(/^drive:up\d+$/); expect(im.attrs.wait).toBeUndefined(); }
+    expect(images.map(im => im.attrs.alt).filter(a => /쪽 전체$/.test(a))).toEqual(['2쪽 전체', '4쪽 전체', '5쪽 전체']);
+    expect(f.uploads.filter(u => /^그림-\d+\.jpg$/.test(u.name))).toHaveLength(6);
+    const text = parts.map(n => n.raw_text).join('\n');
+    expect(text).toContain('BIGGER STRONGER');
+    expect(text).not.toMatch(/B I G|[\ue000-\uf8ff]/u);
+    // 열어 보면 '올리지 못한 사진' 자리가 없다.
+    await page.locator(`[data-note-row="${top}"]`).click();
+    const detail = page.locator('[data-note-detail]');
+    await expect(detail.locator('[data-basket-read-text]')).toContainText('가상 소책자.pdf · 5쪽');
+    await expect(page.getByText('올리지 못한 사진')).toHaveCount(0);
+    expect(f.deletes).toEqual([]);
+    expect(f.errors).toEqual([]);
   });
 }
 

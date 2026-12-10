@@ -116,6 +116,10 @@ export function figuresOf({shapes, images}, tables) {
 
 // ---------- 글 ----------
 // 줄 끝 띄어쓰기: pdf.js 글 묶음(getTextContent)은 줄 끝 빈칸을 버리므로, 같은 차례로 흐르는 그리기 명령의 글자(showText)에서 찾는다.
+// 자간 넓은 글(DOCIMP3): 제목을 글자마다 띄워 찍으면 pdf.js가 글자 사이에 빈칸을 끼워 '더 크 고'처럼 준다. 묶음 글이 '한 글자 + 빈칸'만으로
+// 이어지면(자간 글) 실제 빈칸 글자(showText의 ' ')가 있는 곳에만 띄우고 나머지는 붙인 글을 돌려준다(out.text[i]). 쪽에 빈칸 글자가
+// 하나도 없으면(빈칸을 위치로만 찍는 문서) 끼운 빈칸이 진짜인지 알 수 없어 그대로 둔다.
+const TRACKED = /^(\S )+\S$/u;
 export function trailingSpaces(lib, ops, items) {
   const chars = [], spaceAfter = [];
   for (let i = 0; i < ops.fnArray.length; i++) {
@@ -127,25 +131,34 @@ export function trailingSpaces(lib, ops, items) {
       for (const ch of u) if (ch.trim()) chars.push(ch);
     }
   }
+  const hasSpace = spaceAfter.some(Boolean);
   const flat = chars.join(''); let cur = 0;
-  return items.map(it => {
-    const s = String(it.str || '').replace(/\s+/g, '');
-    if (!s) return /\s$/.test(it.str || '');
+  const text = [];
+  const out = items.map((it, i) => {
+    const raw = String(it.str || ''), s = raw.replace(/\s+/g, '');
+    if (!s) return /\s$/.test(raw);
     const at = flat.indexOf(s, cur);
-    if (at < 0 || at - cur > 400) return /\s$/.test(it.str || '');
+    if (at < 0 || at - cur > 400) return /\s$/.test(raw);
     cur = at + s.length;
+    if (hasSpace && TRACKED.test(raw.trim()) && [...s].length >= 2) {
+      const cs = [...s]; let t = '', k = at;
+      cs.forEach((ch, j) => { t += ch; k += ch.length; if (j < cs.length - 1 && spaceAfter[k - 1]) t += ' '; });
+      text[i] = t;
+    }
     return !!spaceAfter[cur - 1];
   });
+  out.text = text; out.hasSpace = hasSpace;
+  return out;
 }
 
 // 글 묶음 → 줄(같은 높이). 줄마다 x0·x1·y·글꼴 크기·굵기·줄 끝 띄어쓰기.
 export function linesOf(items, spaces) {
   const glyphs = [];
   items.forEach((it, i) => {
-    const str = String(it.str || ''); if (!str.trim()) return;
+    const str = (spaces.text && spaces.text[i]) || String(it.str || ''); if (!str.trim()) return;
     const t = it.transform || [1, 0, 0, 1, 0, 0], size = Math.hypot(t[2], t[3]) || Math.abs(t[3]) || 10;
     if (Math.abs(t[1]) > 0.1 * size) return; // 기운 글(도장·물 표시)은 본문 아님
-    glyphs.push({str, x0:t[4], x1:t[4] + (it.width || 0), y:t[5], size:round(size, 0.25), font:it.fontName || '', bold:/bold|black|heavy|semibold|demi/i.test(it.fontName || ''), space:!!spaces[i], order:i});
+    glyphs.push({str, x0:t[4], x1:t[4] + (it.width || 0), y:t[5], size:round(size, 0.25), font:it.fontName || '', bold:/bold|black|heavy|semibold|demi/i.test(it.fontName || ''), space:!!spaces[i], tracked:!!(spaces.text && spaces.text[i]), order:i});
   });
   // 큰 글(본문)부터 줄을 만들고, 작은 위첨자(각주 번호)는 그 줄에 붙인다.
   glyphs.sort((a, b) => b.size - a.size || a.order - b.order);
@@ -159,11 +172,15 @@ export function linesOf(items, spaces) {
   }
   for (const l of lines) {
     l.parts.sort((a, b) => a.x0 - b.x0);
+    // 글자 하나씩 따로 놓인 자간 글(묶음마다 한 글자): 줄의 묶음 60% 이상이 한 글자면 줄 전체를 자간 글로 본다(실제 빈칸 글자로만 띄움).
+    if (spaces.hasSpace && l.parts.length >= 4 && l.parts.filter(p => [...p.str.trim()].length === 1).length >= l.parts.length * 0.6) for (const p of l.parts) p.tracked = true;
     let text = '';
     l.parts.forEach((p, i) => {
       const prev = l.parts[i - 1];
       const gap = prev ? p.x0 - prev.x1 : 0;
-      text += prev && (gap > 0.15 * l.size || prev.space) && !/\s$/.test(text) && !/^\s/.test(p.str) ? ' ' + p.str : p.str;
+      // 자간 글 옆은 띄운 자리(위치)로 보지 않고 실제 빈칸 글자로만 띄운다(글자 사이 넓은 틈이 낱말 사이로 보이지 않게).
+      const apart = prev && (prev.tracked || p.tracked) ? prev.space : gap > 0.15 * l.size || prev?.space;
+      text += prev && apart && !/\s$/.test(text) && !/^\s/.test(p.str) ? ' ' + p.str : p.str;
     });
     l.text = cleanText(text);
     l.bold = l.parts.every(p => p.bold);
@@ -191,6 +208,35 @@ export async function readPdf(lib, doc, opts = {}) {
     if (opts.onPage) await opts.onPage(n, N);
   }
   return pagesToBlocks(pages, opts);
+}
+
+// ---------- 쪽 그림(DOCIMP3, 사용자 결정 2026-12-10, 설계 5절) ----------
+// 글로 옮기면 내용을 잃는 쪽은 쪽 전체를 그림 한 장으로 넣고, 읽힌 글이 있으면 그 아래에 둔다.
+//   scan  : 글층이 거의 없는 쪽(사진으로 찍은 쪽·글을 그림으로 만든 쪽) — 읽힌 글 20자 미만에 그림이 있다
+//   font  : 글꼴이 깨진 쪽 — 읽힌 글의 30% 이상이 제어 문자·사용자 정의 영역·대체 문자(�)
+//   design: 그림이 쪽 대부분(절반 이상)을 덮는 디자인 쪽 — 그림을 따로 잘라 넣으면 겹친 글·그림이 흩어진다
+const BAD_CHAR = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\ue000-\uf8ff\ufffd]/u;
+export function badShare(text) {
+  const cs = [...String(text || '')].filter(c => c.trim());
+  return cs.length ? cs.filter(c => BAD_CHAR.test(c)).length / cs.length : 0;
+}
+function coverShare(view, boxes) {
+  if (!boxes.length) return 0;
+  const N = 24, w = (view[2] - view[0]) / N, h = (view[3] - view[1]) / N;
+  let hit = 0;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const x = view[0] + (i + 0.5) * w, y = view[1] + (j + 0.5) * h;
+    if (boxes.some(b => inside(b, x, y))) hit++;
+  }
+  return hit / (N * N);
+}
+export function pageImageWhy(p) {
+  const text = p.lines.map(l => l.text).join('');
+  const chars = text.replace(/\s/g, '').length;
+  if (chars < 20 && p.figures.length) return 'scan';
+  if (chars >= 10 && badShare(text) >= 0.3) return 'font';
+  if (coverShare(p.view, p.figures) >= 0.5) return 'design';
+  return null;
 }
 
 // 쪽들(줄·표·그림 자리) → 중간 모양. Node 시험이 직접 부를 수 있게 나눠 둔다.
@@ -240,9 +286,17 @@ export function pagesToBlocks(pages, opts = {}) {
   const blocks = []; const figures = []; let figN = 0;
   let para = null, prevLine = null, pitch = body * 1.75;
   const flush = () => { if (para && cleanText(para.text)) blocks.push(para); para = null; prevLine = null; };
+  const whole = [];
   for (const p of pages) {
     const pageNotes = notes.get(p.n) || {};
     const used = new Set();
+    // 쪽 그림 쪽: 그림 자리를 따로 자르지 않고 쪽 전체 한 장(맨 위) + 읽힌 글(깨진 줄은 뺀다)·표.
+    const why = pageImageWhy(p);
+    if (why) {
+      whole.push({page:p.n, why});
+      p.lines = p.lines.filter(l => badShare(l.text) < 0.3);
+      p.figures = [];
+    }
     // 그림 설명 줄: 그림 바로 아래(없으면 바로 위) 40pt 안의 '그림 n.' 꼴 줄.
     const figs = p.figures.map(box => {
       const cap = p.lines.filter(l => !used.has(l) && CAPTION.test(l.text) && /^\s*[<[(]?\s*(그림|사진|도표|Figure|Fig)/i.test(l.text) && l.x1 >= box[0] - 20 && l.x0 <= box[2] + 20)
@@ -260,6 +314,7 @@ export function pagesToBlocks(pages, opts = {}) {
     const inFig = l => p.figures.some(b => inside(b, (l.x0 + l.x1) / 2, l.y + l.size * 0.3, 2));
     const inTab = l => p.tables.some(t => inside(t.box, (l.x0 + l.x1) / 2, l.y + l.size * 0.3, 1));
     const flow = [];
+    if (why) flow.push({kind:'page', y:Infinity, x:-Infinity});
     for (const l of p.lines) if (!used.has(l) && !inFig(l) && !inTab(l)) flow.push({kind:'line', y:l.y + l.size, x:l.x0, l});
     for (const t of p.tables) flow.push({kind:'table', y:t.box[3], x:t.box[0], t});
     for (const f of figs) flow.push({kind:'fig', y:f.box[3], x:f.box[0], f});
@@ -274,6 +329,14 @@ export function pagesToBlocks(pages, opts = {}) {
         flush();
         blocks.push({t:'table', page:p.n, rows:e.t.rows.map(r => r.map(c => ({text:cellText(p.lines, c.box), colspan:c.colspan, rowspan:c.rowspan, head:false})))});
         markHeadRow(blocks[blocks.length - 1], e.t);
+        continue;
+      }
+      if (e.kind === 'page') {
+        flush();
+        if (figN >= PDF_FIGURE_MAX) continue;
+        const ref = `p${p.n}pg${++figN}`;
+        figures.push({ref, page:p.n, box:p.view.slice(), whole:true});
+        blocks.push({t:'img', ref, page:p.n, alt:`${p.n}쪽 전체`});
         continue;
       }
       if (e.kind === 'fig') {
@@ -306,7 +369,7 @@ export function pagesToBlocks(pages, opts = {}) {
   }
   flush();
   for (const b of blocks) if (b.t === 'p') { delete b.size; if (!b.fns.length) delete b.fns; }
-  return {title:title || cleanText(opts.title), pages:N, blocks, figures, scanned:pages.filter(p => !p.lines.length && !p.tables.length && p.figures.length).map(p => p.n)};
+  return {title:title || cleanText(opts.title), pages:N, blocks, figures, scanned:whole.filter(w => w.why === 'scan').map(w => w.page), whole};
 }
 
 // 칸 글: 줄이 여러 칸에 걸쳐 묶였을 수 있어 글 조각(부분) 단위로 칸 안의 것만 모은다.
@@ -332,18 +395,70 @@ function markHeadRow(table, t) {
   for (let r = 0; r < depth; r++) for (const c of table.rows[r]) c.head = true;
 }
 
-// 그림 자리를 캔버스에 그려 JPEG로(브라우저만). 긴 변 1600px, 품질 0.85(설계 8절).
-export async function renderFigure(page, box, opts = {}) {
-  const maxSide = opts.maxSide || 1600, pad = 2;
-  const w = box[2] - box[0] + pad * 2, h = box[3] - box[1] + pad * 2;
-  const scale = Math.min(4, maxSide / Math.max(w, h));
+// ---------- 그림 사진(브라우저만) ----------
+// DOCIMP3: 쪽마다 한 번만 그린다(예전: 그림 자리마다 쪽 전체를 OffscreenCanvas에 최대 4배로 다시 그림 — 사진 많은 디자인 PDF에서 그림 수만큼
+// 큰 쪽 그리기가 되풀이됐고, 실패는 삼켜져 '올리지 못한 사진' 자리만 남았다). 그린 쪽 캔버스에서 그림 자리를 잘라 JPEG(긴 변 1600px, 품질 0.85).
+// 큰 배율로 못 그리면 쪽 긴 변 1600px로 한 번 더 그린다. 그래도 자르지 못한 그림이 있으면 그 쪽 전체를 그림 한 장으로(한 쪽에 여럿이어도 한 장).
+export const PAGE_CANVAS_MAX = 4096, PAGE_CANVAS_AREA = 16e6;
+// 쪽 그리기: 일반 캔버스(문서가 없을 때만 OffscreenCanvas). scale = 쪽 1pt당 px.
+export async function drawPage(page, scale) {
   const viewport = page.getViewport({scale});
-  const canvas = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(Math.ceil(w * scale), Math.ceil(h * scale)) : Object.assign(document.createElement('canvas'), {width:Math.ceil(w * scale), height:Math.ceil(h * scale)});
+  const w = Math.max(1, Math.ceil(viewport.width)), h = Math.max(1, Math.ceil(viewport.height));
+  const canvas = globalThis.document?.createElement ? Object.assign(document.createElement('canvas'), {width:w, height:h}) : new OffscreenCanvas(w, h);
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-  // 쪽 좌표(아래가 0) → 캔버스: 자리의 왼쪽 위가 (0,0)에 오게 옮긴다.
-  const [vx, vy] = viewport.convertToViewportPoint(box[0] - pad, box[3] + pad);
-  await page.render({canvasContext:ctx, viewport, transform:[1, 0, 0, 1, -vx, -vy], annotationMode:0}).promise;
-  if (canvas.convertToBlob) return canvas.convertToBlob({type:'image/jpeg', quality:0.85});
-  return new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.85));
+  if (!ctx) throw Object.assign(new Error('no canvas context'), {name:'CanvasError'});
+  try { await page.render({canvas, canvasContext:ctx, viewport, annotationMode:0, background:'#ffffff'}).promise; }
+  catch (error) { canvas.width = canvas.height = 0; throw error; }
+  return {canvas, viewport};
+}
+// 잘라 JPEG로. box = 쪽 좌표 상자(쪽 전체면 page.view). 돌린 쪽(/Rotate)도 네 모서리로 캔버스 자리를 찾는다.
+export async function cropImage({canvas, viewport}, box, maxSide = 1600) {
+  const pad = 2, pts = [[box[0] - pad, box[1] - pad], [box[2] + pad, box[1] - pad], [box[0] - pad, box[3] + pad], [box[2] + pad, box[3] + pad]].map(([x, y]) => viewport.convertToViewportPoint(x, y));
+  const sx = Math.max(0, Math.floor(Math.min(...pts.map(q => q[0])))), sy = Math.max(0, Math.floor(Math.min(...pts.map(q => q[1]))));
+  const ex = Math.min(canvas.width, Math.ceil(Math.max(...pts.map(q => q[0])))), ey = Math.min(canvas.height, Math.ceil(Math.max(...pts.map(q => q[1]))));
+  const sw = ex - sx, sh = ey - sy;
+  if (sw < 2 || sh < 2) throw Object.assign(new Error('figure outside page'), {name:'OutsidePage'});
+  const k = Math.min(1, maxSide / Math.max(sw, sh)), dw = Math.max(1, Math.round(sw * k)), dh = Math.max(1, Math.round(sh * k));
+  const out = globalThis.document?.createElement ? Object.assign(document.createElement('canvas'), {width:dw, height:dh}) : new OffscreenCanvas(dw, dh);
+  const ctx = out.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, dw, dh);
+  ctx.drawImage(canvas, sx, sy, sw, sh, 0, 0, dw, dh);
+  const blob = out.convertToBlob ? await out.convertToBlob({type:'image/jpeg', quality:0.85}) : await new Promise(res => out.toBlob(res, 'image/jpeg', 0.85));
+  out.width = out.height = 0;
+  if (!blob || !blob.size) throw Object.assign(new Error('empty image'), {name:'EncodeError'});
+  return blob;
+}
+// 그릴 배율: 가장 작은 그림이 긴 변 maxSide px가 되게(4배까지), 쪽 캔버스는 긴 변 4096px·넓이 1,600만 px 안.
+export function pageScale(view, figs, maxSide = 1600) {
+  const pw = view[2] - view[0], ph = view[3] - view[1];
+  const want = Math.max(...figs.map(f => Math.min(4, maxSide / Math.max(1, f.box[2] - f.box[0] + 4, f.box[3] - f.box[1] + 4))));
+  return Math.max(0.1, Math.min(want, PAGE_CANVAS_MAX / Math.max(pw, ph), Math.sqrt(PAGE_CANVAS_AREA / (pw * ph))));
+}
+// 한 쪽의 그림들 → {images: ref→Blob, page: 대신 넣은 쪽 그림 {ref, blob, replaces:[ref…]} | null, lost: 못 넣은 ref들, errors: [오류 이름]}.
+// draw·crop은 시험이 바꿔 끼운다(Node에는 캔버스가 없다). 오류는 이름만 모은다(내용·글 없음).
+export async function pageImages(page, figs, {draw = drawPage, crop = cropImage, maxSide = 1600} = {}) {
+  const view = page.view || [0, 0, 595, 842];
+  const images = new Map(), errors = [];
+  const name = e => String(e?.name || 'Error').replace(/[^A-Za-z]/g, '').slice(0, 40) || 'Error';
+  let drawn = null;
+  const big = pageScale(view, figs, maxSide), small = Math.min(big, maxSide / Math.max(view[2] - view[0], view[3] - view[1]));
+  for (const scale of big > small * 1.05 ? [big, small] : [big]) {
+    try { drawn = await draw(page, scale); break; } catch (e) { errors.push(name(e)); }
+  }
+  if (!drawn) return {images, page:null, lost:figs.map(f => f.ref), errors};
+  const failed = [];
+  for (const f of figs) {
+    try { images.set(f.ref, await crop(drawn, f.box, maxSide)); } catch (e) { errors.push(name(e)); failed.push(f.ref); }
+  }
+  let whole = null, lost = [];
+  if (failed.length) {
+    const already = figs.find(f => f.whole && images.has(f.ref));
+    if (already) lost = failed; // 쪽 그림이 이미 있으면 그것으로 충분(못 자른 그림 자리는 뺀다)
+    else {
+      try { whole = {ref:`${failed[0]}w`, blob:await crop(drawn, view, maxSide), replaces:failed}; }
+      catch (e) { errors.push(name(e)); lost = failed; }
+    }
+  }
+  try { drawn.canvas.width = drawn.canvas.height = 0; } catch { /* 캔버스 비우기 실패는 결과를 바꾸지 않는다 */ }
+  return {images, page:whole, lost, errors};
 }
