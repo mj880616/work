@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openRowMenuOn } from './helpers/finger.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { routeMemos } from './helpers/memo-server.mjs';
@@ -78,7 +79,7 @@ for (const width of [390, 1280]) {
     const { errors, memos } = await fixture(page, width);
     await page.evaluate(() => window.KPTURouter.go('library'));
     await revealLibraryRow(page, DOC);
-    await tap(page, page.locator(`#documentList [data-lu-menu="${DOC}"]`).first(), width);
+    await openRowMenuOn(page.locator(`#documentList [data-lu-document="${DOC}"]`).first(), '[data-lu-menu]'); // PCM3: 넓은 화면 손가락은 ⋯ 없이 꾹 눌러 고른 뒤 막대 [메뉴]
     await tap(page, page.locator('[data-lu-memo]'), width);
     await expect(sheet(page)).toBeVisible();
     await expect(sheet(page).locator('[data-record-sheet-title]')).toHaveText('가상 교섭 요구안');
@@ -90,7 +91,7 @@ for (const width of [390, 1280]) {
     await sheet(page).locator('[data-record-sheet-close]').click();
     await expect(sheet(page)).toBeHidden();
     // 다시 ⋯를 열면 [메모 1].
-    await tap(page, page.locator(`#documentList [data-lu-menu="${DOC}"]`).first(), width);
+    await openRowMenuOn(page.locator(`#documentList [data-lu-document="${DOC}"]`).first(), '[data-lu-menu]'); // PCM3: 넓은 화면 손가락은 ⋯ 없이 꾹 눌러 고른 뒤 막대 [메뉴]
     await expect(page.locator('[data-lu-memo]')).toHaveText('메모 1');
     await page.keyboard.press('Escape');
 

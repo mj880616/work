@@ -39,8 +39,10 @@ export const ftDepth = depth => folderIndent(depth);
 // expanded: 그 화면이 메뉴를 자기 안에 그려 열림 상태를 아는 경우(이 폰 휴지통 시트)만 true.
 // rightClick(UI-PC줄⋯없앰 S73-137, 기준표 C11): 그 화면이 이 줄 메뉴를 우클릭·Shift+F10·메뉴 키로도 같은 항목으로 여는 줄이면 true —
 // 마우스 기기(input-kind.mjs)에서는 ⋯를 그리지 않는다(숨김이 아니라 없음). 손가락 기기는 그대로 그린다. 우클릭 길이 없는 화면은 넘기지 않는다.
-export function ftMoreButtonHtml({attrs = {}, label = '메뉴', className = '', expanded = false, rightClick = false} = {}) {
-  if (rightClick && !rowDotsShown()) return '';
+// touchPath(PCM4): 그 줄에 손가락 메뉴 길(꾹 누르기 = 메뉴, 또는 꾹 눌러 고른 뒤 고르기 막대 [메뉴])이 있으면 true — 마우스 없는 넓은 화면에서도 ⋯ 없음.
+//   없는 줄(꾹 누르기 = 끌기·고를 수 없는 줄)은 넘기지 않는다 — 마우스·터치패드가 있을 때만 ⋯ 없음(input-kind.mjs rowDotsShown).
+export function ftMoreButtonHtml({attrs = {}, label = '메뉴', className = '', expanded = false, rightClick = false, touchPath = false} = {}) {
+  if (rightClick && !rowDotsShown({touchPath})) return '';
   return `<button type="button" class="ft-btn ft-dots${className ? ' ' + className : ''}"${attrsHtml(attrs)} aria-label="${esc(label)}" aria-haspopup="true" aria-expanded="${expanded ? 'true' : 'false'}">${MORE_DOTS}</button>`;
 }
 

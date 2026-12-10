@@ -55,7 +55,8 @@ async function press(page, b, touch) {
 // S73-137 UI-PC줄⋯없앰: 마우스 기기에서 ⋯를 그리지 않는 화면(rowOnly)은 PC 1280 마우스 대신 펼친 폴드 884 손가락으로 ⋯를 누른다
 // (PC 마우스 쪽은 row-dots-input.spec.mjs — ⋯ 없음·우클릭·Shift+F10).
 // PCM2: holdMenu 화면은 넓은 화면에 ⋯가 없다(꾹 누르기 = 메뉴, pcm2-hold-menu.spec.mjs) — ⋯는 폰 412만.
-for (const [name, open, opt = {}] of SCREENS) for (const width of opt.holdMenu ? [412] : [opt.rowOnly ? 884 : 1280, 412]) test.describe(`${name} ${width}`, () => {
+// PCM3: rowOnly 화면은 펼친 폴드(마우스 없음)에도 ⋯가 없다(꾹 눌러 고른 뒤 고르기 막대 [메뉴] — row-dots-input.spec.mjs·pcm3-bar-menu.spec.mjs) — ⋯는 폰 412만.
+for (const [name, open, opt = {}] of SCREENS) for (const width of opt.holdMenu || opt.rowOnly ? [412] : [1280, 412]) test.describe(`${name} ${width}`, () => {
   const touch = width <= 760 || !!opt.rowOnly;
   test.use({ hasTouch: touch, isMobile: false });
   test(`⋯를 사람 손처럼 눌러도 제자리에 있고 메뉴가 열린다`, async ({ page }) => {

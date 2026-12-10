@@ -25,7 +25,7 @@ import { askBox, dragAsk, askTextSpot } from './helpers/confirm-drag.mjs';
 import { treeEnter } from './helpers/tree-enter.mjs';
 import { dragPastEdge } from './helpers/drag-edge.mjs';
 import { phoneFolder } from './helpers/files-server.mjs';
-import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
+import { openRowMenuOn, SEL_BAR_MENU } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 // STD-기본동작(docs/design/standard-interactions.md): 윈도우 탐색기·구글 드라이브·노션에서 당연한 기본 동작을 화면마다 같은 시험으로 반복 확인한다.
 // 기준표 항목 ID(K4·D4·S6·Z3…)를 시험 이름 앞에 붙인다. 새 목록·나무 화면이 생기면 아래 SCREENS 표에 한 줄 더한다.
 // 이름은 모두 지어낸 것이다. 서버 쓰기는 없다(가짜 서버).
@@ -894,8 +894,17 @@ test.describe('P4 손가락 화면(폰 390·폴드 880·PC 1280) 터치', () => 
     await s.isPicked(s.second);
     expect(page.url()).toBe(url);
     // 메뉴는 줄 오른쪽 ⋯로(꾹 누른 바로 뒤에도 ⋯는 삼키지 않는다).
+    // PCM3·4(C6·C11): 넓은 화면은 줄 ⋯가 없다 — 하나만 남기고(다시 눌러 풀기) 고르기 막대 [메뉴] = 그 줄의 메뉴(같은 메뉴 상자).
     if (s.more) {
-      await s.more(s.second).tap();
+      const dots = s.more(s.second);
+      if (await dots.count() && await dots.first().isVisible()) await dots.first().tap();
+      else {
+        await s.tap(s.second);
+        await s.countIs(1);
+        const barMenu = page.locator(`${SEL_BAR_MENU}, [data-photos-fact-more]`).filter({ visible: true });
+        await expect(barMenu, '넓은 화면: 고르기 막대에 [메뉴]').toHaveCount(1);
+        await barMenu.tap();
+      }
       await expect(s.menu).toBeVisible();
     }
     expect(s.errors).toEqual([]);
@@ -1847,13 +1856,14 @@ async function newsSwipe(page) {
   await expect(item('c1')).toBeVisible();
   return { errors, bar: page.locator('#newsRoot .row-swipe-pickbar'), start: () => swipeRight(item('c1'), 60), want: ['전체 선택', '저장', '삭제'] };
 }
-const swipeOf = open => async page => { const s = await open(page); const errors = []; page.on('pageerror', e => errors.push(e.message));
-  return { errors, bar: s.scope.locator('.row-swipe-pickbar'), start: () => swipeRight(s.first, 60), want: ['전체 선택', '삭제'] }; };
+// want: 막대 칸. 저장한 글은 PCM3(2026-12-09 사용자 결정 대안 ①)으로 [메뉴](고른 줄의 메뉴)가 더해져 세 칸.
+const swipeOf = (open, want = ['전체 선택', '삭제']) => async page => { const s = await open(page); const errors = []; page.on('pageerror', e => errors.push(e.message));
+  return { errors, bar: s.scope.locator('.row-swipe-pickbar'), start: () => swipeRight(s.first, 60), want }; };
 const holdOf = (open, middle) => async page => { const s = await open(page, 390);
   return { errors: s.errors, bar: s.bar, start: async () => { await holdAt(page, s.first); await s.afterHold?.(); }, first: '전체 선택', last: '삭제', middle }; };
 const BAR_SCREENS = [
   ['할 일', swipeOf(tasksSwipe)],
-  ['저장한 글', swipeOf(readingSwipe)],
+  ['저장한 글', swipeOf(readingSwipe, ['전체 선택', '메뉴', '삭제'])],
   ['읽을 거리', newsSwipe],
   ['자료실', holdOf(libraryRows, '폴더로 옮기기')],
 ];

@@ -182,6 +182,7 @@ on:
       - 'tests/ed-photo-row-file.test.mjs'
       - 'tests/ed-blocks-model.test.mjs'
       - 'tests/ed-block-menu-kind.test.mjs'
+      - 'tests/ed-toggle-heading.test.mjs'
       - 'tests/ed-list-icons-model.test.mjs'
       - 'tests/ed-format-model.test.mjs'
       - 'tests/note-subnote-model.test.mjs'
@@ -325,6 +326,7 @@ on:
       - 'tests/news-feed-plan-order.test.mjs'
       - 'tests/news-topic-retention.test.mjs'
       - 'tests/news-topic-retention-more.test.mjs'
+      - 'tests/news-topic-regions.test.mjs'
       - 'tests/news-feed-default-on.test.mjs'
       - 'tests/news-more-sources.test.mjs'
       - 'tests/news-reading-curation.test.mjs'
@@ -560,6 +562,7 @@ on:
       - 'tests/ed-photo-row-file.test.mjs'
       - 'tests/ed-blocks-model.test.mjs'
       - 'tests/ed-block-menu-kind.test.mjs'
+      - 'tests/ed-toggle-heading.test.mjs'
       - 'tests/ed-list-icons-model.test.mjs'
       - 'tests/ed-format-model.test.mjs'
       - 'tests/note-subnote-model.test.mjs'
@@ -703,6 +706,7 @@ on:
       - 'tests/news-feed-plan-order.test.mjs'
       - 'tests/news-topic-retention.test.mjs'
       - 'tests/news-topic-retention-more.test.mjs'
+      - 'tests/news-topic-regions.test.mjs'
       - 'tests/news-feed-default-on.test.mjs'
       - 'tests/news-more-sources.test.mjs'
       - 'tests/news-reading-curation.test.mjs'
@@ -845,6 +849,9 @@ jobs:
 
       - name: Check shared select bar stays one line (S69-85 UI-고르기막대)
         run: node --test tests/select-bar-model.test.mjs
+
+      - name: Check select bar [메뉴] opens the picked row menu (PCM3)
+        run: node --test tests/select-bar-menu.test.mjs
 
       - name: Check library list looks like the files list (S69-85 UI-자료실파일모양)
         run: node --test tests/library-files-look.test.mjs
@@ -1052,7 +1059,7 @@ jobs:
       - name: Check news daily limits count only what a person used (S69-72 등록)
         run: node --test tests/news-limit-count.test.mjs
       - name: Check outside statements and news clipping models (S47-9·S47-48 등록)
-        run: node --test tests/outside-statements-model.test.mjs tests/news-clipping-model.test.mjs tests/news-feed-script.test.mjs tests/news-backfill-script.test.mjs tests/news-feed-date-source.test.mjs tests/news-feed-text.test.mjs tests/news-feed-keyword-take.test.mjs tests/news-rank.test.mjs tests/news-rank-fill.test.mjs tests/news-feed-keep-hours.test.mjs tests/news-feed-plan-order.test.mjs tests/news-topic-retention.test.mjs tests/news-topic-retention-more.test.mjs tests/news-feed-default-on.test.mjs tests/news-more-sources.test.mjs tests/news-reading-curation.test.mjs tests/outside-search-model.test.mjs tests/feed-shared-model.test.mjs tests/now-model.test.mjs tests/now-media-remove.test.mjs tests/now-memos-model.test.mjs tests/now-hidden-model.test.mjs tests/news-colors.test.mjs tests/news-name.test.mjs tests/news-fold.test.mjs tests/news-find-model.test.mjs tests/text-highlights-model.test.mjs tests/body-edit-model.test.mjs tests/body-edit-doc.test.mjs tests/select-bar-place-model.test.mjs tests/text-size-model.test.mjs tests/name-order.test.mjs tests/picker-panes.test.mjs
+        run: node --test tests/outside-statements-model.test.mjs tests/news-clipping-model.test.mjs tests/news-feed-script.test.mjs tests/news-backfill-script.test.mjs tests/news-feed-date-source.test.mjs tests/news-feed-text.test.mjs tests/news-feed-keyword-take.test.mjs tests/news-rank.test.mjs tests/news-rank-fill.test.mjs tests/news-feed-keep-hours.test.mjs tests/news-feed-plan-order.test.mjs tests/news-topic-retention.test.mjs tests/news-topic-retention-more.test.mjs tests/news-topic-regions.test.mjs tests/news-feed-default-on.test.mjs tests/news-more-sources.test.mjs tests/news-reading-curation.test.mjs tests/outside-search-model.test.mjs tests/feed-shared-model.test.mjs tests/now-model.test.mjs tests/now-media-remove.test.mjs tests/now-memos-model.test.mjs tests/now-hidden-model.test.mjs tests/news-colors.test.mjs tests/news-name.test.mjs tests/news-fold.test.mjs tests/news-find-model.test.mjs tests/text-highlights-model.test.mjs tests/body-edit-model.test.mjs tests/body-edit-doc.test.mjs tests/select-bar-place-model.test.mjs tests/text-size-model.test.mjs tests/name-order.test.mjs tests/picker-panes.test.mjs
       - name: Check reading recommend DB shape and app_now_interests readers (S73-147 READ-추천 ①)
         run: node --test tests/read-recs-schema.test.mjs
       - name: Check cloud files explorer model (FILES-클라우드탐색기 ④)
@@ -1268,7 +1275,7 @@ jobs:
         run: node --test tests/markdown-view.test.mjs tests/md-telegram.test.mjs tests/html-frame.test.mjs tests/note-markdown.test.mjs tests/basket-notes-data.test.mjs tests/number-shape.test.mjs
 
       - name: Unified editor pin, saved form and text export unit tests (ED-통합편집기)
-        run: node --test tests/ed-editor.test.mjs tests/ed-gtasks-sync.test.mjs tests/ed-now-text.test.mjs tests/ed-window.test.mjs tests/update-window.test.mjs tests/record-doc.test.mjs tests/note-doc.test.mjs tests/note-attach-limit.test.mjs tests/ed-photo-row-file.test.mjs tests/ed-blocks-model.test.mjs tests/ed-block-menu-kind.test.mjs tests/ed-list-icons-model.test.mjs tests/ed-format-model.test.mjs tests/ed-photo-width.test.mjs tests/ed-wide-attr.test.mjs tests/ed-photo-look-attr.test.mjs tests/ed-photo-row-fit.test.mjs tests/ed-photo-stack.test.mjs tests/ed-vertical-rule.test.mjs tests/ed-wait-model.test.mjs tests/note-wait-photos.test.mjs tests/note-upload-hold.test.mjs tests/note-pending-media.test.mjs tests/note-import-model.test.mjs tests/note-link-import-model.test.mjs tests/ed-image-link.test.mjs tests/news-highlights-eight-colors.test.mjs
+        run: node --test tests/ed-editor.test.mjs tests/ed-gtasks-sync.test.mjs tests/ed-now-text.test.mjs tests/ed-window.test.mjs tests/update-window.test.mjs tests/record-doc.test.mjs tests/note-doc.test.mjs tests/note-attach-limit.test.mjs tests/ed-photo-row-file.test.mjs tests/ed-blocks-model.test.mjs tests/ed-block-menu-kind.test.mjs tests/ed-toggle-heading.test.mjs tests/ed-list-icons-model.test.mjs tests/ed-format-model.test.mjs tests/ed-photo-width.test.mjs tests/ed-wide-attr.test.mjs tests/ed-photo-look-attr.test.mjs tests/ed-photo-row-fit.test.mjs tests/ed-photo-stack.test.mjs tests/ed-vertical-rule.test.mjs tests/ed-wait-model.test.mjs tests/note-wait-photos.test.mjs tests/note-upload-hold.test.mjs tests/note-pending-media.test.mjs tests/note-import-model.test.mjs tests/note-link-import-model.test.mjs tests/ed-image-link.test.mjs tests/news-highlights-eight-colors.test.mjs
 
       - name: Note evernote-style model unit tests (S69-97 NOTE-알림·서식)
         run: node --test tests/note-evernote-model.test.mjs
