@@ -2601,6 +2601,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (mine && folderOf(mine) === folderId) {
       // NOR1: 같은 폴더 안 = 그 자리로 순서 바꾸기(그 폴더가 '수정한 날 순'이면 놓는 순간 그 폴더만 '내가 정한 순서'로 — reorderNote).
       // 고정한 노트는 늘 맨 위라 순서 자리가 없다(안내만).
+      // 순서는 같은 자리(같은 상위 노트, 맨 위면 맨 위끼리)끼리만 — 다른 단계 노트 사이는 순서 자리가 아니다(NTR1 나무).
+      if (!sameLevel(mine, over)) return null;
       if (!notePinnedAt(mine) && !notePinnedAt(over)) return {kind:'reorder-note', id:mine.id, folder:folderId, over:over.id, after:zone === 'after', mark:{keys:[overKey], line:zone}};
       return {kind:'hint', mark:{keys:[]}};
     }
@@ -2718,6 +2720,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   const manualList = folderId => sortNotesManual(notes.filter(n => folderOf(n) === folderId && !notePinnedAt(n)), notePinnedAt);
   // NOR1: 보이는 순서(그 칸이 지금 그린 순서) — '수정한 날 순' 폴더에서 끌 때 이 순서를 기준으로 자리를 정한다.
   // PC·펼친 폴드 오른쪽 목록(rows)은 머리 칸 정렬, 그 밖(폰 목록·왼쪽 나무)은 수정한 날 순(sortList와 같은 값).
+  const sameLevel = (a, b) => (parentIdOf(a) || '') === (parentIdOf(b) || '');
+  const levelOf = (list, id) => { const me = notes.find(n => n.id === id); return me ? list.filter(n => sameLevel(n, me)) : list; };
   const shownList = (folderId, list) => { const own = notes.filter(n => folderOf(n) === folderId && !notePinnedAt(n)); return list === 'rows' && wideList.matches ? paneListSort(own) : sortNotes(own); };
   // switchTo(선택): 순서를 저장한 뒤 그 폴더를 '내가 정한 순서'로(놓는 순간 그 폴더만 바뀐다). 되돌리기는 순서와 정렬을 함께 돌린다.
   async function applyNoteOrder(changes, {switchTo} = {}) {
@@ -2744,7 +2748,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // NOR1: 그 폴더가 '내가 정한 순서'면 그 순서 안에서 옮기고, '수정한 날 순'이면 보이는 순서 그대로 모두 새 번호를 매긴 뒤 옮긴 자리를 넣고
   // 그 폴더만 '내가 정한 순서'로 바꾼다(다른 폴더는 그대로). 제자리 놓기는 아무것도 저장하지 않는다.
   async function reorderNote({id, folder, over, after, list:from}) {
-    const manual = folderManual(folder), list = manual ? manualList(folder) : shownList(folder, from);
+    const manual = folderManual(folder), list = levelOf(manual ? manualList(folder) : shownList(folder, from), id);
     const others = list.filter(n => n.id !== id), at = others.findIndex(n => n.id === over) + (after ? 1 : 0);
     if (isSamePlace(list, id, at)) return;
     if (manual) await applyNoteOrder(placeAt(list, id, at, noteOrderOf));
@@ -2753,8 +2757,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   async function stepNote(id, dir, from) {
     const note = notes.find(n => n.id === id); if (!note) return;
     const folder = folderOf(note);
-    if (folderManual(folder)) { await applyNoteOrder(stepPlan(manualList(folder), id, dir, noteOrderOf)); return; }
-    const changes = stepPlan(shownList(folder, from), id, dir, () => null);
+    if (folderManual(folder)) { await applyNoteOrder(stepPlan(levelOf(manualList(folder), id), id, dir, noteOrderOf)); return; }
+    const changes = stepPlan(levelOf(shownList(folder, from), id), id, dir, () => null);
     if (changes.length) await applyNoteOrder(changes, {switchTo:folder});
   }
   // S70-04 UI-순서는끌기로: 키보드 Alt+↑↓(공용 끌기 부품 altStep) = 끌어서 한 칸 옮긴 것과 같다. 폴더는 형제 안 자리,
