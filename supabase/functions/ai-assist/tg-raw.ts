@@ -96,6 +96,19 @@ export function tgSentBy(raw: unknown, selfLabels: ReadonlySet<string> | undefin
   if (!mine && !other) return null;
   return !other ? "me" : !mine ? "others" : "mixed";
 }
+// FGS2 FORGET-내말빼기(요청 #4007): 섞인 기록(나+남)에서 '나'가 아닌 사람이 쓴 원문 줄만 남긴다(결정적 — 라벨로만 거름).
+// 줄 모양("HH:MM 라벨[ (전달)]: 말")이 아닌 줄(이어지는 여러 줄 글)은 바로 앞 줄의 보낸 이를 따른다. '나'를 모르면 빈 배열.
+export function tgOthersLines(raw: unknown, selfLabels: ReadonlySet<string> | undefined): string[] {
+  if (typeof raw !== "string" || !selfLabels || !selfLabels.size) return [];
+  const out: string[] = [];
+  let keep = false;
+  for (const line of raw.split(/\r?\n/)) {
+    const m = LINE.exec(line);
+    if (m) keep = !selfLabels.has(m[2]);
+    if (keep && line.trim()) out.push(line);
+  }
+  return out;
+}
 export const tgNameKey = (r: Record<string, unknown>) => `${r.room_key}|${typeof r.day === "string" ? r.day.slice(0, 10) : ""}`;
 
 // 원문 → AI 재료 한 줄. 라벨을 표시 이름으로 바꾸고(같은 이름이 둘 이상이면 뒤에 (라벨)), 줄마다 mask(연락처 가림)를 거쳐 max자에서 자른다.
