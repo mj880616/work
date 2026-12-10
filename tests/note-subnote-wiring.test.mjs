@@ -38,7 +38,9 @@ test('서버에 칸이 없으면 지금 칸으로 읽고 보내지 않는다(깨
   assert.match(data, /catch \(error\) \{ if \(!missingParentColumn\(error\)\) throw error; parentColumn = false; \}/);
   assert.match(data, /uuid\(parent_note_id\) && parentColumn \?/);
   assert.doesNotMatch(data, /select=\$\{NOTE_FIELDS\}/, '저장·읽기 답은 noteFields()로(상위 노트 칸 포함)');
-  assert.match(data, /const noteFields = \(\) => \(parentColumn \? NOTE_FIELDS \+ ',parent_note_id' : NOTE_FIELDS\);/);
+  // NRI2: 기록 노트 종류 칸(record_kind)도 같은 묶음으로 받는다(상위 노트 칸보다 뒤에 생긴 칸).
+  assert.match(data, /const PARENT_FIELDS = ',parent_note_id,record_kind';/);
+  assert.match(data, /const noteFields = \(\) => \(parentColumn \? NOTE_FIELDS \+ PARENT_FIELDS : NOTE_FIELDS\);/);
 });
 
 test('하위 노트 뒤로가기: 열 때 겹을 쌓고, 뒤로가기·Esc·위 줄이 같은 겹 구조로 돌려준다(타이머·땜질 없음)', () => {
