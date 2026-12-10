@@ -133,7 +133,7 @@ export function noteMirror(blocks: unknown): Map<string, string> | null {
 export async function photoKey(pageId: string, src: string): Promise<string> {
   return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${pageId}:${src}`)));
 }
-// 노트 글 안 사진 칸의 drive: src(중복 없이, MAX_MEDIA개까지). 공유 미리보기 사진(요청 #3666, 사진 attrs.cover === true)으로
+// 노트 글 안 사진 칸의 drive: src(중복 없이, MAX_MEDIA개까지). 공유 미리보기 사진(요청 3666, 사진 attrs.cover === true)으로
 // 고른 사진이 있으면 그 사진을 맨 앞에 둔다 — 링크 미리보기는 이 차례의 첫 사진을 쓰고, 글 읽기(사진 서명)는 차례와 무관하다.
 export function noteDriveSrcs(note: NoteRow): string[] {
   const found = new Set<string>();
@@ -152,7 +152,7 @@ export function noteDriveSrcs(note: NoteRow): string[] {
   if (d && d.v === "ed1") walk(d.doc, 0);
   return coverFirst([...found], cover);
 }
-// 공유 미리보기 사진(요청 #3666): 고른 한 장을 맨 앞으로(목록에 있을 때만). 없으면 글 차례 그대로(= 기본, 글 첫 사진).
+// 공유 미리보기 사진(요청 3666): 고른 한 장을 맨 앞으로(목록에 있을 때만). 없으면 글 차례 그대로(= 기본, 글 첫 사진).
 export function coverFirst<T>(list: T[], cover: T | null): T[] {
   if (cover === null || !list.includes(cover)) return list;
   return [cover, ...list.filter((x) => x !== cover)];

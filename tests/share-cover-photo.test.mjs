@@ -1,4 +1,4 @@
-// 공유 미리보기 사진(요청 #3666): 노트 사진 ⠿ 메뉴 [공유 미리보기 사진으로]로 한 장을 고르면 노트 내용(서버 저장)의 그 사진에
+// 공유 미리보기 사진(요청 3666): 노트 사진 ⠿ 메뉴 [공유 미리보기 사진으로]로 한 장을 고르면 노트 내용(서버 저장)의 그 사진에
 // cover:true가 붙고, 링크 미리보기(share-page-read preview·image)는 그 사진을 먼저 쓴다. 안 고르면 지금처럼 글 첫 사진. 가짜 값만.
 import test from 'node:test';
 import assert from 'node:assert/strict';
