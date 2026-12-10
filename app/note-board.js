@@ -9,7 +9,7 @@
 // - 연결선: 손잡이(상·하·좌·우)를 끌어 다른 카드에 놓으면 화살표(놓은 곳에 가까운 변). 기본 곡선·실선·끝에 화살촉. 선을 누르면 작은 메뉴
 //   [실선|점선] [직선으로] [→|↔|없음] [뒤집기] [글자] [삭제]. 카드를 옮기면 선이 따라온다. 선 계산은 note-board-links-model.mjs,
 //   저장은 부르는 쪽(onLinkAdd·onLinkChange·onLinkRemove → note-board-links-data.js, 서버 표 app_note_board_links).
-//   S68-38c(명진 11/23 08:32): 새 선은 직선. 고른 선(먼저 짧게 눌러 고름, #3674) 위를 누른 채 끌면 그 점을 지나는 곡선(끄는 동안 바로 보임, 안 고른 선 위 끌기는 판 이동),
+//   S68-38c(명진 11/23 08:32): 새 선은 직선. 고른 선(먼저 짧게 눌러 고름, 이슈 3674) 위를 누른 채 끌면 그 점을 지나는 곡선(끄는 동안 바로 보임, 안 고른 선 위 끌기는 판 이동),
 //   거의 일직선으로 되돌리면 직선. 짧게 누르면 선 메뉴(끌기/누르기는 움직인 거리로 구분). 지나는 점은 두 끝점 기준 상대 위치로 저장(카드를 옮겨도 따라옴).
 // - 생각 지도 상자(S69-82, 명진 11/24 23:51 "전체를 브레인 스토밍 마인드맵 하게", 설계 docs/design/note-board-mindmap.md — 옛 S68-38c 글 상자를 바꿈):
 //   그 보드에만 있는 짧은 글(노트가 아님, 서버 표 app_note_board_texts). [+ 주제]·빈 곳 두 번 누르기(PC 더블클릭) = 혼자 선 상자(뿌리).
@@ -1750,7 +1750,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
       return;
     }
     const hit = e.target.closest?.('[data-nb-hit]');
-    if (hit) { // 선: 짧게 누르면 고르기·메뉴. BOARD-선고른뒤휘기(#3674): 고른 선만 끌면 곡선, 안 고른 선 위 끌기는 빈 곳과 같은 판 이동(휘지 않음)
+    if (hit) { // 선: 짧게 누르면 고르기·메뉴. BOARD-선고른뒤휘기(이슈 3674): 고른 선만 끌면 곡선, 안 고른 선 위 끌기는 빈 곳과 같은 판 이동(휘지 않음)
       const l = links.find(k => k.id === hit.dataset.nbHit);
       const free = l && !l.pending && hit.hasAttribute('data-nb-free-line') && linesReady();
       if (free) lmove = {id:l.id, pointerId:e.pointerId, x:e.clientX, y:e.clientY, start:pointOf(e), touch:e.pointerType !== 'mouse', moved:false, dx:0, dy:0};
@@ -2396,7 +2396,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     const o = links.find(k => k.id === was); if (o && lineEls.has(was)) paintLine(o);
     if (focus && id) lineEls.get(id)?.querySelector('.nb-hit')?.focus({preventScroll:true});
   }
-  function closeLineMenuIfOutside(target) { if (menu && !menu.el.hidden && !menu.el.contains(target) && !lineEls.get(menu.id)?.contains(target)) closeLineMenu(); } // 고른 선 위 누름은 바깥이 아니다(고른 채 끌어 휘기, #3674)
+  function closeLineMenuIfOutside(target) { if (menu && !menu.el.hidden && !menu.el.contains(target) && !lineEls.get(menu.id)?.contains(target)) closeLineMenu(); } // 고른 선 위 누름은 바깥이 아니다(고른 채 끌어 휘기, 이슈 3674)
   async function lineAction(b) {
     const l = links.find(k => k.id === menu?.id); if (!l) { closeLineMenu(); return; }
     if (b.hasAttribute('data-nb-lm-tint')) { menu.tintOpen = !menu.tintOpen; refreshMenu(); return; } // 색 칸은 눌러야 펼침(메뉴를 작게)
