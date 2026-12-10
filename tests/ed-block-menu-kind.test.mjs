@@ -16,13 +16,13 @@ test('노드 이름 → 메뉴 종류: 글 블록·접기·코드·사진·묶�
 test('사진 묶음: 사진 한 장을 골랐으면 사진 메뉴, 아니면 묶음 전체(복제·삭제)', () => {
   assert.equal(menuKindOf('photo_row', {photoChosen: true}), 'photo');
   assert.equal(menuKindOf('photo_row'), 'photoRow');
-  assert.deepEqual(menuKeysFor('photoRow'), ['x:wide', 'copy', 'del']);   // x:wide = 글 폭 넘게 보기(글 폭 쓰는 화면에서만 편집기가 준다)
+  assert.deepEqual(menuKeysFor('photoRow'), ['x:lead', 'x:wide', 'copy', 'del']);   // x:lead = 대표 1장 + 작은 사진(요청 3713), x:wide = 글 폭 넘게 보기(글 폭 쓰는 화면에서만 편집기가 준다)
 });
 
 test('사진 메뉴에는 바꾸기가 없고 자르기·정렬·크기·따로 놓기가 있다', () => {
   const keys = menuKeysFor('photo');
   assert.deepEqual(turns(keys), []);
-  for (const key of ['x:crop', 'x:align-left', 'x:align-center', 'x:align-right', 'x:size-reset', 'x:apart', 'x:join', 'x:wide', 'copy', 'del']) assert.ok(keys.includes(key), key);
+  for (const key of ['x:crop', 'x:align-left', 'x:align-center', 'x:align-right', 'x:size-reset', 'x:apart', 'x:join', 'x:lead-pick', 'x:lead', 'x:wide', 'copy', 'del']) assert.ok(keys.includes(key), key);
 });
 
 test('글 블록 메뉴에는 바꾸기(본문·제목 1~3·글머리·번호·할 일·인용·접기·코드)와 복제·삭제', () => {

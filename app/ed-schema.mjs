@@ -57,6 +57,15 @@ export const PUBLISH_PHOTO_MAX = 500;
 // 줄 번호가 하나도 없는 묶음은 옛 '한 줄 묶음' 그대로. 줄은 '이어진 같은 번호'로 읽어 0부터 빈틈없이 다시 매긴다(stackLines).
 // 세로로 PHOTO_STACK_LINES줄 넘게 쌓이면 처음 그 줄까지만 보이고 나머지는 '+N장 더보기'로 접는다(편집기·읽기·공유 페이지 같음).
 export const PHOTO_TILE_MIN = 72, PHOTO_TILE_MAX = 480, PHOTO_STACK_LINES = 4;
+// 대표 1장 + 작은 사진 격자(요청 3713): 묶음(photo_row.look = 'lead')의 첫 사진이 왼쪽 큰 칸, 나머지는 오른쪽 작은 칸 격자(2×2).
+// 작은 칸은 PHOTO_LEAD_SMALL장까지 보이고, 더 있으면 마지막 칸에 '+N'(N = 안 보이는 장수)을 겹쳐 보인다(편집기·읽기·공유 페이지 같음).
+// 대표 묶음은 줄 번호(위아래 붙임)·칸 크기(tile)를 갖지 않는다 — 두 모양은 함께 쓰지 않는다.
+export const PHOTO_LEAD_SMALL = 4;
+// count = 묶음 사진 수. k = 보이는 작은 칸 수, more = 접혀 안 보이는 장수('+N').
+export function leadShape(count) {
+  var small = Math.max(0, count - 1), shown = Math.min(small, PHOTO_LEAD_SMALL);
+  return {k:shown, more:small - shown};
+}
 // rows = 사진 차례대로의 줄 값(정수, 없으면 null). 반환 = 같은 길이의 0부터 이어진 줄 번호. 값이 바뀌는 곳마다 새 줄이다.
 export function stackLines(rows) {
   var out = [], line = -1, prev;
@@ -260,7 +269,8 @@ function attrsOf(type, a) {
   if (type === 'photo_row') {
     var pr = intIn(a.tile, PHOTO_TILE_MIN, PHOTO_TILE_MAX, 0) ? {tile:a.tile} : {};
     if (a.wide === true) pr.wide = true;
-    return pr.tile || pr.wide ? pr : null;
+    if (a.look === 'lead') { pr.look = 'lead'; delete pr.tile; }
+    return pr.tile || pr.wide || pr.look ? pr : null;
   }
   // 표: 글 폭 넘게 보기(켜면 본문 칸 폭에 맞춤).
   if (type === 'table') {
@@ -343,8 +353,9 @@ function soloPhoto(im) {
 }
 // 묶음 정리: 줄 번호가 하나라도 있으면 위아래 묶음이다 — 줄 번호를 이어서 빈틈없이 다시 매기고, 없으면 칸 크기도 버린다(옛 한 줄 묶음).
 function tidyPhotoRow(content, attrs) {
-  var any = false, i;
-  for (i = 0; i < content.length; i++) if (content[i].attrs && content[i].attrs.row != null) any = true;
+  var any = false, i, lead = !!(attrs && attrs.look === 'lead');
+  // 대표 묶음(요청 3713)은 줄 번호를 갖지 않는다.
+  if (!lead) for (i = 0; i < content.length; i++) if (content[i].attrs && content[i].attrs.row != null) any = true;
   var out = [];
   var lines = stackLines(content.map(function (c) { return c.attrs && typeof c.attrs.row === 'number' ? c.attrs.row : null; }));
   for (i = 0; i < content.length; i++) {
@@ -357,6 +368,7 @@ function tidyPhotoRow(content, attrs) {
   var keep = {}, has = false;
   if (any && attrs && attrs.tile) { keep.tile = attrs.tile; has = true; }
   if (attrs && attrs.wide) { keep.wide = true; has = true; }
+  if (lead) { keep.look = 'lead'; has = true; }
   return {content:out, attrs:has ? keep : null};
 }
 

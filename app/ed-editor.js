@@ -58,7 +58,7 @@ import {mountGtasks, gtaskDedupe} from './ed-gtasks.js';
 import {mountNoteLink} from './ed-note-link.js';
 import {visibleRoom} from './anchored-popup.js';
 import {noteLinkHref} from './note-link-model.mjs';
-import {TEXT_STYLES, DEFAULT_BODY, BODY_STYLES, TEXT_COLORS, HIGHLIGHTS, LIMITS, PHOTO_ROW_MAX, PHOTO_TILE_MIN, PHOTO_TILE_MAX, PHOTO_STACK_LINES, stackLines, fitRowWidths, fileSizeText, cleanDoc, emptyDoc, safeHref, nextCircled, CHECK_MARKER,
+import {TEXT_STYLES, DEFAULT_BODY, BODY_STYLES, TEXT_COLORS, HIGHLIGHTS, LIMITS, PHOTO_ROW_MAX, PHOTO_TILE_MIN, PHOTO_TILE_MAX, PHOTO_STACK_LINES, leadShape, stackLines, fitRowWidths, fileSizeText, cleanDoc, emptyDoc, safeHref, nextCircled, CHECK_MARKER,
   circled, PHOTO_W_MIN, PHOTO_W_MAX, PHOTO_WHOLE_MIN, PHOTO_WHOLE_MAX, widthsOfRow, tableLayout, scaleWidths, stepWidths, evenWidths, BULLET_MARKERS, ORDER_MARKERS, autoMarker, bulletGlyph, orderedLabel, COLS_SPLIT_MIN, COLS_SPLIT_MAX, COLS_SPLIT_DEFAULT,
   RECORD_NODES, recordNodesOf, keepRecordNodes, TOGGLE_DEPTH_MAX} from './ed-schema.mjs';
 import {renderDoc} from './ed-render.mjs';
@@ -174,7 +174,7 @@ function buildSchema(pm) {
         toDOM: n => ['figure', {class: 'ed-photo is-place ed-center', 'data-alt': n.attrs.alt, contenteditable: 'false'},
           ['span', {class: 'ed-photo-mark'}, '사진 자리'], ['figcaption', {class: 'ed-photo-cap'}, n.attrs.alt || '사진은 다음 단계부터 넣을 수 있어요']]},
       // S48-21 사진 나란히: 2..PHOTO_ROW_MAX photos on one line (rowsPlugin unwraps a row left with one photo).
-      photo_row: {group: 'block', content: 'image+', attrs: {tile: {default: null}, wide: {default: null}}, parseDOM: [{tag: 'div.ed-photo-row'}], toDOM: () => ['div', {class: 'ed-photo-row'}, 0]},
+      photo_row: {group: 'block', content: 'image+', attrs: {tile: {default: null}, wide: {default: null}, look: {default: null}}, parseDOM: [{tag: 'div.ed-photo-row'}], toDOM: () => ['div', {class: 'ed-photo-row'}, 0]},
       // S48-21 [파일]: a file card (our own id, name and size). Pasted HTML never makes one (no parseDOM).
       file: {group: 'block', atom: true, selectable: true, draggable: false,
         attrs: {src: {default: null}, name: {default: ''}, size: {default: null}},
@@ -656,7 +656,9 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // S87-03: 줄 번호(image.row)는 늘 0부터 빈틈없이 이어지고(stackLines), 줄 번호가 없는 묶음엔 칸 크기(tile)도 없다. 묶음 밖 사진엔 줄 번호가 없다.
   const rowOf = p => (typeof p.attrs.row === 'number' ? p.attrs.row : null);
   const stackRowsOf = node => { const r = []; node.forEach(p => r.push(rowOf(p))); return r; };
-  const isStackRow = node => node.type === N.photo_row && node.childCount > 0 && stackRowsOf(node).every(v => v !== null);
+  // 대표 묶음(요청 3713, photo_row.look = 'lead')은 위아래 묶음이 아니다: 줄 번호·칸 크기를 갖지 않는다(아래 rowsPlugin이 지운다).
+  const isLeadRow = node => node.type === N.photo_row && node.attrs.look === 'lead';
+  const isStackRow = node => node.type === N.photo_row && !isLeadRow(node) && node.childCount > 0 && stackRowsOf(node).every(v => v !== null);
   const tidyPics = pics => {
     const rows = pics.map(rowOf);
     if (rows.every(v => v === null)) return pics.map(p => (p.attrs.row == null ? p : p.type.create({...p.attrs, row: null})));
@@ -665,6 +667,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   };
   const rowUntidy = node => {
     const pics = []; node.forEach(p => pics.push(p));
+    if (isLeadRow(node)) return node.attrs.tile != null || pics.some(p => rowOf(p) !== null);
     if (tidyPics(pics).some((p, i) => p !== pics[i])) return true;
     return !pics.some(p => rowOf(p) !== null) && node.attrs.tile != null;
   };
@@ -708,7 +711,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         if (solo) { tr.setNodeAttribute(pos, 'row', null); continue; }
         if (!split) {
           const pics = []; node.forEach(p => pics.push(p));
-          const fixed = tidyPics(pics);
+          const fixed = isLeadRow(node) ? pics.map(p => (p.attrs.row == null ? p : p.type.create({...p.attrs, row: null}))) : tidyPics(pics);
           let off = pos + 1;
           pics.forEach((p, i) => { if (fixed[i] !== p) tr.setNodeAttribute(off, 'row', fixed[i].attrs.row); off += p.nodeSize; });
           if (!fixed.some(p => rowOf(p) !== null) && node.attrs.tile != null) tr.setNodeAttribute(pos, 'tile', null);
@@ -719,6 +722,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         for (let i = 0; i < pics.length; i += PHOTO_ROW_MAX) {
           const part = tidyPics(pics.slice(i, i + PHOTO_ROW_MAX));
           if (part.length === 1) parts.push(part[0].attrs.row == null ? part[0] : part[0].type.create({...part[0].attrs, row: null}));
+          else if (isLeadRow(node)) parts.push(N.photo_row.create({look: 'lead', wide: node.attrs.wide}, part.map(p => (p.attrs.row == null ? p : p.type.create({...p.attrs, row: null})))));
           else parts.push(N.photo_row.create(part.some(p => rowOf(p) !== null) && node.attrs.tile ? {tile: node.attrs.tile} : null, part));
         }
         tr.replaceWith(pos, pos + node.nodeSize, parts);
@@ -1287,6 +1291,23 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // 켠 상태는 그 블록의 속성(wide)으로 노트 내용에 저장된다(새 저장소 없음). 블록 메뉴 항목과 마우스를 올리면 나오는 ↔ 단추가 같은 토글을 쓴다.
   const wideMedia = window.matchMedia?.('(min-width: 600px)');
   const wideRoom = () => !wideMedia || wideMedia.matches;
+  // 대표 1장 + 작은 사진(요청 3713): 켜면 줄 번호·칸 크기는 rowsPlugin이 지운다(두 모양은 함께 쓰지 않는다). 되돌리기 한 번 = 이 한 동작.
+  const toggleLead = pos => {
+    const node = typeof pos === 'number' ? view.state.doc.nodeAt(pos) : null;
+    if (!node || node.type !== N.photo_row) return;
+    const on = !isLeadRow(node);
+    view.dispatch(pm.closeHistory(view.state.tr.setNodeMarkup(pos, undefined, {...node.attrs, look: on ? 'lead' : null, tile: on ? null : node.attrs.tile})));
+    say(on ? '대표 1장 + 작은 사진 모양으로 바꿨어요.' : '한 줄 묶음으로 바꿨어요.');
+  };
+  // 대표 사진 바꾸기: 그 사진을 묶음 맨 앞(큰 칸)으로 옮기고 그 사진을 고른 채로 둔다.
+  const leadPick = pos => {
+    const st = view.state, c = photoAt(st, pos);
+    if (!c?.row || !isLeadRow(c.row.node) || pos === c.row.pos + 1) return;
+    const tr = st.tr.delete(pos, pos + c.node.nodeSize).insert(c.row.pos + 1, c.node);
+    try { tr.setSelection(pm.NodeSelection.create(tr.doc, c.row.pos + 1)); } catch { /* 고르기 없이도 옮겨졌다 */ }
+    view.dispatch(pm.closeHistory(tr).scrollIntoView());
+    say('대표 사진을 바꿨어요.');
+  };
   const toggleWide = pos => {
     const node = view.state.doc.nodeAt(pos);
     if (!node || !(node.type === N.table || node.type === N.photo_row || node.type === N.image)) return;
@@ -1331,7 +1352,10 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           }
           if (node.type !== N.image && node.type !== N.photo_row) return [];
           const c = typeof target === 'number' ? photoAt(view.state, target) : null;
-          if (!c) return wide;
+          // 대표 1장 + 작은 사진(요청 3713): 묶음 전체에 걸리는 켜고 끄기(가리키는 사진과 무관, 묶음 메뉴와 묶음 안 사진 메뉴 둘 다).
+          const rowNode = node.type === N.photo_row ? node : c?.row?.node, rowPos = node.type === N.photo_row ? blockPos : c?.row?.pos;
+          const lead = rowNode ? [{key: 'lead', text: '대표 1장 + 작은 사진', on: isLeadRow(rowNode), run: () => toggleLead(rowPos)}] : [];
+          if (!c) return lead.concat(wide);
           const out = [], on = fn => () => { pickPhoto(c.pos); fn(); };
           // [자르기]: 묶음 칸(4:3)에 잘려 보이는 사진은 칸에 맞춰 확대·옮겨 자르는 창(원본 그대로, 자른 자리만 저장 — 이슈 3663),
           // 혼자 놓인 사진(노트만)은 잘라 새 사진 한 장으로 바꾸는 창(NOTE-사진자르기). 둘 다 같은 부품(note-image-crop.js).
@@ -1349,7 +1373,9 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           if (c.node.attrs.width) out.push({key: 'size-reset', text: '원래 크기', run: on(() => view.dispatch(view.state.tr.setNodeAttribute(c.pos, 'width', null)))});
           if (c.row) out.push({key: 'apart', text: '따로 놓기', run: on(apartPhoto)});
           else out.push({key: 'join', text: '옆 사진과 나란히', run: on(joinPhoto), disabled: !canJoin(view.state, c)});
-          return out.concat(wide);
+          // 대표 사진 바꾸기(요청 3713): 대표 묶음의 작은 사진을 맨 앞(큰 칸)으로. 이미 대표면 흐리다.
+          if (c.row && isLeadRow(c.row.node)) out.push({key: 'lead-pick', text: '대표 사진으로', run: () => leadPick(c.pos), disabled: c.pos === c.row.pos + 1});
+          return out.concat(lead, wide);
         }},
       photoMove: photos ? {move: movePhoto, full: rowFull} : null,
       changed: () => { syncBox(); syncBlocksButton(); }, onPhone: () => syncBlocksButton()});
@@ -1970,10 +1996,11 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // 크기 손잡이(오른쪽 가장자리·오른쪽 아래 모서리, 손가락도)로 한 칸 크기를 끌어 바꾼다(저장 = photo_row.tile). 줄 번호 없는 옛 묶음은 틀 없이 그대로.
   function photoRowView(node, getPos) {
     const mk = (tag, cls) => { const e = document.createElement(tag); e.className = cls; return e; };
+    if (isLeadRow(node)) return leadRowView(node, mk);
     if (!isStackRow(node)) {
       const d = mk('div', 'ed-photo-row');
       d.classList.toggle('ed-wide', node.attrs.wide === true);
-      return {dom: d, contentDOM: d, update: n => { if (n.type !== node.type || isStackRow(n)) return false; node = n; d.classList.toggle('ed-wide', node.attrs.wide === true); return true; }};
+      return {dom: d, contentDOM: d, update: n => { if (n.type !== node.type || isStackRow(n) || isLeadRow(n)) return false; node = n; d.classList.toggle('ed-wide', node.attrs.wide === true); return true; }};
     }
     const outer = mk('div', 'ed-stack-wrap'), frame = mk('div', 'ed-stack-frame'), content = mk('div', 'ed-photo-row ed-stack');
     const more = mk('button', 'ed-stack-more'); more.type = 'button'; more.contentEditable = 'false';
@@ -2029,6 +2056,33 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       dom: outer, contentDOM: content,
       update(n) { if (n.type !== node.type || !isStackRow(n)) return false; node = n; paint(); return true; },
       stopEvent: e => frame.contains(e.target) && grabs.includes(e.target) || more.contains(e.target),
+      ignoreMutation: m => (m.type === 'selection' ? false : !content.contains(m.target) || (m.target === content && m.type === 'attributes')),
+    };
+  }
+  // 대표 1장 + 작은 사진 격자(요청 3713): 칸 배치는 읽기 화면과 같은 CSS(.ed-lead, data-lead-k·--ed-more·is-folded — ed-render.mjs leadPhotos와 같은 값).
+  // 편집기는 접힌 사진도 고칠 수 있게 아래 [+N장 펼치기]로 그 자리에서 펼친다(위아래 묶음의 접기 단추와 같은 부품·같은 글자).
+  function leadRowView(node, mk) {
+    const outer = mk('div', 'ed-stack-wrap ed-lead-wrap'), content = mk('div', 'ed-photo-row ed-lead');
+    const more = mk('button', 'ed-stack-more'); more.type = 'button'; more.contentEditable = 'false';
+    outer.append(content, more);
+    let open = false;
+    const paint = () => {
+      outer.classList.toggle('ed-wide', node.attrs.wide === true);
+      const shape = leadShape(node.childCount);
+      content.dataset.leadK = String(shape.k);
+      if (shape.more > 0) content.style.setProperty('--ed-more', `"+${shape.more}"`); else content.style.removeProperty('--ed-more');
+      content.classList.toggle('is-folded', shape.more > 0 && !open);
+      more.hidden = !(shape.more > 0);
+      more.textContent = open ? '접기' : `+${shape.more}장 펼치기`;
+      more.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    more.addEventListener('mousedown', e => e.preventDefault());
+    more.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); open = !open; paint(); });
+    paint();
+    return {
+      dom: outer, contentDOM: content,
+      update(n) { if (n.type !== node.type || !isLeadRow(n)) return false; node = n; paint(); return true; },
+      stopEvent: e => more.contains(e.target),
       ignoreMutation: m => (m.type === 'selection' ? false : !content.contains(m.target) || (m.target === content && m.type === 'attributes')),
     };
   }
