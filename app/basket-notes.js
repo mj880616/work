@@ -33,7 +33,8 @@ import { readNoteFolders, createNoteFolder, updateNoteFolder, deleteNoteFolder, 
 // FOLDER-순서·색 ②(S49-38): 폴더 색·끌기 순서 공용 부품(folder-look-model.mjs 계산, folder-look.js 그림, reorder-drag.js 끌기).
 import { mountReorder } from './reorder-drag.js';
 import { bindMarquee, onGrip } from './marquee-select.js'; // LIST-DRAG(요청 3658): 노트 목록 사각형 고르기(S4·S12)
-import { MOUSE_QUERY } from './input-kind.mjs';
+import { MOUSE_QUERY, rowDotsShown } from './input-kind.mjs'; // C11: 줄 ⋯는 판정 한 곳
+import { appMenuPoint } from './row-menu.js';
 import { folderIconHtml, colorChoiceHtml, colorFromButton } from './folder-look.js';
 import { colorOf, sortNotesManual, placeAt, stepPlan, noteOrderOf, isSamePlace, NOTE_SORT_NAMES, isNoteSort, folderDropPlan } from './folder-look-model.mjs';
 import { blankRootAt } from './drop-open-folder.mjs'; // STD-빈곳놓기(S71-45)
@@ -469,7 +470,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const note = r.note, hidden = pinLock.noteHidden(note), importing = !hidden && isImporting(note.id), title = hidden ? LOCKED : importing ? busyTitle(noteSource(note)) : noteLineTitle(note), name = [...title].slice(0, 40).join(''), key = 'n:' + note.id;
     // S69-27 PC·폴드 왼쪽 나무 안 노트 줄(side): 좁은 칸이라 제목(+ 고정·첨부 표시)만, 태그·폴더·날짜는 오른쪽 노트 안에서 본다. 지금 연 노트는 표시.
     const side = !!r.side, now = side && selected?.id === note.id, making = !hidden && isMakingDocNote(note.id);
-    return `<div class="basket-row-item note-row-item nx-row nx-note${r.tree ? ' ft-item' : ''}${side ? ' nx-side' : ''}${r.cols ? ' nl-cols' : ''}${now ? ' nx-current' : ''}${isPicked(key) ? ' nx-picked' : ''}"${importing ? ' data-ni-busy' : ''} data-nx-note="${esc(note.id)}"${hidden ? ' data-nx-locked' : ''} data-reorder-id="n:${esc(note.id)}"${r.recent ? ' data-nx-recent-row' : ''}${r.tree && r.parent !== undefined ? ` data-ft-parent="${esc(r.parent ?? '')}"` : ''}${side ? ' role="treeitem"' : ''} style="--nx-indent:${r.indent};--ft-depth:${r.indent}">${r.slot ? subTogHtml(r, name) : ''}<button type="button" class="basket-row-more" data-note-row-more="${esc(note.id)}" aria-label="${esc(name)} 메뉴" aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu">${MORE_ICON}</button><button type="button" class="basket-row note-row" data-note-row="${esc(note.id)}"${now ? ' aria-current="true"' : ''}${side ? ` title="${esc([...title].slice(0, 80).join(''))}"` : ''}${pick.active ? ` aria-pressed="${isPicked(key)}"` : ''}><b class="basket-title">${notePinnedAt(note) && !hidden ? `<span class="note-pin" data-note-pinned>${PIN_ICON}<span class="a11y-only">고정됨: </span></span>` : ''}<span class="basket-title-text">${esc([...title].slice(0, 80).join(''))}</span></b>${r.cols ? listCellsHtml(r, note, hidden, importing, r.cols) : `${hidden || importing || side ? '' : rowTagsHtml(note)}${r.path && !side ? `<span class="row-tail nx-path"${r.fc ? ` data-fc="${r.fc}"` : r.tone ? ` data-tone="${r.tone}"` : ''}${r.recent ? ' data-nx-recent-folder' : ''}>${r.recent ? '<span class="a11y-only">폴더: </span>' : ''}${esc(r.path)}</span>` : ''}${note.attachments?.length && !hidden ? `<span class="nx-clip" aria-label="첨부 ${note.attachments.length}개">${iconSvg('clip', {size: 12})}</span>` : ''}${side ? '' : making ? docProgHtml(note.id) : `<time datetime="${esc(note.updated_at || '')}" title="수정한 날 ${esc(day(note.updated_at))}">${esc(noteLineDate(note.updated_at))}</time>`}`}</button></div>`;
+    return `<div class="basket-row-item note-row-item nx-row nx-note${r.tree ? ' ft-item' : ''}${side ? ' nx-side' : ''}${r.cols ? ' nl-cols' : ''}${now ? ' nx-current' : ''}${isPicked(key) ? ' nx-picked' : ''}"${importing ? ' data-ni-busy' : ''} data-nx-note="${esc(note.id)}"${hidden ? ' data-nx-locked' : ''} data-reorder-id="n:${esc(note.id)}"${r.recent ? ' data-nx-recent-row' : ''}${r.tree && r.parent !== undefined ? ` data-ft-parent="${esc(r.parent ?? '')}"` : ''}${side ? ' role="treeitem"' : ''} style="--nx-indent:${r.indent};--ft-depth:${r.indent}">${r.slot ? subTogHtml(r, name) : ''}${rowDotsShown({touchPath:true}) ? `<button type="button" class="basket-row-more" data-note-row-more="${esc(note.id)}" aria-label="${esc(name)} 메뉴" aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu">${MORE_ICON}</button>` : ''}<button type="button" class="basket-row note-row" data-note-row="${esc(note.id)}"${now ? ' aria-current="true"' : ''}${side ? ` title="${esc([...title].slice(0, 80).join(''))}"` : ''}${pick.active ? ` aria-pressed="${isPicked(key)}"` : ''}><b class="basket-title">${notePinnedAt(note) && !hidden ? `<span class="note-pin" data-note-pinned>${PIN_ICON}<span class="a11y-only">고정됨: </span></span>` : ''}<span class="basket-title-text">${esc([...title].slice(0, 80).join(''))}</span></b>${r.cols ? listCellsHtml(r, note, hidden, importing, r.cols) : `${hidden || importing || side ? '' : rowTagsHtml(note)}${r.path && !side ? `<span class="row-tail nx-path"${r.fc ? ` data-fc="${r.fc}"` : r.tone ? ` data-tone="${r.tone}"` : ''}${r.recent ? ' data-nx-recent-folder' : ''}>${r.recent ? '<span class="a11y-only">폴더: </span>' : ''}${esc(r.path)}</span>` : ''}${note.attachments?.length && !hidden ? `<span class="nx-clip" aria-label="첨부 ${note.attachments.length}개">${iconSvg('clip', {size: 12})}</span>` : ''}${side ? '' : making ? docProgHtml(note.id) : `<time datetime="${esc(note.updated_at || '')}" title="수정한 날 ${esc(day(note.updated_at))}">${esc(noteLineDate(note.updated_at))}</time>`}`}</button></div>`;
   }
   // S70-35 NOTE-목록표머리 ①(docs/design/note-list-columns.md): [목록] 보기 줄은 칸마다 자리가 늘 있는 칸(폴더 | 태그 | 수정일 | 첨부) — 빈 값도 빈칸으로 둬서
   // 줄마다 날짜가 세로로 한 줄에 선다. PC·펼친 폴드(600~)는 머리 줄과 같은 그리드, 폰은 제목 한 줄 + 아래 작은 줄(CSS). 폴더 칸은 끝 폴더 이름, 마우스를 올리면 전체 경로.
@@ -2776,7 +2777,21 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   });
   // Shift+클릭으로 여러 줄을 고를 때 화면 글자가 파랗게 칠해지지 않게(목록 줄, PC 마우스).
   host.addEventListener('mousedown', e => { if (e.shiftKey && e.button === 0 && e.target.closest?.(NX_MQ_ROWS) && !e.target.closest('[data-nx-tree]')) e.preventDefault(); });
-  host.addEventListener('contextmenu', e => { if (Date.now() < suppressUntil) e.preventDefault(); }, true);
+  // PCM3: 고르기 막대 [메뉴]가 보낸 우클릭(e.kptuBarMenu, select-bar.js)은 기기 메뉴가 아니라 앱 메뉴 길이라 막지 않는다(자료실 library-folders.js와 같음).
+  host.addEventListener('contextmenu', e => { if (!e.kptuBarMenu && Date.now() < suppressUntil) e.preventDefault(); }, true);
+  // LIST-DRAG(요청 3658 ④, 기준표 C11 — 판정 한 곳 input-kind.mjs rowDotsShown): ⋯를 그리지 않은 노트 줄(PC 마우스·넓은 화면)은
+  // 줄 우클릭·Shift+F10·메뉴 키·고르기 막대 [메뉴]가 ⋯와 같은 줄 메뉴를 누른 자리에 연다(자료실·[파일]·사진과 같은 appMenuPoint rowOnly).
+  // ⋯가 있는 줄(손가락 기기)은 지금처럼 공용 우클릭(context-menu.js)이 그 ⋯를 누른다. 입력칸·링크 위는 브라우저 메뉴 그대로.
+  host.addEventListener('contextmenu', e => {
+    if (e.defaultPrevented || busy || (!e.kptuBarMenu && Date.now() < suppressUntil)) return;
+    const t = e.target; if (!(t instanceof Element) || t.closest('a[href],input,textarea,select,[contenteditable]')) return;
+    const row = t.closest('[data-nx-note]'), btn = row?.querySelector('[data-note-row]');
+    if (!btn || !host.contains(row) || row.querySelector('[data-note-row-more]')) return;
+    const at = appMenuPoint(e, row, {rowOnly:true}); if (!at) return;
+    e.preventDefault();
+    window.KPTUContextMenu?.pinAt?.(btn, at.x, at.y);
+    rowMenu(btn, {noteId:row.dataset.nxNote});
+  });
   host.addEventListener('click', e => { if (Date.now() < suppressUntil && e.target.closest?.('[data-nx-note],[data-nx-folder]') && !e.target.closest('.basket-row-more,.nx-more')) { e.preventDefault(); e.stopPropagation(); } }, true);
   // ---- 순서 쓰기: 폴더(sort_order)·노트(metadata.order). 바꾼 줄만 저장하고, 실패하면 서버에서 다시 읽는다. 알림의 [되돌리기]가 이전 값으로 돌린다. ----
   const folderSibs = parent => folderSiblings(folders, {free:true, parentId:parent || null});
@@ -2911,13 +2926,13 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     return true;
   }
   // A row's ⋯ (pressed, right-clicked or long-pressed): in select mode a picked row's menu is for all picked ones (only that row picked = its own menu).
-  function rowMenu(b) {
+  // b: 그 줄의 ⋯, 또는 ⋯를 그리지 않은 노트 줄(C11)이면 줄 단추 + noteId.
+  function rowMenu(b, {noteId = b.dataset.noteRowMore, folderId = b.dataset.nxFolderMore} = {}) {
     if (busy || (selected && (!splitOpen() || editing))) return; // 두 칸에서 노트를 읽을 때도 왼쪽 나무 줄 메뉴가 열린다(고칠 때는 아님)
-    const noteId = b.dataset.noteRowMore, folderId = b.dataset.nxFolderMore;
     const key = noteId ? 'n:' + noteId : 'f:' + folderId;
     if (pick.active && folderId === OUTSIDE) return;
     // PCM3(1개 = 그 줄 메뉴): 고른 것이 이 줄 하나뿐이면 고르기 중에도 그 줄의 메뉴(고르기 막대 [메뉴]와 같은 규칙 — select-bar-model.mjs sbMenuPlan).
-    if (pick.active && !(pick.size === 1 && pick.has(key))) { if (!pick.has(key)) { pick.add(key); renderList(); b = host.querySelector(noteId ? `[data-note-row-more="${CSS.escape(noteId)}"]` : `[data-nx-folder-more="${CSS.escape(folderId)}"]`) || b; } openMenu(b, null, 'picked'); return; }
+    if (pick.active && !(pick.size === 1 && pick.has(key))) { if (!pick.has(key)) { pick.add(key); renderList(); b = host.querySelector(noteId ? `[data-note-row-more="${CSS.escape(noteId)}"], [data-nx-note="${CSS.escape(noteId)}"] [data-note-row]` : `[data-nx-folder-more="${CSS.escape(folderId)}"]`) || b; } openMenu(b, null, 'picked'); return; }
     if (noteId) openMenu(b, notes.find(n => n.id === noteId), 'list');
     else openMenu(b, null, 'folder', null, folderId);
   }
