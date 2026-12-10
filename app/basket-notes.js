@@ -32,6 +32,8 @@ import { noteParentReady, createNoteDoc, readNoteDocs, readNoteDoc, detachNoteFi
 import { readNoteFolders, createNoteFolder, updateNoteFolder, deleteNoteFolder, setNoteFolderColor, setNoteFolderSort } from './note-folders-data.js';
 // FOLDER-순서·색 ②(S49-38): 폴더 색·끌기 순서 공용 부품(folder-look-model.mjs 계산, folder-look.js 그림, reorder-drag.js 끌기).
 import { mountReorder } from './reorder-drag.js';
+import { bindMarquee, onGrip } from './marquee-select.js'; // LIST-DRAG(#3658): 노트 목록 사각형 고르기(S4·S12)
+import { MOUSE_QUERY } from './input-kind.mjs';
 import { folderIconHtml, colorChoiceHtml, colorFromButton } from './folder-look.js';
 import { colorOf, sortNotesManual, placeAt, stepPlan, noteOrderOf, isSamePlace, NOTE_SORT_NAMES, isNoteSort, folderDropPlan } from './folder-look-model.mjs';
 import { blankRootAt } from './drop-open-folder.mjs'; // STD-빈곳놓기(S71-45)
@@ -2602,6 +2604,22 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     pick.toggle(keys, {anchor:false});
     renderList();
   }
+  // LIST-DRAG(요청 #3658, 기준표 S2·S3 — [파일]·자료실과 같은 규칙): PC 마우스 Ctrl(⌘)+클릭 = 하나씩 더하기·빼기(고르기 중이 아니어도 켬),
+  // Shift+클릭 = 마지막으로 고른 줄(없으면 지금 연 노트)부터 누른 줄까지. 고른 상태 주인은 공용 선택 모드(select-mode.js pick) 하나.
+  // 반환: 이 누름을 고르기로 받았는지(받았으면 노트를 열지 않는다).
+  function modPick(key, e) {
+    if (!e || e.altKey || !(e.ctrlKey || e.metaKey || e.shiftKey) || e.pointerType === 'touch') return false;
+    if (e.shiftKey) {
+      const from = pick.anchor ?? (selected ? 'n:' + selected.id : null);
+      if (!pick.active) pick.start([], from); else if (pick.anchor == null) pick.anchor = from;
+      pick.range(shownPickKeys(), key);
+    } else {
+      if (!pick.active) pick.start([], null);
+      pick.toggle([key]);
+    }
+    renderList();
+    return true;
+  }
   async function deletePicked(trigger) {
     const items = pickedItems(); if (!items.notes.length && !items.folders.length) return;
     if (items.folders.length) { folderSay('폴더는 폴더 ⋯의 [폴더 삭제]로 하나씩 삭제해 주세요. 노트만 함께 삭제할 수 있어요.'); return; }
@@ -2732,6 +2750,32 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   const blankOver = hit => (wideList.matches && blankRootAt(hit, {zone:'[data-nx-tree]', rows:'.ft-row,[data-reorder-id],[data-nx-box="recent"],[data-nx-box="more"]'}) && keyEls('o').length ? 'o' : null);
   mountReorder(host, {whole:true, altStep:true, onStep:(key, dir) => stepKey(key, dir), zones:{resolve:resolveOver, blank:blankOver}, onHover:showHover, onDrop:handleDrop, onHold:handleHold, ghost:(el, key) => dragLabel(key),
     canDrag:key => (key.startsWith('n:') || key.startsWith('f:')) && canReorder() && !busy, canHold:key => holdKey(key) && !busy});
+  // LIST-DRAG(요청 #3658, 기준표 S4·S12 — [파일]·자료실과 같은 공용 marquee-select.js): PC 마우스로 노트 목록(폴더 보기·목록 보기)의 빈 곳에서 끌면 사각형,
+  // 닿은 노트 줄·폴더 줄을 고른다. 줄은 아이콘 + 이름 글자 위만 '잡아 옮기기'(공용 onGrip), 같은 줄의 나머지(날짜·태그·폴더 칸·이름 오른쪽 빈 곳)는 빈 곳.
+  // 왼쪽 나무 줄·단추·입력칸·메뉴·고르기 막대는 건드리지 않는다. Ctrl·Shift와 끌면 더하기. 고른 상태 주인은 선택 모드 pick 하나(따로 목록을 두지 않음).
+  const NX_GRIP = {icon:'.ft-ico,.note-pin', name:'.basket-title-text,.ft-name'};
+  const NX_MQ_SKIP = 'input,textarea,select,button,a,label,[contenteditable],summary,[popover],[role="menu"],[role="dialog"],dialog,.modal,#noteDocMenu,[data-nx-select-bar],.note-list-head,[data-nl-head],[data-nx-where],[data-note-detail],[data-note-board-wrap],[data-nt-chips],[data-nnm],[data-nx-trash]';
+  const NX_MQ_ROWS = '[data-nx-recent] [data-nx-note], #noteRows [data-nx-note], #noteRows [data-nx-folder]';
+  const nxMqKey = el => (el.dataset.nxNote ? 'n:' + el.dataset.nxNote : 'f:' + el.dataset.nxFolder);
+  function nxMqBlank(t, x, y) {
+    const body = host.querySelector('[data-nx-body]');
+    if (!body?.contains(t) && t !== host && !t.contains?.(host)) return false;
+    if (t.closest('[data-nx-tree] .ft-row, [data-nx-tree] [data-nx-note]')) return false; // 왼쪽 나무 줄은 줄째 잡기(지금 그대로)
+    const row = t.closest(NX_MQ_ROWS);
+    if (row) return !t.closest('.basket-row-more,.nx-more,[data-nx-sub-tog],[data-nx-tog],input,textarea,select,a,[contenteditable]') && !onGrip(row, x, y, NX_GRIP);
+    return !t.closest(NX_MQ_SKIP);
+  }
+  bindMarquee(host, {
+    enabled:() => window.KPTURouter?.current === 'basket' && window.matchMedia(MOUSE_QUERY).matches && (view === 'folder' || view === 'list') && !busy && !editing && !menu && !!host.offsetParent && !list.hidden,
+    blank:nxMqBlank,
+    items:() => [...host.querySelectorAll(NX_MQ_ROWS)].filter(el => el.dataset.nxNote || folderById(el.dataset.nxFolder)),
+    keyOf:nxMqKey,
+    anchor:() => host.querySelector('[data-nx-body]') || host,
+    begin:additive => (additive && pick.active ? [...pick.items] : []),
+    onChange:set => { if (busy) return; if (!pick.active) { if (!set.size) return; pick.start([...set], [...set].at(-1)); } else { pick.items = new Set(set); if (set.size) pick.anchor = [...set].at(-1); } renderList(); },
+  });
+  // Shift+클릭으로 여러 줄을 고를 때 화면 글자가 파랗게 칠해지지 않게(목록 줄, PC 마우스).
+  host.addEventListener('mousedown', e => { if (e.shiftKey && e.button === 0 && e.target.closest?.(NX_MQ_ROWS) && !e.target.closest('[data-nx-tree]')) e.preventDefault(); });
   host.addEventListener('contextmenu', e => { if (Date.now() < suppressUntil) e.preventDefault(); }, true);
   host.addEventListener('click', e => { if (Date.now() < suppressUntil && e.target.closest?.('[data-nx-note],[data-nx-folder]') && !e.target.closest('.basket-row-more,.nx-more')) { e.preventDefault(); e.stopPropagation(); } }, true);
   // ---- 순서 쓰기: 폴더(sort_order)·노트(metadata.order). 바꾼 줄만 저장하고, 실패하면 서버에서 다시 읽는다. 알림의 [되돌리기]가 이전 값으로 돌린다. ----
@@ -3149,11 +3193,12 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     // 두 칸에서 노트를 연 채 보기를 바꾸면 노트를 먼저 닫는다(고치던 글이 있으면 묻는다).
     if (b.hasAttribute('data-note-view')) { const next = b.dataset.noteView; if (selected && next !== view) void askClose(b).then(ok => { if (ok) setView(next); }); else setView(next); return; }
     if (b.hasAttribute('data-nb-remove')) { if (!pick.active) boards.detach(b.dataset.nbRemove); return; }
-    if (b.hasAttribute('data-note-row')) { if (pick.active) togglePick('n:' + b.dataset.noteRow); else void switchNote(b.dataset.noteRow, b); }
+    if (b.hasAttribute('data-note-row')) { if (!b.closest('[data-nx-tree]') && modPick('n:' + b.dataset.noteRow, e)) return; if (pick.active) togglePick('n:' + b.dataset.noteRow); else void switchNote(b.dataset.noteRow, b); }
     else if (b.hasAttribute('data-nx-sub-tog')) { const id = b.dataset.nxSubTog, set = b.dataset.nxSubIn === 'pane' ? paneOpen : openSet; if (set.has(id)) set.delete(id); else set.add(id); renderList(); host.querySelector(`[data-nx-sub-tog="${CSS.escape(id)}"][data-nx-sub-in="${b.dataset.nxSubIn}"]`)?.focus({preventScroll:true}); }
     else if (b.hasAttribute('data-nx-tog')) { const id = b.dataset.nxTog; if (openSet.has(id)) openSet.delete(id); else openSet.add(id); renderList(); host.querySelector(`[data-nx-tog="${CSS.escape(id)}"]`)?.focus({preventScroll:true}); }
     // S69-38 UI-탐색기나무누르기(명진 11/24 '상위폴더를 눌러도 오른쪽에 내용이 보이게 / 모든곳 공통 노트 자료 파일'): PC·폴드 왼쪽 나무 폴더 이름 누르기 =
     // 오른쪽을 그 폴더(하위 폴더 줄 → 그 폴더 노트)로, 접혀 있으면 펼침 — 공용 부품 ftExplorePress(자료실·[파일]·사진 나무와 같은 부품). 아이콘([data-nx-tog])은 펼치기·접기만.
+    else if (b.hasAttribute('data-nx-open') && b.closest('#noteRows') && folderById(b.dataset.nxOpen) && modPick('f:' + b.dataset.nxOpen, e)) { /* S2·S3: 목록 칸 폴더 줄도 Ctrl·Shift+클릭 = 고르기 */ }
     else if (b.hasAttribute('data-nx-open')) {
       const id = b.dataset.nxOpen, treeRow = wideList.matches && !pick.active && !!b.closest('[data-nx-tree] .ft-row.ft-has-tog');
       const go = () => { if (treeRow) ftExplorePress(b, () => pressEnter(id, {openSelf:false})); else pressFolder(id, e); };
