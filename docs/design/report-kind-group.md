@@ -98,7 +98,8 @@
 1. **이 PR**: 설계·시안(문서 전용).
 2. **구현 PR A (DB)**: migration(칸 4개 + `app_profiles.report_group_words` + 자동 함수·트리거 + 소급, 개수만 출력) + 짝 파일 5개(precheck·snapshot·postcheck·rollback·summary). ★DB 적용은 CC★. 시험: DB 규칙 시험(낱말·정기 회의·사람 값 안 덮음), 모델 파일과 DB 기본 낱말 표 같음.
 3. **구현 PR B (화면)**: 영역 폴더 묶음 보기, ⋯ 메뉴 [종류 바꾸기…]. 시험: 묶음 그리기·접기·개수·최신 위·⋯ 메뉴(폰 412·PC 1280), 모델 단위 시험, release-notes.
-4. **구현 PR C (AI + 낱말 칸)**: `ai-assist` `report_group`(코드만, 배포는 CC)과 부르는 자리, 설정 '사업 보고 묶음 낱말' 칸.
+4. **구현 PR C (AI)**: `ai-assist` `report_group`(`supabase/functions/ai-assist/report-group.ts`, 코드만 — Edge 배포는 CC), 노트 화면이 종류를 읽을 때 못 정한 보고가 있으면 이번 접속에 한 번 부른다(`app/report-group-data.js` `askReportGroupAi`). 하루 30번, 기능 키 meeting.
+5. **남은 것**: 설정 '사업 보고 묶음 낱말' 칸(화면). DB 칸 `app_profiles.report_group_words`는 PR A에 있어 칸만 더하면 된다 — 그때까지는 기본 낱말 표.
 
 B는 A 적용 뒤 merge한다(줄 세우기). 그래도 칸이 없을 때 노트 목록이 깨지지 않게, 종류 읽기가 실패하면 묶음 없이 지금처럼 보인다(노트 표시 칸 record_kind·record_ref도 같은 규칙).
 
