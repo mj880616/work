@@ -10,13 +10,20 @@ import {nextReveal, idleReveal, revealVisible} from './read-head-reveal-model.mj
 
 const SLACK = 0.5;
 
+// 요청 4203번(화면 머리 줄 다시 보기): 글 화면이 아닌 화면 머리 줄(사진 단추 줄 등)도 같은 부품을 쓴다 — screen-head-reveal.js가
+// 머리 요소를 직접 넘긴다(opts.head, 그 칸의 첫 자식). 그때는 이 부품이 [data-rh-head]를 붙였다가 destroy에서 뗀다.
+// opts.picking: 그 화면의 '고르는 중'(고르기 막대가 떠 있음) — 글 고르기와 같이 머리를 새로 보이지 않는다(막대와 겹침 방지).
+
 /** scope: 글 한 편을 그린 칸(머리·원문 막대를 품음). 그 안의 [data-rh-head](머리를 품은 칸의 첫 자식)를 찾는다. 글을 다시 그리면 destroy 뒤 다시 부른다. */
-export function bindReadHeadReveal(scope) {
-  const head = scope?.querySelector?.('[data-rh-head]');
+export function bindReadHeadReveal(scope, opts = {}) {
+  const head = opts.head || scope?.querySelector?.('[data-rh-head]');
   const root = head?.parentElement;
-  if (!head || !root || typeof document === 'undefined') return {destroy() {}, refresh() {}};
+  if (!head || !root || typeof document === 'undefined') return {destroy() {}, refresh() {}, rebase() {}};
+  const marked = !head.hasAttribute('data-rh-head');
+  if (marked) head.setAttribute('data-rh-head', '');
   let st = idleReveal(), raf = 0, gone = false, lastOff = null;
   const picking = () => {
+    if (opts.picking?.()) return true;
     const sel = document.getSelection?.();
     return !!sel && !sel.isCollapsed && !!sel.anchorNode && root.contains(sel.anchorNode);
   };
@@ -25,11 +32,12 @@ export function bindReadHeadReveal(scope) {
     const natural = r + (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(hs.marginTop) || 0);
     return {y: -r, stuck: head.getBoundingClientRect().top - natural > SLACK};
   };
-  function sync() {
+  function sync(rebase = false) {
     raf = 0;
     if (gone) return;
     const {y, stuck} = measure();
-    st = nextReveal(st, {y, stuck});
+    // rebase: 화면 코드가 보던 자리를 지키려고 스크롤을 옮긴 직후 — 손으로 민 것이 아니니 보임/숨김은 그대로, 기준 위치만 새로.
+    st = rebase && stuck ? {...st, lastY: y, run: 0} : nextReveal(st, {y, stuck});
     const off = !revealVisible({shown: st.shown, stuck, picking: picking()});
     if (off !== lastOff) {
       lastOff = off;
@@ -37,7 +45,7 @@ export function bindReadHeadReveal(scope) {
     }
     if (stuck) root.setAttribute('data-rh-stuck', ''); else root.removeAttribute('data-rh-stuck');
   }
-  const queue = () => { if (!raf && !gone) raf = requestAnimationFrame(sync); };
+  const queue = () => { if (!raf && !gone) raf = requestAnimationFrame(() => sync()); };
   // 원문 막대는 머리 바로 아래에 붙는다: 머리 높이를 칸 변수로 알린다(머리 글이 길어져 줄이 늘면 다시).
   const paintHeadHeight = () => { root.style.setProperty('--rh-head-h', head.offsetHeight + 'px'); };
   paintHeadHeight();
@@ -51,6 +59,7 @@ export function bindReadHeadReveal(scope) {
   queue();
   return {
     refresh: queue,
+    rebase() { if (raf) { cancelAnimationFrame(raf); raf = 0; } sync(true); },
     destroy() {
       gone = true;
       if (raf) cancelAnimationFrame(raf);
@@ -61,6 +70,7 @@ export function bindReadHeadReveal(scope) {
       root.removeAttribute('data-rh-off');
       root.removeAttribute('data-rh-stuck');
       root.style.removeProperty('--rh-head-h');
+      if (marked) head.removeAttribute('data-rh-head');
     },
   };
 }

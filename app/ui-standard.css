@@ -2180,9 +2180,12 @@ button.ds-chip[data-dot-toggle][aria-pressed="false"] > .ui-color-dot{ backgroun
    글 머리 묶음 [data-rh-head](매체·날짜 줄 + 제목)과 원문 막대 [data-rh-bar](있을 때만)는 sticky — 제자리에서는 지금과 똑같고,
    내려 읽다가 위로 조금 밀면 맨 위에 붙은 채 다시 보인다. 자리를 그대로 차지하므로(겹쳐 붙음) 보이고 숨을 때 글이 움직이지 않는다.
    붙는 자리 --rh-top: 화면 전체 스크롤은 PC 맨 위 줄 아래(--kptu-stick-top, 폰 0), 따라오는 오른쪽 칸(.kptu-follow-pane, 칸 안 스크롤)은 칸 맨 위.
-   보임/숨김은 read-head-reveal.js 한 곳이 칸에 data-rh-off를 켜고 끈다(붙은 때만). 키보드로 머리 안 단추에 초점이 있거나 메뉴가 열려 있으면 숨기지 않는다(글을 연 뒤 제목에 가는 코드 초점은 해당 없음). */
+   보임/숨김은 read-head-reveal.js 한 곳이 칸에 data-rh-off를 켜고 끈다(붙은 때만). 키보드로 머리 안 단추에 초점이 있거나 메뉴가 열려 있으면 숨기지 않는다(글을 연 뒤 제목에 가는 코드 초점은 해당 없음).
+   요청 4203번: 화면 머리 줄(사진 단추 줄 — 폰 앱 머리 줄·PC 화면 안 첫 줄)도 같은 규칙(screen-head-reveal.js가 그 줄에 [data-rh-head]를 붙임).
+   그래서 묶음 모양(display)은 여기서 정하지 않는다 — 글 머리 묶음(.rh-head)만 flow-root, 머리 줄은 제 모양(flex) 그대로. */
 .kptu-follow-pane{ --rh-top:0px; }
-[data-rh-head]{ position:sticky; top:var(--rh-top,var(--kptu-stick-top,0px)); z-index:3; display:flow-root; background:var(--kptu-bg); transition:opacity .15s ease, visibility 0s linear 0s; }
+.rh-head{ display:flow-root; }
+[data-rh-head]{ position:sticky; top:var(--rh-top,var(--kptu-stick-top,0px)); z-index:3; background:var(--kptu-bg); transition:opacity .15s ease, visibility 0s linear 0s; }
 [data-rh-bar]{ position:sticky; top:calc(var(--rh-top,var(--kptu-stick-top,0px)) + var(--rh-head-h,0px)); z-index:3; transition:opacity .15s ease, visibility 0s linear 0s; }
 [data-rh-stuck] > [data-rh-head]{ box-shadow:0 var(--ds-line-width,.5px) 0 var(--ds-line,var(--kptu-border)); }
 [data-rh-off] > [data-rh-head]:not(:has(:is(a,button,input,select,textarea):focus-visible)):not(:has([aria-expanded="true"])),

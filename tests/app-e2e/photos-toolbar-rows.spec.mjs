@@ -67,7 +67,7 @@ const barShape = page => page.locator('[data-sf-tools="photos"]').evaluate(box =
     inside: shown.every(el => el.getBoundingClientRect().right <= innerWidth + 0.5 && el.getBoundingClientRect().left >= -0.5),
     toolsRow: !!document.querySelector('#photosRoot [data-photos-bar], #photosRoot [data-photos-tools], #photosRoot [data-photos-view], #photosRoot [data-photo-size]'),
     order: shown.map(el => el.dataset.photosView !== undefined ? 'view' : el.dataset.photosFilter !== undefined ? 'filter' : el.dataset.photosSort !== undefined ? 'sort'
-      : el.dataset.photosSrcPick !== undefined ? 'src' : el.dataset.photosHeadMore !== undefined ? 'more' : el.classList.contains('photos-sp') ? 'sp' : el.className) };
+      : el.dataset.photosBurst !== undefined ? 'burst' : el.dataset.photosSrcPick !== undefined ? 'src' : el.dataset.photosHeadMore !== undefined ? 'more' : el.classList.contains('photos-sp') ? 'sp' : el.className) };
 });
 const gdMarks = page => page.locator('[data-sf-tools="photos"] [data-photos-src-pick]').evaluate(b => {
   const d = getComputedStyle(b, '::before'), a = getComputedStyle(b, '::after');
@@ -95,7 +95,8 @@ for (const width of [412, 1280]) {
       expect(s.order[0], `${tab}: [사진 ▾]가 맨 앞`).toBe('view');
       // 가져올 곳은 모든 보기에서. 폭이 0인 빈 칸(sp)은 PC에서 보이지 않는다.
       const order = s.order.filter(x => x !== 'sp');
-      if (tab === 'all') expect(order).toEqual(['view', 'filter', 'sort', 'src', 'more']);
+      // 요청 4203번: [연속 사진 묶어 보기] 단추는 [사진] 보기(날 보기·찍은 날 순서)에만, [순서] 바로 앞.
+      if (tab === 'all') expect(order).toEqual(['view', 'filter', 'burst', 'sort', 'src', 'more']);
       if (tab === 'calendar') expect(order).toEqual(['view', 'filter', 'src']);
       if (tab === 'folders') expect(order).toEqual(['view', 'sort', 'src', 'more']);
       if (tab === 'albums') expect(order).toEqual(['view', 'sort', 'src', 'more']);
