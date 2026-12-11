@@ -208,6 +208,13 @@ async function openViewerInfo(page, id) {
 }
 const infoNames = page => infoPanel(page).evaluate(dl => [...dl.querySelectorAll('dt')].map(dt => dt.textContent));
 const infoChips = page => infoPanel(page).locator('dd[data-strip-words] .pi-chip');
+// PHO3-fix(UI-버튼기준): 누르는 칸 세로 범위 — 단추 가운데 세로줄에서 위아래 --kptu-touch-target/2-1 지점까지 그 단추가 눌리는지(::after 범위 포함).
+const tapSpan = loc => loc.evaluate(el => {
+  const t = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kptu-touch-target'));
+  const r = el.getBoundingClientRect(), x = r.left + r.width / 2, cy = r.top + r.height / 2, half = t / 2 - 1;
+  const hit = y => el.contains(document.elementFromPoint(x, y));
+  return { target: t, visible: Math.round(r.height), ok: hit(cy - half) && hit(cy + half) && hit(cy) };
+});
 
 for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 }, true], ['PC 1280', { width: 1280, height: 860 }, false]]) {
   test.describe(name, () => {
@@ -625,6 +632,42 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       await openViewerInfo(page, 'M27');
       await expect(infoPanel(page).locator('dd[data-strip-words] [data-strip-word-add]')).toHaveCount(1);
       await expect(sug).toHaveCount(0);
+      expect(state.errors).toEqual([]);
+    });
+
+    test('PHO3-fix 찾는 말 칩 안 누르는 칸: 보이는 칩은 낮게 그대로, 누르는 범위는 기준 높이(--kptu-touch-target) — 추천 칩 [붙이기]·[×], 내 말 칩, [+], 고치는 상태 칩·×, 정보 수정 창 칩', async ({ page }) => {
+      const state = await fixture(page, { many: true });
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M02', word: '가짜소풍', origin: 'me' });
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M01', word: '가짜바다', origin: 'me' });
+      await openPhotos(page);
+      await expect(cells(page).first()).toBeVisible();
+      await openViewerInfo(page, 'M01');
+      const sug = infoPanel(page).locator('dd[data-strip-words] .pi-chip.sug');
+      await expect(sug).toHaveText(['추천가짜소풍×']);
+      const check = async (loc, name) => {
+        const s = await tapSpan(loc);
+        expect(s.visible, `${name} 보이는 높이는 칩 높이 그대로`).toBeLessThan(s.target);
+        expect(s.ok, `${name} 누르는 범위 ≥ ${s.target}px`).toBe(true);
+      };
+      await check(sug.first().locator('[data-strip-sug-add]'), '추천 [붙이기]');
+      await check(sug.first().locator('[data-strip-sug-x]'), '추천 [×]');
+      await check(infoPanel(page).locator('dd[data-strip-words] .pi-chip.me'), '내 말 칩');
+      await check(infoPanel(page).locator('dd[data-strip-words] [data-strip-word-add]'), '[+]');
+      // 꾹 누르기 = 고치는 상태: 칩 안 [수정]·[×]도 같은 기준.
+      const at = await infoPanel(page).locator('dd[data-strip-words] .pi-chip.me').boundingBox();
+      await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+      await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+      await expect(infoPanel(page).locator('dd[data-strip-words]')).toHaveAttribute('data-editing', 'all');
+      await check(infoPanel(page).locator('[data-strip-word-x]').first(), '고치는 상태 [×]');
+      await page.keyboard.press('Escape');
+      await viewer(page).locator('[data-diary-viewer-close]').click().catch(() => {});
+      await expect(viewer(page)).toBeHidden();
+      // 정보 수정 창(같은 칩 부품): 칩 [수정]·[×]·[+ 추가].
+      const dlg = await openInfo(page, 'M01');
+      await expect(dlg.locator('[data-pi-chips] .pi-chip')).toHaveCount(1);
+      await check(dlg.locator('[data-pi-word-edit]').first(), '정보 수정 창 칩');
+      await check(dlg.locator('[data-pi-word-del]').first(), '정보 수정 창 [×]');
+      await check(dlg.locator('[data-pi-word-add]'), '정보 수정 창 [+ 추가]');
       expect(state.errors).toEqual([]);
     });
 
