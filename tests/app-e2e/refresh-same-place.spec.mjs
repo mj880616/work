@@ -3,6 +3,7 @@ import { openWeeklyTab } from './helpers/weekly-tab.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { bootLibrary, libFolder, menuButton, folderMenuItem, press } from './helpers/library-folder-server.mjs';
+import { openNoteFolderMenu, enterNoteFolder } from './helpers/note-row-menu.mjs';
 
 // NAV-새로고침제자리 (요청 10/28 17:16): 새로고침(폰 당겨서 최신화)해도 보던 화면 그대로. 라우터가 주소를 혼자 맡고(app-router.js),
 // 정리함의 쪽([챙길 것]·[노트])은 ?pane=, 화면 안의 자리(열린 노트·들어간 폴더·고른 날·보던 날짜·열린 조직)는 화면마다 정한 칸
@@ -49,7 +50,7 @@ for (const width of [390, 1280]) test.describe(`새로고침 뒤 같은 화면 $
     await reload(page);
     await expect(page.locator('#basketView')).toBeVisible(); await expect(page.locator('#basketView')).toHaveAttribute('data-kind', 'note');
     // 폰(FOLDER-나무새기준): 나무에서 '폴더 없음' ⋯ [이 폴더로 들어가기] = 그 묶음만(기록 한 칸): 그때 ?folder=out이 그 칸에 적힌다(S69-99).
-    if (width < 761) { await page.locator('#noteRows [data-nx-outside] [data-nx-folder-more]').click(); await page.locator('#noteDocMenu [data-nx-enter]').click(); await expect(page.locator('#noteRows [data-nx-focus]')).toContainText('폴더 없음'); await expect(page).toHaveURL(/[?&]folder=out(?:&|$)/); }
+    if (width < 761) { await enterNoteFolder(page, 'out', { root: '#noteRows' }); await expect(page.locator('#noteRows [data-nx-focus]')).toContainText('폴더 없음'); await expect(page).toHaveURL(/[?&]folder=out(?:&|$)/); }
     await expect(page.locator('[data-note-host] [data-note-row="n1"]')).toBeVisible();
     // 열린 노트는 ?doc=로 적히고, 새로고침해도 그 노트가 열린 채다.
     await page.locator('[data-note-host] [data-note-row="n1"]').click();
@@ -146,7 +147,7 @@ test('노트 폴더(PC): 들어간 폴더가 새로고침 뒤 그대로', async 
   const errors = await boot(page, 1280);
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  await page.locator(`[data-nx-tree] [data-nx-folder-more="${U(1)}"]`).click(); // UI-폴더누르기한규칙: 나무 누르기 = 펼침만, 들어가기 = ⋯ [이 폴더로 들어가기]
+  await openNoteFolderMenu(page, U(1), { root: '[data-nx-tree]' }); // UI-폴더누르기한규칙: 나무 누르기 = 펼침만, 들어가기 = ⋯ [이 폴더로 들어가기]
   await page.locator('#noteDocMenu [data-nx-enter]').click();
   await expect(page).toHaveURL(new RegExp(`[?&]folder=${U(1)}(?:&|$)`));
   // 맨 위 폴더는 위치 줄 없이 위에 '회의 · 1'(NOTE-화면정리 #1399).

@@ -5,6 +5,7 @@
 import {test, expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {chooseBasketKind} from './helpers/basket-kind.mjs';
+import { openNoteFolderMenu } from './helpers/note-row-menu.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const F = 'c7000000-0000-4000-8000-0000000000f1', ROOT = 'c7000000-0000-4000-8000-0000000000f0';
@@ -75,7 +76,7 @@ async function openArea(page) {
     await page.locator(`[data-nx-tree] [data-nx-folder="${F}"] .ft-main`).click();
   } else {
     await rowsBox(page).locator(`[data-nx-folder="${ROOT}"] .ft-main`).click(); // 폰: 이름 누르기 = 그 자리 펼치기
-    await rowsBox(page).locator(`[data-nx-folder-more="${F}"]`).click();
+    await openNoteFolderMenu(page, F, { root: '#noteRows', menu: false });
     await page.locator('#noteDocMenu [data-nx-enter]').click();
   }
 }
