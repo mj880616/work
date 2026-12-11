@@ -1230,8 +1230,6 @@ html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):not(.active,[
 @media(hover:hover){
   html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):not(.active,[aria-current]):hover{ background:var(--kptu-surface-subtle); color:var(--kptu-primary-ink); }
   html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):is(.active,[aria-current]):not(:has(+ .nav-sub)):hover{ background:var(--ds-select-bg); color:var(--ds-select-ink); }
-  /* UIU3 ② A안: 고른 하위 줄의 묶음 이름도 다른 묶음 이름과 같은 마우스 올림 모양. */
-  html #appView > .app-nav .nav-btn:has(+ .nav-sub):is(.active,[aria-current]):not([data-nav-head-page][aria-current="page"]):hover{ background:var(--kptu-surface-subtle); color:var(--kptu-primary-ink); }
 }
 
 /* ② 폰 하단 탭 */
