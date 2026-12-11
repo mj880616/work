@@ -376,6 +376,7 @@ class MainActivity : ComponentActivity() {
                 else if (data.startsWith("reopen:")) onReopenMessage(data, reply)
                 else if (data.startsWith("update:")) onUpdateMessage(data, reply)
                 else if (data.startsWith("words:")) onPhotoWordsMessage(data, reply)
+                else if (data.startsWith("face:")) onFaceProbeMessage(data, reply)
             }
         }
 
@@ -783,6 +784,27 @@ class MainActivity : ComponentActivity() {
                 } catch (_: Exception) {
                 }
             }
+        }.apply { isDaemon = true }.start()
+    }
+
+    /**
+     * PHOTO-사람 ① 시험판: 내 프로필 '얼굴 묶기 시험' 줄(app/phone-face-probe-line.js)과 주고받는다. 허용 Origin 최상위 화면만 이 다리를 본다.
+     * face:state → 상태 글, face:run → 시험 한 번(뒤 스레드, 진행·끝 글을 같은 다리로). 글에는 숫자 요약만 있다(사진·얼굴·숫자값 없음).
+     */
+    private fun onFaceProbeMessage(data: String, reply: JavaScriptReplyProxy) {
+        if (data != "face:state" && data != "face:run") return
+        val app = applicationContext
+        val tell: (String) -> Unit = { text ->
+            runOnUiThread {
+                if (alive) try {
+                    reply.postMessage(text)
+                } catch (_: Exception) {
+                }
+            }
+        }
+        Thread {
+            if (data == "face:run" && PhotoFaceProbe.available) PhotoFaceProbe.run(app, tell)
+            else tell(WidgetGuard.get { PhotoFaceProbe.stateMessage(app) } ?: PhotoFaceRules.NONE_MESSAGE)
         }.apply { isDaemon = true }.start()
     }
 
