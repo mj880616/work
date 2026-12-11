@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>옷장 시안</title>
+<style>
+:root{--bg:#f3f2ef;--card:#fff;--line:#dedbd4;--ink:#2d2c2a;--sub:#77736c;--accent:#5b6b7a;--soft:#eceae5;--fs:13px;--fs-s:11.5px;--h:28px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d1d1c;--card:#272725;--line:#3a3936;--ink:#e6e3dd;--sub:#9e9a92;--accent:#8fa0b0;--soft:#30302d}}
+:root[data-theme="dark"]{--bg:#1d1d1c;--card:#272725;--line:#3a3936;--ink:#e6e3dd;--sub:#9e9a92;--accent:#8fa0b0;--soft:#30302d}
+*{box-sizing:border-box}
+body{margin:0;overflow-x:hidden;background:var(--bg);color:var(--ink);font:var(--fs)/1.45 system-ui,-apple-system,"Noto Sans KR",sans-serif;padding:16px}
+h1{font-size:16px;margin:0 0 4px}
+h2{font-size:14px;margin:24px 0 8px}
+p.note{color:var(--sub);font-size:var(--fs-s);margin:0 0 12px}
+.row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.phone{width:412px;max-width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;min-height:640px}
+.cap{font-size:var(--fs-s);color:var(--sub);margin:0 0 6px}
+.bar{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.bar b{font-size:14px;flex:1}
+.crumb{color:var(--sub);font-size:var(--fs-s)}
+.tabs{display:flex;gap:2px;padding:6px 10px 0;border-bottom:1px solid var(--line)}
+.tab{padding:4px 10px;font-size:var(--fs);color:var(--sub);border-bottom:2px solid transparent}
+.tab.on{color:var(--ink);border-color:var(--accent)}
+.chips{display:flex;gap:4px;padding:6px 10px;overflow:auto}
+.chip{border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-size:var(--fs-s);white-space:nowrap;color:var(--sub)}
+.chip.on{background:var(--soft);color:var(--ink)}
+.btn{height:var(--h);border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;padding:0 9px;font:inherit;font-size:var(--fs-s)}
+.btn.p{background:var(--accent);color:#fff;border-color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 10px}
+.it{border:1px solid var(--line);border-radius:8px;padding:4px;text-align:center}
+.it svg{width:100%;height:84px;display:block}
+.it .n{font-size:var(--fs-s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;vertical-align:middle;margin-right:3px;border:1px solid rgba(0,0,0,.15)}
+.bottom{margin-top:auto;display:flex;justify-content:space-around;border-top:1px solid var(--line);padding:6px 0;font-size:var(--fs-s);color:var(--sub)}
+.bottom .on{color:var(--ink);font-weight:600}
+.fields{padding:6px 10px}
+.f{display:grid;grid-template-columns:96px 1fr;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--soft)}
+.f label{color:var(--sub);font-size:var(--fs-s)}
+.f .v{font-size:var(--fs)}
+.cand{color:var(--sub);font-size:var(--fs-s)}
+.cand button{margin-left:4px;height:20px;font-size:10.5px}
+.hero{display:flex;gap:8px;padding:8px 10px;align-items:center}
+.hero .pic{width:110px;height:110px;border:1px solid var(--line);border-radius:8px;background:repeating-conic-gradient(var(--soft) 0 25%,transparent 0 50%) 0 0/12px 12px}
+.hero .pic svg{width:100%;height:100%}
+.thumbs{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-s);color:var(--sub)}
+.photo{position:relative;margin:8px 10px;height:300px;border-radius:8px;background:linear-gradient(135deg,#cfc8bb,#b9b2a6);overflow:hidden}
+.photo svg.g{position:absolute}
+.box{position:absolute;border:2px dashed #fff;border-radius:4px;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.box span{position:absolute;top:-1px;left:-1px;background:#fff;color:#333;font-size:10.5px;padding:0 4px;border-radius:3px 0 3px 0}
+.board{position:relative;overflow:hidden;margin:8px 10px;height:330px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
+.board svg{position:absolute}
+.slots{display:flex;gap:4px;padding:0 10px;flex-wrap:wrap}
+.slot{flex:1;border:1px solid var(--line);border-radius:6px;padding:3px;text-align:center;font-size:var(--fs-s);color:var(--sub)}
+.slot.on{border-color:var(--accent);color:var(--ink)}
+.picker{border-top:1px solid var(--line);margin-top:8px;padding:6px 10px}
+.picker .strip{display:flex;gap:6px;overflow:auto}
+.picker .strip .it{min-width:72px}
+.picker .strip svg{height:56px}
+.card{border:1px solid var(--line);border-radius:8px;margin:8px 10px;padding:8px}
+.card .t{font-weight:600;font-size:var(--fs)}
+.card .s{color:var(--sub);font-size:var(--fs-s)}
+.mini{display:flex;gap:2px;margin:6px 0}
+.mini svg{width:52px;height:52px}
+.pc{width:1280px;max-width:100%;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.pcin{display:grid;grid-template-columns:200px 1fr 330px;min-width:1100px;min-height:560px}
+.side{border-right:1px solid var(--line);padding:8px;font-size:var(--fs)}
+.side div{padding:3px 6px;border-radius:5px}
+.side .on{background:var(--soft)}
+.main{border-right:1px solid var(--line)}
+.main .grid{grid-template-columns:repeat(6,1fr)}
+.right .board{height:300px}
+table.dec{border-collapse:collapse;font-size:var(--fs-s);margin-top:8px;max-width:900px;width:100%}
+table.dec td,table.dec th{border:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
+</style>
+</head>
+<body>
+<h1>옷장 — 시안 (MY-옷장, 요청 #4185)</h1>
+<p class="note">모든 옷·브랜드·이름은 가짜입니다. 옷 그림은 '색·모양 아이콘'(3절 다)과 '누끼 그림'(3절 가, 체크무늬 바탕 = 투명)을 흉내 낸 손그림입니다. 자리: 노트 안 '옷장' 폴더(6절 가). 설계: <code>docs/design/wardrobe.md</code></p>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="tee" viewBox="0 0 100 100"><path d="M30 18 L42 12 Q50 20 58 12 L70 18 L88 32 L78 44 L70 38 L70 88 L30 88 L30 38 L22 44 L12 32 Z" fill="currentColor" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/></symbol>
+  <symbol id="knit" viewBox="0 0 100 100"><path d="M30 16 L42 12 Q50 18 58 12 L70 16 L86 30 L90 80 L80 82 L72 40 L72 88 L28 88 L28 40 L20 82 L10 80 L14 30 Z" fill="currentColor" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/><path d="M28 82 H72 M14 76 H20 M80 76 H86" stroke="rgba(0,0,0,.25)" stroke-width="3"/></symbol>
+  <symbol id="shirt" viewBox="0 0 100 100"><path d="M32 14 L44 10 L50 20 L56 10 L68 14 L86 30 L90 82 L80 84 L72 40 L72 90 L28 90 L28 40 L20 84 L10 82 L14 30 Z" fill="currentColor" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/><path d="M50 20 V90" stroke="rgba(0,0,0,.3)"/><circle cx="53" cy="34" r="1.5" fill="rgba(0,0,0,.4)"/><circle cx="53" cy="50" r="1.5" fill="rgba(0,0,0,.4)"/><circle cx="53" cy="66" r="1.5" fill="rgba(0,0,0,.4)"/></symbol>
+  <symbol id="coat" viewBox="0 0 100 100"><path d="M30 8 L42 6 L50 24 L58 6 L70 8 L88 24 L92 92 L80 94 L74 44 L76 96 L24 96 L26 44 L20 94 L8 92 L12 24 Z" fill="currentColor" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/><path d="M50 24 V96 M42 6 L46 40 M58 6 L54 40" stroke="rgba(0,0,0,.3)"/></symbol>
+  <symbol id="pants" viewBox="0 0 100 100"><path d="M28 6 H72 L78 94 H56 L50 34 L44 94 H22 Z" fill="currentColor" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/><path d="M28 12 H72" stroke="rgba(0,0,0,.3)"/></symbol>
+  <symbol id="skirt" viewBox="0 0 100 100"><path d="M34 14 H66 L84 86 H16 Z" fill="currentColor" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/><path d="M34 20 H66 M42 20 L34 86 M58 20 L66 86" stroke="rgba(0,0,0,.25)"/></symbol>
+  <symbol id="shoes" viewBox="0 0 100 100"><path d="M8 60 Q10 46 22 46 L34 48 Q40 58 52 58 L58 62 Q60 72 50 74 L10 74 Z M50 60 Q52 46 64 46 L76 48 Q82 58 94 58 L96 66 Q96 74 88 74 L52 74 Z" fill="currentColor" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/><path d="M8 70 H56 M52 70 H96" stroke="rgba(255,255,255,.7)" stroke-width="3"/></symbol>
+  <symbol id="bag" viewBox="0 0 100 100"><path d="M36 34 Q36 14 50 14 Q64 14 64 34" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="4"/><rect x="20" y="34" width="60" height="50" rx="6" fill="currentColor" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/></symbol>
+  <pattern id="stripe" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="4" fill="rgba(255,255,255,.55)"/></pattern>
+ </defs>
+</svg>
+
+<h2>폰 412 — ① 옷장 보기 · ② 옷 상세(택 읽기 후보) · ③ 사진 나누기</h2>
+<div class="row">
+ <div>
+  <p class="cap">① 노트 › 옷장 폴더를 열면 [옷][코디][추천] 탭. 그림 카드 3열</p>
+  <div class="phone">
+   <div class="bar"><span class="crumb">노트 ›</span><b>옷장</b><button class="btn">찾기</button><button class="btn p">+ 옷</button></div>
+   <div class="tabs"><span class="tab on">옷 32</span><span class="tab">코디 6</span><span class="tab">추천</span></div>
+   <div class="chips"><span class="chip on">전체</span><span class="chip">상의 12</span><span class="chip">하의 8</span><span class="chip">겉옷 5</span><span class="chip">신발 4</span><span class="chip">소품 3</span><span class="chip">겨울</span></div>
+   <div class="grid">
+    <div class="it"><svg style="color:#8d8f93"><use href="#knit"/></svg><div class="n"><span class="dot" style="background:#8d8f93"></span>회색 니트</div></div>
+    <div class="it"><svg style="color:#f1efe8"><use href="#shirt"/></svg><div class="n"><span class="dot" style="background:#f1efe8"></span>흰 셔츠</div></div>
+    <div class="it"><svg style="color:#3d4a5c"><use href="#tee"/></svg><div class="n"><span class="dot" style="background:#3d4a5c"></span>남색 티</div></div>
+    <div class="it"><svg style="color:#a8875e"><use href="#coat"/></svg><div class="n"><span class="dot" style="background:#a8875e"></span>베이지 코트</div></div>
+    <div class="it"><svg style="color:#4b5d73"><use href="#pants"/></svg><div class="n"><span class="dot" style="background:#4b5d73"></span>청바지</div></div>
+    <div class="it"><svg style="color:#c9b89a"><use href="#pants"/></svg><div class="n"><span class="dot" style="background:#c9b89a"></span>면바지</div></div>
+    <div class="it"><svg style="color:#6b5a4e"><use href="#skirt"/></svg><div class="n"><span class="dot" style="background:#6b5a4e"></span>갈색 치마</div></div>
+    <div class="it"><svg style="color:#e7e4dc"><use href="#shoes"/></svg><div class="n"><span class="dot" style="background:#e7e4dc"></span>흰 운동화</div></div>
+    <div class="it"><svg style="color:#2f2f2f"><use href="#bag"/></svg><div class="n"><span class="dot" style="background:#2f2f2f"></span>검정 가방</div></div>
+    <div class="it"><svg style="color:#7a8b72"><use href="#tee"/></svg><div class="n"><span class="dot" style="background:#7a8b72"></span>올리브 티</div></div>
+    <div class="it"><svg style="color:#2e3440"><use href="#coat"/></svg><div class="n"><span class="dot" style="background:#2e3440"></span>검정 패딩</div></div>
+    <div class="it"><svg style="color:#b5484a"><use href="#knit"/></svg><div class="n"><span class="dot" style="background:#b5484a"></span>와인 니트</div></div>
+   </div>
+   <div class="bottom"><span>홈</span><span>일정</span><span class="on">노트</span><span>사진</span><span>더보기</span></div>
+  </div>
+ </div>
+
+ <div>
+  <p class="cap">② 옷 상세 = 노트. 칸은 폴더 속성(NTP). 흐린 글씨 = 택 읽기 후보, [넣기] 전엔 저장 안 함</p>
+  <div class="phone">
+   <div class="bar"><span class="crumb">옷장 › 상의 ›</span><b>회색 니트</b><button class="btn">⋯</button></div>
+   <div class="hero">
+    <div class="pic"><svg style="color:#8d8f93"><use href="#knit"/></svg></div>
+    <div class="thumbs"><span>그림: 누끼 ✓ · <u>아이콘으로</u></span><span>사진 2장 · 택 1장</span><span>마지막 입은 날 12-08</span><span>코디 3벌에 들어 있음</span></div>
+   </div>
+   <div class="fields">
+    <div class="f"><label>세부</label><div class="v">니트</div></div>
+    <div class="f"><label>브랜드</label><div class="v cand">가상브랜드A<button class="btn">넣기</button></div></div>
+    <div class="f"><label>사이즈</label><div class="v">M <span class="cand">(택: 95)</span></div></div>
+    <div class="f"><label>실측</label><div class="v">어깨 46 · 가슴 54 · 총장 68 · 소매 60</div></div>
+    <div class="f"><label>가격</label><div class="v">39,000원</div></div>
+    <div class="f"><label>산 날</label><div class="v">2026-10-03</div></div>
+    <div class="f"><label>색</label><div class="v"><span class="dot" style="background:#8d8f93"></span>회색</div></div>
+    <div class="f"><label>재질</label><div class="v cand">울 50 · 아크릴 50<button class="btn">넣기</button></div></div>
+    <div class="f"><label>계절</label><div class="v">☐봄 ☐여름 ☑가을 ☑겨울</div></div>
+    <div class="f"><label>상태</label><div class="v">입음</div></div>
+    <div class="f"><label>관리법</label><div class="v cand">울: 손빨래 찬물 · 눕혀 말리기 · 접어 보관<button class="btn">넣기</button></div></div>
+   </div>
+   <div class="bottom"><span>홈</span><span>일정</span><span class="on">노트</span><span>사진</span><span>더보기</span></div>
+  </div>
+ </div>
+
+ <div>
+  <p class="cap">③ 사진 한 장에 옷 여러 벌 → 상자마다 옷 1벌. 상자는 손가락으로 그리거나 누끼 결과로 미리 그림</p>
+  <div class="phone">
+   <div class="bar"><b>나누기 · 3벌</b><button class="btn">상자 더하기</button><button class="btn p">저장</button></div>
+   <div class="photo">
+    <svg class="g" style="left:24px;top:20px;width:150px;height:150px;color:#f1efe8"><use href="#shirt"/></svg>
+    <svg class="g" style="left:200px;top:30px;width:130px;height:200px;color:#4b5d73"><use href="#pants"/></svg>
+    <svg class="g" style="left:40px;top:190px;width:130px;height:90px;color:#e7e4dc"><use href="#shoes"/></svg>
+    <div class="box" style="left:20px;top:16px;width:160px;height:160px"><span>1 상의</span></div>
+    <div class="box" style="left:196px;top:26px;width:140px;height:208px"><span>2 하의</span></div>
+    <div class="box" style="left:34px;top:196px;width:144px;height:84px"><span>3 신발</span></div>
+   </div>
+   <div class="fields">
+    <div class="f"><label>1</label><div class="v">상의 · 셔츠 · <span class="dot" style="background:#f1efe8"></span>흰색</div></div>
+    <div class="f"><label>2</label><div class="v">하의 · 청바지 · <span class="dot" style="background:#4b5d73"></span>청색</div></div>
+    <div class="f"><label>3</label><div class="v">신발 · 운동화 · <span class="dot" style="background:#e7e4dc"></span>흰색</div></div>
+   </div>
+   <p class="note" style="padding:0 10px">원본 사진은 한 장만 두고 상자 좌표만 옷마다 저장(사진 복사 없음).</p>
+   <div class="bottom"><span>홈</span><span>일정</span><span class="on">노트</span><span>사진</span><span>더보기</span></div>
+  </div>
+ </div>
+</div>
+
+<h2>폰 412 — ④ 코디 판(층 겹치기) · ⑤ 추천·빈 자리·관리법</h2>
+<div class="row">
+ <div>
+  <p class="cap">④ 칸을 누르면 아래 줄에서 좌우로 넘겨 고름. 그리는 순서: 하의 → 상의 → 겉옷, 신발·소품은 옆</p>
+  <div class="phone">
+   <div class="bar"><span class="crumb">옷장 › 코디 ›</span><b>가을 출근 1</b><button class="btn">오늘 입음</button><button class="btn p">저장</button></div>
+   <div class="board">
+    <svg style="left:120px;top:150px;width:150px;height:170px;color:#c9b89a"><use href="#pants"/></svg>
+    <svg style="left:110px;top:40px;width:170px;height:150px;color:#f1efe8"><use href="#shirt"/></svg>
+    <svg style="left:118px;top:52px;width:154px;height:134px;color:#8d8f93"><use href="#knit"/></svg>
+    <svg style="left:92px;top:22px;width:210px;height:220px;color:#a8875e;opacity:.93"><use href="#coat"/></svg>
+    <svg style="left:290px;top:250px;width:90px;height:70px;color:#e7e4dc"><use href="#shoes"/></svg>
+    <svg style="left:300px;top:150px;width:80px;height:80px;color:#2f2f2f"><use href="#bag"/></svg>
+   </div>
+   <div class="slots"><span class="slot">겉옷 1</span><span class="slot on">상의 2</span><span class="slot">하의 1</span><span class="slot">신발 1</span><span class="slot">소품 1</span></div>
+   <div class="picker">
+    <div class="cap">상의 — 안: 흰 셔츠 · 밖: 회색 니트 <u>순서 바꾸기</u></div>
+    <div class="strip">
+     <div class="it"><svg style="color:#8d8f93"><use href="#knit"/></svg><div class="n">회색 니트 ✓</div></div>
+     <div class="it"><svg style="color:#f1efe8"><use href="#shirt"/></svg><div class="n">흰 셔츠 ✓</div></div>
+     <div class="it"><svg style="color:#3d4a5c"><use href="#tee"/></svg><div class="n">남색 티</div></div>
+     <div class="it"><svg style="color:#b5484a"><use href="#knit"/></svg><div class="n">와인 니트</div></div>
+     <div class="it"><svg style="color:#7a8b72"><use href="#tee"/></svg><div class="n">올리브 티</div></div>
+    </div>
+   </div>
+   <div class="bottom"><span>홈</span><span>일정</span><span class="on">노트</span><span>사진</span><span>더보기</span></div>
+  </div>
+ </div>
+
+ <div>
+  <p class="cap">⑤ [추천] 탭. 규칙 추천(무료) + 'AI 코디'(선택, 글만 보냄). 빈 자리는 취향 설정 기준</p>
+  <div class="phone">
+   <div class="bar"><span class="crumb">노트 ›</span><b>옷장</b><button class="btn">취향 설정</button></div>
+   <div class="tabs"><span class="tab">옷 32</span><span class="tab">코디 6</span><span class="tab on">추천</span></div>
+   <div class="chips"><span class="chip on">오늘: 쌀쌀</span><span class="chip">춥다</span><span class="chip">덥다</span><span class="chip">출근</span><span class="chip">주말</span></div>
+   <div class="card">
+    <div class="t">오늘 코디 1</div><div class="s">가을 · 무채색+베이지 · 7일 안 입은 옷 2벌</div>
+    <div class="mini"><svg style="color:#a8875e"><use href="#coat"/></svg><svg style="color:#3d4a5c"><use href="#tee"/></svg><svg style="color:#c9b89a"><use href="#pants"/></svg><svg style="color:#e7e4dc"><use href="#shoes"/></svg></div>
+    <button class="btn">다른 조합</button> <button class="btn">저장</button> <button class="btn">오늘 입음</button> <button class="btn">이 짝 싫음</button>
+   </div>
+   <div class="card"><div class="t">AI 코디 <span class="s">· 옷 목록 글만 보냄 · 월 한도 안</span></div><button class="btn">AI에게 3벌 받기</button></div>
+   <div class="card">
+    <div class="t">있으면 좋은 옷</div>
+    <div class="s">· 남색 면바지(가을) — 자주 입는 회색·베이지와 어울리는데 없음<br>· 겨울 겉옷 1벌뿐 — 두꺼운 니트 겉옷 1벌<br>· '정리 예정' 흰 운동화 대체</div>
+   </div>
+   <details class="card" open><summary class="t">관리법 — 울</summary><div class="s">찬물 손빨래 또는 울 코스 · 비틀어 짜지 않기 · 눕혀 말리기 · 다림질은 천 대고 낮은 온도 · 접어서 보관</div></details>
+   <div class="bottom"><span>홈</span><span>일정</span><span class="on">노트</span><span>사진</span><span>더보기</span></div>
+  </div>
+ </div>
+
+ <div>
+  <p class="cap">비교: 그림화 3안 (같은 옷)</p>
+  <div class="phone" style="min-height:0">
+   <div class="fields">
+    <div class="f"><label>(가) 기기 누끼 ★</label><div class="v"><div class="pic" style="width:96px;height:96px;border:1px solid var(--line);border-radius:6px;background:repeating-conic-gradient(var(--soft) 0 25%,transparent 0 50%) 0 0/12px 12px"><svg style="width:100%;height:100%;color:#8d8f93"><use href="#knit"/></svg></div><span class="cand">실물 오림 · 0원 · 사진 안 나감</span></div></div>
+    <div class="f"><label>(나) 서버 AI 그림</label><div class="v"><svg style="width:96px;height:96px;color:#9a9ca1"><use href="#knit"/></svg><span class="cand">깔끔 · 한 장 수십~백수십 원 · 무늬 달라질 수 있음</span></div></div>
+    <div class="f"><label>(다) 색·모양 아이콘 ★대체</label><div class="v"><svg style="width:96px;height:96px;color:#8d8f93"><use href="#knit"/></svg><span class="cand">늘 일정 · 0원 · 사진 없어도</span></div></div>
+   </div>
+  </div>
+ </div>
+</div>
+
+<h2>PC 1280 — 노트 폴더 나무 · 옷 그리드 6열 · 오른쪽 코디 판</h2>
+<div class="pc"><div class="pcin">
+ <div class="side">
+  <div>노트</div><div>&nbsp;› 업무</div><div class="on">&nbsp;› 옷장</div><div>&nbsp;&nbsp;&nbsp;상의 12</div><div>&nbsp;&nbsp;&nbsp;하의 8</div><div>&nbsp;&nbsp;&nbsp;겉옷 5</div><div>&nbsp;&nbsp;&nbsp;신발 4</div><div>&nbsp;&nbsp;&nbsp;소품 3</div><div>&nbsp;&nbsp;&nbsp;코디 6</div>
+ </div>
+ <div class="main">
+  <div class="bar"><b>옷장</b><button class="btn">그림</button><button class="btn">표</button><button class="btn p">+ 옷 (끌어 놓기 가능)</button></div>
+  <div class="chips"><span class="chip on">전체</span><span class="chip">겨울</span><span class="chip">자주 입음</span><span class="chip">30일 안 입음</span><span class="chip">정리 예정</span></div>
+  <div class="grid">
+   <div class="it"><svg style="color:#8d8f93"><use href="#knit"/></svg><div class="n">회색 니트</div></div>
+   <div class="it"><svg style="color:#f1efe8"><use href="#shirt"/></svg><div class="n">흰 셔츠</div></div>
+   <div class="it"><svg style="color:#3d4a5c"><use href="#tee"/></svg><div class="n">남색 티</div></div>
+   <div class="it"><svg style="color:#a8875e"><use href="#coat"/></svg><div class="n">베이지 코트</div></div>
+   <div class="it"><svg style="color:#4b5d73"><use href="#pants"/></svg><div class="n">청바지</div></div>
+   <div class="it"><svg style="color:#c9b89a"><use href="#pants"/></svg><div class="n">면바지</div></div>
+   <div class="it"><svg style="color:#6b5a4e"><use href="#skirt"/></svg><div class="n">갈색 치마</div></div>
+   <div class="it"><svg style="color:#e7e4dc"><use href="#shoes"/></svg><div class="n">흰 운동화</div></div>
+   <div class="it"><svg style="color:#2f2f2f"><use href="#bag"/></svg><div class="n">검정 가방</div></div>
+   <div class="it"><svg style="color:#7a8b72"><use href="#tee"/></svg><div class="n">올리브 티</div></div>
+   <div class="it"><svg style="color:#2e3440"><use href="#coat"/></svg><div class="n">검정 패딩</div></div>
+   <div class="it"><svg style="color:#b5484a"><use href="#knit"/></svg><div class="n">와인 니트</div></div>
+  </div>
+ </div>
+ <div class="right">
+  <div class="bar"><b>코디 · 가을 출근 1</b><button class="btn">오늘 입음</button></div>
+  <div class="board">
+   <svg style="left:95px;top:140px;width:130px;height:150px;color:#c9b89a"><use href="#pants"/></svg>
+   <svg style="left:85px;top:40px;width:150px;height:130px;color:#8d8f93"><use href="#knit"/></svg>
+   <svg style="left:65px;top:20px;width:190px;height:200px;color:#a8875e;opacity:.93"><use href="#coat"/></svg>
+   <svg style="left:230px;top:230px;width:80px;height:60px;color:#e7e4dc"><use href="#shoes"/></svg>
+  </div>
+  <div class="slots"><span class="slot">겉옷</span><span class="slot">상의</span><span class="slot">하의</span><span class="slot">신발</span><span class="slot">소품</span></div>
+  <p class="note" style="padding:6px 10px">PC는 가운데 그리드에서 옷을 오른쪽 판으로 끌어 놓으면 종류 칸으로 들어감.</p>
+ </div>
+</div></div>
+
+<h2>사용자 결정 (설계 8절 요약)</h2>
+<table class="dec">
+<tr><th>#</th><th>질문</th><th>추천 ★</th></tr>
+<tr><td>1</td><td>화면 자리</td><td>노트 안 '옷장' 폴더 (메뉴 안 늘림)</td></tr>
+<tr><td>2</td><td>옷 기록 몸</td><td>노트 + 폴더 속성(노트 속성 PR 뒤 시작)</td></tr>
+<tr><td>3</td><td>그림화</td><td>기기 누끼 + 아이콘 대체</td></tr>
+<tr><td>4</td><td>코디 판</td><td>옷장 전용 층 판</td></tr>
+<tr><td>5</td><td>입은 날</td><td>코디에 기록 + 하루 기록 한 줄</td></tr>
+<tr><td>6</td><td>날씨</td><td>1차는 '춥다/덥다' 버튼</td></tr>
+<tr><td>7</td><td>코디 추천</td><td>규칙 + AI 선택 버튼</td></tr>
+<tr><td>8</td><td>택·사진 AI 읽기</td><td>택 글자 읽기(무료) 먼저</td></tr>
+<tr><td>9</td><td>쇼핑 링크</td><td>안 붙임, 원하면 검색어 링크</td></tr>
+<tr><td>10</td><td>실측 칸</td><td>한 줄 글</td></tr>
+</table>
+</body>
+</html>
