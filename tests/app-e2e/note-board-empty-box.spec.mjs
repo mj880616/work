@@ -21,7 +21,8 @@ test('PC: 빈 새 상자 → 칸 밖 누름 = 빈 글로 저장·점선으로 �
   expect(posts(textCalls)[0]).toMatchObject({ board_id: BID, body: '' });
   await expect(empties(page)).toHaveCount(1);
   const empty = empties(page);
-  expect(await empty.evaluate(el => getComputedStyle(el).borderTopStyle)).toBe('dashed');
+  // 저장 답이 오면 임시 칸이 저장된 칸으로 바뀌어 다시 그려진다 — 다 그려진 칸에서 잰다.
+  await expect.poll(() => empty.evaluate(el => (el.isConnected ? getComputedStyle(el).borderTopStyle : ''))).toBe('dashed');
   await expect(empty.locator('.nb-tx')).toHaveAttribute('aria-label', '빈 상자');
   // 빈 상자에 글 쓰기(F2) → 글로 저장, 점선 사라짐
   await empty.locator('.nb-tx').focus();
