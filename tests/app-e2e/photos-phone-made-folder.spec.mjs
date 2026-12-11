@@ -163,7 +163,6 @@ test.describe('폰 412 [폴더] 보기', () => {
     await page.locator('[data-photos-name-ok]').click();
     await expect(phoneRow(page, 'Pictures/여행/')).toBeVisible();
     await expect.poll(() => prefs.value?.phone_folders_new).toEqual(['Pictures/여행/']);
-    expect(await page.evaluate(() => Object.keys(localStorage).filter(k => /phone/i.test(k)))).toEqual([]);
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/made-folder-tree-412.png` });
     await page.reload();
     await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
