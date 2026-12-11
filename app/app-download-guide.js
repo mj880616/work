@@ -1,4 +1,4 @@
-// HELP-처음쓰는사람안내 ③(시안 help-first-use.html ④, 명진 확정 11/16): '앱 내려받기' 기기별 안내 — [안드로이드|아이폰|윈도우|맥] 탭, 지금 기기의 탭이 먼저 열린다.
+// HELP-처음쓰는사람안내 ③(처음 안내 시안 ④, 11/16 사용자 확정): '앱 내려받기' 기기별 안내 — [안드로이드|아이폰|윈도우|맥] 탭, 지금 기기의 탭이 먼저 열린다.
 // 계정 메뉴 '앱 내려받기'(아이폰·맥 등, topbar-actions.js)가 쓴다. 글은 guide-content.mjs 한 곳,
 // 받는 주소는 app-download.mjs(배포 때 정한 최신 폰 앱·PC 도우미 — 같은 저장소·같은 태그 이름만). 탭 선택은 메모리에만(기기 저장 없음).
 import {DEVICES, APP_GUIDE, deviceOf} from './guide-content.mjs';
@@ -30,8 +30,8 @@ export function appGuideEl({ua = navigator.userAgent || ''} = {}) {
   const show = device => {
     for (const b of tabs.children) { const on = b.dataset.adgTab === device; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on) panel.setAttribute('aria-labelledby', b.id); }
     const g = APP_GUIDE[device];
-    const ol = el('ol', 'fu-steps adg-steps');
-    g.steps.forEach(([text, ex], i) => { const li = el('li', 'fu-step'); const t = el('span', 'fu-t', text); if (ex) t.append(el('small', 'fu-ex', ex)); li.append(el('span', 'fu-n', String(i + 1)), t); li.firstChild.setAttribute('aria-hidden', 'true'); ol.append(li); });
+    const ol = el('ol', 'adg-steps');
+    g.steps.forEach(([text, ex], i) => { const li = el('li', 'adg-step'); const t = el('span', 'adg-t', text); if (ex) t.append(el('small', 'adg-ex', ex)); li.append(el('span', 'adg-n', String(i + 1)), t); li.firstChild.setAttribute('aria-hidden', 'true'); ol.append(li); });
     const out = [ol];
     const act = actionNode(g.action); if (act) out.push(act);
     if (g.note) out.push(el('p', 'adg-note', g.note));
