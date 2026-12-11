@@ -1,5 +1,5 @@
 // Fresh local PostgreSQL only. No Supabase, Google, OpenAI or production credentials. All data synthetic.
-// NOTE-관련숨기기 DB(20261211070000_note_related_hidden): 소유자만, 이 노트·숨길 노트·자료가 같은 작업공간만, 고치기 없음, 노트 삭제 시 정리.
+// NOTE-관련숨기기 DB(20261211091000_note_related_hidden): 소유자만, 이 노트·숨길 노트·자료가 같은 작업공간만, 고치기 없음, 노트 삭제 시 정리.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,readFile} from 'node:fs/promises';
@@ -13,7 +13,7 @@ import {trackPool,closePool} from './pg-close.mjs';
 import {fixture,OWNER,STRANGER,WS_A,WS_B} from './basket4-fixture.mjs';
 import {prepareMigration,toDryRun,checkSQL} from '../../scripts/ops/db-migration-plan.mjs';
 import {runMigrationPlan} from '../../scripts/ops/db-migration-run.mjs';
-const version='20261211070000',name='note_related_hidden',stem=version+'_'+name;
+const version='20261211091000',name='note_related_hidden',stem=version+'_'+name;
 const read=path=>readFile(new URL('../../'+path,import.meta.url),'utf8');
 const root=new URL('../../',import.meta.url).pathname;
 for(const key of Object.keys(process.env))if(key.startsWith('PG'))delete process.env[key];

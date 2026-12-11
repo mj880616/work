@@ -1,5 +1,5 @@
 // NOTE-관련숨기기(요청 3639번 ③ 가안, 사용자 결정 2026-12-11): 노트 읽기 '관련' 칸에서 ✕로 뺀 줄을 서버 표 app_note_related_hidden
-// (migration 20261211070000)에 읽고 쓰는 한 곳. 기존 owner-RLS REST 길(rt.api)만 쓴다. 기기 저장 없음.
+// (migration 20261211091000)에 읽고 쓰는 한 곳. 기존 owner-RLS REST 길(rt.api)만 쓴다. 기기 저장 없음.
 // - 서버가 막는 것: 남의 작업공간, 다른 작업공간 노트·자료, 고치기(권한 없음). 한 노트·한 대상은 한 줄(같은 줄을 또 넣으면 이미 숨긴 것으로 본다).
 // - 표가 아직 없으면(DB 적용 전·되돌린 뒤, PostgREST 404/PGRST205) ready=false: 관련 칸은 지금처럼 그리고 ✕만 두지 않는다.
 const TABLE = '/rest/v1/app_note_related_hidden';

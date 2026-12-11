@@ -7,14 +7,14 @@ begin;
 -- 권한: owner만(private.app_is_workspace_owner). 넣을 때 이 노트와 숨길 노트·자료가 모두 같은 작업공간 것이어야 한다.
 --   authenticated: 읽기·지우기, 넣기는 필요한 칸만(id·created_at은 서버가 정함). 고치기 없음. anon·PUBLIC·service_role 권한 없음.
 --   공유(COLLAB) 함수는 이 표를 읽지 않는다(넓히지 않음). 함수·트리거 없음.
--- 짝: docs/20261211070000_note_related_hidden.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
+-- 짝: docs/20261211091000_note_related_hidden.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 
 -- 사전 조건이 다르면 아무것도 바꾸지 않고 멈춘다.
 do $$
 begin
-  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261211070000')
+  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261211091000')
      or to_regclass('public.app_note_related_hidden') is not null
      or to_regclass('public.app_workspaces') is null
      or to_regclass('public.app_notes') is null
@@ -97,5 +97,5 @@ end
 $$;
 
 insert into supabase_migrations.schema_migrations (version, name, statements)
-values ('20261211070000', 'note_related_hidden', array['NOTE-관련숨기기: app_note_related_hidden (owner RLS, note and target in same workspace, insert named columns/select/delete, no update)']);
+values ('20261211091000', 'note_related_hidden', array['NOTE-관련숨기기: app_note_related_hidden (owner RLS, note and target in same workspace, insert named columns/select/delete, no update)']);
 commit;
