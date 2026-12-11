@@ -27,6 +27,7 @@ import { dragPastEdge } from './helpers/drag-edge.mjs';
 import { phoneFolder } from './helpers/files-server.mjs';
 import { openRowMenuOn, SEL_BAR_MENU } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
+import { openNoteFolderMenu, enterNoteFolder } from './helpers/note-row-menu.mjs';
 // STD-기본동작(docs/design/standard-interactions.md): 윈도우 탐색기·구글 드라이브·노션에서 당연한 기본 동작을 화면마다 같은 시험으로 반복 확인한다.
 // 기준표 항목 ID(K4·D4·S6·Z3…)를 시험 이름 앞에 붙인다. 새 목록·나무 화면이 생기면 아래 SCREENS 표에 한 줄 더한다.
 // 이름은 모두 지어낸 것이다. 서버 쓰기는 없다(가짜 서버).
@@ -1315,7 +1316,7 @@ async function notesInFolderOrder(page, width) {
     await expect(page.locator('[data-nx-trash-item] .ft-num')).toHaveCount(1);
     // PC 처음 오른쪽은 '최근' 줄(놓을 곳 아님, 같은 노트 줄이 보인다)이라 늘 그 폴더로 들어간다. 폰은 펼친 채 다시 열리면 그대로.
     if (width < 1000 && await row('na').isVisible()) return;
-    if (width >= 1000) { await page.locator(`[data-nx-tree] [data-nx-folder-more="${F}"]`).click(); await page.locator('#noteDocMenu [data-nx-enter]').click(); }
+    if (width >= 1000) { await enterNoteFolder(page, F, { root: '[data-nx-tree]' }); }
     else await page.locator(`#noteRows [data-nx-folder="${F}"] .ft-name`).first().tap();
     await expect(row('na')).toBeVisible();
   };

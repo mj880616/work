@@ -4,6 +4,7 @@ import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { folderSheet, sheetRow, sheetGo, pickInSheet } from './helpers/folder-sheet.mjs';
 import { openNoteBlankMenu, noteBlankPoint } from './helpers/note-blank-menu.mjs';
 import { closeNote } from './helpers/note-close.mjs';
+import { openNoteFolderMenu, enterNoteFolder } from './helpers/note-row-menu.mjs';
 
 // NOTE-추가폴더표시 → NOTE-탐색기 (2026-10-28) → NQ1(2026-12-09, 노트 입력 줄 없앰): a NEW note goes into the entered folder
 // (folder ⋯ [이 폴더로 들어가기]); the big write window's [폴더 ▾] shows it and can pick another (the shared folder sheet).
@@ -76,7 +77,7 @@ for (const width of [1280, 390]) test(`the write window [폴더 ▾] names the f
   await page.locator('#edWindow [data-edw-cancel]').click();
   await expect(page.locator('#edWindow')).toHaveCount(0);
   // Entering a folder → that folder.
-  await press(page, page.locator(`[data-nx-folder-more="${U(2)}"]`).first(), width);
+  await openNoteFolderMenu(page, U(2), { tap: width < 761 });
   await press(page, page.locator('#noteDocMenu [data-nx-enter]'), width);
   await newWin(page, width);
   await expect(winFolder(page)).toHaveText('개발 ▾');
@@ -100,7 +101,7 @@ for (const width of [1280, 390]) test(`the write window [폴더 ▾] names the f
 for (const width of [1280, 412]) test(`folder ⋯ [새 노트] opens the new note window in that folder and saves there ${width}`, async ({ page }) => {
   const f = await fixture(page, width);
   const win = page.locator('#edWindow');
-  await press(page, page.locator(`[data-nx-folder-more="${U(2)}"]`).first(), width);
+  await openNoteFolderMenu(page, U(2), { tap: width < 761 });
   // UI-폴더이름펼치기(명진 11/24 18:09): 폴더 ⋯ 첫 줄은 [이 폴더로 들어가기], 그다음 [새 노트].
   await expect(page.locator('#noteDocMenu button').first()).toHaveText('이 폴더로 들어가기');
   await expect(page.locator('#noteDocMenu button').nth(1)).toHaveText('새 노트');
@@ -120,7 +121,7 @@ for (const width of [1280, 412]) test(`folder ⋯ [새 노트] opens the new not
 
 for (const width of [1280, 412]) test(`inside a folder the blank-spot menu has [새 노트] ${width}`, async ({ page }) => {
   await fixture(page, width);
-  await press(page, page.locator(`[data-nx-folder-more="${U(1)}"]`).first(), width);
+  await openNoteFolderMenu(page, U(1), { tap: width < 761 });
   await press(page, page.locator('#noteDocMenu [data-nx-enter]'), width);
   await openNoteBlankMenu(page);
   await expect(page.locator('#noteDocMenu button').first()).toHaveText('새 노트');
@@ -163,7 +164,7 @@ for (const width of [1280, 412]) test(`[폴더 없음] row menu has [새 노트]
   // PC: '폴더 없음' 줄 우클릭(이 줄은 ⋯가 없다) = 폰 그 줄 ⋯와 같은 메뉴(V91-NM1: 머리 ⋯가 없어져 빈 곳 메뉴가 아니라 그 줄 메뉴, 기준표 C1).
   // 폰: '폴더 없음' 줄 ⋯ = [이 폴더로 들어가기] 다음 [새 노트] (다른 폴더 줄과 같은 차례).
   if (width >= 761) await outsideRow.click({ button: 'right' });
-  else await press(page, page.locator('[data-nx-folder-more="out"]').first(), width);
+  else await openNoteFolderMenu(page, 'out', { tap: width < 761 });
   await expect(menuTop(page).first()).toHaveText('이 폴더로 들어가기');
   await expect(menuTop(page).nth(1)).toHaveText('새 노트');
   await press(page, page.locator('#noteDocMenu [data-nx-new-note]'), width);
@@ -172,7 +173,7 @@ for (const width of [1280, 412]) test(`[폴더 없음] row menu has [새 노트]
   await expect(win(page)).toHaveCount(0);
   // '폴더 없음' 안으로 들어가 머리 ⋯.
   if (width >= 761) await page.locator('[data-nx-open="out"]').first().click();
-  else { await press(page, page.locator('[data-nx-folder-more="out"]').first(), width); await press(page, page.locator('#noteDocMenu [data-nx-enter]'), width); }
+  else await enterNoteFolder(page, 'out', { tap: width < 761 });
   await openNoteBlankMenu(page);
   await expect(menuTop(page).first()).toHaveText('새 노트');
   await press(page, page.locator('#noteDocMenu [data-nx-new-note]'), width);
@@ -302,7 +303,7 @@ for (const width of [1280, 412]) test(`V91-NM1 no head ⋯; the blank-spot menu 
   await page.keyboard.press('Escape');
   await expect(page.locator('#noteDocMenu')).toBeHidden();
   // 폴더 안: 맨 아래 위험 색 [삭제](옛 '이 폴더 삭제'), [위 폴더로]·[서식으로 새 노트]·[노트 정렬 …]·[쓰는 법] 없음.
-  await press(page, page.locator(`[data-nx-folder-more="${U(1)}"]`).first(), width);
+  await openNoteFolderMenu(page, U(1), { tap: width < 761 });
   await press(page, page.locator('#noteDocMenu [data-nx-enter]'), width);
   await openNoteBlankMenu(page);
   const names = await menuTop(page).allTextContents();
@@ -323,7 +324,7 @@ for (const width of [1280, 412]) test(`V91-NM1 no head ⋯; the blank-spot menu 
 
 for (const width of [1280, 412]) test(`V91-NM1 folder row menu says [삭제] (danger, last) not [폴더 삭제] ${width}`, async ({ page }) => {
   const f = await fixture(page, width);
-  await press(page, page.locator(`[data-nx-folder-more="${U(2)}"]`).first(), width);
+  await openNoteFolderMenu(page, U(2), { tap: width < 761 });
   const names = await menuTop(page).allTextContents();
   expect(names.at(-1)).toBe('삭제');
   expect(names).not.toContain('폴더 삭제');

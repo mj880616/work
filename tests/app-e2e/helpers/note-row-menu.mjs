@@ -18,3 +18,28 @@ export async function openNoteRowMenu(page, id, { root = '', width = 1280, menu 
   else await row.click({ button: 'right', position: { x: 8, y: 8 } });
   if (menu) await expect(page.locator('#noteDocMenu')).toBeVisible();
 }
+
+// 요청 3979(PCM5 노트 폴더 줄, C11): 노트 폴더 줄('폴더 없음' 포함) 메뉴 열기. 줄 ⋯가 그려진 기기(좁은 화면 손가락 등)는 그 ⋯를 누르고
+// (tap: 손가락 탭), ⋯가 없는 기기(마우스·넓은 화면)는 그 줄 이름 단추를 우클릭한다 — 둘 다 같은 폴더 메뉴(#noteDocMenu).
+// id: 폴더 id 또는 'out'('폴더 없음'). root: 찾을 칸(예: '[data-nx-tree]', '#noteRows'), 여럿이면 쉼표로.
+export function noteFolderMore(page, id, { root = '' } = {}) {
+  return page.locator(scoped(root, `[data-nx-folder-more="${id}"]`)).filter({ visible: true }).first();
+}
+export function noteFolderMain(page, id, { root = '' } = {}) {
+  return page.locator(scoped(root, `[data-nx-open="${id}"]`)).filter({ visible: true }).first();
+}
+export async function openNoteFolderMenu(page, id, { root = '', tap = false, menu = true } = {}) {
+  const main = noteFolderMain(page, id, { root });
+  await expect(main).toBeVisible();
+  const more = noteFolderMore(page, id, { root });
+  if (await more.count()) { if (tap) await more.tap(); else await more.click(); }
+  else await main.click({ button: 'right', position: { x: 12, y: 8 } });
+  if (menu) await expect(page.locator('#noteDocMenu')).toBeVisible();
+}
+// '이 폴더로 들어가기' = 그 폴더 메뉴 첫 줄.
+export async function enterNoteFolder(page, id, opts = {}) {
+  await openNoteFolderMenu(page, id, opts);
+  const enter = page.locator('#noteDocMenu [data-nx-enter]');
+  if (opts.tap) await enter.tap(); else await enter.click();
+}
+const scoped = (root, sel) => (root ? root.split(',').map(r => `${r.trim()} ${sel}`).join(', ') : sel);

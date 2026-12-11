@@ -6,6 +6,7 @@ import { checkSplit } from './helpers/split-check.mjs';
 import { folderSheet, pickInSheet } from './helpers/folder-sheet.mjs';
 import { openNoteBlankMenu } from './helpers/note-blank-menu.mjs';
 import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
+import { openNoteFolderMenu, enterNoteFolder } from './helpers/note-row-menu.mjs';
 // S48-28: 폴더 이름은 공용 작은 글 입력창(.kptu-ask, app/small-notice.js askText)으로 묻는다. 글을 넣고 [확인]을 누른다.
 async function answerText(page, value) {
   const ask = page.locator('.kptu-ask');
@@ -67,14 +68,14 @@ const picker = page => folderSheet(page);
 const noteRow = (page, id) => page.locator(`#noteRows [data-note-row="${id}"]`);
 // Shows the notes of folder id: phone and PC both enter it from the row's ⋯ menu [이 폴더로 들어가기] (S69-99: two fingers change the row size).
 async function showFolder(page, width, id) {
-  if (width>=761) { await press(page, page.locator(`[data-nx-tree] [data-nx-folder-more="${id}"]`), width); await page.locator('#noteDocMenu [data-nx-enter]').click(); } // UI-폴더누르기한규칙: 나무 누르기 = 펼침만, 들어가기 = ⋯ 메뉴
-  else { await press(page, page.locator(`#noteRows [data-nx-folder-more="${id}"]`), width); await page.locator('#noteDocMenu [data-nx-enter]').click(); await expect(page.locator('#noteRows [data-nx-focus]')).toBeVisible(); }
+  if (width>=761) { await enterNoteFolder(page, id, { root: '[data-nx-tree]' }); } // UI-폴더누르기한규칙: 나무 누르기 = 펼침만, 들어가기 = ⋯ 메뉴
+  else { await openNoteFolderMenu(page, id, { root: '#noteRows', tap: true }); await page.locator('#noteDocMenu [data-nx-enter]').click(); await expect(page.locator('#noteRows [data-nx-focus]')).toBeVisible(); }
 }
 // '폴더 없음' 노트: PC는 처음부터 오른쪽에 보인다(나무의 '폴더 없음'이 고른 곳), 폰은 첫 화면 맨 아래 '폴더 없음'을 눌러 들어간다.
 async function showOutside(page, width) {
   // NOTE-최근5개: PC는 처음 '최근'이 고른 곳이라 나무의 '폴더 없음'을 눌러 연다.
   if (width>=761) { await press(page, page.locator('[data-nx-tree] [data-nx-open="out"]'), width); await expect(page.locator('[data-nx-tree] [data-nx-outside]')).toHaveClass(/ft-current/); }
-  else { await press(page, page.locator('#noteRows [data-nx-outside] [data-nx-folder-more]'), width); await page.locator('#noteDocMenu [data-nx-enter]').click(); }
+  else { await openNoteFolderMenu(page, 'out', { root: '#noteRows', tap: true }); await page.locator('#noteDocMenu [data-nx-enter]').click(); }
   await expect(here(page)).toContainText('폴더 없음');
 }
 // S51-24: 폰 '그 폴더만'은 이름·개수가 상자 머리(#noteRows [data-nx-focus] .ft-focus-head), 넓은 화면은 위 줄(data-nx-here).
@@ -175,7 +176,7 @@ for (const width of [390, 1280]) test(`select mode: [선택] → pick rows → m
 for (const width of [390, 1280]) test(`new folder inside a folder, delete moves its notes one level up, undo makes it again ${width}`, async ({ page }) => {
   const f = await fixture(page, width);
   // Folder ⋯ → [새 폴더] (inside), then move 나 노트 (old by-name folder) into the new one through the picker.
-  await press(page, page.locator(`#noteRows [data-nx-folder-more="${U(1)}"], [data-nx-tree] [data-nx-folder-more="${U(1)}"]`).first(), width);
+  await openNoteFolderMenu(page, U(1), { root: '#noteRows, [data-nx-tree]', tap: width < 761 });
   await press(page, page.locator('#noteDocMenu [data-nx-new-in]'), width);
   await answerText(page, '하위');
   await expect.poll(() => f.folders.map(x => x.name)).toEqual(['회의', '하위']);
@@ -192,7 +193,7 @@ for (const width of [390, 1280]) test(`new folder inside a folder, delete moves 
   // 서버에 기록된 뒤 화면이 다 바뀔 때까지(알림이 뜸 = 나무·목록 다시 그리기 끝) 기다린다 — 그 전에 ⋯를 누르면 다시 그리며 열린 메뉴가 닫힌다.
   await expect(page.locator('#kptuNotice')).toContainText('옮겼어요');
   // Delete the sub folder: its note goes up to 회의 (not deleted); [되돌리기] makes the folder again with the same id.
-  await press(page, page.locator(`[data-nx-folder-more="${sub.id}"]`).first(), width);
+  await openNoteFolderMenu(page, sub.id, { tap: width < 761 });
   await press(page, page.locator('#noteDocMenu [data-nx-delete-folder]'), width);
   await press(page, page.locator('.kptu-ask button', { hasText: '삭제' }), width);
   await expect.poll(() => f.folders.map(x => x.name)).toEqual(['회의']);
@@ -223,8 +224,8 @@ for (const width of [390, 1280]) test(`entered folder blank-spot menu [삭제] �
   await pickInSheet(page, ['회의', '하위']);
   await expect.poll(() => f.rows.find(r => r.id === 'n2').metadata.folder_id).toBe(sub.id);
   // 하위로 들어간다.
-  if (width >= 761) { await press(page, page.locator(`[data-nx-tree] [data-nx-folder-more="${sub.id}"]`), width); await page.locator('#noteDocMenu [data-nx-enter]').click(); }
-  else { await press(page, page.locator(`#noteRows [data-nx-folder-more="${sub.id}"]`).first(), width); await press(page, page.locator('#noteDocMenu [data-nx-enter]'), width); }
+  if (width >= 761) { await enterNoteFolder(page, sub.id, { root: '[data-nx-tree]' }); }
+  else { await enterNoteFolder(page, sub.id, { root: '#noteRows', tap: true }); }
   await expect(here(page)).toContainText('하위');
   await openNoteBlankMenu(page);
   const del = page.locator('#noteDocMenu [data-nx-delete-folder]');

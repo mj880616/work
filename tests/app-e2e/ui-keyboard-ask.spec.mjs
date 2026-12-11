@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
+import { openNoteFolderMenu } from './helpers/note-row-menu.mjs';
 // S67-54 UI-자판이름칸가림(11/20 명진 요청): 노트 > 폴더 목록 아래쪽 폴더 ⋯ → [이름 바꾸기]로 뜨는 작은 글 입력창(.kptu-ask, app/small-notice.js)이
 // 자판에 가리지 않는다. 자판은 칸에 초점이 간 뒤에 올라오므로, 창은 보이는 화면(visualViewport)이 바뀔 때 자리를 다시 잡는다(app/anchored-popup.js onViewportChange).
 // 자판은 두 가지로 흉내 낸다: ① 화면 위만 덮는 자판(보이는 화면 높이만 줄어듦, 삼성 인터넷·크롬) ② 화면 높이가 줄어드는 자판(폰 앱 adjustResize).
@@ -35,9 +36,10 @@ const press = async (page, l, width) => { await expect(l).toBeVisible(); if (wid
 // 맨 아래 폴더 줄을 화면 아래쪽(하단 탭 바로 위)으로 내려 두고 ⋯ → 메뉴 줄을 누른다.
 async function openFromLastFolder(page, width, item) {
   const id = U(NAMES.length);
-  const more = page.locator(`#noteRows [data-nx-folder-more="${id}"], [data-nx-tree] [data-nx-folder-more="${id}"]`).first();
+  const dots = page.locator(`#noteRows [data-nx-folder-more="${id}"], [data-nx-tree] [data-nx-folder-more="${id}"]`).filter({ visible: true }).first();
+  const more = (await dots.count()) ? dots : page.locator(`#noteRows [data-nx-open="${id}"], [data-nx-tree] [data-nx-open="${id}"]`).filter({ visible: true }).first(); // ⋯, 없으면 줄 이름 단추(C11 — 메뉴를 연 자리)
   await more.evaluate(el => el.closest('[data-nx-folder]')?.scrollIntoView({ block: 'end' }) ?? el.scrollIntoView({ block: 'end' }));
-  await press(page, more, width);
+  await openNoteFolderMenu(page, id, { root: '#noteRows, [data-nx-tree]', tap: width < 761 });
   await press(page, page.locator(`#noteDocMenu [${item}]`), width);
   const ask = page.locator('.kptu-ask');
   await expect(ask.locator('.kptu-ask-field')).toBeFocused();
