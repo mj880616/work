@@ -1547,6 +1547,24 @@ test('S3 노트 폰 412: 줄 누르기 = 노트 열기 그대로(손가락은 �
   expect(await page.locator('#noteRows [data-nx-note].nx-picked').count()).toBe(0);
   expect(s.errors).toEqual([]);
 });
+// K1 노트(LIST-DRAG 요청 3658 ⑤ — 노트 주간 점검 #3622 발견 5): 줄 메뉴 [삭제]·열린 노트 ⋯ [삭제]도 Delete 키와 같은 길 — 묻지 않고 휴지통 + [되돌리기].
+for (const width of [1280, 412]) test(`K1 노트 ${width}: 줄 메뉴 [삭제]·열린 노트 ⋯ [삭제] = Delete 키와 같은 길(묻지 않고 되돌리기)`, async ({ page }) => {
+  const s = await keyNotes(page, width);
+  const rowMenu = async id => { const more = page.locator(`#noteRows [data-note-row-more="${id}"]`); if (await more.count()) await more.click(); else await page.locator(`#noteRows [data-nx-note="${id}"] [data-note-row]`).click({ button: 'right', position: { x: 8, y: 8 } }); };
+  const a = await s.id(0);
+  await rowMenu(a);
+  await page.locator('#noteDocMenu [data-note-delete]').click();
+  await s.deleteOne(a);
+  // 열린 노트 ⋯ [삭제]
+  const b = await s.id(1);
+  await page.locator(`#noteRows [data-nx-note="${b}"] [data-note-row]`).click();
+  await expect.poll(() => noteDocOpen(page)).toBe(true);
+  await page.locator('[data-note-detail] [data-note-more]').filter({ visible: true }).first().click();
+  await page.locator('#noteDocMenu [data-note-delete]').click();
+  await expect.poll(() => noteDocOpen(page)).toBe(false);
+  await s.deleteOne(b);
+  expect(s.errors).toEqual([]);
+});
 for (const [name, open] of KEY_SCREENS) test(`K1 ${name} PC 1280: Delete = 고른 것 지우기(되돌리기 있으면 바로·없으면 확인 창)`, async ({ page }) => {
   const s = await open(page);
   // 커서만 둔 줄 하나: 그 화면 ⋯ [삭제]와 같은 길.
