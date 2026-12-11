@@ -190,6 +190,24 @@ export function toggleTableCol(folderId, folders, view, id) {
   const next = all.filter(x => on.has(x));
   return next.length === all.length ? null : next;
 }
+// 속성 칸 너비(설계 3-1 '칸 경계를 끌어 너비', 요청 3640번): 폴더 table_view.widths = {속성 id[_f|_p]: px}(화면 종류 꼬리는 col-widths-model과 같다).
+//   tableWidths: 저장 값 → 칸 열쇠('p:' + id) 꼴(col-resize가 읽는 꼴). withTableWidth: 한 칸만 바꾼 새 widths(모두 비면 null). 이상한 값은 버린다.
+const WIDTH_KEY_RE = /^p_[A-Za-z0-9]{8}(_[fp])?$/;
+export const PROP_WIDTH_MIN = 40, PROP_WIDTH_MAX = 800; // col-resize 범위(view-prefs COL_WIDTH_MIN·MAX)와 같다
+const okWidth = v => typeof v === 'number' && Number.isFinite(v) && v >= PROP_WIDTH_MIN && v <= PROP_WIDTH_MAX;
+export function tableWidths(view) {
+  const w = view?.widths, out = {};
+  if (!w || typeof w !== 'object' || Array.isArray(w)) return out;
+  for (const [k, v] of Object.entries(w)) if (WIDTH_KEY_RE.test(k) && okWidth(v)) out['p:' + k] = Math.round(v);
+  return out;
+}
+export function withTableWidth(view, key, device, w) {
+  const id = propColId(key); if (!id) return tableWidthsRaw(view);
+  const next = tableWidthsRaw(view), slot = device ? `${id}_${device}` : id;
+  if (w === null || w === undefined || !okWidth(w)) delete next[slot]; else next[slot] = Math.round(w);
+  return Object.keys(next).length ? next : null;
+}
+function tableWidthsRaw(view) { return Object.fromEntries(Object.entries(tableWidths(view)).map(([k, v]) => [k.slice(2), v])); }
 // 표 설정 한 칸 바꾸기(다른 칸은 그대로, 모르는 키는 버림 — 서버가 받는 키만). 모두 비면 null.
 export function patchTableView(view, patch) {
   const base = view && typeof view === 'object' && !Array.isArray(view) ? view : {};

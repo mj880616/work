@@ -151,3 +151,15 @@ test('거르기: 보이는 칸·맞는 조건만 남기고, 고르기·상태·�
   assert.equal(m.filterLabel({...nm, unit:'원'}, {id:'p_numb0001', op:'gte', v:1000}), '금액: 1,000원 이상');
   assert.equal(m.filterLabel(tx, {id:'p_text0001', op:'has', v:'가'}), "메모: '가' 포함");
 });
+
+test('속성 칸 너비: table_view.widths ↔ 칸 열쇠, 화면 종류 꼬리, 이상한 값 버림, 모두 비면 null', () => {
+  const view = { cols: ['p_aaaaaaaa'], widths: { p_aaaaaaaa: 120, p_aaaaaaaa_f: 90.4, p_bbbbbbbb_p: 9999, title: 200, 'p_cccccccc_x': 80, p_dddddddd: '100' } };
+  assert.deepEqual(m.tableWidths(view), { 'p:p_aaaaaaaa': 120, 'p:p_aaaaaaaa_f': 90 });
+  assert.deepEqual(m.tableWidths(null), {});
+  assert.deepEqual(m.tableWidths({ widths: [1] }), {});
+  assert.deepEqual(m.withTableWidth(view, 'p:p_bbbbbbbb', 'p', 77), { p_aaaaaaaa: 120, p_aaaaaaaa_f: 90, p_bbbbbbbb_p: 77 });
+  assert.deepEqual(m.withTableWidth(view, 'p:p_aaaaaaaa', '', null), { p_aaaaaaaa_f: 90 });
+  assert.equal(m.withTableWidth({ widths: { p_aaaaaaaa: 120 } }, 'p:p_aaaaaaaa', '', null), null);
+  assert.deepEqual(m.withTableWidth(view, 'title', '', 300), { p_aaaaaaaa: 120, p_aaaaaaaa_f: 90 }); // 공통 칸은 폴더 표 설정에 넣지 않음
+  assert.deepEqual(m.withTableWidth(null, 'p:p_aaaaaaaa', 'f', 30), null); // 범위 밖은 기본 폭
+});

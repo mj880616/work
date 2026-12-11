@@ -121,6 +121,41 @@ test.describe('PC 1280 마우스', () => {
     await noOverflow(page);
     expect(f.errors).toEqual([]);
   });
+  test('속성 칸 너비: 칸 오른쪽 금을 끌면 그 폴더 table_view.widths에 저장(화면 종류별) · 다시 열어도 같은 폭 · Home은 기본 폭 · 다른 폴더·공통 칸 저장과 섞이지 않음', async ({ page }) => {
+    const f = await fixture(page, 1280, { tableView: { cols: [DAY, MONEY, STATE] } });
+    await pickFolder(page, '갑 폴더');
+    const money = head(page).locator(`[data-nl-col="p:${MONEY}"]`), grip = money.locator(`[data-col-grip="p:${MONEY}"]`);
+    // 마지막 칸(상태)은 금 없음 — 공통 칸과 같은 규칙.
+    await expect(head(page).locator(`[data-col-grip="p:${STATE}"]`)).toHaveCount(0);
+    const before = (await cell(page, 'n1', MONEY).boundingBox()).width;
+    const g = await grip.boundingBox();
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down();
+    await page.mouse.move(g.x + g.width / 2 + 20, g.y + g.height / 2, { steps: 4 });
+    await page.mouse.move(g.x + g.width / 2 + 44, g.y + g.height / 2, { steps: 4 }); await page.mouse.up();
+    await expect.poll(() => f.views.at(-1)?.p_view?.widths?.[MONEY] ?? 0).toBeGreaterThan(before + 30);
+    const saved = f.views.at(-1).p_view;
+    expect(saved.cols).toEqual([DAY, MONEY, STATE]); // 다른 표 설정은 그대로
+    expect(Object.keys(saved.widths)).toEqual([MONEY]); // PC는 꼬리 없음
+    await expect.poll(async () => Math.round((await cell(page, 'n1', MONEY).boundingBox()).width)).toBe(saved.widths[MONEY]);
+    // 머리 칸과 줄 칸이 같은 폭(같은 그리드).
+    expect(Math.abs((await money.boundingBox()).width - (await cell(page, 'n1', MONEY).boundingBox()).width)).toBeLessThanOrEqual(1);
+    // 다시 열어도(서버 값) 같은 폭.
+    await page.reload(); await f.show(); await pickFolder(page, '갑 폴더');
+    await expect.poll(async () => Math.round((await cell(page, 'n1', MONEY).boundingBox()).width)).toBe(saved.widths[MONEY]);
+    // 키보드: 금에 초점 → → 8px 넓게 → Home 기본 폭(widths가 비면 칸 자체를 지움).
+    await grip.focus(); await page.keyboard.press('ArrowRight');
+    await expect.poll(() => f.views.at(-1)?.p_view?.widths?.[MONEY]).toBe(saved.widths[MONEY] + 8);
+    await page.keyboard.press('Home');
+    await expect.poll(() => 'widths' in (f.views.at(-1)?.p_view || {})).toBe(false);
+    await expect.poll(async () => Math.round((await cell(page, 'n1', MONEY).boundingBox()).width)).toBe(Math.round(before));
+    // 다른 폴더(속성 없음)를 고르면 저장 없음, 공통 칸 너비는 지금처럼 view_prefs(폴더 표 설정에 들어가지 않음).
+    const n = f.views.length;
+    await pickFolder(page, '병 폴더');
+    await head(page).locator('[data-col-grip="folder"]').focus(); await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(300);
+    expect(f.views.length).toBe(n);
+    expect(f.errors).toEqual([]);
+  });
   test('칸 안 고치기: 속성 칸을 누르면 그 값만 고치는 작은 칸(노트는 열리지 않음) · Enter 저장(읽은 판 조건) · Esc는 저장 없이 닫힘 · 줄 나머지는 노트 열기', async ({ page }) => {
     const f = await fixture(page, 1280);
     await pickFolder(page, '갑 폴더');

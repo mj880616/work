@@ -1,6 +1,7 @@
 import {waitHtml, emptyHtml, barHtml} from './wait-state.js';
 import {holdToast as kptuHoldToast} from './small-notice.js'; // UI-작은알림자리: #toast도 위쪽·2초·올려 두면 멈춤(시계 하나)
 import { viewPrefs } from './view-prefs.js';
+import { withCol } from './col-widths-model.mjs';
 // SEC-기능PIN잠금 노트 폴더(S67-14): 잠근 폴더(하위 폴더 포함)의 노트는 줄·포스트잇·태그·메모·검색 결과에서 제목·내용 대신 '잠김'. 판정은 feature-lock.js 한 곳.
 import * as pinLock from './feature-lock.js';
 import { followPane } from './follow-pane.js';
@@ -31,7 +32,7 @@ import { noteParentReady, createNoteDoc, readNoteDocs, readNoteDoc, detachNoteFi
 // NOTE-탐색기(2026-10-28 09:24·10:34·11:01): 폴더 안 폴더(app_note_folders, 100단), 한 줄 노트, 끌어 옮기기·선택 모드·되돌리기.
 import { readNoteFolders, createNoteFolder, updateNoteFolder, deleteNoteFolder, setNoteFolderColor, setNoteFolderSort, setNoteFolderProps, setNoteFolderTableView } from './note-folders-data.js';
 import { paintNoteProps, openPropsEditor, closePropsEditor } from './note-props.js'; // NTP 노트 속성(요청 3640번): 속성 줄·폴더 [속성 칸…] 창
-import { noteProps, tableProps, toggleTableCol, patchTableView, compareProp, propColKey, propColId, PROP_COL_WIDTH, formatValue, optionOf, effectiveProps, FILTER_TYPES, FILTER_TEXT_MAX, DATE_OP_NAMES, cleanFilters, matchFilters, filterLabel, setPropFilters } from './note-props-model.mjs';
+import { noteProps, tableProps, toggleTableCol, patchTableView, compareProp, propColKey, propColId, PROP_COL_WIDTH, tableWidths, withTableWidth, formatValue, optionOf, effectiveProps, FILTER_TYPES, FILTER_TEXT_MAX, DATE_OP_NAMES, cleanFilters, matchFilters, filterLabel, setPropFilters } from './note-props-model.mjs';
 // FOLDER-순서·색 ②(S49-38): 폴더 색·끌기 순서 공용 부품(folder-look-model.mjs 계산, folder-look.js 그림, reorder-drag.js 끌기).
 import { mountReorder } from './reorder-drag.js';
 import { bindMarquee, onGrip } from './marquee-select.js'; // LIST-DRAG(요청 3658): 노트 목록 사각형 고르기(S4·S12)
@@ -548,8 +549,22 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // 글이 잘려도 되는 칸(폴더·태그)은 좁은 목록 칸(폴드 펼침 두 칸)에서 저장한 폭·기본 폭보다 LIST_COL_SHRINK까지 줄어든다(그리드가 제목 최소 폭부터 채움).
   // 숫자 칸(수정일·첨부 등)은 머리 글자가 들어가는 제 폭 그대로. 칸 합이 그래도 넓으면 줄이 넘칠 뿐 제목이 0으로 사라지지 않는다.
   const LIST_COL_SHRINK = {folder:48, tags:48};
-  // NTP-표: 속성 칸은 종류마다 정한 폭(PROP_COL_WIDTH — 1단계는 끌어 바꾸지 않음, 설계 3-1의 너비는 다음 단계).
-  const colWidthOf = k => { const prop = propColId(k) ? listPropOf(k) : null; return prop ? `${PROP_COL_WIDTH[prop.type] || 96}px` : `var(--nl-w-${k},${LIST_COL_WIDTH[k]}px)`; };
+  // NTP-표: 속성 칸 기본 폭은 종류마다 정한 폭(PROP_COL_WIDTH). 칸 경계를 끌면 그 폴더의 table_view.widths에 화면 종류별로 저장(설계 3-1) — 변수 --nl-w-<속성 id>.
+  const propColVar = k => `--nl-w-${propColId(k)}`;
+  const colWidthOf = k => { const prop = propColId(k) ? listPropOf(k) : null; return prop ? `var(${propColVar(k)},${PROP_COL_WIDTH[prop.type] || 96}px)` : `var(--nl-w-${k},${LIST_COL_WIDTH[k]}px)`; };
+  // 너비 저장 자리: 공통 칸은 지금처럼 view_prefs.col_widths.notes, 속성 칸은 고른 폴더의 table_view.widths(폴더마다 칸이 다르다).
+  const listColVars = () => ({...LIST_COL_VARS, ...Object.fromEntries(listProps().map(p => [propColKey(p.id), propColVar(propColKey(p.id))]))});
+  const listColStore = {
+    get: () => ({...(viewPrefs.getCols('notes') || {}), ...tableWidths(listTable())}),
+    save: (key, device, w) => {
+      if (!propColId(key)) { viewPrefs.setCols('notes', withCol(viewPrefs.getCols('notes'), key, device, w)); return; }
+      if (!listFolderNow()) return;
+      // 저장은 목록을 다시 그린다(saveListTable) — 키보드로 조절하던 금의 초점을 새로 그린 같은 금으로 옮겨 이어서 누를 수 있게.
+      const grip = document.activeElement?.closest?.('[data-col-grip]'), box = grip?.closest('[data-note-rows]');
+      void saveListTable({widths:withTableWidth(listTable(), key, device, w)});
+      if (grip?.dataset.colGrip === key && box) box.querySelector(`[data-col-grip="${CSS.escape(key)}"]`)?.focus({preventScroll:true});
+    },
+  };
   const listColTrack = k => { const w = colWidthOf(k); return LIST_COL_SHRINK[k] ? `minmax(min(${LIST_COL_SHRINK[k]}px,${w}),${w})` : w; };
   // NOTE-제목칸폭: 사용자가 정한 제목 폭(--nl-w-title)은 minmax의 '상한'이 아니라 그 폭 그대로다(상한이면 폴더·태그 칸과 남는 자리를 나눠 가져 정한 폭까지 못 자란다).
   // 제목 칸은 오른쪽 칸들이 줄어들 수 있는 최소 폭(+칸 틈)을 남긴 자리까지만 자란다(그 이상은 화면 폭 상한 — 머리 줄 틀 고정을 지키려 가로로 넘기지 않는다). 정한 폭이 없으면 지금처럼 남는 폭 전부(minmax(최소, 1fr)).
@@ -561,7 +576,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // NOTE-목록머리겹침: '보일 칸' 진입 단추 = 보이기 뜻의 눈 아이콘(tree-icons.js show, 줄 밀기 [다시 보이기]와 같은 그림). 칸 이름 줄의 ⋯(줄 메뉴)와 헷갈리지 않게.
   const COLS_BTN = `<button type="button" class="icon-btn nl-cols-btn" data-nl-cols-menu aria-label="보일 칸" title="보일 칸" aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu">${iconSvg('show', {size: 16})}</button>`;
   const listHeadHtml = (cols = listCols(), {cur:shown} = {}) => { const cur = shown === undefined ? listSort() : shown, all = [['title', LIST_COL_NAMES.title], ...cols.map(k => [k, propColId(k) ? listPropOf(k)?.name || '' : LIST_COL_NAMES[k]])]; return `<div class="nl-head" data-nl-head role="row" aria-label="노트 목록 칸">`
-    + all.map(([key, label], i) => headCellHtml({key:LIST_HEAD_SORT[key] || key, label, cur, sortable:!!LIST_HEAD_SORT[key] || !!propColId(key), extra:i < all.length - 1 && !propColId(key) ? gripHtml(key, label) : ''})
+    + all.map(([key, label], i) => headCellHtml({key:LIST_HEAD_SORT[key] || key, label, cur, sortable:!!LIST_HEAD_SORT[key] || !!propColId(key), extra:i < all.length - 1 ? gripHtml(key, label) : ''})
       .replace('<span role="columnheader"', `<span data-nl-col="${key}" role="columnheader"`)).join('') + COLS_BTN + '</div>'; };
   // 금 두 번 누르기 = 그 칸 글자 길이에 맞춤: 줄마다 그 칸 안 글자 폭 중 가장 긴 것(잘린 제목·꼬리표는 scrollWidth로).
   const listCellFit = el => [...el.children].filter(c => !c.classList.contains('a11y-only')).reduce((w, c, i) => w + (i ? 6 : 0) + c.scrollWidth, 0);
@@ -574,7 +589,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       // 다시 그린 뒤에도 초점은 그 머리 칸(키보드로 이어서 누를 수 있게).
       if (again) rowsBox.querySelector(`[data-nl-head] [data-head-sort="${key}"]`)?.focus({preventScroll:true});
     });
-    mountColResize({host:rowsBox, name:'notes', vars:LIST_COL_VARS, labels:LIST_COL_NAMES,
+    mountColResize({host:rowsBox, name:'notes', vars:listColVars, store:listColStore, labels:LIST_COL_NAMES,
       fit:key => Math.ceil(Math.max(0, ...[...rowsBox.querySelectorAll(`.nl-cols ${key === 'title' ? '.basket-title' : `[data-nl-cell="${key}"]`}`)].map(listCellFit)))});
   }
   // S70-35 ③ 태그 칸: 태그를 모두 그려 두고(12개까지) 칸 너비에 들어가는 만큼만 보이고 넘치면 +N(fitListTags, 화면 읽기는 '외 N개').
