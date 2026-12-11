@@ -183,3 +183,36 @@ export function phoneFolderTree(folders) {
 }
 // 그 폰 폴더(묶음 포함)와 그 아래 사진 장수 합(지우기 확인 글).
 export const phoneTreeTotal = (folders, id) => (folders || []).reduce((n, f) => n + (typeof f?.id === 'string' && under(f.id, id) && Number.isInteger(f.count) ? f.count : 0), 0);
+
+// PHOTO-빈폰폴더(요청 4195): 사진 [폴더]·'옮길 곳' 창에서 만든 폰 폴더는 사진을 옮겨 넣기 전에는 폰 사진첩에 없다(위 '빈 폴더는 폰에 없다').
+// 그 경로를 서버 화면 기억 view_prefs.phone_folders_new(20개까지, DB 검사 migration 20261212050000과 같은 모양)에 두어 새로고침·다른 기기에서도 보인다.
+// 사진이 들어가 폰 목록에 그 경로(또는 그 아래 폴더)가 나타나면 지운다(그때부터는 폰 사진첩이 원본). 기기 저장 없음.
+export const PHONE_NEW_MAX = 20;
+const NEW_RE = /^(DCIM|Pictures)\/[^\p{Cc}]{1,240}\/$/u;
+const newOk = p => typeof p === 'string' && NEW_RE.test(p) && isPhoneMovable(p);
+// 서버 값 → 경로 배열(모양이 틀린 칸·겹침은 버림, 받은 순서 그대로, 20개까지).
+export function parsePhoneNew(value) {
+  const out = [];
+  for (const p of Array.isArray(value) ? value : []) if (newOk(p) && !out.includes(p) && out.length < PHONE_NEW_MAX) out.push(p);
+  return out;
+}
+// 경로 배열 → 서버 값. 비면 null(칸을 지운다). 20개를 넘거나 모양이 틀리면 false(저장하지 않음).
+export function phoneNewValue(list) {
+  const uniq = [...new Set(list || [])];
+  if (!uniq.every(newOk)) return false;
+  if (uniq.length > PHONE_NEW_MAX) return false;
+  return uniq.length ? uniq : null;
+}
+// 폰 목록(f.id = 경로)에 나타난 경로(그 경로 자체 또는 그 아래 폴더)는 뺀다 — 이제 폰 사진첩에 있다.
+export const phoneNewPrune = (list, folders) => (list || []).filter(p => !(folders || []).some(f => typeof f?.id === 'string' && under(f.id, p)));
+// 이름 바꾸기·옮기기(to)·지우기(to = null) 뒤: from(과 그 아래) 경로를 새 경로로(지우기면 뺀다). 모양이 틀려지면 뺀다.
+export function remapPhoneNew(list, from, to) {
+  const out = [];
+  for (const p of list || []) {
+    const next = !under(p, from) ? p : to ? to + p.slice(from.length) : null;
+    if (next && newOk(next) && !out.includes(next)) out.push(next);
+  }
+  return out;
+}
+// 화면 줄(장수 0, pending): 폰 목록과 같은 모양 {id, name, count, pending}.
+export const phoneNewRows = list => (list || []).map(p => ({id:p, name:phoneLeaf(p), count:0, pending:true}));

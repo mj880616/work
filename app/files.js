@@ -16,7 +16,7 @@ import {SOURCES, SOURCE_NAME, SHELVES, SHELF_NAME, SYNC_EVERY_MS, SHELF_LIMIT, F
   TREE_DEV_MOVE_NOTE, treeDevKeptText, treeDevDoneText, LIB_TREE_MAX, LIB_TREE_BYTES, libTreeTooBigText, UPLOAD_MAX_BYTES} from './files-model.mjs';
 // FOLDER-나무새기준 ②(S51-12): 폰 나무는 노트·자료실·사진과 같은 공용 줄·상자. 두 손가락은 줄 크기(folder-pinch.js).
 import {ftKeepPlace, ftBindTreeArrows, ftExplorePress, ftHoverExpander, FOLDER_ENTER_LABEL} from './folder-tree-press.mjs';
-import {destSheetHtml} from './folder-dest-sheet.mjs'; // S69-62 폴더 고르기 창 하나(모양 공용)
+import {destSheetHtml, newFolderProblem} from './folder-dest-sheet.mjs'; // S69-62 폴더 고르기 창 하나(모양 공용)
 import {ftFolderRowHtml, ftMoreRowHtml, ftBoxHtml, ftMoreButtonHtml, ftFocusHtml, ftFocusCount, ftTrashRowHtml, ftEmptyRowHtml, ftWaitRowHtml, ftFailRowHtml, FOLDER_EMPTY_TEXT, FT_PREVIEW} from './folder-tree-ui.mjs';
 import {boxShut, toggleBoxShut} from './box-fold.js';
 import {riseFromRow, sinkToRow, topOf} from './folder-focus-motion.js';
@@ -2989,6 +2989,9 @@ async function destMkdir(anchor) {
   if (v === null || state.xfer !== x) return;
   const chk = checkFileBase(v);
   if (!chk.ok) { notify(chk.message, {error: true, record: false}); return; }
+  // 같은 이름 폴더는 보내기 전에 막는다 — 다른 '옮길 곳' 창과 같은 검사(folder-dest-sheet.mjs newFolderProblem, 요청 4195). 읽어 둔 하위 폴더 기준.
+  const same = newFolderProblem((state.children.get(folderKey(d.source, d.parent)) || []).map(r => ({id: r.item_id, name: r.name})), null, chk.base);
+  if (same) { notify(same, {error: true, record: false}); return; }
   if (d.source === PH) {
     const m = await phoneOp({op: 'mkdir', dir: d.parent || '', name: chk.base}, '폴더 만드는 중');
     if (!m?.path || state.xfer !== x) return;
