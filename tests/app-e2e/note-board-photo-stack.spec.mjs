@@ -105,7 +105,7 @@ test('PC: 사진을 다른 사진 아래 가장자리에 놓으면 보라 가로
   await expect.poll(() => place(rows, 'p2')).toMatchObject({ x: 60, y: 240, w: 200, h: 160 });
   const s = place(rows, 'p2').stack;
   expect(s).toMatch(/^s[0-9a-z]{6,12}$/);
-  expect(place(rows, 'p1')).toEqual({ x: 60, y: 140, w: 200, h: 100, stack: s });
+  await expect.poll(() => place(rows, 'p1')).toEqual({ x: 60, y: 140, w: 200, h: 100, stack: s }); // 위 사진 묶음 표시는 따로 저장(PATCH) — 온 뒤 본다
   // 되돌리기 한 번 = 붙이기 전으로(묶음 표시도 없음), 다시 실행 = 다시 붙음.
   await page.keyboard.press('Control+z');
   await expect.poll(() => place(rows, 'p2')).toEqual(p2);
@@ -133,7 +133,9 @@ test('PC: 묶음 안 사진을 끌면 묶음째 옮김, 막대 [묶음에서 빼
   await mouseDrag(page, c1, { x: c1.x + 40, y: c1.y + 30 });
   await expect(page.locator('.nb-drop-swap, .nb-drop-before, .nb-drop-after')).toHaveCount(0);
   await page.mouse.up();
+  // 두 사진은 노트마다 따로 저장된다(PATCH 둘) — 위 사진 저장만 보고 읽으면 아래 사진 저장이 아직 안 온 때가 있다(CI 부하에서 간헐). 둘 다 온 뒤 본다.
   await expect.poll(() => place(rows, 'p1').x).not.toBe(a0.x);
+  await expect.poll(() => place(rows, 'p2').x).not.toBe(b0.x);
   const a1 = place(rows, 'p1'), b1 = place(rows, 'p2');
   expect(b1.x - b0.x).toBe(a1.x - a0.x); expect(b1.y - b0.y).toBe(a1.y - a0.y);
   expect(b1.y).toBe(a1.y + a1.h); // 여전히 붙어 있음
@@ -146,7 +148,7 @@ test('PC: 묶음 안 사진을 끌면 묶음째 옮김, 막대 [묶음에서 빼
   await page.locator('[data-nb-bar-unstack]').click();
   await expect.poll(() => place(rows, 'p1').stack).toBe(null);
   expect(place(rows, 'p1')).toMatchObject({ x: a1.x + 200 + 24, y: a1.y, w: 200, h: 100 });
-  expect(place(rows, 'p2')).toMatchObject({ x: a1.x, y: a1.y, stack: null }); // 남은 사진은 묶음 맨 위 자리로
+  await expect.poll(() => place(rows, 'p2')).toMatchObject({ x: a1.x, y: a1.y, stack: null }); // 남은 사진은 묶음 맨 위 자리로(따로 저장 — 온 뒤 본다)
   expect(errors).toEqual([]);
 });
 
