@@ -41,7 +41,7 @@ test('PC: Ctrl+A = 카드·상자·글자·도형·선 모두 고름 → Delete 
   expect(errors).toEqual([]);
 });
 
-test('PC: Ctrl+D = 고른 것 복제(상자는 가지째·16px 옆·골라짐, 점 끝 선도), 카드는 한 보드에 한 장뿐이라 알림, Ctrl+Z로 빠짐 (1280)', async ({ page }) => {
+test('PC: Ctrl+D = 고른 것 복제(상자는 가지째·16px 옆·골라짐, 점 끝 선도), Ctrl+Z로 빠짐 (1280)', async ({ page }) => {
   const { errors, textCalls, linkCalls } = await boardFixture(page, 1280, { bid: BID, seed: SEED, links: LINKS });
   await nbNode(page, '첫 상자').locator('.nb-tx').focus(); // 초점 = 고르기(고치기 아님)
   await page.keyboard.press('Control+d');
@@ -61,12 +61,17 @@ test('PC: Ctrl+D = 고른 것 복제(상자는 가지째·16px 옆·골라짐, �
   await page.keyboard.press('Control+d');
   await expect.poll(() => posts(linkCalls).length).toBe(1);
   expect(posts(linkCalls)[0]).toMatchObject({ board_id: BID, from_x: 436, from_y: 776, to_x: 616, to_y: 776 });
-  // 카드만 골라 Ctrl+D = 같은 노트 카드는 한 보드에 한 장 → 알림, 새 카드 없음
-  await page.keyboard.press('Escape');
+  expect(errors).toEqual([]);
+});
+
+// 앞 시험의 늦은 알림(선 복제 '복제했어요')이 이 알림을 덮지 않게 따로 연다.
+test('PC: 카드만 골라 Ctrl+D = 같은 노트 카드는 한 보드에 한 장 → 알림, 새 카드 없음 (1280)', async ({ page }) => {
+  const { errors, rows } = await boardFixture(page, 1280, { bid: BID, seed: SEED, links: LINKS });
   await card(page).locator('.nb-open').focus();
   await page.keyboard.press('Control+d');
   await expect(page.getByText('같은 보드에는 같은 노트 카드를 한 장만 둘 수 있어요.')).toBeVisible();
   await expect(page.locator('[data-note-board] [data-nb-card]')).toHaveCount(1);
+  expect(rows).toHaveLength(1);
   expect(errors).toEqual([]);
 });
 
