@@ -737,14 +737,14 @@ function renderEditor(message = '') {
   editor.hidden = false;
   // UI-버튼통일(2026-10-28 19:16 시안 승인): 위 줄 제목 · [⋯](일기 지우기) · ✕(테두리 없음). 날짜는 달력이 열리는 공용 칸 하나(이름표 없음, app/date-field.js)이고
   // 그 옆에 작은 [📷 사진 0/20]. 글 칸도 이름표 없이 편집기만. 아래 줄은 오른쪽에 [취소](작은 버튼)·[저장](진한 버튼 하나).
-  editor.innerHTML = `<div class="diary-panel-head"><h3 id="diaryEditorTitle" tabindex="-1">${row ? '하루 기록 수정' : '하루 기록 쓰기'}</h3><span class="diary-head-ends">${row ? '<span class="diary-head-menu-wrap"><button type="button" class="icon-btn diary-head-more" data-diary-editor-more aria-haspopup="true" aria-expanded="false" aria-controls="diaryEditorMenu" aria-label="하루 기록 관리"><span class="more-dots" aria-hidden="true">⋯</span></button><span id="diaryEditorMenu" class="diary-lv-menu diary-head-menu" role="group" aria-label="하루 기록 관리" data-diary-editor-menu hidden><button type="button" class="diary-menu-danger" data-diary-delete>하루 기록 삭제</button></span></span>' : ''}<button type="button" class="icon-btn" data-diary-editor-close aria-label="하루 기록 창 닫기">×</button></span></div>
+  editor.innerHTML = `<div class="diary-panel-head"><h3 id="diaryEditorTitle" tabindex="-1">${row ? '하루 기록 수정' : '하루 기록 쓰기'}</h3><span class="diary-head-ends"><button type="button" class="icon-btn" data-diary-editor-close aria-label="하루 기록 창 닫기">×</button></span></div>
 <div class="diary-edit-top"><input type="date" data-diary-date value="${esc(day)}" min="2000-01-01" max="2100-12-31" aria-label="하루 기록 날짜"${dateLocked() ? ' disabled' : ''}><input id="diaryPhotoInput" class="a11y-only" type="file" accept="image/*" multiple tabindex="-1" aria-hidden="true" data-diary-input><button type="button" class="secondary diary-photo-pick" data-diary-pick aria-controls="diaryPhotoInput" aria-label="사진 선택, ${count}장 / 최대 ${DIARY_MAX_PHOTOS}장"${full ? ' disabled' : ''}>${iconHtml('camera')} 사진 <span data-diary-count>${count}/${DIARY_MAX_PHOTOS}</span></button></div>
 <div class="diary-done" data-diary-done></div>
 <div class="diary-thumbs" data-diary-thumbs></div>
 <div data-diary-uploads hidden></div>
 <div class="diary-doc"><div data-diary-doc-slot></div></div>
 <p class="diary-editor-status" data-diary-editor-status role="status" aria-live="polite"></p>
-<div class="diary-actions save-row save-row-sticky"><button type="button" class="secondary" data-diary-editor-close>취소</button><button type="button" class="primary" data-diary-save data-enter-save-submit>저장</button></div>`;
+<div class="diary-actions save-row save-row-sticky">${row ? '<button type="button" class="danger" data-diary-delete>삭제</button>' : ''}<button type="button" class="secondary" data-diary-editor-close>취소</button><button type="button" class="primary" data-diary-save data-enter-save-submit>저장</button></div>`;
   editor.querySelector('[data-diary-doc-slot]').replaceWith(edit.host);
   paintDone(editor.querySelector('[data-diary-done]'), day);
   const thumbs = editor.querySelector('[data-diary-thumbs]');
@@ -1371,7 +1371,7 @@ function fillDetailMenu(row, hasPhotos) {
   const item = (label, mark, danger = false) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute(mark, ''); if (danger) b.className = 'diary-menu-danger'; b.textContent = label; return b; };
   menu.replaceChildren(item(row ? '수정' : '하루 기록 쓰기', 'data-diary-menu-edit'), ...(hasPhotos ? [item('그날 사진 크게 보기', 'data-diary-view-photos')] : []), ...(row ? [item('하루 기록 삭제', 'data-diary-menu-delete', true)] : []));
 }
-const HEAD_MENU = '[data-diary-editor-menu],[data-diary-head-menu]';
+const HEAD_MENU = '[data-diary-head-menu]'; // 요청 3791 MU2-7: 쓰기 창 머리 ⋯(하나짜리 [하루 기록 삭제])는 없앴다 — 창 아래 줄 [삭제]
 function toggleEditorMenu(button, open = !button.nextElementSibling || button.nextElementSibling.hidden) {
   const menu = button.nextElementSibling;
   if (!menu?.matches?.(HEAD_MENU)) return;
@@ -1379,7 +1379,7 @@ function toggleEditorMenu(button, open = !button.nextElementSibling || button.ne
   if (open) { menu.querySelector('button')?.focus({preventScroll:true}); window.KPTUMenuLayer?.opened(menu, () => toggleEditorMenu(button, false)); }
   else window.KPTUMenuLayer?.closed(menu);
 }
-const openHeadMenu = () => editor?.querySelector?.('[data-diary-editor-menu]:not([hidden])') || detail?.querySelector?.('[data-diary-head-menu]:not([hidden])');
+const openHeadMenu = () => detail?.querySelector?.('[data-diary-head-menu]:not([hidden])');
 document.addEventListener('click', event => {
   const open = openHeadMenu();
   if (open && !open.parentElement.contains(event.target)) toggleEditorMenu(open.previousElementSibling, false);
@@ -1437,7 +1437,7 @@ root.addEventListener('click', event => {
   if (button.matches('[data-od-link]')) return odLinkMenu.open(button);
   if (odSettings.click(button, odPanel)) return;
   if (button.matches('[data-diary-edit]')) return openEditor(selected);
-  if (button.matches('[data-diary-editor-more],[data-diary-head-more]')) return toggleEditorMenu(button);
+  if (button.matches('[data-diary-head-more]')) return toggleEditorMenu(button);
   if (button.matches('[data-diary-delete]')) return removeDiary(edit ? edit.row : rows.get(selected));
   if (button.matches('[data-diary-editor-close]')) return askCloseEditor(button);
   if (button.matches('[data-diary-pick]')) return editor.querySelector('[data-diary-input]')?.click();

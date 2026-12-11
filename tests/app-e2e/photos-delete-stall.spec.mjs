@@ -46,7 +46,8 @@ async function fixture(page) {
     };
   }, { key: KEY });
   // PHOTO-기기별출처(S49-5): 폰 앱 기본은 폰 폴더만이므로, 원드라이브·폰 사진이 함께 보이는 목록을 쓰는 이 시험은 둘 다 켠 채 시작한다.
-  await installViewPrefsServer(page, { photo_sources_phone: { onedrive: true, gdrive: false, phone: true } });
+  // 요청 4179번: 이 시험 사진은 1분 간격이라 모두 '연속 사진' 묶음이 된다(묶음 대표를 고르면 묶음 사진 모두). 한 장 고르기를 보는 시험이므로 묶어 보기를 끈 채 시작한다.
+  await installViewPrefsServer(page, { photo_sources_phone: { onedrive: true, gdrive: false, phone: true }, photo_view: { filter: 'all', burst: false } });
   const library = body => {
     const c = body.cursor;
     const start = c ? OD.findIndex(o => o.taken_at < c.t || (o.taken_at === c.t && o.id < c.id)) : 0;
