@@ -166,7 +166,7 @@ test('PC: 붙여넣기(Ctrl+V)로 PNG 사진 넣기 — 판 가운데, 이름이
   expect(errors).toEqual([]);
 });
 
-test('폰: 도구 줄 [이미지] → 사진 고르기 → 사진 칸, 가로 넘침 없음 (390)', async ({ page }) => {
+test('폰: 도구 줄 [이미지] › [이 기기] → 사진 고르기 → 사진 칸, 가로 넘침 없음 (390)', async ({ page }) => {
   const { errors, uploads } = await fixture(page, 390);
   const btn = page.locator('[data-nb-add-image]');
   await expect(btn).toBeVisible();
@@ -174,8 +174,12 @@ test('폰: 도구 줄 [이미지] → 사진 고르기 → 사진 칸, 가로 �
     const f = await (0, eval)(make)({ type: 'image/jpeg', gps: true, w: 300, h: 400 });
     return { name: f.name, mimeType: f.type, b64: btoa(String.fromCharCode(...new Uint8Array(await f.arrayBuffer()))) };
   }, MAKE);
-  const chooser = page.waitForEvent('filechooser');
+  // BOARD-사진칸(B28): [이미지] = 출처 줄(이 기기 사진 메뉴에서 켠 클라우드 출처가 있으면). 기기 사진은 [이 기기]로 — 지금처럼 사진 칸(노트).
   await btn.click();
+  const device = page.locator('[data-nb-insert="image"] [data-nb-add-photo="device"]');
+  await expect(device).toHaveText('이 기기');
+  const chooser = page.waitForEvent('filechooser');
+  await device.click();
   await (await chooser).setFiles({ name: file.name, mimeType: file.mimeType, buffer: Buffer.from(file.b64, 'base64') });
   await expect(photoCards(page)).toHaveCount(1);
   await expect(photoCards(page).locator('img.nb-photo-img')).toBeVisible();
