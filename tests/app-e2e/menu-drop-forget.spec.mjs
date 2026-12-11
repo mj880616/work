@@ -143,7 +143,7 @@ for(const width of [412,1280]){
 }
 
 // 하단바에 잊지 말기를 둔 저장값: 그 자리에 하단바에 없는 첫 기본 칸이 서고(지시 '다른 기본 칸으로'), 화면이 보인 뒤 하단바 칸 수·순서가 한 번도 바뀌지 않는다. 서버 값은 고치지 않는다.
-test('412px 저장값 하단바 [홈·잊지 말기·노트·일정] → 잊지 말기 자리에 다른 기본 칸([파일]) — 홈·파일·노트·일정·메뉴로 처음부터 그려지고 서버 값은 그대로',async({page})=>{
+test('412px 저장값 하단바 [홈·잊지 말기·노트·일정] → 잊지 말기 자리에 다른 기본 칸([파일]) — 홈·파일·노트·일정(+나머지)·메뉴로 처음부터 그려지고 서버 값은 그대로',async({page})=>{
   await page.addInitScript(()=>{
     window.__tabsSeen=[];
     const look=()=>{
@@ -156,9 +156,10 @@ test('412px 저장값 하단바 [홈·잊지 말기·노트·일정] → 잊지 
   });
   const layout={bar:['home','basket','note','calendar'],rest:['files','read','team','bottom','photos']};
   const {prefs}=await fixture(page,{width:412,...two(),menuLayout:layout});
-  await expect.poll(()=>tabIds(page)).toEqual(['home','files','note','calendar','menu']);
+  // MENU-폰막대(요청 4123번): 하단바는 숨긴 메뉴 뺀 모든 메뉴 — 저장 칸 다음에 위 메뉴·아래 칸이 이어진다.
+  await expect.poll(()=>tabIds(page)).toEqual(['home','files','note','calendar','read','team','photos','menu']);
   await page.waitForLoadState('networkidle');
-  expect(await page.evaluate(()=>window.__tabsSeen)).toEqual(['home,files,note,calendar,menu']);
+  expect(await page.evaluate(()=>window.__tabsSeen)).toEqual(['home,files,note,calendar,read,team,photos,menu']);
   expect(await menuForget(page)).toEqual([]);
   expect(prefs.patches).toEqual([]);
 });

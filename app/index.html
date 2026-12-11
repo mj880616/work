@@ -90,6 +90,8 @@
     <button type="button" data-view="calendar" data-mobile-schedule-tab><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v16H5zM8 3v4m8-4v4M5 10h14"/></svg><span>일정</span></button>
     <button type="button" data-view="files" data-menu-id="files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3zM3 10h18"/></svg><span>파일</span></button>
     <button type="button" data-view="photos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9.5h.01"/></svg><span>사진</span></button>
+    <button type="button" data-view="outside" data-menu-id="read"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4zM9 8h6M9 11h4"/></svg><span>읽기</span></button>
+    <button type="button" data-view="team" data-menu-id="team"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 9v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 3 4v2"/></svg><span>조직·사업</span></button>
     <button id="mobileMenuTab" type="button" aria-controls="mobileMenu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>메뉴</span></button>
   </nav>
   <div id="mobileMenu" class="mobile-menu" hidden>
@@ -98,11 +100,7 @@
       <!-- S68-36 메뉴 창 정리(명진 11/23 확정): 덜 쓰는 설정 링크 묶음·운영 줄은 위, 메뉴 칸은 아래(하단바 바로 위, 엄지 닿는 곳).
            S70-57(명진 11/26 "전체 검색은 홈에만"): 메뉴 창의 전체 검색 입구는 없앴다 — 폰 전체 검색은 홈 머리줄 입구 하나. -->
       <div id="mobileAccountGroup" role="group" aria-label="계정"><div class="mobile-menu-settings" data-menu-settings></div><div class="mobile-menu-ops" data-menu-ops></div></div>
-      <hr class="mobile-menu-sep">
-      <nav aria-label="더 보기">
-        <button type="button" data-view="outside" data-nav-group="outside recs reading arsenal" data-menu-id="read"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4zM9 8h6M9 11h4"/></svg><span>읽기</span></button>
-        <button type="button" data-view="team" data-nav-group="team meetings projects weekly" data-menu-id="team"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 9v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 3 4v2"/></svg><span>조직·사업</span></button>
-      </nav>
+      <!-- MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바에 있어 이 창에는 계정 줄(내 프로필·설정·잠금)만 있다. 로그아웃은 내 프로필 화면 맨 아래. -->
     </aside>
   </div>
 

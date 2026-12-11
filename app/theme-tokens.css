@@ -88,6 +88,8 @@
   --ds-text-head:15px;
   --ds-text-title:18px;--ds-text-row:13px;--ds-text-meta:12px;--ds-text-section:13px;
   --ds-text-button:13px;--ds-text-read:15px;
+  /* MENU-폰막대(요청 4123번): 폰 하단바는 숨긴 메뉴 뺀 모든 메뉴(+[메뉴], 기본 8칸)라 412px에서 칸 폭 약 51px — 칸 이름 11px·그림 둘레 가로 8px로 '조직·사업'도 한 줄. */
+  --ds-tab-text:11px;--ds-tab-icon-pad-x:8px;
   /* S87-09 보드 노트·파일 카드(A안, docs/design/approved/board-card-A.md): 제목 14px · 아이콘 18px · 노트 아이콘 남색 선 · 고른 카드 연한 남색 바탕. 카드 기본 폭·높이(210×40)는 note-board-model.mjs CARD_W×CARD_H와 같다. */
   --ds-text-board-card:14px;--ds-board-icon:18px;--ds-board-card-w:210px;--ds-board-card-h:40px;--ds-board-card-ink:#4a5a78;--ds-board-card-sel:rgba(74,90,120,.08);
   /* WEEKLY-제목서식(2026-11-28 사용자 결정 시안 A, docs/design/approved/weekly-tidy.md ③): 주간 보고 화면 제목 세 단계는 노조 한글 양식

@@ -172,10 +172,11 @@ test('업무일지 = 홈: 옛 ?view=journal은 홈, 사이드바·폰 전환 줄
  await expect(page.locator('.schedule-switch [data-view="journal"]')).toHaveCount(0);
  expect(await bare()).toBe(0);
  // 폰: 하단 탭 6칸·메뉴 판 항목은 그대로, 홈 탭이 고른 칸.
- await expect(page.locator('.mobile-tabs > button')).toHaveText(['홈','노트','일정','조직·사업','메뉴']); // NAV-잊지말기메뉴뺌: 저장값의 하단바 잊지 말기 자리에는 다른 기본 칸(노트)이 선다
+ // MENU-폰막대(요청 4123번): 하단바는 숨긴 메뉴 뺀 모든 메뉴(저장 칸 다음 위 메뉴), [메뉴] 창에는 메뉴 줄이 없다.
+ await expect(page.locator('.mobile-tabs > button')).toHaveText(['홈','노트','일정','조직·사업','파일','사진','읽기','메뉴']); // NAV-잊지말기메뉴뺌: 저장값의 하단바 잊지 말기 자리에는 다른 기본 칸(노트)이 선다
  await expect(page.locator('.mobile-tabs [data-view="home"]')).toHaveAttribute('aria-current','page');
  await page.locator('#mobileMenuTab').click();
- expect(await page.locator('#mobileMenu nav button:visible').allTextContents()).toEqual(['파일','사진','읽기']); // NAV-파일안브리핑: 저장값의 브리핑 룸 칸은 [파일]로. NAV-파일·읽기합침: 옛 칸은 합친 칸, 통화·텔레그램은 내 프로필 줄
+ await expect(page.locator('#mobileMenu nav')).toHaveCount(0);
  await expect(nav(page)).toBeHidden();
  expect(errors).toEqual([]);
 });

@@ -168,7 +168,14 @@ export async function clickSheetSub(page,view){
   const group={library:'files',files:'files',outside:'read',recs:'read',reading:'read',arsenal:'read'}[view];
   // 칸이 여는 화면은 그 칸의 data-view(menu-layout.js가 viewOf로 적음)다. 그 화면이 열릴 때까지 기다린다 — '묶음 안 어느 화면'만 기다리면
   // 이미 그 묶음의 다른 화면(예: 저장한 글)에 있을 때 이동이 끝나기 전에 통과해, 사라지는 앞 화면의 하위 탭을 누르려다 멈췄다.
-  const cell=page.locator(`#mobileMenu nav button[data-menu-id="${group}"]:visible`);
+  // MENU-폰막대(요청 4123번, 2026-12-11): 폰 메뉴 칸은 모두 하단바라 [메뉴] 창에 칸이 없다. 창이 열려 있으면 사람처럼 닫고 하단바 칸을 누른다
+  // (옛 판 화면처럼 창에 칸이 있으면 그 칸).
+  const inSheet=page.locator(`#mobileMenu nav button[data-menu-id="${group}"]:visible`);
+  let cell=inSheet;
+  if(!await inSheet.count()){
+    if(await page.locator('#mobileMenu:not([hidden])').count()){await page.keyboard.press('Escape');await page.locator('#mobileMenu').waitFor({state:'hidden'});}
+    cell=page.locator(`#appView .mobile-tabs [data-menu-id="${group}"]:visible`);
+  }
   const first=await cell.getAttribute('data-view');
   await cell.click();
   await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden')&&document.querySelector('#mobileMenu')?.hidden!==false,first);

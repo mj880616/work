@@ -35,7 +35,7 @@ for(const width of [1280,390]){
     expect(order).toEqual(['bar','LINE','rest','아래 붙는 메뉴','tail','숨긴 메뉴','hidden']);
     const line=modal(page).locator('.me-bar-line');
     await expect(line).toHaveAttribute('role','separator');
-    await expect(line).toContainText('여기까지 폰 하단바');
+    await expect(line).toContainText('폰 하단바 · 숨긴 메뉴 빼고 모두') /* MENU-폰막대 */;
     await expect(line).toContainText('5/5칸');
     await expect(modal(page).locator('[data-menu-edit-preview], .me-preview, .me-pv-box, figure')).toHaveCount(0);
     await expect(modal(page)).not.toContainText('PC 왼쪽 메뉴');
@@ -69,7 +69,7 @@ for(const width of [1280,390]){
     // 서버 저장 모양은 그대로 {bar, rest}, 폰 하단바도 그 순서로 바로 바뀐다.
     await expect.poll(()=>prefs.value?.menu_layout?.bar).toEqual(['home','note','calendar','files','team']);
     expect(Object.keys(prefs.value.menu_layout).sort()).toEqual(['bar','rest']);
-    if(width<=760)await expect.poll(()=>bar(page)).toEqual(['home','note','calendar','files','team']);
+    if(width<=760)await expect.poll(()=>bar(page)).toEqual(['home','note','calendar','files','team','photos','read']); // MENU-폰막대(요청 4123번): 저장 칸 다음 나머지 메뉴가 이어짐
     // [완료]는 창을 닫고(이름을 안 고쳤으면 다시 열지 않는다), [처음대로]는 기본 순서로.
     await modal(page).locator('[data-close="menuEditModal"]').click();
     await expect(modal(page)).toBeHidden();
