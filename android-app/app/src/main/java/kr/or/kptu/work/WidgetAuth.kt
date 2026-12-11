@@ -110,7 +110,7 @@ object WidgetRules {
     fun allowed(method: String, url: String): Boolean = when (method) {
         "POST" -> url == HANDOFF || url == TOKEN || url == LOGOUT || url == NOTES || url == TASK_CREATE || url == BASKET_FILES || url == LIBRARY_FILES ||
             url == PhotoWordsRules.URL
-        "GET" -> url == TASKS || url == FEATURES || isCalendarUrl(url) || isWorkspaceUrl(url)
+        "GET" -> url == TASKS || url == FEATURES || isCalendarUrl(url) || isWorkspaceUrl(url) || PhotoWordsRules.isMineUrl(url)
         else -> false
     }
 
@@ -417,6 +417,31 @@ class WidgetSession(
     }
 
     // ── 사진 찾는 말(S73-132 PHOTO-찾는말 ④) ──
+
+    /**
+     * PHO3 ④(요청 #4092): 내가 단 찾는 말 목록(사진 속 글자 맞추기용). 못 읽으면 null(맞추기 없이 지금처럼).
+     * 401이면 접근 토큰을 버리고 한 번만 다시. 작업공간은 위젯 세션 사용자의 것만(소유자 RLS가 다시 확인).
+     */
+    fun myPhotoWords(): List<String>? = synchronized(lock) {
+        myPhotoWordsOnce() ?: run {
+            access = null
+            accessUntil = 0L
+            myPhotoWordsOnce()
+        }
+    }
+
+    private fun myPhotoWordsOnce(): List<String>? {
+        val token = (tokenLocked() as? Outcome.Ok)?.value ?: return null
+        val user = stored()?.first ?: return null
+        val headers = mapOf("Authorization" to "Bearer $token", "apikey" to WidgetRules.PUBLIC_KEY)
+        return try {
+            val ws = (workspaceLocked(user, headers) as? Ws.Id)?.id ?: return null
+            val r = send(WidgetRequest("GET", PhotoWordsRules.mineUrl(ws), headers))
+            if (r.status != 200) null else PhotoWordsRules.mineWords(r.body)
+        } catch (_: IOException) {
+            null
+        }
+    }
 
     /**
      * 폰 안에서 만든 자동 찾는 말을 내 작업공간 표(app_photo_words)에 겹침 무시로 넣는다(BATCH줄씩).
