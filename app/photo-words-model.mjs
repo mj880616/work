@@ -131,5 +131,35 @@ export function suggestWords(ownRows, nearRows, skips = [], {max = SUGGEST_MAX} 
   }
   return [...hits.values()].sort((a, b) => b.on.size - a.on.size || a.at - b.at).slice(0, max).map(h => h.word);
 }
+// ---- PHO5 ⑤(요청 4092번 ④): 생김새가 닮은 사진(폰 앱이 계산해 서버 app_photo_alikes에 적음)도 추천 재료로 ----
+// 서버 줄(이 사진이 어느 쪽에 있든) → 닮은 사진 열쇠 {source, key}(이 사진 빼고, 같은 사진 한 번, 점수 높은 순 ALIKE_MAX장).
+// 추천 칩·거절·저장 길은 ③과 같다(suggestWords). 사진이나 숫자 묶음은 화면에 오지 않는다.
+export const ALIKE_MAX = 10;
+export function alikeTargets(rows, item, {max = ALIKE_MAX} = {}) {
+  const me = wordTarget(item);
+  if (!me || !Array.isArray(rows)) return [];
+  const best = new Map();
+  for (const r of rows) {
+    if (!r || !Number.isFinite(r.score)) continue;
+    const mine = r.source === me.source && r.item_key === me.key, theirs = r.other_source === me.source && r.other_key === me.key;
+    if (mine === theirs) continue;
+    const t = mine ? {source: r.other_source, key: r.other_key} : {source: r.source, key: r.item_key};
+    if (!wordTarget(t)) continue;
+    const k = `${t.source}|${t.key}`;
+    if (!best.has(k) || best.get(k).score < r.score) best.set(k, {...t, score: r.score});
+  }
+  return [...best.values()].sort((a, b) => b.score - a.score).slice(0, max).map(({source, key}) => ({source, key}));
+}
+// 가까운 사진 + 닮은 사진(같은 사진 한 번, 가까운 사진 먼저).
+export function mergeTargets(...lists) {
+  const seen = new Set(), out = [];
+  for (const list of lists) for (const it of Array.isArray(list) ? list : []) {
+    const t = wordTarget(it);
+    if (!t || seen.has(`${t.source}|${t.key}`)) continue;
+    seen.add(`${t.source}|${t.key}`);
+    out.push(it);
+  }
+  return out;
+}
 // 추천 칩 글(화면 읽기 이름).
 export const suggestName = word => `추천 찾는 말 ${word}`;

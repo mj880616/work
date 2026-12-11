@@ -10,13 +10,15 @@
 // 무엇을 읽나: 기록 표는 사용자 토큰 + anon 키로만 읽는다(기존 owner RLS 그대로, 서비스 역할로 기록을 읽지 않음). 표·조건은 model.mjs 목록뿐.
 // 입구: GET  ?action=status → {connected, last_at, last_count, kinds:[{key,label,note,count}]} (개수만)
 //       POST ?action=run   몸통 {kinds:[...]} → {date, count, folder_url, root_url, root_name}(status에는 folder_name: 맨 위 폴더 실제 이름)
+// 종류 목록(요청 #3648 B2): 텔레그램·통화처럼 운영자 기능 종류는 서버 허용 표(로그인 토큰으로 부른 app_my_features)에 그 기능이 있을 때만
+// status에 싣고 run에서 받는다(없으면 BAD_KINDS). 기능을 못 읽으면 기능 종류는 빼고 나머지는 그대로. 각 종류의 default(false면 기본 꺼짐)를 화면에 알린다.
 // 같은 날 다시 하면 그날 폴더를 휴지통으로 보내고 새로 만든다. 최근 4주(날짜 폴더 4개)만 남기고 오래된 폴더는 드라이브 휴지통으로(영구 삭제 안 함).
 // 로그·응답: 코드와 숫자만. 기록 내용·제목·파일 ID를 로그에 싣지 않는다.
 import { isDelegatedToken } from "../_shared/delegated-token-guard.mjs";
 import { FOLDER_NAMES, appNameFor, folderNameFor, keepOldFromMyFeatures } from "../_shared/brand-folders.mjs";
 // S69-22: 백업 맨 위 폴더는 내 드라이브 맨 위 또는 맨 위 앱 폴더 바로 아래 어디에 있어도 같은 폴더(표식 kptu_backup=root).
 import { createParentFor, isDriveId, renameIfOld, topParentsClause } from "../_shared/app-folders.mjs";
-import { CATEGORIES, DOC_BYTES, KEEP_WEEKS, ROWS_PER_TABLE, cleanRow, foldersToTrash, kstDate, parseKinds, readableHtml, tableQuery, toCsv } from "./model.mjs";
+import { DOC_BYTES, KEEP_WEEKS, ROWS_PER_TABLE, availableCategories, cleanRow, foldersToTrash, kstDate, parseKinds, readableHtml, tableQuery, toCsv } from "./model.mjs";
 
 export type Env = (name: string) => string | undefined;
 export type BackupDeps = {
@@ -30,8 +32,8 @@ export type BackupDeps = {
   log?: (code: string) => void;
 };
 type Row = Record<string, unknown>;
-type Table = { name: string; label: string; by: string; alias?: string; parent?: string; fk?: string };
-type Category = { key: string; label: string; note?: string; tables: Table[] };
+type Table = { name: string; label: string; by: string; alias?: string; parent?: string; fk?: string; filter?: Record<string, string> };
+type Category = { key: string; label: string; note?: string; defaultOn?: boolean; feature?: string; tables: Table[] };
 
 const DRIVE = "https://www.googleapis.com/drive/v3/files";
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
@@ -142,11 +144,13 @@ export function createRecordBackupHandler(deps: BackupDeps) {
   // S68-02: 맨 위 폴더는 이름이 아니라 표식(kptu_backup=root)으로 찾으므로 이미 있는 폴더('노조+ 백업' 등)는 이름 그대로 계속 쓴다.
   // 없을 때만 만든다: 운영자 기능 nojo_words(명진 화면, 로그인 토큰으로 부른 app_my_features 답)·확인 실패는 '노조+ 백업', 그 밖은 'WORK ON+ 백업'.
   // S68-21: 같은 답으로 새로 만드는 읽기용 문서 첫 줄의 앱 이름도 정한다(run에서 한 번 확인).
-  async function keepOldNames(auth: string): Promise<boolean | null> {
+  // 내 작업공간의 운영자 기능 목록(서버 허용 표, 로그인 토큰 — 서비스 역할 아님). 못 읽으면 null.
+  async function myFeatures(auth: string): Promise<string[] | null> {
     try {
       const res = await call(`${SB}/rest/v1/rpc/app_my_features`, { method: "POST", headers: userHeaders(auth, { "Content-Type": "application/json" }), body: "{}" }, "FEATURE_READ_FAILED");
       if (!res.ok) return null;
-      return keepOldFromMyFeatures(await res.json().catch(() => null));
+      const list = await res.json().catch(() => null);
+      return Array.isArray(list) ? list.filter((f: unknown) => typeof f === "string") : null;
     } catch { return null; }
   }
   async function rootFolder(t: string, workspaceId: string, create: boolean, keepOld: boolean | null = null): Promise<Row | null> {
@@ -195,10 +199,10 @@ export function createRecordBackupHandler(deps: BackupDeps) {
     const w = await who(req);
     const t = await token(w.workspaceId);
     const kinds = [];
-    for (const c of CATEGORIES as Category[]) {
+    for (const c of availableCategories(await myFeatures(w.auth)) as Category[]) {
       let count = 0;
       for (const table of c.tables) count += await countTable(table, w);
-      kinds.push({ key: c.key, label: c.label, note: c.note || null, count });
+      kinds.push({ key: c.key, label: c.label, note: c.note || null, count, default: c.defaultOn !== false });
     }
     let last_at = null, last_count = null, folder_url = null, folder_name = null;
     if (t) {
@@ -218,12 +222,15 @@ export function createRecordBackupHandler(deps: BackupDeps) {
     if (raw.length > 2000) throw new Fail(413, "BODY_TOO_LARGE");
     let body: unknown = null;
     try { body = JSON.parse(raw || "null"); } catch { body = null; }
-    const kinds = parseKinds(body);
+    // 받을 수 있는 종류는 서버 허용 표로 정한다(화면이 보낸 목록을 믿지 않음). 이 답은 맨 위 폴더 이름·문서 첫 줄에도 쓴다(S68-21).
+    const features = await myFeatures(w.auth);
+    const allowed = availableCategories(features) as Category[];
+    const kinds = parseKinds(body, allowed.map(c => c.key));
     if (!kinds) throw new Fail(400, "BAD_KINDS");
     const t = await token(w.workspaceId);
     if (!t) throw new Fail(409, "DRIVE_NOT_CONNECTED");
     // 먼저 전부 읽는다: 읽기가 실패하면 드라이브에 반쪽 백업을 만들지 않는다.
-    const picked = (CATEGORIES as Category[]).filter(c => kinds.includes(c.key));
+    const picked = allowed.filter(c => kinds.includes(c.key));
     const read: { category: Category; tables: { table: Table; rows: Row[] }[] }[] = [];
     let count = 0;
     for (const category of picked) {
@@ -237,7 +244,7 @@ export function createRecordBackupHandler(deps: BackupDeps) {
     }
     const at = now(), date = kstDate(at);
     // S68-21: 이번 실행에서 한 번만 확인한다 — 새로 만드는 맨 위 폴더 이름과 새로 만드는 읽기용 문서 첫 줄의 앱 이름이 같은 답을 쓴다.
-    const keepOld = await keepOldNames(w.auth), appName = appNameFor(keepOld);
+    const keepOld = keepOldFromMyFeatures(features), appName = appNameFor(keepOld);
     const root = await rootFolder(t, w.workspaceId, true, keepOld) as Row;
     await assertPrivate(t, String(root.id));
     // S69-42: 맨 위 백업 폴더가 옛 이름('노조+ 백업')이면 쓸 때 새 이름으로(같은 자리에 새 이름 폴더가 있으면 그대로). 이름만 — id·안 파일은 그대로, 실패해도 백업은 한다.
