@@ -221,12 +221,13 @@ test('기록 [삭제]는 묻지 않고 그 항목만 휴지통으로 옮기고, 
   await expect(page.locator('.kptu-ask')).toHaveCount(0);
   await expect(rows).toHaveCount(1);
   await expect(rows.nth(0).locator('p')).toHaveText('지난주 지부장 통화: 인력 요구안 확정');
+  await expect.poll(()=>page.evaluate(()=>window.__deletes.length)).toBe(1); // 요청 3885: 서버 요청은 화면보다 늦게 도착
   const deletes=await page.evaluate(()=>window.__deletes);
   expect(deletes).toEqual([{path:'/rest/v1/app_suborganization_updates?id=eq.up-2&organization_id=eq.org-rail',prefer:'return=minimal'}]);
   await undoLine(page).getByRole('button',{name:'되돌리기'}).click();
   await expect(rows).toHaveCount(2);
   await expect(rows.filter({hasText:'삭제할 기록'})).toHaveCount(1);
-  expect(await page.evaluate(()=>window.__recRestores)).toEqual(['up-2']);
+  await expect.poll(()=>page.evaluate(()=>window.__recRestores)).toEqual(['up-2']);
 });
 
 test('예전 메모는 읽기 전용이고 [삭제]는 묻지 않고 휴지통으로 옮긴다',async({page})=>{
@@ -238,6 +239,7 @@ test('예전 메모는 읽기 전용이고 [삭제]는 묻지 않고 휴지통�
   await expect(undoLine(page).locator('[data-undo-text]')).toHaveText('메모를 휴지통으로 옮겼어요.');
   await expect(page.locator('.kptu-ask')).toHaveCount(0);
   await expect(page.locator('#wdItems [data-wait-empty]')).toHaveText('없음');
+  await expect.poll(()=>page.evaluate(()=>window.__deletes.length)).toBe(1); // 요청 3885
   const deletes=await page.evaluate(()=>window.__deletes);
   expect(deletes).toEqual([{path:'/rest/v1/app_suborganization_status_items?id=eq.memo-1&organization_id=eq.org-rail',prefer:'return=minimal'}]);
   await expect(page.locator('#wdMonthSummary')).toHaveText('9월 정책교섭과 인력대응 진행 중');
