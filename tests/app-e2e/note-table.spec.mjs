@@ -1,0 +1,174 @@
+import { test, expect } from '@playwright/test';
+import { openHome } from './helpers/home-entry.mjs';
+import { chooseBasketKind } from './helpers/basket-kind.mjs';
+import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+// NTP-표(요청 #3640 ③, 설계 docs/design/note-properties.md 3-1, 시안 docs/design/approved/note-properties.html, 사용자 결정 2026-12-11 '추천안 그대로'):
+// [목록] 거르기 줄 [폴더 ▾]로 폴더를 고르면 그 폴더(와 하위 폴더) 노트만 보이고 그 폴더 속성이 칸이 된다. 속성 칸 머리 = 정렬, '보일 칸'에서 속성 칸 켜기·끄기 —
+// 둘 다 폴더마다 서버(table_view, 주인 판정 함수 app_note_folder_set_table_view). PC·펼친 폴드는 칸 안을 눌러 그 값만 고친다(노트 열기 속성 줄과 같은 칸,
+// 읽은 판 조건 저장). 폰은 머리 줄 없이 아래 작은 줄에 값. 자료는 모두 가짜(네트워크 없음).
+const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
+const U = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const DAY = 'p_day00001', MONEY = 'p_money001', STATE = 'p_state001';
+const DEF = [
+  { id: DAY, name: '회의일', type: 'date' },
+  { id: MONEY, name: '금액', type: 'number', unit: '원' },
+  { id: STATE, name: '상태', type: 'status', options: [{ id: 'o_todo0001', name: '할 일', color: 1, group: 'todo' }, { id: 'o_doing001', name: '진행', color: 3, group: 'doing' }, { id: 'o_done0001', name: '끝', color: 5, group: 'done' }] },
+];
+const rowsBox = page => page.locator('#basketView [data-note-rows]');
+const head = page => rowsBox(page).locator('[data-nl-head]');
+const cell = (page, id, prop) => rowsBox(page).locator(`[data-nx-note="${id}"] [data-nl-cell="p:${prop}"]`);
+async function fixture(page, width, { touch = false, tableView = null } = {}) {
+  await page.setViewportSize({ width, height: 800 });
+  const errors = [], patches = [], views = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await installViewPrefsServer(page, { note_view: 'list' });
+  await openHome(page);
+  const row = (id, title, folder, at, props = null) => ({ id, workspace_id: 'w', kind: 'note', title, raw_text: title + ' 본문', occurred_at: at, created_at: at, updated_at: at, archived_at: null,
+    ai_export_allowed: true, attachments: [], metadata: { folder_id: folder }, doc: null, tags: [], props });
+  const rows = [
+    row('n1', '가 노트', U(1), '2026-10-16T01:00:00Z', { [DAY]: '2026-12-18', [MONEY]: 1200000, [STATE]: 'o_doing001' }),
+    row('n2', '나 노트', U(2), '2026-10-15T01:00:00Z', { [MONEY]: 300 }),
+    row('n3', '다 노트', U(3), '2026-10-14T01:00:00Z'),
+  ];
+  const folders = [
+    { id: U(1), workspace_id: 'w', parent_id: null, name: '갑 폴더', sort_order: 1024, created_at: '2026-10-01T00:00:00Z', color: null, note_sort: null, props_def: DEF, table_view: tableView },
+    { id: U(2), workspace_id: 'w', parent_id: U(1), name: '을 폴더', sort_order: 2048, created_at: '2026-10-02T00:00:00Z', color: null, note_sort: null, props_def: null, table_view: null },
+    { id: U(3), workspace_id: 'w', parent_id: null, name: '병 폴더', sort_order: 3072, created_at: '2026-10-03T00:00:00Z', color: null, note_sort: null, props_def: null, table_view: null },
+  ];
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes', async r => {
+    const req = r.request(), q = new URL(req.url()).searchParams, id = (q.get('id') || '').replace(/^eq\./, '');
+    if (req.method() === 'PATCH') {
+      const body = req.postDataJSON(), hit = rows.find(n => n.id === id);
+      patches.push({ id, version: (q.get('updated_at') || '').replace(/^eq\./, ''), body });
+      if (!hit || (q.get('updated_at') && 'eq.' + hit.updated_at !== q.get('updated_at'))) return r.fulfill({ json: [] });
+      Object.assign(hit, structuredClone(body)); return r.fulfill({ json: [structuredClone(hit)] });
+    }
+    if (req.method() !== 'GET') return r.fulfill({ status: 500, json: {} });
+    if (q.get('metadata')) return r.fulfill({ json: [] });
+    return r.fulfill({ json: rows.filter(n => (!q.get('kind') || 'eq.' + n.kind === q.get('kind')) && (!id || n.id === id)).map(x => structuredClone(x)) });
+  });
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_folders', r => r.request().method() === 'GET' ? r.fulfill({ json: structuredClone(folders) }) : r.fulfill({ status: 500, json: {} }));
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/rpc/app_note_folder_set_table_view', async r => {
+    const body = r.request().postDataJSON(); views.push(body);
+    const x = folders.find(f => f.id === body.p_id); if (!x) return r.fulfill({ status: 403, json: { message: 'NOTE_FOLDER_PROPS_FORBIDDEN' } });
+    x.table_view = body.p_view; return r.fulfill({ json: { ok: true, id: body.p_id, table_view: body.p_view } });
+  });
+  await page.route(SB + '/rest/v1/app_record_links?**', r => r.fulfill({ json: [] }));
+  const show = async () => {
+    await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
+    await page.waitForFunction(() => window.KPTURouter?.go); await page.evaluate(() => window.KPTURouter.go('basket'));
+    await chooseBasketKind(page, 'note'); await expect(page.locator('[data-nx-count]')).toHaveText('노트 · 3');
+    await expect(page.locator('#basketView [data-note-view="list"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(rowsBox(page).locator('.nl-cols')).toHaveCount(3);
+  };
+  await show();
+  return { rows, folders, patches, views, errors, show };
+}
+async function pickFolder(page, name, { touch = false } = {}) {
+  const chip = page.locator('#basketView [data-nt-folder]');
+  await expect(chip).toHaveText(/폴더 전체|폴더 /);
+  if (touch) await chip.tap(); else await chip.click();
+  const item = page.locator('#noteDocMenu [data-nl-folder-set]').filter({ hasText: name });
+  if (touch) await item.tap(); else await item.click();
+  await expect(page.locator('#noteDocMenu')).toBeHidden();
+}
+const noOverflow = async page => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+
+test.describe('PC 1280 마우스', () => {
+  test.use({ hasTouch: false });
+  test('[폴더 ▾]로 폴더를 고르면 그 폴더·하위 폴더 노트만, 속성이 칸으로 · 머리 눌러 정렬 · 보일 칸 · 설정은 폴더마다 서버', async ({ page }) => {
+    const f = await fixture(page, 1280);
+    // 고르기 전: 공통 칸만.
+    await expect(head(page).locator('[data-nl-col^="p:"]')).toHaveCount(0);
+    await pickFolder(page, '갑 폴더');
+    await expect(page.locator('#basketView [data-nt-folder]')).toContainText('갑 폴더');
+    await expect(rowsBox(page).locator('[data-nx-note]')).toHaveCount(2); // 갑 + 하위 을 폴더
+    await expect(rowsBox(page).locator('[data-nx-note="n3"]')).toHaveCount(0);
+    await expect(head(page).locator('[data-nl-col^="p:"]')).toHaveText(['회의일', '금액', '상태']);
+    await expect(cell(page, 'n1', DAY)).toHaveText('12.18 (금)');
+    await expect(cell(page, 'n1', MONEY)).toHaveText('1,200,000원');
+    await expect(cell(page, 'n1', STATE)).toHaveText('진행');
+    await expect(cell(page, 'n2', MONEY)).toHaveText('300원');
+    // 머리 줄과 줄 칸이 같은 자리(같은 그리드).
+    const hx = await head(page).locator(`[data-nl-col="p:${MONEY}"]`).boundingBox(), cx = await cell(page, 'n1', MONEY).boundingBox();
+    expect(Math.abs(hx.x - cx.x)).toBeLessThanOrEqual(1);
+    // [금액] 머리 = 정렬(처음 오름 → 다시 누르면 내림), 폴더 표 설정으로 서버에.
+    await head(page).locator(`[data-nl-col="p:${MONEY}"] [data-head-sort]`).click();
+    await expect.poll(() => f.views.length).toBe(1);
+    expect(f.views[0]).toEqual({ p_id: U(1), p_view: { sort: { key: `p:${MONEY}`, dir: 'asc' } } });
+    await expect(rowsBox(page).locator('[data-nx-note]')).toHaveText([/나 노트/, /가 노트/]);
+    await head(page).locator(`[data-nl-col="p:${MONEY}"] [data-head-sort]`).click();
+    await expect.poll(() => f.views.at(-1)?.p_view?.sort?.dir).toBe('desc');
+    await expect(rowsBox(page).locator('[data-nx-note]')).toHaveText([/가 노트/, /나 노트/]);
+    // 보일 칸: [상태] 끄기 → cols(칸 세트 차례) 저장, 칸이 빠짐.
+    await head(page).locator('[data-nl-cols-menu]').click();
+    await page.locator(`#noteDocMenu [data-nl-prop-toggle="${STATE}"]`).click();
+    await expect.poll(() => f.views.at(-1)?.p_view?.cols).toEqual([DAY, MONEY]);
+    await page.keyboard.press('Escape');
+    await expect(head(page).locator('[data-nl-col^="p:"]')).toHaveText(['회의일', '금액']);
+    // 다시 열어도(서버 값) 같은 칸·정렬. 고른 폴더는 이번 접속만이라 다시 고른다.
+    await page.reload(); await f.show();
+    await expect(head(page).locator('[data-nl-col^="p:"]')).toHaveCount(0);
+    await pickFolder(page, '갑 폴더');
+    await expect(head(page).locator('[data-nl-col^="p:"]')).toHaveText(['회의일', '금액']);
+    await expect(rowsBox(page).locator('[data-nx-note]')).toHaveText([/가 노트/, /나 노트/]);
+    // '전체'로 돌아가면 노트 셋, 속성 칸 없음.
+    await pickFolder(page, '전체');
+    await expect(rowsBox(page).locator('[data-nx-note]')).toHaveCount(3);
+    await expect(head(page).locator('[data-nl-col^="p:"]')).toHaveCount(0);
+    await noOverflow(page);
+    expect(f.errors).toEqual([]);
+  });
+  test('칸 안 고치기: 속성 칸을 누르면 그 값만 고치는 작은 칸(노트는 열리지 않음) · Enter 저장(읽은 판 조건) · Esc는 저장 없이 닫힘 · 줄 나머지는 노트 열기', async ({ page }) => {
+    const f = await fixture(page, 1280);
+    await pickFolder(page, '갑 폴더');
+    await cell(page, 'n2', MONEY).click();
+    const pop = page.locator('#basketView [data-nl-prop-pop]');
+    await expect(pop).toBeVisible();
+    await expect(page.locator('[data-note-detail]')).toBeHidden();
+    const input = pop.locator(`[data-np-in="${MONEY}"]`);
+    await expect(input).toBeFocused();
+    await input.fill('1500');
+    await input.press('Enter');
+    await expect(pop).toBeHidden();
+    await expect.poll(() => f.patches.length).toBe(1);
+    expect(f.patches[0]).toMatchObject({ id: 'n2', version: '2026-10-15T01:00:00Z' });
+    expect(f.patches[0].body.props).toEqual({ [MONEY]: 1500 });
+    await expect(cell(page, 'n2', MONEY)).toHaveText('1,500원');
+    // 상태(고르기): 고르면 바로 저장.
+    await cell(page, 'n2', STATE).click();
+    await expect(pop).toBeVisible();
+    await pop.locator(`[data-np-in="${STATE}"]`).selectOption('o_done0001');
+    await expect.poll(() => f.patches.length).toBe(2);
+    expect(f.patches[1].body.props).toEqual({ [MONEY]: 1500, [STATE]: 'o_done0001' });
+    await expect(cell(page, 'n2', STATE)).toHaveText('끝');
+    // Esc: 저장 없이 닫힘, 초점은 그 줄.
+    await cell(page, 'n1', MONEY).click();
+    await pop.locator(`[data-np-in="${MONEY}"]`).fill('9');
+    await page.keyboard.press('Escape');
+    await expect(pop).toBeHidden();
+    expect(f.patches).toHaveLength(2);
+    await expect(rowsBox(page).locator('[data-nx-note="n1"] [data-note-row]')).toBeFocused();
+    // 줄 나머지(제목) = 노트 열기.
+    await rowsBox(page).locator('[data-nx-note="n1"] .basket-title-text').click();
+    await expect(page.locator('[data-note-detail]')).toBeVisible();
+    expect(f.errors).toEqual([]);
+  });
+});
+
+test.describe('폰 412', () => {
+  test.use({ hasTouch: true, isMobile: true });
+  test('머리 줄 없이 아래 작은 줄에 속성 값 · 줄을 누르면 노트 열기(칸 안 고치기 없음)', async ({ page }) => {
+    const f = await fixture(page, 412, { touch: true });
+    await pickFolder(page, '갑 폴더', { touch: true });
+    await expect(rowsBox(page).locator('[data-nx-note]')).toHaveCount(2);
+    await expect(head(page)).toBeHidden();
+    await expect(rowsBox(page).locator('[data-nx-note="n1"] .note-row')).toContainText('1,200,000원');
+    await expect(rowsBox(page).locator('[data-nx-note="n1"] .note-row')).toContainText('진행');
+    await cell(page, 'n1', MONEY).tap();
+    await expect(page.locator('#basketView [data-nl-prop-pop]')).toBeHidden();
+    await expect(page.locator('[data-note-detail]')).toBeVisible();
+    await noOverflow(page);
+    expect(f.errors).toEqual([]);
+  });
+});
