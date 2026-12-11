@@ -237,6 +237,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // NTP-표(요청 3640번 ③, 설계 docs/design/note-properties.md 3-1, 사용자 결정 '추천안 그대로'): [목록] 거르기 줄 [폴더 ▾]로 고른 폴더(이번 접속만 — 화면 상태,
   // 기기에 저장하지 않음). 고르면 그 폴더(와 하위 폴더) 노트만 보이고, 그 폴더 속성이 칸이 된다. 보일 속성 칸·정렬은 폴더마다 서버(table_view).
   let listFolder = null;
+  let listCount = null; // [목록]에 지금 보이는 노트 수(paintListView가 정함, 폰 머리 줄 '노트 N'도 같은 값)
   // NOTE-탐색기 후속 ⑦: 선택 상태 코드는 자료실과 같은 공용 부품(select-mode.js). 한 겹(basket-note-select)을 열어 폰 뒤로가기가 선택 모드를 끈다.
   const pick = createSelectMode({layer:'basket-note-select', onBack:() => renderList()});
   // NOTE-보기3가지: 지금 보기. 처음은 서버에 기억한 값(없으면 폴더). 이번 접속에서 고른 뒤에는 늦게 온 서버 값으로 덮지 않는다.
@@ -763,12 +764,13 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     ph.querySelector('[data-nl-ph-caret]').innerHTML = ftCaretHtml(!shut);
     const count = ph.querySelector('[data-nl-ph-count]');
     count.hidden = !listView;
-    count.textContent = loaded ? `노트 ${notes.length}` : '노트'; // 앞의 '·'는 '최근 ⌄'이 있을 때 CSS가 붙인다
+    count.textContent = loaded ? `노트 ${listView && listCount !== null ? listCount : notes.length}` : '노트'; // 앞의 '·'는 '최근 ⌄'이 있을 때 CSS가 붙인다. [목록]은 거른 줄 수
     ph.querySelector('[data-nl-ph-sort]').hidden = !listView;
     const phFolder = ph.querySelector('[data-nl-ph-folder]'); phFolder.hidden = !listView || !folders.length || window.matchMedia(PROP_CELL_QUERY).matches; // NTP-표: 폰 [폴더 ▾]
     const phFilter = ph.querySelector('[data-nl-ph-filter]'), nf = listFilters().length; // NTP-표 ③-나: 폰 '거르기'(걸린 수)
     phFilter.hidden = phFolder.hidden || !listFolderNow() || !filterProps().length; phFilter.textContent = nf ? `거르기 ${nf}` : '거르기'; phFilter.setAttribute('aria-pressed', String(!!nf));
-    ph.querySelector('[data-nl-ph-folder-label]').textContent = listFolderNow() ? folderChipName() : '폴더'; // 고르기 전은 짧게 '폴더 ▾'(머리 줄 자리 아낌) phFolder.setAttribute('aria-pressed', String(!!listFolderNow()));
+    ph.querySelector('[data-nl-ph-folder-label]').textContent = listFolderNow() ? folderChipName() : '폴더'; // 고르기 전은 짧게 '폴더 ▾'(머리 줄 자리 아낌)
+    phFolder.setAttribute('aria-pressed', String(!!listFolderNow()));
     ph.querySelector('[data-nl-ph-cols]').hidden = !listView;
     ph.querySelector('[data-nl-ph-sort-label]').textContent = phoneSortName(listSort().key);
     ph.querySelector('[data-nl-ph-new]').hidden = !newFolder;
@@ -961,7 +963,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     } else if (view !== 'folder') {
       tree.hidden = true; tree.replaceChildren(); recentBox.hidden = true; recentBox.replaceChildren();
       // NOTE-머리한줄: 폰 [목록]도 머리 줄 '최근 ⌄' 아래에 같은 '최근' 상자(폴더 첫 화면과 같은 것 하나).
-      if (view === 'list' && !wide) headRecent = paintPhoneRecent(recentBox, m);
+      // NTP-표: [폴더 ▾]로 폴더를 골랐으면 찾을 때와 같이 '최근' 상자를 두지 않는다(거른 목록만 — 시안 표 보기 가 폰).
+      if (view === 'list' && !wide) headRecent = paintPhoneRecent(recentBox, m || (listFolderNow() ? () => true : null));
       if (view === 'list') paintListView(chipsBox, rowsBox, m);
       else { rowsBox.replaceChildren(); paintBoard(m); }
     } else if (wide) {
@@ -1093,13 +1096,17 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       const fprops = filterProps(), fl = listFilters(), propById = new Map(fprops.map(p => [p.id, p]));
       const filterChips = fid && fprops.length ? fl.map(f => propById.get(f.id) ? `<button type="button" class="ds-chip nt-chip nl-filter-chip" data-nt-filter="${esc(f.id)}" aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu" aria-pressed="true">${esc(filterLabel(propById.get(f.id), f))}<span aria-hidden="true"> ▾</span></button>` : '').join('')
         + `<button type="button" class="ds-chip nt-chip nl-filter-add" data-nt-filter-add aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu">+ 거르기</button>` : '';
-      chipsBox.innerHTML = (listChipFolder() ? `<button type="button" class="ds-chip nt-chip nl-folder-chip" data-nt-folder aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu" aria-pressed="${!!fid}" aria-label="폴더 거르기: ${esc(folderChipName())}">폴더 ${esc(fid ? folderChipName() : '전체')}<span aria-hidden="true"> ▾</span></button>` : '')
+      chipsBox.innerHTML = (listChipFolder() ? `<button type="button" class="ds-chip nt-chip nl-folder-chip" data-nt-folder aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu" aria-pressed="${!!fid}" aria-label="폴더 거르기: ${esc(folderChipName())}">폴더: ${esc(folderChipName())}<span aria-hidden="true"> ▾</span></button>` : '')
         + (listChipFolder() ? filterChips : '')
-        + (on ? `<button type="button" class="ds-chip nt-chip" data-nt-pub aria-pressed="${pubOnly}">게시 중<span class="nt-num" aria-label="노트 ${on}개">${on}</span></button>` : '');
+        + (on ? `<button type="button" class="ds-chip nt-chip" data-nt-pub aria-pressed="${pubOnly}">게시 중<span class="nt-num" aria-label="노트 ${on}개">${on}</span></button>` : '')
+        + (listChipFolder() ? '<span class="nl-chip-count" data-nl-chip-count></span>' : ''); // 시안 표 보기 가: 거르기 줄 오른쪽 끝 '노트 N'(아래에서 줄 수를 넣는다)
     }
     const filters = listFilters(), fprops = fid ? effectiveProps(fid, folders) : [], today = seoulDateKey();
     const keep = n => (!m || m(n)) && (!pubOnly || (notePub.isOn(n.id) && !pinLock.noteHidden(n))) && (!fid || inListFolder(n, fid)) && (!filters.length || (!pinLock.noteHidden(n) && matchFilters(n, filters, fprops, today)));
     const rows = listViewRows(pubOnly || fid ? keep : m, {sort:listSort()});
+    // '노트 N'(PC 거르기 줄·폰 머리 줄)은 거르기(폴더·게시 중)가 걸리면 지금 보이는 줄 수, 아니면 전체 노트 수 — 한 값을 두 자리가 같이 쓴다.
+    listCount = loaded ? (pubOnly || fid ? rows.length : notes.length) : null;
+    const chipCount = chipsBox.querySelector('[data-nl-chip-count]'); if (chipCount) chipCount.textContent = listCount === null ? '' : `노트 ${listCount}`;
     mountListCols(rowsBox);
     const cols = [...listCols(), ...listProps().map(p => propColKey(p.id))]; paintMemos = cols.includes('memo') ? memoCounts() : null;
     if (rowsBox.style.getPropertyValue('--nl-grid') !== listGrid(cols)) rowsBox.style.setProperty('--nl-grid', listGrid(cols));
@@ -1324,7 +1331,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const shown = notes.filter(n => (!m || m(n)) && (!fid || inListFolder(n, fid)));
     const dayOf = key ? n => (pinLock.noteHidden(n) ? '' : propDayKey(key)(n)) : noteDayKey;
     const byDay = notesByDay(shown, dayOf), undated = key ? shown.filter(n => !dayOf(n)).length : 0;
-    const tools = (folders.length ? `<button type="button" class="row-act nt-cal-tool" data-nt-folder aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu" aria-pressed="${!!fid}" aria-label="폴더 거르기: ${esc(folderChipName())}">${esc(fid ? folderChipName() : '폴더')}<span aria-hidden="true"> ▾</span></button>` : '')
+    const tools = (folders.length ? `<button type="button" class="row-act nt-cal-tool" data-nt-folder aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu" aria-pressed="${!!fid}" aria-label="폴더 거르기: ${esc(folderChipName())}">${esc(window.matchMedia(PROP_CELL_QUERY).matches ? `폴더: ${folderChipName()}` : fid ? folderChipName() : '폴더')}<span aria-hidden="true"> ▾</span></button>` : '')
       + (fid && calDateProps(fid).length ? `<button type="button" class="row-act nt-cal-tool" data-nt-cal-key aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu" aria-label="달력 기준 날짜: ${esc(prop?.name || '노트 날짜')}">기준: ${esc(prop?.name || '노트 날짜')}<span aria-hidden="true"> ▾</span></button>` : '');
     rowsBox.innerHTML = noteCalendarHtml({month:calMonth, selectedDay:calDay, todayKey:seoulDateKey(), byDay, noneHtml:loaded ? emptyHtml(m ? '맞는 노트 없음' : key ? '이날 노트 없음' : '이날 쓴 노트 없음') : '', // 다 읽은 뒤에만 '없음'
       rowsHtml:list => list.map(note => rowHtml(listRowOf(note))).join(''), tools,

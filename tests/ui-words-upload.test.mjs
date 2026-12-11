@@ -31,9 +31,10 @@ test('파일 고르기 단추마다 클립 + 업로드', () => {
   assert.match(read('app/ui-standard.css'), /\.up-clip-btn\[hidden\] \{ display:none; \}/, '숨긴 업로드 단추는 숨은 채(inline-flex가 hidden을 이기지 않게)');
   assert.match(read('app/files.js'), /data-fx-upload hidden>\$\{uploadLabelHtml\(\)\}<\/button>/, '[파일] 위 줄 [업로드]');
   const lib = read('app/library-upload.js');
-  assert.match(lib, /luMenuRow\('data-lu-area="add"','파일 업로드'\)/, '업무 자료 빈 곳 메뉴 [파일 업로드](메뉴 줄은 글자만)');
+  assert.match(lib, /luMenuRow\('data-lu-top="add"','파일 업로드'\)/, '업무 자료 맨 위 ⋯·빈 곳 메뉴(한 벌) [파일 업로드](메뉴 줄은 글자만)');
   assert.match(lib, /const LU_FOLDER_UPLOAD='폴더째 업로드';/, "업무 자료 폴더 고르기 줄 이름 '폴더째 업로드'(LIB-메뉴정리)");
-  assert.equal((lib.match(/luMenuRow\('data-lu-(top|area)="folder-upload"',LU_FOLDER_UPLOAD\)/g) || []).length, 2, '업무 자료 [폴더째 업로드] 두 메뉴');
+  // 요청 3791 MU2-6: 맨 위 ⋯와 빈 자리 우클릭은 같은 메뉴 한 벌(luScreenMenuHtml) — 항목 정의도 한 번.
+  assert.equal((lib.match(/luMenuRow\('data-lu-(top|area)="folder-upload"',LU_FOLDER_UPLOAD\)/g) || []).length, 1, '업무 자료 [폴더째 업로드] 메뉴 한 벌');
   assert.match(read('app/weekly-discuss-table.js'), /text:'한글 파일 업로드'/, '주간보고 협의 줄 ⋯ [한글 파일 업로드](메뉴 줄은 글자만)');
   assert.match(read('app/weekly-start-choice.js'), /putUploadLabel\(pick, START_TEXT\.pick\)/);
   assert.match(read('app/weekly-start-choice.js'), /pick: '파일 업로드'/, '주간보고 첫 화면 [파일 업로드]');

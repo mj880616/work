@@ -176,8 +176,8 @@ test('이 칸 끄기: 칸을 그리지 않고 기록 제안을 부탁하지 않�
   const suggests = fill(page).locator('[data-journal-suggests]');
   await expect(suggests.locator('[data-journal-suggest]')).toHaveCount(2);
   await expect.poll(() => f.asks.length).toBe(1);
-  await suggests.locator('[data-home-off-more="suggests"]').click();
-  await page.locator('#rowMenu [data-row-item="hide"]').click();
+  await expect(suggests.locator('.more-dots')).toHaveCount(0); // 요청 3791 MU2-7: 하나짜리 ⋯ 없음
+  await suggests.locator('[data-home-off-hide="suggests"]').click();
   await expect(suggests).toBeHidden();
   await expect(suggests.locator('*')).toHaveCount(0); // 숨김이 아니라 안 그림
   await expect.poll(() => f.prefs.value?.home_off).toEqual(['suggests']);

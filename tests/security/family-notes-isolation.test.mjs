@@ -46,6 +46,9 @@ const ALLOWED=new Set([
  // FORGET-참고함: 가족 줄 상태 검사식에 noted(참고함) 한 값만 더하는 DB 변경과 그 짝 파일(행 개수·카탈로그만 읽음, 내용 칸은 읽지 않음).
  'supabase/migrations/20261129120000_forget_noted.sql','docs/20261129120000_forget_noted.precheck.sql','docs/20261129120000_forget_noted.snapshot.sql',
  'docs/20261129120000_forget_noted.postcheck.sql','docs/20261129120000_forget_noted.rollback.sql',
+ // 요청 #3648 B2(2026-12-11 사용자 결정 '가족 기록 넣음, 기본 꺼짐'): 내 기록 백업이 본인 토큰으로 이 표를 읽어 본인 드라이브에만 담는다(종류 목록 한 줄).
+ // 시험: tests/security/record-backup.test.mjs B2. 공유·업무 화면·AI 길은 여전히 이 표를 부르지 않는다(아래 시험).
+ 'supabase/functions/record-backup/model.mjs','tests/security/record-backup.test.mjs',
 ]);
 const SKIP=new Set(['.git','node_modules','.claude']);
 function walk(dir,out=[]){
@@ -64,8 +67,8 @@ test('no work-side reader names the table (ai-assist, weekly, journal, search, f
  const readers=walk(join(root,'supabase/functions')).concat(walk(join(root,'app'))).map(p=>relative(root,p));
  const hits=readers.filter(f=>/app_family_notes|app_family_feature_guard/.test(readFileSync(join(root,f),'utf8')));
  // Edge에서는 collector-feed handler 하나만(넣기·중복 확인). 원장·주간보고·업무일지·정리함 AI(ai-assist)·검색은 이 표를 부르지 않는다.
- // 화면은 family-notes-data.js 하나, phone-push는 알림 건수 세기만.
- assert.deepEqual(hits.sort(),['app/family-notes-data.js','supabase/functions/collector-feed/handler.ts','supabase/functions/phone-push/handler.ts'],`이 표를 부르는 앱·Edge 파일: ${hits.join(', ')}`);
+ // 화면은 family-notes-data.js 하나, phone-push는 알림 건수 세기만, record-backup은 본인 드라이브 백업의 종류 목록(요청 #3648 B2)만.
+ assert.deepEqual(hits.sort(),['app/family-notes-data.js','supabase/functions/collector-feed/handler.ts','supabase/functions/phone-push/handler.ts','supabase/functions/record-backup/model.mjs'],`이 표를 부르는 앱·Edge 파일: ${hits.join(', ')}`);
 });
 // S52-20 HOME-잊지말기한목록(명진 11/07 14:43 '가족 얘기든 업무 얘기든 … 구분해서 보여 줄 필요가 없다'): 정리함 화면의 '잊지 말기' 한 목록(forget-list.js)도
 // 가족 줄을 보인다. 그 목록은 줄을 보이고 상태만 바꾸며(데이터 모듈 하나), 업데이트·원장·주간보고·업무일지·AI 길(basket.js 등)에는 넘기지 않는다.

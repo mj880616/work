@@ -82,8 +82,15 @@ test.describe('PC 1280 마우스', () => {
     const f = await fixture(page, 1280);
     // 고르기 전: 공통 칸만.
     await expect(head(page).locator('[data-nl-col^="p:"]')).toHaveCount(0);
+    // 시안 표 보기 가: 칩 글자 '폴더: ○○'(안 고르면 '전체'), 거르기 줄 오른쪽 끝 '노트 N'(거르면 보이는 줄 수).
+    const chipCount = page.locator('#basketView [data-nt-chips] [data-nl-chip-count]');
+    await expect(page.locator('#basketView [data-nt-folder]')).toContainText('폴더: 전체');
+    await expect(chipCount).toHaveText('노트 3');
     await pickFolder(page, '갑 폴더');
-    await expect(page.locator('#basketView [data-nt-folder]')).toContainText('갑 폴더');
+    await expect(page.locator('#basketView [data-nt-folder]')).toContainText('폴더: 갑 폴더');
+    await expect(chipCount).toHaveText('노트 2');
+    const chipBox = await page.locator('#basketView [data-nt-chips]').boundingBox(), countBox = await chipCount.boundingBox();
+    expect(chipBox.x + chipBox.width - (countBox.x + countBox.width)).toBeLessThanOrEqual(16); // 오른쪽 끝
     await expect(rowsBox(page).locator('[data-nx-note]')).toHaveCount(2); // 갑 + 하위 을 폴더
     await expect(rowsBox(page).locator('[data-nx-note="n3"]')).toHaveCount(0);
     await expect(head(page).locator('[data-nl-col^="p:"]')).toHaveText(['회의일', '금액', '상태']);
@@ -198,8 +205,16 @@ test.describe('폰 412', () => {
   test('머리 줄 없이 아래 작은 줄에 속성 값 · 줄을 누르면 노트 열기(칸 안 고치기 없음)', async ({ page }) => {
     const f = await fixture(page, 412, { touch: true });
     await expect(page.locator('#basketView [data-nt-chips]')).toBeHidden(); // 폰: 거르기 줄 없음(빈 띠 없음) — [폴더 ▾]는 머리 줄
+    const count = page.locator('#basketView [data-nl-ph-count]'), recent = page.locator('#basketView [data-nx-recent]');
+    await expect(count).toHaveText('노트 3');
+    await expect(recent).toBeVisible();
     await pickFolder(page, '갑 폴더', { touch: true });
     await expect(page.locator('#basketView [data-nl-ph-folder]')).toContainText('갑 폴더'); // 고르면 그 폴더 이름(고르기 전은 '폴더 ▾')
+    await expect(page.locator('#basketView [data-nl-ph-folder]')).toHaveAttribute('aria-pressed', 'true');
+    // 고른 폴더 기준: '노트 N'은 거른 줄 수, '최근' 상자는 찾을 때처럼 두지 않음(시안 표 보기 가 폰).
+    await expect(count).toHaveText('노트 2');
+    await expect(recent).toBeHidden();
+    await expect(page.locator('#basketView [data-nl-ph-recent]')).toBeHidden();
     await expect(rowsBox(page).locator('[data-nx-note]')).toHaveCount(2);
     await expect(head(page)).toBeHidden();
     await expect(rowsBox(page).locator('[data-nx-note="n1"] .note-row')).toContainText('1,200,000원');
@@ -229,7 +244,7 @@ for (const [width, touch] of [[1280, false], [412, true]]) test.describe(`달력
     await press(page.locator('#noteDocMenu [data-nl-folder-set]').filter({ hasText: '갑 폴더' }));
     const key = page.locator('#noteRows [data-nt-cal-key]');
     await expect(key).toHaveText(/기준: 노트 날짜/);
-    await expect(page.locator('#noteRows [data-nt-folder]')).toContainText('갑 폴더');
+    await expect(page.locator('#noteRows [data-nt-folder]')).toContainText(touch ? '갑 폴더' : '폴더: 갑 폴더'); // 시안: PC '폴더: ○○', 폰은 이름만
     await press(key);
     await expect(page.locator('#noteDocMenu [data-nt-cal-key-set]')).toHaveText([/노트 날짜/, /회의일/]);
     await press(page.locator(`#noteDocMenu [data-nt-cal-key-set="${DAY}"]`));
@@ -274,6 +289,7 @@ for (const [width, touch] of [[1280, false], [412, true]]) test.describe(`거르
     await expect(rowsBox(page).locator('[data-nx-note]')).toHaveText([/가 노트/]);
     if (touch) await expect(page.locator('#basketView [data-nl-ph-filter]')).toHaveText('거르기 1');
     else await expect(page.locator('#basketView [data-nt-filter]')).toHaveText(/상태: 진행/);
+    await expect(page.locator('#basketView [data-nl-chip-count], #basketView [data-nl-ph-count]').filter({ visible: true })).toHaveText('노트 1'); // 거른 줄 수
     // 그 조건 끄기.
     if (touch) { await press(page.locator('#basketView [data-nl-ph-filter]')); await press(page.locator(`#noteDocMenu [data-nt-filter-prop="${STATE}"]`)); }
     else await press(page.locator(`#basketView [data-nt-filter="${STATE}"]`));
