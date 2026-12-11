@@ -1,6 +1,7 @@
 import { viewPrefs } from './view-prefs.js';
 import { isDoubleTap } from './col-widths-model.mjs';
 import { claimGesture } from './gesture-claim.js';
+import { docIconSvg } from './icons.js';
 // UI-칸폭조절(2026-10-22 사용자 요청·승인): the draggable boundaries between the columns of a PC screen (a left list and its right detail pane).
 // Shared part: the 할 일·프로젝트·담당조직 screens mount it now, and later screens (공유 페이지 편집 폭) reuse it as is.
 // MTG-3칸폭끌기(2026-10-26): the same part now takes any number of columns (`columns`), one boundary between each pair; the 사업 보고
@@ -46,8 +47,17 @@ import { claimGesture } from './gesture-claim.js';
 //      끌어 놓은 폭(split_ratio)은 건드리지 않아 펼치면 그 폭으로 돌아온다. 접은 동안 경계 손잡이는 숨는다.
 //   ③ 접힘은 서버 view_prefs.split_shut(화면 이름 배열, 모든 기기 같음)에 기억한다. DB 적용 전에는 서버가 거절하므로 이번 접속(탭 메모리)만 기억한다. 기기 저장 없음.
 //   ④ 화면을 열 때 서버 값을 읽은 뒤 처음 그리는 그 자리에서 접힘까지 그린다(나중에 덮어쓰지 않음 — 서버 화면 기억은 화면 모듈보다 먼저 읽힌다).
-const DEFAULT_RATIO=1/3,STEP=0.02,GRIP=12,GRIP_TOUCH=24,SLOP=3;
+// NFS1 노트 전체 화면(요청 #4114, 2026-12-11 사용자 결정 A+C — 노트 › 폴더 보기 두 칸에서 노트를 화면 전체 폭으로):
+//   같은 '왼쪽 칸 접힘' 상태 하나를 두 길로 바꾼다(상태 주인은 이 부품 하나, 화면은 옵션만 준다).
+//   A ⑤ o.fold.btn: 화면이 자기 머리 줄에 둔 아이콘 단추(icons.js docIconBtn — 노트 [복사] 옆 ⤢). 이 부품이 보임·이름('전체 화면'/'두 칸으로')·그림(⤢/⤡)·누름을 맡는다.
+//   C ⑥ o.fold.drag: 칸막이를 왼쪽 끝(왼쪽 칸 최소 폭의 절반보다 왼쪽)까지 끌어 놓으면 접힌다. 접힌 동안 왼쪽에 얇은 막대(같은 손잡이)만 남고,
+//      막대를 누르거나(마우스·손가락·Enter·Space·→) 오른쪽으로 끌면 펼친다. 끌어 접으면 끌기 전 폭을 그대로 기억한다(최소 폭으로 줄지 않음).
+//   ⑦ o.fold.back: 접을 때 라우터 겹 한 칸(뒤로가기 한 번 = 두 칸으로, standard-interactions P2). 펼치면 그 칸을 닫는다.
+//   ⑧ o.fold.when: 접힘이 뜻이 있는 동안(노트: 오른쪽에 노트가 열려 있는 동안). 거짓이 되면 접힘을 끝낸다(노트를 닫으면 두 칸으로).
+//   ⑨ o.fold.remember === false: 서버(split_shut)에 두지 않고 이번 접속 메모리만(노트 전체 화면 — 뒤로가기로 닫는 한 겹이라).
+const DEFAULT_RATIO=1/3,STEP=0.02,GRIP=12,GRIP_TOUCH=24,SLOP=3,BAR=10;
 const shutMem=new Map(); // ③ 이번 접속에서 바꾼 접힘(서버가 아직 칸을 모를 때도 접속 동안 유지)
+const backMem=new Map(); // ⑦ 접힘마다 연 라우터 겹(화면 이름 → 겹). 칸 상자를 다시 붙여도 같은 겹을 쓴다.
 export const splitShut=name=>shutMem.has(name)?shutMem.get(name):!!viewPrefs.getSplitShut?.(name);
 const FOLD_ICON='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v14H4zM9 5v14"/></svg>';
 const coarse=()=>!!window.matchMedia?.('(pointer:coarse)').matches;
@@ -146,6 +156,9 @@ html.split-resizing,html.split-resizing *{cursor:col-resize!important;user-selec
 .split-fold-btn[aria-expanded="false"]{color:var(--kptu-primary-ink,var(--kptu-ink))}
 .split-fold-btn:focus-visible{outline:2px solid var(--kptu-primary-ink);outline-offset:1px}
 .split-fold-btn::after{content:"";position:absolute;left:0;right:0;top:calc(50% - var(--kptu-touch-target,44px) / 2);height:var(--kptu-touch-target,44px)}
+.split-resize-handle.is-shut{cursor:pointer}
+.split-resize-handle.is-shut::before{left:2px;width:6px;margin-left:0;border-radius:3px;background:var(--kptu-border-strong)}
+.split-resize-handle.is-shut:hover::before{background:var(--kptu-muted)}
 .split-fold-btn svg{width:var(--ds-icon-size,18px);height:var(--ds-icon-size,18px);fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}`;
   document.head.append(style);
 }
@@ -211,16 +224,32 @@ export function mountSplitResize(o){
   let shares=read()??defaults.slice(),drag=null,frame=0;
   // ── 칸 접기(S73-123) ──
   const fold=n===2&&o.fold&&!o.layout?o.fold:null; // 자리를 스스로 그리는 화면(o.layout)은 접기 없음
-  let foldBtn=null;
+  let foldBtn=null,peek=null,unshutAt=0,dragged=false,eatTouch=false; // peek = 끄는 동안 미리 보이는 접힘(⑥, 놓을 때 정함)
+  const keep=fold?.remember!==false,dragFold=!!fold?.drag;
+  const isShut=()=>shutMem.has(o.name)?shutMem.get(o.name):keep&&!!viewPrefs.getSplitShut?.(o.name);
+  const meant=()=>!fold?.when||!!fold.when(); // ⑧
   const shown=el=>!!el&&el.getClientRects().length>0;
   // 실제로 접은 모양인가: 서버·이번 접속 값이 접힘이고, 두 칸 모양이며, 오른쪽 칸에 보일 것이 있을 때만(오른쪽이 비면 왼쪽을 그대로 보인다).
-  const folded=()=>!!fold&&splitShut(o.name)&&!!o.active?.()&&shown(cols[1].el?.());
+  const folded=()=>!!fold&&(peek??isShut())&&meant()&&!!o.active?.()&&shown(cols[1].el?.());
+  // 접힘 바꾸기(단추·막대·끌기·뒤로가기 모두 여기 한 곳). fromBack = 라우터가 겹을 닫으며 부름(그 겹은 이미 닫힘).
+  function setShut(next,{fromBack=false}={}){
+    if(!fold)return;
+    shutMem.set(o.name,next);if(keep)viewPrefs.setSplitShut?.(o.name,next);
+    if(next)unshutAt=0;else unshutAt=Date.now();
+    if(fold.back){
+      const open=backMem.get(o.name);
+      if(next&&!open){const l=window.KPTURouter?.layer?.open?.(fold.back,{close:()=>{backMem.delete(o.name);setShut(false,{fromBack:true});return true}});if(l)backMem.set(o.name,l)}
+      else if(!next&&open){backMem.delete(o.name);if(!fromBack)open.close?.()}
+    }
+    update();
+  }
   function paintFold(on){
     const left=cols[0].el?.();
     // 같은 값이면 쓰지 않는다(다시 그릴 때마다 속성이 다시 쓰이지 않게).
     if(on!==container.hasAttribute('data-split-shut')){if(on){container.dataset.splitShut='';container.style.columnGap='0px'}else{delete container.dataset.splitShut;container.style.removeProperty('column-gap')}}
     if(left&&on!==left.hasAttribute('inert')){left.classList.toggle('split-folded',on);if(on)left.setAttribute('inert','');else left.removeAttribute('inert')}
     if(!fold)return;
+    if(fold.btn){paintFullBtn(on,left);return}
     const at=fold.at?.();
     if(!foldBtn&&at){
       foldBtn=document.createElement('button');foldBtn.type='button';foldBtn.className='icon-btn split-fold-btn';foldBtn.dataset.splitFold=o.name;foldBtn.innerHTML=FOLD_ICON;
@@ -235,16 +264,43 @@ export function mountSplitResize(o){
     foldBtn.setAttribute('aria-expanded',String(!on));foldBtn.setAttribute('aria-label',label);foldBtn.title=label;
   }
 
+  // ⑤ 화면이 둔 머리 줄 단추(⤢/⤡). 같은 값이면 쓰지 않는다.
+  const bound=new WeakSet();
+  function paintFullBtn(on,left){
+    const btn=fold.btn();if(!btn)return;
+    if(!bound.has(btn)){bound.add(btn);btn.addEventListener('click',()=>setShut(!folded()))}
+    const w=fold.words||{},label=on?(w.shut||'두 칸으로'):(w.open||'전체 화면'),icon=on?'unfull':'full';
+    const hide=!(o.active?.()&&meant()&&shown(cols[1].el?.())&&(on||shown(left)));
+    if(btn.hidden!==hide)btn.hidden=hide;
+    if(btn.dataset.splitFull!==icon){btn.dataset.splitFull=icon;btn.innerHTML=docIconSvg(icon);btn.setAttribute('aria-label',label);btn.title=label}
+    if(cols[0].id&&!btn.hasAttribute('aria-controls'))btn.setAttribute('aria-controls',cols[0].id);
+  }
   const gap=()=>{const v=parseFloat(getComputedStyle(container).columnGap);return Number.isFinite(v)?v:0};
   // Width the columns share: the content box minus the gaps between them.
   const width=()=>{if(lay)return lay.width();const s=getComputedStyle(container);return container.clientWidth-(parseFloat(s.paddingLeft)||0)-(parseFloat(s.paddingRight)||0)-gap()*(n-1)};
-  const mins=w=>cols.map(c=>px(container,c.minVar,c.minFallback??0)/w);
+  // ⑥ 접힌 동안 왼쪽 칸 최소 폭 변수는 막대 폭으로 덮여 있다 — 화면이 정한 최소 폭은 덮은 값을 잠시 빼고 잰다.
+  const minPx=(c,k)=>{
+    const over=k===0&&dragFold&&c.minVar?container.style.getPropertyValue(c.minVar):'';
+    if(!over)return px(container,c.minVar,c.minFallback??0);
+    container.style.removeProperty(c.minVar);const v=px(container,c.minVar,c.minFallback??0);container.style.setProperty(c.minVar,over);return v;
+  };
+  const mins=w=>cols.map((c,k)=>minPx(c,k)/w);
   // Shares as drawn at the current width; the minimum widths win over the stored shares.
   const fitted=()=>{const w=width();return w>0?fitShares(shares,mins(w)):shares.slice()};
   function apply(){
+    // ⑧ 접힘이 뜻을 잃으면(노트를 닫음) 끝낸다 — 그 겹도 닫는다.
+    if(fold&&peek==null&&!meant()&&shutMem.get(o.name)&&!keep){shutMem.set(o.name,false);const l=backMem.get(o.name);if(l){backMem.delete(o.name);l.close?.()}}
     const shut=folded();paintFold(shut);
-    // ② 접힘: 왼쪽 0 · 오른쪽 전부(끌어 놓은 비율 shares는 그대로 두어 펼치면 돌아온다).
-    if(shut&&!lay){container.style.setProperty(cols[0].varName,'0fr');container.style.setProperty(cols[1].varName,'100fr');handles.forEach(h=>{h.setAttribute('aria-valuenow','0');h.setAttribute('aria-valuetext','왼쪽 칸 접힘')});return}
+    handles[0].classList.toggle('is-shut',shut&&dragFold);
+    // ② 접힘: 왼쪽 0 · 오른쪽 전부(끌어 놓은 비율 shares는 그대로 두어 펼치면 돌아온다). ⑥ 끌어 접는 화면은 왼쪽에 얇은 막대 자리(BAR)만 남긴다.
+    if(shut&&!lay){
+      container.style.setProperty(cols[0].varName,'0fr');container.style.setProperty(cols[1].varName,'100fr');
+      if(dragFold&&cols[0].minVar)container.style.setProperty(cols[0].minVar,`${BAR}px`);
+      handles.forEach(h=>{h.setAttribute('aria-valuenow','0');h.setAttribute('aria-valuetext','왼쪽 칸 접힘')});
+      if(dragFold){const t=`${fold.label||'왼쪽 칸'} 펼치기 · 누르거나 끌기`;if(handles[0].title!==t)handles[0].title=t}
+      return;
+    }
+    if(dragFold&&cols[0].minVar){container.style.removeProperty(cols[0].minVar);const t=n===2?'끌어서 폭 조절 · 두 번 누르면 기본(1/3) · 왼쪽 끝까지 끌면 접기':'';if(t&&handles[0].title!==t)handles[0].title=t}
     const s=fitted();
     // fr values that add up to 100 (a sum below 1 would leave part of the row empty); a screen with its own layout draws them itself.
     if(lay)lay.apply(s,width());else cols.forEach((c,k)=>container.style.setProperty(c.varName,`${(s[k]*100).toFixed(2)}fr`));
@@ -253,6 +309,11 @@ export function mountSplitResize(o){
   function position(){
     const on=!!o.active?.();if(!on){handles.forEach(h=>{h.hidden=true});return}
     const box=container.getBoundingClientRect(),least=coarse()?GRIP_TOUCH:GRIP;
+    // ⑥ 접힌 동안: 손잡이가 왼쪽 막대 자리에 그대로 남는다(누르기·끌기로 펼침).
+    if(dragFold&&folded()){
+      const l=cols[0].el?.()?.getBoundingClientRect(),top=l?Math.max(0,l.top-box.top):0,w=Math.max(BAR,coarse()?GRIP_TOUCH-BAR:BAR);
+      const h=handles[0];h.hidden=false;h.style.left='0px';h.style.width=`${w}px`;h.style.top=`${top}px`;h.style.height=`${Math.max(0,box.height-top)}px`;return;
+    }
     handles.forEach((h,i)=>{
       const left=cols[i].el?.(),right=cols[i+1].el?.(),edge=left&&right?boundaryOf(left.getBoundingClientRect(),right.getBoundingClientRect()):null;
       h.hidden=!edge;if(!edge)return; // ⑥ 두 칸이 나란할 때만
@@ -285,26 +346,42 @@ export function mountSplitResize(o){
   const begin=(handle,i,e)=>{
     e.preventDefault();
     const box=container.getBoundingClientRect(),s=getComputedStyle(container);
-    const left=lay?lay.left():box.left+(parseFloat(s.paddingLeft)||0),w=width();
+    const left=lay?lay.left():box.left+(parseFloat(s.paddingLeft)||0),w=width(),shut=dragFold&&i===0&&folded();
     // ⑧ Where the boundary is now in the drag's own measure; the pointer keeps that distance to it while moving.
-    const at=w>0?left+sum(fitted(),0,i+1)*w+gap()*(i+0.5):e.clientX;
-    drag={id:e.pointerId,left,off:e.clientX-at,x:e.clientX,type:e.pointerType,moved:false};
+    // 접힌 막대에서 시작하면 경계가 손가락을 따라온다(⑥).
+    const at=!shut&&w>0?left+sum(fitted(),0,i+1)*w+gap()*(i+0.5):e.clientX;
+    drag={id:e.pointerId,left,off:e.clientX-at,x:e.clientX,type:e.pointerType,moved:false,shut,start:shares.slice()};
     try{handle.setPointerCapture(e.pointerId)}catch{}
     handle.classList.add('is-dragging');document.documentElement.classList.add('split-resizing');handle.focus({preventScroll:true});
   };
   handles.forEach((handle,i)=>{
-    handle.addEventListener('pointerdown',e=>{if((e.pointerType==='mouse'&&e.button!==0)||handle.hidden)return;begin(handle,i,e)});
+    handle.addEventListener('pointerdown',e=>{if((e.pointerType==='mouse'&&e.button!==0)||handle.hidden)return;dragged=false;begin(handle,i,e)});
     handle.addEventListener('pointermove',e=>{
       if(!drag||e.pointerId!==drag.id)return;
       const w=width();if(!(w>0))return;
       if(!drag.moved&&Math.abs(e.clientX-drag.x)<SLOP)return; // 손가락 떨림은 톡으로 본다
-      drag.moved=true;claimGesture();move(i,(e.clientX-drag.off-drag.left-gap()*(i+0.5))/w); // ⑦ 이 손짓은 경계 것
+      drag.moved=true;claimGesture(); // ⑦ 이 손짓은 경계 것
+      // ⑥ 접힌 동안 gap은 0이라 펼친 모양의 틈으로 잰다(펼치면 그 틈이 돌아온다).
+      const g=dragFold&&i===0&&(peek??drag.shut)?parseFloat(getComputedStyle(container).getPropertyValue('--ds-gap-pane'))||0:gap();
+      const ww=dragFold&&i===0&&(peek??drag.shut)?w-g:w,raw=(e.clientX-drag.off-drag.left-g*(i+0.5))/ww;
+      if(dragFold&&i===0&&meant()){
+        const want=raw<mins(ww)[0]/2; // 왼쪽 끝 = 왼쪽 칸 최소 폭의 절반보다 왼쪽
+        if(want){if(peek!==true){peek=true;update()}return}
+        if(peek!==false&&(peek===true||drag.shut)){peek=false;update()}
+      }
+      move(i,raw);
     });
     const end=e=>{
       if(!drag||(e&&e.pointerId!==drag.id))return;
-      const {moved,type}=drag;drag=null;
+      const {moved,type,shut,start}=drag;drag=null;dragged=moved; // 끈 뒤 따라오는 click은 막대 누르기가 아니다(다음 누름에서 풀림)
       handle.classList.remove('is-dragging');document.documentElement.classList.remove('split-resizing');
+      // ⑥ 끌어 접기·펼치기는 놓을 때 정한다. 접으면 끌기 전 폭을 그대로 둔다.
+      if(dragFold&&i===0&&moved&&peek!=null){const next=peek;peek=null;lastTap=null;if(next){shares=start}else persist();if(next!==shut)setShut(next);else update();return}
+      peek=null;
       if(moved){lastTap=null;persist();return}
+      // ⑥ 접힌 막대를 누름 = 펼치기. 마우스는 아래 click, 손가락·펜은 여기서 펼치고 뒤따르는 touchend를 막아(eatTouch)
+      //    흉내 click이 막 펼쳐진 나무 줄에 떨어지지 않게 한다(사실: 막으로 두면 그 click이 나무 폴더 줄을 눌러 노트가 닫혔다).
+      if(shut){lastTap=null;if(type!=='mouse'&&e?.type!=='pointercancel'&&folded()){eatTouch=true;setShut(false)}return}
       // 손가락·펜 두 번 톡 = 기본 자리(마우스는 아래 dblclick).
       if(e?.type!=='pointerup'||type==='mouse')return;
       const now={key:i,at:Date.now()};
@@ -312,8 +389,11 @@ export function mountSplitResize(o){
     };
     handle.addEventListener('pointerup',end);handle.addEventListener('pointercancel',end);handle.addEventListener('lostpointercapture',end);
     // Double click: this boundary goes back to its default place (the others stay).
-    handle.addEventListener('dblclick',e=>{e.preventDefault();resetBoundary(i);persist()});
+    handle.addEventListener('touchend',e=>{if(eatTouch){eatTouch=false;if(e.cancelable)e.preventDefault()}},{passive:false});
+    handle.addEventListener('click',()=>{if(dragFold&&i===0&&handle.classList.contains('is-shut')&&!drag&&!dragged)setShut(false)}); // ⑥ 막대 누르기 = 펼치기(마우스·손가락)
+    handle.addEventListener('dblclick',e=>{e.preventDefault();if(handle.classList.contains('is-shut')||Date.now()-unshutAt<600)return;resetBoundary(i);persist()});
     handle.addEventListener('keydown',e=>{
+      if(dragFold&&i===0&&handle.classList.contains('is-shut')){if(e.key==='Enter'||e.key===' '||e.key==='ArrowRight'){e.preventDefault();setShut(false)}return}
       const w=width();if(!(w>0))return;
       const s=fitted(),m=mins(w),cur=sum(s,0,i+1),before=sum(s,0,i);let next=null;
       if(e.key==='ArrowLeft')next=cur-STEP;else if(e.key==='ArrowRight')next=cur+STEP;
@@ -330,7 +410,7 @@ export function mountSplitResize(o){
   window.addEventListener('resize',schedule);
   // A container the screen emptied and drew again is a new element with its own handles; the old one stops listening here.
   function dispose(){if(disposed)return;disposed=true;window.removeEventListener('resize',schedule);ro?.disconnect();if(mounted.get(container)?.handles===handles)mounted.delete(container)}
-  const api={set,reset:()=>set(null),get ratio(){return fitted()[0]},get shares(){return fitted()},update,handle:handles[0],handles};
+  const api={set,reset:()=>set(null),shut:next=>setShut(!!next),get folded(){return folded()},get ratio(){return fitted()[0]},get shares(){return fitted()},update,handle:handles[0],handles};
   mounted.set(container,{handles,update,api,dispose});
   update();
   return api;
