@@ -56,3 +56,22 @@ test('백업 표마다 줄 세우는 칸이 표 정의에 있다', () => {
   const q = M.tableQuery(M.CATEGORIES.find(c => c.key === 'meetings').tables.find(t => t.name === 'app_journal_drafts'), {workspaceId: 'w', userId: 'u'}, {limit: 1, offset: 0});
   assert.match(q, /order=journal_day\.asc/);
 });
+
+// 요청 #3648 B2: 처음 켜 둘 종류 = 매주 자동 백업이 받는 종류(서버가 default:false라 한 종류는 뺀다).
+test('B2: 기본 꺼짐 종류는 처음 꺼져 있고 자동 백업에 들어가지 않는다', () => {
+  const kinds = [{key: 'notes', count: 3, default: true}, {key: 'family', count: 2, default: false}, {key: 'telegram', count: 9, default: false}, {key: 'personal', count: 0}, {key: 'ledger', count: 1}];
+  assert.deepEqual(C.defaultKinds(kinds), ['notes', 'ledger']);
+  assert.deepEqual(C.shownKinds(kinds).map(k => k.key), ['notes', 'family', 'telegram', 'ledger']);
+  assert.deepEqual(C.defaultKinds(undefined), []);
+  const src = read('app/record-backup.js');
+  assert.match(src, /picked \?\?= new Set\(defaultKinds\(status\.kinds\)\)/);
+  assert.match(src, /const kinds = defaultKinds\(s\.kinds\);/);
+  // 서버 모델: 새 종류 셋은 기본 꺼짐, 운영자 종류는 기능 이름이 붙는다.
+  const by = Object.fromEntries(M.CATEGORIES.map(c => [c.key, c]));
+  assert.equal(by.family.defaultOn, false); assert.equal(by.family.feature, undefined);
+  assert.equal(by.telegram.feature, 'telegram'); assert.equal(by.calls.feature, 'calls');
+  assert.deepEqual(M.availableCategories(null).map(c => c.key).filter(k => ['telegram', 'calls'].includes(k)), []);
+  assert.deepEqual(M.availableCategories(['calls']).map(c => c.key).filter(k => ['telegram', 'calls'].includes(k)), ['calls']);
+  assert.equal(M.parseKinds({kinds: ['telegram']}), null, '기본은 운영자 종류를 받지 않는다');
+  assert.deepEqual(M.parseKinds({kinds: ['telegram', 'notes']}, M.availableCategories(['telegram']).map(c => c.key)), ['notes', 'telegram']);
+});
