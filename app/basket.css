@@ -974,8 +974,8 @@ html #appView #basketView .note-source-line .note-source-chip { max-width:100%; 
 @media (prefers-reduced-motion: reduce) { #appView #basketView .nx-note .dn-prog b { transition:none; } }
 
 /* NTP 노트 속성(요청 3640번, 설계 docs/design/note-properties.md 2-3·5절): 정보 줄 바로 아래 속성 줄.
-   PC = 이름(96px 흐린 글) | 값 두 칸, 줄 높이 --ds-compact-height-sm. 폰(760 이하) = '이름 값' 짝을 가로로 이어 붙임(줄바꿈). 크기는 --ds-* 기준값만. */
-#basketView .note-props { display:grid; grid-template-columns:96px minmax(0,1fr); column-gap:12px; row-gap:2px; align-items:center; margin:4px 0 8px; font-size:var(--ds-text-meta); color:var(--kptu-ink); }
+   PC = 이름(--ds-prop-name-width 흐린 글) | 값 두 칸 — 값은 칸 종류와 상관없이 같은 x에서 시작(숫자도 왼쪽 맞춤), 줄 높이 --ds-compact-height-sm. 폰(760 이하) = '이름 값' 짝을 가로로 이어 붙임(줄바꿈). 크기는 --ds-* 기준값만. */
+#basketView .note-props { display:grid; grid-template-columns:var(--ds-prop-name-width) minmax(0,1fr); column-gap:12px; row-gap:2px; align-items:center; margin:4px 0 8px; font-size:var(--ds-text-meta); color:var(--kptu-ink); }
 #basketView .note-props[hidden] { display:none; }
 #basketView .note-props[aria-busy="true"] { opacity:.7; }
 #basketView .note-props .np-row { display:contents; }
@@ -983,9 +983,9 @@ html #appView #basketView .note-source-line .note-source-chip { max-width:100%; 
 #basketView .note-props .np-val { display:flex; align-items:center; gap:4px; min-width:0; min-height:var(--ds-compact-height-sm); }
 #appView #basketView .note-props input.np-in { min-height:0; height:var(--ds-compact-height-sm); margin:0; padding:0 4px; font:inherit; font-size:var(--ds-text-meta); color:inherit; background:transparent; border:1px solid transparent; border-radius:var(--ds-radius-control); box-shadow:none; width:auto; min-width:0; max-width:100%; }
 #appView #basketView .note-props input.np-in:hover, #appView #basketView .note-props input.np-in:focus { border-color:var(--kptu-border); background:var(--kptu-surface); }
-#appView #basketView .note-props input.np-num { text-align:right; width:12ch; }
+#appView #basketView .note-props input.np-num { text-align:left; width:12ch; }
 #appView #basketView .note-props input.np-text { flex:1 1 auto; width:100%; }
-#appView #basketView .note-props input.np-check { width:auto; height:auto; min-height:0; margin:0 4px; }
+#appView #basketView .note-props input.np-check { width:auto; height:auto; min-height:0; margin:0 4px 0 0; }
 #basketView .note-props .np-unit { color:var(--kptu-muted); }
 #basketView .note-props .np-val .date-field { flex:0 0 auto; width:auto; max-width:12em; }
 #basketView .note-props .np-pick { position:relative; display:inline-flex; align-items:center; max-width:100%; }

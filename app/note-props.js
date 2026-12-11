@@ -86,6 +86,9 @@ function editorHtml(folder, folders) {
   const goneRows = gone.map(p => `<div class="np-ed-row is-gone"><div class="np-ed-line"><span class="np-ed-name-text">${esc(p.name)}</span><span class="np-ed-type">${PROP_TYPE_NAMES[p.type]}</span><button type="button" class="row-act" data-np-ed-restore="${esc(p.id)}">되살리기</button></div></div>`).join('');
   return `<div class="np-ed" data-np-ed><p class="np-ed-head">속성 칸 · ${esc(folder.name)}</p>${inhRows}<div class="np-ed-list" data-np-ed-list>${ownRows}</div>${!own.length && !inherited.length ? emptyHtml('속성 칸 없음') : ''}<div class="np-ed-add" role="group" aria-label="속성 더하기"><span class="np-ed-add-label">+ 속성</span>${PROP_TYPES.map(t => `<button type="button" class="ds-chip" data-np-ed-add="${t}">${PROP_TYPE_NAMES[t]}</button>`).join('')}</div>${gone.length ? `<details class="np-ed-gone"><summary>삭제한 칸 ${gone.length}</summary>${goneRows}</details>` : ''}</div>`;
 }
+// 줄을 지운 뒤 초점 자리: 다음 줄 → 없으면 이전 줄 → 없으면 '더하기' 단추(칸은 [+ 속성] 첫 칩, 항목은 그 칸 [+ 항목]).
+const neighbor = (ids, id) => { const i = ids.indexOf(id); return i < 0 ? null : (ids[i + 1] ?? ids[i - 1] ?? null); };
+const firstSpot = box => box.querySelector('[data-np-ed-name]') || box.querySelector('[data-np-ed-add]');
 let editor = null;
 export const propsEditorOpen = () => !!editor;
 export function closePropsEditor() { editor?.close(); }
@@ -98,10 +101,14 @@ export function openPropsEditor({folder, folders, trigger = null, save, onError 
   const body = () => state.panel?.querySelector('[data-np-ed-body]') || state.panel;
   const paint = () => {
     const box = body(); if (!box) return;
-    const open = !!box.querySelector('.np-ed-gone[open]');
+    const open = !!box.querySelector('.np-ed-gone[open]'), had = box.contains(document.activeElement);
     box.innerHTML = editorHtml(current(), folders());
     if (open) box.querySelector('.np-ed-gone')?.setAttribute('open', '');
-    if (focusKey) { box.querySelector(focusKey)?.focus({preventScroll:false}); focusKey = null; }
+    // 다시 그리면 눌렀던 단추·칸이 사라진다. 정한 자리(focusKey)가 없거나 그 자리가 없어졌어도 초점은 창 안에 남긴다 —
+    // 떠 있는 창(PC)은 dialog.show()라 Esc를 창 안 초점으로만 받는다(초점이 문서 바탕으로 빠지면 Esc로 안 닫혔다).
+    const target = (focusKey && box.querySelector(focusKey)) || (had ? firstSpot(box) : null);
+    focusKey = null;
+    if (target && !box.contains(document.activeElement)) target.focus({preventScroll:false});
   };
   async function apply(next, focus = null) {
     if (busy) return false;
@@ -115,11 +122,17 @@ export function openPropsEditor({folder, folders, trigger = null, save, onError 
   const onClick = button => {
     const d = button.dataset;
     if (d.npEdAdd) { const r = step(() => addProp(def, d.npEdAdd)); if (r) void apply(r.def, `[data-np-ed-name="${r.prop.id}"]`); return; }
-    if (d.npEdRemove) { void apply(removeProp(def, d.npEdRemove)); return; }
-    if (d.npEdRestore) { const next = step(() => restoreProp(def, d.npEdRestore)); if (next) void apply(next); return; }
+    if (d.npEdRemove) {
+      const next = neighbor(ownProps(current()).map(p => p.id), d.npEdRemove);
+      void apply(removeProp(def, d.npEdRemove), next ? `[data-np-ed-name="${next}"]` : '[data-np-ed-add]'); return;
+    }
+    if (d.npEdRestore) { const next = step(() => restoreProp(def, d.npEdRestore)); if (next) void apply(next, `[data-np-ed-name="${d.npEdRestore}"]`); return; }
     if (d.npEdOptAdd) { const p = def.find(x => x.id === d.npEdOptAdd); const next = step(() => addOption(def, d.npEdOptAdd, `항목 ${(p?.options?.length || 0) + 1}`)); if (next) { const o = next.find(x => x.id === d.npEdOptAdd).options.at(-1); void apply(next, `[data-np-ed-opt-name="${d.npEdOptAdd}:${o.id}"]`); } return; }
     if (d.npEdColor) { const [id, oid] = d.npEdColor.split(':'); void apply(colorOption(def, id, oid)); return; }
-    if (d.npEdOptRemove) { const [id, oid] = d.npEdOptRemove.split(':'); void apply(removeOption(def, id, oid)); }
+    if (d.npEdOptRemove) {
+      const [id, oid] = d.npEdOptRemove.split(':'), next = neighbor((def.find(p => p.id === id)?.options || []).map(o => o.id), oid);
+      void apply(removeOption(def, id, oid), next ? `[data-np-ed-opt-name="${id}:${next}"]` : `[data-np-ed-opt-add="${id}"]`);
+    }
   };
   const onChange = el => {
     const d = el.dataset;

@@ -184,3 +184,47 @@ test('칸 차례: Alt+↓·끌기(따라오는 칩, 줄 선)로 바꾸고, Esc�
   expect(order()).toEqual([A, B]);
   expect(f.errors).toEqual([]);
 });
+
+// 검증 남은 문제 1: PC 떠 있는 창(dialog.show)에서 칸 [×]로 지우면 다시 그리며 단추가 사라져 초점이 문서 바탕으로 빠졌고, Esc가 안 들었다.
+// 지운 뒤 초점 = 다음 줄 이름 → 없으면 이전 줄 → 없으면 [+ 속성]. Esc = 창 닫힘, 초점은 창을 연 폴더 ⋯ 단추로.
+test('칸 [×] 지운 뒤 초점은 창 안(다음 → 이전 → [+ 속성]), Esc로 닫히고 초점은 연 단추로 (PC 1280)', async ({ page }) => {
+  const A = 'p_first001', B = 'p_second01', C = 'p_third001';
+  const f = await fixture(page, 1280, { defs: { 3: [{ id: A, name: '첫째', type: 'text' }, { id: B, name: '둘째', type: 'check' }, { id: C, name: '셋째', type: 'number' }] } });
+  await openEditor(page, U(3));
+  const ed = editor(page);
+  await ed.locator(`[data-np-ed-remove="${B}"]`).click(); // 가운데 → 다음 줄(셋째)
+  await settled(page, [A, C]);
+  await expect(ed.locator(`[data-np-ed-name="${C}"]`)).toBeFocused();
+  await ed.locator(`[data-np-ed-remove="${C}"]`).click(); // 마지막 → 이전 줄(첫째)
+  await settled(page, [A]);
+  await expect(ed.locator(`[data-np-ed-name="${A}"]`)).toBeFocused();
+  await ed.locator(`[data-np-ed-remove="${A}"]`).click(); // 하나 남은 줄 → [+ 속성] 첫 칩
+  await settled(page, []);
+  await expect(ed.locator('[data-np-ed-add]').first()).toBeFocused();
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+  await page.keyboard.press('Escape');
+  await expect(ed).toHaveCount(0);
+  await expect(more(page, U(3))).toBeFocused();
+  expect(f.folders[2].props_def.every(p => p.removed)).toBe(true);
+  expect(f.errors).toEqual([]);
+});
+
+// 검증 남은 문제 2: PC 노트 속성 줄은 칸 종류(숫자·상태·글·체크·날짜)와 상관없이 값이 같은 x에서 시작한다(이름 칸 폭 고정, 숫자도 왼쪽 맞춤).
+test('PC 노트 속성 줄: 칸마다 값 시작 x가 같다 (PC 1280)', async ({ page }) => {
+  const def = [{ id: 'p_num00001', name: '금액', type: 'number', unit: '원' }, { id: 'p_stat0001', name: '상태가 긴 이름입니다', type: 'status', options: [{ id: 'o1', name: '진행', color: 2, group: 'doing' }] },
+    { id: 'p_text0001', name: '메모', type: 'text' }, { id: 'p_chk00001', name: '확인', type: 'check' }, { id: 'p_day00009', name: '날', type: 'date' }];
+  const f = await fixture(page, 1280, { defs: { 3: def }, props: { n3: { p_num00001: 714, p_stat0001: 'o1' } } });
+  await openNote(page, 'n3');
+  const box = propsBox(page);
+  await expect(box.locator('.np-row')).toHaveCount(def.length);
+  const xs = await box.evaluate(el => [...el.querySelectorAll('.np-val')].map(v => {
+    const first = v.firstElementChild.getBoundingClientRect().left;
+    const num = v.querySelector('input.np-num'); // 숫자 글자도 왼쪽에서 시작
+    return { box: Math.round(v.getBoundingClientRect().left), first: Math.round(first), align: num ? getComputedStyle(num).textAlign : 'left' };
+  }));
+  expect(new Set(xs.map(x => x.box)).size).toBe(1);
+  expect(new Set(xs.map(x => x.first)).size).toBe(1);
+  expect(xs.map(x => x.box)).toEqual(xs.map(x => x.first));
+  expect(xs.every(x => x.align === 'left' || x.align === 'start')).toBe(true);
+  expect(f.errors).toEqual([]);
+});
