@@ -32,7 +32,7 @@ for (const kind of ['주제', '글자']) {
     const saved = await nbBox(nbNode(page, `옮긴 ${kind}`));
     expect(Math.abs(saved.x - moved.x)).toBeLessThanOrEqual(3);
     expect(Math.abs(saved.y - moved.y)).toBeLessThanOrEqual(3);
-    expect(textRows.filter(t => t.body === `옮긴 ${kind}`)).toHaveLength(1);
+    await expect.poll(() => textRows.filter(t => t.body === `옮긴 ${kind}`).length).toBe(1); // 화면에는 저장 중 칸이 먼저 — 서버 흉내가 받을 때까지
     expect(errors).toEqual([]);
   });
 }
