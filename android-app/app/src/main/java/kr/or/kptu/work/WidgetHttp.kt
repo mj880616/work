@@ -76,6 +76,8 @@ class OkHttpWidgetHttp(
         when (request.method) {
             "GET" -> builder.get()
             "POST" -> builder.post(tracked ?: (request.body ?: "").toRequestBody(JSON))
+            // PHO5 ⑤: 닮은 사진 줄 다시 적기·옛 판 숫자 묶음 지우기만(본문 없음, 주소는 WidgetRules.allowed가 고정).
+            "DELETE" -> if (request.body == null && parts == null) builder.delete() else throw IOException("method")
             else -> throw IOException("method")
         }
         // 사진 올리기는 몇 MB라 시간 한도를 넉넉히(읽기·로그인 요청은 그대로 짧게).
