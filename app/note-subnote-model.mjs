@@ -240,7 +240,8 @@ export function placeSubnotes(value, kids) {
   const missing = order.map(k => String(k.id).toLowerCase()).filter(id => !has.has(id));
   if (missing.length) {
     changed = true;
-    if (content.length === 1 && emptyLine(content[0])) content = [];
+    // 빈 본문 하나뿐이면 블록만 — 다만 사업 보고 묶음 노트(하위가 모두 회차 노트)는 맨 위 빈 줄을 남긴다(NTB3: 눌러 바로 쓰는 자리, 서버가 만들 때 둠).
+    if (content.length === 1 && emptyLine(content[0]) && !(order.length && order.every(isReportNote))) content = [];
     content = content.concat(missing.map(subnoteBlock));
     missing.forEach(id => seen.push(id));
   }
