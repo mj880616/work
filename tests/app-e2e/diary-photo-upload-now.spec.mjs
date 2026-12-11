@@ -14,13 +14,14 @@ test.setTimeout(90000);
 test.use({hasTouch:true,isMobile:true,viewport:{width:412,height:915}});
 
 function slowServer(onBody){
- const state={pauseMs:40,done:0,fail:null};
+ const state={pauseMs:40,replyMs:0,done:0,fail:null};
  const server=http.createServer((req,res)=>{
   res.setHeader('access-control-allow-origin','*');res.setHeader('access-control-allow-headers','authorization,apikey,content-type');res.setHeader('access-control-allow-methods','POST,OPTIONS');
   if(req.method==='OPTIONS'){res.end();return;}
   const parts=[];
   req.on('data',d=>{parts.push(d);req.pause();setTimeout(()=>req.resume(),state.pauseMs);});
-  req.on('end',()=>{state.done++;const reply=onBody(Buffer.concat(parts));res.setHeader('content-type','application/json');res.writeHead(reply.status||200);res.end(JSON.stringify(reply.json));});
+  // replyMs: 다 받은 뒤 답을 늦춘다(서버가 Drive에 올리는 시간 흉내 — 요청 3665 ② 시험이 '아직 안 끝난 사진'을 확실히 붙든다).
+  req.on('end',()=>setTimeout(()=>{state.done++;const reply=onBody(Buffer.concat(parts));res.setHeader('content-type','application/json');res.writeHead(reply.status||200);res.end(JSON.stringify(reply.json));},state.replyMs));
  });
  return new Promise(r=>server.listen(0,'127.0.0.1',()=>r({state,server,base:`http://127.0.0.1:${server.address().port}`})));
 }
@@ -244,5 +245,85 @@ test('글 칸에 사진을 붙여 넣으면(폰 복사처럼 파일 이름 글�
  expect(row.attachments).toHaveLength(1);
  expect(row.metadata.body_photos).toEqual([row.attachments[0].drive_file_id]);
  expect(JSON.stringify(row.doc)).toContain('drive:'+row.attachments[0].drive_file_id);
+ expect(f.errors).toEqual([]);
+});
+
+// 요청 3665 ②: [저장]하면 편집창이 바로 닫히고 사진은 뒤에서 올린다 — 지금 보내는 한 장도 기다리지 않는다(노트와 같음).
+for(const width of [412,1280]){
+ test.describe(`즉시 닫기 ${width}`,()=>{
+  if(width===1280)test.use({hasTouch:false,isMobile:false,viewport:{width:1280,height:900}});
+  test(`보내는 중인 사진 한 장도 기다리지 않고 창이 닫히고, 그 사진은 뒤에서 그 하루 기록으로 올라간다(${width})`,async({page})=>{
+   const f=await fixture(page);f.srv.state.pauseMs=150;
+   await page.locator('#diaryRoot #newDiaryBtn').click();
+   const ed=editorOf(page);
+   await ed.locator('[data-diary-input]').setInputFiles(await photos(page,1));
+   await expect(ed.locator('.diary-thumb .up-tile-over').first()).toBeVisible();
+   await expect.poll(()=>f.writes.filter(w=>w.method==='POST').length).toBe(1);
+   await typeInto(page,field(ed),'바로 닫히는 합성 글');
+   await ed.locator('[data-diary-pending-comment]').first().fill('뒤에서 붙는 코멘트');
+   await ed.locator('[data-diary-save]').click();
+   await expect(ed).toBeHidden({timeout:5000});
+   // 창이 닫힐 때 사진은 아직 서버에 다 가지 않았다(기다리지 않음).
+   expect(f.srv.state.done).toBe(0);
+   const row=f.rows.find(r=>r.kind==='diary');
+   expect(row.raw_text).toBe('바로 닫히는 합성 글');
+   await expect(page.locator('#uploadDock')).toContainText(/하루 기록에 사진 1장 올렸어요/,{timeout:45000});
+   expect(row.attachments.map(a=>a.file_name)).toEqual(['IMG_1.jpg']);
+   await expect.poll(()=>row.metadata?.photo_comments?.[row.attachments[0].drive_file_id]).toBe('뒤에서 붙는 코멘트');
+   expect(row.raw_text).toBe('바로 닫히는 합성 글');
+   expect(f.errors).toEqual([]);
+  });
+ });
+}
+test('기다리지 않은 사진이 글 저장 사이에 먼저 저장돼 판이 옮겨져도, 글이 그대로면 다시 읽어 저장한다(그사이 바뀌었어요 없음)',async({page})=>{
+ const f=await fixture(page);f.srv.state.pauseMs=60;
+ await page.locator('#diaryRoot #newDiaryBtn').click();
+ const ed=editorOf(page);
+ await ed.locator('[data-diary-input]').setInputFiles(await photos(page,1));
+ await expect.poll(()=>f.writes.filter(w=>w.method==='POST').length).toBe(1);
+ await typeInto(page,field(ed),'겹친 저장 합성 글');
+ // 첫 글 저장을 사진 저장이 끝날 때까지 붙들어 둔다: 그사이 판(updated_at)이 옮겨져 첫 글 저장은 행 없음(거절)이 된다.
+ let held=0;
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_notes',async r=>{
+  if(r.request().method()==='PATCH'&&r.request().postDataJSON()?.raw_text!==undefined&&!held++){await expect.poll(()=>f.srv.state.done,{timeout:30000}).toBe(1);}
+  return r.fallback();
+ });
+ await ed.locator('[data-diary-save]').click();
+ await expect(ed).toBeHidden({timeout:30000});
+ const row=f.rows.find(r=>r.kind==='diary');
+ expect(row.raw_text).toBe('겹친 저장 합성 글');
+ expect(row.attachments.map(a=>a.file_name)).toEqual(['IMG_1.jpg']);
+ expect(f.writes.filter(w=>w.method==='PATCH'&&w.body.raw_text!==undefined).length).toBe(2);
+ await expect(page.locator('#diaryRoot [data-diary-status]')).toHaveText('하루 기록을 저장했어요.');
+ expect(f.errors).toEqual([]);
+});
+test('글 안 사진이 올라가는 중에 [저장]: 창이 바로 닫히고 그 자리는 \'사진 올리는 중…\'으로 남았다가, 다 올라가면 글 안 사진으로 채워진다',async({page})=>{
+ const f=await fixture(page);f.srv.state.replyMs=4000;
+ await page.locator('#diaryRoot #newDiaryBtn').click();
+ const ed=editorOf(page);
+ await typeInto(page,field(ed),'글 안 사진 합성 글');
+ const [file]=await photos(page,1);
+ await field(ed).evaluate((el,b64)=>{
+  const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+  const dt=new DataTransfer();dt.items.add(new File([bytes],'20261107_161200.jpg',{type:'image/jpeg'}));
+  el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));
+ },file.buffer.toString('base64'));
+ await expect(field(ed).locator('figure')).toHaveCount(1);
+ await expect.poll(()=>f.writes.filter(w=>w.method==='POST').length,{timeout:15000}).toBe(1);
+ await ed.locator('[data-diary-save]').click();
+ await expect(ed).toBeHidden({timeout:5000});
+ expect(f.srv.state.done).toBe(0);
+ await expect(page.locator('#diaryRoot [data-diary-status]')).toHaveText('하루 기록을 저장했어요. 글 안 사진 1장은 뒤에서 올려요.');
+ const row=f.rows.find(r=>r.kind==='diary');
+ expect(row.raw_text).toContain('글 안 사진 합성 글');
+ expect(JSON.stringify(row.doc)).toContain('"wait"');
+ const view=page.locator('#diaryRoot [data-diary-text-view]');
+ await expect(view.locator('[data-ed-wait] .ed-photo-mark')).toHaveText('사진 올리는 중…');
+ // 다 올라가면 그 자리가 글 안 사진(drive:<id>)으로 채워지고, 그날 사진이 아니라 글 안 사진으로 센다.
+ await expect.poll(()=>row.attachments.length===1&&JSON.stringify(row.doc||null).includes('drive:'+row.attachments[0].drive_file_id),{timeout:45000}).toBe(true);
+ expect(JSON.stringify(row.doc)).not.toContain('"wait"');
+ expect(row.metadata.body_photos).toEqual([row.attachments[0].drive_file_id]);
+ await expect(view.locator('[data-ed-wait]')).toHaveCount(0);
+ await expect(view.locator('img.ed-photo-img')).toHaveCount(1);
  expect(f.errors).toEqual([]);
 });
