@@ -277,4 +277,46 @@ class PhotoClipTest {
         assertTrue(PhotoClipRules.ocrWords(t, 0).isEmpty())
         assertTrue(PhotoClipRules.ocrWords("", 8).isEmpty())
     }
+
+    /** PHO3 ④(요청 #4092): 사진 속 글자에 내가 예전에 단 말이 들어 있으면 그 말을 자동 말(ocr:)로 — 띄어쓰기·글자 크기 무시, 글자 읽은 사진만. */
+    @Test
+    fun textHitsMyOwnWordsOnlyOnTextPhotos() {
+        val lock = fakeLock()
+        val m = fakeManifest(lock, size = 2)
+        val sign = { "가짜 공원 입구 · 오늘의 Menu 영업시간" }
+        val mine = listOf("가짜공원", "menu", "가짜바다", "가", "12345", "가짜공원 ")
+        fun scan(c: Int) = PhotoClipRules.scan(PhotoClipRules.pixels(photo(c), 2, m), ::fakeEncoder, sign, fakeWords, fakeDict, lock, m, mine)
+        // 회색 사진(간판 → 글자 읽음): 내 말 '가짜공원'(띄어 쓴 글자와 맞음)·'menu'(큰 글자 Menu와 맞음)가 ocr 자동 말로, 글자 낱말 상한과 따로.
+        val grey = scan(0xff808080.toInt())
+        val ocr = grey.filter { it.label == "ocr:7" }.map { it.word }
+        assertTrue(ocr.containsAll(listOf("가짜공원", "menu")))
+        assertFalse("가짜바다" in ocr)
+        assertEquals(1, ocr.count { it == "가짜공원" })
+        // 빨간 사진(글자 안 읽음): 내 말도 붙지 않는다.
+        assertTrue(scan(0xffff0000.toInt()).none { it.label == "ocr:7" })
+        // 규칙: 한 글자·숫자 줄·없는 말 빼고, 긴 말 먼저, 최대 개수.
+        assertEquals(listOf("가짜공원", "menu"), PhotoClipRules.mineHits("가짜 공원 MENU 가 12345", mine))
+        assertEquals(listOf("가짜공원"), PhotoClipRules.mineHits("가짜공원 menu", mine, 1))
+        assertTrue(PhotoClipRules.mineHits("", mine).isEmpty())
+        assertTrue(PhotoClipRules.mineHits("가짜공원", emptyList()).isEmpty())
+        // 서버로 보낼 줄 모양은 그대로(위젯 세션 허용 검사 통과).
+        val body = PhotoWordsRules.body("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", PhotoWordsRules.rows(9L, "2026-12-11", grey))
+        assertTrue(PhotoWordsRules.allowedBody(body))
+    }
+
+    /** PHO3 ④: 내 말 목록 읽기는 정해진 주소 하나(GET, 내 작업공간 id만)만 위젯 세션이 보낸다. */
+    @Test
+    fun myWordsUrlIsTheOnlyAllowedRead() {
+        val ws = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+        val url = PhotoWordsRules.mineUrl(ws)
+        assertTrue(WidgetRules.allowed("GET", url))
+        assertFalse(WidgetRules.allowed("POST", url))
+        assertFalse(WidgetRules.allowed("DELETE", url))
+        for (bad in listOf(url.replace(ws, "x"), url + "&word=eq.a", url.replace("origin=eq.me", "origin=eq.auto"), url.replace("select=word", "select=*"))) {
+            assertFalse(bad, WidgetRules.allowed("GET", bad))
+        }
+        assertEquals(listOf("가짜공원", "Menu"), PhotoWordsRules.mineWords("""[{"word":"가짜공원"},{"word":"Menu"},{"word":"menu"},{"word":" "},{"x":1},{"word":"${"가".repeat(31)}"}]"""))
+        assertTrue(PhotoWordsRules.mineWords("not json").isEmpty())
+        assertTrue(PhotoWordsRules.mineWords(null).isEmpty())
+    }
 }
