@@ -91,7 +91,7 @@ class PhotoFaceTest {
 
     // ── 모델 입력 ──
 
-    private val manifestJson = """{"kind":"photo-face","model":{"key":"mobilefacenet"},
+    private val manifestJson = """{"kind":"photo-face","model":{"key":"sface"},
         "input":{"name":"image","layout":"NCHW","size":112,"order":"RGB","mean":[0.5,0.5,0.5],"std":[0.5,0.5,0.5]},
         "output":{"name":"embedding","dim":128}}"""
 
@@ -253,7 +253,7 @@ class PhotoFaceTest {
     @Test
     fun faceModelLockAndFlavorSplit() {
         val lock = MiniJson.obj(MiniJson.parse(File("src/github/assets/photo-face/lock.json").readText()))!!
-        assertEquals("mobilefacenet", lock["model"])
+        assertEquals("sface", lock["model"])
         assertTrue((lock["release"] as String).startsWith("photo-face-"))
         val files = MiniJson.obj(lock["files"])!!
         assertTrue(files.isEmpty() || files.keys == setOf("face.onnx", "manifest.json"))

@@ -82,7 +82,7 @@ android {
         }
         github {
             assets.srcDir('../photo-clip-assets')
-            // PHOTO-사람 ① 시험판(설계 docs/design/photo-people.md 2-2절): 얼굴 숫자값 모델(MobileFaceNet ONNX)도 같은 방식 — 빌드 전에
+            // PHOTO-사람 ① 시험판(설계 docs/design/photo-people.md 2-2절): 얼굴 숫자값 모델(SFace ONNX)도 같은 방식 — 빌드 전에
             // android-app/scripts/fetch-photo-face.py가 lock.json 지문대로 받아 둔 폴더(photo-face-assets, git에서 빠짐). 지문표는 src/github/assets/photo-face/.
             assets.srcDir('../photo-face-assets')
         }

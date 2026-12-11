@@ -1,6 +1,6 @@
 name: Photo face model build
 
-# PHOTO-사람 ① 시험판(설계 docs/design/photo-people.md 2-2·6절): 폰 앱에 넣을 얼굴 숫자값 모델(MobileFaceNet, 112×112 → 128개 숫자)을
+# PHOTO-사람 ① 시험판(설계 docs/design/photo-people.md 2-2·6절): 폰 앱에 넣을 얼굴 숫자값 모델(OpenCV Zoo SFace, Apache-2.0, 112×112 → 128개 숫자)을
 # 공개 모델 저장소에서 받아 ONNX 한 파일로 맞추고 모양을 확인한다. 결과는 workflow artifact(30일)로만 둔다 — 앱 빌드는
 # android-app/scripts/fetch-photo-face.py가 lock.json 지문으로 받고, 공개 릴리스(photo-face-N) 보관은 폰 앱 릴리스 workflow가 한 번 한다.
 # 수동 실행 또는 이 파일·만드는 스크립트를 고친 PR에서만 돈다. 비밀값·쓰기 권한 없음. 사용자 사진·얼굴은 쓰지 않는다(합성 입력만).
@@ -53,7 +53,7 @@ jobs:
       - name: Upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: photo-face-mobilefacenet
+          name: photo-face-sface
           path: |
             dist/photo-face/face.onnx
             dist/photo-face/manifest.json

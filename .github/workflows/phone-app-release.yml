@@ -297,5 +297,5 @@ jobs:
           fi
           files+=("$lock")
           gh release create "$MTAG" --target "$RELEASE_SHA" --prerelease --latest=false --title "얼굴 숫자값 모델 $MTAG" \
-            --notes "폰 앱(github 판)에 넣는 얼굴 숫자값 모델 파일(MobileFaceNet ONNX, 112×112 얼굴 → 숫자값). 앱 빌드가 받아 lock.json 지문으로 확인한다. 라이선스 원문 확인은 다른 가입자에게 열기·플레이 판 배포 전에 한다(설계 docs/design/photo-people.md 7절)." \
+            --notes "폰 앱(github 판)에 넣는 얼굴 숫자값 모델 파일(OpenCV Zoo SFace ONNX, Apache-2.0, 112×112 얼굴 → 숫자값). 앱 빌드가 받아 lock.json 지문으로 확인한다. 라이선스 원문 확인은 다른 가입자에게 열기·플레이 판 배포 전에 한다(설계 docs/design/photo-people.md 7절)." \
             "${files[@]}"

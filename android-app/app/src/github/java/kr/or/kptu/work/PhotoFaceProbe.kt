@@ -30,7 +30,7 @@ import kotlin.random.Random
 
 /**
  * PHOTO-사람 ① 시험판(설계 docs/design/photo-people.md 6절 ①): 저장 없이 앱 메모리에서만 얼굴 찾기(ML Kit, 앱에 묶인 모델) →
- * 112×112 정렬 → 얼굴 숫자값(MobileFaceNet ONNX, 앱에 묶음 — 있을 때만) → 묶기 계산을 최신 사진 PROBE_PHOTOS장에 돌려 본다.
+ * 112×112 정렬 → 얼굴 숫자값(SFace ONNX, 앱에 묶음 — 있을 때만) → 묶기 계산을 최신 사진 PROBE_PHOTOS장에 돌려 본다.
  * - 숫자값·얼굴 상자·사진 번호는 이 객체 메모리에만 있고 끝나면 버린다. 서버·파일·로그·알림에 내지 않는다. 화면에는 숫자 요약 글만(PhotoFaceRules.stateMessage).
  * - 인식에 네트워크를 쓰지 않는다. 사진은 작은 그림(loadThumbnail)만 읽는다.
  * - 플레이 판에는 이 기능이 없다(src/play/java/…/PhotoFaceProbe.kt는 빈 판).

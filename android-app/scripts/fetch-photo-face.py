@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PHOTO-사람 ① 시험판: 앱에 넣을 얼굴 숫자값 모델 파일(MobileFaceNet ONNX, 수 MB)을 받아 지문(SHA-256)·크기를 확인한다.
+"""PHOTO-사람 ① 시험판: 앱에 넣을 얼굴 숫자값 모델 파일(OpenCV Zoo SFace ONNX, 수십 MB)을 받아 지문(SHA-256)·크기를 확인한다.
 
 사진 뜻 모델(fetch-photo-clip.py)과 같은 길이다: 우리 저장소 공개 릴리스(lock.json의 release, 예 photo-face-1)에서 받고,
 없으면 모델을 만든 workflow 실행(lock.json의 build_run, photo-face-build.yml)의 artifact에서 받는다(GITHUB_TOKEN, actions: read).
