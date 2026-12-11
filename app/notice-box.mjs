@@ -34,7 +34,7 @@ export function headHtml({title, count = 0, faint = '', open = null, countAttr =
 }
 // 줄 하나. id는 줄 표시(data-nbx-row), prefix는 내용 앞 작은 꼬리표(HTML, 이미 esc된 것), meta는 아래 작은 줄 왼쪽 글.
 // S52-20 HOME-잊지말기한목록(시안 docs/design/mockups/forget-one-list.html): 들어오는 곳이 달라도 같은 줄 하나.
-// - src: 아래 작은 줄 맨 앞 흐린 출처 꼬리표('텔레그램'·'가족'·'업데이트'·'챙길 것').
+// - src: 아래 작은 줄 맨 앞 흐린 출처 꼬리표('텔레그램'·'소식'·'가족'·'AI 제안'). 빈 글자면 꼬리표를 그리지 않는다(잊지 말기에 직접 넣은 줄, WORD-업데이트정리).
 // - hint: AI가 고른 맞는 버튼 하나(act 이름)를 굵게(누르는 건 사람 — 자동 처리 없음). why: 내용 아래 흐린 이유 한 줄('조직보고 · ○○').
 // - done: 처리한 줄(처리 전이 아닌 보기)은 버튼 대신 오른쪽 작은 상태 글('할 일로 보냄 · 11/7' 등).
 // - open: {attrs, label} 내용 줄을 누르면 원래 기록을 여는 글자 버튼(업데이트 줄). attrs는 이미 esc된 속성 글.
