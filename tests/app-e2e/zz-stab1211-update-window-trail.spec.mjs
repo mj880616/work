@@ -61,6 +61,7 @@ for(const copy of [1,2,3,4,5,6,7,8,9,10])for(const width of [1280]){
   const flush=()=>{test.info().annotations.at(-1).description=trail.join('\n');console.log('TRAIL-DUMP\n'+trail.join('\n'))};
   page.on('close',flush);
   const f=await fixture(page,width);
+  trail.push(`${Date.now()-T0} MARK ${await page.evaluate(()=>{window.__stabMark='m'+Math.random().toString(36).slice(2);return window.__stabMark})}`);
   const e=await openWriter(page,width);
   await expect(e.locator('[data-edw-place]')).toContainText('잊지 말기(미분류)');
   await typeInto(page,text(page),'쓰기에서 조직으로');
@@ -72,7 +73,7 @@ for(const copy of [1,2,3,4,5,6,7,8,9,10])for(const width of [1280]){
   await expect(page.locator('#toast')).toContainText('테스트 조직 기록에 저장했어요.');
   expect(f.orgs).toHaveLength(1);expect(f.orgs[0]).toMatchObject({organization_id:'o',raw_text:'쓰기에서 조직으로',created_by:'home-test'});expect(f.orgs[0].doc).toMatchObject({v:'ed1'});expect(f.notes).toEqual([]);
   // The next [+ 추가] → [업데이트] starts again at the basket, and a basket save carries the form.
-  trail.push(`${Date.now()-T0} EVAL-START (second open)`);let again;try{again=await openWriter(page,width)}catch(err){trail.push(`${Date.now()-T0} EVAL-ERROR`);flush();throw err}
+  trail.push(`${Date.now()-T0} EVAL-START (second open)`);let again;try{again=await openWriter(page,width)}catch(err){trail.push(`${Date.now()-T0} EVAL-ERROR ${String(err.message).split('\n')[0]}`);await page.waitForTimeout(1500);try{trail.push(`${Date.now()-T0} AFTER `+JSON.stringify(await page.evaluate(()=>({href:location.href,mark:window.__stabMark||null,len:history.length,idx:window.navigation?.currentEntry?.index,state:history.state,win:!!document.querySelector('#edWindow:not(.hidden)'),ready:document.querySelector('#appView')?.className}))))}catch(e2){trail.push('AFTER-ERR '+e2.message.split('\n')[0])}flush();throw err}
   await expect(again.locator('[data-edw-place]')).toContainText('잊지 말기(미분류)');
   await typeInto(page,text(page),'정리함 업데이트');
   await again.locator('[data-edw-save]').click();await expect(win(page)).toHaveCount(0);
