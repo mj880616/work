@@ -316,7 +316,7 @@ for(const width of [412,1280]){
   await save(page).click();
   await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
   await expect(f.box).toBeHidden();await noStale(page);
-  await expect.poll(()=>f.uploads.map(u=>u.name),{timeout:15000}).toEqual(OWN);
+  await expect.poll(()=>f.uploads.map(u=>u.name).sort(),{timeout:15000}).toEqual(OWN); // 요청 3669 2단계: 함께 올라가 끝나는 차례는 정해져 있지 않다
   await expect.poll(()=>{const w=JSON.stringify(f.writes.at(-1).body.doc);return [1,2,3].every(n=>w.includes(`"src":"drive:photo_${n}"`))&&!w.includes('"wait"');},{timeout:10000}).toBe(true);
   expect(f.errors).toEqual([]);
  });
