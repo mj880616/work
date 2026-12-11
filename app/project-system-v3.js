@@ -955,7 +955,7 @@ function paintArchive(){
  tabs.querySelectorAll('[data-ps3-archive-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ps3ArchiveTab===tab)));
  head.textContent=tab==='trash'?'휴지통':word('보관한 사업영역');
  hint.hidden=tab==='trash'&&trash.merged!==TRASH_STATE.READY;
- hint.textContent=tab==='trash'?word('삭제한 사업영역·담당조직·조직 기록·사업 보고·업무 자료 폴더·노트·잊지 말기·공유 페이지입니다. 자동으로 비우지 않으며, 영구 삭제는 직접 누를 때만 됩니다.'):word('삭제하지 않고 목록에서만 숨긴 사업영역입니다.');
+ hint.textContent=tab==='trash'?TRASH_TEXT.AUTO_PURGE:word('삭제하지 않고 목록에서만 숨긴 사업영역입니다.');
  if(tab==='trash')paintTrashList(box);else{trashSwipe?.stopPicking();void renderArchiveList()}
 }
 async function refreshTrash(){

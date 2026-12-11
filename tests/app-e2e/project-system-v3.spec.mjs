@@ -1225,7 +1225,7 @@ test('TRASH-다른삭제 3단계: 휴지통 탭에 자료실 폴더가 프로젝
   await expect(button).toHaveText('휴지통 2');
   await button.click();
   await expect(page.locator('#ps3ArchiveHeading')).toHaveText('휴지통');
-  await expect(page.locator('[data-ps3-archive-hint]')).toContainText('업무 자료 폴더');
+  await expect(page.locator('[data-ps3-archive-hint]')).toHaveText('30일 지나면 저절로 삭제돼요'); // TRASH-30일자동비우기: 옛 '자동으로 비우지 않으며…' 긴 글 대신 한 줄
   const first=page.locator('[data-ps3-trash-row="lf-t1"]'),second=page.locator('[data-ps3-trash-row="lf-t2"]');
   await expect(first).toContainText('합성 폴더');await expect(first).toContainText('업무 자료 폴더');await expect(first).toContainText('합성 사업');await expect(first).toContainText('하위 2개');await expect(first).toContainText('자료 5개');
   await expect(second).toContainText('사업영역 없음');
@@ -1259,7 +1259,7 @@ test('TRASH-다른삭제 5단계: 휴지통에 노트·잊지 말기가 종류·
   const button=page.locator('#ps3ArchiveBtn');
   await expect(button).toHaveText('휴지통 2');
   await button.click();
-  await expect(page.locator('[data-ps3-archive-hint]')).toContainText('노트·잊지 말기');
+  await expect(page.locator('[data-ps3-archive-hint]')).toHaveText('30일 지나면 저절로 삭제돼요'); // TRASH-30일자동비우기: 옛 '자동으로 비우지 않으며…' 긴 글 대신 한 줄
   const first=page.locator('[data-ps3-trash-row="nt-1"]'),second=page.locator('[data-ps3-trash-row="nt-2"]');
   await expect(first).toContainText('합성 교섭 결과 공유');await expect(first).toContainText('잊지 말기');await expect(first).toContainText('첨부 1개');await expect(first).toContainText('연결 2곳');
   await expect(second).toContainText('합성 정리 노트');await expect(second).toContainText('노트');await expect(second.locator('[data-ps3-trash-restore]')).toBeEnabled();

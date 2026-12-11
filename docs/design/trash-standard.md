@@ -217,6 +217,8 @@
 
 ### 6-3. 30일 자동 비우기 — 확인 결과와 설계(적용 안 함)
 
+> 2026-12-11 구현(TRASH-30일자동비우기, migration `20261212100000_trash_auto_purge`, 시험 `tests/auth-handoff/trash-auto-purge-db.test.mjs`): 아래 설계대로. 정한 것 — 예약 시각 UTC `27 19 * * *`(서울 04:27). 같은 이름 예약이 있으면 사전 확인에서 멈춘다(pg_cron `unschedule`은 이름이 없으면 오류라 첫 적용에 못 쓴다). 자료 폴더 묶음은 하위 폴더를 깊은 것부터 지운 뒤 뿌리를 지운다(lift가 자료 연결을 위로 올림 — 손으로 [영구 삭제]할 때는 하위 폴더가 다시 보이는 것과 다름). 화면 한 줄은 ui-words 기준대로 '30일 지나면 저절로 삭제돼요'(공용 `trash-box.js`, 사업 관리 휴지통 탭 안내도 같은 글). 사업 기록(`project_record`)은 #4164 적용 뒤 같은 모양 한 묶음을 더한다.
+
 - **확인 결과**: 앱 서버 휴지통(`deleted_at`)을 저절로 비우는 것은 **없다**. `supabase/migrations`에 휴지통 cron·자동 삭제 함수가 없고(`cron.schedule`은 `web2_feed_outside`·`web2_cron_history_trim` 등뿐), 사업 관리 휴지통 탭 안내도 '자동으로 비우지 않음'. 30일이 이미 있는 것은 사진(원드라이브, Edge)·폰 앱 휴지통·바깥 클라우드뿐이다.
 - **설계**(사용자 결정 '30일 자동'을 받은 뒤 별도 DB PR, 짝 파일 5개 `docs/ops-db-workflow.md` 확장 규칙 + cron 예약 등록 규칙):
   - 함수 `private.app_trash_auto_purge()` 하나: SECURITY DEFINER, `search_path=''`, **실행 권한은 아무 API 역할에도 주지 않음**(cron 전용, `revoke all ... from public, anon, authenticated, service_role`). 하는 일은 종류마다 `delete from <표> where deleted_at is not null and deleted_at < now() - interval '30 days'` 뿐. 이미 휴지통인 행이라 삭제 가로채기 트리거가 실제 삭제를 통과시킨다(`app_trash_purge`와 같은 길). 한 번에 종류마다 500행까지(나머지는 다음 날).
