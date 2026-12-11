@@ -1,0 +1,73 @@
+name: Photo face model build
+
+# PHOTO-사람 ① 시험판(설계 docs/design/photo-people.md 2-2·6절): 폰 앱에 넣을 얼굴 숫자값 모델(MobileFaceNet, 112×112 → 128개 숫자)을
+# 공개 모델 저장소에서 받아 ONNX 한 파일로 맞추고 모양을 확인한다. 결과는 workflow artifact(30일)로만 둔다 — 앱 빌드는
+# android-app/scripts/fetch-photo-face.py가 lock.json 지문으로 받고, 공개 릴리스(photo-face-N) 보관은 폰 앱 릴리스 workflow가 한 번 한다.
+# 수동 실행 또는 이 파일·만드는 스크립트를 고친 PR에서만 돈다. 비밀값·쓰기 권한 없음. 사용자 사진·얼굴은 쓰지 않는다(합성 입력만).
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/photo-face-build.yml
+      - scripts/photo-face/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: photo-face-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r scripts/photo-face/requirements.txt
+
+      - name: Build from Hugging Face ONNX
+        id: hf
+        continue-on-error: true
+        env:
+          HF_HUB_DISABLE_TELEMETRY: '1'
+        run: python3 scripts/photo-face/build.py --only hf --out dist/photo-face
+
+      # 허깅페이스에 ONNX가 없으면 qai-hub-models(공개 패키지)의 같은 모델을 torch로 내보낸다.
+      - name: Build from qai-hub-models (fallback)
+        if: steps.hf.outcome != 'success'
+        env:
+          HF_HUB_DISABLE_TELEMETRY: '1'
+        run: |
+          python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install "qai-hub-models[mobilefacenet]"
+          rm -rf dist/photo-face
+          python3 scripts/photo-face/build.py --only qai --out dist/photo-face
+
+      - name: Summary
+        if: always()
+        run: |
+          if [ -f dist/photo-face/report.md ]; then cat dist/photo-face/report.md >> "$GITHUB_STEP_SUMMARY"; fi
+          ls -la dist/photo-face || true
+
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: photo-face-mobilefacenet
+          path: |
+            dist/photo-face/face.onnx
+            dist/photo-face/manifest.json
+          retention-days: 30
+          if-no-files-found: error
