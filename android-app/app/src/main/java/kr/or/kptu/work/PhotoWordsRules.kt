@@ -14,6 +14,30 @@ object PhotoWordsRules {
     /** 겹침 무시로 넣기(①의 unique(workspace_id, source, item_key, word)). 이미 있는 줄(사람이 지운 자동 말 = 숨긴 줄 포함)은 건드리지 않는다. */
     const val URL = WidgetRules.SUPABASE + "/rest/v1/app_photo_words?on_conflict=workspace_id,source,item_key,word"
     const val PREFER = "resolution=ignore-duplicates,return=minimal"
+    /**
+     * PHO3 ④: 내가 단 찾는 말 목록 읽기(내 작업공간·origin me·숨김 아님, 낱말 칸만, 최근 500개). 소유자 RLS가 다시 본다.
+     * 사진 속 글자 맞추기에만 쓰고 메모리에만 둔다(폰에 저장하지 않음).
+     */
+    private const val MINE_PREFIX = WidgetRules.SUPABASE + "/rest/v1/app_photo_words?workspace_id=eq."
+    private const val MINE_SUFFIX = "&origin=eq.me&hidden_at=is.null&select=word&order=created_at.desc&limit=500"
+    const val MINE_LIMIT = 500
+    fun mineUrl(workspaceId: String): String {
+        require(WidgetRules.isUserId(workspaceId))
+        return MINE_PREFIX + workspaceId + MINE_SUFFIX
+    }
+    fun isMineUrl(url: String): Boolean =
+        url.startsWith(MINE_PREFIX) && url.endsWith(MINE_SUFFIX) &&
+            WidgetRules.isUserId(url.substring(MINE_PREFIX.length, url.length - MINE_SUFFIX.length))
+    /** 서버 답(JSON 배열 [{word}]) → 다듬은 낱말(겹침 하나로, 큰작은 글자 같게). 모양이 틀리면 빈 목록. */
+    fun mineWords(body: String?): List<String> {
+        val list = MiniJson.list(MiniJson.parse(body)) ?: return emptyList()
+        val out = LinkedHashMap<String, String>()
+        for (o in list.take(MINE_LIMIT)) {
+            val w = tidyWord(MiniJson.str(MiniJson.obj(o)?.get("word"))) ?: continue
+            out.putIfAbsent(w.lowercase(Locale.ROOT), w)
+        }
+        return out.values.toList()
+    }
     /** 한 번에 보내는 줄 수(설계 4-2: 200줄씩). */
     const val BATCH = 200
     /** 한 번 돌 때 볼 사진 수와 시간(WorkManager 한 번 10분 한도 안). */

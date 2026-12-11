@@ -34,7 +34,7 @@ class PhotoClip private constructor(
 ) : AutoCloseable {
 
     /** 작은 그림(긴 변 480 안) 한 장 → 찾는 말. */
-    fun scan(bitmap: Bitmap): List<PhotoWordsRules.Word> {
+    fun scan(bitmap: Bitmap, mine: List<String> = emptyList()): List<PhotoWordsRules.Word> {
         val s = manifest.size
         // build.py prep와 같이: 가운데 자르기 없이 정사각형으로 늘려 맞춤(양선형).
         val scaled = Bitmap.createScaledBitmap(bitmap, s, s, true)
@@ -45,7 +45,7 @@ class PhotoClip private constructor(
             if (scaled !== bitmap) scaled.recycle()
         }
         val input = PhotoClipRules.pixels(px, s, manifest)
-        return PhotoClipRules.scan(input, ::encode, { readText(bitmap) }, words, dict, lock, manifest)
+        return PhotoClipRules.scan(input, ::encode, { readText(bitmap) }, words, dict, lock, manifest, mine)
     }
 
     private fun encode(input: FloatArray): FloatArray {

@@ -470,6 +470,12 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 :is(.nb-text,.nb-card).nb-drop-swap { outline-style:solid; outline-color:color-mix(in srgb, var(--nb-link-on) 45%, transparent); }
 .nb-text.nb-drop-before { box-shadow:0 -3px 0 0 var(--nb-link-on); }
 .nb-text.nb-drop-after { box-shadow:0 3px 0 0 var(--nb-link-on); }
+/* BOARD-사진붙이기(요청 3673): 사진 카드 위·아래 가장자리에 놓으면 붙는 자리 = 보라 가로선. 묶음 안 사진을 고르면 묶음 바깥 점선(누르기는 아래 카드로). */
+.nb-card.nb-card-photo.nb-drop-before { box-shadow:0 -3px 0 0 var(--ds-project-purple); }
+.nb-card.nb-card-photo.nb-drop-after { box-shadow:0 3px 0 0 var(--ds-project-purple); }
+.nb-pile-frame { position:absolute; outline:1px dashed var(--ds-project-purple); outline-offset:3px; border-radius:var(--ds-radius-control); pointer-events:none; z-index:0; }
+.nb-pile-frame[hidden] { display:none; }
+.nb:not(.nb-wiring,[data-nb-small]) .nb-card.nb-pile-on:not(.nb-multi) .nb-rz { display:block; } /* ② 묶음 크기 손잡이: 묶음 안 사진을 고르면 */
 /* 글 고치기: 상자 안 글(.nb-tx)은 보이지 않게 폭·높이만 잡고, 입력칸이 그 위에 겹친다(상자가 글 길이만큼 늘고 줄어듦). */
 .nb-text.nb-editing { cursor:text; }
 .nb-text.nb-editing .nb-tx { visibility:hidden; min-width:4em; }

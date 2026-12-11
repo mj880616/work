@@ -26,6 +26,7 @@ import { treeEnter } from './helpers/tree-enter.mjs';
 import { dragPastEdge } from './helpers/drag-edge.mjs';
 import { phoneFolder } from './helpers/files-server.mjs';
 import { openRowMenuOn, SEL_BAR_MENU } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
+import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
 // STD-기본동작(docs/design/standard-interactions.md): 윈도우 탐색기·구글 드라이브·노션에서 당연한 기본 동작을 화면마다 같은 시험으로 반복 확인한다.
 // 기준표 항목 ID(K4·D4·S6·Z3…)를 시험 이름 앞에 붙인다. 새 목록·나무 화면이 생기면 아래 SCREENS 표에 한 줄 더한다.
 // 이름은 모두 지어낸 것이다. 서버 쓰기는 없다(가짜 서버).
@@ -1431,7 +1432,7 @@ async function keyNotes(page, width = 1280) {
   return { errors, rows, total: 3,
     focus: i => rows.nth(i).locator('[data-note-row]').focus(),
     picked: () => page.locator('#noteRows [data-nx-note].nx-picked').count(),
-    pickTwo: async () => { await rows.nth(0).locator('[data-note-row-more]').click(); await page.locator('#noteDocMenu [data-nx-select]').click(); await rows.nth(1).locator('[data-note-row]').click(); await expect(page.locator('#noteRows .nx-picked')).toHaveCount(2); await rows.nth(1).locator('[data-note-row]').focus(); },
+    pickTwo: async () => { await openNoteRowMenu(page, await rows.nth(0).getAttribute('data-nx-note'), { root: '#noteRows' }); await page.locator('#noteDocMenu [data-nx-select]').click(); await rows.nth(1).locator('[data-note-row]').click(); await expect(page.locator('#noteRows .nx-picked')).toHaveCount(2); await rows.nth(1).locator('[data-note-row]').focus(); },
     renameOpen: async () => { const input = page.locator('[data-note-title-input]'); await expect(input).toBeFocused(); await expect(input).toHaveValue(/가상 . 노트/); },
     field: screenFindLocator(page), // S70-54: 맨 위 칸(옛 [data-note-search])
     id: i => rows.nth(i).getAttribute('data-nx-note'),
@@ -1545,6 +1546,24 @@ test('S3 노트 폰 412: 줄 누르기 = 노트 열기 그대로(손가락은 �
   await s.rows.nth(0).locator('[data-note-row]').click();
   await expect.poll(() => noteDocOpen(page)).toBe(true);
   expect(await page.locator('#noteRows [data-nx-note].nx-picked').count()).toBe(0);
+  expect(s.errors).toEqual([]);
+});
+// K1 노트(LIST-DRAG 요청 3658 ⑤ — 노트 주간 점검 #3622 발견 5): 줄 메뉴 [삭제]·열린 노트 ⋯ [삭제]도 Delete 키와 같은 길 — 묻지 않고 휴지통 + [되돌리기].
+for (const width of [1280, 412]) test(`K1 노트 ${width}: 줄 메뉴 [삭제]·열린 노트 ⋯ [삭제] = Delete 키와 같은 길(묻지 않고 되돌리기)`, async ({ page }) => {
+  const s = await keyNotes(page, width);
+  const rowMenu = async id => { const more = page.locator(`#noteRows [data-note-row-more="${id}"]`); if (await more.count()) await more.click(); else await page.locator(`#noteRows [data-nx-note="${id}"] [data-note-row]`).click({ button: 'right', position: { x: 8, y: 8 } }); };
+  const a = await s.id(0);
+  await rowMenu(a);
+  await page.locator('#noteDocMenu [data-note-delete]').click();
+  await s.deleteOne(a);
+  // 열린 노트 ⋯ [삭제]
+  const b = await s.id(1);
+  await page.locator(`#noteRows [data-nx-note="${b}"] [data-note-row]`).click();
+  await expect.poll(() => noteDocOpen(page)).toBe(true);
+  await page.locator('[data-note-detail] [data-note-more]').filter({ visible: true }).first().click();
+  await page.locator('#noteDocMenu [data-note-delete]').click();
+  await expect.poll(() => noteDocOpen(page)).toBe(false);
+  await s.deleteOne(b);
   expect(s.errors).toEqual([]);
 });
 for (const [name, open] of KEY_SCREENS) test(`K1 ${name} PC 1280: Delete = 고른 것 지우기(되돌리기 있으면 바로·없으면 확인 창)`, async ({ page }) => {
