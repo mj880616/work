@@ -193,6 +193,7 @@ let parentColumn = null;
 let recordColumn = null;
 const RECORD_FIELDS = ',record_kind,record_ref';
 export const noteParentReady = () => parentColumn === true;
+// NRI2(요청 4088): 조직 노트(record_kind 'org')는 날짜 줄이 하나도 없어도 서버 함수로 저장하고 맨 위 [+ 기록]을 보인다 — 위 RECORD_FIELDS로 받는 record_kind를 읽는다. 읽기 전용(사람이 바꿀 수 없음 — 서버 지킴이).
 const noteFields = () => (parentColumn ? NOTE_FIELDS + ',parent_note_id' + (recordColumn ? RECORD_FIELDS : '') : NOTE_FIELDS);
 const missingParentColumn = error => /42703|PGRST204|parent_note_id|record_kind|record_ref|column .* does not exist/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`)
   && !/404|PGRST205|42P01/.test(`${error?.status || ''} ${error?.code || ''}`);
@@ -383,6 +384,10 @@ export async function saveRecordNoteDoc(id, {doc, version, tags}, rt = window.KP
   if (!row) throw Object.assign(new Error('노트를 찾지 못했어요.'), {code:'note_missing'});
   return row;
 }
+// NRI2: 조직 노트(조직 기록 폴더의 그 조직 노트 — 날짜 줄을 넣으면 조직 기록이 되는 노트)인지. 서버가 붙인 종류 칸으로만 안다.
+export const isOrgNote = note => !!note && note.record_kind === 'org';
+// 기록 노트(서버 함수로 저장하는 노트)인지: 조직 노트이거나, 읽은 본문 맨 위 단에 날짜 줄이 있으면. 저장 길·노트 날짜 칸이 이 한 곳을 본다.
+export const isRecordLineNote = note => isOrgNote(note) || recordLinesOf(note?.doc).length > 0;
 // 기록 노트(조직 노트)인지: 읽은 본문 맨 위 단에 날짜 줄(record_line)이 있으면. 저장 길·지운 칩 확인에 쓴다.
 export function recordLinesOf(doc) {
   const list = doc && doc.v === 'ed1' && Array.isArray(doc.doc?.content) ? doc.doc.content : [];

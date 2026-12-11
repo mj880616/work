@@ -27,7 +27,7 @@ import { formatSeoulTime, seoulDateKey } from './meeting-time.js';
 // [+ 새 노트](data-note-new, 폰은 아래 전환 줄 끝 네모 작은 +)가 처음부터 큰 쓰기 창(note-window.js, ED③ 노트)을 연다.
 // basket.js owns the [메모 | 노트] switch and decides when this host is shown.
 import './enter-save.js'; // UI-엔터저장: shared Enter-to-save rule for the data-enter-save roots below
-import { noteParentReady, createNoteDoc, readNoteDocs, readNoteDoc, detachNoteFile, saveNoteDoc, saveNoteTags, saveNoteDay, saveNoteProps, moveToBasket, noteState, validateNoteTitle, validateNoteBody, sortNotes, notePinnedAt, setNotePinned, setNoteFolderRef, setNoteParent, setNoteOrder, noteBlockEdit, setNoteBlockEdit, recordLinesOf } from './basket-data.js';
+import { noteParentReady, createNoteDoc, readNoteDocs, readNoteDoc, detachNoteFile, saveNoteDoc, saveNoteTags, saveNoteDay, saveNoteProps, moveToBasket, noteState, validateNoteTitle, validateNoteBody, sortNotes, notePinnedAt, setNotePinned, setNoteFolderRef, setNoteParent, setNoteOrder, noteBlockEdit, setNoteBlockEdit, recordLinesOf, isOrgNote, isRecordLineNote } from './basket-data.js';
 // NOTE-탐색기(2026-10-28 09:24·10:34·11:01): 폴더 안 폴더(app_note_folders, 100단), 한 줄 노트, 끌어 옮기기·선택 모드·되돌리기.
 import { readNoteFolders, createNoteFolder, updateNoteFolder, deleteNoteFolder, setNoteFolderColor, setNoteFolderSort, setNoteFolderProps } from './note-folders-data.js';
 import { paintNoteProps, openPropsEditor, closePropsEditor } from './note-props.js'; // NTP 노트 속성(요청 3640번): 속성 줄·폴더 [속성 칸…] 창
@@ -76,6 +76,7 @@ import {docIconBtn} from './icons.js';
 import { zoomFoldControl, zoomScale, bindZoomKeys, NOTE_ZOOM_EVENT } from './note-zoom.js'; // NOTE-내용확대축소: 노트 글·HTML 첨부 내용만 배율 // NOTE-목록에파일놓기: 목록에 PC 파일을 놓으면 그 파일로 새 노트 창
 import { mountLineWidth } from './line-width.js'; // NOTE-글폭: 노트 글 줄 폭 손잡이
 // ED③ 노트: the note's body is the new editor (note-body.js); its big window is note-window.js.
+import { dropEmptyNewLines } from './record-line-model.mjs';
 import { paintDoc, paintMarkdownPhotos, docCopy, mountEditField, notePhotos, noteFiles, startValue, paintSubnoteRows } from './note-body.js';
 import { prepareSave } from './ed-window-model.mjs';
 import { toPlain } from './ed-text.mjs';
@@ -187,7 +188,9 @@ const PIN_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="t
 const LOCKED = '잠김';
 // RT1(요청 3677, UI-원문막대A안): 노트 읽기 머리 [복사][⋯]는 저장한 글·읽을 거리 글 보기와 같은 공용 아이콘 단추(icons.js docIconBtn,
 // 모양은 ui-standard.css .ds-doc-icon 한 곳 — 보이는 --ds-compact-height 정사각·선 없음·누르는 범위 44px). 동작 표시(data-*)는 그대로.
-const NOTE_HEAD_ICONS = docIconBtn({icon: 'copy', label: '복사', attrs: 'data-note-telegram'})
+// NRI2(요청 4088, docs/design/note-record-input.md 2-1): 조직 노트 머리 [+ 기록] — 작은 글자 단추(굵지 않음). 조직 노트일 때만 보인다(paintRead가 연 노트로 한 번에 정함).
+const NOTE_HEAD_ICONS = '<button type="button" class="row-act note-add-record" data-note-add-record aria-label="기록 한 줄 더하기" hidden>+ 기록</button>'
+  + docIconBtn({icon: 'copy', label: '복사', attrs: 'data-note-telegram'})
   + docIconBtn({icon: 'more', label: '이 노트 메뉴', cls: 'basket-more-trigger', attrs: 'data-note-more data-ctx="area" aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu"'});
 function showToast(message) {
   const toast = document.querySelector('#toast'); if (!toast) return;
@@ -1526,7 +1529,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // 기록 노트(본문에 날짜 줄이 있음)는 날짜를 기록이 정하므로 노트 날짜를 글로만 보인다(바꾸려면 본문 날짜 줄).
   const noteDaysHtml = note => {
     const at = noteDayAt(note), key = at ? seoulDateKey(new Date(at)) : '';
-    const fixed = recordLinesOf(note.doc).length > 0;
+    const fixed = isRecordLineNote(note);
     const main = fixed || !key
       ? `<time class="note-meta-day-text" datetime="${esc(at)}">노트 날짜 ${esc(dayOnly(at))}</time>`
       : `<span class="note-meta-day-field"><span aria-hidden="true">노트 날짜</span><input type="date" data-note-day value="${esc(key)}" aria-label="노트 날짜"></span>`;
@@ -1716,6 +1719,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (title) title.textContent = selected.title || '노트';
     sendWhere(selected.title || '제목 없음');
     detail.querySelector('[data-note-telegram]').hidden = !noteCopyPayload(selected);
+    detail.querySelector('[data-note-add-record]').hidden = !isOrgNote(selected);
     const owner = scope(), id = selected.id;
     // BUG-노트HTML표시: .html attachments show in the same sandboxed frames as the memo read view (html-frame.js),
     // under the body text. A note whose only content is HTML has no "no body" sentence.
@@ -1930,10 +1934,18 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       // NOTE-제목서식줄고정(S61-16 ②): 제목 칸은 서식 줄과 한 묶음으로 편집기 위 띠에 들어가 위에 붙는다(닫으면 제자리로 돌아온다).
       // NTB2: 편집기는 하위 노트 블록을 놓은 본문으로 연다(블록 없는 하위 노트는 끝에, 옛 링크 줄은 블록으로 — 저장할 때 그 모양으로 굳는다).
       const made = await mountEditField(host, selected, {photos:photosFor(id), files:filesFor(id), lead:f.title.closest('label'), blocks:blocksFor(id), noteLinks:linksFor(id), tasks:noteTaskProvider(id, {rt}),
-        shape:value => (noteParentReady() ? placeSubnotes(value, childrenOf(notes, id)).value : value)});
+        shape:value => (noteParentReady() ? placeSubnotes(value, childrenOf(notes, id)).value : value), records:isOrgNote(selected) ? {org:true} : null});
       if (run !== epoch || !editing || selected?.id !== id || !host.isConnected) { made.destroy(); return; }
       field?.destroy(); field = made; subsBase = made.getValue(); paintEditTags();
     } catch { if (run === epoch && editing) say('수정 화면을 열지 못했어요. 다시 눌러 주세요.'); }
+  }
+  // NRI2 조직 노트 머리 [+ 기록]: 수정 화면을 열고(이미 열려 있으면 그대로) 맨 위에 오늘 날짜 줄 + 빈 줄, 커서는 그 줄.
+  async function addRecord() {
+    if (!selected || !isOrgNote(selected) || busy) return;
+    const id = selected.id;
+    if (!editing) await startEdit();
+    if (selected?.id !== id || !editing || !field) return;
+    field.addRecordLine?.();
   }
   const dropField = () => { field?.destroy(); field = null; fieldBase = null; fieldText = null; photoTouched = false; editTagList = null; subsBase = null; };
   // NOTE-노션편집 ①(나): '블록 편집'(손잡이 ⋮⋮) 켜기·끄기. 이 노트에서 고른 값(metadata.block_edit)이 먼저, 없으면 내 기본값(view_prefs.note_blocks), 없으면 끔(글쓰기).
@@ -2206,8 +2218,10 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const prep = prepareSave({value:field.getValue(handOff ? {waiting:true} : undefined), limit:100000});
     if (!prep.ok) { say(prep.message); return {ok:false, message:prep.message}; }
     // NTR3 기록 노트(읽은 본문에 날짜 줄이 있음): 서버 함수로 저장 — 같은 거래에서 조직 기록도 고친다. 칩을 지운 기록은 휴지통으로 가므로 먼저 묻는다.
-    const recordBase = recordLinesOf(selected.doc), record = recordBase.length > 0;
+    const recordBase = recordLinesOf(selected.doc), record = isRecordLineNote(selected);
     if (record) {
+      // NRI2: 새로 넣고 글을 쓰지 않은 날짜 줄은 저장하지 않는다(빈 기록을 만들지 않음 — 설계 2-1).
+      const kept0 = dropEmptyNewLines(prep.value, recordBase); prep.value = kept0.value;
       const kept = new Set(recordLinesOf(prep.value)), gone = recordBase.filter(rid => !kept.has(rid)).length;
       if (gone && !(await askConfirm(detail.querySelector('[data-note-save]'), {text:`날짜 칩을 지운 기록 ${gone}개는 휴지통으로 가고 주간 보고·업무일지에서 빠져요. 저장할까요?`, ok:'저장', danger:true}))) return {ok:false, message:''};
     }
@@ -3388,6 +3402,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     else if (b.hasAttribute('data-note-save')) void save();
     else if (b.hasAttribute('data-note-big-write')) openBigWriter();
     else if (b.hasAttribute('data-note-telegram')) void telegram(selected, b);
+    else if (b.hasAttribute('data-note-add-record')) void addRecord();
     else if (b.hasAttribute('data-note-back')) void askClose(b); // UI-화면정리 C: 폰 노트 읽기·수정의 '‹ 노트'(정리함 상세의 '‹ 정리함'과 같은 모양)
     else if (b.hasAttribute('data-note-reload')) void reload();
     else if (b.hasAttribute('data-tag-add')) (editing ? editPick : readPick)?.toggle();

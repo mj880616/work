@@ -564,6 +564,15 @@
 .ed-input .ed-rec-unchip{min-width:var(--ds-touch-min,1.6em);min-height:1.6em;padding:0;border:0;border-radius:var(--ds-chip-radius,999px);background:transparent;color:inherit;font:inherit;line-height:1;cursor:pointer}
 .ed-input .ed-rec-unchip:hover,.ed-input .ed-rec-unchip:focus-visible{background:var(--kptu-surface);color:var(--kptu-text)}
 .ed-input .ed-rec-line .ed-rec-text{flex:1;min-width:1em}
+/* NRI2(docs/design/note-record-input.md 2-2 가안): 조직 노트의 날짜 줄 = 조직 기록에 등록된 줄 — 칩을 옅은 초록으로 채우고 작은 ✓(색을 못 봐도 보임).
+   모양만 같은 줄(다른 노트, 다음 PR)은 테두리만. 옮긴 줄은 잠깐 옅게 칠한다(한 번 도는 칠함). */
+.ed-doc .ed-rec-date,.ed-input .ed-rec-chip{background:var(--kptu-primary-soft);color:var(--kptu-primary-text)}
+.ed-doc .ed-rec-date::after,.ed-input .ed-rec-chip::after{content:"✓";margin-left:.25em;font-size:.85em}
+.ed-input .ed-rec-chip::after{order:1;margin:0 .1em 0 0}
+.ed-input .ed-rec-unchip{order:2}
+.ed-input .ed-rec-line.is-moved{animation:ed-rec-moved .9s ease-out}
+@keyframes ed-rec-moved{from{background:var(--kptu-warning-soft)}to{background:transparent}}
+@media (prefers-reduced-motion:reduce){.ed-input .ed-rec-line.is-moved{animation:none}}
 
 /* NTB2 하위 노트 블록(docs/design/note-child-blocks.md 가안): 노트 그림 + 제목 한 줄, 목록 줄 높이. 읽기(button)·편집기(div) 같은 모양. */
 .ed-doc .ed-subnote{display:flex;align-items:center;gap:.45em;width:100%;box-sizing:border-box;margin:.15em 0;padding:.2em .3em;border-radius:var(--ds-radius-control,8px);color:var(--kptu-ink);line-height:1.5;text-decoration:none;cursor:pointer}
