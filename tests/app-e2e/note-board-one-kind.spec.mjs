@@ -134,6 +134,7 @@ test('PC 1280: 노트 카드·연결점에서 뻗은 칸·상자를 왼쪽 끝(�
   await page.keyboard.type('뻗은 칸'); await page.keyboard.press('Enter');
   const grown = nbNode(page, '뻗은 칸');
   await expect(grown).toHaveCount(1);
+  await expect(grown).not.toHaveClass(/nb-pending/); // 흔들림 이슈 4075: 저장 중(임시) 칸은 끌 수 없다 — 저장된 뒤 끈다
   const zero = await page.locator('[data-nb-card="n1"]').evaluate(el => el.getBoundingClientRect().left); // 카드는 이미 좌표 0보다 왼쪽
   const gb = await nbBox(grown);
   await dragBy(page, grown, Math.max(zero, 40) - gb.x - 20);
