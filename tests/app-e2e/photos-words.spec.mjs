@@ -208,12 +208,19 @@ async function openViewerInfo(page, id) {
 const infoNames = page => infoPanel(page).evaluate(dl => [...dl.querySelectorAll('dt')].map(dt => dt.textContent));
 const infoChips = page => infoPanel(page).locator('dd[data-strip-words] .pi-chip');
 // PHO3-fix(UI-버튼기준): 누르는 칸 세로 범위 — 단추 가운데 세로줄에서 위아래 --kptu-touch-target/2-1 지점까지 그 단추가 눌리는지(::after 범위 포함).
-const tapSpan = loc => loc.evaluate(el => {
-  const t = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kptu-touch-target'));
-  const r = el.getBoundingClientRect(), x = r.left + r.width / 2, cy = r.top + r.height / 2, half = t / 2 - 1;
-  const hit = y => el.contains(document.elementFromPoint(x, y));
-  return { target: t, visible: Math.round(r.height), ok: hit(cy - half) && hit(cy + half) && hit(cy) };
-});
+// STAB-main간헐(#4134): 정보 칸은 사진이 다 받아지면(불러오기 시간 줄)·위치가 오면 통째로 다시 그려 칩 요소가 바뀐다(photo-strip.js paintInfo).
+// locator.evaluate는 요소를 찾은 뒤 따로 재므로, 그 사이에 다시 그려지면 떨어져 나간 옛 요소(크기 0, 0,0 자리)를 재어 '누르는 범위' 단언이 깨졌다(CI에서만).
+// 화면에 붙어 있는 요소를 잰 값이 나올 때까지 다시 찾아 재고, 단언은 그 값에 그대로 한다(기준은 낮추지 않음).
+const tapSpan = async loc => {
+  let s = null;
+  await expect.poll(async () => (s = await loc.evaluate(el => {
+    const t = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kptu-touch-target'));
+    const r = el.getBoundingClientRect(), x = r.left + r.width / 2, cy = r.top + r.height / 2, half = t / 2 - 1;
+    const hit = y => el.contains(document.elementFromPoint(x, y));
+    return { attached: el.isConnected, target: t, visible: Math.round(r.height), ok: hit(cy - half) && hit(cy + half) && hit(cy) };
+  })).attached).toBe(true);
+  return s;
+};
 
 for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 }, true], ['PC 1280', { width: 1280, height: 860 }, false]]) {
   test.describe(name, () => {
