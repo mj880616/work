@@ -91,6 +91,8 @@ for (const [name, size] of [['PC 1280', {width: 1280, height: 860}], ['폰 412',
     expect(rep.slice(0, 2).map(n => n.type)).toEqual(['paragraph', 'record_body']); // 끝 빈 줄은 편집기가 늘 둔다
     expect(rep[0].content).toEqual([{type: 'text', text: '손 메모'}]);
     expect(rep[1]).toEqual(body(REP));
+    // 저장이 끝나 읽기 화면으로 돌아온 뒤에 뒤로가기(저장 중이면 '저장하지 않고 돌아갈까요?' 확인창이 떠 닫히지 않는다 — 시험의 경합).
+    await expect(page.locator('[data-note-detail] [data-note-editor]')).toBeHidden();
     await page.evaluate(() => history.back());
     await expect(page.locator('[data-note-detail]')).toBeHidden();
     field = await openEdit(page, ORG);
