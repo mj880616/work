@@ -236,8 +236,10 @@ function syncMobile(){
   const home=phone?settings:mobileAccount.panel;
   if(mobileAccount.profile.parentElement!==home){
     if(activeAccount)closeAccount();
-    // 폰: 설정 링크 묶음(내 프로필 다음 '설정' 줄) / 운영 줄 + 로그아웃. PC: 계정 메뉴 한 목록에 같은 순서('설정' 줄 없음 — 오른쪽 위 [⚙ 설정]).
-    if(phone){const [first,...rest]=settingsRows(mobileAccount);settings.append(first,sheetSettings,...rest);ops.append(...opsRows(mobileAccount),logoutButtons[0])}
+    // 폰: 설정 링크 묶음(내 프로필 다음 '설정' 줄) / 운영 줄. PC: 계정 메뉴 한 목록에 같은 순서('설정' 줄 없음 — 오른쪽 위 [⚙ 설정]) + 맨 끝 로그아웃.
+    // MENU-폰막대(요청 #4123, 2026-12-11 사용자 "로그아웃은 둘 다에서 프로필 안으로 넣어"): 폰·펼친 폴드 [메뉴] 창에는 로그아웃이 없다 — 내 프로필 화면 맨 아래
+    // 한 곳(profile-settings.js). 공용 로그아웃 단추(#logoutBtn)는 PC 계정 메뉴 자리에 그대로 둔다(폰에서는 그 메뉴가 보이지 않는다).
+    if(phone){const [first,...rest]=settingsRows(mobileAccount);settings.append(first,sheetSettings,...rest);ops.append(...opsRows(mobileAccount))}
     else{sheetSettings.remove();mobileAccount.panel.append(...settingsRows(mobileAccount),...opsRows(mobileAccount),logoutButtons[0])}
   }
   syncKeyboard();

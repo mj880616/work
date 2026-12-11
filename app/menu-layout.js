@@ -6,7 +6,6 @@
 import {holdToast as kptuHoldToast} from './small-notice.js'; // UI-작은알림자리: #toast도 위쪽·2초·올려 두면 멈춤(시계 하나)
 import {viewPrefs} from './view-prefs.js';
 import {ITEMS, MENU_ICON, itemOf, viewOf, normalizeLayout, layoutToPrefs, isDefaultLayout, defaultLayout, moveItem, stepItem, sameLayout, withFeatures, phoneSplit} from './menu-model.mjs';
-import {WIDE_BAR_QUERY} from './screen-width.mjs';
 import {myFeaturesOrNull} from './my-features.js';
 
 // base = 저장되는 전체 순서, layout = 화면에 그리는 순서(운영자 기능이 없는 메뉴를 뺀 것, off = 뺀 이름). MULTI-처음쓰는사람 ④.
@@ -36,11 +35,9 @@ export function itemButtonHtml(item, where, list = features) {
 export const SHEET_TAIL_LINE = '<span class="mobile-menu-tail-line" role="separator" data-menu-tail-line></span>';
 const toNodes = html => { const tpl = document.createElement('template'); tpl.innerHTML = html; return [...tpl.content.children]; };
 
-// FBB1 펼친폴드하단바(요청 3951번): 펼친 폴드(600~760px)면 하단바가 저장된 칸 + 그 다음 2칸이고, 그 2칸은 [메뉴] 창에서 빠진다(menu-model.mjs phoneSplit).
-// 폭 판정은 이 한 곳(wideBar)이고, 접고 펼칠 때(폭 구간이 바뀔 때)도 아래 change 처리 한 곳에서 같은 paintPhone으로 다시 그린다.
-const wideBar = globalThis.matchMedia?.(WIDE_BAR_QUERY) || null;
-const isWide = () => !!wideBar?.matches;
-const phoneNow = () => phoneSplit(layout, isWide());
+// MENU-폰막대(요청 #4123): 폰 하단바(접은 폰·펼친 폴드 모두)는 숨긴 메뉴를 뺀 모든 메뉴, [메뉴] 창에는 메뉴 줄이 없다(menu-model.mjs phoneSplit).
+// 폭에 따라 칸이 달라지지 않으므로 접고 펼칠 때 다시 그리지 않는다(옛 FBB1 펼친 폴드 +2칸 판정은 없앴다).
+const phoneNow = () => phoneSplit(layout);
 // FBB2 빈묶음선없음: [메뉴] 창의 메뉴 묶음(구분선 + nav)은 이 그리기 한 곳이 그리거나 뺀다. 묶음이 비면(펼친 폴드에서 남은 메뉴가 모두 하단바로
 // 올라갔거나, 어느 폭이든 하단바 밖 메뉴를 모두 숨겼을 때) 구분선과 묶음을 화면에 두지 않는다(숨김 표시가 아니라 DOM에서 뺌).
 // 빼 둔 동안에도 같은 노드를 다시 붙이도록, 그리기 전(모듈을 읽을 때) 한 번 잡아 둔다. [메뉴] 창 끌기(topbar-actions.js)도 이 노드를 쓴다.
@@ -74,8 +71,8 @@ function paintPhone() {
 export function apply(next, {announce = true} = {}) {
   base = normalizeLayout(next);
   layout = withFeatures(base, features);
-  // 처음 모양(index.html)은 접은 폰의 기본 구성이다. 펼친 폴드면 기본 구성이어도 첫 그리기 전에 한 번 그린다(+2칸).
-  if (rendered || isWide() || !isDefaultLayout(base) || layout.off.length || layout.trimmed) { paintPhone(); rendered = true; }
+  // 처음 모양(index.html)은 폰 기본 구성(하단바에 모든 메뉴, [메뉴] 창 메뉴 줄 없음)이다 — 어느 폭이든 같다.
+  if (rendered || !isDefaultLayout(base) || layout.off.length || layout.trimmed) { paintPhone(); rendered = true; }
   window.KPTURouter?.syncNavigation?.();
   if (announce) window.dispatchEvent(new CustomEvent('kptu:menu-layout-applied', {detail: {layout: structuredClone(layout)}}));
 }
@@ -135,15 +132,10 @@ export function step(id, dir) {
 window.KPTUMenuLayout = {current, phone, currentFeatures, apply, moveFromSheet, setLayout, resetLayout, move, step, items: ITEMS, menuIcon: MENU_ICON, sameLayout};
 
 // 처음 구성이어도 시작 때 받은 기능 답으로 빠질 줄·바뀔 칸(운영자 기능 없는 [읽기] → 저장한 글)이 있으면 그 자리에서 한 번 그린다(첫 그리기 전).
-// FBB1: 펼친 폴드면 처음 모양(접은 폰 기본)과 다르니 그 자리에서 그린다.
-const first = () => { const saved = fromPrefs(); if (!sameLayout(saved, base) || !isDefaultLayout(saved) || layout.trimmed || layout.off.length || (isWide() && !rendered)) apply(saved); void loadFeatures(); };
+const first = () => { const saved = fromPrefs(); if (!sameLayout(saved, base) || !isDefaultLayout(saved) || layout.trimmed || layout.off.length) apply(saved); void loadFeatures(); };
 window.addEventListener('kptu:session-changed', () => { features = null; void Promise.resolve().then(loadFeatures); });
 window.addEventListener('kptu:view-prefs-ready', first, {once: true});
 if (viewPrefs.status() === 'ok') first();
-// 서버 순서를 못 읽은 채 시작했으면(pending·error, 이미 끝난 알림) 펼친 폴드는 기본 순서로 +2칸을 그린다.
-else if (['pending', 'error'].includes(viewPrefs.status()) && isWide()) apply(base);
-// 접기·펼치기: 폭 구간이 바뀌면 같은 그리기 한 곳으로 하단바·[메뉴] 창을 다시 그린다(칸 수만 바뀌고 저장값은 그대로).
-wideBar?.addEventListener?.('change', () => { rendered = true; apply(base); });
 // 서버가 menu_layout을 거절하면(DB가 아직 모를 때) 서버가 아는 순서로 돌아가고 알린다.
 window.addEventListener('kptu:view-prefs-rejected', event => {
   if (!event.detail?.paths?.includes('menu_layout')) return;

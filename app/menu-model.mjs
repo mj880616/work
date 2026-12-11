@@ -348,16 +348,14 @@ export function pcMoveFor(layout, id, slot) {
 }
 // 폰 하단바에서 이 화면이 어느 칸의 것인가. 칸 이름은 항목 id. 하단바에 없는 화면은 null([메뉴] 칸이 지금 화면).
 export const barItemForView = (layout, view, noteMode = false) => barItemIn(normalizeLayout(layout).bar, view, noteMode);
-// FBB1 펼친폴드하단바(요청 3951번): 펼친 폴드(screen-width.mjs WIDE_BAR_QUERY)의 폰 하단바는 저장된 하단바 칸 + 그 다음 WIDE_BAR_EXTRA개다.
-// '그 다음'은 메뉴 수정의 사용자 순서(위 메뉴 → 아래 붙는 메뉴, 숨긴 메뉴 제외) 그대로이고, 저장 칸은 새로 만들지 않는다(bar·BAR_MAX 그대로).
-// 하단바로 올라간 칸은 [메뉴] 창 목록에서 빠진다(같은 메뉴가 두 번 보이지 않게). layout은 화면에 그리는 순서(withFeatures 결과)를 그대로 받는다.
-// fromRest·fromTail: 위 메뉴·아래 칸 맨 앞에서 하단바로 올라간 개수([메뉴] 창 끌기의 자리 번호를 저장 순서 자리로 바꿀 때 쓴다).
-export const WIDE_BAR_EXTRA = 2;
-export function phoneSplit(layout, wide = false) {
+// MENU-폰막대(요청 #4123, 2026-12-11 사용자 "폰화면 메뉴를 폴드 펼침 처럼 바꿔줘 파일 읽기도 저기 아래 넣어주고"): 폰 하단바(접은 폰·펼친 폴드, ~760px)는
+// 숨긴 메뉴를 뺀 모든 메뉴다 — 순서는 메뉴 수정의 사용자 순서(하단바 칸 → 위 메뉴 → 아래 붙는 메뉴, PC 왼쪽 메뉴와 같은 순서) 그대로.
+// 옛 FBB1(펼친 폴드만 +2칸)을 이 규칙이 대신한다. 저장 칸은 새로 만들지 않는다(bar·BAR_MAX 그대로 — 서버 검사 bar ≤ 6을 건드리지 않음).
+// 그래서 [메뉴] 창에는 메뉴 줄이 없다(계정 줄만, FBB2가 빈 묶음을 DOM에서 뺀다). wide는 옛 호출과 맞추려 받기만 한다(폭에 따라 달라지지 않음).
+// fromRest·fromTail: 위 메뉴·아래 칸에서 하단바로 올라간 개수(전부).
+export function phoneSplit(layout, wide = false) { // eslint-disable-line no-unused-vars
   const bar = [...(layout?.bar || [])], rest = [...(layout?.rest || [])], tail = [...(layout?.tail || [])];
-  if (!wide) return {bar, rest, tail, fromRest: 0, fromTail: 0};
-  const fromRest = Math.min(WIDE_BAR_EXTRA, rest.length), fromTail = Math.min(WIDE_BAR_EXTRA - fromRest, tail.length);
-  return {bar: [...bar, ...rest.slice(0, fromRest), ...tail.slice(0, fromTail)], rest: rest.slice(fromRest), tail: tail.slice(fromTail), fromRest, fromTail};
+  return {bar: [...bar, ...rest, ...tail], rest: [], tail: [], fromRest: rest.length, fromTail: tail.length};
 }
 // 하단바 칸 목록(그려진 그대로, 펼친 폴드면 +2 포함)에서 이 화면이 어느 칸의 것인가.
 export function barItemIn(bar, view, noteMode = false) {

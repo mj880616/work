@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {ITEMS, BAR_MAX, DEFAULT_BAR, DEFAULT_REST, DEFAULT_TAIL, TAIL_MARK, defaultLayout, normalizeLayout, isDefaultLayout, layoutToPrefs, moveItem, stepItem, pcOrder, pcSplit, pcMoveFor, barItemForView, menuSheetViews, withFeatures, subsOf, navRowsOf, navRowAt, navRowKey, viewOf, viewLabel, iconOfView, PROFILE_VIEWS, profileViews} from '../app/menu-model.mjs';
+import {ITEMS, BAR_MAX, DEFAULT_BAR, DEFAULT_REST, DEFAULT_TAIL, TAIL_MARK, defaultLayout, normalizeLayout, isDefaultLayout, layoutToPrefs, moveItem, stepItem, pcOrder, pcSplit, pcMoveFor, barItemForView, menuSheetViews, withFeatures, subsOf, navRowsOf, navRowAt, navRowKey, viewOf, viewLabel, iconOfView, PROFILE_VIEWS, profileViews, phoneSplit} from '../app/menu-model.mjs';
 import {dropIndex, dropIndexGrid} from '../app/reorder-drag.js';
 import {validValue} from '../app/view-prefs.js';
 
@@ -428,12 +428,14 @@ test('MULTI-하단바기본노트: index.html 처음 모양 = 기본 구성(폰 
   const ids = (block, re) => [...block.matchAll(re)].map(m => idOf(m[0])).filter(Boolean);
   const tabs = html.match(/<nav class="mobile-tabs"[\s\S]*?<\/nav>/)[0];
   const d = defaultLayout();
-  assert.deepEqual(ids(tabs, /<button type="button" data-[^>]*>/g), d.bar);
-  const sheet = html.match(/<nav aria-label="더 보기">[\s\S]*?<\/nav>/)[0];
-  assert.doesNotMatch(sheet, /data-menu-tail-line/, '처음 구성은 아래 칸이 비어 선도 없다');
-  assert.deepEqual(ids(sheet, /<button type="button" data-[^>]*>/g), d.rest);
+  // MENU-폰막대(요청 #4123): 폰 하단바 처음 모양 = 숨긴 메뉴 뺀 모든 메뉴(phoneSplit), [메뉴] 창에는 메뉴 줄이 없다.
+  assert.deepEqual(ids(tabs, /<button type="button" data-[^>]*>/g), phoneSplit(withFeatures(d, null)).bar);
+  assert.deepEqual(phoneSplit(withFeatures(d, null)).bar, [...d.bar, ...d.rest, ...d.tail]);
+  const panel = html.match(/<aside class="mobile-menu-panel"[\s\S]*?<\/aside>/)[0];
+  assert.doesNotMatch(panel, /<nav aria-label="더 보기">|mobile-menu-sep|data-kptu-logout/, '[메뉴] 창: 메뉴 줄·선·로그아웃 없음');
+  const sheet = '';
   // 처음 모양의 칸이 여는 화면 = 답 전(null) 뜻(viewOf) 그대로.
-  for (const m of sheet.matchAll(/<button type="button" ([^>]*)>/g)) {
+  for (const m of tabs.matchAll(/<button type="button" ([^>]*)>/g)) {
     const id = idOf(m[0]); if (id === 'note') continue;
     assert.equal((m[1].match(/data-view="([^"]+)"/) || [])[1], viewOf(id), id);
   }

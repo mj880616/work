@@ -646,9 +646,10 @@
 /* FMN1 메뉴창오른쪽(요청 #3948, 2026-12-09 사용자: 펼친 폴드에서 [메뉴] 창이 화면 가로 전체로 깔림 → [메뉴] 단추가 있는 오른쪽에만):
    펼친 폴드(600~760px, 폰 틀 — 칸 나누는 폭 screen-width.mjs SPLIT_QUERY와 같은 값)에서 [메뉴] 창은 하단바 바로 위 오른쪽에 붙은 좁은 창이다.
    폭은 내용만큼(가장 긴 줄), 화면 절반을 넘지 않는다. 설정 링크·운영 줄·메뉴 칸이 모두 한 줄에 하나씩 세로로 쌓인다(줄 간격 44px = 누르는 범위).
-   접은 폰(600px 미만)은 위 규칙 그대로(가로 전체 판). 창은 열 때부터 이 모양이다(CSS 폭 구간 하나, 스크립트로 옮기지 않음).
+   MENU-폰막대(요청 #4123, 2026-12-11 사용자 "폰화면 메뉴를 폴드 펼침 처럼 바꿔줘"): 접은 폰(600px 미만)도 같은 좁은 창이다(옛: 가로 전체 판).
+   창은 열 때부터 이 모양이다(CSS 폭 구간 하나 ~760px, 스크립트로 옮기지 않음).
    어두운 바탕·손잡이·아래로 밀어 닫기·뒤로가기·Esc는 그대로. */
-@media(min-width:600px) and (max-width:760px){
+@media(max-width:760px){
   #appView #mobileMenu .mobile-menu-panel{
     left:auto; right:calc(var(--ds-button-gap) + env(safe-area-inset-right)); bottom:var(--ds-button-gap);
     width:max-content; min-width:calc(var(--ds-sheet-width) / 2.5); max-width:calc(50% - var(--ds-button-gap));
@@ -1233,7 +1234,10 @@ html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):not(.active,[
 
 /* ② 폰 하단 탭 */
 @media(max-width:760px){
-  html #appView > .mobile-tabs button svg{ box-sizing:content-box; width:22px; height:22px; padding:3px 14px; border-radius:var(--ds-chip-radius); background:transparent; }
+  html #appView > .mobile-tabs button svg{ box-sizing:content-box; width:22px; height:22px; padding:3px var(--ds-tab-icon-pad-x); border-radius:var(--ds-chip-radius); background:transparent; }
+  /* MENU-폰막대(요청 #4123): 하단바 칸이 많아(숨긴 메뉴 뺀 모든 메뉴 + [메뉴]) 칸 이름은 한 줄·작은 글자로. 칸이 화면 밖으로 밀리지 않게 최소 폭은 두지 않는다(칸 = 화면 폭 ÷ 칸 수). */
+  html #appView > .mobile-tabs button{ min-width:0; }
+  html #appView > .mobile-tabs button > span{ max-width:100%; overflow:hidden; text-overflow:clip; white-space:nowrap; font-size:var(--ds-tab-text); }
   html #appView > .mobile-tabs button[aria-current="page"]{ color:var(--kptu-primary-text); font-weight:var(--ds-weight-medium); }
   html #appView > .mobile-tabs button[aria-current="page"] svg{ color:var(--kptu-primary-text); background:var(--ds-select-bg); stroke-width:1.9; }
 }
