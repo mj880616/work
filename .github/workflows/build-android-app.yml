@@ -84,6 +84,12 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 -I android-app/scripts/fetch-photo-clip.py
 
+      # PHOTO-사람 ① 시험판: 얼굴 숫자값 모델(수 MB)도 같은 길로 받아 lock.json 지문과 맞춘다. lock.json files가 비어 있으면 받지 않는다(모델 없이 빌드).
+      - name: Fetch photo face model (sha256 checked)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -I android-app/scripts/fetch-photo-face.py
+
       # 껍데기 규칙(내부 주소 판정, 로그인 복귀 값, 바 색, 새 버전 비교) 단위 시험을 먼저 돌린다.
       # S62-34: 판(flavor)이 둘(github·play)이라 판마다 돈다. 하나가 실패해도 다른 판 결과까지 보고한다(--continue).
       - name: Unit tests

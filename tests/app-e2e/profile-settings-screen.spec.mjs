@@ -68,7 +68,7 @@ async function boot(page, {app = false, features = ['calls', 'telegram'], mcp = 
     else if (path === '/functions/v1/record-backup') {
       if (url.searchParams.get('action') === 'run') { state.backups.push(body()); data = {ok: true, date: '2026-11-26', count: 240, folder_url: FOLDER, root_url: FOLDER, root_name: 'WORK ON+ 백업'}; }
       else data = {ok: true, connected: true, last_at: '2026-11-20T03:00:00Z', folder_url: FOLDER, folder_name: 'WORK ON+ 백업', keep_weeks: 4,
-        kinds: [{key: 'notes', label: '노트', count: 240}, {key: 'reports', label: '조직 보고 · 사업 보고', count: 258}]};
+        kinds: [{key: 'notes', label: '노트', count: 240}, {key: 'reports', label: '조직 보고 · 사업 보고', count: 258}, {key: 'family', label: '가족 기록', count: 3, default: false}]};
     }
     else if (path === '/functions/v1/workspace-drive' && url.searchParams.get('action') === 'gather-folders') data = {ok: true, root_name: 'WORK ON+', root_url: FOLDER};
     else if (path === '/rest/v1/app_mcp_settings' && method === 'PATCH') { const b = body(); state.mcpPatches.push(b); Object.assign(state.mcp, b); data = [state.mcp]; }
@@ -203,11 +203,18 @@ test('내 기록 백업: 자동 백업 스위치는 서버 저장(다시 열어�
   await expect(p.locator('.sl-note')).toHaveText('일정·할 일은 구글에, 업무 자료 파일은 내 드라이브에 이미 있어요');
   await p.locator('label:has([data-rb-auto])').click();
   await expect.poll(() => state.viewPrefs?.record_backup?.auto).toBe(true);
+  // 요청 #3648 B2: 서버가 기본 꺼짐(default:false)이라 한 종류(가족 기록)는 처음 꺼진 채로 보이고, 켜야만 들어간다.
+  await expect(p.locator('[data-rb-kind="family"]')).not.toBeChecked();
+  await expect(p.locator('[data-rb-kind="notes"]')).toBeChecked();
   await p.locator('label:has([data-rb-kind="reports"])').click();
   await expect(p.locator('[data-rb-kind="reports"]')).not.toBeChecked();
   await p.locator('[data-rb-run]').click();
   await expect(p.locator('.rb-done')).toContainText('240건');
   expect(state.backups).toEqual([{kinds: ['notes']}]);
+  await p.locator('label:has([data-rb-kind="family"])').click();
+  await p.locator('[data-rb-run]').click();
+  await expect.poll(() => state.backups.length).toBe(2);
+  expect(state.backups[1]).toEqual({kinds: ['notes', 'family']});
   await page.reload();
   await expect(pageOf(page, 'backup')).toBeVisible({timeout: 15000});
   await expect(p.locator('[data-rb-auto]')).toBeChecked();

@@ -36,6 +36,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.inputmethod.InputConnectionCompat
+import androidx.core.view.inputmethod.InputContentInfoCompat
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.ServiceWorkerClientCompat
 import androidx.webkit.ServiceWorkerControllerCompat
@@ -275,7 +277,7 @@ class MainActivity : ComponentActivity() {
 
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         buildUpdateBar()
-        webView = WebView(this)
+        webView = AppWebView(this).also { it.onKeyboardImage = ::takeKeyboardImage } // 요청 3639 ①: 키보드 클립보드 사진 받기
         root.addView(updateBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         refresher = PullRefreshLayout(this)
         refresher.addView(webView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -305,6 +307,36 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) loadFromIntent(intent)
         ReopenBook.log.expect(reopenKind, System.currentTimeMillis())
         if (savedInstanceState == null) checkForUpdate(force = true)
+    }
+
+    // 요청 3639 ①: 키보드가 보낸 그림(삼성·구글 키보드 클립보드 사진, 그림 키보드)을 웹 화면 지금 글 칸에 붙여넣기(파일 하나)로 넘긴다 —
+    // 웹 편집기가 붙여넣은 사진을 받는 원래 길(글 안 사진, 올리기도 웹의 원래 길). 앱 안 화면일 때만, 크기 상한(KeyboardImageRules.MAX_BYTES) 안에서만.
+    // 읽기 허락은 키보드가 준 그 그림 하나에만, 다 읽으면 바로 돌려준다. 그림을 따로 저장하거나 밖으로 보내지 않는다.
+    private fun takeKeyboardImage(info: InputContentInfoCompat, flags: Int): Boolean {
+        if (!ShellRules.isInternalApp(webView.url)) return false
+        val desc = info.description
+        val mime = KeyboardImageRules.pick((0 until desc.mimeTypeCount).map { desc.getMimeType(it) }) ?: return false
+        var asked = false
+        if ((flags and InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION) != 0) {
+            try { info.requestPermission(); asked = true } catch (_: Exception) { return false }
+        }
+        val uri = info.contentUri
+        Thread {
+            val bytes = try {
+                contentResolver.openInputStream(uri)?.use { KeyboardImageRules.readCapped(it) }
+            } catch (_: Exception) {
+                null
+            } finally {
+                if (asked) try { info.releasePermission() } catch (_: Exception) { }
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (bytes == null) { Toast.makeText(this, "사진을 붙이지 못했어요.", Toast.LENGTH_SHORT).show(); return@runOnUiThread }
+                if (!ShellRules.isInternalApp(webView.url)) return@runOnUiThread
+                webView.evaluateJavascript(KeyboardImageRules.script(bytes, mime, KeyboardImageRules.fileName(mime, System.currentTimeMillis())), null)
+            }
+        }.start()
+        return true
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -344,6 +376,7 @@ class MainActivity : ComponentActivity() {
                 else if (data.startsWith("reopen:")) onReopenMessage(data, reply)
                 else if (data.startsWith("update:")) onUpdateMessage(data, reply)
                 else if (data.startsWith("words:")) onPhotoWordsMessage(data, reply)
+                else if (data.startsWith("face:")) onFaceProbeMessage(data, reply)
             }
         }
 
@@ -751,6 +784,27 @@ class MainActivity : ComponentActivity() {
                 } catch (_: Exception) {
                 }
             }
+        }.apply { isDaemon = true }.start()
+    }
+
+    /**
+     * PHOTO-사람 ① 시험판: 내 프로필 '얼굴 묶기 시험' 줄(app/phone-face-probe-line.js)과 주고받는다. 허용 Origin 최상위 화면만 이 다리를 본다.
+     * face:state → 상태 글, face:run → 시험 한 번(뒤 스레드, 진행·끝 글을 같은 다리로). 글에는 숫자 요약만 있다(사진·얼굴·숫자값 없음).
+     */
+    private fun onFaceProbeMessage(data: String, reply: JavaScriptReplyProxy) {
+        if (data != "face:state" && data != "face:run") return
+        val app = applicationContext
+        val tell: (String) -> Unit = { text ->
+            runOnUiThread {
+                if (alive) try {
+                    reply.postMessage(text)
+                } catch (_: Exception) {
+                }
+            }
+        }
+        Thread {
+            if (data == "face:run" && PhotoFaceProbe.available) PhotoFaceProbe.run(app, tell)
+            else tell(WidgetGuard.get { PhotoFaceProbe.stateMessage(app) } ?: PhotoFaceRules.NONE_MESSAGE)
         }.apply { isDaemon = true }.start()
     }
 
