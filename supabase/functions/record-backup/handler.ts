@@ -12,13 +12,14 @@
 //       POST ?action=run   몸통 {kinds:[...]} → {date, count, folder_url, root_url, root_name}(status에는 folder_name: 맨 위 폴더 실제 이름)
 // 종류 목록(요청 #3648 B2): 텔레그램·통화처럼 운영자 기능 종류는 서버 허용 표(로그인 토큰으로 부른 app_my_features)에 그 기능이 있을 때만
 // status에 싣고 run에서 받는다(없으면 BAD_KINDS). 기능을 못 읽으면 기능 종류는 빼고 나머지는 그대로. 각 종류의 default(false면 기본 꺼짐)를 화면에 알린다.
-// 같은 날 다시 하면 그날 폴더를 휴지통으로 보내고 새로 만든다. 최근 4주(날짜 폴더 4개)만 남기고 오래된 폴더는 드라이브 휴지통으로(영구 삭제 안 함).
+// 같은 날 다시 하면 그날 폴더를 휴지통으로 보내고 새로 만든다. 오늘 기준 4주가 지난 날짜 폴더는 드라이브 휴지통으로(영구 삭제 안 함, 요청 #3648 B3).
+// 휴지통으로 보내는 것은 앱이 만든 것만: 날짜 폴더는 표식(kptu_backup=day)·내 소유로 찾고, 그 안에 사람이 넣은 파일이 있으면 폴더는 두고 앱이 만든 파일(kptu_backup=file)만 보낸다.
 // 로그·응답: 코드와 숫자만. 기록 내용·제목·파일 ID를 로그에 싣지 않는다.
 import { isDelegatedToken } from "../_shared/delegated-token-guard.mjs";
 import { FOLDER_NAMES, appNameFor, folderNameFor, keepOldFromMyFeatures } from "../_shared/brand-folders.mjs";
 // S69-22: 백업 맨 위 폴더는 내 드라이브 맨 위 또는 맨 위 앱 폴더 바로 아래 어디에 있어도 같은 폴더(표식 kptu_backup=root).
 import { createParentFor, isDriveId, renameIfOld, topParentsClause } from "../_shared/app-folders.mjs";
-import { DOC_BYTES, KEEP_WEEKS, ROWS_PER_TABLE, availableCategories, cleanRow, foldersToTrash, kstDate, parseKinds, readableHtml, tableQuery, toCsv } from "./model.mjs";
+import { DOC_BYTES, KEEP_WEEKS, ROWS_PER_TABLE, availableCategories, cleanRow, foldersToTrash, kstDate, trashPlan, parseKinds, readableHtml, tableQuery, toCsv } from "./model.mjs";
 
 export type Env = (name: string) => string | undefined;
 export type BackupDeps = {
@@ -170,6 +171,16 @@ export function createRecordBackupHandler(deps: BackupDeps) {
     const res = await call(`${DRIVE}/${encodeURIComponent(id)}?fields=id`, { method: "PATCH", headers: auth(t, { "Content-Type": "application/json" }), body: JSON.stringify({ trashed: true }) }, "DRIVE_TRASH_FAILED").catch(() => null);
     return !!res?.ok;
   }
+  // 앱이 만든 날짜 폴더 하나를 휴지통으로: 안이 모두 앱 백업 파일이면 폴더째, 사람이 넣은 것이 있으면 앱 파일만(trashPlan). 하나라도 못 보내면 false.
+  async function trashDay(t: string, id: string): Promise<boolean> {
+    let children: Row[];
+    try { children = await list(t, `trashed = false and '${q(id)}' in parents`); } catch { return false; }
+    const plan = trashPlan(children);
+    if (plan.folder) return await trash(t, id);
+    let ok = true;
+    for (const fid of plan.files) if (!await trash(t, String(fid))) ok = false;
+    return ok;
+  }
   // 모두에게·도메인 공유가 걸린 폴더에는 쓰지 않는다(drive-summary assertPrivate와 같은 규칙).
   async function assertPrivate(t: string, id: string) {
     let pageToken = "";
@@ -254,7 +265,7 @@ export function createRecordBackupHandler(deps: BackupDeps) {
     });
     if (renamed === "renamed") root.name = FOLDER_NAMES.record_backup.now;
     for (const old of await list(t, mine("day", String(root.id)))) {
-      if ((old.appProperties as Record<string, string>)?.kptu_backup_date === date) await trash(t, String(old.id));
+      if ((old.appProperties as Record<string, string>)?.kptu_backup_date === date) await trashDay(t, String(old.id));
     }
     const day = await makeFolder(t, date, String(root.id), { kptu_backup: "day", kptu_backup_date: date });
     let docSkipped = 0;
@@ -265,7 +276,7 @@ export function createRecordBackupHandler(deps: BackupDeps) {
       await upload(t, String(day.id), `${category.label} (읽기용)`, DOC_MIME, "text/html", doc);
     }
     let trimFailed = 0;
-    for (const old of foldersToTrash(await list(t, mine("day", String(root.id))))) if (!await trash(t, String(old.id))) trimFailed++;
+    for (const old of foldersToTrash(await list(t, mine("day", String(root.id))), date)) if (!await trashDay(t, String(old.id))) trimFailed++;
     await setStatus(t, String(root.id), { kptu_backup_last_at: new Date(at).toISOString(), kptu_backup_last_count: String(count) });
     return json({ ok: true, date, count, folder_url: folderUrl(String(day.id)), root_url: folderUrl(String(root.id)), root_name: typeof root.name === "string" ? root.name : null, doc_skipped: docSkipped, trim_failed: trimFailed });
   }
