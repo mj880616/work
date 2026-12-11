@@ -2116,7 +2116,8 @@ jobs:
       - name: Check notification removal
         run: |
           set -e
-          grep -q 'id="logoutBtn"' app/index.html
+          # MENU-폰막대②: 계정 메뉴 자리 표시(로그아웃 단추 아님 — 로그아웃은 내 프로필 맨 아래). 계정 메뉴 자리가 남아 있는지만 본다.
+          grep -q 'data-account-slot="top"' app/index.html
           test ! -e app/notification-center-ui.js
           test ! -e app/notification-center-ui.css
           test ! -e app/push-notifications-ui.js
