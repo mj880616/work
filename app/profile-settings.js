@@ -74,7 +74,7 @@ function renderRoot(){
     +sl.groupHtml(feeds.filter(v=>v.view!=='blog').map(v=>sl.navRow({label:v.label,attrs:feedAttrs(v)})),{title:'소식'})
     +sl.groupHtml(feeds.filter(v=>v.view==='blog').map(v=>sl.navRow({label:v.label,attrs:feedAttrs(v)})),{title:'블로그'})
     +sl.groupHtml([nav('account',''),show('status')&&nav('status','')])
-    // MENU-폰막대(요청 #4123, 2026-12-11 사용자 "로그아웃은 둘 다에서 프로필 안으로 넣어"): 로그아웃은 내 프로필 맨 아래 따로 떨어진 묶음 한 줄.
+    // MENU-폰막대(요청 4123번, 2026-12-11 사용자 "로그아웃은 둘 다에서 프로필 안으로 넣어"): 로그아웃은 내 프로필 맨 아래 따로 떨어진 묶음 한 줄.
     // 폰·펼친 폴드 [메뉴] 창에는 없다(topbar-actions.js syncMobile). 누르면 공용 로그아웃(team.js KPTUTeamAuth.logout) 하나를 부른다.
     +sl.groupHtml([sl.actionRow({label:'로그아웃',danger:true,attrs:{'data-ps-logout':''}})]);
 }

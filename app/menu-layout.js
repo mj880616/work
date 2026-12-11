@@ -35,7 +35,7 @@ export function itemButtonHtml(item, where, list = features) {
 export const SHEET_TAIL_LINE = '<span class="mobile-menu-tail-line" role="separator" data-menu-tail-line></span>';
 const toNodes = html => { const tpl = document.createElement('template'); tpl.innerHTML = html; return [...tpl.content.children]; };
 
-// MENU-폰막대(요청 #4123): 폰 하단바(접은 폰·펼친 폴드 모두)는 숨긴 메뉴를 뺀 모든 메뉴, [메뉴] 창에는 메뉴 줄이 없다(menu-model.mjs phoneSplit).
+// MENU-폰막대(요청 4123번): 폰 하단바(접은 폰·펼친 폴드 모두)는 숨긴 메뉴를 뺀 모든 메뉴, [메뉴] 창에는 메뉴 줄이 없다(menu-model.mjs phoneSplit).
 // 폭에 따라 칸이 달라지지 않으므로 접고 펼칠 때 다시 그리지 않는다(옛 FBB1 펼친 폴드 +2칸 판정은 없앴다).
 const phoneNow = () => phoneSplit(layout);
 // FBB2 빈묶음선없음: [메뉴] 창의 메뉴 묶음(구분선 + nav)은 이 그리기 한 곳이 그리거나 뺀다. 묶음이 비면(펼친 폴드에서 남은 메뉴가 모두 하단바로
