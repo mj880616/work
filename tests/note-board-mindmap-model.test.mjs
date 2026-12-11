@@ -11,7 +11,7 @@ const size = () => ({w:80, h:24});
 
 test('옛 글 상자(새 칸 없음)는 혼자 선 기본 주제 상자로 읽힌다, 범위 밖 값은 기본값', () => {
   assert.deepEqual(nodeShape(base('a', 5, 6)), {id:'a', board_id:'all', body:'a', x:5, y:6, z:0, stroke:null, stroke_w:null, dash:false, alpha:null, bold:false, align:null, ink:null, parent_id:null, parent_card:false, ord:0, side:null, kind:'topic', color:null, shape:'round', font:2, w:null, h:null, collapsed:false, pinned:false});
-  const odd = nodeShape(base('a'), {parent_id:'a', ord:-3, side:0, kind:'x', color:10, shape:'star', font:7, w:20, collapsed:'yes'});
+  const odd = nodeShape(base('a'), {parent_id:'a', ord:-3, side:0, kind:'x', color:10, shape:'star', font:9, w:20, collapsed:'yes'});
   assert.equal(odd.parent_id, null); assert.equal(odd.ord, 0); assert.equal(odd.side, null); assert.equal(odd.kind, 'topic');
   assert.equal(odd.color, null); assert.equal(odd.shape, 'round'); assert.equal(odd.font, 2); assert.equal(odd.w, null); assert.equal(odd.collapsed, false);
   assert.deepEqual(nodeShape(base('a'), {parent_id:'p', ord:5, side:-1, kind:'sticky', color:7, shape:'pill', font:4, w:300, collapsed:true}),
@@ -128,4 +128,18 @@ test('S71-51: 노트 카드 부모는 parent_note로 읽고 나무에서는 pare
   assert.ok(lay.rects.get('k').x >= 100 + 128, '카드 오른쪽에 가지');
   const old = buildTree([card, kid], {free:false});
   assert.ok(old.roots.some(r => r.id === 'k'), '옛 서버: 카드 아래 가지 없음');
+});
+
+// BOARD-글자8단계(요청 3642, 사용자 결정 2026-12-11): 글자 크기 1~8단계, [가+]는 8에서 멈춤, 9는 기본값.
+test('글자 크기 8단계: 읽기 1~8, 단계 올리기·내리기 끝에서 멈춤', async () => {
+  const { stepFont } = await import('../app/note-board-mindmap-model.mjs');
+  for (const f of [1, 5, 8]) assert.equal(nodeShape(base('a'), {font:f}).font, f);
+  assert.equal(nodeShape(base('a'), {font:9}).font, 2);
+  assert.equal(stepFont(4, 1), 5); assert.equal(stepFont(8, 1), 8); assert.equal(stepFont(1, -1), 1);
+  const { farFontFactor, farLabelHides } = await import('../app/note-board-view-model.mjs');
+  assert.equal(farFontFactor(2), 1); assert.equal(farFontFactor(8), 3.2);
+  // 큰 글자 이름표는 멀리서도 크게 → 가까운 작은 이름표를 가린다(겹침 계산도 그 크기)
+  const items = [{id:'big', cx:0, cy:0, text:'포스터', rank:0, f:3.2}, {id:'s', cx:0, cy:40, text:'작은', rank:1}];
+  assert.deepEqual([...farLabelHides(items, 1)], ['s']);
+  assert.deepEqual([...farLabelHides(items.map(i => ({...i, f:1})), 1)], []);
 });
