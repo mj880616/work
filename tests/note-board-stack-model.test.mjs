@@ -128,3 +128,33 @@ test('묶음 크기: 모두 같은 새 폭, 높이는 각 비율, 맨 위 왼쪽
   const tall = places({A:P(0, 0, 100, 400, {stack:s}), B:P(0, 400, 100, 50, {stack:s})});
   assert.equal(stackResize(tall, ['A', 'B'], 5000, 0, LIM).get('A').h, 1200); // 4배 비율 → 폭 300에서 멈춤
 });
+
+// ---- ③ 자르기(원본 그대로, 자른 자리만) ----
+import {cropPlan} from '../app/note-board-stack-model.mjs';
+import {cropOk, rectToCrop, cropToRect, sameCrop} from '../app/note-image-crop-model.mjs';
+
+test('자른 자리 비율: 꽉 찬 틀 = null, 비율 4자리, 되돌리면 같은 틀, 모양 검사', () => {
+  assert.equal(rectToCrop({x:0, y:0, w:400, h:200}, 400, 200), null);
+  assert.deepEqual(rectToCrop({x:100, y:0, w:200, h:200}, 400, 200), {x:0.25, y:0, w:0.5, h:1});
+  assert.deepEqual(cropToRect({x:0.25, y:0, w:0.5, h:1}, 400, 200), {x:100, y:0, w:200, h:200});
+  assert.deepEqual(cropToRect(null, 400, 200), {x:0, y:0, w:400, h:200});
+  assert.equal(cropOk({x:0.5, y:0, w:0.6, h:1}), false); // 사진 밖
+  assert.equal(cropOk({x:0, y:0, w:0, h:1}), false);
+  assert.ok(sameCrop(null, undefined)); assert.ok(!sameCrop(null, {x:0, y:0, w:0.5, h:0.5}));
+  // 카드 자리 값에 저장·검사
+  assert.deepEqual(placeShape({x:1, y:2, r:0, z:0, crop:{x:0.25, y:0, w:0.5, h:1}}).crop, {x:0.25, y:0, w:0.5, h:1});
+  assert.equal(placeShape({x:1, y:2, r:0, z:0, crop:{x:2, y:0, w:0.5, h:1}}).crop, undefined);
+  assert.deepEqual(placeFields({x:1, y:2, r:0, z:0, crop:{x:0.25, y:0, w:0.5, h:1}}).crop, {x:0.25, y:0, w:0.5, h:1});
+  assert.equal(applyStack({x:0, y:0, r:0, z:0, crop:{x:0.25, y:0, w:0.5, h:1}}, {crop:null}).crop, undefined);
+});
+
+test('자르기 뒤 크기: 폭 그대로 높이만, 묶음 안이면 아래 사진이 따라 내려간다', () => {
+  const s = 'sstack12', c = {x:0.25, y:0, w:0.5, h:1};
+  const one = cropPlan(places({A:P(10, 20, 200, 100)}), 'A', c, 1);
+  assert.deepEqual(one.get('A'), {x:10, y:20, w:200, h:200, crop:c});
+  const pl = places({A:P(0, 0, 200, 100, {stack:s}), B:P(0, 100, 200, 50, {stack:s})});
+  const st = cropPlan(pl, 'A', c, 1);
+  assert.deepEqual(st.get('A'), {x:0, y:0, w:200, h:200, stack:s, crop:c});
+  assert.deepEqual(st.get('B'), {x:0, y:200, w:200, h:50, stack:s});
+  assert.equal(cropPlan(pl, 'A', null, 4).get('A').crop, null); // 원래대로
+});

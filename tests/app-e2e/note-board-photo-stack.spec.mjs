@@ -2,19 +2,28 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { deflateSync, crc32 } from 'node:zlib';
 
 // BOARD-사진붙이기 ①(요청 #3673, 사용자 2026-12-11 결정 '추천대로' — docs/design/approved/board-photo-stack-crop.html ①A):
 // 보드 사진 카드를 다른 사진 카드의 위·아래 가장자리(높이 1/4)에 놓으면 보라 가로선이 보이고, 놓으면 같은 폭으로 붙어 한 묶음이 된다.
-// - 묶음 안 사진을 끌면 묶음째 옮긴다. 한 번 눌러 고른 사진을 다시 끌면 그 한 장만 묶음에서 빠진다(막대 [묶음에서 빼기]도).
+// - 묶음 안 사진을 끌면 묶음째 옮긴다(B24: 한 번 누름 = 묶음 전체 고르기). 두 번 눌러 그 사진 한 장만 고른 뒤 끌면 그 한 장만 묶음에서 빠진다(막대 [묶음에서 빼기]도).
 // - 가운데에 놓으면 지금처럼 자리 바꾸기(B18 — note-board-swap.spec.mjs). 저장은 서버(카드 자리 = 노트 metadata), Ctrl+Z 한 번·Ctrl+Y.
 // 이름·사진은 지어낸 것.
 test.use({ hasTouch: true });
 test.describe.configure({ timeout: 60000 });
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const BID = 'bstack01';
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+// 지어낸 사진(가로 400 × 세로 200, 왼쪽 반 · 오른쪽 반 색이 다름) — 자르기 창이 실제 크기로 읽는다.
+function makePng(w, h) {
+  const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td) >>> 0); return Buffer.concat([len, td, crc]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = y * (w * 3 + 1) + 1 + x * 3; raw[o] = x < w / 2 ? 120 : 200; raw[o + 1] = 160; raw[o + 2] = x < w / 2 ? 200 : 90; }
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+const PNG = makePng(400, 200);
 
-async function fixture(page, width) {
+async function fixture(page, width, { stacked = false } = {}) {
   await page.setViewportSize({ width, height: 860 });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -23,8 +32,8 @@ async function fixture(page, width) {
   const photo = (id, title, place) => ({ id, workspace_id: 'w', kind: 'note', title, raw_text: '', occurred_at: '2026-10-10T01:00:00Z', created_at: '2026-10-10T01:00:00Z', updated_at: '2026-10-10T01:00:00Z', archived_at: null, ai_export_allowed: true,
     attachments: [{ drive_file_id: `f-${id}`, file_name: `${id}.png`, mime_type: 'image/png', size_bytes: 3 }], metadata: { boards: { [BID]: place } } });
   const rows = [
-    photo('p1', '가 사진', { x: 60, y: 140, r: 0, z: 0, w: 200, h: 100 }),
-    photo('p2', '나 사진', { x: 420, y: 140, r: 0, z: 1, w: 100, h: 80 }),
+    photo('p1', '가 사진', { x: 60, y: 140, r: 0, z: 0, w: 200, h: 100, ...(stacked ? { stack: 'sfake001' } : {}) }),
+    photo('p2', '나 사진', stacked ? { x: 60, y: 240, r: 0, z: 1, w: 200, h: 160, stack: 'sfake001' } : { x: 420, y: 140, r: 0, z: 1, w: 100, h: 80 }),
     photo('p3', '다 사진', { x: 420, y: 420, r: 0, z: 2, w: 120, h: 120 }),
   ];
   await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes', async r => {
@@ -111,7 +120,7 @@ test('PC: 사진을 다른 사진 아래 가장자리에 놓으면 보라 가로
   expect(errors).toEqual([]);
 });
 
-test('PC: 묶음 안 사진을 끌면 묶음째 옮김, 눌러 고른 사진을 끌면 그 한 장만 빠짐, 막대 [묶음에서 빼기] (1280)', async ({ page }) => {
+test('PC: 묶음 안 사진을 끌면 묶음째 옮김, 막대 [묶음에서 빼기] (1280)', async ({ page }) => {
   const { errors, rows } = await fixture(page, 1280);
   await mouseDrag(page, await center(card(page, 'p2')), await edge(card(page, 'p1'), 'bottom')); await page.mouse.up();
   await expect.poll(() => place(rows, 'p2').stack).not.toBe(null);
@@ -128,25 +137,112 @@ test('PC: 묶음 안 사진을 끌면 묶음째 옮김, 눌러 고른 사진을 
   const a1 = place(rows, 'p1'), b1 = place(rows, 'p2');
   expect(b1.x - b0.x).toBe(a1.x - a0.x); expect(b1.y - b0.y).toBe(a1.y - a0.y);
   expect(b1.y).toBe(a1.y + a1.h); // 여전히 붙어 있음
-  // 묶음 안 사진을 고르면 묶음 바깥 점선이 보이고 막대에 [묶음에서 빼기].
+  // 묶음 안 사진을 고르면 묶음 둘레 테두리가 보이고 막대에 [묶음에서 빼기].
   await card(page, 'p2').click();
   await expect(page.locator('[data-nb-pile-frame]')).toBeVisible();
   await expect(page.locator('[data-nb-bar-unstack]')).toBeVisible();
-  // 고른 사진을 다시 끌면 그 한 장만 빠진다(남은 1장은 묶음 아님).
-  const c2 = await center(card(page, 'p2'));
-  await mouseDrag(page, c2, { x: c2.x + 300, y: c2.y + 20 }); await page.mouse.up();
-  await expect.poll(() => place(rows, 'p2').stack).toBe(null);
-  await expect.poll(() => place(rows, 'p1').stack).toBe(null);
-  expect(place(rows, 'p1')).toMatchObject({ x: a1.x, y: a1.y });
-  // 되돌리기 = 다시 묶음.
-  await page.keyboard.press('Control+z');
-  await expect.poll(() => place(rows, 'p2')).toEqual(b1);
-  // 막대 [묶음에서 빼기] = 묶음 오른쪽 옆으로, 크기 그대로.
+  // 막대 [묶음에서 빼기] = 그 사진(p1)을 묶음 오른쪽 옆으로, 크기 그대로.
   await card(page, 'p1').click();
   await page.locator('[data-nb-bar-unstack]').click();
   await expect.poll(() => place(rows, 'p1').stack).toBe(null);
   expect(place(rows, 'p1')).toMatchObject({ x: a1.x + 200 + 24, y: a1.y, w: 200, h: 100 });
   expect(place(rows, 'p2')).toMatchObject({ x: a1.x, y: a1.y, stack: null }); // 남은 사진은 묶음 맨 위 자리로
+  expect(errors).toEqual([]);
+});
+
+// ---- B24(사용자 결정 2026-12-11 06:51): 묶음 사진 한 번 누름 = 묶음 전체 고르기, 두 번 누름 = 그 사진 한 장 고르기 ----
+const pileAll = page => page.locator('[data-nb-pile-frame][data-nb-pile-all]');
+const viewer = page => page.locator('[data-basket-photo-view]');
+
+test('B24 PC: 묶음 사진 한 번 클릭 = 묶음 전체(끌면 묶음째·Delete도 묶음째), 두 번 클릭 = 그 한 장(끌면 그 한 장만 빠짐), 한 장 고른 채 두 번 더 = 크게 보기 (1280)', async ({ page }) => {
+  const { errors, rows } = await fixture(page, 1280, { stacked: true });
+  const a0 = place(rows, 'p1'), b0 = place(rows, 'p2');
+  // 한 번 클릭 = 묶음 전체: 둘레가 고른 테두리, 두 사진 모두 묶음 고름 표시, 사진 하나 테두리 없음.
+  await card(page, 'p2').click();
+  await expect(pileAll(page)).toBeVisible();
+  await expect(card(page, 'p1')).toHaveClass(/nb-pile-all/);
+  await expect(card(page, 'p2')).toHaveClass(/nb-pile-all/);
+  expect(await card(page, 'p2').evaluate(el => getComputedStyle(el).outlineColor)).toBe('rgba(0, 0, 0, 0)');
+  // 한 번 클릭해 고른 채 끌면 묶음째 옮긴다(한 장만 빠지지 않음).
+  const c2 = await center(card(page, 'p2'));
+  await mouseDrag(page, c2, { x: c2.x + 30, y: c2.y + 20 }); await page.mouse.up();
+  await expect.poll(() => place(rows, 'p2').x).not.toBe(b0.x);
+  const a1 = place(rows, 'p1'), b1 = place(rows, 'p2');
+  expect(a1.stack).toBe('sfake001'); expect(b1.stack).toBe('sfake001');
+  expect(a1.x - a0.x).toBe(b1.x - b0.x); expect(b1.y).toBe(a1.y + a1.h);
+  // 두 번 클릭 = 그 사진 한 장만(크게 보기는 열리지 않음): 점선 둘레 + 그 사진 테두리.
+  await card(page, 'p2').dblclick();
+  await expect(viewer(page)).toHaveCount(0);
+  await expect(page.locator('[data-nb-pile-frame]')).toBeVisible();
+  await expect(pileAll(page)).toHaveCount(0);
+  await expect(card(page, 'p2')).toHaveClass(/nb-sel/);
+  await expect(card(page, 'p2')).not.toHaveClass(/nb-pile-all/);
+  await expect(card(page, 'p1')).not.toHaveClass(/nb-pile-all/);
+  // 한 장 고른 채 끌면 그 한 장만 묶음에서 빠진다(남은 1장은 묶음 아님). 되돌리기 한 번 = 다시 묶음.
+  const c3 = await center(card(page, 'p2'));
+  await mouseDrag(page, c3, { x: c3.x + 320, y: c3.y + 20 }); await page.mouse.up();
+  await expect.poll(() => place(rows, 'p2').stack).toBe(null);
+  await expect.poll(() => place(rows, 'p1').stack).toBe(null);
+  expect(place(rows, 'p1')).toMatchObject({ x: a1.x, y: a1.y });
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => place(rows, 'p2')).toEqual(b1);
+  // 한 장 고른 채 다시 두 번 클릭 = 크게 보기(B4).
+  const now = await page.evaluate(() => Date.now()); await page.clock.setFixedTime(new Date(now + 1000));
+  await card(page, 'p1').dblclick();
+  await expect(viewer(page)).toHaveCount(0);
+  await expect(card(page, 'p1')).not.toHaveClass(/nb-pile-all/);
+  await card(page, 'p1').dblclick();
+  await expect(viewer(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(viewer(page)).toHaveCount(0);
+  // 다른 곳을 눌렀다가 다시 한 번 클릭 = 묶음 전체부터. Delete = 묶음째 보드에서 빼기(노트는 그대로).
+  const blank = await blankPoint(page);
+  await page.mouse.click(blank.x, blank.y);
+  await page.clock.setFixedTime(new Date(now + 2000));
+  await card(page, 'p1').click();
+  await expect(pileAll(page)).toBeVisible();
+  await page.keyboard.press('Delete');
+  await expect(card(page, 'p1')).toHaveCount(0);
+  await expect(card(page, 'p2')).toHaveCount(0);
+  await expect(card(page, 'p3')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('B24 폰: 묶음 사진 한 번 톡 = 묶음 전체, 두 번 톡 = 그 한 장(크게 보기 아님), 그 한 장을 꾹 눌러 끌면 그 한 장만 빠짐 (412)', async ({ page }) => {
+  const { errors, rows } = await fixture(page, 412, { stacked: true });
+  const cdp = await page.context().newCDPSession(page);
+  const c = await center(card(page, 'p2'));
+  await page.touchscreen.tap(c.x, c.y);
+  await expect(pileAll(page)).toBeVisible();
+  await expect(card(page, 'p1')).toHaveClass(/nb-pile-all/);
+  // 두 번 톡(같은 사진, 빠르게) = 그 사진 한 장 고르기.
+  const now = await page.evaluate(() => Date.now()); await page.clock.setFixedTime(new Date(now + 1000));
+  await page.touchscreen.tap(c.x, c.y); await page.touchscreen.tap(c.x, c.y);
+  await expect(viewer(page)).toHaveCount(0);
+  await expect(pileAll(page)).toHaveCount(0);
+  await expect(card(page, 'p2')).toHaveClass(/nb-sel/);
+  await expect(card(page, 'p2')).not.toHaveClass(/nb-pile-all/);
+  // 그 한 장을 꾹 눌러 끌면 그 한 장만 빠진다.
+  await page.clock.setFixedTime(new Date(now + 2000));
+  const from = await center(card(page, 'p2'));
+  await touch(cdp, 'touchStart', [from]);
+  await page.waitForTimeout(650);
+  await swipe(cdp, from, { x: from.x + 120, y: from.y + 140 }, 12);
+  await touch(cdp, 'touchEnd', []);
+  await expect.poll(() => place(rows, 'p2').stack).toBe(null);
+  await expect.poll(() => place(rows, 'p1').stack).toBe(null);
+  expect(place(rows, 'p1')).toMatchObject({ x: 60, y: 140 });
+  await expect(page.locator('[data-note-detail]')).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('PC: 사진 카드 우클릭 메뉴에는 [카드 크기 자동]이 없음(사진은 늘 사진 비율 — 찌그러지지 않음) (1280)', async ({ page }) => {
+  const { errors } = await fixture(page, 1280);
+  const rc = await center(card(page, 'p2'));
+  await page.mouse.click(rc.x, rc.y, { button: 'right' });
+  await expect(page.locator('[data-nbb-crop]')).toBeVisible(); // 사진 카드 메뉴가 열림
+  await expect(page.locator('[data-nbb-autosize]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -227,5 +323,81 @@ test('폰: 사진을 눌러 고른 뒤 모서리 손잡이를 손가락으로 �
   const q = place(rows, 'p3');
   expect(q.w).toBe(q.h); // 정사각 사진은 정사각 그대로
   await expect(page.locator('[data-note-detail]')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+// ---- ③ 자르기(사용자 결정 ③ '원본 그대로, 자른 자리만 저장') ----
+const cropModal = page => page.locator('#noteCropModal');
+const cropOf = (rows, id) => rows.find(r => r.id === id).metadata.boards[BID].crop ?? null;
+
+test('PC: 고른 사진 막대 [자르기]·우클릭 [자르기] → 노트 자르기 창, 1:1 적용 = 자른 자리만 저장·폭 그대로 높이만, 묶음 아래 사진 따라감, [처음으로]·Ctrl+Z (1280)', async ({ page }) => {
+  const { errors, rows } = await fixture(page, 1280);
+  // p2를 p1 아래에 붙여 묶음으로.
+  await mouseDrag(page, await center(card(page, 'p2')), await edge(card(page, 'p1'), 'bottom')); await page.mouse.up();
+  await expect.poll(() => place(rows, 'p2').stack).not.toBe(null);
+  await card(page, 'p1').click();
+  await expect(page.locator('[data-nb-bar-crop]')).toBeVisible();
+  await page.locator('[data-nb-bar-crop]').click();
+  await expect(cropModal(page)).toBeVisible();
+  await expect(cropModal(page).locator('[data-ncrop-stage]')).toBeVisible(); // 사진을 읽음
+  await expect(cropModal(page).locator('[data-ncrop-reset]')).toHaveText('처음으로'); // 자르지 않은 꽉 찬 틀로
+  await cropModal(page).locator('[data-ncrop-ratio="1:1"]').click();
+  await cropModal(page).locator('[data-sfm-ok]').click();
+  await expect(cropModal(page)).toBeHidden();
+  // 400×200 사진의 가운데 정사각 = {x .25, w .5}. 폭 200 그대로 → 높이 200, 아래 사진은 그만큼 내려감(빈틈 없음).
+  await expect.poll(() => cropOf(rows, 'p1')).toEqual({ x: 0.25, y: 0, w: 0.5, h: 1 });
+  await expect.poll(() => place(rows, 'p2').y).toBe(340);
+  expect(place(rows, 'p1')).toMatchObject({ x: 60, y: 140, w: 200, h: 200 });
+  expect(place(rows, 'p2')).toMatchObject({ x: 60, y: 340, w: 200 });
+  // 보드에는 자른 부분만: 그림이 칸보다 크게(2배 폭) 그려지고 왼쪽으로 밀려 있다.
+  const img = card(page, 'p1').locator('.nb-photo-img');
+  await expect(img).toBeVisible();
+  const [cb, ib] = [await box(card(page, 'p1').locator('.nb-photo')), await box(img)];
+  expect(ib.width / cb.width).toBeGreaterThan(1.9);
+  expect(ib.x).toBeLessThan(cb.x - cb.width * 0.4);
+  // 되돌리기 = 자르기 전(높이 100, 아래 사진 제자리), 다시 = 다시 자름.
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => cropOf(rows, 'p1')).toBe(null);
+  await expect.poll(() => place(rows, 'p2').y).toBe(240);
+  expect(place(rows, 'p1').h).toBe(100);
+  await page.keyboard.press('Control+y');
+  await expect.poll(() => cropOf(rows, 'p1')).toEqual({ x: 0.25, y: 0, w: 0.5, h: 1 });
+  // 우클릭 메뉴 [자르기] → 다시 열면 저장한 자리에서 시작, [처음으로] → 적용 = 자른 자리 지움·원래 비율.
+  // 시험 시계는 멈춰 있다(home-entry setFixedTime) — 끈 바로 뒤 우클릭을 끌기 끝으로 보는 0.4초를 지나게 시계를 1초 앞으로.
+  const now = await page.evaluate(() => Date.now()); await page.clock.setFixedTime(new Date(now + 1000));
+  const rc = await center(card(page, 'p1'));
+  await page.mouse.click(rc.x, rc.y, { button: 'right' });
+  await page.locator('[data-nbb-crop]').click();
+  await expect(cropModal(page).locator('[data-ncrop-stage]')).toBeVisible();
+  await expect(cropModal(page).locator('[data-ncrop-size]')).toHaveText(/200 × 200/);
+  await cropModal(page).locator('[data-ncrop-reset]').click();
+  await cropModal(page).locator('[data-sfm-ok]').click();
+  await expect.poll(() => cropOf(rows, 'p1')).toBe(null);
+  await expect.poll(() => place(rows, 'p2').y).toBe(240);
+  expect(place(rows, 'p1')).toMatchObject({ w: 200, h: 100 });
+  expect(errors).toEqual([]);
+});
+
+test('폰: 사진을 눌러 고른 뒤 막대 [자르기] → 화면 가득 자르기 창, 4:3 적용 = 높이만 바뀜, 취소는 그대로 (412)', async ({ page }) => {
+  const { errors, rows } = await fixture(page, 412);
+  const c = await center(card(page, 'p3'));
+  await page.touchscreen.tap(c.x, c.y);
+  await expect(page.locator('[data-nb-bar-crop]')).toBeVisible();
+  // 취소 = 바뀌지 않음.
+  await page.locator('[data-nb-bar-crop]').click();
+  await expect(cropModal(page).locator('[data-ncrop-stage]')).toBeVisible();
+  const mb = await box(cropModal(page).locator('.sfm-card'));
+  expect(mb.width).toBeGreaterThan(400); // 폰은 화면 가득
+  await page.keyboard.press('Escape');
+  await expect(cropModal(page)).toBeHidden();
+  expect(cropOf(rows, 'p3')).toBe(null);
+  await page.locator('[data-nb-bar-crop]').click();
+  await expect(cropModal(page).locator('[data-ncrop-stage]')).toBeVisible();
+  await cropModal(page).locator('[data-ncrop-ratio="4:3"]').click();
+  await cropModal(page).locator('[data-sfm-ok]').click();
+  // 400×200 → 4:3 가장 큰 가운데 틀 = 267×200 → 폭 120 그대로, 높이 90.
+  await expect.poll(() => cropOf(rows, 'p3')).not.toBe(null);
+  expect(place(rows, 'p3')).toMatchObject({ w: 120, h: 90 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   expect(errors).toEqual([]);
 });

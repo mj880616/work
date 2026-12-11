@@ -111,10 +111,11 @@ export function pullPlan(places, id, {to = null, isPhoto = () => true} = {}) {
   return changes;
 }
 
-// 바꿀 칸을 자리 값에 입힌 새 자리(stack null = 묶음 표시 지움).
+// 바꿀 칸을 자리 값에 입힌 새 자리(stack null = 묶음 표시 지움, crop null = 자르지 않음).
 export function applyStack(place, change) {
   const next = {...place, ...change};
   if (!stackIdOk(next.stack)) delete next.stack;
+  if (!next.crop) delete next.crop; // ③ crop null = 원래대로
   return next;
 }
 // 묶음 바깥 테두리(판 좌표 {x, y, w, h}). 묶음이 아니면 null.
@@ -161,5 +162,21 @@ export function stackResize(places, ids, dx, dy, lim) {
   const w = Math.max(lo, Math.min(Math.max(lo, hi), Math.round(w0 * s)));
   const packed = packColumn(places, ids, top.x, top.y, w), out = new Map();
   for (const [id, r] of packed) out.set(id, {...r, stack:places.get(id).stack});
+  return out;
+}
+
+// ---- BOARD-사진붙이기 ③(사용자 결정 ③ '원본 그대로, 자른 자리만 저장'): 자르기 뒤 카드 크기 ----
+// 자른 사진(보일 가로/세로 = aspect)은 폭 그대로 높이만 바뀐다. 묶음 안이면 묶음 폭 그대로 그 사진 높이만 바뀌고 아래 사진은 빈틈 없이 따라 움직인다.
+// 돌려주는 값: Map id → {x, y, w, h, stack?, crop}(자른 카드만 crop — null = 원래대로).
+export function cropPlan(places, id, crop, aspect, isPhoto = () => true) {
+  const p = places.get(id); if (!p || !(aspect > 0)) return null;
+  const w = sizeOf(p).w, h = clamp(w / aspect, CARD_H_MIN, CARD_H_MAX);
+  const ids = stackIdsOf(places, id, isPhoto), out = new Map();
+  if (ids.length > 1) {
+    const tmp = new Map(places); tmp.set(id, {...p, w, h});
+    const top = places.get(ids[0]);
+    for (const [k, r] of packColumn(tmp, ids, top.x, top.y, sizeOf(top).w)) out.set(k, {...r, stack:places.get(k).stack});
+  } else out.set(id, {x:p.x, y:p.y, w, h});
+  out.set(id, {...out.get(id), crop:crop || null});
   return out;
 }

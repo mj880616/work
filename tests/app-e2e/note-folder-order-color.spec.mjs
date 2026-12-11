@@ -272,7 +272,7 @@ test.describe('PC 1440', () => {
     const f = await fixture(page, 1440);
     for (const n of [1, 2, 3]) {
       await more(page, U(n)).click();
-      await expect(rootMenu(page).locator('button')).toHaveText(['이 폴더로 들어가기', '새 노트', '선택', '새 폴더', '이름 바꾸기', '색 선택…', '옮기기…', '잠금', '삭제']);
+      await expect(rootMenu(page).locator('button')).toHaveText(['이 폴더로 들어가기', '새 노트', '선택', '새 폴더', '이름 바꾸기', '색 선택…', '속성 칸…', '옮기기…', '잠금', '삭제']);
       await page.keyboard.press('Escape');
     }
     await page.locator(`[data-nx-tree] [data-nx-folder="${U(3)}"] button`).first().focus();

@@ -73,8 +73,8 @@ import {folderPathHtml} from './folder-path.mjs';
 import {phoneLocationParts, odLocationParts, gdLocationParts} from './photo-location-model.mjs';
 import {odFolderTree, odFolderCreate, odFolderRename, odFolderMove, odFolderDelete, odPhotosMove, odFolderToggle} from './diary-onedrive.js';
 import {findQueries, mergeFound, keysBySource, foundText} from './photo-find-query.mjs'; // S73-129 PHOTO-찾는말 ③: 사진 전체에서 서버 한 번에 찾기
-import {findPhotoWords, readPhotoWords, applyWordOp} from './photo-words.js';
-import {wordTarget, withCopyWords} from './photo-words-model.mjs';
+import {findPhotoWords, readPhotoWords, applyWordOp, readNearWords, readWordSkips, addWordSkip} from './photo-words.js';
+import {wordTarget, withCopyWords, nearbyOf} from './photo-words-model.mjs';
 import {readPhotoTags, createPhotoTag, renamePhotoTag, deletePhotoTag, addPhotoTagItems, removePhotoTagItems} from './photo-tags.js';
 import {folderLook} from './folder-prefs.js'; // FOLDER-순서·색 ③-2: 폴더 색·순서 읽기 사본 하나([파일]과 같이 씀)
 import {applyAlbumLook} from './folder-prefs-data.js';
@@ -1809,6 +1809,13 @@ function runStripAct(id, item, btn) {
 }
 // PHO1(요청 3652번 ②): 합친 사진의 정보 칸 '찾는 말' = 보이는 칸의 말 + 숨은 사본(다른 출처 칸)의 말(같은 말 한 번, 숨긴 말 다시 안 나옴 — withCopyWords).
 // 사본을 못 읽으면 그 사본 말만 빠진다(보이는 칸 말은 그대로). 고치기·지우기는 줄 id로 그 줄에(더하기는 보이는 칸에).
+// PHO3 ③: 추천 재료 = 가까운 사진들의 내 말 줄 + 이 사진에서 거절한 말(계산은 photo-strip이 suggestWords로).
+async function nearWordsOf(item, list) {
+  const near = nearbyOf(item, list);
+  if (!near.length) return {near: [], skips: []};
+  const [rows, skips] = await Promise.all([readNearWords(rt, near), readWordSkips(rt, item)]);
+  return {near: rows, skips};
+}
 async function readWordsWithCopies(item) {
   const cs = copiesOf(item, copyMap).filter(c => wordTarget(c));
   const [own, ...rest] = await Promise.all([readPhotoWords(rt, item), ...cs.map(c => readPhotoWords(rt, c).catch(() => []))]);
@@ -1831,6 +1838,8 @@ function openViewer(index, own = null) {
     words:item => (wordTarget(item) ? readWordsWithCopies(item) : null), findWord:findByWord,
     // PHOTO-찾는말고치기: 정보 칸 칩을 그 자리에서 고친다(저장은 photo-words.js 한 곳, 바뀌면 지금 찾기를 다시).
     wordsEdit:{apply:(item, op) => applyWordOp(rt, item, op), changed:() => { if (photoQ) askWords({force:true}); }},
+    // PHO3 ③(요청 4092번): 같은 날 30분 안(위치가 있으면 200m 안) 사진의 내 말을 '추천'으로. 거절(×)은 서버에 사진마다 기록.
+    suggest:{list:item => nearWordsOf(item, own?.list ? own.list() : listFor(shown)), skip:(item, word) => addWordSkip(rt, item, word)},
     // PHOTO-전체화면확대: 확대할 때 원본 해상도(폰 = 앱 다리 원본, 구글 = 서버 중계 원본, 원드라이브 = 받기 주소). 못 받으면 큰 그림 그대로.
     hires:hiresOf,
     editable, edit:item => editOne(item),
@@ -3871,9 +3880,11 @@ const gdFolderMenu = createAnchoredMenu({id:'photosGdFolderMenu', className:'od-
     if (b.matches('[data-gfm-delete]')) return gdTrashFolder(trigger, id);
   }});
 // 구글 드라이브 칩이 '권한 없음'일 때 누르면: 이유(작은 글자) + [구글 드라이브 다시 연결](자료실과 같은 연결) 또는 [다시].
+// AUTH-다시연결입구(사용자 12/11 "다시 연결은 어디서 해?"): 연결이 멀쩡해도 [가져올 곳] 맨 아래 [구글 드라이브 연결 설정]으로 이 메뉴가 열린다 —
+// 상태 '연결됨' 한 줄 + [구글 드라이브 다시 연결](같은 drive-start, 어느 권한 창구로 갈지는 서버가 운영자 기능으로 고른다).
 const gdMenu = createAnchoredMenu({id:'photosGdMenu', className:'od-link-menu', label:'구글 드라이브', historyKey:'kptuPhotosGdMenu',
   key:() => 'gd',
-  render:() => `<p class="od-link-status">구글 드라이브 · <span class="photos-gd-state">${gdriveLinkMode(gd.problem) === 'none' ? '연결 전' : gdReconnectable() ? '권한 없음' : '못 읽음'}</span><br><small class="photos-gd-why">${esc(gdriveErrorText({message:gd.problem}))}</small></p>`
+  render:() => !gd.problem ? `<p class="od-link-status">구글 드라이브 · <span class="photos-gd-state">연결됨</span></p>` + menuBtn('data-gdm-reconnect', connectText('gdrive', 'reconnect').button) : `<p class="od-link-status">구글 드라이브 · <span class="photos-gd-state">${gdriveLinkMode(gd.problem) === 'none' ? '연결 전' : gdReconnectable() ? '권한 없음' : '못 읽음'}</span><br><small class="photos-gd-why">${esc(gdriveErrorText({message:gd.problem}))}</small></p>`
     + (gdriveLinkMode(gd.problem) ? menuBtn('data-gdm-reconnect', connectText('gdrive', gdriveLinkMode(gd.problem)).button) : menuBtn('data-gdm-retry', '다시')) + menuBtn('data-gdm-off', sources.gdrive ? '구글 드라이브 끄기' : '구글 드라이브 켜기'),
   onAction:b => {
     if (b.matches('[data-gdm-reconnect]')) return gdReconnectGo();
@@ -4418,15 +4429,18 @@ function toggleSourceName(name) {
   sourcesChanged();
   if (name === 'gdrive' && sources.gdrive) startGdSync(run);
 }
-// [가져올 곳 ▸] 고르기: 줄마다 ✓(켜짐)·아이콘·이름·상태. 원드라이브가 연결돼 있으면 맨 아래 [원드라이브 연결 설정](예전 아이콘 꾹 누르기·우클릭 = 폴더·연결 끊기).
+// [가져올 곳 ▸] 고르기: 줄마다 ✓(켜짐)·아이콘·이름·상태. 원드라이브가 연결돼 있으면 맨 아래 [원드라이브 연결 설정](예전 아이콘 꾹 누르기·우클릭 = 폴더·연결 끊기),
+// 구글 드라이브가 문제없이 연결돼 있으면 [구글 드라이브 연결 설정](다시 연결 — 문제가 있으면 구글 드라이브 줄 자체가 그 메뉴를 연다).
 srcMenu = createAnchoredMenu({id:'photosSrcMenu', className:'od-link-menu photos-src-menu', label:'가져올 곳', historyKey:'kptuPhotosSrcMenu',
   key:() => 'src',
   render:() => srcRows().map(b => `<button type="button" data-photos-src="${b.name}" aria-pressed="${b.on}" aria-label="${esc(b.label)}"${b.problem ? ` data-problem="${esc(b.problem)}"` : ''}${b.state ? ` data-state="${b.state}"` : ''}>`
     + `<span class="photos-sort-ck" aria-hidden="true">${b.on ? '✓' : ''}</span>${SRC_ICON[b.name]}<span class="photos-src-name">${SRC_NAME[b.name]}</span>`
     + `${b.problem || (b.state && b.state !== 'ok') ? `<small class="photos-src-why">${esc(b.label.split(' · ').slice(1).join(' · '))}</small>` : ''}</button>`).join('')
-    + (ready() && !odFault ? menuBtn('data-photos-src-od', '원드라이브 연결 설정', 'photos-src-od') : ''),
+    + (ready() && !odFault ? menuBtn('data-photos-src-od', '원드라이브 연결 설정', 'photos-src-od') : '')
+    + (gd.checked && gdUsable() ? menuBtn('data-photos-src-gd', '구글 드라이브 연결 설정', 'photos-src-od') : ''),
   onAction:(b, {trigger}) => {
     if (b.matches('[data-photos-src-od]')) return linkMenu.open(trigger);
+    if (b.matches('[data-photos-src-gd]')) return gdMenu.open(trigger);
     if (b.dataset.photosSrc) return sourceClick(b.dataset.photosSrc, trigger);
   }});
 // ⋯ 사진 메뉴: 크기 [－][＋](달력 빼고) · [새 앨범](앨범 목록만). [－][＋]는 눌러도 메뉴가 닫히지 않는다(여러 번 바꾸기).
