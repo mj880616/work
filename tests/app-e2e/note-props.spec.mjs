@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
+import { openNoteFolderMenu, enterNoteFolder } from './helpers/note-row-menu.mjs';
 // NTP 노트 속성 ②(요청 #3640, 설계 docs/design/note-properties.md 2절·7절 ②, 사용자 결정 2026-12-11 '추천안 그대로'):
 // 폴더 ⋯ [속성 칸…] 창에서 칸을 만들면(서버 함수 app_note_folder_set_props_def) 그 폴더 노트를 열 때 정보 줄 아래 속성 줄에 보이고,
 // 값을 고치면 읽은 판(updated_at) 조건으로 바로 저장, 다시 열어도 같은 값(서버). 그사이 바뀐 노트는 거절 → 원래 값으로.
@@ -48,7 +49,7 @@ async function fixture(page, width, { defs = {}, props = {} } = {}) {
   await show();
   return { rows, folders, patches, rpc, errors, show };
 }
-const more = (page, id) => page.locator(`[data-nx-tree] [data-nx-folder-more="${id}"]:visible, #noteRows [data-nx-folder-more="${id}"]:visible`).first();
+const more = (page, id) => ({ click: () => openNoteFolderMenu(page, id, { root: '[data-nx-tree], #noteRows', menu: false }), tap: () => openNoteFolderMenu(page, id, { root: '[data-nx-tree], #noteRows', tap: true, menu: false }) });
 const editor = page => page.locator('#notePropsSheet, #notePropsPanel');
 async function openEditor(page, id) {
   await more(page, id).click();
@@ -204,7 +205,8 @@ test('칸 [×] 지운 뒤 초점은 창 안(다음 → 이전 → [+ 속성]), E
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
   await page.keyboard.press('Escape');
   await expect(ed).toHaveCount(0);
-  await expect(more(page, U(3))).toBeFocused();
+  { const dots = page.locator(`[data-nx-tree] [data-nx-folder-more="${U(3)}"]:visible, #noteRows [data-nx-folder-more="${U(3)}"]:visible`).first();
+    await expect((await dots.count()) ? dots : page.locator(`[data-nx-tree] [data-nx-open="${U(3)}"]:visible, #noteRows [data-nx-open="${U(3)}"]:visible`).first()).toBeFocused(); } // 메뉴를 연 자리(⋯, 없으면 줄 이름 단추 — C11)
   expect(f.folders[2].props_def.every(p => p.removed)).toBe(true);
   expect(f.errors).toEqual([]);
 });

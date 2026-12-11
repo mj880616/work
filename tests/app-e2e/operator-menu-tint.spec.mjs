@@ -53,30 +53,28 @@ const OPS_ROWS='[data-signups-open],[data-feedback-inbox]';
 const PLAIN_ROWS=['[data-theme-open]','[data-feedback-open]','[data-app-info-open]']; // MENU-폰막대②: '업데이트' 줄은 계정 메뉴로 옮김
 
 // UIU3(요청 3638 ① B): 운영자 줄(가입자 현황·받은 의견)은 계정 메뉴가 아니라 설정 화면 [운영자] 묶음 줄이다.
-for(const width of [412,1280])test(`운영자: 설정 화면의 운영자 줄만 표시·톤다운 바탕 (${width}px)`,async({page})=>{
+// 요청 4021(2026-12-10 사용자 'PC 계정 메뉴 운영자 줄 회색 음영 없애기'): 그 줄도 다른 줄과 같은 모양(음영 없음) — 구분은 맨 아래 [운영자] 묶음 제목.
+for(const width of [412,1280])test(`운영자: 설정 화면 운영자 줄은 음영 없이 맨 아래 [운영자] 묶음 (${width}px)`,async({page})=>{
   test.setTimeout(60000);
   await page.setViewportSize({width,height:860});
   await boot(page,{operator:true});
   const panel=await openSettings(page);
   const ops=panel.locator(OPS_ROWS);
   await expect(ops).toHaveCount(2);
+  const plain=panel.locator(PLAIN_ROWS[0]).first();
+  await expect(plain).toBeVisible();
+  const plainBg=await plain.evaluate(el=>getComputedStyle(el).backgroundColor);
   for(const row of await ops.all()){
     await expect(row).toBeVisible();
-    await expect(row).toHaveClass(/(^|\s)ds-ops-only(\s|$)/);
-    const {bg,want}=await tintOf(row);
-    expect(bg).toBe(want);
-    expect(bg).not.toBe('rgba(0, 0, 0, 0)');
-  }
-  for(const sel of PLAIN_ROWS){
-    const row=panel.locator(sel).first();
-    if(!await row.count()||!await row.isVisible())continue;
     await expect(row).not.toHaveClass(/(^|\s)ds-ops-only(\s|$)/);
     const {bg,want}=await tintOf(row);
     expect(bg).not.toBe(want);
+    expect(bg).toBe(plainBg);
   }
-  // 운영자 줄은 한데 모여 맨 아래 묶음.
-  const order=await panel.locator('.sl-row:visible').evaluateAll(rows=>rows.map(r=>r.classList.contains('ds-ops-only')?'o':'s').join(''));
-  expect(order).toMatch(/^s+o+$/);
+  // 운영자 줄은 한데 모여 맨 아래 묶음([운영자] 제목 아래).
+  const last=panel.locator('.sl-group').last();
+  await expect(last.locator(OPS_ROWS)).toHaveCount(2);
+  await expect(panel.locator('.sl-group-title').last()).toHaveText('운영자');
   await page.mouse.move(0,0);
   await page.screenshot({path:`${SHOTS}account-${width}${TAG}.png`});
 });

@@ -467,6 +467,9 @@ test('폰 412: 노트 줄 ⋯ = 테두리·배경 없는 세로 점, 폭 32, 누
 });});
 
 
+// 요청 3979(C11): 폴더 줄 ⋯는 좁은 화면 손가락 기기에만 있다(마우스 기기·넓은 화면은 ⋯ 없이 우클릭) — 손가락 폰으로 본다.
+test.describe('폰 412 손가락', () => {
+  test.use({ hasTouch: true, isMobile: true });
 test('폰 412: 폴더 줄 ⋯(공용 .ft-dots)도 세로 점이고 머리·도구 줄 ⋯는 가로 점 그대로', async ({ page }) => {
   const s = await fixture(page, 412);
   await page.locator('#basketView [data-note-view="folder"]').click(); await settle(page);
@@ -477,6 +480,7 @@ test('폰 412: 폴더 줄 ⋯(공용 .ft-dots)도 세로 점이고 머리·도�
   // V91-NM1: 맨 위 줄 단추 상자의 화면 ⋯는 없다.
   await expect(page.locator('[data-note-folder-more]')).toHaveCount(0);
   expect(s.errors).toEqual([]);
+});
 });
 
 // ---------- ② 보일 칸(결정 ⑦가 메뉴 이름 '보일 칸', ⑤가 칸 차례 고정). 서버 view_prefs.note_cols ----------
