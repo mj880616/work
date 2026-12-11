@@ -107,7 +107,7 @@ for (const width of [390, 1280]) {
     expect(f.writes).toEqual([]); expect(f.errors).toEqual([]);
   });
 
-  test(`list row ⋯: pin and unpin, edit opens the edit view, delete asks first and removes the row ${width}`, async ({ page }) => {
+  test(`list row ⋯: pin and unpin, edit opens the edit view, delete goes to the trash at once with undo ${width}`, async ({ page }) => {
     const f = await fixture(page, width);
     // 고정 → on top; the menu then says 고정 풀기.
     await press(page, rowMore(page, 'n-plain'), width); await press(page, menu(page).getByRole('button', { name: '고정', exact: true }), width);
@@ -127,13 +127,9 @@ for (const width of [390, 1280]) {
     await press(page, rowMore(page, 'n-md'), width); await press(page, menu(page).getByRole('button', { name: '수정', exact: true }), width);
     await expect(page.locator('[data-note-editor]')).toBeVisible(); await expect(page.locator('[data-note-title-input]')).toHaveValue('정리 노트');
     await press(page, page.locator('[data-note-cancel]'), width); await closeNote(page);
-    // 삭제 → a confirmation naming what goes with it; cancel keeps the note, accept removes it.
+    // 삭제 → K1 한 규칙(LIST-DRAG 요청 3658 ⑤): Delete 키와 같은 길 — 묻지 않고 휴지통, 알림에 [되돌리기].
     await press(page, rowMore(page, 'n-plain'), width); await press(page, menu(page).getByRole('button', { name: '삭제', exact: true }), width);
-    await answerAsk(page, false);
-    await expect(page.locator('[data-note-row="n-plain"]')).toBeVisible(); expect(f.deletes).toEqual([]);
-    await expect(rowMore(page, 'n-plain')).toBeFocused();
-    await press(page, rowMore(page, 'n-plain'), width); await press(page, menu(page).getByRole('button', { name: '삭제', exact: true }), width);
-    expect(await answerAsk(page, true)).toContain('노트를 휴지통으로 옮길까요?');
+    await expect(page.locator('.kptu-ask-text')).toHaveCount(0);
     await expect(page.locator('[data-note-row="n-plain"]')).toHaveCount(0);
     expect(f.deletes).toHaveLength(1); expect(f.deletes[0]).toMatchObject({ id: 'eq.n-plain' });
     await expect(page.locator('[data-undo-notice]')).toContainText('노트를 휴지통으로 옮겼어요.');
@@ -175,9 +171,10 @@ for (const width of [390, 1280]) {
     await press(page, detail.locator('[data-note-more]'), width); await press(page, menu(page).getByRole('button', { name: '수정', exact: true }), width);
     await expect(detail.locator('[data-note-editor]')).toBeVisible(); await expect(detail.locator('[data-note-more]')).toBeHidden();
     await press(page, detail.locator('[data-note-cancel]'), width); await expect(detail.locator('[data-note-more]')).toBeVisible();
-    // 삭제 from the open note goes back to the list.
+    // 삭제 from the open note goes back to the list — 묻지 않고 휴지통 + [되돌리기](K1, LIST-DRAG 요청 3658 ⑤).
     await press(page, detail.locator('[data-note-more]'), width); await press(page, menu(page).getByRole('button', { name: '삭제', exact: true }), width);
-    await answerAsk(page, true);
+    await expect(page.locator('.kptu-ask-text')).toHaveCount(0);
+    await expect(page.locator('[data-undo-notice]')).toContainText('휴지통');
     await expect(detail).toBeHidden(); await expect(page.locator('[data-note-row="n-md"]')).toHaveCount(0);
     expect(f.deletes).toHaveLength(1);
     expect(f.errors).toEqual([]);
