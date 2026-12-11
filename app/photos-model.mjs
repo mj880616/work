@@ -154,12 +154,12 @@ export const photoViewValue = ({filter = 'all', cols = null, sort = DEFAULT_SORT
 export const BURST_GAP_MS = 2 * 60 * 1000; // 바로 앞 사진과 이 시간(2분) 이내로 이어지면 같은 묶음(이어 달리기: 첫 장과 끝 장 사이가 더 길어도 된다)
 export const BURST_MIN = 3; // 이 장수 이상일 때만 묶음(2장은 그대로 낱장)
 const burstTime = it => (it && it.approx !== true && !it.video && !it.screenshot ? Date.parse(it.taken_at) : NaN);
-// items(화면 순서 그대로) → Map<id, {leader, size}>. 대표 = 묶음 안 화면 순서 첫 장. 묶이지 않은 사진은 map에 없다.
+// items(화면 순서 그대로) → Map<id, {leader, size, ids}>. 대표 = 묶음 안 화면 순서 첫 장, ids = 묶음 사진 열쇠(화면 순서, 한 묶음이 같은 배열을 함께 씀). 묶이지 않은 사진은 map에 없다.
 // 같은 날·같은 출처만 · 동영상·화면 캡처·찍은 시각을 짐작한 사진은 묶지 않는다. 화면 순서에서 바로 이웃한 사진끼리만 이어 본다.
 export function burstGroups(items) {
   const out = new Map();
   let run = [];
-  const flush = () => { if (run.length >= BURST_MIN) for (const it of run) out.set(it.id, {leader: run[0].id, size: run.length}); run = []; };
+  const flush = () => { if (run.length >= BURST_MIN) { const ids = run.map(it => it.id); for (const it of run) out.set(it.id, {leader: run[0].id, size: run.length, ids}); } run = []; };
   for (const it of items || []) {
     const t = burstTime(it), prev = run.at(-1);
     if (Number.isNaN(t)) { flush(); continue; }
@@ -168,6 +168,18 @@ export function burstGroups(items) {
   }
   flush();
   return out;
+}
+// 요청 #4179: 묶어 보는 중에는 칸 하나 = 보이는 그대로. 대표 칸을 고르면 묶음 사진 모두, 묶이지 않은(또는 숨은) 칸은 그 한 장.
+// 고르기 시작(꾹 누르기)·누르기·끌어 고르기·Shift 범위·메뉴 [고르기]·고름 표시가 모두 이 두 함수로 같은 규칙을 쓴다.
+export function burstCellIds(groups, id) {
+  const g = groups?.get(id);
+  return g && g.leader === id ? g.ids.slice() : [id];
+}
+// 끌어 고르기·Shift 범위: 화면 순서 a~b + 양 끝이 대표 칸이면 그 묶음 사진도(대표가 묶음 첫 장이라 범위 끝이 대표면 숨은 칸이 빠지기 때문).
+export function burstSpan(order, a, b, groups) {
+  const span = dragRange(order, a, b);
+  if (!span.length) return span;
+  return [...new Set([...span, ...burstCellIds(groups, a), ...burstCellIds(groups, b)])];
 }
 
 // 서버 한 쪽(odLibrary items) → 화면 칸. 같은 id가 다시 오면 빼고 잇는다.
