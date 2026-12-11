@@ -1533,6 +1533,9 @@ jobs:
       - name: Check phone photo words switch line (PHOTO-찾는말 ④)
         run: node --test tests/phone-photo-words-line.test.mjs
 
+      - name: Check phone face probe line (PHOTO-사람 ① 시험판)
+        run: node --test tests/phone-face-probe-line.test.mjs
+
       - name: Check photo clip words dictionary and build workflow (PHOTO-찾는말 ② PV1)
         run: node --test tests/photo-clip-dict.test.mjs
 
