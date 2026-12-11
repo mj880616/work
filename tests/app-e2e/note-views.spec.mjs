@@ -156,8 +156,13 @@ for (const width of [412, 884]) {
     const { writes, errors } = await fixture(page, width);
     await press(page, view(page, 'board'), width);
     const cdp = await page.context().newCDPSession(page);
-    const card = page.locator('[data-nb-card="n2"]'), zoom = await zoomOf(page);
+    const card = page.locator('[data-nb-card="n2"]');
     await expect(card).toBeVisible(); // center()의 boundingBox()는 기다리지 않는다
+    // STAB-main간헐(#4134): 배율은 보드가 그려진 뒤(카드가 보인 뒤) 읽는다. 보드 틀([data-nb-board])은 자료가 오기 전에 먼저 붙고
+    // 판 자리·배율(style.transform)은 첫 그리기에서 들어가므로, 누르자마자 읽으면 CI에서 transform이 아직 빈 칸이라 읽기가 깨졌다.
+    // 첫 그리기 때 판 크기가 0이었으면 크기 감시(ResizeObserver)가 다음 그리기 단계에서 맞추기를 하므로, 그리기 두 번을 지난 뒤 읽는다.
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const zoom = await zoomOf(page);
     // 1) 바로 끌기: 누르자마자 움직인다.
     let start = await cardAt(card), from = await center(card);
     await touch(cdp, 'touchStart', [from]); await swipe(cdp, from, 60, 40); await touch(cdp, 'touchEnd', []);
