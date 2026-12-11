@@ -1242,6 +1242,46 @@ test('TRASH-사업기록 ②: 휴지통 탭에 사업 기록 줄·진행 기록�
   expect(state.trash.done).toEqual([{fn:'app_trash_purge',kind:'project_record',id:'pr-t2'},{fn:'app_trash_restore',kind:'project_record',id:'pr-t1'}]);
   await expect(page.locator('#ps3ArchiveList [data-wait-empty]')).toHaveText('없음');
 });
+// 검증 판정 '남은 문제'(PR 4164): 설명이 길면 이름 칸이 0폭이 되고, '먼저 되살려 주세요' 안내가 [되살리기]·⋯ 위에 겹치며 폰에서 삐져나갔다.
+// 휴지통 줄(모든 종류 공용)은 이름이 읽히는 폭을 갖고, 안내는 줄 아래 따로 한 줄, 줄 글은 [되살리기] 왼쪽을 넘지 않는다 — PC 1280·폰 412.
+for(const [label,viewport] of [['PC 1280',{width:1280,height:800}],['폰 412',{width:412,height:915}]]){
+  test(`TRASH-사업기록 ②: 휴지통 줄 배치 — 이름이 보이고 안내가 단추와 겹치지 않음(${label})`,async({page})=>{
+    await page.setViewportSize(viewport);
+    const state=baseState();
+    state.trash={items:[],others:{project_record:[
+      {id:'pr-t1',workspace_id:state.workspace.id,table:'record',project_id:'main-1',project_name:'합성 사업 가',title:'',preview:'합성 사업 기록 한 줄',occurred_at:'2026-12-01',deleted_at:'2026-12-10T03:00:00Z',parent_in_trash:false},
+      {id:'pr-t2',workspace_id:state.workspace.id,table:'progress',project_id:'gone-1',project_name:'휴지통 사업',title:'',preview:'합성 진행 기록',occurred_at:'2026-11-30',deleted_at:'2026-12-10T02:00:00Z',parent_in_trash:true},
+      {id:'pr-t3',workspace_id:state.workspace.id,table:'record',project_id:'main-1',project_name:'아주 긴 이름의 합성 사업영역 가나다라마바사',title:'',preview:'아주 긴 합성 사업 기록 내용이 한 줄에 다 들어가지 않을 만큼 길게 이어지는 글입니다 가나다라마바사아자차카타파하',occurred_at:'2026-12-01',deleted_at:'2026-12-10T01:00:00Z',parent_in_trash:false},
+    ]}};
+    await mockApp(page,state);await page.goto(testOrigin+'/app/');await signIn(page);
+    await clickView(page,'projects');
+    await page.locator('#ps3ArchiveBtn').click();
+    await expect(page.locator('[data-ps3-trash-row="pr-t3"]')).toBeVisible();
+    const box=async(loc)=>{const b=await loc.boundingBox();expect(b).not.toBeNull();return b};
+    const overlap=(a,b)=>a.x<b.x+b.width-0.5&&b.x<a.x+a.width-0.5&&a.y<b.y+b.height-0.5&&b.y<a.y+a.height-0.5;
+    for(const id of ['pr-t1','pr-t2','pr-t3']){
+      const row=page.locator(`[data-ps3-trash-row="${id}"]`),name=row.locator('.ps3-prow-name'),meta=row.locator('.ps3-prow-meta');
+      const restore=await box(row.locator('[data-ps3-trash-restore]')),more=await box(row.locator('summary'));
+      // 이름은 읽히는 폭: 짧은 이름은 잘리지 않고, 긴 이름도 줄 글 칸의 절반 넘게 보인다.
+      const n=await name.evaluate(el=>({w:el.clientWidth,sw:el.scrollWidth,lane:el.parentElement.clientWidth}));
+      if(id==='pr-t3')expect(n.w).toBeGreaterThan(n.lane*0.5);else expect(n.sw).toBeLessThanOrEqual(n.w+1);
+      // 이름·설명은 [되살리기] 왼쪽 안에 있고 단추·⋯와 겹치지 않는다.
+      for(const part of [await box(name),await box(meta)]){
+        expect(part.x+part.width).toBeLessThanOrEqual(restore.x+0.5);
+        expect(overlap(part,restore)||overlap(part,more)).toBe(false);
+      }
+    }
+    // 안내는 설명 아래 따로 한 줄, 단추와 겹치지 않고 화면 밖으로 나가지 않는다.
+    const row2=page.locator('[data-ps3-trash-row="pr-t2"]'),hint=row2.locator('.ps3-trash-hint');
+    await expect(hint).toHaveText('사업영역을 먼저 되살려 주세요.');
+    const h=await box(hint),m=await box(row2.locator('.ps3-prow-meta')),r=await box(row2.locator('[data-ps3-trash-restore]')),more=await box(row2.locator('summary'));
+    expect(h.y).toBeGreaterThanOrEqual(m.y+m.height-0.5);
+    expect(overlap(h,r)||overlap(h,more)).toBe(false);
+    expect(h.x+h.width).toBeLessThanOrEqual(r.x+0.5);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+    if(process.env.KPTU_SHOT_DIR)await page.locator('#ps3ArchiveModal .modal-card').screenshot({path:`${process.env.KPTU_SHOT_DIR}/trash-${viewport.width}.png`});
+  });
+}
 
 test('TRASH-다른삭제 3단계: 휴지통 탭에 자료실 폴더가 프로젝트 이름·아래 폴더·자료 수와 함께 보이고, 되돌리기·영구 삭제(한 단 위로 안내)가 그 종류로 간다',async({page})=>{
   const state=baseState();
