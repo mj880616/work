@@ -4,6 +4,7 @@
 // 폰 뒤로가기(상세 창·겹 닫기)는 그대로. 이름·내용은 모두 지어낸 것.
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
+import {enterNoteFolder} from './helpers/note-row-menu.mjs';
 import {clickView} from './helpers/shell-navigation.mjs';
 import {openEmphasisFixture} from './helpers/calendar-task-emphasis.mjs';
 
@@ -139,10 +140,11 @@ async function bootNotes(page){
  }});
  return errors;
 }
-// PC 나무의 폴더 줄은 펼침·접힘만 하므로 들어가기는 그 폴더 ⋯ 메뉴의 [이 폴더로 들어가기].
+// PC 나무의 폴더 줄은 펼침·접힘만 하므로 들어가기는 그 폴더 메뉴의 [이 폴더로 들어가기](요청 3979 C11: 마우스 기기는 ⋯ 없이 줄 우클릭 — 공용 도우미).
 async function enterFolder(page,name){
- await page.locator('[data-nx-tree]').getByRole('button',{name:`${name} 폴더 메뉴`}).click();
- await page.locator('[data-nx-enter]').click();
+ const main=page.locator('[data-nx-tree] [data-nx-open]').filter({hasText:name}).filter({visible:true}).first();
+ await expect(main).toBeVisible();
+ await enterNoteFolder(page,await main.getAttribute('data-nx-open'),{root:'[data-nx-tree]'});
 }
 
 test('PC 1280 노트: 회의 → 교육 → 폴더 없음 에서 ‹ = 교육, ‹ = 회의, ‹ = 최근, ‹ = 그 전 화면, › = 최근 → 회의',async({page})=>{
