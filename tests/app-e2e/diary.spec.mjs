@@ -366,9 +366,9 @@ test('수정에서 사진 하나 빼기, 글 없는 하루 기록의 마지막 �
  await ed.locator('[data-diary-remove="only"]').click();await answerAsk(page,true);
  await expect(ed.locator('[data-diary-editor-status]')).toContainText('사진 한 장만 있는 하루 기록이라 이 사진은 뺄 수 없어요');
  expect(f.rows.find(r=>r.id==='d5').attachments).toHaveLength(1);
- // UI-버튼통일 ①: [일기 지우기]는 ⋯ 안. 묻지 않고 바로 빠지고 위쪽 '일기를 지웠어요 · [되돌리기]'. 되돌리면 아무것도 보내지 않는다.
+ // UI-버튼통일 ① → 요청 3791 MU2-7: [삭제]는 창 아래 줄 왼쪽 끝(하나짜리 ⋯ 없음). 묻지 않고 바로 빠지고 위쪽 '일기를 지웠어요 · [되돌리기]'. 되돌리면 아무것도 보내지 않는다.
  let asked='';page.on('dialog',d=>{asked=d.message();d.dismiss();});
- await ed.locator('[data-diary-editor-more]').click();await page.locator('#diaryEditorMenu [data-diary-delete]').click();
+ await ed.locator('.diary-actions [data-diary-delete]').click();
  await expect(ed).toBeHidden();const undo=page.locator('[data-undo-notice]');
  await expect(undo).toContainText('10월 5일 하루 기록을 삭제했어요.');await expect(cell(page,'2026-10-05').locator('img')).toHaveCount(0);
  await undo.locator('[data-undo-action]').click();await expect(undo).toContainText('하루 기록을 되돌렸어요.');
@@ -376,7 +376,7 @@ test('수정에서 사진 하나 빼기, 글 없는 하루 기록의 마지막 �
  await page.waitForTimeout(600);expect(f.deletes).toEqual([]);
  // 다시 지우고 알림이 닫히면(2초) 그때 note-delete를 보낸다.
  await cell(page,'2026-10-05').click();await page.locator('#diaryRoot [data-diary-edit]').click();
- await ed.locator('[data-diary-editor-more]').click();await page.locator('#diaryEditorMenu [data-diary-delete]').click();
+ await ed.locator('.diary-actions [data-diary-delete]').click();
  await page.mouse.move(2,690);
  await expect(undo).toBeHidden({timeout:8000});
  await expect.poll(()=>f.deletes.length,{timeout:8000}).toBeGreaterThan(0);
@@ -425,15 +425,19 @@ test('폰 뒤로가기: 쓰기 창 → 날짜 순서로 닫힘',async({page})=>{
  expect(f.writes).toEqual([]);expect(f.errors).toEqual([]);
 });
 
-// S47-18: 쓰기 창 ⋯ 메뉴가 열린 채 뒤로가기 = 메뉴만 닫힘(쓰기 창 그대로), 다음 뒤로가기 = 쓰기 창.
-test('폰 뒤로가기: 쓰기 창 ⋯ 메뉴 → 메뉴만, 다음은 쓰기 창',async({page})=>{
+// S47-18 → 요청 3791 MU2-7: 쓰기 창에는 하나짜리 ⋯가 없다(창 아래 [삭제]). 남은 그날 상자 ⋯ 메뉴가 열린 채 뒤로가기 = 메뉴만 닫힘, 다음 뒤로가기 = 그날 상자.
+test('폰 뒤로가기: 그날 상자 ⋯ 메뉴 → 메뉴만, 다음은 그날 상자 · 쓰기 창에는 ⋯ 없음',async({page})=>{
  const f=await fixture(page);await openDiary(page,390);
- await cell(page,'2026-10-03').click();await page.locator('#diaryRoot [data-diary-edit]').click();
- const ed=page.locator('#diaryRoot [data-diary-editor]'),detail=page.locator('#diaryRoot [data-diary-detail]'),menu=page.locator('#diaryEditorMenu');
- await ed.locator('[data-diary-editor-more]').click();await expect(menu).toBeVisible();
- await page.goBack();await expect(menu).toBeHidden();await expect(ed).toBeVisible();
- await page.goBack();await expect(ed).toBeHidden();await expect(detail).toBeVisible();
+ await cell(page,'2026-10-03').click();
+ const detail=page.locator('#diaryRoot [data-diary-detail]'),menu=page.locator('#diaryDetailMenu');
+ await detail.locator('[data-diary-head-more]').click();await expect(menu).toBeVisible();
+ await page.goBack();await expect(menu).toBeHidden();await expect(detail).toBeVisible();
  await page.goBack();await expect(detail).toBeHidden();await expect(page.locator('#diaryView')).toBeVisible();
+ await cell(page,'2026-10-03').click();await page.locator('#diaryRoot [data-diary-edit]').click();
+ const ed=page.locator('#diaryRoot [data-diary-editor]');await expect(ed).toBeVisible();
+ await expect(ed.locator('.diary-panel-head .more-dots')).toHaveCount(0);
+ await expect(ed.locator('.diary-actions [data-diary-delete]')).toHaveText('삭제');
+ expect(await ed.locator('.diary-actions button').evaluateAll(list=>list.map(b=>b.textContent.trim()))).toEqual(['삭제','취소','저장']);
  expect(f.writes).toEqual([]);expect(f.errors).toEqual([]);
 });
 

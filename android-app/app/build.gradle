@@ -19,8 +19,8 @@ android {
         applicationId 'kr.or.kptu.work'
         minSdk 29
         targetSdk 36
-        versionCode 103
-        versionName '0.5.46'
+        versionCode 104
+        versionName '0.5.47'
         // S73-132: ML Kit 묶음 모델의 기계어 조각이 CPU 종류마다 들어가 앱이 커진다. 이 앱은 안드로이드 폰(갤럭시) 전용이라 폰 CPU 두 종류만 담는다(x86 에뮬레이터·크롬북 빼기).
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a'
@@ -82,6 +82,9 @@ android {
         }
         github {
             assets.srcDir('../photo-clip-assets')
+            // PHOTO-사람 ① 시험판(설계 docs/design/photo-people.md 2-2절): 얼굴 숫자값 모델(SFace ONNX)도 같은 방식 — 빌드 전에
+            // android-app/scripts/fetch-photo-face.py가 lock.json 지문대로 받아 둔 폴더(photo-face-assets, git에서 빠짐). 지문표는 src/github/assets/photo-face/.
+            assets.srcDir('../photo-face-assets')
         }
     }
 
@@ -128,6 +131,8 @@ dependencies {
     githubImplementation 'com.microsoft.onnxruntime:onnxruntime-android:1.22.0'
     // 사진 속 글자(간판·메뉴판·문서) 한국어 글자 인식. 모델을 앱에 묶음 — 기기 안에서만, 네트워크 안 씀.
     githubImplementation 'com.google.mlkit:text-recognition-korean:16.0.1'
+    // PHOTO-사람 ① 시험판: 얼굴 찾기(상자·눈코입 점·고개 각도). 모델을 앱에 묶음 — 기기 안에서만, 네트워크 안 씀. '같은 사람 판별'은 없어 숫자값 모델을 따로 쓴다.
+    githubImplementation 'com.google.mlkit:face-detection:16.1.7'
     testImplementation 'junit:junit:4.13.2'
 }
 
@@ -156,3 +161,29 @@ def checkPhotoClipAssets = tasks.register('checkPhotoClipAssets') {
     }
 }
 tasks.matching { it.name ==~ /merge(Github)\w*Assets/ }.configureEach { dependsOn checkPhotoClipAssets }
+
+// PHOTO-사람 ① 시험판: 얼굴 숫자값 모델도 lock.json의 크기·지문과 같은지 본다. lock.json files가 비어 있으면(모델을 아직 안 만듦) 모델 없이 빌드하고
+// 시험판은 얼굴 찾기 숫자만 보인다. 받기: python3 -I android-app/scripts/fetch-photo-face.py
+def photoFaceLock = file('src/github/assets/photo-face/lock.json')
+def photoFaceDir = file('../photo-face-assets/photo-face')
+def checkPhotoFaceAssets = tasks.register('checkPhotoFaceAssets') {
+    inputs.file(photoFaceLock)
+    doLast {
+        def lock = new groovy.json.JsonSlurper().parse(photoFaceLock)
+        lock.files.each { String name, spec ->
+            def f = new File(photoFaceDir, name)
+            if (!f.isFile() || f.length() != (spec.bytes as long)) {
+                throw new GradleException("얼굴 숫자값 모델 파일이 없거나 크기가 다르다: ${name} — 먼저 python3 -I android-app/scripts/fetch-photo-face.py")
+            }
+            def md = java.security.MessageDigest.getInstance('SHA-256')
+            f.withInputStream { input ->
+                byte[] buf = new byte[1 << 20]
+                int n
+                while ((n = input.read(buf)) > 0) md.update(buf, 0, n)
+            }
+            def hex = md.digest().collect { String.format('%02x', it) }.join('')
+            if (hex != spec.sha256) throw new GradleException("얼굴 숫자값 모델 파일 지문이 lock.json과 다르다: ${name}")
+        }
+    }
+}
+tasks.matching { it.name ==~ /merge(Github)\w*Assets/ }.configureEach { dependsOn checkPhotoFaceAssets }
