@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {words, keywords, relation, relatedNotes, docQuery, docRows, REL_MAX} from '../app/note-related-model.mjs';
+import {words, keywords, relation, relatedNotes, docQuery, docRows, REL_MAX, DOC_MAX, hideKey, hiddenSet, docAsk} from '../app/note-related-model.mjs';
 
 const n = (id, title, raw_text, extra = {}) => ({id, title, raw_text, updated_at: '2026-11-0' + (id.length % 9) + 'T00:00:00Z', ...extra});
 test('낱말: 조사 떼기·짧은 말·숫자·주소·흔한 말 제외', () => {
@@ -43,6 +43,40 @@ test('화면 연결: 읽기 화면 칸 하나, 기존 검색 RPC(자료만)·AI 
   assert.match(notes, /<section class="note-rel-box" data-note-related aria-label="연결·관련 노트" hidden><\/section>/);
   assert.match(notes, /hidden:note => pinLock\.noteHidden\(note\)/);
   const ui = readFileSync(new URL('../app/note-related.js', import.meta.url), 'utf8');
-  assert.match(ui, /searchRecords\(word, \{kind: 'document', per: 2\}\)/);
+  assert.match(ui, /searchRecords\(word, \{kind: 'document', per\}\)/);
   assert.doesNotMatch(ui, /ai-assist|(?:local|session)Storag[e]|indexedD[B]/);
+});
+// NOTE-관련숨기기(요청 #3639 ③ 가안, 사용자 결정 2026-12-11): ✕로 뺀 줄은 이 노트의 관련 칸에서만 빠지고, 빈자리에 다음 후보가 올라온다.
+test('숨기기: 이 노트에서 뺀 노트는 빠지고 다음 후보가 올라오며, 다른 노트 추천은 그대로', () => {
+  const tagsOf = x => x.tags || [], folderOf = () => null;
+  const me = n('me', '현장 안전 점검', '안전 점검 결과 정리', {tags: ['안전']}), other = n('other', '안전 점검 다른 메모', '안전 점검', {tags: ['안전']});
+  const list = [me, other, ...Array.from({length: 6}, (_, i) => n('r' + i, '안전 점검 ' + i, '점검 '.repeat(i + 1), {tags: ['안전']}))];
+  const before = relatedNotes(me, list, {tagsOf, folderOf});
+  assert.equal(before.length, REL_MAX);
+  const set = hiddenSet([{note_id: 'ME', target_kind: 'note', target_id: before[0].id}, {note_id: 'me', target_kind: 'bad', target_id: 'r5'}, null]);
+  assert.equal(set.size, 1); // 모양이 틀린 줄은 버림, 대소문자 무관
+  const skip = id => set.has(hideKey(me.id, 'note', id));
+  const after = relatedNotes(me, list, {tagsOf, folderOf, skip});
+  assert.equal(after.length, REL_MAX); // 빈자리에 다음 후보
+  assert.ok(!after.some(r => r.id === before[0].id));
+  assert.ok(after.some(r => !before.some(b => b.id === r.id)));
+  // 다른 노트에서는 같은 줄이 그대로 추천된다(이 노트에서만 숨김).
+  const forOther = relatedNotes(other, list, {tagsOf, folderOf, skip: id => set.has(hideKey(other.id, 'note', id))});
+  assert.deepEqual(forOther, relatedNotes(other, list, {tagsOf, folderOf}));
+});
+test('숨기기: 뺀 자료는 빠지고 검색을 그만큼 더 받아 다음 자료로 채운다', () => {
+  const groups = new Map([['document', {kind: 'document', items: ['d1', 'd2', 'd3', 'd4'].map(id => ({source: 'document', id, title: id}))}]]);
+  const set = hiddenSet([{note_id: 'a', target_kind: 'document', target_id: 'd1'}, {note_id: 'b', target_kind: 'document', target_id: 'd2'}]);
+  assert.equal(docAsk('a', set), DOC_MAX + 1);
+  assert.equal(docAsk('c', set), DOC_MAX); // 뺀 것이 없으면 지금처럼 2
+  assert.equal(docAsk('a', new Set(Array.from({length: 20}, (_, i) => hideKey('a', 'document', 'x' + i)))), 8);
+  assert.deepEqual(docRows(groups, 'w', DOC_MAX, id => set.has(hideKey('a', 'document', id))).map(r => r.id), ['d2', 'd3']);
+});
+test('숨기기 화면 연결: 서버 표 한 곳(owner REST), ✕·되돌리기 알림, 기기 저장 없음', () => {
+  const data = readFileSync(new URL('../app/note-related-hidden-data.js', import.meta.url), 'utf8');
+  assert.match(data, /\/rest\/v1\/app_note_related_hidden/);
+  assert.doesNotMatch(data, /(?:local|session)Storag[e]|indexedD[B]|service_role/);
+  const ui = readFileSync(new URL('../app/note-related.js', import.meta.url), 'utf8');
+  assert.match(ui, /notify\('추천에서 뺐어요', \{label: '추천 빼기', undo:/);
+  assert.match(ui, /data-note-rel-hide|noteRelHide/);
 });
