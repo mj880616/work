@@ -35,7 +35,7 @@ function wordsServer() {
 }
 
 async function fixture(page, { many = false } = {}) {
-  const state = { errors: [], lib: [], picks: [], posts: [], patches: [], deletes: [], finds: [], learns: [], skips: [], skipPosts: [], failPost: false };
+  const state = { errors: [], lib: [], picks: [], posts: [], patches: [], deletes: [], finds: [], learns: [], skips: [], skipPosts: [], alikes: [], alikeGets: [], alikesMissing: false, failPost: false };
   const first = many ? [PAGE[0], ...MANY, PAGE[1]] : PAGE;
   const words = wordsServer();
   words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'OLD1', word: '가짜말', origin: 'me' });
@@ -70,6 +70,18 @@ async function fixture(page, { many = false } = {}) {
       if (req.method() === 'GET') return r.fulfill({ json: state.skips.filter(x => x.workspace_id === eq('workspace_id') && x.source === eq('source') && x.item_key === eq('item_key')).map(x => ({ word: x.word })) });
       if (req.method() === 'POST') { const b = req.postDataJSON(); state.skipPosts.push(b); if (!state.skips.some(x => x.item_key === b.item_key && x.word === b.word)) state.skips.push(b); return r.fulfill({ status: 201, body: '' }); }
       return r.fulfill({ status: 405, body: '' });
+    });
+    // PHO5 ⑤: 닮은 사진 표(app_photo_alikes, 폰 앱이 적음) — 주인 한 작업공간, 이 사진이 어느 쪽에 있든(or). alikesMissing = 적용 전(404).
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_photo_alikes', r => {
+      const req = r.request(), u = new URL(req.url());
+      if (req.method() !== 'GET') return r.fulfill({ status: 405, body: '' });
+      state.alikeGets.push(u.search);
+      if (state.alikesMissing) return r.fulfill({ status: 404, json: { code: '42P01', message: 'relation does not exist' } });
+      const ws = (u.searchParams.get('workspace_id') || '').replace(/^eq\./, ''), or = u.searchParams.get('or') || '';
+      const m = or.match(/^\(and\(source\.eq\.(\w+),item_key\.eq\."((?:[^"\\]|\\.)*)"\),and\(other_source\.eq\.\1,other_key\.eq\."\2"\)\)$/);
+      if (!m) return r.fulfill({ status: 400, json: { message: 'bad or' } });
+      const [, src, key] = m;
+      return r.fulfill({ json: state.alikes.filter(x => x.workspace_id === ws && ((x.source === src && x.item_key === key) || (x.other_source === src && x.other_key === key))) });
     });
     // PHO3 ②: 자동 말을 고치면 짝 기록 함수(app_photo_word_learn) 한 번.
     await page.route(u => u.origin === SB && u.pathname === '/rest/v1/rpc/app_photo_word_learn', r => { state.learns.push(r.request().postDataJSON()); return state.failLearn ? r.fulfill({ status: 404, json: { code: 'PGRST202', message: 'not found' } }) : r.fulfill({ status: 204, body: '' }); });
@@ -638,6 +650,33 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       await openViewerInfo(page, 'M27');
       await expect(infoPanel(page).locator('dd[data-strip-words] [data-strip-word-add]')).toHaveCount(1);
       await expect(sug).toHaveCount(0);
+      expect(state.errors).toEqual([]);
+    });
+
+    test('PHO5 ⑤ 생김새가 닮은 사진(폰 앱이 적은 줄, 어느 쪽에 적혀도)의 내 말도 추천 · 누르면 저장 · 닮은 표가 없으면(적용 전) 가까운 사진 추천만', async ({ page }) => {
+      const state = await fixture(page, { many: true });
+      // M27은 다른 사진과 시각이 멀어 가까운 사진 추천이 없다. M02와 생김새가 닮았다는 줄(M02 쪽에 적힘)만 있다.
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M02', word: '가짜소풍', origin: 'me' });
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M02', word: '가짜나무', origin: 'auto', label: 'clip:1:food-0001' });
+      state.alikes.push({ workspace_id: 'w', source: 'onedrive', item_key: 'M02', kind: 'look', other_source: 'onedrive', other_key: 'M27', score: 0.93 });
+      state.alikes.push({ workspace_id: 'x', source: 'onedrive', item_key: 'M27', kind: 'look', other_source: 'onedrive', other_key: 'OLD1', score: 0.99 }); // 남의 작업공간 줄은 오지 않음
+      await openPhotos(page);
+      await expect(cells(page).first()).toBeVisible();
+      await openViewerInfo(page, 'M27');
+      const sug = infoPanel(page).locator('dd[data-strip-words] .pi-chip.sug');
+      await expect(sug).toHaveText(['추천가짜소풍×']); // 자동 말은 추천 안 함(③과 같은 규칙)
+      await expect(sug.first()).toHaveCSS('border-top-style', 'dotted');
+      expect(state.alikeGets.some(q => q.includes('workspace_id=eq.w') && decodeURIComponent(q).includes('other_key.eq."M27"'))).toBe(true);
+      await sug.first().locator('[data-strip-sug-add]').click();
+      await expect.poll(() => state.posts.some(p => p.item_key === 'M27' && p.word === '가짜소풍' && p.origin === 'me' && p.workspace_id === 'w')).toBe(true);
+      await expect(infoPanel(page).locator('.pi-chip.me')).toHaveText(['가짜소풍']);
+      await expect(sug).toHaveCount(0);
+      await viewer(page).locator('[data-diary-viewer-close]').click();
+      await expect(viewer(page)).toBeHidden();
+      // 닮은 사진 표가 아직 없으면(404) 오류 없이 가까운 사진 추천만 그대로(M01 ← 5분 뒤 M02의 내 말).
+      state.alikesMissing = true;
+      await openViewerInfo(page, 'M01');
+      await expect(sug).toHaveText(['추천가짜소풍×']);
       expect(state.errors).toEqual([]);
     });
 

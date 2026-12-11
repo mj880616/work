@@ -73,10 +73,6 @@
       "fontSize": 1,
       "buttonHeight": 1
     },
-    "app/app-download-guide.css": {
-      "fontSize": 1,
-      "buttonHeight": 0
-    },
     "app/folder-dest-sheet.css": {
       "fontSize": 7,
       "buttonHeight": 1

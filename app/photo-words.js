@@ -115,6 +115,20 @@ export async function readNearWords(rt, items) {
   }
   return rows;
 }
+// PHO5 ⑤: 이 사진과 생김새가 닮은 사진 줄(DB 20261211230000 app_photo_alikes, 주인만 — 폰 앱이 적음). 이 사진이 어느 쪽에 있든 읽는다.
+// 표가 아직 없거나(적용 전) 못 읽으면 빈 목록(가까운 사진 추천만). 열쇠 고르기는 photo-words-model.mjs alikeTargets.
+const ALIKES = '/rest/v1/app_photo_alikes';
+const pgValue = v => `"${String(v).replace(/["\\]/g, c => `\\${c}`)}"`;
+export async function readAlikes(rt, item) {
+  const t = wordTarget(item);
+  if (!t) return [];
+  const k = pgValue(t.key);
+  const or = `(and(source.eq.${t.source},item_key.eq.${k}),and(other_source.eq.${t.source},other_key.eq.${k}))`;
+  try {
+    const rows = await rt.api(`${ALIKES}?workspace_id=eq.${enc(workspace(rt))}&or=${enc(or)}&select=source,item_key,other_source,other_key,score&order=score.desc&limit=40`);
+    return Array.isArray(rows) ? rows : [];
+  } catch { return []; }
+}
 // 이 사진에서 거절(✕)한 추천 말(DB 20261211082000 app_photo_word_skips, 주인만). 표가 아직 없으면(적용 전) 빈 목록.
 const SKIPS = '/rest/v1/app_photo_word_skips';
 export async function readWordSkips(rt, item) {

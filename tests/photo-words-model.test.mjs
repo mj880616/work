@@ -1,7 +1,7 @@
 // S73-129 PHOTO-찾는말 ③: 찾는 말 칩 규칙(photo-words-model.mjs)·서버 찾기 물음(photo-find-query.mjs). 가짜 낱말·가짜 열쇠만.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {tidyWord, splitWords, wordTarget, chipsOf, planAdd, planRemove, planRestore, planEdit, chipName, ME_MAX, nearbyOf, suggestWords} from '../app/photo-words-model.mjs';
+import {tidyWord, splitWords, wordTarget, chipsOf, planAdd, planRemove, planRestore, planEdit, chipName, ME_MAX, nearbyOf, suggestWords, alikeTargets, mergeTargets, ALIKE_MAX} from '../app/photo-words-model.mjs';
 import {findWords, findQueries, mergeFound, keysBySource, foundText, FIND_LIMIT} from '../app/photo-find-query.mjs';
 
 const row = (id, word, origin = 'me', extra = {}) => ({id, word, origin, hidden_at: null, created_at: `2026-11-30T00:00:0${id.slice(-1)}Z`, ...extra});
@@ -108,4 +108,30 @@ test('PHO3 ③ 추천 말: 가까운 사진의 내 말만(자동·숨김 빼고)
     r('B', '가짜산책'), r('C', '가짜개'), r('B', '가짜거절'), r('D', '가짜1'), r('D', '가짜2'), r('D', '가짜3'), r('D', '가짜4')];
   assert.deepEqual(suggestWords(own, near, ['가짜거절']), ['가짜바다', '가짜노을', '가짜1', '가짜2', '가짜3']);
   assert.deepEqual(suggestWords(own, [], []), []);
+});
+
+test('PHO5 ⑤ 닮은 사진 열쇠: 이 사진이 어느 쪽에 있든 다른 쪽만, 같은 사진은 높은 점수 한 번, 점수 순 최대 10장, 모양 틀린 줄은 버림', () => {
+  const me = {source: 'phone', key: 'ms:1'};
+  const rows = [
+    {source: 'phone', item_key: 'ms:1', other_source: 'phone', other_key: 'ms:2', score: 0.9},
+    {source: 'phone', item_key: 'ms:3', other_source: 'phone', other_key: 'ms:1', score: 0.95},
+    {source: 'phone', item_key: 'ms:2', other_source: 'phone', other_key: 'ms:1', score: 0.97},
+    {source: 'phone', item_key: 'ms:1', other_source: 'phone', other_key: 'ms:1', score: 1},
+    {source: 'phone', item_key: 'ms:8', other_source: 'phone', other_key: 'ms:9', score: 0.99},
+    {source: 'phone', item_key: 'ms:1', other_source: 'upload', other_key: 'x', score: 0.99},
+    {source: 'phone', item_key: 'ms:1', other_source: 'phone', other_key: 'ms:4', score: null},
+    null,
+  ];
+  assert.deepEqual(alikeTargets(rows, me), [{source: 'phone', key: 'ms:2'}, {source: 'phone', key: 'ms:3'}]);
+  assert.deepEqual(alikeTargets(rows, {source: 'phone', key: 'ms:5'}), []);
+  assert.deepEqual(alikeTargets(rows, {source: 'nope', key: 'ms:1'}), []);
+  assert.deepEqual(alikeTargets(null, me), []);
+  const many = Array.from({length: 15}, (_, i) => ({source: 'phone', item_key: 'ms:1', other_source: 'phone', other_key: `ms:${100 + i}`, score: 0.86 + i / 100}));
+  const top = alikeTargets(many, me);
+  assert.equal(top.length, ALIKE_MAX);
+  assert.equal(top[0].key, 'ms:114');
+  // 가까운 사진 먼저, 같은 사진 한 번.
+  const near = [{id: 'a', source: 'phone', key: 'ms:2'}, {id: 'b', source: 'phone', key: 'ms:7'}];
+  assert.deepEqual(mergeTargets(near, alikeTargets(rows, me)).map(t => t.key), ['ms:2', 'ms:7', 'ms:3']);
+  assert.deepEqual(mergeTargets([], null, [{source: 'x', key: 'y'}]), []);
 });
