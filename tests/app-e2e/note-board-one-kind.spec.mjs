@@ -151,15 +151,19 @@ test('PC 1280: 노트 카드·연결점에서 뻗은 칸·상자를 왼쪽 끝(�
   // 상자(시작 칸) → 줄 맞춤 칸 왼쪽 끝과 줄이 맞는 자리에서 잠깐 멈춤 = 안내선(옅은 짧은 점선), 더 왼쪽으로 가서 놓으면 그 자리·안내선 사라짐.
   // 흔들림 이슈 4075: 앞의 끌기들이 왼쪽 가장자리 띠(EDGE 36px)에서 판을 저절로 밀어(누른 시간만큼) 판 자리가 실행마다 다르다.
   // 줄 맞춤 자리가 그 띠 안·밖이면 끄는 동안 판이 밀려 줄 맞춤 칸이 비켜 가 안내선이 안 생겼다 — 줄 맞춤 자리가 보드 안쪽에 오게 판을 먼저 옮긴다(사람이 하는 대로).
-  const scrollLeft = await page.locator('[data-nb-scroll]').evaluate(el => el.getBoundingClientRect().left);
-  const alignX = async () => { const a = await nbBox(start), b = await nbBox(nbNode(page, '줄 맞춤 칸')), c = await nbCenter(start); return c.x + (b.x - a.x) + 2; };
-  const lack = scrollLeft + 120 - await alignX();
-  if (lack > 0) { // 판 이동 = 가로 휠(PC 마우스 빈 곳 끌기는 사각형 고르기라 판이 안 움직인다)
-    const sv = await nbBox(page.locator('[data-nb-scroll]'));
+  // 또 맞춤선은 그려진 칸에만 붙는다(화면 밖 칸은 떼어 둠, S71-52). 줄 맞춤 칸은 보이는 영역 바로 위(도구 줄 위)에 있어, 그때까지의 화면 이동에 따라 떼어져 있기도 했다(CI 20번 중 1번)
+  // — 줄 맞춤 칸이 보이는 영역 안(도구 줄 아래)에도 오게 세로로도 옮긴다.
+  const sv = await nbBox(page.locator('[data-nb-scroll]'));
+  const target = nbNode(page, '줄 맞춤 칸');
+  const alignX = async () => { const a = await nbBox(start), b = await nbBox(target), c = await nbCenter(start); return c.x + (b.x - a.x) + 2; };
+  const lackX = Math.max(0, sv.x + 120 - await alignX()), lackY = Math.max(0, sv.y + 80 - (await nbBox(target)).y);
+  if (lackX || lackY) { // 판 이동 = 휠(PC 마우스 빈 곳 끌기는 사각형 고르기라 판이 안 움직인다)
     await page.mouse.move(sv.x + sv.width / 2, sv.y + sv.height - 30);
-    await page.mouse.wheel(-Math.ceil(lack), 0);
+    await page.mouse.wheel(-Math.ceil(lackX), -Math.ceil(lackY));
   }
-  await expect.poll(alignX).toBeGreaterThan(scrollLeft + 60);
+  await expect.poll(alignX).toBeGreaterThan(sv.x + 60);
+  await expect.poll(async () => (await nbBox(target)).y).toBeGreaterThan(sv.y + 50);
+  await expect(target).toHaveCount(1);
   const sb = await nbBox(start), tb = await nbBox(nbNode(page, '줄 맞춤 칸')), sc = await nbCenter(start);
   const zeroNow = await leftOfZero(); // 판을 옮겼으면 좌표 0 화면 자리도 바뀐다
   await page.mouse.move(sc.x, sc.y); await page.mouse.down();
