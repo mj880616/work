@@ -176,3 +176,44 @@ test.describe('폰 412', () => {
     expect(f.errors).toEqual([]);
   });
 });
+
+// NTP-달력(요청 #3640 ④, 설계 4절 가): [달력] 달 제목 줄 오른쪽 [폴더 ▾] — 폴더를 고르면 그 폴더 노트만, 날짜 속성이 있으면 '기준: 노트 날짜 ▾'에서 그 속성(회의일)을 고른다
+// (폴더 table_view.cal_key, 서버). 기준이 속성이면 그 값 날짜에 놓이고, 값이 없는 노트는 달력 아래 '회의일 없음 n'. 다시 열어도 기준은 서버 값(그린 뒤 바뀌지 않음).
+for (const [width, touch] of [[1280, false], [412, true]]) test.describe(`달력 ${width}`, () => {
+  test.use(touch ? { hasTouch: true, isMobile: true } : { hasTouch: false });
+  test(`[달력] [폴더 ▾] → '기준: 노트 날짜 ▾'에서 날짜 속성 고르기 → 그 날짜에 놓임 · 값 없는 노트는 '없음 n' · 다시 열어도 같음 (${width})`, async ({ page }) => {
+    const f = await fixture(page, width, { touch });
+    f.rows[0].props = { ...f.rows[0].props, [DAY]: '2026-10-20' }; // 시험 시계(2026-10-06)와 같은 달
+    await page.reload(); await f.show();
+    const press = l => (touch ? l.tap() : l.click());
+    await press(page.locator('#basketView [data-note-view="calendar"]'));
+    const cal = page.locator('#noteRows [data-nt-cal]');
+    await expect(cal).toHaveAttribute('data-nt-cal', '2026-10');
+    await expect(cal.locator('[data-nt-cal-key]')).toHaveCount(0); // 폴더를 고르기 전에는 기준 고르기 없음(늘 노트 날짜)
+    await press(cal.locator('[data-nt-folder]'));
+    await press(page.locator('#noteDocMenu [data-nl-folder-set]').filter({ hasText: '갑 폴더' }));
+    const key = page.locator('#noteRows [data-nt-cal-key]');
+    await expect(key).toHaveText(/기준: 노트 날짜/);
+    await expect(page.locator('#noteRows [data-nt-folder]')).toContainText('갑 폴더');
+    await press(key);
+    await expect(page.locator('#noteDocMenu [data-nt-cal-key-set]')).toHaveText([/노트 날짜/, /회의일/]);
+    await press(page.locator(`#noteDocMenu [data-nt-cal-key-set="${DAY}"]`));
+    await expect.poll(() => f.views.at(-1)?.p_view?.cal_key).toBe(DAY);
+    await expect(key).toHaveText(/기준: 회의일/);
+    await expect(page.locator('#noteRows [data-nt-cal-cell="2026-10-20"] .nt-cal-count')).toHaveText('1');
+    await expect(page.locator('#noteRows [data-nt-cal-undated]')).toHaveText('회의일 없음 1'); // 나 노트는 회의일이 없다
+    await press(page.locator('#noteRows [data-nt-cal-day="2026-10-20"]'));
+    await expect(page.locator('#noteRows [data-nt-cal-list="2026-10-20"] [data-nx-note]')).toHaveText([/가 노트/]);
+    // 다시 열어도(서버 값) 같은 기준. 고른 폴더는 이번 접속만이라 다시 고른다.
+    await page.reload(); await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
+    await page.evaluate(() => window.KPTURouter.go('basket')); await chooseBasketKind(page, 'note');
+    await press(page.locator('#basketView [data-note-view="calendar"]')); // [달력]은 보기 기억 대상이 아니라 다시 누른다
+    await expect(page.locator('#noteRows [data-nt-cal]')).toBeVisible();
+    await press(page.locator('#noteRows [data-nt-folder]'));
+    await press(page.locator('#noteDocMenu [data-nl-folder-set]').filter({ hasText: '갑 폴더' }));
+    await expect(page.locator('#noteRows [data-nt-cal-key]')).toHaveText(/기준: 회의일/);
+    await expect(page.locator('#noteRows [data-nt-cal-cell="2026-10-20"] .nt-cal-count')).toHaveText('1');
+    await noOverflow(page);
+    expect(f.errors).toEqual([]);
+  });
+});

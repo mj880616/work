@@ -138,7 +138,7 @@ import { noteLinkId, noteLinkHref } from './note-link-model.mjs'; // S69-98 NOTE
 import { listedNotes, childrenOf, pathOf, canAddSubnote, subtreeIds, newSubnote, subnoteErrorText, subsFor, canNestUnder, parentIdOf, placeSubnotes, subnoteIdsIn, removedSubnotes, isReportNote, endOrder } from './note-subnote-model.mjs'; // NOTE-하위노트: 상위 노트 칸(parent_note_id)을 읽는 계산
 import { openMemoSource, memoLocked } from './memo-open.js';
 // NOTE-달력보기(S67-42): [달력] 보기 — 사업 관리 [달력]과 같은 달력 부품(report-views-model.mjs + rv-* 칸, month-cal.css), 기준은 노트 날짜(NOTE-날짜3가지).
-import { noteCalendarHtml, notesByDay, monthNow, navMonth } from './note-calendar.mjs';
+import { noteCalendarHtml, notesByDay, monthNow, navMonth, propDayKey, noteDayKey } from './note-calendar.mjs';
 import {fitHeight} from './auto-grow.js'; // UI-줄입력늘어나기
 import { SPLIT_QUERY } from './screen-width.mjs'; // FILES-폴드나무목록 ⑦: 노트 폴더 나무 | 목록은 펼친 폴드(600px~)부터 — 공용 판정 한 곳
 // NOTE-주소로 가져오기 2단계: 가져오는 중인 노트 줄('○○에서 가져오는 중…')과 열린 노트 맨 위 원문 칸(그리는 곳은 note-import-view.js 한 곳).
@@ -1285,12 +1285,24 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   }
   // NOTE-달력보기 [달력]: 노트 날짜 칸에(NOTE-날짜3가지) 그날 노트 수, 날짜를 누르면 아래에 그날 노트 줄(목록 보기와 같은 rowHtml — 잠긴 폴더 노트는 '잠김',
   // 누르면 잠금 풀기 창). 찾는 중이면 맞는 노트만 센다. 고른 날 글자 단추에 초점을 되돌려 키보드로 이어서 고른다.
+  // NTP-달력(요청 3640번 ④, 설계 4절 가, 사용자 결정 '추천안 그대로'): 달 제목 줄 오른쪽 [폴더 ▾](목록과 같은 고른 폴더 — 이번 접속만)와, 폴더를 골랐고 그 폴더에
+  // 날짜 속성이 있으면 '기준: 노트 날짜 ▾'(그 속성 고르기, 폴더 table_view.cal_key — 서버). 기준이 속성이면 그 값 날짜에 놓고, 값이 없는 노트는 달력 아래 '날짜 없음 n'.
+  // 기준은 그리기 전에 정한다(폴더 표 설정은 폴더 목록과 함께 이미 읽음 — 그린 뒤 바뀌는 깜박임 없음).
+  const calDateProps = fid => (fid ? effectiveProps(fid, folders).filter(p => p.type === 'date') : []);
+  const calKeyNow = () => { const fid = listFolderNow(), key = fid ? folderById(fid)?.table_view?.cal_key : null; return key && calDateProps(fid).some(p => p.id === key) ? key : null; };
   function paintCalendarView(rowsBox, m) {
     const keep = rowsBox.contains(document.activeElement) ? document.activeElement : null;
-    const focus = keep?.dataset?.ntCalNav ? `[data-nt-cal-nav="${keep.dataset.ntCalNav}"]` : keep?.dataset?.ntCalDay ? '[data-nt-cal-day][aria-pressed="true"]' : '';
-    const byDay = notesByDay(notes.filter(n => !m || m(n)));
-    rowsBox.innerHTML = noteCalendarHtml({month:calMonth, selectedDay:calDay, todayKey:seoulDateKey(), byDay, noneHtml:emptyHtml(m ? '맞는 노트 없음' : '이날 쓴 노트 없음'),
-      rowsHtml:list => list.map(note => rowHtml(listRowOf(note))).join('')});
+    const focus = keep?.dataset?.ntCalNav ? `[data-nt-cal-nav="${keep.dataset.ntCalNav}"]` : keep?.dataset?.ntCalDay ? '[data-nt-cal-day][aria-pressed="true"]' : keep?.hasAttribute?.('data-nt-folder') ? '[data-nt-folder]' : keep?.hasAttribute?.('data-nt-cal-key') ? '[data-nt-cal-key]' : '';
+    if (listFolder && !listFolderNow()) listFolder = null;
+    const fid = listFolderNow(), key = calKeyNow(), prop = key ? calDateProps(fid).find(p => p.id === key) : null;
+    const shown = notes.filter(n => (!m || m(n)) && (!fid || inListFolder(n, fid)));
+    const dayOf = key ? n => (pinLock.noteHidden(n) ? '' : propDayKey(key)(n)) : noteDayKey;
+    const byDay = notesByDay(shown, dayOf), undated = key ? shown.filter(n => !dayOf(n)).length : 0;
+    const tools = (folders.length ? `<button type="button" class="row-act nt-cal-tool" data-nt-folder aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu" aria-pressed="${!!fid}" aria-label="폴더 거르기: ${esc(folderChipName())}">${esc(fid ? folderChipName() : '폴더')}<span aria-hidden="true"> ▾</span></button>` : '')
+      + (fid && calDateProps(fid).length ? `<button type="button" class="row-act nt-cal-tool" data-nt-cal-key aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu" aria-label="달력 기준 날짜: ${esc(prop?.name || '노트 날짜')}">기준: ${esc(prop?.name || '노트 날짜')}<span aria-hidden="true"> ▾</span></button>` : '');
+    rowsBox.innerHTML = noteCalendarHtml({month:calMonth, selectedDay:calDay, todayKey:seoulDateKey(), byDay, noneHtml:emptyHtml(m ? '맞는 노트 없음' : key ? '이날 노트 없음' : '이날 쓴 노트 없음'),
+      rowsHtml:list => list.map(note => rowHtml(listRowOf(note))).join(''), tools,
+      after:undated ? `<p class="nt-cal-undated" data-nt-cal-undated>${esc(prop.name)} 없음 ${undated}</p>` : ''});
     if (focus) rowsBox.querySelector(focus)?.focus({preventScroll:true});
   }
   // S69-94 NOTE-메모통일 [메모] 모아 보기(옛 [댓글]): 노트·읽을 거리·저장한 글에 남긴 모든 메모 한 목록(최근 쓴 순), 출처 칩(전체·노트·읽을 거리·저장한 글)으로 거른다.
@@ -1418,6 +1430,11 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       const cur = listFolderNow(), check = yes => `<span class="nl-check" aria-hidden="true">${yes ? '✓' : ''}</span>`;
       const walk = (parent, depth) => folderSiblings(folders, {free:true, parentId:parent}).flatMap(f => [[`data-nl-folder-set="${esc(f.id)}" role="menuitemradio" aria-checked="${cur === f.id}" style="padding-left:calc(12px + ${depth} * var(--ft-indent,22px))"`, check(cur === f.id) + esc(f.name)], ...(depth < 8 ? walk(f.id, depth + 1) : [])]);
       return [[`data-nl-folder-set="" role="menuitemradio" aria-checked="${!cur}"`, check(!cur) + '전체'], ...walk(null, 0)];
+    }
+    // NTP-달력: '기준: … ▾' — 노트 날짜 + 그 폴더의 날짜 속성.
+    if (from === 'calkey') {
+      const cur = calKeyNow(), check = yes => `<span class="nl-check" aria-hidden="true">${yes ? '✓' : ''}</span>`;
+      return [[`data-nt-cal-key-set="" role="menuitemradio" aria-checked="${!cur}"`, check(!cur) + '노트 날짜'], ...calDateProps(listFolderNow()).map(p => [`data-nt-cal-key-set="${esc(p.id)}" role="menuitemradio" aria-checked="${cur === p.id}"`, check(cur === p.id) + esc(p.name)])];
     }
     // 폰 머리 줄 '수정한 날 순 ▾': ⋯ 메뉴의 정렬과 같은 값을 바로 고른다(폴더 = 수정한 날·내가 정한 순서, 목록 = 보일 칸의 정렬 칸).
     if (from === 'sort') {
@@ -1548,12 +1565,12 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // 메뉴 줄 버튼 글자 한 곳(열 때·'보일 칸' 체크를 바꿔 다시 그릴 때 같이 쓴다).
   const menuButtonsHtml = items => items.map(([attr, label, cls]) => `<button type="button" ${attr}${cls ? ` class="${cls}"` : ''}>${label}</button>`).join('');
   function openMenu(trigger, note, from, fileId = null, folderId = null) {
-    if (!note && !['folder', 'head', 'picked', 'board', 'cols', 'sort', 'listfolder'].includes(from)) return;
+    if (!note && !['folder', 'head', 'picked', 'board', 'cols', 'sort', 'listfolder', 'calkey'].includes(from)) return;
     if (note && pinLock.noteHidden(note)) { pinLock.askNotes(); return; }
     if (menu?.trigger === trigger) { closeMenu({focus: true}); return; }
     closeMenu();
     const el = menuEl();
-    el.setAttribute('aria-label', from === 'folder' || from === 'head' ? '폴더 메뉴' : from === 'board' ? '보드 메뉴' : from === 'file' ? '첨부 파일 메뉴' : from === 'picked' ? '선택한 것 메뉴' : from === 'cols' ? '보일 칸' : from === 'sort' ? '정렬' : from === 'listfolder' ? '폴더 거르기' : '노트 메뉴');
+    el.setAttribute('aria-label', from === 'folder' || from === 'head' ? '폴더 메뉴' : from === 'board' ? '보드 메뉴' : from === 'file' ? '첨부 파일 메뉴' : from === 'picked' ? '선택한 것 메뉴' : from === 'cols' ? '보일 칸' : from === 'sort' ? '정렬' : from === 'listfolder' ? '폴더 거르기' : from === 'calkey' ? '달력 기준 날짜' : '노트 메뉴');
     el.innerHTML = (from === 'file' ? menuItemsHtml(noteFile(note, fileId)) + (canInsertAttached(note, fileId) ? menuButtonsHtml([['data-note-file-insert', '본문에 넣기']]) : '') : '') + ((from === 'board' || (from === 'head' && view === 'board')) && boards.isNamed() ? menuButtonsHtml([['data-nbb-bg-open', '배경색']]) : '') + menuButtonsHtml(menuItems(note, from, folderId, {goto: from === 'list' && view === 'folder' && !!trigger.closest?.('[data-nx-recent-row]')}));
     el.hidden = false;
     // UI-메뉴잘림: 높이를 묶지 않는다(창 높이까지 다 보임, 정말 길 때만 스크롤 + 아래 흐림 — anchored-popup.js).
@@ -3473,6 +3490,13 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
         return;
       }
       // NTP-표: [폴더 ▾]에서 폴더 고르기(이번 접속만). 메뉴를 닫고 그 폴더 노트·속성 칸으로 다시 그린다.
+      // NTP-달력: 기준 날짜 고르기 — 폴더 표 설정(cal_key, 서버). 메뉴를 닫고 그 기준으로 다시 그린다.
+      if (b.dataset.ntCalKeySet !== undefined && menu?.from === 'calkey') {
+        const next = b.dataset.ntCalKeySet || null; closeMenu();
+        if (listFolderNow()) void saveListTable({cal_key:next});
+        host.querySelector('[data-nt-cal-key]')?.focus({preventScroll:true});
+        return;
+      }
       if (b.dataset.nlFolderSet !== undefined && menu?.from === 'listfolder') {
         const next = b.dataset.nlFolderSet || null; closeMenu();
         listFolder = next && folderById(next) ? next : null; closeCellPop(); renderList();
@@ -3497,6 +3521,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (b.hasAttribute('data-nl-ph-cols')) { if (!busy && !selected) openMenu(b, null, 'cols'); return; }
     if (b.hasAttribute('data-nl-cols-menu')) { if (!busy && !selected) openMenu(b, null, 'cols'); return; }
     if (b.hasAttribute('data-nt-folder') || b.hasAttribute('data-nl-ph-folder')) { if (!busy) openMenu(b, null, 'listfolder'); return; }
+    if (b.hasAttribute('data-nt-cal-key')) { if (!busy) openMenu(b, null, 'calkey'); return; }
     if (b.hasAttribute('data-note-row-more') || b.hasAttribute('data-nx-folder-more')) { rowMenu(b); return; }
     closeMenu();
     if (busy) return;
