@@ -1345,7 +1345,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       ...(from === 'list' && view === 'board' && boards.isNamed() && onBoard(note, boards.current()) ? [['data-nbb-label', '보드에 보일 글자']] : []),
       // BOARD-사진붙이기 ③(요청 3673): 보드 사진 카드 [자르기] = 노트 자르기 창, 원본 그대로 이 보드 카드에 자른 자리만(막대 [자르기]와 같은 길).
       ...(from === 'list' && view === 'board' && boards.isNamed() && onBoard(note, boards.current()) && photoOnlyFile(note) && !pinLock.noteHidden(note) ? [['data-nbb-crop', '자르기']] : []),
-      ...(from === 'list' && view === 'board' && boards.isNamed() && boards.isSized(note) ? [['data-nbb-autosize', '카드 크기 자동']] : []),
+      // BOARD-사진붙이기(B22): 사진 카드는 늘 사진 비율 크기라 '카드 크기 자동'(처음 카드 크기)이 없다 — 있으면 사진이 기본 카드 모양으로 찌그러지고 묶음이 깨진다.
+      ...(from === 'list' && view === 'board' && boards.isNamed() && boards.isSized(note) && !(photoOnlyFile(note) && !pinLock.noteHidden(note)) ? [['data-nbb-autosize', '카드 크기 자동']] : []),
       ...(from === 'list' && view === 'board' && boards.isNamed() && !onBoard(note, boards.current()) ? [['data-nbb-attach', '보드에 붙이기']] : []),
       ['data-note-pin', notePinnedAt(note) ? '고정 풀기' : '고정'], ['data-note-folder-move', '폴더로 옮기기'], ['data-note-edit', '수정'],
       // NOTE-링크원문: 본문(또는 원문 정보)에 https 링크가 있으면 [원문 가져오기] — 이미 쓴 글은 덮지 않고 아래에 붙인다(다시 가져오기도 이것 하나).
