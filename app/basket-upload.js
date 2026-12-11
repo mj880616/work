@@ -279,7 +279,7 @@ export async function readNewPhotos(batch, originalIds, {rt = window.KPTURuntime
 //   One note's uploads and readings take turns (noteTurn): the server refuses an upload or a reading when the note changed between its own
 //   read and write, so a second photo put in while the first is being read goes up right after that reading, not in the middle of it.
 const NO_OCR = Object.freeze({enabled:false});
-// 요청 3669 2단계: 노트 하나의 줄 — 올리기(shared)는 NOTE_PARALLEL개까지 함께 가고(서버가 겹친 첨부 저장을 다시 읽어 붙인다, #4069),
+// 요청 3669 2단계: 노트 하나의 줄 — 올리기(shared)는 NOTE_PARALLEL개까지 함께 가고(서버가 겹친 첨부 저장을 다시 읽어 붙인다, PR 4069),
 // 글자 읽기(혼자)는 앞 일이 모두 끝난 뒤 혼자 간다. 차례는 들어온 순서 그대로(앞에 혼자 일이 기다리면 뒤 올리기도 그 뒤에 선다).
 const NOTE_PARALLEL = 3;
 const noteLines = new Map(); // 노트 id → {running, alone, queue}

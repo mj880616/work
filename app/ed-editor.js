@@ -2494,7 +2494,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // the opener waits for photosSettled() before it saves. A photo that fails stays with [다시 올리기]; the text is kept.
   const localPhotos = new Map(); // blob address → {file, up (the shrunk file sent), failed, again(), paint() (the photo's view sets it)}
   let photoLeft = 0, photoWaiters = [];
-  // 요청 3669 2단계: photos.parallel(노트 3) — 고른 차례대로 그만큼까지 함께 올린다(서버가 같은 노트의 겹친 첨부 저장을 다시 읽어 붙인다, #4069).
+  // 요청 3669 2단계: photos.parallel(노트 3) — 고른 차례대로 그만큼까지 함께 올린다(서버가 같은 노트의 겹친 첨부 저장을 다시 읽어 붙인다, PR 4069).
   // 값이 없으면 지금처럼 한 장씩(그 화면의 올리기가 겹치면 안 되는 곳 — 일기는 제 줄이 한 장씩 보낸다).
   const photoPool = {n: 0, wait: []};
   const photoMax = () => Math.max(1, Math.min(3, Math.floor(Number(photos.parallel)) || 1));
