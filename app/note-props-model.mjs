@@ -215,9 +215,11 @@ export function compareProp(prop, a, b, dir = 'asc') {
 }
 
 // NTP-표 ③-나(요청 3640번, 설계 3-1 거르기): 폴더 표 설정 filters = [{id: 속성 id, op, v?}]. 종류마다 받는 조건:
-//   고르기·상태 'in'(v = 항목 id 배열, 하나라도 맞으면) · 상태 'notdone'(끝 묶음 빼기) · 체크 'on'|'off' · 날짜 'week'|'month'|'past'|'next'|'none'(오늘 기준, 서울 날짜).
+//   고르기·상태 'in'(v = 항목 id 배열, 하나라도 맞으면) · 상태 'notdone'(끝 묶음 빼기) · 체크 'on'|'off' · 날짜 'week'|'month'|'past'|'next'|'none'(오늘 기준, 서울 날짜)
+//   · 숫자 'gte'|'lte'(v = 숫자, 이상·이하) · 글 'has'(v = 글 1~50자, 들어 있으면 — 글자 크기 무시).
 // 지금 보이는 속성에 없는 칸·틀린 조건은 버린다(칸을 지우거나 폴더를 바꿔도 안전). 거르기는 화면에서만 한다(서버 질의 변경 없음).
-export const FILTER_TYPES = ['select', 'status', 'check', 'date'];
+export const FILTER_TYPES = ['select', 'status', 'check', 'date', 'number', 'text'];
+export const FILTER_TEXT_MAX = 50;
 const DATE_OPS = ['week', 'month', 'past', 'next', 'none'];
 export const DATE_OP_NAMES = {week:'이번 주', month:'이번 달', past:'지난 날', next:'다가올 날', none:'날짜 비어 있음'};
 export function cleanFilters(filters, props) {
@@ -228,6 +230,8 @@ export function cleanFilters(filters, props) {
     else if (p.type === 'status' && f.op === 'notdone') out.push({id:p.id, op:'notdone'});
     else if (p.type === 'check' && (f.op === 'on' || f.op === 'off')) out.push({id:p.id, op:f.op});
     else if (p.type === 'date' && DATE_OPS.includes(f.op)) out.push({id:p.id, op:f.op});
+    else if (p.type === 'number' && (f.op === 'gte' || f.op === 'lte') && typeof f.v === 'number' && Number.isFinite(f.v)) out.push({id:p.id, op:f.op, v:f.v});
+    else if (p.type === 'text' && f.op === 'has' && typeof f.v === 'string' && f.v.trim() && [...f.v].length <= FILTER_TEXT_MAX) out.push({id:p.id, op:'has', v:f.v.trim()});
     else continue;
     seen.add(p.id + ':' + f.op);
   }
@@ -244,6 +248,9 @@ export function matchFilter(prop, value, f, today) {
   if (f.op === 'notdone') return optionOf(prop, value)?.group !== 'done';
   if (f.op === 'on') return value === true;
   if (f.op === 'off') return value !== true;
+  if (f.op === 'gte') return typeof value === 'number' && value >= f.v;
+  if (f.op === 'lte') return typeof value === 'number' && value <= f.v;
+  if (f.op === 'has') return typeof value === 'string' && value.toLowerCase().includes(String(f.v).toLowerCase());
   const day = typeof value === 'string' && DAY_RE.test(value) ? value : '';
   if (f.op === 'none') return !day;
   if (!day) return false;
@@ -264,6 +271,8 @@ export function filterLabel(prop, f) {
   if (f.op === 'in') return `${prop.name}: ${f.v.map(id => optionOf(prop, id)?.name || '').filter(Boolean).join('·')}`;
   if (f.op === 'notdone') return `${prop.name}: 끝난 것 빼기`;
   if (f.op === 'on' || f.op === 'off') return `${prop.name}: ${f.op === 'on' ? '켬' : '끔'}`;
+  if (f.op === 'gte' || f.op === 'lte') return `${prop.name}: ${formatValue(prop, f.v)} ${f.op === 'gte' ? '이상' : '이하'}`;
+  if (f.op === 'has') return `${prop.name}: '${f.v}' 포함`;
   return `${prop.name}: ${DATE_OP_NAMES[f.op] || ''}`;
 }
 // 한 속성의 거르기 바꾸기: 그 속성의 조건을 next(배열)로 갈아 끼운다(빈 배열 = 그 속성 거르기 끔).

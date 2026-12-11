@@ -140,4 +140,14 @@ test('거르기: 보이는 칸·맞는 조건만 남기고, 고르기·상태·�
   assert.equal(m.filterLabel(st, {id:'p_stat0001', op:'in', v:['o_t0000001', 'o_d0000001']}), '상태: 할 일·끝');
   assert.equal(m.filterLabel(dy, {id:'p_date0001', op:'week'}), '회의일: 이번 주');
   assert.deepEqual(m.setPropFilters([{id:'a', op:'on'}, {id:'b', op:'on'}], 'a', []), [{id:'b', op:'on'}]);
+  // 숫자 이상·이하, 글 포함(글자 크기 무시).
+  const tx = P('p_text0001', '메모', 'text');
+  assert.deepEqual(m.cleanFilters([{id:'p_numb0001', op:'gte', v:100}, {id:'p_numb0001', op:'lte', v:'x'}, {id:'p_text0001', op:'has', v:'  가나 '}, {id:'p_text0001', op:'has', v:''}], [nm, tx]),
+    [{id:'p_numb0001', op:'gte', v:100}, {id:'p_text0001', op:'has', v:'가나'}]);
+  assert.equal(m.matchFilters(note({p_numb0001:150}), [{id:'p_numb0001', op:'gte', v:100}, {id:'p_numb0001', op:'lte', v:200}], [nm], today), true);
+  assert.equal(m.matchFilters(note({p_numb0001:250}), [{id:'p_numb0001', op:'lte', v:200}], [nm], today), false);
+  assert.equal(m.matchFilters(note(null), [{id:'p_numb0001', op:'gte', v:0}], [nm], today), false);
+  assert.equal(m.matchFilters(note({p_text0001:'ABC 회의'}), [{id:'p_text0001', op:'has', v:'abc'}], [tx], today), true);
+  assert.equal(m.filterLabel({...nm, unit:'원'}, {id:'p_numb0001', op:'gte', v:1000}), '금액: 1,000원 이상');
+  assert.equal(m.filterLabel(tx, {id:'p_text0001', op:'has', v:'가'}), "메모: '가' 포함");
 });

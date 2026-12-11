@@ -31,7 +31,7 @@ import { noteParentReady, createNoteDoc, readNoteDocs, readNoteDoc, detachNoteFi
 // NOTE-탐색기(2026-10-28 09:24·10:34·11:01): 폴더 안 폴더(app_note_folders, 100단), 한 줄 노트, 끌어 옮기기·선택 모드·되돌리기.
 import { readNoteFolders, createNoteFolder, updateNoteFolder, deleteNoteFolder, setNoteFolderColor, setNoteFolderSort, setNoteFolderProps, setNoteFolderTableView } from './note-folders-data.js';
 import { paintNoteProps, openPropsEditor, closePropsEditor } from './note-props.js'; // NTP 노트 속성(요청 3640번): 속성 줄·폴더 [속성 칸…] 창
-import { noteProps, tableProps, toggleTableCol, patchTableView, compareProp, propColKey, propColId, PROP_COL_WIDTH, formatValue, optionOf, effectiveProps, FILTER_TYPES, DATE_OP_NAMES, cleanFilters, matchFilters, filterLabel, setPropFilters } from './note-props-model.mjs';
+import { noteProps, tableProps, toggleTableCol, patchTableView, compareProp, propColKey, propColId, PROP_COL_WIDTH, formatValue, optionOf, effectiveProps, FILTER_TYPES, FILTER_TEXT_MAX, DATE_OP_NAMES, cleanFilters, matchFilters, filterLabel, setPropFilters } from './note-props-model.mjs';
 // FOLDER-순서·색 ②(S49-38): 폴더 색·끌기 순서 공용 부품(folder-look-model.mjs 계산, folder-look.js 그림, reorder-drag.js 끌기).
 import { mountReorder } from './reorder-drag.js';
 import { bindMarquee, onGrip } from './marquee-select.js'; // LIST-DRAG(요청 3658): 노트 목록 사각형 고르기(S4·S12)
@@ -1457,6 +1457,11 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
         const picked = new Set(mine.find(f => f.op === 'in')?.v || []), notdone = mine.some(f => f.op === 'notdone');
         return [...(p.options || []).map(o => [`data-nt-fv-opt="${esc(o.id)}" role="menuitemcheckbox" aria-checked="${picked.has(o.id)}"`, check(picked.has(o.id)) + esc(o.name)]),
           ...(p.type === 'status' ? [[`data-nt-fv-notdone role="menuitemcheckbox" aria-checked="${notdone}"`, check(notdone) + '끝난 것 빼기']] : []), ...off];
+      }
+      // 숫자 = 이상…·이하…, 글 = 포함… — 값은 작은 입력 창(askText)으로 받는다.
+      if (p.type === 'number' || p.type === 'text') {
+        const asks = p.type === 'number' ? [['gte', '이상…'], ['lte', '이하…']] : [['has', '포함…']];
+        return [...asks.map(([op, name]) => { const on = mine.find(f => f.op === op); return [`data-nt-fv-ask="${op}" role="menuitemradio" aria-checked="${!!on}"`, check(!!on) + (on ? esc(filterLabel(p, on).replace(`${p.name}: `, '')) : name)]; }), ...off];
       }
       const ops = p.type === 'check' ? [['on', '켬'], ['off', '끔']] : Object.entries(DATE_OP_NAMES);
       return [...ops.map(([op, name]) => [`data-nt-fv-op="${op}" role="menuitemradio" aria-checked="${mine.some(f => f.op === op)}"`, check(mine.some(f => f.op === op)) + name]), ...off];
@@ -3539,6 +3544,19 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
           return;
         }
         if (b.dataset.ntFvOp) { const op = b.dataset.ntFvOp; closeMenu({focus:true}); put(mine.some(f => f.op === op) ? [] : [{id, op}]); return; }
+        if (b.dataset.ntFvAsk) { // 숫자 이상·이하, 글 포함: 메뉴 겹이 닫힌 뒤 작은 입력 창 — 확인이면 그 속성 조건을 그 하나로
+          const op = b.dataset.ntFvAsk, p = filterProps().find(x => x.id === id), cur0 = mine.find(f => f.op === op), from = closeMenu({focus:true});
+          void Promise.resolve(from?.released).then(async () => {
+            const anchor = from?.trigger?.isConnected ? from.trigger : host.querySelector('[data-nt-filter-add], [data-nl-ph-filter]');
+            const raw = await askText(anchor, {text:`${p?.name || ''} ${op === 'gte' ? '이상' : op === 'lte' ? '이하' : '포함'}`, value:cur0 ? String(cur0.v) : '', max:op === 'has' ? FILTER_TEXT_MAX : 30, placeholder:op === 'has' ? '찾을 글' : '숫자'});
+            if (raw === null || raw === undefined || busy) return;
+            const text = String(raw).trim(); if (!text) return;
+            const v = op === 'has' ? text : Number(text.replace(/,/g, ''));
+            if (op !== 'has' && !Number.isFinite(v)) { showToast('숫자로 써 주세요.'); return; }
+            put([{id, op, v}]);
+          });
+          return;
+        }
         if (b.hasAttribute('data-nt-fv-clear')) { closeMenu({focus:true}); put([]); return; }
       }
       // NTP-달력: 기준 날짜 고르기 — 폴더 표 설정(cal_key, 서버). 메뉴를 닫고 그 기준으로 다시 그린다.

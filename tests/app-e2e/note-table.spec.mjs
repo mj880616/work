@@ -229,7 +229,7 @@ for (const [width, touch] of [[1280, false], [412, true]]) test.describe(`거르
     const add = page.locator('#basketView [data-nt-filter-add], #basketView [data-nl-ph-filter]').filter({ visible: true });
     await expect(add).toHaveCount(1);
     await press(add);
-    await expect(page.locator('#noteDocMenu [data-nt-filter-prop]')).toHaveText(['회의일', '상태']); // 숫자 칸은 거르기 종류가 아니다
+    await expect(page.locator('#noteDocMenu [data-nt-filter-prop]')).toHaveText(['회의일', '금액', '상태']);
     await press(page.locator(`#noteDocMenu [data-nt-filter-prop="${STATE}"]`));
     await expect(page.locator('#noteDocMenu [data-nt-fv-opt]')).toHaveText(['할 일', '진행', '끝']);
     await press(page.locator('#noteDocMenu [data-nt-fv-opt="o_doing001"]'));
@@ -250,6 +250,26 @@ for (const [width, touch] of [[1280, false], [412, true]]) test.describe(`거르
     await press(page.locator(`#noteDocMenu [data-nt-filter-prop="${DAY}"]`));
     await press(page.locator('#noteDocMenu [data-nt-fv-op="none"]'));
     await expect.poll(() => f.views.at(-1)?.p_view?.filters).toEqual([{ id: DAY, op: 'none' }]);
+    await expect(rowsBox(page).locator('[data-nx-note]')).toHaveText([/나 노트/]);
+    // 숫자: 금액 '이상…' → 작은 입력 창에 1000 → 그리고 조건(날짜 비어 있음 + 1000 이상) = 없음 → 금액 거르기를 300으로 바꾸면 나 노트.
+    await press(page.locator('#basketView [data-nt-filter-add], #basketView [data-nl-ph-filter]').filter({ visible: true }));
+    await press(page.locator(`#noteDocMenu [data-nt-filter-prop="${MONEY}"]`));
+    await press(page.locator('#noteDocMenu [data-nt-fv-ask="gte"]'));
+    const ask = page.locator('.kptu-ask');
+    await expect(ask.locator('.kptu-ask-field')).toBeFocused();
+    await ask.locator('.kptu-ask-field').fill('1,000');
+    await ask.locator('.kptu-ask-field').press('Enter');
+    await expect.poll(() => f.views.at(-1)?.p_view?.filters).toEqual([{ id: DAY, op: 'none' }, { id: MONEY, op: 'gte', v: 1000 }]);
+    await expect(rowsBox(page).locator('[data-nx-note]')).toHaveCount(0);
+    await expect(rowsBox(page)).toContainText('맞는 노트 없음');
+    await press(page.locator('#basketView [data-nt-filter-add], #basketView [data-nl-ph-filter]').filter({ visible: true }));
+    await press(page.locator(`#noteDocMenu [data-nt-filter-prop="${MONEY}"]`));
+    await expect(page.locator('#noteDocMenu [data-nt-fv-ask="gte"]')).toContainText('1,000원 이상');
+    await press(page.locator('#noteDocMenu [data-nt-fv-ask="gte"]'));
+    await expect(ask.locator('.kptu-ask-field')).toHaveValue('1000');
+    await ask.locator('.kptu-ask-field').fill('300');
+    await ask.locator('.kptu-ask-field').press('Enter');
+    await expect.poll(() => f.views.at(-1)?.p_view?.filters?.at(-1)).toEqual({ id: MONEY, op: 'gte', v: 300 });
     await expect(rowsBox(page).locator('[data-nx-note]')).toHaveText([/나 노트/]);
     // 다시 열어도(서버 값) 같은 거르기.
     await page.reload(); await f.show();
