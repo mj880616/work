@@ -1,16 +1,13 @@
 import {test,expect} from '@playwright/test';
 import {openHome, OPERATOR_MENU_FEATURES} from './helpers/home-entry.mjs';
-import {accountButton} from './helpers/shell-navigation.mjs';
+import {accountButton,clickSettingsRow} from './helpers/shell-navigation.mjs';
 // MENU-숨김(2026-11-03 요청, 11-04 접힌 줄 없앰): 메뉴 편집에서 [숨기기]한 메뉴는 폰 [메뉴] 창·PC 왼쪽 메뉴 어디에도 없고('숨긴 메뉴 n' 줄도 없음), 메뉴 편집의 [꺼내기]로만 돌아온다.
 // 기능·주소는 그대로. 서버 저장 모양은 {bar, rest}뿐이고 숨긴 메뉴는 rest 안 'hidden' 표시 뒤(DB 검사가 받는 모양 그대로, DB 변경 없음).
 const modal=page=>page.locator('#menuEditModal');
 const list=(page,name)=>modal(page).locator(`[data-reorder-list="${name}"]`);
 const ids=(page,name)=>list(page,name).locator('[data-reorder-id]').evaluateAll(rows=>rows.map(row=>row.dataset.reorderId));
 async function openEdit(page,width){
-  await accountButton(page).click();
-  const panel=page.locator(width<=760?'#mobileMenu':'#sidebarAccountPanel');
-  await expect(panel).toBeVisible();
-  await panel.locator('[data-menu-edit-open]').click();
+  await clickSettingsRow(page,'[data-menu-edit-open]'); // UIU3(요청 3638 ① B): 메뉴 수정은 설정 화면 줄
   await expect(modal(page)).toBeVisible();
 }
 // [메뉴] 창과 PC 왼쪽 메뉴에 그려진 메뉴 이름, 그리고 '숨긴 메뉴' 글자가 든 줄(있으면 안 됨).

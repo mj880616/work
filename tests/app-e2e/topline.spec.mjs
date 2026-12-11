@@ -21,8 +21,8 @@ test('PC: the top line sits above every screen in order, the account moved there
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await openHome(page);
  await expect(line(page)).toBeVisible();
- const order=await line(page).evaluate(el=>[...el.children].map(c=>c.dataset.navToggle!==undefined?'nav':c.dataset.historyStep||(c.matches('.topline-where')?'where':c.dataset.screenNote!==undefined?'note':c.dataset.searchSlot!==undefined?'search':c.dataset.screenTools!==undefined?'tools':c.dataset.quickAdd!==undefined?'add':c.dataset.toplineAccount!==undefined?'account':'?')));
- expect(order).toEqual(['nav','back','forward','where','note','search','tools','add','account']); // ORG-머리줄한줄(S70-53): 검색 칸 오른쪽 = 그 화면 만들기·⋯ 자리(screen-tools.js). NEWS-머리한줄(S71-27): 위치 뒤 = 화면 이름 옆 작은 글(screen-find.js noteBox, 비면 자리째 없음)
+ const order=await line(page).evaluate(el=>[...el.children].map(c=>c.dataset.navToggle!==undefined?'nav':c.dataset.historyStep||(c.matches('.topline-where')?'where':c.dataset.screenNote!==undefined?'note':c.dataset.searchSlot!==undefined?'search':c.dataset.screenTools!==undefined?'tools':c.dataset.quickAdd!==undefined?'add':c.dataset.settingsOpen!==undefined?'settings':c.dataset.toplineAccount!==undefined?'account':'?')));
+ expect(order).toEqual(['nav','back','forward','where','note','search','tools','add','settings','account']); // UIU3(요청 3638 ① B): + 추가 | ⚙ 설정 | 계정. // ORG-머리줄한줄(S70-53): 검색 칸 오른쪽 = 그 화면 만들기·⋯ 자리(screen-tools.js). NEWS-머리한줄(S71-27): 위치 뒤 = 화면 이름 옆 작은 글(screen-find.js noteBox, 비면 자리째 없음)
  // SEARCH-전체검색: the slot (owned here) now holds only the search field mounted by global-search.js.
  await expect(page.locator('[data-search-slot] input[type="search"]')).toBeVisible();
  await expect(page.locator('[data-search-slot]>*')).toHaveCount(1);
@@ -38,7 +38,7 @@ test('PC: the top line sits above every screen in order, the account moved there
  await expect(panel.locator('[data-kptu-logout]')).toBeVisible();
  await page.keyboard.press('Escape');await expect(panel).toBeHidden();await expect(account).toBeFocused();
  // Small buttons (UI-버튼기준): 32px visible height.
- for(const sel of ['[data-nav-toggle]','[data-history-step="back"]','[data-quick-add]'])expect(Math.round((await page.locator(sel).boundingBox()).height)).toBe(32);
+ for(const sel of ['[data-nav-toggle]','[data-history-step="back"]','[data-quick-add]','[data-app-topline] [data-settings-open]'])expect(Math.round((await page.locator(sel).boundingBox()).height)).toBe(32);
  // HOME-업무일지홈: 업무일지는 홈(#homeView)이다.
  for(const view of ['basket','calendar','tasks','home','diary','projects','library','meetings','team','hwp']){
   await show(page,view);await expect(line(page)).toBeVisible();

@@ -1,5 +1,6 @@
 import { appOrigin } from './helpers/test-origin.mjs';
-import {clickView,accountButton} from './helpers/shell-navigation.mjs';
+import {clickView,accountButton,openSettings,clickSettingsRow} from './helpers/shell-navigation.mjs';
+// UIU3(요청 3638 ① B): [화면 색]은 계정 메뉴가 아니라 설정 화면(?view=settings)의 줄이다 — 창을 닫으면 초점은 그 줄로 돌아온다.
 import { test, expect } from '@playwright/test';
 import { enterLogin } from './helpers/login-entry.mjs';
 import { signInWithSession } from './helpers/session-login.mjs';
@@ -76,8 +77,8 @@ for(const width of [390,1440]){
   await page.goto(`${appOrigin}/app/?view=calendar`);
   await signIn(page);await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
   const account=accountButton(page);
-  const trigger=page.locator(width<=760?'#mobileMenu [data-theme-open]':'#sidebarThemeBtn');
-  const openTheme=async()=>{await account.click();await trigger.click()};
+  const trigger=page.locator('#settingsView [data-theme-open]');
+  const openTheme=()=>clickSettingsRow(page,'[data-theme-open]');
   await expect(account).toBeVisible();
   // UI-상단줄: on a PC the account is a small top-line button (32px visible, 44px press range by ::after, UI-버튼기준).
   expect(await account.evaluate(el=>{const r=el.getBoundingClientRect(),a=getComputedStyle(el,'::after');return Math.max(r.height,parseFloat(a.height)||0)})).toBeGreaterThanOrEqual(44);
@@ -92,7 +93,7 @@ for(const width of [390,1440]){
    await expect.poll(()=>prefs.value?.theme).toBe(theme);
    expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-   await page.keyboard.press('Escape');await expect(dialog).toBeHidden();await expect(account).toBeFocused();
+   await page.keyboard.press('Escape');await expect(dialog).toBeHidden();await expect(trigger).toBeFocused();
    await expect.poll(()=>page.evaluate(()=>history.state?.kptuOverlay||null)).toBe(null);
   }
   const lastTheme=THEMES.at(-1);
@@ -103,7 +104,8 @@ for(const width of [390,1440]){
   await openTheme();await expect(dialog).toBeVisible();await page.locator('#themeModal').click({position:{x:4,y:4}});await expect(dialog).toBeHidden();
   await expect.poll(()=>page.evaluate(()=>history.state?.kptuOverlay||null)).toBe(null);
   await page.evaluate(()=>window.dispatchEvent(new CustomEvent('kptu:team-ready',{detail:{state:'auth'}})));
-  for(const button of await page.locator('[data-theme-open]').all())await expect(button).toBeHidden();
+  // UIU3: 화면 색 줄은 설정 화면에 있다 — 로그인 밖 상태에서는 설정 화면으로 가는 입구([⚙ 설정]·계정)가 없다.
+  for(const button of await page.locator('[data-app-topline] [data-settings-open], [data-app-topline] [data-account-open]').all())await expect(button).toBeHidden();
  });
 }
 
@@ -118,7 +120,7 @@ test('a color the server refuses goes back to the old color, tells the person, a
  await page.goto(`${appOrigin}/app/?view=calendar`);await signIn(page);
  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
  expect(await readPrimary(page)).toBe(primary.navy);
- await accountButton(page).click();await page.locator('#sidebarThemeBtn').click();
+ await clickSettingsRow(page,'[data-theme-open]');
  await page.locator('[data-theme-choice="khaki"]').click();
  await expect.poll(()=>readPrimary(page)).toBe(primary.navy);
  await expect(page.locator('#toast')).toContainText('원래 색으로 되돌렸어요');
@@ -135,7 +137,7 @@ test('the phone status bar color follows the picked color, light and dark',async
  const meta=scheme=>page.locator(`meta[name="theme-color"][media="(prefers-color-scheme: ${scheme})"]`);
  // 저장된 색을 적용한 직후에 맞춰진다.
  await expect(meta('light')).toHaveAttribute('content',pageColor.mocha);
- await page.locator('#mobileMenuTab').click();await page.locator('#mobileMenu [data-theme-open]').click();
+ await clickSettingsRow(page,'[data-theme-open]');
  await page.locator('[data-theme-choice="army"]').click();
  await expect(meta('light')).toHaveAttribute('content',pageColor.army);
  await page.emulateMedia({colorScheme:'dark'});
@@ -148,25 +150,23 @@ test('failed theme save still applies and does not write the profile elsewhere',
  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
  const writes=[];page.on('request',r=>{if(r.url().includes('/rest/v1/')&&r.method()!=='GET')writes.push(r.url())});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await accountButton(page).click();await page.locator('#sidebarThemeBtn').click();await page.locator('[data-theme-choice="navy"]').click();
+ await clickSettingsRow(page,'[data-theme-open]');await page.locator('[data-theme-choice="navy"]').click();
  expect(await readPrimary(page)).toBe(primary.navy);expect(errors).toEqual([]);expect(writes).toEqual([]);
 });
 
-test('theme returns focus after project history listeners run',async({page})=>{
+test('theme returns focus to its settings row after the history listeners run',async({page})=>{
  await page.setViewportSize({width:1440,height:900});await mockApp(page);await page.goto(`${appOrigin}/app/?view=calendar`);await signIn(page);
- await clickView(page,'projects');await expect(page.locator('#newProjectBtn')).toBeVisible();
- const account=accountButton(page);
- const trigger=page.locator('#sidebarThemeBtn');
- const openTheme=async()=>{await account.click();await trigger.click()};
+ const trigger=page.locator('#settingsView [data-theme-open]');
  for(const close of ['Escape','outside','back','button']){
-  await openTheme();await expect.poll(()=>page.evaluate(()=>history.state?.kptuOverlay)).toBe('themeModal');
+  await clickSettingsRow(page,'[data-theme-open]');await expect.poll(()=>page.evaluate(()=>history.state?.kptuOverlay)).toBe('themeModal');
   if(close==='Escape')await page.keyboard.press('Escape');
   else if(close==='outside')await page.locator('#themeModal').click({position:{x:4,y:4}});
   else if(close==='back')await page.goBack();
   else await page.locator('#themeModal [data-close="themeModal"]').click();
-  // NAV-PC앞뒤통일: 밑의 사업영역 창도 '열린 것'이라 PC에서 자기 기록 칸을 가진다 — 화면 색 창을 닫으면 그 칸으로 돌아온다.
-  await expect(page.locator('#themeModal')).toBeHidden();await expect.poll(()=>page.evaluate(()=>history.state?.kptuOverlay||null)).toBe('areaWindow');
-  await expect(account).toBeFocused();
+  // 화면 색 창을 닫으면 설정 화면 기록 칸으로 돌아오고(창 칸 없음), 초점은 누른 줄로.
+  await expect(page.locator('#themeModal')).toBeHidden();await expect.poll(()=>page.evaluate(()=>history.state?.kptuOverlay||null)).toBe(null);
+  await expect(page.locator('#settingsView')).toBeVisible();
+  await expect(trigger).toBeFocused();
  }
 });
 
@@ -182,7 +182,7 @@ test('390px drawer keeps account actions and dismissal without switching views',
   await expect(panel).toBeHidden();await expect(page.locator('#calendarView')).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>history.state?.kptuMobileMenu||null)).toBe(null);
  }
- await account.click();await panel.locator('[data-theme-open]').click();await expect(page.locator('#themeModal')).toBeVisible();
+ await account.click();await panel.locator('[data-settings-open]').click();await page.locator('#settingsView [data-theme-open]').click();await expect(page.locator('#themeModal')).toBeVisible();
 });
 
 // D-3b: computed colors on the actual eight routes, including a populated project detail.
@@ -267,7 +267,7 @@ for(const width of [390,1440])test('D-3c shell owns account and orders its actio
  await expect(nav.locator(':scope > [data-theme-open], :scope > [data-kptu-logout]')).toHaveCount(0);
  await account.click();
  const panel=page.locator(width<=760?'#mobileMenu':'#sidebarAccountPanel');await expect(panel).toBeVisible();
- expect(await panel.locator(width<=760?'#mobileAccountGroup button':'button').allTextContents()).toEqual(['내 프로필','업데이트 소식','앱 정보','PC에 앱 설치','앱 내려받기','메뉴 수정','화면 색','잠금','의견 보내기','가입자 현황','받은 의견','로그아웃']);
+ expect(await panel.locator(width<=760?'#mobileAccountGroup button':'button').allTextContents()).toEqual(width<=760?['내 프로필','설정','PC에 앱 설치','앱 내려받기','잠금','로그아웃']:['내 프로필','PC에 앱 설치','앱 내려받기','잠금','로그아웃']); // UIU3: 설정 줄은 설정 화면으로
  await page.keyboard.press('Escape');await expect(panel).toBeHidden();await expect(account).toBeFocused();
  await account.click();await page.goBack();await expect(panel).toBeHidden();
 });
@@ -345,7 +345,7 @@ for(const width of [390,1440])test('D-3c outside navigation keeps its route and 
 
 for(const width of [390,760,761,1023,1024,1280,1439,1440])test('D-3c account matches menu typography '+width,async({page})=>{
  await page.setViewportSize({width,height:900});await mockApp(page);await page.goto(`${appOrigin}/app/?view=calendar`);await signIn(page);
- if(width<=760){await accountButton(page).click();await expect(page.locator('#mobileMenu [data-theme-open]')).toHaveCSS('font-size','13px');/* 8-9e-3: 메뉴 줄 13px */await expect(page.locator('.mobile-tabs [data-mobile-schedule-tab]')).toHaveCSS('font-size','12px');return;}
+ if(width<=760){await accountButton(page).click();await expect(page.locator('#mobileMenu [data-settings-open]')).toHaveCSS('font-size','13px');/* 8-9e-3: 메뉴 줄 13px */await expect(page.locator('.mobile-tabs [data-mobile-schedule-tab]')).toHaveCSS('font-size','12px');return;}
  const styles=await page.evaluate(()=>{
   /* BASKET-PC메뉴: 좁은 한 줄 메뉴(761px)는 [업데이트]·[챙길 것]이 늘어 [사업 보고]가 [메뉴] 창으로 넘어갈 수 있으므로, 줄에 남은 고르지 않은 항목([홈])으로 비교한다(MTG-프로젝트합치기 3단계: [프로젝트] 줄은 없다). */
   const nav=getComputedStyle(document.querySelector('.app-nav [data-view="team"]')||document.querySelector('.app-nav [data-view="home"]')),account=getComputedStyle(document.querySelector('.app-topline [data-account-open]'));
@@ -409,8 +409,9 @@ for(const width of [390,1440])for(const nativePopover of [true,false]){
    await expect(panel).toBeHidden();await expect(account).toHaveAttribute('aria-expanded','false');
    await expect.poll(()=>page.evaluate(()=>history.state?.kptuAccount||null)).toBe(null);
   }
-  await open();await panel.locator('[data-theme-open]').click();await expect(page.locator('#themeModal')).toBeVisible();
-  await page.keyboard.press('Escape');await expect(page.locator('#themeModal')).toBeHidden();await expect(account).toBeFocused();
+  // UIU3: [화면 색]은 설정 화면 줄 — 닫으면 초점은 그 줄로.
+  const themeRow=await clickSettingsRow(page,'[data-theme-open]');await expect(page.locator('#themeModal')).toBeVisible();
+  await page.keyboard.press('Escape');await expect(page.locator('#themeModal')).toBeHidden();await expect(themeRow).toBeFocused();
   expect(errors).toEqual([]);
  });
 }
@@ -427,7 +428,7 @@ for(const width of [412,1280]){
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.setViewportSize({width,height:900});const prefs=await installViewPrefsServer(page);await mockApp(page);
   await page.goto(`${appOrigin}/app/?view=calendar`);await signIn(page);
-  const openTheme=async()=>{await accountButton(page).click();await page.locator(width<=760?'#mobileMenu [data-theme-open]':'#sidebarThemeBtn').click();await expect(page.locator('#themeModal')).toBeVisible()};
+  const openTheme=async()=>{await clickSettingsRow(page,'[data-theme-open]');await expect(page.locator('#themeModal')).toBeVisible()};
   await openTheme();
   const choices=page.locator('#themeModal [data-theme-choice]');
   expect(await choices.evaluateAll(els=>els.map(e=>e.dataset.themeChoice))).toEqual(['olive',...EARTHY,'navy','ink','teal']);
@@ -452,6 +453,7 @@ for(const width of [412,1280]){
   await expect(preview).toHaveCSS('background-color',rgbOf(tonesHex.khaki));expect(await contrastOf(preview)).toBeGreaterThanOrEqual(4.5);
   await page.screenshot({path:`test-results/theme-earthy-modal-${width}.png`});
   await page.locator('#themeModal [data-close="themeModal"]').click();await expect(page.locator('#themeModal')).toBeHidden();
+  await page.goBack();await expect(page.locator('#calendarView')).toBeVisible(); // UIU3: 설정 화면에서 일정으로 돌아와 본다
   const calTab=page.locator('#calendarView .calendar-view-switch [aria-pressed="true"]:visible').first();
   await expect(calTab).toHaveCSS('background-color',rgbOf(tonesHex.khaki));expect(await contrastOf(calTab)).toBeGreaterThanOrEqual(4.5);
   // 새로고침: 화면을 공개하는 순간 이미 고른 색(모카)·버튼·탭 색(카키) — 기본색이 보였다가 바뀌지 않는다.
@@ -485,7 +487,7 @@ test('THEME-흙빛·탭색: 뺀 색·뺀 버튼·탭 색을 저장한 사람은 
 test('PC 1280x720: the theme window shows everything without scrolling and closes with a borderless × icon',async({page})=>{
  await page.setViewportSize({width:1280,height:720});await installViewPrefsServer(page);await mockApp(page);
  await page.goto(`${appOrigin}/app/?view=calendar`);await signIn(page);
- await accountButton(page).click();await page.locator('#sidebarThemeBtn').click();
+ await clickSettingsRow(page,'[data-theme-open]');
  const panel=page.locator('#themeModal .theme-panel');await expect(panel).toBeVisible();
  const m=await panel.evaluate(el=>{const r=el.getBoundingClientRect(),t=document.querySelector('#themeModal .theme-tone .ui-swatch').getBoundingClientRect(),p=document.querySelector('#themeModal .pt-preview').getBoundingClientRect();
   return {scroll:el.scrollHeight,client:el.clientHeight,top:r.top,bottom:r.bottom,swatchBottom:t.bottom,previewBottom:p.bottom,vh:innerHeight,rows:[...document.querySelectorAll('#themeModal .theme-choices button')].map(b=>Math.round(b.getBoundingClientRect().height))}});
@@ -505,7 +507,7 @@ test('PC 1280x720: the theme window shows everything without scrolling and close
 test('phone 412: the theme window keeps its head line on top when scrolled, with the same color as the window and a gap under it',async({page})=>{
  await page.setViewportSize({width:412,height:420});await installViewPrefsServer(page);await mockApp(page);
  await page.goto(`${appOrigin}/app/?view=calendar`);await signIn(page);
- await accountButton(page).click();await page.locator('#mobileMenu [data-theme-open]').click();
+ await clickSettingsRow(page,'[data-theme-open]');
  const panel=page.locator('#themeModal .theme-panel');await expect(panel).toBeVisible();
  expect(await panel.evaluate(el=>el.scrollHeight>el.clientHeight)).toBe(true); // 이 높이에서는 스크롤이 필요하다
  const before=await panel.evaluate(el=>el.querySelector('.modal-head').getBoundingClientRect().top);

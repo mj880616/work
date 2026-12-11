@@ -153,7 +153,8 @@ for(const width of [1280,412])test(`운영자: 계정 메뉴에 [업데이트 �
   const panel=await openUpdates(page,width);
   const rows=panel.locator(phoneLike(width)?'#mobileAccountGroup button':'button');
   const names=()=>rows.evaluateAll(list=>list.filter(b=>!b.hidden&&b.offsetParent!==null).map(b=>(b.querySelector('.account-action-name')||b).textContent.trim()));
-  const want=['내 프로필','업데이트 소식','앱 정보','PC에 앱 설치','앱 내려받기','메뉴 수정','화면 색','잠금','의견 보내기','가입자 현황','받은 의견','로그아웃'];
+  // UIU3(요청 3638 ① B): 업데이트 소식·운영자 줄 등 설정 줄은 설정 화면으로 — 계정 메뉴는 내 프로필·(설정: 폰)·잠금·로그아웃.
+  const want=phoneLike(width)?['내 프로필','설정','PC에 앱 설치','앱 내려받기','잠금','로그아웃']:['내 프로필','PC에 앱 설치','앱 내려받기','잠금','로그아웃'];
   await expect.poll(names).toEqual(want);
   await page.waitForTimeout(800);
   expect(await names()).toEqual(want);
