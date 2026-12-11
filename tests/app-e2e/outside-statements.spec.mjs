@@ -6,7 +6,7 @@ import { segBox } from './helpers/seg-box.mjs'; // UI-보기탭한모양(S52-17)
 import {screenFind} from './helpers/screen-find.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { openPane, pickMedia, leftNames, rightNames } from './helpers/media-picker.mjs';
-import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { clickSheetSub, clickSettingsRow} from './helpers/shell-navigation.mjs';
 import { readRows, readPicked } from './helpers/read-switch.mjs';
 // OUTSIDE-바깥성명 ④ 화면 1 → S51-8 NEWS-전면개편 P4b(docs/design/news-overhaul.md 6.1·6.3절, 시안 mockups/news-overhaul.html): News 목록(?view=outside).
 // 탭 [전체][사회운동][언론][밑줄] + 길 '보관 ↗'(S68-24, [보관] 탭 없앰 — 읽을 거리 [News]로) — 폰 아래 떠 있는 탭 줄·폴드 오른쪽 아래·PC 위, 좌우 밀기 = 탭 이동, 고른 탭은 서버 view_prefs.news_tab.
@@ -619,8 +619,7 @@ for (const width of [412, 690, 1280]) test(`VIEW-탭거르기통일 ${width}: �
   await page.waitForTimeout(800);
   expect(await page.evaluate(() => window.__vfSeen)).toEqual([`매체: 사회운동 전체|${width <= 760 ? 4 : 0}|true`]);
   // THEME-흙빛·탭색: 메뉴 › 화면 색 창 아래 '버튼·탭 색'(옛 내 프로필 장): 열네 칸, 기본 회색 → 남색.
-  await page.locator('#appView>.app-topline [data-account-open]:visible,#mobileMenuTab:visible').click();
-  await page.locator(width <= 760 ? '#mobileMenu [data-theme-open]' : '#sidebarThemeBtn').click();
+  await clickSettingsRow(page, '[data-theme-open]'); // UIU3(요청 3638 ① B): 화면 색은 설정 화면 줄
   const tone = page.locator('#themeModal [data-pick-tone-host]');
   const sw = tone.locator('[data-pick-tone-choice]');
   await expect(sw).toHaveCount(14);
@@ -655,10 +654,8 @@ for (const width of [412, 690, 1280]) test(`VIEW-탭거르기통일 ${width}: �
   await page.emulateMedia({ colorScheme: 'light' });
   // 기본 회색으로 돌리면 서버 칸을 지우고 html 속성도 없다. 화면 바꾸기가 끝난 뒤(읽을 거리 탭이 보이고 앱이 준비된 상태) 메뉴를 연다.
   await expect(bar ? text : page.locator('[data-nw-media]:visible')).toBeVisible(); await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
-  await page.locator('#appView>.app-topline [data-account-open]:visible,#mobileMenuTab:visible').click();
-  const themeOpen = page.locator(width <= 760 ? '#mobileMenu [data-theme-open]' : '#sidebarThemeBtn');
+  const themeOpen = await clickSettingsRow(page, '[data-theme-open]'); // UIU3: 설정 화면 줄
   await expect(themeOpen).toBeVisible();
-  await themeOpen.click();
   await page.locator('#themeModal [data-pick-tone-choice="gray"]').click();
   await expect(page.locator('html')).not.toHaveAttribute('data-pick-tone', /./);
   await expect.poll(() => server.prefs.value?.pick_tone ?? null).toBe(null);
@@ -669,8 +666,7 @@ test('VIEW-탭거르기통일: 서버가 아직 바탕색 칸을 모르면(DB �
   await installViewPrefsServer(page, null, { denyKeys: ['pick_tone'] });
   const { errors } = await start(page, 412);
   await backupStub(page);
-  await page.locator('#appView>.app-topline [data-account-open]:visible,#mobileMenuTab:visible').click();
-  await page.locator(true ? '#mobileMenu [data-theme-open]' : '#sidebarThemeBtn').click();
+  await clickSettingsRow(page, '[data-theme-open]'); // UIU3: 설정 화면 줄
   await page.locator('#themeModal [data-pick-tone-choice="forest"]').click();
   await expect(page.locator('html')).not.toHaveAttribute('data-pick-tone', /./);
   await expect(page.locator('#themeModal [data-pick-tone-choice="gray"]')).toHaveAttribute('aria-checked', 'true');

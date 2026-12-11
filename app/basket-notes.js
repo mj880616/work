@@ -33,11 +33,14 @@ import { readNoteFolders, createNoteFolder, updateNoteFolder, deleteNoteFolder, 
 // FOLDER-순서·색 ②(S49-38): 폴더 색·끌기 순서 공용 부품(folder-look-model.mjs 계산, folder-look.js 그림, reorder-drag.js 끌기).
 import { mountReorder } from './reorder-drag.js';
 import { bindMarquee, onGrip } from './marquee-select.js'; // LIST-DRAG(요청 3658): 노트 목록 사각형 고르기(S4·S12)
-import { MOUSE_QUERY } from './input-kind.mjs';
+import { MOUSE_QUERY, rowDotsShown } from './input-kind.mjs'; // C11: 줄 ⋯는 판정 한 곳
+import { appMenuPoint } from './row-menu.js';
 import { folderIconHtml, colorChoiceHtml, colorFromButton } from './folder-look.js';
 import { colorOf, sortNotesManual, placeAt, stepPlan, noteOrderOf, isSamePlace, NOTE_SORT_NAMES, isNoteSort, folderDropPlan } from './folder-look-model.mjs';
 import { blankRootAt } from './drop-open-folder.mjs'; // STD-빈곳놓기(S71-45)
 import { noteFolderId, noteFolderIdLegacy, foldersFromNames, noteLineTitle, noteLineDate, treeRows, paneRows, paneHead, folderPath, canMoveFolder, noteFolderErrorText, OUTSIDE, OUTSIDE_NAME, RECENT, RECENT_NAME, recentRows } from './note-tree.mjs';
+import { groupReportRows, reportGroupCountText, reportAlsoText, reportNoteInfo, isReportRecord, REPORT_GROUPS, reportGroupWhy } from './report-group-model.mjs';
+import { readReportGroups, setReportGroup, askReportGroupAi } from './report-group-data.js';
 import { FOLDER_DEPTH_LIMIT } from './folder-limits.mjs';
 import { folderSiblings, nextSortOrder, cleanFolderName } from './library-tree.js';
 import { openFolderSheet, closeFolderSheet, folderSheetOpen } from './folder-dest-sheet.js'; // S69-62 폴더 고르기 = [파일] '옮길 곳' 창 하나
@@ -213,6 +216,10 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // FOLDER-나무새기준(S51-12): 폰 나무에서 'n개 더 보기'를 누른 폴더(OUTSIDE 포함), '최근' 상자 [더보기], 그 폴더만 보기로 가기 전 화면 위치(돌아올 때 그대로).
   // 모두 이번 접속 화면 메모리만(기기에 저장하지 않음).
   let moreSet = new Set(), recentAll = false, treeScroll = null;
+  // NTK1 영역 폴더 안 종류 묶음: 보고 id → 종류 줄(app_meetings, 노트와 같이 읽음). 접은 묶음은 폴더마다 이번 접속 메모리(moreSet과 같은 규칙, 저장 없음).
+  let reportMeetings = new Map(), reportReady = false;
+  const rgClosed = new Map();
+  const rgClosedOf = id => rgClosed.get(id) || new Set();
   const RECENT_MORE = 15;
   // [태그] 보기에서 고른 태그(key), [메모] 보기에서 고른 출처 묶음('' = 전체). 화면 메모리만. 메모 목록은 memo-store.js.
   let tagSel = [], tagTouched = false, memoGroup = '', hlGroup = '';
@@ -411,6 +418,9 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   const folderOf = note => foldersReady ? noteFolderId(note, folders) : noteFolderIdLegacy(note, folders);
   // NOTE-하위노트: 폴더 목록·나무에는 하위 노트를 상위 노트 안에서만 보인다(찾는 중에는 모두 — 하위 노트도 찾아진다). 다른 보기(목록·태그·달력·보드)는 모든 노트.
   const listed = () => (query || !noteParentReady() ? notes : listedNotes(notes));
+  // NTK1: 한 폴더 줄(treeRows root = 그 폴더)을 종류 묶음으로. 사업 보고 노트가 없는 폴더·'내가 정한 순서' 폴더·찾는 중은 그대로.
+  const reportGrouped = (rows, root) => (reportReady && root && root !== OUTSIDE && !isPaneAt(root) && !folderManual(root)
+    ? groupReportRows(rows, {root, notes, meetings:reportMeetings, closed:rgClosedOf(root)}) : rows);
   // NTR1 노트 나무(docs/design/note-tree-records.md 1-1): 폴더 보기 나무·목록에서 하위 노트가 있는 노트는 ▸(누르면 그 자리에서 하위 노트를 한 칸 들여 펼침).
   // 펼침은 폴더 펼침과 같은 묶음(왼쪽 나무·폰 = openSet, PC 오른쪽 칸 = paneOpen)이라 서버 보기 설정(view_prefs.note_open)에 함께 남는다.
   // 한 목록에 ▸가 하나라도 있으면 그 목록의 노트 줄 모두 꺾쇠 자리(빈 자리 포함)를 잡아 제목 줄이 맞는다(그리는 한 번에 정함 — 나중에 밀리지 않음).
@@ -471,12 +481,14 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   }
   // NOTE-파일로노트: 만드는 중 표시(작은 글 + 가는 막대). 값이 오면 그 자리만 고친다(paintDocProg) — 줄을 다시 그리지 않는다.
   const docProgHtml = id => { const p = docNoteProgress(id), v = progressValue(p); return `<span class="dn-prog" data-dn-prog="${esc(id)}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}" aria-label="노트로 만드는 중"><span class="dn-prog-t">${esc(progressText(p) || '만드는 중')}</span><i><b style="--dn-v:${v}%"></b></i></span>`; };
+  // NTK1: 두 종류에 걸친 보고는 줄 제목 뒤 작은 회색 태그('· 교섭·협의'). 태그로는 묶음을 바꾸지 않는다.
+  const rgAlsoHtml = info => { const text = reportAlsoText(info.meeting); return text ? `<span class="nx-rg-also"><span class="a11y-only">함께 걸친 종류: </span>· ${esc(text)}</span>` : ''; };
   function noteRowHtml(r) {
     // NOTE-주소로 가져오기: 가져오는 중인 노트 줄은 제목 자리에 '○○에서 가져오는 중…'(이번 접속에서 읽는 동안만. 저장된 제목은 그대로다).
     const note = r.note, hidden = pinLock.noteHidden(note), importing = !hidden && isImporting(note.id), title = hidden ? LOCKED : importing ? busyTitle(noteSource(note)) : noteLineTitle(note), name = [...title].slice(0, 40).join(''), key = 'n:' + note.id;
     // S69-27 PC·폴드 왼쪽 나무 안 노트 줄(side): 좁은 칸이라 제목(+ 고정·첨부 표시)만, 태그·폴더·날짜는 오른쪽 노트 안에서 본다. 지금 연 노트는 표시.
     const side = !!r.side, now = side && selected?.id === note.id, making = !hidden && isMakingDocNote(note.id);
-    return `<div class="basket-row-item note-row-item nx-row nx-note${r.tree ? ' ft-item' : ''}${side ? ' nx-side' : ''}${r.cols ? ' nl-cols' : ''}${now ? ' nx-current' : ''}${isPicked(key) ? ' nx-picked' : ''}"${importing ? ' data-ni-busy' : ''} data-nx-note="${esc(note.id)}"${hidden ? ' data-nx-locked' : ''} data-reorder-id="n:${esc(note.id)}"${r.recent ? ' data-nx-recent-row' : ''}${r.tree && r.parent !== undefined ? ` data-ft-parent="${esc(r.parent ?? '')}"` : ''}${side ? ' role="treeitem"' : ''} style="--nx-indent:${r.indent};--ft-depth:${r.indent}">${r.slot ? subTogHtml(r, name) : ''}<button type="button" class="basket-row-more" data-note-row-more="${esc(note.id)}" aria-label="${esc(name)} 메뉴" aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu">${MORE_ICON}</button><button type="button" class="basket-row note-row" data-note-row="${esc(note.id)}"${now ? ' aria-current="true"' : ''}${side ? ` title="${esc([...title].slice(0, 80).join(''))}"` : ''}${pick.active ? ` aria-pressed="${isPicked(key)}"` : ''}><b class="basket-title">${notePinnedAt(note) && !hidden ? `<span class="note-pin" data-note-pinned>${PIN_ICON}<span class="a11y-only">고정됨: </span></span>` : ''}<span class="basket-title-text">${esc([...title].slice(0, 80).join(''))}</span></b>${r.cols ? listCellsHtml(r, note, hidden, importing, r.cols) : `${hidden || importing || side ? '' : rowTagsHtml(note)}${r.path && !side ? `<span class="row-tail nx-path"${r.fc ? ` data-fc="${r.fc}"` : r.tone ? ` data-tone="${r.tone}"` : ''}${r.recent ? ' data-nx-recent-folder' : ''}>${r.recent ? '<span class="a11y-only">폴더: </span>' : ''}${esc(r.path)}</span>` : ''}${note.attachments?.length && !hidden ? `<span class="nx-clip" aria-label="첨부 ${note.attachments.length}개">${iconSvg('clip', {size: 12})}</span>` : ''}${side ? '' : making ? docProgHtml(note.id) : `<time datetime="${esc(note.updated_at || '')}" title="수정한 날 ${esc(day(note.updated_at))}">${esc(noteLineDate(note.updated_at))}</time>`}`}</button></div>`;
+    return `<div class="basket-row-item note-row-item nx-row nx-note${r.tree ? ' ft-item' : ''}${side ? ' nx-side' : ''}${r.cols ? ' nl-cols' : ''}${now ? ' nx-current' : ''}${isPicked(key) ? ' nx-picked' : ''}"${importing ? ' data-ni-busy' : ''} data-nx-note="${esc(note.id)}"${hidden ? ' data-nx-locked' : ''} data-reorder-id="n:${esc(note.id)}"${r.recent ? ' data-nx-recent-row' : ''}${r.tree && r.parent !== undefined ? ` data-ft-parent="${esc(r.parent ?? '')}"` : ''}${side ? ' role="treeitem"' : ''} style="--nx-indent:${r.indent};--ft-depth:${r.indent}">${r.slot ? subTogHtml(r, name) : ''}${rowDotsShown({touchPath:true}) ? `<button type="button" class="basket-row-more" data-note-row-more="${esc(note.id)}" aria-label="${esc(name)} 메뉴" aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu">${MORE_ICON}</button>` : ''}<button type="button" class="basket-row note-row" data-note-row="${esc(note.id)}"${now ? ' aria-current="true"' : ''}${side ? ` title="${esc([...title].slice(0, 80).join(''))}"` : ''}${pick.active ? ` aria-pressed="${isPicked(key)}"` : ''}><b class="basket-title">${notePinnedAt(note) && !hidden ? `<span class="note-pin" data-note-pinned>${PIN_ICON}<span class="a11y-only">고정됨: </span></span>` : ''}<span class="basket-title-text">${esc([...title].slice(0, 80).join(''))}</span>${r.rinfo && !hidden ? rgAlsoHtml(r.rinfo) : ''}</b>${r.cols ? listCellsHtml(r, note, hidden, importing, r.cols) : `${hidden || importing || side ? '' : rowTagsHtml(note)}${r.path && !side ? `<span class="row-tail nx-path"${r.fc ? ` data-fc="${r.fc}"` : r.tone ? ` data-tone="${r.tone}"` : ''}${r.recent ? ' data-nx-recent-folder' : ''}>${r.recent ? '<span class="a11y-only">폴더: </span>' : ''}${esc(r.path)}</span>` : ''}${note.attachments?.length && !hidden ? `<span class="nx-clip" aria-label="첨부 ${note.attachments.length}개">${iconSvg('clip', {size: 12})}</span>` : ''}${side ? '' : making ? docProgHtml(note.id) : `<time datetime="${esc(note.updated_at || '')}" title="수정한 날 ${esc(day(note.updated_at))}">${esc(noteLineDate(note.updated_at))}</time>`}`}</button></div>`;
   }
   // S70-35 NOTE-목록표머리 ①(docs/design/note-list-columns.md): [목록] 보기 줄은 칸마다 자리가 늘 있는 칸(폴더 | 태그 | 수정일 | 첨부) — 빈 값도 빈칸으로 둬서
   // 줄마다 날짜가 세로로 한 줄에 선다. PC·펼친 폴드(600~)는 머리 줄과 같은 그리드, 폰은 제목 한 줄 + 아래 작은 줄(CSS). 폴더 칸은 끝 폴더 이름, 마우스를 올리면 전체 경로.
@@ -594,7 +606,9 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const shown = tags.slice(0, 2).map(t => `#${esc([...t].slice(0, 12).join(''))}`).join(' ');
     return `<span class="nx-tags" data-nx-tags><span class="a11y-only">태그: </span>${shown}${tags.length > 2 ? ` +${tags.length - 2}` : ''}</span>`;
   }
-  const rowHtml = (r, opts) => r.type === 'folder' ? folderRowHtml(r, opts) : r.type === 'outside' ? outsideRowHtml(r, opts) : r.type === 'more' ? moreRowHtml(r)
+  // NTK1 종류 묶음 머리 줄: 누르면 그 묶음 접기·펴기(키보드 Enter·Space — 단추). 접힘 표시는 사이트 공용 꺾쇠(fold-chevron.mjs, UI-접기꺾쇠). 이름 + 오른쪽 개수, 글자·높이는 목록 줄 기준값(base-ui.css .nx-rgroup).
+  const rgroupRowHtml = r => `<div class="nx-rgroup-row" data-nx-rgroup-row="${esc(r.group)}" role="presentation"><button type="button" class="row-act nx-rgroup" data-nx-rgroup="${esc(r.group)}" data-nx-rgroup-in="${esc(r.parent)}" aria-expanded="${r.open}">${chevHtml(r.open, 'nx-rgroup-tog')}<span class="nx-rgroup-name">${esc(r.label)}</span><span class="nx-rgroup-n" aria-label="${esc(r.group === 'regular' && r.series ? `묶음 ${r.series}개, 보고 ${r.count}개` : `보고 ${r.count}개`)}">${esc(reportGroupCountText(r))}</span></button></div>`;
+  const rowHtml = (r, opts) => r.type === 'rgroup' ? rgroupRowHtml(r) : r.type === 'folder' ? folderRowHtml(r, opts) : r.type === 'outside' ? outsideRowHtml(r, opts) : r.type === 'more' ? moreRowHtml(r)
     : r.type === 'empty' ? ftEmptyRowHtml({depth:r.depth, attrs:{'data-ft-parent':r.parent}}) : noteRowHtml(r);
   function paintWhere() {
     const nav = host.querySelector('[data-nx-where]'), path = at ? folderPath(folders, at) : [];
@@ -933,7 +947,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       const paneSort = list => (!query && list.length && folderManual(folderOf(list[0])) ? sortList(list) : paneListSort(list));
       const paneAt = paneFolderId(), manual = !m && paneAt !== undefined && folderManual(paneAt);
       const pc = !m && isPaneAt(at) ? [] : !m && at === null && showRecent() ? recentRows({folders, notes:listed(), folderOf, count:Infinity}) // V92-NT1(요청 3801번): PC 오른쪽 칸은 5개로 묶지 않고 다 보인다(칸 안 스크롤). 폰 상자는 5개·[더보기] 그대로.
-        : inFolder ? treeRows({folders, notes:listed(), folderOf, root:inFolder, isOpen:id => paneOpen.has(id), sort:paneSort, emptyRows:true, subs:noteSubs(paneOpen)}).map(r => ({...r, tree:true, pane:true}))
+        : inFolder ? reportGrouped(treeRows({folders, notes:listed(), folderOf, root:inFolder, isOpen:id => paneOpen.has(id), sort:paneSort, emptyRows:true, subs:noteSubs(paneOpen)}), inFolder).map(r => ({...r, tree:true, pane:true}))
         : paneRows({folders, notes:listed(), folderOf, at, matches:m, sort:paneSort, subs:m ? null : noteSubs(paneOpen)}).map(r => ({...r, pane:true}));
       paintPaneCols(rowsBox, slotted(pc), {manual});
       recentBox.hidden = true; recentBox.replaceChildren();
@@ -947,7 +961,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       if (!m && isPaneAt(at)) rows = [];
       else if (m || !folders.length) rows = paneRows({folders, notes:listed(), folderOf, at, matches:m, phone:true, sort:sortList, subs:m ? null : noteSubs(openSet)});
       else if (at === OUTSIDE) rows = paneRows({folders, notes:listed(), folderOf, at, phone:true, sort:sortList, subs:noteSubs(openSet)});
-      else rows = treeRows({folders, notes:listed(), folderOf, root:at, isOpen:id => openSet.has(id), sort:sortList, limit:at === null ? limit : () => Infinity, emptyRows:true, subs:noteSubs(openSet)}).map(r => ({...r, tree:true}));
+      else rows = reportGrouped(treeRows({folders, notes:listed(), folderOf, root:at, isOpen:id => openSet.has(id), sort:sortList, limit:at === null ? limit : () => Infinity, emptyRows:true, subs:noteSubs(openSet)}), at).map(r => ({...r, tree:true}));
       rows = slotted(rows);
       const boxed = !m && folders.length > 0;
       // 얇은 구분 줄은 폴더 목록과 같은 상자 안일 때만(따로 선 상자면 상자 테두리가 이미 나눈다 — 줄 두 겹 없음).
@@ -1242,10 +1256,13 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     marksRun = run;
     try {
       // S69-27: 휴지통 수도 같이 기다려 한 번만 그린다(늦게 와서 다시 그리면 막 잡은 줄이 떨어져 나간다 — STAB-노트폴더끌기시험과 같은 까닭).
-      const [result, fold] = await Promise.all([freshRead(() => readNoteDocs(rt)), readNoteFolders(rt), loadMemos({force:true}), newsMarks.load(), pinLock.ready(), noteTrash.load().catch(() => {}), notePub.load().catch(() => {}), summaryMakingKnown(), noteBlog.load()]);
+      const groupsRead = readReportGroups(rt); // NTK1: 노트와 같이 읽어 한 번에 그린다(늦게 덮어 그리지 않음). 실패해도 목록은 막지 않는다(readReportGroups가 삼킴).
+      const [result, fold] = await Promise.all([freshRead(() => readNoteDocs(rt)), readNoteFolders(rt), loadMemos({force:true}), newsMarks.load(), pinLock.ready(), noteTrash.load().catch(() => {}), notePub.load().catch(() => {}), summaryMakingKnown(), groupsRead, noteBlog.load()]);
       if (marksRun === run) marksRun = 0;
       if (run !== epoch || owner !== scope()) return;
       notes = result.notes; links = result.links; loaded = true;
+      const groups = await groupsRead; reportMeetings = groups.meetings; reportReady = groups.ready;
+      if (groups.ready) askReportGroupAi(reportMeetings, rt); // NTK1 ③: 규칙으로 못 정한 보고는 서버 AI가 뒤에서(다음에 열 때 반영)
       for (const [id, text] of [...lateSent]) if (notes.some(n => n.id === id)) { lateSent.delete(id); void rereadSent(id, text); }
       foldersReady = fold.ready; foldersMissing = !!fold.missing; folders = fold.ready ? fold.folders : foldersFromNames(notes);
       if (!openSeeded && foldersReady) seedOpen(); // NOTE-펼침기억: 그리기 전에 펼침을 채워 접힌 모양이 한 번도 보이지 않게
@@ -1346,8 +1363,12 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       ...(from === 'list' && view === 'board' && boards.isNamed() && onBoard(note, boards.current()) ? [['data-nbb-detach', '보드에서 빼기']] : []),
       // S69-88(명진 11/25 02:48 "노트 내용, 링크는 유지하더라도 텍스트는 다르게"): 이 보드에서만 카드에 보일 글자(별명) · 손으로 정한 카드 크기 되돌리기.
       ...(from === 'list' && view === 'board' && boards.isNamed() && onBoard(note, boards.current()) ? [['data-nbb-label', '보드에 보일 글자']] : []),
+      // BOARD-사진붙이기 ③(요청 3673): 보드 사진 카드 [자르기] = 노트 자르기 창, 원본 그대로 이 보드 카드에 자른 자리만(막대 [자르기]와 같은 길).
+      ...(from === 'list' && view === 'board' && boards.isNamed() && onBoard(note, boards.current()) && photoOnlyFile(note) && !pinLock.noteHidden(note) ? [['data-nbb-crop', '자르기']] : []),
       ...(from === 'list' && view === 'board' && boards.isNamed() && boards.isSized(note) ? [['data-nbb-autosize', '카드 크기 자동']] : []),
       ...(from === 'list' && view === 'board' && boards.isNamed() && !onBoard(note, boards.current()) ? [['data-nbb-attach', '보드에 붙이기']] : []),
+      // NTK1: 사업 보고 노트(회차·회의 이름 묶음)는 [종류 바꾸기…] — 영역 폴더 안 어느 묶음에 보일지(사람 값은 다시 덮지 않음).
+      ...(reportReady && isReportRecord(note) && reportKindTargets(note).length ? [['data-nx-report-kind', '종류 바꾸기…']] : []),
       ['data-note-pin', notePinnedAt(note) ? '고정 풀기' : '고정'], ['data-note-folder-move', '폴더로 옮기기'], ['data-note-edit', '수정'],
       // NOTE-링크원문: 본문(또는 원문 정보)에 https 링크가 있으면 [원문 가져오기] — 이미 쓴 글은 덮지 않고 아래에 붙인다(다시 가져오기도 이것 하나).
       ...(from === 'detail' && noteLinkUrl(note) && !isImporting(note.id) ? [['data-note-import', '원문 가져오기']] : []),
@@ -1387,6 +1408,30 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     el.innerHTML = colorChoiceHtml(colorOf(f));
     placeAnchored(el, menu.trigger, {maxWidth:220, maxHeight:window.innerHeight});
     (el.querySelector('[aria-pressed="true"]') || el.querySelector('button'))?.focus({preventScroll:true});
+  }
+  // NTK1 [종류 바꾸기…]: 폴더 [색 선택…]처럼 메뉴를 닫지 않고 같은 자리에 종류 여섯 줄(지금 값 ✓) + 기계가 정한 까닭 한 줄 + (사람 값이면) [자동으로 되돌리기].
+  // 묶음 노트는 그 회차 보고 모두를 같은 값으로 바꾼다(회차와 따로 놀지 않게).
+  const reportKindTargets = note => { const info = reportNoteInfo(note, {meetings:reportMeetings, notes}); return info.series ? info.meetingIds.filter(id => reportMeetings.has(id)) : info.meeting ? [String(info.meeting.id).toLowerCase()] : []; };
+  function showReportKindChoice() {
+    const el = menuEl(), note = notes.find(n => n.id === menu?.noteId); if (!note) return;
+    const info = reportNoteInfo(note, {meetings:reportMeetings, notes}), m = info.meeting, cur = m?.report_group || null, why = reportGroupWhy(m);
+    const check = on => `<span class="nl-check" aria-hidden="true">${on ? '✓' : ''}</span>`;
+    el.setAttribute('aria-label', '종류 바꾸기');
+    el.innerHTML = `<div class="nx-rk-head" role="presentation">종류 바꾸기</div>`
+      + menuButtonsHtml(REPORT_GROUPS.map(([id, label]) => [`data-nx-report-kind-set="${id}" role="menuitemradio" aria-checked="${cur === id}"`, check(cur === id) + esc(label)]))
+      + (why ? `<div class="nx-rk-why" role="presentation">${esc(why)}</div>` : '')
+      + (m?.report_group_by === 'user' ? menuButtonsHtml([['data-nx-report-kind-set="auto"', '자동으로 되돌리기']]) : '');
+    placeAnchored(el, menu.trigger, {maxWidth:240, maxHeight:window.innerHeight});
+    (el.querySelector('[aria-checked="true"]') || el.querySelector('button'))?.focus({preventScroll:true});
+  }
+  async function applyReportKind(note, kind) {
+    const ids = reportKindTargets(note); if (!ids.length) return;
+    busy = true;
+    try {
+      const rows = await setReportGroup(ids, kind === 'auto' ? null : kind, rt);
+      for (const r of rows) reportMeetings.set(String(r.id).toLowerCase(), {...(reportMeetings.get(String(r.id).toLowerCase()) || {}), ...r});
+    } catch (error) { showToast(error?.message || '종류를 저장하지 못했어요.'); }
+    finally { busy = false; renderList(); }
   }
   function closeMenu({focus = false} = {}) {
     if (!menu) return null;
@@ -2846,7 +2891,21 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   });
   // Shift+클릭으로 여러 줄을 고를 때 화면 글자가 파랗게 칠해지지 않게(목록 줄, PC 마우스).
   host.addEventListener('mousedown', e => { if (e.shiftKey && e.button === 0 && e.target.closest?.(NX_MQ_ROWS) && !e.target.closest('[data-nx-tree]')) e.preventDefault(); });
-  host.addEventListener('contextmenu', e => { if (Date.now() < suppressUntil) e.preventDefault(); }, true);
+  // PCM3: 고르기 막대 [메뉴]가 보낸 우클릭(e.kptuBarMenu, select-bar.js)은 기기 메뉴가 아니라 앱 메뉴 길이라 막지 않는다(자료실 library-folders.js와 같음).
+  host.addEventListener('contextmenu', e => { if (!e.kptuBarMenu && Date.now() < suppressUntil) e.preventDefault(); }, true);
+  // LIST-DRAG(요청 3658 ④, 기준표 C11 — 판정 한 곳 input-kind.mjs rowDotsShown): ⋯를 그리지 않은 노트 줄(PC 마우스·넓은 화면)은
+  // 줄 우클릭·Shift+F10·메뉴 키·고르기 막대 [메뉴]가 ⋯와 같은 줄 메뉴를 누른 자리에 연다(자료실·[파일]·사진과 같은 appMenuPoint rowOnly).
+  // ⋯가 있는 줄(손가락 기기)은 지금처럼 공용 우클릭(context-menu.js)이 그 ⋯를 누른다. 입력칸·링크 위는 브라우저 메뉴 그대로.
+  host.addEventListener('contextmenu', e => {
+    if (e.defaultPrevented || busy || (!e.kptuBarMenu && Date.now() < suppressUntil)) return;
+    const t = e.target; if (!(t instanceof Element) || t.closest('a[href],input,textarea,select,[contenteditable]')) return;
+    const row = t.closest('[data-nx-note]'), btn = row?.querySelector('[data-note-row]');
+    if (!btn || !host.contains(row) || row.querySelector('[data-note-row-more]')) return;
+    const at = appMenuPoint(e, row, {rowOnly:true}); if (!at) return;
+    e.preventDefault();
+    window.KPTUContextMenu?.pinAt?.(btn, at.x, at.y);
+    rowMenu(btn, {noteId:row.dataset.nxNote});
+  });
   host.addEventListener('click', e => { if (Date.now() < suppressUntil && e.target.closest?.('[data-nx-note],[data-nx-folder]') && !e.target.closest('.basket-row-more,.nx-more')) { e.preventDefault(); e.stopPropagation(); } }, true);
   // ---- 순서 쓰기: 폴더(sort_order)·노트(metadata.order). 바꾼 줄만 저장하고, 실패하면 서버에서 다시 읽는다. 알림의 [되돌리기]가 이전 값으로 돌린다. ----
   const folderSibs = parent => folderSiblings(folders, {free:true, parentId:parent || null});
@@ -2981,13 +3040,13 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     return true;
   }
   // A row's ⋯ (pressed, right-clicked or long-pressed): in select mode a picked row's menu is for all picked ones (only that row picked = its own menu).
-  function rowMenu(b) {
+  // b: 그 줄의 ⋯, 또는 ⋯를 그리지 않은 노트 줄(C11)이면 줄 단추 + noteId.
+  function rowMenu(b, {noteId = b.dataset.noteRowMore, folderId = b.dataset.nxFolderMore} = {}) {
     if (busy || (selected && (!splitOpen() || editing))) return; // 두 칸에서 노트를 읽을 때도 왼쪽 나무 줄 메뉴가 열린다(고칠 때는 아님)
-    const noteId = b.dataset.noteRowMore, folderId = b.dataset.nxFolderMore;
     const key = noteId ? 'n:' + noteId : 'f:' + folderId;
     if (pick.active && folderId === OUTSIDE) return;
     // PCM3(1개 = 그 줄 메뉴): 고른 것이 이 줄 하나뿐이면 고르기 중에도 그 줄의 메뉴(고르기 막대 [메뉴]와 같은 규칙 — select-bar-model.mjs sbMenuPlan).
-    if (pick.active && !(pick.size === 1 && pick.has(key))) { if (!pick.has(key)) { pick.add(key); renderList(); b = host.querySelector(noteId ? `[data-note-row-more="${CSS.escape(noteId)}"]` : `[data-nx-folder-more="${CSS.escape(folderId)}"]`) || b; } openMenu(b, null, 'picked'); return; }
+    if (pick.active && !(pick.size === 1 && pick.has(key))) { if (!pick.has(key)) { pick.add(key); renderList(); b = host.querySelector(noteId ? `[data-note-row-more="${CSS.escape(noteId)}"], [data-nx-note="${CSS.escape(noteId)}"] [data-note-row]` : `[data-nx-folder-more="${CSS.escape(folderId)}"]`) || b; } openMenu(b, null, 'picked'); return; }
     if (noteId) openMenu(b, notes.find(n => n.id === noteId), 'list');
     else openMenu(b, null, 'folder', null, folderId);
   }
@@ -3113,6 +3172,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     else if (b.hasAttribute('data-note-file-delete')) void deleteFile(note, from.fileId);
     else if (b.hasAttribute('data-nbb-detach')) boards.detach(note.id);
     else if (b.hasAttribute('data-nbb-label')) void boards.relabel(note, from.trigger);
+    else if (b.hasAttribute('data-nbb-crop')) void board?.cropCard(note.id, from.trigger);
     else if (b.hasAttribute('data-nbb-autosize')) boards.autosize(note.id);
     else if (b.hasAttribute('data-nbb-attach')) boards.attach([note.id]);
     else if (b.hasAttribute('data-note-copy')) void telegram(note, from.trigger); // UI-눌림느낌: the menu is closed, so the row's ⋯ shows the ✓
@@ -3242,6 +3302,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (b.closest('#noteDocMenu')) {
       // 폴더 ⋯ [색 고르기…]: 메뉴를 닫지 않고 같은 자리에 동그라미 8개 + [기본]을 보인다. 하나 고르면 바로 저장하고 닫는다.
       if (b.hasAttribute('data-nx-color') && menu?.from === 'folder') { showColorChoice(); return; }
+      if (b.hasAttribute('data-nx-report-kind') && menu?.noteId) { showReportKindChoice(); return; }
+      if (b.dataset.nxReportKindSet && menu?.noteId) { const note = notes.find(n => n.id === menu.noteId), kind = b.dataset.nxReportKindSet, from = closeMenu({focus:true}); if (note) void Promise.resolve(from?.released).then(() => { if (!busy) void applyReportKind(note, kind); }); return; }
       // S71-50 NOTE-보드배경색: [배경색]은 폴더 [색 고르기…]처럼 메뉴를 닫지 않고 같은 자리에 색 칸(기본 + 여덟 가지)을 보인다. 하나 고르면 바로 저장하고 닫는다.
       if (b.hasAttribute('data-nbb-bg-open') && (menu?.from === 'board' || menu?.from === 'head') && view === 'board' && boards.isNamed()) { showBgChoice(); return; }
       if (b.dataset.nlColToggle && menu?.from === 'cols') {
@@ -3284,6 +3346,12 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     else if (b.hasAttribute('data-nx-at')) { const id = b.dataset.nxAt || null; if (id === null && !wideList.matches && at !== null) up(); else enter(id); }
     else if (b.hasAttribute('data-nx-back')) up();
     else if (b.hasAttribute('data-nx-more')) { moreSet.add(b.dataset.nxMore || OUTSIDE); renderList(); }
+    else if (b.hasAttribute('data-nx-rgroup')) { // NTK1 종류 묶음 접기·펴기(이번 접속 메모리). 다시 그린 뒤에도 초점은 그 머리 줄.
+      const fid = b.dataset.nxRgroupIn, g = b.dataset.nxRgroup, set = new Set(rgClosedOf(fid));
+      if (set.has(g)) set.delete(g); else set.add(g);
+      rgClosed.set(fid, set); renderList();
+      host.querySelector(`[data-nx-rgroup="${CSS.escape(g)}"][data-nx-rgroup-in="${CSS.escape(fid)}"]`)?.focus({preventScroll:true});
+    }
     else if (b.hasAttribute('data-nx-recent-more')) { recentAll = !recentAll; renderList(); }
     else if (b.hasAttribute('data-nx-recent-fold')) { toggleRecentFolded('notes'); renderList(); host.querySelector('[data-nx-recent-fold]')?.focus({preventScroll:true}); }
     else if (b.hasAttribute('data-nx-new-top')) void newFolder(null);

@@ -5,7 +5,7 @@
 // 서버는 흉내, 글은 모두 지어낸 것.
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
-import {accountButton} from './helpers/shell-navigation.mjs';
+import {accountButton,clickSettingsRow} from './helpers/shell-navigation.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const cid=n=>`c0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const uid=n=>`10000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
@@ -56,10 +56,7 @@ const menuForget=page=>page.evaluate(()=>{
 });
 const tabIds=page=>page.locator('#appView .mobile-tabs > button').evaluateAll(list=>list.map(b=>b.id==='mobileMenuTab'?'menu':b.dataset.menuId||b.dataset.view||b.dataset.basketKindNav));
 async function openEdit(page,width){
-  await accountButton(page).click();
-  const panel=page.locator(width<=760?'#mobileMenu':'#sidebarAccountPanel');
-  await expect(panel).toBeVisible();
-  await panel.locator('[data-menu-edit-open]').click();
+  await clickSettingsRow(page,'[data-menu-edit-open]'); // UIU3(요청 3638 ① B): 메뉴 수정은 설정 화면 줄
   await expect(page.locator('#menuEditModal')).toBeVisible();
 }
 

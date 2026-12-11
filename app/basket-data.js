@@ -176,16 +176,22 @@ const NOTE_FIELDS = 'id,title,raw_text,occurred_at,created_at,updated_at,archive
 // NOTE-하위노트: 상위 노트 칸(app_notes.parent_note_id, migration 20261203120000)이 서버에 아직 없으면 지금 칸들로만 읽고(parentColumn=false)
 // 하위 노트 기능만 '준비 중'으로 둔다(메뉴 항목 없음). 칸이 있으면 모든 노트 읽기·저장 답에 같이 받아, 저장 뒤에도 하위 노트가 최상위로 튀지 않는다.
 let parentColumn = null;
+// NTK1: 서버가 만든 사업 보고 노트 표시(record_kind·record_ref, migration 20261210100000) — 영역 폴더 안 종류 묶음(report-group-model.mjs)이 읽는다.
+// 칸이 아직 없으면(적용 전) 이 둘만 빼고 읽는다(recordColumn=false, 묶음 없이 지금처럼).
+let recordColumn = null;
+const RECORD_FIELDS = ',record_kind,record_ref';
 export const noteParentReady = () => parentColumn === true;
-// NRI2(요청 4088): 기록 노트 종류 칸(record_kind, migration 20261210100000 — 상위 노트 칸보다 뒤에 생김)도 같은 읽기에 받는다.
-// 조직 노트(record_kind 'org')는 날짜 줄이 하나도 없어도 서버 함수로 저장하고 맨 위 [+ 기록]을 보인다. 읽기 전용(사람이 바꿀 수 없음 — 서버 지킴이).
-const PARENT_FIELDS = ',parent_note_id,record_kind';
-const noteFields = () => (parentColumn ? NOTE_FIELDS + PARENT_FIELDS : NOTE_FIELDS);
-const missingParentColumn = error => /42703|PGRST204|parent_note_id|record_kind|column .* does not exist/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`)
+// NRI2(요청 4088): 조직 노트(record_kind 'org')는 날짜 줄이 하나도 없어도 서버 함수로 저장하고 맨 위 [+ 기록]을 보인다 — 위 RECORD_FIELDS로 받는 record_kind를 읽는다. 읽기 전용(사람이 바꿀 수 없음 — 서버 지킴이).
+const noteFields = () => (parentColumn ? NOTE_FIELDS + ',parent_note_id' + (recordColumn ? RECORD_FIELDS : '') : NOTE_FIELDS);
+const missingParentColumn = error => /42703|PGRST204|parent_note_id|record_kind|record_ref|column .* does not exist/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`)
   && !/404|PGRST205|42P01/.test(`${error?.status || ''} ${error?.code || ''}`);
 export async function readNoteDocs(rt = window.KPTURuntime) {
+  if (parentColumn !== false && recordColumn !== false) {
+    try { const got = await readKind('note', NOTE_FIELDS + ',parent_note_id' + RECORD_FIELDS, 'updated_at.desc,id.desc', rt); parentColumn = true; recordColumn = true; return got; }
+    catch (error) { if (!missingParentColumn(error)) throw error; recordColumn = false; }
+  }
   if (parentColumn !== false) {
-    try { const got = await readKind('note', NOTE_FIELDS + PARENT_FIELDS, 'updated_at.desc,id.desc', rt); parentColumn = true; return got; }
+    try { const got = await readKind('note', NOTE_FIELDS + ',parent_note_id', 'updated_at.desc,id.desc', rt); parentColumn = true; return got; }
     catch (error) { if (!missingParentColumn(error)) throw error; parentColumn = false; }
   }
   return readKind('note', NOTE_FIELDS, 'updated_at.desc,id.desc', rt);

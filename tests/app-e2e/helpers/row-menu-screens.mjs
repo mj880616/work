@@ -65,6 +65,24 @@ async function notes(page, width) {
   await chooseBasketKind(page, 'note');
   return { errors, root: '#basketView', pick: '[data-nx-folder-more]' };
 }
+// LIST-DRAG(요청 3658 ④): 노트 목록의 노트 줄 — 마우스 기기·넓은 화면은 ⋯ 없이 줄 우클릭·Shift+F10, 꾹 눌러 고른 뒤 막대 [메뉴](C11).
+async function notesNoteRows(page, width) {
+  await page.setViewportSize({ width, height: 900 });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await openHome(page);
+  await installViewPrefsServer(page);
+  const note = (id, title, d) => ({ id, workspace_id: 'w', kind: 'note', title, raw_text: title + ' 본문', occurred_at: '2026-10-10T01:00:00Z', created_at: '2026-10-10T01:00:00Z', updated_at: `2026-10-1${d}T01:00:00Z`, archived_at: null, ai_export_allowed: true, attachments: [], metadata: {} });
+  const rows = [note('n1', '가상 가 노트', 1), note('n2', '가상 나 노트', 2)];
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes', r => r.request().method() === 'GET' ? r.fulfill({ json: structuredClone(rows) }) : r.fulfill({ status: 500, json: {} }));
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_folders', r => r.request().method() === 'GET' ? r.fulfill({ json: [] }) : r.fulfill({ status: 500, json: {} }));
+  await page.route(SB + '/rest/v1/app_record_links?**', r => { const q = new URL(r.request().url()).searchParams; return q.has('note_id') ? r.fulfill({ json: [] }) : r.fallback(); });
+  await page.evaluate(() => window.KPTURouter.go('basket'));
+  await chooseBasketKind(page, 'note');
+  if (width >= 600) await treeEnter(page.locator('[data-nx-tree] [data-nx-open]').first()); // 왼쪽 나무 '폴더 없음' = 오른쪽에 노트 줄
+  await expect(page.locator('#noteRows [data-nx-note]').filter({ visible: true })).toHaveCount(2);
+  return { errors, root: '#noteRows', pick: '[data-note-row-more]', row: '[data-nx-note]', focus: '[data-nx-note] [data-note-row]', dots: '[data-note-row-more]', rowOnly: true };
+}
 // 사진 [폴더]: 폴더 줄 ⋯(PCM5 — 넓은 화면은 ⋯ 없이 줄 우클릭·꾹 눌러 고른 뒤 사진 폴더 막대 [메뉴]). 폴드 펼침(761~1199px)의 맨 위 단계는
 // 표지 카드(카드 ⋯는 그대로 — C11 범위 밖)라 첫 카드를 펼쳐 그 안 하위 폴더 줄을 쓴다.
 async function photos(page, width) {
@@ -137,6 +155,7 @@ export const SCREENS = [
   ['업무 자료 폴더 · 폴더 줄', libFolderNav, { rowOnly: true }],
   ['파일', files, { rowOnly: true }],
   ['노트', notes],
+  ['노트 · 노트 줄', notesNoteRows, { rowOnly: true }],
   ['사진', photos, { rowOnly: true }],
   ['저장한 글', reading, { rowOnly: true }],
   ['잊지 말기', forget, { rowOnly: true, holdMenu: true }],

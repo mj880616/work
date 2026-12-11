@@ -3,7 +3,8 @@ import {openHome,OPERATOR_MENU_FEATURES} from './helpers/home-entry.mjs';
 // S68-36 메뉴 창 정리(명진 11/23 07:58 "여기 메뉴를 아래로 하고 프로필 쓰는 법 이런걸 위로 … 좀 정리좀", 시안 확정 07:59 "ㄱㄱ").
 // 폰 [메뉴] 창은 위에서부터 손잡이 → 설정 링크 묶음 → 운영 줄(운영자만 보이는 줄 + 줄 끝 로그아웃) → 선 → 전체 검색 → 메뉴 칸(맨 아래, 하단바 바로 위).
 // 메뉴 칸 순서는 사람마다 서버에 저장한 메뉴 순서(view_prefs.menu_layout) 그대로. 운영 줄은 서버 기능 답(app_my_features의 dev_inbox)일 때만 그려진다.
-const SETTINGS=['내 프로필','업데이트 소식','앱 정보','메뉴 수정','화면 색','잠금','의견 보내기'];
+// UIU3(요청 3638 ① B): 업데이트 소식·앱 정보·메뉴 수정·화면 색·의견 보내기·운영자 줄은 설정 화면(?view=settings)으로 옮겨 창에는 '설정' 줄 하나.
+const SETTINGS=['내 프로필','설정','잠금'];
 const OPERATOR=[...OPERATOR_MENU_FEATURES,'dev_inbox'];
 const LAYOUT={bar:['home','note','calendar','team'],rest:['pages','library','basket','reading','files','brief','hwp','photos','outside','bottom','calls','telegram','arsenal']};
 const names=locator=>locator.evaluateAll(list=>list.filter(el=>el.getClientRects().length).map(el=>(el.querySelector('.account-action-name')||el).textContent.trim()));
@@ -39,8 +40,8 @@ for(const width of [390,412]){
       const shown=(await names(settings.locator('.account-action'))).filter(n=>!/앱 설치|내려받기/.test(n));
       // NAV-프로필안수집: 운영자(통화·텔레그램 기능)도 [통화]·[텔레그램 소식] 칩이 없다 — 내 프로필 화면 안 줄로만 있다.
       expect(shown).toEqual(SETTINGS);
-      // 운영 줄: 운영자는 가입자 현황·받은 의견 + 로그아웃(UPDATE-기록숨김: 업데이트 기록 줄은 뺐다), 일반 사용자는 로그아웃만.
-      await expect.poll(()=>names(ops.locator('.account-action'))).toEqual(operator?['가입자 현황','받은 의견','로그아웃']:['로그아웃']);
+      // 운영 줄: 로그아웃만(운영자 줄 가입자 현황·받은 의견은 설정 화면 [운영자] 묶음, UPDATE-기록숨김: 업데이트 기록 줄은 뺐다).
+      await expect.poll(()=>names(ops.locator('.account-action'))).toEqual(['로그아웃']);
       // 로그아웃은 운영 줄 맨 오른쪽 끝.
       const out=await rect(ops.locator('[data-kptu-logout]')),line=await rect(ops);
       expect(Math.abs(line.right-out.right)).toBeLessThanOrEqual(1);
@@ -70,7 +71,7 @@ for(const width of [390,412]){
 test('메뉴 창 (390px · 낮은 화면): 아래 끝에 맞춰 열려 메뉴 칸이 먼저 보이고, 위로 밀면 설정 묶음이 보인다',async({page})=>{
   await page.setViewportSize({width:390,height:844});
   await openHome(page,{features:OPERATOR,menuLayout:LAYOUT});
-  await page.setViewportSize({width:390,height:410}); // NAV-파일안브리핑: 메뉴 칸 한 줄이 줄어 넘치는 높이도 한 줄만큼 낮춤
+  await page.setViewportSize({width:390,height:360}); // NAV-파일안브리핑: 메뉴 칸 한 줄이 줄어 넘치는 높이도 한 줄만큼 낮춤 · UIU3: 계정 줄이 '설정' 하나로 줄어 한 번 더 낮춤
   const panel=await openSheet(page);
   expect(await panel.evaluate(el=>el.scrollHeight>el.clientHeight+1&&Math.abs(el.scrollHeight-el.clientHeight-el.scrollTop)<=1)).toBe(true);
   const last=await rect(page.locator('#mobileMenu nav button:visible').last()),bar=await rect(page.locator('.mobile-tabs'));

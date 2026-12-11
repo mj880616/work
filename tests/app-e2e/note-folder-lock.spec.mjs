@@ -5,6 +5,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
+import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 // 화면 사진: KPTU_SHOTS=1 이면 docs/design/screens/s67-14/.
@@ -155,7 +156,7 @@ for (const width of [412, 884]) test(`잠긴 폴더는 처음부터 가려지고
   await expect(title(page, 'n1')).toHaveText('열린 노트');
   await shot(page, `list-locked-${width}`);
   // 잠긴 노트 줄 ⋯도 메뉴 대신 그 자리 숫자 판(S67-25). [취소]면 창만 닫힌다(그대로 잠김).
-  await page.locator('#noteRows [data-note-row-more="n2"]').click();
+  await openNoteRowMenu(page, 'n2', { root: '#noteRows', menu: false });
   await expect(here(page).locator('.lk-title')).toHaveText('노트 잠김');
   await page.locator('dialog.lk-here [data-lk-cancel]').click();
   await expect(page.locator('dialog.lk-here')).toHaveCount(0);
