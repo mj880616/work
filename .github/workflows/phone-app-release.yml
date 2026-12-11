@@ -147,6 +147,12 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 -I android-app/scripts/fetch-photo-clip.py
 
+      # PHOTO-사람 ① 시험판: 얼굴 숫자값 모델(수 MB)도 같은 길로 받아 lock.json 지문과 맞춘다. lock.json files가 비어 있으면 받지 않는다(모델 없이 빌드).
+      - name: Fetch photo face model (sha256 checked)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -I android-app/scripts/fetch-photo-face.py
+
       - name: Unit tests
         run: gradle -p android-app :app:testGithubReleaseUnitTest --stacktrace
 
@@ -267,4 +273,29 @@ jobs:
           files+=("$lock" android-app/app/src/github/assets/photo-clip/LICENSE-siglip2.txt android-app/app/src/github/assets/photo-clip/LICENSE-onnxruntime.txt)
           gh release create "$MTAG" --target "$RELEASE_SHA" --prerelease --latest=false --title "사진 뜻 모델 $MTAG" \
             --notes "폰 앱(github 판)에 넣는 사진 뜻 모델 파일. 앱 빌드가 받아 lock.json 지문으로 확인한다. SigLIP 2 B/16-224(Apache-2.0) 사진 쪽 ONNX float16 + 한국어 낱말 숫자 묶음. 라이선스 글 함께." \
+            "${files[@]}"
+
+      # PHOTO-사람 ① 시험판: 얼굴 숫자값 모델 파일도 같은 방식으로 우리 공개 릴리스(lock.json의 release, 예 photo-face-1)에 한 번 올려 둔다.
+      # lock.json files가 비어 있으면(모델을 아직 안 넣음) 건너뛴다. 이미 있으면 건드리지 않는다.
+      - name: Keep the photo face model files in a release (once)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          lock=android-app/app/src/github/assets/photo-face/lock.json
+          MTAG="$(python3 -I -c "import json,sys;print(json.load(open(sys.argv[1]))['release'])" "$lock")"
+          [[ "$MTAG" =~ ^photo-face-[0-9]{1,4}$ ]] || { echo "lock.json release 이름 모양"; exit 1; }
+          files=()
+          while IFS= read -r name; do files+=("android-app/photo-face-assets/photo-face/$name"); done < <(python3 -I -c "import json,sys;[print(n) for n in json.load(open(sys.argv[1]))['files']]" "$lock")
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "얼굴 숫자값 모델 없음(lock.json files 비어 있음) — 건너뜀"
+            exit 0
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$MTAG" > /dev/null 2>&1; then
+            echo "$MTAG 이미 있음"
+            exit 0
+          fi
+          files+=("$lock")
+          gh release create "$MTAG" --target "$RELEASE_SHA" --prerelease --latest=false --title "얼굴 숫자값 모델 $MTAG" \
+            --notes "폰 앱(github 판)에 넣는 얼굴 숫자값 모델 파일(MobileFaceNet ONNX, 112×112 얼굴 → 숫자값). 앱 빌드가 받아 lock.json 지문으로 확인한다. 라이선스 원문 확인은 다른 가입자에게 열기·플레이 판 배포 전에 한다(설계 docs/design/photo-people.md 7절)." \
             "${files[@]}"

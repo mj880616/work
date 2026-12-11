@@ -1,0 +1,8 @@
+{
+ "note": "PHOTO-사람 ① 시험판(설계 docs/design/photo-people.md 2-2절): 앱에 넣는 얼굴 숫자값 모델 파일의 지문 한 곳. 빌드(android-app/scripts/fetch-photo-face.py)가 이 값과 다르면 멈춘다. files가 비어 있으면 모델 없이 빌드한다(시험판은 얼굴 찾기 숫자만).",
+ "model": "mobilefacenet",
+ "release": "photo-face-1",
+ "build_run": 0,
+ "artifact": "photo-face-mobilefacenet",
+ "files": {}
+}
