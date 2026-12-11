@@ -1032,6 +1032,8 @@ html #appView #basketView .note-source-line .note-source-chip { max-width:100%; 
 .nl-cols .nl-prop .nl-prop-tag { line-height:inherit; vertical-align:middle; }
 /* 폰 머리 줄 [폴더 ▾]: 긴 폴더 이름은 말줄임(머리 줄이 두 줄로 넘치지 않게). */
 #basketView .nl-ph [data-nl-ph-folder-label] { display:inline-block; max-width:7em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom; }
+/* 시안 표 보기 가: PC·펼친 폴드 거르기 줄 오른쪽 끝 '노트 N'(거르면 보이는 줄 수). */
+#appView #basketView .nt-chips .nl-chip-count { margin-left:auto; align-self:center; padding:0 var(--ds-row-pad-x); font-size:var(--ds-text-meta); color:var(--kptu-muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
 #appView #basketView .nl-prop-pop { position:fixed; z-index:30; min-width:0; padding:4px 8px; }
 #basketView .nl-prop-pop .note-props { margin:0; }
 @media(max-width:760px){

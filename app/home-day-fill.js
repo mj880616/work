@@ -20,13 +20,13 @@ import {rankDayPhotos, stripFit, eventWindows, CELL_PX, GAP_PX} from './home-day
 import {emptyHtml, failHtml} from './wait-state.js';
 import {cleanReads, openSuggests, suggestTime, readAtLabel, pickedNote, limitNote, READS_OPEN, READS_DONE_NOTE, newsIdOf, visibleReads} from './home-day-picks-model.mjs';
 import {readReadMarks} from './home-day-picks-data.js';
-import {homeOffMoreHtml, openHomeOffMenu} from './home-off.js'; // S67-52 HOME-칸끄기: 칸 머리 ⋯ [이 칸 끄기](공용 부품)
-import {openRowMenu} from './row-menu.js'; // HOME-읽을만한글넓힘: ② 칸 머리 ⋯ [관심 주제]
+import {homeOffMoreHtml, hideHomeCard} from './home-off.js'; // S67-52 HOME-칸끄기 → 요청 3791 MU2-7: 칸 머리 [칸 끄기] 단추(공용 부품)
 import {bindNowRows, hoverActsHtml} from './now-row-acts.js'; // HOME-읽을글밀기: News 글 줄과 같은 줄 밀기·마우스 단추·우클릭(공용 부품 그대로)
 import {primeRatings} from './read-ratings.js'; // HOME-읽을거리평가: 줄 밀기 [좋아요]·[별로예요] 값(서버)을 처리 표시와 같은 때 읽어 둔다
 
 const PHOTO_FRESH_MS = 10 * 60 * 1000;
-const READS_MORE_HTML = '<button type="button" class="journal-more-btn icon-btn" data-journal-reads-menu data-ctx="off" aria-label="읽을 만한 글 칸 메뉴" aria-haspopup="true" aria-expanded="false"><span class="more-dots" aria-hidden="true">⋯</span></button>';
+// 요청 3791 MU2-7(메뉴 규칙 MN3 '항목 1개짜리 ⋯ 없음'): 옛 칸 머리 ⋯([관심 주제] 하나)를 머리 오른쪽 글자 단추 하나로.
+const READS_MORE_HTML = '<button type="button" class="row-act journal-head-act" data-journal-reads-topics aria-haspopup="dialog">관심 주제</button>';
 // SEC-기능PIN잠금 ②: 사진을 잠갔고 아직 안 풀었으면 '오늘 사진' 칸은 사진을 읽지도 그리지도 않고 '잠김' 한 줄(누르면 그 자리 PIN 창, S67-25).
 // S67-59(2026-11-21 명진 "사진은 잠그지 않았는데 홈 화면에 사진이 잠겨있었음"): 칸 잠김은 '사진' 잠금만 따른다.
 // 2026-11-21 08:32 명진 "홈 하루기록에 넣은 사진도 홈에서 잠글 이유 없어 … 사진을 안잠그면 홈에서 사진 보여주는거": 하루 기록만 잠갔어도
@@ -308,10 +308,6 @@ export function mountDayFill(host, {rt = window.KPTURuntime, owner = () => '', o
       m.rev++; drawReads();
     }});
   // ② 칸 머리 ⋯: [관심 주제](공용 줄 메뉴). 이 칸은 끄기 목록(home-off)에 없다.
-  function openReadsMenu(trigger) {
-    return openRowMenu(trigger, {key: 'home-reads-more', label: '읽을 만한 글', items: [{id: 'topics', label: '관심 주제'}],
-      run: item => { if (item === 'topics') onReadTopics(trigger); }});
-  }
   function drawSuggests() {
     const {day, today, hour, suggests, suggestsOff} = last, list = !suggestsOff && suggestTime({day, today, hour}) ? openSuggests(suggests?.items, suggests?.done) : [];
     if (!list.length) { suggestHost.hidden = true; suggestHost.replaceChildren(); painted.delete(suggestHost); return; }
@@ -331,8 +327,8 @@ export function mountDayFill(host, {rt = window.KPTURuntime, owner = () => '', o
     if (event.target.closest('[data-journal-photos-retry]')) { ensurePhotos(last.day, {force:true}); return; }
     const photoBtn = event.target.closest('[data-journal-photos-open],[data-journal-photo],[data-journal-photo-more]');
     if (photoBtn) { onOpenDay(last.day, photoBtn.matches('[data-journal-photo]') ? photoBtn.dataset.journalPhotoKey || '' : ''); return; } // 썸네일 = 그 사진 크게 보기, +n·[사진 보기] = 그날 목록
-    const readsMore = event.target.closest('[data-journal-reads-menu]');
-    if (readsMore) { openReadsMenu(readsMore); return; }
+    const readsTopics = event.target.closest('[data-journal-reads-topics]');
+    if (readsTopics) { onReadTopics(readsTopics); return; }
     // ② 글 줄 누르기 = 그 글 보기. 원문 ›(새 창)·줄 단추·밀어 연 칸은 각자 일을 한다.
     const readRow = event.target.closest('[data-journal-read]');
     if (readRow && !event.target.closest('a,button,[data-now-act],[data-row-swipe-act]')) {
@@ -340,8 +336,8 @@ export function mountDayFill(host, {rt = window.KPTURuntime, owner = () => '', o
       if (id) onOpenRead(id);
       return;
     }
-    const offMore = event.target.closest('[data-home-off-more]');
-    if (offMore) { openHomeOffMenu(offMore, offMore.dataset.homeOffMore); return; }
+    const offBtn = event.target.closest('[data-home-off-hide]');
+    if (offBtn) { hideHomeCard(offBtn.dataset.homeOffHide); return; }
     const drop = event.target.closest('[data-journal-suggest-drop]');
     if (drop) {
       const item = openSuggests(last.suggests?.items, last.suggests?.done).find(x => x.id === drop.dataset.journalSuggestDrop);

@@ -106,3 +106,44 @@ for (const width of [412, 1440]) test(`할 일 줄: 기한은 진회색 작은 �
   await expect(todo.locator('[data-journal-task="meeting"]')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+// 요청 3791 MU2-9(사용자 확정 12/08): 홈 그날 일정 줄·달력에 이어진 D-day 칩도 PC 우클릭·폰 꾹 누르기 = 달력과 같은 일정 메뉴.
+// 시험 일정의 캘린더(c)는 쓰기 권한이 없는 캘린더라 달력 메뉴 규칙대로 [열기]·[보고할 일정]만 나온다(calendar-row-menu.mjs).
+test("PC 우클릭: 홈 일정 줄에 달력과 같은 일정 메뉴가 열리고 [열기]가 그 일정 수정 창", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  await openHome(page, { beforeLoad: () => calendarRoutes(page) });
+  const row = schedule(page).locator(".journal-event-open", { hasText: "오전 일정" });
+  await expect(row).toHaveAttribute("data-google-event", "event");
+  await row.click({ button: "right" });
+  const menu = page.locator("#rowMenu");
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("button", { name: "열기" })).toBeVisible();
+  await expect(menu.getByRole("button", { name: "보고할 일정" })).toBeVisible();
+  await expect(modal(page)).toBeHidden();
+  await menu.getByRole("button", { name: "열기" }).click();
+  await expect(modal(page)).toBeVisible();
+  await expect(page.locator("#ciGoogleTitle")).toHaveValue("오전 일정");
+  await page.locator("#ciGoogleClose").click();
+  await expect(page.locator("#homeView")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("폰 꾹 누르기: 홈 일정 줄에 같은 일정 메뉴, 손을 떼도 수정 창은 열리지 않는다", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 412, height: 900 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await openHome(page, { beforeLoad: () => calendarRoutes(page) });
+  const row = schedule(page).locator(".journal-event-open", { hasText: "오전 일정" });
+  await expect(row).toBeVisible();
+  const box = await row.boundingBox();
+  const cdp = await context.newCDPSession(page);
+  const point = { x: box.x + 30, y: box.y + box.height / 2 };
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+  await page.waitForTimeout(700);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(page.locator("#rowMenu")).toBeVisible();
+  await expect(page.locator("#rowMenu").getByRole("button", { name: "열기" })).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(modal(page)).toBeHidden();
+  await context.close();
+});

@@ -136,10 +136,11 @@ test(`폰 412 하루 기록: ${label}이 느린 서버(15초 넘게)에서도 �
  await ed.locator('[data-diary-input]').setInputFiles([{...file,buffer:big}]);
  await expect(ed.locator('.diary-thumb.pending')).toHaveCount(1);
  await ed.locator('[data-diary-save]').click();
- await expect(ed).toBeHidden({timeout:SLOW_MS+20000});
+ // 요청 3665 ②: [저장]은 보내는 사진을 기다리지 않고 바로 닫힌다 — 느린 서버에서도 사진은 뒤에서 끝까지 들어간다.
+ await expect(ed).toBeHidden({timeout:10000});
  await expect(page.locator('#diaryRoot [data-diary-status]')).toHaveText('하루 기록을 저장했어요.');
+ await expect.poll(()=>rows[0]?.attachments?.length,{timeout:SLOW_MS+20000}).toBe(1);
  expect(uploads).toHaveLength(1);expect(uploads[0].type).toBe('image/jpeg');expect(uploads[0].noteId).toBe('d-new-1');
- expect(rows[0].attachments).toHaveLength(1);
  expect(errors).toEqual([]);
 });
 
