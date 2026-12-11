@@ -40,6 +40,12 @@ export async function applyWordOp(rt, item, op) {
   if (op.op === 'rename') return one(await rt.api(`${byId(op.id)}&select=${COLS}`, {method: 'PATCH', prefer: 'return=representation', body: {word: op.word, updated_at: now}}));
   if (op.op === 'hide') { await rt.api(byId(op.id), {method: 'PATCH', prefer: 'return=minimal', body: {hidden_at: now, updated_at: now}}); return null; }
   if (op.op === 'delete') { await rt.api(byId(op.id), {method: 'DELETE', prefer: 'return=minimal'}); return null; }
+  // PHO3 ②: 고친 짝 기록(DB 20261211081000 app_photo_word_learn, 작업공간 주인만). 짝 기록은 덤이라 실패해도(적용 전 등) 고치기를 되돌리지 않는다.
+  if (op.op === 'learn') {
+    try { await rt.api('/rest/v1/rpc/app_photo_word_learn', {method: 'POST', body: {p_workspace: ws, p_from: op.from, p_to: op.to}, singleFlight: false}); }
+    catch { /* 짝 기록 못 함 — 찾는 말 고치기는 이미 저장됨 */ }
+    return null;
+  }
   return null;
 }
 

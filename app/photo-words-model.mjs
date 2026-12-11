@@ -64,7 +64,9 @@ export function planEdit(rows, row, word) {
   const others = (Array.isArray(rows) ? rows : []).filter(r => r.id !== row.id);
   const add = planAdd(others, w);
   if (row.origin === 'auto') {
-    return [{op: 'hide', id: row.id}, ...(add.op === 'none' ? [] : [add])];
+    // PHO3 ②(요청 4092번): 자동 말을 고치면 (자동 말 → 고친 말) 짝도 서버에 기록 — 다음 자동 달기에서 서버가 바꿔 단다(learn은 실패해도 고치기는 그대로).
+    const learn = same(row.word, w) ? [] : [{op: 'learn', from: row.word, to: w}];
+    return [{op: 'hide', id: row.id}, ...(add.op === 'none' ? [] : [add]), ...learn];
   }
   if (same(row.word, w)) return [{op: 'rename', id: row.id, word: w}]; // 대소문자만 바뀜
   if (others.some(r => same(r.word, w))) return [{op: 'delete', id: row.id}, ...(add.op === 'none' ? [] : [add])];
