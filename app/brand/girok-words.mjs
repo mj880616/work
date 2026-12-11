@@ -44,6 +44,12 @@ export const GIROK_WORDS = Object.freeze({
   '국회#kind': '외근',
   '투쟁#kind': '행사',
 
+  // ── 사업 보고 영역 폴더 안 종류 묶음 이름(app/report-group-model.mjs, NTK1 — DB 값은 그대로) ──
+  '산하조직#rgroup': '소속 모임',
+  '교섭·협의#rgroup': '협의',
+  '투쟁·행동#rgroup': '행사·외부 활동',
+  '국회·정책#rgroup': '대외·기획',
+
   // ── 낱말(문장 안에서도 바뀐다. 긴 것이 먼저 걸린다) ──
   '노동조합': '단체',
   '노조명': '소속 이름',

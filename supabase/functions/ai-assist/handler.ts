@@ -187,6 +187,7 @@ export const KEY_NAME = "WEB2_OPENAI_API_KEY";
 // 모델·가격 기본값은 _shared/ai-model.ts 한 곳(운영 값은 WEB2_AI_MODEL·WEB2_AI_PRICE_*로 바꿀 수 있음).
 import { DEFAULT_AI_MODEL, DEFAULT_PRICE_IN_KRW_PER_MTOK, DEFAULT_PRICE_OUT_KRW_PER_MTOK } from "../_shared/ai-model.ts";
 import { featureOfKind, recordAiUsageEvent } from "../_shared/ai-features.mjs";
+import { parseReportGroupRequest, reportRows, reportGroupMaterial, parseReportGroup, REPORT_GROUP_BATCH, REPORT_GROUP_INSTRUCTIONS, REPORT_GROUP_SCHEMA, REPORT_GROUP_MAX_OUTPUT_TOKENS } from "./report-group.ts";
 export { DEFAULT_PRICE_IN_KRW_PER_MTOK, DEFAULT_PRICE_OUT_KRW_PER_MTOK };
 export const DEFAULT_MODEL = DEFAULT_AI_MODEL;
 // Web2 월 추정 한도(D4 ②). OpenAI 쪽 월 한도(약 2만 원, D4 ①)보다 먼저 멈춘다.
@@ -195,7 +196,7 @@ export const MONTHLY_LIMIT_KRW = 15000;
 // 원장 후보 만들기는 하루 5회(원장 감사 기록의 실행 표시 app_ledger_audit event=note, 숫자만). 월 추정 한도는 모든 쓰임 합산.
 // 숫자는 _shared/ai-daily-usage.mjs 한 곳(녹음 요약·초안 함수와 같은 한도).
 export { DAILY_TOTAL_LIMIT };
-export const DAILY_LIMITS: Readonly<Record<string, number>> = Object.freeze({ link_summary: 50, todo_radar: 5, todo_recheck: 3, todo_rules_review: 2, ledger_candidates: 5, ledger_auto: 16, ledger_fix: 30, library_fill: 50, library_sort: 30, schedule_titles: 20, overlap_check: 30, call_refill: 30, hwp_convert: 20, note_title: 60, find_expand: 30, record_one_line: 120, file_name: 60, journal_draft: 3, journal_memorable: 24, home_day_picks: 8, share_draft: SHARE_LIMITS.daily, area_suggest: 60, org_people_brief: 60, ask_web2: ASK_DAILY_LIMIT, weekly_draft: 10, weekly_review: 5, work_scope: 30, now_detail: NOW_DETAIL_DAILY, now_interests: NOW_INTERESTS_DAILY });
+export const DAILY_LIMITS: Readonly<Record<string, number>> = Object.freeze({ link_summary: 50, todo_radar: 5, todo_recheck: 3, todo_rules_review: 2, ledger_candidates: 5, ledger_auto: 16, ledger_fix: 30, library_fill: 50, library_sort: 30, schedule_titles: 20, overlap_check: 30, call_refill: 30, hwp_convert: 20, note_title: 60, find_expand: 30, record_one_line: 120, file_name: 60, journal_draft: 3, journal_memorable: 24, home_day_picks: 8, share_draft: SHARE_LIMITS.daily, area_suggest: 60, report_group: 30, org_people_brief: 60, ask_web2: ASK_DAILY_LIMIT, weekly_draft: 10, weekly_review: 5, work_scope: 30, now_detail: NOW_DETAIL_DAILY, now_interests: NOW_INTERESTS_DAILY });
 // 챙길 것 찾기: 처음 찾을 때·오래 안 찾았을 때 보는 기간(일), 실행 중 표시가 유효한 시간.
 export const RADAR_FIRST_DAYS = 3;
 export const RADAR_MAX_DAYS = 7;
@@ -558,6 +559,8 @@ const HOME_DAY_BODY_BYTES = 24 * 1024;
 type WorkScopeInput = { kind: "work_scope"; week_start: string };
 type HwpConvertInput = { kind: "hwp_convert"; doc_type: HwpConvertDocType; text: string };
 type AreaSuggestInput = { kind: "area_suggest"; title: string; text: string };
+// NTK1 사업 보고 묶어 보기 종류(report-group.ts): kind 하나만. 고를 보고는 서버가 내 로그인으로 읽는다.
+type ReportGroupInput = { kind: "report_group" };
 // 공유 페이지 AI 초안(share-draft.ts): 고른 기록(사업 보고·노트, 종류+ID 1~6)·한 줄 초점만. 기록 글은 서버가 다시 읽는다.
 type ShareDraftRequest = ShareInput;
 type AskWeb2Input = { kind: "ask_web2"; question: string };
@@ -593,7 +596,7 @@ function parseLibraryFillRequest(b: Record<string, unknown>): LibraryFillInput {
   return { kind: "library_fill", mode: b.mode as LibraryMode, document_ids: unique, keep };
 }
 
-function parseRequest(body: unknown): LinkSummaryInput | TodoRadarInput | TodoRecheckInput | TodoRulesReviewInput | LedgerCandidatesInput | LedgerAutoInput | LedgerFixInput | LibraryFillInput | OrgPeopleBriefInput | ScheduleTitlesInput | OverlapCheckInput | CallRefillInput | HwpConvertInput | NoteTitleInput | FindExpandInput | RecordOneLineInput | FileNameInput | LibrarySortInput | JournalDraftInput | JournalMemorableInput | HomeDayPicksInput | ReadRecsInput | AreaSuggestInput | ShareDraftRequest | AskWeb2Input | WeeklyDraftInput | WeeklyReviewInput | WorkScopeInput | NowInput | AiMonthInput {
+function parseRequest(body: unknown): LinkSummaryInput | TodoRadarInput | TodoRecheckInput | TodoRulesReviewInput | LedgerCandidatesInput | LedgerAutoInput | LedgerFixInput | LibraryFillInput | OrgPeopleBriefInput | ScheduleTitlesInput | OverlapCheckInput | CallRefillInput | HwpConvertInput | NoteTitleInput | FindExpandInput | RecordOneLineInput | FileNameInput | LibrarySortInput | JournalDraftInput | JournalMemorableInput | HomeDayPicksInput | ReadRecsInput | AreaSuggestInput | ShareDraftRequest | AskWeb2Input | WeeklyDraftInput | WeeklyReviewInput | WorkScopeInput | NowInput | AiMonthInput | ReportGroupInput {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new Fail(400, "invalid_request");
   const b = body as Record<string, unknown>;
   if (typeof b.kind !== "string") throw new Fail(400, "invalid_request");
@@ -727,6 +730,10 @@ function parseRequest(body: unknown): LinkSummaryInput | TodoRadarInput | TodoRe
     return { kind: "org_people_brief", organization_id: b.organization_id.toLowerCase() };
   }
   // 사업영역 AI(business-area.ts): 추천은 쓰기 창의 제목·글만. (한 줄 요약 area_week_summary 는 S49-39 에서 없앴다.)
+  if (b.kind === "report_group") {
+    if (!parseReportGroupRequest(b)) throw new Fail(400, "invalid_request");
+    return { kind: "report_group" };
+  }
   if (b.kind === "area_suggest") {
     const parsed = parseAreaSuggestRequest(b);
     if (!parsed) throw new Fail(400, "invalid_request");
@@ -4949,6 +4956,78 @@ async function runAreaSuggest(ctx: Ctx, input: AreaSuggestInput, deps: RadarDeps
   return json({ ok: true, kind: "area_suggest", suggestions: picks.map((o) => ({ id: o.id, name: o.name })) });
 }
 
+// ---- 쓰임 report_group: 사업 보고 묶어 보기 종류(NTK1, report-group.ts) ------------------------------------------------------
+// 규칙(DB 트리거)으로 못 정한 보고(report_group_by 비어 있음)만, 최근 고친 것 먼저 20개. 없으면 AI를 부르지 않는다(사용량에 잡지 않음).
+// 부르면 월 AI 상한·하루 횟수 안에서만. 저장은 보고마다 아직 비어 있을 때만(그 사이 사람이 고친 값은 덮지 않음, DB 트리거도 사람 값을 지킨다).
+async function runReportGroup(ctx: Ctx, deps: RadarDeps): Promise<Response> {
+  const started = deps.now();
+  const ws = encodeURIComponent(ctx.workspaceId);
+  const skip = (reason: string) => { deps.log("report_group_skipped", { reason }); return json({ ok: true, kind: "report_group", saved: 0, skipped: reason }); };
+  let raw: unknown;
+  try {
+    raw = await rest(ctx, `app_meetings?workspace_id=eq.${ws}&deleted_at=is.null&report_group_by=is.null&select=id,title,series_name&order=updated_at.desc,id.asc&limit=${REPORT_GROUP_BATCH}`);
+  } catch {
+    throw new Fail(503, "read_unavailable");
+  }
+  const rows = reportRows(raw);
+  if (!rows.length) return skip("none");
+  const config = aiConfig(deps.env);
+  if (!config) {
+    deps.log("ai_not_configured");
+    throw new Fail(503, "ai_not_configured");
+  }
+  const budget = await checkBudget(ctx, "report_group", started, config.price);
+  try {
+    await writeUsage(ctx, budget.day, budget.requests + 1, budget.input, budget.output, deps.now());
+  } catch {
+    throw new Fail(503, "usage_unavailable");
+  }
+  const material = reportGroupMaterial(rows);
+  const result = await callOpenAi({ doFetch: deps.doFetch, sleep: deps.sleep, log: deps.log }, config.key, {
+    model: config.model,
+    store: false,
+    max_output_tokens: REPORT_GROUP_MAX_OUTPUT_TOKENS,
+    input: [
+      { role: "developer", content: REPORT_GROUP_INSTRUCTIONS },
+      { role: "user", content: material },
+    ],
+    text: { format: { type: "json_schema", name: "report_group", strict: true, schema: REPORT_GROUP_SCHEMA } },
+  });
+  const used = result.ok ? result.usage : result.charged ? { input: chars(material) * 2, output: REPORT_GROUP_MAX_OUTPUT_TOKENS } : { input: 0, output: 0 };
+  if (used.input || used.output) {
+    try {
+      await writeUsageAfterAi(ctx, budget, used, config.model, deps.now());
+    } catch {
+      deps.log("usage_record_failed");
+    }
+  }
+  if (!result.ok) {
+    deps.log(result.code);
+    const status = result.code === "ai_timeout" ? 504 : result.code === "ai_not_configured" ? 503 : result.code === "ai_busy" ? 503 : 502;
+    throw new Fail(status, result.code);
+  }
+  const picks = parseReportGroup(outputText(result.raw, 64 * 1024) ?? "", rows);
+  if (!picks) {
+    deps.log("ai_invalid_response");
+    throw new Fail(502, "ai_invalid_response");
+  }
+  let saved = 0;
+  for (const p of picks) {
+    const body = p.group === "other"
+      ? { report_group: "other", report_group_by: "none", report_group_why: null, report_group_also: null }
+      : { report_group: p.group, report_group_by: "ai", report_group_why: p.why, report_group_also: p.also };
+    try {
+      await rest(ctx, `app_meetings?id=eq.${p.id}&workspace_id=eq.${ws}&report_group_by=is.null`, { method: "PATCH", prefer: "return=minimal", body });
+      saved++;
+    } catch {
+      deps.log("report_group_write_failed");
+    }
+  }
+  // saved = 쓰기 요청이 받아들여진 수(그 사이 사람이 고친 보고는 조건 report_group_by=is.null에 걸려 서버가 건너뛴다).
+  deps.log("report_group_done", { rows: rows.length, picks: picks.length, saved });
+  return json({ ok: true, kind: "report_group", saved });
+}
+
 // ---- 쓰임 ask_web2: Web2에 물어보기(FEAT-1029묶음 ①, web2-ask.ts·evidence.ts) ----------------------------------------------
 const ASK_TABLE = "app_ask_answers";
 
@@ -5226,6 +5305,7 @@ export function createAiAssistHandler(deps: AiAssistDeps) {
       if (input.kind === "work_scope") return await runWorkScope(ctx, input, { env: deps.env, now, sleep, log, doFetch });
       if (input.kind === "overlap_check") return await runOverlapCheck(ctx, input, { env: deps.env, now, sleep, log, doFetch });
       if (input.kind === "area_suggest") return await runAreaSuggest(ctx, input, { env: deps.env, now, sleep, log, doFetch });
+      if (input.kind === "report_group") return await runReportGroup(ctx, { env: deps.env, now, sleep, log, doFetch });
       if (input.kind === "share_draft") return await runShareDraft(ctx, input, { env: deps.env, now, sleep, log, doFetch });
       if (input.kind === "ai_month") return await runAiMonth(ctx, deps.env);
       if (input.kind === "ask_web2") return await runAskWeb2(ctx, input, { env: deps.env, now, sleep, log, doFetch });

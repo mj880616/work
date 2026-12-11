@@ -146,3 +146,25 @@ export function frameBox(roomW, roomH, ratio = FRAME_RATIO) {
   if (h > roomH) { h = Math.max(60, roomH); w = h * ratio; }
   return {w: Math.round(w), h: Math.round(h)};
 }
+
+// ── 보드 사진 자르기(BOARD-사진붙이기 ③, 이슈 3673 사용자 결정 '원본 그대로, 자른 자리만 저장'): 자른 자리를 사진 크기에 대한 비율 네 개(0~1, 소수 4자리)로.
+// 보드 카드 자리 값(노트 metadata.boards[보드].crop)에 저장하고, 보드는 원본 사진에서 그 부분만 보인다. 같은 사진의 노트 본문·다른 보드는 그대로.
+export const CROP_MIN = 0.01;
+const q4 = v => Math.round(v * 10000) / 10000;
+/** 저장된 자른 자리 모양 검사: {x, y, w, h} 모두 0~1, 폭·높이 CROP_MIN 이상, 사진 안. */
+export function cropOk(c) {
+  if (!c || typeof c !== 'object' || ![c.x, c.y, c.w, c.h].every(finite)) return false;
+  return c.x >= 0 && c.y >= 0 && c.w >= CROP_MIN && c.h >= CROP_MIN && c.w <= 1 && c.h <= 1 && c.x + c.w <= 1.0001 && c.y + c.h <= 1.0001;
+}
+/** 틀(사진 픽셀) → 저장할 비율. 꽉 찬 틀(자르지 않음)은 null. */
+export function rectToCrop(r, W, H) {
+  if (!isRect(r) || !(W > 0) || !(H > 0) || isFull(r, W, H)) return null;
+  const c = {x: q4(r.x / W), y: q4(r.y / H), w: q4(r.w / W), h: q4(r.h / H)};
+  return cropOk(c) ? c : null;
+}
+/** 저장된 비율 → 틀(사진 픽셀). 없거나 이상하면 꽉 찬 틀. */
+export function cropToRect(c, W, H) {
+  return cropOk(c) ? clampRect({x: c.x * W, y: c.y * H, w: c.w * W, h: c.h * H}, W, H) : fullRect(W, H);
+}
+/** 같은 자른 자리인가(null = 자르지 않음). */
+export const sameCrop = (a, b) => (!cropOk(a) && !cropOk(b)) || (cropOk(a) && cropOk(b) && ['x', 'y', 'w', 'h'].every(k => q4(a[k]) === q4(b[k])));

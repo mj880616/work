@@ -92,7 +92,8 @@ for(const dark of [false,true])test(`메뉴 판(폰${dark?'·어두운 화면':'
  for(const b of boxes){expect(Math.round(b.h)).toBe(36);expect(Math.round(b.touch)).toBe(44);}
  // 계정 한 줄: 내 프로필·화면 색·로그아웃(빨강). 사본 갱신 줄은 없다(ORG-사본갱신퇴장).
  const account=page.locator('#mobileAccountGroup');
- await expect(account.locator('button')).toHaveText(['내 프로필','업데이트 소식','앱 정보','PC에 앱 설치','앱 내려받기','메뉴 수정','화면 색','잠금','의견 보내기','가입자 현황','받은 의견','로그아웃']);
+ await expect(account.locator('button')).toHaveText(['내 프로필','설정','PC에 앱 설치','앱 내려받기','잠금','로그아웃']); // UIU3(요청 3638 ① B): 설정 줄은 설정 화면으로, 메뉴 창은 '설정' 줄 하나
+ await expect(account.locator('button')).toHaveCount(6);
  const red=await account.locator('[data-kptu-logout]').evaluate(el=>getComputedStyle(el).color),danger=await page.evaluate(()=>{const e=document.createElement('span');e.style.color='var(--kptu-danger)';document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c;});
  expect(red).toBe(danger);
  await expect(account).toHaveAttribute('aria-label','계정');await expect(page.locator('#mobileMenu h2')).toHaveCount(0);
@@ -132,7 +133,7 @@ for(const dark of [false,true])test(`메뉴 판(폰${dark?'·어두운 화면':'
 
 test('메뉴 판(폰): 화면이 낮아 판이 길면 아래 끝(메뉴 칸)에 맞춰 열리고, 판 안을 밀면 위 계정 줄까지 닿는다',async({page})=>{
  const {errors}=await boot(page,390);
- await page.setViewportSize({width:390,height:340}); // NAV-파일·읽기합침: 메뉴 칸이 줄어 판이 짧아져 더 낮은 화면으로 본다
+ await page.setViewportSize({width:390,height:290}); // NAV-파일·읽기합침: 메뉴 칸이 줄어 판이 짧아져 더 낮은 화면으로 본다 · UIU3: 계정 줄이 '설정' 하나로 줄어 한 번 더 낮춤
  const tab=page.locator('#mobileMenuTab'),panel=page.locator('.mobile-menu-panel');
  await tab.click();await expect(page.locator('#mobileMenu')).toBeVisible();await expect.poll(()=>panel.evaluate(el=>el.getAnimations().length)).toBe(0);
  const m=await panel.evaluate(el=>({over:el.scrollHeight>el.clientHeight+1,top:el.scrollTop}));
