@@ -199,7 +199,7 @@ class PhotoFaceTest {
         assertEquals(PhotoFaceRules.Judge.MAYBE, PhotoFaceRules.judge(PhotoFaceRules.T_MAYBE, null))
         assertEquals(PhotoFaceRules.Judge.NONE, PhotoFaceRules.judge(PhotoFaceRules.T_MAYBE + 0.01f, null))
         assertTrue(PhotoFaceRules.T_SAME < PhotoFaceRules.T_MAYBE)
-        assertTrue(PhotoFaceRules.THRESHOLDS.contains(PhotoFaceRules.T_SAME))
+        assertTrue(PhotoFaceRules.THRESHOLDS.any { it == PhotoFaceRules.T_SAME })
     }
 
     // ── 상한·추정 ──
