@@ -1984,7 +1984,7 @@ function selectMoreRows(group, on = true) {
 // PHOTO-연속묶기: [사진] 목록(찍은 날 순서·날 보기·찾는 중 아님)에서만 연달아 찍은 사진을 대표 한 장 + 장수로 묶어 보인다.
 // 보기만 묶는다 — 목록(items)·칸 번호·크게 보기 순서는 그대로라 대표를 누르면 크게 보기에서 묶음 안 사진이 이어서 넘어간다. 묶음 계산은 photos-model.mjs burstGroups 한 곳,
 // 칸에 칠하는 곳은 이 함수 하나(그릴 때마다 목록에서 다시 계산해 칠한다: 늦게 온 사진·출처가 묶음을 바꿔도 같은 결과).
-// 요청 #4179: 고르는 중에도 묶음을 풀지 않는다(풀면 숨은 칸이 펼쳐져 꾹 누른 사진이 아래로 밀렸다). 대표 칸을 고르면 묶음 사진 모두(cellIds).
+// 요청 4179번: 고르는 중에도 묶음을 풀지 않는다(풀면 숨은 칸이 펼쳐져 꾹 누른 사진이 아래로 밀렸다). 대표 칸을 고르면 묶음 사진 모두(cellIds).
 const burstOn = () => burst && tab === 'all' && level === 'day' && sortByDay(listSort()) && !photoQ;
 let burstMap = null; // paintBursts가 마지막에 계산한 묶음(칸 이름 cellLabel이 읽음 — 별표 칠하기가 이름을 다시 써도 묶음 안내가 남게)
 function paintBursts() {

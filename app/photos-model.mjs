@@ -169,7 +169,7 @@ export function burstGroups(items) {
   flush();
   return out;
 }
-// 요청 #4179: 묶어 보는 중에는 칸 하나 = 보이는 그대로. 대표 칸을 고르면 묶음 사진 모두, 묶이지 않은(또는 숨은) 칸은 그 한 장.
+// 요청 4179번: 묶어 보는 중에는 칸 하나 = 보이는 그대로. 대표 칸을 고르면 묶음 사진 모두, 묶이지 않은(또는 숨은) 칸은 그 한 장.
 // 고르기 시작(꾹 누르기)·누르기·끌어 고르기·Shift 범위·메뉴 [고르기]·고름 표시가 모두 이 두 함수로 같은 규칙을 쓴다.
 export function burstCellIds(groups, id) {
   const g = groups?.get(id);
