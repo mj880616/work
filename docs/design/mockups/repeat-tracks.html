@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>꾸준히 시안</title>
+<style>
+:root{--bg:#e9e8ee;--card:#fff;--line:#e6e4ec;--ink:#2b2930;--sub:#8a8794;--acc:#5b4f8a;--accbg:#efecf7;--ok:#4f7a5b;--okbg:#e8f1ea;--warn:#8a6a1c}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:var(--bg);font-family:"Noto Sans KR",system-ui,sans-serif;font-size:13px;color:var(--ink)}
+h1{font-size:15px;margin:0 0 4px}
+.note{font-size:12px;color:var(--sub);margin:0 0 14px;line-height:1.55;max-width:900px}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.cap{font-size:12.5px;font-weight:700;color:#444;margin:0 0 6px 4px}
+.ph{width:412px;max-width:100%;background:#f6f5f9;border-radius:20px;box-shadow:0 1px 4px #0002;padding:10px;min-height:640px;position:relative;overflow:hidden}
+.top{display:flex;align-items:center;gap:8px;padding:2px 4px 8px;font-size:12px;color:var(--sub)}
+.top b{color:var(--ink);font-size:14px}
+.tabs{display:flex;gap:14px;font-size:12.5px;padding:0 4px 8px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.tabs .on{color:var(--acc);font-weight:700;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 9px;margin-bottom:8px}
+.trk{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;overflow-x:auto}
+.trk .h{font-size:12px;font-weight:700;color:var(--acc);white-space:nowrap}
+.trk .n{font-size:11.5px;color:var(--sub);white-space:nowrap;margin-right:2px}
+.chip{flex:none;border:1px solid #dcdae3;background:#fff;border-radius:14px;padding:3px 9px;font-size:12px;color:#444;white-space:nowrap;cursor:pointer}
+.chip.done{background:var(--okbg);border-color:#cfe2d4;color:var(--ok)}
+.chip small{color:var(--sub);font-size:10.5px}
+.more{margin-left:auto;color:var(--sub);flex:none;padding:0 2px}
+.inl{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--sub)}
+.inl input{width:56px;font:inherit;border:1px solid #dcdae3;border-radius:6px;padding:2px 6px}
+.sec{font-weight:700;font-size:12.5px;margin:6px 2px 4px;color:#555}
+.ln{font-size:12.5px;padding:5px 2px;border-top:1px solid #f0eff4}
+.mini{font-size:11.5px;color:var(--sub)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -2px 10px #0002;padding:10px 12px 64px}
+.grab{width:36px;height:4px;border-radius:2px;background:#d8d6de;margin:0 auto 8px}
+.sh{display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px}
+.sh .add{margin-left:auto;font-weight:400;font-size:12px;color:var(--acc)}
+.it{border-top:1px solid #f0eff4;padding:8px 0}
+.it .t{display:flex;align-items:center;gap:6px}
+.it .t b{font-size:12.5px}
+.it .t .s{margin-left:auto;font-size:11.5px;color:var(--sub)}
+.big{font-size:12.5px;color:var(--ok);font-weight:700}
+.dots{display:flex;gap:3px;margin-top:5px}
+.dots i{width:11px;height:11px;border-radius:3px;background:#eeedf2;display:block}
+.dots i.y{background:#9bbfa4}
+.dots i.t{outline:1.5px solid var(--acc)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:6px;font-size:10.5px;color:var(--sub);text-align:center}
+.cal span{padding:3px 0;border-radius:4px}
+.cal .y{background:var(--okbg);color:var(--ok)}
+.cal .t{outline:1.5px solid var(--acc)}
+.bar{position:absolute;left:0;right:0;bottom:0;height:52px;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;font-size:11px;color:var(--sub)}
+.pc{width:1280px;max-width:100%;background:#f6f5f9;border-radius:10px;box-shadow:0 1px 4px #0002;display:grid;grid-template-columns:200px 1fr 340px;min-height:520px;overflow:hidden}
+.side{background:#fbfafd;border-right:1px solid var(--line);padding:12px;font-size:12.5px;line-height:2;color:#555}
+.side .on{color:var(--acc);font-weight:700}
+.main{padding:12px 16px}
+.right{border-left:1px solid var(--line);background:#fff;padding:12px}
+.legend{max-width:412px;font-size:12.5px;line-height:1.65;background:#fff;border-radius:12px;padding:12px 14px}
+.legend b{color:var(--acc)}
+.ev{display:flex;gap:10px;font-size:12.5px;padding:3px 2px}.ev span:first-child{color:var(--sub);width:38px}
+.mcal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;font-size:11px}
+.mcal div{background:#fff;border:1px solid #f0eff4;min-height:44px;padding:2px 4px;color:#666}
+.pt{display:inline-block;width:5px;height:5px;border-radius:50%;background:#9bbfa4;margin-right:1px}
+@media (max-width:900px){.pc{grid-template-columns:1fr}.side{display:none}.right{border-left:0;border-top:1px solid var(--line)}}
+@media (max-width:440px){body{padding:8px}.ph{border-radius:0}}
+</style></head><body>
+<h1>꾸준히 — 반복해서 챙기는 것 기록 (시안, 가짜 자료)</h1>
+<p class="note">설계 문서 <code>docs/design/repeat-tracks.md</code>의 ★추천안(이름 '꾸준히' · 작은 새 표 · 하루 기록·달력엔 보이기만 · 홈 [하루] 맨 위 한 줄 · 하루 한 번 알림)을 그린 것. 칩을 누르면 체크/풀기가 바뀝니다(시안 안에서만, 저장 없음). 예시 이름은 모두 가짜.</p>
+
+<div class="row">
+ <div><div class="cap">① 폰 412 — 홈 [하루], 맨 위 한 줄 (한 번 누르기)</div>
+  <div class="ph">
+   <div class="top"><b>12.12 (토)</b> 오늘</div>
+   <div class="tabs"><span class="on">하루</span><span>일정</span><span>노트</span></div>
+   <div class="box"><div class="trk" id="trk1">
+    <span class="h">꾸준히</span><span class="n" id="cnt1">1/3</span>
+    <button class="chip done" data-c>✓ 걷기 <small>30분</small></button>
+    <button class="chip" data-c>물 마시기</button>
+    <button class="chip" data-c>책 읽기</button>
+    <span class="more">›</span></div>
+    <div class="inl">물 마시기 <input value="6"> 잔 <span style="margin-left:auto">체크됨 · 값은 안 넣어도 됨</span></div>
+   </div>
+   <div class="box"><div class="sec">오늘 한 줄</div>
+    <div class="ln">예시 회의 준비 자료 정리</div><div class="ln">예시 업무 메일 답장</div></div>
+   <div class="box"><div class="sec">오늘 사진 한 줄</div><div class="mini">사진 3장 · 예시 장소</div></div>
+   <div class="box"><div class="sec">그날 일정 2</div><div class="ev"><span>10:00</span>예시 일정</div><div class="ev"><span>19:00</span>예시 약속</div></div>
+   <div class="bar"><span>홈</span><span>일정</span><span>노트</span><span>자료실</span><span>⋯</span></div>
+  </div></div>
+
+ <div><div class="cap">② 폰 412 — 줄 끝 [›] / 칩 길게: 아래 시트</div>
+  <div class="ph">
+   <div class="top"><b>12.12 (토)</b></div>
+   <div class="box" style="opacity:.45"><div class="trk"><span class="h">꾸준히</span><span class="n">1/3</span><span class="chip done">✓ 걷기</span><span class="chip">물 마시기</span><span class="chip">책 읽기</span></div></div>
+   <div class="sheet">
+    <div class="grab"></div>
+    <div class="sh">꾸준히 <span class="add">+ 꾸준히</span></div>
+    <div class="it"><div class="t"><b>걷기</b><span class="mini">매일 · 시간</span><span class="s"><span class="big">연속 5일</span> · 최근 30일 22번</span></div>
+     <div class="cal"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span>
+      <span class="y">1</span><span class="y">2</span><span>3</span><span class="y">4</span><span class="y">5</span><span class="y">6</span><span>7</span>
+      <span class="y">8</span><span class="y">9</span><span class="y">10</span><span class="y">11</span><span class="y t">12</span><span>13</span><span>14</span></div>
+     <div class="mini" style="margin-top:4px">날짜를 누르면 지난 날도 넣고 뺌 · 이번 달 합 410분 · [고치기]</div></div>
+    <div class="it"><div class="t"><b>책 읽기</b><span class="mini">주 3회 · 쪽</span><span class="s"><span class="big">이번 주 2/3</span> · 연속 4주</span></div>
+     <div class="dots"><i class="y"></i><i></i><i class="y"></i><i></i><i></i><i class="t"></i><i></i></div></div>
+    <div class="it"><div class="t"><b>주 1회 연락</b><span class="mini">금 · 메모</span><span class="s">최근 4주 3/4</span></div>
+     <div class="dots"><i></i><i></i><i></i><i></i><i class="y"></i><i></i><i></i></div></div>
+    <div class="it"><div class="t"><b>알림</b><span class="s">켬 · 21:00 · 걷기·책 읽기만</span></div><div class="mini">하루 한 번 묶음 · 다 했으면 안 옴 · 사흘 무시하면 일주일 쉼</div></div>
+   </div>
+   <div class="bar"><span>홈</span><span>일정</span><span>노트</span><span>자료실</span><span>⋯</span></div>
+  </div></div>
+
+ <div><div class="cap">③ 폰 412 — 다른 곳엔 보이기만</div>
+  <div class="ph">
+   <div class="sec">하루 기록(일기) 12.11</div>
+   <div class="box"><div class="mini" style="color:var(--acc)">꾸준히 · 걷기 40분 · 물 마시기 7잔 · 책 읽기 ✕</div>
+    <div class="ln" style="border:0">예시 일기 글 한 줄…</div></div>
+   <div class="sec">앱 달력(월) — 점 = 한 것 수</div>
+   <div class="mcal">
+    <div>7</div><div>8 <span class="pt"></span><span class="pt"></span></div><div>9 <span class="pt"></span></div><div>10 <span class="pt"></span><span class="pt"></span><span class="pt"></span></div><div>11 <span class="pt"></span><span class="pt"></span></div><div>12 <span class="pt"></span></div><div>13</div></div>
+   <div class="mini" style="margin:4px 2px 10px">구글 캘린더에는 쓰지 않음(공유 캘린더를 건드릴 길 없음)</div>
+   <div class="sec">폰 알림(하루 한 번)</div>
+   <div class="box"><b style="font-size:12px">WORK ON+</b><div class="mini">오늘 아직 · 걷기, 책 읽기</div></div>
+   <div class="sec">위젯(2단계) — 기존 오늘 위젯 아래 한 줄</div>
+   <div class="box"><div class="mini">오늘 · 예시 일정 2</div><div class="trk" style="margin-top:4px"><span class="h">꾸준히 1/3</span><span class="chip done">✓ 걷기</span><span class="chip">물</span><span class="chip">책</span></div></div>
+   <div class="sec">나의 주간 정리(#4182) — 줄기 하나</div>
+   <div class="box">
+    <div class="ln" style="border:0">걷기 <span class="dots" style="display:inline-flex;vertical-align:middle"><i class="y"></i><i class="y"></i><i></i><i class="y"></i><i class="y"></i><i class="y"></i><i></i></span> 5/7 · 합 170분</div>
+    <div class="ln">책 읽기 <span class="dots" style="display:inline-flex;vertical-align:middle"><i class="y"></i><i></i><i class="y"></i><i></i><i></i><i class="y"></i><i></i></span> 3/3 · 합 84쪽</div>
+    <div class="mini">[정리에 넣기]를 켠 것만 들어감</div></div>
+  </div></div>
+</div>
+
+<div class="cap" style="margin-top:18px">④ PC 1280 — 홈 [하루] 맨 위 한 줄 + 오른쪽 옆 창</div>
+<div class="pc">
+ <div class="side"><div class="on">홈</div><div>일정</div><div>노트</div><div>자료실</div><div>사업 관리</div></div>
+ <div class="main">
+  <div class="top"><b>12.12 (토)</b> 오늘</div>
+  <div class="box"><div class="trk" id="trk2"><span class="h">꾸준히</span><span class="n" id="cnt2">1/3</span>
+   <button class="chip done" data-c>✓ 걷기 <small>30분</small></button><button class="chip" data-c>물 마시기</button><button class="chip" data-c>책 읽기</button><span class="more">›</span></div></div>
+  <div class="box"><div class="sec">오늘 한 줄</div><div class="ln">예시 회의 준비 자료 정리</div><div class="ln">예시 업무 메일 답장</div></div>
+  <div class="box"><div class="sec">그날 일정 2</div><div class="ev"><span>10:00</span>예시 일정</div><div class="ev"><span>19:00</span>예시 약속</div></div>
+ </div>
+ <div class="right">
+  <div class="sh">꾸준히 <span class="add">+ 꾸준히</span></div>
+  <div class="it"><div class="t"><b>걷기</b><span class="s"><span class="big">연속 5일</span></span></div>
+   <div class="cal"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span><span class="y">1</span><span class="y">2</span><span>3</span><span class="y">4</span><span class="y">5</span><span class="y">6</span><span>7</span><span class="y">8</span><span class="y">9</span><span class="y">10</span><span class="y">11</span><span class="y t">12</span><span>13</span><span>14</span></div></div>
+  <div class="it"><div class="t"><b>책 읽기</b><span class="s"><span class="big">이번 주 2/3</span></span></div><div class="dots"><i class="y"></i><i></i><i class="y"></i><i></i><i></i><i class="t"></i><i></i></div></div>
+  <div class="it"><div class="t"><b>물 마시기</b><span class="s">최근 30일 18번</span></div><div class="mini">꺾여도 '연속 0일' 대신 횟수만</div></div>
+ </div>
+</div>
+
+<div class="row" style="margin-top:16px"><div class="legend">
+<b>읽는 법</b><br>
+① 홈 [하루] 맨 위 한 줄: 칩 한 번 = 체크/풀기. 기록 칸(숫자·시간)이 있으면 칩 아래 작은 칸이 열리지만 안 넣어도 체크는 남음. 다 하면 '꾸준히 3/3 ✓' 한 줄로 접힘.<br>
+② [›]·칩 길게 = 시트(폰) / 옆 창(PC): 것마다 이번 달 격자·숫자, 지난 날 넣고 빼기, 만들기·고치기, 알림.<br>
+③ 하루 기록·앱 달력·정리는 같은 체크를 <b>읽어서 보여 주기만</b>. 구글 캘린더에는 쓰지 않음.<br>
+새 메뉴 없음 · 축하 효과·배지 없음 · 톤다운 초록 한 가지.
+</div></div>
+
+<script>
+function wire(id,cnt){const box=document.getElementById(id);if(!box)return;
+ box.querySelectorAll('[data-c]').forEach(b=>b.addEventListener('click',()=>{
+  b.classList.toggle('done');const t=b.firstChild;
+  t.textContent=b.classList.contains('done')?('✓ '+t.textContent.replace(/^✓ /,'')):t.textContent.replace(/^✓ /,'');
+  const all=box.querySelectorAll('[data-c]'),d=box.querySelectorAll('[data-c].done');
+  document.getElementById(cnt).textContent=d.length+'/'+all.length;}));}
+wire('trk1','cnt1');wire('trk2','cnt2');
+</script>
+</body></html>
