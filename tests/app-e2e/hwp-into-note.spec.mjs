@@ -6,6 +6,7 @@ import {OPERATOR_MENU_LAYOUT} from '../org-order-fixture.mjs';
 import {accountButton,clickSettingsRow} from './helpers/shell-navigation.mjs';
 import {chooseBasketKind} from './helpers/basket-kind.mjs';
 import {servePagesCors} from './helpers/hwp-editor.mjs';
+import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
 // S71-61 HWP-노트안으로(2026-11-26 사용자 결정 "노트 안에서만 열게 하자"):
 // - [HWP 편집]은 메뉴가 아니다: PC 왼쪽 메뉴·폰 하단바·[메뉴] 창·메뉴 수정 목록 어디에도 없다. 저장된 메뉴 설정에 'hwp'가 있어도(운영자 저장값처럼) 깨지지 않는다.
 // - 노트 화면 ⋯ [HWP 편집] → 기존 HWP 편집 화면. 위치 줄 '노트 › HWP 편집', 뒤로가기 = 노트.
@@ -105,7 +106,7 @@ for(const width of [390,1280]){
   test(`S71-61 ${width}: 노트 ⋯ [이 노트를 HWP로] → [노조 서식으로 만들기] 글 칸에 노트 글, 만들기(가짜 AI)까지`,async({page})=>{
     const f=await fixture(page,width);
     await openNote(page);
-    await press(page,page.locator('[data-note-row-more="n-1"]'),width);
+    await openNoteRowMenu(page, 'n-1', { width: width });
     await press(page,page.locator('#noteDocMenu [data-note-to-hwp]'),width);
     await expect(page.locator('#hwpView')).toBeVisible();
     const modal=page.locator('#hwpConvertModal');
