@@ -3,7 +3,7 @@ import { boardFixture, nbNode, nbEditor, nbBox, nbBlank } from './helpers/note-b
 
 // S70-03 ① NOTE-보드빈주제칸(명진 11/25 09:26): [+ 주제]로 연 빈 칸 둘레(네 방향 이동 표시)를 잡으면 칸이 사라지던 것.
 // - 새 칸(글자 없음)도 둘레를 잡고 끌면 그 자리로 옮겨지고 글쓰기는 그대로(놓은 자리에서 저장).
-// - 둘레를 누르기만 하면 사라지지 않고 글쓰기 그대로. 칸 밖 빈 곳을 누를 때만 글 없는 새 칸을 만들지 않는다(지금 규칙 유지).
+// - 둘레를 누르기만 하면 사라지지 않고 글쓰기 그대로. 칸 밖 빈 곳을 누르면 글 없는 새 칸도 빈 상자로 그 자리에 저장(BOARD-빈상자 B27, 2026-12-11 — Esc만 만들기 취소).
 // - 폰은 손가락 닿는 범위가 넓어 둘레 띠 대신 칸 안(입력칸)에서 끌어도 옮긴다.
 // - 가지 새 칸(+ 하위)은 자리를 배치가 정하므로 끌 수 없다 — 이동 표시도 없고, 둘레를 눌러도 사라지지 않는다.
 test.use({ hasTouch: true });
@@ -37,7 +37,7 @@ for (const kind of ['주제', '글자']) {
   });
 }
 
-test('PC: 빈 새 주제 둘레 누르기 = 사라지지 않고 글쓰기, 칸 밖 빈 곳 누르기 = 만들지 않음 (1280)', async ({ page }) => {
+test('PC: 빈 새 주제 둘레 누르기 = 사라지지 않고 글쓰기, 칸 밖 빈 곳 누르기 = 빈 상자로 그 자리에 저장(B27) (1280)', async ({ page }) => {
   const { errors, textCalls } = await boardFixture(page, 1280);
   await page.locator('[data-nb-add-text]').click();
   const at = await band(page);
@@ -48,13 +48,15 @@ test('PC: 빈 새 주제 둘레 누르기 = 사라지지 않고 글쓰기, 칸 �
   // 칸 밖 빈 곳 = 저장(글이 있으면)
   const blank = await nbBlank(page); await page.mouse.click(blank.x, blank.y);
   await expect(nbNode(page, '누른 뒤 쓰기')).toHaveCount(1);
-  // 다시 빈 새 칸 → 칸 밖 빈 곳 = 글 없는 새 칸은 만들지 않는다
+  // 다시 빈 새 칸 → 칸 밖 빈 곳 = 글 없는 빈 상자로 그 자리에 저장(BOARD-빈상자, 사용자 결정 2026-12-11 "빈 새 상자도 서버에 저장해 그 자리에 남김")
   await page.locator('[data-nb-add-text]').click();
   await expect(page.locator(DRAFT)).toHaveCount(1);
   const blank2 = await nbBlank(page); await page.mouse.click(blank2.x, blank2.y);
   await expect(page.locator(DRAFT)).toHaveCount(0);
   await expect(nbEditor(page)).toHaveCount(0);
-  expect(textCalls.filter(c => c.method === 'POST')).toHaveLength(1);
+  await expect.poll(() => textCalls.filter(c => c.method === 'POST').length).toBe(2);
+  expect(textCalls.filter(c => c.method === 'POST')[1].body.body).toBe('');
+  await expect(page.locator('[data-nb-texts] [data-nb-text][data-empty]')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 

@@ -442,6 +442,8 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 .nb-measure { position:absolute; left:0; top:0; width:0; height:0; visibility:hidden; pointer-events:none; } /* S71-52: 상자 크기만 잠깐 재는 칸(note-board.js renderTexts) */
 .nb-text { --nb-pad:5px 10px; --nb-paper:var(--kptu-surface); position:absolute; box-sizing:border-box; width:max-content; min-width:36px; max-width:260px; padding:var(--nb-pad); border:var(--ds-line-width,1px) solid var(--kptu-border); border-radius:8px; background:var(--nb-paper); color:var(--kptu-ink); font-size:14px; line-height:1.35; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; cursor:default; }
 .nb-text[style*="width"] { max-width:none; }
+.nb-texts .nb-text[data-empty] { min-width:5em; border-style:dashed; border-color:var(--kptu-muted); } /* BOARD-빈상자: 글 없는 상자·글자(자리 잡기) — 점선 테두리로 자리만, 글 한 줄 높이 */
+.nb-texts .nb-text[data-empty] .nb-tx { min-height:1.35em; }
 /* BOARD-칸한종류: 글자 크기 단계는 크기만(굵기는 [굵게] data-bold로만). 뿌리·옛 붙임쪽지(sticky)·노트 카드도 같은 모양 — 만든 길별 차이 없음. */
 :is(.nb-text,.nb-card)[data-font="1"] { font-size:12px; --nb-pad:3px 8px; }
 :is(.nb-text,.nb-card)[data-font="3"] { font-size:17px; --nb-pad:7px 14px; }

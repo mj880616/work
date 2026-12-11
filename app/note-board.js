@@ -280,7 +280,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   const touches = new Map();
   // S71-49: pasteAt = PC에서 빈 곳을 왼쪽 클릭한 자리(그 보드, 판 좌표) — Ctrl+V가 거기 붙인다. lastPointer = 판을 마지막으로 누른 손(폰 손가락이면 글자 붙여넣기는 그대로 안 함).
   // photoTap = 사진 카드를 누를 때 그 카드가 이미 골라져 있었나(폰: 고른 사진을 한 번 더 누르면 크게 보기).
-  let pasteAt = null, lastPointer = '', photoTap = null;
+  let pasteAt = null, lastPointer = '', photoTap = null, tapNewUntil = 0;
   const touchUi = () => lastPointer === 'touch'; // 판을 손가락으로 눌렀나(폰 막대 [복사][붙여넣기][복제] — 키보드가 없는 손)
   let stackFrameEl = null, pileOn = new Set(); // BOARD-사진붙이기: 묶음 점선 칸·고른 묶음 카드들
   let oneSel = null; // BOARD-사진붙이기(B24): 묶음 안에서 '한 장만' 고른 사진(두 번 누름). 없으면 고른 사진의 묶음 전체가 고른 것 — 끌기·지우기·복사가 묶음째, 이 사진을 끌면 그 한 장만 묶음에서 빠진다
@@ -516,9 +516,10 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     const poly = t.kind === 'shape' && shapeSvgPoints(t.shape);
     const art = poly ? `<svg class="nb-shape-art" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><polygon points="${poly}" vector-effect="non-scaling-stroke"/></svg>` : '';
     const label = t.body || (t.kind === 'shape' ? SHAPE_KIND_NAMES[t.shape] || '도형' : '');
+    const blank = !t.body && t.kind !== 'shape' && t.id !== DRAFT; // BOARD-빈상자: 글 없는 상자·글자 = 점선 테두리로 자리만 보임
     const deep = t.id !== DRAFT && depthOf(tree, t.id) >= FAR_DEPTH; // S71-52 ②: 멀리 볼 때 흐린 막대가 될 칸(큰 가지 아래)
     // BOARD-칸한종류: 뿌리·가지·만드는 길과 관계없이 같은 모양 표시(lookAttrs 한 곳 — 노트 카드도 같음).
-    return `<div class="nb-text${t.pending ? ' nb-pending' : ''}${poly ? ' nb-poly' : ''}" data-nb-text="${esc(t.id)}"${lookAttrs(t)} data-kind="${t.kind}"${tone}${t.pinned ? ' data-pinned' : ''}${t.h ? ' data-h' : ''}${fold ? ' data-fold' : ''}${deep ? ' data-deep' : ` data-far-label="${esc([...label].slice(0, 40).join(''))}"`}${farHide.has(t.id) ? ' data-far-hide' : ''} style="${style}">${art}<div class="nb-tx" tabindex="0" role="button" aria-roledescription="${name}" aria-label="${esc(label)}"${info.kids ? ` aria-expanded="${!t.collapsed}"` : ''}>${esc(t.body)}</div>${light ? '' : fold}${opts.pickActive || light ? '' : SIDES.map(s => `<span class="nb-h nb-h-${s}" data-nb-handle="${s}" aria-hidden="true"></span>`).join('') + resizeHtml()}</div>`;
+    return `<div class="nb-text${t.pending ? ' nb-pending' : ''}${poly ? ' nb-poly' : ''}" data-nb-text="${esc(t.id)}"${lookAttrs(t)} data-kind="${t.kind}"${blank ? ' data-empty' : ''}${tone}${t.pinned ? ' data-pinned' : ''}${t.h ? ' data-h' : ''}${fold ? ' data-fold' : ''}${deep ? ' data-deep' : ` data-far-label="${esc([...label].slice(0, 40).join(''))}"`}${farHide.has(t.id) ? ' data-far-hide' : ''} style="${style}">${art}<div class="nb-tx" tabindex="0" role="button" aria-roledescription="${name}" aria-label="${esc(label || `빈 ${name}`)}"${info.kids ? ` aria-expanded="${!t.collapsed}"` : ''}>${esc(t.body)}</div>${light ? '' : fold}${opts.pickActive || light ? '' : SIDES.map(s => `<span class="nb-h nb-h-${s}" data-nb-handle="${s}" aria-hidden="true"></span>`).join('') + resizeHtml()}</div>`;
   };
   // 판이 안 보이는 동안(display:none 등, 크기 0) 잰 값은 가짜(0 → 80×26)다 — 기억해 두면 보인 뒤에도 가지가 뿌리 위에 겹쳐 앉는다.
   // 그래서 안 보일 때는 재지 않고 표시만 해 두었다가, 판이 보이는 순간(ResizeObserver) 한 번에 다시 재어 최종 배치로 그린다.
@@ -1560,10 +1561,11 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     const value = ed.area.value; ed.area.remove(); ed.el.classList.remove('nb-editing');
     let body = null;
     if (save) { try { body = validateText(value); } catch (err) { toast(err.message); body = null; } }
-    const shapeEmpty = save && body === null && !value.trim() && textById.get(ed.id)?.kind === 'shape'; // 도형은 글을 비워도 된다(글 없는 도형)
+    const emptied = save && body === null && !value.trim(); // BOARD-빈상자: 글을 비워도 그 상자는 남는다(빈 글로 저장 — 도형·자리 잡기 상자, Esc만 새 상자 만들기 취소)
     if (ed.isNew) {
       const d = draft, r = lay.rects.get(DRAFT); draft = null; ed.el.remove(); textEls.delete(DRAFT); htmlOf.delete(DRAFT);
-      if (!body || !d) { renderTexts(); if (refocus && d?.parent_id) focusAny(d.parent_id); return null; }
+      if ((!body && !emptied) || !d) { renderTexts(); if (refocus && d?.parent_id) focusAny(d.parent_id); return null; }
+      if (!body) body = ''; // 빈 새 상자도 그 자리에 저장(사용자 결정 2026-12-11 4번)
       const place = d.parent_id && r ? {x:clampCoord(r.x), y:clampCoord(r.y)} : {x:d.x, y:d.y};
       const look = Object.fromEntries(['color', 'stroke', 'ink'].filter(k => d[k] != null).map(k => [k, d[k]])); // S71-51: 같은 모양 가지는 꾸미기도 같게
       const map = mapReady() ? {...parentFields(d.parent_id), ord:d.ord, side:d.side, font:d.font, ...(d.w ? {w:d.w} : {}), ...(d.h ? {h:d.h} : {}), ...(d.kind ? {kind:d.kind, shape:d.shape || 'plain', z:d.z ?? 0, ...look} : {})} : {};
@@ -1588,7 +1590,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     const t = textById.get(ed.id);
     ed.mirror.textContent = t?.body || '';
     if (!ed.el.isConnected || !t) { renderTexts(); return null; }
-    if (shapeEmpty && t.body) { t.body = ''; ed.mirror.textContent = ''; relayout(); onTextChange(ed.id, {body:''}); }
+    if (emptied && t.body) { t.body = ''; ed.mirror.textContent = ''; relayout(); onTextChange(ed.id, {body:''}); renderTexts(); }
     else if (body && body !== t.body) {
       t.body = body; ed.mirror.textContent = body; ed.mirror.setAttribute('aria-label', body);
       relayout(); onTextChange(ed.id, {body});
@@ -1969,7 +1971,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
         if (editing) { void endEdit(true); lastTap = null; return; }
         select(null); clearMulti(); closeLineMenu();
         const now = Date.now(), here = {x:e.clientX, y:e.clientY};
-        if (e.pointerType !== 'mouse' && lastTap && now - lastTap.t < 350 && Math.hypot(here.x - lastTap.x, here.y - lastTap.y) < 24) { lastTap = null; const at = pointOf(e); afterClick = {run:() => newText(at)}; }
+        if (e.pointerType !== 'mouse' && lastTap && now - lastTap.t < 350 && Math.hypot(here.x - lastTap.x, here.y - lastTap.y) < 24) { lastTap = null; tapNewUntil = now + 600; const at = pointOf(e); afterClick = {run:() => newText(at)}; } // 손가락 두 번 = 새 상자 — 뒤따르는 흉내 dblclick은 아래에서 건너뜀(두 번 만들면 앞 빈 상자가 저장됨, BOARD-빈상자)
         else lastTap = e.pointerType === 'mouse' ? null : {t:now, ...here};
       }
       else suppressUntil = linesQuietUntil = Date.now() + 300;
@@ -1991,7 +1993,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   // PC: 빈 곳 더블클릭 = 그 자리에 글 상자.
   scroll.addEventListener('dblclick', e => {
     const t = e.target instanceof Element ? e.target : null;
-    if (!t || t.closest('[data-nb-card],[data-nb-text],[data-nb-hit],.nb-tools,.nb-node-bar') || lastTap && Date.now() - lastTap.t < 400) return;
+    if (!t || t.closest('[data-nb-card],[data-nb-text],[data-nb-hit],.nb-tools,.nb-node-bar') || lastTap && Date.now() - lastTap.t < 400 || Date.now() < tapNewUntil) return;
     e.preventDefault(); newText(pointOf(e));
   });
   // 휠: 판 이동(위아래), Shift+휠 = 좌우(BOARD-화면이동 — 휠이 세로 값만 주면 그 값을 가로로), 트랙패드 가로 밀기 = 좌우,
