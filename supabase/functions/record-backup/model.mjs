@@ -155,10 +155,24 @@ export function readableHtml(category, tables, date, appName = 'WORK ON+') {
 
 export const kstDate = now => new Date(now + 9 * 3600000).toISOString().slice(0, 10);
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-// 날짜 폴더 중 최근 KEEP_WEEKS개만 남기고 나머지(오래된 것)를 고른다. 날짜 모양이 아닌 폴더는 건드리지 않는다.
-export function foldersToTrash(folders, keep = KEEP_WEEKS) {
-  const dated = folders.filter(f => DATE_RE.test(f?.appProperties?.kptu_backup_date || '')).sort((a, b) => b.appProperties.kptu_backup_date.localeCompare(a.appProperties.kptu_backup_date));
-  return dated.slice(keep);
+// 요청 #3648 B3(2026-12-11 사용자 결정 '최근 4주만 남기고 앱이 만든 폴더만 휴지통으로'): 오늘(서울 날짜) 기준 KEEP_WEEKS주가 지난 날짜 폴더를 고른다.
+// 남기는 것: 날짜가 (오늘 − 4주)보다 뒤인 폴더(매주면 오늘 것 포함 4개). 고르는 것: 그날이거나 그보다 앞선 폴더(개수가 아니라 날짜로 — 하루에 여러 번·며칠 연달아 백업해도
+// 4주 안의 폴더는 지우지 않는다). 날짜 모양이 아니거나 오늘 날짜 모양이 이상하면 아무것도 고르지 않는다.
+// 넘겨받는 폴더 목록은 handler가 '앱이 만든 날짜 폴더'(표식 kptu_backup=day, 내 소유, 백업 맨 위 폴더 안)로만 찾은 것이다.
+export function foldersToTrash(folders, today, keep = KEEP_WEEKS) {
+  if (!DATE_RE.test(today || '') || !Array.isArray(folders)) return [];
+  const t = Date.parse(`${today}T00:00:00Z`);
+  if (!Number.isFinite(t)) return [];
+  const cutoff = new Date(t - keep * 7 * 86400000).toISOString().slice(0, 10);
+  return folders
+    .filter(f => DATE_RE.test(f?.appProperties?.kptu_backup_date || '') && f.appProperties.kptu_backup_date <= cutoff)
+    .sort((a, b) => a.appProperties.kptu_backup_date.localeCompare(b.appProperties.kptu_backup_date));
+}
+// 날짜 폴더 안이 모두 앱이 만든 백업 파일(표식 kptu_backup=file)이면 폴더째, 사람이 넣은 것(표식 없는 파일·폴더)이 있으면 앱 파일만 휴지통으로.
+export function trashPlan(children) {
+  const list = Array.isArray(children) ? children : [];
+  const appMade = list.filter(c => c?.appProperties?.kptu_backup === 'file');
+  return appMade.length === list.length ? { folder: true, files: [] } : { folder: false, files: appMade.map(c => c.id) };
 }
 // 자동 백업 차례: 켜져 있고, 마지막 성공이 없거나 7일 이상 지났을 때.
 export function autoDue(auto, lastAt, now) {

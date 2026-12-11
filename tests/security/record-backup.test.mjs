@@ -36,6 +36,8 @@ function world({ connected = true, owner = WS, oldDays = [], features = [], root
       const same = /^name = '(.+)' and '([^']+)' in parents and /.exec(qy);
       if (same) return Response.json({ files: drive.files.filter(f => !f.trashed && f.name === same[1] && f.parents[0] === same[2]).map(f => ({ id: f.id })) });
       // S69-22: 맨 위 백업 폴더는 ('root' in parents or '<맨 위 앱 폴더>' in parents) — 부모 후보를 모두 본다.
+      // 요청 #3648 B3: 날짜 폴더 안 보기('<id>' in parents, 표식 조건 없음).
+      if (!/value='/.test(qy)) { const pid = /'([^']+)' in parents/.exec(qy)[1]; return Response.json({ files: drive.files.filter(f => !f.trashed && f.parents?.[0] === pid) }); }
       const kind = /value='(\w+)'/.exec(qy)[1], parents = [...qy.matchAll(/'([^']+)' in parents/g)].map(m => m[1]), parent = parents[0];
       const root = drive.files.find(f => f.appProperties.kptu_backup === 'root' && !f.trashed);
       const files = drive.files.filter(f => !f.trashed && f.appProperties.kptu_backup === kind && (parents.includes(f.parents[0]) || (f.parents[0] === 'ROOT?' && root && parent === root.id)));
@@ -281,4 +283,44 @@ test('B2 run: 가족 기록·텔레그램·통화를 고르면 사용자 토큰�
   assert.deepEqual(inDay, ['가족 기록 (읽기용)', '가족 기록 - 가족 기록.csv', '텔레그램 정리 (읽기용)', '텔레그램 정리 - 텔레그램 소식.csv', '통화 정리 (읽기용)', '통화 정리 - 개인 통화.csv', '통화 정리 - 업무 통화.csv']);
   // 기능 확인은 실행마다 한 번(종류 판정과 폴더 이름이 같은 답을 씀).
   assert.equal(w.calls.filter(c => c.url.endsWith('/rpc/app_my_features')).length, 1);
+});
+
+// 요청 #3648 B3(2026-12-11 사용자 결정): 오늘 기준 4주가 지난 날짜 폴더만, 앱이 만든 것만 휴지통으로.
+test('B3: 날짜로 고른다 — 며칠 연달아 백업해도 4주 안의 폴더는 지우지 않는다', async () => {
+  const days = ['2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15', '2026-11-16', '2026-11-17', '2026-10-21', '2026-10-22'];
+  const w = world({ oldDays: days });
+  const body = await (await w.ask('run', { kinds: ['notes'] })).json();
+  assert.equal(body.trim_failed, 0);
+  const all = w.drive.files.filter(f => f.appProperties?.kptu_backup === 'day');
+  assert.deepEqual(all.filter(f => f.trashed).map(f => f.appProperties.kptu_backup_date), ['2026-10-21'], '정확히 4주 지난 것(그보다 앞선 것)만');
+  assert.equal(all.filter(f => !f.trashed).length, days.length, '4주 안의 9개 + 오늘 1개는 그대로');
+});
+
+test('B3: 사람이 넣은 파일이 있는 오래된 날짜 폴더는 두고 앱이 만든 파일만 휴지통, 표식 없는 폴더는 건드리지 않음', async () => {
+  const w = world({ oldDays: ['2026-10-01', '2026-10-02'] });
+  const [a, b] = w.drive.files.filter(f => f.appProperties?.kptu_backup === 'day');
+  w.drive.files.push({ id: 'app-csv', name: '노트 - 노트.csv', parents: [a.id], appProperties: { kptu_backup: 'file' }, trashed: false });
+  w.drive.files.push({ id: 'person-file', name: '내가 넣은 메모', parents: [a.id], appProperties: {}, trashed: false });
+  w.drive.files.push({ id: 'app-doc', name: '노트 (읽기용)', parents: [b.id], appProperties: { kptu_backup: 'file' }, trashed: false });
+  // 사람이 만든 날짜 이름 폴더(표식 없음)는 목록에 오지도 않는다.
+  w.drive.files.push({ id: 'person-folder', name: '2026-09-01', parents: ['ROOT?'], appProperties: {}, trashed: false });
+  const body = await (await w.ask('run', { kinds: ['notes'] })).json();
+  assert.equal(body.trim_failed, 0);
+  const byId = id => w.drive.files.find(f => f.id === id);
+  assert.equal(a.trashed, false, '사람 파일이 든 폴더는 남긴다');
+  assert.equal(byId('app-csv').trashed, true, '그 안의 앱 파일만 휴지통');
+  assert.equal(byId('person-file').trashed, false, '사람이 넣은 파일은 그대로');
+  assert.equal(b.trashed, true, '앱 파일만 든 폴더는 폴더째');
+  assert.equal(byId('person-folder').trashed, false);
+  assert.ok(!w.calls.some(c => c.method === 'DELETE'), '영구 삭제 없음');
+});
+
+test('B3 모델: foldersToTrash는 날짜(오늘 − 4주 이하)로만, trashPlan은 앱 표식 파일만', () => {
+  const f = d => ({ id: d, appProperties: { kptu_backup: 'day', kptu_backup_date: d } });
+  const list = [f('2026-11-18'), f('2026-10-21'), f('2026-10-22'), f('2026-09-01'), { id: 'x', appProperties: { kptu_backup: 'day', kptu_backup_date: 'nope' } }];
+  assert.deepEqual(M.foldersToTrash(list, '2026-11-18').map(x => x.id), ['2026-09-01', '2026-10-21']);
+  for (const bad of [undefined, '', '2026/11/18', 'x']) assert.deepEqual(M.foldersToTrash(list, bad), [], String(bad));
+  assert.deepEqual(M.trashPlan([]), { folder: true, files: [] });
+  assert.deepEqual(M.trashPlan([{ id: 'a', appProperties: { kptu_backup: 'file' } }]), { folder: true, files: [] });
+  assert.deepEqual(M.trashPlan([{ id: 'a', appProperties: { kptu_backup: 'file' } }, { id: 'p' }]), { folder: false, files: ['a'] });
 });
