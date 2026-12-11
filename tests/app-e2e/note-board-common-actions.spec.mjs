@@ -128,6 +128,7 @@ test('폰: 손가락으로 고른 막대 [복제]·[복사]→[붙여넣기] = �
   await bar(page).locator('[data-nb-bar-dup]').tap();
   await expect(nbNode(page, '첫 상자')).toHaveCount(2);
   await expect.poll(() => posts(textCalls).filter(b => b.body === '첫 상자').length).toBe(1);
+  await expect(page.getByText('복제했어요')).toBeVisible(); // 복제가 끝난 뒤(늦은 '복제했어요'가 '복사했어요'를 덮지 않게)
   // 복제한 상자가 골라진 채 [복사] → [붙여넣기]
   await expect(bar(page).locator('[data-nb-bar-copy]')).toBeVisible();
   await bar(page).locator('[data-nb-bar-copy]').tap();
