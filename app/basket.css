@@ -476,6 +476,9 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 .nb-pile-frame { position:absolute; outline:1px dashed var(--ds-project-purple); outline-offset:3px; border-radius:var(--ds-radius-control); pointer-events:none; z-index:0; }
 .nb-pile-frame[hidden] { display:none; }
 .nb:not(.nb-wiring,[data-nb-small]) .nb-card.nb-pile-on:not(.nb-multi) .nb-rz { display:block; } /* ② 묶음 크기 손잡이: 묶음 안 사진을 고르면 */
+/* ③ 자른 사진: 원본 그림을 자른 자리 비율(--nb-cx·cy·cw·ch, 0~1)만큼 키워 그 부분만 칸에 보인다(원본 파일은 그대로). */
+.nb-photo[data-nb-crop] { position:relative; }
+.nb-photo[data-nb-crop] .nb-photo-img { position:absolute; max-width:none; object-fit:fill; width:calc(100% / var(--nb-cw)); height:calc(100% / var(--nb-ch)); left:calc(-100% * var(--nb-cx) / var(--nb-cw)); top:calc(-100% * var(--nb-cy) / var(--nb-ch)); }
 /* 글 고치기: 상자 안 글(.nb-tx)은 보이지 않게 폭·높이만 잡고, 입력칸이 그 위에 겹친다(상자가 글 길이만큼 늘고 줄어듦). */
 .nb-text.nb-editing { cursor:text; }
 .nb-text.nb-editing .nb-tx { visibility:hidden; min-width:4em; }
