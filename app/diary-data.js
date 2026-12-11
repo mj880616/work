@@ -16,7 +16,7 @@ export const DIARY_PHOTO_EDGE = 2048;
 export const DIARY_COMMENT_MAX = 200;
 // app_notes_raw_text_check needs text or an attachment. A photo-only day is created with this one space, and the
 // space is cleared again as soon as its first photo is attached (or the empty row is removed if none could be).
-const HOLD_TEXT = ' ';
+export const HOLD_TEXT = ' ';
 // ED③ 일기: doc = the new editor's saved form (null = a diary written before it, opened converted in memory; diary-doc.mjs).
 const FIELDS = 'id,journal_day,raw_text,doc,attachments,metadata,updated_at';
 const encode = encodeURIComponent;
@@ -83,11 +83,14 @@ function withComments(metadata, comments) {
   if (Object.keys(comments).length) next.photo_comments = comments; else delete next.photo_comments;
   return next;
 }
-export async function saveDiaryComments(row, comments, rt = window.KPTURuntime) {
+// strict(요청 3665 ②): 읽은 그대로일 때만 쓴다(그사이 뒤에서 글 안 사진 자리를 채운 저장이 metadata를 바꿨으면 note_changed — 부른 쪽이 다시 읽어 시도).
+export async function saveDiaryComments(row, comments, rt = window.KPTURuntime, {strict = false} = {}) {
   const next = cleanComments(comments, diaryPhotos(row));
   const have = photoComments(row);
   if (sameComments(next, have) && (Object.keys(next).length || !row?.metadata?.photo_comments)) return row;
-  return one(await patch(row, {metadata:withComments(row.metadata, next)}, rt));
+  const rows = await patch(row, {metadata:withComments(row.metadata, next)}, rt, {strict});
+  if (strict && Array.isArray(rows) && !rows.length) throw Object.assign(new Error('하루 기록이 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
+  return one(rows);
 }
 // DIARY-넣은사진원본: 사진 화면에서 일기에 넣은 원드라이브·폰 사진의 원본 식별값을 행의 metadata.photo_origins에 더한다(기존 metadata 칸, 서버 저장).
 // added = {<방금 붙은 첨부의 drive_file_id>: 'onedrive:<id>' | 'phone:<key>'}. 읽은 그대로일 때만 쓰고(updated_at), 그사이 바뀌었으면 다시 읽어 한 번 더 시도한다.

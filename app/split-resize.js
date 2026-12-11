@@ -55,8 +55,12 @@ import { docIconSvg } from './icons.js';
 //   ⑦ o.fold.back: 접을 때 라우터 겹 한 칸(뒤로가기 한 번 = 두 칸으로, standard-interactions P2). 펼치면 그 칸을 닫는다.
 //   ⑧ o.fold.when: 접힘이 뜻이 있는 동안(노트: 오른쪽에 노트가 열려 있는 동안). 거짓이 되면 접힘을 끝낸다(노트를 닫으면 두 칸으로).
 //   ⑨ o.fold.remember === false: 서버(split_shut)에 두지 않고 이번 접속 메모리만(노트 전체 화면 — 뒤로가기로 닫는 한 겹이라).
+// NFS2(요청 4158번, 사용자 "폴드 펼침 노트 전체화면 왼쪽에 줄 없애줘"): 원인(사실) — 접힘 상태가 하나라 ⤢ 단추로 접어도
+//   끌어 접은 때처럼 ⑥의 막대(손잡이 is-shut, 회색 6px 금)와 막대 폭 자리(BAR)를 그렸다. 접힌 길을 함께 기억한다(shutWay):
+//   ⤢ 단추로 접음 = 'full'(막대·칸막이 없음, 왼쪽 칸 폭 0 — 두 칸으로는 ⤡·뒤로가기), 끌어 접음 = 'bar'(⑥ 막대 그대로, 다시 펼치는 손잡이).
 const DEFAULT_RATIO=1/3,STEP=0.02,GRIP=12,GRIP_TOUCH=24,SLOP=3,BAR=10;
 const shutMem=new Map(); // ③ 이번 접속에서 바꾼 접힘(서버가 아직 칸을 모를 때도 접속 동안 유지)
+const shutWay=new Map(); // NFS2 접힌 길(화면 이름 → 'full' ⤢ 단추 | 'bar' 끌기). 모르면 'bar'(예전과 같음).
 const backMem=new Map(); // ⑦ 접힘마다 연 라우터 겹(화면 이름 → 겹). 칸 상자를 다시 붙여도 같은 겹을 쓴다.
 export const splitShut=name=>shutMem.has(name)?shutMem.get(name):!!viewPrefs.getSplitShut?.(name);
 const FOLD_ICON='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v14H4zM9 5v14"/></svg>';
@@ -231,9 +235,12 @@ export function mountSplitResize(o){
   const shown=el=>!!el&&el.getClientRects().length>0;
   // 실제로 접은 모양인가: 서버·이번 접속 값이 접힘이고, 두 칸 모양이며, 오른쪽 칸에 보일 것이 있을 때만(오른쪽이 비면 왼쪽을 그대로 보인다).
   const folded=()=>!!fold&&(peek??isShut())&&meant()&&!!o.active?.()&&shown(cols[1].el?.());
+  // ⑥ 막대를 남기는 접힘인가: 끌어 접는 화면에서, ⤢ 단추로 접은 것(NFS2 'full')이 아닐 때. 끄는 동안 미리 보이는 접힘도 막대다.
+  const barShut=()=>dragFold&&folded()&&(peek!=null||shutWay.get(o.name)!=='full');
   // 접힘 바꾸기(단추·막대·끌기·뒤로가기 모두 여기 한 곳). fromBack = 라우터가 겹을 닫으며 부름(그 겹은 이미 닫힘).
-  function setShut(next,{fromBack=false}={}){
+  function setShut(next,{fromBack=false,way='bar'}={}){
     if(!fold)return;
+    if(next)shutWay.set(o.name,way);else shutWay.delete(o.name);
     shutMem.set(o.name,next);if(keep)viewPrefs.setSplitShut?.(o.name,next);
     if(next)unshutAt=0;else unshutAt=Date.now();
     if(fold.back){
@@ -268,7 +275,7 @@ export function mountSplitResize(o){
   const bound=new WeakSet();
   function paintFullBtn(on,left){
     const btn=fold.btn();if(!btn)return;
-    if(!bound.has(btn)){bound.add(btn);btn.addEventListener('click',()=>setShut(!folded()))}
+    if(!bound.has(btn)){bound.add(btn);btn.addEventListener('click',()=>setShut(!folded(),{way:'full'}))}
     const w=fold.words||{},label=on?(w.shut||'두 칸으로'):(w.open||'전체 화면'),icon=on?'unfull':'full';
     const hide=!(o.active?.()&&meant()&&shown(cols[1].el?.())&&(on||shown(left)));
     if(btn.hidden!==hide)btn.hidden=hide;
@@ -290,14 +297,14 @@ export function mountSplitResize(o){
   function apply(){
     // ⑧ 접힘이 뜻을 잃으면(노트를 닫음) 끝낸다 — 그 겹도 닫는다.
     if(fold&&peek==null&&!meant()&&shutMem.get(o.name)&&!keep){shutMem.set(o.name,false);const l=backMem.get(o.name);if(l){backMem.delete(o.name);l.close?.()}}
-    const shut=folded();paintFold(shut);
-    handles[0].classList.toggle('is-shut',shut&&dragFold);
+    const shut=folded(),bar=barShut();paintFold(shut);
+    handles[0].classList.toggle('is-shut',bar);
     // ② 접힘: 왼쪽 0 · 오른쪽 전부(끌어 놓은 비율 shares는 그대로 두어 펼치면 돌아온다). ⑥ 끌어 접는 화면은 왼쪽에 얇은 막대 자리(BAR)만 남긴다.
     if(shut&&!lay){
       container.style.setProperty(cols[0].varName,'0fr');container.style.setProperty(cols[1].varName,'100fr');
-      if(dragFold&&cols[0].minVar)container.style.setProperty(cols[0].minVar,`${BAR}px`);
+      if(dragFold&&cols[0].minVar)container.style.setProperty(cols[0].minVar,bar?`${BAR}px`:'0px'); // NFS2 ⤢ 전체 화면은 폭 0
       handles.forEach(h=>{h.setAttribute('aria-valuenow','0');h.setAttribute('aria-valuetext','왼쪽 칸 접힘')});
-      if(dragFold){const t=`${fold.label||'왼쪽 칸'} 펼치기 · 누르거나 끌기`;if(handles[0].title!==t)handles[0].title=t}
+      if(bar){const t=`${fold.label||'왼쪽 칸'} 펼치기 · 누르거나 끌기`;if(handles[0].title!==t)handles[0].title=t}
       return;
     }
     if(dragFold&&cols[0].minVar){container.style.removeProperty(cols[0].minVar);const t=n===2?'끌어서 폭 조절 · 두 번 누르면 기본(1/3) · 왼쪽 끝까지 끌면 접기':'';if(t&&handles[0].title!==t)handles[0].title=t}
@@ -310,7 +317,8 @@ export function mountSplitResize(o){
     const on=!!o.active?.();if(!on){handles.forEach(h=>{h.hidden=true});return}
     const box=container.getBoundingClientRect(),least=coarse()?GRIP_TOUCH:GRIP;
     // ⑥ 접힌 동안: 손잡이가 왼쪽 막대 자리에 그대로 남는다(누르기·끌기로 펼침).
-    if(dragFold&&folded()){
+    if(dragFold&&folded()&&!barShut()){handles.forEach(h=>{h.hidden=true});return} // NFS2 ⤢ 전체 화면: 칸막이·막대 없음
+    if(barShut()){
       const l=cols[0].el?.()?.getBoundingClientRect(),top=l?Math.max(0,l.top-box.top):0,w=Math.max(BAR,coarse()?GRIP_TOUCH-BAR:BAR);
       const h=handles[0];h.hidden=false;h.style.left='0px';h.style.width=`${w}px`;h.style.top=`${top}px`;h.style.height=`${Math.max(0,box.height-top)}px`;return;
     }
@@ -346,7 +354,7 @@ export function mountSplitResize(o){
   const begin=(handle,i,e)=>{
     e.preventDefault();
     const box=container.getBoundingClientRect(),s=getComputedStyle(container);
-    const left=lay?lay.left():box.left+(parseFloat(s.paddingLeft)||0),w=width(),shut=dragFold&&i===0&&folded();
+    const left=lay?lay.left():box.left+(parseFloat(s.paddingLeft)||0),w=width(),shut=i===0&&barShut();
     // ⑧ Where the boundary is now in the drag's own measure; the pointer keeps that distance to it while moving.
     // 접힌 막대에서 시작하면 경계가 손가락을 따라온다(⑥).
     const at=!shut&&w>0?left+sum(fitted(),0,i+1)*w+gap()*(i+0.5):e.clientX;

@@ -285,8 +285,11 @@ import {addTip} from './calendar-tip.js';
     ].filter(ev=>Number.isFinite(ev.start.getTime())&&Number.isFinite(ev.end.getTime()));
   }
   // MENU-자리나머지: 칸 안 할 일 줄을 우클릭해 연 할 일 메뉴(calendar-tasks.js)는 달력을 다시 그린 뒤 같은 할 일의 새 줄에 붙고, 없어지면 닫힌다(공용 keepMenus).
-  function render(options){const m=window.KPTUCalendarTasks?.menuFollower;return keepMenus(m?[m]:[],{attrs:['data-calendar-task-menu','data-calendar-task'],zones:['#calendarGrid, #calendarDayList']},()=>renderNow(options))}
-  function renderNow(options){
+  // again = 이 파일 안에서 지난번 값(last)으로 다시 그리기(창 크기·달력 위 줄 높이·할 일 도착·펼치기·확대). last의 구글 일정은 지난번 그린 때의 것이라
+  // 그 사이 새 일정이 왔으면 옛 값이다. 그래서 그날 창 다시 채우기(refresh)는 자료 주인(team.js renderCalendar)이 새 값으로 부른 그리기에서만 한다(이슈 4197).
+  function render(options,again=false){const m=window.KPTUCalendarTasks?.menuFollower;return keepMenus(m?[m]:[],{attrs:['data-calendar-task-menu','data-calendar-task'],zones:['#calendarGrid, #calendarDayList']},()=>renderNow(options,again))}
+  const redraw=()=>render(last,true);
+  function renderNow(options,again=false){
     last=options;
     const grid=document.querySelector('#calendarGrid');if(!grid||(window.KPTUCalendarView&&window.KPTUCalendarView.current()!=='month'))return false;
     bindTouchGuard();
@@ -404,7 +407,8 @@ import {addTip} from './calendar-tip.js';
     paintDrag(grid);
     window.__KPTU_MONTH_VIEW_RANGE__={start:new Date(range.start),end:new Date(range.end),weeks:range.weeks,days:range.days};
     // STAB-main간헐: 일정이 오기 전에 연 그날 창은 이 그리기의 같은 줄로 다시 채운다(calendar-day-overflow.js refresh).
-    window.KPTUCalendarDayOverflow?.refresh?.(date=>dayEvents(events,date));
+    // 이슈 4197: 지난 값으로 다시 그린 때(again)는 하지 않는다 — 옛 값(일정 0개)으로 '일정 없음'을 확정해 새 일정이 와도 비어 있었다.
+    if(!again)window.KPTUCalendarDayOverflow?.refresh?.(date=>dayEvents(events,date));
     return true;
   }
   // S46-23 펼침 표시: 펼칠 수 있거나 펼친 동안은 이 달력 위 손가락이 펼치기·접기 몫이므로 폰 앱 당겨서 새로고침(phone-pull-refresh.js
@@ -438,7 +442,7 @@ import {addTip} from './calendar-tip.js';
     animateFrom=grid?[...grid.querySelectorAll('.cmv-weeks > .cmv-week')].map(r=>r.getBoundingClientRect().height):null;
     expanded=next;
     if(!next&&window.scrollY>0)window.scrollTo(0,0);
-    render(last);
+    redraw();
     return true;
   }
   // 달력 화면을 떠나면(칸이 사라짐) 펼침을 잊는다. 다음에 열 때는 한 화면 크기.
@@ -551,7 +555,7 @@ import {addTip} from './calendar-tip.js';
     const before={w:grid.scrollWidth,h:grid.scrollHeight,l:grid.scrollLeft,t:grid.scrollTop};
     zoom=next;
     // 처음 커질 때 한 번만 다시 그린다(칸에 다 들어가지 않던 줄·'+n'까지 모두 그린 커진 모양). 그 뒤는 배율만 바꾼다.
-    if(!zoomMode){zoomMode=true;render(last)}else paintZoom(grid);
+    if(!zoomMode){zoomMode=true;redraw()}else paintZoom(grid);
     if(!focal)return;
     grid.scrollLeft=focalScroll(before.l,focal.x,before.w,grid.scrollWidth,grid.clientWidth);
     grid.scrollTop=focalScroll(before.t,focal.y,before.h,grid.scrollHeight,grid.clientHeight);
@@ -596,7 +600,7 @@ import {addTip} from './calendar-tip.js';
   }
   // 처음 한 화면 크기로 0.2초에 줄인 뒤 보통 모양으로 다시 그린다(움직임 줄이기 설정이면 바로).
   function zoomOut(grid){
-    const done=()=>{zoomBack=0;zoom=1;zoomMode=false;grid.scrollLeft=0;grid.scrollTop=0;if(last)render(last)};
+    const done=()=>{zoomBack=0;zoom=1;zoomMode=false;grid.scrollLeft=0;grid.scrollTop=0;if(last)redraw()};
     const from=zoom;
     if(reduceMotion()||from<=1){done();return}
     const t0=performance.now();
@@ -619,7 +623,7 @@ import {addTip} from './calendar-tip.js';
   document.addEventListener('click',e=>{const h=e.target.closest?.('#calendarGrid .cmv-head-row .cal-head[data-weekday]');if(!h||suppressClick())return;e.preventDefault();openWeekdayDay(h)});
   document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const h=e.target.closest?.('#calendarGrid .cmv-head-row .cal-head[data-weekday]');if(!h)return;e.preventDefault();openWeekdayDay(h)});
   document.addEventListener('click',e=>{if(suppressClick()&&e.target.closest?.('#calendarGrid')){e.preventDefault();e.stopImmediatePropagation()}},true);
-  const rerender=()=>{if(last)render(last);bindTouchGuard()};
+  const rerender=()=>{if(last)redraw();bindTouchGuard()};
   // Unchanged tasks (e.g. a fresh copy equal to this device's copy) do not redraw. While the calendar is hidden the list is only
   // kept; team.js redraws the calendar when it is shown again.
   function setTasks(list){
@@ -627,7 +631,7 @@ import {addTip} from './calendar-tip.js';
     const sig=JSON.stringify(next.map(t=>[t.id,t.title||'',t.list||'',t.date,!!t.done,!!t.overdue]));
     if(sig===tasksSig)return false;
     tasks=next;tasksSig=sig;manyLists=new Set(next.map(t=>t.list||'')).size>1;
-    if(last&&!document.querySelector('#calendarView')?.classList.contains('hidden'))render(last);
+    if(last&&!document.querySelector('#calendarView')?.classList.contains('hidden'))redraw();
     return true;
   }
   const scheduleRerender=()=>{

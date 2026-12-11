@@ -47,6 +47,20 @@ async function openNote(page){
 }
 const width=(page,sel)=>page.locator(sel).evaluate(e=>e.getBoundingClientRect().width);
 const two=async page=>{await expect(tree(page)).toBeVisible();await expect(full(page)).toHaveAttribute('aria-label','전체 화면');expect(await width(page,'[data-nx-tree]')).toBeGreaterThan(150)};
+// NFS2(요청 #4158): ⤢ 전체 화면에서는 노트 왼쪽 바깥에 아무것도 없다 — 접힌 나무 막대·칸막이를 그리지 않고 나무 칸 폭 0.
+const noRail=async page=>{
+  const r=await page.evaluate(()=>{
+    const body=document.querySelector('[data-nx-body]'),h=body.querySelector(':scope>.split-resize-handle'),t=body.querySelector('[data-nx-tree]'),d=body.querySelector('[data-note-detail]');
+    const hb=h&&!h.hidden?h.getBoundingClientRect():null,bar=h?getComputedStyle(h,'::before'):null;
+    return {handle:hb&&hb.width>0&&hb.height>0?hb.width:0,shutBar:!!h?.classList.contains('is-shut'),barBg:bar?.backgroundColor,
+      track:parseFloat(getComputedStyle(body).gridTemplateColumns),seen:getComputedStyle(t).visibility,gap:d.getBoundingClientRect().left-body.getBoundingClientRect().left-(parseFloat(getComputedStyle(body).paddingLeft)||0)};
+  });
+  expect(r.handle,'칸막이·막대 없음: '+JSON.stringify(r)).toBe(0);
+  expect(r.shutBar).toBe(false);
+  expect(r.track,'나무 칸 폭 0: '+JSON.stringify(r)).toBeLessThan(1);
+  expect(r.seen).toBe('hidden');
+  expect(Math.abs(r.gap),'노트가 칸 왼쪽 끝부터').toBeLessThan(1);
+};
 const shut=async page=>{await expect(full(page)).toHaveAttribute('aria-label','두 칸으로');await expect(tree(page)).toHaveAttribute('inert','');expect(await width(page,'[data-nx-tree]')).toBeLessThan(20)};
 
 for(const w of [1280,884]){
@@ -60,12 +74,12 @@ for(const w of [1280,884]){
     expect(new Set(seen).size,'머리 줄 단추 차례가 열 때 바뀌지 않음: '+JSON.stringify(seen)).toBeLessThanOrEqual(1);
     const before=await width(page,'[data-note-detail]'),url=page.url(),len=await page.evaluate(()=>history.length);
     await full(page).click();await settle(page);
-    await shut(page);
+    await shut(page);await noRail(page);
     expect(await width(page,'[data-note-detail]')).toBeGreaterThan(before+120);
     await full(page).click();await settle(page);await two(page);
     expect(Math.abs(await width(page,'[data-note-detail]')-before)).toBeLessThan(3); // 전과 같은 폭
     // 뒤로가기 한 번 = 두 칸(노트는 그대로 열림, 주소 그대로)
-    await full(page).click();await settle(page);await shut(page);
+    await full(page).click();await settle(page);await shut(page);await noRail(page);
     await page.goBack();await settle(page);
     await two(page);await expect(detail(page).locator('[data-basket-read-text]')).toContainText('가 노트 본문 글');
     expect(page.url()).toBe(url);

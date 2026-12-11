@@ -7,6 +7,8 @@
 // S68-02: 새 사용자가 처음 만드는 맨 위 폴더는 'WORK ON+ 백업'(이미 있는 폴더는 이름 그대로, 서버 _shared/brand-folders.mjs).
 //   화면은 서버가 알려 준 실제 폴더 이름(status folder_name·run root_name)을 쓰고, 모를 때만 기본 이름 'WORK ON+ 백업'.
 // S69-42: 서버가 백업할 때 옛 이름('노조+ 백업')을 새 이름으로 바꾸므로 기본 이름도 누구나 새 이름(명진 화면 포함).
+// 종류 목록은 서버가 정한다(요청 3648 B2): 텔레그램·통화는 서버 허용 표에 그 기능이 있는 작업공간에만 오고, default:false인 종류(가족 기록·텔레그램·통화)는
+//   처음에 꺼진 채로 보이며 매주 자동 백업에는 넣지 않는다(defaultKinds 한 곳).
 // 자동 백업: 서버 예약은 기록을 읽을 로그인이 없어(기록은 본인 토큰으로만 읽음) 앱을 연 뒤 2분에 마지막 백업이 7일 넘었으면 한 번 한다(원장 사본과 같은 방식).
 import {viewPrefs} from './view-prefs.js';
 import {putNotice, removeNotice} from './notice-bar.js';
@@ -42,6 +44,9 @@ export function justJoined(createdAt, now) {
   const at = Date.parse(createdAt || '');
   return Number.isFinite(at) && now - at >= 0 && now - at < JOINED_DAYS * 86400000;
 }
+// 처음 켜 둘 종류 = 매주 자동 백업이 받는 종류: 서버가 기본 꺼짐(default:false)이라 한 종류와 옛 'personal' 빈 종류는 뺀다.
+export const shownKinds = kinds => (Array.isArray(kinds) ? kinds : []).filter(k => k && (k.key !== 'personal' || k.count > 0));
+export const defaultKinds = kinds => shownKinds(kinds).filter(k => k.default !== false).map(k => k.key);
 export const doneText = r => `내 드라이브 › ${folderName(r.root_name)} › ${r.date} 에 ${Number(r.count).toLocaleString('ko-KR')}건을 받았어요.`;
 const when = at => formatSeoulTime(at, {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'});
 
@@ -82,8 +87,8 @@ export function mountRecordBackup(host, {rt = window.KPTURuntime, onSummary} = {
     const p = prefs();
     if (!status) { host.innerHTML = failed ? failHtml({retry: 'data-rb-retry'}) : waitHtml({rows: 4}); return; }
     summary();
-    const kinds = status.kinds.filter(k => k.key !== 'personal' || k.count > 0);
-    picked ??= new Set(kinds.map(k => k.key));
+    const kinds = shownKinds(status.kinds);
+    picked ??= new Set(defaultKinds(status.kinds));
     const weeks = status.keep_weeks || 4;
     const auto = groupHtml([switchRow({label: '매주 자동 백업', desc: `앱을 열 때 · 최근 ${weeks}주만 남겨요`, checked: p.auto, attrs: {'data-rb-auto': true}, ariaLabel: '매주 자동 백업'})]);
     const list = groupHtml(kinds.map(k => switchRow({label: k.label, desc: k.note ? k.note : Number(k.count).toLocaleString('ko-KR'), checked: picked.has(k.key), disabled: busy, attrs: {'data-rb-kind': k.key}})), {title: '백업할 것'});
@@ -139,7 +144,8 @@ export function startRecordBackup({rt = window.KPTURuntime, now = () => Date.now
     try {
       const s = await call(rt, 'status');
       if (!s?.connected || !autoDue(prefs().auto, s.last_at, now())) return;
-      const kinds = s.kinds.filter(k => k.key !== 'personal' || k.count > 0).map(k => k.key);
+      const kinds = defaultKinds(s.kinds);
+      if (!kinds.length) return;
       doneLine(await runBackup(rt, kinds));
     } catch { /* 조용히: 다음에 앱을 열 때 다시 */ }
   }
