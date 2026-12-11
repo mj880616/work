@@ -475,6 +475,8 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 .nb-card.nb-card-photo.nb-drop-after { box-shadow:0 3px 0 0 var(--ds-project-purple); }
 .nb-pile-frame { position:absolute; outline:1px dashed var(--ds-project-purple); outline-offset:3px; border-radius:var(--ds-radius-control); pointer-events:none; z-index:0; }
 .nb-pile-frame[hidden] { display:none; }
+.nb-pile-frame.nb-pile-all { outline-style:solid; outline-color:var(--nb-link-on); } /* B24: 한 번 누름 = 묶음 전체 고름 — 묶음 둘레가 고른 테두리 */
+.nb-card.nb-sel.nb-pile-all { outline-color:transparent; } /* 묶음 전체를 고른 채는 사진 하나 테두리 없음(두 번 누름 = 그 사진만 테두리) */
 .nb:not(.nb-wiring,[data-nb-small]) .nb-card.nb-pile-on:not(.nb-multi) .nb-rz { display:block; } /* ② 묶음 크기 손잡이: 묶음 안 사진을 고르면 */
 /* ③ 자른 사진: 원본 그림을 자른 자리 비율(--nb-cx·cy·cw·ch, 0~1)만큼 키워 그 부분만 칸에 보인다(원본 파일은 그대로). */
 .nb-photo[data-nb-crop] { position:relative; }
