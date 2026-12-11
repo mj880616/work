@@ -988,3 +988,15 @@ html #appView #basketView .note-source-line .note-source-chip { max-width:100%; 
 #appView #basketView .nx-note .dn-prog i { display:block; width:56px; height:3px; border-radius:2px; background:var(--kptu-border); overflow:hidden; }
 #appView #basketView .nx-note .dn-prog b { display:block; width:var(--dn-v, 0%); height:100%; background:var(--kptu-accent, currentColor); transition:width .2s; }
 @media (prefers-reduced-motion: reduce) { #appView #basketView .nx-note .dn-prog b { transition:none; } }
+
+/* NTK1(요청 4081번) 사업 보고 영역 폴더 안 종류 묶음 머리 줄: 옅은 바탕·작은 회색 글자, 누르면 접기·펴기. 단추는 공용 ③ 글자 버튼(row-act, UI-버튼6가지)이고
+   줄 바탕·윗선·높이는 단추가 아니라 감싼 줄(.nx-rgroup-row)에 둔다. 높이·글자는 기준값만(새 px 없음). */
+#basketView .nx-rgroup-row { display:flex; align-items:stretch; min-height:var(--ds-compact-height); border-top:1px solid var(--kptu-border); background:var(--kptu-surface-subtle); }
+#appView #basketView [data-note-rows] button.nx-rgroup { display:flex; align-items:center; gap:var(--ds-button-gap); width:100%; margin:0; padding:0 var(--ds-row-pad-x); color:var(--kptu-muted); font:inherit; font-size:var(--ds-text-meta); text-align:left; }
+#appView #basketView [data-note-rows] button.nx-rgroup:hover { color:var(--kptu-ink); }
+#basketView .nx-rgroup-tog { flex:none; }
+#basketView .nx-rgroup-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#basketView .nx-rgroup-n { flex:none; font-variant-numeric:tabular-nums; }
+#basketView .nx-rg-also { margin-left:var(--ds-button-gap); color:var(--kptu-muted); font-size:var(--ds-text-meta); font-weight:normal; white-space:nowrap; }
+#noteDocMenu .nx-rk-head { padding:var(--ds-row-pad-y) var(--ds-row-pad-x); color:var(--kptu-muted); font-size:var(--ds-text-meta); }
+#noteDocMenu .nx-rk-why { padding:var(--ds-row-pad-y) var(--ds-row-pad-x); border-top:1px solid var(--kptu-border); color:var(--kptu-muted); font-size:var(--ds-text-meta); line-height:1.45; }
