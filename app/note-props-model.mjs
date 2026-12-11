@@ -219,7 +219,7 @@ export function compareProp(prop, a, b, dir = 'asc') {
 // 지금 보이는 속성에 없는 칸·틀린 조건은 버린다(칸을 지우거나 폴더를 바꿔도 안전). 거르기는 화면에서만 한다(서버 질의 변경 없음).
 export const FILTER_TYPES = ['select', 'status', 'check', 'date'];
 const DATE_OPS = ['week', 'month', 'past', 'next', 'none'];
-export const DATE_OP_NAMES = {week:'이번 주', month:'이번 달', past:'지난 날', next:'다가올 날', none:'날짜 없음'};
+export const DATE_OP_NAMES = {week:'이번 주', month:'이번 달', past:'지난 날', next:'다가올 날', none:'날짜 비어 있음'};
 export function cleanFilters(filters, props) {
   const byId = new Map((props || []).map(p => [p.id, p])), out = [], seen = new Set();
   for (const f of Array.isArray(filters) ? filters : []) {
