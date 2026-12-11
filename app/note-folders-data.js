@@ -60,3 +60,9 @@ export async function setNoteFolderProps(id, def, rt = window.KPTURuntime) {
   if (!result || result.ok !== true) throw new Error('속성 칸을 저장하지 못했어요.');
   return result.props_def ?? null;
 }
+// NTP-표(요청 3640번 ③, 설계 docs/design/note-properties.md 3-1): 폴더마다 [목록] 표 설정(table_view — 보일 속성 칸 cols·정렬 sort). 같은 주인 판정 서버 함수 하나로만 쓴다.
+export async function setNoteFolderTableView(id, view, rt = window.KPTURuntime) {
+  const result = await rt.api('/rest/v1/rpc/app_note_folder_set_table_view', {method: 'POST', body: {p_id: id, p_view: view}, singleFlight: false});
+  if (!result || result.ok !== true) throw new Error('표 설정을 저장하지 못했어요.');
+  return result.table_view ?? null;
+}
