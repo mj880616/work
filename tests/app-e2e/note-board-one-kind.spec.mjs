@@ -144,8 +144,10 @@ test('PC 1280: 노트 카드·연결점에서 뻗은 칸·상자를 왼쪽 끝(�
   await page.mouse.move(sc.x, sc.y); await page.mouse.down();
   await page.mouse.move(sc.x - 30, sc.y + 30, { steps: 5 });
   await page.mouse.move(sc.x + (tb.x - sb.x) + 2, sc.y + 30, { steps: 10 });
-  await expect(page.locator('.nb-guide:not([visibility="hidden"])').first()).toBeAttached();
-  const guide = await page.locator('.nb-guide:not([visibility="hidden"])').first().evaluate(el => { const s = getComputedStyle(el); return { stroke: s.stroke, opacity: s.strokeOpacity, dash: s.strokeDasharray, link: getComputedStyle(el).getPropertyValue('--nb-link-on').trim() }; });
+  // 안내선은 끄는 동안 다시 그려진다(요소가 바뀜) — 한 번에 찾아 읽는다(흔들림 이슈 4075: 찾은 뒤 읽기 전에 바뀌어 기다리다 끝남).
+  const readGuide = () => page.evaluate(() => { const el = document.querySelector('.nb-guide:not([visibility="hidden"])'); if (!el) return null; const s = getComputedStyle(el); return { stroke: s.stroke, opacity: s.strokeOpacity, dash: s.strokeDasharray, link: s.getPropertyValue('--nb-link-on').trim() }; });
+  let guide = null;
+  await expect.poll(async () => (guide = await readGuide())).not.toBeNull();
   expect(Number(guide.opacity)).toBeLessThan(1);
   expect(guide.dash.replace(/px|,/g, ' ').trim().split(/\s+/).join(' ')).toBe('2 4');
   await page.mouse.move(Math.max(zero, 40) + 10, sc.y + 30, { steps: 10 });
