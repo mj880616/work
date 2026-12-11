@@ -47,6 +47,7 @@ test('MENU-폰막대: 폭 판정 없이 그리기 한 곳, [메뉴] 창에 로�
   assert.doesNotMatch(src, /matchMedia|WIDE_BAR_QUERY/);
   const top = readFileSync(new URL('../app/topbar-actions.js', import.meta.url), 'utf8');
   assert.match(top, /if\(phone\)\{[^}]*ops\.append\(\.\.\.opsRows\(mobileAccount\)\)\}/);
+  assert.doesNotMatch(top, /sheetNav|moveFromSheet|sheetDropAt/, '[메뉴] 창 안 줄 끌기 없음');
   const edit = readFileSync(new URL('../app/menu-edit.js', import.meta.url), 'utf8');
   assert.match(edit, /폰 하단바 · 숨긴 메뉴 빼고 모두 이 순서/);
   const prof = readFileSync(new URL('../app/profile-settings.js', import.meta.url), 'utf8');

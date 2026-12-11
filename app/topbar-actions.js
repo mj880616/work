@@ -5,9 +5,9 @@ import {repaintMobileTabs} from './mobile-tab-selection.mjs';
 import {pcSplit,itemOf,isDefaultLayout,pcMoveFor,hideItem,BAR_MAX,navRowsOf,navRowKey,viewOf,iconOfView,ITEMS} from './menu-model.mjs';
 import {markOps} from './ops-mark.mjs';
 import {APP_NAME,word} from './brand/brand.mjs';
-import {mountReorder,dropIndex,dropIndexGrid} from './reorder-drag.js'; // MENU-왼쪽메뉴바로끌기: 메뉴 편집 창과 같은 끌기 부품
+import {mountReorder,dropIndex} from './reorder-drag.js'; // MENU-왼쪽메뉴바로끌기: 메뉴 편집 창과 같은 끌기 부품
 import {openRowMenu,appMenuPoint} from './row-menu.js'; // 왼쪽 메뉴 우클릭: 공용 줄 메뉴(UI-PC우클릭과 같은 모양)
-import {currentFeatures,sheetNav} from './menu-layout.js'; // FBB2: [메뉴] 창 메뉴 묶음은 비면 DOM에서 빠지므로 그리는 곳이 잡아 둔 같은 노드를 쓴다
+import {currentFeatures} from './menu-layout.js';
 import {downloadPlan,loadPhoneAppInfo,pcPlan,loadPcAppInfo,PC_BUTTON} from './app-download.mjs';
 import {installPlan,isStandalone,runInstall} from './pwa-install.mjs'; // S63-09 PC도우미구분: PC 브라우저 계정 메뉴 [PC에 앱 설치] // APP-앱내려받기버튼: 계정 메뉴 '앱 내려받기'(윈도우 PC는 보조 프로그램)
 import './keyboard-keys.js'; // UI-PC손맛묶음 ②: 전체 검색 단축키·본문으로 가기·목록 ↑↓·Enter
@@ -467,28 +467,7 @@ if(appNav){
     event.preventDefault();openNavMenu(target,at);
   });
 }
-// 폰 [메뉴] 창: 줄을 길게 눌러 끌면 바로 위 메뉴 ↔ 아래 붙는 메뉴 순서가 바뀐다(메뉴 편집 창 끌기와 같은 부품·같은 저장). 하단바 칸은 이 창에 없다(칸 수 제한·숨김 규칙 그대로).
-// 처음 모양(index.html)의 줄에는 id 표시가 없어 여기서 달고, 순서를 바꾼 뒤에는 menu-layout.js가 줄을 만들 때 단다.
-const tagSheet=()=>sheetNav?.querySelectorAll('button[data-view],button[data-basket-kind-nav]').forEach(button=>{if(!button.dataset.reorderId)button.dataset.reorderId=button.dataset.basketKindNav==='note'?'note':button.dataset.menuId||button.dataset.view}); // NAV-파일·읽기합침: 하위 줄 칸은 칸 이름
-function sheetDropAt(x,y,dragEl){
-  const line=sheetNav.querySelector('[data-menu-tail-line]');
-  const items=[...sheetNav.querySelectorAll('[data-reorder-id]')].filter(btn=>btn!==dragEl);
-  // FBB2: 위 메뉴가 비어 선이 없으면(data-sheet-tail-only) 창의 줄은 모두 아래 붙는 메뉴다.
-  const tailOnly=!line&&sheetNav.hasAttribute('data-sheet-tail-only');
-  const upper=tailOnly?[]:line?items.filter(btn=>!!(btn.compareDocumentPosition(line)&Node.DOCUMENT_POSITION_FOLLOWING)):items;
-  // [메뉴] 창은 두 칸 격자일 수 있어(폰 폭) 가로·세로를 함께 본다(dropIndexGrid).
-  const at=dropIndexGrid(items.map(btn=>btn.getBoundingClientRect()),x,y);
-  // 위 메뉴 끝 ↔ 아래 붙는 메뉴 첫 줄 사이(선 위·아래 어디서나 같은 자리 번호)에서는 선보다 아래쪽에서 놓았을 때만 아래 칸.
-  const part=tailOnly||line&&(at>upper.length||(at===upper.length&&y>=line.getBoundingClientRect().top))?'tail':'rest';
-  const list=part==='tail'?items.slice(upper.length):upper,index=part==='tail'?at-upper.length:at;
-  const before=list[index]||null;
-  return {listId:part,index,before,after:before?null:list.at(-1)||null};
-}
-if(sheetNav){
-  tagSheet();window.addEventListener('kptu:menu-layout-applied',tagSheet);
-  mountReorder(sheetNav,{whole:true,early:true,itemSelector:'button[data-reorder-id]',scroller:()=>mobilePanel,resolve:sheetDropAt,
-    onDrop:({id,list,index})=>{dragEndedAt=performance.now();window.KPTUMenuLayout?.moveFromSheet(id,list,index)}}); // FBB1: 펼친 폴드면 하단바로 올라간 칸만큼 자리를 맞춘다 // 끌기를 마친 뒤 따라오는 클릭은 위 닫기 처리가 삼킨다(dragEndedAt)
-}
+// MENU-폰막대(요청 4123번): 폰 [메뉴] 창에는 메뉴 줄이 없어(모두 하단바) 창 안 줄 끌기도 없다. 순서 바꾸기는 [메뉴 수정](설정 화면)·PC 왼쪽 메뉴 끌기.
 syncMobile();
 placeSidebar();
 function closeAccount(then,fromBack=false){

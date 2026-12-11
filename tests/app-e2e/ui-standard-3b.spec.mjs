@@ -57,11 +57,11 @@ const loaded=(page,view)=>expect.poll(()=>page.evaluate(v=>window.KPTUViewLoader
 const box=locator=>locator.evaluate(el=>{const r=el.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,width:r.width,height:r.height};});
 const token=(page,name)=>page.evaluate(name=>{const e=document.createElement('span');e.style.color=`var(${name})`;document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c;},name);
 
-test('폰 하단 탭 6칸: 탭 아이콘 색, [메뉴] 탭이 메뉴 창을 열고 오른쪽 위 ☰는 없다',async({page})=>{
+test('폰 하단 탭(모든 메뉴): 탭 아이콘 색, [메뉴] 탭이 메뉴 창을 열고 오른쪽 위 ☰는 없다',async({page})=>{
  const {errors}=await boot(page,390);
  const tabs=page.locator('.mobile-tabs > button');
  // MULTI-하단바기본노트(명진 11/13 15:24)·S68-37(명진 11/23): 메뉴를 바꾸지 않은 계정의 하단바는 홈·노트·일정·자료실·사진.
- await expect(tabs).toHaveText(['홈','노트','일정','파일','사진','메뉴']); // NAV-파일·읽기합침: 자료실 자리는 [파일]
+ await expect(tabs).toHaveText(['홈','노트','일정','파일','사진','읽기','조직·사업','메뉴']); // NAV-파일·읽기합침: 자료실 자리는 [파일] · MENU-폰막대(요청 4123번): 숨긴 메뉴 뺀 모든 메뉴
  for(const tab of await tabs.all()){const b=await box(tab);expect(b.width).toBeGreaterThanOrEqual(44);expect(b.height).toBeGreaterThanOrEqual(44);}
  // 8-9e-3(사용자 결정): 바구니 아이콘도 다른 탭과 같다 — 고르지 않으면 회색(흐린 색), 고르면 같은 선택 색. 바구니 종류 색(주황)은 쓰지 않는다.
  const tabColor=view=>page.locator(view==='note'?'.mobile-tabs [data-basket-kind-nav="note"] svg':`.mobile-tabs [data-view="${view}"] svg`).evaluate(el=>getComputedStyle(el).color);
@@ -71,9 +71,10 @@ test('폰 하단 탭 6칸: 탭 아이콘 색, [메뉴] 탭이 메뉴 창을 열�
  const menuTab=page.locator('#mobileMenuTab');await expect(menuTab).toHaveAttribute('aria-expanded','false');
  await menuTab.click();await expect(page.locator('#mobileMenu')).toBeVisible();await expect(menuTab).toHaveAttribute('aria-expanded','true');
  // MULTI-하단바기본노트: 노트는 하단바로. NAV-잊지말기메뉴뺌: [잊지 말기] 칸은 없다(홈 줄로만).
- await expect(page.locator('#mobileMenu nav button:visible')).toHaveText(['읽기','조직·사업']); // NAV-파일안브리핑 · NAV-파일·읽기합침
+ // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바라 창에 메뉴 줄이 없다. 창 줄 [내 프로필]을 누르면 창이 닫히고 그 화면.
+ await expect(page.locator('#mobileMenu nav')).toHaveCount(0);
  await page.keyboard.press('Escape');await expect(page.locator('#mobileMenu')).toBeHidden();await expect(menuTab).toBeFocused();await expect(menuTab).toHaveAttribute('aria-expanded','false');
- await menuTab.click();await page.locator('#mobileMenu [data-view="team"]').click();await loaded(page,'team');await expect(page.locator('#mobileMenu')).toBeHidden();
+ await menuTab.click();await page.locator('#mobileMenu [data-profile-open]').click();await expect(page.locator('#profileView')).toBeVisible();await expect(page.locator('#mobileMenu')).toBeHidden();
  await openForget(page);await loaded(page,'basket');await expect(page.locator('.mobile-tabs [aria-current="page"]')).toHaveCount(0);
  await page.locator('.mobile-tabs [data-basket-kind-nav="note"]').click();await expect(page.locator('.mobile-tabs [data-basket-kind-nav="note"]')).toHaveAttribute('aria-current','page');
  expect(errors).toEqual([]);
@@ -186,8 +187,8 @@ test('동그란 [+]: 하단 탭 바로 위 오른쪽, 보이는 원 36px·누르
 // S71-35 ORG-조직관리로모으기: 맨 위 [+ 담당조직]은 없앴다 — 추가는 ⋯ 맨 위 '새 담당조직'.
 test('담당조직: 폰 맨 위에 [+ 담당조직]은 없고 ⋯ 맨 위 \'새 담당조직\'이 추가 창을 연다, 옛 글자 링크는 없음',async({page})=>{
  const {errors}=await boot(page,390);
- // S68-37: 새 계정 하단바에는 조직 관리 칸이 없어 [메뉴] 창에서 연다.
- await page.locator('#mobileMenuTab').click();await page.locator('#mobileMenu [data-view="team"]').click();await loaded(page,'team');
+ // MENU-폰막대(요청 4123번): [조직·사업]은 하단바 칸.
+ await page.locator('.mobile-tabs [data-view="team"]').click();await loaded(page,'team');
  await expect(page.locator('#soAddOrg,#soAddOrgLink,.so-add-link')).toHaveCount(0);
  await expect(page.locator('#soOrganizationList')).toBeVisible();
  await page.locator('#soTeamMore').click();const menu=page.locator('#soTeamMenu');await expect(menu).toBeVisible();
