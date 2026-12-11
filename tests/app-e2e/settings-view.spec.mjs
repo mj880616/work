@@ -63,8 +63,8 @@ for(const who of ['운영자','일반 사용자']){
     expect(await groupsOf(page)).toEqual(first);
     // 설정 화면에는 업데이트 줄이 없다(계정 메뉴로 옮김).
     await expect(view.locator('[data-whatsnew-open]')).toHaveCount(0);
-    // 운영자 줄만 운영자 표시(공용 ds-ops-only).
-    expect(await view.locator('.sl-row.ds-ops-only .sl-label').allTextContents()).toEqual(operator?['가입자 현황','받은 의견']:[]);
+    // 요청 4021(2026-12-10 사용자 '운영자 줄 회색 음영 없애기'): 운영자 줄도 음영 표시가 없다 — 구분은 [운영자] 묶음 제목.
+    await expect(view.locator('.ds-ops-only')).toHaveCount(0);
     // 옮긴 줄은 앱 전체에 한 벌(설정 화면)뿐.
     await expect(page.locator(MOVED)).toHaveCount(operator?6:4);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
