@@ -80,9 +80,9 @@ for (const [name, size] of [['PC 1280', {width: 1280, height: 860}], ['폰 412',
     await expect(field.locator(':scope > *').first()).toHaveText(text);
   }
 
-  test('TB1 회차 노트·조직 노트: 맨 위 빈 줄을 눌러 바로 쓰고 저장하면 그 글이 결과 블록·날짜 줄 위에 남는다', async ({page}) => {
+  test('TB1 회차 노트: 맨 위 빈 줄을 눌러 바로 쓰고 저장하면 그 글이 결과 블록 위에 남는다', async ({page}) => {
     const f = await fixture(page);
-    let field = await openEdit(page, REP);
+    const field = await openEdit(page, REP);
     await writeTop(page, field, '손 메모');
     await press(page.locator('[data-note-detail] [data-note-save]'));
     // 회차 노트는 보통 노트 저장(PATCH, 서버 지킴이가 결과 블록은 글자 그대로인지 본다).
@@ -91,9 +91,14 @@ for (const [name, size] of [['PC 1280', {width: 1280, height: 860}], ['폰 412',
     expect(rep.slice(0, 2).map(n => n.type)).toEqual(['paragraph', 'record_body']); // 끝 빈 줄은 편집기가 늘 둔다
     expect(rep[0].content).toEqual([{type: 'text', text: '손 메모'}]);
     expect(rep[1]).toEqual(body(REP));
-    await page.evaluate(() => history.back());
-    await expect(page.locator('[data-note-detail]')).toBeHidden();
-    field = await openEdit(page, ORG);
+    // 저장이 끝나 읽기 화면으로 돌아온 뒤에만 끝낸다.
+    await expect(page.locator('[data-note-detail] [data-basket-read-text]')).toContainText('손 메모');
+    expect(f.errors).toEqual([]);
+  });
+
+  test('TB1b 조직 노트: 맨 위 빈 줄을 눌러 바로 쓰고 저장하면 그 글이 날짜 줄 위에 남는다', async ({page}) => {
+    const f = await fixture(page);
+    const field = await openEdit(page, ORG);
     await writeTop(page, field, '조직 메모');
     await press(page.locator('[data-note-detail] [data-note-save]'));
     // 조직 노트(날짜 줄)는 서버 함수 하나로 저장.
