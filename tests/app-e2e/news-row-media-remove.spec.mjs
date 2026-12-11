@@ -68,7 +68,10 @@ test('목록 줄 우클릭 [매체 삭제] 1280: 맨 끝 경고색 → 확인 �
 
   // 표준 R2: 알림 [되돌리기] = 다시 켬(같은 서버 길). 다시 열면 같은 항목.
   await page.locator('#kptuNotice .kptu-notice-undo').click();
-  await expect.poll(() => server.sources.get('news-fake-a').enabled).toBe(true);
+  // 화면 쪽 매체 표가 다시 켜진 표시 = '되돌렸어요' 알림(서버 답을 받아 화면 표를 고친 뒤 띄운다). 가짜 서버 값은 요청이 닿을 때 이미 바뀌어,
+  // 그것만 보고 줄 메뉴를 열면 화면 갱신보다 앞서 [매체 삭제]가 아직 빠진 메뉴를 읽는다(main #13141에서 남, #4132 — 글 보기 쪽 #3925와 같은 경우).
+  await expect(page.locator('#kptuNotice')).toContainText('되돌렸어요');
+  expect(server.sources.get('news-fake-a').enabled).toBe(true);
   expect(patches(server, before).length).toBe(2);
   expect(await rightClick(page, 'c1')).toEqual(list);
   await page.keyboard.press('Escape');
