@@ -1966,7 +1966,7 @@ jobs:
           grep -Fq "function scheduleCalendarRender(){if(calendarFrame)return;calendarFrame=requestAnimationFrame(()=>{calendarFrame=0;renderCalendar()})}" app/team.js
           grep -Fq "function renderCalendar(){if(calendarFrame){cancelAnimationFrame(calendarFrame);calendarFrame=0}" app/team.js
           grep -q "window.KPTUCalendarPersistence={paint:" app/calendar-persistence.js
-          grep -q "window.KPTUCalendarDayOverflow={apply,open}" app/calendar-day-overflow.js
+          grep -q "window.KPTUCalendarDayOverflow={apply,open,refresh}" app/calendar-day-overflow.js
           grep -q "id=\"googleCalendarPanel\"" app/team.js
           grep -q "visualViewport" app/calendar-month-view.js
           grep -q "cmvLaneSlots" app/calendar-month-view.js
