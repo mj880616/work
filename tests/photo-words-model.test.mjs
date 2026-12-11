@@ -1,7 +1,7 @@
 // S73-129 PHOTO-찾는말 ③: 찾는 말 칩 규칙(photo-words-model.mjs)·서버 찾기 물음(photo-find-query.mjs). 가짜 낱말·가짜 열쇠만.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {tidyWord, splitWords, wordTarget, chipsOf, planAdd, planRemove, planRestore, planEdit, chipName, ME_MAX} from '../app/photo-words-model.mjs';
+import {tidyWord, splitWords, wordTarget, chipsOf, planAdd, planRemove, planRestore, planEdit, chipName, ME_MAX, nearbyOf, suggestWords} from '../app/photo-words-model.mjs';
 import {findWords, findQueries, mergeFound, keysBySource, foundText, FIND_LIMIT} from '../app/photo-find-query.mjs';
 
 const row = (id, word, origin = 'me', extra = {}) => ({id, word, origin, hidden_at: null, created_at: `2026-11-30T00:00:0${id.slice(-1)}Z`, ...extra});
@@ -87,4 +87,25 @@ test('PHO3 ② 자동 말 고치기 = 짝 기록(learn) 함께 · 이미 있는 
   assert.deepEqual(planEdit(rows, rows[0], '가짜B'), [{op: 'hide', id: 'w1'}, {op: 'learn', from: 'Fake', to: '가짜B'}]);
   assert.deepEqual(planEdit(rows, rows[0], 'fake'), [{op: 'hide', id: 'w1'}, {op: 'insert', word: 'fake'}]);
   assert.equal(planEdit(rows, rows[1], '가짜C').some(op => op.op === 'learn'), false);
+});
+
+test('PHO3 ③ 가까운 사진: 같은 날·30분 안·둘 다 위치 있으면 200m 안, 어림 시각·자기 자신·모르는 출처 제외, 가까운 순', () => {
+  const p = (id, at, extra = {}) => ({id, key: id, source: 'onedrive', day: at.slice(0, 10), taken_at: at, ...extra});
+  const me = p('A', '2026-10-30T03:00:00.000Z', {lat: 37.5, lon: 127});
+  const list = [me, p('B', '2026-10-30T03:20:00.000Z'), p('C', '2026-10-30T03:31:00.000Z'), p('D', '2026-10-30T02:50:00.000Z', {lat: 37.5005, lon: 127}),
+    p('E', '2026-10-30T03:05:00.000Z', {lat: 37.6, lon: 127}), p('F', '2026-10-30T03:01:00.000Z', {approx: true}), p('G', '2026-10-30T03:02:00.000Z', {source: 'upload'})];
+  assert.deepEqual(nearbyOf(me, list).map(x => x.id), ['D', 'B']);
+  assert.deepEqual(nearbyOf({...me, approx: true}, list), []);
+  // 날이 바뀌면(자정 너머) 같은 날이 아니다.
+  const late = p('X', '2026-10-30T23:50:00.000Z'), next = p('Y', '2026-10-31T00:05:00.000Z');
+  assert.deepEqual(nearbyOf(late, [late, next]), []);
+});
+
+test('PHO3 ③ 추천 말: 가까운 사진의 내 말만(자동·숨김 빼고), 이 사진에 있는 말·숨긴 말·거절한 말 빼고, 많이 붙은 순 5개', () => {
+  const r = (key, word, origin = 'me', extra = {}) => ({source: 'onedrive', item_key: key, word, origin, hidden_at: null, ...extra});
+  const own = [r('A', '가짜산책'), r('A', '가짜개', 'auto', {hidden_at: 'x'})];
+  const near = [r('B', '가짜바다'), r('C', '가짜바다'), r('B', '가짜노을'), r('B', '가짜자동', 'auto'), r('C', '가짜숨김', 'me', {hidden_at: 'x'}),
+    r('B', '가짜산책'), r('C', '가짜개'), r('B', '가짜거절'), r('D', '가짜1'), r('D', '가짜2'), r('D', '가짜3'), r('D', '가짜4')];
+  assert.deepEqual(suggestWords(own, near, ['가짜거절']), ['가짜바다', '가짜노을', '가짜1', '가짜2', '가짜3']);
+  assert.deepEqual(suggestWords(own, [], []), []);
 });

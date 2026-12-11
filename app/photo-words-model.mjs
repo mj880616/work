@@ -88,3 +88,48 @@ export function withCopyWords(own, copyRows) {
   for (const r of rest) { if (r.hidden_at || block.has(key(r))) continue; block.add(key(r)); out.push(r); }
   return out;
 }
+
+// ---- PHO3 ③(요청 4092번): 같은 자리·같은 때 번짐 — 가까운 사진에 내가 단 말을 '추천'(점선 칩)으로 ----
+// 가까운 사진 = 같은 찍은 날, 찍은 때 NEAR_MIN분 안, 둘 다 위치(lat·lon)가 있으면 NEAR_METERS 안. 찍은 때가 어림(approx)이거나 없으면 대지 않는다.
+// 추천 = 가까운 사진들의 내 말(숨김 아님) 중 이 사진에 없는 것(숨긴 자동 말 포함 — 지운 말은 추천 안 함)·거절(✕)하지 않은 것. 많이 붙은 순 SUGGEST_MAX개.
+export const NEAR_MIN = 30;
+export const NEAR_METERS = 200;
+export const NEAR_MAX = 40;
+export const SUGGEST_MAX = 5;
+const timeOf = it => (it && !it.approx && typeof it.taken_at === 'string' ? Date.parse(it.taken_at) : NaN);
+const hasPlace = it => Number.isFinite(it?.lat) && Number.isFinite(it?.lon);
+function meters(a, b) {
+  const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+export function nearbyOf(item, list, {minutes = NEAR_MIN, distance = NEAR_METERS, max = NEAR_MAX} = {}) {
+  const t = timeOf(item), me = wordTarget(item);
+  if (!Number.isFinite(t) || !me || !Array.isArray(list)) return [];
+  const span = minutes * 60000, out = [];
+  for (const it of list) {
+    if (!it || it === item || (it.id != null && it.id === item.id)) continue;
+    const tt = timeOf(it), tg = wordTarget(it);
+    if (!Number.isFinite(tt) || !tg || Math.abs(tt - t) > span) continue;
+    if ((it.day || '') !== (item.day || '')) continue;
+    if (tg.source === me.source && tg.key === me.key) continue;
+    if (hasPlace(item) && hasPlace(it) && meters(item, it) > distance) continue;
+    out.push({it, d: Math.abs(tt - t)});
+  }
+  return out.sort((a, b) => a.d - b.d).slice(0, max).map(x => x.it);
+}
+export function suggestWords(ownRows, nearRows, skips = [], {max = SUGGEST_MAX} = {}) {
+  const key = w => String(w ?? '').toLowerCase();
+  const block = new Set([...(Array.isArray(ownRows) ? ownRows : []).map(r => key(r?.word)), ...(Array.isArray(skips) ? skips : []).map(key)]);
+  const hits = new Map();
+  for (const r of Array.isArray(nearRows) ? nearRows : []) {
+    if (!r || typeof r.word !== 'string' || r.origin === 'auto' || r.hidden_at || !tidyWord(r.word)) continue;
+    const k = key(r.word);
+    if (block.has(k)) continue;
+    if (!hits.has(k)) hits.set(k, {word: r.word, on: new Set(), at: hits.size});
+    hits.get(k).on.add(`${r.source}|${r.item_key}`);
+  }
+  return [...hits.values()].sort((a, b) => b.on.size - a.on.size || a.at - b.at).slice(0, max).map(h => h.word);
+}
+// 추천 칩 글(화면 읽기 이름).
+export const suggestName = word => `추천 찾는 말 ${word}`;

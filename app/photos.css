@@ -237,7 +237,11 @@
 .photo-info-dialog .pi-words[hidden]{display:none}
 .photo-info-dialog .pi-words-lab{margin:0;font-size:var(--ds-text-meta);font-weight:var(--ds-weight-regular);color:var(--kptu-muted)}
 :is(.photo-info-dialog,.diary-viewer-info) .pi-chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-chip-row-gap)}
-:is(.photo-info-dialog,.diary-viewer-info) .pi-chip{display:inline-flex;align-items:center;height:var(--ds-chip-row-height);border-radius:var(--ds-chip-radius);font-size:var(--ds-text-meta);overflow:hidden}
+:is(.photo-info-dialog,.diary-viewer-info) .pi-chip{display:inline-flex;align-items:center;height:var(--ds-chip-row-height);border-radius:var(--ds-chip-radius);font-size:var(--ds-text-meta)}
+/* PHO3-fix(UI-버튼기준): 찾는 말 칩 안 누르는 칸 — 보이는 칩은 --ds-chip-row-height 그대로 두고, 칩 안 단추는 칩 높이를 채우며 누르는 범위는 ::after로 --kptu-touch-target. 범위가 칩 밖으로 나가야 해 칩은 잘라 내지 않는다(옛 overflow:hidden이 단추를 칩 높이 안으로 잘라 폰에서 19~26px만 눌렸다). 크게 보기 정보 칸·정보 수정 창 공통. */
+:is(.photo-info-dialog,.diary-viewer-info) .pi-chip > button{position:relative;align-self:stretch}
+:is(.photo-info-dialog,.diary-viewer-info) :is(button.pi-chip,.pi-chip-add){position:relative}
+:is(.photo-info-dialog,.diary-viewer-info) :is(.pi-chip > button,button.pi-chip,.pi-chip-add)::after{content:"";position:absolute;left:0;right:0;top:calc(50% - var(--kptu-touch-target) / 2);bottom:calc(50% - var(--kptu-touch-target) / 2)}
 :is(.photo-info-dialog,.diary-viewer-info) .pi-chip.me{background:var(--kptu-primary-soft);border:1px solid color-mix(in srgb,var(--kptu-primary) 35%,transparent);color:var(--kptu-primary-ink,var(--kptu-ink))}
 /* 자동 칩 색은 놓인 바탕이 정한다(칩 규칙은 이 한 곳): 밝은 창 = --ds-word-chip-auto-*, 크게 보기 검은 무대 = --ds-photo-ink·--ds-photo-muted. */
 .photo-info-dialog{--pi-auto-ink:var(--ds-word-chip-auto-ink);--pi-auto-tag:var(--ds-word-chip-auto-tag);--pi-auto-line:var(--ds-word-chip-auto-line)}
@@ -344,6 +348,8 @@
 #appView #photosView .diary-viewer-info .pi-chip-add{padding:0 var(--ds-chip-row-pad-x);height:var(--ds-chip-row-height);color:var(--ds-photo-ink)}
 #appView #photosView .diary-viewer-info .pi-chip-input{font-size:var(--ds-text-meta);min-height:0;height:100%;padding:0 var(--ds-chip-row-pad-x);border:0;background:transparent;color:inherit;width:9em;max-width:100%;outline:0}
 #appView #photosView .diary-viewer-info .pi-chip[data-strip-editing]{outline:1px solid var(--ds-photo-ink)}
+/* PHO3 ③(요청 4092번): 추천 칩 — 자동 칩(긴 점선·'자동')과 구분해 짧은 점선(dotted)·'추천'. 글자는 자동 칩과 같은 대비. */
+#appView #photosView .diary-viewer-info .pi-chip.sug{background:transparent;border:1px dotted var(--pi-auto-ink);color:var(--pi-auto-ink)}
 @keyframes pi-wiggle{from{transform:rotate(-1.5deg)}to{transform:rotate(1.5deg)}}
 @media (prefers-reduced-motion:no-preference){
   #appView #photosView .diary-viewer-info dd[data-editing=all] .pi-chip:not([data-strip-editing]){animation:pi-wiggle .16s ease-in-out infinite alternate}
