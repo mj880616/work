@@ -35,7 +35,7 @@ function wordsServer() {
 }
 
 async function fixture(page, { many = false } = {}) {
-  const state = { errors: [], lib: [], picks: [], posts: [], patches: [], deletes: [], finds: [], learns: [], failPost: false };
+  const state = { errors: [], lib: [], picks: [], posts: [], patches: [], deletes: [], finds: [], learns: [], skips: [], skipPosts: [], failPost: false };
   const first = many ? [PAGE[0], ...MANY, PAGE[1]] : PAGE;
   const words = wordsServer();
   words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'OLD1', word: '가짜말', origin: 'me' });
@@ -64,6 +64,13 @@ async function fixture(page, { many = false } = {}) {
       const items = [...keys.values()].filter(x => x.set.size === b.p_words.length).map(x => ({ s: x.s, k: x.k, d: ALL.find(p => p.id === x.k)?.day || null, w: 'word' }));
       return r.fulfill({ json: { items, more: false } });
     });
+    // PHO3 ③: 거절한 추천 표(app_photo_word_skips) — 주인 한 작업공간, 메모리 줄.
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_photo_word_skips', r => {
+      const req = r.request(), u = new URL(req.url()), eq = name => (u.searchParams.get(name) || '').replace(/^eq\./, '');
+      if (req.method() === 'GET') return r.fulfill({ json: state.skips.filter(x => x.workspace_id === eq('workspace_id') && x.source === eq('source') && x.item_key === eq('item_key')).map(x => ({ word: x.word })) });
+      if (req.method() === 'POST') { const b = req.postDataJSON(); state.skipPosts.push(b); if (!state.skips.some(x => x.item_key === b.item_key && x.word === b.word)) state.skips.push(b); return r.fulfill({ status: 201, body: '' }); }
+      return r.fulfill({ status: 405, body: '' });
+    });
     // PHO3 ②: 자동 말을 고치면 짝 기록 함수(app_photo_word_learn) 한 번.
     await page.route(u => u.origin === SB && u.pathname === '/rest/v1/rpc/app_photo_word_learn', r => { state.learns.push(r.request().postDataJSON()); return state.failLearn ? r.fulfill({ status: 404, json: { code: 'PGRST202', message: 'not found' } }) : r.fulfill({ status: 204, body: '' }); });
     await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_photo_words', async r => {
@@ -73,8 +80,8 @@ async function fixture(page, { many = false } = {}) {
         const keyQ = u.searchParams.get('item_key') || '';
         // item_key=in.("a","b") — 여러 장 공통 말 읽기.
         const keys = keyQ.startsWith('in.(') ? [...keyQ.slice(4, -1).matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(x => x[1].replace(/\\(.)/g, '$1')) : [eq('item_key')];
-        const live = u.searchParams.get('hidden_at') === 'is.null';
-        return r.fulfill({ json: words.rows.filter(x => x.workspace_id === eq('workspace_id') && x.source === eq('source') && keys.includes(x.item_key) && (!live || !x.hidden_at)) });
+        const live = u.searchParams.get('hidden_at') === 'is.null', origin = u.searchParams.get('origin') ? eq('origin') : null;
+        return r.fulfill({ json: words.rows.filter(x => x.workspace_id === eq('workspace_id') && x.source === eq('source') && keys.includes(x.item_key) && (!live || !x.hidden_at) && (!origin || x.origin === origin)) });
       }
       if (m === 'POST') {
         if (state.failPost) return r.fulfill({ status: 403, json: { code: '42501', message: 'permission denied' } });
@@ -201,6 +208,13 @@ async function openViewerInfo(page, id) {
 }
 const infoNames = page => infoPanel(page).evaluate(dl => [...dl.querySelectorAll('dt')].map(dt => dt.textContent));
 const infoChips = page => infoPanel(page).locator('dd[data-strip-words] .pi-chip');
+// PHO3-fix(UI-버튼기준): 누르는 칸 세로 범위 — 단추 가운데 세로줄에서 위아래 --kptu-touch-target/2-1 지점까지 그 단추가 눌리는지(::after 범위 포함).
+const tapSpan = loc => loc.evaluate(el => {
+  const t = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kptu-touch-target'));
+  const r = el.getBoundingClientRect(), x = r.left + r.width / 2, cy = r.top + r.height / 2, half = t / 2 - 1;
+  const hit = y => el.contains(document.elementFromPoint(x, y));
+  return { target: t, visible: Math.round(r.height), ok: hit(cy - half) && hit(cy + half) && hit(cy) };
+});
 
 for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 }, true], ['PC 1280', { width: 1280, height: 860 }, false]]) {
   test.describe(name, () => {
@@ -580,6 +594,80 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       await expect.poll(() => chipTexts(dlg)).toEqual(['가짜산책×', '가짜고양이×']);
       expect(state.posts.some(p => p.word === '가짜고양이' && p.origin === 'me')).toBe(true);
       await expect(page.locator('.kptu-notice:not([hidden])', { hasText: '찾는 말을 저장하지 못했어요' })).toHaveCount(0);
+      expect(state.errors).toEqual([]);
+    });
+
+    test('PHO3 ③ 같은 날 30분 안 사진의 내 말 = 추천(점선·추천) · 누르면 내 말로 저장 · ×는 서버에 거절 기록, 다시 열어도 안 보임 · 먼 사진엔 추천 없음', async ({ page }) => {
+      const state = await fixture(page, { many: true });
+      // M01 01:00, M02 01:05, M03 01:10 … 5분 간격. M02·M03에 내 말, M03에는 자동 말(추천 안 됨).
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M02', word: '가짜소풍', origin: 'me' });
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M03', word: '가짜소풍', origin: 'me' });
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M03', word: '가짜공원', origin: 'me' });
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M03', word: '가짜나무', origin: 'auto', label: 'clip:1:food-0001' });
+      await openPhotos(page);
+      await expect(cells(page).first()).toBeVisible();
+      await openViewerInfo(page, 'M01');
+      const sug = infoPanel(page).locator('dd[data-strip-words] .pi-chip.sug');
+      await expect(sug).toHaveText(['추천가짜소풍×', '추천가짜공원×']); // 많이 붙은 순, 자동 말은 추천 안 함
+      // 모양 구분: 추천 = 짧은 점선(dotted), 자동 = 긴 점선(dashed).
+      // 정보 칸은 앞뒤 사진 찾는 말이 오면 다시 그려(칩 요소가 바뀜) 한 번 읽은 요소가 떨어져 나갈 수 있다 — 다시 찾아 재는 단언으로.
+      await expect(sug.first()).toHaveCSS('border-top-style', 'dotted');
+      // 누르면 그 사진의 내 말로 저장(POST origin me) → 추천에서 빠지고 내 말 칩.
+      await sug.first().locator('[data-strip-sug-add]').click();
+      await expect.poll(() => state.posts.some(p => p.item_key === 'M01' && p.word === '가짜소풍' && p.origin === 'me' && p.workspace_id === 'w')).toBe(true);
+      await expect(infoPanel(page).locator('.pi-chip.me')).toHaveText(['가짜소풍']);
+      await expect(sug).toHaveText(['추천가짜공원×']);
+      // × = 이 사진에 다시 추천 안 함(서버 기록 한 줄, 작은 글자).
+      await sug.first().locator('[data-strip-sug-x]').click();
+      await expect(sug).toHaveCount(0);
+      await expect.poll(() => state.skipPosts).toEqual([{ workspace_id: 'w', source: 'onedrive', item_key: 'M01', word: '가짜공원' }]);
+      await viewer(page).locator('[data-diary-viewer-close]').click();
+      await expect(viewer(page)).toBeHidden();
+      await openViewerInfo(page, 'M01');
+      await expect(infoPanel(page).locator('.pi-chip.me')).toHaveText(['가짜소풍']);
+      await expect(sug).toHaveCount(0);
+      await viewer(page).locator('[data-diary-viewer-close]').click();
+      await expect(viewer(page)).toBeHidden();
+      // 먼 사진(M27, 2시간 넘게 뒤)에는 추천이 없다.
+      await openViewerInfo(page, 'M27');
+      await expect(infoPanel(page).locator('dd[data-strip-words] [data-strip-word-add]')).toHaveCount(1);
+      await expect(sug).toHaveCount(0);
+      expect(state.errors).toEqual([]);
+    });
+
+    test('PHO3-fix 찾는 말 칩 안 누르는 칸: 보이는 칩은 낮게 그대로, 누르는 범위는 기준 높이(--kptu-touch-target) — 추천 칩 [붙이기]·[×], 내 말 칩, [+], 고치는 상태 칩·×, 정보 수정 창 칩', async ({ page }) => {
+      const state = await fixture(page, { many: true });
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M02', word: '가짜소풍', origin: 'me' });
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M01', word: '가짜바다', origin: 'me' });
+      await openPhotos(page);
+      await expect(cells(page).first()).toBeVisible();
+      await openViewerInfo(page, 'M01');
+      const sug = infoPanel(page).locator('dd[data-strip-words] .pi-chip.sug');
+      await expect(sug).toHaveText(['추천가짜소풍×']);
+      const check = async (loc, name) => {
+        const s = await tapSpan(loc);
+        expect(s.visible, `${name} 보이는 높이는 칩 높이 그대로`).toBeLessThan(s.target);
+        expect(s.ok, `${name} 누르는 범위 ≥ ${s.target}px`).toBe(true);
+      };
+      await check(sug.first().locator('[data-strip-sug-add]'), '추천 [붙이기]');
+      await check(sug.first().locator('[data-strip-sug-x]'), '추천 [×]');
+      await check(infoPanel(page).locator('dd[data-strip-words] .pi-chip.me'), '내 말 칩');
+      await check(infoPanel(page).locator('dd[data-strip-words] [data-strip-word-add]'), '[+]');
+      // 꾹 누르기 = 고치는 상태: 칩 안 [수정]·[×]도 같은 기준.
+      const at = await infoPanel(page).locator('dd[data-strip-words] .pi-chip.me').boundingBox();
+      await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+      await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+      await expect(infoPanel(page).locator('dd[data-strip-words]')).toHaveAttribute('data-editing', 'all');
+      await check(infoPanel(page).locator('[data-strip-word-x]').first(), '고치는 상태 [×]');
+      await page.keyboard.press('Escape');
+      await viewer(page).locator('[data-diary-viewer-close]').click().catch(() => {});
+      await expect(viewer(page)).toBeHidden();
+      // 정보 수정 창(같은 칩 부품): 칩 [수정]·[×]·[+ 추가].
+      const dlg = await openInfo(page, 'M01');
+      await expect(dlg.locator('[data-pi-chips] .pi-chip')).toHaveCount(1);
+      await check(dlg.locator('[data-pi-word-edit]').first(), '정보 수정 창 칩');
+      await check(dlg.locator('[data-pi-word-del]').first(), '정보 수정 창 [×]');
+      await check(dlg.locator('[data-pi-word-add]'), '정보 수정 창 [+ 추가]');
       expect(state.errors).toEqual([]);
     });
 
