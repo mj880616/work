@@ -57,7 +57,8 @@ test('① ▾: 고를 거리를 여는 버튼은 이름 뒤 작은 ▾(읽어 �
   const rule = css.match(/:is\([^{]*lu-select-act\[aria-haspopup\][^{]*\)::before\{[^}]*\}/)?.[0] || '';
   for (const sel of ['data-manual-task-day="week"', 'data-gt-due-quick="week"']) assert.ok(rule.includes(sel), sel);
   assert.match(rule, /content:"▾" \/ ""/);
-  assert.match(read('app/topbar-actions.css'), /\.account-action\[data-theme-open\]::before\{content:"▾";content:"▾" \/ ""/);
+  // UIU3(요청 3638 ① B): [화면 색]은 설정 화면의 들어가는 줄(›)이라 ▾를 붙이지 않는다.
+  assert.doesNotMatch(read('app/topbar-actions.css'), /\[data-theme-open\]::before/);
   const top = read('app/topbar-actions.js');
   assert.match(top, /import \{isWide,placeAnchored,followAnchor,clearAnchored\} from '\.\/anchored-popup\.js'/);
   assert.match(top, /anchorTheme\(focusTrigger\);/);

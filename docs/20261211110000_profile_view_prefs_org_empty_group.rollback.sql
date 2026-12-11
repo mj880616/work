@@ -11,7 +11,7 @@ begin
       where version = '20261211110000' and name = 'profile_view_prefs_org_empty_group') <> 1 then
     raise exception 'PROFILE_VIEW_PREFS_ORG_EMPTY_GROUP_ROLLBACK_BLOCKED: migration record differs';
   end if;
-  if exists (select 1 from public.app_profiles where view_prefs @? 'strict $.org_order.groups[*] ? (@.orgs.size() == 0)') then
+  if exists (select 1 from public.app_profiles where view_prefs @? 'lax $.org_order.groups[*] ? (@.orgs.size() == 0)') then
     raise exception 'PROFILE_VIEW_PREFS_ORG_EMPTY_GROUP_ROLLBACK_BLOCKED: empty list section saved; decide it first';
   end if;
 end
