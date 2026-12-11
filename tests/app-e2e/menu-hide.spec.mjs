@@ -10,13 +10,13 @@ async function openEdit(page,width){
   await clickSettingsRow(page,'[data-menu-edit-open]'); // UIU3(요청 3638 ① B): 메뉴 수정은 설정 화면 줄
   await expect(modal(page)).toBeVisible();
 }
-// [메뉴] 창과 PC 왼쪽 메뉴에 그려진 메뉴 이름, 그리고 '숨긴 메뉴' 글자가 든 줄(있으면 안 됨).
+// 폰 하단바와 PC 왼쪽 메뉴에 그려진 메뉴 이름, 그리고 '숨긴 메뉴' 글자가 든 줄(있으면 안 됨). MENU-폰막대(요청 4123번): 폰 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음).
 const placed=page=>page.evaluate(()=>{
   const view=el=>el.dataset.view||el.dataset.basketKindNav||'';
-  const sheet=document.querySelector('#mobileMenu nav[aria-label="더 보기"]'),nav=document.querySelector('#appNav');
+  const sheet=document.querySelector('#appView .mobile-tabs'),nav=document.querySelector('#appNav');
   const rows=root=>[...root.querySelectorAll('details,summary')].filter(el=>/숨긴 메뉴/.test(el.textContent)).length;
   return {
-    sheetShown:[...sheet.querySelectorAll('button')].map(view),
+    sheetShown:[...sheet.querySelectorAll('button:not(#mobileMenuTab)')].map(view),
     pcShown:[...nav.querySelectorAll('.nav-btn[data-view]')].map(view),
     leftoverRows:rows(sheet)+rows(nav)+document.querySelectorAll('[data-menu-hidden-group],[data-nav-hidden-group],.nav-hidden-group,.mobile-menu-hidden').length
   };
@@ -38,7 +38,7 @@ for(const width of [1440,412]){
     const look=await toggle.evaluate(el=>{const cs=getComputedStyle(el),tag=getComputedStyle(document.querySelector('#menuEditModal .me-tag')),after=getComputedStyle(el,'::after');return {border:cs.borderTopWidth,bg:cs.backgroundColor,size:cs.fontSize,tagSize:tag.fontSize,hit:after.height,row:el.closest('.me-row').getBoundingClientRect().height}});
     expect(look.border).toBe('0px');expect(look.bg).toBe('rgba(0, 0, 0, 0)');expect(look.size).toBe(look.tagSize);expect(look.hit).toBe('44px');expect(look.row).toBeLessThanOrEqual(29);
     await modal(page).screenshot({path:`test-results/menu-edit-${width}.png`});
-    await expect(modal(page).locator('.me-bar-line')).toContainText('여기까지 폰 하단바');await expect(modal(page).locator('.me-one > .me-sub')).toHaveText([/^아래 붙는 메뉴/,/^숨긴 메뉴/]);
+    await expect(modal(page).locator('.me-bar-line')).toContainText('폰 하단바 · 숨긴 메뉴 빼고 모두') /* MENU-폰막대 */;await expect(modal(page).locator('.me-one > .me-sub')).toHaveText([/^아래 붙는 메뉴/,/^숨긴 메뉴/]);
     await expect(modal(page).locator('[data-reorder-id="home"] [data-menu-edit-hide]')).toHaveCount(0);
     await modal(page).locator('[data-reorder-id="files"] [data-menu-edit-hide]').click();
     await modal(page).locator('[data-reorder-id="photos"] [data-menu-edit-hide]').click();

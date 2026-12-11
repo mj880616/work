@@ -79,7 +79,7 @@ test('UI-PC다듬기묶음 ① PC 1280: 사이드바 맨 아래 쪽은 [HWP 편�
 test('UI-PC다듬기묶음 ① 폰 390: ☰ 메뉴에 [쓰기]가 없고 회의부터 시작',async({page})=>{
  await boot(page,390);
  await page.locator('#mobileMenuTab').click();
- expect(await page.locator('#mobileMenu nav button:visible').allTextContents()).toEqual(['읽기','조직·사업']); // NAV-잊지말기홈맨아래: 잊지 말기는 메뉴 칸이 아니다(홈 맨 아래 입구)  // NAV-파일안브리핑 · S68-37 · S71-61 · NAV-파일·읽기합침
+ await expect(page.locator('#mobileMenu nav')).toHaveCount(0); await expect(page.locator('#mobileMenu [data-menu-write]')).toHaveCount(0); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바 // NAV-잊지말기홈맨아래: 잊지 말기는 메뉴 칸이 아니다(홈 맨 아래 입구)  // NAV-파일안브리핑 · S68-37 · S71-61 · NAV-파일·읽기합침
 });
 
 for(const width of [1024,1280,1440,1920])test(`UI-PC다듬기묶음 ② PC ${width}: [+ 일정 등록]은 같은 줄 [오늘]·보기 전환과 같은 높이, 누르는 범위 44`,async({page})=>{

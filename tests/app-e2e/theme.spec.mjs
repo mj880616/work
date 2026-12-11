@@ -176,8 +176,8 @@ test('390px drawer keeps account actions and dismissal without switching views',
  await expect(page.locator('#appView>.app-nav')).toBeHidden();
  for(const close of ['outside','back']){
   await account.click();await expect(panel).toBeVisible();
-  // UI-디자인손질 4: the phone menu is a full-width sheet right above the tab bar.
-  await expect.poll(async()=>{const pb=await panel.locator('.mobile-menu-panel').boundingBox();return [pb.x,pb.x+pb.width]}).toEqual([0,390]);
+  // MENU-폰막대(요청 4123번): the phone menu is a narrow window at the right end, right above the tab bar (FMN1 for every phone width).
+  await expect.poll(async()=>{const pb=await panel.locator('.mobile-menu-panel').boundingBox();return pb.x>=180&&390-(pb.x+pb.width)<=16}).toBe(true);
   if(close==='outside')await page.mouse.click(10,100);else await page.goBack();
   await expect(panel).toBeHidden();await expect(page.locator('#calendarView')).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>history.state?.kptuMobileMenu||null)).toBe(null);
@@ -267,7 +267,7 @@ for(const width of [390,1440])test('D-3c shell owns account and orders its actio
  await expect(nav.locator(':scope > [data-theme-open], :scope > [data-kptu-logout]')).toHaveCount(0);
  await account.click();
  const panel=page.locator(width<=760?'#mobileMenu':'#sidebarAccountPanel');await expect(panel).toBeVisible();
- expect(await panel.locator(width<=760?'#mobileAccountGroup button':'button').allTextContents()).toEqual(width<=760?['내 프로필','설정','PC에 앱 설치','앱 내려받기','잠금','로그아웃']:['내 프로필','PC에 앱 설치','앱 내려받기','잠금','로그아웃']); // UIU3: 설정 줄은 설정 화면으로
+ expect(await panel.locator(width<=760?'#mobileAccountGroup button':'button').allTextContents()).toEqual(width<=760?['내 프로필','설정','PC에 앱 설치','앱 내려받기','잠금'] /* MENU-폰막대 */:['내 프로필','PC에 앱 설치','앱 내려받기','잠금','로그아웃']); // UIU3: 설정 줄은 설정 화면으로
  await page.keyboard.press('Escape');await expect(panel).toBeHidden();await expect(account).toBeFocused();
  await account.click();await page.goBack();await expect(panel).toBeHidden();
 });
@@ -375,7 +375,7 @@ for(const width of [390,1440])for(const nativePopover of [true,false]){
   await mockApp(page);await page.goto(`${appOrigin}/app/?view=calendar`);await signIn(page);
   const nav=page.locator('#appView>.app-nav'),account=accountButton(page),panel=page.locator(width<=760?'#mobileMenu':'#sidebarAccountPanel');
   const open=async()=>{
-   if(width<=760){await account.click();await expect(panel).toBeVisible();await expect(account).toHaveAttribute('aria-expanded','true');await expect.poll(async()=>{const box=await panel.locator('.mobile-menu-panel').boundingBox();return [box.x,box.x+box.width]}).toEqual([0,width]);return;}
+   if(width<=760){await account.click();await expect(panel).toBeVisible();await expect(account).toHaveAttribute('aria-expanded','true');await expect.poll(async()=>{const box=await panel.locator('.mobile-menu-panel').boundingBox();return box.x>=width/2-12&&width-(box.x+box.width)<=16}).toBe(true);return;} /* MENU-폰막대: 오른쪽 좁은 창 */
    await account.click();await expect(panel).toBeVisible();
    await expect(account).toHaveAttribute('aria-expanded','true');
    await expect.poll(()=>panel.evaluate(el=>el.getBoundingClientRect().width)).toBeGreaterThan(0);
