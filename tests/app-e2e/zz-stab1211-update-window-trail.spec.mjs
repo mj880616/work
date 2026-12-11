@@ -39,6 +39,11 @@ for(const copy of [1,2,3,4,5,6,7,8,9,10])for(const width of [1280]){
   const trail=[];const T0=Date.now();
   page.on('framenavigated',fr=>{if(fr===page.mainFrame())trail.push(`${Date.now()-T0} NAV ${fr.url()}`)});
   page.on('console',m=>{if(m.text().startsWith('TRAIL '))trail.push(`${Date.now()-T0} ${m.text().slice(6)}`)});
+  page.on('crash',()=>trail.push(`${Date.now()-T0} CRASH`));
+  page.on('framedetached',fr=>trail.push(`${Date.now()-T0} DETACH ${fr.url()}`));
+  page.on('frameattached',fr=>trail.push(`${Date.now()-T0} ATTACH ${fr.url()}`));
+  page.on('load',()=>trail.push(`${Date.now()-T0} LOAD`));page.on('domcontentloaded',()=>trail.push(`${Date.now()-T0} DCL`));
+  page.on('request',r=>{if(r.isNavigationRequest())trail.push(`${Date.now()-T0} NAVREQ ${r.method()} ${r.url()}`)});
   await page.addInitScript(()=>{
     const say=m=>console.info('TRAIL '+m),where=()=>new Error().stack.split('\n').slice(3,6).map(x=>x.trim().replace(/^at /,'').replace(/http:\/\/127\.0\.0\.1:8123\/app\//g,'')).join(' < ');
     const idx=()=>window.navigation?.currentEntry?.index;
@@ -47,7 +52,6 @@ for(const copy of [1,2,3,4,5,6,7,8,9,10])for(const width of [1280]){
     history.go=d=>{say(`go(${d})@${idx()} ${where()}`);g(d)};
     history.pushState=(s,...a)=>{p(s,...a);say(`push@${idx()} ${JSON.stringify(s)}`)};
     history.replaceState=(s,...a)=>{r(s,...a);say(`replace@${idx()} ${JSON.stringify(s)}`)};
-    const lr=Location.prototype.reload,la=Location.prototype.assign,lp=Location.prototype.replace;
     addEventListener('popstate',e=>say(`pop@${idx()} ${JSON.stringify(e.state)}`));
     addEventListener('pagehide',()=>say('pagehide '+where()));
     addEventListener('beforeunload',()=>say('beforeunload'));
