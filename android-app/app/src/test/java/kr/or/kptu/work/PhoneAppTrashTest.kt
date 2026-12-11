@@ -88,6 +88,8 @@ class PhoneAppTrashTest {
         assertEquals("download", PhoneAppTrash.put(root, f, t0, "00000001").name)
         File(root, ".숨김").mkdirs()
         expect("blocked") { PhoneAppTrash.put(root, File(root, ".숨김/a.txt").apply { writeText("1") }, t0, "00000006") }
+        expect("not_found") { PhoneAppTrash.put(root, File(root, "없는 파일.hwp"), t0, "00000007") }
+        File(root, "Download").mkdirs()
         expect("keep") { PhoneAppTrash.put(root, File(root, "Download"), t0, "00000002") }
         expect("blocked") { PhoneAppTrash.put(root, root, t0, "00000003") }
         val outside = Files.createTempDirectory("out").toFile()
@@ -98,7 +100,7 @@ class PhoneAppTrashTest {
         val d = File(root, "Download/폴더").apply { mkdirs() }
         expect("write") { PhoneAppTrash.put(root, d, t0, "00000005") { _, _ -> false } }
         assertTrue(d.isDirectory)
-        assertEquals(emptyList<PhoneAppTrash.Item>(), PhoneAppTrash.list(root))
+        assertEquals("빈 칸 없음(맨 위 'download' 파일 한 칸만)", listOf("download"), PhoneAppTrash.list(root).map { it.name })
     }
 
     @Test

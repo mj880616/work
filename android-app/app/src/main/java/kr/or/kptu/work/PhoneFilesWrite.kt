@@ -15,8 +15,8 @@ import java.util.concurrent.Executors
  * FILES-통합 3-③(S49-51, 명진 결정 H-1·H-3): [파일] '이 폰' 쓰기(규칙은 PhoneFilesRules 쓰기 절). 화면이 사람이 누른 것만 confirm:true로 보낸다.
  * - 새 폴더·이름 바꾸기: 뿌리 안·막힌 곳 밖만. 같은 이름이 있으면 하지 않는다(exists).
  * - 폴더 [삭제](PHONE-폴더휴지통, 0.5.35): 폴더째 앱 휴지통(PhoneAppTrash, renameTo 한 번)·복구·영구 삭제(휴지통 칸만)·30일 뒤 비움.
- * - 휴지통: 파일만, 안드로이드 휴지통. 사진·동영상·음악은 그 모음 주소로 MediaStore.createTrashRequest(시스템 확인 창, '미디어 관리 허용'이면 바로),
- *   문서·PDF 같은 나머지는 '모든 파일 접근'으로 IS_TRASHED=1(S53-7, 0.5.4 — 확인 창이 Files 주소를 받지 않음). 영구 삭제는 없다.
+ * - 휴지통: 파일만. 색인에 사진·동영상·음악으로 있으면 그 모음 주소로 MediaStore.createTrashRequest(시스템 확인 창, '미디어 관리 허용'이면 바로 — 안드로이드 휴지통),
+ *   문서·PDF·한글과 색인에 없는 파일은 경로로 앱 휴지통(PF2 0.5.48, 0.5.47까지는 색인 줄 IS_TRASHED=1이라 색인에 없으면 못 넣었다). 영구 삭제는 없다.
  * - 클라우드 → 폰 받기: 받을 폴더의 숨긴 임시 파일에 쓰고, 크기가 맞으면 번호 붙인 이름(덮어쓰기 없음)으로 바꾼다. 실패·그만두기 = 임시 파일 지움.
  * - 로그에는 단계·예외 클래스 이름만(파일 이름·경로 없음). 서버로 보내지 않는다.
  */
@@ -142,10 +142,8 @@ object PhoneFilesWrite {
         for (p in op.paths) {
             try {
                 val f = PhoneFilesRules.resolve(root(), p) ?: throw PhoneAppTrash.Failed("blocked")
-                if (!f.exists()) throw PhoneAppTrash.Failed("not_found")
-                val item = PhoneAppTrash.put(root(), f, System.currentTimeMillis(), tag())
-                ids.add(item.id)
-                rescan(context, f, File(File(PhoneAppTrash.home(root()), item.id), item.name))
+                if (!f.isDirectory) throw PhoneAppTrash.Failed(if (f.exists()) "not_dir" else "not_found")
+                ids.add(putApp(context, f))
             } catch (e: PhoneAppTrash.Failed) {
                 if (why.isEmpty()) why = e.code
             }
@@ -220,50 +218,59 @@ object PhoneFilesWrite {
     }
 
     /**
-     * 휴지통 계획(S53-7, 0.5.4): 사진·동영상·음악은 그 모음 주소(확인 창 createTrashRequest가 받는 주소), 문서·PDF 같은 나머지는 Files 주소(직접 IS_TRASHED).
-     * 색인에 아직 없는 파일(방금 받은 파일 등)은 한 번 색인을 시키고(최대 5초) 다시 찾는다. 그래도 없으면 missing.
-     * 찾는 조건(맨 위 파일·한글 이름 두 꼴·전체 경로)은 find → PhoneFilesRules.indexKey 한 곳(PF1, 0.5.43).
+     * 휴지통 계획(S53-7 0.5.4 → PF2 0.5.48, 길은 PhoneFilesRules.trashWayOf 한 곳):
+     * 색인에 사진·동영상·음악으로 있는 파일 → 그 모음 주소(확인 창 createTrashRequest가 받는 주소). 나머지(문서·PDF·한글, 색인에 없는 파일) → 경로 그대로 앱 휴지통.
+     * 사진·동영상·음악 이름인데 색인에 아직 없으면(방금 받은 파일 등) 한 번 색인을 시키고(최대 5초) 다시 찾는다 — 그래도 없으면 앱 휴지통.
+     * 찾는 조건(맨 위 파일·한글 이름 두 꼴·전체 경로)은 find → PhoneFilesRules.indexKey 한 곳(PF1, 0.5.43). missing = 그 경로에 파일이 없음.
      */
-    class TrashPlan(val media: List<Uri>, val direct: List<Uri>, val missing: Int)
+    class TrashPlan(val media: List<Uri>, val app: List<File>, val missing: Int)
 
     fun trashPlan(context: Context, op: PhoneFilesRules.Write.Trash): TrashPlan {
         need()
         val media = ArrayList<Uri>()
-        val direct = ArrayList<Uri>()
+        val app = ArrayList<File>()
         var missing = 0
         for (p in op.paths) {
             val f = PhoneFilesRules.resolve(root(), p)
             if (f == null || !f.isFile) { missing++; continue }
             val r = rel(f)
-            val row = find(context, r, f) ?: run { scanNow(context, f); find(context, r, f) }
-            if (row == null) { missing++; continue }
-            val way = PhoneFilesRules.trashWay(row.second)
-            val base = when (way) {
+            var row = find(context, r, f)
+            if (row == null && PhoneFilesRules.mediaByName(f.name)) { scanNow(context, f); row = find(context, r, f) }
+            val base = when (PhoneFilesRules.trashWayOf(row)) {
                 PhoneFilesRules.TrashWay.IMAGE -> MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
                 PhoneFilesRules.TrashWay.VIDEO -> MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
                 PhoneFilesRules.TrashWay.AUDIO -> MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                PhoneFilesRules.TrashWay.DIRECT -> files()
+                PhoneFilesRules.TrashWay.APP -> null
             }
-            val uri = android.content.ContentUris.withAppendedId(base, row.first)
-            if (way == PhoneFilesRules.TrashWay.DIRECT) direct.add(uri) else media.add(uri)
+            if (base == null || row == null) app.add(f) else media.add(android.content.ContentUris.withAppendedId(base, row.first))
         }
-        return TrashPlan(media, direct, missing)
+        return TrashPlan(media, app, missing)
     }
 
-    /** 문서·PDF 같은 나머지: '모든 파일 접근'으로 색인 줄을 안드로이드 휴지통에 넣는다(IS_TRASHED=1, 영구 삭제 아님). 넣은 개수. */
-    fun trashDirect(context: Context, uris: List<Uri>): Int {
-        if (uris.isEmpty() || android.os.Build.VERSION.SDK_INT < 30) return 0
+    /** 문서·PDF·한글·색인에 없는 파일: 경로로 앱 휴지통에(파일째, 이름 바꾸기 한 번). 답 = 넣은 칸 id들, 못 한 첫 까닭. 쓰기 줄(worker) 안에서만 부른다. */
+    fun trashApp(context: Context, files: List<File>): Pair<List<String>, String> {
+        if (files.isEmpty()) return emptyList<String>() to ""
         need()
-        var n = 0
-        val values = android.content.ContentValues().apply { put(MediaStore.MediaColumns.IS_TRASHED, 1) }
-        for (u in uris) {
+        val ids = ArrayList<String>()
+        var why = ""
+        for (f in files) {
             try {
-                if (context.contentResolver.update(u, values, null, null) > 0) n++
+                ids.add(putApp(context, f))
+            } catch (e: PhoneAppTrash.Failed) {
+                if (why.isEmpty()) why = e.code
             } catch (e: Exception) {
-                log("trash-direct", e)
+                log("trash-app", e)
+                if (why.isEmpty()) why = "write"
             }
         }
-        return n
+        return ids to why
+    }
+
+    /** 폴더·파일 하나를 앱 휴지통으로 옮기고 색인을 다시 맞춘다(옛 경로는 빠지고, 휴지통은 .nomedia라 갤러리에 안 보임). 답 = 칸 id. */
+    private fun putApp(context: Context, f: File): String {
+        val item = PhoneAppTrash.put(root(), f, System.currentTimeMillis(), tag())
+        rescan(context, f, File(File(PhoneAppTrash.home(root()), item.id), item.name))
+        return item.id
     }
 
     private fun files(): Uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)

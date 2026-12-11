@@ -266,9 +266,9 @@ class PhoneFilesRulesTest {
         assertNull(PhoneFilesRules.message("pfiles:write:x"))
         assertNull(PhoneFilesRules.message(null))
         // 열쇠는 켜져 있을 때만.
-        assertEquals("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"apptrash\":true,\"can\":true,\"all\":false}", PhoneFilesRules.stateMessage(false, true, key))
-        assertEquals("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"apptrash\":true,\"can\":false,\"all\":false}", PhoneFilesRules.stateMessage(true, false, key))
-        assertEquals("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"apptrash\":true,\"can\":true,\"all\":true,\"key\":\"$key\"}", PhoneFilesRules.stateMessage(true, true, key))
+        assertEquals("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"apptrash\":true,\"filetrash\":true,\"can\":true,\"all\":false}", PhoneFilesRules.stateMessage(false, true, key))
+        assertEquals("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"apptrash\":true,\"filetrash\":true,\"can\":false,\"all\":false}", PhoneFilesRules.stateMessage(true, false, key))
+        assertEquals("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"apptrash\":true,\"filetrash\":true,\"can\":true,\"all\":true,\"key\":\"$key\"}", PhoneFilesRules.stateMessage(true, true, key))
     }
 
     @Test
@@ -355,24 +355,32 @@ class PhoneFilesRulesTest {
         assertEquals(listOf("fail stage=\$stage cls=\${PhoneMediaRules.detailOf(e)}"), logs)
     }
 
-    // S53-7 FILES-이폰지우기: 확인 창은 사진·동영상·음악 모음 주소만 받는다. 나머지(문서·PDF·없음)는 직접 휴지통.
+    // S53-7 FILES-이폰지우기: 확인 창은 사진·동영상·음악 모음 주소만 받는다. PF2(요청 #4196): 나머지(문서·PDF·없음)와 색인에 없는 파일은 경로로 앱 휴지통.
     @Test
     fun trashWayByMediaType() {
         assertEquals(PhoneFilesRules.TrashWay.IMAGE, PhoneFilesRules.trashWay(1))
         assertEquals(PhoneFilesRules.TrashWay.AUDIO, PhoneFilesRules.trashWay(2))
         assertEquals(PhoneFilesRules.TrashWay.VIDEO, PhoneFilesRules.trashWay(3))
-        for (t in listOf(null, 0, 4, 5, 6, 99)) assertEquals(PhoneFilesRules.TrashWay.DIRECT, PhoneFilesRules.trashWay(t))
+        for (t in listOf(null, 0, 4, 5, 6, 99)) assertEquals(PhoneFilesRules.TrashWay.APP, PhoneFilesRules.trashWay(t))
+        // 색인에 없는 파일(.hwp 등) = missing이 아니라 앱 휴지통. 색인에 사진으로 있으면 안드로이드 휴지통.
+        assertEquals(PhoneFilesRules.TrashWay.APP, PhoneFilesRules.trashWayOf(null))
+        assertEquals(PhoneFilesRules.TrashWay.IMAGE, PhoneFilesRules.trashWayOf(7L to 1))
+        assertEquals(PhoneFilesRules.TrashWay.APP, PhoneFilesRules.trashWayOf(8L to 6))
+        // 색인을 기다려 볼 파일은 이름이 사진·동영상·음악인 것만(문서는 기다리지 않고 바로 앱 휴지통).
+        for (n in listOf("a.jpg", "b.MP4", "c.m4a")) assertTrue(n, PhoneFilesRules.mediaByName(n))
+        for (n in listOf("가짜.hwp", "b.pdf", "c", "d.zip")) assertFalse(n, PhoneFilesRules.mediaByName(n))
     }
 
     @Test
     fun trashDoneSaysWhy() {
-        assertEquals("pfiles:done:{\"ok\":true,\"op\":\"trash\",\"count\":3}", PhoneFilesRules.trashDone(3, refused = false, missing = 0, direct = 0))
-        assertEquals("pfiles:done:{\"ok\":true,\"op\":\"trash\",\"count\":2,\"error\":\"direct\"}", PhoneFilesRules.trashDone(2, refused = false, missing = 1, direct = 1))
-        assertEquals("pfiles:done:{\"ok\":true,\"op\":\"trash\",\"count\":2,\"error\":\"missing\"}", PhoneFilesRules.trashDone(2, refused = false, missing = 1, direct = 0))
-        assertEquals("pfiles:done:{\"ok\":false,\"op\":\"trash\",\"count\":0,\"error\":\"refused\"}", PhoneFilesRules.trashDone(0, refused = true, missing = 0, direct = 0))
-        assertEquals("pfiles:done:{\"ok\":false,\"op\":\"trash\",\"count\":0,\"error\":\"direct\"}", PhoneFilesRules.trashDone(0, refused = false, missing = 0, direct = 2))
-        assertEquals("pfiles:done:{\"ok\":false,\"op\":\"trash\",\"count\":0,\"error\":\"missing\"}", PhoneFilesRules.trashDone(0, refused = false, missing = 1, direct = 0))
-        assertEquals("pfiles:done:{\"ok\":false,\"op\":\"trash\",\"count\":0,\"error\":\"write\"}", PhoneFilesRules.trashDone(0, refused = false, missing = 0, direct = 0))
+        assertEquals("pfiles:done:{\"ok\":true,\"op\":\"trash\",\"count\":3}", PhoneFilesRules.trashDone(3, refused = false, missing = 0))
+        assertEquals("pfiles:done:{\"ok\":true,\"op\":\"trash\",\"count\":2,\"ids\":[\"1764000000000-0000000a\"]}", PhoneFilesRules.trashDone(2, refused = false, missing = 0, ids = listOf("1764000000000-0000000a")))
+        assertEquals("pfiles:done:{\"ok\":true,\"op\":\"trash\",\"count\":2,\"error\":\"write\"}", PhoneFilesRules.trashDone(2, refused = false, missing = 1, failed = "write"))
+        assertEquals("pfiles:done:{\"ok\":true,\"op\":\"trash\",\"count\":2,\"error\":\"not_found\"}", PhoneFilesRules.trashDone(2, refused = false, missing = 1))
+        assertEquals("pfiles:done:{\"ok\":false,\"op\":\"trash\",\"count\":0,\"error\":\"refused\"}", PhoneFilesRules.trashDone(0, refused = true, missing = 0))
+        assertEquals("pfiles:done:{\"ok\":false,\"op\":\"trash\",\"count\":0,\"error\":\"blocked\"}", PhoneFilesRules.trashDone(0, refused = false, missing = 0, failed = "blocked"))
+        assertEquals("pfiles:done:{\"ok\":false,\"op\":\"trash\",\"count\":0,\"error\":\"not_found\"}", PhoneFilesRules.trashDone(0, refused = false, missing = 1))
+        assertEquals("pfiles:done:{\"ok\":false,\"op\":\"trash\",\"count\":0,\"error\":\"write\"}", PhoneFilesRules.trashDone(0, refused = false, missing = 0))
     }
 
     // FILES-옮기기한도없앰(0.5.33): 폰 안 옮기기·빈 폴더 지우기 다리.

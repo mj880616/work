@@ -315,8 +315,9 @@ object PhoneFilesRules {
         // del(S53-7, 0.5.4): 휴지통이 문서·PDF까지 되고, 못 한 이유(refused·direct·missing)를 답에 붙인다.
         // mv·rmdir(FILES-옮기기한도없앰, 0.5.33): 폰 안 옮기기 = 이름 바꾸기 한 번(폴더째, 개수 한도 없음), 빈 폴더 지우기(빈 것만 — 파일은 지우지 않음).
         // page(FILES-폰목록전부, 0.5.34): 폴더 목록 쪽 나눔(offset·limit·sort·order)과 전체 개수(total·folders·files·images)를 안다.
+        // filetrash(PF2, 0.5.48): 파일 휴지통 = 사진·동영상·음악(색인에 있는 것)은 안드로이드 휴지통, 나머지(문서·색인에 없는 파일)는 앱 휴지통(답에 ids).
         // apptrash(PHONE-폴더휴지통, 0.5.35): 폴더 [삭제] = 폴더째 앱 휴지통(apptrash), 복구(restore)·영구 삭제(purge), 목록(pfiles:trash), 30일 뒤 비움.
-        val sb = StringBuilder("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"apptrash\":true,\"can\":").append(can).append(",\"all\":").append(all && can)
+        val sb = StringBuilder("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"apptrash\":true,\"filetrash\":true,\"can\":").append(can).append(",\"all\":").append(all && can)
         if (all && can) sb.append(",\"key\":").append(ShellRules.jsonString(key))
         return sb.append('}').toString()
     }
@@ -528,13 +529,18 @@ object PhoneFilesRules {
         return sb.append('}').toString()
     }
 
-    // ── 휴지통 길 고르기(S53-7 FILES-이폰지우기, 0.5.4) ──
+    // ── 휴지통 길 고르기(S53-7 FILES-이폰지우기 0.5.4 → PF2 0.5.48) ──
     // 안드로이드 휴지통 확인 창(MediaStore.createTrashRequest)은 사진·동영상·음악 모음 주소만 받는다. MediaStore.Files 주소를 넘기면
     // IllegalArgumentException("All requested items must be Media items")으로 창이 뜨지 않는다 — 0.5.3까지 '이 폰' 휴지통이 모두 '폰에 쓰지 못했어요'였던 까닭.
-    // 그래서 줄마다 MEDIA_TYPE을 보고 사진·동영상·음악은 그 모음 주소로 확인 창, 문서·PDF 같은 나머지는 '모든 파일 접근'(이 앱이 이미 받은 권한)으로
-    // 색인 줄에 IS_TRASHED=1(안드로이드 휴지통, 30일 뒤 시스템이 지움)을 직접 쓴다. 영구 삭제(File.delete)는 쓰지 않는다(H-3).
+    // PF2(요청 #4196, 0.5.48): '이 폰' 목록은 파일 경로로 읽는데, 0.5.47까지 휴지통은 폰 색인(MediaStore) 줄로만 넣었다(문서는 IS_TRASHED=1).
+    // 그래서 색인에 없는 파일(.nomedia 폴더 안, 색인이 건너뛴 파일 등)은 목록에 보여도 늘 missing('폰이 아직 모르는 파일이라… 잠시 뒤 다시')이었고,
+    // 다시 해도 같았다. 이제 길은 둘이다.
+    //  - 색인에 사진·동영상·음악으로 있는 파일 → 그 모음 주소로 안드로이드 휴지통(확인 창, 갤러리 휴지통에서 30일 안에 복구).
+    //  - 나머지(문서·PDF·한글, 색인에 없는 파일 모두) → 경로로 앱 휴지통(PhoneAppTrash, 이름 바꾸기 한 번 — 폴더와 같은 곳).
+    //    [파일] › 이 폰 › 휴지통에서 30일 안에 복구·30일 뒤 비움. 색인에 기대지 않아 목록에 보이는 파일이면 늘 간다.
+    // 영구 삭제(File.delete)는 쓰지 않는다(H-3).
 
-    enum class TrashWay { IMAGE, VIDEO, AUDIO, DIRECT }
+    enum class TrashWay { IMAGE, VIDEO, AUDIO, APP }
 
     // ── 폰 색인(MediaStore.Files) 줄 찾기(PF1, 0.5.43) ──
     // 휴지통(IS_TRASHED·확인 창)은 파일 경로가 아니라 색인 줄 번호로 한다. 그래서 '이 폰' 경로 → 색인 줄을 찾는 조건이 어긋나면 파일이 있어도 missing
@@ -586,27 +592,35 @@ object PhoneFilesRules {
         return head.equals(nfc(root).trimEnd('/'), ignoreCase = true) || PRIMARY_ROOT.matches(head)
     }
 
-    /** MediaStore.Files.FileColumns.MEDIA_TYPE 값(1 사진·2 음악·3 동영상) → 휴지통 길. 값이 없거나 다른 종류(0 없음·4 재생목록·5 자막·6 문서)는 DIRECT. */
+    /** MediaStore.Files.FileColumns.MEDIA_TYPE 값(1 사진·2 음악·3 동영상) → 휴지통 길. 값이 없거나 다른 종류(0 없음·4 재생목록·5 자막·6 문서)는 APP(앱 휴지통). */
     fun trashWay(mediaType: Int?): TrashWay = when (mediaType) {
         1 -> TrashWay.IMAGE
         2 -> TrashWay.AUDIO
         3 -> TrashWay.VIDEO
-        else -> TrashWay.DIRECT
+        else -> TrashWay.APP
     }
 
+    /** 색인 줄(없으면 null) → 휴지통 길. 색인에 없는 파일은 경로로 앱 휴지통(PF2). */
+    fun trashWayOf(row: Pair<Long, Int?>?): TrashWay = if (row == null) TrashWay.APP else trashWay(row.second)
+
+    /** 색인에 아직 없을 때 색인을 한 번 시켜 볼 파일인가(이름으로 사진·동영상·음악). 나머지는 기다리지 않고 바로 앱 휴지통. */
+    fun mediaByName(name: String): Boolean = mimeOf(name).let { isImage(it) || isVideo(it) || it.startsWith("audio/") }
+
     /**
-     * 휴지통 한 번의 답. trashed = 안드로이드 휴지통으로 간 개수, refused = 확인 창에서 그만둠, missing = 폰 색인에서 끝내 못 찾은 개수,
-     * direct = 직접 휴지통에 넣지 못한 문서·PDF 개수. 하나라도 갔으면 ok(못 간 것의 이유를 error로), 하나도 못 갔으면 그 이유.
+     * 휴지통 한 번의 답. trashed = 휴지통(안드로이드·앱)으로 간 개수, refused = 확인 창에서 그만둠, missing = 그 경로에 파일이 없던 개수(이미 옮겨졌거나 지워짐),
+     * failed = 앱 휴지통에 넣지 못한 첫 까닭(blocked·write 등), ids = 앱 휴지통에 들어간 칸(화면 [되돌리기]·휴지통 목록).
+     * 하나라도 갔으면 ok(못 간 것의 이유를 error로), 하나도 못 갔으면 그 이유.
      */
-    fun trashDone(trashed: Int, refused: Boolean, missing: Int, direct: Int): String {
+    fun trashDone(trashed: Int, refused: Boolean, missing: Int, failed: String = "", ids: kotlin.collections.List<String> = emptyList()): String {
         val why = when {
             refused -> "refused"
-            direct > 0 -> "direct"
-            missing > 0 -> "missing"
+            failed.isNotEmpty() -> failed
+            missing > 0 -> "not_found"
             else -> ""
         }
-        return if (trashed > 0) doneMessage(true, "trash", count = trashed, error = why)
-        else doneMessage(false, "trash", error = why.ifEmpty { "write" })
+        val list = ids.ifEmpty { null }
+        return if (trashed > 0) doneMessage(true, "trash", count = trashed, error = why, ids = list)
+        else doneMessage(false, "trash", error = why.ifEmpty { "write" }, ids = list)
     }
 
     fun saveMessage(ok: Boolean, step: String, got: Long = 0, path: String? = null, error: String = ""): String {

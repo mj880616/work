@@ -2760,14 +2760,16 @@ async function trashRows(rows, anchor) {
       } finally { if (state.scope === scope) { state.busy = ''; paintBar(); } }
       if (!files.length && !rmdir) { notify(folders.length === 1 ? `'${folders[0].name}' 폴더 안에 보낼 파일이 없어요(${PHONE_FOLDER_LEFT_NOTE})` : `선택한 폴더 안에 보낼 파일이 없어요(${PHONE_FOLDER_LEFT_NOTE})`, {record: false}); return; }
     }
-    const ask = phoneTrashAsk({files: files.length, folders: folders.map(r => r.name), one: files[0]?.name, rmdir});
+    const ask = phoneTrashAsk({files: files.length, folders: folders.map(r => r.name), one: files[0]?.name, rmdir, filetrash: phone.state.filetrash === true});
     if (!(await confirmDelete({undo: false, ask: () => askConfirm(anchor, {text: ask.text, note: ask.note, ok: rmdir && folders.length ? '삭제' : '휴지통으로', danger: true})}))) return;
     let done = 0, stopped = false;
+    const appIds = []; // PF2(폰 앱 0.5.48+): 앱 휴지통(이 폰 › 휴지통)에 들어간 칸 — 문서·한글·폰 색인에 없는 파일
     for (let i = 0; i < files.length; i += PHONE_TRASH_BATCH) {
       const part = files.slice(i, i + PHONE_TRASH_BATCH);
       const d = await phoneOp({op: 'trash', paths: part.map(r => r.item_id)}, `휴지통으로 보내는 중 (${done}/${files.length})`);
       if (!d) { stopped = true; break; }
       done += d.count;
+      appIds.push(...d.ids);
       if (d.error) { stopped = true; break; } // 확인 창에서 그만둠·일부 못 감: 이유는 phoneOp가 한 줄로 보였다. 남은 묶음은 보내지 않는다.
     }
     // 파일을 다 보냈을 때만 폴더를 지운다(다리가 빈 폴더만 지우므로 못 보낸 파일이 든 폴더는 어차피 남는다 — 그래도 묻지 않은 일은 하지 않는다).
@@ -2788,7 +2790,17 @@ async function trashRows(rows, anchor) {
         {error: done < files.length || (!stopped && gone < folders.length), note: !stopped && gone < folders.length && why ? phoneWriteText(why) : '', record: false});
       return;
     }
-    if (done) notify(writeDoneText('trash', {done, failed: files.length - done}) + (folders.length ? ' · ' + PHONE_FOLDER_LEFT_NOTE : ''), {error: done < files.length, record: false});
+    if (appIds.length) await reloadPhoneTrash();
+    if (!done) return;
+    const text = writeDoneText('trash', {done, failed: files.length - done}) + (folders.length ? ' · ' + PHONE_FOLDER_LEFT_NOTE : '');
+    // 모두 앱 휴지통으로 갔으면 [되돌리기] = 원래 자리로(폴더 [삭제]와 같은 복구). 폰 휴지통으로 간 사진·동영상은 폰 휴지통에서 되돌린다.
+    const undo = appIds.length && appIds.length === done ? async () => {
+      const d = await phone.op({op: 'restore', ids: appIds});
+      await reloadPhoneTrash();
+      await phoneRefresh([...dirs]);
+      if (!d.ok) notify(phoneWriteText(d.error), {error: true, record: false});
+    } : null;
+    notify(text, undo ? {error: done < files.length, label: text, undo} : {error: done < files.length, record: false});
     return;
   }
   const ask = trashAsk(list);
@@ -2809,17 +2821,24 @@ async function trashRows(rows, anchor) {
 }
 // PHONE-폴더휴지통: 확인 한 번 → 고른 파일은 안드로이드 휴지통(지금 길), 고른 폴더는 폴더째 앱 휴지통 → 나무에서 바로 빠짐 + 알림 [되돌리기](원래 자리로).
 async function phoneAppTrashRows(folders, files, anchor) {
-  const ask = phoneAppTrashAsk({folders: folders.map(r => r.name), files: files.length});
+  const filetrash = phone.state.filetrash === true;
+  const ask = phoneAppTrashAsk({folders: folders.map(r => r.name), files: files.length, filetrash});
   if (!(await confirmDelete({undo: false, ask: () => askConfirm(anchor, {text: ask.text, note: ask.note, ok: '삭제', danger: true})}))) return;
   let fileDone = 0, stopped = false;
+  const fileIds = []; // PF2: 앱 휴지통에 들어간 파일 칸(되돌리기 때 폴더와 함께 원래 자리로)
   for (let i = 0; i < files.length; i += PHONE_TRASH_BATCH) {
     const part = files.slice(i, i + PHONE_TRASH_BATCH);
     const d = await phoneOp({op: 'trash', paths: part.map(r => r.item_id)}, `휴지통으로 보내는 중 (${fileDone}/${files.length})`);
     if (!d) { stopped = true; break; }
     fileDone += d.count;
+    fileIds.push(...d.ids);
     if (d.error) { stopped = true; break; }
   }
-  if (stopped) { if (fileDone) await phoneRefresh([...new Set(files.map(r => phoneParent(r.item_id)))], {gone: files.map(rowKey)}); return; }
+  if (stopped) {
+    if (fileDone) await phoneRefresh([...new Set(files.map(r => phoneParent(r.item_id)))], {gone: files.map(rowKey)});
+    if (fileIds.length) await reloadPhoneTrash();
+    return;
+  }
   const ids = [], moved = [];
   let why = '';
   for (let i = 0; i < folders.length; i += PHONE_TRASH_BATCH) {
@@ -2838,9 +2857,9 @@ async function phoneAppTrashRows(folders, files, anchor) {
   await reloadPhoneTrash();
   if (!ids.length) { notify(phoneWriteText(why || 'write'), {error: true, record: false}); return; }
   const names = moved.slice(0, ids.length).map(r => r.name);
-  const text = phoneAppTrashDoneText({names, failed: folders.length - ids.length}) + (fileDone ? ` · 파일 ${fileDone}개 폰 휴지통으로` : '');
+  const text = phoneAppTrashDoneText({names, failed: folders.length - ids.length}) + (fileDone ? ` · 파일 ${fileDone}개 ${filetrash ? '' : '폰 '}휴지통으로` : '');
   notify(text, {error: !all, note: !all && why ? phoneWriteText(why) : '', label: text, undo: async () => {
-    const d = await phone.op({op: 'restore', ids});
+    const d = await phone.op({op: 'restore', ids: [...ids, ...fileIds]});
     await reloadPhoneTrash();
     await phoneRefresh([...dirs]);
     if (!d.ok) notify(phoneWriteText(d.error), {error: true, record: false});

@@ -37,10 +37,10 @@ test('위치 줄: 지금 폴더가 depth 0, 이름은 "이 폰 › …"', () => 
 });
 
 test('상태 글: 열쇠는 켜져 있을 때만, 모양이 틀리면 null', () => {
-  assert.deepEqual(phoneState(`pfiles:state:{"v":1,"can":true,"all":true,"key":"${KEY}"}`), {known: true, can: true, all: true, key: KEY, write: false, del: false, mv: false, rmdir: false, page: false, apptrash: false});
-  assert.deepEqual(phoneState(`pfiles:state:{"v":2,"write":true,"can":true,"all":true,"key":"${KEY}"}`), {known: true, can: true, all: true, key: KEY, write: true, del: false, mv: false, rmdir: false, page: false, apptrash: false});
-  assert.deepEqual(phoneState('pfiles:state:{"v":1,"can":true,"all":false}'), {known: true, can: true, all: false, key: '', write: false, del: false, mv: false, rmdir: false, page: false, apptrash: false});
-  assert.deepEqual(phoneState('pfiles:state:{"all":true,"key":"short"}'), {known: true, can: false, all: false, key: '', write: false, del: false, mv: false, rmdir: false, page: false, apptrash: false});
+  assert.deepEqual(phoneState(`pfiles:state:{"v":1,"can":true,"all":true,"key":"${KEY}"}`), {known: true, can: true, all: true, key: KEY, write: false, del: false, mv: false, rmdir: false, page: false, apptrash: false, filetrash: false});
+  assert.deepEqual(phoneState(`pfiles:state:{"v":2,"write":true,"can":true,"all":true,"key":"${KEY}"}`), {known: true, can: true, all: true, key: KEY, write: true, del: false, mv: false, rmdir: false, page: false, apptrash: false, filetrash: false});
+  assert.deepEqual(phoneState('pfiles:state:{"v":1,"can":true,"all":false}'), {known: true, can: true, all: false, key: '', write: false, del: false, mv: false, rmdir: false, page: false, apptrash: false, filetrash: false});
+  assert.deepEqual(phoneState('pfiles:state:{"all":true,"key":"short"}'), {known: true, can: false, all: false, key: '', write: false, del: false, mv: false, rmdir: false, page: false, apptrash: false, filetrash: false});
   assert.equal(phoneState('photos:state:{}'), null);
   assert.equal(phoneState('pfiles:state:nope'), null);
 });
@@ -95,10 +95,12 @@ test('쓰기 답 모양: 정해 둔 짧은 글만, 경로는 검사한 것만', 
 
 // S53-7 FILES-이폰지우기: 폰 앱 0.5.4(del)는 휴지통이 문서까지 되고 못 한 이유를 준다. 막연한 '폰에 쓰지 못했어요'만 보이지 않게.
 test('휴지통 못 한 이유: 앱이 준 이유마다 할 일 한 줄, 옛 앱은 새 판 안내', () => {
-  assert.deepEqual(phoneState(`pfiles:state:{"v":2,"write":true,"del":true,"can":true,"all":true,"key":"${KEY}"}`), {known: true, can: true, all: true, key: KEY, write: true, del: true, mv: false, rmdir: false, page: false, apptrash: false});
+  assert.deepEqual(phoneState(`pfiles:state:{"v":2,"write":true,"del":true,"can":true,"all":true,"key":"${KEY}"}`), {known: true, can: true, all: true, key: KEY, write: true, del: true, mv: false, rmdir: false, page: false, apptrash: false, filetrash: false});
   assert.match(phoneWriteText('refused'), /확인 창에서 그만둬서/);
   assert.match(phoneWriteText('direct'), /내 파일' 앱에서 삭제해/);
-  assert.match(phoneWriteText('missing'), /잠시 뒤 다시/);
+  // missing은 0.5.47 이하 앱만 준다(색인에 없는 파일은 다시 해도 같다) — '잠시 뒤 다시'가 아니라 새 판 안내(PF2).
+  assert.match(phoneWriteText('missing'), /새 판으로 올리면/);
+  assert.doesNotMatch(phoneWriteText('missing'), /잠시 뒤/);
   assert.match(phoneWriteText('permission'), /모든 파일 접근/);
   assert.match(phoneWriteText('write', {del: false}), /새 판으로 올리면/);
   assert.doesNotMatch(phoneWriteText('write', {del: true}), /새 판/);
@@ -159,7 +161,7 @@ test('S53-10 이 폰 폴더 휴지통: 안 파일을 휴지통으로, 폴더는 
 test('0.5.33 다리: mv·rmdir 상태 · 폴더 지우기 묻는 글 · 끝 알림 한 줄', async () => {
   const {phoneTrashAsk, phoneFolderDoneText, PHONE_FOLDER_LEFT_NOTE, PHONE_FOLDER_KEPT_TEXT, PHONE_FOLDER_TRASHED_TEXT} = await import('../app/phone-files-model.mjs');
   assert.deepEqual(phoneState(`pfiles:state:{"v":2,"write":true,"del":true,"mv":true,"rmdir":true,"can":true,"all":true,"key":"${KEY}"}`),
-    {known: true, can: true, all: true, key: KEY, write: true, del: true, mv: true, rmdir: true, page: false, apptrash: false});
+    {known: true, can: true, all: true, key: KEY, write: true, del: true, mv: true, rmdir: true, page: false, apptrash: false, filetrash: false});
   assert.deepEqual(phoneTrashAsk({files: 0, folders: ['가짜 빈'], rmdir: true}), {text: "빈 '가짜 빈' 폴더를 삭제할까요?", note: '안에 파일이 없는 폴더만 삭제해요'});
   const one = phoneTrashAsk({files: 3, folders: ['가짜'], rmdir: true});
   assert.equal(one.text, "'가짜' 폴더를 삭제할까요? 안 파일 3개는 휴지통으로 가요");
@@ -234,4 +236,21 @@ test('0.5.34 다리: list()는 쪽을 끝까지 이어 받는다(폴더째 옮�
       assert.deepEqual(urls, ['?dir=DCIM']);
     }
   }
+});
+
+// PF2(요청 #4196, 폰 앱 0.5.48+): 문서·한글·폰 색인에 없는 파일은 앱 휴지통(이 폰 › 휴지통)으로 — 묻는 글이 가는 곳을 사실대로, 답의 ids를 받는다.
+test('PF2 파일 휴지통: filetrash 상태 · 묻는 글이 가는 곳을 사실대로 · 답 ids', async () => {
+  const {phoneTrashAsk, phoneAppTrashAsk, PHONE_FILE_TRASH_NOTE} = await import('../app/phone-files-model.mjs');
+  const st = phoneState(`pfiles:state:{"v":2,"write":true,"del":true,"mv":true,"rmdir":true,"page":true,"apptrash":true,"filetrash":true,"can":true,"all":true,"key":"${KEY}"}`);
+  assert.equal(st.filetrash, true);
+  const one = phoneTrashAsk({files: 1, one: '가짜 문서.hwp', filetrash: true});
+  assert.equal(one.text, "'가짜 문서.hwp'을(를) 휴지통으로 보낼까요?");
+  assert.equal(one.note, PHONE_FILE_TRASH_NOTE);
+  assert.match(one.note, /이 폰 › 휴지통/); assert.match(one.note, /30일/);
+  assert.doesNotMatch(one.note, /내 파일 앱/);
+  assert.match(phoneTrashAsk({files: 1, one: 'a.hwp'}).note, /갤러리·내 파일 앱/); // 옛 앱(문서도 폰 휴지통)은 그대로
+  assert.match(phoneAppTrashAsk({folders: ['가짜'], files: 2, filetrash: true}).note, /사진·동영상·음악은 폰 휴지통/);
+  assert.deepEqual(phoneDone('pfiles:done:{"ok":true,"op":"trash","count":1,"ids":["1764000000000-0000000a"]}'),
+    {ok: true, op: 'trash', path: '', count: 1, error: '', ids: ['1764000000000-0000000a']});
+  assert.equal(phoneWriteText('not_found'), '폰에서 그 파일을 찾지 못했어요');
 });

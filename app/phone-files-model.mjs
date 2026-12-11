@@ -84,8 +84,9 @@ export function phoneState(text) {
   // mv·rmdir(FILES-옮기기한도없앰, 폰 앱 0.5.33+) = 폰 안 옮기기가 이름 바꾸기 한 번(폴더째, 개수 한도 없음) · 빈 폴더 지우기(빈 것만).
   // page(FILES-폰목록전부, 폰 앱 0.5.34+) = 폴더 목록을 쪽(offset·limit)으로 주고 전체 개수(total·folders·files·images)를 붙인다.
   // apptrash(PHONE-폴더휴지통, 폰 앱 0.5.35+) = 폴더 [삭제]가 폴더째 앱 휴지통(복구·영구 삭제·30일 뒤 비움, 목록 pfiles:trash).
+  // filetrash(PF2, 폰 앱 0.5.48+) = 파일 휴지통: 사진·동영상·음악은 폰 휴지통, 나머지(문서·한글·폰 색인에 없는 파일)는 앱 휴지통(답에 ids).
   return {known: true, can: v.can === true, all, key: all ? v.key : '', write: v.write === true, del: v.del === true, mv: v.mv === true, rmdir: v.rmdir === true, page: v.page === true,
-    apptrash: v.apptrash === true};
+    apptrash: v.apptrash === true, filetrash: v.filetrash === true};
 }
 
 // 실패 글(앱 다리 {error}) → 화면 한 줄.
@@ -131,12 +132,15 @@ export const phoneTrashFrom = from => (from ? String(from).split('/').join(' ›
 export const phoneTrashSub = it => `${phoneTrashFrom(it?.from)} · ${Number(it?.count) || 0}개 · ${it?.left > 0 ? `${it.left}일 남음` : '오늘 비움'}`;
 export const PHONE_TRASH_EMPTY_LATER = '30일 뒤 비움';
 export const PHONE_TRASH_NOTE = "[파일] › 이 폰 › 휴지통에서 30일 안에 원래 자리로 복구할 수 있어요";
+// PF2(폰 앱 0.5.48+, filetrash): 파일이 가는 곳. 사진·동영상·음악 = 폰 휴지통(확인 창), 나머지 = 앱 휴지통(이 폰 › 휴지통). 둘 다 30일.
+export const PHONE_FILE_TRASH_NOTE = '사진·동영상·음악은 폰 휴지통, 나머지 파일은 [파일] › 이 폰 › 휴지통으로 가요 · 30일 안에 되돌릴 수 있어요';
 // 폴더 [삭제] 묻는 글(폴더째 앱 휴지통). files = 함께 고른 파일 수(파일은 그대로 안드로이드 휴지통).
-export function phoneAppTrashAsk({folders = [], files = 0} = {}) {
+export function phoneAppTrashAsk({folders = [], files = 0, filetrash = false} = {}) {
   const f = (folders || []).filter(Boolean), n = Number(files) || 0;
   const what = f.length === 1 ? `'${f[0]}' 폴더` : `폴더 ${f.length}개`;
   const text = n ? `${what}와 파일 ${n}개를 삭제할까요?` : `${what}를 삭제할까요?`;
-  const note = `폴더는 폴더째 휴지통으로 가요 · ${PHONE_TRASH_NOTE}` + (n ? ' · 파일은 폰 휴지통(갤러리·내 파일 앱의 휴지통)으로 가요' : '');
+  const note = `폴더는 폴더째 휴지통으로 가요 · ${PHONE_TRASH_NOTE}`
+    + (n ? (filetrash ? ' · 파일 중 사진·동영상·음악은 폰 휴지통으로 가요' : ' · 파일은 폰 휴지통(갤러리·내 파일 앱의 휴지통)으로 가요') : '');
   return {text, note};
 }
 // 폴더 [삭제] 끝 알림: "'이름' 폴더를 휴지통으로 · 30일 뒤 비움" (여럿이면 '폴더 n개를'). failed = 못 옮긴 폴더 수.
@@ -159,7 +163,8 @@ export function phoneWriteText(code, {del = true} = {}) {
     case 'exists': return '같은 이름이 이미 있어요';
     case 'space': return '폰 저장 공간이 모자라요';
     case 'refused': return '안드로이드 확인 창에서 그만둬서 삭제하지 않았어요';
-    case 'missing': return '폰이 아직 모르는 파일이라 휴지통으로 보내지 못했어요. 잠시 뒤 다시 해 주세요';
+    // missing·direct는 0.5.47 이하 앱만 준다(휴지통을 폰 색인 줄로만 넣던 판 — 색인에 없는 파일은 다시 해도 같다). 0.5.48+는 앱 휴지통으로 보낸다(PF2).
+    case 'missing': return word('폰 미디어 목록에 없는 파일이라 휴지통으로 보내지 못했어요. WORK ON+ 앱을 새 판으로 올리면 보낼 수 있어요');
     case 'direct': return "문서·PDF 일부를 폰 휴지통에 넣지 못했어요. 폰 '내 파일' 앱에서 삭제해 주세요";
     case 'unsupported': return '이 폰에서는 휴지통으로 보낼 수 없어요';
     case 'into_self': return '폴더를 자기 안으로는 옮길 수 없어요';
@@ -191,7 +196,8 @@ export function phoneFolderDoneText({trashed = 0, failed = 0, gone = 0, folders 
 }
 // 묻는 글: 파일만 / 폴더 하나 / 섞임. files = 보낼 파일 수(폴더 안 포함), folders = 고른 폴더 이름들.
 // rmdir = 앱이 빈 폴더를 지울 수 있음(0.5.33+): 폴더째 지운다고 묻고, 빈 폴더만 고른 경우도 묻는다.
-export function phoneTrashAsk({files = 0, folders = [], one = '', rmdir = false} = {}) {
+// filetrash = 폰 앱 0.5.48+(PF2): 사진·동영상·음악 말고는 앱 휴지통으로 간다고 사실대로 적는다.
+export function phoneTrashAsk({files = 0, folders = [], one = '', rmdir = false, filetrash = false} = {}) {
   const n = Number(files) || 0, f = (folders || []).filter(Boolean);
   if (rmdir && f.length) {
     const what = f.length === 1 ? `'${f[0]}' 폴더` : `폴더 ${f.length}개`;
@@ -202,7 +208,7 @@ export function phoneTrashAsk({files = 0, folders = [], one = '', rmdir = false}
   }
   const text = !f.length ? (n === 1 && one ? `'${one}'을(를) 휴지통으로 보낼까요?` : `${n}개를 휴지통으로 보낼까요?`)
     : f.length === 1 ? `'${f[0]}' 폴더 안 파일 ${n}개를 휴지통으로 보낼까요?` : `폴더 ${f.length}개를 포함해 파일 ${n}개를 휴지통으로 보낼까요?`;
-  const note = '폰 휴지통(갤러리·내 파일 앱의 휴지통)에서 30일 안에 되돌릴 수 있어요'
+  const note = (filetrash ? PHONE_FILE_TRASH_NOTE : '폰 휴지통(갤러리·내 파일 앱의 휴지통)에서 30일 안에 되돌릴 수 있어요')
     + (f.length ? ' · ' + PHONE_FOLDER_LEFT_NOTE : '') + (n > PHONE_TRASH_BATCH ? ` · 사진·동영상은 폰이 ${PHONE_TRASH_BATCH}개마다 확인 창을 띄워요` : '');
   return {text, note};
 }
