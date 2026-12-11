@@ -101,6 +101,9 @@ test('B6 PC: [+ 주제] 없음 · [+ 상자] 한 번에 새 상자 · 도형 ▾
   await page.keyboard.press('Tab');
   await writeAndEnter(page, '글자 아래');
   await expect.poll(() => rowBy(textRows, '글자 아래')).toMatchObject({ kind: 'label', parent_id: 'lab' });
+  // 서버가 줄을 받은 것(위 poll)과 화면이 답을 받아 상자를 저장됨으로 바꾼 것은 다른 때다. 저장 중(nb-pending) 상자는 Tab·Enter를 받지 않으므로
+  // (note-board.js 생각 지도 키 — 저장 전 상자 id로 형제를 만들지 않음) 화면에서 저장이 끝난 뒤에 고른다(CI 부하에서 답 처리가 늦으면 Enter가 버려지던 경합).
+  await expect(node(page, '글자 아래')).not.toHaveClass(/nb-pending/);
   await node(page, '글자 아래').locator('.nb-tx').focus();
   await page.keyboard.press('Enter');
   await writeAndEnter(page, '글자 형제');
@@ -129,6 +132,7 @@ test('B6 PC: 노트 카드·사진 카드에서 Tab = 기본 상자 하위(paren
   await writeAndEnter(page, '사진 설명');
   await expect.poll(() => rowBy(textRows, '사진 설명')).toMatchObject({ kind: 'topic', parent_note: PHOTO });
   await expect(branches(page)).toHaveCount(2);
+  await expect(node(page, '사진 설명')).not.toHaveClass(/nb-pending/); // 저장 중 상자는 끌 수 없다 — 화면이 저장 답을 받은 뒤 잡는다(위 '글자 아래'와 같은 경합)
   // 가지 상자(사진 카드 아래)를 노트 카드 위에 끌어 놓기 = 그 카드 아래 가지(카드는 가지 자리로 갈 수 없어 자리 바꾸기 대신). S71-52 ②: [맞추기]로 모든 칸이 화면 안에 보이게 한 뒤(휠로 올리면 카드가 보드 탭 줄 밑으로 가려져 간헐 실패) 잡는다.
   await page.locator('[data-nb-fit]').click();
   const from = await center(node(page, '사진 설명')), to = await center(page.locator(`[data-nb-card="${NOTE}"]`));
