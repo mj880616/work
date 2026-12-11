@@ -150,11 +150,13 @@ test('바로 반영: 지우기 요청이 실패로 보여도 휴지통에 이미
   assert.equal(deletes(rt).length, 1);
 });
 
-test('준비된 종류는 같은 연결에서 다음부터 확인창 전 목록 읽기를 건너뛴다', async () => {
+test('준비 확인은 지울 때마다 한다 — 중간에 휴지통이 없어지면(DB 되돌리기) 지우기 요청을 보내지 않는다', async () => {
   const rt = fakeRuntime();
-  const lists = () => rt.calls.filter((c) => c.path.endsWith('app_trash_list')).length;
-  await deleteToTrash({kind: 'organization', id: 'x1', name: '합성', rt, ask: () => true, remove: () => rt.api('/x', {method: 'DELETE'})});
-  const before = lists(); let listsAtAsk = -1;
-  await deleteToTrash({kind: 'organization', id: 'x1', name: '합성', rt, ask: () => { listsAtAsk = lists(); return false; }, remove: () => rt.api('/x', {method: 'DELETE'})});
-  assert.equal(listsAtAsk, before, '확인창을 열 때까지 서버 왕복 없음');
+  await deleteToTrash({kind: 'organization', id: 'x1', name: '합성', rt, ask: () => true, hide: () => {}, remove: () => rt.api('/x', {method: 'DELETE'})});
+  const before = deletes(rt).length;
+  const gone = fakeRuntime({oldFunction: true}); rt.api = gone.api;
+  const said = [];
+  const result = await deleteToTrash({kind: 'organization', id: 'x2', name: '합성', rt, ask: () => true, hide: () => {}, notify: (m) => said.push(m), remove: () => rt.api('/x', {method: 'DELETE'})});
+  assert.equal(result.status, 'blocked');
+  assert.equal(deletes(rt).length, before);
 });

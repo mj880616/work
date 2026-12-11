@@ -245,13 +245,14 @@ test('예전 메모는 읽기 전용이고 [삭제]는 묻지 않고 휴지통�
   await expect(page.locator('#wdMonthSummary button,#wdYearSummary button')).toHaveCount(0);
 });
 
-test('삭제 요청이 실패하거나 휴지통에서 확인하지 못하면 항목을 그대로 두고 안내하고, 휴지통 준비 전에는 요청을 보내지 않는다',async({page})=>{
+test('삭제 요청이 실패하거나 휴지통에서 확인하지 못하면 항목이 다시 보이고 안내하고, 휴지통 준비 전에는 요청을 보내지 않는다',async({page})=>{
   await openRail(page);
   const row=page.locator('#wdUpdates .wd-log-row');
   const del=row.getByRole('button',{name:'기록 메뉴'});
   await page.evaluate(()=>{window.__failDelete=true});
   await deleteRecord(page,row);
-  await expect(page.locator('#toast')).toHaveText('삭제하지 못했어요. 네트워크 오류');
+  // 요청 3885(UI-바로반영): 줄은 곧바로 빠졌다가 서버가 거절하면 다시 나타나고 '저장하지 못했어요 [다시 시도]'(공용 quick-act.js).
+  await expect(page.getByText('저장하지 못했어요')).toBeVisible();
   await expect(row).toHaveCount(1);
   await expect(del).toBeEnabled();
   await page.evaluate(()=>{window.__failDelete=false;window.__deleteNoRows=true});

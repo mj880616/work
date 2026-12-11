@@ -10,17 +10,6 @@ import {quickAct, freshRead} from './quick-act.js';
 import {readTrashKind, restoreFromTrashKind} from './trash-rpc.js';
 export {readTrashKind, restoreFromTrashKind};
 
-// 요청 3885(UI-바로반영) 4묶음: 휴지통이 준비된 종류는 이 탭 메모리에 적어 두고 다음부터 확인창을 열기 전 서버 왕복을 건너뛴다
-// (준비됨은 DB 적용 뒤 다시 안 됨으로 돌아가지 않는다). 기기 저장소는 쓰지 않는다.
-// 서버 연결(runtime)마다 따로 적는다(로그인한 연결 하나 = 한 서버).
-const readyKinds = new WeakMap();
-async function readyCheck(kind, rt) {
-  const known = rt && typeof rt === 'object' ? (readyKinds.get(rt) || readyKinds.set(rt, new Set()).get(rt)) : new Set();
-  if (known.has(kind)) return {state: TRASH_STATE.READY};
-  const first = await readTrashKind(kind, rt);
-  if (first.state === TRASH_STATE.READY) known.add(kind);
-  return first;
-}
 // 휴지통에 들어갔는지 한 번 확인(목록 한 번 읽기).
 async function landedIn(kind, id, rt) {
   const after = await readTrashKind(kind, rt);
@@ -35,7 +24,8 @@ async function landedIn(kind, id, rt) {
 //   주지 않으면 지금처럼 서버 확인을 기다린 뒤 안내한다.
 // 반환 status: 'moved'(목록으로 확인 — hide를 주면 화면 반영 기준) | 'cancelled' | 'blocked'(준비 중·확인 실패, 삭제 요청 없음) | 'unconfirmed' | 'failed'
 export async function deleteToTrash({kind, id, name, detail = null, remove, afterChange = async () => {}, notify = () => {}, closeBefore = () => {}, hide = null, show = null, rt = window.KPTURuntime, anchor = globalThis.document?.activeElement, ask = (text) => askConfirm(anchor, {text, ok: '휴지통으로'})}) {
-  const first = await readyCheck(kind, rt);
+  // 준비 확인은 지울 때마다 한다(DB 되돌리기로 휴지통이 없어진 뒤에 지우기 요청이 영구 삭제가 되지 않게 — 메모리에 적어 두지 않는다).
+  const first = await readTrashKind(kind, rt);
   if (first.state !== TRASH_STATE.READY) {
     notify(otherDeleteBlockedText(kind, first.state));
     return {status: 'blocked', state: first.state};
