@@ -56,10 +56,13 @@ async function fixture(page, width) {
     }
     return r.fulfill({status: 500, json: {}});
   });
+  // NTK1 ③: 규칙으로 못 정한 보고가 있으면 화면이 서버 AI에 kind 하나만 한 번 맡긴다(기다리지 않음, 지금 화면은 그대로).
+  const ai = [];
+  await page.route(SB + '/functions/v1/ai-assist', r => { ai.push(r.request().postDataJSON()); return r.fulfill({json: {ok: true, kind: 'report_group', saved: 1}}); });
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
   await expect(page.locator('[data-nx-count]')).toHaveText(`노트 · ${notes.length}`);
-  return {patches, errors};
+  return {patches, errors, ai};
 }
 const rowsBox = page => page.locator('[data-note-rows]');
 // 목록 모양: 묶음 머리 '[이름 개수]', 노트 줄은 노트 id 뒤 4자리.
@@ -112,6 +115,7 @@ for (const width of [1280, 412]) {
       // 새 px 없이 목록 줄 기준 글자(머리 줄은 meta 크기).
       const size = await head.evaluate(el => [getComputedStyle(el).fontSize, getComputedStyle(document.documentElement).getPropertyValue('--ds-text-meta').trim()]);
       expect(size[0]).toBe(size[1]);
+      expect(f.ai.filter(b => b.kind === 'report_group')).toEqual([{kind: 'report_group'}]); // 한 번만, kind만
       expect(f.errors).toEqual([]);
     });
 
