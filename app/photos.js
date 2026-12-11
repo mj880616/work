@@ -3871,9 +3871,11 @@ const gdFolderMenu = createAnchoredMenu({id:'photosGdFolderMenu', className:'od-
     if (b.matches('[data-gfm-delete]')) return gdTrashFolder(trigger, id);
   }});
 // 구글 드라이브 칩이 '권한 없음'일 때 누르면: 이유(작은 글자) + [구글 드라이브 다시 연결](자료실과 같은 연결) 또는 [다시].
+// AUTH-다시연결입구(사용자 12/11 "다시 연결은 어디서 해?"): 연결이 멀쩡해도 [가져올 곳] 맨 아래 [구글 드라이브 연결 설정]으로 이 메뉴가 열린다 —
+// 상태 '연결됨' 한 줄 + [구글 드라이브 다시 연결](같은 drive-start, 어느 권한 창구로 갈지는 서버가 운영자 기능으로 고른다).
 const gdMenu = createAnchoredMenu({id:'photosGdMenu', className:'od-link-menu', label:'구글 드라이브', historyKey:'kptuPhotosGdMenu',
   key:() => 'gd',
-  render:() => `<p class="od-link-status">구글 드라이브 · <span class="photos-gd-state">${gdriveLinkMode(gd.problem) === 'none' ? '연결 전' : gdReconnectable() ? '권한 없음' : '못 읽음'}</span><br><small class="photos-gd-why">${esc(gdriveErrorText({message:gd.problem}))}</small></p>`
+  render:() => !gd.problem ? `<p class="od-link-status">구글 드라이브 · <span class="photos-gd-state">연결됨</span></p>` + menuBtn('data-gdm-reconnect', connectText('gdrive', 'reconnect').button) : `<p class="od-link-status">구글 드라이브 · <span class="photos-gd-state">${gdriveLinkMode(gd.problem) === 'none' ? '연결 전' : gdReconnectable() ? '권한 없음' : '못 읽음'}</span><br><small class="photos-gd-why">${esc(gdriveErrorText({message:gd.problem}))}</small></p>`
     + (gdriveLinkMode(gd.problem) ? menuBtn('data-gdm-reconnect', connectText('gdrive', gdriveLinkMode(gd.problem)).button) : menuBtn('data-gdm-retry', '다시')) + menuBtn('data-gdm-off', sources.gdrive ? '구글 드라이브 끄기' : '구글 드라이브 켜기'),
   onAction:b => {
     if (b.matches('[data-gdm-reconnect]')) return gdReconnectGo();
@@ -4418,15 +4420,18 @@ function toggleSourceName(name) {
   sourcesChanged();
   if (name === 'gdrive' && sources.gdrive) startGdSync(run);
 }
-// [가져올 곳 ▸] 고르기: 줄마다 ✓(켜짐)·아이콘·이름·상태. 원드라이브가 연결돼 있으면 맨 아래 [원드라이브 연결 설정](예전 아이콘 꾹 누르기·우클릭 = 폴더·연결 끊기).
+// [가져올 곳 ▸] 고르기: 줄마다 ✓(켜짐)·아이콘·이름·상태. 원드라이브가 연결돼 있으면 맨 아래 [원드라이브 연결 설정](예전 아이콘 꾹 누르기·우클릭 = 폴더·연결 끊기),
+// 구글 드라이브가 문제없이 연결돼 있으면 [구글 드라이브 연결 설정](다시 연결 — 문제가 있으면 구글 드라이브 줄 자체가 그 메뉴를 연다).
 srcMenu = createAnchoredMenu({id:'photosSrcMenu', className:'od-link-menu photos-src-menu', label:'가져올 곳', historyKey:'kptuPhotosSrcMenu',
   key:() => 'src',
   render:() => srcRows().map(b => `<button type="button" data-photos-src="${b.name}" aria-pressed="${b.on}" aria-label="${esc(b.label)}"${b.problem ? ` data-problem="${esc(b.problem)}"` : ''}${b.state ? ` data-state="${b.state}"` : ''}>`
     + `<span class="photos-sort-ck" aria-hidden="true">${b.on ? '✓' : ''}</span>${SRC_ICON[b.name]}<span class="photos-src-name">${SRC_NAME[b.name]}</span>`
     + `${b.problem || (b.state && b.state !== 'ok') ? `<small class="photos-src-why">${esc(b.label.split(' · ').slice(1).join(' · '))}</small>` : ''}</button>`).join('')
-    + (ready() && !odFault ? menuBtn('data-photos-src-od', '원드라이브 연결 설정', 'photos-src-od') : ''),
+    + (ready() && !odFault ? menuBtn('data-photos-src-od', '원드라이브 연결 설정', 'photos-src-od') : '')
+    + (gd.checked && gdUsable() ? menuBtn('data-photos-src-gd', '구글 드라이브 연결 설정', 'photos-src-od') : ''),
   onAction:(b, {trigger}) => {
     if (b.matches('[data-photos-src-od]')) return linkMenu.open(trigger);
+    if (b.matches('[data-photos-src-gd]')) return gdMenu.open(trigger);
     if (b.dataset.photosSrc) return sourceClick(b.dataset.photosSrc, trigger);
   }});
 // ⋯ 사진 메뉴: 크기 [－][＋](달력 빼고) · [새 앨범](앨범 목록만). [－][＋]는 눌러도 메뉴가 닫히지 않는다(여러 번 바꾸기).
