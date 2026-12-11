@@ -81,9 +81,12 @@ test('drawer consumes history before navigation, theme and logout',async({page})
   await trigger.click();await page.locator('#mobileMenu [data-view="team"]').click();await expect(page.locator('#teamView')).toBeVisible();
   await page.goBack();await expect(page.locator('#homeView')).toBeVisible();await expect(drawer).toBeHidden();
   await expect(trigger).toBeFocused();
-  await trigger.click();await page.locator('#mobileMenu [data-theme-open]').click();await expect(page.locator('#themeModal')).toBeVisible();
+  // UIU3(요청 3638 ① B): [화면 색]은 [메뉴] 창 '설정' → 설정 화면 줄. 창은 뒤로가기로 닫히고 한 번 더 뒤로가면 홈.
+  await trigger.click();await page.locator('#mobileMenu [data-settings-open]').click();await expect(page.locator('#settingsView')).toBeVisible();await expect(drawer).toBeHidden();
+  await page.locator('#settingsView [data-theme-open]').click();await expect(page.locator('#themeModal')).toBeVisible();
   await page.locator('[data-theme-choice="navy"]').click();await expect(page.locator('html')).toHaveAttribute('data-theme','navy');
   await page.goBack();await expect(page.locator('#themeModal')).toBeHidden();await expect(drawer).toBeHidden();
+  await page.goBack();await expect(page.locator('#homeView')).toBeVisible();
   await trigger.click();await page.locator('#mobileMenu [data-kptu-logout]').click();await expect(page).toHaveURL(/\/app\/login\//);
 });
 test('default is home; explicit calendar, explicit home, retired routes, project and reload preserve addresses',async({page})=>{
@@ -141,10 +144,10 @@ test('drawer item (조직·사업) opens once and the account box has no copy-re
   let posts=0;await page.route(`${SB}/functions/v1/drive-summary`,r=>{posts++;return r.fulfill({contentType:'application/json',body:'{}'})});
   await page.locator('#mobileMenuTab').click();await expect(page.locator('#mobileMenu [data-drive-summary-refresh]')).toHaveCount(0);
   await expect(page.locator('#mobileMenu [data-account-drive-slot]')).toHaveCount(0);
-  await expect(page.locator('#mobileAccountGroup button')).toHaveText(['내 프로필','업데이트 소식','앱 정보','PC에 앱 설치','앱 내려받기','메뉴 수정','화면 색','잠금','의견 보내기','가입자 현황','받은 의견','로그아웃']);
+  await expect(page.locator('#mobileAccountGroup button')).toHaveText(['내 프로필','설정','PC에 앱 설치','앱 내려받기','잠금','로그아웃']);
   await page.keyboard.press('Escape');await expect(page.locator('#mobileMenu')).toBeHidden();
   await page.setViewportSize({width:1440,height:844});await page.setViewportSize({width:390,height:844});
-  await page.locator('#mobileMenuTab').click();await expect(page.locator('#mobileAccountGroup button')).toHaveText(['내 프로필','업데이트 소식','앱 정보','PC에 앱 설치','앱 내려받기','메뉴 수정','화면 색','잠금','의견 보내기','가입자 현황','받은 의견','로그아웃']);
+  await page.locator('#mobileMenuTab').click();await expect(page.locator('#mobileAccountGroup button')).toHaveText(['내 프로필','설정','PC에 앱 설치','앱 내려받기','잠금','로그아웃']);
   expect(posts).toBe(0);
 });
 test('native final return and browser default both open home',async({page})=>{

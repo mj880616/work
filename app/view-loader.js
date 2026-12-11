@@ -37,6 +37,8 @@ const routeStyles={
   team:['./first-use.css','./suborganizations.css','./weekly-org-lines.css','./workplace-detail.css','./library-upload.css','./basket-picker.css','./markdown-view.css','./ed-doc.css','./record-sheet.css','./google-tasks.css','./area-org-picker.css','./list-edit.css','./ui-standard.css'],
   hwp:['./hwp-lab.css','./ui-standard.css'],
   profile:['./profile-settings.css','./home-quick.css','./ui-standard.css'],
+  // UIU3(요청 3638 ① B): 설정 화면(?view=settings) — 내 프로필과 같은 설정 줄 부품(ui-standard.css UI-설정줄).
+  settings:['./settings-view.css','./ui-standard.css'],
   search:['./filter-chips.css','./global-search.css','./folder-look.css','./folder-tree.css','./ui-standard.css'],
   calls:['./choice-sheet.css','./feed.css','./area-org-picker.css','./ui-standard.css'],
   telegram:['./choice-sheet.css','./feed.css','./row-swipe.css','./od-link.css','./area-org-picker.css','./folder-look.css','./folder-tree.css','./news-mark-rows.css','./memo-thread.css','./ui-standard.css'],
@@ -231,7 +233,9 @@ async function blog(){ await module('./blog-view.js'); return {ok:true} }
 async function reading(){ await screen('./reading.js','__KPTU_READING_READY__'); return {ok:true} }
 // SEC-기능PIN잠금 ②: [잠금](?view=lock, 계정 메뉴) — 잠긴 기능을 열 때도 문지기(feature-lock.js)가 이 화면으로 보낸다. 열 때만 불러온다(모듈이 #lockView를 만든다).
 async function lock(){ await module('./lock-ui.js'); return {ok:true} }
-const loaders={home,weekly,basket,calendar,tasks,diary,projects,library,meetings,team:organizations,hwp:hwpLab,profile,search,photos,calls,telegram,arsenal,recs,outside,files,updates,whatsnew,feedback,signups,blog,reading,lock};
+// UIU3(요청 3638 ① B, 2026-12-10 사용자 결정): [⚙ 설정](?view=settings, 오른쪽 위·폰 [메뉴] 창). 열 때만 불러온다(모듈이 #settingsView를 만들고, 운영자 줄 판정을 받은 뒤 한 번에 그린다 — 첫 그림 약속 __KPTU_SETTINGS_READY__).
+async function settings(){ await screen('./settings-view.js','__KPTU_SETTINGS_READY__'); return {ok:true} }
+const loaders={home,weekly,basket,calendar,tasks,diary,projects,library,meetings,team:organizations,hwp:hwpLab,profile,search,photos,calls,telegram,arsenal,recs,outside,files,updates,whatsnew,feedback,signups,blog,reading,lock,settings};
 // Retired addresses that open another view (옛 시험판 ?view=hwp-lab → hwp, 새 주소 ?view=reports → meetings 화면, 옛 ?view=media(성명·보도자료) → 자료실). The router uses the same map.
 // NOTE-게시 ③: 옛 [공유 페이지] 화면(?view=pages)은 없앴다 — 노트(정리함 노트 쪽, 라우터 ALIAS_SUB)를 연다.
 // UPDATE-기록숨김(2026-11-28 사용자 결정): 업데이트 기록 화면은 입구를 뺐다 — ?view=updates는 홈(라우터 VIEW_ALIAS와 같은 값, 처음 여는 주소도 화면 모듈을 받지 않음).

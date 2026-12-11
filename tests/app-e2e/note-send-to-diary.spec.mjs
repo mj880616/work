@@ -3,6 +3,7 @@ import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { noteTrash } from './helpers/note-trash.mjs';
 import { answerAsk } from './helpers/small-notice.mjs';
+import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
 
 // S48-56 노트 → 일기로 보내기: 노트 줄 ⋯ [일기로 보내기] → 작은 날짜 창(기본 = 노트를 만든 날) → 그날 일기를 기존 길(POST kind=diary)로 만들고
 // 글을 넣은 뒤, 원래 노트는 기존 휴지통 길로(알림 'M월 D일 일기로 보냈어요' · 되돌리기). 일기 저장이 실패하면 노트는 그대로.
@@ -63,7 +64,7 @@ for (const width of [390, 1280]) {
   test(`노트 ⋯ [하루 기록으로 보내기]: 날짜 창 기본 = 만든 날, 그날 하루 기록에 글이 들어가고 노트는 휴지통 ${width}`, async ({ page }) => {
     const f = await fixture(page, width);
     const posts = await diaryRoute(page, f);
-    await press(page, rowMore(page, 'n-plain'), width);
+    await openNoteRowMenu(page, 'n-plain', { width });
     await press(page, menu(page).getByRole('button', { name: '하루 기록으로 보내기', exact: true }), width);
     const ask = page.locator('.kptu-ask');
     await expect(ask.locator('input[type="date"]')).toHaveValue('2026-10-12');
@@ -79,7 +80,7 @@ for (const width of [390, 1280]) {
 test('하루 기록 저장이 실패하면 노트는 삭제하지 않고 그대로 둔다 1280', async ({ page }) => {
   const f = await fixture(page, 1280);
   const posts = await diaryRoute(page, f, { fail: true });
-  await press(page, rowMore(page, 'n-plain'), 1280);
+  await openNoteRowMenu(page, 'n-plain', { width: 1280 });
   await press(page, menu(page).getByRole('button', { name: '하루 기록으로 보내기', exact: true }), 1280);
   await answerAsk(page, true);
   await expect.poll(() => posts.length).toBe(1);

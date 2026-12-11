@@ -174,3 +174,58 @@ test('폰: 사진을 꾹 눌러 끌어 다른 사진 위 가장자리에 놓으�
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+// ---- ② 크기(사용자 결정 ② '사진은 비율 유지, 묶음은 함께') ----
+const rzOf = (page, id, k) => card(page, id).locator(`[data-nb-resize="${k}"]`);
+async function grab(l) { const b = await box(l); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }
+
+test('PC: 사진 카드는 네 모서리 손잡이만, 끌면 비율 그대로 — 묶음은 맨 아래 오른쪽 아래 손잡이 하나로 모두 같은 폭, Ctrl+Z (1280)', async ({ page }) => {
+  const { errors, rows } = await fixture(page, 1280);
+  // 혼자 사진: 고르면 모서리 4개만(옆 손잡이 없음).
+  await card(page, 'p2').click();
+  await expect(card(page, 'p2').locator('[data-nb-resize]')).toHaveCount(4);
+  await expect(rzOf(page, 'p2', 'e')).toHaveCount(0);
+  await expect(rzOf(page, 'p2', 'se')).toBeVisible();
+  const g = await grab(rzOf(page, 'p2', 'se'));
+  await mouseDrag(page, g, { x: g.x + 60, y: g.y + 5 }); await page.mouse.up();
+  await expect.poll(() => place(rows, 'p2').w).toBeGreaterThan(100);
+  const q = place(rows, 'p2');
+  expect(Math.abs(q.w / q.h - 100 / 80)).toBeLessThan(0.03); // 비율 그대로
+  expect({ x: q.x, y: q.y }).toEqual({ x: 420, y: 140 }); // 왼쪽 위 제자리
+  // 묶음: p3을 p1 아래에 붙이고 위 사진(p1)을 고르면 맨 아래(p3) 오른쪽 아래 손잡이 하나만 보인다.
+  await mouseDrag(page, await center(card(page, 'p3')), await edge(card(page, 'p1'), 'bottom')); await page.mouse.up();
+  await expect.poll(() => place(rows, 'p3').stack).not.toBe(null);
+  await card(page, 'p1').click();
+  await expect(card(page, 'p1').locator('[data-nb-resize]')).toHaveCount(0);
+  await expect(card(page, 'p3').locator('[data-nb-resize]')).toHaveCount(1);
+  await expect(rzOf(page, 'p3', 'se')).toBeVisible();
+  const a0 = place(rows, 'p1'), b0 = place(rows, 'p3');
+  const h = await grab(rzOf(page, 'p3', 'se'));
+  await mouseDrag(page, h, { x: h.x + 80, y: h.y }); await page.mouse.up();
+  await expect.poll(() => place(rows, 'p1').w).toBeGreaterThan(200);
+  const a1 = place(rows, 'p1'), b1 = place(rows, 'p3');
+  expect(b1.w).toBe(a1.w); // 같은 폭
+  expect(b1.y).toBe(a1.y + a1.h); // 빈틈 없음
+  expect({ x: a1.x, y: a1.y }).toEqual({ x: a0.x, y: a0.y }); // 맨 위 왼쪽 제자리
+  expect(Math.abs(a1.w / a1.h - 2)).toBeLessThan(0.03); expect(Math.abs(b1.w / b1.h - 1)).toBeLessThan(0.03); // 각 비율 그대로
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => place(rows, 'p1')).toEqual(a0);
+  await expect.poll(() => place(rows, 'p3')).toEqual(b0);
+  expect(errors).toEqual([]);
+});
+
+test('폰: 사진을 눌러 고른 뒤 모서리 손잡이를 손가락으로 끌면 비율 그대로 커짐 (412)', async ({ page }) => {
+  const { errors, rows } = await fixture(page, 412);
+  const cdp = await page.context().newCDPSession(page);
+  const c = await center(card(page, 'p3'));
+  await page.touchscreen.tap(c.x, c.y);
+  await expect(rzOf(page, 'p3', 'se')).toBeVisible();
+  await expect(rzOf(page, 'p3', 's')).toHaveCount(0);
+  const g = await grab(rzOf(page, 'p3', 'se'));
+  await touch(cdp, 'touchStart', [g]); await swipe(cdp, g, { x: g.x + 30, y: g.y + 40 }, 10); await touch(cdp, 'touchEnd', []);
+  await expect.poll(() => place(rows, 'p3').w).toBeGreaterThan(120);
+  const q = place(rows, 'p3');
+  expect(q.w).toBe(q.h); // 정사각 사진은 정사각 그대로
+  await expect(page.locator('[data-note-detail]')).toBeHidden();
+  expect(errors).toEqual([]);
+});
