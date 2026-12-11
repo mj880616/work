@@ -1,8 +1,9 @@
 # NTP1 — 노트 속성·표 보기·달력 보기 설계(시안)
 
-📱 폰 가능(설계·시안만, 앱 코드·DB 변경 없음). 시안: [`mockups/note-properties.html`](mockups/note-properties.html).
+📱 폰 가능(설계·시안만, 앱 코드·DB 변경 없음). 시안(승인, 사용자 결정 2026-12-11 '추천안 그대로'): [`approved/note-properties.html`](approved/note-properties.html).
 
 - 요청: #3640 '노트를 노션처럼' 중 **속성·표·달력 보기**. 사용자 결정(2026-12-11 06:51 '추천대로'): **만든다, 시안 먼저**.
+- **결정(2026-12-11 07:25)**: 8절 1~7 모두 ★추천안 그대로. 다섯 가지 속성(날짜·고르기(상태 포함)·체크·숫자·글), 폴더마다 칸 세트(하위 폴더 물려받음), 표 = [목록] 넓힘, 달력 = [달력] + 기준 날짜. PR 순서 7절대로(NTP-DB → 칸 세트 → 표 → 달력).
 - 작성: 2026-12-11, 작업 세션 NTP1(Claude Code 웹). 예시 이름은 모두 가짜('가상 사업', 'A팀', 'B조직').
 - 표기: **[사실]** 저장소에서 확인 / **[추천]** 이 문서의 추천(★) / **[추정]** 운영 DB를 보지 못함.
 
@@ -125,7 +126,7 @@ migration **1건**(승인형 DB workflow, 확장 규칙·짝 파일 5개: 적용
 | --- | --- | --- |
 | `app_notes` | 칸 `props jsonb` 더함(비움 허용). 모양 `{"<칸 id>": 값}` | 객체, 16KB 이하, 칸 id는 `p_` + 영숫자 8자, 값은 글(200자)·숫자·참거짓·null만(배열·객체 거절). 종류가 맞는지(날짜 칸에 날짜 꼴)는 화면 + 저장 함수가 아닌 **표 검사로 모양만**(칸 세트와 대조하는 트리거는 두지 않음 — 폴더를 옮기면 맞지 않는 게 정상이라) |
 | `app_note_folders` | 칸 `props_def jsonb`(칸 세트: `[{id, name, type, options:[{id,name,color,group}], unit}]`), 칸 `table_view jsonb`(`{cols, sort, filters, widths, cal_key}`) | 둘 다 배열·객체 꼴, 칸 20개·항목 30개·이름 1~20자, 각 8KB 이하 |
-| 권한 | `app_notes`: authenticated 고치기 칸에 `props`만 더함. `app_note_folders`: 넣기·고치기 칸에 `props_def`·`table_view` 더함 | **정책은 그대로**(`notes_owner_all`·`note_folders_owner_all` = 주인만). anon·PUBLIC 권한 없음, RLS 그대로, SECURITY DEFINER 함수 새로 없음 |
+| 권한 | `app_notes`: 지금 표 단위 고치기 권한 그대로(새 권한 없음). `app_note_folders`: **[NTP-DB 실제]** 승인형 workflow가 기존 표 권한 추가를 거절하므로 색·정렬과 같이 주인만 쓰는 함수 `app_note_folder_set_props_def`·`app_note_folder_set_table_view`(DEFINER, authenticated만) | **정책은 그대로**(주인만). anon·PUBLIC 권한 없음, RLS 그대로. 칸 세트 크기는 고르기 항목 여유로 16KB |
 | `record_props` | 바뀌지 않음(서버만 씀, DB-1 지킴이 그대로). `props`는 지킴이 대상이 아님 — 기록 노트에도 사용자 속성을 더할 수 있음 | 지킴이가 `props` 고침을 막지 않는지 시험 |
 | `view_prefs` | 바뀌지 않음(폴더 없는 [목록]은 지금 칸 그대로) | — |
 
