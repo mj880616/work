@@ -104,8 +104,9 @@ for(const width of [390,1440]){
   await openTheme();await expect(dialog).toBeVisible();await page.locator('#themeModal').click({position:{x:4,y:4}});await expect(dialog).toBeHidden();
   await expect.poll(()=>page.evaluate(()=>history.state?.kptuOverlay||null)).toBe(null);
   await page.evaluate(()=>window.dispatchEvent(new CustomEvent('kptu:team-ready',{detail:{state:'auth'}})));
-  // UIU3: 화면 색 줄은 설정 화면에 있다 — 로그인 밖 상태에서는 설정 화면으로 가는 입구([⚙ 설정]·계정)가 없다.
-  for(const button of await page.locator('[data-app-topline] [data-settings-open], [data-app-topline] [data-account-open]').all())await expect(button).toBeHidden();
+  // UIU3: 화면 색 줄은 설정 화면에 있다 — 로그인 밖 상태에서는 설정 화면으로 가는 입구(계정 메뉴 — MENU-폰막대②: [⚙ 설정] 단추 없음)가 없다.
+  await expect(page.locator('[data-app-topline] [data-settings-open]')).toHaveCount(0);
+  for(const button of await page.locator('[data-app-topline] [data-account-open]').all())await expect(button).toBeHidden();
  });
 }
 
@@ -267,7 +268,7 @@ for(const width of [390,1440])test('D-3c shell owns account and orders its actio
  await expect(nav.locator(':scope > [data-theme-open], :scope > [data-kptu-logout]')).toHaveCount(0);
  await account.click();
  const panel=page.locator(width<=760?'#mobileMenu':'#sidebarAccountPanel');await expect(panel).toBeVisible();
- expect(await panel.locator(width<=760?'#mobileAccountGroup button':'button').allTextContents()).toEqual(width<=760?['내 프로필','설정','PC에 앱 설치','앱 내려받기','잠금'] /* MENU-폰막대 */:['내 프로필','PC에 앱 설치','앱 내려받기','잠금','로그아웃']); // UIU3: 설정 줄은 설정 화면으로
+ expect(await panel.locator(width<=760?'#mobileAccountGroup button':'button').allTextContents()).toEqual(['내 프로필','설정','업데이트','잠금','PC에 앱 설치','앱 내려받기']); // UIU3: 설정 줄은 설정 화면으로 · MENU-폰막대②: PC·폰 같은 줄, 로그아웃은 내 프로필
  await page.keyboard.press('Escape');await expect(panel).toBeHidden();await expect(account).toBeFocused();
  await account.click();await page.goBack();await expect(panel).toBeHidden();
 });

@@ -1,5 +1,4 @@
 /* Shell account panels live outside the scrolling navigation; Popover adds the top layer. */
-.top-actions [data-kptu-logout].hidden{display:none!important}
 .account-menu{flex:0 0 auto}
 .account-trigger{border:0;background:transparent;color:var(--kptu-muted);font:inherit;font-weight:700;min-height:44px;min-width:44px;padding:9px 10px;display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
 .account-trigger span{font-size:10px}
@@ -47,7 +46,6 @@
 .mobile-menu-panel{position:absolute;right:0;top:0;bottom:0;width:260px;max-width:100%;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));background:var(--kptu-surface);color:var(--kptu-ink);box-shadow:var(--kptu-shadow-float);animation:kptu-menu-enter .18s ease}
 .mobile-menu-panel button{display:flex;align-items:center;width:100%;min-height:44px;border:0;background:transparent;color:var(--kptu-ink);padding:8px 10px;text-align:left;font:inherit;font-size:14px;cursor:pointer}
 .mobile-menu-panel button:hover,.mobile-menu-panel button:focus-visible{background:var(--kptu-primary-soft)}
-.mobile-menu-panel [data-kptu-logout]{color:var(--kptu-danger)}
 .mobile-menu-head{display:flex;align-items:center;justify-content:space-between;padding:0 6px 8px 10px}.mobile-menu-head b{font-size:16px}.mobile-menu-head [data-mobile-menu-close]{position:relative;justify-content:center;flex:0 0 32px;width:32px;height:32px;min-height:32px;padding:0;color:var(--kptu-muted);font-size:22px;border-radius:var(--kptu-radius-sm)}.mobile-menu-head [data-mobile-menu-close]::before{content:"";position:absolute;inset:-6px}
 @keyframes kptu-menu-enter{from{transform:translateX(100%)}to{transform:translateX(0)}}
 @media(prefers-reduced-motion:reduce){.mobile-menu-panel{animation:none}}

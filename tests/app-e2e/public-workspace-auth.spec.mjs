@@ -126,7 +126,9 @@ test('logout clears the session and back or forward cannot restore private DOM',
   await expect(page.locator('#tasksView')).toBeVisible();
   await page.locator('#tasksView').evaluate(node=>node.insertAdjacentHTML('beforeend','<div id="privateSentinel">PRIVATE_SENTINEL</div>'));
   await accountButton(page).click();
-  await page.locator('#mobileMenu:visible [data-kptu-logout],#sidebarAccountPanel:visible [data-kptu-logout]').click();
+  // MENU-폰막대②: 로그아웃은 계정 메뉴가 아니라 내 프로필 화면 맨 아래 한 곳.
+  await page.locator('#mobileMenu:visible [data-profile-open],#sidebarAccountPanel:visible [data-profile-open]').click();
+  await page.locator('#profileView [data-ps-logout]').click();
   await expect(page).toHaveURL(/\/app\/login\//,{timeout:20000});
   expect(await page.evaluate(key=>localStorage.getItem(key),SESSION_KEY)).toBeNull();
   await expect(page.locator('#privateSentinel,#appView')).toHaveCount(0);
