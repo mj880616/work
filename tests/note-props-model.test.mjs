@@ -119,3 +119,25 @@ test('표: 속성 칸 정렬 — 빈 값은 방향과 상관없이 맨 아래, �
   assert.deepEqual(sort(sel, ['o_b0000001', 'o_a0000001', 'o_gone0001'], 'asc'), ['o_a0000001', 'o_b0000001', 'o_gone0001']);
   assert.deepEqual(sort(txt, ['나', '가10', '가2'], 'asc'), ['가2', '가10', '나']);
 });
+
+// NTP-표 ③-나 거르기: 조건 정리·맞춤·글자.
+test('거르기: 보이는 칸·맞는 조건만 남기고, 고르기·상태·체크·날짜 조건으로 맞춘다', () => {
+  const st = {...P('p_stat0001', '상태', 'status'), options:[{id:'o_t0000001', name:'할 일', group:'todo'}, {id:'o_d0000001', name:'끝', group:'done'}]};
+  const ck = P('p_chck0001', '완료', 'check'), dy = P('p_date0001', '회의일', 'date'), nm = P('p_numb0001', '금액', 'number');
+  const props = [st, ck, dy, nm];
+  assert.deepEqual(m.cleanFilters([{id:'p_stat0001', op:'in', v:['o_t0000001', 'o_gone0001']}, {id:'p_numb0001', op:'in', v:[1]}, {id:'p_zzzz0001', op:'on'}, {id:'p_chck0001', op:'on'}, {id:'p_chck0001', op:'on'}], props),
+    [{id:'p_stat0001', op:'in', v:['o_t0000001']}, {id:'p_chck0001', op:'on'}]);
+  const note = props => ({props});
+  const today = '2026-10-07'; // 수요일 — 이번 주 10-05(월)~10-11(일)
+  assert.equal(m.matchFilters(note({p_stat0001:'o_t0000001'}), [{id:'p_stat0001', op:'in', v:['o_t0000001']}], props, today), true);
+  assert.equal(m.matchFilters(note({p_stat0001:'o_d0000001'}), [{id:'p_stat0001', op:'notdone'}], props, today), false);
+  assert.equal(m.matchFilters(note(null), [{id:'p_stat0001', op:'notdone'}], props, today), true);
+  assert.equal(m.matchFilters(note({p_chck0001:true}), [{id:'p_chck0001', op:'off'}], props, today), false);
+  for (const [day, op, want] of [['2026-10-11', 'week', true], ['2026-10-12', 'week', false], ['2026-10-31', 'month', true], ['2026-10-06', 'past', true], ['2026-10-07', 'next', true], [null, 'none', true], ['2026-10-01', 'none', false]])
+    assert.equal(m.matchFilters(note({p_date0001:day}), [{id:'p_date0001', op}], props, today), want, `${day} ${op}`);
+  // 조건끼리는 '그리고'.
+  assert.equal(m.matchFilters(note({p_stat0001:'o_t0000001', p_chck0001:true}), [{id:'p_stat0001', op:'in', v:['o_t0000001']}, {id:'p_chck0001', op:'off'}], props, today), false);
+  assert.equal(m.filterLabel(st, {id:'p_stat0001', op:'in', v:['o_t0000001', 'o_d0000001']}), '상태: 할 일·끝');
+  assert.equal(m.filterLabel(dy, {id:'p_date0001', op:'week'}), '회의일: 이번 주');
+  assert.deepEqual(m.setPropFilters([{id:'a', op:'on'}, {id:'b', op:'on'}], 'a', []), [{id:'b', op:'on'}]);
+});

@@ -217,3 +217,45 @@ for (const [width, touch] of [[1280, false], [412, true]]) test.describe(`달력
     expect(f.errors).toEqual([]);
   });
 });
+
+// NTP-표 ③-나 거르기(설계 3-1): 고른 폴더의 고르기·상태·체크·날짜 속성으로 거른다(폴더 table_view.filters — 서버, 조건끼리 '그리고').
+// PC·펼친 폴드는 거르기 줄 [+ 거르기]·걸린 조건 칩, 폰은 얇은 머리 줄 '거르기 n'. 값 메뉴 '거르기 끄기'로 그 조건만 끈다.
+for (const [width, touch] of [[1280, false], [412, true]]) test.describe(`거르기 ${width}`, () => {
+  test.use(touch ? { hasTouch: true, isMobile: true } : { hasTouch: false });
+  test(`[+ 거르기] → 속성 → 값: 상태 '진행'만 · 거르기 끄기 · 회의일 '날짜 없음' · 다시 열어도 같음 (${width})`, async ({ page }) => {
+    const f = await fixture(page, width, { touch });
+    const press = l => (touch ? l.tap() : l.click());
+    await pickFolder(page, '갑 폴더', { touch });
+    const add = page.locator('#basketView [data-nt-filter-add], #basketView [data-nl-ph-filter]').filter({ visible: true });
+    await expect(add).toHaveCount(1);
+    await press(add);
+    await expect(page.locator('#noteDocMenu [data-nt-filter-prop]')).toHaveText(['회의일', '상태']); // 숫자 칸은 거르기 종류가 아니다
+    await press(page.locator(`#noteDocMenu [data-nt-filter-prop="${STATE}"]`));
+    await expect(page.locator('#noteDocMenu [data-nt-fv-opt]')).toHaveText(['할 일', '진행', '끝']);
+    await press(page.locator('#noteDocMenu [data-nt-fv-opt="o_doing001"]'));
+    await expect.poll(() => f.views.at(-1)?.p_view?.filters).toEqual([{ id: STATE, op: 'in', v: ['o_doing001'] }]);
+    await expect(page.locator('#noteDocMenu [data-nt-fv-opt="o_doing001"]')).toHaveAttribute('aria-checked', 'true'); // 메뉴는 열린 채
+    await page.keyboard.press('Escape');
+    await expect(rowsBox(page).locator('[data-nx-note]')).toHaveText([/가 노트/]);
+    if (touch) await expect(page.locator('#basketView [data-nl-ph-filter]')).toHaveText('거르기 1');
+    else await expect(page.locator('#basketView [data-nt-filter]')).toHaveText(/상태: 진행/);
+    // 그 조건 끄기.
+    if (touch) { await press(page.locator('#basketView [data-nl-ph-filter]')); await press(page.locator(`#noteDocMenu [data-nt-filter-prop="${STATE}"]`)); }
+    else await press(page.locator(`#basketView [data-nt-filter="${STATE}"]`));
+    await press(page.locator('#noteDocMenu [data-nt-fv-clear]'));
+    await expect.poll(() => f.views.at(-1)?.p_view?.filters ?? null).toBe(null);
+    await expect(rowsBox(page).locator('[data-nx-note]')).toHaveCount(2);
+    // 날짜: 회의일 '날짜 없음' = 나 노트만.
+    await press(page.locator('#basketView [data-nt-filter-add], #basketView [data-nl-ph-filter]').filter({ visible: true }));
+    await press(page.locator(`#noteDocMenu [data-nt-filter-prop="${DAY}"]`));
+    await press(page.locator('#noteDocMenu [data-nt-fv-op="none"]'));
+    await expect.poll(() => f.views.at(-1)?.p_view?.filters).toEqual([{ id: DAY, op: 'none' }]);
+    await expect(rowsBox(page).locator('[data-nx-note]')).toHaveText([/나 노트/]);
+    // 다시 열어도(서버 값) 같은 거르기.
+    await page.reload(); await f.show();
+    await pickFolder(page, '갑 폴더', { touch });
+    await expect(rowsBox(page).locator('[data-nx-note]')).toHaveText([/나 노트/]);
+    await noOverflow(page);
+    expect(f.errors).toEqual([]);
+  });
+});
