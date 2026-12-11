@@ -58,6 +58,12 @@ async function openEditor(page, id) {
 async function closeEditor(page) { await page.keyboard.press('Escape'); await expect(editor(page)).toHaveCount(0); }
 const openNote = async (page, id) => { await page.locator(`[data-note-row="${id}"]`).first().click(); await expect(page.locator('[data-note-detail] [data-note-meta]')).toBeVisible(); };
 const propsBox = page => page.locator('[data-note-detail] [data-note-props]');
+// 저장 뒤 창이 다시 그려질 때까지(바쁨 표시가 풀리고 줄 차례가 그 값) 기다린 뒤에야 줄 자리를 잰다 — 다시 그리는 중에 재면 떨어진 줄을 읽는다.
+const settled = async (page, ids) => {
+  await expect(editor(page).locator('[data-np-ed-body][aria-busy]')).toHaveCount(0);
+  await expect(editor(page).locator('[data-np-ed-row]')).toHaveCount(ids.length);
+  await expect.poll(() => editor(page).locator('[data-np-ed-row]').evaluateAll(els => els.map(el => el.dataset.npEdRow))).toEqual(ids);
+};
 const noOverflow = async page => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 
 for (const width of [412, 1280]) {
@@ -153,6 +159,7 @@ test('칸 차례: Alt+↓·끌기(따라오는 칩, 줄 선)로 바꾸고, Esc�
   await editor(page).locator(`[data-np-ed-name="${A}"]`).focus();
   await page.keyboard.press('Alt+ArrowDown');
   await expect.poll(order).toEqual([B, A]);
+  await settled(page, [B, A]);
   await expect(editor(page).locator(`[data-np-ed-name="${A}"]`)).toBeFocused();
   // 끌기: 첫째(지금 둘째 줄) 손잡이를 둘째 줄 위 절반에 → 다시 [첫째, 둘째]
   const grip = await editor(page).locator(`[data-np-ed-grip="${A}"]`).boundingBox(), row = await editor(page).locator(`[data-np-ed-row="${B}"]`).boundingBox();
@@ -162,6 +169,7 @@ test('칸 차례: Alt+↓·끌기(따라오는 칩, 줄 선)로 바꾸고, Esc�
   await expect(editor(page).locator(`[data-np-ed-row="${B}"]`)).toHaveClass(/np-drop-before/);
   await page.mouse.up();
   await expect.poll(order).toEqual([A, B]);
+  await settled(page, [A, B]);
   await expect(page.locator('[data-drag-ghost]')).toHaveCount(0);
   // Esc = 취소: 끄는 중 Esc → 저장 없음, 창은 그대로
   const calls = f.rpc.length;
