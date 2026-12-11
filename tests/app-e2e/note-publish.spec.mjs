@@ -5,7 +5,7 @@
 // tests/note-publish-model.test.mjs — 시험 실행기가 .ts를 불러오지 않게 여기엔 같은 규칙만 짧게 둔다). 값은 모두 합성.
 import { test, expect } from '@playwright/test';
 import { createHash, randomUUID } from 'node:crypto';
-import { accountButton } from './helpers/shell-navigation.mjs';
+import { accountButton,clickSettingsRow} from './helpers/shell-navigation.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { answerAsk } from './helpers/small-notice.mjs';
@@ -446,10 +446,7 @@ for (const width of [390, 1280]) test(`③ 사진 넣은 노트 게시 → 비�
 });
 
 async function openMenuEdit(page, width) {
-  await accountButton(page).click();
-  const panel = page.locator(width <= 760 ? '#mobileMenu' : '#sidebarAccountPanel');
-  await expect(panel).toBeVisible();
-  await panel.locator('[data-menu-edit-open]').click();
+  await clickSettingsRow(page,'[data-menu-edit-open]'); // UIU3(요청 3638 ① B): 메뉴 수정은 설정 화면 줄
   await expect(page.locator('#menuEditModal')).toBeVisible();
 }
 for (const width of [390, 1280]) test(`③ 메뉴·메뉴 수정에 '공유 페이지'가 없고, 옛 주소 ?view=pages는 노트를 연다 (${width})`, async ({ page }) => {

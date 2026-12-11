@@ -6,7 +6,7 @@
 // 기준 사진: tests/app-e2e/visual-baseline.spec.mjs-snapshots/ (CI 리눅스에서 만든 것). 갱신 방법은 docs/visual-baseline.md.
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
-import {clickView,accountButton} from './helpers/shell-navigation.mjs';
+import {clickView,accountButton,openSettings,clickSettingsRow} from './helpers/shell-navigation.mjs';
 import {chooseBasketKind} from './helpers/basket-kind.mjs';
 import {testOrigin} from './helpers/test-origin.mjs';
 import {SB,libDoc,libFolder} from './helpers/library-folder-server.mjs';
@@ -71,12 +71,9 @@ async function openDiary(page){
 }
 const panel=sel=>page=>expect(page.locator(sel)).toBeVisible({timeout:20000});
 const go=view=>async page=>{await clickView(page,view)};
+// UIU3(요청 3638 ① B): 메뉴 수정은 설정 화면(?view=settings) 줄이다(PC 오른쪽 위 [⚙ 설정], 폰 [메뉴] 창 '설정').
 async function openMenuEdit(page){
-  const phone=(page.viewportSize()?.width||0)<=760;
-  await accountButton(page).click();
-  const box=page.locator(phone?'#mobileMenu':'#sidebarAccountPanel');
-  await expect(box).toBeVisible();
-  await box.locator('[data-menu-edit-open]').click();
+  await clickSettingsRow(page,'[data-menu-edit-open]');
 }
 async function openProfile(page){
   const phone=(page.viewportSize()?.width||0)<=760;
@@ -106,6 +103,7 @@ export const SCREENS=[
   {name:'telegram',open:go('telegram'),ready:'#telegramView'},
   {name:'arsenal',open:go('arsenal'),ready:'#arsenalView',data:arsenalData},
   {name:'profile',open:openProfile,ready:'#profileView'},
+  {name:'settings',open:page=>openSettings(page),ready:'#settingsView'}, // UIU3(요청 3638 ① B): 설정 화면(전체 화면 줄 목록)
   {name:'menu-edit',open:openMenuEdit,ready:'#menuEditModal'},
 ];
 const WIDTHS=[{tag:'pc',width:1280,height:800},{tag:'phone',width:412,height:915}];

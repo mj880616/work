@@ -1,6 +1,6 @@
 import {THEMES} from './helpers/theme-list.mjs';
 import {test,expect} from '@playwright/test';
-import {clickView} from './helpers/shell-navigation.mjs';
+import {clickView,clickSettingsRow} from './helpers/shell-navigation.mjs';
 import {enterLogin} from './helpers/login-entry.mjs';
 import {testOrigin} from './helpers/test-origin.mjs';
 import { signInWithSession } from './helpers/session-login.mjs';
@@ -125,7 +125,7 @@ test('다크 모드: 기기 설정이 어두우면 Web2 전체·창이 어둡고
  await page.keyboard.press('Escape');await expect(taskModal).toBeHidden();
  await page.locator('#mobileMenuTab').click();await expect(page.locator('#mobileMenu')).toBeVisible();
  expect((await look(page.locator('.mobile-menu-panel'))).bg).toBe(surface);expect(await lowContrast(page)).toEqual([]);
- await page.locator('#mobileMenu [data-theme-open]').click();await expect(page.locator('#themeModal')).toBeVisible();
+ await page.locator('#mobileMenu [data-settings-open]').click();await page.locator('#settingsView [data-theme-open]').click();await expect(page.locator('#themeModal')).toBeVisible(); // UIU3: 화면 색은 설정 화면 줄
  expect((await look(page.locator('#themeModal .modal-card'))).bg).toBe(surface);
  // 테마 10종: 계정 색만 바뀌고 모두 어두운 바탕에서 읽힌다.
  const primaries=new Set();
@@ -140,7 +140,7 @@ test('다크 모드: 기기 설정이 어두우면 Web2 전체·창이 어둡고
  await page.keyboard.press('Escape');
  // 테마는 화면 색 창에서 고른다(사용자가 고르는 그 경로).
  for(const theme of THEMES.slice(1)){
-  await page.locator('#mobileMenuTab').click();await page.locator('#mobileMenu [data-theme-open]').click();
+  await clickSettingsRow(page,'[data-theme-open]');
   await page.locator(`[data-theme-choice="${theme}"]`).click();await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
   await page.keyboard.press('Escape');await expect(page.locator('#themeModal')).toBeHidden();
   for(const name of ['home','projects','meetings']){await view(page,name);expect(await lowContrast(page),theme+' '+name).toEqual([]);}
@@ -202,7 +202,7 @@ test('공용 셸(폰): 머리줄 15px/500(S67-64), 하단 탭 0.5px 선, ☰ 메
   const s=await look(item);expect(Math.round(s.height)).toBe(32);expect(await touch(item)).toBe(44);expect([s.fontSize,s.fontWeight]).toEqual([size,'400']);
  }
  await expect(page.locator('.mobile-menu-panel h2')).toHaveCount(0);await expect(page.locator('#mobileAccountGroup')).toHaveAttribute('aria-label','계정');
- await page.locator('#mobileMenu [data-theme-open]').click();
+ await page.locator('#mobileMenu [data-settings-open]').click();await page.locator('#settingsView [data-theme-open]').click(); // UIU3: 화면 색은 설정 화면 줄
  const theme=page.locator('#themeModal');await expect(theme).toBeVisible();
  const title=await look(theme.locator('#themeTitle'));expect([title.fontSize,title.fontWeight]).toEqual(['18px','500']);
  const choices=await look(theme.locator('.theme-choices'));expect(choices.radius).toBe('12px');
