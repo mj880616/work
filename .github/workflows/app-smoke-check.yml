@@ -1868,8 +1868,10 @@ jobs:
           # S71-74: #authView 숨김 규칙은 지웠다(요소가 없음) — 요소도 되살아나지 않는다.
           if grep -q 'id="authView"' app/index.html; then echo 'retired authView returned'; exit 1; fi
           grep -q "#appView:not(.kptu-ui-ready)" app/base-ui.css
-          grep -Fq "[data-kptu-logout]" app/topbar-actions.css
-          grep -q "logoutButtons.forEach" app/topbar-actions.js
+          # 로그아웃은 계정 메뉴·[메뉴] 창이 아니라 내 프로필 화면 맨 아래 한 곳(요청 #4123, 2026-12-11 사용자 결정)
+          grep -Fq "data-ps-logout" app/profile-settings.js
+          grep -Fq "KPTUTeamAuth?.logout" app/profile-settings.js
+          if grep -Fq "data-kptu-logout" app/index.html app/topbar-actions.js app/topbar-actions.css; then echo 'logout returned to the account menu'; exit 1; fi
           if grep -Eq "teamManageTop|ccMessageTop|userBadge" app/topbar-actions.js; then echo 'removed personal or message action returned to the topbar'; exit 1; fi
 
           if grep -Eq "function taskProjectOptions|function taskProjectRows|function openTaskModal|saveTaskBtn.*saveTask|dataset\.taskToggle" app/team.js; then echo 'legacy task ownership returned to team.js'; exit 1; fi
