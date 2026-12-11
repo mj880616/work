@@ -1,4 +1,4 @@
-// NTP 노트 속성 화면(요청 #3640, 설계 docs/design/note-properties.md 2-3·5절, 시안 docs/design/approved/note-properties.html).
+// NTP 노트 속성 화면(요청 3640번, 설계 docs/design/note-properties.md 2-3·5절, 시안 docs/design/approved/note-properties.html).
 // ① 노트 열기 속성 줄: 정보 줄 바로 아래 한 덩어리. PC는 이름 | 값 두 칸, 폰은 '이름 값' 짝을 가로로 이어 붙임(CSS). 값은 그 자리에서 고치고 바로 저장
 //    (따로 [저장] 없음) — 날짜는 공용 날짜 칸(input date), 고르기·상태는 작은 색 꼬리표 위에 겹친 기본 고르기 칸(누르면 기기 고르기 창), 체크는 작은 네모,
 //    숫자·글은 한 줄 칸(Enter 저장·Esc 되돌림). 6개를 넘으면 처음 4개만 보이고 [속성 n개 더](이 노트를 연 동안만, 저장 없음).
@@ -11,7 +11,8 @@ import {PROP_TYPES, PROP_TYPE_NAMES, PROP_FOLD_AT, PROP_FOLD_SHOW, STATUS_GROUPS
 import {openBottomSheet, sheetWide} from './bottom-sheet.js';
 import {placeAnchored, clearAnchored} from './anchored-popup.js';
 import {createDragGhost} from './drag-ghost.js';
-import {emptyHtml} from './wait-state.js'; // 빈 칸 글은 공용 부품 // D1 끄는 동안 따라오는 반투명 칩
+import {emptyHtml} from './wait-state.js';
+import {swatchHtml} from './color-swatch.mjs'; // 색 칸은 공용 부품 // 빈 칸 글은 공용 부품 // D1 끄는 동안 따라오는 반투명 칩
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
 const GROUP_NAMES = {todo:'할 일', doing:'진행', done:'끝'};
@@ -78,7 +79,7 @@ function editorHtml(folder, folders) {
   const optRows = p => (p.options || []).map(o => {
     const key = esc(`${p.id}:${o.id}`);
     const group = p.type === 'status' ? `<select class="np-ed-group" data-np-ed-group="${key}" aria-label="${esc(o.name)} 묶음">${STATUS_GROUPS.map(g => `<option value="${g}"${o.group === g ? ' selected' : ''}>${GROUP_NAMES[g]}</option>`).join('')}</select>` : '';
-    return `<div class="np-ed-opt" data-np-ed-opt="${key}"><button type="button" class="icon-btn np-ed-dot" data-np-ed-color="${key}" aria-label="${esc(o.name)} 색 바꾸기" title="색 바꾸기"><span class="np-tag"${o.color ? ` data-fc="${o.color}"` : ''} aria-hidden="true"></span></button><input class="np-ed-in" data-np-ed-opt-name="${key}" value="${esc(o.name)}" maxlength="${NAME_MAX}" aria-label="항목 이름" autocomplete="off">${group}<button type="button" class="icon-btn np-ed-x" data-np-ed-opt-remove="${key}" aria-label="${esc(o.name)} 빼기" title="빼기">✕</button></div>`;
+    return `<div class="np-ed-opt" data-np-ed-opt="${key}">${swatchHtml({color:`var(--ds-folder-${o.color || 1}-tag)`, label:`${o.name} 색 바꾸기`, shape:'round', attrs:{'data-np-ed-color':`${p.id}:${o.id}`, title:'색 바꾸기'}})}<input class="np-ed-in" data-np-ed-opt-name="${key}" value="${esc(o.name)}" maxlength="${NAME_MAX}" aria-label="항목 이름" autocomplete="off">${group}<button type="button" class="icon-btn np-ed-x" data-np-ed-opt-remove="${key}" aria-label="${esc(o.name)} 빼기" title="빼기">✕</button></div>`;
   }).join('');
   const ownRows = own.map(p => `<div class="np-ed-row" data-np-ed-row="${esc(p.id)}"><div class="np-ed-line"><span class="np-ed-grip" data-np-ed-grip="${esc(p.id)}" title="끌어서 차례 바꾸기 (Alt+↑↓)" aria-hidden="true">⠿</span><input class="np-ed-in np-ed-name" data-np-ed-name="${esc(p.id)}" value="${esc(p.name)}" maxlength="${NAME_MAX}" aria-label="속성 이름 (Alt+↑↓로 차례)" autocomplete="off"><span class="np-ed-type">${PROP_TYPE_NAMES[p.type]}</span>${p.type === 'number' ? `<input class="np-ed-in np-ed-unit" data-np-ed-unit="${esc(p.id)}" value="${esc(p.unit || '')}" maxlength="${UNIT_MAX}" placeholder="단위" aria-label="단위" autocomplete="off">` : ''}<button type="button" class="icon-btn np-ed-x" data-np-ed-remove="${esc(p.id)}" aria-label="${esc(p.name)} 삭제" title="삭제">✕</button></div>${p.type === 'select' || p.type === 'status' ? `<div class="np-ed-opts">${optRows(p)}<button type="button" class="row-act" data-np-ed-opt-add="${esc(p.id)}">+ 항목</button></div>` : ''}</div>`).join('');
   const inhRows = inherited.map(p => `<div class="np-ed-row is-inherited" data-np-ed-inherited="${esc(p.id)}"><div class="np-ed-line"><span class="np-ed-name-text">${esc(p.name)}</span><span class="np-ed-type">${PROP_TYPE_NAMES[p.type]} · ${parentName(p.from)}에서</span></div></div>`).join('');

@@ -1,4 +1,4 @@
-// NTP 노트 속성(요청 #3640, 설계 docs/design/note-properties.md 2절, 사용자 결정 2026-12-11 '추천안 그대로') — 화면 없는 계산 한 곳.
+// NTP 노트 속성(요청 3640번, 설계 docs/design/note-properties.md 2절, 사용자 결정 2026-12-11 '추천안 그대로') — 화면 없는 계산 한 곳.
 // 칸 세트(폴더 app_note_folders.props_def): [{id 'p_'+8, name 1~20자, type, options?[{id 'o_'+8, name, color? 1~8, group?}], unit?, removed?}]
 // 값(노트 app_notes.props): {"p_xxxxxxxx": 글|숫자|참거짓}. 값은 고르기 항목 id로 둔다(이름·색을 바꿔도 노트를 다시 쓰지 않음).
 // 하위 폴더는 위 폴더 칸을 물려받고 자기 칸을 더한다(effectiveProps). 노트를 다른 폴더로 옮겨도 값은 지우지 않는다 — 새 폴더에 그 칸이 없으면

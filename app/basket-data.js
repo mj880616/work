@@ -150,7 +150,7 @@ export async function saveNoteTags(id, {tags, version}, rt = window.KPTURuntime,
   if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
   return saved[0];
 }
-// NTP 노트 속성(요청 #3640): 값(app_notes.props, migration 20261211080000)만 바꾸는 저장. 태그와 같은 owner-RLS PATCH, 읽은 판(updated_at)이
+// NTP 노트 속성(요청 3640번): 값(app_notes.props, migration 20261211080000)만 바꾸는 저장. 태그와 같은 owner-RLS PATCH, 읽은 판(updated_at)이
 // 그대로일 때만(다른 곳에서 바뀌었으면 note_changed), 속성도 내용이라 수정한 날을 지금으로 옮긴다(설계 결정 ⑦). 숨은 값(다른 폴더 칸 값)도 함께 보낸다.
 export async function saveNoteProps(id, {props, version}, rt = window.KPTURuntime, now = new Date()) {
   const checked = validateProps(props);

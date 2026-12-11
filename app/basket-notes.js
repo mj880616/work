@@ -30,7 +30,7 @@ import './enter-save.js'; // UI-엔터저장: shared Enter-to-save rule for the 
 import { noteParentReady, createNoteDoc, readNoteDocs, readNoteDoc, detachNoteFile, saveNoteDoc, saveNoteTags, saveNoteDay, saveNoteProps, moveToBasket, noteState, validateNoteTitle, validateNoteBody, sortNotes, notePinnedAt, setNotePinned, setNoteFolderRef, setNoteParent, setNoteOrder, noteBlockEdit, setNoteBlockEdit, recordLinesOf } from './basket-data.js';
 // NOTE-탐색기(2026-10-28 09:24·10:34·11:01): 폴더 안 폴더(app_note_folders, 100단), 한 줄 노트, 끌어 옮기기·선택 모드·되돌리기.
 import { readNoteFolders, createNoteFolder, updateNoteFolder, deleteNoteFolder, setNoteFolderColor, setNoteFolderSort, setNoteFolderProps } from './note-folders-data.js';
-import { paintNoteProps, openPropsEditor, closePropsEditor } from './note-props.js'; // NTP 노트 속성(요청 #3640): 속성 줄·폴더 [속성 칸…] 창
+import { paintNoteProps, openPropsEditor, closePropsEditor } from './note-props.js'; // NTP 노트 속성(요청 3640번): 속성 줄·폴더 [속성 칸…] 창
 import { noteProps } from './note-props-model.mjs';
 // FOLDER-순서·색 ②(S49-38): 폴더 색·끌기 순서 공용 부품(folder-look-model.mjs 계산, folder-look.js 그림, reorder-drag.js 끌기).
 import { mountReorder } from './reorder-drag.js';
@@ -1504,7 +1504,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       showToast(error?.message || '노트 날짜를 바꾸지 못했어요.');
     } finally { daySaving = false; input.disabled = false; }
   }
-  // NTP 노트 속성(요청 #3640, 설계 docs/design/note-properties.md 2-3): 정보 줄 바로 아래 속성 줄. 칸은 노트 폴더(하위 폴더는 위 폴더 칸을 물려받음)의
+  // NTP 노트 속성(요청 3640번, 설계 docs/design/note-properties.md 2-3): 정보 줄 바로 아래 속성 줄. 칸은 노트 폴더(하위 폴더는 위 폴더 칸을 물려받음)의
   // 칸 세트, 값은 노트 props. 다른 폴더 칸 값(숨은 값)은 보이지 않고 지우지도 않는다. 고치면 바로 저장(읽은 판 조건, 수정한 날도 지금으로),
   // 그사이 바뀌었으면 알리고 원래 값으로 다시 그린다. [속성 n개 더]는 이 노트를 연 동안만(propsMoreId).
   let propsMoreId = null;
