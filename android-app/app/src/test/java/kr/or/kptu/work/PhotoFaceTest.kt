@@ -99,6 +99,7 @@ class PhotoFaceTest {
     fun manifestIsCheckedAndPixelsAreNormalizedPerLayout() {
         val nchw = PhotoFaceRules.manifest(manifestJson)
         assertEquals(128, nchw.dim)
+        assertEquals("image", nchw.name)
         val px = IntArray(112 * 112) { 0xff000000.toInt() }
         px[0] = 0xffff8000.toInt() // 빨강 255, 초록 128, 파랑 0
         val a = PhotoFaceRules.pixels(px, nchw)
