@@ -206,16 +206,19 @@ test.describe('PC 1440',()=>{
   expect(jpeg.length).toBeGreaterThan(5*MB);
   await ed.locator('[data-diary-input]').setInputFiles([{name:'하루 기록.jpg',mimeType:'image/jpeg',buffer:jpeg}]);
   await expect(ed.locator('.diary-thumb.pending')).toHaveCount(1);
-  await ed.locator('[data-diary-save]').click();
+  // 고르자마자 올라간다: [저장] 전에 칸 위 막대·%와 합계 줄이 실제 보낸 양으로 오른다.
   const over=ed.locator('.diary-thumb.pending .up-tile-over');
   await expect(over).toBeVisible();
   await expect(ed.locator('[data-diary-uploads] .up-sum')).toContainText('올리는 중 1개');
   const seen=await percents(over.locator('.up-pc'),2000);
   expect(seen.length).toBeGreaterThan(0);
   expect(rising(seen)).toBe(true);
-  await expect(ed).toBeHidden({timeout:30000});
+  // 요청 3665 ②: [저장]은 보내는 한 장도 기다리지 않고 바로 닫힌다 — 사진은 뒤에서 끝까지 올라가 저장된다.
+  await ed.locator('[data-diary-save]').click();
+  await expect(ed).toBeHidden({timeout:5000});
   await expect(page.locator('#diaryRoot [data-diary-status]')).toHaveText('하루 기록을 저장했어요.');
-  expect(uploads).toHaveLength(1);
+  await expect.poll(()=>uploads.length,{timeout:30000}).toBe(1);
+  await expect.poll(()=>rows[0]?.attachments?.length,{timeout:10000}).toBe(1);
   expect(errors).toEqual([]);
   srv.server.close();
  });
