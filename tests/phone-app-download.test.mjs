@@ -108,7 +108,7 @@ test('PC 도우미 이름·안내: 보조 프로그램임이 드러나고 WORK O
   // 내려받기 글자에는 '도우미'가 없다(같은 종류 전수: 로그인 단추·계정 메뉴·앱 정보 줄).
   assert.doesNotMatch(readFileSync(new URL('../app/login/index.html', import.meta.url), 'utf8'), /도우미 내려받기/);
   assert.doesNotMatch(readFileSync(new URL('../app/topbar-actions.js', import.meta.url), 'utf8'), /도우미 내려받기/);
-  assert.match(readFileSync(new URL('../app/topbar-actions.js', import.meta.url), 'utf8'), /\$\{PC_BUTTON\}<\/span>/);
+  assert.match(readFileSync(new URL('../app/app-download-guide.js', import.meta.url), 'utf8'), /'adg-sub', PC_BUTTON\)/); // 요청 4140: 계정 메뉴 줄 대신 안내 창 안 작은 링크
   assert.doesNotMatch(readFileSync(new URL('../app/app-info.js', import.meta.url), 'utf8'), /PC_HELPER_NAME\} 도우미/);
   for (const file of ['../app/login/index.html', '../app/login/app-download.js', '../app/topbar-actions.js', '../app/app-download.mjs', '../app/pc-files-model.mjs', '../app/files.js'])
     assert.doesNotMatch(readFileSync(new URL(file, import.meta.url), 'utf8'), /윈도우 PC 프로그램 내려받기|노조\+ 업로드 프로그램/, file);

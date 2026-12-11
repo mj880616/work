@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { pinch } from './helpers/pinch.mjs';
+import { openNoteFolderMenu, enterNoteFolder } from './helpers/note-row-menu.mjs';
 // FOLDER-나무새기준(S51-12, 요청함 11/06 01:31·명진 01:39 'ㅇㅋ'): 노트·자료실 폴더 나무가 같은 공용 줄·상자(folder-tree-ui.mjs, folder-tree.css ft-).
 // 폰(412×915): '최근' 상자 + 폴더 상자, 폴더를 누르면 그 자리에서 하위 폴더·노트까지 펼침(폴더 그림 열린/닫힌 모양, 세모·꺽쇠 없음),
 // 노트가 많으면 처음 5개 + 'n개 더 보기', 펼친 폴더 위 두 손가락 벌리기 = 그 폴더만([‹] 위치 줄), 오므리기·[‹]·뒤로 키 = 펼친 자리 그대로 나무.
@@ -94,7 +95,7 @@ test('노트 폰 412: 최근 상자 + 폴더 상자, 그 자리 펼치기 · n�
   await pinch(page, page.locator(`#noteRows [data-nx-note="w2"]`), 'in');
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.rowSize)).toBe('m');
   await page.locator('#noteRows [data-nx-note="w2"]').evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  const enterNotes = async id => { await folderRow(page, id).locator('[data-nx-folder-more]').first().tap(); await page.locator('#noteDocMenu [data-nx-enter]').click(); };
+  const enterNotes = async id => { await enterNoteFolder(page, id, { tap: true }); };
   await folderRow(page, U(1)).evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
   const y0 = await page.evaluate(() => window.scrollY);
   await enterNotes(U(1));
@@ -135,7 +136,7 @@ for (const [width, height, name] of [[884, 1000, '폴드 펼침'], [1280, 900, '
   await expect(work).toHaveClass(/ft-top/);
   expect(await work.locator('.ft-name').evaluate(e => getComputedStyle(e).fontWeight)).toBe('700');
   await expect(work.locator('.ft-num')).toHaveText('8');
-  await work.locator('[data-nx-folder-more]').click(); // UI-폴더누르기한규칙(S57-5): 나무 누르기 = 펼침만, 들어가기 = ⋯ [이 폴더로 들어가기]
+  await openNoteFolderMenu(page, await work.getAttribute('data-nx-folder'), { menu: false }); // UI-폴더누르기한규칙(S57-5): 나무 누르기 = 펼침만, 들어가기 = ⋯(넓은 화면은 우클릭) [이 폴더로 들어가기]
   await page.locator('#noteDocMenu [data-nx-enter]').click();
   await expect(page.locator('[data-nx-here]')).toHaveText('업무 메모 · 8');
   await expect(page.locator('#noteRows [data-note-row]')).toHaveCount(8);

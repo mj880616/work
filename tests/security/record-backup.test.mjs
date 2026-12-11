@@ -36,6 +36,8 @@ function world({ connected = true, owner = WS, oldDays = [], features = [], root
       const same = /^name = '(.+)' and '([^']+)' in parents and /.exec(qy);
       if (same) return Response.json({ files: drive.files.filter(f => !f.trashed && f.name === same[1] && f.parents[0] === same[2]).map(f => ({ id: f.id })) });
       // S69-22: 맨 위 백업 폴더는 ('root' in parents or '<맨 위 앱 폴더>' in parents) — 부모 후보를 모두 본다.
+      // 요청 #3648 B3: 날짜 폴더 안 보기('<id>' in parents, 표식 조건 없음).
+      if (!/value='/.test(qy)) { const pid = /'([^']+)' in parents/.exec(qy)[1]; return Response.json({ files: drive.files.filter(f => !f.trashed && f.parents?.[0] === pid) }); }
       const kind = /value='(\w+)'/.exec(qy)[1], parents = [...qy.matchAll(/'([^']+)' in parents/g)].map(m => m[1]), parent = parents[0];
       const root = drive.files.find(f => f.appProperties.kptu_backup === 'root' && !f.trashed);
       const files = drive.files.filter(f => !f.trashed && f.appProperties.kptu_backup === kind && (parents.includes(f.parents[0]) || (f.parents[0] === 'ROOT?' && root && parent === root.id)));
@@ -82,7 +84,7 @@ test('거절: 로그인 없음·틀린 로그인·owner 아님·모르는 입구
 });
 
 test('기록 읽기는 사용자 토큰 + anon 키, 내 작업공간 조건만(서비스 역할 키 안 씀)', async () => {
-  const w = world();
+  const w = world({ features: ['telegram', 'calls'] });
   const r = await w.ask('run', { kinds: M.KINDS });
   assert.equal(r.status, 200);
   const reads = w.calls.filter(c => c.url.startsWith(`${SB}/rest/v1/`) && !c.url.startsWith(`${SB}/rest/v1/rpc/`));
@@ -96,6 +98,7 @@ test('기록 읽기는 사용자 토큰 + anon 키, 내 작업공간 조건만(�
     if (table.by === 'user') assert.equal(u.searchParams.get('user_id'), `eq.${USER}`);
     else if (table.by === 'join') assert.equal(u.searchParams.get(`${table.alias}.workspace_id`), `eq.${WS}`);
     else assert.equal(u.searchParams.get('workspace_id'), `eq.${WS}`);
+    if (t === 'app_feed_items') assert.match(u.searchParams.get('source'), /^eq\.(telegram|call)$/, '업무 소식 표는 종류 조건으로만');
   }
   assert.ok(!JSON.stringify(w.calls).includes(OTHER_WS));
 });
@@ -134,7 +137,7 @@ test('드라이브 연결 없음: 상태는 개수만, 실행은 409 DRIVE_NOT_C
   const w = world({ connected: false });
   const s = await (await w.ask('status')).json();
   assert.equal(s.connected, false); assert.equal(s.last_at, null);
-  assert.deepEqual(s.kinds.map(k => k.key), M.KINDS);
+  assert.deepEqual(s.kinds.map(k => k.key), M.KINDS.filter(k => k !== 'telegram' && k !== 'calls'));
   assert.equal(s.kinds.find(k => k.key === 'notes').count, 1);
   assert.ok(!JSON.stringify(s).includes(SECRET));
   const r = await w.ask('run', { kinds: ['notes'] });
@@ -154,7 +157,10 @@ test('공유가 걸린 백업 폴더에는 쓰지 않는다', async () => {
 
 test('모델: 비밀값 표를 담지 않고, CSV는 수식 시작 글자를 막는다, 자동 차례는 7일', () => {
   const names = M.CATEGORIES.flatMap(c => c.tables.map(t => t.name));
-  for (const bad of ['app_drive_connections', 'app_onedrive_connections', 'app_push_devices', 'app_operator_features', 'app_workspace_members', 'app_feed_items']) assert.ok(!names.includes(bad), bad);
+  for (const bad of ['app_drive_connections', 'app_onedrive_connections', 'app_push_devices', 'app_operator_features', 'app_workspace_members']) assert.ok(!names.includes(bad), bad);
+  assert.ok(!names.some(n => n.startsWith('app_tg_')), '개인 텔레그램 요약·원문 보관 표는 담지 않는다');
+  // 업무 소식·개인 통화 표는 운영자 기능 종류(텔레그램·통화)에만.
+  for (const c of M.CATEGORIES) for (const t of c.tables) if (['app_feed_items', 'app_call_personal'].includes(t.name)) assert.ok(['telegram', 'calls'].includes(c.feature), `${c.key}/${t.name}`);
   assert.match(M.toCsv([{ a: '=1+1', b: 'x,"y"' }]), /"'=1\+1","x,""y"""/);
   const now = Date.parse('2026-11-18T00:00:00Z');
   assert.equal(M.autoDue(false, null, now), false); assert.equal(M.autoDue(true, null, now), true);
@@ -237,4 +243,84 @@ test('S69-22: 맨 위 앱 폴더 아래로 옮겨진 백업 폴더를 그대로 
     assert.equal((await w.ask('run', { kinds: ['notes'] })).status, 200);
     assert.deepEqual(w.drive.files.find(f => f.appProperties?.kptu_backup === 'root').parents, ['root'], String(appRoot));
   }
+});
+
+// 요청 #3648 B2(2026-12-11 사용자 결정): 가족 기록은 누구나 종류로(기본 꺼짐), 텔레그램·통화는 서버 허용 표에 그 기능이 있는 작업공간에서만(기본 꺼짐).
+test('B2 status: 가족 기록은 누구나 기본 꺼짐으로, 텔레그램·통화는 운영자 기능이 있을 때만 종류로 보인다', async () => {
+  const plain = await (await world().ask('status')).json();
+  const keys = plain.kinds.map(k => k.key);
+  assert.ok(keys.includes('family')); assert.ok(!keys.includes('telegram') && !keys.includes('calls'));
+  assert.equal(plain.kinds.find(k => k.key === 'family').default, false);
+  assert.ok(plain.kinds.filter(k => !['family', 'telegram', 'calls'].includes(k.key)).every(k => k.default === true), '기존 종류는 그대로 기본 켜짐');
+  const op = await (await world({ features: ['telegram', 'calls', 'family'] }).ask('status')).json();
+  for (const key of ['family', 'telegram', 'calls']) assert.equal(op.kinds.find(k => k.key === key)?.default, false, key);
+  const onlyCalls = await (await world({ features: ['calls'] }).ask('status')).json();
+  assert.ok(onlyCalls.kinds.some(k => k.key === 'calls') && !onlyCalls.kinds.some(k => k.key === 'telegram'));
+  const failed = await (await world({ features: 'fail' }).ask('status')).json();
+  assert.ok(!failed.kinds.some(k => ['telegram', 'calls'].includes(k.key)), '기능을 못 읽으면 운영자 종류는 뺀다');
+});
+
+test('B2 run: 운영자 기능이 없는 작업공간이 텔레그램·통화를 보내면 서버가 거절(화면 숨김만으로 막지 않음)', async () => {
+  for (const [features, kinds] of [[[], ['telegram']], [[], ['calls']], [['calls'], ['telegram']], ['fail', ['notes', 'calls']], [['family'], ['telegram']]]) {
+    const w = world({ features });
+    const r = await w.ask('run', { kinds });
+    assert.equal(r.status, 400, JSON.stringify([features, kinds])); assert.equal((await r.json()).error, 'BAD_KINDS');
+    assert.equal(w.drive.files.length, 0);
+    assert.ok(!w.calls.some(c => c.url.includes('/rest/v1/app_feed_items') || c.url.includes('/rest/v1/app_call_personal')), '거절되면 표를 읽지 않는다');
+  }
+});
+
+test('B2 run: 가족 기록·텔레그램·통화를 고르면 사용자 토큰으로 내 작업공간 행만 읽어 드라이브에 담는다', async () => {
+  const w = world({ features: ['telegram', 'calls'] });
+  const r = await w.ask('run', { kinds: ['family', 'telegram', 'calls'] });
+  assert.equal(r.status, 200);
+  const reads = w.calls.filter(c => c.url.startsWith(`${SB}/rest/v1/app_`));
+  const names = reads.map(c => new URL(c.url).pathname.split('/').pop() + '?' + (new URL(c.url).searchParams.get('source') || ''));
+  assert.deepEqual([...new Set(names)].sort(), ['app_call_personal?', 'app_family_notes?', 'app_feed_items?eq.call', 'app_feed_items?eq.telegram']);
+  for (const c of reads) { assert.equal(c.headers.Authorization, 'Bearer good'); assert.equal(new URL(c.url).searchParams.get('workspace_id'), `eq.${WS}`); }
+  const day = w.drive.files.find(f => f.appProperties?.kptu_backup === 'day');
+  const inDay = w.drive.files.filter(f => f.parents?.[0] === day.id).map(f => f.name).sort();
+  assert.deepEqual(inDay, ['가족 기록 (읽기용)', '가족 기록 - 가족 기록.csv', '텔레그램 정리 (읽기용)', '텔레그램 정리 - 텔레그램 소식.csv', '통화 정리 (읽기용)', '통화 정리 - 개인 통화.csv', '통화 정리 - 업무 통화.csv']);
+  // 기능 확인은 실행마다 한 번(종류 판정과 폴더 이름이 같은 답을 씀).
+  assert.equal(w.calls.filter(c => c.url.endsWith('/rpc/app_my_features')).length, 1);
+});
+
+// 요청 #3648 B3(2026-12-11 사용자 결정): 오늘 기준 4주가 지난 날짜 폴더만, 앱이 만든 것만 휴지통으로.
+test('B3: 날짜로 고른다 — 며칠 연달아 백업해도 4주 안의 폴더는 지우지 않는다', async () => {
+  const days = ['2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15', '2026-11-16', '2026-11-17', '2026-10-21', '2026-10-22'];
+  const w = world({ oldDays: days });
+  const body = await (await w.ask('run', { kinds: ['notes'] })).json();
+  assert.equal(body.trim_failed, 0);
+  const all = w.drive.files.filter(f => f.appProperties?.kptu_backup === 'day');
+  assert.deepEqual(all.filter(f => f.trashed).map(f => f.appProperties.kptu_backup_date), ['2026-10-21'], '정확히 4주 지난 것(그보다 앞선 것)만');
+  assert.equal(all.filter(f => !f.trashed).length, days.length, '4주 안의 9개 + 오늘 1개는 그대로');
+});
+
+test('B3: 사람이 넣은 파일이 있는 오래된 날짜 폴더는 두고 앱이 만든 파일만 휴지통, 표식 없는 폴더는 건드리지 않음', async () => {
+  const w = world({ oldDays: ['2026-10-01', '2026-10-02'] });
+  const [a, b] = w.drive.files.filter(f => f.appProperties?.kptu_backup === 'day');
+  w.drive.files.push({ id: 'app-csv', name: '노트 - 노트.csv', parents: [a.id], appProperties: { kptu_backup: 'file' }, trashed: false });
+  w.drive.files.push({ id: 'person-file', name: '내가 넣은 메모', parents: [a.id], appProperties: {}, trashed: false });
+  w.drive.files.push({ id: 'app-doc', name: '노트 (읽기용)', parents: [b.id], appProperties: { kptu_backup: 'file' }, trashed: false });
+  // 사람이 만든 날짜 이름 폴더(표식 없음)는 목록에 오지도 않는다.
+  w.drive.files.push({ id: 'person-folder', name: '2026-09-01', parents: ['ROOT?'], appProperties: {}, trashed: false });
+  const body = await (await w.ask('run', { kinds: ['notes'] })).json();
+  assert.equal(body.trim_failed, 0);
+  const byId = id => w.drive.files.find(f => f.id === id);
+  assert.equal(a.trashed, false, '사람 파일이 든 폴더는 남긴다');
+  assert.equal(byId('app-csv').trashed, true, '그 안의 앱 파일만 휴지통');
+  assert.equal(byId('person-file').trashed, false, '사람이 넣은 파일은 그대로');
+  assert.equal(b.trashed, true, '앱 파일만 든 폴더는 폴더째');
+  assert.equal(byId('person-folder').trashed, false);
+  assert.ok(!w.calls.some(c => c.method === 'DELETE'), '영구 삭제 없음');
+});
+
+test('B3 모델: foldersToTrash는 날짜(오늘 − 4주 이하)로만, trashPlan은 앱 표식 파일만', () => {
+  const f = d => ({ id: d, appProperties: { kptu_backup: 'day', kptu_backup_date: d } });
+  const list = [f('2026-11-18'), f('2026-10-21'), f('2026-10-22'), f('2026-09-01'), { id: 'x', appProperties: { kptu_backup: 'day', kptu_backup_date: 'nope' } }];
+  assert.deepEqual(M.foldersToTrash(list, '2026-11-18').map(x => x.id), ['2026-09-01', '2026-10-21']);
+  for (const bad of [undefined, '', '2026/11/18', 'x']) assert.deepEqual(M.foldersToTrash(list, bad), [], String(bad));
+  assert.deepEqual(M.trashPlan([]), { folder: true, files: [] });
+  assert.deepEqual(M.trashPlan([{ id: 'a', appProperties: { kptu_backup: 'file' } }]), { folder: true, files: [] });
+  assert.deepEqual(M.trashPlan([{ id: 'a', appProperties: { kptu_backup: 'file' } }, { id: 'p' }]), { folder: false, files: ['a'] });
 });

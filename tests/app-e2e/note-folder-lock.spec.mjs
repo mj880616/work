@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
-import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
+import { openNoteRowMenu, openNoteFolderMenu, enterNoteFolder } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 // 화면 사진: KPTU_SHOTS=1 이면 docs/design/screens/s67-14/.
@@ -82,7 +82,7 @@ test('폴더 ⋯ [잠금] → PIN 정하기 → 하위·옛 이름 노트까지 
   await openNotes(page, server);
   await expect(page.locator(`[data-nx-tree] [data-nx-folder="${F1}"]`)).toBeVisible();
   // 폴더 ⋯ [잠금]: PIN이 없으니 정하기(두 번) — 그 PIN으로 바로 잠근다.
-  await page.locator(`[data-nx-tree] [data-nx-folder-more="${F1}"]`).click();
+  await openNoteFolderMenu(page, F1, { root: '[data-nx-tree]', menu: false });
   await page.locator('#noteDocMenu [data-nx-lock-folder]').click();
   await expect(pad(page).locator('.lk-title')).toHaveText("'비밀' 폴더 잠그기");
   await keys(page, '1234');
@@ -126,7 +126,7 @@ test('폴더 ⋯ [잠금] → PIN 정하기 → 하위·옛 이름 노트까지 
   // [잠금 해제]도 PIN 확인 뒤(폴더 보기의 폴더 ⋯). 풀린 동안은 폴더 꼬리표가 없다.
   await page.locator('[data-note-view="folder"]').click();
   await expect(page.locator(`[data-nx-tree] [data-nx-folder="${F1}"] .ft-tag`)).toHaveCount(0);
-  await page.locator(`[data-nx-tree] [data-nx-folder-more="${F1}"]`).click();
+  await openNoteFolderMenu(page, F1, { root: '[data-nx-tree]', menu: false });
   await expect(page.locator('#noteDocMenu [data-nx-lock-folder]')).toHaveText('잠금 해제');
   await page.locator('#noteDocMenu [data-nx-lock-folder]').click();
   await expect(pad(page).locator('.lk-title')).toHaveText("'비밀' 폴더 잠금 해제");
@@ -147,7 +147,7 @@ for (const width of [412, 884]) test(`잠긴 폴더는 처음부터 가려지고
   // 폴더 보기: 잠긴 폴더에 '잠김' 꼬리표, ⋯는 [열기]·[잠금 해제]만.
   const folder = page.locator(`[data-nx-folder="${F1}"]:visible`).first();
   await expect(folder.locator('.ft-tag')).toHaveText('잠김');
-  await folder.locator(`[data-nx-folder-more="${F1}"]`).click();
+  await openNoteFolderMenu(page, F1, { tap: (page.viewportSize()?.width || 1280) < 761 });
   await expect(page.locator('#noteDocMenu button')).toHaveText(['열기', '잠금 해제']);
   await shot(page, `folder-menu-${width}`);
   await page.keyboard.press('Escape');

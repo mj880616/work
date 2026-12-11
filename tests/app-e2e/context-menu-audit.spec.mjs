@@ -206,7 +206,7 @@ const SCREEN_GAP = 'S70-28 빈 곳 메뉴(화면 머리 ⋯ 없음)';
 const SPOTS = {
   '홈': [
     { name: '홈 할 일 줄', sel: '#homeView li.journal-task-item', want: 'app' },
-    { name: '홈 일정 줄', sel: '#homeView li.journal-event', want: 'app', gap: 'S70-28 ⋯ 없음 줄(홈 일정)' },
+    { name: '홈 일정 줄', sel: '#homeView li.journal-event', want: 'app' }, // 요청 3791 MU2-9: 달력과 같은 일정 메뉴(빈 곳 메움)
     { name: '홈 조직 소식 줄', sel: '#homeView li.journal-item:not(.journal-task-item)', want: 'app', gap: 'S70-28 ⋯ 없음 줄(홈 조직 소식)' },
     { name: '홈 날짜 머리', sel: '#homeView .journal-day-title', want: 'app', gap: SCREEN_GAP },
   ],

@@ -26,7 +26,7 @@ import { treeEnter } from './helpers/tree-enter.mjs';
 import { dragPastEdge } from './helpers/drag-edge.mjs';
 import { phoneFolder } from './helpers/files-server.mjs';
 import { openRowMenuOn, SEL_BAR_MENU } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
-import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
+import { openNoteRowMenu, openNoteFolderMenu, enterNoteFolder } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
 // STD-기본동작(docs/design/standard-interactions.md): 윈도우 탐색기·구글 드라이브·노션에서 당연한 기본 동작을 화면마다 같은 시험으로 반복 확인한다.
 // 기준표 항목 ID(K4·D4·S6·Z3…)를 시험 이름 앞에 붙인다. 새 목록·나무 화면이 생기면 아래 SCREENS 표에 한 줄 더한다.
 // 이름은 모두 지어낸 것이다. 서버 쓰기는 없다(가짜 서버).
@@ -299,7 +299,7 @@ const PICK_SCREENS = [
     await page.locator('#luFolderMenu').getByRole('button', { name: '폴더로 옮기기…', exact: true }).click();
   }, req => req.url().includes('/rest/v1/app_library_folders') && req.method() === 'PATCH'],
   ['노트', notes, async page => {
-    await page.locator(`[data-nx-folder-more="${U(100)}"]`).first().click();
+    await openNoteFolderMenu(page, U(100)); // 요청 3979: ⋯가 없는 넓은 화면은 줄 우클릭(C11)
     await page.locator('#noteDocMenu').getByRole('button', { name: /옮기기/ }).first().click();
   }, req => req.url().includes('/rest/v1/app_note_folders') && req.method() === 'PATCH'],
   ['사진', photos, async page => {
@@ -1284,7 +1284,7 @@ async function notesOrder(page, width) {
   return {
     errors, writes, ids: folders.map(f => f.id).sort(), row,
     order: () => page.locator(`${box} [data-nx-folder]`).evaluateAll(els => els.map(el => el.dataset.nxFolder)),
-    openMenu: async id => { await page.locator(`${box} [data-nx-folder-more="${id}"]`).first().click(); await expect(page.locator('#noteDocMenu')).toBeVisible(); return page.locator('#noteDocMenu'); },
+    openMenu: async id => { await openNoteFolderMenu(page, id, { root: box }); return page.locator('#noteDocMenu'); },
     focus: id => row(id).locator('button').first().focus(),
     reopen: async () => { await page.reload(); await show(); await expect(row(U(100))).toBeVisible(); },
   };
@@ -1315,7 +1315,7 @@ async function notesInFolderOrder(page, width) {
     await expect(page.locator('[data-nx-trash-item] .ft-num')).toHaveCount(1);
     // PC 처음 오른쪽은 '최근' 줄(놓을 곳 아님, 같은 노트 줄이 보인다)이라 늘 그 폴더로 들어간다. 폰은 펼친 채 다시 열리면 그대로.
     if (width < 1000 && await row('na').isVisible()) return;
-    if (width >= 1000) { await page.locator(`[data-nx-tree] [data-nx-folder-more="${F}"]`).click(); await page.locator('#noteDocMenu [data-nx-enter]').click(); }
+    if (width >= 1000) { await enterNoteFolder(page, F, { root: '[data-nx-tree]' }); }
     else await page.locator(`#noteRows [data-nx-folder="${F}"] .ft-name`).first().tap();
     await expect(row('na')).toBeVisible();
   };
@@ -1732,8 +1732,7 @@ async function libraryConfirm(page) {
 }
 async function notesConfirm(page) {
   const { errors } = await notes(page, 1280);
-  const more = page.locator(`#noteRows [data-nx-folder-more="${U(100)}"], [data-nx-tree] [data-nx-folder-more="${U(100)}"]`).first();
-  await more.click();
+  await openNoteFolderMenu(page, U(100), { root: '#noteRows, [data-nx-tree]' });
   await page.locator('#noteDocMenu [data-nx-delete-folder]').click();
   return { errors, writes: () => 0 };
 }
