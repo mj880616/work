@@ -7,11 +7,10 @@ function ssShowCachedShell(){
   const app=document.querySelector('#appView'),auth=document.querySelector('#authView'),boot=document.querySelector('#bootstrapView');
   if(!app)return;
   auth?.classList.add('hidden');boot?.classList.add('hidden');app.classList.remove('hidden');
-  const n=document.querySelector('#workspaceName'),r=document.querySelector('#workspaceRole'),u=document.querySelector('#userBadge'),l=document.querySelector('#logoutBtn');
+  const n=document.querySelector('#workspaceName'),r=document.querySelector('#workspaceRole'),u=document.querySelector('#userBadge');
   if(n&&cache.workspaceName)n.textContent=cache.workspaceName;
   if(r&&cache.workspaceRole)r.textContent=cache.workspaceRole;
   if(u&&cache.userBadge){u.textContent=cache.userBadge;u.classList.remove('hidden')}
-  l?.classList.remove('hidden');
   document.documentElement.dataset.fastShell='1';
 }
 function ssCapture(){

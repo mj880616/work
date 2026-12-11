@@ -45,9 +45,8 @@
   html body #appView[data-home-asks]:not(.nav-open)>.app-nav .sidebar-brand{position:relative}
   html body #appView[data-home-asks]:not(.nav-open)>.app-nav .sidebar-brand::after{position:absolute;top:0;right:2px;margin:0;padding:0;font-size:10px;line-height:1}
 }
-/* UIU3(요청 3638 ① B): 좁은 PC 틀(761~1023px)에서는 오른쪽 위 [⚙ 설정]이 그림만 — 위치 줄(조직·사업 › 조직 이름)이 좁아지지 않게. 읽기 이름·풍선 글은 '설정'. */
+/* 좁은 PC 틀(761~1023px): 위치 줄(조직·사업 › 조직 이름)이 좁아지지 않게(UIU3). 오른쪽 위 [⚙ 설정] 단추는 MENU-폰막대②에서 없앴다. */
 @media (min-width:761px) and (max-width:1023px){
-  #appView>.app-topline .topline-settings .topline-settings-label{display:none}
   /* 줄이 모자라면 찾기 칸(자기 최소 폭까지)이 먼저 줄고 위치 줄(지금 보는 이름)은 나중에 준다. */
   #appView>.app-topline .topline-search{flex-shrink:8}
 }
