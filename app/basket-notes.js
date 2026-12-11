@@ -1077,7 +1077,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     mountListCols(rowsBox);
     const cols = [...listCols(), ...listProps().map(p => propColKey(p.id))]; paintMemos = cols.includes('memo') ? memoCounts() : null;
     if (rowsBox.style.getPropertyValue('--nl-grid') !== listGrid(cols)) rowsBox.style.setProperty('--nl-grid', listGrid(cols));
-    rowsBox.innerHTML = rows.length ? listHeadHtml(cols) + rows.map(r => rowHtml({...r, cols})).join('') : pubOnly || fid ? emptyHtml('맞는 노트 없음') : '';
+    rowsBox.innerHTML = rows.length ? listHeadHtml(cols) + rows.map(r => rowHtml({...r, cols})).join('') : loaded && (pubOnly || fid) ? emptyHtml('맞는 노트 없음') : ''; // 다 읽은 뒤에만 '없음'
     paintMemos = null;
     if (cols.includes('tags')) { fitListTags(rowsBox); watchListTags(rowsBox); } else tagFit?.disconnect();
   }
