@@ -112,8 +112,7 @@ async function hold(page, locator) {
 // 원드라이브 칩을 끈 폰 사진 보기에서 폰 사진 1번을 고른다(짝 = 원드라이브 O1, 읽어야 찾음).
 async function pickPhoneOne(page) {
   // S68-37: 저장된 메뉴 순서가 없는 계정은 [사진]이 기본 하단바 칸, 순서를 저장한 계정은 [메뉴] 창 칸이다.
-  if (await page.locator('.mobile-tabs [data-view="photos"]').isVisible()) await page.locator('.mobile-tabs [data-view="photos"]').click();
-  else { await page.locator('#mobileMenuTab').click(); await page.locator('#mobileMenu nav').getByRole('button', { name: '사진', exact: true }).click(); }
+  await page.locator('.mobile-tabs [data-view="photos"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
   await expect(page.locator('#photosView')).toBeVisible();
   await expect(cellOf(page, 'O1')).toBeVisible({ timeout: 15000 });
   await pickSource(page, 'onedrive');
@@ -151,8 +150,7 @@ test.describe('폰 앱 412 · 사진 5000장 · 느린 원드라이브', () => {
     await page.waitForTimeout(600);
     // S68-37: 저장된 메뉴 순서가 없는 계정은 [자료실]이 기본 하단바 칸, 순서를 저장한 계정은 [메뉴] 창 칸이다.
     // NAV-파일·읽기합침: 옛 [자료실] 칸 자리는 [파일](하단바 기본 칸 또는 [메뉴] 창 칸).
-    if (await page.locator('.mobile-tabs [data-menu-id="files"]').isVisible()) await page.locator('.mobile-tabs [data-menu-id="files"]').click();
-    else { await page.locator('#mobileMenuTab').click(); await page.locator('#mobileMenu nav').getByRole('button', { name: '파일', exact: true }).click(); }
+    await page.locator('.mobile-tabs [data-menu-id="files"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바
     await expect(notice(page)).toBeHidden();
     expect(state.errors).toEqual([]);
   });

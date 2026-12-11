@@ -5,6 +5,7 @@ import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { openNoteBlankMenu } from './helpers/note-blank-menu.mjs';
 import { treeEnter } from './helpers/tree-enter.mjs';
+import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
 // S49-38 FOLDER-순서·색 ② (설계 docs/design/folder-color-order.md): 노트 폴더·노트 끌기 순서(줄 사이 = 순서 / 줄 가운데 = 넣기), 색 8가지(고르기·새로고침 뒤 유지·
 // 폴더 고르기 창·꼬리표·포스트잇 같은 색), 노트 정렬 [내가 정한 순서]일 때만 노트 끌기, 폰은 꾹 눌러 끌기, 키보드는 Alt+↑↓(S70-04: 메뉴 [위로][아래로]는 없앴다). 이름·내용은 모두 가짜.
 test.use({ hasTouch: true });
@@ -198,7 +199,7 @@ test.describe('PC 1440', () => {
     const f = await fixture(page, 1440);
     await pickColor(page, U(2), '청록');
     await page.locator('[data-note-view="list"]').click();
-    await page.locator('[data-note-row-more="n1"]').click();
+    await openNoteRowMenu(page, 'n1', {});
     await page.locator('#noteDocMenu [data-note-folder-move]').click();
     // S69-62: [파일] '옮길 곳' 창과 같은 창 — 줄 앞 폴더 그림(.ft-ico)이 같은 색(data-fc).
     const row = name => folderSheet(page).locator('.ft-row', { has: page.locator(`[data-fx-dest-name="${name}"]`) });
@@ -252,7 +253,7 @@ test.describe('PC 1440', () => {
     expect(f.rows.find(r => r.id === 'n3').updated_at).toBe('2026-10-14T01:00:00Z');
     // S70-04: ⋯ 메뉴에 [위로][아래로]가 없다. 키보드 Alt+↓ = 한 칸 아래(끌기 직후 누름 삼킴 시간이 지난 뒤).
     await tick(page);
-    await page.locator('#noteRows [data-note-row-more="n3"]').click(); // S69-27: 왼쪽 나무에도 같은 노트 줄이 있어 오른쪽 목록 줄
+    await openNoteRowMenu(page, 'n3', { root: '#noteRows' }); // S69-27: 왼쪽 나무에도 같은 노트 줄이 있어 오른쪽 목록 줄
     await expect(page.locator('#noteDocMenu')).toBeVisible();
     await expect(page.locator('#noteDocMenu button', { hasText: /^(위로|아래로)$/ })).toHaveCount(0);
     await page.keyboard.press('Escape');
@@ -271,7 +272,7 @@ test.describe('PC 1440', () => {
     const f = await fixture(page, 1440);
     for (const n of [1, 2, 3]) {
       await more(page, U(n)).click();
-      await expect(rootMenu(page).locator('button')).toHaveText(['이 폴더로 들어가기', '새 노트', '선택', '새 폴더', '이름 바꾸기', '색 선택…', '옮기기…', '잠금', '삭제']);
+      await expect(rootMenu(page).locator('button')).toHaveText(['이 폴더로 들어가기', '새 노트', '선택', '새 폴더', '이름 바꾸기', '색 선택…', '속성 칸…', '옮기기…', '잠금', '삭제']);
       await page.keyboard.press('Escape');
     }
     await page.locator(`[data-nx-tree] [data-nx-folder="${U(3)}"] button`).first().focus();

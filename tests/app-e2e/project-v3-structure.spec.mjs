@@ -62,9 +62,10 @@ test('first paint uses final icon, topbar and direct project renderer styles', a
   expect(html).toContain('id="newProjectBtn"');
   expect(styles).toContain('topbar-actions.css');
   expect(styles).toContain('project-system-v3.css');
-  expect(topbarCss).toContain('[data-kptu-logout]');
-  expect(topbarCss).toContain('display:none!important');
-  expect(topbar).toContain("logoutButtons.forEach");
+  // MENU-폰막대②: 계정 메뉴에는 로그아웃이 없다(내 프로필 화면 맨 아래 한 곳) — 계정 메뉴 자리 표시(data-account-slot)를 [계정 ▾]로 바꾼다.
+  expect(html).not.toContain('data-kptu-logout');
+  expect(topbarCss).not.toContain('[data-kptu-logout]');
+  expect(topbar).toContain("querySelectorAll('[data-account-slot]')");
   expect(topbar).not.toContain('ccMessageTop');
   const topbarImport=loader.indexOf("import('./topbar-actions.js");
   const teamImport=loader.indexOf("import('./team.js");

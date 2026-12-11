@@ -5,6 +5,7 @@ import { appOrigin } from './helpers/test-origin.mjs';
 import { test, expect } from '@playwright/test';
 import {serveBuiltShell} from './helpers/built-shell.mjs';
 import { openSignedIn } from './helpers/session-login.mjs';
+import {openSettings} from './helpers/shell-navigation.mjs';
 
 const origin=appOrigin;
 const SHOTS=process.env.OPS_TINT_SHOTS?'docs/design/screens/ops-tint/':'test-results/';
@@ -49,13 +50,14 @@ const tintOf=loc=>loc.evaluate(el=>{
   return {bg:getComputedStyle(el).backgroundColor,want};
 });
 const OPS_ROWS='[data-signups-open],[data-feedback-inbox]';
-const PLAIN_ROWS=['[data-profile-open]','[data-whatsnew-open]','[data-feedback-open]','[data-kptu-logout]'];
+const PLAIN_ROWS=['[data-theme-open]','[data-feedback-open]','[data-app-info-open]']; // MENU-폰막대②: '업데이트' 줄은 계정 메뉴로 옮김
 
-for(const width of [412,1280])test(`운영자: 계정 메뉴의 운영자 줄만 표시·톤다운 바탕 (${width}px)`,async({page})=>{
+// UIU3(요청 3638 ① B): 운영자 줄(가입자 현황·받은 의견)은 계정 메뉴가 아니라 설정 화면 [운영자] 묶음 줄이다.
+for(const width of [412,1280])test(`운영자: 설정 화면의 운영자 줄만 표시·톤다운 바탕 (${width}px)`,async({page})=>{
   test.setTimeout(60000);
   await page.setViewportSize({width,height:860});
   await boot(page,{operator:true});
-  const panel=await openAccount(page,width);
+  const panel=await openSettings(page);
   const ops=panel.locator(OPS_ROWS);
   await expect(ops).toHaveCount(2);
   for(const row of await ops.all()){
@@ -72,9 +74,9 @@ for(const width of [412,1280])test(`운영자: 계정 메뉴의 운영자 줄만
     const {bg,want}=await tintOf(row);
     expect(bg).not.toBe(want);
   }
-  // 운영자 줄은 한데 모여 로그아웃 바로 위(로그아웃은 맨 아래 그대로).
-  const order=await panel.locator('.account-action:visible').evaluateAll(rows=>rows.map(r=>r.classList.contains('ds-ops-only')?'o':r.matches('[data-kptu-logout]')?'L':'s').join(''));
-  expect(order).toMatch(/^s+o+L$/);
+  // 운영자 줄은 한데 모여 맨 아래 묶음.
+  const order=await panel.locator('.sl-row:visible').evaluateAll(rows=>rows.map(r=>r.classList.contains('ds-ops-only')?'o':'s').join(''));
+  expect(order).toMatch(/^s+o+$/);
   await page.mouse.move(0,0);
   await page.screenshot({path:`${SHOTS}account-${width}${TAG}.png`});
 });

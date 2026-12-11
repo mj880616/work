@@ -9,6 +9,25 @@ export function navigationButton(page,view){
 export function accountButton(page){
   return page.locator('#appView>.app-topline [data-account-open]:visible,#mobileMenuOpen:visible,#mobileMenuTab:visible');
 }
+// UIU3(요청 3638 ① B, 2026-12-10 사용자 결정): 화면 색·메뉴 수정·의견 보내기·앱 정보·가입자 현황·받은 의견은 계정 메뉴가 아니라
+// 설정 화면(?view=settings)의 줄이다. MENU-폰막대②(2026-12-11 사용자 가안): PC(761px~)는 오른쪽 위 [계정 ▾] 메뉴의 '설정' 줄([⚙ 설정] 단추 없음),
+// 폰은 [메뉴] 창 '설정' 줄 — 사람이 누르는 길 그대로 연다. 설정 화면(locator)을 돌려준다.
+export async function openSettings(page){
+  const view=page.locator('#settingsView');
+  if(await view.isVisible())return view;
+  const pc=page.locator('#appView>.app-topline [data-account-open]:visible');
+  if(await pc.count()){
+    if(!await page.locator('#sidebarAccountPanel:visible').count())await pc.click();
+    await page.locator('#sidebarAccountPanel [data-settings-open]').click();
+  }else{
+    if(!await page.locator('#mobileMenu:not([hidden])').count())await page.locator('#mobileMenuTab').click();
+    await page.locator('#mobileMenu [data-settings-open]').click();
+  }
+  await view.waitFor({state:'visible'});
+  return view;
+}
+/** 설정 화면을 열고 그 줄(선택자)을 누른다. */
+export async function clickSettingsRow(page,selector){const view=await openSettings(page);const row=view.locator(selector);await row.click();return row}
 export async function clickView(page,view){
   // HOME-업무일지홈: 업무일지는 홈이다(메뉴 [홈]).
   if(view==='journal')view='home';
@@ -152,7 +171,14 @@ export async function clickSheetSub(page,view){
   const group={library:'files',files:'files',outside:'read',recs:'read',reading:'read',arsenal:'read'}[view];
   // 칸이 여는 화면은 그 칸의 data-view(menu-layout.js가 viewOf로 적음)다. 그 화면이 열릴 때까지 기다린다 — '묶음 안 어느 화면'만 기다리면
   // 이미 그 묶음의 다른 화면(예: 저장한 글)에 있을 때 이동이 끝나기 전에 통과해, 사라지는 앞 화면의 하위 탭을 누르려다 멈췄다.
-  const cell=page.locator(`#mobileMenu nav button[data-menu-id="${group}"]:visible`);
+  // MENU-폰막대(요청 4123번, 2026-12-11): 폰 메뉴 칸은 모두 하단바라 [메뉴] 창에 칸이 없다. 창이 열려 있으면 사람처럼 닫고 하단바 칸을 누른다
+  // (옛 판 화면처럼 창에 칸이 있으면 그 칸).
+  const inSheet=page.locator(`#mobileMenu nav button[data-menu-id="${group}"]:visible`);
+  let cell=inSheet;
+  if(!await inSheet.count()){
+    if(await page.locator('#mobileMenu:not([hidden])').count()){await page.keyboard.press('Escape');await page.locator('#mobileMenu').waitFor({state:'hidden'});}
+    cell=page.locator(`#appView .mobile-tabs [data-menu-id="${group}"]:visible`);
+  }
   const first=await cell.getAttribute('data-view');
   await cell.click();
   await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden')&&document.querySelector('#mobileMenu')?.hidden!==false,first);

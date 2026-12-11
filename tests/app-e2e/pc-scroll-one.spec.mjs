@@ -3,7 +3,7 @@ import {openHome} from './helpers/home-entry.mjs';
 import {clickView} from './helpers/shell-navigation.mjs';
 // UI-PC스크롤묶음(S56-43, 2026-11-10): PC(761px~) 스크롤을 한 가지로.
 // ① 맨 위 줄(뒤로·위치·검색·+ 추가)은 모든 화면에서 화면 맨 위에 붙어 늘 보인다(CC 결정 '늘 보임', 달력·할 일과 같은 방식).
-// ② '목록 | 상세' 화면의 붙은 칸 위에서 굴린 휠은 칸에 굴릴 것이 없거나 칸 끝이면 문서 스크롤로 넘어간다.
+// ② (NSP1 2026-12-11 사용자 요청 #4117로 바뀜) '목록 | 상세' 화면의 붙은 칸 위에서 굴린 휠은 칸 끝에 닿아도 문서 스크롤로 넘어가지 않는다(옆 칸이 움직이지 않게).
 // ③ 창(.modal)이 떠 있는 동안 창 바깥에서 굴린 휠로 뒤 화면이 움직이지 않는다.
 // ④ 내용이 화면에 다 들어오는 화면은 문서가 내려가지 않는다(사이드바가 빈 줄 40칸에 걸쳐 생기던 빈 높이·본문 아래 76px 여백 없앰).
 // 시험만 쓰는 긴 여백(::after)으로 문서를 길게 만든다. 이름·글은 모두 합성 값.
@@ -50,15 +50,18 @@ test('1280: 창이 떠 있는 동안 창 바깥 휠로 뒤 화면이 움직이�
   await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(0);
 });
 
-test('1280: 조직 보고 상세 칸 위 휠 — 칸 끝에 닿으면 문서가 내려가고, 칸은 맨 위 줄 아래에 붙는다',async({page})=>{
+test('1280: 조직 보고 상세 칸 위 휠 — 칸 끝에 닿아도 문서(왼쪽 목록)는 그대로, 왼쪽 목록 위 휠은 문서가 내려가고 칸은 맨 위 줄 아래에 붙는다',async({page})=>{
   await page.setViewportSize({width:1280,height:800});await openHome(page);
   await clickView(page,'team');
   const pane=page.locator('#wdDetailPane.kptu-follow-pane');await expect(pane).toBeVisible();
-  expect(await pane.evaluate(e=>getComputedStyle(e).overscrollBehaviorY)).toBe('auto');
+  expect(await pane.evaluate(e=>getComputedStyle(e).overscrollBehaviorY)).toBe('contain');
   // 왼쪽 목록을 길게(칸이 든 줄이 길어야 칸이 붙어 따라온다).
   await page.addStyleTag({content:'#soOrganizationList::after{content:"";display:block;height:2400px}'});await settle(page);
   await pane.evaluate(e=>{e.scrollTop=e.scrollHeight});
   const box=await pane.boundingBox();await page.mouse.move(box.x+box.width/2,box.y+Math.min(box.height/2,200));
+  await page.mouse.wheel(0,400);await page.waitForTimeout(300);
+  expect(await page.evaluate(()=>scrollY),'칸 끝에서 넘어가지 않음').toBe(0);
+  const list=await page.locator('#soOrganizationList').boundingBox();await page.mouse.move(list.x+Math.min(list.width/2,120),Math.min(list.y+40,700));
   await page.mouse.wheel(0,400);
   await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(0);
   // 칸이 붙는 자리 = 맨 위 줄(40px) + 간격(8px) + 12px.

@@ -67,7 +67,9 @@ test('top-level V3 navigation opens the library and keeps removed controls absen
   await expect(page.locator('.app-nav [data-view="journal"]')).toHaveCount(0);
   await expect(page.locator('#userBadge,#teamManageTop,#ccMessageTop,#pagesMediaEntry')).toHaveCount(0);
   await page.locator('#appView>.app-topline [data-account-open]').click();
-  await expect(page.locator('#sidebarLogoutBtn')).toBeVisible();
+  await expect(page.locator('#sidebarAccountPanel [data-profile-open]')).toBeVisible();
+  await expect(page.locator('[data-kptu-logout]')).toHaveCount(0); // MENU-폰막대②: 로그아웃은 내 프로필 맨 아래
+  await page.keyboard.press('Escape');
 
   await clickView(page,'library');
   await expect(page.locator('#libraryView')).toBeVisible();
@@ -79,7 +81,8 @@ test('top-level V3 navigation opens the library and keeps removed controls absen
   // NOTE-게시 ③: 공유 페이지 화면·메뉴는 없다.
   await expect(page.locator('#pagesView,#pagesMediaEntry,[data-view="pages"]')).toHaveCount(0);
   await page.locator('#appView>.app-topline [data-account-open]').click();
-  await page.locator('#sidebarLogoutBtn').click();
+  await page.locator('#sidebarAccountPanel [data-profile-open]').click();
+  await page.locator('#profileView [data-ps-logout]').click();
   await expect(page).toHaveURL(/\/app\/login\//,{timeout:20000});
   await expect(page.locator('.login-shell')).toBeVisible();
   await expect(page.locator('#appView')).toHaveCount(0);

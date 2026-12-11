@@ -470,6 +470,17 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 :is(.nb-text,.nb-card).nb-drop-swap { outline-style:solid; outline-color:color-mix(in srgb, var(--nb-link-on) 45%, transparent); }
 .nb-text.nb-drop-before { box-shadow:0 -3px 0 0 var(--nb-link-on); }
 .nb-text.nb-drop-after { box-shadow:0 3px 0 0 var(--nb-link-on); }
+/* BOARD-사진붙이기(요청 3673): 사진 카드 위·아래 가장자리에 놓으면 붙는 자리 = 보라 가로선. 묶음 안 사진을 고르면 묶음 바깥 점선(누르기는 아래 카드로). */
+.nb-card.nb-card-photo.nb-drop-before { box-shadow:0 -3px 0 0 var(--ds-project-purple); }
+.nb-card.nb-card-photo.nb-drop-after { box-shadow:0 3px 0 0 var(--ds-project-purple); }
+.nb-pile-frame { position:absolute; outline:1px dashed var(--ds-project-purple); outline-offset:3px; border-radius:var(--ds-radius-control); pointer-events:none; z-index:0; }
+.nb-pile-frame[hidden] { display:none; }
+.nb-pile-frame.nb-pile-all { outline-style:solid; outline-color:var(--nb-link-on); } /* B24: 한 번 누름 = 묶음 전체 고름 — 묶음 둘레가 고른 테두리 */
+.nb-card.nb-sel.nb-pile-all { outline-color:transparent; } /* 묶음 전체를 고른 채는 사진 하나 테두리 없음(두 번 누름 = 그 사진만 테두리) */
+.nb:not(.nb-wiring,[data-nb-small]) .nb-card.nb-pile-on:not(.nb-multi) .nb-rz { display:block; } /* ② 묶음 크기 손잡이: 묶음 안 사진을 고르면 */
+/* ③ 자른 사진: 원본 그림을 자른 자리 비율(--nb-cx·cy·cw·ch, 0~1)만큼 키워 그 부분만 칸에 보인다(원본 파일은 그대로). */
+.nb-photo[data-nb-crop] { position:relative; }
+.nb-photo[data-nb-crop] .nb-photo-img { position:absolute; max-width:none; object-fit:fill; width:calc(100% / var(--nb-cw)); height:calc(100% / var(--nb-ch)); left:calc(-100% * var(--nb-cx) / var(--nb-cw)); top:calc(-100% * var(--nb-cy) / var(--nb-ch)); }
 /* 글 고치기: 상자 안 글(.nb-tx)은 보이지 않게 폭·높이만 잡고, 입력칸이 그 위에 겹친다(상자가 글 길이만큼 늘고 줄어듦). */
 .nb-text.nb-editing { cursor:text; }
 .nb-text.nb-editing .nb-tx { visibility:hidden; min-width:4em; }
@@ -806,6 +817,16 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 #basketView .note-rel-ico { flex: none; width: 14px; height: 14px; color: var(--kptu-muted); }
 #basketView .note-rel-name { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #basketView .note-rel-why { flex: none; max-width: 40%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--kptu-muted); }
+/* NOTE-관련숨기기(요청 3639번 ③ 가안, docs/design/approved/note-related-dismiss.html): 줄 끝 ✕ — 테두리 없는 작은 회색 글자, 줄 높이·글자 크기는 그대로.
+   폰(마우스 없음)은 늘 흐린 회색으로 보이고 손가락 칸 크기, PC는 평소 더 흐리게 자리만 잡고(줄 폭이 바뀌지 않음) 줄에 마우스를 올리거나 초점이 오면 진하게. */
+#basketView .note-rel-item { display: flex; align-items: center; gap: 2px; }
+#basketView .note-rel-item > .note-rel-row { flex: 1 1 auto; min-width: 0; }
+#basketView .note-rel-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--ds-compact-height); min-width: var(--ds-compact-height); height: var(--ds-compact-height); min-height: var(--ds-compact-height); margin: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: var(--kptu-muted); font: inherit; font-size: var(--ds-text-meta); line-height: 1; cursor: pointer; }
+#basketView .note-rel-x:is(:hover, :focus-visible) { background: var(--kptu-surface-subtle); color: var(--kptu-ink); }
+@media (hover: hover) and (pointer: fine) {
+  #basketView .note-rel-x { opacity: .35; }
+  #basketView .note-rel-item:hover .note-rel-x, #basketView .note-rel-x:focus-visible { opacity: 1; }
+}
 /* S69-98 NOTE-에버노트 ⑧ 이 노트를 가리키는 노트(한 줄, 넘치면 줄바꿈). */
 #basketView .note-linkedby { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0; font-size: 13px; color: var(--kptu-muted); }
 #basketView .note-linkedby-label::before { content: "← "; }
@@ -972,3 +993,64 @@ html #appView #basketView .note-source-line .note-source-chip { max-width:100%; 
 #appView #basketView .nx-note .dn-prog i { display:block; width:56px; height:3px; border-radius:2px; background:var(--kptu-border); overflow:hidden; }
 #appView #basketView .nx-note .dn-prog b { display:block; width:var(--dn-v, 0%); height:100%; background:var(--kptu-accent, currentColor); transition:width .2s; }
 @media (prefers-reduced-motion: reduce) { #appView #basketView .nx-note .dn-prog b { transition:none; } }
+
+/* NTP 노트 속성(요청 3640번, 설계 docs/design/note-properties.md 2-3·5절): 정보 줄 바로 아래 속성 줄.
+   PC = 이름(--ds-prop-name-width 흐린 글) | 값 두 칸 — 값은 칸 종류와 상관없이 같은 x에서 시작(숫자도 왼쪽 맞춤), 줄 높이 --ds-compact-height-sm. 폰(760 이하) = '이름 값' 짝을 가로로 이어 붙임(줄바꿈). 크기는 --ds-* 기준값만. */
+#basketView .note-props { display:grid; grid-template-columns:var(--ds-prop-name-width) minmax(0,1fr); column-gap:12px; row-gap:2px; align-items:center; margin:4px 0 8px; font-size:var(--ds-text-meta); color:var(--kptu-ink); }
+#basketView .note-props[hidden] { display:none; }
+#basketView .note-props[aria-busy="true"] { opacity:.7; }
+#basketView .note-props .np-row { display:contents; }
+#basketView .note-props .np-name { color:var(--kptu-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#basketView .note-props .np-val { display:flex; align-items:center; gap:4px; min-width:0; min-height:var(--ds-compact-height-sm); }
+#appView #basketView .note-props input.np-in { min-height:0; height:var(--ds-compact-height-sm); margin:0; padding:0 4px; font:inherit; font-size:var(--ds-text-meta); color:inherit; background:transparent; border:1px solid transparent; border-radius:var(--ds-radius-control); box-shadow:none; width:auto; min-width:0; max-width:100%; }
+#appView #basketView .note-props input.np-in:hover, #appView #basketView .note-props input.np-in:focus { border-color:var(--kptu-border); background:var(--kptu-surface); }
+#appView #basketView .note-props input.np-num { text-align:left; width:12ch; }
+#appView #basketView .note-props input.np-text { flex:1 1 auto; width:100%; }
+#appView #basketView .note-props input.np-check { width:auto; height:auto; min-height:0; margin:0 4px 0 0; }
+#basketView .note-props .np-unit { color:var(--kptu-muted); }
+#basketView .note-props .np-val .date-field { flex:0 0 auto; width:auto; max-width:12em; }
+#basketView .note-props .np-pick { position:relative; display:inline-flex; align-items:center; max-width:100%; }
+#appView #basketView .note-props select.np-select { position:absolute; inset:0; width:100%; height:100%; min-height:0; margin:0; padding:0; opacity:0; cursor:pointer; font-size:var(--ds-text-meta); }
+.np-tag { display:inline-block; max-width:100%; padding:0 6px; border-radius:var(--ds-radius-control); background:var(--fl-tag, var(--kptu-surface-subtle)); color:var(--kptu-ink); font-weight:400; line-height:var(--ds-compact-height-sm); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.np-tag.is-empty { background:transparent; color:var(--kptu-muted); }
+#basketView .note-props .np-pick:focus-within .np-tag { outline:2px solid var(--ds-focus-ring, var(--kptu-primary)); outline-offset:1px; }
+#basketView .note-props .np-more { grid-column:1 / -1; justify-self:start; }
+@media(max-width:760px){
+  #basketView .note-props { display:flex; flex-wrap:wrap; column-gap:12px; row-gap:2px; }
+  #basketView .note-props .np-row { display:inline-flex; align-items:center; gap:4px; max-width:100%; }
+  #basketView .note-props .np-name { flex:0 0 auto; max-width:8em; }
+  #appView #basketView .note-props input.np-text { width:12ch; }
+}
+/* 폴더 ⋯ [속성 칸…] 창: 폰 = 아래 판(.bottom-sheet.np-sheet), PC = 떠 있는 작은 창(폭 360). */
+.np-panel { position:fixed; z-index:60; width:360px; max-width:calc(100vw - 16px); max-height:80vh; overflow:auto; margin:0; padding:8px 10px; background:var(--kptu-surface); color:var(--kptu-ink); border:1px solid var(--kptu-border); border-radius:var(--ds-radius-box); box-shadow:var(--kptu-shadow-float); }
+.np-ed { display:flex; flex-direction:column; gap:4px; font-size:var(--ds-text-row); }
+.np-ed[aria-busy="true"], [data-np-ed-body][aria-busy="true"] { opacity:.7; }
+.np-ed-head { margin:0 0 4px; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+.np-ed-row { display:flex; flex-direction:column; gap:2px; padding:2px 0; border-top:1px solid transparent; border-bottom:1px solid transparent; }
+.np-ed-row.np-drop-before { border-top-color:var(--kptu-primary); }
+.np-ed-row.np-drop-after { border-bottom-color:var(--kptu-primary); }
+.np-ed-row.is-dragging { opacity:.5; }
+.np-ed-row.is-inherited, .np-ed-row.is-gone { color:var(--kptu-muted); }
+.np-ed-line { display:flex; align-items:center; gap:6px; min-height:var(--ds-compact-height); }
+.np-ed-grip { cursor:grab; color:var(--kptu-muted); touch-action:none; user-select:none; padding:0 2px; }
+.np-ed-type { flex:0 0 auto; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+.np-ed-name-text { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.np-ed input.np-ed-in { flex:1 1 8em; width:auto; min-width:0; min-height:0; height:var(--ds-compact-height-sm); margin:0; padding:0 4px; font:inherit; font-size:var(--ds-text-row); color:inherit; background:transparent; border:1px solid var(--kptu-border); border-radius:var(--ds-radius-control); }
+.np-ed input.np-ed-unit { flex:0 0 5em; }
+.np-ed select.np-ed-group { flex:0 0 auto; width:auto; max-width:6em; margin:0; padding:0 4px; min-height:0; height:var(--ds-compact-height-sm); font-size:var(--ds-text-meta); }
+.np-ed-opts { display:flex; flex-direction:column; gap:2px; padding-left:22px; }
+.np-ed-opt { display:flex; align-items:center; gap:4px; }
+.np-ed-add { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-top:4px; }
+.np-ed-add-label { font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+.np-ed-gone > summary { cursor:pointer; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+/* NTK1(요청 4081번) 사업 보고 영역 폴더 안 종류 묶음 머리 줄: 옅은 바탕·작은 회색 글자, 누르면 접기·펴기. 단추는 공용 ③ 글자 버튼(row-act, UI-버튼6가지)이고
+   줄 바탕·윗선·높이는 단추가 아니라 감싼 줄(.nx-rgroup-row)에 둔다. 높이·글자는 기준값만(새 px 없음). */
+#basketView .nx-rgroup-row { display:flex; align-items:stretch; min-height:var(--ds-compact-height); border-top:1px solid var(--kptu-border); background:var(--kptu-surface-subtle); }
+#appView #basketView [data-note-rows] button.nx-rgroup { display:flex; align-items:center; gap:var(--ds-button-gap); width:100%; margin:0; padding:0 var(--ds-row-pad-x); color:var(--kptu-muted); font:inherit; font-size:var(--ds-text-meta); text-align:left; }
+#appView #basketView [data-note-rows] button.nx-rgroup:hover { color:var(--kptu-ink); }
+#basketView .nx-rgroup-tog { flex:none; }
+#basketView .nx-rgroup-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#basketView .nx-rgroup-n { flex:none; font-variant-numeric:tabular-nums; }
+#basketView .nx-rg-also { margin-left:var(--ds-button-gap); color:var(--kptu-muted); font-size:var(--ds-text-meta); font-weight:normal; white-space:nowrap; }
+#noteDocMenu .nx-rk-head { padding:var(--ds-row-pad-y) var(--ds-row-pad-x); color:var(--kptu-muted); font-size:var(--ds-text-meta); }
+#noteDocMenu .nx-rk-why { padding:var(--ds-row-pad-y) var(--ds-row-pad-x); border-top:1px solid var(--kptu-border); color:var(--kptu-muted); font-size:var(--ds-text-meta); line-height:1.45; }

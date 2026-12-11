@@ -493,12 +493,9 @@
   .theme-panel .theme-choices button{ min-height:var(--ds-compact-height); padding-block:0; border-top:0; border-radius:var(--kptu-radius-sm); }
 }
 
-/* 계정 메뉴(PC 사이드바 [계정 ▾]): 메뉴 줄 44px·13px·400, 로그아웃은 빨강. */
+/* 계정 메뉴(PC 오른쪽 위 [계정 ▾]): 메뉴 줄 44px·13px·400. 로그아웃은 내 프로필 화면 맨 아래(MENU-폰막대②). */
 .account-panel{ border-radius:var(--ds-radius-box); box-shadow:var(--kptu-shadow-float); }
 .account-panel .account-action{ font-size:var(--ds-text-row); font-weight:var(--ds-weight-regular); border-radius:var(--ds-radius-control); }
-.account-panel [data-kptu-logout]{ color:var(--kptu-danger); }
-/* S49-8 UI-로그아웃자리: PC 계정 메뉴에서도 [로그아웃]은 맨 끝·오른쪽·작게(폭 가득 줄 아님). */
-.account-panel > [data-kptu-logout]{ width:fit-content; margin-left:auto; padding:4px 10px; }
 
 /* 메뉴 판(폰 [메뉴] 탭): 제목 18px, 항목은 메뉴 줄(44px·13px·400, 줄 사이 0.5px), "계정"은 섹션 이름. */
 #appView .mobile-menu-panel .mobile-menu-head b{ font-size:var(--ds-text-title); font-weight:var(--ds-weight-medium); }
@@ -632,26 +629,23 @@
   /* NAV-파일·읽기합침 D: 내 프로필 줄로 옮긴 [통화]·[텔레그램 소식]의 그림은 옛 메뉴 칸 그림 그대로(menu-model.mjs ACCOUNT_VIEWS). */
   #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup .mobile-menu-settings [data-account-view="calls"]{ --mm-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2z' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup .mobile-menu-settings [data-account-view="telegram"]{ --mm-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M21 4 3 11l6 2 2 6 3-4 5 4z' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  /* UIU3(요청 3638 ① B): 앱 정보·메뉴 수정·화면 색·의견 보내기 줄은 설정 화면에 있다 — [메뉴] 창에는 '설정' 줄. MENU-폰막대②: '업데이트' 줄은 설정 밑. */
+  #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup .mobile-menu-settings [data-settings-open]{ --mm-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup .mobile-menu-settings [data-whatsnew-open]{ --mm-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-  #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup .mobile-menu-settings [data-app-info-open]{ --mm-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5h.01' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup .mobile-menu-settings [data-app-install]{ --mm-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 4v11M7 10l5 5 5-5M5 20h14' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup .mobile-menu-settings [data-app-download]{ --mm-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 4v11M7 10l5 5 5-5M5 20h14' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-  #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup .mobile-menu-settings [data-menu-edit-open]{ --mm-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-  #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup .mobile-menu-settings [data-theme-open]{ --mm-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18M12 7.5h6.5M12 12h9M12 16.5h6.5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup .mobile-menu-settings [data-lock-open]{ --mm-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 11h12v10H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-  #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup .mobile-menu-settings [data-feedback-open]{ --mm-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 5h16v11H9l-5 4z' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup .mobile-menu-ops :is(button,a).account-action{ font-size:var(--ds-text-meta); }
   #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup .mobile-menu-ops .account-action .account-ver{ margin-left:4px; }
-  /* S49-8 UI-로그아웃자리: [로그아웃]은 운영 줄 맨 오른쪽 끝(작게, 위험 색). */
-  #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup button[data-kptu-logout]{ margin-left:auto; color:var(--kptu-danger); }
 }
 @media(max-width:760px) and (prefers-reduced-motion:reduce){ #appView .mobile-menu-panel{ animation:none; transition:none; } }
 /* FMN1 메뉴창오른쪽(요청 #3948, 2026-12-09 사용자: 펼친 폴드에서 [메뉴] 창이 화면 가로 전체로 깔림 → [메뉴] 단추가 있는 오른쪽에만):
    펼친 폴드(600~760px, 폰 틀 — 칸 나누는 폭 screen-width.mjs SPLIT_QUERY와 같은 값)에서 [메뉴] 창은 하단바 바로 위 오른쪽에 붙은 좁은 창이다.
    폭은 내용만큼(가장 긴 줄), 화면 절반을 넘지 않는다. 설정 링크·운영 줄·메뉴 칸이 모두 한 줄에 하나씩 세로로 쌓인다(줄 간격 44px = 누르는 범위).
-   접은 폰(600px 미만)은 위 규칙 그대로(가로 전체 판). 창은 열 때부터 이 모양이다(CSS 폭 구간 하나, 스크립트로 옮기지 않음).
+   MENU-폰막대(요청 4123번, 2026-12-11 사용자 "폰화면 메뉴를 폴드 펼침 처럼 바꿔줘"): 접은 폰(600px 미만)도 같은 좁은 창이다(옛: 가로 전체 판).
+   창은 열 때부터 이 모양이다(CSS 폭 구간 하나 ~760px, 스크립트로 옮기지 않음).
    어두운 바탕·손잡이·아래로 밀어 닫기·뒤로가기·Esc는 그대로. */
-@media(min-width:600px) and (max-width:760px){
+@media(max-width:760px){
   #appView #mobileMenu .mobile-menu-panel{
     left:auto; right:calc(var(--ds-button-gap) + env(safe-area-inset-right)); bottom:var(--ds-button-gap);
     width:max-content; min-width:calc(var(--ds-sheet-width) / 2.5); max-width:calc(50% - var(--ds-button-gap));
@@ -661,7 +655,6 @@
   #appView #mobileMenu .mobile-menu-panel nav{ grid-template-columns:minmax(0,1fr); }
   #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup > div{ flex-direction:column; flex-wrap:nowrap; align-items:stretch; }
   #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup :is(button,a).account-action{ width:100%; }
-  #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup button[data-kptu-logout]{ margin-left:0; }
 }
 
 /* 6 바구니 메모 읽기·수정: 제목 자리 "‹ 바구니"와 이 메모의 [⋯](수정·원문 그대로 보기·보관·삭제). 연결·날짜는 본문 아래 한 줄. */
@@ -1223,11 +1216,12 @@ html :is(
 
 /* ③ PC 사이드바(761px~ 왼쪽 세로): 지금 화면 하나만 연한 바탕 + 왼쪽 얇은 선. */
 html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):is(.active,[aria-current]):not(:has(+ .nav-sub)){ color:var(--ds-select-ink); background:var(--ds-select-bg); box-shadow:var(--kptu-shadow-select); font-weight:var(--ds-weight-medium); }
-/* RLN1(2026-12-10 사용자 결정 "지금 보는 줄만 왼쪽 막대 + 옅은 바탕", 요청 4014): 하위 줄이 있는 칸 머리는 묶음 표시(글자색)만 — 왼쪽 막대도 없다(desktop-ui.css .nav-btn.active의 막대가 새던 것). */
-html #appView > .app-nav .nav-btn:has(+ .nav-sub):is(.active,[aria-current]){ color:var(--kptu-primary-ink); background:transparent; box-shadow:none; font-weight:var(--ds-weight-medium); }
+/* RLN1(2026-12-10 사용자 결정 "지금 보는 줄만 왼쪽 막대 + 옅은 바탕", 요청 4014): 하위 줄이 있는 칸 머리에는 왼쪽 막대·바탕이 없다(desktop-ui.css .nav-btn.active의 막대가 새던 것).
+   UIU3 ②(요청 3638, 2026-12-11 06:51 사용자 결정 A안 — 결정 장부 F): 묶음 이름도 다른 묶음 이름과 같은 보통 글자(색·굵기 그대로). 표시는 고른 하위 줄 한 곳뿐. */
+html #appView > .app-nav .nav-btn:has(+ .nav-sub):is(.active,[aria-current]){ color:var(--kptu-muted); background:transparent; box-shadow:none; font-weight:var(--ds-weight-regular); }
 /* NAV-파일·읽기합침: 하위 줄 안에 칸 머리와 같은 화면 줄(일정의 [달력]처럼 data-goto)이 없는 묶음(지금 기본 메뉴에는 없음 — V93-FT1 보강으로 [파일]에도 [드라이브] 줄이 생겼다. 표시 data-nav-head-page, topbar-actions.js paintNavSubs가 맞춤)은
    칸 머리 화면일 때 칸 머리가 그 '지금 화면 하나'다. (:has() 안에 :has()는 쓸 수 없어 표시로 고른다.) */
-html #appView > .app-nav .nav-btn[data-nav-head-page][aria-current="page"]{ color:var(--ds-select-ink); background:var(--ds-select-bg); box-shadow:var(--kptu-shadow-select); }
+html #appView > .app-nav .nav-btn[data-nav-head-page][aria-current="page"]{ color:var(--ds-select-ink); background:var(--ds-select-bg); box-shadow:var(--kptu-shadow-select); font-weight:var(--ds-weight-medium); }
 html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):not(.active,[aria-current]){ font-weight:var(--ds-weight-regular); }
 @media(hover:hover){
   html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):not(.active,[aria-current]):hover{ background:var(--kptu-surface-subtle); color:var(--kptu-primary-ink); }
@@ -1236,7 +1230,10 @@ html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):not(.active,[
 
 /* ② 폰 하단 탭 */
 @media(max-width:760px){
-  html #appView > .mobile-tabs button svg{ box-sizing:content-box; width:22px; height:22px; padding:3px 14px; border-radius:var(--ds-chip-radius); background:transparent; }
+  html #appView > .mobile-tabs button svg{ box-sizing:content-box; width:22px; height:22px; padding:3px var(--ds-tab-icon-pad-x); border-radius:var(--ds-chip-radius); background:transparent; }
+  /* MENU-폰막대(요청 4123번): 하단바 칸이 많아(숨긴 메뉴 뺀 모든 메뉴 + [메뉴]) 칸 이름은 한 줄·작은 글자로. 칸이 화면 밖으로 밀리지 않게 최소 폭은 두지 않는다(칸 = 화면 폭 ÷ 칸 수). */
+  html #appView > .mobile-tabs button{ min-width:0; }
+  html #appView > .mobile-tabs button > span{ max-width:100%; overflow:hidden; text-overflow:clip; white-space:nowrap; font-size:var(--ds-tab-text); }
   html #appView > .mobile-tabs button[aria-current="page"]{ color:var(--kptu-primary-text); font-weight:var(--ds-weight-medium); }
   html #appView > .mobile-tabs button[aria-current="page"] svg{ color:var(--kptu-primary-text); background:var(--ds-select-bg); stroke-width:1.9; }
 }

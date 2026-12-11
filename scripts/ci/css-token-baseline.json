@@ -73,7 +73,7 @@
       "fontSize": 1,
       "buttonHeight": 1
     },
-    "app/first-use.css": {
+    "app/app-download-guide.css": {
       "fontSize": 1,
       "buttonHeight": 0
     },
@@ -194,8 +194,8 @@
       "buttonHeight": 1
     },
     "app/team.css": {
-      "fontSize": 23,
-      "buttonHeight": 1
+      "fontSize": 22,
+      "buttonHeight": 0
     },
     "app/todo-radar.css": {
       "fontSize": 0,

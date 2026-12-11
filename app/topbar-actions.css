@@ -1,5 +1,4 @@
 /* Shell account panels live outside the scrolling navigation; Popover adds the top layer. */
-.top-actions [data-kptu-logout].hidden{display:none!important}
 .account-menu{flex:0 0 auto}
 .account-trigger{border:0;background:transparent;color:var(--kptu-muted);font:inherit;font-weight:700;min-height:44px;min-width:44px;padding:9px 10px;display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
 .account-trigger span{font-size:10px}
@@ -47,7 +46,6 @@
 .mobile-menu-panel{position:absolute;right:0;top:0;bottom:0;width:260px;max-width:100%;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));background:var(--kptu-surface);color:var(--kptu-ink);box-shadow:var(--kptu-shadow-float);animation:kptu-menu-enter .18s ease}
 .mobile-menu-panel button{display:flex;align-items:center;width:100%;min-height:44px;border:0;background:transparent;color:var(--kptu-ink);padding:8px 10px;text-align:left;font:inherit;font-size:14px;cursor:pointer}
 .mobile-menu-panel button:hover,.mobile-menu-panel button:focus-visible{background:var(--kptu-primary-soft)}
-.mobile-menu-panel [data-kptu-logout]{color:var(--kptu-danger)}
 .mobile-menu-head{display:flex;align-items:center;justify-content:space-between;padding:0 6px 8px 10px}.mobile-menu-head b{font-size:16px}.mobile-menu-head [data-mobile-menu-close]{position:relative;justify-content:center;flex:0 0 32px;width:32px;height:32px;min-height:32px;padding:0;color:var(--kptu-muted);font-size:22px;border-radius:var(--kptu-radius-sm)}.mobile-menu-head [data-mobile-menu-close]::before{content:"";position:absolute;inset:-6px}
 @keyframes kptu-menu-enter{from{transform:translateX(100%)}to{transform:translateX(0)}}
 @media(prefers-reduced-motion:reduce){.mobile-menu-panel{animation:none}}
@@ -65,7 +63,7 @@
   /* APP-위여백: 머리줄은 화면 이름이 있을 때만 자리를 차지한다(홈은 본문 맨 위 날짜가 제목이라 이름이 없다). 소유는 topbar-actions.js. */
   .mobile-shell-header[hidden]{display:none}
   [data-mobile-view-name]{font-size:16px;font-weight:700}
-  .mobile-tabs{position:fixed;z-index:30;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(var(--kptu-tab-count,6),minmax(0,1fr));height:calc(var(--kptu-mobile-tab-height,48px) + env(safe-area-inset-bottom));padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box;background:var(--kptu-surface);border-top:1px solid var(--kptu-border)}
+  .mobile-tabs{position:fixed;z-index:30;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(var(--kptu-tab-count,8),minmax(min-content,1fr));height:calc(var(--kptu-mobile-tab-height,48px) + env(safe-area-inset-bottom));padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box;background:var(--kptu-surface);border-top:1px solid var(--kptu-border)}
   .mobile-tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:44px;min-width:44px;border:0;padding:4px 0 0;background:transparent;color:var(--kptu-muted);font:inherit;font-size:12px;font-weight:400;line-height:1.2;cursor:pointer}
   .mobile-tabs button[aria-current="page"]{color:var(--kptu-primary-ink);font-weight:700}
   .mobile-tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -189,8 +187,6 @@ a.account-action{text-decoration:none;box-sizing:border-box}
 
 /* S48-30 ▾ 펼침: 넓은 화면의 [화면 색 ▾]는 계정 버튼 바로 아래 작은 목록(자리는 anchored-popup.js). 바탕을 어둡게 하지 않는다. */
 #themeModal.theme-anchored{background:transparent}
-/* 고를 거리를 여는 버튼의 작은 ▾(줄 오른쪽 끝, 이름은 그대로 '화면 색'). ::after는 폰 메뉴에서 누르는 범위가 쓰므로 ::before. */
-.account-action[data-theme-open]::before{content:"▾";content:"▾" / "";float:right;order:2;margin-left:6px;font-size:.85em;color:var(--kptu-muted)}
 #themeModal.theme-anchored .theme-panel{position:fixed;overflow:auto;--pin-pad-x:var(--kptu-space-3,10px);--pin-pad-y:var(--kptu-space-2,8px);box-shadow:var(--kptu-shadow-float)}
 #themeModal.theme-anchored .theme-panel>.theme-tone{margin-bottom:var(--kptu-space-3,10px)}
 

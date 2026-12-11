@@ -240,7 +240,7 @@ export function noteFiles({getNote, upload, open = url => window.open(url, '_bla
 // blocks: NOTE-노션편집 ①(나) — null, or {on, onToggle(on)} (createDocEditor blocks: the handle ⋮⋮ and the [블록] switch).
 // noteLinks: S69-98 NOTE-에버노트 ⑧ — null, or the '[[' note list's source (createDocEditor noteLinks).
 // shape: NTB2 — the start value with the note's subnote blocks placed (note-subnote-model.mjs placeSubnotes), or null.
-export async function mountEditField(host, note, {photos = null, files = null, label = '본문', lead = null, blocks = null, noteLinks = null, tasks = null, shape = null} = {}) {
+export async function mountEditField(host, note, {photos = null, files = null, label = '본문', lead = null, blocks = null, noteLinks = null, tasks = null, shape = null, records = null} = {}) {
   const [{createDocEditor}, opened] = await Promise.all([editorModule(), startValue(note)]);
   const start = shape ? shape(opened) : opened;
   // UI-뒤로가기겹규칙: 편집기 안의 작은 상자(글자색 목록·표 칸 메뉴·버튼 줄 판)가 열리면 라우터 겹 하나 — 뒤로가기 = 상자만 닫기(일기·창과 같은 onBox 계약).
@@ -250,7 +250,7 @@ export async function mountEditField(host, note, {photos = null, files = null, l
     if (open) boxLayer ||= window.KPTURouter?.layer?.open('note-edit-box', {close:() => { boxLayer = null; editor?.closeBoxes(); return true; }}) || null;
     else dropBox();
   };
-  editor = await createDocEditor({host, value: start, label, placeholder: '노트 본문을 쓰세요', photos, files, shortcuts: true, onBox, lead, lineWidth: true, blocks, noteLinks, tasks});
+  editor = await createDocEditor({host, value: start, label, placeholder: '노트 본문을 쓰세요', photos, files, shortcuts: true, onBox, lead, lineWidth: true, blocks, noteLinks, tasks, records});
   let base = JSON.stringify(editor.getValue());
   // S69-97: the first read of the linked Google tasks may tick boxes (Google's state). That alone is not the person's change.
   const bare = text => text.replace(/,?"(checked|gtask)":(true|false|null|"[^"]*")/g, '');
@@ -261,6 +261,8 @@ export async function mountEditField(host, note, {photos = null, files = null, l
     getValue: opts => editor.getValue(opts),
     isChanged: () => JSON.stringify(editor.getValue()) !== base,
     setValue(value) { editor.setValue(value); },
+    // NRI2: 조직 노트 맨 위 [+ 기록](records.org로 연 편집기에서만).
+    addRecordLine: () => !!editor.addRecordLine?.(),
     markSaved() { base = JSON.stringify(editor.getValue()); },
     focus: () => editor.focus(),
     photosGoing: () => !!editor.photosGoing?.(),

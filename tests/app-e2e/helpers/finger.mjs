@@ -46,6 +46,9 @@ export async function holdTouch(locator, ms = 650) {
 export const SEL_BAR_MENU = '.kptu-selbar .kptu-sb-menu, [data-photos-fact]:not([hidden]) [data-photos-fact-more]';
 const OPEN_MENUS = '#rowMenu, #luMorePanel, #luFolderMenu, #noteDocMenu, #forgetRowMenu, #rdRowMenu, #photosFolderMenu, #photosPhoneFolderMenu, #photosGdFolderMenu, [role="menu"]';
 export async function openRowMenuOn(row, dots) {
+  // 줄이 그려진 뒤에 ⋯가 있는지 본다(STAB-main간헐 #4132): 줄 목록이 아직 기다림 표시면 ⋯ 개수가 0이라, 그때 고르면 '⋯ 없는 줄' 길로 잘못 들어가
+  // 폰에서는 줄 내용을 꾹 누른다 — ⋯가 있는 줄은 꾹 누르기 메뉴가 없어 손을 떼면 그냥 누르기(출처 열기)가 되어 다른 화면으로 넘어갔다(CPU가 느린 CI 러너).
+  await row.first().waitFor({ state: 'visible' });
   const more = row.locator(dots).first();
   const fine = await row.page().evaluate(() => matchMedia('(any-pointer:fine)').matches);
   // 손가락 기기(마우스 없음)는 손가락으로 ⋯를 짧게 누른다 — 손가락 흉내 페이지에 마우스 클릭을 보내면 기기 흉내와 어긋나 메뉴가 열리지 않을 때가 있었다.

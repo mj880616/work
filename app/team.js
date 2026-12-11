@@ -1,5 +1,4 @@
 import {waitHtml, emptyHtml, waitInlineHtml, failEl} from './wait-state.js';
-import {firstUseHtml} from './first-use.js'; // HELP-처음쓰는사람안내 ②: 사업영역도 사업 보고도 없을 때 사업 관리 목록 자리 안내
 import {holdToast as kptuHoldToast,askConfirm} from './small-notice.js'; // UI-작은알림자리: #toast도 위쪽·2초·올려 두면 멈춤(시계 하나)
 import {installGooglePanelHead,setGooglePanelOpen} from './calendar-google-panel.js'; // CAL-머리한줄(S71-24): 구글 캘린더 칸 여닫기 주인
 import './enter-save.js'; // UI-엔터저장: shared Enter-to-save rule for the data-enter-save roots below
@@ -490,7 +489,7 @@ window.addEventListener('kptu:report-pane-free',()=>setWeekAuto(false));
 // MULTI-사업보고빈화면: 내 사업영역(보관 빼고) 수. 사업 보고 첫 읽기(app_spaces)를 공용 목록(KPTUProjectCatalog)에 올린 뒤에만 숫자, 그 전엔 null(모름).
 function areaCount(){const c=window.KPTUProjectCatalog?.snapshot?.();return c?.loaded&&c.workspaceId===workspace?.id&&c.userId===user?.id?c.active.length:null}
 const areaNone=()=>areaCount()===0;
-// HELP-처음쓰는사람안내 ②: 사업영역도 사업 보고도 없으면 목록 자리에 처음 쓰는 법 안내만(같은 뜻의 주간 칸 '사업 만들기' 한 줄은 그 동안 내지 않음 — 안내 두 번 금지).
+// HELP-처음안내삭제(2026-12-11 사용자 요청): 사업영역도 사업 보고도 없으면 목록 자리에 설명 없이 [+ 사업 만들기] 단추 하나만(같은 뜻의 주간 칸 한 줄은 그 동안 내지 않음 — 단추 두 번 금지).
 // 사업영역 수는 공용 목록(areaCount, 사업영역 관리 창에서 만들면 바로 바뀜)으로 본다. 모르면(null) 안내를 내지 않는다.
 const meetingsEmpty=()=>areaCount()===0&&!meetings.length;let meetingsEmptyDrawn=false;
 // WEEKLY-요약표사업관리마감: 양식 묶음(요약표 첫 칸)은 홈 [주간 정리]와 같은 규칙으로 읽는다(weekly-area-groups.js — 그 주 바탕 양식, 읽기만).
@@ -505,7 +504,7 @@ window.addEventListener('kptu:project-catalog-updated',()=>{if(workspace?.id&&te
 // MENU-자리나머지: 달력·사진·목록 줄에서 연 보고 메뉴(창 밖, meeting-round-detail.js outsideMenu)는 다시 그린 뒤 같은 보고의 새 줄에 붙고, 그 줄이 없어지면 닫힌다(공용 keepMenus).
 const outsideReportMenus=()=>{const m=window.KPTUMeetingRoundDetail?.outsideMenu;return m?[m]:[]};
 function renderMeetings(opts){const box=$('#meetingList');if(!box||!reportKitLoaded)return;return keepMenus(outsideReportMenus(),{attrs:['data-mrd-meeting'],zones:['#calendarDayList, #meetingList']},()=>renderMeetingsNow(box,opts))}
-function renderMeetingsNow(box,opts){undockReport();if(!reportViewChosen)reportView=reportViewOf(viewPrefs.get('report_view'));applyPeriodPref();renderAreaChips();renderReportViewSelect();renderReportWeek();paintUntagged();syncWeekBox();const pc=!!meetingPc?.matches,listView=reportView==='list',columns=threeCols();box.classList.toggle('meeting-columns',pc&&listView);box.dataset.reportKind=reportChip;box.dataset.reportView=reportView;meetingsEmptyDrawn=meetingsEmpty();if(meetingsEmptyDrawn){box.classList.remove('meeting-columns');box.innerHTML=firstUseHtml('meetings');return}if(reportView==='calendar')renderReportCalendar(box);else if(reportView==='photo')renderReportPhotos(box);else if(columns)renderMeetingColumns(box,opts);else if(pc)renderReportList(box,opts);else renderMeetingRows(box)}
+function renderMeetingsNow(box,opts){undockReport();if(!reportViewChosen)reportView=reportViewOf(viewPrefs.get('report_view'));applyPeriodPref();renderAreaChips();renderReportViewSelect();renderReportWeek();paintUntagged();syncWeekBox();const pc=!!meetingPc?.matches,listView=reportView==='list',columns=threeCols();box.classList.toggle('meeting-columns',pc&&listView);box.dataset.reportKind=reportChip;box.dataset.reportView=reportView;meetingsEmptyDrawn=meetingsEmpty();if(meetingsEmptyDrawn){box.classList.remove('meeting-columns');box.innerHTML=`<p class="wait-empty" data-empty-create="meetings"><button type="button" class="secondary" data-empty-create-action="meetings">${esc(word('+ 사업 만들기'))}</button></p>`;return}if(reportView==='calendar')renderReportCalendar(box);else if(reportView==='photo')renderReportPhotos(box);else if(columns)renderMeetingColumns(box,opts);else if(pc)renderReportList(box,opts);else renderMeetingRows(box)}
 // NAV-새로고침제자리(S48-30): 사업 보고의 고른 칸 칩(?chip=, [회의]면 생략)과 고른 보고(?report=)를 주소에 적어 새로고침 뒤 같은 자리. 사용자가 칸·회의명·보고를 고를 때만 적고(그릴 때마다 적지 않음 — 기록 이동 중 주소를 건드리지 않게), 자료를 처음 읽을 때 한 번 주소에서 되살린다.
 function restoreReportPlace(){if(reportPlaceReady)return;reportPlaceReady=true;const q=new URLSearchParams(location.search),raw=['reports','meetings'].includes(q.get('view'))?{chip:q.get('chip'),report:q.get('report')}:{},placed=window.KPTURouter?.place?.('meetings')||{},at=placed.chip||placed.report?placed:raw;if(at.chip&&isReportChip(at.chip))reportChip=at.chip;if(!at.report)return;const m=meetings.find(x=>String(x.id)===String(at.report));if(!m)return;if(reportChip!==ALL_KINDS&&reportKindOf(m)!==reportChip)reportChip=reportKindOf(m);weekFor(m);meetingSelectedId=m.id;if(reportChip===DEFAULT_KIND){const n=meetingName(m);meetingSelectedKind=n?meetingNameKey(n):NONE_KEY;if(meetingType!=='all'&&meetingType!==(n||'__none__'))meetingType='all'}}
 function writeReportPlace(){if(!reportPlaceReady||window.KPTURouter?.current!=='meetings')return;window.KPTURouter.setPlace?.('meetings',{chip:reportChip===DEFAULT_CHIP?null:reportChip,report:meetingSelectedId!=null?String(meetingSelectedId):null})}
@@ -841,7 +840,7 @@ window.addEventListener('kptu:documents-changed',()=>{if(workspace?.id&&teamView
 function bindReportAdd(){
   const add=$('#newMeetingBtn');if(!add||add.dataset.reportAddBound)return;add.dataset.reportAddBound='1';
   // HELP-처음쓰는사람안내 ②: 빈 화면 안내의 [+ 사업영역]은 [+] › 사업영역 관리와 같은 창을 연다.
-  $('#meetingsView')?.addEventListener('click',e=>{const b=e.target.closest?.('[data-fu-action="meetings"]');if(b)window.KPTUAreaWindow?.open?.({trigger:b})});
+  $('#meetingsView')?.addEventListener('click',e=>{const b=e.target.closest?.('[data-empty-create-action="meetings"]');if(b)window.KPTUAreaWindow?.open?.({trigger:b})});
   let menu=null;
   add.addEventListener('click',async()=>{
     if(!menu){const {createAnchoredMenu}=await import('./anchored-menu.js');

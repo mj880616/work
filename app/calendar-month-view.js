@@ -403,6 +403,8 @@ import {addTip} from './calendar-tip.js';
     animateFrom=null;
     paintDrag(grid);
     window.__KPTU_MONTH_VIEW_RANGE__={start:new Date(range.start),end:new Date(range.end),weeks:range.weeks,days:range.days};
+    // STAB-main간헐: 일정이 오기 전에 연 그날 창은 이 그리기의 같은 줄로 다시 채운다(calendar-day-overflow.js refresh).
+    window.KPTUCalendarDayOverflow?.refresh?.(date=>dayEvents(events,date));
     return true;
   }
   // S46-23 펼침 표시: 펼칠 수 있거나 펼친 동안은 이 달력 위 손가락이 펼치기·접기 몫이므로 폰 앱 당겨서 새로고침(phone-pull-refresh.js
