@@ -33,10 +33,12 @@ const routeStyles={
   diary:['./diary.css','./od-link.css','./row-swipe.css','./ed-doc.css','./folder-look.css','./basket-picker.css','./folder-tree.css','./ui-standard.css'],
   projects:['./project-system-v3.css','./record-sheet.css','./markdown-view.css','./google-tasks.css','./area-org-picker.css','./basket-picker.css','./choice-sheet.css','./folder-look.css','./folder-tree.css','./row-swipe.css','./od-link.css','./ui-standard.css'],
   library:['./filter-chips.css','./choice-sheet.css','./library-upload.css','./folder-tree.css','./compact-list.css','./markdown-view.css','./folder-look.css','./list-edit.css','./area-org-picker.css','./row-swipe.css','./marquee-select.css','./od-link.css','./folder-dest-sheet.css','./record-sheet.css','./ui-standard.css'],
-  meetings:['./first-use.css','./filter-chips.css','./weekly-org-lines.css','./biz-summary.css','./choice-sheet.css','./od-link.css','./month-cal.css','./meeting-ui.css','./markdown-view.css','./ed-doc.css','./google-tasks.css','./area-org-picker.css','./todo-radar.css','./basket-picker.css','./folder-look.css','./folder-tree.css','./row-swipe.css','./memo-thread.css','./ui-standard.css'],
-  team:['./first-use.css','./suborganizations.css','./weekly-org-lines.css','./workplace-detail.css','./library-upload.css','./basket-picker.css','./markdown-view.css','./ed-doc.css','./record-sheet.css','./google-tasks.css','./area-org-picker.css','./list-edit.css','./ui-standard.css'],
+  meetings:['./filter-chips.css','./weekly-org-lines.css','./biz-summary.css','./choice-sheet.css','./od-link.css','./month-cal.css','./meeting-ui.css','./markdown-view.css','./ed-doc.css','./google-tasks.css','./area-org-picker.css','./todo-radar.css','./basket-picker.css','./folder-look.css','./folder-tree.css','./row-swipe.css','./memo-thread.css','./ui-standard.css'],
+  team:['./suborganizations.css','./weekly-org-lines.css','./workplace-detail.css','./library-upload.css','./basket-picker.css','./markdown-view.css','./ed-doc.css','./record-sheet.css','./google-tasks.css','./area-org-picker.css','./list-edit.css','./ui-standard.css'],
   hwp:['./hwp-lab.css','./ui-standard.css'],
   profile:['./profile-settings.css','./home-quick.css','./ui-standard.css'],
+  // UIU3(요청 3638 ① B): 설정 화면(?view=settings) — 내 프로필과 같은 설정 줄 부품(ui-standard.css UI-설정줄).
+  settings:['./settings-view.css','./ui-standard.css'],
   search:['./filter-chips.css','./global-search.css','./folder-look.css','./folder-tree.css','./ui-standard.css'],
   calls:['./choice-sheet.css','./feed.css','./area-org-picker.css','./ui-standard.css'],
   telegram:['./choice-sheet.css','./feed.css','./row-swipe.css','./od-link.css','./area-org-picker.css','./folder-look.css','./folder-tree.css','./news-mark-rows.css','./memo-thread.css','./ui-standard.css'],
@@ -226,16 +228,18 @@ async function feedback(){ await module('./feedback-inbox.js'); return {ok:true}
 async function signups(){ await module('./signups-view.js'); return {ok:true} }
 // BLOG ③: 운영자 [블로그](?view=blog, 운영자 기능 키 blog인 계정의 메뉴). 열 때만 불러온다(모듈이 #blogView를 만든다, 쓰기는 서버가 blog 허용 계정만).
 async function blog(){ await module('./blog-view.js'); return {ok:true} }
-// SUMMARY-자료요약노트 ③: 옛 [브리핑 룸] 화면(?view=brief)은 없앴다 — 노트의 '자료 요약' 폴더를 연다(라우터 ALIAS, 이 파일 VIEW_ALIAS와 같은 값).
+// SUMMARY-자료요약노트 ③: 옛 [브리핑 룸] 화면(?view=brief)은 없앴다. V93-FT1(2026-12-09 사용자 결정): 그 옛 주소는 [파일] 화면을 연다(라우터 ALIAS, 이 파일 VIEW_ALIAS와 같은 값).
 // S68-09 READ-읽을거리함: [읽을 거리](?view=reading, 위 메뉴 잊지 말기 다음). 열 때만 불러온다(모듈이 #readingView를 만든다).
 async function reading(){ await screen('./reading.js','__KPTU_READING_READY__'); return {ok:true} }
 // SEC-기능PIN잠금 ②: [잠금](?view=lock, 계정 메뉴) — 잠긴 기능을 열 때도 문지기(feature-lock.js)가 이 화면으로 보낸다. 열 때만 불러온다(모듈이 #lockView를 만든다).
 async function lock(){ await module('./lock-ui.js'); return {ok:true} }
-const loaders={home,weekly,basket,calendar,tasks,diary,projects,library,meetings,team:organizations,hwp:hwpLab,profile,search,photos,calls,telegram,arsenal,recs,outside,files,updates,whatsnew,feedback,signups,blog,reading,lock};
+// UIU3(요청 3638 ① B, 2026-12-10 사용자 결정): [⚙ 설정](?view=settings, 오른쪽 위·폰 [메뉴] 창). 열 때만 불러온다(모듈이 #settingsView를 만들고, 운영자 줄 판정을 받은 뒤 한 번에 그린다 — 첫 그림 약속 __KPTU_SETTINGS_READY__).
+async function settings(){ await screen('./settings-view.js','__KPTU_SETTINGS_READY__'); return {ok:true} }
+const loaders={home,weekly,basket,calendar,tasks,diary,projects,library,meetings,team:organizations,hwp:hwpLab,profile,search,photos,calls,telegram,arsenal,recs,outside,files,updates,whatsnew,feedback,signups,blog,reading,lock,settings};
 // Retired addresses that open another view (옛 시험판 ?view=hwp-lab → hwp, 새 주소 ?view=reports → meetings 화면, 옛 ?view=media(성명·보도자료) → 자료실). The router uses the same map.
 // NOTE-게시 ③: 옛 [공유 페이지] 화면(?view=pages)은 없앴다 — 노트(정리함 노트 쪽, 라우터 ALIAS_SUB)를 연다.
 // UPDATE-기록숨김(2026-11-28 사용자 결정): 업데이트 기록 화면은 입구를 뺐다 — ?view=updates는 홈(라우터 VIEW_ALIAS와 같은 값, 처음 여는 주소도 화면 모듈을 받지 않음).
-const VIEW_ALIAS={updates:'home',help:'home','hwp-lab':'hwp',reports:'meetings',media:'library',news:'outside',now:'outside',journal:'home',pages:'basket',brief:'basket'};
+const VIEW_ALIAS={updates:'home',help:'home','hwp-lab':'hwp',reports:'meetings',media:'library',news:'outside',now:'outside',journal:'home',pages:'basket',brief:'files'};
 function normalize(view){
   view=VIEW_ALIAS[view]||view;
   return loaders[view]?view:'home'

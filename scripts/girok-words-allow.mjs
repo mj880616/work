@@ -7,9 +7,9 @@
 // 업무 현황 앱, 노조+·노동조합+·노조 플러스는 위 '노조'·'노동조합'이 잡는다)도 같이 본다. 이름은 늘 'WORK ON+'.
 export const FORBIDDEN = /노동조합|노조|조합원|투쟁|교섭|상집|담당\s?조직|사업\s?영역|사업\s?보고|사업\s?관리|조직|국회|성명서|단협|위원장|지부|지회|쟁의|파업|사업장|임원|분회|집회|대의원|사측|집행부|기록\+|WORK ON(?!\+)|Web\s?2|웹\s?2|업무 현황 앱/;
 
-// S67-63: 사용 안내 글(빈 화면 안내·앱 내려받기 안내) 파일은 더 엄하게 본다. 위 금지어에 더해, 노조 업무를 전제한
+// S67-63: 사용 안내 글(앱 내려받기 안내 — 빈 화면 처음 시작 안내는 HELP-처음안내삭제로 없앰) 파일은 더 엄하게 본다. 위 금지어에 더해, 노조 업무를 전제한
 // 예시 낱말과 '주간 보고'(WORK ON 기본은 '주간 정리')도 기록+ 글자에 남으면 안 된다. 예외(GIROK_ALLOW)는 이 파일들에 쓰지 않는다.
-export const GUIDE_FILES = Object.freeze(['app/guide-content.mjs', 'app/first-use.js', 'app/app-download-guide.js']);
+export const GUIDE_FILES = Object.freeze(['app/guide-content.mjs', 'app/app-download-guide.js']);
 export const GUIDE_FORBIDDEN = new RegExp(`${FORBIDDEN.source}|주간\\s?보고|집회|사측|분회|임금|사무장|단체협약|조직\\s?확대|운영위원회|사업별|이번 주 사업|사업\\s?만들기`);
 
 const OFF = '기록+에서 꺼진 화면(메뉴·경로 제거는 단계 3 다음 PR)';
@@ -20,6 +20,11 @@ export const GIROK_ALLOW = Object.freeze([
   { file: 'app/arsenal/', reason: OFF },
   { file: 'app/brand/faces.mjs', text: '노동조합', reason: '노동조합+ 얼굴 정의(기록+는 GIROK 값만 씀)' },
   { file: 'app/brand/girok-words.mjs', text: '<option value="', reason: '단어표 값: 저장되는 option 값(옛 값 그대로)만 남기고 보이는 글자는 기록+ 말' },
+  { file: 'app/report-group-model.mjs', text: '집회', reason: '사업 보고 종류 자동 분류의 기본 낱말 표(DB 기본 표와 같은 비교용 값, 화면에 보이지 않음 — NTK1)' },
+  { file: 'app/report-group-model.mjs', text: '지부', reason: '사업 보고 종류 자동 분류의 기본 낱말 표(DB 기본 표와 같은 비교용 값, 화면에 보이지 않음 — NTK1)' },
+  { file: 'app/report-group-model.mjs', text: '지회', reason: '사업 보고 종류 자동 분류의 기본 낱말 표(DB 기본 표와 같은 비교용 값, 화면에 보이지 않음 — NTK1)' },
+  { file: 'app/report-group-model.mjs', text: '교섭', reason: '사업 보고 종류 자동 분류의 기본 낱말 표(DB 기본 표와 같은 비교용 값, 화면에 보이지 않음 — NTK1)' },
+  { file: 'app/report-group-model.mjs', text: '국회', reason: '사업 보고 종류 자동 분류의 기본 낱말 표(DB 기본 표와 같은 비교용 값, 화면에 보이지 않음 — NTK1)' },
   { file: 'app/brand/custom-words-model.mjs', reason: '사람별 이름 칸이 맡는 단어표 열쇠(노조 글자 → 칸 id 찾기용, 화면 글자 아님 — 화면에는 얼굴 기본 이름이나 사람이 쓴 이름이 나옴, S67-44)' },
 
   // ── 묶음 A ──

@@ -3038,6 +3038,11 @@ for(const width of [412,1280])test(`[주간 정리] 4. 조직보고: 일정 줄 
  for(let i=0;i<6;i++)await page.locator('#journalRoot [data-journal-next]').click();
  const row=orgRow(page,OA),line=text=>row.locator('.rw-line',{hasText:text});
  await expect(row.locator('.rw-line[data-rw-kind="event"]',{hasText:'가상 현장 방문'})).toBeVisible({timeout:15000});
+ // MF1(main 시험 깨짐 #3929): 줄 메뉴는 화면이 다 그려진 뒤 연다. 주를 여섯 번 넘긴 뒤 2. 1) 요약표·한글 파일 칸이 늦게 들어오며 쪽 높이가 바뀌면
+ // 스크롤 자리가 움직이고, 바깥 스크롤 = 메뉴 닫기(menu-dismiss.js) 규칙대로 열어 둔 메뉴가 닫혀 간헐 실패했다.
+ await expect(page.locator('#journalRoot[data-journal-refreshing]')).toHaveCount(0);
+ await expect(page.locator('#journalRoot [data-biz-summary-box] table').first()).toBeVisible();
+ await expect(page.locator('#journalRoot [data-weekly-file="final"]')).toBeVisible();
  const press=async(text,item)=>{const l=line(text).first();await l.locator('summary').click();await l.locator('.row-more').getByText(item,{exact:true}).click();};
  await press('가상 현장 방문','수정');
  await row.locator('[data-rw-field="body"]').fill('가상 현장 방문 — 요구 3건 받음');
@@ -3379,6 +3384,38 @@ for(const width of [412,1280])test(`[주간 정리] 2) 세부 내용 표 칸에�
  expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
 });
 
+// STAB8(위 시험의 간헐 실패 — [+ 표 추가]를 눌렀는데 표가 늘지 않음): 칸을 떠나 저장이 서버에 닿았지만 답이 아직 오지 않은 사이에 누른 [+ 표 추가]가
+// 조용히 버려졌다(단추는 켜진 모양 그대로). 답을 붙잡아 그 틈을 반드시 만든다 — 그 사이 누름은 저장이 끝난 뒤 한 번 이어서 되고(두 번 눌러도 하나), 새 표 제목 칸에 초점.
+test('[주간 정리] 2) 세부 내용 표: 앞 칸 저장 답을 기다리는 사이 누른 [+ 표 추가]도 저장 뒤 표 하나 더함 412',async({page})=>{
+ const f=await weekLinesFixture(page,{width:412,hwpx:true});
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_line_marks',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_snapshots',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:201,json:[{week_start:'2026-11-16',confirmed_at:'2026-11-17T05:00:00Z'}]}));
+ await openJournal(page,412);await openWeekly(page);for(let i=0;i<6;i++)await page.locator('#journalRoot [data-journal-next]').click();
+ const part=weekly(page,'meetings'),tables=part.locator('[data-wdt-table]'),cell=(t,k)=>t.locator(`[data-wdt-cell$=":${k}"]`),add=part.locator('[data-wdt-add]');
+ const saved=()=>f.exec.rows.find(r=>r.week_start==='2026-11-16')?.draft?.hand?.tables??[];
+ await add.click();await expect(tables).toHaveCount(1);
+ // STAB9: 붙잡기 전에 다른 쓰기가 다 끝나 화면이 서버 판을 그렸는지 본다. 첫 표 쓰기와 한글 파일 상자의 첫 쓰기가 부딪치면 상자는 다시 읽고 한 번 더 쓰는데,
+ // 그 쓰기가 붙잡기 뒤에 나가면 답이 붙잡혀 표 칸 저장이 옛 판 번호로 나가고(0줄) 다시 쓰기까지 붙잡혀 멈췄다(시험이 만든 막힘, 앱은 답이 오면 다시 씀).
+ const row=()=>f.exec.rows.find(r=>r.week_start==='2026-11-16');
+ await expect.poll(()=>row()?.draft?.base?.document_id).toBe('doc-team');
+ await expect.poll(async()=>(await part.locator('[data-wdt]').getAttribute('data-wdt-saved'))===row()?.draft_saved_at).toBe(true);
+ // 쓰기 답(서버에는 이미 저장됨)을 화면에 늦게 건넨다: 풀어 줄 때까지 붙잡기.
+ await page.evaluate(()=>{const of=window.fetch;window.__stab8=new Promise(r=>{window.__stab8Go=r;});
+  window.fetch=async(...a)=>{const res=await of(...a);const u=String(a[0]?.url??a[0]),m=String(a[1]?.method??'GET').toUpperCase();if(/app_weekly_exec_requests/.test(u)&&m!=='GET')await window.__stab8;return res;};});
+ await cell(tables.first(),'title').fill('가상 표 1');await cell(tables.first(),'body').click();
+ await expect.poll(()=>saved()[0]?.title).toBe('가상 표 1');
+ await add.click();await add.click();
+ expect(saved()).toHaveLength(1);
+ await page.evaluate(()=>window.__stab8Go());
+ await expect(tables).toHaveCount(2);
+ await expect.poll(()=>saved().length).toBe(2);
+ await expect(cell(tables.nth(1),'title')).toBeFocused();
+ await expect(cell(tables.first(),'title')).toHaveValue('가상 표 1');
+ await page.waitForTimeout(500);
+ await expect(tables).toHaveCount(2);expect(saved()).toHaveLength(2);
+ expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
+});
+
 // BIZ-기록하나로 B-4 ①(설계 docs/design/record-one.md 4절 '한글 파일'): 전환 주(11.9)부터 한글 파일 2. 1) 요약 표의 내 줄 = 화면 2. 1) 사업요약 창
 // (지금 상황 + 담당) 그대로. 지난주 행 글이 이어 보이는 칸·이번 주 행 칸·화면에서 방금 고친 칸이 모두 파일에 같은 글로. 바탕(팀 확정본)의 지난 글은 깔지 않고,
 // 남의 줄은 개인본 규칙대로 빈 칸(표 틀 그대로), 남이 맡은 이름의 칸에 내 글이 있으면 그 묶음 맨 아래 내 줄. 폰 390·폴드 884·PC 1440. 이름·글은 합성 값.
@@ -3470,6 +3507,33 @@ for(const width of [412,1280])test(`[주간 정리] 2. 1) 저절로 들어온 �
  expect(db.records.map(r=>r.body)).toEqual(['가상 나-1 기록 하나','가상 나-1 기록 둘']); // 원래 기록은 그대로
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
+});
+
+// MF2(#3956 spec-repeat에서 드러남): 같은 칸을 다른 그리기(겹친 다시 그리기·다른 탭)가 먼저 덧붙여 서버에 그 주 행이 이미 있으면 이 쪽 쓰기는 '이미 있음'(409)으로
+// 실패한다. 전에는 그 실패를 말없이 넘기고 읽어 둔 옛 행으로 그려, 칸에 기록 줄이 빠진 채 남았다. 이제 쓰기가 실패하면 서버 행을 다시 읽어 그린다.
+// 겹침은 시간 기다림 없이 일으킨다: 이 쪽 첫 쓰기가 서버에 닿기 직전에 같은 줄을 담은 그 주 행을 서버에 먼저 넣는다. 이름·글은 합성 값.
+for(const width of [412,1280])test(`MF2 [주간 정리] 2. 1) 덧붙이기 쓰기가 '이미 있음'으로 실패해도 서버 행을 다시 읽어 칸 글 그대로 ${width}`,async({page})=>{
+ const f=await weekLinesFixture(page,{width,hwpx:true});
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_line_marks',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_snapshots',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ const now=(id,space,week,body)=>({id,workspace_id:'w',space_id:space,week_start:week,body,owner_text:'',updated_at:'2026-11-10T00:00:00Z'});
+ const rec=(id,space,day,body)=>({id,workspace_id:'w',space_id:space,day,end_day:null,body,source_kind:'user',source_id:null,created_at:'2026-11-17T01:00:00Z'});
+ const db=await installBusinessNowServer(page,{now:[now('n1','wa1','2026-11-09','가상 가-1 상황'),now('n3','wb1','2026-11-09','')],
+  records:[rec('r1','wb1','2026-11-17','가상 나-1 기록 하나'),rec('r2','wb1','2026-11-18','가상 나-1 기록 둘')]});
+ let raced=0;
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_business_now',route=>{
+  const req=route.request(),b=req.method()==='POST'?req.postDataJSON():null;
+  if(b&&!Array.isArray(b)&&b.space_id==='wb1'&&b.week_start==='2026-11-16'&&!raced){raced++;db.now.push({...b,id:'other-paint',owner_text:'',updated_at:'2026-11-17T01:00:00Z'})}
+  return route.fallback();
+ });
+ await openJournal(page,width);await openWeekly(page);
+ for(let i=0;i<6;i++)await page.locator('#journalRoot [data-journal-next]').click();
+ const box=page.locator('#journalRoot [data-weekly-flow-cells="summary"] [data-biz-summary-box]');
+ const row=task=>box.locator('.biz-sum-table tbody tr').filter({has:page.locator('td',{hasText:new RegExp(`^${task}$`)})});
+ await expect(row('세부 과제 나-1').locator('.biz-hand-line')).toHaveText(['- 11.17. 가상 나-1 기록 하나','- 11.18. 가상 나-1 기록 둘']);
+ expect(raced).toBe(1);
+ expect(db.now.filter(r=>r.space_id==='wb1'&&r.week_start==='2026-11-16')).toHaveLength(1); // 같은 주 행은 하나(다시 넣지 않음)
+ expect(f.errors.filter(e=>!/400|409/.test(e))).toEqual([]);
 });
 
 // WEEKLY-사업영역묶음 ①·①-b(시안 docs/design/mockups/weekly-tidy.html ②): 팀 양식은 첫 칸 = 묶음, 둘째 칸 = 내 사업영역. 한글 파일은 양식 둘째 칸 이름으로 내 줄을 찾아
@@ -3639,6 +3703,53 @@ for(const width of [412,1280])test(`C10 [주간 정리] 2. 1) 0순위: 자기 �
  expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
 });
 
+// MF2(요청 #3943, main 시험 깨짐 #3929 뒤 spec-repeat에서 드러남): 주간 정리가 열린 뒤 늦게 온 읽기·저장 답으로 전체를 다시 그려도
+// ① 2. 1) 요약표에서 열어 둔 [수정] 글상자는 닫히거나 저절로 저장되지 않고, 쓰던 글·초점이 그대로다(전에는 상자가 잠깐 떼어지며 '칸 떠남'으로 저장·닫힘).
+// ② 4. 조직보고 칸은 그 주 표가 한 번 그려진 뒤 기다림 자리로 되돌아가지 않는다(그 주 초안이 오기 전에 '구성 정해짐'으로 먼저 그렸다가 다시 기다리던 깜박임).
+// 다시 그리기는 앱이 이미 듣는 신호(자료 분류 바뀜 → 주간 정리 전체 다시 그리기)로 일으킨다 — 시간 기다림 없이 매번 같은 순서. 이름·글은 합성 값.
+for(const width of [412,1280])test(`MF2 [주간 정리] 전체 다시 그리기: 2. 1) 열어 둔 글상자 그대로 · 4. 표는 기다림으로 되돌아가지 않음 ${width}`,async({page})=>{
+ test.setTimeout(90000);
+ await page.addInitScript(()=>{
+  // 4. 칸이 바뀔 때마다 (보는 주 제목, 표/기다림)을 적는다.
+  window.__orgsSeq=[];
+  const look=()=>{const s=document.querySelector('[data-journal-weekly] [data-weekly-flow-cells="orgs"]');if(!s)return;const st=s.querySelector('table.wl-weekly')?'table':s.querySelector('[data-wait]')?'wait':'';if(!st)return;
+   const w=document.querySelector('[data-journal-weekly-title]')?.textContent??'',last=window.__orgsSeq.at(-1);if(!last||last[0]!==w||last[1]!==st)window.__orgsSeq.push([w,st]);};
+  new MutationObserver(look).observe(document,{subtree:true,childList:true});
+ });
+ const team={summary:[{area:['가상 묶음'],rows:[{task:['사업영역 가'],progress:['- 지난 글'],owner:['가상 담당']},{task:['남의 칸'],progress:['- 남의 글'],owner:['다른 담당']}]}]};
+ const f=await weekLinesFixture(page,{width,hwpx:true,team});
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_line_marks',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_snapshots',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ const now=(id,space,week,body)=>({id,workspace_id:'w',space_id:space,week_start:week,body,owner_text:'',updated_at:'2026-11-10T00:00:00Z'});
+ const db=await installBusinessNowServer(page,{now:[now('n1','wa1','2026-11-09','- 가상 연구 착수')]});
+ await openJournal(page,width);await openWeekly(page);
+ for(let i=0;i<6;i++)await page.locator('#journalRoot [data-journal-next]').click();
+ const table=page.locator('#journalRoot [data-weekly-flow-cells="summary"] [data-biz-summary-box] table[data-bp-grouped]');
+ await expect(table).toBeVisible();
+ await expect(page.locator('#journalRoot [data-weekly-flow-cells="orgs"] table.wl-weekly')).toBeVisible();
+ const ga=table.locator('tbody tr[data-bp-area="사업영역 가"]');
+ await editCell(page,ga.locator('[data-bp-cell="progress"]'),{hold:width<761});
+ await expectDocOpen(ga);
+ await expectDocValue(ga,'◦ 세부 과제 가-1\n- 가상 연구 착수');
+ await setDocValue(ga,'◦ 세부 과제 가-1\n- 쓰는 중인 글');
+ const writes=db.writes.length;
+ // 전체 다시 그리기 두 번(늦게 온 읽기 답과 같은 길).
+ for(let i=0;i<2;i++){
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('kptu:document-categories-changed')));
+  await expectDocOpen(ga); // 글상자가 그대로 있고 초점도 그 안
+  await expectDocValue(ga,'◦ 세부 과제 가-1\n- 쓰는 중인 글');
+ }
+ expect(db.writes.length).toBe(writes); // 다시 그리기는 저장이 아니다
+ // 사람이 저장하면 그때 저장된다(옮겨 붙은 같은 글상자).
+ await saveDoc(ga);
+ await expect.poll(()=>db.now.filter(r=>r.space_id==='wa1').sort((a,b)=>b.week_start.localeCompare(a.week_start))[0]?.body).toBe('- 쓰는 중인 글');
+ // ② 보는 주(마지막 주)에서 4. 칸은 표가 보인 뒤 기다림으로 되돌아가지 않았다.
+ const title=await page.locator('[data-journal-weekly-title]').textContent();
+ const seq=(await page.evaluate(()=>window.__orgsSeq)).filter(([w])=>w===title).map(([,s])=>s);
+ expect(seq.slice(seq.indexOf('table'))).toEqual(['table']);
+ expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
+});
+
 // S67-31(S67-30 범위 밖 발견): 2. 1) 첫 칸 묶음(양식 자리)은 다른 주에 갔다 오거나 새로고침해도 그대로. 그 주 칸 줄이 이미 있어 [주간 정리]가
 // 바탕을 다시 열지 않던 때는 묶음이 사라졌다 — 이제 묶음의 원본(그 주 바탕)을 한글 파일 상자가 한 번 다시 연다. 이름·글은 합성 값.
 for(const width of [412,1280])test(`[주간 정리] 2. 1) 첫 칸 묶음: 주 이동 왕복·새로고침 뒤에도 그대로 ${width}`,async({page})=>{
@@ -3752,6 +3863,51 @@ for(const width of [412,1280])test(`[주간 정리] 2. 1) 칸 빼기·다시 넣
  await expect(hiddenLine).toHaveCount(0);
  await expect(box.locator('table.biz-sum-table')).toContainText('가상 나-1 고친 상황');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
+});
+// SC1-요약표안쪽스크롤없음(요청 #3927, 사용자 결정 '창·화면 안에 또 작은 스크롤 상자를 두지 않는다'): 주간 보고 2. 1) 요약표 상자는
+// 줄이 많아도·표 아래 '뺀 칸 [다시 넣기]' 줄이 있어도 안쪽 세로 스크롤이 없다(상자 scrollHeight == clientHeight, 표~본문 사이 스크롤 칸 0),
+// 머리 줄은 상자 위에 다 보이고, 화면 스크롤 하나로 표 끝까지 보인다. 폰도 가로로 넘치지 않는다. 이름·글은 합성 값.
+for(const width of [412,1280,1920])test(`[주간 정리] 2. 1) 요약표는 안쪽 스크롤 상자 없이 화면 스크롤 하나로 ${width}`,async({page})=>{
+ test.setTimeout(90000);
+ const team={summary:[{area:['가상 묶음'],rows:[{task:['사업영역 가'],progress:['- 지난 글'],owner:['가상 담당']},{task:['남의 칸'],progress:['- 남의 글'],owner:['다른 담당']}]}]};
+ const f=await weekLinesFixture(page,{width,hwpx:true,team});
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_line_marks',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_snapshots',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ const now=(id,space,week,body)=>({id,workspace_id:'w',space_id:space,week_start:week,body,owner_text:'',updated_at:'2026-11-10T00:00:00Z'});
+ const long=Array.from({length:30},(_,i)=>`- 가상 진행 줄 ${i+1}`).join('\n');
+ await installBusinessNowServer(page,{now:[now('n1','wa1','2026-11-09',long),now('n3','wb1','2026-11-16','가상 나-1 상황')]});
+ await openJournal(page,width);await openWeekly(page);
+ for(let i=0;i<6;i++)await page.locator('#journalRoot [data-journal-next]').click();
+ const box=page.locator('#journalRoot [data-weekly-flow-cells="summary"] [data-biz-summary-box]');
+ const table=box.locator('table[data-bp-grouped]');
+ await expect(table.locator('tbody th')).toHaveText(['가상 묶음','사업영역 나']);
+ // 표 아래 '뺀 칸 [다시 넣기]' 줄(글자 버튼의 넓힌 누르는 자리가 상자 아래로 몇 px 넘친다)을 실제 동작으로 만든다.
+ const m=table.locator('tbody tr[data-bp-area="사업영역 나"] details.row-more');
+ await m.locator('summary').click();await m.locator('.row-more-menu button',{hasText:'빼기'}).first().click();
+ expect(await answerAsk(page,true)).toContain('사업영역 나 칸에 이번 주 글이 있어요');
+ await expect(box.locator('[data-bp-hidden-line]')).toContainText('다시 넣기');
+ await expect(table.locator('tbody .biz-hand-line,tbody .biz-cell-line').filter({hasText:'가상 진행 줄 30'})).toHaveCount(1);
+ const probe=()=>box.evaluate(b=>{
+  const t=b.querySelector('table');const scrollers=[];
+  for(let e=t.parentElement;e&&e!==document.body;e=e.parentElement){const s=getComputedStyle(e);if(/auto|scroll|hidden/.test(s.overflowY)&&e.scrollHeight>e.clientHeight)scrollers.push(e.className||e.tagName)}
+  for(let e=t.parentElement;e&&e!==document.body;e=e.parentElement){const s=getComputedStyle(e);if(/auto|scroll/.test(s.overflowY))scrollers.push('scroll-container:'+(e.className||e.tagName))}
+  const head=t.querySelector('thead').getBoundingClientRect(),br=b.getBoundingClientRect();
+  return {sh:b.scrollHeight,ch:b.clientHeight,sw:b.scrollWidth,cw:b.clientWidth,top:b.scrollTop,scrollers:[...new Set(scrollers)],headIn:head.top>=br.top-0.5,pageW:document.documentElement.scrollWidth<=innerWidth};
+ });
+ const r=await probe();
+ expect(r.scrollers).toEqual([]);
+ expect(r.sh).toBe(r.ch);
+ expect(r.top).toBe(0);
+ expect(r.headIn).toBe(true);
+ expect(r.sw).toBe(r.cw);
+ expect(r.pageW).toBe(true);
+ // 머리 줄 → 마지막 줄까지 화면 스크롤로: 마지막 줄을 화면에 들이면 상자는 그대로(scrollTop 0)이고 그 줄이 창 안에 보인다.
+ const lastLine=table.locator('tbody').getByText('가상 진행 줄 30',{exact:false}).first();
+ await lastLine.scrollIntoViewIfNeeded();
+ await expect(lastLine).toBeInViewport();
+ expect(await box.evaluate(b=>b.scrollTop)).toBe(0);
+ expect(await page.evaluate(()=>scrollY)).toBeGreaterThan(0);
  expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
 });
 
@@ -4748,6 +4904,43 @@ for(const width of [412,1440])test(`[주간 정리] 칸 줄: 빈 줄 섞인 칸�
  const want=width>760?['- 지난주 가-1 진행','- 가운데 줄']:['- 가운데 줄','- 지난주 가-1 진행'];
  expect(report.summary[0].rows[0].progress).toEqual(want);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ expect(f.errors).toEqual([]);
+});
+// STAB7: 화면을 연 뒤 늦게 온 읽기(지난주 사업장 구성)가 [주간 정리]를 통째로 다시 그려도, 이미 잡은(초점) 줄 ⠿ 손잡이 초점이 남아
+// 위 화살표가 그 줄을 옮긴다. 전에는 다시 그리며 칸 자리가 잠깐 떼어져 초점이 화면 바탕으로 빠지고 화살표가 아무 일도 하지 않았다(CI 간헐 실패 원인).
+test('[주간 정리] 칸 줄 ⠿: 늦게 온 읽기로 다시 그려도 잡은 손잡이 초점이 남아 화살표로 옮겨짐 1280',async({page})=>{
+ const f=await hwpxFixture(page,{width:1280});
+ // 늦게 올 읽기: 지난주 사업장 구성(week_start=lt.) — 붙잡아 두었다가 손잡이에 초점을 준 뒤 풀어 준다.
+ let hold=null;
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_weekly_exec_requests',async r=>{
+  const late=r.request().method()==='GET'&&String(new URL(r.request().url()).searchParams.get('week_start')).startsWith('lt.');
+  if(hold&&late){const h=hold;h.seen();await h.wait;}
+  return r.fallback();
+ });
+ await openJournal(page,1280);await openWeekly(page);await openDraft(page);
+ const a1=flowCell(page,'사업영역 가 › 세부 과제 가-1');
+ await a1.getByRole('button',{name:/칸에 줄 추가$/}).click();
+ await a1.locator('[data-flow-input]').fill('둘째 줄');await a1.locator('[data-flow-input]').press('Enter');
+ await expect(cellLines(a1)).toHaveText(['- 지난주 가-1 진행','- 둘째 줄']);
+ const row=()=>f.exec.rows.find(r=>r.week_start==='2026-10-05');
+ await expect.poll(()=>row()?.draft?.rows?.find(r=>r.section==='summary'&&r.key==='사업영역 가›세부 과제 가-1')?.lines).toEqual(['- 지난주 가-1 진행','- 둘째 줄']);
+ let open,seen;const arrived=new Promise(r=>{seen=r;});
+ hold={wait:new Promise(r=>{open=r;}),seen};
+ await page.reload();
+ await expect(page.locator('#journalRoot [data-journal-weekly-root]')).toBeVisible({timeout:20000});
+ await expect(cellLines(a1)).toHaveText(['- 지난주 가-1 진행','- 둘째 줄']);
+ await arrived;
+ const grip=i=>a1.locator(`[data-flow-line="${i}"] [data-flow-line-grip]`);
+ await grip(1).focus();
+ await expect(grip(1)).toBeFocused();
+ // 풀어 준 읽기가 도착해 [주간 정리]를 다시 그린 것까지 본다(칸 줄 자리가 한 번 떼어졌다 다시 붙음).
+ await page.evaluate(()=>{window.__stab7=0;const slot=document.querySelector('#journalRoot [data-weekly-flow-cells="summary"]');new MutationObserver(ms=>{for(const m of ms)for(const n of m.removedNodes)if(n===slot||n.contains?.(slot))window.__stab7++;}).observe(document.querySelector('#journalRoot'),{childList:true,subtree:true});});
+ hold=null;open();
+ await expect.poll(()=>page.evaluate(()=>window.__stab7)).toBeGreaterThan(0);
+ await expect(grip(1)).toBeFocused();
+ await page.keyboard.press('ArrowUp');
+ await expect(cellLines(a1)).toHaveText(['- 둘째 줄','- 지난주 가-1 진행']);
+ await expect(grip(0)).toBeFocused();
  expect(f.errors).toEqual([]);
 });
 const siteNames=page=>page.locator('#journalRoot [data-weekly-flow-cells="sites"] .weekly-flow-label');

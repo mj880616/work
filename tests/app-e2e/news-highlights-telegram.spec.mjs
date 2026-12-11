@@ -1,11 +1,13 @@
 // S61-51a NEWS-밑줄모으기 남은 것: News [밑줄] 탭에서 텔레그램 원문 밑줄을 누르면 텔레그램 화면에서 그 방·날·소식 원문을 열고
 // 그 밑줄 자리로 옮기고 잠깐 밝힌다(뉴스·사회운동 원문과 같은 revealMark). 6줄로 접힌 긴 글 안의 밑줄이면 그 줄을 펼친다.
 // 뒤로가기 한 번이면 News [밑줄] 탭. 서버는 모두 흉내이고 방·사람·글은 지어낸 것이다.
+// RTB2(2026-12-10): 옛 News [밑줄] 탭은 [읽기] 아래 막대 [밑줄](저장한 글 화면의 모아 보기)이 되었다 — 같은 길·같은 잠금 한 줄을 그 목록에서 지킨다.
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 import { installTgServer, telegramRows, T } from './helpers/tg-room-day-server.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { readPicked } from './helpers/read-switch.mjs';
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const QUOTE = '다음 주 화요일 두 시로 잡혔어요';
 // 긴 글(6줄 접힘) 맨 끝의 밑줄.
@@ -45,12 +47,13 @@ async function fixture(page, width, { locked = false } = {}) {
     await clickSheetSub(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 → 읽을 거리
   } else await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click(); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
   await expect(page.locator('#outsideView')).toBeVisible();
-  await page.locator('#outsideRoot').getByRole('tab', { name: '밑줄' }).click();
-  await expect(page.locator('#outsideRoot [data-nh-row]')).toHaveCount(locked ? 0 : 2);
+  await page.locator('[data-read-bar-item="marks"]:visible').click();
+  await expect(page.locator('#readingView [data-rd-marks]')).toBeVisible();
+  await expect(page.locator('#readingView [data-nh-row]')).toHaveCount(locked ? 0 : 2);
   return errors;
 }
 const back = (page, width) => (width <= 760 ? page.evaluate(() => window.KPTURouter.back()) : page.goBack());
-const row = (page, quote) => page.locator('#outsideRoot [data-nh-row]').filter({ hasText: quote }).locator('[data-nh-open]');
+const row = (page, quote) => page.locator('#readingView [data-nh-row]').filter({ hasText: quote }).locator('[data-nh-open]');
 
 for (const width of [412, 1280]) {
   test(`${width}: [밑줄] 탭의 텔레그램 밑줄 → 그 소식 원문의 그 자리, 뒤로가기 한 번 → [밑줄] 탭`, async ({ page }) => {
@@ -67,8 +70,8 @@ for (const width of [412, 1280]) {
     // 잠깐 밝힘(공용 [data-journal-flash])은 끝나면 사라지고 노란 밑줄만 남는다.
     await expect(mark).not.toHaveAttribute('data-journal-flash', /.*/, { timeout: 5000 });
     await back(page, width);
-    await expect(page.locator('#outsideView')).toBeVisible();
-    await expect(page.locator('#outsideRoot').getByRole('tab', { name: '밑줄' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#readingView')).toBeVisible();
+    await expect(readPicked(page)).toHaveText('밑줄'); // 폰 = 아래 막대 눌린 칸, PC = 왼쪽 [읽기] 아래 고른 줄(RBP1)
     await expect(row(page, QUOTE)).toBeVisible();
     expect(errors).toEqual([]);
   });
@@ -91,18 +94,18 @@ test('412: 원래 소식이 없어졌으면 알림만, 화면은 [밑줄] 탭 �
   await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_feed_items', r => r.fulfill({ json: [] }));
   await row(page, QUOTE).click();
   await expect.poll(() => noticeText(page)).toContain('원래 글을 찾지 못했어요');
-  await expect(page.locator('#outsideView')).toBeVisible();
+  await expect(page.locator('#readingView [data-rd-marks]')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
 // SEC-기능PIN잠금(S67-14): 텔레그램 소식을 잠갔고 아직 안 풀었으면 [밑줄] 탭의 텔레그램 밑줄은 글 대신 '잠김' 한 줄(몇 줄인지만).
 test('412: 텔레그램을 잠그면 [밑줄] 탭의 텔레그램 밑줄은 "잠김" 한 줄', async ({ page }) => {
   const errors = await fixture(page, 412, { locked: true });
-  await expect(page.locator('#outsideRoot [data-nh-locked]')).toHaveText('텔레그램 밑줄 2줄 · 잠김 풀기');
+  await expect(page.locator('#readingView [data-nh-locked]')).toHaveText('텔레그램 밑줄 2줄 · 잠김 풀기');
   // S71-19: 같은 잠김 줄 — 맨 앞 작은 텔레그램 아이콘 하나. 여기는 밑줄이 모두 텔레그램이라 위에 줄이 없으니 선도 없다(맨 위 줄은 선 없음).
-  await expect(page.locator('#outsideRoot [data-nh-locked] .locked-line-ic svg')).toHaveCount(1);
-  expect(await page.locator('#outsideRoot [data-nh-locked]').evaluate(el => getComputedStyle(el).borderTopStyle)).toBe('none');
-  await expect(page.locator('#outsideRoot')).not.toContainText(QUOTE);
-  await expect(page.locator('#outsideRoot [data-nh-empty]')).toHaveCount(0);
+  await expect(page.locator('#readingView [data-nh-locked] .locked-line-ic svg')).toHaveCount(1);
+  expect(await page.locator('#readingView [data-nh-locked]').evaluate(el => getComputedStyle(el).borderTopStyle)).toBe('none');
+  await expect(page.locator('#readingView')).not.toContainText(QUOTE);
+  await expect(page.locator('#readingView [data-rd-marks] .wait-empty')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

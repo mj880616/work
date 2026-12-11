@@ -20,7 +20,9 @@ for (const width of [412, 1280]) {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await openHome(page, { features: [], menuLayout: null });
-    await expect.poll(async () => (await menuViews(page)).sheet).toEqual(['reading', 'team']); // NAV-잊지말기홈맨아래: 잊지 말기는 메뉴 칸이 아니다(홈 맨 아래 입구)
+    // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 폰 하단바([메뉴] 창에 메뉴 줄 없음). NAV-잊지말기홈맨아래: 잊지 말기는 메뉴 칸이 아니다(홈 맨 아래 입구)
+    await expect.poll(async () => (await menuViews(page)).bar).toEqual(['home', 'calendar', 'files', 'photos', 'reading', 'team']);
+    expect((await menuViews(page)).sheet).toEqual([]);
     // NAV-파일안브리핑: 브리핑 룸은 [파일] 안 // NAV-파일·읽기합침: [읽기] 칸은 기능 없는 계정에서 저장한 글을 연다 // NAV-조직사업합침 // S71-61: HWP 편집은 메뉴가 아님
     const v = await menuViews(page);
     expect([...v.sheet, ...v.pc, ...v.bar]).not.toContain('outside');

@@ -14,7 +14,7 @@ import { clickView } from './shell-navigation.mjs';
 import { start as startFiles, openFiles } from './files-server.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
-export const MENUS = '#rowMenu, #luMorePanel, #luFolderMenu, #noteDocMenu, #forgetRowMenu, [role="menu"]';
+export const MENUS = '#rowMenu, #luMorePanel, #luFolderMenu, #noteDocMenu, #forgetRowMenu, #rdRowMenu, #photosFolderMenu, #photosPhoneFolderMenu, #photosGdFolderMenu, [role="menu"]';
 const U = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
 
@@ -63,10 +63,33 @@ async function notes(page, width) {
   await page.route(SB + '/rest/v1/app_record_links?**', r => { const q = new URL(r.request().url()).searchParams; return q.has('note_id') ? r.fulfill({ json: [] }) : r.fallback(); });
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  return { errors, root: '#basketView', pick: '[data-nx-folder-more]' };
+  // 요청 3979(PCM5 노트 폴더 줄, C11): 넓은 화면은 폴더 줄 ⋯ 없이 줄 우클릭·Shift+F10, 손가락은 꾹 눌러 고른 뒤 막대 [메뉴].
+  // '폴더 없음' 줄은 고를 수 없어 손가락 넓은 화면에서 ⋯ 그대로(C11 touchPath 없음)라 셈에서 뺀다.
+  const real = '.ft-row[data-nx-folder]';
+  return { errors, root: '#basketView', pick: `${real} [data-nx-folder-more]`, row: real, focus: `${real} [data-nx-open]`, dots: '[data-nx-folder-more]', rowOnly: true };
 }
+// LIST-DRAG(요청 3658 ④): 노트 목록의 노트 줄 — 마우스 기기·넓은 화면은 ⋯ 없이 줄 우클릭·Shift+F10, 꾹 눌러 고른 뒤 막대 [메뉴](C11).
+async function notesNoteRows(page, width) {
+  await page.setViewportSize({ width, height: 900 });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await openHome(page);
+  await installViewPrefsServer(page);
+  const note = (id, title, d) => ({ id, workspace_id: 'w', kind: 'note', title, raw_text: title + ' 본문', occurred_at: '2026-10-10T01:00:00Z', created_at: '2026-10-10T01:00:00Z', updated_at: `2026-10-1${d}T01:00:00Z`, archived_at: null, ai_export_allowed: true, attachments: [], metadata: {} });
+  const rows = [note('n1', '가상 가 노트', 1), note('n2', '가상 나 노트', 2)];
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes', r => r.request().method() === 'GET' ? r.fulfill({ json: structuredClone(rows) }) : r.fulfill({ status: 500, json: {} }));
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_folders', r => r.request().method() === 'GET' ? r.fulfill({ json: [] }) : r.fulfill({ status: 500, json: {} }));
+  await page.route(SB + '/rest/v1/app_record_links?**', r => { const q = new URL(r.request().url()).searchParams; return q.has('note_id') ? r.fulfill({ json: [] }) : r.fallback(); });
+  await page.evaluate(() => window.KPTURouter.go('basket'));
+  await chooseBasketKind(page, 'note');
+  if (width >= 600) await treeEnter(page.locator('[data-nx-tree] [data-nx-open]').first()); // 왼쪽 나무 '폴더 없음' = 오른쪽에 노트 줄
+  await expect(page.locator('#noteRows [data-nx-note]').filter({ visible: true })).toHaveCount(2);
+  return { errors, root: '#noteRows', pick: '[data-note-row-more]', row: '[data-nx-note]', focus: '[data-nx-note] [data-note-row]', dots: '[data-note-row-more]', rowOnly: true };
+}
+// 사진 [폴더]: 폴더 줄 ⋯(PCM5 — 넓은 화면은 ⋯ 없이 줄 우클릭·꾹 눌러 고른 뒤 사진 폴더 막대 [메뉴]). 폴드 펼침(761~1199px)의 맨 위 단계는
+// 표지 카드(카드 ⋯는 그대로 — C11 범위 밖)라 첫 카드를 펼쳐 그 안 하위 폴더 줄을 쓴다.
 async function photos(page, width) {
-  const folders = [0, 1, 2].map(i => ({ id: 'S' + i, name: '가상 폴더 ' + i, parent_id: 'T' }));
+  const folders = [...[0, 1, 2].map(i => ({ id: 'S' + i, name: '가상 폴더 ' + i, parent_id: 'T' })), { id: 'S0a', name: '가상 하위 폴더', parent_id: 'S0' }];
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize({ width, height: 900 });
@@ -85,7 +108,30 @@ async function photos(page, width) {
   });
   await clickView(page, 'photos');
   await page.locator('[data-sf-tools="photos"] [data-photos-view]').selectOption('folders');
-  return { errors, root: '#photosRoot', pick: '[data-photos-fx-more]' };
+  const row = '.ft-row[data-photos-folder]:not(.photos-fx-card):not([data-photos-folder="T"])';
+  if (width > 760 && width < 1200) {
+    await page.locator('#photosRoot .photos-fx-card[data-photos-folder="S0"] .ft-main').first().click();
+    await expect(page.locator(`#photosRoot ${row}`).first()).toBeVisible();
+  }
+  return { errors, root: '#photosRoot', pick: `${row} [data-photos-fx-more]`, row, focus: `${row} .ft-main`, dots: '[data-photos-fx-more]', rowOnly: true };
+}
+// 저장한 글: 글 줄 ⋯(PCM5 — 넓은 화면은 ⋯ 없이 줄 우클릭, 손가락은 꾹 눌러(폰은 오른쪽 밀기) 고른 뒤 고르기 막대 [메뉴]).
+async function reading(page, width) {
+  await page.setViewportSize({ width, height: 900 });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await openHome(page);
+  await installViewPrefsServer(page);
+  const item = n => ({ id: U(310 + n), url: `https://example.com/${n}`, title: `가상 저장 글 ${n}`, site: 'example.com', saved_at: `2026-11-2${n}T01:00:00Z`, read_at: null, body_state: 'ok',
+    body_at: '2026-11-25T01:00:10Z', business_area_id: null, updated_at: '2026-11-25T01:00:10Z', folder_id: null, body: '가상 본문' });
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_reading_items', r => { if (r.request().method() !== 'GET') return r.fulfill({ status: 500, json: {} }); const one = (new URL(r.request().url()).searchParams.get('id') || '').replace(/^eq\./, ''); return r.fulfill({ json: [1, 2, 3].map(item).filter(x => !one || x.id === one) }); });
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_reading_folders', r => r.request().method() === 'GET' ? r.fulfill({ json: [] }) : r.fulfill({ status: 500, json: {} }));
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_news_highlights', r => r.fulfill({ json: [] }));
+  await page.evaluate(() => window.KPTURouter.go('reading'));
+  const list = page.locator('#readingView [data-rd-list]');
+  await list.locator('.rd-switch [data-filter-value="all"]').click();
+  await expect(list.locator('.rd-row[data-rd-pick]')).toHaveCount(3);
+  return { errors, root: '#readingView [data-rd-list]', pick: '.rd-row [data-rd-more]', row: '.rd-row[data-rd-pick]', focus: '.rd-row[data-rd-pick]', dots: '[data-rd-more]', rowOnly: true, menus: '#rdRowMenu' };
 }
 // 잊지 말기: 홈 맨 아래 입구 → 줄마다 [이미 함][참고함][무시] ⋯(그 줄 메뉴).
 async function forget(page, width) {
@@ -111,7 +157,9 @@ export const SCREENS = [
   ['업무 자료 폴더 · 자료 줄', libFolderDoc, { rowOnly: true }],
   ['업무 자료 폴더 · 폴더 줄', libFolderNav, { rowOnly: true }],
   ['파일', files, { rowOnly: true }],
-  ['노트', notes],
-  ['사진', photos],
+  ['노트', notes, { rowOnly: true }],
+  ['노트 · 노트 줄', notesNoteRows, { rowOnly: true }],
+  ['사진', photos, { rowOnly: true }],
+  ['저장한 글', reading, { rowOnly: true }],
   ['잊지 말기', forget, { rowOnly: true, holdMenu: true }],
 ];

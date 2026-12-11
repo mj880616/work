@@ -880,3 +880,24 @@ test('only the missing-column refusal (42703) turns the filter off; any other re
   assert.equal(h.uploads.length,0,'읽기 실패면 사본을 올리지 않는다');
   assert.ok(h.calls.filter(c=>c.url.pathname.endsWith('/app_notes')).every(c=>c.url.searchParams.has('deleted_at')),'다른 오류에서는 거르기를 끄지 않는다');
 });
+
+// TRASH-사업기록 ①(20261210300000): 살아 있는 사업의 진행상황·진행 기록이라도 그 줄이 휴지통(deleted_at)이면 사본에 들어가지 않는다. 이름은 모두 가짜다.
+test('휴지통에 든 진행상황·진행 기록은 살아 있는 사업 것이라도 사본에 들어가지 않는다', async () => {
+  const gone = '2026-12-10T01:00:00Z';
+  const h = harness({ data: {
+    app_project_workstreams: [...fixture.app_project_workstreams, { id: 'w-gone', project_id: 'p', phase: 'consultation', title: 'TRASHED_WORKSTREAM_ROW', sort_order: 2, deleted_at: gone }],
+    app_project_progress_updates: [...fixture.app_project_progress_updates, { ...fixture.app_project_progress_updates[0], id: 'pu-gone', summary: 'TRASHED_PROGRESS_ROW', deleted_at: gone }],
+  } });
+  assert.equal((await h.request({ Authorization: 'Bearer valid-owner' })).status, 200);
+  const body = h.uploads.map(u => u.body).join('');
+  assert.match(body, /진행 기록/);
+  assert.doesNotMatch(body, /TRASHED_(WORKSTREAM|PROGRESS)_ROW/);
+  for (const t of ['app_project_workstreams', 'app_project_progress_updates']) {
+    const reads = h.calls.filter(c => c.url.pathname.endsWith('/' + t));
+    assert.ok(reads.length >= 1, t);
+    for (const c of reads) {
+      assert.equal(c.url.searchParams.get('deleted_at'), 'is.null', t);
+      assert.equal(c.url.searchParams.get('project.deleted_at'), 'is.null', t);
+    }
+  }
+});

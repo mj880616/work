@@ -1,8 +1,5 @@
 import {waitHtml, waitInlineHtml, failHtml, emptyHtml} from './wait-state.js';
 import {createAnchoredMenu, anyMenuOpen, whenMenusClosed} from './anchored-menu.js';
-import {claimedSince} from './row-swipe.js';
-import {useSwipe} from './gesture-claim.js';
-import {bindSideSwipe} from './side-swipe.js';
 import {createOutsideSearch} from './outside-search.js';
 import {createMovePicker} from './library-move-picker.js';
 import {GROUPS, PAGE_SIZE, normalizeCatalog, enabledKeys, ownSourceRows, groupPosts, postView, sourceState, feedWhen, intlSplitOn, splitIntl, INTL_LABEL} from './outside-statements-model.mjs';
@@ -13,14 +10,12 @@ import {SPLIT_QUERY, NARROW_QUERY} from './screen-width.mjs';
 import {followPane} from './follow-pane.js';
 import {hasNewsItem, takeNewsTab, takeNewsOpen} from './news-request.mjs';
 import {itemView, whenOf} from './news-clipping-model.mjs';
-import {VIEW_TABS, TEXT_TABS, viewTabOf, tabFromView, pickRows, pickName, pickIsSet, SAVED_TAB_IDS, keepNowTab, nowTabAt, startTab, openTabFor, itemKey, isUuid, interestHit, dateText, MEDIA_ALL, keepMedia, outsideKeysOf, newsKeysOf, mergeFeed, tabForItem, removeRows, removePlan, mediaAfterRemove, mediaOfItem, MEDIA_REMOVE_LABEL} from './now-model.mjs';
+import {TEXT_TABS, pickRows, pickName, pickIsSet, SAVED_TAB_IDS, keepNowTab, startTab, openTabFor, itemKey, isUuid, interestHit, dateText, MEDIA_ALL, keepMedia, outsideKeysOf, newsKeysOf, mergeFeed, tabForItem, removeRows, removePlan, mediaAfterRemove, mediaOfItem, MEDIA_REMOVE_LABEL} from './now-model.mjs';
 import {outsideColor, outsideBar, newsColor, newsBar, postTag, newsTag, tagLabel} from './news-colors.mjs';
 import {rowHtml, runsHtml, daysListHtml, leadText} from './news-row.mjs';
 import {foldRuns, liftRelated, LIFT_LABEL} from './news-fold.mjs';
 import {ensureReads, readState, markRead, onReads} from './news-reads.js';
 import {createNowDetail} from './now-detail.js';
-import {createNowHighlights} from './now-highlights.js';
-import {createNowMemos} from './now-memos.js';
 import {shortDay} from './text-highlights-model.mjs';
 import {notify, askConfirm} from './small-notice.js';
 import {openTelegramItem} from './source-open.js';
@@ -34,19 +29,19 @@ import {createFind} from './news-find.js';
 import {FIND_LIMIT, FIND_EMPTY, FIND_SHORT, findTab, sinceIso, mergeFound} from './news-find-model.mjs';
 import {chevHtml} from './fold-chevron.mjs';
 import {newsPage} from './feed-shared-model.mjs';
-import {fillGestureArea} from './gesture-fill.js';
 import {sortByName} from './name-order.mjs';
 // UI-검색창하나로(S70-54): 찾기 칸은 맨 위 칸(화면 찾기 등록), [매체 ▾]·⋯는 맨 위 줄 단추 자리(screen-find.js 상자)로.
 import {registerScreenFind, refreshScreenFind, toolsBox, noteBox, onScreenFind, finderOf} from './screen-find.js';
 // OUTSIDE-바깥성명 ④ 화면 1(설계 docs/design/outside-statements.md 4절): #outsideView의 유일한 그리기 주인(News 메뉴 껍데기 — S51-17 P5에서 메뉴 이름 'News'·주소 ?view=news).
 // S51-8 NEWS-전면개편 P4b(설계 docs/design/news-overhaul.md 6.1·6.3·6.4절, 시안 docs/design/mockups/news-overhaul.html ①·③):
-// - 탭 [글][밑줄][메모](VIEW-탭거르기통일, now-model.mjs VIEW_TABS — 글 = 안쪽 칸 전체·사회운동·언론, 묶음은 ▾ [매체: …] 맨 위 줄). 폰은 아래 떠 있는 탭 줄, 폴드 펼침(761~1199px)은 오른쪽 아래, PC(1200px~)는 위(명진 11/06 탭 자리 규칙).
+// - RTB2(2026-12-10 사용자 결정, 요청 3992): 이 화면 안 [글|밑줄|메모] 탭 줄은 없앴다. 이 화면은 늘 글(안쪽 칸 전체·사회운동·언론, 묶음은 ▾ [매체: …] 맨 위 줄)이고,
+//   밑줄·메모는 [읽기] 아래 막대(read-bar.js)의 [밑줄]·[메모] — 저장한 글 화면이 읽을 거리·저장한 글 어디서 남겼든 모아 본다.
 //   좌우 밀기 = 탭 이동(글 줄 위 밀기는 숨기기·보관이 갖는다). 고른 탭은 서버 view_prefs.news_tab. news_tab이 없으면 옛 now_tab을 바꿔 한 번 옮긴다(옛 값은 지우지 않음).
 // - 위 줄: 찾기 칸 하나 'News 찾기 — 제목·문장'. 탭마다 한 길(S63-11): [전체]·[언론]은 서버 찾기(news-find.js — 최근 30일 + 보관한 글의 제목·한국어 제목·요약),
 //   [사회운동]·[보관]·[밑줄]은 지금 보이는 목록에서 제목 거르기 + Enter = 문장 찾기(app_outside_search·expand — 결과 칸은 outside-search.js)
 //   + [매체: 전체 ▾](자료실 분류 창과 같은 부품 library-move-picker.js, 묶음 → 매체, 화면 메모리만) + ⋯(지금 채우기·단체 켜고 끄기·매체 켜고 끄기·키워드·별표 폴더·관심 주제).
 // - 줄: 날짜 묶음 → 흰 상자 안 줄(news-row.mjs). 매체 색 띠·같은 색 이름·분류 꼬리표·시각·별표(news-colors.mjs). 안 읽은 글 굵게·읽은 글 흐리게(news-reads.js, 상세를 열면 읽음).
-// - 각 탭 칸 안: [전체]·[사회운동] 이 모듈, [언론] news-clipping.js, [밑줄] now-highlights.js(S53-5 — 원문에서 고른 글 모아보기, 마지막 탭으로 기억하지 않음), [메모] now-memos.js(S69-70 — 메모 있는 글, 기억하지 않음). 상세 칸은 now-detail.js 하나(요약 · 시사점 · 원문 전체, S51-14 P4c — 연 글은 주소 ?item=). 관심 주제 칸은 now-interests.js.
+// - 각 칸 안: [전체]·[사회운동] 이 모듈, [언론] news-clipping.js. 상세 칸은 now-detail.js 하나(요약 · 시사점 · 원문 전체, S51-14 P4c — 연 글은 주소 ?item=). 관심 주제 칸은 now-interests.js.
 // - 단체 켜고 끄기 칸: 카탈로그(서버 outside-feed ?action=catalog) 단체마다 켬/끔(서버 표 app_outside_sources) + 마지막으로 읽은 시각·실패 표시. 뒤로가기 한 번 = 목록(KPTURouter.layer).
 // - 들어오면 본 시각(app_outside_seen, 알림 줄 '새 성명 n건'의 기준)을 지금 시각으로 바꿔 둔다(서버 저장). 줄의 '새' 표시는 읽음 굵기(news-reads.js)로 바뀌었다.
 // - S63-11: [사회운동]은 국내 단체 글 먼저, 국제(외국 매체) 글은 아래 접힌 '국제' 묶음(펼침은 화면 메모리 — 새 서버 기억 칸은 DB 검사 변경이 필요해 이번엔 안 씀).
@@ -60,33 +55,27 @@ const MORE = '<span class="more-dots" aria-hidden="true">⋯</span>';
 const POST_COLS = 'id,source_key,kind,lang,title,title_ko,url,published_at,fetched_at,summary_ko,key_sentences,has_body,author';
 const NEWS_COLS = 'id,lane,url,title,lang,publisher,source_key,published_at,scrapped_at,created_at,state,summary,body_kind,title_ko,starred_at,author,manual_at,origin';
 const SOURCE_COLS = 'source_key,enabled,last_ok_at,last_error';
-const PANEL = Object.freeze({all: 'nowPanelAll', movement: 'osPanelNew', media: 'nowPanelNews', marks: 'nowPanelMarks', memos: 'nowPanelMemos'});
+const PANEL = Object.freeze({all: 'nowPanelAll', movement: 'osPanelNew', media: 'nowPanelNews'});
 
-// VIEW-탭거르기통일(2026-11-28 사용자 결정 A안): 탭 줄은 보는 방식 [글|밑줄|메모] 세 칸. '글' 칸이 전체·사회운동·언론 세 안쪽 칸을 맡고, 묶음 고르기는 ▾ [매체: …] 맨 위 줄.
-const VIEW_PANELS = Object.freeze({text: `${PANEL.all} ${PANEL.movement} ${PANEL.media}`, marks: PANEL.marks, memos: PANEL.memos});
-const TABS_HTML = VIEW_TABS.map((t, i) => `<button type="button" role="tab" class="ds-seg-btn" id="osTab-${t.id}" data-os-tab="${t.id}" aria-selected="${i === 0}" aria-controls="${VIEW_PANELS[t.id]}"${i ? ' tabindex="-1"' : ''}>${t.label}</button>`).join('');
 // S68-28(명진 11/23 "여기서 보관 자체를 없앴으면"): 탭 줄 끝 보관 길(옛 [보관] 탭 자리)은 없앴다 — 읽을 거리로 보낸 글은 메뉴 '읽을 거리'에서 본다.
 function install() {
   if (document.getElementById('outsideView')) return;
   document.getElementById('appView')?.insertAdjacentHTML('beforeend', `<section id="outsideView" class="view-panel hidden" aria-labelledby="osTitle">
 <h2 id="osTitle" class="screen-title">읽을 거리</h2>
 <div id="outsideRoot" class="os now" data-mode="list" data-tab="all" data-detail="closed">
-<div class="os-tabs ds-seg" role="tablist" aria-label="읽을 거리 보기" data-os-tabs>${TABS_HTML}</div>
 <div class="now-main" id="nowMain">
 <div id="osPanelSearch" class="osq" data-os-search aria-label="문장 찾기" hidden></div>
-<div id="nowPanelAll" role="tabpanel" aria-labelledby="osTab-text" data-now-panel-all><div class="os-list" data-nw-all aria-label="새로 온 글"></div></div>
-<div id="osPanelNew" role="tabpanel" aria-labelledby="osTab-text" data-os-panel-new hidden>
+<div id="nowPanelAll" data-now-panel-all><div class="os-list" data-nw-all aria-label="새로 온 글"></div></div>
+<div id="osPanelNew" data-os-panel-new hidden>
 <p class="os-when" data-os-when hidden></p>
 <div class="os-list" data-os-list aria-label="사회운동 글"></div>
 <div class="os-sources" data-os-sources aria-label="단체 켜고 끄기"></div>
 </div>
-<div id="nowPanelNews" role="tabpanel" aria-labelledby="osTab-text" data-now-panel-news hidden></div>
-<div id="nowPanelMarks" class="now-marks" role="tabpanel" aria-labelledby="osTab-marks" data-now-panel-marks hidden></div>
-<div id="nowPanelMemos" class="now-memos" role="tabpanel" aria-labelledby="osTab-memos" aria-label="메모 있는 글" data-now-panel-memos hidden></div>
+<div id="nowPanelNews" data-now-panel-news hidden></div>
 <div class="now-interests now-hidden" data-now-hidden hidden><div class="os-src-head"><button type="button" class="os-back" data-now-hidden-back aria-label="목록으로"><span aria-hidden="true">‹</span></button><b>숨긴 글</b><span class="os-faint" data-now-hidden-count></span></div><div data-now-hidden-box></div></div>
 <div class="now-interests" data-now-interests hidden><div class="os-src-head"><button type="button" class="os-back" data-now-interests-back aria-label="목록으로"><span aria-hidden="true">‹</span></button><b>관심 주제</b></div><div data-now-interests-box></div></div>
 </div>
-<div class="now-detail" id="nowDetail" data-now-detail data-no-tab-swipe aria-label="글 상세"></div>
+<div class="now-detail" id="nowDetail" data-now-detail aria-label="글 상세"></div>
 </div></section>`);
 }
 install();
@@ -107,6 +96,7 @@ function fitHead() {
   const b = tools.querySelector('[data-nw-media]'), line = tools.closest('.mobile-shell-header, [data-app-topline]');
   if (!b) return;
   b.classList.remove('is-tight'); b.style.removeProperty('--nw-dd-max');
+  line?.removeAttribute('data-head-tight');
   if (!line || tools.hidden || !line.offsetParent) return;
   // 모자란 폭 = 머리 줄 밖으로 넘친 만큼 + 화면 이름·새 글 수가 잘린 만큼 + 찾기 자리(돋보기)가 눌린 만큼(줄어들 수 있는 칸은 넘치기 전에 먼저 눌린다).
   const name = line.querySelector('[data-mobile-view-name], .topline-where [aria-current]'), find = line.querySelector('.mobile-shell-find');
@@ -117,6 +107,8 @@ function fitHead() {
   const over = () => out() + cut(name) + cut(note) + squeezed(find);
   if (over() <= 1) return;
   b.classList.add('is-tight');
+  // RTB2: 제목이 '읽을 거리 ▾' 단추라 아주 좁은 폰(344 등)에서는 머리 줄 칸 사이를 한 단계 좁힌다(글자·단추 크기는 그대로, CSS topbar-actions.css).
+  if (over() > 1) line.setAttribute('data-head-tight', '');
   for (let i = 0; i < 3; i++) { // 칩을 줄이면 다른 칸이 다시 펴지므로 두세 번 맞춘다
     const left = over();
     if (left <= 1) break;
@@ -303,7 +295,6 @@ const PC = window.matchMedia(SPLIT_QUERY);
 const NARROW = window.matchMedia(NARROW_QUERY);
 const FRAME_PC = window.matchMedia('(min-width:761px)'); // 앱 틀이 PC인가(아니면 폴드 펼침 — 상세 칸 붙이기를 follow-pane narrow로)
 const PHONE = window.matchMedia('(max-width:760px)');
-const DESK = window.matchMedia('(min-width:1200px)'); // PC: 탭 줄이 위(밀기는 탭 줄 위에서만). 폰·폴드 펼침은 줄 밖 어디서나 밀어 탭 이동.
 const mainBox = root?.querySelector('#nowMain'), detailBox = root?.querySelector('[data-now-detail]');
 // 글 하나 → 상세 머리(꼬리 줄·제목·원문). 사회운동 글과 뉴스 기사 두 쪽 모두 여기서(보관 탭·함께 볼 것도 같은 길).
 function describe(type, row) {
@@ -378,20 +369,13 @@ const detail = createNowDetail({box: detailBox, topics: () => interests.topics()
     // S67-11: [삭제]는 다른 탭에서 해도 [전체] 목록에서 빠져야 하므로 늘 다시 읽는다.
     if (item.type === 'news' && act !== 'memo') { window.KPTUNews?.refresh?.(); if (state.tab === 'all' || act === 'delete') loadNews({keep: true}); }
     if (item.type === 'outside' && act !== 'memo') loadMarks().then(() => { if (state.mode === 'list') paintList(); });
-    // S69-70: [메모] 탭을 보고 있으면 메모·관심 없음이 바뀐 글을 다시 읽는다(다른 탭이면 들어올 때 읽음).
-    if (state.tab === 'memos' && (act === 'memo' || act === 'dismiss' || act === 'delete')) void memos.load();
   },
   onSignal: () => askInterests(),
   onRead: (item, row) => { if (item.type === 'outside') postFresh(item, row); else newsFresh([{...row, id: item.id}]); },
   onRelated: r => openRelated(r),
   mediaOf: (item, head) => mediaOfHead(item, head), onRemoveMedia: (item, head, anchor) => removeMediaOf(item, head, anchor)});
-// [밑줄] 탭: 줄을 누르면 그 글을 읽어 상세를 열고 그 밑줄 자리로. 텔레그램 원문 밑줄은 텔레그램 화면에서 그 방·날·소식 원문을 열고 그 밑줄 자리로
-// (S61-51a, source-open.js openTelegramItem — 뒤로가기 한 번 = [밑줄] 탭).
-const marks = createNowHighlights({box: root?.querySelector('[data-now-panel-marks]'), query: () => state.query, onOpen: h => openHighlight(h)});
-// S69-70 [메모] 탭(메모 있는 글): 글에 [메모]로 남긴 노트를 모아 본다(저장하지 않은 글도). 줄을 누르면 그 글 상세.
-const memos = createNowMemos({box: root?.querySelector('[data-now-panel-memos]'), query: () => state.query,
-  rowOf: (type, row, o) => rowOf(type, row, o), colsOf: type => (type === 'news' ? NEWS_COLS : POST_COLS),
-  onOpen: (item, row) => openDetail(item, describe(item.type, row))});
+// 밑줄 자리로 열기(다른 화면 — 노트·저장한 글 [밑줄] — 이 연 글): 그 글을 읽어 상세를 열고 그 밑줄 자리로. 텔레그램 원문 밑줄은 텔레그램 화면에서 그 방·날·소식 원문을 열고 그 밑줄 자리로
+// (S61-51a, source-open.js openTelegramItem).
 async function openHighlight(h) {
   if (h.source_type === 'telegram') {
     let ok = false;
@@ -529,7 +513,7 @@ function backFromInterests() {
   if (state.mode !== 'interests') return;
   state.mode = 'list';
   paint();
-  root?.querySelector(`[data-os-tab="${viewTabOf(state.tab || 'all')}"]`)?.focus({preventScroll: true});
+  $('[data-os-more]')?.focus({preventScroll: true});
 }
 
 // ---------- 목록 그리기 ----------
@@ -618,24 +602,18 @@ function sourcesHtml() {
   return head + (state.saveFailed ? failHtml({text: '저장하지 못했어요', reason: state.saveFailed}) : '') + groups;
 }
 
-// 탭 줄과 칸 보이기(단체 켜고 끄기·관심 주제 칸에서는 탭 줄·위 줄을 감춘다).
+// 칸 보이기(단체 켜고 끄기·관심 주제 칸에서는 목록 칸을 감춘다).
 function paintTabs() {
   if (!root) return;
   const tab = state.tab || 'all';
   root.dataset.tab = tab;
   const list = state.mode === 'list';
-  const tabs = $('[data-os-tabs]');
-  if (tabs) tabs.hidden = !list;
   refreshScreenFind();
-  const view = viewTabOf(tab);
-  root.querySelectorAll('[data-os-tab]').forEach(b => { const on = b.dataset.osTab === view; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
   // 단체 켜고 끄기 칸은 [사회운동] 칸 안이다.
   const show = (sel, on) => { const el = $(sel); if (el) el.hidden = !on; };
   show('[data-os-panel-new]', state.mode === 'sources' || (list && tab === 'movement'));
   show('[data-now-panel-all]', list && tab === 'all');
   show('[data-now-panel-news]', list && tab === 'media');
-  show('[data-now-panel-marks]', list && tab === 'marks');
-  show('[data-now-panel-memos]', list && tab === 'memos');
   show('[data-os-search]', list && state.searching && !!state.query && !findTab(tab));
   show('[data-now-interests]', state.mode === 'interests');
   show('[data-now-hidden]', state.mode === 'hidden');
@@ -643,9 +621,11 @@ function paintTabs() {
   paintLead();
 }
 // 관심 주제 후보는 목록 위 줄이 아니라 화면 머리 ⋯ 메뉴 안 '관심 주제 후보 n' 한 줄(S69-70, 명진 11/24 20:45 "줄 차지하는게 보기싫음 / ... 안에 넣어줘"). 0개면 그 줄도 없다.
-// 탭 하나 보이기. save=true면 서버에 마지막 탭으로 기억(view_prefs.news_tab). [언론]·[밑줄]은 처음 보일 때 그 칸 주인이 불러온다.
-function setTab(tab, {focus = false, save = true} = {}) {
+// 탭 하나 보이기. save=true면 서버에 마지막 탭으로 기억(view_prefs.news_tab). [언론]은 처음 보일 때 그 칸 주인이 불러온다.
+// RTB2: 안쪽 칸은 글 세 칸(전체·사회운동·언론)뿐 — 옛 [밑줄]·[메모] 값이 오면 마지막 글 칸으로 연다(밑줄·메모는 아래 막대).
+function setTab(tab, {save = true} = {}) {
   tab = keepNowTab(tab);
+  if (!TEXT_TABS.includes(tab)) tab = state.textTab || 'all';
   const changed = state.tab !== tab;
   state.tab = tab; state.tabSet = true;
   if (TEXT_TABS.includes(tab)) state.textTab = tab;
@@ -656,13 +636,10 @@ function setTab(tab, {focus = false, save = true} = {}) {
   paintTabs();
   if (changed || mediaChanged) {
     if (tab === 'media') window.KPTUNews?.enter?.();
-    else if (tab === 'marks') { marks.paint(); void marks.load(); }
-    else if (tab === 'memos') { memos.paint(); void memos.load(); }
     else if (tab === 'all') { if (mediaChanged || !state.newsLoaded) loadNews(); if (mediaChanged) loadPosts(); else paint(); }
     else if (mediaChanged) loadPosts(); else paint();
   }
   if (save && SAVED_TAB_IDS.includes(tab) && viewPrefs.get('news_tab') !== tab) { viewPrefs.set('news_tab', tab, {rejectable: true}); void viewPrefs.flush?.(); }
-  if (focus) root?.querySelector(`[data-os-tab="${viewTabOf(tab)}"]`)?.focus({preventScroll: true});
   autoOpenTop();
 }
 // 처음 탭: 서버에 기억한 news_tab, 없으면 옛 now_tab을 바꿔 한 번 옮겨 적는다(옛 값은 그대로 둔다).
@@ -712,10 +689,9 @@ function fitDetail() {
   if (!fitWanted || restoring) return;
   const c = detail.current(), panel = $(`#${PANEL[state.tab] || ''}`);
   if (!c || detailFrom === state.tab) { fitWanted = false; return; }
-  const gather = state.tab === 'marks' || state.tab === 'memos'; // 모아보기 탭은 두 종류 글을 다 담아 열린 글을 그대로 둔다
-  if (!gather && (!panel || !settled(panel))) return;
+  if (!panel || !settled(panel)) return;
   fitWanted = false;
-  if (!gather && panel.querySelector(`.now-row[data-nw-key="${CSS.escape(itemKey(c))}"]`)) { detailFrom = state.tab; return; }
+  if (panel.querySelector(`.now-row[data-nw-key="${CSS.escape(itemKey(c))}"]`)) { detailFrom = state.tab; return; }
   clearDetail(panel);
 }
 function clearDetail(panel) {
@@ -746,7 +722,7 @@ function resetIfOwnerChanged() {
   closeLayer();
   state = fresh(); state.scope = scope; leads.all = leads.movement = leads.media = null;
   search.reset(); allFind.reset();
-  detail.reset(); marks.reset(); memos.reset(); interests.reset(); folds.clear();
+  detail.reset(); interests.reset(); folds.clear();
   detailFrom = ''; fitWanted = false;
   if (root) root.dataset.detail = 'closed'; refreshScreenFind();
   refreshScreenFind();
@@ -879,7 +855,8 @@ function enter() {
   const asked = takeNewsTab(), wanted = takeNewsOpen();
   if (hasNewsItem()) { state.tab = ''; setTab('media', {save: false}); }
   // NOTE-News밑줄보관보기: 노트 'News에서'의 밑줄 → [밑줄] 탭 + 그 글 그 자리로, 보관한 글 → 그 글이 든 탭([언론]·[사회운동]) + 그 글 상세(S68-24 [보관] 탭 없앰).
-  else if (wanted) { setTab(openTabFor(wanted.type, !!wanted.highlight), {save: false}); void openWanted(wanted); }
+  // HLJ1: 다른 화면(노트 [메모]·'News에서')이 연 글은 목록에서 고른 글이 아니다 — PC에서도 뒤로가기 한 번 = 그 화면(openFrom 한 걸음), 고르기 걸음(pick)을 더하지 않는다.
+  else if (wanted) { setTab(openTabFor(wanted.type, !!wanted.highlight), {save: false}); void openWanted(wanted, {picked: false}); }
   else if (asked) setTab(asked, {save: false});
   else if (!state.tabSet) {
     restoreTab();
@@ -992,7 +969,7 @@ function setQuery(raw, {submit = false} = {}) {
   else if (submit && !server) state.searching = true;
   if (state.tab === 'all') allFind.set(query, {now: submit});
   paintTabs();
-  if (changed || (submit && server)) { paintList(); if (state.tab === 'media') window.KPTUNews?.repaint?.({submit}); if (state.tab === 'marks') marks.paint(); if (state.tab === 'memos') memos.paint(); }
+  if (changed || (submit && server)) { paintList(); if (state.tab === 'media') window.KPTUNews?.repaint?.({submit}); }
   if (submit && query && !server) search.run(query);
   if (!query) search.clear();
 }
@@ -1011,7 +988,6 @@ const menu = createAnchoredMenu({id: 'osMenu', className: 'topline-add-menu os-m
 function onClick(event) {
   const b = event.target.closest('button');
   if (!b || !(root.contains(b) || tools.contains(b))) return;
-  if (b.matches('[data-os-tab]')) { setTab(tabFromView(b.dataset.osTab, state.textTab)); return; }
   if (b.matches('[data-now-open]')) {
     const key = b.closest('[data-nw-key]')?.dataset.nwKey || '', [type, id] = key.split(':');
     const row = type === 'news' ? state.news.find(x => x.id === id) || findNews().find(x => x.id === id) : state.posts.find(x => x.id === id) || findPosts().find(x => x.id === id);
@@ -1065,30 +1041,8 @@ registerScreenFind('outside', {
   apply: (raw, {submit = false} = {}) => { findText = String(raw ?? ''); setQuery(findText, {submit}); },
 });
 
-// 탭 줄: 왼쪽·오른쪽 화살표로 탭 이동(WAI tablist).
-root?.addEventListener('keydown', event => {
-  if (!event.target.matches?.('[data-os-tab]') || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-  event.preventDefault();
-  const next = event.key === 'Home' ? tabFromView(VIEW_TABS[0].id, state.textTab) : event.key === 'End' ? tabFromView(VIEW_TABS.at(-1).id, state.textTab) : nowTabAt(state.tab, event.key === 'ArrowLeft' ? -1 : 1, state.textTab);
-  if (next) setTab(next, {focus: true});
-});
-// 폰·폴드: 좌우로 밀어 탭 이동(NEWS P4b). 글 줄 위 밀기는 숨기기·보관(NOW-줄밀기, 명진 11/03)이 가지므로 줄·입력 칸 밖(탭 줄·날짜 머리·빈 곳)에서만.
-// 가로로 충분히 민 것만. 상세가 전체 화면일 때·다른 칸(단체·관심 주제)일 때는 하지 않는다.
-// S51-24 UI-빈칸손짓: 글이 짧아도 아래 빈 곳까지 밀기 칸(gesture-fill.js).
-fillGestureArea(root);
-// V93-SW1(요청 3882번): 손가락 판정(방향 잠금·세로 굴리기와 구분·표·사진 줄 안 무시)은 공용 side-swipe.js 한 곳.
-// 글 줄(.now-row)·찾기 칸·글 보기 칸(.now-detail, data-no-tab-swipe)에서 시작한 밀기는 받지 않는다.
-const SWIPE_SKIP = '.now-row, [data-os-search], .now-detail';
-bindSideSwipe(root, {
-  key: 'nowSwipe',
-  enabled: () => state.mode === 'list' && !(NARROW.matches && root.dataset.detail === 'open'),
-  skip: target => (DESK.matches && !target.closest('[data-os-tabs]')) || !!target.closest(SWIPE_SKIP),
-  onSwipe: (dir, e, t0) => {
-    if (claimedSince(t0)) return;
-    const next = nowTabAt(state.tab, dir, state.textTab);
-    if (next) { useSwipe(e); setTab(next); }
-  }
-});
+// RSW1(2026-12-10 사용자 결정, 요청 3976번): 좌우 밀기로 보기를 넘기던 것(NEWS P4b·V93-SW1)과 그 밀기 칸(S51-24 gesture-fill.js)은 없앴다.
+// RTB2: [글|밑줄|메모] 탭 줄도 없앴다(아래 막대 read-bar.js). 글 줄 밀기(아래)는 그대로.
 
 // 글 줄 밀기·마우스 단추(왼쪽 = 숨기기, 오른쪽 = 보관). [전체]·[사회운동]은 여기서, [언론]은 news-clipping.js가 같은 부품(now-row-acts.js)을 붙인다.
 const itemOfRow = el => { const [type, id] = String(el.dataset.nwKey || '').split(':'); return (type === 'outside' || type === 'news') && id ? {type, id} : null; };
@@ -1114,7 +1068,10 @@ for (const sel of ['[data-os-list]', '[data-nw-all]']) {
     canDelete: item => item.type === 'news' && canDeleteNews(state.news.find(x => x.id === item.id) || findNews().find(x => x.id === item.id)), changed: rowChanged,
     canEdit: item => item.type === 'news', onEdit: item => editRow(item), onMemo: item => memoRow(item), // V91-HL5: 줄 아이콘·메뉴 [메모]
     // S71-69 SHARE-글공유: 줄 밀기·⋯·우클릭 [공유] = 제목 + 원래 주소(link-share.js).
-    shareOf: item => { const row = rowById(item.type, item.id); return row ? describe(item.type, row) : null; }});
+    shareOf: item => { const row = rowById(item.type, item.id); return row ? describe(item.type, row) : null; },
+    // V93-MD7: 줄 ⋯·우클릭 맨 끝 [매체 삭제] = 글 보기 ⋯와 같은 removeMedia 한 곳(켠 매체의 글만).
+    mediaOf: item => { const row = rowById(item.type, item.id); return row ? mediaOfHead(item, describe(item.type, row)) : null; },
+    onRemoveMedia: (item, anchor) => { const row = rowById(item.type, item.id); if (row) removeMediaOf(item, describe(item.type, row), anchor); }});
 }
 // 목록에 있는 글 하나(뉴스·사회운동, 찾기 결과 포함).
 function rowById(type, id) {
@@ -1188,6 +1145,7 @@ window.KPTUOutside = {refresh: () => load(), sourceName: key => catalogOf(key)?.
 window.KPTUNow = {
   open: (item, head) => openDetail(item, head), edit: (item, head) => editRow(item, head), memo: (item, head) => memoRow(item, head), listed: () => autoOpenTop(), describe, rowOf, topics: () => interests.topics(), hitOf, foldedHtml, selected: () => { const c = detail.current(); return c ? itemKey(c) : ''; },
   signaled: () => askInterests(), tab: () => state.tab, lead: n => setLead('media', n), newsFresh: (rows, o) => newsFresh(rows, o), openInterests: () => openInterests(), query: () => state.query, newsKeys: () => newsKeys(),
+  mediaOf: (item, head) => mediaOfHead(item, head), removeMedia: (item, head, anchor) => removeMediaOf(item, head, anchor), // V93-MD7 [언론] 탭 줄 메뉴 [매체 삭제]
   metaChanged: m => { if (m) state.newsMeta = {catalog: m.catalog || [], enabled: m.enabled || []}; state.media = keepMedia(state.tab || 'all', state.media); paintMediaButton(); },
 };
 if (window.KPTURouter?.current === 'outside') enter();

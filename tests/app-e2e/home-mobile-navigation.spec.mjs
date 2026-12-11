@@ -41,7 +41,8 @@ for(const width of [390,760,761,1024,1440])test(`home and navigation at ${width}
   await expect(page.locator('#mobileMenuTab')).toBeVisible({visible:mobile});
   await expect(page.locator('#appView>.app-nav')).toBeVisible({visible:!mobile});
   if(mobile){
-    expect(await page.locator('.mobile-tabs > button:not(#mobileMenuTab)').evaluateAll(ns=>ns.map(n=>n.dataset.view||n.dataset.basketKindNav))).toEqual(['home','note','calendar','files','photos']);
+    // MENU-폰막대(요청 #4123): 폰 하단바는 어느 폭이든 숨긴 메뉴 뺀 모든 메뉴(menu-model.mjs phoneSplit).
+    expect(await page.locator('.mobile-tabs > button:not(#mobileMenuTab)').evaluateAll(ns=>ns.map(n=>n.dataset.menuId||n.dataset.view||n.dataset.basketKindNav))).toEqual(['home','note','calendar','files','photos','read','team']);
     const box=await page.locator('.mobile-tabs').boundingBox();expect(box.y+box.height).toBe(844);expect(box.height).toBe(48); // S48-6 하단바 44px → S49-8 UI-하단바위여백: 아이콘 위 4px 더해 48px
     for(const view of tabs){
       const tab=page.locator(`.mobile-tabs [data-view="${view}"]`),r=await tab.boundingBox();expect(r.width).toBeGreaterThanOrEqual(44);expect(r.height).toBeGreaterThanOrEqual(44);
@@ -76,14 +77,19 @@ test('drawer consumes history before navigation, theme and logout',async({page})
     if(close==='back')await page.goBack();
     await expect(drawer).toBeHidden();await expect(page.locator('#homeView')).toBeVisible();
   }
-  // S68-37: 자료실은 처음 하단바 칸이라 메뉴 창에 없으므로 메뉴 창의 조직 관리로 본다(공유 페이지 메뉴는 NOTE-게시 ③에서 없앰).
-  await trigger.click();await page.locator('#mobileMenu [data-view="team"]').click();await expect(page.locator('#teamView')).toBeVisible();
+  // MENU-폰막대(요청 #4123): 메뉴 칸은 모두 하단바라 메뉴 창의 [내 프로필] 줄로 본다.
+  await trigger.click();await page.locator('#mobileMenu [data-profile-open]').click();await expect(page.locator('#profileView')).toBeVisible();
   await page.goBack();await expect(page.locator('#homeView')).toBeVisible();await expect(drawer).toBeHidden();
   await expect(trigger).toBeFocused();
-  await trigger.click();await page.locator('#mobileMenu [data-theme-open]').click();await expect(page.locator('#themeModal')).toBeVisible();
+  // UIU3(요청 3638 ① B): [화면 색]은 [메뉴] 창 '설정' → 설정 화면 줄. 창은 뒤로가기로 닫히고 한 번 더 뒤로가면 홈.
+  await trigger.click();await page.locator('#mobileMenu [data-settings-open]').click();await expect(page.locator('#settingsView')).toBeVisible();await expect(drawer).toBeHidden();
+  await page.locator('#settingsView [data-theme-open]').click();await expect(page.locator('#themeModal')).toBeVisible();
   await page.locator('[data-theme-choice="navy"]').click();await expect(page.locator('html')).toHaveAttribute('data-theme','navy');
   await page.goBack();await expect(page.locator('#themeModal')).toBeHidden();await expect(drawer).toBeHidden();
-  await trigger.click();await page.locator('#mobileMenu [data-kptu-logout]').click();await expect(page).toHaveURL(/\/app\/login\//);
+  await page.goBack();await expect(page.locator('#homeView')).toBeVisible();
+  // MENU-폰막대: 로그아웃은 메뉴 창이 아니라 내 프로필 화면 맨 아래.
+  await expect(page.locator('#mobileMenu [data-kptu-logout]')).toHaveCount(0);
+  await trigger.click();await page.locator('#mobileMenu [data-profile-open]').click();await page.locator('#profileView [data-ps-logout]').click();await expect(page).toHaveURL(/\/app\/login\//);
 });
 test('default is home; explicit calendar, explicit home, retired routes, project and reload preserve addresses',async({page})=>{
   await open(page,app);await expect(page.locator('#homeView')).toBeVisible();
@@ -129,21 +135,21 @@ test('KST date crosses the day boundary independently of the browser timezone',a
   await page.clock.setFixedTime(new Date('2026-10-05T16:00:00Z'));await open(page);
   await expect(page.locator('#homeView [data-journal-title]')).toHaveText('10월 6일 화요일');
 });
-test('drawer item (조직·사업) opens once and the account box has no copy-refresh row',async({page})=>{
+test('drawer item (내 프로필) opens once and the account box has no copy-refresh row',async({page})=>{
   await page.setViewportSize({width:390,height:844});await open(page);
   // The retired 성명·보도자료 item is gone from the drawer; a drawer item opens with one header name. S68-37: 자료실은 하단바 칸이라 조직 관리로 본다.
   await page.locator('#mobileMenuTab').click();await expect(page.locator('#mobileMenu [data-mobile-press]')).toHaveCount(0);
   await expect(page.locator('#mobileMenu [data-view="media"]')).toHaveCount(0);
-  await page.locator('#mobileMenu [data-view="team"]').click();
-  await expect(page.locator('#teamView')).toBeVisible();await expect(page.locator('[data-mobile-view-name]')).toHaveText('조직·사업'); // NAV-조직사업합침
+  await page.locator('#mobileMenu [data-profile-open]').click(); // MENU-폰막대: 메뉴 칸은 모두 하단바라 창의 [내 프로필] 줄로 본다
+  await expect(page.locator('#profileView')).toBeVisible();
   await page.goBack();await expect(page.locator('#homeView')).toBeVisible();
   let posts=0;await page.route(`${SB}/functions/v1/drive-summary`,r=>{posts++;return r.fulfill({contentType:'application/json',body:'{}'})});
   await page.locator('#mobileMenuTab').click();await expect(page.locator('#mobileMenu [data-drive-summary-refresh]')).toHaveCount(0);
   await expect(page.locator('#mobileMenu [data-account-drive-slot]')).toHaveCount(0);
-  await expect(page.locator('#mobileAccountGroup button')).toHaveText(['내 프로필','업데이트 소식','앱 정보','PC에 앱 설치','앱 내려받기','메뉴 수정','화면 색','잠금','의견 보내기','가입자 현황','받은 의견','로그아웃']);
+  await expect(page.locator('#mobileAccountGroup button')).toHaveText(['내 프로필','설정','업데이트','잠금','앱 내려받기']);
   await page.keyboard.press('Escape');await expect(page.locator('#mobileMenu')).toBeHidden();
   await page.setViewportSize({width:1440,height:844});await page.setViewportSize({width:390,height:844});
-  await page.locator('#mobileMenuTab').click();await expect(page.locator('#mobileAccountGroup button')).toHaveText(['내 프로필','업데이트 소식','앱 정보','PC에 앱 설치','앱 내려받기','메뉴 수정','화면 색','잠금','의견 보내기','가입자 현황','받은 의견','로그아웃']);
+  await page.locator('#mobileMenuTab').click();await expect(page.locator('#mobileAccountGroup button')).toHaveText(['내 프로필','설정','업데이트','잠금','앱 내려받기']);
   expect(posts).toBe(0);
 });
 test('native final return and browser default both open home',async({page})=>{
@@ -170,13 +176,20 @@ test('horizontal swipes never change the tab; the bottom tabs do',async({page})=
     },direction);
     await page.waitForTimeout(300);
   };
-  // UI-밀기탭이동삭제: 어느 탭에서 어느 쪽으로 밀어도 화면은 그대로다.
+  // UI-밀기탭이동삭제: 어느 탭에서 어느 쪽으로 밀어도 하단 탭은 그대로다.
+  // [파일]만 하위 탭 줄(파일·업무 자료·자료 요약)이 있어 왼쪽 밀기 = 옆 하위 탭 [업무 자료](결정 장부 P1·V89-SW1), 오른쪽 밀기 = 다시 [파일].
+  // 옮긴 화면이 열려 보일 때까지 기다린 뒤 다음 손짓을 한다 — 시간만 기다리면 열기가 늦을 때 앞 화면 칸(곧 숨을 칸)을 밀게 된다(#3925).
+  const afterLeft={files:'library'};
+  const settled=async view=>{
+    await expect.poll(()=>page.evaluate(()=>KPTURouter.current)).toBe(view);
+    await expect(page.locator('#'+view+'View')).toBeVisible();
+  };
   for(const view of tabs){
     await page.locator('.mobile-tabs [data-view="'+view+'"]').first().click();
     await expect(page.locator('#'+view+'View')).toBeVisible();
-    await swipe('left');await swipe('right');
-    expect(await page.evaluate(()=>KPTURouter.current)).toBe(view);
-    await expect(page.locator('#'+view+'View')).toBeVisible();
+    await swipe('left');await settled(afterLeft[view]||view);
+    await swipe('right');await settled(view);
+    await expect(page.locator('.mobile-tabs [data-view="'+view+'"]').first()).toHaveAttribute('aria-current','page');
   }
 });
 

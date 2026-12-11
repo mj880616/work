@@ -7,6 +7,7 @@ import { serveBuiltShell } from './helpers/built-shell.mjs';
 import { openSignedIn } from './helpers/session-login.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { answerAsk } from './helpers/small-notice.mjs';
+import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
 
 const origin = appOrigin, SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const N1 = '81000000-0000-4000-8000-000000000001';
@@ -72,7 +73,7 @@ async function openNoteMenu(page) {
   await chooseBasketKind(page, 'note');
   await page.locator('[data-note-view="list"]').click();
   await expect(page.locator('#noteRows [data-note-row]')).toHaveCount(1);
-  await page.locator(`#noteRows [data-note-row-more="${N1}"]`).click();
+  await openNoteRowMenu(page, N1, { root: '#noteRows' });
   await expect(page.locator('#noteDocMenu')).toBeVisible();
   return page.locator('#noteDocMenu');
 }
@@ -122,17 +123,17 @@ for (const width of [412, 1280]) test(`운영자: 블로그 켜기 → 게시판
   expect(JSON.stringify(server.pages[0].blocks)).toContain('본문 한 줄');
   expect(JSON.stringify(server.pages[0].blocks)).not.toContain('drive:');
 
-  // 올린 뒤 같은 창: '올라감' · '일기 게시판 · 날짜 올림' · [지금 노트로 바꾸기][글 보기][링크 복사]
+  // 올린 뒤 같은 창: '올라감' · '일기 게시판 · 날짜 올림' · [노트 반영][글 보기][링크 복사](SHR2: 옛 '지금 노트 반영', 같은 폭)
   await expect(blog.locator('.ns-state')).toHaveText('올라감');
   await expect(blog.locator('[data-ns-act="blog-toggle"]')).toHaveAttribute('aria-checked', 'true');
   await expect(blog.locator('[data-ns-blog-where]')).toContainText('일기 게시판 · 12.05 올림');
-  await expect(blog.locator('button.ns-btn')).toHaveText(['지금 노트로 바꾸기', '글 보기', '링크 복사']);
+  await expect(blog.locator('button.ns-btn')).toHaveText(['노트 반영', '글 보기', '링크 복사']);
   await blog.locator('[data-ns-act="blog-again"]').click();
   await expect.poll(() => server.posts[0].republished_at).toBeTruthy();
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   // 메뉴 [공유…] 오른쪽 작은 글자 = 켜진 것
-  await page.locator(`#noteRows [data-note-row-more="${N1}"]`).click();
+  await openNoteRowMenu(page, N1, { root: '#noteRows' });
   await expect(page.locator('#noteDocMenu [data-note-share] .note-share-on')).toHaveText('블로그');
   await page.keyboard.press('Escape');
 
@@ -187,7 +188,7 @@ for (const width of [412, 1280]) test(`운영자: [공유…] 창 블로그 스�
   await expect.poll(() => server.posts.length).toBe(1);
   expect(server.blogs[0].enabled).toBe(true);
   // 다시 연 창: 스위치 켜짐 → 끄기 = 내리기.
-  await page.locator(`#noteRows [data-note-row-more="${N1}"]`).click();
+  await openNoteRowMenu(page, N1, { root: '#noteRows' });
   await page.locator('#noteDocMenu [data-note-share]').click();
   await expect(blog.locator('[data-ns-act="blog-toggle"]')).toHaveAttribute('aria-checked', 'true');
   await blog.locator('[data-ns-act="blog-toggle"]').click();
@@ -218,7 +219,8 @@ test('이용자(blog 기능 없음): 내 프로필에 블로그 줄이 없고 �
 });
 
 // V91-NM3 [공유…] 창 모양 지킴: ① 스위치 = 알약 바탕(--ds-switch-* 크기) 안에 손잡이 칸이 들어가고, 공용 단추 규칙의 '누르는 면'(::after 44px)이 손잡이를 키우지 않는다.
-// ② 주 동작 단추([지금 노트로 바꾸기])의 글자가 바탕과 구분되고(밝은·어두운 모드 둘 다) 옆 단추와 같은 높이.
+// ② 주 동작 단추([노트 반영])의 글자가 바탕과 구분되고(밝은·어두운 모드 둘 다) 옆 단추와 같은 높이.
+// ③ SHR2(요청 #3960): 블로그 칸 세 단추 같은 폭, 글자가 잘리지 않음.
 for (const [width, scheme] of [[1280, 'light'], [412, 'light'], [1280, 'dark'], [412, 'dark']]) test(`[공유…] 창 모양: 스위치 크기·주 단추 글자색·높이 (${width}px ${scheme})`, async ({ page }) => {
   const server = blogServer({ features: ['blog'] });
   server.blogs.push({ id: 'b1', workspace_id: workspace.id, title: '내 글 모음', intro: '', enabled: true, indexable: false });
@@ -249,7 +251,8 @@ for (const [width, scheme] of [[1280, 'light'], [412, 'light'], [1280, 'dark'], 
     });
     const prim = root.querySelector('[data-ns-act="blog-again"]'), sec = root.querySelector('[data-ns-act="blog-view"]'), ps = getComputedStyle(prim);
     return { sws, tw: tok('--ds-switch-width'), th: tok('--ds-switch-height'), tk: tok('--ds-switch-knob'), primCls: prim.className, primColor: rgb(ps.color), primBg: rgb(ps.backgroundColor),
-      contrast: ratio(rgb(ps.color), rgb(ps.backgroundColor)), primH: prim.getBoundingClientRect().height, secH: sec.getBoundingClientRect().height };
+      contrast: ratio(rgb(ps.color), rgb(ps.backgroundColor)), primH: prim.getBoundingClientRect().height, secH: sec.getBoundingClientRect().height,
+      blogW: [...root.querySelectorAll('[data-ns-sec="blog"] .ns-row .ns-btn')].map(b => ({ w: Math.round(b.getBoundingClientRect().width), cut: b.scrollWidth > b.clientWidth + 1 })) };
   });
   expect(m.sws).toHaveLength(2);
   for (const s of m.sws) {
@@ -267,5 +270,8 @@ for (const [width, scheme] of [[1280, 'light'], [412, 'light'], [1280, 'dark'], 
   expect(m.primCls).toContain('primary');
   expect(m.contrast).toBeGreaterThanOrEqual(4.5);
   expect(m.primH).toBe(m.secH);
+  expect(m.blogW).toHaveLength(3);
+  expect(Math.max(...m.blogW.map(b => b.w)) - Math.min(...m.blogW.map(b => b.w))).toBeLessThanOrEqual(1);
+  expect(m.blogW.filter(b => b.cut)).toEqual([]);
   expect(errors).toEqual([]);
 });

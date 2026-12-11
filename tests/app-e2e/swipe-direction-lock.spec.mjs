@@ -5,10 +5,14 @@ import { openHome } from './helpers/home-entry.mjs';
 // 좌우로 받아들이고 원치 않은 탭변경"): 좌우 밀기로 탭을 넘기는 판정은 공용 side-swipe.js 한 곳 — 처음 12px 움직인 방향으로 그 밀기 전체를 잠근다.
 // 폰 412, 실제 터치(CDP Input.dispatchTouchEvent). 위 큰 탭 = 하위 탭 줄 [읽을 거리|추천|저장한 글|아스날](tab-swipe.js),
 // 아래 작은 탭 = [읽을 거리]의 [글|밑줄|메모](outside-statements.js). 글은 넣지 않고 목록 칸에 긴 빈 칸만 더해 화면이 굴러가게 한다(가짜 자료 없음).
+// RSW1(2026-12-10 사용자 결정, 요청 3976번 "읽기에서 좌우 스와이프로 탭 이동 아예 빼자"): [읽기]는 위 큰 탭·작은 탭·[저장한 글] 칩 모두 밀기로 넘기지 않는다 —
+// 확실한 좌우 밀기도 그대로. 방향 잠금(공용 side-swipe.js)은 밀기가 남은 [파일] 하위 탭 줄에서 지킨다(맨 아래 시험).
 test.use({ hasTouch: true });
 
 const view = page => page.evaluate(() => window.KPTURouter?.current);
-const smallTab = page => page.locator('#outsideView [data-os-tab][aria-selected="true"]').textContent().then(t => t.trim());
+// RTB2(2026-12-10): 화면 안 [글|밑줄|메모] 탭 줄 대신 [읽기] 아래 막대 — 눌린 칸 글자를 본다.
+// 글을 연 좁은 폰 화면에서는 막대가 숨지만 눌린 칸은 그대로라 숨은 막대에서도 읽는다.
+const smallTab = page => page.locator('[data-read-bar] [aria-pressed="true"]').textContent().then(t => t.trim());
 const scrollTop = page => page.evaluate(() => document.scrollingElement.scrollTop);
 
 // 손가락 길 [[x, y], ...]: 첫 점에 대고, 점마다 움직이고, 마지막 점에서 뗀다. 떼기 전 화면 한 장을 기다려 마지막 움직임이 먼저 닿게 한다
@@ -33,23 +37,23 @@ async function openOutside(page) {
   await page.setViewportSize({ width: 412, height: 860 });
   await openHome(page, { menuLayout: null, query: '?view=outside' });
   await expect.poll(() => view(page)).toBe('outside');
-  await expect(page.locator('#outsideView [data-os-tab]')).toHaveCount(3);
+  await expect(page.locator('[data-read-bar]:visible button')).toHaveCount(4);
   // 목록 칸에 긴 빈 칸(글 줄이 아닌 곳 — 줄 밀기 몫이 아님)을 더해 화면이 위아래로 굴러가게 한다.
   await page.evaluate(() => {
     // 목록 칸(.os-list)은 늦게 온 읽기로 다시 그려질 수 있어 그 바로 뒤(같은 #outsideRoot 안)에 둔다.
     const list = document.querySelector('#outsideRoot .os-list');
     const fill = document.createElement('div'); fill.id = 'swFill'; fill.style.height = '3000px'; list.after(fill);
   });
-  expect(await smallTab(page)).toBe('글');
+  expect(await smallTab(page)).toBe('읽을 거리');
 }
-async function expectSame(page, small = '글') {
+async function expectSame(page, small = '읽을 거리') {
   await page.waitForTimeout(400);
   await settle(page);
   expect(await view(page)).toBe('outside');
   expect(await smallTab(page)).toBe(small);
 }
 
-test('읽을 거리 폰 412: 비스듬한 위아래 밀기·가로가 조금 큰 비스듬한 밀기·세로 굴리다 옆으로 흔들기는 탭을 바꾸지 않고 목록은 굴러간다', async ({ page }) => {
+test('읽을 거리 폰 412: 비스듬한 위아래 밀기·세로 굴리다 옆으로 흔들기·확실한 좌우 밀기 모두 탭을 바꾸지 않고 목록은 굴러간다(RSW1)', async ({ page }) => {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await openOutside(page);
   // ① 비스듬한 위로 밀기(가로 120·세로 240): 목록이 굴러가고 탭은 그대로.
@@ -63,15 +67,10 @@ test('읽을 거리 폰 412: 비스듬한 위아래 밀기·가로가 조금 큰
   // ③ 위아래로 굴리다(위로 150 → 다시 아래로 150) 옆으로 140 흐른 손가락 — 댄 곳·뗀 곳만 보면 가로 140·세로 0. 세로로 잠겼으니 그대로.
   await finger(page, [...line(300, 600, 300, 450, 6), ...line(300, 450, 160, 600, 8).slice(1)]);
   await expectSame(page);
-  // ④ 확실한 좌우 밀기는 그대로 넘긴다: 왼쪽 = [밑줄], 오른쪽 = [글], 첫 탭에서 오른쪽은 그대로(맨 앞 하위 탭).
-  await finger(page, line(320, 500, 180, 500));
-  await expect.poll(() => smallTab(page)).toBe('밑줄');
-  await settle(page); // 탭을 바꾸면 목록이 다시 그려지며 맨 위로 굴러간다 — 굴러가는 중에 댄 손가락은 넘기지 않으므로 멈출 때까지
-  await finger(page, line(120, 500, 260, 505));
-  await expect.poll(() => smallTab(page)).toBe('글');
-  await settle(page);
-  await finger(page, line(120, 500, 260, 500));
-  await expectSame(page);
+  // ④ RSW1: 확실한 좌우 밀기도 작은 탭·위 하위 탭·주소를 바꾸지 않는다(눌러서만 옮김).
+  const url = page.url();
+  for (const path of [line(320, 500, 180, 500), line(120, 500, 260, 505), line(320, 300, 60, 300)]) { await finger(page, path); await expectSame(page); }
+  expect(page.url()).toBe(url);
   expect(errors).toEqual([]);
 });
 
@@ -100,7 +99,7 @@ test('읽을 거리 폰 412: 표·사진 줄(옆으로 굴러가는 칸) 안 가
   await expectSame(page);
 });
 
-test('저장한 글 폰 412: 비스듬한 위아래 밀기는 칩도 하위 탭도 바꾸지 않고, 확실한 좌우 밀기는 칩을 넘긴다(같은 공용 판정)', async ({ page }) => {
+test('저장한 글 폰 412: 비스듬한 위아래 밀기도 확실한 좌우 밀기도 칩·하위 탭·주소를 바꾸지 않는다(RSW1)', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 860 });
   await openHome(page, { menuLayout: null, query: '?view=reading' });
   await expect.poll(() => view(page)).toBe('reading');
@@ -113,7 +112,27 @@ test('저장한 글 폰 412: 비스듬한 위아래 밀기는 칩도 하위 탭�
   await settle(page);
   expect(await view(page)).toBe('reading');
   expect(await chip()).toBe(before);
+  const url = page.url();
+  for (const path of [line(320, 500, 180, 500), line(100, 500, 300, 500)]) {
+    await finger(page, path);
+    await page.waitForTimeout(400);
+    await settle(page);
+    expect(await chip()).toBe(before);
+    expect(await view(page)).toBe('reading');
+  }
+  expect(page.url()).toBe(url);
+});
+
+test('파일 폰 412: 밀기가 남은 하위 탭 줄도 같은 방향 잠금 — 비스듬한 위아래 밀기는 그대로, 확실한 좌우 밀기는 옆 탭(업무 자료)', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 860 });
+  await openHome(page, { menuLayout: null, query: '?view=files' });
+  await expect.poll(() => view(page)).toBe('files');
+  await page.evaluate(() => { const f = document.createElement('div'); f.style.height = '3000px'; document.getElementById('filesView').append(f); });
+  await finger(page, line(320, 700, 190, 640)); // 가로 130·세로 60
+  await finger(page, line(300, 700, 180, 460)); // 비스듬한 위로
+  await page.waitForTimeout(400);
+  await settle(page);
+  expect(await view(page)).toBe('files');
   await finger(page, line(320, 500, 180, 500));
-  await expect.poll(chip).not.toBe(before);
-  expect(await view(page)).toBe('reading');
+  await expect.poll(() => view(page)).toBe('library');
 });

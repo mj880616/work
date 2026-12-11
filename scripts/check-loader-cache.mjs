@@ -96,21 +96,37 @@ export function checkSourceVersions(base, head) {
   return { errors: [...errors], references: after.edges.length, sources: sources.length };
 }
 
+const BATCH_BYTES = 16 * 1024 * 1024;
+// 줄들을 크기 합이 limit 안인 묶음으로(차례 그대로). 크기를 모르는 줄은 0으로 본다. 빈 목록이면 묶음 없음.
+export function batches(rows, limit) {
+  const out = [];
+  let cur = [], sum = 0;
+  for (const row of rows) {
+    const size = Math.max(0, Number(row.size) || 0);
+    if (cur.length && sum + size > limit) { out.push(cur); cur = []; sum = 0; }
+    cur.push(row); sum += size;
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
+
 function git(args, options = {}) {
   return execFileSync('git', args, { maxBuffer: 64 * 1024 * 1024, ...options });
 }
 
 function revisionFiles(ref) {
   const sha = git(['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`], { encoding: 'utf8' }).trim();
-  const rows = git(['ls-tree', '-rz', sha], { encoding: 'utf8' }).split('\0').filter(Boolean)
-    .map(row => { const [meta, file] = row.split('\t'); return { file, oid: meta.split(' ')[2], type: meta.split(' ')[1] }; })
+  const rows = git(['ls-tree', '-rlz', sha], { encoding: 'utf8' }).split('\0').filter(Boolean)
+    .map(row => { const [meta, file] = row.split('\t'); const [, type, oid, size] = meta.trim().split(/\s+/); return { file, oid, type, size: Number(size) || 0 }; })
     .filter(row => row.type === 'blob');
   const files = Object.fromEntries(rows.map(row => [row.file, `blob:${row.oid}`]));
   const sources = rows.filter(row => textFile.test(row.file));
-  if (sources.length) {
-    const data = git(['cat-file', '--batch'], { input: sources.map(row => row.oid).join('\n') + '\n' });
+  // 글자 파일을 한 번에 읽으면 저장소가 커질수록 출력 한도(maxBuffer)를 넘어 ENOBUFS로 검사 자체가 멈춘다(2026-12-09: 합 약 64MB).
+  // 크기(ls-tree -l)로 묶음을 나눠 묶음마다 cat-file --batch를 부른다. 한 묶음 = BATCH_BYTES 안(파일 하나가 더 크면 그 파일 혼자).
+  for (const chunk of batches(sources, BATCH_BYTES)) {
+    const data = git(['cat-file', '--batch'], { input: chunk.map(row => row.oid).join('\n') + '\n' });
     let offset = 0;
-    for (const row of sources) {
+    for (const row of chunk) {
       const end = data.indexOf(10, offset);
       const size = Number(data.subarray(offset, end).toString().split(' ')[2]);
       if (!Number.isSafeInteger(size)) throw new Error('Git 파일 내용을 읽지 못했습니다.');

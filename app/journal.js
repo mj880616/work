@@ -38,7 +38,7 @@ import {weekStart, viewWeekStart, weekDays, shiftWeek, todayKey, ownerScope, rea
   readWeekMeetings, readWeekDocuments, readWeekSharePages, readScheduleEvents, DONE_TASK_DAYS, WEEK_READ_CAP,
   dayCard, DAY_SOURCES, dueDay, dayRangeNote, readWeekDrafts, requestDayDraft, readWeekCalls, readTaskMeetingNames, readUpcomingMilestones} from './journal-data.js';
 import {dueLabel} from './task-due.mjs';
-import {openGoogleEvent, eventAttrs} from './event-open.js';
+import {openGoogleEvent, openGoogleEventMenu, eventAttrs, bindLineHold} from './event-open.js';
 import {planMarkOf, planMarkEl, planMarkSuffix, REPORT_MARKS_CHANGED} from './report-plan-mark.js'; // BIZ-보고할일정 PR B: 그날 일정 줄 제목 앞 ✓(보고 씀)·□(보고할 일정)
 import {shouldAskDraft, draftFor, draftMaterial} from './journal-draft-model.mjs';
 import {createTaskInline, objectParticle} from './task-inline.js';
@@ -532,8 +532,17 @@ function eventRow(item) {
   const title = document.createElement('span'); title.className = 'journal-event-title'; title.textContent = item.title;
   if (plan) title.prepend(planMarkEl(plan));
   button.append(time, ' ', bar, ' ', title);
+  // 요청 3791 MU2-9(사용자 확정 12/08 '모두 ㅇ'): 홈 일정 줄도 달력과 같은 일정 메뉴(PC 우클릭·폰 꾹 누르기, bindScheduleMenu).
+  if (item.open?.type === 'event' && item.open.id) { button.dataset.googleEvent = item.open.id; button.dataset.googleCalendar = item.open.calendarId || 'primary'; }
   li.append(button);
   return li;
+}
+// 요청 3791 MU2-9: 그날 일정 칸(일정 줄·달력에 이어진 D-day 칩)에서 PC 우클릭·폰 꾹 누르기 = 달력과 같은 일정 메뉴(수정·보고할 일정·담당조직 연결·결과 남기기·삭제,
+// calendar-context-menu.js). 새 메뉴를 만들지 않고 event-open.js의 공용 길만 부른다. 칸 하나에 한 번만 붙인다(칸은 다시 그려도 그대로 남는다).
+function bindScheduleMenu(host) {
+  if (!host || host.dataset.journalEventMenu) return;
+  host.dataset.journalEventMenu = '';
+  bindLineHold(host, {selector:'[data-google-event]', onHold:(line, x, y) => { void openGoogleEventMenu(line, x, y).catch(() => { status.textContent = '메뉴를 열지 못했어요. 다시 시도해 주세요.'; }); }});
 }
 function renderSchedule(card) {
   const host = $('[data-journal-schedule]'), part = card.events;
@@ -544,6 +553,7 @@ function renderSchedule(card) {
   head.innerHTML = `<span class="journal-head-name"><h4 class="journal-heading">${selected === todayKey() ? '오늘 일정' : '그날 일정'}</h4><small class="journal-head-count" data-journal-events-count>${part.loading ? '' : part.items.length}</small></span><button type="button" class="journal-schedule-cal" data-journal-calendar aria-label="이 날 달력 보기">달력 ›</button>`;
   body.append(head);
   host.replaceChildren(body);
+  bindScheduleMenu(host);
   if (part.loading) { body.insertAdjacentHTML('beforeend', waitHtml({rows:2})); return; }
   if (part.items.length) { const ul = document.createElement('ul'); ul.className = 'journal-events'; ul.append(...part.items.map(eventRow)); body.append(ul); }
   else if (!part.failed) body.insertAdjacentHTML('beforeend', emptyHtml('없음', {attrs: 'data-journal-events-empty'}));
@@ -957,7 +967,10 @@ const oldMissing = () => !isRecordWeek(start) && !!weekWin && weekWin.week === s
 function drawWindow() {
   const slot = winSlot(); if (!slot || !weekWin || !RW) return;
   // STAB-주간정리4장다시그림: 3장 구성(참고 줄을 고르는 기준)이 정해지기 전에는 자리만 — 정해지면 한 번에 그린다(첫 그림 → 통째 다시 그림 없음).
-  if (!W.siteLayoutSettled(slot, weekRow(), start)) { slot.innerHTML = waitHtml({rows:2}); return; }
+  // MF2(요청 3943): 그 주 초안을 읽는 중·바탕을 여는 중도 '정해지기 전'(3장과 같은 기준). 초안 칸이 없거나 못 읽었으면(3장도 안내 한 줄) 바로 그린다.
+  const flow = flowState();
+  const settled = flow.status === 'missing' || flow.status === 'failed' || (flow.status === 'ok' && W.siteLayoutSettled(slot, flow.row, start, {baseNote:flowBase.start === start ? flowBase.note : ''}));
+  if (!settled) { if (!slot.querySelector(':scope > [data-wait]')) slot.innerHTML = waitHtml({rows:2}); return; }
   weekWin.bind(slot);
   // S52-25 WEEKLY-투쟁사업장참고: 3장에 들어간 조직은 4장 칸을 '참고' 한 줄로(기록은 3장 칸에 보임).
   const sites = W.shownSiteNames(slot, weekRow()), refIds = new Set(winOrgs.filter(o => W.inSites(sites, o.name)).map(o => o.id));

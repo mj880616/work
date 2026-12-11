@@ -33,7 +33,10 @@ const COLOR_NAMES = {red:1, orange:1, green:1, blue:1, purple:1, gray:1};
 const HIGHLIGHT_NAMES = {yellow:1, green:1, blue:1, pink:1, orange:1};
 // Block nodes and what they hold. Inline: text, hard_break.
 export const BLOCK_NODES = ['paragraph', 'heading', 'blockquote', 'bullet_list', 'ordered_list', 'list_item', 'horizontal_rule', 'vertical_rule',
-  'code_block', 'image', 'photo_row', 'file', 'table', 'table_row', 'table_cell', 'table_header', 'toggle'];
+  'code_block', 'image', 'photo_row', 'file', 'table', 'table_row', 'table_cell', 'table_header', 'toggle', 'columns', 'column'];
+// 좌우 칸(NOTE-칸세로선, 요청 3681): columns = 왼쪽·오른쪽 칸(column) 둘, 그 사이에 세로 구분선. 칸 안에는 사진·글 등 아무 블록(좌우 칸 자체는 빼고).
+// split = 왼쪽 칸이 차지하는 몫(%, COLS_SPLIT_MIN~COLS_SPLIT_MAX). 값이 없으면 반반(COLS_SPLIT_DEFAULT). 맨 위(문서 바로 아래)에만 놓인다.
+export const COLS_SPLIT_MIN = 20, COLS_SPLIT_MAX = 80, COLS_SPLIT_DEFAULT = 50;
 // Photo src is our own id, never an address: drive:<Drive file id> (notes·diary·updates, ③) or share:<photo id> (share pages, ②).
 // Until ② a photo is a place only (src null) with its description.
 export const PHOTO_SRC = /^(drive|share):[A-Za-z0-9_-]{1,200}$/;
@@ -47,10 +50,22 @@ export function pagePhotoId(src) {
 // A row left with one photo is that photo again (cleanDoc and the editor both unwrap it).
 // 사진 묶음(노트 S86-11): 가로로 붙인 사진 수는 제한을 두지 않는다(화면 폭을 넘으면 좌우로 밀어 본다). 이 값은 문서 하나가 터지지 않게 막는 안전선일 뿐이다.
 export const PHOTO_ROW_MAX = 60;
+// BLP2 공유 사진 한도: 한 글이 공유 페이지(링크·블로그)에 사본으로 올리는 사진 수와, 받는 서버(share-page-read)가 한 글에서 서명하는 사진 수.
+// 화면(note-publish-model.mjs MIRROR_MAX)과 서버가 이 한 값을 함께 쓴다. 보통 글은 닿지 않는 큰 값이고, 악용(한 요청에 끝없이 서명)만 막는다.
+export const PUBLISH_PHOTO_MAX = 500;
 // 사진 묶음 위아래 붙임(S87-03): 위아래로 붙인 묶음은 사진마다 줄 번호(image.row)를 가지고 한 칸 크기(photo_row.tile, px)로 정돈된다.
 // 줄 번호가 하나도 없는 묶음은 옛 '한 줄 묶음' 그대로. 줄은 '이어진 같은 번호'로 읽어 0부터 빈틈없이 다시 매긴다(stackLines).
 // 세로로 PHOTO_STACK_LINES줄 넘게 쌓이면 처음 그 줄까지만 보이고 나머지는 '+N장 더보기'로 접는다(편집기·읽기·공유 페이지 같음).
 export const PHOTO_TILE_MIN = 72, PHOTO_TILE_MAX = 480, PHOTO_STACK_LINES = 4;
+// 대표 1장 + 작은 사진 격자(요청 3713): 묶음(photo_row.look = 'lead')의 첫 사진이 왼쪽 큰 칸, 나머지는 오른쪽 작은 칸 격자(2×2).
+// 작은 칸은 PHOTO_LEAD_SMALL장까지 보이고, 더 있으면 마지막 칸에 '+N'(N = 안 보이는 장수)을 겹쳐 보인다(편집기·읽기·공유 페이지 같음).
+// 대표 묶음은 줄 번호(위아래 붙임)·칸 크기(tile)를 갖지 않는다 — 두 모양은 함께 쓰지 않는다.
+export const PHOTO_LEAD_SMALL = 4;
+// count = 묶음 사진 수. k = 보이는 작은 칸 수, more = 접혀 안 보이는 장수('+N').
+export function leadShape(count) {
+  var small = Math.max(0, count - 1), shown = Math.min(small, PHOTO_LEAD_SMALL);
+  return {k:shown, more:small - shown};
+}
 // rows = 사진 차례대로의 줄 값(정수, 없으면 null). 반환 = 같은 길이의 0부터 이어진 줄 번호. 값이 바뀌는 곳마다 새 줄이다.
 export function stackLines(rows) {
   var out = [], line = -1, prev;
@@ -170,8 +185,42 @@ const HOLDS = {
   paragraph:'inline', heading:'inline', code_block:'text',
   bullet_list:'list_item', ordered_list:'list_item', table:'table_row', table_row:'cell',
   horizontal_rule:'none', vertical_rule:'none', image:'none', file:'none', photo_row:'image',
+  columns:'column', column:'block',
+  record_line:'inline', record_detail:'block', record_body:'block', date_line:'inline',
+  subnote:'none',
 };
+// NTB2 하위 노트 블록(docs/design/note-child-blocks.md 3절): 본문 속 한 줄 = 하위 노트 하나. id(소문자 uuid)만 든다 — 제목은 그릴 때마다
+// 노트 목록에서 읽는다. 관계의 진실은 노트의 상위 노트 칸(parent_note_id)이고 이 블록은 '어디에 보일지' 자리뿐이다. 맨 위 단과 접기 안에만 놓인다
+// (다른 칸·목록·인용 안에 온 것은 빠지고, 그 하위 노트는 본문 끝에 다시 보인다 — note-subnote-model.mjs placeSubnotes).
+export const SUBNOTE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+function subnoteOf(n) {
+  var id = isObject(n.attrs) && typeof n.attrs.id === 'string' ? n.attrs.id.toLowerCase() : '';
+  return SUBNOTE_ID.test(id) ? {type:'subnote', attrs:{id:id}} : null;
+}
+// NTR2 기록 노트(docs/design/note-records-stage2.md): 조직 노트의 날짜 줄(record_line: 날짜 칩 + 한 줄), 그 기록의 상세(record_detail),
+// 사업 보고 노트의 결과(record_body). 서버가 조직 기록·사업 보고와 같은 거래에서 만들고 맞추는 블록이라 문서 맨 위 단에만 있고,
+// 편집기는 읽기 전용으로 보이며(지우기·고치기 거절), 저장할 때는 읽은 그대로 돌려준다(keepRecordNodes — 서버 지킴이가 글자 그대로 비교).
+// rid = 그 기록(조직 기록·사업 보고) id. 모양이 다르면 모르는 블록처럼 글만 문단으로 남는다.
+export const RECORD_NODES = ['record_line', 'record_detail', 'record_body'];
+const RECORD_TOP = {record_line:1, record_detail:1, record_body:1};
+const RECORD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const RECORD_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const RECORD_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
+// NRI2 A-2(요청 4088, docs/design/note-record-input.md 2-2): 모양만 같은 날짜 줄(date_line: 날짜 칩 + 한 줄, 기록 id 없음).
+// 조직 노트 밖(보통 노트 등)에서 쓰는 줄이라 조직 기록에 들어가지 않는다. 날짜(YYYY-MM-DD)가 있어야 받고, 맨 위 단에만 놓인다
+// (다른 칸·목록 안에 온 것은 글만 문단으로). 조직 노트에 들어가면 편집기가 등록 줄(record_line)로 바꾼다.
+export function isDateLine(n) {
+  return isObject(n) && n.type === 'date_line' && isObject(n.attrs) && typeof n.attrs.date === 'string' && RECORD_DATE.test(n.attrs.date);
+}
+export function isRecordNode(n) {
+  return isObject(n) && RECORD_TOP.hasOwnProperty(n.type) && isObject(n.attrs) && typeof n.attrs.rid === 'string' && RECORD_ID.test(n.attrs.rid);
+}
 // NOTE-노션편집 ①(나) 접기(toggle): its first paragraph is the line with ▸, the blocks after it fold under it. attrs.open false = folded (saved).
+// TGH1(요청 3973): the ▸ line may also be a heading (제목 1~3, the same heading node as anywhere else). A toggle saved before has a
+// paragraph there and reads as before (body size).
+// TGN1(요청 4017): 접기 안 접기는 3단까지(TOGGLE_DEPTH_MAX). 더 깊이 온 접기(붙여넣기·끌기·옛 자료)는 그 자리에서 펼쳐
+// 머리 줄과 안쪽 블록을 차례대로 놓는다 — 글자·사진은 잃지 않는다. 편집기(ed-editor.js)도 같은 상한으로 고친다.
+export const TOGGLE_DEPTH_MAX = 3;
 const TOP_BLOCKS = {paragraph:1, heading:1, blockquote:1, bullet_list:1, ordered_list:1, horizontal_rule:1, vertical_rule:1, code_block:1, image:1, photo_row:1, file:1, table:1, toggle:1};
 
 function attrsOf(type, a) {
@@ -202,6 +251,19 @@ function attrsOf(type, a) {
     return li.checked || li.gtask ? li : null;
   }
   if (type === 'toggle') return a.open === false ? {open:false} : null;
+  if (type === 'columns') {
+    // 범위 밖 숫자는 끝값(끌다 넘긴 값), 숫자가 아니면 반반.
+    var sp = typeof a.split === 'number' && isFinite(a.split) ? Math.round(Math.min(COLS_SPLIT_MAX, Math.max(COLS_SPLIT_MIN, a.split))) : COLS_SPLIT_DEFAULT;
+    return sp !== COLS_SPLIT_DEFAULT ? {split:sp} : null;
+  }
+  if (type === 'record_line') {
+    var rl = {rid:a.rid};
+    if (typeof a.date === 'string' && RECORD_DATE.test(a.date)) rl.date = a.date;
+    if (typeof a.at === 'string' && RECORD_AT.test(a.at)) rl.at = a.at;
+    return rl;
+  }
+  if (type === 'record_detail' || type === 'record_body') return {rid:a.rid};
+  if (type === 'date_line') return {date:a.date};
   if (type === 'image') {
     var img = {src:typeof a.src === 'string' && PHOTO_SRC.test(a.src) ? a.src : null, alt:cleanString(a.alt).slice(0, LIMITS.alt)};
     // 크기·정렬·글 옆·묶음 줄·글 폭 넘게·보이는 부분·전체 보이기: 위 photoLook 하나가 거른다.
@@ -209,12 +271,15 @@ function attrsOf(type, a) {
     for (var lk in look) img[lk] = look[lk];
     // 올리는 중 표(S87-05): 사진 주소가 아직 없는 자리에만 남는다(주소가 생기면 버린다).
     if (!img.src && typeof a.wait === 'string' && WAIT_ID.test(a.wait)) img.wait = a.wait;
+    // 공유 미리보기 사진(요청 3666): 노트 주인이 고른 한 장. 주소가 있는 사진에만 true로 남는다(한 장만 두는 것은 편집기가, 서버는 첫 표시를 쓴다).
+    if (img.src && a.cover === true) img.cover = true;
     return img;
   }
   if (type === 'photo_row') {
     var pr = intIn(a.tile, PHOTO_TILE_MIN, PHOTO_TILE_MAX, 0) ? {tile:a.tile} : {};
     if (a.wide === true) pr.wide = true;
-    return pr.tile || pr.wide ? pr : null;
+    if (a.look === 'lead') { pr.look = 'lead'; delete pr.tile; }
+    return pr.tile || pr.wide || pr.look ? pr : null;
   }
   // 표: 글 폭 넘게 보기(켜면 본문 칸 폭에 맞춤).
   if (type === 'table') {
@@ -256,7 +321,7 @@ export function cleanDoc(value) {
   var root = isObject(value) && value.v === DOC_VERSION ? value.doc : (isObject(value) && value.type === 'doc' ? value : null);
   if (!isObject(root) || root.type !== 'doc') return null;
   var budget = {nodes:0, text:0};
-  var content = cleanChildren('doc', root.content, 1, budget);
+  var content = cleanChildren('doc', root.content, 1, budget, 0);
   if (!content.length) content = [emptyParagraph()];
   return {v:DOC_VERSION, doc:{type:'doc', content:content}};
 }
@@ -297,8 +362,9 @@ function soloPhoto(im) {
 }
 // 묶음 정리: 줄 번호가 하나라도 있으면 위아래 묶음이다 — 줄 번호를 이어서 빈틈없이 다시 매기고, 없으면 칸 크기도 버린다(옛 한 줄 묶음).
 function tidyPhotoRow(content, attrs) {
-  var any = false, i;
-  for (i = 0; i < content.length; i++) if (content[i].attrs && content[i].attrs.row != null) any = true;
+  var any = false, i, lead = !!(attrs && attrs.look === 'lead');
+  // 대표 묶음(요청 3713)은 줄 번호를 갖지 않는다.
+  if (!lead) for (i = 0; i < content.length; i++) if (content[i].attrs && content[i].attrs.row != null) any = true;
   var out = [];
   var lines = stackLines(content.map(function (c) { return c.attrs && typeof c.attrs.row === 'number' ? c.attrs.row : null; }));
   for (i = 0; i < content.length; i++) {
@@ -311,19 +377,38 @@ function tidyPhotoRow(content, attrs) {
   var keep = {}, has = false;
   if (any && attrs && attrs.tile) { keep.tile = attrs.tile; has = true; }
   if (attrs && attrs.wide) { keep.wide = true; has = true; }
+  if (lead) { keep.look = 'lead'; has = true; }
   return {content:out, attrs:has ? keep : null};
 }
 
-function cleanChildren(parentType, list, depth, budget) {
+// folds: how many 접기 hold this list (TGN1 — a toggle here would be the (folds + 1)th).
+function cleanChildren(parentType, list, depth, budget, folds) {
   var holds = HOLDS[parentType], out = [];
+  folds = folds || 0;
   if (!Array.isArray(list) || depth > LIMITS.depth) return out;
   for (var i = 0; i < list.length; i++) {
     if (budget.nodes >= LIMITS.nodes) break;
     var n = list[i];
     if (!isObject(n)) continue;
     if (holds === 'block') {
-      if (TOP_BLOCKS[n.type]) {
-        var b = cleanNode(n, depth, budget);
+      if (n.type === 'subnote') {
+        var sn = (parentType === 'doc' || parentType === 'toggle') ? subnoteOf(n) : null;
+        if (sn) { budget.nodes++; out.push(sn); }
+        continue;
+      }
+      // TGN1: 상한보다 깊은 접기는 펼쳐 그 자리에(머리 줄 + 안쪽 블록).
+      if (n.type === 'toggle' && folds >= TOGGLE_DEPTH_MAX) {
+        out.push.apply(out, cleanChildren(parentType, n.content, depth + 1, budget, folds));
+        continue;
+      }
+      // 좌우 칸은 맨 위에만: 다른 칸·인용·목록 안에 온 좌우 칸은 그 칸들의 블록을 차례대로 그 자리에 푼다(글자·사진을 잃지 않음).
+      if (n.type === 'columns' && parentType !== 'doc') {
+        var cols = Array.isArray(n.content) ? n.content : [];
+        for (var c = 0; c < cols.length; c++) if (isObject(cols[c])) out.push.apply(out, cleanChildren(parentType, cols[c].content, depth + 1, budget, folds));
+        continue;
+      }
+      if (TOP_BLOCKS[n.type] || (n.type === 'columns' && parentType === 'doc') || (parentType === 'doc' && (isRecordNode(n) || isDateLine(n)))) {
+        var b = cleanNode(n, depth, budget, folds);
         // A photo row keeps 2..PHOTO_ROW_MAX photos; one photo is that photo again, and photos past the limit start the next row.
         if (b && b.type === 'photo_row') {
           var pics = b.content || [];
@@ -340,15 +425,16 @@ function cleanChildren(parentType, list, depth, budget) {
         var t = textOfAny(n, depth);
         if (t) out.push({type:'paragraph', attrs:{style:DEFAULT_BODY}, content:cleanInline([{type:'text', text:t}], budget, false)});
       }
-    } else if (holds === 'image' && n.type === 'image') { var im = cleanNode(n, depth, budget); if (im) out.push(im); }
-    else if (holds === 'list_item' && n.type === 'list_item') { var li = cleanNode(n, depth, budget); if (li) out.push(li); }
-    else if (holds === 'table_row' && n.type === 'table_row') { var tr = cleanNode(n, depth, budget); if (tr) out.push(tr); }
-    else if (holds === 'cell' && (n.type === 'table_cell' || n.type === 'table_header')) { var td = cleanNode(n, depth, budget); if (td) out.push(td); }
+    } else if (holds === 'image' && n.type === 'image') { var im = cleanNode(n, depth, budget, folds); if (im) out.push(im); }
+    else if (holds === 'column' && n.type === 'column') { var col = cleanNode(n, depth, budget, folds); if (col) out.push(col); }
+    else if (holds === 'list_item' && n.type === 'list_item') { var li = cleanNode(n, depth, budget, folds); if (li) out.push(li); }
+    else if (holds === 'table_row' && n.type === 'table_row') { var tr = cleanNode(n, depth, budget, folds); if (tr) out.push(tr); }
+    else if (holds === 'cell' && (n.type === 'table_cell' || n.type === 'table_header')) { var td = cleanNode(n, depth, budget, folds); if (td) out.push(td); }
   }
   return out;
 }
 
-function cleanNode(n, depth, budget) {
+function cleanNode(n, depth, budget, folds) {
   var type = n.type, holds = HOLDS[type];
   budget.nodes++;
   var node = {type:type}, attrs = attrsOf(type, n.attrs);
@@ -357,13 +443,18 @@ function cleanNode(n, depth, budget) {
   var content;
   if (holds === 'inline') content = cleanInline(n.content, budget, true);
   else if (holds === 'text') content = cleanInline(n.content, budget, false).filter(function (c) { return c.type === 'text'; });
-  else content = cleanChildren(type, n.content, depth + 1, budget);
+  else content = cleanChildren(type, n.content, depth + 1, budget, (folds || 0) + (type === 'toggle' ? 1 : 0));
   // Containers that must hold something get an empty paragraph (list item, quote, cell) or are dropped (list, table, row).
   if (!content.length) {
-    if (type === 'list_item' || type === 'blockquote' || type === 'table_cell' || type === 'table_header' || type === 'toggle') content = [emptyParagraph()];
-    else if (type === 'bullet_list' || type === 'ordered_list' || type === 'table' || type === 'table_row' || type === 'photo_row') return null;
+    if (type === 'list_item' || type === 'blockquote' || type === 'table_cell' || type === 'table_header' || type === 'toggle' || type === 'column') content = [emptyParagraph()];
+    else if (type === 'bullet_list' || type === 'ordered_list' || type === 'table' || type === 'table_row' || type === 'photo_row' || type === 'columns') return null;
   }
-  if ((type === 'list_item' || type === 'toggle') && content[0].type !== 'paragraph') content.unshift(emptyParagraph());
+  // 좌우 칸은 늘 칸 둘: 하나뿐이면 빈 오른쪽 칸을 더하고, 셋 넘게 오면 셋째부터의 블록을 오른쪽 칸 끝에 붙인다.
+  if (type === 'columns') {
+    if (content.length === 1) content.push({type:'column', content:[emptyParagraph()]});
+    if (content.length > 2) { var right = {type:'column', content:content[1].content.slice()}; for (var x = 2; x < content.length; x++) right.content.push.apply(right.content, content[x].content); content = [content[0], right]; }
+  }
+  if ((type === 'list_item' || type === 'toggle') && content[0].type !== 'paragraph' && !(type === 'toggle' && content[0].type === 'heading')) content.unshift(emptyParagraph());
   if (type === 'photo_row') { var tidy = tidyPhotoRow(content, node.attrs); content = tidy.content; if (tidy.attrs) node.attrs = tidy.attrs; else delete node.attrs; }
   if (content.length) node.content = content;
   return node;
@@ -521,4 +612,24 @@ export function orderedLabel(marker, depth, n) {
   if (m === 'circled') return circled(n) || (n + '.');
   if (m === 'hangul') return n >= 1 && n <= HANGUL_ORDER.length ? HANGUL_ORDER.charAt(n - 1) + '.' : n + '.';
   return n + '.';
+}
+
+// NTR2 기록 노트: 문서 맨 위 단의 기록 블록을 읽은 그대로 모은다(종류:rid → 블록). 편집기가 열 때 한 번 부른다.
+export function recordNodesOf(value) {
+  var out = {}, root = isObject(value) && value.v === DOC_VERSION ? value.doc : null;
+  var list = isObject(root) && Array.isArray(root.content) ? root.content : [];
+  for (var i = 0; i < list.length; i++) if (isRecordNode(list[i])) out[list[i].type + ':' + list[i].attrs.rid] = list[i];
+  return out;
+}
+// 저장할 문서(cleanDoc 결과)의 맨 위 기록 블록을 읽은 그대로로 바꾼다. 서버가 만든 모양과 글자 그대로 같아야 지킴이가 받는다.
+export function keepRecordNodes(clean, kept) {
+  if (!clean || !kept || !clean.doc || !Array.isArray(clean.doc.content)) return clean;
+  var any = false;
+  for (var k in kept) if (kept.hasOwnProperty(k)) { any = true; break; }
+  if (!any) return clean;
+  var content = clean.doc.content.map(function (n) {
+    var key = isRecordNode(n) ? n.type + ':' + n.attrs.rid : '';
+    return key && kept.hasOwnProperty(key) ? kept[key] : n;
+  });
+  return {v:clean.v, doc:{type:'doc', content:content}};
 }

@@ -35,8 +35,11 @@ for(const theme of THEMES){
   const save=page.locator('#homeView [data-journal-save]').first();
   expect(await bg(save)).toBe(primary);
   // 사이드바: 지금 화면 하나만 연한 바탕 + 왼쪽 얇은 선, 주 색으로 채운 항목은 없다.
-  const filled=await nav(page).locator('button,a').evaluateAll(els=>els.filter(e=>e.getClientRects().length&&getComputedStyle(e).backgroundColor!=='rgba(0, 0, 0, 0)').map(e=>e.textContent.trim()));
+  // 운영자 전용 항목 배경색(2026-12-09 사용자 요청, docs/design-decisions.md UI-운영자줄배경색): 운영자 줄(.ds-ops-only)은 고른 표시와 다른 톤다운 바탕(--ds-ops-row-bg)만 깐다.
+  const filled=await nav(page).locator('button,a').evaluateAll(els=>els.filter(e=>e.getClientRects().length&&!e.classList.contains('ds-ops-only')&&getComputedStyle(e).backgroundColor!=='rgba(0, 0, 0, 0)').map(e=>e.textContent.trim()));
   expect(filled).toEqual(['홈']);
+  const opsBg=await rgb(page,'var(--ds-ops-row-bg)');
+  for(const c of await nav(page).locator('.ds-ops-only:visible').evaluateAll(els=>els.map(e=>getComputedStyle(e).backgroundColor))){expect(c).toBe(opsBg);expect(c).not.toBe(soft);expect(c).not.toBe(primary)}
   const home=nav(page).locator('.active:visible, [aria-current]:visible').first();
   expect(await bg(home)).toBe(soft);expect(await shadow(home)).toContain(line);
   expect(await nav(page).locator('button,a').evaluateAll((els,p)=>els.filter(e=>getComputedStyle(e).backgroundColor===p).length,primary)).toBe(0);
@@ -61,8 +64,9 @@ test('PC 1280: 이동 뒤에도 사이드바에 채워진 항목은 지금 화�
  const seen=async name=>{await expect.poll(filledNames).toEqual([name]);await expect(nav(page).locator('.active:visible, [aria-current]:visible')).not.toHaveCount(0)};
  // 자료실 → 파일: 포인터가 이전 항목(자료실) 위에 남아 있어도 표시는 한 곳.
  await nav(page).locator('.nav-sub-btn[data-view="library"]').click(); /* NAV-파일·읽기합침: [파일] 아래 하위 줄 */await expect(page.locator('#libraryView')).toBeVisible();await seen('업무 자료');
- await page.evaluate(()=>window.KPTURouter.go('files'));await expect(page.locator('#filesView')).toBeVisible();await seen('파일');
- await expect(nav(page).locator('[aria-current]')).toHaveCount(1);
+ await page.evaluate(()=>window.KPTURouter.go('files'));await expect(page.locator('#filesView')).toBeVisible();await seen('드라이브');
+ // V93-FT1 보강: [파일] 아래 첫 하위 줄 [드라이브]가 머리와 같은 화면(data-goto) — [일정]·[달력]처럼 채워지는 것은 하위 줄 하나, 지금 화면 표시는 머리(page)와 그 줄(true).
+ await expect(nav(page).locator('[aria-current]')).toHaveCount(2);await expect(nav(page).locator('.nav-btn[data-menu-id="files"]')).toHaveAttribute('aria-current','page');
  // 일정 → 사업 보고: [일정] 머리와 [달력]이 둘 다 채워지지 않는다(MTG-프로젝트합치기 3단계: [프로젝트] 줄은 없다).
  await nav(page).locator('.nav-btn[data-view="calendar"]').click();await expect(page.locator('#calendarView')).toBeVisible();await seen('달력');
  // NAV-조직사업하위줄: [조직·사업] 아래 하위 줄이 생겨 [일정]·[달력]처럼 채워지는 것은 지금 화면 하위 줄 하나(머리 줄은 채우지 않음).
@@ -90,7 +94,8 @@ for(const theme of ['olive','khaki','army']){
   expect(await bg(tabs.locator('button:not([aria-current]) svg').first())).toBe('rgba(0, 0, 0, 0)');
   // 메뉴로 닿는 화면: 하단바에 칸이 없으니 아무 칸도 칠하지 않는다(UI-화면정리 C5, S48-30 — 위쪽 제목이 지금 메뉴).
   // NAV-잊지말기메뉴뺌: 운영자 저장값의 하단바 잊지 말기 자리에 [노트]가 서서 노트 안 화면(hwp)은 [노트] 칸 — 메뉴 창 화면은 사진으로 본다.
-  for(const view of ['library','photos','files']){
+  // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바라, 하단바에 칸이 없는 화면은 [메뉴] 창 계정 줄이 여는 화면(내 프로필·설정)이다.
+  for(const view of ['profile','settings']){
    await page.evaluate(v=>window.KPTURouter.go(v),view);await expect(page.locator(`#${view}View`)).toBeVisible();
    await expect(tabs.locator('[aria-current="page"]')).toHaveCount(0);await expect(tabs.locator('#mobileMenuTab')).not.toHaveAttribute('aria-current','page');
    expect(await bg(tabs.locator('#mobileMenuTab svg'))).toBe('rgba(0, 0, 0, 0)');
@@ -104,13 +109,15 @@ for(const theme of ['olive','khaki','army']){
  });
 }
 
-test('폰 390: 메뉴 판 타일 열이 같은 모양이고 낮다(FILES-클라우드탐색기 ④: 파일 추가, OUTSIDE-바깥성명 ④: 바깥 성명 추가, CALL·TG: 통화·텔레그램 소식 추가, PRESS-자료실편입: 성명·보도자료 삭제, PHOTO-사진메뉴: 사진 추가, MTG-프로젝트합치기 3단계: 사업 보고는 하단바로)',async({page})=>{
+test('폰 390: 메뉴 창 줄이 같은 모양이고 낮다(MENU-폰막대 요청 4123번: 메뉴 칸은 모두 하단바라 창에는 계정 줄만)',async({page})=>{
  const errors=await open(page,390);
  await page.locator('#mobileMenuTab').click();await expect(page.locator('#mobileMenu .mobile-menu-panel')).toBeVisible();
- const tiles=page.locator('#mobileMenu .mobile-menu-panel nav button');await expect(tiles).toHaveCount(3); /* NAV-잊지말기메뉴뺌: 노트는 저장값의 하단바 잊지 말기 자리로. NAV-파일안브리핑: 파일·사진·읽기(자료 요약은 [파일] 안). NAV-파일·읽기합침(옛 칸은 합침, 통화·텔레그램은 계정 줄) */ // S71-61: HWP 편집 빠짐(10). NOTE-게시 ③: 공유 페이지 빠짐(11). S68-09 READ-읽을거리함: 읽을 거리 추가(12). S48-27: 뉴스 클리핑은 Now 탭으로(한 칸 줄어 11), BRIEF-브리핑룸 ③: 브리핑 룸 추가(12), MULTI-처음쓰는사람 ④: 원장 메뉴 빠짐(11)
- // S48-6b(#1708 질문 4): 메뉴 줄은 보이는 36px, 누르는 범위(::after) 44px.
- const look=await tiles.evaluateAll(els=>els.map(e=>{const s=getComputedStyle(e),a=getComputedStyle(e,'::after'),h=e.getBoundingClientRect().height;return {bg:s.backgroundColor,color:s.color,border:s.borderTopColor,h:Math.round(h),touch:Math.round(h-parseFloat(a.top)-parseFloat(a.bottom))}}));
- for(const t of look){expect(t).toEqual(look[0]);expect(t.h).toBeLessThanOrEqual(60);expect(t.h).toBe(36);expect(t.touch).toBe(44)}
+ await expect(page.locator('#mobileMenu .mobile-menu-panel nav')).toHaveCount(0);
+ const rows=page.locator('#mobileMenu .mobile-menu-settings .account-action:visible');
+ expect(await rows.count()).toBeGreaterThanOrEqual(3);
+ // 줄은 보이는 32px, 누르는 범위(::after) 44px — 모두 같은 모양.
+ const look=await rows.evaluateAll(els=>els.map(e=>{const s=getComputedStyle(e),a=getComputedStyle(e,'::after'),h=e.getBoundingClientRect().height;return {bg:s.backgroundColor,color:s.color,h:Math.round(h),touch:Math.round(h-parseFloat(a.top)-parseFloat(a.bottom))}}));
+ for(const t of look){expect(t).toEqual(look[0]);expect(t.h).toBe(32);expect(t.touch).toBe(44)}
  expect(errors).toEqual([]);
 });
 

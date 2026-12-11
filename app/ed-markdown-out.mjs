@@ -86,6 +86,11 @@ function blocks(list, depth = 0, top = false) {
       }
       // NOTE-노션편집 ①(나) 접기: markdown has no fold — the ▸ line and what is under it, as plain blocks.
       case 'toggle': out.push(...blocks(node.content, depth, top)); break;
+      // 좌우 칸(요청 3681): markdown에는 칸이 없다 — 왼쪽 칸, 그다음 오른쪽 칸 블록 차례로.
+      case 'columns': case 'column': out.push(...blocks(node.content, depth, top)); break;
+      // NTR2 기록 노트: 날짜 줄은 '**날짜** 한 줄', 상세·결과는 안의 블록 그대로.
+      case 'record_line': case 'date_line': { const text = inline(node.content).trim(); out.push([(node.attrs?.date ? `**${node.attrs.date}** ` : '') + text]); break; }
+      case 'record_detail': case 'record_body': out.push(...blocks(node.content, depth, top)); break;
       case 'horizontal_rule': out.push(['---']); break;
       case 'vertical_rule': out.push(['│']); break; // markdown has no vertical line: one box-drawing bar
       case 'code_block': {

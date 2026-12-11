@@ -27,13 +27,14 @@ export function toast(message) {
 // [📎 첨부] row under the text: the basket picker part on a file batch. Returns {node, picker, pending(), sent}.
 // going(job): UX-먼저묻고뒤에처리 — files already saved and now going up behind the screen for this row's note or update
 // (the shared upload rows: bar · % · ✕, a failure with [다시]); the chosen-file list above shows only what is not saved yet.
-export function attachRow({id, getBatch, isBusy, say, going = null}) {
+// existing: 같은 자료 안내의 [있는 자료 붙이기](DUP1, 요청 3969) — 노트 창만 켠다(글을 먼저 저장하고 그 노트 id로 붙임).
+export function attachRow({id, getBatch, isBusy, say, going = null, existing = false}) {
   const node = document.createElement('div'), pickerHost = document.createElement('div'), files = document.createElement('div');
   node.dataset.edwAttach = ''; files.dataset.edwAttachFiles = '';
   node.append(pickerHost, files);
   let sent = null;
   if (going) { const host = document.createElement('div'); host.dataset.edwAttachSent = ''; node.append(host); sent = mountUploadRows(host, {has: going}); }
-  const picker = mountBasketPicker(pickerHost, {id, filesHost: files, dropTarget: node, getBatch, isBusy, onChange: () => say(''), onError: say});
+  const picker = mountBasketPicker(pickerHost, {id, filesHost: files, dropTarget: node, getBatch, isBusy, onChange: () => say(''), onError: say, existing});
   return {node, picker, sent, pending: () => getBatch().entries.filter(entry => entry.kind !== 'success').length};
 }
 // S48-30 잘림: 폴더 이름은 8글자까지 다 보이고 그보다 길면 뒤를 '…'로 줄인다(▾는 늘 보임). 버튼은 줄어들지 않고 제목 칸이 양보한다(ed-window.css).
@@ -73,15 +74,19 @@ function titleRow({value = '', folder = null, target = null, placeholder = '제�
 
 // NOTE-주소로 가져오기 2단계(안 A, 시안 docs/design/mockups/note-import-by-url.html): 새 노트 창 제목 줄 아래 주소 칸 [주소 | 가져오기].
 // 이 줄은 모양만 만든다: 누르면 run(주소 글자)를 부른다. 주소 칸의 Enter도 [가져오기]다(저장이 아님).
-function importRow({run}) {
+// NOTE-파일로노트(사용자 결정 2026-12-10 가 D): 같은 줄 끝 [파일] — PDF·한글(HWP·HWPX)을 골라 원문 그대로 노트 나무로 만든다(doc-note-import.js, 뒤에서).
+function importRow({run, runFile}) {
   const node = document.createElement('div'); node.className = 'edw-import-row'; node.dataset.edwImport = '';
   const label = document.createElement('label'); label.className = 'a11y-only'; label.htmlFor = 'edwNoteUrl'; label.textContent = '가져올 글의 주소';
   const input = document.createElement('input');
   input.id = 'edwNoteUrl'; input.type = 'url'; input.inputMode = 'url'; input.autocomplete = 'off'; input.autocapitalize = 'off'; input.spellcheck = false;
   input.dataset.edwUrl = ''; input.dataset.enterField = 'off'; input.placeholder = '주소를 넣으면 글을 가져와요 (https://…)'; input.setAttribute('enterkeyhint', 'go');
   const button = document.createElement('button'); button.type = 'button'; button.className = 'secondary'; button.dataset.edwImportRun = ''; button.textContent = '가져오기';
-  node.append(iconNode('link', {size: 16}), label, input, button);
+  const file = document.createElement('button'); file.type = 'button'; file.className = 'secondary'; file.dataset.edwImportFile = ''; file.textContent = '파일';
+  file.title = 'PDF·한글(HWP·HWPX) 파일로 노트 만들기'; file.setAttribute('aria-label', 'PDF·한글 파일로 노트 만들기');
+  node.append(iconNode('link', {size: 16}), label, input, button, file);
   button.addEventListener('click', () => run());
+  file.addEventListener('click', () => runFile());
   input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); run(); } });
   return {node, input, button};
 }
@@ -211,7 +216,8 @@ export function openNoteWindow({text = '', title = '새 노트', rt = window.KPT
   const blockSwitch = blocks && !target ? {on: blockOn, onToggle: on => { blockOn = !!on; viewPrefs.set('note_blocks', blockOn, {rejectable: true}); }} : null;
   // The title box's Enter goes on to the text (it is not a save).
   head.input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); handle?.editor?.focus(); } });
-  const files = attachRow({id: 'edwNoteAttach', getBatch: batch, isBusy: () => busy || !!upload?.isBusy?.(), say: message => { upload?.onChange?.(); say(message); }});
+  // DUP1: 이 창의 첨부 묶음일 때만 [있는 자료 붙이기](빠른 입력칸 묶음은 그 칸의 다른 저장 길로도 나가므로 끄고 둔다).
+  const files = attachRow({id: 'edwNoteAttach', getBatch: batch, isBusy: () => busy || !!upload?.isBusy?.(), say: message => { upload?.onChange?.(); say(message); }, existing: !upload});
   // 저장을 누른 뒤 글 안 사진·파일이 새 노트의 첨부로 올라가는 동안: 첨부 줄 위에 같은 올리는 줄(사진은 흐린 미리보기 위 막대).
   const waitingHost = document.createElement('div');
   files.node.prepend(waitingHost);
@@ -241,7 +247,26 @@ export function openNoteWindow({text = '', title = '새 노트', rt = window.KPT
       say(error?.message && /[가-힣]/.test(error.message) ? error.message : '가져오기를 시작하지 못했어요. 다시 눌러 주세요.');
     }
   }
-  const urlRow = target ? null : importRow({run: () => void runImport()});
+  // NOTE-파일로노트: [파일] = 파일을 고르면 맨 위 노트를 바로 만들고 읽기·나누기·사진 올리기는 뒤에서 한다(창 닫기·쓰던 글 처리는 [가져오기]와 같다).
+  async function runFile() {
+    if (rt.session.read()?.user?.id !== owner) { say('로그인 정보가 바뀌었어요. 다시 열어 주세요.'); return; }
+    const {pickDocFile, startDocNote} = await import('./doc-note-import.js');
+    pickDocFile(async file => {
+      say('');
+      try {
+        const folderId = noteFolder?.get?.() || null;
+        const note = await startDocNote({file, folder: folderId ? {id: folderId, name: noteFolder.label()} : null, rt});
+        if (!handle || handle.closed) return;
+        if (handle.changed) { say('노트로 만드는 중이에요. 끝나면 알려 드릴게요. 쓰던 글은 그대로예요.'); return; }
+        saved = {kind: 'note', id: note.id, imported: true};
+        handle.close();
+      } catch (error) {
+        if (handle?.closed) return;
+        say(error?.message && /[가-힣]/.test(error.message) ? error.message : '파일로 노트를 만들지 못했어요. 다시 해 주세요.');
+      }
+    });
+  }
+  const urlRow = target ? null : importRow({run: () => void runImport(), runFile: () => void runFile()});
   const headNode = urlRow ? document.createElement('div') : head.row;
   if (urlRow) { headNode.className = 'edw-head-wrap'; headNode.append(head.row, urlRow.node); }
   async function addTo({value, typed, heading}) {
@@ -305,7 +330,7 @@ export function openNoteEditWindow({value, photos, files: edFiles = null, save, 
   let handle = null, savedTitle = title, savedFolder = folder?.get?.() || null;
   const head = titleRow({value: title, folder, placeholder: '제목'});
   head.input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); handle?.editor?.focus(); } });
-  const files = attach ? attachRow({id: 'edwNoteEditAttach', getBatch: attach.getBatch, isBusy: attach.isBusy, going: attach.going || null, say: message => handle?.say(message)}) : null;
+  const files = attach ? attachRow({id: 'edwNoteEditAttach', getBatch: attach.getBatch, isBusy: attach.isBusy, going: attach.going || null, say: message => handle?.say(message), existing: true}) : null;
   const extra = () => ({title: head.input.value, folder: folder ? (folder.get() || null) : undefined});
   handle = openEdWindow({title: '큰 창에서 수정', doc: value, keepOpen: true, limit: NOTE_TEXT_MAX, head: head.row, foot: files?.node || null, shortcuts: true, photos, files: edFiles, blocks, noteLinks, tasks,
     dirty: () => (files?.pending() || 0) > 0 || head.input.value !== savedTitle || (!!folder && (folder.get() || null) !== savedFolder), placeholder: '노트 본문을 쓰세요',

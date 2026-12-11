@@ -5,6 +5,9 @@ import {iconNode} from './tree-icons.js';
 import {waitEl} from './wait-state.js';
 import {noteSource, failInfo, sourceLabel, sourceByline, fetchedText, askLinkImport, linkOnlyUrl} from './note-import-model.mjs';
 import {isImporting, importFailReason, retryNoteImport, keepUrlOnly, importIntoNote, declineLinkImport} from './note-import.js';
+// NOTE-파일로노트: 파일로 만든 맨 위 노트도 같은 칸(한 곳에서만 그린다) — 만드는 중 한 줄 / 실패·멈춤 안내 + [다시 시도].
+import {readFileSource, failText, progressText} from './doc-note-import-model.mjs';
+import {isMakingDocNote, docNoteProgress, docNoteFailReason, pickDocNoteAgain} from './doc-note-import.js';
 
 const el = (tag, cls, text) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text != null) node.textContent = text; return node; };
 
@@ -24,6 +27,8 @@ export function noteImportState(note) {
 export function paintNoteSource(host, note, {rt = window.KPTURuntime, onChange = () => {}, say = () => {}} = {}) {
   const {source, busy, fail} = noteImportState(note);
   host.replaceChildren();
+  const file = source ? null : readFileSource(note);
+  if (file) return paintFileSource(host, note, file, {rt});
   // NOTE-링크원문: 원문 정보가 없는 링크 노트(폰 공유·빠른 입력 등으로 만든 것)는 자동으로 가져오지 않고 맨 위 작은 한 줄로 묻는다.
   // [가져오기] = 같은 가져오기 한 길(importIntoNote), [괜찮아요] = 그 노트에서는 다시 묻지 않음(서버에 남김).
   if (!source && askLinkImport(note)) { host.hidden = false; host.append(askLine(note, {rt, onChange, say})); return {busy: false}; }
@@ -84,4 +89,23 @@ function askLine(note, {rt, onChange, say}) {
   });
   acts.append(go, no); line.append(acts);
   return line;
+}
+
+// 파일로 만든 맨 위 노트(metadata.source.kind 'file'). 반환 {busy}: 끝나지 않은 동안 본문 자리('만드는 중이에요' 글)를 감춘다.
+function paintFileSource(host, note, file, {rt}) {
+  if (file.state === 'ok') { host.hidden = true; return {busy: false}; }
+  host.hidden = false;
+  if (isMakingDocNote(note.id)) {
+    const line = el('p', 'ni-prog', `${progressText(docNoteProgress(note.id)) || '노트로 만드는 중'} · 이 화면을 나가도 계속해요`); line.setAttribute('role', 'status'); line.dataset.dnBusy = '';
+    host.append(line);
+    return {busy: true};
+  }
+  // 서버에 '읽는 중·저장하는 중'으로 남았는데 이 접속에 그 일이 없으면 창을 닫아 멈춘 것이다.
+  const reason = docNoteFailReason(note.id) || (file.state === 'failed' ? file.reason : 'stopped') || 'stopped';
+  const line = el('div', 'ni-warn'); line.setAttribute('role', 'status'); line.dataset.dnFail = reason;
+  line.append(el('span', 'ni-warn-text', failText(reason) + (reason === 'stopped' ? '' : ' 원본 파일은 첨부에 그대로 있어요.')));
+  const acts = el('span', 'ni-warn-acts'), retry = el('button', 'secondary', '다시 시도'); retry.type = 'button'; retry.dataset.dnRetry = '';
+  retry.addEventListener('click', () => pickDocNoteAgain({id: note.id, rt}));
+  acts.append(retry); line.append(acts); host.append(line);
+  return {busy: true};
 }

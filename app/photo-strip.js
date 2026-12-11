@@ -27,7 +27,7 @@ import {openBarMenu} from './photo-bar-menu.js'; // PHOTO-아래줄정돈(S49-34
 import {photoActButtons} from './photo-act-bar.mjs'; // PHOTO-크게보기메뉴통일(S49-23): 아래 버튼줄 그리기는 고르기 줄과 같은 코드 하나
 import {partStyles} from './part-styles.js';
 import {locationText, LOCATION_SEP} from './photo-location-model.mjs';
-import {chipsOf, splitWords, planAdd, planRemove, planRestore, planEdit, chipName} from './photo-words-model.mjs'; // S73-140: 정보 칸 '찾는 말' 칩 순서·숨김 규칙은 정보 수정 창과 같은 한 곳
+import {chipsOf, splitWords, planAdd, planRemove, planRestore, planEdit, chipName, suggestWords, suggestName} from './photo-words-model.mjs'; // S73-140: 정보 칸 '찾는 말' 칩 순서·숨김 규칙은 정보 수정 창과 같은 한 곳
 // S67-41: 이 부품의 모양 파일(part-styles.js 표)을 부품이 열리기 전에 붙인다 — 화면 모양 목록에 없어도 꾸밈 없이 그려지지 않게.
 await partStyles('photo-strip');
 
@@ -79,11 +79,11 @@ export const photoStripWordsChanged = () => viewer?.wordsChanged?.();
 //  (PHOTO-정보위치, 선택) location(item) → null(줄 없음) | {parts:[이름…], open?()} | Promise<그것 | null>: '출처' 아래 '위치' 줄.
 //   Promise면 줄 자리를 먼저 잡고(빈 칸) 오면 채운다(줄 수가 바뀌지 않게). 한 번 받은 길은 이 크게 보기 메모리에만 둔다.
 //  (S73-140 PHOTO-정보찾는말, 선택) words(item) → Promise<[{word, origin}]>: '위치' 아래 '찾는 말' 줄(숨김 아닌 말 칩, 자동 = 점선 + '자동', 직접 = 색).
-//   말이 없으면 줄을 그리지 않는다. 사진을 보일 때(앞뒤 장까지) 미리 받아 두고, 정보 칸은 받은 뒤 한 번에 그린다(받는 동안 앞 칸 자리를 그대로 두고 안 보이게).
+//   말이 없으면 줄을 그리지 않는다(단 wordsEdit이 있고 words(item)이 null이 아니면 빈 줄 + [+], PHO3). 사진을 보일 때(앞뒤 장까지) 미리 받아 두고, 정보 칸은 받은 뒤 한 번에 그린다(받는 동안 앞 칸 자리를 그대로 두고 안 보이게).
 //   findWord(word)가 있으면 칩이 단추 — 누르면 크게 보기를 닫고 그 낱말로 사진 찾기(부르는 화면의 찾기 길).
 //   길이 길면 앞을 '…'로 줄이고 '…'를 누르면 전체, 길을 누르면 open()(그 폴더 열기 — 크게 보기는 닫는다). open이 없으면 글자만.
 //  isStarred(item), toggleStar(item): 별표(서버 저장은 부르는 쪽)
-//  deletable(item) → {ok, title}, take(item) → token|null(목록에서 빼고 다시 그림), restore(token), commit(token, {keepalive}) → Promise,
+//  deletable(item) → {ok, title, remain?}, take(item) → token|null(목록에서 빼고 다시 그림), restore(token), commit(token, {keepalive}) → Promise,
 //  errorText(error), onError(text): 닫힌 뒤 실패 알림, onClose({starChanged, restore})
 //  (PHOTO-사진메뉴 2차, 선택) play(item) → Promise<주소>: item.video면 칸 위 ▶를 누를 때 받아 <video>로 재생(주소는 메모리에만, 닫으면 버림).
 //  (PHOTO-전체화면확대, 선택) hires(item) → Promise<주소 | {url, revoke}>: 확대할 때 받을 원본 해상도 그림 주소. revoke:true면 다 쓰고 놓는다(blob:).
@@ -101,7 +101,7 @@ export const stripPrio = (d, dir = 1) => stripPrioOf(d, dir);
 export function openPhotoStrip(opts) {
   const {host, list, index, title, layerName = 'diary-photo', element, label, when, caption = () => '', info, original, isStarred, toggleStar,
     deletable, take, restore, commit, errorText = () => '삭제하지 못했어요.', onError, onClose, play = null, download = null, badge = () => '', hires = null,
-    editable = null, edit = null, choose = null, diary = null, acts = null, location = null, words = null, findWord = null, wordsEdit = null} = opts;
+    editable = null, edit = null, choose = null, diary = null, acts = null, location = null, words = null, findWord = null, wordsEdit = null, suggest = null} = opts;
   const first = list();
   if (!first[index] || viewer) return null;
   let items = first.slice(), at = index, noteTimer = null, dir = 1, near = new Set();
@@ -197,28 +197,41 @@ export function openPhotoStrip(opts) {
   };
   // S73-140 PHOTO-정보찾는말: 사진마다 찾는 말 한 번만 묻는다(id → 칩 줄 [] | 'wait'). 이 크게 보기 메모리에만(원본은 서버 표).
   const wordRows = new Map();
+  const WORDS_NONE = 'none'; // 붙일 수 없는 사진(출처 모름 등)
+  // PHO3 ③: 사진마다 추천 재료 {near:[가까운 사진의 내 말 줄], skips:[거절한 말]}, 이 크게 보기에서 ✕로 거절한 말(서버 저장 실패해도 여기선 안 보임).
+  const sugNear = new Map(), sugOff = new Map();
+  const sugOf = (item, rows) => {
+    const n = sugNear.get(item?.id);
+    if (!n || !canWordEdit(item)) return [];
+    return suggestWords(rows, n.near, [...(n.skips || []), ...(sugOff.get(item.id) || [])]);
+  };
   const WORDS_WAIT_MS = 4000; // 이보다 늦으면 '없음'으로 보고 칸을 그린다(정보 칸이 오래 비지 않게)
   const wordsOf = item => {
     if (typeof words !== 'function' || !item) return [];
     if (wordRows.has(item.id)) return wordRows.get(item.id);
     let r;
     try { r = words(item); } catch { r = null; }
-    if (!r || typeof r.then !== 'function') { const v = Array.isArray(r) ? r : []; wordRows.set(item.id, v); return v; }
+    // PHO3(요청 4092번 ①): words(item)가 null이면 찾는 말을 붙일 수 없는 사진 — 줄을 그리지 않는다(빈 줄·[+]도 없음).
+    if (r === null || r === undefined) { wordRows.set(item.id, WORDS_NONE); return WORDS_NONE; }
+    if (typeof r.then !== 'function') { const v = Array.isArray(r) ? r : []; wordRows.set(item.id, v); return v; }
     wordRows.set(item.id, 'wait');
-    const done = v => {
+    const done = (v, near = null) => {
       if (wordRows.get(item.id) !== 'wait') return;
       wordRows.set(item.id, Array.isArray(v) ? v : []);
+      if (near) sugNear.set(item.id, near);
       if (viewer?.box === box && items[at]?.id === item.id) paintInfo();
     };
     const timer = setTimeout(() => done([]), WORDS_WAIT_MS);
-    r.then(v => v, () => []).then(v => { clearTimeout(timer); done(v); });
+    // PHO3 ③: 가까운 사진 추천 재료도 같이 받는다(정보 칸은 둘 다 온 뒤 한 번에 그림). 추천을 못 받으면 추천만 없이.
+    const sug = canWordEdit(item) && typeof suggest?.list === 'function' ? Promise.resolve().then(() => suggest.list(item)).then(v => v, () => null) : Promise.resolve(null);
+    Promise.all([r.then(v => v, () => []), sug]).then(([v, near]) => { clearTimeout(timer); done(v, near); });
     return 'wait';
   };
   // PHOTO-찾는말고치기: 정보 칸 칩 그 자리 고치기(결정 docs/design/standard-interactions.md V3).
   // wedit = {id(사진), all(꾹 눌러 흔들리는 상태), input(입력칸이 된 칩 id | 'new' | null), focus}. 이 크게 보기 메모리에만(서버 저장은 wordsEdit.apply).
   let wedit = null, wordChain = Promise.resolve(), holdSwallow = false, holdTimer = 0;
   const canWordEdit = item => !!wordsEdit && !!item && typeof words === 'function';
-  const wordsDd = (list, edit) => {
+  const wordsDd = (list, edit, sug = []) => {
     const dd = document.createElement('dd'); dd.dataset.stripWords = '';
     if (edit) dd.dataset.editing = edit.all ? 'all' : 'one';
     const box2 = document.createElement('span'); box2.className = 'pi-chips';
@@ -249,6 +262,17 @@ export function openPhotoStrip(opts) {
       if (chip.tagName === 'BUTTON') { chip.type = 'button'; chip.setAttribute('aria-label', `${chipName(r)}, ${canWordEdit(items[at]) ? '메뉴 열기' : '이 말로 사진 찾기'}`); }
       chip.append(w); box2.append(chip);
     }
+    // PHO3 ③: 추천 칩(점선·'추천') — 누르면 내 말로 붙음, ×는 이 사진에 다시 추천 안 함. 고치는 중에는 그리지 않는다.
+    if (!edit) for (const word of sug) {
+      const chip = document.createElement('span'); chip.className = 'pi-chip sug'; chip.dataset.stripSug = word;
+      const w = document.createElement('span'); w.className = 'pi-chip-word';
+      w.append(Object.assign(document.createElement('em'), {textContent:'추천'}), document.createTextNode(word));
+      const open = Object.assign(document.createElement('button'), {type:'button', className:'pi-chip-open'});
+      open.dataset.stripSugAdd = word; open.setAttribute('aria-label', `${suggestName(word)}, 붙이기`); open.append(w);
+      const x = Object.assign(document.createElement('button'), {type:'button', className:'pi-chip-x', textContent:'×'});
+      x.dataset.stripSugX = word; x.setAttribute('aria-label', `${suggestName(word)}, 다시 추천 안 함`);
+      chip.append(open, x); box2.append(chip);
+    }
     if (edit?.input === 'new') {
       const input = Object.assign(document.createElement('input'), {type:'text', className:'pi-chip-input', maxLength:200, autocomplete:'off', enterKeyHint:'done'});
       input.dataset.stripWordInput = 'new'; input.setAttribute('aria-label', '추가할 찾는 말'); box2.append(input);
@@ -273,13 +297,15 @@ export function openPhotoStrip(opts) {
       const at2 = rows.findIndex((el, i) => i % 2 === 0 && el.textContent === '출처');
       rows.splice(at2 >= 0 ? at2 + 2 : rows.length, 0, ...row('위치', locationDd(item, loc)));
     }
-    // '찾는 말'은 '위치' 바로 아래(위치가 없으면 출처 아래, 둘 다 없으면 끝). 말이 없으면 줄 없음.
+    // '찾는 말'은 '위치' 바로 아래(위치가 없으면 출처 아래, 둘 다 없으면 끝).
+    // PHO3(요청 4092번 ①, 2026-12-11 사용자 결정 — S73-140 '없으면 줄 없음'을 바꿈): 그 자리에서 고칠 수 있는 사진이면 말이 없어도 줄을 늘 그리고 끝에 [+].
+    // 고칠 수 없는 화면(wordsEdit 없음)·붙일 수 없는 사진은 예전처럼 말이 있을 때만.
     if (wedit && wedit.id !== item.id) wedit = null;
     const live = chipsOf(wl);
-    if (live.length || (wedit && wedit.id === item.id)) {
+    if (live.length || (wedit && wedit.id === item.id) || (wl !== WORDS_NONE && canWordEdit(item))) {
       const names = rows.filter((el, i) => i % 2 === 0).map(el => el.textContent);
       const after = names.lastIndexOf('위치') >= 0 ? names.lastIndexOf('위치') : names.lastIndexOf('출처');
-      rows.splice(after >= 0 ? after * 2 + 2 : rows.length, 0, ...row('찾는 말', wordsDd(live, wedit)));
+      rows.splice(after >= 0 ? after * 2 + 2 : rows.length, 0, ...row('찾는 말', wordsDd(live, wedit, sugOf(item, Array.isArray(wl) ? wl : []))));
     }
     const hadFocus = infoEl.contains(document.activeElement);
     infoEl.replaceChildren(...rows);
@@ -312,7 +338,7 @@ export function openPhotoStrip(opts) {
   });
   const toggleInfo = () => { infoEl.hidden = !infoEl.hidden; infoBtn?.setAttribute('aria-expanded', String(!infoEl.hidden)); paintInfo(); };
   // 정보 수정 창에서 찾는 말이 바뀌면 지금 사진 것을 버리고 다시 받는다(받는 동안 칸은 그 자리 그대로).
-  const wordsChanged = () => { const item = items[at]; if (!item) return; wordRows.delete(item.id); wordsOf(item); paintInfo(); };
+  const wordsChanged = () => { const item = items[at]; if (!item) return; wordRows.delete(item.id); sugNear.delete(item.id); wordsOf(item); paintInfo(); };
   // ---- PHOTO-찾는말고치기: 칩 한 번 누르기 = 메뉴, 꾹 누르기 = 흔들리는 고치는 상태, 입력은 즉시 서버 저장 ----
   const WORD_FAIL = '찾는 말을 저장하지 못했어요';
   const repaintKeep = () => {
@@ -393,6 +419,22 @@ export function openPhotoStrip(opts) {
     if (!canWordEdit(item)) return false;
     if (holdSwallow && t.closest('[data-strip-word]')) { holdSwallow = false; return true; } // 꾹 누른 손가락을 뗄 때 따라오는 클릭 하나
     if (wedit && !t.closest('.pi-chip,[data-strip-word-add]')) { endWordEdit(); return false; } // 아무 곳 누르면 확정(눌린 것은 그대로 이어서)
+    // PHO3 ③: 추천 칩 누르기 = 내 말로 붙이기(서버 저장), × = 이 사진에 다시 추천 안 함(서버 기록, 못 적어도 이 크게 보기에선 숨김).
+    const sa = t.closest('[data-strip-sug-add]');
+    if (sa) {
+      const word = sa.dataset.stripSugAdd, op = planAdd(wordRowsOf(item), word);
+      sugOff.set(item.id, [...(sugOff.get(item.id) || []), word]); // 저장을 기다리는 동안 두 번 눌리지 않게 추천에서 바로 뺀다
+      if (op.op !== 'none') void runWordOps(item, [op]); else paintInfo();
+      return true;
+    }
+    const sx = t.closest('[data-strip-sug-x]');
+    if (sx) {
+      const word = sx.dataset.stripSugX;
+      sugOff.set(item.id, [...(sugOff.get(item.id) || []), word]);
+      paintInfo();
+      Promise.resolve().then(() => suggest?.skip?.(item, word)).catch(() => {});
+      return true;
+    }
     const x = t.closest('[data-strip-word-x]');
     if (x) {
       const row = wordRowsOf(item).find(r => r.id === x.dataset.stripWordX);
@@ -523,12 +565,14 @@ export function openPhotoStrip(opts) {
   }
   function plainDelete(item) {
     if (viewer?.box !== box || items[at] !== item) return; // 고르는 사이 다른 장으로 넘겼거나 닫았다
+    // PHO2: deletable이 remain(같은 사진이 다른 곳에 남는다는 한 줄)을 주면 알림 끝에 붙인다 — 폰은 단추 설명이 안 보인다. 목록에서 빼기 전에 읽는다.
+    const remain = deletable(item)?.remain || '';
     if (pending) commitPending(); // 앞서 지운 사진은 지금 보낸다(되돌리기는 마지막 한 장만)
     const token = take(item);
     if (!token) return;
     pending = {token, id:item.id, commit, restore, errorText, onError, timer:setTimeout(() => commitPending(), UNDO_MS)};
     reload(null);
-    if (viewer) { clearTimeout(noteTimer); noteText('휴지통으로 옮겼어요'); viewer.undoShown(true); }
+    if (viewer) { clearTimeout(noteTimer); noteText(remain ? `휴지통으로 옮겼어요 · ${remain}` : '휴지통으로 옮겼어요'); viewer.undoShown(true); }
   }
   // OD-공유고침: [공유]는 화면에 이미 뜬 그림의 바이트를 바로 넘긴다(photo-share.js). 아직 안 떴을 때만 '사진 받는 중…'을 띄우고 뜨면 넘긴다.
   // 원드라이브 그림 주소는 로그인 없이 열리는 임시 주소라 링크로 넘기지 않는다.

@@ -301,10 +301,13 @@ test('duplicate existing/new Drive ID is refused without deleting the pre-existi
   assert.equal((await send(h,{fields:{note_id:NOTE}})).status,409);
   assert.equal(h.state.note.attachments.length,1);assert.equal(h.calls.drive.some(x=>x.method==='DELETE'),false);
 }));
-test('concurrent note mutation rejects append and cleans new upload instead of overwriting',async()=>{
+// 요청 3669(같은 노트 동시 올리기): 그사이 바뀐 첨부를 덮어쓰지 않는 것은 그대로다. 예전에는 거절(409)하고 올린 파일을 지웠고,
+// 이제는 노트를 다시 읽어 그 첨부 뒤에 이번 첨부를 붙여(같은 판·첨부 목록 비교로) 다시 저장한다 — 다른 첨부도 이번 첨부도 잃지 않는다.
+test('concurrent note mutation is never overwritten: the append re-reads the note and keeps the other attachment',async()=>{
   let h;await using({note:{id:NOTE,workspace_id:WS,attachments:[],updated_at:'old'},delayPut:async()=>{h.state.note.attachments=[attachment('concurrent')];}},async handle=>{
-    h=handle;assert.equal((await send(h,{fields:{note_id:NOTE}})).status,409);
-    assert.deepEqual(h.state.note.attachments,[attachment('concurrent')]);assert.equal(h.calls.drive.filter(x=>x.method==='DELETE').length,1);
+    h=handle;const r=await send(h,{fields:{note_id:NOTE}});assert.equal(r.status,200);
+    assert.equal(h.state.note.attachments.length,2);assert.deepEqual(h.state.note.attachments[0],attachment('concurrent'));
+    assert.deepEqual(r.body.attachments,h.state.note.attachments);assert.equal(h.calls.drive.filter(x=>x.method==='DELETE').length,0);
   });
 });
 test('settings write failure prevents uploads; cleanup failure logs codes only',async()=>{

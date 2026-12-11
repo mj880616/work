@@ -76,7 +76,9 @@ function paint(focusId = '') {
   const list = (name, label) => `<ol class="me-list" data-reorder-list="${name}" aria-label="${esc(label)}">${layout[name].map(id => rowHtml(id, name)).join('')}</ol>`;
   body.innerHTML = `<div class="me-one">`
     + list('bar', '폰 하단바')
-    + `<div class="me-bar-line" role="separator" aria-label="여기까지 폰 하단바"><span>여기까지 폰 하단바</span><small>${layout.bar.length}/${BAR_MAX}칸</small></div>`
+    // MENU-폰막대(요청 4123번): 폰 하단바는 숨긴 메뉴를 뺀 모든 메뉴가 이 창의 순서대로다(menu-model.mjs phoneSplit). 이 줄은 저장되는 앞 칸(n/5칸)과
+    // 나머지의 경계일 뿐이고, 폰 하단바·PC 왼쪽 메뉴 모두 이 줄 위 → 아래 순서로 이어진다(어느 폭에서 고쳐도 같은 글).
+    + `<div class="me-bar-line" role="separator" aria-label="폰 하단바는 숨긴 메뉴를 뺀 모든 메뉴, 이 순서"><span>폰 하단바 · 숨긴 메뉴 빼고 모두 이 순서</span><small>${layout.bar.length}/${BAR_MAX}칸</small></div>`
     + list('rest', '위 메뉴')
     + `<p class="me-sub" aria-hidden="true">아래 붙는 메뉴</p>` + list('tail', '아래 붙는 메뉴')
     + `<p class="me-sub" aria-hidden="true">숨긴 메뉴 ${layout.hidden.length ? `${layout.hidden.length}개` : ''}</p>` + list('hidden', '숨긴 메뉴')

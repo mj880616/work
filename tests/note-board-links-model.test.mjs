@@ -5,7 +5,8 @@ import {readFileSync} from 'node:fs';
 import {parseLink, linksOnBoard, hasLink, validateLabel, sidePoint, nearestSide, resolveSides, linkGeometry, dragPath, linkBox, flipPatch, rectOf, LABEL_MAX,
   endId, endFields, parseText, validateText, bendPoint, bendOf, bendPatch, isBent, isStraight, TEXT_MAX, BEND_SNAP} from '../app/note-board-links-model.mjs';
 import {createBoardLinks, readBoardLinks} from '../app/note-board-links-data.js';
-import {CARD_W, CARD_H} from '../app/note-board-model.mjs';
+// S87-09: 기본 카드 크기가 210×40으로 바뀌어도 이 시험은 '칸 크기에 따른 선 계산'만 보므로 예전 크기(128×34)를 시험 안에서 직접 정한다.
+const CARD_W = 128, CARD_H = 34;
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const row = (over = {}) => ({id:'l1', board_id:'all', from_note:'a', to_note:'b', from_text:null, to_text:null, from_x:null, from_y:null, to_x:null, to_y:null, from_side:null, to_side:null, shape:'line', dash:'solid', ends:'end', label:null, bend_x:null, bend_y:null, color:null, width:null, ...over});
@@ -29,7 +30,7 @@ test('선 위 글자: 앞뒤 빈칸 지움, 비우면 없음, 한 줄·40자까�
   assert.equal(validateLabel('가'.repeat(40)).length, 40);
 });
 test('변 고르기: 네 변 가운데 점, 가까운 변(넓적한 카드 비율 반영), 정하지 않은 변은 서로 마주 보게', () => {
-  const a = rectOf({x:0, y:0}), b = rectOf({x:400, y:0}), below = rectOf({x:0, y:300});
+  const a = rectOf({w:CARD_W, h:CARD_H, x:0, y:0}), b = rectOf({w:CARD_W, h:CARD_H, x:400, y:0}), below = rectOf({w:CARD_W, h:CARD_H, x:0, y:300});
   assert.deepEqual(sidePoint(a, 'top'), {x:CARD_W / 2, y:0}); assert.deepEqual(sidePoint(a, 'right'), {x:CARD_W, y:CARD_H / 2});
   assert.deepEqual(sidePoint(a, 'bottom'), {x:CARD_W / 2, y:CARD_H}); assert.deepEqual(sidePoint(a, 'left'), {x:0, y:CARD_H / 2});
   assert.equal(nearestSide(a, {x:CARD_W + 50, y:CARD_H / 2}), 'right'); assert.equal(nearestSide(a, {x:-50, y:0}), 'left');
@@ -41,9 +42,9 @@ test('변 고르기: 네 변 가운데 점, 가까운 변(넓적한 카드 비�
   assert.deepEqual(resolveSides(a, below, 'left'), ['left', 'top']);
 });
 test('곡선·직선 경로: 시작·끝은 변 가운데, 곡선 손잡이는 변 바깥쪽, 가운데 점은 글자 자리', () => {
-  const a = rectOf({x:0, y:0}), b = rectOf({x:400, y:200});
+  const a = rectOf({w:CARD_W, h:CARD_H, x:0, y:0}), b = rectOf({w:CARD_W, h:CARD_H, x:400, y:200});
   assert.deepEqual(linkGeometry(a, b).from.side, 'bottom', '아래 오른쪽 멀리 있으면 넓적한 카드는 아래 변');
-  const c = linkGeometry(a, rectOf({x:400, y:60}), {shape:'curve'});
+  const c = linkGeometry(a, rectOf({w:CARD_W, h:CARD_H, x:400, y:60}), {shape:'curve'});
   assert.match(c.d, /^M128 17C\d/); assert.equal(c.from.side, 'right'); assert.equal(c.to.side, 'left');
   const [, , , c1x] = c.d.match(/^M([\d.]+) ([\d.]+)C([\d.]+)/).map(Number); assert.ok(c1x > CARD_W, '시작 변(오른쪽) 바깥으로 휜다');
   assert.ok(c.mid.x > 128 && c.mid.x < 400 && c.mid.y > 17 && c.mid.y < 77);
@@ -135,7 +136,7 @@ test('화면 연결: 탭 이름 보드, 저장 길은 서버 표 한 곳, 기기
   assert.match(board, /class="nb-scroll" data-nb-scroll/, '탭 넘김은 data-nb-scroll 안에서 보지 않는다(basket-notes.js)');
   assert.match(notes, /target\.closest\('\[data-nb-scroll\]/);
   assert.match(css, /\.nb-scroll \{[^}]*touch-action:none/);
-  assert.match(css, /\.nb-card \{[^}]*width:128px; height:34px/);
+  assert.match(css, /\.nb-card \{[^}]*width:var\(--ds-board-card-w\); height:var\(--ds-board-card-h\)/);
 });
 
 test('끝: 노트 또는 글 상자 정확히 하나, 옛 표 모양(새 칸 없음)도 받는다', () => {
@@ -166,7 +167,7 @@ test('곡선 지나는 점: 상대 위치 ↔ 좌표, 직선 가까우면 직선
   assert.deepEqual(parseLink(row({bend_x:9, bend_y:0})), row(), '범위 밖은 버림');
   assert.equal(isBent(row({bend_x:0, bend_y:0.1})), true); assert.equal(isStraight(row()), true); assert.equal(isStraight(row({shape:'curve'})), false);
   // 경로: 지나는 점을 t=0.5에서 지나는 2차 곡선, 글자 자리는 그 점.
-  const a = rectOf({x:0, y:0}), b = rectOf({x:400, y:0});
+  const a = rectOf({w:CARD_W, h:CARD_H, x:0, y:0}), b = rectOf({w:CARD_W, h:CARD_H, x:400, y:0});
   const g = linkGeometry(a, b, {bend_x:0.5, bend_y:0.5});
   assert.match(g.d, /^M128 17Q/); const [cx, cy] = g.d.match(/Q([-\d.]+) ([-\d.]+)/).slice(1).map(Number);
   const m = {x:(128 + 400) / 2, y:17 + (400 - 128) * 0.5};

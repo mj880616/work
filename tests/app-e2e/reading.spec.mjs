@@ -2,6 +2,7 @@
 // · [+ 추가](주소 → 넣기 → 기존 note-import로 원문 받아 오기) · 남의 작업공간 줄은 서버가 거절(화면은 한 줄 알림, 요청은 늘 내 작업공간 열쇠).
 // 글·주소는 모두 예시. 서버는 흉내(표는 owner RLS REST, 원문은 Edge note-import).
 import { test, expect } from '@playwright/test';
+import { openRowMenuOn } from './helpers/finger.mjs'; // PCM5: 넓은 화면·마우스는 줄 ⋯ 없이 우클릭·꾹 눌러 고른 뒤 [메뉴]
 import { openHome } from './helpers/home-entry.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
@@ -95,7 +96,7 @@ for (const [label, width] of [['phone-412', 412], ['pc-1280', 1280]]) {
       source_title: '예시 기사 하나', source_media: 'example.com', source_date: null, source_url: 'https://example.com/a', mark_kind: null, mark_color: null, created_at: '2026-11-22T04:00:00Z', updated_at: '2026-11-22T04:00:00Z' });
     await goReading(page, width);
     // 처음은 [전체](S70-24): 두 줄. 칩은 [전체][안 읽음 1][밑줄][메모] — News 기능이 있는 계정(기본 운영자 흉내)도 [News] 칩 없음(S68-29).
-    await expect(list(page).locator('.rd-switch [data-filter-value]')).toHaveText(['전체', '안 읽음 1', '밑줄 1', '메모']); // 밑줄 1 = 저장해 둔 밑줄(V89-HL2 시험 자료)
+    await expect(list(page).locator('.rd-switch [data-filter-value]')).toHaveText(['전체', '안 읽음 1']); // RTB2: 밑줄·메모는 [읽기] 아래 막대(개수 없음)
     await expect(list(page).locator('.rd-row')).toHaveCount(2);
     await list(page).locator('.rd-switch [data-filter-value="unread"]').click();
     await expect(list(page).locator('.rd-row')).toHaveCount(1);
@@ -380,7 +381,7 @@ test('News에서 온 앞부분만 줄: ⋯ [원문 다시 가져오기] → 원�
   });
   await goReading(page, 1280);
   const refetch = async id => {
-    await list(page).locator(`[data-rd-more="${id}"]`).click();
+    await openRowMenuOn(list(page).locator(`.rd-row[data-rd-pick=\"${id}\"]`), '[data-rd-more]');
     await page.locator('#rdRowMenu [data-rd-act="fetch"]').click();
   };
   await refetch(N1);

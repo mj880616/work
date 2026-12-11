@@ -256,19 +256,18 @@ test('메뉴 목록은 한 곳(menu-model.mjs)에서 정의하고 폰 하단바�
   assert.match(read('app/menu-edit.js'), /from '\.\/menu-model\.mjs'/);
   assert.match(read('app/index.html'), /id="menuEditModal"/);
 });
-test('MENU-세칸 · S71-32: 수정 창은 하단바·위 메뉴를 목록 하나로(여기까지 폰 하단바 줄), PC 미리보기 없음, 맨 아래 묶음은 저장된 아래 칸', () => {
+test('MENU-세칸 · S71-32 · MENU-폰막대: 수정 창은 하단바·위 메뉴를 목록 하나로(폰 하단바 줄), PC 미리보기 없음, [메뉴] 창에 메뉴 줄 없음', () => {
   const edit = read('app/menu-edit.js');
   for (const name of ['bar', 'rest', 'tail', 'hidden']) assert.match(edit, new RegExp(`list\\('${name}'`), name);
-  assert.match(edit, /여기까지 폰 하단바/);
+  assert.match(edit, /폰 하단바 · 숨긴 메뉴 빼고 모두 이 순서/); // MENU-폰막대(요청 4123번)
   assert.doesNotMatch(edit, /pcSplit|data-menu-edit-preview|me-pv/, 'PC 왼쪽 메뉴 미리보기 상자 없음');
   const top = read('app/topbar-actions.js');
   assert.doesNotMatch(top, /\['calls','telegram','arsenal'\]\.forEach/, 'PC 맨 아래 묶음 표시를 세 메뉴 이름에 묶어 두지 않는다');
   assert.doesNotMatch(read('app/menu-model.mjs').split('export function pcSplit')[1].split('\n}')[0], /\.feed/, 'pcSplit은 저장값(아래 칸)만 본다');
-  const html = read('app/index.html'), nav = html.slice(html.indexOf('<nav aria-label="더 보기">'), html.indexOf('</nav>', html.indexOf('<nav aria-label="더 보기">')));
-  // NAV-파일·읽기합침: 처음 구성은 아래 칸이 비어(통화·텔레그램은 내 프로필 줄, 아스날은 [읽기] 안) 처음 모양의 [메뉴] 창에도 선이 없다. 선은 아래 칸이 생기면 menu-layout.js가 그린다.
-  assert.equal(nav.indexOf('data-menu-tail-line'), -1, '처음 모양의 [메뉴] 창: 아래 칸이 비어 선 없음');
-  assert.match(read('app/menu-layout.js'), /layout\.tail\.length \? SHEET_TAIL_LINE/);
-  assert.match(read('app/menu-layout.js'), /layout\.tail/);
+  // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 폰 하단바라 [메뉴] 창에는 메뉴 줄·아래 칸 선이 없다(처음 모양도, 그리는 곳도).
+  const html = read('app/index.html');
+  assert.doesNotMatch(html, /<nav aria-label="더 보기">|data-menu-tail-line/);
+  assert.doesNotMatch(read('app/menu-layout.js'), /SHEET_TAIL_LINE|data-sheet-item|moveFromSheet/);
 });
 test('note_sort는 changed·manual 글자만(S49-38 FOLDER-순서·색, DB 20261104201000과 같음)', () => {
   for (const v of ['changed', 'manual']) assert.equal(validValue('note_sort', v), true, v);

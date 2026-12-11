@@ -38,7 +38,7 @@
 @media (prefers-reduced-motion:reduce){ #appView #outsideView :is(.os-switch-dot,.os-switch-dot::after){ transition:none; } }
 
 /* 탭 줄 [전체][사회운동][언론][밑줄]: 공용 ⑤ 보기 바꾸기(.ds-seg) 한 모양(UI-보기탭한모양 S52-17). PC는 위, 폰·폴드 자리는 now.css. 단체 켜고 끄기 칸에서는 감춘다(hidden). */
-#appView #outsideView .os-tabs[hidden],#appView #outsideView [data-os-panel-new][hidden],#appView #outsideView .osq[hidden]{ display:none; }
+#appView #outsideView [data-os-panel-new][hidden],#appView #outsideView .osq[hidden]{ display:none; }
 #appView #outsideView [data-os-panel-new]{ display:flex; flex-direction:column; gap:4px; min-width:0; }
 
 /* 문장 찾기 결과 칸(위 찾기 칸에서 Enter): 거르기 칩 줄 + 결과(문장 하나씩, 앞뒤 문장 흐리게, 칠하기) + 아래 '초안에 쓸 문장 n/5' 줄. */

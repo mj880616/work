@@ -59,7 +59,6 @@ test('읽을 거리 390: 숨긴 글은 머리 ⋯ [숨긴 글]에서 밀어 [다
   const panel = page.locator('#outsideRoot [data-now-hidden]');
   await expect(panel).toBeVisible();
   await expect(panel.locator('.os-src-head b')).toHaveText('숨긴 글');
-  await expect(page.locator('#outsideRoot [data-os-tabs]')).toBeHidden();
   const row = panel.locator('.now-row[data-nw-key="news:c1"]');
   await expect(row).toBeVisible();
   await expect(panel.locator('.now-row')).toHaveCount(1);

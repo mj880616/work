@@ -3,6 +3,8 @@ import { openHome } from './helpers/home-entry.mjs';
 // FOLD-넓은화면 ④(S57-16, 시안 docs/design/mockups/home-fold-two-columns.html '안 1', 명진 선택 11/11 09:51):
 // 홈 [하루] 카드는 폴드 펼침(600~1199px)에서 5:5 두 단 — 왼쪽 [그날 일정 → 할 일], 오른쪽 [오늘 한 일 → 읽을 글·사진 → 재료], 다가오는 일은 두 단 폭 전체 한 줄,
 // 두 단은 한 덩어리로 같이 내림(안쪽 스크롤 없음), 입력 줄은 카드 밖이라 날짜 줄 아래 전체 폭 그대로. 접은 폰(600 미만)·PC(1200~)는 배치가 그대로다.
+// FHM1(요청 #3949, 시안 docs/design/mockups/home-fold-forget-place.html 'B'): 오른쪽 묶음도 접어(display:contents) 줄마다 [일정·할 일 | 오늘 한 일], [사진·읽을 글 | 재료],
+//   맨 아래 잊지 말기 두 칸 폭 — 자세한 자리 시험은 home-fold-forget-place.spec.mjs.
 // 날짜 줄: 요일·날짜를 한 줄('수 11')로, 높이는 옆 단추(‹ › [이번 주])와 같은 32px, 400px 미만 접은 폰은 요일 글자만 숨김.
 // 시계 2026-10-06(화) 10:00 KST(openHome), 가짜 서버·가짜 자료만 쓴다.
 const FOLD = [[690, 1000], [750, 1000], [884, 1104], [1024, 900], [1199, 900]];
@@ -41,7 +43,7 @@ for (const [width, height] of FOLD) {
     const m = await rects(page);
     expect(m.docW).toBeLessThanOrEqual(m.vw);
     expect(m.dayDisplay).toBe('grid');
-    expect(m.rightDisplay).toBe('flex');
+    expect(m.rightDisplay).toBe('contents'); // FHM1: 오른쪽 묶음도 칸마다 자리를 정한다
     // 다가오는 일: 카드 맨 위 두 단 폭 전체 한 줄(일정·오른쪽 칸보다 위).
     expect(m.dday.y).toBeGreaterThanOrEqual(m.day.y - 1);
     expect(m.dday.bottom).toBeLessThanOrEqual(m.sched.y + 1);
@@ -50,16 +52,17 @@ for (const [width, height] of FOLD) {
     expect(Math.abs(m.tasks.x - m.sched.x)).toBeLessThanOrEqual(1);
     expect(m.tasks.y).toBeGreaterThanOrEqual(m.sched.bottom - 1);
     expect(m.tasks.y - m.sched.bottom).toBeLessThanOrEqual(16);
-    // 오른쪽 단: 오늘 한 일이 일정과 같은 줄에서 시작, 재료는 그 아래 같은 단.
+    // 오른쪽 단: 오늘 한 일이 일정과 같은 줄에서 시작, 재료는 그 아래 같은 단(FHM1: 사진·읽을 글과 같은 줄).
     expect(m.done.x).toBeGreaterThanOrEqual(m.sched.right - 1);
     expect(Math.abs(m.done.y - m.sched.y)).toBeLessThanOrEqual(2);
     expect(m.mats.y).toBeGreaterThanOrEqual(m.done.bottom - 1);
     expect(Math.abs(m.mats.x - m.done.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(m.fill.x - m.sched.x)).toBeLessThanOrEqual(1);
     // 5:5(두 단 폭이 같다, 사이 여백·선은 각 단 안쪽 16px) · 두 단이 카드 안쪽 폭을 끝까지 쓴다(오른쪽 단 끝 = 카드 끝 − 안쪽 여백 12px − 테두리).
-    expect(Math.abs(m.sched.w - m.right.w)).toBeLessThanOrEqual(2);
-    expect(Math.abs(m.right.right - (m.day.right - 13))).toBeLessThanOrEqual(2);
+    expect(Math.abs(m.sched.w - m.done.w)).toBeLessThanOrEqual(2);
+    expect(Math.abs(m.done.right - (m.day.right - 13))).toBeLessThanOrEqual(2);
     // 한 덩어리로 같이 스크롤: 두 단 어느 쪽도 안쪽 스크롤 칸이 아니다.
-    const scrolls = await page.evaluate(() => ['.journal-day-right', '.journal-schedule-body', '[data-journal-tasks]'].map(sel => { const e = document.querySelector('#journalRoot ' + sel); const o = getComputedStyle(e).overflowY; return { sel, o, inner: e.scrollHeight > e.clientHeight + 1 && o !== 'visible' }; }));
+    const scrolls = await page.evaluate(() => ['[data-journal-done-day]', '.journal-schedule-body', '[data-journal-tasks]'].map(sel => { const e = document.querySelector('#journalRoot ' + sel); const o = getComputedStyle(e).overflowY; return { sel, o, inner: e.scrollHeight > e.clientHeight + 1 && o !== 'visible' }; }));
     for (const s of scrolls) expect(s.inner, s.sel).toBe(false);
     // 입력 줄은 카드 밖. 761px부터(PC 틀)는 날짜 줄 아래 전체 폭에 있고 카드는 그 아래, 600~760(폰 틀)은 지금처럼 하단 탭 위 고정.
     expect(m.quick).toBe(0);

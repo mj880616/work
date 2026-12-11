@@ -33,8 +33,17 @@ class PhotoClip private constructor(
     private val text: TextRecognizer?,
 ) : AutoCloseable {
 
-    /** 작은 그림(긴 변 480 안) 한 장 → 찾는 말. */
-    fun scan(bitmap: Bitmap): List<PhotoWordsRules.Word> {
+    /** 사진 숫자 묶음 차원(PHO5 닮은 사진 찾기 — 판이 같아야 비교한다). */
+    val dim: Int get() = manifest.dim
+
+    /** 작은 그림(긴 변 480 안) 한 장 → 찾는 말. seen = 사진 숫자 묶음을 받을 곳(PHO5, 닮은 사진 찾기에 다시 씀). */
+    fun scan(bitmap: Bitmap, mine: List<String> = emptyList(), seen: ((FloatArray) -> Unit)? = null): List<PhotoWordsRules.Word> =
+        PhotoClipRules.scan(input(bitmap), ::encode, { readText(bitmap) }, words, dict, lock, manifest, mine, seen)
+
+    /** PHO5: 작은 그림 한 장 → 사진 숫자 묶음만(찾는 말은 이미 만든 사진). 글자 인식은 하지 않는다. */
+    fun look(bitmap: Bitmap): FloatArray = encode(input(bitmap))
+
+    private fun input(bitmap: Bitmap): FloatArray {
         val s = manifest.size
         // build.py prep와 같이: 가운데 자르기 없이 정사각형으로 늘려 맞춤(양선형).
         val scaled = Bitmap.createScaledBitmap(bitmap, s, s, true)
@@ -44,8 +53,7 @@ class PhotoClip private constructor(
         } finally {
             if (scaled !== bitmap) scaled.recycle()
         }
-        val input = PhotoClipRules.pixels(px, s, manifest)
-        return PhotoClipRules.scan(input, ::encode, { readText(bitmap) }, words, dict, lock, manifest)
+        return PhotoClipRules.pixels(px, s, manifest)
     }
 
     private fun encode(input: FloatArray): FloatArray {

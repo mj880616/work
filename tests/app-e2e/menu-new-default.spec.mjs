@@ -5,8 +5,8 @@ import {openHome, OPERATOR_MENU_FEATURES} from './helpers/home-entry.mjs';
 // 메뉴 순서를 저장해 둔 사람(운영자 시험 고정값 OPERATOR_MENU_LAYOUT = 11/13까지의 기본 모양)은 그대로.
 // 화면 사진: SHOT_DIR=docs/design/screens/s62-04a 로 돌릴 때만 남긴다. 합성 값만 쓴다.
 const tabLabels=page=>page.locator('#appView .mobile-tabs > button').evaluateAll(list=>list.map(b=>b.textContent.trim()));
-const sheetIds=page=>page.evaluate(()=>[...document.querySelector('#mobileMenu nav[aria-label="더 보기"]').children]
-  .map(el=>el.matches('[data-menu-tail-line]')?'LINE':el.dataset.menuId||el.dataset.view||el.dataset.basketKindNav||''));
+// MENU-폰막대(요청 4123번): [메뉴] 창에는 메뉴 줄이 없다(모두 하단바).
+const sheetIds=page=>page.evaluate(()=>[...document.querySelectorAll('#mobileMenu nav button')].map(el=>el.dataset.menuId||el.dataset.view||''));
 const pcMain=page=>page.evaluate(()=>{
   const root=document.querySelector('#appNav'),spacer=root.querySelector('.sidebar-spacer');
   return [...root.querySelectorAll('.nav-btn')].filter(el=>el.getClientRects().length&&!(spacer.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING))
@@ -15,25 +15,27 @@ const pcMain=page=>page.evaluate(()=>{
 const shot=async(page,name)=>{if(process.env.SHOT_DIR)await page.screenshot({path:`${process.env.SHOT_DIR}/${name}.png`})};
 
 for(const width of [360,412]){
-  test(`새 계정 폰 하단바 (${width}px): 홈·노트·일정·파일·사진·메뉴, [메뉴] 창은 읽기·조직·사업`,async({page})=>{
+  test(`새 계정 폰 하단바 (${width}px): 홈·노트·일정·파일·사진·읽기·조직·사업·메뉴, [메뉴] 창에 메뉴 줄 없음`,async({page})=>{
     await page.setViewportSize({width,height:900});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await openHome(page,{features:[],menuLayout:null});
-    await expect.poll(()=>tabLabels(page)).toEqual(['홈','노트','일정','파일','사진','메뉴']) // NAV-파일·읽기합침: 자료실 자리는 [파일];
+    await expect.poll(()=>tabLabels(page)).toEqual(['홈','노트','일정','파일','사진','읽기','조직·사업','메뉴']); // MENU-폰막대(요청 4123번)
     await shot(page,`${width}-1-bar`);
     // [노트] 칸을 누르면 노트가 열리고 그 칸이 켜진다.
     await page.locator('.mobile-tabs [data-basket-kind-nav="note"]').click();
     await expect(page.locator('.mobile-tabs [data-basket-kind-nav="note"]')).toHaveAttribute('aria-current','page');
     await expect(page.locator('#basketView')).toBeVisible();
-    // [메뉴] 창: [읽기]가 맨 앞(NAV-잊지말기메뉴뺌: 잊지 말기 칸은 없다 — 홈 줄로만), 노트는 없다(하단바에 있음). 운영자 기능이 없는 계정이라 통화·텔레그램 소식·아스날·News는 없다. [파일]은 모두에게(S62-11 명진 결정).
+    // [메뉴] 창: 메뉴 줄 없음(계정 줄만).
     await page.locator('#mobileMenuTab').click();
     await expect(page.locator('#mobileMenu')).toBeVisible();
-    await expect.poll(()=>sheetIds(page)).toEqual(['read','team']); // NAV-파일안브리핑: 브리핑 룸은 [파일] 안. S71-61: HWP 편집은 메뉴가 아님. NAV-파일·읽기합침: [읽기] 칸
+    expect(await sheetIds(page)).toEqual([]);
     await page.waitForTimeout(400);
     await shot(page,`${width}-2-menu`);
-    await page.locator('#mobileMenu [data-view="team"]').click();
+    await page.keyboard.press('Escape');await expect(page.locator('#mobileMenu')).toBeHidden();
+    // [조직·사업] 칸을 누르면 그 화면이고 그 칸이 켜진다.
+    await page.locator('.mobile-tabs [data-view="team"]').click();
     await expect(page.locator('#teamView')).toBeVisible();
-    await expect(page.locator('.mobile-tabs [aria-current="page"]')).toHaveCount(0);
+    await expect(page.locator('.mobile-tabs [data-view="team"]')).toHaveAttribute('aria-current','page');
     expect(errors).toEqual([]);
   });
 }
@@ -53,9 +55,9 @@ for(const width of [840,1280]){
 test('메뉴 순서를 저장해 둔 사람(운영자)은 그대로: 하단바 홈·노트·일정·조직·사업(저장값의 잊지 말기 자리는 NAV-잊지말기메뉴뺌으로 다른 기본 칸 노트)',async({page})=>{
   await page.setViewportSize({width:412,height:900});
   const {prefs}=await openHome(page,{features:OPERATOR_MENU_FEATURES});
-  await expect.poll(()=>tabLabels(page)).toEqual(['홈','노트','일정','조직·사업','메뉴']);
+  await expect.poll(()=>tabLabels(page)).toEqual(['홈','노트','일정','조직·사업','파일','사진','읽기','메뉴']); // MENU-폰막대: 저장 칸 다음 위 메뉴가 이어짐
   await page.locator('#mobileMenuTab').click();
-  await expect.poll(()=>sheetIds(page)).toEqual(['files','photos','read']) // NAV-파일안브리핑: 저장값 brief는 [파일]로. NAV-파일·읽기합침: 옛 칸은 합쳐 먼저 나온 자리, 통화·텔레그램은 내 프로필 줄(아래 칸이 비어 선도 없음);
+  await expect.poll(()=>sheetIds(page)).toEqual([]) // NAV-파일안브리핑: 저장값 brief는 [파일]로. NAV-파일·읽기합침: 옛 칸은 합쳐 먼저 나온 자리, 통화·텔레그램은 내 프로필 줄(아래 칸이 비어 선도 없음);
   await shot(page,'412-3-saved-operator');
   expect(prefs.patches).toEqual([]);
 });

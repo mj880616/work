@@ -72,9 +72,8 @@ for (const width of [412, 884, 1440]) {
     await expect(page.locator('[data-nb-card="n1"] .nb-title')).toHaveText('가 노트');
     await expect(page.locator('[data-nb-card] .nb-text, [data-nb-card] .nb-folder')).toHaveCount(0);
     const sizes = await cards.evaluateAll(list => list.map(el => [el.offsetWidth, el.offsetHeight]));
-    expect(new Set(sizes.map(s => s.join('x')))).toEqual(new Set(['128x34']));
-    expect(await page.locator('[data-nb-card="n1"]').getAttribute('data-tone')).toBe(await page.locator('[data-nb-card="n3"]').getAttribute('data-tone'));
-    expect(await page.locator('[data-nb-card="n2"]').getAttribute('data-tone')).toBe('none');
+    expect(new Set(sizes.map(s => s.join('x')))).toEqual(new Set(['210x40']));
+    for (const id of ['n1', 'n2', 'n3']) expect(await page.locator(`[data-nb-card="${id}"]`).getAttribute('data-tone')).toBeNull(); // S87-09 A안: 카드는 폴더 색 바탕이 없다
     // 처음엔 카드가 모두 판 안에 보인다(맞추기).
     const sr = await page.locator('[data-nb-scroll]').boundingBox();
     for (const b of await cards.evaluateAll(list => list.map(el => { const r = el.getBoundingClientRect(); return {x:r.x, y:r.y, r:r.right, b:r.bottom}; })))
@@ -94,8 +93,11 @@ for (const width of [412, 884, 1440]) {
     expect(await zoomOf(page)).toBeCloseTo(before, 3);
     // 가로 넘침 없음.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-    // 한 번 누르면 노트 열기.
-    await press(page, page.locator('[data-nb-card="n2"] .nb-open'), width);
+    // 한 번 누르면 고르기만, 두 번 누르면(더블클릭·빠른 두 번 터치) 노트 열기(S87-09).
+    const n2 = page.locator('[data-nb-card="n2"] .nb-open');
+    await press(page, n2, width);
+    await expect(page.locator('[data-note-detail]')).toBeHidden();
+    if (width < 761) { const b = await n2.boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); } else await n2.dblclick();
     await expect(page.locator('[data-note-detail]')).toBeVisible();
     expect(errors).toEqual([]);
   });
@@ -154,8 +156,13 @@ for (const width of [412, 884]) {
     const { writes, errors } = await fixture(page, width);
     await press(page, view(page, 'board'), width);
     const cdp = await page.context().newCDPSession(page);
-    const card = page.locator('[data-nb-card="n2"]'), zoom = await zoomOf(page);
+    const card = page.locator('[data-nb-card="n2"]');
     await expect(card).toBeVisible(); // center()의 boundingBox()는 기다리지 않는다
+    // STAB-main간헐(#4134): 배율은 보드가 그려진 뒤(카드가 보인 뒤) 읽는다. 보드 틀([data-nb-board])은 자료가 오기 전에 먼저 붙고
+    // 판 자리·배율(style.transform)은 첫 그리기에서 들어가므로, 누르자마자 읽으면 CI에서 transform이 아직 빈 칸이라 읽기가 깨졌다.
+    // 첫 그리기 때 판 크기가 0이었으면 크기 감시(ResizeObserver)가 다음 그리기 단계에서 맞추기를 하므로, 그리기 두 번을 지난 뒤 읽는다.
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const zoom = await zoomOf(page);
     // 1) 바로 끌기: 누르자마자 움직인다.
     let start = await cardAt(card), from = await center(card);
     await touch(cdp, 'touchStart', [from]); await swipe(cdp, from, 60, 40); await touch(cdp, 'touchEnd', []);

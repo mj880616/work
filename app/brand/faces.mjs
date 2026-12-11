@@ -17,10 +17,10 @@
 
 import {GIROK_WORDS} from './girok-words.mjs';
 
-const ALL_MENU = Object.freeze(['home', 'read', 'calendar', 'note', 'files', 'team', 'photos']); // NAV-잊지말기메뉴뺌: 'basket'은 메뉴가 아니다(홈 줄로만, views에는 그대로). NAV-파일안브리핑: 'brief'는 메뉴가 아니다([파일] 안 하위 줄, views에는 그대로). S71-61: 'hwp'는 메뉴가 아니다(노트 안 화면, views에는 그대로). NAV-조직사업합침: 'meetings'는 메뉴가 아니다([조직·사업] 'team' 안 큰 탭). NAV-파일·읽기합침: 자료실·저장한 글·읽을 거리·아스날은 [파일]·[읽기] 안 하위 줄, 통화·텔레그램은 내 프로필 줄(views에는 그대로)
-const ALL_VIEWS = Object.freeze(['home', 'basket', 'reading', 'calendar', 'tasks', 'diary', 'projects', 'library', 'files', 'meetings', 'team', 'weekly', 'hwp', 'profile', 'updates', 'whatsnew', 'lock', 'feedback', 'signups', 'blog', 'search', 'photos', 'brief', 'calls', 'telegram', 'arsenal', 'outside', 'recs']);
-// 기록+에서 빠지는 것(계획 '남기는 것 / 빼는 것'): News·브리핑 룸·아스날, 통화·텔레그램(원래 운영자 전용).
-const GIROK_OFF = Object.freeze(['outside', 'recs', 'brief', 'arsenal', 'calls', 'telegram']); // recs(READ-추천 ③): 읽을 거리(outside)와 같은 기능 키라 같이 빠진다
+const ALL_MENU = Object.freeze(['home', 'read', 'calendar', 'note', 'files', 'team', 'photos']); // NAV-잊지말기메뉴뺌: 'basket'은 메뉴가 아니다(홈 줄로만, views에는 그대로). NAV-파일안브리핑 → V93-FT1(2026-12-09): 'brief'(자료 요약)는 메뉴도 화면도 아니다(옛 주소 ?view=brief는 라우터가 [파일]로). S71-61: 'hwp'는 메뉴가 아니다(노트 안 화면, views에는 그대로). NAV-조직사업합침: 'meetings'는 메뉴가 아니다([조직·사업] 'team' 안 큰 탭). NAV-파일·읽기합침: 자료실·저장한 글·읽을 거리·아스날은 [파일]·[읽기] 안 하위 줄, 통화·텔레그램은 내 프로필 줄(views에는 그대로)
+const ALL_VIEWS = Object.freeze(['home', 'basket', 'reading', 'calendar', 'tasks', 'diary', 'projects', 'library', 'files', 'meetings', 'team', 'weekly', 'hwp', 'profile', 'settings', 'updates', 'whatsnew', 'lock', 'feedback', 'signups', 'blog', 'search', 'photos', 'calls', 'telegram', 'arsenal', 'outside', 'recs']);
+// 기록+에서 빠지는 것(계획 '남기는 것 / 빼는 것'): News·아스날, 통화·텔레그램(원래 운영자 전용). 브리핑 룸(brief)은 화면이 없어졌다(V93-FT1).
+const GIROK_OFF = Object.freeze(['outside', 'recs', 'arsenal', 'calls', 'telegram']); // recs(READ-추천 ③): 읽을 거리(outside)와 같은 기능 키라 같이 빠진다
 
 export const DEFAULT_FACE = 'nojo';
 

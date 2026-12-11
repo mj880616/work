@@ -10,6 +10,7 @@ import {folderSiblings, nextSortOrder} from './library-tree.js';
 import {profileUrl} from './library-view-pref.js';
 import {notify} from './small-notice.js';
 import {word} from './brand/brand.mjs';
+import {ORG_MENU_WORDS} from './menu-words.mjs'; // ORGM1: 창 제목 글자 한 곳
 import {isFolderId, guessParentFolder, liveParent, planOrgFolder, gatherPlan, ASK_TEXT, gatherLine} from './org-files-folder-model.mjs';
 
 const enc = encodeURIComponent;
@@ -87,7 +88,7 @@ function askParent(st, rt, then) {
   };
   const pickOther = async ({box, close}) => {
     const {openLibraryFolderPicker} = await import('./library-folder-pick.js');
-    openLibraryFolderPicker({anchor: box, folders: st.folders, choose: true, title: '모으는 폴더 선택', onPick: f => void choose(f, close), onClosed: () => {}});
+    openLibraryFolderPicker({anchor: box, folders: st.folders, choose: true, title: ORG_MENU_WORDS.filesFolderTitle, onPick: f => void choose(f, close), onClosed: () => {}});
   };
   const text = guess ? ASK_TEXT(guess.name) : word('조직 기록 자료를 모을 폴더를 선택할까요?');
   notify(text, {record: false, ms: 20000, actions: guess
@@ -126,15 +127,15 @@ export function fileIntoOrgFolder({docIds, org, rt = window.KPTURuntime, ask = t
   });
 }
 
-// 조직 관리 ⋯ [조직 기록 자료 모으는 폴더]: 지금 값을 보이고 바꾼다.
+// 조직 관리 ⋯ [첨부 파일 저장 폴더…](ORGM1 전 '조직 기록 자료 모으는 폴더'): 지금 값을 보이고 바꾼다. 창 제목·알림 글자는 menu-words.mjs.
 export async function chooseOrgFilesParent(anchor, rt = window.KPTURuntime) {
   const st = await loadState(rt).catch(() => null);
   if (!st || st.off) { notify('아직 준비 중인 기능이에요.', {error: true}); return; }
   const {openLibraryFolderPicker} = await import('./library-folder-pick.js');
-  openLibraryFolderPicker({anchor, folders: st.folders, choose: true, title: '모으는 폴더 선택', start: st.parentId, onPick: async f => {
+  openLibraryFolderPicker({anchor, folders: st.folders, choose: true, title: ORG_MENU_WORDS.filesFolderTitle, start: st.parentId, onPick: async f => {
     if (!f?.id) return;
     const saved = await saveOrgFilesParent(f.id, rt);
-    notify(saved ? word`조직 기록 자료를 ‘${f.name}’ 폴더에 모아요.` : '모으는 폴더를 저장하지 못했어요.', {error: false});
+    notify(saved ? word`조직 기록 첨부 파일을 ‘${f.name}’ 폴더에 저장해요.` : `${ORG_MENU_WORDS.filesFolderTitle}를 정하지 못했어요.`, {error: false});
     if (saved && !liveParent(st.parentId, st.folders)) void gatherPastOrgFiles({rt}); // 처음 정할 때만(S70-29)
   }});
 }

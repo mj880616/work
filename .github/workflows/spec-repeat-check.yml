@@ -8,6 +8,8 @@ name: Spec repeat check
 # 왜 app-e2e-check.yml 밖인가: 그 파일은 --repeat-each·--retries를 쓰지 않는다는 지킴 시험(sec-workflow-boundary)이 있어,
 # 그 보호를 풀지 않고 반복 검사는 따로 둔다. 전체 시험 갈래(24개)와 러너를 따로 쓰므로 서로 기다리지 않는다.
 # 초안 PR은 화면 시험이라 반복 칸을 건너뛰고, 초안을 풀면(ready_for_review) 돈다. 대상이 없으면 건너뛰지 않고 '대상 없음'으로 성공한다.
+# CI-반복좁히기(CIS1, 2026-12-10): 파일 안에서 이 PR이 고친 시험(test 호출 안쪽만 고친 경우)만 '파일:줄'로 반복한다.
+# 시험 밖 줄(import·도움 함수·표·describe·hook)을 고쳤거나 새 파일·serial 묶음이면 전처럼 파일 전체(scripts/ci/e2e-select.mjs narrowRepeat).
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -48,6 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           git diff --no-renames --name-only -z "$BASE_SHA...$HEAD_SHA" > /tmp/e2e-changed-files
+          git diff --no-renames -U0 "$BASE_SHA...$HEAD_SHA" -- 'tests/app-e2e/*.spec.mjs' > /tmp/e2e-spec-diff
           node scripts/ci/e2e-select.mjs --repeat-targets /tmp/e2e-changed-files > /tmp/e2e-repeat-targets
           cat /tmp/e2e-repeat-targets
           if [ -s /tmp/e2e-repeat-targets ]; then echo "any=true" >> "$GITHUB_OUTPUT"; else echo "any=false" >> "$GITHUB_OUTPUT"; fi
@@ -61,7 +64,7 @@ jobs:
         id: plan
         run: |
           set -euo pipefail
-          node scripts/ci/e2e-select.mjs --repeat /tmp/e2e-changed-files /tmp/e2e-repeat.json | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/ci/e2e-select.mjs --repeat /tmp/e2e-changed-files /tmp/e2e-repeat.json /tmp/e2e-spec-diff | tee -a "$GITHUB_STEP_SUMMARY"
           {
             echo "repeat=$(jq -c '{include: .repeat}' /tmp/e2e-repeat.json)"
             echo "repeat_count=$(jq '.repeat | length' /tmp/e2e-repeat.json)"
@@ -102,13 +105,17 @@ jobs:
 
       - name: Repeat the new or changed spec 20 times
         env:
-          SPEC: ${{ matrix.spec }}
+          FILTER: ${{ matrix.filter }}
           SHARD: ${{ matrix.shard }}
           TOTAL: ${{ matrix.total }}
-        run: >-
-          npx playwright test "$SPEC"
-          --browser=chromium --workers=2 --fully-parallel --repeat-each=20 --retries=0
-          --shard="$SHARD/$TOTAL" --reporter=line,github
+        # FILTER = 시험 파일 하나, 또는 고친 시험의 '파일:줄' 여럿(공백 구분, plan이 저장소 파일 이름과 줄 번호로만 만든다).
+        run: |
+          set -euo pipefail
+          read -r -a targets <<< "$FILTER"
+          for t in "${targets[@]}"; do [[ "$t" =~ ^tests/app-e2e/[A-Za-z0-9._-]+\.spec\.mjs(:[0-9]+)?$ ]] || { echo "bad filter: $t"; exit 1; }; done
+          npx playwright test "${targets[@]}" \
+            --browser=chromium --workers=2 --fully-parallel --repeat-each=20 --retries=0 \
+            --shard="$SHARD/$TOTAL" --reporter=line,github
 
       - name: Upload Playwright report on failure
         if: failure()

@@ -11,6 +11,7 @@ import {renderDoc} from './ed-render.mjs';
 import {fileHref} from './ed-schema.mjs';
 import {toTelegram as docTelegram, toHangul} from './ed-text.mjs';
 import {hasDoc, needsMarkdown, noteStartDoc, NOTE_PHOTOS_MAX} from './note-doc.mjs';
+import {hasDrivePhotoLine} from './ed-markdown.mjs';
 import {diaryPhotoUrl, shrinkPhoto as diaryShrink} from './diary-data.js';
 import {attachmentName} from './attachment-name.mjs';
 import {slotLoading, slotImg, slotFailed} from './img-slot.js';
@@ -102,15 +103,39 @@ export function fillPhotos(box, note, {rt = window.KPTURuntime} = {}) {
 // photo view (photo-view.js, the same one as the attachment cards) — fillPhotos does this for every reading screen.
 // tasks: S69-97 — the note screen's Google task provider (noteTaskProvider). A check linked to a Google task reads Google's state
 // (the source): the box is redrawn when Google says otherwise. Reading never writes the note; the next edit takes Google's state in.
-export function paintDoc(box, note, {rt, tasks = null} = {}) {
+// NTB2 하위 노트 블록: shape(doc) = 하위 노트 블록을 놓은 본문(노트 화면의 placeSubnotes), subnote(id) = 블록 제목(없으면 그 블록을 그리지 않음).
+export function paintDoc(box, note, {rt, tasks = null, shape = null, subnote = null} = {}) {
   if (!hasDoc(note)) return false;
+  drawDoc(box, note, shape ? shape(note.doc) : note.doc, {rt, tasks, subnote});
+  return true;
+}
+// NTB2: 본문(doc)이 없는 노트의 하위 노트 블록 — 글 아래에 같은 모양(ed-render.mjs subnote)으로. 그린 블록 수를 돌려준다.
+export function paintSubnoteRows(box, ids, subnote) {
+  const list = Array.isArray(ids) ? ids : [];
+  if (!list.length) { box.replaceChildren(); return 0; }
+  ensureStyles();
+  box.replaceChildren(renderDoc({v: 'ed1', doc: {type: 'doc', content: list.map(id => ({type: 'subnote', attrs: {id}}))}}, null, {subnote}));
+  return box.querySelectorAll('.ed-subnote').length;
+}
+function drawDoc(box, note, value, {rt, tasks = null, subnote = null} = {}) {
   ensureStyles();
   // NOTE-유튜브보기: 노트·업데이트 읽기 화면은 유튜브 링크 아래 영상 칸(▶ 누를 때 재생).
-  const doc = renderDoc(note.doc, null, {videos: true, tasks: true});
+  const doc = renderDoc(value, null, {videos: true, tasks: true, subnote});
   box.replaceChildren(doc);
   box.dataset.noteView = 'doc';
   fillPhotos(box, note, {rt});
   if (tasks) void readTaskState(doc, tasks);
+}
+// IMG1: a markdown note without doc (written through the Claude connection) whose letters put one of its own photos on a line of its
+// own (`![설명](drive:<id>)`). Its read view is the same converted form the edit field opens (noteStartDoc), so the photo shows in place
+// (filled only from this note's attachments, fillPhotos); nothing is saved. Other markdown notes keep the markdown view.
+export const markdownPhotoNote = note => needsMarkdown(note) && hasDrivePhotoLine(note?.raw_text);
+// Returns true when it drew (false: not such a note, markdown-it did not load, or the screen moved on — the caller draws as before).
+export async function paintMarkdownPhotos(box, note, {rt, isCurrent = () => true} = {}) {
+  if (!markdownPhotoNote(note)) return false;
+  const md = await markdownFor(note);
+  if (!md || !isCurrent()) return false;
+  drawDoc(box, note, noteStartDoc(note, md), {rt});
   return true;
 }
 async function readTaskState(doc, tasks) {
@@ -158,6 +183,7 @@ export function notePhotos({getNote, upload, rt = window.KPTURuntime}) {
     max: NOTE_PHOTOS_MAX,
     scan: true,
     crop: true, // NOTE-사진자르기: 블록 메뉴 [자르기](노트 사진만)
+    cover: true, // 공유 미리보기 사진(요청 3666): 블록 메뉴 [공유 미리보기 사진으로](노트 사진만)
     // PHOTO-넣기빠르게(S86-07): 고르는 즉시 기기 안 사본이 자리에 보이고, 줄여서(prepare) 뒤에서 올린다(편집기 photosInstant).
     instant: true,
     prepare: preparePhoto,
@@ -213,8 +239,10 @@ export function noteFiles({getNote, upload, open = url => window.open(url, '_bla
 // lead: NOTE-제목서식줄고정 — the 제목 칸 put in the editor's top band with the button row (createDocEditor lead).
 // blocks: NOTE-노션편집 ①(나) — null, or {on, onToggle(on)} (createDocEditor blocks: the handle ⋮⋮ and the [블록] switch).
 // noteLinks: S69-98 NOTE-에버노트 ⑧ — null, or the '[[' note list's source (createDocEditor noteLinks).
-export async function mountEditField(host, note, {photos = null, files = null, label = '본문', lead = null, blocks = null, noteLinks = null, tasks = null} = {}) {
-  const [{createDocEditor}, start] = await Promise.all([editorModule(), startValue(note)]);
+// shape: NTB2 — the start value with the note's subnote blocks placed (note-subnote-model.mjs placeSubnotes), or null.
+export async function mountEditField(host, note, {photos = null, files = null, label = '본문', lead = null, blocks = null, noteLinks = null, tasks = null, shape = null, records = null} = {}) {
+  const [{createDocEditor}, opened] = await Promise.all([editorModule(), startValue(note)]);
+  const start = shape ? shape(opened) : opened;
   // UI-뒤로가기겹규칙: 편집기 안의 작은 상자(글자색 목록·표 칸 메뉴·버튼 줄 판)가 열리면 라우터 겹 하나 — 뒤로가기 = 상자만 닫기(일기·창과 같은 onBox 계약).
   let editor = null, boxLayer = null;
   const dropBox = () => { if (boxLayer) { const l = boxLayer; boxLayer = null; l.close(); } };
@@ -222,7 +250,7 @@ export async function mountEditField(host, note, {photos = null, files = null, l
     if (open) boxLayer ||= window.KPTURouter?.layer?.open('note-edit-box', {close:() => { boxLayer = null; editor?.closeBoxes(); return true; }}) || null;
     else dropBox();
   };
-  editor = await createDocEditor({host, value: start, label, placeholder: '노트 본문을 쓰세요', photos, files, shortcuts: true, onBox, lead, lineWidth: true, blocks, noteLinks, tasks});
+  editor = await createDocEditor({host, value: start, label, placeholder: '노트 본문을 쓰세요', photos, files, shortcuts: true, onBox, lead, lineWidth: true, blocks, noteLinks, tasks, records});
   let base = JSON.stringify(editor.getValue());
   // S69-97: the first read of the linked Google tasks may tick boxes (Google's state). That alone is not the person's change.
   const bare = text => text.replace(/,?"(checked|gtask)":(true|false|null|"[^"]*")/g, '');
@@ -233,6 +261,8 @@ export async function mountEditField(host, note, {photos = null, files = null, l
     getValue: opts => editor.getValue(opts),
     isChanged: () => JSON.stringify(editor.getValue()) !== base,
     setValue(value) { editor.setValue(value); },
+    // NRI2: 조직 노트 맨 위 [+ 기록](records.org로 연 편집기에서만).
+    addRecordLine: () => !!editor.addRecordLine?.(),
     markSaved() { base = JSON.stringify(editor.getValue()); },
     focus: () => editor.focus(),
     photosGoing: () => !!editor.photosGoing?.(),

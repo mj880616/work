@@ -5,7 +5,7 @@
 // 저장은 view-prefs.js(서버)뿐이다. 서버가 새 칸을 아직 모르면(DB 적용 전) 거절 알림으로 원래 순서로 돌아가고 안내한다.
 import {holdToast as kptuHoldToast} from './small-notice.js'; // UI-작은알림자리: #toast도 위쪽·2초·올려 두면 멈춤(시계 하나)
 import {viewPrefs} from './view-prefs.js';
-import {ITEMS, MENU_ICON, itemOf, viewOf, normalizeLayout, layoutToPrefs, isDefaultLayout, defaultLayout, moveItem, stepItem, sameLayout, withFeatures} from './menu-model.mjs';
+import {ITEMS, MENU_ICON, itemOf, viewOf, normalizeLayout, layoutToPrefs, isDefaultLayout, defaultLayout, moveItem, stepItem, sameLayout, withFeatures, phoneSplit} from './menu-model.mjs';
 import {myFeaturesOrNull} from './my-features.js';
 
 // base = 저장되는 전체 순서, layout = 화면에 그리는 순서(운영자 기능이 없는 메뉴를 뺀 것, off = 뺀 이름). MULTI-처음쓰는사람 ④.
@@ -19,47 +19,42 @@ let layout = withFeatures(base, features), rendered = false;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 
-// 폰 하단바 칸 / [메뉴] 창 안 한 줄. 같은 모양(그림 + 이름)이고 어느 쪽이든 같은 data 표시로 라우터·선택 표시가 읽는다.
-export function itemButtonHtml(item, where, list = features) {
+// 폰 하단바 칸 하나(그림 + 이름). 라우터·선택 표시가 data 표시로 읽는다.
+export function itemButtonHtml(item, list = features) {
   const attrs = [];
   if (item.kind === 'note') attrs.push('data-basket-kind-nav="note"');
   else attrs.push(`data-view="${esc(viewOf(item.id, list))}"`);
-  // 하위 줄이 있는 칸([파일]·[읽기]): 누른 화면이 그 칸 묶음이면 그 칸이 켜진다(라우터 data-nav-group). 칸 이름은 data-menu-id로도 찾는다.
-  if (item.sub && where === 'sheet') attrs.push(`data-nav-group="${esc(item.group.join(' '))}"`);
+  // 하위 줄이 있는 칸([파일]·[읽기]): 칸 이름은 data-menu-id로 찾는다.
   if (item.sub) attrs.push(`data-menu-id="${esc(item.id)}"`);
-  if (where === 'bar' && item.id === 'calendar') attrs.push('data-mobile-schedule-tab');
-  if (where === 'sheet') attrs.push('data-sheet-item', `data-reorder-id="${esc(item.id)}"`); // MENU-왼쪽메뉴바로끌기: [메뉴] 창 줄 끌기(topbar-actions.js)가 읽는 이름
+  if (item.id === 'calendar') attrs.push('data-mobile-schedule-tab');
   return `<button type="button" ${attrs.join(' ')}>${svg(item.icon)}<span>${esc(item.label)}</span></button>`;
 }
-// MENU-숨김: 숨긴 메뉴는 [메뉴] 창에 그리지 않는다(접힌 줄도 없음, 2026-11-04 명진). 메뉴 편집의 '숨긴 메뉴' 칸에서만 꺼낸다.
-export const SHEET_TAIL_LINE = '<span class="mobile-menu-tail-line" role="separator" data-menu-tail-line></span>';
 const toNodes = html => { const tpl = document.createElement('template'); tpl.innerHTML = html; return [...tpl.content.children]; };
 
+// MENU-폰막대(요청 4123번, 2026-12-11): 폰 하단바(접은 폰·펼친 폴드 모두)는 숨긴 메뉴를 뺀 모든 메뉴(menu-model.mjs phoneSplit)이고,
+// [메뉴] 창에는 메뉴 줄이 없다(계정 줄만 — 처음 모양 index.html에도 없다). 폭에 따라 칸이 달라지지 않으므로 접고 펼칠 때 다시 그리지 않는다.
+// 옛 FBB1(펼친 폴드 +2칸)·FBB2(빈 묶음 빼기)·[메뉴] 창 줄 그리기와 창 안 끌기는 이 규칙으로 없앴다.
+const phoneNow = () => phoneSplit(layout);
 function paintPhone() {
   const tabs = document.querySelector('#appView .mobile-tabs'), menuTab = document.getElementById('mobileMenuTab');
-  if (tabs && menuTab) {
-    [...tabs.children].filter(el => el !== menuTab).forEach(el => el.remove());
-    for (const node of toNodes(layout.bar.map(id => itemButtonHtml(itemOf(id), 'bar')).join(''))) tabs.insertBefore(node, menuTab);
-    tabs.style.setProperty('--kptu-tab-count', String(layout.bar.length + 1));
-  }
-  const nav = document.querySelector('#mobileMenu .mobile-menu-panel nav[aria-label="더 보기"]');
-  if (nav) {
-    [...nav.children].forEach(el => el.remove());
-    // MENU-세칸: 아래 붙는 메뉴(tail)는 [메뉴] 창 맨 아래, 선 하나 아래에(PC 왼쪽 맨 아래 묶음과 같은 규칙). 비면 선도 없다.
-    const html = layout.rest.map(id => itemButtonHtml(itemOf(id), 'sheet')).join('')
-      + (layout.tail.length ? SHEET_TAIL_LINE + layout.tail.map(id => itemButtonHtml(itemOf(id), 'sheet')).join('') : '');
-    nav.prepend(...toNodes(html));
-  }
+  if (!tabs || !menuTab) return;
+  const bar = phoneNow().bar;
+  [...tabs.children].filter(el => el !== menuTab).forEach(el => el.remove());
+  for (const node of toNodes(bar.map(id => itemButtonHtml(itemOf(id))).join(''))) tabs.insertBefore(node, menuTab);
+  tabs.style.setProperty('--kptu-tab-count', String(bar.length + 1));
 }
 
 export function apply(next, {announce = true} = {}) {
   base = normalizeLayout(next);
   layout = withFeatures(base, features);
+  // 처음 모양(index.html)은 폰 기본 구성(하단바에 모든 메뉴, [메뉴] 창 메뉴 줄 없음)이다 — 어느 폭이든 같다.
   if (rendered || !isDefaultLayout(base) || layout.off.length || layout.trimmed) { paintPhone(); rendered = true; }
   window.KPTURouter?.syncNavigation?.();
   if (announce) window.dispatchEvent(new CustomEvent('kptu:menu-layout-applied', {detail: {layout: structuredClone(layout)}}));
 }
 export const current = () => structuredClone(layout);
+/** 그려진 폰 하단바 목록(숨긴 메뉴 뺀 모든 메뉴). 선택 표시(mobile-tab-selection.mjs)가 읽는다. */
+export const phone = () => structuredClone(phoneNow());
 /** 서버 기능 목록(null = 아직 모름). [읽기] 머리 이름(topbar-actions.js)이 같은 답을 쓴다. */
 export const currentFeatures = () => features ? [...features] : null;
 // 운영자 기능 답을 받으면 한 번 다시 그린다(로그인·작업공간이 바뀌면 다시 묻는다). 못 읽으면 아무것도 빼지 않는다(지금 메뉴 그대로).
@@ -105,7 +100,7 @@ export function step(id, dir) {
   return result;
 }
 
-window.KPTUMenuLayout = {current, currentFeatures, apply, setLayout, resetLayout, move, step, items: ITEMS, menuIcon: MENU_ICON, sameLayout};
+window.KPTUMenuLayout = {current, phone, currentFeatures, apply, setLayout, resetLayout, move, step, items: ITEMS, menuIcon: MENU_ICON, sameLayout};
 
 // 처음 구성이어도 시작 때 받은 기능 답으로 빠질 줄·바뀔 칸(운영자 기능 없는 [읽기] → 저장한 글)이 있으면 그 자리에서 한 번 그린다(첫 그리기 전).
 const first = () => { const saved = fromPrefs(); if (!sameLayout(saved, base) || !isDefaultLayout(saved) || layout.trimmed || layout.off.length) apply(saved); void loadFeatures(); };

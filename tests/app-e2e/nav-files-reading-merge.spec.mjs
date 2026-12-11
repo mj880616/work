@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { openReadPlace } from './helpers/shell-navigation.mjs';
 
 // NAV-파일·읽기합침(2026-11-28 19:54·19:55, 2026-11-29 07:21·07:22 사용자 결정):
-// - 메뉴 [파일] 한 칸, 그 아래 하위 줄 [업무 자료](옛 자료실). 메뉴 [읽기] 한 칸, 그 아래 [읽을 거리][추천][저장한 글][아스날].
+// - 메뉴 [파일] 한 칸, 그 아래 하위 줄 [드라이브][업무 자료](옛 자료실 — V93-FT1 보강: 하위 이름 '파일' → '드라이브'). 메뉴 [읽기] 한 칸, 그 아래 [읽을 거리][추천][저장한 글][아스날].
 // - PC는 왼쪽 메뉴 칸 아래 하위 줄(일정 아래 달력·할 일·하루 기록과 같은 부품), 폰은 그 화면 맨 위 하위 탭 줄(공용 보기 바꾸기).
 // - 통화·텔레그램 소식은 메뉴 칸이 아니라 내 프로필 화면 안 줄(NAV-프로필안수집). 운영자 기능(읽을 거리·아스날·통화·텔레그램)은 서버 기능 목록에 있을 때만 줄이 있다.
 // - 화면 내용·주소는 그대로이고 들어가는 길과 이름만 바뀌었다. 옛 주소·저장된 메뉴 구성(옛 칸)은 새 자리로 이어진다. 가짜 서버·합성 자료만 쓴다(openHome).
@@ -49,12 +50,13 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
   expect(names.filter(t => t === '읽기')).toHaveLength(1);
   for (const gone of GONE) expect(names, `메뉴 칸에 '${gone}' 없음`).not.toContain(gone);
   if (width > 760) {
-    await expect(pcSubs(page, 'files')).toHaveText(['업무 자료', '자료 요약']); // NAV-파일안브리핑
-    await expect(pcSubs(page, 'read')).toHaveText(['읽을 거리', '추천', '저장한 글', '아스날']);
+    await expect(pcSubs(page, 'files')).toHaveText(['드라이브', '업무 자료']); // NAV-파일안브리핑 → V93-FT1: 자료 요약 없음
+    await expect(pcSubs(page, 'read')).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']); // RLN1(2026-12-10 사용자 결정, 요청 4014): 아래 막대와 같은 줄
     // 하위 줄 모양은 [일정] 아래 줄과 같은 부품(.nav-sub-btn).
     await expect(page.locator('#appView > .app-nav [data-nav-sub="read"]')).toHaveClass(/nav-sub/);
   } else {
-    await expect(page.locator('#appView .mobile-tabs > button')).toHaveText(['홈', '노트', '일정', '파일', '사진', '메뉴']);
+    // MENU-폰막대(요청 4123번): 폰 하단바는 어느 폭이든 숨긴 메뉴 뺀 모든 메뉴.
+    await expect(page.locator('#appView .mobile-tabs > button')).toHaveText(['홈', '노트', '일정', '파일', '사진', '읽기', '조직·사업', '메뉴']);
   }
   // [파일] → 파일 화면, 하위 [업무 자료] → 업무 자료 화면(옛 자료실).
   await openMenuItem(page, width, 'files');
@@ -64,7 +66,7 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
     await expect(pcHead(page, 'files')).toHaveClass(/active/);
     await pcSubs(page, 'files').filter({ hasText: '업무 자료' }).click();
   } else {
-    await expect.poll(() => tabNames(strip(page, 'files'))).toEqual(['파일', '업무 자료', '자료 요약']); // NAV-파일안브리핑
+    await expect.poll(() => tabNames(strip(page, 'files'))).toEqual(['드라이브', '업무 자료']); // NAV-파일안브리핑 → V93-FT1: 자료 요약 없음
     await expect(strip(page, 'files').locator('button').first()).toHaveAttribute('aria-pressed', 'true');
     await strip(page, 'files').locator('[data-view="library"]').click();
   }
@@ -72,10 +74,10 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
   await expect(page).toHaveURL(/[?&]view=library(?:&|$)/);
   if (width > 760) {
     await expect(pcHead(page, 'files')).toHaveClass(/active/);
-    await expect(pcSubs(page, 'files').first()).toHaveAttribute('aria-current', 'page');
+    await expect(pcSubs(page, 'files').filter({ hasText: '업무 자료' })).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('[data-topline-where]')).toHaveText(/파일\s*업무 자료/);
   } else {
-    await expect.poll(() => tabNames(strip(page, 'library'))).toEqual(['파일', '업무 자료', '자료 요약']);
+    await expect.poll(() => tabNames(strip(page, 'library'))).toEqual(['드라이브', '업무 자료']);
     await expect(strip(page, 'library').locator('[data-view="library"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#appView .mobile-tabs > button[data-menu-id="files"]')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('#appView > .mobile-shell-header [data-mobile-view-name]')).toHaveText('업무 자료'); // 머리줄은 그 화면 이름(찾기 칸 '업무 자료에서 찾기'와 같게)
@@ -84,15 +86,21 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
   await openMenuItem(page, width, 'read');
   await expectView(page, 'outside');
   for (const next of ['reading', 'arsenal']) {
-    if (width > 760) await page.locator(`#appView > .app-nav [data-nav-sub="read"] [data-view="${next}"]`).click();
+    if (width > 760) { // RLN1: 저장한 글은 왼쪽 줄, 아스날은 '읽을 거리' 줄 → 제목 고르기
+      if (next === 'reading') await page.locator('#appView > .app-nav [data-nav-sub="read"] [data-read-bar-item="saved"]').click();
+      else { await page.locator('#appView > .app-nav [data-nav-sub="read"] [data-read-bar-item="feed"]').click(); await expectView(page, 'outside'); await openReadPlace(page, next); }
+    }
     else {
-      await expect(strip(page, await view(page)).locator('button')).toHaveText(['읽을 거리', '추천', '저장한 글', '아스날']);
-      await strip(page, await view(page)).locator(`[data-view="${next}"]`).click();
+      // RTB2(2026-12-10 사용자 결정, 요청 3992): 폰 [읽기]는 맨 위 하위 탭 줄 대신 아래 막대 + 제목 '읽을 거리 ▾' 고르기(read-bottom-bar.spec.mjs가 자세히 지킨다).
+      await expect(page.locator(`#${await view(page)}View [data-menu-sub-tabs]`)).toHaveCount(0);
+      await expect(page.locator('[data-read-bar]:visible .ds-seg-btn')).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']);
+      await openReadPlace(page, next);
     }
     await expectView(page, next);
     if (width > 760) await expect(pcHead(page, 'read')).toHaveClass(/active/);
   }
-  // 뒤로가기 = 이전 하위 화면.
+  // 뒤로가기 = 이전 화면. RTB2: 폰은 저장한 글 → 아래 막대 [읽을 거리](읽을 거리 한 걸음) → 제목 고르기 [아스날]이라 한 걸음이 더 있다.
+  await page.goBack(); await expectView(page, 'outside'); // RLN1: PC도 왼쪽 '읽을 거리' 줄 → 제목 고르기 [아스날]이라 한 걸음이 더 있다
   await page.goBack();
   await expectView(page, 'reading');
   await page.goBack();
@@ -110,8 +118,8 @@ for (const width of [412, 1280]) test(`${width}: 운영자 기능이 없는 계�
   expect(names.filter(t => t === '읽기')).toHaveLength(1);
   for (const gone of GONE) expect(names).not.toContain(gone);
   if (width > 760) {
-    await expect(pcSubs(page, 'read')).toHaveText(['저장한 글']);
-    await expect(pcSubs(page, 'files')).toHaveText(['업무 자료', '자료 요약']);
+    await expect(pcSubs(page, 'read')).toHaveText(['저장한 글', '밑줄', '메모']); // RLN1: 아래 막대와 같은 줄, 읽을 거리 줄만 빠짐
+    await expect(pcSubs(page, 'files')).toHaveText(['드라이브', '업무 자료']);
   }
   await openMenuItem(page, width, 'read');
   await expectView(page, 'reading');
@@ -152,22 +160,20 @@ test('저장된 메뉴 구성의 옛 칸은 합쳐 먼저 나온 자리를 지�
   await page.setViewportSize({ width: 412, height: 860 });
   await openHome(page, { menuLayout: { bar: ['home', 'library', 'calls', 'reading', 'telegram'], rest: ['note', 'files', 'outside', 'basket', 'bottom', 'arsenal', 'photos'] } });
   const bar = page.locator('#appView .mobile-tabs > button');
-  await expect(bar).toHaveText(['홈', '파일', '읽기', '메뉴']);
-  await page.locator('#mobileMenuTab').click();
-  const sheet = page.locator(`${SHEET} > :is(button,[data-menu-tail-line])`);
-  const items = await sheet.evaluateAll(list => list.map(el => el.matches('[data-menu-tail-line]') ? 'LINE' : el.textContent.trim()));
-  expect(items[0]).toBe('노트');
+  // MENU-폰막대(요청 4123번): 저장 칸 다음에 위 메뉴(노트)·아래 칸(사진)이 하단바에 이어진다. [메뉴] 창에는 메뉴 줄이 없다.
+  await expect(bar).toHaveText(['홈', '파일', '읽기', '노트', '일정', '조직·사업', '사진', '메뉴']);
+  const items = await texts(bar);
   expect(items).not.toContain('잊지 말기'); // NAV-잊지말기홈맨아래: 저장값의 잊지 말기 칸은 빠진다
-  expect(items).toContain('LINE');
-  expect(items[items.indexOf('LINE') + 1]).toBe('사진');
   for (const gone of GONE) expect(items).not.toContain(gone);
-  expect(items.filter(t => t === '파일' || t === '읽기')).toEqual([]);
+  expect(items.filter(t => t === '파일' || t === '읽기')).toEqual(['파일', '읽기']);
+  await page.locator('#mobileMenuTab').click();
+  await expect(page.locator(`${SHEET}`)).toHaveCount(0);
   await page.keyboard.press('Escape');
   // 하단바 [읽기] 칸: 읽을 거리·저장한 글 어느 쪽이든 그 칸이 켜진다.
   await bar.nth(2).click();
   await expectView(page, 'outside');
   await expect(bar.nth(2)).toHaveAttribute('aria-current', 'page');
-  await strip(page, 'outside').locator('[data-view="reading"]').click();
+  await openReadPlace(page, 'reading'); // RTB2: 아래 막대 [저장한 글]
   await expectView(page, 'reading');
   await expect(bar.nth(2)).toHaveAttribute('aria-current', 'page');
 });
@@ -189,5 +195,5 @@ for (const features of [[], ['arsenal', 'calls', 'files', 'outside', 'telegram']
   await page.waitForTimeout(800);
   const seen = await page.evaluate(() => [...new Set(window.__menuSeen)]);
   expect(seen).toHaveLength(1);
-  expect(seen[0]).toBe(features.length ? '7:4:outside:2' : '7:1:reading:2'); // NAV-파일안브리핑: 브리핑 룸 칸 없음 · NAV-잊지말기홈맨아래: 잊지 말기 칸 없음(메뉴 칸 7, [메뉴] 창 2)
+  expect(seen[0]).toBe(features.length ? '7:4:outside:' : '7:3:reading:'); // NAV-파일안브리핑: 브리핑 룸 칸 없음 · NAV-잊지말기홈맨아래: 잊지 말기 칸 없음(메뉴 칸 7) · MENU-폰막대: [메뉴] 창 메뉴 줄 없음
 });

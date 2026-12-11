@@ -5,11 +5,12 @@
 // tests/note-publish-model.test.mjs — 시험 실행기가 .ts를 불러오지 않게 여기엔 같은 규칙만 짧게 둔다). 값은 모두 합성.
 import { test, expect } from '@playwright/test';
 import { createHash, randomUUID } from 'node:crypto';
-import { accountButton } from './helpers/shell-navigation.mjs';
+import { accountButton,clickSettingsRow} from './helpers/shell-navigation.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { answerAsk } from './helpers/small-notice.mjs';
 import { testOrigin } from './helpers/test-origin.mjs';
+import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const ORIGIN = testOrigin;
@@ -175,7 +176,7 @@ async function openNotes(page, server) {
   await expect(page.locator('#noteRows [data-note-row]')).toHaveCount(3);
 }
 async function rowMenu(page, id) {
-  await page.locator(`#noteRows [data-note-row-more="${id}"]`).click();
+  await openNoteRowMenu(page, id, { root: '#noteRows' });
   await expect(menu(page)).toBeVisible();
   return menu(page).locator('button').allTextContents();
 }
@@ -301,6 +302,62 @@ for (const width of [390, 1280]) test(`노트 [공유…] 링크 열기 → 링�
   expect(errors).toEqual([]);
 });
 
+// SHR2(요청 #3960): 링크 칸 [링크 복사] | [다른 앱으로 공유] 같은 폭 두 단추 · 보내기 칸 세 단추 같은 폭 · 링크가 닫혀 있으면 공유 단추 흐림.
+// [다른 앱으로 공유] = 기사 [공유]와 같은 공용 길(link-share.js) → 폰 기기 공유 창(navigator.share)에 노트 제목 + 열린 링크.
+// PC(넓은 화면)는 그 길이 복사뿐이라 단추를 그리지 않고 [링크 복사] 한 줄(공유 창 흉내가 있어도).
+const widths = loc => loc.evaluateAll(els => els.map(el => Math.round(el.getBoundingClientRect().width)));
+for (const width of [412, 1280]) test(`노트 [공유…] 링크 칸 [링크 복사]·[다른 앱으로 공유] 같은 폭 · 공유 창에 제목·링크 · 닫힘이면 흐림 · 보내기 세 단추 같은 폭 (${width})`, async ({ page, context }) => {
+  const server = pubServer();
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ORIGIN });
+  await page.addInitScript(() => {
+    window.__shared = [];
+    Object.defineProperty(Navigator.prototype, 'share', { configurable: true, value: async data => { window.__shared.push(data); } });
+  });
+  await page.setViewportSize({ width, height: 860 });
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await openHome(page, { beforeLoad: () => server.install(page) });
+  await openNotes(page, server);
+  await openSharePanel(page, N1);
+  const send = panel(page).locator('[data-ns-sec="send"] .ns-btn');
+  await expect(send).toHaveText(['글만', 'PDF', 'HTML']);
+  const sw = await widths(send);
+  expect(Math.max(...sw) - Math.min(...sw)).toBeLessThanOrEqual(1);
+  const row = linkSec(page).locator('.ns-btn');
+  if (width === 1280) {
+    // 넓은 화면: 공유 창 길이 복사뿐 → [다른 앱으로 공유] 없음, 한 줄 한 단추.
+    await expect(row).toHaveText(['링크 열고 복사']);
+    await row.click();
+    await expect(row).toHaveText(['링크 복사']);
+    await expect(linkSec(page).locator('[data-ns-act="link-share"]')).toHaveCount(0);
+  } else {
+    // 링크가 닫혀 있음: [링크 열고 복사] | [다른 앱으로 공유](흐림, 눌러도 게시·공유 없음).
+    await expect(row).toHaveText(['링크 열고 복사', '다른 앱으로 공유']);
+    const shareBtn = linkSec(page).locator('[data-ns-act="link-share"]');
+    await expect(shareBtn).toBeDisabled();
+    expect(Number(await shareBtn.evaluate(el => getComputedStyle(el).opacity))).toBeLessThan(1);
+    // 흐린 단추를 눌러도 아무 일 없음(창이 올라오는 중이면 화면 밖일 수 있어 위치 없이 누름).
+    await shareBtn.evaluate(el => el.click());
+    expect(server.pages.length).toBe(0);
+    expect(await page.evaluate(() => window.__shared.length)).toBe(0);
+    let w = await widths(row);
+    expect(Math.abs(w[0] - w[1])).toBeLessThanOrEqual(1);
+    // 링크를 열면 [링크 복사] | [다른 앱으로 공유](눌림) — 같은 폭.
+    await linkSec(page).locator('[data-ns-act="link-make"]').click();
+    await expect(row).toHaveText(['링크 복사', '다른 앱으로 공유']);
+    await expect(shareBtn).toBeEnabled();
+    w = await widths(row);
+    expect(Math.abs(w[0] - w[1])).toBeLessThanOrEqual(1);
+    const box = await linkSec(page).locator('.ns-row').boundingBox();
+    expect(w[0] + w[1]).toBeGreaterThan(box.width * 0.9); // 두 단추가 줄을 나눠 채운다
+    await shareBtn.click();
+    await expect.poll(() => page.evaluate(() => window.__shared)).toEqual([{ title: '게시할 노트', text: '게시할 노트', url: URL_OF(TOKEN) }]);
+    await expect(panel(page)).toBeVisible(); // 창은 열린 채
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await closePanel(page);
+  expect(errors).toEqual([]);
+});
+
 for (const width of [390, 1280]) test(`잠근 폴더의 노트는 PIN으로 풀어도 [공유…] 창에서 링크를 새로 열 수 없다 (${width})`, async ({ page }) => {
   const server = pubServer();
   await page.setViewportSize({ width, height: 860 });
@@ -389,10 +446,7 @@ for (const width of [390, 1280]) test(`③ 사진 넣은 노트 게시 → 비�
 });
 
 async function openMenuEdit(page, width) {
-  await accountButton(page).click();
-  const panel = page.locator(width <= 760 ? '#mobileMenu' : '#sidebarAccountPanel');
-  await expect(panel).toBeVisible();
-  await panel.locator('[data-menu-edit-open]').click();
+  await clickSettingsRow(page,'[data-menu-edit-open]'); // UIU3(요청 3638 ① B): 메뉴 수정은 설정 화면 줄
   await expect(page.locator('#menuEditModal')).toBeVisible();
 }
 for (const width of [390, 1280]) test(`③ 메뉴·메뉴 수정에 '공유 페이지'가 없고, 옛 주소 ?view=pages는 노트를 연다 (${width})`, async ({ page }) => {

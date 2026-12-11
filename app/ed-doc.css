@@ -11,9 +11,10 @@
 .ed-doc .ed-body2{font-size:var(--ds-text-read,15px)}
 .ed-doc .ed-body3{font-size:13px;color:var(--kptu-muted)}
 .ed-doc .ed-h{margin:1.1em 0 .45em;font-weight:var(--ds-weight-medium,600);line-height:1.35;color:var(--kptu-ink)}
-.ed-doc .ed-h1{font-size:24px}
-.ed-doc .ed-h2{font-size:20px}
-.ed-doc .ed-h3{font-size:17px}
+/* TGH1(요청 3973): 제목 크기 접기 줄의 꺾쇠 자리(편집기 [꺾쇠] 단추·읽기 꺾쇠)도 그 제목과 같은 크기 기준(새 크기 값 없음). */
+.ed-doc .ed-h1,.ed-input .ed-toggle-h1>.ed-toggle-btn,.ed-doc .ed-toggle-sum-h1>.kptu-chev{font-size:24px}
+.ed-doc .ed-h2,.ed-input .ed-toggle-h2>.ed-toggle-btn,.ed-doc .ed-toggle-sum-h2>.kptu-chev{font-size:20px}
+.ed-doc .ed-h3,.ed-input .ed-toggle-h3>.ed-toggle-btn,.ed-doc .ed-toggle-sum-h3>.kptu-chev{font-size:17px}
 .ed-doc .ed-center{text-align:center}
 /* ED-기본기보강: 오른쪽·양쪽 정렬, 들여쓰기 1~8단(한 단 2em), 글자색·형광펜(이름만 저장, 색은 테마 토큰이라 다크 모드도 따라감) */
 .ed-doc .ed-right{text-align:right}
@@ -54,6 +55,20 @@
 /* 세로 구분선(S87-04): 가운데에 서는 짧은 세로 선 하나. 가로 구분선과 같은 선 굵기·색. */
 .ed-doc .ed-vr{width:0;height:2.4em;margin:.6em auto;border:0;border-left:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));clear:both}
 .ed-input .ed-vr.ProseMirror-selectednode{outline:2px solid var(--kptu-primary);outline-offset:4px}
+/* NOTE-칸세로선(요청 3681, 추천안 docs/design/mockups/note-columns.html): 좌우 칸 둘 + 그 사이 세로 구분선. 왼쪽 몫 --ed-split(기본 반반).
+   선은 오른쪽 칸 왼쪽 줄이라 편집기·읽기·공유 페이지가 같다. 폰에서도 나란히(좁아도 칸 안 사진·글은 칸 폭에 맞춘다). */
+.ed-doc .ed-cols{position:relative;margin:.6em 0;clear:both}
+.ed-doc .ed-cols-in{display:grid;grid-template-columns:minmax(0,var(--ed-split,50%)) minmax(0,1fr);align-items:stretch}
+.ed-doc .ed-col{min-width:0;padding-right:var(--ds-gap-pane,10px);box-sizing:border-box}
+.ed-doc .ed-col+.ed-col{padding-right:0;padding-left:var(--ds-gap-pane,10px);border-left:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border))}
+.ed-doc .ed-col>:first-child{margin-top:0}
+.ed-doc .ed-col>:last-child{margin-bottom:0}
+.ed-doc .ed-col .ed-photo,.ed-doc .ed-col .ed-photo img,.ed-doc .ed-col .ed-photo-row{max-width:100%}
+/* 편집기만: 선 위 끌기 칸(보이지 않는 띠, 올리거나 끄는 동안·초점일 때 진한 선). */
+.ed-input .ed-cols-bar{position:absolute;top:0;bottom:0;left:var(--ed-split,50%);width:var(--ds-compact-height-sm,28px);transform:translateX(-50%);cursor:col-resize;touch-action:none;z-index:2;outline:none;-webkit-user-select:none;user-select:none}
+.ed-input .ed-cols-bar::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;transform:translateX(-50%);border-radius:1px;background:transparent}
+.ed-input .ed-cols-bar:hover::before,.ed-input .ed-cols.is-moving .ed-cols-bar::before,.ed-input .ed-cols-bar:focus-visible::before{background:var(--kptu-primary)}
+.ed-input .ed-cols.is-moving{cursor:col-resize;-webkit-user-select:none;user-select:none}
 .ed-doc .ed-code{margin:.4em 0 .8em;padding:10px 12px;border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface-subtle);font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .ed-doc .ed-link{color:var(--kptu-link);text-decoration:underline}
 .ed-doc .ed-photo{display:flex;flex-direction:column;align-items:center;gap:4px;margin:.6em auto .9em;padding:18px 12px;max-width:420px;border:1px dashed var(--kptu-border-strong);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface-subtle);color:var(--kptu-muted);text-align:center}
@@ -357,6 +372,22 @@
 .ed-doc .ed-photo-row.ed-stack.is-folded>.ed-over{display:none}
 .ed-input .ed-photo-row.ed-stack.is-folded>.ed-over.ProseMirror-selectednode{display:flex}
 .ed-input .ed-photo-row.ed-stack .ed-photo-handle{display:none}
+/* 대표 1장 + 작은 사진 격자(요청 3713, photo_row.look='lead'): 첫 사진 = 왼쪽 큰 칸(작은 칸 두 줄 높이), 나머지 = 오른쪽 작은 칸(2×2). 칸은 모두 4:3이라
+   큰 칸 폭(2fr) = 작은 칸 둘 폭이면 높이도 작은 칸 두 줄과 같다. data-lead-k = 보이는 작은 칸 수(1~4, 편집기·읽기가 같은 값 — ed-schema leadShape),
+   작은 칸이 4장보다 많으면 is-folded로 5째부터 접고 마지막 작은 칸에 '+N'(--ed-more)을 겹친다(누르면 읽기 화면은 그 사진부터 크게 보기, 편집기는 아래 [+N장 펼치기]). */
+.ed-doc .ed-photo-row.ed-lead{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);grid-auto-rows:auto;align-items:start;gap:4px;width:100%;max-width:100%;margin:.6em 0 .9em;overflow:visible;scroll-snap-type:none}
+.ed-doc .ed-photo-row.ed-lead[data-lead-k="2"]{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.ed-doc .ed-photo-row.ed-lead[data-lead-k="1"]{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.ed-doc .ed-lead-wrap>.ed-photo-row.ed-lead{margin:0}
+.ed-doc .ed-photo-row.ed-lead>.ed-photo{width:auto!important;min-width:0;max-width:none;margin:0;flex:none;grid-row:auto;grid-column:auto}
+.ed-doc .ed-photo-row.ed-lead>.ed-photo:first-child{grid-column:1;grid-row:1 / span 2}
+.ed-doc .ed-photo-row.ed-lead[data-lead-k="1"]>.ed-photo:first-child{grid-row:1}
+.ed-doc .ed-photo-row.ed-lead>.ed-photo:not(.is-place) .ed-photo-img,.ed-doc .ed-photo-row.ed-lead>.ed-photo.ed-whole:not(.is-place) .ed-photo-img{width:100%;height:auto;max-width:100%;aspect-ratio:4/3;object-fit:cover;object-position:var(--ed-pos-x,50%) var(--ed-pos-y,50%)}
+.ed-doc .ed-photo-row.ed-lead>.ed-photo.ed-whole:not(.is-place) .ed-photo-img{object-fit:contain}
+.ed-doc .ed-photo-row.ed-lead>.ed-photo.ed-whole:not(.is-place){width:auto!important}
+.ed-doc .ed-photo-row.ed-lead>.ed-photo.is-place{aspect-ratio:4/3;padding:0;justify-content:center;align-self:stretch}
+.ed-doc .ed-photo-row.ed-lead.is-folded>.ed-photo:nth-child(n+6){display:none}
+.ed-doc .ed-photo-row.ed-lead.is-folded>.ed-photo:nth-child(5)::after{content:var(--ed-more,"");position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--ds-photo-scrim);color:var(--ds-photo-ink);font-size:var(--ds-text-section);font-weight:600;border-radius:inherit;pointer-events:none}
 .ed-doc .ed-stack-more{display:block;margin:4px 0 0;min-height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:var(--ds-line-width,1px) solid var(--kptu-border);border-radius:var(--ds-chip-radius);background:var(--kptu-surface-subtle);color:var(--kptu-muted);font-size:var(--ds-text-meta,12px);cursor:pointer}
 .ed-doc .ed-stack-more[hidden]{display:none}
 .ed-doc .ed-stack-more:hover{border-color:var(--kptu-border-strong)}
@@ -374,7 +405,7 @@
 .ed-doc .ed-file-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ed-doc .ed-file-size{flex:0 0 auto;color:var(--kptu-muted);font-size:var(--ds-text-meta,12px)}
 .ed-doc .ed-file-open{flex:0 0 auto;height:24px;padding:0 8px;border:var(--ds-line-width,1px) solid var(--kptu-border);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface);color:var(--kptu-primary-ink);font:inherit;font-size:var(--ds-text-meta,12px);cursor:pointer}
-.ed-input .ed-file.ProseMirror-selectednode,.ed-input .ed-photo-row.ProseMirror-selectednode{outline:2px solid var(--kptu-primary);outline-offset:2px}
+.ed-input .ed-file.ProseMirror-selectednode,.ed-input .ed-subnote.ProseMirror-selectednode,.ed-input .ed-photo-row.ProseMirror-selectednode{outline:2px solid var(--kptu-primary);outline-offset:2px}
 /* NOTE-글폭(S61-21, 요청함 11/13): 노트·일기·큰 쓰기 창의 글 줄은 한 줄 약 40자(40em, 글자 크기·배율을 따라감)까지, 남는 자리는 비움(왼쪽 맞춤).
    폭은 --line-em(문서 뿌리 html, line-width.js가 서버 값으로 넣음) 하나. .line-w를 붙인 곳만 묶는다(공유 페이지는 그대로).
    --line-w는 숫자 길이로 등록해 .line-w(또는 그 안 .ed-doc)의 글자 크기로 한 번 계산된 px가 아래로 내려간다(제목 1처럼 큰 글자 줄도 같은 폭).
@@ -443,6 +474,14 @@
 .ed-doc .ed-toggle-body>.ed-p:first-child{margin-bottom:.15em}
 .ed-input .ed-toggle-btn{position:absolute;left:0;top:.1em;display:inline-flex;align-items:center;justify-content:center;width:1.2em;height:1.4em;min-height:0;padding:0;border:0;background:none;color:var(--kptu-muted);font:inherit;cursor:pointer}
 .ed-input .ed-toggle.is-closed>.ed-toggle-body>:not(:first-child){display:none}
+/* TGH1(요청 3973): 접기 줄이 제목 1~3이면 그 줄은 다른 곳의 제목과 같은 크기·굵기(같은 .ed-h), 위 여백만 접기 줄처럼 없앤다.
+   꺾쇠는 그 제목 줄 높이의 가운데(편집기: 단추 높이 = 제목 줄 높이, 읽기: summary 가운데 맞춤), 꺾쇠 그림은 본문 꺾쇠와 비슷한 크기(.75em). */
+.ed-doc .ed-toggle-body>.ed-h:first-child,.ed-doc .ed-toggle-sum>.ed-h{margin-top:0;margin-bottom:.15em}
+.ed-input .ed-toggle-hh>.ed-toggle-btn{top:0;height:1.35em}
+.ed-input .ed-toggle-hh>.ed-toggle-btn>.kptu-chev,.ed-doc details.ed-toggle>summary.ed-toggle-sum-h>.kptu-chev{width:.75em;height:.75em}
+.ed-doc details.ed-toggle>summary.ed-toggle-sum-h{display:flex;align-items:center}
+.ed-doc details.ed-toggle>summary.ed-toggle-sum-h>.kptu-chev{top:auto}
+.ed-doc details.ed-toggle>summary.ed-toggle-sum-h>.ed-h{flex:1 1 auto;min-width:0;margin-bottom:0}
 /* NOTE-노션편집 ①(나) 블록 편집: 켜면 글 왼쪽에 손잡이 ⋮⋮ 자리(조금 넓은 왼쪽 여백)만 생기고, 끄면 지금 글쓰기 화면 그대로(테두리·여백 표시 없음). */
 .ed-has-blocks .ed-box{position:relative}
 .ed-blocks-on:not(.ed-blocks-touch) .ed-input{padding-left:34px}
@@ -454,6 +493,13 @@
 .ed-grip:hover,.ed-grip[aria-expanded="true"]{background:var(--kptu-surface-subtle);color:var(--kptu-ink)}
 .ed-grip:focus-visible{outline:2px solid var(--kptu-info);outline-offset:1px}
 .ed-grip[hidden],.ed-drop-line[hidden]{display:none}
+/* NOTE-폰줄손잡이(요청 3723, 추천안 docs/design/mockups/phone-line-grips.html): 폰 노트 편집기는 맨 위 블록마다 글 칸의 원래 왼쪽 여백 안에 연한 ⠿.
+   여백을 넓히지 않으므로 글 폭·줄 간격은 그대로. 누르는 칸 = 여백 폭 × 기준 높이(--ds-compact-height-sm), 끄는 동안은 숨긴다. 자리는 ed-blocks.js paintRail 한 곳. */
+.ed-line-grips{position:absolute;top:0;z-index:3;height:0}
+.ed-line-grips[hidden],.ed-dragging .ed-line-grips{display:none}
+.ed-line-grip{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center;height:var(--ds-compact-height-sm);min-height:0;margin:0;padding:0;border:0;border-radius:var(--ds-radius-control,6px);background:transparent;color:var(--kptu-faint);transform:translateY(-50%);touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.ed-line-grip svg{width:14px;height:14px}
+.ed-line-grip[aria-expanded="true"],.ed-line-grip[data-ed-armed]{background:var(--kptu-surface-subtle);color:var(--kptu-ink)}
 .ed-dragging,.ed-dragging *{cursor:grabbing}
 .ed-dragging .ed-input{-webkit-user-select:none;user-select:none}
 .ed-drop-line{position:absolute;z-index:4;height:2px;border-radius:1px;background:var(--kptu-primary);pointer-events:none}
@@ -504,3 +550,36 @@
 .ed-fmtpop .ed-fmt-strike{text-decoration:line-through;font-size:var(--ds-text-row,13px)}
 .ed-fmtpop .ed-fmt-swatch .ed-hl,.ed-fmtpop .ed-fmt-swatch .ed-c{padding:0 5px;border-radius:3px;font-size:var(--ds-text-row,13px)}
 .ed-fmtpop-sep{align-self:stretch;width:var(--ds-line-width,1px);margin:4px 3px;background:var(--ds-line,var(--kptu-border))}
+/* NTR2 기록 노트(docs/design/note-records-stage2.md): 날짜 줄 = 날짜 칩 + 한 줄, 상세·결과 = 왼쪽 가는 선. NTR3: 편집기에서 날짜 줄·상세는 고치고(칩 = 달력 칸 + ✕), 결과는 고르기만. */
+.ed-doc .ed-rec-line{display:flex;align-items:baseline;gap:.5em;margin:.9em 0 .3em;font-weight:var(--ds-weight-medium,500)}
+.ed-doc .ed-rec-date{flex:none;padding:.05em .55em;border-radius:var(--ds-chip-radius,999px);background:var(--kptu-surface-subtle);color:var(--kptu-muted);font-size:var(--ds-text-meta);font-weight:var(--ds-weight-regular,400);font-variant-numeric:tabular-nums}
+.ed-doc .ed-rec-text{min-width:0;overflow-wrap:anywhere}
+.ed-doc .ed-rec-block{margin:.2em 0 .6em;padding-left:.75em;border-left:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border))}
+.ed-doc .ed-record-body{margin-top:0}
+.ed-input .ed-rec-locked{cursor:default}
+.ed-input .ed-rec-locked.ProseMirror-selectednode{outline:var(--ds-line-width,1px) solid var(--kptu-accent,var(--ds-line));outline-offset:.15em;border-radius:var(--ds-radius-control,8px)}
+/* NTR3 편집기 날짜 칩: 달력 칸(input date)을 읽기 칩과 같은 모양으로, ✕는 칩 안 작은 글자 버튼. */
+.ed-input .ed-rec-chip{flex:none;display:inline-flex;align-items:center;gap:.15em;padding:0 .2em 0 .45em;border-radius:var(--ds-chip-radius,999px);background:var(--kptu-surface-subtle);color:var(--kptu-muted);font-size:var(--ds-text-meta);font-weight:var(--ds-weight-regular,400);user-select:none}
+.ed-input .ed-rec-date-input{min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-variant-numeric:tabular-nums}
+.ed-input .ed-rec-unchip{min-width:var(--ds-touch-min,1.6em);min-height:1.6em;padding:0;border:0;border-radius:var(--ds-chip-radius,999px);background:transparent;color:inherit;font:inherit;line-height:1;cursor:pointer}
+.ed-input .ed-rec-unchip:hover,.ed-input .ed-rec-unchip:focus-visible{background:var(--kptu-surface);color:var(--kptu-text)}
+.ed-input .ed-rec-line .ed-rec-text{flex:1;min-width:1em}
+/* NRI2(docs/design/note-record-input.md 2-2 가안): 조직 노트의 날짜 줄 = 조직 기록에 등록된 줄 — 칩을 옅은 초록으로 채우고 작은 ✓(색을 못 봐도 보임).
+   모양만 같은 줄(다른 노트, 다음 PR)은 테두리만. 옮긴 줄은 잠깐 옅게 칠한다(한 번 도는 칠함). */
+.ed-doc .ed-rec-date,.ed-input .ed-rec-chip{background:var(--kptu-primary-soft);color:var(--kptu-primary-text)}
+.ed-doc .ed-rec-date::after,.ed-input .ed-rec-chip::after{content:"✓";margin-left:.25em;font-size:.85em}
+.ed-input .ed-rec-chip::after{order:1;margin:0 .1em 0 0}
+.ed-input .ed-rec-unchip{order:2}
+.ed-input .ed-rec-line.is-moved{animation:ed-rec-moved .9s ease-out}
+@keyframes ed-rec-moved{from{background:var(--kptu-warning-soft)}to{background:transparent}}
+@media (prefers-reduced-motion:reduce){.ed-input .ed-rec-line.is-moved{animation:none}}
+/* NRI2 A-2: 모양만 같은 날짜 줄(조직 노트 밖) — 테두리만 있는 칩, ✓ 없음. */
+.ed-doc .ed-date-line .ed-rec-date,.ed-input .ed-date-line .ed-rec-chip{background:transparent;color:var(--kptu-muted);box-shadow:inset 0 0 0 var(--ds-line-width,1px) var(--kptu-border-strong)}
+.ed-doc .ed-date-line .ed-rec-date::after,.ed-input .ed-date-line .ed-rec-chip::after{content:none}
+
+/* NTB2 하위 노트 블록(docs/design/note-child-blocks.md 가안): 노트 그림 + 제목 한 줄, 목록 줄 높이. 읽기(button)·편집기(div) 같은 모양. */
+.ed-doc .ed-subnote{display:flex;align-items:center;gap:.45em;width:100%;box-sizing:border-box;margin:.15em 0;padding:.2em .3em;border-radius:var(--ds-radius-control,8px);color:var(--kptu-ink);line-height:1.5;text-decoration:none;cursor:pointer}
+.ed-doc a.ed-subnote:hover,.ed-doc a.ed-subnote:focus-visible{background:var(--kptu-surface-subtle)}
+.ed-doc .ed-subnote-mark{flex:0 0 auto;width:1.15em;height:1.15em;background:var(--kptu-muted);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h7'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h7'/%3E%3C/svg%3E") center/contain no-repeat}
+.ed-doc .ed-subnote-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline;text-decoration-color:var(--kptu-border-strong);text-underline-offset:.2em}
+.ed-input .ed-subnote{cursor:default}

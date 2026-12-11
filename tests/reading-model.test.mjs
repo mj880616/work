@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {readingUrl, sharedReading, newRow, lineOf, filterEntries, filterOptions, nextFilter, keepFilter, entriesOf, linkOf, emptyText, LIST_COLS, bodyText, bodyPatch, keepOwn, stateLine, canRetry,
+import {readingUrl, sharedReading, newRow, lineOf, filterEntries, filterOptions, keepFilter, entriesOf, linkOf, emptyText, LIST_COLS, bodyText, bodyPatch, keepOwn, stateLine, canRetry,
   paragraphs, sourceOf, shortDay, BODY_MAX, FILTERS, needsRefetch, refetchBatches, stopsAuto, copyPatch, REFETCH_SINCE, AUTO_BATCH, readingNote, savedStamp, NOTE_CUT_LINE} from '../app/reading-model.mjs';
 import {ITEMS, DEFAULT_REST, withFeatures, defaultLayout} from '../app/menu-model.mjs';
 import {cleanSource} from '../app/text-highlights-model.mjs';
@@ -55,14 +55,8 @@ test('목록 줄: 안 읽음 점·제목(없으면 사이트)·사이트·날짜
   assert.equal(emptyText('memos', 0), '남긴 메모가 없어요 · 글 아래 [메모 남기기]');
   assert.equal(emptyText('marks', 0), '저장한 밑줄이 없어요', '저장한 글이 없어도 밑줄 탭은 밑줄 안내');
   assert.equal(keepFilter('news'), 'all', 'S68-29: [News] 칩 값은 없다');
-  assert.equal(nextFilter('marks', 1), 'memos');
   assert.equal(keepFilter('x'), 'all', 'S70-24: 처음·모르는 값은 [전체]');
   assert.deepEqual(FILTERS, ['all', 'unread', 'marks', 'memos'], 'S70-24: [전체]가 맨 앞');
-  assert.equal(nextFilter('all', 1), 'unread');
-  assert.equal(nextFilter('unread', 1), 'marks');
-  assert.equal(nextFilter('memos', 1), 'memos');
-  assert.equal(nextFilter('unread', -1), 'all');
-  assert.equal(nextFilter('all', -1), 'all');
   assert.equal(shortDay('없음'), '');
 });
 
@@ -86,7 +80,6 @@ test('한 목록(S68-27·S68-29): 읽을 거리 표 하나 — News에서 보낸
   assert.deepEqual(filterEntries(all, 'unread').map(e => e.key), [R3, R1], '안 읽음은 줄의 읽음 칸 하나로');
   assert.deepEqual(filterEntries(all, 'all').map(e => e.key), [R3, R2, R1]);
   assert.equal(keepFilter('news'), 'all');
-  assert.equal(nextFilter('memos', 1), 'memos');
   assert.doesNotMatch(emptyText('all', 3), /News/);
   assert.match(emptyText('unread', 0), /^저장한 글이 없어요/); // S68-34: 화면 이름 '저장한 글'
 });
@@ -163,7 +156,7 @@ test('메뉴: [저장한 글](옛 이름 읽을 거리, S68-34)은 [읽기] 칸 
   const loader = read('app/view-loader.js');
   assert.match(loader, /async function reading\(\)\{ await screen\('\.\/reading\.js','__KPTU_READING_READY__'\); return \{ok:true\} \}/);
   assert.match(loader, /reading:\['\.\/feed\.css',[^\]]*'\.\/reading\.css'/);
-  assert.match(read('app/index.html'), /data-view="reading" href="\.\/\?view=reading">저장한 글</);
+  assert.match(read('app/index.html'), /data-read-bar-item="saved" data-nav-views="reading" href="\.\/\?view=reading">저장한 글</); // RLN1: 왼쪽 줄 = 아래 막대 칸
   const manifest = read('android-app/app/src/main/AndroidManifest.xml');
   const alias = manifest.match(/<activity-alias\s+android:name="\.ShareToReading"[\s\S]*?<\/activity-alias>/)?.[0] || '';
   assert.match(alias, /android:targetActivity="\.MainActivity"/);

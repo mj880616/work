@@ -16,11 +16,10 @@
   // UPDATE-기록숨김(2026-11-28 사용자 결정 "업데이트 기록 별도로 불필요. 업데이트 소식이면 족함. 일단 숨겨놔요"): 운영자 '업데이트 기록' 화면 입구를 뺐다.
   //   옛 ?view=updates·go('updates')는 홈을 연다. 화면 코드(release-notes-ui.js)·서버·기록 파일·자동 보내기는 그대로다.
   //   다시 켤 때: 아래와 view-loader.js VIEW_ALIAS의 updates:'home'을 지우고 topbar-actions.js의 UPDATES_LOG_ENTRY를 true로.
-  const VIEW_ALIAS={updates:'home',help:'home',ledger:'home',reference:'team','hwp-lab':'hwp',reports:'meetings',media:'library',projects:'meetings',news:'outside',now:'outside',journal:'home',pages:'basket',brief:'basket'};
-  // SUMMARY-자료요약노트 ③: 옛 [브리핑 룸](?view=brief)은 노트 쪽 '자료 요약' 폴더로 간다(노트 칸 basket.js가 요청 표시를 읽어 그 폴더를 연다).
-  const ALIAS_SUB={pages:'note',brief:'note'};
-  const summaryAsked=()=>Date.now()-summaryAskAt<15000;
-  let summaryAskAt=0; // ?view=brief·옛 메뉴 줄로 온 이동: 노트 칸이 '자료 요약' 폴더를 열도록 잠깐(느린 불러오기 사이) 기억한다.
+  const VIEW_ALIAS={updates:'home',help:'home',ledger:'home',reference:'team','hwp-lab':'hwp',reports:'meetings',media:'library',projects:'meetings',news:'outside',now:'outside',journal:'home',pages:'basket',brief:'files'};
+  // V93-FT1(2026-12-09 사용자 결정 "자료요약 탭은 파일 메뉴 안에서 삭제"): 옛 [브리핑 룸]·[자료 요약] 주소(?view=brief)는 [파일] 화면을 연다(SUMMARY-자료요약노트 ③에서는 노트 '자료 요약' 폴더였다).
+  //   노트의 '자료 요약' 폴더는 노트 화면 폴더 목록에 그대로 있다.
+  const ALIAS_SUB={pages:'note'};
   // PRESS-자료실편입: 옛 ?view=media(성명·보도자료 메뉴)는 자료실을 종류 '성명·보도자료' 하나만 켠 모아보기로 연다.
   // 옛 주소가 가리킨 화면에 한 번만 건네는 요청이고(takeEntry), 거르는 일은 자료실이 한다. 새 저장소 없음.
   const ALIAS_ENTRY={media:{view:'library',category:'성명·보도자료'}};
@@ -43,7 +42,7 @@
   // (detail.sub) and, for a back/forward step inside the same screen, kptu:sub-changed.
   // NAV-새로고침제자리: [노트] is a side of the same screen too (?view=basket&pane=note), so a reload on the note side stays there.
   // S71-36 PROFILE-설정화면: 내 프로필의 장(이름·홈 칸·알림 설정 …)도 한 겹 아래 쪽이다(?view=profile&pane=push). 뒤로가기 = 내 프로필.
-  const SUB_PARAMS={basket:{param:'pane',values:['todo','note']},profile:{param:'pane',values:['name','home','push','backup','drive','mcp','account','status']}};
+  const SUB_PARAMS={basket:{param:'pane',values:['todo','note']},profile:{param:'pane',values:['name','home','push','backup','drive','mcp','weekly','account','status']}};
   // NAV-새로고침제자리: the place inside a screen (an open note, the folder entered, the day picked) is written to the address as
   // the screen's own parameters, so a reload (pull-to-refresh) opens the same place. Each screen lists its keys here and writes them
   // with setPlace (replaceState: no history entry of its own, so Back still goes to the previous screen); the screen reads them back
@@ -528,7 +527,6 @@
   // the screen reads what open() needs (a post) there, so the step and open() draw the detail at once in one task (no list first).
   // false (or a failure) stops: no step is taken and openFrom answers false.
   async function openFrom(view,open=null,{sub=null,back=null,ready=null}={}){
-    if(view==='brief'||(viewName(view)==='basket'&&new URLSearchParams(location.search).get(VIEW_PARAM)==='brief'))summaryAskAt=Date.now();
     if(!sub&&ALIAS_SUB[view])sub=ALIAS_SUB[view];
     view=viewName(view);
     if(!view||!authenticatedShellReady())return false;
@@ -681,6 +679,18 @@
       if(own)btn.setAttribute('aria-current',btn.dataset.goto&&!btn.dataset.view?'true':'page');
       else btn.removeAttribute('aria-current');
     });
+    // RLN1(2026-12-10 사용자 결정, 요청 4014): 보이는 줄이 화면 여럿·한 화면 안 보기를 맡는 하위 줄([읽기] — menu-model.mjs rows, topbar-actions.js가 그린다)은
+    // 맡는 화면(data-nav-views)과 보기(data-nav-tab)로 고른다: 한 묶음에서 줄 하나만 — 보기가 맞는 줄, 없으면 보기 없는 줄(menu-model.mjs navRowAt과 같은 규칙).
+    // 추천·아스날 화면(옛 주소 포함)에서는 '읽을 거리' 줄이 고른 줄이다.
+    const tab=place(target).tab||'';
+    document.querySelectorAll('.app-nav .nav-sub').forEach(box=>{
+      const rows=[...box.querySelectorAll('.nav-sub-btn[data-nav-views]')];
+      if(!rows.length)return;
+      const hits=rows.filter(btn=>btn.dataset.navViews.split(' ').includes(target));
+      const pick=hits.find(btn=>btn.dataset.navTab&&btn.dataset.navTab===tab)||hits.find(btn=>!btn.dataset.navTab)||null;
+      // 칸 머리와 같은 화면 줄(data-nav-entry = 그 화면)은 [일정]의 [달력]처럼 그 화면에서 '같은 화면 줄'(true) — 머리가 이 화면(page)이다.
+      rows.forEach(btn=>{btn.classList.toggle('active',btn===pick);if(btn===pick)btn.setAttribute('aria-current',btn.dataset.navEntry===target?'true':'page');else btn.removeAttribute('aria-current');});
+    });
     // UI-모바일메뉴순서: the phone bottom tabs are marked in one place (mobile-tab-selection.mjs): exactly one is current —
     // [메뉴] while its sheet is open, else the tab of this screen ([메뉴] for screens reached through the sheet).
     window.KPTUMobileTabs?.paint(document,{view:target,noteMode:inNote});
@@ -705,7 +715,6 @@
 
   function go(view,{scroll=true,source='api',updateUrl=true,replaceUrl=false,allowUnloaded=false,sub=null,areas=false,hold=false}={}){
     if(view==='projects')areas=true;
-    if(view==='brief')summaryAskAt=Date.now();
     if(!sub&&ALIAS_SUB[view])sub=ALIAS_SUB[view];
     view=viewName(view);sub=subName(view,sub);
     if(!view||!authenticatedShellReady()||returningTo)return false;
@@ -769,8 +778,7 @@
     if(updateUrl&&(appReady()||authenticatedShellReady()))syncUrl(view,{replace:replaceUrl||source==='api',sub});
     rememberRoute();
     if(scroll)window.scrollTo({top:0,behavior:'instant'});
-    const summary=view==='basket'&&summaryAsked();if(view!=='basket')summaryAskAt=0;
-    const detail={view,source,sub,...(summary?{summary:true}:{}),...(before.detail.retainBasketDraft?{retainBasketDraft:true}:{}),...(areas?{areas:true}:{}),...(hold?{hold:true}:{})};
+    const detail={view,source,sub,...(before.detail.retainBasketDraft?{retainBasketDraft:true}:{}),...(areas?{areas:true}:{}),...(hold?{hold:true}:{})};
     window.dispatchEvent(new CustomEvent('kptu:view-changed',{detail}));
     for(const fn of hooks.get(view)||[]){
       try{fn(detail)}catch(err){console.error('view hook',view,err)}
@@ -786,7 +794,6 @@
     const view=viewFromUrl();
     if(!view)return false;
     const written=new URLSearchParams(location.search).get(VIEW_PARAM);
-    if(written==='brief')summaryAskAt=Date.now();
     const sub=subFromUrl(view)||subName(view,ALIAS_SUB[written]);
     if((written!==null&&written!==view&&written!==urlName(view))||(view==='weekly'&&written!=='weekly'))syncUrl(view,{replace:true,sub,keepPlace:true});
     const target=panelOf(view);
@@ -887,7 +894,7 @@
   // go() was asked meanwhile (then the late press must not take the screen back from it).
   const askGo=()=>++goSeq;
   const stillLatest=token=>token===goSeq;
-  const api={current:null,sub:null,summaryAsked,panelOf,go,leaveToBrowser,askGo,stillLatest,setSub,place,setPlace,dropPlaces,on,noteAlias,takeEntry,detect,bind,restoreFromUrl,keepActiveNavigationVisible,back,forward,canBack,canForward,openFrom,adoptSourceWindow,layer:{open:openLayer,settling:layerSettling},pick:{record:recordPick,on:onPick},syncNavigation:()=>{if(api.current)syncNavigationState(api.current)}};
+  const api={current:null,sub:null,panelOf,go,leaveToBrowser,askGo,stillLatest,setSub,place,setPlace,dropPlaces,on,noteAlias,takeEntry,detect,bind,restoreFromUrl,keepActiveNavigationVisible,back,forward,canBack,canForward,openFrom,adoptSourceWindow,layer:{open:openLayer,settling:layerSettling},pick:{record:recordPick,on:onPick},syncNavigation:()=>{if(api.current)syncNavigationState(api.current)}};
   window.KPTURouter=api;
   // NAV-PC앞뒤통일: one notice after the history position or the screen changed, so the top line repaints ‹ › from canBack/canForward.
   let moveQueued=false;

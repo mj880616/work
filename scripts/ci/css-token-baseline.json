@@ -18,7 +18,7 @@
       "buttonHeight": 0
     },
     "app/basket.css": {
-      "fontSize": 71,
+      "fontSize": 70,
       "buttonHeight": 4
     },
     "app/biz-summary.css": {
@@ -72,10 +72,6 @@
     "app/filter-chips.css": {
       "fontSize": 1,
       "buttonHeight": 1
-    },
-    "app/first-use.css": {
-      "fontSize": 1,
-      "buttonHeight": 0
     },
     "app/folder-dest-sheet.css": {
       "fontSize": 7,
@@ -186,7 +182,7 @@
       "buttonHeight": 0
     },
     "app/suborganizations.css": {
-      "fontSize": 9,
+      "fontSize": 7,
       "buttonHeight": 0
     },
     "app/task-layout.css": {
@@ -194,8 +190,8 @@
       "buttonHeight": 1
     },
     "app/team.css": {
-      "fontSize": 23,
-      "buttonHeight": 1
+      "fontSize": 22,
+      "buttonHeight": 0
     },
     "app/todo-radar.css": {
       "fontSize": 0,
@@ -206,7 +202,7 @@
       "buttonHeight": 3
     },
     "app/ui-standard.css": {
-      "fontSize": 39,
+      "fontSize": 37,
       "buttonHeight": 18
     },
     "app/weekly-org-lines.css": {

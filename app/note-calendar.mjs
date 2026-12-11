@@ -1,6 +1,6 @@
 // NOTE-달력보기(S67-42, 요청함 11/20 "노트도 달력보기 추가"): 노트 화면 [달력] 보기의 달력 글(HTML)과 순수 규칙(DOM·네트워크 없음).
 // 새 달력을 만들지 않고 사업 관리 [달력] 보기(report-views.js calendarHtml)와 같은 부품을 쓴다: 달 계산·고를 날·날짜 머리는
-// report-views-model.mjs 그대로, 칸 모양은 같은 rv-* 칸(month-cal.css 한 곳). 기준 날짜는 노트를 만든 날(created_at, 서울 날짜).
+// report-views-model.mjs 그대로, 칸 모양은 같은 rv-* 칸(month-cal.css 한 곳). 기준 날짜는 노트 날짜(occurred_at, 없으면 만든 날 — NOTE-날짜3가지, 서울 날짜).
 // 단추는 공용 6가지(UI-버튼6가지): ‹ ›·날짜 숫자 = icon-btn, [오늘] = secondary(홈 날짜 줄 ‹ › [이번 주]와 같음).
 // 칸에는 그날 노트 수(작은 숫자), 오늘 네모·고른 날 동그라미는 앱 공용 표시(.ds-today·.ds-day-sel). 날짜를 누르면 아래에 그날 노트 줄 —
 // 줄은 부르는 쪽(basket-notes.js rowHtml, 잠긴 폴더 노트는 '잠김')이 그린다. 상태·저장 없음(고른 달·날은 화면 메모리).
@@ -9,9 +9,9 @@ import {seoulDateKey, seoulParts} from './meeting-time.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
-// 노트 → 만든 날 'YYYY-MM-DD'(서울). 읽을 수 없으면 ''(달력에 놓지 않음).
+// 노트 → 노트 날짜 'YYYY-MM-DD'(서울, occurred_at — 없으면 만든 날). 읽을 수 없으면 ''(달력에 놓지 않음).
 export function noteDayKey(note) {
-  const t = new Date(note?.created_at || '').getTime();
+  const t = new Date(note?.occurred_at || note?.created_at || '').getTime();
   return Number.isNaN(t) ? '' : seoulDateKey(new Date(t));
 }
 // 노트들 → Map(날짜 → 그날 노트, 만든 시각 늦은 순).

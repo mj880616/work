@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {openHome, OPERATOR_MENU_FEATURES} from './helpers/home-entry.mjs';
-import {accountButton} from './helpers/shell-navigation.mjs';
+import {accountButton,clickSettingsRow} from './helpers/shell-navigation.mjs';
 // MENU-왼쪽메뉴바로끌기(요청함 11/10 23:29, 할 일 1~6 모두 승인): PC 왼쪽 메뉴 줄을 바로 끌어 순서를 바꾸고(위 줄 ↔ 맨 아래 묶음 포함), 폰 [메뉴] 창에서도 끌어 바꾼다.
 // 저장은 메뉴 편집 창과 같은 view_prefs.menu_layout(흉내 낸 서버, 새 저장소 없음). 누르기는 화면 열기 그대로, 키보드는 Alt+↑·↓(메뉴 편집 창 화살표와 같은 규칙),
 // 우클릭은 [숨기기]·[메뉴 수정](공용 줄 메뉴), 빈 곳 우클릭은 [메뉴 수정]. 합성 값만 쓴다.
@@ -13,8 +13,8 @@ const pcOrder=page=>page.evaluate(()=>{
   const below=el=>!!(spacer.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING);
   return {main:heads.filter(el=>!below(el)).map(el=>el.dataset.reorderId),tail:heads.filter(below).map(el=>el.dataset.reorderId)};
 });
-const sheetOrder=page=>page.evaluate(()=>[...document.querySelector('#mobileMenu nav[aria-label="더 보기"]').children]
-  .map(el=>el.matches('[data-menu-tail-line]')?'LINE':el.dataset.menuId||el.dataset.view||el.dataset.basketKindNav||''));
+// MENU-폰막대(요청 4123번): 폰 하단바는 숨긴 메뉴 뺀 모든 메뉴(사용자 순서)이고 [메뉴] 창에는 메뉴 줄이 없다(창 안 끌기도 없음).
+const phoneBar=page=>page.evaluate(()=>[...document.querySelectorAll('#appView .mobile-tabs > button:not(#mobileMenuTab)')].map(el=>el.dataset.menuId||el.dataset.view||el.dataset.basketKindNav||''));
 const route=page=>page.evaluate(()=>window.KPTURouter?.current);
 // 상자 위치가 두 번 연달아 같아질 때까지 기다린다: 폰 [메뉴] 창은 아래에서 올라오는 움직임이 있어, 열린 직후 읽은 자리는 움직임 중간 값이다.
 async function steady(page,locator){
@@ -80,8 +80,8 @@ for(const width of [1280,1440]){
     await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['team','read','bottom']);
     expect(prefs.value.menu_layout.bar).toEqual(['home','note','calendar','files','photos']);
     expect(Object.keys(prefs.value.menu_layout).sort()).toEqual(['bar','rest']);
-    // 폰 [메뉴] 창에도 같은 순서(같은 저장값).
-    await expect.poll(()=>sheetOrder(page)).toEqual(['team','read']);
+    // 폰 하단바도 같은 순서(같은 저장값).
+    await expect.poll(()=>phoneBar(page)).toEqual(['home',...main]);
 
     // 새로고침(다른 기기와 같은 길: 서버에서 다시 읽음)해도 그대로.
     await page.reload();
@@ -97,8 +97,7 @@ for(const width of [1280,1440]){
     expect(errors).toEqual([]);
 
     // 메뉴 편집 창도 같은 순서를 보이고 그대로 쓸 수 있다(회귀 없음).
-    await accountButton(page).click();
-    await page.locator('#sidebarAccountPanel [data-menu-edit-open]').click();
+    await clickSettingsRow(page,'[data-menu-edit-open]'); // UIU3(요청 3638 ① B): 메뉴 수정은 설정 화면 줄
     const modal=page.locator('#menuEditModal');
     await expect(modal).toBeVisible();
     await expect.poll(()=>modal.locator('[data-reorder-list="rest"] [data-reorder-id]').evaluateAll(rows=>rows.map(row=>row.dataset.reorderId)))
@@ -221,41 +220,4 @@ test('PC 왼쪽 메뉴: 우클릭 [숨기기]·[메뉴 수정], 빈 곳 우클�
   expect(errors).toEqual([]);
 });
 
-test('폰 [메뉴] 창: 줄을 끌어 위 메뉴 순서를 바꾸고 아래 붙는 메뉴로 옮기며, 끌어도 화면이 열리지 않고 새로고침에도 그대로',async({page})=>{
-  test.setTimeout(90000);
-  await page.setViewportSize({width:412,height:900});
-  const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  // NAV-파일·읽기합침: 아래 칸이 있는 저장값(아래 칸 [사진])으로 연다 — 운영자 저장값은 옛 아래 칸(통화·텔레그램·아스날)이 빠져 아래 칸이 비었다.
-  const {prefs}=await openHome(page,{features:OPERATOR_MENU_FEATURES,menuLayout:{bar:['home','calendar','team'],rest:['note','files','read','bottom','photos']}});
-  const sheet=page.locator('#mobileMenu nav[aria-label="더 보기"]');
-  const item=id=>sheet.locator(`button[data-reorder-id="${id}"]`);
-  await accountButton(page).click();
-  await expect(page.locator('#mobileMenu')).toBeVisible();
-  expect(await sheetOrder(page)).toEqual(['note','files','read','LINE','photos']);
-  // [읽기]를 [파일] 왼쪽 반으로: 위 메뉴 안 순서만 바뀐다(하단바 칸·숨김 규칙 그대로).
-  // 폰 [메뉴] 창은 두 칸 격자라 칸의 왼쪽 반에 놓으면 그 칸 앞에 들어간다.
-  const library=await steady(page,item('files'));
-  await drag(page,item('read'),library.x+6,library.y+library.height/2);
-  await expect.poll(()=>sheetOrder(page)).toEqual(['note','read','files','LINE','photos']);
-  // 끌기를 마쳐도 창은 열려 있고 화면도 바뀌지 않는다(따라오는 클릭이 줄을 누른 게 아님).
-  await page.waitForTimeout(250);
-  await expect(page.locator('#mobileMenu')).toBeVisible();
-  expect(await route(page)).toBe('home');
-  await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['note','read','files','bottom','photos']);
-  expect(prefs.value.menu_layout.bar).toEqual(['home','calendar','team']);
-  // 선 아래(아래 붙는 메뉴 첫 줄 자리)로 [파일]을 끌면 아래 붙는 메뉴로 옮겨진다.
-  const calls=await steady(page,item('photos'));
-  await drag(page,item('files'),calls.x+6,calls.y+calls.height/2);
-  await expect.poll(()=>sheetOrder(page)).toEqual(['note','read','LINE','files','photos']);
-  await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['note','read','bottom','files','photos']);
-  // 새로고침(서버에서 다시 읽음) 뒤에도 같은 순서.
-  await page.reload();
-  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:20000});
-  await expect.poll(()=>sheetOrder(page)).toEqual(['note','read','LINE','files','photos']);
-  expect(errors).toEqual([]);
-  // 짧게 누르기는 그대로 화면 열기(창이 닫히고 그 화면으로).
-  await accountButton(page).click();
-  await item('note').click();
-  await expect.poll(()=>route(page)).toBe('basket');
-  await expect(page.locator('#mobileMenu')).toBeHidden();
-});
+
