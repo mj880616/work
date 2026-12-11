@@ -119,6 +119,50 @@ function unwatch(el, at) {
 }
 function forget(el) { unwatch(el, panes.get(el)); panes.delete(el); }
 
+// NSP1 두칸스크롤따로(2026-12-11 사용자 요청 #4117 "왼쪽에서 스크롤 해도 우측에서 스크롤이 먹힘"): 붙은 칸 위에서 미는 손가락·굴린 휠은 그 칸만 움직인다.
+// 칸 끝에 닿은 뒤 넘어가는 것은 CSS(desktop-ui.css overscroll-behavior:contain)가 막는다. 그러나 칸에 굴릴 것이 없을 때(짧은 칸)는
+// 크롬 판에 따라 칸이 스크롤 사슬에 끼지 않아 contain이 듣지 않고 화면(문서)이 움직였다(사실: CI 크롬에서 짧은 나무를 밀면 문서 470px 내려감,
+// 새 크롬에서는 막힘). 그래서 이 칸(과 그 안 요소)이 그 방향으로 더 굴러갈 수 없는 세로 손짓·휠만 기본 동작을 막는다 — 칸이 굴러갈 수 있으면
+// 그대로 두고(칸 끝은 CSS가 막음), 옆으로 미는 손짓(탭 넘기기·줄 밀기)·Ctrl+휠(확대)은 건드리지 않는다. 화면 메모리만 쓴다(기기 저장 없음).
+/** 순수 계산(tests/follow-pane-math.test.mjs): 스크롤 틀 하나가 dy 방향(양수 = 아래 내용)으로 더 굴러갈 수 있는가. */
+export function canRoll({ scrollTop, scrollHeight, clientHeight, dy }) {
+  if (!dy) return false;
+  return dy > 0 ? scrollTop + clientHeight < scrollHeight - 1 : scrollTop > 0;
+}
+function rollable(el, dy) {
+  const s = getComputedStyle(el);
+  return /(auto|scroll|overlay)/.test(s.overflowY) && canRoll({ scrollTop: el.scrollTop, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight, dy });
+}
+// 손짓이 시작된 요소부터 칸까지 위로 올라가며, 그 방향으로 굴러갈 틀이 하나라도 있으면 막지 않는다.
+function stuck(pane, target, dy) {
+  for (let el = target instanceof Element ? target : pane; el; el = el.parentElement) {
+    if (rollable(el, dy)) return false;
+    if (el === pane) break;
+  }
+  return true;
+}
+const guarded = new WeakSet();
+function guard(el) {
+  if (guarded.has(el)) return;
+  guarded.add(el);
+  const live = () => el.classList.contains('kptu-follow-pane') && getComputedStyle(el).position === 'sticky';
+  el.addEventListener('wheel', e => {
+    if (e.ctrlKey || e.defaultPrevented || !e.cancelable || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || !live()) return;
+    if (stuck(el, e.target, e.deltaY)) e.preventDefault();
+  }, { passive: false });
+  let at = null; // 손가락 하나의 직전 자리
+  el.addEventListener('touchstart', e => { at = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    if (!at || e.touches.length !== 1) { at = null; return; }
+    const t = e.touches[0], dx = t.clientX - at.x, dy = t.clientY - at.y;
+    if (Math.abs(dy) <= Math.abs(dx)) return; // 옆으로 미는 손짓(탭 넘기기)·움직임 없음은 그대로
+    at = { x: t.clientX, y: t.clientY };
+    if (e.cancelable && live() && stuck(el, e.target, -dy)) e.preventDefault(); // 손가락이 위로(dy<0) = 아래 내용
+  }, { passive: false });
+  el.addEventListener('touchend', () => { at = null; }, { passive: true });
+  el.addEventListener('touchcancel', () => { at = null; }, { passive: true });
+}
+
 /** 칸 하나를 화면(위에서 top px)에 붙인다. 같은 칸을 다시 부르면 reset일 때 칸 안 스크롤을 맨 위로.
  *  under(요소를 돌려주는 함수, 선택): 칸 위끝을 그 요소(왼쪽 목록 머리 줄)의 아래 끝에 맞춘다(UI-두칸높이 윗선 맞춤, PC만). */
 export function followPane(el, { top = GAP, reset = true, narrow = false, bottom = null, under = null } = {}) {
@@ -129,6 +173,7 @@ export function followPane(el, { top = GAP, reset = true, narrow = false, bottom
   at.top = top; at.bottom = narrow ? (bottom || dockBottom) : null; at.under = narrow ? null : under;
   el.toggleAttribute('data-follow-under', !!at.under);
   if (!at.under) el.style.removeProperty('--follow-offset');
+  guard(el);
   panes.set(el, at); listen(); watch(el, at); paint(el, at);
   const stuck = Math.round(top + stickTop());
   if (reset) {
