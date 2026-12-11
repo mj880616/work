@@ -1616,6 +1616,9 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   // 새 상자 쓰기 시작: spec = {parent_id, ord, side} 또는 판 자리 {x, y}(혼자 선 상자), linkFrom = 다 쓰면 그 끝에서 선 긋기.
   function startDraft(spec) {
     if (opts.pickActive) return;
+    // 보드를 연 직후 상자 목록을 아직 읽는 중이면(서버 칸을 모름) 버리지 않고 다 읽은 뒤 한 번 더 — 예전에는 '불러오지 못했어요'로 [+ 상자]가 사라졌다
+    // (CI 흔들림 이슈 4076: 열자마자 누른 [+ 상자]에 입력칸이 안 생김). 붙여넣기(textsReadyNow)와 같은 기다림.
+    if (!spec.waited && !mapReady()) { const k = key; void Promise.resolve(textsLoaded()).catch(() => {}).then(() => { if (key === k && box.isConnected) startDraft({...spec, waited:true}); }); return; }
     if (texts.length >= TEXT_LIMIT) { toast(`상자는 한 보드에 ${TEXT_LIMIT}개까지 만들 수 있어요.`); return; }
     if (!canText()) return;
     if (editing) void endEdit(true);
