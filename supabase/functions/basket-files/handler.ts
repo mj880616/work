@@ -291,7 +291,13 @@ export function createBasketHandler(
         throw new UploadError(409, "note_changed", stage);
       }
       saved = true;
-      return json({ ok: true, note_id: result.data.id, attachments });
+      // 요청 3669 2단계: 이번 요청이 붙인 첨부의 id(added) — 같은 노트에 여러 장을 동시에 올리면 화면이 목록 비교로는 제 사진을 가려내지 못한다.
+      return json({
+        ok: true,
+        note_id: result.data.id,
+        attachments,
+        added: mine().map((a) => a.drive_file_id),
+      });
     } catch (error) {
       // A transport error may occur after DB commit. Read back before deleting any uploaded file.
       if (!saved && stage === "note_save" && savingNoteId && uploaded.length) {
@@ -312,6 +318,7 @@ export function createBasketHandler(
               ok: true,
               note_id: current!.id,
               attachments: current!.attachments,
+              added: [...uploaded],
             });
           }
           // A partial external mutation is also ambiguous; retain all files for reconciliation.

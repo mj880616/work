@@ -224,6 +224,8 @@ export async function uploadBatch(batch, {raw_text = '', rt = window.KPTURuntime
       if (!isCurrent()) throw uploadError('입력 세션이 변경되었습니다.', 'session_changed', 401);
       if (!result?.ok || typeof result.note_id !== 'string' || !result.note_id || !Array.isArray(result.attachments) || (batch.note_id && result.note_id !== batch.note_id)) throw uploadError(UNKNOWN, 'note_save_result_unknown');
       batch.note_id = result.note_id; batch.attachments = result.attachments;
+      // 요청 3669 2단계: 서버가 알려 준 이번 요청의 첨부 id(added — 배포 전 서버는 없음). 같은 노트에 함께 올린 다른 사진과 가려내는 데 쓴다.
+      if (Array.isArray(result.added)) batch.added = [...(batch.added || []), ...result.added.filter(id => typeof id === 'string' && id)];
       entry.kind = 'success'; entry.label = '완료'; entry.file = {name:entry.file.name,size:entry.file.size}; entry.copy = entry.read = null;
       // Multipart uses native fetch, so publish the same safe event as runtime.api
       // only after response, note ID and current input session validation succeed.
@@ -242,7 +244,7 @@ export async function uploadBatch(batch, {raw_text = '', rt = window.KPTURuntime
   // Multipart success is final before this separate phase. An OCR failure never
   // changes upload entries, blocks the batch, or sends the source file again.
   if(hadPending && isCurrent()) await readNewPhotos(batch,originalIds,{rt,isCurrent,ocr,onOcrChange});
-  return {ok:true,note_id:batch.note_id,attachments:batch.attachments};
+  return {ok:true,note_id:batch.note_id,attachments:batch.attachments,...(batch.added ? {added:[...batch.added]} : {})};
 }
 // The photo text reading (OCR) of files this batch just added: originalIds = the attachments' ids before the upload.
 // uploadBatch runs it right after its uploads; a caller that uploads behind the screen (ocr:{enabled:false}) may run it afterwards,
@@ -277,14 +279,26 @@ export async function readNewPhotos(batch, originalIds, {rt = window.KPTURuntime
 //   One note's uploads and readings take turns (noteTurn): the server refuses an upload or a reading when the note changed between its own
 //   read and write, so a second photo put in while the first is being read goes up right after that reading, not in the middle of it.
 const NO_OCR = Object.freeze({enabled:false});
-const noteTurns = new Map();
-const noteOwed = new Map(); // 노트 id → 글자 읽기를 미뤄 둔 사진 id들(S87-05 'hold')
-function noteTurn(id, fn) {
-  const before = noteTurns.get(id) || Promise.resolve();
-  const mine = before.then(fn, fn), tail = mine.then(() => {}, () => {});
-  noteTurns.set(id, tail);
-  void tail.then(() => { if (noteTurns.get(id) === tail) noteTurns.delete(id); });
-  return mine;
+// 요청 3669 2단계: 노트 하나의 줄 — 올리기(shared)는 NOTE_PARALLEL개까지 함께 가고(서버가 겹친 첨부 저장을 다시 읽어 붙인다, #4069),
+// 글자 읽기(혼자)는 앞 일이 모두 끝난 뒤 혼자 간다. 차례는 들어온 순서 그대로(앞에 혼자 일이 기다리면 뒤 올리기도 그 뒤에 선다).
+const NOTE_PARALLEL = 3;
+const noteLines = new Map(); // 노트 id → {running, alone, queue}
+const noteOwed = new Map(); // 노트 id → Map(글자 읽기를 미뤄 둔 사진 id → 첨부)(S87-05 'hold')
+function noteTurn(id, fn, {shared = false} = {}) {
+  let line = noteLines.get(id);
+  if (!line) { line = {running:0, alone:false, queue:[]}; noteLines.set(id, line); }
+  return new Promise((resolve, reject) => { line.queue.push({fn, shared, resolve, reject}); pumpNoteLine(id, line); });
+}
+function pumpNoteLine(id, line) {
+  while (line.queue.length && !line.alone) {
+    const next = line.queue[0];
+    if (next.shared ? line.running >= NOTE_PARALLEL : line.running > 0) break;
+    line.queue.shift(); line.running++; if (!next.shared) line.alone = true;
+    Promise.resolve().then(next.fn).then(next.resolve, next.reject).finally(() => {
+      line.running--; if (!next.shared) line.alone = false;
+      if (!line.running && !line.queue.length) { if (noteLines.get(id) === line) noteLines.delete(id); } else pumpNoteLine(id, line);
+    });
+  }
 }
 let photoChain = Promise.resolve();
 function readNotePhotos(noteId, batch, originalIds, {rt, ocr}) {
@@ -310,20 +324,30 @@ export async function uploadNoteFiles(noteId, batch, {rt = window.KPTURuntime, i
     result = await noteTurn(noteId, () => {
       originalIds = new Set(batch.attachments.map(file => file?.drive_file_id));
       return uploadBatch(batch, {rt, isCurrent, onChange, ocr:NO_OCR, ...(request ? {request} : {})});
-    });
+    }, {shared:true});
   } catch (error) { throw noteUploadError(error, noteId, batch, options); }
+  // 함께 올린 다른 사진이 먼저 저장됐으면 결과 목록에 그 사진도 있다: 이번 요청이 붙인 것(added)만 새 사진으로 센다(그 사진 글자 읽기는 제 요청이 맡는다).
+  if (Array.isArray(batch.added)) { const mine = new Set(batch.added); originalIds = new Set(batch.attachments.map(file => file?.drive_file_id).filter(id => !mine.has(id))); }
+  // photoText가 함수면 올린 뒤에 정한다(요청 3669 2단계: 함께 올릴 때 마지막에 끝난 한 장만 'later').
+  if (typeof photoText === 'function') { photoText = photoText(); options.photoText = photoText; }
   // S87-05 'hold'(사진을 여러 장 잇달아 올리는 중 — 아직 뒤에 더 올릴 사진이 있다): 사진 글자 읽기를 지금 하지 않는다. 읽기는 노트의 줄(noteTurn)을 잡고 있어
   // 다음 사진 올리기를 그 뒤로 밀었다(사진마다 읽기가 끝나야 다음 장이 시작). 이 사진들은 모아 두었다가 마지막 사진을 올린 뒤 한 번에 읽는다.
   if (photoText === 'hold') {
-    const owed = noteOwed.get(noteId) || new Set();
-    for (const file of batch.attachments) if (file?.drive_file_id && !originalIds.has(file.drive_file_id)) owed.add(file.drive_file_id);
+    const owed = noteOwed.get(noteId) || new Map();
+    for (const file of batch.attachments) if (file?.drive_file_id && !originalIds.has(file.drive_file_id)) owed.set(file.drive_file_id, file);
     noteOwed.set(noteId, owed);
     return result;
   }
   if (photoText !== 'later' && photoText !== 'wait') return result;
-  const owedIds = noteOwed.get(noteId); noteOwed.delete(noteId);
-  if (owedIds) originalIds = new Set([...originalIds].filter(id => !owedIds.has(id)));
-  const reading = noteTurn(noteId, () => readNotePhotos(noteId, batch, originalIds, {rt, ocr}));
+  // 미뤄 둔 사진 id는 읽기 차례가 왔을 때 모은다(그 사이 함께 가던 앞 사진들이 끝나며 더 보탠다 — 읽기는 앞 올리기가 다 끝난 뒤에 혼자 간다).
+  const reading = noteTurn(noteId, () => {
+    const owed = noteOwed.get(noteId); noteOwed.delete(noteId);
+    if (!owed) return readNotePhotos(noteId, batch, originalIds, {rt, ocr});
+    // 함께 가던 앞 사진이 이 사진보다 늦게 저장됐으면 이 결과 목록에 없다 — 미뤄 둔 첨부를 붙여 함께 읽는다.
+    const have = new Set(batch.attachments.map(file => file?.drive_file_id));
+    const reading = {...batch, attachments:[...batch.attachments, ...[...owed.values()].filter(file => !have.has(file.drive_file_id))]};
+    return readNotePhotos(noteId, reading, new Set([...originalIds].filter(id => !owed.has(id))), {rt, ocr});
+  });
   if (photoText === 'wait') { await reading; return result; }
   void reading.then(saved => { if (saved) globalThis.window?.dispatchEvent?.(new CustomEvent('kptu:note-files-sent', {detail:{id:noteId, text:false}})); });
   return result;

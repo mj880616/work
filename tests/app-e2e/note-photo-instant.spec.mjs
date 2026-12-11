@@ -14,10 +14,10 @@ const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const at='2026-10-22T01:00:00Z';
 const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
 const UP_DELAY=2500; // 가짜 서버가 사진 하나를 받는 데 걸리는 시간(ms)
-async function fixture(page,{width=412,upDelay=UP_DELAY,failFirst=false,failMap={}}={}){
+async function fixture(page,{width=412,upDelay=UP_DELAY,failFirst=false,failMap={},delayFor=null,added=false}={}){
  await page.setViewportSize({width,height:900});
  const notes=[{id:'n-text',workspace_id:'w',kind:'note',title:'사진 노트',raw_text:'본문 첫 줄',occurred_at:at,created_at:at,updated_at:'2026-10-22T02:00:00Z',archived_at:null,ai_export_allowed:true,attachments:[],metadata:{},doc:null}];
- const writes=[],uploads=[],rereads=[],errors=[];let stamp=10,tries=0;const failLeft={...failMap};
+ const writes=[],uploads=[],rereads=[],errors=[],flight={now:0,max:0};let stamp=10,tries=0;const failLeft={...failMap};
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))errors.push(m.text());});
  await openHome(page);
  await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_notes',async r=>{
@@ -35,7 +35,9 @@ async function fixture(page,{width=412,upDelay=UP_DELAY,failFirst=false,failMap=
   const buf=r.request().postDataBuffer()||Buffer.alloc(0),raw=buf.toString('latin1');
   const noteId=raw.match(/name="note_id"\r\n\r\n([^\r]+)/)?.[1],name=raw.match(/filename="([^"]*)"/)?.[1];
   const shown=Buffer.from(name||'','latin1').toString('utf8');
-  await new Promise(done=>setTimeout(done,upDelay));
+  flight.now++;flight.max=Math.max(flight.max,flight.now);
+  await new Promise(done=>setTimeout(done,delayFor?.[shown]??upDelay));
+  flight.now--;
   tries++;
   if(failLeft[shown]>0){failLeft[shown]--;return r.fulfill({status:400,json:{error:'가짜 거절',code:'file_missing'}});}
   if(failFirst&&tries===1)return r.fulfill({status:400,json:{error:'가짜 거절',code:'file_missing'}});
@@ -43,7 +45,7 @@ async function fixture(page,{width=412,upDelay=UP_DELAY,failFirst=false,failMap=
   const row=notes.find(n=>n.id===noteId);
   row.attachments=[...row.attachments,{drive_file_id:'photo_'+uploads.length,file_name:shown,mime_type:'image/png',size_bytes:PNG.length}];
   row.updated_at=`2026-10-22T05:00:${String(stamp++).padStart(2,'0')}Z`;
-  return r.fulfill({json:{ok:true,note_id:row.id,attachments:row.attachments}});
+  return r.fulfill({json:{ok:true,note_id:row.id,attachments:row.attachments,...(added?{added:['photo_'+uploads.length]}:{})}});
  });
  await page.evaluate(()=>window.KPTURouter.go('basket'));
  await openKindMenu(page,'note');const kind=basketKindButton(page,'note');await expect(kind).toBeVisible();await kind.click();
@@ -53,7 +55,7 @@ async function fixture(page,{width=412,upDelay=UP_DELAY,failFirst=false,failMap=
  const box=page.locator('[data-note-detail] [data-note-body-field]'),field=box.locator('.ProseMirror');
  await expect(field).toBeVisible();
  await field.click();await page.keyboard.press('Control+End');
- return {notes,writes,uploads,rereads,errors,box,field};
+ return {notes,writes,uploads,rereads,errors,box,field,flight};
 }
 async function pick(page,box,files){
  const chooser=page.waitForEvent('filechooser');
@@ -167,14 +169,15 @@ test('올리기가 실패하면 그 사진에만 [다시 올리기]가 뜨고, �
  expect(saved).toContain('"src":"drive:photo_1"');expect(saved).not.toMatch(/blob:/);expect(saved).toContain('보존');
 });
 
-test('여러 장은 한 줄에 바로 보이고 차례로 올라가며, 노트 다시 읽기는 마지막 뒤 한 번뿐이다',async({page})=>{
+test('여러 장은 한 줄에 바로 보이고 함께 올라가며, 노트 다시 읽기는 마지막 뒤 한 번뿐이다',async({page})=>{
  const f=await fixture(page,{upDelay:600});
  const before=f.rereads.length;
  const t0=await pick(page,f.box,[1,2,3].map(n=>({name:`가짜${n}.png`,mimeType:'image/png',buffer:PNG})));
  await expect(f.field.locator('.ed-photo-row figure.ed-photo img.ed-photo-img')).toHaveCount(3,{timeout:1000});
  expect(Date.now()-t0).toBeLessThan(1000);
  await expect.poll(()=>f.uploads.length,{timeout:10000}).toBe(3);
- expect(f.uploads.map(u=>u.name)).toEqual(['가짜1.png','가짜2.png','가짜3.png']);
+ // 요청 3669 2단계: 세 장이 함께 올라가므로 끝나는 차례는 정해져 있지 않다(세 장 모두 한 번씩).
+ expect(f.uploads.map(u=>u.name).sort()).toEqual(['가짜1.png','가짜2.png','가짜3.png']);
  await expect.poll(()=>f.rereads.length-before,{timeout:5000}).toBeLessThanOrEqual(1);
  await page.waitForTimeout(500);
  expect(f.rereads.length-before).toBeLessThanOrEqual(1);
@@ -258,7 +261,7 @@ test('여러 장이 올라가는 중에 저장해도 편집창은 바로 닫히�
  await page.locator('[data-note-detail] [data-note-save]').click();
  await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
  await expect(f.box).toBeHidden();
- await expect.poll(()=>f.uploads.map(u=>u.name),{timeout:15000}).toEqual(['가짜1.png','가짜2.png','가짜3.png','가짜4.png']);
+ await expect.poll(()=>f.uploads.map(u=>u.name).sort(),{timeout:15000}).toEqual(['가짜1.png','가짜2.png','가짜3.png','가짜4.png']); // 함께 올라가 끝나는 차례는 정해져 있지 않다(요청 3669 2단계)
  await expect.poll(()=>{const w=JSON.stringify(f.writes.at(-1).body.doc);return [1,2,3,4].every(n=>w.includes(`"src":"drive:photo_${n}"`))&&!w.includes('"wait"');},{timeout:10000}).toBe(true);
  expect(JSON.stringify(f.writes.at(-1).body.doc)).not.toContain('blob:');
  expect(f.errors).toEqual([]);
@@ -271,12 +274,13 @@ for(const {width,count,upDelay} of [{width:412,count:4,upDelay:600},{width:1280,
   const names=Array.from({length:count},(_,i)=>`가짜${i+1}.png`);
   await pick(page,f.box,names.map(name=>({name,mimeType:'image/png',buffer:PNG})));
   await expect(f.field.locator('figure.ed-photo img.ed-photo-img')).toHaveCount(count,{timeout:1500});
-  await expect.poll(()=>f.uploads.length,{timeout:5000}).toBe(1);
+  // 요청 3669 2단계: 3장까지 함께 올라가므로 첫 장이 끝날 때 여러 장이 한꺼번에 끝날 수 있다(남은 사진이 있는 채로 저장).
+  await expect.poll(()=>f.uploads.length,{timeout:5000}).toBeGreaterThanOrEqual(1);
   await page.locator('[data-note-detail] [data-note-save]').click();
   await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
   await expect(f.box).toBeHidden();
   expect(f.writes.some(w=>w.body?.doc&&JSON.stringify(w.body.doc).includes('"wait"')||w.body?.doc&&JSON.stringify(w.body.doc).includes('drive:photo_'))).toBe(true); // 저장된 글에 사진 자리(또는 올라간 사진)가 있다
-  await expect.poll(()=>f.uploads.map(u=>u.name),{timeout:20000}).toEqual(names);
+  await expect.poll(()=>f.uploads.map(u=>u.name).sort(),{timeout:20000}).toEqual([...names].sort());
   await expect.poll(()=>{const w=JSON.stringify(f.writes.at(-1).body.doc);return names.every((_,i)=>w.includes(`"src":"drive:photo_${i+1}"`))&&!w.includes('"wait"');},{timeout:10000}).toBe(true);
   await expect(page.locator('body')).not.toContainText('그사이 바뀌었어요');
   expect(f.errors).toEqual([]);
@@ -386,6 +390,30 @@ for(const width of [412,1280]){
   await expect(page.locator('body')).toContainText('그사이 바뀌었어요');
   await expect(f.box).toBeVisible();
   expect(f.notes[0].raw_text).toBe('다른 곳에서 고친 글');
+  expect(f.errors).toEqual([]);
+ });
+}
+
+// 요청 3669 2단계: 같은 노트에 여러 장을 고르면 3장까지 함께 올라간다(서버가 겹친 첨부 저장을 다시 읽어 붙인다, #4069). 답이 고른 순서와 다르게 와도
+// 자리마다 제 사진으로 채워진다(서버가 알려 준 added, 없으면 새 첨부 가운데 마지막 것). '그사이 바뀌었어요'가 없다. 폰 412·PC 1280.
+for(const width of [412,1280])for(const added of [true,false]){
+ test(`사진 4장: 3장까지 함께 올라가고, 답 순서가 뒤바뀌어도 자리마다 제 사진으로 채워진다(${width}, 서버 added ${added?'있음':'없음'})`,async({page})=>{
+  const delayFor={'가짜1.png':1800,'가짜2.png':400,'가짜3.png':900,'가짜4.png':300};
+  const f=await fixture(page,{width,delayFor,added});
+  const names=Object.keys(delayFor);
+  await pick(page,f.box,names.map(name=>({name,mimeType:'image/png',buffer:PNG})));
+  await expect(f.field.locator('figure.ed-photo img.ed-photo-img')).toHaveCount(4,{timeout:1500});
+  await expect.poll(()=>f.uploads.length,{timeout:15000}).toBe(4);
+  expect(f.flight.max).toBe(3);
+  // 답은 고른 순서와 다르게 왔다(둘째가 첫째보다 먼저).
+  expect(f.uploads.map(u=>u.name)).not.toEqual(names);
+  const idOf=Object.fromEntries(f.uploads.map((u,i)=>[u.name,'photo_'+(i+1)]));
+  await expect(f.field.locator('.up-tile-over')).toHaveCount(0,{timeout:5000}); // 네 자리 모두 올림 끝(그림은 같은 기기 사본 그대로)
+  await page.locator('[data-note-detail] [data-note-save]').click();
+  await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
+  const srcs=[];JSON.stringify(f.writes.at(-1).body.doc,(k,v)=>{if(v&&v.type==='image'&&v.attrs)srcs.push(v.attrs.src);return v;});
+  expect(srcs).toEqual(names.map(n=>'drive:'+idOf[n]));
+  await expect(page.locator('body')).not.toContainText('그사이 바뀌었어요');
   expect(f.errors).toEqual([]);
  });
 }
