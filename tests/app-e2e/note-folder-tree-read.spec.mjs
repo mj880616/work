@@ -113,7 +113,7 @@ for (const width of [1280, 390]) test(`노트 삭제 → '휴지통 1' → 지�
   await treeEnter(page.locator(`${width < 761 ? '#noteRows' : '[data-nx-tree]'} [data-nx-folder="${F}"] .ft-main`), { tap: width < 761 }); // T10: 넓은 화면은 이름 + 꺾쇠
   await press(page.locator(`[data-note-row-more="n2"]`).first());
   await press(page.locator('#noteDocMenu').getByRole('button', { name: '삭제', exact: true }));
-  await answerAsk(page, true);
+  await expect(page.locator('.kptu-ask-text')).toHaveCount(0); // K1: 묻지 않고 휴지통 + [되돌리기](LIST-DRAG 요청 3658 ⑤)
   await expect(page.locator('[data-nx-note="n2"]')).toHaveCount(0);
   await expect(trashRow.locator('.ft-num')).toHaveText('1');
   await press(trashRow);

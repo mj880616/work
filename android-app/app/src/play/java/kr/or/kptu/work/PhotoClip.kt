@@ -8,7 +8,7 @@ import android.graphics.Bitmap
  * 사진 뜻 모델·실행기·글자 인식을 넣지 않는다(앱 크기). 같은 이름의 github 판(src/github/java)과 모양만 맞춘 빈 판.
  */
 class PhotoClip private constructor(val lock: PhotoClipRules.Lock) : AutoCloseable {
-    fun scan(bitmap: Bitmap): List<PhotoWordsRules.Word> = emptyList()
+    fun scan(bitmap: Bitmap, mine: List<String> = emptyList()): List<PhotoWordsRules.Word> = emptyList()
 
     override fun close() {}
 

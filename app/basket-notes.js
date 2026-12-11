@@ -3039,6 +3039,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     // NT3: 하위 노트가 있으면 묻는 글에 '하위 노트 N개도 함께'(서버가 함께 휴지통에 넣는다). 글 모양은 휴지통 공용 글(otherDeleteText) 그대로.
     const subnotes = subtreeIds(notes, id).length - 1;
     const confirmWords = subnotes > 0 ? info => otherDeleteText('note', '', {noteKind:info.noteKind, attachments:info.attachments, links:info.places + info.otherLinks, subnotes}) : null;
+    // 하위 노트까지 함께 지우는 길은 길마다(⋯ [삭제]·Delete 키) 늘 묻는다 — 한 노트보다 많이 지우므로(NT3 묻는 글).
+    if (subnotes > 0) confirmed = false;
     try { result = await deleteNoteOriginal(id, {rt, isCurrent:current, trash:true, confirmed, confirmWords}); }
     catch { result = {status:'unknown', message:'결과를 확인하지 못했어요. [노트 최신화]로 실제 상태를 확인해 주세요.'}; }
     finally { busy = false; }
@@ -3129,7 +3131,9 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     else if (b.hasAttribute('data-note-form-save')) void saveForm(note, from.trigger);
     else if (b.hasAttribute('data-note-to-hwp')) noteToHwp(note);
     else if (b.hasAttribute('data-note-to-diary')) void toDiary(note.id, from.trigger);
-    else if (b.hasAttribute('data-note-delete')) void remove(note.id);
+    // LIST-DRAG(요청 3658 ⑤, 기준 K1 '그 화면 [삭제]와 같은 길, 되돌리기가 있으면 바로'): 줄 ⋯·우클릭·열린 노트 ⋯ [삭제]도 Delete 키·줄 밀기 [삭제]와
+    // 같은 길(ROW_DELETE) — 묻지 않고 휴지통 + '· 되돌리기' 알림(basket-record-delete.js deleteNoteToTrash). 전에는 확인 창을 띄우고 되돌리기가 없었다.
+    else if (b.hasAttribute('data-note-delete')) void remove(note.id, ROW_DELETE);
   }
   ftBindTreeArrows(); // LIB-나무접기 ③: PC 나무 ←/→
   // NOTE-달력보기: 사업 관리 달력처럼 칸 전체가 '그날 고르기'(숫자·수·빈 곳 어디든). 숫자 단추는 아래 단추 길이 받는다.
