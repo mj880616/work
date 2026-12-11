@@ -86,7 +86,8 @@ object PhotoFaceProbe {
     }
 
     private class Embedder(val input: PhotoFaceRules.Input, val env: OrtEnvironment, val session: OrtSession, val bytes: Long) : AutoCloseable {
-        private val name = session.inputNames.first()
+        // 모델에 따라 가중치가 입력 목록에 함께 보일 수 있어(SFace) manifest의 입력 이름을 쓴다.
+        private val name = input.name.ifEmpty { session.inputNames.first() }
 
         fun embed(px: IntArray): FloatArray? {
             val shape = if (input.layout == "NCHW") longArrayOf(1, 3, 112, 112) else longArrayOf(1, 112, 112, 3)

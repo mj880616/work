@@ -137,7 +137,7 @@ object PhotoFaceRules {
     fun apply(m: FloatArray, p: Pt): Pt = Pt(m[0] * p.x + m[1] * p.y + m[2], m[3] * p.x + m[4] * p.y + m[5])
 
     /** 모델 입력 모양(manifest.json). */
-    data class Input(val layout: String, val mean: FloatArray, val std: FloatArray, val dim: Int)
+    data class Input(val layout: String, val mean: FloatArray, val std: FloatArray, val dim: Int, val name: String = "")
 
     /** manifest.json → 입력 모양. 112×112·RGB·NCHW/NHWC·출력 길이만 받는다. */
     fun manifest(json: String): Input {
@@ -157,7 +157,9 @@ object PhotoFaceRules {
         require(std.all { it > 0f }) { "std" }
         val dim = MiniJson.num(MiniJson.obj(o["output"])?.get("dim"))?.toInt() ?: throw IllegalArgumentException("dim")
         require(dim in listOf(128, 192, 256, 512)) { "dim" }
-        return Input(layout, three("mean"), std, dim)
+        val name = MiniJson.str(i["name"]) ?: ""
+        require(name.matches(Regex("[A-Za-z0-9_.:/-]{0,64}"))) { "name" }
+        return Input(layout, three("mean"), std, dim, name)
     }
 
     /** 112×112 ARGB 화소 → 모델 입력(0~1로 나눈 뒤 (x-mean)/std). */
