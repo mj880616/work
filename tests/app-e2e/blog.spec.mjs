@@ -7,6 +7,7 @@ import { serveBuiltShell } from './helpers/built-shell.mjs';
 import { openSignedIn } from './helpers/session-login.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { answerAsk } from './helpers/small-notice.mjs';
+import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
 
 const origin = appOrigin, SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const N1 = '81000000-0000-4000-8000-000000000001';
@@ -72,7 +73,7 @@ async function openNoteMenu(page) {
   await chooseBasketKind(page, 'note');
   await page.locator('[data-note-view="list"]').click();
   await expect(page.locator('#noteRows [data-note-row]')).toHaveCount(1);
-  await page.locator(`#noteRows [data-note-row-more="${N1}"]`).click();
+  await openNoteRowMenu(page, N1, { root: '#noteRows' });
   await expect(page.locator('#noteDocMenu')).toBeVisible();
   return page.locator('#noteDocMenu');
 }
@@ -132,7 +133,7 @@ for (const width of [412, 1280]) test(`운영자: 블로그 켜기 → 게시판
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   // 메뉴 [공유…] 오른쪽 작은 글자 = 켜진 것
-  await page.locator(`#noteRows [data-note-row-more="${N1}"]`).click();
+  await openNoteRowMenu(page, N1, { root: '#noteRows' });
   await expect(page.locator('#noteDocMenu [data-note-share] .note-share-on')).toHaveText('블로그');
   await page.keyboard.press('Escape');
 
@@ -187,7 +188,7 @@ for (const width of [412, 1280]) test(`운영자: [공유…] 창 블로그 스�
   await expect.poll(() => server.posts.length).toBe(1);
   expect(server.blogs[0].enabled).toBe(true);
   // 다시 연 창: 스위치 켜짐 → 끄기 = 내리기.
-  await page.locator(`#noteRows [data-note-row-more="${N1}"]`).click();
+  await openNoteRowMenu(page, N1, { root: '#noteRows' });
   await page.locator('#noteDocMenu [data-note-share]').click();
   await expect(blog.locator('[data-ns-act="blog-toggle"]')).toHaveAttribute('aria-checked', 'true');
   await blog.locator('[data-ns-act="blog-toggle"]').click();

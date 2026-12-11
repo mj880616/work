@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {openHome, OPERATOR_MENU_FEATURES} from './helpers/home-entry.mjs';
-import {accountButton} from './helpers/shell-navigation.mjs';
+import {accountButton,clickSettingsRow} from './helpers/shell-navigation.mjs';
 // MENU-왼쪽메뉴바로끌기(요청함 11/10 23:29, 할 일 1~6 모두 승인): PC 왼쪽 메뉴 줄을 바로 끌어 순서를 바꾸고(위 줄 ↔ 맨 아래 묶음 포함), 폰 [메뉴] 창에서도 끌어 바꾼다.
 // 저장은 메뉴 편집 창과 같은 view_prefs.menu_layout(흉내 낸 서버, 새 저장소 없음). 누르기는 화면 열기 그대로, 키보드는 Alt+↑·↓(메뉴 편집 창 화살표와 같은 규칙),
 // 우클릭은 [숨기기]·[메뉴 수정](공용 줄 메뉴), 빈 곳 우클릭은 [메뉴 수정]. 합성 값만 쓴다.
@@ -97,8 +97,7 @@ for(const width of [1280,1440]){
     expect(errors).toEqual([]);
 
     // 메뉴 편집 창도 같은 순서를 보이고 그대로 쓸 수 있다(회귀 없음).
-    await accountButton(page).click();
-    await page.locator('#sidebarAccountPanel [data-menu-edit-open]').click();
+    await clickSettingsRow(page,'[data-menu-edit-open]'); // UIU3(요청 3638 ① B): 메뉴 수정은 설정 화면 줄
     const modal=page.locator('#menuEditModal');
     await expect(modal).toBeVisible();
     await expect.poll(()=>modal.locator('[data-reorder-list="rest"] [data-reorder-id]').evaluateAll(rows=>rows.map(row=>row.dataset.reorderId)))

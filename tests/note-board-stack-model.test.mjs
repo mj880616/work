@@ -92,3 +92,39 @@ test('묶음 판정: 1장뿐인 표시·사진 아닌 카드는 묶음이 아니
   assert.equal(fitHeight({w:100, h:1000}, 600), 1200); // 높이 범위 안으로
   assert.deepEqual(closeGap(pl, ['A', 'B'], ['A', 'B']), new Map());
 });
+
+// ---- ② 크기(사진 비율 유지·묶음 함께) ----
+import {photoHandles, ratioResize, stackResize, PHOTO_HANDLES} from '../app/note-board-stack-model.mjs';
+const LIM = {wMin:60, wMax:600, hMin:30, hMax:1200};
+
+test('손잡이: 사진 아님 = 8개, 혼자 사진 = 네 모서리, 묶음 = 맨 아래 사진 오른쪽 아래 하나', () => {
+  const s = 'sstack10', all = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+  const pl = places({A:P(0, 0, 100, 50, {stack:s}), B:P(0, 50, 100, 50, {stack:s}), C:P(300, 0, 100, 100), N:P(0, 400, 200, 40)});
+  const photo = id => id !== 'N';
+  assert.deepEqual(photoHandles(pl, 'N', photo, all), all);
+  assert.deepEqual(photoHandles(pl, 'C', photo, all), PHOTO_HANDLES);
+  assert.deepEqual(photoHandles(pl, 'A', photo, all), []);
+  assert.deepEqual(photoHandles(pl, 'B', photo, all), ['se']);
+});
+
+test('비율 그대로 크기: 더 많이 끈 쪽을 따르고 반대 모서리는 제자리, 범위 안', () => {
+  const start = {x:100, y:100, w:200, h:100};
+  assert.deepEqual(ratioResize(start, 'se', 100, 0, LIM), {x:100, y:100, w:300, h:150});
+  assert.deepEqual(ratioResize(start, 'se', 10, 100, LIM), {x:100, y:100, w:400, h:200}); // 세로로 더 많이
+  assert.deepEqual(ratioResize(start, 'nw', 100, 0, LIM), {x:200, y:150, w:100, h:50}); // 오른쪽 아래 고정
+  assert.deepEqual(ratioResize(start, 'se', -1000, 0, LIM), {x:100, y:100, w:60, h:30}); // 최소(비율 유지)
+  assert.deepEqual(ratioResize(start, 'se', 5000, 0, LIM), {x:100, y:100, w:600, h:300}); // 최대 폭
+});
+
+test('묶음 크기: 모두 같은 새 폭, 높이는 각 비율, 맨 위 왼쪽 제자리, 빈틈 없음', () => {
+  const s = 'sstack11';
+  const pl = places({A:P(10, 20, 200, 100, {stack:s}), B:P(10, 120, 200, 200, {stack:s})});
+  const ch = stackResize(pl, ['A', 'B'], 100, 0, LIM);
+  assert.deepEqual(ch.get('A'), {x:10, y:20, w:300, h:150, stack:s});
+  assert.deepEqual(ch.get('B'), {x:10, y:170, w:300, h:300, stack:s});
+  // 어느 사진도 높이 1200을 넘지 않게 폭이 멈춘다(B: 높이 = 폭).
+  const big = stackResize(pl, ['A', 'B'], 5000, 0, LIM);
+  assert.equal(big.get('A').w, 600); assert.equal(big.get('B').h, 600);
+  const tall = places({A:P(0, 0, 100, 400, {stack:s}), B:P(0, 400, 100, 50, {stack:s})});
+  assert.equal(stackResize(tall, ['A', 'B'], 5000, 0, LIM).get('A').h, 1200); // 4배 비율 → 폭 300에서 멈춤
+});

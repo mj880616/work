@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {enterLogin} from './helpers/login-entry.mjs';
 import {signInWithSession} from './helpers/session-login.mjs';
 import {testOrigin} from './helpers/test-origin.mjs';
-import {accountButton} from './helpers/shell-navigation.mjs';
+import {accountButton,clickSettingsRow} from './helpers/shell-navigation.mjs';
 
 // S67-71 · S67-77(A안): '메뉴 수정' 창에서 이름 바꾸기 칸이 있는 메뉴(사업 관리·조직 관리)는 이름 자리가 처음부터 입력칸(값 = 지금 이름).
 // NAV-조직사업합침(2026-11-28)부터 그 두 칸은 [조직·사업] 큰 탭 이름 칸이라 '다른 이름' 묶음에서 고친다(메뉴 줄 입력칸 없음).
@@ -63,10 +63,7 @@ async function signIn(page){
 const modal=page=>page.locator('#menuEditModal');
 const row=(page,id)=>modal(page).locator(`[data-reorder-id="${id}"]`);
 async function openEdit(page,width){
-  await accountButton(page).click();
-  const panel=page.locator(width<=760?'#mobileMenu':'#sidebarAccountPanel');
-  await expect(panel).toBeVisible();
-  await panel.locator('[data-menu-edit-open]').click();
+  await clickSettingsRow(page,'[data-menu-edit-open]'); // UIU3(요청 3638 ① B): 메뉴 수정은 설정 화면 줄
   await expect(modal(page)).toBeVisible();
 }
 const noOverflow=page=>page.evaluate(()=>{

@@ -475,6 +475,7 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 .nb-card.nb-card-photo.nb-drop-after { box-shadow:0 3px 0 0 var(--ds-project-purple); }
 .nb-pile-frame { position:absolute; outline:1px dashed var(--ds-project-purple); outline-offset:3px; border-radius:var(--ds-radius-control); pointer-events:none; z-index:0; }
 .nb-pile-frame[hidden] { display:none; }
+.nb:not(.nb-wiring,[data-nb-small]) .nb-card.nb-pile-on:not(.nb-multi) .nb-rz { display:block; } /* ② 묶음 크기 손잡이: 묶음 안 사진을 고르면 */
 /* 글 고치기: 상자 안 글(.nb-tx)은 보이지 않게 폭·높이만 잡고, 입력칸이 그 위에 겹친다(상자가 글 길이만큼 늘고 줄어듦). */
 .nb-text.nb-editing { cursor:text; }
 .nb-text.nb-editing .nb-tx { visibility:hidden; min-width:4em; }
@@ -811,6 +812,16 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 #basketView .note-rel-ico { flex: none; width: 14px; height: 14px; color: var(--kptu-muted); }
 #basketView .note-rel-name { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #basketView .note-rel-why { flex: none; max-width: 40%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--kptu-muted); }
+/* NOTE-관련숨기기(요청 3639번 ③ 가안, docs/design/approved/note-related-dismiss.html): 줄 끝 ✕ — 테두리 없는 작은 회색 글자, 줄 높이·글자 크기는 그대로.
+   폰(마우스 없음)은 늘 흐린 회색으로 보이고 손가락 칸 크기, PC는 평소 더 흐리게 자리만 잡고(줄 폭이 바뀌지 않음) 줄에 마우스를 올리거나 초점이 오면 진하게. */
+#basketView .note-rel-item { display: flex; align-items: center; gap: 2px; }
+#basketView .note-rel-item > .note-rel-row { flex: 1 1 auto; min-width: 0; }
+#basketView .note-rel-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--ds-compact-height); min-width: var(--ds-compact-height); height: var(--ds-compact-height); min-height: var(--ds-compact-height); margin: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: var(--kptu-muted); font: inherit; font-size: var(--ds-text-meta); line-height: 1; cursor: pointer; }
+#basketView .note-rel-x:is(:hover, :focus-visible) { background: var(--kptu-surface-subtle); color: var(--kptu-ink); }
+@media (hover: hover) and (pointer: fine) {
+  #basketView .note-rel-x { opacity: .35; }
+  #basketView .note-rel-item:hover .note-rel-x, #basketView .note-rel-x:focus-visible { opacity: 1; }
+}
 /* S69-98 NOTE-에버노트 ⑧ 이 노트를 가리키는 노트(한 줄, 넘치면 줄바꿈). */
 #basketView .note-linkedby { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0; font-size: 13px; color: var(--kptu-muted); }
 #basketView .note-linkedby-label::before { content: "← "; }
