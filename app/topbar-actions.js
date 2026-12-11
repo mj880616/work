@@ -3,13 +3,12 @@ import {viewPrefs,THEMES,DEFAULT_THEME} from './view-prefs.js';
 import {mountPickToneSettings} from './pick-tone.js'; // THEME-흙빛·탭색: 화면 색 창 아래 '버튼·탭 색' 칸(같은 저장 문 view_prefs.pick_tone)
 import {repaintMobileTabs} from './mobile-tab-selection.mjs';
 import {pcSplit,itemOf,isDefaultLayout,pcMoveFor,hideItem,BAR_MAX,navRowsOf,navRowKey,viewOf,iconOfView,ITEMS} from './menu-model.mjs';
-import {markOps} from './ops-mark.mjs';
 import {APP_NAME,word} from './brand/brand.mjs';
 import {mountReorder,dropIndex} from './reorder-drag.js'; // MENU-왼쪽메뉴바로끌기: 메뉴 편집 창과 같은 끌기 부품
 import {openRowMenu,appMenuPoint} from './row-menu.js'; // 왼쪽 메뉴 우클릭: 공용 줄 메뉴(UI-PC우클릭과 같은 모양)
 import {currentFeatures} from './menu-layout.js';
-import {downloadPlan,loadPhoneAppInfo,pcPlan,loadPcAppInfo,PC_BUTTON} from './app-download.mjs';
-import {installPlan,isStandalone,runInstall} from './pwa-install.mjs'; // S63-09 PC도우미구분: PC 브라우저 계정 메뉴 [PC에 앱 설치] // APP-앱내려받기버튼: 계정 메뉴 '앱 내려받기'(윈도우 PC는 보조 프로그램)
+import {isStandalone} from './pwa-install.mjs'; // 요청 4140: 설치한 창(standalone) 안에서는 '앱 내려받기' 줄이 없다
+import {showDownloadEntry} from './guide-content.mjs';
 import './keyboard-keys.js'; // UI-PC손맛묶음 ②: 전체 검색 단축키·본문으로 가기·목록 ↑↓·Enter
 import {isWide,placeAnchored,followAnchor,clearAnchored} from './anchored-popup.js';
 import {readTitle,readTitleNode} from './read-title.js'; // RTB2: [읽기] 화면 머리 제목('읽을 거리 ▾' 고르기 단추 · 저장한 글·밑줄·메모)
@@ -48,50 +47,34 @@ const accounts=accountSlots.map(slot=>{
   updates.hidden=true;
   // UIU3(요청 3638 ① B, 2026-12-10 사용자 결정): 업데이트 소식·앱 정보·의견 보내기·메뉴 수정·화면 색과 운영자 줄(가입자 현황·받은 의견)은 계정 메뉴에서 빼
   // 설정 화면(?view=settings, settings-view.js) 한 곳으로 옮겼다(두 곳에 두지 않음). 여는 길은 아래 KPTUAccountActions 하나를 설정 화면이 부른다.
-  // APP-앱내려받기버튼(명진 11/15): [업데이트 기록] 아래 '앱 내려받기'. 안드로이드 폰 브라우저는 최신 폰 앱 APK 주소(app-download.mjs), PC·아이폰은 누르면 한 줄 안내,
-  // 폰 앱 안에서는 줄이 없다(앱이 스스로 업데이트한다).
+  // 요청 4140: '앱 내려받기' 한 줄(브라우저일 때만). 폰 앱·설치한 창 안에서는 줄이 없다(앱이 스스로 업데이트한다).
   const appDl=appDownloadRow();
-  const appInstall=appInstallRow();
   // SEC-기능PIN잠금 ②: [잠금] — 기능별 PIN 잠금 켜기/끄기(?view=lock). 모든 이용자.
   const lockRow=document.createElement('button');lockRow.type='button';lockRow.className='account-action';lockRow.dataset.lockOpen='';lockRow.textContent='잠금';
   // MENU-폰막대②(2026-12-11 사용자 가안): '설정' 줄(PC 오른쪽 위 [⚙ 설정] 단추를 없애고 계정 메뉴로) · '업데이트' 줄(설정 화면 '도움'의 '업데이트 소식'을 옮김, 이름 네 글자).
   // 폰 [메뉴] 창·PC 계정 메뉴가 같은 부품·같은 순서다(두 곳에 따로 만들지 않음).
   const settingsRow=document.createElement('button');settingsRow.type='button';settingsRow.className='account-action';settingsRow.dataset.settingsOpen='';settingsRow.textContent='설정';
   const newsRow=document.createElement('button');newsRow.type='button';newsRow.className='account-action';newsRow.dataset.whatsnewOpen='';newsRow.textContent=NEWS_NAME;
-  const row={profile,settingsRow,newsRow,appInstall,appDl,lockRow};
+  const row={profile,settingsRow,newsRow,appDl,lockRow};
   slot.replaceWith(host);host.append(trigger);panel.append(...settingsRows(row),...opsRows({updates}));document.body.append(panel);
   return {host,trigger,panel,updates,nativePopover,...row};
 });
 // S68-36 메뉴 창 정리(명진 11/23 확정) → UIU3(요청 3638 ① B) → MENU-폰막대②(2026-12-11 사용자 가안): 계정 줄은 내 프로필 · 설정 · 업데이트 · 잠금 ·
-// (PC에 앱 설치) · (앱 내려받기), 다음에 운영자 줄(업데이트 기록 — 꺼 둠). 폰 [메뉴] 창·PC 계정 메뉴 모두 같은 순서, 로그아웃 없음.
-function settingsRows(a){return [a.profile,a.settingsRow,a.newsRow,a.lockRow,a.appInstall,a.appDl].filter(Boolean)}
-// 운영자 전용 항목 배경색(2026-12-09): 이 묶음의 줄은 모두 운영자 줄이라 공용 표시(ops-mark.mjs)를 붙인다. 보이는 조건은 위 서버 기능 확인 그대로.
-function opsRows(a){return [UPDATES_LOG_ENTRY?a.updates:null].filter(Boolean).map(row=>markOps(row))}
-// APP-앱내려받기버튼: 계정 메뉴의 '앱 내려받기' 줄 하나(사이드바·위쪽 계정 메뉴가 같은 모양). 주소는 배포 때 정한 최신 폰 앱 판(app/phone-app.json)을 읽어 채운다.
-// BASKET-노조플러스업로드: 윈도우 PC 브라우저에서는 같은 줄이 최신 PC 보조 프로그램(WORK ON+ 파일 올리기) 설치 파일(app/pc-app.json), 누르면 설명·경고 안내.
+// (앱 내려받기 — 브라우저일 때만, 요청 4140), 다음에 운영자 줄(업데이트 기록 — 꺼 둠). 폰 [메뉴] 창·PC 계정 메뉴 모두 같은 순서, 로그아웃 없음.
+function settingsRows(a){return [a.profile,a.settingsRow,a.newsRow,a.lockRow,a.appDl].filter(Boolean)}
+// 운영자 줄 묶음(보이는 조건은 위 서버 기능 확인 그대로). 요청 4021: 음영 표시는 붙이지 않는다(다른 줄과 같은 모양).
+function opsRows(a){return [UPDATES_LOG_ENTRY?a.updates:null].filter(Boolean)}
+// 요청 4140(2026-12-11 사용자 결정): 계정 메뉴의 '앱 내려받기' 줄 하나(폰 [메뉴] 창·PC 계정 메뉴 같은 부품). 브라우저로 들어왔을 때만 있고,
+// 이미 설치한 앱(폰 앱·설치한 창) 안에서는 없다(guide-content.mjs showDownloadEntry). 누르면 지금 기기 한 줄 안내 창(app-download-guide.js) —
+// 안드로이드 APK 단추·PC 앱 설치 단추·아이폰·맥 한 줄이 모두 그 창 안에 있다(옛 [PC에 앱 설치] 줄·PC 보조 프로그램 줄은 이 창으로 합침).
 function appDownloadRow(){
-  const plan=downloadPlan({ua:navigator.userAgent||''});
-  if(plan.kind==='app')return null;
-  const name='<span class="account-action-name">앱 내려받기</span><span class="account-ver" data-app-download-ver></span>';
-  const pc=pcPlan({ua:navigator.userAgent||''});
-  if(pc.kind==='pc'){
-    // S63-09 PC도우미구분: 윈도우 PC에서는 '앱 내려받기'가 아니라 보조 프로그램 이름으로(WORK ON+ 자체로 오해하지 않게), 누르면 브라우저 안내·설명·경고.
-    const row=document.createElement('a');row.className='account-action';row.dataset.appDownload='pc';row.href=pc.url;row.rel='noopener';
-    row.innerHTML=`<span class="account-action-name">${PC_BUTTON}</span><span class="account-ver" data-app-download-ver></span>`;
-    row.addEventListener('click',()=>kptuNotify(`${pc.browser} ${pc.hint}. ${pc.warn}`,{record:false,ms:9000}));
-    return row;
-  }
-  if(plan.kind==='other'){
-    // HELP-처음쓰는사람안내 ③: 아이폰·맥 등은 한 줄 알림 대신 기기별 안내 창([안드로이드|아이폰|윈도우|맥], 지금 기기 탭 먼저 — app-download-guide.js).
-    const row=document.createElement('button');row.type='button';row.className='account-action';row.dataset.appDownload='other';row.innerHTML=name;row.setAttribute('aria-haspopup','dialog');
-    row.addEventListener('click',()=>{
-      const trigger=menuQuery.matches?menuButton():(row.closest('.account-panel')&&accounts.find(a=>a.panel.contains(row))?.trigger)||row;
-      closeAccount(()=>{void guideStyles().then(()=>import('./app-download-guide.js')).then(m=>m.openAppGuide(trigger)).catch(()=>kptuNotify(plan.hint,{record:false,ms:4000}))});
-    });
-    return row;
-  }
-  const row=document.createElement('a');row.className='account-action';row.dataset.appDownload='android';row.href=plan.url;row.rel='noopener';row.innerHTML=name;
-  row.addEventListener('click',()=>kptuNotify(plan.hint,{record:false,ms:6000}));
+  if(!showDownloadEntry({ua:navigator.userAgent||'',standalone:isStandalone()}))return null;
+  const row=document.createElement('button');row.type='button';row.className='account-action';row.dataset.appDownload='';row.setAttribute('aria-haspopup','dialog');
+  row.innerHTML='<span class="account-action-name">앱 내려받기</span>';
+  row.addEventListener('click',()=>{
+    const trigger=menuQuery.matches?menuButton():(row.closest('.account-panel')&&accounts.find(a=>a.panel.contains(row))?.trigger)||row;
+    closeAccount(()=>{void guideStyles().then(()=>import('./app-download-guide.js')).then(m=>m.openAppGuide(trigger)).catch(()=>kptuNotify('앱 내려받기 안내를 열지 못했어요',{record:false,ms:4000}))});
+  });
   return row;
 }
 const GUIDE_CSS=['./small-form-modal.css','./app-download-guide.css'];
@@ -101,22 +84,6 @@ function guideStyles(){return Promise.all(GUIDE_CSS.map(path=>new Promise(resolv
   const link=document.createElement('link');link.rel='stylesheet';link.href=path;link.dataset.kptuViewStyle='1';
   link.onload=link.onerror=()=>resolve();document.head.append(link);
 })))}
-// S63-09 PC도우미구분: PC 브라우저(설치한 창 안이 아닐 때)만 [PC에 앱 설치]. 브라우저가 설치 창을 붙잡아 두었으면 열고, 아니면 주소창 설치 아이콘 안내 한 줄.
-function appInstallRow(){
-  const plan=installPlan({ua:navigator.userAgent||'',standalone:isStandalone()});
-  if(plan.kind!=='pc')return null;
-  const row=document.createElement('button');row.type='button';row.className='account-action';row.dataset.appInstall='';row.textContent=plan.label;
-  row.addEventListener('click',async()=>{if(await runInstall()==='fallback')kptuNotify(plan.fallback,{record:false,ms:7000})});
-  return row;
-}
-if(pcPlan({ua:navigator.userAgent||''}).kind==='pc')void loadPcAppInfo().then(info=>{
-  const plan=pcPlan({ua:navigator.userAgent||'',info});
-  document.querySelectorAll('a[data-app-download="pc"]').forEach(row=>{row.href=plan.url;const ver=row.querySelector('[data-app-download-ver]');if(ver)ver.textContent=plan.version});
-});
-if(downloadPlan({ua:navigator.userAgent||''}).kind==='android')void loadPhoneAppInfo().then(info=>{
-  const plan=downloadPlan({ua:navigator.userAgent||'',info});
-  document.querySelectorAll('a[data-app-download="android"]').forEach(row=>{row.href=plan.url;const ver=row.querySelector('[data-app-download-ver]');if(ver)ver.textContent=plan.version});
-});
 let activeAccount=null;
 const mobileQuery=window.matchMedia('(max-width:760px)');
 const mobileMenu=document.querySelector('#mobileMenu');

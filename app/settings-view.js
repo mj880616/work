@@ -10,7 +10,6 @@
 import {navRow,groupHtml} from './settings-list.mjs';
 import {canReadReleaseNotes} from './release-notes-read.js';
 import {shellOf} from './app-info-model.mjs';
-import {OPS_CLASS} from './ops-mark.mjs';
 
 const rt=()=>window.KPTURuntime;
 const $=sel=>document.querySelector(sel);
@@ -45,7 +44,8 @@ function render(){
   const root=$('#settingsView [data-st-root]');if(!root||operator===null)return;
   root.innerHTML=SETTINGS_GROUPS.filter(g=>!g.ops||operator).map(g=>groupHtml(g.rows.map(r=>navRow({
     label:r.label,sum:sumOf(r.sum),sumAttrs:sumAttrsOf(r.sum),
-    attrs:{...r.attrs,'data-st-act':r.act,...(g.ops?{class:OPS_CLASS}:{})},
+    // 요청 4021(2026-12-10 사용자 '운영자 줄 회색 음영 없애기'): 운영자 줄은 [운영자] 묶음 제목이 구분한다 — 음영(.ds-ops-only)을 붙이지 않는다.
+    attrs:{...r.attrs,'data-st-act':r.act},
   })),{title:g.title})).join('');
 }
 // 운영자 '받은 의견' 옆 처리 전 숫자(서버 app_feedback_open_count — 운영자 아니면 거절). 0이면 비움. 그 칸만 고친다(줄 구성은 그대로).

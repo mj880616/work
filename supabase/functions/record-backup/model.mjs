@@ -7,8 +7,13 @@
 // - 남이 공유한 대상의 내용은 넣지 않는다: 모든 읽기에 '내 작업공간' 조건을 붙인다(공유 표가 생겨 RLS가 넓어져도 남의 행은 안 들어옴).
 // - 일정·할 일 원본은 Google(Calendar·Tasks)에 있다. 여기서는 노조+가 붙인 연결 기록만 담는다.
 // - 자료실 파일 원본은 이미 내 드라이브에 있다. 여기서는 목록(이름·분류·드라이브 주소)만 담는다.
-// - 텔레그램 하루 정리·통화 정리·가족 기록은 이번에 넣지 않는다: 그 표들은 '정해진 파일만 읽는다'는 격리 시험(family-notes·call-personal-box·tg-personal-days)이
-//   지키는 표라, 넣으려면 그 허용 목록을 바꾸는 결정이 먼저다(PR 본문 '사용자 결정').
+// - 요청 #3648 B2(2026-12-11 사용자 결정): 가족 기록·텔레그램·통화도 종류로 더한다. 셋 다 기본 꺼짐(defaultOn:false — 고를 때만, 매주 자동 백업에는 안 들어감).
+//   · 가족 기록(family): 본인 기록이라 누구나 종류로 보인다. 읽기는 다른 표와 같이 사용자 토큰 — 표의 RLS(owner + 서버 허용 표 'family')가 그대로 거른다.
+//   · 텔레그램(telegram)·통화(calls): 운영자 기능이라 서버 허용 표(app_operator_features, 로그인 토큰으로 부른 app_my_features)에 그 기능이 있는
+//     작업공간에서만 종류로 보이고 받는다(feature 칸, availableCategories). 화면 숨김이 아니라 서버가 status 목록에서 빼고 run에서 BAD_KINDS로 거절한다.
+//     표의 RLS(op_feature_read)도 한 번 더 거른다.
+//   · 이 파일이 가족 기록 표 이름을 부르는 것은 격리 시험(tests/security/family-notes-isolation.test.mjs) 허용 목록에 올라 있다.
+//   · 옛 개인 텔레그램 하루 요약 표(운영에 없음)·텔레그램 원문 보관 표는 넣지 않는다.
 // - 비밀값·토큰이 든 표(드라이브·원드라이브 연결, 폰 기기 등)는 담지 않는다.
 
 // 맨 위 폴더 이름(새로 만들 때만 고름)은 ../_shared/brand-folders.mjs FOLDER_NAMES.record_backup(S68-02).
@@ -52,6 +57,17 @@ export const CATEGORIES = Object.freeze([
     { name: 'app_documents', label: '자료 목록', ...ws },
     { name: 'app_library_folders', label: '자료실 폴더', ...ws },
   ] },
+  // 요청 #3648 B2: 아래 셋은 기본 꺼짐. feature가 있는 종류는 서버 허용 표에 그 기능이 있는 작업공간에서만.
+  { key: 'family', label: '가족 기록', defaultOn: false, tables: [
+    { name: 'app_family_notes', label: '가족 기록', ...ws },
+  ] },
+  { key: 'telegram', label: '텔레그램 정리', defaultOn: false, feature: 'telegram', tables: [
+    { name: 'app_feed_items', label: '텔레그램 소식', ...ws, filter: { source: 'eq.telegram' } },
+  ] },
+  { key: 'calls', label: '통화 정리', defaultOn: false, feature: 'calls', tables: [
+    { name: 'app_feed_items', label: '업무 통화', ...ws, filter: { source: 'eq.call' } },
+    { name: 'app_call_personal', label: '개인 통화', ...ws },
+  ] },
   { key: 'ledger', label: '원장 · 뉴스 밑줄 · 프로필', tables: [
     { name: 'app_ledger_records', label: '원장 기록', ...ws },
     { name: 'app_ledger_topics', label: '원장 주제', ...ws },
@@ -62,16 +78,23 @@ export const CATEGORIES = Object.freeze([
     { name: 'app_news_highlights', label: '뉴스 밑줄', ...ws },
     { name: 'app_profiles', label: '프로필', by: 'user' },
   ] },
-].map(c => Object.freeze({ ...c, tables: Object.freeze(c.tables.map(t => Object.freeze(t))) })));
+].map(c => Object.freeze({ ...c, tables: Object.freeze(c.tables.map(t => Object.freeze({ ...t, ...(t.filter ? { filter: Object.freeze({ ...t.filter }) } : {}) }))) })));
 export const KINDS = Object.freeze(CATEGORIES.map(c => c.key));
 
-// 몸통 {kinds:[...]} 검사: 아는 종류만, 겹침 없이, 하나 이상. 다른 키가 있으면 거절.
-export function parseKinds(body) {
+// 이 작업공간이 받을 수 있는 종류: feature가 없는 종류 + 서버 허용 표에 그 기능이 있는 종류.
+// features는 로그인 토큰으로 부른 app_my_features 답(배열). 못 읽었으면(null 등) 기능 종류는 모두 뺀다(안전 쪽).
+export function availableCategories(features) {
+  const on = Array.isArray(features) ? features.filter(f => typeof f === 'string') : [];
+  return CATEGORIES.filter(c => !c.feature || on.includes(c.feature));
+}
+
+// 몸통 {kinds:[...]} 검사: 받을 수 있는 종류만(기본: 기능 없는 종류), 겹침 없이, 하나 이상. 다른 키가 있으면 거절.
+export function parseKinds(body, allowed = availableCategories(null).map(c => c.key)) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
   if (Object.keys(body).some(k => k !== 'kinds')) return null;
   const list = body.kinds;
-  if (!Array.isArray(list) || !list.length || list.length > KINDS.length) return null;
-  if (!list.every(k => typeof k === 'string' && KINDS.includes(k)) || new Set(list).size !== list.length) return null;
+  if (!Array.isArray(list) || !list.length || list.length > allowed.length) return null;
+  if (!list.every(k => typeof k === 'string' && allowed.includes(k)) || new Set(list).size !== list.length) return null;
   return KINDS.filter(k => list.includes(k)); // 순서는 서버 순서
 }
 
@@ -88,6 +111,8 @@ export function tableQuery(table, { workspaceId, userId }, { limit, offset, coun
     q.set('select', count ? 'workspace_id' : '*');
     q.set('workspace_id', `eq.${workspaceId}`);
   }
+  // 같은 표를 종류별로 나눠 담는 고정 조건(이 파일 목록의 값만, 예: app_feed_items source).
+  for (const [col, cond] of Object.entries(table.filter || {})) q.set(col, cond);
   // V67(11/19 '백업하지 못했어요'): id 칸이 없는 표(기본 키가 workspace_id+날짜 등)는 id로 줄 세우면 PostgREST가 400을 줘
   // RECORD_READ_FAILED로 백업 전체가 실패했다. 그런 표는 목록의 order(기본 키의 나머지 칸)로 줄 세운다.
   if (!count) q.set('order', table.by === 'user' ? 'user_id.asc' : `${table.order || 'id'}.asc`);
@@ -130,10 +155,24 @@ export function readableHtml(category, tables, date, appName = 'WORK ON+') {
 
 export const kstDate = now => new Date(now + 9 * 3600000).toISOString().slice(0, 10);
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-// 날짜 폴더 중 최근 KEEP_WEEKS개만 남기고 나머지(오래된 것)를 고른다. 날짜 모양이 아닌 폴더는 건드리지 않는다.
-export function foldersToTrash(folders, keep = KEEP_WEEKS) {
-  const dated = folders.filter(f => DATE_RE.test(f?.appProperties?.kptu_backup_date || '')).sort((a, b) => b.appProperties.kptu_backup_date.localeCompare(a.appProperties.kptu_backup_date));
-  return dated.slice(keep);
+// 요청 #3648 B3(2026-12-11 사용자 결정 '최근 4주만 남기고 앱이 만든 폴더만 휴지통으로'): 오늘(서울 날짜) 기준 KEEP_WEEKS주가 지난 날짜 폴더를 고른다.
+// 남기는 것: 날짜가 (오늘 − 4주)보다 뒤인 폴더(매주면 오늘 것 포함 4개). 고르는 것: 그날이거나 그보다 앞선 폴더(개수가 아니라 날짜로 — 하루에 여러 번·며칠 연달아 백업해도
+// 4주 안의 폴더는 지우지 않는다). 날짜 모양이 아니거나 오늘 날짜 모양이 이상하면 아무것도 고르지 않는다.
+// 넘겨받는 폴더 목록은 handler가 '앱이 만든 날짜 폴더'(표식 kptu_backup=day, 내 소유, 백업 맨 위 폴더 안)로만 찾은 것이다.
+export function foldersToTrash(folders, today, keep = KEEP_WEEKS) {
+  if (!DATE_RE.test(today || '') || !Array.isArray(folders)) return [];
+  const t = Date.parse(`${today}T00:00:00Z`);
+  if (!Number.isFinite(t)) return [];
+  const cutoff = new Date(t - keep * 7 * 86400000).toISOString().slice(0, 10);
+  return folders
+    .filter(f => DATE_RE.test(f?.appProperties?.kptu_backup_date || '') && f.appProperties.kptu_backup_date <= cutoff)
+    .sort((a, b) => a.appProperties.kptu_backup_date.localeCompare(b.appProperties.kptu_backup_date));
+}
+// 날짜 폴더 안이 모두 앱이 만든 백업 파일(표식 kptu_backup=file)이면 폴더째, 사람이 넣은 것(표식 없는 파일·폴더)이 있으면 앱 파일만 휴지통으로.
+export function trashPlan(children) {
+  const list = Array.isArray(children) ? children : [];
+  const appMade = list.filter(c => c?.appProperties?.kptu_backup === 'file');
+  return appMade.length === list.length ? { folder: true, files: [] } : { folder: false, files: appMade.map(c => c.id) };
 }
 // 자동 백업 차례: 켜져 있고, 마지막 성공이 없거나 7일 이상 지났을 때.
 export function autoDue(auto, lastAt, now) {

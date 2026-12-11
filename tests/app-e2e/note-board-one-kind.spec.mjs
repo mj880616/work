@@ -41,7 +41,13 @@ async function choose(page, l, touch) {
   else { // 흔들림 이슈 4076: 앞 칸을 만들며 판이 움직이면 이 칸이 판 위 도구 줄(배율 단추) 밑·화면 밖으로 가 누름이 도구 줄로 갔다 — 칸이 실제로 보이는 곳을 누른다.
     const seen = () => l.evaluate(el => { const r = el.getBoundingClientRect(); for (const fy of [0.5, 0.3, 0.7]) for (const fx of [0.5, 0.25, 0.75, 0.1, 0.9]) { const x = r.left + r.width * fx, y = r.top + r.height * fy, hit = document.elementFromPoint(x, y); if (hit && el.contains(hit)) return { x, y }; } return null; });
     let pt = await seen();
-    if (!pt) { await page.locator('[data-nb-fit]').click(); await expect.poll(seen).not.toBeNull(); pt = await seen(); } // 도구 줄 밑·화면 밖이면 [맞추기]로 모두 보이게(사람이 하는 대로)
+    if (!pt) { // 도구 줄 밑·화면 밖이면 그 칸을 판 가운데로 옮긴다(가로·세로 휠 = 판 이동, 사람이 하는 대로).
+      // [맞추기]는 가장자리 여유(24px)가 도구 줄 높이(위 8px + 32px)보다 작아 맨 위 칸이 도구 줄 밑에 남을 수 있었다(흔들림 이슈 4076 재발).
+      const sv = await nbBox(page.locator('[data-nb-scroll]')), b = await nbBox(l);
+      await page.mouse.move(sv.x + sv.width / 2, sv.y + sv.height / 2);
+      await page.mouse.wheel(b.x + b.width / 2 - (sv.x + sv.width / 2), b.y + b.height / 2 - (sv.y + sv.height / 2));
+      await expect.poll(seen).not.toBeNull(); pt = await seen();
+    }
     await page.mouse.click(pt.x, pt.y);
   }
   await expect(bar(page)).toBeVisible();
@@ -135,12 +141,27 @@ test('PC 1280: 노트 카드·연결점에서 뻗은 칸·상자를 왼쪽 끝(�
   const grown = nbNode(page, '뻗은 칸');
   await expect(grown).toHaveCount(1);
   await expect(grown).not.toHaveClass(/nb-pending/); // 흔들림 이슈 4075: 저장 중(임시) 칸은 끌 수 없다 — 저장된 뒤 끈다
-  const zero = await page.locator('[data-nb-card="n1"]').evaluate(el => el.getBoundingClientRect().left); // 카드는 이미 좌표 0보다 왼쪽
+  // 좌표 0보다 60px 왼쪽 화면 자리. 판(.nb-board, 크기 0·원점 0 0)의 화면 왼쪽 = 좌표 0.
+  // 흔들림 이슈 4075: 예전엔 카드 왼쪽으로 쟀는데, 카드를 끄는 동안 가장자리 밀기로 판이 많이 움직이면 카드가 화면 밖이 되어 그리지 않아(S71-52) 기다리다 끝났다.
+  const leftOfZero = async () => (await page.locator('[data-nb-board]').evaluate(el => el.getBoundingClientRect().left)) - 60;
+  const zero = await leftOfZero();
   const gb = await nbBox(grown);
   await dragBy(page, grown, Math.max(zero, 40) - gb.x - 20);
   await expect.poll(() => textRows.find(t => t.body === '뻗은 칸').x).toBeLessThan(0);
   // 상자(시작 칸) → 줄 맞춤 칸 왼쪽 끝과 줄이 맞는 자리에서 잠깐 멈춤 = 안내선(옅은 짧은 점선), 더 왼쪽으로 가서 놓으면 그 자리·안내선 사라짐.
+  // 흔들림 이슈 4075: 앞의 끌기들이 왼쪽 가장자리 띠(EDGE 36px)에서 판을 저절로 밀어(누른 시간만큼) 판 자리가 실행마다 다르다.
+  // 줄 맞춤 자리가 그 띠 안·밖이면 끄는 동안 판이 밀려 줄 맞춤 칸이 비켜 가 안내선이 안 생겼다 — 줄 맞춤 자리가 보드 안쪽에 오게 판을 먼저 옮긴다(사람이 하는 대로).
+  const scrollLeft = await page.locator('[data-nb-scroll]').evaluate(el => el.getBoundingClientRect().left);
+  const alignX = async () => { const a = await nbBox(start), b = await nbBox(nbNode(page, '줄 맞춤 칸')), c = await nbCenter(start); return c.x + (b.x - a.x) + 2; };
+  const lack = scrollLeft + 120 - await alignX();
+  if (lack > 0) { // 판 이동 = 가로 휠(PC 마우스 빈 곳 끌기는 사각형 고르기라 판이 안 움직인다)
+    const sv = await nbBox(page.locator('[data-nb-scroll]'));
+    await page.mouse.move(sv.x + sv.width / 2, sv.y + sv.height - 30);
+    await page.mouse.wheel(-Math.ceil(lack), 0);
+  }
+  await expect.poll(alignX).toBeGreaterThan(scrollLeft + 60);
   const sb = await nbBox(start), tb = await nbBox(nbNode(page, '줄 맞춤 칸')), sc = await nbCenter(start);
+  const zeroNow = await leftOfZero(); // 판을 옮겼으면 좌표 0 화면 자리도 바뀐다
   await page.mouse.move(sc.x, sc.y); await page.mouse.down();
   await page.mouse.move(sc.x - 30, sc.y + 30, { steps: 5 });
   await page.mouse.move(sc.x + (tb.x - sb.x) + 2, sc.y + 30, { steps: 10 });
@@ -150,7 +171,7 @@ test('PC 1280: 노트 카드·연결점에서 뻗은 칸·상자를 왼쪽 끝(�
   await expect.poll(async () => (guide = await readGuide())).not.toBeNull();
   expect(Number(guide.opacity)).toBeLessThan(1);
   expect(guide.dash.replace(/px|,/g, ' ').trim().split(/\s+/).join(' ')).toBe('2 4');
-  await page.mouse.move(Math.max(zero, 40) + 10, sc.y + 30, { steps: 10 });
+  await page.mouse.move(Math.max(zeroNow, 40) + 10, sc.y + 30, { steps: 10 });
   await page.mouse.up();
   await expect.poll(() => textRows.find(t => t.id === 'R1').x).toBeLessThan(0);
   await expect(page.locator('.nb-guide:not([visibility="hidden"])')).toHaveCount(0);

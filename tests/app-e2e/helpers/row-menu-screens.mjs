@@ -63,7 +63,10 @@ async function notes(page, width) {
   await page.route(SB + '/rest/v1/app_record_links?**', r => { const q = new URL(r.request().url()).searchParams; return q.has('note_id') ? r.fulfill({ json: [] }) : r.fallback(); });
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  return { errors, root: '#basketView', pick: '[data-nx-folder-more]' };
+  // 요청 3979(PCM5 노트 폴더 줄, C11): 넓은 화면은 폴더 줄 ⋯ 없이 줄 우클릭·Shift+F10, 손가락은 꾹 눌러 고른 뒤 막대 [메뉴].
+  // '폴더 없음' 줄은 고를 수 없어 손가락 넓은 화면에서 ⋯ 그대로(C11 touchPath 없음)라 셈에서 뺀다.
+  const real = '.ft-row[data-nx-folder]';
+  return { errors, root: '#basketView', pick: `${real} [data-nx-folder-more]`, row: real, focus: `${real} [data-nx-open]`, dots: '[data-nx-folder-more]', rowOnly: true };
 }
 // LIST-DRAG(요청 3658 ④): 노트 목록의 노트 줄 — 마우스 기기·넓은 화면은 ⋯ 없이 줄 우클릭·Shift+F10, 꾹 눌러 고른 뒤 막대 [메뉴](C11).
 async function notesNoteRows(page, width) {
@@ -154,7 +157,7 @@ export const SCREENS = [
   ['업무 자료 폴더 · 자료 줄', libFolderDoc, { rowOnly: true }],
   ['업무 자료 폴더 · 폴더 줄', libFolderNav, { rowOnly: true }],
   ['파일', files, { rowOnly: true }],
-  ['노트', notes],
+  ['노트', notes, { rowOnly: true }],
   ['노트 · 노트 줄', notesNoteRows, { rowOnly: true }],
   ['사진', photos, { rowOnly: true }],
   ['저장한 글', reading, { rowOnly: true }],

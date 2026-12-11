@@ -41,7 +41,7 @@ test('옛 쓰는 법 주소(?view=help)는 홈을 연다 — 라우터·화면 �
 
 test('앱 내려받기 안내는 글 한 곳(guide-content.mjs)에서 읽고 [쓰는 법 보기] 버튼이 없다', async () => {
   const guide = await import('../app/guide-content.mjs');
-  assert.deepEqual(guide.DEVICES.map(d => d.id), ['android', 'iphone', 'windows', 'mac']);
+  assert.deepEqual(Object.keys(guide.APP_GUIDE), ['android', 'windows', 'iphone', 'mac']);
   assert.equal(guide.deviceOf('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)'), 'iphone');
   assert.match(read('app/app-download-guide.js'), /from '\.\/guide-content\.mjs'/);
   assert.doesNotMatch(read('app/app-download-guide.js'), /쓰는 법 보기|data-help-open/);
