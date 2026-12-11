@@ -1026,6 +1026,8 @@ html #appView #basketView .note-source-line .note-source-chip { max-width:100%; 
   #appView #basketView .nx-note.nl-cols .note-row .nl-prop-check[data-np-cell] { justify-content:center; }
 }
 .nl-cols .nl-prop .nl-prop-tag { line-height:inherit; vertical-align:middle; }
+/* 폰 머리 줄 [폴더 ▾]: 긴 폴더 이름은 말줄임(머리 줄이 두 줄로 넘치지 않게). */
+#basketView .nl-ph [data-nl-ph-folder-label] { display:inline-block; max-width:7em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom; }
 #appView #basketView .nl-prop-pop { position:fixed; z-index:30; min-width:0; padding:4px 8px; }
 #basketView .nl-prop-pop .note-props { margin:0; }
 @media(max-width:760px){

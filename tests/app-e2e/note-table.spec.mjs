@@ -65,8 +65,10 @@ async function fixture(page, width, { touch = false, tableView = null } = {}) {
   return { rows, folders, patches, views, errors, show };
 }
 async function pickFolder(page, name, { touch = false } = {}) {
-  const chip = page.locator('#basketView [data-nt-folder]');
-  await expect(chip).toHaveText(/폴더 전체|폴더 /);
+  // PC·펼친 폴드는 거르기 줄 칩, 폰은 얇은 머리 줄 단추(빈 띠를 더하지 않음).
+  const chip = page.locator('#basketView [data-nt-folder], #basketView [data-nl-ph-folder]').filter({ visible: true });
+  await expect(chip).toHaveCount(1);
+  await expect(chip).toHaveText(/폴더|갑|을|병/);
   if (touch) await chip.tap(); else await chip.click();
   const item = page.locator('#noteDocMenu [data-nl-folder-set]').filter({ hasText: name });
   if (touch) await item.tap(); else await item.click();
@@ -160,7 +162,9 @@ test.describe('폰 412', () => {
   test.use({ hasTouch: true, isMobile: true });
   test('머리 줄 없이 아래 작은 줄에 속성 값 · 줄을 누르면 노트 열기(칸 안 고치기 없음)', async ({ page }) => {
     const f = await fixture(page, 412, { touch: true });
+    await expect(page.locator('#basketView [data-nt-chips]')).toBeHidden(); // 폰: 거르기 줄 없음(빈 띠 없음) — [폴더 ▾]는 머리 줄
     await pickFolder(page, '갑 폴더', { touch: true });
+    await expect(page.locator('#basketView [data-nl-ph-folder]')).toContainText('갑 폴더'); // 고르면 그 폴더 이름(고르기 전은 '폴더 ▾')
     await expect(rowsBox(page).locator('[data-nx-note]')).toHaveCount(2);
     await expect(head(page)).toBeHidden();
     await expect(rowsBox(page).locator('[data-nx-note="n1"] .note-row')).toContainText('1,200,000원');
