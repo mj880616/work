@@ -36,7 +36,8 @@ export async function openPhotoPick({src, trigger = null, rt = window.KPTURuntim
   dlg.className = 'nb-ppick'; dlg.setAttribute('aria-label', `${NAMES[src]} 사진 선택`);
   dlg.innerHTML = `<div class="nb-ppick-head"><span class="nb-ppick-title">${NAMES[src]} 사진</span><button type="button" class="icon-btn" data-ppick-close aria-label="닫기" title="닫기">✕</button></div>`
     + '<div class="nb-ppick-note" data-ppick-note></div><div class="nb-ppick-grid" data-ppick-grid role="listbox" aria-multiselectable="true" aria-label="사진"></div>'
-    + '<div class="nb-ppick-foot"><button type="button" class="icon-btn" data-ppick-more hidden>더 보기</button><span class="nb-ppick-gap"></span><button type="button" class="icon-btn" data-ppick-cancel>취소</button><button type="button" class="icon-btn nb-ppick-ok" data-ppick-ok disabled>넣기</button></div>';
+    // 아래 줄 = 창 아래 버튼 줄 공용 부품(.save-row 가족, UI-창아래버튼통일): [더 보기]·[취소]는 글자(secondary), [넣기]만 채움(primary). 아이콘 단추(icon-btn)를 쓰면 32×32에 갇혀 글자가 세로로 꺾였다.
+    + '<div class="nb-ppick-foot save-row"><button type="button" class="secondary" data-ppick-more hidden>더 보기</button><span class="nb-ppick-gap"></span><button type="button" class="secondary" data-ppick-cancel>취소</button><button type="button" class="primary nb-ppick-ok" data-ppick-ok disabled>넣기</button></div>';
   document.body.append(dlg);
   const grid = dlg.querySelector('[data-ppick-grid]'), note = dlg.querySelector('[data-ppick-note]'), more = dlg.querySelector('[data-ppick-more]'), ok = dlg.querySelector('[data-ppick-ok]');
   const picked = new Map(); // key → {photo_src, photo_key, el}

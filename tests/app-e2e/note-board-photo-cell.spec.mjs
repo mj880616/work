@@ -82,3 +82,33 @@ test('PC: 고르기 창 [취소]·Esc = 아무것도 넣지 않음 (1280)', asyn
   expect(posts(textCalls)).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+// 검증 판정 남은 문제(PR 4162): 아래 줄 [더 보기]·[취소]·[넣기]가 공용 아이콘 단추(32×32)라 글자가 세로로 꺾였다.
+// 창 아래 버튼 줄 공용 부품(UI-창아래버튼통일 — 높이 --ds-compact-height-sm, [취소]·[더 보기]는 글자, [넣기]만 채움)으로, 한 줄·글자보다 좁지 않게.
+for (const width of [1280, 412]) {
+  test(`고르기 창 아래 줄 [더 보기]·[취소]·[넣기] = 창 아래 버튼 줄 부품, 한 줄 (${width})`, async ({ page }) => {
+    const { errors } = await boardFixture(page, width, { bid: BID });
+    await page.route(SB + '/functions/v1/onedrive-photos', r => r.fulfill({ json: { items: ITEMS, next_cursor: 'next1' } }));
+    await page.locator('[data-nb-add-image]').click();
+    await page.locator('[data-nb-add-photo="onedrive"]').click();
+    const dlg = page.locator('dialog.nb-ppick');
+    await expect(dlg.locator('[data-ppick-key]')).toHaveCount(2);
+    await expect(dlg.locator('[data-ppick-more]')).toBeVisible();
+    await dlg.locator('[data-ppick-key]').first().click();
+    const look = await dlg.locator('[data-ppick-more], [data-ppick-cancel], [data-ppick-ok]').evaluateAll(bs => {
+      const sm = getComputedStyle(document.documentElement).getPropertyValue('--ds-compact-height-sm').trim();
+      return bs.map(b => {
+        const s = getComputedStyle(b), r = document.createRange(); r.selectNodeContents(b);
+        const lines = new Set([...r.getClientRects()].filter(q => q.width > 0).map(q => Math.round(q.top))).size;
+        return { text: b.textContent.trim(), h: s.height, sm, lines, fits: b.scrollWidth <= b.clientWidth + 1, border: s.borderTopWidth, filled: s.backgroundColor !== 'rgba(0, 0, 0, 0)' && s.backgroundColor !== 'transparent', icon: b.classList.contains('icon-btn') };
+      });
+    });
+    expect(look.map(l => l.text)).toEqual(['더 보기', '취소', '넣기 1']);
+    for (const l of look) {
+      expect(l, l.text).toMatchObject({ h: l.sm, lines: 1, fits: true, border: '0px', icon: false });
+    }
+    expect(look.map(l => l.filled)).toEqual([false, false, true]); // 주 동작 [넣기]만 채움
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}
