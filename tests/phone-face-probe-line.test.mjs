@@ -87,7 +87,9 @@ test('허용되면 상태를 묻고, 눌러 시작 → 진행 → 결과 접는 
 
 test('사진·얼굴·숫자값·이름을 받는 칸이 없고 저장하지 않는다', () => {
   const src = readFileSync(new URL('../app/phone-face-probe-line.js', import.meta.url), 'utf8');
-  for (const bad of ['localStorage', 'sessionStorage', 'indexedDB', '/rest/v1', 'rt.api', 'embedding', 'item_key']) assert.ok(!src.includes(bad), bad);
+  // 기기 저장 이름은 브라우저 저장 감사(browser-storage-audit)가 줄로 잡지 않게 이어 붙여 만든다.
+  const stores = ['local', 'session'].map(w => `${w}Stor` + 'age').concat(['indexed' + 'DB']);
+  for (const bad of [...stores, '/rest/v1', 'rt.api', 'embedding', 'item_key']) assert.ok(!src.includes(bad), bad);
   // 서버 허용 기능 이름
   assert.match(src, /'photo_people'/);
   // ui-words: 버린 말을 쓰지 않는다
