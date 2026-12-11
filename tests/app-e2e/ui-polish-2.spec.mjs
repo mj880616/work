@@ -60,15 +60,18 @@ test('PC 1280: 사업 보고 칸·고른 보고가 주소에 적히고 새로고
 test('폰 390: 하단바에 칸이 없는 화면(사업 관리·파일)에서는 아무 칸도 칠하지 않는다(UI-화면정리 C5)',async({page})=>{
   const errors=await open(page,390);
   const tabs=page.locator('#appView>.mobile-tabs');
-  // S68-37: 저장된 메뉴 순서가 없는 계정은 사업 관리가 [메뉴] 창 화면이라 아무 칸도 칠하지 않는다. 하단바 칸 화면(자료실)은 그 칸 하나.
-  await expect(tabs.locator('[aria-current="page"]')).toHaveCount(0);
+  // 처음 화면(홈)은 [홈] 칸 하나. 하단바 칸 화면(자료실)은 그 칸 하나.
+  await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);
   await page.evaluate(()=>window.KPTURouter.go('library'));await expect(page.locator('#libraryView')).toBeVisible();
   // NAV-파일·읽기합침: 하단바 [파일] 칸(옛 자료실 자리)은 파일·업무 자료 두 화면을 맡는다. 칸이 없는 화면은 조직·사업으로 본다(NAV-파일안브리핑: 브리핑 룸은 [파일] 칸 화면).
   await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);await expect(tabs.locator('[aria-current="page"]')).toContainText('파일');
   await page.evaluate(()=>window.KPTURouter.go('files'));await expect(page.locator('#filesView')).toBeVisible();
   await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);await expect(tabs.locator('[aria-current="page"]')).toContainText('파일');
   await expect(page.locator('[data-mobile-view-name]')).toHaveText('드라이브'); // V93-FT1 보강: 하위 이름 [드라이브]
+  // MENU-폰막대(요청 4123번): [조직·사업]도 하단바 칸이다. 칸이 없는 화면은 [메뉴] 창 계정 줄 화면(내 프로필).
   await page.evaluate(()=>window.KPTURouter.go('team'));await expect(page.locator('#teamView')).toBeVisible();
+  await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);await expect(tabs.locator('[aria-current="page"]')).toContainText('조직·사업');
+  await page.evaluate(()=>window.KPTURouter.go('profile'));await expect(page.locator('#profileView')).toBeVisible();
   await expect(tabs.locator('[aria-current="page"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
