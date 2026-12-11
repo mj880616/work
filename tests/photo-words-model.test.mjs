@@ -47,7 +47,7 @@ test('삭제: 자동 말은 숨김(다시 안 붙게 줄은 남김), 내 말은 
 
 test('수정: 자동 말 = 숨김 + 새 내 말, 내 말 = 낱말 바꾸기, 이미 있는 말이면 이 줄 지우고 있는 말 살림', () => {
   const rows = [row('w1', '가짜A', 'auto'), row('w2', '가짜B'), row('w3', '가짜C', 'auto', {hidden_at: 'x'})];
-  assert.deepEqual(planEdit(rows, rows[0], '가짜D'), [{op: 'hide', id: 'w1'}, {op: 'insert', word: '가짜D'}]);
+  assert.deepEqual(planEdit(rows, rows[0], '가짜D'), [{op: 'hide', id: 'w1'}, {op: 'insert', word: '가짜D'}, {op: 'learn', from: '가짜A', to: '가짜D'}]);
   assert.deepEqual(planEdit(rows, rows[1], '가짜E'), [{op: 'rename', id: 'w2', word: '가짜E'}]);
   assert.deepEqual(planEdit(rows, rows[1], '가짜C'), [{op: 'delete', id: 'w2'}, {op: 'revive', id: 'w3', word: '가짜C'}]);
   assert.deepEqual(planEdit(rows, rows[1], '가짜A'), [{op: 'delete', id: 'w2'}]); // 이미 보이는 말
@@ -80,4 +80,11 @@ test('답 합치기: 같은 사진 한 번, 최신순, 모르는 출처 빠짐, 
   assert.equal(mergeFound([{items: [{s: 'phone', k: 'ms:1'}, {s: 'phone', k: 'ms:2'}]}], {limit: 1}).more, true);
   assert.equal(foundText(3, false), '찾은 사진 3장');
   assert.match(foundText(2000, true), /최근 2000장까지만/);
+});
+
+test('PHO3 ② 자동 말 고치기 = 짝 기록(learn) 함께 · 이미 있는 말로 고쳐도 짝은 기록 · 글자 크기만 바꾸면 짝 없음 · 내 말 고치기는 짝 없음', () => {
+  const rows = [row('w1', 'Fake', 'auto'), row('w2', '가짜B')];
+  assert.deepEqual(planEdit(rows, rows[0], '가짜B'), [{op: 'hide', id: 'w1'}, {op: 'learn', from: 'Fake', to: '가짜B'}]);
+  assert.deepEqual(planEdit(rows, rows[0], 'fake'), [{op: 'hide', id: 'w1'}, {op: 'insert', word: 'fake'}]);
+  assert.equal(planEdit(rows, rows[1], '가짜C').some(op => op.op === 'learn'), false);
 });
