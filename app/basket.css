@@ -444,6 +444,24 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 .nb-text[style*="width"] { max-width:none; }
 .nb-texts .nb-text[data-empty] { min-width:5em; border-style:dashed; border-color:var(--kptu-muted); } /* BOARD-빈상자: 글 없는 상자·글자(자리 잡기) — 점선 테두리로 자리만, 글 한 줄 높이 */
 .nb-texts .nb-text[data-empty] .nb-tx { min-height:1.35em; }
+.nb-texts .nb-text[data-kind="photo"] { --nb-pad:0; padding:0; overflow:hidden; background:var(--kptu-surface-2,var(--kptu-surface)); } /* BOARD-사진칸: 노트 없는 사진 칸 — 칸 가득 사진(가린 쪽은 잘림), 글 없음 */
+.nb-text[data-kind="photo"] .nb-pcell { position:absolute; inset:0; display:block; pointer-events:none; }
+.nb-text[data-kind="photo"] :is(.nb-pcell-in,.diary-photo) { display:block; width:100%; height:100%; }
+.nb-text[data-kind="photo"] .nb-pcell img { width:100%; height:100%; object-fit:cover; display:block; }
+.nb-text[data-kind="photo"] .nb-tx { position:absolute; inset:0; min-height:0; color:transparent; }
+/* BOARD-사진칸 고르기 창(note-board-photo-pick.js): 최신 사진 격자, 누르면 고름(테두리), [넣기 n] */
+.nb-ppick { width:min(560px, calc(100vw - 16px)); max-height:min(640px, calc(100dvh - 32px)); padding:0; border:var(--ds-line-width,1px) solid var(--kptu-border); border-radius:var(--kptu-radius-md,10px); background:var(--kptu-surface); color:var(--kptu-ink); box-shadow:var(--kptu-shadow-float,none); }
+.nb-ppick[open] { display:flex; flex-direction:column; }
+.nb-ppick-head, .nb-ppick-foot { display:flex; align-items:center; gap:6px; padding:6px 8px; }
+.nb-ppick-title { flex:1 1 auto; font-weight:600; font-size:var(--ds-text-row); }
+.nb-ppick-gap { flex:1 1 auto; }
+.nb-ppick-note { margin:0 8px; color:var(--kptu-muted); font-size:var(--ds-text-meta); }
+.nb-ppick-note:empty { display:none; }
+.nb-ppick-grid { flex:1 1 auto; overflow:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(88px, 1fr)); gap:4px; padding:4px 8px; }
+.nb-ppick-cell { position:relative; aspect-ratio:1; padding:0; border:2px solid transparent; border-radius:6px; overflow:hidden; background:var(--kptu-border); cursor:pointer; }
+.nb-ppick-cell :is(.diary-photo,img) { display:block; width:100%; height:100%; object-fit:cover; }
+.nb-ppick-cell[aria-selected="true"] { border-color:var(--nb-link-on, var(--kptu-ink)); }
+.nb-ppick-cell[aria-selected="true"]::after { content:'✓'; position:absolute; right:4px; top:4px; padding:0 4px; border-radius:6px; background:var(--kptu-surface); color:var(--kptu-ink); font-size:var(--ds-text-meta); }
 /* BOARD-칸한종류: 글자 크기 단계는 크기만(굵기는 [굵게] data-bold로만). 뿌리·옛 붙임쪽지(sticky)·노트 카드도 같은 모양 — 만든 길별 차이 없음. */
 :is(.nb-text,.nb-card)[data-font="1"] { font-size:12px; --nb-pad:3px 8px; }
 :is(.nb-text,.nb-card)[data-font="3"] { font-size:17px; --nb-pad:7px 14px; }

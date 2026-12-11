@@ -143,3 +143,13 @@ test('글자 크기 8단계: 읽기 1~8, 단계 올리기·내리기 끝에서 �
   assert.deepEqual([...farLabelHides(items, 1)], ['s']);
   assert.deepEqual([...farLabelHides(items.map(i => ({...i, f:1})), 1)], []);
 });
+
+// BOARD-사진칸(요청 3642 ⑤): 사진 칸 = kind photo + 출처(onedrive·gdrive)·열쇠. 가리키는 사진이 틀리면 그 줄은 받지 않는다.
+test('사진 칸: 출처·열쇠가 맞을 때만 읽고, 혼자 선 칸(자유 배치)', async () => {
+  const { isFree } = await import('../app/note-board-decor-model.mjs');
+  const p = nodeShape({...base('p'), body:''}, {kind:'photo', shape:'rect', photo_src:'onedrive', photo_key:'01AB!C', w:240, h:180});
+  assert.equal(p.kind, 'photo'); assert.equal(p.photo_src, 'onedrive'); assert.equal(p.photo_key, '01AB!C'); assert.ok(isFree(p));
+  for (const bad of [{photo_src:'phone', photo_key:'ms:1'}, {photo_src:'gdrive', photo_key:''}, {photo_src:'gdrive', photo_key:'a b'}, {photo_src:'gdrive'}])
+    assert.equal(nodeShape({...base('p'), body:''}, {kind:'photo', ...bad}), null, JSON.stringify(bad));
+  assert.equal('photo_src' in nodeShape(base('a'), {kind:'topic', photo_src:'onedrive', photo_key:'k'}), false, '사진 칸이 아니면 사진 칸 칸 없음');
+});

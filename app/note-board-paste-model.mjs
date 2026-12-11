@@ -44,7 +44,7 @@ export const BOARD_CLIP = 'application/x-workon-board'; // 앱 전용 클립보�
 const CLIP_V = 'workon-board-1';
 export const CARD_CLIP_LIMIT = 200; // 한 번에 싣는 카드 수(화면에서만 막음)
 // 실어 나르는 칸: 글·자리 + 생각 지도·틀·꾸미기 칸(노트 카드 부모 parent_note는 번호 pc로 따로 — 붙인 곳에 그 카드가 함께 놓일 때만 잇는다).
-const CLIP_KEYS = ['kind', 'color', 'shape', 'font', 'w', 'h', 'z', 'stroke', 'stroke_w', 'dash', 'alpha', 'bold', 'align', 'ink', 'ord', 'side', 'collapsed', 'pinned'];
+const CLIP_KEYS = ['kind', 'color', 'shape', 'font', 'w', 'h', 'z', 'stroke', 'stroke_w', 'dash', 'alpha', 'bold', 'align', 'ink', 'ord', 'side', 'collapsed', 'pinned', 'photo_src', 'photo_key']; // 사진 칸은 같은 사진을 가리키는 칸 하나 더(사진은 그대로 하나)
 // 선 칸(끝은 번호 {t: 상자 번호}·{c: 카드 번호}·{x, y: 판 위 점}으로 따로).
 const LINE_CLIP_KEYS = ['from_side', 'to_side', 'shape', 'dash', 'ends', 'label', 'bend_x', 'bend_y', 'color', 'width'];
 const at = clampCoord; // S71-52: 판 좌표는 ±1,000,000(note-board-coord.mjs 한 곳, 음수 포함)

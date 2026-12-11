@@ -99,6 +99,7 @@ import { bindSideSwipe } from './side-swipe.js';
 import { notePreview, noteCopyPayload } from './note-preview.mjs';
 // NOTE-보기3가지(요청함 10/29 15:05): [폴더|목록|보드](S68-38 옛 이름 포스트잇) 보기. 고른 보기는 서버(view_prefs.note_view, 값 'board' 그대로), 카드 자리는 노트 metadata.boards[보드 id](S69-83: 옛 [전체]의 metadata.board는 읽지 않음).
 import { mountNoteBoard } from './note-board.js';
+import { readDeviceSources, onPhoneApp } from './photo-sources-device.js'; // BOARD-사진칸: 보드 [이미지] 출처 = 이 기기 사진 메뉴에서 켠 출처
 import { createNoteBoardImages } from './note-board-image.js';
 import { createNoteBoardFiles } from './note-board-file.js'; // BOARD-파일바로
 import { fileOnlyFile, pickFileRows } from './note-board-file-model.mjs';
@@ -847,7 +848,13 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       onFileView:(id, file) => { const row = notes.find(n => n.id === id), f = row && noteFile(row, file.drive_file_id); if (f && !busy) void pressFile(f, {onError:fileFail}); },
       photoUrl:(noteId, fileId) => diaryPhotoUrl(noteId, fileId, 'large', {rt}),
       // S71-49 [나]: 사진 카드 두 번 누름(폰은 고른 사진 한 번 더) = 보드 위 크게 보기(공용 photo-view.js — Esc·바깥·뒤로가기로 닫으면 보드 그대로). 노트 화면으로 가지 않는다.
-      onPhotoView:(id, file, trigger) => { const row = notes.find(n => n.id === id); if (row && !busy) openPhotoView({row, file, trigger, rt}); }});
+      onPhotoView:(id, file, trigger) => { const row = notes.find(n => n.id === id); if (row && !busy) openPhotoView({row, file, trigger, rt}); },
+      // BOARD-사진칸(요청 3642 ⑤): [이미지] › [원드라이브]·[구글 드라이브] = 사진 고르기 창 → 노트 없는 사진 칸(판 칸 표, 사진은 가리키기만). [폰·이 기기]는 위 onImages 그대로.
+      photoSources:() => { const s = readDeviceSources(); return ['onedrive', 'gdrive'].filter(k => s[k]); }, phoneApp:() => onPhoneApp(),
+      canPhoto:() => boardLinks.checkPhoto(),
+      onPhotoCellPick:(src, trigger, point) => { const boardId = boards.current(); void import('./note-board-photo-pick.js').then(m => m.openPhotoPick({src, trigger, rt, onPick:list => { if (boards.current() === boardId) void board?.addPhotoCells(list, point); }})); },
+      photoCellEl:(src, key, size) => { const host = document.createElement('span'); host.className = 'nb-pcell-in'; void import('./note-board-photo-pick.js').then(m => host.replaceWith(m.photoCell(src, key, size, {rt}))); return host; },
+      onPhotoCellView:(t, trigger) => { if (!busy) void import('./note-board-photo-pick.js').then(m => m.viewPhotoCell(t, trigger, {rt})); }});
     boards.paint();
     // S69-83: [전체]가 없으므로 보드가 하나도 없으면 판(도구 줄 포함) 대신 빈 안내 한 줄 — 보드 칸 줄의 [+ 새 보드]로 만든다.
     const named = boards.boardView(), none = host.querySelector('[data-nbw-none]');

@@ -6,7 +6,10 @@
 // - 겹침 순서 z: 노트 카드와 글 상자·글자·도형이 한 순서(stackOrd, 요청 3642 ③), 선은 그 아래 칸.
 // - 기기 저장 없음. 범위는 서버 check와 같다(migration 20261125040000_note_board_decor, 20261125040100_note_board_free_lines).
 import { clampCoord } from './note-board-coord.mjs';
-export const FREE_KINDS = Object.freeze(['label', 'shape']);
+export const FREE_KINDS = Object.freeze(['label', 'shape', 'photo']); // photo = 노트 없는 사진 칸(BOARD-사진칸, 사진 메뉴 사진을 가리킴)
+// BOARD-사진칸: 사진 칸이 가리키는 사진 — 출처(원드라이브·구글 드라이브)와 그 출처의 사진 열쇠(서버 check와 같음, migration 20261212020000).
+export const PHOTO_SRCS = Object.freeze(['onedrive', 'gdrive']);
+export const photoRef = row => (PHOTO_SRCS.includes(row?.photo_src) && typeof row?.photo_key === 'string' && /^[^\s\u0000-\u001f\u007f]{1,300}$/.test(row.photo_key) ? {photo_src:row.photo_src, photo_key:row.photo_key} : null);
 export const isFree = t => !!t && FREE_KINDS.includes(t.kind);
 export const SHAPE_KINDS = Object.freeze(['rect', 'round', 'ellipse', 'diamond', 'triangle', 'arrow']);
 export const SHAPE_KIND_NAMES = Object.freeze({rect:'사각형', round:'둥근 사각형', ellipse:'타원', diamond:'마름모', triangle:'삼각형', arrow:'화살표'});
