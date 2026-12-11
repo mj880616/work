@@ -1305,7 +1305,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const shown = notes.filter(n => (!m || m(n)) && (!fid || inListFolder(n, fid)));
     const dayOf = key ? n => (pinLock.noteHidden(n) ? '' : propDayKey(key)(n)) : noteDayKey;
     const byDay = notesByDay(shown, dayOf), undated = key ? shown.filter(n => !dayOf(n)).length : 0;
-    const tools = (folders.length ? `<button type="button" class="row-act nt-cal-tool" data-nt-folder aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu" aria-pressed="${!!fid}" aria-label="폴더 거르기: ${esc(folderChipName())}">${esc(fid ? folderChipName() : '폴더')}<span aria-hidden="true"> ▾</span></button>` : '')
+    const tools = (folders.length ? `<button type="button" class="row-act nt-cal-tool" data-nt-folder aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu" aria-pressed="${!!fid}" aria-label="폴더 거르기: ${esc(folderChipName())}">${esc(window.matchMedia(PROP_CELL_QUERY).matches ? `폴더: ${folderChipName()}` : fid ? folderChipName() : '폴더')}<span aria-hidden="true"> ▾</span></button>` : '')
       + (fid && calDateProps(fid).length ? `<button type="button" class="row-act nt-cal-tool" data-nt-cal-key aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu" aria-label="달력 기준 날짜: ${esc(prop?.name || '노트 날짜')}">기준: ${esc(prop?.name || '노트 날짜')}<span aria-hidden="true"> ▾</span></button>` : '');
     rowsBox.innerHTML = noteCalendarHtml({month:calMonth, selectedDay:calDay, todayKey:seoulDateKey(), byDay, noneHtml:loaded ? emptyHtml(m ? '맞는 노트 없음' : key ? '이날 노트 없음' : '이날 쓴 노트 없음') : '', // 다 읽은 뒤에만 '없음'
       rowsHtml:list => list.map(note => rowHtml(listRowOf(note))).join(''), tools,

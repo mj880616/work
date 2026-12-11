@@ -209,7 +209,7 @@ for (const [width, touch] of [[1280, false], [412, true]]) test.describe(`달력
     await press(page.locator('#noteDocMenu [data-nl-folder-set]').filter({ hasText: '갑 폴더' }));
     const key = page.locator('#noteRows [data-nt-cal-key]');
     await expect(key).toHaveText(/기준: 노트 날짜/);
-    await expect(page.locator('#noteRows [data-nt-folder]')).toContainText('갑 폴더');
+    await expect(page.locator('#noteRows [data-nt-folder]')).toContainText(touch ? '갑 폴더' : '폴더: 갑 폴더'); // 시안: PC '폴더: ○○', 폰은 이름만
     await press(key);
     await expect(page.locator('#noteDocMenu [data-nt-cal-key-set]')).toHaveText([/노트 날짜/, /회의일/]);
     await press(page.locator(`#noteDocMenu [data-nt-cal-key-set="${DAY}"]`));
