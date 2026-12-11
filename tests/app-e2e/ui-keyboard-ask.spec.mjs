@@ -36,6 +36,8 @@ const press = async (page, l, width) => { await expect(l).toBeVisible(); if (wid
 // 맨 아래 폴더 줄을 화면 아래쪽(하단 탭 바로 위)으로 내려 두고 ⋯ → 메뉴 줄을 누른다.
 async function openFromLastFolder(page, width, item) {
   const id = U(NAMES.length);
+  // 줄이 다 그려진 뒤에 ⋯가 있는지 본다(그리기 전에 세면 ⋯ 있는 기기에서도 0 — 창 자리를 엉뚱한 줄 단추와 비교하게 된다).
+  await expect(page.locator(`#noteRows [data-nx-open="${id}"], [data-nx-tree] [data-nx-open="${id}"]`).filter({ visible: true }).first()).toBeVisible();
   const dots = page.locator(`#noteRows [data-nx-folder-more="${id}"], [data-nx-tree] [data-nx-folder-more="${id}"]`).filter({ visible: true }).first();
   const more = (await dots.count()) ? dots : page.locator(`#noteRows [data-nx-open="${id}"], [data-nx-tree] [data-nx-open="${id}"]`).filter({ visible: true }).first(); // ⋯, 없으면 줄 이름 단추(C11 — 메뉴를 연 자리)
   await more.evaluate(el => el.closest('[data-nx-folder]')?.scrollIntoView({ block: 'end' }) ?? el.scrollIntoView({ block: 'end' }));
