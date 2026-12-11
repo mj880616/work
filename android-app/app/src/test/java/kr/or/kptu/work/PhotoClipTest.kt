@@ -278,6 +278,18 @@ class PhotoClipTest {
         assertTrue(PhotoClipRules.ocrWords("", 8).isEmpty())
     }
 
+    /** PHO5 ⑤(요청 #4092 ④): 찾는 말을 고른 그 사진 숫자 묶음을 '닮은 사진' 찾기에 그대로 넘긴다(다시 계산하지 않게). 낱말은 그대로. */
+    @Test
+    fun scanHandsTheSamePhotoVectorToLooks() {
+        val lock = fakeLock()
+        val m = fakeManifest(lock, size = 2)
+        val got = ArrayList<FloatArray>()
+        val words = PhotoClipRules.scan(PhotoClipRules.pixels(photo(0xffff0000.toInt()), 2, m), ::fakeEncoder, { null }, fakeWords, fakeDict, lock, m) { got += it }
+        assertEquals(listOf("가짜사과", "가짜과일"), words.map { it.word })
+        assertEquals(1, got.size)
+        assertEquals(listOf(1f, -0.1f, 0f, 0.1f), got[0].toList())
+    }
+
     /** PHO3 ④(요청 #4092): 사진 속 글자에 내가 예전에 단 말이 들어 있으면 그 말을 자동 말(ocr:)로 — 띄어쓰기·글자 크기 무시, 글자 읽은 사진만. */
     @Test
     fun textHitsMyOwnWordsOnlyOnTextPhotos() {
