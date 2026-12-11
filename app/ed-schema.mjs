@@ -186,7 +186,7 @@ const HOLDS = {
   bullet_list:'list_item', ordered_list:'list_item', table:'table_row', table_row:'cell',
   horizontal_rule:'none', vertical_rule:'none', image:'none', file:'none', photo_row:'image',
   columns:'column', column:'block',
-  record_line:'inline', record_detail:'block', record_body:'block',
+  record_line:'inline', record_detail:'block', record_body:'block', date_line:'inline',
   subnote:'none',
 };
 // NTB2 하위 노트 블록(docs/design/note-child-blocks.md 3절): 본문 속 한 줄 = 하위 노트 하나. id(소문자 uuid)만 든다 — 제목은 그릴 때마다
@@ -206,6 +206,12 @@ const RECORD_TOP = {record_line:1, record_detail:1, record_body:1};
 const RECORD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RECORD_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const RECORD_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
+// NRI2 A-2(요청 4088, docs/design/note-record-input.md 2-2): 모양만 같은 날짜 줄(date_line: 날짜 칩 + 한 줄, 기록 id 없음).
+// 조직 노트 밖(보통 노트 등)에서 쓰는 줄이라 조직 기록에 들어가지 않는다. 날짜(YYYY-MM-DD)가 있어야 받고, 맨 위 단에만 놓인다
+// (다른 칸·목록 안에 온 것은 글만 문단으로). 조직 노트에 들어가면 편집기가 등록 줄(record_line)로 바꾼다.
+export function isDateLine(n) {
+  return isObject(n) && n.type === 'date_line' && isObject(n.attrs) && typeof n.attrs.date === 'string' && RECORD_DATE.test(n.attrs.date);
+}
 export function isRecordNode(n) {
   return isObject(n) && RECORD_TOP.hasOwnProperty(n.type) && isObject(n.attrs) && typeof n.attrs.rid === 'string' && RECORD_ID.test(n.attrs.rid);
 }
@@ -257,6 +263,7 @@ function attrsOf(type, a) {
     return rl;
   }
   if (type === 'record_detail' || type === 'record_body') return {rid:a.rid};
+  if (type === 'date_line') return {date:a.date};
   if (type === 'image') {
     var img = {src:typeof a.src === 'string' && PHOTO_SRC.test(a.src) ? a.src : null, alt:cleanString(a.alt).slice(0, LIMITS.alt)};
     // 크기·정렬·글 옆·묶음 줄·글 폭 넘게·보이는 부분·전체 보이기: 위 photoLook 하나가 거른다.
@@ -400,7 +407,7 @@ function cleanChildren(parentType, list, depth, budget, folds) {
         for (var c = 0; c < cols.length; c++) if (isObject(cols[c])) out.push.apply(out, cleanChildren(parentType, cols[c].content, depth + 1, budget, folds));
         continue;
       }
-      if (TOP_BLOCKS[n.type] || (n.type === 'columns' && parentType === 'doc') || (parentType === 'doc' && isRecordNode(n))) {
+      if (TOP_BLOCKS[n.type] || (n.type === 'columns' && parentType === 'doc') || (parentType === 'doc' && (isRecordNode(n) || isDateLine(n)))) {
         var b = cleanNode(n, depth, budget, folds);
         // A photo row keeps 2..PHOTO_ROW_MAX photos; one photo is that photo again, and photos past the limit start the next row.
         if (b && b.type === 'photo_row') {

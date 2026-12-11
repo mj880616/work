@@ -75,5 +75,9 @@ test('편집기 연결: 결과 블록은 읽기 전용 덩이·바꾸기 거절�
   assert.match(src, /const plugins = \[recordGuard, subnoteGuard, recordKeys,/);
   // 기록 블록은 붙여넣기로 만들어지지 않는다(parseDOM 없음).
   const specs = src.slice(src.indexOf('record_line: {group'), src.indexOf('horizontal_rule: {group')) + src.slice(src.indexOf('subnote: {group'), src.indexOf('...tables,'));
-  assert.doesNotMatch(specs, /parseDOM/);
+  // NRI2 A-2: 붙여 넣은 날짜 줄은 모양만 같은 줄(date_line, 기록 id 없음)로만 읽힌다 — 그 한 칸만 빼고 본다.
+  const loose = specs.slice(specs.indexOf('date_line: {group'), specs.indexOf('record_detail: {group'));
+  assert.match(loose, /parseDOM: \[\{tag: 'div\.ed-rec-line\[data-date\]'/);
+  assert.doesNotMatch(loose, /rid/);
+  assert.doesNotMatch(specs.replace(loose, ''), /parseDOM/);
 });

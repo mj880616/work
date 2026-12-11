@@ -67,3 +67,15 @@ test('저장 전: 서버가 모르는 빈 새 날짜 줄만 뺀다(있던 기록
   assert.equal(dropEmptyNewLines(out.value, new Set([known])).dropped, 0);
   assert.equal(dropEmptyNewLines(null, []).dropped, 0);
 });
+
+test('A-2: 조직 노트에 들어온 모양만 같은 날짜 줄은 저장 전에 등록 줄(새 임시 id)로, 다른 블록은 그대로', async () => {
+  const {adoptDateLines} = await import('../app/record-line-model.mjs');
+  const value = {v: 'ed1', doc: {type: 'doc', content: [
+    {type: 'paragraph', attrs: {style: 'body2'}},
+    {type: 'date_line', attrs: {date: '2026-12-04'}, content: [{type: 'text', text: '다른 노트에서 옴'}]},
+  ]}};
+  const out = adoptDateLines(value, () => 'eeeeeeee-0000-4000-8000-000000000009');
+  assert.deepEqual(out.doc.content[1], {type: 'record_line', attrs: {rid: 'eeeeeeee-0000-4000-8000-000000000009', date: '2026-12-04'}, content: [{type: 'text', text: '다른 노트에서 옴'}]});
+  assert.equal(out.doc.content[0], value.doc.content[0]);
+  assert.equal(adoptDateLines(out), out);
+});

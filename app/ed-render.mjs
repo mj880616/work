@@ -142,6 +142,17 @@ function block(n) {
       rec.appendChild(recText);
       return rec;
     }
+    // NRI2 A-2: 모양만 같은 날짜 줄(조직 노트 밖) — 테두리만 있는 칩, ✓ 없음. 읽기 이름 '날짜(등록 안 됨)'.
+    case 'date_line': {
+      var dl = make('div', 'ed-rec-line ed-date-line');
+      var dlDay = make('span', 'ed-rec-date', a.date.replace(/-/g, '.'));
+      dlDay.setAttribute('title', '날짜(등록 안 됨)');
+      dl.appendChild(dlDay);
+      var dlText = make('span', 'ed-rec-text');
+      inline(dlText, n.content);
+      dl.appendChild(dlText);
+      return dl;
+    }
     case 'record_detail': case 'record_body': {
       var recBox = blocks(make('div', 'ed-rec-block ed-' + n.type.replace('_', '-')), n.content);
       recBox.setAttribute('data-rid', a.rid);
