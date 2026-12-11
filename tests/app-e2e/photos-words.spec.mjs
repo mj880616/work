@@ -603,7 +603,8 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       const sug = infoPanel(page).locator('dd[data-strip-words] .pi-chip.sug');
       await expect(sug).toHaveText(['추천가짜소풍×', '추천가짜공원×']); // 많이 붙은 순, 자동 말은 추천 안 함
       // 모양 구분: 추천 = 짧은 점선(dotted), 자동 = 긴 점선(dashed).
-      expect(await sug.first().evaluate(n => getComputedStyle(n).borderTopStyle)).toBe('dotted');
+      // 정보 칸은 앞뒤 사진 찾는 말이 오면 다시 그려(칩 요소가 바뀜) 한 번 읽은 요소가 떨어져 나갈 수 있다 — 다시 찾아 재는 단언으로.
+      await expect(sug.first()).toHaveCSS('border-top-style', 'dotted');
       // 누르면 그 사진의 내 말로 저장(POST origin me) → 추천에서 빠지고 내 말 칩.
       await sug.first().locator('[data-strip-sug-add]').click();
       await expect.poll(() => state.posts.some(p => p.item_key === 'M01' && p.word === '가짜소풍' && p.origin === 'me' && p.workspace_id === 'w')).toBe(true);
