@@ -259,7 +259,8 @@ test('쓰기 — 사진만: 그날 행을 먼저 만들고(하루 기록·AI 끔
  for(const u of f.uploads){expect(u.note_id).toBe(post.body.id??'d-new-1');expect(u.type).toBe('image/jpeg');expect(u.name).toMatch(/^IMG_\d\.jpg$/);expect(u.size).toEqual({width:2048,height:1024});expect(u.raw_text).toBe(false);}
  // 사진이 붙은 뒤 자리 지킴 글(공백 하나)은 지운다.
  await expect.poll(()=>f.rows.find(r=>r.journal_day==='2026-10-06')?.attachments?.length).toBe(2); // 올라간 사진이 행에 붙을 때까지
- const row=f.rows.find(r=>r.journal_day==='2026-10-06');expect(row.raw_text).toBe('');
+ // 요청 3665 ②: [저장]은 보내는 한 장도 기다리지 않으므로, 자리 지킴 글은 사진이 붙은 뒤 뒤 줄이 지운다(조건 기다림).
+ const row=f.rows.find(r=>r.journal_day==='2026-10-06');await expect.poll(()=>row.raw_text).toBe('');
  await expect(cell(page,'2026-10-06').locator('img')).toBeVisible();
  await expectDiaryDay(page,'10월 6일 화요일');
  await expect(page.locator('#diaryRoot [data-diary-detail] .diary-grid-item')).toHaveCount(2);
