@@ -2004,34 +2004,49 @@ let luTopMenu=null;
 const LU_FOLDER_UPLOAD='폴더째 업로드';
 const LU_DRIVE_OPEN='Drive에서 열기'; // LIB-경로줄없앰(2026-11-29): 지금 자리 드라이브 폴더를 새 창으로(폴더 안이면 위치 줄 끝 [드라이브 ↗]가 있어 메뉴에는 없음)
 function luMenuRow(attrs,label){return `<button type="button" ${attrs}>${label}</button>`}
-function luTopMenuHtml(){
+// 요청 3791 MU2-6(사용자 확정 12/08 '모두 ㅇ', 조사 나-4 '자료실 머리 ⋯ = 빈 자리 우클릭 하나로'): 맨 위 ⋯와 PC 빈 자리 우클릭은 **같은 메뉴 한 벌**이다.
+// 항목 표·실행은 여기 한 곳(luScreenMenuHtml·luScreenAct)이고, 두 입구는 여는 자리(⋯ 아래 / 누른 자리)와 대상 폴더(지금 들어간 폴더 / 누른 칸의 폴더)만 다르다.
+// 항목(있는 것만, 구분선 빼고 8줄 안쪽 — MN1): 새 폴더 · 파일 업로드 · 폴더째 업로드 · 정돈 제안 · 모두 선택(한 칸 탐색기에 자료가 있을 때) ·
+// 여러 개 선택/선택 끝내기 · 모두 펴기/접기(탐색기 아님) · Drive에서 열기(맨 위 경로 줄 대신, 열 주소가 있을 때). 옛 두 벌(⋯ 6줄·빈 자리 5줄)의 합집합.
+function luScreenMenuHtml(){
   const folder=luFoldersReady&&luGroupBy==='folder';
   return (folder?luMenuRow('data-lu-top="folder"','새 폴더'):'')
+    +luMenuRow('data-lu-top="add"','파일 업로드')
     +(folder&&luCanPickFolder()?luMenuRow('data-lu-top="folder-upload"',LU_FOLDER_UPLOAD):'') // S69-23: 탐색기 폴더째 올리기
     +(folder?luMenuRow('data-lu-top="tidy"',TIDY_LABEL):'')
     // S70-29(2026-11-25 명진 '다 없애 1회용 기능'): [같은 내용 자료 정리]·[드라이브 폴더 맞추기]·[드라이브와 맞는지 보기]·[맨 위 파일 정리]는 한 번 정리라 지웠다.
     // S70-73(2026-11-26 명진 "자동으로 들어오게해야지 메뉴 없애고"): [드라이브에서 가져오기]도 지웠다 — 자료실을 열 때 서버가 저절로 등록(luStartDriveAuto).
+    // S69-28 LIB-한칸탐색기·S70-09(명진 11/25 탐색기처럼): 한 칸 탐색기에 자료가 있으면 [모두 선택](지금 자리 자료 모두).
+    +(luExplorerNow&&!luTwoActive()&&luExplorerFileIds().length?luMenuRow('data-lu-top="select-all"','모두 선택'):'')
     +(luPick.active?luMenuRow('data-lu-top="select-stop"','선택 끝내기'):luMenuRow('data-lu-top="select"','여러 개 선택'))
     +(luExplorerNow?'':luMenuRow(`data-lu-top="expand"${luExpandNow.count?'':' disabled'}`,luExpandNow.open?'모두 접기':'모두 펴기')) // S69-28: 탐색기 칸은 펼칠 묶음이 없다
     +(luDriveLine?.openUrl()?luMenuRow('data-lu-top="drive-open"',LU_DRIVE_OPEN):''); // LIB-경로줄없앰: 맨 위 경로 줄 대신 여기 하나
 }
+// 실행 한 곳. folder = 대상 폴더(⋯는 지금 들어간 폴더, 빈 자리는 누른 칸의 지금 폴더 — 자리 밖이면 맨 위).
+function luScreenAct(act,trigger,folder){
+  if(act==='drive-open'){openInDrive({driveUrl:luDriveLine?.openUrl()||''},{onError:luErrorNotice});return}
+  if(act==='select-all'){const ids=luExplorerFileIds();if(ids.length&&!luSelBusy){luPick.stop();luPick.start(ids);luRenderLibrary()}return}
+  if(act==='select')luSelStart();else if(act==='select-stop')luSelStop();else if(act==='expand')luExpandAll();
+  else if(act==='folder')luFolders().createIn(folder||null,trigger);
+  else if(act==='folder-upload')luPickFolderUpload(folder||null,trigger);
+  else if(act==='tidy')void luTidy().open(trigger,folder||null);
+  else if(act==='add'){if(luOpenUploadWindow())luSetUploadFolder(folder||null);else notify('자료 업로드를 열지 못했어요.',{error:true})}
+}
 function luTopMenuOpen(trigger){
-  luTopMenu||=createAnchoredMenu({id:'luTopMenu',className:'lu-folder-menu lu-top-menu',label:'업무 자료 메뉴',historyKey:'kptuLibraryTopMenu',key:()=>'top',render:luTopMenuHtml,
-    onAction:(b,active)=>{const act=b.dataset.luTop;if(act==='drive-open'){openInDrive({driveUrl:luDriveLine?.openUrl()||''},{onError:luErrorNotice});return}if(act==='select')luSelStart();else if(act==='select-stop')luSelStop();else if(act==='expand')luExpandAll();else if(act==='folder')luFolders().createIn(luInFolder||null,active.trigger);else if(act==='folder-upload')luPickFolderUpload(luInFolder||null,active.trigger);else if(act==='tidy')void luTidy().open(active.trigger,luInFolder||null);}});
+  luTopMenu||=createAnchoredMenu({id:'luTopMenu',className:'lu-folder-menu lu-top-menu',label:'업무 자료 메뉴',historyKey:'kptuLibraryTopMenu',key:()=>'top',render:luScreenMenuHtml,
+    onAction:(b,active)=>luScreenAct(b.dataset.luTop,active.trigger,luInFolder||null)});
   luTopMenu.open(trigger);
 }
 // S55-08 LIB-우클릭메뉴 (2026-11-09 명진 결정): PC(761px~) 폴더 보기에서 빈 자리(왼쪽 나무 빈 곳·'자료실 전체'·'폴더 밖' 줄, 오른쪽 목록의 어느 폴더도 아닌 바탕,
-// 목록 상자 빈 곳)를 우클릭하면 누른 자리에 작은 메뉴 [새 폴더][자료 등록]. 새 폴더는 지금 들어가 있는 폴더 안(자료실 전체·폴더 밖이면 맨 위) — 맨 위 ⋯ [새 폴더]와 같은 창(createIn).
+// 목록 상자 빈 곳)를 우클릭하면 누른 자리에 작은 메뉴 — 요청 3791 MU2-6부터 맨 위 ⋯와 같은 메뉴(luScreenMenuHtml). 새 폴더·올리기는 그 칸의 지금 폴더(자료실 전체·폴더 밖이면 맨 위).
 // 왼쪽 나무 폴더 줄 우클릭은 그 폴더의 ⋯ 메뉴(오른쪽 폴더 줄과 같은 메뉴·같은 실행). 자료 줄·폴더 줄·글자 칸·링크·글 고른 상태·Shift는 지금처럼(공용 우클릭·브라우저 메뉴). 폰은 그대로.
 let luAreaMenu=null;
 let luAreaFolder=null;
 function luAreaMenuOpen(owner,x,y,folder=luInFolder){luAreaFolder=folder||null;
   luAreaMenu||=createAnchoredMenu({id:'luAreaMenu',className:'lu-folder-menu lu-area-menu',label:'업무 자료 빈 자리 메뉴',historyKey:'kptuLibraryAreaMenu',key:()=>'area',
-    // S69-28 LIB-한칸탐색기: 탐색기 칸에는 '폴더 밖' 묶음 머리(그 ⋯ [전체 선택])가 없으므로 빈 자리 메뉴에 [전체 선택](지금 자리 자료 모두).
-    // S70-09 LIB-PC우클릭(명진 11/25 "새 폴더 만들기 이런걸 우클릭해서"): 윈도우 탐색기처럼 [새 폴더][파일 올리기]…[모두 선택](ui-words '모두 선택'). 이미 몇 개 고른 중에도 [모두 선택].
-    render:()=>luMenuRow('data-lu-area="folder"','새 폴더')+luMenuRow('data-lu-area="add"','파일 업로드')+(luCanPickFolder()?luMenuRow('data-lu-area="folder-upload"',LU_FOLDER_UPLOAD):'')+luMenuRow('data-lu-area="tidy"',TIDY_LABEL)+(luExplorerNow&&!luTwoActive()&&luExplorerFileIds().length?luMenuRow('data-lu-area="select-all"','모두 선택'):''),
+    render:luScreenMenuHtml,
     onClose:()=>document.querySelectorAll('#libraryListCard[aria-expanded],#libraryFolderNav[aria-expanded],#documentList[aria-expanded]').forEach(el=>el.removeAttribute('aria-expanded')),
-    onAction:(b,active)=>{if(b.dataset.luArea==='select-all'){const ids=luExplorerFileIds();if(ids.length&&!luSelBusy){luPick.stop();luPick.start(ids);luRenderLibrary()}return}if(b.dataset.luArea==='folder')luFolders().createIn(luAreaFolder,active.trigger);else if(b.dataset.luArea==='folder-upload')luPickFolderUpload(luAreaFolder,active.trigger);else if(b.dataset.luArea==='tidy')void luTidy().open(active.trigger,luAreaFolder);else if(luOpenUploadWindow())luSetUploadFolder(luAreaFolder);else notify('자료 업로드를 열지 못했어요.',{error:true})}});
+    onAction:(b,active)=>luScreenAct(b.dataset.luTop,active.trigger,luAreaFolder)});
   luCloseMenu(()=>luAreaMenu.open(owner,{at:{x,y}}));
 }
 // S70-09: 위치 줄(#libraryPath)의 빈 곳·지금 폴더 이름도 지금 자리 빈 자리 메뉴(위치 줄 단추 ‹·위 단계는 단추라 브라우저 메뉴 그대로).

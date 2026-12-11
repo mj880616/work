@@ -28,7 +28,7 @@ test.describe('PC 1440 두 칸',()=>{
     await page.locator(`${pane(1)} [data-lu-nav="fa"]`).click({button:'right'});await page.locator('#luFolderMenu [data-lu-folder-action="enter"]').click();
     await expect(page.locator(`${pane(1)} .lu-pane-here`)).toHaveText('가상 A');
     await rightClick(page,pane(1));
-    await expect(page.locator('#luAreaMenu button')).toHaveText(['새 폴더','파일 업로드','폴더째 업로드','정돈 제안']);
+    await expect(page.locator('#luAreaMenu button')).toHaveText(['새 폴더','파일 업로드','폴더째 업로드','정돈 제안','여러 개 선택','모두 펴기']); // 요청 3791 MU2-6: 맨 위 ⋯와 같은 메뉴(두 칸은 탐색기가 아니라 [모두 펴기]도)
     await page.locator('#luAreaMenu').getByRole('button',{name:'파일 업로드',exact:true}).click();
     await expect(page.locator('#documentModal')).toBeVisible();
     await expect(folderLabel(page)).toHaveText('‘가상 A’ 폴더에 넣어요');
@@ -58,7 +58,7 @@ test.describe('PC 1440 두 칸 다시 그리기',()=>{
     await page.locator(`${pane(1)} [data-lu-nav="fa"]`).click({button:'right'});await page.locator('#luFolderMenu [data-lu-folder-action="enter"]').click();
     await expect(page.locator(`${pane(1)} .lu-pane-here`)).toHaveText('가상 A');
     await rightClick(page,pane(1));
-    await expect(page.locator('#luAreaMenu button')).toHaveText(['새 폴더','파일 업로드','폴더째 업로드','정돈 제안']);
+    await expect(page.locator('#luAreaMenu button')).toHaveText(['새 폴더','파일 업로드','폴더째 업로드','정돈 제안','여러 개 선택','모두 펴기']); // 요청 3791 MU2-6: 맨 위 ⋯와 같은 메뉴(두 칸은 탐색기가 아니라 [모두 펴기]도)
     await page.locator(pane(1)).evaluate(el=>{el.__old=true});
     await page.evaluate(()=>window.KPTULibrary.render());
     await expect.poll(()=>page.locator(pane(1)).evaluate(el=>el.__old===true)).toBe(false);
