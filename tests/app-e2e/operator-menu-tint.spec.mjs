@@ -50,7 +50,7 @@ const tintOf=loc=>loc.evaluate(el=>{
   return {bg:getComputedStyle(el).backgroundColor,want};
 });
 const OPS_ROWS='[data-signups-open],[data-feedback-inbox]';
-const PLAIN_ROWS=['[data-theme-open]','[data-whatsnew-open]','[data-feedback-open]','[data-app-info-open]'];
+const PLAIN_ROWS=['[data-theme-open]','[data-feedback-open]','[data-app-info-open]']; // MENU-폰막대②: '업데이트' 줄은 계정 메뉴로 옮김
 
 // UIU3(요청 3638 ① B): 운영자 줄(가입자 현황·받은 의견)은 계정 메뉴가 아니라 설정 화면 [운영자] 묶음 줄이다.
 for(const width of [412,1280])test(`운영자: 설정 화면의 운영자 줄만 표시·톤다운 바탕 (${width}px)`,async({page})=>{

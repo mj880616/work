@@ -73,9 +73,9 @@ test.describe('안드로이드 폰 브라우저',()=>{
     await expect(row).toHaveAttribute('href',APK);
     await expect(row).toContainText('앱 내려받기');
     await expect(row.locator('[data-app-download-ver]')).toHaveText('0.5.10');
-    // 계정 줄 순서(S68-36 → UIU3 요청 3638 ① B): 내 프로필 · 설정 · 앱 내려받기 · 잠금 / 운영 줄 … 로그아웃(업데이트 소식·앱 정보·메뉴 수정은 설정 화면 줄)
+    // 계정 줄 순서(S68-36 → UIU3 요청 3638 ① B → MENU-폰막대②): 내 프로필 · 설정 · 업데이트 · 잠금 · 앱 내려받기 / 운영 줄(로그아웃은 내 프로필 맨 아래, 앱 정보·메뉴 수정은 설정 화면 줄)
     const names=await page.locator('#mobileAccountGroup .account-action').evaluateAll(list=>list.map(el=>(el.querySelector('.account-action-name')||el).textContent.trim()));
-    expect(names.slice(0,4)).toEqual(['내 프로필','설정','앱 내려받기','잠금']); // NAV-프로필안수집: 통화·텔레그램 소식은 내 프로필 화면 안
+    expect(names.slice(0,5)).toEqual(['내 프로필','설정','업데이트','잠금','앱 내려받기']); // NAV-프로필안수집: 통화·텔레그램 소식은 내 프로필 화면 안
     await page.waitForTimeout(400);
     await shot(page,'412-2-menu');
     await row.click();

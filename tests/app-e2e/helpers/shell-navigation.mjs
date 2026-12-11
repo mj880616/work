@@ -9,14 +9,17 @@ export function navigationButton(page,view){
 export function accountButton(page){
   return page.locator('#appView>.app-topline [data-account-open]:visible,#mobileMenuOpen:visible,#mobileMenuTab:visible');
 }
-// UIU3(요청 3638 ① B, 2026-12-10 사용자 결정): 화면 색·메뉴 수정·업데이트 소식·의견 보내기·앱 정보·가입자 현황·받은 의견은 계정 메뉴가 아니라
-// 설정 화면(?view=settings)의 줄이다. PC(761px~)는 오른쪽 위 [⚙ 설정], 폰은 [메뉴] 창 '설정' 줄 — 사람이 누르는 길 그대로 연다. 설정 화면(locator)을 돌려준다.
+// UIU3(요청 3638 ① B, 2026-12-10 사용자 결정): 화면 색·메뉴 수정·의견 보내기·앱 정보·가입자 현황·받은 의견은 계정 메뉴가 아니라
+// 설정 화면(?view=settings)의 줄이다. MENU-폰막대②(2026-12-11 사용자 가안): PC(761px~)는 오른쪽 위 [계정 ▾] 메뉴의 '설정' 줄([⚙ 설정] 단추 없음),
+// 폰은 [메뉴] 창 '설정' 줄 — 사람이 누르는 길 그대로 연다. 설정 화면(locator)을 돌려준다.
 export async function openSettings(page){
   const view=page.locator('#settingsView');
   if(await view.isVisible())return view;
-  const top=page.locator('#appView>.app-topline [data-settings-open]:visible');
-  if(await top.count())await top.click();
-  else{
+  const pc=page.locator('#appView>.app-topline [data-account-open]:visible');
+  if(await pc.count()){
+    if(!await page.locator('#sidebarAccountPanel:visible').count())await pc.click();
+    await page.locator('#sidebarAccountPanel [data-settings-open]').click();
+  }else{
     if(!await page.locator('#mobileMenu:not([hidden])').count())await page.locator('#mobileMenuTab').click();
     await page.locator('#mobileMenu [data-settings-open]').click();
   }

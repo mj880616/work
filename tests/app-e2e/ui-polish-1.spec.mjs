@@ -92,14 +92,13 @@ for(const dark of [false,true])test(`메뉴 판(폰${dark?'·어두운 화면':'
  for(const b of boxes){expect(Math.round(b.h)).toBe(36);expect(Math.round(b.touch)).toBe(44);}
  // 계정 한 줄: 내 프로필·화면 색·로그아웃(빨강). 사본 갱신 줄은 없다(ORG-사본갱신퇴장).
  const account=page.locator('#mobileAccountGroup');
- await expect(account.locator('button')).toHaveText(['내 프로필','설정','PC에 앱 설치','앱 내려받기','잠금','로그아웃']); // UIU3(요청 3638 ① B): 설정 줄은 설정 화면으로, 메뉴 창은 '설정' 줄 하나
- await expect(account.locator('button')).toHaveCount(6);
- const red=await account.locator('[data-kptu-logout]').evaluate(el=>getComputedStyle(el).color),danger=await page.evaluate(()=>{const e=document.createElement('span');e.style.color='var(--kptu-danger)';document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c;});
- expect(red).toBe(danger);
+ // MENU-폰막대②: 내 프로필 · 설정 · 업데이트 · 잠금(+ 기기별 앱 설치·내려받기). 로그아웃은 창에 없고 내 프로필 화면 맨 아래.
+ await expect(account.locator('button')).toHaveText(['내 프로필','설정','업데이트','잠금','PC에 앱 설치','앱 내려받기']);
+ await expect(account.locator('[data-kptu-logout]')).toHaveCount(0);
  await expect(account).toHaveAttribute('aria-label','계정');await expect(page.locator('#mobileMenu h2')).toHaveCount(0);
- // Keyboard: Tab goes in screen order — grip → settings links (내 프로필 first) … → 운영 줄 → 로그아웃 → the menu rows; Esc closes and returns to the [메뉴] tab.
+ // Keyboard: Tab goes in screen order — grip → settings links (내 프로필 first) … → 운영 줄 → the menu rows; Esc closes and returns to the [메뉴] tab.
  await grip.focus();await page.keyboard.press('Tab');await expect(page.locator('#mobileMenu [data-profile-open]')).toBeFocused();
- await page.locator('#mobileMenu [data-kptu-logout]').focus();await page.keyboard.press('Tab');await expect(tiles.first()).toBeFocused();
+ await page.locator('#mobileMenu [data-lock-open]').focus();await page.keyboard.press('Tab');await expect(tiles.first()).toBeFocused(); // MENU-폰막대②: 로그아웃 줄 없음 — 계정 줄 끝(잠금) 다음
  await page.keyboard.press('Escape');await expect(menu).toBeHidden();await expect(tab).toBeFocused();await expect(tab).toHaveAttribute('aria-expanded','false');
  // 닫으면 지금 보는 화면(자료실) 하나만 진하다.
  await expect(marks).toHaveCount(1);await expect(marks).toContainText('파일'); // NAV-파일·읽기합침: 업무 자료는 하단바 [파일] 칸 화면await expect(tab).not.toHaveAttribute('aria-current','page');
