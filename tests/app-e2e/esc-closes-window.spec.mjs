@@ -31,13 +31,9 @@ test('일정 수정 창: Esc = ✕, ⋯ 메뉴가 열려 있으면 메뉴만, �
   await expect(page.locator('.modal:not(.hidden)')).toHaveCount(0);
   expect(await page.evaluate(()=>window.qaPops)).toBe(0); // PC: ✕처럼 기록 이동 없이 닫힘
 
-  // ② ⋯ 메뉴가 열려 있으면 Esc는 메뉴만 닫는다. 다음 Esc가 창을 닫는다.
+  // ② 요청 3791 MU2-7: 일정 창에는 하나짜리 ⋯가 없다(창 아래 [삭제]). 다시 열어도 Esc 한 번에 닫힌다.
   await openGoogleEdit(page);
-  await page.locator('#ciGoogleMore').click();
-  await expect(page.locator('#ciGoogleMenu')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#ciGoogleMenu')).toBeHidden();
-  await expect(page.locator('#ciGoogleModal')).toBeVisible();
+  await expect(page.locator('#ciGoogleModal .modal-head .more-dots')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.locator('#ciGoogleModal')).toBeHidden();
 

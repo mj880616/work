@@ -458,7 +458,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       toggle:pcTree ? {attrs:{'data-nx-tog':r.id}, label:`${r.name} ${r.open && kids ? '접기' : '펼치기'}`} : null,
       color:r.color, current, picked:isPicked(key), tree, className:'nx-folder', tag:pinLock.folderLocked(r.id) && pinLock.notesHidden() ? LOCKED : '',
       rowAttrs:{'data-nx-folder':r.id, 'data-reorder-id':key}, mainAttrs:{'data-nx-open':r.id, 'aria-pressed':pick.active ? String(isPicked(key)) : undefined},
-      more:{attrs:{'data-nx-folder-more':r.id, 'aria-controls':'noteDocMenu'}, label:`${r.name} 폴더 메뉴`, className:'nx-more'}});
+      // 요청 3979(PCM5 노트 줄, C11): 폴더 줄 ⋯도 판정 한 곳(rowDotsShown) — 넓은 화면은 ⋯ 없이 줄 우클릭·Shift+F10, 손가락은 꾹 눌러 고른 뒤 막대 [메뉴].
+      more:{attrs:{'data-nx-folder-more':r.id, 'aria-controls':'noteDocMenu'}, label:`${r.name} 폴더 메뉴`, className:'nx-more', rightClick:true, touchPath:true}});
   }
   // '폴더 없음'(17:45 ④, 옛 '폴더 밖'): 나무·폴더 목록 맨 아래, 바로 밑에 [+ 새 폴더](폴더 표가 있을 때).
   const outsideHere = () => at === OUTSIDE || (at === null && !showRecent());
@@ -466,7 +467,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     current:tree && outsideHere(), tree, className:'nx-outside', icon:treeIconHtml('outside', {className:'ft-ico'}),
     rowAttrs:{'data-nx-outside':true, 'data-reorder-id':'o'}, mainAttrs:{'data-nx-open':OUTSIDE},
     // UI-폴더줄크기(S69-99): 폰 첫 화면 '폴더 없음'도 ⋯ 첫 줄 [이 폴더로 들어가기](전의 두 손가락 벌리기 대신). PC 나무는 줄 누르기가 그 칸이라 ⋯ 없음.
-    more:tree ? null : {attrs:{'data-nx-folder-more':OUTSIDE, 'aria-controls':'noteDocMenu'}, label:`${OUTSIDE_NAME} 메뉴`, className:'nx-more'}});
+    // 요청 3979: 마우스 기기는 ⋯ 없이 우클릭(아래 '폴더 없음' 우클릭 길). 고를 수 없는 줄이라 손가락 넓은 화면은 ⋯ 그대로(C11 touchPath 없음).
+    more:tree ? null : {attrs:{'data-nx-folder-more':OUTSIDE, 'aria-controls':'noteDocMenu'}, label:`${OUTSIDE_NAME} 메뉴`, className:'nx-more', rightClick:true}});
   // PC 왼쪽 나무 맨 위 '최근'(누르면 오른쪽에 최근 5개). 끌어 놓을 곳이 아니다(폴더가 아님).
   const recentTreeRowHtml = () => ftFolderRowHtml({name:RECENT_NAME, depth:0, current:at === null, tree:true, hasContent:false, className:'nx-recent-item',
     icon:treeIconHtml('recent', {className:'ft-ico'}), rowAttrs:{'data-nx-recent-item':true}, mainAttrs:{'data-nx-open':RECENT}});
@@ -2942,7 +2944,18 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   host.addEventListener('contextmenu', e => {
     if (e.defaultPrevented || busy || (!e.kptuBarMenu && Date.now() < suppressUntil)) return;
     const t = e.target; if (!(t instanceof Element) || t.closest('a[href],input,textarea,select,[contenteditable]')) return;
-    const row = t.closest('[data-nx-note]'), btn = row?.querySelector('[data-note-row]');
+    // 요청 3979: 폴더 줄도 같은 길(⋯를 그리지 않은 폴더 줄 = 줄 우클릭·막대 [메뉴]가 ⋯와 같은 폴더 메뉴).
+    const folder = t.closest('[data-nx-folder]'), row = folder ? null : t.closest('[data-nx-note]');
+    if (folder) {
+      const main = folder.querySelector('[data-nx-open]');
+      if (!main || !host.contains(folder) || folder.querySelector('[data-nx-folder-more]')) return;
+      const at = appMenuPoint(e, folder, {rowOnly:true}); if (!at) return;
+      e.preventDefault();
+      window.KPTUContextMenu?.pinAt?.(main, at.x, at.y);
+      rowMenu(main, {folderId:folder.dataset.nxFolder});
+      return;
+    }
+    const btn = row?.querySelector('[data-note-row]');
     if (!btn || !host.contains(row) || row.querySelector('[data-note-row-more]')) return;
     const at = appMenuPoint(e, row, {rowOnly:true}); if (!at) return;
     e.preventDefault();
@@ -3089,7 +3102,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const key = noteId ? 'n:' + noteId : 'f:' + folderId;
     if (pick.active && folderId === OUTSIDE) return;
     // PCM3(1개 = 그 줄 메뉴): 고른 것이 이 줄 하나뿐이면 고르기 중에도 그 줄의 메뉴(고르기 막대 [메뉴]와 같은 규칙 — select-bar-model.mjs sbMenuPlan).
-    if (pick.active && !(pick.size === 1 && pick.has(key))) { if (!pick.has(key)) { pick.add(key); renderList(); b = host.querySelector(noteId ? `[data-note-row-more="${CSS.escape(noteId)}"], [data-nx-note="${CSS.escape(noteId)}"] [data-note-row]` : `[data-nx-folder-more="${CSS.escape(folderId)}"]`) || b; } openMenu(b, null, 'picked'); return; }
+    if (pick.active && !(pick.size === 1 && pick.has(key))) { if (!pick.has(key)) { pick.add(key); renderList(); b = host.querySelector(noteId ? `[data-note-row-more="${CSS.escape(noteId)}"], [data-nx-note="${CSS.escape(noteId)}"] [data-note-row]` : `[data-nx-folder-more="${CSS.escape(folderId)}"], [data-nx-folder="${CSS.escape(folderId)}"] [data-nx-open]`) || b; } openMenu(b, null, 'picked'); return; }
     if (noteId) openMenu(b, notes.find(n => n.id === noteId), 'list');
     else openMenu(b, null, 'folder', null, folderId);
   }

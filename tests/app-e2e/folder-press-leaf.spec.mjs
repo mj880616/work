@@ -8,6 +8,7 @@ import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { clickView } from './helpers/shell-navigation.mjs';
 import { pinch } from './helpers/pinch.mjs';
 import { treeEnter } from './helpers/tree-enter.mjs';
+import { openNoteFolderMenu } from './helpers/note-row-menu.mjs';
 // OPS-빠진일2차 1(S59-17, 명진 11/11 14:55 '가'): 폴더 누르기 한 규칙 — 자료실·[파일]·노트·사진의 모든 나무·목록(폰·폴드·PC).
 //  ① [파일] PC·폴드 오른쪽 목록 칸도 왼쪽 나무처럼 폴더 누르기 = 그 자리 펼치기·접기(들어가기는 우클릭 [이 폴더로 들어가기]·펼친 폴더 위 두 손가락 벌리기).
 //  ② (UI-폴더이름펼치기, 명진 11/24 18:09로 바뀜) 그 자리 펼치는 목록(두 칸 칸 안·폰 나무)의 폴더 이름 누르기 = 늘 펼치기·접기 — 빈 폴더도 펼쳐 안에 '빈 폴더' 한 줄,
@@ -329,7 +330,7 @@ test('노트 폰 412: 폴더 누르기 = 늘 그 자리 펼치기(빈 폴더도 
   await shot(page, 'notes-412-empty-expand');
   await rows.locator(`[data-nx-folder="${U(4)}"] .ft-main`).click(); // 다시 누르면 접힘
   await expect(rows.locator(`.ft-empty-row[data-ft-parent="${U(4)}"]`)).toHaveCount(0);
-  await rows.locator(`[data-nx-folder-more="${U(4)}"]`).click(); // 들어가기 = ⋯ 첫 줄
+  await openNoteFolderMenu(page, U(4), { root: '#noteRows' }); // 들어가기 = ⋯(없으면 우클릭) 첫 줄
   await expect(page.locator('#noteDocMenu button').first()).toHaveText('이 폴더로 들어가기');
   await page.locator('#noteDocMenu [data-nx-enter]').click();
   await expect(rows.locator('.ft-focus')).toBeVisible();

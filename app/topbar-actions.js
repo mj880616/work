@@ -3,7 +3,6 @@ import {viewPrefs,THEMES,DEFAULT_THEME} from './view-prefs.js';
 import {mountPickToneSettings} from './pick-tone.js'; // THEME-흙빛·탭색: 화면 색 창 아래 '버튼·탭 색' 칸(같은 저장 문 view_prefs.pick_tone)
 import {repaintMobileTabs} from './mobile-tab-selection.mjs';
 import {pcSplit,itemOf,isDefaultLayout,pcMoveFor,hideItem,BAR_MAX,navRowsOf,navRowKey,viewOf,iconOfView,ITEMS} from './menu-model.mjs';
-import {markOps} from './ops-mark.mjs';
 import {APP_NAME,word} from './brand/brand.mjs';
 import {mountReorder,dropIndex} from './reorder-drag.js'; // MENU-왼쪽메뉴바로끌기: 메뉴 편집 창과 같은 끌기 부품
 import {openRowMenu,appMenuPoint} from './row-menu.js'; // 왼쪽 메뉴 우클릭: 공용 줄 메뉴(UI-PC우클릭과 같은 모양)
@@ -63,8 +62,8 @@ const accounts=accountSlots.map(slot=>{
 // S68-36 메뉴 창 정리(명진 11/23 확정) → UIU3(요청 3638 ① B) → MENU-폰막대②(2026-12-11 사용자 가안): 계정 줄은 내 프로필 · 설정 · 업데이트 · 잠금 ·
 // (앱 내려받기 — 브라우저일 때만, 요청 4140), 다음에 운영자 줄(업데이트 기록 — 꺼 둠). 폰 [메뉴] 창·PC 계정 메뉴 모두 같은 순서, 로그아웃 없음.
 function settingsRows(a){return [a.profile,a.settingsRow,a.newsRow,a.lockRow,a.appDl].filter(Boolean)}
-// 운영자 전용 항목 배경색(2026-12-09): 이 묶음의 줄은 모두 운영자 줄이라 공용 표시(ops-mark.mjs)를 붙인다. 보이는 조건은 위 서버 기능 확인 그대로.
-function opsRows(a){return [UPDATES_LOG_ENTRY?a.updates:null].filter(Boolean).map(row=>markOps(row))}
+// 운영자 줄 묶음(보이는 조건은 위 서버 기능 확인 그대로). 요청 4021: 음영 표시는 붙이지 않는다(다른 줄과 같은 모양).
+function opsRows(a){return [UPDATES_LOG_ENTRY?a.updates:null].filter(Boolean)}
 // 요청 4140(2026-12-11 사용자 결정): 계정 메뉴의 '앱 내려받기' 줄 하나(폰 [메뉴] 창·PC 계정 메뉴 같은 부품). 브라우저로 들어왔을 때만 있고,
 // 이미 설치한 앱(폰 앱·설치한 창) 안에서는 없다(guide-content.mjs showDownloadEntry). 누르면 지금 기기 한 줄 안내 창(app-download-guide.js) —
 // 안드로이드 APK 단추·PC 앱 설치 단추·아이폰·맥 한 줄이 모두 그 창 안에 있다(옛 [PC에 앱 설치] 줄·PC 보조 프로그램 줄은 이 창으로 합침).

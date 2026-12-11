@@ -2369,8 +2369,7 @@ button.row-act.is-danger{ color:var(--kptu-danger); }
 /* 운영자 전용 항목 배경색(2026-12-09 사용자 요청, docs/design-decisions.md '운영자 전용 항목 배경색'): 서버 허용 표로만 켜지는 줄에 붙는 공용 표시(.ds-ops-only, ops-mark.mjs)의
    모양은 여기 한 곳. 바탕만 톤다운 색(--ds-ops-row-bg)으로 깔고 줄 높이·글자·간격은 각 부품 그대로. 손을 올린 줄·고른 줄·눌린 탭은 각 부품의 바탕을 그대로 쓴다.
    보이는지는 서버가 정한다(운영자가 아니면 줄이 없다 — tests/app-e2e/operator-menu-tint.spec.mjs). */
-.account-panel .account-action.ds-ops-only:not(:hover,:focus-visible){ background:var(--ds-ops-row-bg); }
-#appView #mobileMenu .mobile-menu-panel #mobileAccountGroup :is(button,a).account-action.ds-ops-only{ background:var(--ds-ops-row-bg); }
-/* PC 왼쪽 하위 줄(.nav-sub-btn)에는 붙이지 않는다 — 한 묶음 안 줄은 고른 줄만 다르다(RLN1, 2026-12-10 사용자 결정 요청 4014). */
+/* 계정 메뉴 줄·설정 화면 [운영자] 묶음 줄에도 붙이지 않는다 — 다른 줄과 같은 모양, 구분은 묶음 제목(요청 4021, 2026-12-10 사용자 '회색 음영 없애기').
+   PC 왼쪽 하위 줄(.nav-sub-btn)에는 붙이지 않는다 — 한 묶음 안 줄은 고른 줄만 다르다(RLN1, 2026-12-10 사용자 결정 요청 4014). */
 .sl-group :is(button,a).sl-row.ds-ops-only:not(#sl-none):not(:hover,:focus-visible){ background:var(--ds-ops-row-bg); }
 /* RTB1(2026-12-10): 탭 줄(.ds-seg)에는 운영자 바탕을 깔지 않는다 — 한 줄 안 탭은 모두 같은 모양(menu-sub-tabs.js가 표시를 붙이지 않음). */
