@@ -72,10 +72,11 @@ import {planMarkOf,planMarkEl,planMarkSuffix} from './report-plan-mark.js';
     const list=document.querySelector('#calendarDayList'),title=document.querySelector('#calendarDayTitle');
     title.textContent=formatSeoulTime(date,{month:'long',day:'numeric',weekday:'long'});
     list.replaceChildren();
-    const schedules=events.filter(e=>e.source!=='task'),tasks=events.filter(e=>e.source==='task');
-    if(schedules.length){const section=document.createElement('section');section.id='calendarDayEvents';schedules.forEach(e=>section.append(eventRow(e)));list.append(section)}
-    if(tasks.length){const section=document.createElement('section');section.id='calendarDayTasks';const heading=document.createElement('h3');heading.textContent='할 일';section.append(heading);tasks.forEach(e=>section.append(taskLine(e,eventRow(e))));list.append(section)}
-    if(!events.length){const known=window.KPTUCalendarPersistence?.knows?.(new Date(seoulDateKey(date)+'T00:00:00+09:00'),new Date(Date.parse(seoulDateKey(date)+'T00:00:00+09:00')+86400000))??false;list.innerHTML=known?emptyHtml('일정 없음'):waitHtml({rows:2})}
+    const known=knownDay(date);
+    list.append(...dayRows(events,known));
+    // STAB-main간헐: 구글 일정이 그날을 아직 대답하지 않았을 때 연 창은 자료가 온 뒤 첫 그리기에서 한 번 다시 채운다(refresh).
+    // 대답을 받은 뒤 연 창은 지금처럼 그대로 둔다(창 안 할 일 완료·되돌리기·고치기는 calendar-tasks.js가 줄을 직접 고친다).
+    waiting=known?null:{seq,date,owner};
     // JOURNAL-일기: that day's diary first photo, small, on top of the list (opens [일기] on that day).
     // SEC-기능PIN잠금 ②: 하루 기록을 잠갔고 아직 안 풀었으면(잠금 설정을 모르면 그것도) 그날 사진을 읽지도 그리지도 않는다.
     const diaryLock=window.KPTUFeatureLock;
@@ -92,9 +93,40 @@ import {planMarkOf,planMarkEl,planMarkSuffix} from './report-plan-mark.js';
     reveal();
   }
   function apply(){return true}
+  // 그날 일정을 구글이 대답했는지(CAL-저장본먼저: 기기 저장본도 대답으로 친다). 모르면 대답 전으로 본다.
+  function knownDay(date){
+    const s=new Date(seoulDateKey(date)+'T00:00:00+09:00');
+    return window.KPTUCalendarPersistence?.knows?.(s,new Date(s.getTime()+86400000))??false;
+  }
+  // 일정·할 일 줄(또는 '일정 없음'·불러오는 중 한 줄). 다시 채울 때 이 줄들만 바꾸도록 표시(data-day-items)를 단다.
+  function dayRows(events,known){
+    const out=[],schedules=events.filter(e=>e.source!=='task'),tasks=events.filter(e=>e.source==='task');
+    if(schedules.length){const section=document.createElement('section');section.id='calendarDayEvents';schedules.forEach(e=>section.append(eventRow(e)));out.push(section)}
+    if(tasks.length){const section=document.createElement('section');section.id='calendarDayTasks';const heading=document.createElement('h3');heading.textContent='할 일';section.append(heading);tasks.forEach(e=>section.append(taskLine(e,eventRow(e))));out.push(section)}
+    if(!events.length){const box=document.createElement('template');box.innerHTML=known?emptyHtml('일정 없음'):waitHtml({rows:2});out.push(...box.content.children)}
+    out.forEach(node=>{node.dataset.dayItems=''});
+    return out;
+  }
+  // 달력이 다시 그릴 때마다 부른다(itemsFor(date) = 그 화면이 그날 창에 넘기는 줄). 대답 전에 연 창만, 그날을 알게 된 첫 번에 한 번 다시 채운다.
+  // 일기·오늘 한 일 줄(늦게 붙는 칸)은 그대로 두고 그 사이 자리에 넣는다. 초점이 바뀐 줄 안에 있었으면 새 첫 줄로 옮긴다.
+  function refresh(itemsFor){
+    const at=waiting,modal=document.querySelector('#calendarDayModal'),list=document.querySelector('#calendarDayList');
+    if(!at||!modal||!list)return false;
+    if(at.seq!==openSeq||modal.classList.contains('hidden')||at.owner!==window.KPTURuntime?.session?.read?.()?.user?.id){waiting=null;return false}
+    if(!knownDay(at.date))return false;
+    waiting=null;
+    const old=[...list.querySelectorAll(':scope > [data-day-items]')],hadFocus=old.some(n=>n.contains(document.activeElement));
+    const rows=dayRows(itemsFor(at.date)||[],true);
+    old.forEach(n=>n.remove());
+    const before=list.querySelector(':scope > #calendarDayDone');
+    rows.forEach(n=>list.insertBefore(n,before));
+    if(hadFocus)list.querySelector('.cal-event, button')?.focus({preventScroll:true});
+    return true;
+  }
+  let waiting=null;
 
   ensureModal();
-  window.KPTUCalendarDayOverflow={apply,open};
+  window.KPTUCalendarDayOverflow={apply,open,refresh};
   window.KPTUCalendarDayOverflow.show=show; // BIZ-달력그날창: 다른 화면(사업 보고 달력 '+n')이 같은 창을 여는 길. 일정 달력이 쓰는 {apply,open}은 그대로다.
   document.addEventListener('click',event=>{
     const preview=event.target.closest?.('#calendarDayList [data-diary-preview]');
