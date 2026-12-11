@@ -1,0 +1,176 @@
+import { test, expect } from '@playwright/test';
+import { openHome } from './helpers/home-entry.mjs';
+import { chooseBasketKind } from './helpers/basket-kind.mjs';
+import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+
+// BOARD-사진붙이기 ①(요청 #3673, 사용자 2026-12-11 결정 '추천대로' — docs/design/approved/board-photo-stack-crop.html ①A):
+// 보드 사진 카드를 다른 사진 카드의 위·아래 가장자리(높이 1/4)에 놓으면 보라 가로선이 보이고, 놓으면 같은 폭으로 붙어 한 묶음이 된다.
+// - 묶음 안 사진을 끌면 묶음째 옮긴다. 한 번 눌러 고른 사진을 다시 끌면 그 한 장만 묶음에서 빠진다(막대 [묶음에서 빼기]도).
+// - 가운데에 놓으면 지금처럼 자리 바꾸기(B18 — note-board-swap.spec.mjs). 저장은 서버(카드 자리 = 노트 metadata), Ctrl+Z 한 번·Ctrl+Y.
+// 이름·사진은 지어낸 것.
+test.use({ hasTouch: true });
+test.describe.configure({ timeout: 60000 });
+const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
+const BID = 'bstack01';
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+
+async function fixture(page, width) {
+  await page.setViewportSize({ width, height: 860 });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await installViewPrefsServer(page, { note_boards: [{ id: BID, name: '사진 묶음 보드' }], note_board: BID });
+  await openHome(page);
+  const photo = (id, title, place) => ({ id, workspace_id: 'w', kind: 'note', title, raw_text: '', occurred_at: '2026-10-10T01:00:00Z', created_at: '2026-10-10T01:00:00Z', updated_at: '2026-10-10T01:00:00Z', archived_at: null, ai_export_allowed: true,
+    attachments: [{ drive_file_id: `f-${id}`, file_name: `${id}.png`, mime_type: 'image/png', size_bytes: 3 }], metadata: { boards: { [BID]: place } } });
+  const rows = [
+    photo('p1', '가 사진', { x: 60, y: 140, r: 0, z: 0, w: 200, h: 100 }),
+    photo('p2', '나 사진', { x: 420, y: 140, r: 0, z: 1, w: 100, h: 80 }),
+    photo('p3', '다 사진', { x: 420, y: 420, r: 0, z: 2, w: 120, h: 120 }),
+  ];
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes', async r => {
+    const req = r.request(), q = new URL(req.url()).searchParams;
+    const pick = x => (!q.get('kind') || 'eq.' + x.kind === q.get('kind')) && (!q.get('id') || 'eq.' + x.id === q.get('id'));
+    if (req.method() === 'GET') return r.fulfill({ json: rows.filter(pick).slice(Number(q.get('offset') || 0)).map(x => structuredClone(x)) });
+    if (req.method() === 'PATCH') { const body = req.postDataJSON(); const hit = rows.filter(pick); hit.forEach(x => Object.assign(x, structuredClone(body))); return r.fulfill({ json: hit.map(x => structuredClone(x)) }); }
+    return r.fulfill({ status: 500, json: {} });
+  });
+  await page.route(u => u.origin === SB && u.pathname === '/functions/v1/basket-files', async r => {
+    const req = r.request(), u = new URL(req.url());
+    if (req.method() === 'OPTIONS') return r.fulfill({ status: 204, body: '' });
+    if (req.method() === 'GET' && u.searchParams.get('action') === 'photo') return r.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+    return r.fulfill({ status: 500, json: {} });
+  });
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_folders', r => r.fulfill({ json: [] }));
+  await page.route(SB + '/rest/v1/app_record_links?**', r => { const q = new URL(r.request().url()).searchParams; return q.has('note_id') ? r.fulfill({ json: [] }) : r.fallback(); });
+  await page.route(u => u.origin === SB && ['/rest/v1/app_note_board_links', '/rest/v1/app_note_board_texts'].includes(u.pathname), r => r.fulfill({ json: [] }));
+  await openBoard(page);
+  return { errors, rows };
+}
+async function openBoard(page) {
+  await page.evaluate(() => window.KPTURouter.go('basket'));
+  await chooseBasketKind(page, 'note');
+  await page.locator('.nv-switch [data-note-view="board"]').click();
+  await expect(page.locator('[data-note-board] [data-nb-card].nb-card-photo')).toHaveCount(3);
+  await page.locator('[data-nb-fit]').click();
+}
+async function reopen(page) {
+  await page.reload();
+  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
+  await page.waitForFunction(() => window.KPTURouter?.go);
+  await openBoard(page);
+}
+const card = (page, id) => page.locator(`[data-nb-card="${id}"]`);
+async function box(l) { for (let i = 0; i < 20; i++) { const b = await l.boundingBox({ timeout: 2000 }).catch(() => null); if (b) return b; await new Promise(r => setTimeout(r, 50)); } return null; }
+async function center(l) { const b = await box(l); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }
+// 카드 아래·위 가장자리 안쪽 점(높이 1/4 안).
+async function edge(l, where) { const b = await box(l); return { x: b.x + b.width / 2, y: where === 'bottom' ? b.y + b.height * 0.9 : b.y + b.height * 0.1 }; }
+const touch = (cdp, type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p.x, y: p.y, id: i })) });
+async function swipe(cdp, from, to, steps = 10) { for (let i = 1; i <= steps; i++) await touch(cdp, 'touchMove', [{ x: from.x + (to.x - from.x) * i / steps, y: from.y + (to.y - from.y) * i / steps }]); }
+const place = (rows, id) => { const p = rows.find(r => r.id === id).metadata.boards[BID]; return { x: p.x, y: p.y, w: p.w, h: p.h, stack: p.stack ?? null }; };
+const blankPoint = page => page.locator('[data-nb-scroll]').evaluate(el => {
+  const r = el.getBoundingClientRect();
+  for (let y = r.top + 90; y < r.bottom - 30; y += 20) for (let x = r.right - 60; x > r.left + 40; x -= 20) {
+    const hit = document.elementFromPoint(x, y);
+    if (!hit || !el.contains(hit) || hit.closest('[data-nb-card],[data-nb-text],.nb-tools,[data-nb-hit],.nb-node-bar,.nb-mini-dock')) continue;
+    const near = [...el.querySelectorAll('[data-nb-card]')].some(n => { const b = n.getBoundingClientRect(); return x > b.left - 60 && x < b.right + 60 && y > b.top - 60 && y < b.bottom + 60; });
+    if (!near) return { x, y };
+  }
+  return null;
+});
+async function mouseDrag(page, from, to) {
+  await page.mouse.move(from.x, from.y); await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 12 });
+}
+
+test('PC: 사진을 다른 사진 아래 가장자리에 놓으면 보라 가로선 → 같은 폭으로 붙음, 새로고침 뒤 유지, Ctrl+Z·Ctrl+Y (1280)', async ({ page }) => {
+  const { errors, rows } = await fixture(page, 1280);
+  const p2 = place(rows, 'p2');
+  await mouseDrag(page, await center(card(page, 'p2')), await edge(card(page, 'p1'), 'bottom'));
+  await expect(card(page, 'p1')).toHaveClass(/nb-drop-after/); // 붙는 자리 표시(보라 가로선)
+  await expect(card(page, 'p1')).not.toHaveClass(/nb-drop-swap/); // 가장자리는 자리 바꾸기가 아니다
+  const line = await card(page, 'p1').evaluate(el => getComputedStyle(el).boxShadow);
+  expect(line).not.toBe('none');
+  await page.mouse.up();
+  await expect(card(page, 'p1')).not.toHaveClass(/nb-drop-after/);
+  // 같은 폭(200), 높이는 사진 비율(100×80 → 200×160), p1 바로 아래(y 140+100), 같은 묶음 표시.
+  await expect.poll(() => place(rows, 'p2')).toMatchObject({ x: 60, y: 240, w: 200, h: 160 });
+  const s = place(rows, 'p2').stack;
+  expect(s).toMatch(/^s[0-9a-z]{6,12}$/);
+  expect(place(rows, 'p1')).toEqual({ x: 60, y: 140, w: 200, h: 100, stack: s });
+  // 되돌리기 한 번 = 붙이기 전으로(묶음 표시도 없음), 다시 실행 = 다시 붙음.
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => place(rows, 'p2')).toEqual(p2);
+  await expect.poll(() => place(rows, 'p1').stack).toBe(null);
+  await page.keyboard.press('Control+y');
+  await expect.poll(() => place(rows, 'p2')).toMatchObject({ x: 60, y: 240, w: 200, h: 160, stack: s });
+  // 새로고침 뒤에도 붙은 채(위 사진 아래 끝 = 아래 사진 위 끝, 같은 폭).
+  await reopen(page);
+  const a = await box(card(page, 'p1')), b = await box(card(page, 'p2'));
+  expect(Math.abs(a.y + a.height - b.y)).toBeLessThan(1.5);
+  expect(Math.abs(a.width - b.width)).toBeLessThan(1.5);
+  expect(errors).toEqual([]);
+});
+
+test('PC: 묶음 안 사진을 끌면 묶음째 옮김, 눌러 고른 사진을 끌면 그 한 장만 빠짐, 막대 [묶음에서 빼기] (1280)', async ({ page }) => {
+  const { errors, rows } = await fixture(page, 1280);
+  await mouseDrag(page, await center(card(page, 'p2')), await edge(card(page, 'p1'), 'bottom')); await page.mouse.up();
+  await expect.poll(() => place(rows, 'p2').stack).not.toBe(null);
+  // 빈 곳을 눌러 고른 것을 풀고, 위 사진을 끌면 아래 사진도 같은 만큼 따라온다.
+  const blank = await blankPoint(page);
+  await page.mouse.click(blank.x, blank.y);
+  await expect(page.locator('[data-nb-bar]')).toBeHidden();
+  const a0 = place(rows, 'p1'), b0 = place(rows, 'p2');
+  const c1 = await center(card(page, 'p1'));
+  await mouseDrag(page, c1, { x: c1.x + 40, y: c1.y + 30 });
+  await expect(page.locator('.nb-drop-swap, .nb-drop-before, .nb-drop-after')).toHaveCount(0);
+  await page.mouse.up();
+  await expect.poll(() => place(rows, 'p1').x).not.toBe(a0.x);
+  const a1 = place(rows, 'p1'), b1 = place(rows, 'p2');
+  expect(b1.x - b0.x).toBe(a1.x - a0.x); expect(b1.y - b0.y).toBe(a1.y - a0.y);
+  expect(b1.y).toBe(a1.y + a1.h); // 여전히 붙어 있음
+  // 묶음 안 사진을 고르면 묶음 바깥 점선이 보이고 막대에 [묶음에서 빼기].
+  await card(page, 'p2').click();
+  await expect(page.locator('[data-nb-pile-frame]')).toBeVisible();
+  await expect(page.locator('[data-nb-bar-unstack]')).toBeVisible();
+  // 고른 사진을 다시 끌면 그 한 장만 빠진다(남은 1장은 묶음 아님).
+  const c2 = await center(card(page, 'p2'));
+  await mouseDrag(page, c2, { x: c2.x + 300, y: c2.y + 20 }); await page.mouse.up();
+  await expect.poll(() => place(rows, 'p2').stack).toBe(null);
+  await expect.poll(() => place(rows, 'p1').stack).toBe(null);
+  expect(place(rows, 'p1')).toMatchObject({ x: a1.x, y: a1.y });
+  // 되돌리기 = 다시 묶음.
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => place(rows, 'p2')).toEqual(b1);
+  // 막대 [묶음에서 빼기] = 묶음 오른쪽 옆으로, 크기 그대로.
+  await card(page, 'p1').click();
+  await page.locator('[data-nb-bar-unstack]').click();
+  await expect.poll(() => place(rows, 'p1').stack).toBe(null);
+  expect(place(rows, 'p1')).toMatchObject({ x: a1.x + 200 + 24, y: a1.y, w: 200, h: 100 });
+  expect(place(rows, 'p2')).toMatchObject({ x: a1.x, y: a1.y, stack: null }); // 남은 사진은 묶음 맨 위 자리로
+  expect(errors).toEqual([]);
+});
+
+test('폰: 사진을 꾹 눌러 끌어 다른 사진 위 가장자리에 놓으면 위에 붙음, 묶음 사진 가운데에 놓으면 묶음이 깨지지 않음 (412)', async ({ page }) => {
+  const { errors, rows } = await fixture(page, 412);
+  const cdp = await page.context().newCDPSession(page);
+  const from = await center(card(page, 'p3')), to = await edge(card(page, 'p1'), 'top');
+  await touch(cdp, 'touchStart', [from]);
+  await page.waitForTimeout(650); // 꾹 누르기
+  await swipe(cdp, from, to, 12);
+  await expect(card(page, 'p1')).toHaveClass(/nb-drop-before/);
+  await touch(cdp, 'touchEnd', []);
+  // p3(120×120)이 폭 200으로 p1(y 140) 바로 위에: 200×200, y = 140 − 200.
+  await expect.poll(() => place(rows, 'p3')).toMatchObject({ x: 60, y: -60, w: 200, h: 200 });
+  expect(place(rows, 'p3').stack).toBe(place(rows, 'p1').stack);
+  await expect(page.locator('[data-note-detail]')).toBeHidden();
+  // 묶음 사진 가운데에 놓으면 붙이기·자리 바꾸기 없이 옮기기만(묶음은 그대로).
+  await page.locator('[data-nb-fit]').click();
+  const f = await center(card(page, 'p2'));
+  const t = await center(card(page, 'p1'));
+  await touch(cdp, 'touchStart', [f]); await swipe(cdp, f, t, 12);
+  await expect(page.locator('.nb-drop-before, .nb-drop-after')).toHaveCount(0); // 가운데 = 붙이기 아님
+  await touch(cdp, 'touchEnd', []);
+  expect(place(rows, 'p1').stack).not.toBe(null); // 묶음은 자리 바꾸기로 깨지지 않는다
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
