@@ -78,7 +78,7 @@ for(const who of ['운영자','일반 사용자']){
     await page.locator('#mobileMenuTab').click();
     const sheet=page.locator('#mobileMenu');await expect(sheet).toBeVisible();
     await expect.poll(()=>shownNames(sheet.locator('.mobile-menu-settings .account-action'))).toEqual(['내 프로필','설정','잠금']);
-    await expect.poll(()=>shownNames(sheet.locator('.mobile-menu-ops .account-action'))).toEqual(['로그아웃']);
+    await expect.poll(()=>shownNames(sheet.locator('.mobile-menu-ops .account-action'))).toEqual([]); // MENU-폰막대(요청 4123번): 로그아웃은 내 프로필 맨 아래
     await expect(sheet.locator(MOVED)).toHaveCount(0);
     await sheet.locator('[data-settings-open]').click();
     await expect(sheet).toBeHidden();
