@@ -83,11 +83,22 @@ h2{font-size:13px;font-weight:500;margin:0 0 6px;color:var(--kptu-primary-ink)}
 .thumbs span.cur{outline:2px solid #cfd8a8}
 .vbtns{position:absolute;left:0;right:0;bottom:0;height:40px;display:flex;justify-content:space-around;align-items:center;color:#ccc;font-size:12px}
 .rec{border-left:3px solid var(--kptu-primary);padding:4px 8px;background:var(--kptu-primary-soft);font-size:12px;max-width:640px;margin-top:6px}
+/* ⑦ 업무 기록에 넣기 */
+.menu.up{top:auto;bottom:40px}
+.dimbg{position:absolute;inset:0;background:rgba(0,0,0,.38)}
+.pick{position:absolute;left:0;right:0;bottom:0;background:var(--kptu-surface);border-radius:12px 12px 0 0;padding:6px 10px 10px}
+.pick .h{display:flex;align-items:center;font-size:12px;color:var(--kptu-muted);min-height:26px}
+.prow{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 4px;border-bottom:.5px solid var(--kptu-border);font-size:13px;color:var(--kptu-ink)}
+.prow .tm{font-size:11px;color:var(--kptu-faint);width:38px;flex:none}
+.prow .kd{font-size:11px;color:var(--kptu-muted)}
+.prow.new{color:var(--kptu-primary-ink)}
+.prow.on{background:var(--kptu-primary-soft)}
+.ask{display:flex;align-items:center;gap:6px;margin-top:6px;padding:4px 8px;border-radius:6px;background:var(--kptu-surface-subtle);font-size:12px;color:var(--kptu-ink)}
 </style>
 </head>
 <body>
 <h1>사진 기능 더하기 시안 (PHOTO-더하기 · 설계 docs/design/photo-more-features.md)</h1>
-<p class="lead">폰 412px 기준. 사진은 회색 상자, 이름·장소·글자는 모두 가짜. 메뉴는 늘리지 않고 기존 자리(거르기 목록·[달력]·크게 보기 [더보기]·쓰기 창 사진 줄)에 한 줄씩만 더한다. 글자 크기·높이는 구현 때 <code>--ds-*</code> 기준값으로 맞춘다.</p>
+<p class="lead">폰 412px 기준. 사진은 회색 상자, 이름·장소·글자는 모두 가짜. 메뉴는 늘리지 않고 기존 자리(거르기 목록·[달력]·크게 보기 [더보기]·고르기 막대 [메뉴]·쓰기 창 사진 줄)에 한 줄씩만 더한다. 글자 크기·높이는 구현 때 <code>--ds-*</code> 기준값으로 맞춘다.</p>
 
 <!-- ① -->
 <div class="section">
@@ -206,6 +217,47 @@ h2{font-size:13px;font-weight:500;margin:0 0 6px;color:var(--kptu-primary-ink)}
   <div class="vbtns"><span>☆ 별표</span><span>⇪ 공유</span><span>⤓ 받기</span><span>🗑 삭제</span></div>
 </div>
 <p class="rec">추천(Q6 가): 찍은 시각 앞뒤 3시간·같은 날의 일정·사업 보고·조직 기록·하루 기록을 가까운 순으로. 줄을 누르면 그 기록으로, '1/3 ›'을 누르면 다음. 저절로 돌지 않는다. 기록이 없으면 줄이 없다. 사진 위에 떠 있어 사진이 밀리지 않는다.</p>
+</div>
+
+<!-- ⑦ -->
+<div class="section">
+<h2>⑦ 사진에서 바로 업무 기록에 넣기 (크게 보기 [더보기] · 고르기 막대 [메뉴] → '업무 기록에 넣기…')</h2>
+<div style="display:flex;gap:16px;flex-wrap:wrap">
+<div class="phone viewer">
+  <div class="top"><span>‹</span><span>12월 3일 14:05</span><span class="sp"></span><span>편집 ▾</span><span>더보기</span></div>
+  <div class="photo"></div>
+  <div class="menu"><div>글자 꺼내기</div><div>정보</div><div class="hl">업무 기록에 넣기…</div><div>폴더로 옮기기…</div><div>앨범에 넣기</div><div>이름 바꾸기</div></div>
+  <div class="thumbs"><span></span><span></span><span class="cur"></span><span></span><span></span><span></span></div>
+  <div class="vbtns"><span>☆ 별표</span><span>⇪ 공유</span><span>✎ 편집</span><span>🗑 삭제</span><span>⋯ 더보기</span></div>
+</div>
+<div class="phone" style="height:520px">
+  <div class="bar"><span class="chip on">사진</span><span class="chip">달력</span><span class="chip">폴더</span><span class="chip">앨범</span><span class="chip">휴지통</span><span class="sp"></span><span class="chip">전체 ▾</span></div>
+  <div class="row pad" style="padding:0 10px">12월 3일</div>
+  <div class="grid" style="padding:0 2px">
+    <div class="ph"><span class="ck on"></span></div><div class="ph b"><span class="ck on"></span></div><div class="ph"><span class="ck"></span></div><div class="ph b"><span class="ck on"></span></div>
+    <div class="ph b"><span class="ck"></span></div><div class="ph"><span class="ck"></span></div><div class="ph b"><span class="ck"></span></div><div class="ph"><span class="ck"></span></div>
+    <div class="ph"><span class="ck"></span></div><div class="ph b"><span class="ck"></span></div><div class="ph"><span class="ck"></span></div><div class="ph b"><span class="ck"></span></div>
+  </div>
+  <div class="menu up" style="width:180px"><div class="hl">업무 기록에 넣기…</div><div>앨범에 넣기</div><div>이름 바꾸기</div><div>정보 수정</div><div>설명 붙이기</div></div>
+  <div class="selbar" style="position:absolute;left:0;right:0;bottom:0"><span class="pm">3개 고름</span><span class="sp"></span><button class="ghost">별표</button><button class="ghost">공유</button><button class="ghost">옮기기</button><button class="ghost warn">삭제</button><button class="ghost">메뉴</button></div>
+</div>
+<div class="phone" style="height:520px">
+  <div class="bar"><span class="chip on">사진</span><span class="sp"></span><span class="pm">3개 고름</span></div>
+  <div class="grid" style="padding:0 2px"><div class="ph"></div><div class="ph b"></div><div class="ph"></div><div class="ph b"></div></div>
+  <div class="dimbg"></div>
+  <div class="pick">
+    <div class="h">사진 3장 넣기<span class="sp"></span><button class="ghost" aria-label="닫기">✕</button></div>
+    <div style="margin:2px 0 6px"><span class="seg"><span>조직 기록</span><span class="on">사업 보고</span></span></div>
+    <div class="prow new">＋ 새 사업 보고 쓰기</div>
+    <div class="label">그 무렵 · 12월 3일</div>
+    <div class="prow on"><span class="tm">14:00</span><span>가상지부 간담회</span></div>
+    <div class="prow"><span class="tm">10:30</span><span>A노조 교육 준비 회의</span></div>
+    <div class="ask">사진 3장을 '가상지부 간담회'에 붙일까요?<span class="sp"></span><button class="ghost">취소</button><button class="mini">넣기</button></div>
+    <div class="field" style="margin-top:8px">🔍 다른 기록 찾기</div>
+  </div>
+</div>
+</div>
+<p class="rec">추천(Q9 가·Q10 가·Q11 가): 메뉴는 한 줄 '업무 기록에 넣기…'만 더한다(크게 보기 [더보기]는 지금 보는 1장, 고르기 막대 [메뉴]는 고른 사진 여러 장, 최대 20장·동영상 빼고). 창 위 '조직 기록 | 사업 보고'(마지막 고른 쪽을 서버에 기억), [+ 새로 쓰기]는 기존 쓰기 창을 사진이 붙은 채 연다. 그 무렵(찍은 날 앞뒤 3시간·같은 날) 기록을 누르면 묻기 한 줄 → [넣기]. 사진 원본은 그대로, 기록에 사본이 붙고 끝나면 '사업 보고에 사진 3장을 넣었어요 · [보기]'. 자기 기록만 보인다.</p>
 </div>
 </body>
 </html>
