@@ -88,7 +88,7 @@ function appDownloadRow(){
   row.addEventListener('click',()=>kptuNotify(plan.hint,{record:false,ms:6000}));
   return row;
 }
-const GUIDE_CSS=['./small-form-modal.css','./first-use.css'];
+const GUIDE_CSS=['./small-form-modal.css','./app-download-guide.css'];
 function guideStyles(){return Promise.all(GUIDE_CSS.map(path=>new Promise(resolve=>{
   const href=new URL(path,location.href).href;
   if([...document.querySelectorAll('link[rel="stylesheet"]')].some(link=>link.href===href)){resolve();return}
