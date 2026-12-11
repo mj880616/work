@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {openHome, OPERATOR_MENU_FEATURES} from './helpers/home-entry.mjs';
-import {accountButton} from './helpers/shell-navigation.mjs';
+import {accountButton,clickSettingsRow} from './helpers/shell-navigation.mjs';
 // MENU-세칸(2026-10-30 요청): 메뉴 편집 창은 세 칸(폰 하단바 / 위 메뉴 / 아래 붙는 메뉴)이고, 어떤 메뉴든 칸 사이를 끌어 옮긴다.
 // S71-32: 하단바·위 메뉴는 목록 하나('여기까지 폰 하단바' 줄로 나뉨), 아래 칸·숨긴 메뉴는 작은 머리 글자로 이어진다.
 // 아래 붙는 메뉴 칸은 PC 왼쪽 맨 아래 묶음과 폰 [메뉴] 창 맨 아래(선 아래)를 함께 정한다. 저장은 서버(view_prefs.menu_layout, 흉내 낸 서버)뿐.
@@ -8,10 +8,7 @@ const modal=page=>page.locator('#menuEditModal');
 const list=(page,name)=>modal(page).locator(`[data-reorder-list="${name}"]`);
 const ids=(page,name)=>list(page,name).locator('[data-reorder-id]').evaluateAll(rows=>rows.map(row=>row.dataset.reorderId));
 async function openEdit(page,width){
-  await accountButton(page).click();
-  const panel=page.locator(width<=760?'#mobileMenu':'#sidebarAccountPanel');
-  await expect(panel).toBeVisible();
-  await panel.locator('[data-menu-edit-open]').click();
+  await clickSettingsRow(page,'[data-menu-edit-open]'); // UIU3(요청 3638 ① B): 메뉴 수정은 설정 화면 줄
   await expect(modal(page)).toBeVisible();
 }
 // 폰 [메뉴] 창 안 순서(선은 LINE)와 PC 왼쪽 메뉴의 위 줄·맨 아래 묶음. 화면 폭과 관계없이 둘 다 같은 저장값으로 그려진다.
