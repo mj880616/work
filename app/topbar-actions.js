@@ -9,7 +9,6 @@ import {mountReorder,dropIndex,dropIndexGrid} from './reorder-drag.js'; // MENU-
 import {openRowMenu,appMenuPoint} from './row-menu.js'; // 왼쪽 메뉴 우클릭: 공용 줄 메뉴(UI-PC우클릭과 같은 모양)
 import {currentFeatures,sheetNav} from './menu-layout.js'; // FBB2: [메뉴] 창 메뉴 묶음은 비면 DOM에서 빠지므로 그리는 곳이 잡아 둔 같은 노드를 쓴다
 import {downloadPlan,loadPhoneAppInfo,pcPlan,loadPcAppInfo,PC_BUTTON} from './app-download.mjs';
-import {shellOf} from './app-info-model.mjs'; // S69-34 APP-업데이트확인: 계정 메뉴 '앱 정보' 줄 오른쪽 판(폰 앱·옛 윈도우 앱)
 import {installPlan,isStandalone,runInstall} from './pwa-install.mjs'; // S63-09 PC도우미구분: PC 브라우저 계정 메뉴 [PC에 앱 설치] // APP-앱내려받기버튼: 계정 메뉴 '앱 내려받기'(윈도우 PC는 보조 프로그램)
 import './keyboard-keys.js'; // UI-PC손맛묶음 ②: 전체 검색 단축키·본문으로 가기·목록 ↑↓·Enter
 import {isWide,placeAnchored,followAnchor,clearAnchored} from './anchored-popup.js';
@@ -43,36 +42,25 @@ const accounts=logoutButtons.map(logout=>{
   // UPDATE-운영자전용기록업데이트소식 PR1: 개발 기록은 운영자만 — 서버 허용 표(app_my_features)에 운영자 개발 키가 있을 때만 줄을 그린다.
   // 읽기 자체는 서버 함수가 운영자만 허용한다(화면에서 줄을 그리는 것은 편의일 뿐 막는 장치가 아님).
   updates.hidden=true;
-  // UPDATE-운영자전용기록업데이트소식 PR3: 모든 이용자에게 '업데이트 소식'(운영자가 보낸 소식만). 새 소식 점·숫자는 붙이지 않는다(명진 11/15 13:37).
-  const whatsnew=document.createElement('button');whatsnew.type='button';whatsnew.className='account-action';whatsnew.dataset.whatsnewOpen='';whatsnew.textContent='업데이트 소식';
-  // FEEDBACK-의견보내기 PR5: 맨 아래(로그아웃 위) '의견 보내기'는 모두에게, '받은 의견 n'은 운영자만(서버 허용 표 dev_inbox일 때만 줄을 그림 — 읽기는 서버가 막음).
-  // S69-34 APP-업데이트확인: [업데이트 소식] 아래 '앱 정보'(지금 쓰는 판 모두 + [업데이트 확인] 작은 창, app-info.js). 폰 앱이면 오른쪽에 앱 판.
-  const appInfo=document.createElement('button');appInfo.type='button';appInfo.className='account-action';appInfo.dataset.appInfoOpen='';appInfo.setAttribute('aria-haspopup','dialog');
-  appInfo.innerHTML='<span class="account-action-name">앱 정보</span><span class="account-ver" data-app-info-ver></span>';
-  {const shell=shellOf(navigator.userAgent||'');appInfo.querySelector('[data-app-info-ver]').textContent=shell.kind==='web'?'':shell.version}
-  const feedback=document.createElement('button');feedback.type='button';feedback.className='account-action';feedback.dataset.feedbackOpen='';feedback.textContent='의견 보내기';feedback.setAttribute('aria-haspopup','dialog');
-  const inbox=document.createElement('button');inbox.type='button';inbox.className='account-action';inbox.dataset.feedbackInbox='';inbox.hidden=true;
-  inbox.innerHTML='<span class="account-action-name">받은 의견</span><span class="account-count" data-feedback-count></span>';
-  // OPS-새가입알림 ③·OPS-가입자현황: '가입자 현황'도 운영자만(같은 서버 허용 표 dev_inbox일 때만 줄을 그림 — 읽기는 서버 app_signup_list가 막음).
-  const signups=document.createElement('button');signups.type='button';signups.className='account-action';signups.dataset.signupsOpen='';signups.hidden=true;signups.textContent='가입자 현황';
+  // UIU3(요청 3638 ① B, 2026-12-10 사용자 결정): 업데이트 소식·앱 정보·의견 보내기·메뉴 수정·화면 색과 운영자 줄(가입자 현황·받은 의견)은 계정 메뉴에서 빼
+  // 설정 화면(?view=settings, settings-view.js) 한 곳으로 옮겼다(두 곳에 두지 않음). 여는 길은 아래 KPTUAccountActions 하나를 설정 화면이 부른다.
   // APP-앱내려받기버튼(명진 11/15): [업데이트 기록] 아래 '앱 내려받기'. 안드로이드 폰 브라우저는 최신 폰 앱 APK 주소(app-download.mjs), PC·아이폰은 누르면 한 줄 안내,
   // 폰 앱 안에서는 줄이 없다(앱이 스스로 업데이트한다).
   const appDl=appDownloadRow();
   const appInstall=appInstallRow();
-  const menuEdit=document.createElement('button');menuEdit.type='button';menuEdit.className='account-action';menuEdit.dataset.menuEditOpen='';menuEdit.textContent='메뉴 수정';menuEdit.setAttribute('aria-haspopup','dialog');menuEdit.setAttribute('aria-controls','menuEditModal');
-  // SEC-기능PIN잠금 ②: '메뉴 수정'·'화면 색' 같은 사람별 설정 줄 옆 [잠금] — 기능별 PIN 잠금 켜기/끄기(?view=lock). 모든 이용자.
+  // SEC-기능PIN잠금 ②: [잠금] — 기능별 PIN 잠금 켜기/끄기(?view=lock). 모든 이용자.
   const lockRow=document.createElement('button');lockRow.type='button';lockRow.className='account-action';lockRow.dataset.lockOpen='';lockRow.textContent='잠금';
-  const theme=document.createElement('button');theme.type='button';theme.className='account-action';theme.dataset.themeOpen='';
-  if(sidebar)theme.id='sidebarThemeBtn';theme.textContent='화면 색';theme.setAttribute('aria-haspopup','dialog');theme.setAttribute('aria-controls','themeModal');
-  logout.before(host);host.append(trigger);panel.append(...settingsRows({profile,whatsnew,appInfo,appInstall,appDl,menuEdit,theme,lockRow,feedback}),...opsRows({updates,signups,inbox}),logout);document.body.append(panel);
+  logout.before(host);host.append(trigger);panel.append(...settingsRows({profile,appInstall,appDl,lockRow}),...opsRows({updates}),logout);document.body.append(panel);
   logout.classList.remove('ghost','sidebar-utility','hidden');logout.classList.add('account-action');
-  return {host,trigger,panel,profile,updates,whatsnew,appInfo,appInstall,appDl,menuEdit,theme,lockRow,signups,inbox,feedback,nativePopover};
+  return {host,trigger,panel,profile,updates,appInstall,appDl,lockRow,nativePopover};
 });
-// S68-36 메뉴 창 정리(명진 11/23 확정): 계정 줄은 두 묶음 — 자주 안 쓰는 설정 링크(내 프로필 · 업데이트 소식 · 앱 정보 · 메뉴 수정 · 화면 색 · 잠금 · 의견 보내기)
-// 다음에 운영자 줄(업데이트 기록 · 가입자 현황 · 받은 의견 — 보이는 조건은 그대로 서버 기능 확인 결과), 맨 끝 로그아웃. PC 계정 메뉴도 같은 순서.
-function settingsRows(a){return [a.profile,a.whatsnew,a.appInfo,a.appInstall,a.appDl,a.menuEdit,a.theme,a.lockRow,a.feedback].filter(Boolean)}
+// S68-36 메뉴 창 정리(명진 11/23 확정) → UIU3(요청 3638 ① B): 계정 줄은 내 프로필 · (PC에 앱 설치) · (앱 내려받기) · 잠금, 다음에 운영자 줄(업데이트 기록 — 꺼 둠),
+// 맨 끝 로그아웃. PC 계정 메뉴도 같은 순서. 폰 [메뉴] 창에는 [내 프로필] 다음에 '설정' 줄이 하나 더 있다(PC는 오른쪽 위 [⚙ 설정], syncMobile).
+function settingsRows(a){return [a.profile,a.appInstall,a.appDl,a.lockRow].filter(Boolean)}
+// 폰 [메뉴] 창의 '설정' 줄(하나뿐). PC 계정 메뉴에는 없다.
+const sheetSettings=document.createElement('button');sheetSettings.type='button';sheetSettings.className='account-action';sheetSettings.dataset.settingsOpen='';sheetSettings.textContent='설정';
 // 운영자 전용 항목 배경색(2026-12-09): 이 묶음의 줄은 모두 운영자 줄이라 공용 표시(ops-mark.mjs)를 붙인다. 보이는 조건은 위 서버 기능 확인 그대로.
-function opsRows(a){return [UPDATES_LOG_ENTRY?a.updates:null,a.signups,a.inbox].filter(Boolean).map(row=>markOps(row))}
+function opsRows(a){return [UPDATES_LOG_ENTRY?a.updates:null].filter(Boolean).map(row=>markOps(row))}
 // APP-앱내려받기버튼: 계정 메뉴의 '앱 내려받기' 줄 하나(사이드바·위쪽 계정 메뉴가 같은 모양). 주소는 배포 때 정한 최신 폰 앱 판(app/phone-app.json)을 읽어 채운다.
 // BASKET-노조플러스업로드: 윈도우 PC 브라우저에서는 같은 줄이 최신 PC 보조 프로그램(WORK ON+ 파일 올리기) 설치 파일(app/pc-app.json), 누르면 설명·경고 안내.
 function appDownloadRow(){
@@ -246,11 +234,11 @@ function syncMobile(){
   if(!menuQuery.matches&&mobileOpen)closeMobile();
   const phone=menuQuery.matches,settings=mobileGroup.querySelector('[data-menu-settings]')||mobileGroup,ops=mobileGroup.querySelector('[data-menu-ops]')||mobileGroup;
   const home=phone?settings:mobileAccount.panel;
-  if(mobileAccount.theme.parentElement!==home){
+  if(mobileAccount.profile.parentElement!==home){
     if(activeAccount)closeAccount();
-    // 폰: 설정 링크 묶음 / 운영 줄 + 로그아웃. PC: 계정 메뉴 한 목록에 같은 순서.
-    if(phone){settings.append(...settingsRows(mobileAccount));ops.append(...opsRows(mobileAccount),logoutButtons[0])}
-    else{mobileAccount.panel.append(...settingsRows(mobileAccount),...opsRows(mobileAccount),logoutButtons[0])}
+    // 폰: 설정 링크 묶음(내 프로필 다음 '설정' 줄) / 운영 줄 + 로그아웃. PC: 계정 메뉴 한 목록에 같은 순서('설정' 줄 없음 — 오른쪽 위 [⚙ 설정]).
+    if(phone){const [first,...rest]=settingsRows(mobileAccount);settings.append(first,sheetSettings,...rest);ops.append(...opsRows(mobileAccount),logoutButtons[0])}
+    else{sheetSettings.remove();mobileAccount.panel.append(...settingsRows(mobileAccount),...opsRows(mobileAccount),logoutButtons[0])}
   }
   syncKeyboard();
 }
@@ -261,18 +249,11 @@ function fillVersion(){
   if(versionFilled)return;versionFilled=true;
   import('./release-notes-read.js').then(async m=>{
     if(!await m.canReadReleaseNotes()){versionFilled=false;return}
-    accounts.forEach(account=>{account.updates.hidden=!UPDATES_LOG_ENTRY;account.inbox.hidden=false;account.signups.hidden=false});
-    void fillFeedbackCount();
+    accounts.forEach(account=>{account.updates.hidden=!UPDATES_LOG_ENTRY});
   }).catch(()=>{versionFilled=false});
 }
-window.addEventListener('kptu:session-changed',()=>{versionFilled=false;accounts.forEach(account=>{account.updates.hidden=true;account.inbox.hidden=true;account.signups.hidden=true})});
-// FEEDBACK-의견보내기 PR5: 운영자 '받은 의견' 옆 처리 전 숫자(운영자만 — 서버 app_feedback_open_count가 운영자 아니면 거절). 0이면 비움.
-async function fillFeedbackCount(){
-  if(accounts.every(account=>account.inbox.hidden))return;
-  let n=null;try{n=await window.KPTURuntime.api('/rest/v1/rpc/app_feedback_open_count',{method:'POST',body:{},singleFlight:false})}catch{n=null}
-  accounts.forEach(account=>{const c=account.inbox.querySelector('[data-feedback-count]');if(c)c.textContent=Number(n)>0?String(n):''});
-}
-window.addEventListener('kptu:feedback-changed',()=>{void fillFeedbackCount()});
+window.addEventListener('kptu:session-changed',()=>{versionFilled=false;accounts.forEach(account=>{account.updates.hidden=true})});
+// UIU3: 운영자 '받은 의견' 숫자는 그 줄과 함께 설정 화면(settings-view.js)으로 옮겼다.
 // 메뉴를 처음 열 때 줄이 늦게 생기지 않게, 작업공간이 준비되면 한 번 미리 묻는다(답은 my-features.js가 이 탭에 한 번만 기억).
 if(window.__KPTU_TEAM_READY_STATE__==='workspace')fillVersion();else window.addEventListener('kptu:team-ready',e=>{if(e.detail?.state==='workspace')fillVersion()});
 function openMobile(trigger){
@@ -348,7 +329,7 @@ function paintMobileName(view=window.KPTURouter?.current){
   const name=document.querySelector('[data-mobile-view-name]');if(!name)return;
   const read=readTitle(view);
   if(read)name.replaceChildren(readTitleNode(read));
-  else name.textContent=view==='home'?'':({basket:document.getElementById('basketView')?.dataset.kind==='note'?'노트':'잊지 말기',calendar:'일정',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),team:'조직·사업',meetings:'조직·사업',weekly:'조직·사업',library:'업무 자료',files:'드라이브',hwp:'HWP 편집',profile:'내 프로필',updates:'업데이트 기록',whatsnew:'업데이트 소식',lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',recs:'추천',outside:'읽을 거리',reading:'저장한 글'})[view]||'';
+  else name.textContent=view==='home'?'':({basket:document.getElementById('basketView')?.dataset.kind==='note'?'노트':'잊지 말기',calendar:'일정',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),team:'조직·사업',meetings:'조직·사업',weekly:'조직·사업',library:'업무 자료',files:'드라이브',hwp:'HWP 편집',profile:'내 프로필',settings:'설정',updates:'업데이트 기록',whatsnew:'업데이트 소식',lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',recs:'추천',outside:'읽을 거리',reading:'저장한 글'})[view]||'';
   const head=name.closest('.mobile-shell-header');if(head)head.hidden=!name.textContent;
 }
 window.addEventListener('kptu:read-place',()=>{const v=window.KPTURouter?.current;if(readTitle(v)){paintMobileName(v);paintWhere(v)}window.KPTURouter?.syncNavigation?.()}); // RLN1: 저장한 글 보기가 바뀌면 왼쪽 [읽기] 줄의 고른 표시도(라우터 한 곳)
@@ -541,7 +522,7 @@ accounts.forEach(account=>{
     if(account.nativePopover){
       try{account.panel.showPopover()}catch{account.nativePopover=false;account.panel.removeAttribute('popover')}
     }
-    positionAccount();account.theme.focus({preventScroll:true});
+    positionAccount();account.profile.focus({preventScroll:true});
     account.trigger.setAttribute('aria-expanded','true');account.trigger.querySelector('span').textContent='▴';
     history.pushState({...history.state,kptuAccount:account.panel.id},'',location.href);
   });
@@ -635,7 +616,7 @@ paintSteps();
 // 폰 머리줄 이름은 그 화면 이름([일정]의 '할 일'처럼 — 머리줄 찾기 칸 '<화면 이름>에서 찾기'와 같은 이름, 메뉴 칸은 바로 아래 하위 탭 줄이 보여 준다, menu-sub-tabs.js).
 const GROUPS={calendar:'schedule',tasks:'schedule',diary:'schedule',projects:'reports',hwp:'note',team:'orgbiz',meetings:'orgbiz',weekly:'orgbiz',library:'files',files:'files',outside:'read',recs:'read',reading:'read',arsenal:'read'};
 const GROUP_HEAD={schedule:{name:'일정',view:'calendar'},orgbiz:{name:'조직·사업',view:'team'},reports:{name:word('사업 관리','tab'),view:'meetings'},note:{name:'노트',view:'note'},files:{name:'파일',view:'files'},read:{name:'읽기',get view(){return viewOf('read',currentFeatures())}}};
-const VIEW_NAMES={home:'홈',basket:'잊지 말기',reading:'저장한 글',calendar:'달력',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),library:'업무 자료',files:'드라이브',meetings:word('사업 관리','tab'),team:word('조직 관리','tab'),weekly:word('주간 보고','tab'),hwp:'HWP 편집',profile:'내 프로필',updates:'업데이트 기록',whatsnew:'업데이트 소식',lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',recs:'추천',outside:'읽을 거리'};
+const VIEW_NAMES={home:'홈',basket:'잊지 말기',reading:'저장한 글',calendar:'달력',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),library:'업무 자료',files:'드라이브',meetings:word('사업 관리','tab'),team:word('조직 관리','tab'),weekly:word('주간 보고','tab'),hwp:'HWP 편집',profile:'내 프로필',settings:'설정',updates:'업데이트 기록',whatsnew:'업데이트 소식',lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',recs:'추천',outside:'읽을 거리'};
 const whereList=topline?.querySelector('[data-topline-where]');
 // APP-올인원다이어리 단계 2: 앱 이름·노조 색 화면 이름은 얼굴(app/brand/brand.mjs)에서. WORK ON+ 얼굴은 글자 그대로.
 const APP_TITLE=APP_NAME;
@@ -747,11 +728,12 @@ if(addButton){
 accounts.forEach(account=>account.profile.addEventListener('click',()=>closeAccount(()=>window.KPTURouter?.go('profile',{source:'delegated'}))));
 // [업데이트 기록]: 같은 길(메뉴 닫기 → 라우터가 화면을 연다, 폰 뒤로가기 = 이전 화면). 화면 모듈은 처음 열 때 불러온다.
 accounts.forEach(account=>account.updates.addEventListener('click',()=>closeAccount(()=>window.KPTURouter?.go('updates',{source:'delegated'}))));
-accounts.forEach(account=>account.whatsnew.addEventListener('click',()=>closeAccount(()=>window.KPTURouter?.go('whatsnew',{source:'delegated'}))));
 // SEC-기능PIN잠금 ②: [잠금]도 같은 길(메뉴 닫기 → 라우터). 화면 모듈은 처음 열 때 불러온다.
 accounts.forEach(account=>account.lockRow.addEventListener('click',()=>closeAccount(()=>window.KPTURouter?.go('lock',{source:'delegated'}))));
-accounts.forEach(account=>account.inbox.addEventListener('click',()=>closeAccount(()=>window.KPTURouter?.go('feedback',{source:'delegated'}))));
-accounts.forEach(account=>account.signups.addEventListener('click',()=>closeAccount(()=>window.KPTURouter?.go('signups',{source:'delegated'}))));
+// UIU3(요청 3638 ① B): [⚙ 설정] — PC 오른쪽 위 단추, 폰 [메뉴] 창 '설정' 줄. 같은 길(메뉴 닫기 → 라우터가 ?view=settings를 연다, 뒤로가기 = 이전 화면).
+const goSettings=()=>closeAccount(()=>window.KPTURouter?.go('settings',{source:'delegated'}));
+sheetSettings.addEventListener('click',goSettings);
+topline?.querySelector('[data-settings-open]')?.addEventListener('click',goSettings);
 // 의견 보내기 창: 처음 열 때 모양 파일 둘(작은 입력 창·의견 칸)을 받고 모듈을 불러온다.
 const FEEDBACK_CSS=['./small-form-modal.css','./feedback.css'];
 const feedbackStyles=()=>Promise.all(FEEDBACK_CSS.map(path=>new Promise(resolve=>{
@@ -760,22 +742,12 @@ const feedbackStyles=()=>Promise.all(FEEDBACK_CSS.map(path=>new Promise(resolve=
   const link=document.createElement('link');link.rel='stylesheet';link.href=path;link.dataset.kptuViewStyle='1';
   link.onload=link.onerror=()=>resolve();document.head.append(link);
 })));
-accounts.forEach(account=>account.feedback.addEventListener('click',()=>{
-  const trigger=menuQuery.matches?menuButton():account.trigger;
-  closeAccount(()=>{void feedbackStyles().then(()=>import('./feedback.js')).then(m=>m.openFeedback(trigger)).catch(()=>writeToast('의견 창을 열지 못했어요. 다시 시도해 주세요.'))});
-}));
-// S69-34 앱 정보 창: 계정 메뉴를 닫은 뒤 처음 쓸 때 불러 연다(작은 창 모양 파일은 그 부품이 붙인다).
-accounts.forEach(account=>account.appInfo.addEventListener('click',()=>{
-  const trigger=menuQuery.matches?menuButton():account.trigger;
-  closeAccount(()=>{void import('./app-info.js').then(m=>m.openAppInfo(trigger)).catch(()=>writeToast('앱 정보를 열지 못했어요. 다시 시도해 주세요.'))});
-}));
-// [메뉴 편집]: 계정 메뉴를 닫은 뒤 편집 창(menu-edit.js)을 처음 쓸 때 불러 연다.
-accounts.forEach(account=>account.menuEdit.addEventListener('click',()=>closeAccount(()=>{
-  const focusTrigger=menuQuery.matches?menuButton():account.trigger;
-  import('./menu-edit.js').then(({openMenuEdit})=>openMenuEdit({trigger:focusTrigger})).catch(error=>{console.error('menu edit',error);writeToast('메뉴 수정을 열지 못했어요. 다시 시도해 주세요.')});
-})));
-const themeButtons=accounts.map(account=>account.theme);
-window.dispatchEvent(new CustomEvent('kptu:account-ready'));
+// UIU3: 설정 화면(settings-view.js)의 줄이 부르는 여는 길 하나씩. trigger = 누른 줄(창을 닫으면 그 줄로 초점이 돌아간다).
+function openFeedback(trigger){void feedbackStyles().then(()=>import('./feedback.js')).then(m=>m.openFeedback(trigger)).catch(()=>writeToast('의견 창을 열지 못했어요. 다시 시도해 주세요.'))}
+// S69-34 앱 정보 창: 처음 쓸 때 불러 연다(작은 창 모양 파일은 그 부품이 붙인다).
+function openAppInfo(trigger){void import('./app-info.js').then(m=>m.openAppInfo(trigger)).catch(()=>writeToast('앱 정보를 열지 못했어요. 다시 시도해 주세요.'))}
+// [메뉴 수정]: 편집 창(menu-edit.js)을 처음 쓸 때 불러 연다.
+function openMenuEditFrom(trigger){import('./menu-edit.js').then(({openMenuEdit})=>openMenuEdit({trigger})).catch(error=>{console.error('menu edit',error);writeToast('메뉴 수정을 열지 못했어요. 다시 시도해 주세요.')})}
 const modal=document.querySelector('#themeModal');
 {const host=modal?.querySelector('[data-pick-tone-host]');if(host)mountPickToneSettings(host)}
 let restoreAfterBack=null;
@@ -810,9 +782,8 @@ function anchorTheme(anchor){
   place();themeFollow=followAnchor(card,anchor,{place,lost:()=>closeTheme()});
 }
 function unanchorTheme(){themeFollow?.();themeFollow=null;if(themeAnchor){clearAnchored(themeAnchor);themeAnchor=null;}modal?.classList.remove('theme-anchored');}
-themeButtons.forEach(button=>button.addEventListener('click',()=>closeAccount(()=>{
-  const account=accounts.find(account=>account.theme===button);
-  const focusTrigger=menuQuery.matches?menuButton():account.trigger;
+function openTheme(focusTrigger){
+  if(!modal)return;
   window.removeEventListener('popstate',restoreAfterBack);
   // Register after the current view's history listeners, and restore on traversal completion.
   restoreAfterBack=()=>queueMicrotask(()=>{
@@ -822,7 +793,8 @@ themeButtons.forEach(button=>button.addEventListener('click',()=>closeAccount(()
   selected();modal.classList.remove('hidden');modal.setAttribute('aria-hidden','false');
   window.KPTUA11y?.dialog.activate(modal,{trigger:focusTrigger,initialFocus:'[aria-pressed="true"]',onRequestClose:closeTheme});
   anchorTheme(focusTrigger);
-})));
+}
+window.KPTUAccountActions={openTheme,openMenuEdit:openMenuEditFrom,openFeedback,openAppInfo};
 modal?.addEventListener('click',event=>{
   if(event.target===modal||event.target.closest('[data-close="themeModal"]')){event.stopPropagation();closeTheme();return}
   const option=event.target.closest('[data-theme-choice]');if(!option)return;
@@ -846,6 +818,7 @@ window.addEventListener('kptu:view-prefs-rejected',event=>{
 const show=state=>{
   logoutButtons.forEach(button=>button.classList.toggle('hidden',state!=='workspace'));
   accounts.forEach(account=>account.host.classList.toggle('hidden',state!=='workspace'));
+  topline?.querySelector('[data-settings-open]')?.classList.toggle('hidden',state!=='workspace'); // UIU3: [⚙ 설정]도 계정 단추와 같이
   if(state!=='workspace')closeAccount();
   if(state!=='workspace')closeMobile();
   if(state!=='workspace')closeTheme();
