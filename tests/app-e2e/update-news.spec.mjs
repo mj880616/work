@@ -7,6 +7,7 @@ import { test, expect } from '@playwright/test';
 import {serveBuiltShell} from './helpers/built-shell.mjs';
 import { openSignedIn } from './helpers/session-login.mjs';
 import {screenFind,screenFindLocator,screenTools} from './helpers/screen-find.mjs';
+import {openSettings} from './helpers/shell-navigation.mjs';
 // UPDATE-기록숨김(2026-11-28 사용자 결정 "업데이트 기록 별도로 불필요. 업데이트 소식이면 족함. 일단 숨겨놔요"): 운영자 '업데이트 기록' 화면은 입구를 뺐다
 // (계정 메뉴 줄 없음, ?view=updates → 홈). 화면 코드는 그대로라, 그 화면 안을 보는 시험은 다시 켤 때까지 screenTest(건너뜀)로 둔다.
 // 다시 켤 때: UPDATES_LOG_HIDDEN을 false로(app-router.js·view-loader.js VIEW_ALIAS의 updates:'home' 지우기, topbar-actions.js UPDATES_LOG_ENTRY=true와 함께).
@@ -59,12 +60,8 @@ async function boot(page,{operator=false,view='calendar',items=ITEMS,startOn='20
   return calls;
 }
 const phoneLike=width=>width<=760;
-async function openAccount(page,width){
-  await page.locator('#appView>.app-topline [data-account-open]:visible,#mobileMenuTab:visible').click();
-  const panel=page.locator(phoneLike(width)?'#mobileMenu':'#sidebarAccountPanel');
-  await expect(panel).toBeVisible();
-  return panel;
-}
+// UIU3(요청 3638 ① B): 이 줄은 계정 메뉴가 아니라 설정 화면(?view=settings) 줄이다(PC 오른쪽 위 [⚙ 설정], 폰 [메뉴] 창 '설정').
+const openAccount=page=>openSettings(page);
 
 for(const width of [412,880,1280])test(`이용자: 메뉴 › 업데이트 소식에 보낸 소식만, 점·숫자 없음, 열면 읽음 (${width}px)`,async({page})=>{
   test.setTimeout(60000);
@@ -73,7 +70,7 @@ for(const width of [412,880,1280])test(`이용자: 메뉴 › 업데이트 소�
   const panel=await openAccount(page,width);
   const entry=panel.locator('[data-whatsnew-open]');
   await expect(entry).toBeVisible();
-  await expect(entry).toHaveText('업데이트 소식');
+  await expect(entry.locator('.sl-label')).toHaveText('업데이트 소식');
   await expect(panel.locator('[data-updates-open]')).toBeHidden();
   await entry.click();
   const view=page.locator('#whatsnewView');
@@ -90,6 +87,8 @@ for(const width of [412,880,1280])test(`이용자: 메뉴 › 업데이트 소�
   await expect(page.locator('.un-dot,[data-new-dot],#versionNotice')).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);
   await page.screenshot({path:`${SHOTS}user-whatsnew-${width}.png`});
+  await page.goBack();
+  await expect(page.locator('#settingsView')).toBeVisible();
   await page.goBack();
   await expect(page.locator('#calendarView')).toBeVisible();
 });

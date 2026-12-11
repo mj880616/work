@@ -5,6 +5,7 @@ import { noteTrash } from './helpers/note-trash.mjs';
 import { touchDrag } from './helpers/touch-drag.mjs';
 import { treeEnter } from './helpers/tree-enter.mjs';
 import { answerAsk as askText } from './helpers/small-notice.mjs';
+import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
 
 // S69-27 (명진 11/24): 노트 [폴더] 보기
 // ① "폴더 밑에 바로 들어가있는 메모도 목록으로 보여야해 / 왼쪽은 목록 오른쪽에는 노트 내용" — PC·펼친 폴드 왼쪽 나무에 폴더 바로 아래 노트 줄(하위 폴더 먼저),
@@ -111,9 +112,9 @@ for (const width of [1280, 390]) test(`노트 삭제 → '휴지통 1' → 지�
   await expect(trashRow.locator('.ft-num')).toHaveText('0');
   // 폴더를 펼치고 노트 ⋯ [삭제].
   await treeEnter(page.locator(`${width < 761 ? '#noteRows' : '[data-nx-tree]'} [data-nx-folder="${F}"] .ft-main`), { tap: width < 761 }); // T10: 넓은 화면은 이름 + 꺾쇠
-  await press(page.locator(`[data-note-row-more="n2"]`).first());
+  await openNoteRowMenu(page, 'n2', { width });
   await press(page.locator('#noteDocMenu').getByRole('button', { name: '삭제', exact: true }));
-  await answerAsk(page, true);
+  await expect(page.locator('.kptu-ask-text')).toHaveCount(0); // K1: 묻지 않고 휴지통 + [되돌리기](LIST-DRAG 요청 3658 ⑤)
   await expect(page.locator('[data-nx-note="n2"]')).toHaveCount(0);
   await expect(trashRow.locator('.ft-num')).toHaveText('1');
   await press(trashRow);

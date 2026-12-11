@@ -1,6 +1,6 @@
 // NTK1(요청 #4081, docs/design/report-kind-group.md 4절): 사업 보고 영역 폴더를 열면 노트를 종류 묶음(정기 회의·산하조직·교섭·협의·투쟁·행동·국회·정책·기타)으로
 // 보인다. 묶음 머리 = 이름 + 개수(누르면 접기·펴기), 안은 최신(회의 일시) 위, 정기 회의 묶음은 회의 이름 묶음 노트(펼치면 회차). 보통 노트는 묶음 위.
-// 노트 ⋯ [종류 바꾸기…] → 고르면 사람 값으로 저장(report_group_by 'user')하고 그 묶음으로 옮겨 보인다. 묶음 노트는 회차 모두를 함께 바꾼다.
+// 노트 줄 메뉴(PC 우클릭·Shift+F10, 폰 ⋯) [종류 바꾸기…] → 고르면 사람 값으로 저장(report_group_by 'user')하고 그 묶음으로 옮겨 보인다. 묶음 노트는 회차 모두를 함께 바꾼다.
 // 가짜 서버(합성 노트·가짜 이름만). 폰 412·PC 1280.
 import {test, expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
@@ -77,8 +77,22 @@ async function openArea(page) {
   }
 }
 
+// 노트 줄 메뉴 열기(기준표 C11, input-kind.mjs rowDotsShown): PC 1280 마우스는 줄 끝 ⋯가 없으니 줄 우클릭(via='key'면 줄 초점 + Shift+F10),
+// 폰은 줄 끝 ⋯를 누른다. 어느 길이든 같은 #noteDocMenu가 열린다.
+async function openRowMenu(page, noteId, via = 'mouse') {
+  const row = rowsBox(page).locator(`[data-nx-note="${noteId}"]`);
+  if ((page.viewportSize()?.width || 0) > 760) {
+    await expect(row.locator('[data-note-row-more]'), 'PC 마우스 줄에는 ⋯가 없다').toHaveCount(0);
+    if (via === 'key') { await row.locator('[data-note-row]').focus(); await page.keyboard.press('Shift+F10'); }
+    else await row.locator('[data-note-row]').click({button: 'right', position: {x: 12, y: 8}});
+  } else await row.locator('[data-note-row-more]').click();
+  await expect(page.locator('#noteDocMenu [data-nx-report-kind]')).toBeVisible();
+}
+
 for (const width of [1280, 412]) {
   test.describe(`NTK1 영역 폴더 종류 묶음 — ${width}`, () => {
+    // ⋯ 판정은 폭이 아니라 입력 방식(input-kind.mjs): PC 1280 = 마우스, 폰 412 = 손가락.
+    test.use({hasTouch: width <= 760, isMobile: false});
     test('영역 폴더를 열면 보통 노트 위, 종류 묶음(빈 묶음 없음)·개수·최신 위, 정기 회의는 묶음 노트 → 펼치면 회차, 태그는 작게', async ({page}) => {
       const f = await fixture(page, width);
       await openArea(page);
@@ -101,11 +115,11 @@ for (const width of [1280, 412]) {
       expect(f.errors).toEqual([]);
     });
 
-    test('⋯ [종류 바꾸기…]: 고르면 사람 값으로 저장하고 그 묶음으로 옮겨 보인다, 사람 값이면 [자동으로 되돌리기]', async ({page}) => {
+    test('줄 메뉴(PC 우클릭·Shift+F10 / 폰 ⋯) [종류 바꾸기…]: 고르면 사람 값으로 저장하고 그 묶음으로 옮겨 보인다, 사람 값이면 [자동으로 되돌리기]', async ({page}) => {
       const f = await fixture(page, width);
       await openArea(page);
       await expect.poll(() => shape(page)).toContain('[기타 1]');
-      await rowsBox(page).locator(`[data-note-row-more="${PEND}"]`).click();
+      await openRowMenu(page, PEND);
       await page.locator('#noteDocMenu [data-nx-report-kind]').click();
       const menu = page.locator('#noteDocMenu');
       await expect(menu.locator('[data-nx-report-kind-set]')).toHaveText(['정기 회의', '산하조직', '교섭·협의', '투쟁·행동', '국회·정책', '기타'].map(x => new RegExp(x)));
@@ -115,14 +129,14 @@ for (const width of [1280, 412]) {
       await expect.poll(() => f.patches).toEqual([{ids: [mid(6)], body: {report_group: 'policy', report_group_by: 'user'}}]);
       await expect.poll(() => shape(page)).toEqual(['0008', '[정기 회의 1묶음 · 2]', '0001', '[산하조직 2]', '0004', '0005', '[교섭·협의 1]', '0006', '[국회·정책 1]', '0007']);
       // 사람 값이면 ✓와 [자동으로 되돌리기].
-      await rowsBox(page).locator(`[data-note-row-more="${PEND}"]`).click();
+      await openRowMenu(page, PEND, 'key'); // PC는 키보드 길(Shift+F10)로도 같은 메뉴
       await page.locator('#noteDocMenu [data-nx-report-kind]').click();
       await expect(menu.locator('[data-nx-report-kind-set="policy"]')).toHaveAttribute('aria-checked', 'true');
       await menu.locator('[data-nx-report-kind-set="auto"]').click();
       await expect.poll(() => f.patches.at(-1)).toEqual({ids: [mid(6)], body: {report_group: null, report_group_by: null}});
       await expect.poll(() => shape(page)).toContain('[기타 1]');
       // 묶음 노트는 회차 모두를 함께.
-      await rowsBox(page).locator(`[data-note-row-more="${SERIES}"]`).click();
+      await openRowMenu(page, SERIES);
       await page.locator('#noteDocMenu [data-nx-report-kind]').click();
       await expect(menu.locator('.nx-rk-why')).toHaveText('자동: 같은 회의 이름 2회 이상');
       await menu.locator('[data-nx-report-kind-set="action"]').click();
