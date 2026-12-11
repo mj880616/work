@@ -6,6 +6,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { pinchAt, swipeAt, settledEmptySpot, spotIn } from './helpers/pinch.mjs';
+import { openNoteFolderMenu } from './helpers/note-row-menu.mjs';
 
 test.use({ hasTouch: true });
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -64,7 +65,7 @@ test('노트 폰 412: 아래 빈 곳에서 좌우 밀기 = 보기 전환, 그 �
   const folderRow = page.locator(`#noteRows [data-nx-folder="${U(1)}"]`);
   await expect(folderRow).toBeVisible();
   // 그 폴더만(⋯ 첫 줄) → 아래 빈 곳 오므리기 = 줄 크기 작게, 그 폴더만 그대로 → [‹]로 나무.
-  await folderRow.locator('[data-nx-folder-more]').click();
+  await openNoteFolderMenu(page, U(1), { root: '#noteRows', menu: false });
   await page.locator('#noteDocMenu [data-nx-enter]').click();
   await expect(page.locator('#noteRows [data-nx-focus]')).toBeVisible();
   let spot = await emptyIn(page, '#noteRows [data-nx-focus]', '[data-nx-body]');

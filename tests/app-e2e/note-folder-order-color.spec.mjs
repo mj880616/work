@@ -5,7 +5,7 @@ import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { openNoteBlankMenu } from './helpers/note-blank-menu.mjs';
 import { treeEnter } from './helpers/tree-enter.mjs';
-import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
+import { openNoteRowMenu, openNoteFolderMenu, enterNoteFolder } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
 // S49-38 FOLDER-순서·색 ② (설계 docs/design/folder-color-order.md): 노트 폴더·노트 끌기 순서(줄 사이 = 순서 / 줄 가운데 = 넣기), 색 8가지(고르기·새로고침 뒤 유지·
 // 폴더 고르기 창·꼬리표·포스트잇 같은 색), 노트 정렬 [내가 정한 순서]일 때만 노트 끌기, 폰은 꾹 눌러 끌기, 키보드는 Alt+↑↓(S70-04: 메뉴 [위로][아래로]는 없앴다). 이름·내용은 모두 가짜.
 test.use({ hasTouch: true });
@@ -76,10 +76,10 @@ async function mouseDrag(page, from, to, zone = 'inside') {
 }
 const treeOrder = page => page.locator('[data-nx-tree] [data-nx-folder]').evaluateAll(els => els.map(el => el.dataset.nxFolder));
 const noteOrder = page => page.locator('#noteRows [data-nx-note]').evaluateAll(els => els.map(el => el.dataset.nxNote));
-const more = (page, id) => page.locator(`[data-nx-tree] [data-nx-folder-more="${id}"], #noteRows [data-nx-folder-more="${id}"]`).first();
+const more = (page, id) => ({ click: () => openNoteFolderMenu(page, id, { root: '[data-nx-tree], #noteRows', menu: false }), tap: () => openNoteFolderMenu(page, id, { root: '[data-nx-tree], #noteRows', tap: true, menu: false }) });
 const rootMenu = page => page.locator('#noteDocMenu');
 // UI-폴더누르기한규칙(S57-5): 왼쪽 나무 폴더 누르기 = 펼침만, 폴더만 보기(들어가기)는 ⋯ [이 폴더로 들어가기]
-const enterNxFolder = async (page, id) => { await page.locator(`[data-nx-tree] [data-nx-folder-more="${id}"]`).click(); await page.locator('#noteDocMenu [data-nx-enter]').click(); };
+const enterNxFolder = async (page, id) => { await enterNoteFolder(page, id, { root: '[data-nx-tree]' }); };
 async function pickColor(page, id, name) {
   await more(page, id).click();
   await rootMenu(page).locator('[data-nx-color]').click();
@@ -141,7 +141,7 @@ test.describe('PC 1440', () => {
     // ⋯ 메뉴 [이 폴더로 들어가기]도 같은 곳(다른 폴더에서 돌아오기).
     await treeEnter(page.locator(`[data-nx-tree] [data-nx-open="out"]`));
     await expect(page.locator(`[data-nx-tree] [data-nx-folder="${U(1)}"]`)).not.toHaveClass(/ft-current/);
-    await page.locator(`[data-nx-tree] [data-nx-folder-more="${U(1)}"]`).click();
+    await openNoteFolderMenu(page, U(1), { root: '[data-nx-tree]', menu: false });
     await page.locator('#noteDocMenu [data-nx-enter]').click();
     await expect.poll(noteRows).toEqual(['n1', 'n2', 'n3']);
     expect(f.writes).toEqual([]);
@@ -320,7 +320,7 @@ test.describe('폰 412', () => {
     await page.goBack(); // S70-64b: [✕] 대신 폰 뒤로가기
     await expect(page.locator('[data-nx-select-bar]')).toBeHidden();
     await page.waitForTimeout(700);
-    await page.locator(`#noteRows [data-nx-folder-more="${U(2)}"]`).tap();
+    await openNoteFolderMenu(page, U(2), { root: '#noteRows', tap: true, menu: false });
     await expect(rootMenu(page)).toBeVisible();
     // UI-폴더이름펼치기(11/24): 맨 위 [이 폴더로 들어가기], 그다음 [새 노트](NOTE-폴더메뉴새노트)·[선택].
     await expect(rootMenu(page).locator('button').first()).toHaveText('이 폴더로 들어가기');
@@ -332,7 +332,7 @@ test.describe('폰 412', () => {
     await tick(page);
     await page.waitForTimeout(700);
     // 색 고르기(폰): 동그라미 9개가 화면 안에 보이고 누르면 저장.
-    await page.locator(`#noteRows [data-nx-folder-more="${U(2)}"]`).tap();
+    await openNoteFolderMenu(page, U(2), { root: '#noteRows', tap: true, menu: false });
     await rootMenu(page).locator('[data-nx-color]').tap();
     const box = await rootMenu(page).boundingBox();
     expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(412);
@@ -370,14 +370,14 @@ test.describe('폰 412', () => {
     await expect.poll(() => noteOrder(page)).toEqual(['n3', 'n1', 'n2']);
     // 폴더 ⋯ [정렬: 수정한 날] → 다시 수정한 날 순(순서 값은 노트에 남는다).
     await tick(page); await page.waitForTimeout(700);
-    await page.locator(`#noteRows [data-nx-folder-more="${U(1)}"]`).tap();
+    await openNoteFolderMenu(page, U(1), { root: '#noteRows', tap: true, menu: false });
     await rootMenu(page).locator('[data-nx-sort-changed]').tap();
     await expect.poll(() => noteOrder(page)).toEqual(['n1', 'n2', 'n3']);
     expect(f.folders[0].note_sort).toBe('changed');
     expect(typeof f.rows.find(r => r.id === 'n3').metadata.order).toBe('number');
     // 수정한 날 순 폴더의 ⋯에는 그 줄이 없다.
     await tick(page); await page.waitForTimeout(700);
-    await page.locator(`#noteRows [data-nx-folder-more="${U(1)}"]`).tap();
+    await openNoteFolderMenu(page, U(1), { root: '#noteRows', tap: true, menu: false });
     await expect(rootMenu(page).locator('[data-nx-sort-changed]')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await cdp.detach();
