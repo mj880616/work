@@ -19,12 +19,13 @@ function coloredServer(){
   for(const ev of state.events)if(COLORS[ev.id])ev.color=COLORS[ev.id];
   return state;
 }
-async function open(page,{width,view='month',target='calendar',dark=false}){
+async function open(page,{width,view='month',target='calendar',dark=false,hold=null}){
   await page.setViewportSize({width,height:width<=760?900:844});
   if(dark)await page.emulateMedia({colorScheme:'dark'});
   await page.clock.setFixedTime(new Date('2026-11-10T00:00:00Z'));
   await installViewPrefsServer(page,{calendar_view:view});
   await installServer(page,coloredServer(),{base:BASE});
+  await hold?.(page); // 가짜 서버 뒤에 등록해야 먼저 받는다(나중 등록이 우선)
   await openSignedIn(page, BASE+'/app/?view='+target, 'qa@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
 }
@@ -63,6 +64,21 @@ test('하루 목록 창: 일정 줄도 꽉 찬 색',async({page})=>{
   await expect(page.locator('#calendarDayModal')).toBeVisible();
   await expectSolid(page,'#calendarDayList','done1',COLORS.done1);
   await expectSolid(page,'#calendarDayList','todo2',COLORS.todo2);
+});
+
+// STAB-main간헐(#4112): 화면 준비 뒤 구글 일정 대답이 늦으면, 그 사이 연 하루 목록 창이 끝까지 비어 있었다(main 시험 간헐 실패의 원인).
+// 대답 전에 연 창은 일정이 온 뒤 첫 그리기에서 같은 줄로 채워진다.
+test('하루 목록 창: 일정이 오기 전에 열어도 일정이 오면 꽉 찬 색 줄로 채워진다',async({page})=>{
+  let release;const gate=new Promise(r=>{release=r});
+  await open(page,{width:412,hold:p=>p.route(u=>u.pathname==='/functions/v1/google-calendar'&&u.searchParams.get('action')==='events',async r=>{await gate;return r.fallback()})});
+  await expect(page.locator('#calendarGrid [data-google-event]')).toHaveCount(0);
+  await page.locator('.cal-cell[data-date="2026-11-10"] .cal-day').first().click();
+  await expect(page.locator('#calendarDayModal')).toBeVisible();
+  await expect(page.locator('#calendarDayList [data-wait]')).toBeVisible();
+  release();
+  await expectSolid(page,'#calendarDayList','done1',COLORS.done1);
+  await expectSolid(page,'#calendarDayList','todo2',COLORS.todo2);
+  await expect(page.locator('#calendarDayList [data-wait]')).toHaveCount(0);
 });
 
 test('목록 보기: 색 띠는 같은 톤 낮춘 색',async({page})=>{

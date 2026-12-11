@@ -91,8 +91,10 @@ function render(next){
   title.innerHTML=`<span class="calendar-title-full" aria-hidden="true">${full}</span><span class="calendar-title-compact" aria-hidden="true">${year}<span class="calendar-title-month">${seoulParts(first).month+1}월</span></span>`;
   paintOther(first,view==='month'?new Date(addSeoulDays(seoulDate(seoulParts(first).year,seoulParts(first).month+1),-1).getTime()):end);
   if(view==='month')return window.KPTUCalendarMonthView?.render(next);
-  if(view==='week')return renderWeek(next,{start:weekStart,tasks:shownTasks()});
-  renderList(next,{start,days,tasks:shownTasks(),busy,error,more});
+  const drawn=view==='week'?renderWeek(next,{start:weekStart,tasks:shownTasks()}):renderList(next,{start,days,tasks:shownTasks(),busy,error,more});
+  // STAB-main간헐: 일정이 오기 전에 연 그날 창(주간 '+n'·[이날 하루 보기])은 이 그리기의 같은 줄로 다시 채운다.
+  window.KPTUCalendarDayOverflow?.refresh?.(date=>dayItems(next,date,shownTasks()));
+  return drawn;
 }
 const paint=()=>window.__KPTU_RENDER_CALENDAR__?.();
 function reset(){revision++;pendingDays=0;days=14;busy=false;error=false}
