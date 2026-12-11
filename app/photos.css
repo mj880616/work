@@ -49,6 +49,7 @@
 .photos-src-menu .photos-src-why{ margin-left:auto; padding-left:6px; font-size:11px; color:var(--kptu-muted); }
 .photos-src-menu button[data-problem] .photos-src-why{ color:var(--kptu-danger); }
 .photos-src-menu .photos-src-od{ border-top:var(--ds-line-width,.5px) solid var(--ds-line); border-radius:0; color:var(--kptu-muted); }
+.photos-src-menu .photos-src-od + .photos-src-od{ border-top:0; }
 .photos-src-menu .photos-sort-ck{ display:inline-block; width:1.2em; color:var(--ds-kind-other-ink,currentColor); }
 .photos-head-menu .photos-menu-size{ display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:36px; padding:0 6px 0 10px; font-size:13px; }
 .photos-head-menu .photo-size{ box-sizing:border-box; display:inline-flex; height:var(--ds-compact-height,32px); background:var(--kptu-surface); border:var(--ds-line-width,.5px) solid var(--ds-line); border-radius:var(--ds-radius-control,8px); overflow:hidden; }

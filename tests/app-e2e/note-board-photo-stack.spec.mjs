@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { deflateSync, crc32 } from 'node:zlib';
 
 // BOARD-사진붙이기 ①(요청 #3673, 사용자 2026-12-11 결정 '추천대로' — docs/design/approved/board-photo-stack-crop.html ①A):
 // 보드 사진 카드를 다른 사진 카드의 위·아래 가장자리(높이 1/4)에 놓으면 보라 가로선이 보이고, 놓으면 같은 폭으로 붙어 한 묶음이 된다.
@@ -12,7 +13,15 @@ test.use({ hasTouch: true });
 test.describe.configure({ timeout: 60000 });
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const BID = 'bstack01';
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+// 지어낸 사진(가로 400 × 세로 200, 왼쪽 반 · 오른쪽 반 색이 다름) — 자르기 창이 실제 크기로 읽는다.
+function makePng(w, h) {
+  const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td) >>> 0); return Buffer.concat([len, td, crc]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = y * (w * 3 + 1) + 1 + x * 3; raw[o] = x < w / 2 ? 120 : 200; raw[o + 1] = 160; raw[o + 2] = x < w / 2 ? 200 : 90; }
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+const PNG = makePng(400, 200);
 
 async function fixture(page, width) {
   await page.setViewportSize({ width, height: 860 });
@@ -227,5 +236,81 @@ test('폰: 사진을 눌러 고른 뒤 모서리 손잡이를 손가락으로 �
   const q = place(rows, 'p3');
   expect(q.w).toBe(q.h); // 정사각 사진은 정사각 그대로
   await expect(page.locator('[data-note-detail]')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+// ---- ③ 자르기(사용자 결정 ③ '원본 그대로, 자른 자리만 저장') ----
+const cropModal = page => page.locator('#noteCropModal');
+const cropOf = (rows, id) => rows.find(r => r.id === id).metadata.boards[BID].crop ?? null;
+
+test('PC: 고른 사진 막대 [자르기]·우클릭 [자르기] → 노트 자르기 창, 1:1 적용 = 자른 자리만 저장·폭 그대로 높이만, 묶음 아래 사진 따라감, [처음으로]·Ctrl+Z (1280)', async ({ page }) => {
+  const { errors, rows } = await fixture(page, 1280);
+  // p2를 p1 아래에 붙여 묶음으로.
+  await mouseDrag(page, await center(card(page, 'p2')), await edge(card(page, 'p1'), 'bottom')); await page.mouse.up();
+  await expect.poll(() => place(rows, 'p2').stack).not.toBe(null);
+  await card(page, 'p1').click();
+  await expect(page.locator('[data-nb-bar-crop]')).toBeVisible();
+  await page.locator('[data-nb-bar-crop]').click();
+  await expect(cropModal(page)).toBeVisible();
+  await expect(cropModal(page).locator('[data-ncrop-stage]')).toBeVisible(); // 사진을 읽음
+  await expect(cropModal(page).locator('[data-ncrop-reset]')).toHaveText('처음으로'); // 자르지 않은 꽉 찬 틀로
+  await cropModal(page).locator('[data-ncrop-ratio="1:1"]').click();
+  await cropModal(page).locator('[data-sfm-ok]').click();
+  await expect(cropModal(page)).toBeHidden();
+  // 400×200 사진의 가운데 정사각 = {x .25, w .5}. 폭 200 그대로 → 높이 200, 아래 사진은 그만큼 내려감(빈틈 없음).
+  await expect.poll(() => cropOf(rows, 'p1')).toEqual({ x: 0.25, y: 0, w: 0.5, h: 1 });
+  await expect.poll(() => place(rows, 'p2').y).toBe(340);
+  expect(place(rows, 'p1')).toMatchObject({ x: 60, y: 140, w: 200, h: 200 });
+  expect(place(rows, 'p2')).toMatchObject({ x: 60, y: 340, w: 200 });
+  // 보드에는 자른 부분만: 그림이 칸보다 크게(2배 폭) 그려지고 왼쪽으로 밀려 있다.
+  const img = card(page, 'p1').locator('.nb-photo-img');
+  await expect(img).toBeVisible();
+  const [cb, ib] = [await box(card(page, 'p1').locator('.nb-photo')), await box(img)];
+  expect(ib.width / cb.width).toBeGreaterThan(1.9);
+  expect(ib.x).toBeLessThan(cb.x - cb.width * 0.4);
+  // 되돌리기 = 자르기 전(높이 100, 아래 사진 제자리), 다시 = 다시 자름.
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => cropOf(rows, 'p1')).toBe(null);
+  await expect.poll(() => place(rows, 'p2').y).toBe(240);
+  expect(place(rows, 'p1').h).toBe(100);
+  await page.keyboard.press('Control+y');
+  await expect.poll(() => cropOf(rows, 'p1')).toEqual({ x: 0.25, y: 0, w: 0.5, h: 1 });
+  // 우클릭 메뉴 [자르기] → 다시 열면 저장한 자리에서 시작, [처음으로] → 적용 = 자른 자리 지움·원래 비율.
+  // 시험 시계는 멈춰 있다(home-entry setFixedTime) — 끈 바로 뒤 우클릭을 끌기 끝으로 보는 0.4초를 지나게 시계를 1초 앞으로.
+  const now = await page.evaluate(() => Date.now()); await page.clock.setFixedTime(new Date(now + 1000));
+  const rc = await center(card(page, 'p1'));
+  await page.mouse.click(rc.x, rc.y, { button: 'right' });
+  await page.locator('[data-nbb-crop]').click();
+  await expect(cropModal(page).locator('[data-ncrop-stage]')).toBeVisible();
+  await expect(cropModal(page).locator('[data-ncrop-size]')).toHaveText(/200 × 200/);
+  await cropModal(page).locator('[data-ncrop-reset]').click();
+  await cropModal(page).locator('[data-sfm-ok]').click();
+  await expect.poll(() => cropOf(rows, 'p1')).toBe(null);
+  await expect.poll(() => place(rows, 'p2').y).toBe(240);
+  expect(place(rows, 'p1')).toMatchObject({ w: 200, h: 100 });
+  expect(errors).toEqual([]);
+});
+
+test('폰: 사진을 눌러 고른 뒤 막대 [자르기] → 화면 가득 자르기 창, 4:3 적용 = 높이만 바뀜, 취소는 그대로 (412)', async ({ page }) => {
+  const { errors, rows } = await fixture(page, 412);
+  const c = await center(card(page, 'p3'));
+  await page.touchscreen.tap(c.x, c.y);
+  await expect(page.locator('[data-nb-bar-crop]')).toBeVisible();
+  // 취소 = 바뀌지 않음.
+  await page.locator('[data-nb-bar-crop]').click();
+  await expect(cropModal(page).locator('[data-ncrop-stage]')).toBeVisible();
+  const mb = await box(cropModal(page).locator('.sfm-card'));
+  expect(mb.width).toBeGreaterThan(400); // 폰은 화면 가득
+  await page.keyboard.press('Escape');
+  await expect(cropModal(page)).toBeHidden();
+  expect(cropOf(rows, 'p3')).toBe(null);
+  await page.locator('[data-nb-bar-crop]').click();
+  await expect(cropModal(page).locator('[data-ncrop-stage]')).toBeVisible();
+  await cropModal(page).locator('[data-ncrop-ratio="4:3"]').click();
+  await cropModal(page).locator('[data-sfm-ok]').click();
+  // 400×200 → 4:3 가장 큰 가운데 틀 = 267×200 → 폭 120 그대로, 높이 90.
+  await expect.poll(() => cropOf(rows, 'p3')).not.toBe(null);
+  expect(place(rows, 'p3')).toMatchObject({ w: 120, h: 90 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   expect(errors).toEqual([]);
 });

@@ -52,6 +52,8 @@ test('사업 보고 묶음(하위가 모두 회차 노트)은 회차 날짜 최�
   assert.ok(!isReportNote(kid(A, '1')));
   assert.deepEqual(endOrder(kids).map(k => k.id[0]), ['b', 'c', 'a']);
   assert.deepEqual(types(placeSubnotes(null, kids).value), ['sub:b', 'sub:c', 'sub:a']);
+  // NTB3: 묶음 노트 맨 위 빈 줄(서버가 만들 때 둠)은 회차 블록을 붙여도 남는다 — 눌러 바로 쓰는 자리.
+  assert.deepEqual(types(placeSubnotes(doc({type: 'paragraph', attrs: {style: 'body2'}}), kids).value), ['p:', 'sub:b', 'sub:c', 'sub:a']);
   // 보통 노트가 하나라도 섞이면 만든 차례.
   assert.deepEqual(endOrder([...kids, kid(X, '0')]).map(k => k.id[0]), ['a', 'b', 'c', 'd']);
 });

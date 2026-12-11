@@ -79,7 +79,7 @@ import { pastedText, pastePlace, nextPastePlace, BOARD_CLIP, copyBoxes, readClip
 import { HANDLES, HANDLE_NAMES, FRAME_LIMITS, SNAP_PX, resizeRect, snapMove, arrowStep, sizePatch } from './note-board-frame-model.mjs';
 import { cardLabel, placeFields } from './note-board-model.mjs';
 import { canSwap, swapPlan } from './note-board-swap-model.mjs';
-import { stackIdsOf, stackZone, stackPlan, pullPlan, applyStack, stackFrame, photoHandles, ratioResize, stackResize } from './note-board-stack-model.mjs'; // BOARD-사진붙이기(요청 3673)
+import { stackIdsOf, stackZone, stackPlan, pullPlan, applyStack, stackFrame, photoHandles, ratioResize, stackResize, cropPlan } from './note-board-stack-model.mjs'; // BOARD-사진붙이기(요청 3673)
 import { isPointEnd, pointRect, endPatch, SHAPE_NAMES as LINE_SHAPE_NAMES } from './note-board-links-model.mjs';
 import { isFree, SHAPE_KINDS, SHAPE_KIND_NAMES, PALETTE, NONE, STROKE_WIDTHS, ALPHAS, ALIGNS, ALIGN_NAMES, LINE_KINDS, LINE_KIND_NAMES,
   colorVar, lineVar, decorStyle, lookAttrs, shapeSvgPoints, zFront, zBack, zIndexes, duplicateSpec, newShapeSpec, newLineSpec } from './note-board-decor-model.mjs';
@@ -118,6 +118,7 @@ const barHtml = () => `<div class="nb-node-bar" data-nb-bar role="toolbar" aria-
   + barBtn('data-nb-map data-nb-bar-child', '+ 하위', '하위 가지 (Tab)')
   + barBtn('data-nb-map data-nb-bar-sibling', '+ 형제', '형제 가지 (Enter)')
   + barBtn('data-nb-bar-edit', '수정', '글 수정 (F2)')
+  + barBtn('data-nb-bar-crop hidden', '자르기', '사진 자르기 (원본은 그대로)') // BOARD-사진붙이기 ③: 사진 카드만
   + barBtn('data-nb-bar-unstack hidden', '묶음에서 빼기', '이 사진만 묶음에서 빼기') // BOARD-사진붙이기: 사진 묶음 안 사진만
   + barBtn('data-nb-bar-del', '삭제', '삭제 (Delete)')
   + barBtn('data-nb-bar-open="more" aria-expanded="false" aria-label="더 보기"', '…', '앞으로 · 뒤로 · 복제 · 투명도 · 자동 배치로 · 크기 자동 · 가지 떼기 · 노트로 만들기 · 이 가지만 보기') // 메뉴가 아니라 아래 한 줄 펼치기(…)
@@ -370,7 +371,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     const tone0 = Number.isInteger(p.color) ? (p.color >= 0 && p.color <= 7 ? ` data-tone="${p.color}"` : '') : ` data-tone="${folderTone(info.folderId)}"${info.color ? ` data-fc="${info.color}"` : ''}`;
     const plain = !info.locked && !info.photo, tone = plain ? '' : tone0; // S87-09 A안: 노트·파일 카드 = 아이콘 + 제목 글자만(상자·테두리·배경 없음). 사진·잠긴 카드는 그대로.
     const look = plain ? '' : decorStyle(p);
-    return `<div class="nb-card${info.photo && !info.locked ? ' nb-card-photo' : ''}${info.file && !info.locked ? ' nb-card-file' : ''}${plain ? ' nb-card-plain' : ''}${info.picked ? ' nb-picked' : ''}${sel ? ' nb-sel' : ''}${multi.has(note.id) ? ' nb-multi' : ''}${focusSet?.has(note.id) ? ' nb-in-focus' : ''}${info.locked ? ' nb-locked' : ''}"${info.locked ? ' data-nb-locked' : ''}${alias ? ' data-nb-alias' : ''}${p.w || p.h ? ' data-nb-sized' : ''} data-nb-card="${esc(note.id)}"${stackOf(note.id).length > 1 ? ' data-nb-stacked' : ''}${lookAttrs(p)}${tone} style="left:${p.x}px;top:${p.y}px;z-index:${p.z + 1}${size}${look ? ';' + look : ''}"><button type="button" class="nb-open" data-note-row="${esc(note.id)}"${opts.pickActive ? ` aria-pressed="${!!info.picked}"` : ''} aria-roledescription="노트 카드" title="${esc(tip)}"${alias ? ` aria-description="${esc(`보드에 보일 글자 — 노트: ${info.title}`)}"` : ''}>${info.locked ? `<span class="nb-title nb-lock">${LOCK_ICON}<span class="a11y-only">${esc(info.title)}</span></span>` : info.photo ? `<span class="nb-photo" data-nb-photo="${esc(info.photo.drive_file_id)}"></span><span class="a11y-only">${esc(shown)}</span>` : info.file ? fileCellHtml(info.file, esc, alias) : `${NOTE_CARD_ICON}<span class="nb-title">${esc(shown)}</span>`}</button>${opts.pickActive ? '' : cardSides(note.id).map(s => `<span class="nb-h nb-h-${s}" data-nb-handle="${s}" aria-hidden="true"></span>`).join('') + resizeHtml(photoHandles(places, note.id, isPhotoCard, HANDLES))}</div>`;
+    return `<div class="nb-card${info.photo && !info.locked ? ' nb-card-photo' : ''}${info.file && !info.locked ? ' nb-card-file' : ''}${plain ? ' nb-card-plain' : ''}${info.picked ? ' nb-picked' : ''}${sel ? ' nb-sel' : ''}${multi.has(note.id) ? ' nb-multi' : ''}${focusSet?.has(note.id) ? ' nb-in-focus' : ''}${info.locked ? ' nb-locked' : ''}"${info.locked ? ' data-nb-locked' : ''}${alias ? ' data-nb-alias' : ''}${p.w || p.h ? ' data-nb-sized' : ''} data-nb-card="${esc(note.id)}"${stackOf(note.id).length > 1 ? ' data-nb-stacked' : ''}${lookAttrs(p)}${tone} style="left:${p.x}px;top:${p.y}px;z-index:${p.z + 1}${size}${look ? ';' + look : ''}"><button type="button" class="nb-open" data-note-row="${esc(note.id)}"${opts.pickActive ? ` aria-pressed="${!!info.picked}"` : ''} aria-roledescription="노트 카드" title="${esc(tip)}"${alias ? ` aria-description="${esc(`보드에 보일 글자 — 노트: ${info.title}`)}"` : ''}>${info.locked ? `<span class="nb-title nb-lock">${LOCK_ICON}<span class="a11y-only">${esc(info.title)}</span></span>` : info.photo ? `<span class="nb-photo" data-nb-photo="${esc(info.photo.drive_file_id)}"${p.crop ? ` data-nb-crop style="--nb-cx:${p.crop.x};--nb-cy:${p.crop.y};--nb-cw:${p.crop.w};--nb-ch:${p.crop.h}"` : ''}></span><span class="a11y-only">${esc(shown)}</span>` : info.file ? fileCellHtml(info.file, esc, alias) : `${NOTE_CARD_ICON}<span class="nb-title">${esc(shown)}</span>`}</button>${opts.pickActive ? '' : cardSides(note.id).map(s => `<span class="nb-h nb-h-${s}" data-nb-handle="${s}" aria-hidden="true"></span>`).join('') + resizeHtml(photoHandles(places, note.id, isPhotoCard, HANDLES))}</div>`;
   };
   // BOARD-사진붙이기: 묶음 안 사진은 맞닿은 변(위 사진의 아래·아래 사진의 위)의 연결점을 두지 않는다 — 옆 사진 위로 튀어나와 그 사진을 누르면 선 긋기가 시작되던 것.
   const cardSides = id => { const sk = stackOf(id), i = sk.length > 1 ? sk.indexOf(id) : -1; return i < 0 ? SIDES : SIDES.filter(s => !(s === 'top' && i > 0) && !(s === 'bottom' && i < sk.length - 1)); };
@@ -789,9 +790,11 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
       if (barOpen === 'more') barOpen = null;
       noteBtn.hidden = false; noteBtn.dataset.noteRowMore = tg.id;
       bar.querySelector('[data-nb-bar-unstack]').hidden = !(tg.photo && stackOf(tg.id).length > 1);
+      bar.querySelector('[data-nb-bar-crop]').hidden = !(isPhotoCard(tg.id) && photoUrl);
     } else {
       noteBtn.hidden = true; delete noteBtn.dataset.noteRowMore;
       bar.querySelector('[data-nb-bar-unstack]').hidden = true;
+      bar.querySelector('[data-nb-bar-crop]').hidden = true;
       bar.querySelectorAll('[data-nb-map]').forEach(b => { b.hidden = !map; });
       bar.querySelectorAll('[data-nb-decor]').forEach(b => { b.hidden = !decor; });
       // 글자는 모양 없음. 도형은 도형 모양, 상자는 상자 모양.
@@ -869,6 +872,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (b.hasAttribute('data-nb-bar-child') || b.hasAttribute('data-nb-bar-sibling')) { addChild(id); return; } // 카드는 늘 뿌리 — 형제도 하위로(상자 뿌리와 같음)
     if (b.hasAttribute('data-nb-bar-edit')) { onCardLabel?.(id, b); return; }
     if (b.hasAttribute('data-nb-bar-unstack')) { unstack(id); return; }
+    if (b.hasAttribute('data-nb-bar-crop')) { void cropCard(id, b); return; }
     if (tg.locked || tg.photo) return;
     const num = v => (v === '' ? null : Number(v));
     let patch = null;
@@ -1124,6 +1128,20 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   function unstack(id) {
     const plan = pullPlan(places, id, {isPhoto:isPhotoCard}); if (!plan) return;
     applyCardChanges(plan, {label:'묶음에서 빼기', front:[id]});
+  }
+  // ③ 자르기(사용자 결정 ③ '원본 그대로, 자른 자리만'): 노트 자르기 창(note-image-crop.js openImageCrop, rectOnly)을 그대로 쓰고,
+  // 자른 자리(비율 네 개)만 카드 자리 값 crop에 저장한다 — 새 사진·올리기 없음. 폭은 그대로 높이만 바뀌고, 묶음 안이면 아래 사진이 따라 움직인다.
+  async function cropCard(id, trigger = null) {
+    const info = infoOf.get(id), p = places.get(id), bk = key;
+    if (!isPhotoCard(id) || !photoUrl || !p || opts.pickActive) return false;
+    const {openImageCrop} = await import('./note-image-crop.js');
+    const out = await openImageCrop({trigger:trigger || cardEls.get(id)?.querySelector('.nb-open') || box, rectOnly:true, start:p.crop || null,
+      load:() => Promise.resolve(photoUrl(id, info.photo.drive_file_id))});
+    if (!out || key !== bk || !places.has(id)) return false;
+    const now = places.get(id);
+    if (JSON.stringify(now.crop || null) === JSON.stringify(out.crop || null)) return false;
+    const plan = cropPlan(places, id, out.crop, out.aspect, isPhotoCard);
+    return !!plan && applyCardChanges(plan, {label:out.crop ? '사진 자르기' : '자르기 처음으로'});
   }
   // 고른 사진이 묶음에 있으면 묶음 바깥 점선 테두리(그리기만, 누르기는 아래 카드로).
   function paintStackFrame() {
@@ -2708,6 +2726,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     places: () => new Map(places),
     view: () => ({...view}),
     focusCard, centerPoint,
+    cropCard:(id, trigger) => cropCard(id, trigger), // BOARD-사진붙이기 ③: 카드 우클릭 메뉴 [자르기](basket-notes.js)
     setFind, goToText, focusBranch, focusAll, refreshMini:paintMiniOpen,
     // S70-32 ③ 내보내기: 고르기·막대를 닫고 [맞추기](모든 칸이 보이게)로 그린 뒤, 판(보드 좌표 그대로)과 모든 칸을 감싸는 범위를 돌려준다.
     // 사진 칸은 받는 중이면 잠깐(5초까지) 기다린다. 화면 보기는 내보낸 뒤에도 맞추기 그대로(사용자가 [맞추기]를 누른 것과 같음).
