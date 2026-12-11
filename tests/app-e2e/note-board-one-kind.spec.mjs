@@ -20,6 +20,8 @@ const lookOf = l => l.evaluate(el => {
 const barLabels = page => bar(page).locator('.nb-bar-main > button').evaluateAll(bs => bs.filter(b => !b.hidden && b.getClientRects().length).map(b => b.textContent.trim()));
 const CARD_BAR = ['글자', '가−', '가+', '+ 하위', '+ 형제', '수정', '삭제', '…']; // S87-09b: 아이콘 + 제목 카드는 색·테두리·모양이 그려지지 않아 막대에도 없다
 const FULL = ['색', '테두리', '글자', '모양', '가−', '가+', '+ 하위', '+ 형제', '수정', '삭제', '…'];
+// BOARD-공통동작(B25): 손가락으로 고른 막대에는 [삭제] 앞에 [복사][붙여넣기][복제](키보드 Ctrl+C·V·D 대신) — 상자·카드 같음.
+const touchBar = list => list.flatMap(l => (l === '삭제' ? ['복사', '붙여넣기', '복제', l] : [l]));
 const cardPlace = (rows, id = 'n1') => rows.find(r => r.id === id).metadata.boards[BID];
 
 async function addBox(page, text) {
@@ -170,8 +172,8 @@ test('폰 412: [+ 상자]·[+ 하위]·노트 카드가 같은 모양·같은 �
   const boxBar = await barLabels(page);
   await unselect();
   await choose(page, card, true);
-  expect(await barLabels(page)).toEqual(CARD_BAR);
-  expect(boxBar).toEqual(FULL);
+  expect(await barLabels(page)).toEqual(touchBar(CARD_BAR));
+  expect(boxBar).toEqual(touchBar(FULL));
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await bar(page).locator('[data-nb-bar-del]').tap();
   await expect(card).toHaveCount(0);
