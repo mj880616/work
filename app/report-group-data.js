@@ -38,7 +38,8 @@ export async function setReportGroup(ids, group, rt = window.KPTURuntime) {
 // 실패(AI 꺼짐·한도)는 조용히 넘긴다: 그 보고는 기타 묶음에 그대로 있고 ⋯ [종류 바꾸기…]로 고를 수 있다.
 let asked = false;
 export function askReportGroupAi(meetings, rt = window.KPTURuntime) {
-  if (asked || !(meetings instanceof Map) || ![...meetings.values()].some(m => m && m.report_group_by == null)) return false;
+  // 종류 칸을 실제로 받은 보고 중 아직 못 정한 것(report_group_by가 null로 온 것)이 있을 때만. 칸이 없는 답(적용 전·다른 모양)으로는 부르지 않는다.
+  if (asked || !(meetings instanceof Map) || ![...meetings.values()].some(m => m && Object.hasOwn(m, 'report_group_by') && m.report_group_by === null)) return false;
   asked = true;
   void Promise.resolve().then(() => rt.api('/functions/v1/ai-assist', {method: 'POST', body: {kind: 'report_group'}, singleFlight: false})).catch(() => {});
   return true;
