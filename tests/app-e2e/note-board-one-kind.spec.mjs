@@ -38,7 +38,12 @@ async function choose(page, l, touch) {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   } else if (touch) await page.touchscreen.tap(c.x, c.y);
   else if (isCard) await l.locator('.nb-open').focus();
-  else await page.mouse.click(c.x, c.y);
+  else { // 흔들림 이슈 4076: 앞 칸을 만들며 판이 움직이면 이 칸이 판 위 도구 줄(배율 단추) 밑·화면 밖으로 가 누름이 도구 줄로 갔다 — 칸이 실제로 보이는 곳을 누른다.
+    const seen = () => l.evaluate(el => { const r = el.getBoundingClientRect(); for (const fy of [0.5, 0.3, 0.7]) for (const fx of [0.5, 0.25, 0.75, 0.1, 0.9]) { const x = r.left + r.width * fx, y = r.top + r.height * fy, hit = document.elementFromPoint(x, y); if (hit && el.contains(hit)) return { x, y }; } return null; });
+    let pt = await seen();
+    if (!pt) { await page.locator('[data-nb-fit]').click(); await expect.poll(seen).not.toBeNull(); pt = await seen(); } // 도구 줄 밑·화면 밖이면 [맞추기]로 모두 보이게(사람이 하는 대로)
+    await page.mouse.click(pt.x, pt.y);
+  }
   await expect(bar(page)).toBeVisible();
 }
 // 마우스로 끌기(왼쪽으로 dx).
