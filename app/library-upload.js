@@ -51,6 +51,7 @@ import {viewPrefs} from './view-prefs.js';
 import {mountLibraryCardSize} from './library-pane-size.js'; // S69-29 한 칸 탐색기: 나무 폭·카드 높이 끌기
 import {createLibraryTwo} from './library-two-pane.js';
 import {iconHtml,treeIconHtml} from './tree-icons.js';
+import {patchHtml} from './dom-patch.mjs';
 import {ftBindTreeArrows,ftKeepPlace,ftExplorePress} from './folder-tree-press.mjs'; // UI-폴더누르기한규칙: 폴더 누르기 = 그 자리 펼치기·접기(들어가지 않음), ←/→
 import {ftFolderRowHtml} from './folder-tree-ui.mjs'; // 공용 폴더 줄(노트·파일·사진과 같은 부품)
 import {createBulkEditor,BULK_FIELDS,bulkChoices,commonValue,bulkResultText,rangeIds} from './library-bulk.js';
@@ -1224,7 +1225,8 @@ function luRenderFolderNav(tree){
   // UI-폴더펼치면위로(S61-7): 스크롤 상자(.lu-fnav-in)는 그대로 두고 안쪽 줄만 바꾼다 — 통째로 바꾸면 새 상자가 맨 위부터 보였다.
   let inner=nav.querySelector(':scope > .lu-fnav-in');
   if(!inner){nav.innerHTML='<div class="lu-fnav-in" role="tree" aria-label="업무 자료 폴더 나무"></div>';inner=nav.firstElementChild}
-  inner.innerHTML=`${top}${out}${rows.join('')}`;
+  // FILES-기억목록(요청 4266): 같은 줄은 같은 노드로 두고 바뀐 줄만 고친다(공용 dom-patch.mjs) — 다시 그려도 누르던 줄·펼침·초점이 튀지 않게.
+  patchHtml(inner,`${top}${out}${rows.join('')}`);
   size();
 }
 // S51-25 FOLDER-PC나무 → UI-폴더누르기한규칙(S57-5): 줄(이름·아이콘) 누르기 = 오른쪽은 그대로 두고 그 자리에서 펼치기·접기만(세모 없음). 들어가기 = 우클릭 [이 폴더로 들어가기].

@@ -252,6 +252,10 @@ export function purgeConfirmText(row) {
   if (row.kind === READING_TRASH_KIND) {
     return `“${row.name}” 글을 영구 삭제할까요?\n그은 밑줄·메모는 노트에 남고, 글은 되돌릴 수 없어요.`;
   }
+  if (row.kind === 'repeat_track') {
+    // HAB-지우기(요청 4285): 꾸준히 항목. child_count = 함께 숨은 '했음' 날 수(서버 app_trash_list).
+    return `“${row.name}”을(를) 영구 삭제할까요?\n${row.child_count ? `기록 ${row.child_count}일도 함께 삭제되고 ` : ''}되돌릴 수 없어요.`;
+  }
   if (row.kind === 'share_page') {
     return `“${row.name}” 공유 페이지를 영구 삭제할까요?\n페이지·링크${row.file_count ? `·사진 ${row.file_count}장` : '·사진'}이 모두 삭제되고 되돌릴 수 없어요.`;
   }
