@@ -25,6 +25,21 @@ const sheetHost = () => document.querySelector('#appView') || document.body;
 export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
   const S = {key: '', status: 'idle', tracks: [], checks: new Map(), from: '', to: '', day: '', field: '', seq: 0};
   let sheet = null; // {panel, close, month, form:{mode,id}|null, focus}
+  // 빠른 입력 칸(줄 아래 한 줄)도 뒤로가기의 한 겹이다(설계 15-1, P2·B1): 열면 같은 주소로 기록 한 칸을 쌓고, 뒤로가기 = 칸만 닫힘(값은 이미 저장).
+  // 사람이 닫으면(✕·칩) 그 칸을 history.back()으로 걷고, 날을 바꿔 저절로 닫힐 때는 주소를 움직이지 않도록 칸 표시만 지운다(replaceState).
+  const BACK_KEY = 'kptuRepeatField';
+  let backTok = '', backSeq = 0;
+  const armBack = () => { if (backTok) return; backTok = `rf-${++backSeq}`; try { history.pushState({...history.state, [BACK_KEY]: backTok}, '', location.href); } catch { backTok = ''; } };
+  function dropBack({user = false} = {}) {
+    if (!backTok) return;
+    const t = backTok; backTok = '';
+    if (history.state?.[BACK_KEY] !== t) return;
+    if (user) { history.back(); return; }
+    const st = {...history.state}; delete st[BACK_KEY];
+    try { history.replaceState(st, '', location.href); } catch { /* 기록 칸 표시만 */ }
+  }
+  window.addEventListener('popstate', event => { if (backTok && event.state?.[BACK_KEY] !== backTok) { backTok = ''; if (S.field) { S.field = ''; draw(); } } });
+  const closeField = () => { S.field = ''; dropBack({user: true}); };
 
   const active = () => S.tracks.filter(t => !t.archived_at);
   const doneSet = id => { const m = S.checks.get(id); return new Set(m ? m.keys() : []); };
@@ -50,7 +65,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
 
   function render(day, {hidden = false} = {}) {
     S.day = day;
-    if (hidden || isOff()) { S.field = ''; host.hidden = true; host.replaceChildren(); return; }
+    if (hidden || isOff()) { S.field = ''; dropBack(); host.hidden = true; host.replaceChildren(); return; }
     const fresh = S.status === 'ok' && S.key === scope() && day >= S.from && day <= S.to;
     if (!fresh && S.status !== 'loading') void load(day); // 받는 동안에는 줄 자리만 — 받으면 load가 그린다
     draw();
@@ -85,6 +100,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     }
     const ft = S.field && list.find(t => t.id === S.field && checkOf(t.id, day) && Object.keys(t.fields || {}).length);
     if (!ft) S.field = '';
+    if (ft) armBack(); else dropBack();
     const keep = host.querySelector('[data-repeat-chips]')?.scrollLeft || 0;
     const focusChip = document.activeElement?.closest?.('[data-repeat-chip]')?.dataset.repeatChip;
     host.innerHTML = `<div class="hrp-line" data-repeat-line role="group" aria-label="꾸준히" aria-busy="${S.status === 'loading'}"><span class="hrp-head">꾸준히</span>${body}</div>${ft ? fieldHtml(ft, day) : ''}`;
@@ -95,7 +111,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
   async function toggle(id, day, {from = 'line'} = {}) {
     const t = S.tracks.find(x => x.id === id); if (!t) return;
     const was = checkOf(id, day);
-    if (was) { dropCheck(id, day); if (S.field === id) S.field = ''; }
+    if (was) { dropCheck(id, day); if (S.field === id) closeField(); }
     else { putCheck({track_id: id, day, num: null, minutes: null, memo: null}); if (from === 'line' && Object.keys(t.fields || {}).length) S.field = id; }
     draw(); paintSheet();
     try {
@@ -138,7 +154,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     if (b.matches('[data-repeat-open]')) { openSheet({trigger: b}); return; }
     if (b.matches('[data-repeat-new]')) { openSheet({trigger: b, form: {mode: 'new'}}); return; }
     if (b.matches('[data-repeat-retry]')) { S.status = 'idle'; render(S.day); return; }
-    if (b.matches('[data-repeat-field-close]')) { S.field = ''; draw(); }
+    if (b.matches('[data-repeat-field-close]')) { closeField(); draw(); }
   });
   host.addEventListener('change', event => { const el = event.target.closest?.('[data-repeat-input]'); if (el) void saveField(el); });
   host.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.matches?.('[data-repeat-input]') && !event.isComposing) { event.preventDefault(); event.target.blur(); } });

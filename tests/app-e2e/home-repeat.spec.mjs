@@ -94,6 +94,12 @@ test('412: 기록 칸 있는 것 — 했음과 함께 줄 아래 칸이 열리�
   // 칸이 하단바에 가리지 않는다.
   const box = await field.boundingBox(), tabs = await page.locator('.mobile-tabs').boundingBox();
   expect(box.y + box.height).toBeLessThanOrEqual(tabs.y + 1);
+  // 뒤로가기 = 칸만 닫힘(값은 저장됨, 홈·주소 그대로).
+  const url = page.url();
+  await page.evaluate(() => history.back());
+  await expect(field).toHaveCount(0);
+  await expect(chip(page, '걷기')).toHaveAttribute('aria-pressed', 'true');
+  expect(page.url()).toBe(url);
   expect(f.errors).toEqual([]);
 });
 
