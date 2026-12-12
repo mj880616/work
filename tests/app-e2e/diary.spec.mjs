@@ -10,7 +10,7 @@ const field=ed=>ed.locator('[data-diary-text] .ProseMirror');
 const plain={useInnerText:true};
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 // JOURNAL-일기 1차: [일정] [달력|할 일|일지|일기]. The mock keeps one app_notes store, honours PostgREST filters and
-// the diary checks the database has (kind=diary needs journal_day and ai_export_allowed=false, text or a photo, one per day),
+// the diary checks the database has (kind=diary needs journal_day (DAY-합치기 2026-12-12: no more ai_export_allowed=false rule — 하루 기록도 AI 재료), text or a photo, one per day),
 // models basket-files upload (note_id, 20 per row), photo view (?action=photo) and note-delete. The clock is 2026-10-06 KST.
 const at='2026-10-05T01:00:00Z';
 const photo=(id,name=id+'.jpg')=>({drive_file_id:id,file_name:name,mime_type:'image/jpeg',size_bytes:1200});
@@ -36,7 +36,7 @@ function jpegSize(buffer){
  return null;
 }
 function valid(row){
- if(row.kind==='diary'&&(!row.journal_day||row.ai_export_allowed!==false))return false;
+ if(row.kind==='diary'&&!row.journal_day)return false;
  if(row.kind!=='note'&&!(row.raw_text?.length>=1||row.attachments?.length>=1))return false;
  return (row.attachments||[]).length<=20;
 }
@@ -238,7 +238,7 @@ test('사진 보기가 아직 안 되면(배포 전) 칸은 작은 ↻, 크게 �
  expect(f.errors).toEqual([]);
 });
 
-test('쓰기 — 사진만: 그날 행을 먼저 만들고(하루 기록·AI 끔) 2048px JPEG로 줄인 사진을 note_id로 한 장씩, 칸에 첫 사진',async({page})=>{
+test('쓰기 — 사진만: 그날 행을 먼저 만들고(하루 기록·AI 재료 켬) 2048px JPEG로 줄인 사진을 note_id로 한 장씩, 칸에 첫 사진',async({page})=>{
  const f=await fixture(page);await openDiary(page,390);
  const plus=page.locator('#diaryRoot #newDiaryBtn');
  expect(await plus.evaluate(el=>getComputedStyle(el).position)).toBe('fixed');
@@ -253,7 +253,7 @@ test('쓰기 — 사진만: 그날 행을 먼저 만들고(하루 기록·AI 끔
  await expect(ed).toBeHidden();
  await expect(page.locator('#diaryRoot [data-diary-status]')).toHaveText('하루 기록을 저장했어요.');
  const post=f.writes.find(w=>w.method==='POST');
- expect(post.body).toMatchObject({workspace_id:'w',kind:'diary',journal_day:'2026-10-06',ai_export_allowed:false});
+ expect(post.body).toMatchObject({workspace_id:'w',kind:'diary',journal_day:'2026-10-06',ai_export_allowed:true});
  // 저장 칸은 바로 닫히고 사진은 뒤에서 한 장씩 올라간다(B-11) — '저장했어요' 글이 뜬 순간엔 둘째 사진이 아직 올라가는 중일 수 있어, 다 올라간 상태가 될 때까지 기다린다(조건 기다림, 고정 시간 아님).
  await expect.poll(()=>f.uploads.length).toBe(2);
  for(const u of f.uploads){expect(u.note_id).toBe(post.body.id??'d-new-1');expect(u.type).toBe('image/jpeg');expect(u.name).toMatch(/^IMG_\d\.jpg$/);expect(u.size).toEqual({width:2048,height:1024});expect(u.raw_text).toBe(false);}
@@ -276,7 +276,7 @@ test('쓰기 — 글만 / 둘 다: 글만이면 점, 둘 다면 사진과 글',a
  const ed=page.locator('#diaryRoot [data-diary-editor]');await expect(ed.locator('[data-diary-date]')).toHaveValue('2026-10-01');
  await typeInto(page,field(ed),'글만 남긴 하루');await ed.locator('[data-diary-save]').click();
  await expect(cell(page,'2026-10-01').locator('[data-diary-dot]')).toBeVisible();
- expect(f.writes.filter(w=>w.method==='POST').at(-1).body).toMatchObject({kind:'diary',journal_day:'2026-10-01',raw_text:'글만 남긴 하루',ai_export_allowed:false});
+ expect(f.writes.filter(w=>w.method==='POST').at(-1).body).toMatchObject({kind:'diary',journal_day:'2026-10-01',raw_text:'글만 남긴 하루',ai_export_allowed:true});
  expect(f.uploads).toHaveLength(0);
  await page.locator('#diaryRoot [data-diary-detail-close]').click();
  await page.locator('#diaryRoot #newDiaryBtn').click();
@@ -955,7 +955,7 @@ test('[하루 기록] 목록 폰 390 줄 밀기: 왼쪽 [고정][별표][수정]
  await expect(lv.locator('[data-row-swipe-key="select"]')).toHaveCount(0);
  await expect(page.locator('#diaryRoot .row-swipe-pickbar [data-row-pick-stop]')).toHaveCount(0); // S70-64b: ✕ 없음 — 끝내기는 Esc·뒤로가기
  await page.keyboard.press('Escape');await expect(page.locator('#diaryRoot .row-swipe-pickbar')).toBeHidden();
- // 한 일만 있는 날(일기 없음)은 밀어도 칸이 없다.
- await lvSwipe(lv.locator('[data-diary-lv-swipe="2026-10-05"]'),-430);await page.waitForTimeout(300);await expect(ends).toHaveCount(0);
+ // DAY-합치기: '한 일만 있는 날' 줄은 없다(오늘 한 일의 원본이 하루 기록이라).
+ await expect(lv.locator('[data-diary-lv-swipe="2026-10-05"]')).toHaveCount(0);
  expect(f.errors).toEqual([]);
 });
