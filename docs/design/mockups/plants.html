@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>식물 관리 시안</title>
+<style>
+:root{--bg:#e9e8ee;--card:#fff;--line:#e6e4ec;--ink:#2b2930;--sub:#8a8794;--acc:#5b4f8a;--accbg:#efecf7;
+--good:#5f8a68;--goodbg:#e8f1ea;--mid:#8f8c96;--midbg:#efeef2;--bad:#b5793a;--badbg:#f6ece1;--rest:#6f8fa8;--restbg:#e7eef4}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:var(--bg);font-family:"Noto Sans KR",system-ui,sans-serif;font-size:13px;color:var(--ink)}
+h1{font-size:15px;margin:0 0 4px}
+h2{font-size:13.5px;margin:22px 0 8px}
+.note{font-size:12px;color:var(--sub);margin:0 0 14px;line-height:1.55;max-width:900px}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.row>div{min-width:0;max-width:100%}
+.cap{font-size:12.5px;font-weight:700;color:#444;margin:0 0 6px 4px}
+.ph{width:412px;max-width:100%;background:#f6f5f9;border-radius:20px;box-shadow:0 1px 4px #0002;padding:10px;min-height:640px;position:relative;overflow:hidden}
+.top{display:flex;align-items:center;gap:8px;padding:2px 4px 8px;font-size:12px;color:var(--sub)}
+.top b{color:var(--ink);font-size:14px}
+.top .r{margin-left:auto}
+.tabs{display:flex;gap:14px;font-size:12.5px;padding:0 4px 6px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.tabs .on{color:var(--acc);font-weight:700;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.chips{display:flex;gap:5px;overflow-x:auto;padding:0 2px 8px}
+.chip{flex:none;border:1px solid #dcdae3;background:#fff;border-radius:14px;padding:2px 9px;font-size:12px;color:#444;white-space:nowrap}
+.chip.on{background:var(--accbg);border-color:#d6d0ea;color:var(--acc);font-weight:700}
+.chip em{font-style:normal;color:var(--bad);font-size:11px;margin-left:3px}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:12px}
+th{font-weight:600;color:var(--sub);font-size:11px;text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:5px 6px;border-top:1px solid #f1f0f5;white-space:nowrap;vertical-align:middle}
+.no{font-variant-numeric:tabular-nums;color:var(--sub);font-size:11px}
+.pl{display:inline-block;font-size:10px;padding:0 5px;border-radius:8px;background:#f1f0f5;color:#666;margin-right:3px}
+.st{display:inline-block;font-size:11px;padding:0 6px;border-radius:8px}
+.st.g{background:var(--goodbg);color:var(--good)}.st.m{background:var(--midbg);color:var(--mid)}
+.st.b{background:var(--badbg);color:var(--bad)}.st.r{background:var(--restbg);color:var(--rest)}
+.th{width:22px;height:22px;border-radius:6px;display:inline-block;vertical-align:middle;margin-right:5px;background:linear-gradient(135deg,#bcd3bf,#8fae95)}
+.th.b{background:linear-gradient(135deg,#d9c6a8,#b99a6c)}.th.c{background:linear-gradient(135deg,#c8d8c0,#a3bf98)}
+.age{color:var(--sub);font-size:11px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.kv{display:grid;grid-template-columns:72px 1fr;row-gap:5px;font-size:12px}
+.kv span{color:var(--sub)}
+.sec{font-weight:700;font-size:12px;margin:2px 0 6px;color:#555;display:flex;align-items:center;gap:6px}
+.sec .r{margin-left:auto;font-weight:400;color:var(--acc);font-size:11.5px}
+.strip{display:flex;gap:6px;overflow-x:auto}
+.strip figure{margin:0;flex:none;text-align:center}
+.strip .im{width:62px;height:62px;border-radius:8px;background:linear-gradient(160deg,#cfe0d1,#93b399)}
+.strip figcaption{font-size:10px;color:var(--sub);margin-top:2px}
+.quick{display:flex;gap:5px;margin:2px 0 6px}
+.qb{border:1px solid #dcdae3;background:#fff;border-radius:8px;padding:2px 8px;font-size:12px}
+.lg{font-size:12px;border-top:1px solid #f1f0f5;padding:4px 0;display:flex;gap:6px}
+.lg .d{color:var(--sub);font-size:11px;width:42px;flex:none;font-variant-numeric:tabular-nums}
+.sum{font-size:11.5px;color:var(--good)}
+details summary{cursor:pointer;font-size:11.5px;color:var(--sub)}
+.board{position:relative;background:#fbfbfd;border:1px solid var(--line);border-radius:10px;height:300px;overflow:hidden}
+.board svg{position:absolute;inset:0;width:100%;height:100%}
+.dot{position:absolute;transform:translate(-50%,-50%);text-align:center;font-size:9.5px;color:#555}
+.dot i{display:block;width:26px;height:26px;border-radius:50%;border:2.5px solid var(--good);background:#dfe9e0;margin:0 auto 1px;font-style:normal;font-size:11px;line-height:21px;color:#4b5f4f}
+.dot.b i{border-color:var(--bad);background:#f2e6d8;color:#7a5a33}
+.dot.m i{border-color:var(--mid);background:#ecebef;color:#666}
+.dot.r i{border-color:var(--rest);background:#e3ebf2;color:#4d6a80}
+.dot.sel i{outline:2px solid var(--acc);outline-offset:2px}
+.wait{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--sub);margin:6px 2px}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -2px 10px #0002;padding:10px 12px 58px}
+.grab{width:36px;height:4px;border-radius:2px;background:#d8d6de;margin:0 auto 8px}
+.bar{position:absolute;left:0;right:0;bottom:0;height:48px;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;font-size:11px;color:var(--sub)}
+.bar .on{color:var(--acc);font-weight:700}
+.cand{display:flex;gap:6px;margin:6px 0}
+.cand .chip{font-size:12px}
+.pc{width:1280px;max-width:100%;background:#f6f5f9;border-radius:10px;box-shadow:0 1px 4px #0002;display:grid;grid-template-columns:200px 1fr 380px;min-height:560px;overflow:hidden}
+.pc>section{padding:10px;min-width:0;overflow:hidden}
+.pc .tree{border-right:1px solid var(--line);font-size:12.5px}
+.tree div{padding:3px 6px;border-radius:6px}
+.tree .on{background:var(--accbg);color:var(--acc);font-weight:700}
+.tree .s{padding-left:18px;color:#555}
+.pc .side{border-left:1px solid var(--line);background:#fff}
+.wrapx{overflow-x:auto}
+.legend{display:flex;gap:10px;font-size:11px;color:var(--sub);margin:6px 2px 0}
+.legend b{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px;vertical-align:-1px}
+.chat{display:flex;flex-direction:column;gap:6px;font-size:12.5px;padding:0 2px}
+.msg{max-width:88%;border-radius:10px;padding:6px 8px;line-height:1.45}
+.msg.me{align-self:flex-end;background:var(--accbg)}
+.msg.cl{align-self:flex-start;background:#fff;border:1px solid var(--line)}
+.tool{font:11px ui-monospace,monospace;color:var(--sub);border-left:2px solid var(--acc);padding:1px 6px}
+.pic{width:120px;height:80px;border-radius:8px;background:linear-gradient(160deg,#d5e4d6,#8eae94)}
+.dec{border-collapse:collapse;max-width:900px;margin-top:6px}
+.dec td,.dec th{border:1px solid var(--line);padding:4px 6px;white-space:normal}
+</style></head><body>
+<h1>식물 관리 시안 (PLT1 · 요청 #4187)</h1>
+<p class="note">설계: <code>docs/design/plants.md</code>. 모든 이름·장소·사진은 가짜(사진은 색 칸). 2판(12/12): 종류·상태 판단·장소 배치도처럼 AI가 필요한 일은 Claude 대화에서 하고 연결 쓰기 도구로 저장, 앱은 AI 없이 보기·고치기·조합만. 식물 하나 = 노트 한 장 + 칸(속성), 노트 안 '식물' 폴더, 장소 그림 = 노트 보드 + Claude 배치도 바탕 + 점 카드. 폰 412 먼저, 아래 PC 1280.</p>
+
+<h2>폰 412</h2>
+<div class="row">
+
+<!-- ① 목록(표) -->
+<div><p class="cap">① '식물' 폴더 [목록] — 장소 칩 · 표</p>
+<div class="ph">
+  <div class="top"><span>‹ 노트</span><b>식물</b><span class="r">＋ ⋯</span></div>
+  <div class="tabs"><span class="on">목록</span><span>보드</span><span>달력</span></div>
+  <div class="chips"><span class="chip on">전체 24</span><span class="chip">집 화단 9<em>2</em></span><span class="chip">회사 계단 6</span><span class="chip">회사 자리 3<em>1</em></span><span class="chip">집 거실 6</span></div>
+  <div class="wrapx"><table>
+    <tr><th>번호</th><th>이름 · 종류</th><th>나이</th><th>상태</th></tr>
+    <tr><td class="no"><span class="pl">거실</span>P-001</td><td><span class="th"></span>창가 몬스테라</td><td class="age">2년 1개월</td><td><span class="st g">좋음</span></td></tr>
+    <tr><td class="no"><span class="pl">화단</span>P-004</td><td><span class="th c"></span>로즈마리</td><td class="age">1년 3개월</td><td><span class="st b">나쁨</span></td></tr>
+    <tr><td class="no"><span class="pl">화단</span>P-005</td><td><span class="th c"></span>라벤더</td><td class="age">1년 3개월</td><td><span class="st b">나쁨</span></td></tr>
+    <tr><td class="no"><span class="pl">계단</span>P-009</td><td><span class="th b"></span>스투키</td><td class="age">8개월</td><td><span class="st g">좋음</span></td></tr>
+    <tr><td class="no"><span class="pl">자리</span>P-012</td><td><span class="th"></span>책상 다육이</td><td class="age">5개월</td><td><span class="st b">나쁨</span></td></tr>
+    <tr><td class="no"><span class="pl">화단</span>P-014</td><td><span class="th c"></span>수국</td><td class="age">—</td><td><span class="st r">쉼</span></td></tr>
+    <tr><td class="no"><span class="pl">계단</span>P-015</td><td><span class="th"></span>고무나무</td><td class="age">3개월</td><td><span class="st m">보통</span></td></tr>
+    <tr><td class="no"><span class="pl">거실</span>P-018</td><td><span class="th b"></span>산세베리아</td><td class="age">1년</td><td><span class="st g">좋음</span></td></tr>
+  </table></div>
+  <p class="note" style="margin:8px 2px">나이는 '심은 때'로 계산. 칩·줄 꾹 누르기·우클릭·Shift+F10 = 같은 메뉴(보드 열기 등). [목록]↔[보드]↔[달력] 좌우 밀기.</p>
+  <div class="box">
+    <div class="sec">홈 [하루] 맨 위 — 꾸준히(장소 단위 물 주기)</div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap"><span class="chip on">💧 집 화단 · 주 2회 1/2</span><span class="chip">💧 회사 계단 · 주 1회</span></div>
+  </div>
+  <div class="bar"><span>홈</span><span>일정</span><span class="on">노트</span><span>자료</span><span>더보기</span></div>
+</div></div>
+
+<!-- ② 개체 상세 -->
+<div><p class="cap">② 개체 노트 — 칸 · 성장 사진 · 기록</p>
+<div class="ph">
+  <div class="top"><span>‹ 식물</span><b>로즈마리</b><span class="r">⋯</span></div>
+  <div class="box"><div class="kv">
+    <span>번호</span><div class="no" style="font-size:12px">P-004</div>
+    <span>종류</span><div>로즈마리</div>
+    <span>심은 때</span><div>2025-09-14 <span class="age">· 1년 3개월</span></div>
+    <span>장소</span><div><span class="chip">집 화단</span></div>
+    <span>상태</span><div><span class="st b">나쁨</span></div>
+    <span>문제</span><div><span class="chip">#잎 시듦</span> <span class="chip">#과습</span></div>
+  </div></div>
+  <div class="box">
+    <div class="sec">성장 <span class="age">사진 6장 · 찍은 날 순서</span><span class="r">＋ 성장 사진</span></div>
+    <div class="strip">
+      <figure><div class="im"></div><figcaption>25.09.14</figcaption></figure>
+      <figure><div class="im" style="filter:saturate(1.1)"></div><figcaption>25.11.02</figcaption></figure>
+      <figure><div class="im" style="filter:saturate(1.3)"></div><figcaption>26.03.20</figcaption></figure>
+      <figure><div class="im" style="filter:saturate(1.4)"></div><figcaption>26.07.08</figcaption></figure>
+      <figure><div class="im" style="filter:hue-rotate(-25deg)"></div><figcaption>26.12.10</figcaption></figure>
+    </div>
+  </div>
+  <div class="box">
+    <div class="sec">기록 <span class="age">2단계</span></div>
+    <div class="quick" title="앱 빠른 기록 — AI 없음"><span class="qb">💧 물</span><span class="qb">🌱 비료</span><span class="qb">📏 숫자</span><span class="qb">⚠ 문제</span><span class="qb">🪴 분갈이</span></div>
+    <div class="sum">3개월 동안 키 +6cm · 마지막 물 12/09(장소 단위)</div>
+    <details><summary>키 꺾은선 보기</summary>
+      <svg viewBox="0 0 300 60" width="100%" height="60"><polyline fill="none" stroke="#5f8a68" stroke-width="2" points="5,50 80,42 160,30 240,22 295,24"/></svg>
+    </details>
+    <div class="lg"><span class="d">12/10</span>⚠ 과습 의심 · 잎 끝이 마름</div>
+    <div class="lg"><span class="d">12/01</span>📏 키 32cm</div>
+    <div class="lg"><span class="d">10/15</span>🪴 분갈이(큰 화분)</div>
+    <div class="lg"><span class="d">09/14</span>↪ 장소 옮김 · 집 거실 → 집 화단</div>
+  </div>
+  <div class="bar"><span>홈</span><span>일정</span><span class="on">노트</span><span>자료</span><span>더보기</span></div>
+</div></div>
+
+<!-- ③ 장소 그림 -->
+<div><p class="cap">③ [보드] 장소 그림 — 바탕은 Claude 배치도(맨 아래 잠김), 점 카드는 끌어서 고침</p>
+<div class="ph">
+  <div class="top"><span>‹ 식물</span><b>집 화단</b><span class="r">장소 ▾ ⋯</span></div>
+  <div class="tabs"><span>목록</span><span class="on">보드</span><span>달력</span></div>
+  <div class="board">
+    <svg viewBox="0 0 392 300" preserveAspectRatio="none">
+      <rect x="20" y="30" width="230" height="110" rx="22" fill="#eef3ec" stroke="#b9c9b6"/>
+      <text x="30" y="48" font-size="10" fill="#8a9a87">큰 화단</text>
+      <rect x="270" y="30" width="100" height="230" rx="10" fill="#f3f1ea" stroke="#cfc8b4"/>
+      <text x="280" y="48" font-size="10" fill="#9a927c">담장 쪽</text>
+      <rect x="20" y="170" width="120" height="90" rx="45" fill="#eef3ec" stroke="#b9c9b6"/>
+      <text x="38" y="188" font-size="10" fill="#8a9a87">둥근 화분</text>
+      <line x1="160" y1="280" x2="250" y2="280" stroke="#c9c7cf" stroke-dasharray="4 3"/>
+      <text x="170" y="274" font-size="9" fill="#aaa">현관</text>
+    </svg>
+    <div class="dot b sel" style="left:70px;top:90px"><i>로</i>P-004</div>
+    <div class="dot b" style="left:125px;top:85px"><i>라</i>P-005</div>
+    <div class="dot" style="left:190px;top:100px"><i>바</i>P-006</div>
+    <div class="dot r" style="left:320px;top:90px"><i>수</i>P-014</div>
+    <div class="dot" style="left:320px;top:160px"><i>장</i>P-016</div>
+    <div class="dot m" style="left:320px;top:225px"><i>국</i>P-017</div>
+    <div class="dot" style="left:60px;top:220px"><i>민</i>P-019</div>
+    <div class="dot" style="left:100px;top:225px"><i>타</i>P-020</div>
+  </div>
+  <div class="legend"><span><b style="background:var(--good)"></b>좋음</span><span><b style="background:var(--mid)"></b>보통</span><span><b style="background:var(--bad)"></b>나쁨</span><span><b style="background:var(--rest)"></b>쉼</span></div>
+  <div class="wait">놓을 개체 1 <span class="chip">P-021 백리향</span> ← 끌어서 판에 놓기</div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <div style="display:flex;align-items:center;gap:6px"><b>로즈마리</b><span class="no">P-004</span><span class="st b">나쁨</span><span class="age" style="margin-left:auto">1년 3개월</span></div>
+    <div class="age" style="margin:3px 0 6px">마지막 물 12/09 · 문제 #잎 시듦 #과습</div>
+    <div class="strip"><figure><div class="im" style="width:48px;height:48px"></div></figure><figure><div class="im" style="width:48px;height:48px;filter:saturate(1.4)"></div></figure><figure><div class="im" style="width:48px;height:48px;filter:hue-rotate(-25deg)"></div></figure><span style="align-self:center;color:var(--acc);font-size:12px;margin-left:4px">노트 열기 ›</span></div>
+  </div>
+  <div class="bar"><span>홈</span><span>일정</span><span class="on">노트</span><span>자료</span><span>더보기</span></div>
+</div></div>
+
+<!-- ④ Claude 대화: 상태 판단 -->
+<div><p class="cap">④ Claude 대화 — 사진으로 종류·상태·문제 판단 → 'ㅇ' 뒤 저장</p>
+<div class="ph">
+  <div class="top"><b>Claude</b><span class="r">WORK ON+ 연결</span></div>
+  <div class="chat">
+    <div class="msg me"><div class="pic" style="filter:hue-rotate(-25deg)"></div>P-004 잎 끝이 이상해</div>
+    <div class="tool">web2_folder_items · 식물 → P-004 로즈마리 · 집 화단 · 마지막 물 12/09</div>
+    <div class="msg cl">잎 끝이 갈색으로 마르고 흙이 젖어 보여요 → <b>과습</b> 의심.<br>
+      <span class="age">상태</span> 좋음 → <b>나쁨</b> · <span class="age">문제</span> <b>#과습 #잎 시듦</b><br>
+      <span class="age">할 일</span> 물 간격 늘리기 · 화분 배수 구멍 확인<br>P-004에 상태·문제를 저장하고 기록 한 줄 남길까요?</div>
+    <div class="msg me">ㅇ</div>
+    <div class="tool">web2_note_props_set · 칸 2개 ✓</div>
+    <div class="tool">web2_item_log_add · ⚠ 과습 의심 ✓</div>
+    <div class="msg cl">저장했어요. 할 일로도 넣을까요? (Google Tasks)</div>
+    <div class="msg me">새 식물도: 회사 자리 스투키, 오늘 삼</div>
+    <div class="tool">web2_note_create · 식물 · 종류·장소·심은 때 → P-025(번호는 서버) ✓</div>
+  </div>
+  <p class="note" style="margin:8px 2px">사진 원본은 앱에서 붙임([식물로 더하기]). 대화 사진은 판단에만 씀.</p>
+</div></div>
+
+<!-- ⑤ Claude 대화: 장소 배치도 -->
+<div><p class="cap">⑤ Claude 대화 — 장소 사진으로 배치도 SVG + 점 자리 제안</p>
+<div class="ph">
+  <div class="top"><b>Claude</b><span class="r">WORK ON+ 연결</span></div>
+  <div class="chat">
+    <div class="msg me"><div class="pic" style="background:linear-gradient(160deg,#e4e0d4,#b7ad95)"></div>회사 계단 배치도 그려 줘. 3층·2층 층계참, 1층 입구</div>
+    <div class="tool">web2_folder_items · 식물 · 장소 회사 계단 → 6개</div>
+    <div class="msg cl">위에서 본 배치도예요. 사진에 보이는 화분을 번호로 짝지었어요(P-023은 못 찾음 → '놓을 개체'에 남겨요).
+      <svg viewBox="0 0 360 250" style="width:100%;height:auto;display:block;background:#fbfbfd;border:1px solid var(--line);border-radius:6px;margin-top:4px">
+        <rect x="20" y="15" width="320" height="50" fill="#f3f1ea" stroke="#cfc8b4"/><text x="28" y="30" font-size="11" fill="#9a927c">3층</text>
+        <rect x="20" y="95" width="320" height="50" fill="#f3f1ea" stroke="#cfc8b4"/><text x="28" y="110" font-size="11" fill="#9a927c">2층</text>
+        <rect x="20" y="175" width="320" height="50" fill="#f3f1ea" stroke="#cfc8b4"/><text x="28" y="190" font-size="11" fill="#9a927c">입구</text>
+        <g font-size="10" fill="#4b5f4f" text-anchor="middle"><circle cx="90" cy="45" r="9" fill="#dfe9e0" stroke="#5f8a68" stroke-width="2"/><text x="90" y="62">P-009</text><circle cx="250" cy="45" r="9" fill="#ecebef" stroke="#8f8c96" stroke-width="2"/><text x="250" y="62">P-015</text><circle cx="120" cy="125" r="9" fill="#dfe9e0" stroke="#5f8a68" stroke-width="2"/><text x="120" y="142">P-010</text><circle cx="90" cy="205" r="9" fill="#dfe9e0" stroke="#5f8a68" stroke-width="2"/><text x="90" y="222">P-011</text><circle cx="200" cy="205" r="9" fill="#dfe9e0" stroke="#5f8a68" stroke-width="2"/><text x="200" y="222">P-013</text></g>
+      </svg>저장할까요?</div>
+    <div class="msg me">ㅇ</div>
+    <div class="tool">web2_place_map_set · 회사 계단 · 바탕 + 점 5 ✓</div>
+  </div>
+  <p class="note" style="margin:8px 2px">점 자리는 제안 — 앱 보드에서 끌어 고침(Esc 취소). 바탕은 보드 ⋯ [바탕 그림 빼기].</p>
+</div></div>
+</div>
+
+<h2>PC 1280 — 폴더 나무 · 표 · 장소 그림</h2>
+<div class="wrapx"><div class="pc">
+  <section class="tree">
+    <div>📁 업무 노트</div><div>📁 회의</div><div class="on">🪴 식물 <span class="age">24</span></div>
+    <div class="s">집 화단 9</div><div class="s">회사 계단 6</div><div class="s">회사 자리 3</div><div class="s">집 거실 6</div>
+    <p class="note" style="margin-top:10px">아래 네 줄은 폴더가 아니라 '장소' 칸 거르기(장소를 바꿔도 노트는 그대로).</p>
+  </section>
+  <section>
+    <div class="top"><b>식물</b><span class="tabs" style="border:0;margin:0 0 0 12px;padding:0"><span class="on">목록</span><span>보드</span><span>달력</span></span><span class="r">[+ 거르기] 보일 칸 ▾ ＋ 새 식물</span></div>
+    <table>
+      <tr><th>번호</th><th>이름</th><th>종류</th><th>장소</th><th>심은 때</th><th>나이</th><th>상태</th><th>문제</th><th>마지막 물</th></tr>
+      <tr><td class="no">P-001</td><td><span class="th"></span>창가 몬스테라</td><td>몬스테라</td><td>집 거실</td><td>2024-11-02</td><td class="age">2년 1개월</td><td><span class="st g">좋음</span></td><td></td><td class="age">12/08</td></tr>
+      <tr style="background:var(--accbg)"><td class="no">P-004</td><td><span class="th c"></span>로즈마리</td><td>로즈마리</td><td>집 화단</td><td>2025-09-14</td><td class="age">1년 3개월</td><td><span class="st b">나쁨</span></td><td class="age">#잎 시듦 #과습</td><td class="age">12/09</td></tr>
+      <tr><td class="no">P-005</td><td><span class="th c"></span>라벤더</td><td>라벤더</td><td>집 화단</td><td>2025-09-14</td><td class="age">1년 3개월</td><td><span class="st b">나쁨</span></td><td class="age">#진딧물</td><td class="age">12/09</td></tr>
+      <tr><td class="no">P-009</td><td><span class="th b"></span>스투키</td><td>스투키</td><td>회사 계단</td><td>2026-04-03</td><td class="age">8개월</td><td><span class="st g">좋음</span></td><td></td><td class="age">12/04</td></tr>
+      <tr><td class="no">P-012</td><td><span class="th"></span>책상 다육이</td><td>다육이</td><td>회사 자리</td><td>2026-07-10</td><td class="age">5개월</td><td><span class="st b">나쁨</span></td><td class="age">#시듦</td><td class="age">11/28</td></tr>
+      <tr><td class="no">P-014</td><td><span class="th c"></span>수국</td><td>수국</td><td>집 화단</td><td></td><td class="age">—</td><td><span class="st r">쉼</span></td><td></td><td class="age">12/09</td></tr>
+      <tr><td class="no">P-015</td><td><span class="th"></span>고무나무</td><td>고무나무</td><td>회사 계단</td><td>2026-09-01</td><td class="age">3개월</td><td><span class="st m">보통</span></td><td></td><td class="age">12/04</td></tr>
+    </table>
+    <p class="note" style="margin-top:8px">표·머리 정렬·칸 너비·보일 칸·거르기는 노트 속성 표(#4167·#4170·#4172) 그대로. 새로 더하는 것: 번호(자동)·나이 표시·장소 칩.</p>
+  </section>
+  <section class="side">
+    <div class="sec">장소 그림 · 회사 계단 <span class="age">바탕: Claude 배치도</span><span class="r">보드 열기 ›</span></div>
+    <div class="board" style="height:330px">
+      <svg viewBox="0 0 360 330" preserveAspectRatio="none">
+        <rect x="30" y="30" width="300" height="50" fill="#f3f1ea" stroke="#cfc8b4"/><text x="38" y="46" font-size="10" fill="#9a927c">3층 층계참</text>
+        <rect x="30" y="110" width="300" height="50" fill="#f3f1ea" stroke="#cfc8b4"/><text x="38" y="126" font-size="10" fill="#9a927c">2층 층계참</text>
+        <rect x="30" y="190" width="300" height="50" fill="#f3f1ea" stroke="#cfc8b4"/><text x="38" y="206" font-size="10" fill="#9a927c">1층 입구</text>
+        <line x1="180" y1="80" x2="180" y2="110" stroke="#d8d4c6"/><line x1="180" y1="160" x2="180" y2="190" stroke="#d8d4c6"/>
+      </svg>
+      <div class="dot" style="left:90px;top:60px"><i>스</i>P-009</div>
+      <div class="dot m" style="left:250px;top:60px"><i>고</i>P-015</div>
+      <div class="dot" style="left:120px;top:140px"><i>산</i>P-010</div>
+      <div class="dot" style="left:90px;top:220px"><i>행</i>P-011</div>
+      <div class="dot" style="left:200px;top:220px"><i>스</i>P-013</div>
+      <div class="dot" style="left:280px;top:220px"><i>금</i>P-023</div>
+    </div>
+    <div class="legend"><span><b style="background:var(--good)"></b>좋음</span><span><b style="background:var(--mid)"></b>보통</span><span><b style="background:var(--bad)"></b>나쁨</span><span><b style="background:var(--rest)"></b>쉼</span></div>
+    <p class="note" style="margin-top:8px">바탕은 Claude가 그린 배치도(잠김) — 손으로 도형을 더해도 됨. 점 카드 = 상태 색 테두리 + 종류 첫 글자 + 번호, 누르면 옆 칸에 개체 요약. 사진은 표에 끌어 놓아 새 개체.</p>
+  </section>
+</div></div>
+<h2>사용자 결정 (설계 8절 요약)</h2>
+<table class="dec">
+<tr><th>#</th><th>질문</th><th>추천 ★</th></tr>
+<tr><td>1</td><td>AI 일(종류·상태 판단·배치도)을 어디서</td><td>Claude 대화 + 연결 쓰기 도구, 앱은 AI 없음</td></tr>
+<tr><td>2</td><td>식물 하나를 무엇으로</td><td>노트 한 장 + 칸</td></tr>
+<tr><td>3</td><td>옷장과 같은 틀·도구</td><td>같은 틀 + 공용 연결 도구</td></tr>
+<tr><td>4</td><td>개체 번호</td><td>전체 일련 P-012</td></tr>
+<tr><td>5</td><td>물 주기·비료 반복</td><td>장소 단위(꾸준히)</td></tr>
+<tr><td>6</td><td>장소 그림 바탕</td><td>Claude 배치도 SVG + 손 도형</td></tr>
+<tr><td>7</td><td>화면 자리</td><td>노트 안 '식물' 폴더</td></tr>
+<tr><td>8</td><td>숫자 기록</td><td>2단계 기록 표 + 꺾은선</td></tr>
+<tr><td>9</td><td>떠나보낸 식물</td><td>상태 '떠나보냄'으로 남김</td></tr>
+<tr><td>10</td><td>쓰기 확인</td><td>저장 도구만 '항상 허용', 고치기·지우기는 '매번 묻기'</td></tr>
+</table>
+</body></html>

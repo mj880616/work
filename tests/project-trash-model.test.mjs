@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {
   TRASH_STATE, TRASH_TEXT, classifyTrashError, classifyTrashList, normalizeTrashRows,
   deleteDialogText, trashErrorText, purgeConfirmText, archiveButtonLabel, firstArchiveTab,
-  TRASH_KINDS, noteKindWord, sharePrevWord, mergeTrashStates, otherDeleteText, otherDeleteBlockedText, restoredText, parentFirstText, missingOrganizationLabel,
+  TRASH_KINDS, noteKindWord, sharePrevWord, mergeTrashStates, otherDeleteText, otherDeleteBlockedText, restoredText, parentFirstText, missingOrganizationLabel, TRASH_KIND_LABEL, PROJECT_RECORD_TABLES, projectRecordWord,
 } from '../app/project-trash-model.mjs';
 
 test('함수가 없을 때(404·PGRST202)는 missing, 그 밖의 실패는 failed', () => {
@@ -123,7 +123,7 @@ test('종류별 줄 정리: 담당조직·사업 보고 이름, 종류 걸러내
     {kind: 'library_folder', id: 'f1', name: ' 합성 폴더 ', project_name: '합성 사업', child_count: 2, file_count: 3, deleted_at: '2026-10-25T05:00:00Z'},
     {kind: 'other', id: 'x1', name: '모르는 종류'},
   ];
-  assert.deepEqual(TRASH_KINDS, ['project', 'organization', 'report', 'library_folder', 'note', 'share_page', 'org_record']);
+  assert.deepEqual(TRASH_KINDS, ['project', 'organization', 'report', 'library_folder', 'note', 'share_page', 'org_record', 'project_record']);
   assert.deepEqual(normalizeTrashRows(data, 'library_folder').map((r) => [r.id, r.name, r.kind, r.project_name, r.child_count, r.file_count]), [['f1', '합성 폴더', 'library_folder', '합성 사업', 2, 3]]);
   assert.deepEqual(normalizeTrashRows(data, 'organization').map((r) => [r.id, r.name, r.kind]), [['o1', '합성 조직', 'organization']]);
   const reports = normalizeTrashRows(data, 'report');
@@ -278,4 +278,32 @@ test('공유 페이지 종류: DB 적용 전이면 준비 중이고, 확인창�
   assert.match(purge, /“교섭 현황” 공유 페이지를 영구 삭제할까요/);
   assert.match(purge, /사진 3장이 모두 삭제되고 되돌릴 수 없어요/);
   assert.equal(restoredText('share_page'), '공유 페이지를 되돌렸습니다.');
+});
+
+test('TRASH-사업기록 ②: 사업 기록 종류(project_record) — 세 표 줄 이름·사업영역, 확인·알림 글, 사업영역 먼저 되살리기, 영구 삭제 글', () => {
+  const data = [
+    {kind: 'project_record', id: 'b1', table: 'record', project_id: 'p1', project_name: ' 합성 사업 ', title: '', preview: '합성 사업 기록 줄', deleted_at: '2026-12-10T03:00:00Z', parent_in_trash: false},
+    {kind: 'project_record', id: 'b2', table: 'progress', project_id: 'p1', project_name: '합성 사업', title: '', preview: '', deleted_at: '2026-12-10T02:00:00Z', parent_in_trash: true},
+    {kind: 'project_record', id: 'b3', table: 'workstream', project_id: 'p1', project_name: '합성 사업', title: '합성 진행상황', preview: '', deleted_at: '2026-12-10T01:00:00Z'},
+    {kind: 'project_record', id: 'b4', table: 'weird', project_name: '합성 사업', preview: '모르는 표', deleted_at: '2026-12-09T01:00:00Z'},
+    {kind: 'org_record', id: 'o1', table: 'update', preview: '조직 기록', deleted_at: '2026-12-10T04:00:00Z'},
+  ];
+  const rows = normalizeTrashRows(data, 'project_record');
+  assert.deepEqual(rows.map((r) => [r.id, r.name, r.project_table, r.project_id, r.project_name, r.parent_in_trash]), [
+    ['b1', '합성 사업 기록 줄', 'record', 'p1', '합성 사업', false], ['b2', '내용 없는 진행 기록', 'progress', 'p1', '합성 사업', true],
+    ['b3', '합성 진행상황', 'workstream', 'p1', '합성 사업', false], ['b4', '모르는 표', 'record', '', '합성 사업', false],
+  ]);
+  assert.equal(TRASH_KIND_LABEL.project_record, '사업 기록');
+  assert.deepEqual(PROJECT_RECORD_TABLES, ['record', 'progress', 'workstream']);
+  assert.deepEqual(['record', 'progress', 'workstream'].map(projectRecordWord), ['사업 기록', '진행 기록', '진행상황']);
+  assert.equal(otherDeleteText('project_record', '', {table: 'record'}).moved, '사업 기록을 휴지통으로 옮겼어요.');
+  assert.equal(otherDeleteText('project_record', '', {table: 'progress'}).moved, '진행 기록을 휴지통으로 옮겼어요.');
+  assert.equal(otherDeleteText('project_record', '', {table: 'workstream'}).moved, '진행상황을 휴지통으로 옮겼어요.');
+  assert.equal(otherDeleteBlockedText('project_record', TRASH_STATE.MISSING), '사업 기록 휴지통은 준비 중입니다. 준비가 끝나기 전에는 삭제할 수 없어요.');
+  assert.equal(classifyTrashError({status: 400, code: '22023', message: 'TRASH_KIND_UNKNOWN'}, 'project_record'), TRASH_STATE.MISSING);
+  assert.equal(parentFirstText('project_record'), '사업영역을 먼저 되살려 주세요.');
+  assert.equal(trashErrorText({message: 'TRASH_PARENT_IN_TRASH'}, 'x', 'project_record'), '사업영역을 먼저 되살려 주세요.');
+  assert.equal(restoredText('project_record'), '기록을 되살렸어요.');
+  assert.equal(purgeConfirmText(rows[1]), '“내용 없는 진행 기록” 진행 기록을 영구 삭제할까요?\n삭제하면 되돌릴 수 없어요.');
+  assert.equal(purgeConfirmText(rows[0]), '“합성 사업 기록 줄” 사업 기록을 영구 삭제할까요?\n삭제하면 되돌릴 수 없어요.');
 });
