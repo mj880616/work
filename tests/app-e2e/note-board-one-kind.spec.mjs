@@ -17,7 +17,11 @@ const lookOf = l => l.evaluate(el => {
   return { size: t.fontSize, weight: t.fontWeight, border: s.borderTopWidth, style: s.borderTopStyle, radius: s.borderTopLeftRadius, shadow: s.boxShadow };
 });
 // 고른 칸 위 막대의 보이는 단추 글자(줄 하나).
-const barLabels = page => bar(page).locator('.nb-bar-main > button').evaluateAll(bs => bs.filter(b => !b.hidden && b.getClientRects().length).map(b => b.textContent.trim()));
+// 막대 단추 이름(첫 줄 + 폰에서 넘쳐 [… 더 보기] 줄로 접힌 단추, 원래 순서 — B29). 접어 넣느라 보인 [… 더 보기]는 빼고 센다.
+const barLabels = page => bar(page).evaluate(el => [...el.querySelectorAll('.nb-bar-main > button, [data-nb-bar-row] > [data-nb-folded]')]
+  .filter(b => !b.hidden && (b.dataset.nbFolded || b.getClientRects().length) && !b.hasAttribute('data-nb-fold-only'))
+  .sort((a, b) => Number(a.dataset.nbIx ?? 0) - Number(b.dataset.nbIx ?? 0)).map(b => b.textContent.trim()));
+const barOneLine = page => bar(page).locator('.nb-bar-main').evaluate(m => new Set([...m.children].filter(b => !b.hidden && b.offsetWidth).map(b => b.offsetTop)).size === 1);
 const CARD_BAR = ['글자', '가−', '가+', '+ 하위', '+ 형제', '수정', '삭제', '…']; // S87-09b: 아이콘 + 제목 카드는 색·테두리·모양이 그려지지 않아 막대에도 없다
 const FULL = ['색', '테두리', '글자', '모양', '가−', '가+', '+ 하위', '+ 형제', '수정', '삭제', '…'];
 // BOARD-공통동작(B25): 손가락으로 고른 막대에는 [삭제] 앞에 [복사][붙여넣기][복제](키보드 Ctrl+C·V·D 대신) — 상자·카드 같음.
@@ -203,9 +207,11 @@ test('폰 412: [+ 상자]·[+ 하위]·노트 카드가 같은 모양·같은 �
   await unselect();
   await choose(page, nbNode(page, '하위 칸'), true);
   const boxBar = await barLabels(page);
+  expect(await barOneLine(page)).toBe(true); // 폰 막대도 한 줄(B29) — 넘친 단추는 [… 더 보기] 줄
   await unselect();
   await choose(page, card, true);
   expect(await barLabels(page)).toEqual(touchBar(CARD_BAR));
+  expect(await barOneLine(page)).toBe(true);
   expect(boxBar).toEqual(touchBar(FULL));
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await bar(page).locator('[data-nb-bar-del]').tap();
