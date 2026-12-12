@@ -72,7 +72,7 @@ for (const width of [412, 884, 1440]) {
 
     // ⋯ → 키워드 고치기: 더하기·끄기·지우기(서버 저장), 뒤로가기 한 번 = 목록. 위 찾기 줄은 감춘다.
     await page.locator('.sf-tools [data-os-more]').click();
-    await page.locator('#osMenu').getByRole('button', { name: '키워드 수정' }).click();
+    await page.locator('#osMenu').getByRole('button', { name: '수집 설정…' }).click(); await page.locator('#osSetSheet').getByRole('button', { name: '키워드 수정', exact: true }).click(); // MU2-5: 수집 설정 줄은 [수집 설정…] 하위 창 안
     await expect(root(page).locator('[data-nc-kw]')).toHaveCount(1);
     await expect(items(page)).toHaveCount(0);
     await expect(page.locator('.sf-tools [data-nw-media]')).toBeHidden();
@@ -96,7 +96,7 @@ for (const width of [412, 884, 1440]) {
     // ⋯ → 언론 매체 켜고 끄기: news- 키만, 국내·해외 묶음, 켜기 = 새 줄 넣기. 켜면 [매체 ▾] 창에도 나온다.
     const callsBefore = server.calls.length;
     await page.locator('.sf-tools [data-os-more]').click();
-    await page.locator('#osMenu').getByRole('button', { name: '언론 매체 켜고 끄기' }).click();
+    await page.locator('#osMenu').getByRole('button', { name: '수집 설정…' }).click(); await page.locator('#osSetSheet').getByRole('button', { name: '언론 매체 켜고 끄기', exact: true }).click(); // MU2-5: 수집 설정 줄은 [수집 설정…] 하위 창 안
     await expect(root(page).locator('.nc-group-head')).toHaveText(['국내', '해외']);
     // 이 창이 읽는 것은 news- 키뿐이다. (같은 표를 다른 칸 — 외부 소식 탭의 'news- 아님' 읽기 — 도 읽어 마지막 한 건으로 가리지 않고, 연 뒤의 읽기 중에서 찾는다.)
     await expect.poll(() => server.calls.slice(callsBefore).some(c => c.what === 'app_outside_sources' && c.method === 'GET' && c.query.includes('source_key=like.news-*'))).toBe(true);
@@ -129,7 +129,7 @@ test('News [언론] 1440: 매체 창 읽기가 늦게 와도 방금 켠 매체�
   await expect(items(page)).toHaveCount(5);
   let release; server.sourcesHold = new Promise(r => { release = r; });
   await page.locator('.sf-tools [data-os-more]').click();
-  await page.locator('#osMenu').getByRole('button', { name: '언론 매체 켜고 끄기' }).click();
+  await page.locator('#osMenu').getByRole('button', { name: '수집 설정…' }).click(); await page.locator('#osSetSheet').getByRole('button', { name: '언론 매체 켜고 끄기', exact: true }).click(); // MU2-5: 수집 설정 줄은 [수집 설정…] 하위 창 안
   const en = root(page).locator('[data-nc-source="news-fake-en"]');
   await expect(en).toHaveAttribute('aria-checked', 'false');
   await en.click();
@@ -185,6 +185,44 @@ test('Now [사회운동] ⋯ [지금 채우기]: 켠 단체만 read_now로 하�
   await page.locator('#osMenu').getByRole('button', { name: '지금 채우기' }).click();
   await expect.poll(() => server.calls.filter(c => c.what === 'outside-edge' && c.action === 'read_now').length).toBe(1);
   expect(server.calls.find(c => c.action === 'read_now').body).toEqual({ source: 'kctu' });
+  expect(errors).toEqual([]);
+});
+
+// MU2-5 READ-수집설정(2026-12-08 사용자 결정 5번, 조사 가-5): 머리 ⋯ = [지금 채우기][수집 설정…][숨긴 글] 3줄(옛 8줄).
+// [수집 설정…] = 공용 고르기 창 하나(단체 켜고 끄기·언론 매체 켜고 끄기·키워드 수정·별표 폴더·관심 주제). Esc는 창만 닫고, 창 줄은 예전 머리 ⋯ 줄과 같은 칸·같은 서버 읽기.
+for (const width of [1440, 412]) test(`읽을 거리 ${width}: 머리 ⋯ 3줄 → [수집 설정…] 하위 창 → 단체 켜고 끄기 칸(같은 서버 쓰기), 뒤로가기 = 목록`, async ({ page }) => {
+  test.setTimeout(60000);
+  const { errors, server } = await start(page, width);
+  await openNews(page, width);
+  await expect(items(page)).toHaveCount(5);
+  await page.locator('.sf-tools [data-os-more]').click();
+  const menu = page.locator('#osMenu'), sheet = page.locator('#osSetSheet');
+  await expect(menu.locator('button')).toHaveText(['지금 채우기', '수집 설정…', '숨긴 글']);
+  await menu.getByRole('button', { name: '수집 설정…' }).click();
+  await expect(menu).toBeHidden();
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('h2')).toHaveText('수집 설정');
+  await expect(sheet.locator('[data-os-set]')).toHaveText(['단체 켜고 끄기', '언론 매체 켜고 끄기', '키워드 수정', '별표 폴더', '관심 주제']);
+  if (width < 761) { const [b, bar] = await Promise.all([sheet.boundingBox(), page.locator('.mobile-tabs').boundingBox()]); expect(b.y + b.height).toBeLessThanOrEqual(bar.y + 1); }
+  // Esc = 창만 닫힘(목록 그대로).
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(items(page)).toHaveCount(5);
+  // 창 줄 [단체 켜고 끄기] = 예전 머리 ⋯ 줄과 같은 칸(서버 카탈로그·켠 단체 읽기).
+  const before = server.calls.length;
+  await page.locator('.sf-tools [data-os-more]').click();
+  await menu.getByRole('button', { name: '수집 설정…' }).click();
+  await sheet.getByRole('button', { name: '단체 켜고 끄기', exact: true }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator('#outsideRoot [data-os-back]')).toBeVisible();
+  // 칸 안 단체 스위치를 누르면 예전처럼 서버 표(app_outside_sources)에 쓴다.
+  const sw = page.locator('#outsideRoot [data-os-source]').first();
+  await expect(sw).toBeVisible();
+  await sw.click();
+  await expect.poll(() => server.calls.slice(before).some(c => c.what === 'app_outside_sources' && ['POST', 'PATCH'].includes(c.method))).toBe(true);
+  await page.goBack();
+  await expect(page.locator('#outsideRoot [data-os-back]')).toHaveCount(0);
+  await expect(items(page)).toHaveCount(5);
   expect(errors).toEqual([]);
 });
 
