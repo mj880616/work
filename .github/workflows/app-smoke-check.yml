@@ -10,6 +10,9 @@ on:
       - 'tests/photo-clip-dict.test.mjs'
       - 'cloudflare/**'
       - 'tests/domain/bokdoong-router.test.mjs'
+      - 'tests/domain/cc-board.test.mjs'
+      - 'tests/cc-board-history.test.mjs'
+      - 'scripts/cc-board-history.mjs'
       - 'tests/web2-csp.test.mjs'
       - 'tests/report-filter-chip.test.mjs'
       - 'tests/domain/web2-pwa-registration.test.mjs'
@@ -411,6 +414,9 @@ on:
       - 'tests/photo-clip-dict.test.mjs'
       - 'cloudflare/**'
       - 'tests/domain/bokdoong-router.test.mjs'
+      - 'tests/domain/cc-board.test.mjs'
+      - 'tests/cc-board-history.test.mjs'
+      - 'scripts/cc-board-history.mjs'
       - 'tests/web2-csp.test.mjs'
       - 'tests/report-filter-chip.test.mjs'
       - 'tests/domain/web2-pwa-registration.test.mjs'
@@ -1506,7 +1512,7 @@ jobs:
         run: node --test tests/security/app-tasks-loaded-writes.test.mjs
 
       - name: Check domain routing and service worker registration
-        run: node --test tests/domain/bokdoong-router.test.mjs tests/domain/web2-pwa-registration.test.mjs tests/domain/supabase-origin.test.mjs tests/domain/nojoplus-share-short.test.mjs tests/domain/share-link-open.test.mjs
+        run: node --test tests/domain/bokdoong-router.test.mjs tests/domain/web2-pwa-registration.test.mjs tests/domain/supabase-origin.test.mjs tests/domain/nojoplus-share-short.test.mjs tests/domain/share-link-open.test.mjs tests/domain/cc-board.test.mjs tests/cc-board-history.test.mjs
 
       - name: Check Web2 report-only CSP and referrer policy (SEC-Web2CSP 1단계)
         run: node --test tests/web2-csp.test.mjs
