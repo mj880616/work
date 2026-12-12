@@ -801,7 +801,7 @@ function paintBlank(host, weekModel) {
     const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'secondary'; edit.textContent = '양식 수정';
     edit.addEventListener('click', () => { pendingFile = null; uploadedId = undefined; void openEditor(known.form, known.name, false); });
     line.append(edit);
-    const more = rowMore(document, {label:'내 양식 다른 모양 선택', data:{weeklyOwnFormMore:''}, items:[{text:'다른 모양 선택', data:{weeklyStartAgain:''}, onClick:() => { choosing = true; note.textContent = ''; paintSaved(); }}]});
+    const more = rowMore(document, {label:'내 양식 다른 모양 선택', data:{weeklyOwnFormMore:''}, solo:true, items:[{text:'다른 모양 선택', data:{weeklyStartAgain:''}, onClick:() => { choosing = true; note.textContent = ''; paintSaved(); }}]});
     wrap.append(line, more); slot.replaceChildren(wrap);
   }
   // 번호 고르기 → [양식 수정] 화면을 그 모양으로(아직 저장 안 함). 직접 만들기는 빈 양식(예전 [빈 양식에서 만들기]와 같은 길).

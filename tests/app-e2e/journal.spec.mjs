@@ -1716,14 +1716,12 @@ for(const width of [412,880,1440])test(`[주간 보고] 처음 고르기 2·3번
  await expect(weekly.locator('[data-weekly-own-form-saved]')).toHaveText('내 양식 · 사업별 표 · 조직별 · 항목 2개 양식 수정');
  expect(forms).toEqual([{method:'POST',body:{workspace_id:'w',name:'사업별 표 · 조직별',source_name:null,form:{v:1,sections:[{id:'s1',title:'사업별 진행',level:1,columns:['사업명','진행','계획'],fill:'biz'},{id:'s2',title:'조직별 상황',level:1,columns:['조직','날짜','상황'],fill:'org'}]}}}]);
  await expect(startBox).toHaveCount(0);
- // 저장한 줄 ⋯ → [다른 모양 선택]: 고르기 화면을 다시 열고(취소 있음), 3번으로 바꾸면 [양식 수정] → [저장]은 읽은 판 조건 PATCH.
- await weekly.locator('[data-weekly-own-form-more] > summary').click();
+ // 저장한 줄 [다른 모양 선택](MNU2: 항목 1개짜리 ⋯ 없이 줄 끝 단추): 고르기 화면을 다시 열고(취소 있음), 3번으로 바꾸면 [양식 수정] → [저장]은 읽은 판 조건 PATCH.
  if(process.env.SHOT_DIR)await page.screenshot({path:`${process.env.SHOT_DIR}/saved-${width}.png`});
  await weekly.getByRole('button',{name:'다른 모양 선택'}).click();
  await expect(startBox).toHaveCount(1);await expect(weekly.locator('[data-weekly-own-form-saved]')).toHaveCount(0);
  await startBox.getByRole('button',{name:'취소'}).click();
  await expect(weekly.locator('[data-weekly-own-form-saved]')).toBeVisible();await expect(startBox).toHaveCount(0);
- await weekly.locator('[data-weekly-own-form-more] > summary').click();
  await weekly.getByRole('button',{name:'다른 모양 선택'}).click();
  // 다시 열면 지난번 고른 2·3번이 켜져 있다. 2번을 풀어 3번만.
  await expect(startBox.getByRole('checkbox',{name:/2\. 사업별 표/})).toBeChecked();await expect(startBox.getByRole('checkbox',{name:/3\. 조직별/})).toBeChecked();
