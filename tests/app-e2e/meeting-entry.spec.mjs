@@ -359,7 +359,7 @@ const tokenPalette=dark=>{const css=read('app/theme-tokens.css'),at=css.indexOf(
 const palette=()=>tokenPalette(false);
 // STAB-E2E간헐1104: 앱을 막 연 뒤 한동안 도는 시작 작업(원드라이브 사진 미리 데우기, 녹음 서버 작업 목록 읽기 — 작업공간이 준비될 때까지 1초 간격으로 다시 시도)의 요청은
 // 회의 입력과 무관하다. 느린 실행에서는 이것이 '요청 0건' 세는 구간에 늦게 걸렸다. 세기에서 이 두 가지만 뺀다(회의 자료·회의 기록 요청은 그대로 센다).
-const startupRequest=url=>/\/functions\/v1\/(onedrive-photos|meeting-transcribe\?action=(job_list|join_list))/.test(url); // REC-한회의로잇기 PR-3: 시작 뒤 잇기 줄 확인(join_list)도 녹음 정리 확인과 같은 때
+const startupRequest=url=>/\/functions\/v1\/(onedrive-photos|meeting-transcribe\?action=(job_list|join_list))|\/rest\/v1\/app_diary_stars\?/.test(url); // STAB(main 깨짐 #4301): [+] 창의 '그 시각 사진' 줄이 그달 별표를 읽는 것도 같은 '시작 뒤 늦게 오는 읽기' — 원드라이브 상태가 늦게 준비되면 회의 입력 구간에 걸려, 요청 세는 시험 둘이 같은 한 곳(이 함수)에서 뺀다. 같은 읽기를 시험마다 따로 빼면 한 곳이 빠져 흔들린다. // REC-한회의로잇기 PR-3: 시작 뒤 잇기 줄 확인(join_list)도 녹음 정리 확인과 같은 때
 async function showMeetings(page,rows,docs=[]){
   await page.route(`${SB}/rest/v1/app_meetings**`,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(rows)}));
   await page.route(`${SB}/rest/v1/app_documents**`,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(docs)}));
@@ -454,7 +454,7 @@ test('new meeting suggests the next round from loaded names without extra reques
   let requests=0;const seen=[];
   // S62-02: [+]는 이제 종류 고르기 창을 거쳐 열리므로, 원드라이브 상태가 준비된 뒤에 열리면 '그 시각 사진' 줄이 그달 별표(app_diary_stars)를 읽는다.
   // 이 시험은 회의명·차수 추천이 요청을 더 하지 않는지만 본다 — 사진 줄의 별표 읽기는 세지 않는다.
-  page.on('request',request=>{if(request.url().startsWith(SB)&&!startupRequest(request.url())&&!request.url().includes('/rest/v1/app_diary_stars?')){requests++;seen.push(request.method()+' '+request.url().slice(SB.length,SB.length+80))}});
+  page.on('request',request=>{if(request.url().startsWith(SB)&&!startupRequest(request.url())){requests++;seen.push(request.method()+' '+request.url().slice(SB.length,SB.length+80))}});
   await addReport(page);
   expect(requests,seen.join(' | ')).toBe(0);
   const title=page.locator('#meetingTitle'),round=page.locator('#meetingRoundNo'),select=page.locator('#meetingNameSelect');
@@ -493,13 +493,13 @@ test('name choices group whitespace variants by latest spelling and suggest thei
   await installViewPrefsServer(page);// STAB-E2E간헐1104: 위 시험과 같은 이유(화면 선택 저장은 요청 세기에서 뺀다)
   await showMeetings(page,rows);
   expect(await stripe(page.locator('[data-mrd-meeting="recent"]'))).toBe(await stripe(page.locator('[data-mrd-meeting="old"]')));
-  let requests=0;page.on('request',request=>{if(request.url().startsWith(SB)&&!startupRequest(request.url()))requests++});
+  let requests=0;const seen=[];page.on('request',request=>{if(request.url().startsWith(SB)&&!startupRequest(request.url())){requests++;seen.push(request.method()+' '+request.url().slice(SB.length,SB.length+80))}});
   await addReport(page);
   await expect(page.locator('#meetingNameSelect option')).toHaveText(['이름 선택','주간 회의','월간회의','기타(직접 입력)']);
   await page.locator('#meetingNameSelect').selectOption({label:'주간 회의'});
   await expect(page.locator('#meetingRoundNo')).toHaveValue('8');
   await expect(page.locator('#meetingTitle')).toHaveValue('주간 회의');
-  expect(requests).toBe(0);
+  expect(requests,seen.join(' | ')).toBe(0);
 });
 
 test('custom name match offers the recent spelling and choosing it fills the round',async({page})=>{

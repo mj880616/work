@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>사진 기능 더하기 시안</title>
+<style>
+/* Web2 스타일 변수(app/base-ui.css --kptu-*, 기본 테마 olive 톤). 가짜 자료 — 사진은 회색 상자, 이름·장소·글자는 가짜. */
+:root{
+  --kptu-bg:#f3f1ea;--kptu-surface:#fffefa;--kptu-surface-subtle:#f7f5ee;
+  --kptu-ink:#2a2a23;--kptu-muted:#6e6c60;--kptu-faint:#8f8c7f;
+  --kptu-border:#e2ddd0;--kptu-border-strong:#cfc8b6;
+  --kptu-primary:#5c6a35;--kptu-primary-ink:#47532a;--kptu-primary-soft:#eef0e1;
+  --kptu-warn:#9a4a3a;--ph:#c9c6bc;--ph2:#b7b3a8;
+}
+@media (prefers-color-scheme:dark){:root{
+  --kptu-bg:#161613;--kptu-surface:#1f1f1b;--kptu-surface-subtle:#292924;--kptu-ink:#ebe9e1;--kptu-muted:#b1aea2;--kptu-faint:#938f84;
+  --kptu-border:#34332d;--kptu-border-strong:#4a4840;--kptu-primary:#b4c385;--kptu-primary-ink:#c2d095;--kptu-primary-soft:#2c3120;
+  --kptu-warn:#d99a8a;--ph:#4a4842;--ph2:#5a5850;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--kptu-bg);color:var(--kptu-ink);font:13px/1.45 system-ui,"Noto Sans KR","Malgun Gothic",sans-serif;padding:12px 16px}
+h1{font-size:14px;font-weight:500;margin:0 0 4px;color:var(--kptu-muted)}
+h2{font-size:13px;font-weight:500;margin:0 0 6px;color:var(--kptu-primary-ink)}
+.lead{font-size:12px;color:var(--kptu-faint);margin:0 0 12px;max-width:640px}
+.section{margin-bottom:28px}
+.phone{position:relative;width:412px;max-width:100%;background:var(--kptu-surface);border:.5px solid var(--kptu-border-strong);border-radius:12px;overflow:hidden}
+.pad{padding:8px 10px}
+.bar{display:flex;align-items:center;gap:4px;min-height:34px;padding:0 8px;border-bottom:.5px solid var(--kptu-border);font-size:12px}
+.chip{font:inherit;font-size:12px;padding:1px 8px;border:1px solid var(--kptu-border);border-radius:12px;background:var(--kptu-surface);color:var(--kptu-muted)}
+.chip.on{background:var(--kptu-primary-soft);border-color:var(--kptu-primary);color:var(--kptu-primary-ink)}
+.sp{flex:1}
+.mini{font:inherit;font-size:12px;padding:1px 8px;border:1px solid var(--kptu-border-strong);border-radius:6px;background:var(--kptu-surface);color:var(--kptu-ink)}
+.ghost{font:inherit;font-size:12px;padding:1px 6px;border:0;background:none;color:var(--kptu-primary-ink)}
+.warn{color:var(--kptu-warn)}
+.row{display:flex;align-items:center;gap:6px;min-height:28px;font-size:12px;color:var(--kptu-muted)}
+.label{font-size:11px;color:var(--kptu-faint);margin:6px 0 2px}
+.field{border:1px solid var(--kptu-border);border-radius:6px;padding:4px 8px;font-size:12px;color:var(--kptu-muted);min-height:26px;margin-bottom:4px}
+.ph{position:relative;background:var(--ph);border-radius:3px}
+.ph.b{background:var(--ph2)}
+.strip{display:flex;gap:4px;overflow-x:auto;padding:2px 0}
+.strip .ph{flex:none;width:54px;height:54px}
+.t{position:absolute;left:0;right:0;bottom:0;font-size:10px;line-height:14px;text-align:center;background:color-mix(in srgb,var(--kptu-surface) 80%,transparent);color:var(--kptu-muted)}
+.pin{position:absolute;top:2px;left:2px;font-size:10px;line-height:14px;padding:0 3px;border-radius:7px;background:var(--kptu-primary-soft);color:var(--kptu-primary-ink)}
+.ck{position:absolute;top:2px;right:2px;width:15px;height:15px;border-radius:50%;border:1.5px solid #fff;background:rgba(0,0,0,.18)}
+.ck.on{background:var(--kptu-primary);border-color:var(--kptu-primary)}
+.ck.on::after{content:"✓";position:absolute;inset:0;color:#fff;font-size:10px;line-height:12px;text-align:center}
+.suggest{display:flex;align-items:center;gap:6px;min-height:28px;padding:0 8px;border-radius:6px;background:var(--kptu-primary-soft);color:var(--kptu-primary-ink);font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
+.grid .ph{aspect-ratio:1}
+.dim{opacity:.45}
+.group{border-bottom:.5px solid var(--kptu-border);padding:6px 10px}
+.ghead{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--kptu-muted);min-height:24px}
+.gbody{display:flex;gap:4px;align-items:flex-end}
+.keep{width:96px;height:96px;outline:2px solid var(--kptu-primary);outline-offset:-2px}
+.keep .tag{position:absolute;left:3px;bottom:3px;font-size:10px;line-height:14px;padding:0 4px;border-radius:7px;background:var(--kptu-primary);color:#fff}
+.small{width:60px;height:60px}
+.selbar{display:flex;align-items:center;gap:4px;height:38px;padding:0 8px;border-top:.5px solid var(--kptu-border);background:var(--kptu-surface-subtle);font-size:12px}
+.place{display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 10px;border-bottom:.5px solid var(--kptu-border)}
+.place .ph{width:44px;height:44px;flex:none}
+.pn{font-size:13px;color:var(--kptu-ink)}
+.pm{font-size:11px;color:var(--kptu-faint)}
+.seg{display:inline-flex;border:1px solid var(--kptu-border-strong);border-radius:6px;overflow:hidden}
+.seg span{font-size:12px;padding:1px 10px;color:var(--kptu-muted)}
+.seg span.on{background:var(--kptu-primary-soft);color:var(--kptu-primary-ink)}
+.viewer{background:#111;height:520px;position:relative}
+.viewer .top{display:flex;align-items:center;gap:6px;height:36px;padding:0 8px;color:#ddd;font-size:12px}
+.viewer .photo{position:absolute;left:0;right:0;top:44px;height:300px;background:#3a3934}
+.viewer .photo.doc{background:#4a4943}
+.viewer .photo.doc i{position:absolute;left:18%;right:18%;height:6px;background:#77756c;border-radius:2px}
+.menu{position:absolute;right:8px;top:34px;width:170px;background:var(--kptu-surface);border:1px solid var(--kptu-border-strong);border-radius:8px;padding:4px 0;font-size:13px;color:var(--kptu-ink);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.menu div{padding:6px 12px}
+.menu .hl{background:var(--kptu-primary-soft);color:var(--kptu-primary-ink)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--kptu-surface);border-radius:12px 12px 0 0;padding:8px 10px 10px}
+.sheet .h{display:flex;align-items:center;font-size:12px;color:var(--kptu-muted);min-height:24px}
+.sheet .txt{font-size:13px;line-height:1.5;color:var(--kptu-ink);background:var(--kptu-surface-subtle);border-radius:6px;padding:6px 8px;max-height:110px;overflow:auto;white-space:pre-line;user-select:text}
+.sheet .acts{display:flex;justify-content:flex-end;gap:6px;margin-top:6px}
+.near{position:absolute;left:8px;right:8px;top:312px;display:flex;align-items:center;gap:6px;min-height:28px;padding:0 8px;border-radius:6px;background:rgba(20,20,18,.62);color:#e8e6dd;font-size:12px}
+.near b{font-weight:400;color:#cfd8a8}
+.near .n{margin-left:auto;font-size:11px;color:#bbb;padding:2px 6px;border:1px solid #666;border-radius:10px}
+.thumbs{position:absolute;left:0;right:0;bottom:44px;display:flex;gap:3px;padding:0 8px}
+.thumbs span{width:40px;height:40px;background:#3a3934;border-radius:2px}
+.thumbs span.cur{outline:2px solid #cfd8a8}
+.vbtns{position:absolute;left:0;right:0;bottom:0;height:40px;display:flex;justify-content:space-around;align-items:center;color:#ccc;font-size:12px}
+.rec{border-left:3px solid var(--kptu-primary);padding:4px 8px;background:var(--kptu-primary-soft);font-size:12px;max-width:640px;margin-top:6px}
+/* ⑦ 업무 기록에 넣기 */
+.menu.up{top:auto;bottom:40px}
+.dimbg{position:absolute;inset:0;background:rgba(0,0,0,.38)}
+.pick{position:absolute;left:0;right:0;bottom:0;background:var(--kptu-surface);border-radius:12px 12px 0 0;padding:6px 10px 10px}
+.pick .h{display:flex;align-items:center;font-size:12px;color:var(--kptu-muted);min-height:26px}
+.prow{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 4px;border-bottom:.5px solid var(--kptu-border);font-size:13px;color:var(--kptu-ink)}
+.prow .tm{font-size:11px;color:var(--kptu-faint);width:38px;flex:none}
+.prow .kd{font-size:11px;color:var(--kptu-muted)}
+.prow.new{color:var(--kptu-primary-ink)}
+.prow.on{background:var(--kptu-primary-soft)}
+.ask{display:flex;align-items:center;gap:6px;margin-top:6px;padding:4px 8px;border-radius:6px;background:var(--kptu-surface-subtle);font-size:12px;color:var(--kptu-ink)}
+/* ② 이유 한 줄 */
+.why{font-size:11px;color:var(--kptu-faint);margin-top:2px;min-height:15px}
+/* ④ 세계 지도 (가짜 지도 — 실제 지도 아님) */
+.map{position:relative;height:420px;background:#cfdbe0;overflow:hidden}
+.map .land{position:absolute;background:#e9e6da;border-radius:40% 55% 45% 50%}
+@media (prefers-color-scheme:dark){.map{background:#22303a}.map .land{background:#34342e}}
+.map .cl{position:absolute;width:40px;height:40px;border-radius:6px;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.35);background:var(--ph)}
+.map .cl.b{background:var(--ph2)}
+.map .cl i{position:absolute;right:-7px;top:-7px;min-width:18px;height:16px;padding:0 4px;border-radius:8px;background:var(--kptu-primary);color:#fff;font:10px/16px system-ui;font-style:normal;text-align:center}
+.map .zoom{position:absolute;left:8px;top:6px;font-size:10px;color:#556}
+.map .copy{position:absolute;right:4px;bottom:2px;font-size:9px;color:#667}
+.map .road{position:absolute;height:3px;background:#fff;opacity:.7}
+.foldrow{display:flex;align-items:center;gap:6px;min-height:30px;padding:0 10px;border-top:.5px solid var(--kptu-border);font-size:12px;color:var(--kptu-muted)}
+.foldrow .grip{width:28px;height:3px;border-radius:2px;background:var(--kptu-border-strong);margin:0 auto}
+.psheet{position:absolute;left:0;right:0;bottom:0;background:var(--kptu-surface);border-radius:12px 12px 0 0;padding:6px 10px 8px;box-shadow:0 -2px 8px rgba(0,0,0,.15)}
+.psheet .h{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--kptu-muted);min-height:24px}
+.psheet .strip .ph{width:48px;height:48px}
+.hbar{display:flex;justify-content:space-around;align-items:center;height:40px;border-top:.5px solid var(--kptu-border);font-size:11px;color:var(--kptu-faint);background:var(--kptu-surface)}
+.cap{font-size:11px;color:var(--kptu-faint);margin:4px 0 0}
+/* ⑥ 그 무렵 한 줄 후보 */
+.near2{position:absolute;left:0;right:0;display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;color:#a9a699;font-size:11px;touch-action:pan-y}
+.near2 b{font-weight:400;color:#d4d1c5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.near2 .ar{color:#6f6d64;font-size:12px}
+.near2 .n{margin-left:auto;color:#8c8a80;font-size:10px;flex:none}
+.swipe{position:absolute;right:12px;font-size:10px;color:#cfd8a8}
+.zone{position:absolute;left:0;right:0;border:1px dashed rgba(207,216,168,.55);pointer-events:none}
+.ztag{position:absolute;left:6px;font-size:10px;color:#cfd8a8;background:rgba(0,0,0,.5);padding:0 4px;border-radius:3px}
+</style>
+</head>
+<body>
+<h1>사진 기능 더하기 시안 (PHOTO-더하기 · 설계 docs/design/photo-more-features.md)</h1>
+<p class="lead">폰 412px 기준. 사진은 회색 상자, 이름·장소·글자는 모두 가짜. 메뉴는 늘리지 않고 기존 자리(거르기 목록·[달력]·크게 보기 [더보기]·고르기 막대 [메뉴]·쓰기 창 사진 줄)에 한 줄씩만 더한다. 글자 크기·높이는 구현 때 <code>--ds-*</code> 기준값으로 맞춘다.</p>
+
+<!-- ① -->
+<div class="section">
+<h2>① 업무 기록 쓸 때 "이 사진 붙일까요?" (사업 보고·조직 기록 쓰기 창)</h2>
+<div class="phone"><div class="pad">
+  <div class="label">일시</div><div class="field">12.3.(수) 14:00</div>
+  <div class="label">내용</div><div class="field" style="min-height:48px">가짜지부 간담회 …</div>
+  <div class="label">사진</div>
+  <div class="row"><button class="mini">+ 사진</button><span>0장</span></div>
+  <div class="suggest"><span>같은 날·같은 곳 사진 5장 · 붙일까요?</span><span class="sp"></span><button class="ghost">보기</button><button class="ghost" aria-label="접기">✕</button></div>
+  <div style="height:10px"></div>
+  <div class="label">[보기]를 누른 뒤 — 지금 '그 시각 사진' 줄이 그 자리에서 펼쳐짐</div>
+  <div class="strip">
+    <div class="ph"><span class="pin">📍</span><span class="ck on"></span><span class="t">13:52</span></div>
+    <div class="ph b"><span class="pin">📍</span><span class="ck on"></span><span class="t">14:05</span></div>
+    <div class="ph"><span class="pin">📍</span><span class="ck"></span><span class="t">14:31</span></div>
+    <div class="ph b"><span class="ck"></span><span class="t">15:10</span></div>
+    <div class="ph"><span class="pin">📍</span><span class="ck"></span><span class="t">17:40</span></div>
+  </div>
+  <div class="row"><span class="sp"></span><button class="mini">닫기</button><button class="mini">붙이기 2</button></div>
+</div></div>
+<p class="rec">추천(Q8 가): 그날 사진이 있을 때만 창을 열 때 한 줄. 없으면 줄 자체가 없다. 📍 = 같은 날 그 장소 300m 안(지금 규칙). 고르지 않은 사진은 어디에도 올라가지 않는다.</p>
+</div>
+
+<!-- ② -->
+<div class="section">
+<h2>② 비슷한 사진 정리 (사진 화면 거르기 '비슷한 사진')</h2>
+<div class="phone">
+  <div class="bar"><span class="chip on">사진</span><span class="chip">달력</span><span class="chip">폴더</span><span class="chip">앨범</span><span class="chip">휴지통</span><span class="sp"></span><span class="chip on">비슷한 사진 ▾</span></div>
+  <div class="row pad" style="padding-top:4px;padding-bottom:0">비슷한 묶음 8 · 지울 사진 19장 <span class="sp"></span><span class="pm">칸을 누르면 남길 사진이 바뀜</span></div>
+  <div class="group">
+    <div class="ghead">12월 3일 · 4장<span class="sp"></span><button class="ghost warn">나머지 3장 삭제</button></div>
+    <div class="gbody">
+      <div class="ph keep"><span class="tag">남김</span></div>
+      <div class="ph b small"><span class="ck on"></span></div>
+      <div class="ph small"><span class="ck on"></span></div>
+      <div class="ph b small"><span class="ck on"></span></div>
+    </div>
+    <div class="why">가장 선명해요</div>
+  </div>
+  <div class="group">
+    <div class="ghead">12월 1일 · 3장 · ★ 있음<span class="sp"></span><button class="ghost warn">나머지 2장 삭제</button></div>
+    <div class="gbody">
+      <div class="ph b keep"><span class="tag">남김 ★</span></div>
+      <div class="ph small"><span class="ck on"></span></div>
+      <div class="ph b small"><span class="ck"></span></div>
+    </div>
+    <div class="why">★ 별표한 사진이에요</div>
+  </div>
+  <div class="group">
+    <div class="ghead">11월 28일 · 3장 · 인물 사진<span class="sp"></span><button class="ghost warn">나머지 2장 삭제</button></div>
+    <div class="gbody">
+      <div class="ph keep"><span class="tag">남김</span></div>
+      <div class="ph b small"><span class="ck on"></span></div>
+      <div class="ph small"><span class="ck on"></span></div>
+    </div>
+    <div class="why">눈을 뜨고 있어요</div>
+  </div>
+  <div class="row pad pm">아직 살펴보지 않은 사진 312장 — 폰 앱이 충전 중에 살펴봐요</div>
+</div>
+<p class="rec">확정(Q3 가, 12/12 09:02·09:04): 남길 사진 자동 — ★ &gt; 보고·앨범에 붙은 것 &gt; <b>잘 나온 정도</b>(초점 맞은 곳 — 얼굴이 있으면 얼굴 자리, 없으면 가장 선명한 부분 — 의 선명도, 밝기, 눈 뜸·웃음. 폰 앱 안에서 계산) &gt; 큰 사진. 배경만 흐린 인물 사진은 흐린 사진으로 보지 않는다. 남김 칸 아래 흐린 한 줄이 고른 이유('가장 선명해요'·'눈을 뜨고 있어요'·'가장 큰 사진이에요' 등), 칸을 눌러 바꾸면 '직접 골랐어요'. [삭제] = 휴지통으로 + 알림 [되돌리기]. 한 번에 다 지우는 단추는 두지 않고 묶음마다.</p>
+</div>
+
+<!-- ③ -->
+<div class="section">
+<h2>③ 스크린샷 따로 보기 · 오래된 것 정리 (거르기 '스크린샷')</h2>
+<div class="phone">
+  <div class="bar"><span class="chip on">사진</span><span class="chip">달력</span><span class="chip">폴더</span><span class="chip">앨범</span><span class="chip">휴지통</span><span class="sp"></span><span class="chip on">스크린샷 ▾</span></div>
+  <div class="suggest" style="margin:6px 8px;border-radius:6px"><span>30일 지난 스크린샷 128장</span><span class="sp"></span><button class="ghost">모두 고르기</button></div>
+  <div class="row pad" style="padding:0 10px">11월 2일</div>
+  <div class="grid" style="padding:0 2px">
+    <div class="ph"><span class="ck on"></span></div><div class="ph b"><span class="ck on"></span></div><div class="ph dim"><span class="pin">★</span></div><div class="ph b"><span class="ck on"></span></div>
+    <div class="ph b"><span class="ck on"></span></div><div class="ph"><span class="ck"></span></div><div class="ph b"><span class="ck on"></span></div><div class="ph"><span class="ck on"></span></div>
+  </div>
+  <div class="selbar"><button class="ghost">전체 선택</button><span class="pm">127개 고름</span><span class="sp"></span><button class="ghost">공유</button><button class="ghost">내려받기</button><button class="ghost warn">삭제</button></div>
+</div>
+<p class="rec">추천(Q2 30일): [모두 고르기]는 고르기만 한다. 빼고 싶은 칸을 풀고 막대 [삭제]. ★ 별표·앨범에 넣은 스크린샷은 흐리게 두고 골라지지 않는다.</p>
+</div>
+
+<!-- ④ -->
+<div class="section">
+<h2>④ 장소별 보기 — 세계 지도 ([달력] 안 '날짜 | 장소')</h2>
+<div style="display:flex;gap:16px;flex-wrap:wrap">
+<div>
+<div class="phone">
+  <div class="bar"><span class="chip">사진</span><span class="chip on">달력</span><span class="chip">폴더</span><span class="chip">앨범</span><span class="chip">휴지통</span><span class="sp"></span><span class="seg"><span>날짜</span><span class="on">장소</span></span></div>
+  <div class="map">
+    <div class="land" style="left:-40px;top:40px;width:210px;height:150px"></div>
+    <div class="land" style="left:150px;top:20px;width:290px;height:200px"></div>
+    <div class="land" style="left:60px;top:250px;width:120px;height:140px"></div>
+    <div class="land" style="left:300px;top:260px;width:130px;height:90px"></div>
+    <span class="zoom">멀리 보기(나라 단위로 묶임)</span>
+    <div class="cl" style="left:300px;top:110px"><i>312</i></div>
+    <div class="cl b" style="left:250px;top:150px"><i>27</i></div>
+    <div class="cl" style="left:90px;top:100px"><i>48</i></div>
+    <div class="cl b" style="left:350px;top:285px"><i>9</i></div>
+    <span class="copy">지도 데이터 ©(지도 서비스)</span>
+  </div>
+  <div class="foldrow"><span>장소 12곳 · 위치 없는 사진 1,204장</span><span class="sp"></span><span>위로 끌어 목록 ▴</span></div>
+  <div class="hbar"><span>홈</span><span>일정</span><span>사진</span><span>노트</span><span>메뉴</span></div>
+</div>
+<p class="cap">가) 처음 열 때 — 모든 장소가 보이게. 점 = 대표 사진(★ &gt; 최근) + 장수</p>
+</div>
+<div>
+<div class="phone">
+  <div class="bar"><span class="chip">사진</span><span class="chip on">달력</span><span class="chip">폴더</span><span class="chip">앨범</span><span class="chip">휴지통</span><span class="sp"></span><span class="seg"><span>날짜</span><span class="on">장소</span></span></div>
+  <div class="map">
+    <div class="land" style="left:-60px;top:-40px;width:560px;height:520px;border-radius:0"></div>
+    <div class="road" style="left:0;right:0;top:120px"></div>
+    <div class="road" style="left:0;right:0;top:230px;transform:rotate(-8deg)"></div>
+    <div class="road" style="left:190px;top:0;bottom:0;width:3px;height:auto"></div>
+    <span class="zoom">가까이 보기(나뉨)</span>
+    <div class="cl" style="left:120px;top:80px"><i>86</i></div>
+    <div class="cl b" style="left:230px;top:150px;outline:2px solid var(--kptu-primary)"><i>23</i></div>
+    <div class="cl" style="left:300px;top:60px"><i>41</i></div>
+    <div class="cl b" style="left:60px;top:190px"><i>5</i></div>
+    <div class="psheet">
+      <div class="h"><span style="color:var(--kptu-ink)">가상시 가짜구 가짜동</span><span>· 23장 · 11월 14일~15일</span><span class="sp"></span><button class="ghost" aria-label="닫기">✕</button></div>
+      <div class="strip"><div class="ph"></div><div class="ph b"></div><div class="ph"></div><div class="ph b"></div><div class="ph"></div><div class="ph b"></div></div>
+      <div class="row"><span class="sp"></span><button class="ghost">모두 보기</button></div>
+    </div>
+  </div>
+  <div class="hbar"><span>홈</span><span>일정</span><span>사진</span><span>노트</span><span>메뉴</span></div>
+</div>
+<p class="cap">나) 점을 눌러 더 안 나뉘면 아래에서 장소 판(하단바 위에서 멈춤). 이름은 자동(동·구), [모두 보기] = 그 장소 사진 격자</p>
+</div>
+<div>
+<div class="phone">
+  <div class="bar"><span class="chip">사진</span><span class="chip on">달력</span><span class="chip">폴더</span><span class="chip">앨범</span><span class="chip">휴지통</span><span class="sp"></span><span class="seg"><span>날짜</span><span class="on">장소</span></span></div>
+  <div class="map" style="height:130px">
+    <div class="land" style="left:-40px;top:20px;width:520px;height:200px"></div>
+    <div class="cl" style="left:120px;top:40px"><i>86</i></div><div class="cl b" style="left:260px;top:60px"><i>41</i></div>
+  </div>
+  <div class="foldrow"><span class="grip"></span></div>
+  <div class="place"><div class="ph"></div><div><div class="pn">가짜회관</div><div class="pm">86장 · 9월~12월 · 바꾼 이름</div></div></div>
+  <div class="place"><div class="ph b"></div><div><div class="pn">가상시 가짜구 가짜동</div><div class="pm">41장 · 10월~12월</div></div></div>
+  <div class="place"><div class="ph"></div><div><div class="pn">가상나라 가짜도시</div><div class="pm">23장 · 11월 14일~15일</div></div></div>
+  <div class="place"><div class="ph b"></div><div><div class="pn" style="color:var(--kptu-muted)">이름 찾는 중…</div><div class="pm">9장 · 12월 6일</div></div></div>
+  <div class="row pad pm">위치 없는 사진 1,204장(스크린샷·받은 사진 등)</div>
+  <div class="hbar"><span>홈</span><span>일정</span><span>사진</span><span>노트</span><span>메뉴</span></div>
+</div>
+<p class="cap">다) 아래 줄을 끌어 올린 장소 목록. 줄 메뉴 [이름 바꾸기]는 꾹 눌러 고른 뒤 [메뉴]·넓은 화면 우클릭(⋯ 없음, C11)</p>
+</div>
+</div>
+<p class="rec">확정(Q4, 12/12 09:02): 갤럭시 갤러리처럼 세계 지도 위 묶음 점(대표 사진 + 장수), 벌리면 나뉘고, 누르면 그 장소 사진. 이름은 구글 지도 서비스로 자동(150m 칸마다 한 번 구해 서버에 두고 다시 묻지 않음), 사진별 좌표·사진 그림은 보내지 않는다. 지도는 이 화면을 열 때만 불러온다 — 한 달 무료 범위(지도 10,000번·이름 10,000번) 안, 콘솔 하루 한도. 지도 안에서는 좌우 밀기로 탭이 바뀌지 않는다. 회색 지도는 가짜 그림이다.</p>
+</div>
+
+<!-- ⑤ -->
+<div class="section">
+<h2>⑤ 사진 속 글자 꺼내기 (크게 보기 [더보기] → '글자 꺼내기')</h2>
+<div style="display:flex;gap:16px;flex-wrap:wrap">
+<div class="phone viewer">
+  <div class="top"><span>‹</span><span>12월 3일 14:05</span><span class="sp"></span><span>편집 ▾</span><span>더보기</span></div>
+  <div class="photo doc"><i style="top:40px"></i><i style="top:60px;right:30%"></i><i style="top:80px"></i><i style="top:100px;right:40%"></i><i style="top:130px"></i><i style="top:150px;right:26%"></i></div>
+  <div class="menu"><div class="hl">글자 꺼내기</div><div>정보</div><div>앨범에 넣기</div><div>다른 앱으로 공유…</div><div class="warn">삭제</div></div>
+</div>
+<div class="phone viewer">
+  <div class="top"><span>‹</span><span>12월 3일 14:05</span><span class="sp"></span><span>편집 ▾</span><span>더보기</span></div>
+  <div class="photo doc" style="height:200px"><i style="top:40px"></i><i style="top:60px;right:30%"></i><i style="top:80px"></i><i style="top:100px;right:40%"></i></div>
+  <div class="sheet">
+    <div class="h">사진 속 글자<span class="sp"></span><button class="ghost" aria-label="닫기">✕</button></div>
+    <div class="txt">가짜글자 안내문
+일시 12월 9일(화) 10시
+장소 가짜회관 3층
+문의 000-0000-0000</div>
+    <div class="acts"><button class="mini">복사</button><button class="mini">노트로</button></div>
+  </div>
+</div>
+</div>
+<p class="rec">추천(Q1 가·Q5 가): 폰 사진 = 폰 안에서 읽음, 구글 드라이브 사진 = 내 드라이브 글자 읽기(PC도 됨), 원드라이브 사진 = 폰 앱에서만(PC는 흐리게 '폰 앱에서 돼요'). 읽은 글은 저장하지 않고 보여 주기만, [노트로]는 글 + 그 사진 한 장.</p>
+</div>
+
+<!-- ⑥ -->
+<div class="section">
+<h2>⑥ 크게 보기에서 그 무렵 기록 — 한 줄, 손으로 밀어 넘김 (자리 후보 3)</h2>
+<div style="display:flex;gap:16px;flex-wrap:wrap">
+<div>
+<div class="phone viewer">
+  <div class="top"><span>‹</span><span>12월 3일 14:05</span><span class="sp"></span><span>편집 ▾</span><span>더보기</span></div>
+  <div class="photo"></div>
+  <div class="zone" style="top:44px;height:300px"></div><span class="ztag" style="top:50px">사진 칸: 좌우 = 사진 넘기기 · 위 = 별표 · 아래 = 닫기</span>
+  <div class="near2" style="top:350px"><span class="ar">‹</span><span>그 무렵</span><b>14:00 사업 보고 · 가짜지부 간담회</b><span class="n">1/3</span><span class="ar">›</span></div>
+  <div class="zone" style="top:350px;height:28px"></div><span class="ztag" style="top:380px">이 줄: 좌우 = 앞뒤 기록 · 위아래 = 아무것도 안 함 · 누르기 = 그 기록</span>
+  <div class="thumbs"><span></span><span></span><span class="cur"></span><span></span><span></span><span></span></div>
+  <div class="vbtns"><span>☆ 별표</span><span>⇪ 공유</span><span>✎ 편집</span><span>🗑 삭제</span><span>⋯ 더보기</span></div>
+</div>
+<p class="cap"><b>가(추천)</b> 사진 바로 아래 — 사진을 덮지 않음, 바탕 없는 흐린 작은 글자</p>
+</div>
+<div>
+<div class="phone viewer">
+  <div class="top"><span>‹</span><span>12월 3일 14:05</span><span class="sp"></span><span style="font-size:11px;color:#a9a699;max-width:170px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">그 무렵 14:00 가짜지부 간… 1/3</span><span>더보기</span></div>
+  <div class="photo"></div>
+  <div class="thumbs"><span></span><span></span><span class="cur"></span><span></span><span></span><span></span></div>
+  <div class="vbtns"><span>☆ 별표</span><span>⇪ 공유</span><span>✎ 편집</span><span>🗑 삭제</span><span>⋯ 더보기</span></div>
+</div>
+<p class="cap">나) 위 날짜 줄 오른쪽 — 좁아서 제목이 잘리고 밀 자리가 작다</p>
+</div>
+<div>
+<div class="phone viewer">
+  <div class="top"><span>‹</span><span>12월 3일 14:05</span><span class="sp"></span><span>편집 ▾</span><span>더보기</span></div>
+  <div class="photo"></div>
+  <div class="thumbs" style="bottom:72px"><span></span><span></span><span class="cur"></span><span></span><span></span><span></span></div>
+  <div class="near2" style="bottom:40px;top:auto;background:rgba(255,255,255,.04)"><span class="ar">‹</span><span>그 무렵</span><b>14:00 사업 보고 · 가짜지부 간담회</b><span class="n">1/3</span><span class="ar">›</span></div>
+  <div class="vbtns"><span>☆ 별표</span><span>⇪ 공유</span><span>✎ 편집</span><span>🗑 삭제</span><span>⋯ 더보기</span></div>
+</div>
+<p class="cap">다) 아래 동작 막대 바로 위 — 엄지는 가깝지만 단추를 잘못 누르기 쉽다</p>
+</div>
+</div>
+<p class="rec">확정(Q6 가, 12/12 09:02): 저절로 돌지 않는다. <b>이 줄 위에서 좌우로 밀면</b> 앞뒤 기록(사진은 그대로), 사진 칸에서 좌우로 밀면 지금처럼 사진 넘기기 — 줄은 사진 칸 밖 요소라 손동작이 섞이지 않는다. 줄 위 위아래 밀기는 아무것도 안 해서 별표·닫기가 잘못 일어나지 않는다. PC는 ‹ › 누르기, 줄에 초점이 있을 때 ←/→. 찍은 시각 앞뒤 3시간·같은 날의 일정·사업 보고·조직 기록·하루 기록을 가까운 순으로, 자기 기록만. 줄 높이는 늘 잡아 두어 사진 넘길 때 깜박이지 않고, 화면을 눌러 막대를 숨기면 같이 숨는다. 점선·설명 글자는 시안 표시용(실제 화면엔 없음).</p>
+</div>
+
+<!-- ⑦ -->
+<div class="section">
+<h2>⑦ 사진에서 바로 업무 기록에 넣기 (크게 보기 [더보기] · 고르기 막대 [메뉴] → '업무 기록에 넣기…')</h2>
+<div style="display:flex;gap:16px;flex-wrap:wrap">
+<div class="phone viewer">
+  <div class="top"><span>‹</span><span>12월 3일 14:05</span><span class="sp"></span><span>편집 ▾</span><span>더보기</span></div>
+  <div class="photo"></div>
+  <div class="menu"><div>글자 꺼내기</div><div>정보</div><div class="hl">업무 기록에 넣기…</div><div>폴더로 옮기기…</div><div>앨범에 넣기</div><div>이름 바꾸기</div></div>
+  <div class="thumbs"><span></span><span></span><span class="cur"></span><span></span><span></span><span></span></div>
+  <div class="vbtns"><span>☆ 별표</span><span>⇪ 공유</span><span>✎ 편집</span><span>🗑 삭제</span><span>⋯ 더보기</span></div>
+</div>
+<div class="phone" style="height:520px">
+  <div class="bar"><span class="chip on">사진</span><span class="chip">달력</span><span class="chip">폴더</span><span class="chip">앨범</span><span class="chip">휴지통</span><span class="sp"></span><span class="chip">전체 ▾</span></div>
+  <div class="row pad" style="padding:0 10px">12월 3일</div>
+  <div class="grid" style="padding:0 2px">
+    <div class="ph"><span class="ck on"></span></div><div class="ph b"><span class="ck on"></span></div><div class="ph"><span class="ck"></span></div><div class="ph b"><span class="ck on"></span></div>
+    <div class="ph b"><span class="ck"></span></div><div class="ph"><span class="ck"></span></div><div class="ph b"><span class="ck"></span></div><div class="ph"><span class="ck"></span></div>
+    <div class="ph"><span class="ck"></span></div><div class="ph b"><span class="ck"></span></div><div class="ph"><span class="ck"></span></div><div class="ph b"><span class="ck"></span></div>
+  </div>
+  <div class="menu up" style="width:180px"><div class="hl">업무 기록에 넣기…</div><div>앨범에 넣기</div><div>이름 바꾸기</div><div>정보 수정</div><div>설명 붙이기</div></div>
+  <div class="selbar" style="position:absolute;left:0;right:0;bottom:0"><span class="pm">3개 고름</span><span class="sp"></span><button class="ghost">별표</button><button class="ghost">공유</button><button class="ghost">옮기기</button><button class="ghost warn">삭제</button><button class="ghost">메뉴</button></div>
+</div>
+<div class="phone" style="height:520px">
+  <div class="bar"><span class="chip on">사진</span><span class="sp"></span><span class="pm">3개 고름</span></div>
+  <div class="grid" style="padding:0 2px"><div class="ph"></div><div class="ph b"></div><div class="ph"></div><div class="ph b"></div></div>
+  <div class="dimbg"></div>
+  <div class="pick">
+    <div class="h">사진 3장 넣기<span class="sp"></span><button class="ghost" aria-label="닫기">✕</button></div>
+    <div style="margin:2px 0 6px"><span class="seg"><span>조직 기록</span><span class="on">사업 보고</span></span></div>
+    <div class="prow new">＋ 새 사업 보고 쓰기</div>
+    <div class="label">그 무렵 · 12월 3일</div>
+    <div class="prow on"><span class="tm">14:00</span><span>가상지부 간담회</span></div>
+    <div class="prow"><span class="tm">10:30</span><span>A노조 교육 준비 회의</span></div>
+    <div class="ask">사진 3장을 '가상지부 간담회'에 붙일까요?<span class="sp"></span><button class="ghost">취소</button><button class="mini">넣기</button></div>
+    <div class="field" style="margin-top:8px">🔍 다른 기록 찾기</div>
+  </div>
+</div>
+</div>
+<p class="rec">추천(Q9 가·Q10 가·Q11 가): 메뉴는 한 줄 '업무 기록에 넣기…'만 더한다(크게 보기 [더보기]는 지금 보는 1장, 고르기 막대 [메뉴]는 고른 사진 여러 장, 최대 20장·동영상 빼고). 창 위 '조직 기록 | 사업 보고'(마지막 고른 쪽을 서버에 기억), [+ 새로 쓰기]는 기존 쓰기 창을 사진이 붙은 채 연다. 그 무렵(찍은 날 앞뒤 3시간·같은 날) 기록을 누르면 묻기 한 줄 → [넣기]. 사진 원본은 그대로, 기록에 사본이 붙고 끝나면 '사업 보고에 사진 3장을 넣었어요 · [보기]'. 자기 기록만 보인다.</p>
+</div>
+</body>
+</html>
