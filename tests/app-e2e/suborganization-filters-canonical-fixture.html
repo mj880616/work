@@ -77,6 +77,9 @@ window.KPTURuntime={context:{read:()=>({user:{id:fixtureUser},workspace:{id:'ws-
    if(probe.table==='app_suborganization_timeline')return [];
  }
  if(path.startsWith('/rest/v1/rpc/app_collab_'))return fixtureCollab(path.slice('/rest/v1/rpc/'.length),opt.body);
+ // ORN1(?numbers, 가짜 서버): 조직 번호 맞추기 함수와 드라이브 맞추기 부름을 남긴다(부른 본문만, 합성 값). window.__numberRenamed = 돌려줄 폴더 이름 바꾼 수.
+ if(fixtureParams.has('numbers')&&path==='/rest/v1/rpc/app_org_numbers_apply'){(window.__numberCalls||=[]).push(structuredClone(opt.body));return {ok:true,numbered:opt.body.p_orgs.length,orgs_changed:1,folders_renamed:window.__numberRenamed??1,folders_moved:0,notes_synced:0}}
+ if(fixtureParams.has('numbers')&&path.startsWith('/functions/v1/workspace-drive?action=drive-mirror')){(window.__driveCalls||=[]).push(structuredClone(opt.body));return {ok:true,pending:0}}
  if(path.startsWith(`/rest/v1/app_profiles?user_id=eq.${fixtureUser}&select=display_name`))return [{display_name:fixtureRole==='viewer'?'열람자':'가상 사용자'}];
  if(path==='/functions/v1/team-ai'){window.__teamAiCalls++;throw new Error('retired team-ai call')}
  if(path==='/auth/v1/user')return {id:fixtureUser,user_metadata:{display_name:fixtureRole==='viewer'?'열람자':'김명진'}};

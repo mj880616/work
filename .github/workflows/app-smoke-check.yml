@@ -1710,6 +1710,9 @@ jobs:
       - name: APP-플레이스토어비공개테스트 폰 앱 두 판(github·play) 앱 ID·권한·로그인 복귀·play-bundle 확인
         run: node --test tests/phone-app-play-flavor.test.mjs
 
+      - name: ORN1 조직 폴더 번호 — 조직 관리 순서·서버 번호 맞추기 부름·드라이브 맞추기 부탁(요청 #4251)
+        run: node --test tests/org-numbers.test.mjs
+
       - name: Check list reads skip body columns (APP-낭비줄이기 ①)
         run: node --test tests/report-list-read.test.mjs tests/library-folder-items-paging.test.mjs
 
