@@ -5,10 +5,24 @@ export const REPEAT_TODAY = '2026-10-06';
 export const repeatTrack = (id, name, extra = {}) => ({ id, name, shape: 'check', cadence: 'daily', per_week: null, weekdays: null, fields: {}, remind_at: null, in_review: false, sort: 0, archived_at: null, created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z', ...extra });
 export const repeatEntry = (id, trackId, day, kind, data, extra = {}) => ({ id, track_id: trackId, day, kind, data, estimated: false, source: 'app', memo: null, sort: 0, deleted_at: null, created_at: `${day}T01:00:00Z`, updated_at: `${day}T01:00:00Z`, ...extra });
 
-export function repeatServer(page, { tracks = [], checks = [], entries = [], hold = null, missing = false } = {}) {
-  const state = { tracks: tracks.map(t => ({ ...t })), checks: checks.map(c => ({ num: null, minutes: null, memo: null, ...c })), entries: entries.map(e => ({ ...e })), calls: [] };
+// HAB-식사음주: foods = 영양 참고 표(app_food_ref) 가짜 줄, ai = 식사 사진 AI 가짜 답(body → {status, body} 또는 Promise) — 주면 ai-assist meal_photo만 받는다.
+export function repeatServer(page, { tracks = [], checks = [], entries = [], hold = null, missing = false, foods = [], ai = null } = {}) {
+  const state = { tracks: tracks.map(t => ({ ...t })), checks: checks.map(c => ({ num: null, minutes: null, memo: null, ...c })), entries: entries.map(e => ({ ...e })), calls: [], aiCalls: [] };
   let seq = 0;
-  const install = () => page.route(SB + '/rest/v1/app_repeat_**', async route => {
+  const install = async () => {
+  if (ai) await page.route(SB + '/functions/v1/ai-assist', async route => {
+    const body = route.request().postDataJSON?.() ?? null;
+    if (body?.kind !== 'meal_photo') return route.fallback();
+    state.aiCalls.push(body);
+    const r = await ai(body);
+    return route.fulfill({ status: r.status ?? 200, contentType: 'application/json', body: JSON.stringify(r.body) });
+  });
+  await page.route(SB + '/rest/v1/app_food_ref**', route => {
+    const u = new URL(route.request().url()), q = decodeURIComponent((u.searchParams.get('name') || '').replace(/^ilike\./, '')).replace(/\*/g, '');
+    state.calls.push({ path: u.pathname, method: route.request().method(), query: u.search, body: null });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(foods.filter(f => f.name.includes(q)).slice(0, 8)) });
+  });
+  return page.route(SB + '/rest/v1/app_repeat_**', async route => {
     const req = route.request(), u = new URL(req.url()), p = u.pathname, m = req.method();
     const body = req.postDataJSON?.() ?? null;
     state.calls.push({ path: p, method: m, query: u.search, body });
@@ -30,7 +44,7 @@ export function repeatServer(page, { tracks = [], checks = [], entries = [], hol
     if (p.endsWith('/app_repeat_entries')) {
       if (m === 'GET') return ok(state.entries.filter(e => !e.deleted_at));
       if (m === 'POST') {
-        const row = repeatEntry('e' + (++seq), body.track_id, body.day, body.kind, body.data);
+        const row = repeatEntry('e' + (++seq), body.track_id, body.day, body.kind, body.data, { estimated: body.estimated ?? false });
         state.entries.push(row);
         if (!state.checks.some(c => c.track_id === body.track_id && c.day === body.day)) state.checks.push({ track_id: body.track_id, day: body.day, num: null, minutes: null, memo: null }); // 서버 트리거
         return ok([row], 201);
@@ -39,5 +53,6 @@ export function repeatServer(page, { tracks = [], checks = [], entries = [], hol
     }
     return ok([]);
   });
+  };
   return { state, install };
 }

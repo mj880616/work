@@ -1088,3 +1088,33 @@
 .hrp-spark{ display:inline-flex; align-items:flex-end; gap:2px; height:var(--ds-chip-row-height); margin-left:auto; padding:2px 0; box-sizing:border-box; }
 .hrp-spark i{ display:block; width:5px; background:var(--kptu-border); border-radius:1px; }
 .hrp-spark i.hrp-spark-now{ background:var(--ds-kind-journal-ink,var(--kptu-primary-ink)); }
+/* HAB-식사음주(요청 4184, 설계 repeat-tracks.md 5-3·15-2 E·F): 식사·음주 칸. 높이·글자는 --ds-* 기준값만, 채운 큰 단추 없음. */
+#appView #homeView .hrp-chip-more{ flex:none; margin-left:calc(var(--ds-chip-row-gap) * -1); min-width:0; }
+#appView #homeView .hrp-md{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+#appView #homeView .hrp-md .hrp-ex-row{ flex-wrap:wrap; row-gap:2px; }
+#appView #homeView .hrp-md .hrp-ex-row > .ds-seg{ flex:none; }
+#appView #homeView .hrp-md .hrp-ex-row > .hrp-field-x{ margin-left:auto; }
+#appView #homeView .hrp-dot{ display:inline-block; width:.4em; height:.4em; margin-left:.25em; vertical-align:middle; border-radius:50%; background:currentColor; opacity:.6; }
+#appView #homeView .hrp-meal-e{ display:flex; flex-direction:column; border-top:var(--ds-line-width) solid var(--ds-line); }
+#appView #homeView .hrp-meal-it{ display:flex; align-items:center; flex-wrap:wrap; gap:2px var(--ds-button-gap); min-height:var(--ds-compact-height); padding:2px 0; }
+#appView #homeView .hrp-meal-it input,#appView #homeView .hrp-meal-it select{ box-sizing:border-box; height:var(--ds-field-height); min-height:0; margin:0; padding:0 .4em; font-size:var(--ds-text-meta); }
+#appView #homeView .hrp-meal-name{ flex:1 1 7em; min-width:5em; }
+#appView #homeView .hrp-meal-amt{ flex:none; width:6.2em; }
+#appView #homeView .hrp-meal-it .hrp-f{ display:inline-flex; flex-direction:row; align-items:center; gap:.25em; margin:0; white-space:nowrap; }
+#appView #homeView .hrp-meal-it input.hrp-meal-kcal[type="number"]{ width:4.4em; }
+#appView #homeView .hrp-meal-mac{ display:inline-flex; align-items:center; gap:var(--ds-button-gap); flex:1 1 auto; }
+#appView #homeView .hrp-meal-mac input[type="number"]{ width:3.4em; }
+#appView #homeView .hrp-meal-x{ margin-left:auto; }
+#appView #homeView .hrp-meal-e-foot{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); }
+#appView #homeView .hrp-est{ padding:0 .4em; border-radius:var(--kptu-radius-sm,4px); background:var(--ds-kind-journal-soft); color:var(--kptu-muted); }
+#appView #homeView .hrp-meal-wait{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:calc(var(--ds-compact-height) * 1.5); border-top:var(--ds-line-width) solid var(--ds-line); color:var(--kptu-muted); }
+#appView #homeView .hrp-meal-thumb{ flex:none; width:calc(var(--ds-compact-height) * 1.3); height:calc(var(--ds-compact-height) * 1.3); object-fit:cover; border-radius:var(--kptu-radius-sm,4px); background:var(--ds-kind-journal-soft); }
+#appView #homeView .hrp-meal-find{ display:flex; flex-direction:column; gap:2px; border-top:var(--ds-line-width) solid var(--ds-line); padding-top:2px; }
+#appView #homeView .hrp-meal-q{ box-sizing:border-box; width:100%; height:var(--ds-field-height); min-height:0; margin:0; padding:0 .5em; font-size:var(--ds-text-meta); }
+#appView #homeView .hrp-meal-res{ display:flex; flex-wrap:wrap; gap:2px var(--ds-button-gap); }
+#appView #homeView .hrp-meal-res:empty{ display:none; }
+#appView #homeView .hrp-meal-hit small{ margin-left:.35em; }
+#appView #homeView .hrp-meal-total{ margin:0; min-height:var(--ds-compact-height-sm); display:flex; align-items:center; color:var(--ds-kind-journal-ink,var(--kptu-primary-ink)); font-variant-numeric:tabular-nums; }
+#appView #homeView .hrp-drink-name{ min-width:3.5em; color:var(--kptu-ink); }
+#appView #homeView .hrp-drink-n{ min-width:1.5em; text-align:center; font-weight:var(--ds-weight-medium); font-variant-numeric:tabular-nums; }
+#appView #homeView .hrp-drink-week{ margin:0; }

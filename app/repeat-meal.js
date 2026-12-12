@@ -1,0 +1,291 @@
+// HAB-식사음주(요청 4184, 설계 docs/design/repeat-tracks.md 5-3·5-4·12·13·15-2 E·F절, 사용자 결정 12/12 18:31 "앱에 사진 올리면 알아서"):
+// '꾸준히' 줄 아래 식사·음주 빠른 입력 칸과 시트의 주간 합. home-repeat.js가 줄·시트의 주인이고, 이 파일은 두 모양의 칸 글(HTML)과
+// 그 안 누름·입력 처리만 맡는다(그리기는 ctx.redraw로 주인에게). 기기 저장 없음 — 모든 값·지난번 값은 서버 기록 줄에서.
+// - 식사: 끼니(지금 시각으로 미리 고름) · [사진](폰·PC 기본 사진 고르기 창 = 내 사진에서 고르기·새로 찍기) → 바로 '계산 중' 자리를
+//   미리 잡고(깜박임 없음) 서버 AI(ai-assist meal_photo)가 음식·양을 추정, 숫자는 공용 영양 참고 표로 다시 계산 → 그 자리에 '추정' 꼬리표 줄.
+//   사람이 칸을 고치면 꼬리표가 사라진다(estimated=false). 음식 찾기(참고 표)·최근 음식 칩·양 고르기로 직접 넣기도 된다. 맨 아래 하루 합계 한 줄.
+//   사진은 줄여서 그 한 번의 계산에만 보내고 서버에 남기지 않는다. 실패하면 칸은 그대로 두고 일상어 한 줄.
+// - 음주: 칩 한 번 = 지난번 종류 1잔 더하기 + 알림 [되돌리기](주인이 부름: plusOne). 칩 옆 [▾] = 종류·단위 칸. 주간 합만(목표·연속·경고 없음).
+// - 저장은 챙길 것마다 한 줄로 차례대로(연타해도 누른 수만큼, 순서 그대로). 지우기는 휴지통만.
+import {SLOTS, AMOUNTS, DRINK_TYPES, DRINK_UNITS, MEAL_ITEMS_MAX, slotByHour, slotName, foodName, itemFromRef, cleanItems, editItem,
+  mealTotals, totalText, recentFoods, weekMeal, fmtInt, fmtCount, drinkTypeName, drinkUnitName, drinkText, lastDrink, unitFor, drinkAdd,
+  weekDrink, weekDrinkText, chipExtraMd} from './repeat-meal-model.mjs';
+import {addEntry, updateEntry, trashEntry, restoreEntry, searchFood, mealPhoto} from './repeat-data.js';
+import {notify} from './small-notice.js';
+
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+export const MD_SHAPES = new Set(['meal', 'drink']);
+const PHOTO_EDGE = 1024, PHOTO_CHARS = 590 * 1024, FIND_MS = 250;
+const PHOTO_FAIL = '사진으로 계산하지 못했어요. 직접 넣어 주세요.';
+const PHOTO_NONE = '사진에서 음식을 찾지 못했어요. 직접 넣어 주세요.';
+
+// 사진을 긴 변 1024px JPEG로 줄인다(서버 몸통 상한 안). 방향은 브라우저가 사진 정보대로 세운다.
+export async function shrinkPhoto(file, edge = PHOTO_EDGE) {
+  const bmp = await createImageBitmap(file);
+  try {
+    const k = Math.min(1, edge / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    let url = c.toDataURL('image/jpeg', 0.8);
+    if (url.length > PHOTO_CHARS) url = c.toDataURL('image/jpeg', 0.55);
+    if (url.length > PHOTO_CHARS) throw new Error('photo_too_big');
+    return url;
+  } finally { bmp.close?.(); }
+}
+
+// ctx: {rt, entries(), setEntries(fn), markDone(id, day), undoDone(id, day), redraw(), chip(id), focus(sel), saveFail(what, retry), hour()}
+export function createMealDrink(ctx) {
+  const ui = new Map(); // trackId → {slot, q, results, unit, findSeq}
+  const chains = new Map(); // trackId → 차례 저장 Promise
+  const saved = new Map(); // entryId → 마지막으로 서버에 보낸 [data, estimated]
+  const realOf = new Map(); // 임시 id → 서버 id
+  let wait = null; // {trackId, day, slot, url} — 사진 계산 중 자리
+  let seq = 0, findTimer = 0;
+  const st = id => { if (!ui.has(id)) ui.set(id, {slot: slotByHour(ctx.hour()), q: '', results: null, unit: '', findSeq: 0}); return ui.get(id); };
+  const of = (trackId, day) => ctx.entries().filter(e => e.track_id === trackId && e.day === day);
+  const hist = trackId => ctx.entries().filter(e => e.track_id === trackId);
+  const byId = id => { const list = ctx.entries(); return list.find(x => x.id === id) || list.find(x => x.id === realOf.get(id)) || null; };
+  const sig = e => JSON.stringify([e.data, !!e.estimated]);
+  const put = (id, patch) => ctx.setEntries(list => list.map(x => (x.id === id ? {...x, ...patch} : x)));
+
+  // ---- 저장(챙길 것마다 차례대로) ----
+  function persist(trackId, entryId) {
+    const job = async () => {
+      const cur = byId(entryId); if (!cur) return;
+      const empty = !(cur.data?.items?.length);
+      if (cur.kind === 'drink' && empty) { // 되돌리기로 다 빠진 음주 줄: 서버에 있으면 휴지통, 아직 없으면 그냥 뺌
+        if (!cur.tmp) await trashEntry(cur.id, ctx.rt);
+        ctx.setEntries(list => list.filter(x => x.id !== cur.id));
+        return;
+      }
+      if (cur.tmp) {
+        const row = await addEntry({trackId: cur.track_id, day: cur.day, kind: cur.kind, data: cur.data, estimated: !!cur.estimated}, ctx.rt);
+        realOf.set(cur.id, row.id);
+        saved.set(row.id, JSON.stringify([cur.data, !!cur.estimated]));
+        ctx.setEntries(list => list.map(x => (x.id === cur.id ? {...row, data: x.data, estimated: x.estimated} : x)));
+        const now = byId(row.id);
+        if (now && sig(now) !== saved.get(row.id)) await patch(now);
+        return;
+      }
+      await patch(cur);
+    };
+    const p = (chains.get(trackId) || Promise.resolve()).then(job).catch(() => {
+      ctx.saveFail(byId(entryId)?.kind === 'drink' ? '음주 기록을' : '식사 기록을', () => void persist(trackId, entryId));
+    });
+    chains.set(trackId, p);
+    return p;
+  }
+  async function patch(cur) {
+    const s = sig(cur);
+    if (saved.get(cur.id) === s) return;
+    await updateEntry(cur.id, {data: cur.data, estimated: !!cur.estimated}, ctx.rt);
+    saved.set(cur.id, s);
+  }
+  function newEntry(t, day, kind, data, estimated = false) {
+    const e = {id: `tmp-${Date.now()}-${++seq}`, track_id: t.id, day, kind, data, estimated, source: 'app', memo: null, created_at: new Date().toISOString(), tmp: true};
+    ctx.setEntries(list => [...list, e]);
+    return e;
+  }
+  async function trash(t, id) {
+    const e = byId(id); if (!e) return;
+    await chains.get(t.id);
+    const cur = byId(id); if (!cur) return;
+    ctx.setEntries(list => list.filter(x => x.id !== cur.id)); ctx.redraw();
+    if (cur.tmp) return;
+    try {
+      await trashEntry(cur.id, ctx.rt);
+      notify('휴지통으로 옮겼어요.', {label: `${slotName(cur.data?.slot) || '음주'} 기록 삭제`, undo: async () => { const row = await restoreEntry(cur.id, ctx.rt); ctx.setEntries(list => [...list, row]); ctx.redraw(); return true; }});
+    } catch {
+      ctx.setEntries(list => [...list, cur]); ctx.redraw();
+      notify('삭제하지 못했어요.', {error: true});
+    }
+  }
+
+  // ---- 식사 ----
+  function mealItemHtml(it, i) {
+    const opts = [...new Set([...(AMOUNTS.includes(it.amount) ? [] : [it.amount || '1인분']), ...AMOUNTS])];
+    const n = (k, label, cls = '') => `<input type="number" inputmode="decimal" min="0" step="any" class="${cls}" data-meal-k="${k}" value="${esc(it[k] ?? 0)}" aria-label="${esc(it.name)} ${label}">`;
+    return `<div class="hrp-meal-it" data-meal-item="${i}">`
+      + `<input type="text" class="hrp-meal-name" maxlength="40" data-meal-k="name" value="${esc(it.name)}" aria-label="음식 이름">`
+      + `<select class="hrp-meal-amt" data-meal-k="amount" aria-label="${esc(it.name)} 양">${opts.map(a => `<option${a === (it.amount || '1인분') ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select>`
+      + `<label class="hrp-f">${n('kcal', '열량(kcal)', 'hrp-meal-kcal')}<span>kcal</span></label>`
+      + `<span class="hrp-meal-mac"><label class="hrp-f"><span>탄</span>${n('carb_g', '탄수화물(g)')}</label><label class="hrp-f"><span>단</span>${n('protein_g', '단백질(g)')}</label><label class="hrp-f"><span>지</span>${n('fat_g', '지방(g)')}<span>g</span></label></span>`
+      + `<button type="button" class="icon-btn hrp-meal-x" data-meal-del aria-label="${esc(it.name)} 빼기">✕</button></div>`;
+  }
+  function mealEntryHtml(e) {
+    const items = e.data?.items || [];
+    return `<div class="hrp-meal-e" data-meal-entry="${esc(e.id)}">${items.map(mealItemHtml).join('')}`
+      + `<div class="hrp-meal-e-foot">${e.estimated ? '<span class="hrp-est" data-meal-est title="사진으로 추정한 값이에요. 수정하면 사라져요.">추정</span>' : ''}<span class="hrp-form-gap"></span><button type="button" class="row-act" data-meal-trash="${esc(e.id)}">삭제</button></div></div>`;
+  }
+  function mealHtml(t, day, close) {
+    const s = st(t.id), today = of(t.id, day), mine = today.filter(e => e.data?.slot === s.slot);
+    const seg = `<span class="ds-seg ds-seg-sm" role="group" aria-label="끼니">${SLOTS.map(x => `<button type="button" class="ds-seg-btn" data-meal-slot="${x.id}" aria-pressed="${s.slot === x.id}">${x.name}${today.some(e => e.data?.slot === x.id && e.data.items?.length) ? '<span class="hrp-dot" aria-label="기록 있음"></span>' : ''}</button>`).join('')}</span>`;
+    const recent = recentFoods(hist(t.id), day);
+    const chips = recent.length ? `<div class="hrp-ex-chips" role="group" aria-label="최근 먹은 음식">${recent.map((it, i) => `<button type="button" class="ds-chip" data-meal-recent="${i}">${esc(it.name)}</button>`).join('')}</div>` : '';
+    const waiting = wait && wait.trackId === t.id && wait.day === day && wait.slot === s.slot
+      ? `<div class="hrp-meal-wait" data-meal-wait aria-busy="true"><img class="hrp-meal-thumb" src="${esc(wait.url)}" alt=""><span>사진으로 계산 중…</span></div>` : '';
+    const find = `<div class="hrp-meal-find"><input type="search" class="hrp-meal-q" data-meal-q enterkeyhint="done" maxlength="20" value="${esc(s.q)}" placeholder="음식 찾기" aria-label="음식 찾기" autocomplete="off"><div class="hrp-meal-res" data-meal-results>${resultsHtml(s)}</div></div>`;
+    return `<div class="hrp-ex-row">${seg}<button type="button" class="row-act" data-meal-photo${wait ? ' disabled' : ''}>사진</button><input type="file" accept="image/*" hidden data-meal-file>${close}</div>`
+      + chips + mine.map(mealEntryHtml).join('') + waiting + find
+      + `<p class="hrp-meal-total" data-meal-total>${esc(`오늘 ${totalText(mealTotals(today))}`)}</p>`;
+  }
+  function resultsHtml(s) {
+    if (!s.q) return '';
+    const rows = (s.results || []).map((r, i) => `<button type="button" class="row-act hrp-meal-hit" data-meal-ref="${i}">${esc(r.name)}<small class="hrp-mini">${esc(fmtInt(itemFromRef(r).kcal))}kcal/1인분</small></button>`).join('');
+    return rows + `<button type="button" class="row-act hrp-meal-hit" data-meal-own>직접 넣기 '${esc(s.q)}'</button>`;
+  }
+  function paintMealNumbers(box, t, day, entryId) {
+    const e = byId(entryId), eb = box?.querySelector(`[data-meal-entry="${CSS.escape(entryId)}"]`);
+    if (e && eb) {
+      if (!e.estimated) eb.querySelector('[data-meal-est]')?.remove();
+      (e.data?.items || []).forEach((it, i) => { const row = eb.querySelector(`[data-meal-item="${i}"]`); if (!row) return; for (const k of ['kcal', 'carb_g', 'protein_g', 'fat_g']) { const el = row.querySelector(`[data-meal-k="${k}"]`); if (el && document.activeElement !== el) el.value = it[k] ?? 0; } });
+    }
+    const tot = box?.querySelector('[data-meal-total]'); if (tot) tot.textContent = `오늘 ${totalText(mealTotals(of(t.id, day)))}`;
+    ctx.chip(t.id);
+  }
+  // 직접 넣기: 그 끼니의 마지막 '추정 아님' 줄에 한 칸 더하기, 없으면 새 줄.
+  function addMealItem(t, day, item) {
+    const s = st(t.id), target = of(t.id, day).filter(e => e.data?.slot === s.slot && !e.estimated).at(-1);
+    if (target && (target.data.items || []).length >= MEAL_ITEMS_MAX) { notify('한 끼에 15가지까지 넣을 수 있어요.'); return; }
+    const e = target || newEntry(t, day, 'meal', {slot: s.slot, items: []});
+    put(e.id, {data: {...e.data, items: [...(e.data.items || []), item]}});
+    s.q = ''; s.results = null;
+    ctx.markDone(t.id, day); ctx.redraw(); void persist(t.id, e.id);
+  }
+  async function pickPhoto(t, day, file) {
+    if (!file || !/^image\//.test(file.type || '') || wait) return;
+    const s = st(t.id), slot = s.slot, url = URL.createObjectURL(file);
+    wait = {trackId: t.id, day, slot, url}; ctx.redraw();
+    let items = null, message = '';
+    try {
+      const got = await mealPhoto(await shrinkPhoto(file), ctx.rt);
+      items = got?.food === false ? [] : cleanItems(got?.items);
+      if (!items.length) message = PHOTO_NONE;
+    } catch (error) {
+      message = error?.status === 429 && error.message ? error.message : PHOTO_FAIL;
+    }
+    wait = null; URL.revokeObjectURL(url);
+    if (items?.length) {
+      const e = newEntry(t, day, 'meal', {slot, items}, true);
+      ctx.markDone(t.id, day); ctx.redraw(); void persist(t.id, e.id);
+    } else {
+      ctx.redraw();
+      notify(message, {error: message === PHOTO_FAIL});
+    }
+  }
+  function find(t, q) {
+    const s = st(t.id), my = ++s.findSeq;
+    s.q = q; clearTimeout(findTimer);
+    const paint = () => { const box = document.querySelector(`.hrp-md[data-md-track="${CSS.escape(t.id)}"] [data-meal-results]`); if (box) box.innerHTML = resultsHtml(s); };
+    if (!q.trim()) { s.results = null; paint(); return; }
+    paint();
+    findTimer = setTimeout(async () => {
+      let rows = [];
+      try { rows = await searchFood(q, ctx.rt); } catch { rows = []; }
+      if (my !== s.findSeq) return;
+      s.results = rows; paint();
+    }, FIND_MS);
+  }
+
+  // ---- 음주 ----
+  function drinkHtml(t, day, close) {
+    const s = st(t.id), today = of(t.id, day), last = lastDrink(hist(t.id));
+    const items = today.flatMap(e => (e.data?.items || []).map((it, i) => ({it, i, id: e.id})));
+    const unit = s.unit || (last ? last.unit : 'glass');
+    const types = `<div class="hrp-ex-chips" role="group" aria-label="종류(누르면 1${esc(drinkUnitName(unit))} 더함)">${DRINK_TYPES.map(x => `<button type="button" class="ds-chip" data-drink-type="${x.id}" aria-pressed="${last?.type === x.id}">${x.name}</button>`).join('')}</div>`;
+    const units = `<span class="ds-seg ds-seg-sm" role="group" aria-label="단위">${DRINK_UNITS.map(u => `<button type="button" class="ds-seg-btn" data-drink-unit="${u.id}" aria-pressed="${unit === u.id}">${u.name}</button>`).join('')}</span>`;
+    const rows = items.map(({it, i, id}) => `<div class="hrp-set" data-drink-row="${esc(id)}" data-drink-i="${i}"><span class="hrp-drink-name">${esc(drinkTypeName(it.type))}</span><span class="hrp-stp"><button type="button" class="icon-btn" data-drink-step="-1" aria-label="${esc(drinkTypeName(it.type))} 빼기">‒</button><b class="hrp-drink-n">${esc(fmtCount(it.n))}</b><span>${esc(drinkUnitName(it.unit))}</span><button type="button" class="icon-btn" data-drink-step="1" aria-label="${esc(drinkTypeName(it.type))} 더하기">＋</button></span></div>`).join('');
+    return `<div class="hrp-ex-row">${types}${units}${close}</div>${rows}<p class="hrp-mini hrp-drink-week" data-drink-week>${esc(weekDrinkText(weekDrink(hist(t.id), day)))}</p>`;
+  }
+  // 그날 음주 줄 하나(없으면 새로)에 바꾸기를 적용. 너무 많으면 false.
+  function drinkChange(t, day, fn) {
+    const e = of(t.id, day).filter(x => Array.isArray(x.data?.items)).at(-1) || newEntry(t, day, 'drink', {items: []});
+    const items = fn(e.data.items);
+    if (!items) { if (e.tmp && !e.data.items.length) ctx.setEntries(list => list.filter(x => x.id !== e.id)); notify('더 넣을 수 없어요.'); return false; }
+    put(e.id, {data: {items}});
+    if (items.length) ctx.markDone(t.id, day);
+    void persist(t.id, e.id);
+    return true;
+  }
+  // 칩 한 번 = 지난번 종류 1잔 더하기(처음이면 종류 칸을 연다 — false). 알림 [되돌리기] = 그 1잔만 빼기.
+  function plusOne(t, day, pick = null) {
+    const last = pick || lastDrink(hist(t.id));
+    if (!last) return false;
+    const fresh = !of(t.id, day).some(e => e.data?.items?.length) && !ctx.isDone(t.id, day);
+    if (!drinkChange(t, day, items => drinkAdd(items, last.type, last.unit, 1))) return true;
+    ctx.redraw();
+    notify(`${drinkTypeName(last.type)} 1${drinkUnitName(last.unit)} 더함`, {label: `${drinkTypeName(last.type)} 1${drinkUnitName(last.unit)} 더하기`, undo: async () => {
+      drinkChange(t, day, items => drinkAdd(items, last.type, last.unit, -1) || items);
+      ctx.redraw();
+      await chains.get(t.id);
+      if (fresh && !of(t.id, day).some(e => e.data?.items?.length)) await ctx.undoDone(t.id, day);
+      return true;
+    }});
+    return true;
+  }
+
+  // ---- 주인에게 주는 것 ----
+  function panelHtml(t, day, close = '') {
+    return `<div class="hrp-md hrp-${t.shape}" data-md-track="${esc(t.id)}">${t.shape === 'meal' ? mealHtml(t, day, close) : drinkHtml(t, day, close)}</div>`;
+  }
+  const chipText = (t, day) => chipExtraMd(t.shape, of(t.id, day));
+  function sheetHtml(t, today) {
+    if (t.shape === 'meal') { const w = weekMeal(hist(t.id), today); return `<div class="hrp-ex-sum"><p class="hrp-mini" data-md-week>${esc(w.days ? `이번 주 ${w.days}일 기록 · 하루 평균 ${fmtInt(w.avg)}kcal` : '이번 주 없음')}</p></div>`; }
+    if (t.shape === 'drink') return `<div class="hrp-ex-sum"><p class="hrp-mini" data-md-week>${esc(weekDrinkText(weekDrink(hist(t.id), today)))}</p></div>`;
+    return '';
+  }
+  function onClick(b, t, day) {
+    const s = st(t.id), box = b.closest('.hrp-md');
+    if (t.shape === 'drink') {
+      if (b.matches('[data-drink-unit]')) { s.unit = b.dataset.drinkUnit; ctx.redraw(); return true; }
+      if (b.matches('[data-drink-type]')) { const type = b.dataset.drinkType; plusOne(t, day, {type, unit: s.unit || unitFor(hist(t.id), type)}); return true; }
+      if (b.matches('[data-drink-step]')) {
+        const row = b.closest('[data-drink-row]'), e = byId(row?.dataset.drinkRow), it = e?.data?.items?.[+row.dataset.drinkI]; if (!it) return true;
+        drinkChange(t, day, items => drinkAdd(items, it.type, it.unit, +b.dataset.drinkStep) || items); ctx.redraw(); return true;
+      }
+      return false;
+    }
+    if (b.matches('[data-meal-slot]')) { s.slot = b.dataset.mealSlot; ctx.redraw(); return true; }
+    if (b.matches('[data-meal-photo]')) { box?.querySelector('[data-meal-file]')?.click(); return true; }
+    if (b.matches('[data-meal-trash]')) { void trash(t, b.dataset.mealTrash); return true; }
+    if (b.matches('[data-meal-recent]')) { const it = recentFoods(hist(t.id), day)[+b.dataset.mealRecent]; if (it) addMealItem(t, day, {...it}); return true; }
+    if (b.matches('[data-meal-ref]')) { const r = s.results?.[+b.dataset.mealRef]; if (r) addMealItem(t, day, itemFromRef(r)); return true; }
+    if (b.matches('[data-meal-own]')) { const name = foodName(s.q); if (name) addMealItem(t, day, {name, amount: '1인분', kcal: 0, carb_g: 0, protein_g: 0, fat_g: 0}); ctx.focus('.hrp-meal-e:last-of-type [data-meal-k="kcal"]'); return true; }
+    if (b.matches('[data-meal-del]')) {
+      const eb = b.closest('[data-meal-entry]'), e = byId(eb?.dataset.mealEntry), i = +b.closest('[data-meal-item]')?.dataset.mealItem; if (!e || !(i >= 0)) return true;
+      const items = e.data.items.filter((_, k) => k !== i);
+      if (!items.length) { void trash(t, e.id); return true; }
+      put(e.id, {data: {...e.data, items}, estimated: false}); ctx.redraw(); void persist(t.id, e.id); return true;
+    }
+    return false;
+  }
+  function onChange(el, t, day) {
+    if (el.matches('[data-meal-file]')) { const f = el.files?.[0]; el.value = ''; void pickPhoto(t, day, f); return true; }
+    if (el.matches('[data-meal-k]')) {
+      const eb = el.closest('[data-meal-entry]'), e = byId(eb?.dataset.mealEntry), i = +el.closest('[data-meal-item]')?.dataset.mealItem;
+      if (!e || !(i >= 0) || !e.data.items[i]) return true;
+      const next = editItem(e.data.items[i], el.dataset.mealK, el.value);
+      if (el.dataset.mealK === 'name' && !foodName(el.value)) el.value = e.data.items[i].name;
+      if (JSON.stringify(next) === JSON.stringify(e.data.items[i])) return true;
+      put(e.id, {data: {...e.data, items: e.data.items.map((x, k) => (k === i ? next : x))}, estimated: false});
+      paintMealNumbers(el.closest('.hrp-md'), t, day, eb.dataset.mealEntry); // 화면의 줄 id(아직 임시 id일 수 있음)로 찾는다
+      void persist(t.id, e.id); return true;
+    }
+    return false;
+  }
+  function onInput(el, t) {
+    if (el.matches('[data-meal-q]')) { find(t, el.value); return true; }
+    return false;
+  }
+  function onEnter(el, t, day) {
+    if (!el.matches('[data-meal-q]')) return false;
+    const s = st(t.id), name = foodName(el.value);
+    if (!name) return true;
+    const hit = (s.results || []).find(r => foodName(r.name).toLowerCase() === name.toLowerCase());
+    addMealItem(t, day, hit ? itemFromRef(hit) : {name, amount: '1인분', kcal: 0, carb_g: 0, protein_g: 0, fat_g: 0});
+    ctx.focus('[data-meal-q]');
+    return true;
+  }
+  const flushAll = () => Promise.all([...chains.values()]);
+  return {panelHtml, chipText, sheetHtml, onClick, onChange, onInput, onEnter, plusOne, flushAll, waiting: () => !!wait};
+}
