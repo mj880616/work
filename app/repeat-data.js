@@ -1,4 +1,4 @@
-// HAB-홈(요청 4184): '꾸준히' 표(migration 20261212100000_repeat_tracks) 읽기·쓰기 한 곳. 기존 owner-RLS REST 길(rt.api)만 쓴다.
+// HAB-홈(요청 4184): '꾸준히' 표(migration 20261212110000_repeat_tracks) 읽기·쓰기 한 곳. 기존 owner-RLS REST 길(rt.api)만 쓴다.
 // 기기 저장 없음. 표가 아직 없으면(DB 적용 전, 404·PGRST205) {missing:true}를 돌려주고 화면은 칸을 그리지 않는다.
 // 지우기: 꾸준히 항목은 지우지 않고 보관(archived_at). '했음'은 풀기 = 그 줄 지우기(설계 2절).
 const wsId = rt => { const id = rt.context.read()?.workspace?.id; if (!id) throw new Error('작업공간을 확인하지 못했어요.'); return id; };

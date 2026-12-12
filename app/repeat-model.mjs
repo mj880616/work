@@ -124,7 +124,7 @@ export const monthOf = day => day.slice(0, 7);
 export const shiftMonth = (month, n) => { const y = +month.slice(0, 4), m = +month.slice(5, 7) - 1 + n; const d = new Date(Date.UTC(y, m, 1)); return d.toISOString().slice(0, 7); };
 export const monthLabel = month => `${+month.slice(0, 4)}년 ${+month.slice(5, 7)}월`;
 
-// 만들기·고치기 칸 → 서버로 보낼 값(틀리면 {error}). 서버 제약(migration 20261212100000)과 같은 규칙.
+// 만들기·고치기 칸 → 서버로 보낼 값(틀리면 {error}). 서버 제약(migration 20261212110000)과 같은 규칙.
 export function trackDraft({name, shape = 'check', cadence, perWeek, weekdays, fields}) {
   const nm = String(name ?? '').replace(/\s+/g, ' ').trim();
   if (!nm) return {error: '이름을 적어 주세요.'};
