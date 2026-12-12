@@ -26,7 +26,18 @@ export async function createTrack(value, rt = window.KPTURuntime) {
   const body = {workspace_id: wsId(rt), name: value.name, shape: value.shape, cadence: value.cadence, per_week: value.per_week, weekdays: value.weekdays, fields: value.fields || {}, sort: value.sort ?? 0};
   return one(await rt.api(`/rest/v1/app_repeat_tracks?select=${TRACK_FIELDS}`, {method: 'POST', prefer: 'return=representation', body}), '꾸준히를');
 }
-// 고칠 수 있는 칸만(모양은 서버가 막음 — 만든 뒤 바꾸지 않음).
+// HAB-모양바꾸기(요청 4270): 모양 바꾸기는 서버 함수 하나(app_repeat_track_reshape, migration 20261212213000)만.
+// 주인·판(updated_at) 확인을 서버가 하고, 다른 모양 기록 줄이 있으면 {status:'confirm', count}로 먼저 묻는다(아무것도 안 바뀜).
+// 확인하면 trash = 그 수를 보내 휴지통으로 보내고 바꾼다. 되돌리기 = 옛 값 + restoreAt(그때 휴지통에 보낸 시각).
+// 돌려줌: {status:'ok', track, trashed, trashed_at, restored} | {status:'confirm', count} | {status:'stale'}.
+export async function reshapeTrack(id, {updatedAt, shape, value, trash = null, restoreAt = null}, rt = window.KPTURuntime) {
+  const body = {p_track_id: id, p_updated_at: updatedAt, p_shape: shape, p_name: value.name, p_cadence: value.cadence, p_per_week: value.per_week ?? null,
+    p_weekdays: value.weekdays ?? null, p_fields: value.fields || {}, p_trash: trash, p_restore_at: restoreAt};
+  const r = await rt.api('/rest/v1/rpc/app_repeat_track_reshape', {method: 'POST', body});
+  if (!r || typeof r !== 'object' || !['ok', 'confirm', 'stale'].includes(r.status)) throw new Error('꾸준히 모양을 바꾸지 못했어요.');
+  return r;
+}
+// 고칠 수 있는 칸만(모양은 위 reshapeTrack만 — 표 칸 권한이 없다).
 const TRACK_EDIT = ['name', 'cadence', 'per_week', 'weekdays', 'fields', 'remind_at', 'in_review', 'sort', 'archived_at'];
 export async function updateTrack(id, changes, rt = window.KPTURuntime) {
   const body = {};
@@ -61,14 +72,34 @@ export async function readEntries({from, to, kinds}, rt = window.KPTURuntime) {
   return Array.isArray(rows) ? rows : [];
 }
 // 넣으면 서버 트리거가 그날 '했음'도 만든다(설계 2-2).
-export async function addEntry({trackId, day, kind, data, sort = 0}, rt = window.KPTURuntime) {
+export async function addEntry({trackId, day, kind, data, sort = 0, estimated}, rt = window.KPTURuntime) {
   const body = {workspace_id: wsId(rt), track_id: trackId, day, kind, data, sort};
+  if (estimated === true) body.estimated = true; // HAB-식사음주: 사진 AI가 채운 식사 줄만 '추정'
   return one(await rt.api(`/rest/v1/app_repeat_entries?select=${ENTRY_FIELDS}`, {method: 'POST', prefer: 'return=representation', body}), '기록을');
 }
 export async function updateEntry(id, changes, rt = window.KPTURuntime) {
   const body = {};
-  for (const k of ['data', 'memo', 'sort', 'deleted_at']) if (Object.hasOwn(changes, k)) body[k] = changes[k];
+  for (const k of ['data', 'memo', 'sort', 'deleted_at', 'estimated']) if (Object.hasOwn(changes, k)) body[k] = changes[k];
   return one(await rt.api(`/rest/v1/app_repeat_entries?id=eq.${enc(id)}&workspace_id=eq.${enc(wsId(rt))}&select=${ENTRY_FIELDS}`, {method: 'PATCH', prefer: 'return=representation', body}), '기록을');
 }
 export const trashEntry = (id, rt) => updateEntry(id, {deleted_at: new Date().toISOString()}, rt);
 export const restoreEntry = (id, rt) => updateEntry(id, {deleted_at: null}, rt);
+
+// ---- HAB-식사음주: 공용 영양 참고 표(app_food_ref, 로그인 읽기만) 찾기와 식사 사진 AI(ai-assist meal_photo) ----
+// 찾는 글은 PostgREST 거르기 기호(* , ( ) " \)를 빼고 넣는다. 표가 아직 없으면(DB 적용 전) 빈 목록.
+export const FOOD_FIELDS = 'code,name,base_g,serving_g,kcal,carb_g,protein_g,fat_g';
+export async function searchFood(q, rt = window.KPTURuntime) {
+  const t = String(q ?? '').replace(/[*,()"\\%]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 20);
+  if (!t) return [];
+  try {
+    const rows = await rt.api(`/rest/v1/app_food_ref?name=ilike.${enc('*' + t + '*')}&select=${FOOD_FIELDS}&order=name.asc&limit=8`);
+    return Array.isArray(rows) ? rows : [];
+  } catch (error) {
+    if (isMissing(error) || /app_food_ref/.test(String(error?.message || ''))) return [];
+    throw error;
+  }
+}
+// 사진 한 장(줄인 data URL) → {food, items}. 서버는 사진을 남기지 않고, 저장은 화면이 내 로그인으로 한다.
+export async function mealPhoto(image, rt = window.KPTURuntime) {
+  return await rt.api('/functions/v1/ai-assist', {method: 'POST', body: {kind: 'meal_photo', image}, singleFlight: false, timeoutMs: 60000});
+}

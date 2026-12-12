@@ -5,7 +5,7 @@ export const SHAPES = Object.freeze([
   Object.freeze({id: 'sets', name: '세트', cadence: 'weekly_n', perWeek: 3}),
   Object.freeze({id: 'distance', name: '거리·시간', cadence: 'weekly_n', perWeek: 3}),
   Object.freeze({id: 'meal', name: '식사', cadence: 'log'}),
-  Object.freeze({id: 'drink', name: '음주', cadence: 'log'}),
+  Object.freeze({id: 'drink', name: '음주', cadence: 'log', logOnly: true}), // 음주 = 기록만 고정(설계 13절, 서버 제약 20261212213000)
 ]);
 export const CADENCES = Object.freeze([
   Object.freeze({id: 'daily', name: '매일'}),
@@ -31,13 +31,15 @@ export const weekStartOf = day => addDays(day, 1 - isoWeekday(day));
 export const weekDaysOf = day => { const s = weekStartOf(day); return Array.from({length: 7}, (_, i) => addDays(s, i)); };
 
 export const shapeOf = id => SHAPES.find(s => s.id === id) || SHAPES[0];
-export const isLog = track => track?.cadence === 'log';
+// 기록만으로 고정된 모양(음주): 주기 고르기를 그리지 않고, 서버 값이 무엇이든 목표·연속을 세지 않는다(요청 4270).
+export const isLogOnlyShape = shape => SHAPES.some(s => s.id === shape && s.logOnly);
+export const isLog = track => track?.cadence === 'log' || isLogOnlyShape(track?.shape);
 
 // 주기 글자: '매일' · '주 3회' · '월·수·금' · '기록만'
 export function cadenceLabel(track) {
+  if (isLog(track)) return '기록만';
   if (track?.cadence === 'weekly_n') return `주 ${track.per_week || 1}회`;
   if (track?.cadence === 'weekdays') return (track.weekdays || []).slice().sort((a, b) => a - b).map(d => WEEKDAY_NAMES[d - 1] || '').join('·');
-  if (track?.cadence === 'log') return '기록만';
   return '매일';
 }
 export function fieldsLabel(track) {
@@ -87,6 +89,7 @@ export function filledWeeks(doneDays, today, perWeek) {
 export function trackStat(track, doneDays, today) {
   const last30 = countIn(doneDays, addDays(today, -29), today);
   const week = weekDaysOf(today), weekDone = week.filter(d => doneDays.has(d)).length;
+  if (isLog(track)) return {big: `이번 주 ${weekDone}일`, small: `최근 30일 ${last30}일`}; // 기록만: 합계만(목표·연속 없음)
   if (track.cadence === 'weekly_n') {
     const n = track.per_week || 1, w = filledWeeks(doneDays, today, n);
     return {big: `이번 주 ${weekDone}/${n}`, small: w ? `연속 ${w}주 채움` : `최근 30일 ${last30}번`};
@@ -97,7 +100,6 @@ export function trackStat(track, doneDays, today) {
     const from = addDays(weekStartOf(today), -21), span = Array.from({length: 28}, (_, i) => addDays(from, i)).filter(d => d <= today && set.has(isoWeekday(d)));
     return {big: `이번 주 ${planned.filter(d => doneDays.has(d)).length}/${planned.length}`, small: `최근 4주 ${span.filter(d => doneDays.has(d)).length}/${span.length}`};
   }
-  if (track.cadence === 'log') return {big: `이번 주 ${weekDone}일`, small: `최근 30일 ${last30}일`};
   const s = dailyStreak(doneDays, today);
   return s ? {big: `연속 ${s}일`, small: `최근 30일 ${last30}번`} : {big: `최근 30일 ${last30}번`, small: ''};
 }
@@ -130,7 +132,7 @@ export function trackDraft({name, shape = 'check', cadence, perWeek, weekdays, f
   if (!nm) return {error: '이름을 적어 주세요.'};
   if ([...nm].length > NAME_MAX) return {error: `이름은 ${NAME_MAX}자까지예요.`};
   if (!SHAPES.some(s => s.id === shape)) return {error: '모양을 선택해 주세요.'};
-  const cad = CADENCES.some(c => c.id === cadence) ? cadence : shapeOf(shape).cadence;
+  const cad = isLogOnlyShape(shape) ? 'log' : CADENCES.some(c => c.id === cadence) ? cadence : shapeOf(shape).cadence;
   const out = {name: nm, cadence: cad, per_week: null, weekdays: null, fields: {}};
   if (cad === 'weekly_n') {
     const n = Math.round(Number(perWeek));
