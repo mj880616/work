@@ -1133,6 +1133,9 @@ jobs:
       - name: Check repeat tracks model (HAB-홈 요청 4184 — due today n/m, streak, week counts, month grid, create form rules)
         run: node --test tests/repeat-model.test.mjs
 
+      - name: Check repeat exercise model (HAB-운동 요청 4184 — set volume, steps, recent exercises, trend, pace, week sums)
+        run: node --test tests/repeat-exercise-model.test.mjs
+
       - name: Check quick act (UI-바로반영 #3885 — press shows the final screen at once, server write in the background, last intent wins, revert and notice on failure)
         run: node --test tests/quick-act.test.mjs
 

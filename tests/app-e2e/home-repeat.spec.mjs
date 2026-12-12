@@ -1,37 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { repeatServer, repeatTrack as T, REPEAT_TODAY as TODAY } from './helpers/repeat-server.mjs';
 // HAB-홈(요청 4184, 설계 docs/design/repeat-tracks.md 5-3·6·15절, 시안 docs/design/mockups/repeat-tracks.html ①②④):
 // 홈 [하루] 맨 위 '꾸준히' 한 줄 + 시트. 가짜 서버(표 app_repeat_tracks·app_repeat_checks)와 가짜 이름만 쓴다.
 // 시계 2026-10-06(화) 10:00 KST(openHome 기본).
-const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
-const TODAY = '2026-10-06';
-const T = (id, name, extra = {}) => ({ id, name, shape: 'check', cadence: 'daily', per_week: null, weekdays: null, fields: {}, remind_at: null, in_review: false, sort: 0, archived_at: null, created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z', ...extra });
-
-function repeatServer(page, { tracks = [], checks = [], hold = null, missing = false } = {}) {
-  const state = { tracks: tracks.map(t => ({ ...t })), checks: checks.map(c => ({ num: null, minutes: null, memo: null, ...c })), calls: [] };
-  const install = () => page.route(SB + '/rest/v1/app_repeat_**', async route => {
-    const req = route.request(), u = new URL(req.url()), p = u.pathname, m = req.method();
-    const body = req.postDataJSON?.() ?? null;
-    state.calls.push({ path: p, method: m, query: u.search, body });
-    const ok = (data, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
-    if (missing) return route.fulfill({ status: 404, contentType: 'application/json', body: '{"code":"PGRST205","message":"Could not find the table"}' });
-    if (hold) await hold;
-    const eq = k => (u.searchParams.getAll(k).find(v => v.startsWith('eq.')) || '').slice(3);
-    if (p.endsWith('/app_repeat_tracks')) {
-      if (m === 'GET') return ok(state.tracks);
-      if (m === 'POST') { const row = T('t' + (state.tracks.length + 1), body.name, { ...body }); delete row.workspace_id; state.tracks.push(row); return ok([row], 201); }
-      if (m === 'PATCH') { const row = state.tracks.find(t => t.id === eq('id')); Object.assign(row, body); return ok([row]); }
-    }
-    if (p.endsWith('/app_repeat_checks')) {
-      if (m === 'GET') return ok(state.checks);
-      if (m === 'POST') { const row = { track_id: body.track_id, day: body.day, num: body.num ?? null, minutes: body.minutes ?? null, memo: body.memo ?? null }; state.checks.push(row); return ok([row], 201); }
-      if (m === 'DELETE') { state.checks = state.checks.filter(c => !(c.track_id === eq('track_id') && c.day === eq('day'))); return ok(null, 204); }
-      if (m === 'PATCH') { const row = state.checks.find(c => c.track_id === eq('track_id') && c.day === eq('day')); Object.assign(row, body); return ok([row]); }
-    }
-    return ok([]);
-  });
-  return { state, install };
-}
 const writes = s => s.calls.filter(c => c.method !== 'GET');
 const line = page => page.locator('#journalRoot [data-journal-repeat]');
 const chip = (page, name) => line(page).locator('[data-repeat-chip]', { hasText: name });
