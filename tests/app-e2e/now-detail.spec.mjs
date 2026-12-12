@@ -5,6 +5,7 @@ import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
 import { readRows } from './helpers/read-switch.mjs';
+import { openParts } from './helpers/now-detail-parts.mjs';
 // S48-27 OUTSIDE-글상세·관심환류 ③④(docs/design/outside-statements.md 12절, 요청함 11/01 23:12, 명진 결정 23:14·23:16):
 // 메뉴 'News' 하나(S51-17 P5 이름 바꿈) + 탭 [전체] [사회운동] [언론] [보관](S51-8, 마지막 탭 서버 기억 news_tab), 글 줄 전체 누름 → 상세
 // (꼬리 줄·요약·시사점(주요 문장·나와의 연관 접기)·원문 전체·함께 볼 것(접기) + [☆ 별표] [메모] [관심 없음] … [원래 사이트 ↗], S51-14 P4c; S67-09 [보관] 단추는 별표로 합침),
@@ -159,6 +160,10 @@ for (const width of [412, 884, 1280]) {
     await page.mouse.click(lead.x + lead.width / 2, lead.y + lead.height / 2);
     const nd = detail(page).locator('.nd');
     await expect(nd).toBeVisible();
+    // A29: 글을 열 때는 AI 정리를 부르지 않는다(0번). 요약·시사점 칩을 누르면 그때 한 번(서버가 둘을 한 번에 줌).
+    await expect(nd.locator('.nd-title')).toBeVisible();
+    expect(server.calls.filter(c => c.what === 'ai' && c.body?.kind === 'now_detail')).toHaveLength(0);
+    await openParts(nd);
     await expect.poll(() => server.calls.filter(c => c.what === 'ai' && c.body?.kind === 'now_detail').length).toBe(1);
     expect(server.calls.find(c => c.body?.kind === 'now_detail')).toMatchObject({ body: { kind: 'now_detail', outside_post_id: P1 }, auth: expect.stringMatching(/^Bearer /) });
     await expect(nd.locator('.nd-meta')).toContainText('민주노총');
@@ -226,7 +231,8 @@ for (const width of [412, 884, 1280]) {
     await nd.locator('.nd-rel').first().click();
     await expect(detail(page).locator('.nd-title')).toHaveText('가상의 외국 글');
     await expect(detail(page).locator('.nd-orig')).toHaveText('An Imaginary Article');
-    // 제목은 머리(목록 줄)에서 바로 바뀌고 상세 요청은 그 뒤에 나간다 → 요청이 기록될 때까지 기다려 본다.
+    // A29: 다른 글로 가면 칸이 다시 접혀 있다 — 요약 칩을 눌러야 상세 요청이 나간다(제목은 머리(목록 줄)에서 바로 바뀜) → 요청이 기록될 때까지 기다려 본다.
+    await openParts(detail(page).locator('.nd'), 'summary');
     await expect.poll(() => server.calls.filter(c => c.body?.kind === 'now_detail').at(-1).body).toEqual({ kind: 'now_detail', outside_post_id: P2 });
 
     // 폰: 뒤로가기 한 번 = 목록(Now 화면 그대로).

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { openParts } from './helpers/now-detail-parts.mjs';
 // S68-49(명진 11/23 12:43 "업데이트 됐는데도 여전히 못 읽음"): 사회운동 글 원문이 봇 확인(bot_check)으로 막혀 '사이트가 자동 읽기를 막아 둠'인데
 // [원문 다시 가져오기]가 없고, 요약 칸에 빨간 '상세를 만들지 못함 · HTTP 422'가 보였다.
 // ① 봇 확인 글에도 [원문 다시 가져오기] → 누르면 outside-feed reread(글 id만) 한 번 → 읽히면 본문·요약.
@@ -78,6 +79,8 @@ for (const width of [412, 1280]) {
     const { errors, s, d } = await start(page, width);
     const why = d.locator('[data-nd-body] [data-nd-why]');
     await expect(why).toContainText('사이트가 자동 읽기를 막아 둠');
+    // A29: 요약 칩을 눌러야 묻고, 재료 없음(422)이면 칩 줄이 사라지고 회색 안내 한 줄이 보인다.
+    await openParts(d, 'summary');
     const unread = d.locator('[data-nd-summary] [data-nd-unread]');
     await expect(unread).toContainText('원문을 가져오면 요약해요');
     await expect(d.locator('[data-nd-summary]')).not.toContainText('HTTP 422');
@@ -88,6 +91,8 @@ for (const width of [412, 1280]) {
     await expect.poll(() => s.rereads.length).toBe(1);
     expect(s.rereads[0]).toEqual({ id: P1 });
     await expect(d.locator('[data-nd-prose] p')).toHaveText(['가상 다시 읽은 본문 문단.']);
+    // 본문이 생기면 칩이 다시 그려진다 — 눌러야 요약이 보인다.
+    await openParts(d, 'summary');
     await expect(d.locator('.nd-sum')).toHaveText('가상 본문 요약.');
     await expect(unread).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -118,6 +123,7 @@ test('사회운동 봇 확인 글: 다시 읽어도 막힘 → 까닭 한 줄·�
   await expect.poll(() => s.hands.length).toBe(1);
   expect(s.hands[0]).toEqual({ id: P1, body: '가상 붙여 넣은 첫 문단.\n\n가상 둘째 문단.' });
   await expect(d.locator('[data-nd-prose] p')).toHaveText(['가상 붙여 넣은 첫 문단.', '가상 둘째 문단.']);
+  await openParts(d, 'summary'); // A29: 칩을 눌러야 요약을 묻는다
   await expect(d.locator('.nd-sum')).toHaveText('가상 본문 요약.');
   expect(s.rereads.length).toBe(1, '같은 글을 다시 읽지 않음');
   expect(errors.filter(e => !/422/.test(e))).toEqual([]);
