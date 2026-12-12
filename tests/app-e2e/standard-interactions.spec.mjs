@@ -2859,3 +2859,85 @@ test('D10 노트 폴더 나무 PC 1280: 하위 폴더를 나무 밑 빈 곳에 �
   expect(patches.length).toBe(n);
   expect(errors).toEqual([]);
 });
+
+// ---------- T10 펼침 목록 안 폴더 나무(NFD1, 요청 4248) ----------
+// 고르기 펼침 목록(메뉴) 안 폴더 나무도 T10: 꺾쇠 = 펼치기·접기만(목록은 열린 채), 이름 = 그 폴더로 거르고 목록 닫힘. 처음 열 때는 고른 폴더까지의 위 폴더만 펼치고
+// 나머지는 접힘(저장하지 않음). 키보드 → 펼치기 · ← 접기 · ↑↓ 줄 옮기기 · Enter 고르기. 공용 부품 folder-pick-tree.mjs(공용 나무 줄 + ftBindTreeArrows).
+// 화면 표 PICK_MENU_SCREENS: [이름, 노트 보기, 여는 단추]. 새 '폴더 고르기 펼침 목록'이 생기면 한 줄 더한다. 이름·id는 모두 지어낸 것. 서버 쓰기 없음.
+async function pickMenuNotes(page, width, noteView) {
+  await page.setViewportSize({ width, height: 900 });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await installViewPrefsServer(page, { note_view: 'list' });
+  await openHome(page);
+  const at = '2026-10-05T01:00:00Z';
+  const row = (id, title, folder) => ({ id, workspace_id: 'w', kind: 'note', title, raw_text: title + ' 본문', occurred_at: at, created_at: at, updated_at: at, archived_at: null, ai_export_allowed: true, attachments: [], metadata: { folder_id: folder }, doc: null, tags: [], props: null });
+  const rows = [row('p1', '가상 위 노트', U(11)), row('p2', '가상 아래 노트', U(12)), row('p3', '가상 맨아래 노트', U(13)), row('p4', '가상 옆 노트', U(14))];
+  const fd = (n, parent, name, sort) => ({ id: U(n), workspace_id: 'w', parent_id: parent, name, sort_order: sort, created_at: '2026-10-01T00:00:00Z', color: null, note_sort: null, props_def: null, table_view: null });
+  const folders = [fd(11, null, '가상 위', 1024), fd(12, U(11), '가상 아래', 1024), fd(13, U(12), '가상 맨아래', 1024), fd(14, null, '가상 옆', 2048)];
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes', r => r.request().method() === 'GET' ? r.fulfill({ json: new URL(r.request().url()).searchParams.get('metadata') ? [] : rows.map(x => structuredClone(x)) }) : r.fulfill({ status: 500, json: {} }));
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_folders', r => r.request().method() === 'GET' ? r.fulfill({ json: structuredClone(folders) }) : r.fulfill({ status: 500, json: {} }));
+  await page.route(SB + '/rest/v1/app_record_links?**', r => r.fulfill({ json: [] }));
+  await page.evaluate(() => window.KPTURouter.go('basket'));
+  await chooseBasketKind(page, 'note');
+  await expect(page.locator('#basketView [data-note-view="list"]')).toHaveAttribute('aria-pressed', 'true');
+  if (noteView === 'calendar') { await page.locator('#basketView [data-note-view="calendar"]').click(); await expect(page.locator('#noteRows [data-nt-cal]')).toBeVisible(); }
+  const trigger = noteView === 'calendar' ? page.locator('#noteRows [data-nt-folder]') : page.locator('#basketView [data-nt-folder], #basketView [data-nl-ph-folder]').filter({ visible: true });
+  await expect(trigger).toHaveCount(1);
+  return { errors, trigger };
+}
+const PICK_MENU_SCREENS = [['노트 목록', 'list'], ['노트 달력', 'calendar']];
+for (const [name, noteView] of PICK_MENU_SCREENS) for (const width of [412, 880, 1280]) test(`T10 ${name} ${width}: [폴더 ▾] 펼침 목록 = 꺾쇠로 접고 펴는 나무, 이름 = 거르고 닫힘, 처음엔 고른 폴더 위만 펼침, 키보드 → ← ↑ Enter`, async ({ page }) => {
+  const s = await pickMenuNotes(page, width, noteView);
+  const menu = page.locator('#noteDocMenu'), tree = menu.locator('[role="tree"]');
+  const rowOf = n => tree.locator('.ft-row').filter({ has: page.locator(`[data-nl-folder-set="${n ? U(n) : ''}"]`) });
+  const nameOf = n => rowOf(n).locator(':scope > .ft-main'), togOf = n => rowOf(n).locator(':scope > button.ft-tog');
+  // ① 처음(아무것도 안 고름): 맨 위 폴더만, 하위는 접힘.
+  await s.trigger.click();
+  await expect(tree).toBeVisible();
+  await expect(tree.locator('.ft-name')).toHaveText(['전체', '가상 위', '가상 옆']);
+  await expect(togOf(11)).toHaveAttribute('aria-expanded', 'false');
+  await expect(togOf(14)).toHaveCount(0); // 하위 없는 폴더는 꺾쇠 없음
+  await expect(nameOf(0)).toBeFocused();
+  // ② 꺾쇠 = 펼치기·접기만(목록은 열린 채, 거르기 그대로).
+  await togOf(11).click();
+  await expect(menu).toBeVisible();
+  await expect(tree.locator('.ft-name')).toHaveText(['전체', '가상 위', '가상 아래', '가상 옆']);
+  await expect(s.trigger).toHaveAttribute('aria-pressed', 'false');
+  await togOf(11).click();
+  await expect(menu).toBeVisible();
+  await expect(rowOf(12)).toHaveCount(0);
+  await togOf(11).click();
+  await togOf(12).click();
+  await expect(tree.locator('.ft-name')).toHaveText(['전체', '가상 위', '가상 아래', '가상 맨아래', '가상 옆']);
+  const box = await menu.boundingBox();
+  expect(box.y + box.height).toBeLessThanOrEqual(900 + 1); // 늘어난 목록도 화면 안
+  // ③ 이름 = 그 폴더로 거르고 목록 닫힘.
+  await nameOf(12).click();
+  await expect(menu).toBeHidden();
+  await expect(s.trigger).toHaveAttribute('aria-pressed', 'true');
+  await expect(s.trigger).toContainText('가상 아래');
+  if (noteView === 'list') await expect(page.locator('#noteRows [data-nx-note]')).toHaveCount(2); // 아래 + 맨아래
+  // ④ 다시 열면: 고른 폴더(가상 아래)까지의 위 폴더만 펼침, 고른 폴더 자신·나머지는 접힘. 고른 줄에서 시작.
+  await s.trigger.click();
+  await expect(tree.locator('.ft-name')).toHaveText(['전체', '가상 위', '가상 아래', '가상 옆']);
+  await expect(togOf(11)).toHaveAttribute('aria-expanded', 'true');
+  await expect(togOf(12)).toHaveAttribute('aria-expanded', 'false');
+  await expect(rowOf(12)).toHaveAttribute('aria-selected', 'true');
+  await expect(nameOf(12)).toBeFocused();
+  // ⑤ 키보드: → 펼치기, ← 접기(초점은 이름에), ↑ 위 줄, Enter = 고르기 + 닫힘.
+  await page.keyboard.press('ArrowRight');
+  await expect(rowOf(13)).toBeVisible();
+  await expect(nameOf(12)).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(rowOf(13)).toHaveCount(0);
+  await expect(nameOf(12)).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(nameOf(11)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menu).toBeHidden();
+  await expect(s.trigger).toContainText('가상 위');
+  if (noteView === 'list') await expect(page.locator('#noteRows [data-nx-note]')).toHaveCount(3);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+  expect(s.errors).toEqual([]);
+});

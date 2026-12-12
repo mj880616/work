@@ -11,7 +11,7 @@ import { mountColResize, gripHtml } from './col-resize.js';
 import { headCellHtml, nextSort, bindHeadSort, cleanSort, naturalCompare, arrowOf, ASC, DESC } from './head-sort.mjs';
 import { NOTE_LIST_SORT_KEYS, NOTE_COLS } from './view-prefs.js';
 // FOLDER-나무새기준(S51-12): 폴더 나무 줄·상자는 파일·사진·자료실과 같은 공용 부품, 두 손가락은 줄 크기(folder-pinch.js).
-import { ftExplorePress, ftBindTreeArrows } from './folder-tree-press.mjs';
+import { ftExplorePress, ftBindTreeArrows, ftKeepPlace } from './folder-tree-press.mjs';
 import { ftFolderRowHtml, ftMoreRowHtml, ftBoxHtml, ftFocusHtml, ftFocusCount, ftEmptyRowHtml, ftCaretHtml, ftTogHtml, FT_PREVIEW } from './folder-tree-ui.mjs';
 import { riseFromRow, sinkToRow, topOf } from './folder-focus-motion.js';
 import { recentFolded, toggleRecentFolded } from './recent-fold.js';
@@ -47,6 +47,7 @@ import { FOLDER_DEPTH_LIMIT } from './folder-limits.mjs';
 import { folderSiblings, nextSortOrder, cleanFolderName } from './library-tree.js';
 import { openFolderSheet, closeFolderSheet, folderSheetOpen } from './folder-dest-sheet.js'; // S69-62 폴더 고르기 = [파일] '옮길 곳' 창 하나
 import { sheetTitle } from './folder-dest-sheet.mjs';
+import { pickTreeHtml, pickTreeOpen, pickTreeTwist } from './folder-pick-tree.mjs'; // NFD1: [폴더 ▾] 펼침 목록 = 꺾쇠로 접는 나무(T10)
 import { folderPathHtml } from './folder-path.mjs';
 import { createSelectMode } from './select-mode.js';
 import { bindSelectKeys, bindEscClear, renameTarget, confirmDelete, deleteNeedsConfirm } from './select-keys.js'; // UI-목록공용키(S70-18)·K1 지우기 한 규칙(I-6)
@@ -1432,12 +1433,6 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       const props = fid ? effectiveProps(fid, folders).map(p => [`data-nl-prop-toggle="${esc(p.id)}" role="menuitemcheckbox" aria-checked="${shown.has(p.id)}"`, check(shown.has(p.id)) + esc(p.name)]) : [];
       return [...NOTE_COLS.map(k => [`data-nl-col-toggle="${k}" role="menuitemcheckbox" aria-checked="${on.includes(k)}"`, check(on.includes(k)) + LIST_COL_NAMES[k]]), ...props, ['data-nl-cols-reset', '기본으로']];
     }
-    // NTP-표: [목록] 거르기 [폴더 ▾] — '전체'(폴더 거르기 끔) + 폴더(나무 차례, 하위 폴더는 들여 씀). 고르면 그 폴더(와 하위 폴더) 노트만, 속성이 칸으로.
-    if (from === 'listfolder') {
-      const cur = listFolderNow(), check = yes => `<span class="nl-check" aria-hidden="true">${yes ? '✓' : ''}</span>`;
-      const walk = (parent, depth) => folderSiblings(folders, {free:true, parentId:parent}).flatMap(f => [[`data-nl-folder-set="${esc(f.id)}" role="menuitemradio" aria-checked="${cur === f.id}" style="padding-left:calc(12px + ${depth} * var(--ft-indent,22px))"`, check(cur === f.id) + esc(f.name)], ...(depth < 8 ? walk(f.id, depth + 1) : [])]);
-      return [[`data-nl-folder-set="" role="menuitemradio" aria-checked="${!cur}"`, check(!cur) + '전체'], ...walk(null, 0)];
-    }
     // NTP-달력: '기준: … ▾' — 노트 날짜 + 그 폴더의 날짜 속성.
     if (from === 'calkey') {
       const cur = calKeyNow(), check = yes => `<span class="nl-check" aria-hidden="true">${yes ? '✓' : ''}</span>`;
@@ -1571,23 +1566,28 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   }
   // 메뉴 줄 버튼 글자 한 곳(열 때·'보일 칸' 체크를 바꿔 다시 그릴 때 같이 쓴다).
   const menuButtonsHtml = items => items.map(([attr, label, cls]) => `<button type="button" ${attr}${cls ? ` class="${cls}"` : ''}>${label}</button>`).join('');
+  // NTP-표·NTP-달력 [폴더 ▾](NFD1, 요청 4248, T10): '전체'(폴더 거르기 끔) + 폴더 나무. 꺾쇠 = 펼치기·접기만(목록은 열린 채), 이름 = 그 폴더(와 하위 폴더) 노트로
+  // 거르고 닫힘. 처음 열 때는 고른 폴더까지의 위 폴더만 펼친다(menu.open — 목록이 열린 동안만, 저장하지 않음). 나무 차례는 노트 나무와 같은 형제 순서(folderSiblings).
+  const pickOrder = () => { const out = [], walk = (parent, depth) => { for (const f of folderSiblings(folders, {free:true, parentId:parent})) { out.push(f); if (depth < 40) walk(f.id, depth + 1); } }; walk(null, 0); return out; };
+  const listFolderMenuHtml = open => pickTreeHtml({folders:pickOrder(), open, current:listFolderNow(), allName:'전체', pickAttr:'data-nl-folder-set', twistAttr:'data-nl-folder-twist', label:'폴더 거르기',
+    lead:on => `<span class="nl-check" aria-hidden="true">${on ? '✓' : ''}</span>`});
   function openMenu(trigger, note, from, fileId = null, folderId = null) {
     if (!note && !['folder', 'head', 'picked', 'board', 'cols', 'sort', 'listfolder', 'calkey'].includes(from)) return;
     if (note && pinLock.noteHidden(note)) { pinLock.askNotes(); return; }
     if (menu?.trigger === trigger) { closeMenu({focus: true}); return; }
     closeMenu();
-    const el = menuEl();
+    const el = menuEl(), pickOpen = from === 'listfolder' ? pickTreeOpen(folders, listFolderNow()) : null;
     el.setAttribute('aria-label', from === 'folder' || from === 'head' ? '폴더 메뉴' : from === 'board' ? '보드 메뉴' : from === 'file' ? '첨부 파일 메뉴' : from === 'picked' ? '선택한 것 메뉴' : from === 'cols' ? '보일 칸' : from === 'sort' ? '정렬' : from === 'listfolder' ? '폴더 거르기' : from === 'calkey' ? '달력 기준 날짜' : '노트 메뉴');
-    el.innerHTML = (from === 'file' ? menuItemsHtml(noteFile(note, fileId)) + (canInsertAttached(note, fileId) ? menuButtonsHtml([['data-note-file-insert', '본문에 넣기']]) : '') : '') + ((from === 'board' || (from === 'head' && view === 'board')) && boards.isNamed() ? menuButtonsHtml([['data-nbb-bg-open', '배경색']]) : '') + menuButtonsHtml(menuItems(note, from, folderId, {goto: from === 'list' && view === 'folder' && !!trigger.closest?.('[data-nx-recent-row]')}));
+    el.innerHTML = (from === 'file' ? menuItemsHtml(noteFile(note, fileId)) + (canInsertAttached(note, fileId) ? menuButtonsHtml([['data-note-file-insert', '본문에 넣기']]) : '') : '') + ((from === 'board' || (from === 'head' && view === 'board')) && boards.isNamed() ? menuButtonsHtml([['data-nbb-bg-open', '배경색']]) : '') + (from === 'listfolder' ? listFolderMenuHtml(pickOpen) : menuButtonsHtml(menuItems(note, from, folderId, {goto: from === 'list' && view === 'folder' && !!trigger.closest?.('[data-nx-recent-row]')})));
     el.hidden = false;
     // UI-메뉴잘림: 높이를 묶지 않는다(창 높이까지 다 보임, 정말 길 때만 스크롤 + 아래 흐림 — anchored-popup.js).
     const place = () => placeAnchored(el, trigger, {maxWidth: 220, maxHeight: window.innerHeight});
     place();
-    menu = {noteId: note?.id ?? null, from, fileId, folderId, trigger, stop: followAnchor(el, trigger, {place, lost: () => closeMenu()})};
+    menu = {noteId: note?.id ?? null, from, fileId, folderId, trigger, place, open: pickOpen, stop: followAnchor(el, trigger, {place, lost: () => closeMenu()})};
     // 보드 빈 곳 우클릭 메뉴(from 'board')는 판(box) 자체가 주인 — 판 안 누름도 바깥이다(닫기만, 새 상자·고르기 없음).
     menu.release = holdMenu(el, {close: reason => closeMenu({focus: reason === 'esc'}), keep: t => from !== 'board' && !!t && trigger.contains(t), back: 'note-doc-menu'});
     trigger.setAttribute('aria-expanded', 'true');
-    el.querySelector('button')?.focus({preventScroll: true});
+    (from === 'listfolder' && el.querySelector('.ft-current > .ft-main') || el.querySelector('button'))?.focus({preventScroll: true}); // 폴더 나무는 고른 줄에서 시작
   }
   const manual = mountManualLink({esc, rt, getNote:() => selected, getLinks:() => links, isBusy:() => busy, setBusy:lock,
     onLinked:linked, onNoteChanged:() => reload(), onModeChange:() => paintMode(), onTaskRecorded:() => {}});
@@ -3502,6 +3502,14 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
         const next = b.dataset.ntCalKeySet || null; closeMenu();
         if (listFolderNow()) void saveListTable({cal_key:next});
         host.querySelector('[data-nt-cal-key]')?.focus({preventScroll:true});
+        return;
+      }
+      // NFD1: [폴더 ▾] 나무 꺾쇠 = 펼치기·접기만(목록은 열린 채, 그 자리 — ftKeepPlace가 스크롤·초점을 지킨다).
+      if (b.dataset.nlFolderTwist !== undefined && menu?.from === 'listfolder') {
+        const id = b.dataset.nlFolderTwist, el = menuEl(); menu.open = pickTreeTwist(menu.open, id);
+        ftKeepPlace(el, () => { el.innerHTML = listFolderMenuHtml(menu.open); });
+        menu.place();
+        if (!el.contains(document.activeElement)) el.querySelector(`[data-nl-folder-twist="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
         return;
       }
       if (b.dataset.nlFolderSet !== undefined && menu?.from === 'listfolder') {
