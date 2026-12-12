@@ -381,3 +381,51 @@ test("FGS2: 1:1 방에서 내 번호를 알아내고, 손 표시 없이도 내 �
   G.tgFeedMarkSelf(fam,G.tgFeedSelfIdFromRoom('5550001',fam));
   assert.deepEqual(plain(G.tgFeedSelfLabels(fam,[{sender:'A'},{sender:'B'}])),['B']);
 });
+
+// 요청 #4007 남은 일: 매시 보내기는 새 글이 온 방만 읽어, 1:1 방에 새 글이 없으면 내 번호를 영영 못 찾았다.
+// tgFeed_findSelf가 허용 목록의 1:1 방 최근 날들을 읽어 찾는다(서버로 보내지 않음). 아래는 그 순수 규칙.
+test('요청 4007: 1:1 방 여러 날에서 내 번호 찾기 — 최근 날부터, 한 날이라도 둘이 말했으면 찾음',()=>{
+  const day=(list)=>list.map(m=>G.tgFeedParseMessage(m)).filter(Boolean);
+  // 10/24: 상대만 말함(모름), 10/25: 나와 상대(앎)
+  const list=day([
+    msg(1,{utc:'2026-10-24T01:00:00Z',sender:'5550001'}),
+    msg(2,{utc:'2026-10-25T01:00:00Z',sender:'5550001'}),msg(3,{utc:'2026-10-25T01:01:00Z',sender:'7770002'}),
+  ]);
+  assert.equal(G.tgFeedSelfFromDays('5550001',list),'7770002');
+  assert.equal(G.tgFeedSelfFromDays('5550001',list.filter(m=>m.day==='2026-10-24')),'','한 사람만 말한 날뿐이면 모름');
+  assert.equal(G.tgFeedSelfFromDays('-100123',list),'','단체방은 찾지 않음');
+  assert.equal(G.tgFeedSelfFromDays('5550001',[]),'');
+  // 날마다 따로 본다: 날을 합치면 셋이지만 한 날은 둘 → 그 날로 찾음.
+  const mixed=day([
+    msg(1,{utc:'2026-10-24T01:00:00Z',sender:'5550001'}),msg(2,{utc:'2026-10-24T01:01:00Z',sender:'8880003'}),msg(3,{utc:'2026-10-24T01:02:00Z',sender:'7770002'}),
+    msg(4,{utc:'2026-10-23T01:00:00Z',sender:'5550001'}),msg(5,{utc:'2026-10-23T01:01:00Z',sender:'7770002'}),
+  ]);
+  assert.equal(G.tgFeedSelfFromDays('5550001',mixed),'7770002');
+});
+
+test('요청 4007: 1:1 방 고르기와 tgFeed_check 한 줄(번호 값은 쓰지 않음)',()=>{
+  const rooms=[{key:'-100123'},{key:'5550001'},{key:'-4567'},{key:'7770002',family:true},{key:'abc'}];
+  assert.deepEqual(plain(G.tgFeedOneToOneRooms(rooms)).map(r=>r.key),['5550001','7770002']);
+  assert.match(G.tgFeedSelfText(true,0),/앎/);
+  assert.match(G.tgFeedSelfText(false,2),/모름 — tgFeed_findSelf.*2개/);
+  assert.match(G.tgFeedSelfText(false,0),/1:1 방이 없습니다.*TG_FEED_SELF_ID/);
+  // 앱 스크립트 본문: findSelf는 서버로 보내지 않고, 번호를 로그에 찍지 않는다.
+  const body=source.slice(source.indexOf('function tgFeed_findSelf()'),source.indexOf('function tgFeed_backfillSendersReset()'));
+  assert.ok(body.length>500);
+  assert.doesNotMatch(body,/tgFeed_post|UrlFetchApp/,'서버로 보내지 않음');
+  for(const m of body.matchAll(/Logger\.log\(([^;]*)\);/g)) assert.doesNotMatch(m[1],/\bid\b(?!')/,'번호 값을 로그에 넣지 않음: '+m[1]);
+  assert.match(source,/tgFeedSelfText\(\/\^\[1-9\]/,'tgFeed_check에 한 줄');
+});
+
+test('요청 4007: 내 말 건수 확인 SQL은 SELECT 한 문장, 숫자만 내보낸다',()=>{
+  const sql=readFileSync(new URL('../../docs/ops/tg-own-lines-count.sql',import.meta.url),'utf8');
+  const code=sql.replace(/--.*$/gm,'').replace(/'[^']*'/g,"''").trim();
+  assert.match(code,/^with\b/i);
+  assert.doesNotMatch(code,/\b(insert|update|delete|create|alter|drop|grant|revoke|truncate|perform|execute|copy)\b/i);
+  assert.doesNotMatch(code.replace(/;\s*$/,''),/;/,'문장 하나');
+  // 바깥 select의 줄마다 값은 count(*)뿐(글·이름·방·작업공간 값 없음)
+  const rows=[...code.matchAll(/(?:^|union all )select ''(?: as item)?,\s*([^\n]*)/gm)].map(m=>m[1]);
+  assert.equal(rows.length,7);
+  for(const r of rows) assert.match(r,/^\(select count\(\*\) from /,r);
+  assert.equal((code.match(/union all select/g)||[]).length,6);
+});
