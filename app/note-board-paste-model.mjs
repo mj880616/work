@@ -36,6 +36,7 @@ export function pastePlace(at, area) {
 
 // 같은 자리에 또 붙이면 조금씩 비켜 놓는다(사진 여러 장 넣기와 같은 24px).
 export const PASTE_STEP = 24;
+export const DUP_STEP = 16; // 복제(Ctrl+D·[복제]) = 원래 자리에서 16px 옆(BOARD-공통동작, 옛 상자 [복제]와 같은 거리)
 export const nextPastePlace = at => (at ? {x:at.x + PASTE_STEP, y:at.y + PASTE_STEP} : null);
 
 // ---- 고른 것 복사·붙여넣기(BOARD-키지우기·복붙) ----

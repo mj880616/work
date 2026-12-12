@@ -82,7 +82,7 @@
       "buttonHeight": 0
     },
     "app/global-search.css": {
-      "fontSize": 5,
+      "fontSize": 4,
       "buttonHeight": 1
     },
     "app/google-tasks.css": {
