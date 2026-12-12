@@ -7,7 +7,7 @@
 //   표가 아직 없는 서버(DB 적용 전)면 칸째 없다.
 // - 시트: 것마다 이름·주기·큰 숫자(연속 n일 / 이번 주 n/m)·이번 달 격자(날짜 누르면 지난 날도 넣고 뺌) + [고치기]. 머리 [+ 꾸준히]·[칸 끄기].
 //   만들기 = 이름 · 모양 5가지 · 주기 · 기록 칸(체크만, 2개까지). 고치기 = 이름·모양·주기·기록 칸 + [그만 챙기기](보관, 기록은 남음).
-//   모양 바꾸기(요청 #4270)는 서버 함수 하나(reshapeTrack): 다른 모양 기록 줄이 있으면 확인 한 번 → 그 줄은 휴지통 + 알림 [되돌리기].
+//   모양 바꾸기(요청 4270)는 서버 함수 하나(reshapeTrack): 다른 모양 기록 줄이 있으면 확인 한 번 → 그 줄은 휴지통 + 알림 [되돌리기].
 //   음주는 주기 '기록만' 고정 — 주기 고르기 줄 대신 글자만, 목표·연속 숫자 없음(repeat-model isLog).
 // 기기 저장 없음(모든 값·지난번 값은 서버 기록에서). 숫자는 repeat-model.mjs가 계산한다.
 import {SHAPES, CADENCES, WEEKDAY_NAMES, FIELD_KEYS, FIELD_NAMES, NAME_MAX, MEMO_MAX, STAT_DAYS, addDays, lineCount, trackStat, chipValue,

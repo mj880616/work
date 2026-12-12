@@ -31,7 +31,7 @@ export const weekStartOf = day => addDays(day, 1 - isoWeekday(day));
 export const weekDaysOf = day => { const s = weekStartOf(day); return Array.from({length: 7}, (_, i) => addDays(s, i)); };
 
 export const shapeOf = id => SHAPES.find(s => s.id === id) || SHAPES[0];
-// 기록만으로 고정된 모양(음주): 주기 고르기를 그리지 않고, 서버 값이 무엇이든 목표·연속을 세지 않는다(요청 #4270).
+// 기록만으로 고정된 모양(음주): 주기 고르기를 그리지 않고, 서버 값이 무엇이든 목표·연속을 세지 않는다(요청 4270).
 export const isLogOnlyShape = shape => SHAPES.some(s => s.id === shape && s.logOnly);
 export const isLog = track => track?.cadence === 'log' || isLogOnlyShape(track?.shape);
 
