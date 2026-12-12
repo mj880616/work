@@ -5,6 +5,7 @@ import {appOrigin} from './helpers/test-origin.mjs';
 //  ② 영상이 오류로 끝나면 한 줄 알림 + ▶ 되돌림(도는 표시만 남지 않음).
 //  ③ 오류 없이 첫 장면이 끝내 안 오면(응답이 멈춤) 기다림(PLAY_WAIT_MS) 뒤 같은 알림 + ▶ 되돌림.
 //  ④ 알림 줄은 아래 단추 줄과 겹치지 않고, 가로로 넘치지 않는다(폰 412·PC 1280).
+// 요청 #4246: ⑤ 재생 주소를 못 받으면 '재생하지 못했어요'(삭제 글 아님). ⑥ play가 {url, next}를 주면 이 주소를 못 틀 때 다음 원본으로(폰 원본 → 클라우드).
 // 부품 하나를 실제 앱 CSS가 걸린 빈 쪽에 붙여 시험한다. 그림·영상은 모두 가짜(네트워크 없음).
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const CSS = ['theme-tokens', 'base-ui', 'desktop-ui', 'ui-standard', 'diary'];
@@ -12,7 +13,8 @@ const THUMB = `${appOrigin}/__fake-thumb__/v1.png`;
 const BAD = `${appOrigin}/__fake-video__/bad.mp4`;
 const STALL = `${appOrigin}/__fake-video__/stall.mp4`;
 
-async function mount(page, width, videoUrl) {
+// mode: 'url'(주소 하나) | 'throw'(주소를 못 받음) | 'chain'(오류 나는 주소 → 다음 원본 STALL).
+async function mount(page, width, videoUrl, mode = 'url') {
   await page.setViewportSize({width, height: 860});
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -23,7 +25,7 @@ async function mount(page, width, videoUrl) {
   // 멈춘 응답: 답하지 않는다(폰 앱 다리가 엉뚱한 구간을 주어 첫 장면이 안 오는 경우와 같은 모양).
   await page.route(STALL, () => {});
   await page.goto(blank);
-  await page.evaluate(async ({thumb, video}) => {
+  await page.evaluate(async ({thumb, video, mode, stall}) => {
     const m = await import('/app/photo-strip.js');
     window.__strip = {wait: m.PLAY_WAIT_MS, fail: m.PLAY_FAIL};
     const items = [{id: 'v1', video: true, duration_ms: 42000, kind: 'phone'}, {id: 'p2', kind: 'phone'}];
@@ -31,8 +33,12 @@ async function mount(page, width, videoUrl) {
       element: () => Object.assign(document.createElement('img'), {className: 'diary-photo', src: thumb, alt: ''}),
       label: () => '가짜', when: () => '', isStarred: () => false, toggleStar: () => {},
       deletable: () => ({ok: false, title: ''}), take: () => null, restore: () => {}, commit: async () => {},
-      play: async () => video, badge: () => '0:42'});
-  }, {thumb: THUMB, video: videoUrl});
+      play: async () => {
+        if (mode === 'throw') throw new Error('onedrive_media_unavailable');
+        if (mode === 'chain') return {url: video, next: async () => { window.__nextCalls = (window.__nextCalls || 0) + 1; return {url: stall, next: null}; }};
+        return video;
+      }, badge: () => '0:42'});
+  }, {thumb: THUMB, video: videoUrl, mode, stall: STALL});
   await expect(page.locator('[data-strip-play]')).toHaveCount(1);
   return errors;
 }
@@ -82,6 +88,29 @@ for (const width of [412, 1280]) {
     // ▶를 다시 누르면 다시 재생을 시도한다.
     await page.locator('[data-strip-play]').click();
     await expect(page.locator('video.diary-viewer-video')).toHaveCount(1);
+    expect(errors).toEqual([]);
+  });
+}
+
+for (const width of [412, 1280]) {
+  test(`${width}px: 재생 주소를 못 받으면 '재생하지 못했어요'(삭제 글 아님)`, async ({page}) => {
+    const errors = await mount(page, width, BAD, 'throw');
+    await page.locator('[data-strip-play]').click();
+    await expect(noteLine(page)).toHaveText('재생하지 못했어요.');
+    await expect(noteLine(page)).not.toContainText('삭제');
+    await expect(page.locator('[data-strip-play]')).toHaveCount(1);
+    expect(errors).toEqual([]);
+  });
+
+  test(`${width}px: 첫 원본을 못 틀면 다음 원본으로 한 번 더`, async ({page}) => {
+    const errors = await mount(page, width, BAD, 'chain');
+    await page.locator('[data-strip-play]').click();
+    // BAD(오류) → next → STALL 주소로 새 <video>.
+    await expect.poll(() => page.evaluate(() => window.__nextCalls || 0)).toBe(1);
+    const v = page.locator('video.diary-viewer-video');
+    await expect(v).toHaveCount(1);
+    expect(await v.evaluate(x => x.getAttribute('src'))).toBe(STALL);
+    await expect(noteLine(page)).not.toHaveText(await page.evaluate(() => window.__strip.fail));
     expect(errors).toEqual([]);
   });
 }

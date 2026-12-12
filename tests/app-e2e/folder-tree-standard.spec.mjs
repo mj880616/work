@@ -214,6 +214,38 @@ test('파일 폰 412: [‹]로 나무에 돌아온 바로 그때 ⋯를 눌러�
   expect(errors).toEqual([]);
 });
 
+// STAB-파일나무메뉴(#4247·#3383): 위처럼 ⋯ 메뉴가 늦은 뒤로가기를 기다리는 동안 나무가 다시 그려져도(늦게 온 서버 보기 설정 → 나무 다시 그리기)
+// 메뉴가 열린다 — 전에는 누른 ⋯가 문서에서 떨어져 아무 말 없이 열리지 않았다(main 시험이 [이 폴더로 들어가기]를 30초 기다리다 끝남).
+// 기다린 뒤에는 같은 표시의 새 ⋯에 연다(공용 anchored-menu.js liveTrigger).
+test('파일 폰 412: ⋯ 메뉴가 열리기를 기다리는 동안 나무가 다시 그려져도 메뉴가 열린다', async ({ page }) => {
+  const { start, openFiles, phoneFolder } = await import('./helpers/files-server.mjs');
+  const { errors } = await start(page, 412);
+  await openFiles(page, 412);
+  const tree = page.locator('#filesRoot [data-fx-tree]');
+  await expect(tree.locator('[data-fx-box="od"] [data-fx-fold="od:OD!2"]')).toBeVisible();
+  await phoneFolder(page, 'od', 'OD!2');
+  await expect(tree).toBeHidden();
+  const seen = await page.evaluate(() => {
+    const sel = '#filesRoot [data-fx-tree] [data-fx-fold="od:OD!1"] [data-fx-tmenu]';
+    document.querySelector('#filesRoot [data-fx-list] [data-fx-up]').click();
+    const pressed = document.querySelector(sel), waiting = !!window.KPTURouter?.layer?.settling?.();
+    pressed.click();
+    window.dispatchEvent(new Event('kptu:view-prefs-ready')); // 앱이 스스로 하는 다시 그리기(files.js: 설정이 오면 나무를 다시 그림)
+    return {waiting, redrawn: document.querySelector(sel) !== pressed && !pressed.isConnected};
+  });
+  // 이 시험이 보려는 순간(메뉴가 기다리는 중 + 누른 ⋯가 새 칸으로 바뀜)이 실제로 만들어졌는지 먼저 본다.
+  expect(seen).toEqual({waiting: true, redrawn: true});
+  const enter = page.locator('#rowMenu').getByRole('button', { name: '이 폴더로 들어가기' });
+  await expect(enter).toBeVisible();
+  await page.waitForFunction(() => !window.KPTURouter?.layer?.settling?.());
+  await expect(enter).toBeVisible();
+  await expect(tree.locator('[data-fx-fold="od:OD!1"] [data-fx-tmenu]')).toHaveAttribute('aria-expanded', 'true');
+  await enter.click();
+  await expect(tree).toBeHidden();
+  await expect(page.locator('#filesRoot [data-fx-list] [data-fx-row]').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 // [파일](② S51-12): 폰 나무 = '최근' 상자 + 별표·큰 파일 상자 + 저장소마다 상자(머리를 누르면 접기). 폴더는 그 자리에서 하위 폴더·파일까지,
 // 파일이 많으면 5개 + 'n개 더 보기'. ⋯ = 그 폴더만(폴더 목록 화면), [‹]·뒤로 키 = 펼친 자리 그대로 나무(S69-99: 두 손가락은 줄 크기).
 test('파일 폰 412: 저장소 상자·그 자리 펼치기(파일까지)·n개 더 보기·⋯ 그 폴더만·뒤로 키로 나무', async ({ page }) => {
