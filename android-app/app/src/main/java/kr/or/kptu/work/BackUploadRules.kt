@@ -32,8 +32,8 @@ object BackUploadRules {
     /** 한 조각(base64 글자 수). 웹은 384KB 바이트씩 보낸다(base64 512KB). ShareOut과 같다. */
     const val PART_MAX = 700_000
     const val KIND_MEETING = "meeting"
-    /** 이 판이 뒤에서 올릴 수 있는 대상. 1단계는 사업 보고 사진·회의자료 하나. */
-    val KINDS = listOf(KIND_MEETING)
+    /** 이 판이 뒤에서 할 수 있는 일. 사업 보고 사진·회의자료 올리기, 그리고 APP-뒤에서받기 ①(요청 #4226) 클라우드 → 폰 받기(BackDown.kt). */
+    val KINDS = listOf(KIND_MEETING, BackDownRules.KIND)
     const val TITLE_MAX = 200
     const val CATEGORY_MAX = 40
     /** up:hello 답에 싣는 묶음 수(가장 새 것부터). */
@@ -60,6 +60,9 @@ object BackUploadRules {
         object Go : Message()
         object Cancel : Message()
         data class Seen(val batch: String) : Message()
+        /** APP-뒤에서받기 ①: 클라우드 → 폰 받기 묶음 하나(BackDownRules.parse). */
+        data class Down(val job: BackDownRules.Job) : Message()
+        data class DownSeen(val batch: String) : Message()
     }
 
     fun message(data: String?): Message? {
@@ -75,6 +78,8 @@ object BackUploadRules {
             data == "up:go" -> Message.Go
             data == "up:cancel" -> Message.Cancel
             data.startsWith("up:seen:") -> data.substring("up:seen:".length).takeIf { QuickPhotoRules.isBatch(it) }?.let { Message.Seen(it) }
+            data.startsWith("up:down:") -> BackDownRules.parse(data.substring("up:down:".length))?.let { Message.Down(it) }
+            data.startsWith("up:dseen:") -> data.substring("up:dseen:".length).takeIf { QuickPhotoRules.isBatch(it) }?.let { Message.DownSeen(it) }
             else -> null
         }
     }
@@ -319,9 +324,10 @@ object BackUploadRules {
      * up:hello 답. on = 위젯 로그인이 있어 뒤에서 올릴 수 있음. login = on이 아니어도 up:login으로 앱 로그인에서 만들 수 있음(v2, S67-38).
      * jobs = 닫은 묶음들(새 것부터 20개).
      */
-    fun stateMessage(on: Boolean, store: BackUploadStore?, login: Boolean = true): String {
+    fun stateMessage(on: Boolean, store: BackUploadStore?, login: Boolean = true, down: BackDownStore? = null): String {
         val jobs = store?.batches()?.take(JOBS_MAX)?.mapNotNull { jobJson(store, it) }.orEmpty()
-        return "up:state:{\"v\":2,\"on\":$on,\"login\":$login,\"kinds\":[" + KINDS.joinToString(",") { ShellRules.jsonString(it) } + "],\"jobs\":[" + jobs.joinToString(",") + "]}"
+        return "up:state:{\"v\":2,\"on\":$on,\"login\":$login,\"kinds\":[" + KINDS.joinToString(",") { ShellRules.jsonString(it) } + "],\"jobs\":[" + jobs.joinToString(",") + "]" +
+            ",\"downs\":[" + BackDownRules.jobsJson(down) + "]}"
     }
 
     fun isCode(value: String?): Boolean = value != null && CODE.matches(value)
