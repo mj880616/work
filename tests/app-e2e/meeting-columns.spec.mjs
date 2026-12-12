@@ -210,6 +210,8 @@ test('PC 1440: 사업 보고 결과 칸(mrd-docked)은 따로 스크롤 없이 �
   await open(page,s,1440,900);
   await kind(page,'궤도협의회').click();await round(page,'rail-6').click();
   const body=page.locator('#meetingList #meetingRoundDetailModal.mrd-docked');await expect(body).toBeVisible();
+  // 고른 차수(rail-6)의 긴 결과가 칸에 다 그려진 뒤 잰다(앞 차수 결과가 남아 있는 사이에 재면 칸이 짧다).
+  await expect(body).toContainText('가상 결과 줄 120');
   expect(await innerScrollers(page,'#meetingsView')).toEqual([]);
   await expect(body).toHaveCSS('overflow-y','visible');await expect(page.locator('#meetingList .mcol-result')).toHaveCSS('position','sticky');
   // UI-상세칸고정(2026-11-03): 결과가 길면 문서가 아니라 결과 칸(.mcol-result)만 따로 넘어간다.

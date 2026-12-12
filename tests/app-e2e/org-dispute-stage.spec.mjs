@@ -359,8 +359,9 @@ test('다른 화면으로 가면 조직 관리 ⋯는 빠지고, 폭이 바뀌�
 });
 test('조직 관리 빈 곳 우클릭은 화면 ⋯ 메뉴를 연다 1280px',async({page})=>{
  await fixture(page,{width:1280});await clickView(page,'team');await expect(page.locator('#teamView [data-screen-tools="line"] #soTeamMore')).toBeVisible();
- const pane=await page.locator('#soOrganizationList').boundingBox();
- await page.mouse.click(pane.x+pane.width/2,pane.y+pane.height+40,{button:'right'});
+ // SPL1(2026-12-12): 두 칸 보기의 목록 칸은 창 아래 끝까지 차므로 '목록 아래 빈 곳'은 목록 칸 안 마지막 줄 아래다(칸 밖은 창 밖일 수 있음).
+ const pane=await page.locator('#soOrganizationList').boundingBox(),last=await page.locator('#soOrganizationList [data-so-org]').last().boundingBox();
+ await page.mouse.click(pane.x+pane.width/2,Math.min(last.y+last.height+40,pane.y+pane.height-8),{button:'right'});
  await expect(page.locator('#soTeamMenu [data-so-stage-manage]')).toBeVisible();
 });
 
