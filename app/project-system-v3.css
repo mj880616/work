@@ -105,6 +105,12 @@
 .ps3-archive-tabs{margin-bottom:calc(var(--kptu-space-2) - var(--ds-seg-hit))}
 .ps3-archive-tabs[hidden]{display:none}
 .ps3-trash-hint{color:var(--kptu-danger)}
+/* TRASH-사업기록 ②: 보관 창 [휴지통] 줄(모든 종류 공용). 공용 목록 줄의 칸 나눔(이름 1fr + 설명 auto)은 설명이 길면 이름이 0폭이 되므로,
+   휴지통 줄만 감싸기 줄로 바꾼다: 둘 다 들어가면 한 줄, 아니면 이름 한 줄 + 설명 한 줄(각자 말줄임). 안내(위를 먼저 되살리기)는 늘 아래 따로 한 줄(줄바꿈 허용). */
+.ps3-trash-line .kptu-list-row-main{display:flex;flex-wrap:wrap;align-items:baseline;align-content:center;column-gap:var(--kptu-space-2);row-gap:0}
+.ps3-trash-line .kptu-list-name{flex:0 1 auto;max-width:100%}
+.ps3-trash-line .kptu-list-summary{display:block;flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ps3-trash-line .ps3-trash-hint{flex:1 0 100%;min-width:0;white-space:normal;font-size:var(--ds-text-meta);line-height:1.35}
 [data-ps3-archive-hint][hidden],[data-ps3-delete-note][hidden]{display:none}
 @media(max-width:760px){
   .brand .leaf{width:38px!important;height:34px!important;background-size:34px 34px!important}
