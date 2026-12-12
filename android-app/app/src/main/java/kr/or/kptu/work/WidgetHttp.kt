@@ -40,6 +40,9 @@ data class WidgetPart(
 
 data class WidgetResponse(val status: Int, val body: String)
 
+/** APP-뒤에서받기 ①: 바이트 답(cloud-files media). 200·206일 때만 bytes가 찬다. contentRange = 서버 Content-Range 머리글. */
+class WidgetBytes(val status: Int, val bytes: ByteArray, val contentRange: String?)
+
 /**
  * APP-뒤에서올리기: 올리기(multipart) 본문을 다 보낸 뒤에 난 네트워크 오류. 서버가 이미 저장했을 수 있다(결과 모름).
  * IOException의 한 갈래라, 따로 잡지 않는 곳(위젯 [사진] 등)에서는 지금처럼 보통 네트워크 오류로 다룬다.
@@ -50,6 +53,13 @@ class WidgetSentException : IOException("sent")
 fun interface WidgetHttp {
     @Throws(IOException::class)
     fun send(request: WidgetRequest): WidgetResponse
+
+    /**
+     * APP-뒤에서받기 ①: 바이트로 받는다(JSON 본문 POST, Range 머리글). max바이트를 넘으면 IOException(조각 크기를 넘는 답을 받지 않는다).
+     * 기본은 막힘(위젯 읽기·시험의 가짜 도구는 받기를 하지 않는다). OkHttpWidgetHttp가 채운다.
+     */
+    @Throws(IOException::class)
+    fun download(request: WidgetRequest, max: Long): WidgetBytes = throw IOException("download")
 }
 
 /**
@@ -92,6 +102,38 @@ class OkHttpWidgetHttp(
             if (tracked?.sent == true) throw WidgetSentException()
             throw e
         }
+    }
+
+    override fun download(request: WidgetRequest, max: Long): WidgetBytes {
+        if (request.method != "POST" || request.parts != null || request.body == null) throw IOException("method")
+        val builder = Request.Builder().url(request.url)
+        request.headers.forEach { (k, v) -> builder.header(k, v) }
+        builder.post(request.body.toRequestBody(JSON))
+        downClient.newCall(builder.build()).execute().use { res ->
+            if (res.code != 200 && res.code != 206) return WidgetBytes(res.code, ByteArray(0), null)
+            val body = res.body ?: return WidgetBytes(res.code, ByteArray(0), null)
+            val len = body.contentLength()
+            if (len > max) throw IOException("too_long")
+            val out = java.io.ByteArrayOutputStream(if (len in 1..max) len.toInt() else 64 * 1024)
+            val buf = ByteArray(64 * 1024)
+            body.byteStream().use { input ->
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    if (out.size() + n > max) throw IOException("too_long")
+                    out.write(buf, 0, n)
+                }
+            }
+            return WidgetBytes(res.code, out.toByteArray(), res.header("Content-Range"))
+        }
+    }
+
+    /** 받기(조각 4MB): 서버가 클라우드에서 끌어오는 시간까지 넉넉히. 한 조각이 2분을 넘으면 끊고 그 자리부터 다시. */
+    private val downClient: OkHttpClient by lazy {
+        client.newBuilder()
+            .readTimeout(60, TimeUnit.SECONDS)
+            .callTimeout(2, TimeUnit.MINUTES)
+            .build()
     }
 
     /** 올리기 본문을 감싸 '다 보냈는지'만 적는다(내용은 건드리지 않음). */

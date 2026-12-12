@@ -1,18 +1,18 @@
 // READ-밑줄다시보기(요청 4214, 설계 docs/design/highlight-resurface.md, 사용자 결정 2026-12-12 — 이슈 4214 마지막 댓글):
-// 홈 [하루] 맨 아래 '다시 볼 밑줄 3 ›' 한 줄. 누르면 그 자리에서 3줄로 펼친다(창 없음, 결정 6 A). 이 파일이 이 줄의 하나뿐인 renderer다.
+// 홈 [하루] 맨 아래 '다시 볼 밑줄 5 ⌃' 한 줄 + 5줄. 홈을 열면 처음부터 펼친 채(요청 4294), 머리 줄을 누르면 접는다 — 접은 것은 이 접속(메모리) 동안만(창 없음, 결정 6 A). 이 파일이 이 줄의 하나뿐인 renderer다.
 // - 보이는 날: 오늘(매일 — 결정 1). 다른 날을 고르거나 [주간 보고] 쪽이면 칸째 없다. 칸 끄기(view_prefs.home_off 'resurface')면 그리지도 읽지도 않는다.
 // - 후보: 내 밑줄(형광 포함)과 메모(결정 2 가). 빼는 것(결정 3 가): 지난 14일 안에 본 것 · 가족 노트(노트가 AI 재료에서 빠졌거나 가족 줄 모으는 노트·과거 기록) ·
 //   '다시 안 보기' · 지운 원문(휴지통 포함 — 서버 읽기에 없는 원문). 잠긴 운영자 기능(텔레그램)의 줄도 뺀다.
-// - 고르기: 무작위 3줄, 같은 날은 같은 3줄(resurface-model.mjs — 계산은 family-remind-model 그대로).
+// - 고르기: 무작위 5줄(resurface-model.mjs PICK_COUNT), 같은 날은 같은 5줄(resurface-model.mjs — 계산은 family-remind-model 그대로).
 // - 줄 누르기 = 원문 그 밑줄 자리(standard-interactions 16절 J — 저장한 글·뉴스·텔레그램·노트는 revealMark, 메모는 openMemoSource).
 //   화면 이동은 라우터 openFrom 한 길(source-open.js openOnScreen)이라 뒤로가기 한 번 = 홈 그 자리(펼친 채 — 펼침은 이 모듈 메모리).
-// - 줄 메뉴(우클릭·꾹 누르기·Shift+F10, 공용 row-menu.js): [원문에서 보기] [다시 안 보기]. [↻ 다른 것] = 지금 3줄 빼고 다음 3줄.
-// - 본 기록: 펼쳐서 줄이 보였을 때 오늘 본 것으로 서버 화면 기억 view_prefs.resurface에 적는다(기기 저장 없음). 서버가 칸을 아직 모르면(DB 적용 전)
-//   이번 접속 메모리만 — 같은 날 같은 3줄은 날짜 씨앗이라 그대로다.
+// - 줄 메뉴(우클릭·꾹 누르기·Shift+F10, 공용 row-menu.js): [원문에서 보기] [다시 안 보기]. [↻ 다른 것] = 지금 5줄 빼고 다음 5줄.
+// - 본 기록: 펼쳐서(기본) 줄이 보였을 때 오늘 본 것으로 서버 화면 기억 view_prefs.resurface에 적는다(기기 저장 없음). 서버가 칸을 아직 모르면(DB 적용 전)
+//   이번 접속 메모리만 — 같은 날 같은 5줄은 날짜 씨앗이라 그대로다.
 // - 자리: 홈 [하루] 맨 아래 '잊지 말기' 입구 바로 위(입구는 홈 맨 아래 그대로 — NAV-잊지말기홈맨아래).
-// - 처음 그리기: 오늘이고 칸을 끄지 않았으면 [하루]를 그릴 때부터 한 줄 자리('다시 볼 밑줄' + 폭을 잡은 숫자 칸)를 잡고, 후보를 받은 뒤 숫자만 채운다.
+// - 처음 그리기: 오늘이고 칸을 끄지 않았으면 [하루]를 그릴 때부터 펼친 모양의 머리 줄 + 줄 5칸 자리(빈 칸, 눌러지지 않음)를 잡고, 후보를 받은 뒤 같은 자리에 줄을 채운다(접힌 모양을 먼저 그렸다 펼치지 않음).
 //   이 접속에서 후보가 0이라고 한 번 알았으면 다음부터는 자리를 잡지 않는다(빈 줄이 생겼다 빠지는 일을 한 번으로). AI 없음.
-import {itemKey, readResurface, savedResurface, pickResurface, markSeen, addSkip, oneLine} from './resurface-model.mjs';
+import {itemKey, readResurface, savedResurface, pickResurface, markSeen, addSkip, oneLine, PICK_COUNT} from './resurface-model.mjs';
 import {viewPrefs} from './view-prefs.js';
 import {openRowMenu, bindRowMenuInput} from './row-menu.js';
 import {notify} from './small-notice.js';
@@ -38,7 +38,7 @@ async function plainNotes(ids, rt) {
 }
 
 export function mountHomeResurface({host, rt, today, scope, isOff}) {
-  const S = {status: 'idle', key: '', loadingKey: '', cands: [], open: false, day: '', seq: 0};
+  const S = {status: 'idle', key: '', loadingKey: '', cands: [], open: true, day: '', seq: 0};
   let local = null, localKey = ''; // 서버가 칸을 거절했을 때 이번 접속만 쓰는 본 기록(기기 저장 없음)
   let refused = false;
   window.addEventListener('kptu:view-prefs-rejected', e => { if ((e.detail?.paths || []).includes('resurface')) refused = true; });
@@ -96,7 +96,7 @@ export function mountHomeResurface({host, rt, today, scope, isOff}) {
   function render(day, {hidden = false} = {}) {
     S.day = day;
     if (hidden || isOff() || day !== today()) { host.hidden = true; host.replaceChildren(); return; }
-    if (S.status === 'loading' ? S.loadingKey !== scope() : S.key !== scope()) { S.status = 'idle'; S.open = false; }
+    if (S.status === 'loading' ? S.loadingKey !== scope() : S.key !== scope()) { S.status = 'idle'; S.open = true; }
     if (S.status === 'idle') void load();
     draw();
   }
@@ -114,7 +114,9 @@ export function mountHomeResurface({host, rt, today, scope, isOff}) {
     if (S.status !== 'ok' && S.emptyKey === scope()) { host.hidden = true; host.replaceChildren(); return; } // 이 접속에서 후보 0을 이미 앎 — 빈 자리를 다시 잡지 않음
     if (S.status !== 'ok') {
       host.hidden = false;
-      host.innerHTML = `<div class="hrs-line hrs-wait" aria-busy="true">${head('')}</div>`;
+      // 펼친 모양 그대로 머리 줄 + 줄 자리 PICK_COUNT칸(빈 칸) — 받은 뒤 같은 자리에 줄만 채워 접힌 모양→펼침 깜박임이 없다.
+      host.innerHTML = `<div class="hrs-line hrs-wait" aria-busy="true">${head('')}<span class="hrs-go" aria-hidden="true">⌃</span></div>`
+        + `<ul class="hrs-list" aria-hidden="true">${'<li class="hrs-row"><span class="hrs-open"></span></li>'.repeat(PICK_COUNT)}</ul>`;
       return;
     }
     const got = picksNow();
