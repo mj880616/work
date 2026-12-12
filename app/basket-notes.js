@@ -119,8 +119,6 @@ import { noteMarkdown } from './note-markdown.mjs';
 import { basketNoteOrigin, basketBackHtml } from './basket-note-tasks.js';
 import { noteTaskProvider } from './note-gtasks.js'; // S69-97 노트 안 할 일 → 구글 할 일
 import { noteAlarmAt, alarmLabel } from './note-alarm-model.mjs'; // S69-97 노트 알림
-import { requestHwpConvert } from './hwp-drive.js'; // S71-61 HWP-노트안으로: 노트 ⋯ [이 노트를 HWP로] 한 번짜리 넘김
-import { noteConvertText } from './hwp-convert-model.mjs';
 import { alarmLine } from './note-alarm.js';
 // NOTE-읽생기아이디어 1단계 해시태그 → V90-TG1(이슈 3777): 태그 원본은 노트 표 태그 칸(app_notes.tags) 하나. 본문 #글자는 태그가 아니다.
 // S69-94 NOTE-메모통일: 노트 아래 '메모'(옛 댓글 — 생각·질문·인용 구분 없앰)와 [메모] 모아 보기(노트·읽을 거리·저장한 글 모든 메모, 줄을 누르면 그 원문 그 메모로).
@@ -200,7 +198,7 @@ function showToast(message) {
   toast.textContent = message; kptuHoldToast(toast);
 }
 export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = () => {}, onMovedToBasket = () => {}}) {
-  let linkOpen = false, notes = [], links = [], selected = null, editing = false, busy = false, epoch = 0, query = '', loaded = false, bigWriter = null, pendingOpen = null, pendingFolder = null;
+  let linkOpen = false, notes = [], links = [], selected = null, editing = false, fieldLoading = false, busy = false, epoch = 0, query = '', loaded = false, bigWriter = null, pendingOpen = null, pendingFolder = null;
   // BUG-뒤로가기: an openSet note is one router layer, so Back returns to the list at the same scroll.
   let layer = null, listScroll = 0;
   // NOTE-하위노트 뒤로가기: 상위 노트에서 하위 노트를 열면 겹(라우터 기록 한 칸)을 하나 더 쌓는다 — 뒤로가기·Esc는 맨 위 한 겹 = 상위 노트로, 상위 노트에서 한 번 더 하면 목록으로.
@@ -1558,7 +1556,6 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       ...(!pinLock.noteHidden(note) ? [['data-note-share', `${SHARE_MENU_LABEL}${(on => on ? `<span class="note-share-on">${on}</span>` : '')(shareOnText(shareOnOf(note)))}`, 'note-share-item']] : []),
       // S69-97 노트 알림·서식: [알림 걸기…](걸려 있으면 [알림 수정…]) · [서식으로 저장](이 노트 글을 내 서식으로).
       ['data-note-alarm', noteAlarmAt(note) ? '알림 수정…' : '알림 걸기…'], ['data-note-form-save', '서식으로 저장'],
-      ['data-note-to-hwp', '이 노트를 HWP로'], // S71-61: 이 노트 글로 HWP 편집 [노조 서식으로 만들기](노트는 그대로)
       ['data-note-to-diary', '하루 기록으로 보내기'], // S48-56: 그날 일기 끝에 글·사진을 더하고 노트는 휴지통(diary-send.js)
       ['data-note-delete', '삭제', 'basket-menu-danger']];
   };
@@ -1931,7 +1928,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     detail.querySelector('[data-note-head-main]').hidden = editing; if (editing) closeMenu();
     // The link form was openSet from the ⋯ menu; when it closes, focus goes back to the ⋯ (there is no [연결하기] button left to find).
     const linking = manual.isOpen(); if (linkOpen && !linking && !editing) detail.querySelector('[data-note-more]')?.focus({preventScroll:true}); linkOpen = linking;
-    detail.querySelector('[data-note-editor]').hidden = !editing; detail.querySelector('[data-note-edit-actions]').hidden = !editing;
+    // [취소][저장] 줄은 편집기가 다 선 뒤에 한 번 보인다(fieldLoading) — 편집기가 늦게 들어오며 줄이 아래로 밀려 누른 자리가 본문이 되던 것, 편집기 없이 [저장]이 눌리던 것을 막는다.
+    detail.querySelector('[data-note-editor]').hidden = !editing; detail.querySelector('[data-note-edit-actions]').hidden = !editing || fieldLoading;
     (editing ? readPick : editPick)?.close(); if (editing) paintEditTags();
   }
   // UI-돌아가기머리줄: '‹ 노트' (phones only) from the list, '‹ (name)' (every width) when opened from another screen.
@@ -2101,7 +2099,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   async function startEdit() {
     if (!selected || editing || busy) return;
     if (waitLine.going(selected.id)) { report('사진을 올리는 중이에요. 다 올라간 뒤에 수정할 수 있어요.'); return; }
-    editing = true; bodyCursor = false; const f = fields(), id = selected.id, run = epoch; f.title.value = selected.title || ''; say('');
+    editing = true; fieldLoading = true; bodyCursor = false; const f = fields(), id = selected.id, run = epoch; f.title.value = selected.title || ''; say('');
     fieldBase = selected.updated_at; fieldText = textOf(selected); photoTouched = false; editTagList = tagsOfNote(selected);
     paintMode(); fitHeight(f.title); f.title.focus(); // UI-줄입력늘어나기: 긴 제목도 열자마자 전체가 보이게
     const host = detail.querySelector('[data-note-body-field]');
@@ -2113,6 +2111,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       if (run !== epoch || !editing || selected?.id !== id || !host.isConnected) { made.destroy(); return; }
       field?.destroy(); field = made; subsBase = made.getValue(); paintEditTags();
     } catch { if (run === epoch && editing) say('수정 화면을 열지 못했어요. 다시 눌러 주세요.'); }
+    finally { if (run === epoch && editing && selected?.id === id) { fieldLoading = false; paintMode(); } } // 실패해도 [취소]는 보이게
   }
   // NRI2 조직 노트 머리 [+ 기록]: 수정 화면을 열고(이미 열려 있으면 그대로) 맨 위에 오늘 날짜 줄 + 빈 줄, 커서는 그 줄.
   async function addRecord() {
@@ -2122,7 +2121,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (selected?.id !== id || !editing || !field) return;
     field.addRecordLine?.();
   }
-  const dropField = () => { field?.destroy(); field = null; fieldBase = null; fieldText = null; photoTouched = false; editTagList = null; subsBase = null; };
+  const dropField = () => { field?.destroy(); field = null; fieldLoading = false; fieldBase = null; fieldText = null; photoTouched = false; editTagList = null; subsBase = null; };
   // NOTE-노션편집 ①(나): '블록 편집'(손잡이 ⋮⋮) 켜기·끄기. 이 노트에서 고른 값(metadata.block_edit)이 먼저, 없으면 내 기본값(view_prefs.note_blocks), 없으면 끔(글쓰기).
   // [블록]을 누르면 이 노트 값과 내 기본값을 함께 기억한다(서버 저장, 기기 저장 없음). 노트 값 쓰기는 고치기가 아니라 updated_at·저장 판은 그대로다.
   const blocksFor = id => ({
@@ -2252,7 +2251,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (!row || selected?.id !== id) return;
     selected = {...selected, attachments:row.attachments}; notes = notes.map(n => n.id === id ? selected : n);
   }
-  const waitLine = createWaitLine({upload:id => async (file, opts) => { await freshAttachments(id); return photosFor(id).add(file, opts); }, fill:fillWaitInNote, scope});
+  const waitLine = createWaitLine({upload:id => async (file, opts) => { await freshAttachments(id); return photosFor(id).add(file, opts); }, fill:fillWaitInNote, scope, parallel:3});
   // 읽기 화면의 사진 자리 글자: 올리는 중이면 '올리는 중', 아니면(못 올렸거나 새로 고침으로 끊김) '올리지 못한 사진'.
   const paintWaits = () => {
     if (!selected || editing) return;
@@ -2268,18 +2267,26 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       await noteReread.get(id)?.catch(() => {});
       const note = selected?.id === id ? selected : null; if (!note) throw new Error('노트가 바뀌어 넣지 못했어요.');
       if (editing) photoTouched = true;
-      const batch = createUploadBatch(id, note.attachments || []);
+      const batch = createUploadBatch(id, note.attachments || []), before = new Set((note.attachments || []).map(f => f?.drive_file_id));
       batch.entries = [...files].map(file => ({file, kind:'pending', label:'대기'}));
-      await uploadNoteFiles(id, batch, {rt, isCurrent:() => selected?.id === id, photoText:more ? 'hold' : 'later'});
+      // 요청 3669 2단계: 함께 올릴 때 more는 올린 뒤에 묻는 함수다(그때 아직 안 끝난 사진이 있으면 'hold', 마지막에 끝난 한 장이 다시 읽기·글자 읽기).
+      let held = typeof more === 'function' ? null : !!more;
+      const sent = await uploadNoteFiles(id, batch, {rt, isCurrent:() => selected?.id === id, photoText:held === null ? () => ((held = !!more()) ? 'hold' : 'later') : held ? 'hold' : 'later'});
+      if (held === null) held = !!more();
+      more = held;
+      const added = Array.isArray(sent?.added) ? sent.added : null, out = list => (added ? {attachments:list, added} : list);
       // PHOTO-넣기빠르게: 사진을 뒤이어 더 올릴 때(more)는 노트를 다시 읽지 않고 올린 결과의 첨부만 이 노트에 반영한다(다음 사진이 그 첨부 위에서 이어 올라감).
       // 노트 전체를 다시 읽고 목록을 다시 그리는 일은 마지막 사진 뒤 한 번만 — 그것도 사진을 기다리게 하지 않고 뒤에서 하되, 다음 올리기·저장은 그 뒤에 선다.
       // 올린 첨부는 노트를 다시 읽기 전에도 이 노트에 먼저 반영한다: 기기가 못 그리는 사진(HEIC 등)은 올린 직후 서버 사진 주소를 이 첨부로 찾아 새로 그리는데,
       // 반영 전이면 첨부를 못 찾아 사진이 빈 칸·↻로 남는다.
       if (selected?.id === id && (more || photoOnly(files))) {
-        const next = {...selected, attachments:batch.attachments};
+        // 요청 3669 2단계: 같은 노트에 함께 올린 사진의 답은 순서가 뒤바뀔 수 있다 — 이 결과 목록에 더해, 이 올리기를 시작한 뒤 이 노트에 먼저 들어온
+        // 다른 사진(결과 목록에 아직 없음)은 남긴다(시작 때 있었는데 결과에 없는 첨부는 그사이 빠진 것이라 되살리지 않는다).
+        const got = new Set(batch.attachments.map(f => f?.drive_file_id));
+        const next = {...selected, attachments:[...batch.attachments, ...(selected.attachments || []).filter(f => !before.has(f?.drive_file_id) && !got.has(f?.drive_file_id))]};
         notes = notes.map(n => n.id === id ? next : n); selected = next;
       }
-      if (more && selected?.id === id) return batch.attachments;
+      if (more && selected?.id === id) return out(batch.attachments);
       const reread = (async () => {
         const row = await readNoteDoc(id, rt);
         if (row && selected?.id === id) {
@@ -2292,8 +2299,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       })();
       const done = reread.finally(() => { if (noteReread.get(id) === done) noteReread.delete(id); });
       noteReread.set(id, done); done.catch(() => {});
-      if (photoOnly(files)) return batch.attachments;
-      return (await reread)?.attachments || batch.attachments;
+      if (photoOnly(files)) return out(batch.attachments);
+      return out((await reread)?.attachments || batch.attachments);
     };
   }
   const noteReread = new Map(); // note id → the note's re-read after an upload (behind the screen for photos; the next upload and a save wait for it)
@@ -2413,11 +2420,12 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       // 올리기도 '다른 곳에서 바뀜'으로 잘못 걸린다. 다 올라간 뒤의 판(fieldBase)으로 저장한다.
       if (fileQueue.going(id)) { say('첨부가 다 올라가면 이어서 저장해요…'); await fileQueue.settled(id); if (run !== epoch || owner !== scope()) return {ok:false, message:'화면이 바뀌어 저장 결과를 확인하지 못했어요.'}; changes.version = fieldBase; }
       let note;
-      // 넘긴 사진이 이미 가는 한 장은 그 서버 쓰기가 저장과 겹칠 수 있다: 글이 그대로인데 판만 옮겨졌으면(사진이 올라간 것) 그 판으로 다시 저장한다(최대 3번).
+      // 넘긴 사진이 이미 가는 한 장은 그 서버 쓰기가 저장과 겹칠 수 있다: 글이 그대로인데 판만 옮겨졌으면(사진이 올라간 것) 그 판으로 다시 저장한다.
+      // 요청 3669 2단계: 함께 가는 사진이 3장까지라 판이 그만큼 더 옮겨질 수 있어 최대 5번(글이 다른 곳에서 바뀌면 판을 따라가지 않아 그대로 멈춘다).
       for (let turn = 0; ; turn++) {
         try { note = await saveNoteDoc(id, changes, rt); break; }
         catch (error) {
-          if (!((handOff || photoTouched) && error?.code === 'note_changed' && turn < 2)) throw error;
+          if (!((handOff || photoTouched) && error?.code === 'note_changed' && turn < 4)) throw error;
           const before = fieldBase; await syncBase(id);
           if (run !== epoch || owner !== scope() || !fieldBase || fieldBase === before) throw error;
           changes.version = fieldBase;
@@ -3357,13 +3365,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
 
   // S71-61 HWP-노트안으로: HWP 편집은 노트 안 화면(위치 줄 '노트 › HWP 편집', 뒤로 = 이 노트 화면). 새 화면·새 저장 길 없이 기존 화면(?view=hwp)을 연다.
   const openHwpView = () => { window.KPTURouter?.go?.('hwp', {source:'delegated'}); };
-  // [이 노트를 HWP로]: 노트 글을 HWP 편집 [노조 서식으로 만들기] 글 칸에 넣어 연다(hwp-lab.js startConvert). 저장은 그 화면의 [저장 ▾] 그대로.
-  function noteToHwp(note) {
-    const text = noteConvertText(note);
-    if (!text) { showToast('글이 없는 노트예요.'); return; }
-    if (!requestHwpConvert(text, rt)) { showToast('지금은 HWP로 열 수 없어요. 다시 눌러 주세요.'); return; }
-    openHwpView();
-  }
+  // 옛 노트 ⋯ [이 노트를 HWP로](AI 한글 서식 변환으로 넘김)는 2026-12-12 사용자 결정(요청 4189)으로 서식 변환과 함께 지웠다.
   // A menu item acts on the note the menu was openSet for (a list row's note need not be open).
   function menuAction(b, from) {
     // S71-50 NOTE-보드배경색: 빈 판 우클릭 메뉴·보드 보기의 화면 ⋯ 메뉴 [배경색] → 색 칸에서 고른 색.
@@ -3419,7 +3421,6 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       onDone: () => { if (!editing && selected?.id === note.id) void reload(); }, onFail: text => say(text)})).catch(() => say('메뉴를 열지 못했어요.'));
     else if (b.hasAttribute('data-note-alarm')) void setAlarm(note, from.trigger);
     else if (b.hasAttribute('data-note-form-save')) void saveForm(note, from.trigger);
-    else if (b.hasAttribute('data-note-to-hwp')) noteToHwp(note);
     else if (b.hasAttribute('data-note-to-diary')) void toDiary(note.id, from.trigger);
     // LIST-DRAG(요청 3658 ⑤, 기준 K1 '그 화면 [삭제]와 같은 길, 되돌리기가 있으면 바로'): 줄 ⋯·우클릭·열린 노트 ⋯ [삭제]도 Delete 키·줄 밀기 [삭제]와
     // 같은 길(ROW_DELETE) — 묻지 않고 휴지통 + '· 되돌리기' 알림(basket-record-delete.js deleteNoteToTrash). 전에는 확인 창을 띄우고 되돌리기가 없었다.

@@ -62,12 +62,9 @@ const grp=(page,kind)=>list(page).locator(`[data-nbx-kind="${kind}"]`);
 const remind=(page,kind)=>view(page).locator(`[data-${kind==='work'?'work':'fam'}-remind]`);
 // 화면 칸 안에서 hidden인데 보이는 요소(숨김을 CSS가 이긴 것) — 어느 쪽이든 0개여야 한다.
 const hiddenShown=page=>page.evaluate(()=>[...document.querySelectorAll('#basketView [hidden]')].filter(el=>getComputedStyle(el).display!=='none').map(el=>el.outerHTML.slice(0,80)));
-// ↻ 자리: 폰 = 앱 머리 줄, PC = 맨 위 줄 찾기 칸 오른쪽. 화면 안에는 없다.
+// RADAR-AI없앰(2026-12-12): 잊지 말기 ↻(다시 찾기)와 그 상자는 어디에도 없다.
 async function refreshInTopRow(page){
-  const wide=(page.viewportSize()?.width||0)>760;
-  const host=page.locator(wide?'#appView > .app-topline [data-screen-tools="top"]':'#appView > .mobile-shell-header [data-screen-tools="head"]');
-  await expect(host.locator('[data-sf-tools="forget"] [data-inbox-find]')).toBeVisible();
-  await expect(view(page).locator('[data-inbox-find]')).toHaveCount(0);
+  await expect(page.locator('[data-sf-tools="forget"], [data-inbox-find]')).toHaveCount(0);
 }
 // 잊지 말기 쪽 최종 모양(네 덩어리 모두 그려짐).
 async function forgetSettled(page){
@@ -89,7 +86,7 @@ async function noteClean(page){
   expect(await shown(),'늦게 도착한 그리기 뒤에도 0').toBe(0);
   for(const t of ['업무 · 기억할 것','가족 · 기억할 것','업무 · 잊지 말기 제안','가족 · 잊지 말기 제안'])await expect(view(page).getByText(t,{exact:false}).filter({visible:true})).toHaveCount(0);
   expect(await hiddenShown(page),'숨긴 요소가 보임').toEqual([]);
-  await expect(page.locator('[data-sf-tools="forget"]:visible'),'노트 쪽에는 잊지 말기 ↻ 없음').toHaveCount(0);
+  await expect(page.locator('[data-sf-tools="forget"]'),'잊지 말기 ↻ 없음(RADAR-AI없앰)').toHaveCount(0);
 }
 
 for(const width of [412,1280])test(`잊지 말기 → 노트 → 잊지 말기 → 노트를 새로 불러오기 없이 여러 번 오가도 노트 쪽에 잊지 말기 칸 0개 ${width}`,async({page})=>{
