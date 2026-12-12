@@ -190,13 +190,14 @@ for(const width of [1280,390])test(`${width}: record edit and 요약 edit boxes 
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);expect(errors).toEqual([]);
 });
 
-// UI-칸안스크롤하나로(2026-10-30 사용자 결정, 시안 A): PC 담당조직 화면은 스크롤 막대 하나(목록·상세 칸에 따로 스크롤 없음), 상세 칸은 화면에 붙어 따라온다.
-test('PC 1440: 담당조직 목록·상세 칸 안에 따로 스크롤이 없고 문서 스크롤 하나, 상세 칸은 화면에 붙어 따라온다',async({page})=>{
+// UI-칸안스크롤하나로(2026-10-30 사용자 결정, 시안 A): PC 담당조직 화면은 칸 안에 작은 스크롤 상자를 따로 만들지 않는다.
+// SPL1 두칸따로(2026-12-12 사용자 요청 #4264): 두 칸 보기에서는 목록·상세 칸 둘 다 화면에 붙은 칸(follow-pane.js)이고, 길면 그 칸 안에서만 스크롤한다.
+test('PC 1440: 담당조직 목록·상세 칸은 둘 다 화면에 붙은 칸(길면 칸 안에서만 스크롤), 그 밖에 따로 스크롤 상자는 없다',async({page})=>{
  const {errors}=await fixture(page,{width:1440});
  await clickView(page,'team');await expect(title(page)).toHaveText('합성 가 지부');
  await expect(pane(page).locator('#wdModal')).toBeVisible();
  expect(await innerScrollers(page,'#teamView')).toEqual([]);
- await expect(page.locator('#soOrganizationList')).toHaveCSS('overflow-y','visible');
+ await expect(page.locator('#soOrganizationList')).toHaveClass(/kptu-follow-pane/);await expect(page.locator('#soOrganizationList')).toHaveCSS('position','sticky');await expect(page.locator('#soOrganizationList')).toHaveCSS('overflow-y','auto');
  await expect(pane(page)).toHaveCSS('overflow-y','auto');await expect(pane(page)).toHaveCSS('position','sticky');// UI-상세칸고정: 상세 칸은 제자리, 길면 칸만 스크롤
  const d=await docScroll(page);expect(d.wide).toBeLessThanOrEqual(0);
  const y0=(await pane(page).boundingBox()).y;

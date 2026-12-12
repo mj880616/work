@@ -203,9 +203,16 @@
   /* 윗선 맞춤: under를 준 칸은 위끝이 왼쪽 목록 머리 줄 아래 끝(--follow-offset, follow-pane.js가 잼)에 온다. */
   .kptu-follow-pane[data-follow-under]:not(.kptu-follow-narrow){margin-top:var(--follow-offset,0px)}
   .kptu-follow-pane .modal-action-footer{bottom:0}
+  /* SPL1 두칸따로(2026-12-12 사용자 요청 4264번): follow-pane.js가 옆 칸으로 함께 붙인 칸(data-follow-mate — 왼쪽 목록 등)은 그 화면 CSS가
+     자기 자리 기준으로 둔 position(예: 담당조직 목록 relative — 안쪽 끌기 표시의 기준)보다 붙는 모양이 앞선다. sticky도 안쪽 absolute의 기준이 된다. */
+  .kptu-follow-pane[data-follow-mate]{position:sticky !important}
+  /* 칸 아래 여유(--follow-room, follow-pane.js): 칸이 붙는 자리까지 문서가 내려갈 수 있게(칸 위 내용이 길 때). 칸이 붙으면 0. */
+  .kptu-follow-pane{margin-bottom:var(--follow-room,0px)}
 }
 /* S51-13 TODO-폴드목록상세: 폴드 펼침(600~760px)에서 follow-pane.js가 narrow로 붙인 칸도 같은 모양(최대 높이는 아래 떠 있는 줄만큼 뺀 값, JS). */
 @media (min-width:600px) and (max-width:760px){
   .kptu-follow-pane.kptu-follow-narrow{position:sticky;top:var(--follow-top,12px);align-self:start;max-height:var(--follow-max,calc(100dvh - var(--follow-top,12px) - 12px));overflow-y:auto;overscroll-behavior:contain}
   .kptu-follow-pane.kptu-follow-narrow .modal-action-footer{bottom:0}
+  .kptu-follow-pane.kptu-follow-narrow[data-follow-mate]{position:sticky !important}
+  .kptu-follow-pane.kptu-follow-narrow{margin-bottom:var(--follow-room,0px)}
 }
