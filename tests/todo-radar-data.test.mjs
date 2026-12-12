@@ -13,27 +13,16 @@ function fakeRt({api,epoch=1}={}){
 }
 const reply=(status,body)=>async()=>new Response(typeof body==='string'?body:JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
 
-test('findTodos sends only {kind,mode} with the signed-in token, and reads counts and promises',async()=>{
-  const seen=[];const {rt}=fakeRt();
-  const promise={summary:'상대 측 자료 송부.',due:null,evidence:'보내기로 함',source_kind:'meeting',source_id:id(3),source_day:'2026-10-20'};
-  const r=await mod.findTodos('again',{rt,online:()=>true,fetcher:async(url,init)=>{seen.push({url,init});return new Response(JSON.stringify({ok:true,kind:'todo_radar',added:2,found:2,partial:true,checked_at:'x',promises:[promise,{summary:'<bad>',source_kind:'x'}]}));}});
-  assert.deepEqual(r,{ok:true,skipped:false,added:2,checkedAt:null,partial:true,promises:[promise]});
-  assert.equal(seen[0].url,'https://fixture.invalid/functions/v1/ai-assist');
-  assert.deepEqual(JSON.parse(seen[0].init.body),{kind:'todo_radar',mode:'again'});
-  assert.equal(seen[0].init.headers.Authorization,'Bearer token-fixture');
-  assert.equal((await mod.findTodos('now',{rt})).code,'invalid_request');
-});
-
-test('findTodos: skipped, not deployed, limits and odd answers map to plain words',async()=>{
-  const {rt}=fakeRt();const ask=(f,opts={})=>mod.findTodos('auto',{rt,online:()=>true,fetcher:f,...opts});
-  assert.deepEqual(await ask(reply(200,{ok:true,kind:'todo_radar',skipped:true,checked_at:'2026-10-21T01:00:00Z',partial:true})),{ok:true,skipped:true,checkedAt:'2026-10-21T01:00:00Z',partial:true});
-  const missing=await ask(reply(404,{code:'NOT_FOUND'}));assert.equal(missing.code,'not_ready');assert.match(missing.message,/준비 중/);
-  assert.equal((await ask(async()=>{throw new TypeError('Failed to fetch');})).code,'not_ready');
-  assert.match((await ask(reply(429,{ok:false,error:'daily_limit'}))).message,/횟수/);
-  assert.match((await ask(reply(409,{ok:false,error:'in_progress'}))).message,/찾는 중/);
-  assert.equal((await ask(reply(200,{ok:true,kind:'link_summary',summary:'x'}))).code,'ai_invalid_response');
-  assert.equal((await ask(reply(200,{ok:true,kind:'todo_radar',added:-1,promises:[]}))).code,'ai_invalid_response');
-  const odd=await ask(reply(400,{ok:false,error:'__proto__',message:'<b>원문</b>'}));assert.equal(odd.code,'internal_error');assert.doesNotMatch(odd.message,/원문/);
+// RADAR-AI없앰(2026-12-12 사용자 결정): 화면은 서버 찾기(ai-assist kind=todo_radar)를 더 부르지 않는다 — 찾기 함수가 없고,
+// 앱 어느 화면 코드도 그 kind를 보내지 않는다. 이미 쌓인 후보 줄 읽기·처리는 그대로(아래 시험들).
+test('RADAR-AI없앰: no screen asks the server to find (no findTodos / findMeetingTodos, no kind todo_radar in app code)',async()=>{
+  assert.equal(mod.findTodos,undefined);assert.equal(mod.findMeetingTodos,undefined);
+  const {readdir,readFile}=await import('node:fs/promises');
+  const dir=new URL('../app/',import.meta.url);
+  const files=(await readdir(dir)).filter(n=>/\.(js|mjs|html)$/.test(n));
+  const hits=[];
+  for(const n of files){const text=await readFile(new URL(n,dir),'utf8');if(/kind\s*:\s*['"]todo_radar['"]|autoFindToday|radarFindAgain/.test(text))hits.push(n);}
+  assert.deepEqual(hits,[]);
 });
 
 test('reads use owner workspace, only open rows on home, and hide quietly when the table is missing',async()=>{
@@ -126,26 +115,6 @@ test('JOURNAL-챙길것화면: home read (open + handled since), ✓ due rule, �
 });
 
 // MTG-후속할일후보: 사업 보고 하나 뽑기(screen side). Synthetic IDs only.
-test('findMeetingTodos sends only {kind,mode,meeting_id} and reads the added count',async()=>{
-  const seen=[];const {rt}=fakeRt();
-  const meeting=id(40).toUpperCase().replace(/-/g,m=>m);
-  const r=await mod.findMeetingTodos(meeting,{rt,online:()=>true,fetcher:async(url,init)=>{seen.push({url,init});return new Response(JSON.stringify({ok:true,kind:'todo_radar',added:2,found:2,partial:false,checked_at:null,promises:[]}),{status:200});}});
-  assert.deepEqual(r,{ok:true,added:2});
-  assert.deepEqual(JSON.parse(seen[0].init.body),{kind:'todo_radar',mode:'meeting',meeting_id:id(40)});
-  assert.equal(seen[0].init.headers.Authorization,'Bearer token-fixture');
-  for(const bad of ['',null,'x',id(40)+'x'])assert.equal((await mod.findMeetingTodos(bad,{rt})).code,'invalid_request');
-});
-
-test('findMeetingTodos: limits, a missing meeting and odd answers map to plain words',async()=>{
-  const {rt}=fakeRt();const ask=f=>mod.findMeetingTodos(id(40),{rt,online:()=>true,fetcher:f});
-  assert.match((await ask(reply(429,{ok:false,error:'daily_limit'}))).message,/횟수/);
-  assert.match((await ask(reply(404,{ok:false,error:'not_found'}))).message,/찾거나 열 수 없어요/);
-  assert.match((await ask(reply(409,{ok:false,error:'in_progress'}))).message,/찾는 중/);
-  assert.equal((await ask(reply(200,{ok:true,kind:'todo_radar',added:-1}))).code,'ai_invalid_response');
-  assert.equal((await ask(reply(200,{ok:true,kind:'todo_radar',added:'2'}))).code,'ai_invalid_response');
-  assert.equal((await ask(async()=>{throw new TypeError('Failed to fetch');})).code,'not_ready');
-});
-
 test('readMeetingCandidates reads only that meeting\'s rows from the same table; no meeting id reads nothing; a missing table hides quietly',async()=>{
   const {rt,calls}=fakeRt({api:async()=>[row({source_kind:'meeting',source_id:id(40)}),{...row(),id:'x'}]});
   const r=await mod.readMeetingCandidates(id(40).toUpperCase(),rt);
@@ -162,13 +131,12 @@ test('the 사업 보고 window uses the 정리함 list part and the existing tas
   const {readFile}=await import('node:fs/promises');
   const read=name=>readFile(new URL(`../app/${name}`,import.meta.url),'utf8');
   const [box,inbox,detail,css]=await Promise.all([read('meeting-todo-candidates.js'),read('inbox-todos.js'),read('meeting-round-detail.js'),read('meeting-ui.css')]);
-  assert.match(box,/mountInboxTodos\(host,/);assert.match(box,/findMeetingTodos\(id\)/);
+  assert.match(box,/mountInboxTodos\(host,/);assert.doesNotMatch(box,/findMeetingTodos|todo_radar'|callAiAssist/);
   // [할 일로] is the inbox's own: the one Google task create path, then the row is marked.
   assert.match(inbox,/candidateToTask\(c, draft\)/);assert.doesNotMatch(box,/createGoogleTask|candidateToTask|app_todo_candidates/);
-  // The button never creates a task: it only asks the server for candidates, then tells the lists to read again.
-  assert.match(box,/kptu:todo-radar-changed/);
-  assert.match(detail,/id="mrdMakeTodos"/);assert.match(detail,/mountMeetingTodos\(/);assert.match(detail,/mrdTodos\?\.open\(\)/);assert.match(detail,/mrdTodos\?\.close\(\)/);
-  assert.match(css,/\.mrd-make-todos\{/);
+  // RADAR-AI없앰: [할 일 후보 찾기] 단추와 안내 줄은 없다. 이 보고의 후보 줄 자리는 그대로.
+  assert.doesNotMatch(detail,/id="mrdMakeTodos"|id="mrdTodoLine"|할 일 후보 찾기/);assert.match(detail,/id="mrdTodoCand"/);assert.match(detail,/mountMeetingTodos\(/);assert.match(detail,/mrdTodos\?\.open\(\)/);assert.match(detail,/mrdTodos\?\.close\(\)/);
+  assert.doesNotMatch(css,/\.mrd-make-todos|#mrdTodoLine/);
   // 11/02 명진 결정 '고쳐서 넣기 둠': 이 창 후보 줄도 정리함과 같은 ⋯ [고쳐서 할 일로](제목·기한 고쳐 넣기)를 쓴다 — 창 안에서 메뉴가 열리고 입력 줄 모양이 있다.
   assert.doesNotMatch(box,/menu\s*:\s*false|noEdit|withEdit/);
   assert.match(inbox,/data-inbox-todo-menu="edit">수정해서 할 일로</);assert.match(inbox,/parent:trigger => trigger\.closest\('dialog,\.modal'\)/);

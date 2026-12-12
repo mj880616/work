@@ -26,8 +26,6 @@ const missing = Object.assign(new Error('relation does not exist'), {status:404}
 test('judge: fresh, stale per source, failure newer than success, never', () => {
   assert.deepEqual(mod.judge('copy', {at:iso(now - 2 * H)}, now), {state:'ok', at:now - 2 * H});
   assert.equal(mod.judge('copy', {at:iso(now - 25 * H)}, now).state, 'stale');
-  assert.equal(mod.judge('radar', {at:iso(now - 25 * H)}, now).state, 'ok', 'radar runs on the first home open of the day');
-  assert.equal(mod.judge('radar', {at:iso(now - 49 * H)}, now).state, 'stale');
   assert.equal(mod.judge('copy', {at:iso(now - 5 * H), failedAt:iso(now - H)}, now).state, 'failed');
   assert.equal(mod.judge('copy', {at:iso(now - H), failedAt:iso(now - 5 * H)}, now).state, 'ok');
   assert.equal(mod.judge('copy', {at:null, failedAt:null, none:true}, now).state, 'never');
@@ -48,18 +46,21 @@ test('render: checkable rows with time, uncheckable rows say 확인 불가, noth
   assert.match(html, /확인 불가/);
   assert.match(html, /data-collect="copy" data-collect-state="stale"/);
   assert.match(html, /collect-warn">주의 · 오래됨/);
-  assert.doesNotMatch(html, /data-collect="radar"/, 'missing radar table → line hidden');
+  // RADAR-AI없앰(2026-12-12 사용자 결정): 옛 '잊지 말기 찾기' 줄은 없다 — 찾기를 더 부르지 않아 시각이 멈춘 채 '주의'가 되지 않게.
+  assert.doesNotMatch(html, /data-collect="radar"|잊지 말기 찾기/);
+  assert.equal(mod.SOURCES.some(s => s.key === 'radar'), false);
   assert.equal(mod.renderRows({copy:null, radar:null}, now), '');
 });
 
 test('readStatus: owner GET status without session refresh; 404 table and failed function hide quietly', async () => {
   mod.resetCollectionCache();
   const {rt, calls} = fakeRt({copy:new Error('Failed to fetch'), radar:missing});
-  assert.deepEqual(await mod.readStatus(rt), {copy:null, radar:null, collectors:null});
+  assert.deepEqual(await mod.readStatus(rt), {copy:null, collectors:null});
   assert.equal(calls[0].path, '/functions/v1/drive-summary?action=status');
   assert.equal(calls[0].opts.refreshSession, false, 'a 401 must never log the owner out');
   assert.ok(!calls[0].opts.method || calls[0].opts.method === 'GET', 'never the POST that rebuilds the copy');
-  assert.match(calls[1].path, /^\/rest\/v1\/app_todo_radar_state\?workspace_id=eq\.w&select=last_success_at&limit=1$/);
+  // RADAR-AI없앰: 옛 찾기 상태 표(app_todo_radar_state)는 읽지 않는다.
+  assert.equal(calls.length, 1);assert.ok(!calls.some(c => c.path.includes('app_todo_radar_state')));
 });
 
 function host() { return {hidden:false, innerHTML:''}; }
@@ -86,13 +87,13 @@ test('mount: hidden for non-owner and when nothing can be checked; cached for 10
   assert.equal(h3.hidden, false);
   assert.match(h3.innerHTML, /마지막 수집 시각/);
   assert.match(h3.innerHTML, /data-collect="copy" data-collect-state="ok"/);
-  assert.match(h3.innerHTML, /data-collect="radar" data-collect-state="ok"/);
+  assert.doesNotMatch(h3.innerHTML, /data-collect="radar"/);
   await m.refresh();
-  assert.equal(ok.calls.length, 2, 'second refresh within 10 minutes uses the tab cache');
+  assert.equal(ok.calls.length, 1, 'second refresh within 10 minutes uses the tab cache');
 });
 
 // STAB-E2E(10/30): the profile view hook can call refresh() again while the card's first read is still on its way.
-test('mount: a refresh while the first read is in flight shares it (one radar read), and the card still paints', async () => {
+test('mount: a refresh while the first read is in flight shares it (one status read), and the card still paints', async () => {
   mod.resetCollectionCache();
   let release;
   const gate = new Promise(resolve => { release = resolve; });
@@ -103,12 +104,12 @@ test('mount: a refresh while the first read is in flight shares it (one radar re
   const first = m.refresh(), second = m.refresh();
   release();
   await Promise.all([first, second]);
-  assert.equal(ok.calls.filter(c => c.path.startsWith('/rest/v1/app_todo_radar_state')).length, 1, 'one radar read');
+  assert.equal(ok.calls.filter(c => c.path.startsWith('/rest/v1/app_todo_radar_state')).length, 0, 'no radar read');
   assert.equal(ok.calls.filter(c => c.path.startsWith('/functions/v1/drive-summary')).length, 1, 'one status read');
   assert.equal(h.hidden, false);
-  assert.match(h.innerHTML, /data-collect="radar" data-collect-state="ok"/);
+  assert.match(h.innerHTML, /data-collect="copy" data-collect-state="ok"/);
   await m.refresh();
-  assert.equal(ok.calls.length, 2, 'the shared answer fills the 10 minute cache');
+  assert.equal(ok.calls.length, 1, 'the shared answer fills the 10 minute cache');
 });
 test('mount: a failed shared read does not stick; the next refresh reads again', async () => {
   mod.resetCollectionCache();
@@ -121,12 +122,6 @@ test('mount: a failed shared read does not stick; the next refresh reads again',
   assert.match(h.innerHTML, /data-collect="copy" data-collect-state="ok"/);
 });
 
-test('radar state: no row or no time yet hides the line', () => {
-  assert.equal(mod.radarFromRows([]), null);
-  assert.equal(mod.radarFromRows([{last_success_at:null}]), null);
-  assert.equal(mod.radarFromRows({}), null);
-  assert.deepEqual(mod.radarFromRows([{last_success_at:'2026-10-21T01:00:00Z'}]), {at:'2026-10-21T01:00:00Z', failedAt:null});
-});
 
 // OPS-수집점검 2단계: telegram·transcript lines from the heartbeat values in the same status answer.
 const beat = (atH, reportedH = 0.5, count) => ({last_at:iso(now - atH * H), reported_at:iso(now - reportedH * H), ...(count === undefined ? {} : {count})});
@@ -148,7 +143,7 @@ test('judgeCollector: telegram 26h, call 72h, signal older than 3h is silent, no
   assert.equal(j('call', beat(73, 3.5)), 'silent');
   assert.equal(j('telegram', beat(1, 4)), 'silent', 'the script itself stopped');
   assert.equal(j('call', null), 'never');
-  assert.deepEqual(mod.STALE_HOURS, {copy:24, radar:48, telegram:26, call:72});
+  assert.deepEqual(mod.STALE_HOURS, {copy:24, telegram:26, call:72});
 });
 test('render: collector lines show time, 24h count for calls and telegram, and warnings; old function keeps 확인 불가', () => {
   const collectors = mod.collectorsFromStatus({ok:true, collectors:{telegram:beat(30, 0.5, 4), transcript:beat(2, 0.5, 5)}});

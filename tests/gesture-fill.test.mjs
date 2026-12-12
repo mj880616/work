@@ -28,3 +28,10 @@ test("'그 폴더만' 상자: 위치 줄(위 단계) · 머리([‹] + 열린 �
   assert.equal(ftFocusCount(0, 2, '노트'), '노트 2');
   assert.equal(ftFocusCount(0, 0), '');
 });
+
+// TRH1(이슈 4206번): '그 폴더만' 머리 줄 오른쪽 끝 단추(act) — 머리 줄(.ft-focus-head) 안, 개수 뒤에 들어간다. 없으면 머리 줄 그대로.
+test('ftFocusHtml act: 머리 줄 끝 단추', () => {
+  const html = ftFocusHtml({name: '휴지통', count: '3', act: '<button data-x-act>비우기</button>', body: '<p data-x-body></p>'});
+  assert.match(html, /<div class="ft-focus-head">.*<span class="ft-num">3<\/span><button data-x-act>비우기<\/button><\/div><div class="ft-box-body"><p data-x-body><\/p>/);
+  assert.doesNotMatch(ftFocusHtml({name: 'A'}), /data-x-act/);
+});

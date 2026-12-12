@@ -88,7 +88,7 @@ for (const width of [390, 1280]) {
     await expect(page.locator('[data-note-row-copy]')).toHaveCount(0);
     await press(page, more, width);
     await expect(menu(page)).toBeVisible(); await expect(more).toHaveAttribute('aria-expanded', 'true');
-    await expect(menu(page).locator('button')).toHaveText(['선택', '복사', '고정', '폴더로 옮기기', '수정', '공유…', '알림 걸기…', '서식으로 저장', '이 노트를 HWP로', '하루 기록으로 보내기', '삭제']);
+    await expect(menu(page).locator('button')).toHaveText(['선택', '복사', '고정', '폴더로 옮기기', '수정', '공유…', '알림 걸기…', '서식으로 저장', '하루 기록으로 보내기', '삭제']);
     const m = await menu(page).boundingBox();
     expect(m.y).toBeGreaterThanOrEqual(mb.y + mb.height - 1); expect(m.y - (mb.y + mb.height)).toBeLessThanOrEqual(12);
     expect(m.x).toBeGreaterThanOrEqual(0); expect(m.x + m.width).toBeLessThanOrEqual(width);
@@ -159,7 +159,7 @@ for (const width of [390, 1280]) {
     await expect(detail.locator('[data-note-meta]')).toContainText('연결 없음');
     await press(page, detail.locator('[data-note-more]'), width);
     // NOTE-링크원문: 이 노트 본문에는 https 링크가 있어 [원문 가져오기]도 보인다(링크 없는 노트에는 없음 — note-link-import.spec.mjs).
-    await expect(menu(page).locator('button')).toHaveText(['고정', '폴더로 옮기기', '수정', '원문 가져오기', '연결하기', '잊지 말기로 돌리기', '공유…', '알림 걸기…', '서식으로 저장', '이 노트를 HWP로', '하루 기록으로 보내기', '삭제']);
+    await expect(menu(page).locator('button')).toHaveText(['고정', '폴더로 옮기기', '수정', '원문 가져오기', '연결하기', '잊지 말기로 돌리기', '공유…', '알림 걸기…', '서식으로 저장', '하루 기록으로 보내기', '삭제']);
     const mm = await menu(page).boundingBox();
     expect(mm.y).toBeGreaterThanOrEqual(more.y + more.height - 1); expect(mm.x + mm.width).toBeLessThanOrEqual(width);
     await page.screenshot({ path: info.outputPath(`note-detail-menu-${width}.png`) });
@@ -173,6 +173,9 @@ for (const width of [390, 1280]) {
     // 수정 in the ⋯ opens the edit view and the head's copy/⋯ give way to the edit buttons.
     await press(page, detail.locator('[data-note-more]'), width); await press(page, menu(page).getByRole('button', { name: '수정', exact: true }), width);
     await expect(detail.locator('[data-note-editor]')).toBeVisible(); await expect(detail.locator('[data-note-more]')).toBeHidden();
+    // [취소][저장] 줄은 편집기(서식 줄·본문)가 다 선 뒤에 한 번 보인다 — 늦게 선 편집기가 줄을 아래로 밀어 [취소]를 누른 손이 본문에 닿던 흔들림(1/200).
+    await expect(detail.locator('[data-note-cancel]')).toBeVisible();
+    expect(await detail.locator('[data-note-editor] [role="toolbar"]').count()).toBeGreaterThan(0);
     await press(page, detail.locator('[data-note-cancel]'), width); await expect(detail.locator('[data-note-more]')).toBeVisible();
     // 삭제 from the open note goes back to the list — 묻지 않고 휴지통 + [되돌리기](K1, LIST-DRAG 요청 3658 ⑤).
     await press(page, detail.locator('[data-note-more]'), width); await press(page, menu(page).getByRole('button', { name: '삭제', exact: true }), width);

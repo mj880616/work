@@ -28,7 +28,10 @@ test('폴더 줄: 맨 위 단계 ft-top·하위 ft-sub, 들여쓰기 4단까지,
   assert.doesNotMatch(sub, /aria-expanded/);
   assert.doesNotMatch(sub, /ft-dots/, '메뉴를 주지 않으면 ⋯ 없음');
   const off = ftFolderRowHtml({name: '다', off: true, count: 3});
-  assert.match(off, /ft-off/); assert.match(off, /<span class="ft-offtag">끔<\/span>/);
+  // PHOTO-하위줄스위치(요청 4223번): 꺼 둔 폴더는 흐리게만 — '끔' 글자 없음(상태는 그 화면이 after로 붙이는 스위치).
+  assert.match(off, /ft-off/); assert.doesNotMatch(off, /끔|ft-offtag/);
+  const sw = ftFolderRowHtml({name: '라', off: true, after: '<button role="switch" aria-checked="false"></button>'});
+  assert.match(sw, /<\/button><button role="switch" aria-checked="false"><\/button><\/div>$/);
 });
 
 test('n개 더 보기·휴지통·상자·자르기', () => {

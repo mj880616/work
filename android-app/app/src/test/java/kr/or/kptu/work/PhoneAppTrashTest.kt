@@ -55,10 +55,41 @@ class PhoneAppTrashTest {
         assertEquals("pfiles:trash:{\"days\":30,\"items\":[{\"id\":\"${item.id}\",\"n\":\"가짜 폴더\",\"from\":\"Download\",\"at\":$t0,\"c\":601,\"left\":30}]}", msg)
     }
 
+    /**
+     * PF2(요청 #4196): 폰 색인(MediaStore)에 없는 문서 파일(.hwp 등)도 목록에 보이면 휴지통으로 간다 — 경로로 앱 휴지통에(이름 바꾸기 한 번),
+     * 30일 안에 원래 자리로 복구. 0.5.46까지는 색인 줄로만 휴지통에 넣어 '폰이 아직 모르는 파일' 알림으로 막혔고, 앱 휴지통은 폴더만 받았다(not_dir).
+     */
     @Test
-    fun putRefusesFilesTopFoldersAndRoot() = withRoot { root ->
-        val f = File(root, "Download/a.txt").apply { parentFile.mkdirs(); writeText("1") }
-        expect("not_dir") { PhoneAppTrash.put(root, f, t0, "00000001") }
+    fun documentFileNotInMediaIndexGoesToAppTrashAndRestores() = withRoot { root ->
+        val top = File(root, "가짜 문서.hwp").apply { writeText("hwp") }
+        val inner = File(root, "Download/가짜 보고.pdf").apply { parentFile.mkdirs(); writeText("pdf") }
+        val (mover, calls) = countingMover()
+        val a = PhoneAppTrash.put(root, top, t0, "0000000a", mover)
+        val b = PhoneAppTrash.put(root, inner, t0 + 1, "0000000b")
+        assertEquals(1, calls[0])
+        assertFalse(top.exists()); assertFalse(inner.exists())
+        assertEquals("가짜 문서.hwp", a.name); assertEquals("", a.from); assertEquals(1, a.count)
+        assertEquals("가짜 보고.pdf", b.name); assertEquals("Download", b.from); assertEquals(1, b.count)
+        assertTrue(File(PhoneAppTrash.home(root), "${a.id}/가짜 문서.hwp").isFile)
+        assertEquals(listOf(b, a), PhoneAppTrash.list(root))
+        // 복구: 원래 자리·내용 그대로. 그 자리에 같은 이름이 생겼으면 '이름 (2)'.
+        assertEquals("가짜 문서.hwp", PhoneAppTrash.restore(root, a.id))
+        assertEquals("hwp", top.readText())
+        File(root, "Download/가짜 보고.pdf").writeText("new")
+        assertEquals("Download/가짜 보고 (2).pdf", PhoneAppTrash.restore(root, b.id))
+        assertEquals("pdf", File(root, "Download/가짜 보고 (2).pdf").readText())
+        assertEquals(emptyList<PhoneAppTrash.Item>(), PhoneAppTrash.list(root))
+    }
+
+    @Test
+    fun putRefusesTopFoldersRootAndHidden() = withRoot { root ->
+        // 맨 위 기본 폴더 이름과 같은 '파일'은 폴더가 아니라 막지 않는다(keep은 폴더만).
+        val f = File(root, "download").apply { writeText("1") }
+        assertEquals("download", PhoneAppTrash.put(root, f, t0, "00000001").name)
+        File(root, ".숨김").mkdirs()
+        expect("blocked") { PhoneAppTrash.put(root, File(root, ".숨김/a.txt").apply { writeText("1") }, t0, "00000006") }
+        expect("not_found") { PhoneAppTrash.put(root, File(root, "없는 파일.hwp"), t0, "00000007") }
+        File(root, "Download").mkdirs()
         expect("keep") { PhoneAppTrash.put(root, File(root, "Download"), t0, "00000002") }
         expect("blocked") { PhoneAppTrash.put(root, root, t0, "00000003") }
         val outside = Files.createTempDirectory("out").toFile()
@@ -69,7 +100,7 @@ class PhoneAppTrashTest {
         val d = File(root, "Download/폴더").apply { mkdirs() }
         expect("write") { PhoneAppTrash.put(root, d, t0, "00000005") { _, _ -> false } }
         assertTrue(d.isDirectory)
-        assertEquals(emptyList<PhoneAppTrash.Item>(), PhoneAppTrash.list(root))
+        assertEquals("빈 칸 없음(맨 위 'download' 파일 한 칸만)", listOf("download"), PhoneAppTrash.list(root).map { it.name })
     }
 
     @Test

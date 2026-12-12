@@ -3,7 +3,7 @@ import {openHome, openQuickBox } from './helpers/home-entry.mjs';
 import {pressRowAct} from './helpers/nbx-act.mjs';
 import {openRowMenuOn} from './helpers/finger.mjs'; // PCM2: 넓은 화면은 줄 ⋯ 없음 — 우클릭·꾹 누르기
 // JOURNAL-챙길것 / AI-서버연동 S5 → HOME-업무일지홈(2026-10-30): 홈·업무일지의 '챙길 것' 상자는 화면째 없앴다. 남은 것:
-// ① 그날 이 탭에서 홈을 처음 열 때 서버에 한 번 찾기(D7, home-summary.js → todo-radar.js autoFindToday)
+// ① RADAR-AI없앰(2026-12-12 사용자 결정): 홈을 열어도 서버 찾기(ai-assist todo_radar)는 부르지 않는다(옛 D7 자동 찾기·[다시 찾기] 없앰)
 // ② 홈 [하루] 카드 맨 위 '나한테 온 요청' 상자(S52-09) + 맨 아래 흐린 한 줄 '챙길 것 n · 정리 안 된 것 n ›'(누르면 정리함)
 // ③ 후보 줄은 정리함 한 목록(forget-list.js, S52-20) 하나: [할 일로]·×·[다시 찾기]·내용 눌러 출처 열기·텔레그램 방 이름, 제안 기한은 작은 줄 글.
 // app_todo_candidates, app_todo_radar_state and ai-assist kind=todo_radar are mocked. Synthetic IDs and text only.
@@ -63,13 +63,12 @@ const createsOf=page=>{const list=[];page.on('request',r=>{if(r.url().includes('
 const btn=(row,name)=>row.getByRole('button',{name,exact:true});
 
 
-for(const width of [412,884,1440])test(`home: the first open of the day asks once (auto), and the 잊지 말기 line counts and opens the 정리함 ${width}`,async({page},info)=>{
+for(const width of [412,884,1440])test(`home: opening home never asks the server to find (no todo_radar), and the 잊지 말기 line counts and opens the 정리함 ${width}`,async({page},info)=>{
  const f=await fixture(page,{width,routes:()=>page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/rpc/app_my_features',r=>r.fulfill({json:['telegram']})),rows:[cand(1,{kind:'deadline',due:'2026-10-09',summary:'가상 의견 제출'}),cand(2,{source_kind:'org_update',organization_id:ORG,summary:'가상 조직 회신'}),cand(3,{source_kind:'telegram',source_id:id(301),summary:'가상 나한테 온 요청'})]});
  await expect(page.locator('#homeView')).toBeVisible();
- // ① one automatic look a day, kind + mode only.
- // (운영자 기능 telegram이 있으면 업무일지 '기억할 만한 일' 읽기도 ai-assist를 부르므로 챙길 것 찾기만 센다.)
+ // ① RADAR-AI없앰: no automatic look (운영자 기능 telegram의 업무일지 '기억할 만한 일' 읽기는 다른 kind라 챙길 것 찾기만 센다).
  const radarCalls=()=>f.calls.ai.filter(c=>c.kind==='todo_radar');
- await expect.poll(()=>radarCalls().length).toBe(1);expect(radarCalls()[0]).toEqual({kind:'todo_radar',mode:'auto'});
+ await page.waitForTimeout(500);expect(radarCalls()).toEqual([]);
  // ② 처리 안 한 수(요청 1 + 챙길 것 2 + 미분류 업데이트 0 = 3)는 메뉴 '홈' 표시로 보인다. QUICK-입력정리(2026-11-28): 홈 칩·띠 줄은 없다.
  await expect(page.locator('#appView')).toHaveAttribute('data-home-asks','3');
  await expect(page.locator('#homeView [data-home-summary],#homeView [data-home-forget-open],#homeView .home-summary-open,#homeView .home-summary-rest')).toHaveCount(0);
@@ -82,11 +81,11 @@ for(const width of [412,884,1440])test(`home: the first open of the day asks onc
  // 정리함: 텔레그램 요청과 챙길 것이 한 목록의 같은 줄.
  await expect(inbox(page).locator('[data-forget-src="todo"]')).toHaveCount(2);
  await expect(inbox(page).locator('[data-forget-src="telegram"] .nbx-body')).toHaveText(['가상 나한테 온 요청']);
- // Back home again in the same tab: no second automatic look.
+ // Back home again in the same tab: still no look.
  await page.evaluate(()=>window.KPTURouter.go('home'));
  await expect(page.locator('#homeView')).toBeVisible();
  await page.waitForTimeout(300);
- expect(radarCalls()).toHaveLength(1);
+ expect(radarCalls()).toEqual([]);
  expect(f.calls.patch).toEqual([]);expect(f.errors).toEqual([]);
 });
 
@@ -178,22 +177,14 @@ for(const width of [390,1280])test(`정리함: [이미 함] moves the row to 이
  expect(f.errors).toEqual([]);
 });
 
-test('정리함 [다시 찾기]: new candidates appear; a limit is one plain notice and is not retried',async({page})=>{
+// RADAR-AI없앰(2026-12-12 사용자 결정): 잊지 말기 ↻(다시 찾기)는 단추·상자째 없다 — 이미 쌓인 AI 제안 줄은 그대로 보인다.
+test('잊지 말기: no ↻ (다시 찾기) button, existing AI 제안 rows still show, and no todo_radar call',async({page})=>{
  const f=await fixture(page);
  await openInbox(page);
- await expect.poll(()=>f.calls.ai.length).toBe(1);
- const find=page.locator('[data-sf-tools="forget"] [data-inbox-find]');await expect(find).toBeEnabled();
- f.queue.push({json:{ok:true,kind:'todo_radar',added:1,found:1,partial:false,checked_at:'2026-10-06T01:00:00Z',promises:[]}});
- f.db.rows.push(cand(9,{summary:'새로 찾은 가상 요청'}));f.db.state={last_success_at:'2026-10-06T01:00:00Z',last_partial:false};
- await find.click();
- await expect(page.locator('#toast')).toHaveText('새로 1개 찾았어요.');
- await expect(line(page,9)).toBeVisible();
- f.queue.push({status:429,json:{ok:false,error:'daily_limit',message:'서버 문구'}});
- await expect(find).toBeEnabled();await find.click();
- await expect(page.locator('#toast')).toHaveText('오늘 잊지 말기를 찾을 수 있는 횟수를 다 썼어요. 내일 다시 찾아요.');
- await expect(inbox(page).locator('[data-forget-src="todo"]')).toHaveCount(3);
+ await expect(inbox(page).locator('[data-forget-src="todo"]')).toHaveCount(2);
+ await expect(page.locator('[data-sf-tools="forget"],[data-inbox-find]')).toHaveCount(0);
  await page.waitForTimeout(300);
- expect(f.calls.ai.map(a=>a.mode)).toEqual(['auto','again','again']);
+ expect(f.calls.ai.filter(a=>a.kind==='todo_radar')).toEqual([]);
  expect(f.errors).toEqual([]);
 });
 
