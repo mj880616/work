@@ -159,7 +159,7 @@
 | --- | --- | --- | --- | --- | --- |
 | RC9-02 | 폴드 접힘·펼침 폭을 모두 확인하고, 펼침은 폴드 기준 배치를 따른다(접힌 화면은 폰 그대로) | 4 | #3948 #3951 #3949 #4195 | Z3, design-decisions 'FILES-폴드나무목록' | `standard-interactions.spec.mjs`(Z3), `fold-bottom-bar-wide.spec.mjs`, `home-fold-two-cols.spec.mjs` |
 | RC9-01 | 자판이 올라와도 입력 칸 초점이 유지되고 칸이 자판 위에 보인다 | 2 | #4101 #4102 | Z4 | `ui-keyboard-cover.spec.mjs`, `read-memo-keyboard.spec.mjs`, `ui-keyboard-tabbar.spec.mjs` |
-| RC9-03 | 폰 앱(웹뷰)은 웹과 따로 확인한다: 클립보드 사진 붙여넣기, 다른 앱으로 공유, 폰 앱을 고치면 판 번호 올림 | 3 | #3639(열림) #4196 #3960 | — | `note-publish.spec.mjs`(공유) — **폰 앱 클립보드 사진은 시험 없음** |
+| RC9-03 | 폰 앱(웹뷰)은 웹과 따로 확인한다: 클립보드 사진 붙여넣기, 다른 앱으로 공유, 폰 앱을 고치면 판 번호 올림 | 3 | #3639(열림) #4196 #3960 | — | `note-publish.spec.mjs`(공유) — **폰 앱 클립보드 사진은 시험 없음(요청 #3639 진행 중)** |
 | RC9-05 | 계정 메뉴·[메뉴] 창 구성은 폰·폴드·PC가 같다 | 2 | #4123 #3638 | design-decisions 'UI-설정화면' | `home-mobile-navigation.spec.mjs`, `settings-view.spec.mjs` |
 | RC9-04 | 쓰지 않는 기능은 PC·폰 웹·폰 앱에서 단추·띠·설정·권한까지 모두 지운다 | 1 | #3872 | AGENTS 4절 | `recording-removed.spec.mjs` |
 
@@ -169,7 +169,7 @@
 | --- | --- | --- | --- | --- | --- |
 | RC10-02 | 파일은 PC에서 끌어 놓기·붙여넣기, 폰은 단추로 넣고, 본문 속 파일 칸은 [열기]가 된다 | 2 | #4019 #3639 | B5·B13 | `library-drop-anywhere.spec.mjs`, `note-drop-file.spec.mjs`, `ed-bar-file-photo-row.spec.mjs`, `paste-files.test.mjs` |
 | RC10-01 | 날짜 입력은 달력(공용 날짜 칸) | — | 프로젝트 화면 취향 | design-decisions | `date-field.test.mjs` |
-| RC10-03 | 옮길 곳 창 안에서 새 폴더를 만들 수 있고(빈 이름·같은 이름·못 쓰는 글자는 막아 알림), 만든 폴더는 바로 골라진다 | 1 | #4195(열림) | F1 | **시험 없음** |
+| RC10-03 | 옮길 곳 창 안에서 새 폴더를 만들 수 있고(빈 이름·같은 이름·못 쓰는 글자는 막아 알림), 만든 폴더는 바로 골라진다 | 1 | #4195(열림) | F1 | **시험 없음(요청 #4195 진행 중 — 그 PR 완료 기준이 이 시험)** |
 | RC10-04 | 표 줄도 Tab·Shift+Tab으로 들여쓰기, 표 칸 안에서는 칸 이동 | 1 | #3718 | — | `ed-table-indent.spec.mjs` |
 
 ## 11. 글자 잘림·꺾임·넘침·스크롤
@@ -178,7 +178,7 @@
 | --- | --- | --- | --- | --- | --- |
 | RC11-01 | 창 안에 작은 스크롤 상자를 또 만들지 않고 마지막 줄이 반쯤 잘리지 않는다. PC 창은 스크롤 없이 다 보이고, 넘치면 전체 화면 목록으로 연다 | 6 | #3848 #3927 #3803 #3638 PR #3407 #3807 | Z1, design-decisions 'UI-설정줄' | `news-media-picker-fit.spec.mjs`, `journal.spec.mjs`, `menu-no-scroll.spec.mjs` |
 | RC11-03 | 긴 제목·이름·낱말이 화면을 넓히거나 하단바를 밀지 않고, 줄임표는 정한 곳에서만 | 4 | PR #3531 #3988 #4036 #4018 | Z3, L2, design-decisions 'UI-화면폭넘침' | `read-bar-long-word.spec.mjs`, `topbar-chip-clip.spec.mjs`, `chip-no-ellipsis.test.mjs` |
-| RC11-06 | 옆으로 미는 사진 줄은 스크롤 막대를 숨기고 끝 사진이 가장자리에서 잘려 보이지 않는다. 폰 사진 칸은 최소 크기를 지킨다 | 3 | #3664 #3671 PR #3983 | — | `ed-divider-scrollbar.spec.mjs` — **끝 사진 잘림은 시험 없음** |
+| RC11-06 | 옆으로 미는 사진 줄은 스크롤 막대를 숨기고 끝 사진이 가장자리에서 잘려 보이지 않는다. 폰 사진 칸은 최소 크기를 지킨다 | 3 | #3664 #3671 PR #3983 | — | `ed-divider-scrollbar.spec.mjs`, `blog-row-photos.spec.mjs` 'RC11-06 … 끝까지 밀면 마지막 사진이 잘리지 않고 스크롤 막대가 없다'(블로그 글·공유 페이지 412·1280) — **편집 화면 폰 사진 칸 최소 크기는 시험 없음** |
 | RC11-02 | 두 칸 화면은 칸마다 자기 스크롤만 한다 | 1 | #4117 | T6 | `two-pane-own-scroll.spec.mjs` |
 | RC11-04 | 긴 글은 칸 폭을 다 써서 좁게 꺾이지 않는다(날짜·단추가 세로 칸을 따로 차지하지 않음) | 1 | #3959 | — | `memo-row-full-width.spec.mjs`, `text-wrap-chars.spec.mjs` |
 | RC11-05 | 긴 칸을 고칠 때 서식 줄은 위에 고정되어 늘 보인다 | 1 | #3799 | — | `report-edit-stick.spec.mjs` |
@@ -264,7 +264,7 @@ PR 검증 판정에서 '못 봄'으로 거듭 남은 것이다(횟수는 어림)
 | 7 | RC7-11 실패 안내 원인 맞춤 | #4196 PR #3974 | `small-notice.test.mjs`에 오류 종류별 안내 글 표 — 지금 화면마다 실패 글을 따로 써 공용 함수부터(#4207 고침 줄) |
 | 7 | RC7-12 잘린 글이 수정 칸에 채워짐 | PR #3513 | 그 화면 시험에 긴 글 [수정] 뒤 칸 값 = 원문 전체 — 결정 RECORD-수정칸보이는글과 다름, CC 판단 뒤 |
 | 8 | RC8-05 폰 앱 문서 파일 휴지통 | #4196 | `files-phone-app-trash.spec.mjs`에 문서 파일 경우 — 요청 #4196을 고치는 PR이 함께 |
-| 9 | RC9-03 폰 앱 클립보드 사진 붙여넣기 | #3639 | 폰 앱 다리 단위 시험(앱 입력 연결 흉내)으로 붙여넣기 경로 확인 |
+| 9 | RC9-03 폰 앱 클립보드 사진 붙여넣기 | #3639 | 폰 앱 다리 단위 시험(앱 입력 연결 흉내)으로 붙여넣기 경로 확인 — 요청 #3639를 고치는 PR이 함께 |
 | 10 | RC10-03 옮길 곳 창 새 폴더 | #4195 | `folder-dest-sheet.test.mjs`에 이름 검사·만든 폴더 바로 골라짐 — 요청 #4195를 고치는 PR이 함께 |
-| 11 | RC11-06 미는 사진 줄 끝 잘림 | PR #3983 | 그 화면 시험에 폰 412 마지막 사진 오른쪽 끝 ≤ 칸 오른쪽 끝 |
+| 11 | RC11-06 폰 사진 칸 최소 크기 | PR #3983 | 끝 사진 잘림·스크롤 막대는 `blog-row-photos.spec.mjs`가 지킴. 남은 것: 노트 편집 화면 폰 412 사진 줄 칸 최소 크기 |
 | 12 | RC12-05 숫자 서식 맞춤 | PR #3348 | 기호(▾·›)는 `menu-look-all.spec.mjs`·`ed-toolbar-flat.spec.mjs`가 지킴. 남은 것: 한 화면 숫자 표시는 공용 서식 함수만(단위 시험) |
