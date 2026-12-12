@@ -1,0 +1,30 @@
+-- SELECT only. Run before dry-run/apply (approved DB workflow or SQL Editor, phone path C). pg_catalog·migration 기록만 읽는다(앱 표 줄·행 수·이름·본문 없음). 휴지통 행 0개는 적용 SQL의 사전 확인(소유자 권한)이 본다.
+-- 적용 전 기대: 예/아니오 항목은 모두 예. 해시 항목은 사후 확인과 비교용으로 값만 남긴다(기록).
+-- expect: new migration absent = 예
+-- expect: step one applied = 예
+-- expect: deleted_at on three = 예
+-- expect: trash hidden policies on three = 예
+-- expect: trash trigger functions absent = 예
+-- expect: trash triggers absent = 예
+-- expect: trash indexes absent = 예
+-- expect: no other delete trigger on three = 예
+-- expect: needed columns present = 예
+-- expect: replaced functions match repository = 예
+-- expect: RLS enabled and not forced on three = 예
+-- expect: policies hash = 기록
+-- expect: table grants hash = 기록
+-- expect: columns hash = 기록
+select 'new migration absent' as item,case when not exists(select 1 from supabase_migrations.schema_migrations where version='20261212003000') then '예' else '아니오' end as value
+union all select 'step one applied',case when (select count(*) from supabase_migrations.schema_migrations where version='20261210300000' and name='project_record_trash_cols')=1 then '예' else '아니오' end
+union all select 'deleted_at on three',case when (select count(*) from pg_attribute where attrelid in (to_regclass('public.app_business_records'),to_regclass('public.app_project_progress_updates'),to_regclass('public.app_project_workstreams')) and attname='deleted_at' and atttypid='timestamptz'::regtype and not attisdropped)=3 then '예' else '아니오' end
+union all select 'trash hidden policies on three',case when (select count(*) from pg_policy where polrelid in (to_regclass('public.app_business_records'),to_regclass('public.app_project_progress_updates'),to_regclass('public.app_project_workstreams')) and polname in ('app_business_records_trash_hidden','app_project_progress_updates_trash_hidden','app_project_workstreams_trash_hidden') and not polpermissive and polroles=array[0::oid])=3 then '예' else '아니오' end
+union all select 'trash trigger functions absent',case when to_regprocedure('private.app_trash_project_record_before_delete()') is null and to_regprocedure('private.app_trash_business_record_dup_before_insert()') is null then '예' else '아니오' end
+union all select 'trash triggers absent',case when not exists(select 1 from pg_trigger where tgrelid in (to_regclass('public.app_business_records'),to_regclass('public.app_project_progress_updates'),to_regclass('public.app_project_workstreams')) and tgname like '%trash%') then '예' else '아니오' end
+union all select 'trash indexes absent',case when to_regclass('public.app_business_records_trash_idx') is null and to_regclass('public.app_project_progress_updates_trash_idx') is null and to_regclass('public.app_project_workstreams_trash_idx') is null then '예' else '아니오' end
+union all select 'no other delete trigger on three',case when not exists(select 1 from pg_trigger where tgrelid in (to_regclass('public.app_business_records'),to_regclass('public.app_project_progress_updates'),to_regclass('public.app_project_workstreams')) and not tgisinternal and (tgtype::integer & 8)<>0) then '예' else '아니오' end
+union all select 'needed columns present',case when (select count(*) from pg_attribute where attrelid=to_regclass('public.app_business_records') and not attisdropped and attname in ('id','workspace_id','space_id','body','day','updated_at','source_kind','source_id'))=8 and (select count(*) from pg_attribute where attrelid=to_regclass('public.app_project_progress_updates') and not attisdropped and attname in ('id','project_id','summary','effective_on'))=4 and (select count(*) from pg_attribute where attrelid=to_regclass('public.app_project_workstreams') and not attisdropped and attname in ('id','project_id','title'))=3 and (select count(*) from pg_attribute where attrelid=to_regclass('public.app_spaces') and not attisdropped and attname in ('id','workspace_id','name','deleted_at'))=4 then '예' else '아니오' end
+union all select 'replaced functions match repository',case when (select count(*) from pg_proc where (oid=to_regprocedure('public.app_trash_list(text)') and prosecdef and md5(prosrc)='2950a58bbd763f2eb0632548ac59fca3') or (oid=to_regprocedure('public.app_trash_restore(text,uuid)') and prosecdef and md5(prosrc)='20aec823630d4f1fdcb96359f2ae5709') or (oid=to_regprocedure('public.app_trash_purge(text,uuid)') and prosecdef and md5(prosrc)='4c905a79a5f7830972a77e167f4b7694') or (oid=to_regprocedure('public.app_mcp_write_undo(uuid)') and not prosecdef and md5(prosrc)='727f81308f7fa49165b8e5d82e9493a4'))=4 then '예' else '아니오' end
+union all select 'RLS enabled and not forced on three',case when (select count(*) from pg_class where oid in (to_regclass('public.app_business_records'),to_regclass('public.app_project_progress_updates'),to_regclass('public.app_project_workstreams')) and relrowsecurity and not relforcerowsecurity)=3 then '예' else '아니오' end
+union all select 'policies hash',(select md5(string_agg(polrelid::regclass::text||'.'||polname||':'||polcmd::text||':'||polpermissive::text||':'||polroles::text||':'||coalesce(pg_get_expr(polqual,polrelid),'')||':'||coalesce(pg_get_expr(polwithcheck,polrelid),''),'|' order by polrelid::regclass::text,polname)) from pg_policy where polrelid in (to_regclass('public.app_business_records'),to_regclass('public.app_project_progress_updates'),to_regclass('public.app_project_workstreams')))
+union all select 'table grants hash',(select md5(string_agg(relname||':'||coalesce(relacl::text,'none'),'|' order by relname)) from pg_class where oid in (to_regclass('public.app_business_records'),to_regclass('public.app_project_progress_updates'),to_regclass('public.app_project_workstreams')))
+union all select 'columns hash',(select md5(string_agg(attrelid::regclass::text||'.'||attname||':'||format_type(atttypid,atttypmod)||':'||attnotnull::text||':'||coalesce(attacl::text,'none'),'|' order by attrelid::regclass::text,attnum)) from pg_attribute where attrelid in (to_regclass('public.app_business_records'),to_regclass('public.app_project_progress_updates'),to_regclass('public.app_project_workstreams')) and attnum>0 and not attisdropped);

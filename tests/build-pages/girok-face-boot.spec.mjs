@@ -39,6 +39,9 @@ async function settle(page, view) {
   const panel = { home: '#homeView', meetings: '#meetingsView', team: '#teamView', calendar: '#calendarView', note: '#basketView[data-kind="note"]' }[view];
   if (panel) await expect(page.locator(panel)).toBeVisible();
   await page.waitForLoadState('networkidle');
+  // 공용 기다림 표시(wait-state.js waitInlineHtml: [data-wait], aria-label '불러오는 중')가 화면에 남아 있으면 아직 그리는 중이다.
+  // 네트워크가 조용해진 뒤에도 늦게 끝나는 읽기(예: 하루 기록 달 읽기)가 있어, 두 빌드가 서로 다른 순간을 읽지 않게 이것까지 기다린다.
+  await expect(page.locator('[data-wait]:visible')).toHaveCount(0);
   await page.waitForTimeout(300);
 }
 async function shownTexts(page, scope = 'body') {
