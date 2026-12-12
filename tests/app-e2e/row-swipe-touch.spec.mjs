@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { readingTrashRoutes, toTrash } from './helpers/reading-trash-server.mjs';
 // S68-50(명진 11/23 12:46 "좌우 스와이프 제대로 작동 안함 점검"): 저장한 글 줄 밀기를 실제 손가락 입력(브라우저 터치 입력 — 터치 → 포인터·click 변환,
 // touch-action·세로 스크롤·pointercancel까지 브라우저가 처리)으로 확인한다. 합성 이벤트를 직접 쏘는 다른 시험(row-swipe-more.spec.mjs)과 달리
 // 손을 뗀 뒤 click이 따라오는지, 세로 스크롤과 섞일 때, 열린 칸 위에서 다시 밀 때를 브라우저가 실제로 판단한다.
@@ -20,9 +21,10 @@ async function readingServer(page) {
     const id = (u.searchParams.get('id') || '').replace(/^eq\./, '');
     const pick = r => { const { workspace_id, body, ...rest } = r; return rest; };
     if (method === 'PATCH') { const body = req.postDataJSON(); s.patches.push({ id, body }); const r = s.rows.find(x => x.id === id); if (r) Object.assign(r, body); return ok(r ? [pick(r)] : []); }
-    if (method === 'DELETE') { s.deletes.push(id); return route.fulfill({ status: 204 }); }
+    if (method === 'DELETE') { s.deletes.push(id); toTrash(s, id); return route.fulfill({ status: 204 }); } // 서버 가로채기 흉내: 휴지통으로(TRASH-저장한글)
     return ok((id ? s.rows.filter(x => x.id === id) : s.rows).map(pick));
   });
+  await readingTrashRoutes(page, s);
   return s;
 }
 
@@ -123,17 +125,16 @@ test('저장한 글 412 실제 손가락: 조금·끝까지·빠르게 왼쪽 �
   await expect(cells(list)).toHaveCount(0);
   await nothingDeleted(page, s);
   expect(s.patches).toEqual([]);
-  // ⑦ [삭제] 칸을 직접 누를 때만: 직접 넣은 글은 묻는다(취소하면 그대로).
+  // ⑦ [삭제] 칸을 직접 누를 때만: 직접 넣은 글은 묻지 않고 휴지통으로(TRASH-저장한글 — [되돌리기] 알림), 그 줄만.
   p = await center(rowOf(list, 6));
   await finger(page, cdp, path(p.x, p.y, -90, 0));
   await expect(cells(list)).toHaveCount(2);
   const del = await list.locator('[data-row-swipe-key="delete"]').boundingBox();
   await finger(page, cdp, [[del.x + del.width / 2, del.y + del.height / 2]]);
-  const ask = page.locator('.kptu-ask');
-  await expect(ask).toContainText('이 글을 삭제할까요?');
-  await ask.locator('.kptu-ask-actions .secondary').click();
-  expect(s.deletes).toEqual([]);
-  await expect(list.locator('.rd-row[data-rd-open]')).toHaveCount(24);
+  await expect(page.locator('.kptu-ask')).toHaveCount(0);
+  await expect(page.locator('[data-undo-notice] [data-undo-text]')).toHaveText('글을 휴지통으로 옮겼어요.');
+  await expect.poll(() => s.deletes).toEqual([rid(6)]);
+  await expect(list.locator('.rd-row[data-rd-open]')).toHaveCount(23);
   expect(errors).toEqual([]);
 });
 
