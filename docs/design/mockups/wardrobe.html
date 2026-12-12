@@ -131,11 +131,48 @@ details.ms td:last-child{text-align:right;color:var(--ink)}
 .fakeph span{position:absolute;left:4px;bottom:3px;font-size:10.5px;color:#fff;background:rgba(0,0,0,.35);padding:0 4px;border-radius:3px}
 .prev{display:flex;gap:6px;align-items:flex-start}
 .prev svg{width:64px;height:150px;flex:none}
+/* 4판: 날씨 한 줄·오늘 코디·체성분·평가 줄 — 평가 색은 새 기준값 --ds-judge-* 제안(theme-tokens.css에 더할 값) */
+:root{--ds-judge-bad-ink:#9a4036;--ds-judge-bad-soft:#f5e4e0;--ds-judge-good-ink:#3f5f3d;--ds-judge-good-soft:#e4ede0;--ds-judge-same-ink:#5f5b55}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ds-judge-bad-ink:#eab3a9;--ds-judge-bad-soft:#4a2f2a;--ds-judge-good-ink:#bcd9b5;--ds-judge-good-soft:#2e3d2c;--ds-judge-same-ink:#c9c4bb}}
+:root[data-theme="dark"]{--ds-judge-bad-ink:#eab3a9;--ds-judge-bad-soft:#4a2f2a;--ds-judge-good-ink:#bcd9b5;--ds-judge-good-soft:#2e3d2c;--ds-judge-same-ink:#c9c4bb}
+.wx{display:flex;align-items:center;gap:6px;min-height:var(--ds-chip-row-height);padding:0 var(--ds-row-pad-x);font-size:var(--ds-text-meta);color:var(--ink);white-space:nowrap;overflow:hidden;border-bottom:1px solid var(--soft)}
+.wx span{color:var(--sub)}
+.wx .tb{margin-left:auto}
+.today{display:flex;gap:6px;padding:6px var(--ds-row-pad-x);overflow-x:auto;scrollbar-width:none}
+.today::-webkit-scrollbar{display:none}
+.today>div{flex:1 0 118px;min-width:0;border:1px solid var(--line);border-radius:8px;padding:2px 4px 4px;font-size:var(--ds-text-meta);color:var(--sub)}
+.today svg{display:block;width:100%;height:178px}
+.today b{display:block;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.today .old{display:inline-block;margin-top:2px;padding:0 5px;border-radius:4px;background:var(--soft);color:var(--ink);line-height:18px}
+.sub-h{font-size:var(--ds-text-meta);color:var(--sub);padding:4px var(--ds-row-pad-x) 0;display:flex;justify-content:space-between}
+.oc{display:flex;gap:8px;align-items:center;padding:4px var(--ds-row-pad-x);border-top:1px solid var(--soft);font-size:var(--ds-text-row)}
+.oc svg{width:34px;height:60px;flex:none}
+.oc span{color:var(--sub);font-size:var(--ds-text-meta);margin-left:auto}
+.judge{margin:2px 0;padding:2px 6px;border-radius:4px;font-size:var(--ds-text-meta);line-height:1.45}
+.judge.bad{background:var(--ds-judge-bad-soft);color:var(--ds-judge-bad-ink)}
+.judge.good{background:var(--ds-judge-good-soft);color:var(--ds-judge-good-ink)}
+.judge.same{color:var(--ds-judge-same-ink);padding-left:0}
+.sp3{display:grid;grid-template-columns:52px 1fr 40px;gap:2px 4px;align-items:center;font-size:var(--ds-text-meta);color:var(--sub);margin-top:4px}
+.sp3 svg{width:100%;height:24px;display:block}
+.sp3 em{font-style:normal;color:var(--ink);text-align:right}
+.comp{margin:4px var(--ds-row-pad-x) 0;font-size:var(--ds-text-meta);color:var(--sub)}
+.comp summary{list-style:none;cursor:pointer;padding:2px 0;color:var(--ink)}
+.comp table{border-collapse:collapse;width:100%}
+.comp td{padding:1px 2px;border-bottom:1px solid var(--soft)}
+.comp td.n{text-align:right;color:var(--ink)}
+.comp td.r{text-align:right}
+.mk{padding:0 4px;border-radius:3px}
+.mk.bad{background:var(--ds-judge-bad-soft);color:var(--ds-judge-bad-ink)}
+.mk.good{background:var(--ds-judge-good-soft);color:var(--ds-judge-good-ink)}
+.fitln{margin:4px var(--ds-row-pad-x) 0;padding:4px 0;border-top:1px solid var(--soft);font-size:var(--ds-text-meta);display:flex;gap:6px;align-items:center}
+.fitln u{text-decoration:none;color:var(--accent)}
+.jdemo{display:flex;flex-direction:column;gap:4px;margin-top:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:6px 8px}
+.jdemo .cap{margin:0}
 </style>
 </head>
 <body>
 <h1>옷장 — 시안 (MY-옷장, 요청 #4185)</h1>
-<p class="note">3판(12/12): 맨 아래 ⑥~⑧ 새로 — 입은 모양 코디 판, 내 몸(몸무게·체형·핏). 2판(12/12): AI 일(칸 채우기·그림·코디 추천)은 Claude 대화에서 하고 연결 쓰기 도구로 저장, 앱은 AI 없이 보기·고치기·조합만. 모든 옷·브랜드·이름은 가짜이고 옷 그림은 Claude가 그릴 SVG(설계 3-2 틀)를 흉내 낸 손그림입니다. 설계: <code>docs/design/wardrobe.md</code></p>
+<p class="note">4판(12/12): ⑨ [코디] 맨 위 날씨 한 줄 + 규칙으로 고른 오늘 코디 3벌, ⑩ [내 몸] 체중·체성분·추이 3개·평가 줄(나빠짐·그대로·좋아짐)·핏 연결 줄. 3판(12/12): ⑥~⑧ 새로 — 입은 모양 코디 판, 내 몸(몸무게·체형·핏). 2판(12/12): AI 일(칸 채우기·그림·코디 추천)은 Claude 대화에서 하고 연결 쓰기 도구로 저장, 앱은 AI 없이 보기·고치기·조합만. 모든 옷·브랜드·이름은 가짜이고 옷 그림은 Claude가 그릴 SVG(설계 3-2 틀)를 흉내 낸 손그림입니다. 설계: <code>docs/design/wardrobe.md</code></p>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
  <defs>
@@ -400,6 +437,89 @@ details.ms td:last-child{text-align:right;color:var(--ink)}
  </div>
 </div>
 
+
+<h2>4판 · 폰 412 — ⑨ [코디] 맨 위 날씨 한 줄 + 오늘 코디 · ⑩ [내 몸] 체중·체성분·평가</h2>
+<p class="note">사용자 결정(12/12 09:55·09:56·10:01) 반영: 날씨별 코디 추천은 앱 안 규칙(AI 없음, 날씨는 서버가 하루 3번 받아 둠, 지역은 설정 하나), 체중·체성분 기록과 변화 평가 한 줄. 모든 숫자·옷·지역은 가짜. 평가 색은 새 기준값 <code>--ds-judge-*</code> 제안값(톤다운, 어두운 테마 값 따로).</p>
+<div class="row v3">
+ <div>
+  <p class="cap">⑨ [코디] 맨 위: 날씨 한 줄(최저·최고·비·바람, 누르면 ⋯ [내일 보기] [지역 바꾸기] [날씨 자료: 기상청]) → 오늘 코디 3벌(입은 모양 작은 그림, 좌우 밀기). 같은 날 같은 날씨면 늘 같은 3벌. 한 벌 누르기 = 입은 모양 판(⑥)</p>
+  <div class="phone">
+   <div class="bar"><span class="crumb">노트 ›</span><b>옷장</b><button class="tb" aria-label="메뉴">⋯</button></div>
+   <div class="tabs"><span class="tab">옷 32</span><span class="tab on">코디 7</span><span class="tab">내 몸</span></div>
+   <div class="wx" role="button" aria-label="오늘 날씨, 누르면 메뉴">가상구 · 맑음 <b>−3° / 6°</b> <span>비 10% · 바람 6m/s</span><button class="tb" aria-label="날씨 메뉴">⋯</button></div>
+   <div class="today" aria-label="오늘 코디 추천">
+    <div><svg viewBox="20 60 160 445" aria-hidden="true"><use href="#bodyp" style="fill:var(--skin);stroke:var(--ink);stroke-width:1.6" filter="url(#sk)"/><use href="#w-pants" style="color:#c9b89a"/><use href="#w-shirt" style="color:#f3f0e8"/><use href="#w-knit" style="color:#8d8f93"/><use href="#w-coat" style="color:#a8875e"/><use href="#w-shoes" style="color:#e7e4dc"/></svg><b>베이지 코트 · 회색 니트</b>겹 3 · 코트 두꺼움</div>
+    <div><svg viewBox="20 60 160 445" aria-hidden="true"><use href="#bodyp" style="fill:var(--skin);stroke:var(--ink);stroke-width:1.6" filter="url(#sk)"/><use href="#w-pants" style="color:#4b5d73"/><use href="#w-knit" style="color:#d8d2c4"/><use href="#w-coat" style="color:#2e3440"/><use href="#w-shoes" style="color:#3a3936"/></svg><b>검정 패딩 · 흰 니트</b>겹 2 · 아주 두꺼움</div>
+    <div><svg viewBox="20 60 160 445" aria-hidden="true"><use href="#bodyp" style="fill:var(--skin);stroke:var(--ink);stroke-width:1.6" filter="url(#sk)"/><use href="#w-pants" style="color:#3a3936"/><use href="#w-shirt" style="color:#f3f0e8"/><use href="#w-knit" style="color:#b5484a"/><use href="#w-coat" style="color:#6b5a4e"/><use href="#w-shoes" style="color:#e7e4dc"/></svg><b>갈색 코트 · 와인 니트</b>겹 3 · 코트 두꺼움<br><span class="old">오래 안 입음</span></div>
+   </div>
+   <div class="sub-h"><span>저장한 코디</span><button class="tb">다른 것 보기</button></div>
+   <div class="oc"><svg viewBox="20 60 160 445" width="34" height="60" aria-hidden="true"><use href="#bodyp" style="fill:var(--skin);stroke:var(--ink);stroke-width:1.6" filter="url(#sk)"/><use href="#w-pants" style="color:#c9b89a"/><use href="#w-knit" style="color:#8d8f93"/><use href="#w-coat" style="color:#a8875e"/></svg>가을 출근 1<span>12-08 입음</span></div>
+   <div class="oc"><svg viewBox="20 60 160 445" width="34" height="60" aria-hidden="true"><use href="#bodyp" style="fill:var(--skin);stroke:var(--ink);stroke-width:1.6" filter="url(#sk)"/><use href="#w-pants" style="color:#4b5d73"/><use href="#w-shirt" style="color:#f3f0e8"/></svg>주말 산책<span>11-30 입음</span></div>
+   <div class="oc"><svg viewBox="20 60 160 445" width="34" height="60" aria-hidden="true"><use href="#bodyp" style="fill:var(--skin);stroke:var(--ink);stroke-width:1.6" filter="url(#sk)"/><use href="#w-pants" style="color:#3a3936"/><use href="#w-knit" style="color:#b5484a"/><use href="#w-coat" style="color:#2e3440"/></svg>겨울 행사 <i class="chip" style="font-style:normal">추천</i><span>아직 안 입음</span></div>
+   <div class="bottom"><span>홈</span><span>일정</span><span class="on">노트</span><span>사진</span><span>더보기</span></div>
+  </div>
+  <div class="jdemo">
+   <p class="cap">비 오는 날(강수확률 70%): 같은 자리, 규칙만 바뀜 — 방수 겉옷·비 신발 먼저, 흰 운동화·스웨이드 뒤로</p>
+   <div class="wx" style="border:0;padding:0">가상구 · 비 <b>4° / 9°</b> <span>비 70% · 8mm · 바람 4m/s</span></div>
+   <p class="cap">지역을 안 정했으면 날씨 줄 자리에 <button class="tb" style="color:var(--accent)">지역 정하기</button> 하나, 추천은 계절 칸만으로 2벌</p>
+  </div>
+ </div>
+
+ <div>
+  <p class="cap">⑩ [내 몸]: 체중 + 평가 줄(늘 보임) + 작은 추이 3개 + 체성분(접힘, 칸마다 판정 글자) + 핏 연결 줄. Claude 대화에 측정지를 주면 그 날짜에 바로 저장(되묻지 않음)</p>
+  <div class="phone">
+   <div class="bar"><span class="crumb">노트 ›</span><b>옷장</b><button class="tb" aria-label="메뉴">⋯</button></div>
+   <div class="tabs"><span class="tab">옷 32</span><span class="tab">코디 7</span><span class="tab on">내 몸</span></div>
+   <div class="body2">
+    <svg class="bd" viewBox="0 0 200 500" role="img" aria-label="지금 체형(실선)과 그린 때 체형(점선)">
+     <g transform="translate(100 0) scale(1.06 1) translate(-100 0)"><use href="#bodyp" style="fill:var(--skin);stroke:var(--ink);stroke-width:1.4;stroke-linejoin:round" filter="url(#sk)"/></g>
+     <use href="#bodyp" style="fill:none;stroke:var(--sub);stroke-width:1.3;stroke-dasharray:5 4"/>
+    </svg>
+    <div class="wcol">
+     <div class="wline"><span class="d"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="2" width="10" height="9" rx="1.5" fill="none" stroke="currentColor"/><path d="M1 5 H11 M4 1 V3 M8 1 V3" stroke="currentColor"/></svg>12-12</span><input class="k" value="71.2" inputmode="decimal" aria-label="체중"><span class="u">kg</span></div>
+     <div class="judge bad">지난달보다 체지방 1.8kg 늘었어요 · 기준 범위 위로 넘어갔어요</div>
+     <div class="goal">목표 체지방률 20% · 목표까지 −5.1%p</div>
+     <div class="sp3">
+      <span>체중</span><svg viewBox="0 0 100 24" preserveAspectRatio="none" aria-label="체중 90일"><polyline points="0,18 15,17 30,16 45,15 60,12 75,10 90,8 100,7" fill="none" style="stroke:var(--ink)" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg><em>71.2</em>
+      <span>체지방률</span><svg viewBox="0 0 100 24" preserveAspectRatio="none" aria-label="체지방률 90일, 기준 범위 띠"><rect x="0" y="12" width="100" height="10" style="fill:var(--soft)"/><polyline points="0,15 25,14 50,12 75,9 100,6" fill="none" style="stroke:var(--ds-judge-bad-ink)" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg><em>25.1%</em>
+      <span>골격근량</span><svg viewBox="0 0 100 24" preserveAspectRatio="none" aria-label="골격근량 90일, 기준 범위 띠"><rect x="0" y="6" width="100" height="12" style="fill:var(--soft)"/><polyline points="0,12 25,12 50,13 75,12 100,13" fill="none" style="stroke:var(--ink)" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg><em>30.2</em>
+     </div>
+    </div>
+   </div>
+   <details class="comp" open><summary>체성분 12-12 ▾ · 측정지 범위</summary>
+    <table>
+     <tr><td>체지방률</td><td class="n">25.1%</td><td class="r"><span class="mk bad">↑ 범위 위</span></td></tr>
+     <tr><td>체지방량</td><td class="n">17.9kg</td><td class="r"><span class="mk bad">+1.8</span></td></tr>
+     <tr><td>골격근량</td><td class="n">30.2kg</td><td class="r">안쪽</td></tr>
+     <tr><td>몸통 지방</td><td class="n">8.6kg</td><td class="r"><span class="mk bad">+1.0</span></td></tr>
+     <tr><td>다리 근육(양)</td><td class="n">9.4 · 9.3kg</td><td class="r">안쪽</td></tr>
+    </table>
+   </details>
+   <div class="fitln"><span class="judge bad" style="margin:0">이 바지 이제 허리가 끼어요</span><u>면바지</u><span style="color:var(--sub)">외 1벌</span></div>
+   <div class="bottom"><span>홈</span><span>일정</span><span class="on">노트</span><span>사진</span><span>더보기</span></div>
+  </div>
+  <div class="jdemo" aria-label="평가 줄 예시 세 가지">
+   <p class="cap">평가 줄 예시 3가지(앱 규칙 <code>body-judge.mjs</code>, AI 없음, 낱말이 늘 판정을 말함 — 색만으로 말하지 않음)</p>
+   <div class="judge bad">나빠짐 · 지난달보다 체지방 1.8kg 늘었어요 · 기준 범위 위로 넘어갔어요</div>
+   <div class="judge same">그대로 · 지난달과 거의 같아요 · 체지방률 24.1%, 기준 범위 안쪽이에요</div>
+   <div class="judge good">좋아짐 · 잘하고 있어요 · 골격근 0.6kg 늘고 체지방 1.1kg 줄었어요</div>
+   <p class="cap">기준 범위 아래로 줄면 칭찬하지 않음: <span class="judge bad" style="padding:0 4px">기준 범위 아래로 내려갔어요</span> · 4주에 4% 넘게 줄면 <span class="judge same">빠르게 줄었어요 · 천천히 줄이는 게 좋아요</span></p>
+  </div>
+ </div>
+
+ <div>
+  <p class="cap">⑪ Claude 대화: 측정지 사진 → 칸 채워 바로 저장(대화에서 시킨 쓰기는 되묻지 않음, 연결 도구는 '항상 허용' 권장) → 같은 판정 함수 결과로 더 길게 짚음</p>
+  <div class="phone" style="min-height:0">
+   <div class="bar"><b>Claude</b><span class="crumb">WORK ON+ 연결</span></div>
+   <div class="chat">
+    <div class="msg me"><div class="ph" aria-label="가짜 측정지 사진 자리"><svg viewBox="0 0 120 90" width="120" height="90"><rect x="14" y="8" width="92" height="74" fill="#fff" opacity=".8"/><path d="M22 20 H96 M22 30 H80 M22 40 H90 M22 50 H70 M22 60 H88" stroke="#888" stroke-width="2"/></svg></div>오늘 잰 체성분이야, 넣어 줘</div>
+    <div class="tool">web2_body_measure_set · 12-12 체중·체성분 11칸·범위 ✓</div>
+    <div class="msg cl">12-12에 저장했어요(체중 71.2kg, 체지방률 25.1%, 골격근량 30.2kg 외 8칸). 되돌리려면 '되돌려'라고 해 주세요.<br><br>지난달보다 체지방이 1.8kg 늘어 체지방률이 측정지 기준 범위(10~20%) 위로 넘어갔어요. 늘어난 지방은 몸통이 1.0kg로 가장 많고, 골격근은 그대로예요. 그래서 면바지·청바지 허리가 이제 끼는 쪽으로 바뀌었어요. 기준 범위 안(20%)까지는 5.1%p 남았어요.</div>
+   </div>
+  </div>
+ </div>
+</div>
+
 <h2>PC 1280 — 노트 폴더 나무 · 옷 그리드 6열 · 오른쪽 코디 판</h2>
 <div class="pc"><div class="pcin">
  <div class="side">
@@ -436,7 +556,7 @@ details.ms td:last-child{text-align:right;color:var(--ink)}
  </div>
 </div></div>
 
-<h2>사용자 결정 (설계 8절 요약) — 1~12는 12/12 09:53 추천대로 확정</h2>
+<h2>사용자 결정 (설계 8절 요약) — 1~12 확정(12/12 09:53 추천대로, 09:55 9·10 고침)</h2>
 <table class="dec">
 <tr><th>#</th><th>질문</th><th>추천 ★ / 상태</th></tr>
 <tr><td>1</td><td>AI 일을 어디서</td><td>Claude 대화 + 연결 쓰기 도구, 앱은 AI 없음</td></tr>
@@ -447,8 +567,8 @@ details.ms td:last-child{text-align:right;color:var(--ink)}
 <tr><td>6</td><td>그림 저장 자리</td><td>노트 행 그림 칸(그리드가 한 번에)</td></tr>
 <tr><td>7</td><td>입은 날</td><td>코디에 기록 + 하루 기록 한 줄</td></tr>
 <tr><td>8</td><td>여러 벌 사진 나누기</td><td>Claude가 대화에서</td></tr>
-<tr><td>9</td><td>쓰기 확인</td><td>칸·그림·코디 저장만 '항상 허용', 고치기·지우기는 '매번 묻기'</td></tr>
-<tr><td>10</td><td>날씨·쇼핑 링크</td><td>앱에 안 붙임(Claude가 대화에서)</td></tr>
+<tr><td>9</td><td>쓰기 확인</td><td><b>확정(고침)</b>: 대화에서 시킨 쓰기는 새로 저장·고치기·지우기 모두 되묻지 않고 바로, '항상 허용' 권장. 지우기는 휴지통만·되돌리기</td></tr>
+<tr><td>10</td><td>날씨·쇼핑 링크</td><td><b>확정(고침)</b>: 날씨별 코디 추천은 앱(규칙, 서버 날씨, 지역 하나) ⑨. 쇼핑 링크는 앱에 안 붙임</td></tr>
 <tr><td>11</td><td>실측 칸</td><td>한 줄 글 — 확정이었으나 핏 셈 때문에 15번에서 다시</td></tr>
 <tr><td>12</td><td>취향 저장</td><td>'내 취향' 노트 한 장</td></tr>
 <tr><td>13</td><td>몸무게 저장 자리</td><td>몸 묶음 작은 표(날짜 하나 한 줄), '꾸준히'는 읽기만</td></tr>
@@ -456,11 +576,19 @@ details.ms td:last-child{text-align:right;color:var(--ink)}
 <tr><td>15</td><td>핏용 옷 실측</td><td>숫자 칸 6개(어깨·가슴·허리·엉덩이 단면, 총장, 안다리), 한 줄 글은 메모로</td></tr>
 <tr><td>16</td><td>몸무게가 바뀌면 그림</td><td>다시 그리기 안내 + 앱이 몸무게 비율로 폭 어림 조정(그린 때는 점선)</td></tr>
 <tr><td>17</td><td>다시 그리기 안내 기준</td><td>그린 때보다 ±2kg</td></tr>
-<tr><td>18</td><td>늘어난 숫자 색</td><td>목표를 정했을 때만, 목표 위면 톤다운 주황</td></tr>
+<tr><td>18</td><td>늘어난 숫자 색</td><td><b>바뀜(12/12 10:01)</b>: 평가 한 줄 + 나빠짐 톤다운 붉은색·좋아짐 칭찬 ⑩</td></tr>
 <tr><td>19</td><td>입는 순서 바꾸기</td><td>⇅·[넣어 입기] 한 번 누르기 + 끌기(장부 D6 예외 한 줄)</td></tr>
 <tr><td>20</td><td>빼 보기 저장</td><td>서버 저장(다시 열어도 같음)</td></tr>
 <tr><td>21</td><td>전신 사진 보이기</td><td>화면엔 안 보임, ⋯ [사진 보기]로만</td></tr>
 <tr><td>22</td><td>몸 기록을 서버 AI 재료에</td><td>넣지 않음(Claude 대화 읽기는 켜짐)</td></tr>
+<tr><td>23</td><td>날씨 자료</td><td>기상청 단기예보(무료·인증키는 서버만). Open-Meteo는 무료가 비상업 전용이라 기본 아님</td></tr>
+<tr><td>24</td><td>예비 자료</td><td>없음(지난 값·'날씨 없음')</td></tr>
+<tr><td>25</td><td>받는 횟수</td><td>하루 3번(05:47·11:47·17:47)</td></tr>
+<tr><td>26</td><td>지역 정하기</td><td>시·도 › 시·군·구 고르기 하나(기기 위치 안 물음)</td></tr>
+<tr><td>27</td><td>온도 → 겹 수 표</td><td>최고와 아침 체감 최저의 가운데로(값은 써 보고 조정)</td></tr>
+<tr><td>28</td><td>새 옷 칸</td><td>'두께'·'방수' 2칸(Claude가 채움)</td></tr>
+<tr><td>29</td><td>평가 기준 범위</td><td>측정지 범위 → 사용자가 고른 기준표 → 없으면 지난 기록·목표 대비만</td></tr>
+<tr><td>30</td><td>목표 값 한계</td><td>기준 범위 안 값만 받음(극단 감량 막음)</td></tr>
 </table>
 </body>
 </html>
