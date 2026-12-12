@@ -6,6 +6,7 @@
 // 통화·텔레그램·가족 기록은 재료에 넣지 않는다(설계 8절 결정 7). 원장도 읽지 않는다(결정 6).
 import {seoulDateKey, seoulParts, addSeoulDays, weekStartKey, VIEW_WEEK_START, seoulClock} from './meeting-time.js';
 import {noteSig} from './summary-note-model.mjs';
+import {word} from './brand/brand.mjs'; // 화면 글자는 사람별 이름(기록+ 얼굴·내 이름 고침)을 따른다
 
 export const REVIEW_ROOT = '돌아보기';
 export const REVIEW_MINE = '내가 덧붙인 것';
@@ -77,8 +78,8 @@ export function buildTimeline(materials, from) {
       const minutes = e.allDay ? 0 : (Date.parse(e.end || e.start) - Date.parse(e.start)) / 60000;
       items.push({k:'event', at:e.allDay ? '' : e.start, time:e.allDay ? '종일' : clockOf(e.start), text:title, ev:{id:String(e.id || ''), cal:String(e.calendarId || 'primary')}, long:minutes > 60, place:oneLine(e.location, 40), report:!!twin});
     }
-    for (const x of meetings) if (!used.has(x.id)) items.push({k:'meeting', at:x.at, time:clockOf(x.at), text:oneLine(x.name, LINE_MAX) || '사업 보고', sub:'사업 보고'});
-    for (const x of list('orgs').filter(x => inDay(x?.at, day))) items.push({k:'org', at:x.at, time:'', text:oneLine(`${x.org ? x.org + ' · ' : ''}${x.text || ''}`, LINE_MAX), sub:'조직 기록', org:oneLine(x.org, 40)});
+    for (const x of meetings) if (!used.has(x.id)) items.push({k:'meeting', at:x.at, time:clockOf(x.at), text:oneLine(x.name, LINE_MAX) || word('사업 보고'), sub:word('사업 보고')});
+    for (const x of list('orgs').filter(x => inDay(x?.at, day))) items.push({k:'org', at:x.at, time:'', text:oneLine(`${x.org ? x.org + ' · ' : ''}${x.text || ''}`, LINE_MAX), sub:word('조직 기록'), org:oneLine(x.org, 40)});
     for (const x of list('projects').filter(x => x?.day === day)) items.push({k:'project', at:'', time:'', text:oneLine(`${x.project ? x.project + ' · ' : ''}${x.text || ''}`, LINE_MAX), project:oneLine(x.project, 40)});
     for (const w of list('work').filter(x => x?.day === day)) for (const line of (Array.isArray(w.lines) ? w.lines : [])) { const t = oneLine(line, LINE_MAX); if (t) items.push({k:'work', at:'', time:'', text:t}); }
     const diary = list('diary').find(x => x?.day === day);
@@ -119,7 +120,7 @@ export function reviewSuggests(tl, {today, forget = 0, dismissed = []} = {}) {
     if (!okDay(d.day)) continue;
     const said = d.items.filter(i => i.k !== 'event' && i.k !== 'diary').map(i => norm(i.text)).join('|');
     for (const i of d.items.filter(i => i.k === 'event' && i.time !== '종일' && !i.report && (RESULT_WORDS.test(i.text) || i.long)))
-      if (!(norm(i.text) && said.includes(norm(i.text)))) push({key:`ev:${i.ev.id || d.day + i.text}`, kind:'event', day:d.day, text:`${d.label} ${i.text} — 결과를 남길까요?`, act:'사업 보고 쓰기', ev:i.ev});
+      if (!(norm(i.text) && said.includes(norm(i.text)))) push({key:`ev:${i.ev.id || d.day + i.text}`, kind:'event', day:d.day, text:`${d.label} ${i.text} — 결과를 남길까요?`, act:`${word('사업 보고')} 쓰기`, ev:i.ev});
   }
   for (const d of tl?.days || []) {
     if (!okDay(d.day)) continue;
@@ -155,7 +156,7 @@ export function timelineBlocks(tl) {
     out.push([key, dayHead(d.label, !d.items.length)]);
     for (const i of d.items) {
       out.push([key, itemNode(i)]);
-      if (i.report) out.push([key, para([text('▣ ↳ ', true), text('사업 보고 있음')])]);
+      if (i.report) out.push([key, para([text('▣ ↳ ', true), text(`${word('사업 보고')} 있음`)])]);
     }
   }
   out.push(['mine', dayHead(REVIEW_MINE)]);
