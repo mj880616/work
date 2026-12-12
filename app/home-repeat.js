@@ -6,17 +6,19 @@
 // - 자리: 칸 끄기(view_prefs.home_off 'repeat')가 아니면 [하루]를 그릴 때부터 한 줄 높이를 잡고, 서버 목록을 받은 뒤 칩을 채운다(줄 높이 그대로 — 깜박임 없음).
 //   표가 아직 없는 서버(DB 적용 전)면 칸째 없다.
 // - 시트: 것마다 이름·주기·큰 숫자(연속 n일 / 이번 주 n/m)·이번 달 격자(날짜 누르면 지난 날도 넣고 뺌) + [고치기]. 머리 [+ 꾸준히]·[칸 끄기].
-//   만들기 = 이름 · 모양 5가지(만든 뒤 못 바꿈) · 주기 · 기록 칸(체크만, 2개까지). 고치기 = 이름·주기·기록 칸 + [그만 챙기기](보관, 기록은 남음).
+//   만들기 = 이름 · 모양 5가지 · 주기 · 기록 칸(체크만, 2개까지). 고치기 = 이름·모양·주기·기록 칸 + [그만 챙기기](보관, 기록은 남음).
+//   모양 바꾸기(요청 #4270)는 서버 함수 하나(reshapeTrack): 다른 모양 기록 줄이 있으면 확인 한 번 → 그 줄은 휴지통 + 알림 [되돌리기].
+//   음주는 주기 '기록만' 고정 — 주기 고르기 줄 대신 글자만, 목표·연속 숫자 없음(repeat-model isLog).
 // 기기 저장 없음(모든 값·지난번 값은 서버 기록에서). 숫자는 repeat-model.mjs가 계산한다.
 import {SHAPES, CADENCES, WEEKDAY_NAMES, FIELD_KEYS, FIELD_NAMES, NAME_MAX, MEMO_MAX, STAT_DAYS, addDays, lineCount, trackStat, chipValue,
-  cadenceLabel, fieldsLabel, monthCells, monthOf, shiftMonth, monthLabel, trackDraft, checkValues, shapeOf, isDay} from './repeat-model.mjs';
-import {readRepeat, readEntries, createTrack, updateTrack, addCheck, removeCheck, setCheckValues} from './repeat-data.js';
+  cadenceLabel, fieldsLabel, monthCells, monthOf, shiftMonth, monthLabel, trackDraft, checkValues, shapeOf, isDay, isLogOnlyShape} from './repeat-model.mjs';
+import {readRepeat, readEntries, createTrack, updateTrack, reshapeTrack, addCheck, removeCheck, setCheckValues} from './repeat-data.js';
 import {createExercise, EXERCISE_SHAPES} from './repeat-exercise.js'; // HAB-운동: 세트·거리 빠른 입력 칸과 시트 추이
 import {createMealDrink, MD_SHAPES} from './repeat-meal.js'; // HAB-식사음주: 식사(사진 AI·음식 찾기)·음주(+1) 칸과 시트 주간 합
 import {openBottomSheet, sheetWide} from './bottom-sheet.js';
 import {placeAnchored, clearAnchored} from './anchored-popup.js';
 import {bindLineHold} from './event-open.js';
-import {notify} from './small-notice.js';
+import {notify, askConfirm} from './small-notice.js';
 import {failHtml} from './wait-state.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
@@ -228,11 +230,11 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     const d = form.draft ||= t ? {name: t.name, shape: t.shape, cadence: t.cadence, perWeek: t.per_week || 3, weekdays: t.weekdays || [], fields: {...(t.fields || {})}}
       : {name: '', shape: 'check', cadence: 'daily', perWeek: 3, weekdays: [], fields: {}};
     const pressed = on => `aria-pressed="${!!on}"`;
-    const shapeRow = t ? `<p class="hrp-form-row"><span class="hrp-form-k">모양</span><span>${esc(shapeOf(t.shape).name)}</span></p>`
-      : `<div class="hrp-form-row" role="group" aria-label="모양"><span class="hrp-form-k">모양</span><span class="hrp-form-chips">${SHAPES.map(s => `<button type="button" class="ds-chip" data-repeat-shape="${s.id}" ${pressed(d.shape === s.id)}>${esc(s.name)}</button>`).join('')}</span></div>`;
-    const cad = `<div class="hrp-form-row" role="group" aria-label="주기"><span class="hrp-form-k">주기</span><span class="ds-seg ds-seg-sm">${CADENCES.map(c => `<button type="button" class="ds-seg-btn" data-repeat-cadence="${c.id}" ${pressed(d.cadence === c.id)}>${esc(c.name)}</button>`).join('')}</span></div>`;
-    const per = d.cadence === 'weekly_n' ? `<div class="hrp-form-row" role="group" aria-label="주 몇 회"><span class="hrp-form-k">주</span><span class="hrp-form-chips">${[1, 2, 3, 4, 5, 6, 7].map(n => `<button type="button" class="ds-chip" data-repeat-per="${n}" ${pressed(+d.perWeek === n)}>${n}회</button>`).join('')}</span></div>` : '';
-    const wd = d.cadence === 'weekdays' ? `<div class="hrp-form-row" role="group" aria-label="요일"><span class="hrp-form-k">요일</span><span class="hrp-form-chips">${WEEKDAY_NAMES.map((w, i) => `<button type="button" class="ds-chip" data-repeat-wd="${i + 1}" ${pressed(d.weekdays.includes(i + 1))}>${w}</button>`).join('')}</span></div>` : '';
+    const shapeRow = `<div class="hrp-form-row" role="group" aria-label="모양"><span class="hrp-form-k">모양</span><span class="hrp-form-chips">${SHAPES.map(s => `<button type="button" class="ds-chip" data-repeat-shape="${s.id}" ${pressed(d.shape === s.id)}>${esc(s.name)}</button>`).join('')}</span></div>`;
+    const cad = isLogOnlyShape(d.shape) ? `<p class="hrp-form-row" data-repeat-cadence-fixed><span class="hrp-form-k">주기</span><span>${esc(CADENCES.find(c => c.id === 'log').name)}</span></p>`
+      : `<div class="hrp-form-row" role="group" aria-label="주기"><span class="hrp-form-k">주기</span><span class="ds-seg ds-seg-sm">${CADENCES.map(c => `<button type="button" class="ds-seg-btn" data-repeat-cadence="${c.id}" ${pressed(d.cadence === c.id)}>${esc(c.name)}</button>`).join('')}</span></div>`;
+    const per = d.cadence === 'weekly_n' && !isLogOnlyShape(d.shape) ? `<div class="hrp-form-row" role="group" aria-label="주 몇 회"><span class="hrp-form-k">주</span><span class="hrp-form-chips">${[1, 2, 3, 4, 5, 6, 7].map(n => `<button type="button" class="ds-chip" data-repeat-per="${n}" ${pressed(+d.perWeek === n)}>${n}회</button>`).join('')}</span></div>` : '';
+    const wd = d.cadence === 'weekdays' && !isLogOnlyShape(d.shape) ? `<div class="hrp-form-row" role="group" aria-label="요일"><span class="hrp-form-k">요일</span><span class="hrp-form-chips">${WEEKDAY_NAMES.map((w, i) => `<button type="button" class="ds-chip" data-repeat-wd="${i + 1}" ${pressed(d.weekdays.includes(i + 1))}>${w}</button>`).join('')}</span></div>` : '';
     const fields = d.shape === 'check' ? `<div class="hrp-form-row" role="group" aria-label="기록 칸(2개까지)"><span class="hrp-form-k">기록 칸</span><span class="hrp-form-chips">${FIELD_KEYS.map(k => `<button type="button" class="ds-chip" data-repeat-fieldkey="${k}" ${pressed(k in d.fields)}>${FIELD_NAMES[k]}</button>`).join('')}${'number_unit' in d.fields ? `<input type="text" class="hrp-unit" maxlength="6" data-repeat-unit value="${esc(d.fields.number_unit === true ? '' : d.fields.number_unit || '')}" placeholder="단위" aria-label="숫자 단위">` : ''}</span></div>` : '';
     const acts = `<div class="hrp-form-acts">${t ? `<button type="button" class="row-act" data-repeat-archive="${esc(t.id)}">그만 챙기기</button>` : ''}<span class="hrp-form-gap"></span><button type="button" class="row-act" data-repeat-form-cancel>취소</button><button type="button" class="primary" data-repeat-form-save>${t ? '저장' : '만들기'}</button></div>`;
     return `<form class="hrp-form" data-repeat-form novalidate><label class="hrp-form-row"><span class="hrp-form-k">이름</span><input type="text" data-repeat-name maxlength="${NAME_MAX}" value="${esc(d.name)}" placeholder="예: 걷기" required></label>${shapeRow}${cad}${per}${wd}${fields}<p class="hrp-form-err" data-repeat-form-err role="alert"></p>${acts}</form>`;
@@ -302,7 +304,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     if (b.matches('[data-repeat-unarchive]')) { void setArchived(b.dataset.repeatUnarchive, false); return; }
     if (!d) return;
     if (b.matches('[data-repeat-shape]')) { const s = shapeOf(b.dataset.repeatShape); d.shape = s.id; d.cadence = s.cadence; if (s.perWeek) d.perWeek = s.perWeek; if (s.id !== 'check') d.fields = {}; }
-    else if (b.matches('[data-repeat-cadence]')) d.cadence = b.dataset.repeatCadence;
+    else if (b.matches('[data-repeat-cadence]')) { if (!isLogOnlyShape(d.shape)) d.cadence = b.dataset.repeatCadence; }
     else if (b.matches('[data-repeat-per]')) d.perWeek = +b.dataset.repeatPer;
     else if (b.matches('[data-repeat-wd]')) { const n = +b.dataset.repeatWd; d.weekdays = d.weekdays.includes(n) ? d.weekdays.filter(x => x !== n) : [...d.weekdays, n]; }
     else if (b.matches('[data-repeat-fieldkey]')) { const k = b.dataset.repeatFieldkey; if (k in d.fields) delete d.fields[k]; else d.fields[k] = k === 'number_unit' ? '' : true; }
@@ -317,7 +319,11 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     if (got.error) { if (err) err.textContent = got.error; return; }
     const save = sheet.panel.querySelector('[data-repeat-form-save]'); if (save) save.disabled = true;
     try {
-      if (form.mode === 'edit') {
+      const was = form.mode === 'edit' ? S.tracks.find(t => t.id === form.id) : null;
+      if (was && was.shape !== d.shape) {
+        const done = await saveShape(was, d.shape, got.value, save);
+        if (!done) { if (save?.isConnected) save.disabled = false; return; }
+      } else if (was) {
         const row = await updateTrack(form.id, got.value, rt);
         S.tracks = S.tracks.map(t => (t.id === row.id ? row : t));
       } else {
@@ -331,6 +337,39 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
       if (save?.isConnected) save.disabled = false;
       if (err?.isConnected) err.textContent = SAVE_FAIL + ' 다시 눌러 주세요.';
     }
+  }
+  // 모양 바꾸기: 서버에 한 번 묻고(바뀌지 않음), 다른 모양 기록 줄이 있으면 확인 한 번 → 그 수를 실어 다시 부른다.
+  // 취소면 아무것도 바뀌지 않는다(고치기 칸은 열린 그대로). 바뀌면 그 줄은 화면에서도 빼고, 알림 [되돌리기] = 옛 값 + 그 줄 되살리기.
+  async function saveShape(was, shape, value, anchor) {
+    const err = () => sheet?.panel.querySelector('[data-repeat-form-err]');
+    const call = (trash, restoreAt = null, base = was, to = shape, v = value) => reshapeTrack(base.id, {updatedAt: base.updated_at, shape: to, value: v, trash, restoreAt}, rt);
+    let r = await call(null);
+    if (r.status === 'confirm') {
+      const ok = await askConfirm(anchor, {text: `'${was.name}' 기록 ${r.count}줄은 새 모양과 맞지 않아요. 휴지통으로 보내고 바꿀까요?`, note: '알림의 [되돌리기]로 바로 되살릴 수 있어요.', ok: '휴지통으로 보내고 바꾸기', danger: true});
+      if (!ok) return false;
+      r = await call(r.count);
+    }
+    if (r.status !== 'ok') {
+      const e = err(); if (e) e.textContent = r.status === 'stale' ? '다른 곳에서 먼저 바뀌었어요. 다시 불러왔어요.' : '그 사이 기록이 늘었어요. 다시 눌러 주세요.';
+      if (r.status === 'stale') { if (sheet) sheet.form = null; S.status = 'idle'; render(S.day); }
+      return false;
+    }
+    const row = r.track, trashedAt = r.trashed_at || null;
+    S.tracks = S.tracks.map(t => (t.id === row.id ? row : t));
+    if (r.trashed) S.entries = S.entries.filter(e => e.track_id !== row.id || e.kind === row.shape);
+    if (S.field === row.id) closeField();
+    const back = {name: was.name, cadence: was.cadence, per_week: was.per_week ?? null, weekdays: was.weekdays ?? null, fields: was.fields || {}};
+    notify(`'${row.name}' 모양을 ${shapeOf(row.shape).name}(으)로 바꿨어요.${r.trashed ? ` 기록 ${r.trashed}줄은 휴지통으로 보냈어요.` : ''}`, {
+      label: `'${row.name}' 모양 바꾸기`,
+      undo: async () => {
+        const now = S.tracks.find(t => t.id === row.id) || row;
+        const u = await call(null, trashedAt, now, was.shape, back);
+        if (u.status !== 'ok') throw new Error('되돌리지 못했어요.');
+        S.tracks = S.tracks.map(t => (t.id === row.id ? u.track : t));
+        if (u.restored) { S.status = 'idle'; render(S.day); } else { draw(); paintSheet(); }
+        return {silent: true};
+      }});
+    return true;
   }
   async function setArchived(id, on) {
     const t = S.tracks.find(x => x.id === id); if (!t) return;

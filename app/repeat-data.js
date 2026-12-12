@@ -26,7 +26,18 @@ export async function createTrack(value, rt = window.KPTURuntime) {
   const body = {workspace_id: wsId(rt), name: value.name, shape: value.shape, cadence: value.cadence, per_week: value.per_week, weekdays: value.weekdays, fields: value.fields || {}, sort: value.sort ?? 0};
   return one(await rt.api(`/rest/v1/app_repeat_tracks?select=${TRACK_FIELDS}`, {method: 'POST', prefer: 'return=representation', body}), '꾸준히를');
 }
-// 고칠 수 있는 칸만(모양은 서버가 막음 — 만든 뒤 바꾸지 않음).
+// HAB-모양바꾸기(요청 #4270): 모양 바꾸기는 서버 함수 하나(app_repeat_track_reshape, migration 20261212213000)만.
+// 주인·판(updated_at) 확인을 서버가 하고, 다른 모양 기록 줄이 있으면 {status:'confirm', count}로 먼저 묻는다(아무것도 안 바뀜).
+// 확인하면 trash = 그 수를 보내 휴지통으로 보내고 바꾼다. 되돌리기 = 옛 값 + restoreAt(그때 휴지통에 보낸 시각).
+// 돌려줌: {status:'ok', track, trashed, trashed_at, restored} | {status:'confirm', count} | {status:'stale'}.
+export async function reshapeTrack(id, {updatedAt, shape, value, trash = null, restoreAt = null}, rt = window.KPTURuntime) {
+  const body = {p_track_id: id, p_updated_at: updatedAt, p_shape: shape, p_name: value.name, p_cadence: value.cadence, p_per_week: value.per_week ?? null,
+    p_weekdays: value.weekdays ?? null, p_fields: value.fields || {}, p_trash: trash, p_restore_at: restoreAt};
+  const r = await rt.api('/rest/v1/rpc/app_repeat_track_reshape', {method: 'POST', body});
+  if (!r || typeof r !== 'object' || !['ok', 'confirm', 'stale'].includes(r.status)) throw new Error('꾸준히 모양을 바꾸지 못했어요.');
+  return r;
+}
+// 고칠 수 있는 칸만(모양은 위 reshapeTrack만 — 표 칸 권한이 없다).
 const TRACK_EDIT = ['name', 'cadence', 'per_week', 'weekdays', 'fields', 'remind_at', 'in_review', 'sort', 'archived_at'];
 export async function updateTrack(id, changes, rt = window.KPTURuntime) {
   const body = {};
