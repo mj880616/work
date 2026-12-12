@@ -868,7 +868,7 @@
 #appView #homeView .journal-schedule-body,
 #appView #homeView .journal-day-right{ display:contents; }
 @media (min-width:600px) and (max-width:1199px){
-  #appView #homeView .journal-day{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto auto 1fr auto auto; gap:0; align-items:start; }
+  #appView #homeView .journal-day{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto auto 1fr auto auto auto; gap:0; align-items:start; }
   #appView #homeView .journal-top-cols,
   #appView #homeView .journal-schedule{ display:contents; }
   #appView #homeView .journal-schedule > .journal-dday{ grid-column:1 / -1; grid-row:1; margin:0 0 12px; }
@@ -884,7 +884,9 @@
   #appView #homeView .journal-day-right > .journal-materials{ grid-column:2; grid-row:4; align-self:stretch; min-width:0; margin-top:var(--kptu-space-3); padding-left:var(--kptu-space-4); border-left:var(--ds-line-width) solid var(--ds-line); }
   #appView #homeView .journal-day-right > .journal-materials:empty{ display:none; }
   /* 잊지 말기 입구(NAV-잊지말기홈맨아래 '홈 내용 맨 아래'): 자리를 정하지 않으면 빈 첫 줄(다가오는 일이 없는 날)로 들어가 카드 맨 위 왼쪽 반쪽에 빈 띠·가로선과 함께 떴다. */
-  #appView #homeView .journal-forget-end-slot{ grid-column:1 / -1; grid-row:5; }
+  #appView #homeView .journal-forget-end-slot{ grid-column:1 / -1; grid-row:6; }
+  /* READ-밑줄다시보기: '다시 볼 밑줄'은 잊지 말기 입구 바로 위 두 칸 폭 한 줄(잊지 말기 입구는 홈 맨 아래 그대로 — NAV-잊지말기홈맨아래). */
+  #appView #homeView .journal-resurface{ grid-column:1 / -1; grid-row:5; }
 }
 /* WEEKLY-주간정리다듬기 ④: ⋯ [배운 것 보기]로 여는 맨 아래 '배운 것'(주간보고 기억·규칙·환류) — 머리 줄 = 제목 + 작은 [닫기]. */
 #appView #homeView .journal-weekly-learned-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin:12px 0 4px; }
@@ -1028,6 +1030,27 @@
 #appView #homeView .hrp-field input[type="number"]{ flex:none; width:5.5em; }
 #appView #homeView .hrp-memo{ flex:1 1 8em; min-width:6em; }
 #appView #homeView .hrp-field-x{ margin-left:auto; }
+/* READ-밑줄다시보기(요청 4214, 설계 docs/design/highlight-resurface.md 5-1, 사용자 결정 매일·무작위 3줄·그 자리 펼침):
+   홈 맨 아래 흐린 작은 한 줄 '다시 볼 밑줄 3 ›'(줄 전체가 단추, 굵은 글자 없음 — 잊지 말기 입구와 같은 결). 숫자 칸은 처음부터 폭을 잡아 숫자가 와도 줄이 흔들리지 않는다.
+   펼침 = 그 자리 3줄: 밑줄 글 한 줄 말줄임 + 흐린 제목·날짜 한 줄(+ 메모 한 줄). 줄 왼쪽 2px 띠 = 그 밑줄의 형광 색(장식 없음, hl-c-* 색 값 그대로). 카드·큰 단추 없음. */
+#appView #homeView .journal-resurface{ margin-top:0; }
+#appView #homeView .journal-resurface[hidden]{ display:none; }
+#appView #homeView .hrs-line{ display:flex; align-items:center; gap:6px; box-sizing:border-box; width:100%; min-height:var(--kptu-touch-target); margin:0; padding:0 2px; border:0; border-top:var(--ds-line-width) solid var(--ds-line); border-radius:0; background:transparent; color:var(--kptu-muted); font:inherit; font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); text-align:left; cursor:pointer; }
+#appView #homeView .hrs-line.hrs-wait{ cursor:default; }
+#appView #homeView button.hrs-line:hover{ color:var(--kptu-ink); }
+#appView #homeView .hrs-line:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:-2px; }
+#appView #homeView .hrs-head{ flex:none; }
+#appView #homeView .hrs-count{ flex:1 1 auto; min-width:2ch; font-variant-numeric:tabular-nums; }
+#appView #homeView .hrs-go{ flex:none; font-size:var(--ds-text-row); }
+#appView #homeView .hrs-list{ display:flex; flex-direction:column; margin:0; padding:0; list-style:none; }
+#appView #homeView .hrs-row{ min-width:0; border-top:var(--ds-line-width) solid var(--ds-line); }
+#appView #homeView .hrs-open{ display:flex; flex-direction:column; align-items:stretch; gap:1px; box-sizing:border-box; width:100%; min-width:0; min-height:var(--kptu-touch-target); margin:0; padding:4px 2px 4px 8px; border:0; border-left:2px solid transparent; border-radius:0; background:transparent; color:var(--kptu-ink); font:inherit; font-size:var(--ds-text-row); font-weight:var(--ds-weight-regular); text-align:left; cursor:pointer; -webkit-touch-callout:none; }
+#appView #homeView .hrs-row[class*="hl-c-"] > .hrs-open{ border-left-color:var(--hl-line, transparent); }
+#appView #homeView .hrs-open:hover .hrs-q{ text-decoration:underline; }
+#appView #homeView .hrs-open:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:-2px; }
+#appView #homeView .hrs-q,#appView #homeView .hrs-meta,#appView #homeView .hrs-memo{ display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#appView #homeView .hrs-meta,#appView #homeView .hrs-memo{ font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+#appView #homeView .hrs-foot{ display:flex; justify-content:flex-end; border-top:var(--ds-line-width) solid var(--ds-line); }
 
 /* 시트(폰·폴드 = 아래 판 .bottom-sheet.hrp-bsheet, PC = 떠 있는 창 .hrp-panel — 둘 다 body 아래라 #homeView 밖). */
 .hrp-panel{ position:fixed; z-index:60; box-sizing:border-box; width:min(360px, calc(100vw - 16px)); max-height:calc(100vh - 16px); margin:0; padding:8px 12px 10px; overflow:auto; background:var(--kptu-surface); color:var(--kptu-ink); border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-box); box-shadow:var(--kptu-shadow-float); }

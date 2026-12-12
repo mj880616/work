@@ -515,11 +515,11 @@ class BackUploadTest {
     @Test
     fun stateMessageListsJobsWithoutNamesOrSecrets() {
         val s = store()
-        assertEquals("""up:state:{"v":2,"on":false,"login":true,"kinds":["meeting"],"jobs":[]}""", BackUploadRules.stateMessage(false, s))
-        assertEquals("""up:state:{"v":2,"on":true,"login":true,"kinds":["meeting"],"jobs":[]}""", BackUploadRules.stateMessage(true, null))
+        assertEquals("""up:state:{"v":2,"on":false,"login":true,"kinds":["meeting","down"],"jobs":[],"downs":[]}""", BackUploadRules.stateMessage(false, s))
+        assertEquals("""up:state:{"v":2,"on":true,"login":true,"kinds":["meeting","down"],"jobs":[],"downs":[]}""", BackUploadRules.stateMessage(true, null))
         val batch = sealed(s, "비밀 이름.jpg" to "image/jpeg", t = BackUploadRules.Target("meeting", meeting, project))
         val text = BackUploadRules.stateMessage(true, s)
-        assertTrue(text.startsWith("""up:state:{"v":2,"on":true,"login":true,"kinds":["meeting"],"jobs":[{"id":"$batch","kind":"meeting","target":"$meeting","total":1,"left":1,"state":"run""""))
+        assertTrue(text.startsWith("""up:state:{"v":2,"on":true,"login":true,"kinds":["meeting","down"],"jobs":[{"id":"$batch","kind":"meeting","target":"$meeting","total":1,"left":1,"state":"run""""))
         // 파일 이름·사업영역·사진 칸은 다리 글에 싣지 않는다.
         assertFalse(text.contains("비밀"))
         assertFalse(text.contains(project))
