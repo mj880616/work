@@ -1075,7 +1075,7 @@
 #appView #homeView .hrp-set-k{ width:1.5em; text-align:right; color:var(--kptu-muted); font-variant-numeric:tabular-nums; }
 #appView #homeView .hrp-stp{ display:inline-flex; align-items:center; gap:2px; }
 #appView #homeView .hrp-stp input{ width:4.2em; text-align:center; }
-#appView #homeView .hrp-set-x{ margin-left:auto; }
+#appView #homeView .hrp-set-x{ margin-left:auto; flex:none; }
 #appView #homeView .hrp-ex-foot{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); }
 #appView #homeView .hrp-run{ display:flex; align-items:center; flex-wrap:wrap; gap:var(--ds-chip-row-gap) var(--ds-button-gap); min-height:var(--ds-compact-height); border-top:var(--ds-line-width) solid var(--ds-line); }
 #appView #homeView .hrp-run .hrp-f{ display:inline-flex; flex-direction:row; align-items:center; gap:4px; margin:0; white-space:nowrap; }
