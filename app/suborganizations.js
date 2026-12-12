@@ -281,7 +281,7 @@ let groupsFlight=null;
 function loadGroups(){groupsFlight||=import('./org-groups-drag.js').then(m=>{if(!soGroupsMod){soGroupsMod=m;m.install({writeOrder,rerender:()=>renderTeam(),toast,notify,openGroupEdit,menuItem:soMenuItem});if(soOrganizations.length)renderTeam()}return m}).catch(err=>{groupsFlight=null;console.error('org groups',err)});return groupsFlight}
 // S67-01: 묶음 손잡이 모듈(org-groups-drag.js)도 함께 기다린 뒤 한 번에 그린다. 따로 늦게 오면 손잡이 없는 목록을 먼저 그렸다가
 // 손잡이 있는 목록으로 줄을 통째로 갈아 끼워, 누르려던 줄이 손가락 밑에서 바뀌었다(모듈을 못 읽으면 지금처럼 손잡이 없이 그린다).
-// ORN1 조직 폴더 번호(요청 #4251): 조직 목록을 읽을 때·순서를 저장할 때 조직 관리 순서를 서버에 보내 업무 자료 조직 폴더·조직 노트 이름 앞 번호를 맞춘다
+// ORN1 조직 폴더 번호(요청 4251): 조직 목록을 읽을 때·순서를 저장할 때 조직 관리 순서를 서버에 보내 업무 자료 조직 폴더·조직 노트 이름 앞 번호를 맞춘다
 // (규칙·서버 부름은 org-numbers.mjs 한 곳, 화면 버튼 없음). 이름을 바꾼 조직은 옛 이름을 함께 보내 옛 이름 그대로인 폴더만 새 이름으로 따라가게 한다.
 const soRenamed=new Map();let soNumbers=null;
 function syncNumbers(){if(!soWorkspace||soLoadedFor!==soWorkspace||!isAdmin()||!window.KPTUOrganizationOrder||window.KPTUViewPrefs?.status?.()!=='ok')return; // 순서 값을 못 읽은 때(기본 가나다순)는 번호를 바꾸지 않는다
