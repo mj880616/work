@@ -252,7 +252,7 @@ object PhoneMedia {
 
     /**
      * PHOTO-폰사진선명빨리(S73-139): 원본 파일 바이트를 그대로 흘려 보낸다(줄이기·다시 압축 없음). 크게 보기·확대·동영상 재생이 쓴다.
-     * 범위 요청(Range)은 한 구간만(PhoneMediaRules.range). 사진첩 번호로만 찾으므로 허락 밖 파일·다른 경로는 읽지 않는다.
+     * 범위 요청(Range)은 한 구간만(PhoneMediaRules.range). 시작 위치 건너뛰기는 WebView가 한다(PhoneMediaRules.forWebView, 요청 #4221). 사진첩 번호로만 찾으므로 허락 밖 파일·다른 경로는 읽지 않는다.
      */
     private fun original(context: Context, id: Long, rangeHeader: String?): WebResourceResponse {
         val m = find(context, id) ?: return fail(PhoneMediaRules.Fail.NOT_FOUND, "", "original")
@@ -261,7 +261,7 @@ object PhoneMedia {
         val head = PhoneMediaRules.mediaHeaders(m.size, r)
         if (r is PhoneMediaRules.Range.Unsatisfiable) return WebResourceResponse("application/json", "utf-8", status, PhoneMediaRules.reasonOf(status), head, ByteArrayInputStream(ByteArray(0)))
         val raw = context.contentResolver.openInputStream(uriOf(m)) ?: return fail(PhoneMediaRules.Fail.NOT_FOUND, "", "original")
-        val stream = if (r is PhoneMediaRules.Range.Part) PhoneMediaRules.slice(raw, r.start, r.length) else raw
+        val stream = PhoneMediaRules.forWebView(raw, r)
         return WebResourceResponse(PhoneMediaRules.safeMime(m.mime), null, status, PhoneMediaRules.reasonOf(status), head, stream)
     }
 
