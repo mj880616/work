@@ -179,13 +179,20 @@ export function phoneFolderTree(folders) {
       parent = id;
     }
   }
+  // PHOTO-폴더장수합계(요청 4223번): 줄마다 total = 그 폴더 + 하위 폴더 전체 장수(경로로 셈, 묶음 줄 포함). 장수를 하나도 모르면 null.
+  // 경로 모양이 아닌 id(옛 앱)는 하위가 없으니 그 폴더 장수 그대로(앞 글자가 같은 다른 폴더를 더하지 않게).
+  for (const node of out) {
+    if (!segsOf(node.id)) { node.total = Number.isInteger(node.count) ? node.count : null; continue; }
+    const known = list.some(f => under(f.id, node.id) && Number.isInteger(f.count));
+    node.total = known ? phoneTreeTotal(list, node.id) : null;
+  }
   return {src:'ph', top:{id:PHONE_TREE_TOP, name:'폰', count:0}, folders:out};
 }
 // 그 폰 폴더(묶음 포함)와 그 아래 사진 장수 합(지우기 확인 글).
 export const phoneTreeTotal = (folders, id) => (folders || []).reduce((n, f) => n + (typeof f?.id === 'string' && under(f.id, id) && Number.isInteger(f.count) ? f.count : 0), 0);
 
 // PHOTO-빈폰폴더(요청 4195): 사진 [폴더]·'옮길 곳' 창에서 만든 폰 폴더는 사진을 옮겨 넣기 전에는 폰 사진첩에 없다(위 '빈 폴더는 폰에 없다').
-// 그 경로를 서버 화면 기억 view_prefs.phone_folders_new(20개까지, DB 검사 migration 20261212110000과 같은 모양)에 두어 새로고침·다른 기기에서도 보인다.
+// 그 경로를 서버 화면 기억 view_prefs.phone_folders_new(20개까지, DB 검사 migration 20261212145000과 같은 모양)에 두어 새로고침·다른 기기에서도 보인다.
 // 사진이 들어가 폰 목록에 그 경로(또는 그 아래 폴더)가 나타나면 지운다(그때부터는 폰 사진첩이 원본). 기기 저장 없음.
 export const PHONE_NEW_MAX = 20;
 const NEW_RE = /^(DCIM|Pictures)\/[^\p{Cc}]{1,240}\/$/u;

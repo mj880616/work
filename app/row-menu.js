@@ -5,7 +5,7 @@
 // 항목: sep:true = 그 위에 가는 선(묶음 나눔), last:true = 맨 아래 한 줄(휴지통·삭제 — 빨강, 묻기는 부르는 쪽). icon은 id로 고르고(ROW_MENU_ICON), 따로 주면 그것.
 // off(S53-10 메뉴 모양 통일): 지금은 할 수 없는 항목 — 빼지 않고 흐리게(aria-disabled), 누르면 run이 불려 부르는 쪽이 이유·할 일 한 줄을 보인다.
 // S51-27 UI-PC우클릭(시안 docs/design/mockups/pc-rightclick-menu.html): PC 우클릭·Shift+F10·메뉴 키도 이 부품을 누른 자리에 연다(at).
-import {createAnchoredMenu} from './anchored-menu.js';
+import {createAnchoredMenu, liveTrigger} from './anchored-menu.js';
 import {mouseOnly} from './input-kind.mjs';
 // MN4(V91-MU1): 하위 창을 여는 항목(popup)의 글자는 늘 '…'로 끝난다 — 화면마다 '›'·'…'·없음이 섞이던 것을 그리는 곳 하나에서 맞춘다.
 import {subLabel} from './menu-words.mjs';
@@ -77,7 +77,8 @@ export function openRowMenu(trigger, {key = '', title = '', info = '', label = '
   if (!trigger || !list.length || typeof run !== 'function') return false;
   const next = {key: key || 'row', title, info, label, items: list, note, run, row: row || (at ? trigger : null)};
   if (!partStylesReady('row-menu')) {
-    void partStyles('row-menu').then(() => { if (trigger.isConnected) { ctx = next; ensure().open(trigger, {at}); } });
+    // 모양 파일을 받는 동안 줄이 다시 그려졌으면 같은 표시의 새 ⋯에 연다(anchored-menu liveTrigger, STAB-파일나무메뉴). 누른 자리 메뉴는 그대로일 때만.
+    void partStyles('row-menu').then(() => { const t = liveTrigger(trigger); if (t && (t === trigger || !at)) { ctx = t === trigger ? next : {...next, row: null}; ensure().open(t, {at}); } });
     return true;
   }
   ctx = next;

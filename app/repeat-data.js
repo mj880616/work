@@ -1,0 +1,74 @@
+// HAB-홈(요청 4184): '꾸준히' 표(migration 20261212110000_repeat_tracks) 읽기·쓰기 한 곳. 기존 owner-RLS REST 길(rt.api)만 쓴다.
+// 기기 저장 없음. 표가 아직 없으면(DB 적용 전, 404·PGRST205) {missing:true}를 돌려주고 화면은 칸을 그리지 않는다.
+// 지우기: 꾸준히 항목은 지우지 않고 보관(archived_at). '했음'은 풀기 = 그 줄 지우기(설계 2절).
+const wsId = rt => { const id = rt.context.read()?.workspace?.id; if (!id) throw new Error('작업공간을 확인하지 못했어요.'); return id; };
+const enc = encodeURIComponent;
+export const TRACK_FIELDS = 'id,name,shape,cadence,per_week,weekdays,fields,remind_at,in_review,sort,archived_at,created_at,updated_at';
+export const CHECK_FIELDS = 'track_id,day,num,minutes,memo';
+export const isMissing = error => /(^|\D)404(\D|$)|PGRST205|42P01|app_repeat_/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`);
+
+// 꾸준히 항목 전부(보관 포함, 순서대로) + from~to 했음 줄. 한 번에 두 요청.
+export async function readRepeat({from, to}, rt = window.KPTURuntime) {
+  try {
+    const ws = enc(wsId(rt));
+    const [tracks, checks] = await Promise.all([
+      rt.api(`/rest/v1/app_repeat_tracks?workspace_id=eq.${ws}&select=${TRACK_FIELDS}&order=sort.asc,created_at.asc&limit=200`),
+      rt.api(`/rest/v1/app_repeat_checks?workspace_id=eq.${ws}&day=gte.${enc(from)}&day=lte.${enc(to)}&select=${CHECK_FIELDS}&order=day.asc&limit=20000`),
+    ]);
+    return {ok: true, tracks: Array.isArray(tracks) ? tracks : [], checks: Array.isArray(checks) ? checks : []};
+  } catch (error) {
+    return {ok: false, missing: isMissing(error), error};
+  }
+}
+const one = (rows, what) => { if (!Array.isArray(rows) || rows.length !== 1) throw new Error(`${what} 저장하지 못했어요.`); return rows[0]; };
+
+export async function createTrack(value, rt = window.KPTURuntime) {
+  const body = {workspace_id: wsId(rt), name: value.name, shape: value.shape, cadence: value.cadence, per_week: value.per_week, weekdays: value.weekdays, fields: value.fields || {}, sort: value.sort ?? 0};
+  return one(await rt.api(`/rest/v1/app_repeat_tracks?select=${TRACK_FIELDS}`, {method: 'POST', prefer: 'return=representation', body}), '꾸준히를');
+}
+// 고칠 수 있는 칸만(모양은 서버가 막음 — 만든 뒤 바꾸지 않음).
+const TRACK_EDIT = ['name', 'cadence', 'per_week', 'weekdays', 'fields', 'remind_at', 'in_review', 'sort', 'archived_at'];
+export async function updateTrack(id, changes, rt = window.KPTURuntime) {
+  const body = {};
+  for (const k of TRACK_EDIT) if (Object.hasOwn(changes, k)) body[k] = changes[k];
+  return one(await rt.api(`/rest/v1/app_repeat_tracks?id=eq.${enc(id)}&workspace_id=eq.${enc(wsId(rt))}&select=${TRACK_FIELDS}`, {method: 'PATCH', prefer: 'return=representation', body}), '꾸준히를');
+}
+
+// 했음 넣기(같은 날 이미 있으면 그대로 — 두 번 눌러 생긴 겹침은 서버 유일 열쇠가 막고 여기서는 성공으로 본다).
+export async function addCheck(trackId, day, values = {}, rt = window.KPTURuntime) {
+  const body = {track_id: trackId, workspace_id: wsId(rt), day, ...values};
+  try {
+    return one(await rt.api(`/rest/v1/app_repeat_checks?select=${CHECK_FIELDS}`, {method: 'POST', prefer: 'return=representation', body}), '했음을');
+  } catch (error) {
+    if (/23505|duplicate|409/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`)) return {track_id: trackId, day, ...values};
+    throw error;
+  }
+}
+export async function removeCheck(trackId, day, rt = window.KPTURuntime) {
+  await rt.api(`/rest/v1/app_repeat_checks?track_id=eq.${enc(trackId)}&day=eq.${enc(day)}&workspace_id=eq.${enc(wsId(rt))}`, {method: 'DELETE'});
+}
+export async function setCheckValues(trackId, day, values, rt = window.KPTURuntime) {
+  return one(await rt.api(`/rest/v1/app_repeat_checks?track_id=eq.${enc(trackId)}&day=eq.${enc(day)}&workspace_id=eq.${enc(wsId(rt))}&select=${CHECK_FIELDS}`, {method: 'PATCH', prefer: 'return=representation', body: values}), '기록을');
+}
+
+// ---- HAB-운동: 하루 여러 줄 기록(app_repeat_entries). 지우기는 휴지통(deleted_at)만 — 서버에 지우기 권한이 없다. ----
+export const ENTRY_FIELDS = 'id,track_id,day,kind,data,estimated,source,memo,sort,created_at,updated_at';
+// from~to, 휴지통 줄 빼고, 주어진 모양(kind)만.
+export async function readEntries({from, to, kinds}, rt = window.KPTURuntime) {
+  const ws = enc(wsId(rt)), list = (kinds || []).filter(k => /^[a-z]+$/.test(k));
+  if (!list.length) return [];
+  const rows = await rt.api(`/rest/v1/app_repeat_entries?workspace_id=eq.${ws}&day=gte.${enc(from)}&day=lte.${enc(to)}&deleted_at=is.null&kind=in.(${list.join(',')})&select=${ENTRY_FIELDS}&order=day.asc,sort.asc,created_at.asc&limit=5000`);
+  return Array.isArray(rows) ? rows : [];
+}
+// 넣으면 서버 트리거가 그날 '했음'도 만든다(설계 2-2).
+export async function addEntry({trackId, day, kind, data, sort = 0}, rt = window.KPTURuntime) {
+  const body = {workspace_id: wsId(rt), track_id: trackId, day, kind, data, sort};
+  return one(await rt.api(`/rest/v1/app_repeat_entries?select=${ENTRY_FIELDS}`, {method: 'POST', prefer: 'return=representation', body}), '기록을');
+}
+export async function updateEntry(id, changes, rt = window.KPTURuntime) {
+  const body = {};
+  for (const k of ['data', 'memo', 'sort', 'deleted_at']) if (Object.hasOwn(changes, k)) body[k] = changes[k];
+  return one(await rt.api(`/rest/v1/app_repeat_entries?id=eq.${enc(id)}&workspace_id=eq.${enc(wsId(rt))}&select=${ENTRY_FIELDS}`, {method: 'PATCH', prefer: 'return=representation', body}), '기록을');
+}
+export const trashEntry = (id, rt) => updateEntry(id, {deleted_at: new Date().toISOString()}, rt);
+export const restoreEntry = (id, rt) => updateEntry(id, {deleted_at: null}, rt);

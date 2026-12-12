@@ -180,7 +180,7 @@ export const NOTE_ZOOMS = Object.freeze([80, 90, 100, 110, 125, 150]);
 // migration 20261102213000. 뜻·계산은 phone-folders-model.mjs(phoneFolderKey·reconcilePhoneFolders). 적용 전에는 쓰기가 400이라 rejectable로 보내 그 칸만 되돌린다(알림 없음, 새 폴더는 지금처럼 켜진 채).
 export const PHONE_FOLDERS_KNOWN_MAX = 120;
 // PHOTO-빈폰폴더(요청 4195): phone_folders_new = 사진 화면에서 만든, 사진을 아직 넣지 않은 폰 폴더 경로('Pictures/여행/') 배열 1~20개 — 'DCIM/'·'Pictures/' 아래, 끝 '/', 제어문자 없음.
-// migration 20261212110000. 뜻·계산은 phone-folders-model.mjs(parsePhoneNew·phoneNewPrune). 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 기억한다(알림 없음).
+// migration 20261212145000. 뜻·계산은 phone-folders-model.mjs(parsePhoneNew·phoneNewPrune). 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 기억한다(알림 없음).
 export const PHONE_FOLDERS_NEW_MAX = 20;
 // S49-4 FILES-칸폭: col_widths = 표 칸 폭(px) {화면: {칸: 40~800 숫자}}. 지금은 files(path·day·size·kind)뿐이고, 화면 이름·칸 이름은 소문자 영문·숫자·_ 1~20자.
 // split_ratio.files = [파일] 왼쪽 폴더 나무 | 오른쪽 목록 칸 비율. migration 20261103160000_profile_view_prefs_files_cols. 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 기억한다(알림 없음).

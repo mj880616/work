@@ -203,7 +203,7 @@ test('S68-02: 앱 바탕 한글 문서 버튼은 girok 빌드에서 서식, 원�
   const html = read('app/index.html');
   const built = faceHtml(html, FACES.girok, { keepOriginals: true });
   assert.match(built, /id="hwpLabTemplate"[^>]*><!--word:노조 양식으로 새 문서-->서식으로 새 문서</);
-  assert.match(built, /id="hwpLabConvert"[^>]*><!--word:노조 서식으로 만들기-->서식으로 만들기</);
+  assert.doesNotMatch(built, /hwpLabConvert/); // 요청 #4189: 서식 변환 단추는 지웠다
   assert.ok(typeof applyShellWords === 'function');
 });
 
