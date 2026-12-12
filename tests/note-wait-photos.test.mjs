@@ -88,3 +88,34 @@ test('S87-05b: 저장과 겹쳐 이미 가던 한 장이 note_changed로 거절�
   await other.line.add('n1', [{token: 'tokcccccc1', file: {name: 'c'}, flight: bad}]);
   assert.equal(other.calls.length, 0); assert.equal(other.line.state('tokcccccc1'), 'failed');
 });
+
+// 요청 3669 2단계: parallel(노트 3)이면 고른 차례대로 3장까지 함께 올리고, 마지막에 시작한 한 장만 more=false, 다 끝나면 한 번에 채운다.
+test('parallel 3: 세 장이 함께 출발하고 넷째는 한 장이 끝난 뒤에 출발하며, more는 올린 뒤 물어 마지막에 끝난 한 장만 false', async () => {
+  const calls = [], fills = [], open = new Map(), asked = [];
+  const upload = () => (file, {more}) => { calls.push(file.name); return new Promise(resolve => open.set(file.name, () => { asked.push([file.name, more()]); resolve({src: 'drive:' + file.name}); })); };
+  const line = createWaitLine({upload, fill: async (noteId, done) => { fills.push(new Map(done)); }, say: () => {}, parallel: 3});
+  const run = line.add('n1', items('a', 'b', 'c', 'd'));
+  await new Promise(r => setTimeout(r, 5));
+  assert.deepEqual(calls, ['a', 'b', 'c'], '세 장이 함께 출발');
+  open.get('b')();
+  await new Promise(r => setTimeout(r, 5));
+  assert.deepEqual(calls, ['a', 'b', 'c', 'd']);
+  for (const k of ['d', 'c']) { open.get(k)(); await new Promise(r => setTimeout(r, 5)); }
+  open.get('a')();
+  await run;
+  assert.deepEqual(asked, [['b', true], ['d', true], ['c', true], ['a', false]]);
+  assert.equal(fills.length, 1);
+  assert.deepEqual([...fills[0].keys()].sort(), ['tokaaaaa', 'tokbaaaa', 'tokcaaaa', 'tokdaaaa']);
+  assert.equal(line.any(), false);
+});
+test('parallel 없이 만든 줄(일기 등)은 지금처럼 한 장씩', async () => {
+  const calls = [], open = new Map();
+  const upload = () => file => { calls.push(file.name); return new Promise(resolve => open.set(file.name, () => resolve({src: 'drive:' + file.name}))); };
+  const line = createWaitLine({upload, fill: async () => {}, say: () => {}});
+  const run = line.add('n1', items('a', 'b'));
+  await new Promise(r => setTimeout(r, 5));
+  assert.deepEqual(calls, ['a']);
+  open.get('a')(); await new Promise(r => setTimeout(r, 5));
+  assert.deepEqual(calls, ['a', 'b']);
+  open.get('b')(); await run;
+});
