@@ -98,8 +98,9 @@ test('besideRect: 나란히 선 두 칸만 옆 칸(가로로 겹치지 않고 �
 });
 
 import {roomBelow} from '../app/follow-pane.js';
-test('roomBelow: 칸이 붙는 자리보다 아래면 그 거리만큼 여유, 붙으면 0', () => {
-  assert.equal(roomBelow({top: 60, rectTop: 628}), 568);
-  assert.equal(roomBelow({top: 60, rectTop: 60}), 0);
-  assert.equal(roomBelow({top: 60, rectTop: -200}), 0);
+test('roomBelow: 칸 높이 + 여유 = 붙었을 때 높이(최소 높이에 걸려도 넘지 않음), 붙으면 0', () => {
+  assert.equal(roomBelow({view: 800, top: 60, rectTop: 400}), 340);
+  assert.equal(roomBelow({view: 800, top: 60, rectTop: 960}), 728 - 160); // 칸이 화면 아래(최소 160)여도 합은 728
+  assert.equal(roomBelow({view: 800, top: 60, rectTop: 60}), 0);
+  assert.equal(roomBelow({view: 800, top: 60, rectTop: -200}), 0);
 });
