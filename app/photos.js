@@ -37,7 +37,7 @@ import {within, isLoadTimeout, onResume} from './load-deadline.js';
 import {keptText, COPY_BATCH, LOG_BATCH, copyPairs, copyCheckPair} from './photo-keep-model.mjs';
 import {parsePhoneOff, phoneOffValue, remapPhoneOff, knownAfterOff, remapPhoneKnown, knownWith, cleanPhoneName, isPhoneMovable, isPhoneTrashable, newPhonePath, renamedPhonePath, movedPhonePath, phonePickRows, phoneOpText, phoneTrashText, phoneFolderTree, phoneTreeTotal, PHONE_TREE_TOP, phoneParent, phoneLeaf, under as phoneUnder, isPhoneTarget} from './phone-folders-model.mjs';
 import {syncPhoneFolders, quickPhoneFolders, onPhoneFoldersLateAdded, savePhoneKnown, currentPhoneKnown} from './phone-folders-sync.js';
-import {parseSources, sourcesValue, toggleSource, sourceButtons, activeSources, activeCount, mergeSources, dupFinder, twinIndex, copiesOf, placesText, remainNote, mergeDays, mergeMonths, daysFromItems, phoneIdOfKey, phoneErrorText, SOURCE_TEXT,
+import {parseSources, sourcesValue, toggleSource, sourceButtons, activeSources, activeCount, mergeSources, dupFinder, twinIndex, copiesOf, localFirst, placesText, remainNote, mergeDays, mergeMonths, daysFromItems, phoneIdOfKey, phoneErrorText, SOURCE_TEXT,
   gdriveToItem, gdriveBefore, gdriveFrom, gdriveKey, gdriveErrorText, gdriveCode, gdriveNeedsReconnect, gdriveState, GDRIVE_RECONNECT, gdriveLinkMode} from './photo-sources-model.mjs';
 import {connectNoteFor, connectText, cloudNoneHtml} from './connect-note.mjs'; // S62-16: 연결 안내 공용 부품(처음 = 연결, 권한 빠짐 = 다시 연결)
 // S46-24 ④ 구글 드라이브 칸(운영자 기능 gdrive_photos가 있는 작업공간만, 서버가 네 겹으로 다시 막음). 같은 사진 한 장 규칙·출처 표시는 원드라이브·폰과 같다.
@@ -53,7 +53,7 @@ import {SIZE_BUTTONS, WIDE_QUERY, attachPinch, createGridSizer, isWide, multiTou
 import {filesDeviceKind, PHONE_WIDTH_QUERY} from './files-sources-model.mjs';
 import {zoomOf, stepZoom, canStep, groupMonths, pickReps, yearSampleMonths, stripCount} from './photo-zoom-model.mjs';
 import {openPhotoStrip, closePhotoStrip, photoStripOpen, photoStripNote, photoStripRefresh, photoStripReload, photoStripDrop, photoStripPaintBar, photoStripWordsChanged} from './photo-strip.js';
-import {UNDO_MS, shareFileName} from './photo-viewer-model.mjs';
+import {UNDO_MS, shareFileName, stripFailText} from './photo-viewer-model.mjs';
 import {photoFile} from './photo-share.js';
 import {shareFrom, wideShare} from './share-menu.js';
 import {PHOTO_ACT_TEXT, PHOTO_MENUS, PHOTO_BAR_MENUS, SEND_NOTE, diaryDoneText, releaseAfter, FOLDER_DELETE_OFF, folderDeleteOff, photoOffWhy} from './photo-menu-items.mjs';
@@ -1828,7 +1828,8 @@ function openViewer(index, own = null) {
   if (photoStripOpen()) return;
   const shown = tab;
   openPhotoStrip({host:root, list:own?.list || (() => listFor(shown)), index, title:'사진', layerName:'photos-photo',
-    element:(item, size, opts) => photoEl(item, size, opts), label:(item, i) => `${item.video ? '동영상' : '사진'} ${i + 1}`, when:whenText,
+    // 요청 4246(사용자 결정 "로컬 사진 영상은 무조건 로컬 우선"): 크게 보기 그림·확대 원본·재생은 같은 사진의 폰 사본부터(mediaOrder 한 곳).
+    element:(item, size, opts) => photoEl(mediaOrder(item)[0], size, opts), label:(item, i) => `${item.video ? '동영상' : '사진'} ${i + 1}`, when:whenText,
     // S71-62: 구글 드라이브 사진은 설명 한 줄을 그림 밑에(글자로만 그림). 처음 보는 장은 서버에서 한 번 읽는다(descFetch).
     caption:item => { descFetch(item); return descOf(item); },
     info:item => [['찍은 때', whenText(item)], ['파일', item.name], ['크기', item.width && item.height ? `${item.width} × ${item.height}` : ''], ['길이', durationLabel(item.duration_ms)], ['출처', placesText(item, copyMap)]],
@@ -1846,7 +1847,7 @@ function openViewer(index, own = null) {
     editable, edit:item => editOne(item),
     // S49-9 PHOTO-메뉴항목통일: 크게 보기 [공유] 메뉴에도 [일기에 넣기](그 사진 찍은 날 일기). 고르기와 상관없이 그 한 장.
     diary:(item, trigger) => sendItemsTo('diary', [item], trigger),
-    play:async item => (item.kind === 'phone' ? phone.mediaUrl(item) : item.kind === 'gdrive' ? gdPlay(item) : (await odMediaUrl(rt, item.id, 'play')).url), badge:item => durationLabel(item.duration_ms),
+    play:item => playFrom(mediaOrder(item)), badge:item => durationLabel(item.duration_ms),
     isStarred, toggleStar:item => { starsChanged(); return toggleStar(item); },
     // 못 지우는 까닭 글은 고르기 줄·사진 ⋯와 같은 한 곳(photoOffWhy, S53-12).
     // PHO1: 같은 사진이 다른 곳에도 있으면 단추 설명 끝에 '… 것만 삭제해요 · 같은 사진이 …에 남아요'.
@@ -1865,7 +1866,8 @@ function openViewer(index, own = null) {
     // S50-31: 크게 보기 [편집 ▾]의 [정보수정]은 지금처럼 폰 사진만(원드라이브·드라이브 사진은 고르기 줄 [더보기]·우클릭 메뉴에서 — 크게 보기 칸을 늘리지 않음).
     // S73-129: 크게 보기 [정보 수정]은 지금처럼 폰 앱 0.4.15(meta) 폰 사진만 — '찾는 말'은 고르기 줄 [메뉴]·우클릭의 [정보 수정]에서(크게 보기 칸을 늘리지 않음).
     acts:{avail:(id, item) => (id === 'info' && (item?.kind !== 'phone' || !phone.canMeta()) ? {hidden:true} : actAvail(id, [item])), run:(id, item, btn) => runStripAct(id, item, btn)},
-    errorText:error => (error?.message === 'phone_trash_refused' ? phoneTrashText(error.phoneTrash || '') : `삭제하지 못했어요: ${odErrorText(error)}`), onError:note,
+    // 요청 4246: 실패 글 머리는 동작별(재생 실패에 '삭제'가 붙지 않게, stripFailText 한 곳). 폰 휴지통 거절은 지우기 때만.
+    errorText:(error, act = 'delete') => (act === 'delete' && error?.message === 'phone_trash_refused' ? phoneTrashText(error.phoneTrash || '') : stripFailText(act, mediaReason(error))), onError:note,
     onClose:({starChanged, restore}) => { if (!own && starChanged && filter === 'star' && restore && shown === 'all') { setListFor('all', items.filter(isStarred)); paintList({full:true}); } }});
 }
 
@@ -1918,12 +1920,38 @@ async function openLocation(go, ready = null) {
 }
 
 // 확대용 원본 그림 주소(메모리에만). 구글 드라이브는 받은 바이트의 메모리 주소라 크게 보기가 다 쓰면 놓는다(revoke).
-async function hiresOf(item) {
-  if (!item || item.video) return null;
+// 요청 4246: 같은 사진의 폰 사본이 있으면 폰 원본(크게 보기 그림도 폰 것 — mediaOrder 첫 칸)을 쓴다.
+async function hiresOf(shown) {
+  if (!shown || shown.video) return null;
+  const item = mediaOrder(shown)[0];
   // PHOTO-폰사진선명빨리: 크게 보기가 이미 원본을 띄우는 폰 사진은 확대용 원본을 따로 받지 않는다(같은 바이트를 두 번 받지 않게).
   if (item.kind === 'phone') return phone.showsOriginal(item) ? null : phone.mediaUrl(item) || null;
   if (item.kind === 'gdrive') return {url:URL.createObjectURL(await gdMediaBlob(rt, item.gdId)), revoke:true};
   return (await odMediaUrl(rt, item.id, 'download')).url;
+}
+// ---- 요청 4246: 원본 고르기 한 곳(폰 먼저) ----
+// 폰 사진을 지금 읽을 수 있나(앱 다리 열쇠가 있음). 없으면 폰 사본을 건너뛰고 클라우드 원본으로.
+const phoneReadable = () => !!phone.state?.()?.key;
+// 보이는 칸 → 읽을 원본 차례 [폰 사본…, 보이는 칸](photo-sources-model localFirst). 목록·별표·지우기 대상은 보이는 칸 그대로.
+const mediaOrder = item => localFirst(item, copyMap, {phone:phoneReadable()});
+// 실패 이유 한 줄(폰·구글 드라이브·원드라이브 각자의 글).
+const mediaReason = error => (error?.phone || error?.message === 'phone_no_access' ? phoneErrorText(error) : error?.reason || odErrorText(error));
+// 원본 하나의 재생 주소.
+async function playUrl(src) {
+  if (src.kind === 'phone') { const url = phone.mediaUrl(src); if (!url) throw new Error('phone_no_access'); return url; }
+  if (src.kind === 'gdrive') return gdPlay(src);
+  return (await odMediaUrl(rt, src.id, 'play')).url;
+}
+// 차례대로 재생 주소를 받는다: 주소를 못 받으면 바로 다음, 받았으면 {url, next} — 크게 보기가 그 주소를 못 틀 때 next로(photo-strip.js play).
+async function playFrom(list) {
+  let last = null;
+  for (let i = 0; i < list.length; i++) {
+    try {
+      const url = await playUrl(list[i]), rest = list.slice(i + 1);
+      return {url, next:rest.length ? () => playFrom(rest) : null};
+    } catch (error) { last = error; }
+  }
+  throw last || new Error('onedrive_media_unavailable');
 }
 // 구글 드라이브 동영상: 서버를 거쳐 통째로 받아 메모리 주소로 튼다(앞 주소는 놓음, 기기 저장 없음).
 async function gdPlay(item) {
@@ -1932,7 +1960,7 @@ async function gdPlay(item) {
     if (gdPlayUrl) URL.revokeObjectURL(gdPlayUrl);
     gdPlayUrl = url;
     return url;
-  } catch (error) { gdProblemFrom(error); throw new Error(gdriveErrorText(error)); }
+  } catch (error) { gdProblemFrom(error); throw Object.assign(new Error(gdriveCode(error)), {reason:gdriveErrorText(error)}); }
 }
 
 // ---- 여러 장 고르기 ----
