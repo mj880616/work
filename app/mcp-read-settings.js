@@ -8,7 +8,7 @@
 //   ③ 첨부 줄(파일 수·크기)의 되돌리기는 첨부 [삭제] 서버 길(document-actions trash-file) → app_mcp_attach_undone(일반 로그인만).
 //   허용 확인은 DB 문지기가 한다 — 칸을 그리는 것은 편의다. 쓰기 칸 자료를 못 읽으면(DB 적용 전 등) 쓰기 칸만 없다.
 // - 기기에는 아무것도 남기지 않는다(모두 서버 저장).
-import {settingsState, toolLabel, statusLabel, monthStartIso, COUNT_CAP, countText, AREAS, AREA_COLUMNS, shownAreas, writeLabel, writeChars, undoError, isAttachRow, attachDone} from './mcp-read-model.mjs';
+import {settingsState, toolLabel, statusLabel, monthStartIso, COUNT_CAP, countText, AREAS, AREA_COLUMNS, shownAreas, writeLabel, writeChars, undoError, isAttachRow, attachDone, isExtRow} from './mcp-read-model.mjs';
 import {myFeatures} from './my-features.js';
 import {formatSeoulTime} from './meeting-time.js';
 import {waitHtml, failHtml} from './wait-state.js';
@@ -19,6 +19,8 @@ const SETTINGS = '/rest/v1/app_mcp_settings';
 const LOG = '/rest/v1/app_mcp_read_log';
 const WLOG = '/rest/v1/app_mcp_write_log';
 const UNDO = '/rest/v1/rpc/app_mcp_write_undo';
+// MCX 열기: 원장·통화·가족 줄 되돌리기(일반 로그인만 통과). 원장은 지우지 않고 '거둠'·'대체 풀기'.
+const UNDO_EXT = '/rest/v1/rpc/app_mcp_write_undo_ext';
 // ③ 첨부 되돌리기: 기존 첨부 [삭제] 서버 길(document-actions trash-file — 그 노트에서 떼고 이 앱 파일이면 Drive 휴지통)을 부른 뒤 되돌림 표시.
 const FILE_TRASH = '/functions/v1/document-actions';
 const ATTACH_UNDONE = '/rest/v1/rpc/app_mcp_attach_undone';
@@ -114,7 +116,9 @@ export function mountMcpReadSettings(host, {rt = window.KPTURuntime, now = () =>
       if (attach && !attachDone(row)) return;
       if (!(await askConfirm(undoBtn, attach
         ? {text: 'Claude가 붙인 파일을 뺄까요?', note: '노트에서 떼고 파일은 Drive 휴지통으로 가요(30일 안에 되살릴 수 있어요).', ok: '되돌리기'}
-        : {text: 'Claude가 한 이 일을 되돌릴까요?', note: '새로 쓴 노트·잊지 말기는 휴지통으로, 수정한 글은 수정 전으로 돌아가요.', ok: '되돌리기'}))) return;
+        : row?.kind === 'ledger'
+          ? {text: 'Claude가 한 이 원장 일을 되돌릴까요?', note: '원장은 삭제하지 않아요. 더한 기록은 거둠으로, 대체는 옛 기록을 다시 살려요.', ok: '되돌리기'}
+          : {text: 'Claude가 한 이 일을 되돌릴까요?', note: '새로 쓴 노트·잊지 말기는 휴지통으로, 수정한 글은 수정 전으로 돌아가요.', ok: '되돌리기'}))) return;
       busy = true; error = ''; render();
       try {
         if (attach) {
@@ -124,7 +128,7 @@ export function mountMcpReadSettings(host, {rt = window.KPTURuntime, now = () =>
             catch { /* 이미 뗀 파일 — 아래 확인이 판정한다 */ }
           }
           await rt.api(ATTACH_UNDONE, {method: 'POST', body: {p_log_id: id}, singleFlight: false});
-        } else await rt.api(UNDO, {method: 'POST', body: {p_log_id: id}, singleFlight: false});
+        } else await rt.api(isExtRow(row) ? UNDO_EXT : UNDO, {method: 'POST', body: {p_log_id: id}, singleFlight: false});
       } catch (err) { error = undoError(err); }
       busy = false;
       await loadWrites();
