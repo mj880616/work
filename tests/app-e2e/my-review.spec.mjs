@@ -6,12 +6,12 @@ import {test, expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {chooseBasketKind, openForget} from './helpers/basket-kind.mjs';
 import {pickBasketView} from './helpers/forget-view.mjs';
-import * as M from '../../app/my-review-model.mjs';
-import {toPlain} from '../../app/ed-text.mjs';
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const N_REV = 'c3000000-0000-4000-8000-000000000031', N_PLAIN = 'c3000000-0000-4000-8000-000000000032', N_NEW = 'c3000000-0000-4000-8000-000000000033';
 
-function reviewNote(id = N_REV, from = '2026-09-27') {
+// 돌아보기 노트 가짜 자료는 앱의 모델로 만든다. 모델은 앱 .js 파일(meeting-time.js)을 부르므로 시험 쪽 Node 대신 앱 화면 안에서 불러 만든다.
+const reviewNote = (page, id = N_REV, from = '2026-09-27') => page.evaluate(async ({id, from}) => {
+  const M = await import(new URL('my-review-model.mjs', location.href).href), {toPlain} = await import(new URL('ed-text.mjs', location.href).href);
   const week = M.reviewWeek(from);
   const built = M.rebuildWeek({week, today:'2026-10-05', now:new Date('2026-10-04T00:12:00Z'), materials:{
     events:[{id:'e1', calendarId:'c1', title:'A사업 협의', start:'2026-09-29T05:00:00Z', end:'2026-09-29T06:00:00Z', location:'본사 회의실'},
@@ -20,14 +20,14 @@ function reviewNote(id = N_REV, from = '2026-09-27') {
     diary:[{day:'2026-09-27', text:'산책하고 장 봄'}], photos:{'2026-09-27':23, '2026-09-29':6}, forget:2}});
   return {id, kind:'note', title:week.title, raw_text:toPlain(built.doc), doc:built.doc, occurred_at:`${week.to}T03:00:00Z`, created_at:'2026-10-04T00:12:00Z', updated_at:'2026-10-04T00:12:00Z',
     ai_export_allowed:true, attachments:[], metadata:{review:built.meta}};
-}
+}, {id, from});
 const plainNote = {id:N_PLAIN, kind:'note', title:'그냥 노트', raw_text:'그냥 노트 본문', occurred_at:'2026-10-03T01:00:00Z', updated_at:'2026-10-03T01:00:00Z', ai_export_allowed:true, attachments:[], metadata:{}};
 
 async function fixture(page, {now = '2026-10-06T01:00:00Z'} = {}) { // 기본: 화요일 10:00(한국) — 9/27 주가 끝난 뒤
   const errors = [], seen = {patches:[], posts:[], folderPosts:[]};
   page.on('pageerror', e => errors.push(e.message));
   await openHome(page, {now});
-  let notes = [reviewNote(), plainNote];
+  let notes = [await reviewNote(page), plainNote];
   await page.route(SB + '/rest/v1/app_note_folders**', r => {
     if (r.request().method() === 'GET') return r.fulfill({json:[]});
     const b = r.request().postDataJSON(); seen.folderPosts.push(b);
