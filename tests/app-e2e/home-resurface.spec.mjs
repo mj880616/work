@@ -44,7 +44,7 @@ function expected(rec = readResurface(null), opts) {
   return pickResurface(cands, rec, TODAY, opts).picks.map(c => c.text);
 }
 
-async function boot(page, width, height, { hold = null } = {}) {
+async function boot(page, width, height, { hold = null, hls = HLS, memos = MEMOS } = {}) {
   await page.setViewportSize({ width, height });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -55,8 +55,8 @@ async function boot(page, width, height, { hold = null } = {}) {
     const req = route.request(), u = new URL(req.url()), table = u.pathname.slice('/rest/v1/'.length), q = u.searchParams, method = req.method();
     const ok = data => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) });
     calls.push({ table, method, query: u.search });
-    if (table === 'app_news_highlights') { if (hold) await hold; return method === 'GET' ? ok(HLS) : route.fulfill({ status: 204 }); }
-    if (table === 'app_memos') return ok(method === 'GET' ? MEMOS : []);
+    if (table === 'app_news_highlights') { if (hold) await hold; return method === 'GET' ? ok(hls) : route.fulfill({ status: 204 }); }
+    if (table === 'app_memos') return ok(method === 'GET' ? memos : []);
     if (table === 'app_reading_items') {
       if (method !== 'GET') return ok([]);
       if (q.get('news_article_id') || q.get('outside_article_id')) return ok([]);
@@ -263,4 +263,29 @@ test('412: 오늘이 아닌 날을 고르면 줄이 없다(매일 = 오늘 홈)'
   await page.locator('#journalRoot [data-journal-date="2026-10-06"]').click();
   await expect(line(page).locator('[data-resurface-count]')).toHaveText('5');
   expect(f.errors).toEqual([]);
+});
+
+// 요청 #4303: 홈 줄 왼쪽 띠 = 다른 목록과 같은 공용 규칙 — 메모가 달린 노란 형광 줄 = 노란 띠, 옛 밑줄 = 기본 띠(안 보이는 투명이 아님).
+test('412: 줄 왼쪽 띠 — 노란 형광(메모 줄 포함)은 노란 띠, 옛 밑줄·글 전체 메모는 기본 띠(공용 규칙, 요청 #4303)', async ({ page }) => {
+  const yq = quoteOf(1, 40);
+  const hls = [
+    hl(H(1), 'reading', R(1), yq, { mark_kind: 'highlight', mark_color: 'yellow' }),
+    hl(H(2), 'reading', R(2), quoteOf(2, 41), { mark_kind: 'highlight', mark_color: 'green' }),
+    hl(H(3), 'reading', R(3), quoteOf(3, 42)), // 옛 밑줄
+  ];
+  const memos = [
+    { id: M(5), target_type: 'reading', target_id: R(1), target_title: '가상 글 01', body: '노란 줄에 단 가짜 메모', quote: yq, kind: null, created_at: at(5), updated_at: at(5) },
+    { id: M(6), target_type: 'reading', target_id: R(4), target_title: '가상 글 04', body: '글 전체에 단 가짜 메모', quote: null, kind: null, created_at: at(6), updated_at: at(6) },
+  ];
+  await boot(page, 412, 915, { hls, memos });
+  const li = line(page).locator('[data-resurface-row]');
+  await expect(li).toHaveCount(4); // 글마다 한 줄(R1 = 노란 형광 또는 그 메모)
+  const bands = await li.evaluateAll(els => els.map(e => ({ t: e.querySelector('.hrs-q').textContent, c: getComputedStyle(e.querySelector('.hrs-open')).borderLeftColor, cls: e.className })));
+  const css = await page.evaluate(() => { const g = c => { const d = document.createElement('div'); d.className = c; document.body.append(d); const v = getComputedStyle(d).getPropertyValue('--hl-line').trim(); d.remove(); return v; }; const probe = v => { const d = document.createElement('i'); d.style.color = v; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; }; return { yellow: probe(g('hl-c-yellow')), green: probe(g('hl-c-green')), warn: probe('var(--kptu-warning)') }; });
+  for (const b of bands) {
+    if (/노란/.test(b.t) || b.t === yq) { expect(b.cls, b.t).toContain('hl-c-yellow'); expect(b.c, b.t).toBe(css.yellow); }
+    else if (b.t === quoteOf(2, 41)) expect(b.c, b.t).toBe(css.green);
+    else expect(b.c, b.t).toBe(css.warn); // 옛 밑줄·글 전체 메모 = 기본 띠
+  }
+  expect(bands.some(b => b.c === 'rgba(0, 0, 0, 0)')).toBe(false);
 });
