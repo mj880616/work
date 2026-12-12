@@ -13,5 +13,5 @@ union all select 'owner RLS grants',relname,relowner::regrole::text||':'||relrow
   from pg_class where oid=to_regclass('public.app_reading_items')
 union all select 'function',p.oid::regprocedure::text,p.prosecdef::text||':'||coalesce(array_to_string(p.proconfig,','),'')||':'||coalesce(p.proacl::text,'default')||':'||md5(p.prosrc)
   from pg_proc p where p.oid in (to_regprocedure('public.app_trash_list(text)'),to_regprocedure('public.app_trash_restore(text,uuid)'),to_regprocedure('public.app_trash_purge(text,uuid)'),to_regprocedure('private.app_trash_auto_purge()'),to_regprocedure('private.app_trash_reading_before_delete()'),to_regprocedure('private.app_trash_reading_dup_before_insert()'),to_regprocedure('private.app_trash_reading_relink_before_update()'))
-union all select 'history',version,name from supabase_migrations.schema_migrations where version in ('20261212003000','20261212100000','20261213100000')
+union all select 'history',version,name from supabase_migrations.schema_migrations where version in ('20261212003000','20261212100000','20261213030000','20261213100000')
 order by 1,2,3;
