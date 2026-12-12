@@ -319,7 +319,7 @@ claude.ai ─도구 호출(위임 열쇠)─▶ mcp-read ─같은 열쇠 그대
 | 35 | 사진 앨범(묶음) | `app_photo_tags`·`_tag_items` REST | 영구(사진 남음) | `updated_at` | 없음 | ④ 앨범 만들기·이름·사진 넣기/빼기. 앨범 지우기는 **도구 없음** |
 | 36 | 사진 사람 이름 | `app_photo_people` 등(폰 앱) | 영구(추정) | 미확인 | 없음 | ④ 이름 고치기(운영자 기능 `photo_people` 계정만) |
 | 37 | 사진 찍은 날·위치 고치기 | 폰 앱·Edge(`app_photo_info_edits`) | — | — | 없음 | ⑥(Edge 길) |
-| 38 | 가족 기록·가족 노트 | `app_family_notes`·`app_notes` metadata `family_*` | 노트와 같음 | `updated_at` | 없음(읽기만) | **금지 유지(사용자 확인 중)** — 12.3 |
+| 38 | 가족 기록·가족 노트 | 가족 잊지 말기 표·`app_notes` metadata `family_*` | 노트와 같음 | `updated_at` | 없음(읽기만) | **금지 유지(사용자 확인 중)** — 12.3 |
 | 39 | AI 재료에서 뺀 노트(`ai_export_allowed=false`) | `app_notes` | — | — | 거절(`LOCKED`) | **금지 유지(사용자 확인 중)** — 12.3 |
 | 40 | 통화(이름·요약·옮기기)·녹음 | `app_call_*` RPC `app_call_edit`·`app_call_move`, `app_meeting_recordings` | 숨김 | `updated_at` | 없음(읽기만) | **금지 유지(사용자 확인 중)** — 12.3 |
 | 41 | 텔레그램 원문(상태·보낸 이 이름) | `app_feed_items` RPC `app_feed_set_state`·`app_tg_sender_set_name` | 휴지통 선반 | `updated_at` | 없음(읽기만) | **금지 유지(사용자 확인 중)** — 12.3 |
