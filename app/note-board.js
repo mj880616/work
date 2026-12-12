@@ -64,7 +64,7 @@ import { slotLoading, slotImg, slotFailed } from './img-slot.js';
 import { splitDropped, fileCellHtml, pendingCellHtml, FILE_BOX, NOTE_CARD_ICON } from './note-board-file-model.mjs'; // BOARD-파일바로
 import { unionBounds } from './note-board-export-model.mjs';
 import { clampCoord, wheelPan } from './note-board-coord.mjs';
-import { miniLayout, fromMini, toMini, farOf, farLabelHides, FAR_DEPTH, FIND_SHOW, focusIds, ancestorsOf } from './note-board-view-model.mjs';
+import { miniLayout, fromMini, toMini, farOf, farLabelHides, farFontFactor, FAR_DEPTH, FIND_SHOW, focusIds, ancestorsOf } from './note-board-view-model.mjs';
 import { bottomInset, keepInside } from './anchored-popup.js';
 import { holdMenu } from './menu-dismiss.js'; // STD-메뉴바깥닫기(S70-78): 판 밖·판 빈 곳 누름·Esc·휠·한 번에 하나
 import { layoutBoard, topZ, movedTo, stepZoom, zoomAt, toBoard, fitView, visibleArea, rectsMeet, cardRect, folderTone, clampZoom, centerOn, FIT_MIN, CARD_W, CARD_H, DOUBLE_TAP_MS } from './note-board-model.mjs';
@@ -325,7 +325,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     for (const t of texts) {
       const r = lay.rects.get(t.id), d = t.id === DRAFT ? FAR_DEPTH : depthOf(tree, t.id), label = t.body || '';
       if (!r || d >= FAR_DEPTH || !label) continue;
-      items.push({id:t.id, cx:r.x + r.w / 2, cy:r.y + r.h / 2, text:label, rank:d * 1e9 - r.w * r.h});
+      items.push({id:t.id, cx:r.x + r.w / 2, cy:r.y + r.h / 2, text:label, rank:d * 1e9 - r.w * r.h, f:farFontFactor(t.font)});
     }
     farHide = farLabelHides(items, view.z);
     for (const [id, el] of textEls) el.toggleAttribute('data-far-hide', farHide.has(id));

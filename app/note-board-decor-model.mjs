@@ -31,7 +31,7 @@ const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null
 // BOARD-칸한종류(사용자 2026-11-28 21:21 "글상자는 일원화하기로 했잖아. +상자든 화살표 뻗어서 만드는 거든. 폰트 크기·굵게·삭제 여부 등"):
 // 보드 위 글 칸은 만드는 길(+ 상자·화살표 끝 새 칸·하위/형제·노트 카드)과 관계없이 한 종류 — 기본 글자 크기·굵기·테두리·모양이 같다.
 // 기본값은 여기 한 곳(글자 크기 단계 기본 2 = 보통, 굵기는 [굵게]로만, 모양 기본 둥근 상자). 만드는 길마다 따로 정하지 않는다.
-export const FONT_MIN = 1, FONT_MAX = 4, FONT_DEFAULT = 2;
+export const FONT_MIN = 1, FONT_MAX = 8, FONT_DEFAULT = 2; // 글자 크기 단계(BOARD-글자8단계: 12·기본·17·21·28·36·48·64px, DB 검사 1~8 — migration 20261212010000)
 export const BOX_SHAPES = Object.freeze(['round', 'rect', 'pill', 'plain']); // 상자·노트 카드 모양(도형은 SHAPE_KINDS)
 export const BOX_SHAPE_DEFAULT = 'round';
 // 칸 모양 표시(상자·노트 카드 같은 data-*). 색(data-tone)·CSS 변수(decorStyle)는 따로.
