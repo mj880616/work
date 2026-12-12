@@ -85,6 +85,32 @@
 - 제안 순서(숫자를 본 뒤 사용자 결정): ① 후보 B(백업 정리가 도는지) → ② 후보 A(옛 표 C1, 이미 설계 있음, 효과 가장 큼) → ③ 후보 C(기록 표 보관 기간, 예: 90일) → ④ 후보 D(Web1 표, 되살릴 수 없으므로 마지막).
 - **이 PR은 아무것도 지우지 않는다.** 지우는 일은 지울 대상과 되돌리기 경로(지운 줄은 되살릴 수 없음)를 한 줄로 보고한 뒤 승인형 DB workflow로 한다.
 
+### ②-4. 정리 계획(12/12 갱신, 요청 #3646 — 지우기는 사용자 결정 뒤)
+
+확인 SQL 둘을 CC가 SQL Editor 새 창에서 돌리고 **숫자만** 원장·이 문서에 남긴다(둘 다 SELECT 한 문장씩, 글·이름·작업공간 값 없음).
+
+| 확인 | 파일 | 보는 것 |
+| --- | --- | --- |
+| 큰 표 | `docs/ops/ops1-db-size.check.sql` | DB 전체·큰 표 40개·스키마별·`ops_backup`·Storage 묶음·매일 정리 예약 |
+| 옛 기록 | `docs/ops/ops1-db-old-rows.check.sql`(새) | 표마다 전체 줄 수, 30·90·180일보다 오래된 줄 수, 크기. 운영에 없는 표·칸은 '표 없음'·'칸 없음'으로 넘어감 |
+
+옛 기록 확인 SQL이 보는 표 묶음:
+
+| 묶음 | 표 | 지금 규칙 | 계획(숫자 본 뒤 사용자 결정) |
+| --- | --- | --- | --- |
+| A 같은 글 두 벌 | `app_news_items`·`app_feed_bodies`(옛), `app_news_articles`·`app_news_article_bodies`(공용) | 72시간·본문 24시간 정리가 이미 돈다(`db-retention.md` 1절). 옛 표는 아직 앱·서버 여러 곳이 읽고 쓴다(`app/feed-shared.js`, `news-feed`·`ai-assist`·`collector-feed`·`phone-push` 등) | 90일보다 오래된 줄이 0이면 정리가 돌고 있는 것 → 줄일 길은 `news-for-all.md` C1(옛 표 쓰기 멈춤, Edge 배포) 뒤 옛 표 비우기. C1은 기존 사용자 결정 대기 |
+| C 쌓이기만 하는 기록 | `app_push_log`·`app_ai_usage_events`·`app_library_move_log`·`app_phone_trash_log`·`app_mcp_read_log`·`app_csp_reports`·실행 기록 `*_runs` 7개·`app_feed_runs` | `app_feed_runs`(30일)·`app_account_delete_runs` 말고는 지우는 규칙이 저장소에 없다 | 추천: **180일**보다 오래된 줄만 매일 정리 예약으로 지움(`cron.schedule` + `delete … where <시각 칸> < now() - interval '180 days'`, 승인형 workflow cron 규칙). AI 사용량(`app_ai_usage_events`)은 달 상한 계산에 쓰므로 **13개월**. CSP 보고(`app_csp_reports`)는 막기 판단이 끝나면 **90일** |
+| K 지우지 않음 | `app_mcp_write_log`(Claude 쓰기 되돌리기 근거)·`app_call_edit_history`·`app_feed_summary_edit_history`(사람이 고친 기록)·`app_collab_member_log`(공유 무리 드나든 기록) | 없음 | 크기만 본다. 사람의 기록·되돌리기 근거라 보관 기간을 두지 않는다(바꾸려면 따로 결정) |
+| B 백업 사본 | `ops_backup.*` | 적용 14일 뒤 지움(사용자 결정 11/25, 길은 `stalled-audit-20261125.md` I-8) | `ops1-db-size.check.sql` 4번 숫자로 14일 규칙이 도는지만 본다 |
+| D 옛 Web1 표 | `app_public_post`가 읽는 표 등 | 보존 결정(web1-removal-plan 6절) | 크기만. 지우기는 별도 결정(되살릴 수 없음) |
+
+사용자에게 물을 것(숫자를 본 뒤 한 번에, 일상어):
+1. 쌓이기만 하는 기록(C)을 180일 지나면 지울까요? (AI 사용량은 13개월, CSP 보고는 90일)
+2. 옛 뉴스 표 두 벌(A)은 C1(옛 표 쓰기 멈춤) 뒤 비울까요?
+3. 옛 Web1 표(D)는 그대로 둘까요?
+
+지울 때 지킬 것: 승인형 DB workflow(시험 적용 먼저·백업·사후 확인), 지우는 대상 표·조건·예상 줄 수를 한 줄로 먼저 보고, 지운 줄은 되살릴 수 없음을 3줄에 적는다. 사람의 기록(K·`app_cloud_items`·사진 목록)은 대상이 아니다.
+
 ## ③ 옛 Web1 Edge 함수
 
 ### ③-1. 대상과 부르는 곳 전수
@@ -114,6 +140,27 @@
 4. `joint-struggle-files` · 5. `press-conference-files` · 6. `rail-1007-plan` · 7. `rail-declaration-comments` · 8. `rail-declaration-content` — **되돌릴 원본이 저장소에 없다**(사용자 PC 보관본만). 지우기 전 사용자에게 '되살릴 수 없음' 한 줄 확인.
 
 각 삭제 뒤: `functions list`에서 사라졌는지, 그 주소 요청이 404인지 확인 → 5절 표에서 행 상태를 '삭제(날짜)'로 → 원본 폴더와 소스를 읽는 시험 정리 PR(별도).
+
+### ③-3. 부르는 곳 다시 확인(12/12, 원격 main `a34abf0f`)
+
+`git grep`으로 앱(`app/`)·폰 앱(`android-app/`)·Worker(`cloudflare/`)·스크립트(`scripts/`)·workflow(`.github/`)·다른 Edge 함수·DB migration·운영 SQL(`docs/ops/`)을 다시 훑었다(`docs/` 설명 글 제외). PC 앱 폴더(`windows-app/`)는 저장소에서 지워져 없다.
+
+| 함수 | 저장소 원본 | 부르는 곳 | 이름만 남은 곳(부르지 않음) | 판정 |
+| --- | --- | --- | --- | --- |
+| `public-page-edit` | 있음 | **없음** | `_shared/web-cors.ts` 설명 1줄, 시험 4개(`tests/domain/supabase-origin.test.mjs`·`tests/security/delegated-token-guard.test.mjs`·`edge-errors-cors.test.mjs`·`web1-email-login-removed.test.mjs`). `app-smoke-check.yml`은 지워진 `public-page-editor.js`가 없는지 보는 검사(부르기 아님) | 지워도 됨 |
+| `pc0921-board` | 있음 | **없음** | `web-cors.ts` 설명, 시험 3개 | 지워도 됨 |
+| `pc0914-checklist` | 있음 | **없음** | 시험 2개 | 지워도 됨 |
+| `joint-struggle-files` | 없음 | **없음** | 없음 | 지워도 됨 · **되살릴 수 없음** |
+| `press-conference-files` | 없음 | **없음** | 없음 | 같음 |
+| `rail-1007-plan` | 없음 | **없음** | 없음 | 같음 |
+| `rail-declaration-comments` | 없음 | **없음** | 없음 | 같음 |
+| `rail-declaration-content` | 없음 | **없음** | 없음 | 같음 |
+| `public-policy-drive` | 있음 | 앱 3곳·다른 함수 3곳 | — | **남김** |
+| `auth-handoff` | 있음 | 앱·폰 앱 로그인 | — | **남김** |
+
+- DB 예약(`net.http_post`)·migration·운영 SQL에서 위 8개 이름을 부르는 줄은 없다.
+- 결론은 12/10 표와 같다: 8개 모두 부르는 곳이 없다. **삭제는 사용자가 대시보드에서** 한다(AGENTS.md 1절·8절: Edge 삭제는 커맨드센터 승인 뒤 사용자). 순서·되돌리기는 ③-2.
+- 지운 뒤에만: 원본 폴더 3개와 이름이 남은 시험·설명 정리 PR(별도, 지우기 전에 원본을 빼면 되돌릴 길이 사라짐).
 
 ## 범위 밖 발견사항(고치지 않음)
 
