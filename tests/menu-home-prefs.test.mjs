@@ -34,13 +34,18 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 // NOTE-펼침기억: DB(20261130110000, pick_tone 뒤) note_open을 화면 허용 목록에도 더했다(적용 전에는 폴더 펼침 기억만 이번 접속, 알림 없음).
 // UI-칸접기(S73-123): DB(20261202020000, rec_size 뒤, 같은 PR) split_shut을 화면 허용 목록에도 더했다(적용 전에는 칸 접기 기억만 이번 접속, 알림 없음).
 // brief_lens(20261128130100)는 DB에만 있다 — 화면 쪽은 BRIEF-품질올리기 PR(#3307)이 더한다. 그 PR이 들어오면 이 목록을 비운다.
+// PHOTO-빈폰폴더(요청 4195): DB(20261212145000, org_empty_group 뒤, 같은 PR) phone_folders_new를 화면 허용 목록에도 더했다(적용 전에는 만든 빈 폰 폴더 기억만 이번 접속).
 // READ-추천 ③: rec_size(20261201170100)는 화면 허용 목록에도 더했다(읽기 › 추천 하루 개수, 적용 전에는 개수 기억만 이번 접속).
 const DB_ONLY = ['brief_lens'];
 test('허용 칸이 DB 검사(마지막 migration, THEME-흙빛·탭색 판 = NOTE-펼침기억 note_open 판, VIEW-탭거르기통일 pick_tone, UI-폴더줄크기 row_size·NOTE-목록표머리 note_list_sort 판 위에 NOTE-목록표머리 note_cols·READ-두칸보기 reading·FILES-상세칸정리 files_prev_shut·BRIEF-두칸폴더 brief_sort·NOTE-보드배경색 note_board_bg·SHARE-노트로 share_folder)와 같다', () => {
-  const sql = read('supabase/migrations/20261212170000_profile_view_prefs_resurface.sql'); // READ-밑줄다시보기(요청 4214): 마지막 판(org_empty_group 판 위에 resurface). 앞 판의 칸 규칙은 그대로 담고 있다
+  const sql = read('supabase/migrations/20261212170000_profile_view_prefs_resurface.sql'); // READ-밑줄다시보기(요청 4214): 마지막 판(phone_folders_new 판 위에 resurface). 앞 판의 칸 규칙은 그대로 담고 있다
   const listed = [...sql.match(/strict \$\.keyvalue\(\) \? \(!\(([^)]*)\)\)/)[1].matchAll(/@\.key == "([a-z_]+)"/g)].map(m => m[1]);
   assert.deepEqual([...KEYS, ...DB_ONLY].sort(), listed.sort());
-  assert.equal(KEYS.length, 73);
+  assert.equal(KEYS.length, 74);
+  // PHOTO-빈폰폴더: phone_folders_new = DCIM/·Pictures/ 아래 경로 1~20개(끝 '/', 제어문자 없음, 겹침은 화면 쪽만 막는다).
+  assert.match(sql, /jsonb_array_length\(view_prefs -> 'phone_folders_new'\) > 20/);
+  for (const v of [['Pictures/여행/'], ['DCIM/Camera/새 폴더/', 'Pictures/a/b/'], Array.from({length: 20}, (_, i) => `Pictures/p${i}/`)]) assert.equal(validValue('phone_folders_new', v), true, JSON.stringify(v));
+  for (const v of [null, [], 'Pictures/a/', ['Pictures/a'], ['Download/a/'], ['DCIM/'], ['Pictures/a\u0001/'], [1], ['Pictures/a/', 'Pictures/a/'], Array.from({length: 21}, (_, i) => `Pictures/p${i}/`)]) assert.equal(validValue('phone_folders_new', v), false, JSON.stringify(v));
   // READ-밑줄다시보기: resurface = {seen?: {날짜: [열쇠 8자 1~30개]}(날짜 1~15개), skip?: [열쇠 8자 1~30개]} — DB 검사와 같은 규칙.
   assert.match(sql, /not between 1 and 15/); assert.match(sql, /@\.value\.size\(\) > 30/); assert.match(sql, /jsonb_array_length\(view_prefs -> 'resurface' -> 'skip'\) > 30/);
   const days15 = Object.fromEntries(Array.from({length: 15}, (_, i) => [`2026-12-${String(i + 1).padStart(2, '0')}`, ['ab12cd34']])), keys30 = Array.from({length: 30}, (_, i) => `k${String(i).padStart(7, '0')}`);

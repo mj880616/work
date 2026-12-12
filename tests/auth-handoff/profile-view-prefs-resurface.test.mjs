@@ -1,7 +1,7 @@
 // Fresh local PostgreSQL only. No Supabase or production credentials. All data synthetic.
 // READ-밑줄다시보기(20261212170000_profile_view_prefs_resurface, 요청 4214): app_profiles_view_prefs_check에 칸 하나 resurface를 더한다 —
 // 홈 '다시 볼 밑줄' 본 기록 {seen?: {날짜: [열쇠 8자 1~30개]}(날짜 1~15개), skip?: [열쇠 8자 1~30개]} — through the approved DB workflow runner.
-// - 다른 칸 규칙 그대로(앞 판 profile_view_prefs_org_empty_group의 칸을 그대로 받고, 전에 거절하던 다른 값은 계속 거절).
+// - 다른 칸 규칙 그대로(앞 판 profile_view_prefs_phone_folders_new의 칸을 그대로 받고, 전에 거절하던 다른 값은 계속 거절).
 // - 권한 그대로: 프로필은 내 행만, anon은 못 읽는다. 표 권한·정책 수 그대로.
 // - 승인형 workflow의 plan·dry-run·apply가 통과하고, rollback은 본 기록이 저장돼 있으면 멈춘 뒤 없애면 앞 판 검사와 글자 그대로 같은 모양으로 돌아간다.
 import test from 'node:test';
@@ -117,7 +117,8 @@ const REC_SIZE='20261201170100_profile_view_prefs_rec_size'; // READ-추천 ①
 const SPLIT_SHUT='20261202020000_profile_view_prefs_split_shut'; // UI-칸접기
 const PHOTO_BURST='20261205030000_profile_view_prefs_photo_burst'; // PHOTO-연속묶기
 const FORGET_SHUT='20261208160000_profile_view_prefs_forget_shut'; // FORGET-두묶음
-const ORG_EMPTY='20261211110000_profile_view_prefs_org_empty_group'; // NRI2 C-1 — 이 migration이 그 뒤로 줄 섬
+const ORG_EMPTY='20261211110000_profile_view_prefs_org_empty_group'; // NRI2 C-1
+const PHONE_NEW='20261212145000_profile_view_prefs_phone_folders_new'; // PHOTO-빈폰폴더 — 이 migration이 그 뒤로 줄 섬
 
 test('view prefs resurface: plan, dry-run, apply, own-row writes, CHECK and guarded rollback',{timeout:200000},async t=>{
  const directory=await mkdtemp(join(tmpdir(),'view-prefs-resurface-pg-')),sock=createServer();await new Promise(r=>sock.listen(0,'127.0.0.1',r));const port=sock.address().port;await new Promise(r=>sock.close(r));
@@ -158,6 +159,8 @@ test('view prefs resurface: plan, dry-run, apply, own-row writes, CHECK and guar
   ALL_OLD.split_shut=['brief'];
   ALL_OLD.photo_view={filter:'star',cols:4,sort:'name_asc',burst:false};
   ALL_OLD.forget_shut=['family'];
+  ALL_OLD.org_order={groups:[{name:'빈',orgs:[]}],hidden:[]};
+  ALL_OLD.phone_folders_new=['Pictures/가상/'];
   const SCREENS=['tasks','projects','team','reports','telegram','calls','refs','reports3','photos','arsenal','notes','noteboard','now','files','library','reading','brief'];
   const K=n=>String(n).padStart(8,'k').slice(-8).replace(/[^0-9a-z]/g,'k'); // 시험용 가짜 열쇠(소문자 영문·숫자 8자)
   const RANGE={resurface:{seen:{'2026-12-12':['ab12cd34','ef56gh78','ij90kl12']}}};
@@ -168,11 +171,13 @@ test('view prefs resurface: plan, dry-run, apply, own-row writes, CHECK and guar
    {resurface:{seen:{'2026-12-12':['abc']}}},{resurface:{seen:{'2026-12-12':['abcdefghi']}}},{resurface:{seen:{'2026-12-12':[1]}}},{resurface:{seen:{'12/12':['ab12cd34']}}},{resurface:{seen:{'2026-12-12':'ab12cd34'}}},
    {resurface:{seen:{...DAYS15,'2026-12-31':['ab12cd34']}}},{resurface:{seen:{'2026-12-12':[...THIRTY,'zz99zz99']}}},{resurface:{skip:[...THIRTY,'zz99zz99']}},{resurface:{skip:['가나다라마바사아']}},
    {resurface:{skip:'ab12cd34'}},{resurface:{seen:['ab12cd34']}},{resurface:{picks:['ab12cd34']}},{resurface:{seen:{'2026-12-12':['ab12cd34']},text:'가짜 글'}}];
-  await t.test('guard: stops without changes when the org empty group step is not recorded',async()=>{
+  await t.test('guard: stops without changes when the phone folders new step is not recorded',async()=>{
    await guardFails(/PROFILE_VIEW_PREFS_RESURFACE_PREREQUISITE_CHANGED/);
    for(const f of [NEWS_PREFS,FILES_LOOK,RECENT_FOLDED,FILES_PANES,BOX_SHUT,TREE_PINS,FILES_LAST,CATEGORY_ROLES,ORG_ROW_ORDER,LIBRARY_TWO,BIZ_WEEK_OPEN,NOTE_ZOOM,RECORD_BACKUP,HOME_OFF,NEWS_FONT5,DRIVE_IMPORT,FILES_SORT,NOTE_BLOCKS,ROW_SIZE,NOTE_LIST_SORT,NOTE_COLS,READING_SPLIT,FILES_PREV_SHUT,BRIEF_ROOM,NOTE_BOARD_BG,BRIEF_LENS,SHARE_FOLDER,PICK_TONE,NOTE_OPEN,THEME_EARTHY,REC_SIZE,SPLIT_SHUT,PHOTO_BURST,FORGET_SHUT])await pool.query(await read('supabase/migrations/'+f+'.sql'));
    await guardFails(/PROFILE_VIEW_PREFS_RESURFACE_PREREQUISITE_CHANGED/);
    await pool.query(await read('supabase/migrations/'+ORG_EMPTY+'.sql'));
+   await guardFails(/PROFILE_VIEW_PREFS_RESURFACE_PREREQUISITE_CHANGED/);
+   await pool.query(await read('supabase/migrations/'+PHONE_NEW+'.sql'));
   });
   const prevDef=await checkDef();
   const before=(await pool.query(snapshot)).rows,beforeCheck=(await pool.query(precheck)).rows;
@@ -182,8 +187,8 @@ test('view prefs resurface: plan, dry-run, apply, own-row writes, CHECK and guar
    assert.equal(v['prerequisite recorded'],'예');assert.equal(v['new migration absent'],'예');
    assert.equal(v['view prefs check with forget_shut and without resurface'],'예');assert.equal(v['saved resurface'],'0');
    await assert.rejects(write(OWNER,OWNER,RANGE),{code:'23514'});
-   assert.equal((await write(OWNER,OWNER,{org_order:{groups:[{name:'빈',orgs:[]}],hidden:[]}})).rowCount,1,'the previous step (org empty group) is in place');
-   assert.equal(Object.keys(ALL_OLD).length,73,'all keys of the org empty group check');
+   assert.equal((await write(OWNER,OWNER,{phone_folders_new:['Pictures/가상/']})).rowCount,1,'the previous step (phone folders new) is in place');
+   assert.equal(Object.keys(ALL_OLD).length,74,'all keys of the phone folders new check');
    assert.equal((await write(OWNER,OWNER,ALL_OLD)).rowCount,1,'every previous key is accepted before');
    await write(OWNER,OWNER,null);
   });
