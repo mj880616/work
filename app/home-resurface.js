@@ -1,4 +1,4 @@
-// READ-밑줄다시보기(요청 4214, 설계 docs/design/highlight-resurface.md, 사용자 결정 2026-12-12 — 이슈 #4214 마지막 댓글):
+// READ-밑줄다시보기(요청 4214, 설계 docs/design/highlight-resurface.md, 사용자 결정 2026-12-12 — 이슈 4214 마지막 댓글):
 // 홈 [하루] 맨 아래 '다시 볼 밑줄 3 ›' 한 줄. 누르면 그 자리에서 3줄로 펼친다(창 없음, 결정 6 A). 이 파일이 이 줄의 하나뿐인 renderer다.
 // - 보이는 날: 오늘(매일 — 결정 1). 다른 날을 고르거나 [주간 보고] 쪽이면 칸째 없다. 칸 끄기(view_prefs.home_off 'resurface')면 그리지도 읽지도 않는다.
 // - 후보: 내 밑줄(형광 포함)과 메모(결정 2 가). 빼는 것(결정 3 가): 지난 14일 안에 본 것 · 가족 노트(노트가 AI 재료에서 빠졌거나 가족 줄 모으는 노트·과거 기록) ·
@@ -16,7 +16,7 @@ import {viewPrefs} from './view-prefs.js';
 import {openRowMenu, bindRowMenuInput} from './row-menu.js';
 import {notify} from './small-notice.js';
 
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;'}[c]));
 const HL_TYPES = new Set(['reading', 'news', 'outside', 'telegram', 'note']); // 원문 그 자리로 갈 수 있는 밑줄 종류(옛 브리핑 밑줄은 뺀다)
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const enc = encodeURIComponent;
@@ -29,7 +29,7 @@ async function plainNotes(ids, rt) {
   try {
     for (let i = 0; i < ids.length; i += 100) {
       const part = ids.slice(i, i + 100).map(enc).join(',');
-      const rows = await rt.api(`/rest/v1/app_notes?workspace_id=eq.${enc(ws)}&id=in.(${part})&select=id,ai_export_allowed,family_list:metadata->family_list,family_past:metadata->family_past`, {singleFlight: false});
+      const rows = await rt.api(`/rest/v1/app_notes?workspace_id=eq.${enc(ws)}&kind=eq.note&id=in.(${part})&select=id,ai_export_allowed,family_list:metadata->family_list,family_past:metadata->family_past`, {singleFlight: false});
       for (const r of Array.isArray(rows) ? rows : []) if (r?.id && r.ai_export_allowed !== false && r.family_list !== true && r.family_past !== true) ok.add(r.id);
     }
   } catch { return new Set(); }
@@ -103,7 +103,7 @@ export function mountHomeResurface({host, rt, today, scope, isOff}) {
   const picksNow = (opts) => pickResurface(S.cands, rec(), today(), opts);
   function rowHtml(c) {
     const meta = [c.title, c.day].filter(Boolean).map(esc).join(' · ');
-    return `<li class="hrs-row${c.color ? ` ${c.color}` : ''}" data-resurface-row="${c.key}"><button type="button" class="hrs-open" data-resurface-open="${c.key}">`
+    return `<li class="hrs-row${c.color ? ` ${c.color}` : ''}" data-resurface-row="${c.key}"><button type="button" class="ghost hrs-open" data-resurface-open="${c.key}">`
       + `<span class="hrs-q">${esc(c.text)}</span>${meta ? `<span class="hrs-meta">${meta}</span>` : ''}${c.memo ? `<span class="hrs-memo"><span aria-hidden="true">✎ </span>${esc(c.memo)}</span>` : ''}</button></li>`;
   }
   function draw() {
@@ -120,7 +120,7 @@ export function mountHomeResurface({host, rt, today, scope, isOff}) {
     host.hidden = false;
     const focus = document.activeElement && host.contains(document.activeElement) ? (document.activeElement.dataset.resurfaceOpen ? `[data-resurface-open="${document.activeElement.dataset.resurfaceOpen}"]` : document.activeElement.matches('[data-resurface-other]') ? '[data-resurface-other]' : '[data-resurface-toggle]') : '';
     const list = S.open ? `<ul class="hrs-list" id="hrsList" data-resurface-list>${got.picks.map(rowHtml).join('')}</ul>${got.more ? '<div class="hrs-foot"><button type="button" class="row-act hrs-other" data-resurface-other>↻ 다른 것</button></div>' : ''}` : '';
-    host.innerHTML = `<button type="button" class="hrs-line" data-resurface-toggle aria-expanded="${S.open}"${S.open ? ' aria-controls="hrsList"' : ''}>${head(got.picks.length)}<span class="hrs-go" aria-hidden="true">${S.open ? '⌃' : '›'}</span></button>${list}`;
+    host.innerHTML = `<button type="button" class="ghost hrs-line" data-resurface-toggle aria-expanded="${S.open}"${S.open ? ' aria-controls="hrsList"' : ''}>${head(got.picks.length)}<span class="hrs-go" aria-hidden="true">${S.open ? '⌃' : '›'}</span></button>${list}`;
     if (focus) host.querySelector(focus)?.focus({preventScroll: true});
     // 펼쳐서 보인 줄 = 오늘 본 것(다음 날부터 14일 동안 빠진다).
     if (S.open) save(markSeen(rec(), today(), got.picks.map(c => c.key)));
