@@ -48,13 +48,28 @@ test('백업 표마다 줄 세우는 칸이 표 정의에 있다', () => {
     if (t.by === 'user') continue;
     const m = new RegExp(`create table (?:if not exists )?public\\.${t.name}\\s*\\(([\\s\\S]*?)\\n\\);`, 'i').exec(sql);
     if (!m) continue;
-    const col = t.order || 'id';
-    assert.match(m[1], new RegExp(`^\\s*${col}\\s`, 'm'), `${t.name}: 줄 세우는 칸 ${col} 없음`);
+    for (const col of (t.order || 'id').split(','))
+      assert.match(m[1], new RegExp(`^\\s*${col}\\s`, 'm'), `${t.name}: 줄 세우는 칸 ${col} 없음`);
     checked.push(t.name);
   }
   assert.ok(checked.includes('app_journal_drafts') && checked.includes('app_pre_meeting_sheets') && checked.includes('app_journal_next_week_sheets'));
   const q = M.tableQuery(M.CATEGORIES.find(c => c.key === 'meetings').tables.find(t => t.name === 'app_journal_drafts'), {workspaceId: 'w', userId: 'u'}, {limit: 1, offset: 0});
   assert.match(q, /order=journal_day\.asc/);
+});
+
+// 2026-12-12 사용자 결정: Claude용 원장 Drive 사본을 없앴으므로 원장 표는 전부 이 백업('ledger' 묶음)에 들어 있어야 한다.
+// 저장소 migration이 만든 app_ledger_* 표 가운데 지운 표를 빼고 하나라도 빠지면 실패한다(새 원장 표를 만들면 여기에도 더한다).
+test('원장 표는 전부 백업 ledger 묶음에 있다', () => {
+  const dir = new URL('../supabase/migrations/', import.meta.url);
+  const sql = readdirSync(dir).filter(f => f.endsWith('.sql')).sort().map(f => readFileSync(new URL(f, dir), 'utf8')).join('\n');
+  const made = new Set([...sql.matchAll(/create table (?:if not exists )?public\.(app_ledger_[a-z_]+)/gi)].map(m => m[1].toLowerCase()));
+  for (const m of sql.matchAll(/drop table (?:if exists )?public\.(app_ledger_[a-z_]+)/gi)) made.delete(m[1].toLowerCase());
+  assert.ok(made.size >= 14, `원장 표 ${made.size}개`);
+  const ledger = M.CATEGORIES.find(c => c.key === 'ledger').tables.map(t => t.name);
+  for (const name of made) assert.ok(ledger.includes(name), `백업에 빠진 원장 표: ${name}`);
+  // 여러 칸으로 줄 세우는 표도 주소가 맞게 나온다.
+  const q = M.tableQuery(M.CATEGORIES.find(c => c.key === 'ledger').tables.find(t => t.name === 'app_ledger_auto_sources'), {workspaceId: 'w', userId: 'u'}, {limit: 1, offset: 0});
+  assert.match(decodeURIComponent(q), /order=source_kind,source_id\.asc/);
 });
 
 // 요청 #3648 B2: 처음 켜 둘 종류 = 매주 자동 백업이 받는 종류(서버가 default:false라 한 종류는 뺀다).

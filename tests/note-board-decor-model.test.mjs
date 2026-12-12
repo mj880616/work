@@ -124,3 +124,26 @@ test('읽기·쓰기: 칸이 있으면 글자·도형·점 끝 선을 보내고 
   const patch = rt.calls.find(c => c.method === 'PATCH').body;
   assert.deepEqual(patch, {to_note:null, to_text:'s1', to_x:null, to_y:null, to_side:null});
 });
+
+// BOARD-공통동작(요청 3642 ③): 카드와 상자 한 순서 — 같은 z면 카드가 아래, 한 칸·맨 앞뒤, 범위 밖이면 null.
+test('카드·상자 한 순서: stackZIndex·restackPlan', async () => {
+  const { stackZIndex, restackPlan, CARD_Z_MAX } = await import('../app/note-board-decor-model.mjs');
+  assert.ok(stackZIndex('text', 0) > stackZIndex('card', 0), '같은 z면 상자가 위');
+  assert.ok(stackZIndex('card', 1) > stackZIndex('text', 0));
+  assert.ok(stackZIndex('text', -100000) >= 1, '가장 낮은 상자도 양수');
+  assert.ok(stackZIndex('card', CARD_Z_MAX) < 2 ** 31, 'z-index 범위 안');
+  const items = [{key:'c1', kind:'card', z:3}, {key:'t:a', kind:'text', z:1}, {key:'t:b', kind:'text', z:5}, {key:'c2', kind:'card', z:7}];
+  // 상자 a(ord 3)를 한 칸 앞 → 카드 c1(ord 6) 위: z 3(ord 7)
+  assert.deepEqual(restackPlan(items, new Set(['t:a']), 1), [{key:'t:a', z:3}]);
+  // 맨 앞 → c2(ord 14) 위: z 7(ord 15)
+  assert.deepEqual(restackPlan(items, new Set(['t:a']), 1, true), [{key:'t:a', z:7}]);
+  // 카드 c2를 한 칸 뒤 → b(ord 11) 아래: z 5(ord 10)
+  assert.deepEqual(restackPlan(items, new Set(['c2']), -1), [{key:'c2', z:5}]);
+  // 카드는 0 아래로 못 감 → 맨 뒤가 상자 z 0보다 아래가 필요하면 null
+  assert.equal(restackPlan([{key:'c', kind:'card', z:2}, {key:'t:x', kind:'text', z:-1}], new Set(['c']), -1, true), null);
+  // 이미 맨 앞·뒤 = 바꿀 것 없음
+  assert.deepEqual(restackPlan(items, new Set(['c2']), 1), []);
+  assert.deepEqual(restackPlan(items, new Set(['t:a']), -1, true), []);
+  // 여러 개: 고른 것끼리 순서 그대로, 둘 다 맨 앞
+  assert.deepEqual(restackPlan(items, new Set(['t:a', 'c1']), 1, true), [{key:'t:a', z:7}, {key:'c1', z:8}]);
+});

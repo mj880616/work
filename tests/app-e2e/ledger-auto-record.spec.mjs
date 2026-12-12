@@ -14,7 +14,7 @@ const NOTE=u(500),RUN=u(900),SRC=u(70);
 const WAIT=10*60*1000;
 
 async function mockApp(page,{server=true}={}){
- const db={records:[],changes:[],ai:[],saves:[],undo:[],exports:[]};
+ const db={records:[],changes:[],ai:[],saves:[],undo:[],exports:[],ledgerStatus:[]};
  await page.route(`${SB}/**`,async route=>{
   const request=route.request(),url=new URL(request.url()),path=url.pathname,method=request.method();
   const ok=(data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data??null)});
@@ -34,7 +34,7 @@ async function mockApp(page,{server=true}={}){
   }
   if(path==='/functions/v1/drive-summary'){
    const action=url.searchParams.get('action');
-   if(method==='GET'&&action==='ledger_status')return ok({ok:true,ledger:{state:'found',last_success_at:'2026-10-20T05:20:00.000Z',last_failure_at:null,last_failure_code:null}});
+   if(method==='GET'&&action==='ledger_status'){db.ledgerStatus.push(1);return ok({ok:true,ledger:{state:'found',last_success_at:'2026-10-20T05:20:00.000Z',last_failure_at:null,last_failure_code:null}});}
    if(method==='POST'&&action==='ledger_export'){db.exports.push(1);return ok({ok:true,exported_at:new Date().toISOString(),counts:{app_ledger_records:1}});}
    return ok({ok:true,updated_at:new Date().toISOString(),documents:{}});
   }
@@ -95,9 +95,11 @@ const autoCalls=db=>db.ai.filter(b=>b&&JSON.parse(b).kind==='ledger_auto');
 const noSideScroll=page=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth);
 
 // LEDGER-화면에서빼기(2026-11-25 명진 결정): 원장은 AI가 쓰는 뒤쪽 자료라 사용자 화면이 없다. 옛 ?view=ledger 주소는 홈을 열고,
-// 하루 카드의 '새로 기록된 약속' 줄도 없다. 자동 기록(저장 → 10분 묶어 ai-assist ledger_auto 한 번)과 Claude용 사본 갱신은 화면 없이 그대로다.
+// 하루 카드의 '새로 기록된 약속' 줄도 없다. 자동 기록(저장 → 10분 묶어 ai-assist ledger_auto 한 번)은 화면 없이 그대로다.
+// 2026-12-12 사용자 결정: Claude용 원장 Drive 사본은 없앴다(Claude 연결이 원장을 직접 읽고, 원장은 WORK ON+ 백업에 들어 있다).
+// 원장이 바뀌어도 drive-summary ?action=ledger_export·ledger_status를 부르지 않는다.
 for(const [name,width] of [['PC',1280],['phone',390]]){
- test(`원장 화면 없음: 옛 주소는 홈, '새로 기록된 약속' 줄 없음, 자동 기록·사본 갱신은 그대로 (${name} ${width}px)`,async({page})=>{
+ test(`원장 화면 없음: 옛 주소는 홈, '새로 기록된 약속' 줄 없음, 자동 기록은 그대로, 사본 갱신 없음 (${name} ${width}px)`,async({page})=>{
   test.setTimeout(90000);
   await page.setViewportSize({width,height:900});
   const db=await mockApp(page);
@@ -117,9 +119,11 @@ for(const [name,width] of [['PC',1280],['phone',390]]){
   await page.clock.fastForward(1000);
   await expect.poll(()=>autoCalls(db).length,{timeout:10000}).toBe(1);
   expect(JSON.parse(autoCalls(db)[0])).toEqual({kind:'ledger_auto'});
-  // 원장이 바뀌어 사본 갱신이 10분 뒤 한 번 예약된다(화면 없이).
-  await page.clock.fastForward(WAIT+1000);
-  await expect.poll(()=>db.exports.length,{timeout:10000}).toBeGreaterThanOrEqual(1);
+  // 원장이 바뀌어도 Drive 사본 갱신은 없다(옛 동작은 10분 뒤 한 번, 앱을 열고 2분 뒤 상태 읽기).
+  await page.clock.fastForward(WAIT*7);
+  await page.waitForTimeout(500);
+  expect(db.exports).toHaveLength(0);
+  expect(db.ledgerStatus).toHaveLength(0);
   // 홈 어디에도 원장 줄이 없다(하루 카드 '새로 기록된 약속', 칩 뒤 '내일 약속').
   await expect(page.locator('#homeView')).not.toContainText('새로 기록된 약속');
   await expect(page.locator('#homeView [data-journal-ledger], #homeView [data-home-summary-promises]')).toHaveCount(0);

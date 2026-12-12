@@ -49,6 +49,10 @@ const ALLOWED=new Set([
  // 요청 #3648 B2(2026-12-11 사용자 결정 '가족 기록 넣음, 기본 꺼짐'): 내 기록 백업이 본인 토큰으로 이 표를 읽어 본인 드라이브에만 담는다(종류 목록 한 줄).
  // 시험: tests/security/record-backup.test.mjs B2. 공유·업무 화면·AI 길은 여전히 이 표를 부르지 않는다(아래 시험).
  'supabase/functions/record-backup/model.mjs','tests/security/record-backup.test.mjs',
+ // MCX 0·열기(요청 #4189, 2026-12-12 사용자 결정 "모든 곳 / 다 열어"): Claude 연결 설계 표(입력하는 곳 전수 12.2·13절)와,
+ // 사용자 본인 Claude 연결이 운영자 기능 family·가족 영역 스위치 뒤에서 가족 줄 상태(status·decided_at)만 바꾸는 DB 함수와 짝 사전 확인(칸 이름만 봄).
+ // 시험: tests/auth-handoff/mcp-claude-write-db.test.mjs MCX 절·tests/security/mcp-claude-open-all-migration.test.mjs(표 이름을 이어 붙여 씀). 공유·업무 화면·서버 AI 길은 여전히 부르지 않는다.
+ 'docs/design/mcp-claude-write.md','supabase/migrations/20261212130000_mcp_claude_open_all.sql','docs/20261212130000_mcp_claude_open_all.precheck.sql',
 ]);
 const SKIP=new Set(['.git','node_modules','.claude']);
 function walk(dir,out=[]){
