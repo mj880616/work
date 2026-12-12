@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘 한 일·하루 기록 합치기 시안</title>
+<style>
+:root{--bg:#f4f3f0;--card:#fff;--line:#e2dfd8;--ink:#2c2b28;--sub:#77736b;--faint:#a9a59c;--accent:#4f6b7a;--lock:#7a6a4f;--chip:#eeebe4;--fs:13px;--fs-s:12px}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1c1b;--card:#262624;--line:#3a3936;--ink:#e6e3dc;--sub:#a29e95;--faint:#6f6b63;--accent:#8fb0c0;--lock:#c4ad86;--chip:#32312e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs)/1.45 system-ui,"Noto Sans KR",sans-serif;padding:16px}
+h1{font-size:15px;margin:0 0 4px}
+.note{color:var(--sub);font-size:var(--fs-s);margin:0 0 16px}
+.row{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.label{font-size:var(--fs-s);color:var(--sub);margin:0 0 6px}
+.phone{width:412px;max-width:100%;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.bar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--card)}
+.bar b{font-size:14px}.bar .sp{flex:1}.bar .ic{color:var(--sub)}
+.sec{background:var(--card);border:1px solid var(--line);border-radius:8px;margin:8px;padding:8px 10px}
+.sec h4{margin:0 0 4px;font-size:13px;display:flex;align-items:center}
+.sec h4 .sp{flex:1}.sec h4 a{font-weight:400;font-size:var(--fs-s);color:var(--accent);text-decoration:none}
+ul.lines{list-style:none;margin:0;padding:0}
+ul.lines li{display:flex;gap:6px;align-items:baseline;padding:4px 0;border-bottom:1px dashed var(--line)}
+ul.lines li:last-child{border-bottom:0}
+.dot{color:var(--faint);width:12px;flex:none}
+.lk{color:var(--lock);width:12px;flex:none;font-size:11px}
+.draft{color:var(--faint)}
+.draft .act{margin-left:auto;font-size:var(--fs-s);color:var(--accent);white-space:nowrap}
+.fold{color:var(--sub)}
+.fold .more{color:var(--accent);margin-left:4px}
+.thumb{width:22px;height:22px;border-radius:4px;background:linear-gradient(135deg,#c9c3b4,#9eb1ba);flex:none;margin-left:auto}
+.input{display:flex;gap:6px;align-items:center;margin-top:6px}
+.input .chip{border:1px solid var(--line);background:var(--chip);border-radius:12px;padding:1px 8px;font-size:var(--fs-s);color:var(--sub);white-space:nowrap}
+.input .chip.on{color:var(--lock);border-color:var(--lock)}
+.input .box{flex:1;border:1px solid var(--line);border-radius:6px;padding:5px 8px;color:var(--faint);background:var(--bg)}
+.mute{color:var(--sub);font-size:var(--fs-s)}
+.photos{display:flex;gap:4px;overflow:hidden;margin:8px}
+.photos i{width:64px;height:64px;border-radius:6px;flex:none;background:linear-gradient(135deg,#d6cfbf,#a8bcc5)}
+.photos i:nth-child(2){background:linear-gradient(135deg,#bfc9b0,#8ea59a)}
+.photos i:nth-child(3){background:linear-gradient(135deg,#e0c9b5,#b49f8b)}
+.photos .add{display:flex;align-items:center;justify-content:center;background:var(--chip);color:var(--sub);font-style:normal}
+.long{margin:0 8px 8px;font-size:var(--fs-s)}
+.long a{color:var(--accent);text-decoration:none}
+.menu{position:relative;margin:-2px 0 4px 18px;width:180px;background:var(--card);border:1px solid var(--line);border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.12);font-size:var(--fs-s)}
+.menu div{padding:5px 10px}.menu div+div{border-top:1px solid var(--line)}
+.tabs{display:flex;justify-content:space-around;border-top:1px solid var(--line);background:var(--card);padding:6px 0;color:var(--sub);font-size:11px}
+.pc{width:1280px;max-width:100%;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+.pc .cols{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.dim{opacity:.55}
+.legend{font-size:var(--fs-s);color:var(--sub);margin-top:16px;max-width:900px}
+.legend b{color:var(--ink)}
+@media (max-width:860px){.pc .cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<h1>오늘 한 일·하루 기록 합치기 — 다안 시안</h1>
+<p class="note">모두 가짜 자료. 폰 412px 우선, 아래 PC 1280. 🔒 = 나만 줄(AI·업무 재료에 안 감). 흐린 글씨 = 저녁 AI 초안.</p>
+
+<div class="row">
+  <div>
+    <p class="label">① 폰 412 · 홈 '오늘 한 일' 칸</p>
+    <div class="phone">
+      <div class="bar"><b>12월 12일 (토)</b><span class="sp"></span><span class="ic">‹ › 🔍</span></div>
+      <div class="sec dim"><h4>오늘 <span class="sp"></span></h4><div class="mute">10:00 가상지부 모임 · 14:00 자료 정리 · 꾸준히 1/3 ›</div></div>
+      <div class="sec">
+        <h4>오늘 한 일<span class="sp"></span><a href="#">하루 기록 ›</a></h4>
+        <ul class="lines">
+          <li><span class="dot">·</span>가상지부 모임 자료 두 부 준비</li>
+          <li><span class="dot">·</span>A노조 회의 결과 메모 정리</li>
+          <li><span class="dot">·</span>다음 주 교육 장소 전화 확인</li>
+          <li class="fold"><span class="lk">🔒</span>나만 2</li>
+          <li class="draft"><span class="dot">·</span>오후 보고서 초안 보냄<span class="act">저장 · 빼기</span></li>
+        </ul>
+        <div class="input"><span class="chip">🔒</span><span class="box">한 줄 적기</span></div>
+      </div>
+      <div class="sec dim"><h4>오늘 사진</h4><div class="mute">사진 3 · 읽을 만한 글 ›</div></div>
+      <div class="tabs"><span>홈</span><span>일정</span><span>노트</span><span>자료</span><span>더보기</span></div>
+    </div>
+  </div>
+
+  <div>
+    <p class="label">② 폰 412 · 하루 기록 화면</p>
+    <div class="phone">
+      <div class="bar"><span class="ic">←</span><b>하루 기록 · 12월 12일</b><span class="sp"></span><span class="ic">📅</span></div>
+      <div class="photos"><i></i><i></i><i></i><i class="add">＋</i></div>
+      <div class="sec">
+        <ul class="lines">
+          <li><span class="dot">·</span>가상지부 모임 자료 두 부 준비</li>
+          <li><span class="dot">·</span>A노조 회의 결과 메모 정리</li>
+          <li><span class="dot">·</span>다음 주 교육 장소 전화 확인</li>
+          <li><span class="lk">🔒</span>저녁에 공원 한 바퀴 걸음</li>
+          <li style="border:0;padding:0"><div class="menu"><div>고치기</div><div>오늘 한 일로 옮기기</div><div>지우기</div></div></li>
+          <li class="fold"><span class="lk">🔒</span>오래 쓴 문단의 첫 문장이 여기 한 줄로 보이고…<span class="more">펼치기</span><span class="thumb"></span></li>
+          <li class="draft"><span class="dot">·</span>오후 보고서 초안 보냄<span class="act">저장 · 빼기</span></li>
+        </ul>
+        <div class="input"><span class="chip on">🔒 나만</span><span class="box">한 줄 적기</span></div>
+      </div>
+      <p class="long"><a href="#">긴 글로 쓰기</a> <span class="mute">· 지금 편집기 그대로</span></p>
+      <div class="tabs"><span>홈</span><span>일정</span><span>노트</span><span>자료</span><span>더보기</span></div>
+    </div>
+  </div>
+</div>
+
+<p class="label" style="margin-top:24px">③ PC 1280 · 홈(오른쪽 단이 '오늘 한 일', 왼쪽은 오늘 한 장 TDY1 자리)</p>
+<div class="pc">
+  <div class="bar"><b>12월 12일 (토)</b><span class="sp"></span><span class="ic">‹ › 🔍</span></div>
+  <div class="cols">
+    <div>
+      <div class="sec dim"><h4>오늘</h4><div class="mute">10:00 가상지부 모임<br>14:00 자료 정리<br>꾸준히 1/3 · 기억할 것 3 · 못 한 것 2 ›</div></div>
+      <div class="sec dim"><h4>할 일</h4><div class="mute">교육 안내문 보내기 · 장소 예약 확인</div></div>
+    </div>
+    <div>
+      <div class="sec">
+        <h4>오늘 한 일<span class="sp"></span><a href="#">하루 기록 ›</a></h4>
+        <ul class="lines">
+          <li><span class="dot">·</span>가상지부 모임 자료 두 부 준비</li>
+          <li><span class="dot">·</span>A노조 회의 결과 메모 정리</li>
+          <li><span class="dot">·</span>다음 주 교육 장소 전화 확인</li>
+          <li class="fold"><span class="lk">🔒</span>나만 2</li>
+          <li class="draft"><span class="dot">·</span>오후 보고서 초안 보냄<span class="act">저장 · 빼기</span></li>
+        </ul>
+        <div class="input"><span class="chip">🔒</span><span class="box">한 줄 적기 (Enter 저장)</span></div>
+      </div>
+      <div class="sec dim"><h4>오늘 사진</h4><div class="mute">사진 3 · 읽을 만한 글 ›</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="legend">
+  <p><b>저장</b>: 점(·) 줄 = 업무일지 줄(지금 '오늘 한 일', 주간 초안·원장 재료). 🔒 줄 = 하루 기록(일기) 글의 문단(AI·찾기·원장에 안 감). 새 표·새 칸 없음.</p>
+  <p><b>입력 기본값</b>: 홈은 🔒 꺼짐, 하루 기록 화면은 🔒 켜짐(결정 질문 3). 칩 한 번으로 바꿈.</p>
+  <p><b>지난 한 일</b>: 옮기지 않아도 그날 하루 기록을 열면 점 줄로 보임.</p>
+</div>
+</body>
+</html>
