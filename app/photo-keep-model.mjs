@@ -182,24 +182,61 @@ export function deletePlan(picked, pairs, twins = null) {
   return {space, noCopy:own.length - ownSpace.length, full:all.length, phone, od, gd, copies, twins:twin.length, twinOf:new Map(twin.map(p => [p.copyId, p.item.id])),
     twoWay:own.length > 0 || twin.length > 0 || od.some(x => x.kept)};
 }
+// ---- 요청 4249 PHOTO-지우기바로(사용자 결정 "일단 반응 빠릿 후 백그라운드 처리"): [삭제] 창은 화면이 이미 가진 자료로 바로 그린다 ----
+// 같은 사진 짝(폰 원본 ↔ 원드라이브 사본)은 [사진] 목록이 폰·원드라이브를 섞을 때 이미 맺어 둔다(mergeSources copies = 화면의 copyMap).
+// known(칸) = 그 칸이 폰·원드라이브를 함께 섞은 목록의 칸인가 — 그러면 copies가 '짝 있음·없음'의 답이다. 아니면(폴더 보기·한 출처만 켠 보기)
+// '아직 모름'으로 두고, 고른 뒤 뒤에서 찍은 시각 근처를 읽어 찾는다(pairCheck). 서버 사본 확인(copy-check)도 고른 뒤 그대로 한다.
+// 짝은 크기가 같고(0이 아님) 폰 번호가 있는 것만(copyFinder와 같은 기준 — 크기를 모르면 짝이 없다).
+// 답: pairs({pairs:[{item(폰 칸), copy(원드라이브 칸)}], noCopy}) · twins([{item(폰 짝), copy(고른 원드라이브 칸)}]) · unsurePhone · unsureOd(아직 모름).
+const sameSize = (a, b) => bytesOf(a) > 0 && a.size_bytes === b?.size_bytes && !!a.video === !!b?.video;
+const isOdCell = x => !!x && x.kind !== 'phone' && x.kind !== 'gdrive' && !x.kept;
+export function knownPairs(picked, copies, known = () => false) {
+  const pairs = [], noCopy = [], twins = [], unsurePhone = [], unsureOd = [];
+  const of = x => (copies?.get?.(x.id) || []);
+  for (const x of picked || []) {
+    if (!x) continue;
+    if (x.kind === 'phone') {
+      if (!known(x)) { unsurePhone.push(x); continue; }
+      const o = x.phoneId ? of(x).find(c => isOdCell(c) && c.id && sameSize(x, c)) : null;
+      if (o) pairs.push({item:x, copy:o}); else noCopy.push(x);
+    } else if (isOdCell(x)) {
+      if (!known(x)) { unsureOd.push(x); continue; }
+      const p = of(x).find(c => c?.kind === 'phone' && c.phoneId && sameSize(c, x));
+      if (p) twins.push({item:p, copy:x});
+    }
+  }
+  return {pairs:{pairs, noCopy}, twins, unsurePhone, unsureOd};
+}
+// 고른 뒤 뒤에서 찾은 짝(found = pairCheck 답 {pairs, twins}, 못 읽었으면 null)을 아는 짝에 더한다.
+// 못 읽은 쪽은 지우지 않는 쪽으로 본다: 모르는 폰 칸 = 백업 없음, 모르는 원드라이브 칸 = odUnread(완전히 삭제에서 남김 — 폰 원본만 남고 백업이 사라지지 않게).
+export function settlePairs(k, found) {
+  const fp = found?.pairs, ft = found?.twins;
+  const pairs = {pairs:[...k.pairs.pairs, ...(fp?.pairs || [])], noCopy:[...k.pairs.noCopy, ...(k.unsurePhone.length ? (fp ? fp.noCopy : k.unsurePhone) : [])]};
+  const twins = [...k.twins, ...(Array.isArray(ft) ? ft : [])];
+  return {pairs, twins, odUnread:k.unsureOd.length && !Array.isArray(ft) ? k.unsureOd : []};
+}
 // 고르기 창 글(시안 확정 00:27). S52-06 PHOTO-폰지우기안전장치: backed = 서버(copy-check)가 원드라이브 사본을 다시 확인한 폰 칸 id(Set).
 // 백업 없음(backed 밖 폰 칸)은 공간만 비우기에서 빠지고, 완전히 지우기에서도 기본으로 빠진다(체크 한 줄을 켜야만 함께). 장수 옆에 용량.
 // backed를 주지 않으면 plan.space(짝 찾기 결과)를 백업으로 본다(단위 시험용 — 화면은 늘 서버 확인 결과를 준다).
 const sizeTail = bytes => (sizeText(bytes) ? ` · ${sizeText(bytes)}` : '');
-export function deleteChoices(plan, backed = null) {
+// 요청 4249: unsure = {phone, od} — 짝을 아직 모르는 칸(knownPairs). 고른 뒤 뒤에서 찾으므로 '폰 공간만 비우기' 후보로 세고(원드라이브에 원본이
+// 있는 것만 비운다는 안내 그대로, 실제 장수는 끝난 뒤 한 줄), 모르는 폰 칸은 백업 없음으로 세지 않는다(뒤에서 백업이 없다고 나오면 체크했을 때만 삭제).
+export function deleteChoices(plan, backed = null, unsure = null) {
   const has = backed || new Set(plan.space.map(p => p.item.id));
+  const uPh = unsure?.phone || [], uOd = unsure?.od || [], uIds = new Set(uPh.map(x => x.id));
   const space = plan.space.filter(p => has.has(p.item.id)).map(p => p.item);
-  const bare = plan.phone.filter(x => !has.has(x.id));
+  const bare = plan.phone.filter(x => !has.has(x.id) && !uIds.has(x.id));
   const twinIds = new Set(plan.twinOf?.values?.() || []);
   const allBytes = totalBytes(plan.phone.filter(x => !twinIds.has(x.id))) + totalBytes(plan.od) + totalBytes(plan.gd), bareBytes = totalBytes(bare);
-  const fullN = plan.full - bare.length;
+  const fullN = plan.full - bare.length, spaceN = space.length + uPh.length + uOd.length;
   return {
-    space:{label:`폰 공간만 비우기 · ${space.length}장${sizeTail(totalBytes(space))}`, note:'원드라이브에 원본이 있는 사진만. 목록에 남고, 나중에 [폰으로 되돌리기]로 제자리에'},
+    space:{label:`폰 공간만 비우기 · ${spaceN}장${sizeTail(totalBytes(space) + totalBytes(uPh) + totalBytes(uOd))}`, note:'원드라이브에 원본이 있는 사진만. 목록에 남고, 나중에 [폰으로 되돌리기]로 제자리에'},
     full:{label:`완전히 삭제 · ${fullN}장${sizeTail(Math.max(0, allBytes - bareBytes))}`, labelChecked:`완전히 삭제 · ${plan.full}장${sizeTail(allBytes)}`, needCheck:fullN <= 0,
       note:'폰과 원드라이브 둘 다 휴지통으로(30일 안엔 되살리기). 목록에서 사라짐'},
-    foot:bare.length ? `백업 없음 ${bare.length}장(원드라이브에서 같은 사진을 못 찾음)은 기본으로 삭제하지 않아요` : '',
-    check:bare.length ? `백업 없음 ${bare.length}장${sizeTail(bareBytes)}도 완전히 삭제에 넣기` : '',
-    spaceCount:space.length, bare:bare.length,
+    foot:bare.length ? `백업 없음 ${bare.length}장(원드라이브에서 같은 사진을 못 찾음)은 기본으로 삭제하지 않아요`
+      : uPh.length ? '원드라이브에 같은 사진이 없으면 기본으로 삭제하지 않아요' : '',
+    check:bare.length ? `백업 없음 ${bare.length}장${sizeTail(bareBytes)}도 완전히 삭제에 넣기` : uPh.length ? '백업이 없는 사진도 완전히 삭제에 넣기' : '',
+    spaceCount:spaceN, bare:bare.length,
   };
 }
 // S52-06: 지울 폰 칸을 백업 있음(서버가 사본을 확인 — copyOf에 있음)과 백업 없음으로 나눈다.
