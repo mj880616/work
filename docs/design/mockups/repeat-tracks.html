@@ -57,6 +57,27 @@ h1{font-size:15px;margin:0 0 4px}
 .mcal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;font-size:11px}
 .mcal div{background:#fff;border:1px solid #f0eff4;min-height:44px;padding:2px 4px;color:#666}
 .pt{display:inline-block;width:5px;height:5px;border-radius:50%;background:#9bbfa4;margin-right:1px}
+.st{display:flex;align-items:center;gap:6px;font-size:12px;padding:3px 0;border-top:1px solid #f0eff4}
+.st .k{color:var(--sub);width:16px;text-align:right;font-size:11px}
+.stp{display:inline-flex;align-items:center;border:1px solid #dcdae3;border-radius:6px;overflow:hidden}
+.stp button{border:0;background:#f6f5f9;width:22px;height:22px;font:inherit;color:#555;cursor:pointer;padding:0}
+.stp span{min-width:40px;text-align:center;font-size:12px}
+.ex{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12.5px}
+.ex b{font-size:12.5px}.ex .v{margin-left:auto;font-size:11.5px;color:var(--ok)}
+.lk{border:0;background:none;color:var(--acc);font:inherit;font-size:12px;padding:2px 0;cursor:pointer}
+.tag{display:inline-block;font-size:10px;color:var(--sub);border:1px solid #e2e0e8;border-radius:8px;padding:0 5px;margin-left:4px;vertical-align:1px}
+.spark{display:flex;align-items:flex-end;gap:2px;height:22px;margin-left:auto}
+.spark i{display:block;width:5px;background:#c9c2e0;border-radius:1px}
+.spark i.t{background:var(--acc)}
+.photo{width:56px;height:56px;border-radius:8px;background:linear-gradient(135deg,#e8e2d6,#d9cfbd);flex:none;display:flex;align-items:center;justify-content:center;font-size:10px;color:#8a7f6a}
+.fd{display:flex;align-items:center;gap:6px;font-size:12px;padding:4px 0;border-top:1px solid #f0eff4}
+.fd .q{color:var(--sub)}.fd .c{margin-left:auto;color:#555;font-size:11.5px}
+.tot{display:flex;gap:8px;font-size:12px;margin-top:6px;padding-top:6px;border-top:1px solid var(--line);color:#444}
+.tot b{color:var(--ink)}
+.toast{position:absolute;left:12px;right:12px;bottom:60px;background:#3a3742;color:#fff;border-radius:8px;padding:7px 10px;font-size:12px;display:flex;align-items:center}
+.toast .lk{color:#cfc6f0;margin-left:auto}
+.chip.sm{padding:2px 7px;font-size:11.5px}
+.seg{display:flex;gap:4px;margin:6px 0 2px}
 @media (max-width:900px){.pc{grid-template-columns:1fr}.side{display:none}.right{border-left:0;border-top:1px solid var(--line)}}
 @media (max-width:440px){body{padding:8px}.ph{border-radius:0;width:100%}}
 </style></head><body>
@@ -144,11 +165,98 @@ h1{font-size:15px;margin:0 0 4px}
  </div>
 </div>
 
+
+<h1 style="margin-top:22px">2판 — 운동·식사·음주 빠른 입력 (폰 412, 가짜 자료)</h1>
+<p class="note">설계 2-2·5-3·5-4·11~13절. 칩 한 번이 기본, 칸은 자리를 떠나면 저장([저장] 단추 없음). ‒＋·[+세트]·[맥주 +1]은 시안 안에서만 움직임. 음식·종목 이름은 일반 예시.</p>
+<div class="row">
+ <div><div class="cap">⑤ 웨이트 — 종목·세트 빠른 입력</div>
+  <div class="ph">
+   <div class="top"><b>12.12 (토)</b> 오늘</div>
+   <div class="tabs"><span class="on">하루</span><span>일정</span><span>노트</span></div>
+   <div class="box"><div class="trk"><span class="h">꾸준히</span><span class="n">1/2</span>
+    <span class="chip done">✓ 웨이트</span><span class="chip">달리기</span><span class="chip">식사</span><span class="chip">맥주</span><span class="more">›</span></div>
+    <div class="seg"><span class="chip sm done">스쿼트</span><span class="chip sm">벤치프레스</span><span class="chip sm">데드리프트</span><span class="chip sm">턱걸이</span><button class="lk">+종목</button></div>
+    <div class="ex"><b>스쿼트</b><span class="mini">지난번 그대로</span><span class="v" id="vol">볼륨 2,400kg</span></div>
+    <div id="sets">
+     <div class="st"><span class="k">1</span><span class="stp"><button data-d="-2.5">‒</button><span data-kg>60kg</span><button data-d="2.5">＋</button></span><span class="stp"><button data-r="-1">‒</button><span data-reps>8회</span><button data-r="1">＋</button></span></div>
+     <div class="st"><span class="k">2</span><span class="stp"><button data-d="-2.5">‒</button><span data-kg>60kg</span><button data-d="2.5">＋</button></span><span class="stp"><button data-r="-1">‒</button><span data-reps>8회</span><button data-r="1">＋</button></span></div>
+     <div class="st"><span class="k">3</span><span class="stp"><button data-d="-2.5">‒</button><span data-kg>60kg</span><button data-d="2.5">＋</button></span><span class="stp"><button data-r="-1">‒</button><span data-reps>8회</span><button data-r="1">＋</button></span></div>
+     <div class="st"><span class="k">4</span><span class="stp"><button data-d="-2.5">‒</button><span data-kg>60kg</span><button data-d="2.5">＋</button></span><span class="stp"><button data-r="-1">‒</button><span data-reps>8회</span><button data-r="1">＋</button></span></div>
+     <div class="st"><span class="k">5</span><span class="stp"><button data-d="-2.5">‒</button><span data-kg>60kg</span><button data-d="2.5">＋</button></span><span class="stp"><button data-r="-1">‒</button><span data-reps>8회</span><button data-r="1">＋</button></span></div>
+    </div>
+    <div class="inl" style="margin-top:4px"><button class="lk" id="addset">+세트(윗줄 복사)</button><span style="margin-left:auto" id="setsum">60kg × 8회 × 5세트</span></div>
+   </div>
+   <div class="box"><div class="sec">스쿼트 추이 · 최근 12회</div>
+    <div class="ex" style="margin:0"><span class="mini">최고 65kg · 최고 볼륨 2,600kg</span><span class="spark"><i style="height:9px"></i><i style="height:11px"></i><i style="height:10px"></i><i style="height:13px"></i><i style="height:12px"></i><i style="height:15px"></i><i style="height:14px"></i><i style="height:16px"></i><i style="height:15px"></i><i style="height:18px"></i><i style="height:20px"></i><i class="t" style="height:18px"></i></span></div>
+    <div class="mini" style="margin-top:4px">이번 주 웨이트 2회 · 스쿼트 4,560kg · 벤치프레스 1,200kg</div></div>
+   <div class="bar"><span>홈</span><span>일정</span><span>노트</span><span>자료실</span><span>⋯</span></div>
+  </div></div>
+
+ <div><div class="cap">⑥ 달리기 — 가민에서 가져온 줄</div>
+  <div class="ph">
+   <div class="top"><b>12.12 (토)</b> 오늘</div>
+   <div class="tabs"><span class="on">하루</span><span>일정</span><span>노트</span></div>
+   <div class="box"><div class="trk"><span class="h">꾸준히</span><span class="n">2/2</span>
+    <span class="chip done">✓ 웨이트</span><span class="chip done">✓ 달리기 <small>5.02km</small></span><span class="chip">식사</span><span class="chip">맥주</span><span class="more">›</span></div>
+    <div class="ex"><b>달리기</b><span class="tag">가민</span><span class="mini">07:10</span><span class="v">⋯</span></div>
+    <div class="inl" style="margin-top:3px;color:var(--ink)">5.02km · 28:04 · <b style="color:var(--ok)">5'35"/km</b> · 심박 152</div>
+    <div class="mini" style="margin-top:3px">한 시간마다 가져옴 · 마지막 08:00 · 고치면 고친 칸만 '고침'</div>
+   </div>
+   <div class="box"><div class="sec">이번 주 달리기·수영</div>
+    <div class="ln" style="border:0">달리기 3회 · 15.2km · 평균 5'41"/km · 가장 긴 6.1km</div>
+    <div class="ln">수영 1회 · 1,000m · 2'05"/100m <span class="tag">가민</span></div>
+    <div class="ln">달리기 4.0km · 23:10 <span class="tag">파일</span> <span class="mini">12.09 · FIT 올림</span></div></div>
+   <div class="box"><div class="sec">가민 연결 <span class="mini">(설정 · 운영자 작업공간만)</span></div>
+    <div class="ln" style="border:0">연결됨 · 312일 남음 <button class="lk" style="margin-left:6px">지금 가져오기</button></div>
+    <div class="mini">키는 서버에만 · 다시 보이지 않음 · 끊기면 [파일로 가져오기]</div></div>
+   <div class="bar"><span>홈</span><span>일정</span><span>노트</span><span>자료실</span><span>⋯</span></div>
+  </div></div>
+
+ <div><div class="cap">⑦ 식사 — 사진 한 장 · 하루 합계 한 줄</div>
+  <div class="ph">
+   <div class="top"><b>12.12 (토)</b> 오늘</div>
+   <div class="tabs"><span class="on">하루</span><span>일정</span><span>노트</span></div>
+   <div class="box"><div class="trk"><span class="h">꾸준히</span><span class="n">2/2</span>
+    <span class="chip done">✓ 웨이트</span><span class="chip done">✓ 달리기</span><span class="chip done">✓ 식사 <small>1,240kcal</small></span><span class="chip">맥주</span><span class="more">›</span></div>
+    <div class="seg"><span class="chip sm">아침</span><span class="chip sm done">점심</span><span class="chip sm">저녁</span><span class="chip sm">간식</span></div>
+    <div style="display:flex;gap:8px;margin-top:6px">
+     <div class="photo">사진</div>
+     <div style="flex:1;min-width:0">
+      <div class="fd" style="border:0">비빔밥 <span class="q">½인분</span><span class="tag">추정</span><span class="c">300kcal · 탄45 단10 지8</span></div>
+      <div class="fd">된장국 <span class="q">1인분</span><span class="c">90kcal · 탄8 단6 지3</span></div>
+      <div class="fd"><button class="lk">+ 음식 찾기</button><span class="c" style="color:var(--sub)">½ · 1 · 1½ · 2인분</span></div>
+     </div></div>
+    <div class="tot">오늘 <b>1,240kcal</b> · 탄 170 · 단 62 · 지 35g<span style="margin-left:auto" class="mini">3끼</span></div>
+   </div>
+   <div class="box"><div class="sec">Claude 대화로 넣은 줄</div>
+    <div class="mini">사진을 Claude 대화에 올림 → Claude가 표로 보여 줌 → 확인 → 연결 도구로 저장. '추정'은 앱에서 칸을 고치면 사라짐. 앱 안은 AI 없음(공개 영양 자료표로 계산).</div></div>
+   <div class="bar"><span>홈</span><span>일정</span><span>노트</span><span>자료실</span><span>⋯</span></div>
+  </div></div>
+
+ <div><div class="cap">⑧ 음주 — 한 번 누르기</div>
+  <div class="ph">
+   <div class="top"><b>12.12 (토)</b> 오늘</div>
+   <div class="tabs"><span class="on">하루</span><span>일정</span><span>노트</span></div>
+   <div class="box"><div class="trk"><span class="h">꾸준히</span><span class="n">2/2</span>
+    <span class="chip done">✓ 웨이트</span><span class="chip done">✓ 달리기</span><span class="chip done">✓ 식사</span><button class="chip" id="drink">맥주</button><span class="chip sm" style="padding:2px 5px">▾</span><span class="more">›</span></div>
+    <div class="mini" style="margin-top:5px">맥주는 '기록만' — 목표·연속·알림 없음, n/m 셈에 안 들어감(식사도 같음)</div>
+   </div>
+   <div class="box"><div class="sec">이번 주</div>
+    <div class="ln" style="border:0" id="wk">맥주 2잔 · 소주 1병 · 1일</div>
+    <div class="ln mini">월 화 수 목 금 토 일 — <span class="dots" style="display:inline-flex;vertical-align:middle"><i></i><i></i><i class="y"></i><i></i><i></i><i class="t" id="today"></i><i></i></span></div></div>
+   <div class="box"><div class="sec">종류 바꾸기 [▾]</div>
+    <div class="seg"><span class="chip sm done">맥주</span><span class="chip sm">소주</span><span class="chip sm">와인</span><span class="chip sm">막걸리</span><span class="chip sm">기타</span></div>
+    <div class="seg"><span class="chip sm done">잔</span><span class="chip sm">병</span><span class="chip sm">캔</span></div></div>
+   <div class="toast" id="tst" style="display:none"><span id="tstx">맥주 1잔 더함</span><button class="lk" id="undo">되돌리기</button></div>
+   <div class="bar"><span>홈</span><span>일정</span><span>노트</span><span>자료실</span><span>⋯</span></div>
+  </div></div>
+</div>
 <div class="row" style="margin-top:16px"><div class="legend">
 <b>읽는 법</b><br>
 ① 홈 [하루] 맨 위 한 줄: 칩 한 번 = 체크/풀기. 기록 칸(숫자·시간)이 있으면 칩 아래 작은 칸이 열리지만 안 넣어도 체크는 남음. 다 하면 '꾸준히 3/3 ✓' 한 줄로 접힘.<br>
 ② [›]·칩 길게 = 시트(폰) / 옆 창(PC): 것마다 이번 달 격자·숫자, 지난 날 넣고 빼기, 만들기·고치기, 알림.<br>
 ③ 하루 기록·앱 달력·정리는 같은 체크를 <b>읽어서 보여 주기만</b>. 구글 캘린더에는 쓰지 않음.<br>
+⑤~⑧(2판): 웨이트는 종목 칩 = 지난번 세트 그대로, [+세트] = 윗줄 복사, 볼륨 = Σ무게×횟수. 달리기는 가민·파일에서 온 줄에 출처 꼬리표. 식사는 사진 한 장 + 음식 줄 + 하루 합계 한 줄, 추정은 '추정' 꼬리표. 음주는 칩 한 번 = 지난번 종류 1잔, [되돌리기], 주간 합만.<br>
 새 메뉴 없음 · 축하 효과·배지 없음 · 톤다운 초록 한 가지.
 </div></div>
 
@@ -160,5 +268,22 @@ function wire(id,cnt){const box=document.getElementById(id);if(!box)return;
   const all=box.querySelectorAll('[data-c]'),d=box.querySelectorAll('[data-c].done');
   document.getElementById(cnt).textContent=d.length+'/'+all.length;}));}
 wire('trk1','cnt1');wire('trk2','cnt2');
+// 2판: 세트 ‒＋·+세트·볼륨, 음주 +1·되돌리기
+const setsBox=document.getElementById('sets');
+function recalc(){const rows=[...setsBox.querySelectorAll('.st')];let v=0;const sig=new Set();
+ rows.forEach((r,i)=>{r.querySelector('.k').textContent=i+1;const kg=parseFloat(r.querySelector('[data-kg]').textContent),re=parseInt(r.querySelector('[data-reps]').textContent);v+=kg*re;sig.add(kg+'/'+re);});
+ document.getElementById('vol').textContent='볼륨 '+v.toLocaleString()+'kg';
+ const f=rows[0];document.getElementById('setsum').textContent=sig.size===1&&f?(parseFloat(f.querySelector('[data-kg]').textContent)+'kg × '+parseInt(f.querySelector('[data-reps]').textContent)+'회 × '+rows.length+'세트'):rows.length+'세트';}
+setsBox.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=b.closest('.st');
+ if(b.dataset.d){const el=r.querySelector('[data-kg]');el.textContent=Math.max(0,parseFloat(el.textContent)+parseFloat(b.dataset.d))+'kg';}
+ if(b.dataset.r){const el=r.querySelector('[data-reps]');el.textContent=Math.max(1,parseInt(el.textContent)+parseInt(b.dataset.r))+'회';}
+ recalc();});
+document.getElementById('addset').addEventListener('click',()=>{const rows=setsBox.querySelectorAll('.st');setsBox.appendChild(rows[rows.length-1].cloneNode(true));recalc();});
+let beer=0;const dk=document.getElementById('drink'),tst=document.getElementById('tst');
+function drawBeer(){dk.textContent=beer?('✓ 맥주 '+beer+'잔'):'맥주';dk.classList.toggle('done',beer>0);
+ document.getElementById('wk').textContent='맥주 '+(2+beer)+'잔 · 소주 1병 · '+(beer?2:1)+'일';document.getElementById('today').classList.toggle('y',beer>0);}
+dk.addEventListener('click',()=>{beer++;drawBeer();document.getElementById('tstx').textContent='맥주 1잔 더함';tst.style.display='flex';});
+document.getElementById('undo').addEventListener('click',()=>{if(beer>0)beer--;drawBeer();tst.style.display='none';});
+
 </script>
 </body></html>
