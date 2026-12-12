@@ -16,6 +16,7 @@
 | `X-Content-Type-Options` | `nosniff` | 같음 | 파일 형식과 다르게 해석해 스크립트·스타일로 실행하는 것 방지 |
 
 - 막는 CSP는 `frame-ancestors` 한 줄뿐이다. 1단계 정책 전체(`WEB2_CSP`)는 계속 `Content-Security-Policy-Report-Only`(첫 화면·로그인 화면)다. 두 헤더는 따로 평가된다.
+- **OPS1(요청 3646) 2단계 첫 판**: 첫 화면·로그인 화면의 막는 CSP는 `WEB2_ENFORCE_CSP`(`script-src`·`script-src-attr`·`worker-src`·`object-src`·`base-uri`·`frame-ancestors`, 값은 1단계와 같음)로 바뀐다. 다른 `/work/app/**` 응답은 그대로 `frame-ancestors 'self'`. 아래 4절 4번.
 - 같은 주소 안 칸막이는 그대로 된다: 내 업무 현황(`app/my-work.html`의 `src="../"`), HWP 편집기(`app/hwp-frame.js`, Web2 화면이 같은 주소의 studio를 연다. studio 안에는 다시 iframe이 없다). srcdoc 칸막이는 주소를 불러오지 않으므로 헤더와 무관하다.
 - 폰 앱(`android-app`)은 WebView에서 `bokdoong.com/work/app/`을 최상위로 연다(iframe 아님). SAMEORIGIN의 영향이 없다. 바구니 PC·윈도 앱도 Web2를 iframe으로 띄우지 않는다.
 - Web2 밖(공유 페이지 `/work/share/`, Web1)에는 이번 헤더를 붙이지 않는다. 공유 페이지는 자기 meta CSP가 있다.
@@ -42,7 +43,7 @@
    - **I-5 구현(S70-55, 배포 대기)**: 두 안 중 **Supabase 표**로 한다. E2E만으로는 실기기(폰 앱·삼성 인터넷·확장 프로그램)에서만 생기는 위반을 못 보기 때문이다. 받는 곳은 설계 예의 Worker 경로 대신 **Edge 함수 `csp-report`**(verify_jwt=false)로 직접 보낸다 — Worker 로그를 꺼 둔 채로 두고, 저장에 쓰는 service_role 열쇠를 Worker에 넣지 않기 위해서다(보고는 `connect-src`와 무관하다). 보고 전용 CSP 끝에 `report-uri <함수 주소>; report-to web2-csp`, 같은 두 화면 응답에 `Reporting-Endpoints: web2-csp="<함수 주소>"`를 붙인다(`cloudflare/web2-csp.mjs`). 함수는 지시어(정해진 목록)·막힌 주소의 출처(origin) 또는 낱말(inline·eval·data·blob·extension·other)·개수만 넘기고, 표 `app_csp_reports`(migration `20261125220000_csp_reports`)는 서울 날짜·지시어·출처별 한 줄에 개수를 더한다(한 날 300줄 넘으면 그 지시어의 `other`로). 쿼리·경로·토큰·사용자 id·문서 주소·코드 조각은 어디에도 남지 않는다. 숫자는 CC가 읽기 전용 SQL로 본다. 적용 순서: DB → Edge 첫 배포 → Worker 배포.
 2. **위반 0 확인 기간**: 실사용 1~2주 + 기존 E2E(`tests/app-e2e/web2-csp-report-only.spec.mjs`, 16개 메뉴 위반 0개).
 3. **스타일 정리**: `style-src 'unsafe-inline'` 대상(화면 코드 `style=` 약 50곳, JS가 만드는 `<style>` 7곳, 편집기·KaTeX·mermaid). 막는 단계 첫 판은 `'unsafe-inline'`을 유지하고 스크립트 쪽만 막는다.
-4. **스크립트 쪽 enforce**: `Content-Security-Policy`로 `script-src 'self' <테마 해시> 'wasm-unsafe-eval'`, `script-src-attr 'none'`, `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'self'`부터. 같은 문자열을 E2E가 막는 헤더로 붙여 16개 메뉴를 다시 돈다.
+4. **스크립트 쪽 enforce**(OPS1에서 구현, `docs/design/ops-cleanup-3646.md` ①): 먼저 HTML 보기 칸막이를 srcdoc에서 같은 주소 안쪽 문서(`app/html-frame-host.html`)로 옮겼다(srcdoc은 부모 CSP를 물려받아 HTML 속 스크립트가 멈춤). `worker-src`도 함께 막는다(없으면 작업자가 `script-src`로 판정돼 blob: 작업자가 막힘). 보고 지시어는 막는 정책에 넣지 않는다(같은 값이 보고 전용 정책에 있어 한 번만 보고). 원래 계획: `Content-Security-Policy`로 `script-src 'self' <테마 해시> 'wasm-unsafe-eval'`, `script-src-attr 'none'`, `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'self'`부터. 같은 문자열을 E2E가 막는 헤더로 붙여 16개 메뉴를 다시 돈다.
 5. **나머지 지시어 enforce**: `connect-src`·`img-src`·`media-src`(원드라이브 주소 묶음 실기기 확인 뒤), `form-action`.
 6. **범위 넓히기**: 첫 화면·로그인 → `/work/app/` 나머지 HTML(my-work, onedrive-return, native-callback). HWP studio는 외부 라이브러리라 별도 판단.
 

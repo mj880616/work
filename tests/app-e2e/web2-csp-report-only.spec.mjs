@@ -1,10 +1,11 @@
 // SEC-Web2CSP 1단계(보고만 하기): 운영 Worker(cloudflare/bokdoong-router.mjs)가 Web2 첫 화면·로그인 화면에 붙이는
-// Content-Security-Policy-Report-Only 헤더(cloudflare/web2-csp.mjs)를 시험 서버 응답에도 똑같이 붙이고,
-// 로그인 → 15개 메뉴를 한 바퀴 여는 동안 CSP 위반(securitypolicyviolation)이 0개인지 본다. 가짜 서버(filter-chip-fixture)만 쓴다.
+// Content-Security-Policy-Report-Only 헤더(cloudflare/web2-csp.mjs)와, OPS1(#3646) 2단계 첫 판의 막는 헤더(스크립트 쪽, WEB2_ENFORCE_CSP)를
+// 시험 서버 응답에도 똑같이 붙이고, 로그인 → 13개 메뉴를 한 바퀴 여는 동안 CSP 위반(securitypolicyviolation)이 0개인지 본다. 가짜 서버(filter-chip-fixture)만 쓴다.
+// 파일 이름은 시험 고르기(scripts/ci/e2e-select.mjs) 대응을 바꾸지 않으려고 그대로 둔다.
 import {test, expect} from '@playwright/test';
 import {appOrigin} from './helpers/test-origin.mjs';
 import {baseState, mockApp, signIn} from './helpers/filter-chip-fixture.mjs';
-import {WEB2_REFERRER_POLICY, web2Csp} from '../../cloudflare/web2-csp.mjs';
+import {WEB2_ENFORCE_CSP, WEB2_REFERRER_POLICY, web2Csp} from '../../cloudflare/web2-csp.mjs';
 
 // 운영과 같은 정책이되, 보고 받는 주소만 시험 서버로 바꾼다(위반을 일부러 일으키는 시험이 운영 Edge로 보고를 보내지 않게).
 const WEB2_CSP = web2Csp(`${appOrigin}/__csp-report-test`);
@@ -26,7 +27,8 @@ async function withReportOnlyCsp(page) {
   await page.route(url => url.origin === appOrigin && PAGES.has(url.pathname), async route => {
     const response = await route.fetch();
     served.push(new URL(route.request().url()).pathname);
-    await route.fulfill({response, headers: {...response.headers(), 'content-security-policy-report-only': WEB2_CSP, 'referrer-policy': WEB2_REFERRER_POLICY}});
+    await route.fulfill({response, headers: {...response.headers(), 'content-security-policy': WEB2_ENFORCE_CSP,
+      'content-security-policy-report-only': WEB2_CSP, 'referrer-policy': WEB2_REFERRER_POLICY}});
   });
   return {violations, served};
 }
@@ -51,6 +53,19 @@ test('보고 장치 확인: 정책 밖 주소는 위반으로 잡히되 막히�
   await expect(page.locator('#appView')).toBeVisible();
 });
 
+// OPS1 2단계 첫 판: 스크립트 쪽은 실제로 막힌다(끼워 넣은 인라인 스크립트·on…= 속성이 돌지 않음). 화면은 그대로 동작한다.
+test('막는 장치 확인: 정책 밖 인라인 스크립트는 막히고(enforce) 화면은 그대로', async ({page}) => {
+  const {violations} = await boot(page, 412, 915);
+  expect(violations).toEqual([]);
+  await page.evaluate(() => {
+    const s = document.createElement('script'); s.textContent = 'window.__cspInlineRan = true;'; document.head.append(s);
+    const b = document.createElement('img'); b.setAttribute('onerror', 'window.__cspAttrRan = true'); b.src = 'data:,x'; document.body.append(b);
+  });
+  await expect.poll(() => violations.filter(v => v.disposition === 'enforce').map(v => v.directive).sort()).toEqual(['script-src-attr', 'script-src-elem']);
+  expect(await page.evaluate(() => [window.__cspInlineRan === true, window.__cspAttrRan === true])).toEqual([false, false]);
+  await expect(page.locator('#appView')).toBeVisible();
+});
+
 for (const [width, height] of [[412, 915], [1280, 900]]) {
   test(`${width}px: 로그인과 15개 메뉴를 한 바퀴 여는 동안 CSP 위반 0개`, async ({page}) => {
     test.setTimeout(900000);
@@ -71,7 +86,7 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
       }
     }
     const lines = violations.map(v => `${v.page} ${v.directive} ${v.blocked} ${v.source} ${v.sample}`.trim());
-    // 한 번에 둘 다 보이게: 열리지 않은 메뉴와 CSP 위반(보고 전용 정책 기준).
+    // 한 번에 둘 다 보이게: 열리지 않은 메뉴와 CSP 위반(막는 정책·보고 전용 정책 모두).
     expect({missed, violations: lines}).toEqual({missed: [], violations: []});
     expect(opened).toEqual(VIEWS);
   });
