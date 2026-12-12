@@ -2456,7 +2456,7 @@ body.addEventListener('pointerdown', e => {
     if (!multiTouchActive()) drag = {anchor:item.id, x:was.x, y:was.y, base:new Set(select.items), add:true, on:false, id:pid, held:true};
   });
 });
-// STAB-사진삭제단추(#4247): 꾹 누르기는 누른 시각·뗀 시각(event.timeStamp)으로 정한다. 타이머(HOLD_MS)는 떼기 전에 고르기를 시작하는 빠른 길일 뿐이다.
+// STAB-사진삭제단추(이슈 4247): 꾹 누르기는 누른 시각·뗀 시각(event.timeStamp)으로 정한다. 타이머(HOLD_MS)는 떼기 전에 고르기를 시작하는 빠른 길일 뿐이다.
 // 원인(사실, 재현함): 화면이 긴 작업으로 바쁜 사이에 타이머 시각과 손 떼기가 함께 지나면, 브라우저는 입력(pointerup)을 타이머보다 먼저 처리해
 // 꾹 누르기가 취소됐다(0.7초 눌러도 고르기가 안 됨 → [삭제] 막대가 안 열림). 그래서 손을 뗄 때 HOLD_MS 넘게 눌렀으면 아직 안 돈 꾹 누르기를 그 자리에서 한 번 부른다.
 function startHold(b, e, fire) {
