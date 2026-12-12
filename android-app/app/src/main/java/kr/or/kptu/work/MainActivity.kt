@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.speech.RecognizerIntent
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -32,6 +33,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.ContextCompat
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -86,6 +90,25 @@ class MainActivity : ComponentActivity() {
     @Volatile private var alive = true
     /** WIDGET-여러개 ①: 쓰기 창 다리(app/phone-widget-write.js가 write:hello로 알림). 새 화면을 열기 시작하면 버린다. */
     private var writeReply: JavaScriptReplyProxy? = null
+    /**
+     * REC-말로남기기(요청 #4213): 받아쓰기 창이 돌려준 글(웹에 보낼 다리 글, VoiceRules). 웹2 화면이 다리를 붙이면(write:hello·voice:listen) 보내고 지운다.
+     * 메모리에만 둔다(폰에 저장하지 않음). voiceReply: 홈 [말] 단추가 'voice:listen'을 보낸 다리. voiceFromWidget: 위젯·바로가기로 왔으면 창을 닫을 때 앱을 뒤로 보낸다.
+     */
+    private var voicePending: String? = null
+    private var voiceReply: JavaScriptReplyProxy? = null
+    private var voiceFromWidget = false
+    private var voiceListening = false
+    private val voiceAsk = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        voiceListening = false
+        val message = VoiceRules.resultMessage(result.resultCode, result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS))
+        if (message == null) {
+            // 받아쓰기 창을 뒤로가기로 닫음: 위젯·바로가기로 왔으면 앱도 뒤로(홈 화면으로), 앱 안 [말]이면 보던 화면 그대로.
+            if (voiceFromWidget) { voiceFromWidget = false; moveTaskToBack(true) }
+            return@registerForActivityResult
+        }
+        voicePending = message
+        flushVoice()
+    }
     /** APP-스스로업데이트: 업데이트 상태가 바뀌면 위쪽 줄을 다시 그린다. */
     private val updateListener: () -> Unit = { ui.post { renderUpdate() } }
     /** [닫기]를 누른 상태(그 상태가 바뀌면 다시 보인다). */
@@ -307,6 +330,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) loadFromIntent(intent)
         ReopenBook.log.expect(reopenKind, System.currentTimeMillis())
         if (savedInstanceState == null) checkForUpdate(force = true)
+        if (savedInstanceState == null) publishVoiceShortcut()
     }
 
     // 요청 3639 ①: 키보드가 보낸 그림(삼성·구글 키보드 클립보드 사진, 그림 키보드)을 웹 화면 지금 글 칸에 붙여넣기(파일 하나)로 넘긴다 —
@@ -352,8 +376,9 @@ class MainActivity : ComponentActivity() {
             setSupportMultipleWindows(false)
             cacheMode = WebSettings.LOAD_DEFAULT
             // 웹은 이 표시로 앱인지 안다(native-google-return.js, native-back-guard.js, google-tasks.js).
+            // REC-말로남기기: 받아쓰기 다리(voice:)가 있는 판은 " KPTUVoice/1"을 붙인다 — 웹 홈 [말] 단추는 이 표시가 있을 때만 처음부터 그린다.
             // S62-34: 플레이 판은 뒤에 " WorkOnPlay"를 붙인다(native-google-return.js가 로그인 복귀를 플레이 판으로 돌린다). github 판은 그대로.
-            userAgentString = "$userAgentString KPTUAndroid/${BuildConfig.VERSION_NAME}${BuildConfig.UA_MARK}"
+            userAgentString = "$userAgentString KPTUAndroid/${BuildConfig.VERSION_NAME}${VoiceRules.UA}${BuildConfig.UA_MARK}"
         }
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
 
@@ -371,7 +396,8 @@ class MainActivity : ComponentActivity() {
                 else if (data.startsWith("out:")) onShareOutMessage(data, reply)
                 else if (data.startsWith("up:")) onUploadMessage(data, reply)
                 else if (data.startsWith("push:")) onPushMessage(data, reply)
-                else if (data == "write:hello") writeReply = reply
+                else if (data == "write:hello") { writeReply = reply; flushVoice() }
+                else if (data.startsWith("voice:")) onVoiceMessage(data, reply)
                 else if (data == "pull:on" || data == "pull:off") pullOn = data == "pull:on"
                 else if (data.startsWith("reopen:")) onReopenMessage(data, reply)
                 else if (data.startsWith("update:")) onUpdateMessage(data, reply)
@@ -437,6 +463,7 @@ class MainActivity : ComponentActivity() {
                 // 새 화면을 열기 시작하면 앞 화면의 '로그인됨'·쓰기 창 다리는 더 쓰지 않는다.
                 readyReply = null
                 writeReply = null
+                voiceReply = null
                 photoReply = null
                 filesReply = null
                 pushReply = null
@@ -499,6 +526,12 @@ class MainActivity : ComponentActivity() {
             // WIDGET-여러개 ①: 홈 위젯 쓰기 칸. 웹이 ?write=를 읽어 상단 [+ 추가]와 같은 창을 연다. 모르는 종류는 첫 화면.
             val kind = WidgetActions.writeKind(intent?.getStringExtra(WidgetActions.EXTRA_KIND))
             load(if (kind == null) ShellRules.HOME else WidgetActions.writeUrl(kind), "widget")
+            return
+        }
+        if (intent?.action == WidgetActions.ACTION_VOICE) {
+            // REC-말로남기기: 위젯 [말]·바로가기. 웹2 첫 화면을 여는 동안 받아쓰기 창을 먼저 띄운다(받은 글은 화면이 준비되면 넘김).
+            load(ShellRules.HOME, "widget")
+            startVoice(fromWidget = true)
             return
         }
         if (intent?.action == PushRules.ACTION_OPEN) {
@@ -570,6 +603,12 @@ class MainActivity : ComponentActivity() {
         }
         if (intent.action == WidgetActions.ACTION_WRITE) {
             openWrite(WidgetActions.writeKind(intent.getStringExtra(WidgetActions.EXTRA_KIND)))
+            return
+        }
+        if (intent.action == WidgetActions.ACTION_VOICE) {
+            // REC-말로남기기: 떠 있는 화면은 다시 열지 않는다(쓰던 글이 남음). 웹2가 아니면 첫 화면.
+            if (!ShellRules.isInternalApp(webView.url)) load(ShellRules.HOME, "widget")
+            startVoice(fromWidget = true)
             return
         }
         if (intent.action == WeekWidget.ACTION_DAY) {
@@ -903,6 +942,76 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (!postWrite(WidgetActions.writeMessage(kind))) load(WidgetActions.writeUrl(kind), "widget")
+    }
+
+    /**
+     * REC-말로남기기: 폰의 받아쓰기 창(안드로이드 음성 인식, 시스템 앱)을 연다. 앱은 소리를 받지 않고 마이크 권한도 없다(시스템 창이 듣는다).
+     * 받아쓰기 창이 없는 폰이면 웹에 voice:none을 보내 자판으로 쓰는 같은 창을 열게 한다. 창이 이미 떠 있으면 다시 열지 않는다.
+     */
+    private fun startVoice(fromWidget: Boolean) {
+        if (fromWidget) voiceFromWidget = true
+        if (voiceListening) return
+        val ask = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, VoiceRules.LANGUAGE)
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, VoiceRules.PROMPT)
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        try {
+            voiceListening = true
+            voiceAsk.launch(ask)
+        } catch (_: ActivityNotFoundException) {
+            voiceListening = false
+            voicePending = VoiceRules.NONE
+            flushVoice()
+        } catch (_: Exception) {
+            voiceListening = false
+            voicePending = VoiceRules.NONE
+            flushVoice()
+        }
+    }
+
+    /** 웹2 '말로 남기기' 창(app/voice-write.js)이 보낸 다리 글: 받아쓰기 열기·창 닫음. 다른 값은 무시한다. */
+    private fun onVoiceMessage(data: String, reply: JavaScriptReplyProxy) {
+        when (data) {
+            VoiceRules.LISTEN -> {
+                voiceReply = reply
+                startVoice(fromWidget = false)
+            }
+            VoiceRules.DONE -> if (voiceFromWidget) {
+                voiceFromWidget = false
+                moveTaskToBack(true)
+            }
+        }
+    }
+
+    /** 받은 글을 웹2 화면에 넘긴다(다리가 아직 없으면 화면이 다리를 붙일 때 다시 부른다). 넘기면 메모리에서 지운다. */
+    private fun flushVoice() {
+        val message = voicePending ?: return
+        if (!VoiceRules.isOutgoing(message)) { voicePending = null; return }
+        if (!ShellRules.isInternalApp(webView.url) || ShellRules.isLoginPage(webView.url)) return
+        for (reply in listOfNotNull(voiceReply, writeReply)) {
+            try {
+                reply.postMessage(message)
+                voicePending = null
+                return
+            } catch (_: Exception) {
+                if (reply === voiceReply) voiceReply = null else writeReply = null
+            }
+        }
+    }
+
+    /** REC-말로남기기: 앱 아이콘을 꾹 누르면 보이는 바로가기 '말로 남기기'(위젯 [말]과 같은 길). 실패해도 앱은 그대로 연다. */
+    private fun publishVoiceShortcut() {
+        try {
+            val open = Intent(this, MainActivity::class.java).setAction(WidgetActions.ACTION_VOICE)
+            val info = ShortcutInfoCompat.Builder(this, VOICE_SHORTCUT)
+                .setShortLabel(VoiceRules.PROMPT)
+                .setIcon(IconCompat.createWithResource(this, R.drawable.widget_tile_voice))
+                .setIntent(open)
+                .build()
+            ShortcutManagerCompat.setDynamicShortcuts(this, listOf(info))
+        } catch (_: Exception) {
+        }
     }
 
     /** 웹2가 떠 있고 위젯 다리(write:hello)가 붙어 있으면 다리로 보낸다. 보냈으면 true. */
@@ -1957,6 +2066,8 @@ class MainActivity : ComponentActivity() {
         const val STATE_WIDGET_LOGIN = "widget_login_since"
         /** 없앤 앱 안 녹음(0.5.40까지)의 알림 종류 이름. 폰 설정에 남지 않게 지울 때만 쓴다. */
         const val OLD_RECORDING_CHANNEL = "recording"
+        /** REC-말로남기기: 앱 바로가기 '말로 남기기' 이름(하나만). */
+        const val VOICE_SHORTCUT = "voice"
         /** 웹2 화면이 뜨고 로그인을 확인해 widget:ready를 보낼 때까지(앱이 꺼져 있었으면 화면을 처음 여는 시간 포함). */
         const val READY_WAIT_MS = 12_000L
         /** widget:mint 뒤 봉인이 올 때까지. */
