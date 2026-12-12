@@ -27,6 +27,7 @@ test('상대 약속 줄: 출처 꼬리표·버튼(원장으로·받음·무시)�
   assert.match(text, /^쓰기요청\n- 종류: 약속\(상대·제3자\)\n- 내용: 가상지부 · 가상지부 자료 보내기\n/);
   assert.match(text, /- 출처: WORK ON\+ 소식\(텔레그램\) 2026-11-08$/);
   const src = readFileSync('app/forget-list.js', 'utf8');
-  assert.match(src, /src: `\$\{SOURCE_TAG\.promise\} · \$\{SOURCE_TAG\.todo\}`/, 'radar promises tagged 상대 약속 · AI 제안');
+  // RADAR-AI없앰(2026-12-12): 찾기가 돌려주던 상대 약속 줄(저장 안 함)은 찾기가 없어 없앴다.
+  assert.doesNotMatch(src, /radarPromises/);
   assert.match(src, /src: `\$\{SOURCE_TAG\.promise\} · \$\{r\.source === 'telegram' \? '텔레그램' : '통화'\}`/, 'news promises tagged 상대 약속 · 텔레그램/통화');
 });

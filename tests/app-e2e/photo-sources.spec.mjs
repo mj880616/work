@@ -186,7 +186,7 @@ test.describe('폰 앱 412 · 모든 칩', () => {
     await expect(srcPick(page)).toHaveAttribute('aria-label', '가져올 곳: 폰 폴더');
     await expect(bodyEl.locator('[data-photos-folder]')).toHaveCount(0);
     await expect(bodyEl.locator('[data-photos-fx-more], [data-photos-fx-new]')).toHaveCount(0);
-    await expect(bodyEl.locator('[data-photos-pf] .ft-main')).toHaveText(['DCIM', 'Camera2', 'Pictures', 'Screenshots2']);
+    await expect(bodyEl.locator('[data-photos-pf] .ft-main')).toHaveText(['DCIM2', 'Camera2', 'Pictures2', 'Screenshots2']); // PHOTO-폴더장수합계(요청 4223번): 묶음 줄도 하위 합계
     // 폰 폴더 ⋯ [이 폴더로 들어가기] → 그 폴더만(사진 격자), 뒤로가기로 나무(S69-99: 두 손가락은 줄 크기).
     await bodyEl.locator('[data-photos-pf="DCIM/Camera/"] [data-photos-pf-more]').click();
     await page.locator('#photosPhoneFolderMenu [data-pfm-enter]').click();

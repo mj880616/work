@@ -3,7 +3,7 @@
 // - 글자(kind label) = 배경·테두리 없는 글(파워포인트 텍스트 상자), 도형(kind shape) = 사각형·둥근 사각형·타원·마름모·삼각형·화살표.
 //   둘 다 늘 혼자 선 칸(생각 지도 가지 자동 배치에 끼지 않음 — 서버 check도 같음). 고르기·손잡이 크기·자유 이동·맞춤선은 상자와 같은 부품.
 // - 색은 번호(서버 smallint)로만 저장하고 화면은 테마 변수로 칠한다(하드코딩 색 없음): 0~7 노트 색, 8 바탕색, 9 진한 색, -1 없음.
-// - 겹침 순서 z: 같은 보드 글 상자·글자·도형 안에서만(노트 카드는 그 위 칸, 선은 그 아래 칸).
+// - 겹침 순서 z: 노트 카드와 글 상자·글자·도형이 한 순서(stackOrd, 요청 3642 ③), 선은 그 아래 칸.
 // - 기기 저장 없음. 범위는 서버 check와 같다(migration 20261125040000_note_board_decor, 20261125040100_note_board_free_lines).
 import { clampCoord } from './note-board-coord.mjs';
 export const FREE_KINDS = Object.freeze(['label', 'shape']);
@@ -98,6 +98,36 @@ export function zBack(list, id) {
   const others = list.filter(t => t.id !== id);
   const low = others.length ? Math.min(...others.map(t => t.z || 0)) : me.z || 0;
   return (me.z || 0) < low ? null : Math.max(Z_MIN, low - 1);
+}
+// ---- BOARD-공통동작(요청 3642 ③, 사용자 결정 2026-12-11): 카드와 상자(글자·도형)의 순서 공간 하나 ----
+// 순서 값 ord = 2·z + (상자면 1) — 카드 z(노트 자리, 0~1e9)와 상자 z(칸 표, -100,000~100,000)를 같은 수로 본다. 같은 z면 카드가 상자 아래.
+// 저장 값은 그대로(옛 값을 옮기지 않음), 화면 z-index는 이 순서 값을 양수로 올린 것(카드·상자가 같은 판 겹침 안에서 함께 줄 선다).
+export const CARD_Z_MAX = 1e9;
+const zRange = kind => (kind === 'card' ? [0, CARD_Z_MAX] : [Z_MIN, Z_MAX]);
+export const stackOrd = (kind, z) => 2 * (z || 0) + (kind === 'card' ? 0 : 1);
+export const stackZIndex = (kind, z) => stackOrd(kind, z) - 2 * Z_MIN + 1;
+// 고른 칸(picked: key Set)을 한 칸 앞·뒤(dir 1·-1) 또는 맨 앞·뒤(extreme)로. items = [{key, kind:'card'|'text', z}].
+// 한 칸: 고른 것 전체가 바로 위(아래) 칸 하나를 넘는다. 맨 앞·뒤: 고르지 않은 모든 칸 위(아래). 고른 것끼리 순서는 그대로.
+// 돌려주는 값: 바꿀 [{key, z}](바뀌는 것만), 이미 맨 앞·뒤면 [], 범위(카드 0 아래·상자 ±100,000 밖) 때문에 못 하면 null.
+export function restackPlan(items, picked, dir, extreme = false) {
+  const ord = it => stackOrd(it.kind, it.z);
+  const mine = items.filter(it => picked.has(it.key)).sort((a, b) => (dir > 0 ? ord(a) - ord(b) : ord(b) - ord(a)));
+  const others = items.filter(it => !picked.has(it.key)).map(ord);
+  if (!mine.length || !others.length) return [];
+  const edge = dir > 0 ? Math.max(...mine.map(ord)) : Math.min(...mine.map(ord));
+  const past = others.filter(o => (dir > 0 ? o > edge : o < edge));
+  const far = dir > 0 ? Math.max(...others) : Math.min(...others);
+  if (mine.every(it => (dir > 0 ? ord(it) > far : ord(it) < far))) return [];
+  let prev = extreme || !past.length ? far : dir > 0 ? Math.min(...past) : Math.max(...past);
+  const out = [];
+  for (const it of mine) {
+    const k = it.kind === 'card' ? 0 : 1, [lo, hi] = zRange(it.kind);
+    const z = dir > 0 ? Math.floor((prev - k) / 2) + 1 : Math.ceil((prev - k) / 2) - 1;
+    if (z < lo || z > hi) return null;
+    prev = 2 * z + k;
+    if (z !== (it.z || 0)) out.push({key:it.key, z});
+  }
+  return out;
 }
 // 화면 겹침 값(z-index): 1~ 양수로 줄 세운다(같은 z는 만든 순서).
 export function zIndexes(list) {

@@ -72,7 +72,7 @@ async function openPhotos(page) {
   await expect(page.locator('#photosView')).toBeVisible();
 }
 const ids = page => page.locator('#photosRoot [data-photos-list] [data-photos-open]').evaluateAll(els => els.map(e => e.dataset.photosId));
-// FOLDER-나무새기준 ③⑦: 폰 [폴더] 나무에는 스위치 줄이 없다. 꺼 둔 폴더는 흐리게 + '끔'(ft-off), 켜기·끄기는 그 줄 ⋯ 메뉴 맨 위.
+// FOLDER-나무새기준 ③⑦ → PHOTO-하위줄스위치(요청 4223번): 꺼 둔 폴더는 흐리게(ft-off) + 줄 스위치 꺼짐('끔' 글자 없음). 켜기·끄기는 줄 스위치와 그 줄 ⋯ 메뉴 맨 위 둘 다.
 const folderRow = (page, path) => page.locator(`#photosRoot [data-photos-pf="${path}"]`);
 const isOff = async (page, path, off) => { if (off) await expect(folderRow(page, path)).toHaveClass(/ft-off/); else await expect(folderRow(page, path)).not.toHaveClass(/ft-off/); };
 async function menuToggle(page, path, label) {
@@ -104,7 +104,9 @@ test.describe('폰 앱 412', () => {
     expect(state.hides[0].sort()).toEqual([TG, OLD].sort());
     await page.locator('[data-sf-tools="photos"] [data-photos-view]').selectOption('folders');
     await isOff(page, TG, true);
-    await expect(folderRow(page, TG).locator('.ft-offtag')).toHaveText('끔');
+    await expect(folderRow(page, TG).locator('.ft-offtag')).toHaveCount(0);
+    await expect(folderRow(page, TG).locator(':scope > [role="switch"]')).toHaveAttribute('aria-checked', 'false');
+    await expect(folderRow(page, CAM).locator(':scope > [role="switch"]')).toHaveAttribute('aria-checked', 'true');
     await isOff(page, CAM, false);
     await menuToggle(page, TG, '켜기(사진에 보이기)');
     await isOff(page, TG, false);
