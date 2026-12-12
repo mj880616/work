@@ -14,11 +14,14 @@ export function noteDayKey(note) {
   const t = new Date(note?.occurred_at || note?.created_at || '').getTime();
   return Number.isNaN(t) ? '' : seoulDateKey(new Date(t));
 }
-// 노트들 → Map(날짜 → 그날 노트, 만든 시각 늦은 순).
-export function notesByDay(notes) {
+// NTP-달력(요청 3640번 ④, 설계 docs/design/note-properties.md 4절 가): 기준 날짜 = 그 폴더의 날짜 속성(값 'YYYY-MM-DD')일 때 그 값. 없거나 틀리면 ''.
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const propDayKey = propId => note => { const v = note?.props?.[propId]; return typeof v === 'string' && DAY_RE.test(v) ? v : ''; };
+// 노트들 → Map(날짜 → 그날 노트, 만든 시각 늦은 순). dayOf: 노트 → 날짜(기본 노트 날짜). 날짜가 없는 노트는 놓지 않는다.
+export function notesByDay(notes, dayOf = noteDayKey) {
   const map = new Map();
   for (const n of Array.isArray(notes) ? notes : []) {
-    const key = noteDayKey(n); if (!key) continue;
+    const key = dayOf(n); if (!key) continue;
     const list = map.get(key) || []; list.push(n); map.set(key, list);
   }
   const at = n => new Date(n?.created_at || '').getTime() || 0;
@@ -34,9 +37,10 @@ export function navMonth(month, to, now = new Date()) {
 }
 
 // 달력. byDay = notesByDay(보일 노트), rowsHtml(list) = 그날 노트 줄 글(부르는 쪽 부품), noneHtml = 그날 노트가 없을 때 글(공용 빈 줄).
-export function noteCalendarHtml({month, selectedDay, todayKey, byDay, rowsHtml, noneHtml = ''}) {
+// tools: 달 제목 줄 오른쪽에 붙일 글(부르는 쪽 — [폴더 ▾]·'기준: … ▾'), after: 달력 아래 글(부르는 쪽 — '날짜 없음 n').
+export function noteCalendarHtml({month, selectedDay, todayKey, byDay, rowsHtml, noneHtml = '', tools = '', after = ''}) {
   const selected = pickDay(byDay, month, selectedDay, todayKey);
-  const head = `<div class="rv-cal-head"><button type="button" class="icon-btn" data-nt-cal-nav="prev" aria-label="이전 달">‹</button><strong class="rv-cal-title" aria-live="polite">${esc(monthTitle(month))}</strong><button type="button" class="icon-btn" data-nt-cal-nav="next" aria-label="다음 달">›</button><button type="button" class="secondary" data-nt-cal-nav="today">오늘</button></div>`;
+  const head = `<div class="rv-cal-head"><button type="button" class="icon-btn" data-nt-cal-nav="prev" aria-label="이전 달">‹</button><strong class="rv-cal-title" aria-live="polite">${esc(monthTitle(month))}</strong><button type="button" class="icon-btn" data-nt-cal-nav="next" aria-label="다음 달">›</button><button type="button" class="secondary" data-nt-cal-nav="today">오늘</button>${tools ? `<span class="nt-cal-tools">${tools}</span>` : ''}</div>`;
   const weekdays = `<thead><tr>${WEEKDAYS.map((w, i) => `<th scope="col"${i === 0 ? ' class="rv-sun"' : i === 6 ? ' class="rv-sat"' : ''}>${w}</th>`).join('')}</tr></thead>`;
   const body = monthWeeks(month).map(week => `<tr>${week.map(c => {
     const count = c.inMonth ? (byDay.get(c.key) || []).length : 0;
@@ -48,5 +52,5 @@ export function noteCalendarHtml({month, selectedDay, todayKey, byDay, rowsHtml,
   }).join('')}</tr>`).join('');
   const list = selected ? byDay.get(selected) || [] : [];
   const day = selected ? `<section class="rv-day-list nt-cal-day" data-nt-cal-list="${selected}" aria-label="${esc(dayHeading(selected))}"><h3 class="rv-day-title">${esc(dayHeading(selected))}${list.length ? ` <span class="nt-cal-num">${list.length}</span>` : ''}</h3>${list.length ? rowsHtml(list) : noneHtml}</section>` : '';
-  return `<div class="rv-cal nt-cal" data-nt-cal="${monthKeyOf(month)}">${head}<table class="rv-table">${weekdays}<tbody>${body}</tbody></table>${day}</div>`;
+  return `<div class="rv-cal nt-cal" data-nt-cal="${monthKeyOf(month)}">${head}<table class="rv-table">${weekdays}<tbody>${body}</tbody></table>${after}${day}</div>`;
 }
