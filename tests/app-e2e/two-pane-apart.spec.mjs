@@ -112,9 +112,10 @@ for(const width of [884,1280]){
       await expect(page.locator(left)).toBeVisible();await expect(page.locator(right)).toBeVisible();
       await page.addStyleTag({content:`${left}::after,${right}::after{content:"";display:block;flex:none;height:2400px}`}); // 칸이 flex 세로 묶음이어도 줄지 않게
       // 두 칸 위쪽 내용(주간보고 상자 등)이 길면 칸이 화면 아래에서 시작한다 — 사람이 칸 밖(위쪽)을 밀어 두 칸을 화면에 올린 상태에서 본다.
-      await page.evaluate(sel=>{scrollTo({top:0,behavior:'instant'});const e=document.querySelector(sel),stuck=parseFloat(e.style.getPropertyValue('--follow-top'))||0;
-        scrollBy({top:Math.max(0,e.getBoundingClientRect().top-stuck),behavior:'instant'})},right);
-      await settle(page);await page.evaluate(()=>window.dispatchEvent(new Event('resize')));await settle(page);await settle(page);
+      // 칸 높이·여유는 스크롤마다 다시 재므로, 붙는 자리에 닿을 때까지 몇 번 나눠 올린다(한 번에 올리면 늘어나기 전 문서 길이에 걸릴 수 있다).
+      await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
+      await expect.poll(async()=>{const gap=await page.evaluate(sel=>{const e=document.querySelector(sel),stuck=parseFloat(e.style.getPropertyValue('--follow-top'))||0,g=e.getBoundingClientRect().top-stuck;
+        if(g>1)scrollBy({top:g,behavior:'instant'});return Math.round(g)},right);await settle(page);return gap<=1},{message:'두 칸이 붙는 자리에'}).toBe(true);await page.evaluate(()=>window.dispatchEvent(new Event('resize')));await settle(page);await settle(page);
       // 두 칸 모두 자기 스크롤 틀이고 창 아래 끝 안에 든다.
       // (화면이 늦게 온 자료로 칸을 다시 그리면 다음 틀에 다시 붙으므로 잠깐 기다려 본다.)
       for(const sel of [left,right]){
