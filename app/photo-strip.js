@@ -92,7 +92,7 @@ export const photoStripWordsChanged = () => viewer?.wordsChanged?.();
 //   original(item)이 {download:true}를 돌려주면 [ⓘ] 판 맨 아래가 [⤓ 원본 받기] 단추가 되고 download(item)을 부른다. badge(item): 칸 위 작은 글('▶ 0:42').
 // 크게 보기 받는 순서(작을수록 먼저): 보는 장 -2, 바로 앞뒤 -1, 두 장 건너 0. 격자 칸은 보이는 것 0·곧 보일 것 1(od-thumb-loader.js)이라 크게 보기가 앞선다.
 // 크게 보기 아래 줄의 기본 목록(부르는 화면이 acts를 안 줄 때: 일기). 속성은 예전 이름 그대로(시험·손동작이 찾는다).
-// 요청 #4221: 동영상 재생 실패 알림. 첫 장면을 이만큼 기다려도 안 오면 실패로 본다(도는 표시만 계속 두지 않음).
+// 요청 4221: 동영상 재생 실패 알림. 첫 장면을 이만큼 기다려도 안 오면 실패로 본다(도는 표시만 계속 두지 않음).
 export const PLAY_WAIT_MS = 15000;
 export const PLAY_FAIL = '재생하지 못했어요. ▶를 다시 눌러 보세요.';
 const STRIP_BASIC_BAR = Object.freeze(['star', 'share', 'edit', 'delete', 'detail']);
@@ -144,7 +144,7 @@ export function openPhotoStrip(opts) {
     try { url = await play(item); } catch (error) { note(errorText(error).replace(/^지우지 못했어요/, '재생하지 못했어요'), 4000); return; }
     if (viewer?.box !== box || items[i] !== item) return;
     const v = document.createElement('video');
-    // 요청 #4221: 첫 장면이 오기 전에는 칸의 미리보기 그림을 그대로 보인다(기기 기본 회색 재생 그림 대신).
+    // 요청 4221: 첫 장면이 오기 전에는 칸의 미리보기 그림을 그대로 보인다(기기 기본 회색 재생 그림 대신).
     const thumb = slide.querySelector('img'), poster = thumb?.currentSrc || thumb?.src || '';
     v.className = 'diary-viewer-video'; v.controls = true; v.playsInline = true; v.preload = 'metadata';
     if (poster) v.poster = poster;
