@@ -1222,7 +1222,8 @@ test('TRASH-사업기록 ②: 휴지통 탭에 사업 기록 줄·진행 기록�
   const button=page.locator('#ps3ArchiveBtn');
   await expect(button).toHaveText('휴지통 2');
   await button.click();
-  await expect(page.locator('[data-ps3-archive-hint]')).toContainText('조직 기록·사업 기록·사업 보고');
+  // TRASH-30일자동비우기: 사업 기록도 30일 자동 비우기에 들어가므로 탭 안내 한 줄이 사업 기록 줄에도 맞다.
+  await expect(page.locator('[data-ps3-archive-hint]')).toHaveText('30일 지나면 저절로 삭제돼요');
   const rec=page.locator('[data-ps3-trash-row="pr-t1"]'),prog=page.locator('[data-ps3-trash-row="pr-t2"]');
   await expect(rec.locator('.ps3-prow-name')).toHaveText('합성 사업 기록 한 줄');
   await expect(rec.locator('.ps3-prow-meta')).toContainText('사업 기록 · 합성 사업 가');

@@ -1,7 +1,7 @@
 // Fresh local PostgreSQL only. No Supabase or production credentials. All data synthetic (no real names or record text).
 // TRASH-30일자동비우기(20261212100000_trash_auto_purge, 이슈 #3636 · docs/design/trash-standard.md 6-3절).
 // 시험 PostgreSQL에는 pg_cron이 없다 → 같은 이름·같은 모양의 가짜 cron 스키마(cron-history-trim-db.test.mjs와 같음).
-// 휴지통 일곱 종류의 삭제 가로채기 트리거·자료 폴더 lift는 저장소 migration 원문을 그대로 잘라 만든다(운영과 같은 본문이라야 사전 확인의 본문 해시가 맞는다).
+// 휴지통 여덟 종류의 삭제 가로채기 트리거(사업 기록 ①②는 진짜 migration)·자료 폴더 lift는 저장소 migration 원문을 그대로 잘라 만든다(운영과 같은 본문이라야 사전 확인의 본문 해시가 맞는다).
 // - plan(확장 규칙·cron 예약 등록)·사전 확인 모두 예·사전 조건 멈춤(트리거 본문 다름·같은 이름 예약 있음·조직 기록 휴지통 없음)·dry-run·apply·사후 확인(해시 같음)·두 번째 apply 거절.
 // - 30일 지난 휴지통 행만 지움: 29일 행·휴지통 아닌 행은 그대로. 묶음은 뿌리 날짜만(하위가 30일 안 됐어도 함께, 뿌리가 29일이면 하위가 오래돼도 남음).
 //   공유 페이지는 사진 기록이 남으면 건너뜀. 자료 폴더 안 자료 연결은 위 폴더로 올라감. 다른 작업공간도 날짜로만(돌려주는 것은 개수 하나).
@@ -21,6 +21,8 @@ import {trackPool,closePool} from './pg-close.mjs';
 import {fixture,OWNER,STRANGER,WS_A,WS_B,ORG_A,ORG_B} from './basket4-fixture.mjs';
 import {prerequisites,UPD_A} from './record-one-fixture.mjs';
 import {orgShapes,readerShapes,previousFunctions,tid} from './org-record-trash-fixture.mjs';
+import {projectTables,readerShapes as projectReaderShapes,pid} from './project-record-trash-fixture.mjs';
+import {PROJECT_A,PROJECT_B} from './basket4-fixture.mjs';
 import {prepareMigration,toDryRun} from '../../scripts/ops/db-migration-plan.mjs';
 import {runMigrationPlan} from '../../scripts/ops/db-migration-run.mjs';
 const version='20261212100000',name='trash_auto_purge',stem=version+'_'+name;
@@ -83,7 +85,7 @@ const trashShapes=()=>`
   ${fn('20261027050000_trash_share_pages_db','private.app_trash_share_page_before_delete')}
   ${trig('app_share_pages','app_share_pages_a_trash_before_delete','private.app_trash_share_page_before_delete')}`;
 const id=(p,n)=>`${p}000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
-const P=n=>id('3a',n),O=n=>id('3b',n),M=n=>id('3c',n),F=n=>id('3d',n),N=n=>id('3e',n),S=n=>id('3f',n);
+const B=n=>id('4b',n),P=n=>id('3a',n),O=n=>id('3b',n),M=n=>id('3c',n),F=n=>id('3d',n),N=n=>id('3e',n),S=n=>id('3f',n);
 
 test('trash auto purge: plan, guards, dry-run, apply, cron job, 30-day rows only, groups by root, skips, boundary, no API execute, rollback',{timeout:300000},async t=>{
  const directory=await mkdtemp(join(tmpdir(),'trash-auto-purge-')),sock=createServer();await new Promise(r=>sock.listen(0,'127.0.0.1',r));const port=sock.address().port;await new Promise(r=>sock.close(r));
@@ -96,9 +98,14 @@ test('trash auto purge: plan, guards, dry-run, apply, cron job, 30-day rows only
   await pool.query(fixture);await pool.query(prerequisites);
   await pool.query('grant service_role to postgres');
   await pool.query(await read('supabase/migrations/20261109100000_record_one_org.sql'));
+  await pool.query(await read('supabase/migrations/20261109110000_record_one_biz.sql'));
   await pool.query(orgShapes);await pool.query(readerShapes);await pool.query(previousFunctions());
+  await pool.query(projectTables);await pool.query(projectReaderShapes);
   await pool.query(await read('supabase/migrations/20261208100000_org_record_trash_cols.sql'));
   await pool.query(await read('supabase/migrations/20261208200000_org_record_trash_db.sql'));
+  // 사업 기록 휴지통 ①②(진짜 migration) — 자동 비우기의 열두째 표들과 가로채기 트리거.
+  await pool.query(await read('supabase/migrations/20261210300000_project_record_trash_cols.sql'));
+  await pool.query(await read('supabase/migrations/20261212003000_project_record_trash_db.sql'));
   await pool.query(trashShapes());
   const q=(sql,p)=>pool.query(sql,p);
   const migration=await read('supabase/migrations/'+stem+'.sql');
@@ -128,7 +135,11 @@ test('trash auto purge: plan, guards, dry-run, apply, cron job, 30-day rows only
    assert.match(migration,/^revoke all on function private\.app_trash_auto_purge\(\) from public, anon, authenticated, service_role;$/m);
    assert.doesNotMatch(migration,/^\s*grant\s/im);
    assert.match(migration,/security definer\nset search_path = ''/);
-   assert.doesNotMatch(migration.replace(/--[^\n]*/g,''),/project_record|app_business_records|app_documents/,'사업 기록·자료실 자료는 아직 넣지 않는다');
+   // 앱 휴지통 화면에 보이는 종류는 모두 넣는다(화면 안내 '30일 지나면 저절로 삭제돼요'와 맞게). 자료실 자료는 아직 앱 휴지통이 없다.
+   const code=migration.replace(/--[^\n]*/g,'');
+   for(const table of ['app_business_records','app_project_progress_updates','app_project_workstreams'])
+    assert.match(code,new RegExp(`delete from public\\.${table} \\w where \\w\\.id = r\\.id and \\w\\.deleted_at is not null;`),table);
+   assert.doesNotMatch(code,/app_documents/,'자료실 자료는 아직 앱 휴지통이 없다');
   });
 
   await t.test('precheck: every yes/no item is yes; hashes recorded',()=>{
@@ -142,6 +153,9 @@ test('trash auto purge: plan, guards, dry-run, apply, cron job, 30-day rows only
     `create or replace function private.app_trash_note_before_delete() returns trigger language plpgsql security definer set search_path = '' as $f$ begin return old; end $f$`,
     `select cron.schedule('web2_trash_auto_purge','0 0 * * *','select 1')`,
     `delete from supabase_migrations.schema_migrations where version = '20261208200000'`,
+    `delete from supabase_migrations.schema_migrations where version = '20261212003000'`,
+    `create or replace function private.app_trash_project_record_before_delete() returns trigger language plpgsql security definer set search_path = '' as $f$ begin return old; end $f$`,
+    `alter table public.app_project_workstreams disable trigger app_project_workstreams_a_trash_before_delete`,
     `create or replace function private.app_library_folder_lift() returns trigger language plpgsql security invoker set search_path = '' as $f$ begin return old; end $f$`,
     `alter table public.app_meetings disable trigger app_meetings_a_trash_before_delete`,
    ]){
@@ -209,11 +223,20 @@ test('trash auto purge: plan, guards, dry-run, apply, cron job, 30-day rows only
     update public.app_suborganization_status_items set deleted_at = ${ago(29)} where id = '${tid(2)}';
     update public.app_suborganization_status_items set deleted_at = ${ago(40)} where id = '${tid(3)}';
     update public.app_suborganization_timeline set deleted_at = ${ago(31)} where id = '${tid(11)}';
-    update public.app_suborganization_updates set deleted_at = ${ago(31)} where id = '${tid(21)}';`);
+    update public.app_suborganization_updates set deleted_at = ${ago(31)} where id = '${tid(21)}';
+    insert into public.app_business_records(id, workspace_id, space_id, day, body, source_kind, deleted_at) values
+      ('${B(1)}','${WS_A}','${PROJECT_A}','2026-12-01','지운 합성 사업 기록','user',${ago(31)}),
+      ('${B(2)}','${WS_A}','${PROJECT_A}','2026-12-01','최근 지운 합성 사업 기록','user',${ago(29)}),
+      ('${B(3)}','${WS_A}','${PROJECT_A}','2026-12-01','보이는 합성 사업 기록','user',null),
+      ('${B(4)}','${WS_B}','${PROJECT_B}','2026-12-01','남의 지운 합성 사업 기록','user',${ago(45)});
+    update public.app_project_progress_updates set deleted_at = ${ago(31)} where id = '${pid(11)}';
+    update public.app_project_progress_updates set deleted_at = ${ago(29)} where id = '${pid(12)}';
+    update public.app_project_workstreams set deleted_at = ${ago(31)} where id = '${pid(1)}';
+    update public.app_project_workstreams set deleted_at = ${ago(29)} where id = '${pid(3)}';`);
    const got=(await q('select private.app_trash_auto_purge() n')).rows[0];
    assert.deepEqual(Object.keys(got),['n']);
-   // 지운 맨 위 개수: 사업영역 뿌리 2 · 조직 2 · 보고 1 · 폴더 뿌리 2 · 노트 3 · 공유 1 · 조직 기록 4.
-   assert.equal(got.n,15);
+   // 지운 맨 위 개수: 사업영역 뿌리 2 · 조직 2 · 보고 1 · 폴더 뿌리 2 · 노트 3 · 공유 1 · 조직 기록 4 · 사업 기록 4(사업 기록 줄 2·진행 기록 1·진행상황 1).
+   assert.equal(got.n,19);
    assert.deepEqual(await present('app_spaces',[P(1),P(2),P(3),P(4),P(5),P(6)]),[P(3),P(4),P(5)]);
    assert.deepEqual(await present('app_suborganizations',[O(1),O(2),O(3),ORG_A,ORG_B]),[ORG_A,ORG_B,O(2)].sort());
    assert.deepEqual(await present('app_meetings',[M(1),M(2),M(3)]),[M(2),M(3)]);
@@ -224,6 +247,9 @@ test('trash auto purge: plan, guards, dry-run, apply, cron job, 30-day rows only
    assert.deepEqual(await present('app_suborganization_status_items',[tid(1),tid(2),tid(3)]),[tid(2)]);
    assert.deepEqual(await present('app_suborganization_timeline',[tid(11),tid(12),tid(13)]),[tid(12),tid(13)]);
    assert.deepEqual(await present('app_suborganization_updates',[tid(21),UPD_A]),[UPD_A]);
+   assert.deepEqual(await present('app_business_records',[B(1),B(2),B(3),B(4)]),[B(2),B(3)]);
+   assert.deepEqual(await present('app_project_progress_updates',[pid(11),pid(12),pid(13)]),[pid(12),pid(13)]);
+   assert.deepEqual(await present('app_project_workstreams',[pid(1),pid(2),pid(3)]),[pid(2),pid(3)]);
    // 다시 돌리면 지울 것이 없다(남은 휴지통 행은 30일이 안 됐거나 사진이 남은 공유 페이지).
    assert.equal((await q('select private.app_trash_auto_purge() n')).rows[0].n,0);
   });
