@@ -1,7 +1,7 @@
 // S69-BM 저장 창(app/save/?u=글 주소&t=제목): PC 크롬 즐겨찾기 막대의 버튼(app/save-bookmarklet-model.mjs)이 작은 창으로 연다. 이 창의 유일한 그리기 주인.
 // 순서: 다른 페이지 안(틀)이면 멈춤 → 주소 검사(http·https만) → 이 브라우저의 기존 로그인 확인(없으면 이 창에서 로그인 → 같은 주소로 돌아와 이어서 저장)
 //   → 내 작업공간 확인(기존 시작 순서와 같은 owner 한 줄) → 기존 저장한 글 넣기 길(reading-data.js addItem: 표 app_reading_items, owner RLS·같은 주소는 한 줄)
-//   → '저장됨 ✓'(이미 있으면 '이미 저장됨') 잠깐 보이고 창 닫기. 방금 넣은 줄만 [취소](같은 줄 지우기 — reading-data.js removeItem).
+//   → '저장됨 ✓'(이미 있으면 '이미 저장됨') 잠깐 보이고 창 닫기. 방금 넣은 줄만 [취소](같은 줄 지우기 — reading-data.js removeItem, 휴지통에서도 바로 비움).
 // 원문은 받지 않는다: 저장한 글 화면이 열릴 때 기존 note-import 길로 받는다(reading.js autoRefetch, 하루 횟수를 창 닫힘으로 버리지 않음).
 // 이 창은 연 페이지(글 페이지)에 아무것도 돌려주지 않는다(opener 끊음, postMessage 없음). 새 저장 길·새 서버 권한 없음. 기기 저장 없음.
 import {readSaveParams, reasonWord, SAVE_WORDS as W, CLOSE_MS, CANCEL_CLOSE_MS} from '../save-bookmarklet-model.mjs';
@@ -50,7 +50,8 @@ async function save(got) {
 async function cancel(id) {
   clearTimeout(closeTimer);
   buttons([]);
-  try { const {removeItem} = await import('../reading-data.js'); await removeItem(id); show(W.canceled); closeSoon(CANCEL_CLOSE_MS); }
+  // TRASH-저장한글(이슈 3636): 지우기는 서버가 휴지통으로 옮기므로, 방금 넣은 줄의 [취소]는 휴지통에서도 바로 비운다(없던 일로). 비우기가 실패해도 30일 뒤 저절로 비워진다.
+  try { const {removeItem} = await import('../reading-data.js'); await removeItem(id); const {purgeFromTrashKind} = await import('../trash-rpc.js'); await purgeFromTrashKind('reading', id); show(W.canceled); closeSoon(CANCEL_CLOSE_MS); }
   catch { show(W.cancelFail, {bad: true}); }
 }
 

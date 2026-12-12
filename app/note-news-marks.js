@@ -4,7 +4,7 @@ import {treeIconHtml} from './tree-icons.js';
 import {loadHighlights, highlightsNow, onHighlightRows, openMarkMenu} from './text-highlights.js';
 import {highlightRowHtml} from './now-highlights.js';
 import {readSavedRows} from './now-saved.js';
-import {CHANGED as READING_CHANGED, listItems, removeItem} from './reading-data.js';
+import {CHANGED as READING_CHANGED, listItems} from './reading-data.js';
 import {freshRead} from './quick-act.js';
 import {myFeaturesOrNull} from './my-features.js';
 import {bindNowRows, hoverActsHtml} from './now-row-acts.js';
@@ -12,7 +12,7 @@ import {ribbonHtml} from './row-marks.mjs';
 import {canDeleteNews} from './now-marks.js';
 import {requestNewsOpen} from './news-request.mjs';
 import {openOnScreen} from './source-open.js';
-import {notify, askConfirm} from './small-notice.js';
+import {notify} from './small-notice.js';
 import {openRowMenu, appMenuPoint} from './row-menu.js';
 import {sourceTag, quoteGone} from './text-highlights-model.mjs';
 import {visibleMarks, marksNewsOn, NEWS_HL, NEWS_SAVED, isNewsAt, NEWS_NAMES, SAVED_KINDS, keepSavedKind, filterSavedKind, savedEntries, savedLine, newsSearch, searchHead, hlGroupsPresent, keepHlGroup, hlRowsOf} from './note-news-marks-model.mjs';
@@ -156,13 +156,16 @@ export function createNoteNewsMarks({head, box, onChange = () => {}, openNote = 
     const [type, id] = key.split(':');
     if (requestNewsOpen({type, id})) void goNews();
   }
+  // TRASH-저장한글(이슈 3636) + UI-바로반영(이슈 3885): 직접 넣은 글 [삭제]는 저장한 글 화면과 같은 길 — 묻지 않고 휴지통으로, 줄은 바로 빠지고
+  // 서버는 뒤에서('글을 휴지통으로 옮겼어요 · 되돌리기'). 서버가 거절하면 줄이 다시 보이고 '저장하지 못했어요 [다시 시도]'.
   async function removePlain(id, anchor) {
-    if (!(await askConfirm(anchor, {text: '이 글을 삭제할까요?', ok: '삭제'}))) return;
-    try { await removeItem(id); }
-    catch { notify('삭제하지 못했어요 · 잠시 뒤 다시', {error: true, record: false}); return; }
-    if (saved) saved = saved.filter(e => e.key !== id);
-    notify('삭제했어요', {record: false});
-    onChange();
+    const row = (saved || []).find(e => e.key === id);
+    if (!row) return;
+    const {trashReadingRow} = await import('./reading-trash.js');
+    void trashReadingRow(id, {anchor,
+      hide: () => { if (saved) saved = saved.filter(e => e.key !== id); onChange(); },
+      show: () => { if (saved && !saved.some(e => e.key === id)) { saved = [...saved, row]; onChange(); } },
+      afterChange: () => reloadSaved()});
   }
   function plainMenu(trigger, el, at = null) {
     const id = readingIdOf(el);

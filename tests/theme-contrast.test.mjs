@@ -296,3 +296,29 @@ test('오늘 표시 규칙: 오늘 모양(네모 선)·고른 날(옅은 바탕)
   }
   assert.ok(readFileSync('app/calendar-list-view.js','utf8').includes("classList.add('ds-today')"),'calendar-list-view.js: 오늘 묶음 .ds-today');
 });
+
+// 재발 방지 점검표 RC6-11(docs/design/regression-checklist.md, 요청 #4207): 모든 화면 색(9가지) × 밝은·어두운 화면에서 단추 글자가 읽힌다 —
+// 꽉 칠한 주 단추 글자(--kptu-on-primary) 위 주 색(--kptu-primary), 가벼운 단추 글자(--kptu-ink·--kptu-primary-ink) 위 바탕·고른 바탕,
+// 경고 단추 글자(--kptu-danger) 위 바탕이 4.5:1 이상. 값은 기본 블록 → 공통 :root → 색 블록 차례로 덮어 읽는다.
+test('RC6-11 단추 글자 대비: 모든 화면 색·밝은/어두운 화면에서 주 단추·가벼운 단추·경고 단추 글자 4.5:1 이상',()=>{
+  const base=block(lightCss,':root,[data-theme="'+DEFAULT_THEME+'"]');
+  const common=vars([...lightCss.matchAll(/\n:root\{([^}]*)\}/g)].map(m=>m[1]).join(';'));
+  const full={light:name=>({...base,...common,...light(name)}),dark:name=>({...base,...common,...light(name),...dark(name)})};
+  const bad=[];
+  const check=(label,a,b)=>{if(!/^#[0-9a-f]{6}$/i.test(a||'')||!/^#[0-9a-f]{6}$/i.test(b||''))return;const r=ratio(a,b);if(r<4.5)bad.push(`${label}: ${a} on ${b} = ${r.toFixed(2)}`);};
+  let checked=0;
+  for(const name of THEMES)for(const mode of ['light','dark']){
+    const c=full[mode](name);
+    for(const k of ['--kptu-primary','--kptu-on-primary','--kptu-ink','--kptu-primary-ink','--kptu-danger','--kptu-surface','--kptu-bg'])assert.match(c[k]||'',/^#[0-9a-f]{6}$/i,`${name} ${mode} ${k}`);
+    check(`${name} ${mode} 주 단추`,c['--kptu-on-primary'],c['--kptu-primary']);
+    for(const s of ['--kptu-bg','--kptu-surface','--kptu-surface-subtle']){
+      check(`${name} ${mode} 가벼운 단추 ${s}`,c['--kptu-ink'],c[s]);
+      check(`${name} ${mode} 강조 글자 단추 ${s}`,c['--kptu-primary-ink'],c[s]);
+      check(`${name} ${mode} 경고 단추 ${s}`,c['--kptu-danger'],c[s]);
+    }
+    check(`${name} ${mode} 고른 바탕 위 글자`,c['--kptu-ink'],c['--kptu-primary-soft']);
+    checked++;
+  }
+  assert.equal(checked,THEMES.length*2);
+  assert.deepEqual(bad,[]);
+});

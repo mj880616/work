@@ -13,6 +13,7 @@ import { baseState, mockApp, signIn } from './helpers/filter-chip-fixture.mjs';
 import { testOrigin } from './helpers/test-origin.mjs';
 import { openMeetingResult } from './helpers/meeting-open.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { readingTrashRoutes, toTrash } from './helpers/reading-trash-server.mjs';
 // UI-스와이프메뉴만(S70-60, 명진 2026-11-26 07:29 "스와이프 작동할 때 왼쪽으로 스와이프를 끝까지 한다고 해서 숨겨지면 안 돼.
 // 스와이프 메뉴가 여러 개 있기 때문에 일단 메뉴가 펼쳐지고 스와이프 작동은 그 메뉴를 눌렀을 때 돼야 돼"):
 // 공용 줄 밀기(app/row-swipe.js)를 쓰는 모든 폰 목록에서, 줄을 왼쪽·오른쪽으로 끝까지 밀었다 놓으면 칸(메뉴)만 펼쳐지고
@@ -82,19 +83,21 @@ async function reading(page) {
     const one = (u.searchParams.get('id') || '').replace(/^eq\./, '');
     const pick = r => { const { workspace_id, body, ...rest } = r; return rest; };
     if (req.method() === 'PATCH') { const r = rows.find(x => x.id === one); if (r) Object.assign(r, req.postDataJSON()); return ok(r ? [pick(r)] : []); }
-    if (req.method() === 'DELETE') return route.fulfill({ status: 204 });
+    if (req.method() === 'DELETE') { toTrash(st, one); return route.fulfill({ status: 204 }); } // 서버 가로채기 흉내: 휴지통으로(TRASH-저장한글)
     return ok((one ? rows.filter(x => x.id === one) : rows).map(pick));
   });
+  const st = { rows };
+  await readingTrashRoutes(page, st);
   await page.locator('#mobileMenuTab').click();
   await clickSheetSub(page, 'reading'); // NAV-파일·읽기합침: [읽기] 칸 → 저장한 글
   const list = page.locator('#readingView [data-rd-list]');
   await list.locator('.rd-switch [data-filter-value="all"]').click();
   const row = list.locator(`.rd-row[data-rd-open="${id(1)}"]`);
   await expect(row).toBeVisible();
-  // S70-62 READ-밀기메뉴: 저장한 글 줄 = [수정][삭제]. [삭제]는 되돌리기가 없는 줄이라 확인 한 번(K1).
+  // S70-62 READ-밀기메뉴: 저장한 글 줄 = [수정][삭제]. TRASH-저장한글: [삭제]는 휴지통으로(묻지 않음, [되돌리기] 알림 — K1).
   return { row, list, picked: page.locator('#readingView .row-swipe-pickbar'), labels: ['수정', '삭제'],
     mid: { key: 'edit', done: async () => expect(page.locator('#readingView [data-rd-edit-form]')).toBeVisible() },
-    act: { key: 'delete', done: async () => expect(page.locator('.kptu-ask')).toContainText('이 글을 삭제할까요?') } };
+    act: { key: 'delete', done: async () => expect(page.locator('[data-undo-notice] [data-undo-text]')).toHaveText('글을 휴지통으로 옮겼어요.') } };
 }
 async function library(page) {
   await librarySetup(page, W);
