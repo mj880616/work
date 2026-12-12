@@ -61,14 +61,34 @@ export async function readEntries({from, to, kinds}, rt = window.KPTURuntime) {
   return Array.isArray(rows) ? rows : [];
 }
 // 넣으면 서버 트리거가 그날 '했음'도 만든다(설계 2-2).
-export async function addEntry({trackId, day, kind, data, sort = 0}, rt = window.KPTURuntime) {
+export async function addEntry({trackId, day, kind, data, sort = 0, estimated}, rt = window.KPTURuntime) {
   const body = {workspace_id: wsId(rt), track_id: trackId, day, kind, data, sort};
+  if (estimated === true) body.estimated = true; // HAB-식사음주: 사진 AI가 채운 식사 줄만 '추정'
   return one(await rt.api(`/rest/v1/app_repeat_entries?select=${ENTRY_FIELDS}`, {method: 'POST', prefer: 'return=representation', body}), '기록을');
 }
 export async function updateEntry(id, changes, rt = window.KPTURuntime) {
   const body = {};
-  for (const k of ['data', 'memo', 'sort', 'deleted_at']) if (Object.hasOwn(changes, k)) body[k] = changes[k];
+  for (const k of ['data', 'memo', 'sort', 'deleted_at', 'estimated']) if (Object.hasOwn(changes, k)) body[k] = changes[k];
   return one(await rt.api(`/rest/v1/app_repeat_entries?id=eq.${enc(id)}&workspace_id=eq.${enc(wsId(rt))}&select=${ENTRY_FIELDS}`, {method: 'PATCH', prefer: 'return=representation', body}), '기록을');
 }
 export const trashEntry = (id, rt) => updateEntry(id, {deleted_at: new Date().toISOString()}, rt);
 export const restoreEntry = (id, rt) => updateEntry(id, {deleted_at: null}, rt);
+
+// ---- HAB-식사음주: 공용 영양 참고 표(app_food_ref, 로그인 읽기만) 찾기와 식사 사진 AI(ai-assist meal_photo) ----
+// 찾는 글은 PostgREST 거르기 기호(* , ( ) " \)를 빼고 넣는다. 표가 아직 없으면(DB 적용 전) 빈 목록.
+export const FOOD_FIELDS = 'code,name,base_g,serving_g,kcal,carb_g,protein_g,fat_g';
+export async function searchFood(q, rt = window.KPTURuntime) {
+  const t = String(q ?? '').replace(/[*,()"\\%]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 20);
+  if (!t) return [];
+  try {
+    const rows = await rt.api(`/rest/v1/app_food_ref?name=ilike.${enc('*' + t + '*')}&select=${FOOD_FIELDS}&order=name.asc&limit=8`);
+    return Array.isArray(rows) ? rows : [];
+  } catch (error) {
+    if (isMissing(error) || /app_food_ref/.test(String(error?.message || ''))) return [];
+    throw error;
+  }
+}
+// 사진 한 장(줄인 data URL) → {food, items}. 서버는 사진을 남기지 않고, 저장은 화면이 내 로그인으로 한다.
+export async function mealPhoto(image, rt = window.KPTURuntime) {
+  return await rt.api('/functions/v1/ai-assist', {method: 'POST', body: {kind: 'meal_photo', image}, singleFlight: false, timeoutMs: 60000});
+}
