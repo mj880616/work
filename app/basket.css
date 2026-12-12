@@ -713,6 +713,10 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 .fam-remind li:first-child{ border-top:0; }
 .fam-remind .fam-remind-text{ flex:1 1 auto; min-width:0; }
 .fam-remind [data-fam-more]{ flex:none; }
+/* FORGET-업무메모입력(2026-12-12): '업무 · 기억할 것' 칸 맨 아래 한 줄 입력칸(family-remind.js). 높이는 창 안 한 줄 입력칸과 같은 --ds-field-height, 단추 없음(Enter). */
+.fam-remind .fam-remind-add{ margin:4px 0 0; }
+#appView #basketView .fam-remind .fam-remind-input{ box-sizing:border-box; display:block; width:100%; height:var(--ds-field-height); min-height:var(--ds-field-height); margin:0; padding:0 8px; border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-control); background:var(--kptu-surface); color:var(--kptu-ink); font-size:var(--ds-text-row); font-weight:var(--ds-weight-regular); line-height:normal; box-shadow:none; }
+#appView #basketView .fam-remind .fam-remind-input::placeholder{ color:var(--kptu-faint); }
 .fam-remind-pick .row-act{ display:block; width:100%; text-align:left; white-space:normal; font-size:var(--ds-text-row); color:var(--kptu-ink); }
 /* NOTE-목록에파일놓기(S61-16 ①): PC 파일을 노트 목록에 끌어 오면 목록 칸에 점선 + '여기 놓으면 새 노트'(놓으면 새 노트 창). */
 .nx-file-over { position:relative; outline:2px dashed var(--kptu-info); outline-offset:-2px; border-radius:var(--kptu-radius-md); background:var(--kptu-info-soft); }

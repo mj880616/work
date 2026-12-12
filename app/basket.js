@@ -420,7 +420,7 @@ registerScreenFind('forget',{label:'잊지 말기에서 찾기',
   apply:(raw,opt={})=>forget.setQuery(raw,opt)});
 // FAMILY-기억알림: 맨 위 '가족 · 기억할 것' 칸(family-remind.js가 유일한 renderer — 가족 노트가 없거나 비면 칸 없음). 이 파일은 칸 자리만 둔다.
 // V90-HM5: 칸 자리는 업무 → 가족 → 목록 순(가족 기능이 있어 두 묶음이 그려지면 네 덩어리 순서·색은 ui-standard.css 한 곳).
-// FORGET-업무노트: 그 아래 '업무 · 기억할 것' 칸도 같은 부품(kind 'work' — 업무 노트, 없거나 비면 칸 없음).
+// FORGET-업무노트: 그 아래 '업무 · 기억할 것' 칸도 같은 부품(kind 'work' — 업무 노트). FORGET-업무메모입력: 업무 칸은 노트가 없거나 비어도 손 메모 입력칸을 그린다.
 let famRemind=null,workRemind=null;
 const refreshFamRemind=()=>import('./family-remind.js').then(m=>{famRemind||=m.mountFamilyRemind(root.querySelector('[data-fam-remind]'),{rt});workRemind||=m.mountFamilyRemind(root.querySelector('[data-work-remind]'),{rt,kind:'work'});return Promise.all([famRemind.refresh(),workRemind.refresh()]);}).catch(()=>{});
 void refreshFamRemind();
