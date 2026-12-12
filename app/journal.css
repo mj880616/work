@@ -77,7 +77,8 @@
 #appView #homeView .journal-org{ display:flex; flex-direction:column; gap:2px; }
 #appView #homeView .journal-org + .journal-org{ margin-top:4px; }
 #appView #homeView .journal-org-name{ margin:0; font-size:var(--ds-text-row); font-weight:var(--ds-weight-medium); color:var(--kptu-muted); }
-#appView #homeView .journal-group ul{ margin:0; padding-left:18px; display:flex; flex-direction:column; gap:2px; font-size:var(--ds-text-row); line-height:1.5; overflow-wrap:anywhere; }
+/* HOME-오늘한장: '오늘 한 장' 안 기억할 것 상자(family-remind.js 공용 상자) 목록은 홈 목록 모양을 받지 않는다(공용 상자 모양 그대로). */
+#appView #homeView .journal-group ul:not(.fam-remind *){ margin:0; padding-left:18px; display:flex; flex-direction:column; gap:2px; font-size:var(--ds-text-row); line-height:1.5; overflow-wrap:anywhere; }
 #appView #homeView .journal-group > .mini{ align-self:flex-start; }
 #appView #homeView .journal-muted{ margin:0; color:var(--kptu-muted); font-size:var(--ds-text-row); }
 #appView #homeView .journal-failed{ color:var(--kptu-danger); }
@@ -95,7 +96,7 @@
 #appView #homeView :is(.journal-group,.journal-done-day) > h4.journal-heading,#appView #homeView .journal-group h4.journal-heading{ margin:0; font-size:var(--ds-text-read); font-weight:700; line-height:1.4; color:var(--kptu-ink); }
 #appView #homeView .journal-line textarea,
 #appView #homeView .journal-line-item textarea,
-#appView #homeView .journal-group ul,
+#appView #homeView .journal-group ul:not(.fam-remind *),
 #appView #homeView .journal-org-name,
 #appView #homeView .journal-muted,
 #appView #homeView .journal-line-status{ font-size:var(--kptu-text-body); }
@@ -493,9 +494,6 @@
   height:var(--ds-compact-height-sm); min-height:var(--ds-compact-height-sm); margin:2px 0 0; padding:0; border:0; border-radius:var(--kptu-radius-md); background:transparent; box-shadow:none; color:var(--kptu-muted); font-size:var(--ds-text-meta); line-height:1; cursor:pointer; }
 @media(hover:hover){ #appView #homeView .journal-more-btn:not(:disabled):hover{ background:var(--kptu-surface-subtle); } }
 /* PC hover/focus 때만 ⋯, [기한 바꾸기] 날짜 칸, ⋯ 메뉴 창은 모든 할 일 줄이 같이 쓰는 ui-standard.css TASK-바로처리통일 칸에 있다. */
-/* 기한 지난 것: 할 일 아래 한 줄로 접힘 */
-#appView #homeView .journal-overdue{ margin-top:2px; }
-#appView #homeView .journal-overdue-head{ display:flex; align-items:center; min-height:32px; margin:0; color:var(--kptu-danger); font-size:var(--kptu-text-body); }
 /* 주간보고 재료: 제목 하나 아래 세 칸이 보고서 순서대로(PC도 위아래 한 줄씩 — 순서가 곧 보고서 순서). */
 #appView #homeView .journal-report > h4.journal-report-title{ margin:0; font-size:var(--ds-text-read); font-weight:700; line-height:1.4; color:var(--kptu-ink); }
 #appView #homeView .journal-report{ display:flex; flex-direction:column; gap:6px; padding-top:10px; border-top:var(--ds-line-width) solid var(--ds-line); }
@@ -876,25 +874,23 @@
 #appView #homeView .journal-schedule-body,
 #appView #homeView .journal-day-right{ display:contents; }
 @media (min-width:600px) and (max-width:1199px){
-  #appView #homeView .journal-day{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto auto 1fr auto auto; gap:0; align-items:start; }
+  #appView #homeView .journal-day{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto auto auto 1fr auto; gap:0; align-items:start; }
   #appView #homeView .journal-top-cols,
   #appView #homeView .journal-schedule{ display:contents; }
   #appView #homeView .journal-schedule > .journal-dday{ grid-column:1 / -1; grid-row:1; margin:0 0 12px; }
   #appView #homeView .journal-schedule-body{ display:flex; flex-direction:column; gap:2px; grid-column:1; grid-row:2; min-width:0; padding-right:16px; }
-  #appView #homeView .journal-top-cols > .journal-tasks{ grid-column:1; grid-row:3; min-width:0; margin-top:12px; padding:0 16px 0 0; border-left:0; }
+  /* HOME-오늘한장 TODAY-1: 일정 바로 아래 '오늘 한 장' 줄들(③ 행, 왼쪽 칸) → 할 일은 ④ 행. 잊지 말기 입구·요일 줄은 그 줄들 안(옛 맨 아래 두 칸 폭 줄은 없앰). */
+  #appView #homeView .journal-schedule > .journal-sheet{ grid-column:1; grid-row:3; min-width:0; padding-right:16px; }
+  #appView #homeView .journal-top-cols > .journal-tasks{ grid-column:1; grid-row:4; min-width:0; margin-top:12px; padding:0 16px 0 0; border-left:0; }
   #appView #homeView .journal-top-cols > .journal-tasks > .journal-task-col{ border-top:0; padding-top:0; }
   /* FHM1(요청 #3949, 시안 docs/design/mockups/home-fold-forget-place.html 'B'): 오른쪽 묶음도 접고(display:contents) 칸마다 자리를 정한다 —
      ②~③ [일정·할 일 | 오늘 한 일], ④ [그날 사진·읽을 글 | 주간 보고 재료], ⑤ 잊지 말기 두 칸 폭 한 줄. 줄마다 높이를 맞춰 한쪽만 길게 비지 않는다.
      DOM 순서(일정 → 할 일 → 오늘 한 일 → 사진·읽을 글 → 재료 → 잊지 말기) = 보이는 순서 = 키보드 순서.
      칸 자리는 내용 유무와 상관없이 고정(늦게 오는 칸이 자리를 바꾸는 깜박임 없음). */
-  #appView #homeView .journal-day-right > .journal-done-day{ grid-column:2; grid-row:2 / 4; align-self:stretch; min-width:0; padding:0 0 0 var(--kptu-space-4); border-top:0; border-left:var(--ds-line-width) solid var(--ds-line); }
-  #appView #homeView .journal-day-right > .journal-fill{ grid-column:1; grid-row:4; min-width:0; margin-top:var(--kptu-space-3); padding-right:var(--kptu-space-4); }
-  #appView #homeView .journal-day-right > .journal-materials{ grid-column:2; grid-row:4; align-self:stretch; min-width:0; margin-top:var(--kptu-space-3); padding-left:var(--kptu-space-4); border-left:var(--ds-line-width) solid var(--ds-line); }
+  #appView #homeView .journal-day-right > .journal-done-day{ grid-column:2; grid-row:2 / 5; align-self:stretch; min-width:0; padding:0 0 0 var(--kptu-space-4); border-top:0; border-left:var(--ds-line-width) solid var(--ds-line); }
+  #appView #homeView .journal-day-right > .journal-fill{ grid-column:1; grid-row:5; min-width:0; margin-top:var(--kptu-space-3); padding-right:var(--kptu-space-4); }
+  #appView #homeView .journal-day-right > .journal-materials{ grid-column:2; grid-row:5; align-self:stretch; min-width:0; margin-top:var(--kptu-space-3); padding-left:var(--kptu-space-4); border-left:var(--ds-line-width) solid var(--ds-line); }
   #appView #homeView .journal-day-right > .journal-materials:empty{ display:none; }
-  /* 잊지 말기 입구(NAV-잊지말기홈맨아래 '홈 내용 맨 아래'): 자리를 정하지 않으면 빈 첫 줄(다가오는 일이 없는 날)로 들어가 카드 맨 위 왼쪽 반쪽에 빈 띠·가로선과 함께 떴다. */
-  /* MY-주간월간정리: 일·월요일만 있는 '지난주 돌아보기' 줄은 잊지 말기 입구 바로 위 두 칸 폭 한 줄(없는 날은 숨김이라 줄이 비지 않음). */
-  #appView #homeView .journal-review-slot{ grid-column:1 / -1; grid-row:5; }
-  #appView #homeView .journal-forget-end-slot{ grid-column:1 / -1; grid-row:6; }
 }
 /* WEEKLY-주간정리다듬기 ④: ⋯ [배운 것 보기]로 여는 맨 아래 '배운 것'(주간보고 기억·규칙·환류) — 머리 줄 = 제목 + 작은 [닫기]. */
 #appView #homeView .journal-weekly-learned-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin:12px 0 4px; }
@@ -923,34 +919,19 @@
 #appView #homeView .journal-forget-dot{ flex:0 0 auto; width:6px; height:6px; border-radius:50%; background:var(--kptu-warning); }
 #appView #homeView .journal-forget-name{ flex:1 1 auto; min-width:0; font-variant-numeric:tabular-nums; }
 #appView #homeView .journal-forget-go{ flex:0 0 auto; font-size:var(--ds-text-row); }
-/* MY-주간월간정리 1단계: [하루] 카드 맨 아래(잊지 말기 입구 바로 위) '지난주 돌아보기 · 12월 1주 ›' 가는 한 줄(일·월요일만) + 오른쪽 작은 ×(칸 끄기). 잊지 말기 줄과 같은 흐린 작은 글자, 굵은 카드 없음. */
+/* MY-주간월간정리 1단계: [하루] '오늘 한 장' 요일 줄(잊지 말기 입구 바로 위) '지난주 돌아보기 · 12월 1주 ›' 가는 한 줄(일·월요일만) + 오른쪽 작은 ×(칸 끄기). 잊지 말기 줄과 같은 흐린 작은 글자, 굵은 카드 없음. */
 #appView #homeView .journal-review-slot[hidden]{ display:none; }
 #appView #homeView .journal-review-line{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); border-top:var(--ds-line-width) solid var(--ds-line); }
 #appView #homeView .journal-review-go{ display:flex; flex:1 1 auto; min-width:0; align-items:center; gap:6px; padding:0 2px; border:0; background:transparent; color:var(--kptu-muted); font:inherit; font-size:var(--ds-text-meta); text-align:left; cursor:pointer; min-height:var(--kptu-touch-target); }
 #appView #homeView .journal-review-go:hover{ color:var(--kptu-ink); }
 #appView #homeView .journal-review-name{ color:var(--kptu-ink); }
 #appView #homeView .journal-review-week{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-/* HOME-잊지말기줄하단(2026-11-30 사용자 결정, docs/design/approved/home-forget-line.md '하단 탭 위 얇은 줄'): 폰 틀(760px 이하 — 하단 탭이 있는 폭,
-   접은 폴드·펼친 폴드 기본 폭 포함)에서는 같은 줄(같은 요소, 그리는 곳은 칸 주인 journal.js 하나)의 자리만 하단 탭 바로 위 화면 기준 고정 얇은 줄로 옮긴다
-   (일정 전환 줄 .schedule-switch와 같은 방식 — 다른 곳에 따로 그리지 않는다). 할 일 칸 안에는 남지 않는다. 0이면 요소가 없어 줄도 자리도 없다.
-   보이는 높이 --ds-chip-row-height(26px). 누르는 범위 44px는 위쪽으로만 넓힌다(::before — 하단 탭 쪽으로 넘지 않음).
-   홈 내용 끝 여백은 줄 높이(26px)만큼만 더 비운다: 원래 끝 여백 22px가 위로 넓힌 누르는 범위(18px)를 덮어, 맨 아래까지 내려도 마지막 줄이 가리지도 눌리지도 않는다(빈 띠 없음).
-   자판이 열리면 하단 탭과 함께 숨는다(ui-standard.css UI-자판가림 목록). PC 틀(761px~, 하단 탭 없음)은 위 칸 맨 아래 한 줄 그대로. */
-@media(max-width:760px){
-  #appView #homeView .journal-forget-line:not(.journal-forget-end){ position:fixed; z-index:28; left:0; right:0; bottom:calc(var(--kptu-mobile-tab-height,0px) + var(--kptu-switch-dock,0px) + env(safe-area-inset-bottom)); width:auto; height:var(--ds-chip-row-height); min-height:0; margin:0; padding:0 calc(var(--ds-compact-pad-x) + env(safe-area-inset-right)) 0 calc(var(--ds-compact-pad-x) + env(safe-area-inset-left)); background:var(--kptu-surface); }
-  #appView #homeView .journal-forget-line:not(.journal-forget-end)::before{ content:""; position:absolute; left:0; right:0; bottom:100%; height:calc(var(--kptu-touch-target) - var(--ds-chip-row-height)); }
-  #appView #homeView.view-panel:has(.journal-forget-line:not(.journal-forget-end)){ padding-bottom:calc(var(--ds-chip-row-height) + var(--kptu-switch-dock,0px) + 22px + env(safe-area-inset-bottom))!important; }
-}
-
 /* NAV-잊지말기홈맨아래(2026-11-30 23:41 사용자 결정 "잊지말기를 홈 최하단에 옮기고, 알람 있을 땐 하단바 위 얇은 바로 만들고 메뉴에선 없애기로"):
    메뉴에 잊지 말기 칸이 없으므로 홈 내용 맨 아래(하루 쪽 마지막 줄)에 늘 있는 입구 하나 — 위 '잊지 말기 n ›' 줄과 같은 모양(.journal-forget-line), 0이면 점 없이 '잊지 말기 ›'.
    자리는 처음부터 잡는다(숫자를 받기 전에도 칸 높이 그대로 — 받은 뒤 채워도 아래 내용이 밀리지 않음). 폰 틀에서는 제자리 흐름(하단 탭 위 띠는 따로, 알림).
    PC 틀(761px~)은 하단 탭 위 띠가 없고 이 입구가 같은 길이라 '오늘 할 일' 칸 맨 아래 '있을 때만' 줄은 두지 않는다(같은 길을 한 화면에 둘 두지 않음). */
-#appView #homeView .journal-forget-end-slot{ min-height:var(--kptu-touch-target); margin-top:var(--ds-gap-pane); }
+#appView #homeView .journal-forget-end-slot{ min-height:var(--kptu-touch-target); }
 #appView #homeView .journal-forget-end-slot > .journal-forget-line{ margin:0; }
-@media(min-width:761px){
-  #appView #homeView [data-journal-tasks] .journal-forget-line:not(.journal-forget-end){ display:none; }
-}
 
 /* WEEKLY-세부내용표(2026-11-29 사용자 결정, docs/design/approved/weekly-tidy.md ⑦): 2. 2) 세부 내용 = 제목만 제안 + 하나씩 넣는 회의 결과 표.
    제안 줄: 왼쪽 '날짜 제목'(한 줄, 길면 말줄임) + 오른쪽 글자 단추 [불러오기][넣기][빼기](모든 줄 같은 자리 — 단추 칸 폭 고정). 설명 글자 없음.
@@ -1105,3 +1086,34 @@
 .hrp-spark{ display:inline-flex; align-items:flex-end; gap:2px; height:var(--ds-chip-row-height); margin-left:auto; padding:2px 0; box-sizing:border-box; }
 .hrp-spark i{ display:block; width:5px; background:var(--kptu-border); border-radius:1px; }
 .hrp-spark i.hrp-spark-now{ background:var(--ds-kind-journal-ink,var(--kptu-primary-ink)); }
+
+/* HOME-오늘한장 TODAY-1(요청 #4215, 설계 docs/design/today-sheet.md B안, 사용자 결정 2026-12-12): '그날 일정' 칸 아래 한 줄씩 — 꾸준히 · 기억할 것 · 못 한 것 · 요일 줄 · 잊지 말기.
+   줄마다 가는 위 선 하나(카드 겹침 없음), 흐린 작은 글자(--ds-text-meta), 누르는 높이 --kptu-touch-target. 접힌 줄은 한 줄 말줄임, 펼치면 그 자리 아래에 내용(한 번에 하나).
+   꾸준히 줄은 home-repeat.js 그대로 — 이 칸 안에서는 따로 테두리 상자를 두지 않고 같은 줄 모양. */
+#appView #homeView .journal-sheet{ display:flex; flex-direction:column; min-width:0; margin-top:var(--ds-gap-bar); }
+#appView #homeView .journal-sheet > *{ min-width:0; border-top:var(--ds-line-width) solid var(--ds-line); }
+#appView #homeView .journal-sheet > .journal-repeat{ margin:0; padding:0 2px; background:transparent; border-width:var(--ds-line-width) 0 0; border-radius:0; }
+#appView #homeView .journal-sheet > .journal-repeat[hidden],
+#appView #homeView .journal-sheet > .journal-review-slot[hidden]{ display:none; }
+#appView #homeView .journal-sheet > .journal-review-slot > .journal-review-line{ border-top:0; }
+#appView #homeView .journal-sheet > .journal-forget-end-slot > .journal-forget-line{ border-top:0; }
+#appView #homeView .journal-sheet-sum{ display:flex; align-items:center; gap:6px; min-height:var(--kptu-touch-target); padding:0 2px; list-style:none; cursor:pointer; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+#appView #homeView .journal-sheet-sum::-webkit-details-marker{ display:none; }
+#appView #homeView .journal-sheet-sum:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:-2px; }
+@media(hover:hover){ #appView #homeView .journal-sheet-sum:hover{ color:var(--kptu-ink); } }
+#appView #homeView .journal-sheet-name{ flex:none; color:var(--kptu-ink); }
+#appView #homeView .journal-sheet-count{ flex:none; min-width:1.5em; font-variant-numeric:tabular-nums; }
+#appView #homeView .journal-sheet-first{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#appView #homeView .journal-sheet-go{ flex:none; margin-left:auto; font-size:var(--ds-text-row); transition:transform .15s; }
+#appView #homeView .journal-sheet-row[open] > .journal-sheet-sum > .journal-sheet-go{ transform:rotate(90deg); }
+#appView #homeView .journal-sheet-row[data-sheet-empty] > .journal-sheet-sum{ cursor:default; }
+#appView #homeView .journal-sheet-row[data-sheet-empty] > .journal-sheet-sum > .journal-sheet-go{ visibility:hidden; }
+#appView #homeView .journal-sheet-row[data-sheet-none] > .journal-sheet-sum > .journal-sheet-name{ color:var(--kptu-muted); }
+#appView #homeView .journal-sheet-row[data-sheet-row="missed"]:not([data-sheet-empty]) .journal-sheet-count{ color:var(--kptu-danger); }
+#appView #homeView .journal-sheet-body{ display:flex; flex-direction:column; gap:var(--ds-gap-bar); padding:0 0 var(--ds-gap-bar); }
+#appView #homeView .journal-sheet-body > .journal-items{ margin:0; }
+#appView #homeView .journal-sheet-body > .fam-remind[hidden]{ display:none; }
+#appView #homeView .journal-sheet-body .fam-remind li{ display:flex; align-items:flex-start; gap:4px; }
+#appView #homeView .journal-sheet-body .fam-remind li:first-child{ border-top:0; }
+#appView #homeView .journal-sheet-body .fam-remind .fam-remind-text{ flex:1 1 auto; min-width:0; }
+#appView #homeView .journal-sheet-body .fam-remind [data-fam-more]{ flex:none; }

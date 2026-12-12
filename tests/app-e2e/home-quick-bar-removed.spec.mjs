@@ -22,10 +22,9 @@ for(const width of [412,884,1280])test(`${width}px: 홈에 입력 막대·잊지
   // 화면에 떠 있는 빠른 입력칸이 하나도 없다(다른 화면 것이 남아 덮지도 않음).
   expect(await page.evaluate(()=>[...document.querySelectorAll('#appView .home-quick')].filter(el=>el.getClientRects().length).length)).toBe(0);
   if(width<=760){
-    // 아래 여백은 전환 줄 몫 + 22px뿐(옛 입력칸 높이 몫 없음). 잊지 말기가 있으면 하단 탭 위 얇은 줄 몫(26px, HOME-잊지말기줄하단)만 더한다.
+    // 아래 여백은 전환 줄 몫 + 22px뿐(옛 입력칸 높이 몫 없음, 하단 탭 위 잊지 말기 띠도 없음 — HOME-오늘한장).
     const {pad,dock}=await bottomRoom(page,'#homeView');
-    const line=await page.locator('#homeView [data-home-forget]').count()?26:0;
-    expect(pad).toBeLessThanOrEqual(dock+22+line+1);
+    expect(pad).toBeLessThanOrEqual(dock+22+1);
   }
 });
 

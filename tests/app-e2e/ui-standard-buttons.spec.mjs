@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
+import { openSheetRow, sheetRow } from './helpers/today-sheet.mjs';
 // UI-디자인기준 1/3 보완(8-9c2): 홈·바구니 버튼 높이 하나(홈 빠른 입력 [추가] 높이), 버튼 4종,
 // 홈 빠른 입력 탭 종류 색, 홈 "할 일" 칸 제목, 바구니 AI 버튼 [⋯ 더보기], 다크 모드 끔.
 test.use({hasTouch:true});
@@ -65,10 +66,10 @@ for(const width of [390,1280])test(`home and basket buttons share the height and
  const quickHeight=parseFloat(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--ds-quick-row-height'))),inputHeight=quickHeight; // NOTE-입력줄높이(S71-67): 빠른 입력 줄 40px
  expect(height).toBe(46);expect(quickHeight).toBe(40);
  const primary=await token(page,'--kptu-primary');
- // HOME-업무일지홈: 홈 할 일 칸 제목은 '할 일'(밀린 것은 '기한 지난 것' 접힌 줄 안).
+ // HOME-업무일지홈: 홈 할 일 칸 제목은 '할 일'(밀린 것은 '오늘 한 장' '못 한 것' 접힌 줄 — HOME-오늘한장).
  const tasks=page.locator('#homeView [data-journal-group="todo"]');
  await expect(tasks.locator('h4').first()).toContainText('할 일');await expect(tasks.locator('h4').first()).not.toContainText('밀린');
- await expect(tasks).toContainText('오늘 항목');await expect(tasks.locator('[data-journal-overdue-head]')).toHaveText('기한 지난 것 1');
+ await expect(tasks).toContainText('오늘 항목');await expect(sheetRow(page,'missed').locator('[data-sheet-count]')).toHaveText('1');await expect(tasks).not.toContainText('지연 항목');
 
  // Basket list: filters, [추가], the top line's small [다시 찾기] and the 챙길 것 chips (BASKET-정리함한화면: no [⋯ 더보기]).
  await page.evaluate(()=>window.KPTURouter.go('basket'));await expect(page.locator('[data-basket-row]')).toHaveCount(1);

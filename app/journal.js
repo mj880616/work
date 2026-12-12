@@ -55,7 +55,8 @@ import {readKinds, changeKind} from './journal-meeting-kinds.js';
 import {mountHomeSummary} from './home-summary.js';
 import {homeAsks, homeAsksKnown, HOME_ASKS_EVENT} from './home-asks.js'; // HOME-잊지말기한줄: 할 일 칸 맨 아래 '잊지 말기 n ›'(숫자 주인 하나)
 import {forgetLine} from './home-forget-line.js';
-import {mountHomeRepeat} from './home-repeat.js'; // HAB-홈(요청 4184): [하루] 맨 위 '꾸준히' 한 줄 + 시트(home-repeat.js가 유일한 renderer)
+import {mountHomeRepeat} from './home-repeat.js';
+import {createTodaySheet} from './home-today-sheet.js'; // HOME-오늘한장 TODAY-1: 일정 칸 아래 꾸준히·기억할 것·못 한 것·요일 줄·잊지 말기 입구(줄 틀만, 그리는 때는 renderSchedule) // HAB-홈(요청 4184): [하루] 맨 위 '꾸준히' 한 줄 + 시트(home-repeat.js가 유일한 renderer)
 import {mountDayFill} from './home-day-fill.js'; // HOME-하루채우기: 오늘 사진·읽을 만한 글·이런 기록은 어때요?(세 칸의 renderer)
 import {readDayPicks, askDayPicks, markSuggestDone, setSuggestDone} from './home-day-picks-data.js'; // HOME-하루채우기 ②·③ 서버 결과(ai-assist·owner 표)
 import {homeCardOff, hideHomeCard, HOME_OFF_EVENT} from './home-off.js'; // S67-52 HOME-칸끄기: 끈 칸은 그리지도 AI에 묻지도 않는다(서버 화면 기억 view_prefs.home_off)
@@ -110,7 +111,6 @@ const length = text => [...String(text ?? '')].length;
 //   주간 쪽 내용·확정 막대·동작은 그대로이고, 그 위 큰 탭 줄은 org-biz-tabs.js가 그린다(머리 아이콘·찾기는 폰 머리줄과 겹쳐 주간 쪽에서 뺀다, journal.css).
 root.innerHTML = `<div class="journal-head">${HEAD_MARK_HTML}<b class="journal-day-title" data-journal-title aria-live="polite"></b><div class="journal-week-nav"><button type="button" class="icon-btn" data-journal-prev aria-label="이전 주">‹</button><div class="journal-days" data-journal-days role="group" aria-label="이번 주 날짜"></div><button type="button" class="icon-btn" data-journal-next aria-label="다음 주">›</button><button type="button" class="secondary" data-journal-today>이번 주</button></div><button type="button" class="journal-find" data-journal-find aria-label="전체 검색"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg></button></div>
 <p class="journal-status" data-journal-status role="status" aria-live="polite"></p>
-<div class="journal-repeat" data-journal-repeat hidden></div>
 <section class="journal-day" data-journal-day>
 <div class="journal-top-cols" data-journal-top-cols><section class="journal-group journal-schedule" data-journal-schedule aria-label="그날 일정"></section><section class="journal-tasks" data-journal-tasks aria-label="할 일"></section></div>
 <div class="journal-day-right" data-journal-day-right>
@@ -122,15 +122,21 @@ root.innerHTML = `<div class="journal-head">${HEAD_MARK_HTML}<b class="journal-d
 <div class="journal-fill" data-journal-fill hidden></div>
 <div class="journal-materials" data-journal-materials></div>
 </div>
-<div class="journal-review-slot" data-journal-review hidden></div>
-<div class="journal-forget-end-slot" data-journal-forget-end></div>
 </section>
 <section class="journal-weekly" data-journal-weekly-root aria-labelledby="journalWeeklyTitle" hidden><h3 id="journalWeeklyTitle" class="a11y-only" tabindex="-1" data-journal-weekly-title></h3><div class="journal-weekly-body" data-journal-weekly></div></section>`;
 const $ = selector => root.querySelector(selector);
 // HOME-업무일지홈: 잊지 말기 숫자(메뉴 '홈' 표시)·그날 첫 찾기(home-summary.js). 화면에 그리는 것은 없다.
 const homeTop = mountHomeSummary({root:document.querySelector('#homeView') || root, rt});
 // HAB-홈(요청 4184, 설계 docs/design/repeat-tracks.md 6절 가안): 고른 날의 '꾸준히' 한 줄. 칸 끄기('repeat')면 그리지도 읽지도 않는다.
-const repeatLine = mountHomeRepeat({host:$('[data-journal-repeat]'), rt, today:() => todayKey(), scope:() => ownerScope(rt), isOff:() => homeCardOff('repeat'), onHide:() => hideHomeCard('repeat')});
+// HOME-오늘한장 TODAY-1(사용자 결정 8): 꾸준히 줄은 '오늘 한 장' 칸 2번 자리(일정 바로 아래). 줄의 자리(요소)는 여기서 한 번 만들고 칸이 붙인다.
+const repeatHost = document.createElement('div'); repeatHost.className = 'journal-repeat'; repeatHost.dataset.journalRepeat = ''; repeatHost.hidden = true;
+const reviewSlot = document.createElement('div'); reviewSlot.className = 'journal-review-slot'; reviewSlot.dataset.journalReview = ''; reviewSlot.hidden = true;
+const forgetSlot = document.createElement('div'); forgetSlot.className = 'journal-forget-end-slot'; forgetSlot.dataset.journalForgetEnd = '';
+// 기억할 것 값이 온 때: 칸이 그 값을 기다리던 중이면 그때 한 번 그린다(이미 그린 뒤면 부품이 그 줄의 값만 채운다).
+let sheetOn = false, remindLate = false, remindTimer = 0;
+const sheet = createTodaySheet({rt, isOff:id => homeCardOff(id), onHide:id => hideHomeCard(id), repeatHost, reviewSlot, forgetSlot,
+  onRemind:() => { if (sheetOn && $('[data-journal-schedule] [data-journal-sheet-wait]')) renderSchedule(currentCard()); }});
+const repeatLine = mountHomeRepeat({host:repeatHost, rt, today:() => todayKey(), scope:() => ownerScope(rt), isOff:() => homeCardOff('repeat'), onHide:() => hideHomeCard('repeat')});
 window.addEventListener(HOME_OFF_EVENT, () => repeatLine.render(selected, {hidden:mode === 'week'}));
 const days = $('[data-journal-days]'), input = $('[data-journal-input]'), lineStatus = $('[data-journal-line-status]'), status = $('[data-journal-status]');
 // HOME-하루채우기: [하루] 오늘 한 일 아래 세 칸(home-day-fill.js가 유일한 renderer). 사진·일기 쓰기는 그날 일기 화면으로 간다(일기 저장은 일기 화면 몫).
@@ -489,9 +495,6 @@ function renderTasksNow(card) {
   const box = document.createElement('section');
   box.className = 'journal-group journal-task-col'; box.dataset.journalGroup = 'todo';
   const head = document.createElement('div'); head.className = 'journal-schedule-head';
-  // STAB-main간헐(S73-135): 칸은 잊지 말기 숫자를 기다리지 않는다. 칸 맨 아래 '잊지 말기 n ›' 줄은 폰 틀에서는 하단 탭 위 고정 띠(position:fixed),
-  // PC 틀에서는 보이지 않아(journal.css) 칸 높이에 들지 않는다. 전에는 숫자를 받을 때까지 칸 전체가 2줄 기다림 모양이었다가 목록으로 바뀌며
-  // 아래 '오늘 한 일'·홈 맨 아래 입구를 밀었다. 숫자는 받은 뒤 줄만 붙인다(아래 HOME_ASKS_EVENT — 고정 띠라 아무 줄도 밀지 않음).
   const waiting = part.loading;
   // HOME-기한지남펼침: 머리 숫자는 그날 할 일만 센다(기한 지난 것 수는 그 목록 자기 머리 줄에).
   const count = waiting ? '' : String((part.todo || []).length);
@@ -502,17 +505,8 @@ function renderTasksNow(card) {
     const items = part.todo || [];
     if (items.length) { const ul = document.createElement('ul'); ul.className = 'journal-items'; ul.append(...items.map(item => taskRow(item, {pending:true}))); box.append(ul); }
     else if (!part.failed) { const note = dayRangeNote('todo', selected, range); box.insertAdjacentHTML('beforeend', emptyHtml(note || '없음')); }
-    // 기한 지난 것(HOME-기한지남펼침): 접지 않는다 — 작은 머리 줄 '기한 지난 것 N' + 그 아래 줄들.
-    if (part.overdue?.length) {
-      const late = document.createElement('div');
-      late.className = 'journal-overdue'; late.dataset.journalOverdue = '';
-      late.setAttribute('role', 'group'); late.setAttribute('aria-labelledby', 'journalOverdueHead');
-      const lateHead = document.createElement('p'); lateHead.className = 'journal-overdue-head'; lateHead.id = 'journalOverdueHead'; lateHead.dataset.journalOverdueHead = '';
-      lateHead.textContent = `기한 지난 것 ${part.overdue.length}`;
-      const ul = document.createElement('ul'); ul.className = 'journal-items'; ul.append(...part.overdue.map(item => taskRow(item, {pending:true})));
-      late.append(lateHead, ul); box.append(late);
-    }
-    const forget = homeAsksKnown() ? forgetLine(homeAsks()) : null; if (forget) box.append(forget);
+    // HOME-오늘한장 TODAY-1(사용자 결정 2·4): 기한 지난 할 일은 이 칸이 아니라 '오늘 한 장'의 '못 한 것' 줄(오늘을 볼 때)로 옮겼다(같은 것을 두 군데 그리지 않음).
+    // '잊지 말기 n' 줄도 '오늘 한 장' 끝 입구 하나뿐이다(폰 하단바 위 띠 없음 — 사용자 결정 7).
   }
   const after = document.createElement('div');
   partNotes(after, {...part, key:'tasks', label:'할 일', items:[...(part.todo || []), ...(part.done || [])]});
@@ -564,13 +558,19 @@ function renderSchedule(card) {
   body.append(head);
   host.replaceChildren(body);
   bindScheduleMenu(host);
-  if (part.loading) { body.insertAdjacentHTML('beforeend', waitHtml({rows:2})); return; }
+  // HOME-오늘한장 TODAY-1(설계 3-4): 오늘을 볼 때 이 칸은 일정·할 일·기억할 것 값이 다 온 뒤 한 번 그린다(줄 수가 그 뒤에 바뀌지 않게).
+  // 기억할 것만 1.5초 넘게 늦으면 그 줄을 '…'로 그리고 값만 나중에 채운다(home-today-sheet.js). 그 전까지는 칸 전체가 기다림 모양 하나.
+  const today = selected === todayKey(), tasksWait = today && card.tasks.loading;
+  const remindWait = today && !part.loading && !tasksWait && !sheet.remindReady() && !remindLate;
+  if (remindWait && !remindTimer) remindTimer = setTimeout(() => { remindTimer = 0; remindLate = true; if ($('[data-journal-schedule] [data-journal-sheet-wait]')) renderSchedule(currentCard()); }, 1500);
+  if (part.loading || tasksWait || remindWait) { body.insertAdjacentHTML('beforeend', waitHtml({rows:2})); body.lastElementChild?.setAttribute('data-journal-sheet-wait', ''); return; }
   if (part.items.length) { const ul = document.createElement('ul'); ul.className = 'journal-events'; ul.append(...part.items.map(eventRow)); body.append(ul); }
   else if (!part.failed) body.insertAdjacentHTML('beforeend', emptyHtml('없음', {attrs: 'data-journal-events-empty'}));
   partNotes(body, part);
   // S49-12: 앞으로 다가오는 큰 일(D-n)은 그날 일정이 아니므로 일정 목록·'없음' 아래에 '다가오는 일' 작은 이름표와 따로 둔다.
   const dday = ddayLine();
   if (dday) host.append(dday);
+  host.append(sheet.paint({today, missed:today && !card.tasks.failed ? (card.tasks.overdue || []) : today ? [] : null, taskRow}));
 }
 // HOME-업무일지홈: 옛 홈 '주요 일정' D-day 칩(사업영역 주요 일정, 오늘부터 3개)은 오늘을 볼 때 그날 일정 칸 맨 위 한 줄. 3일 안은 진한 테두리.
 // 달력에 이어진 것은 그 일정 수정 창(event-open.js), 아니면 그 사업영역 창. 못 읽거나 없으면 줄 없음.
@@ -614,7 +614,7 @@ function renderDay() {
 // 누르면 지난주 노트를 맞추고(없으면 만들고, 주가 끝난 뒤 첫 열기에 굳힘) 노트 화면에서 연다.
 let reviewBusy = false;
 function renderReviewLine() {
-  const slot = $('[data-journal-review]'); if (!slot) return;
+  const slot = reviewSlot; // HOME-오늘한장: '오늘 한 장' 칸 안 요일 줄 자리(칸이 붙인다)
   const today = todayKey(), show = selected === today && reviewLineDay(today) && !homeCardOff('review');
   const want = show ? lastWeekOf(today) : null, key = want ? want.from : '';
   if (slot.dataset.week === key && slot.childElementCount === (want ? 1 : 0)) return;
@@ -1574,7 +1574,9 @@ const redraw = () => { renderDay(); renderWeekly_(); };
 const groupOf = id => taskById(id)?.status === 'completed' ? 'done' : 'todo';
 // After a line was changed or removed the focus would be lost with the redrawn row: it goes to the row's new place, else the heading.
 function focusAfter(id, group) {
-  const target = root.querySelector(`[data-journal-group="${group}"] [data-journal-task="${CSS.escape(id)}"] .journal-item-open`) || root.querySelector(`[data-journal-group="${group}"] > h4`);
+  // 할 일 줄은 '오늘 할 일' 칸 또는 '오늘 한 장'의 '못 한 것'(data-journal-group="missed")에 있다.
+  const groups = group === 'todo' ? '[data-journal-group="todo"], [data-journal-group="missed"]' : `[data-journal-group="${group}"]`;
+  const target = root.querySelector(`:is(${groups}) [data-journal-task="${CSS.escape(id)}"] .journal-item-open`) || root.querySelector(`[data-journal-group="${group}"] > h4`);
   if (!target) return;
   if (target.tagName === 'H4') target.tabIndex = -1;
   target.focus({preventScroll:true});
@@ -1607,22 +1609,15 @@ window.addEventListener('kptu:google-tasks-changed', () => { if (!selfBusy && wi
 // NAV-잊지말기홈맨아래: 홈 내용 맨 아래 늘 있는 입구 '잊지 말기 n ›'(0이면 '잊지 말기 ›'). 자리(칸 높이)는 처음부터 잡혀 있고(journal.css),
 // 숫자를 받은 뒤 한 번에 채운다. 숫자가 바뀌면 같은 부품으로 바꾼다. 그리는 곳은 여기 하나, 숫자 주인은 home-asks.js 하나.
 function paintForgetEnd() {
-  const slot = $('[data-journal-forget-end]');
-  if (!slot) return;
-  const line = homeAsksKnown() ? forgetLine(homeAsks(), {end:true}) : null, old = slot.firstElementChild;
+  const slot = forgetSlot; // HOME-오늘한장: '오늘 한 장' 칸 맨 끝(칸이 붙인다)
+  const line = homeAsksKnown() ? forgetLine(homeAsks()) : null, old = slot.firstElementChild;
   if (old && line && old.dataset.homeForgetEnd === line.dataset.homeForgetEnd) return;
   slot.replaceChildren(...(line ? [line] : []));
 }
 paintForgetEnd();
 window.addEventListener(HOME_ASKS_EVENT, paintForgetEnd);
-// HOME-잊지말기한줄: 숫자가 바뀌면 이미 그린 칸의 맨 아래 한 줄만 같은 부품으로 붙이거나 바꾼다(할 일 줄은 그대로 — 칸 높이에 들지 않는 줄).
-window.addEventListener(HOME_ASKS_EVENT, () => {
-  const box = $('[data-journal-tasks] > [data-journal-group="todo"]');
-  if (!box) return;
-  if (!homeAsksKnown() || box.querySelector(':scope > [data-wait]')) return;
-  const line = forgetLine(homeAsks()), old = box.querySelector(':scope > [data-home-forget]');
-  if (old && line) old.replaceWith(line); else if (old) old.remove(); else if (line) box.append(line);
-});
+// HOME-오늘한장 TODAY-1: 칸을 끄거나 켜면(이 줄 끄기·내 프로필 '홈 칸') 일정 칸을 다시 그린다. 기억할 것을 다시 켰으면 서버에서 다시 읽는다.
+window.addEventListener(HOME_OFF_EVENT, () => { if (mode === 'week' || !$('[data-journal-schedule] .journal-schedule-head')) return; sheet.refreshRemind(); renderSchedule(currentCard()); });
 
 // MTG-기록겹침거르기 4단계: [주간 정리]를 열 때 이 주에 보이는 줄의 겹침 표를 읽고, 판정이 없고 이어질 만한 짝만 서버 AI(overlap_check)에 물은 뒤
 // (이번 주 포함 최근 WEEK_BACK_WEEKS주만, 한도·실패면 조용히 건너뜀) 표를 다시 읽어 모델에 넘긴다. 확인이 끝나기 전에는 아무것도 빼지 않는다(깜박임 방지).
@@ -2023,6 +2018,8 @@ function enter(detail, want = 'day') {
   const switched = mode !== want, fromSide = switched && !away; away = false;
   if (switched) { mode = want; editing = null; }
   if (want === 'day') homeTop?.enter();
+  // HOME-오늘한장(사용자 결정 6): 홈에 새로 들어올 때마다 줄은 모두 접힌 채, 기억할 것은 다시 읽는다. 뒤로가기로 돌아올 때는 보던 그대로.
+  if (want === 'day' && !(back && ['popstate', 'back'].includes(detail?.source))) { sheet.reset(); remindLate = false; sheetOn = true; sheet.refreshRemind(); }
   takeBasketReturn(view, rt); // an update/note opened from here has done its job once this screen shows again
   if (back && back.owner === ownerScope(rt) && back.mode === want && back.start === start && back.day === selected && ['popstate', 'back'].includes(detail?.source)) {
     if (renderedMode === mode) renderMode(); else render();

@@ -4,6 +4,7 @@ import { enterLogin } from './helpers/login-entry.mjs';
 import { signInWithSession } from './helpers/session-login.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { start as startFiles } from './helpers/files-server.mjs';
+import { openHome } from './helpers/home-entry.mjs';
 
 // RULE-한번에그리기(AGENTS.md 4절 '화면은 열 때 한 번에 최종 모양으로 그린다', docs/design/standard-interactions.md U1,
 // 조사 docs/design/screen-open-once-audit.md): 메뉴로 화면을 열면, 화면이 처음 보인 순간의 머리 줄(메뉴·고르기 상자·단추·칸)
@@ -113,10 +114,39 @@ async function calendar(page, width) {
   };
 }
 
+// ---------- 홈 ----------
+// HOME-오늘한장 TODAY-1(설계 docs/design/today-sheet.md 3-4절, 점검표 RC5-01): 홈 '오늘 한 장' 줄(기억할 것·못 한 것·잊지 말기)과 일정 칸 머리.
+// 기억할 것(업무·가족 기억 노트 읽기)을 늦게 준다. 다른 화면에 갔다가 메뉴로 홈에 다시 들어올 때도 줄 구성·폭이 처음 그린 그대로여야 한다.
+// 처음 열 때(새로 불러오기)의 '한 번에 그리기'는 home-today-sheet.spec.mjs가 문서 처음부터 적어 지킨다.
+async function home(page, width) {
+  await page.setViewportSize({ width, height: 900 });
+  const P = text => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+  const remind = list => [{ id: ID(951), workspace_id: workspace.id, kind: 'note', title: '업무 노트', raw_text: '☐ 가짜 줄', doc: { v: 'ed1', doc: { type: 'doc', content: [P('☐ 가짜 줄')] } }, updated_at: '2026-10-03T00:00:00Z', ai_export_allowed: true, metadata: { [list]: true } }];
+  await openHome(page, { beforeLoad: async () => {
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes', async route => {
+      const req = route.request(), q = new URL(req.url()).searchParams;
+      if (req.method() !== 'GET') return route.fulfill({ json: [] });
+      if (q.get('metadata->>work_list') === 'eq.true') { await wait(SLOW_MS); return route.fulfill({ json: remind('work_list') }); }
+      if (q.get('metadata->>family_list') === 'eq.true') { await wait(SLOW_MS); return route.fulfill({ json: [] }); }
+      return route.fulfill({ json: [] });
+    });
+  } });
+  await expect(page.locator('#journalRoot [data-today-sheet] [data-sheet-row="remind"]')).toBeVisible();
+  await page.evaluate(() => window.KPTURouter.go('calendar'));
+  await expect(page.locator('#calendarView')).toBeVisible();
+  return {
+    view: '#homeView',
+    head: '#journalRoot [data-journal-schedule] .journal-schedule-head > *, #journalRoot [data-today-sheet] > *',
+    open: () => page.evaluate(() => window.KPTURouter.go('home')),
+    settled: () => expect(page.locator('#journalRoot [data-today-sheet] [data-sheet-row="missed"]')).toBeVisible(),
+  };
+}
+
 const SCREENS = [
   ['사업 관리', meetings, [1280, 390]],
   ['파일', files, [1280, 884]],
   ['일정(구글 연결 상태가 늦게 옴)', calendar, [1280, 390]],
+  ['홈(기억할 것이 늦게 옴)', home, [1280, 884, 412]],
 ];
 
 // 화면을 보인 뒤 매 그림마다 머리 줄 모양(보이는 항목의 이름·순서·폭)을 적는다. 화면이 안 보이는 동안은 적지 않는다.

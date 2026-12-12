@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { openHome } from "./helpers/home-entry.mjs";
+import { openSheetRow } from './helpers/today-sheet.mjs';
 // HOME-줄누르기 → HOME-업무일지홈(2026-10-30): 홈(업무일지)의 그날 일정 줄·D-day 칩을 누르면 그 자리로.
 // 일정은 달력의 수정 창(새 창 없음)이 홈 위에 열리고, 닫으면 홈 그대로. 옛 '내일'·'놓친 약속' 칸은 홈에서 없앴다.
 // 할 일 줄(B·C): 기한은 작은 진회색(.task-due-text), 연결된 사업 보고 이름은 흐린 글씨, 파란 [사업 보고 후속] 꼬리표·칸 없음.
@@ -82,9 +83,10 @@ for (const width of [412, 1440]) test(`할 일 줄: 기한은 진회색 작은 �
   await expect(todo.locator("[data-journal-todo-count]")).toHaveText("1");
   await expect(today.locator("[data-journal-task-due]")).toHaveText("오늘");
   await expect(today.locator("[data-journal-task-meeting]")).toHaveText("테스트 회의");
-  // 기한 지난 것(늘 펼친 목록) 안: '지남 10.3'.
-  const fold = todo.locator("[data-journal-overdue]");
-  await expect(fold.locator("[data-journal-overdue-head]")).toHaveText("기한 지난 것 1");
+  // HOME-오늘한장: 기한 지난 것은 '오늘 한 장'의 '못 한 것' 줄 — 펼치면 '지남 10.3'.
+  await expect(todo.locator('[data-journal-task="overdue"]')).toHaveCount(0);
+  const fold = await openSheetRow(page, "missed");
+  await expect(fold.locator("[data-sheet-count]")).toHaveText("1");
   await expect(fold.locator('[data-journal-task="overdue"] [data-journal-task-due]')).toHaveText("지남 10.3");
   await expect(fold.locator('[data-journal-task="overdue"] [data-journal-task-meeting]')).toHaveCount(0);
   const look = await today.evaluate((li) => {

@@ -82,7 +82,7 @@ for(const width of [412,1280]){
     });
   }
 
-  test(`${width}px: 잊지 말기 2 → 홈 맨 아래 입구${width<=760?'·하단 탭 위 띠':''}로 들어가고, 맨 아래 입구는 한 번에 채워진다`,async({page})=>{
+  test(`${width}px: 잊지 말기 2 → 홈 '오늘 한 장' 맨 끝 입구 하나로 들어가고(하단 탭 위 띠 없음), 입구는 한 번에 채워진다`,async({page})=>{
     await page.addInitScript(()=>{
       window.__endSeen=[];
       new MutationObserver(()=>{
@@ -94,12 +94,10 @@ for(const width of [412,1280]){
     await fixture(page,{width,...two()});
     await expect(end(page)).toBeVisible();
     await expect(end(page)).toHaveText('잊지 말기 2›');
-    expect(await end(page).evaluate(el=>el.parentElement.matches('[data-journal-day] > :last-child'))).toBe(true);
-    if(width<=760){
-      await expect(line(page)).toBeVisible();
-      expect(await line(page).evaluate(el=>getComputedStyle(el).position)).toBe('fixed');
-      expect(await end(page).evaluate(el=>getComputedStyle(el).position)).toBe('static');
-    }else await expect(line(page)).toBeHidden(); // PC 틀은 맨 아래 입구 하나(같은 길을 둘 두지 않음)
+    // HOME-오늘한장 TODAY-1(사용자 결정 7): 입구는 '오늘 한 장' 칸 맨 끝(일정 칸 아래 줄들의 마지막), 폰도 하단 탭 위 띠 없음(같은 길을 둘 두지 않음).
+    expect(await end(page).evaluate(el=>el.parentElement.matches('[data-today-sheet] > :last-child'))).toBe(true);
+    expect(await end(page).evaluate(el=>getComputedStyle(el).position)).toBe('static');
+    await expect(line(page)).toHaveCount(0);
     expect(await menuForget(page)).toEqual([]);
     await page.waitForLoadState('networkidle');
     expect(await page.evaluate(()=>window.__endSeen.filter(Boolean))).toEqual(['2']);

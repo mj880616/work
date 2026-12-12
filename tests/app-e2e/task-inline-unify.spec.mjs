@@ -4,6 +4,7 @@ import {clickView} from './helpers/shell-navigation.mjs';
 import {laidOutBox} from './helpers/laid-out.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
 import {dueBox,pickDueDate} from './helpers/task-due-pick.mjs';
+import { openSheetRow, sheetRow } from './helpers/today-sheet.mjs';
 // TASK-바로처리통일 (2026-10-23 사용자 결정 00:06): 업무일지 할 일 / 한 일의 바로 처리(동그라미 완료 + 5초 [되돌리기], 줄 ⋯ = 내일로 · 기한 바꾸기 ·
 // 고치기 · 지우기 / 끝낸 줄 다시 할 일로 · 고치기, PC hover·초점 줄에만 ⋯, 폰은 늘)를 홈 할 일 칸(HOME-업무일지홈: 홈 = 업무일지)·담당조직·프로젝트 상세 연결 할 일에도 같은
 // 공용 부품(task-inline.js)으로. 담당조직·프로젝트의 [연결 해제]는 ⋯ 안에 그대로 남는다. 달력 날짜 목록은 task-ops-unify.spec.mjs, 업무일지는 journal.spec.mjs.
@@ -29,8 +30,8 @@ for(const width of [390,1280]){
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const c=await openHome(page);const calls=await taskCalls(page,c);
   const card=page.locator('#homeView [data-journal-group="todo"]'),row=card.locator('li[data-journal-task="today"]'),more=row.locator('[data-journal-task-menu]');
-  // HOME-기한지남펼침: 기한 지난 것은 늘 펼친 목록(접는 단추 없음).
-  const lateBox=card.locator('[data-journal-overdue]');
+  // HOME-오늘한장: 기한 지난 것은 '오늘 한 장' '못 한 것' 줄(누르면 펼침).
+  const lateBox=sheetRow(page,'missed');
   await expect(row).toBeVisible();await expect(more).toBeEnabled();
   await expect(more).toHaveAccessibleName('오늘 항목 더 보기');
   // 작은 칸: 보이는 ⋯는 28px 안, 누르는 폭은 ::after 로 44px.
@@ -63,8 +64,8 @@ for(const width of [390,1280]){
   await expect(row).toHaveCount(0);
   // 동그라미: 지난 항목을 완료 → 5초 되돌리기 → 완료 취소
   // 동그라미: 기한 지난 것(늘 펼친 목록)을 완료 → 한 일 칸으로 → 5초 되돌리기 → 다시 할 일
-  const late=card.locator('li[data-journal-task="overdue"]'),doneLate=page.locator('#homeView [data-journal-group="done"] li[data-journal-task="overdue"]');
-  await expect(lateBox.locator('summary')).toHaveCount(0);await expect(late).toBeVisible();
+  const late=lateBox.locator('li[data-journal-task="overdue"]'),doneLate=page.locator('#homeView [data-journal-group="done"] li[data-journal-task="overdue"]');
+  await openSheetRow(page,'missed');await expect(late).toBeVisible();
   await late.locator('[data-journal-complete]').click();
   await expect(doneLate).toBeVisible();await expect(late).toHaveCount(0);
   const undo=page.locator('[data-undo-notice]');

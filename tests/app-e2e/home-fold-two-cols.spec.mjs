@@ -19,7 +19,7 @@ const rects = page => page.evaluate(() => {
     day: r('[data-journal-day]'), dday: r('[data-journal-dday]'),
     // 폴드 두 단에서는 일정 칸(section)이 display:contents라 상자가 없다 → 그 안 머리·목록 묶음을 잰다.
     sched: sched.getBoundingClientRect().width ? r('[data-journal-schedule]') : r('.journal-schedule-body'),
-    tasks: r('[data-journal-tasks]'), done: r('[data-journal-done-day]'), fill: r('[data-journal-fill]'), mats: r('[data-journal-materials]'),
+    sheet: r('[data-today-sheet]'), tasks: r('[data-journal-tasks]'), done: r('[data-journal-done-day]'), fill: r('[data-journal-fill]'), mats: r('[data-journal-materials]'),
     right: r('.journal-day-right'), rightDisplay: getComputedStyle(document.querySelector('#journalRoot .journal-day-right')).display,
     dayDisplay: getComputedStyle(document.querySelector('#journalRoot [data-journal-day]')).display,
     quick: document.querySelectorAll('#homeView .home-quick').length, // QUICK-입력정리: 홈 입력 막대 없음
@@ -48,10 +48,13 @@ for (const [width, height] of FOLD) {
     expect(m.dday.y).toBeGreaterThanOrEqual(m.day.y - 1);
     expect(m.dday.bottom).toBeLessThanOrEqual(m.sched.y + 1);
     expect(m.dday.w).toBeGreaterThan(m.done.right - m.sched.x - 2);
-    // 왼쪽 단: 일정 위 · 할 일 아래, 같은 x. 사이가 벌어지지 않는다(할 일이 일정 바로 아래, 간격 12px 안팎).
+    // 왼쪽 단: 일정 → '오늘 한 장' 줄들(HOME-오늘한장) → 할 일, 같은 x. 사이가 벌어지지 않는다(간격 12px 안팎).
     expect(Math.abs(m.tasks.x - m.sched.x)).toBeLessThanOrEqual(1);
-    expect(m.tasks.y).toBeGreaterThanOrEqual(m.sched.bottom - 1);
-    expect(m.tasks.y - m.sched.bottom).toBeLessThanOrEqual(16);
+    expect(Math.abs(m.sheet.x - m.sched.x)).toBeLessThanOrEqual(1);
+    expect(m.sheet.y).toBeGreaterThanOrEqual(m.sched.bottom - 1);
+    expect(m.sheet.y - m.sched.bottom).toBeLessThanOrEqual(16);
+    expect(m.tasks.y).toBeGreaterThanOrEqual(m.sheet.bottom - 1);
+    expect(m.tasks.y - m.sheet.bottom).toBeLessThanOrEqual(16);
     // 오른쪽 단: 오늘 한 일이 일정과 같은 줄에서 시작, 재료는 그 아래 같은 단(FHM1: 사진·읽을 글과 같은 줄).
     expect(m.done.x).toBeGreaterThanOrEqual(m.sched.right - 1);
     expect(Math.abs(m.done.y - m.sched.y)).toBeLessThanOrEqual(2);

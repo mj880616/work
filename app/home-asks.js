@@ -1,6 +1,6 @@
 // UI-앱안알림 3단계(docs/design/in-app-notices.md 5절, 명진 결정 A4) → S52-20: 다른 화면에서도 '잊지 말기'(처리 안 한 것)가 있음을 알리는 메뉴 '홈' 표시의 상태 주인 하나.
 // 폰(760px 이하) 하단바 '홈' 그림 오른쪽 위 작은 점(숫자 없음), 폴드 펼침·PC 왼쪽 메뉴 '홈' 옆 옅은 숫자(배지 아님). 1건 이상일 때만.
-// HOME-잊지말기한줄(2026-11-29 사용자 결정 시안 B, docs/design/approved/home-forget-line.md): 홈 '오늘 할 일' 칸 맨 아래 '잊지 말기 n ›' 한 줄도
+// HOME-잊지말기한줄(2026-11-29 사용자 결정 시안 B, docs/design/approved/home-forget-line.md): 홈 '오늘 한 장' 칸 끝 '잊지 말기 n ›' 입구도
 //   이 값 하나를 읽는다(그리는 곳은 칸 주인 journal.js + 모양 home-forget-line.js). 값이 바뀌면 HOME_ASKS_EVENT를 알린다.
 // 숫자는 새로 읽지 않는다: 홈(home-summary.js)과 잊지 말기 목록(forget-list.js)이 같은 셈 함수로 센 값을 알려 준다.
 // 화면에는 #appView의 data-home-asks·--kptu-home-asks 두 값만 둔다. 메뉴 버튼은 그 주인(index.html·menu-layout.js)이 그리고, 모양은 CSS(notice-bar.css)가 이 값을 읽어 그린다.

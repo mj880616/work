@@ -10,7 +10,7 @@ import {clickView,accountButton,openSettings,clickSettingsRow} from './helpers/s
 import {chooseBasketKind} from './helpers/basket-kind.mjs';
 import {testOrigin} from './helpers/test-origin.mjs';
 import {SB,libDoc,libFolder} from './helpers/library-folder-server.mjs';
-import {fingerIfPhone} from './helpers/finger.mjs';
+import {finger,fingerIfPhone} from './helpers/finger.mjs';
 
 test.use({timezoneId:'Asia/Seoul',locale:'ko-KR'});
 
@@ -126,3 +126,19 @@ for(const {tag,width,height} of WIDTHS){
     });
   }
 }
+
+// HOME-오늘한장 TODAY-1(요청 #4215, 설계 docs/design/today-sheet.md 7절): 홈은 폴드 펼침(884px, 손가락 기기) 두 단 사진도 지킨다 —
+// 왼쪽 칸 [일정 → 오늘 한 장(기억할 것·못 한 것·잊지 말기) → 할 일], 오른쪽 [오늘 한 일]. 다른 화면과 같은 여는 법·같은 고정값.
+// 사진 이름은 home-fold. 갱신 도우미의 'fold' 이름 고르기는 712px 제목만 고르므로 이 사진은 이름을 비우고(그 PR에서 다르거나 없던 사진) 갱신한다.
+test('기준 사진 home (fold 884px)',async({page})=>{
+  test.setTimeout(90000);
+  await page.setViewportSize({width:884,height:1104});
+  await finger(page);
+  await freeze(page);
+  await openHome(page);
+  await panel('#homeView')(page);
+  await page.evaluate(()=>document.fonts.ready);
+  await page.waitForLoadState('networkidle');
+  await page.mouse.move(0,0);
+  await expect(page).toHaveScreenshot('home-fold.png',{animations:'disabled',caret:'hide',timeout:15000});
+});

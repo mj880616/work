@@ -6,6 +6,7 @@
 // PC 틀(761px~ — 하단 탭 없음: '화면 크기 작게' 펼친 폴드 884·PC 1280)은 칸 맨 아래 한 줄 그대로.
 // NAV-잊지말기홈맨아래(2026-11-30 23:41 사용자 결정): 메뉴에서 잊지 말기를 뺀 대신 홈 내용 맨 아래 늘 있는 입구(같은 부품). PC 틀은 그 입구가 같은 길이라
 // 칸 맨 아래 줄은 보이지 않고 맨 아래 입구 하나다(폰 틀 띠는 그대로 — menu-drop-forget.spec.mjs).
+// HOME-오늘한장 TODAY-1(2026-12-12 사용자 결정 2·7): 입구는 홈 '오늘 한 장' 칸(일정 칸 아래 줄들) 맨 끝 하나뿐이다 — 폰 하단 탭 위 띠와 할 일 칸 맨 아래 줄은 없앴다(같은 길 중복).
 // 서버는 흉내, 글은 모두 지어낸 것.
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
@@ -50,114 +51,29 @@ async function fixture(page,{width,cands,notes}){
   }});
   await expect(page.locator('#homeView [data-journal-day]')).toBeVisible();
 }
-// 할 일 칸이 기다림이 아닌 모양으로 그려질 때마다 '잊지 말기' 줄이 있었는지·어디 붙었는지 적는다(화면 열 때 줄이 바뀌거나 자리가 옮겨 가는지 보려고).
-const watchBox=page=>page.addInitScript(()=>{
-  window.__forgetSeen=[];
-  const look=()=>{const box=document.querySelector('#homeView [data-journal-tasks] > [data-journal-group="todo"]');
-    if(!box||box.querySelector(':scope > [data-wait]'))return;
-    const el=box.querySelector(':scope > [data-home-forget]');
-    const v=el?el.textContent+'|'+getComputedStyle(el).position:'';
-    if(window.__forgetSeen[window.__forgetSeen.length-1]!==v)window.__forgetSeen.push(v);};
-  new MutationObserver(look).observe(document,{subtree:true,childList:true,characterData:true});
-});
-const line=page=>page.locator('#homeView [data-home-forget]');
-const box=page=>page.locator('#homeView [data-journal-tasks] > [data-journal-group="todo"]');
+const end=page=>page.locator('#homeView [data-home-forget-end]');
 const two=()=>({cands:[cand(1),cand(2,{status:'dismissed',decided_at:'2026-10-06T05:00:00Z'})],notes:[note(4)]});
 const none=()=>({cands:[cand(1,{status:'tasked',decided_at:'2026-10-06T05:00:00Z'})],notes:[note(1,{archived_at:'2026-10-06T06:00:00Z'})]});
-// 폰에서 자판이 올라온 모양(대부분의 안드로이드 브라우저: 보이는 창 높이만 줄어든다 — ui-keyboard-tabbar.spec.mjs와 같은 흉내).
-const keyboard=(page,open)=>page.evaluate(open=>{if(open)Object.defineProperty(window.visualViewport,'height',{configurable:true,value:444});else delete window.visualViewport.height;visualViewport.dispatchEvent(new Event('resize'));},open);
 const padBottom=page=>page.locator('#homeView').evaluate(el=>parseFloat(getComputedStyle(el).paddingBottom));
 
-// 폰 틀: 하단 탭 바로 위 얇은 줄.
-for(const width of [412,344,690]){
-  test(`${width}px 폰 틀: 잊지 말기 2 → 하단 탭 바로 위 얇은 줄 '잊지 말기 2 ›', 칸 안에는 없음, 누르면 잊지 말기 화면`,async({page})=>{
-    await watchBox(page);
+for(const width of [412,344,690,884,1280]){
+  test(`${width}px: 잊지 말기 2 → '오늘 한 장' 맨 끝 입구 '잊지 말기 2 ›' 하나(하단 탭 위 띠·할 일 칸 줄 없음), 누르면 잊지 말기 화면`,async({page})=>{
     await fixture(page,{width,...two()});
-    await expect(line(page)).toBeVisible();
-    await expect(line(page)).toHaveText('잊지 말기 2›');
-    const tabs=page.locator('.mobile-tabs');await expect(tabs).toBeVisible();
-    const pos=await page.evaluate(()=>{const el=document.querySelector('#homeView [data-home-forget]'),t=document.querySelector('.mobile-tabs').getBoundingClientRect(),r=el.getBoundingClientRect(),b=document.querySelector('#homeView [data-journal-tasks] > [data-journal-group="todo"]').getBoundingClientRect();
-      const s=getComputedStyle(el),hit=getComputedStyle(el,'::before');const cx=r.left+r.width/2,cy=r.top+r.height/2,top=document.elementFromPoint(cx,cy);
-      return {bottom:r.bottom,tabTop:t.top,h:r.height,left:r.left,right:r.right,vw:innerWidth,pos:s.position,size:parseFloat(s.fontSize),w:Number(s.fontWeight),hit:parseFloat(hit.height),boxBottom:b.bottom,lineTop:r.top,onTop:!!top&&el.contains(top),dot:getComputedStyle(el.querySelector('.journal-forget-dot')).backgroundColor};});
-    // 줄 아래끝 = 하단 탭 위끝(±1px), 보이는 높이 약 26px, 화면 폭 가득, 흐린 작은 글자·굵지 않음, 주황 점.
-    expect(Math.abs(pos.bottom-pos.tabTop)).toBeLessThanOrEqual(1);
-    expect(Math.abs(pos.h-26)).toBeLessThanOrEqual(1);
-    expect(pos.left).toBe(0);expect(pos.right).toBe(pos.vw);
-    expect(pos.pos).toBe('fixed');
-    expect(pos.size).toBeLessThanOrEqual(13);expect(pos.w).toBeLessThan(600);
-    expect(pos.dot).not.toBe('rgba(0, 0, 0, 0)');
-    // 누르는 범위 44px: 보이는 26px + 위쪽으로만 18px(하단 탭 쪽으로 넘지 않음).
-    expect(Math.round(pos.h+pos.hit)).toBeGreaterThanOrEqual(44);
-    expect(pos.onTop).toBe(true);
-    // 할 일 칸 안에는 없다(칸 아래끝보다 아래, 칸 높이에 들지 않음).
-    expect(pos.lineTop).toBeGreaterThanOrEqual(pos.boxBottom);
-    // 홈 내용 끝 여백이 줄 높이만큼 더 잡힌다(22 + 26). 원래 끝 여백 22px가 위로 넓힌 누르는 범위(18px)를 덮는다.
-    expect(Math.abs(await padBottom(page)-(22+26))).toBeLessThanOrEqual(1);
-    // 맨 아래까지 내리면 홈 마지막 칸이 줄의 누르는 범위(줄 위 18px)보다 위에서 끝난다(가리지도 눌리지도 않음).
-    await page.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
-    const end=await page.evaluate(()=>{const v=document.querySelector('#homeView'),kids=[...v.querySelectorAll(':scope > *')].filter(e=>e.getClientRects().length&&getComputedStyle(e).position!=='fixed');
-      const last=Math.max(...kids.map(e=>e.getBoundingClientRect().bottom)),r=document.querySelector('#homeView [data-home-forget]').getBoundingClientRect();return {last,hitTop:r.top-18};});
-    expect(end.last).toBeLessThanOrEqual(end.hitTop+1);
-    // 하단바 점과 같은 값.
-    expect(await page.evaluate(()=>document.getElementById('appView').dataset.homeAsks)).toBe('2');
-    // 화면 열 때 줄이 늦게 붙거나 숫자·자리가 바뀌지 않았다(칸이 그려진 첫 모양부터 하단 고정 '잊지 말기 2').
-    // STAB-main간헐(S73-135): 할 일 칸은 숫자를 기다리지 않는다(띠는 고정 자리라 칸 높이에 들지 않음 — 기다리면 칸이 기다림 모양에서 목록으로 바뀌며 아래 줄을 밀었다).
-    // 그래서 숫자를 받기 전 칸에는 띠가 없을 수 있고(''), 받은 뒤에는 처음부터 하단 고정 '잊지 말기 2' 하나 — 숫자·자리가 바뀌거나 생겼다 사라지지 않는다.
-    expect(await page.evaluate(()=>window.__forgetSeen.slice(window.__forgetSeen[0]===''?1:0))).toEqual(['잊지 말기 2›|fixed']);
-    await line(page).click();
-    await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();
-    await expect(page.locator('#basketView [data-forget-section] .nbx-list [data-nbx-row]')).toHaveCount(2);
-    // 다른 화면(잊지 말기·일정)에는 줄이 없다(하단 탭 위 자리에 다른 줄만).
-    await expect(line(page)).toBeHidden();
-    await page.evaluate(()=>window.KPTURouter.go('calendar'));
-    await expect.poll(()=>page.evaluate(()=>window.KPTURouter.current)).toBe('calendar');
-    await expect(page.locator('#calendarView')).toBeVisible();
-    await expect(line(page)).toBeHidden();
-  });
-
-  test(`${width}px 폰 틀: 자판이 올라오면 하단 탭과 함께 줄도 숨고, 내리면 돌아온다`,async({page})=>{
-    await fixture(page,{width,...two()});
-    await expect(line(page)).toBeVisible();
-    // 홈 '오늘 한 일' 입력칸에 쓰는 중(자판 감지는 accessibility-dialog.js 한 곳).
-    await page.locator('#homeView #journalLineInput').focus();
-    await keyboard(page,true);
-    await expect(page.locator('body')).toHaveClass(/kptu-mobile-keyboard/);
-    await expect(page.locator('.mobile-tabs')).toBeHidden();
-    await expect(line(page)).toBeHidden();
-    await keyboard(page,false);
-    await expect(page.locator('.mobile-tabs')).toBeVisible();
-    await expect(line(page)).toBeVisible();
-  });
-
-  test(`${width}px 폰 틀: 잊지 말기 0 → 줄도 자리도 없음, 홈 아래 여백 그대로`,async({page})=>{
-    await watchBox(page);
-    await fixture(page,{width,...none()});
-    await expect(box(page).locator(':scope > [data-wait]')).toHaveCount(0);
-    await page.waitForLoadState('networkidle');
-    await expect(line(page)).toHaveCount(0);
-    expect(await padBottom(page)).toBe(22);
-    expect(await page.evaluate(()=>window.__forgetSeen)).toEqual(['']);
-  });
-}
-
-// PC 틀(하단 탭 없음): NAV-잊지말기홈맨아래 — 칸 맨 아래 줄 대신 홈 맨 아래 늘 있는 입구 하나(같은 모양).
-const end=page=>page.locator('#homeView [data-home-forget-end]');
-for(const width of [884,1280]){
-  test(`${width}px PC 틀: 잊지 말기 2 → 칸 맨 아래 줄은 보이지 않고 홈 맨 아래 '잊지 말기 2 ›' 한 줄, 누르면 잊지 말기 화면`,async({page})=>{
-    await watchBox(page);
-    await fixture(page,{width,...two()});
-    await expect(page.locator('.mobile-tabs')).toBeHidden();
-    await expect(line(page)).toBeHidden();
     await expect(end(page)).toBeVisible();
     await expect(end(page)).toHaveText('잊지 말기 2›');
-    const look=await end(page).evaluate(el=>{const s=getComputedStyle(el),dot=getComputedStyle(el.querySelector('.journal-forget-dot'));
-      return {h:el.getBoundingClientRect().height,pos:s.position,w:Number(s.fontWeight),size:parseFloat(s.fontSize),border:s.borderTopStyle,dot:dot.backgroundColor};});
+    // 같은 길은 하나: 홈 안 잊지 말기 줄은 이 입구 하나, 화면에 고정된 띠 없음.
+    await expect(page.locator('#homeView .journal-forget-line')).toHaveCount(1);
+    await expect(page.locator('#homeView [data-home-forget]')).toHaveCount(0);
+    const look=await end(page).evaluate(el=>{const s=getComputedStyle(el),dot=getComputedStyle(el.querySelector('.journal-forget-dot')),sheet=el.closest('[data-today-sheet]');
+      return {inSheet:!!sheet,last:!!sheet&&sheet.lastElementChild.contains(el),h:el.getBoundingClientRect().height,pos:s.position,w:Number(s.fontWeight),size:parseFloat(s.fontSize),dot:dot.backgroundColor};});
+    expect(look.inSheet).toBe(true);expect(look.last).toBe(true);
     expect(look.pos).toBe('static');
     expect(look.h).toBeGreaterThanOrEqual(44);
     expect(look.w).toBeLessThan(600);
     expect(look.size).toBeLessThanOrEqual(13);
-    expect(look.border).toBe('solid');
     expect(look.dot).not.toBe('rgba(0, 0, 0, 0)');
+    // 띠 자리만큼 더 잡던 홈 끝 여백도 없다(폰 22px 그대로).
+    if(width<=760)expect(await padBottom(page)).toBe(22);
     expect(await page.evaluate(()=>document.getElementById('appView').dataset.homeAsks)).toBe('2');
     await end(page).scrollIntoViewIfNeeded();
     await end(page).click();
@@ -165,12 +81,11 @@ for(const width of [884,1280]){
     await expect(page.locator('#basketView [data-forget-section] .nbx-list [data-nbx-row]')).toHaveCount(2);
   });
 
-  test(`${width}px PC 틀: 잊지 말기 0 → 줄도 자리도 없음, 화면 열 때 줄이 생겼다 사라지지 않음`,async({page})=>{
-    await watchBox(page);
+  test(`${width}px: 잊지 말기 0 → 입구는 그대로 '잊지 말기 ›'(점 없음), 다른 줄 없음`,async({page})=>{
     await fixture(page,{width,...none()});
-    await expect(box(page).locator(':scope > [data-wait]')).toHaveCount(0);
-    await page.waitForLoadState('networkidle');
-    await expect(line(page)).toHaveCount(0);
-    expect(await page.evaluate(()=>window.__forgetSeen)).toEqual(['']);
+    await expect(end(page)).toHaveText('잊지 말기›');
+    await expect(end(page).locator('.journal-forget-dot')).toHaveCount(0);
+    await expect(page.locator('#homeView .journal-forget-line')).toHaveCount(1);
+    if(width<=760)expect(await padBottom(page)).toBe(22);
   });
 }
