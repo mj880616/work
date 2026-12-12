@@ -162,7 +162,7 @@ test('412: 수정 → 그만 챙기기는 줄에서 빠지고 기록은 남음, 
   await sheet.locator('[data-repeat-off]').click();
   await expect(sheetBox(page)).toHaveCount(0);
   await expect(line(page)).toBeHidden();
-  await expect.poll(() => f.home.prefs.value?.home_off).toEqual(['repeat']);
+  await expect.poll(() => f.home.prefs.value?.home_off).toEqual(['resurface', 'repeat']); // 'resurface'(다시 볼 밑줄)는 openHome 기본으로 꺼 둔 칸
   expect(f.errors).toEqual([]);
 });
 
