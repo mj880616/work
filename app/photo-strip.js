@@ -13,7 +13,7 @@
 // 🗑(원드라이브 사진만)은 묻지 않고 목록에서 바로 빼고 '휴지통으로 옮겼어요 · 되돌리기'를 몇 초 보여 준다. 그 시간이 지나거나 닫거나 화면을 떠나면
 // 원드라이브 휴지통으로 보낸다(영구 삭제 아님). 되돌리기는 보내기 전이라 같은 자리로 그대로 돌아온다. 기기 저장 없음.
 import {swipeKind, shareFileName, UNDO_MS, dragAxis, dragEnd, dragOffset, starFill, hintDue, hintNext, hintSeen, HINT_TEXT, loadTimeText,
-  isGifPhoto, slideAt, stripOrder, stripPrio as stripPrioOf, STRIP_NEAR, STRIP_IDLE} from './photo-viewer-model.mjs';
+  isGifPhoto, slideAt, stripOrder, stripPrio as stripPrioOf, STRIP_NEAR, STRIP_IDLE, stripFailText} from './photo-viewer-model.mjs';
 import {slotTimingOf} from './img-slot.js';
 import {attachPhotoZoom} from './photo-zoom-gesture.js';
 import {viewPrefs} from './view-prefs.js';
@@ -42,7 +42,7 @@ async function commitPending({keepalive = false} = {}) {
   catch (error) {
     p.restore(p.token);
     viewer?.reload(p.id);
-    const text = p.errorText(error);
+    const text = p.errorText(error, 'delete');
     if (viewer) viewer.note(text); else p.onError?.(text);
   }
 }
@@ -84,8 +84,9 @@ export const photoStripWordsChanged = () => viewer?.wordsChanged?.();
 //   길이 길면 앞을 '…'로 줄이고 '…'를 누르면 전체, 길을 누르면 open()(그 폴더 열기 — 크게 보기는 닫는다). open이 없으면 글자만.
 //  isStarred(item), toggleStar(item): 별표(서버 저장은 부르는 쪽)
 //  deletable(item) → {ok, title, remain?}, take(item) → token|null(목록에서 빼고 다시 그림), restore(token), commit(token, {keepalive}) → Promise,
-//  errorText(error), onError(text): 닫힌 뒤 실패 알림, onClose({starChanged, restore})
-//  (PHOTO-사진메뉴 2차, 선택) play(item) → Promise<주소>: item.video면 칸 위 ▶를 누를 때 받아 <video>로 재생(주소는 메모리에만, 닫으면 버림).
+//  errorText(error, act), onError(text): 실패 알림 글. act = 'delete'(지우기) | 'play'(재생) — 글 머리는 동작별(stripFailText, 요청 4246). onClose({starChanged, restore})
+//  (PHOTO-사진메뉴 2차, 선택) play(item) → Promise<주소 | {url, next}>: item.video면 칸 위 ▶를 누를 때 받아 <video>로 재생(주소는 메모리에만, 닫으면 버림).
+//   next(있으면) = 이 주소를 못 틀 때(오류·첫 장면 안 옴·주소 못 받음) 다음으로 시도할 원본(같은 모양). 요청 4246: 폰 원본 먼저, 못 읽을 때만 클라우드.
 //  (PHOTO-전체화면확대, 선택) hires(item) → Promise<주소 | {url, revoke}>: 확대할 때 받을 원본 해상도 그림 주소. revoke:true면 다 쓰고 놓는다(blob:).
 //  (PHOTO-갤러리편집, 선택) editable(item) → true면 [✎ 편집]을 보인다(폰 앱만, 부르는 쪽이 정함). edit(item, 단추)는 누를 때.
 //  (S48-32, 선택) choose(item, 단추, plain) → true면 부르는 쪽이 지우기를 맡는다(두 갈래 창 등). 두 갈래가 아니면 plain()으로 예전 지우기.
@@ -103,7 +104,7 @@ const STRIP_MENU_ATTR = Object.freeze({edit:'data-strip-act="edit"', more:'data-
 export const stripPrio = (d, dir = 1) => stripPrioOf(d, dir);
 export function openPhotoStrip(opts) {
   const {host, list, index, title, layerName = 'diary-photo', element, label, when, caption = () => '', info, original, isStarred, toggleStar,
-    deletable, take, restore, commit, errorText = () => '삭제하지 못했어요.', onError, onClose, play = null, download = null, badge = () => '', hires = null,
+    deletable, take, restore, commit, errorText = (error, act = 'delete') => stripFailText(act), onError, onClose, play = null, download = null, badge = () => '', hires = null,
     editable = null, edit = null, choose = null, diary = null, acts = null, location = null, words = null, findWord = null, wordsEdit = null, suggest = null} = opts;
   const first = list();
   if (!first[index] || viewer) return null;
@@ -130,37 +131,49 @@ export function openPhotoStrip(opts) {
     if (!slide || slide.dataset.filled) return;
     // 크게 보기는 화면 관찰 없이 바로 받는다: 보는 장이 먼저, 바로 앞뒤 장, 그다음 두 장 건너(stripPrio). 뒤에 가려진 격자 칸보다 먼저다.
     slide.dataset.filled = '1'; slide.append(element(items[i], 'large', {label:label(items[i], i), eager:true, prio:stripPrio(i - at, dir)}));
-    if (items[i].video && play) {
-      const b = Object.assign(document.createElement('button'), {type:'button', className:'diary-viewer-play', textContent:`▶${badge(items[i]) ? ' ' + badge(items[i]) : ''}`});
-      b.dataset.stripPlay = String(i); b.setAttribute('aria-label', '동영상 재생'); slide.append(b);
-    }
+    if (items[i].video && play) playBtn(slide, items[i], i);
   };
   // 동영상 재생: 그 장의 썸네일 자리에 기기 기본 재생 막대(소리 켠 채). 다른 장으로 넘기면 멈춘다.
+  // 요청 4246: play가 {url, next}를 주면 이 주소를 못 틀 때 next(다음 원본)로 한 번씩 넘어간다(폰 원본 → 클라우드). 다 못 틀면 실패 알림.
+  const playGot = got => (got && typeof got === 'object' ? {url:got.url || '', next:typeof got.next === 'function' ? got.next : null} : {url:got || '', next:null});
+  const playBtn = (slide, item, i) => {
+    if (slide.querySelector('[data-strip-play]')) return;
+    const b = Object.assign(document.createElement('button'), {type:'button', className:'diary-viewer-play', textContent:`▶${badge(item) ? ' ' + badge(item) : ''}`});
+    b.dataset.stripPlay = String(i); b.setAttribute('aria-label', '동영상 재생'); slide.append(b);
+  };
   async function playAt(i) {
     const item = items[i], slide = strip.children[i];
     if (!item || !slide || slide.querySelector('video')) return;
     note(PHOTO_WAIT);
-    let url;
-    try { url = await play(item); } catch (error) { note(errorText(error).replace(/^지우지 못했어요/, '재생하지 못했어요'), 4000); return; }
+    let got;
+    try { got = playGot(await play(item)); } catch (error) { note(errorText(error, 'play'), 4000); return; }
     if (viewer?.box !== box || items[i] !== item) return;
+    startVideo(i, item, slide, got);
+  }
+  function startVideo(i, item, slide, {url, next}) {
     const v = document.createElement('video');
     // 요청 4221: 첫 장면이 오기 전에는 칸의 미리보기 그림을 그대로 보인다(기기 기본 회색 재생 그림 대신).
     const thumb = slide.querySelector('img'), poster = thumb?.currentSrc || thumb?.src || '';
     v.className = 'diary-viewer-video'; v.controls = true; v.playsInline = true; v.preload = 'metadata';
     if (poster) v.poster = poster;
     v.src = url;
-    // 재생 실패 알림: 오류가 나도, 오류 없이 첫 장면이 끝내 안 와도(도는 표시만 남는 경우) 한 줄로 알리고 ▶를 되돌린다.
+    // 재생 실패 알림: 오류가 나도, 오류 없이 첫 장면이 끝내 안 와도(도는 표시만 남는 경우) 다음 원본으로, 없으면 한 줄로 알리고 ▶를 되돌린다.
     let done = false, wait = 0;
+    const giveUp = text => {
+      slide.dataset.stripPlayFailed = '1';
+      playBtn(slide, item, i);
+      if (items[at] === item) note(text, 8000);
+    };
     const fail = () => {
       if (done) return; done = true; clearTimeout(wait);
       if (viewer?.box !== box || !v.isConnected) return;
       v.pause?.(); v.removeAttribute('src'); v.load?.(); v.remove();
-      slide.dataset.stripPlayFailed = '1';
-      if (!slide.querySelector('[data-strip-play]')) {
-        const b = Object.assign(document.createElement('button'), {type:'button', className:'diary-viewer-play', textContent:`▶${badge(item) ? ' ' + badge(item) : ''}`});
-        b.dataset.stripPlay = String(i); b.setAttribute('aria-label', '동영상 재생'); slide.append(b);
-      }
-      if (items[at] === item) note(PLAY_FAIL, 8000);
+      if (!next) { giveUp(PLAY_FAIL); return; }
+      if (items[at] === item) note(PHOTO_WAIT);
+      Promise.resolve().then(next).then(playGot).then(nextGot => {
+        if (viewer?.box !== box || items[i] !== item || slide.querySelector('video')) return;
+        startVideo(i, item, slide, nextGot);
+      }, error => { if (viewer?.box === box && items[i] === item) giveUp(errorText(error, 'play')); });
     };
     const ok = () => { if (!done) { done = true; clearTimeout(wait); } };
     v.addEventListener('error', fail, {once:true});

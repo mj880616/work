@@ -1,3 +1,4 @@
+import { ccBoardResponse, ccBoardRoute } from './cc-board.mjs';
 import { WEB2_CSP, WEB2_REFERRER_POLICY, WEB2_REPORTING_ENDPOINTS, WEB2_SECURITY_HEADERS, web2CspPage } from './web2-csp.mjs';
 
 const PAGES_ORIGIN = 'https://mj880616.github.io';
@@ -601,6 +602,9 @@ export default {
       incoming.protocol = 'https:';
       return Response.redirect(incoming.href, 301);
     }
+    // CC-현황판주소(요청 #4218): work.bokdoong.com/cc-board — GitHub 공개 자료로 그리는 개발 현황판(cc-board.mjs, Pages로 가지 않음).
+    const ccBoard = ccBoardRoute(host, incoming.pathname);
+    if (ccBoard) return ccBoardResponse(request, ccBoard, env, context);
     if (incoming.pathname === '/favicon.ico' && host === ARSENAL_HOST) {
       const icon = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#a5232a"/><text x="16" y="23" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="22" font-weight="700">A</text></svg>';
       return new Response(request.method === 'HEAD' ? null : icon, {

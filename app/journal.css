@@ -1061,3 +1061,30 @@
 .hrp-form-gap{ flex:1 1 auto; }
 .hrp-old summary{ min-height:var(--ds-compact-height); display:flex; align-items:center; color:var(--kptu-muted); cursor:pointer; }
 .hrp-old-list li{ display:flex; align-items:center; justify-content:space-between; gap:var(--ds-button-gap); min-height:var(--ds-compact-height); }
+
+/* HAB-운동(요청 4184, 시안 ⑤⑥): 꾸준히 줄 아래 웨이트·달리기·수영 빠른 입력 칸(repeat-exercise.js)과 시트의 추이 줄. 값은 --ds-*만, 단추는 공용 6가지. */
+#appView #homeView .hrp-field-ex{ display:block; }
+#appView #homeView .hrp-ex-row{ display:flex; align-items:center; gap:var(--ds-button-gap); min-width:0; }
+#appView #homeView .hrp-ex-row > .hrp-ex-chips{ flex:1 1 auto; }
+#appView #homeView .hrp-ex{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+#appView #homeView .hrp-ex-chips{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); min-width:0; overflow-x:auto; scrollbar-width:none; padding:2px 0; }
+#appView #homeView .hrp-ex-new{ flex:1 1 8em; min-width:6em; box-sizing:border-box; height:var(--ds-field-height); font-size:var(--ds-text-meta); }
+#appView #homeView .hrp-ex-head{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); color:var(--kptu-ink); }
+#appView #homeView .hrp-ex-vol{ margin-left:auto; color:var(--ds-kind-journal-ink,var(--kptu-primary-ink)); font-variant-numeric:tabular-nums; }
+#appView #homeView .hrp-set{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); border-top:var(--ds-line-width) solid var(--ds-line); }
+#appView #homeView .hrp-set-k{ width:1.5em; text-align:right; color:var(--kptu-muted); font-variant-numeric:tabular-nums; }
+#appView #homeView .hrp-stp{ display:inline-flex; align-items:center; gap:2px; }
+#appView #homeView .hrp-stp input{ width:4.2em; text-align:center; }
+#appView #homeView .hrp-set-x{ margin-left:auto; flex:none; }
+#appView #homeView .hrp-ex-foot{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); }
+#appView #homeView .hrp-run{ display:flex; align-items:center; flex-wrap:wrap; gap:var(--ds-chip-row-gap) var(--ds-button-gap); min-height:var(--ds-compact-height); border-top:var(--ds-line-width) solid var(--ds-line); }
+#appView #homeView .hrp-run .hrp-f{ display:inline-flex; flex-direction:row; align-items:center; gap:4px; margin:0; white-space:nowrap; }
+#appView #homeView .hrp-run input{ box-sizing:border-box; width:5em; height:var(--ds-field-height); min-height:0; margin:0; padding:0 6px; font-size:var(--ds-text-meta); }
+#appView #homeView .hrp-pace{ color:var(--ds-kind-journal-ink,var(--kptu-primary-ink)); font-variant-numeric:tabular-nums; }
+.hrp-ex-sum{ margin-top:2px; }
+.hrp-ex-sum .hrp-mini{ margin:0; }
+.hrp-trend{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-chip-row-height); }
+.hrp-trend-name{ font-weight:var(--ds-weight-medium); }
+.hrp-spark{ display:inline-flex; align-items:flex-end; gap:2px; height:var(--ds-chip-row-height); margin-left:auto; padding:2px 0; box-sizing:border-box; }
+.hrp-spark i{ display:block; width:5px; background:var(--kptu-border); border-radius:1px; }
+.hrp-spark i.hrp-spark-now{ background:var(--ds-kind-journal-ink,var(--kptu-primary-ink)); }
