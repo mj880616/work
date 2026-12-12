@@ -9,8 +9,9 @@
 // - 줄 메뉴(우클릭·꾹 누르기·Shift+F10, 공용 row-menu.js): [원문에서 보기] [다시 안 보기]. [↻ 다른 것] = 지금 3줄 빼고 다음 3줄.
 // - 본 기록: 펼쳐서 줄이 보였을 때 오늘 본 것으로 서버 화면 기억 view_prefs.resurface에 적는다(기기 저장 없음). 서버가 칸을 아직 모르면(DB 적용 전)
 //   이번 접속 메모리만 — 같은 날 같은 3줄은 날짜 씨앗이라 그대로다.
+// - 자리: 홈 [하루] 맨 아래 '잊지 말기' 입구 바로 위(입구는 홈 맨 아래 그대로 — NAV-잊지말기홈맨아래).
 // - 처음 그리기: 오늘이고 칸을 끄지 않았으면 [하루]를 그릴 때부터 한 줄 자리('다시 볼 밑줄' + 폭을 잡은 숫자 칸)를 잡고, 후보를 받은 뒤 숫자만 채운다.
-//   후보가 0이면 줄이 빠지는데, 홈 맨 아래 줄이라 위 내용은 움직이지 않는다. AI 없음.
+//   이 접속에서 후보가 0이라고 한 번 알았으면 다음부터는 자리를 잡지 않는다(빈 줄이 생겼다 빠지는 일을 한 번으로). AI 없음.
 import {itemKey, readResurface, savedResurface, pickResurface, markSeen, addSkip, oneLine} from './resurface-model.mjs';
 import {viewPrefs} from './view-prefs.js';
 import {openRowMenu, bindRowMenuInput} from './row-menu.js';
@@ -110,12 +111,14 @@ export function mountHomeResurface({host, rt, today, scope, isOff}) {
     if (isOff() || S.day !== today()) { host.hidden = true; host.replaceChildren(); return; }
     if (S.status === 'error') { host.hidden = true; host.replaceChildren(); return; }
     const head = n => `<span class="hrs-head">다시 볼 밑줄</span><span class="hrs-count" data-resurface-count>${n}</span>`;
+    if (S.status !== 'ok' && S.emptyKey === scope()) { host.hidden = true; host.replaceChildren(); return; } // 이 접속에서 후보 0을 이미 앎 — 빈 자리를 다시 잡지 않음
     if (S.status !== 'ok') {
       host.hidden = false;
       host.innerHTML = `<div class="hrs-line hrs-wait" aria-busy="true">${head('')}</div>`;
       return;
     }
     const got = picksNow();
+    S.emptyKey = got.picks.length ? '' : scope();
     if (!got.picks.length) { host.hidden = true; host.replaceChildren(); return; }
     host.hidden = false;
     const focus = document.activeElement && host.contains(document.activeElement) ? (document.activeElement.dataset.resurfaceOpen ? `[data-resurface-open="${document.activeElement.dataset.resurfaceOpen}"]` : document.activeElement.matches('[data-resurface-other]') ? '[data-resurface-other]' : '[data-resurface-toggle]') : '';

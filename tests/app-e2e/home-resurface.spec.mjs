@@ -99,10 +99,12 @@ for (const [width, height] of [[412, 915], [884, 1104], [1280, 900]]) {
     const html = await line(page).innerHTML();
     await page.waitForTimeout(400);
     expect(await line(page).innerHTML()).toBe(html);
-    // 폴드 두 단: 잊지 말기 입구 아래 두 칸 폭 한 줄.
+    // 잊지 말기 입구는 홈 맨 아래 그대로(NAV-잊지말기홈맨아래), 이 줄은 그 바로 위. 폴드 두 단에서는 두 칸 폭 한 줄.
+    const lb0 = await line(page).boundingBox();
+    expect(lb0.y + lb0.height).toBeLessThanOrEqual(forget.y + 1);
+    expect(await page.locator('#journalRoot [data-journal-forget-end]').evaluate(el => el.matches('[data-journal-day] > :last-child'))).toBe(true);
     if (width === 884) {
       const lb = await line(page).boundingBox(), day = await page.locator('#journalRoot [data-journal-day]').boundingBox();
-      expect(lb.y).toBeGreaterThanOrEqual(forget.y + forget.height - 1);
       expect(lb.width).toBeGreaterThan(day.width * 0.9);
     }
     await line(page).locator('[data-resurface-toggle]').click();
