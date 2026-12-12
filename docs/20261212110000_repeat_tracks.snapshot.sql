@@ -8,5 +8,5 @@ union all select 'policy',polrelid::regclass::text||'.'||polname,polcmd::text||'
   from pg_policy where polrelid in (to_regclass('public.app_repeat_tracks'),to_regclass('public.app_repeat_checks'),to_regclass('public.app_repeat_entries'))
 union all select 'trigger',tgrelid::regclass::text||'.'||tgname,tgenabled::text from pg_trigger
   where tgname in ('app_repeat_entries_before','app_repeat_tracks_touch','app_repeat_checks_touch')
-union all select 'history',version,name from supabase_migrations.schema_migrations where version='20261212100000'
+union all select 'history',version,name from supabase_migrations.schema_migrations where version='20261212110000'
 order by 1,2,3;

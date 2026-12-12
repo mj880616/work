@@ -16,13 +16,13 @@ begin;
 -- 권한: 세 표 모두 RLS 켬, authenticated 정책 하나(작업공간 주인 private.app_is_workspace_owner), 칸 단위 넣기·고치기.
 --   anon·PUBLIC·service_role 없음. 공유(app_collab_*)·운영자 화면·AI 재료로 열리지 않는다.
 -- 안 하는 것: 기존 표·정책·자료 변경, SECURITY DEFINER, 확장, rtw_* 객체, 구글 캘린더 쓰기.
--- 짝 파일: docs/20261212100000_repeat_tracks.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
+-- 짝 파일: docs/20261212110000_repeat_tracks.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 
 do $$
 begin
-  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261212100000')
+  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261212110000')
      or to_regclass('public.app_workspaces') is null
      or to_regclass('public.app_repeat_tracks') is not null
      or to_regclass('public.app_repeat_checks') is not null
@@ -382,5 +382,5 @@ end
 $$;
 
 insert into supabase_migrations.schema_migrations (version, name, statements)
-values ('20261212100000', 'repeat_tracks', array['HAB-DB: app_repeat_tracks/app_repeat_checks/app_repeat_entries (owner RLS, column grants, no delete on tracks/entries) + private.app_repeat_data_ok (invoker, shape check) + entry before trigger (day limit 50, auto check row) + touch triggers. No definer, no anon/PUBLIC/service_role.']);
+values ('20261212110000', 'repeat_tracks', array['HAB-DB: app_repeat_tracks/app_repeat_checks/app_repeat_entries (owner RLS, column grants, no delete on tracks/entries) + private.app_repeat_data_ok (invoker, shape check) + entry before trigger (day limit 50, auto check row) + touch triggers. No definer, no anon/PUBLIC/service_role.']);
 commit;

@@ -6,7 +6,7 @@
 -- expect: functions invoker with empty search_path = 예
 -- expect: three triggers enabled = 예
 -- expect: no new extension = 예
-select 'history row' as item,case when (select count(*) from supabase_migrations.schema_migrations where version='20261212100000' and name='repeat_tracks')=1 then '예' else '아니오' end as value
+select 'history row' as item,case when (select count(*) from supabase_migrations.schema_migrations where version='20261212110000' and name='repeat_tracks')=1 then '예' else '아니오' end as value
 union all select 'three tables RLS on with one owner policy each',case when (select count(*) from pg_class c where c.oid in (to_regclass('public.app_repeat_tracks'),to_regclass('public.app_repeat_checks'),to_regclass('public.app_repeat_entries')) and c.relrowsecurity
     and (select count(*) from pg_policy p where p.polrelid=c.oid)=1
     and exists(select 1 from pg_policy p where p.polrelid=c.oid and p.polroles=array[to_regrole('authenticated')::oid] and pg_get_expr(p.polqual,p.polrelid) like '%app_is_workspace_owner%' and pg_get_expr(p.polwithcheck,p.polrelid) like '%app_is_workspace_owner%'))=3 then '예' else '아니오' end
