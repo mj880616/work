@@ -266,7 +266,7 @@ test('S67-46: 지난 기한 할 일은 오늘 끝내도 재료에서 빠지고, 
 // ---- S67-52 HOME-칸끄기(요청함 11/20 22:36): 기록 제안 [빼기]·'이 칸 끄기' ----
 test('S67-52: 끌 수 있는 칸 목록·끈 칸 계산(모르는 칸·틀린 모양은 버림, 빈 목록은 null로 저장)', async () => {
   const {HOME_OFF_CARDS, offList, toggledOff, savedOff, homeOffCard, HOME_OFF_ID, HOME_OFF_MAX} = await import('../app/home-off-model.mjs');
-  assert.deepEqual(HOME_OFF_CARDS.map(c => c.id), ['suggests', 'repeat']);
+  assert.deepEqual(HOME_OFF_CARDS.map(c => c.id), ['suggests', 'repeat', 'resurface']);
   assert.equal(homeOffCard('suggests').name, '이런 기록은 어때요?');
   assert.equal(homeOffCard('nope'), null);
   assert.deepEqual(offList(null), []);

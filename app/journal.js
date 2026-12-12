@@ -56,6 +56,7 @@ import {mountHomeSummary} from './home-summary.js';
 import {homeAsks, homeAsksKnown, HOME_ASKS_EVENT} from './home-asks.js'; // HOME-잊지말기한줄: 할 일 칸 맨 아래 '잊지 말기 n ›'(숫자 주인 하나)
 import {forgetLine} from './home-forget-line.js';
 import {mountHomeRepeat} from './home-repeat.js'; // HAB-홈(요청 4184): [하루] 맨 위 '꾸준히' 한 줄 + 시트(home-repeat.js가 유일한 renderer)
+import {mountHomeResurface} from './home-resurface.js'; // READ-밑줄다시보기(요청 4214): [하루] 맨 아래 '다시 볼 밑줄' 한 줄(home-resurface.js가 유일한 renderer)
 import {mountDayFill} from './home-day-fill.js'; // HOME-하루채우기: 오늘 사진·읽을 만한 글·이런 기록은 어때요?(세 칸의 renderer)
 import {readDayPicks, askDayPicks, markSuggestDone, setSuggestDone} from './home-day-picks-data.js'; // HOME-하루채우기 ②·③ 서버 결과(ai-assist·owner 표)
 import {homeCardOff, hideHomeCard, HOME_OFF_EVENT} from './home-off.js'; // S67-52 HOME-칸끄기: 끈 칸은 그리지도 AI에 묻지도 않는다(서버 화면 기억 view_prefs.home_off)
@@ -121,6 +122,7 @@ root.innerHTML = `<div class="journal-head">${HEAD_MARK_HTML}<b class="journal-d
 <div class="journal-materials" data-journal-materials></div>
 </div>
 <div class="journal-forget-end-slot" data-journal-forget-end></div>
+<div class="journal-resurface" data-journal-resurface hidden></div>
 </section>
 <section class="journal-weekly" data-journal-weekly-root aria-labelledby="journalWeeklyTitle" hidden><h3 id="journalWeeklyTitle" class="a11y-only" tabindex="-1" data-journal-weekly-title></h3><div class="journal-weekly-body" data-journal-weekly></div></section>`;
 const $ = selector => root.querySelector(selector);
@@ -129,6 +131,9 @@ const homeTop = mountHomeSummary({root:document.querySelector('#homeView') || ro
 // HAB-홈(요청 4184, 설계 docs/design/repeat-tracks.md 6절 가안): 고른 날의 '꾸준히' 한 줄. 칸 끄기('repeat')면 그리지도 읽지도 않는다.
 const repeatLine = mountHomeRepeat({host:$('[data-journal-repeat]'), rt, today:() => todayKey(), scope:() => ownerScope(rt), isOff:() => homeCardOff('repeat'), onHide:() => hideHomeCard('repeat')});
 window.addEventListener(HOME_OFF_EVENT, () => repeatLine.render(selected, {hidden:mode === 'week'}));
+// READ-밑줄다시보기(요청 4214, 설계 docs/design/highlight-resurface.md): 오늘이면 매일 '다시 볼 밑줄' 한 줄. 칸 끄기('resurface')면 그리지도 읽지도 않는다.
+const resurfaceLine = mountHomeResurface({host:$('[data-journal-resurface]'), rt, today:() => todayKey(), scope:() => ownerScope(rt), isOff:() => homeCardOff('resurface')});
+window.addEventListener(HOME_OFF_EVENT, () => resurfaceLine.render(selected, {hidden:mode === 'week'}));
 const days = $('[data-journal-days]'), input = $('[data-journal-input]'), lineStatus = $('[data-journal-line-status]'), status = $('[data-journal-status]');
 // HOME-하루채우기: [하루] 오늘 한 일 아래 세 칸(home-day-fill.js가 유일한 renderer). 사진·일기 쓰기는 그날 일기 화면으로 간다(일기 저장은 일기 화면 몫).
 // HOME-오늘사진은사진으로(S73-07): '오늘 사진' 칸의 썸네일·+n·[사진 보기 ›]는 일기가 아니라 [사진] 화면의 그날로 간다(썸네일은 그 사진 크게 보기).
@@ -590,6 +595,7 @@ function renderDay() {
   opens = new Map(); openSeq = 0;
   const card = currentCard();
   repeatLine.render(selected, {hidden:mode === 'week'});
+  resurfaceLine.render(selected, {hidden:mode === 'week'});
   renderSchedule(card);
   renderTasks(card);
   const host = $('[data-journal-materials]');
@@ -1095,7 +1101,7 @@ function renderMode() {
   root.dataset.journalMode = mode;
   days.hidden = mode === 'week';
   $('[data-journal-day]').hidden = mode === 'week';
-  if (mode === 'week') repeatLine.render(selected, {hidden:true});
+  if (mode === 'week') { repeatLine.render(selected, {hidden:true}); resurfaceLine.render(selected, {hidden:true}); }
   $('[data-journal-weekly-root]').hidden = mode !== 'week';
 }
 // NAV-새로고침제자리: the day shown (?day=, left out for today) is written to the address of the screen shown (no history entry of

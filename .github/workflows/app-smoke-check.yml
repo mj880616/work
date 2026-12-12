@@ -153,6 +153,7 @@ on:
       - 'tests/phone-push-settings.test.mjs'
       - 'tests/family-notes-model.test.mjs'
       - 'tests/family-remind-model.test.mjs'
+      - 'tests/resurface-model.test.mjs'
       - 'tests/lock-origin.test.mjs'
       - 'tests/note-pick.test.mjs'
       - 'tests/note-file-drop.test.mjs'
@@ -542,6 +543,7 @@ on:
       - 'tests/phone-push-settings.test.mjs'
       - 'tests/family-notes-model.test.mjs'
       - 'tests/family-remind-model.test.mjs'
+      - 'tests/resurface-model.test.mjs'
       - 'tests/lock-origin.test.mjs'
       - 'tests/note-pick.test.mjs'
       - 'tests/note-file-drop.test.mjs'
@@ -1132,6 +1134,9 @@ jobs:
 
       - name: Check repeat tracks model (HAB-홈 요청 4184 — due today n/m, streak, week counts, month grid, create form rules)
         run: node --test tests/repeat-model.test.mjs
+
+      - name: Check resurface model (READ-밑줄다시보기 요청 4214 — random three a day, same all day, 14-day seen, skip, one per source, small saved shape)
+        run: node --test tests/resurface-model.test.mjs
 
       - name: Check repeat exercise model (HAB-운동 요청 4184 — set volume, steps, recent exercises, trend, pace, week sums)
         run: node --test tests/repeat-exercise-model.test.mjs

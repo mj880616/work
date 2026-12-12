@@ -92,6 +92,11 @@ export const takeBasketNoteRequest=(rt=window.KPTURuntime)=>take('note',rt);
 // Menu [쓰기] → a note just saved opens on the basket's [노트] side.
 export const requestNoteDocOpen=(id,rt=window.KPTURuntime)=>put('notedoc',id,rt);
 export const takeNoteDocRequest=(rt=window.KPTURuntime)=>take('notedoc',rt);
+// READ-밑줄다시보기(요청 4214): 다른 화면(홈 '다시 볼 밑줄')이 노트 밑줄 한 줄을 열 때 — 그 노트를 열고 그 밑줄 자리로(16절 J, revealMark).
+// 노트 열기는 위 notedoc 요청 그대로, 밑줄 id만 곁에 둔다(화면 메모리만). 노트 화면이 그 노트를 열 때 한 번 꺼낸다.
+let noteMark=null;
+export function requestNoteMarkOpen(noteId,markId,rt=window.KPTURuntime){put('notedoc',noteId,rt);noteMark=noteId&&markId?{note:noteId,mark:markId,at:Date.now()}:null;}
+export function takeNoteMark(noteId){const v=noteMark;if(!v||v.note!==noteId)return null;noteMark=null;return Date.now()-v.at<REQUEST_MS?v.mark:null;}
 // UI-PC메모노트: the PC sidebar's [업데이트]·[노트] under [바구니] open that side of the basket.
 export const requestBasketKind=(kind,rt=window.KPTURuntime)=>put('kind',kind,rt);
 export const takeBasketKindRequest=(rt=window.KPTURuntime)=>take('kind',rt);
