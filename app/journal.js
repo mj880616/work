@@ -67,6 +67,7 @@ import {googleLinkState, startGoogleLink, linkText} from './google-link.js'; // 
 import {photoBriefTargets} from './weekly-photo-material.mjs'; // WEEKLY-재료전체 ②: 설명이 없는 기록 사진
 import {requestPhotoBriefs, PHOTO_BRIEF_BATCH} from './photo-brief-request.js';
 import {word} from './brand/brand.mjs';
+import {voiceButtonHtml} from './voice-model.mjs'; // REC-말로남기기: 홈 머리 줄 [말](받아쓰기가 되는 곳만, 처음부터 그 모양)
 import {WEEK_HEAD_ONE_LINE_QUERY, weekRangeShort, weekNumberShort} from './org-biz-tabs.mjs'; // WEEKLY-머리한줄: 폰·폴드 주간 보고 머리 한 줄(폭 기준 한 곳)
 
 // ORG-묶음순서: the shared organization order (window.KPTUOrganizationOrder) orders the 조직 소식 sections.
@@ -138,6 +139,8 @@ const writeDiary = (day, text, id) => import('./diary-data.js').then(diary => {
   });
   window.KPTURouter?.go?.('diary', {source:'delegated'});
 }).catch(() => {});
+// REC-말로남기기(요청 4213): 머리 줄 찾기 돋보기 앞 [말] — 화면을 처음 그리는 이 자리에서 한 번만 넣는다(받아쓰기가 없는 곳은 단추 자체가 없음).
+$('[data-journal-find]')?.insertAdjacentHTML('beforebegin', voiceButtonHtml());
 // S67-52 [빼기]: 그 제안을 서버 표의 suggests_done에 더해(일기를 쓴 제안과 같은 칸 — 다른 기기·새로고침에도 안 보임) 바로 빼고, 위쪽 작은 알림 [되돌리기]로 되살린다.
 const doneOf = day => (dayPicks.key === `${ownerScope(rt)}:${day}` ? dayPicks.state?.suggests : null);
 function dropSuggest(day, id) {
@@ -1860,6 +1863,7 @@ root.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button || !root.contains(button) || button.disabled) return;
   if (button.matches('[data-journal-find]')) return openFind();
+  if (button.matches('[data-journal-voice]')) return void import('./voice-write.js').then(m => m.startVoice({trigger:button})).catch(() => notify('말로 남기기 창을 열지 못했어요', {error:true}));
   if (button.matches('[data-journal-weekly-retry]')) {
     for (const key of button.dataset.journalWeeklyRetry.split(' ')) {
       if (key === 'lines') { if (linesState === 'failed') loadLines(epoch, owner); else if (lineScope.status === 'failed') { lineScope = {key:'', status:'idle', drop:null}; renderWeekly_(); } }

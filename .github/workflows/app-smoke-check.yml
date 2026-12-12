@@ -147,6 +147,7 @@ on:
       - 'supabase/functions/meeting-transcribe/join-job.mjs'
       - 'supabase/functions/_shared/meeting-draft-prompt.mjs'
       - 'tests/recording-removed.test.mjs'
+      - 'tests/voice-model.test.mjs'
       - 'tests/phone-widget-write.test.mjs'
       - 'tests/phone-pull-refresh.test.mjs'
       - 'tests/phone-reopen.test.mjs'
@@ -538,6 +539,7 @@ on:
       - 'supabase/functions/meeting-transcribe/join-job.mjs'
       - 'supabase/functions/_shared/meeting-draft-prompt.mjs'
       - 'tests/recording-removed.test.mjs'
+      - 'tests/voice-model.test.mjs'
       - 'tests/phone-widget-write.test.mjs'
       - 'tests/phone-pull-refresh.test.mjs'
       - 'tests/phone-reopen.test.mjs'
@@ -1282,6 +1284,9 @@ jobs:
 
       - name: In-app recording removed (V93-RM1, 2026-12-09 user decision; recording happens outside the app)
         run: node --test tests/recording-removed.test.mjs
+
+      - name: Voice day record (REC-말로남기기 요청 4213 — 넣을 곳 셋·첫머리 낱말·하루 기록 줄·폰 앱 받아쓰기 다리 글, 앱은 녹음하지 않음)
+        run: node --test tests/voice-model.test.mjs
 
       - name: Laptop recording discard and undo (버리기·되돌리기, owner check·other people's recording refused)
         run: node --test tests/meeting-recording-discard.test.mjs
