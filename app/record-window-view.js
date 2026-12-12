@@ -465,16 +465,16 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint:
     if (ctl.busy || ctl.editing || !findLine(l.id)) return;
     ctl.busy = true; repaint();
     let r;
-    try { r = await deleteOrgRowToTrash({kind: 'update', id: l.key, orgId: org, rt: ctl.rt, anchor, notify: text => say(text, true)}); }
+    // 요청 3885(UI-바로반영): 표에서 곧바로 빼고 서버 일은 뒤에서 — 서버가 거절하면 그 줄을 다시 넣는다.
+    const isLine = x => x.kind === 'org_update' && x.key === l.key, keep = ctl.records.find(isLine);
+    const hide = () => { ctl.records = ctl.records.filter(x => !isLine(x)); ctl.focus = `[data-rw-add="${CSS.escape(org)}"]`; ctl.busy = false; say(''); redraw(); announce(); };
+    const show = () => { if (keep && !ctl.records.some(isLine)) { ctl.records = [...ctl.records, keep]; redraw(); } };
+    try { r = await deleteOrgRowToTrash({kind: 'update', id: l.key, orgId: org, rt: ctl.rt, anchor, notify: text => say(text, true), hide, show}); }
     catch (e) { r = {status: 'failed', error: e}; }
     finally { ctl.busy = false; }
-    if (r.status === 'moved') {
-      ctl.records = ctl.records.filter(x => !(x.kind === 'org_update' && x.key === l.key));
-      ctl.focus = `[data-rw-add="${CSS.escape(org)}"]`; // 줄이 없어졌으니 초점은 그 칸의 [+ 쓰기]로
-      say('');
-    } else if (r.status === 'failed') { console.warn('record window delete failed', r.error?.message || r.error); say(TEXT.delFailed, true); }
+    if (r.status === 'moved') return; // 줄은 hide가 이미 뺐다(초점은 그 칸의 [+ 쓰기]로)
+    if (r.status === 'failed') { console.warn('record window delete failed', r.error?.message || r.error); say(TEXT.delFailed, true); }
     redraw();
-    if (r.status === 'moved') announce();
   }
   // [수정]·날짜 누름 → 같은 상자. from 'day'면 초점은 날짜 종류(고른 것), 아니면 보고용 글(없으면 날짜).
   const openEdit = (orgId, l, from = 'menu') => {

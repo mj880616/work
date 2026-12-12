@@ -107,7 +107,11 @@ test('한 목록 줄: 출처 꼬리표 · 버튼 [이미 함][참고함][무시]
   assert.match(hinted, /<button type="button" class="icon-btn nbx-more" data-x data-nbx-menu-hint="event"/);
   assert.doesNotMatch(hinted, /data-nbx-hint/);
   assert.match(nb.rowHtml({id: 'n:2', body: 'x', hint: 'noted', more: 'data-x'}), /class="row-act nbx-act nbx-hint" data-nbx-act="noted" data-nbx-hint>참고함</);
-  assert.match(nb.menuHtml({...nb.menuActs({notes: [nb.NB_NOTE_ACTS.work]}), hint: 'event'}), /class="row-act nbx-hint" data-nbx-menu-act="event">일정으로</);
+  // MU2-2: [일정으로]는 [보낼 곳…] 하위 창 안 — 메뉴에서는 [보낼 곳…]이 굵고, 창 안에서는 [일정으로]가 굵다.
+  const hm = nb.forgetMenu({notes: [nb.NB_NOTE_ACTS.work]});
+  assert.match(nb.menuHtml(hm, {hint: 'event'}), /class="row-act nbx-hint" data-nbx-menu-act="send" aria-haspopup="dialog">보낼 곳…</);
+  assert.match(nb.sendHtml(hm.send, 'event'), /class="home-choice-row nbx-hint"[^>]*data-sheet-value="event"[^>]*><span class="home-choice-name">일정으로</);
+  assert.match(nb.menuHtml(hm, {hint: 'task'}), /class="row-act nbx-hint" data-nbx-menu-act="task">할 일로</, '메뉴 안에 있으면 그 항목만 굵게');
   assert.match(hinted, /<\/p><p class="nbx-why">일정 · &lt;가상&gt; 회의<\/p><div class="nbx-row2">/);
   // 처리한 줄: 버튼 없이 상태 글.
   const done = nb.rowHtml({id: 'c:2', body: '가짜 요청', src: '텔레그램', done: '할 일로 보냄 · 11.7'});
@@ -118,7 +122,7 @@ test('한 목록 줄: 출처 꼬리표 · 버튼 [이미 함][참고함][무시]
 
 // FORGET-줄단추정리(2026-11-29 사용자 결정 20:27 — 옛 UI-잊지말기줄단추의 폭별 접기를 대체): 모든 폭 같은 규칙.
 // 줄에 [이미 함][참고함][무시] ⋯, ⋯ 맨 위 [할 일로][업무 노트에][가족 노트에] · 가는 줄 · [일정으로][다른 노트에] …, [참고함]·[무시]는 ⋯ 안에 없음.
-test('줄 단추 정리: 줄 [이미 함][참고함][무시] ⋯ · ⋯ 맨 위 [할 일로][업무 노트에][가족 노트에] · 겹치는 항목 없음 · 모양 규칙 한 곳', () => {
+test('줄 단추 정리: 줄 [이미 함][참고함][무시] ⋯ · ⋯ [할 일로][보낼 곳…] · 겹치는 항목 없음 · 모양 규칙 한 곳', () => {
   const html = nb.rowHtml({id: 'c:1', body: '가짜 요청', more: 'data-forget-more="c:1"', notes: [nb.NB_NOTE_ACTS.work, nb.NB_NOTE_ACTS.family]});
   assert.deepEqual([...html.matchAll(/data-nbx-act="([a-z-]+)"/g)].map(m => m[1]), ['done', 'noted', 'dismissed'], '줄 버튼은 세 개, 이 순서');
   assert.match(html, />무시<\/button><button type="button" class="icon-btn nbx-more" data-forget-more="c:1" aria-label="메뉴: 가짜 요청" aria-haspopup="true" aria-expanded="false"><span class="more-dots" aria-hidden="true">⋯<\/span><\/button><\/span>/, '⋯는 세 버튼 오른쪽');
@@ -127,25 +131,27 @@ test('줄 단추 정리: 줄 [이미 함][참고함][무시] ⋯ · ⋯ 맨 위 
   assert.equal([...nb.rowHtml({id: 'u:1', body: 'x', more: 'data-x', tail: '<button type="button" class="icon-btn nbx-more">⋯</button>'}).matchAll(/nbx-more/g)].length, 1);
   assert.doesNotMatch(nb.rowHtml({id: 'c:2', body: 'x', more: 'data-x', done: '이미 함'}), /nbx-more/);
   assert.doesNotMatch(nb.rowHtml({id: 'p:0', body: 'x', more: 'data-x', acts: [['ledger', '원장으로']]}), /nbx-more|data-nbx-act="(done|noted|dismissed)"/);
-  // ⋯ 메뉴(menuActs 한 곳): 맨 위 [할 일로] + 노트 갈래, 가는 줄 뒤 [일정으로][다른 노트에]. [참고함]·[무시]·[이미 함]은 없다.
-  const both = nb.menuActs({notes: [nb.NB_NOTE_ACTS.work, nb.NB_NOTE_ACTS.family]});
-  assert.deepEqual(both.top, [['task', '할 일로'], ['note-work', '업무 노트에'], ['note-family', '가족 노트에']]);
-  assert.deepEqual(both.rest, [['event', '일정으로'], ['note', '다른 노트에']]);
-  assert.deepEqual(nb.menuActs({notes: [nb.NB_NOTE_ACTS.family]}).top.map(([a]) => a), ['task', 'note-family'], '가족 줄은 [가족 노트에]만');
-  const menu = nb.menuHtml({...both, extra: '<button type="button" class="row-act" data-forget-menu="not-mine">내 일 아님</button>'});
-  assert.deepEqual([...menu.matchAll(/data-(?:nbx-menu-act|forget-menu)="([a-z-]+)"|(nbx-menu-sep)/g)].map(m => m[1] || m[2]), ['task', 'note-work', 'note-family', 'nbx-menu-sep', 'event', 'note', 'not-mine']);
+  // ⋯ 메뉴(forgetMenu 한 표, MU2-2): [할 일로][보낼 곳…], 챙길 것 줄만 가는 줄 뒤 [내 일 아님]. [참고함]·[무시]·[이미 함]은 없다.
+  const both = nb.forgetMenu({notes: [nb.NB_NOTE_ACTS.work, nb.NB_NOTE_ACTS.family], notMine: true});
+  assert.deepEqual(both.items.map(it => it.act), ['task', 'send', 'not-mine']);
+  assert.deepEqual(both.send.map(it => [it.act, it.label]), [['note-work', '업무 노트에'], ['note-family', '가족 노트에'], ['event', '일정으로'], ['note', '다른 노트에']]);
+  assert.deepEqual(nb.forgetMenu({notes: [nb.NB_NOTE_ACTS.family]}).send.map(it => it.act), ['note-family', 'event', 'note'], '가족 줄은 [가족 노트에]만');
+  const menu = nb.menuHtml(both);
+  assert.deepEqual([...menu.matchAll(/data-nbx-menu-act="([a-z-]+)"|(nbx-menu-sep)/g)].map(m => m[1] || m[2]), ['task', 'send', 'nbx-menu-sep', 'not-mine']);
   assert.doesNotMatch(menu, /"(noted|dismissed|done)"/);
-  assert.deepEqual(nb.foldActs({report: true}).map(([a]) => a), ['task', 'note', 'event'], '옛 report 값을 줘도 조직·사업은 없다');
   const ui = read('ui-standard.css');
   assert.match(ui, /\.nbx-row2\{ display:flex; flex-wrap:nowrap;/);
   assert.match(ui, /\.nbx-meta\{ flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;/, '모자라면 출처·날짜 글이 먼저 …');
   assert.doesNotMatch(ui, /nbx-fold|\.nbx-item \.nbx-acts\{ opacity:0; \}/, '폭별 접기·PC 마우스 올린 줄만 보이기 없음');
   const fl = read('forget-list.js');
-  assert.match(fl, /menuHtml\(\{\.\.\.menuActs\(\{notes: noteActsFor\(kind, fOn\)\}\), hint,/);
-  assert.match(fl, /rowAct\(key, button\.dataset\.nbxMenuAct, active\.trigger\)/, '메뉴 항목은 줄 버튼과 같은 길');
-  // 업데이트 줄 ⋯(basket.js): 처리 버튼이 있는 줄은 맨 위 [할 일로] + 노트 갈래(forget-list noteActs) · 가는 줄 · 나머지, [참고함]·[보류로] 없음.
+  assert.match(fl, /forgetMenu\(\{notes: noteActsFor\(kind, fOn\), notMine:/);
+  assert.match(fl, /render: key => menuHtml\(rowMenu\(key\), \{hint: rowHint\(key\)\}\)/);
+  assert.match(fl, /rowAct\(key, act, active\.trigger\)/, '메뉴 항목은 줄 버튼과 같은 길');
+  assert.match(fl, /openForgetSend\(active\.trigger, \{send: rowMenu\(key\)\.send, hint: rowHint\(key\), onPick: a => rowAct\(key, a,/, '하위 창 항목도 같은 길');
+  // 업데이트 줄 ⋯(basket.js): 같은 표(forgetMenu)에 update 재료만 더한다 — 따로 항목 목록을 쓰지 않는다. [참고함]·[보류로] 없음.
   const bk = read('basket.js');
-  assert.match(bk, /return acts\?\[\['task','할 일로'\],\.\.\.\(forget\?\.noteActs\?\.\('u'\)\|\|\[\]\),ROW_MENU_SEP,\.\.\.rest\]:rest;/);
+  assert.match(bk, /const rowMenuOf=note=>forgetMenu\(\{notes:forget\?\.noteActs\?\.\('u'\)\|\|\[\],update:\{/);
+  assert.doesNotMatch(bk, /function rowMenuItems|withDiaryItem|ROW_MENU_SEP/, '옛 두 번째 정의 없음');
   assert.doesNotMatch(bk, /\['noted','참고함'\]/);
   assert.doesNotMatch(bk, /\['org',word\('조직'\)\]|\['area','사업'\]|act === 'org' \|\| act === 'area'/);
   assert.doesNotMatch(bk, /'할 일 만들기'\]|'노트로 옮기기'\]/, '줄 ⋯ 메뉴에 옛 이름 없음');
@@ -160,4 +166,37 @@ test('PCM2 rowHtml dots:false — ⋯ 없음, 줄이 메뉴 주인', async () =>
   assert.doesNotMatch(off, /nbx-more/);
   assert.match(off, /<li class="nbx-item" data-nbx-row="c:1" data-forget-more="c:1" data-nbx-menu-hint="task">/);
   assert.doesNotMatch(rowHtml({id: 'c:1', body: 'x', more: 'data-forget-more="c:1"', dots: false, busy: true}), /data-forget-more/);
+});
+
+// MU2-2 FORGET-보낼곳(2026-12-08 사용자 결정 결정 2 "'할 일로'는 맨 위에 두고 나머지 보낼 곳을 하위 창으로", 조사 docs/qa/menu-audit-20261208.md 가-2):
+// 잊지 말기 줄 ⋯ 한 표(forgetMenu)가 메뉴 규칙 MN1~MN4(menu-words.mjs menuRuleIssues)를 지킨다. 업데이트 줄 13 → 7, AI 제안·소식 줄 6 → 3 안쪽.
+test('MU2-2 잊지 말기 ⋯ 한 표: [할 일로] 맨 위 · [보낼 곳…] 하위 창 · MN1~MN4 위반 없음', async () => {
+  const {menuRuleIssues} = await import('../app/menu-words.mjs');
+  const SEND = new Set(['note-work', 'note-family', 'event', 'note', 'to-note', 'to-diary', 'to-report']);
+  const group = it => SEND.has(it.act) ? '보낼 곳' : '';
+  const both = [nb.NB_NOTE_ACTS.work, nb.NB_NOTE_ACTS.family];
+  const full = nb.forgetMenu({notes: both, update: {copy: true, link: true, journal: 'journal', report: '사업 보고로 옮기기'}});
+  assert.deepEqual(full.items.map(it => it.label), ['할 일로', '보낼 곳…', '복사', '수정', '연결하기', '업무일지에 남기기', '삭제']);
+  assert.deepEqual(full.send.map(it => it.label), ['업무 노트에', '가족 노트에', '일정으로', '노트로', '하루 기록으로', '사업 보고로 옮기기']);
+  assert.equal(full.items.find(it => it.act === 'copy').sep, true, '보낼 곳 다음 가는 줄');
+  assert.equal(full.items.at(-1).danger, true, '삭제는 맨 끝 빨강');
+  assert.equal(nb.forgetMenu({notes: [], update: {copy: false, link: false, journal: 'unjournal', report: 'x'}}).items.map(it => it.label).join(), '할 일로,보낼 곳…,수정,업무일지에서 빼기,삭제');
+  const menus = [full, nb.forgetMenu({notes: both, notMine: true}), nb.forgetMenu({notes: [nb.NB_NOTE_ACTS.family]}), nb.forgetMenu({notes: [nb.NB_NOTE_ACTS.work]})];
+  for (const m of menus) {
+    assert.equal(m.items[0].act, 'task', '[할 일로] 맨 위');
+    assert.deepEqual(m.items[1], {act: nb.NB_SEND_ACT, label: '보낼 곳…', popup: true});
+    assert.deepEqual(menuRuleIssues(m.items, {group}), [], m.items.map(it => it.label).join());
+    assert.ok(m.items.every(it => !SEND.has(it.act)), '보낼 곳 갈래는 메뉴에 남지 않는다');
+  }
+  // 옛 모양(보낼 곳을 메뉴에 펼침)은 규칙 위반이었다 — 검사기가 그 경우를 잡는다.
+  assert.ok(menuRuleIssues([...full.items, ...full.send], {group}).some(x => x.startsWith('MN1')));
+  assert.ok(menuRuleIssues([...full.items, ...full.send], {group}).some(x => x.startsWith('MN2')));
+  // 하위 창 안 줄은 공용 고르기 창 줄(값 = act), 글자는 글자로만.
+  assert.match(nb.sendHtml([{act: 'event', label: '<일정>'}]), /^<button type="button" class="home-choice-row" style="--home-choice-depth:0" data-depth="0" data-sheet-value="event" data-nbx-send="event"><span class="home-choice-name">&lt;일정&gt;<\/span><\/button>$/);
+  // 하위 창은 새 부품이 아니라 공용 고르기 창(choice-sheet.js) — 처리 전 줄과 업데이트 줄이 같은 함수 하나를 쓴다.
+  const fl = read('forget-list.js'), bk = read('basket.js');
+  assert.match(fl, /import \{createChoiceSheet\} from '\.\/choice-sheet\.js';/);
+  assert.match(fl, /export function openForgetSend\(/);
+  assert.match(bk, /import \{ mountForgetList, openForgetSend \} from '\.\/forget-list\.js';/);
+  assert.match(bk, /openForgetSend\(at, \{send: rowMenuOf\(note\)\.send, onPick: a => runRowAct\(a, from\.noteId, at\)\}\)/);
 });

@@ -108,3 +108,55 @@ test('업무 자료 폴더: DB 적용 전(옛 함수)이면 준비 중만 알리
   assert.deepEqual(deletes(rt), []);
   assert.match(said[0], /업무 자료 폴더 휴지통은 준비 중입니다/);
 });
+
+// 요청 3885(UI-바로반영) 4묶음: hide·show를 주면 확인 뒤 곧바로 줄을 빼고, 서버 일은 뒤에서(공용 quick-act.js).
+test('바로 반영: 확인 뒤 지우기 요청이 끝나기 전에 줄이 빠지고 결과가 먼저 돌아온다, 서버 확인 뒤 목록 다시 읽기', async () => {
+  const rt = fakeRuntime();
+  let release; const gate = new Promise((r) => { release = r; });
+  const seen = []; let reloads = 0;
+  const result = await deleteToTrash({kind: 'organization', id: 'x1', name: '합성', rt, ask: () => true,
+    hide: () => seen.push('hide'), show: () => seen.push('show'), afterChange: async () => { reloads++; },
+    remove: async () => { await gate; return rt.api('/rest/v1/app_suborganizations?id=eq.x1', {method: 'DELETE'}); }});
+  assert.equal(result.status, 'moved');
+  assert.deepEqual(seen, ['hide']);
+  assert.equal(deletes(rt).length, 0, '아직 서버 답을 기다리지 않았다');
+  release();
+  assert.equal(await result.sent, 'landed');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(deletes(rt).length, 1);
+  assert.deepEqual(seen, ['hide']);
+  assert.equal(reloads, 1);
+});
+
+test('바로 반영: 서버가 거절하면 줄을 다시 보이고(show) 결과는 rejected', async () => {
+  const rt = fakeRuntime({landed: false});
+  const seen = [];
+  const result = await deleteToTrash({kind: 'report', id: 'x1', name: '합성', rt, ask: () => true,
+    hide: () => seen.push('hide'), show: () => seen.push('show'),
+    remove: async () => { throw Object.assign(new Error('denied'), {status: 403}); }});
+  assert.equal(result.status, 'moved');
+  assert.equal(await result.sent, 'rejected');
+  assert.deepEqual(seen, ['hide', 'show']);
+});
+
+test('바로 반영: 지우기 요청이 실패로 보여도 휴지통에 이미 들어갔으면 성공(다시 보내지 않음)', async () => {
+  const rt = fakeRuntime();
+  const seen = [];
+  const result = await deleteToTrash({kind: 'library_folder', id: 'x1', name: '합성', rt, ask: () => true,
+    hide: () => seen.push('hide'), show: () => seen.push('show'),
+    remove: async () => { await rt.api('/x', {method: 'DELETE'}); throw new Error('network lost'); }});
+  assert.equal(await result.sent, 'landed');
+  assert.deepEqual(seen, ['hide']);
+  assert.equal(deletes(rt).length, 1);
+});
+
+test('준비 확인은 지울 때마다 한다 — 중간에 휴지통이 없어지면(DB 되돌리기) 지우기 요청을 보내지 않는다', async () => {
+  const rt = fakeRuntime();
+  await deleteToTrash({kind: 'organization', id: 'x1', name: '합성', rt, ask: () => true, hide: () => {}, remove: () => rt.api('/x', {method: 'DELETE'})});
+  const before = deletes(rt).length;
+  const gone = fakeRuntime({oldFunction: true}); rt.api = gone.api;
+  const said = [];
+  const result = await deleteToTrash({kind: 'organization', id: 'x2', name: '합성', rt, ask: () => true, hide: () => {}, notify: (m) => said.push(m), remove: () => rt.api('/x', {method: 'DELETE'})});
+  assert.equal(result.status, 'blocked');
+  assert.equal(deletes(rt).length, before);
+});

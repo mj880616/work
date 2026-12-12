@@ -130,7 +130,6 @@
 :is(.lu-more-panel,.lu-folder-menu) button:focus-visible,:is(.lu-more-panel,.lu-folder-menu) button.row-act:focus-visible{outline:2px solid var(--kptu-primary-ink);outline-offset:-2px}
 /* LIB-줄안이름바꾸기: 메뉴 줄 높이는 다른 ⋯ 메뉴(프로젝트 상세 등)와 같은 36px. F2 안내는 PC에서만 오른쪽에 작게, 삭제 앞에는 구분선. */
 :is(.lu-more-panel,.lu-folder-menu) .lu-menu-key{color:var(--kptu-muted);font-size:var(--ds-text-meta,12px);font-weight:400}
-:is(.lu-more-panel,.lu-folder-menu) .lu-menu-check{color:var(--kptu-primary-ink);font-weight:700}
 :is(.lu-more-panel,.lu-folder-menu) .lu-menu-sep{height:0;margin:4px 6px;border:0;border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border))}
 @media(max-width:760px){:is(.lu-more-panel,.lu-folder-menu) .lu-menu-key{display:none}}
 :is(.lu-more-panel,.lu-folder-menu)[data-dense] :is(button,button.row-act){min-height:var(--ds-field-height,28px)} /* STD-C12: 창보다 정말 긴 메뉴만 줄 높이를 기준값 안에서 줄임 */
