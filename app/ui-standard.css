@@ -2210,6 +2210,8 @@ button.ds-chip{ position:relative; box-sizing:border-box; display:inline-flex; a
   border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-chip-radius); background:var(--kptu-surface); box-shadow:none;
   color:var(--kptu-ink); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-medium); line-height:1; white-space:nowrap; cursor:pointer; }
 button.ds-chip:is([aria-pressed="true"],[aria-checked="true"]){ color:var(--ds-select-ink); background:var(--ds-select-bg); border-color:var(--ds-select-line); }
+/* A29: 펼침 칩(접기 단추 aria-expanded — 예: 글 보기 [요약]·[시사점])은 .ds-chip-toggle을 붙이면 펼쳤을 때 고른 칩과 같은 모양. */
+button.ds-chip.ds-chip-toggle[aria-expanded="true"]{ color:var(--ds-select-ink); background:var(--ds-select-bg); border-color:var(--ds-select-line); }
 /* ⑤ 보기 바꾸기(VIEW-탭거르기통일 2026-11-28 사용자 확정 '1번 각진 묶음 칸', 옛 UI-보기탭한모양 S52-17 알약을 바꿈): 붙은 네모 칸 한 묶음.
    칸마다 얇은 회색 선(--ds-line, 안쪽 그림자 선 — 테두리가 아니라서 누르는 범위 ::after가 칸 폭 그대로), 이웃 칸과 선 하나로 겹침, 묶음 바깥 모서리만 --ds-pick-radius. 고른 칸만 사람별 바탕색(--ds-pick-bg)·그 글자 색(--ds-pick-ink) + 굵게.
    보이는 높이 --ds-compact-height. 누르는 범위(--kptu-touch-target)가 잘리지 않게 묶음 위아래에 투명 여백(--ds-seg-hit)을 두고 바깥 여백으로 그만큼 뺀다(줄 높이는 보이는 높이 그대로).

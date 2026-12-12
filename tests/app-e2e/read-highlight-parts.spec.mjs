@@ -3,6 +3,7 @@ import { openHome } from './helpers/home-entry.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { openParts } from './helpers/now-detail-parts.mjs';
 // HLS1(요청 3946번, 사용자 2026-12-09): 읽을 거리 글 아래 AI '요약'·'시사점' 칸에서도 본문처럼 글을 골라 형광펜을 칠하고 메모를 단다.
 // 실제 앱 CSS로 띄운 읽을 거리 글에서(서버는 흉내 — app_news_highlights·app_memos만 기억, 글은 모두 가상):
 //  ① 요약 칸에서 고른 글 → 색 → 서버에 칸 구분(source_part = summary), 요약 칸에만 칠함. 같은 글자가 본문에 있어도 본문에는 칠하지 않고,
@@ -83,6 +84,8 @@ async function openArticle(page, width) {
   await pickNowGroup(page, 'movement');
   await root(page).locator(`[data-os-list] [data-nw-key="outside:${KO}"] .now-open`).click();
   await expect(prose(page).locator('p').first()).toHaveText(QUOTE_LINE);
+  // A29: 요약·시사점 칸은 칩을 눌러야 펼쳐진다(칸을 칠하는 시험이라 둘 다 펼침). 다시 불러오거나 글을 다시 열면 접혀 있으므로 그때마다 누른다.
+  await openParts(nd(page));
 }
 async function start(page, width, opts) {
   await page.setViewportSize({ width, height: 900 });
@@ -99,6 +102,7 @@ async function reload(page, width) {
   await page.reload();
   try { await expect(prose(page).locator('p').first()).toHaveText(QUOTE_LINE, { timeout: 15000 }); }
   catch { await openArticle(page, width); }
+  await openParts(nd(page)); // A29: 다시 불러온 뒤에는 칸이 접혀 있다(위 openArticle 안에서 이미 눌렀으면 다시 누르지 않음)
   await expect(sumZone(page)).toBeVisible();
 }
 // 글 칸(zoneSel 안 nth번째 문단)에서 text를 고른다. 손가락 기기는 글자 위를 실제로 눌러 본 뒤(고르기 손잡이는 headless가 못 띄움) 선택 API로 넓히고,
