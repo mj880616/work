@@ -2699,11 +2699,14 @@ folderLook.onChange(() => { if (tab === 'folders') renderFolders(); });
 // ---- FOLDER-나무새기준 ③(S51-12): 폰 [폴더] 첫 화면 나무 ----
 // 상자: 원드라이브(폴더 나무 + 맨 위 폴더 사진 + 휴지통 줄) · 폰(사진첩 폴더) · 구글 드라이브(지금 줄 그대로, 누르면 그 폴더 화면).
 // 폴더를 누르면 화면이 바뀌지 않고 그 자리에서 하위 폴더와 처음 FT_PREVIEW장(작은 그림 한 줄)까지 펼침. 'n장 더 보기' = 그 폴더만(격자),
-// [‹]·뒤로 키 = 펼친 자리 그대로 나무. 꺼 둔 폴더는 흐리게 + '끔'(켜기·끄기는 ⋯ 안). 색을 정한 폴더는 그림 색.
+// [‹]·뒤로 키 = 펼친 자리 그대로 나무. 꺼 둔 폴더는 흐리게, 줄마다 켜고 끄는 스위치(카드와 같은 하나, 요청 4223번 — ⋯ 안 켜기·끄기도 그대로). 색을 정한 폴더는 그림 색.
 const fxKey = (kind, id) => `${kind}:${id}`;
 // 폰 나무 줄 열쇠(fxKey)의 펼쳐 보일 것 [하위 폴더 수, 그 폴더 사진 장수]: 원드라이브는 읽어 둔 나무, 폰 저장소 폴더는 하위 폴더가 없다(0). 모르면 null(펼치기).
 // 펼친 줄의 사진 한 줄(fxStripHtml)은 장수가 0이 아닐 때만 보이므로 장수를 모르면(null) 있다고 본다(hasContent와 같은 규칙).
 const fxCount = n => (Number.isInteger(n) ? String(n) : null);
+// PHOTO-폴더장수합계(요청 4223번): 폴더 줄·카드의 장수 = 그 폴더 + 하위 폴더 전체 장수(total — 원드라이브는 서버 folders-tree, 폰은 phoneFolderTree가 경로로 셈).
+// PC 왼쪽 나무(folderRowHtml)가 이미 total을 보이므로 같은 규칙 한 곳. 합계를 모르면 그 폴더 장수(count). 펼친 '처음 몇 장'·빈 폴더 판단은 그대로 그 폴더 장수.
+const fxShownCount = f => (Number.isInteger(f.total) ? f.total : f.count);
 // quiet(FOLD-넓은화면 C): 카드 표지만 채우려고 읽은 것 — 그 폴더를 펼치지 않았으면 다시 그리지 않고 표지 칸만 채운다(fxCoverPaint).
 function fxInlineLoad(key, {quiet = false} = {}) {
   const have = fxInline.get(key);
@@ -2807,15 +2810,16 @@ function fxOdRowsHtml() {
   walkFolderTree(tree, tree.top.id, (f, depth, kids) => {
     const key = fxKey('o', f.id), open = fxOpen.has(key);
     if (depth === 0) grp = null;
-    // FOLD-넓은화면 C: 맨 위 단계 폴더는 카드(표지 칸 + 카드 안 스위치). 꺼 둔 폴더는 흐리게(스위치가 상태를 보여 '끔' 글자는 두지 않음).
-    const card = cards && depth === 0, isOff = whole && f.enabled === false;
+    // FOLD-넓은화면 C: 맨 위 단계 폴더는 카드(표지 칸 + 카드 안 스위치). PHOTO-하위줄스위치(요청 4223번): 카드 아래 하위 폴더 줄·접은 폰 줄도
+    // 같은 스위치 하나(switchHtml)를 줄 오른쪽에 둔다 — 꺼 둔 폴더는 흐리게(공용 ft-off), 상태는 스위치가 보여 '끔' 글자는 없다.
+    const card = cards && depth === 0, isOff = whole && f.enabled === false, sw = whole ? switchHtml(f.id, f.name, !isOff) : '';
     // UI-폴더이름펼치기(명진 11/24 18:09): 빈 폴더도 그 자리에서 펼친다 — 펼친 표시 + 안에 '빈 폴더' 한 줄(들어가지 않음).
-    const empty = !kids && f.count === 0;
-    const row = ftFolderRowHtml({name:f.name, count:fxCount(f.count), countLabel:Number.isInteger(f.count) ? `사진 ${f.count}장` : '', depth, open, hasContent:kids || f.count !== 0 || open,
-      color:folderLook.color('od', f.id), off:card ? false : isOff, rowAttrs:{'data-photos-folder':f.id, 'data-ft-key':key}, mainAttrs:{'data-photos-ftog':key},
-      className:card ? `photos-fx-card${isOff ? ' ft-off' : ''}${whole ? ' has-sw' : ''}` : '', lead:card ? cardCoverHtml('o', tree, f, x => !(whole && x.enabled === false)) : '',
+    const empty = !kids && f.count === 0, n = fxShownCount(f);
+    const row = ftFolderRowHtml({name:f.name, count:fxCount(n), countLabel:Number.isInteger(n) ? `사진 ${n}장` : '', depth, open, hasContent:kids || f.count !== 0 || open,
+      color:folderLook.color('od', f.id), off:isOff, rowAttrs:{'data-photos-folder':f.id, 'data-ft-key':key}, mainAttrs:{'data-photos-ftog':key},
+      className:card ? `photos-fx-card${whole ? ' has-sw' : ''}` : '', lead:card ? cardCoverHtml('o', tree, f, x => !(whole && x.enabled === false)) : '', after:card ? '' : sw,
       more:{attrs:{'data-photos-fx-more':f.id}, label:`${f.name} 폴더 메뉴`, className:'nx-more', rightClick:!card, touchPath:true}}); // PCM5: 줄 ⋯만 없앰 — 카드(폴드 맨 위 단계 표지 카드) ⋯는 그대로(C11 범위: 카드 ⋯ 제외)
-    out.push(card && whole ? cardWithSwitch(row, switchHtml(f.id, f.name, !isOff)) : row);
+    out.push(card ? cardWithSwitch(row, sw) : row);
     if (card) { if (open) grp = {g:nCard, col:nCard % 4}; nCard++; }
     if (open && empty) { out.push(ftEmptyRowHtml({depth:depth + 1, attrs:{'data-ft-parent':key}})); return false; }
     return open && (() => out.push(fxStripHtml(key, depth + 1, f.count)));
@@ -2823,7 +2827,7 @@ function fxOdRowsHtml() {
   return fxCardJoin(rows);
 }
 // PHOTO-폰폴더나무(2026-11-29 사용자 "트리 모양 ㄱ"): 폰 폴더도 경로(relative_path)로 만든 나무를 원드라이브와 같은 걷기(walkFolderTree)·같은 줄로 그린다.
-// 사진이 직접 없는 중간 폴더(예: DCIM)는 경로에서 만든 묶음 줄 — 장수 비움, 펼치면 하위 폴더만(처음 몇 장 줄 없음), 스위치 없음. 옛 앱(경로 없는 id)은 한 층 그대로.
+// 사진이 직접 없는 중간 폴더(예: DCIM)는 경로에서 만든 묶음 줄 — 장수는 하위 합계(요청 4223번), 펼치면 하위 폴더만(처음 몇 장 줄 없음), 스위치 없음. 옛 앱(경로 없는 id)은 한 층 그대로.
 function fxPhoneRowsHtml() {
   if (pFolders === false) return '';
   if (!pFolders) {
@@ -2838,12 +2842,12 @@ function fxPhoneRowsHtml() {
   walkFolderTree(ptree, PHONE_TREE_TOP, (f, depth, kids) => {
     const key = fxKey('p', f.id), open = f.group ? !fxGroupShut.has(key) : fxOpen.has(key), card = cards && depth === 0;
     if (depth === 0) grp = null; // ⋯ 첫 줄 [이 폴더로 들어가기] — 폴더 이름 누르기는 펼치기·접기만(UI-폴더이름펼치기)
-    const canSw = sw && !f.pending && !f.group, isOff = canSw && phoneOff.has(f.id);
-    const row = ftFolderRowHtml({name:f.name, count:f.group ? null : fxCount(f.count), countLabel:Number.isInteger(f.count) ? `사진 ${f.count}장` : '', depth, open, hasContent:kids || f.count !== 0 || open,
-      off:card ? false : isOff, rowAttrs:{'data-photos-pf':f.id, 'data-ft-key':key, ...(f.group ? {'data-photos-pf-group':'1'} : {})}, mainAttrs:{'data-photos-ftog':key},
-      className:card ? `photos-fx-card${isOff ? ' ft-off' : ''}${canSw ? ' has-sw' : ''}` : '', lead:card ? cardCoverHtml('p', ptree, f, x => !x.pending && !(sw && phoneOff.has(x.id))) : '',
+    const canSw = sw && !f.pending && !f.group, isOff = canSw && phoneOff.has(f.id), swh = canSw ? phoneSwHtml(f) : '', n = fxShownCount(f);
+    const row = ftFolderRowHtml({name:f.name, count:fxCount(n), countLabel:Number.isInteger(n) ? `사진 ${n}장` : '', depth, open, hasContent:kids || f.count !== 0 || open,
+      off:isOff, rowAttrs:{'data-photos-pf':f.id, 'data-ft-key':key, ...(f.group ? {'data-photos-pf-group':'1'} : {})}, mainAttrs:{'data-photos-ftog':key},
+      className:card ? `photos-fx-card${canSw ? ' has-sw' : ''}` : '', lead:card ? cardCoverHtml('p', ptree, f, x => !x.pending && !(sw && phoneOff.has(x.id))) : '', after:card ? '' : swh,
       more:{attrs:{'data-photos-pf-more':f.id}, label:`${f.name} 폴더 메뉴`, className:'nx-more', rightClick:!card, touchPath:true}}); // PCM5: 줄 ⋯만 없앰 — 카드(폴드 맨 위 단계 표지 카드) ⋯는 그대로(C11 범위: 카드 ⋯ 제외)
-    out.push(card && canSw ? cardWithSwitch(row, phoneSwHtml(f)) : row);
+    out.push(card ? cardWithSwitch(row, swh) : row);
     if (card) { if (open) grp = {g:nCard, col:nCard % 4}; nCard++; }
     if (!open) return false;
     if (!kids && !f.group && f.count === 0) { out.push(ftEmptyRowHtml({depth:depth + 1, attrs:{'data-ft-parent':key}})); return false; }

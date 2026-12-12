@@ -5,7 +5,7 @@
 //  ② 줄(ftFolderRowHtml): 넉넉한 높이, 맨 위 단계만 구분선·굵은 이름, 하위는 선 없이 들여쓰기(--ft-depth), 이름 + 회색 개수, 오른쪽 ⋯.
 //  ③ 펼침 상태는 폴더 아이콘 열린/닫힌 모양(ftIconHtml). 작은 세모 없음. 넓은 화면 탐색기 나무(toggle)만 아이콘 왼쪽 작은 회색 꺾쇠(T10). 안에 아무것도 없는 폴더는 처음부터 닫힌 모양.
 //     파일이 많으면 처음 FT_PREVIEW개 + 'n개 더 보기'(ftMoreRowHtml).
-//  ⑤ 휴지통은 상자 맨 아래 회색 줄(ftTrashRowHtml). ⑥ 색을 정한 폴더는 아이콘 색(data-fc, folder-look.css). ⑦ 꺼 둔 폴더는 흐리게 + '끔'.
+//  ⑤ 휴지통은 상자 맨 아래 회색 줄(ftTrashRowHtml). ⑥ 색을 정한 폴더는 아이콘 색(data-fc, folder-look.css). ⑦ 꺼 둔 폴더는 흐리게(켜고 끄는 스위치는 그 화면이 after로 붙인다 — '끔' 글자는 두지 않음, 요청 4223번).
 //  ⑨ 점(●)은 없다(종류 점·색 점을 그리지 않는다).
 // 줄을 누르는 동작·상태(어느 폴더가 열렸나)는 각 화면의 상태 주인이 갖고, 이 파일은 HTML만 만든다. 두 손가락은 줄 크기(folder-pinch.js, S69-99).
 import {folderIndent} from './folder-limits.mjs';
@@ -51,7 +51,7 @@ const ftMainHtml = ({cls = '', attrs = '', inner = ''}) => `<button type="button
 
 // 폴더 줄 하나.
 //  name·count(회색 개수, 숫자 또는 짧은 글자)·countLabel(읽기 프로그램용)·depth(0 = 맨 위 단계 → 구분선·굵은 이름)·open·hasContent(펼칠 것이 있나)
-//  color(1~8)·off(꺼 둔 폴더: 흐리게 + '끔')·current(지금 고른 폴더)·picked(선택 모드에서 고름)·lead(앞에 붙일 HTML, 선택 칸 등)
+//  color(1~8)·off(꺼 둔 폴더: 흐리게 — 상태 글자 없음, 스위치는 after)·current(지금 고른 폴더)·picked(선택 모드에서 고름)·lead(앞에 붙일 HTML, 선택 칸 등)
 //  rowAttrs: 줄 div의 속성, mainAttrs: 줄을 누르는 단추의 속성(펼치기·접기 data 이름), mainClass: 그 단추에 더할 class, more: ftMoreButtonHtml 인자(없으면 ⋯ 없음)
 //  tree: PC 왼쪽 나무처럼 role=tree 안에 있을 때(treeitem·aria-expanded).
 //  toggle(S51-25 FOLDER-PC나무 → TREE-탐색기꺾쇠 S70-81b, T10): 넓은 화면 탐색기 나무('이름 = 오른쪽에 그 폴더, 꺾쇠 = 펼치기·접기만').
@@ -75,7 +75,7 @@ export function ftFolderRowHtml({name, count = null, countLabel = '', depth = 0,
   const tog = !toggle ? '' : ftTogHtml({has: hasContent, open: shown, attrs: toggle.attrs, label: toggle.label || `${name} ${shown ? '접기' : '펼치기'}`});
   return `<div class="${cls}"${attrsHtml(rowAttrs)} style="--ft-depth:${ftDepth(depth)}"${tree ? ' role="treeitem"' : ''}>${tog}`
     + ftMainHtml({cls:mainClass ? ' ' + esc(mainClass) : '', attrs:`${attrsHtml(mainAttrs)}${toggle ? '' : expand}${current ? ' aria-current="true"' : ''}`,
-      inner:`${lead}${ico}<span class="ft-name" title="${esc(name)}">${esc(name)}${nameTail}</span>${num}${tag ? `<span class="ft-tag">${esc(tag)}</span>` : ''}${off ? '<span class="ft-offtag">끔</span>' : ''}`})
+      inner:`${lead}${ico}<span class="ft-name" title="${esc(name)}">${esc(name)}${nameTail}</span>${num}${tag ? `<span class="ft-tag">${esc(tag)}</span>` : ''}`})
     + `${after}${more ? ftMoreButtonHtml(more) : ''}</div>`;
 }
 
