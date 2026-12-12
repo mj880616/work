@@ -191,7 +191,7 @@ const NOTE_BOARD_ID_RE = /^b[0-9a-z]{6,12}$/;
 // 보드 바탕색 이름(note-boards-model.mjs BOARD_BGS와 같음 — tests/note-board-bg.test.mjs가 둘과 DB 검사를 맞춘다).
 export const NOTE_BOARD_BGS = Object.freeze(['sand', 'sage', 'sky', 'lilac', 'peach', 'mint', 'rose', 'gray']);
 const noteBoardName = v => typeof v === 'string' && v.length > 0 && [...v].length <= 20 && !/[\p{Cc}]/u.test(v);
-export const KEYS = Object.freeze(['theme', 'nav_collapsed', 'calendar_view', 'home_quick_mode', 'note_folder', 'split_ratio', 'collect_hidden_on', 'report_view', 'menu_layout', 'home_cards', 'photo_cols', 'photo_cols_wide', 'diary_view', 'diary_onedrive', 'photo_view', 'quiet_weeks', 'note_view', 'note_boards', 'note_board', 'photo_hint', 'photo_sources', 'org_tab', 'tg_view', 'phone_folders_off', 'album_view', 'link_hidden_on', 'ed_more', 'phone_folders_known', 'now_tab', 'photo_sources_phone', 'photo_sources_pc', 'photo_level', 'col_widths', 'report_period', 'files_sources', 'files_dest_recent', 'files_two', 'note_sort', 'photo_zoom', 'org_order', 'report_calendar', 'news_tab', 'news_font', 'files_look', 'recent_folded', 'files_panes', 'box_shut', 'files_tree', 'files_pins', 'files_last', 'category_roles', 'org_row_order', 'library_two', 'biz_week_open', 'note_zoom', 'record_backup', 'home_off', 'drive_import_folder', 'files_sort', 'note_blocks', 'row_size', 'note_list_sort', 'note_cols', 'files_prev_shut', 'brief_sort', 'note_board_bg', 'share_folder', 'pick_tone', 'note_open', 'split_shut', 'rec_size', 'forget_shut', 'phone_folders_new']);
+export const KEYS = Object.freeze(['theme', 'nav_collapsed', 'calendar_view', 'home_quick_mode', 'note_folder', 'split_ratio', 'collect_hidden_on', 'report_view', 'menu_layout', 'home_cards', 'photo_cols', 'photo_cols_wide', 'diary_view', 'diary_onedrive', 'photo_view', 'quiet_weeks', 'note_view', 'note_boards', 'note_board', 'photo_hint', 'photo_sources', 'org_tab', 'tg_view', 'phone_folders_off', 'album_view', 'link_hidden_on', 'ed_more', 'phone_folders_known', 'now_tab', 'photo_sources_phone', 'photo_sources_pc', 'photo_level', 'col_widths', 'report_period', 'files_sources', 'files_dest_recent', 'files_two', 'note_sort', 'photo_zoom', 'org_order', 'report_calendar', 'news_tab', 'news_font', 'files_look', 'recent_folded', 'files_panes', 'box_shut', 'files_tree', 'files_pins', 'files_last', 'category_roles', 'org_row_order', 'library_two', 'biz_week_open', 'note_zoom', 'record_backup', 'home_off', 'drive_import_folder', 'files_sort', 'note_blocks', 'row_size', 'note_list_sort', 'note_cols', 'files_prev_shut', 'brief_sort', 'note_board_bg', 'share_folder', 'pick_tone', 'note_open', 'split_shut', 'rec_size', 'forget_shut', 'phone_folders_new', 'resurface']);
 export const ID_RE = /^[a-z][a-z0-9_-]{0,29}$/;
 // S51-22 '최근' 상자 접기: recent_folded = 접은 화면 이름 배열(4개까지, 값은 아래 셋). migration 20261106233000. 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 접힌다(알림 없음).
 export const FORGET_GROUPS = Object.freeze(['work', 'family']); // 잊지 말기 두 묶음 이름(forget-list.js)
@@ -201,6 +201,12 @@ const idList = (value, max) => Array.isArray(value) && value.length <= max && va
 const FOLDER_RE = /^(all|none|f:[^\p{Cc}]{1,20})$/u;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DRIVE_FOLDER_RE = /^[A-Za-z0-9_-]{10,200}$/;
+const RESURFACE_KEY_RE = /^[0-9a-z]{8}$/;
+const resurfaceKeys = v => Array.isArray(v) && v.length >= 1 && v.length <= 30 && v.every(k => typeof k === 'string' && RESURFACE_KEY_RE.test(k));
+const resurfaceOk = v => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length >= 1 && Object.keys(v).every(k => k === 'seen' || k === 'skip')
+  && (!('skip' in v) || resurfaceKeys(v.skip))
+  && (!('seen' in v) || (!!v.seen && typeof v.seen === 'object' && !Array.isArray(v.seen) && Object.keys(v.seen).length >= 1 && Object.keys(v.seen).length <= 15
+    && Object.entries(v.seen).every(([day, keys]) => DATE_RE.test(day) && resurfaceKeys(keys))));
 const ratioOk = v => typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 1;
 
 // 칸 하나의 값이 맞는 모양인가(DB 검사와 같은 규칙).
@@ -269,6 +275,9 @@ export function validValue(key, value) {
     // 접어도 split_ratio(끌어 놓은 폭)는 그대로라 펼치면 그 폭으로 돌아온다. migration 20261202020000. 뜻은 split-resize.js 칸 접기.
     // V89-HM2 FORGET-두묶음: forget_shut = 잊지 말기 목록에서 접어 둔 묶음 이름 배열('work'·'family' 중, 겹침 없이 1~2개). 모든 기기 같음. migration 20261208160000.
     case 'forget_shut': return Array.isArray(value) && value.length >= 1 && value.length <= FORGET_GROUPS.length && new Set(value).size === value.length && value.every(v => FORGET_GROUPS.includes(v));
+    // READ-밑줄다시보기(요청 4214): resurface = 홈 '다시 볼 밑줄' 본 기록 {seen?: {날짜: [열쇠 8자 1~30개]}(날짜 1~15개), skip?: [열쇠 8자 1~30개]}(resurface-model.mjs).
+    // 열쇠는 밑줄·메모 id의 짧은 해시(글 내용 없음). 비면 칸을 지운다(null). migration 20261212170000. 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 기억한다.
+    case 'resurface': return resurfaceOk(value);
     case 'split_shut': return Array.isArray(value) && value.length >= 1 && value.length <= SPLIT_SCREENS.length && new Set(value).size === value.length && value.every(v => SPLIT_SCREENS.includes(v));
     case 'diary_onedrive':
     case 'ed_more': return typeof value === 'boolean';
@@ -604,6 +613,8 @@ export function createViewPrefs({ runtime = () => globalThis.window?.KPTURuntime
     // S73-123 UI-칸접기: 적용 전에는 쓰기가 400이라 rejectable로 이번 접속만 접힌다(기기 저장 없음). 펼침은 그 이름을 빼고, 다 빠지면 칸을 지운다.
     getForgetShut: name => Array.isArray(prefs.forget_shut) && prefs.forget_shut.includes(name),
     setForgetShut: (name, on) => { const now = Array.isArray(prefs.forget_shut) ? prefs.forget_shut.filter(v => v !== name) : []; if (on) now.push(name); return set('forget_shut', now.length ? now : null, {rejectable: true}); },
+    getResurface: () => prefs.resurface ?? null,
+    setResurface: value => set('resurface', value || null, {rejectable: true}),
     getSplitShut: name => Array.isArray(prefs.split_shut) && prefs.split_shut.includes(name),
     setSplitShut: (name, on) => { const now = Array.isArray(prefs.split_shut) ? prefs.split_shut.filter(v => v !== name) : []; if (on) now.push(name); return set('split_shut', now.length ? now : null, {rejectable: true}); },
     getFilesPrevShut: () => prefs.files_prev_shut === true,

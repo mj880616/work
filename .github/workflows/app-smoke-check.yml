@@ -10,6 +10,9 @@ on:
       - 'tests/photo-clip-dict.test.mjs'
       - 'cloudflare/**'
       - 'tests/domain/bokdoong-router.test.mjs'
+      - 'tests/domain/cc-board.test.mjs'
+      - 'tests/cc-board-history.test.mjs'
+      - 'scripts/cc-board-history.mjs'
       - 'tests/web2-csp.test.mjs'
       - 'tests/report-filter-chip.test.mjs'
       - 'tests/domain/web2-pwa-registration.test.mjs'
@@ -153,6 +156,7 @@ on:
       - 'tests/phone-push-settings.test.mjs'
       - 'tests/family-notes-model.test.mjs'
       - 'tests/family-remind-model.test.mjs'
+      - 'tests/resurface-model.test.mjs'
       - 'tests/lock-origin.test.mjs'
       - 'tests/note-pick.test.mjs'
       - 'tests/note-file-drop.test.mjs'
@@ -411,6 +415,9 @@ on:
       - 'tests/photo-clip-dict.test.mjs'
       - 'cloudflare/**'
       - 'tests/domain/bokdoong-router.test.mjs'
+      - 'tests/domain/cc-board.test.mjs'
+      - 'tests/cc-board-history.test.mjs'
+      - 'scripts/cc-board-history.mjs'
       - 'tests/web2-csp.test.mjs'
       - 'tests/report-filter-chip.test.mjs'
       - 'tests/domain/web2-pwa-registration.test.mjs'
@@ -543,6 +550,7 @@ on:
       - 'tests/phone-push-settings.test.mjs'
       - 'tests/family-notes-model.test.mjs'
       - 'tests/family-remind-model.test.mjs'
+      - 'tests/resurface-model.test.mjs'
       - 'tests/lock-origin.test.mjs'
       - 'tests/note-pick.test.mjs'
       - 'tests/note-file-drop.test.mjs'
@@ -1135,6 +1143,9 @@ jobs:
       - name: Check repeat tracks model (HAB-홈 요청 4184 — due today n/m, streak, week counts, month grid, create form rules)
         run: node --test tests/repeat-model.test.mjs
 
+      - name: Check resurface model (READ-밑줄다시보기 요청 4214 — random three a day, same all day, 14-day seen, skip, one per source, small saved shape)
+        run: node --test tests/resurface-model.test.mjs
+
       - name: Check repeat exercise model (HAB-운동 요청 4184 — set volume, steps, recent exercises, trend, pace, week sums)
         run: node --test tests/repeat-exercise-model.test.mjs
 
@@ -1513,7 +1524,7 @@ jobs:
         run: node --test tests/security/app-tasks-loaded-writes.test.mjs
 
       - name: Check domain routing and service worker registration
-        run: node --test tests/domain/bokdoong-router.test.mjs tests/domain/web2-pwa-registration.test.mjs tests/domain/supabase-origin.test.mjs tests/domain/nojoplus-share-short.test.mjs tests/domain/share-link-open.test.mjs
+        run: node --test tests/domain/bokdoong-router.test.mjs tests/domain/web2-pwa-registration.test.mjs tests/domain/supabase-origin.test.mjs tests/domain/nojoplus-share-short.test.mjs tests/domain/share-link-open.test.mjs tests/domain/cc-board.test.mjs tests/cc-board-history.test.mjs
 
       - name: Check Web2 report-only CSP and referrer policy (SEC-Web2CSP 1단계)
         run: node --test tests/web2-csp.test.mjs

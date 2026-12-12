@@ -7,6 +7,7 @@ export const HOME_OFF_ID = /^[a-z][a-z0-9_-]{0,29}$/;
 export const HOME_OFF_CARDS = Object.freeze([
   Object.freeze({id: 'suggests', name: '이런 기록은 어때요?'}),
   Object.freeze({id: 'repeat', name: '꾸준히'}), // HAB-홈(요청 4184): 홈 [하루] 맨 위 꾸준히 한 줄
+  Object.freeze({id: 'resurface', name: '다시 볼 밑줄'}), // READ-밑줄다시보기(요청 4214): 홈 [하루] 맨 아래 다시 볼 밑줄 한 줄
 ]);
 const KNOWN = new Set(HOME_OFF_CARDS.map(c => c.id));
 export const homeOffCard = id => HOME_OFF_CARDS.find(c => c.id === id) || null;
