@@ -10,7 +10,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = rel => readFileSync(join(root, rel), 'utf8');
 
 test('새 이름이 그 단추 자리에 있다(회의 보고 창 2곳·파일 이름 칸·사업영역 칸·공유 페이지·주간 초안)', () => {
-  assert.match(read('app/meeting-round-detail.js'), /id="mrdMakeTodos"[^>]*>할 일 후보 찾기<\/button>/);
+  // RADAR-AI없앰(2026-12-12 사용자 결정): 사업 보고 [할 일 후보 찾기](서버 잊지 말기 찾기)는 지금은 없다.
+  assert.doesNotMatch(read('app/meeting-round-detail.js'), /id="mrdMakeTodos"|할 일 후보 찾기<\/button>/);
   // S61-5 REC-전사삭제(명진 11/13): 회의자료 녹음 ⋯ [녹음 글로 옮기고 요약하기]는 지금은 없다.
   assert.doesNotMatch(read('app/meeting-round-detail.js'), /data-mrd-transcribe/);
   // S61-24 REC-요약단추삭제(명진 11/13): 회의 입력 창 [녹음 요약하기]도 지금은 없다.

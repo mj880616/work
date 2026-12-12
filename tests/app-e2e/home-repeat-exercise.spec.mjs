@@ -55,6 +55,9 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     await expect.poll(() => f.state.entries.find(e => e.day === TODAY)?.data.sets[0].kg).toBe(67.5);
     expect(writes(f.state, 'app_repeat_entries').length).toBe(before + 1);
     await expect(chip(page, '웨이트')).toContainText('1종목');
+    // RC6-01: 같은 줄 단추(‒＋·✕)는 폭이 같다 — 좁은 폭에서 ✕만 줄어들지 않는다(검증 발견).
+    const btnW = await panel(page).locator('[data-ex-set="0"]').evaluate(row => [...row.querySelectorAll('button')].map(b => Math.round(b.getBoundingClientRect().width)));
+    expect(new Set(btnW).size, `세트 줄 단추 폭 ${btnW.join(',')}`).toBe(1);
     // 가로 넘침 없음.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(f.errors).toEqual([]);
