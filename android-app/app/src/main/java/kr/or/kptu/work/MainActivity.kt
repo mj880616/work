@@ -101,30 +101,30 @@ class MainActivity : ComponentActivity() {
     /** FILES-통합 3단계(S49-51): [파일] '이 폰'(app/phone-files.js)이 'pfiles:hello'로 연 다리. 설정에서 '모든 파일 접근'을 바꾸고 돌아오면 다시 알린다. */
     private var filesReply: JavaScriptReplyProxy? = null
     /**
-     * FILES-통합 3-③: '이 폰' 휴지통(시스템 확인 창) 결과. S53-7(0.5.4): 사진·동영상·음악은 확인 창, 허락하면 그다음 문서·PDF를 직접 휴지통에.
-     * 확인 창에서 그만두면 문서도 넣지 않는다(사람이 그만둔 것 전체).
+     * FILES-통합 3-③: '이 폰' 휴지통(시스템 확인 창) 결과. 사진·동영상·음악은 확인 창, 허락하면 그다음 나머지(문서·PDF·한글·색인에 없는 파일)를
+     * 앱 휴지통에(PF2, 0.5.50 — 0.5.49까지는 색인 줄 IS_TRASHED). 확인 창에서 그만두면 나머지도 넣지 않는다(사람이 그만둔 것 전체).
      */
     private var filesTrashPlan: PhoneFilesWrite.TrashPlan? = null
     private val filesTrash = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         val plan = filesTrashPlan ?: return@registerForActivityResult
         filesTrashPlan = null
         if (result.resultCode != android.app.Activity.RESULT_OK) {
-            postFiles(PhoneFilesRules.trashDone(0, refused = true, missing = plan.missing, direct = 0))
+            postFiles(PhoneFilesRules.trashDone(0, refused = true, missing = plan.missing))
             return@registerForActivityResult
         }
         filesTrashRest(plan, plan.media.size)
     }
 
-    /** 확인 창 뒤(또는 사진·동영상이 없을 때 바로): 문서·PDF를 직접 휴지통에 넣고 한 번에 답한다. */
+    /** 확인 창 뒤(또는 사진·동영상이 없을 때 바로): 나머지를 앱 휴지통에 넣고 한 번에 답한다(넣은 칸 id = 화면 [되돌리기]). */
     private fun filesTrashRest(plan: PhoneFilesWrite.TrashPlan, mediaDone: Int) {
         val app = applicationContext
         PhoneFilesWrite.worker.execute {
             val text = try {
-                val n = PhoneFilesWrite.trashDirect(app, plan.direct)
-                PhoneFilesRules.trashDone(mediaDone + n, refused = false, missing = plan.missing, direct = plan.direct.size - n)
+                val (ids, why) = PhoneFilesWrite.trashApp(app, plan.app)
+                PhoneFilesRules.trashDone(mediaDone + ids.size, refused = false, missing = plan.missing, failed = why, ids = ids)
             } catch (e: Exception) {
-                PhoneFilesWrite.log("trash-direct", e)
-                PhoneFilesRules.trashDone(mediaDone, refused = false, missing = plan.missing, direct = plan.direct.size)
+                PhoneFilesWrite.log("trash-app", e)
+                PhoneFilesRules.trashDone(mediaDone, refused = false, missing = plan.missing, failed = if (e is PhoneFilesWrite.Failed) e.code else if (e is SecurityException) "permission" else "write")
             }
             ui.post { if (alive) postFiles(text) }
         }
@@ -1549,7 +1549,7 @@ class MainActivity : ComponentActivity() {
                 is PhoneFilesRules.Write.Trash -> try {
                     if (Build.VERSION.SDK_INT < 30) throw PhoneFilesWrite.Failed("unsupported")
                     val plan = PhoneFilesWrite.trashPlan(app, w)
-                    if (plan.media.isEmpty() && plan.direct.isEmpty()) throw PhoneFilesWrite.Failed("missing")
+                    if (plan.media.isEmpty() && plan.app.isEmpty()) throw PhoneFilesWrite.Failed("not_found")
                     ui.post {
                         if (plan.media.isEmpty()) {
                             filesTrashRest(plan, 0)
