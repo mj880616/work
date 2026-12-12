@@ -20,6 +20,21 @@ export function orgNumberIds(orgs, {sort = list => list, hidden = []} = {}) {
   return out;
 }
 
+// 화면을 보기만 해서는 쓰지 않는다: 읽은 조직 행의 번호(list_no)가 이미 이 순서와 같으면 부르지 않는다.
+// all = 읽은 내 작업공간 조직 전부(휴지통 밖·쓰는 중), ids = orgNumberIds 순서. 서버와 같은 규칙: ids 순서 → 나머지는 이름(글자 차례)·id 순.
+// 반환: 'absent'(번호 칸이 없는 서버 = 적용 전, 부르지 않음) | 'same'(이미 맞음) | 'stale'(다름 = 부름).
+export function numbersState(all, ids) {
+  const list = (Array.isArray(all) ? all : []).filter(o => o && o.id);
+  if (!list.length) return 'same';
+  if (!list.every(o => Object.prototype.hasOwnProperty.call(o, 'list_no'))) return 'absent';
+  const byId = new Map(list.map(o => [o.id, o])), order = [];
+  for (const id of ids || []) if (byId.has(id) && !order.includes(id)) order.push(id);
+  const code = s => String(s ?? '');
+  const rest = list.filter(o => !order.includes(o.id)).sort((a, b) => (code(a.name) < code(b.name) ? -1 : code(a.name) > code(b.name) ? 1 : String(a.id) < String(b.id) ? -1 : 1));
+  const want = [...order, ...rest.map(o => o.id)];
+  return want.every((id, i) => Number(byId.get(id).list_no) === i + 1) ? 'same' : 'stale';
+}
+
 // 같은 부탁인지 보는 열쇠(작업공간 + 순서 + 이름 바꾸기 알림).
 export const orgNumbersKey = (workspace, ids, renamed = {}) =>
   JSON.stringify([String(workspace || ''), ids || [], Object.entries(renamed || {}).sort(([a], [b]) => a.localeCompare(b))]);

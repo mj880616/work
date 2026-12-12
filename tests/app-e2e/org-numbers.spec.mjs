@@ -28,10 +28,13 @@ for(const width of [412,1280])test(`조직 관리 순서가 번호 맞추기로 
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.setViewportSize({width,height:900});await page.goto(base+'?orgs=none&numbers');
   if(width<761)await page.addStyleTag({content:'body{padding-top:56px}'});
-  // 처음 읽을 때 한 번(①: 지금 순서로 붙이기) — 조직이 없으면 빈 목록, 내 작업공간만.
-  await expect.poll(()=>calls(page)).toEqual([{p_workspace:'ws-1',p_orgs:[],p_renamed:null}]);
-  // 조직을 더할 때마다 따라감(묶음 없으면 가나다순).
-  for(const n of ['가상다지부','가상가지부','가상나지부'])await addOrg(page,n);
+  // 조직이 없으면 부르지 않는다(보기만 해서는 쓰지 않음).
+  await expect(page.locator('#soOrganizationList')).toBeVisible();await page.waitForTimeout(300);
+  expect(await calls(page)).toEqual([]);
+  // 조직을 더할 때마다 따라감(새 조직은 번호가 비어 있어 다시 맞춤, 묶음 없으면 가나다순). 내 작업공간만 보낸다.
+  await addOrg(page,'가상다지부');
+  await expect.poll(()=>calls(page)).toEqual([{p_workspace:'ws-1',p_orgs:[await idOf(page,'가상다지부')],p_renamed:null}]);
+  for(const n of ['가상가지부','가상나지부'])await addOrg(page,n);
   const [ga,na,da]=await Promise.all(['가상가지부','가상나지부','가상다지부'].map(n=>idOf(page,n)));
   await expect.poll(()=>lastOrder(page)).toEqual([ga,na,da]);
   // 폴더 이름이 바뀌었다는 답이면 드라이브 맞추기를 부탁한다.
@@ -43,10 +46,12 @@ for(const width of [412,1280])test(`조직 관리 순서가 번호 맞추기로 
   await page.locator('#soGroupName').fill('가상묶음');await page.locator('#soSaveGroup').click();await expect(page.locator('#soGroupModal')).toBeHidden();
   await dragTo(page,gripOf(page,'가상나지부'),groupCard(page,'가상묶음').locator('.so-group-empty'));
   await expect.poll(()=>lastOrder(page)).toEqual([na,ga,da]);
-  // 같은 순서로 다시 읽으면 다시 부르지 않는다(이 탭에서 한 번).
+  // 번호가 이미 이 순서와 같으면 다시 읽어도 부르지 않는다(보기만 해서는 쓰지 않음).
   const n=(await calls(page)).length;
+  await addOrg(page,'가상라지부');
+  await expect.poll(()=>calls(page).then(c=>c.length)).toBe(n+1);
   await page.evaluate(()=>window.dispatchEvent(new Event('kptu:suborganization-updated')));await page.waitForTimeout(300);
-  expect((await calls(page)).length).toBe(n);
+  expect((await calls(page)).length).toBe(n+1);
   // 화면 버튼은 없다(번호 붙이기 메뉴·단추 없음).
   await page.locator('#soTeamMore').click();
   await expect(page.locator('#soTeamMenu')).not.toContainText('번호');

@@ -78,7 +78,7 @@ window.KPTURuntime={context:{read:()=>({user:{id:fixtureUser},workspace:{id:'ws-
  }
  if(path.startsWith('/rest/v1/rpc/app_collab_'))return fixtureCollab(path.slice('/rest/v1/rpc/'.length),opt.body);
  // ORN1(?numbers, 가짜 서버): 조직 번호 맞추기 함수와 드라이브 맞추기 부름을 남긴다(부른 본문만, 합성 값). window.__numberRenamed = 돌려줄 폴더 이름 바꾼 수.
- if(fixtureParams.has('numbers')&&path==='/rest/v1/rpc/app_org_numbers_apply'){(window.__numberCalls||=[]).push(structuredClone(opt.body));return {ok:true,numbered:opt.body.p_orgs.length,orgs_changed:1,folders_renamed:window.__numberRenamed??1,folders_moved:0,notes_synced:0}}
+ if(fixtureParams.has('numbers')&&path==='/rest/v1/rpc/app_org_numbers_apply'){(window.__numberCalls||=[]).push(structuredClone(opt.body));const order=[...opt.body.p_orgs.filter(id=>orgs.some(o=>o.id===id)),...orgs.filter(o=>!opt.body.p_orgs.includes(o.id)).sort((a,b)=>a.name<b.name?-1:1).map(o=>o.id)];orgs.forEach(o=>{o.list_no=order.indexOf(o.id)+1});return {ok:true,numbered:opt.body.p_orgs.length,orgs_changed:1,folders_renamed:window.__numberRenamed??1,folders_moved:0,notes_synced:0}}
  if(fixtureParams.has('numbers')&&path.startsWith('/functions/v1/workspace-drive?action=drive-mirror')){(window.__driveCalls||=[]).push(structuredClone(opt.body));return {ok:true,pending:0}}
  if(path.startsWith(`/rest/v1/app_profiles?user_id=eq.${fixtureUser}&select=display_name`))return [{display_name:fixtureRole==='viewer'?'열람자':'가상 사용자'}];
  if(path==='/functions/v1/team-ai'){window.__teamAiCalls++;throw new Error('retired team-ai call')}
@@ -167,7 +167,7 @@ window.KPTURuntime={context:{read:()=>({user:{id:fixtureUser},workspace:{id:'ws-
    window.__reportPatches.push({id,body:opt.body});return opt.prefer?.includes('return=representation')&&report?[structuredClone(report)]:null;
  }
  // MULTI-다른담당자맞춤 ①: [+ 담당조직] 저장(새 행을 돌려준다).
- if(path.split('?')[0]==='/rest/v1/app_suborganizations'&&opt.method==='POST'){window.__orgPosts=(window.__orgPosts||[]).concat([{path,body:opt.body,prefer:opt.prefer||''}]);const row={id:'org-made-'+window.__orgPosts.length,...structuredClone(opt.body)};orgs.push(row);return [row]}
+ if(path.split('?')[0]==='/rest/v1/app_suborganizations'&&opt.method==='POST'){window.__orgPosts=(window.__orgPosts||[]).concat([{path,body:opt.body,prefer:opt.prefer||''}]);const row={id:'org-made-'+window.__orgPosts.length,...structuredClone(opt.body),...(fixtureParams.has('numbers')?{list_no:null}:{})};orgs.push(row);return [row]}
  return [];
 }};
 if(fixtureParams.has('teamstats')){

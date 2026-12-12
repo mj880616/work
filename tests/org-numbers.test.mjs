@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {orgNumberIds, orgNumbersKey, numbersMissing, createOrgNumbersSync, ORG_NUMBERS_PATH} from '../app/org-numbers.mjs';
+import {orgNumberIds, orgNumbersKey, numbersMissing, numbersState, createOrgNumbersSync, ORG_NUMBERS_PATH} from '../app/org-numbers.mjs';
 
 const orgs = [{id: 'o1', name: '가상다지부'}, {id: 'o2', name: '가상가지부'}, {id: 'o3', name: '가상나지부'}, {id: 'o4', name: '가상보관지부'}, {id: 'o5', name: '가상라지부'}];
 const byName = list => [...list].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
@@ -16,6 +16,18 @@ test('조직 관리 목록 순서: 보이는 조직은 정한 정렬, 보관한 
   assert.deepEqual(orgNumberIds(orgs, {sort: custom}), ['o1', 'o2', 'o3', 'o4', 'o5']);
   assert.deepEqual(orgNumberIds([...orgs, orgs[0], null, {name: 'id 없음'}], {sort: byName}), ['o2', 'o3', 'o1', 'o5', 'o4']);
   assert.deepEqual(orgNumberIds(null), []);
+});
+
+test('보기만 해서는 쓰지 않는다: 읽은 번호가 이미 이 순서면 same, 다르면 stale, 번호 칸이 없는 서버(적용 전)는 absent', () => {
+  const rows = [{id: 'a', name: '가', list_no: 1}, {id: 'b', name: '나', list_no: 2}, {id: 'c', name: '다', list_no: 3}];
+  assert.equal(numbersState(rows, ['a', 'b', 'c']), 'same');
+  assert.equal(numbersState(rows, ['b', 'a', 'c']), 'stale', '순서가 바뀜');
+  assert.equal(numbersState(rows, ['a']), 'same', '목록에 없는 조직은 서버처럼 이름순으로 뒤에');
+  assert.equal(numbersState([{id: 'c', name: '다', list_no: 2}, {id: 'a', name: '가', list_no: 1}], ['a']), 'same');
+  assert.equal(numbersState([...rows, {id: 'd', name: '라', list_no: null}], ['a', 'b', 'c', 'd']), 'stale', '새 조직(번호 없음)');
+  assert.equal(numbersState([{id: 'a', name: '가', list_no: 1}, {id: 'c', name: '다', list_no: 3}], ['a', 'c']), 'stale', '중간이 빠짐');
+  assert.equal(numbersState(rows.map(({list_no, ...r}) => r), ['a', 'b', 'c']), 'absent');
+  assert.equal(numbersState([], []), 'same');
 });
 
 test('열쇠: 작업공간·순서·이름 바꾸기 알림이 같으면 같다(알림 칸 차례는 상관없음)', () => {
@@ -100,5 +112,6 @@ test('작업공간·목록이 없으면 부르지 않는다; 화면 버튼 없�
   assert.match(screen, /if\(ok\)\{window\.dispatchEvent\(new CustomEvent\('kptu:report-settings-changed'\)\);syncNumbers\(\)\}/, '순서를 저장할 때');
   assert.match(screen, /soRenamed\.set\(soEditing\.id,before\)/, '이름을 바꿀 때 옛 이름을 알림');
   assert.match(screen, /KPTUViewPrefs\?\.status\?\.\(\)!=='ok'\)return/, '순서 값을 못 읽은 때는 건너뜀');
+  assert.match(screen, /if\(state==='absent'\|\|\(state==='same'&&!gone&&!Object\.keys\(renamed\)\.length\)\)return;/, '이미 맞으면·적용 전이면 부르지 않음(보기만 해서는 쓰지 않음)');
   assert.doesNotMatch(screen, /번호 붙이기|번호 맞추기/, '화면 버튼·메뉴 글자 없음');
 });
