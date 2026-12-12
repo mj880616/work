@@ -22,9 +22,17 @@ const NOTE = '10000000-0000-4000-8000-000000000001', PHOTO = '10000000-0000-4000
 async function fixture(page, width, { old = false, seed = [], photo = false } = {}) {
   await page.setViewportSize({ width, height: width > 600 ? 1000 : 860 });
   const errors = [], textCalls = [], textRows = seed.map(t => ({ ...DEF, ...t }));
-  page.on('pageerror', e => errors.push(e.message));
+  page.on('pageerror', e => errors.push(e.message)); const cons = []; page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') cons.push(m.type() + ': ' + m.text().slice(0, 200)); }); page.__errors = errors; page.__cons = cons;
   await installViewPrefsServer(page, { note_boards: [{ id: BID, name: '가지 보드' }], note_board: BID });
   await openHome(page);
+  // [STAB 진단 — 원인을 고치면 지운다] 실패 순간의 키·초점·상자 기록.
+  await page.evaluate(() => { window.__log = []; const L = (...a) => { window.__log.push(performance.now().toFixed(0) + ' ' + a.join(' ')); if (window.__log.length > 400) window.__log.shift(); };
+    const d = el => el ? (el.tagName + '.' + String(el.className || '').slice(0, 40) + '#' + (el.closest?.('[data-nb-text]')?.dataset.nbText || '')) : 'null';
+    document.addEventListener('keydown', e => { L('kd', e.key, d(e.target), e.target.isConnected); setTimeout(() => L('kd-after', e.key, 'prevented=' + e.defaultPrevented, d(document.activeElement), 'editor=' + !!document.querySelector('[data-nb-text-edit]')), 0); }, true);
+    document.addEventListener('focusin', e => L('in', d(e.target)), true);
+    document.addEventListener('focusout', e => L('out', d(e.target), 'rel=' + d(e.relatedTarget)), true);
+    new MutationObserver(ms => { for (const m of ms) { for (const n of m.removedNodes) if (n.nodeType === 1 && n.matches?.('[data-nb-text],[data-nb-text-edit]')) L('rm', n.dataset.nbText ?? 'edit', String(n.className).slice(0, 40)); for (const n of m.addedNodes) if (n.nodeType === 1 && n.matches?.('[data-nb-text],[data-nb-text-edit]')) L('add', n.dataset.nbText ?? 'edit'); } }).observe(document.body, { subtree: true, childList: true });
+  });
   const row = (id, title, board, extra = {}) => ({ id, workspace_id: 'w', kind: 'note', title, raw_text: title + '\n본문', occurred_at: '2026-10-10T01:00:00Z', created_at: '2026-10-10T01:00:00Z', updated_at: '2026-10-10T01:00:00Z', archived_at: null, ai_export_allowed: true, attachments: [], metadata: { boards: { [BID]: board } }, ...extra });
   const rows = [row(NOTE, '가 노트', { x: 60, y: 160, r: 1, z: 0 })];
   if (photo) rows.push(row(PHOTO, '칠판 사진', { x: 60, y: 420, r: 1, z: 1, w: 160, h: 120 }, { raw_text: '', attachments: [{ drive_file_id: 'pf1', mime_type: 'image/png', file_name: 'p.png', size_bytes: 3 }] }));
@@ -72,7 +80,10 @@ const branches = page => page.locator('[data-nb-branches] path');
 const rowBy = (rows, body) => rows.find(t => t.body === body);
 async function box(l) { for (let i = 0; i < 20; i++) { const b = await l.boundingBox({ timeout: 2000 }).catch(() => null); if (b) return b; await new Promise(r => setTimeout(r, 50)); } return null; }
 async function center(l) { const b = await box(l); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }
-async function writeAndEnter(page, text) { await expect(editor(page)).toBeFocused(); await page.keyboard.type(text); await page.keyboard.press('Enter'); }
+async function diag(page) { // [STAB 진단 — 원인을 고치면 지운다]
+  return page.evaluate(() => ({ log: window.__log?.slice(-80), active: (document.activeElement?.outerHTML || '').slice(0, 300), texts: [...document.querySelectorAll('[data-nb-texts] [data-nb-text]')].map(e => e.dataset.nbText + ':' + e.className + ':' + (e.querySelector('.nb-tx')?.textContent || '')), toasts: [...document.querySelectorAll('[role=status],[role=alert],[aria-live]')].map(e => e.textContent.trim()).filter(Boolean), url: location.href, open: [...document.querySelectorAll('[popover]:popover-open, dialog[open]')].map(e => e.id + '.' + e.className) }));
+}
+async function writeAndEnter(page, text) { try { await expect(editor(page)).toBeFocused(); } catch (e) { throw new Error('DIAG ' + text + ' ' + JSON.stringify({ ...(await diag(page)), errors: page.__errors, console: page.__cons }, null, 1)); } await page.keyboard.type(text); await page.keyboard.press('Enter'); }
 
 test('B6 PC: [+ 주제] 없음 · [+ 상자] 한 번에 새 상자 · 도형 ▾ 네모·글자에서 Tab = 같은 모양 하위 칸(가지 선) (1280)', async ({ page }) => {
   const { errors, textRows } = await fixture(page, 1280, { seed: [{ id: 'lab', board_id: BID, body: '글자 뿌리', x: 520, y: 160, kind: 'label', shape: 'plain', z: 1 }] });
