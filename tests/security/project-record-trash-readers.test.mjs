@@ -55,13 +55,52 @@ const ALLOWED_DEFINERS = {
   'private.app_workstream_in_context': 'private.app_workstream_in_context(uuid,uuid,uuid)',
 };
 
-test('세 표를 읽는 DB 함수: INVOKER 8개(숨김 정책이 거른다) + 내용을 내보내지 않는 DEFINER 2개', () => {
+// TRASH-사업기록 ②(20261212003000): 휴지통을 다루는 DEFINER 함수 다섯은 일부러 휴지통 행을 읽는다(삭제 가로채기 트리거, 같은 원래 줄 다시 넣기 트리거,
+// 휴지통 목록·되살리기·영구 삭제). 세 표를 가리키는 구문마다 휴지통 조건(deleted_at is [not] null)이 있고, 화면이 부르는 셋은 사업영역 작업공간 주인을 확인한다.
+// TRASH-30일자동비우기(20261212100000): 예약 전용 private.app_trash_auto_purge도 세 표의 휴지통 행(30일 지난 것)만 지운다 — 어떤 API 역할에도 실행권이 없고 개수만 돌려준다.
+const TRASH_DEFINERS = [
+  'private.app_trash_auto_purge',
+  'private.app_trash_business_record_dup_before_insert',
+  'private.app_trash_project_record_before_delete',
+  'public.app_trash_list',
+  'public.app_trash_purge',
+  'public.app_trash_restore',
+];
+
+test('세 표를 읽는 DB 함수: INVOKER 8개(숨김 정책이 거른다) + 내용을 내보내지 않는 DEFINER 2개 + 휴지통 DEFINER 6개(주인·휴지통 행만)', () => {
   const readers = [...latestFunctions()].filter(([, f]) => TABLE_RX.test(f.body));
   const definers = readers.filter(([, f]) => /security\s+definer/i.test(f.header)).map(([n]) => n).sort();
   const invokers = readers.filter(([, f]) => !/security\s+definer/i.test(f.header));
   assert.deepEqual(invokers.map(([n]) => n).sort(), Object.keys(KNOWN_READERS).sort(),
     '세 표를 읽는 함수가 바뀌었다: INVOKER면 이 목록과 migration 사전 확인 목록에 더하고, DEFINER면 deleted_at is null 거르기를 넣는다');
-  assert.deepEqual(definers, Object.keys(ALLOWED_DEFINERS).sort(), '세 표를 읽는 새 DEFINER 함수: deleted_at is null 거르기와 주인 확인을 넣고 목록을 고친다');
+  assert.deepEqual(definers, [...Object.keys(ALLOWED_DEFINERS), ...TRASH_DEFINERS].sort(), '세 표를 읽는 새 DEFINER 함수: deleted_at is null 거르기와 주인 확인을 넣고 목록을 고친다');
+  const all = latestFunctions();
+  for (const name of TRASH_DEFINERS) {
+    const f = all.get(name);
+    assert.match(f.header, /set\s+search_path\s*=\s*''/i, name);
+    const uses = f.body.split(/;\s*\n/).filter((s) => /public\.app_(business_records|project_progress_updates|project_workstreams)(?![a-z0-9_])/.test(s));
+    assert.ok(uses.length, name);
+    for (const s of uses) assert.match(s, /deleted_at is (not )?null/, `${name}: 세 표 구문에 휴지통 조건`);
+    if (name.startsWith('public.')) {
+      const branch = f.body.slice(f.body.indexOf("p_kind = 'project_record'"));
+      assert.ok(branch.length < f.body.length, `${name}: project_record 분기`);
+      // 목록은 줄마다 s.workspace_id, 되살리기·영구 삭제는 찾은 사업영역의 s.workspace_id를 v_ws에 담아 확인한다.
+      assert.match(branch, /private\.app_is_workspace_owner\((s\.workspace_id|v_ws)\)/, `${name}: 사업영역 작업공간 주인 확인`);
+      if (!/app_is_workspace_owner\(s\.workspace_id\)/.test(branch)) assert.match(branch, /select '(record|progress|workstream)', s\.workspace_id, s\.deleted_at into v_tab, v_ws, v_odel/, name);
+    }
+  }
+  // 30일 자동 비우기: 개수만 돌려주고, 지우기만 하며, 실행권은 아무 API 역할에도 없다.
+  const auto = all.get('private.app_trash_auto_purge');
+  assert.match(auto.header, /returns\s+integer/i);
+  assert.doesNotMatch(auto.body, /\b(update|insert)\s/i);
+  const autoSql = readFileSync(new URL('../../supabase/migrations/' + auto.file, import.meta.url), 'utf8');
+  assert.match(autoSql, /revoke all on function private\.app_trash_auto_purge\(\) from public, anon, authenticated, service_role;/);
+  assert.doesNotMatch(autoSql, /grant[^;]*app_trash_auto_purge/i);
+  // 같은 원래 줄 다시 넣기: 넣는 사람이 그 작업공간 주인일 때만, 휴지통 행만 지운다.
+  const dup = all.get('private.app_trash_business_record_dup_before_insert');
+  assert.match(dup.header, /returns\s+trigger/i);
+  assert.match(dup.body, /new\.source_id is not null and private\.app_is_workspace_owner\(new\.workspace_id\)/);
+  assert.match(dup.body, /r\.workspace_id = new\.workspace_id and r\.source_kind = new\.source_kind and r\.source_id = new\.source_id\s+and r\.deleted_at is not null/);
   const latest = latestFunctions();
   assert.match(latest.get('private.app_workstream_in_context').header, /returns\s+boolean/i, '참조 검사는 참/거짓만');
   assert.match(latest.get('private.app_unlink_retained_project_records').header, /returns\s+trigger/i, '연결 비우기는 트리거로만');

@@ -1690,14 +1690,14 @@ button.report-filter-chip.is-on{ border-color:var(--ds-select-line,var(--kptu-bo
 /* 가상 요소 꺾쇠를 쓰는 접는 칸: 기본 표시(브라우저 ▶)를 지운다. */
 :is(#appView #homeView details.journal-calref,
     #appView #ledgerView details.lm-group,#appView #ledgerView details.lb-hist-row,details.okp-brief,.wd-sec>details#wdTime,
-    .biz-next-plan,.biz-untagged,.pd-quotes,#appView #outsideView .nd-fold,#basketView .inbox-todo-week,.gs-ask-src,.wd-stage-hist,#appView #homeView details.journal-fill-more)>summary{list-style:none}
+    .biz-next-plan,.biz-untagged,.pd-quotes,#appView #outsideView .nd-fold,#basketView .inbox-todo-week,.wd-stage-hist,#appView #homeView details.journal-fill-more)>summary{list-style:none}
 :is(#appView #homeView details.journal-calref,
     #appView #ledgerView details.lm-group,#appView #ledgerView details.lb-hist-row,details.okp-brief,.wd-sec>details#wdTime,
-    .biz-next-plan,.biz-untagged,.pd-quotes,#appView #outsideView .nd-fold,#basketView .inbox-todo-week,.gs-ask-src,.wd-stage-hist,#appView #homeView details.journal-fill-more)>summary::-webkit-details-marker{display:none}
+    .biz-next-plan,.biz-untagged,.pd-quotes,#appView #outsideView .nd-fold,#basketView .inbox-todo-week,.wd-stage-hist,#appView #homeView details.journal-fill-more)>summary::-webkit-details-marker{display:none}
 /* 이름 앞 꺾쇠(::before) */
 :is(#appView #homeView details.journal-calref,
     #appView #ledgerView details.lm-group,#appView #ledgerView details.lb-hist-row,details.okp-brief,.wd-sec>details#wdTime,
-    .biz-next-plan,.biz-untagged,.pd-quotes,#appView #outsideView .nd-fold,#basketView .inbox-todo-week,.gs-ask-src,.wd-stage-hist,
+    .biz-next-plan,.biz-untagged,.pd-quotes,#appView #outsideView .nd-fold,#basketView .inbox-todo-week,.wd-stage-hist,
     #appView #homeView .journal-org-raw,#appView #homeView .journal-weekly-fold,#appView #homeView details.journal-fill-more)>summary::before,
 .ps3-fold>.ps3-fold-summary::before,#appView #arsenalView .ars-sec summary::before,#appView #pagesView .sp-box-summary::before,
 .tl-status-group>summary span::before,.mrd-special-fold>summary h3::before,
@@ -1709,7 +1709,7 @@ button.report-filter-chip.is-on{ border-color:var(--ds-select-line,var(--kptu-bo
 .ps3-fold>summary:not(.ps3-fold-summary)::after{ margin:0 0 0 4px; }
 :is(#appView #homeView details.journal-calref,
     #appView #ledgerView details.lm-group,#appView #ledgerView details.lb-hist-row,details.okp-brief,.wd-sec>details#wdTime,
-    .biz-next-plan,.biz-untagged,.pd-quotes,#appView #outsideView .nd-fold,#basketView .inbox-todo-week,.gs-ask-src,.wd-stage-hist,
+    .biz-next-plan,.biz-untagged,.pd-quotes,#appView #outsideView .nd-fold,#basketView .inbox-todo-week,.wd-stage-hist,
     #appView #homeView .journal-org-raw,#appView #homeView .journal-weekly-fold,#appView #homeView details.journal-fill-more)[open]>summary::before,
 .ps3-fold[open]>.ps3-fold-summary::before,#appView #arsenalView .ars-sec[open] summary::before,#appView #pagesView .sp-box[open]>.sp-box-summary::before,
 .tl-status-group[open]>summary span::before,.mrd-special-fold[open]>summary h3::before,
@@ -2103,7 +2103,9 @@ body:has(.modal:not(.hidden):not([role="region"]), #appView .view-panel:not(.hid
    작은 줄(.nbx-row2)은 꺾지 않는다 — 폭이 모자라면 출처·날짜 글(.nbx-meta)이 먼저 '…'로 줄고 단추는 줄지 않는다. 크기 값은 새로 정하지 않는다. */
 .nbx-acts > .nbx-act{ flex:none; white-space:nowrap; }
 /* AI가 고른 동작이 ⋯ 안이면 메뉴 항목을 줄 버튼과 같은 표시(중간 굵기·밑줄)로. */
-.radar-row-menu > button.row-act.nbx-hint{ color:var(--kptu-ink); font-weight:var(--ds-weight-medium); text-decoration:underline; text-underline-offset:2px; }
+/* MU2-2 FORGET-보낼곳: 고른 동작이 [보낼 곳…] 하위 창 안이면 메뉴의 [보낼 곳…]과 창 안의 그 줄을 같은 표시로(notice-box.mjs menuHint·sendHtml). */
+.radar-row-menu > button.row-act.nbx-hint,
+.home-choice-sheet .home-choice-row.nbx-hint{ color:var(--kptu-ink); font-weight:var(--ds-weight-medium); text-decoration:underline; text-underline-offset:2px; }
 :is(.radar-row-menu,.basket-row-pop-menu) > .nbx-menu-sep{ height:0; margin:var(--ds-chip-row-gap) var(--ds-row-pad-x); border:0; border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border)); }
 
 /* FORGET-기본이미함(S70-20b): 줄 앞 ★(중요 — 글자에 섞지 않고 앞에만 그림, 읽기 프로그램에는 '중요')와 접힌 한 줄 묶음(notice-box.mjs groupHtml). */

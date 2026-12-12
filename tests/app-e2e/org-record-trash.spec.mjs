@@ -20,13 +20,15 @@ async function server(page) {
     ],
     memo: [{id: M1, organization_id: 'o', title: '합성 메모', body: '합성 메모 본문', sort_order: 0, created_at: at, updated_at: at}],
     timeline: [{id: T1, organization_id: 'o', event_year: 2026, event_date: '2026-09-15', category: '회의', title: '합성 사건', summary: '합성 사건 요약', occurrence_count: 1, sort_order: 0}],
-    trash: [], deletes: [], rpc: [], hold: null,
+    trash: [], deletes: [], rpc: [], hold: null, deleteHold: null, deleteFail: false,
   };
   const TABLE = {app_suborganization_updates: 'update', app_suborganization_status_items: 'memo', app_suborganization_timeline: 'timeline'};
   for (const [path, key] of Object.entries(TABLE)) {
-    await page.route(u => u.origin === SB && u.pathname === `/rest/v1/${path}`, route => {
+    await page.route(u => u.origin === SB && u.pathname === `/rest/v1/${path}`, async route => {
       const req = route.request(), q = new URL(req.url()).searchParams;
       const eq = name => (q.get(name) || '').replace(/^eq\./, '');
+      if (req.method() === 'DELETE' && st.deleteHold) await st.deleteHold; // 요청 3885: 느린 서버 흉내
+      if (req.method() === 'DELETE' && st.deleteFail) return route.fulfill({status: 403, json: {code: '42501', message: 'permission denied'}});
       if (req.method() === 'DELETE') {
         // 서버 삭제 가로채기 흉내: 행은 휴지통으로(목록에서 빠짐), 돌려받는 줄은 없다.
         st.deletes.push({table: key, id: eq('id'), org: eq('organization_id'), prefer: req.headers().prefer || ''});
@@ -112,6 +114,20 @@ for (const width of [1280, 412]) test.describe(`${width}`, () => {
     await expect(rows.first().locator('.tr-name')).toHaveText('테스트 조직 · 합성 기록 첫째');
     await expect(rows.first().locator('.tr-day')).toHaveText(/2026/);
     await expect(sheet(page).locator('#ortTitle')).toHaveText('휴지통 1');
+    // TRASH-30일자동비우기: 머리 바로 아래 작은 회색 한 줄(공용 trash-box.js 한 곳), 목록 줄보다 위.
+    const auto = sheet(page).locator('[data-tr-auto]');
+    await expect(auto).toHaveText('30일 지나면 저절로 삭제돼요');
+    const autoLook = await sheet(page).evaluate(s => {
+      const a = s.querySelector('[data-tr-auto]'), h = s.querySelector('.fx-dest-h'), row = s.querySelector('[data-tr-row]');
+      const muted = getComputedStyle(document.documentElement).getPropertyValue('--kptu-muted').trim();
+      const probe = document.createElement('span'); probe.style.color = muted; document.body.append(probe); const want = getComputedStyle(probe).color; probe.remove();
+      return {belowHead: a.getBoundingClientRect().top >= h.getBoundingClientRect().bottom - 1, aboveRow: a.getBoundingClientRect().bottom <= row.getBoundingClientRect().top + 1,
+        color: getComputedStyle(a).color, want, size: parseFloat(getComputedStyle(a).fontSize), rowSize: parseFloat(getComputedStyle(row.querySelector('.tr-name')).fontSize)};
+    });
+    expect(autoLook.belowHead).toBe(true);
+    expect(autoLook.aboveRow).toBe(true);
+    expect(autoLook.color).toBe(autoLook.want);
+    expect(autoLook.size).toBeLessThanOrEqual(autoLook.rowSize);
     const empty = sheet(page).getByRole('button', {name: '휴지통 비우기'});
     await expect(empty).toBeVisible();
     await shot(page, `org-trash-sheet-${width}`);
@@ -129,6 +145,7 @@ for (const width of [1280, 412]) test.describe(`${width}`, () => {
     // 3) 되살리기 → 창에서 빠지고, 닫으면 원래 자리(조직 기록 목록)에 다시 있다.
     await press(rows.first().locator('[data-tr-restore]'));
     await expect(sheet(page).locator('[data-nxt-empty]')).toHaveText('휴지통 비어 있음');
+    await expect(auto).toHaveText('30일 지나면 저절로 삭제돼요'); // 빈 휴지통에도 같은 한 줄
     expect(st.rpc.filter(r => r.fn === 'app_trash_restore')).toEqual([{fn: 'app_trash_restore', kind: 'org_record', id: U1}]);
     await press(sheet(page).locator('[data-ort-close]'));
     await expect(sheet(page)).toBeHidden();
@@ -205,4 +222,26 @@ test('TRASH-조직기록 1280: 메모·타임라인 [삭제]도 휴지통으로,
   expect(await answerAsk(page, true)).toBe('휴지통의 기록 2개를 영구 삭제할까요?');
   await expect(sheet(page).locator('[data-nxt-empty]')).toHaveText('휴지통 비어 있음');
   expect(st.rpc.filter(r => r.fn === 'app_trash_purge').map(r => r.id).sort()).toEqual([M1, T1].sort());
+});
+
+// 요청 3885(UI-바로반영) 4묶음: 조직 기록 [삭제]는 서버 답을 기다리지 않고 줄을 곧바로 빼고 되돌리기 알림을 먼저 보인다.
+// 서버가 거절하면 그 줄이 다시 나타나고 '저장하지 못했어요'(공용 바로 반영 부품 quick-act.js).
+test('UI-바로반영 1280: 조직 기록 [삭제] — 느린 서버에서도 줄이 곧바로 빠지고, 거절하면 다시 보인다', async ({page}) => {
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  const st = await openOrg(page, 1280);
+  let release; st.deleteHold = new Promise(r => { release = r; });
+  await deleteRecord(page, 1280, '합성 기록 첫째');
+  await expect(recordRow(page, '합성 기록 첫째')).toHaveCount(0, {timeout: 1500});
+  await expect(undoLine(page).locator('[data-undo-text]')).toHaveText('기록을 휴지통으로 옮겼어요.');
+  expect(st.trash).toEqual([]); // 서버는 아직
+  release(); st.deleteHold = null;
+  await expect.poll(() => st.trash.length).toBe(1);
+  await expect(recordRow(page, '합성 기록 첫째')).toHaveCount(0);
+  // 거절: 줄이 다시 나타나고 알림.
+  st.deleteFail = true;
+  await deleteRecord(page, 1280, '합성 기록 둘째');
+  await expect(page.getByText('저장하지 못했어요')).toBeVisible();
+  await expect(recordRow(page, '합성 기록 둘째')).toHaveCount(1);
+  expect(st.trash.map(r => r.id)).toEqual([U1]);
+  expect(errors).toEqual([]);
 });

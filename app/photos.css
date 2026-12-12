@@ -200,6 +200,8 @@
 /* PHOTO-폴더스위치(10/31): 폴더 줄 오른쪽 작은 스위치(일기 설정 창과 같은 .diary-od-switch), 꺼진 줄은 흐림, 같은 이름 폴더는 위치 이름을 흐리게. */
 #appView #photosView .photos-fx-row > .photos-fx-sw,#appView #photosView .photos-fx-here .photos-fx-sw{ height:32px; }
 #appView #photosView .photos-fx-row.is-off > .ft-main{ opacity:.5; }
+/* PHOTO-하위줄스위치(요청 4223번): 첫 화면 나무 줄(카드 아래 하위 폴더 줄·접은 폰 줄)의 스위치도 같은 .diary-od-switch — 누르는 칸 높이는 줄 높이 그대로(줄이 높아지지 않게). */
+#appView #photosView .photos-fx-boxes .ft-folder:not(.photos-fx-card) > .photos-fx-sw{ align-self:stretch; height:auto; }
 #appView #photosView .photos-fx-place{ color:var(--kptu-muted); font-size:12px; font-weight:var(--ds-weight-regular,400); }
 #appView #photosView .photos-fx-hint{ margin:2px 0 4px; color:var(--kptu-muted); font-size:12px; }
 #appView #photosView .photos-fx-here.has-sw{ display:flex; align-items:center; justify-content:space-between; gap:8px; }

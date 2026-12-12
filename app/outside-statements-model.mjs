@@ -222,3 +222,26 @@ export function splitIntl(posts, catalog) {
   for (const p of posts || []) (keys.has(p?.source_key) ? intl : home).push(p);
   return {home, intl};
 }
+
+// MU2-5 READ-수집설정(2026-12-08 사용자 결정 "모두 ㅇ" 5번 — 조사 docs/qa/menu-audit-20261208.md 5절 가-5): 읽을 거리 머리 ⋯(= 빈칸 우클릭)는
+// [지금 채우기] · [수집 설정…] · [숨긴 글] 세 줄. '무엇을 모을지' 설정 줄은 [수집 설정…] 하위 창(공용 고르기 창) 하나에 모은다(MN2).
+// act는 화면(outside-statements.js)이 받는 이름 그대로 — 하위 창 줄을 눌러도 예전 머리 ⋯ 줄과 같은 칸을 연다. 글자는 이 표 한 곳.
+export const OS_SET_ACT = 'settings';
+export const OS_HEAD_MENU = Object.freeze([
+  {act: 'fill', label: '지금 채우기'},
+  {act: OS_SET_ACT, label: '수집 설정…', popup: true},
+  {act: 'hidden', label: '숨긴 글'},
+]);
+export const OS_SET_TITLE = '수집 설정';
+// candidates: 관심 주제 후보 수 — 있을 때만 '관심 주제 후보 n' 한 줄(누르면 [관심 주제]와 같은 칸).
+export function osSetItems(candidates = 0) {
+  const n = Math.max(0, Number(candidates) || 0);
+  return [
+    {act: 'sources', label: '단체 켜고 끄기'},
+    {act: 'news-sources', label: '언론 매체 켜고 끄기'},
+    {act: 'keywords', label: '키워드 수정'},
+    {act: 'folders', label: '별표 폴더'},
+    {act: 'interests', label: '관심 주제'},
+    ...(n ? [{act: 'interests', label: `관심 주제 후보 ${n}`, cand: true}] : []),
+  ];
+}
