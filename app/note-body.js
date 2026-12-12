@@ -187,12 +187,13 @@ export function notePhotos({getNote, upload, rt = window.KPTURuntime}) {
     // PHOTO-넣기빠르게(S86-07): 고르는 즉시 기기 안 사본이 자리에 보이고, 줄여서(prepare) 뒤에서 올린다(편집기 photosInstant).
     instant: true,
     prepare: preparePhoto,
+    parallel: 3, // 요청 3669 2단계: 같은 노트에 2~3장을 함께 올린다
     async add(file, {more = false} = {}) {
       const note = getNote();
       if (!note?.id) throw new Error('사진은 노트를 한 번 저장한 뒤 넣을 수 있어요.');
       const before = new Set((note.attachments || []).map(f => f.drive_file_id));
       const after = await upload([file], {more});
-      const made = (after || []).find(f => f?.drive_file_id && !before.has(f.drive_file_id));
+      const made = pickMade(after, before);
       if (!made) throw new Error('사진을 올리지 못했어요. 잠시 뒤 다시 눌러 주세요.');
       return {src: 'drive:' + made.drive_file_id};
     },
@@ -215,6 +216,16 @@ export function notePhotos({getNote, upload, rt = window.KPTURuntime}) {
   };
 }
 
+// 올린 결과에서 이번에 붙은 첨부: upload는 첨부 목록 또는 {attachments, added}(서버가 알려 준 이번 요청의 첨부 id)를 돌려준다.
+// 같은 노트에 여러 장을 함께 올리면 '전에 없던 첨부'가 여럿일 수 있어, 서버의 added를 먼저 믿고, 없으면(배포 전 서버) 새 첨부 가운데 마지막 것
+// (서버는 이번 첨부를 목록 끝에 붙인다).
+export function pickMade(after, before) {
+  const list = Array.isArray(after) ? after : Array.isArray(after?.attachments) ? after.attachments : [];
+  const ids = Array.isArray(after?.added) ? after.added.filter(id => typeof id === 'string' && id) : [];
+  if (ids.length) return list.find(f => f?.drive_file_id === ids[ids.length - 1]) || null;
+  return list.filter(f => f?.drive_file_id && !before.has(f.drive_file_id)).at(-1) || null;
+}
+
 // S48-21 files option for the editor ([파일]): the same upload as the photos (a file of this note's attachments, Drive "노트 첨부"), put in
 // as a card drive:<file id> with its name and size; [열기] opens its Drive page in a new tab (the owner's Drive login decides who sees it).
 export function noteFiles({getNote, upload, open = url => window.open(url, '_blank', 'noopener,noreferrer')}) {
@@ -224,7 +235,7 @@ export function noteFiles({getNote, upload, open = url => window.open(url, '_bla
       if (!note?.id) throw new Error('파일은 노트를 한 번 저장한 뒤 넣을 수 있어요.');
       const before = new Set((note.attachments || []).map(f => f.drive_file_id));
       const after = await upload([file]);
-      const made = (after || []).find(f => f?.drive_file_id && !before.has(f.drive_file_id));
+      const made = pickMade(after, before);
       if (!made) throw new Error('파일을 올리지 못했어요. 잠시 뒤 다시 눌러 주세요.');
       return {src: 'drive:' + made.drive_file_id, name: attachmentName(made, file.name || '파일'), size: Number(made.size_bytes || made.size || file.size) || null};
     },

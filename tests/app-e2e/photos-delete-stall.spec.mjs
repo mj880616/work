@@ -5,8 +5,9 @@ import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { askGap } from './helpers/small-notice.mjs';
 // S48-52 PHOTO-지우기멈춤(요청함 11/03 07:41 ★급★): 폰 앱에서 고른 사진 [지우기]가 반응 없거나 '확인하는 중…'에서 멈추던 것.
 // - 폰 사진 5000장 + 원드라이브 5000장, 원드라이브 응답은 한 번에 0.8초(느림 흉내) — 예전처럼 전체를 다시 읽으면 25번 × 0.8초 = 20초.
-//   고른 사진의 찍은 시각 근처만 읽으므로 3초 안에 두 갈래 고르기 창이 뜬다.
-// - 원드라이브가 답하지 않으면 15초 뒤 '확인이 오래 걸려 삭제하지 않았어요 [다시]', 그동안 다시 누르면 '확인 중이에요'. [다시]는 다시 확인한다.
+//   고른 사진의 찍은 시각 근처만 읽는다.
+// - 요청 4249: 읽기는 고르는 동안 미리(또는 고른 뒤 뒤에서) 하고 고르기 창은 바로 뜬다. 원드라이브가 답하지 않으면 15초 뒤
+//   지우지 않고 제자리 + '확인이 오래 걸려 … 다시 해 주세요'(예전 '확인 중…'·[취소]·[다시] 알림은 창 전 기다림이 없어져 없앰).
 // - 같은 PR ⑤(요청함 11/03 07:46): 작은 알림이 고르기 창 뒤에 남지 않고, 화면을 옮기면 닫힌다.
 // 네트워크 없음(지어낸 서버·지어낸 앱), 사진은 1×1 그림.
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -126,22 +127,26 @@ async function pickPhoneOne(page) {
 test.describe('폰 앱 412 · 사진 5000장 · 느린 원드라이브', () => {
   test.use({ viewport: { width: 412, height: 915 }, userAgent: ANDROID, hasTouch: true, isMobile: true });
 
-  test('[삭제] → 3초 안 두 갈래 선택 창(선택한 사진 근처만 읽음), 확인 알림은 창 뒤에 남지 않음', async ({ page }) => {
+  // 요청 4249: 짝 확인(고른 사진 시각 근처만 읽기 + 서버 사본 확인)은 고르는 동안 미리 하고, [삭제] 창은 그 답으로 바로 뜬다.
+  test('고르는 동안 선택한 사진 근처만 읽어 두고, [삭제] → 두 갈래 선택 창이 바로(창 전에 읽기 없음)', async ({ page }) => {
     test.setTimeout(90000);
     const state = await fixture(page);
-    await pickPhoneOne(page);
+    const checked = page.waitForResponse(r => r.url().includes('/functions/v1/onedrive-photos') && r.request().postDataJSON()?.action === 'copy-check');
     const before = state.bodies.length;
-    const t = Date.now();
-    await root(page).locator('[data-photos-act-delete]').click();
-    await expect(choice(page)).toBeVisible({ timeout: 3000 });
-    expect(Date.now() - t).toBeLessThan(3000);
-    const picks = choice(page).locator('[data-ask-pick]');
-    await expect(picks.nth(0)).toContainText('폰 공간만 비우기 · 1장');
+    await pickPhoneOne(page);
+    await checked;
     // 원드라이브 읽기는 고른 사진 시각 근처 한 번(전체 25쪽이 아님), 첫 자리는 찍은 시각 + 2초.
     const reads = state.bodies.slice(before).filter(b => b.action === 'library' && b.cursor?.id === '!');
     expect(reads.length).toBe(1);
     expect(reads[0].cursor).toEqual({ t: iso(T0 + 2001), id: '!' });
-    // '원드라이브 원본 확인 중…' 알림은 고르기 창이 뜨면 닫혀 있다.
+    const t = Date.now(), n = state.bodies.length;
+    await root(page).locator('[data-photos-act-delete]').click();
+    await expect(choice(page)).toBeVisible({ timeout: 1000 });
+    expect(Date.now() - t).toBeLessThan(1000);
+    expect(state.bodies.slice(n).filter(b => b.action === 'library' || b.action === 'copy-check')).toEqual([]); // 창 전에 묻지 않음
+    const picks = choice(page).locator('[data-ask-pick]');
+    await expect(picks.nth(0)).toContainText('폰 공간만 비우기 · 1장');
+    await expect(choice(page).locator('.kptu-ask-foot')).toHaveCount(0); // 미리 확인이 끝나 '모름' 안내 없음
     await expect(notice(page)).toBeHidden();
     await picks.nth(0).click();
     await expect.poll(() => page.evaluate(() => window.__photoSent.filter(m => m.startsWith('photos:trash:')))).toEqual(['photos:trash:1']);
@@ -149,51 +154,51 @@ test.describe('폰 앱 412 · 사진 5000장 · 느린 원드라이브', () => {
     await expect(notice(page)).toContainText('폰 공간을 비웠어요');
     // ⑤ 다른 화면으로 옮기면 사진 화면의 알림은 닫힌다.
     await page.waitForTimeout(600);
-    // S68-37: 저장된 메뉴 순서가 없는 계정은 [자료실]이 기본 하단바 칸, 순서를 저장한 계정은 [메뉴] 창 칸이다.
     // NAV-파일·읽기합침: 옛 [자료실] 칸 자리는 [파일](하단바 기본 칸 또는 [메뉴] 창 칸).
     await page.locator('.mobile-tabs [data-menu-id="files"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바
     await expect(notice(page)).toBeHidden();
     expect(state.errors).toEqual([]);
   });
 
-  test('원드라이브가 답하지 않으면 15초 뒤 안내·[다시], 확인 중 다시 누르면 "확인 중이에요"', async ({ page }) => {
+  test('원드라이브가 답하지 않아도 창은 바로, [완전히 삭제]는 바로 빠졌다가 15초 안에 확인 못 하면 지우지 않고 제자리 + 한 줄', async ({ page }) => {
     test.setTimeout(120000);
     const state = await fixture(page);
-    await pickPhoneOne(page);
     state.hang = true;
+    await pickPhoneOne(page);
     const t = Date.now();
     await root(page).locator('[data-photos-act-delete]').click();
-    await expect(notice(page)).toContainText('원드라이브 원본 확인 중…');
-    await expect(notice(page).getByRole('button', { name: '취소' })).toBeVisible();
-    // 확인 중에 다시 누름: 조용히 무시하지 않는다.
-    await root(page).locator('[data-photos-act-delete]').click();
-    await expect(notice(page)).toContainText('확인 중이에요');
-    // 15초 뒤: 지우지 않고 안내 + [다시].
-    await expect(notice(page)).toContainText('확인이 오래 걸려 삭제하지 않았어요', { timeout: 20000 });
+    await expect(choice(page)).toBeVisible({ timeout: 1000 });
+    await expect(choice(page).locator('[data-ask-pick]').nth(1)).toContainText('완전히 삭제 · 1장');
+    await choice(page).locator('[data-ask-pick]').nth(1).click();
+    await expect(cellOf(page, 'ph:1')).toHaveCount(0, { timeout: 1000 });
+    // 15초 뒤: 지우지 않고 제자리 + 한 줄.
+    await expect(notice(page)).toContainText('확인이 오래 걸려 삭제하지 않았어요', { timeout: 25000 });
     expect(Date.now() - t).toBeGreaterThanOrEqual(14500);
-    await expect(choice(page)).toHaveCount(0);
+    await expect(cellOf(page, 'ph:1')).toBeVisible();
     expect(await page.evaluate(() => window.__photoSent.filter(m => m.startsWith('photos:trash:')))).toEqual([]);
-    // [다시]: 원드라이브가 다시 답하면 고르기 창.
+    expect(state.bodies.some(b => b.action === 'photo-delete')).toBe(false);
+    // 원드라이브가 다시 답하면 다시 눌러 지울 수 있다.
     state.hang = false;
-    const calls = state.checkCalls;
-    await notice(page).getByRole('button', { name: '다시' }).click();
-    await expect(choice(page)).toBeVisible({ timeout: 5000 });
-    expect(state.checkCalls).toBeGreaterThan(calls);
-    await expect(choice(page).locator('[data-ask-pick]').nth(0)).toContainText('폰 공간만 비우기 · 1장');
+    await hold(page, cellOf(page, 'ph:1'));
+    await root(page).locator('[data-photos-act-delete]').click();
+    await choice(page).locator('[data-ask-pick]').nth(1).click();
+    await expect.poll(() => page.evaluate(() => window.__photoSent.filter(m => m.startsWith('photos:trash:'))), { timeout: 20000 }).toEqual(['photos:trash:1']);
     expect(state.errors).toEqual([]);
   });
 
-  test('[취소]: 확인을 멈추고 삭제하지 않음, 다시 누르면 다시 확인', async ({ page }) => {
-    test.setTimeout(90000);
+  test('[폰 공간만 비우기]도 원드라이브가 답하지 않으면 비우지 않고 한 줄(칸은 그대로)', async ({ page }) => {
+    test.setTimeout(120000);
     const state = await fixture(page);
-    await pickPhoneOne(page);
     state.hang = true;
+    await pickPhoneOne(page);
     await root(page).locator('[data-photos-act-delete]').click();
-    await notice(page).getByRole('button', { name: '취소' }).click();
-    await expect(notice(page)).toContainText('삭제하지 않았어요');
-    state.hang = false;
-    await root(page).locator('[data-photos-act-delete]').click();
-    await expect(choice(page)).toBeVisible({ timeout: 5000 });
+    await expect(choice(page)).toBeVisible({ timeout: 1000 });
+    await choice(page).locator('[data-ask-pick]').nth(0).click();
+    await expect(choice(page)).toHaveCount(0);
+    await expect(notice(page)).toContainText('폰 공간을 비우는 중');
+    await expect(notice(page)).toContainText('확인이 오래 걸려 폰 공간을 비우지 않았어요', { timeout: 25000 });
+    await expect(cellOf(page, 'ph:1')).toBeVisible();
+    expect(await page.evaluate(() => window.__photoSent.filter(m => m.startsWith('photos:trash:')))).toEqual([]);
     expect(state.errors).toEqual([]);
   });
 

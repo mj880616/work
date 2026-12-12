@@ -173,3 +173,10 @@ export function stripPrio(step, dir = 1) {
   if (step === d) return -1;
   return step === 2 * d || step === -d ? 0 : 1;
 }
+// 요청 4246: 크게 보기 실패 글은 동작별로 한 곳에서 만든다(재생 실패에 '삭제하지 못했어요'가 붙던 문제).
+// act = 'delete'(지우기) | 'play'(동영상 재생) | 'view'(원본 그림 보기). reason = 이유 한 줄(없으면 동작 글만).
+export const STRIP_FAIL_HEAD = Object.freeze({delete:'삭제하지 못했어요', play:'재생하지 못했어요', view:'사진을 열지 못했어요'});
+export function stripFailText(act, reason = '') {
+  const head = STRIP_FAIL_HEAD[act] || STRIP_FAIL_HEAD.delete, why = String(reason || '').trim();
+  return why ? `${head}: ${why}` : `${head}.`;
+}

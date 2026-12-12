@@ -109,6 +109,9 @@ async function hold(page, locator) {
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
 }
 const choice = page => page.locator('.kptu-ask.kptu-ask-choice');
+// 요청 4249: 화면이 짝을 모르는 칸(원드라이브 칩을 끈 폰 사진 보기)은 고르는 동안 미리 짝 찾기·서버 사본 확인을 하고, [삭제] 창은 그 답으로 바로 그린다.
+// 창의 장수를 확인하는 시험은 미리 확인(copy-check 답)이 온 뒤 [삭제]를 누른다.
+const copyChecked = page => page.waitForResponse(r => r.url().includes('/functions/v1/onedrive-photos') && r.request().postDataJSON()?.action === 'copy-check');
 const sentOf = (page, re) => page.evaluate(src => window.__photoSent.filter(m => new RegExp(src).test(m)), re.source);
 // 원드라이브 칩을 끈 폰 사진 보기(평소 쓰임).
 async function phoneOnly(page) {
@@ -141,8 +144,10 @@ test.describe('폰 앱 412', () => {
     const { state } = await fixture(page, { app: true });
     await phoneOnly(page);
     await hold(page, cellOf(page, 'ph:2'));
+    const ready = copyChecked(page);
     await cellOf(page, 'ph:1').click();
     await expect(root(page).locator('[data-photos-sel-count]')).toHaveText('2개 선택됨');
+    await ready;
     await root(page).locator('[data-photos-act-delete]').click();
     await expect(choice(page)).toBeVisible();
     const picks = choice(page).locator('[data-ask-pick]');
@@ -191,8 +196,10 @@ test.describe('폰 앱 412', () => {
   test('[완전히 삭제]: 폰 휴지통 + 짝 원드라이브 사본과 비운 사진을 Web2 휴지통으로, 비운 기록도 지움', async ({ page }) => {
     const { state } = await fixture(page, { app: true });
     await phoneOnly(page);
+    const ready = copyChecked(page);
     await hold(page, cellOf(page, 'ph:1'));
     await cellOf(page, 'K9').click();
+    await ready;
     await root(page).locator('[data-photos-act-delete]').click();
     const picks = choice(page).locator('[data-ask-pick]');
     await expect(picks.nth(0)).toContainText('폰 공간만 비우기 · 1장');
@@ -307,11 +314,13 @@ test.describe('폰 앱 412 · 삭제 안전장치', () => {
     const { state } = await fixture(page, { app: true });
     await phoneOnly(page);
     await hold(page, cellOf(page, 'ph:2'));
+    const ready = copyChecked(page);
     await cellOf(page, 'ph:1').click();
+    await ready;
     await root(page).locator('[data-photos-act-delete]').click();
     const picks = choice(page).locator('[data-ask-pick]');
     await expect(picks.nth(0)).toContainText('폰 공간만 비우기 · 1장 · 1KB');
-    // 서버 사본 확인은 고르기 창이 뜨기 전에 끝나 있다(창의 장수 = 실제로 지울 것).
+    // 요청 4249: 서버 사본 확인은 고르는 동안 미리 끝나 있고(창의 장수 = 확인된 것), [삭제]를 누른 뒤 지우기 전에 한 번 더 한다.
     expect(state.bodies.filter(b => b.action === 'copy-check').length).toBe(1);
     await expect(picks.nth(1)).toContainText('완전히 삭제 · 1장 · 1KB');
     await expect(choice(page).locator('.kptu-ask-check')).toContainText('백업 없음 1장 · 1KB도 완전히 삭제에 넣기');
@@ -326,7 +335,9 @@ test.describe('폰 앱 412 · 삭제 안전장치', () => {
     const { state } = await fixture(page, { app: true });
     await phoneOnly(page);
     await hold(page, cellOf(page, 'ph:2'));
+    const ready = copyChecked(page);
     await cellOf(page, 'ph:1').click();
+    await ready;
     await root(page).locator('[data-photos-act-delete]').click();
     const picks = choice(page).locator('[data-ask-pick]');
     await choice(page).locator('[data-ask-check]').check();
@@ -339,7 +350,9 @@ test.describe('폰 앱 412 · 삭제 안전장치', () => {
   test('서버가 사본을 못 찾으면 공간만 비우기·완전히 삭제 모두 막히고, 체크해야만 완전히 삭제', async ({ page }) => {
     const { state } = await fixture(page, { app: true, copyMissing: ['O1'] });
     await phoneOnly(page);
+    const ready = copyChecked(page);
     await hold(page, cellOf(page, 'ph:1'));
+    await ready;
     await root(page).locator('[data-photos-act-delete]').click();
     const picks = choice(page).locator('[data-ask-pick]');
     await expect(picks.nth(0)).toContainText('폰 공간만 비우기 · 0장');
@@ -369,6 +382,38 @@ test.describe('폰 앱 412 · 삭제 안전장치', () => {
     await expect(choice(page)).toHaveCount(0);
     expect(await sentOf(page, /^photos:trash:/)).toEqual([]);
     expect(state.edge).not.toContain('copy-check');
+    expect(state.errors).toEqual([]);
+  });
+});
+
+// STAB-사진삭제단추(#4247): 꾹 누르기는 누른 시각·뗀 시각으로 정한다. 화면이 긴 작업으로 바쁘면 꾹 누르기 타이머(0.5초)가 늦게 돌아
+// 손 떼기(pointerup)가 먼저 처리될 수 있다(CI에서 [삭제] 막대가 안 열림). 그 순서를 매번 같게 만들려고, 누르기 직전에 0.5초 타이머만 2초 늦춰 돌게 한다.
+async function holdWithLateTimer(page, locator, ms = 700) {
+  await page.evaluate(() => {
+    const real = window.setTimeout;
+    window.setTimeout = (fn, wait, ...rest) => real(fn, wait === 500 ? 2500 : wait, ...rest);
+  });
+  const b = await locator.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(ms); await page.mouse.up();
+}
+
+test.describe('폰 앱 412 · 꾹 누르기 시각', () => {
+  test.use({ viewport: { width: 412, height: 915 }, userAgent: ANDROID, hasTouch: true, isMobile: true });
+  test('꾹 누르기 타이머보다 손 떼기가 먼저 처리돼도 0.5초 넘게 누른 사진은 골라지고 [삭제]가 열린다, 짧게 누르면 크게 보기', async ({ page }) => {
+    const { state } = await fixture(page, { app: true, connected: false });
+    await openPhotos(page, 412);
+    await expect.poll(() => ids(page)).toEqual(['ph:2', 'ph:1']);
+    await holdWithLateTimer(page, cellOf(page, 'ph:2'));
+    await expect(root(page).locator('[data-photos-sel-count]')).toHaveText('1개 선택됨');
+    await expect(cellOf(page, 'ph:2')).toHaveAttribute('aria-pressed', 'true');
+    await expect(root(page).locator('[data-photos-act-delete]')).toBeEnabled();
+    await expect(page.locator('[data-diary-viewer]')).toHaveCount(0); // 뗄 때 따라온 클릭은 크게 보기를 열지 않는다
+    await page.keyboard.press('Escape');
+    await expect(root(page).locator('[data-photos-sel]')).toBeHidden();
+    // 0.5초보다 짧게 누르면 꾹 누르기가 아니다(보통 누르기 = 크게 보기).
+    await holdWithLateTimer(page, cellOf(page, 'ph:1'), 150);
+    await expect(page.locator('[data-diary-viewer]')).toBeVisible();
+    await expect(root(page).locator('[data-photos-sel]')).toBeHidden();
     expect(state.errors).toEqual([]);
   });
 });
