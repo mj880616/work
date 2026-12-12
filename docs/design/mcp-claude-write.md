@@ -475,7 +475,7 @@ claude.ai ─도구 호출(위임 열쇠)─▶ mcp-read ─같은 열쇠 그대
 | 텔레그램 쓰기 | 사람이 고치는 칸(소식 요약·그날 요약, `app_feed_summary_edit`)은 소식 표(`app_feed_items`)에 있는데, Claude 읽기 도구는 보관 메시지(`message_ref`, `app_tg_archive_messages`)만 준다 — 두 표를 잇는 ID가 없어 Claude가 고칠 대상을 정확히 고를 수 없다(사실). 다음 판: 읽기에 소식 ID를 더한 뒤 같은 길로 |
 | 녹음 사람 칸 | 녹음 회의의 제목·결과는 사업 보고(`app_meetings`) 칸이라 ③ 사업영역 묶음(12.8)에서 연다 |
 | 할 일·일정 | 원본이 Google — Claude의 Google Calendar·Tasks 커넥터(12.3과 같음) |
-| 텔레그램 가림(주민등록번호·카드·계좌 모양 `******`, 결정 T4) | 이번 결정 원문("원문도 다 보내")이 가림까지 푸는지는 확인 필요 — 바꾸지 않고 사용자 확인 항목으로 둔다 |
+| 텔레그램 가림(주민등록번호·카드·계좌 모양 `******`, 결정 T4) | 이 판에서는 바꾸지 않음 — 사용자 확인(12/12 17:04 "풀어") 뒤 다음 PR에서 풂(13.8절) |
 
 ### 13.4 'AI에 보내지 않기' 표시 (`ai_export_allowed`)
 
@@ -514,6 +514,15 @@ claude.ai ─도구 호출(위임 열쇠)─▶ mcp-read ─같은 열쇠 그대
 - Edge(`tests/security/mcp-write.test.mjs`): 연결 안내에 원장 원칙(도구 목록 없음), 원장 설명, 새 도구 입력 검사(모르는 칸·작업공간 칸 거절)·결과 칸, 호출은 `app_mcp_write` 하나. `mcp-read.test.mjs`: 원장 검색은 늘 `p_kind`.
 - 화면(`tests/app-e2e/mcp-read-settings.spec.mjs`): '원장 대체'·'통화 수정' 줄, 통화 줄 글자 수 빈칸, 원장 되돌리기 안내 글, 되돌리기는 `app_mcp_write_undo_ext` 하나.
 
+### 13.8 가림 풀기·가족 방 스위치 켜기 (MCX 가림풀기, 사용자 결정 2026-12-12 17:04 "풀어 / 켜 그냥")
+
+- **가림이 일어나던 곳(사실)**: DB 도우미 `private.app_mcp_tg_mask` 한 곳. Claude 연결 텔레그램 읽기 함수 `app_mcp_tg_search`·`app_mcp_tg_get`(발췌·앞뒤 대화 글·첨부 이름·문서 글자)이 내보낼 때만 불렀다. 수집 표(`app_tg_archive_messages`·`app_tg_archive_files`)에는 원문 그대로 저장되어 있다(수집 길 `collector-feed`에 가림 없음, 20261201153000 머리글). Edge `mcp-read`는 가리지 않고 도구 설명 글에 '가려서 온다'고 적어 두었을 뿐이다.
+- **바꾸는 것**: ① 도우미를 '받은 글 그대로 돌려줌'으로 다시 만든다(같은 이름·인자·INVOKER·`search_path`·실행권 `authenticated`만). 부르는 읽기 함수는 그대로. ② Edge 도구 설명 글을 '저장된 원문 그대로 온다'로. ③ 가족 기능이 서버 허용 표로 열린 작업공간(`app_operator_features` `family`, 주인 한 명 — `private.app_workspace_has_feature`와 같은 허용 표 줄. 그 함수는 로그인한 주인 확인을 함께 해서 migration 안에서 쓸 수 없다)의 **기존 설정 행**에서 꺼진 `area_family`를 켠다. 화면 버튼은 만들지 않는다(4절 데이터 한 번 정리).
+- **되돌리기 표시**: 바꾼 줄의 `updated_at`을 표시 시각(2026-12-12 17:04 KST)으로 맞춘다. 되돌리기는 '표시 시각 + 켜짐 + 가족 기능' 줄만 끄고 `updated_at`을 되돌린 시각으로 바꾼다(표시를 지워 다시 적용 가능). 줄 id·작업공간 id는 파일·기록 어디에도 남기지 않는다. DB 안 임시 표 없음. `updated_at`은 화면(PATCH 칸에 없음)·Edge·DB 함수 어디서도 읽지 않는 칸이라(전수 검색) 표시로 써도 동작이 바뀌지 않는다. 앞 `updated_at` 값은 되돌리지 못한다(승인형 workflow apply 백업 `ops_backup`에 적용 전 표 전체가 있음). 적용 뒤 사용자가 화면에서 껐다 켠 줄은 표시가 남아 있어 되돌리기 때 함께 꺼진다.
+- **범위 밖**: 서버 AI(`ai-assist`)의 연락처·비밀값 가림(`evidence.ts`·`tg-raw.ts`·`note-secret.ts`)과 앱 화면은 바꾸지 않는다.
+- **순서**: DB(`20261212180000_mcp_tg_unmask_family_on`, ★DB 적용 CC★) → Edge `mcp-read`(★Edge CC★, 설명 글만). Edge가 먼저 나가도 오류는 없지만 설명과 실제가 어긋나므로 DB 먼저.
+- **시험**: DB `tests/auth-handoff/tg-archive-db.test.mjs` 'MCX unmask' 절(가짜 작업공간 다섯: 가족 기능·꺼짐만 켜지고, 가족 기능 없음·이미 켬·설정 행 없음·주인 둘은 그대로, 찾기·앞뒤 대화·문서 글자에 지어낸 번호 그대로, 남의 글 안 보임, 되돌리기 뒤 카탈로그·사전 확인 같음). Edge `tests/security/mcp-read-telegram.test.mjs`(DB가 준 발췌를 한 글자도 안 바꿈, 설명 글에 가림 문구 없음).
+
 ## 재발 방지 점검 (docs/design/regression-checklist.md)
 
 | 묶음 | 해당 항목 | 이 기능의 대응 | 지키는 시험(없으면 새로 넣을 시험) |
@@ -532,4 +541,5 @@ claude.ai ─도구 호출(위임 열쇠)─▶ mcp-read ─같은 열쇠 그대
 | 12 화면 말 | 화면 말 기준 | '메모'·'업로드'·'주간 보고' 등 도구 설명 글도 `ui-words.md` 용어로 | `mcp-write.test.mjs`에 ①에서 설명 낱말 검사 추가 |
 | 13 확인 공백(실기기 등) | 다른 Claude 계정 연결은 실기기(사람) 확인 | 12.5 단계를 CC가 안내, 결과는 CC가 현황판에 | 사람 확인 |
 
+- 13.8절(MCX 가림풀기) 더함: 7 저장 RC7-14와 같은 뿌리(설정 값은 서버 한 곳) — 스위치는 DB 행 값만 바꾸고 화면은 그대로 읽는다. 13 확인 공백 — 실제 Claude 대화에서 번호가 그대로 오는지는 사람 확인.
 - 13절(MCX 열기) 더함: 7 저장 RC7-07(판 비교) — 원장 대체·통화·가족 줄 모두 `base_version`(`mcp-claude-write-db.test.mjs` MCX 절). 8 휴지통·지우기 RC8-01 — 원장은 지우기 도구·`delete` 없음(더하기·대체 표시만, 되돌리기도 거둠)(`mcp-claude-open-all-migration.test.mjs`). 12 화면 말 — 새 줄 이름 `원장`·`통화`·`가족 줄`·`대체`(`mcp-read-model.test.mjs`).
