@@ -188,6 +188,8 @@ export const TRASH_TEXT = Object.freeze({
   PURGED: '영구 삭제했습니다.',
   PREPARING: '휴지통은 준비 중입니다.',
   LOAD_FAILED: '휴지통을 불러오지 못했어요.',
+  // 서버가 하루 한 번 30일 지난 휴지통 행을 영구 삭제한다(private.app_trash_auto_purge, docs/design/trash-standard.md 6-3·3-2절). 휴지통 머리 아래 작은 회색 한 줄(설계 글 '지워져요'는 ui-words 기준 '삭제'로).
+  AUTO_PURGE: '30일 지나면 저절로 삭제돼요',
   PARENT_FIRST: brandWord('상위 사업영역을 먼저 되돌려 주세요.'),
   NOT_FOUND: '이미 휴지통에 없어요. 목록을 다시 불러왔습니다.',
   UNDO_DONE: '되돌렸습니다.',
