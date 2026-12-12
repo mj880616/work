@@ -1061,6 +1061,13 @@
 .hrp-form-gap{ flex:1 1 auto; }
 .hrp-old summary{ min-height:var(--ds-compact-height); display:flex; align-items:center; color:var(--kptu-muted); cursor:pointer; }
 .hrp-old-list li{ display:flex; align-items:center; justify-content:space-between; gap:var(--ds-button-gap); min-height:var(--ds-compact-height); }
+/* HAB-지우기(요청 4285): 시트 맨 아래 접힌 '휴지통 N'. 줄·머리 단추·고르기는 공용 trash-row.css(공용 휴지통 부품), 여기는 접힘 줄과 자리만. */
+.hrp-trash summary{ min-height:var(--ds-compact-height); display:flex; align-items:center; gap:var(--ds-button-gap); color:var(--kptu-muted); cursor:pointer; }
+.hrp-trash.is-empty summary{ opacity:.6; }
+.hrp-trash-n{ font-size:var(--ds-text-meta); }
+.hrp-trash-act{ display:flex; justify-content:flex-end; }
+.hrp-trash-act:empty{ display:none; }
+#appView .hrp-trash button.row-act.nxt-empty{ color:var(--kptu-danger); }
 
 /* HAB-운동(요청 4184, 시안 ⑤⑥): 꾸준히 줄 아래 웨이트·달리기·수영 빠른 입력 칸(repeat-exercise.js)과 시트의 추이 줄. 값은 --ds-*만, 단추는 공용 6가지. */
 #appView #homeView .hrp-field-ex{ display:block; }
