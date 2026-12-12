@@ -32,7 +32,9 @@ async function open(page,c,{gate=null,error="합성 저장 오류"}={}){
   if(c.id==='ciGoogleModal')await page.locator('[data-google-event="event"]').first().click();
   if(c.id==='taskModal'){
     // Retained editor has no primary navigation entry after Google Tasks became the default.
-    await page.evaluate(async()=>{await import('/app/task-layout.js');window.KPTUTaskLayout.openCreate();});
+    // 저장 단추 연결(install)은 모듈의 시작 약속(__KPTU_TASK_LAYOUT_READY__)이 끝나야 붙는다. 그 전에 열고 [저장]을 누르면
+    // 아무 일도 없어 상태 줄이 비어 있던 간헐 실패(repeat 중 1번)가 났다 — 시작 약속을 기다린 뒤 연다.
+    await page.evaluate(async()=>{await import('/app/task-layout.js');await window.__KPTU_TASK_LAYOUT_READY__;window.KPTUTaskLayout.openCreate();});
   }
   if(c.id==='gtTaskModal')await page.evaluate(()=>window.KPTUGoogleTasks.openEditor({id:'today',title:'오늘 항목',status:'needsAction',taskListId:'default'}));
   await expect(page.locator('#'+c.id)).toBeVisible();
