@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시안 — 나의 한 주·한 달 돌아보기 (MY-주간월간정리)</title>
+<style>
+:root{--ink:#1f2a27;--muted:#6b7773;--line:#d9e3df;--surface:#fbfdfc;--bg:#eef5f2;--head:#eef4f1;--pri:#2f6f5e;--soft:#e4efe9;--warn:#8a6a2a;--warnbg:#f7f1e3}
+*{box-sizing:border-box}
+body{margin:0;padding:12px;font:13px/1.45 system-ui,-apple-system,"Noto Sans KR",sans-serif;color:var(--ink);background:#f4f6f5}
+h1{font-size:15px;margin:0 0 4px}p.s{margin:0 0 12px;color:var(--muted)}
+h2{font-size:13px;margin:18px 0 6px;color:var(--pri)}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.phone{width:412px;max-width:100%;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.pc{width:1280px;max-width:100%;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden}
+.cap{font-size:12px;color:var(--muted);margin:4px 0}
+.bar{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--head)}
+.bar .crumb{font-size:11px;color:var(--muted);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav{display:flex;align-items:center;gap:6px;padding:8px 10px}
+.nav b{font-size:14px;flex:1}
+.ib{border:1px solid var(--line);background:#fff;border-radius:6px;min-width:28px;height:28px;font:inherit;color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg span{padding:3px 9px;font-size:12px;background:#fff}.seg .on{background:var(--pri);color:#fff}
+.sum{padding:0 10px 6px;color:var(--muted);font-size:12px}
+.chips{display:flex;gap:4px;flex-wrap:wrap;padding:0 10px 8px}
+.chip{border:1px solid var(--line);border-radius:10px;padding:1px 8px;font-size:12px;background:#fff}
+.chip i{font-style:normal;color:var(--muted);margin-left:3px}
+.ai{margin:0 10px 8px;border:1px dashed var(--line);border-radius:6px;padding:4px 8px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+.ai button{border:1px solid var(--line);background:#fff;border-radius:5px;font:inherit;font-size:12px;padding:1px 6px}
+.day{border-top:1px solid var(--line);padding:5px 10px}
+.dh{font-size:12px;font-weight:600;color:var(--pri);display:flex;justify-content:space-between}
+.dh span{font-weight:400;color:var(--muted)}
+.it{display:flex;gap:6px;padding:2px 0;font-size:13px}
+.it .k{width:14px;color:var(--muted);flex:none;text-align:center}
+.it .t{color:var(--muted);width:38px;flex:none;font-size:12px}
+.it .x{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .sub{color:var(--muted);font-size:12px}
+.ph{display:flex;gap:4px;padding:3px 0 2px 20px;align-items:center}
+.ph b{width:52px;height:52px;border-radius:4px;background:linear-gradient(135deg,#cfdcd6,#a9bfb5);flex:none}
+.ph b:nth-child(2){background:linear-gradient(135deg,#d8d2c4,#b9ae98)}
+.ph b:nth-child(3){background:linear-gradient(135deg,#c4d0dc,#9fb1c4)}
+.ph b:nth-child(4){background:linear-gradient(135deg,#dccfd4,#c0a9b2)}
+.ph em{font-style:normal;font-size:12px;color:var(--muted);margin-left:4px}
+.empty{color:var(--muted);font-size:12px}
+.sg{font-size:12px;color:var(--warn);background:var(--warnbg);border-radius:5px;padding:2px 6px;margin:2px 0 0 20px;display:flex;justify-content:space-between;gap:6px}
+.sg a{color:var(--pri);text-decoration:none;white-space:nowrap}
+.box{border-top:1px solid var(--line);padding:8px 10px}
+.box h3{font-size:12px;margin:0 0 4px;color:var(--pri)}
+.mine{min-height:54px;border:1px dashed var(--line);border-radius:6px;padding:6px;color:var(--muted);font-size:12px;background:#fff}
+.mine p{margin:0 0 3px;color:var(--ink)}
+.sgl{list-style:none;margin:0;padding:0}
+.sgl li{display:flex;gap:6px;font-size:12px;padding:3px 0;border-bottom:1px dotted var(--line)}
+.sgl li span{flex:1}.sgl a{color:var(--pri);text-decoration:none}.sgl .z{color:var(--muted)}
+.foot{display:flex;justify-content:space-between;padding:6px 10px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.wk{border-top:1px solid var(--line);padding:6px 10px}
+.wk .dh{font-size:12px}
+.pcgrid{display:grid;grid-template-columns:1fr 330px}
+.pcgrid>div:last-child{border-left:1px solid var(--line);background:#f8fbfa}
+.pcgrid .ph b{width:64px;height:64px}
+.home{border:1px solid var(--line);border-radius:8px;background:#fff;margin:8px 10px;padding:6px 8px;display:flex;justify-content:space-between;font-size:13px}
+.home span{color:var(--muted);font-size:12px}
+.note{font-size:12px;color:var(--muted);margin:6px 0 0}
+.tree{padding:6px 10px;font-size:13px}
+.tree div{padding:2px 0}.tree .sel{background:var(--soft);border-radius:4px;padding-left:4px}
+</style></head><body>
+<h1>시안 — 나의 한 주·한 달 돌아보기</h1>
+<p class="s">모두 가짜 자료. 설계 문서 <code>docs/design/my-week-month.md</code>. 기본은 규칙만(AI 없음), 맨 위 [한 문단 요약]은 8절 결정 3에서 ⓑ를 고를 때만 생기는 선택 단추.</p>
+
+<h2>① 폰 412 — 한 주 돌아보기 노트 (노트 › 돌아보기 › 2026년 › 12월)</h2>
+<div class="row">
+<div class="phone">
+  <div class="bar"><button class="ib">‹</button><div class="crumb">돌아보기 › 2026년 › 12월</div><button class="ib">⋯</button></div>
+  <div class="nav"><button class="ib">‹</button><b>12월 2주 · 12/6–12/12</b><span class="seg"><span class="on">주</span><span>달</span></span><button class="ib">›</button></div>
+  <div class="sum">일정 9 · 기록 6 · 하루 기록 4일 · 사진 37</div>
+  <div class="chips"><span class="chip">A사업<i>4</i></span><span class="chip">가상지부<i>3</i></span><span class="chip">본사 회의실<i>2</i></span></div>
+  <div class="ai"><span>한 문단 요약 없음</span><button>한 문단 요약</button></div>
+
+  <div class="day"><div class="dh">12/6 일 <span>사진 23</span></div>
+    <div class="it"><span class="k">✎</span><span class="x">산책하고 장 봄. 오후엔 책 정리…</span></div>
+    <div class="ph"><b></b><b></b><b></b><b></b><em>외 19장</em></div>
+  </div>
+  <div class="day"><div class="dh">12/7 월</div>
+    <div class="it"><span class="k">◷</span><span class="t">10:00</span><span class="x">주간 회의</span></div>
+    <div class="it"><span class="k">◆</span><span class="t"></span><span class="x">가상지부 · 상반기 계획 공유 <span class="sub">조직 기록</span></span></div>
+    <div class="it"><span class="k">·</span><span class="t"></span><span class="x">자료 정리, 보고 양식 수정</span></div>
+  </div>
+  <div class="day"><div class="dh">12/8 화 <span>사진 6</span></div>
+    <div class="it"><span class="k">◷</span><span class="t">14:00</span><span class="x">A사업 협의</span></div>
+    <div class="sg"><span>결과 기록이 없어요</span><a href="#">사업 보고 쓰기 ›</a></div>
+    <div class="ph"><b></b><b></b><b></b><b></b><em>외 2장</em></div>
+  </div>
+  <div class="day"><div class="dh">12/9 수</div>
+    <div class="it"><span class="k">▣</span><span class="t">15:00</span><span class="x">B행사 준비 모임 <span class="sub">사업 보고</span></span></div>
+    <div class="it"><span class="k">✎</span><span class="t"></span><span class="x">늦게 끝남. 다음엔 자료 미리…</span></div>
+  </div>
+  <div class="day"><div class="dh">12/10 목</div>
+    <div class="empty">기록 없음</div>
+    <div class="sg"><span>평일인데 기록이 없어요</span><a href="#">하루 기록 쓰기 ›</a></div>
+  </div>
+  <div class="day"><div class="dh">12/11 금 <span>사진 8</span></div>
+    <div class="it"><span class="k">◷</span><span class="t">11:00</span><span class="x">A사업 현장 방문</span></div>
+    <div class="it"><span class="k">▣</span><span class="t"></span><span class="x">↳ 사업 보고 있음 · 사진 8</span></div>
+    <div class="ph"><b></b><b></b><b></b><b></b><em>외 4장</em></div>
+  </div>
+  <div class="day"><div class="dh">12/12 토</div><div class="empty">기록 없음</div></div>
+
+  <div class="box"><h3>내가 덧붙인 것</h3>
+    <div class="mine"><p>이번 주는 A사업 일이 몰렸다. 다음 주엔 목요일 비워 두기.</p>여기에 이어 쓰기…</div>
+  </div>
+  <div class="box"><h3>더 쓸 거리 3</h3>
+    <ul class="sgl">
+      <li><span>12/8 화 A사업 협의 — 결과를 남길까요?</span><a href="#">쓰기</a><span class="z">×</span></li>
+      <li><span>12/10 목 기록이 없어요</span><a href="#">쓰기</a><span class="z">×</span></li>
+      <li><span>잊지 말기 2개 남음</span><a href="#">보기</a><span class="z">×</span></li>
+    </ul>
+  </div>
+  <div class="foot"><span>12/13 일 09:12 만듦</span><span>새 기록 1 · <a href="#" style="color:var(--pri)">다시 만들기</a></span></div>
+</div>
+
+<div style="width:412px;max-width:100%">
+  <div class="phone">
+    <div class="bar"><div class="crumb">홈 › 하루 (일요일·월요일만)</div></div>
+    <div class="home"><b>지난주 돌아보기</b><span>사진 37 · 더 쓸 거리 3 ›</span></div>
+    <p class="note" style="padding:0 10px 8px">홈 [하루]에 한 줄. 끌 수 있음(홈 칸 끄기). 달 노트는 달 첫 사흘만 "지난달 돌아보기".</p>
+  </div>
+  <p class="cap">② 홈 [하루] 입구 한 줄</p>
+  <div class="phone">
+    <div class="bar"><div class="crumb">노트 › 폴더</div></div>
+    <div class="tree">
+      <div>▸ 조직 기록</div><div>▸ 사업 보고</div><div>▸ 자료 요약</div>
+      <div>▾ 돌아보기</div><div style="padding-left:14px">▾ 2026년</div><div style="padding-left:28px">▾ 12월</div>
+      <div style="padding-left:42px">▤ 12월 한 달</div>
+      <div style="padding-left:42px" class="sel">▤ 12월 2주 (12/6–12/12)</div>
+      <div style="padding-left:42px">▤ 12월 1주 (11/29–12/5)</div>
+      <div style="padding-left:28px">▸ 11월</div>
+    </div>
+  </div>
+  <p class="cap">③ 노트 폴더 자리 — 메뉴 늘리지 않음</p>
+</div>
+
+<div class="phone">
+  <div class="bar"><button class="ib">‹</button><div class="crumb">돌아보기 › 2026년 › 11월</div><button class="ib">⋯</button></div>
+  <div class="nav"><button class="ib">‹</button><b>11월 한 달</b><span class="seg"><span>주</span><span class="on">달</span></span><button class="ib">›</button></div>
+  <div class="sum">일정 38 · 기록 27 · 하루 기록 17일 · 사진 142</div>
+  <div class="chips"><span class="chip">A사업<i>14</i></span><span class="chip">가상지부<i>9</i></span><span class="chip">B행사<i>6</i></span><span class="chip">C지역<i>4</i></span></div>
+  <div class="wk"><div class="dh">11월 1주 · 11/1–11/7 <span>사진 31 ›</span></div>
+    <div class="it"><span class="k">▣</span><span class="x">A사업 착수 회의</span></div>
+    <div class="it"><span class="k">◆</span><span class="x">가상지부 · 대표자 회의</span></div>
+    <div class="ph"><b></b><b></b><b></b><em>외 28장</em></div></div>
+  <div class="wk"><div class="dh">11월 2주 · 11/8–11/14 <span>사진 12 ›</span></div>
+    <div class="it"><span class="k">▣</span><span class="x">B행사 장소 답사</span></div>
+    <div class="it"><span class="k">✎</span><span class="x">하루 기록 5일</span></div>
+    <div class="ph"><b></b><b></b><b></b><em>외 9장</em></div></div>
+  <div class="wk"><div class="dh">11월 3주 · 11/15–11/21 <span>사진 64 ›</span></div>
+    <div class="it"><span class="k">▣</span><span class="x">B행사</span></div>
+    <div class="ph"><b></b><b></b><b></b><em>외 61장</em></div></div>
+  <div class="wk"><div class="dh">11월 4주 · 11/22–11/28 <span>사진 21 ›</span></div>
+    <div class="it"><span class="k">◆</span><span class="x">C지역 · 현황 정리</span></div></div>
+  <div class="wk"><div class="dh">11월 5주 · 11/29–11/30 <span>사진 14 ›</span></div><div class="empty">기록 없음</div></div>
+  <div class="box"><h3>더 쓸 거리 2</h3>
+    <ul class="sgl">
+      <li><span>A사업 기록 14번 — 지금 상황도 고칠까요?</span><a href="#">열기</a><span class="z">×</span></li>
+      <li><span>11/18 사진 40장 — 하루 기록을 쓸까요?</span><a href="#">쓰기</a><span class="z">×</span></li>
+    </ul></div>
+  <div class="box"><h3>내가 덧붙인 것</h3><div class="mine">여기에 이어 쓰기…</div></div>
+</div>
+</div>
+<p class="cap">④ 달 보기: 주 묶음 머리를 누르면 그 주 노트로. 줄마다 누르면 원래 기록.</p>
+
+<h2>⑤ PC 1280 — 한 주 돌아보기</h2>
+<div class="pc">
+  <div class="bar"><div class="crumb">노트 › 돌아보기 › 2026년 › 12월 › 12월 2주</div><button class="ib">⋯</button></div>
+  <div class="pcgrid">
+    <div>
+      <div class="nav"><button class="ib">‹</button><b>12월 2주 · 12/6–12/12</b><span class="seg"><span class="on">주</span><span>달</span></span><button class="ib">›</button></div>
+      <div class="day"><div class="dh">12/6 일 <span>사진 23</span></div>
+        <div class="it"><span class="k">✎</span><span class="t"></span><span class="x">산책하고 장 봄. 오후엔 책 정리, 저녁엔 가족과 식사</span></div>
+        <div class="ph"><b></b><b></b><b></b><b></b><b></b><b></b><em>외 17장</em></div></div>
+      <div class="day"><div class="dh">12/7 월</div>
+        <div class="it"><span class="k">◷</span><span class="t">10:00</span><span class="x">주간 회의</span></div>
+        <div class="it"><span class="k">◆</span><span class="t"></span><span class="x">가상지부 · 상반기 계획 공유 <span class="sub">조직 기록</span></span></div>
+        <div class="it"><span class="k">·</span><span class="t"></span><span class="x">자료 정리, 보고 양식 수정</span></div></div>
+      <div class="day"><div class="dh">12/8 화 <span>사진 6</span></div>
+        <div class="it"><span class="k">◷</span><span class="t">14:00</span><span class="x">A사업 협의</span></div>
+        <div class="sg"><span>결과 기록이 없어요</span><a href="#">사업 보고 쓰기 ›</a></div>
+        <div class="ph"><b></b><b></b><b></b><b></b><b></b><b></b></div></div>
+      <div class="day"><div class="dh">12/9 수</div>
+        <div class="it"><span class="k">▣</span><span class="t">15:00</span><span class="x">B행사 준비 모임 <span class="sub">사업 보고</span></span></div>
+        <div class="it"><span class="k">✎</span><span class="t"></span><span class="x">늦게 끝남. 다음엔 자료 미리 돌리기</span></div></div>
+      <div class="day"><div class="dh">12/10 목</div><div class="empty">기록 없음</div>
+        <div class="sg"><span>평일인데 기록이 없어요</span><a href="#">하루 기록 쓰기 ›</a></div></div>
+      <div class="day"><div class="dh">12/11 금 <span>사진 8</span></div>
+        <div class="it"><span class="k">◷</span><span class="t">11:00</span><span class="x">A사업 현장 방문</span></div>
+        <div class="it"><span class="k">▣</span><span class="t"></span><span class="x">↳ 사업 보고 있음 · 사진 8</span></div>
+        <div class="ph"><b></b><b></b><b></b><b></b><b></b><b></b><em>외 2장</em></div></div>
+      <div class="day"><div class="dh">12/12 토</div><div class="empty">기록 없음</div></div>
+    </div>
+    <div>
+      <div class="box" style="border-top:0"><h3>이번 주</h3><div class="sum" style="padding:0">일정 9 · 기록 6 · 하루 기록 4일 · 사진 37</div></div>
+      <div class="box"><h3>많이 나온 것</h3><div class="chips" style="padding:0"><span class="chip">A사업<i>4</i></span><span class="chip">가상지부<i>3</i></span><span class="chip">본사 회의실<i>2</i></span></div></div>
+      <div class="box"><h3>한 문단 요약 <span style="font-weight:400;color:var(--muted)">(선택)</span></h3><div class="ai" style="margin:0"><span>없음</span><button>한 문단 요약</button></div></div>
+      <div class="box"><h3>더 쓸 거리 3</h3><ul class="sgl">
+        <li><span>12/8 화 A사업 협의 — 결과를 남길까요?</span><a href="#">쓰기</a><span class="z">×</span></li>
+        <li><span>12/10 목 기록이 없어요</span><a href="#">쓰기</a><span class="z">×</span></li>
+        <li><span>잊지 말기 2개 남음</span><a href="#">보기</a><span class="z">×</span></li></ul></div>
+      <div class="box"><h3>내가 덧붙인 것</h3><div class="mine"><p>이번 주는 A사업 일이 몰렸다. 다음 주엔 목요일 비워 두기.</p>여기에 이어 쓰기…</div></div>
+      <div class="foot"><span>12/13 일 09:12 만듦</span><span>새 기록 1 · <a href="#" style="color:var(--pri)">다시 만들기</a></span></div>
+    </div>
+  </div>
+</div>
+<p class="note">표시: ◷ 일정 · ▣ 사업 보고 · ◆ 조직 기록 · · 업무일지 · ✎ 하루 기록 · ▤ 노트. 사람이 노트에 쓴 줄(내가 덧붙인 것·날짜 사이 글)은 [다시 만들기]에서 건드리지 않는다.</p>
+</body></html>

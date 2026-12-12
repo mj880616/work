@@ -108,24 +108,32 @@ test.describe('PC 1280',()=>{
     expect(errors).toEqual([]);
   });
 
-  test('폴더 ⋯ 메뉴에서 두 저장 폴더를 보고 바꾼다(정해 둔 폴더와 그 곁에서만 줄이 보임)',async({page})=>{
+  test('폴더 ⋯ [폴더 설정…] 하위 창에서 두 저장 폴더를 보고 바꾼다(정해 둔 폴더와 그 곁에서만 줄이 보임)',async({page})=>{
     const {s,errors}=await boot(page,1280,{weeklyFolder:'other',weeklyTeamFolder:null,viewPrefs:{library_two:false}});
     await press(page,menuButton(page,'f:other'),1280);
-    const menu=page.locator('#luFolderMenu');
-    const mine=menu.locator('[data-lu-folder-action="weekly-personal"]'),team=menu.locator('[data-lu-folder-action="weekly-confirmed"]');
-    await expect(mine).toHaveText('✓ 내 주간 보고 저장 폴더');
+    const menu=page.locator('#luFolderMenu'),sheet=page.locator('#luFolderSetSheet');
+    // MU2-5: 설정 줄은 ⋯에 늘어놓지 않고 [폴더 설정…] 한 줄 → 하위 창(공용 고르기 창) 안 켜고 끄는 줄.
+    await expect(menu.locator('[data-lu-folder-action^="weekly-"]')).toHaveCount(0);
+    await press(page,menu.locator('[data-lu-folder-action="settings"]'),1280);
+    const mine=sheet.locator('[data-lu-folder-set="weekly-personal"]'),team=sheet.locator('[data-lu-folder-set="weekly-confirmed"]');
+    await expect(mine).toHaveText('내 주간 보고 저장 폴더');
     await expect(mine).toHaveAttribute('aria-pressed','true');
     await expect(team).toHaveText('팀 보고 취합 저장 폴더');
+    await expect(team).toHaveAttribute('aria-pressed','false');
     await press(page,team,1280);
+    await expect(sheet).toBeHidden();
     await expect.poll(()=>s.weeklyTeamFolder).toBe('other');
     expect(s.weeklyTeamPatches).toEqual(['other']);
     await press(page,menuButton(page,'f:other'),1280);
-    await expect(menu.locator('[data-lu-folder-action="weekly-confirmed"]')).toHaveAttribute('aria-pressed','true');
-    // 정해 둔 폴더와 상관없는 폴더(맨 위 '가상 팀')에는 줄이 없다.
+    await press(page,menu.locator('[data-lu-folder-action="settings"]'),1280);
+    await expect(sheet.locator('[data-lu-folder-set="weekly-confirmed"]')).toHaveAttribute('aria-pressed','true');
+    // 정해 둔 폴더와 상관없는 폴더(맨 위 '가상 팀')에는 주간 보고 줄이 없다(받는 폴더 줄만이면 창에 그 줄 하나).
     await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
     await press(page,menuButton(page,'f:team'),1280);
     await expect(menu.locator('[data-lu-folder-action="rename"]')).toBeVisible();
-    await expect(menu.locator('[data-lu-folder-action^="weekly-"]')).toHaveCount(0);
+    const set=menu.locator('[data-lu-folder-action="settings"]');
+    if(await set.count()){await press(page,set,1280);await expect(sheet).toBeVisible();await expect(sheet.locator('[data-lu-folder-set^="weekly-"]')).toHaveCount(0);}
     expect(errors).toEqual([]);
   });
 });

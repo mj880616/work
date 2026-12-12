@@ -972,7 +972,8 @@ for(const width of [412,1280])test(`[전체 표] 줄 ⋯ [기록 삭제] ${width
  await expect(undo.locator('[data-undo-text]')).toHaveText('기록을 휴지통으로 옮겼어요.');
  if(SHOTS)await page.screenshot({path:`${SHOTS}/org-row-delete-trash-${width}.png`});
  await expect(page.locator('.kptu-ask')).toHaveCount(0);
- expect(db.deletes).toHaveLength(1);
+ // 요청 3885(UI-바로반영): 줄·알림은 서버 답을 기다리지 않고 먼저 바뀐다 — 서버 요청은 뒤에서 도착하므로 기다려 본다.
+ await expect.poll(()=>db.deletes.length).toBe(1);
  expect(db.deletes[0]).toMatchObject({org:OA,select:null});
  expect(db.deletes[0].prefer).toContain('return=minimal');
  expect(db.records.some(r=>r.raw_text==='합성 이번 주 줄')).toBe(false);
@@ -980,7 +981,7 @@ for(const width of [412,1280])test(`[전체 표] 줄 ⋯ [기록 삭제] ${width
  // [되돌리기] → 휴지통에서 되살려 표에 다시 나온다. 다시 지운다.
  await undo.getByRole('button',{name:'되돌리기'}).click();
  await expect(oa(page).locator('.rw-line',{hasText:'합성 이번 주 줄'})).toHaveCount(1);
- expect(db.restores).toHaveLength(1);
+ await expect.poll(()=>db.restores.length).toBe(1);
  const again=oa(page).locator('.wl-cell > .rw-line[data-rw-kind="org_update"]',{hasText:'합성 이번 주 줄'});
  await again.locator('summary').click();
  await again.locator('.row-more').getByText('기록 삭제',{exact:true}).click();
@@ -994,8 +995,8 @@ for(const width of [412,1280])test(`[전체 표] 줄 ⋯ [기록 삭제] ${width
  await oa(page).locator('[data-rw-fold="out"]').click();
  await foldMenu(oa(page),'합성 뺀 줄 하나','기록 삭제');
  await expect(oa(page).locator('[data-rw-fold="out"]')).toHaveCount(0);
+ await expect.poll(()=>db.deletes.length).toBe(4); // 요청 3885: 서버 요청은 화면보다 늦게 도착
  expect(db.deletes.map(d=>d.id)).toContain(outRec.id);
- expect(db.deletes).toHaveLength(4);
  expect(db.deletes.every(d=>d.org===OA)).toBe(true);
  // 새로 읽어도(다음 주 갔다 오기) 서버에서 지워져 있다. 보고 표시 쪽 DELETE(app_report_line_marks)는 하나도 없다.
  await page.locator('#soOverview [data-week-step="1"]').click();

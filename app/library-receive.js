@@ -11,6 +11,15 @@ const FOLDER_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export const isReceiveId=v=>typeof v==='string'&&FOLDER_ID.test(v);
 export const RECEIVE_MARK='받는 폴더';
 export const RECEIVE_MENU='폴더 안 정한 자료 받기';
+// MU2-5 LIB-폴더설정(2026-12-08 사용자 결정 "모두 ㅇ" 5번 — 조사 docs/qa/menu-audit-20261208.md 5절 가-5): 폴더 줄 ⋯의 설정 줄
+// ([폴더 안 정한 자료 받기]·[내 주간 보고 저장 폴더]·[팀 보고 취합 저장 폴더])은 ⋯에 늘어놓지 않고 [폴더 설정…] 한 줄 → 하위 창(공용 고르기 창)에 켜고 끄는 줄로 둔다(MN2).
+// 설정 줄이 하나라도 있으면 [폴더 설정…]은 늘 같은 자리(곁 항목 맨 앞) — 폴더마다 메뉴 모양이 바뀌지 않게. 글자는 이 표 한 곳.
+export const FOLDER_SET_MENU='폴더 설정…';
+export const FOLDER_SET_TITLE='폴더 설정';
+// receive: {on}|null(서버 칸 없음), weekly: [{kind:'personal'|'confirmed', on, label}](이 폴더에 보일 줄만) → [{act, label, on}]. 줄이 없으면 [](⋯에 [폴더 설정…]도 없음).
+export function folderSetItems({receive=null,weekly=[]}={}){
+  return [...(receive?[{act:'receive',label:RECEIVE_MENU,on:!!receive.on}]:[]),...(weekly||[]).filter(Boolean).map(w=>({act:'weekly-'+w.kind,label:w.label,on:!!w.on}))];
+}
 
 // {status:'ok', id:폴더 id|null} | {status:'pending'}(칸이 아직 없음) | {status:'error'}.
 export async function readReceiveFolder(rt=globalThis.window?.KPTURuntime){
