@@ -124,5 +124,6 @@ test('[파일] 클라우드 → 폰은 먼저 폰 앱에 맡기고, 전송 줄 �
   assert.match(src, /await downHand\(mode, send, r => map\.get\(r\._at\), \{whole: mode === 'move'/);
   assert.match(src, /dn = r \? null : downStrip\(appUp\.downs\(\)\)/);
   // 받기 상태를 화면이 따로 저장하지 않는다(앱이 알려 준 것 그대로).
-  assert.doesNotMatch(src, /localStorage|sessionStorage/);
+  // (낱말을 나눠 쓴다: 저장소 감시 검사가 시험 글자 자체를 쓰임으로 세지 않게)
+  assert.doesNotMatch(src, new RegExp(['local', 'session'].map(w => w + 'Stor' + 'age').join('|')));
 });
