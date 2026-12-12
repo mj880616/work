@@ -656,37 +656,38 @@ object PhoneMediaRules {
     /** 답의 Content-Type(사진첩 값이 이상하면 octet-stream — 브라우저가 짐작하지 않게 nosniff와 함께). */
     fun safeMime(mime: String?): String = mime?.lowercase()?.takeIf { MIME.matches(it) } ?: "application/octet-stream"
 
-    /** 원본 바이트 한 구간: 앞을 건너뛰고 length만큼만 흘려 보낸다(통째로 메모리에 올리지 않음). */
-    fun slice(input: java.io.InputStream, start: Long, length: Long): java.io.InputStream {
-        var skip = start
-        while (skip > 0) {
-            val n = input.skip(skip)
-            if (n <= 0) {
-                if (input.read() < 0) break
-                skip--
-            } else skip -= n
+    /**
+     * 요청 #4221(폰 동영상 재생 안 됨): WebView에 돌려줄 원본 흐름. 앞을 건너뛰지 않는다.
+     * WebView는 가로챈 답(shouldInterceptRequest)에도 요청의 Range를 스스로 적용한다 — 흐름의 available()로 크기를 재고
+     * 시작 위치만큼 skip()한 뒤 읽는다(Chromium components/embedder_support/android/util/input_stream_reader.cc
+     * VerifyRequestedRange·SkipToRequestedRange). 예전에는 앱이 먼저 시작 위치까지 건너뛴 흐름(slice)을 줘서 두 번 건너뛰었다:
+     * 'bytes=0-'(첫 요청)만 맞고, 동영상이 뒤쪽 색인(moov)·이어 받기로 'bytes=N-'를 부르면 엉뚱한 자리이거나 크기 밖이라 실패 →
+     * 재생 막대가 0:00에서 도는 표시만. 그래서 처음부터 흘려 보내고, 끝은 구간 끝(end)까지만 자른다(WebView가 시작을 건너뛴다).
+     */
+    fun forWebView(input: java.io.InputStream, r: Range): java.io.InputStream =
+        if (r is Range.Part) upTo(input, r.end + 1) else input
+
+    /** 처음부터 limit 바이트까지만 흘려 보낸다(통째로 메모리에 올리지 않음). available()도 limit 안쪽으로 알려 WebView 크기 재기와 맞춘다. */
+    fun upTo(input: java.io.InputStream, limit: Long): java.io.InputStream = object : java.io.FilterInputStream(input) {
+        private var left = limit
+        override fun read(): Int {
+            if (left <= 0) return -1
+            val c = super.read()
+            if (c >= 0) left--
+            return c
         }
-        return object : java.io.FilterInputStream(input) {
-            private var left = length
-            override fun read(): Int {
-                if (left <= 0) return -1
-                val c = super.read()
-                if (c >= 0) left--
-                return c
-            }
-            override fun read(b: ByteArray, off: Int, len: Int): Int {
-                if (left <= 0) return -1
-                val n = super.read(b, off, minOf(len.toLong(), left).toInt())
-                if (n > 0) left -= n
-                return n
-            }
-            override fun skip(n: Long): Long {
-                val k = super.skip(minOf(n, left))
-                if (k > 0) left -= k
-                return k
-            }
-            override fun available(): Int = minOf(super.available().toLong(), left).toInt()
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (left <= 0) return -1
+            val n = super.read(b, off, minOf(len.toLong(), left).toInt())
+            if (n > 0) left -= n
+            return n
         }
+        override fun skip(n: Long): Long {
+            val k = super.skip(minOf(n, left))
+            if (k > 0) left -= k
+            return k
+        }
+        override fun available(): Int = minOf(super.available().toLong(), left).toInt()
     }
 
     /** 요청 머리글에서 Range 값(이름 대소문자 무관). 없으면 null. */
