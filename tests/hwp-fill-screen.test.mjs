@@ -22,8 +22,8 @@ test('the screen has one thin top line and no repeated title or notice',()=>{
 
 test('the two menus reuse the shared anchored menu and press the existing buttons',()=>{
   assert.match(lab,/import \{createAnchoredMenu\} from '\.\/anchored-menu\.js';/);
-  assert.match(lab,/file:\(\)=>\['hwpLabPick','hwpLabTemplate','hwpLabConvert'\]/);
-  assert.match(lab,/save:\(\)=>drive\?\['hwpDriveNew','hwpDriveOverwrite','hwpDriveView'\]:current\?\.converted\?\['hwpConvDownload','hwpConvLibrary'\]:\['hwpLabSave','hwpLabUpload'\]/);
+  assert.match(lab,/file:\(\)=>\['hwpLabPick','hwpLabTemplate'\]/);
+  assert.match(lab,/save:\(\)=>drive\?\['hwpDriveNew','hwpDriveOverwrite','hwpDriveView'\]:\['hwpLabSave','hwpLabUpload'\]/);
   assert.match(lab,/onAction:button=>\{const source=\$\(button\.dataset\.hwpAct\);if\(source&&!source\.disabled&&!source\.hidden\)source\.click\(\)\}/);
   // The menu panel lives inside the card so it still shows while the card is the fullscreen element.
   assert.match(lab,/parent:\(\)=>card/);
@@ -34,7 +34,7 @@ test('phone width and PC fullscreen share one fill-the-screen layout',()=>{
   assert.match(lab,/const focus=NARROW\.matches\|\|card\.hasAttribute\('data-full'\);/);
   assert.match(lab,/NARROW\.addEventListener\?\.\('change',layout\)/);
   assert.match(css,/#appView #hwpView \.hwp-lab\[data-focus\]\{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;/);
-  assert.match(css,/\.hwp-lab\[data-focus\] :is\(\.hwp-lab-head,\.hwp-conv-bar\)\{display:none\}/);
+  assert.match(css,/\.hwp-lab\[data-focus\] \.hwp-lab-head\{display:none\}/);
   assert.match(css,/\.hwp-lab\[data-focus\] \.hwp-lab-editor\{flex:1 1 auto;height:auto;min-height:0;/);
   assert.match(css,/html:has\(#hwpView:not\(\.hidden\) \.hwp-lab\[data-focus\]\) :is\(\.mobile-tabs,\.mobile-shell-header\)\{display:none\}/);
 });
@@ -54,8 +54,8 @@ test('fullscreen keeps the digit-key lock and falls back to filling the window',
 test('the editor frame re-fits the page width only when a narrow frame changes width',()=>{
   const editor=readFileSync('app/hwp-lab/rhwp-0.8.7/studio/index.html','utf8');
   const scripts=[...editor.matchAll(/<script\b[^>]*src="([^"]+)"/g)].map(match=>match[1]);
-  assert.deepEqual(scripts.slice(0,4),['../../studio-guard.js','../../studio-styles.js','../../studio-convert.js','../../studio-fit.js']);
-  assert.match(readFileSync('scripts/hwp-lab/finalize-rhwp-studio.mjs','utf8'),/studio-convert\.js"><\/script>\\n\s+<script src="\.\.\/\.\.\/studio-fit\.js">/);
+  assert.deepEqual(scripts.slice(0,3),['../../studio-guard.js','../../studio-styles.js','../../studio-fit.js']);
+  assert.match(readFileSync('scripts/hwp-lab/finalize-rhwp-studio.mjs','utf8'),/studio-styles\.js"><\/script>\\n\s+<script src="\.\.\/\.\.\/studio-fit\.js">/);
   const body=code(fit);
   assert.match(body,/const NARROW=1024/);
   assert.match(body,/if\(width===lastWidth\)return;/);
