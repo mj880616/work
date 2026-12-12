@@ -36,8 +36,11 @@ import {readEdit, saveEdit as saveEditRow, dropEdit, marksOf, dropMarks} from '.
 //   글자 블록만 한국어로 바꿔 그린다(문단·소제목·인용·사진·캡션 자리는 그대로, now-model.mjs translatedBlocks). 다시 누르면 원문.
 //   READ-번역기본(이슈 3806): 서버에 번역본(body_ko)이 저장된 글은 열 때 원문과 함께 읽어 처음부터 번역으로 한 번에 그린다(adoptStored — 원문을 먼저 그리지 않음, 서버 번역 요청 없음). 원문 = 지구본. 번역 중엔 원문 칸에 기다림 표시.
 // - 누르면 원문 전체가 바로: 저장 원문(app_feed_bodies 블록 — 문단·소제목·인용·사진·캡션)을 사용자 로그인으로 읽는다(작업공간 소유자 RLS).
-//   동시에 요약·시사점 만들기를 시작한다(ai-assist kind now_detail — 서버가 저장 원문을 재료로 먼저 씀). 기다림 표시는 요약·시사점 칸에만,
-//   다 되면 그 칸만 채운다(원문 칸은 다시 그리지 않음). 이미 만든 것(app_now_details)은 서버가 바로 돌려준다. 화면은 글 id만 보낸다.
+//   A29(요청 #4189, 사용자 결정 2026-12-12 "글 열 때 원문 그대로, 요약과 시사점은 누르면 그제사"): 글을 열 때는 AI를 부르지 않는다.
+//   원문 칸 아래 작은 칩 두 개 [요약]·[시사점](aria-expanded 접기 단추)만 그리고, 누른 쪽 칸만 펼친다. 처음 누를 때 한 번만
+//   ai-assist kind now_detail을 부른다(서버는 한 요청에 요약·시사점을 함께 만들어 저장 — 누르지 않은 쪽은 접힌 채 받아 둠). 기다림 표시는 펼친 칸에만.
+//   이미 저장된 정리(app_now_details 내 줄 — 열 때 REST로 읽음, AI 아님)나 이 탭에서 받은 답이 있으면 누를 때 바로 펼친다(다시 부르지 않음).
+//   열 때는 접힌 채(결정 장부에 따로 정한 것이 없어 '접힘, 누르면 펼침'). '함께 볼 것'도 칩을 펼친 뒤에만. 화면은 글 id만 보낸다.
 // - 원문이 없는 글(state failed·lead·image_only): 있는 만큼 + 까닭 한 줄 + [원래 사이트 ↗]. 뉴스 기사 중 저장 원문 줄이 아예 없는 옛 글과
 //   잠깐의 오류로 못 읽은 줄(state failed + 늦은 답·사이트 오류·예전 robots, now-model.mjs reopenBody)만 '기사 먼저 읽기'(news-feed open, 하루 한도는 서버,
 //   원문 칸에 '원문을 읽어 오는 중' 한 줄 — S68-25)
@@ -81,6 +84,7 @@ const idleHand = () => ({open: false, busy: false, note: '', init: null, shown: 
 // 원문 직접 수정 칸 상태(S71-68 ②·READ-수정한창). field: 공용 편집기(고치는 중인 글은 이 탭 메모리만), host: 편집기가 붙은 칸(다시 그려도 같은 칸을 옮겨 붙인다),
 // pics: 편집기 사진 자리 id → 원래 사진 블록, opening: 편집기를 불러오는 중(다 불러온 뒤 한 번에 그린다).
 const idleEdit = () => ({open: false, opening: false, busy: false, note: '', field: null, host: null, pics: null});
+let ndCount = 0;
 function dropField(e) { try { e?.field?.destroy(); } catch { /* 칸과 함께 사라짐 */ } }
 function dropPics(h) { for (const p of h?.pics?.values?.() || []) if (p.file && p.view) URL.revokeObjectURL(p.view); }
 const LOAD_FAILED = Symbol('load-failed');
@@ -103,6 +107,7 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
   }
   let seq = 0;
   let headReveal = null; // V91-RD1
+  const uid = `nd${++ndCount}`; // 칩 aria-controls 짝(한 화면에 상세 부품이 둘이어도 겹치지 않게)
 
   // ---------- 서버 ----------
   // S69-01: 화면 쪽 시간 한도 75초(서버 AI 한 요청 30초·잠깐 막힘 한 번 다시 시도 안쪽). 넘으면 기다림을 멈추고 [다시 만들기].
@@ -141,23 +146,29 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     if (cur.unread === NO_BODY_SUMMARY_TEXT) return boxHead('요약') + `<p class="nd-why" data-nd-unread data-nd-no-body-sum role="status">${esc(NO_BODY_SUMMARY_TEXT)} · <button type="button" class="ds-chip" data-nd-sum-edit>수정</button>으로 원문 넣기</p>`;
     if (cur.unread === SHORT_SUMMARY_TEXT) return boxHead('요약') + `<p class="nd-why" data-nd-unread data-nd-short-sum role="status">${esc(SHORT_SUMMARY_TEXT)}</p>`;
     if (cur.unread) return boxHead('요약') + `<p class="nd-why" data-nd-unread role="status">원문을 가져오면 요약해요 · ${esc(cur.unread)} <button type="button" class="nd-act" data-nd-retry>다시</button>${sumEditHtml()}</p>`;
-    if (!cur.detail && cur.failed) return boxHead('요약') + failHtml({text: cur.failed, retry: 'data-nd-retry', label: '다시 만들기'});
-    if (!cur.detail) return boxHead('요약', cur.reading ? '기사 가져오는 중' : '만드는 중') + `<div class="nd-wait" data-nd-wait aria-busy="true">${waitHtml({rows: 2})}</div>`;
+    // A29: 접혀 있으면 칸 없음(칩 [요약]이 제목 노릇 — 칸 안에 같은 제목을 또 두지 않는다).
+    if (!cur.show.summary) return '';
+    if (!cur.detail && cur.failed) return failHtml({text: cur.failed, retry: 'data-nd-retry', label: '다시 만들기'});
+    if (!cur.detail) return waitPart();
     const v = detailView(cur.detail);
     // HLS1: 요약 글은 형광펜 글 칸(data-nd-hl-part) 안 — 본문처럼 골라 칠하고 메모를 단다(칸 구분 source_part = summary).
-    return boxHead('요약') + (v.summary ? `<div class="nd-hl-zone" data-nd-hl-part="summary"><p class="nd-sum">${esc(v.summary)}</p></div>` : emptyHtml('요약 없음'));
+    return v.summary ? `<div class="nd-hl-zone" data-nd-hl-part="summary"><p class="nd-sum">${esc(v.summary)}</p></div>` : emptyHtml('요약 없음');
   }
   // READ-수정늘있음: 원문 칸에 본문이 없는(못 읽은) 글은 요약 칸 까닭 줄 끝에도 [수정](원문 칸 ⋯ [수정]과 같은 칸 — 붙여 넣고 저장하면 그 본문으로 요약).
   const sumEditHtml = () => { const v = cur && viewNow(itemKey(cur.item)); return v && !v.failedLoad && v.state === 'failed' ? ' · <button type="button" class="ds-chip" data-nd-sum-edit>수정</button>으로 원문 넣기' : ''; };
+  // 기다리는 동안 회색 칸(공용 wait-state). 펼친 칸마다.
+  const waitPart = () => `<div class="nd-wait" data-nd-wait aria-busy="true">${waitHtml({rows: 2})}</div>`;
   function impHtml() {
-    if (cur.unread || (!cur.detail && cur.failed)) return '';
-    if (!cur.detail) return boxHead('시사점', '만드는 중') + `<div class="nd-wait" aria-busy="true">${waitHtml({rows: 2})}</div>`;
+    if (cur.unread || !cur.show.implications) return '';
+    // 실패 줄은 한 번만: 요약 칸도 펼쳐져 있으면 그 칸에(시사점 칸은 비움), 시사점만 펼쳤으면 여기에.
+    if (!cur.detail && cur.failed) return cur.show.summary ? '' : failHtml({text: cur.failed, retry: 'data-nd-retry', label: '다시 만들기'});
+    if (!cur.detail) return waitPart();
     const v = detailView(cur.detail);
-    if (v.level === 'basic') return boxHead('시사점') + '<p class="nd-faint">오늘 상세 한도를 넘어 요약까지만 · 내일 열면 채워요</p>' + moreHtml(v);
+    if (v.level === 'basic') return '<p class="nd-faint">오늘 상세 한도를 넘어 요약까지만 · 내일 열면 채워요</p>' + moreHtml(v);
     // HLS1: 시사점 글(두 문단)도 형광펜 글 칸 하나(source_part = implications). 주요 문장·나와의 연관 접기는 칸 밖.
     const impText = v.implications ? `${v.implications.kptu ? `<p class="nd-imp"><b>공공운수노조 운동</b> ${esc(v.implications.kptu)}</p>` : ''}${v.implications.labor ? `<p class="nd-imp"><b>한국 노동운동</b> ${esc(v.implications.labor)}</p>` : ''}` : '';
     const imp = impText ? `<div class="nd-hl-zone" data-nd-hl-part="implications">${impText}</div>` : emptyHtml('시사점 없음');
-    return boxHead('시사점') + imp + moreHtml(v);
+    return imp + moreHtml(v);
   }
   // 시사점 칸 안 접기: 주요 문장·나와의 연관.
   function moreHtml(v) {
@@ -168,8 +179,15 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     if (!sents && !rel) return '';
     return `<details class="nd-fold" data-nd-more><summary>주요 문장 · 나와의 연관</summary>${sents ? `<p class="nd-sub">주요 문장</p>${sents}` : ''}${rel ? `<p class="nd-sub">나와의 연관</p><div data-nd-relevance>${rel}</div>` : ''}</details>`;
   }
+  // A29: 칩 [요약]·[시사점] 줄(원문 칸 아래). 본문이 없어 요약하지 않는 글(cur.unread)은 칩 대신 요약 칸의 까닭 한 줄.
+  const shown = c => !!(c && (c.show.summary || c.show.implications));
+  function partsBarHtml() {
+    if (cur.unread) return '';
+    const chip = (p, label) => `<button type="button" class="ds-chip nd-part" data-nd-part="${p}" aria-expanded="${cur.show[p] ? 'true' : 'false'}" aria-controls="${uid}-${p}">${label}</button>`;
+    return `${chip('summary', '요약')}${chip('implications', '시사점')}`;
+  }
   function relatedHtml() {
-    if (!cur.detail) return '';
+    if (!cur.detail || !shown(cur)) return '';
     const v = detailView(cur.detail);
     if (!v.related.length) return '';
     return `<details class="nd-fold nd-relfold" data-nd-relatedbox><summary>함께 볼 것 ${v.related.length}</summary><ul class="nd-related">${v.related.map((r, i) => `<li><button type="button" class="nd-rel" data-nd-related="${i}"><span class="nd-rel-kind">${esc(RELATED_LABEL[r.kind])}</span>${esc(r.title)}</button></li>`).join('')}</ul></details>`;
@@ -322,8 +340,9 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
   const part = sel => box?.querySelector(`[data-nd="${CSS.escape(itemKey(cur.item))}"] ${sel}`);
   function paintAi() {
     if (!cur) return;
-    const s = part('[data-nd-summary]'), i = part('[data-nd-implications]'), r = part('[data-nd-relslot]');
-    if (s) s.innerHTML = sumHtml();
+    const s = part('[data-nd-summary]'), i = part('[data-nd-implications]'), r = part('[data-nd-relslot]'), bar = part('[data-nd-parts]');
+    if (bar) { const html = partsBarHtml(); bar.innerHTML = html; bar.hidden = !html; }
+    if (s) { const html = sumHtml(); s.innerHTML = html; s.hidden = !html; }
     if (i) { const html = impHtml(); i.innerHTML = html; i.hidden = !html; }
     if (r) r.innerHTML = relatedHtml();
     partsNow(); // HLS1: 새로 그린 요약·시사점 칸에 그 칸 형광펜·메모를 다시 칠하고, 열려던 칸 형광펜이면 그 자리로
@@ -367,6 +386,8 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     const c = cur, id = c.reveal, row = highlightById(id), rp = markPart(row);
     if (rp !== PART_BODY) {
       const zone = part(`[data-nd-hl-part="${rp}"]`), final = !!highlightsNow() && aiSettled();
+      // A29: 요약·시사점 칸은 접혀 있으면 그려지지 않는다 — [밑줄] 탭에서 그 칸 줄을 열었으면 그 칸을 펼친다(저장본이 있으면 AI를 부르지 않음).
+      if (!zone && !c.unread && (rp === 'summary' || rp === 'implications') && !c.show[rp]) { c.show[rp] = true; paintAi(); void askParts(c); return; }
       if (!zone) { if (final) { c.reveal = null; notify(partGone(rp), {record: false}); } return; } // 칸이 아직 안 그려짐 — paintAi가 다시 부른다
       c.revealing = true;
       void revealMark(zone, id, {final, gone: partGone(rp)}).then(r => { c.revealing = false; if (c.reveal !== id) return; if (r || (final && r === false)) c.reveal = null; else if (r === null && cur === c) revealNow(); });
@@ -397,13 +418,14 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     if (!cur) { box.innerHTML = '<p class="nd-empty" data-nd-empty>왼쪽 목록에서 글을 선택하세요</p>'; return; }
     const h = cur.head;
     const hit = interestHit([h.title, h.origTitle], topics());
-    const imp = impHtml();
+    const imp = impHtml(), sum = sumHtml(), bar = partsBarHtml();
     box.innerHTML = `<article class="nd" data-nd="${esc(itemKey(cur.item))}" data-text-size-target data-read-width-target data-text-size="${textSize()}" style="--txs:${textScale(textSize())}" aria-label="글 상세">
 <div class="rh-head" data-rh-head><div class="ds-doc-top nd-top"><button type="button" class="nd-back" data-nd-close aria-label="목록으로"><span aria-hidden="true">‹</span></button><p class="ds-doc-meta nd-meta">${h.meta.filter(Boolean).map(m => `<span>${esc(m)}</span>`).join('')}${h.manual ? '<span class="nd-hand-mark" data-nd-manual>직접 넣음</span>' : ''}${hit ? `<span class="now-hit">${esc(hit)}</span>` : ''}</p>${h.url ? `<span class="ds-doc-icons">${siteLink('↗', 'ds-doc-icon nd-link nd-site', '원래 페이지')}</span>` : ''}</div>
 <h3 class="ds-doc-title nd-title" tabindex="-1"${h.titleLang ? ` lang="${esc(h.titleLang)}"` : ''}>${esc(h.title)}</h3>${h.origTitle ? `<p class="nd-orig" lang="${esc(h.lang || 'en')}">${esc(h.origTitle)}</p>` : ''}</div>
 <section class="nd-box nd-orig-box" data-nd-body aria-label="원문 전체">${bodyHtml()}</section>
-<section class="nd-box" data-nd-summary aria-label="요약">${sumHtml()}</section>
-<section class="nd-box" data-nd-implications aria-label="시사점"${imp ? '' : ' hidden'}>${imp}</section>
+<div class="nd-parts" data-nd-parts role="group" aria-label="요약·시사점"${bar ? '' : ' hidden'}>${bar}</div>
+<section class="nd-box" id="${uid}-summary" data-nd-summary aria-label="요약"${sum ? '' : ' hidden'}>${sum}</section>
+<section class="nd-box" id="${uid}-implications" data-nd-implications aria-label="시사점"${imp ? '' : ' hidden'}>${imp}</section>
 <div data-nd-relslot>${relatedHtml()}</div>
 <div class="nd-acts" data-nd-acts role="group" aria-label="이 글 표시">${actsHtml()}</div><div data-nd-memo>${oldMemoHtml()}</div><section class="memo-th nd-memos" data-nd-memos aria-label="메모"></section></article>`;
     paintReadWidth(box); // READ-본문폭: 저장한 폭 단계(보통은 값 없음 — 원래 42em)
@@ -514,7 +536,7 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
       details.delete(key); asking.delete(key); c.detail = null; c.failed = ''; c.unread = '';
       paintBody(); paintAi();
       if (item.type === 'news') { const nr = await readNewsRow(item).catch(() => null); if (nr && my === seq && cur === c) onRead?.(item, nr); }
-      makeDetail(item, my);
+      if (my === seq && cur === c && shown(c)) void askParts(c); // A29: 칸을 펼쳐 둔 때만 새 본문으로 다시 묻는다
       return;
     }
     // 바뀐 것이 없으면 까닭 한 줄만(단추는 그대로 — S69-02). 서버가 다시 읽고도 못 읽었거나 방금 다시 읽었으면(recent) 원래 사이트 링크를 '원래 사이트에서 열기'로(gaveUp).
@@ -574,7 +596,7 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     }
     paintAi();
   }
-  // 열자마자: 내 저장본(요약·시사점이 다 있는 것)이 있으면 서버 답을 기다리지 않고 바로 그린다(S69-01). 서버 확인은 뒤에서 이어진다.
+  // 열자마자: 내 저장본(요약·시사점이 다 있는 것)을 읽어 둔다(REST — AI 아님). 칩을 누르면 이것을 바로 펼친다(S69-01·A29).
   async function showSaved(item, my) {
     let row = null;
     try { row = await readSavedDetail(item); } catch { return; }
@@ -582,31 +604,40 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     cur.detail = row;
     paintAi();
   }
-  async function load(item) {
-    const my = ++seq, key = itemKey(item);
+  // A29: 열 때는 AI를 부르지 않는다 — 원문·저장본(REST)만 읽는다. 칸을 펼친 채 다시 읽는 때(다시 만들기·직접 넣기 저장 등)만 이어서 묻는다.
+  function load(item) {
+    const my = ++seq, key = itemKey(item), c = cur;
     const have = details.get(key);
-    // S69-01: 이 탭에서 이미 받은 요약은 바로 그린다. 예전에는 넣기만 하고 그리지 않아, 다시 연 글의 요약 칸이 '만드는 중'에 멈춰 있었다(요청도 안 나감 = 무한 기다림).
-    if (have) { cur.detail = have; paintAi(); }
+    // S69-01: 이 탭에서 이미 받은 답은 바로(칸을 펼쳐 두었으면 그대로 그림 — 다시 묻지 않음).
+    if (have) { c.detail = have; paintAi(); }
     Promise.allSettled([readMarks(item), readMemo(item)]).then(([marks, memo]) => {
       if (my !== seq) return;
       if (marks.status === 'fulfilled') cur.marks = marks.value;
       if (memo.status === 'fulfilled') cur.memo = memo.value;
       paintActs();
     });
-    if (!have) void showSaved(item, my);
-    // 사회운동 글: 원문 읽기와 요약 만들기를 함께 시작. 뉴스 기사: 저장 원문 줄이 있으면 바로, 없는 옛 글만 먼저 읽은 뒤.
+    const saved = have ? null : showSaved(item, my);
+    // 뉴스 기사: 저장 원문 줄이 없는 옛 글은 먼저 읽고(news-feed open — AI 아님), 그래도 재료가 없으면 요약 칸에 까닭 한 줄.
     const needBody = !bodies.has(key);
-    if (item.type === 'outside' || have) {
-      if (!have) makeDetail(item, my);
-      if (needBody) loadBody(item, my);
-      return;
-    }
-    if (!needBody) { makeDetail(item, my); return; }
-    let got;
-    try { got = await loadBody(item, my); } catch { got = {}; } // 원문 칸 오류가 요약 칸을 '만드는 중'에 묶지 않게
-    if (my !== seq || got.stale) return;
-    if (got.pre && !got.pre.ok) { cur.unread = got.pre.why; paintAi(); return; }
-    makeDetail(item, my);
+    const body = needBody ? loadBody(item, my).catch(() => ({})) : null; // 원문 칸 오류가 요약 칸을 '만드는 중'에 묶지 않게
+    const pre = item.type === 'news' && !have ? body : null;
+    c.ready = Promise.all([saved, pre]).then(([, got]) => {
+      if (my !== seq || !got || got.stale) return;
+      if (got.pre && !got.pre.ok) { c.unread = got.pre.why; paintAi(); }
+    });
+    if (shown(c)) void askParts(c);
+  }
+  // 칩을 펼쳤을 때: 원문·저장본 읽기가 끝난 뒤, 저장본도 이 탭 답도 없을 때만 한 번 묻는다(같은 글 요청은 fetchDetail이 하나로 묶음).
+  async function askParts(c) {
+    if (c.asking) return;
+    c.asking = true;
+    try {
+      await c.ready;
+      if (cur !== c || !shown(c) || c.detail || c.unread) return;
+      c.failed = '';
+      paintAi();
+      await makeDetail(c.item, seq);
+    } finally { c.asking = false; }
   }
   // from: 어디서 열었나 — 'saved'면 저장한 글에서 연 글(아래 줄에 [관심 없음] 없음). 같은 글을 다시 열면 새 값으로.
   function open(item, head, {highlight = null, from = ''} = {}) {
@@ -614,7 +645,7 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     const same = cur && itemKey(cur.item) === itemKey(item);
     if (!same) { dropPics(cur?.hand); dropField(cur?.edit); }
     // READ-번역기본: 이 탭에서 서버 저장 번역본을 이미 받은 글(translations — 서버 body_ko에서만 채워짐)은 닫았다 다시 열어도 처음부터 번역 보기.
-    if (!same) cur = {item, head, detail: null, failed: '', unread: '', reading: false, note: '', marks: null, memo: null, busy: false, tr: {on: translations.has(itemKey(item)) && !edited.has(itemKey(item)) && canTranslate(item, head), busy: false, note: ''}, hand: idleHand(), edit: idleEdit()};
+    if (!same) cur = {item, head, detail: null, failed: '', unread: '', reading: false, show: {summary: false, implications: false}, ready: null, asking: false, note: '', marks: null, memo: null, busy: false, tr: {on: translations.has(itemKey(item)) && !edited.has(itemKey(item)) && canTranslate(item, head), busy: false, note: ''}, hand: idleHand(), edit: idleEdit()};
     else cur.head = head;
     cur.reveal = highlight;
     cur.revealTr = false;
@@ -998,7 +1029,7 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     if (cur !== c) return;
     paintBody();
     // READ-수정늘있음: 공용 원문이 요약 재료가 못 되던 글(본문 없음·못 읽음·짧음)은 저장한 본문으로 요약·시사점을 다시 묻는다(서버가 내 직접 수정본을 재료로).
-    if (editFeedsSummary(bodies.get(key))) { details.delete(key); asking.delete(key); c.detail = null; c.failed = ''; c.unread = ''; paintAi(); makeDetail(c.item, seq); }
+    if (editFeedsSummary(bodies.get(key))) { details.delete(key); asking.delete(key); c.detail = null; c.failed = ''; c.unread = ''; paintAi(); if (shown(c)) void askParts(c); }
     notify(failed ? `저장했어요 · 밑줄 ${failed}개는 삭제하지 못했어요` : lost.length ? `저장했어요 · 밑줄 ${lost.length}개 함께 삭제` : '저장했어요', {error: !!failed, record: false});
     part('[data-nd-ob-more]')?.focus({preventScroll: true});
   }
@@ -1075,11 +1106,19 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     if (b.matches('[data-nd-refetch]')) { void refetchBody(); return; }
     if (b.matches('[data-nd-refetch-hand]')) { void refetchBody(true); return; }
     if (b.matches('[data-nd-body-retry]')) { bodies.delete(itemKey(cur.item)); paintBody(); loadBody(cur.item, seq); return; }
-    if (b.matches('[data-nd-retry]')) { cur.failed = ''; cur.unread = ''; paintAi(); load(cur.item); return; }
+    if (b.matches('[data-nd-retry]')) { cur.failed = ''; cur.unread = ''; if (!shown(cur)) cur.show.summary = true; paintAi(); load(cur.item); return; }
+    // A29: [요약]·[시사점] — 누른 칸만 펼치고 접는다. 처음 펼칠 때 저장본·이 탭 답이 없으면 그때 한 번 묻는다.
+    if (b.matches('[data-nd-part]')) { const p = b.dataset.ndPart; cur.show[p] = !cur.show[p]; paintAi(); part(`[data-nd-part="${p}"]`)?.focus({preventScroll: true}); if (cur.show[p]) void askParts(cur); return; }
     if (b.matches('[data-nd-oldmemo-open]')) { if (cur?.memo?.id) { requestNoteDocOpen(cur.memo.id); void openOnScreen('basket'); } return; }
     if (b.matches('[data-nd-delete]')) { removeCur(); return; }
     if (b.matches('[data-nd-act]')) { toggle(b.dataset.ndAct); return; }
     if (b.matches('[data-nd-related]')) { const r = detailView(cur.detail).related[Number(b.dataset.ndRelated)]; if (r) onRelated?.(r); }
+  });
+  // A29: 모아 보기에서 연 메모가 요약·시사점 칸 메모인데 그 칸이 접혀 있으면(공용 칠하기가 알림) 그 칸을 펼친다(저장본·이 탭 답이 있으면 AI를 부르지 않음).
+  box?.addEventListener('kptu:hl-part-needed', event => {
+    const p = event.detail?.part, c = cur;
+    if (!c || c.unread || (p !== 'summary' && p !== 'implications') || c.show[p]) return;
+    c.show[p] = true; paintAi(); void askParts(c);
   });
   // 사진이 안 뜨면(사이트가 막음·사라짐) 그 자리에 '사진 ↗' 링크만.
   box?.addEventListener('error', event => {

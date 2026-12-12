@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { start, openNews } from './helpers/news-server.mjs';
+import { openParts } from './helpers/now-detail-parts.mjs';
 // S73-01 NEWS-본문하루(사용자 결정 2026-11-27 17:34 "하루 지난 기사는 원래 사이트에서 읽으면 된다"):
 // 매일 정리(public.app_news_trim_bodies)가 본문을 비운 기사는 블록 줄이 비운 표시 줄(rule trim@1, failed·no_body)이다.
 // 글 보기 원문 칸: 까닭 한 줄 '지난 기사라 본문은 저장하지 않아요 · 원래 사이트 ↗'(기존 원래 사이트 링크 부품), 새 큰 단추 없음.
@@ -36,6 +37,8 @@ for (const width of [412, 1280]) {
     await expect(nd.locator('[data-nd-hand]')).toHaveCount(0);
     await expect(nd.locator('[data-nd-prose]')).toHaveCount(0);
     await expect(nd.locator('[data-nd-translate]')).toHaveCount(0);
+    // A29: 요약은 칩을 눌러야 펼쳐진다.
+    await openParts(nd, 'summary');
     await expect(nd).toContainText('가짜 남긴 요약.');
     await expect(nd.locator('.nd-title')).toHaveText('가짜 채널 기사');
     expect(opens).toHaveLength(0);

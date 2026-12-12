@@ -151,6 +151,10 @@
    글자 크기는 서버 view_prefs.news_font 다섯 단계(배율 --txs, 16px 기준 14·16·19·22·25px — 읽을 거리 글 보기와 같은 값). 사진은 폭 100% 안에서, 캡션은 작게. 원래 사이트 링크는 단추 줄 끝. */
 #appView #outsideView .nd-box{ min-width:0; padding:7px 10px; background:var(--kptu-surface); border:var(--ds-line-width,.5px) solid var(--ds-line); border-radius:var(--ds-radius-control,8px); }
 #appView #outsideView .nd-box[hidden]{ display:none; }
+/* A29(요청 #4189): 원문 칸 아래 [요약]·[시사점] 칩 줄. 칩 모양은 공용 button.ds-chip 그대로, 펼친 칩은 고른 칩과 같은 진한 바탕(--ds-select-*). */
+#appView #outsideView .nd-parts{ display:flex; flex-wrap:wrap; align-items:center; gap:var(--ds-chip-row-gap); }
+#appView #outsideView .nd-parts[hidden]{ display:none; }
+#appView #outsideView button.ds-chip.nd-part[aria-expanded="true"]{ color:var(--ds-select-ink); background:var(--ds-select-bg); border-color:var(--ds-select-line); }
 #appView #outsideView .nd-bh{ display:flex; align-items:baseline; gap:6px; margin:0 0 3px; font-size:var(--ds-text-meta,12px); color:var(--kptu-muted); }
 #appView #outsideView .nd-bh b{ font-weight:var(--ds-weight-medium,500); color:var(--kptu-ink); }
 #appView #outsideView .nd-bh-note{ margin-left:auto; font-size:11px; }

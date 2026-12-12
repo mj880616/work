@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openParts } from './helpers/now-detail-parts.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
@@ -72,6 +73,8 @@ for (const width of [412, 1280]) {
     const d = nd(page);
     const why = d.locator('[data-nd-body] [data-nd-why]');
     await expect(why).toContainText('사이트가 자동 읽기를 막아 둠');
+    // A29: 칩을 눌러야 서버에 묻고, 본문이 없다는 답(no_material)이 오면 칩 줄이 사라지고 까닭 한 줄이 보인다.
+    await openParts(d, 'summary');
     // 본문이 없으면 요약을 만들지 않고 한 줄 안내만(시사점 칸은 숨김).
     await expect(d.locator('[data-nd-summary] [data-nd-unread]')).toContainText('원문을 가져오면 요약해요');
     await expect(d.locator('[data-nd-implications]')).toBeHidden();
@@ -84,6 +87,8 @@ for (const width of [412, 1280]) {
     expect(s.rereads[0]).toEqual({ id: P1 });
     await expect(d.locator('[data-nd-prose] p')).toHaveText(['가상 다시 읽은 본문 문단.']);
     await expect(d.locator('[data-nd-body] [data-nd-why]')).toHaveCount(0);
+    // A29: 본문이 생기면 칩이 다시 그려진다 — 누르면 요약·시사점.
+    await openParts(d);
     await expect(d.locator('.nd-sum')).toHaveText('가상 본문 요약.');
     await expect(d.locator('[data-nd-summary] [data-nd-unread]')).toHaveCount(0);
     await expect(d.locator('.nd-imp')).toHaveText('공공운수노조 운동 가상 시사점.');

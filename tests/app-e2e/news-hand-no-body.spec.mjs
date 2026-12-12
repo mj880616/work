@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { start, openNews } from './helpers/news-server.mjs';
+import { openParts } from './helpers/now-detail-parts.mjs';
 // S68-44(명진 11/23 11:07 "본문에 글자를 강요함 / 본문 글자 없이도 저장되게 못함?"): 손으로 넣기·고치기에서 본문 글자가 없어도 저장된다.
 // ① 못 읽은 기사에 제목만 → 저장(본문은 보내지 않음), 요약은 '만드는 중'에 머물지 않고 '원문을 가져오면 요약해요'(S68-43 문구).
 // ② 읽은 기사 ⋯ [수정]에서 본문을 비워 저장 → 원문 칸은 빈 칸 대신 작은 '본문 없음 · 원래 사이트 ↗', 요약도 '본문 없음'.
@@ -82,6 +83,7 @@ for (const width of [412, 1280]) {
     expect(seen.fills[1].body).toBe('https://img.example.org/only.png');
     await expect(nd.locator('[data-nd-prose] img')).toHaveCount(1);
     await expect(nd.locator('[data-nd-no-text]')).toContainText('본문 없음');
+    await openParts(nd, 'summary'); // A29: 칩을 눌러야 묻고, 본문 글자가 없으면 '본문 없음' 한 줄
     await expect(nd.locator('[data-nd-unread]')).toContainText('본문 없음');
     await expect(nd.locator('[data-nd-wait]')).toHaveCount(0);
     await page.screenshot({ path: info.outputPath(`hand-photo-only-${width}.png`) });
@@ -101,6 +103,7 @@ for (const width of [412, 1280]) {
     await expect(nd.locator('[data-nd-prose]')).toHaveCount(0);
     await expect(nd.locator('[data-nd-no-text]')).toContainText('본문 없음');
     await expect(nd.locator('.nd-no-text a')).toHaveAttribute('href', 'https://example.org/c1');
+    await openParts(nd, 'summary'); // A29: 칩을 눌러야 묻고, 본문 글자가 없으면 '본문 없음' 한 줄
     await expect(nd.locator('[data-nd-unread]')).toContainText('본문 없음');
     await expect(nd.locator('[data-nd-wait]')).toHaveCount(0);
     await expect(nd.locator('.nd-title')).toHaveText('가짜 채널 기사');

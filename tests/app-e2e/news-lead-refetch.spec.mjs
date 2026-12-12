@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { start, openNews } from './helpers/news-server.mjs';
+import { openParts } from './helpers/now-detail-parts.mjs';
 // S68-52(명진 11/23 14:48 "원문 다시 가져오기를 글 눌렀을 때도 / 버튼 눌러도 원문 못 가져옴 조선일보 저 기사"): 유료벽이 아닌데 본문 칸을 못 뽑아
 // 메타 설명(리드)만 남은 뉴스 기사(lead·no_body — 문단이 페이지 스크립트 데이터에 있는 매체)도 원문 칸 까닭 줄 끝에 [원문 다시 가져오기].
 // 누르면 서버 news-feed open(기사 id만)을 한 번 부르고, 전문이 오면 본문으로 바꾼다. 또 앞부분이면 단추를 거두고 한 줄(요약을 다시 만들지 않음).
@@ -64,6 +65,8 @@ test('리드만 남은 뉴스 기사: 다시 읽어도 앞부분이면 한 줄(�
   test.setTimeout(60000);
   const { errors, opens, ai } = await setup(page, 1280, { after: 'lead' });
   const why = detail(page).locator('[data-nd-body] [data-nd-why]');
+  // A29: 요약은 칩을 눌러야 만든다. 누른 뒤 '다시 읽어도 앞부분이면 요약을 다시 만들지 않음'을 본다.
+  await openParts(detail(page), 'summary');
   await expect(detail(page).locator('.nd-sum')).toHaveText('가짜 요약.');
   const aiBefore = ai.length;
   await why.getByRole('button', { name: '원문 다시 가져오기' }).click();

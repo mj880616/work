@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { start, openNews } from './helpers/news-server.mjs';
+import { openParts } from './helpers/now-detail-parts.mjs';
 // READ-수정늘있음(사용자 요청 2026-11-28 "어떤 건 수정이 있고 어떤 건 없어 … 통일해야 하고, 나는 원문 수정이 가능한 걸 선호해.
 // 원문을 못 가져왔을 경우 내가 직접 복붙해서 원문을 넣고 저장하기 위한 목적"): 폰 412·PC 1280.
 // - 글 보기 원문 칸 ⋯ 메뉴는 어느 길로 열어도(읽을 거리 [언론] 목록 · 홈 '읽을 만한 글' 줄 = journal.js openRead와 같은 부르기) 같은 규칙 한 곳(now-detail.js).
@@ -113,6 +114,8 @@ for (const width of [412, 1280]) {
     const nd = detail(page);
     // 끝나지 않는 회색 칸이 아니라 한 줄 + [수정]
     const sum = nd.locator('[data-nd-summary]');
+    // A29: 요약 칩을 눌러야 묻고(재료 없음 422), 그제야 칩 줄이 사라지고 한 줄이 보인다.
+    await openParts(nd, 'summary');
     await expect(sum.locator('[data-nd-no-body-sum]')).toHaveText('본문이 없어 요약하지 않아요 · 수정으로 원문 넣기');
     await expect(sum.locator('[data-nd-wait]')).toHaveCount(0);
     await expect(nd.locator('[data-nd-implications]')).toBeHidden();
@@ -136,13 +139,15 @@ for (const width of [412, 1280]) {
     await expect(nd.locator('[data-nd-edited]')).toHaveText('직접 수정');
     expect(store.posts[0].news_article_id).toBe('x2');
     expect(store.posts[0].blocks).toEqual(want.map(text => ({ t: 'p', text })));
-    // 저장 뒤 요약을 다시 물어 그 본문으로 만들어진 요약
+    // 저장 뒤 요약을 다시 물어 그 본문으로 만들어진 요약(A29: 요약 칸을 펼쳐 둔 채 저장했으므로 다시 묻는다 — 칩 누름 1번 + 저장 뒤 1번)
+    await openParts(nd, 'summary');
     await expect(sum.locator('.nd-sum')).toHaveText(NOW_DETAIL.detail.summary);
     expect(store.asks.filter(x => x === 'x2').length).toBeGreaterThanOrEqual(2);
     // 새로 고쳐도 내 원문 · 요약 · ⋯ [수정](이제 고칠 본문이 있어 [모두 선택]도)
     await page.reload();
     await openFromList(page, width, 'x2');
     await expect(detail(page).locator('[data-nd-prose] p')).toHaveText(want);
+    await openParts(detail(page), 'summary'); // A29: 다시 불러오면 칸이 접혀 있다
     await expect(detail(page).locator('[data-nd-summary] .nd-sum')).toHaveText(NOW_DETAIL.detail.summary);
     const items = await menuItems(page);
     expect(items[0]).toBe('select');
