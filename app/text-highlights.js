@@ -363,6 +363,8 @@ function revealBodyMemo(zoneEl, src) {
     keepBodyMemo(src.type, src.id, id);
     const right = [...memoZones].find(z => z !== zoneEl && z.isConnected && zoneSourceOf(z)?.type === src.type && zoneSourceOf(z)?.id === src.id && partOf(zoneSourceOf(z)) === want);
     if (right) revealBodyMemo(right, zoneSourceOf(right));
+    // A29: 그 칸(요약·시사점)이 아직 없으면(접혀 있음) 글 칸 주인에게 펼쳐 달라고 알린다 — 펼쳐 그려지면 그 칸이 요청을 꺼낸다.
+    else zoneEl.dispatchEvent(new CustomEvent('kptu:hl-part-needed', {bubbles: true, detail: {part: want}}));
     return;
   }
   // 요약·시사점 칸은 본문 아래에 있다 — 본문 칸이 아직 안 그려졌으면(본문이 늦게 옴) 지금 옮겨도 늦게 온 본문이 밀어낸다.

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openParts } from './helpers/now-detail-parts.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
@@ -88,9 +89,13 @@ for (const width of [412, 884, 1440]) {
     await expect(prose.locator('b')).toHaveCount(0);
     await expect(prose.locator('h4')).toHaveText('가상 소제목');
     await expect(prose.locator('blockquote')).toHaveText('가상 인용.');
+    // A29: 열 때는 AI를 부르지 않고(0번), 요약 칩을 누르면 그때 한 번 묻는다. 칸은 누른 칸만 펼쳐 '만드는 중'.
+    expect(s.aiStarted).toEqual([]);
+    await openParts(d, 'summary');
     await expect.poll(() => s.aiStarted.includes(P1)).toBe(true);
-    await expect(d.locator('[data-nd-summary] .nd-bh-note')).toHaveText('만드는 중');
-    await expect(d.locator('[data-nd-implications] .nd-bh-note')).toHaveText('만드는 중');
+    // A29: 칸 제목 줄(.nd-bh)이 없어졌으므로 '만드는 중' 글자 대신 기다림 표시(data-nd-wait)를 본다.
+    await expect(d.locator('[data-nd-summary] [data-nd-wait]')).toBeVisible();
+    await expect(d.locator('[data-nd-implications]')).toBeHidden();
     await expect(d.locator('.nd-sum')).toHaveCount(0);
     // 사진: https만(http 주소 블록은 버림), 리퍼러 안 보냄, 늦게 불러오기, 캡션.
     const img = prose.locator('img');
@@ -103,6 +108,9 @@ for (const width of [412, 884, 1440]) {
     await prose.evaluate(el => { el.dataset.mark = '1'; });
     s.release();
     await expect(d.locator('.nd-sum')).toHaveText('가상 상세 요약.');
+    // 시사점 칩은 이미 받은 답으로 바로 펼쳐진다(다시 묻지 않음).
+    await openParts(d, 'implications');
+    expect(s.aiStarted).toEqual([P1]);
     await expect(d.locator('.nd-imp')).toHaveText('공공운수노조 운동 가상 공공운수노조 시사점.');
     await expect(d.locator('[data-nd-implications] [data-nd-more] .nd-reason')).toHaveText('가상 연관 이유.');
     await expect(d.locator('[data-nd-prose][data-mark="1"]')).toHaveCount(1);

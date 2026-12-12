@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { start, openNews } from './helpers/news-server.mjs';
+import { openParts } from './helpers/now-detail-parts.mjs';
 // S52-12 NEWS-원문먼저번역(요청함 11/07 10:53, 시안 docs/design/mockups/news-detail-translate.html):
 // 글 보기 순서 = 꼬리 줄 → 제목 → 원문 전체 → 요약 → 시사점. 외국어 뉴스 기사에만 원문 칸 머리 줄 [번역](글자 크기 단추 왼쪽).
 // 누르면 서버 news-feed translate(로그인·하루 한도·저장은 서버) → 기사 줄 body_ko를 같은 순서의 글자 블록에 넣는다(사진·캡션 자리 그대로).
@@ -49,6 +50,8 @@ for (const width of [412, 884, 1440]) {
     await openNews(page, width);
     await item(page, T1).locator('.now-open').click();
     const d = nd(page);
+    // A29: 요약·시사점은 칩을 눌러야 펼쳐진다(열 때는 서버에 묻지 않음).
+    await openParts(d);
     await expect(d.locator('.nd-sum')).toHaveText('가짜 상세 요약.');
     // 순서: 꼬리 줄 → 제목 → 원문 전체 → 요약 → 시사점 → 단추 줄.
     const order = await d.evaluate(el => [...el.children].flatMap(c => (c.matches('[data-rh-head]') ? [...c.children] : [c])).map(c => c.dataset.ndSummary !== undefined ? 'sum' : c.dataset.ndImplications !== undefined ? 'imp' : c.dataset.ndBody !== undefined ? 'body' : c.matches('[data-nd-acts]') ? 'acts' : c.matches('.nd-title') ? 'title' : c.matches('.nd-top') ? 'top' : '').filter(Boolean));
