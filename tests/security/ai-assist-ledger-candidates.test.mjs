@@ -133,7 +133,7 @@ test('owner: Web2 records only, known events without S2, one OpenAI call, pendin
   assert.deepEqual(sent.known_events,[{id:'EVT-0901',title:'가상 노선 쟁점'}]);
   assert.ok(sent.records.every(r=>/^r\d+$/.test(r.ref)),'only short per-run refs');
   const notesQuery=h.calls.rest.find(c=>c.table==='app_notes').query;
-  assert.match(notesQuery,/kind=in\.\(basket,note,work\)/);assert.match(notesQuery,/archived_at=is\.null/);assert.match(notesQuery,/ai_export_allowed=is\.true/);
+  assert.match(notesQuery,/kind=in\.\(basket,note,diary\)/);assert.match(notesQuery,/archived_at=is\.null/);assert.match(notesQuery,/ai_export_allowed=is\.true/);
   const saved=h.db.app_ledger_candidates;
   assert.equal(saved.length,4);
   assert.ok(saved.every(c=>c.origin==='web2_ai'&&c.action==='new'&&c.status==='pending'&&c.dedup_key.startsWith('web2:')));

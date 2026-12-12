@@ -32,7 +32,7 @@ function harness({feed=[],callsReady=true,feedFail=false,openai=null,runs=[{id:i
       {id:id(3),workspace_id:WS,kind:'basket',title:null,raw_text:'보관한 메모 ARCHIVED_TEXT',occurred_at:RECENT,updated_at:RECENT,journal_day:null,archived_at:RECENT,ai_export_allowed:true},
       {id:id(4),workspace_id:WS,kind:'basket',title:null,raw_text:'내보내기 금지 EXCLUDED_TEXT',occurred_at:RECENT,updated_at:RECENT,journal_day:null,archived_at:null,ai_export_allowed:false},
       {id:id(5),workspace_id:WS,kind:'note',title:'가상 노트',raw_text:'노트 본문: 위원회 구성 논의 NOTE_TEXT',occurred_at:null,updated_at:RECENT,journal_day:null,archived_at:null,ai_export_allowed:true},
-      {id:id(6),workspace_id:WS,kind:'work',title:null,raw_text:'업무일지: 상대 기관 회신 대기 WORK_TEXT',occurred_at:null,updated_at:RECENT,journal_day:TODAY,archived_at:null,ai_export_allowed:true},
+      {id:id(6),workspace_id:WS,kind:'diary',title:null,raw_text:'업무일지: 상대 기관 회신 대기 WORK_TEXT',occurred_at:null,updated_at:RECENT,journal_day:TODAY,archived_at:null,ai_export_allowed:true},
       {id:id(7),workspace_id:OTHER_WS,kind:'basket',title:null,raw_text:'FOREIGN_TEXT',occurred_at:RECENT,updated_at:RECENT,journal_day:null,archived_at:null,ai_export_allowed:true},
       {id:id(8),workspace_id:WS,kind:'basket',title:null,raw_text:'켜기 전 메모 BEFORE_START_TEXT',occurred_at:'2026-10-20T00:00:00.000Z',updated_at:'2026-10-20T00:00:00.000Z',journal_day:null,archived_at:null,ai_export_allowed:true},
     ],
@@ -189,7 +189,7 @@ test('six materials only (no diary·archived·AI-excluded·foreign·before start
   assert.ok(sent.records.every(r=>/^r\d+$/.test(r.ref)),'only short per-run refs');
   assert.ok(sent.known_records.every(r=>['EVT-0901','DEC-0901','EVT-0904'].includes(r.id)));
   const notesQuery=h.calls.rest.find(c=>c.table==='app_notes').query;
-  assert.match(notesQuery,/kind=in\.\(basket,note,work\)/);assert.match(notesQuery,/archived_at=is\.null/);assert.match(notesQuery,/ai_export_allowed=is\.true/);
+  assert.match(notesQuery,/kind=in\.\(basket,note,diary\)/);assert.match(notesQuery,/archived_at=is\.null/);assert.match(notesQuery,/ai_export_allowed=is\.true/);
   assert.deepEqual(RPC_ORDER(h),['app_auto_ledger_begin','app_auto_ledger_record']);
   assert.deepEqual(h.calls.rpc[0].args,{p_workspace_id:WS});
   assert.ok(h.calls.rest.every(c=>c.uid===OWNER),'every DB call with the owner token');
@@ -745,4 +745,18 @@ test('weekly: DB not applied or a failed read → only the weekly copies are ski
   await post(h3.handler,run);
   assert.equal(batchOf(h3).items.length,1);
   assert.ok(!JSON.stringify(h3.calls.logs).includes('INJECT_TEXT')&&!JSON.stringify(h3.calls.logs).includes('가 지부'),'no copy text in logs');
+});
+
+// DAY-합치기(요청 #4273): 하루 기록(kind=diary)이 '오늘 한 일' 재료(work)다. 옮기기 migration이 붙인 뒤 아무도 고치지 않은 하루 기록은
+// 옛 업무일지 행에서 이미 읽은 글이라 AI에 다시 보내지 않는다(처리 표에만). 고친 뒤에는 보통 재료다.
+test('DAY-합치기: a diary merged and never edited since is stamp-only; edited or never merged goes as work material',async()=>{
+  const {mergedUntouched}=await import('../../supabase/functions/ai-assist/handler.ts');
+  const at='2026-12-13T01:00:00.123+00:00';
+  assert.equal(mergedUntouched({updated_at:at,metadata:{day_merge:{at:'2026-12-13T01:00:00.123Z'}}}),true);
+  assert.equal(mergedUntouched({updated_at:'2026-12-13T02:00:00Z',metadata:{day_merge:{at}}}),false);
+  assert.equal(mergedUntouched({updated_at:at,metadata:{}}),false);
+  assert.equal(mergedUntouched({updated_at:at}),false);
+  const handler=(await import('node:fs')).readFileSync(new URL('../../supabase/functions/ai-assist/handler.ts',import.meta.url),'utf8');
+  assert.match(handler,/kind === "diary" && mergedUntouched\(n\)\) stampOnly\.push\(src\)/);
+  assert.match(handler,/kind: n\.kind === "diary" \? "work"/);
 });

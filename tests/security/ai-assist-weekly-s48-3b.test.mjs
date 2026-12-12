@@ -13,7 +13,7 @@ const SB='https://synthetic.supabase.test',FN=`${SB}/functions/v1/ai-assist`;
 const WS='a0000000-0000-4000-8000-000000000001',OWNER='b0000000-0000-4000-8000-000000000001';
 const MON='2026-10-26',NOW=Date.parse('2026-10-30T09:30:00Z');
 const respond=(body,status=200)=>new Response(typeof body==='string'?body:JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
-const note=(id,day,raw_text)=>({id,workspace_id:WS,kind:'work',journal_day:day,raw_text,title:null,metadata:{},archived_at:null,ai_export_allowed:true});
+const note=(id,day,raw_text)=>({id,workspace_id:WS,kind:'diary',journal_day:day,raw_text,title:null,metadata:{},archived_at:null,ai_export_allowed:true});
 const pick=(day,text,act='drop')=>({key:`work_line|notes:lines:${day}|${text}`,kind:'work_line',from:'record',cell:`notes:lines:${day}`,org:'',act,text,at:'2026-10-29T01:00:00.000Z'});
 const wrap=obj=>({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(obj)}]}]});
 const ALLWORK=body=>{const lines=JSON.parse(body.input[1].content).lines;return respond({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({items:lines.map(l=>({ref:l.ref,scope:'work'}))})}]}],usage:{input_tokens:10,output_tokens:5}});};
