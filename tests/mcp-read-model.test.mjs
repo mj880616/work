@@ -80,7 +80,9 @@ test('화면 파일 경계: 설정 칸은 enabled·revoked_before·영역 칸(ar
   assert.match(src, /method: 'PATCH', body: \{write_enabled: want\}/);
   // POST는 셋: 되돌리기 RPC, ③ 첨부 되돌리기의 첨부 [삭제] 길(trash-file만, 노트 대상)과 되돌림 표시 RPC.
   assert.equal((src.match(/method: 'POST'/g) || []).length, 3);
-  assert.match(src, /rt\.api\(UNDO, \{method: 'POST', body: \{p_log_id: id\}/);
+  // MCX 열기: 원장·통화·가족 줄 줄은 새 되돌리기 RPC(app_mcp_write_undo_ext, 일반 로그인만)로. 같은 POST 한 자리에서 기록 종류로 고른다.
+  assert.match(src, /rt\.api\(isExtRow\(row\) \? UNDO_EXT : UNDO, \{method: 'POST', body: \{p_log_id: id\}/);
+  assert.match(src, /const UNDO_EXT = '\/rest\/v1\/rpc\/app_mcp_write_undo_ext';/);
   assert.match(src, /rt\.api\(FILE_TRASH, \{method: 'POST', body: \{action: 'trash-file', target: 'note', id: row\.target_id, drive_file_id: f\.drive_file_id\}/);
   assert.match(src, /rt\.api\(ATTACH_UNDONE, \{method: 'POST', body: \{p_log_id: id\}/);
   assert.match(src, /const ATTACH_UNDONE = '\/rest\/v1\/rpc\/app_mcp_attach_undone';/);
@@ -121,4 +123,15 @@ test('쓰기 기록 한 줄: 종류·동작·글자 수만, 되돌리기 거절 
   assert.equal(M.undoError({message: 'TRASH_NOT_FOUND'}), '그 뒤에 또 바뀌어서 되돌리지 않았어요.');
   assert.equal(M.undoError({message: 'NOT_FOUND'}), '이미 되돌렸거나 찾을 수 없어요.');
   assert.equal(M.undoError(new Error('network')), '되돌리지 못했어요. 잠시 뒤 다시 해 주세요.');
+});
+
+test('MCX 열기: 최근 Claude가 수정한 것 — 원장·통화·가족 줄 이름과 되돌리기 길', () => {
+  assert.equal(M.writeLabel({kind: 'ledger', action: 'create'}), '원장 새로 씀');
+  assert.equal(M.writeLabel({kind: 'ledger', action: 'supersede'}), '원장 대체');
+  assert.equal(M.writeLabel({kind: 'call', action: 'edit'}), '통화 수정');
+  assert.equal(M.writeLabel({kind: 'family_line', action: 'edit'}), '가족 줄 수정');
+  assert.deepEqual(['ledger', 'call', 'family_line', 'note', 'update', 'work', 'org_record', 'business_record'].map(kind => M.isExtRow({kind})),
+    [true, true, true, false, false, false, false, false]);
+  assert.equal(M.writeChars({kind: 'call', action: 'edit', chars_before: null, chars_after: null}), '');
+  assert.equal(M.AREAS.find(a => a.key === 'family').desc.includes('꺼짐'), false);
 });

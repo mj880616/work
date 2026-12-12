@@ -75,6 +75,16 @@ export const CATEGORIES = Object.freeze([
     { name: 'app_ledger_sources', label: '원장 근거 자료', ...ws },
     { name: 'app_ledger_record_sources', label: '원장 기록-근거', ...ws },
     { name: 'app_ledger_links', label: '원장 연결', ...ws },
+    // 2026-12-12 사용자 결정(Claude용 원장 Drive 사본 없앰): 원장 표 전부를 백업에 담는다. 아래는 옛 Drive 사본에만 있던 표와
+    // 고친 이력·자동 기록 처리 기록. 모두 owner RLS 읽기(authenticated select)가 있는 표다(tests/record-backup-model.test.mjs가 빠짐을 본다).
+    { name: 'app_ledger_record_changes', label: '원장 바뀐 이력', ...ws },
+    { name: 'app_ledger_fix_requests', label: '원장 수정 요청', ...ws },
+    { name: 'app_ledger_imports', label: '원장 가져오기', ...ws },
+    { name: 'app_ledger_id_counters', label: '원장 번호표', ...ws, order: 'scope' },
+    { name: 'app_ledger_candidates', label: '원장 옛 후보', ...ws },
+    { name: 'app_ledger_audit', label: '원장 감사 기록', ...ws },
+    { name: 'app_ledger_auto_runs', label: '원장 자동 기록 실행', ...ws },
+    { name: 'app_ledger_auto_sources', label: '원장 자동 기록 처리 표시', ...ws, order: 'source_kind,source_id' },
     { name: 'app_news_highlights', label: '뉴스 밑줄', ...ws },
     { name: 'app_profiles', label: '프로필', by: 'user' },
   ] },

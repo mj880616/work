@@ -108,8 +108,8 @@
 - 경로 순서: POST는 heartbeat → (수집 비밀값 헤더면 401) → `ledger_export` → 사본 재생성. 수집 비밀값으로는 원장 내보내기도 401.
 - 응답: `{ok, exported_at, counts, keep, trim_failed, documents:{ledger}}`. 실패는 단계 코드만.
 - `GET ?action=ledger_status`: 소유자 JWT **또는** 예약 비밀값. 폴더 속성의 세 값만(`{ok, checked_at, ledger:{state, last_success_at, last_failure_at, last_failure_code}}`). 만들기·쓰기·원장 읽기 없음.
-- 부르는 쪽: `app/ledger-export.js`(Web2를 열고 2분 뒤 7일 지났으면 자동 + [원장] 화면 [지금 Drive로 내보내기]), `.github/workflows/ledger-export-check.yml`(월 07:43 KST, `scripts/ops/ledger-export-check.mjs`로 상태만 점검, 8일 넘거나 최근 실패면 workflow 실패).
-- 시험: `node --test tests/security/drive-summary-ledger-export.test.mjs tests/security/ledger-export-check.test.mjs tests/ledger-export-model.test.mjs`, 화면 `tests/app-e2e/ledger-export.spec.mjs`.
+- 부르는 쪽: **없음**(2026-12-12 사용자 결정으로 Claude용 원장 Drive 사본을 없앴다. 옛 `app/ledger-export.js`와 매주 점검 `.github/workflows/ledger-export-check.yml`·`scripts/ops/ledger-export-check.mjs`를 지웠다 — Claude 연결 `mcp-read`가 원장을 직접 읽고, 원장 표 전부는 `record-backup`의 'ledger' 묶음에 들어 있다). 이 함수의 `ledger_export`·`ledger_status` 동작 정리(삭제)는 CC가 따로 한다.
+- 시험: `node --test tests/security/drive-summary-ledger-export.test.mjs`(서버 동작이 남아 있는 동안).
 - 배포: 같은 함수 재배포(verify_jwt=false 유지). 새 비밀값 없음(`SUPABASE_ANON_KEY`는 Edge 기본 제공). 되돌리기: 이전 운영 소스(main `9c0bbf9`, v14)로 재배포.
 
 ## LIB-글자채우기야간 — 지움 (S70-29, 2026-11-25)
