@@ -117,12 +117,12 @@
 | RC6-05 | 같은 종류 줄·카드는 같은 모양이고(한 화면만 다르지 않음), 같은 정보 줄은 늘 같은 자리 | 3 | #3961 #3965 #3678 | design-decisions 'UI-기록카드하나로'·'NOTE-정보줄아래통일' | `note-info-row-order.spec.mjs`, `note-memo-lines.spec.mjs`, `record-row-uniform.spec.mjs` |
 | RC6-06 | 필요할 때만 쓰는 단추는 마우스 올림·선택·초점 때만 보이고(내용이 있으면 늘), 초점 테두리는 키보드로 옮길 때만·톤다운 | 3 | #3700 #3759 PR #3967 | — | `editor-focus-ring.spec.mjs` |
 | RC6-10 | 잔여 세로 줄·회색 음영 칸·맨 위 빈 띠를 남기지 않는다(전체 화면·폴드 홈·메뉴 줄) | 3 | #4158 #4021 #3949 | — | `note-full-view.spec.mjs`, `home-fold-two-cols.spec.mjs`, `operator-menu-tint.spec.mjs` |
-| RC6-11 | 모든 화면 색(테마)에서 글자가 읽힌다. 공용 규칙이 바탕을 지워 단추 글자 대비가 무너지지 않는다 | 3 | #3866 #3790 PR #3866 | design-decisions 'UI-화면색10' | `theme-contrast.test.mjs`, `photo-word-chip-contrast.test.mjs` — **단추 글자 대비 전수는 시험 없음** |
+| RC6-11 | 모든 화면 색(테마)에서 글자가 읽힌다. 공용 규칙이 바탕을 지워 단추 글자 대비가 무너지지 않는다 | 3 | #3866 #3790 PR #3866 | design-decisions 'UI-화면색10' | `theme-contrast.test.mjs`(RC6-11 모든 화면 색·밝은/어두운: 주 단추·가벼운 단추·경고 단추 글자 4.5:1 — 토큰 값), `photo-word-chip-contrast.test.mjs` — **공용 규칙이 바탕을 지워 대비가 무너지는 화면 전수는 시험 없음** |
 | RC6-07 | 입력칸과 옆 단추는 아래 선을 맞추고, 고르기 칸은 창 전체 폭이 아니라 내용 폭 | 2 | #3900 #3871 | — | `input-button-bottom-line.spec.mjs`, `meeting-entry-fields-grid.spec.mjs` |
 | RC6-08 | 보조선(글 폭 선)은 얇고 연하게, 사진은 글 폭을 넘지 않는다(필요할 때만 넓게) | 2 | #3698 PR #3705 | ED3 | `ed-wide-toggle.spec.mjs`, `ed-photo-line-w.spec.mjs` |
-| RC6-09 | 머리 줄 부가 단추는 오른쪽 끝으로 올려 줄 수를 줄이되, 좁은 폭에서 제목·개수와 겹치지 않는다 | 2 | #4206(열림) #3692 | trash-standard 3-2 | **시험 없음** |
+| RC6-09 | 머리 줄 부가 단추는 오른쪽 끝으로 올려 줄 수를 줄이되, 좁은 폭에서 제목·개수와 겹치지 않는다 | 2 | #4206(열림) #3692 | trash-standard 3-2 | **시험 없음(요청 #4206 진행 중 — 머리 줄로 올리는 PR이 폰 360 겹침 시험을 함께 넣는다)** |
 | RC6-12 | PC에서 공간이 넉넉하면 목록을 임의 개수로 자르지 않고, 넓은 화면 글 폭은 읽기 좋은 폭·왼쪽 정렬 | 2 | #3801 #3716 | — | `note-recent-all.spec.mjs`, `blog-reader-width.spec.mjs` |
-| RC6-13 | 창 머리 닫기는 테두리 없는 ✕ 하나, 같은 부품 창은 모두 같게 | 1 | #3803 | design-decisions 'UI-메뉴창정리' | **시험 없음** |
+| RC6-13 | 창 머리 닫기는 테두리 없는 ✕ 하나, 같은 부품 창은 모두 같게 | 1 | #3803 | design-decisions 'UI-메뉴창정리' | `modal-action-footer.spec.mjs` 'RC6-13 … 창 머리 닫기는 테두리 없는 ✕ 하나'(일정·구글 일정·할 일·구글 할 일 창, 360·1280) |
 
 ## 7. 저장(서버 저장·제자리 유지·되돌리기)
 
@@ -133,25 +133,25 @@
 | RC7-03 | 저장한 것은 다시 열어도·공유·블로그에서도 같은 모양(서식 깨짐·기호 샘·사진 빠짐 없음) | 5 | #3757 #3763 #3785 #3806 #3982 | — | `meeting-doc-field.spec.mjs`, `weekly-cell-format.spec.mjs`, `blog-photo-look.spec.mjs`, `blog-row-photos.spec.mjs` |
 | RC7-13 | 모아 보기·찾기는 저장한 길로 반드시 잡힌다(태그·밑줄·찾는 말). 저장 방식을 바꿀 때 옛 길이 끊기지 않는다 | 3 | #3777 #3805 #3829 | G3, Q6·Q7 | `note-tag-field.spec.mjs`, `highlight-collected.spec.mjs`, `photos-words-phone.spec.mjs` |
 | RC7-06 | 같은 것을 여러 길로 저장해도 한 곳을 거쳐, 두 목록(나무·목록, 두 모아 보기)이 같은 항목·같은 개수 | 2 | #3985 #3838 | — | `note-news-marks.spec.mjs`, `library-drive-mirror.test.mjs` |
-| RC7-07 | 다른 곳에서 동시에 고친 내용을 내 저장이 덮어쓰지 않는다(판 비교) | 2 | #3667 #3669(열림) | — | `note-photo-instant.spec.mjs` — **여러 장 올린 뒤 미저장은 시험 없음** |
+| RC7-07 | 다른 곳에서 동시에 고친 내용을 내 저장이 덮어쓰지 않는다(판 비교) | 2 | #3667 #3669(열림) | — | `note-photo-instant.spec.mjs` — **여러 장 올린 뒤 미저장은 시험 없음(요청 #3669 진행 중)** |
 | RC7-08 | 자동으로 들어온 줄도 손으로 고치고 지울 수 있고, 지운 줄은 다시 살아나지 않는다 | 2 | #3881 #3661 | — | `biz-week-records-inline.spec.mjs` |
 | RC7-09 | 표 줄·칸은 눌러 그 자리에서 고치고 바깥을 누르면 저장, 글이 있는 채 바깥을 눌러도 글을 잃지 않는다 | 2 | #3818 #3642 | C10·C16 | `journal.spec.mjs`, `note-boards.spec.mjs` |
 | RC7-10 | 이미 있는 자료를 붙일 때는 새로 올리지 않고 그 자료를 붙이는 길이 기본, 알림 글은 실제와 맞게 | 2 | #3969 PR #3974 | — | `note-existing-attach.spec.mjs`, `same-file-notice.spec.mjs` |
-| RC7-11 | 실패·거절 안내는 사실대로, 원인과 맞게 쓴다(네트워크 오류를 다른 말로 쓰지 않음, 한도 넘음은 이유를) | 2 | #4196 PR #3974 | design-decisions '기다림·실패·없음 표시' | **시험 없음** |
+| RC7-11 | 실패·거절 안내는 사실대로, 원인과 맞게 쓴다(네트워크 오류를 다른 말로 쓰지 않음, 한도 넘음은 이유를) | 2 | #4196 PR #3974 | design-decisions '기다림·실패·없음 표시' | **시험 없음(실패 글을 만드는 공용 함수가 없어 시험 붙일 곳이 없음 — 구조 먼저, #4207 고침 줄)** |
 | RC7-14 | 화면 DB와 바깥 저장소(드라이브) 결과가 늘 같고, 맞추기가 겹쳐 돌아도 두 번 생기지 않는다 | 2 | #4000 #3838 | — | `library-drive-mirror.test.mjs` |
-| RC7-04 | 새로 만든 것(빈 폴더 포함)은 만들자마자 목록에 보인다 | 1 | #4195(열림) | T13 | `note-fresh-open-memory.spec.mjs` — **옮길 곳 창 빈 폴더는 시험 없음** |
-| RC7-12 | '…'로 잘려 보이는 글이 [수정] 칸에 그대로 채워져 저장 때 뒤가 빠지지 않는다 | 1 | PR #3513 | — | **시험 없음** |
+| RC7-04 | 새로 만든 것(빈 폴더 포함)은 만들자마자 목록에 보인다 | 1 | #4195(열림) | T13 | `note-fresh-open-memory.spec.mjs` — **옮길 곳 창 빈 폴더는 시험 없음(요청 #4195 진행 중)** |
+| RC7-12 | '…'로 잘려 보이는 글이 [수정] 칸에 그대로 채워져 저장 때 뒤가 빠지지 않는다 | 1 | PR #3513 | — | **시험 없음(지금 결정 RECORD-수정칸보이는글(`record-window-model.mjs` editBase)이 '줄에 보이는 글'을 채워 이 규칙과 다름 — CC 판단 대기, #4207)** |
 
 ## 8. 휴지통·지우기
 
 | 번호 | 규칙 | 횟수 | 근거 | 장부 | 시험 |
 | --- | --- | --- | --- | --- | --- |
 | RC8-01 | 지우기는 휴지통으로, 휴지통 화면은 공용 부품 하나(머리 한 줄·줄 모양·비우기 자리 통일), 30일 자동 비우기 | 5 | #3636 #4206 #4180 PR #3275 #3399 | trash-standard.md 3절·6절, R1, S13 | `trash-row.test.mjs`, `files-trash.spec.mjs`, `org-record-trash.spec.mjs` |
-| RC8-03 | 지운 직후 알림에 [되돌리기]가 있고, 알림 글이 길어도 [되돌리기]가 두 줄로 꺾이지 않는다(폰 412) | 2 | #3634 PR #4052 | R2 | `small-notice-undo.test.mjs` — **꺾임은 시험 없음** |
+| RC8-03 | 지운 직후 알림에 [되돌리기]가 있고, 알림 글이 길어도 [되돌리기]가 두 줄로 꺾이지 않는다(폰 412) | 2 | #3634 PR #4052 | R2 | `small-notice-undo.test.mjs`, `notice-undo-one-line.spec.mjs`(폰 412·폴드 344·PC 1280 긴 알림에서 [되돌리기] 한 줄·알림 안) |
 | RC8-06 | 지운 것과 짝인 바깥 자료도 함께 정리하고, 되돌리거나 다시 올려도 두 번 생기지 않는다 | 2 | #4000 #3661 | trash-standard 1-3 | `weekly-final-fill.test.mjs`(일부) |
 | RC8-02 | 휴지통 우클릭 = [휴지통 비우기] 한 줄(휴지통마다 다르지 않음) | 1 | #3636 | C15 | `note-folder-tree-read.spec.mjs`, `photos-menu.spec.mjs`, `org-record-trash.spec.mjs` |
 | RC8-04 | 같은 대상의 지우기 길(메뉴 [삭제]·Delete 키)은 같은 동작(묻는지 여부도 같게) | 1 | #3658 | K1 | `standard-interactions.spec.mjs`(K1) |
-| RC8-05 | 폰 앱에서 폰이 모르는 파일(문서 등)도 휴지통 보내기가 되고, 같은 원인이 이름 바꾸기·옮기기에도 없는지 본다 | 1 | #4196(열림) | — | `files-phone-app-trash.spec.mjs`(사진만) — **문서 파일은 시험 없음** |
+| RC8-05 | 폰 앱에서 폰이 모르는 파일(문서 등)도 휴지통 보내기가 되고, 같은 원인이 이름 바꾸기·옮기기에도 없는지 본다 | 1 | #4196(열림) | — | `files-phone-app-trash.spec.mjs`(사진만) — **문서 파일은 시험 없음(요청 #4196 진행 중)** |
 
 ## 9. 폰 앱·키보드·폴드
 
@@ -256,17 +256,15 @@ PR 검증 판정에서 '못 봄'으로 거듭 남은 것이다(횟수는 어림)
 | 4 | RC4-02 상세 화면 하단바 유지 전수 | #4014 | `notice-over-bars.spec.mjs` 옆에 화면 표 시험: 폰 412 모든 상세 화면에서 하단바 보임 |
 | 4 | RC4-08 개수 배지 가림 | PR #3972 | `note-window-attach-layout.spec.mjs`에 배지와 단추 글자 사각형 겹침 0 — main에서 깨짐(#4207 고침 줄), 고친 PR이 함께 더한다 |
 | 4 | RC4-10 저장 실패 안내 자리 | PR #3856 | `journal.spec.mjs`에 저장 거절 때 안내가 고치는 칸 화면 안·가까이 — main에서 깨짐(#4207 고침 줄), 고친 PR이 함께 더한다 |
-| 6 | RC6-09 머리 줄 부가 단추 겹침 | #4206 | 휴지통 공용 부품 시험(`trash-row.test.mjs`·화면 시험)에 폰 360에서 [비우기]·제목·개수 겹침 0 |
-| 6 | RC6-11 단추 글자 대비 전수 | PR #3866 | `theme-contrast.test.mjs` 또는 새 화면 시험: 모든 테마에서 주요 단추 글자·바탕 대비 4.5:1 이상 |
-| 6 | RC6-13 창 닫기 ✕ 통일 | #3803 | `modal-action-footer.spec.mjs`에 창 머리 닫기 = 테두리 없는 ✕ 하나 |
+| 6 | RC6-09 머리 줄 부가 단추 겹침 | #4206 | 휴지통 공용 부품 시험(`trash-row.test.mjs`·화면 시험)에 폰 360에서 [비우기]·제목·개수 겹침 0 — 요청 #4206을 고치는 PR이 함께 |
+| 6 | RC6-11 단추 글자 대비 화면 전수 | PR #3866 | 토큰 대비는 `theme-contrast.test.mjs`가 지킴. 남은 것: 공용 규칙이 단추 바탕을 지우는 화면을 찾는 화면 시험(모든 테마) |
 | 6 | RC6-14 시안 대조 | PR #3831 #4094 | `visual-baseline.spec.mjs`에 고른 시안 화면 추가(시안이 있는 새 화면부터) |
-| 7 | RC7-04 옮길 곳 창 빈 폴더 | #4195 | `folder-dest-sheet.test.mjs`·`move-picker-scroll.spec.mjs`에 0개 폴더도 보임 |
-| 7 | RC7-07 여러 장 올린 뒤 미저장 | #3669 | `upload-phone-slow.spec.mjs`에 6장 중 5장 뒤 저장 확인 |
-| 7 | RC7-11 실패 안내 원인 맞춤 | #4196 PR #3974 | `small-notice.test.mjs`에 오류 종류별 안내 글 표 |
-| 7 | RC7-12 잘린 글이 수정 칸에 채워짐 | PR #3513 | 그 화면 시험에 긴 글 [수정] 뒤 칸 값 = 원문 전체 |
-| 8 | RC8-03 [되돌리기] 꺾임 | PR #4052 | `small-notice-undo.test.mjs` 또는 화면 시험: 폰 412 긴 알림에서 [되돌리기] 한 줄 |
-| 8 | RC8-05 폰 앱 문서 파일 휴지통 | #4196 | `files-phone-app-trash.spec.mjs`에 문서 파일 경우 |
+| 7 | RC7-04 옮길 곳 창 빈 폴더 | #4195 | `folder-dest-sheet.test.mjs`·`move-picker-scroll.spec.mjs`에 0개 폴더도 보임 — 요청 #4195를 고치는 PR이 함께 |
+| 7 | RC7-07 여러 장 올린 뒤 미저장 | #3669 | `upload-phone-slow.spec.mjs`에 6장 중 5장 뒤 저장 확인 — 요청 #3669를 고치는 PR이 함께 |
+| 7 | RC7-11 실패 안내 원인 맞춤 | #4196 PR #3974 | `small-notice.test.mjs`에 오류 종류별 안내 글 표 — 지금 화면마다 실패 글을 따로 써 공용 함수부터(#4207 고침 줄) |
+| 7 | RC7-12 잘린 글이 수정 칸에 채워짐 | PR #3513 | 그 화면 시험에 긴 글 [수정] 뒤 칸 값 = 원문 전체 — 결정 RECORD-수정칸보이는글과 다름, CC 판단 뒤 |
+| 8 | RC8-05 폰 앱 문서 파일 휴지통 | #4196 | `files-phone-app-trash.spec.mjs`에 문서 파일 경우 — 요청 #4196을 고치는 PR이 함께 |
 | 9 | RC9-03 폰 앱 클립보드 사진 붙여넣기 | #3639 | 폰 앱 다리 단위 시험(앱 입력 연결 흉내)으로 붙여넣기 경로 확인 |
-| 10 | RC10-03 옮길 곳 창 새 폴더 | #4195 | `folder-dest-sheet.test.mjs`에 이름 검사·만든 폴더 바로 골라짐 |
+| 10 | RC10-03 옮길 곳 창 새 폴더 | #4195 | `folder-dest-sheet.test.mjs`에 이름 검사·만든 폴더 바로 골라짐 — 요청 #4195를 고치는 PR이 함께 |
 | 11 | RC11-06 미는 사진 줄 끝 잘림 | PR #3983 | 그 화면 시험에 폰 412 마지막 사진 오른쪽 끝 ≤ 칸 오른쪽 끝 |
 | 12 | RC12-05 숫자 서식 맞춤 | PR #3348 | 기호(▾·›)는 `menu-look-all.spec.mjs`·`ed-toolbar-flat.spec.mjs`가 지킴. 남은 것: 한 화면 숫자 표시는 공용 서식 함수만(단위 시험) |

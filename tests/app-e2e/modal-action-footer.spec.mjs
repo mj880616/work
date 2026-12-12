@@ -138,3 +138,20 @@ test('input auto-zoom still releases the footer when the visual keyboard opens',
   await page.evaluate(()=>{Object.defineProperty(visualViewport,'height',{configurable:true,value:innerHeight/1.2});visualViewport.dispatchEvent(new Event('resize'));});
   await expect(page.locator('#eventModal .modal-action-footer')).toHaveCSS('position','sticky');
 });
+
+// 재발 방지 점검표 RC6-13(docs/design/regression-checklist.md, 요청 #4207, design-decisions 'UI-메뉴창정리'): 창 머리 닫기는
+// 테두리 없는 ✕ 하나 — 같은 부품(.modal-card) 창은 모두 같다(design-decisions '닫기 ✕'). 머리(카드 위 64px) 안 닫기 단추가 정확히 하나,
+// 글자 ×·✕ 하나(또는 그림만), 보이는 테두리 없음, 이름이 '닫기'로 끝남. 일정·구글 일정·할 일·구글 할 일 창, 폰 360·PC 1280.
+const closeLook=(page,id)=>page.evaluate(id=>{
+  const card=document.querySelector('#'+id+' .modal-card'),c=card.getBoundingClientRect();
+  const btns=[...card.querySelectorAll('button')].filter(b=>{const r=b.getBoundingClientRect();return b.checkVisibility()&&r.height>0&&r.top<c.top+64&&/닫기|close/i.test((b.getAttribute('aria-label')||'')+' '+(b.title||'')+' '+b.textContent)});
+  return btns.map(b=>{const s=getComputedStyle(b);return {text:b.textContent.trim(),label:b.getAttribute('aria-label')||'',svg:!!b.querySelector('svg'),border:['Top','Right','Bottom','Left'].some(k=>parseFloat(s['border'+k+'Width'])>0&&!/rgba\(\d+, \d+, \d+, 0\)|transparent/.test(s['border'+k+'Color']))};});
+},id);
+for(const width of [360,1280])for(const c of cases)test(`RC6-13 ${width}px ${c.id}: 창 머리 닫기는 테두리 없는 ✕ 하나`,async({page})=>{
+  await page.setViewportSize({width,height:640});await open(page,c);await top(page,c);
+  const b=await closeLook(page,c.id);
+  expect(b.length,'머리 닫기 단추 하나').toBe(1);
+  expect(/^[×✕]$/.test(b[0].text)||(b[0].svg&&!b[0].text),`✕ 하나(글자 '${b[0].text}')`).toBe(true);
+  expect(b[0].border,'테두리 없음').toBe(false);
+  expect(b[0].label,'이름은 닫기').toMatch(/닫기$/);
+});
