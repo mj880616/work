@@ -1,5 +1,5 @@
 // HAB-운동(요청 4184, 설계 docs/design/repeat-tracks.md 2-2·5-3·5-4절): 웨이트(세트)·달리기·수영(거리·시간) 숫자 계산 한 곳(순수 함수).
-// 기록 줄 data 모양은 서버 검사 private.app_repeat_data_ok(migration 20261212100000)와 같다:
+// 기록 줄 data 모양은 서버 검사 private.app_repeat_data_ok(migration 20261212110000)와 같다:
 //   sets     = {exercise, sets:[{kg, reps}]}  kg 0~500(0.5 단위), reps 1~100, 세트 30줄까지
 //   distance = {sport:'run'|'swim', meters, seconds, avg_hr?, start?}  meters 1~200000, seconds 1~86400
 // 숫자는 화면이 기록 줄에서 계산한다(AI 없음, 저장 칸 없음). 단위는 kg·km(수영 m) 고정.
