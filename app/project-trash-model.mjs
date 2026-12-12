@@ -4,9 +4,9 @@ import {word as brandWord} from './brand/brand.mjs';
 // 그 응답과 오류를 화면 글로 바꾸고 "휴지통을 쓸 수 있는가"를 종류마다 한 곳에서 판정한다. 브라우저 저장소는 쓰지 않는다.
 
 export const TRASH_KIND = 'project';
-export const TRASH_KINDS = Object.freeze(['project', 'organization', 'report', 'library_folder', 'note', 'share_page', 'org_record']);
+export const TRASH_KINDS = Object.freeze(['project', 'organization', 'report', 'library_folder', 'note', 'share_page', 'org_record', 'project_record']);
 // 종류 이름(화면 글). 사업 보고는 화면 어디서나 '사업 보고'라고 부른다.
-export const TRASH_KIND_LABEL = Object.freeze({project: brandWord('사업영역'), organization: brandWord('담당조직'), report: brandWord('사업 보고'), library_folder: '업무 자료 폴더', note: '노트·잊지 말기', share_page: '공유 페이지', org_record: brandWord('조직 기록')});
+export const TRASH_KIND_LABEL = Object.freeze({project: brandWord('사업영역'), organization: brandWord('담당조직'), report: brandWord('사업 보고'), library_folder: '업무 자료 폴더', note: '노트·잊지 말기', share_page: '공유 페이지', org_record: brandWord('조직 기록'), project_record: brandWord('사업 기록')});
 
 // 판정은 목록 호출 결과 하나로 한다. ready = 목록을 받음(함수가 있음), missing = 함수 없음(DB 미적용), failed = 그 밖의 실패.
 export const TRASH_STATE = Object.freeze({ UNKNOWN: 'unknown', READY: 'ready', MISSING: 'missing', FAILED: 'failed' });
@@ -49,6 +49,12 @@ const objectJosa = (word) => (/[가-힣]$/.test(word) && (word.charCodeAt(word.l
 function orgRecordTitle(row) {
   return String(row.title || '').trim() || String(row.preview || '').trim() || `내용 없는 ${orgRecordWord(row.table)}`;
 }
+// TRASH-사업기록 ②: 사업 기록 휴지통(종류 project_record)도 세 표 묶음이다. 줄마다 어느 표인지(record = 사업 기록 줄·progress = 진행 기록·workstream = 진행상황).
+export const PROJECT_RECORD_TABLES = Object.freeze(['record', 'progress', 'workstream']);
+export const projectRecordWord = (table) => (table === 'progress' ? '진행 기록' : table === 'workstream' ? '진행상황' : brandWord('사업 기록'));
+function projectRecordTitle(row) {
+  return String(row.title || '').trim() || String(row.preview || '').trim() || `내용 없는 ${projectRecordWord(row.table)}`;
+}
 
 // kind를 주면 그 종류의 줄만, null을 주면 모든 종류. 줄마다 kind를 붙인다(프로젝트 줄 모양은 그대로).
 export function normalizeTrashRows(data, kind = TRASH_KIND) {
@@ -61,12 +67,11 @@ export function normalizeTrashRows(data, kind = TRASH_KIND) {
       return {
         id: String(row.id),
         kind: rowKind,
-        name: rowKind === 'report' ? reportTitle(row) : rowKind === 'note' ? noteTitle(row) : rowKind === 'org_record' ? orgRecordTitle(row) : rowKind === 'share_page' ? String(row.title || '').trim() || '제목 없음' : String(row.name || '').trim() || '이름 없음',
+        name: rowKind === 'report' ? reportTitle(row) : rowKind === 'note' ? noteTitle(row) : rowKind === 'org_record' ? orgRecordTitle(row) : rowKind === 'project_record' ? projectRecordTitle(row) : rowKind === 'share_page' ? String(row.title || '').trim() || '제목 없음' : String(row.name || '').trim() || '이름 없음',
         parent_id: row.parent_id || null,
         deleted_at: row.deleted_at || null,
         child_count: Math.max(0, Number(row.child_count) || 0),
         file_count: Math.max(0, Number(row.file_count) || 0),
-        project_name: rowKind === 'library_folder' ? String(row.project_name || '').trim() : '',
         note_kind: rowKind === 'note' ? (row.note_kind === 'note' ? 'note' : 'basket') : '',
         link_count: Math.max(0, Number(row.link_count) || 0),
         prev_status: rowKind === 'share_page' ? (['draft', 'published', 'archived'].includes(row.prev_status) ? row.prev_status : '') : '',
@@ -74,6 +79,9 @@ export function normalizeTrashRows(data, kind = TRASH_KIND) {
         org_table: rowKind === 'org_record' ? (ORG_RECORD_TABLES.includes(row.table) ? row.table : 'update') : '',
         organization_id: rowKind === 'org_record' ? String(row.organization_id || '') : '',
         organization_name: rowKind === 'org_record' ? String(row.organization_name || '').trim() : '',
+        project_table: rowKind === 'project_record' ? (PROJECT_RECORD_TABLES.includes(row.table) ? row.table : 'record') : '',
+        project_id: rowKind === 'project_record' ? String(row.project_id || '') : '',
+        project_name: rowKind === 'library_folder' || rowKind === 'project_record' ? String(row.project_name || '').trim() : '',
       };
     })
     .sort((a, b) => String(b.deleted_at || '').localeCompare(String(a.deleted_at || '')) || a.id.localeCompare(b.id));
@@ -146,6 +154,14 @@ export function otherDeleteText(kind, name, detail = null) {
       moved: `${word}${objectJosa(word)} 휴지통으로 옮겼어요.`,
     };
   }
+  if (kind === 'project_record') {
+    // 사업 기록 줄·진행 기록·진행상황: [삭제]는 되돌리기 알림이 있어 확인 없이 휴지통으로 간다(K1, 조직 기록과 같음). confirm은 되돌리기가 없을 때만 쓴다.
+    const word = projectRecordWord(detail?.table);
+    return {
+      confirm: `${q}${word}${objectJosa(word)} 휴지통으로 옮길까요?\n휴지통에서 되살릴 수 있어요.`,
+      moved: `${word}${objectJosa(word)} 휴지통으로 옮겼어요.`,
+    };
+  }
   if (kind === 'share_page') {
     const live = detail?.status === 'published' ? '\n게시가 멈춰 링크로 보던 사람도 볼 수 없게 되고, 휴지통에서 되돌리면 같은 링크가 다시 열립니다.' : '\n휴지통에서 되돌릴 수 있습니다.';
     return {
@@ -181,14 +197,15 @@ export const TRASH_TEXT = Object.freeze({
   NOT_CONFIRMED: '삭제 요청은 보냈지만 휴지통에서 확인하지 못했어요. 보관 창의 휴지통을 확인해 주세요.',
   PARENT_FIRST_FOLDER: '상위 폴더를 먼저 되돌려 주세요.',
   PARENT_FIRST_ORG: brandWord('담당조직을 먼저 되살려 주세요.'),
+  PARENT_FIRST_PROJECT: brandWord('사업영역을 먼저 되살려 주세요.'),
   FOLDER_DEPTH: '폴더 단 제한을 넘어 되돌리지 못했어요. 위 폴더를 옮긴 뒤 다시 시도해 주세요.',
   NAME_TAKEN: '같은 이름이 이미 있어 되돌리지 못했어요. 이름을 바꾼 뒤 다시 시도해 주세요.',
 });
 
 // 위 단계가 아직 휴지통일 때 먼저 되돌리라는 안내(프로젝트는 상위 프로젝트, 자료실 폴더는 상위 폴더).
-export const parentFirstText = (kind) => (kind === 'library_folder' ? TRASH_TEXT.PARENT_FIRST_FOLDER : kind === 'org_record' ? TRASH_TEXT.PARENT_FIRST_ORG : TRASH_TEXT.PARENT_FIRST);
+export const parentFirstText = (kind) => (kind === 'library_folder' ? TRASH_TEXT.PARENT_FIRST_FOLDER : kind === 'org_record' ? TRASH_TEXT.PARENT_FIRST_ORG : kind === 'project_record' ? TRASH_TEXT.PARENT_FIRST_PROJECT : TRASH_TEXT.PARENT_FIRST);
 
-export const restoredText = (kind) => (kind === 'org_record' ? '기록을 되살렸어요.' : kind === 'share_page' ? '공유 페이지를 되돌렸습니다.' : kind === 'note' ? '글을 되돌렸습니다.' : kind === 'organization' ? brandWord('담당조직을 되돌렸습니다.') : kind === 'report' ? brandWord('사업 보고를 되돌렸습니다.') : kind === 'library_folder' ? '폴더를 되돌렸습니다.' : TRASH_TEXT.RESTORED);
+export const restoredText = (kind) => (kind === 'org_record' || kind === 'project_record' ? '기록을 되살렸어요.' : kind === 'share_page' ? '공유 페이지를 되돌렸습니다.' : kind === 'note' ? '글을 되돌렸습니다.' : kind === 'organization' ? brandWord('담당조직을 되돌렸습니다.') : kind === 'report' ? brandWord('사업 보고를 되돌렸습니다.') : kind === 'library_folder' ? '폴더를 되돌렸습니다.' : TRASH_TEXT.RESTORED);
 
 // 서버 오류 코드(메시지 첫머리)를 화면 글로 바꾼다. 모르는 오류는 일반 문구로 둔다. kind를 주면 '먼저 되돌리기' 글을 그 종류에 맞춘다.
 export function trashErrorText(error, fallback = '처리하지 못했어요. 다시 시도해 주세요.', kind = null) {
@@ -211,6 +228,10 @@ export function purgeConfirmText(row) {
   }
   if (row.kind === 'org_record') {
     const word = orgRecordWord(row.org_table);
+    return `“${row.name}” ${word}${objectJosa(word)} 영구 삭제할까요?\n삭제하면 되돌릴 수 없어요.`;
+  }
+  if (row.kind === 'project_record') {
+    const word = projectRecordWord(row.project_table);
     return `“${row.name}” ${word}${objectJosa(word)} 영구 삭제할까요?\n삭제하면 되돌릴 수 없어요.`;
   }
   if (row.kind === 'share_page') {

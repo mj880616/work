@@ -1013,6 +1013,23 @@ html #appView #basketView .note-source-line .note-source-chip { max-width:100%; 
 .np-tag.is-empty { background:transparent; color:var(--kptu-muted); }
 #basketView .note-props .np-pick:focus-within .np-tag { outline:2px solid var(--ds-focus-ring, var(--kptu-primary)); outline-offset:1px; }
 #basketView .note-props .np-more { grid-column:1 / -1; justify-self:start; }
+/* NTP-표(요청 3640번 ③): [목록] 속성 칸 — 숫자 오른쪽 맞춤, 체크 가운데, 고르기·상태는 작은 색 꼬리표(노트 열기 속성 줄과 같은 .np-tag). 칸 안 고치기는 떠 있는 작은 칸
+   (노트 메뉴와 같은 상자 모양, 안은 노트 열기 속성 줄과 같은 .note-props 한 줄). 폰은 아래 작은 줄에 값 글자만(지금 .nl-cols 규칙 그대로). */
+.nl-cols .nl-prop-number { text-align:right; }
+.nl-cols .nl-prop-check { text-align:center; }
+/* 빈 속성 칸도 줄 높이만큼 누를 자리(칸 안 고치기) — PC·펼친 폴드 그리드에서. */
+@media (min-width:600px) {
+  #appView #basketView .nx-note.nl-cols .note-row .nl-prop[data-np-cell] { align-self:stretch; display:flex; align-items:center; cursor:pointer; }
+  #appView #basketView .nx-note.nl-cols .note-row .nl-prop-number[data-np-cell] { justify-content:flex-end; }
+  #appView #basketView .nx-note.nl-cols .note-row .nl-prop-check[data-np-cell] { justify-content:center; }
+}
+.nl-cols .nl-prop .nl-prop-tag { line-height:inherit; vertical-align:middle; }
+/* 폰 머리 줄 [폴더 ▾]: 긴 폴더 이름은 말줄임(머리 줄이 두 줄로 넘치지 않게). */
+#basketView .nl-ph [data-nl-ph-folder-label] { display:inline-block; max-width:7em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom; }
+/* 시안 표 보기 가: PC·펼친 폴드 거르기 줄 오른쪽 끝 '노트 N'(거르면 보이는 줄 수). */
+#appView #basketView .nt-chips .nl-chip-count { margin-left:auto; align-self:center; padding:0 var(--ds-row-pad-x); font-size:var(--ds-text-meta); color:var(--kptu-muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
+#appView #basketView .nl-prop-pop { position:fixed; z-index:30; min-width:0; padding:4px 8px; }
+#basketView .nl-prop-pop .note-props { margin:0; }
 @media(max-width:760px){
   #basketView .note-props { display:flex; flex-wrap:wrap; column-gap:12px; row-gap:2px; }
   #basketView .note-props .np-row { display:inline-flex; align-items:center; gap:4px; max-width:100%; }

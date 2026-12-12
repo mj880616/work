@@ -2,8 +2,9 @@
 // 텔레그램 요청·챙길 것·가족(잊지 말기 제안)·업데이트는 들어오는 곳만 다를 뿐 같은 결정이라, 칸을 나누지 않고 같은 줄·같은 버튼으로 한 목록(새 것이 위)에 둔다.
 // - 줄 = 공용 부품 notice-box.mjs rowHtml 하나(새 모양 없음). 다른 점은 아래 작은 줄 맨 앞 흐린 출처 꼬리표뿐.
 // - 출처와 상관없이 모든 줄이 같은 버튼. FORGET-줄단추정리(2026-11-29 사용자 결정 20:27, 모든 폭 같은 규칙 — 옛 UI-잊지말기줄단추의 폭별 접기를 대체):
-//   줄에 늘 [이미 함][참고함][무시] ⋯, ⋯ 맨 위 [할 일로][업무 노트에][가족 노트에] · 가는 줄 · [일정으로][다른 노트에] …(notice-box.mjs NB_ROW_ACTS·menuActs).
-//   줄 버튼과 메뉴 항목은 같은 길 rowAct 하나.
+//   줄에 늘 [이미 함][참고함][무시] ⋯. MU2-2 FORGET-보낼곳(2026-12-08 사용자 결정): ⋯ = [할 일로][보낼 곳…](+ 챙길 것 줄 [내 일 아님]),
+//   [보낼 곳…] 하위 창(공용 고르기 창) = [업무 노트에][가족 노트에][일정으로][다른 노트에](notice-box.mjs NB_ROW_ACTS·forgetMenu 한 표).
+//   줄 버튼·메뉴 항목·하위 창 항목은 같은 길 rowAct 하나.
 // - FORGET-참고함(2026-11-29 사용자 결정 "참고함은 무시와 구분하기 위한 개념. 도움은 됐다는 소리. 무시는 도움도 안 됐다는 소리. 조직 사업 삭제 잘 안 씀"):
 //   [참고함] = 옮기진 않지만 알려 준 게 도움이 됨. 줄이 빠지고 '참고했어요' + [되돌리기]. 저장은 출처마다 [무시]와 다른 값(후보: 결과 기록 noted,
 //   소식: 상태 noted, 가족: 상태 noted, 업데이트: [이미 함]과 같은 보류). AI 찾기(서버)는 결과 기록 noted를 '이런 건 알려 주면 도움' 예시로 읽는다(가족 줄은 그 기록을 남기지 않음).
@@ -21,14 +22,15 @@
 // - FORGET-업무노트(2026-11-28 사용자 결정 "아예 업무 노트로·가정 노트로 나눠 달라"): 줄의 [노트로] 자리는 [업무 노트에]·[가족 노트에](NB_NOTE_ACTS).
 //   고르기 창 없이 그 노트(family-note-send.js addLineHere — 업무 노트, 가족 '잊지 말기' 노트) 맨 아래에 '☐ 내용 (출처 날짜)' 한 줄을 더하고 그 줄을 처리한 것으로 뺀다.
 //   되돌리기는 노트의 그 줄까지 뺀다. 가족 줄은 [가족 노트에]만(가족 줄은 업무 노트로 보내지 않음), [가족 노트에]는 가족 기능(서버 family)이 있을 때만.
-//   노트를 골라 넣는 옛 길(노트 창)은 줄 ⋯ [다른 노트에]로 남는다.
+//   노트를 골라 넣는 옛 길(노트 창)은 줄 ⋯ [보낼 곳…] → [다른 노트에]로 남는다.
 // 이 파일이 이 목록 자리의 유일한 renderer다. 기기 저장 없음.
 import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
 import {bindRowMenuInput} from './row-menu.js';
 import {rowDotsShown} from './input-kind.mjs'; // PCM2: 넓은 화면이면 줄 ⋯ 없이 줄 우클릭·꾹 누르기
 import {setHomeAsks} from './home-asks.js';
 import {openCandidates, forgetOpenCount} from './inbox-count.js';
-import {esc, rowHtml, groupHtml, menuActs, menuHtml, openFromMeta, plainText, NB_NOTE_ACTS} from './notice-box.mjs';
+import {esc, rowHtml, groupHtml, forgetMenu, menuHtml, sendHtml, openFromMeta, plainText, NB_NOTE_ACTS, NB_SEND_ACT} from './notice-box.mjs';
+import {createChoiceSheet} from './choice-sheet.js';
 import {listLine} from './family-note-send.mjs';
 import {waitHtml, emptyHtml} from './wait-state.js';
 import {viewPrefs, FORGET_GROUPS} from './view-prefs.js';
@@ -79,6 +81,18 @@ export {openCandidates};
 export const newestFirst = items => items.map((x, i) => [x, i]).sort((a, b) => String(b[0].at || '').localeCompare(String(a[0].at || '')) || a[1] - b[1]).map(([x]) => x);
 const taskTitles = () => (window.KPTUGoogleTasks?.peekTasks?.()?.tasks || []).filter(t => t?.status !== 'completed').map(t => t.title);
 
+// MU2-2 FORGET-보낼곳: 잊지 말기 줄 ⋯ [보낼 곳…] 하위 창 하나 — 처리 전 줄(이 파일)과 업데이트 줄(basket.js 줄 메뉴)이 같이 쓴다.
+// 창은 공용 고르기 창(choice-sheet.js: 폰은 누른 ⋯ 아래 작은 창·자리가 없으면 아래에서 올라오는 판, PC는 ⋯ 옆 작은 창, Esc·뒤로가기·바깥 누름으로 닫힘) 그대로.
+// send: forgetMenu().send, hint: AI가 고른 동작(창 안에서도 굵게), onPick(act)는 창이 닫힌 뒤(뒤로가기 기록 정리·초점 복귀 뒤) 불린다 — 줄 메뉴 항목과 같은 길.
+let sendSheet = null, sendNow = null;
+export function openForgetSend(trigger, {send = [], hint = '', onPick = () => {}} = {}) {
+  sendSheet ||= createChoiceSheet({id: 'forgetSendSheet', titleId: 'forgetSendSheetTitle', historyKey: 'kptuForgetSend', canOpen: () => !!sendNow, choices: async () => {},
+    render: () => ({title: '보낼 곳', html: sendHtml(sendNow?.send || [], sendNow?.hint || '')}),
+    onSelect: (kind, act) => { const pick = sendNow?.onPick; if ((sendNow?.send || []).some(it => it.act === act)) queueMicrotask(() => sendSheet.close().then(() => pick?.(act))); }});
+  sendNow = {send, hint, onPick};
+  return sendSheet.open('send', trigger);
+}
+
 // host: 줄을 그릴 <ul>(바깥 칸은 notice-box 'list' 톤). statusEl: 목록 아래 상태 줄.
 // updates(): {loading, items:[{id, at, body, meta, below, tail, attrs, open}]} — basket.js가 처리 전(미분류) 업데이트 줄 재료를 준다.
 // onUpdateAct(id, act, button): 업데이트 줄 버튼(task·event·note·note-work·note-family·done·noted·dismissed).
@@ -97,23 +111,24 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
   const byId = id => rows.find(r => r.id === id);
   const say = text => { status = text; paint(); };
 
-  // 줄 ⋯(처리 전 줄마다 하나 — 우클릭도 같은 메뉴). FORGET-줄단추정리(2026-11-29 사용자 결정): 맨 위 [할 일로][업무 노트에][가족 노트에](그 줄에 되는 것만,
-  // noteActsFor), 가는 줄 뒤 [일정으로][다른 노트에], 그 아래 챙길 것 줄만의 [내 일 아님]. 줄 버튼 [이미 함][참고함][무시]는 메뉴에 두지 않는다(notice-box.mjs menuActs 한 곳).
+  // 줄 ⋯(처리 전 줄마다 하나 — 우클릭·꾹 누르기도 같은 메뉴). MU2-2 FORGET-보낼곳: [할 일로][보낼 곳…], 챙길 것 줄만 가는 줄 뒤 [내 일 아님]
+  // (notice-box.mjs forgetMenu 한 표). 줄 버튼 [이미 함][참고함][무시]는 메뉴에 두지 않는다. [보낼 곳…] = 하위 창(openForgetSend) — 그 줄의 노트 갈래(noteActsFor)·[일정으로]·[다른 노트에].
   const rowKind = key => String(key || '').slice(0, 1);
+  const rowMenu = key => {
+    const kind = rowKind(key), c = kind === 'c' ? byId(key.slice(2)) : null;
+    return forgetMenu({notes: noteActsFor(kind, fOn), notMine: !!c && candidateSource(c) === 'todo'});
+  };
+  const rowHint = key => { const k = CSS.escape(key); return host.querySelector(`[data-nbx-row="${k}"][data-nbx-menu-hint],[data-nbx-row="${k}"] [data-nbx-menu-hint]`)?.dataset.nbxMenuHint || ''; }; // AI가 고른 버튼은 메뉴에서도 굵게
   const more = createAnchoredMenu({id: 'forgetRowMenu', className: 'radar-row-menu', label: '잊지 말기 줄 메뉴', historyKey: 'kptuForgetRowMenu',
     key: trigger => trigger.dataset.forgetMore, canOpen: trigger => !trigger.disabled, row: trigger => trigger.closest('[data-nbx-row]'),
-    render: key => {
-      const kind = rowKind(key), c = kind === 'c' ? byId(key.slice(2)) : null;
-      const k = CSS.escape(key), hint = host.querySelector(`[data-nbx-row="${k}"][data-nbx-menu-hint],[data-nbx-row="${k}"] [data-nbx-menu-hint]`)?.dataset.nbxMenuHint || ''; // AI가 고른 버튼은 메뉴에서도 굵게
-      return menuHtml({...menuActs({notes: noteActsFor(kind, fOn)}), hint,
-        extra: c && candidateSource(c) === 'todo' ? '<button type="button" class="row-act" data-forget-menu="not-mine">내 일 아님</button>' : ''});
-    },
+    render: key => menuHtml(rowMenu(key), {hint: rowHint(key)}),
     onAction: (button, active) => {
-      const key = active.trigger.dataset.forgetMore;
-      if (button.dataset.nbxMenuAct) { rowAct(key, button.dataset.nbxMenuAct, active.trigger); return; }
-      const c = rowKind(key) === 'c' ? byId(key.slice(2)) : null, act = button.dataset.forgetMenu;
+      const key = active.trigger.dataset.forgetMore, act = button.dataset.nbxMenuAct;
+      if (act === NB_SEND_ACT) { void openForgetSend(active.trigger, {send: rowMenu(key).send, hint: rowHint(key), onPick: a => rowAct(key, a, active.trigger.isConnected ? active.trigger : host.querySelector(`[data-forget-more="${CSS.escape(key)}"]`) || active.trigger)}); return; }
+      if (act !== 'not-mine') { rowAct(key, act, active.trigger); return; }
+      const c = rowKind(key) === 'c' ? byId(key.slice(2)) : null;
       if (!c || c.status !== 'open' || busy.has(c.id)) return;
-      if (act === 'not-mine') void notMine(c);
+      void notMine(c);
     }});
 
   function items() {
@@ -501,7 +516,7 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     paint();
   });
   const api = {refresh, paint,
-    // FORGET-줄단추정리: 업데이트 줄 ⋯(basket.js 메뉴) 맨 위 노트 갈래 — 이 목록 줄 버튼과 같은 판정(noteActsFor, 가족 기능 있을 때만 [가족 노트에]).
+    // 업데이트 줄 ⋯(basket.js 메뉴)의 [보낼 곳…] 하위 창 노트 갈래 — 이 목록 줄과 같은 판정(noteActsFor, 가족 기능 있을 때만 [가족 노트에]).
     noteActs: kind => noteActsFor(kind, fOn),
     // S70-57: 맨 위 칸 '잊지 말기에서 찾기'(basket.js registerScreenFind)가 부른다. 같은 글자면 다시 그리지 않는다.
     query: () => query, setQuery: (raw, {again} = {}) => { const next = String(raw ?? ''); if (next === query && !again) return; query = next; paint(); },

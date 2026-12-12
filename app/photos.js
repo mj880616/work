@@ -103,8 +103,8 @@ import {FOLDER_ROW_ORDER, FOLDER_ROW_LABEL} from './folder-row-menu.mjs'; // V91
 import {fillGestureArea, settleGestureAreas} from './gesture-fill.js';
 import {originKey} from './diary-list-model.mjs';
 import {SELECT_MAX, PAGE_SIZE, STAR_CHUNK, FILTER_TEXT, DOWNLOAD_MAX, SHARE_MAX, validTab, TABS, TAB_TEXT, validFilter, monthKey, prevMonth, nextMonth, groupByDay, dayHead, starPlan,
-  colsFor, stepPhotoCols, parsePhotoView, toItem, appendItems, durationLabel, monthBar, monthAt, parseMonth, monthLabelKo, yearTicks, yearLabels, RAIL_YEAR_GAP, RAIL_YEAR_LABEL_H, monthCursor, dayCursor, calendarFromDays, chunks, dragRange,
-  takeItems, putItems, DEFAULT_SORT, SORT_TEXT, sortCompare, sortByDay, sortChoices, photoViewValue, burstGroups} from './photos-model.mjs';
+  colsFor, stepPhotoCols, parsePhotoView, toItem, appendItems, durationLabel, monthBar, monthAt, parseMonth, monthLabelKo, yearTicks, yearLabels, RAIL_YEAR_GAP, RAIL_YEAR_LABEL_H, monthCursor, dayCursor, calendarFromDays, chunks,
+  takeItems, putItems, DEFAULT_SORT, SORT_TEXT, sortCompare, sortByDay, sortChoices, photoViewValue, burstGroups, burstCellIds, burstSpan} from './photos-model.mjs';
 import {word} from './brand/brand.mjs';
 import {setDragGhostImage} from './drag-ghost.js'; // S70-79 STD-끌기모양: 끄는 사진은 공용 이름 조각 하나
 import {installDragEdgeScroll} from './drag-edge-scroll.js';
@@ -1981,10 +1981,11 @@ function runBarItem(id, btn) {
 function selectMoreRows(group, on = true) {
   return PHOTO_BAR_MENUS.selectBar.more.flatMap(id => { const a = actAvail(id, group, on); return a.hidden ? [] : [{id, disabled:!!a.disabled && !a.why, ...(a.why ? {why:a.why} : {})}]; });
 }
-// PHOTO-연속묶기: [사진] 목록(찍은 날 순서·날 보기·찾는 중 아님·고르는 중 아님)에서만 연달아 찍은 사진을 대표 한 장 + 장수로 묶어 보인다.
+// PHOTO-연속묶기: [사진] 목록(찍은 날 순서·날 보기·찾는 중 아님)에서만 연달아 찍은 사진을 대표 한 장 + 장수로 묶어 보인다.
 // 보기만 묶는다 — 목록(items)·칸 번호·크게 보기 순서는 그대로라 대표를 누르면 크게 보기에서 묶음 안 사진이 이어서 넘어간다. 묶음 계산은 photos-model.mjs burstGroups 한 곳,
 // 칸에 칠하는 곳은 이 함수 하나(그릴 때마다 목록에서 다시 계산해 칠한다: 늦게 온 사진·출처가 묶음을 바꿔도 같은 결과).
-const burstOn = () => burst && tab === 'all' && level === 'day' && sortByDay(listSort()) && !photoQ && !select.active;
+// 요청 4179번: 고르는 중에도 묶음을 풀지 않는다(풀면 숨은 칸이 펼쳐져 꾹 누른 사진이 아래로 밀렸다). 대표 칸을 고르면 묶음 사진 모두(cellIds).
+const burstOn = () => burst && tab === 'all' && level === 'day' && sortByDay(listSort()) && !photoQ;
 let burstMap = null; // paintBursts가 마지막에 계산한 묶음(칸 이름 cellLabel이 읽음 — 별표 칠하기가 이름을 다시 써도 묶음 안내가 남게)
 function paintBursts() {
   const list = body.querySelector('[data-photos-list]');
@@ -2003,6 +2004,8 @@ function paintBursts() {
     if (item) b.setAttribute('aria-label', cellLabel(item, isStarred(item)));
   });
 }
+// 칸 하나가 고르는 사진들: 묶음 대표 칸 = 묶음 사진 모두, 나머지 = 그 한 장(규칙은 photos-model.mjs burstCellIds 한 곳).
+const cellIds = id => burstCellIds(burstMap, id);
 function paintSelect() {
   paintBursts();
   const on = select.active && tab !== 'calendar', inTrash = tab === 'trash';
@@ -2012,7 +2015,7 @@ function paintSelect() {
   const list = shownList();
   root.querySelectorAll('[data-photos-open]').forEach(b => {
     const item = list[cellIndex(b)];
-    const picked = on && !!item && select.has(item.id);
+    const picked = on && !!item && cellIds(item.id).every(id => select.has(id));
     b.classList.toggle('is-picked', picked); b.classList.toggle('photo-picked', picked); // S69-24: 고른 칸 표시는 공용(base-ui.css 'UI-사진고르기표시')
     if (on) b.setAttribute('aria-pressed', String(picked)); else b.removeAttribute('aria-pressed');
   });
@@ -2036,7 +2039,7 @@ function paintSelect() {
   if (rail) paintRail();
 }
 const pickedItems = () => shownList().filter(x => select.has(x.id));
-function startSelect(item) { if (fsel.stop()) paintFolderPick(); select.start([item.id], item.id); paintSelect(); }
+function startSelect(item) { if (fsel.stop()) paintFolderPick(); select.start(cellIds(item.id), item.id); paintSelect(); }
 async function starPicked() {
   const all = pickedItems(), can = all.filter(x => x.kind !== 'gdrive');
   if (!can.length) { notify('구글 드라이브 사진은 아직 별표를 못 해요.'); return; }
@@ -2441,7 +2444,7 @@ body.addEventListener('pointerdown', e => {
     // 원인(사실): 선택 모드에서는 꾹 누르기 타이머가 없어 떼면 보통 누르기(고름 ↔ 풂)가 되어, 고른 사진을 다시 꾹 누르면 풀렸다. 그대로 끌면 이어 고르기(더하기).
     if (e.pointerType !== 'mouse') hold = {b, x:e.clientX, y:e.clientY, timer:setTimeout(() => {
       hold = null; if (!drag || drag.on || drag.anchor !== item.id) return;
-      ateClick = true; navigator.vibrate?.(15); select.hold([item.id]); paintSelect();
+      ateClick = true; navigator.vibrate?.(15); select.hold(cellIds(item.id)); select.anchor = item.id; paintSelect();
       drag.base = new Set(select.items); drag.add = true; drag.held = true;
     }, HOLD_MS)};
     return;
@@ -2467,7 +2470,7 @@ function dragTo(x, y) {
   const el = document.elementFromPoint(x, y)?.closest?.('[data-photos-open]');
   const item = el && root.contains(el) ? itemOf(el) : null;
   if (!item) return;
-  const span = dragRange(shownList().map(i => i.id), drag.anchor, item.id), next = new Set(drag.base);
+  const span = burstSpan(shownList().map(i => i.id), drag.anchor, item.id, burstMap), next = new Set(drag.base);
   for (const id of span) { if (drag.add) next.add(id); else next.delete(id); }
   select.items = next; paintSelect();
 }
@@ -3914,7 +3917,7 @@ const photoMenu = createAnchoredMenu({id:'photosPhotoMenu', className:'od-link-m
     const it = itemOf(trigger); if (!it) return;
     // 고른 사진 위에서 연 메뉴는 고른 것 모두, 아니면 그 사진 하나.
     const group = select.active && select.has(it.id) ? pickedItems() : [it];
-    if (b.matches('[data-pm-select]')) { if (!select.active) startSelect(it); else { select.add(it.id); paintSelect(); } return; }
+    if (b.matches('[data-pm-select]')) { if (!select.active) startSelect(it); else { for (const id of cellIds(it.id)) select.add(id); paintSelect(); } return; }
     // S48-56: 우클릭 [별표]·[공유]·[일기에 넣기] = 고른 사진 아래 줄과 같은 동작(고르지 않은 사진이면 그 한 장만 골라서).
     // SHARE-노트로(2026-11-28 사용자 결정): 사진 '업데이트로 보내기'(잊지 말기로 보냄)는 없앴다.
     if (b.matches('[data-pm-star],[data-pm-share],[data-pm-diary]')) {
@@ -4323,7 +4326,11 @@ root.addEventListener('click', event => {
   if (b.matches('[data-photos-open]')) {
     if (ateClick) { ateClick = false; return; }
     const item = itemOf(b); if (!item) return;
-    if (select.active) { if (event.shiftKey) select.range(shownList().map(x => x.id), item.id); else select.toggle([item.id]); paintSelect(); return; }
+    if (select.active) {
+      if (event.shiftKey && select.anchor != null) { for (const id of burstSpan(shownList().map(x => x.id), select.anchor, item.id, burstMap)) select.add(id); }
+      else { select.toggle(cellIds(item.id)); select.anchor = item.id; }
+      paintSelect(); return;
+    }
     if (tab === 'trash') return startSelect(item);
     return openViewer(cellIndex(b));
   }

@@ -256,3 +256,194 @@ claude.ai ─도구 호출(위임 열쇠)─▶ mcp-read ─같은 열쇠 그대
 - `mcp-read`: 허용되면 도구 30개(첨부 2개 더), 첨부 도구는 `basket-files?action=mcp-attach`로 같은 열쇠를 넘김(서버 키 없음), 첨부 도구만 12 MB까지·다른 도구는 64 KB에서 413, base64 모양·크기 검사.
 - DB(빈 PostgreSQL): 확인 함수 거절 경우들, 상한(하루 30개), commit은 authenticated가 못 부름·같은 판일 때만·기록 채움, 1판 되돌리기 함수가 `attach` 행 거절, 첨부 되돌림 표시는 파일이 빠진 뒤에만·위임 열쇠 거절, dry-run·apply·rollback 뒤 카탈로그 같음, L1 20개·되돌리기.
 - 화면: 첨부 줄 모양(개수·크기), [되돌리기]가 `trash-file` → `app_mcp_attach_undone` 순서로 부름.
+
+## 12. 전면 확장 (MCX, 요청 #4189 — 사용자 결정 2026-12-12 09:30)
+
+📱 폰 가능 — 설계 + 코드. DB 적용·Edge 배포는 CC(★DB 적용 CC★·★Edge CC★).
+
+- 3판: 2026-12-12, Claude Code 웹(예약 작업 세션). 기준 main `3e58036`(#4209). 조사 문서 [claude-chat-instead-of-api.md](claude-chat-instead-of-api.md)(PR #4194) 뒤.
+- 사용자 결정 원문(요청 #4189 댓글 '사용자 결정(12/12 09:30)'): "모든 입력 가능한 곳으로 클로드를 열어 그리고 대화에서 시킬 수 있게 다른 클로드 계정으로 가능하게" · 읽기: "걍 다 읽게 해 뭘 새삼스레" · 목록: "PR에 둬 현황판 / 목록 받을 필욘 없어 모든 걸 가능하게 할 거라 / (앱 설정 목록) 굳이?"
+- **이 절의 표(12.2)가 'Claude로 할 수 있는 일' 목록의 원본이다.** 연결 안내 글·앱 설정에는 목록을 싣지 않는다(사용자 결정). CC 현황판에는 이 절 주소만 건다.
+- 표기: **사실**은 저장소에서 확인, **추정**은 운영 확인 필요(웹 세션이라 운영 DB를 보지 않음). 앞 1~11절은 그대로 두고, 이 절이 '어디까지 여나'만 넓힌다.
+
+### 12.1 바꾸지 않는 것 (1.2·5절 그대로)
+
+1. 위임 열쇠(Supabase OAuth `client_id` 있음)만. 서버 만능 열쇠 없음. `mcp-read`는 서버 키를 읽지 않는다.
+2. 사용자가 이 대화에서 직접 시킨 쓰기만(`WRITE_RULE`, 도구 설명 끝). 한 호출에 한 건. 1분 10번·하루 100번(쓰기 묶음 전체를 함께 셈).
+3. 주인만: 작업공간은 문지기가 열쇠의 `auth.uid()`로 정하고 입력으로 받지 않는다. 기존 owner RLS·휴지통 restrictive 정책·출처 검사 트리거를 약화하지 않는다(도구 함수는 SECURITY INVOKER).
+4. 지우기는 **휴지통만**(되살릴 수 있는 것만). 휴지통이 없는 기록은 '지우기 도구 없음'으로 둔다. 완전 삭제·휴지통 비우기 도구 없음.
+5. 고치기·옮기기·휴지통은 **읽은 판 확인**(`base_version`) 필수. 다르면 `CHANGED`.
+6. 모든 쓰기는 기록 1행(내용 없음) + 고치기 전 값(30일) → 화면 'Claude가 수정한 것'에서 [되돌리기].
+7. 허용 표 `mcp_write`(SQL로만)·연결 스위치·쓰기 스위치·[모든 연결 끊기]·허용 클라이언트 그대로.
+
+### 12.2 전수 표 — 앱에서 사람이 입력·고치기·지우기 하는 곳
+
+조사: `app/`·`supabase/migrations`·`supabase/functions` 전수(2026-12-12, 사실). '도구'는 지금 `mcp-read` 쓰기 묶음(4절·11절)에 있는지. '계획'은 12.5 줄 세우기의 PR 번호(①~⑦). 지우기 칸의 '휴지통'은 DB 휴지통(`app_trash_restore` 종류), 'Drive 휴지통'은 Edge가 Drive 파일을 함께 바꾸는 길이다.
+
+| # | 기록(화면 이름) | 표·쓰기 길(사실) | 지우기 | 판 칸 | 도구 | 계획 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 노트 | `app_notes` kind `note` REST | 휴지통(`note`) | `updated_at` | **있음**(만들기·고치기·휴지통·첨부) | 기록 노트(`record_kind` 있는 노트)는 지금처럼 `app_record_note_save` 길만 — 쓰기 도구에서 뺌 확인(⑦ 시험) |
+| 2 | 업데이트 | `app_notes` kind `basket` REST | 휴지통(`note`) | `updated_at` | **있음** | — |
+| 3 | 업무일지 줄 | `app_notes` kind `work` 하루 1행 | 줄 빼기(행이 비면 지움 — 휴지통 없음) | `updated_at` | **더하기만** | ⑦ 줄 고치기(판 확인). 줄 지우기는 휴지통이 없어 **도구 없음** |
+| 4 | 하루 기록(일기) | `app_notes` kind `diary` REST, 사진은 Edge | 영구(사진 Drive 휴지통) | `updated_at` | 없음(D-W3) | ⑦ 일기 글 더하기·고치기(지우기 없음). 앱 잠금 '일기'면 `LOCKED` 그대로 |
+| 5 | 노트 속성·태그 | `app_notes.props`·본문 `#태그` | 칸 값 | `updated_at` | 태그는 본문 고치기로 | ⑦ 속성 값 고치기(폴더 속성 정의 안의 값만) |
+| 6 | 노트 폴더 | `app_note_folders` REST + RPC(색·정렬·속성 정의) | 영구(안의 노트는 위로) | 없음 | 없음 | ⑦ 만들기·이름 바꾸기. 지우기는 휴지통이 없어 **도구 없음**. 잠금은 화면만 |
+| 7 | 보드·보드 폴더 | `app_note_boards`·`app_note_board_folders` | 영구 | 없음 | 없음 | ⑦ 만들기·이름 바꾸기만 |
+| 8 | 보드 상자·사진 칸·연결선 | `app_note_board_texts`·`_links` | 영구 | 없음 | 없음 | ⑦ 상자 글 더하기·고치기(자리는 화면이 정함). 지우기 도구 없음 |
+| 9 | 보드 그림·파일 칸 | `app_notes` + Edge `basket-files` | 행 지움 | `updated_at` | 첨부만 | — |
+| 10 | 노트 서식(템플릿) | `app_note_templates` | 영구 | `updated_at` | 없음 | ⑦ 만들기·고치기 |
+| 11 | 메모(노트·자료·저장한 글에 다는 짧은 글) | `app_memos` REST | 영구 | `updated_at` | 없음 | ⑦ 메모 남기기·고치기. 지우기 도구 없음 |
+| 12 | 밑줄 | `app_news_highlights` | 영구 | `updated_at` | 없음 | ⑦ 밑줄 메모 고치기만(밑줄 자리는 화면에서) |
+| 13 | 읽을 거리·저장한 글·그 폴더 | `app_reading_items`·`app_reading_folders` | 영구(휴지통 설계 4순위) | `updated_at` | 없음 | ⑦ 저장하기(주소)·폴더 옮기기. 지우기 도구 없음 |
+| 14 | 뉴스 키워드·스크랩 폴더 | `app_news_keywords`·`app_news_folders`·`app_outside_sources` | 영구 | 일부 | 없음 | ⑦ 키워드 더하기·빼기는 **지우기가 영구라 더하기만** |
+| 15 | 담당조직 기록 | `app_suborganization_updates` REST | **휴지통(`org_record`)** — 20261208200000 뒤 사실(3.1의 "휴지통 칸 없음"은 옛 사실) | `updated_at` | **있음**(더하기·고치기) | ⑦ 휴지통 도구(`web2_trash` 종류 `org_record`) |
+| 16 | 담당조직 메모·타임라인 | `app_suborganization_status_items`·`_timeline` | 휴지통(`org_record`) | 미확인 | 없음 | ⑦ 더하기·고치기·휴지통 |
+| 17 | 담당조직 자체(이름·유형·담당·소속·쟁의 단계) | `app_suborganizations` 외 4표 | 조직은 휴지통(`organization`) | `updated_at` | 없음 | ⑦ 이름·유형·쟁의 단계 고치기·만들기. 조직 휴지통은 하위 묶음이 크게 숨어 **도구 없음**(화면에서) |
+| 18 | 주요 인물·지금 상황 표 | `app_org_key_people`·`app_org_status_rows` | 영구 | `updated_at` | 없음 | ⑦ 더하기·고치기 |
+| 19 | 사업 기록 줄(사업 보고 한 줄) | `app_business_records` REST | 지금 영구 → #4164 뒤 휴지통(`project_record`) | `updated_at` | **있음**(더하기·고치기) | #4164 적용 뒤 ③에서 휴지통 도구 |
+| 20 | 사업 '지금 상황'(주마다) | `app_business_now` | 없음 | `updated_at` | 없음 | ③ 고치기 |
+| 21 | 사업영역 진행 기록·진행상황 | `app_project_progress_updates`·`_workstreams` | #4164 뒤 휴지통(`project_record`) | 미확인 | 없음 | ③ 더하기·고치기·휴지통(#4164 뒤) |
+| 22 | 사업영역 주요 일정(milestone) | `app_project_milestones` + Google 일정 동기 | 영구(Google 일정도) | 미확인 | 없음 | **도구 없음** — Google 일정 동기 경로라 Google Calendar 커넥터로 일정을, 앱 연결은 화면에서 |
+| 23 | 사업영역 모듈·섹션·블록 | `app_project_modules`·`_sections`·`_blocks` | 영구 | 미확인 | 없음 | ③ 블록 글 고치기만 |
+| 24 | 프로젝트(사업)·사업영역 자체 | `app_spaces` REST | 휴지통(`project`, 하위 묶음) | `updated_at` | 없음(읽기만) | ③ 만들기·이름·설명 고치기. 휴지통은 하위 묶음이 크게 숨어 **도구 없음** |
+| 25 | 사업 보고(보고 한 건)·회의 | `app_meetings` REST + `app_record_note_save` | 휴지통(`report`) | `updated_at` | 없음(읽기만) | ③ 보고 글 더하기·고치기·휴지통. 녹음·글 변환(Edge)은 **도구 없음** |
+| 26 | 주간 보고 초안 | `app_weekly_exec_requests`(주마다 1행 draft)·`app_weekly_org_lines`·`_forms`·`_own_drafts` | 영구(행) | `draft_saved_at`·`updated_at` | 없음 | ② 초안 읽기·고치기(임시 저장과 같은 판 확인). 확정·보내기·한글 파일 만들기는 **도구 없음**(바깥 행동) |
+| 27 | 업무일지 AI 초안·보고 스냅샷·줄 표시 | `app_journal_drafts`·`app_report_snapshots`·`app_report_line_marks` | 영구 | 일부 | 없음 | ② 줄 표시(보고에 넣기/빼기)만 |
+| 28 | **자료실 자료** 제목·한 줄 설명·날짜·출처·태그 | `app_documents` REST PATCH | (29번) | `updated_at` | 없음 | **① 고치기**(12.4) |
+| 29 | 자료실 자료 사업영역·담당조직·보고 달기 | `app_documents.project_id`·`organization_id`·`meeting_id` | — | `updated_at` | 없음 | ③ 사업영역 달기·떼기(①과 같은 함수에 칸만 더함) |
+| 30 | 자료실 자료 올리기·지우기·Drive 이름 | Edge `document-actions`·`library-files`(DB 행 + Drive) | DB 행 영구 + Drive 휴지통(DB 휴지통 종류 `document`는 설계만) | — | 없음 | 올리기는 ⑥(첨부 길 11절과 같은 모양 — Edge). 지우기는 DB 휴지통 종류 `document`가 생긴 뒤. 그 전엔 **도구 없음** |
+| 31 | **자료실 폴더**(만들기·이름·옮기기) | `app_library_folders` REST, 자료↔폴더 `app_library_folder_items` | 휴지통(`library_folder`, 하위 묶음) | 없음 | 없음 | **① 만들기·이름 바꾸기·자료 옮기기**(12.4). 폴더 휴지통은 하위 묶음이 크게 숨어 **도구 없음**(화면에서) |
+| 32 | 첨부(노트·업데이트) | Edge `basket-files`·`document-actions` | Drive 휴지통 | `updated_at` | **있음**(붙이기 2개) | 떼기는 화면 |
+| 33 | 사진 찾는 말·메모 | `app_photo_words`(+`_skips`) REST + RPC `app_photo_word_learn` | 직접 말 영구·자동 말 숨김 | `updated_at` | 없음 | ④ 찾는 말 더하기·자동 말 숨기기 |
+| 34 | 사진 설명(Drive 설명 칸) | Edge `gdrive-photos` `desc-set` | — | Drive | 없음 | ⑥(Edge 길) |
+| 35 | 사진 앨범(묶음) | `app_photo_tags`·`_tag_items` REST | 영구(사진 남음) | `updated_at` | 없음 | ④ 앨범 만들기·이름·사진 넣기/빼기. 앨범 지우기는 **도구 없음** |
+| 36 | 사진 사람 이름 | `app_photo_people` 등(폰 앱) | 영구(추정) | 미확인 | 없음 | ④ 이름 고치기(운영자 기능 `photo_people` 계정만) |
+| 37 | 사진 찍은 날·위치 고치기 | 폰 앱·Edge(`app_photo_info_edits`) | — | — | 없음 | ⑥(Edge 길) |
+| 38 | 가족 기록·가족 노트 | 가족 기록 표·`app_notes` metadata `family_*` | 노트와 같음 | `updated_at` | 없음(읽기만) | **금지 유지(사용자 확인 중)** — 12.3 |
+| 39 | AI 재료에서 뺀 노트(`ai_export_allowed=false`) | `app_notes` | — | — | 거절(`LOCKED`) | **금지 유지(사용자 확인 중)** — 12.3 |
+| 40 | 통화(이름·요약·옮기기)·녹음 | `app_call_*` RPC `app_call_edit`·`app_call_move`, `app_meeting_recordings` | 숨김 | `updated_at` | 없음(읽기만) | **금지 유지(사용자 확인 중)** — 12.3 |
+| 41 | 텔레그램 원문(상태·보낸 이 이름) | `app_feed_items` RPC `app_feed_set_state`·`app_tg_sender_set_name` | 휴지통 선반 | `updated_at` | 없음(읽기만) | **금지 유지(사용자 확인 중)** — 12.3 |
+| 42 | 원장 | `app_ledger_*`(서버 AI 자동 기록만) | — | — | 없음 | **금지 유지(사용자 확인 중)** — AGENTS.md 2절 |
+| 43 | 할 일·일정 | **Google 원본**(Edge `google-tasks`·`google-calendar`) | Google | Google | 앱 도구 아님 | **금지 유지** — Claude의 Google Calendar·Google Tasks 커넥터로 한다(같은 Google 계정으로 연결). 앱 쪽 연결 줄(`app_task_attachments` 등)은 화면 |
+| 44 | 할 일 후보(레이더)·규칙 | `app_todo_*` REST | 영구 | 없음 | 없음 | ⑦ 후보 상태(받기·내 일 아님)만 |
+| 45 | 공유 페이지·블로그 | `app_share_pages`·`app_blog_*` REST | 공유 페이지 휴지통(`share_page`), 블로그 영구 | `updated_at` | 없음 | **도구 없음** — 바깥에 공개되는 행동(보내기·공유)이라 '바깥 행동을 한 흐름으로 자동 연결하지 않는다' 원칙. 블로그 글 초안 고치기만 ⑦에서 검토 |
+| 46 | 내 프로필·화면 설정·메뉴 배치·분류 이름 | `app_profiles` `view_prefs`(DB 검사)·`document_categories`·`meeting-name-sorts` | 칸 값 | `updated_at` | 없음 | ⑦ 분류 이름·메뉴 이름 고치기. **Claude 연결 설정(`app_mcp_settings`)·허용 표는 도구 없음**(위임 열쇠로 못 바꿈 — 1.2-6) |
+| 47 | [파일] 상자(구글 드라이브·원드라이브 파일) | Edge `workspace-drive`·`cloud-files` | 각 클라우드 휴지통 | 클라우드 | 없음 | Claude의 Google Drive 커넥터로 한다(원드라이브는 커넥터가 있으면 그것으로). 앱 도구 없음 |
+| 48 | 휴지통 화면(되살리기·영구 삭제) | RPC `app_trash_*` | — | — | `web2_trash`(노트·업데이트) | 되살리기만 ⑦(`app_trash_restore`). 영구 삭제·비우기는 **도구 없음** |
+| 49 | 신고·AI 평가·연결 줄·잊지 말기 | `app_feedback` 등 | 영구 | 일부 | 없음 | 연결 줄 확인(`app_basket_confirm_links`)만 ⑦ |
+
+- '도구 없음'으로 남는 것의 이유는 세 가지뿐이다: ① 휴지통이 없어 지우면 되살릴 수 없음(12.1-4), ② 바깥에 보내지거나 공개되는 행동(보내기·공유·블로그 공개·한글 파일 보내기), ③ 원본이 Google·클라우드라 Claude의 Google·Drive 커넥터가 맞음. 휴지통이 새로 생기면(`document`·`reading`·`project_record`) 그 PR에서 휴지통 도구를 더한다.
+- 기록 노트(담당조직 기록·사업 보고와 거울로 이어진 노트, `record_kind`)는 노트 도구로 고치지 않는다 — 기록 쪽 도구(15·25번)로만(지킴이 트리거와 같은 원칙).
+
+### 12.3 금지 목록 — 이번에 풀지 않음
+
+- 원장·가족 기록·AI 재료에서 뺀 노트·통화·녹음·텔레그램 원문 쓰기, 할 일·일정의 앱 도구: **금지 유지(사용자 확인 중)**. 이 지시서(12/12 09:30 결정 기준)는 "이번에 풀지 않는다 — CC가 사용자에게 따로 묻는다"이다.
+- 알고 있는 것(사실): 요청 #4189에 그 뒤 댓글 '사용자 결정(12/12 09:35) — Claude 쓰기·읽기 금지 목록 모두 풂'이 올라와 있다. 이 세션은 그 결정을 적용하지 않는다(AGENTS.md 2절 원장·Claude 쓰기 예외 문장 변경이 함께 필요하고, 지시서가 CC 확인으로 남겼다). **CC가 그 결정을 확정하면** 별도 PR(⑧)로: AGENTS.md 2절 문장, 문지기의 `LOCKED` 조건(가족·AI 제외), 통화·녹음·텔레그램 쓰기 도구(운영자 기능 `calls`·`telegram` 계정만, 서버 허용 표 그대로), 읽기 쪽 AI 제외 노트 빼기 해제를 한 번에 바꾼다.
+- 할 일·일정은 원본이 Google이다(정보 원본 규칙). 풀려도 앱 도구가 아니라 **Claude의 Google Calendar·Google Tasks 커넥터**로 한다(같은 Google 계정으로 연결하면 WORK ON+ 화면에 그대로 보임).
+
+### 12.4 읽기 — 모두 켜짐 (사용자 "다 읽게")
+
+- 영역 스위치 기본값(사실, migration): `area_diary`·`area_calls`·`area_recordings`·`area_basket`·`area_telegram` = **켜짐**, `area_family` = **꺼짐**. 가족 방은 12.3 금지 목록(가족 기록)과 같이 **이번에 바꾸지 않는다**(사용자 확인 중). 그래서 이번 PR들에는 읽기 쪽 DB 변경이 없다.
+- 앞으로 새 읽기 영역은 **기본 켜짐**으로 만든다(규칙). 이미 사용자가 화면에서 끈 영역은 그대로 둔다(사용자 값).
+- 새 쓰기 도구가 닿는 기록은 읽기도 함께 연다: 자료실 찾기(①의 `web2_library_find`), 주간 보고 초안 읽기(②) — 쓰기 묶음 안의 '고치기 전 읽기' 도구로 둔다(읽기 문지기·L1 변경 없음).
+- 앱 잠금(일기·텔레그램 등)·잠근 노트 폴더는 읽기·쓰기 모두 그대로 막는다(사용자가 앱에서 직접 켠 잠금).
+
+### 12.5 다른 Claude 계정에서 같은 연결 쓰기
+
+확인(사실, 코드·설정 문서):
+
+| 고리 | 어디 | 다른 Claude 계정에서 |
+| --- | --- | --- |
+| 되돌아올 주소 | Supabase OAuth 클라이언트 "Claude"의 되돌아올 주소 `https://claude.ai/api/mcp/auth_callback` 정확히 일치(읽기 설계 4.5), 동의 화면 `CLAUDE_CALLBACK`(`app/mcp-read-model.mjs`) | claude.ai 웹·데스크톱 앱·폰 앱의 커넥터는 계정과 상관없이 같은 주소로 돌아온다 → **그대로 됨**. Claude Code(터미널, `localhost` 되돌아올 주소)는 거절 — 이번 범위 밖 |
+| 클라이언트 | 공개 클라이언트 1개(PKCE), 자동 등록(DCR) 꺼짐, 클라이언트 ID는 커넥터 고급 설정에 넣음 | 다른 계정에서도 **같은 클라이언트 ID**를 넣으면 됨. 새 클라이언트 등록 불필요 |
+| 동의 화면 | `app/oauth-consent/` — WORK ON+ 로그인 상태, 작업공간 owner 하나, 설정 행 있음, 클라이언트 이름 Claude, 되돌아갈 곳 claude.ai | 동의 화면에서 **WORK ON+(구글) 로그인을 같은 사람 계정으로** 하면 같은 `auth.uid()` → 같은 작업공간 |
+| 문지기 | `allowed_client_id`(작업공간 설정 행)·연결 스위치·`revoked_before`·`mcp_write`(작업공간 기준)·쓰기 스위치 | 모두 작업공간 기준이라 Claude 계정이 바뀌어도 **같은 사람 로그인이면 그대로**. 서버 만능 열쇠·새 권한 없음 |
+| 상한·기록 | 1분 10번·하루 100번, `app_mcp_write_log` | 두 Claude 계정이 **같은 상한을 나눠 씀**. 기록에 어느 계정인지 칸이 없음 |
+| 연결 끊기 | [모든 연결 끊기](`revoked_before`) | 모든 계정의 연결이 함께 끊김(하나만 끊는 칸은 없음) |
+
+- **막히는 곳 없음**(코드·설정 기준, 추정: 운영 OAuth 서버가 지금 켜져 있어야 한다 — 읽기 설계 13절에서 한 번 껐다가 3판 시험 뒤 다시 켰다. CC가 대시보드에서 'OAuth Server 켜짐'만 확인).
+- 고칠 것 두 가지(보안을 낮추지 않는 편의):
+  1. 동의 화면 글 "읽기만 해요. 쓰기·삭제·보내기는 할 수 없어요"가 쓰기 허용 계정에서는 틀린 말이다(사실, `app/oauth-consent/consent.js`). → ⑦ 화면 PR에서 쓰기 스위치가 켜진 작업공간이면 "읽기와, 내가 대화에서 시킨 쓰기(지우기는 휴지통만)"로 고친다(판정은 서버 값, 화면 숨김 아님).
+  2. 'Claude가 수정한 것' 목록에서 어느 연결이 했는지 모름 → 기록에 위임 열쇠의 세션 번호(`session_id`, 내용 아님)를 남기고 화면은 '연결 1·연결 2'로만 보인다. 연결 하나만 끊기는 다음 판(지금은 [모든 연결 끊기]).
+- 사람이 할 일(다른 Claude 계정에서, 한 단계씩):
+  1. 그 Claude 계정으로 claude.ai 로그인 → 설정 → 커넥터 → [커스텀 커넥터 추가].
+  2. 이름 'WORK ON+', 주소는 지금 계정과 같은 연결 주소(CC가 알려 줌).
+  3. [고급 설정] → OAuth 클라이언트 ID: 지금 계정과 같은 값(CC가 알려 줌). 비밀값 칸은 비워 둔다.
+  4. [추가] → [연결] → WORK ON+ 화면이 열리면 **같은 구글 계정**으로 로그인 → 동의 화면에서 '되돌아갈 곳 claude.ai' 확인 → [허락].
+  5. 그 계정의 커넥터 도구 권한에서 쓰기 도구는 "매번 묻기"로 둔다(9절과 같음).
+  6. 팀·기업용 Claude 계정이면 조직 관리자가 커스텀 커넥터를 막았을 수 있다 — 그때는 관리자가 조직 커넥터로 추가해야 한다(Claude 쪽 설정, 우리 서버와 무관).
+
+### 12.6 구조 — 묶음마다 함수 하나, 입구는 하나
+
+- 위임 열쇠가 부를 수 있는 RPC는 지금처럼 `app_mcp_write`·`app_mcp_write_tools`·`app_mcp_attach_check`뿐이다(**L1 허용 목록을 넓히지 않는다** — SQL Editor 단계가 늘지 않음).
+- ① PR에서 `public.app_mcp_write`를 **한 번만** 다시 만들어 맨 앞에 갈래 하나를 둔다: 도구 이름이 `private.app_mcp_write_ext_tools()`(고정 이름 목록) 안에 있으면 `private.app_mcp_write_ext(도구, 입력)`로 보낸다. 그 함수는 이름별 `case`로 **도구마다 `private.app_mcp_w_<도구>(jsonb)` 함수 하나**(SECURITY INVOKER, `search_path ''`)를 부른다. 동적 SQL 없음.
+- 도구 함수는 `private` 스키마라 REST로 바로 부를 수 없고(PostgREST는 `public`만), 첫 줄에 문지기(`private.app_mcp_write_gate`)를 부른다. 문지기는 ① PR에서 한 번 다시 만들어 고정 목록 + `app_mcp_write_ext_tools()` 목록을 받는다.
+- 다음 PR(②~⑦)은 `app_mcp_write`·문지기를 다시 만들지 않는다: 도구 함수 추가 + `app_mcp_write_ext_tools()`·`app_mcp_write_ext()`(짧은 함수 둘) 교체 + 기록 표 검사 + Edge 도구 정의만.
+- 기록 표 `app_mcp_write_log`의 도구·종류 검사는 ① PR에서 도구 목록을 늘리는 방식 그대로(이름 고정 목록, 모양 검사로 바꾸지 않음). 동작에 `move` 하나 더한다.
+- 되돌리기: 기존 `public.app_mcp_write_undo`는 바꾸지 않는다(#4164가 같은 함수를 바꾸는 중 — 겹치지 않게). 새 묶음의 되돌리기는 `public.app_mcp_write_undo_ext(기록 id)`(INVOKER, 화면 전용 — 위임 열쇠 거절, L1 목록 밖) 하나에 묶음별 갈래로 둔다. 화면은 기록의 종류로 둘 중 하나를 부른다.
+
+### 12.7 ① 자료실 (첫 구현 PR)
+
+| 도구 | 입력 | 하는 일 | 동작(기록) |
+| --- | --- | --- | --- |
+| `web2_library_find` | `query`(100자, 띄어쓰기 낱말 모두 포함), `folder`(선택, 이름), `limit`(1~30) | 제목·파일 이름·한 줄 설명·태그에서 찾기. 줄마다 id·제목·파일 이름·폴더 이름·판(`updated_at`). 내용(파일 글자)은 돌려주지 않음 | read |
+| `web2_library_edit` | `document_id`, `base_version`, `title`(200)·`description`(한 줄, 300)·`document_date`·`source`(100)·`tags`(10개×30자) 중 하나 이상 | 자료 정보 고치기. 제목을 바꾸면 화면 [수정]과 같이 `auto_classified=false`·`classification_note='사용자 수정'`·`field_origin.title='user'`(AI 자동 정리가 다시 바꾸지 않게). Drive 파일 이름은 바꾸지 않음 | edit |
+| `web2_library_move` | `document_id`, `base_version`, `folder`(폴더 이름 또는 id, 빈 값 = 폴더 밖) | 자료를 폴더로 옮기기(`app_library_folder_items` 한 줄) | move |
+| `web2_library_folder_create` | `name`(1~40자, 자료실 규칙), `parent`(선택, 이름 또는 id) | 새 폴더(정렬은 맨 끝) | create |
+| `web2_library_folder_rename` | `folder`(이름 또는 id), `name` | 폴더 이름 바꾸기 | edit |
+
+- 이름으로 고를 때 같은 이름이 둘 이상이면 `AMBIGUOUS`(id로 다시). 휴지통 폴더는 보이지 않으므로 고를 수 없다(기존 숨김 정책·LIBX2 가드 그대로).
+- 판: 자료는 `app_documents.updated_at`. 폴더에는 판 칸이 없어(사실) 이름 바꾸기는 `folder` + 지금 이름이 같은지로 확인한다(그사이 바뀌면 `CHANGED`).
+- 드라이브: 자료실은 'DB = 드라이브 = 화면' 원칙(LIBX2). 위임 열쇠는 `workspace-drive`를 부를 수 없으므로(L3) **DB만 바꾸고**, 드라이브는 다음에 자료실을 열 때 서버 맞추기(`drive-mirror` `auto`, 기준은 DB — `_shared/library-mirror.mjs` '자료실만 바뀜 → 드라이브를 고친다')가 따라간다. 자료 옮기기는 맞추기의 '사람이 드라이브에서 옮김' 판정(`followTarget`)에 걸려 되돌려지지 않는지 시험으로 지킨다(①에서 `library-drive-mirror.test.mjs`에 경우 추가). 걸리면 ①에서 자료 옮기기를 빼고 보고한다.
+- 되돌리기(`app_mcp_write_undo_ext`): 고치기 → 고치기 전 칸, 옮기기 → 전 폴더(없었으면 줄 지움), 폴더 만들기 → 폴더 휴지통(DELETE → 휴지통 트리거, 안이 비었을 때만), 폴더 이름 → 전 이름. 그사이 바뀌었으면 `CHANGED`.
+- 지우기: 자료 지우기는 DB 휴지통 종류 `document`가 없어 **도구 없음**. 폴더 휴지통은 하위 묶음이 통째로 숨어 **도구 없음**(12.2 31번).
+
+### 12.8 줄 세우기 (PR 나눔)
+
+| 순서 | PR | 내용 | 정지 지점 | 앞뒤 |
+| --- | --- | --- | --- | --- |
+| 0 | 이 문서(설계 표) | 12절 | 없음(문서) | — |
+| ① | 자료실 | 12.6 구조 + 12.7 도구 5개 + 되돌리기 + 화면 'Claude가 수정한 것' 종류 이름 | ★DB 적용 CC★(migration + 짝 5개), ★Edge CC★(`mcp-read`) | 0 뒤 |
+| ② | 주간 보고 | 초안 읽기·고치기, 보고 줄 표시 | ★DB★·★Edge★ | ① 뒤(`app_mcp_write_ext*` 교체 줄 세우기) |
+| ③ | 사업영역 | 자료 사업영역 달기, 사업·지금 상황·진행 기록·블록 글, 사업 보고 글·휴지통, 사업 기록 휴지통 | ★DB★·★Edge★ | ② 뒤, **#4164 적용 뒤** |
+| ④ | 사진 | 찾는 말·앨범·사람 이름 | ★DB★·★Edge★ | ③ 뒤 |
+| ⑤ | 담당조직 | 조직 기록 휴지통·메모·타임라인·조직 정보·주요 인물 | ★DB★·★Edge★ | ④ 뒤 |
+| ⑥ | Edge 길 | 자료실 올리기·사진 설명·찍은 날(11절 첨부 길과 같은 모양) | ★Edge★(+ DB 확인 함수) | ⑤ 뒤 |
+| ⑦ | 나머지 화면 묶음 | 업무일지 줄 고치기·일기·노트 폴더·보드·서식·메모·밑줄·읽을 거리·할 일 후보·분류 이름·되살리기·연결 줄 + 동의 화면 글·기록 세션 칸 | ★DB★·★Edge★·Pages | ⑥ 뒤 |
+| ⑧ | 금지 목록 풀기 | 12.3 — **CC가 사용자 확인 뒤에만** | ★DB★·★Edge★·AGENTS.md | 확인 뒤 |
+
+- 같은 함수(`app_mcp_write_ext*`)를 다시 만드는 PR이 겹치지 않게 앞 PR head 위에서 시작한다(AGENTS.md 2절 '줄 세우기'). 각 migration은 앞 판 원문 해시가 다르면 멈춘다.
+- 시험은 기존 틀에 더한다: DB `tests/auth-handoff/mcp-claude-write-db.test.mjs`, 정적 `tests/security/mcp-claude-write-migration.test.mjs`·`mcp-claude-read-migration.test.mjs`, Edge `tests/security/mcp-write.test.mjs`, 화면 `tests/app-e2e/mcp-read-settings.spec.mjs`.
+
+### 12.9 위협 (6절에 더함)
+
+| # | 위협 | 막는 것 | 남는 위험 |
+| --- | --- | --- | --- |
+| W12 | 넓어진 도구 수만큼 끌린 쓰기 피해가 넓어짐 | 한 건씩·하루 100번(묶음 전체)·판 확인·휴지통만·되돌리기·'매번 묻기' | 되돌리기 30일 안에서 사용자가 알아채야 함 |
+| W13 | 자료실 DB만 바뀌고 드라이브가 늦게 따라감 | 맞추기 기준은 DB(다음 자료실 열기 때 따라감) | 그 사이 드라이브 화면에서는 옛 자리·옛 이름 |
+| W14 | 다른 Claude 계정이 연결됨(사용자가 모르게) | 동의 화면은 WORK ON+ 로그인 + [허락]을 사람이 눌러야만, 되돌아갈 곳 claude.ai 고정 | 연결이 여럿이면 기록에서 구별 못 함 → ⑦ 세션 칸 |
+| W15 | 동적 갈래로 아무 함수나 부름 | 이름 고정 `case`, 동적 SQL 없음, 도구 함수는 `private`·INVOKER·첫 줄 문지기 | 없음 |
+
+### 12.10 사용자 결정·확인
+
+- **D-X1**(확정, 2026-12-12 09:30): 입력할 수 있는 모든 곳으로 연다(12.2 표가 원본), 다른 Claude 계정에서도, 읽기 모두 켜짐, 목록은 PR·현황판에만.
+- **D-X2**(CC 확인 중): 12.3 금지 목록 — 요청 #4189 09:35 댓글의 '모두 풂'을 확정할지. 확정되면 ⑧.
+- 추천대로 정한 것(바꿀 수 있음): 휴지통 없는 기록은 지우기 도구 없음, 하위 묶음이 크게 숨는 휴지통(조직·사업·자료실 폴더)은 도구 없음, 바깥에 공개·보내는 행동은 도구 없음.
+
+## 재발 방지 점검 (docs/design/regression-checklist.md)
+
+| 묶음 | 해당 항목 | 이 기능의 대응 | 지키는 시험(없으면 새로 넣을 시험) |
+| --- | --- | --- | --- |
+| 1 메뉴·우클릭·꾹 누르기 | 해당 없음 | 새 메뉴 없음 | — |
+| 2 고르기·끌기 | 해당 없음 | — | — |
+| 3 뒤로가기·스와이프·탭 | 해당 없음 | — | — |
+| 4 팝업·하단바 겹침 | 해당 없음 | — | — |
+| 5 깜박임·처음 그리기 | RC5(처음 한 번에 그리기) | ⑦의 동의 화면 글은 서버 값을 받은 뒤 한 번에 그린다 | `mcp-read-settings.spec.mjs`에 ⑦에서 추가 |
+| 6 글자 크기·버튼·콤팩트·안내문·색 | 해당 없음 | 화면 목록 칸을 만들지 않음(사용자 결정) | — |
+| 7 저장 | RC7-07(판 비교)·RC7-14(DB = 드라이브)·RC7-11(거절 안내 사실대로) | 모든 고치기에 `base_version`, 자료실은 DB 기준 맞추기, 거절 코드 일상어(`CHANGED`·`AMBIGUOUS`·`LOCKED`) | `mcp-claude-write-db.test.mjs`(① 판 다름 거절), `library-drive-mirror.test.mjs`(① Claude 옮기기 뒤 맞추기가 되돌리지 않음), `mcp-write.test.mjs`(거절 문구) |
+| 8 휴지통·지우기 | RC8-01(지우기는 휴지통)·RC8-06(짝 바깥 자료) | 휴지통 없는 기록은 지우기 도구 없음, 자료 지우기는 `document` 휴지통 생긴 뒤 | `mcp-claude-write-migration.test.mjs`(① 도구 함수에 DELETE는 폴더 만들기 되돌리기 하나뿐) |
+| 9 폰 앱·키보드·폴드 | 해당 없음 | — | — |
+| 10 날짜 입력·파일 끌어 놓기 | 해당 없음 | 날짜 입력은 모양 검사(`YYYY-MM-DD`) | `mcp-write.test.mjs` |
+| 11 글자 잘림·꺾임·넘침·스크롤 | RC7-12와 같은 뿌리(잘린 글로 덮어쓰기) | 고치기 전 읽기는 전체 글, 요지로 덮지 않음(3.1) | 기존 시험 |
+| 12 화면 말 | 화면 말 기준 | '메모'·'업로드'·'주간 보고' 등 도구 설명 글도 `ui-words.md` 용어로 | `mcp-write.test.mjs`에 ①에서 설명 낱말 검사 추가 |
+| 13 확인 공백(실기기 등) | 다른 Claude 계정 연결은 실기기(사람) 확인 | 12.5 단계를 CC가 안내, 결과는 CC가 현황판에 | 사람 확인 |
