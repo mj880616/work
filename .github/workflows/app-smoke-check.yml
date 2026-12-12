@@ -1132,6 +1132,9 @@ jobs:
       - name: Check home day fill (today photo row rules and cell count, reads and diary suggestion filters, shared parts)
         run: node --test tests/home-day-fill.test.mjs
 
+      - name: Check repeat tracks model (HAB-홈 요청 4184 — due today n/m, streak, week counts, month grid, create form rules)
+        run: node --test tests/repeat-model.test.mjs
+
       - name: Check quick act (UI-바로반영 #3885 — press shows the final screen at once, server write in the background, last intent wins, revert and notice on failure)
         run: node --test tests/quick-act.test.mjs
 

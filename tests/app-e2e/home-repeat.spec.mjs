@@ -14,6 +14,8 @@ async function boot(page, width, height, opts = {}) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const srv = repeatServer(page, opts);
+  // 기기 저장 감시: 이 화면이 브라우저 저장소에 '꾸준히' 값을 쓰면 기록(RC7-02 서버 저장만).
+  await page.addInitScript(() => { window.__repeatDeviceWrites = []; const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (/repeat/i.test(String(k))) window.__repeatDeviceWrites.push(String(k)); return set.call(this, k, v); }; });
   const home = await openHome(page, { repeatLine: true, beforeLoad: srv.install });
   await expect(page.locator('#journalRoot [data-journal-date]')).toHaveCount(7);
   return { ...srv, home, errors };
@@ -47,7 +49,7 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     const m = await page.evaluate(() => { const l = document.querySelector('#journalRoot [data-repeat-line]').getBoundingClientRect(); return { docW: document.documentElement.scrollWidth, vw: innerWidth, h: l.height }; });
     expect(m.docW).toBeLessThanOrEqual(m.vw);
     expect(m.h).toBeLessThanOrEqual(36);
-    expect(await page.evaluate(() => Object.keys(localStorage).filter(k => /repeat/i.test(k)))).toEqual([]);
+    expect(await page.evaluate(() => window.__repeatDeviceWrites)).toEqual([]); // 기기 저장 0(서버 저장만)
     expect(f.errors).toEqual([]);
   });
 }
