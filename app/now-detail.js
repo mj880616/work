@@ -36,7 +36,7 @@ import {readEdit, saveEdit as saveEditRow, dropEdit, marksOf, dropMarks} from '.
 //   글자 블록만 한국어로 바꿔 그린다(문단·소제목·인용·사진·캡션 자리는 그대로, now-model.mjs translatedBlocks). 다시 누르면 원문.
 //   READ-번역기본(이슈 3806): 서버에 번역본(body_ko)이 저장된 글은 열 때 원문과 함께 읽어 처음부터 번역으로 한 번에 그린다(adoptStored — 원문을 먼저 그리지 않음, 서버 번역 요청 없음). 원문 = 지구본. 번역 중엔 원문 칸에 기다림 표시.
 // - 누르면 원문 전체가 바로: 저장 원문(app_feed_bodies 블록 — 문단·소제목·인용·사진·캡션)을 사용자 로그인으로 읽는다(작업공간 소유자 RLS).
-//   A29(요청 #4189, 사용자 결정 2026-12-12 "글 열 때 원문 그대로, 요약과 시사점은 누르면 그제사"): 글을 열 때는 AI를 부르지 않는다.
+//   A29(요청 4189번, 사용자 결정 2026-12-12 "글 열 때 원문 그대로, 요약과 시사점은 누르면 그제사"): 글을 열 때는 AI를 부르지 않는다.
 //   원문 칸 아래 작은 칩 두 개 [요약]·[시사점](aria-expanded 접기 단추)만 그리고, 누른 쪽 칸만 펼친다. 처음 누를 때 한 번만
 //   ai-assist kind now_detail을 부른다(서버는 한 요청에 요약·시사점을 함께 만들어 저장 — 누르지 않은 쪽은 접힌 채 받아 둠). 기다림 표시는 펼친 칸에만.
 //   이미 저장된 정리(app_now_details 내 줄 — 열 때 REST로 읽음, AI 아님)나 이 탭에서 받은 답이 있으면 누를 때 바로 펼친다(다시 부르지 않음).
@@ -183,7 +183,7 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
   const shown = c => !!(c && (c.show.summary || c.show.implications));
   function partsBarHtml() {
     if (cur.unread) return '';
-    const chip = (p, label) => `<button type="button" class="ds-chip nd-part" data-nd-part="${p}" aria-expanded="${cur.show[p] ? 'true' : 'false'}" aria-controls="${uid}-${p}">${label}</button>`;
+    const chip = (p, label) => `<button type="button" class="ds-chip ds-chip-toggle nd-part" data-nd-part="${p}" aria-expanded="${cur.show[p] ? 'true' : 'false'}" aria-controls="${uid}-${p}">${label}</button>`;
     return `${chip('summary', '요약')}${chip('implications', '시사점')}`;
   }
   function relatedHtml() {

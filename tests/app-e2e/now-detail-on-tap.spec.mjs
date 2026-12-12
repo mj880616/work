@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
-// A29(요청 #4189, 사용자 결정 2026-12-12): 글을 열 때는 AI(ai-assist now_detail)를 부르지 않고 원문만 그대로 보인다.
+// A29(요청 4189번, 사용자 결정 2026-12-12): 글을 열 때는 AI(ai-assist now_detail)를 부르지 않고 원문만 그대로 보인다.
 // 원문 칸 아래 작은 칩 [요약]·[시사점]을 누를 때만 한 번 부르고(누른 칸만 펼침), 받은 답·저장본이 있으면 다시 열어도 부르지 않는다.
 // ① 열 때 AI 0번 · 칩 둘 접힘 · 요약·시사점 칸 없음 · 원문은 한 번에(다시 그려 흔들리지 않음)
 // ② [요약]을 누르면 1번(기다리는 동안 그 칸에만 회색 칸) → 요약만 펼침, [시사점]은 접힌 채 → [시사점]을 눌러도 다시 부르지 않음
