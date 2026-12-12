@@ -303,14 +303,8 @@
 #meetingRoundDetailModal .ai-summary-proposal-label { color:var(--kptu-muted); font-size:var(--kptu-text-meta,13px); }
 #meetingRoundDetailModal .ai-summary-proposal-text { white-space:pre-wrap; overflow-wrap:anywhere; }
 
-/* MTG-후속할일후보: 후속 할 일 칸의 [후속 할 일 만들기]는 작고 낮은 보조 버튼(공용 작은 버튼 값, 누르는 범위 44px은 button.mini::after)이고,
-   후보 줄은 정리함 [챙길 것]과 같은 부품(.inbox-todo-*)이라 정리함 화면(basket.css)과 같은 값으로 이 창 안에서만 그린다. */
-/* UI-화면정리 C: '후속 할 일'의 추가 단추는 머리 [+] 하나. AI 후보 찾기는 [+]로 연 입력 줄 아래 작은 글자 단추(새로 쓸 때만). */
-#meetingRoundDetailModal .mrd-make-todos{grid-column:1/-1;justify-self:start;box-sizing:border-box;width:auto;min-width:0;margin:0;height:var(--ds-compact-height,32px);min-height:var(--ds-compact-height,32px);padding:0 4px;border:0;background:transparent;box-shadow:none;color:var(--kptu-primary-text);font-size:var(--ds-compact-text,13px);line-height:1;white-space:nowrap}
-#meetingRoundDetailModal .mrd-make-todos[hidden]{display:none}
-#meetingRoundDetailModal .mrd-make-todos:disabled{opacity:.6;cursor:default}
-#meetingRoundDetailModal #mrdTodoLine:empty{display:none}
-#meetingRoundDetailModal #mrdTodoLine[data-state="error"]{color:var(--kptu-danger)}
+/* MTG-후속할일후보: 이 보고의 후보 줄은 잊지 말기와 같은 부품(.inbox-todo-*)이라 같은 값으로 이 창 안에서만 그린다.
+   [할 일 후보 찾기] 단추와 그 안내 줄은 RADAR-AI없앰(2026-12-12 사용자 결정)으로 없앴다. */
 #meetingRoundDetailModal .mrd-todo-cand:not([hidden]){display:block;margin:0 0 var(--kptu-space-2)}
 #meetingRoundDetailModal .mrd-todo-cand .inbox-todo-list{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}
 #meetingRoundDetailModal .mrd-todo-cand .inbox-todo-row{display:flex;flex-direction:column;gap:2px;min-width:0;padding:8px 0;border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border))}

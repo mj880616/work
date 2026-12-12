@@ -3,7 +3,7 @@
 // 사본은 서버 링크 길의 noteBlocks(supabase/functions/share-page-read/handler.ts)와 같은 규칙으로 만든다: 사진은 이 글 페이지 사진(share:<id>)만,
 // 파일 칸은 이름·크기만(Drive 번호·첨부는 공개하지 않음). 서식이 없는 옛 노트는 줄마다 문단 하나.
 // 사진 놓는 모양(크기·정렬·글 옆·묶음 줄·글 폭 넘게·보이는 부분·전체 보이기)은 편집기 문서 거르기와 같은 photoLook(ed-schema.mjs)으로 남긴다(#3785).
-import {pageTitleFor, notePhotoSrcs} from './note-publish-model.mjs';
+import {pageTitleFor, notePhotoSrcs, notePhotoPlan} from './note-publish-model.mjs';
 import {photoLook} from './ed-schema.mjs';
 
 export const BLOG_ORIGIN = 'https://bokdoong.com';
@@ -73,6 +73,8 @@ export function blogBlocks(note, photos = new Map()) {
         if (shared && UUID.test(shared.id)) { attrs.src = `share:${shared.id}`; if (HEX64.test(shared.key || '')) attrs.key = shared.key; }
         if (typeof a.alt === 'string') attrs.alt = [...a.alt].slice(0, 200).join('');
         Object.assign(attrs, photoLook(a));
+        // 공유 미리보기 사진(요청 3666): 노트에서 고른 한 장 표시를 사본에도 싣는다(서버 미리보기가 이 사진을 먼저 쓴다).
+        if (attrs.src && a.cover === true) attrs.cover = true;
         out.attrs = attrs;
       } else if (k === 'attrs' && node.type === 'file') {
         const a = v && typeof v === 'object' ? v : {}, attrs = {};
@@ -111,7 +113,7 @@ export function keyedPhotos(blocks) {
   walk(blocks, 0);
   return out;
 }
-export {pageTitleFor, notePhotoSrcs};
+export {pageTitleFor, notePhotoSrcs, notePhotoPlan};
 
 // 노트 ⋯ 칸: 게시 상태(post)와 잠근 폴더 여부로 정한다. 잠근 폴더의 노트는 새로 올리지 않는다(이미 올라간 글은 내리기만).
 export function blogMenu(post, {locked = false, ready = true} = {}) {

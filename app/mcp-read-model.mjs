@@ -37,14 +37,20 @@ export const isDelegatedToken = token => {
   return !!c && c.client_id !== undefined && c.client_id !== null && c.client_id !== '';
 };
 
-// 3판(설계 15.2): 읽을 영역 스위치. 칸은 설정 행의 area_* 다섯 개, 가족 방만 기본 꺼짐. 실제 판정은 DB 문지기가 한다.
+// 3판(설계 15.2): 읽을 영역 스위치. 칸은 설정 행의 area_* 여섯 개. 실제 판정은 DB 문지기가 한다.
+// MCX 열기(2026-12-12 사용자 결정 "다 열어"): 가족 방 칸도 새 설정 행부터 기본 켜짐(DB 기본값). 이미 있는 행은 그 값대로 그린다.
+// TG-수집함찾기 ⑥(docs/design/telegram-archive-search.md 6절, 요청 #3657): 텔레그램 수집함은 운영자 기능 telegram이 있는 계정에만
+// 스위치를 그린다(feature). 칸(area_telegram, 기본 켬)은 모든 설정 행에 있고, 기능이 없으면 DB 문지기가 어차피 막는다.
 export const AREAS = Object.freeze([
   {key: 'diary', label: '하루 기록', desc: '그날 쓴 글·업무일지 줄·사진 이름'},
   {key: 'calls', label: '통화', desc: '요약·전사'},
   {key: 'recordings', label: '녹음', desc: '회의록 전문·회의 결과'},
-  {key: 'basket', label: '잊지 말기 원문', desc: 'AI 재료에서 뺀 것은 빼고'},
-  {key: 'family', label: '가족 방', desc: '기본은 꺼짐 — 켜야 읽어요'},
+  {key: 'basket', label: '잊지 말기 원문', desc: '글·첨부 이름'},
+  {key: 'family', label: '가족 방', desc: '잊지 말기 줄·가족 노트'},
+  {key: 'telegram', label: '텔레그램 수집함', desc: '단체방 메시지·첨부 이름', feature: 'telegram'},
 ]);
+/** 이 계정에 그릴 영역 줄(features: 서버 허용 표의 기능 이름 목록). 기능이 필요한 영역은 그 기능이 있을 때만. */
+export const shownAreas = features => AREAS.filter(a => !a.feature || (Array.isArray(features) && features.includes(a.feature)));
 export const AREA_COLUMNS = AREAS.map(a => `area_${a.key}`);
 const areaOn = (row, key) => key === 'family' ? row[`area_${key}`] === true : row[`area_${key}`] !== false;
 
@@ -105,11 +111,16 @@ export const TOOL_LABELS = Object.freeze({
   web2_day_list: '하루 기록 목록', web2_day_get: '하루 기록', web2_calls_list: '통화 목록', web2_call_get: '통화 한 건',
   web2_recordings_list: '녹음 목록', web2_recording_get: '녹음 한 건', web2_basket_search: '잊지 말기 검색', web2_basket_get: '잊지 말기 한 건',
   web2_family_list: '가족 방 목록', web2_family_get: '가족 노트',
+  web2_tg_search: '텔레그램 수집함 찾기', web2_tg_get: '텔레그램 메시지 앞뒤',
 });
 export const STATUS_LABELS = Object.freeze({ok: '읽음', limited: '잠깐 멈춤', denied: '막음', error: '오류'});
 // MCP-Claude쓰기(설계 docs/design/mcp-claude-write.md 5.2): 최근 Claude가 수정한 것 한 줄(종류·동작·글자 수만, 내용은 기록에 없다).
-export const WRITE_KIND_LABELS = Object.freeze({note: '노트', update: '잊지 말기', work: '업무일지', org_record: word('담당조직 기록'), business_record: '사업 기록'});
-export const WRITE_ACTION_LABELS = Object.freeze({create: '새로 씀', edit: '수정', trash: '휴지통으로', append: '한 줄 더함', attach: '파일 첨부'});
+export const WRITE_KIND_LABELS = Object.freeze({note: '노트', update: '잊지 말기', work: '업무일지', org_record: word('담당조직 기록'), business_record: '사업 기록',
+  ledger: '원장', call: '통화', family_line: '가족 줄'});
+export const WRITE_ACTION_LABELS = Object.freeze({create: '새로 씀', edit: '수정', trash: '휴지통으로', append: '한 줄 더함', attach: '파일 첨부', supersede: '대체'});
+// MCX 열기(설계 13절): 원장·통화·가족 줄 줄의 되돌리기는 app_mcp_write_undo_ext(화면 전용)로 간다.
+export const EXT_UNDO_KINDS = Object.freeze(['ledger', 'call', 'family_line']);
+export const isExtRow = r => EXT_UNDO_KINDS.includes(r?.kind);
 export const writeLabel = r => `${WRITE_KIND_LABELS[r?.kind] || '기록'} ${WRITE_ACTION_LABELS[r?.action] || ''}`.trim();
 // ③ 첨부 줄(설계 11.6): 파일 수·크기만(이름은 기록에 없다). 붙이지 못한 시도는 '첨부 못 함'.
 export const isAttachRow = r => r?.action === 'attach';
@@ -128,7 +139,9 @@ export function writeFiles(r) {
 }
 export function writeChars(r) {
   if (isAttachRow(r)) return writeFiles(r);
-  const b = Number(r?.chars_before), a = Number(r?.chars_after);
+  // 글자 수가 없는 줄(통화·가족 줄 — 사람 칸·상태만 고침)은 빈칸(null을 0자로 보이지 않게).
+  const num = v => v == null ? NaN : Number(v);
+  const b = num(r?.chars_before), a = num(r?.chars_after);
   if (!Number.isFinite(a)) return '';
   if (r?.action === 'create' || !Number.isFinite(b)) return `${a.toLocaleString('ko-KR')}자`;
   return `${b.toLocaleString('ko-KR')}→${a.toLocaleString('ko-KR')}자`;

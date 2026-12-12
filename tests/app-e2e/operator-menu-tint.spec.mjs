@@ -5,6 +5,7 @@ import { appOrigin } from './helpers/test-origin.mjs';
 import { test, expect } from '@playwright/test';
 import {serveBuiltShell} from './helpers/built-shell.mjs';
 import { openSignedIn } from './helpers/session-login.mjs';
+import {openSettings} from './helpers/shell-navigation.mjs';
 
 const origin=appOrigin;
 const SHOTS=process.env.OPS_TINT_SHOTS?'docs/design/screens/ops-tint/':'test-results/';
@@ -49,48 +50,43 @@ const tintOf=loc=>loc.evaluate(el=>{
   return {bg:getComputedStyle(el).backgroundColor,want};
 });
 const OPS_ROWS='[data-signups-open],[data-feedback-inbox]';
-const PLAIN_ROWS=['[data-profile-open]','[data-whatsnew-open]','[data-feedback-open]','[data-kptu-logout]'];
+const PLAIN_ROWS=['[data-theme-open]','[data-feedback-open]','[data-app-info-open]']; // MENU-폰막대②: '업데이트' 줄은 계정 메뉴로 옮김
 
-for(const width of [412,1280])test(`운영자: 계정 메뉴의 운영자 줄만 표시·톤다운 바탕 (${width}px)`,async({page})=>{
+// UIU3(요청 3638 ① B): 운영자 줄(가입자 현황·받은 의견)은 계정 메뉴가 아니라 설정 화면 [운영자] 묶음 줄이다.
+// 요청 4021(2026-12-10 사용자 'PC 계정 메뉴 운영자 줄 회색 음영 없애기'): 그 줄도 다른 줄과 같은 모양(음영 없음) — 구분은 맨 아래 [운영자] 묶음 제목.
+for(const width of [412,1280])test(`운영자: 설정 화면 운영자 줄은 음영 없이 맨 아래 [운영자] 묶음 (${width}px)`,async({page})=>{
   test.setTimeout(60000);
   await page.setViewportSize({width,height:860});
   await boot(page,{operator:true});
-  const panel=await openAccount(page,width);
+  const panel=await openSettings(page);
   const ops=panel.locator(OPS_ROWS);
   await expect(ops).toHaveCount(2);
+  const plain=panel.locator(PLAIN_ROWS[0]).first();
+  await expect(plain).toBeVisible();
+  const plainBg=await plain.evaluate(el=>getComputedStyle(el).backgroundColor);
   for(const row of await ops.all()){
     await expect(row).toBeVisible();
-    await expect(row).toHaveClass(/(^|\s)ds-ops-only(\s|$)/);
-    const {bg,want}=await tintOf(row);
-    expect(bg).toBe(want);
-    expect(bg).not.toBe('rgba(0, 0, 0, 0)');
-  }
-  for(const sel of PLAIN_ROWS){
-    const row=panel.locator(sel).first();
-    if(!await row.count()||!await row.isVisible())continue;
     await expect(row).not.toHaveClass(/(^|\s)ds-ops-only(\s|$)/);
     const {bg,want}=await tintOf(row);
     expect(bg).not.toBe(want);
+    expect(bg).toBe(plainBg);
   }
-  // 운영자 줄은 한데 모여 로그아웃 바로 위(로그아웃은 맨 아래 그대로).
-  const order=await panel.locator('.account-action:visible').evaluateAll(rows=>rows.map(r=>r.classList.contains('ds-ops-only')?'o':r.matches('[data-kptu-logout]')?'L':'s').join(''));
-  expect(order).toMatch(/^s+o+L$/);
+  // 운영자 줄은 한데 모여 맨 아래 묶음([운영자] 제목 아래).
+  const last=panel.locator('.sl-group').last();
+  await expect(last.locator(OPS_ROWS)).toHaveCount(2);
+  await expect(panel.locator('.sl-group-title').last()).toHaveText('운영자');
   await page.mouse.move(0,0);
   await page.screenshot({path:`${SHOTS}account-${width}${TAG}.png`});
 });
 
-test('운영자: PC 왼쪽 메뉴 하위 줄·내 프로필 줄도 같은 표시 (1280px)',async({page})=>{
+test('운영자: 내 프로필 줄은 같은 표시, PC 왼쪽 메뉴 하위 줄은 표시 없음 (1280px)',async({page})=>{
   test.setTimeout(60000);
   await page.setViewportSize({width:1280,height:860});
   await boot(page,{operator:true});
   const nav=page.locator('#appView>.app-nav');
-  // 읽기 하위 줄: 읽을 거리·추천·아스날은 운영자 기능 키, 저장한 글은 모두에게.
-  for(const view of ['recs','reading','arsenal']){
-    const row=nav.locator(`.nav-sub-btn[data-view="${view}"],.nav-sub-btn[data-goto="${view}"]`);
-    await expect(row).toHaveCount(1);
-    if(view==='reading')await expect(row).not.toHaveClass(/(^|\s)ds-ops-only(\s|$)/);
-    else await expect(row).toHaveClass(/(^|\s)ds-ops-only(\s|$)/);
-  }
+  // RLN1(2026-12-10 사용자 결정, 요청 4014 "회색 칸 없앰"): 왼쪽 하위 줄은 한 묶음 안 줄이 같은 모양이고 고른 줄만 다르다 — 운영자 표시를 붙이지 않는다.
+  await expect(nav.locator('[data-nav-sub="read"] .nav-sub-btn')).toHaveText(['읽을 거리','저장한 글','밑줄','메모']);
+  await expect(nav.locator('.nav-sub-btn.ds-ops-only')).toHaveCount(0);
   await page.goto(origin+'/app/?view=profile');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
   for(const view of ['calls','telegram','blog']){
@@ -115,11 +111,12 @@ for(const [width,view] of [[412,'reading'],[412,'outside'],[1280,'reading']])tes
   test.setTimeout(60000);
   await page.setViewportSize({width,height:860});
   await boot(page,{operator:true,view});
-  if(phoneLike(width)){
-    const strip=page.locator('[data-menu-sub-tabs="read"]').filter({visible:true});
-    await expect(strip.locator('.ds-seg-btn')).toHaveCount(4);
-    await expect(strip.locator(`.ds-seg-btn[data-view="${view}"]`)).toHaveAttribute('aria-pressed','true');
-  }
+  // RTB2(2026-12-10 사용자 결정, 요청 3992): [읽기] 칸은 맨 위 하위 탭 줄 대신 아래 막대 [읽을 거리·저장한 글·밑줄·메모](폰 틀) — 그 막대도 같은 규칙.
+  await expect(page.locator('[data-menu-sub-tabs="read"]')).toHaveCount(0);
+  // RBP1(2026-12-10 사용자 "pc에서 하단 탭을 보여주면 어떡해"): 아래 막대는 폰 틀에만 — PC 틀은 왼쪽 하위 줄이 맡아 막대가 없다.
+  const strip=page.locator('[data-read-bar]').filter({visible:true});
+  await expect(strip.locator('.ds-seg-btn')).toHaveCount(width<=760?4:0);
+  if(width<=760)await expect(strip.locator(`.ds-seg-btn[data-read-bar-item="${view==='reading'?'saved':'feed'}"]`)).toHaveAttribute('aria-pressed','true');
   for(const row of await segBgs(page)){
     expect(row.ops).toBe(0);
     expect(row.bgs.length).toBeLessThanOrEqual(1);

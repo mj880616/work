@@ -43,7 +43,8 @@ async function fixture(page) {
     };
   }, { key: KEY, start: START });
   // PHOTO-기기별출처(S49-5): 폰 앱 기본은 폰 폴더만이므로, 원드라이브·폰 사진이 함께 보이는 목록을 쓰는 이 시험은 둘 다 켠 채 시작한다.
-  await installViewPrefsServer(page, { photo_sources_phone: { onedrive: true, gdrive: false, phone: true } });
+  // 요청 4179번: 이 시험 사진은 짧은 간격으로 이어져 '연속 사진' 묶음이 된다(고르는 중에도 묶음 그대로·숨은 칸은 누를 수 없음). 낱장을 하나씩 고르는 시험이므로 묶어 보기를 끈 채 시작한다.
+  await installViewPrefsServer(page, { photo_sources_phone: { onedrive: true, gdrive: false, phone: true }, photo_view: { filter: 'all', burst: false } });
   await openHome(page, { beforeLoad: async () => {
     await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_diary_stars', r => r.fulfill({ json: [] }));
     await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_photo_tags', r => r.fulfill({ json: [] }));
@@ -93,8 +94,7 @@ const SONY = Array.from({ length: 12 }, (_, i) => `ph:${12 - i}`);
 test("12장 '모두 −8시간' → 앱에 한 번, 순서 바뀜, 기록 12줄 → [되돌리기]로 원래대로", async ({ page }) => {
   const state = await fixture(page);
   // S68-37: 저장된 메뉴 순서가 없는 계정은 [사진]이 기본 하단바 칸, 순서를 저장한 계정은 [메뉴] 창 칸이다.
-  if (await page.locator('.mobile-tabs [data-view="photos"]').isVisible()) await page.locator('.mobile-tabs [data-view="photos"]').click();
-  else { await page.locator('#mobileMenuTab').click(); await page.locator('#mobileMenu nav').getByRole('button', { name: '사진', exact: true }).click(); }
+  await page.locator('.mobile-tabs [data-view="photos"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
   await expect(page.locator('#photosView')).toBeVisible();
   await expect.poll(() => ids(page)).toEqual([...SONY, 'ph:99']);
   await hold(page, cellOf(page, 'ph:12'));

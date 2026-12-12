@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {openHome, OPERATOR_MENU_FEATURES} from './helpers/home-entry.mjs';
-import {accountButton} from './helpers/shell-navigation.mjs';
+import {accountButton,clickSettingsRow} from './helpers/shell-navigation.mjs';
 // MULTI-처음쓰는사람 ④(docs/design/new-user-start.md 2-1): 메뉴는 서버 운영자 기능 답(app_my_features)에 따라 목록에서 뺀다(숨김이 아니라 빼기).
 // - 새 계정(기능 없음): 통화·텔레그램 소식·아스날·News가 PC 왼쪽 메뉴·폰 [메뉴] 창·메뉴 편집 어디에도 없다.
 // - S62-11 MULTI-구글드라이브사진모두(명진 결정): [파일]은 모두에게 — 새 계정에도 위 메뉴에 있다(각자 자기 드라이브만, 서버가 막음).
@@ -23,22 +23,19 @@ for(const width of [1280,760,412]){
   test(`새 계정 (${width}px): 운영자 메뉴·원장은 메뉴 목록에 없고, 메뉴 편집에도 없다`,async({page})=>{
     await page.setViewportSize({width,height:900});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
-    // MULTI-하단바기본노트: 새 계정은 저장된 메뉴 순서가 없다(menuLayout: null) — 하단바 홈·노트·일정·자료실·사진(S68-37), [메뉴] 창은 읽기·조직·사업.
+    // MULTI-하단바기본노트: 새 계정은 저장된 메뉴 순서가 없다(menuLayout: null) — 하단바 홈·노트·일정·파일·사진·읽기·조직·사업(MENU-폰막대).
     await openHome(page,{features:[],menuLayout:null});await settle(page);
     await expect.poll(async()=>{const p=await placed(page);return [...p.sheet,...p.pc].filter(v=>OP.includes(v)||v==='ledger')}).toEqual([]);
     const p=await placed(page);
-    // FBB1 펼친폴드하단바: 펼친 폴드(600~760px)는 하단바에 그 다음 2칸(읽기·조직·사업)이 더 들어가고 [메뉴] 창에서 빠진다.
-    const wide=width>=600&&width<=760;
-    expect(p.sheet).toEqual(wide?[]:['read','team']); // NAV-잊지말기메뉴뺌: 잊지 말기 칸 없음(홈 줄로만). // NAV-파일안브리핑: 브리핑 룸은 [파일] 안. // S71-61: HWP 편집은 메뉴가 아님(노트 안). NAV-파일·읽기합침: [읽기]·[파일] 칸
-    expect(p.bar).toEqual(wide?['home','note','calendar','files','photos','read','team']:['home','note','calendar','files','photos']);
+    // MENU-폰막대(요청 4123번): 폰 하단바는 어느 폭이든 숨긴 메뉴 뺀 모든 메뉴, [메뉴] 창에는 메뉴 줄이 없다.
+    expect(p.sheet).toEqual([]); // NAV-잊지말기메뉴뺌: 잊지 말기 칸 없음(홈 줄로만). // NAV-파일안브리핑: 브리핑 룸은 [파일] 안. // S71-61: HWP 편집은 메뉴가 아님(노트 안).
+    expect(p.bar).toEqual(['home','note','calendar','files','photos','read','team']);
     // [읽기] 칸은 있고(저장한 글은 모두에게), 그 안 운영자 줄(읽을 거리·아스날)만 빠진다 — 칸을 누르면 저장한 글.
     expect(await page.locator('#appView [data-menu-id="read"]').first().getAttribute('data-view')).toBe('reading');
-    if(width>760)await expect(page.locator('#appNav [data-nav-sub="read"] .nav-sub-btn')).toHaveText(['저장한 글']);
+    if(width>760)await expect(page.locator('#appNav [data-nav-sub="read"] .nav-sub-btn')).toHaveText(['저장한 글','밑줄','메모']); // RLN1: 아래 막대와 같은 줄, 읽을 거리 줄만 빠짐
     expect(page.locator('#mobileMenu [data-menu-tail-line]')).toHaveCount(0);
     // 메뉴 편집 창: 뺀 메뉴는 칸에도 미리보기에도 없다.
-    await accountButton(page).click();
-    const panel=page.locator(width<=760?'#mobileMenu':'#sidebarAccountPanel');
-    await panel.locator('[data-menu-edit-open]').click();
+    await clickSettingsRow(page,'[data-menu-edit-open]'); // UIU3(요청 3638 ① B): 메뉴 수정은 설정 화면 줄
     const modal=page.locator('#menuEditModal');
     await expect(modal).toBeVisible();
     const rows=await modal.locator('[data-reorder-id]').evaluateAll(r=>r.map(x=>x.dataset.reorderId));
@@ -54,11 +51,10 @@ for(const width of [1280,760,412]){
     await openHome(page,{features:OPERATOR_MENU_FEATURES});await settle(page);
     const p=await placed(page);
     // NAV-파일·읽기합침: 저장값의 옛 자료실·파일은 [파일] 한 칸, 읽을 거리·저장한 글·아스날은 [읽기] 한 칸, 통화·텔레그램은 내 프로필 줄이라 빠진다.
-    const wide=width>=600&&width<=760; // FBB1: 펼친 폴드는 위 메뉴 맨 앞 2칸(파일·사진)이 하단바로
-    expect(p.sheet).toEqual(wide?['read']:['files','photos','read']); // NAV-파일안브리핑: 저장값 brief는 [파일]로 읽음. // S71-61: 저장값의 hwp는 건너뜀
+    expect(p.sheet).toEqual([]); // MENU-폰막대: [메뉴] 창에 메뉴 줄 없음(모두 하단바). NAV-파일안브리핑: 저장값 brief는 [파일]로 읽음. // S71-61: 저장값의 hwp는 건너뜀
     // 운영자는 메뉴 순서를 저장해 둔 사람(OPERATOR_MENU_LAYOUT)이라 PC 왼쪽 메뉴도 그 저장 순서(하단바 칸 → 위 메뉴 → 아래 칸)다.
     expect(p.pc).toEqual(['home','note','calendar','team','files','photos','read']); // NAV-잊지말기메뉴뺌: 저장값의 하단바 잊지 말기 자리에는 다른 기본 칸(노트)이 선다. // S69-71: '쓰는 법'은 계정 메뉴 안
-    expect(p.bar).toEqual(wide?['home','note','calendar','team','files','photos']:['home','note','calendar','team']);
+    expect(p.bar).toEqual(['home','note','calendar','team','files','photos','read']); // MENU-폰막대: 하단바 = PC 왼쪽 메뉴와 같은 순서
     await page.screenshot({path:`docs/design/screens/s61-41/menu-operator-${width}.png`});
     expect(errors).toEqual([]);
   });
@@ -77,6 +73,6 @@ test('운영자 기능 답을 못 받으면 메뉴를 빼지 않는다',async({p
   await page.setViewportSize({width:1280,height:900});
   await openHome(page,{fail:'app_my_features'});await settle(page);
   // NAV-파일·읽기합침: 운영자 기능 줄은 [읽기] 하위 줄(읽을 거리·아스날). 답을 못 받으면 빼지 않는다.
-  await expect(page.locator('#appNav [data-nav-sub="read"] .nav-sub-btn')).toHaveText(['읽을 거리','추천','저장한 글','아스날']);
+  await expect(page.locator('#appNav [data-nav-sub="read"] .nav-sub-btn')).toHaveText(['읽을 거리','저장한 글','밑줄','메모']); // RLN1: 아래 막대와 같은 줄
   expect(await page.locator('#appNav [data-menu-id="read"]').getAttribute('data-view')).toBe('outside');
 });

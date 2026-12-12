@@ -1,3 +1,4 @@
+import {TOGGLE_DEPTH_MAX} from './ed-schema.mjs';
 // NOTE-블록메뉴종류별(2026-12-06): 블록 메뉴에 어떤 항목이 나오는지를 블록 종류마다 한 곳에서 정한다(종류 → 항목 표 하나).
 // 화면(ed-blocks.js)은 이 표만 보고 메뉴를 그린다. 표에 없는 종류가 생기면 기본(복제·삭제)만 나온다.
 // 항목 key: 'copy'·'del' = 공용, 'turn:<종류>' = 바꾸기(글 블록만), 'x:<이름>' = 편집기가 더하는 항목(사진·표 — 편집기가 그 블록에 적용할 수 있을 때만 준다),
@@ -16,6 +17,7 @@ export function menuKindOf(typeName, {photoChosen = false} = {}) {
     case 'table': return 'table';
     case 'horizontal_rule': case 'vertical_rule': return 'rule';
     case 'file': return 'file';
+    case 'subnote': return 'subnote';
     default: return 'other';
   }
 }
@@ -26,11 +28,26 @@ export const MENU_BY_KIND = {
   text: ['copy', 'del', ...TEXT_TURNS],
   toggle: ['copy', 'del', ...HEAD_TURNS.map(([k]) => 'head:' + k), 'turn:p'],
   code: ['copy', 'del', 'turn:p'],
-  photo: ['x:crop', 'x:pos', 'x:whole', 'x:align-left', 'x:align-center', 'x:align-right', 'x:size-reset', 'x:apart', 'x:join', 'x:wide', 'copy', 'del'],
-  photoRow: ['x:wide', 'copy', 'del'],
+  // 대표 1장 + 작은 사진(요청 3713): x:lead = 묶음 모양 켜고 끄기, x:lead-pick = 이 사진을 대표(큰 칸)로.
+  photo: ['x:crop', 'x:pos', 'x:whole', 'x:align-left', 'x:align-center', 'x:align-right', 'x:size-reset', 'x:apart', 'x:join', 'x:lead-pick', 'x:lead', 'x:wide', 'x:cover', 'copy', 'del'],
+  photoRow: ['x:lead', 'x:wide', 'copy', 'del'],
   table: ['x:rowBefore', 'x:rowAfter', 'x:colBefore', 'x:colAfter', 'x:rowDel', 'x:colDel', 'x:head', 'x:indent', 'x:outdent', 'x:wide', 'copy', 'del'],
   rule: ['copy', 'del'],
   file: ['copy', 'del'],
+  // NTB2 하위 노트 블록: 복제는 없다(같은 노트 블록 둘은 첫 것만 보인다). 삭제 = 저장할 때 그 하위 노트 휴지통.
+  subnote: ['del'],
   other: ['copy', 'del'],
 };
 export const menuKeysFor = kind => (MENU_BY_KIND[kind] || MENU_BY_KIND.other).slice();
+
+// TGN1(요청 4017): 접기 안 접기는 3단까지. folds = 그 줄을 감싼 접기 수(맨 바깥 0). 그 줄을 접기로 바꾸면 folds + 1단이 된다.
+export {TOGGLE_DEPTH_MAX};
+export const canFoldAt = folds => (folds || 0) < TOGGLE_DEPTH_MAX;
+// TGN1: 제목 줄을 접기로 바꿀 때 안쪽으로 묶을 범위 — levels[i] = 그 줄이 제목이면 급(1~3, 제목 머리 접기도 그 급), 아니면 0.
+// i번 제목 다음 줄부터, 같은 급이거나 더 높은 급(숫자가 같거나 작은) 제목 바로 앞까지. 돌려주는 값 = 묶음이 끝나는 번호(그 번호는 빠짐).
+export function sectionEnd(levels, i) {
+  const own = levels[i] || 0;
+  if (!own) return i + 1;
+  for (let k = i + 1; k < levels.length; k++) if (levels[k] && levels[k] <= own) return k;
+  return levels.length;
+}

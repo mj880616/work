@@ -27,9 +27,8 @@ const slot = view => (window.matchMedia(PC).matches ? lineSlot(view) : head());
 const LINES = {
   // 노트·잊지 말기는 한 화면 칸(#basketView)을 같이 쓴다. line이 여럿이면 지금 보이는 첫 줄(없으면 맨 앞 것):
   //   노트 = 보기 탭 줄(폴더·목록·보드·태그·메모·달력), 잊지 말기 = 화면 머리 줄(.basket-head — ↻ 등, S71-29 둘째 줄 없앤 뒤 첫 줄. [처리 전 ▾]는 S71-58에서 없앰).
-  // V91-HM6(2026-12-08 사용자 "잊지말기 탭에 저 새로고침 버튼은 맨윗줄에 합쳐도되잖아"): 잊지 말기 쪽 ↻(찾기 상자 'forget')는 화면 안에 그 단추 하나뿐이라
-  // 따로 한 줄이 되었다 → PC도 맨 위 줄 찾기 칸 오른쪽(topKeys — 그 상자만. 노트 쪽 상자는 보기 탭 줄 끝 그대로).
-  basket: {line: ['[data-note-list] > .note-list-head', ':scope > .basket-head'], topKeys: ['forget']},
+  // V91-HM6의 잊지 말기 쪽 ↻(찾기 상자 'forget', 맨 위 줄 topKeys)는 RADAR-AI없앰(2026-12-12 사용자 결정)으로 상자째 없앴다.
+  basket: {line: ['[data-note-list] > .note-list-head', ':scope > .basket-head']},
   library: {line: '.library-filter-toolbar > .lu-search-row'}, // 자료실: 고르기 줄(폴더·분류)
   // 예외 — 찾기 칸 옆 ＋ 하나만 있고 사용자가 그 자리를 정한 화면은 맨 위 줄 찾기 칸 오른쪽 그대로(⋯ 메뉴는 없음):
   reading: {top: true}, // 저장한 글 ＋(S71-26 SAVED-머리한줄 "+ 를 돋보기 우측으로", 2026-11-26 사용자 PC 화면 확인 '위치 좋음')
@@ -38,7 +37,7 @@ const LINES = {
   // 761px에서 이미 꽉 차 단추를 더하면 옆으로 넘친다(잰 값: 줄 끝 836px).
   calendar: {top: true},
   // 조직 관리: ORG-탭안보기메뉴(2026-11-29) — PC에는 [목록|전체 표] 줄이 없다(큰 탭 안 보기 메뉴). ⋯는 큰 탭 줄 바로 뒤 자리(own)이고 CSS가 같은 한 줄 오른쪽 끝에 놓는다.
-  outside: {grid: '#outsideRoot > .os-tabs'}, // 읽을 거리: 탭 줄(전체·사회운동·언론·밑줄·메모, 두 칸 격자 첫 줄)
+  // 읽을 거리: RTB2(2026-12-10)로 화면 안 탭 줄(두 칸 격자 첫 줄)을 없앴다 — 칸 맨 위 자기 줄(own).
 };
 // 줄 후보 중 지금 보이는 첫 줄. 하나도 안 보이면(화면이 숨었거나 글을 연 동안) 있는 첫 줄 — 자리는 그대로 두고 상자는 그 줄과 같이 숨는다.
 const seen = el => (el.checkVisibility ? el.checkVisibility() : !el.closest('[hidden]'));

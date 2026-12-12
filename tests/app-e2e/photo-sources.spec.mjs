@@ -98,8 +98,7 @@ async function fixture(page, { app = false } = {}) {
 async function openPhotos(page, width) {
   if (width <= 760) {
     // S68-37: 저장된 메뉴 순서가 없는 계정은 [사진]이 기본 하단바 칸, 순서를 저장한 계정은 [메뉴] 창 칸이다.
-    if (await page.locator('.mobile-tabs [data-view="photos"]').isVisible()) await page.locator('.mobile-tabs [data-view="photos"]').click();
-    else { await page.locator('#mobileMenuTab').click(); await page.locator('#mobileMenu nav').getByRole('button', { name: '사진', exact: true }).click(); }
+    await page.locator('.mobile-tabs [data-view="photos"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '사진', exact: true }).click();
   await expect(page.locator('#photosView')).toBeVisible();
 }
@@ -187,7 +186,7 @@ test.describe('폰 앱 412 · 모든 칩', () => {
     await expect(srcPick(page)).toHaveAttribute('aria-label', '가져올 곳: 폰 폴더');
     await expect(bodyEl.locator('[data-photos-folder]')).toHaveCount(0);
     await expect(bodyEl.locator('[data-photos-fx-more], [data-photos-fx-new]')).toHaveCount(0);
-    await expect(bodyEl.locator('[data-photos-pf] .ft-main')).toHaveText(['DCIM', 'Camera2', 'Pictures', 'Screenshots2']);
+    await expect(bodyEl.locator('[data-photos-pf] .ft-main')).toHaveText(['DCIM2', 'Camera2', 'Pictures2', 'Screenshots2']); // PHOTO-폴더장수합계(요청 4223번): 묶음 줄도 하위 합계
     // 폰 폴더 ⋯ [이 폴더로 들어가기] → 그 폴더만(사진 격자), 뒤로가기로 나무(S69-99: 두 손가락은 줄 크기).
     await bodyEl.locator('[data-photos-pf="DCIM/Camera/"] [data-photos-pf-more]').click();
     await page.locator('#photosPhoneFolderMenu [data-pfm-enter]').click();

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>보드 사진 위아래 붙이기·크기·자르기 시안</title>
+<!-- 확정: 2026-12-11 사용자 결정 '추천대로' = ① A 묶음 ② 사진 비율 유지·묶음은 함께 ③ 원본 그대로 자른 자리만 ④ 좌우 붙이기 안 함. 구현 PR은 ① 붙이기 → ② 크기 → ③ 자르기 순서. -->
+<!-- 이슈 #3673 시안. 가짜 그림(색 칸)만, 실제 사람·단체·업무 없음. 앱 코드 아님. 자르기 창은 노트 자르기 부품(app/note-image-crop.js)을 그대로 쓴다는 전제. -->
+<style>
+:root{--bg:#f3f1ea;--surface:#fffefa;--subtle:#f7f5ee;--border:#e2ddd0;--ink:#22262b;--muted:#77736a;--primary:#5c6a35;--soft:#eef0e1;--sel:#5c6a35;--line:#8a6d9e;--warn:#b8663a}
+@media (prefers-color-scheme:dark){:root{--bg:#1d1f1c;--surface:#262924;--subtle:#2c2f2a;--border:#3a3e37;--ink:#e6e3da;--muted:#a19d92;--primary:#b7c48a;--soft:#33382b;--sel:#b7c48a;--line:#c3a6d6;--warn:#e0a07a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.5 -apple-system,BlinkMacSystemFont,"Noto Sans KR","Apple SD Gothic Neo",sans-serif}
+header.pg{padding:12px 16px 4px}h1{font-size:15px;margin:0 0 3px}.lead{color:var(--muted);font-size:12px;margin:0 0 6px}
+h2{font-size:14px;margin:18px 16px 6px}h2 small{font-weight:400;color:var(--muted)}
+.opts{display:flex;flex-wrap:wrap;gap:12px;padding:0 16px}
+.opt{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;flex:1 1 300px;max-width:620px}
+.opt.rec{outline:2px solid var(--primary);outline-offset:1px}
+.opt h3{font-size:13px;margin:0 0 4px}.tag{font-size:11px;font-weight:600;color:var(--surface);background:var(--primary);border-radius:4px;padding:0 5px;margin-left:4px}
+.opt p{margin:4px 0;color:var(--muted);font-size:12px}
+.opt ul{margin:4px 0 0;padding-left:18px;font-size:12px}
+.board{position:relative;background:var(--subtle);border:.5px solid var(--border);border-radius:8px;height:230px;overflow:hidden;margin:6px 0;
+  background-image:radial-gradient(var(--border) 1px,transparent 1px);background-size:16px 16px}
+.ph{position:absolute;border-radius:4px;box-shadow:0 0 0 .5px rgba(0,0,0,.18)}
+.g1{background:linear-gradient(135deg,#a9c2a0,#dfe8c9 60%,#87a7b8)}.g2{background:linear-gradient(160deg,#e3c6a8,#c99a7c 55%,#7f8d6e)}
+.g3{background:linear-gradient(120deg,#9fb5cf,#d5dbe6 50%,#a2a58c)}.g4{background:linear-gradient(200deg,#cdb8d8,#efe2d0 70%)}
+.sel{outline:2px solid var(--sel);outline-offset:1px}
+.h{position:absolute;width:9px;height:9px;background:var(--surface);border:1.5px solid var(--sel);border-radius:2px}
+.drag{opacity:.75;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.gl{position:absolute;height:0;border-top:2px solid var(--line)}
+.grp{position:absolute;outline:1px dashed var(--line);outline-offset:3px;border-radius:5px}
+.bar{position:absolute;display:flex;gap:2px;background:var(--surface);border:.5px solid var(--border);border-radius:6px;padding:2px;box-shadow:0 2px 6px rgba(0,0,0,.12);font-size:11.5px;white-space:nowrap}
+.bar span{padding:1px 6px;border-radius:4px}.bar .on{background:var(--soft);color:var(--primary);font-weight:600}
+.lab{position:absolute;font-size:11px;color:var(--muted);background:var(--surface);border-radius:4px;padding:0 4px}
+.arrow{position:absolute;font-size:16px;color:var(--line)}
+.crop{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin:6px 0}
+.crop .t{display:flex;justify-content:space-between;padding:6px 10px;border-bottom:.5px solid var(--border);font-weight:600}
+.crop .stage{position:relative;height:190px;background:#3a3d38}
+.crop .pic{position:absolute;inset:16px 30px}
+.crop .dim{position:absolute;background:rgba(0,0,0,.5)}
+.crop .frame{position:absolute;outline:1.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+.crop .fh{position:absolute;width:10px;height:10px;background:#fff;border-radius:2px}
+.crop .chips{display:flex;gap:4px;flex-wrap:wrap;padding:6px 10px;border-top:.5px solid var(--border);align-items:center}
+.chip{border:1px solid var(--border);border-radius:999px;padding:0 9px;font-size:12px}.chip.on{background:var(--soft);border-color:var(--primary);color:var(--primary);font-weight:600}
+.crop .foot{display:flex;justify-content:flex-end;gap:6px;padding:6px 10px;border-top:.5px solid var(--border)}
+.btn{border:1px solid var(--border);border-radius:6px;padding:1px 10px;font-size:12px}.btn.go{background:var(--primary);border-color:var(--primary);color:var(--surface)}
+.phone{width:412px;max-width:100%;border:1px solid var(--border);border-radius:18px;overflow:hidden;background:var(--surface)}
+.phone .board{border:0;border-radius:0;margin:0;height:300px}
+.qs{margin:6px 16px 28px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 12px}
+.qs ol{margin:4px 0;padding-left:20px}.qs li{margin:3px 0}
+.qs b{color:var(--primary)}
+</style>
+</head>
+<body>
+<header class="pg">
+<h1>보드 사진 — 위아래 붙이기 · 크기 조절 · 자르기 (시안)</h1>
+<p class="lead">노트 본문 사진과 같은 손짓을 보드 사진 카드에 맞춘 안. 테두리 칸이 <b>추천안</b>. 그림은 가짜 색 칸이다. 아래 '정할 것'에 답하면 그대로 만든다.</p>
+</header>
+
+<h2>① 위아래 붙이기 <small>사진 카드를 다른 사진 카드 위·아래로</small></h2>
+<div class="opts">
+  <div class="opt rec">
+    <h3>A. 가장자리에 놓으면 묶음<span class="tag">추천</span></h3>
+    <p>사진 카드를 끌어 다른 사진 카드의 <b>위·아래 가장자리</b>(높이의 1/4)에 가져가면 보라 가로선이 보이고, 놓으면 같은 폭으로 딱 붙는다(노트 본문 위아래 붙임과 같은 손짓). 가운데에 놓으면 지금처럼 자리 바꾸기(B18).</p>
+    <div class="board">
+      <div class="ph g1 sel" style="left:30px;top:30px;width:150px;height:100px"></div>
+      <div class="gl" style="left:26px;top:134px;width:158px"></div>
+      <div class="ph g2 drag" style="left:60px;top:120px;width:120px;height:80px"></div>
+      <span class="lab" style="left:200px;top:120px">놓으면 아래에 붙음</span>
+      <div class="grp" style="left:300px;top:30px;width:120px;height:180px"></div>
+      <div class="ph g3" style="left:300px;top:30px;width:120px;height:80px"></div>
+      <div class="ph g4" style="left:300px;top:110px;width:120px;height:100px"></div>
+      <span class="lab" style="left:430px;top:100px">붙은 묶음<br>= 함께 옮김</span>
+    </div>
+    <ul>
+      <li>묶음은 한 덩어리로 옮긴다. 한 장을 묶음 밖으로 끌어내면 떨어진다.</li>
+      <li>같은 폭으로 맞추고 높이는 각 사진 비율대로. 붙일 수 있는 수 제한 없음.</li>
+      <li>저장은 서버(각 사진 카드 자리 + 묶음 표시, 보드 칸 정보). Ctrl+Z·Ctrl+Y 한 번.</li>
+    </ul>
+  </div>
+  <div class="opt">
+    <h3>B. 맞춤선만(묶지 않음)</h3>
+    <p>가까이 가면 가장자리가 맞춰지며 붙어 보이지만 따로 남는다. 옮길 때 각각 옮겨야 한다.</p>
+    <div class="board">
+      <div class="ph g1" style="left:30px;top:30px;width:150px;height:100px"></div>
+      <div class="ph g2" style="left:30px;top:130px;width:150px;height:90px"></div>
+      <div class="gl" style="left:20px;top:130px;width:170px;border-top-style:dashed"></div>
+      <span class="lab" style="left:200px;top:122px">맞춤선(놓으면 사라짐)</span>
+    </div>
+    <p>장점: 새 묶음 개념이 없다. 단점: 여러 장을 함께 옮기려면 매번 여러 개 고르기.</p>
+  </div>
+</div>
+
+<h2>② 크기 조절 <small>지금 카드 손잡이 그대로</small></h2>
+<div class="opts">
+  <div class="opt rec">
+    <h3>사진은 비율 유지, 묶음은 함께<span class="tag">추천</span></h3>
+    <p>고른 사진 카드의 모서리 손잡이 = 비율 그대로 키우기·줄이기(옆 손잡이는 사진에는 없음 — 찌그러짐 방지). 묶음은 묶음 오른쪽 아래 손잡이 하나로 폭을 바꾸면 모두 같은 폭으로 따라 바뀐다.</p>
+    <div class="board" style="height:200px">
+      <div class="ph g1 sel" style="left:40px;top:30px;width:170px;height:115px"></div>
+      <span class="h" style="left:35px;top:25px"></span><span class="h" style="left:205px;top:25px"></span>
+      <span class="h" style="left:35px;top:140px"></span><span class="h" style="left:205px;top:140px"></span>
+      <div class="bar" style="left:40px;top:155px"><span>자르기</span><span>크게 보기</span><span>묶음에서 빼기</span><span>⋯</span></div>
+      <div class="grp" style="left:290px;top:30px;width:110px;height:150px"></div>
+      <div class="ph g3" style="left:290px;top:30px;width:110px;height:70px"></div>
+      <div class="ph g4" style="left:290px;top:100px;width:110px;height:80px"></div>
+      <span class="h" style="left:398px;top:178px"></span>
+      <span class="lab" style="left:410px;top:170px">묶음 크기</span>
+    </div>
+  </div>
+</div>
+
+<h2>③ 자르기 <small>노트 자르기 창(note-image-crop.js) 그대로, 비율 자유·1:1·4:3·16:9</small></h2>
+<div class="opts">
+  <div class="opt rec">
+    <h3>원본 그대로, 자른 자리만 저장<span class="tag">추천</span></h3>
+    <p>고른 사진 막대 [자르기] 또는 우클릭 메뉴 [자르기] → 자르기 창. [적용]하면 보드에는 자른 부분만 보이고 카드 비율도 그에 맞게 바뀐다. 드라이브 원본 파일은 그대로라 언제든 다시 자르거나 [원래대로]. 새 파일을 만들지 않아 올리기·기다림이 없다.</p>
+    <div class="crop">
+      <div class="t"><span>사진 자르기</span><span>✕</span></div>
+      <div class="stage">
+        <div class="pic g2"></div>
+        <div class="dim" style="left:30px;top:16px;right:30px;height:30px"></div>
+        <div class="dim" style="left:30px;bottom:16px;right:30px;height:30px"></div>
+        <div class="dim" style="left:30px;top:46px;width:40px;bottom:46px"></div>
+        <div class="dim" style="right:30px;top:46px;width:40px;bottom:46px"></div>
+        <div class="frame" style="left:70px;top:46px;right:70px;bottom:46px"></div>
+        <span class="fh" style="left:65px;top:41px"></span><span class="fh" style="right:65px;top:41px"></span>
+        <span class="fh" style="left:65px;bottom:41px"></span><span class="fh" style="right:65px;bottom:41px"></span>
+      </div>
+      <div class="chips"><span class="chip">자유</span><span class="chip">1:1</span><span class="chip on">4:3</span><span class="chip">16:9</span><span style="margin-left:auto;color:var(--muted);font-size:11.5px">원래대로</span></div>
+      <div class="foot"><span class="btn">취소</span><span class="btn go">적용</span></div>
+    </div>
+    <ul>
+      <li>자른 자리는 보드 카드 정보(그 보드의 그 사진 칸)에 비율 숫자 네 개로 서버 저장. 같은 사진의 노트 본문·다른 보드에는 영향 없음.</li>
+      <li>묶음 안 사진을 자르면 묶음 폭은 그대로, 그 사진 높이만 바뀐다.</li>
+      <li>Ctrl+Z·Ctrl+Y로 자르기 되돌리기·다시.</li>
+    </ul>
+  </div>
+  <div class="opt">
+    <h3>잘린 새 사진 한 장</h3>
+    <p>노트 본문 [자르기]처럼 틀 안만 새 사진으로 만들어 올리고, 카드가 새 사진을 가리킨다(원본 첨부는 남음). 다른 앱에 그 사진을 그대로 쓸 때 편하지만 올리기 시간이 들고, 다시 자르면 사진이 또 생긴다.</p>
+  </div>
+</div>
+
+<h2>폰 412 <small>추천안 모습</small></h2>
+<div class="opts">
+  <div class="phone">
+    <div class="board">
+      <div class="grp" style="left:40px;top:30px;width:160px;height:210px"></div>
+      <div class="ph g1" style="left:40px;top:30px;width:160px;height:105px"></div>
+      <div class="ph g2 sel" style="left:40px;top:135px;width:160px;height:105px"></div>
+      <span class="h" style="left:35px;top:130px"></span><span class="h" style="left:195px;top:130px"></span>
+      <span class="h" style="left:35px;top:235px"></span><span class="h" style="left:195px;top:235px"></span>
+      <div class="bar" style="left:40px;top:250px"><span>자르기</span><span>크게 보기</span><span>빼기</span><span>⋯</span></div>
+      <div class="ph g3" style="left:250px;top:60px;width:120px;height:90px"></div>
+      <span class="lab" style="left:250px;top:160px">꾹 눌러 끌어<br>위·아래 가장자리에 놓기</span>
+    </div>
+  </div>
+  <div class="opt" style="max-width:360px">
+    <p>폰: 꾹 눌러 고른 뒤 끌기(지금 카드 끌기 그대로). 고른 사진을 한 번 더 누르면 지금처럼 크게 보기(B4), 자르기는 막대 [자르기]. 자르기 창은 폰에서 화면 가득, 두 손가락으로 확대는 하지 않고 틀 손잡이로만(노트와 같음).</p>
+  </div>
+</div>
+
+<div class="qs">
+<b>정할 것</b> (번호 + 알파벳으로 답하면 된다, 예: "1A 2추천 3원본")
+<ol>
+<li>위아래 붙이기: <b>A 묶음(추천)</b> / B 맞춤선만</li>
+<li>크기: 사진은 비율 유지·묶음은 함께(추천) — 옆 손잡이로 찌그러뜨리기도 필요한가?</li>
+<li>자르기 결과: <b>원본 그대로 자른 자리만(추천)</b> / 잘린 새 사진 한 장</li>
+<li>옆으로(좌우) 붙이기도 같이 할까? (이슈는 위아래만 — 지금은 빼 둠)</li>
+</ol>
+</div>
+</body>
+</html>

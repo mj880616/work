@@ -22,7 +22,9 @@ const PHONE = [
   { id: '4', name: 'IMG_4.jpg', day: '2026-10-25', taken_at: '2026-10-25T03:00:00.000Z', size_bytes: 40 },
 ].map(m => ({ ...m, approx: false, kind: 'photo', width: 10, height: 10, duration_ms: null, screenshot: false, uploaded_at: m.taken_at }));
 
-export async function phonePhotosFixture(page, { app = false } = {}) {
+// extra = {od, phone}: 이 시험만 쓰는 칸을 기본 목록 뒤에 더한다(요청 4246 폰·원드라이브 같은 동영상 등). 없으면 예전 목록 그대로.
+export async function phonePhotosFixture(page, { app = false, extra = null } = {}) {
+  const OD_ALL = [...OD, ...(extra?.od || [])], PHONE_ALL = [...PHONE, ...(extra?.phone || [])];
   const state = { errors: [], phoneReads: [], sent: [], edge: [] };
   page.on('pageerror', e => state.errors.push(e.message));
   await page.addInitScript(() => { window.KPTUOdWarm = { run: () => null }; });
@@ -54,9 +56,9 @@ export async function phonePhotosFixture(page, { app = false } = {}) {
       if (body.action === 'status') return r.fulfill({ json: { configured: true, connected: true, folder: { name: '카메라' }, can_delete: true } });
       if (body.action === 'sync') return r.fulfill({ json: { more: false, indexing: false, changed: 0 } });
       if (body.action === 'photo-urls') return r.fulfill({ json: { urls: Object.fromEntries(body.ids.map(id => [id, `${CDN}/${body.size}/${id}.png`])), failed: {} } });
-      if (body.action === 'library') return r.fulfill({ json: { items: OD, next_cursor: null, indexing: false } });
-      if (body.action === 'months') return r.fulfill({ json: { months: { '2026-10': OD.length }, total: OD.length } });
-      if (body.action === 'folders-tree') return r.fulfill({ json: { top: { id: 'T', name: '카메라', count: OD.length, total: OD.length + 0 }, folders: [{ id: 'S1', name: 'OneSyncFiles', parent_id: 'T', enabled: true, count: 0, total: 0 }], indexing: false } });
+      if (body.action === 'library') return r.fulfill({ json: { items: OD_ALL, next_cursor: null, indexing: false } });
+      if (body.action === 'months') return r.fulfill({ json: { months: { '2026-10': OD_ALL.length }, total: OD_ALL.length } });
+      if (body.action === 'folders-tree') return r.fulfill({ json: { top: { id: 'T', name: '카메라', count: OD_ALL.length, total: OD_ALL.length + 0 }, folders: [{ id: 'S1', name: 'OneSyncFiles', parent_id: 'T', enabled: true, count: 0, total: 0 }], indexing: false } });
       if (body.action === 'trash-list') return r.fulfill({ json: { items: [], purged: 0, truncated: false } });
       return r.fulfill({ status: 400, json: { error: 'action_invalid' } });
     });
@@ -68,14 +70,14 @@ export async function phonePhotosFixture(page, { app = false } = {}) {
       if (u.pathname.endsWith('/page')) {
         // PHOTO-출처모든칩: folder= 면 그 폰 폴더 사진만(Camera = 1·2, Screenshots = 9·4).
         const folder = u.searchParams.get('folder');
-        const list = folder === null ? PHONE : PHONE.filter(m => (folder === 'DCIM/Camera/') === ['1', '2'].includes(m.id));
+        const list = folder === null ? PHONE_ALL : PHONE_ALL.filter(m => (folder === 'DCIM/Camera/') === ['1', '2'].includes(m.id));
         return r.fulfill({ json: { items: list, next: null, total: list.length } });
       }
       if (u.pathname.endsWith('/folders')) return r.fulfill({ json: { folders: [
-        { id: 'DCIM/Camera/', name: 'Camera', count: 2, cover: PHONE[0] },
-        { id: 'Pictures/Screenshots/', name: 'Screenshots', count: 2, cover: PHONE[2] },
+        { id: 'DCIM/Camera/', name: 'Camera', count: 2, cover: PHONE_ALL[0] },
+        { id: 'Pictures/Screenshots/', name: 'Screenshots', count: 2, cover: PHONE_ALL[2] },
       ] } });
-      if (u.pathname.endsWith('/months')) return r.fulfill({ json: { months: { '2026-10': PHONE.length } } });
+      if (u.pathname.endsWith('/months')) return r.fulfill({ json: { months: { '2026-10': PHONE_ALL.length } } });
       if (u.pathname.endsWith('/days')) return r.fulfill({ json: { days: {} } });
       if (u.pathname.includes('/thumb/')) return r.fulfill({ status: 200, contentType: 'image/jpeg', body: PNG });
       return r.fulfill({ status: 404, body: '' });
@@ -86,8 +88,7 @@ export async function phonePhotosFixture(page, { app = false } = {}) {
 export async function openPhotos(page, width) {
   if (width <= 760) {
     // S68-37: 저장된 메뉴 순서가 없는 계정은 [사진]이 기본 하단바 칸, 순서를 저장한 계정은 [메뉴] 창 칸이다.
-    if (await page.locator('.mobile-tabs [data-view="photos"]').isVisible()) await page.locator('.mobile-tabs [data-view="photos"]').click();
-    else { await page.locator('#mobileMenuTab').click(); await page.locator('#mobileMenu nav').getByRole('button', { name: '사진', exact: true }).click(); }
+    await page.locator('.mobile-tabs [data-view="photos"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '사진', exact: true }).click();
   await expect(page.locator('#photosView')).toBeVisible();
 }

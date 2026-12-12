@@ -38,7 +38,7 @@ import {weekStart, viewWeekStart, weekDays, shiftWeek, todayKey, ownerScope, rea
   readWeekMeetings, readWeekDocuments, readWeekSharePages, readScheduleEvents, DONE_TASK_DAYS, WEEK_READ_CAP,
   dayCard, DAY_SOURCES, dueDay, dayRangeNote, readWeekDrafts, requestDayDraft, readWeekCalls, readTaskMeetingNames, readUpcomingMilestones} from './journal-data.js';
 import {dueLabel} from './task-due.mjs';
-import {openGoogleEvent, eventAttrs} from './event-open.js';
+import {openGoogleEvent, openGoogleEventMenu, eventAttrs, bindLineHold} from './event-open.js';
 import {planMarkOf, planMarkEl, planMarkSuffix, REPORT_MARKS_CHANGED} from './report-plan-mark.js'; // BIZ-보고할일정 PR B: 그날 일정 줄 제목 앞 ✓(보고 씀)·□(보고할 일정)
 import {shouldAskDraft, draftFor, draftMaterial} from './journal-draft-model.mjs';
 import {createTaskInline, objectParticle} from './task-inline.js';
@@ -55,9 +55,10 @@ import {readKinds, changeKind} from './journal-meeting-kinds.js';
 import {mountHomeSummary} from './home-summary.js';
 import {homeAsks, homeAsksKnown, HOME_ASKS_EVENT} from './home-asks.js'; // HOME-잊지말기한줄: 할 일 칸 맨 아래 '잊지 말기 n ›'(숫자 주인 하나)
 import {forgetLine} from './home-forget-line.js';
+import {mountHomeRepeat} from './home-repeat.js'; // HAB-홈(요청 4184): [하루] 맨 위 '꾸준히' 한 줄 + 시트(home-repeat.js가 유일한 renderer)
 import {mountDayFill} from './home-day-fill.js'; // HOME-하루채우기: 오늘 사진·읽을 만한 글·이런 기록은 어때요?(세 칸의 renderer)
 import {readDayPicks, askDayPicks, markSuggestDone, setSuggestDone} from './home-day-picks-data.js'; // HOME-하루채우기 ②·③ 서버 결과(ai-assist·owner 표)
-import {homeCardOff, HOME_OFF_EVENT} from './home-off.js'; // S67-52 HOME-칸끄기: 끈 칸은 그리지도 AI에 묻지도 않는다(서버 화면 기억 view_prefs.home_off)
+import {homeCardOff, hideHomeCard, HOME_OFF_EVENT} from './home-off.js'; // S67-52 HOME-칸끄기: 끈 칸은 그리지도 AI에 묻지도 않는다(서버 화면 기억 view_prefs.home_off)
 import {myFeaturesOrNull} from './my-features.js';
 import {notify} from './small-notice.js';
 import {sendEvents, sendDone} from './home-day-picks-model.mjs';
@@ -107,6 +108,7 @@ const length = text => [...String(text ?? '')].length;
 //   주간 쪽 내용·확정 막대·동작은 그대로이고, 그 위 큰 탭 줄은 org-biz-tabs.js가 그린다(머리 아이콘·찾기는 폰 머리줄과 겹쳐 주간 쪽에서 뺀다, journal.css).
 root.innerHTML = `<div class="journal-head">${HEAD_MARK_HTML}<b class="journal-day-title" data-journal-title aria-live="polite"></b><div class="journal-week-nav"><button type="button" class="icon-btn" data-journal-prev aria-label="이전 주">‹</button><div class="journal-days" data-journal-days role="group" aria-label="이번 주 날짜"></div><button type="button" class="icon-btn" data-journal-next aria-label="다음 주">›</button><button type="button" class="secondary" data-journal-today>이번 주</button></div><button type="button" class="journal-find" data-journal-find aria-label="전체 검색"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg></button></div>
 <p class="journal-status" data-journal-status role="status" aria-live="polite"></p>
+<div class="journal-repeat" data-journal-repeat hidden></div>
 <section class="journal-day" data-journal-day>
 <div class="journal-top-cols" data-journal-top-cols><section class="journal-group journal-schedule" data-journal-schedule aria-label="그날 일정"></section><section class="journal-tasks" data-journal-tasks aria-label="할 일"></section></div>
 <div class="journal-day-right" data-journal-day-right>
@@ -124,6 +126,9 @@ root.innerHTML = `<div class="journal-head">${HEAD_MARK_HTML}<b class="journal-d
 const $ = selector => root.querySelector(selector);
 // HOME-업무일지홈: 잊지 말기 숫자(메뉴 '홈' 표시)·그날 첫 찾기(home-summary.js). 화면에 그리는 것은 없다.
 const homeTop = mountHomeSummary({root:document.querySelector('#homeView') || root, rt});
+// HAB-홈(요청 4184, 설계 docs/design/repeat-tracks.md 6절 가안): 고른 날의 '꾸준히' 한 줄. 칸 끄기('repeat')면 그리지도 읽지도 않는다.
+const repeatLine = mountHomeRepeat({host:$('[data-journal-repeat]'), rt, today:() => todayKey(), scope:() => ownerScope(rt), isOff:() => homeCardOff('repeat'), onHide:() => hideHomeCard('repeat')});
+window.addEventListener(HOME_OFF_EVENT, () => repeatLine.render(selected, {hidden:mode === 'week'}));
 const days = $('[data-journal-days]'), input = $('[data-journal-input]'), lineStatus = $('[data-journal-line-status]'), status = $('[data-journal-status]');
 // HOME-하루채우기: [하루] 오늘 한 일 아래 세 칸(home-day-fill.js가 유일한 renderer). 사진·일기 쓰기는 그날 일기 화면으로 간다(일기 저장은 일기 화면 몫).
 // HOME-오늘사진은사진으로(S73-07): '오늘 사진' 칸의 썸네일·+n·[사진 보기 ›]는 일기가 아니라 [사진] 화면의 그날로 간다(썸네일은 그 사진 크게 보기).
@@ -532,8 +537,17 @@ function eventRow(item) {
   const title = document.createElement('span'); title.className = 'journal-event-title'; title.textContent = item.title;
   if (plan) title.prepend(planMarkEl(plan));
   button.append(time, ' ', bar, ' ', title);
+  // 요청 3791 MU2-9(사용자 확정 12/08 '모두 ㅇ'): 홈 일정 줄도 달력과 같은 일정 메뉴(PC 우클릭·폰 꾹 누르기, bindScheduleMenu).
+  if (item.open?.type === 'event' && item.open.id) { button.dataset.googleEvent = item.open.id; button.dataset.googleCalendar = item.open.calendarId || 'primary'; }
   li.append(button);
   return li;
+}
+// 요청 3791 MU2-9: 그날 일정 칸(일정 줄·달력에 이어진 D-day 칩)에서 PC 우클릭·폰 꾹 누르기 = 달력과 같은 일정 메뉴(수정·보고할 일정·담당조직 연결·결과 남기기·삭제,
+// calendar-context-menu.js). 새 메뉴를 만들지 않고 event-open.js의 공용 길만 부른다. 칸 하나에 한 번만 붙인다(칸은 다시 그려도 그대로 남는다).
+function bindScheduleMenu(host) {
+  if (!host || host.dataset.journalEventMenu) return;
+  host.dataset.journalEventMenu = '';
+  bindLineHold(host, {selector:'[data-google-event]', onHold:(line, x, y) => { void openGoogleEventMenu(line, x, y).catch(() => { status.textContent = '메뉴를 열지 못했어요. 다시 시도해 주세요.'; }); }});
 }
 function renderSchedule(card) {
   const host = $('[data-journal-schedule]'), part = card.events;
@@ -544,6 +558,7 @@ function renderSchedule(card) {
   head.innerHTML = `<span class="journal-head-name"><h4 class="journal-heading">${selected === todayKey() ? '오늘 일정' : '그날 일정'}</h4><small class="journal-head-count" data-journal-events-count>${part.loading ? '' : part.items.length}</small></span><button type="button" class="journal-schedule-cal" data-journal-calendar aria-label="이 날 달력 보기">달력 ›</button>`;
   body.append(head);
   host.replaceChildren(body);
+  bindScheduleMenu(host);
   if (part.loading) { body.insertAdjacentHTML('beforeend', waitHtml({rows:2})); return; }
   if (part.items.length) { const ul = document.createElement('ul'); ul.className = 'journal-events'; ul.append(...part.items.map(eventRow)); body.append(ul); }
   else if (!part.failed) body.insertAdjacentHTML('beforeend', emptyHtml('없음', {attrs: 'data-journal-events-empty'}));
@@ -574,6 +589,7 @@ window.addEventListener('kptu:calendar-changed', () => {
 function renderDay() {
   opens = new Map(); openSeq = 0;
   const card = currentCard();
+  repeatLine.render(selected, {hidden:mode === 'week'});
   renderSchedule(card);
   renderTasks(card);
   const host = $('[data-journal-materials]');
@@ -1079,6 +1095,7 @@ function renderMode() {
   root.dataset.journalMode = mode;
   days.hidden = mode === 'week';
   $('[data-journal-day]').hidden = mode === 'week';
+  if (mode === 'week') repeatLine.render(selected, {hidden:true});
   $('[data-journal-weekly-root]').hidden = mode !== 'week';
 }
 // NAV-새로고침제자리: the day shown (?day=, left out for today) is written to the address of the screen shown (no history entry of

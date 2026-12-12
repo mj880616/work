@@ -5,6 +5,7 @@
 // - 동의 화면: [허락]은 consent action=approve 하나, 받은 claude.ai 주소로만 간다. 되돌아갈 곳·클라이언트가 다르거나 설정 행이 없으면 버튼 없이 거절 글.
 // - ③ 첨부 줄(설계 11.6): 파일 수·크기, 붙이지 못한 시도는 '첨부 못 함'(되돌리기 없음), 되돌리기는 첨부 [삭제] 길(trash-file) → app_mcp_attach_undone 순서.
 // - 쓰기(설계 docs/design/mcp-claude-write.md 5.2): 허용 표에 mcp_write가 있을 때만 [Claude 쓰기] 스위치(write_enabled만 저장)와 '최근 Claude가 수정한 것'. 줄을 누르면 되돌리기 RPC 하나.
+// - MCX 열기(설계 docs/design/mcp-claude-write.md 13절): 원장·통화·가족 줄 줄은 '원장 대체' 등으로 보이고, 되돌리기는 app_mcp_write_undo_ext 하나만 부른다.
 // 네트워크 없음(지어낸 서버). 캡처는 docs/design/screens/s67-22/.
 import { appOrigin } from './helpers/test-origin.mjs';
 import { test, expect } from '@playwright/test';
@@ -40,6 +41,7 @@ async function boot(page, {settings = 'row', row = ROW, logs = LOGS, monthCount 
     else if (path === '/rest/v1/app_mcp_write_log') { state.writeReads++; data = method === 'GET' ? writes : {message: 'no'}; if (method !== 'GET') status = 403; }
     else if (path === '/rest/v1/rpc/app_mcp_attach_undone') { state.undos.push({attach: JSON.parse(req.postData() || '{}')}); data = {ok: true}; }
     else if (path === '/functions/v1/document-actions' && method === 'POST') { state.undos.push({trash: JSON.parse(req.postData() || '{}')}); data = {ok: true, detached: true, drive: 'trashed'}; }
+    else if (path === '/rest/v1/rpc/app_mcp_write_undo_ext') { state.undos.push({ext: JSON.parse(req.postData() || '{}')}); data = {ok: true}; }
     else if (path === '/rest/v1/rpc/app_mcp_write_undo') {
       state.undos.push(JSON.parse(req.postData() || '{}'));
       if (undo) { status = 400; data = {code: '40001', message: undo}; } else data = {ok: true};
@@ -188,6 +190,25 @@ for (const width of [412, 884, 1280]) test(`동의 화면: 읽기만·볼 수 �
   expect(state.errors).toEqual([]);
 });
 
+// TG-수집함찾기 ⑥(docs/design/telegram-archive-search.md 6절, 요청 #3657): 운영자 기능 telegram이 있는 계정만 '텔레그램 수집함' 줄(기본 켬).
+test('칸: 기능 telegram이 있으면 처음 보일 때부터 여섯째 줄 텔레그램 수집함(기본 켬), 끄면 area_telegram만 저장', async ({page}) => {
+  const state = await boot(page, {features: ['telegram']});
+  await openProfile(page);
+  const p = panel(page);
+  const areas = p.locator('[data-mr-area]');
+  await expect(p.locator('[data-mr-enabled]')).toBeVisible({timeout: 15000});
+  expect(await areas.evaluateAll(list => list.map(i => i.getAttribute('data-mr-area')))).toEqual(['diary', 'calls', 'recordings', 'basket', 'family', 'telegram']);
+  const tg = p.locator('[data-mr-area="telegram"]');
+  await expect(tg).toBeChecked();
+  await expect(p.locator('.sl-row:has([data-mr-area="telegram"])')).toContainText('텔레그램 수집함');
+  await tg.uncheck();
+  await expect.poll(() => state.patches.length).toBe(1);
+  expect(state.patches).toEqual([{area_telegram: false}]);
+  await expect(tg).not.toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+  expect(state.errors).toEqual([]);
+});
+
 test('동의 화면: [허락]은 approve 하나 보내고 claude.ai 되돌아올 주소로 간다', async ({page}) => {
   const state = await boot(page, {details: DETAILS});
   await openConsent(page);
@@ -280,6 +301,31 @@ test('쓰기 칸: 그 뒤에 바뀌어 되돌리기가 거절되면 일상어 �
   await page.locator('.kptu-ask-actions button', {hasText: '되돌리기'}).click();
   await expect(p.locator('.mr-error')).toHaveText('그 뒤에 또 바뀌어서 되돌리지 않았어요.');
   expect(state.undos).toEqual([{p_log_id: 'w1'}]);
+  expect(state.errors).toEqual([]);
+});
+
+test('쓰기 칸(MCX 열기): 원장 대체 줄은 이름이 보이고, 되돌리기는 새 되돌리기 RPC 하나만(글자 수 없는 통화 줄은 빈칸)', async ({page}) => {
+  const writes = [
+    {id: 'x1', called_at: '2026-12-12T01:20:00Z', kind: 'ledger', action: 'supersede', chars_before: 40, chars_after: 52, undone_at: null},
+    {id: 'x2', called_at: '2026-12-12T01:10:00Z', kind: 'call', action: 'edit', chars_before: null, chars_after: null, undone_at: null},
+  ];
+  const state = await boot(page, {row: {...ROW, write_enabled: true}, features: ['mcp_write'], writes});
+  await openProfile(page);
+  const p = panel(page);
+  await expect(p.locator('[data-mw-enabled]')).toBeChecked({timeout: 15000});
+  await p.locator('[data-mw-log] > summary').click();
+  const rows = p.locator('[data-mw-log] .mr-log li');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText('원장 대체');
+  await expect(rows.nth(1)).toContainText('통화 수정');
+  await expect(rows.nth(1)).not.toContainText('0자');
+  // 글자 수가 없는 줄은 날짜 뒤 가운뎃점만 남지 않는다(검증 발견)
+  expect((await rows.nth(1).innerText()).replace(/\s+/g, ' ')).not.toMatch(/·\s*(되돌리기|되돌림)?\s*$/);
+  await p.locator('[data-mw-undo="x1"]').click();
+  await expect(page.locator('.kptu-ask')).toContainText('원장은 삭제하지 않아요');
+  await page.locator('.kptu-ask-actions button', {hasText: '되돌리기'}).click();
+  await expect.poll(() => state.undos.length).toBe(1);
+  expect(state.undos).toEqual([{ext: {p_log_id: 'x1'}}]);
   expect(state.errors).toEqual([]);
 });
 

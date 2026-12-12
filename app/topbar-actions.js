@@ -2,30 +2,33 @@ import {holdToast as kptuHoldToast,notify as kptuNotify} from './small-notice.js
 import {viewPrefs,THEMES,DEFAULT_THEME} from './view-prefs.js';
 import {mountPickToneSettings} from './pick-tone.js'; // THEME-흙빛·탭색: 화면 색 창 아래 '버튼·탭 색' 칸(같은 저장 문 view_prefs.pick_tone)
 import {repaintMobileTabs} from './mobile-tab-selection.mjs';
-import {pcSplit,itemOf,isDefaultLayout,pcMoveFor,hideItem,BAR_MAX,subsOf,viewOf,iconOfView,ITEMS} from './menu-model.mjs';
-import {isOpsEntry,markOps} from './ops-mark.mjs';
+import {pcSplit,itemOf,isDefaultLayout,pcMoveFor,hideItem,BAR_MAX,navRowsOf,navRowKey,viewOf,iconOfView,ITEMS} from './menu-model.mjs';
 import {APP_NAME,word} from './brand/brand.mjs';
-import {mountReorder,dropIndex,dropIndexGrid} from './reorder-drag.js'; // MENU-왼쪽메뉴바로끌기: 메뉴 편집 창과 같은 끌기 부품
+import {mountReorder,dropIndex} from './reorder-drag.js'; // MENU-왼쪽메뉴바로끌기: 메뉴 편집 창과 같은 끌기 부품
 import {openRowMenu,appMenuPoint} from './row-menu.js'; // 왼쪽 메뉴 우클릭: 공용 줄 메뉴(UI-PC우클릭과 같은 모양)
-import {currentFeatures,sheetNav} from './menu-layout.js'; // FBB2: [메뉴] 창 메뉴 묶음은 비면 DOM에서 빠지므로 그리는 곳이 잡아 둔 같은 노드를 쓴다
-import {downloadPlan,loadPhoneAppInfo,pcPlan,loadPcAppInfo,PC_BUTTON} from './app-download.mjs';
-import {shellOf} from './app-info-model.mjs'; // S69-34 APP-업데이트확인: 계정 메뉴 '앱 정보' 줄 오른쪽 판(폰 앱·옛 윈도우 앱)
-import {installPlan,isStandalone,runInstall} from './pwa-install.mjs'; // S63-09 PC도우미구분: PC 브라우저 계정 메뉴 [PC에 앱 설치] // APP-앱내려받기버튼: 계정 메뉴 '앱 내려받기'(윈도우 PC는 보조 프로그램)
+import {currentFeatures} from './menu-layout.js';
+import {isStandalone} from './pwa-install.mjs'; // 요청 4140: 설치한 창(standalone) 안에서는 '앱 내려받기' 줄이 없다
+import {showDownloadEntry} from './guide-content.mjs';
 import './keyboard-keys.js'; // UI-PC손맛묶음 ②: 전체 검색 단축키·본문으로 가기·목록 ↑↓·Enter
 import {isWide,placeAnchored,followAnchor,clearAnchored} from './anchored-popup.js';
+import {readTitle,readTitleNode} from './read-title.js'; // RTB2: [읽기] 화면 머리 제목('읽을 거리 ▾' 고르기 단추 · 저장한 글·밑줄·메모)
 // UPDATE-기록숨김(2026-11-28 사용자 결정): 운영자 '업데이트 기록' 줄은 계정 메뉴에 두지 않는다(업데이트 소식만). 줄 만들기·누르기 길은 그대로 두고 이 값 하나로 끈다.
 // 다시 켤 때: true로 바꾸고 app-router.js·view-loader.js VIEW_ALIAS의 updates:'home'을 지운다.
 const UPDATES_LOG_ENTRY=false;
+// MENU-폰막대②(2026-12-11 사용자 "업데이트 소식을 / 업데이트 / 네 글자로"): 이용자 새 판 소식 화면(?view=whatsnew)의 이름 한 곳 — 계정 메뉴 줄·폰 머리 이름·위치 줄이 같이 쓴다.
+// 옛 기록 종류 '업데이트'(이제 잊지 말기)와는 다른 뜻이라 낱말 검사(tests/ui-words.mjs)에서 이 줄만 뺀다.
+const NEWS_NAME='업데이트'; // ui-words-ok — 새 판 소식 화면 이름(기록 종류 아님)
 (()=>{
 'use strict';
 if(window.__KPTU_TOPBAR_ACTIONS__)return;
 window.__KPTU_TOPBAR_ACTIONS__=true;
-const logoutButtons=[...document.querySelectorAll('[data-kptu-logout]')];
-if(!logoutButtons.length)return;
-logoutButtons.forEach(button=>button.addEventListener('click',()=>closeAccount(()=>window.KPTUTeamAuth?.logout?.())));
+// MENU-폰막대②(요청 4123번, 2026-12-11 사용자 "로그아웃은 둘 다에서 프로필 안으로" + PC 가안): 계정 메뉴에는 로그아웃이 없다 — 내 프로필 화면 맨 아래 한 곳
+// (profile-settings.js). index.html의 계정 메뉴 자리 표시(data-account-slot: 위쪽 top · 사이드바 sidebar)를 이 모듈이 [계정 ▾]로 바꾼다.
+const accountSlots=[...document.querySelectorAll('[data-account-slot]')];
+if(!accountSlots.length)return;
 // The shell owns each account menu; feature modules only fill its slots.
-const accounts=logoutButtons.map(logout=>{
-  const sidebar=logout.id==='sidebarLogoutBtn',id=sidebar?'sidebarAccountPanel':'topAccountPanel';
+const accounts=accountSlots.map(slot=>{
+  const sidebar=slot.dataset.accountSlot==='sidebar',id=sidebar?'sidebarAccountPanel':'topAccountPanel';
   const host=document.createElement('div');host.className='account-menu hidden';
   const trigger=document.createElement('button');trigger.type='button';trigger.className='account-trigger';trigger.dataset.accountOpen='';
   trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-controls',id);
@@ -42,86 +45,45 @@ const accounts=logoutButtons.map(logout=>{
   // UPDATE-운영자전용기록업데이트소식 PR1: 개발 기록은 운영자만 — 서버 허용 표(app_my_features)에 운영자 개발 키가 있을 때만 줄을 그린다.
   // 읽기 자체는 서버 함수가 운영자만 허용한다(화면에서 줄을 그리는 것은 편의일 뿐 막는 장치가 아님).
   updates.hidden=true;
-  // UPDATE-운영자전용기록업데이트소식 PR3: 모든 이용자에게 '업데이트 소식'(운영자가 보낸 소식만). 새 소식 점·숫자는 붙이지 않는다(명진 11/15 13:37).
-  const whatsnew=document.createElement('button');whatsnew.type='button';whatsnew.className='account-action';whatsnew.dataset.whatsnewOpen='';whatsnew.textContent='업데이트 소식';
-  // FEEDBACK-의견보내기 PR5: 맨 아래(로그아웃 위) '의견 보내기'는 모두에게, '받은 의견 n'은 운영자만(서버 허용 표 dev_inbox일 때만 줄을 그림 — 읽기는 서버가 막음).
-  // S69-34 APP-업데이트확인: [업데이트 소식] 아래 '앱 정보'(지금 쓰는 판 모두 + [업데이트 확인] 작은 창, app-info.js). 폰 앱이면 오른쪽에 앱 판.
-  const appInfo=document.createElement('button');appInfo.type='button';appInfo.className='account-action';appInfo.dataset.appInfoOpen='';appInfo.setAttribute('aria-haspopup','dialog');
-  appInfo.innerHTML='<span class="account-action-name">앱 정보</span><span class="account-ver" data-app-info-ver></span>';
-  {const shell=shellOf(navigator.userAgent||'');appInfo.querySelector('[data-app-info-ver]').textContent=shell.kind==='web'?'':shell.version}
-  const feedback=document.createElement('button');feedback.type='button';feedback.className='account-action';feedback.dataset.feedbackOpen='';feedback.textContent='의견 보내기';feedback.setAttribute('aria-haspopup','dialog');
-  const inbox=document.createElement('button');inbox.type='button';inbox.className='account-action';inbox.dataset.feedbackInbox='';inbox.hidden=true;
-  inbox.innerHTML='<span class="account-action-name">받은 의견</span><span class="account-count" data-feedback-count></span>';
-  // OPS-새가입알림 ③·OPS-가입자현황: '가입자 현황'도 운영자만(같은 서버 허용 표 dev_inbox일 때만 줄을 그림 — 읽기는 서버 app_signup_list가 막음).
-  const signups=document.createElement('button');signups.type='button';signups.className='account-action';signups.dataset.signupsOpen='';signups.hidden=true;signups.textContent='가입자 현황';
-  // APP-앱내려받기버튼(명진 11/15): [업데이트 기록] 아래 '앱 내려받기'. 안드로이드 폰 브라우저는 최신 폰 앱 APK 주소(app-download.mjs), PC·아이폰은 누르면 한 줄 안내,
-  // 폰 앱 안에서는 줄이 없다(앱이 스스로 업데이트한다).
+  // UIU3(요청 3638 ① B, 2026-12-10 사용자 결정): 업데이트 소식·앱 정보·의견 보내기·메뉴 수정·화면 색과 운영자 줄(가입자 현황·받은 의견)은 계정 메뉴에서 빼
+  // 설정 화면(?view=settings, settings-view.js) 한 곳으로 옮겼다(두 곳에 두지 않음). 여는 길은 아래 KPTUAccountActions 하나를 설정 화면이 부른다.
+  // 요청 4140: '앱 내려받기' 한 줄(브라우저일 때만). 폰 앱·설치한 창 안에서는 줄이 없다(앱이 스스로 업데이트한다).
   const appDl=appDownloadRow();
-  const appInstall=appInstallRow();
-  const menuEdit=document.createElement('button');menuEdit.type='button';menuEdit.className='account-action';menuEdit.dataset.menuEditOpen='';menuEdit.textContent='메뉴 수정';menuEdit.setAttribute('aria-haspopup','dialog');menuEdit.setAttribute('aria-controls','menuEditModal');
-  // SEC-기능PIN잠금 ②: '메뉴 수정'·'화면 색' 같은 사람별 설정 줄 옆 [잠금] — 기능별 PIN 잠금 켜기/끄기(?view=lock). 모든 이용자.
+  // SEC-기능PIN잠금 ②: [잠금] — 기능별 PIN 잠금 켜기/끄기(?view=lock). 모든 이용자.
   const lockRow=document.createElement('button');lockRow.type='button';lockRow.className='account-action';lockRow.dataset.lockOpen='';lockRow.textContent='잠금';
-  const theme=document.createElement('button');theme.type='button';theme.className='account-action';theme.dataset.themeOpen='';
-  if(sidebar)theme.id='sidebarThemeBtn';theme.textContent='화면 색';theme.setAttribute('aria-haspopup','dialog');theme.setAttribute('aria-controls','themeModal');
-  logout.before(host);host.append(trigger);panel.append(...settingsRows({profile,whatsnew,appInfo,appInstall,appDl,menuEdit,theme,lockRow,feedback}),...opsRows({updates,signups,inbox}),logout);document.body.append(panel);
-  logout.classList.remove('ghost','sidebar-utility','hidden');logout.classList.add('account-action');
-  return {host,trigger,panel,profile,updates,whatsnew,appInfo,appInstall,appDl,menuEdit,theme,lockRow,signups,inbox,feedback,nativePopover};
+  // MENU-폰막대②(2026-12-11 사용자 가안): '설정' 줄(PC 오른쪽 위 [⚙ 설정] 단추를 없애고 계정 메뉴로) · '업데이트' 줄(설정 화면 '도움'의 '업데이트 소식'을 옮김, 이름 네 글자).
+  // 폰 [메뉴] 창·PC 계정 메뉴가 같은 부품·같은 순서다(두 곳에 따로 만들지 않음).
+  const settingsRow=document.createElement('button');settingsRow.type='button';settingsRow.className='account-action';settingsRow.dataset.settingsOpen='';settingsRow.textContent='설정';
+  const newsRow=document.createElement('button');newsRow.type='button';newsRow.className='account-action';newsRow.dataset.whatsnewOpen='';newsRow.textContent=NEWS_NAME;
+  const row={profile,settingsRow,newsRow,appDl,lockRow};
+  slot.replaceWith(host);host.append(trigger);panel.append(...settingsRows(row),...opsRows({updates}));document.body.append(panel);
+  return {host,trigger,panel,updates,nativePopover,...row};
 });
-// S68-36 메뉴 창 정리(명진 11/23 확정): 계정 줄은 두 묶음 — 자주 안 쓰는 설정 링크(내 프로필 · 업데이트 소식 · 앱 정보 · 메뉴 수정 · 화면 색 · 잠금 · 의견 보내기)
-// 다음에 운영자 줄(업데이트 기록 · 가입자 현황 · 받은 의견 — 보이는 조건은 그대로 서버 기능 확인 결과), 맨 끝 로그아웃. PC 계정 메뉴도 같은 순서.
-function settingsRows(a){return [a.profile,a.whatsnew,a.appInfo,a.appInstall,a.appDl,a.menuEdit,a.theme,a.lockRow,a.feedback].filter(Boolean)}
-// 운영자 전용 항목 배경색(2026-12-09): 이 묶음의 줄은 모두 운영자 줄이라 공용 표시(ops-mark.mjs)를 붙인다. 보이는 조건은 위 서버 기능 확인 그대로.
-function opsRows(a){return [UPDATES_LOG_ENTRY?a.updates:null,a.signups,a.inbox].filter(Boolean).map(row=>markOps(row))}
-// APP-앱내려받기버튼: 계정 메뉴의 '앱 내려받기' 줄 하나(사이드바·위쪽 계정 메뉴가 같은 모양). 주소는 배포 때 정한 최신 폰 앱 판(app/phone-app.json)을 읽어 채운다.
-// BASKET-노조플러스업로드: 윈도우 PC 브라우저에서는 같은 줄이 최신 PC 보조 프로그램(WORK ON+ 파일 올리기) 설치 파일(app/pc-app.json), 누르면 설명·경고 안내.
+// S68-36 메뉴 창 정리(명진 11/23 확정) → UIU3(요청 3638 ① B) → MENU-폰막대②(2026-12-11 사용자 가안): 계정 줄은 내 프로필 · 설정 · 업데이트 · 잠금 ·
+// (앱 내려받기 — 브라우저일 때만, 요청 4140), 다음에 운영자 줄(업데이트 기록 — 꺼 둠). 폰 [메뉴] 창·PC 계정 메뉴 모두 같은 순서, 로그아웃 없음.
+function settingsRows(a){return [a.profile,a.settingsRow,a.newsRow,a.lockRow,a.appDl].filter(Boolean)}
+// 운영자 줄 묶음(보이는 조건은 위 서버 기능 확인 그대로). 요청 4021: 음영 표시는 붙이지 않는다(다른 줄과 같은 모양).
+function opsRows(a){return [UPDATES_LOG_ENTRY?a.updates:null].filter(Boolean)}
+// 요청 4140(2026-12-11 사용자 결정): 계정 메뉴의 '앱 내려받기' 줄 하나(폰 [메뉴] 창·PC 계정 메뉴 같은 부품). 브라우저로 들어왔을 때만 있고,
+// 이미 설치한 앱(폰 앱·설치한 창) 안에서는 없다(guide-content.mjs showDownloadEntry). 누르면 지금 기기 한 줄 안내 창(app-download-guide.js) —
+// 안드로이드 APK 단추·PC 앱 설치 단추·아이폰·맥 한 줄이 모두 그 창 안에 있다(옛 [PC에 앱 설치] 줄·PC 보조 프로그램 줄은 이 창으로 합침).
 function appDownloadRow(){
-  const plan=downloadPlan({ua:navigator.userAgent||''});
-  if(plan.kind==='app')return null;
-  const name='<span class="account-action-name">앱 내려받기</span><span class="account-ver" data-app-download-ver></span>';
-  const pc=pcPlan({ua:navigator.userAgent||''});
-  if(pc.kind==='pc'){
-    // S63-09 PC도우미구분: 윈도우 PC에서는 '앱 내려받기'가 아니라 보조 프로그램 이름으로(WORK ON+ 자체로 오해하지 않게), 누르면 브라우저 안내·설명·경고.
-    const row=document.createElement('a');row.className='account-action';row.dataset.appDownload='pc';row.href=pc.url;row.rel='noopener';
-    row.innerHTML=`<span class="account-action-name">${PC_BUTTON}</span><span class="account-ver" data-app-download-ver></span>`;
-    row.addEventListener('click',()=>kptuNotify(`${pc.browser} ${pc.hint}. ${pc.warn}`,{record:false,ms:9000}));
-    return row;
-  }
-  if(plan.kind==='other'){
-    // HELP-처음쓰는사람안내 ③: 아이폰·맥 등은 한 줄 알림 대신 기기별 안내 창([안드로이드|아이폰|윈도우|맥], 지금 기기 탭 먼저 — app-download-guide.js).
-    const row=document.createElement('button');row.type='button';row.className='account-action';row.dataset.appDownload='other';row.innerHTML=name;row.setAttribute('aria-haspopup','dialog');
-    row.addEventListener('click',()=>{
-      const trigger=menuQuery.matches?menuButton():(row.closest('.account-panel')&&accounts.find(a=>a.panel.contains(row))?.trigger)||row;
-      closeAccount(()=>{void guideStyles().then(()=>import('./app-download-guide.js')).then(m=>m.openAppGuide(trigger)).catch(()=>kptuNotify(plan.hint,{record:false,ms:4000}))});
-    });
-    return row;
-  }
-  const row=document.createElement('a');row.className='account-action';row.dataset.appDownload='android';row.href=plan.url;row.rel='noopener';row.innerHTML=name;
-  row.addEventListener('click',()=>kptuNotify(plan.hint,{record:false,ms:6000}));
+  if(!showDownloadEntry({ua:navigator.userAgent||'',standalone:isStandalone()}))return null;
+  const row=document.createElement('button');row.type='button';row.className='account-action';row.dataset.appDownload='';row.setAttribute('aria-haspopup','dialog');
+  row.innerHTML='<span class="account-action-name">앱 내려받기</span>';
+  row.addEventListener('click',()=>{
+    const trigger=menuQuery.matches?menuButton():(row.closest('.account-panel')&&accounts.find(a=>a.panel.contains(row))?.trigger)||row;
+    closeAccount(()=>{void guideStyles().then(()=>import('./app-download-guide.js')).then(m=>m.openAppGuide(trigger)).catch(()=>kptuNotify('앱 내려받기 안내를 열지 못했어요',{record:false,ms:4000}))});
+  });
   return row;
 }
-const GUIDE_CSS=['./small-form-modal.css','./first-use.css'];
+const GUIDE_CSS=['./small-form-modal.css','./app-download-guide.css'];
 function guideStyles(){return Promise.all(GUIDE_CSS.map(path=>new Promise(resolve=>{
   const href=new URL(path,location.href).href;
   if([...document.querySelectorAll('link[rel="stylesheet"]')].some(link=>link.href===href)){resolve();return}
   const link=document.createElement('link');link.rel='stylesheet';link.href=path;link.dataset.kptuViewStyle='1';
   link.onload=link.onerror=()=>resolve();document.head.append(link);
 })))}
-// S63-09 PC도우미구분: PC 브라우저(설치한 창 안이 아닐 때)만 [PC에 앱 설치]. 브라우저가 설치 창을 붙잡아 두었으면 열고, 아니면 주소창 설치 아이콘 안내 한 줄.
-function appInstallRow(){
-  const plan=installPlan({ua:navigator.userAgent||'',standalone:isStandalone()});
-  if(plan.kind!=='pc')return null;
-  const row=document.createElement('button');row.type='button';row.className='account-action';row.dataset.appInstall='';row.textContent=plan.label;
-  row.addEventListener('click',async()=>{if(await runInstall()==='fallback')kptuNotify(plan.fallback,{record:false,ms:7000})});
-  return row;
-}
-if(pcPlan({ua:navigator.userAgent||''}).kind==='pc')void loadPcAppInfo().then(info=>{
-  const plan=pcPlan({ua:navigator.userAgent||'',info});
-  document.querySelectorAll('a[data-app-download="pc"]').forEach(row=>{row.href=plan.url;const ver=row.querySelector('[data-app-download-ver]');if(ver)ver.textContent=plan.version});
-});
-if(downloadPlan({ua:navigator.userAgent||''}).kind==='android')void loadPhoneAppInfo().then(info=>{
-  const plan=downloadPlan({ua:navigator.userAgent||'',info});
-  document.querySelectorAll('a[data-app-download="android"]').forEach(row=>{row.href=plan.url;const ver=row.querySelector('[data-app-download-ver]');if(ver)ver.textContent=plan.version});
-});
 let activeAccount=null;
 const mobileQuery=window.matchMedia('(max-width:760px)');
 const mobileMenu=document.querySelector('#mobileMenu');
@@ -156,6 +118,7 @@ const iconRows=[...buttonByKey].map(([key,button])=>[button,itemOf(key)?.icon]);
 const subIcon=button=>SUB_ICONS[button.dataset.view]||iconOfView(button.dataset.view||button.dataset.goto);
 appNav?.querySelectorAll('.nav-sub-btn[data-view]').forEach(button=>iconRows.push([button,subIcon(button)]));
 appNav?.querySelectorAll('[data-nav-sub] .nav-sub-btn[data-goto]').forEach(button=>iconRows.push([button,subIcon(button)]));
+appNav?.querySelectorAll('[data-nav-sub] .nav-sub-btn[data-read-bar-item]').forEach(button=>iconRows.push([button,navRowsOf(button.closest('[data-nav-sub]').dataset.navSub).find(r=>r.id===button.dataset.readBarItem)?.icon]));
 const decorate=([button,d])=>{
   if(!d||button.querySelector('.nav-ico'))return;
   const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('class','nav-ico');
@@ -165,7 +128,7 @@ const decorate=([button,d])=>{
   button.append(svg,label);button.title=label.textContent.replace(/\s*›\s*$/,'').trim();
 };
 iconRows.forEach(decorate);
-// NAV-파일·읽기합침: [파일]·[읽기] 아래 하위 줄은 메뉴 뜻(menu-model.mjs subsOf·viewOf) 그대로 — 서버 기능 목록에 없는 운영자 줄(읽을 거리·아스날)은 목록에서 빼고,
+// NAV-파일·읽기합침: [파일]·[읽기] 아래 하위 줄은 메뉴 뜻(menu-model.mjs navRowsOf·viewOf) 그대로 — 서버 기능 목록에 없는 운영자 줄(읽을 거리·아스날)은 목록에서 빼고,
 // 칸을 누르면 여는 화면(보이는 첫 하위 화면)을 칸 머리에 둔다. 머리와 같은 화면인 줄은 [일정]의 [달력]처럼 data-goto(같은 화면 두 번째 칸이 아님).
 // 처음 모양(index.html)과 같으면 다시 그리지 않는다. 기능 목록은 첫 그리기 전에 받아 둔 답이라(menu-layout.js) 화면이 처음 보일 때 이미 최종 모양이다.
 // NAV-조직사업하위줄: [조직·사업] 아래 하위 줄(조직 관리·사업 관리·주간 보고)도 같은 길. 이름은 고친 이름 칸을 거친 글자(word(이름, wordSlot) — 큰 탭과 같은 이름)라
@@ -178,17 +141,19 @@ function paintNavSubs(layout){
     const head=appNav.querySelector(`.nav-btn[data-menu-id="${item.id}"]`),box=appNav.querySelector(`[data-nav-sub="${item.id}"]`);
     if(!head||!box)continue;
     const entry=layout?.views?.[item.id]||viewOf(item.id,null),shown=layout?.subs?.[item.id];
-    const subs=subsOf(item.id,null).filter(s=>!Array.isArray(shown)||shown.includes(s.view));
-    const want=subs.map(s=>`${s.view===entry?'g':'v'}:${s.view}:${subLabel(s)}`).join(),have=[...box.querySelectorAll('.nav-sub-btn')].map(b=>`${b.dataset.goto?`g:${b.dataset.goto}`:`v:${b.dataset.view}`}:${(b.querySelector('.nav-label')||b).textContent}`).join();
+    // RLN1(2026-12-10 사용자 결정, 요청 4014): 줄 목록은 메뉴 표 navRowsOf 한 곳([읽기]는 아래 막대와 같은 [읽을 거리·저장한 글·밑줄·메모]).
+    const rows=navRowsOf(item.id,null).map(r=>({...r,views:r.views.filter(v=>!Array.isArray(shown)||shown.includes(v))})).filter(r=>r.views.length).map(r=>({...r,view:r.views[0]}));
+    const keyOf=r=>navRowKey(r,entry,subLabel(r));
+    const want=rows.map(keyOf).join(),have=[...box.querySelectorAll('.nav-sub-btn')].map(b=>b.dataset.navKey||'').join();
     if(head.dataset.view!==entry){head.dataset.view=entry;head.setAttribute('href',`./?view=${entry}`)}
-    head.toggleAttribute('data-nav-head-page',!subs.some(s=>s.view===entry)); // 하위 줄에 머리와 같은 화면 줄이 없으면 머리가 그 화면의 표시(ui-standard.css)
-    // 운영자 전용 항목 배경색: index.html이 처음 그려 둔 줄(같으면 다시 그리지 않음)에도 같은 표시를 맞춘다 — 메뉴 모델의 기능 키 한 곳으로.
-    if(want===have){box.querySelectorAll('.nav-sub-btn').forEach(b=>markOps(b,isOpsEntry(subs.find(s=>s.view===(b.dataset.goto||b.dataset.view)))));continue}
-    box.replaceChildren(...subs.map(s=>{
-      const a=document.createElement('a');a.className='nav-sub-btn';a.href=`./?view=${s.view}`;a.textContent=subLabel(s);
-      if(s.view===entry)a.dataset.goto=s.view;else a.dataset.view=s.view;
-      if(isOpsEntry(s))markOps(a); // 운영자 기능 키로만 켜지는 하위 줄(읽을 거리·추천·아스날)
-      decorate([a,s.icon]);return a;
+    head.toggleAttribute('data-nav-head-page',!rows.some(r=>r.views.includes(entry))); // 하위 줄에 머리와 같은 화면 줄이 없으면 머리가 그 화면의 표시(ui-standard.css)
+    if(want!==have)box.replaceChildren(...rows.map(r=>{
+      const a=document.createElement('a');a.className='nav-sub-btn';a.href=`./?view=${r.view}${r.tab?`&tab=${r.tab}`:''}`;a.textContent=subLabel(r);a.dataset.navKey=keyOf(r);
+      // 보이는 줄 목록이 화면 목록과 다른 칸(rows — [읽기]): 누르기는 아래 막대와 같은 길(read-bar.js data-read-bar-item), 고른 표시는 라우터가 맡는 화면·보기로(data-nav-views·data-nav-tab).
+      if(item.rows){a.dataset.readBarItem=r.id;a.dataset.navViews=r.views.join(' ');if(r.tab)a.dataset.navTab=r.tab;if(r.view===entry&&!r.tab)a.dataset.navEntry=r.view;}
+      else if(r.view===entry)a.dataset.goto=r.view;else a.dataset.view=r.view;
+      // 운영자 전용 바탕(.ds-ops-only)은 하위 줄에 붙이지 않는다 — 한 묶음 안 줄은 고른 줄만 다르다(RLN1, docs/design-decisions.md UI-운영자줄배경색).
+      decorate([a,r.icon]);return a;
     }));
   }
   window.KPTURouter?.syncNavigation?.();
@@ -242,11 +207,11 @@ function syncMobile(){
   if(!menuQuery.matches&&mobileOpen)closeMobile();
   const phone=menuQuery.matches,settings=mobileGroup.querySelector('[data-menu-settings]')||mobileGroup,ops=mobileGroup.querySelector('[data-menu-ops]')||mobileGroup;
   const home=phone?settings:mobileAccount.panel;
-  if(mobileAccount.theme.parentElement!==home){
+  if(mobileAccount.profile.parentElement!==home){
     if(activeAccount)closeAccount();
-    // 폰: 설정 링크 묶음 / 운영 줄 + 로그아웃. PC: 계정 메뉴 한 목록에 같은 순서.
-    if(phone){settings.append(...settingsRows(mobileAccount));ops.append(...opsRows(mobileAccount),logoutButtons[0])}
-    else{mobileAccount.panel.append(...settingsRows(mobileAccount),...opsRows(mobileAccount),logoutButtons[0])}
+    // 폰: 설정 링크 묶음 / 운영 줄. PC: 계정 메뉴 한 목록에 같은 순서. 로그아웃은 어디에도 없다 — 내 프로필 화면 맨 아래 한 곳(MENU-폰막대②).
+    if(phone){settings.append(...settingsRows(mobileAccount));ops.append(...opsRows(mobileAccount))}
+    else mobileAccount.panel.append(...settingsRows(mobileAccount),...opsRows(mobileAccount));
   }
   syncKeyboard();
 }
@@ -257,18 +222,11 @@ function fillVersion(){
   if(versionFilled)return;versionFilled=true;
   import('./release-notes-read.js').then(async m=>{
     if(!await m.canReadReleaseNotes()){versionFilled=false;return}
-    accounts.forEach(account=>{account.updates.hidden=!UPDATES_LOG_ENTRY;account.inbox.hidden=false;account.signups.hidden=false});
-    void fillFeedbackCount();
+    accounts.forEach(account=>{account.updates.hidden=!UPDATES_LOG_ENTRY});
   }).catch(()=>{versionFilled=false});
 }
-window.addEventListener('kptu:session-changed',()=>{versionFilled=false;accounts.forEach(account=>{account.updates.hidden=true;account.inbox.hidden=true;account.signups.hidden=true})});
-// FEEDBACK-의견보내기 PR5: 운영자 '받은 의견' 옆 처리 전 숫자(운영자만 — 서버 app_feedback_open_count가 운영자 아니면 거절). 0이면 비움.
-async function fillFeedbackCount(){
-  if(accounts.every(account=>account.inbox.hidden))return;
-  let n=null;try{n=await window.KPTURuntime.api('/rest/v1/rpc/app_feedback_open_count',{method:'POST',body:{},singleFlight:false})}catch{n=null}
-  accounts.forEach(account=>{const c=account.inbox.querySelector('[data-feedback-count]');if(c)c.textContent=Number(n)>0?String(n):''});
-}
-window.addEventListener('kptu:feedback-changed',()=>{void fillFeedbackCount()});
+window.addEventListener('kptu:session-changed',()=>{versionFilled=false;accounts.forEach(account=>{account.updates.hidden=true})});
+// UIU3: 운영자 '받은 의견' 숫자는 그 줄과 함께 설정 화면(settings-view.js)으로 옮겼다.
 // 메뉴를 처음 열 때 줄이 늦게 생기지 않게, 작업공간이 준비되면 한 번 미리 묻는다(답은 my-features.js가 이 탭에 한 번만 기억).
 if(window.__KPTU_TEAM_READY_STATE__==='workspace')fillVersion();else window.addEventListener('kptu:team-ready',e=>{if(e.detail?.state==='workspace')fillVersion()});
 function openMobile(trigger){
@@ -333,12 +291,21 @@ window.addEventListener('popstate',event=>{if(mobileOpen&&!event.state?.kptuMobi
 const syncKeyboard=()=>window.KPTUA11y?.keyboard?.sync?.();
 menuQuery.addEventListener('change',syncMobile);
 window.addEventListener('kptu:view-changed',event=>{
-  const home=event.detail?.view==='home';
   // APP-위여백: 홈은 본문 맨 위 날짜가 제목이라 폰 머리줄에 쓸 이름이 없다. 이름이 없으면 머리줄 전체가 자리를 비운다(빈 44px+12px 칸이 남지 않게).
   // S71-41 HOME-머리한줄(사용자 요청 11/26): 홈은 머리줄을 두지 않는다 — '전체 검색' 입구는
   // 본문 날짜 줄 끝 돋보기(journal.js). 전체 검색 화면은 이름('검색')이 있어 머리줄(그 칸)이 보인다(이름 글자는 topbar-actions.css가 뺀다).
-  const name=document.querySelector('[data-mobile-view-name]');if(name){name.textContent=home?'':({basket:document.getElementById('basketView')?.dataset.kind==='note'?'노트':'잊지 말기',calendar:'일정',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),team:'조직·사업',meetings:'조직·사업',weekly:'조직·사업',library:'업무 자료',files:'드라이브',hwp:'HWP 편집',profile:'내 프로필',updates:'업데이트 기록',whatsnew:'업데이트 소식',lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',recs:'추천',outside:'읽을 거리',reading:'저장한 글'})[event.detail?.view]||'';const head=name.closest('.mobile-shell-header');if(head)head.hidden=!name.textContent}
+  paintMobileName(event.detail?.view);
 });
+// RTB2(2026-12-10 사용자 결정, 요청 3992): 폰 머리 이름 칸의 유일한 그리는 곳. [읽기] 화면은 read-title.js 마디('읽기' + 읽을 거리 칸만 작은 '전체 ▾' — RLB1),
+// 그 밖은 화면 이름 글자. 저장한 글 보기가 바뀌면(kptu:read-place) 다시 그린다.
+function paintMobileName(view=window.KPTURouter?.current){
+  const name=document.querySelector('[data-mobile-view-name]');if(!name)return;
+  const read=readTitle(view);
+  if(read)name.replaceChildren(readTitleNode(read));
+  else name.textContent=view==='home'?'':({basket:document.getElementById('basketView')?.dataset.kind==='note'?'노트':'잊지 말기',calendar:'일정',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),team:'조직·사업',meetings:'조직·사업',weekly:'조직·사업',library:'업무 자료',files:'드라이브',hwp:'HWP 편집',profile:'내 프로필',settings:'설정',updates:'업데이트 기록',whatsnew:NEWS_NAME,lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',recs:'추천',outside:'읽을 거리',reading:'저장한 글'})[view]||'';
+  const head=name.closest('.mobile-shell-header');if(head)head.hidden=!name.textContent;
+}
+window.addEventListener('kptu:read-place',()=>{const v=window.KPTURouter?.current;if(readTitle(v)){paintMobileName(v);paintWhere(v)}window.KPTURouter?.syncNavigation?.()}); // RLN1: 저장한 글 보기가 바뀌면 왼쪽 [읽기] 줄의 고른 표시도(라우터 한 곳)
 // [+ 추가] (UI-디자인손질 8, BASKET-업데이트통합 PR 2, ED③): openWriter('update') opens the update's big window (update-window.js) with no place
 // (= the basket). QUICK-입력정리: [+ 추가] no longer offers it. SHARE-노트로(2026-11-28): the phone widget [업데이트] cell is gone too, so no
 // screen calls KPTUQuickWrite.open('update') now; it stays only because the browser tests open the update window through it (PR 본문 '범위 밖 발견사항').
@@ -462,33 +429,12 @@ if(appNav){
   });
   appNav.addEventListener('contextmenu',event=>{
     const target=event.target instanceof Element?event.target:null;
-    if(!target||target.closest('.account-menu,[data-quick-links],[data-kptu-logout],input,textarea,select'))return;
+    if(!target||target.closest('.account-menu,[data-quick-links],input,textarea,select'))return;
     const at=appMenuPoint(event);if(!at)return;
     event.preventDefault();openNavMenu(target,at);
   });
 }
-// 폰 [메뉴] 창: 줄을 길게 눌러 끌면 바로 위 메뉴 ↔ 아래 붙는 메뉴 순서가 바뀐다(메뉴 편집 창 끌기와 같은 부품·같은 저장). 하단바 칸은 이 창에 없다(칸 수 제한·숨김 규칙 그대로).
-// 처음 모양(index.html)의 줄에는 id 표시가 없어 여기서 달고, 순서를 바꾼 뒤에는 menu-layout.js가 줄을 만들 때 단다.
-const tagSheet=()=>sheetNav?.querySelectorAll('button[data-view],button[data-basket-kind-nav]').forEach(button=>{if(!button.dataset.reorderId)button.dataset.reorderId=button.dataset.basketKindNav==='note'?'note':button.dataset.menuId||button.dataset.view}); // NAV-파일·읽기합침: 하위 줄 칸은 칸 이름
-function sheetDropAt(x,y,dragEl){
-  const line=sheetNav.querySelector('[data-menu-tail-line]');
-  const items=[...sheetNav.querySelectorAll('[data-reorder-id]')].filter(btn=>btn!==dragEl);
-  // FBB2: 위 메뉴가 비어 선이 없으면(data-sheet-tail-only) 창의 줄은 모두 아래 붙는 메뉴다.
-  const tailOnly=!line&&sheetNav.hasAttribute('data-sheet-tail-only');
-  const upper=tailOnly?[]:line?items.filter(btn=>!!(btn.compareDocumentPosition(line)&Node.DOCUMENT_POSITION_FOLLOWING)):items;
-  // [메뉴] 창은 두 칸 격자일 수 있어(폰 폭) 가로·세로를 함께 본다(dropIndexGrid).
-  const at=dropIndexGrid(items.map(btn=>btn.getBoundingClientRect()),x,y);
-  // 위 메뉴 끝 ↔ 아래 붙는 메뉴 첫 줄 사이(선 위·아래 어디서나 같은 자리 번호)에서는 선보다 아래쪽에서 놓았을 때만 아래 칸.
-  const part=tailOnly||line&&(at>upper.length||(at===upper.length&&y>=line.getBoundingClientRect().top))?'tail':'rest';
-  const list=part==='tail'?items.slice(upper.length):upper,index=part==='tail'?at-upper.length:at;
-  const before=list[index]||null;
-  return {listId:part,index,before,after:before?null:list.at(-1)||null};
-}
-if(sheetNav){
-  tagSheet();window.addEventListener('kptu:menu-layout-applied',tagSheet);
-  mountReorder(sheetNav,{whole:true,early:true,itemSelector:'button[data-reorder-id]',scroller:()=>mobilePanel,resolve:sheetDropAt,
-    onDrop:({id,list,index})=>{dragEndedAt=performance.now();window.KPTUMenuLayout?.moveFromSheet(id,list,index)}}); // FBB1: 펼친 폴드면 하단바로 올라간 칸만큼 자리를 맞춘다 // 끌기를 마친 뒤 따라오는 클릭은 위 닫기 처리가 삼킨다(dragEndedAt)
-}
+// MENU-폰막대(요청 4123번): 폰 [메뉴] 창에는 메뉴 줄이 없어(모두 하단바) 창 안 줄 끌기도 없다. 순서 바꾸기는 [메뉴 수정](설정 화면)·PC 왼쪽 메뉴 끌기.
 syncMobile();
 placeSidebar();
 function closeAccount(then,fromBack=false){
@@ -528,7 +474,7 @@ accounts.forEach(account=>{
     if(account.nativePopover){
       try{account.panel.showPopover()}catch{account.nativePopover=false;account.panel.removeAttribute('popover')}
     }
-    positionAccount();account.theme.focus({preventScroll:true});
+    positionAccount();account.profile.focus({preventScroll:true});
     account.trigger.setAttribute('aria-expanded','true');account.trigger.querySelector('span').textContent='▴';
     history.pushState({...history.state,kptuAccount:account.panel.id},'',location.href);
   });
@@ -622,7 +568,7 @@ paintSteps();
 // 폰 머리줄 이름은 그 화면 이름([일정]의 '할 일'처럼 — 머리줄 찾기 칸 '<화면 이름>에서 찾기'와 같은 이름, 메뉴 칸은 바로 아래 하위 탭 줄이 보여 준다, menu-sub-tabs.js).
 const GROUPS={calendar:'schedule',tasks:'schedule',diary:'schedule',projects:'reports',hwp:'note',team:'orgbiz',meetings:'orgbiz',weekly:'orgbiz',library:'files',files:'files',outside:'read',recs:'read',reading:'read',arsenal:'read'};
 const GROUP_HEAD={schedule:{name:'일정',view:'calendar'},orgbiz:{name:'조직·사업',view:'team'},reports:{name:word('사업 관리','tab'),view:'meetings'},note:{name:'노트',view:'note'},files:{name:'파일',view:'files'},read:{name:'읽기',get view(){return viewOf('read',currentFeatures())}}};
-const VIEW_NAMES={home:'홈',basket:'잊지 말기',reading:'저장한 글',calendar:'달력',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),library:'업무 자료',files:'드라이브',meetings:word('사업 관리','tab'),team:word('조직 관리','tab'),weekly:word('주간 보고','tab'),hwp:'HWP 편집',profile:'내 프로필',updates:'업데이트 기록',whatsnew:'업데이트 소식',lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',recs:'추천',outside:'읽을 거리'};
+const VIEW_NAMES={home:'홈',basket:'잊지 말기',reading:'저장한 글',calendar:'달력',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),library:'업무 자료',files:'드라이브',meetings:word('사업 관리','tab'),team:word('조직 관리','tab'),weekly:word('주간 보고','tab'),hwp:'HWP 편집',profile:'내 프로필',settings:'설정',updates:'업데이트 기록',whatsnew:NEWS_NAME,lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',recs:'추천',outside:'읽을 거리'};
 const whereList=topline?.querySelector('[data-topline-where]');
 // APP-올인원다이어리 단계 2: 앱 이름·노조 색 화면 이름은 얼굴(app/brand/brand.mjs)에서. WORK ON+ 얼굴은 글자 그대로.
 const APP_TITLE=APP_NAME;
@@ -632,11 +578,13 @@ function paintWhere(view=window.KPTURouter?.current){
   if(!whereList)return;
   // HOME-업무일지홈: 홈 본문 맨 위가 고른 날짜 제목이라(journal.js) 상단 줄에는 날짜를 두지 않는다.
   const parts=[];
-  const groupKey=GROUPS[view]||null;
+  // RLB1(2026-12-10 사용자 결정, 요청 4014): [읽기] 네 화면의 이름은 묶음 이름과 같은 '읽기' 하나(read-title.js) — 묶음 머리 '읽기 ›'를 앞에 또 두지 않는다.
+  const read=readTitle(view);
+  const groupKey=read?null:GROUPS[view]||null;
   if(groupKey)parts.push({name:GROUP_HEAD[groupKey].name,go:GROUP_HEAD[groupKey].view});
   // BASKET-정리함이름: 정리함 and 노트 are two menu items, so the top line names the one shown (no group word).
-  const screenName=view==='basket'&&basketKind==='note'?'노트':VIEW_NAMES[view]||'';
-  parts.push({name:screenName});
+  const screenName=read?read.text:view==='basket'&&basketKind==='note'?'노트':VIEW_NAMES[view]||'';
+  parts.push({name:screenName,read});
   // UI-PC손맛묶음 ⑤: the browser tab names the screen shown (one painter: this one). The open item's name is not put in the tab.
   document.title=screenName?`${screenName} · ${APP_TITLE}`:APP_TITLE;
   // The item open on the right of a left-list / right-detail screen goes last ("담당조직 › 조직명"); the screen word before it
@@ -650,6 +598,7 @@ function paintWhere(view=window.KPTURouter?.current){
     const li=document.createElement('li');
     if(i<parts.length-1&&part.go){const b=document.createElement('button');b.type='button';b.className='topline-where-link';b.dataset.toplineGo=part.go;b.textContent=part.name;li.append(b)}
     else if(i<parts.length-1&&part.step){const b=document.createElement('button');b.type='button';b.className='topline-where-link';b.dataset.toplineStep=part.step;b.dataset.toplineStepView=part.view;b.textContent=part.name;b.title=part.name;li.append(b)}
+    else if(i===parts.length-1&&part.read)li.append(readTitleNode(part.read,{page:true}));
     else{const s=document.createElement('span');if(i===parts.length-1)s.setAttribute('aria-current','page');s.textContent=part.name;if(part.item)s.title=part.name;li.append(s)}
     return li;
   }));
@@ -731,11 +680,12 @@ if(addButton){
 accounts.forEach(account=>account.profile.addEventListener('click',()=>closeAccount(()=>window.KPTURouter?.go('profile',{source:'delegated'}))));
 // [업데이트 기록]: 같은 길(메뉴 닫기 → 라우터가 화면을 연다, 폰 뒤로가기 = 이전 화면). 화면 모듈은 처음 열 때 불러온다.
 accounts.forEach(account=>account.updates.addEventListener('click',()=>closeAccount(()=>window.KPTURouter?.go('updates',{source:'delegated'}))));
-accounts.forEach(account=>account.whatsnew.addEventListener('click',()=>closeAccount(()=>window.KPTURouter?.go('whatsnew',{source:'delegated'}))));
 // SEC-기능PIN잠금 ②: [잠금]도 같은 길(메뉴 닫기 → 라우터). 화면 모듈은 처음 열 때 불러온다.
 accounts.forEach(account=>account.lockRow.addEventListener('click',()=>closeAccount(()=>window.KPTURouter?.go('lock',{source:'delegated'}))));
-accounts.forEach(account=>account.inbox.addEventListener('click',()=>closeAccount(()=>window.KPTURouter?.go('feedback',{source:'delegated'}))));
-accounts.forEach(account=>account.signups.addEventListener('click',()=>closeAccount(()=>window.KPTURouter?.go('signups',{source:'delegated'}))));
+// UIU3(요청 3638 ① B) → MENU-폰막대②: '설정' 줄(PC 계정 메뉴·폰 [메뉴] 창 같은 부품). 같은 길(메뉴 닫기 → 라우터가 ?view=settings를 연다, 뒤로가기 = 이전 화면).
+accounts.forEach(account=>account.settingsRow.addEventListener('click',()=>closeAccount(()=>window.KPTURouter?.go('settings',{source:'delegated'}))));
+// MENU-폰막대②: '업데이트' 줄(옛 설정 화면 '업데이트 소식') — 같은 길로 ?view=whatsnew.
+accounts.forEach(account=>account.newsRow.addEventListener('click',()=>closeAccount(()=>window.KPTURouter?.go('whatsnew',{source:'delegated'}))));
 // 의견 보내기 창: 처음 열 때 모양 파일 둘(작은 입력 창·의견 칸)을 받고 모듈을 불러온다.
 const FEEDBACK_CSS=['./small-form-modal.css','./feedback.css'];
 const feedbackStyles=()=>Promise.all(FEEDBACK_CSS.map(path=>new Promise(resolve=>{
@@ -744,22 +694,12 @@ const feedbackStyles=()=>Promise.all(FEEDBACK_CSS.map(path=>new Promise(resolve=
   const link=document.createElement('link');link.rel='stylesheet';link.href=path;link.dataset.kptuViewStyle='1';
   link.onload=link.onerror=()=>resolve();document.head.append(link);
 })));
-accounts.forEach(account=>account.feedback.addEventListener('click',()=>{
-  const trigger=menuQuery.matches?menuButton():account.trigger;
-  closeAccount(()=>{void feedbackStyles().then(()=>import('./feedback.js')).then(m=>m.openFeedback(trigger)).catch(()=>writeToast('의견 창을 열지 못했어요. 다시 시도해 주세요.'))});
-}));
-// S69-34 앱 정보 창: 계정 메뉴를 닫은 뒤 처음 쓸 때 불러 연다(작은 창 모양 파일은 그 부품이 붙인다).
-accounts.forEach(account=>account.appInfo.addEventListener('click',()=>{
-  const trigger=menuQuery.matches?menuButton():account.trigger;
-  closeAccount(()=>{void import('./app-info.js').then(m=>m.openAppInfo(trigger)).catch(()=>writeToast('앱 정보를 열지 못했어요. 다시 시도해 주세요.'))});
-}));
-// [메뉴 편집]: 계정 메뉴를 닫은 뒤 편집 창(menu-edit.js)을 처음 쓸 때 불러 연다.
-accounts.forEach(account=>account.menuEdit.addEventListener('click',()=>closeAccount(()=>{
-  const focusTrigger=menuQuery.matches?menuButton():account.trigger;
-  import('./menu-edit.js').then(({openMenuEdit})=>openMenuEdit({trigger:focusTrigger})).catch(error=>{console.error('menu edit',error);writeToast('메뉴 수정을 열지 못했어요. 다시 시도해 주세요.')});
-})));
-const themeButtons=accounts.map(account=>account.theme);
-window.dispatchEvent(new CustomEvent('kptu:account-ready'));
+// UIU3: 설정 화면(settings-view.js)의 줄이 부르는 여는 길 하나씩. trigger = 누른 줄(창을 닫으면 그 줄로 초점이 돌아간다).
+function openFeedback(trigger){void feedbackStyles().then(()=>import('./feedback.js')).then(m=>m.openFeedback(trigger)).catch(()=>writeToast('의견 창을 열지 못했어요. 다시 시도해 주세요.'))}
+// S69-34 앱 정보 창: 처음 쓸 때 불러 연다(작은 창 모양 파일은 그 부품이 붙인다).
+function openAppInfo(trigger){void import('./app-info.js').then(m=>m.openAppInfo(trigger)).catch(()=>writeToast('앱 정보를 열지 못했어요. 다시 시도해 주세요.'))}
+// [메뉴 수정]: 편집 창(menu-edit.js)을 처음 쓸 때 불러 연다.
+function openMenuEditFrom(trigger){import('./menu-edit.js').then(({openMenuEdit})=>openMenuEdit({trigger})).catch(error=>{console.error('menu edit',error);writeToast('메뉴 수정을 열지 못했어요. 다시 시도해 주세요.')})}
 const modal=document.querySelector('#themeModal');
 {const host=modal?.querySelector('[data-pick-tone-host]');if(host)mountPickToneSettings(host)}
 let restoreAfterBack=null;
@@ -794,9 +734,8 @@ function anchorTheme(anchor){
   place();themeFollow=followAnchor(card,anchor,{place,lost:()=>closeTheme()});
 }
 function unanchorTheme(){themeFollow?.();themeFollow=null;if(themeAnchor){clearAnchored(themeAnchor);themeAnchor=null;}modal?.classList.remove('theme-anchored');}
-themeButtons.forEach(button=>button.addEventListener('click',()=>closeAccount(()=>{
-  const account=accounts.find(account=>account.theme===button);
-  const focusTrigger=menuQuery.matches?menuButton():account.trigger;
+function openTheme(focusTrigger){
+  if(!modal)return;
   window.removeEventListener('popstate',restoreAfterBack);
   // Register after the current view's history listeners, and restore on traversal completion.
   restoreAfterBack=()=>queueMicrotask(()=>{
@@ -806,7 +745,8 @@ themeButtons.forEach(button=>button.addEventListener('click',()=>closeAccount(()
   selected();modal.classList.remove('hidden');modal.setAttribute('aria-hidden','false');
   window.KPTUA11y?.dialog.activate(modal,{trigger:focusTrigger,initialFocus:'[aria-pressed="true"]',onRequestClose:closeTheme});
   anchorTheme(focusTrigger);
-})));
+}
+window.KPTUAccountActions={openTheme,openMenuEdit:openMenuEditFrom,openFeedback,openAppInfo};
 modal?.addEventListener('click',event=>{
   if(event.target===modal||event.target.closest('[data-close="themeModal"]')){event.stopPropagation();closeTheme();return}
   const option=event.target.closest('[data-theme-choice]');if(!option)return;
@@ -828,7 +768,6 @@ window.addEventListener('kptu:view-prefs-rejected',event=>{
   themeToast('이 색은 서버가 아직 받지 못해 원래 색으로 되돌렸어요.');
 });
 const show=state=>{
-  logoutButtons.forEach(button=>button.classList.toggle('hidden',state!=='workspace'));
   accounts.forEach(account=>account.host.classList.toggle('hidden',state!=='workspace'));
   if(state!=='workspace')closeAccount();
   if(state!=='workspace')closeMobile();

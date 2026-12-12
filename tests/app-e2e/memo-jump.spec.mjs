@@ -140,13 +140,15 @@ for (const [label, width] of [['phone-412', 412], ['pc-1280', 1280]]) {
     expect(errors).toEqual([]);
   });
 
-  test(`읽을 거리 [메모] 탭 줄을 눌러도 본문 속 그 형광펜·메모 자리로 한 번에 (${label})`, async ({ page }) => {
+  // RTB2(2026-12-10 사용자 결정, 요청 3992): 옛 읽을 거리 화면 안 [메모] 탭은 [읽기] 아래 막대 [메모](읽을 거리·저장한 글 어디서 남겼든 모아 보기)가 되었다.
+  test(`읽기 아래 막대 [메모]의 읽을 거리 글 메모 줄을 눌러도 본문 속 그 형광펜·메모 자리로 한 번에 (${label})`, async ({ page }) => {
     test.setTimeout(90000);
     const errors = await start(page, width, { bodyDelay: 900 });
     await page.evaluate(() => window.KPTURouter.go('outside'));
     await expect(page.locator('#outsideView')).toBeVisible();
-    await tap(page, page.locator('#outsideRoot [data-os-tab="memos"]'), width);
-    await tap(page, page.locator(`#outsideRoot [data-now-panel-memos] [data-nw-key="outside:${KO}"] [data-nm-open]`).first(), width);
+    await tap(page, page.locator('[data-read-bar-item="memos"]:visible'), width);
+    await expect.poll(() => page.evaluate(() => window.KPTURouter?.current)).toBe('reading');
+    await tap(page, page.locator(`#readingView [data-rd-memo-list] [data-memo-line="${MQ}"] [data-memo-open]`), width);
     await expect(page.locator(`${OUT} .nd-title`)).toHaveText('가상 긴 성명');
     await expect.poll(() => seen(page, OUT, MQ), { timeout: 8000 }).toBe('ok');
     expect(errors).toEqual([]);

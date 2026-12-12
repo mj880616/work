@@ -679,6 +679,18 @@
       if(own)btn.setAttribute('aria-current',btn.dataset.goto&&!btn.dataset.view?'true':'page');
       else btn.removeAttribute('aria-current');
     });
+    // RLN1(2026-12-10 사용자 결정, 요청 4014): 보이는 줄이 화면 여럿·한 화면 안 보기를 맡는 하위 줄([읽기] — menu-model.mjs rows, topbar-actions.js가 그린다)은
+    // 맡는 화면(data-nav-views)과 보기(data-nav-tab)로 고른다: 한 묶음에서 줄 하나만 — 보기가 맞는 줄, 없으면 보기 없는 줄(menu-model.mjs navRowAt과 같은 규칙).
+    // 추천·아스날 화면(옛 주소 포함)에서는 '읽을 거리' 줄이 고른 줄이다.
+    const tab=place(target).tab||'';
+    document.querySelectorAll('.app-nav .nav-sub').forEach(box=>{
+      const rows=[...box.querySelectorAll('.nav-sub-btn[data-nav-views]')];
+      if(!rows.length)return;
+      const hits=rows.filter(btn=>btn.dataset.navViews.split(' ').includes(target));
+      const pick=hits.find(btn=>btn.dataset.navTab&&btn.dataset.navTab===tab)||hits.find(btn=>!btn.dataset.navTab)||null;
+      // 칸 머리와 같은 화면 줄(data-nav-entry = 그 화면)은 [일정]의 [달력]처럼 그 화면에서 '같은 화면 줄'(true) — 머리가 이 화면(page)이다.
+      rows.forEach(btn=>{btn.classList.toggle('active',btn===pick);if(btn===pick)btn.setAttribute('aria-current',btn.dataset.navEntry===target?'true':'page');else btn.removeAttribute('aria-current');});
+    });
     // UI-모바일메뉴순서: the phone bottom tabs are marked in one place (mobile-tab-selection.mjs): exactly one is current —
     // [메뉴] while its sheet is open, else the tab of this screen ([메뉴] for screens reached through the sheet).
     window.KPTUMobileTabs?.paint(document,{view:target,noteMode:inNote});

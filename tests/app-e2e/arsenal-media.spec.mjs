@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { openHome } from './helpers/home-entry.mjs';
-import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { clickSheetSub, clickView } from './helpers/shell-navigation.mjs';
 // 아스날 경기 리뷰: 하이라이트 영상 카드(유튜브 링크 → 작은 그림 + 누르면 그 자리 재생, 영상 번호를 못 읽으면 글자 링크)와
 // 그날의 사진 줄(photos → 서버 함수 arsenal-photo가 대신 받은 바이트를 blob: 주소로 그림, 실패해도 자리 이동 없음, 크게 보기 넘기기·닫기, blob revoke).
 const context = { window: {} };
@@ -41,7 +41,7 @@ async function start(page, width, { photos, media = VIDEO_FIXTURE, photoReply = 
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
     await clickSheetSub(page, 'arsenal');
-  } else await page.locator('#appView>.app-nav').getByRole('link', { name: '아스날', exact: true }).click();
+  } else await clickView(page, 'arsenal'); // RLN1: 왼쪽 [읽기] 줄 '읽을 거리' → 제목 고르기 [아스날]
   await expect(page.locator('#arsenalView')).toBeVisible();
   if (width <= 760) await page.locator('#arsenalRoot [data-ars-row]').first().click();
   await expect(page.locator('#arsenalRoot [data-ars-review]')).toBeVisible();

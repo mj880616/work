@@ -59,12 +59,12 @@ test('PC 1280: 잊지 말기 줄은 없고, [노트]는 [일정] 앞 독립 줄,
 
 // S71-29 FORGET-머리한줄 + S71-58 FORGET-처리전만 + V91-HM6(2026-12-08 사용자 "새로고침 버튼은 맨윗줄에 합쳐도되잖아"): 최신화(↻)는 PC 틀에서 맨 위 줄 찾기 칸 오른쪽
 // 단추 상자 — 화면 안에는 없고, ↻ 하나만 남던 화면 안 빈 줄·따로 된 둘째 줄·보기 단추도 없음.
-test('PC 1280: 정리함 한 화면 — 맨 위 줄 최신화, 그 아래 한 목록(칸 나눔 없음), 옛 ?pane=todo 주소도 같은 목록',async({page})=>{
+// RADAR-AI없앰(2026-12-12 사용자 결정): 맨 위 줄 최신화(↻ = 잊지 말기 다시 찾기)는 단추·상자째 없앴다.
+test('PC 1280: 정리함 한 화면 — 맨 위 줄에 ↻ 없음, 그 아래 한 목록(칸 나눔 없음), 옛 ?pane=todo 주소도 같은 목록',async({page})=>{
  const errors=await open(page,1280),basket=page.locator('#basketView');
  await openForget(page);await expect(basket).toBeVisible();
- const head=page.locator('.app-topline [data-sf-tools="forget"]'),list=basket.locator('[data-forget-section]');
- await expect(basket.locator('[data-sf-tools="forget"]')).toHaveCount(0);
- await expect(head.locator('[data-inbox-find]')).toBeVisible();await expect(head.locator('[data-inbox-find]')).toHaveAttribute('aria-label','최신화');
+ const head=page.locator('#appView > .app-topline'),list=basket.locator('[data-forget-section]');
+ await expect(page.locator('[data-sf-tools="forget"],[data-inbox-find]')).toHaveCount(0);
  await expect(basket.locator('[data-basket-more]')).toHaveCount(0);await expect(basket.locator('.forget-head,.basket-switch-row')).toHaveCount(0);
  await expect(head).toBeVisible();await expect(list).toBeVisible();
  expect((await head.boundingBox()).y).toBeLessThan((await list.boundingBox()).y);
@@ -172,10 +172,11 @@ test('업무일지 = 홈: 옛 ?view=journal은 홈, 사이드바·폰 전환 줄
  await expect(page.locator('.schedule-switch [data-view="journal"]')).toHaveCount(0);
  expect(await bare()).toBe(0);
  // 폰: 하단 탭 6칸·메뉴 판 항목은 그대로, 홈 탭이 고른 칸.
- await expect(page.locator('.mobile-tabs > button')).toHaveText(['홈','노트','일정','조직·사업','메뉴']); // NAV-잊지말기메뉴뺌: 저장값의 하단바 잊지 말기 자리에는 다른 기본 칸(노트)이 선다
+ // MENU-폰막대(요청 4123번): 하단바는 숨긴 메뉴 뺀 모든 메뉴(저장 칸 다음 위 메뉴), [메뉴] 창에는 메뉴 줄이 없다.
+ await expect(page.locator('.mobile-tabs > button')).toHaveText(['홈','노트','일정','조직·사업','파일','사진','읽기','메뉴']); // NAV-잊지말기메뉴뺌: 저장값의 하단바 잊지 말기 자리에는 다른 기본 칸(노트)이 선다
  await expect(page.locator('.mobile-tabs [data-view="home"]')).toHaveAttribute('aria-current','page');
  await page.locator('#mobileMenuTab').click();
- expect(await page.locator('#mobileMenu nav button:visible').allTextContents()).toEqual(['파일','사진','읽기']); // NAV-파일안브리핑: 저장값의 브리핑 룸 칸은 [파일]로. NAV-파일·읽기합침: 옛 칸은 합친 칸, 통화·텔레그램은 내 프로필 줄
+ await expect(page.locator('#mobileMenu nav')).toHaveCount(0);
  await expect(nav(page)).toBeHidden();
  expect(errors).toEqual([]);
 });

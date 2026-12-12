@@ -6,6 +6,9 @@ export const MAX_BYTES = 3 * 1024 * 1024;
 export const MAX_BODY_BYTES = MAX_BYTES + 64 * 1024;
 export const SIGN_SECONDS = 600;
 export const PRUNE_MAX = 100; // 한 번에 정리하는 사진 수(남은 것은 다음 정리 때)
+// BLP2: 정리할 때 읽는 이 페이지 사진 기록 수. 한 글 사진 한도(ed-schema PUBLISH_PHOTO_MAX, 500)보다 넉넉히 — 쓰는 사진이 PRUNE_MAX보다 많아도
+// 앞쪽 기록에 막히지 않고 안 쓰는 사진까지 닿는다. 한 번에 지우는 것은 PRUNE_MAX장이고, 더 남으면 more:true(화면이 이어서 다시 부른다).
+export const PRUNE_SCAN = 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type MediaRow = { id: string; page_id: string; storage_path: string };
@@ -163,14 +166,14 @@ export function createShareMediaHandler(deps: MediaDeps, options: { newId?: () =
         if (!used) return reply({ error: "unreadable" }, 409);
         for (const id of keep) used.add(id);
         let removed = 0, failed = 0;
-        for (const row of await deps.rowsForPage(token, pageId, PRUNE_MAX)) {
-          if (row.page_id !== pageId || used.has(row.id)) continue;
+        const unused = (await deps.rowsForPage(token, pageId, PRUNE_SCAN)).filter((row) => row.page_id === pageId && !used.has(row.id));
+        for (const row of unused.slice(0, PRUNE_MAX)) {
           // 파일 먼저 지우고 기록을 지운다. 어느 쪽이든 실패하면 기록이 남아 다음 정리 때 다시 시도한다.
           if (await deps.removeFile(row.storage_path) && await deps.deleteRow(token, row.id)) removed++;
           else failed++;
         }
         if (failed) log("share_page_media_prune_left");
-        return reply({ ok: true, removed, failed }, 200);
+        return reply({ ok: true, removed, failed, ...(unused.length > PRUNE_MAX ? { more: true } : {}) }, 200);
       }
       // SHARE-페이지삭제 + TRASH-다른삭제: 휴지통에 있는 페이지 하나를 되살릴 수 없게 지운다. 사진 파일(비공개 버킷) → 페이지 행(링크·사진 기록은 DB cascade) 순서.
       // 휴지통에 없는 페이지(살아 있는 페이지·남의 페이지)는 404이고 아무것도 지우지 않는다: 삭제는 먼저 휴지통으로 가고, 영구 삭제는 휴지통에서만 한다.

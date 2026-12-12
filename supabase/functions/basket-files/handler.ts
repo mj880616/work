@@ -12,6 +12,9 @@ import { readMultipartForm } from "../_shared/multipart.ts";
 import type {OcrUser} from "./ocr.ts";
 
 const ATTACHMENT_GUARD_MAX = 4000;
+// 같은 노트 동시 올리기(요청 3669): 저장 직전 그사이 같은 노트의 첨부·판이 바뀌었으면(다른 올리기가 먼저 저장) 노트를 다시 읽어
+// 이번 첨부를 그 뒤에 붙여 다시 저장한다. 그 횟수의 상한. 휴지통으로 갔거나 종류가 바뀐 노트는 다시 저장하지 않는다(그대로 note_changed).
+const NOTE_SAVE_RETRIES = 3;
 const cors = {
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type",
@@ -152,18 +155,21 @@ export function createBasketHandler(
       let previous: Attachment[] = [];
       let updatedAt = "";
       let noteKind = "";
-      if (noteId) {
-        stage = "note_lookup";
-        // TRASH-다른삭제 5단계: 서버 키는 RLS(휴지통 숨김 정책)를 건너뛰므로 휴지통 노트(deleted_at 있음)에는 첨부를 올리지 않는다.
-        // DB 적용 전에는 deleted_at 칸이 없어 42703으로 거절되므로, 그때만 거르기 없이 한 번 더 읽는다.
+      // TRASH-다른삭제 5단계: 서버 키는 RLS(휴지통 숨김 정책)를 건너뛰므로 휴지통 노트(deleted_at 있음)에는 첨부를 올리지 않는다.
+      // DB 적용 전에는 deleted_at 칸이 없어 42703으로 거절되므로, 그때만 거르기 없이 한 번 더 읽는다. 첫 읽기와 저장 직전 다시 읽기(요청 3669)가 이 한 길을 쓴다.
+      const readNote = async () => {
         const lookup = (live: boolean) => {
           const query = admin.from("app_notes").select(
             "id,kind,attachments,updated_at",
-          ).eq("id", noteId).eq("workspace_id", member.workspace_id);
+          ).eq("id", noteId!).eq("workspace_id", member.workspace_id);
           return (live ? query.is("deleted_at", null) : query).maybeSingle();
         };
-        let found = await lookup(true);
-        if (found.error?.code === "42703") found = await lookup(false);
+        const found = await lookup(true);
+        return found.error?.code === "42703" ? await lookup(false) : found;
+      };
+      if (noteId) {
+        stage = "note_lookup";
+        const found = await readNote();
         const { data: note, error } = found;
         if (error) throw new UploadError(503, "note_lookup_failed", stage);
         if (!note) throw new UploadError(404, "note_not_found", stage);
@@ -200,7 +206,7 @@ export function createBasketHandler(
       // A board photo (place=board on a note) goes to "보드 사진" inside the top app folder; when that folder cannot be used
       // (top app folder not known yet, gone, or not private) it stays in "노트 첨부" as before.
       const folder = await attachmentFolder(drive, member.workspace_id, token, noteKind, place as string | null);
-      const attachments = [...previous];
+      let attachments = [...previous];
       for (const file of files) {
         stage = "drive_upload";
         const fileId = await drive.upload(file, folder, token);
@@ -220,7 +226,8 @@ export function createBasketHandler(
       stage = "note_save";
       savingNoteId = noteId || crypto.randomUUID();
       // 올리는 사이 노트가 휴지통으로 갔다면(deleted_at) 저장하지 않는다(note_changed). 칸이 없을 때(42703)만 거르기 없이 다시 시도한다.
-      const saveExisting = async () => {
+      let base = previous, baseAt = updatedAt;
+      const saveOnce = async () => {
         const run = (live: boolean) => {
           let query = admin.from("app_notes").update({
             attachments,
@@ -228,17 +235,39 @@ export function createBasketHandler(
           })
             .eq("id", noteId!).eq("workspace_id", member.workspace_id).eq(
               "updated_at",
-              updatedAt,
+              baseAt,
             );
           // 첨부 목록이 그대로일 때만 저장하는 두 번째 보호선. 목록 전체가 요청 주소에 실리므로 첨부가 아주 많은 노트(상한이 없어짐)에서는
           // 주소가 너무 길어져 저장이 막힌다 — 그 경우만 위 updated_at 비교(노트가 바뀌면 달라짐)와 휴지통 확인으로 지킨다.
-          const guard = JSON.stringify(previous);
+          const guard = JSON.stringify(base);
           if (guard.length <= ATTACHMENT_GUARD_MAX) query = query.eq("attachments", guard);
           return (live ? query.is("deleted_at", null) : query).select("id")
             .maybeSingle();
         };
         const first = await run(true);
         return first.error?.code === "42703" ? await run(false) : first;
+      };
+      // 요청 3669: 저장이 '그사이 바뀜'(행 없음)이면 노트를 다시 읽는다. 아직 휴지통 밖이고 종류가 같으면, 그때의 첨부 목록 뒤에 이번 첨부를 붙여
+      // 그 판(updated_at·첨부 목록)으로 다시 저장한다 — 다른 올리기가 먼저 넣은 첨부도, 그사이 뺀 첨부도 그대로 둔다(되살리지 않음).
+      // 글(제목·본문)은 이 저장이 건드리지 않으므로 글의 판 충돌 보호(화면 저장의 updated_at 비교)는 그대로다.
+      const mine = () => attachments.slice(base.length);
+      const saveExisting = async () => {
+        for (let turn = 0; ; turn++) {
+          const result = await saveOnce();
+          if (result.error || result.data || turn >= NOTE_SAVE_RETRIES) return result;
+          const again = await readNote();
+          const now = again.data;
+          if (
+            again.error || !now || !Array.isArray(now.attachments) ||
+            typeof now.updated_at !== "string" ||
+            (typeof now.kind === "string" ? now.kind : "") !== noteKind
+          ) return result;
+          const added = mine();
+          const ids = new Set(now.attachments.map((a: Attachment) => a?.drive_file_id));
+          if (added.some((a) => ids.has(a.drive_file_id))) return result;
+          base = now.attachments; baseAt = now.updated_at;
+          attachments = [...base, ...added];
+        }
       };
       const result = noteId
         ? await saveExisting()
@@ -262,7 +291,13 @@ export function createBasketHandler(
         throw new UploadError(409, "note_changed", stage);
       }
       saved = true;
-      return json({ ok: true, note_id: result.data.id, attachments });
+      // 요청 3669 2단계: 이번 요청이 붙인 첨부의 id(added) — 같은 노트에 여러 장을 동시에 올리면 화면이 목록 비교로는 제 사진을 가려내지 못한다.
+      return json({
+        ok: true,
+        note_id: result.data.id,
+        attachments,
+        added: mine().map((a) => a.drive_file_id),
+      });
     } catch (error) {
       // A transport error may occur after DB commit. Read back before deleting any uploaded file.
       if (!saved && stage === "note_save" && savingNoteId && uploaded.length) {
@@ -283,6 +318,7 @@ export function createBasketHandler(
               ok: true,
               note_id: current!.id,
               attachments: current!.attachments,
+              added: [...uploaded],
             });
           }
           // A partial external mutation is also ambiguous; retain all files for reconciliation.

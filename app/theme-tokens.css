@@ -88,6 +88,8 @@
   --ds-text-head:15px;
   --ds-text-title:18px;--ds-text-row:13px;--ds-text-meta:12px;--ds-text-section:13px;
   --ds-text-button:13px;--ds-text-read:15px;
+  /* MENU-폰막대(요청 4123번): 폰 하단바는 숨긴 메뉴 뺀 모든 메뉴(+[메뉴], 기본 8칸)라 412px에서 칸 폭 약 51px — 칸 이름 11px·그림 둘레 가로 8px로 '조직·사업'도 한 줄. */
+  --ds-tab-text:11px;--ds-tab-icon-pad-x:8px;
   /* S87-09 보드 노트·파일 카드(A안, docs/design/approved/board-card-A.md): 제목 14px · 아이콘 18px · 노트 아이콘 남색 선 · 고른 카드 연한 남색 바탕. 카드 기본 폭·높이(210×40)는 note-board-model.mjs CARD_W×CARD_H와 같다. */
   --ds-text-board-card:14px;--ds-board-icon:18px;--ds-board-card-w:210px;--ds-board-card-h:40px;--ds-board-card-ink:#4a5a78;--ds-board-card-sel:rgba(74,90,120,.08);
   /* WEEKLY-제목서식(2026-11-28 사용자 결정 시안 A, docs/design/approved/weekly-tidy.md ③): 주간 보고 화면 제목 세 단계는 노조 한글 양식
@@ -150,6 +152,8 @@
   --ds-chip-row-above:6px;
   /* S70-24 READ-저장한글기본전체(명진 11/25 "메뉴랑 밑에 줄이랑 여백 없어서 답답함"): 보기 탭이 든 머리줄과 그 아래 목록 첫 줄 사이 간격. 위 칩 줄 간격과 같은 값. */
   --ds-view-tabs-below:var(--ds-chip-row-above);
+  /* NTP 노트 속성 줄(PC): 이름 칸 폭 하나 — 칸마다 값이 같은 x에서 시작하게(요청 3640번). */
+  --ds-prop-name-width:96px;
   --ds-color-dot:12px; /* UI-색점(S52-18): 이름 옆 색 표시 점 하나의 크기(.ui-color-dot) */
   --ds-row-pad-y:9px;--ds-row-pad-x:12px;
   /* UI-간격기준(S70-25): 붙음만 막는 최소 간격. 두 칸(나무 | 목록, 목록 | 상세) 경계선과 옆 칸 내용 사이(노트·사진이 쓰던 10px), 머리·탭·도구 줄 밑선 둘레. */
@@ -470,6 +474,13 @@
 :root[data-pick-tone="charcoal"]{--ds-pick-bg:#5b5a55;--ds-pick-ink:#f6f4ee;--ds-pick-chev:var(--ds-pick-chev-light)}
 :root[data-pick-tone="navy"]{--ds-pick-bg:#3b4a63;--ds-pick-ink:#f6f4ee;--ds-pick-chev:var(--ds-pick-chev-light)}
 :root[data-pick-tone="forest"]{--ds-pick-bg:#3e5a48;--ds-pick-ink:#f6f4ee;--ds-pick-chev:var(--ds-pick-chev-light)}
+/* AL2(2026-12-10 사용자 "버튼 단추 색깔도 화면 색상에서 정한 색과 연동이 안 되는 듯", 요청 #3900): 주 단추(채운 [저장]·[추가]·[만들기] 등)의 바탕·글자 한 곳.
+   기본은 화면 색의 강조색(--kptu-primary). 화면 색 창 아래 '버튼·탭 색'을 고르면(html data-pick-tone) 탭 고른 칸과 같은 색을 따른다 — 이름이 '버튼·탭 색'인데 탭만 바뀌던 것.
+   주 단추 규칙(base-ui.css .primary와 화면별 주 단추)은 이 토큰만 읽는다. 시험: tests/app-e2e/primary-button-tone.spec.mjs. */
+/* 입력칸 초점 둘레: 칸 안쪽 옅은 띠(바깥 끝은 초점 전후 같음 — 옆 단추와 아래 선이 맞는다). base-ui.css input:focus·날짜 칸이 읽는다. */
+:root{--ds-focus-ring:inset 0 0 0 3px var(--kptu-primary-soft)}
+:root{--ds-primary-fill:var(--kptu-primary);--ds-primary-fill-ink:var(--kptu-on-primary);--ds-primary-fill-hover:var(--kptu-primary-hover)}
+:root[data-pick-tone]{--ds-primary-fill:var(--ds-pick-bg);--ds-primary-fill-ink:var(--ds-pick-ink);--ds-primary-fill-hover:color-mix(in srgb,var(--ds-pick-bg) 88%,var(--ds-pick-ink))}
 /* 어두운 화면: 같은 계열을 어두운 바탕에 섞은 값 + 밝은 글자(대비 4.5:1 이상). */
 @media (prefers-color-scheme:dark){
   :root{--ds-pick-bg:#3d3d38;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark);--ds-pick-chev-on-dark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23ebe9e1' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}

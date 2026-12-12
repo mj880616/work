@@ -169,7 +169,9 @@
     // NAV-조직사업합침: [조직·사업] 큰 탭 줄(조직 관리·사업 관리·주간 보고 칸 맨 위)의 주인. 첫 화면을 열기 전에 붙여 탭 줄이 늦게 생기지 않게.
     import('./org-biz-tabs.js'),
     // NAV-파일·읽기합침: 폰 [파일]·[읽기] 칸 맨 위 하위 탭 줄의 주인. 같은 까닭으로 첫 화면 전에 붙인다.
-    import('./menu-sub-tabs.js')
+    import('./menu-sub-tabs.js'),
+    // RTB2: [읽기] 칸 아래 떠 있는 막대·제목 고르기 창의 주인. 같은 까닭(막대가 늦게 생기지 않게)으로 첫 화면 전에 붙인다.
+    import('./read-bar.js')
   ]);
   // 시작 주소 → 첫 화면 이름(주소만 읽음, 부작용 없음). CSS 미리 받기와 아래 시작 순서가 같은 결과를 쓴다.
   const startRoute=viewLoader=>{
@@ -336,7 +338,6 @@
   // PERF-첫로딩 ③(S61-32): 원장 사본 갱신·자동 기록·겹침 알림은 화면 없는 뒤 기능이라 첫 화면을 드러낸 뒤에 부른다(전에는 첫 화면 프로그램보다
   // 먼저 받기 시작해 느린 폰에서 첫 화면 파일과 같은 연결을 다퉜다). 하는 일·서로의 순서는 그대로다.
   // 원장 Drive 사본 자동 갱신(원장이 바뀌면 10분 묶어 한 번, 열 때 하루 넘었으면 한 번, LEDGER-자동기록). 기다리지 않는다.
-  import('./ledger-export.js').catch(err=>console.warn('ledger export load failed',err?.name||'Error'));
   // LEDGER-자동기록 3단계: 저장 뒤 원장 자동 기록 호출(몇 분 묶어 한 번, 화면 표시 없음). 기다리지 않는다.
   import('./ledger-auto.js').catch(err=>console.warn('ledger auto load failed',err?.name||'Error'));
   // S70-76 LIB-드라이브늘같게: 앱 어디서든 자료실 폴더·자료 연결을 바꾸면 그 자리에서 서버에 '드라이브도 같게'(workspace-drive drive-mirror auto). 기다리지 않는다.

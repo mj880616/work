@@ -9,7 +9,7 @@ const app=`${appOrigin}/app/`;
 // HOME-업무일지홈: 업무일지는 홈이라 [일정] 아래에 없다.
 // MULTI-하단바기본노트: 메뉴를 바꾸지 않은 계정의 PC 왼쪽 메뉴는 하단바 기본(S68-37: 홈·노트·일정·자료실·사진) 뒤 위 메뉴(잊지 말기부터). 노트 줄은 data-view가 없다.
 // NAV-잊지말기홈맨아래: 잊지 말기는 메뉴 칸이 아니다(홈 맨 아래 입구)
-const views=['home','calendar','tasks','diary','files','library','photos','outside','recs','reading','arsenal','team','meetings','weekly']; // NAV-조직사업하위줄: [조직·사업] 아래 하위 줄(조직 관리는 머리와 같은 화면 data-goto, 사업 관리·주간 보고는 data-view) // NAV-파일안브리핑 → V93-FT1: [파일] 아래 하위 줄은 업무 자료 하나(자료 요약 없음) // S71-61: HWP 편집은 메뉴가 아님(노트 안)  // S69-71: '쓰는 법'은 왼쪽 메뉴가 아니라 계정 메뉴 안 // NAV-파일·읽기합침: [파일](업무 자료)·[읽기](머리 = 읽을 거리, 저장한 글·아스날 — 읽을 거리 하위 줄은 data-goto), 통화·텔레그램은 내 프로필 줄
+const views=['home','calendar','tasks','diary','files','library','photos','outside','team','meetings','weekly']; // NAV-조직사업하위줄: [조직·사업] 아래 하위 줄(조직 관리는 머리와 같은 화면 data-goto, 사업 관리·주간 보고는 data-view) // NAV-파일안브리핑 → V93-FT1: [파일] 아래 하위 줄은 업무 자료 하나(자료 요약 없음) // S71-61: HWP 편집은 메뉴가 아님(노트 안)  // S69-71: '쓰는 법'은 왼쪽 메뉴가 아니라 계정 메뉴 안 // NAV-파일·읽기합침: [파일](업무 자료)·[읽기](머리 = 읽을 거리, 저장한 글·아스날 — 읽을 거리 하위 줄은 data-goto), 통화·텔레그램은 내 프로필 줄
 const user={id:'p8a-user',email:'p8a@example.org',user_metadata:{display_name:'내비게이션 QA'}};
 const event={id:'p8a-event',title:'현장 일정',start_at:'2026-09-18T09:00:00+09:00',event_type:'meeting',location:'현장'};
 
@@ -62,10 +62,14 @@ test('top-level V3 navigation opens the library and keeps removed controls absen
   const nav=page.locator('.app-nav :is(.nav-btn,.nav-sub-btn)[data-view]');
   await expect(nav).toHaveCount(views.length);await expect(page.locator('.app-nav [data-menu-write]')).toHaveCount(0);
   expect(await nav.evaluateAll(nodes=>nodes.map(node=>node.dataset.view))).toEqual(views);
+  // RLN1(2026-12-10 사용자 결정, 요청 4014): [읽기] 아래 줄은 아래 막대와 같은 칸(data-read-bar-item) — 읽을 거리·저장한 글·밑줄·메모.
+  expect(await page.locator('.app-nav [data-nav-sub="read"] .nav-sub-btn').evaluateAll(n=>n.map(x=>x.dataset.readBarItem))).toEqual(['feed','saved','marks','memos']);
   await expect(page.locator('.app-nav [data-view="journal"]')).toHaveCount(0);
   await expect(page.locator('#userBadge,#teamManageTop,#ccMessageTop,#pagesMediaEntry')).toHaveCount(0);
   await page.locator('#appView>.app-topline [data-account-open]').click();
-  await expect(page.locator('#sidebarLogoutBtn')).toBeVisible();
+  await expect(page.locator('#sidebarAccountPanel [data-profile-open]')).toBeVisible();
+  await expect(page.locator('[data-kptu-logout]')).toHaveCount(0); // MENU-폰막대②: 로그아웃은 내 프로필 맨 아래
+  await page.keyboard.press('Escape');
 
   await clickView(page,'library');
   await expect(page.locator('#libraryView')).toBeVisible();
@@ -77,7 +81,8 @@ test('top-level V3 navigation opens the library and keeps removed controls absen
   // NOTE-게시 ③: 공유 페이지 화면·메뉴는 없다.
   await expect(page.locator('#pagesView,#pagesMediaEntry,[data-view="pages"]')).toHaveCount(0);
   await page.locator('#appView>.app-topline [data-account-open]').click();
-  await page.locator('#sidebarLogoutBtn').click();
+  await page.locator('#sidebarAccountPanel [data-profile-open]').click();
+  await page.locator('#profileView [data-ps-logout]').click();
   await expect(page).toHaveURL(/\/app\/login\//,{timeout:20000});
   await expect(page.locator('.login-shell')).toBeVisible();
   await expect(page.locator('#appView')).toHaveCount(0);

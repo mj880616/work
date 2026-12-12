@@ -8,8 +8,8 @@
 //   ③ 첨부 줄(파일 수·크기)의 되돌리기는 첨부 [삭제] 서버 길(document-actions trash-file) → app_mcp_attach_undone(일반 로그인만).
 //   허용 확인은 DB 문지기가 한다 — 칸을 그리는 것은 편의다. 쓰기 칸 자료를 못 읽으면(DB 적용 전 등) 쓰기 칸만 없다.
 // - 기기에는 아무것도 남기지 않는다(모두 서버 저장).
-import {settingsState, toolLabel, statusLabel, monthStartIso, COUNT_CAP, countText, AREAS, AREA_COLUMNS, writeLabel, writeChars, undoError, isAttachRow, attachDone} from './mcp-read-model.mjs';
-import {hasFeature} from './my-features.js';
+import {settingsState, toolLabel, statusLabel, monthStartIso, COUNT_CAP, countText, AREAS, AREA_COLUMNS, shownAreas, writeLabel, writeChars, undoError, isAttachRow, attachDone, isExtRow} from './mcp-read-model.mjs';
+import {myFeatures} from './my-features.js';
 import {formatSeoulTime} from './meeting-time.js';
 import {waitHtml, failHtml} from './wait-state.js';
 import {askConfirm} from './small-notice.js';
@@ -19,6 +19,8 @@ const SETTINGS = '/rest/v1/app_mcp_settings';
 const LOG = '/rest/v1/app_mcp_read_log';
 const WLOG = '/rest/v1/app_mcp_write_log';
 const UNDO = '/rest/v1/rpc/app_mcp_write_undo';
+// MCX 열기: 원장·통화·가족 줄 되돌리기(일반 로그인만 통과). 원장은 지우지 않고 '거둠'·'대체 풀기'.
+const UNDO_EXT = '/rest/v1/rpc/app_mcp_write_undo_ext';
 // ③ 첨부 되돌리기: 기존 첨부 [삭제] 서버 길(document-actions trash-file — 그 노트에서 떼고 이 앱 파일이면 Drive 휴지통)을 부른 뒤 되돌림 표시.
 const FILE_TRASH = '/functions/v1/document-actions';
 const ATTACH_UNDONE = '/rest/v1/rpc/app_mcp_attach_undone';
@@ -33,6 +35,8 @@ export function mountMcpReadSettings(host, {rt = window.KPTURuntime, now = () =>
   let settings = null, recent = null, month = null, logFailed = false, busy = false, error = '', loading = null, loaded = false;
   // write: null = 쓰기 칸 없음(허용 안 된 계정·못 읽음), {on} = 쓰기 스위치 값. writes: 최근 고친 것(null = 읽는 중).
   let write = null, writes = null, writesFailed = false;
+  // features: 서버 허용 표의 기능 이름(텔레그램 수집함 줄·쓰기 칸을 그릴지). 설정 행과 함께 받아 한 번에 그린다.
+  let features = [];
 
   // 장 안: 연결 켜기 스위치 / 이번 달 읽은 횟수 / 읽을 영역 스위치 다섯 / 읽지 않는 것 한 줄 / 최근 읽은 기록 ›(접기) / 따로 떨어진 묶음의 모든 연결 끊기(빨간 글자).
   function render() {
@@ -52,13 +56,13 @@ export function mountMcpReadSettings(host, {rt = window.KPTURuntime, now = () =>
       else if (!writes) wlog = waitHtml({rows: 2});
       else if (!writes.length) wlog = ''; // 비었으면 '최근 Claude가 수정한 것 · 없음' 한 줄(펼치기 없음)
       else wlog = `<ol class="mr-log">${writes.map(r => r.undone_at || (isAttachRow(r) && !attachDone(r))
-        ? infoRow({label: writeLabel(r), desc: `${when(r.called_at)} · ${writeChars(r)}`, sum: r.undone_at ? '되돌림' : ''})
-        : actionRow({label: writeLabel(r), desc: `${when(r.called_at)} · ${writeChars(r)}`, sum: '되돌리기', disabled: busy, attrs: {'data-mw-undo': r.id}})).map(row => `<li>${row}</li>`).join('')}</ol>`;
+        ? infoRow({label: writeLabel(r), desc: [when(r.called_at), writeChars(r)].filter(Boolean).join(' · '), sum: r.undone_at ? '되돌림' : ''})
+        : actionRow({label: writeLabel(r), desc: [when(r.called_at), writeChars(r)].filter(Boolean).join(' · '), sum: '되돌리기', disabled: busy, attrs: {'data-mw-undo': r.id}})).map(row => `<li>${row}</li>`).join('')}</ol>`;
     }
     host.innerHTML = groupHtml([
       switchRow({label: '연결 켜기', desc: write ? 'claude.ai의 Claude가 내 기록을 읽어요(쓰기는 아래 스위치)' : 'claude.ai의 Claude가 내 기록을 읽기만 해요', checked: s.enabled, disabled: busy, attrs: {'data-mr-enabled': true}, ariaLabel: 'Claude 연결 켜기'}),
       infoRow({label: '이번 달 읽은 횟수', sum: month == null ? '' : countText(month), sumAttrs: {'data-mr-month': true}}),
-    ]) + groupHtml(AREAS.map(a => switchRow({label: a.label, desc: a.desc, checked: s.areas[a.key], disabled: busy,
+    ]) + groupHtml(shownAreas(features).map(a => switchRow({label: a.label, desc: a.desc, checked: s.areas[a.key], disabled: busy,
         attrs: {'data-mr-area': a.key}, ariaLabel: `Claude가 ${a.label} 읽기`})), {title: '읽을 영역'})
       + noteHtml('앱 잠금을 건 영역·잠근 폴더는 읽지 않아요')
       + (write ? groupHtml([
@@ -112,7 +116,9 @@ export function mountMcpReadSettings(host, {rt = window.KPTURuntime, now = () =>
       if (attach && !attachDone(row)) return;
       if (!(await askConfirm(undoBtn, attach
         ? {text: 'Claude가 붙인 파일을 뺄까요?', note: '노트에서 떼고 파일은 Drive 휴지통으로 가요(30일 안에 되살릴 수 있어요).', ok: '되돌리기'}
-        : {text: 'Claude가 한 이 일을 되돌릴까요?', note: '새로 쓴 노트·잊지 말기는 휴지통으로, 수정한 글은 수정 전으로 돌아가요.', ok: '되돌리기'}))) return;
+        : row?.kind === 'ledger'
+          ? {text: 'Claude가 한 이 원장 일을 되돌릴까요?', note: '원장은 삭제하지 않아요. 더한 기록은 거둠으로, 대체는 옛 기록을 다시 살려요.', ok: '되돌리기'}
+          : {text: 'Claude가 한 이 일을 되돌릴까요?', note: '새로 쓴 노트·잊지 말기는 휴지통으로, 수정한 글은 수정 전으로 돌아가요.', ok: '되돌리기'}))) return;
       busy = true; error = ''; render();
       try {
         if (attach) {
@@ -122,7 +128,7 @@ export function mountMcpReadSettings(host, {rt = window.KPTURuntime, now = () =>
             catch { /* 이미 뗀 파일 — 아래 확인이 판정한다 */ }
           }
           await rt.api(ATTACH_UNDONE, {method: 'POST', body: {p_log_id: id}, singleFlight: false});
-        } else await rt.api(UNDO, {method: 'POST', body: {p_log_id: id}, singleFlight: false});
+        } else await rt.api(isExtRow(row) ? UNDO_EXT : UNDO, {method: 'POST', body: {p_log_id: id}, singleFlight: false});
       } catch (err) { error = undoError(err); }
       busy = false;
       await loadWrites();
@@ -162,9 +168,9 @@ export function mountMcpReadSettings(host, {rt = window.KPTURuntime, now = () =>
   }
 
   // 쓰기 칸: 허용 표에 mcp_write가 있을 때만 스위치 값을 읽는다. 못 읽으면 쓰기 칸 없음(읽기 칸은 그대로).
-  async function loadWrite() {
+  async function loadWrite(list) {
     try {
-      if (!(await hasFeature(rt, 'mcp_write'))) return null;
+      if (!list.includes('mcp_write')) return null;
       const rows = await rt.api(`${SETTINGS}?select=write_enabled&limit=1`, {singleFlight: false});
       return Array.isArray(rows) && rows.length === 1 ? {on: rows[0].write_enabled === true} : null;
     } catch { return null; }
@@ -175,11 +181,14 @@ export function mountMcpReadSettings(host, {rt = window.KPTURuntime, now = () =>
     loading = (async () => {
       try {
         // 이 칸은 allowed_client_id를 읽지도 고치지도 않는다(동의 화면만 비교용으로 읽어 본다).
-        const [rows, w] = await Promise.all([
+        // 기능 목록은 못 읽어도 빈 목록(텔레그램 줄·쓰기 칸 없음) — 나머지는 그대로 그린다.
+        const [list, rows] = await Promise.all([
+          myFeatures(rt).catch(() => []),
           rt.api(`${SETTINGS}?select=workspace_id,enabled,revoked_before,${AREA_COLUMNS.join(',')}&limit=1`, {singleFlight: false}),
-          loadWrite(),
         ]);
+        const w = settingsState(rows) ? await loadWrite(list) : null;
         settings = settingsState(rows);
+        features = Array.isArray(list) ? list : [];
         write = settings ? w : null;
       } catch { settings = null; write = null; } // 표가 아직 없거나(적용 전) 읽기 실패 → 첫 화면 줄 없음
       loaded = true;

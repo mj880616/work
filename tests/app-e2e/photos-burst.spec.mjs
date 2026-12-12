@@ -17,7 +17,7 @@ const MEDIA = [
   ...[0, 1, 2].map(i => mk(`C${i + 1}`, '2026-10-03', `02:0${i}:00`)),
 ];
 const newest = (a, b) => b.taken_at.localeCompare(a.taken_at) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
-async function fixture(page, width) {
+async function fixture(page, width, media = MEDIA) {
   await page.setViewportSize({ width, height: 900 });
   await page.addInitScript(() => { window.KPTUOdWarm = { run: () => null }; });
   await openHome(page);
@@ -28,19 +28,18 @@ async function fixture(page, width) {
     if (body.action === 'photo') return r.fulfill({ status: 200, contentType: 'image/png', body: PNG });
     if (body.action === 'status') return r.fulfill({ json: { configured: true, connected: true, folder: { name: '카메라' }, can_delete: true } });
     if (body.action === 'sync') return r.fulfill({ json: { more: false, indexing: false } });
-    if (body.action === 'library') { const items = MEDIA.slice().sort(newest); return r.fulfill({ json: { items, next_cursor: null, indexing: false } }); }
-    if (body.action === 'months') { const months = {}; for (const m of MEDIA) months[m.day.slice(0, 7)] = (months[m.day.slice(0, 7)] || 0) + 1; return r.fulfill({ json: { months, total: MEDIA.length } }); }
+    if (body.action === 'library') { const items = media.slice().sort(newest); return r.fulfill({ json: { items, next_cursor: null, indexing: false } }); }
+    if (body.action === 'months') { const months = {}; for (const m of media) months[m.day.slice(0, 7)] = (months[m.day.slice(0, 7)] || 0) + 1; return r.fulfill({ json: { months, total: media.length } }); }
     return r.fulfill({ status: 400, json: { error: 'action_invalid' } });
   });
   return server;
 }
-async function openPhotos(page, width) {
+async function openPhotos(page, width, media = MEDIA) {
   if (width <= 760) {
-    if (await page.locator('.mobile-tabs [data-view="photos"]').isVisible()) await page.locator('.mobile-tabs [data-view="photos"]').click();
-    else { await page.locator('#mobileMenuTab').click(); await page.locator('#mobileMenu nav').getByRole('button', { name: '사진', exact: true }).click(); }
+    await page.locator('.mobile-tabs [data-view="photos"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '사진', exact: true }).click();
   await expect(page.locator('#photosView')).toBeVisible();
-  await expect(page.locator('#photosRoot [data-photos-list] [data-photos-id]')).toHaveCount(MEDIA.length);
+  await expect(page.locator('#photosRoot [data-photos-list] [data-photos-id]')).toHaveCount(media.length);
 }
 const cells = page => page.locator('#photosRoot [data-photos-list] .diary-grid-item:visible');
 const dayCells = (page, day) => page.locator(`#photosRoot [data-photos-day="${day}"] + .photos-grid .diary-grid-item:visible`);
@@ -135,18 +134,75 @@ for (const [width, touch] of [[412, true], [1280, false]]) {
       await expect(toggle(page)).toHaveCount(0);
     });
 
-    test('고르는 중에는 낱장으로 펼쳐지고, 고르기를 끝내면 다시 묶인다', async ({ page }) => {
+    test('요청 #4179: 고르는 중에도 묶음 그대로 — 대표 칸을 고르면 묶음 사진 모두, 고르기를 끝내도 그대로', async ({ page }) => {
       await fixture(page, width);
       await openPhotos(page, width);
-      // 사진 한 장을 꾹 눌러(0.5초) 고르기를 시작한다.
-      const b = await page.locator('#photosRoot [data-photos-id="S1"]').boundingBox();
+      const b = await page.locator('#photosRoot [data-photos-id="B5"]').boundingBox();
       await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
       await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
       await expect(page.locator('#photosRoot.is-selecting')).toHaveCount(1);
-      await expect(cells(page)).toHaveCount(MEDIA.length);
+      await expect(cells(page)).toHaveCount(5);                                   // 묶음이 풀리지 않는다
+      await expect(page.locator('[data-photos-sel-count]')).toHaveText('5개 선택됨'); // 대표 칸 = 묶음 5장
+      await expect(page.locator('#photosRoot [data-photos-id="B5"]')).toHaveAttribute('aria-pressed', 'true');
+      // 대표 칸을 한 번 더 누르면 묶음 모두 풀림, 낱장(S1)은 그 한 장.
+      await page.locator('#photosRoot [data-photos-id="B5"]').click();
+      await expect(page.locator('[data-photos-sel-count]')).toHaveText('0개 선택됨');
+      await page.locator('#photosRoot [data-photos-id="S1"]').click();
+      await expect(page.locator('[data-photos-sel-count]')).toHaveText('1개 선택됨');
       await page.locator('[data-photos-sel-off]').click();
       await expect(page.locator('#photosRoot.is-selecting')).toHaveCount(0);
       await expect(cells(page)).toHaveCount(5);
+    });
+  });
+}
+
+// 요청 #4179: 묶음 보기에서 화면 중간의 사진을 꾹 눌러 고르기를 시작해도 그 사진이 제자리(화면 위치·스크롤 그대로)에 있어야 한다.
+// 날마다 연사 5장 묶음 + 낱장 2장을 12일치 — 누른 사진 위에 묶음이 여럿 있어, 고르기가 묶음을 풀면 아래로 크게 밀린다.
+const LONG = [];
+for (let d = 0; d < 12; d++) {
+  const day = `2026-09-${String(28 - d).padStart(2, '0')}`;
+  LONG.push(mk(`L${d}a`, day, '09:00:00'), mk(`L${d}b`, day, '07:00:00'));
+  for (let k = 0; k < 5; k++) LONG.push(mk(`L${d}r${k}`, day, `03:00:${String(k * 10).padStart(2, '0')}`));
+}
+const scrollState = page => page.evaluate(() => {
+  const out = [document.scrollingElement.scrollTop];
+  for (let el = document.querySelector('#photosRoot [data-photos-list]'); el; el = el.parentElement) if (el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflowY !== 'visible') out.push(el.scrollTop);
+  return out;
+});
+for (const [width, touch] of [[412, true], [884, true], [1280, false]]) {
+  test.describe(`묶음 보기 꾹 눌러 고르기 제자리 ${width}`, () => {
+    test.use({ hasTouch: touch, isMobile: touch && width < 800 });
+    test('화면 중간 사진을 꾹 누르면 그 사진이 골라지고 위치가 그대로(스크롤은 고르기 막대 높이만)', async ({ page }) => {
+      await fixture(page, width, LONG);
+      await openPhotos(page, width, LONG);
+      await expect(marks(page)).toHaveCount(12);
+      const target = page.locator('#photosRoot [data-photos-id="L7a"]');
+      // 고른 사진이 화면 가운데쯤 오게 굴린다(그 위에 묶음 7개).
+      await target.evaluate(el => el.scrollIntoView({ block: 'center' }));
+      await page.waitForTimeout(300);
+      const before = await target.boundingBox(), scrollBefore = await scrollState(page);
+      expect(before.y).toBeGreaterThan(100);
+      await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+      await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+      await expect(page.locator('#photosRoot.is-selecting')).toHaveCount(1);
+      await expect(target).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('[data-photos-sel-count]')).toHaveText('1개 선택됨');
+      await page.waitForTimeout(300);
+      const after = await target.boundingBox();
+      expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(4);
+      // 스크롤: 고르기 막대(목록 위에 붙는 한 줄, 공용 .kptu-selbar)가 들어오는 높이만큼만 브라우저가 맞춘다(그 밖에는 그대로).
+      // 고치기 전에는 묶음이 풀려 누른 사진 위 숨은 칸 28장이 펼쳐지며 수백 px 밀렸다.
+      // 막대 한 줄 자리 = 막대 높이(S8: 40px 이하) + 아래 여백·칸 사이 간격 → 48px 안.
+      const barH = 48;
+      const scrollAfter = await scrollState(page);
+      expect(scrollAfter.length).toBe(scrollBefore.length);
+      scrollAfter.forEach((v, i) => { expect(v - scrollBefore[i]).toBeGreaterThanOrEqual(0); expect(v - scrollBefore[i]).toBeLessThanOrEqual(barH); });
+      await expect(marks(page)).toHaveCount(12); // 묶음이 풀리지 않는다
+      // 고르기를 끝내도 제자리.
+      await page.locator('[data-photos-sel-off]').click();
+      await expect(page.locator('#photosRoot.is-selecting')).toHaveCount(0);
+      await page.waitForTimeout(300);
+      expect(Math.abs((await target.boundingBox()).y - before.y)).toBeLessThanOrEqual(4);
     });
   });
 }

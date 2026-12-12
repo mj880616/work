@@ -4,6 +4,7 @@ import { openHome } from './helpers/home-entry.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { readRows } from './helpers/read-switch.mjs';
 // S67-11 NEWS-보관빼기(명진 11/19 17:22 "보관기사 어떻게 없애? 저 별 클릭해서 해제 5초 되돌리기 안되나 / 아니면 삭제 가능하게") +
 // S68-24 READ-보관하나로(명진 11/22 "2. A") + S68-27 READ-보관기록일원화(11/22 21:37 "저장된 기록도 일원화"): 보관의 원본은 읽을 거리 표 하나다.
 // News에서 보관한 글도 읽을 거리 줄(원래 글 연결 칸 news_article_id·outside_article_id)이고, 보관·보관 풀기는 서버 함수 app_reading_keep 하나.
@@ -126,9 +127,9 @@ async function goNews(page, width) {
 const root = page => page.locator('#outsideRoot');
 const rlist = page => page.locator('#readingView [data-rd-list]');
 const row = (page, title) => rlist(page).locator('.rd-row', { has: page.locator('.rd-nm', { hasText: title }) });
-// VIEW-탭거르기통일: 전체·사회운동·언론은 ▾ [매체: …] 맨 위 묶음 줄로, 밑줄·메모는 탭으로.
+// VIEW-탭거르기통일: 전체·사회운동·언론은 ▾ [매체: …] 맨 위 묶음 줄로. RTB2: 밑줄·메모는 [읽기] 아래 막대(화면 안 탭 줄 없음).
 const GROUP = { '전체': 'all', '사회운동': 'movement', '언론': 'media' };
-const tab = (page, name) => GROUP[name] ? pickNowGroup(page, GROUP[name]) : root(page).getByRole('tab', { name, exact: true }).click();
+const tab = (page, name) => pickNowGroup(page, GROUP[name]);
 const noWideScroll = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 const shots = process.env.S68_24_SHOTS;
 async function goReading(page, width) {
@@ -156,13 +157,14 @@ for (const width of [412, 884, 1280]) {
   test(`News ${width}: 탭 줄에 '보관' 없음 · 읽을 거리에 [News] 칩·꼬리표 없음 · ⋯ [삭제] + 5초 [되돌리기](원래 자리), 5초 뒤 서버 줄 지워짐`, async ({ page }) => {
     test.setTimeout(90000);
     const { errors, s } = await start(page, width);
-    // ② News 탭 줄: [전체][사회운동][언론][밑줄][메모](S69-70)만 — '보관' 탭도 '보관 ↗' 길도 없다(S68-28). 읽을 거리는 메뉴로.
-    await expect(root(page).locator('[data-os-tabs] button')).toHaveText(['글', '밑줄', '메모']);
+    // ② '보관' 탭도 '보관 ↗' 길도 없다(S68-28). RTB2: 화면 안 탭 줄도 없고 아래 막대 [읽을 거리·저장한 글·밑줄·메모] — 보관 칸 없음.
+    await expect(root(page).locator('[data-os-tabs]')).toHaveCount(0);
+    await expect(readRows(page)).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']); // RBP1: 폰 = 아래 막대, PC = 왼쪽 [읽기] 아래 줄
     await expect(root(page).locator('[data-now-panel-saved]')).toHaveCount(0);
     await page.evaluate(() => window.KPTURouter.go('reading'));
     await expect(page.locator('#readingView')).toBeVisible();
     await rlist(page).locator('.rd-switch [data-filter-value="all"]').click();
-    await expect(rlist(page).locator('.rd-switch [data-filter-value]')).toHaveText(['전체', '안 읽음', '밑줄', '메모']);
+    await expect(rlist(page).locator('.rd-switch [data-filter-value]')).toHaveText(['전체', '안 읽음'] /* RTB2: 밑줄·메모는 [읽기] 아래 막대 */);
     await expect(rlist(page).locator('.rd-switch [data-filter-value="news"]')).toHaveCount(0);
     // ① 한 표의 줄을 저장 시각순으로: N1(10/06) · R1(10/05, 같은 주소 사회운동 글에 연결) · N2(10/04). 연결된 줄도 꼬리표 없이 평범한 줄.
     await expect.poll(() => titles(page)).toEqual([T_N1, T_R1, T_N2]);
@@ -320,7 +322,7 @@ test('읽을 거리: News 기능이 없는 사람은 [News] 칩이 없고 News �
   const s = await server(page, { plain: true });
   await goReading(page, 1280);
   await rlist(page).locator('.rd-switch [data-filter-value="all"]').click();
-  await expect(rlist(page).locator('.rd-switch [data-filter-value]')).toHaveText(['전체', '안 읽음', '밑줄', '메모']);
+  await expect(rlist(page).locator('.rd-switch [data-filter-value]')).toHaveText(['전체', '안 읽음'] /* RTB2: 밑줄·메모는 [읽기] 아래 막대 */);
   await expect.poll(() => titles(page)).toEqual([T_R1]);
   await expect(rlist(page).locator('.rd-src-tag')).toHaveCount(0);
   await page.waitForTimeout(500);

@@ -93,8 +93,8 @@ for(const [name,width] of [['PC',1280],['phone',390]])test(`app meeting save ref
   await page.route(`${SB}/**`,async route=>{
     const req=route.request(),path=new URL(req.url()).pathname;
     const ok=data=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data??null)});
-    // S7-d: the weekly ledger export check (GET ?action=ledger_status, 2 minutes after start) is a separate read;
-    // this test counts only the copy refresh (POST without an action).
+    // The ledger Drive copy (GET ?action=ledger_status·POST ?action=ledger_export) was removed on 2026-12-12 (user decision);
+    // this test counts the copy refresh (POST without an action) and expects no ledger calls at all.
     if(path==='/functions/v1/drive-summary'){const action=new URL(req.url()).searchParams.get('action');if(req.method()==='POST'&&!action)calls++;else ledgerReads.push(`${req.method()} ${action}`);return ok(success)}
     if(path==='/auth/v1/token')return ok({access_token:'refresh-access',refresh_token:'refresh-refresh',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,user});
     if(path==='/auth/v1/user')return ok(user);
@@ -115,6 +115,21 @@ for(const [name,width] of [['PC',1280],['phone',390]])test(`app meeting save ref
   await signInWithSession(page,user.email);
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
   await expect(page.locator('#meetingsView')).toBeVisible({timeout:15000});
+  // STAB-4168: main에서 한 번 3분 뒤 부름이 0으로 끝났다(로컬 1.55·1.63, 부하·사용 지도 기록기 켜고 수백 번 재현 안 됨).
+  // 원인을 다음 실패에서 바로 가르도록, 앱 동작은 그대로 두고 화면 안 기록만 모은다:
+  // 저장 알림(saved) 부른 시각, 갱신에 들어가는 저장 알림·문서 바뀜·로그인 바뀜 사건 시각, 가짜 시계 시각(앞당기기 전후).
+  await page.evaluate(()=>{
+    const log=window.__driveSummaryTrace=[];const at=()=>Date.now();
+    const real=window.KPTUDriveSummary;
+    window.KPTUDriveSummary=Object.freeze({saved:(...a)=>{log.push(['saved',at()]);return real.saved(...a)}});
+    addEventListener('kptu:api-saved',e=>log.push(['api-saved',at(),e.detail?.method,String(e.detail?.path||'').split('?')[0]]));
+    addEventListener('kptu:documents-changed',e=>log.push(['documents-changed',at(),!!e.detail?.project_id]));
+    addEventListener('kptu:session-changed',e=>log.push(['session-changed',at(),!!e.detail?.session?.access_token]));
+  });
+  const trace=async label=>page.evaluate(label=>{
+    const rt=window.KPTURuntime,c=rt.context?.read?.(),s=rt.session?.read?.();
+    window.__driveSummaryTrace.push([label,Date.now(),{token:!!s?.access_token,sameUser:c?.user?.id===s?.user?.id,role:c?.membership?.role||null}]);
+  },label);
   await addReport(page);
   if(await page.locator('#meetingNameSelect').isVisible())await page.locator('#meetingNameSelect').selectOption('__other__');
   await page.locator('#meetingTitle').fill('Mock meeting');
@@ -122,11 +137,15 @@ for(const [name,width] of [['PC',1280],['phone',390]])test(`app meeting save ref
   await fillRecordText(page.locator('#meetingTranscript'),'Mock transcript');
   await page.locator('#saveMeetingBtn').click();
   await expect(page.locator('#toast')).toContainText('사업 보고를 저장했습니다.');
-  await page.clock.fastForward(WAIT-5000);expect(calls).toBe(0);
-  await page.clock.fastForward(5000);await expect.poll(()=>calls).toBe(1);
+  await trace('toast');
+  await page.clock.fastForward(WAIT-5000);await trace('ff1');expect(calls).toBe(0);
+  await page.clock.fastForward(5000);await trace('ff2');
+  // 실패하면 기록을 메시지로 남긴다: 시계가 뒤로 갔는지(ff2-saved < 180000), saved가 늦게 다시 불렸는지, 소유자 조건이 꺼졌는지.
+  const timeline=await page.evaluate(()=>{const t=window.__driveSummaryTrace,base=t.find(r=>r[0]==='saved')?.[1]??t[0]?.[1]??0;return JSON.stringify(t.map(([k,ts,...r])=>[k,ts-base,...r]))});
+  await expect.poll(()=>calls,{message:`drive-summary 3분 뒤 부름 기록(ms, 첫 saved 기준): ${timeline}`}).toBe(1);
   await page.clock.fastForward(WAIT*4);expect(calls).toBe(1);
-  // Only the ledger status read may appear besides the copy refresh; the old-shape answer never starts an export.
-  expect(ledgerReads.every(r=>r==='GET ledger_status')).toBe(true);
+  // No ledger copy status read or export (removed on 2026-12-12).
+  expect(ledgerReads).toEqual([]);
   await expect(page.locator('[data-drive-summary-refresh],[data-drive-summary-status],[data-account-drive-slot],.drive-summary-time,.drive-summary-links')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('사본');
 });

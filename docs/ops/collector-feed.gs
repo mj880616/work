@@ -895,6 +895,10 @@ var TG_FEED_ROOMS_EXCLUDE_KEY = 'TG_FEED_ROOMS_EXCLUDE'; // TG_FEED_ROOMS가 `*`
 // 두 개 이상 적혀 있거나 맞는 방 폴더가 둘 이상이면 가족 방으로 아무것도 보내지 않는다(적힌 방은 모두 업무에서도 빠진 채로 둔다).
 var TG_FEED_FAMILY_ROOM_KEY = 'TG_FEED_FAMILY_ROOM';
 var TG_FEED_TEST_KEY = 'TG_FEED_TEST_MODE';     // 없거나 '켬'이면 시험 모드. '끔'일 때만 실제로 보낸다
+// FGS2 FORGET-내말빼기(요청 #4007): 내 텔레그램 계정 번호. 1:1 방(방 번호 = 상대 번호)에서 보낸 이가 정확히 둘이고 하나가 방 번호이면
+// 나머지 하나가 나다 — 첫 1:1 방을 읽을 때 저절로 알아 이 속성에 적는다(손으로 적어도 된다). 값은 저장소·로그에 쓰지 않는다.
+// 이 번호가 보낸 메시지는 수집기가 sender_is_self를 적지 않아도 '나'(self)로 보낸다 → 서버가 '나' 메시지에서 잊지 말기 후보를 만들지 않는다.
+var TG_FEED_SELF_ID_KEY = 'TG_FEED_SELF_ID';
 var TG_FEED_SENDER_KEY = 'TG_FEED_SENDER_KEY';  // 보낸 사람 번호를 해시로 바꿀 때 섞는 열쇠(tgFeed_initSenderKey가 만든다). 바꾸면 같은 사람이 새 사람으로 생기므로 한 번 정하면 바꾸지 않는다
 var TG_FEED_SENDERS_MAX = 40;                   // 서버가 받는 senders 최대 인원(handler.ts SENDERS_MAX)
 var TG_FEED_SENDER_NAME_CHARS = 40;             // 서버가 받는 이름 최대 글자
@@ -1085,6 +1089,7 @@ function tgFeed_backfillSenders() {
       var byDay = tgFeedByDay(rd.parsed);
       for (var d = 0; d < days.length && !stop; d++) {
         var grouped = tgFeedGroupDay(byDay[days[d]] || [], days[d]);
+        tgFeed_markSelf_(room.key, grouped.messages);   // FGS2: 지난 날 이름표에도 '나' 표시
         var senders = tgFeedSendersBackList(tgFeed_buildSenders_(grouped.messages));
         if (senders.length) {
           if (test) { t.roomDays++; t.people += senders.length; }
@@ -1298,6 +1303,7 @@ function tgFeed_sendDay_(run, e, day, isBack, grouped) {
   tally.messages += fresh.messages.length;
   tally.noText += fresh.total - fresh.messages.length;
   var parts = tgFeedSplit(fresh.messages);
+  tgFeed_markSelf_(room.key, grouped.messages);   // FGS2: 내 번호가 보낸 메시지는 '나'(라벨·가족 self 모두 이 표시를 쓴다)
   var senders = test || room.family ? [] : tgFeedSendersFor(tgFeed_buildSenders_(grouped.messages), fresh.messages);   // 시험 모드는 보내지 않으므로 해시도 만들지 않는다
   var chatKind = room.family ? null : grouped.chatKind || (test ? null : tgFeed_roomJsonKind_(run, room));   // 메시지 json 값 우선, 없으면 room.json(가족 방은 보내지 않음)
   // 가족 방: 방 이름·이름표는 보내지 않고 내가 보낸 라벨만(self). 해시 열쇠도 만들지 않는다.
@@ -1801,7 +1807,8 @@ function tgFeedParseMessage(obj, jsonId) {
   if (typeof replyTo !== 'string' || !/^[A-Za-z0-9_.:-]{1,40}$/.test(replyTo)) replyTo = null;
   var sender = obj.sender_id == null ? '' : String(obj.sender_id);
   var senderName = tgFeedCleanName(obj.sender_name);
-  var senderSelf = obj.sender_is_self === true ? true : (obj.sender_is_self === false ? false : null);
+  // 본인 메시지: 수집기의 sender_is_self, 또는 텔레그램 원래 칸 out(내 계정이 보낸 메시지면 true). 둘 다 없으면 모름(null) — 내 번호로 다시 정한다(tgFeedMarkSelf).
+  var senderSelf = obj.sender_is_self === true || obj.out === true ? true : (obj.sender_is_self === false ? false : null);
   var chatKind = tgFeedChatKindOf(obj.chat_kind);   // 수집기가 적은 방 종류(10/30~). 없거나 틀리면 null
   var file = tgArchiveFileOf(obj, id);
   var grouped = obj.grouped_id;
@@ -1951,6 +1958,47 @@ function tgFeedBuildSenders(messages, keyFn) {
     if (item.key || item.name || item.self !== undefined) out.push(item);
   });
   return out.slice(0, TG_FEED_SENDERS_MAX);
+}
+
+/**
+ * FGS2: 1:1 방 하루치 메시지로 내 번호를 알아낸다. 방 번호가 양수(사람·봇과의 1:1)이고 보낸 이 번호가 정확히 둘이며 그중 하나가 방 번호일 때만
+ * 나머지 번호를 돌려준다(결정적 규칙). 단체방(음수)·나에게 쓴 방(보낸 이 하나)·셋 이상·방 번호가 없으면 ''.
+ */
+function tgFeedSelfIdFromRoom(roomKey, messages) {
+  var key = String(roomKey == null ? '' : roomKey);
+  if (!/^[1-9]\d{0,19}$/.test(key)) return '';
+  var ids = {}, n = 0;
+  (messages || []).forEach(function (m) {
+    var id = m && m.senderId ? String(m.senderId) : '';
+    if (id && !ids.hasOwnProperty(id)) { ids[id] = true; n++; }
+  });
+  if (n !== 2 || !ids.hasOwnProperty(key)) return '';
+  for (var id in ids) if (ids.hasOwnProperty(id) && id !== key && /^[1-9]\d{0,19}$/.test(id)) return id;
+  return '';
+}
+
+/** FGS2: 내 번호(selfId)가 보낸 메시지를 '나'(senderSelf=true)로 표시한다. 다른 메시지·수집기가 적은 값은 그대로. 표시한 개수를 돌려준다. */
+function tgFeedMarkSelf(messages, selfId) {
+  var id = String(selfId == null ? '' : selfId), n = 0;
+  if (!/^[1-9]\d{0,19}$/.test(id)) return 0;
+  (messages || []).forEach(function (m) {
+    if (m && String(m.senderId) === id && m.senderSelf !== true) { m.senderSelf = true; n++; }
+  });
+  return n;
+}
+
+/**
+ * FGS2: 스크립트 속성의 내 번호를 읽고, 없으면 이 방 메시지(1:1 방일 때)로 알아내 적는다. 이 방 메시지에 '나' 표시를 붙인다.
+ * 번호는 로그에 남기지 않는다. 한 번 적힌 번호는 바꾸지 않는다(다른 번호가 나와도 무시).
+ */
+function tgFeed_markSelf_(roomKey, messages) {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty(TG_FEED_SELF_ID_KEY) || '';
+  if (!/^[1-9]\d{0,19}$/.test(id)) {
+    id = tgFeedSelfIdFromRoom(roomKey, messages);
+    if (id) { props.setProperty(TG_FEED_SELF_ID_KEY, id); Logger.log('내 텔레그램 번호를 1:1 방에서 알아내 적음(값은 남기지 않음)'); }
+  }
+  return id ? tgFeedMarkSelf(messages, id) : 0;
 }
 
 /** 소급 보내기 날짜 범위: 오늘(한국)에서 backDays일 전 ~ 어제. backDays는 1~60 정수(아니면 14). 오늘(아직 안 끝난 날)은 매시 보내기가 맡는다. */
@@ -3168,6 +3216,7 @@ function feedPull_check() {
 // node 시험에서만 쓰는 내보내기(앱 스크립트에는 module이 없어서 아무 일도 하지 않는다).
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
+    tgFeedSelfIdFromRoom: tgFeedSelfIdFromRoom, tgFeedMarkSelf: tgFeedMarkSelf,
     tgFeedStatePlan: tgFeedStatePlan, tgFeedJoinStateParts: tgFeedJoinStateParts,
     callFeedNormalizeNumber: callFeedNormalizeNumber, callFeedNormalizeName: callFeedNormalizeName, callFeedParseList: callFeedParseList,
     callFeedTranscriptName: callFeedTranscriptName, callFeedIsPersonal: callFeedIsPersonal, callFeedKstDay: callFeedKstDay,

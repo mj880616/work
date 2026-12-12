@@ -42,7 +42,8 @@ export async function measureLayout(page, root = '#appView') {
     };
     // 화면에 붙어 있는 막대(하단바·상단 줄·폰 빠른 입력 막대 — position:fixed): 굴리는 본문이 그 밑을 지나가는 것은 정상이라
     // 막대와 본문 사이(서로 다른 층)는 겹침·붙음을 재지 않는다. 막대 안끼리, 본문 안끼리만 잰다(S70-57: 홈 머리 줄로 본문이 내려가 드러남).
-    const bar = el => { const b = el?.closest?.('.mobile-tabs,.app-topline,[data-home-quick]'); return b && (b.matches('.mobile-tabs,.app-topline') || getComputedStyle(b).position === 'fixed') ? b : null; };
+    // RTB2: [읽기] 아래 막대(.rd-bar — 화면에 붙은 공용 전환 줄)도 같은 막대 층.
+    const bar = el => { const b = el?.closest?.('.mobile-tabs,.app-topline,[data-home-quick],.rd-bar'); return b && (b.matches('.mobile-tabs,.app-topline') || getComputedStyle(b).position === 'fixed') ? b : null; };
     const text = el => (el.innerText || el.getAttribute('aria-label') || el.value || '').replace(/\s+/g, ' ').trim().slice(0, 30);
     const push = (kind, el, extra = {}) => out.push({ kind, where: where(el), text: text(el), ...extra });
     const all = [...base.querySelectorAll('*')].filter(el => !el.closest('svg') && shown(el));

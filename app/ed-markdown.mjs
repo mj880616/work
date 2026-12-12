@@ -3,8 +3,24 @@
 // loads nothing. Headings 1–3 (4–6 become 3), bold·italic·strike·links (http(s)·mailto), lists with their start number,
 // quotes, rules, tables with a head row, code as a code block (the letters stay). Images become "이미지: 설명 (주소)"
 // letters (no outside photo is put in). Callout boxes "> [!NOTE]" become a quote starting with "참고:".
+// IMG1: a paragraph that is only one photo of our own, `![설명](drive:<Drive 파일 ID>)` (the shape Claude writes for a note's own
+// attachment), becomes a photo node (src drive:<id>, alt 설명) — the note screen fills it only from that note's attachments
+// (note-body.js fillPhotos), so an id not attached stays an empty place. Any other address, or a photo with letters beside it, stays letters.
 // Nothing is guessed when converting is not asked: the editor pastes the letters as they are (사용자 결정 3 가).
-import {cleanDoc, safeHref, DEFAULT_BODY} from './ed-schema.mjs';
+import {cleanDoc, safeHref, DEFAULT_BODY, FILE_SRC, LIMITS} from './ed-schema.mjs';
+
+// One line that is only `![설명](drive:<id>)` (spaces around allowed). The read view uses it to know a note has such a photo.
+export const DRIVE_PHOTO_LINE = /^[ \t]{0,3}!\[([^\]\n]*)\]\((drive:[A-Za-z0-9_-]{1,200})\)[ \t]*$/m;
+export const hasDrivePhotoLine = text => DRIVE_PHOTO_LINE.test(String(text ?? ''));
+// The photo node for a paragraph whose letters are only that one photo, else null. The paragraph's raw letters are read (not
+// markdown-it's image token): the app's markdown-it lets only http(s)·mailto through as addresses, which stays as it is.
+function drivePhoto(inline) {
+  const raw = String(inline?.content ?? '').trim();
+  const m = /^!\[([^\]\n]*)\]\((drive:[A-Za-z0-9_-]{1,200})\)$/.exec(raw);
+  if (!m || !FILE_SRC.test(m[2])) return null;
+  const alt = m[1].replace(/\\([\\`*_{}[\]()#+\-.!|>~<])/g, '$1').trim().slice(0, LIMITS.alt);
+  return {type:'image', attrs:alt ? {src:m[2], alt} : {src:m[2]}};
+}
 
 export const CALLOUTS = {NOTE:'참고', TIP:'팁', IMPORTANT:'중요', WARNING:'경고', CAUTION:'주의'};
 
@@ -42,7 +58,7 @@ function parse(tokens, i, stop) {
     switch (t.type) {
       case 'paragraph_open': {
         const inline = tokens[i + 1];
-        out.push({type:'paragraph', attrs:{style:DEFAULT_BODY}, content:inlineNodes(inline.children)});
+        out.push(drivePhoto(inline) || {type:'paragraph', attrs:{style:DEFAULT_BODY}, content:inlineNodes(inline.children)});
         i += 3; continue;
       }
       case 'heading_open': {
@@ -91,7 +107,7 @@ function parse(tokens, i, stop) {
         }
         out.push({type:'table', content:rows}); i++; continue;
       }
-      case 'inline': out.push({type:'paragraph', attrs:{style:DEFAULT_BODY}, content:inlineNodes(t.children)}); i++; continue;
+      case 'inline': out.push(drivePhoto(t) || {type:'paragraph', attrs:{style:DEFAULT_BODY}, content:inlineNodes(t.children)}); i++; continue;
       case 'html_block': for (const line of t.content.replace(/\n$/, '').split('\n')) out.push({type:'paragraph', attrs:{style:DEFAULT_BODY}, content:line ? [{type:'text', text:line}] : []}); i++; continue;
       default: i++;
     }

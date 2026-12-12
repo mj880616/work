@@ -17,7 +17,7 @@
    S71-50: 보드 배경색 고르기(.nbb-bg)도 공용 색 칸 모양 그대로.
    LIST-정렬꺾쇠: 목록 머리 칸 정렬 글자 단추(.hs-btn)도 공용 머리 칸 모양 그대로(ui-standard.css 'LIST-정렬꺾쇠').
    S71-52 ②: 보드 보기 기능 칸(.nb-vx — 이 가지만 보는 중 줄·찾은 주제 목록·미니맵)도 공용 icon-btn·자기 줄 모양 그대로. */
-#basketView button:not(.ed-editor *, .ft-btn, .nbx *, .nb-node-bar *, .nb-text *, .nbb-bg *, .nb-vx *, .up-rows *, .ds-seg-btn, .screen-line-slot *, .ed-video *, .rv-cal-head *, .rv-table *, .nxt-q, .hs-btn, .fr-edit, .fr-acts *, .row-swipe-acts *) { min-height:44px; padding:8px 12px; font:inherit; color:var(--kptu-ink); background:var(--kptu-surface); border:1px solid var(--kptu-border); border-radius:8px; cursor:pointer; }
+#basketView button:not(.ed-editor *, .ft-btn, .nbx *, .nb-node-bar *, .nb-text *, .nbb-bg *, .nb-vx *, .up-rows *, .ds-seg-btn, .ds-doc-icon, .screen-line-slot *, .ed-video *, .rv-cal-head *, .rv-table *, .nxt-q, .hs-btn, .fr-edit, .fr-acts *, .row-swipe-acts *) { min-height:44px; padding:8px 12px; font:inherit; color:var(--kptu-ink); background:var(--kptu-surface); border:1px solid var(--kptu-border); border-radius:8px; cursor:pointer; }
 .basket-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .basket-head h2 { font-size:20px; }
 .basket-filters,.basket-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
@@ -132,30 +132,6 @@ body.kptu-mobile-keyboard #basketView .basket-approval-footer { position:static;
 /* NOTE-최근5개 ③: 보일 것이 없는 머리줄(제목은 읽기 프로그램용, 요약·[다시 찾기]는 감춤 — PC 노트 쪽)은 높이 없이 둔다(위쪽 빈 띠 56px). 제목은 읽기 프로그램에 그대로 남는다. */
 /* V91-HM6: 화면 단추 자리(.screen-line-slot)가 비어 있으면(잊지 말기 ↻는 PC도 맨 위 줄, 노트 상자는 숨김) 그 자리도 보일 것이 아니다 — 빈 띠 한 줄이 남지 않게. */
 #appView #basketView > .basket-head:not([hidden]):not(:has(> :not(.a11y-only,[hidden],.screen-line-slot))):not(:has(> .screen-line-slot > :not([hidden]))) { min-height:0; margin:0; }
-/* S71-29 FORGET-머리한줄(사용자 결정 11/26, 다른 화면처럼 한 줄로): 최신화(↻)는 맨 위 줄 단추 상자(.sf-tools.forget-tools, basket.js)에 산다 — 따로 된 둘째 줄 없음.
-   FORGET-처리전만(S71-58, 사용자 결정 11/26): 보기 고르기 [처리 전 ▾]는 없앴다(목록은 늘 처리 전).
-   폰·폴드 앱 머리 줄 = [W] 잊지 말기 ……… ↻ · 찾기: 동작(↻)은 찾기 바로 앞(머리줄 규칙 '… · 찾기 · [+]'), 가운데는 빈 칸.
-   그래서 이 상자가 보일 때만 찾기 칸을 줄 끝으로 보내고(order), 상자가 남은 폭을 쓰며 ↻를 상자 오른쪽 끝에 붙인다. 폰에서 찾기 칸을 펼치면(.sf-open) 칸이 남은 폭을 쓴다.
-   PC 틀(761px~)은 다른 화면과 같이 맨 위 줄 찾기 칸 오른쪽([+ 추가] 앞). */
-@media(max-width:760px){
-  #appView > .mobile-shell-header:has(> [data-screen-tools="head"] > .forget-tools:not([hidden])) > .mobile-shell-find { order:1; }
-}
-/* 접은 폰(~599px): 찾기는 돋보기 하나라 상자가 남은 폭을 쓴다(↻는 상자 오른쪽 끝 = 돋보기 바로 앞). 폴드 펼침(600~760px)은 찾기 칸이 늘 보이며 남은 폭을 쓴다. */
-@media(max-width:599px){
-  #appView > .mobile-shell-header:not(.sf-open):has(> [data-screen-tools="head"] > .forget-tools:not([hidden])) > .mobile-shell-find { flex:none; }
-  #appView > .mobile-shell-header:not(.sf-open) > [data-screen-tools="head"]:has(> .forget-tools:not([hidden])) { flex:1 1 auto; min-width:0; }
-  #appView > .mobile-shell-header:not(.sf-open) .forget-tools { flex:1 1 auto; }
-  #appView > .mobile-shell-header:not(.sf-open) .forget-tools > .inbox-find { margin-left:auto; }
-}
-/* 최신화(↻): 다른 머리 줄 아이콘 단추와 같은 크기 — 보이는 32px, 누르는 범위 44px(UI-버튼기준). 바탕·테두리 없음. 찾는 중·못 찾는 때는 흐리게(마지막 찾기 시각은 title). */
-.forget-tools .inbox-find { position:relative; box-sizing:border-box; display:inline-grid; place-items:center; flex:none; width:var(--ds-compact-height,32px); min-width:var(--ds-compact-height,32px); height:var(--ds-compact-height,32px); min-height:0; margin:0; padding:0; border:0; border-radius:var(--kptu-radius-md); background:transparent; background-image:none; box-shadow:none; color:var(--kptu-muted); line-height:1; cursor:pointer; }
-.forget-tools .inbox-find:hover:not(:disabled) { background:var(--kptu-surface-subtle); color:var(--kptu-ink); }
-.forget-tools .inbox-find:disabled { opacity:.5; cursor:default; }
-.forget-tools .inbox-find[aria-busy] svg { animation:forget-spin 1s linear infinite; }
-.forget-tools .inbox-find::after { content:""; position:absolute; left:0; right:0; top:calc(50% - var(--kptu-touch-target,44px) / 2); height:var(--kptu-touch-target,44px); }
-.forget-tools .inbox-find:focus-visible { outline:2px solid var(--kptu-primary-ink); outline-offset:1px; }
-@keyframes forget-spin { to { transform:rotate(360deg); } }
-@media (prefers-reduced-motion:reduce) { .forget-tools .inbox-find[aria-busy] svg { animation:none; } }
 #basketView .note-host { --ds-section-ink:var(--ds-kind-note-ink); }
 /* [노트] 위쪽: 검색칸 + [+ 노트]. 폰의 [+ 노트]는 위 입력칸으로 바뀌었다(BASKET-노트입력창). */
 .note-list-head { display:flex; align-items:center; gap:8px; margin:8px 0; }
@@ -258,8 +234,6 @@ body.kptu-mobile-keyboard #basketView .basket-approval-footer { position:static;
 .nxt-n { font-size:12px; color:var(--kptu-muted); }
 /* 휴지통 줄 단추: 공용 글자 버튼(row-act)·아이콘 버튼(icon-btn) — 모양은 ui-standard.css 한 곳, 여기는 자리만. */
 #appView #basketView .nxt-empty { color:var(--kptu-danger); }
-#appView #basketView .nxt-empty-head { margin-left:auto; }
-.nxt-bar { display:flex; justify-content:flex-end; }
 .nx-here:not([hidden]) { display:flex; align-items:center; gap:2px; min-height:28px; margin:0 0 2px; font-size:12px; color:var(--kptu-muted); }
 .nx-here-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--kptu-ink); font-weight:500; }
 .nx-here-num { flex:none; }
@@ -438,7 +412,7 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 /* S69-82 생각 지도 상자(옛 S68-38c 글 상자): 글 길이만큼 가로로 늘고(width:max-content — 폭 0인 판 칸 안에서도 한 글자씩 세로로 쌓이지 않게),
    최대 폭(또는 손으로 정한 폭)에서만 줄바꿈. 모양(둥근/네모/알약/글만)·글자 크기(1~4)·색(노트 색 8가지)은 data-* 하나로. 노트 카드보다 아래 층. */
 .nb-texts { position:absolute; left:0; top:0; width:0; height:0; }
-.nb-lift { position:absolute; left:0; top:0; width:0; height:0; z-index:100002; will-change:transform; } /* S71-52: 가지째 끄는 동안만 — 끄는 상자들을 담아 한 번에 옮김(note-board.js liftDrag) */
+.nb-lift { position:absolute; left:0; top:0; width:0; height:0; z-index:2147483000; will-change:transform; } /* S71-52: 가지째 끄는 동안만 — 끄는 상자들을 담아 한 번에 옮김(note-board.js liftDrag) */
 .nb-measure { position:absolute; left:0; top:0; width:0; height:0; visibility:hidden; pointer-events:none; } /* S71-52: 상자 크기만 잠깐 재는 칸(note-board.js renderTexts) */
 .nb-text { --nb-pad:5px 10px; --nb-paper:var(--kptu-surface); position:absolute; box-sizing:border-box; width:max-content; min-width:36px; max-width:260px; padding:var(--nb-pad); border:var(--ds-line-width,1px) solid var(--kptu-border); border-radius:8px; background:var(--nb-paper); color:var(--kptu-ink); font-size:14px; line-height:1.35; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; cursor:default; }
 .nb-text[style*="width"] { max-width:none; }
@@ -470,6 +444,17 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 :is(.nb-text,.nb-card).nb-drop-swap { outline-style:solid; outline-color:color-mix(in srgb, var(--nb-link-on) 45%, transparent); }
 .nb-text.nb-drop-before { box-shadow:0 -3px 0 0 var(--nb-link-on); }
 .nb-text.nb-drop-after { box-shadow:0 3px 0 0 var(--nb-link-on); }
+/* BOARD-사진붙이기(요청 3673): 사진 카드 위·아래 가장자리에 놓으면 붙는 자리 = 보라 가로선. 묶음 안 사진을 고르면 묶음 바깥 점선(누르기는 아래 카드로). */
+.nb-card.nb-card-photo.nb-drop-before { box-shadow:0 -3px 0 0 var(--ds-project-purple); }
+.nb-card.nb-card-photo.nb-drop-after { box-shadow:0 3px 0 0 var(--ds-project-purple); }
+.nb-pile-frame { position:absolute; outline:1px dashed var(--ds-project-purple); outline-offset:3px; border-radius:var(--ds-radius-control); pointer-events:none; z-index:0; }
+.nb-pile-frame[hidden] { display:none; }
+.nb-pile-frame.nb-pile-all { outline-style:solid; outline-color:var(--nb-link-on); } /* B24: 한 번 누름 = 묶음 전체 고름 — 묶음 둘레가 고른 테두리 */
+.nb-card.nb-sel.nb-pile-all { outline-color:transparent; } /* 묶음 전체를 고른 채는 사진 하나 테두리 없음(두 번 누름 = 그 사진만 테두리) */
+.nb:not(.nb-wiring,[data-nb-small]) .nb-card.nb-pile-on:not(.nb-multi) .nb-rz { display:block; } /* ② 묶음 크기 손잡이: 묶음 안 사진을 고르면 */
+/* ③ 자른 사진: 원본 그림을 자른 자리 비율(--nb-cx·cy·cw·ch, 0~1)만큼 키워 그 부분만 칸에 보인다(원본 파일은 그대로). */
+.nb-photo[data-nb-crop] { position:relative; }
+.nb-photo[data-nb-crop] .nb-photo-img { position:absolute; max-width:none; object-fit:fill; width:calc(100% / var(--nb-cw)); height:calc(100% / var(--nb-ch)); left:calc(-100% * var(--nb-cx) / var(--nb-cw)); top:calc(-100% * var(--nb-cy) / var(--nb-ch)); }
 /* 글 고치기: 상자 안 글(.nb-tx)은 보이지 않게 폭·높이만 잡고, 입력칸이 그 위에 겹친다(상자가 글 길이만큼 늘고 줄어듦). */
 .nb-text.nb-editing { cursor:text; }
 .nb-text.nb-editing .nb-tx { visibility:hidden; min-width:4em; }
@@ -652,6 +637,10 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 #basketView .nt-cal-count { display:block; padding:0 4px; font-size:11px; line-height:1.3; color:var(--kptu-muted); font-variant-numeric:tabular-nums; }
 #basketView .nt-cal-count::before { content:''; display:inline-block; width:5px; height:5px; margin:0 3px 1px 0; border-radius:var(--kptu-radius-pill); background:var(--kptu-faint); vertical-align:middle; }
 #basketView .nt-cal-num { font-size:11px; font-weight:var(--ds-weight-regular,400); color:var(--kptu-muted); }
+/* NTP-달력(요청 3640번 ④): 달 제목 줄 오른쪽 [폴더 ▾]·'기준: … ▾'(글자 단추), 달력 아래 '날짜 없음 n'. */
+#basketView .nt-cal .nt-cal-tools { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; margin-left:auto; min-width:0; }
+#basketView .nt-cal .nt-cal-tool { max-width:12em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#basketView .nt-cal-undated { margin:4px 0 0; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #basketView .basket-note-meta .note-meta-tags { display:inline-flex; flex-wrap:wrap; gap:4px; }
 #appView #basketView .basket-note-meta .note-meta-tag { position:relative; min-height:0; height:auto; margin:0; padding:0; border:0; background:transparent; box-shadow:none; font:inherit; font-size:12px; color:var(--kptu-primary-ink,var(--kptu-primary)); cursor:pointer; }
 #appView #basketView .basket-note-meta .note-meta-tag::after { content:""; position:absolute; inset:-14px -3px; }
@@ -743,7 +732,7 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 #appView #basketView .nz-fz b { font-size:17px; font-weight:var(--ds-weight-medium); }
 #appView #basketView .nz-fz i { font-style:normal; font-size:11px; margin-left:-1px; }
 @media (max-width:599px) {
-  #appView #basketView .note-head-main .nz-fold > button.nz-fold-btn { display:inline-flex; }
+  #appView #basketView .note-head-main .nz-fold > button.nz-fold-btn { display:inline-grid; } /* RT1: 모양은 공용 .ds-doc-icon */
   #appView #basketView .note-head-main .nz-fold > .nz-zoom { position:absolute; z-index:20; top:calc(100% + 4px); right:0; width:max-content; max-width:none; overflow:visible; flex-wrap:nowrap; padding:4px; background:var(--kptu-surface); border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-box); box-shadow:var(--kptu-shadow-float); }
   #appView #basketView .note-head-main .nz-fold:not(.nz-open) > .nz-zoom { display:none; }
 }
@@ -786,17 +775,14 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 #noteShareSheet .ns-switch[aria-checked="true"] .ns-knob { transform:translateX(calc(var(--ds-switch-width) - var(--ds-switch-knob) - 2 * var(--ds-switch-inset))); }
 #noteShareSheet .ns-switch:disabled { opacity:.45; }
 @media (prefers-reduced-motion:reduce) { #noteShareSheet .ns-switch::before, #noteShareSheet .ns-switch .ns-knob { transition:none; } }
-/* NOTE-하위노트: 읽기 맨 위 '상위 노트 › 이 노트' 줄(위로 돌아가기)과 글 아래 '하위 노트' 목록. 글 크기·줄 높이는 공용 기준값만. */
+/* NOTE-하위노트: 읽기 맨 위 '상위 노트 › 이 노트' 줄(위로 돌아가기). 글 크기·줄 높이는 공용 기준값만.
+   NTB2: 하위 노트는 본문 속 블록(ed-doc.css .ed-subnote) — 본문(doc)이 없는 노트만 글 바로 아래 칸(.note-sub-box)에 같은 블록으로 이어 보인다. */
 #basketView .note-crumb { display:flex; flex-wrap:wrap; align-items:center; gap:0 var(--kptu-space-1); margin:0 0 var(--kptu-space-2); font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #basketView .note-crumb[hidden], #basketView .note-sub-box[hidden] { display:none; }
 #appView #basketView button.row-act.note-crumb-up { display:inline-block; width:auto; max-width:14em; margin:0; padding:var(--kptu-space-1); color:var(--kptu-primary-text); font:inherit; text-align:left; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; text-decoration:underline; }
 #basketView .note-crumb-sep { color:var(--kptu-muted); }
 #basketView .note-crumb-here { color:var(--kptu-ink); font-weight:var(--ds-weight-medium); }
-#basketView .note-sub-box { margin:var(--kptu-space-2) 0 var(--kptu-space-1); border-top:1px solid var(--kptu-border); padding-top:var(--kptu-space-1); }
-#basketView .note-sub-head { margin:0; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
-/* 하위 노트 줄글자 줄 한 줄씩 왼쪽 정렬(전역 단추 모양 — 가운데 정렬·테두리·둥근 바탕 — 을 같은 자리 규칙으로 덮는다). */
-#appView #basketView button.row-act.note-sub-row { display:block; width:100%; margin:0; padding:var(--kptu-space-2) var(--kptu-space-1); color:var(--kptu-ink); font:inherit; font-size:var(--ds-text-row); text-align:left; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-#appView #basketView button.row-act.note-sub-row:hover, #appView #basketView button.row-act.note-sub-row:focus-visible { text-decoration:underline; }
+#basketView .note-sub-box { margin:0 0 var(--kptu-space-1); }
 /* S69-98 NOTE-에버노트 ⑦ 관련 노트·자료(note-related.js): 노트 읽기 아래 접는 칸 하나, 줄은 촘촘하게 한 줄씩. */
 #basketView .note-rel-box { margin: 6px 0 2px; }
 #basketView .note-rel { border-top: 1px solid var(--kptu-border); padding-top: 4px; }
@@ -809,6 +795,16 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 #basketView .note-rel-ico { flex: none; width: 14px; height: 14px; color: var(--kptu-muted); }
 #basketView .note-rel-name { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #basketView .note-rel-why { flex: none; max-width: 40%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--kptu-muted); }
+/* NOTE-관련숨기기(요청 3639번 ③ 가안, docs/design/approved/note-related-dismiss.html): 줄 끝 ✕ — 테두리 없는 작은 회색 글자, 줄 높이·글자 크기는 그대로.
+   폰(마우스 없음)은 늘 흐린 회색으로 보이고 손가락 칸 크기, PC는 평소 더 흐리게 자리만 잡고(줄 폭이 바뀌지 않음) 줄에 마우스를 올리거나 초점이 오면 진하게. */
+#basketView .note-rel-item { display: flex; align-items: center; gap: 2px; }
+#basketView .note-rel-item > .note-rel-row { flex: 1 1 auto; min-width: 0; }
+#basketView .note-rel-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--ds-compact-height); min-width: var(--ds-compact-height); height: var(--ds-compact-height); min-height: var(--ds-compact-height); margin: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: var(--kptu-muted); font: inherit; font-size: var(--ds-text-meta); line-height: 1; cursor: pointer; }
+#basketView .note-rel-x:is(:hover, :focus-visible) { background: var(--kptu-surface-subtle); color: var(--kptu-ink); }
+@media (hover: hover) and (pointer: fine) {
+  #basketView .note-rel-x { opacity: .35; }
+  #basketView .note-rel-item:hover .note-rel-x, #basketView .note-rel-x:focus-visible { opacity: 1; }
+}
 /* S69-98 NOTE-에버노트 ⑧ 이 노트를 가리키는 노트(한 줄, 넘치면 줄바꿈). */
 #basketView .note-linkedby { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0; font-size: 13px; color: var(--kptu-muted); }
 #basketView .note-linkedby-label::before { content: "← "; }
@@ -957,6 +953,10 @@ html #appView #basketView .note-source-line .note-source-chip { max-width:100%; 
 .nb-card.nb-card-plain.nb-drop-in, .nb-card.nb-card-plain.nb-drop-swap, .nb-card.nb-card-plain.nb-target { outline:2px dashed var(--nb-link-on); outline-offset:1px; }
 .nb-card.nb-card-plain.nb-drop-swap { outline-style:solid; outline-color:color-mix(in srgb, var(--nb-link-on) 45%, transparent); }
 #appView #basketView .nb-card.nb-card-plain .nb-open { gap:6px; padding:0 6px; }
+/* BOARD-그자리새노트(이슈 3642): 빈 곳 우클릭 [새 노트 쓰기] → 그 자리 노트 아이콘 + 제목 입력칸(파란 테두리 입력칸, 노트 칸과 같은 글자 크기) */
+.nb-card.nb-newnote { position:absolute; width:auto; height:auto; font-size:var(--ds-text-board-card); }
+.nb-newnote .nb-open { display:flex; align-items:center; gap:6px; padding:0 6px; }
+.nb-newnote-input { font:inherit; color:var(--kptu-ink); background:var(--kptu-surface); border:1.5px solid var(--nb-link-on); border-radius:4px; padding:2px 6px; min-width:12em; outline:0; }
 .nb-ic { flex:0 0 auto; width:var(--ds-board-icon); height:var(--ds-board-icon); color:var(--ds-board-card-ink); }
 .nb-card-plain .nb-title, .nb-card-plain .nb-file-name { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; white-space:normal; overflow:hidden; overflow-wrap:anywhere; text-overflow:ellipsis; line-height:1.3; font-weight:inherit; flex:1 1 auto; min-width:0; }
 .nb-card-plain .nb-file { flex:1 1 auto; min-width:0; gap:6px; }
@@ -966,3 +966,86 @@ html #appView #basketView .note-source-line .note-source-chip { max-width:100%; 
 .nb-card-plain .nb-file[data-kind="xls"] .nb-ic { color:var(--ds-file-xls-ink); }
 .nb-card-plain .nb-file[data-kind="doc"] .nb-ic { color:var(--ds-file-doc-ink); }
 .nb-card-plain .nb-file[data-kind="ppt"] .nb-ic { color:var(--ds-file-ppt-ink); }
+/* NOTE-파일로노트(요청 #4019, 사용자 결정 나 A): 만드는 중인 맨 위 노트 줄 — 날짜 자리에 '만드는 중 n/m쪽' 작은 글 + 가는 막대. */
+#appView #basketView .nx-note .dn-prog { flex:none; display:inline-flex; align-items:center; gap:6px; font-size:var(--ds-text-meta); color:var(--kptu-muted); white-space:nowrap; }
+#appView #basketView .nx-note .dn-prog i { display:block; width:56px; height:3px; border-radius:2px; background:var(--kptu-border); overflow:hidden; }
+#appView #basketView .nx-note .dn-prog b { display:block; width:var(--dn-v, 0%); height:100%; background:var(--kptu-accent, currentColor); transition:width .2s; }
+@media (prefers-reduced-motion: reduce) { #appView #basketView .nx-note .dn-prog b { transition:none; } }
+
+/* NTP 노트 속성(요청 3640번, 설계 docs/design/note-properties.md 2-3·5절): 정보 줄 바로 아래 속성 줄.
+   PC = 이름(--ds-prop-name-width 흐린 글) | 값 두 칸 — 값은 칸 종류와 상관없이 같은 x에서 시작(숫자도 왼쪽 맞춤), 줄 높이 --ds-compact-height-sm. 폰(760 이하) = '이름 값' 짝을 가로로 이어 붙임(줄바꿈). 크기는 --ds-* 기준값만. */
+#basketView .note-props { display:grid; grid-template-columns:var(--ds-prop-name-width) minmax(0,1fr); column-gap:12px; row-gap:2px; align-items:center; margin:4px 0 8px; font-size:var(--ds-text-meta); color:var(--kptu-ink); }
+#basketView .note-props[hidden] { display:none; }
+#basketView .note-props[aria-busy="true"] { opacity:.7; }
+#basketView .note-props .np-row { display:contents; }
+#basketView .note-props .np-name { color:var(--kptu-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#basketView .note-props .np-val { display:flex; align-items:center; gap:4px; min-width:0; min-height:var(--ds-compact-height-sm); }
+#appView #basketView .note-props input.np-in { min-height:0; height:var(--ds-compact-height-sm); margin:0; padding:0 4px; font:inherit; font-size:var(--ds-text-meta); color:inherit; background:transparent; border:1px solid transparent; border-radius:var(--ds-radius-control); box-shadow:none; width:auto; min-width:0; max-width:100%; }
+#appView #basketView .note-props input.np-in:hover, #appView #basketView .note-props input.np-in:focus { border-color:var(--kptu-border); background:var(--kptu-surface); }
+#appView #basketView .note-props input.np-num { text-align:left; width:12ch; }
+#appView #basketView .note-props input.np-text { flex:1 1 auto; width:100%; }
+#appView #basketView .note-props input.np-check { width:auto; height:auto; min-height:0; margin:0 4px 0 0; }
+#basketView .note-props .np-unit { color:var(--kptu-muted); }
+#basketView .note-props .np-val .date-field { flex:0 0 auto; width:auto; max-width:12em; }
+#basketView .note-props .np-pick { position:relative; display:inline-flex; align-items:center; max-width:100%; }
+#appView #basketView .note-props select.np-select { position:absolute; inset:0; width:100%; height:100%; min-height:0; margin:0; padding:0; opacity:0; cursor:pointer; font-size:var(--ds-text-meta); }
+.np-tag { display:inline-block; max-width:100%; padding:0 6px; border-radius:var(--ds-radius-control); background:var(--fl-tag, var(--kptu-surface-subtle)); color:var(--kptu-ink); font-weight:400; line-height:var(--ds-compact-height-sm); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.np-tag.is-empty { background:transparent; color:var(--kptu-muted); }
+#basketView .note-props .np-pick:focus-within .np-tag { outline:2px solid var(--ds-focus-ring, var(--kptu-primary)); outline-offset:1px; }
+#basketView .note-props .np-more { grid-column:1 / -1; justify-self:start; }
+/* NTP-표(요청 3640번 ③): [목록] 속성 칸 — 숫자 오른쪽 맞춤, 체크 가운데, 고르기·상태는 작은 색 꼬리표(노트 열기 속성 줄과 같은 .np-tag). 칸 안 고치기는 떠 있는 작은 칸
+   (노트 메뉴와 같은 상자 모양, 안은 노트 열기 속성 줄과 같은 .note-props 한 줄). 폰은 아래 작은 줄에 값 글자만(지금 .nl-cols 규칙 그대로). */
+.nl-cols .nl-prop-number { text-align:right; }
+.nl-cols .nl-prop-check { text-align:center; }
+/* 빈 속성 칸도 줄 높이만큼 누를 자리(칸 안 고치기) — PC·펼친 폴드 그리드에서. */
+@media (min-width:600px) {
+  #appView #basketView .nx-note.nl-cols .note-row .nl-prop[data-np-cell] { align-self:stretch; display:flex; align-items:center; cursor:pointer; }
+  #appView #basketView .nx-note.nl-cols .note-row .nl-prop-number[data-np-cell] { justify-content:flex-end; }
+  #appView #basketView .nx-note.nl-cols .note-row .nl-prop-check[data-np-cell] { justify-content:center; }
+}
+.nl-cols .nl-prop .nl-prop-tag { line-height:inherit; vertical-align:middle; }
+/* 폰 머리 줄 [폴더 ▾]: 긴 폴더 이름은 말줄임(머리 줄이 두 줄로 넘치지 않게). */
+#basketView .nl-ph [data-nl-ph-folder-label] { display:inline-block; max-width:7em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom; }
+/* 시안 표 보기 가: PC·펼친 폴드 거르기 줄 오른쪽 끝 '노트 N'(거르면 보이는 줄 수). */
+#appView #basketView .nt-chips .nl-chip-count { margin-left:auto; align-self:center; padding:0 var(--ds-row-pad-x); font-size:var(--ds-text-meta); color:var(--kptu-muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
+#appView #basketView .nl-prop-pop { position:fixed; z-index:30; min-width:0; padding:4px 8px; }
+#basketView .nl-prop-pop .note-props { margin:0; }
+@media(max-width:760px){
+  #basketView .note-props { display:flex; flex-wrap:wrap; column-gap:12px; row-gap:2px; }
+  #basketView .note-props .np-row { display:inline-flex; align-items:center; gap:4px; max-width:100%; }
+  #basketView .note-props .np-name { flex:0 0 auto; max-width:8em; }
+  #appView #basketView .note-props input.np-text { width:12ch; }
+}
+/* 폴더 ⋯ [속성 칸…] 창: 폰 = 아래 판(.bottom-sheet.np-sheet), PC = 떠 있는 작은 창(폭 360). */
+.np-panel { position:fixed; z-index:60; width:360px; max-width:calc(100vw - 16px); max-height:80vh; overflow:auto; margin:0; padding:8px 10px; background:var(--kptu-surface); color:var(--kptu-ink); border:1px solid var(--kptu-border); border-radius:var(--ds-radius-box); box-shadow:var(--kptu-shadow-float); }
+.np-ed { display:flex; flex-direction:column; gap:4px; font-size:var(--ds-text-row); }
+.np-ed[aria-busy="true"], [data-np-ed-body][aria-busy="true"] { opacity:.7; }
+.np-ed-head { margin:0 0 4px; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+.np-ed-row { display:flex; flex-direction:column; gap:2px; padding:2px 0; border-top:1px solid transparent; border-bottom:1px solid transparent; }
+.np-ed-row.np-drop-before { border-top-color:var(--kptu-primary); }
+.np-ed-row.np-drop-after { border-bottom-color:var(--kptu-primary); }
+.np-ed-row.is-dragging { opacity:.5; }
+.np-ed-row.is-inherited, .np-ed-row.is-gone { color:var(--kptu-muted); }
+.np-ed-line { display:flex; align-items:center; gap:6px; min-height:var(--ds-compact-height); }
+.np-ed-grip { cursor:grab; color:var(--kptu-muted); touch-action:none; user-select:none; padding:0 2px; }
+.np-ed-type { flex:0 0 auto; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+.np-ed-name-text { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.np-ed input.np-ed-in { flex:1 1 8em; width:auto; min-width:0; min-height:0; height:var(--ds-compact-height-sm); margin:0; padding:0 4px; font:inherit; font-size:var(--ds-text-row); color:inherit; background:transparent; border:1px solid var(--kptu-border); border-radius:var(--ds-radius-control); }
+.np-ed input.np-ed-unit { flex:0 0 5em; }
+.np-ed select.np-ed-group { flex:0 0 auto; width:auto; max-width:6em; margin:0; padding:0 4px; min-height:0; height:var(--ds-compact-height-sm); font-size:var(--ds-text-meta); }
+.np-ed-opts { display:flex; flex-direction:column; gap:2px; padding-left:22px; }
+.np-ed-opt { display:flex; align-items:center; gap:4px; }
+.np-ed-add { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-top:4px; }
+.np-ed-add-label { font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+.np-ed-gone > summary { cursor:pointer; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+/* NTK1(요청 4081번) 사업 보고 영역 폴더 안 종류 묶음 머리 줄: 옅은 바탕·작은 회색 글자, 누르면 접기·펴기. 단추는 공용 ③ 글자 버튼(row-act, UI-버튼6가지)이고
+   줄 바탕·윗선·높이는 단추가 아니라 감싼 줄(.nx-rgroup-row)에 둔다. 높이·글자는 기준값만(새 px 없음). */
+#basketView .nx-rgroup-row { display:flex; align-items:stretch; min-height:var(--ds-compact-height); border-top:1px solid var(--kptu-border); background:var(--kptu-surface-subtle); }
+#appView #basketView [data-note-rows] button.nx-rgroup { display:flex; align-items:center; gap:var(--ds-button-gap); width:100%; margin:0; padding:0 var(--ds-row-pad-x); color:var(--kptu-muted); font:inherit; font-size:var(--ds-text-meta); text-align:left; }
+#appView #basketView [data-note-rows] button.nx-rgroup:hover { color:var(--kptu-ink); }
+#basketView .nx-rgroup-tog { flex:none; }
+#basketView .nx-rgroup-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#basketView .nx-rgroup-n { flex:none; font-variant-numeric:tabular-nums; }
+#basketView .nx-rg-also { margin-left:var(--ds-button-gap); color:var(--kptu-muted); font-size:var(--ds-text-meta); font-weight:normal; white-space:nowrap; }
+#noteDocMenu .nx-rk-head { padding:var(--ds-row-pad-y) var(--ds-row-pad-x); color:var(--kptu-muted); font-size:var(--ds-text-meta); }
+#noteDocMenu .nx-rk-why { padding:var(--ds-row-pad-y) var(--ds-row-pad-x); border-top:1px solid var(--kptu-border); color:var(--kptu-muted); font-size:var(--ds-text-meta); line-height:1.45; }

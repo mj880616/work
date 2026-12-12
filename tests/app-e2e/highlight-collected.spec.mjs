@@ -10,6 +10,7 @@ import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { readPicked } from './helpers/read-switch.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const A = 'a9140000-0000-4000-8000-000000000001', NT = 'a9140000-0000-4000-8000-0000000000c1';
@@ -99,9 +100,11 @@ const noteRows = page => page.locator('#basketView [data-nnm] .nh-row');
 async function readingMarks(page) {
   await page.evaluate(() => window.KPTURouter.go('reading'));
   await expect(page.locator('#readingView')).toBeVisible();
-  const tab = page.locator('#readingView [data-rd-list] .rd-switch [data-filter-value="marks"]');
-  await expect(tab).toHaveText(/^밑줄 \d+$/);
+  // RTB2(2026-12-10): [밑줄]은 [읽기] 아래 막대 칸(개수 없음 — 줄 수로 본다).
+  const tab = page.locator('[data-read-bar-item="marks"]:visible');
+  await expect(tab).toHaveText('밑줄');
   await tab.click();
+  await expect(readPicked(page)).toHaveText('밑줄'); // RBP1: 폰 = 막대 눌린 칸, PC = 왼쪽 고른 줄
   return tab;
 }
 async function noteMarks(page, n) {
@@ -126,8 +129,7 @@ for (const [label, width] of [['phone-412', 412], ['pc-1280', 1280]]) {
     const s = await server(page);
 
     // 저장한 글 [밑줄]: 옛 밑줄 1 + 형광 2 = 3, 새 것이 위.
-    let tab = await readingMarks(page);
-    await expect(tab).toHaveText('밑줄 3');
+    await readingMarks(page);
     await expect(readingRows(page)).toHaveCount(3);
     expect(await readingRows(page).locator('.nh-q').allTextContents()).toEqual(['가상 인력 충원', '가상 노트 본', '첫 문단은 배경']);
     // 띠 색: 형광 줄 = 그 형광 색, 옛 밑줄 = 갈색 그대로.
@@ -164,8 +166,8 @@ for (const [label, width] of [['phone-412', 412], ['pc-1280', 1280]]) {
     await expect.poll(() => s.memos.length).toBe(0);
     await expect(noteRows(page)).toHaveCount(2);
     await expect(page.locator('[data-nt-chips] [data-hl-group=""]')).toHaveText('전체 2');
-    tab = await readingMarks(page);
-    await expect(tab).toHaveText('밑줄 2');
+    await readingMarks(page);
+    await expect(readingRows(page)).toHaveCount(2);
     expect(await readingRows(page).locator('.nh-q').allTextContents()).toEqual(['가상 노트 본', '첫 문단은 배경']);
 
     // 형광 줄을 누르면 그 글 그 자리(형광 그대로 칠함) — 노트 형광은 그 노트, 저장한 글 형광은 저장한 글 보기.

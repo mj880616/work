@@ -105,6 +105,12 @@
 .ps3-archive-tabs{margin-bottom:calc(var(--kptu-space-2) - var(--ds-seg-hit))}
 .ps3-archive-tabs[hidden]{display:none}
 .ps3-trash-hint{color:var(--kptu-danger)}
+/* TRASH-사업기록 ②: 보관 창 [휴지통] 줄(모든 종류 공용). 공용 목록 줄의 칸 나눔(이름 1fr + 설명 auto)은 설명이 길면 이름이 0폭이 되므로,
+   휴지통 줄만 감싸기 줄로 바꾼다: 둘 다 들어가면 한 줄, 아니면 이름 한 줄 + 설명 한 줄(각자 말줄임). 안내(위를 먼저 되살리기)는 늘 아래 따로 한 줄(줄바꿈 허용). */
+.ps3-trash-line .kptu-list-row-main{display:flex;flex-wrap:wrap;align-items:baseline;align-content:center;column-gap:var(--kptu-space-2);row-gap:0}
+.ps3-trash-line .kptu-list-name{flex:0 1 auto;max-width:100%}
+.ps3-trash-line .kptu-list-summary{display:block;flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ps3-trash-line .ps3-trash-hint{flex:1 0 100%;min-width:0;white-space:normal;font-size:var(--ds-text-meta);line-height:1.35}
 [data-ps3-archive-hint][hidden],[data-ps3-delete-note][hidden]{display:none}
 @media(max-width:760px){
   .brand .leaf{width:38px!important;height:34px!important;background-size:34px 34px!important}
@@ -342,7 +348,7 @@ a.ps3-line-main:focus-visible{outline:2px solid var(--kptu-info);outline-offset:
 #appView #areaWindow .area-window-actions .ps3-project-toolbar{display:flex;align-items:center;gap:var(--kptu-space-2)}
 #appView #areaWindow .area-window-head :is(#newProjectBtn,.area-window-close,.area-window-back){position:relative;box-sizing:border-box;height:var(--ds-compact-height,32px);min-height:var(--ds-compact-height,32px);min-width:0;padding:0 var(--ds-compact-pad-x,12px);font-size:var(--ds-compact-text,13px);font-weight:var(--ds-weight-regular,400);border-radius:var(--kptu-radius-md);box-shadow:none}
 /* [+ 사업영역]: 사업 보고 [+ 사업 보고]와 같은 작고 낮은 채운 버튼(32px·13px·500·모서리 8px). */
-#appView #areaWindow .area-window-head #newProjectBtn{font-weight:var(--ds-weight-medium,500);color:var(--kptu-on-primary);background:var(--kptu-primary);border:var(--ds-line-width,1px) solid var(--kptu-primary)}
+#appView #areaWindow .area-window-head #newProjectBtn{font-weight:var(--ds-weight-medium,500);color:var(--ds-primary-fill-ink,var(--kptu-on-primary));background:var(--ds-primary-fill,var(--kptu-primary));border:var(--ds-line-width,1px) solid var(--ds-primary-fill,var(--kptu-primary))}
 #appView #areaWindow .area-window-head :is(#newProjectBtn,.area-window-close,.area-window-back)::after{content:"";position:absolute;left:min(0px,calc(50% - var(--kptu-touch-target,44px) / 2));right:min(0px,calc(50% - var(--kptu-touch-target,44px) / 2));top:calc(50% - var(--kptu-touch-target,44px) / 2);height:var(--kptu-touch-target,44px)}
 #appView #areaWindow .area-window-close{width:var(--ds-compact-height,32px);padding:0;border:0;background:transparent;color:var(--kptu-muted)}
 #appView #areaWindow .area-window-back{display:none;align-items:center;gap:2px;padding:0 4px;border:0;background:transparent;color:var(--kptu-ink)}

@@ -146,3 +146,58 @@ test('a "노트 첨부" folder outside the basket root is not adopted (a new pri
   assert.deepEqual(h.calls.created, [{name: '노트 첨부', mimeType: FOLDER, parents: [ROOT]}]);
   assert.deepEqual(h.calls.uploads.map(u => u.parents), [[CHILD]]);
 });
+
+// 요청 3669 같은 노트 동시 올리기: 읽은 뒤 저장 전에 다른 올리기가 같은 노트에 첨부를 먼저 저장했으면(판·첨부 목록이 바뀜),
+// 서버가 노트를 다시 읽어 그 첨부 뒤에 이번 첨부를 붙여 다시 저장한다(둘 다 남음). 휴지통으로 갔거나 종류가 바뀐 노트는 그대로 note_changed.
+async function sendWithChange(h, change) {
+  const {createBasketHandler} = await import('../../supabase/functions/basket-files/handler.ts');
+  const realFrom = h.admin.from;
+  h.changes = 0;
+  h.admin.from = table => { if (table === 'app_notes' && h.calls.uploads.length && change(h)) h.changes++; return realFrom(table); };
+  const form = new FormData(); form.append('file', new File(['x'], '사진.png', {type: 'image/png'})); form.append('note_id', NOTE);
+  const res = await createBasketHandler(h.admin, {fetch: h.fetch, log: () => {}})(new Request('https://synthetic.invalid/functions/v1/basket-files',
+    {method: 'POST', headers: {Authorization: 'Bearer synthetic-user-token'}, body: form}));
+  return {status: res.status, body: await res.json()};
+}
+const other = {drive_file_id: 'other-upload', file_name: '먼저 올라간 사진.png', mime_type: 'image/png', size_bytes: 3};
+
+test('동시 올리기: 다른 올리기가 먼저 저장한 첨부 뒤에 이번 첨부를 붙여 다시 저장한다(둘 다 남고, 판·첨부 목록 비교는 그대로)', async () => {
+  const h = harness({child: 'private'});
+  const r = await sendWithChange(h, x => { if (x.moved) return false; x.moved = true; x.state.note = {...x.state.note, attachments: [other], updated_at: 't5'}; return true; });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(h.state.note.attachments.map(a => a.drive_file_id), ['other-upload', 'drive-file-1']);
+  assert.deepEqual(r.body.attachments.map(a => a.drive_file_id), ['other-upload', 'drive-file-1']);
+  // 요청 3669 2단계: 답에 이번 요청이 붙인 첨부만 따로 알린다(화면이 동시에 올린 다른 사진과 헷갈리지 않게).
+  assert.deepEqual(r.body.added, ['drive-file-1']);
+  // 두 번의 저장 모두 판(updated_at)·첨부 목록·휴지통 밖을 조건으로 건다. 두 번째는 다시 읽은 판(t5)으로.
+  const saves = h.calls.writes.filter(w => w.kind === 'update');
+  assert.equal(saves.length, 2);
+  for (const s of saves) assert.deepEqual(s.filters.map(([k]) => k).sort(), ['attachments', 'deleted_at', 'id', 'updated_at', 'workspace_id']);
+  assert.equal(saves[1].filters.find(([k]) => k === 'updated_at')[1], 't5');
+  assert.equal(saves[1].filters.find(([k]) => k === 'attachments')[1], JSON.stringify([other]));
+  assert.equal(h.calls.deleted.length, 0);
+});
+
+test('동시 올리기: 그사이 첨부를 뺀 경우 뺀 첨부를 되살리지 않는다', async () => {
+  const h = harness({child: 'private', attachments: [other]});
+  const r = await sendWithChange(h, x => { if (x.moved) return false; x.moved = true; x.state.note = {...x.state.note, attachments: [], updated_at: 't6'}; return true; });
+  assert.equal(r.status, 200);
+  assert.deepEqual(h.state.note.attachments.map(a => a.drive_file_id), ['drive-file-1']);
+});
+
+test('동시 올리기: 그사이 휴지통으로 간 노트는 다시 저장하지 않고 note_changed, 올린 파일은 지운다', async () => {
+  const h = harness({child: 'private'});
+  const r = await sendWithChange(h, x => { if (x.moved) return false; x.moved = true; x.state.note = {...x.state.note, deleted_at: 't7', updated_at: 't7'}; return true; });
+  assert.equal(r.status, 409); assert.equal(r.body.code, 'note_changed');
+  assert.deepEqual(h.state.note.attachments, []);
+  assert.equal(h.calls.deleted.length, 1);
+});
+
+test('동시 올리기: 매번 바뀌면 정해진 횟수(첫 저장 + 3번)만 다시 저장하고 note_changed', async () => {
+  const h = harness({child: 'private'});
+  let n = 0;
+  const r = await sendWithChange(h, x => { n++; x.state.note = {...x.state.note, attachments: [{...other, drive_file_id: 'o' + n}], updated_at: 't' + (100 + n)}; return true; });
+  assert.equal(r.status, 409); assert.equal(r.body.code, 'note_changed');
+  assert.equal(h.calls.writes.filter(w => w.kind === 'update').length, 4);
+  assert.equal(h.calls.deleted.length, 1);
+});

@@ -26,12 +26,6 @@ test('조직·프로젝트·옛 자료 목록은 저장된 drive_url을 거른 �
   for (const [name, src] of [['workplace-detail', wd], ['project-system-v3', ps]]) assert.doesNotMatch(src, /href="\$\{\w+\(x\.drive_url\)\}"/, name);
 });
 
-test('한글 변환 창의 글자 이스케이프는 작은따옴표까지 바꾼다', () => {
-  const line = read('app/hwp-convert.js').split('\n').find(l => l.startsWith('const esc='));
-  const esc = new Function(`${line};return esc;`)();
-  assert.equal(esc(`a'b"<&>`), 'a&#39;b&quot;&lt;&amp;&gt;');
-});
-
 test('공유 HTML 격리 칸: 두 사본이 같고, 같은 주소 권한·위 창 이동 권한은 없다', () => {
   const copy = /export const HTML_SANDBOX = '([^']+)'/.exec(read('share/share.js'))?.[1];
   assert.equal(copy, HTML_SANDBOX);

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { basketKindButton, openKindMenu } from './helpers/basket-kind.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { expectDocIconRule } from './helpers/doc-icon-box.mjs';
 
 // NOTE-내용확대축소(S61-16 ③, 요청함 11/12 14:34): 노트 보기 머리 줄 [−] 100% [+] — 노트 글과 HTML 첨부 내용만 커지고 작아진다.
 // 머리 줄·목록·메뉴(화면 틀)는 그대로. HTML은 칸막이 안 문서에 배율을 넣어 다시 그림(sandbox allow-scripts·CSP 맨 앞 그대로).
@@ -191,9 +192,10 @@ test('폰 412: 아이콘 한 칸, 누르면 펼침·배율 저장, 다시 누르
   const title = d.locator('[data-note-read-title]'), main = d.locator('[data-note-head-main]');
   await expect(title).toBeVisible();
   const tw = (await title.boundingBox()).width, mw = (await main.boundingBox()).width;
-  // 제목 옆에는 아이콘 세 칸(글 크기·복사·⋯)만 — 그 밖의 폭은 모두 제목 몫.
+  // 제목 옆에는 아이콘 세 칸(글 크기·복사·⋯)만 — 그 밖의 폭(제목 여백·단추 사이 간격 셋)은 모두 제목 몫.
   const icons = await main.locator(':scope > button:visible, :scope > .nz-fold > button:visible').evaluateAll(els => els.reduce((s, el) => s + el.getBoundingClientRect().width, 0));
-  expect(mw - tw - icons).toBeLessThan(16);
+  const gap = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ds-chip-row-gap')) || 4);
+  expect(mw - tw - icons).toBeLessThan(16 + 3 * gap);
   if (process.env.CAPTURE_DIR) await page.screenshot({path: `${process.env.CAPTURE_DIR}/note-zoom-phone-412-closed.png`});
   await toggle.tap();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -232,4 +234,35 @@ for (const width of [700, 1280]) test(`폴드 펼침·PC ${width}: 아이콘 없
   await expect(head(d)).toBeVisible();
   await expect(head(d).locator('[data-note-zoom-reset]')).toHaveText('100%');
   if (process.env.CAPTURE_DIR) await page.screenshot({path: `${process.env.CAPTURE_DIR}/note-zoom-${width < 1000 ? 'fold' : 'pc'}-${width}.png`});
+});
+
+// RT1(요청 #3677, UI-원문막대A안): 노트 읽기 머리 [−][100%][+] … [복사][⋯]는 저장한 글·읽을 거리 글 보기와 같은 공용 아이콘 단추 —
+// 보이는 --ds-compact-height 정사각(비율 글자 칸은 높이만 같음)·테두리/그림자/평소 바탕 없음·누르는 범위 44px·한 줄·같은 간격. 묶음 틀(.ds-seg) 없음.
+for (const width of [412, 1280]) test(`RT1 노트 읽기 머리 단추는 공용 아이콘 단추 한 규격 ${width}`, async ({page}) => {
+  const {errors} = await fixture(page, width);
+  const d = await openNote(page, 'n-both', width);
+  const main = d.locator('[data-note-head-main]'), z = head(d);
+  await expect(main.locator('[data-note-telegram]')).toBeVisible();
+  // [복사][⋯]: 아이콘만(글자 없음), 같은 그림 한 벌
+  const tail = await expectDocIconRule(page, main, {minCount: 2, selector: ':scope > .ds-doc-icon:not([hidden])'});
+  // NFS1(요청 4114번): 두 칸(폴더 보기 PC)에서는 [복사] 바로 옆에 ⤢ [전체 화면]이 같은 규격으로 더 있다(폰 한 칸은 없음).
+  expect(tail.map(b => b.name)).toEqual(width < 600 ? ['복사', '이 노트 메뉴'] : ['복사', '전체 화면', '이 노트 메뉴']);
+  if (width < 600) {
+    const toggle = d.locator('[data-note-zoom-toggle]');
+    await expect(toggle).toHaveClass(/\bds-doc-icon\b/);
+    const t = await toggle.boundingBox(), c = await main.locator('[data-note-telegram]').boundingBox();
+    expect(Math.abs(t.height - c.height)).toBeLessThanOrEqual(1);
+    await toggle.tap();
+  }
+  await expect(z).toBeVisible();
+  await expect(z).not.toHaveClass(/\bds-seg\b/);
+  const zs = await expectDocIconRule(page, z, {minCount: 3});
+  expect(zs.map(b => b.name)).toEqual(['내용 작게', expect.stringContaining('내용 크기'), '내용 크게']);
+  // 비율 글자 칸: 높이는 같은 줄, 글자가 바뀌어도(100% → 110%) 옆 [+] 자리가 흔들리지 않는다.
+  const plusX = (await z.locator('[data-note-zoom-in]').boundingBox()).x;
+  await press(page, z.locator('[data-note-zoom-in]'), width);
+  await expect(z.locator('[data-note-zoom-reset]')).toHaveText('110%');
+  expect(Math.abs((await z.locator('[data-note-zoom-in]').boundingBox()).x - plusX)).toBeLessThanOrEqual(1);
+  if (process.env.CAPTURE_DIR) await page.screenshot({path: `${process.env.CAPTURE_DIR}/rt1-note-head-${width}.png`});
+  expect(errors).toEqual([]);
 });

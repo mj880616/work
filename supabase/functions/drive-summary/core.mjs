@@ -1,4 +1,5 @@
 import { isDelegatedToken } from '../_shared/delegated-token-guard.mjs';
+import { clientFor, fullDriveClient, refreshAccessToken } from '../_shared/google-oauth-clients.mjs';
 import { FOLDER_NAMES, renameTo } from '../_shared/brand-folders.mjs'; // S69-41: 읽기용 사본 폴더 이름
 import {select} from './project-catalog-model.mjs';
 // Pure rendering + injectable HTTP boundary. Node 24 tests exercise this same code.
@@ -303,8 +304,10 @@ export function createHandler({ env, fetcher = fetch, now = () => new Date(), dr
       // 만든다(이 판은 그 DB 적용 뒤에 배포한다 — 칸이 없으면 읽기가 400으로 실패해 요약이 멈춘다).
       dbRows('app_suborganization_updates', timeParams('id,organization_id,raw_text,occurred_at,organization:app_suborganizations!organization_id!inner(workspace_id)', { deleted_at: 'is.null', 'organization.workspace_id': `eq.${workspaceId}`, 'organization.deleted_at': 'is.null' }, 'occurred_at', window.start, window.end)),
       dbRows('app_spaces', { select: 'id,parent_id,name,status,sort_order,project_system:metadata->>project_system,management_version:metadata->>management_version', ...scope, deleted_at: 'is.null' }),
-      dbRows('app_project_workstreams', { select: projectSelect('id,project_id,phase,title,sort_order'), ...projectScope }),
-      dbRows('app_project_progress_updates', timeParams(projectSelect('id,project_id,workstream_id,effective_on,status_label,summary,next_step'), projectScope, 'effective_on', window.startDate, window.today)),
+      // TRASH-사업기록 ①: 휴지통에 든 진행상황·진행 기록(deleted_at)도 뺀다. 이 칸은 20261210300000_project_record_trash_cols가
+      // 만든다(이 판은 그 DB 적용 뒤에 배포한다 — 칸이 없으면 읽기가 400으로 실패해 요약이 멈춘다).
+      dbRows('app_project_workstreams', { select: projectSelect('id,project_id,phase,title,sort_order'), ...projectScope, deleted_at: 'is.null' }),
+      dbRows('app_project_progress_updates', timeParams(projectSelect('id,project_id,workstream_id,effective_on,status_label,summary,next_step'), { ...projectScope, deleted_at: 'is.null' }, 'effective_on', window.startDate, window.today)),
       dbRows('app_project_milestones', { select: projectSelect('id,project_id,title,start_at'), ...projectScope, start_at: `gte.${window.start}` }),
       dbRows('app_record_links', { select: 'id,project_id', ...scope, project_id: 'not.is.null', google_task_id: 'not.is.null', task_completed: 'eq.false', status: 'eq.confirmed' }),
       dbRows('app_documents', { select: 'id,project_id', ...scope, project_id: 'not.is.null' }),
@@ -328,13 +331,23 @@ export function createHandler({ env, fetcher = fetch, now = () => new Date(), dr
     return { organizationAssignees, organizations, organizationUpdates, projects, workstreams, progress, milestones, taskLinks, documents, meetings };
   }
   async function accessToken() {
-    const configs = await dbRows('public_policy_drive_config', { select: 'google_client_id,google_client_secret,google_refresh_token', id: 'eq.1' });
+    // S71-01: id=1의 갱신 열쇠는 운영자 Drive 연결을 옮겨 적은 것. 그 연결이 운영자 전용 창구(full)로 받은 것이면 그 창구 앱 값으로 새로 받는다.
+    // full 행은 서버가 운영자 작업공간에만 쓴다(public-policy-drive). 창구 고르기는 공용 도우미 한 곳(_shared/google-oauth-clients.mjs).
+    // 운영자 전용 창구 비밀값이 없으면 창구 기록을 읽지 않고 심사용 창구(공용 도우미와 같은 규칙).
+    const envOf = name => env[name];
+    const [configs, fullRows] = await Promise.all([
+      dbRows('public_policy_drive_config', { select: 'google_client_id,google_client_secret,google_refresh_token', id: 'eq.1' }),
+      fullDriveClient(envOf) ? dbRows('app_drive_connection_clients', { select: 'workspace_id', oauth_client: 'eq.full', order: 'workspace_id.asc' }) : [],
+    ]);
     const c = configs[0];
-    if (configs.length !== 1 || !c.google_client_id || !c.google_client_secret || !c.google_refresh_token) throw new SummaryError('DRIVE_CONFIG_MISSING');
-    const token = await checked('https://oauth2.googleapis.com/token', {
-      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ client_id: c.google_client_id, client_secret: c.google_client_secret, refresh_token: c.google_refresh_token, grant_type: 'refresh_token' }),
-    }, 'DRIVE_TOKEN_FAILED'); // No scope request, no reconnection or token storage.
+    const client = configs.length === 1 ? clientFor(fullRows.length ? 'full' : 'review', c, envOf) : null;
+    if (!client || !c.google_refresh_token) throw new SummaryError('DRIVE_CONFIG_MISSING');
+    let token;
+    try {
+      const res = await refreshAccessToken((url, init) => fetcher(url, { ...init, signal: AbortSignal.timeout(30000) }), { client, refreshToken: c.google_refresh_token });
+      if (!res.ok) throw new SummaryError('DRIVE_TOKEN_FAILED');
+      token = res.data;
+    } catch { throw new SummaryError('DRIVE_TOKEN_FAILED'); } // No scope request, no reconnection or token storage.
     if (!token.access_token) throw new SummaryError('DRIVE_TOKEN_FAILED');
     return token.access_token;
   }

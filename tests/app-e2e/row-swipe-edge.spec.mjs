@@ -58,6 +58,8 @@ const path = (x, y, dx, dy, n = 10) => Array.from({ length: n + 1 }, (_, i) => [
 // 시험은 시계를 멈춰 두므로(home-entry) 다음 손동작 전에 1초 흐르게 한다(claimedSince: '앞 줄 밀기보다 뒤에 시작한 손동작').
 const tick = async page => { await page.clock.setFixedTime(await page.evaluate(() => Date.now() + 1000)); };
 const tab = (list, v) => list.locator(`.rd-switch [data-filter-value="${v}"]`);
+// RTB2(2026-12-10): [밑줄]은 [읽기] 아래 막대 칸(저장한 글 안 거르기 줄은 [전체 | 안 읽음]만).
+const markTab = page => page.locator('[data-read-bar-item="marks"]:visible');
 const rows = list => list.locator('.rd-row[data-rd-open]');
 const cells = list => list.locator('[data-row-swipe-act="end"]');
 const detail = page => page.locator('#readingView [data-rd-detail]:not([hidden]) .rd-title');
@@ -118,8 +120,8 @@ for (const width of [412, 390]) {
     }
     // S69-04: [밑줄] 탭은 글 줄이 아니라 밑줄 줄(노트 › 밑줄과 같은 부품 .nh-row) — 글 줄 밀기 대상이 아니다.
     await tick(page);
-    await tab(list, 'marks').click();
-    await expect(tab(list, 'marks')).toHaveAttribute('aria-checked', 'true');
+    await markTab(page).click();
+    await expect(markTab(page)).toHaveAttribute('aria-pressed', 'true');
     await expect(list.locator('[data-rd-marks] .nh-row')).toHaveCount(3);
     await expect(rows(list)).toHaveCount(0);
     // ⑤ 줄 밖에서 밀어도 탭은 [밑줄] 그대로(RSW1(2026-12-10 사용자 결정, 요청 3976번): [읽기]는 좌우 밀기로 탭을 옮기지 않는다). S70-24: 탭 차례 [전체·안 읽음·밑줄·메모].
@@ -132,13 +134,13 @@ for (const width of [412, 390]) {
     let h = await gapBox();
     await finger(page, cdp, path(h.x + 20, h.y + h.height / 2, 160, 0));
     await page.waitForTimeout(200);
-    await expect(tab(list, 'marks')).toHaveAttribute('aria-checked', 'true');
+    await expect(markTab(page)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#readingView .row-swipe-acts')).toHaveCount(0);
     await tick(page);
     h = await gapBox();
     await finger(page, cdp, path(h.x + h.width / 2 + 60, h.y + h.height / 2, -160, 0));
     await page.waitForTimeout(200);
-    await expect(tab(list, 'marks')).toHaveAttribute('aria-checked', 'true');
+    await expect(markTab(page)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#readingView .row-swipe-acts')).toHaveCount(0);
     // 왼쪽 가장자리(24px 안)에서 시작한 오른쪽 밀기는 줄 밀기가 아니다(뒤로가기 손동작 몫) — 줄은 그대로.
     await tick(page);

@@ -10,6 +10,7 @@ import { attachmentName } from './attachment-name.mjs';
 import { withBoardPlace } from './note-boards-model.mjs';
 import {word} from './brand/brand.mjs';
 import {attachEntry} from './same-file-model.mjs'; // DUP1: 붙일 노트 첨부 한 칸(서버에서 다시 읽은 줄로)
+import {validateProps} from './note-props-model.mjs'; // NTP 노트 속성 값 검사(서버 표 검사와 같은 규칙)
 const PAGE_SIZE = 100;
 export function validateNoteText(raw_text) {
   if (typeof raw_text !== 'string' || !raw_text.trim()) throw new Error('글을 입력해 주세요.');
@@ -149,18 +150,58 @@ export async function saveNoteTags(id, {tags, version}, rt = window.KPTURuntime,
   if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
   return saved[0];
 }
+// NTP 노트 속성(요청 3640번): 값(app_notes.props, migration 20261211080000)만 바꾸는 저장. 태그와 같은 owner-RLS PATCH, 읽은 판(updated_at)이
+// 그대로일 때만(다른 곳에서 바뀌었으면 note_changed), 속성도 내용이라 수정한 날을 지금으로 옮긴다(설계 결정 ⑦). 숨은 값(다른 폴더 칸 값)도 함께 보낸다.
+export async function saveNoteProps(id, {props, version}, rt = window.KPTURuntime, now = new Date()) {
+  const checked = validateProps(props);
+  if (typeof version !== 'string' || !Number.isFinite(Date.parse(version))) throw Object.assign(new Error('노트를 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
+  const where = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.note&updated_at=eq.${encodeURIComponent(version)}&select=${noteFields()}`;
+  const saved = await rt.api(where, {method:'PATCH', prefer:'return=representation', body:{props:checked, updated_at:now.toISOString()}});
+  if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
+  return saved[0];
+}
+// NOTE-날짜3가지(요청 3641): 노트 날짜 = app_notes.occurred_at(처음부터 있던 칸, not null 기본값 = 만든 때 — 빈 값이 없어 채울 것도 없다).
+// 만든 날(created_at)·고친 날(updated_at)은 서버 값 그대로, 사용자는 노트 날짜만 고친다. 날짜(YYYY-MM-DD) 하나를 받아 서울 그날 정오로 둔다
+// (어느 시간대에서 읽어도 같은 날). 읽은 판(updated_at)이 그대로일 때만 저장하고(다른 곳에서 바뀌었으면 거절), 고친 날도 지금으로 옮긴다.
+// 기록 노트(본문에 날짜 줄이 있는 노트)의 날짜는 기록이 정하므로 화면이 이 함수를 부르지 않는다.
+export const NOTE_DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+export function noteDayValue(day) {
+  const m = NOTE_DAY_RE.exec(String(day || ''));
+  if (!m) return null;
+  const at = new Date(`${m[1]}-${m[2]}-${m[3]}T12:00:00+09:00`);
+  return Number.isNaN(at.getTime()) || at.toISOString().slice(0, 10) !== `${m[1]}-${m[2]}-${m[3]}` ? null : at.toISOString();
+}
+export async function saveNoteDay(id, {day, version}, rt = window.KPTURuntime, now = new Date()) {
+  const at = noteDayValue(day);
+  if (!at) throw Object.assign(new Error('날짜를 확인해 주세요.'), {code:'note_day_invalid'});
+  if (typeof version !== 'string' || !Number.isFinite(Date.parse(version))) throw Object.assign(new Error('노트를 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
+  const where = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.note&updated_at=eq.${encodeURIComponent(version)}&select=${noteFields()}`;
+  const saved = await rt.api(where, {method:'PATCH', prefer:'return=representation', body:{occurred_at:at, updated_at:now.toISOString()}});
+  if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
+  return saved[0];
+}
 // MEMO-노트: notes are listed by the day they were last changed.
 // ED③ 노트: doc = the new editor's saved form ({v:'ed1', doc}; null = a note written before it, shown the old way).
 // V90-TG1: tags = 노트 태그 칸(app_notes.tags, migration 20261208210000 — 이 화면은 그 칸이 운영에 적용된 뒤에만 배포한다).
-const NOTE_FIELDS = 'id,title,raw_text,occurred_at,created_at,updated_at,archived_at,ai_export_allowed,attachments,metadata,doc,tags';
+// NTP: props = 노트 속성 값(app_notes.props, migration 20261211080000 — 이 화면은 그 칸이 운영에 적용된 뒤에만 배포한다).
+const NOTE_FIELDS = 'id,title,raw_text,occurred_at,created_at,updated_at,archived_at,ai_export_allowed,attachments,metadata,doc,tags,props';
 // NOTE-하위노트: 상위 노트 칸(app_notes.parent_note_id, migration 20261203120000)이 서버에 아직 없으면 지금 칸들로만 읽고(parentColumn=false)
 // 하위 노트 기능만 '준비 중'으로 둔다(메뉴 항목 없음). 칸이 있으면 모든 노트 읽기·저장 답에 같이 받아, 저장 뒤에도 하위 노트가 최상위로 튀지 않는다.
 let parentColumn = null;
+// NTK1: 서버가 만든 사업 보고 노트 표시(record_kind·record_ref, migration 20261210100000) — 영역 폴더 안 종류 묶음(report-group-model.mjs)이 읽는다.
+// 칸이 아직 없으면(적용 전) 이 둘만 빼고 읽는다(recordColumn=false, 묶음 없이 지금처럼).
+let recordColumn = null;
+const RECORD_FIELDS = ',record_kind,record_ref';
 export const noteParentReady = () => parentColumn === true;
-const noteFields = () => (parentColumn ? NOTE_FIELDS + ',parent_note_id' : NOTE_FIELDS);
-const missingParentColumn = error => /42703|PGRST204|parent_note_id|column .* does not exist/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`)
+// NRI2(요청 4088): 조직 노트(record_kind 'org')는 날짜 줄이 하나도 없어도 서버 함수로 저장하고 맨 위 [+ 기록]을 보인다 — 위 RECORD_FIELDS로 받는 record_kind를 읽는다. 읽기 전용(사람이 바꿀 수 없음 — 서버 지킴이).
+const noteFields = () => (parentColumn ? NOTE_FIELDS + ',parent_note_id' + (recordColumn ? RECORD_FIELDS : '') : NOTE_FIELDS);
+const missingParentColumn = error => /42703|PGRST204|parent_note_id|record_kind|record_ref|column .* does not exist/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`)
   && !/404|PGRST205|42P01/.test(`${error?.status || ''} ${error?.code || ''}`);
 export async function readNoteDocs(rt = window.KPTURuntime) {
+  if (parentColumn !== false && recordColumn !== false) {
+    try { const got = await readKind('note', NOTE_FIELDS + ',parent_note_id' + RECORD_FIELDS, 'updated_at.desc,id.desc', rt); parentColumn = true; recordColumn = true; return got; }
+    catch (error) { if (!missingParentColumn(error)) throw error; recordColumn = false; }
+  }
   if (parentColumn !== false) {
     try { const got = await readKind('note', NOTE_FIELDS + ',parent_note_id', 'updated_at.desc,id.desc', rt); parentColumn = true; return got; }
     catch (error) { if (!missingParentColumn(error)) throw error; parentColumn = false; }
@@ -263,7 +304,8 @@ export async function createNoteDoc({title, raw_text, markdown, doc, ai_export_a
   const metadata = {...(typeof markdown === 'boolean' ? {markdown} : {}), ...(newsId ? {news_item_id:newsId} : {}), ...(postId ? {outside_post_id:postId} : {}),
     ...(folderId && folderName ? {folder_id:folderId, folder:folderName} : {}), ...(family_list === true ? {family_list:true} : {}), ...(family_past === true && family_list !== true ? {family_past:true} : {}),
     ...(family_list !== true && family_past !== true ? {...(work_list === true ? {work_list:true} : {}), ...(work_past === true && work_list !== true ? {work_past:true} : {})} : {}),
-    ...(plainObject(source) && typeof source.url === 'string' ? {source} : {}),
+    // NOTE-파일로노트: 파일로 만든 노트의 상태(kind 'file' 맨 위 노트 / 'file-part' 그 일의 하위 노트, doc-note-import-model.mjs fileSource·partSource가 만든 모양).
+    ...(plainObject(source) && (typeof source.url === 'string' || source.kind === 'file' || source.kind === 'file-part') ? {source} : {}),
     // NOTE-블록모드찾기: 새 노트 큰 창의 [블록 모드] 값을 그 노트에 기억(setNoteBlockEdit과 같은 metadata.block_edit, 새 칸·DB 변경 없음).
     ...(typeof block_edit === 'boolean' ? {block_edit} : {}),
     // SUMMARY-자료요약노트 ①: 자료 요약 표시(metadata.summary = {doc?, by, name?, sig?}). 고정 모양으로만 만들어 쓴다(summary-note-model.mjs), 새 칸·DB 변경 없음.
@@ -282,7 +324,8 @@ export async function createNoteDoc({title, raw_text, markdown, doc, ai_export_a
 // (a pin or folder write does not move updated_at, so it never blocks this save either).
 // FORGET-노트고르기 aiExcluded: the PATCH applies only to a note kept out of AI material (ai_export_allowed=false, family notes); another
 // note is refused the same way (code note_changed), so a family line never lands in a note the AI reads.
-export async function saveNoteDoc(id, {title, raw_text, markdown, doc, version, tags, aiExcluded = false}, rt = window.KPTURuntime) {
+export async function saveNoteDoc(id, {title, raw_text, markdown, doc, version, tags, aiExcluded = false, record = false}, rt = window.KPTURuntime) {
+  if (record) return saveRecordNoteDoc(id, {doc, version, tags}, rt);
   const body = {title:validateNoteTitle(title), raw_text:validateNoteBody(raw_text)};
   // V90-TG1: 고치기 화면의 [저장]은 태그 칸도 함께 보낸다(넘기지 않으면 태그 칸은 그대로).
   if (tags !== undefined) body.tags = validateNoteTags(tags);
@@ -303,6 +346,52 @@ export async function saveNoteDoc(id, {title, raw_text, markdown, doc, version, 
   const saved = await rt.api(`${base}&${guard}`, {method:'PATCH', prefer:'return=representation', body:{...body, metadata:{...old, markdown}, updated_at:new Date().toISOString()}});
   if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
   return saved[0];
+}
+// NTR3 기록 노트(조직 노트 — 날짜 줄이 있는 노트): 본문은 서버 함수 하나(app_record_note_save)로 저장한다. 같은 거래에서 조직 기록도
+// 고친다(날짜 줄 글·날짜 칩·상세, 새 줄, 칩을 지운 줄은 휴지통). 제목·자리는 기록을 따르므로 보내지 않는다. 읽은 판(updated_at)이 아니면 서버가 거절(STALE).
+// 태그는 그 뒤 같은 판에서만 고친다(보통 노트와 같은 PATCH). 돌아오는 값은 노트 한 줄(읽기와 같은 칸).
+export const RECORD_SAVE_MESSAGES = Object.freeze({
+  RECORD_LINE_EMPTY:'날짜 줄 글이 비었어요. 글을 쓰거나 날짜 칩을 삭제해 주세요.',
+  RECORD_LINE_TOO_LONG:'날짜 줄이나 상세 글이 너무 길어요.',
+  RECORD_PARENT_IN_TRASH:'이 기록이 달린 곳이 휴지통에 있어요. 먼저 되살려 주세요.',
+  BAD_INPUT:'날짜 줄 모양을 확인해 주세요(날짜 칩 날짜·상세 자리).',
+});
+export async function saveRecordNoteDoc(id, {doc, version, tags}, rt = window.KPTURuntime) {
+  if (!doc || typeof doc !== 'object') throw new Error('노트 서식을 확인해 주세요.');
+  const changed = () => Object.assign(new Error('노트가 그사이 바뀌었어요. 최신화한 뒤 저장해 주세요.'), {code:'note_changed'});
+  if (typeof version !== 'string' || !Number.isFinite(Date.parse(version))) throw changed();
+  let res;
+  try { res = await rt.api('/rest/v1/rpc/app_record_note_save', {method:'POST', body:{p_note:id, p_doc:doc, p_base:version, p_props:null}}); }
+  catch (error) {
+    const text = `${error?.message || ''} ${error?.code || ''} ${error?.body?.message || ''}`;
+    if (/STALE/.test(text)) throw changed();
+    const key = Object.keys(RECORD_SAVE_MESSAGES).find(k => text.includes(k));
+    if (key) throw Object.assign(new Error(RECORD_SAVE_MESSAGES[key]), {code:'record_refused'});
+    throw error;
+  }
+  if (!res || res.ok !== true || typeof res.updated_at !== 'string') throw changed();
+  if (tags !== undefined) {
+    const where = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.note&updated_at=eq.${encodeURIComponent(res.updated_at)}&select=${noteFields()}`;
+    const row = await readNoteDoc(id, rt);
+    if (row && JSON.stringify(row.tags ?? []) !== JSON.stringify(validateNoteTags(tags))) {
+      const saved = await rt.api(where, {method:'PATCH', prefer:'return=representation', body:{tags:validateNoteTags(tags), updated_at:new Date().toISOString()}});
+      if (!Array.isArray(saved) || saved.length !== 1) throw changed();
+      return saved[0];
+    }
+    if (row) return row;
+  }
+  const row = await readNoteDoc(id, rt);
+  if (!row) throw Object.assign(new Error('노트를 찾지 못했어요.'), {code:'note_missing'});
+  return row;
+}
+// NRI2: 조직 노트(조직 기록 폴더의 그 조직 노트 — 날짜 줄을 넣으면 조직 기록이 되는 노트)인지. 서버가 붙인 종류 칸으로만 안다.
+export const isOrgNote = note => !!note && note.record_kind === 'org';
+// 기록 노트(서버 함수로 저장하는 노트)인지: 조직 노트이거나, 읽은 본문 맨 위 단에 날짜 줄이 있으면. 저장 길·노트 날짜 칸이 이 한 곳을 본다.
+export const isRecordLineNote = note => isOrgNote(note) || recordLinesOf(note?.doc).length > 0;
+// 기록 노트(조직 노트)인지: 읽은 본문 맨 위 단에 날짜 줄(record_line)이 있으면. 저장 길·지운 칩 확인에 쓴다.
+export function recordLinesOf(doc) {
+  const list = doc && doc.v === 'ed1' && Array.isArray(doc.doc?.content) ? doc.doc.content : [];
+  return list.filter(n => n && n.type === 'record_line' && typeof n.attrs?.rid === 'string').map(n => n.attrs.rid);
 }
 // Links, attachments and tasks stay on the same row; its kind and title change and metadata.moved_from_update_at (the time it
 // moved; the work journal's "노트: (title)" line reads it) is added. The other metadata keys are kept: the row is read again
