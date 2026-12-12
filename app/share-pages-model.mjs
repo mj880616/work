@@ -25,7 +25,8 @@ export const ITEM_FIELDS = {
 };
 // DB: 60 blocks and 262144 bytes of jsonb text. The client stops a little earlier so a save never meets the DB check.
 export const LIMITS = {blocks:60, items:50, bytes:250000, docBytes:240000, title:200, summary:500, blockTitle:100, label:60};
-export const SHARE_ORIGIN = 'https://work.bokdoong.com';
+// BLOG 주소 ②(요청 #3650, docs/design/blog.md 6-4): 새 공유 주소(앱과 다른 출처). 옛 work.bokdoong.com 링크는 Worker가 301로 넘긴다.
+export const SHARE_ORIGIN = 'https://share.workonplus.com';
 export const SHARE_PATH = '/work/share/';
 
 const length = value => [...String(value == null ? '' : value)].length;

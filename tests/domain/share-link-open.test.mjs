@@ -1,5 +1,5 @@
 // BUG-공유링크멈춤: 공유 주소가 실제로 열리는 길을 Worker 쪽에서 지킨다(가짜 Pages만 씀, 비밀값·실제 글 없음).
-// 1) 공유 화면(share/)이 부르는 모든 파일이 work.bokdoong.com 안에서 직접(200) 나온다 — 다른 주소로 넘기는(302) 파일이 있으면
+// 1) 공유 화면(share/)이 부르는 모든 파일이 share.workonplus.com 안에서 직접(200) 나온다 — 다른 주소로 넘기는(302) 파일이 있으면
 //    브라우저가 모듈 스크립트를 받지 못해 화면이 '불러오는 중…'에서 멈춘다.
 // 2) 앱·블로그용 /work/app/ 나머지 주소는 지금처럼 Web2 쪽으로 넘어간다.
 // 3) 옛 주소(?t=·#t=·끝 슬래시 없음·짧은 /s/ 주소)도 공유 화면으로 간다.
@@ -40,14 +40,14 @@ function closureFrom(entries) {
   return [...seen];
 }
 
-test('every file the share page loads is answered on work.bokdoong.com itself (no redirect to another host)', async () => {
+test('every file the share page loads is answered on share.workonplus.com itself (no redirect to another host)', async () => {
   const html = read('share/index.html');
   const fromHtml = [...html.matchAll(/(?:href|src)="(\.{1,2}\/[^"?#]+)"/g)].map(m => posix.normalize(posix.join('share', m[1])));
   const files = closureFrom(fromHtml.filter(path => /\.(?:mjs|js)$/.test(path)));
   const all = new Set([...files, ...fromHtml]);
   assert.ok(all.has('app/sr-render.mjs') && all.has('share/share.js') && all.has('share/guard.js'), [...all].join(','));
   for (const file of all) {
-    const { response, calls } = await fetchPath(`https://work.bokdoong.com/work/${file}?v=0123456789`);
+    const { response, calls } = await fetchPath(`https://share.workonplus.com/work/${file}?v=0123456789`);
     assert.equal(response.status, 200, `${file} → ${response.status} ${response.headers.get('Location') || ''}`);
     assert.equal(response.headers.get('Location'), null, file);
     assert.match(calls[0], /^https:\/\/mj880616\.github\.io\/work\//, file);
@@ -74,14 +74,21 @@ test('other /work/app/ addresses on the share host still go to the Web2 host', a
   }
 });
 
-test('old share addresses all reach the share page file (the link value never goes to Pages)', async () => {
-  const page = 'https://work.bokdoong.com/work/share/';
+test('share addresses all reach the share page file (the link value never goes to Pages); old ones move there with 301', async () => {
+  const page = 'https://share.workonplus.com/work/share/';
+  // BLOG 주소 ②(요청 #3650): old work.bokdoong.com share links move to the same path and value on share.workonplus.com.
+  for (const url of [`https://work.bokdoong.com/work/share/?t=${TOKEN}`, 'https://work.bokdoong.com/work/share/']) {
+    const { response, calls } = await fetchPath(url);
+    assert.equal(response.status, 301, url);
+    assert.equal(response.headers.get('Location'), url.replace('https://work.bokdoong.com', 'https://share.workonplus.com'), url);
+    assert.equal(calls.length, 0, url);
+  }
   for (const url of [`${page}?t=${TOKEN}`, page, `${page}#t=${TOKEN}`]) {
     const { response, calls } = await fetchPath(url, () => new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html' } }));
     assert.equal(response.status, 200, url);
     assert.equal(calls[0], 'https://mj880616.github.io/work/share/', url);
   }
-  const noSlash = await fetchPath(`https://work.bokdoong.com/work/share?t=${TOKEN}`);
+  const noSlash = await fetchPath(`https://share.workonplus.com/work/share?t=${TOKEN}`);
   assert.equal(noSlash.response.status, 301);
   assert.equal(noSlash.response.headers.get('Location'), `${page}?t=${TOKEN}`);
   for (const host of ['bokdoong.com', 'nojoplus.com', 'workonplus.com']) {

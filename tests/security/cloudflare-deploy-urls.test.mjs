@@ -205,10 +205,11 @@ test('workflow checks the Web1 closed notice on work and keeps the share and abo
     assert.ok(workflow.includes(`            ${url} \\\n`) || workflow.includes(`            ${url}\n`), url);
   }
   assert.ok(workflow.includes('check_web1_closed "$url"'));
-  for (const kept of ["check_200 'https://work.bokdoong.com/work/share/' 'text/html'",
+  for (const kept of ["check_200 'https://share.workonplus.com/work/share/' 'text/html'",
+    "check_redirect 'https://work.bokdoong.com/work/share/?s=probe-check-abcdefgh' 'https://share.workonplus.com/work/share/?s=probe-check-abcdefgh' 301",
     "check_200 'https://work.bokdoong.com/work/about/' 'text/html'",
     "check_200 'https://work.bokdoong.com/work/favicon.svg'",
-    'https://work.bokdoong.com/work/share/share.css \\']) assert.ok(workflow.includes(kept), kept);
+    'https://share.workonplus.com/work/share/share.css \\']) assert.ok(workflow.includes(kept), kept);
   // Web1 files are not used as deploy probes any more (they are removed in C1-b).
   assert.doesNotMatch(workflow, /work\/assets\/|mj880616\.github\.io\/work\/ \\/);
 });
