@@ -240,11 +240,12 @@ test('view prefs voice: plan, dry-run, apply, own-row writes, CHECK and guarded 
   await t.test('before apply the CHECK refuses the voice keys, and accepts the old keys',async()=>{
    const v=Object.fromEntries(beforeCheck.map(r=>[r.item,r.value]));
    assert.equal(v['prerequisite recorded'],'예');assert.equal(v['new migration absent'],'예');
-   assert.equal(v['view prefs check with org empty group and no voice keys'],'예');assert.equal(v['saved voice values'],'0');
+   assert.equal(v['view prefs check with phone folders new and no voice keys'],'예');assert.equal(v['saved voice values'],'0');
    await assert.rejects(write(OWNER,OWNER,{voice_dest:'note'}),{code:'23514'});
    await assert.rejects(write(OWNER,OWNER,{voice_auto:true}),{code:'23514'});
-   assert.equal((await write(OWNER,OWNER,{org_order:{groups:[{name:'빈',orgs:[]}],hidden:[]}})).rowCount,1,'the previous step (org empty group) is in place');
-   assert.equal(Object.keys(ALL_OLD).length,73,'all keys of the org empty group check');
+   assert.equal((await write(OWNER,OWNER,{org_order:{groups:[{name:'빈',orgs:[]}],hidden:[]}})).rowCount,1,'the earlier step (org empty group) is in place');
+   assert.equal((await write(OWNER,OWNER,{phone_folders_new:['Pictures/여행/']})).rowCount,1,'the previous step (phone folders new) is in place');
+   assert.equal(Object.keys(ALL_OLD).length,74,'all keys of the phone folders new check');
    assert.equal((await write(OWNER,OWNER,ALL_OLD)).rowCount,1,'every previous key is accepted before');
    await write(OWNER,OWNER,null);
   });
