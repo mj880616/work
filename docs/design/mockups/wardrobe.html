@@ -63,6 +63,16 @@ p.note{color:var(--sub);font-size:var(--fs-s);margin:0 0 12px}
 .card .s{color:var(--sub);font-size:var(--fs-s)}
 .mini{display:flex;gap:2px;margin:6px 0}
 .mini svg{width:52px;height:52px}
+.chat{padding:8px 10px;display:flex;flex-direction:column;gap:6px;font-size:var(--fs)}
+.msg{max-width:86%;border-radius:10px;padding:6px 8px;line-height:1.4}
+.msg.me{align-self:flex-end;background:var(--soft)}
+.msg.cl{align-self:flex-start;border:1px solid var(--line)}
+.msg table{border-collapse:collapse;font-size:var(--fs-s);margin:4px 0}
+.msg td{padding:1px 6px 1px 0;vertical-align:top}
+.msg td:first-child{color:var(--sub)}
+.tool{font:11px ui-monospace,monospace;color:var(--sub);border-left:2px solid var(--accent);padding:1px 6px;margin:2px 0}
+.ph{width:120px;height:90px;border-radius:6px;background:linear-gradient(135deg,#cfc8bb,#b9b2a6);position:relative;overflow:hidden}
+.ph svg{position:absolute}
 .pc{width:1280px;max-width:100%;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
 .pcin{display:grid;grid-template-columns:200px 1fr 330px;min-width:1100px;min-height:560px}
 .side{border-right:1px solid var(--line);padding:8px;font-size:var(--fs)}
@@ -77,7 +87,7 @@ table.dec td,table.dec th{border:1px solid var(--line);padding:4px 6px;text-alig
 </head>
 <body>
 <h1>옷장 — 시안 (MY-옷장, 요청 #4185)</h1>
-<p class="note">모든 옷·브랜드·이름은 가짜입니다. 옷 그림은 '색·모양 아이콘'(3절 다)과 '누끼 그림'(3절 가, 체크무늬 바탕 = 투명)을 흉내 낸 손그림입니다. 자리: 노트 안 '옷장' 폴더(6절 가). 설계: <code>docs/design/wardrobe.md</code></p>
+<p class="note">2판(12/12): AI 일(칸 채우기·그림·코디 추천)은 Claude 대화에서 하고 연결 쓰기 도구로 저장, 앱은 AI 없이 보기·고치기·조합만. 모든 옷·브랜드·이름은 가짜이고 옷 그림은 Claude가 그릴 SVG(설계 3-2 틀)를 흉내 낸 손그림입니다. 설계: <code>docs/design/wardrobe.md</code></p>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
  <defs>
@@ -93,13 +103,13 @@ table.dec td,table.dec th{border:1px solid var(--line);padding:4px 6px;text-alig
  </defs>
 </svg>
 
-<h2>폰 412 — ① 옷장 보기 · ② 옷 상세(택 읽기 후보) · ③ 사진 나누기</h2>
+<h2>폰 412 — ① 옷장 보기 · ② 옷 상세(칸) · ③ Claude 대화로 칸·그림 채우기</h2>
 <div class="row">
  <div>
-  <p class="cap">① 노트 › 옷장 폴더를 열면 [옷][코디][추천] 탭. 그림 카드 3열</p>
+  <p class="cap">① 노트 › 옷장 폴더 = [옷][코디] (좌우 밀기). 그림 카드 3열, 그림 없는 옷은 색·모양 아이콘. 앱 안 AI 없음</p>
   <div class="phone">
    <div class="bar"><span class="crumb">노트 ›</span><b>옷장</b><button class="btn">찾기</button><button class="btn p">+ 옷</button></div>
-   <div class="tabs"><span class="tab on">옷 32</span><span class="tab">코디 6</span><span class="tab">추천</span></div>
+   <div class="tabs"><span class="tab on">옷 32</span><span class="tab">코디 6</span></div>
    <div class="chips"><span class="chip on">전체</span><span class="chip">상의 12</span><span class="chip">하의 8</span><span class="chip">겉옷 5</span><span class="chip">신발 4</span><span class="chip">소품 3</span><span class="chip">겨울</span></div>
    <div class="grid">
     <div class="it"><svg style="color:#8d8f93"><use href="#knit"/></svg><div class="n"><span class="dot" style="background:#8d8f93"></span>회색 니트</div></div>
@@ -120,57 +130,55 @@ table.dec td,table.dec th{border:1px solid var(--line);padding:4px 6px;text-alig
  </div>
 
  <div>
-  <p class="cap">② 옷 상세 = 노트. 칸은 폴더 속성(NTP). 흐린 글씨 = 택 읽기 후보, [넣기] 전엔 저장 안 함</p>
+  <p class="cap">② 옷 상세 = 노트. 칸은 폴더 속성(NTP). Claude가 채운 칸도 같은 칸 — 앱은 보기·고치기만(후보 칸·[넣기] 없음)</p>
   <div class="phone">
    <div class="bar"><span class="crumb">옷장 › 상의 ›</span><b>회색 니트</b><button class="btn">⋯</button></div>
    <div class="hero">
     <div class="pic"><svg style="color:#8d8f93"><use href="#knit"/></svg></div>
-    <div class="thumbs"><span>그림: 누끼 ✓ · <u>아이콘으로</u></span><span>사진 2장 · 택 1장</span><span>마지막 입은 날 12-08</span><span>코디 3벌에 들어 있음</span></div>
+    <div class="thumbs"><span>그림 ✓ · ⋯ [아이콘으로]</span><span>사진 2장 · 택 1장</span><span>마지막 입은 날 12-08</span><span>코디 3벌에 들어 있음</span></div>
    </div>
    <div class="fields">
     <div class="f"><label>세부</label><div class="v">니트</div></div>
-    <div class="f"><label>브랜드</label><div class="v cand">가상브랜드A<button class="btn">넣기</button></div></div>
-    <div class="f"><label>사이즈</label><div class="v">M <span class="cand">(택: 95)</span></div></div>
+    <div class="f"><label>브랜드</label><div class="v">가상브랜드A</div></div>
+    <div class="f"><label>사이즈</label><div class="v">M (95)</div></div>
     <div class="f"><label>실측</label><div class="v">어깨 46 · 가슴 54 · 총장 68 · 소매 60</div></div>
     <div class="f"><label>가격</label><div class="v">39,000원</div></div>
-    <div class="f"><label>산 날</label><div class="v">2026-10-03</div></div>
+    <div class="f"><label>산 날</label><div class="v">2026-10-03 📅</div></div>
     <div class="f"><label>색</label><div class="v"><span class="dot" style="background:#8d8f93"></span>회색</div></div>
-    <div class="f"><label>재질</label><div class="v cand">울 50 · 아크릴 50<button class="btn">넣기</button></div></div>
+    <div class="f"><label>재질</label><div class="v">울 50 · 아크릴 50</div></div>
     <div class="f"><label>계절</label><div class="v">☐봄 ☐여름 ☑가을 ☑겨울</div></div>
     <div class="f"><label>상태</label><div class="v">입음</div></div>
-    <div class="f"><label>관리법</label><div class="v cand">울: 손빨래 찬물 · 눕혀 말리기 · 접어 보관<button class="btn">넣기</button></div></div>
+    <div class="f"><label>관리법</label><div class="v">찬물 손빨래 · 눕혀 말리기 · 드라이 가능</div></div>
    </div>
    <div class="bottom"><span>홈</span><span>일정</span><span class="on">노트</span><span>사진</span><span>더보기</span></div>
   </div>
  </div>
 
  <div>
-  <p class="cap">③ 사진 한 장에 옷 여러 벌 → 상자마다 옷 1벌. 상자는 손가락으로 그리거나 누끼 결과로 미리 그림</p>
+  <p class="cap">③ Claude 대화(claude.ai). 앱에서 사진으로 만든 빈 옷 노트를 찾아 칸·그림을 채움 → 'ㅇ' 뒤 저장</p>
   <div class="phone">
-   <div class="bar"><b>나누기 · 3벌</b><button class="btn">상자 더하기</button><button class="btn p">저장</button></div>
-   <div class="photo">
-    <svg class="g" style="left:24px;top:20px;width:150px;height:150px;color:#f1efe8"><use href="#shirt"/></svg>
-    <svg class="g" style="left:200px;top:30px;width:130px;height:200px;color:#4b5d73"><use href="#pants"/></svg>
-    <svg class="g" style="left:40px;top:190px;width:130px;height:90px;color:#e7e4dc"><use href="#shoes"/></svg>
-    <div class="box" style="left:20px;top:16px;width:160px;height:160px"><span>1 상의</span></div>
-    <div class="box" style="left:196px;top:26px;width:140px;height:208px"><span>2 하의</span></div>
-    <div class="box" style="left:34px;top:196px;width:144px;height:84px"><span>3 신발</span></div>
+   <div class="bar"><b>Claude</b><span class="crumb">WORK ON+ 연결</span></div>
+   <div class="chat">
+    <div class="msg me"><div class="ph"><svg style="left:6px;top:6px;width:70px;height:78px;color:#8d8f93"><use href="#knit"/></svg></div>옷장 새 옷 채워 줘 (택 사진도)</div>
+    <div class="tool">web2_folder_items · 옷장 · 빈 칸만 → 1벌 '새 옷 12-12'</div>
+    <div class="msg cl"><div style="display:flex;gap:6px;align-items:flex-start"><svg style="width:64px;height:64px;color:#8d8f93;flex:none;background:repeating-conic-gradient(var(--soft) 0 25%,transparent 0 50%) 0 0/8px 8px;border-radius:4px"><use href="#knit"/></svg>
+     <table><tr><td>이름</td><td>회색 니트</td></tr><tr><td>종류</td><td>상의 › 니트</td></tr><tr><td>브랜드</td><td>가상브랜드A</td></tr><tr><td>사이즈</td><td>M (95)</td></tr><tr><td>재질</td><td>울 50 · 아크릴 50</td></tr><tr><td>계절</td><td>가을·겨울</td></tr><tr><td>관리법</td><td>찬물 손빨래 · 눕혀 말리기</td></tr></table></div>
+     '새 옷 12-12' 노트에 이 칸과 그림을 저장할까요?</div>
+    <div class="msg me">ㅇ</div>
+    <div class="tool">web2_note_edit · 제목 ✓</div>
+    <div class="tool">web2_note_props_set · 칸 7개 ✓</div>
+    <div class="tool">web2_note_drawing_set · 그림 ✓</div>
+    <div class="msg cl">저장했어요. 앱 옷장에서 바로 보여요.</div>
    </div>
-   <div class="fields">
-    <div class="f"><label>1</label><div class="v">상의 · 셔츠 · <span class="dot" style="background:#f1efe8"></span>흰색</div></div>
-    <div class="f"><label>2</label><div class="v">하의 · 청바지 · <span class="dot" style="background:#4b5d73"></span>청색</div></div>
-    <div class="f"><label>3</label><div class="v">신발 · 운동화 · <span class="dot" style="background:#e7e4dc"></span>흰색</div></div>
-   </div>
-   <p class="note" style="padding:0 10px">원본 사진은 한 장만 두고 상자 좌표만 옷마다 저장(사진 복사 없음).</p>
-   <div class="bottom"><span>홈</span><span>일정</span><span class="on">노트</span><span>사진</span><span>더보기</span></div>
+   <p class="note" style="padding:0 10px">여러 벌 사진이면 Claude가 나눠 보여 주고 나머지 옷은 새 노트로(사진은 첫 노트 하나, 상자 좌표만).</p>
   </div>
  </div>
 </div>
 
-<h2>폰 412 — ④ 코디 판(층 겹치기) · ⑤ 추천·빈 자리·관리법</h2>
+<h2>폰 412 — ④ 코디 판(층 겹치기) · ⑤ Claude 대화로 코디 추천 → [코디] '추천' 칩</h2>
 <div class="row">
  <div>
-  <p class="cap">④ 칸을 누르면 아래 줄에서 좌우로 넘겨 고름. 그리는 순서: 하의 → 상의 → 겉옷, 신발·소품은 옆</p>
+  <p class="cap">④ 앱 코디 판(AI 없음). 칸을 누르면 아래 시트(하단바 위)에서 좌우로 넘겨 고름. 순서 바꾸기는 끌기</p>
   <div class="phone">
    <div class="bar"><span class="crumb">옷장 › 코디 ›</span><b>가을 출근 1</b><button class="btn">오늘 입음</button><button class="btn p">저장</button></div>
    <div class="board">
@@ -183,7 +191,7 @@ table.dec td,table.dec th{border:1px solid var(--line);padding:4px 6px;text-alig
    </div>
    <div class="slots"><span class="slot">겉옷 1</span><span class="slot on">상의 2</span><span class="slot">하의 1</span><span class="slot">신발 1</span><span class="slot">소품 1</span></div>
    <div class="picker">
-    <div class="cap">상의 — 안: 흰 셔츠 · 밖: 회색 니트 <u>순서 바꾸기</u></div>
+    <div class="cap">상의 — 안: 흰 셔츠 · 밖: 회색 니트 (끌어서 순서)</div>
     <div class="strip">
      <div class="it"><svg style="color:#8d8f93"><use href="#knit"/></svg><div class="n">회색 니트 ✓</div></div>
      <div class="it"><svg style="color:#f1efe8"><use href="#shirt"/></svg><div class="n">흰 셔츠 ✓</div></div>
@@ -197,33 +205,35 @@ table.dec td,table.dec th{border:1px solid var(--line);padding:4px 6px;text-alig
  </div>
 
  <div>
-  <p class="cap">⑤ [추천] 탭. 규칙 추천(무료) + 'AI 코디'(선택, 글만 보냄). 빈 자리는 취향 설정 기준</p>
+  <p class="cap">⑤ 코디 추천은 Claude 대화. 고른 것만 web2_outfit_save → 앱 [코디]에 '추천' 칩으로</p>
   <div class="phone">
-   <div class="bar"><span class="crumb">노트 ›</span><b>옷장</b><button class="btn">취향 설정</button></div>
-   <div class="tabs"><span class="tab">옷 32</span><span class="tab">코디 6</span><span class="tab on">추천</span></div>
-   <div class="chips"><span class="chip on">오늘: 쌀쌀</span><span class="chip">춥다</span><span class="chip">덥다</span><span class="chip">출근</span><span class="chip">주말</span></div>
-   <div class="card">
-    <div class="t">오늘 코디 1</div><div class="s">가을 · 무채색+베이지 · 7일 안 입은 옷 2벌</div>
-    <div class="mini"><svg style="color:#a8875e"><use href="#coat"/></svg><svg style="color:#3d4a5c"><use href="#tee"/></svg><svg style="color:#c9b89a"><use href="#pants"/></svg><svg style="color:#e7e4dc"><use href="#shoes"/></svg></div>
-    <button class="btn">다른 조합</button> <button class="btn">저장</button> <button class="btn">오늘 입음</button> <button class="btn">이 짝 싫음</button>
+   <div class="bar"><b>Claude</b><span class="crumb">WORK ON+ 연결</span></div>
+   <div class="chat">
+    <div class="msg me">오늘 쌀쌀한데 출근 코디 3개</div>
+    <div class="tool">web2_folder_items · 옷장 → 32벌</div>
+    <div class="msg cl">
+     <div>1 · 베이지 코트 + 남색 티 + 면바지 — 7일 안 입은 옷 2벌</div><div class="mini"><svg style="color:#a8875e"><use href="#coat"/></svg><svg style="color:#3d4a5c"><use href="#tee"/></svg><svg style="color:#c9b89a"><use href="#pants"/></svg><svg style="color:#e7e4dc"><use href="#shoes"/></svg></div>
+     <div>2 · 회색 니트 + 흰 셔츠 + 청바지 — 무채색 + 청</div><div class="mini"><svg style="color:#8d8f93"><use href="#knit"/></svg><svg style="color:#f1efe8"><use href="#shirt"/></svg><svg style="color:#4b5d73"><use href="#pants"/></svg></div>
+     <div>3 · 와인 니트 + 면바지 — 따뜻한 톤온톤</div><div class="mini"><svg style="color:#b5484a"><use href="#knit"/></svg><svg style="color:#c9b89a"><use href="#pants"/></svg><svg style="color:#e7e4dc"><use href="#shoes"/></svg></div>
+     어느 것을 코디로 저장할까요?</div>
+    <div class="msg me">1번</div>
+    <div class="tool">web2_outfit_save · '쌀쌀한 출근' 4벌 ✓</div>
+    <div class="msg cl">있으면 좋은 옷: 남색 면바지(가을) — 회색·베이지와 어울리는데 없어요.</div>
    </div>
-   <div class="card"><div class="t">AI 코디 <span class="s">· 옷 목록 글만 보냄 · 월 한도 안</span></div><button class="btn">AI에게 3벌 받기</button></div>
-   <div class="card">
-    <div class="t">있으면 좋은 옷</div>
-    <div class="s">· 남색 면바지(가을) — 자주 입는 회색·베이지와 어울리는데 없음<br>· 겨울 겉옷 1벌뿐 — 두꺼운 니트 겉옷 1벌<br>· '정리 예정' 흰 운동화 대체</div>
-   </div>
-   <details class="card" open><summary class="t">관리법 — 울</summary><div class="s">찬물 손빨래 또는 울 코스 · 비틀어 짜지 않기 · 눕혀 말리기 · 다림질은 천 대고 낮은 온도 · 접어서 보관</div></details>
+   <div class="tabs"><span class="tab">옷 32</span><span class="tab on">코디 7</span></div>
+   <div class="chips"><span class="chip">전체</span><span class="chip on">추천 1</span><span class="chip">출근</span><span class="chip">★</span></div>
    <div class="bottom"><span>홈</span><span>일정</span><span class="on">노트</span><span>사진</span><span>더보기</span></div>
   </div>
  </div>
 
  <div>
-  <p class="cap">비교: 그림화 3안 (같은 옷)</p>
+  <p class="cap">비교: 그림화 (같은 옷) — ★ Claude SVG, 그림 없으면 아이콘</p>
   <div class="phone" style="min-height:0">
    <div class="fields">
-    <div class="f"><label>(가) 기기 누끼 ★</label><div class="v"><div class="pic" style="width:96px;height:96px;border:1px solid var(--line);border-radius:6px;background:repeating-conic-gradient(var(--soft) 0 25%,transparent 0 50%) 0 0/12px 12px"><svg style="width:100%;height:100%;color:#8d8f93"><use href="#knit"/></svg></div><span class="cand">실물 오림 · 0원 · 사진 안 나감</span></div></div>
-    <div class="f"><label>(나) 서버 AI 그림</label><div class="v"><svg style="width:96px;height:96px;color:#9a9ca1"><use href="#knit"/></svg><span class="cand">깔끔 · 한 장 수십~백수십 원 · 무늬 달라질 수 있음</span></div></div>
-    <div class="f"><label>(다) 색·모양 아이콘 ★대체</label><div class="v"><svg style="width:96px;height:96px;color:#8d8f93"><use href="#knit"/></svg><span class="cand">늘 일정 · 0원 · 사진 없어도</span></div></div>
+    <div class="f"><label>(가) Claude SVG ★</label><div class="v"><div class="pic" style="width:80px;height:80px;border:1px solid var(--line);border-radius:6px;background:repeating-conic-gradient(var(--soft) 0 25%,transparent 0 50%) 0 0/12px 12px"><svg style="width:100%;height:100%;color:#8d8f93"><use href="#knit"/></svg></div><span class="cand">대화에서 그림 · API 0원 · 같은 틀로 겹치기 좋음</span></div></div>
+    <div class="f"><label>(나) 아이콘 ★대체</label><div class="v"><svg style="width:80px;height:80px;color:#8d8f93"><use href="#knit"/></svg><span class="cand">앱이 종류·색으로 · AI 아님</span></div></div>
+    <div class="f"><label>(다) 기기 누끼</label><div class="v"><span class="cand">비교 후보 · 0원 · 폰 앱 일 큼</span></div></div>
+    <div class="f"><label>(라) 서버 AI 그림</label><div class="v"><span class="cand">비교 후보 · 한 장 수십~백수십 원[추정] · 50벌이면 월 한도 넘음</span></div></div>
    </div>
   </div>
  </div>
@@ -261,23 +271,25 @@ table.dec td,table.dec th{border:1px solid var(--line);padding:4px 6px;text-alig
    <svg style="left:230px;top:230px;width:80px;height:60px;color:#e7e4dc"><use href="#shoes"/></svg>
   </div>
   <div class="slots"><span class="slot">겉옷</span><span class="slot">상의</span><span class="slot">하의</span><span class="slot">신발</span><span class="slot">소품</span></div>
-  <p class="note" style="padding:6px 10px">PC는 가운데 그리드에서 옷을 오른쪽 판으로 끌어 놓으면 종류 칸으로 들어감.</p>
+  <p class="note" style="padding:6px 10px">PC는 가운데 그리드에서 옷을 오른쪽 판으로 끌어 놓으면 종류 칸으로 들어감(Esc = 취소). 사진 파일은 그리드에 끌어 놓아 새 옷.</p>
  </div>
 </div></div>
 
 <h2>사용자 결정 (설계 8절 요약)</h2>
 <table class="dec">
 <tr><th>#</th><th>질문</th><th>추천 ★</th></tr>
-<tr><td>1</td><td>화면 자리</td><td>노트 안 '옷장' 폴더 (메뉴 안 늘림)</td></tr>
-<tr><td>2</td><td>옷 기록 몸</td><td>노트 + 폴더 속성(노트 속성 PR 뒤 시작)</td></tr>
-<tr><td>3</td><td>그림화</td><td>기기 누끼 + 아이콘 대체</td></tr>
+<tr><td>1</td><td>AI 일을 어디서</td><td>Claude 대화 + 연결 쓰기 도구, 앱은 AI 없음</td></tr>
+<tr><td>2</td><td>화면 자리</td><td>노트 안 '옷장' 폴더 (메뉴 안 늘림)</td></tr>
+<tr><td>3</td><td>옷 기록 몸</td><td>노트 + 폴더 속성(노트 속성 PR 뒤 시작)</td></tr>
 <tr><td>4</td><td>코디 판</td><td>옷장 전용 층 판</td></tr>
-<tr><td>5</td><td>입은 날</td><td>코디에 기록 + 하루 기록 한 줄</td></tr>
-<tr><td>6</td><td>날씨</td><td>1차는 '춥다/덥다' 버튼</td></tr>
-<tr><td>7</td><td>코디 추천</td><td>규칙 + AI 선택 버튼</td></tr>
-<tr><td>8</td><td>택·사진 AI 읽기</td><td>택 글자 읽기(무료) 먼저</td></tr>
-<tr><td>9</td><td>쇼핑 링크</td><td>안 붙임, 원하면 검색어 링크</td></tr>
-<tr><td>10</td><td>실측 칸</td><td>한 줄 글</td></tr>
+<tr><td>5</td><td>그림</td><td>Claude SVG + 아이콘 대체</td></tr>
+<tr><td>6</td><td>그림 저장 자리</td><td>노트 행 그림 칸(그리드가 한 번에)</td></tr>
+<tr><td>7</td><td>입은 날</td><td>코디에 기록 + 하루 기록 한 줄</td></tr>
+<tr><td>8</td><td>여러 벌 사진 나누기</td><td>Claude가 대화에서</td></tr>
+<tr><td>9</td><td>쓰기 확인</td><td>칸·그림·코디 저장만 '항상 허용', 고치기·지우기는 '매번 묻기'</td></tr>
+<tr><td>10</td><td>날씨·쇼핑 링크</td><td>앱에 안 붙임(Claude가 대화에서)</td></tr>
+<tr><td>11</td><td>실측 칸</td><td>한 줄 글</td></tr>
+<tr><td>12</td><td>취향 저장</td><td>'내 취향' 노트 한 장</td></tr>
 </table>
 </body>
 </html>
