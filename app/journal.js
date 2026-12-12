@@ -114,7 +114,7 @@ root.innerHTML = `<div class="journal-head">${HEAD_MARK_HTML}<b class="journal-d
 <div class="journal-top-cols" data-journal-top-cols><section class="journal-group journal-schedule" data-journal-schedule aria-label="그날 일정"></section><section class="journal-tasks" data-journal-tasks aria-label="할 일"></section></div>
 <div class="journal-day-right" data-journal-day-right>
 <section class="journal-done-day" data-journal-done-day aria-labelledby="journalDoneTitle"><h4 class="journal-heading" id="journalDoneTitle" data-journal-done-title>오늘 한 일</h4>
-<form class="journal-line" data-journal-line data-enter-save novalidate><label class="a11y-only" for="journalLineInput">오늘 한 줄</label><div class="journal-line-row"><textarea id="journalLineInput" rows="2" data-journal-input data-autogrow data-keep-breaks data-enter-field="single" placeholder="오늘 한 일을 한 줄로 남겨 보세요" aria-describedby="journalLineCount journalLineStatus"></textarea><button type="submit" class="primary" data-journal-save>저장</button></div><div class="journal-line-meta"><small id="journalLineCount" data-journal-count></small><small class="journal-ai-note" data-journal-ai-note hidden>AI 초안 · 수정해서 [저장]하면 확정</small><p id="journalLineStatus" class="journal-line-status" data-journal-line-status role="status" aria-live="polite"></p></div></form>
+<form class="journal-line" data-journal-line data-enter-save novalidate><label class="a11y-only" for="journalLineInput">오늘 한 줄</label><div class="journal-line-row"><textarea id="journalLineInput" rows="2" data-journal-input data-autogrow data-keep-breaks data-enter-field="single" placeholder="오늘 한 일을 한 줄로 남겨 보세요" aria-describedby="journalLineCount journalLineStatus"></textarea><button type="submit" class="primary" data-journal-save>저장</button><button type="button" class="secondary" data-journal-photo aria-label="하루 기록에 사진 넣기">사진</button><input type="file" accept="image/*" multiple hidden data-journal-photo-file></div><div class="journal-line-meta"><small id="journalLineCount" data-journal-count></small><small class="journal-ai-note" data-journal-ai-note hidden>AI 초안 · 수정해서 [저장]하면 확정</small><p id="journalLineStatus" class="journal-line-status" data-journal-line-status role="status" aria-live="polite"></p></div></form>
 <ol class="journal-lines" data-journal-lines aria-label="이 날 한 줄 목록"></ol>
 <div class="journal-done-tasks" data-journal-done-tasks></div>
 </section>
@@ -304,7 +304,7 @@ function renderWeek() {
   if (thisWeekBtn) { thisWeekBtn.hidden = oneLine && start === weekStart(today); if (!oneLine) setTodayIcon(thisWeekBtn, false); }
   fitTitle();
   days.replaceChildren(...list.map((day, i) => {
-    const button = document.createElement('button'), line = lines.get(day);
+    const button = document.createElement('button'), line = workLines(lines.get(day)).length > 0;
     button.type = 'button'; button.className = 'journal-date'; button.dataset.journalDate = day;
     const weekday = seoulParts(day).weekday;
     if (weekday === 0 || weekday === 6) button.classList.add(weekday === 0 ? 'sunday' : 'saturday');
@@ -1114,7 +1114,9 @@ function writePlace() {
 function render() { writePlace(); renderMode(); renderWeek(); renderLine({keepStatus:true}); renderDay(); renderWeekly_(); }
 
 // JOURNAL-오늘한줄초안: the AI draft of a day (only when the day has no line; '' otherwise or before the table exists).
-const aiDraft = day => draftFor(materials.journalDrafts?.status === 'ok' ? materials.journalDrafts.items : null, day, !!lines.get(day));
+// DAY-합치기: '줄 있음' = 그날 하루 기록 글에 줄이 있음(사진만 있는 하루 기록은 줄 없음 — 초안을 보인다).
+const hasDayLine = day => workLines(lines.get(day)).length > 0;
+const aiDraft = day => draftFor(materials.journalDrafts?.status === 'ok' ? materials.journalDrafts.items : null, day, hasDayLine(day));
 // After 18:00 KST, on today with no line and no draft, ask the server once with the day's materials (일정·한 일·회의·소식·업무 통화).
 // Waits until those reads have landed (a failed one is just left out). The server checks the same rules again and never overwrites.
 const DRAFT_SOURCES = ['events', 'tasks', 'meetings', 'basket', 'orgUpdates', 'projectUpdates', 'calls', 'journalDrafts'];
@@ -1122,7 +1124,7 @@ async function maybeDraft() {
   const day = todayKey(), key = `${ownerScope(rt)}:${day}`, read = materials.journalDrafts;
   if (mode !== 'day' || selected !== day || linesState !== 'ok' || read?.status !== 'ok') return;
   if (refreshing.has('lines') || DRAFT_SOURCES.some(waiting)) return;
-  if (!shouldAskDraft({day, today:day, hour:seoulParts(new Date()).hour, hasLine:!!lines.get(day), drafts:read.items, asked:draftAsked.has(key)})) return;
+  if (!shouldAskDraft({day, today:day, hour:seoulParts(new Date()).hour, hasLine:hasDayLine(day), drafts:read.items, asked:draftAsked.has(key)})) return;
   draftAsked.add(key);
   const card = dayCard(materials, day, {kinds, tree:materials.catalog?.status === 'ok' ? materials.catalog.items : null});
   let text = '';
@@ -1355,6 +1357,35 @@ async function save() {
     lineStatus.textContent = '한 줄을 저장했어요.';
     if (selected === day) input.focus();
   } else lineStatus.textContent = result.message;
+}
+// DAY-합치기 ④(요청 4273 "홈화면에서도 사진도 넣을 수 있어 하루기록에"): 홈 '오늘 한 일' [사진] = 그날 하루 기록에 사진 넣기.
+// 하루 기록 화면과 같은 길(diary-data.js createDiary·uploadDiaryPhotos — basket-files 한 장씩, 주인만)을 그대로 쓴다. 하루 기록이 없는 날은
+// 사진 자리 글(' ')로 만들고, 사진이 하나도 못 올라가면 그 빈 행을 다시 지운다. 올린 뒤 '오늘 사진' 칸을 다시 읽는다.
+let photoBusy = false;
+async function addPhotos(files) {
+  if (photoBusy || !files.length) return;
+  const day = selected, run = epoch, scope = owner;
+  photoBusy = true; lineStatus.textContent = '사진을 올리는 중…';
+  try {
+    const diary = await import('./diary-data.js');
+    let row = await diary.readDiaryDay(day, rt), created = false;
+    if (!row) {
+      try { row = await diary.createDiary({day}, rt); created = true; }
+      catch (error) { if (error?.code !== 'diary_exists') throw error; row = await diary.readDiaryDay(day, rt); }
+    }
+    if (scope !== ownerScope(rt)) return;
+    const result = await diary.uploadDiaryPhotos(row, [...files], {rt, isCurrent:() => scope === ownerScope(rt)});
+    let fresh = await diary.readDiaryDay(day, rt);
+    if (fresh && created && !fresh.attachments?.length) { await diary.dropEmptyDiary(fresh, rt).catch(() => {}); fresh = null; }
+    else if (fresh && fresh.raw_text === diary.HOLD_TEXT && fresh.attachments?.length && !fresh.doc) fresh = await diary.saveDiaryText(fresh, '', rt, {strict:true}).catch(() => fresh);
+    if (scope !== ownerScope(rt)) return;
+    if (run === epoch || weekDays(start).includes(day)) { if (fresh) lines.set(day, fresh); else lines.delete(day); }
+    dayFill.refreshPhotos?.(day);
+    renderLine({keepStatus:true});
+    lineStatus.textContent = result.failed ? `${result.done ? `사진 ${result.done}장 넣었어요 · ` : ''}${result.message}` : `하루 기록에 사진 ${result.done}장 넣었어요.`;
+  } catch (error) {
+    if (scope === ownerScope(rt)) lineStatus.textContent = error?.message && !error.status ? error.message : '사진을 넣지 못했어요. 다시 시도해 주세요.';
+  } finally { photoBusy = false; }
 }
 function startEdit(index) {
   if (saving) return;
@@ -1958,6 +1989,9 @@ lists.addEventListener('input', event => {
   editCount();
 });
 $('[data-journal-line]').addEventListener('submit', event => { event.preventDefault(); save(); });
+{ const pick = $('[data-journal-photo-file]');
+  $('[data-journal-photo]').addEventListener('click', () => { if (!photoBusy) pick.click(); });
+  pick.addEventListener('change', () => { const files = [...(pick.files || [])]; pick.value = ''; void addPhotos(files); }); }
 // Enter saves (a line has no line break); Shift+Enter is refused the same way as a pasted line break.
 input.addEventListener('keydown', event => {
   if (event.key === 'Enter' && event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); lineStatus.textContent = '한 줄로 써 주세요. 줄바꿈은 넣을 수 없어요.'; }

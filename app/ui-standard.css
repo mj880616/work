@@ -1771,12 +1771,6 @@ body.kptu-mobile-keyboard .modal:not(.ed-window){ bottom:var(--kptu-keyboard-ins
 body.kptu-mobile-keyboard .modal:not(.ed-window) > .modal-card{ max-height:100% !important; }
 /* 칸을 누르면 그 칸이 위쪽 머리줄 아래·자판 위 1~2줄 여유 자리로 올라온다: accessibility-dialog.js revealField가 그때그때 잰다(CSS 규칙 없음). */
 
-/* JOURNAL-오늘한일업무개인: 달력 날짜 창·일기 화면의 '오늘 한 일' 줄(읽기만, work-day-lines.js). 작은 제목 + 줄마다 앞에 작은 점, 촘촘하게. */
-.work-day-done{ display:grid; gap:4px; margin:0; padding:8px 0 0; border-top:var(--ds-line-width) solid var(--ds-line); }
-.work-day-done > .work-day-done-title{ margin:0; font-size:var(--kptu-text-body); font-weight:700; color:var(--kptu-muted); }
-.work-day-done-list{ margin:0; padding:0; list-style:none; display:grid; gap:2px; }
-.work-day-done-list > li{ margin:0; font-size:var(--kptu-text-body); line-height:1.45; color:var(--kptu-ink); overflow-wrap:anywhere; }
-.work-day-done-list > li::before{ content:'· '; color:var(--kptu-muted); }
 
 /* UI-펼침표시(S48-30, 요청함 10/23 11:09 사이트 공통 규칙 ②): 고를 거리를 여는 버튼은 이름 뒤(오른쪽)에 작은 ▾ 하나.
    글자로 ▾를 쓴 버튼(사업영역 ▾·폴더 ▾ 등)과 같은 자리이며, 이름(글자·읽어 주는 이름)은 그대로 두고 그림 글자만 더한다(`/ ""`).
