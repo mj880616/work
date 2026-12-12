@@ -364,6 +364,7 @@ on:
       - 'tests/news-find-model.test.mjs'
       - 'tests/files-model.test.mjs'
       - 'tests/folder-dest-sheet.test.mjs'
+      - 'tests/phone-made-folder.test.mjs'
       - 'tests/files-trash.test.mjs'
       - 'tests/trash-row.test.mjs'
       - 'tests/head-sort.test.mjs'
@@ -753,6 +754,7 @@ on:
       - 'tests/news-find-model.test.mjs'
       - 'tests/files-model.test.mjs'
       - 'tests/folder-dest-sheet.test.mjs'
+      - 'tests/phone-made-folder.test.mjs'
       - 'tests/files-trash.test.mjs'
       - 'tests/trash-row.test.mjs'
       - 'tests/head-sort.test.mjs'
@@ -1433,6 +1435,8 @@ jobs:
         run: node --test tests/obvious-hints-removed.test.mjs
       - name: "Phone folders (PHOTO-폴더스위치 ②·③: 폰 폴더 스위치·폰 폴더 바꾸기·원드라이브 사진 든 폴더 지우기, synthetic)"
         run: node --test tests/phone-folders.test.mjs
+      - name: "Made phone folders (PHOTO-빈폰폴더 요청 4195: 만든 빈 폰 폴더 서버 기억·옮길 곳 창 새 폴더 이름 검사, synthetic)"
+        run: node --test tests/phone-made-folder.test.mjs
       - name: "Phone folder tree (PHOTO-폰폴더나무: 폰 폴더 경로 → 원드라이브와 같은 나무 모양·묶음 줄·옛 앱 한 층, synthetic)"
         run: node --test tests/phone-folder-tree.test.mjs
       - name: "Photo delete two ways (S48-17 PHOTO-지우기두갈래: 폰 공간만 비우기·완전히 지우기·비운 사진 목록·폰으로 되돌리기, synthetic)"
