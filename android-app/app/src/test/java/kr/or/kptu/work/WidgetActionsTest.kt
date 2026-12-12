@@ -26,15 +26,16 @@ class WidgetActionsTest {
     private fun attr(e: Element, name: String): String = e.getAttributeNS(android, name)
 
     @Test
-    fun quickCellsAreTaskNotePhoto() {
-        assertEquals(listOf(WidgetAction.TASK, WidgetAction.NOTE, WidgetAction.PHOTO), WidgetActions.QUICK)
-        assertEquals(listOf("할 일", "노트", "사진"), WidgetActions.QUICK.map { it.label })
+    fun quickCellsAreTaskNotePhotoVoice() {
+        // REC-말로남기기(요청 #4213): 4×1 맨 끝에 [말].
+        assertEquals(listOf(WidgetAction.TASK, WidgetAction.NOTE, WidgetAction.PHOTO, WidgetAction.VOICE), WidgetActions.QUICK)
+        assertEquals(listOf("할 일", "노트", "사진", "말"), WidgetActions.QUICK.map { it.label })
     }
 
     @Test
     fun noUpdateCellAnywhere() {
         // 사용자 결정(0.5.32): [업데이트] 칸은 숨김이 아니라 코드·레이아웃·그림에서 없앴다.
-        assertEquals(listOf("task", "note", "photo"), WidgetAction.values().map { it.id })
+        assertEquals(listOf("task", "note", "photo", "voice"), WidgetAction.values().map { it.id })
         assertNull(WidgetActions.fromId("update"))
         assertNull(WidgetActions.writeKind("update"))
         assertFalse(WidgetActions.QUICK.any { it.label == "업데이트" })
@@ -68,10 +69,10 @@ class WidgetActionsTest {
     }
 
     @Test
-    fun oneWidgetChoicesAreTheThreeLeft() {
-        // [녹음] 칸은 앱 안 녹음과 함께 없앴다(2026-12-09 사용자 결정). 남은 셋만 고른다.
+    fun oneWidgetChoicesAreTheThreeLeftAndVoice() {
+        // [녹음] 칸은 앱 안 녹음과 함께 없앴다(2026-12-09 사용자 결정). 남은 셋 + [말](REC-말로남기기, 앱은 녹음하지 않음).
         assertEquals(
-            listOf(WidgetAction.NOTE, WidgetAction.TASK, WidgetAction.PHOTO),
+            listOf(WidgetAction.NOTE, WidgetAction.TASK, WidgetAction.PHOTO, WidgetAction.VOICE),
             WidgetActions.ONE_CHOICES,
         )
         assertNull(WidgetActions.chosen("delete"))
@@ -86,6 +87,10 @@ class WidgetActionsTest {
         assertEquals(WidgetActions.Target("QuickWriteActivity", "kr.or.kptu.work.action.WIDGET_QUICK_WRITE", "note"), WidgetActions.target(WidgetAction.NOTE))
         assertEquals(WidgetActions.Target("MainActivity", "kr.or.kptu.work.action.WIDGET_WRITE", "note"), WidgetActions.bigTarget(WidgetAction.NOTE))
         assertEquals(WidgetActions.Target("PhotoPickActivity", "kr.or.kptu.work.action.WIDGET_PHOTO", null), WidgetActions.target(WidgetAction.PHOTO))
+        // [말]은 MainActivity가 받아쓰기 창을 부른다(쓰기 창 종류가 아님 — 웹에 ?write=로 보내지 않음).
+        assertEquals(WidgetActions.Target("MainActivity", "kr.or.kptu.work.action.WIDGET_VOICE", null), WidgetActions.target(WidgetAction.VOICE))
+        assertFalse(WidgetActions.isWrite(WidgetAction.VOICE))
+        assertNull(WidgetActions.writeKind("voice"))
     }
 
     @Test
@@ -121,7 +126,7 @@ class WidgetActionsTest {
         assertNull(WidgetActions.writeKind("photo"))
         assertNull(WidgetActions.writeKind("../x"))
         assertNull(WidgetActions.writeKind(null))
-        for (a in listOf(WidgetAction.PHOTO)) {
+        for (a in listOf(WidgetAction.PHOTO, WidgetAction.VOICE)) {
             assertFalse(WidgetActions.isWrite(a))
             try {
                 WidgetActions.writeUrl(a)
@@ -234,7 +239,7 @@ class WidgetActionsTest {
         assertEquals("12sp", attr(label, "textSize"))
         assertTrue(attr(label, "shadowRadius").isNotEmpty())
         // 먹색 하나: 칸 모양 파일은 먹색 토큰, 낮·밤 모두 같은 먹(앱 테마 기본 먹 #22262b).
-        for (a in listOf("task", "note", "photo")) {
+        for (a in listOf("task", "note", "photo", "voice")) {
             assertTrue(a, File("src/main/res/drawable/widget_tile_$a.xml").readText().contains("@color/widget_one_bg"))
         }
         for (p in listOf("src/main/res/values/colors.xml", "src/main/res/values-night/colors.xml")) {
