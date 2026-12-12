@@ -12,7 +12,7 @@ import {holdMenu,menusSettling} from './menu-dismiss.js';
 // 버튼 누르기를 흉내 내면 아래 '바깥 누름' 잡기가 사람이 방금 연 메뉴를 닫으므로, 그런 일은 열린 메뉴가 없을 때까지 미룬다.
 const openMenus=new Set(),closings=new Set();let afterClose=[];
 export const anyMenuOpen=()=>openMenus.size>0;
-// STAB-파일나무메뉴(#4247): 앞 메뉴 닫기·앞 겹의 늦은 뒤로가기를 기다렸다 여는 동안 그 칸을 그리는 쪽이 목록을 다시 그리면(늦게 온 목록·설정)
+// STAB-파일나무메뉴(main 시험 깨짐 이슈 4247): 앞 메뉴 닫기·앞 겹의 늦은 뒤로가기를 기다렸다 여는 동안 그 칸을 그리는 쪽이 목록을 다시 그리면(늦게 온 목록·설정)
 // 누른 ⋯가 문서에서 떨어진다. 전에는 그때 아무 말 없이 열지 않아 '눌렀는데 메뉴가 안 뜸'이 되었다. 이제 누른 칸과 같은 표시(data-* 이름=값 모두)의
 // 새 칸이 화면에 하나 보이면 그 칸에 연다. 없거나(줄이 사라짐) 둘 이상이면(어느 것인지 모름) 전처럼 열지 않는다.
 export function liveTrigger(trigger){
