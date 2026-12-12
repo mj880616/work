@@ -271,6 +271,8 @@ test.describe('폰 앱 412', () => {
   test('위젯 [말]: 앱이 먼저 보낸 받은 글(voice:text)로 판이 열린다, voice:none이면 빈 판(자판으로)', async ({page}) => {
     await fakeApp(page);
     await boot(page);
+    // 앱은 화면이 다리를 붙였다고 알린 뒤(write:hello)에만 받은 글을 보낸다(MainActivity flushVoice) — 시험도 같은 차례로.
+    await expect.poll(() => page.evaluate(() => window.__sent.includes('write:hello'))).toBe(true);
     await page.evaluate(() => window.__appPush('voice:text:' + JSON.stringify('위젯에서 한 말')));
     await expect(sheet(page).locator('[data-vw-text]')).toHaveValue('위젯에서 한 말');
     await sheet(page).locator('[data-vw-close]').click();
