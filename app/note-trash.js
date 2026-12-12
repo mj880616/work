@@ -43,9 +43,9 @@ export function createNoteTrash({box, esc, rt = globalThis.window?.KPTURuntime, 
     box.dataset.ctxTrash = NOTE_TRASH;
     if (count() === null) delete box.dataset.ctxTrashN; else box.dataset.ctxTrashN = String(count());
     tb.prunePick();
-    const n = count(), num = n === null ? '' : String(n), rows = tb.rows();
-    if (phone) { box.innerHTML = ftFocusHtml({back:{'data-nx-back':''}, trail:[{label:'노트', attrs:{'data-nx-at':''}}], name:NOTE_TRASH_NAME, icon:ICON, count:num, body:tb.listHtml({bar:true}), attrs:{'data-nxt-focus':''}}); return; }
-    box.innerHTML = `<div class="nxt-head">${ICON}<b>${NOTE_TRASH_NAME}</b>${num ? `<span class="nxt-n">${num}</span>` : ''}${rows && rows.length && !tb.picking() ? tb.emptyBtnHtml('nxt-empty-head') : ''}</div>${tb.listHtml()}`;
+    const n = count(), num = n === null ? '' : String(n);
+    if (phone) { box.innerHTML = ftFocusHtml({back:{'data-nx-back':''}, trail:[{label:'노트', attrs:{'data-nx-at':''}}], name:NOTE_TRASH_NAME, icon:ICON, count:num, act:tb.headActHtml(), body:tb.listHtml(), attrs:{'data-nxt-focus':''}}); return; }
+    box.innerHTML = `<div class="nxt-head">${ICON}<b>${NOTE_TRASH_NAME}</b>${num ? `<span class="nxt-n">${num}</span>` : ''}${tb.headActHtml()}</div>${tb.listHtml()}`;
   }
   return {load, count, navHtml, paint, isBusy:tb.isBusy, reset() { tb.reset(); box?.replaceChildren(); if (box) box.hidden = true; }};
 }

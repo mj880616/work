@@ -57,7 +57,9 @@ const ALLOWED_DEFINERS = {
 
 // TRASH-사업기록 ②(20261212003000): 휴지통을 다루는 DEFINER 함수 다섯은 일부러 휴지통 행을 읽는다(삭제 가로채기 트리거, 같은 원래 줄 다시 넣기 트리거,
 // 휴지통 목록·되살리기·영구 삭제). 세 표를 가리키는 구문마다 휴지통 조건(deleted_at is [not] null)이 있고, 화면이 부르는 셋은 사업영역 작업공간 주인을 확인한다.
+// TRASH-30일자동비우기(20261212100000): 예약 전용 private.app_trash_auto_purge도 세 표의 휴지통 행(30일 지난 것)만 지운다 — 어떤 API 역할에도 실행권이 없고 개수만 돌려준다.
 const TRASH_DEFINERS = [
+  'private.app_trash_auto_purge',
   'private.app_trash_business_record_dup_before_insert',
   'private.app_trash_project_record_before_delete',
   'public.app_trash_list',
@@ -65,7 +67,7 @@ const TRASH_DEFINERS = [
   'public.app_trash_restore',
 ];
 
-test('세 표를 읽는 DB 함수: INVOKER 8개(숨김 정책이 거른다) + 내용을 내보내지 않는 DEFINER 2개 + 휴지통 DEFINER 5개(주인·휴지통 행만)', () => {
+test('세 표를 읽는 DB 함수: INVOKER 8개(숨김 정책이 거른다) + 내용을 내보내지 않는 DEFINER 2개 + 휴지통 DEFINER 6개(주인·휴지통 행만)', () => {
   const readers = [...latestFunctions()].filter(([, f]) => TABLE_RX.test(f.body));
   const definers = readers.filter(([, f]) => /security\s+definer/i.test(f.header)).map(([n]) => n).sort();
   const invokers = readers.filter(([, f]) => !/security\s+definer/i.test(f.header));
@@ -87,6 +89,13 @@ test('세 표를 읽는 DB 함수: INVOKER 8개(숨김 정책이 거른다) + �
       if (!/app_is_workspace_owner\(s\.workspace_id\)/.test(branch)) assert.match(branch, /select '(record|progress|workstream)', s\.workspace_id, s\.deleted_at into v_tab, v_ws, v_odel/, name);
     }
   }
+  // 30일 자동 비우기: 개수만 돌려주고, 지우기만 하며, 실행권은 아무 API 역할에도 없다.
+  const auto = all.get('private.app_trash_auto_purge');
+  assert.match(auto.header, /returns\s+integer/i);
+  assert.doesNotMatch(auto.body, /\b(update|insert)\s/i);
+  const autoSql = readFileSync(new URL('../../supabase/migrations/' + auto.file, import.meta.url), 'utf8');
+  assert.match(autoSql, /revoke all on function private\.app_trash_auto_purge\(\) from public, anon, authenticated, service_role;/);
+  assert.doesNotMatch(autoSql, /grant[^;]*app_trash_auto_purge/i);
   // 같은 원래 줄 다시 넣기: 넣는 사람이 그 작업공간 주인일 때만, 휴지통 행만 지운다.
   const dup = all.get('private.app_trash_business_record_dup_before_insert');
   assert.match(dup.header, /returns\s+trigger/i);

@@ -46,8 +46,8 @@ function ensure(rt) {
 function paint() {
   if (!sheet?.open) return;
   tb.prunePick();
-  const n = tb.count(), rows = tb.rows();
-  const empty = rows && rows.length && !tb.picking() ? tb.emptyBtnHtml('fx-ptr-btn fx-ptr-empty') : '';
+  const n = tb.count();
+  const empty = tb.headActHtml('fx-ptr-btn');
   const ctxN = n === null ? '' : ` data-ctx-trash-n="${n}"`;
   sheet.innerHTML = `<div class="fx-dest-h" data-ctx-trash="${ORG_TRASH_KEY}"${ctxN}><span id="ortTitle">${ORG_TRASH_NAME}${n === null ? '' : ` <span class="nxt-n">${n}</span>`}</span>${empty}`
     + '<button type="button" class="icon-btn" data-ort-close aria-label="닫기">×</button></div>'

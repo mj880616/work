@@ -10,7 +10,7 @@ import { noteRequests, requestTagsHtml } from './update-requests.js';
 import { mountNotes } from './basket-notes.js';
 import { mountForgetList, openForgetSend } from './forget-list.js';
 import { plainText, forgetMenu, menuHtml, NB_SEND_ACT } from './notice-box.mjs';
-import { radarFindState, radarFindAgain, radarClock, radarPromises, openSource as openTodoSource } from './todo-radar.js';
+import { openSource as openTodoSource } from './todo-radar.js';
 import { noteTasks, requestTaskOpen, takeBasketNoteRequest, takeNoteDocRequest, takeBasketKindRequest, basketNoteOrigin, basketBackHtml } from './basket-note-tasks.js';
 import { deleteNoteOriginal, disconnectWithUndo, disconnectLabel, offerUndoNotice } from './basket-record-delete.js';
 import { mountManualLink } from './basket-manual-link.js';
@@ -43,7 +43,7 @@ import { bindRowSwipe, PICK, EDIT, DELETE } from './row-swipe.js';
 import { SPLIT_QUERY } from './screen-width.mjs';
 import { followPane, dockBottom } from './follow-pane.js';
 import {word} from './brand/brand.mjs';
-import {registerScreenFind, refreshScreenFind, toolsBox} from './screen-find.js'; // S70-54: [노트]일 때만 맨 위 칸이 노트 찾기 · S70-57: [잊지 말기] 목록이면 잊지 말기 찾기
+import {registerScreenFind, refreshScreenFind} from './screen-find.js'; // S70-54: [노트]일 때만 맨 위 칸이 노트 찾기 · S70-57: [잊지 말기] 목록이면 잊지 말기 찾기
 
 const root = document.querySelector('#basketView'), rt = window.KPTURuntime;
 // STAB-간헐3: the refresh run whose list read is still pending (0 = none). Until it answers, an empty list is "loading",
@@ -380,16 +380,10 @@ const manualDraft=()=>!!selected&&manual.hasDraft();
 const noteHost=root.querySelector('[data-note-host]');
 let kind='memo';
 root.dataset.kind=kind;
-// S71-29 FORGET-머리한줄(사용자 결정 11/26 — 다른 화면처럼 한 줄로): 최신화(↻)는 따로 한 줄이 아니라 맨 위 줄 단추 상자(screen-find.js toolsBox)에 산다.
-// FORGET-처리전만(S71-58, 사용자 결정 11/26): 보기·출처 거르기 [처리 전 ▾]는 없앴다 — 목록은 늘 처리 전만.
-// 폰·폴드 = 앱 머리 줄 [W] 잊지 말기 ……… ↻ · 찾기, PC 틀 = 맨 위 줄 찾기 칸 오른쪽(V91-HM6 사용자 "맨윗줄에 합쳐도되잖아" — 화면 안 첫 줄에는 ↻ 하나뿐이라
-// 따로 한 줄이 되었다. 자리 표는 screen-tools.js LINES.basket topKeys 한 곳). 상자는 '잊지 말기에서 찾기'가 쓰일 때(목록이 보일 때)만 보인다.
-// 최신화는 그대로 findAgain(todo-radar.js). 상자는 #basketView 밖이라 누르기는 여기 단추에 직접 붙인다.
-const forgetTools=toolsBox('forget','basket');
-forgetTools.classList.add('forget-tools');
-forgetTools.innerHTML='<button type="button" class="icon-btn inbox-find" data-inbox-find aria-label="최신화"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M13 8a5 5 0 1 1-1.46-3.54M13 2.5v2.8h-2.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
-const findButton=forgetTools.querySelector('[data-inbox-find]');
-findButton.addEventListener('click',()=>{if(!busy&&!findButton.disabled)void findAgain();});
+// RADAR-AI없앰(2026-12-12 사용자 결정 "업무 쪽 잊지 말기 찾기 AI는 쓸모가 없어 없앤다"): 맨 위 줄 ↻(다시 찾기, 서버 ai-assist todo_radar)와
+// 그 단추 상자(screen-find.js toolsBox 'forget')는 화면째 없앴다. 목록은 화면에 들어올 때·처리할 때 다시 읽는다.
+// 목록에서 줄이 사라진 뒤 초점은 목록 첫 단추로(없으면 그대로).
+const listFocus=()=>root.querySelector('[data-basket-rows] button:not([disabled])');
 // UI-일기손질 ⑥: the [메모 | 노트] row and the list head have one painter. They show only while a list is on screen;
 // an open memo or note draws its own "‹ 바구니" head (a note: its title and ⋯, no back button) in that place instead.
 // BASKET-드롭제목: a memo's title is its first line; a memo with only files is titled by its first file (a name cut by the old upload reader shows cleaned,
@@ -412,17 +406,10 @@ function paintNavKind(){
   window.KPTURouter?.syncNavigation?.();
 }
 window.addEventListener('kptu:view-changed',paintNavKind);
-// 최신화(↻) sits in the top row's tools box; the last find time is its tooltip.
-function paintSummary(){
-  const state=radarFindState();
-  findButton.title=state.checkedAt?`최신화 · 마지막 찾기 ${radarClock(state.checkedAt)}`:'최신화';
-  findButton.disabled=state.finding||state.missing;findButton.toggleAttribute('aria-busy',state.finding);
-}
-paintSummary();
 // The list holds only 처리 전 updates (미분류: not held, gone nowhere yet).
 forget=mountForgetList(root.querySelector('[data-basket-rows]'),{rt,statusEl:root.querySelector('[data-forget-status]'),
   updates:()=>({loading:!!loadingRun&&!notes.length,items:updateItems()}),
-  onUpdateAct:(id,act,button)=>void updateAct(id,act,button),radarPromises,openSource:openTodoSource,
+  onUpdateAct:(id,act,button)=>void updateAct(id,act,button),openSource:openTodoSource,
   updateCount:()=>loadingRun&&!notes.length?null:visibleNotes(notes,links,'unclassified',docs).length});
 void forget.refresh();
 // S70-57 UI-메뉴별검색(명진 11/26 "메뉴별 검색창은 '<메뉴>에서 찾기'로 통일"): [잊지 말기] 목록이 보일 때 맨 위 칸 = '잊지 말기에서 찾기'.
@@ -437,14 +424,6 @@ registerScreenFind('forget',{label:'잊지 말기에서 찾기',
 let famRemind=null,workRemind=null;
 const refreshFamRemind=()=>import('./family-remind.js').then(m=>{famRemind||=m.mountFamilyRemind(root.querySelector('[data-fam-remind]'),{rt});workRemind||=m.mountFamilyRemind(root.querySelector('[data-work-remind]'),{rt,kind:'work'});return Promise.all([famRemind.refresh(),workRemind.refresh()]);}).catch(()=>{});
 void refreshFamRemind();
-// [다시 찾기]: the same finder as the work journal (todo-radar.js); its change event makes the list read its 챙길 것 rows again.
-async function findAgain(){
-  paintSummary();
-  try{await radarFindAgain();}catch{/* the finder keeps its own status line */}
-  paintSummary();
-  const {status}=radarFindState();if(status)showToast(status);
-}
-window.addEventListener('kptu:todo-radar-changed',()=>paintSummary());
 // NAV-새로고침제자리: the note side is written to the address (?view=basket&pane=note); the 정리함 itself has no parameter.
 // BASKET-정리함한화면: the old address of the '챙길 것' side (?view=basket&pane=todo) opens this screen (the one list).
 const paneSub=()=>kind==='note'?'note':null;
@@ -560,7 +539,7 @@ async function holdFromList(noteId,on,{undo='',also=null}={}){
     return {status:'done',message:'다시 보이게 했어요.'};
   }});
   else showToast(on?'보류로 보냈어요.':'보류를 해제했어요.');
-  findButton.focus({preventScroll:true});
+  listFocus()?.focus({preventScroll:true});
 }
 async function deleteFromList(id,{confirmed=false}={}){
   if(busy||selected||attachGoing(id))return;
@@ -569,13 +548,13 @@ async function deleteFromList(id,{confirmed=false}={}){
   const more=()=>root.querySelector(`[data-basket-row-more="${CSS.escape(id)}"]`);
   let result;
   try{result=await deleteNoteOriginal(id,{rt,isCurrent:current,trash:true,confirmed});}
-  catch{result={status:'unknown',message:'결과를 확인하지 못했어요. [최신화]로 실제 상태를 확인해 주세요.'};}
+  catch{result={status:'unknown',message:'결과를 확인하지 못했어요. 잊지 말기를 다시 열어 실제 상태를 확인해 주세요.'};}
   finally{busy=false;}
   if(!current()||result.status==='stale')return;
   if(['deleted','missing'].includes(result.status)){
     notes=notes.filter(n=>n.id!==id);links=links.filter(l=>l.note_id!==id);
     renderList();if(result.message)listStatus.textContent=result.message;
-    findButton.focus({preventScroll:true});
+    listFocus()?.focus({preventScroll:true});
     return;
   }
   if(result.status!=='cancelled')listStatus.textContent=result.message;
@@ -758,7 +737,7 @@ function closeDetail({focus = true, force = false, cleanAddress = true, fromBack
   if (!keepLayer) { const layer = noteLayer; noteLayer = null; if (!fromBack) layer?.close(); }
   // 폴드 펼침은 목록이 내내 보였으므로 스크롤 자리를 되돌릴 일이 없다.
   if (id && !wasSplit && window.KPTURouter.current === 'basket') window.scrollTo({top:listScroll, behavior:'instant'});
-  if (focus) (root.querySelector(`[data-basket-row="${CSS.escape(id || '')}"]`) || findButton)?.focus({preventScroll:true});
+  if (focus) (root.querySelector(`[data-basket-row="${CSS.escape(id || '')}"]`) || listFocus())?.focus({preventScroll:true});
   return true;
 }
 function openNoteLayer({adoptOnly = false} = {}) {
@@ -810,7 +789,7 @@ async function keepInJournal(noteId, on, {undo = false} = {}) {
   say('');
   offerUndoNotice({text:message, onUndo:async () => owner !== scope() ? {status:'stale'} : keepInJournal(noteId, !on, {undo:true})});
   if (inDetail && selected?.id === noteId) detail.querySelector('[data-basket-note-more]')?.focus({preventScroll:true});
-  else if (!selected) (root.querySelector(`[data-basket-row-more="${CSS.escape(noteId)}"]`) || findButton)?.focus({preventScroll:true});
+  else if (!selected) (root.querySelector(`[data-basket-row-more="${CSS.escape(noteId)}"]`) || listFocus())?.focus({preventScroll:true});
   return {status:'done', message};
 }
 function paintAttachments() {
