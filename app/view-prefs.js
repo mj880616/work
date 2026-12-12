@@ -179,6 +179,9 @@ export const NOTE_ZOOMS = Object.freeze([80, 90, 100, 110, 125, 150]);
 // S48-31 새 폰 폴더는 꺼진 채: phone_folders_known = 이미 본(보이는) 폰 폴더 경로의 지문(소문자 16진수 8자) 배열, 120개까지. 경로 원문은 담지 않는다.
 // migration 20261102213000. 뜻·계산은 phone-folders-model.mjs(phoneFolderKey·reconcilePhoneFolders). 적용 전에는 쓰기가 400이라 rejectable로 보내 그 칸만 되돌린다(알림 없음, 새 폴더는 지금처럼 켜진 채).
 export const PHONE_FOLDERS_KNOWN_MAX = 120;
+// PHOTO-빈폰폴더(요청 4195): phone_folders_new = 사진 화면에서 만든, 사진을 아직 넣지 않은 폰 폴더 경로('Pictures/여행/') 배열 1~20개 — 'DCIM/'·'Pictures/' 아래, 끝 '/', 제어문자 없음.
+// migration 20261212145000. 뜻·계산은 phone-folders-model.mjs(parsePhoneNew·phoneNewPrune). 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 기억한다(알림 없음).
+export const PHONE_FOLDERS_NEW_MAX = 20;
 // S49-4 FILES-칸폭: col_widths = 표 칸 폭(px) {화면: {칸: 40~800 숫자}}. 지금은 files(path·day·size·kind)뿐이고, 화면 이름·칸 이름은 소문자 영문·숫자·_ 1~20자.
 // split_ratio.files = [파일] 왼쪽 폴더 나무 | 오른쪽 목록 칸 비율. migration 20261103160000_profile_view_prefs_files_cols. 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 기억한다(알림 없음).
 export const COL_NAME_RE = /^[a-z][a-z0-9_]{0,19}$/;
@@ -188,7 +191,7 @@ const NOTE_BOARD_ID_RE = /^b[0-9a-z]{6,12}$/;
 // 보드 바탕색 이름(note-boards-model.mjs BOARD_BGS와 같음 — tests/note-board-bg.test.mjs가 둘과 DB 검사를 맞춘다).
 export const NOTE_BOARD_BGS = Object.freeze(['sand', 'sage', 'sky', 'lilac', 'peach', 'mint', 'rose', 'gray']);
 const noteBoardName = v => typeof v === 'string' && v.length > 0 && [...v].length <= 20 && !/[\p{Cc}]/u.test(v);
-export const KEYS = Object.freeze(['theme', 'nav_collapsed', 'calendar_view', 'home_quick_mode', 'note_folder', 'split_ratio', 'collect_hidden_on', 'report_view', 'menu_layout', 'home_cards', 'photo_cols', 'photo_cols_wide', 'diary_view', 'diary_onedrive', 'photo_view', 'quiet_weeks', 'note_view', 'note_boards', 'note_board', 'photo_hint', 'photo_sources', 'org_tab', 'tg_view', 'phone_folders_off', 'album_view', 'link_hidden_on', 'ed_more', 'phone_folders_known', 'now_tab', 'photo_sources_phone', 'photo_sources_pc', 'photo_level', 'col_widths', 'report_period', 'files_sources', 'files_dest_recent', 'files_two', 'note_sort', 'photo_zoom', 'org_order', 'report_calendar', 'news_tab', 'news_font', 'files_look', 'recent_folded', 'files_panes', 'box_shut', 'files_tree', 'files_pins', 'files_last', 'category_roles', 'org_row_order', 'library_two', 'biz_week_open', 'note_zoom', 'record_backup', 'home_off', 'drive_import_folder', 'files_sort', 'note_blocks', 'row_size', 'note_list_sort', 'note_cols', 'files_prev_shut', 'brief_sort', 'note_board_bg', 'share_folder', 'pick_tone', 'note_open', 'split_shut', 'rec_size', 'forget_shut', 'voice_dest', 'voice_auto']);
+export const KEYS = Object.freeze(['theme', 'nav_collapsed', 'calendar_view', 'home_quick_mode', 'note_folder', 'split_ratio', 'collect_hidden_on', 'report_view', 'menu_layout', 'home_cards', 'photo_cols', 'photo_cols_wide', 'diary_view', 'diary_onedrive', 'photo_view', 'quiet_weeks', 'note_view', 'note_boards', 'note_board', 'photo_hint', 'photo_sources', 'org_tab', 'tg_view', 'phone_folders_off', 'album_view', 'link_hidden_on', 'ed_more', 'phone_folders_known', 'now_tab', 'photo_sources_phone', 'photo_sources_pc', 'photo_level', 'col_widths', 'report_period', 'files_sources', 'files_dest_recent', 'files_two', 'note_sort', 'photo_zoom', 'org_order', 'report_calendar', 'news_tab', 'news_font', 'files_look', 'recent_folded', 'files_panes', 'box_shut', 'files_tree', 'files_pins', 'files_last', 'category_roles', 'org_row_order', 'library_two', 'biz_week_open', 'note_zoom', 'record_backup', 'home_off', 'drive_import_folder', 'files_sort', 'note_blocks', 'row_size', 'note_list_sort', 'note_cols', 'files_prev_shut', 'brief_sort', 'note_board_bg', 'share_folder', 'pick_tone', 'note_open', 'split_shut', 'rec_size', 'forget_shut', 'phone_folders_new', 'voice_dest', 'voice_auto']);
 export const VOICE_DESTS_SAVED = Object.freeze(['note', 'work']); // voice_dest 서버 값(기본 하루 기록 'diary'는 저장하지 않는다, DB 검사와 같음)
 export const ID_RE = /^[a-z][a-z0-9_-]{0,29}$/;
 // S51-22 '최근' 상자 접기: recent_folded = 접은 화면 이름 배열(4개까지, 값은 아래 셋). migration 20261106233000. 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 접힌다(알림 없음).
@@ -268,7 +271,7 @@ export function validValue(key, value) {
     // V89-HM2 FORGET-두묶음: forget_shut = 잊지 말기 목록에서 접어 둔 묶음 이름 배열('work'·'family' 중, 겹침 없이 1~2개). 모든 기기 같음. migration 20261208160000.
     case 'forget_shut': return Array.isArray(value) && value.length >= 1 && value.length <= FORGET_GROUPS.length && new Set(value).size === value.length && value.every(v => FORGET_GROUPS.includes(v));
     // REC-말로남기기(요청 4213): voice_dest = '말로 남기기' 창의 지난번 넣을 곳('note'|'work', 기본 하루 기록은 칸을 지움), voice_auto = '말하고 바로 넣기'(켜면 true, 끄면 칸을 지움).
-    // migration 20261212150000. 적용 전에는 쓰기가 400이라 rejectable로 이 칸만 되돌린다(이번 접속만 기억, 알림 없음).
+    // migration 20261212190000. 적용 전에는 쓰기가 400이라 rejectable로 이 칸만 되돌린다(이번 접속만 기억, 알림 없음).
     case 'voice_dest': return VOICE_DESTS_SAVED.includes(value);
     case 'voice_auto': return typeof value === 'boolean';
     case 'split_shut': return Array.isArray(value) && value.length >= 1 && value.length <= SPLIT_SCREENS.length && new Set(value).size === value.length && value.every(v => SPLIT_SCREENS.includes(v));
@@ -294,6 +297,8 @@ export function validValue(key, value) {
     case 'photo_hint': return Number.isInteger(value) && value >= 0 && value <= 9;
     case 'phone_folders_off': return Array.isArray(value) && value.length <= PHONE_FOLDERS_OFF_MAX
       && value.every(v => typeof v === 'string' && v.length <= 255 && !/[\p{Cc}]/u.test(v));
+    case 'phone_folders_new': return Array.isArray(value) && value.length >= 1 && value.length <= PHONE_FOLDERS_NEW_MAX && new Set(value).size === value.length
+      && value.every(v => typeof v === 'string' && /^(DCIM|Pictures)\/[^\p{Cc}]{1,240}\/$/u.test(v));
     case 'phone_folders_known': return Array.isArray(value) && value.length <= PHONE_FOLDERS_KNOWN_MAX && value.every(v => typeof v === 'string' && /^[0-9a-f]{8}$/.test(v));
     case 'photo_level': return PHOTO_LEVELS.includes(value);
     case 'report_period': return !!value && typeof value === 'object' && !Array.isArray(value)

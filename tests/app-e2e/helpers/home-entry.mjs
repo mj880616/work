@@ -23,14 +23,16 @@ export async function openQuickBox(page){
 export const OPERATOR_MENU_FEATURES = Object.freeze(['arsenal', 'calls', 'files', 'outside', 'telegram']);
 export async function openHome(
   page,
-  { delay = 0, delays = {}, holds = {}, fail = "", connected = true, calendarWarning = "", query = "", milestones = true, beforeLoad = null, now = "2026-10-06T01:00:00Z", quickRest = false, features = OPERATOR_MENU_FEATURES, menuLayout = OPERATOR_MENU_LAYOUT, weeklyBase = true } = {},
+  { delay = 0, delays = {}, holds = {}, fail = "", connected = true, calendarWarning = "", query = "", milestones = true, beforeLoad = null, now = "2026-10-06T01:00:00Z", quickRest = false, features = OPERATOR_MENU_FEATURES, menuLayout = OPERATOR_MENU_LAYOUT, weeklyBase = true, repeatLine = false } = {},
 ) {
   await page.clock.setFixedTime(new Date(now)); // now: HOME-하루채우기 ③처럼 저녁 시각이 필요한 시험만 바꾼다(기본 10:00 KST 그대로)
   // SET-보기선택서버저장: 화면 선택(빠른 입력 모드·메뉴 접기·달력 보기 등)은 서버 프로필에 저장되므로 시험도 흉내 낸 서버를 쓴다(새로고침 뒤에도 이어짐).
   // MULTI ②-3: 담당조직 묶음·순서와 보고 캘린더 이름(view_prefs)은 기본으로 운영자 값을 가진 사람(tests/org-order-fixture.mjs). 시험이 보는 prefs.value에는 섞이지 않는다.
   // MULTI-하단바기본노트: 메뉴 순서도 운영자가 저장해 둔 값(OPERATOR_MENU_LAYOUT). menuLayout: null이면 저장값 없는 새 계정(기본 하단바)이다.
   // 메뉴 순서를 옮기는 시험은 menuLayout: null로 열어 저장·처음대로가 이 기본 칸에 섞이지 않게 한다.
-  const prefs = await installViewPrefsServer(page, null, { base: { org_order: OPERATOR_ORG_ORDER, report_calendar: OPERATOR_REPORT_CALENDAR, ...(menuLayout ? { menu_layout: menuLayout } : {}) } });
+  // HAB-홈(요청 4184): 홈 맨 위 '꾸준히' 줄은 기본으로 끈 계정(view_prefs.home_off ['repeat'])이다 — 홈 배치·사진을 보는 다른 시험은 지금 모양 그대로.
+  // 꾸준히 줄을 보는 시험(home-repeat.spec.mjs)만 repeatLine: true로 연다.
+  const prefs = await installViewPrefsServer(page, null, { base: { org_order: OPERATOR_ORG_ORDER, report_calendar: OPERATOR_REPORT_CALENDAR, ...(menuLayout ? { menu_layout: menuLayout } : {}), ...(repeatLine ? {} : { home_off: ['repeat'] }) } });
   const requests = [],
     user = { id: "home-test", email: "home@example.org" },
     tasks = [

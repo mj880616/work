@@ -14,7 +14,8 @@ const sql = readFileSync(`supabase/migrations/${version}_${name}.sql`, 'utf8');
 const code = sql.replace(/--.*$/gm, '');
 const rollback = readFileSync(`docs/${version}_${name}.rollback.sql`, 'utf8');
 const guard = (f) => readFileSync(`docs/ops/mcp-claude-write-guard.${f}.sql`, 'utf8');
-const names = WRITE_TOOLS.map((t) => t.name).sort();
+// MCX 열기(20261212130000)의 묶음 도구(ext)는 이 1판 파일에 없다 — tests/security/mcp-claude-open-all-migration.test.mjs가 본다.
+const names = WRITE_TOOLS.filter((t) => !t.ext).map((t) => t.name).sort();
 const quoted = (list) => list.map((n) => `'${n}'`).join(', ');
 
 test('plan: expanded rules accept the file; every grant is to authenticated only', () => {
@@ -31,7 +32,7 @@ test('plan: expanded rules accept the file; every grant is to authenticated only
 test('edge tools = db tools: names and argument keys match; log check and gate list the same names', () => {
   const cases = [...code.matchAll(/when '(web2_[a-z_]+)' then array\[([^\]]*)\]/g)].map((m) => [m[1], m[2].match(/'([a-z_]+)'/g).map((s) => s.slice(1, -1)).sort()]);
   assert.deepEqual(cases.map((c) => c[0]).sort(), names);
-  for (const [tool, keys] of cases) assert.deepEqual(keys, Object.keys(WRITE_TOOLS.find((t) => t.name === tool).inputSchema.properties).sort(), tool);
+  for (const [tool, keys] of cases) assert.deepEqual(keys, Object.keys(WRITE_TOOLS.find((t) => t.name === tool).inputSchema.properties).filter((k) => k !== 'ledger_id').sort(), tool); // ledger_id는 MCX 열기에서 더함
   const inList = (text) => [...text.matchAll(/'(web2_[a-z_]+)'/g)].map((m) => m[1]);
   const logCheck = /app_mcp_write_log_tool_check check \(tool in \(([^)]*)\)\)/.exec(code)[1];
   assert.deepEqual(inList(logCheck).sort(), names);
@@ -39,7 +40,8 @@ test('edge tools = db tools: names and argument keys match; log check and gate l
   assert.deepEqual(inList(gate).sort(), names);
 });
 
-test('scope: only five record tables are written; ledger, family, call, telegram, diary and other products never appear', () => {
+// W5(1판 파일): 1판은 다섯 표만 썼다. 원장·가족·통화 쓰기는 2026-12-12 사용자 결정으로 MCX 열기 migration이 연다(그 파일의 범위 시험은 mcp-claude-open-all-migration.test.mjs).
+test('scope (1판 파일): only five record tables are written; ledger, family, call, telegram, diary and other products never appear', () => {
   const writes = new Set([...code.matchAll(/\b(?:insert into|update|delete from)\s+public\.(app_[a-z_]+)/g)].map((m) => m[1]));
   assert.deepEqual([...writes].sort(), ['app_business_records', 'app_mcp_write_before', 'app_mcp_write_log', 'app_notes', 'app_operator_features', 'app_suborganization_updates']);
   assert.doesNotMatch(code, new RegExp(`app_ledger_|app_${'family'}_|app_feed_|app_call_|app_tg_|app_outside_|rtw_|app_collab_|storage\\.|drive_file_id`, 'i'));

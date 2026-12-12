@@ -1,7 +1,7 @@
 // Fresh local PostgreSQL only. No Supabase or production credentials. All data synthetic.
-// REC-말로남기기 VOX-기억(20261212150000_profile_view_prefs_voice, 요청 4213): app_profiles_view_prefs_check에 칸 두 개를 더한다 —
+// REC-말로남기기 VOX-기억(20261212190000_profile_view_prefs_voice, 요청 4213): app_profiles_view_prefs_check에 칸 두 개를 더한다 —
 // voice_dest('note'·'work', 기본 하루 기록은 저장하지 않음)·voice_auto(참/거짓) — through the approved DB workflow runner.
-// - 다른 칸 규칙 그대로(앞 판 profile_view_prefs_org_empty_group의 칸을 그대로 받고, 전에 거절하던 다른 값은 계속 거절).
+// - 다른 칸 규칙 그대로(앞 판 profile_view_prefs_phone_folders_new의 칸을 그대로 받고, 전에 거절하던 다른 값은 계속 거절).
 // - 권한 그대로: 프로필은 내 행만, anon은 못 읽는다. 표 권한·정책 수 그대로.
 // - 승인형 workflow의 plan·dry-run·apply가 통과하고, rollback은 말로 남기기 값이 저장돼 있으면 멈춘 뒤 없애면 앞 판 검사와 글자 그대로 같은 모양으로 돌아간다.
 import test from 'node:test';
@@ -17,7 +17,7 @@ import {trackPool,closePool} from './pg-close.mjs';
 import {fixture,OWNER,STRANGER,WS_A,WS_B} from './basket4-fixture.mjs';
 import {prepareMigration} from '../../scripts/ops/db-migration-plan.mjs';
 import {runMigrationPlan} from '../../scripts/ops/db-migration-run.mjs';
-const version='20261212150000',name='profile_view_prefs_voice',stem=version+'_'+name;
+const version='20261212190000',name='profile_view_prefs_voice',stem=version+'_'+name;
 const read=path=>readFile(new URL('../../'+path,import.meta.url),'utf8');
 const root=new URL('../../',import.meta.url).pathname;
 const OUTSIDER='20000000-0000-4000-8000-000000000003';
@@ -117,7 +117,8 @@ const REC_SIZE='20261201170100_profile_view_prefs_rec_size'; // READ-추천 ①
 const SPLIT_SHUT='20261202020000_profile_view_prefs_split_shut'; // UI-칸접기
 const PHOTO_BURST='20261205030000_profile_view_prefs_photo_burst'; // PHOTO-연속묶기
 const FORGET_SHUT='20261208160000_profile_view_prefs_forget_shut'; // FORGET-두묶음
-const ORG_EMPTY='20261211110000_profile_view_prefs_org_empty_group'; // NRI2 C-1 — 이 migration이 그 뒤로 줄 섬
+const ORG_EMPTY='20261211110000_profile_view_prefs_org_empty_group'; // NRI2 C-1
+const PHONE_NEW='20261212145000_profile_view_prefs_phone_folders_new'; // PHOTO-빈폰폴더 — 이 migration이 그 뒤로 줄 섬
 
 test('view prefs voice: plan, dry-run, apply, own-row writes, CHECK and guarded rollback',{timeout:200000},async t=>{
  const directory=await mkdtemp(join(tmpdir(),'view-prefs-voice-pg-')),sock=createServer();await new Promise(r=>sock.listen(0,'127.0.0.1',r));const port=sock.address().port;await new Promise(r=>sock.close(r));
@@ -158,7 +159,8 @@ test('view prefs voice: plan, dry-run, apply, own-row writes, CHECK and guarded 
   ALL_OLD.split_shut=['brief'];
   ALL_OLD.photo_view={filter:'star',cols:4,sort:'name_asc',burst:false};
   ALL_OLD.forget_shut=['family'];
-  await t.test('guard: stops without changes when the org empty group step is not recorded',async()=>{
+  ALL_OLD.phone_folders_new=['DCIM/여름/'];
+  await t.test('guard: stops without changes when the phone folders new step is not recorded',async()=>{
    await guardFails(/PROFILE_VIEW_PREFS_VOICE_PREREQUISITE_CHANGED/);
    await pool.query(await read('supabase/migrations/'+NEWS_PREFS+'.sql'));
    await pool.query(await read('supabase/migrations/'+FILES_LOOK+'.sql'));
@@ -224,6 +226,8 @@ test('view prefs voice: plan, dry-run, apply, own-row writes, CHECK and guarded 
    await pool.query(await read('supabase/migrations/'+FORGET_SHUT+'.sql'));
    await guardFails(/PROFILE_VIEW_PREFS_VOICE_PREREQUISITE_CHANGED/);
    await pool.query(await read('supabase/migrations/'+ORG_EMPTY+'.sql'));
+   await guardFails(/PROFILE_VIEW_PREFS_VOICE_PREREQUISITE_CHANGED/);
+   await pool.query(await read('supabase/migrations/'+PHONE_NEW+'.sql'));
   });
   const prevDef=await checkDef();
   const before=(await pool.query(snapshot)).rows,beforeCheck=(await pool.query(precheck)).rows;
