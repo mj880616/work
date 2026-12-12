@@ -363,6 +363,8 @@ on:
       - 'tests/news-fold.test.mjs'
       - 'tests/news-find-model.test.mjs'
       - 'tests/files-model.test.mjs'
+      - 'tests/files-remember-list.test.mjs'
+      - 'app/dom-patch.mjs'
       - 'tests/folder-dest-sheet.test.mjs'
       - 'tests/phone-made-folder.test.mjs'
       - 'tests/files-trash.test.mjs'
@@ -753,6 +755,8 @@ on:
       - 'tests/news-fold.test.mjs'
       - 'tests/news-find-model.test.mjs'
       - 'tests/files-model.test.mjs'
+      - 'tests/files-remember-list.test.mjs'
+      - 'app/dom-patch.mjs'
       - 'tests/folder-dest-sheet.test.mjs'
       - 'tests/phone-made-folder.test.mjs'
       - 'tests/files-trash.test.mjs'
@@ -1091,7 +1095,7 @@ jobs:
       - name: Check reading recommend DB shape and app_now_interests readers (S73-147 READ-추천 ①)
         run: node --test tests/read-recs-schema.test.mjs
       - name: Check cloud files explorer model (FILES-클라우드탐색기 ④)
-        run: node --test tests/files-model.test.mjs tests/folder-dest-sheet.test.mjs tests/files-trash.test.mjs tests/trash-row.test.mjs tests/head-sort.test.mjs tests/files-sources-model.test.mjs tests/files-panes-model.test.mjs tests/library-two-pane-model.test.mjs tests/files-look-model.test.mjs tests/touch-drag.test.mjs tests/drag-edge-scroll.test.mjs tests/marquee-select.test.mjs tests/drop-open-folder-blank.test.mjs tests/phone-files-model.test.mjs tests/phone-app-trash-model.test.mjs tests/pc-files-model.test.mjs tests/files-pins-model.test.mjs tests/files-last-model.test.mjs tests/files-find-model.test.mjs tests/files-zip-model.test.mjs
+        run: node --test tests/files-model.test.mjs tests/files-remember-list.test.mjs tests/folder-dest-sheet.test.mjs tests/files-trash.test.mjs tests/trash-row.test.mjs tests/head-sort.test.mjs tests/files-sources-model.test.mjs tests/files-panes-model.test.mjs tests/library-two-pane-model.test.mjs tests/files-look-model.test.mjs tests/touch-drag.test.mjs tests/drag-edge-scroll.test.mjs tests/marquee-select.test.mjs tests/drop-open-folder-blank.test.mjs tests/phone-files-model.test.mjs tests/phone-app-trash-model.test.mjs tests/pc-files-model.test.mjs tests/files-pins-model.test.mjs tests/files-last-model.test.mjs tests/files-find-model.test.mjs tests/files-zip-model.test.mjs
 
       - name: Check meeting draft parser
         run: node --test tests/meeting-draft-parser.test.mjs
@@ -1376,6 +1380,9 @@ jobs:
 
       - name: Check phone app background upload bridge (APP-뒤에서올리기, hand files to the app, synthetic)
         run: node --test tests/app-upload.test.mjs
+
+      - name: Check phone app background download bridge (APP-뒤에서받기, cloud to phone copy handed to the app, synthetic)
+        run: node --test tests/back-down-model.test.mjs
 
       - name: Check report save-then-close background send (BIZ-저장먼저닫기, one batch behind the screen, synthetic)
         run: node --test tests/meeting-send.test.mjs

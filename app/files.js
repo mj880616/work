@@ -1,5 +1,7 @@
 import {waitHtml, barHtml, failHtml, emptyHtml} from './wait-state.js';
 import {sendUpload} from './upload-send.mjs';
+import {appUpload} from './app-upload.js'; // APP-뒤에서받기 ①(요청 4226): 클라우드 → 이 폰 받기를 폰 앱 뒤에서 받기에 맡김
+import {downItems, downChunks, downStrip, downDoneText, downReasonText} from './back-down-model.mjs';
 import {trackUpload, mountUploadRows, announceDock} from './upload-progress.js'; // UI-올리기진행표시 ②: 기기 → 클라우드 올리기의 막대·%
 import {requestLibraryDocument} from './basket-library-send.js';
 import {slotBox, slotImg, slotFailed} from './img-slot.js';
@@ -80,6 +82,7 @@ import {installDragEdgeScroll} from './drag-edge-scroll.js';
 import {createSelectKeys, bindEscClear, renameTarget, confirmDelete} from './select-keys.js';
 import {uploadLabelHtml} from './upload-label.mjs';
 import {bindRowSwipe, PICK, RENAME, DELETE} from './row-swipe.js';
+import {patchHtml} from './dom-patch.mjs';
 // UI-끌기가장자리스크롤(S69-15): 이 화면의 HTML 끌기도 끄는 동안 포인터 아래 칸 위·아래 가장자리면 저절로 굴린다(공용 부품 하나, 화면마다 계산 없음).
 installDragEdgeScroll();
 // FILES-클라우드탐색기 ④ 화면(설계 docs/design/files-explorer.md 4·5·6절, 명진 결정 F1~F9 11/02): 메뉴 '파일'(?view=files). #filesView의 유일한 그리기 주인.
@@ -194,6 +197,11 @@ const GDRIVE_SVG = brandIconSvg('gdrive', {size: 16, cls: 'fx-src-ic'});
 const PDF_LIB = new URL('./pdf-lib/pdfjs-dist-6.3.289/', import.meta.url);
 // '이 폰' 다리(폰 앱에서만 usable). phoneOff = 이번 접속에서 [이 폰]을 끔(메모리만).
 const phone = createPhoneFiles(window);
+// APP-뒤에서받기 ①(요청 4226): 클라우드 → 이 폰 받기(복사·옮기기)는 폰 앱 '뒤에서 올리기' 작업(WorkManager 앞쪽 작업)에 맡긴다.
+//   화면은 '무엇을 어디로'만 넘기고, 받는 동안·끝난 뒤 상태는 앱이 알려 준다(appUp.downs — 이 화면이 따로 저장하지 않음, 전송 줄이 그대로 그림).
+//   앱을 나가도·화면을 꺼도 이어 받고, 앱으로 돌아오면 전송 줄이 그 상태를 잇는다. 다리가 없으면(PC·폰 브라우저·옛 앱·위젯 로그인 없음) 지금 길(화면 안 받기).
+const appUp = appUpload(window);
+const downDone = new Set();
 let phoneOff = false;
 // '내 PC' 다리(윈도우 PC 브라우저에서만). 문에는 지금 Web2 로그인 토큰을 매 요청 싣는다(문이 같은 계정인지 본다). pcOff = 이번 접속에서 [내 PC]를 끔.
 const pc = createPcFiles(window, {enabled: pcDeviceOk({ua: navigator.userAgent || '', kind: DEVICE}), token: async () => {
@@ -260,6 +268,8 @@ const fresh = () => ({scope: '', status: null, statusFailed: '', statusWhy: '', 
   children: new Map(), open: new Set(), stars: null, syncing: false, syncTry: null, syncFails: 0,
   // FILES-빈폴더줄(S70-70): 나무가 폴더 안을 못 읽은 곳(folderKey → {code, why})과 클라우드에서 바로 읽는 중인 곳(folderKey). 못 읽음을 '빈 폴더'로 보이지 않게. 화면 메모리만.
   childFail: new Map(), reading: new Set(),
+  // FILES-기억목록(요청 4266): 읽어 둔 폴더의 위치 줄(folderKey → trail). 화면 메모리만(작업공간이 바뀌면 state째 비움).
+  trails: new Map(),
   // FOLDER-나무새기준 ②: 폴더 안 파일(폰 나무 그 자리 펼치기), 접은 저장소 상자, 'n개 더 보기'를 누른 폴더, '최근' 상자(서버 p_shelf 'recent'),
   // 두 손가락으로 그 폴더만 보기 전 나무 화면 위치. 모두 화면 메모리만(기기 저장 없음).
   files: new Map(), more: new Set(), recent: null, recentAll: false, treeBack: null, treeRows: new Map(),
@@ -497,6 +507,10 @@ async function loadStatus() {
 function setWhere(p, where, {keepPreview = false, down = false} = {}) {
   const fromShelf = !!p.where?.shelf || !p.where;
   p.where = where; p.rows = []; p.loaded = false; p.failed = ''; p.trail = []; p.drop = false; p.xopen = new Set(); p.inline = new Map();
+  // FILES-기억목록(요청 4266): 이 폴더를 전에 읽었으면(서버 색인 목록·이 폰·내 PC 목록을 이 탭이 받아 둔 것) 그 줄로 바로 그리고, 새로 읽은 뒤 바뀐 줄만 고친다.
+  const mem = rememberedRows(where);
+  p.stale = '';
+  if (mem) { p.rows = mem.rows; p.trail = mem.trail; p.loaded = true; p.fresh = true; } else p.fresh = false;
   // 묶음은 저마다 기본 정렬(큰 파일 = 크기, 별표 = 이름). 폴더 안에서 고른 정렬은 폴더를 옮겨도 그대로이고 서버에 기억한다(files_sort, 처음 열 때·묶음에서 나올 때 그 값).
   if (where?.shelf) [p.sort, p.dir] = where.shelf === 'big' ? ['size', 'desc'] : ['name', 'asc'];
   else if (fromShelf) ({key: p.sort, dir: p.dir} = savedSort());
@@ -516,6 +530,7 @@ function setWhere(p, where, {keepPreview = false, down = false} = {}) {
 async function loadList(p, {quiet = false} = {}) {
   const where = p.where, scope = state.scope, seq = ++p.seq;
   if (!where) return;
+  if (p.loaded && !p.fresh) { p.fresh = true; paintTop(); }
   try {
     let rows, trail = [];
     // 묶음(큰 파일·별표)은 켜진 출처를 서버로 넘겨 서버가 거른다(S49-26, 화면이 200줄을 받아 덮어 거르지 않음).
@@ -530,11 +545,13 @@ async function loadList(p, {quiet = false} = {}) {
       trail = pcTrail(where.parent);
     } else {
       [rows, trail] = await Promise.all([
-        rpc('app_cloud_list', {p_source: where.source, p_parent_id: where.parent}),
+        indexList(where.source, where.parent),
         where.parent ? rpc('app_cloud_trail', {p_source: where.source, p_item_id: where.parent}) : Promise.resolve([])]);
+      if (where.parent) state.trails.set(folderKey(where.source, where.parent), Array.isArray(trail) ? trail : []);
     }
     if (seq !== p.seq || state.scope !== scope) return;
-    p.rows = Array.isArray(rows) ? rows : []; p.trail = Array.isArray(trail) ? trail : []; p.loaded = true; p.failed = ''; p.failedWhy = '';
+    p.rows = Array.isArray(rows) ? rows : []; p.trail = Array.isArray(trail) ? trail : []; p.loaded = true; p.failed = ''; p.failedWhy = ''; p.stale = '';
+    if (!directPending(p)) p.fresh = false;
     if (where.source === 'gd') state.gdProblem = '';
     // S52-44 ②: 기억한 마지막 폴더가 없어졌으면(위치를 못 찾음) 그 저장소 맨 위로 열고 기억을 지운다.
     if (p.lastTry && where.parent === p.lastTry && !where.shelf) {
@@ -557,7 +574,10 @@ async function loadList(p, {quiet = false} = {}) {
     }
   } catch (e) {
     if (seq !== p.seq || state.scope !== scope) return;
-    if (!quiet || !p.loaded) { p.failed = codeOf(e); p.failedWhy = failReason(e); p.loaded = false; }
+    // FILES-기억목록: 기억한 줄을 보이고 있으면 그대로 두고 한 줄 안내만(빈 화면·오류 화면으로 바꾸지 않음).
+    if (p.loaded) { if (!quiet) p.stale = codeOf(e) || 'failed'; }
+    else { p.failed = codeOf(e); p.failedWhy = failReason(e); }
+    p.fresh = false;
     if (where.source === 'gd' && gdriveLinkMode(codeOf(e)) === 'reconnect') state.gdProblem = codeOf(e);
   }
   paint();
@@ -653,6 +673,66 @@ function watchPhoneMore() {
   phoneMoreSeen.disconnect();
   for (const b of root?.querySelectorAll?.('[data-fx-pmore]') || []) phoneMoreSeen.observe(b);
 }
+// ---------- FILES-기억목록(요청 4266): 기억한 목록 먼저, 새로 읽은 뒤 바뀐 줄만 ----------
+// 기억은 서버에 있다 — 원드라이브·구글 드라이브 폴더 목록은 서버 색인(app_cloud_items, 주인만·RLS)이 기억이고, 화면은 그 색인을 읽는다(app_cloud_list).
+// 이 탭이 한 번 받은 폴더 줄(state.children·state.files)·위치 줄(state.trails)은 같은 폴더를 다시 열 때 서버 응답을 기다리지 않고 바로 그린다.
+// 그다음 색인을 다시 읽고(+ 처음 여는 폴더는 클라우드 바로 읽기 directRead) 바뀐 줄만 제자리에서 고친다(공용 dom-patch.mjs).
+// 기기 저장(브라우저 저장소)은 쓰지 않는다. 같은 폴더 색인 읽기가 겹치면 하나로 묶는다(들어오기 전 미리 읽기와 첫 그리기가 같은 응답을 씀).
+const indexWait = new Map();
+function indexList(source, parent) {
+  const k = state.scope + '|' + folderKey(source, parent);
+  if (indexWait.has(k)) return indexWait.get(k);
+  const run = rpc('app_cloud_list', {p_source: source, p_parent_id: parent}).finally(() => indexWait.delete(k));
+  indexWait.set(k, run);
+  return run;
+}
+// 위치 줄: 읽어 둔 것 → 이 폰·내 PC는 경로로 → 클라우드는 나무가 읽어 둔 줄의 부모를 따라 맨 위까지(하나라도 모르면 모름).
+function memTrail(source, parent) {
+  if (!parent) return [];
+  if (source === PH) return phoneTrail(parent);
+  if (source === PC) return pcTrail(parent);
+  const known = state.trails.get(folderKey(source, parent));
+  if (known) return known;
+  const out = [];
+  for (let cur = parent, depth = 0; cur; depth++) {
+    let hit = null;
+    for (const [k, list] of state.children) if (k.startsWith(source + ':')) { hit = list.find(r => r.item_id === cur); if (hit) break; }
+    if (!hit) return null;
+    out.push({item_id: hit.item_id, name: hit.name, depth});
+    cur = hit.parent_id || null;
+  }
+  return out;
+}
+function rememberedRows(where) {
+  if (!where?.source || where.shelf) return null;
+  const k = folderKey(where.source, where.parent), kids = state.children.get(k), files = state.files.get(k);
+  if (!kids || !files) return null;
+  const trail = memTrail(where.source, where.parent);
+  return trail ? {rows: [...kids, ...files], trail} : null;
+}
+// 클라우드 바로 읽기 중인 폴더(scope|folderKey). 그동안 칸 머리에 가는 줄.
+const directBusy = new Set();
+const directPending = p => !!p.where?.source && !p.where.shelf && directBusy.has(state.scope + '|' + folderKey(p.where.source, p.where.parent));
+// 들어오기 전(연결 상태를 받는 동안) 칸마다 기억한 마지막 폴더와 그 저장소 맨 위의 색인 목록을 미리 받아 둔다 — 첫 그림이 응답 하나를 덜 기다린다.
+function preloadLast() {
+  const scope = state.scope;
+  const keep = (source, parent) => indexList(source, parent).then(rows => {
+    if (state.scope !== scope || !Array.isArray(rows)) return;
+    const k = folderKey(source, parent);
+    if (!state.children.has(k)) state.children.set(k, rows.filter(r => r.is_folder));
+    if (!state.files.has(k)) state.files.set(k, rows.filter(r => !r.is_folder && !isLockedItem(r)));
+  }).catch(() => {});
+  let last;
+  try { last = lastNow(); } catch { last = null; }
+  for (const at of Array.isArray(last) ? last : []) for (const [source, id] of Object.entries(at || {})) {
+    if (!SOURCES.includes(source)) continue;
+    void keep(source, null);
+    if (id && typeof id === 'string') {
+      void keep(source, id);
+      rpc('app_cloud_trail', {p_source: source, p_item_id: id}).then(t => { if (state.scope === scope && Array.isArray(t)) state.trails.set(folderKey(source, id), t); }).catch(() => {});
+    }
+  }
+}
 // 폴더를 열면 그 폴더만 클라우드에서 바로 읽어 색인에 합친다(폴더마다 이 화면이 열려 있는 동안 한 번). 색인이 덜 찼어도 빈 화면이 되지 않게.
 const directDone = new Set();
 // 폴더 줄 개수: 그 폴더를 클라우드에서 실제로 읽은 뒤(directRead 성공) 보이는 줄로 센 값만 쓴다. 안 읽은 폴더는 비워 둔다(색인 장수는 모름을 0으로 보임).
@@ -669,9 +749,14 @@ async function directRead(p, where, scope) {
   const key = scope + '|' + folderKey(where.source, where.parent);
   if (directDone.has(key) || !connected().includes(where.source)) return;
   directDone.add(key);
+  const here = q => q.where?.source === where.source && (q.where.parent || null) === (where.parent || null) && !q.where.shelf;
+  directBusy.add(key);
+  for (const q of panesOn()) if (here(q) && q.loaded) q.fresh = true;
+  paintTop();
   try {
     const d = await edge('folder', {source: where.source, ...(where.parent ? {id: where.parent} : {})});
     readOk.add(key);
+    directBusy.delete(key);
     if (state.scope !== scope) return;
     // 두 칸이 같은 폴더를 보고 있으면 둘 다 고친다.
     for (const q of panesOn()) {
@@ -679,14 +764,23 @@ async function directRead(p, where, scope) {
       if (d?.added > 0 || d?.reload) await loadList(q, {quiet: true});
       else { recordCounts(q, scope); paintPane(q); }
     }
+    for (const q of panesOn()) if (here(q) && !directPending(q)) q.fresh = false;
     paintTree();
-  } catch { /* 이번엔 색인 그대로. 다음 갱신이 이어 맞춘다 */ }
+    paintTop();
+  } catch (e) {
+    // 이번엔 기억한 목록(색인) 그대로 두고 한 줄 안내. 다음 갱신·[다시]가 이어 맞춘다(다시 누르면 바로 읽기도 한 번 더).
+    directBusy.delete(key);
+    if (state.scope !== scope) return;
+    directDone.delete(key);
+    for (const q of panesOn()) if (here(q)) { q.fresh = false; if (q.loaded) q.stale = codeOf(e) || 'failed'; paintPane(q); }
+    paintTop();
+  }
 }
 async function loadChildren(source, parent) {
   const key = folderKey(source, parent), scope = state.scope;
   try {
     // PHONE-폴더휴지통: 이 폰 맨 위를 읽을 때 앱 휴지통 목록도 함께 받아 상자를 한 번에 그린다('휴지통 n' 줄이 늦게 끼어들지 않게).
-    const [rows, ptrash] = await Promise.all([source === PH ? phoneRead(parent) : source === PC ? pc.list(parent) : rpc('app_cloud_list', {p_source: source, p_parent_id: parent}),
+    const [rows, ptrash] = await Promise.all([source === PH ? phoneRead(parent) : source === PC ? pc.list(parent) : indexList(source, parent),
       source === PH && !parent ? phone.trashList() : null]);
     if (state.scope !== scope) return;
     if (source === PH && !parent) state.phoneTrash = ptrash;
@@ -1058,7 +1152,7 @@ function paintPaneTreeNow(p) {
   const pt = inPane(p, '[data-fx-ptree]');
   if (!pt) return;
   const on = two() && !WIDE.matches && p.drop;
-  ftKeepPlace(pt, () => { pt.hidden = !on; pt.innerHTML = on ? treeHtml(p) : ''; });
+  ftKeepPlace(pt, () => { pt.hidden = !on; patchHtml(pt, on ? treeHtml(p) : ''); });
 }
 function paintTop() {
   const crumb = $('[data-fx-crumb]');
@@ -1071,9 +1165,10 @@ function paintTop() {
   refreshScreenFind(); // S70-57: 맨 위 칸 글자는 지금 칸의 찾기(두 칸에서 칸을 옮기면 그 칸 글자)
   const scanning = SOURCES.some(x => state.status?.[x]?.scanning);
   // UI-로딩자리전수: 맞추는 동안의 두 번째 글자('맞추는 중')는 없다. 목록 칸 맨 위 가는 줄(공용 부품) 하나로만 알린다.
+  // FILES-기억목록: 기억한 줄을 보이며 새로 읽는 동안(q.fresh)도 같은 가는 줄.
   for (const q of panesOn()) {
     const bar = inPane(q, '[data-fx-wait]');
-    if (bar) { const on = (state.syncing || scanning) && q.loaded && !q.failed; if (on && bar.hidden) bar.innerHTML = barHtml(); bar.hidden = !on; if (!on) bar.replaceChildren(); }
+    if (bar) { const on = (state.syncing || scanning || !!q.fresh) && q.loaded && !q.failed; if (on && bar.hidden) bar.innerHTML = barHtml(); bar.hidden = !on; if (!on) bar.replaceChildren(); }
   }
   const openHere = !!p.where?.source && !p.query && !treePane(), folderHere = openHere && cloudOn().includes(p.where.source);
   // 새 폴더: 클라우드 폴더 · (쓸 수 있으면) 이 폰 · (0.5.0+ 문이면) 내 PC 드라이브·폴더(맨 위 드라이브 목록은 아님).
@@ -1404,9 +1499,9 @@ function paintMainTreeNow() {
 function paintMainTreeBody(tree) {
   // 폰 첫 화면 나무: 상태를 읽는 동안 회색 빈 줄, 못 읽으면 까닭 + [다시], 켜진 출처가 없으면 안내 한 줄(연결된 클라우드가 없음은 위 알림 줄)
   // (PC·폴드는 목록 칸이 같은 것을 보인다 — 폰 나무 화면에서는 목록 칸이 없으므로 나무 칸이 대신 보인다).
-  if (treePane() && !state.status) { tree.innerHTML = state.statusFailed ? failHtml({retry: 'data-fx-retry', text: errorText(state.statusFailed), reason: state.statusWhy}) : waitHtml({rows: 4}); return; }
-  if (nothingOn() && treePane()) { tree.innerHTML = emptyHtml(SOURCES_OFF_TEXT); return; }
-  tree.innerHTML = treePane() ? phoneTreeHtml() : treeHtml(P());
+  if (treePane() && !state.status) { patchHtml(tree, state.statusFailed ? failHtml({retry: 'data-fx-retry', text: errorText(state.statusFailed), reason: state.statusWhy}) : waitHtml({rows: 4})); return; }
+  if (nothingOn() && treePane()) { patchHtml(tree, emptyHtml(SOURCES_OFF_TEXT)); return; }
+  patchHtml(tree, treePane() ? phoneTreeHtml() : treeHtml(P()));
   if (!two()) paintTreePicks(); // S69-75·S69-84: 다시 그린 나무(폰·폴드·PC 한 칸)에도 고름 표시
   if (state.photoOpen.size) mountThumbs(tree); // LIB-사진숨김: 펼친 [사진 n]의 작은 그림
 }
@@ -1766,21 +1861,24 @@ function mountWidths(list) {
 const MANY_ROWS = 300;
 const scanningNow = () => state.syncing || SOURCES.some(x => state.status?.[x]?.scanning);
 function paintList(p) { const v = keepFxMenus(() => paintListNow(p)); watchPhoneMore(); return v; }
+// FILES-기억목록: 새로 읽기에 실패했을 때 기억한 목록 위 한 줄(목록은 그대로). [다시] = 지금 칸 다시 읽기(data-fx-retry).
+const STALE_TEXT = '새로 불러오지 못해 전에 본 목록을 보여요';
+const staleHtml = p => (p.stale && p.loaded && !p.failed ? `<p class="fx-stale" role="status" data-fx-stale>${esc(STALE_TEXT)} <button type="button" class="mini" data-fx-retry>다시</button></p>` : '');
 function paintListNow(p) {
   const list = inPane(p, '[data-fx-list]');
   if (!list) return;
   const drawn = list.fxHtml; list.fxHtml = '';
   mountWidths(list);
-  if (state.statusFailed && !state.status) { list.innerHTML = failHtml({retry: 'data-fx-retry', text: errorText(state.statusFailed), reason: state.statusWhy}); return; }
-  if (nothingOn()) { list.innerHTML = emptyHtml(SOURCES_OFF_TEXT); delete list.dataset.fxMode; return; }
+  if (state.statusFailed && !state.status) { patchHtml(list, failHtml({retry: 'data-fx-retry', text: errorText(state.statusFailed), reason: state.statusWhy})); return; }
+  if (nothingOn()) { patchHtml(list, emptyHtml(SOURCES_OFF_TEXT)); delete list.dataset.fxMode; return; }
   if (p.query) {
-    if (p.findFailed) { list.innerHTML = failHtml({retry: 'data-fx-retry', text: errorText(p.findFailed), reason: p.findWhy}); return; }
-    if (!p.found) { list.innerHTML = waitHtml({rows: 4}); return; }
+    if (p.findFailed) { patchHtml(list, failHtml({retry: 'data-fx-retry', text: errorText(p.findFailed), reason: p.findWhy})); return; }
+    if (!p.found) { patchHtml(list, waitHtml({rows: 4})); return; }
     const found = p.findSorted ? sortRows(foundShown(p), p.sort, p.dir) : foundShown(p);
     // LIB-사진숨김나머지: 찾은 사진도 줄에서 빼고 맨 아래 [사진 n](개수 그대로). 종류 거르기 '사진'이면 줄로 보인다.
     const {rest, photos} = p.ff?.kind === 'image' ? {rest: found, photos: []} : fxSplit(found), pk = fxPhotoKey(p, '');
     const foundRows = rest.map(r => rowHtml(p, r, {withPath: true})).join('') + (photos.length ? fxPhotoToggle(pk, photos.length) + fxPhotoGridHtml(p, photos, pk, 0, '') : '');
-    list.innerHTML = findBarHtml(p) + (found.length ? `${fileHeadHtml(true, p)}<div class="fx-rows fx-with-path" role="list">${foundRows}</div>` : emptyHtml(p.found.length ? '거른 뒤 남은 것 없음' : '찾은 것 없음'));
+    patchHtml(list, findBarHtml(p) + (found.length ? `${fileHeadHtml(true, p)}<div class="fx-rows fx-with-path" role="list">${foundRows}</div>` : emptyHtml(p.found.length ? '거른 뒤 남은 것 없음' : '찾은 것 없음')));
     list.dataset.fxMode = 'find'; delete list.dataset.fxLook;
     mountThumbs(list);
     return;
@@ -1790,25 +1888,25 @@ function paintListNow(p) {
   if (focusBox(p)) { paintFocus(p, list, drawn); return; }
   delete list.dataset.fxFocus;
   // 폰 첫 화면(나무)은 목록 칸을 보이지 않으므로 빈 칸(회색 줄을 숨겨 두지 않음).
-  if (!w) { list.innerHTML = state.status && !anyLinked() ? emptyHtml('연결된 클라우드 없음') : treePane() ? '' : waitHtml({rows: 4}); return; }
-  if (p.failed) { list.innerHTML = failHtml({retry: 'data-fx-retry', text: errorText(p.failed), reason: p.failedWhy}); return; }
-  if (!p.loaded) { list.innerHTML = waitHtml({rows: 4}); return; }
+  if (!w) { patchHtml(list, state.status && !anyLinked() ? emptyHtml('연결된 클라우드 없음') : treePane() ? '' : waitHtml({rows: 4})); return; }
+  if (p.failed) { patchHtml(list, failHtml({retry: 'data-fx-retry', text: errorText(p.failed), reason: p.failedWhy})); return; }
+  if (!p.loaded) { patchHtml(list, waitHtml({rows: 4})); return; }
   const rows = shown(p);
   list.dataset.fxMode = w.shelf || 'folder';
   // 불러오는 동안(처음 목록 맞추는 중 포함)에는 '별표 없음'·'빈 폴더'를 보이지 않는다. 다 읽은 뒤에만.
-  if (!rows.length && scanningNow()) { list.innerHTML = waitHtml({rows: 4}); return; }
-  if (!rows.length) { list.innerHTML = emptyHtml(w.shelf ? `${SHELF_NAME[w.shelf]} 없음` : FOLDER_EMPTY_TEXT); return; }
-  const look = lookNow(), cols = lookCols(look, roomy());
+  if (!rows.length && scanningNow()) { patchHtml(list, waitHtml({rows: 4})); return; }
+  if (!rows.length) { patchHtml(list, emptyHtml(w.shelf ? `${SHELF_NAME[w.shelf]} 없음` : FOLDER_EMPTY_TEXT)); return; }
+  const look = lookNow(), cols = lookCols(look, roomy()), note = staleHtml(p);
   list.dataset.fxLook = look;
   // S52-44 ⑤: 수천 개 폴더도 끊김 없이 — 줄이 많으면 화면 밖 줄은 브라우저가 그리지 않는다(content-visibility, 줄·단추·키·끌기는 그대로).
   list.toggleAttribute('data-fx-many', rows.length > MANY_ROWS);
   if (cols) {
-    list.innerHTML = `<div class="fx-rows fx-grid" role="list" data-fx-cols="${cols}" style="--fx-cols:${cols}">${xGridHtml(p, rows, cols)}</div>`;
+    patchHtml(list, note + `<div class="fx-rows fx-grid" role="list" data-fx-cols="${cols}" style="--fx-cols:${cols}">${xGridHtml(p, rows, cols)}</div>`);
     mountThumbs(list);
     return;
   }
-  list.innerHTML = fileHeadHtml(!!w.shelf, p)
-    + `<div class="fx-rows${w.shelf ? ' fx-with-path' : ''}" role="list">${xListHtml(p, rows, {withPath: !!w.shelf})}</div>`;
+  patchHtml(list, note + fileHeadHtml(!!w.shelf, p)
+    + `<div class="fx-rows${w.shelf ? ' fx-with-path' : ''}" role="list">${xListHtml(p, rows, {withPath: !!w.shelf})}</div>`);
   mountThumbs(list);
 }
 // ---------- S51-24 FOLDER-그폴더만같은모양: 폰 '그 폴더만' = 나무와 같은 상자·같은 줄(시안 folder-focus-continuity.html ②) ----------
@@ -1855,7 +1953,7 @@ function focusFolderHtml(p, r, parent, depth = 0) {
 }
 function paintFocus(p, list, drawn = '') {
   const w = p.where, parent = folderKey(w.source, w.parent);
-  if (p.failed) { list.innerHTML = failHtml({retry: 'data-fx-retry', text: errorText(p.failed), reason: p.failedWhy}); return; }
+  if (p.failed) { patchHtml(list, failHtml({retry: 'data-fx-retry', text: errorText(p.failed), reason: p.failedWhy})); return; }
   const rows = focusRows(p);
   const {names, ids} = focusTrail(p);
   const name = names[names.length - 1] || SOURCE_NAME[w.source] || '';
@@ -1865,8 +1963,8 @@ function paintFocus(p, list, drawn = '') {
   else {
     const look = lookNow(), cols = lookCols(look, roomy());
     list.dataset.fxLook = look;
-    body = cols ? `<div class="fx-rows fx-grid" role="list" data-fx-cols="${cols}" style="--fx-cols:${cols}">${xGridHtml(p, rows, cols)}</div>`
-      : xFocusHtml(p, rows, parent);
+    body = staleHtml(p) + (cols ? `<div class="fx-rows fx-grid" role="list" data-fx-cols="${cols}" style="--fx-cols:${cols}">${xGridHtml(p, rows, cols)}</div>`
+      : xFocusHtml(p, rows, parent));
   }
   const folders = rows ? rows.filter(r => r.is_folder).length : 0, pm = phoneMeta(parent);
   const trail = names.slice(0, -1).map((label, i) => ({label, attrs: {'data-fx-go': w.source, 'data-fx-id': ids[i] || ''}}));
@@ -1876,7 +1974,7 @@ function paintFocus(p, list, drawn = '') {
   // 같은 모양이면 다시 그리지 않는다(서버 목록이 나무가 읽어 둔 것과 같을 때 벌리는 움직임이 끊기지 않게).
   list.fxHtml = html;
   if (drawn === html) return;
-  list.innerHTML = html;
+  patchHtml(list, html);
   mountThumbs(list);
 }
 // ---------- OPS-빠진일2차 1(명진 11/11 14:55 '가'): 목록 칸 폴더 누르기 = 그 자리 펼치기·접기(왼쪽 나무와 같은 규칙) ----------
@@ -3405,6 +3503,9 @@ async function treeDev(mode, folders, dest, {asked = null} = {}) {
       continue;
     } finally { if (state.scope === scope) { state.busy = ''; paintBar(); } }
     if (state.scope !== scope) return;
+    // APP-뒤에서받기 ①: 클라우드 폴더 → 폰이면 안의 파일을 폰 앱이 뒤에서 받는다(폴더째 옮기기는 하나라도 못 받으면 원본을 모두 둠 — whole).
+    if (dest.source === PH && SOURCES.includes(f.source) && send.length
+      && await downHand(mode, send, r => map.get(r._at), {whole: mode === 'move', note: skipNote, skipped: fileSkip, folder: name})) continue;
     const landed = [];
     let failed = 0, code = '';
     if (send.length) {
@@ -3522,11 +3623,13 @@ async function groupGone(g) {
 function paintXfer() {
   const box = $('[data-fx-xfer]');
   if (!box) return;
-  const r = state.run, s = r ? null : jobStrip(state.jobs, state.jobsBatch);
-  const on = !!(r || s) && !state.jobsOpen;
+  const r = state.run, dn = r ? null : downStrip(appUp.downs()), s = r || dn ? null : jobStrip(state.jobs, state.jobsBatch);
+  const on = !!(r || dn || s) && !state.jobsOpen;
   box.hidden = !on;
   root.classList.toggle('fx-xfer-on', on);
   if (!on) { box.innerHTML = ''; return; }
+  // 폰 앱이 뒤에서 받는 중(APP-뒤에서받기 ①): 앱이 알려 준 개수·바이트 그대로 한 줄.
+  if (dn) { box.innerHTML = `<span class="fx-xfer-bar" style="width:${dn.percent}%"></span><span aria-hidden="true">↗</span><b>${esc(dn.text)}</b><span class="fx-xfer-nm">${esc(dn.note)}</span>`; return; }
   if (r) { box.innerHTML = `<span class="fx-xfer-bar" style="width:${xferPercent(r.done + r.failed, r.total)}%"></span><span aria-hidden="true">↗</span><b>${esc(xferLine(r.at, r.total))}</b><span class="fx-xfer-nm">${esc(r.name)}</span>`; return; }
   box.innerHTML = `<span class="fx-xfer-bar" style="width:${s.percent}%"></span><button type="button" class="fx-xfer-go" data-fx-jobs-open aria-haspopup="dialog">`
     + `<span aria-hidden="true">↗</span><b>${esc(s.text)}</b>${s.name ? `<span class="fx-xfer-nm">${esc(s.name)}</span>` : '<span class="fx-xfer-nm"></span>'}`
@@ -3833,6 +3936,8 @@ async function cloudToPhone(rows, dest, mode = 'copy') {
     go.push(r);
   }
   if (!go.length) { if (skipped) notify(xferDoneText('copy', {skipped}), {record: false}); return; }
+  // APP-뒤에서받기 ①: 클라우드 → 폰이면 폰 앱이 뒤에서 받는다(앱을 나가도 이어 받음, 옮기기는 다 받은 뒤에만 원본 휴지통). 못 맡기면 아래 지금 길.
+  if (!inPhone && await downHand(mode, go, () => dest.parent, {skipped})) return;
   const scope = state.scope, landed = [];
   const run = state.run = {mode, total: go.length, at: 1, done: 0, failed: 0, name: go[0].name, code: '', pending: false};
   paintXfer();
@@ -3860,6 +3965,45 @@ async function cloudToPhone(rows, dest, mode = 'copy') {
   const note = kept ? `${kept}개는 폰에 받았지만 원본을 휴지통으로 보내지 못해 그대로 있어요` : run.failed ? why : '';
   notify(xferDoneText(mode, {done: run.done, failed: run.failed, skipped}), {error: !!run.failed || !!kept, note, record: false});
 }
+// APP-뒤에서받기 ①(요청 4226): 클라우드 줄들을 폰 앱 뒤에서 받기에 맡긴다. dirOf(row) = 받을 폰 폴더. 답 = 맡겼나(false면 부른 곳이 지금 길로).
+//   앱이 500개씩 묶음으로 받는다(폴더째 옮기기는 한 묶음에 안 들어가면 지금 길). 위젯 로그인이 없으면 앱 로그인으로 한 번 만든다(올리기와 같은 길).
+async function downHand(mode, rows, dirOf, {whole = false, note = '', skipped = 0, folder = ''} = {}) {
+  if (!appUp.usable) return false;
+  let on = await appUp.ready();
+  if (!on && appUp.canLogin()) on = await appUp.login();
+  if (!on || !appUp.canDown()) return false;
+  const items = downItems(rows, dirOf);
+  const chunks = items && downChunks(items, {whole});
+  if (!chunks?.length) return false;
+  let sent = 0, why = '';
+  for (const c of chunks) {
+    const r = await appUp.down({mode, whole, items: c});
+    if (!r.ok) { if (!sent) return false; why = r.error; break; }
+    sent += c.length;
+  }
+  paintXfer();
+  const head = folder ? `${folder}: ` : '';
+  const left = items.length - sent;
+  notify(`${head}폰으로 ${sent}개 받기 시작 · 앱을 나가도 이어 받아요`, {error: left > 0,
+    note: [left > 0 ? `${left}개는 맡기지 못했어요(${downReasonText(why)})` : '', skipped ? `${skipped}개 건너뜀` : '', note].filter(Boolean).join(' · '), record: false});
+  return true;
+}
+// 앱이 받기 묶음 상태를 알릴 때마다(받는 중·끝남·멈춤) 전송 줄을 다시 그리고, 끝난 묶음은 한 번만 알린 뒤 받은 폰 폴더·클라우드 목록을 새로 읽는다.
+//   이 화면이 보일 때만 끝을 반영한다(다른 화면이면 앱에 남겨 두었다가 돌아왔을 때 — 앱이 끝난 묶음을 다시 알려 준다).
+function downChanged(job) {
+  if (!root) return;
+  paintXfer();
+  if (job.state === 'run' || !visible()) return;
+  const key = `${job.id}:${job.state}:${job.left}`;
+  if (downDone.has(key)) return;
+  downDone.add(key);
+  const t = downDoneText(job);
+  notify(t.text, {error: t.error, note: t.note, record: false});
+  if (job.state === 'done') appUp.downSeen(job.id);
+  if (job.dirs.length) phoneRefresh(job.dirs);
+  if (job.mode === 'move' && job.state === 'done') sync({reason: 'down'});
+}
+appUp.onDown(downChanged);
 // 폰 파일 → 클라우드: 파일(폴더는 xferRun이 treeUp으로 — S53-8). 한 번에 PHONE_UP_MAX개까지 폰에서 읽어 올리기 길로 넘긴다(넘으면 한 줄 알림).
 const PHONE_UP_MAX = 20;
 // 옮기기(S52-43 ②): 서버가 올린 파일을 맞춘 뒤(upload_done)에만 폰 원본을 안드로이드 휴지통으로(내 PC 옮기기와 같은 길, devGone).
@@ -4629,7 +4773,7 @@ root?.addEventListener('click', event => {
     if (source) { state.childFail.delete(key); paintTree(); void (rest.join(':') ? loadChildren(source, rest.join(':')) : fillFolder(source, null)); }
     return;
   }
-  if (b.matches('[data-fx-retry]')) { const q = P(); if (!state.status) enter(true); else if (q.query) refind(q); else loadList(q); }
+  if (b.matches('[data-fx-retry]')) { const q = P(); if (!state.status) enter(true); else if (q.query) refind(q); else { q.stale = ''; loadList(q); } }
 });
 // 두 손가락 손짓(부품 folder-pinch.js). UI-폴더줄크기(S69-99, 명진 11/25 08:23 "오므리기 벌리기로 폴더 크기 다르게 보기 폴더 안으로 들어가기가 아니라"):
 // - 나무·그 자리 펼친 목록·왼쪽 나무 위 벌리기·오므리기 = 줄 크기 한 단계(row-size.js, 모든 폴더 화면 같은 값). 들어가기·나무로 돌아가기는 하지 않는다(⋯ [이 폴더로 들어가기]·[‹]만).
@@ -4992,6 +5136,7 @@ let priming = null;
 function prime() {
   resetIfOwnerChanged();
   if (state.status) return Promise.resolve();
+  if (!priming) preloadLast();
   return priming ||= Promise.all([loadStatus(), phone.hello(), pc.usable ? pc.hello({auto: true}) : null]).finally(() => { priming = null; });
 }
 async function enter(force = false) {
@@ -5022,6 +5167,8 @@ async function enter(force = false) {
     startTimer();
     sync({reason: 'enter'});
     loadJobs();
+    // 폰 앱이 뒤에서 받던 묶음(앱을 나간 사이 끝난 것 포함)을 묻는다 — 답이 오면 downChanged가 전송 줄·알림을 맞춘다.
+    if (appUp.usable) appUp.ready();
   })().finally(() => { entering = null; });
   return entering;
 }

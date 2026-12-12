@@ -185,8 +185,10 @@ test('폰 390 나무: 꾹 누르는 동안 나무가 다시 그려져도 손가�
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...p, id: 0 }] });
   release();
-  // 구글 상자가 읽혀 나무가 다시 그려질 때까지(누른 줄이 새 줄로 바뀜) — 집어 들기(380ms) 전에 일어나는 경우.
-  await page.waitForFunction(() => window.__s7033 && !window.__s7033.isConnected);
+  // 구글 상자가 읽혀 나무가 다시 그려질 때까지 — 집어 들기(380ms) 전에 일어나는 경우.
+  // FILES-기억목록(#4266): 다시 그려도 바뀌지 않은 줄은 같은 노드로 남는다(공용 dom-patch.mjs) — 누른 줄은 그대로 붙어 있어야 한다.
+  await expect(tfold(page, 'gd:gdFolder1')).toBeVisible();
+  expect(await page.evaluate(() => window.__s7033.isConnected)).toBe(true);
   await page.waitForTimeout(600);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await cdp.detach();
