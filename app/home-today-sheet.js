@@ -129,9 +129,11 @@ export function createTodaySheet({rt = window.KPTURuntime, isOff = () => false, 
     for (const d of Object.values(rows)) d.open = false;
     kept.clear();
   }
+  // 홈에 들어올 때 한 번 읽는다. 앱 시작 때처럼 들어오기가 겹쳐 불려도 읽는 중이면 그 읽기 하나로 끝낸다(같은 읽기 두 번 없음).
+  let remindReading = null;
   function refreshRemind() {
-    if (isOff(SHEET_ROWS.remind)) return;
-    void remind.work?.refresh(); void remind.family?.refresh();
+    if (isOff(SHEET_ROWS.remind) || remindReading) return;
+    remindReading = Promise.allSettled([remind.work?.refresh(), remind.family?.refresh()]).finally(() => { remindReading = null; });
   }
     // 기억할 것 값을 받았는가(줄을 끈 사람은 기다릴 것이 없다).
   const remindReady = () => isOff(SHEET_ROWS.remind) || remindKnown();

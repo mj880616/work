@@ -344,8 +344,11 @@ for(const width of [390,1280]){
   await date(page,'2026-10-07').click();await expect(itemTexts(page,'orgs')).toHaveText(['수요일 0시 기록']);
   await expectTodo(page,['남은 할 일']);
   await date(page,'2026-10-04').click();await expectNoOthers(page);
-  // app_notes 읽기는 모두 종류를 가린다(일지 한 줄은 kind=work, 업데이트는 basket). S49-12: 하루 카드는 노트(note)를 더 읽지 않는다.
-  expect(f.reads.filter(q=>!q.table&&q.kind==='eq.note')).toHaveLength(0);
+  // app_notes 읽기는 모두 종류를 가린다(일지 한 줄은 kind=work, 업데이트는 basket). S49-12: 하루 카드는 노트(note)를 더 읽지 않는다 —
+  // HOME-오늘한장 TODAY-1의 '기억할 것' 줄만 예외: 업무·가족 기억 노트를 하나씩(가장 최근 1개, 잊지 말기 화면과 같은 읽기) 홈에 들어올 때마다.
+  const remindRead=q=>q.limit==='1'&&(q['metadata->>work_list']==='eq.true'||q['metadata->>family_list']==='eq.true');
+  expect(f.reads.filter(q=>!q.table&&q.kind==='eq.note'&&!remindRead(q))).toHaveLength(0);
+  for(const key of ['metadata->>work_list','metadata->>family_list'])expect(f.reads.filter(q=>q.kind==='eq.note'&&q[key]==='eq.true').length).toBeGreaterThan(0);
   // HOME-하루채우기 ①: '오늘 사진' 한 줄은 그날 일기 사진을 읽는다(kind=diary, 그날 하루만 — 일기 화면과 같은 읽기).
   expect(f.reads.filter(q=>!q.table&&q.kind==='eq.diary').every(q=>/^eq\.\d{4}-\d{2}-\d{2}$/.test(q.journal_day||''))).toBe(true);
   expect(f.reads.filter(q=>!q.table&&!['eq.note','eq.diary'].includes(q.kind)).every(q=>/^eq\.(work|basket)$/.test(q.kind||''))).toBe(true);
