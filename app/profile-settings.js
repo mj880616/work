@@ -54,7 +54,7 @@ const PAGE_BODY={
   drive:'<div id="psDriveFoldersPanel"></div>',
   mcp:'<div id="psMcpReadPanel"></div>',
   weekly:'<div id="psWeeklyFolderPanel"></div>',
-  account:'<div id="psAccountPanel"><div class="ps-account-actions" data-ps-account-rows></div><div data-ps-widget></div><div data-ps-phone-words></div><div data-ps-phone-face></div><div data-ps-account-delete></div></div>',
+  account:'<div id="psAccountPanel"><div class="ps-account-actions" data-ps-account-rows></div><div data-ps-widget></div><div data-ps-phone-words></div><div data-ps-phone-face></div><div data-ps-voice></div><div data-ps-account-delete></div></div>',
   status:'<div class="ps-status" id="psStatusPanel"></div>',
 };
 function installView(){
@@ -204,6 +204,8 @@ function renderAccountRows(allowed=window.__KPTU_MYSPACE_ALLOWED__){const box=$(
 window.addEventListener('kptu:myspace-access',event=>renderAccountRows(event.detail?.allowed));
 // UI-업데이트기록입구: 업데이트 기록은 계정 메뉴 [업데이트 기록] 화면(release-notes-ui.js) 한 곳이다. 내 프로필에는 두지 않는다.
 // APP-폰앱새로 ③: 폰 앱에서만 '계정' 장에 폰 위젯 줄(phone-widget-line.js). S73-132: 같은 장에 '폰 사진 찾는 말 만들기' 스위치(phone-photo-words-line.js). 웹 브라우저에서는 아무것도 붙지 않는다.
+// REC-말로남기기: '말하고 바로 넣기' 스위치(받아쓰기가 되는 폰 앱·브라우저만, 서버 화면 기억 voice_auto).
+function installVoiceLine(){import('./voice-auto-line.js').then(m=>m.mountVoiceAutoLine($('#profileView [data-ps-voice]'))).catch(()=>{})}
 function installWidgetLine(){if(!/KPTUAndroid/i.test(navigator.userAgent||''))return;import('./phone-widget-line.js').then(m=>m.mountWidgetLine($('#profileView [data-ps-widget]'))).catch(()=>{});import('./phone-photo-words-line.js').then(m=>m.mountPhotoWordsLine($('#profileView [data-ps-phone-words]'))).catch(()=>{});import('./phone-face-probe-line.js').then(m=>m.mountFaceProbeLine($('#profileView [data-ps-phone-face]'))).catch(()=>{})}
 // HOME-업무일지홈: 마지막 수집 시각·AI 사용량(+ 글자 읽기 끝남 줄)은 '사용 현황' 장(profile-status.js, MULTI-다른담당자맞춤 ⑥).
 // 보일 줄이 하나도 없으면(운영자 기능이 없는 사람 — 서버 허용 표가 정함) 첫 화면에 '사용 현황' 줄이 없다.
@@ -216,7 +218,7 @@ function installAccountDelete(){import('./account-delete.js').then(m=>m.mountAcc
 // (지우는 규칙은 collab-groups-model.mjs dropInviteToken 한 곳, 조직 관리도 같은 것을 부른다). 일반 스크립트라 동적 import.
 function dropInvite(){try{if(new URL(location.href).searchParams.has('join'))import('./collab-groups-model.mjs').then(m=>m.dropInviteToken()).catch(()=>{})}catch{}}
 async function boot(){
-  installView();await slReady;renderRoot();renderAccountRows();installWidgetLine();installAccountDelete();
+  installView();await slReady;renderRoot();renderAccountRows();installWidgetLine();installVoiceLine();installAccountDelete();
   show(window.KPTURouter?.current==='profile'?window.KPTURouter.sub||'':'');
   dropInvite();window.KPTURouter?.on?.('profile',dropInvite);
   if(!(await context()))return false;
