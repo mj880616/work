@@ -178,12 +178,21 @@ for (const w of [412, 390]) {
     await expect(row.locator(':scope > :not([data-nb-folded]):visible')).toHaveCount(0); // 카드 [더 보기] 줄 = 접힌 단추만
     // 첫 줄·접힌 단추를 합치면 [복사][붙여넣기][복제]가 모두 있다
     for (const k of ['copy', 'paste', 'dup']) await expect(bar(page).locator(`[data-nb-bar-${k}]:visible`)).toHaveCount(1);
+    // 재검증 남은 문제 ②: 카드 막대의 [더 보기]는 노트 메뉴 […]와 다른 모양([▾]) — 첫 줄에 같은 글자 단추가 둘이 아니다
+    await expect(more).toHaveText('▾');
+    await expect(bar(page).locator('.nb-bar-main [data-nb-bar-note]')).toHaveText('…');
+    // ③: 글자 크기 [가−][가+]는 첫 줄에 그대로(한 번 더 누르지 않음)
+    for (const f of ['-1', '1']) await expect(bar(page).locator(`.nb-bar-main [data-nb-font="${f}"]`)).toBeVisible();
     // 상자를 고르면 접은 단추가 제자리로 돌아와 다시 잰다 — 상자 막대도 한 줄
     await nbNode(page, '첫 상자').locator('.nb-tx').tap();
     await expect(bar(page).locator('[data-nb-bar-child]')).toHaveCount(1);
     expect((await barLines(page)).tops).toBe(1);
     expect((await barLines(page)).h).toBeLessThanOrEqual(40);
+    for (const f of ['-1', '1']) await expect(bar(page).locator(`.nb-bar-main [data-nb-font="${f}"]`)).toBeVisible(); // ③ 상자도 글자 크기는 첫 줄
+    await expect(bar(page).locator('.nb-bar-main [data-nb-bar-open="more"]')).toHaveText('…'); // 상자 막대는 […] 하나라 그대로
     await bar(page).locator('.nb-bar-main [data-nb-bar-open="more"]').tap();
+    // ①: 펼쳐도 [복제]는 하나(첫 줄 또는 접힌 [복제]만, [더 보기] 줄의 같은 [복제]는 손가락 막대에선 빠짐)
+    await expect(bar(page).locator('button:visible', { hasText: /^복제$/ })).toHaveCount(1);
     const dup = bar(page).locator('[data-nb-bar-dup]');
     await expect(dup).toBeVisible();
     await dup.tap();
