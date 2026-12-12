@@ -373,6 +373,38 @@ test.describe('폰 앱 412 · 삭제 안전장치', () => {
   });
 });
 
+// STAB-사진삭제단추(#4247): 꾹 누르기는 누른 시각·뗀 시각으로 정한다. 화면이 긴 작업으로 바쁘면 꾹 누르기 타이머(0.5초)가 늦게 돌아
+// 손 떼기(pointerup)가 먼저 처리될 수 있다(CI에서 [삭제] 막대가 안 열림). 그 순서를 매번 같게 만들려고, 누르기 직전에 0.5초 타이머만 2초 늦춰 돌게 한다.
+async function holdWithLateTimer(page, locator, ms = 700) {
+  await page.evaluate(() => {
+    const real = window.setTimeout;
+    window.setTimeout = (fn, wait, ...rest) => real(fn, wait === 500 ? 2500 : wait, ...rest);
+  });
+  const b = await locator.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(ms); await page.mouse.up();
+}
+
+test.describe('폰 앱 412 · 꾹 누르기 시각', () => {
+  test.use({ viewport: { width: 412, height: 915 }, userAgent: ANDROID, hasTouch: true, isMobile: true });
+  test('꾹 누르기 타이머보다 손 떼기가 먼저 처리돼도 0.5초 넘게 누른 사진은 골라지고 [삭제]가 열린다, 짧게 누르면 크게 보기', async ({ page }) => {
+    const { state } = await fixture(page, { app: true, connected: false });
+    await openPhotos(page, 412);
+    await expect.poll(() => ids(page)).toEqual(['ph:2', 'ph:1']);
+    await holdWithLateTimer(page, cellOf(page, 'ph:2'));
+    await expect(root(page).locator('[data-photos-sel-count]')).toHaveText('1개 선택됨');
+    await expect(cellOf(page, 'ph:2')).toHaveAttribute('aria-pressed', 'true');
+    await expect(root(page).locator('[data-photos-act-delete]')).toBeEnabled();
+    await expect(page.locator('[data-diary-viewer]')).toHaveCount(0); // 뗄 때 따라온 클릭은 크게 보기를 열지 않는다
+    await page.keyboard.press('Escape');
+    await expect(root(page).locator('[data-photos-sel]')).toBeHidden();
+    // 0.5초보다 짧게 누르면 꾹 누르기가 아니다(보통 누르기 = 크게 보기).
+    await holdWithLateTimer(page, cellOf(page, 'ph:1'), 150);
+    await expect(page.locator('[data-diary-viewer]')).toBeVisible();
+    await expect(root(page).locator('[data-photos-sel]')).toBeHidden();
+    expect(state.errors).toEqual([]);
+  });
+});
+
 test.describe('PC 1280', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
   test('원드라이브 사진 [삭제]는 선택 창 없이 예전처럼 바로 빠지고 [되돌리기]', async ({ page }) => {

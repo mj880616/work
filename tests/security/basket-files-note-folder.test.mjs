@@ -167,6 +167,8 @@ test('동시 올리기: 다른 올리기가 먼저 저장한 첨부 뒤에 이�
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual(h.state.note.attachments.map(a => a.drive_file_id), ['other-upload', 'drive-file-1']);
   assert.deepEqual(r.body.attachments.map(a => a.drive_file_id), ['other-upload', 'drive-file-1']);
+  // 요청 3669 2단계: 답에 이번 요청이 붙인 첨부만 따로 알린다(화면이 동시에 올린 다른 사진과 헷갈리지 않게).
+  assert.deepEqual(r.body.added, ['drive-file-1']);
   // 두 번의 저장 모두 판(updated_at)·첨부 목록·휴지통 밖을 조건으로 건다. 두 번째는 다시 읽은 판(t5)으로.
   const saves = h.calls.writes.filter(w => w.kind === 'update');
   assert.equal(saves.length, 2);
