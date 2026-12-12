@@ -338,7 +338,6 @@
   // PERF-첫로딩 ③(S61-32): 원장 사본 갱신·자동 기록·겹침 알림은 화면 없는 뒤 기능이라 첫 화면을 드러낸 뒤에 부른다(전에는 첫 화면 프로그램보다
   // 먼저 받기 시작해 느린 폰에서 첫 화면 파일과 같은 연결을 다퉜다). 하는 일·서로의 순서는 그대로다.
   // 원장 Drive 사본 자동 갱신(원장이 바뀌면 10분 묶어 한 번, 열 때 하루 넘었으면 한 번, LEDGER-자동기록). 기다리지 않는다.
-  import('./ledger-export.js').catch(err=>console.warn('ledger export load failed',err?.name||'Error'));
   // LEDGER-자동기록 3단계: 저장 뒤 원장 자동 기록 호출(몇 분 묶어 한 번, 화면 표시 없음). 기다리지 않는다.
   import('./ledger-auto.js').catch(err=>console.warn('ledger auto load failed',err?.name||'Error'));
   // S70-76 LIB-드라이브늘같게: 앱 어디서든 자료실 폴더·자료 연결을 바꾸면 그 자리에서 서버에 '드라이브도 같게'(workspace-drive drive-mirror auto). 기다리지 않는다.

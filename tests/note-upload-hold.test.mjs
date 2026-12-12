@@ -32,3 +32,25 @@ test("'hold' 사진은 노트 줄을 잡지 않아 다음 사진 올리기가 �
   assert.equal(sent, 3);
   assert.ok(Date.now() - t0 < 250, `세 장이 읽기(300ms)를 기다리지 않고 올라간다: ${Date.now() - t0}ms`);
 });
+
+// 요청 3669 2단계: 같은 노트의 올리기는 3개까지 함께 간다. 글자 읽기는 앞 올리기가 다 끝난 뒤 혼자 가고, 늦게 저장된 앞 사진도 함께 읽는다.
+test('같은 노트 올리기 3개가 함께 출발하고 넷째는 기다리며, 서버 added로 제 사진만 새 사진으로 센다', async () => {
+  const m = await mod, read = [];
+  const ocr = {enabled: true, capabilities: async () => ({ok: true}), read: async (noteId, fileId) => { read.push(fileId); return {ok: false, code: 'X'}; }};
+  const rt = {copyUploadFile: async f => f, session, context};
+  let attachments = [], n = 0; const open = [];
+  const request = async () => { const id = 'p' + (++n); await new Promise(r => open.push(r)); attachments = [...attachments, png(id)]; return {ok: true, note_id: 'n-par', attachments, added: [id]}; };
+  const runs = [];
+  for (const i of [0, 1, 2, 3]) { const b = await batchOf('n-par', ['r' + i + '.png']); runs.push(m.uploadNoteFiles('n-par', b, {rt, request, ocr, photoText: i < 3 ? 'hold' : 'later'})); }
+  await new Promise(r => setTimeout(r, 10));
+  assert.equal(open.length, 3, '세 장이 함께 출발');
+  // 둘째·셋째가 먼저 끝나고(넷째 출발), 넷째('later')가 첫째보다 먼저 끝난다 — 첫째는 늦게 저장된다.
+  open[1](); open[2](); await new Promise(r => setTimeout(r, 10));
+  assert.equal(open.length, 4);
+  open[3](); await runs[3];
+  await new Promise(r => setTimeout(r, 10));
+  assert.deepEqual(read, [], '앞 올리기(첫째)가 끝나기 전에는 읽지 않는다');
+  open[0](); await Promise.all(runs);
+  await new Promise(r => setTimeout(r, 30));
+  assert.deepEqual(read.sort(), ['p1', 'p2', 'p3', 'p4'], '늦게 저장된 첫째까지 네 장 모두 한 번씩 읽는다');
+});

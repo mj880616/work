@@ -15,3 +15,7 @@
 .tr-pick.is-picked .tr-check { border-color:var(--kptu-primary-text); background:var(--kptu-primary-text); box-shadow:inset 0 0 0 2px var(--kptu-surface); }
 .tr-pickhead { display:flex; align-items:center; justify-content:space-between; min-height:var(--ds-compact-height,32px); }
 .tr-bar { margin:2px 0 0; }
+/* 머리 아래 작은 회색 한 줄 '30일 지나면 저절로 삭제돼요'(trash-box.js trashAutoHtml, trash-standard 3-2절). */
+.tr-auto { margin:0; padding:0 0 .25em .5em; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+/* TRH1(이슈 4206번): 머리 줄('휴지통 N') 오른쪽 끝 [휴지통 비우기](trash-box.js headActHtml). 좁으면 이름이 말줄임되고 이 단추는 줄지 않는다. */
+.tr-empty-head { flex:none; margin-left:auto; white-space:nowrap; }

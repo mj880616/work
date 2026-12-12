@@ -26,12 +26,11 @@ test('C4 체크칸 줄(내 프로필·원장)은 줄 전체 + 위아래 44px이 
   assert.match(css, /top:calc\(50% - var\(--kptu-touch-target,44px\) \/ 2\); height:var\(--kptu-touch-target,44px\); \}/);
 });
 
-// S71-29 FORGET-머리한줄: 최신화는 맨 위 줄 단추 상자의 ↻ 아이콘 단추(다른 머리 줄 아이콘 단추와 같은 흐린 색·바탕 없음).
-test('C5 정리함 최신화는 거르기 칩과 다른 아이콘 단추(테두리·바탕 없음)', () => {
+// S71-29 FORGET-머리한줄의 ↻(최신화 = 잊지 말기 다시 찾기)는 RADAR-AI없앰(2026-12-12 사용자 결정)으로 단추·상자째 없앴다.
+test('C5 → RADAR-AI없앰: 잊지 말기 ↻(다시 찾기) 단추와 그 상자는 없다', () => {
   const css = noComments(read('basket.css'));
-  const find = css.match(/\.forget-tools \.inbox-find \{([^}]*)\}/)?.[1] || '';
-  assert.match(find, /border:0;/); assert.match(find, /background:transparent;/); assert.match(find, /color:var\(--kptu-muted\)/);
-  assert.doesNotMatch(css, /\.inbox-find,#appView #basketView \.inbox-chip \{/);
+  assert.doesNotMatch(css, /\.forget-tools|\.inbox-find/);
+  assert.doesNotMatch(read('basket.js'), /data-inbox-find|toolsBox\('forget'/);
 });
 
 test('C6 홈 ⋯는 AI 사용량 제목 줄 끝 자리로(폰·중간 폭), 그 줄은 자리만 둔다', () => {
@@ -43,6 +42,7 @@ test('C6 홈 ⋯는 AI 사용량 제목 줄 끝 자리로(폰·중간 폭), 그 
 test('C9 → HOME-업무일지홈: 홈·업무일지 챙길 것 상자(✎ 고치기 칸)는 화면째 없앴다 — 후보 줄은 정리함 하나', () => {
   const src = read('todo-radar.js');
   assert.doesNotMatch(src, /export function mountRadar|data-radar-date/);
-  assert.match(src, /export async function autoFindToday\(\)/);
-  assert.match(read('home-summary.js'), /autoFindToday\(\)/);
+  // RADAR-AI없앰(2026-12-12 사용자 결정): 그날 첫 홈 열기 자동 찾기(autoFindToday)도 없앴다.
+  assert.doesNotMatch(src, /autoFindToday|todo_radar'/);
+  assert.doesNotMatch(read('home-summary.js'), /autoFindToday|todo-radar\.js/);
 });
