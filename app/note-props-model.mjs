@@ -262,6 +262,24 @@ export function toggleTableCol(folderId, folders, view, id) {
   const next = all.filter(x => on.has(x));
   return next.length === all.length ? null : next;
 }
+// 속성 칸 너비(설계 3-1 '칸 경계를 끌어 너비', 요청 3640번): 폴더 table_view.widths = {속성 id[_f|_p]: px}(화면 종류 꼬리는 col-widths-model과 같다).
+//   tableWidths: 저장 값 → 칸 열쇠('p:' + id) 꼴(col-resize가 읽는 꼴). withTableWidth: 한 칸만 바꾼 새 widths(모두 비면 null). 이상한 값은 버린다.
+const WIDTH_KEY_RE = /^p_[A-Za-z0-9]{8}(_[fp])?$/;
+export const PROP_WIDTH_MIN = 40, PROP_WIDTH_MAX = 800; // col-resize 범위(view-prefs COL_WIDTH_MIN·MAX)와 같다
+const okWidth = v => typeof v === 'number' && Number.isFinite(v) && v >= PROP_WIDTH_MIN && v <= PROP_WIDTH_MAX;
+export function tableWidths(view) {
+  const w = view?.widths, out = {};
+  if (!w || typeof w !== 'object' || Array.isArray(w)) return out;
+  for (const [k, v] of Object.entries(w)) if (WIDTH_KEY_RE.test(k) && okWidth(v)) out['p:' + k] = Math.round(v);
+  return out;
+}
+export function withTableWidth(view, key, device, w) {
+  const id = propColId(key); if (!id) return tableWidthsRaw(view);
+  const next = tableWidthsRaw(view), slot = device ? `${id}_${device}` : id;
+  if (w === null || w === undefined || !okWidth(w)) delete next[slot]; else next[slot] = Math.round(w);
+  return Object.keys(next).length ? next : null;
+}
+function tableWidthsRaw(view) { return Object.fromEntries(Object.entries(tableWidths(view)).map(([k, v]) => [k.slice(2), v])); }
 // 표 설정 한 칸 바꾸기(다른 칸은 그대로, 모르는 키는 버림 — 서버가 받는 키만). 모두 비면 null.
 export function patchTableView(view, patch) {
   const base = view && typeof view === 'object' && !Array.isArray(view) ? view : {};
@@ -284,4 +302,70 @@ export function compareProp(prop, a, b, dir = 'asc') {
   if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
   const c = typeof x === 'string' && typeof y === 'string' ? x.localeCompare(y, 'ko', {numeric:true}) : x - y;
   return dir === 'desc' ? -c : c;
+}
+
+// NTP-표 ③-나(요청 3640번, 설계 3-1 거르기): 폴더 표 설정 filters = [{id: 속성 id, op, v?}]. 종류마다 받는 조건:
+//   고르기·상태 'in'(v = 항목 id 배열, 하나라도 맞으면) · 상태 'notdone'(끝 묶음 빼기) · 체크 'on'|'off' · 날짜 'week'|'month'|'past'|'next'|'none'(오늘 기준, 서울 날짜)
+//   · 숫자 'gte'|'lte'(v = 숫자, 이상·이하) · 글 'has'(v = 글 1~50자, 들어 있으면 — 글자 크기 무시).
+// 지금 보이는 속성에 없는 칸·틀린 조건은 버린다(칸을 지우거나 폴더를 바꿔도 안전). 거르기는 화면에서만 한다(서버 질의 변경 없음).
+export const FILTER_TYPES = ['select', 'status', 'check', 'date', 'number', 'text'];
+export const FILTER_TEXT_MAX = 50;
+const DATE_OPS = ['week', 'month', 'past', 'next', 'none'];
+export const DATE_OP_NAMES = {week:'이번 주', month:'이번 달', past:'지난 날', next:'다가올 날', none:'날짜 비어 있음'};
+export function cleanFilters(filters, props) {
+  const byId = new Map((props || []).map(p => [p.id, p])), out = [], seen = new Set();
+  for (const f of Array.isArray(filters) ? filters : []) {
+    const p = f && byId.get(f.id); if (!p || seen.has(p.id + ':' + f.op)) continue;
+    if ((p.type === 'select' || p.type === 'status') && f.op === 'in') { const ids = (Array.isArray(f.v) ? f.v : []).filter(v => (p.options || []).some(o => o.id === v)); if (ids.length) out.push({id:p.id, op:'in', v:ids}); }
+    else if (p.type === 'status' && f.op === 'notdone') out.push({id:p.id, op:'notdone'});
+    else if (p.type === 'check' && (f.op === 'on' || f.op === 'off')) out.push({id:p.id, op:f.op});
+    else if (p.type === 'date' && DATE_OPS.includes(f.op)) out.push({id:p.id, op:f.op});
+    else if (p.type === 'number' && (f.op === 'gte' || f.op === 'lte') && typeof f.v === 'number' && Number.isFinite(f.v)) out.push({id:p.id, op:f.op, v:f.v});
+    else if (p.type === 'text' && f.op === 'has' && typeof f.v === 'string' && f.v.trim() && [...f.v].length <= FILTER_TEXT_MAX) out.push({id:p.id, op:'has', v:f.v.trim()});
+    else continue;
+    seen.add(p.id + ':' + f.op);
+  }
+  return out;
+}
+// today: 'YYYY-MM-DD'(서울). 이번 주 = 월요일~일요일.
+function weekRange(today) {
+  const [y, m, d] = today.split('-').map(Number), t = new Date(Date.UTC(y, m - 1, d)), dow = (t.getUTCDay() + 6) % 7;
+  const start = new Date(t.getTime() - dow * 864e5), end = new Date(start.getTime() + 6 * 864e5);
+  return [start.toISOString().slice(0, 10), end.toISOString().slice(0, 10)];
+}
+export function matchFilter(prop, value, f, today) {
+  if (f.op === 'in') return typeof value === 'string' && f.v.includes(value);
+  if (f.op === 'notdone') return optionOf(prop, value)?.group !== 'done';
+  if (f.op === 'on') return value === true;
+  if (f.op === 'off') return value !== true;
+  if (f.op === 'gte') return typeof value === 'number' && value >= f.v;
+  if (f.op === 'lte') return typeof value === 'number' && value <= f.v;
+  if (f.op === 'has') return typeof value === 'string' && value.toLowerCase().includes(String(f.v).toLowerCase());
+  const day = typeof value === 'string' && DAY_RE.test(value) ? value : '';
+  if (f.op === 'none') return !day;
+  if (!day) return false;
+  if (f.op === 'past') return day < today;
+  if (f.op === 'next') return day >= today;
+  if (f.op === 'month') return day.slice(0, 7) === today.slice(0, 7);
+  if (f.op === 'week') { const [a, b] = weekRange(today); return day >= a && day <= b; }
+  return true;
+}
+// 노트 하나가 모든 거르기에 맞는지(조건끼리는 '그리고').
+export function matchFilters(note, filters, props, today) {
+  if (!filters.length) return true;
+  const byId = new Map((props || []).map(p => [p.id, p]));
+  return filters.every(f => { const p = byId.get(f.id); return !p || matchFilter(p, note?.props?.[p.id] ?? null, f, today); });
+}
+// 거르기 칩 글자: '상태: 진행·끝' · '상태: 끝난 것 빼기' · '완료: 켬' · '회의일: 이번 주'.
+export function filterLabel(prop, f) {
+  if (f.op === 'in') return `${prop.name}: ${f.v.map(id => optionOf(prop, id)?.name || '').filter(Boolean).join('·')}`;
+  if (f.op === 'notdone') return `${prop.name}: 끝난 것 빼기`;
+  if (f.op === 'on' || f.op === 'off') return `${prop.name}: ${f.op === 'on' ? '켬' : '끔'}`;
+  if (f.op === 'gte' || f.op === 'lte') return `${prop.name}: ${formatValue(prop, f.v)} ${f.op === 'gte' ? '이상' : '이하'}`;
+  if (f.op === 'has') return `${prop.name}: '${f.v}' 포함`;
+  return `${prop.name}: ${DATE_OP_NAMES[f.op] || ''}`;
+}
+// 한 속성의 거르기 바꾸기: 그 속성의 조건을 next(배열)로 갈아 끼운다(빈 배열 = 그 속성 거르기 끔).
+export function setPropFilters(filters, id, next) {
+  return [...(Array.isArray(filters) ? filters : []).filter(f => f && f.id !== id), ...next];
 }
