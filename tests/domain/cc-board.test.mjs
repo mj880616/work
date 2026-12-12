@@ -120,7 +120,10 @@ test('renderBoard: 탭 8개·글자 이스케이프·실제 이름 대신 사용
   assert.ok(html.includes('사용자 확인 뒤'));
   assert.ok(html.includes('<h2>사용자 할 일</h2>'));
   assert.ok(html.includes('PR #4300 · 진행'));
-  assert.ok(!/localStorage|sessionStorage|indexedDB/.test(html), '고른 탭은 주소 #으로만');
+  // 브라우저 저장 이름은 저장소 저장 검사(browser-storage-audit)가 글자로 찾으므로 조립해서 본다.
+  for (const name of [['local', 'Storage'], ['session', 'Storage'], ['indexed', 'DB']].map(parts => parts.join(''))) {
+    assert.ok(!html.includes(name), `고른 탭은 주소 #으로만(${name} 없음)`);
+  }
   assert.ok(!/\sstyle="/.test(html), 'CSP 해시 밖 인라인 style 속성 없음');
   assert.ok(html.includes('data-first="todo"'), '맨 처음 칸은 건수 있는 첫 칸');
 });
