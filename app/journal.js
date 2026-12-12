@@ -409,11 +409,7 @@ function itemRow(item) {
   if (item.hidden) { li.dataset.journalReportOff = ''; main.insertAdjacentHTML('beforeend', ' <small class="journal-report-off">보고 안 함</small>'); }
   if ('summary' in item) body.insertAdjacentHTML('beforeend', item.summary ? `<p class="journal-item-summary">${esc(item.summary)}</p>` : '<p class="journal-item-summary journal-no-result" data-journal-no-result>결과 아직 없음</p>');
   li.append(body);
-  // An update filed to an organization or a project: ⋯ [원래 업데이트 보기] opens the basket update itself.
-  // S52-29: 줄 끝 ⋯ 는 공용 rowMore(누르면 ⋯ 아래 작은 메뉴 — 줄 글을 밀지 않는다).
-  if (item.open?.note && ['org', 'project'].includes(item.open.type)) {
-    li.append(rowMore(document, {label:`${item.text} 더 보기`, items:[{text:'원래 글 보기', data:{journalOriginal:keyFor({type:'note', note:item.open.note})}}]}));
-  }
+  // MNU2(요청 #3791, RC1-08): 조직·사업에 보낸 업데이트 줄의 ⋯ [원래 글 보기](항목 1개짜리)는 없앴다 — 줄 글을 누르면 그 조직·사업의 기록이 열린다(data-journal-open).
   return li;
 }
 const listOf = items => { const ul = document.createElement('ul'); ul.className = 'journal-items'; ul.append(...items.map(itemRow)); return ul; };
@@ -1931,7 +1927,6 @@ root.addEventListener('click', event => {
   // 브라우저는 한 번 받기에 실패한 모듈을 같은 페이지에서 다시 받지 않는다 → 앱의 다른 화면 받기 실패와 같이 다시 연다(주소에 [주간 정리]가 남아 그 화면으로).
   if (button.matches('[data-journal-kit-retry]')) { location.reload(); return; }
   if (button.matches('[data-journal-open]')) { const target = opens.get(button.dataset.journalOpen); if (target) void openOriginal(target, button); return; }
-  if (button.matches('[data-journal-original]')) { const target = opens.get(button.dataset.journalOriginal); button.closest('details')?.removeAttribute('open'); if (target) void openOriginal(target, button.closest('li')?.querySelector('[data-journal-open]') || button); return; }
   if (button.matches('[data-journal-complete]')) return void taskLine.complete(button.dataset.journalComplete, button);
   if (button.matches('[data-journal-task-menu]')) return taskLine.openMenu(button);
   if (button.matches('[data-journal-edit]')) return startEdit(Number(button.dataset.journalEdit));

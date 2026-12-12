@@ -1,7 +1,7 @@
 import {word} from './brand/brand.mjs';
 import {registerScreenFind,findFor} from './screen-find.js'; // S70-54 UI-검색창하나로 · S70-67 비슷한 것 찾기(공용 판정)
 import {emptyHtml} from './wait-state.js';
-import {ORG_MENU_WORDS as OW,ORG_FILES_FOLDER_ITEM} from './menu-words.mjs'; // ORGM1: 화면 ⋯ 항목·'목록 구분' 글자 한 곳
+import {ORG_MENU_WORDS as OW,ORG_FILES_FOLDER_ITEM,ORG_SETTINGS_ITEM} from './menu-words.mjs'; // ORGM1: 화면 ⋯ 항목·'목록 구분' 글자 한 곳
 import {dropInviteToken} from './collab-groups-model.mjs'; // ORGM1: 받은 초대 링크(?join=)는 주소에서 지우기만(묶음 칸은 화면에서 내림)
 const kptuHoldToast=(el,opt)=>{el.classList.remove('hidden');import('./small-notice.js').then(m=>m.holdToast(el,opt)).catch(()=>{})}; // UI-작은알림자리: 일반 스크립트라 동적 import(#toast 위쪽·2초·올려 두면 멈춤)
 (()=>{
@@ -122,14 +122,14 @@ const soMenuItem=(attr,label)=>`<button type="button" ${attr}>${label}</button>`
 // 그 조직 메뉴는 상세 맨 위 쟁의 단계 줄 오른쪽 ⋯(#wdOrgMore, workplace-detail.js가 그림 → KPTUOrgMenu.open, from='detail')와
 // PC 줄 우클릭(맨 위 [열기]가 더 붙음, 화면 메뉴와 함께)에서 연다. 쟁의 단계는 상세의 단계 줄에서 바로 고친다(메뉴 줄 없음).
 let menuFrom='screen';
-// ORGM1(2026-12-09 사용자 결정, 요청 3940번): 화면 ⋯ = [새 담당조직 · 목록 구분 만들기] ─ [쟁의 단계 관리 · 첨부 파일 저장 폴더… · '연락 없는 조직' 기준]
-// ─ [여러 개 선택 · 휴지통]. 글자는 menu-words.mjs ORG_MENU_WORDS 한 곳. 빈 칸 묶음은 구분선 없이 건너뛴다(구분선 두 줄 겹침 없음).
+// ORGM1(2026-12-09 사용자 결정, 요청 3940번): 화면 ⋯ = [새 담당조직 · 목록 구분 만들기] ─ [설정…] ─ [여러 개 선택 · 휴지통].
+// MNU2(요청 #3791 ⑤): 설정성 세 줄(쟁의 단계 관리·첨부 파일 저장 폴더…·'연락 없는 조직' 기준)은 [설정…] 하위 창(공용 고르기 창 choice-sheet.js — 읽을 거리 [수집 설정…]·자료실 [폴더 설정…]과 같은 부품) 하나에 있다. 글자는 menu-words.mjs ORG_MENU_WORDS 한 곳. 빈 칸 묶음은 구분선 없이 건너뛴다(구분선 두 줄 겹침 없음).
 // 옛 [부서 묶음 만들기]·[노조 묶음 만들기]와 목록 아래 접힌 '내 묶음' 칸은 화면에서 내렸다(메뉴 줄·칸·코드째, 서버 app_collab_* 함수·권한·자료는 그대로).
 const SEP='<hr class="so-menu-sep" role="separator">';
 const joinParts=parts=>parts.filter(Boolean).join(SEP);
 function screenMenuHtml(){return joinParts([
  (isAdmin()?soMenuItem('data-so-add-org',word('새 담당조직')):'')+soMenuItem('data-so-add-group',OW.newSection),
- soMenuItem('data-so-stage-manage',word('쟁의 단계 관리'))+soMenuItem('data-so-files-parent',ORG_FILES_FOLDER_ITEM)+quietItems(),
+ soMenuItem('data-so-settings aria-haspopup="dialog"',ORG_SETTINGS_ITEM),
  (!isAdmin()||!pickableIds().length?'':soMenuItem('data-so-pick-start',OW.pick))+trashItem()])}
 // S71-35: '담당 조직에서 제외'/'담당 조직으로 추가'는 이름을 [보관]/[꺼내기]로 맞췄다(용어 기준표 '보관', 같은 값 org_order.hidden·같은 함수).
 const isArchived=o=>!!o&&!!window.KPTUOrganizationOrder?.PICKER_EXCLUDED?.includes(o.name);
@@ -153,7 +153,22 @@ function bindSwipe(box){if(!box||soSwipeBox===box)return;soSwipeBox=box;import('
  select:{attr:'data-so-org',open:el=>{const id=el.dataset.soOrg;void startPick().then(()=>togglePick([id],null)).catch(err=>console.error('org pick',err))}}})).catch(err=>{if(soSwipeBox===box)soSwipeBox=null;console.error('org swipe',err)})}
 function mountQuiet(){if(soQuietFlight)return;soQuietEl=document.createElement('section');soQuietEl.className='so-quiet';soQuietEl.dataset.teamQuiet='';soQuietEl.hidden=true;soQuietEl.setAttribute('aria-labelledby','orgQuietTitle');placeQuiet(document.querySelector('#soOrganizationList'),picking());
  soQuietFlight=import('./org-quiet.js').then(({mountOrgQuiet})=>mountOrgQuiet(soQuietEl,{rt})?.refresh()).catch(err=>{soQuietFlight=null;console.warn('org quiet load',err?.message||err)})}
-function quietItems(){if(!quietShown||!quietMod)return '';const now=quietMod.weeksOf(window.KPTUViewPrefs?.get?.('quiet_weeks'));return '<div class="so-menu-label" id="soQuietLabel">'+esc(word("'연락 없는 조직' 기준"))+'</div><span class="ds-seg so-quiet-seg" role="group" aria-labelledby="soQuietLabel">'+quietMod.WEEK_CHOICES.map(w=>`<button type="button" class="ds-seg-btn" data-so-quiet="${w}" aria-pressed="${now===w}">${w?w+'주':'끄기'}</button>`).join('')+'</span>'}
+// MNU2: [설정…] 창 안 줄들. 쟁의 단계 관리·첨부 파일 저장 폴더… 는 누르면 창이 닫힌 뒤 예전 메뉴 줄과 같은 길로 그 창을 연다. '연락 없는 조직' 기준 [2주|3주|4주|6주|끄기]는 창 안 한 줄(통화·텔레그램 수집이 있는 작업공간만).
+const setRow=(value,label,extra='')=>`<button type="button" class="home-choice-row" style="--home-choice-depth:0" data-depth="0" data-sheet-value="${value}" data-so-set="${value}"${extra}><span class="home-choice-name">${esc(label)}</span></button>`;
+function quietSeg(){if(!quietShown||!quietMod)return '';const now=quietMod.weeksOf(window.KPTUViewPrefs?.get?.('quiet_weeks'));return '<div class="so-menu-label" id="soQuietLabel">'+esc(word("'연락 없는 조직' 기준"))+'</div><span class="ds-seg so-quiet-seg" role="group" aria-labelledby="soQuietLabel">'+quietMod.WEEK_CHOICES.map(w=>`<button type="button" class="ds-seg-btn" data-sheet-value="quiet:${w}" data-so-quiet="${w}" aria-pressed="${now===w}">${w?w+'주':'끄기'}</button>`).join('')+'</span>'}
+const settingsHtml=()=>setRow('stage',word('쟁의 단계 관리'))+setRow('files',ORG_FILES_FOLDER_ITEM)+quietSeg();
+let setSheet=null;
+async function openOrgSettings(trigger){
+ const {createChoiceSheet}=await import('./choice-sheet.js');
+ setSheet||=createChoiceSheet({id:'soSetSheet',titleId:'soSetSheetTitle',historyKey:'kptuOrgSettings',canOpen:()=>!!document.querySelector('#soTeamMore'),choices:async()=>{},
+  render:()=>({title:OW.settings,html:settingsHtml()}),
+  onSelect:(kind,value)=>{
+   if(value.startsWith('quiet:')){setQuiet(Number(value.slice(6)));return}
+   const at=trigger?.isConnected?trigger:document.querySelector('#soTeamMore');
+   if(value==='stage')queueMicrotask(()=>setSheet.close().then(()=>stageMod?.openStageManager({workspaceId:soWorkspace,rt,trigger:at,orgNames:()=>new Map(soOrganizations.map(o=>[o.id,o.name]))})));
+   else if(value==='files')queueMicrotask(()=>setSheet.close().then(()=>import('./org-files-folder.js').then(m=>m.chooseOrgFilesParent(at,rt)).catch(()=>notify('자료를 확인하지 못했어요. 다시 시도해 주세요.',{error:true}))))}});
+ return setSheet.open('settings',trigger);
+}
 async function quietReady(){try{const [{myFeatures},m]=await Promise.all([import('./my-features.js'),import('./org-quiet-model.mjs')]);quietMod=m;const f=await myFeatures(rt);quietShown=f.includes('calls')||f.includes('telegram')}catch{quietShown=false}}
 function setQuiet(w){const prefs=window.KPTUViewPrefs;if(!prefs?.set||!quietMod)return;prefs.set('quiet_weeks',w,{rejectable:true});void prefs.flush?.();window.dispatchEvent(new CustomEvent('kptu:quiet-weeks-changed'));toast(w?word`'연락 없는 조직' 기준을 ${w}주로 바꿨어요.`:word("'연락 없는 조직' 줄을 껐어요."))}
 window.addEventListener('kptu:view-prefs-rejected',e=>{if(!e.detail?.paths?.includes('quiet_weeks'))return;notify('서버가 아직 이 기준을 받지 못해 이전 값으로 되돌렸어요.',{error:true});window.dispatchEvent(new CustomEvent('kptu:quiet-weeks-changed'))});
@@ -172,11 +187,10 @@ async function installStageMenu(trigger,org=null,from=org?'ctx':'screen'){
    if(button.matches('[data-so-row-delete]')){void removeOrg(id);return}
    if(button.matches('[data-so-pick-start]')){void startPick().catch(err=>console.error('org pick',err));return}
    if(button.matches('[data-so-trash]')){const at=active.trigger;import('./org-record-trash.js').then(m=>m.openOrgRecordTrash({trigger:at,rt})).catch(()=>notify('휴지통을 불러오지 못했어요.',{error:true}));return}
-   if(button.matches('[data-so-quiet]')){setQuiet(Number(button.dataset.soQuiet));return}
+   if(button.matches('[data-so-settings]')){void openOrgSettings(active.trigger);return}
    if(button.matches('[data-so-add-group]')){openGroupEdit(null,active.trigger);return}
    if(button.matches('[data-so-add-org]')){openEdit(null,{trigger:active.trigger});return}
-   // ORG-기록자료폴더(명진 11/24): 모으는 폴더 바꾸기 — org-files-folder.js. 지난 자료 모으기는 처음 정할 때 저절로(S70-29, 메뉴 줄 지움).
-   if(button.matches('[data-so-files-parent]')){const at=active.trigger;import('./org-files-folder.js').then(m=>m.chooseOrgFilesParent(at,rt)).catch(()=>notify('자료를 확인하지 못했어요. 다시 시도해 주세요.',{error:true}));return}
+   // ORG-기록자료폴더(명진 11/24): 모으는 폴더 바꾸기 — org-files-folder.js([설정…] 창 줄). 지난 자료 모으기는 처음 정할 때 저절로(S70-29, 메뉴 줄 지움).
    stageMod.openStageManager({workspaceId:soWorkspace,rt,trigger:active.trigger,orgNames:()=>new Map(soOrganizations.map(o=>[o.id,o.name]))})}});
  menuOrg=org;menuFrom=org?from:'screen';stageMenu.open(trigger);
 }
