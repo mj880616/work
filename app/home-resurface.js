@@ -72,7 +72,7 @@ export function mountHomeResurface({host, rt, today, scope, isOff}) {
         const text = oneLine(m.quote || m.body);
         if (!text) continue;
         items.push({key: itemKey('m', m.id), source: `${m.target_type}:${m.target_id}`, type: m.target_type, id: m.target_id, text, memo: m.quote ? oneLine(m.body) : '',
-          title: oneLine(m.target_title), day: thModel.shortDay(m.created_at), color: memoLines.memoColorClass(m), memoRow: m});
+          title: oneLine(m.target_title), day: thModel.shortDay(m.created_at), color: memoLines.memoColorClass(m, hls), memoRow: m});
       }
       // 지운 원문·가족 노트 빼기(원문 종류마다 id만 읽는다 — 내 작업공간·소유자 RLS 그대로).
       const byType = new Map();
