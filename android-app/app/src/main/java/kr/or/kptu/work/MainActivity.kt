@@ -235,10 +235,48 @@ class MainActivity : ComponentActivity() {
         if (message != null) ui.post { if (alive) postUp(message) }
     }
 
+    /** 요청 #4304: 카메라로 찍은 사진을 담을 임시 파일(앱 캐시 capture/). 찍기를 취소하면 지운다. */
+    private var captureFile: java.io.File? = null
+
     private val fileChooser = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val callback = fileCallback ?: return@registerForActivityResult
         fileCallback = null
-        callback.onReceiveValue(pickedUris(result.resultCode, result.data))
+        val shot = captureFile
+        captureFile = null
+        val data = result.data
+        // 카메라로 찍으면 결과 data가 비어 있고(찍은 곳은 우리가 준 임시 파일), 고르기에서 고르면 data에 주소가 온다.
+        val picked = pickedUris(result.resultCode, data)
+        if (picked != null) {
+            shot?.delete()
+            callback.onReceiveValue(picked)
+        } else if (shot != null && result.resultCode == android.app.Activity.RESULT_OK && shot.length() > 0) {
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.shareout", shot)
+            callback.onReceiveValue(arrayOf(uri))
+        } else {
+            shot?.delete()
+            callback.onReceiveValue(null)
+        }
+    }
+
+    /** 요청 #4304: 사진 칸이면 [카메라 촬영] + [사진·파일 고르기]를 한 창에. 사진이 아닌 칸은 지금 그대로. 카메라 권한 선언이 없어(ACTION_IMAGE_CAPTURE만) 권한 요청도 없다. */
+    private fun buildChooserIntent(params: WebChromeClient.FileChooserParams): Intent {
+        val pick = params.createIntent().addCategory(Intent.CATEGORY_OPENABLE)
+        if (!FileChooserRules.isImageRequest(params.acceptTypes)) return pick
+        val camera: Intent = (try {
+            val dir = java.io.File(cacheDir, "share-out/capture").apply { mkdirs() }
+            // 오래 남은 임시 사진은 새로 찍기 전에 치운다.
+            dir.listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > 60 * 60 * 1000L) it.delete() }
+            val file = java.io.File(dir, FileChooserRules.captureFileName(System.currentTimeMillis()))
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.shareout", file)
+            val shoot = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (shoot.resolveActivity(packageManager) == null) null else { captureFile = file; shoot }
+        } catch (_: Exception) { null }) ?: return pick
+        val first = FileChooserRules.cameraFirst(params.isCaptureEnabled)
+        val main = if (first) camera else pick
+        val other = if (first) pick else camera
+        return Intent.createChooser(main, null).putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(other))
     }
 
     /**
@@ -398,11 +436,12 @@ class MainActivity : ComponentActivity() {
                 fileCallback?.onReceiveValue(null)
                 fileCallback = callback
                 return try {
-                    val chooser = params.createIntent().addCategory(Intent.CATEGORY_OPENABLE)
-                    fileChooser.launch(chooser)
+                    fileChooser.launch(buildChooserIntent(params))
                     true
                 } catch (_: Exception) {
                     fileCallback = null
+                    captureFile?.delete()
+                    captureFile = null
                     callback.onReceiveValue(null)
                     true
                 }
