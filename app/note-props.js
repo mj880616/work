@@ -38,29 +38,50 @@ export function notePropsHtml(entries, {more = false} = {}) {
 }
 // 속성 줄 한 덩어리를 그리고 고침을 받는다. 같은 상자에 다시 불러도 듣기는 한 번(on* 칸에 둔다).
 // opts: {entries, note, save(props) → Promise(저장 성공이면 끝, 실패면 throw), more, onMore()}
+// 저장 중에 다른 칸을 또 고치면(빠른 연속 고침) 버리지 않고 줄 세운다: 앞 저장이 끝나면 그때의 노트(부르는 쪽이 다시 그리며 넘긴 note — 새 판·앞 값 포함)
+// 위에 이어서 저장한다. 줄 선 값은 다시 그려도 칸에 그대로 보인다. 상태는 box 한 곳(다시 그려도 같은 box)에 둔다.
+// 앞 저장이 실패하면(그사이 바뀜 등) 줄 선 값도 버린다 — 부르는 쪽이 알리고 저장된 값으로 다시 그린다.
 export function paintNoteProps(box, {entries, note, save, more = false, onMore = () => {}}) {
   if (!box) return;
   const html = notePropsHtml(entries, {more});
   box.innerHTML = html; box.hidden = !html;
-  if (!html) return;
-  const propOf = id => entries.find(e => e.prop.id === id)?.prop || null;
-  let saving = false;
+  const st = box._np || (box._np = {saving: false, queue: new Map(), inflight: new Map()});
+  st.note = note; st.save = save; st.entries = entries;
+  if (!html) { st.queue.clear(); return; }
+  const propOf = id => st.entries.find(e => e.prop.id === id)?.prop || null;
+  const showTag = (input, prop, value) => {
+    if (prop.type !== 'select' && prop.type !== 'status') return; // 꼬리표를 먼저 바꿔 보인다(실패하면 다시 그림)
+    const tag = input.closest('.np-pick')?.querySelector('[data-np-tag]'), opt = optionOf(prop, value);
+    if (tag) { tag.textContent = opt?.name || '비움'; tag.classList.toggle('is-empty', !opt); if (opt?.color) tag.dataset.fc = String(opt.color); else delete tag.dataset.fc; }
+  };
+  // 줄 선 값은 다시 그린 칸에도 보이게(저장 전이라 서버 값으로 되돌아가 보이지 않게).
+  for (const [id, value] of st.queue) {
+    const input = box.querySelector(`[data-np-in="${CSS.escape(id)}"]`), prop = propOf(id); if (!input || !prop) continue;
+    if (prop.type === 'check') input.checked = value === true;
+    else if (prop.type === 'select' || prop.type === 'status') input.value = value || '';
+    else input.value = prop.type === 'number' ? numberText(value) : (value ?? '');
+    showTag(input, prop, value);
+  }
+  const run = async changes => {
+    st.saving = true; st.inflight = new Map(changes); box.setAttribute('aria-busy', 'true');
+    let ok = false;
+    try { let props = st.note.props; for (const [id, value] of changes) props = setValue(props, id, value); await st.save(props); ok = true; }
+    catch { st.queue.clear(); /* 부르는 쪽이 알리고 다시 그린다 */ }
+    finally { st.saving = false; st.inflight = new Map(); box.removeAttribute('aria-busy'); }
+    if (ok && st.queue.size) { const next = [...st.queue]; st.queue.clear(); await run(next); }
+  };
   const commit = async input => {
-    const prop = propOf(input.dataset.npIn); if (!prop || saving) return;
+    const prop = propOf(input.dataset.npIn); if (!prop) return;
     let value;
     if (prop.type === 'check') value = input.checked ? true : null;
     else if (prop.type === 'select' || prop.type === 'status') value = input.value || null;
     else { const r = parseInput(prop, input.value); if (!r.ok) { input.setCustomValidity(r.message); input.reportValidity(); return; } input.setCustomValidity(''); value = r.value; }
-    const before = note.props?.[prop.id] ?? null;
+    // 비교 기준: 줄 선 값 → 지금 저장 중인 값 → 노트 값(같은 값 change가 두 번 와도 두 번 저장하지 않게).
+    const before = st.queue.has(prop.id) ? st.queue.get(prop.id) : st.inflight.has(prop.id) ? st.inflight.get(prop.id) : st.note.props?.[prop.id] ?? null;
     if (before === value || (before === null && value === null)) { if (prop.type === 'number') input.value = numberText(before); return; }
-    if (prop.type === 'select' || prop.type === 'status') { // 꼬리표를 먼저 바꿔 보인다(실패하면 다시 그림)
-      const tag = input.closest('.np-pick')?.querySelector('[data-np-tag]'), opt = optionOf(prop, value);
-      if (tag) { tag.textContent = opt?.name || '비움'; tag.classList.toggle('is-empty', !opt); if (opt?.color) tag.dataset.fc = String(opt.color); else delete tag.dataset.fc; }
-    }
-    saving = true; box.setAttribute('aria-busy', 'true');
-    try { await save(setValue(note.props, prop.id, value)); }
-    catch { /* 부르는 쪽이 알리고 다시 그린다 */ }
-    finally { saving = false; box.removeAttribute('aria-busy'); }
+    showTag(input, prop, value);
+    if (st.saving) { st.queue.set(prop.id, value); return; }
+    await run([[prop.id, value]]);
   };
   box.onchange = event => { const input = event.target.closest?.('[data-np-in]'); if (input) void commit(input); };
   box.onkeydown = event => {

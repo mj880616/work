@@ -107,6 +107,9 @@ test('excluded forever: no function names diary, basket, work journal, call, tra
     // IMG1(20261210180000_mcp_record_get_attachments): 같은 쓰기 함수를 같은 서명·같은 권한으로 다시 만들어 web2_record_get에 첨부 목록(이름·종류·Drive ID)만 더함
     // (시험은 tests/auth-handoff/mcp-claude-write-db.test.mjs IMG1 절). 새 app_mcp_ 함수는 만들지 않는다.
     && f !== '20261210180000_mcp_record_get_attachments.sql'
+    // TRASH-사업기록 ②(20261212003000_project_record_trash_db): 같은 되돌리기 함수를 같은 서명·같은 권한으로 바꿔 사업 기록 줄 '만들기' 되돌리기를 휴지통으로
+    // (시험은 tests/auth-handoff/project-record-trash-db.test.mjs). 새 app_mcp_ 함수는 만들지 않는다.
+    && f !== '20261212003000_project_record_trash_db.sql'
     && /function (public|private)\.app_mcp_/.test(readFileSync(`supabase/migrations/${f}`, 'utf8')));
   assert.deepEqual(others, []);
 });

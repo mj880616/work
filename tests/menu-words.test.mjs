@@ -104,3 +104,28 @@ test('MN4 전수: 메뉴 단추 글자 끝 꺾쇠가 화면 코드에 없다', (
   }
   assert.deepEqual(hits, []);
 });
+
+// MU2-5(가-5, 2026-12-08 사용자 결정 5번): 설정성 항목 → 하위 창 하나. 읽을 거리 머리 ⋯ = [지금 채우기][수집 설정…][숨긴 글],
+// 수집 설정 줄은 창 안(관심 주제 후보가 있으면 한 줄 더). 자료실 폴더 ⋯ 설정 줄 3 → [폴더 설정…] 1(창 안 켜고 끄는 줄).
+test('MU2-5 읽을 거리 머리 ⋯ 3줄 · [수집 설정…] 하위 창 — MN1~MN4', async () => {
+  const {OS_HEAD_MENU, OS_SET_ACT, osSetItems} = await import('../app/outside-statements-model.mjs');
+  assert.deepEqual(OS_HEAD_MENU.map(it => it.label), ['지금 채우기', '수집 설정…', '숨긴 글']);
+  assert.deepEqual(menuRuleIssues(OS_HEAD_MENU), []);
+  assert.equal(OS_HEAD_MENU.find(it => it.popup)?.act, OS_SET_ACT);
+  assert.deepEqual(osSetItems(0).map(it => it.label), ['단체 켜고 끄기', '언론 매체 켜고 끄기', '키워드 수정', '별표 폴더', '관심 주제']);
+  assert.deepEqual(osSetItems(2).map(it => it.label).at(-1), '관심 주제 후보 2');
+  assert.equal(osSetItems(2).at(-1).act, 'interests');
+  for (const n of [0, 3]) assert.deepEqual(menuRuleIssues(osSetItems(n)), []);
+});
+test('MU2-5 자료실 폴더 ⋯ 설정 줄 → [폴더 설정…] 하위 창', async () => {
+  const {FOLDER_SET_MENU, folderSetItems, RECEIVE_MENU} = await import('../app/library-receive.js');
+  assert.equal(FOLDER_SET_MENU, '폴더 설정…');
+  assert.deepEqual(menuRuleIssues([{label: FOLDER_SET_MENU, popup: true}, {label: '삭제'}]), []);
+  assert.deepEqual(folderSetItems({}), []);
+  const all = folderSetItems({receive: {on: true}, weekly: [{kind: 'personal', on: false, label: '내 주간 보고 저장 폴더'}, {kind: 'confirmed', on: true, label: '팀 보고 취합 저장 폴더'}]});
+  assert.deepEqual(all.map(it => [it.act, it.label, it.on]), [['receive', RECEIVE_MENU, true], ['weekly-personal', '내 주간 보고 저장 폴더', false], ['weekly-confirmed', '팀 보고 취합 저장 폴더', true]]);
+  // 폴더 메뉴 코드에는 설정 줄을 직접 그리지 않는다(창 하나).
+  const src = read('app/library-folders.js');
+  assert.ok(!/data-lu-folder-action="\$\{action\}"|data-lu-folder-action="receive"|toggleLine\(/.test(src));
+  assert.ok(src.includes('data-lu-folder-action="settings"'));
+});

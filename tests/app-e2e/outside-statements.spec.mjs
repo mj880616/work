@@ -304,7 +304,7 @@ for (const width of [412, 884, 1280]) {
 
     // ⋯ → 단체 켜고 끄기: 카탈로그 단체마다 켬/끔 + 상태(마지막 읽은 시각·막힘). 위 줄·탭 줄은 감춘다.
     await page.locator('.sf-tools [data-os-more]').click();
-    await page.locator('#osMenu').getByRole('button', { name: '단체 켜고 끄기' }).click();
+    await page.locator('#osMenu').getByRole('button', { name: '수집 설정…' }).click(); await page.locator('#osSetSheet').getByRole('button', { name: '단체 켜고 끄기', exact: true }).click(); // MU2-5: 수집 설정 줄은 [수집 설정…] 하위 창 안
     const sw = key => root(page).locator(`[data-os-source="${key}"]`);
     await expect(sw('kctu')).toBeVisible();
     await expect(page.locator('.sf-tools [data-nw-media]')).toBeHidden();
