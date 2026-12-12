@@ -842,13 +842,13 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     bar.hidden = false;
     const ownMore = !bar.querySelector('.nb-bar-main [data-nb-bar-open="more"]').hidden; // 접기와 상관없이 [더 보기]가 제 일(상자 [더 보기] 줄)로 보이나
     foldBar(tg, ownMore, false); // 기억한 폭으로 미리 접고(재지 않음) → 막대를 세우며 한 번 잰다
-    positionBar(el);
-    if (foldBar(tg, ownMore, true)) positionBar(el); // 잰 폭이 기억과 달라 접기가 바뀐 드문 때만 다시 세운다
+    positionBar(el, () => foldBar(tg, ownMore, true)); // 막대를 세우며 잰 김에(자리를 쓰기 전) 폭을 확인 — 기억과 달라 접기가 바뀐 드문 때만 다시 세운다
   }
-  function positionBar(el) {
+  function positionBar(el, check = null) {
     bar.style.left = '0px'; // 지난 자리가 남은 폭을 줄여 막대가 접히지 않게, 판 왼쪽 끝에서 잰 폭으로 자리를 정한다(B29 한 줄)
     // S70-77: 막대는 연결점 동그라미(잡는 범위까지)를 가리지 않게 그 바깥에 선다 — 폰에서 위·아래 동그라미를 막대가 덮어 선을 못 긋던 것.
     const sr = scroll.getBoundingClientRect(), r = reachRect(el), bw = bar.offsetWidth, bh = bar.offsetHeight;
+    if (check?.()) { positionBar(el); return; }
     let left = Math.max(4, Math.min(sr.width - bw - 4, r.left - sr.left + r.width / 2 - bw / 2));
     let top = r.top - sr.top - bh - 4; if (top < 4) top = r.bottom - sr.top + 4;
     top = Math.min(top, sr.height - bh - 4);
