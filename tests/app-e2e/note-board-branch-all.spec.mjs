@@ -117,6 +117,9 @@ test('B6 PC: [+ 주제] 없음 · [+ 상자] 한 번에 새 상자 · 도형 ▾
 
 test('B6 PC: 노트 카드·사진 카드에서 Tab = 기본 상자 하위(parent_note) · 가지 상자를 카드 위에 끌어 놓으면 그 카드 아래 가지 · 카드를 옮기면 가지도 따라감 · 떠 있는 상자 ↔ 카드는 자리 바꾸기 (1280)', async ({ page }) => {
   const { errors, textRows, rows } = await fixture(page, 1280, { photo: true, seed: [{ id: 'free', board_id: BID, body: '떠 있는 상자', x: 360, y: 640 }] });
+  // 카드 Tab은 서버 상자 칸 확인(branchReady)이 끝나야 받는다. 그 확인은 상자 목록과 같은 답으로 오므로, 상자가 그려진 뒤에 누른다
+  // (카드만 보고 바로 누르면 확인 전이라 브라우저 기본 Tab으로 초점만 넘어가던 경합).
+  await expect(node(page, '떠 있는 상자')).toBeVisible();
   // 노트 카드: 초점 + Tab.
   await page.locator(`[data-nb-card="${NOTE}"] .nb-open`).focus();
   await page.keyboard.press('Tab');
