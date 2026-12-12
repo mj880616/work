@@ -9,6 +9,8 @@ export const TRASH_KINDS = Object.freeze(['project', 'organization', 'report', '
 export const TRASH_KIND_LABEL = Object.freeze({project: brandWord('사업영역'), organization: brandWord('담당조직'), report: brandWord('사업 보고'), library_folder: '업무 자료 폴더', note: '노트·잊지 말기', share_page: '공유 페이지', org_record: brandWord('조직 기록'), project_record: brandWord('사업 기록'), reading: '저장한 글'});
 // TRASH-저장한글(이슈 #3636 4단계): 저장한 글 휴지통(종류 reading)은 저장한 글 화면 폴더 나무 맨 아래 '휴지통 N' 창에만 보인다(사업 관리 보관 창 [휴지통] 탭의 TRASH_KINDS에는 넣지 않음).
 export const READING_TRASH_KIND = 'reading';
+// 저장한 글 휴지통의 C15 우클릭 이름·창 뒤로가기 칸 이름(화면과 휴지통 창이 함께 쓴다 — 화면은 창 모듈을 첫 그림에 부르지 않는다).
+export const READING_TRASH_KEY = 'reading-trash';
 
 // 판정은 목록 호출 결과 하나로 한다. ready = 목록을 받음(함수가 있음), missing = 함수 없음(DB 미적용), failed = 그 밖의 실패.
 export const TRASH_STATE = Object.freeze({ UNKNOWN: 'unknown', READY: 'ready', MISSING: 'missing', FAILED: 'failed' });
