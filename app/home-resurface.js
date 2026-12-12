@@ -55,7 +55,7 @@ export function mountHomeResurface({host, rt, today, scope, isOff}) {
     // 받는 사이 로그인한 사람·작업공간이 정해지거나 바뀌었으면(첫 화면 준비 중) 그 사람 것으로 다시 받는다 — '받는 중'에 멈추지 않게.
     const stale = () => { if (seq !== S.seq) return true; if (key !== scope()) { void load(); return true; } return false; };
     try {
-      const [th, store, data, model, thModel] = await Promise.all([import('./text-highlights.js'), import('./memo-store.js'), import('./memo-data.js'), import('./memo-model.mjs'), import('./text-highlights-model.mjs')]);
+      const [th, store, data, model, thModel, memoLines] = await Promise.all([import('./text-highlights.js'), import('./memo-store.js'), import('./memo-data.js'), import('./memo-model.mjs'), import('./text-highlights-model.mjs'), import('./memo-lines.js')]);
       const [hls] = await Promise.all([th.loadHighlights(), store.loadMemos()]);
       if (stale()) return;
       const memos = store.memoState().ready ? store.memosNow() : [];
@@ -72,7 +72,7 @@ export function mountHomeResurface({host, rt, today, scope, isOff}) {
         const text = oneLine(m.quote || m.body);
         if (!text) continue;
         items.push({key: itemKey('m', m.id), source: `${m.target_type}:${m.target_id}`, type: m.target_type, id: m.target_id, text, memo: m.quote ? oneLine(m.body) : '',
-          title: oneLine(m.target_title), day: thModel.shortDay(m.created_at), color: '', memoRow: m});
+          title: oneLine(m.target_title), day: thModel.shortDay(m.created_at), color: memoLines.memoColorClass(m), memoRow: m});
       }
       // 지운 원문·가족 노트 빼기(원문 종류마다 id만 읽는다 — 내 작업공간·소유자 RLS 그대로).
       const byType = new Map();
