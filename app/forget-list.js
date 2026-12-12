@@ -96,8 +96,7 @@ export function openForgetSend(trigger, {send = [], hint = '', onPick = () => {}
 // host: 줄을 그릴 <ul>(바깥 칸은 notice-box 'list' 톤). statusEl: 목록 아래 상태 줄.
 // updates(): {loading, items:[{id, at, body, meta, below, tail, attrs, open}]} — basket.js가 처리 전(미분류) 업데이트 줄 재료를 준다.
 // onUpdateAct(id, act, button): 업데이트 줄 버튼(task·event·note·note-work·note-family·done·noted·dismissed).
-// radarPromises(): 찾기가 돌려준 상대 약속(저장하지 않음, todo-radar.js) — 처리 전 맨 아래 같은 줄로, 버튼은 [원장으로](쓰기요청 글 복사) 하나. 세지 않는다.
-export function mountForgetList(host, {rt = window.KPTURuntime, win = window, statusEl = null, updates = () => ({loading: false, items: []}), onUpdateAct = () => {}, radarPromises = () => [], openSource = () => {}, updateCount = () => null} = {}) {
+export function mountForgetList(host, {rt = window.KPTURuntime, win = window, statusEl = null, updates = () => ({loading: false, items: []}), onUpdateAct = () => {}, openSource = () => {}, updateCount = () => null} = {}) {
   if (!host) return null;
   let rows = [], cState = 'loading', notes = [], fOn = false, fWs = '', run = 0, status = '', scope = radarScope(rt);
   let query = ''; // S70-57 UI-메뉴별검색: '잊지 말기에서 찾기' 글자(맨 위 칸, basket.js가 setQuery로 넘김). 메모리만, 거르기는 아래 items() 한 곳.
@@ -173,10 +172,7 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     const sorted = [...newestFirst(stars), ...newestFirst(out)];
     // 상대 약속: 맨 아래(시각 없음). 세지 않는다(상대가 할 일).
     // S61-11 FORGET-요청방향 2단계(명진 11/13 05:19): 내가 남에게 부탁해 상대가 하기로 한 일은 어느 길에서 왔든 여기 한 곳에 모은다. 꼬리표 = '상대 약속 · 출처'.
-    // - 챙길 것 찾기가 돌려준 약속(radarPromises, 저장하지 않음): 버튼 [원장으로] 하나(그대로).
     // - 소식(통화·텔레그램, 서버 표 종류 promise): [원장으로][받음][무시] — 받음·무시는 소식 줄의 기존 상태 길(되돌리기 있음).
-    if (cState === 'ok') (radarPromises() || []).forEach((p, i) => hit(p.summary) && sorted.push({html: rowHtml({id: `p:${i}`, body: p.summary, src: `${SOURCE_TAG.promise} · ${SOURCE_TAG.todo}`,
-      meta: [RADAR_SOURCE_LABEL[p.source_kind] || '', dueLabel(p.due) ? `기한 ${dueLabel(p.due)}` : ''].filter(Boolean).join(' · '), acts: [['ledger', '원장으로']], attrs: 'data-forget-src="promise" data-inbox-promise'})}));
     if (nOn) for (const r of promiseNews(news)) {
       const label = newsText(r);
       if (!hit(label)) continue;
@@ -498,9 +494,7 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     if (d.forgetSource) { const c = byId(d.forgetSource); if (c) openSource(c); return; }
     const act = b.dataset.nbxAct, row = b.closest('[data-nbx-row]')?.dataset.nbxRow || '';
     if (!act || !row) return;
-    const [kind, id] = [row.slice(0, 1), row.slice(2)];
-    if (kind !== 'p') { rowAct(row, act, b); return; }
-    if (act === 'ledger') { const p = (radarPromises() || [])[Number(id)]; if (p) void copyText(ledgerRequestText(p)).then(ok => say(ok ? '원장에 넣을 약속 문구를 복사했어요.' : '복사하지 못했어요.')); }
+    rowAct(row, act, b);
   });
   statusEl?.addEventListener('click', event => {
     if (event.target.closest?.('[data-forget-retry]')) { cState = 'loading'; paint(); void loadCandidates(); }

@@ -361,6 +361,80 @@ test('tg archive db: plan, dry-run, apply, table boundary, collector column gran
    assert.deepEqual((await get(delegated(),theirs,{doc:true})).records,[]);
   });
 
+  // MCX 가림풀기(20261212180000, 사용자 결정 2026-12-12 17:04 "풀어 / 켜 그냥"): 가림 도우미를 '그대로 돌려줌'으로, 가족 기능 작업공간의 기존 설정 행 가족 방 스위치를 켬.
+  // 지키는 것: 숫자가 저장된 원문 그대로 나옴(전화번호 포함), 가족 기능이 없는 작업공간·이미 켠 줄·설정 행 없는 작업공간·주인이 둘인 작업공간은 그대로,
+  // 남의 작업공간 글은 여전히 안 보임, 되돌리기는 이번에 켠 줄만 끄고 가림을 되살림(카탈로그·사전 확인이 적용 전과 같음).
+  await t.test('MCX unmask: plan, dry-run, apply, numbers come as stored, family switch on only for family workspaces, other workspaces unchanged, rollback',async()=>{
+   await clearLog();
+   const uVersion='20261212180000',uStem=uVersion+'_mcp_tg_unmask_family_on';
+   const uMig=await read('supabase/migrations/'+uStem+'.sql');
+   const [uPre,uPost,uSnap,uRollback,uSummary]=await Promise.all(['precheck.sql','postcheck.sql','snapshot.sql','rollback.sql','summary.md'].map(k=>read('docs/'+uStem+'.'+k)));
+   const uRun=(mode,id)=>runMigrationPlan(prepareMigration({mode,version:uVersion,runId:id,root}),query,{saveSnapshot:async()=>{}});
+   for(const sql of [uPre,uPost,uSnap])assert.equal(checkSQL(sql).baselineNull,false);
+   for(const mode of ['apply','dry-run']){const plan=prepareMigration({mode,version:uVersion,runId:'1',root});assert.equal(plan.rules,'expanded',JSON.stringify(plan.reason||''));
+    assert.equal(plan.flow,'full');assert.equal(plan.functions.length,1);assert.deepEqual(plan.targets,['app_mcp_settings']);}
+   assert.match(toDryRun(uMig),/rollback;\s*$/);
+   const lines=uSummary.trim().split('\n');assert.equal(lines.length,3);['무엇이 바뀌나:','잘못되면:','되돌리는 법:'].forEach((p,i)=>assert.ok(lines[i].startsWith(p)));
+   const code=uMig.replace(/--.*$/gm,'');
+   assert.doesNotMatch(code,/\bto (anon|public)\b|security definer|disable row level|create policy|alter policy|rtw_|app_workspace_has_feature/i);
+   assert.doesNotMatch(uMig+uPre+uPost+uSnap+uRollback,/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,'작업공간·줄 id를 파일에 쓰지 않는다');
+   // 가짜 작업공간: C(가족 기능·이미 켬), D(가족 기능·설정 행 없음), E(가족 기능·주인 둘 — 허용 판정 불가라 그대로). A는 가족 기능·꺼짐, B는 가족 기능 없음·꺼짐.
+   const WS_C='21000000-0000-4000-8000-0000000000c1',WS_D='21000000-0000-4000-8000-0000000000d1',WS_E='21000000-0000-4000-8000-0000000000e1';
+   await pool.query(`insert into public.app_workspaces(id) values ('${WS_C}'),('${WS_D}'),('${WS_E}');
+    insert into public.app_workspace_members values ('${WS_C}','10000000-0000-4000-8000-0000000000c1','owner'),('${WS_D}','10000000-0000-4000-8000-0000000000d1','owner'),
+     ('${WS_E}','10000000-0000-4000-8000-0000000000e1','owner'),('${WS_E}','10000000-0000-4000-8000-0000000000e2','owner');
+    insert into public.app_mcp_settings(workspace_id,enabled,allowed_client_id,area_family,updated_at) values ('${WS_C}',true,'${CLIENT}',true,'2026-12-01T00:00:00Z'),('${WS_E}',true,'${CLIENT}',false,'2026-12-01T00:00:00Z');
+    update public.app_mcp_settings set area_family=false where workspace_id in ('${WS_A}','${WS_B}');
+    insert into public.app_operator_features values ('${WS_A}','family'),('${WS_C}','family'),('${WS_D}','family'),('${WS_E}','family');`);
+   const state=async()=>Object.fromEntries((await pool.query('select workspace_id w,area_family f,updated_at u from public.app_mcp_settings order by 1')).rows.map(r=>[r.w,[r.f,r.u.toISOString()]]));
+   const was=await state();
+   const masked=(await search(delegated(),'교섭 결과')).records[0].excerpt;
+   for(const v of [RRN,ACCOUNT,CARD])assert.ok(!masked.includes(v),v);
+   const uBefore=(await pool.query(uSnap)).rows,uBeforeCheck=await readOnly(uPre);
+   const pre=Object.fromEntries(uBeforeCheck.map(r=>[r.item,r.value]));
+   for(const k of ['new migration absent','tg archive migration applied','tg mask matches repository','settings columns present','no row has the marker time'])assert.equal(pre[k],'예',k);
+   assert.deepEqual([pre['family settings rows off'],pre['family settings rows on'],pre['other settings rows family on']],['1','1','0']);
+   // 시험 적용은 아무것도 바꾸지 않는다.
+   const dry=await uRun('dry-run','9781');assert.equal(dry.ok,true,dry.summary);
+   assert.deepEqual((await pool.query(uSnap)).rows,uBefore);assert.deepEqual(await state(),was);
+   const apply=await uRun('apply','9782');assert.equal(apply.ok,true,apply.summary);
+   const post=Object.fromEntries((await readOnly(uPost)).map(r=>[r.item,r.value]));
+   for(const k of ['history row','tg mask returns text unchanged','tg mask invoker with fixed search_path','no family settings row left off','marked rows only in family workspaces'])assert.equal(post[k],'예',k);
+   assert.deepEqual([post['family settings rows on'],post['marked rows'],post['other settings rows family on'],post['tg mask grants']],['2','1','0',pre['tg mask grants']]);
+   const now=await state();
+   assert.equal(now[WS_A][0],true);assert.equal(now[WS_A][1],'2026-12-12T08:04:00.000Z');
+   assert.deepEqual(now[WS_B],was[WS_B],'가족 기능 없는 작업공간은 그대로');
+   assert.deepEqual(now[WS_C],was[WS_C],'이미 켠 줄은 손대지 않음');
+   assert.deepEqual(now[WS_E],was[WS_E],'주인이 둘인 작업공간은 그대로');
+   assert.equal(now[WS_D],undefined,'설정 행을 새로 만들지 않음');
+   assert.equal((await uRun('apply','9783')).ok,false);
+   // 가림 없음: 도우미는 받은 글 그대로, 찾기 발췌·앞뒤 대화·문서 글자에 지어낸 번호가 그대로 나온다. 남의 글은 여전히 안 보인다.
+   const m=async v=>(await pool.query('select private.app_mcp_tg_mask($1) v',[v])).rows[0].v;
+   for(const v of ['9001011234567','900101 1234567','1234 5678 9012 3456','1234567890123456','1002-123-456789','123456-01-123456','352-1234-5678-91','110123456789',PHONE])assert.equal(await m('번호 '+v+' 끝'),'번호 '+v+' 끝',v);
+   assert.equal(await m(null),null);
+   const ex=(await search(delegated(),'교섭 결과')).records[0].excerpt;
+   for(const v of [RRN,ACCOUNT,CARD,PHONE,LANDLINE])assert.ok(ex.includes(v),v);
+   assert.doesNotMatch(ex,/\*{6}/);
+   const c=await get(delegated(),refMsg,{around:0});assert.ok(c.records[0].text.includes(RRN));
+   assert.ok((await get(delegated(),refDoc,{doc:true,page:2})).records[0].text.text.includes(ACCOUNT));
+   assert.doesNotMatch(JSON.stringify(await search(delegated(),'임금협상',{limit:30})),/남의/);
+   // 되돌리기(SQL Editor 파일): 이번에 켠 줄만 끄고 가림을 되살린다. 카탈로그·사전 확인이 적용 전과 같아 다시 적용할 수 있다.
+   await pool.query(uRollback);
+   const back=await state();
+   assert.equal(back[WS_A][0],false);assert.deepEqual(back[WS_B],was[WS_B]);assert.deepEqual(back[WS_C],was[WS_C]);assert.deepEqual(back[WS_E],was[WS_E]);
+   assert.deepEqual((await pool.query(uSnap)).rows,uBefore);
+   assert.deepEqual(await readOnly(uPre),uBeforeCheck);
+   const again=(await search(delegated(),'교섭 결과')).records[0].excerpt;
+   for(const v of [RRN,ACCOUNT,CARD])assert.ok(!again.includes(v),v);
+   await assert.rejects(pool.query(uRollback),/MCP_TG_UNMASK_ROLLBACK_BLOCKED/);await pool.query('rollback');
+   // 뒷 시험을 위해 이 시험이 더한 것만 치운다.
+   await pool.query(`delete from public.app_operator_features where feature='family';
+    delete from public.app_mcp_settings where workspace_id in ('${WS_C}','${WS_E}');
+    delete from public.app_workspace_members where workspace_id in ('${WS_C}','${WS_D}','${WS_E}');
+    delete from public.app_workspaces where id in ('${WS_C}','${WS_D}','${WS_E}');`);
+   await clearLog();
+  });
+
   await t.test('injection: instructions inside messages come back as plain values; the delegated token cannot write anything',async()=>{
    await clearLog();
    const counts=async()=>(await pool.query('select (select count(*) from public.app_tg_archive_messages)::int m,(select count(*) from public.app_notes)::int n,(select count(*) from public.app_tg_archive_files)::int f')).rows[0];

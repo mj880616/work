@@ -1447,6 +1447,8 @@ jobs:
         run: node --test tests/photo-sources.test.mjs
       - name: "Same photo once (PHO1: 같은 사진 한 장 짝 맺기·있는 곳·삭제 안내·사본 찾는 말, synthetic)"
         run: node --test tests/photo-same-photo.test.mjs
+      - name: "Phone original first (요청 4246: 폰·클라우드 같은 사진은 폰 원본 먼저·재생 실패 글 동작별, synthetic)"
+        run: node --test tests/photo-local-first.test.mjs
       - name: "Phone photo read errors (PHOTO-폰사진못읽음: 앱 실패 종류·이유 글·공용 실패 표시 이유, synthetic)"
         run: node --test tests/phone-photo-errors.test.mjs
       - name: "Phone photo original (PHOTO-폰사진선명빨리: 원본 바로·메모리 보관함·앞뒤 미리 받기 순서, synthetic)"
