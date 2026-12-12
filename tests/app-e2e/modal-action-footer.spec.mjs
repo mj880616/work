@@ -32,7 +32,9 @@ async function open(page,c,{gate=null,error="합성 저장 오류"}={}){
   if(c.id==='ciGoogleModal')await page.locator('[data-google-event="event"]').first().click();
   if(c.id==='taskModal'){
     // Retained editor has no primary navigation entry after Google Tasks became the default.
-    await page.evaluate(async()=>{await import('/app/task-layout.js');window.KPTUTaskLayout.openCreate();});
+    // 저장 단추 연결(install)은 모듈의 시작 약속(__KPTU_TASK_LAYOUT_READY__)이 끝나야 붙는다. 그 전에 열고 [저장]을 누르면
+    // 아무 일도 없어 상태 줄이 비어 있던 간헐 실패(repeat 중 1번)가 났다 — 시작 약속을 기다린 뒤 연다.
+    await page.evaluate(async()=>{await import('/app/task-layout.js');await window.__KPTU_TASK_LAYOUT_READY__;window.KPTUTaskLayout.openCreate();});
   }
   if(c.id==='gtTaskModal')await page.evaluate(()=>window.KPTUGoogleTasks.openEditor({id:'today',title:'오늘 항목',status:'needsAction',taskListId:'default'}));
   await expect(page.locator('#'+c.id)).toBeVisible();
@@ -137,4 +139,21 @@ test('input auto-zoom still releases the footer when the visual keyboard opens',
   await expect(page.locator('#eventModal .modal-action-footer')).toHaveCSS('position','static');
   await page.evaluate(()=>{Object.defineProperty(visualViewport,'height',{configurable:true,value:innerHeight/1.2});visualViewport.dispatchEvent(new Event('resize'));});
   await expect(page.locator('#eventModal .modal-action-footer')).toHaveCSS('position','sticky');
+});
+
+// 재발 방지 점검표 RC6-13(docs/design/regression-checklist.md, 요청 #4207, design-decisions 'UI-메뉴창정리'): 창 머리 닫기는
+// 테두리 없는 ✕ 하나 — 같은 부품(.modal-card) 창은 모두 같다(design-decisions '닫기 ✕'). 머리(카드 위 64px) 안 닫기 단추가 정확히 하나,
+// 글자 ×·✕ 하나(또는 그림만), 보이는 테두리 없음, 이름이 '닫기'로 끝남. 일정·구글 일정·할 일·구글 할 일 창, 폰 360·PC 1280.
+const closeLook=(page,id)=>page.evaluate(id=>{
+  const card=document.querySelector('#'+id+' .modal-card'),c=card.getBoundingClientRect();
+  const btns=[...card.querySelectorAll('button')].filter(b=>{const r=b.getBoundingClientRect();return b.checkVisibility()&&r.height>0&&r.top<c.top+64&&/닫기|close/i.test((b.getAttribute('aria-label')||'')+' '+(b.title||'')+' '+b.textContent)});
+  return btns.map(b=>{const s=getComputedStyle(b);return {text:b.textContent.trim(),label:b.getAttribute('aria-label')||'',svg:!!b.querySelector('svg'),border:['Top','Right','Bottom','Left'].some(k=>parseFloat(s['border'+k+'Width'])>0&&!/rgba\(\d+, \d+, \d+, 0\)|transparent/.test(s['border'+k+'Color']))};});
+},id);
+for(const width of [360,1280])for(const c of cases)test(`RC6-13 ${width}px ${c.id}: 창 머리 닫기는 테두리 없는 ✕ 하나`,async({page})=>{
+  await page.setViewportSize({width,height:640});await open(page,c);await top(page,c);
+  const b=await closeLook(page,c.id);
+  expect(b.length,'머리 닫기 단추 하나').toBe(1);
+  expect(/^[×✕]$/.test(b[0].text)||(b[0].svg&&!b[0].text),`✕ 하나(글자 '${b[0].text}')`).toBe(true);
+  expect(b[0].border,'테두리 없음').toBe(false);
+  expect(b[0].label,'이름은 닫기').toMatch(/닫기$/);
 });

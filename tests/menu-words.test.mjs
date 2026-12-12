@@ -129,3 +129,20 @@ test('MU2-5 자료실 폴더 ⋯ 설정 줄 → [폴더 설정…] 하위 창', 
   assert.ok(!/data-lu-folder-action="\$\{action\}"|data-lu-folder-action="receive"|toggleLine\(/.test(src));
   assert.ok(src.includes('data-lu-folder-action="settings"'));
 });
+
+// 재발 방지 점검표 RC1-08(docs/design/regression-checklist.md, 요청 #4207): 도움말 메뉴([쓰는 법]·사용법·도움말)는 숨기지 않고
+// 경로·본문까지 지웠다(HELP-쓰는법삭제 2026-12-08). 화면 코드(주석 뺀 글자)에 그 메뉴 글자가 다시 생기면 실패.
+test('RC1-08 [쓰는 법]·도움말 메뉴 글자가 화면 코드에 없다', () => {
+  const stripComments = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
+  const walk = dir => readdirSync(dir, {withFileTypes: true}).flatMap(d => {
+    const p = `${dir}/${d.name}`;
+    if (d.isDirectory()) return /^(hwp-lab|release-notes|vendor)$/.test(d.name) || /-\d+\.\d+/.test(d.name) ? [] : walk(p);
+    return /\.(m?js|html)$/.test(d.name) ? [p] : [];
+  });
+  const hits = [];
+  for (const f of walk('app')) {
+    const src = stripComments(read(f));
+    for (const m of src.matchAll(/쓰는\s?법|도움말|사용법/g)) hits.push(`${f}: ${src.slice(Math.max(0, m.index - 20), m.index + 10).replace(/\s+/g, ' ')}`);
+  }
+  assert.deepEqual(hits, []);
+});
