@@ -81,3 +81,13 @@ Edge 허용 출처에는 `https://workonplus.com` 정확히 하나만 더한다.
 그대로인 호스트: `desk.bokdoong.com`·`work.bokdoong.com/work/app/**`·`arsenal.bokdoong.com`은 지금처럼 `bokdoong.com`으로 302(그다음 위 규칙), `work.bokdoong.com` 공유 화면·about·Web1 410, `read.bokdoong.com`(읽생기, 이 Worker 밖). 폰 앱 0.5.17부터는 `bokdoong.com`·desk·work의 앱 주소를 같은 경로의 `workonplus.com`으로 바꿔 연다(`ShellRules.movedToHome`, 앱 판 올리기는 다음 릴리스).
 
 되돌리기: 이전 Worker 커밋을 다시 배포(`cloudflare-worker-deploy.yml`, `bokdoong.com`이 앱을 다시 내줌).
+
+## CC 현황판 (CC-현황판주소, 요청 #4218)
+
+| `work.bokdoong.com` 주소 | 응답 |
+| --- | --- |
+| `/cc-board` | 개발 커맨드센터 현황판. Worker가 GitHub 공개 REST로 그림(5분 캐시, 검색 제외·CSP, GET·HEAD만). Pages로 가지 않음 |
+| `/cc-board/` | `/cc-board`로 301 |
+| `/cc-board/history.json` | 개발 기록 자료(Pages 배포물 `cc-board/history.json`, 1시간 캐시) |
+
+설계·#3460 본문 구조·되돌리기: [`design/cc-board-worker.md`](design/cc-board-worker.md).

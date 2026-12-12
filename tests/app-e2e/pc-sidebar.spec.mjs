@@ -59,12 +59,12 @@ test('PC 1280: 잊지 말기 줄은 없고, [노트]는 [일정] 앞 독립 줄,
 
 // S71-29 FORGET-머리한줄 + S71-58 FORGET-처리전만 + V91-HM6(2026-12-08 사용자 "새로고침 버튼은 맨윗줄에 합쳐도되잖아"): 최신화(↻)는 PC 틀에서 맨 위 줄 찾기 칸 오른쪽
 // 단추 상자 — 화면 안에는 없고, ↻ 하나만 남던 화면 안 빈 줄·따로 된 둘째 줄·보기 단추도 없음.
-test('PC 1280: 정리함 한 화면 — 맨 위 줄 최신화, 그 아래 한 목록(칸 나눔 없음), 옛 ?pane=todo 주소도 같은 목록',async({page})=>{
+// RADAR-AI없앰(2026-12-12 사용자 결정): 맨 위 줄 최신화(↻ = 잊지 말기 다시 찾기)는 단추·상자째 없앴다.
+test('PC 1280: 정리함 한 화면 — 맨 위 줄에 ↻ 없음, 그 아래 한 목록(칸 나눔 없음), 옛 ?pane=todo 주소도 같은 목록',async({page})=>{
  const errors=await open(page,1280),basket=page.locator('#basketView');
  await openForget(page);await expect(basket).toBeVisible();
- const head=page.locator('.app-topline [data-sf-tools="forget"]'),list=basket.locator('[data-forget-section]');
- await expect(basket.locator('[data-sf-tools="forget"]')).toHaveCount(0);
- await expect(head.locator('[data-inbox-find]')).toBeVisible();await expect(head.locator('[data-inbox-find]')).toHaveAttribute('aria-label','최신화');
+ const head=page.locator('#appView > .app-topline'),list=basket.locator('[data-forget-section]');
+ await expect(page.locator('[data-sf-tools="forget"],[data-inbox-find]')).toHaveCount(0);
  await expect(basket.locator('[data-basket-more]')).toHaveCount(0);await expect(basket.locator('.forget-head,.basket-switch-row')).toHaveCount(0);
  await expect(head).toBeVisible();await expect(list).toBeVisible();
  expect((await head.boundingBox()).y).toBeLessThan((await list.boundingBox()).y);

@@ -1,12 +1,11 @@
 // JOURNAL-챙길것 1단계 + AI-서버연동 S5 (docs/design/todo-radar.md 10·11절, docs/design/ai-server.md 5.2).
 // Data side of "챙길 것": the owner-RLS candidate table app_todo_candidates (20261021075034_todo_radar_candidates), read and
 // changed with the signed-in token through the shared runtime. The find state table belongs to the server (ai-assist).
-// Finding is the server's job: ai-assist kind=todo_radar reads the Web2 records itself and adds "open" candidates.
-// The screen only sends {kind,mode}; it never sends record text. One exception adds rows from the screen: the follow-up tasks the
+// The screen no longer asks the server to find (RADAR-AI없앰, 2026-12-12): rows already found stay and are handled here.
+// One path adds rows from the screen: the follow-up tasks the
 // recording summary (meeting-ai-draft / server job) already found are added as open candidates of the saved report (addMeetingCandidates,
 // MTG-할일자동생성금지) instead of becoming Google tasks. [할 일로] uses the existing Google task create path
-// (quick-save.js createGoogleTask) and then marks the candidate; [무시] marks it. A counterpart promise (COM) is never
-// stored: the server returns it once and the screen offers [원장으로 복사] (todo-radar 결정 6).
+// (quick-save.js createGoogleTask) and then marks the candidate; [무시] marks it.
 // When the table or the function is not deployed yet, every read reports {missing:true} and the screen hides quietly.
 import {callAiAssist, AI_SUMMARY_TEXT} from './basket-ai-summary.js';
 import {createGoogleTask} from './quick-save.js';
@@ -170,24 +169,8 @@ export async function readWeekCandidates(from, to, rt = window.KPTURuntime) {
   } catch (error) { return isMissing(error) ? {missing:true} : {ok:false}; }
 }
 
-// A promise returned by the server: shown once, never stored.
-function validPromise(p) {
-  return !!p && typeof p === 'object' && typeof p.summary === 'string' && p.summary.trim() && [...p.summary].length <= 100
-    && (p.due == null || DAY.test(String(p.due))) && typeof p.evidence === 'string' && [...p.evidence].length <= 200
-    && Object.hasOwn(RADAR_SOURCE_LABEL, p.source_kind) && UUID.test(String(p.source_id)) && DAY.test(String(p.source_day));
-}
-// mode: 'auto' (the first open of the day; the server skips when it already looked today) or 'again' ([다시 찾기]).
-export async function findTodos(mode, options = {}) {
-  if (mode !== 'auto' && mode !== 'again') return {ok:false, code:'invalid_request', message:RADAR_TEXT.invalid_request};
-  const r = await callAiAssist({kind:'todo_radar', mode}, {timeoutMs:RADAR_TIMEOUT_MS, ...options}, RADAR_TEXT);
-  if (!r.ok) return {ok:false, code:r.code, message:RADAR_TEXT[r.code] || RADAR_TEXT.internal_error};
-  const d = r.data;
-  // The last finding time comes with every answer (the screen does not read the state table itself).
-  const checkedAt = typeof d.checked_at === 'string' && Number.isFinite(Date.parse(d.checked_at)) ? d.checked_at : null;
-  if (d.skipped === true) return {ok:true, skipped:true, checkedAt, partial:d.partial === true};
-  if (!Number.isSafeInteger(d.added) || d.added < 0 || !Array.isArray(d.promises)) return {ok:false, code:'ai_invalid_response', message:RADAR_TEXT.ai_invalid_response};
-  return {ok:true, skipped:false, added:d.added, checkedAt, partial:d.partial === true, promises:d.promises.filter(validPromise).slice(0, 10)};
-}
+// RADAR-AI없앰(2026-12-12 사용자 결정): 화면이 서버 찾기(ai-assist kind=todo_radar)를 부르던 길(홈 첫 열기 자동 찾기·잊지 말기 ↻·
+// 사업 보고 [할 일 후보 찾기])은 없앴다. 이미 쌓인 후보 줄(app_todo_candidates)은 그대로 읽고 처리한다.
 
 // MTG-후속할일후보: the candidates of ONE 사업 보고 (same table, same rows as the 정리함 [챙길 것]); open and handled both come back so a
 // handled one is never shown as new. Without a meeting id nothing is read.
@@ -198,19 +181,9 @@ export async function readMeetingCandidates(meetingId, rt = window.KPTURuntime) 
     return {ok:true, rows:clean(rows)};
   } catch (error) { return isMissing(error) ? {missing:true} : {ok:false}; }
 }
-// [후속 할 일 만들기]: the server reads this one meeting itself and adds 'open' candidates (ai-assist kind=todo_radar, mode=meeting).
-// The screen sends only the meeting id, never the record text. Returns {ok:true, added} or {ok:false, code, message}.
-export async function findMeetingTodos(meetingId, options = {}) {
-  if (!UUID.test(String(meetingId || ''))) return {ok:false, code:'invalid_request', message:RADAR_TEXT.invalid_request};
-  const r = await callAiAssist({kind:'todo_radar', mode:'meeting', meeting_id:String(meetingId).toLowerCase()}, {timeoutMs:RADAR_TIMEOUT_MS, ...options}, RADAR_TEXT);
-  if (!r.ok) return {ok:false, code:r.code, message:RADAR_TEXT[r.code] || RADAR_TEXT.internal_error};
-  if (!Number.isSafeInteger(r.data.added) || r.data.added < 0) return {ok:false, code:'ai_invalid_response', message:RADAR_TEXT.ai_invalid_response};
-  return {ok:true, added:r.data.added};
-}
-
 // MTG-할일자동생성금지(요청함 11/11 15:25): 녹음 요약(meeting-ai-draft·서버 정리)이 찾은 후속 할 일은 Google 할 일로 만들지 않고,
 // 저장한 그 사업 보고의 챙길 것 후보로만 올린다. 같은 표(app_todo_candidates)·같은 칸 권한(insert는 내용 칸만, 상태는 늘 open)·같은
-// 열쇠 꼴(서버 todo_radar dedupeKey = 'meeting:<회의 id>:<요약 정규화>')이라 [후속 할 일 만들기]가 같은 일을 다시 올리지 않는다.
+// 열쇠 꼴(서버 todo_radar dedupeKey = 'meeting:<회의 id>:<요약 정규화>')이다.
 // 할 일은 사람이 [할 일로]를 눌러야 생긴다(candidateToTask). 글은 AI에 보내지 않고, 기기에 남기지 않는다.
 export const MEETING_CANDIDATE_MAX = 30;
 const SUMMARY_MAX = 100;

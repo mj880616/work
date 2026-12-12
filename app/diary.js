@@ -10,7 +10,8 @@ import {readDiaryMonth, readDiaryDay, createDiary, saveDiaryText, removeDiaryPho
   diaryPhotos, diaryText, takeRequestedDay, takeRequestedWrite, todayKey, ownerScope, validateDiaryText, DIARY_MAX_PHOTOS, DIARY_COMMENT_MAX,
   photoComments, cleanComments, saveDiaryComments, diaryPhotoUrl, bodyPhotoIds, HOLD_TEXT} from './diary-data.js';
 import {SIZE_BUTTONS, WIDE_QUERY, paintGrid, paintButtons, changeCols, attachPinch} from './photo-grid-size.js';
-import {putBack} from './photo-viewer-model.mjs';
+import {putBack, stripFailText} from './photo-viewer-model.mjs';
+import {pairUp, twinCopies, localFirst} from './photo-sources-model.mjs';
 import {splitPictures} from './picture-file.mjs';
 // UI-올리기진행표시: 고른 사진 칸 위 막대 + %, 위쪽 합계 줄, 실패 [다시](공용 부품 하나).
 import {mountUploadRows, paintUploadOverlay, watchUploads, setUploadRetry, trackUpload, uploadJobs, announceDock} from './upload-progress.js';
@@ -418,11 +419,18 @@ async function loadPhoneDay(day) {
   if (selected === day && !photoStripOpen() && !edit && phoneDay.items.length) renderDetail();
 }
 const phoneShown = day => (phoneDay.day === day && phoneDay.state === 'ready' ? phoneDayItems(phoneDay.items, day, odShown()?.days?.[day] || []) : []);
+// 요청 4246(사용자 결정 "로컬 사진 영상은 무조건 로컬 우선"): 그날 원드라이브 사진 중 폰에도 있는 것 → 크게 보기 그림·확대 원본은 폰 것부터.
+// 짝 맺기·차례는 사진 화면과 같은 한 곳(photo-sources-model pairUp·twinCopies·localFirst). 보이는 칸(별표·지우기 대상)은 원드라이브 칸 그대로.
+// 이 화면 원드라이브 칸에는 video 칸이 없어(달 목록은 사진만) 짝 맺기 때만 사진(false)으로 맞춘다.
+let dayCopies = new Map();
+const copiesFor = (day, list) => (phoneDay.day === day && phoneDay.state === 'ready' ? twinCopies(pairUp(phoneDay.items.filter(it => it.day === day), list.filter(it => it.kind === 'od').map(it => ({...it, video:!!it.video})))) : new Map());
+const viewSrc = item => localFirst(item, dayCopies, {phone:!!phone.state?.()?.key})[0];
 // The day's photos: the ones uploaded here, then the OneDrive ones of the day, as one small square grid. [별표] keeps the starred ones.
 function renderPhotos() {
   const host = detail.querySelector('[data-diary-photos]');
   if (!host || !selected) return;
   const row = rows.get(selected), all = dayItems(selected, row, odShown()).concat(phoneShown(selected));
+  dayCopies = copiesFor(selected, all);
   if (source === 'star') {
     if (starsState !== 'ready') { shown = []; host.innerHTML = `<p class="diary-muted diary-star-note" data-diary-star-note>${starNoteHtml()}</p>`; return; }
     shown = all.filter(isStarred);
@@ -520,7 +528,7 @@ const originalHref = id => (typeof id === 'string' && /^[A-Za-z0-9_-]{1,255}$/.t
 const whenText = item => `${shortDay(item.day)}${takenLabel(item) ? ' ' + takenLabel(item) : ''}`;
 function openViewer(index) {
   openPhotoStrip({host:root, list:() => shown, index, title:`${shortDay(selected)} 사진`,
-    element:itemElement, label:(item, i) => `${shortDay(selected)} 사진 ${i + 1}`, when:whenText,
+    element:(item, size, opts) => itemElement(viewSrc(item), size, opts), label:(item, i) => `${shortDay(selected)} 사진 ${i + 1}`, when:whenText,
     caption:item => [item.kind === 'upload' ? (photoComments(item.row)[item.file.drive_file_id] || '') : '', contextLine(item)].filter(Boolean).join(' · '),
     info:item => [['찍은 때', whenText(item)], ['파일', item.kind === 'upload' ? (item.file?.file_name || '') : item.name], ['출처', item.kind === 'od' ? '원드라이브' : item.kind === 'phone' ? '폰' : '직접 올린 사진']],
     // [원본 내려받기]: 직접 올린 사진은 Drive 원본(Drive 로그인 필요). 원드라이브 사진은 원본을 넘기는 서버 동작이 아직 없어 원드라이브 앱에서 받는다.
@@ -529,7 +537,7 @@ function openViewer(index) {
     location:item => { const parts = item.kind === 'phone' ? phoneLocationParts(item.folder) : []; return parts.length ? {parts} : null; },
     original:item => { const href = item.kind === 'upload' ? originalHref(item.file?.drive_file_id) : ''; return href ? {href} : {text:item.kind === 'phone' ? '폰 갤러리에 있어요' : '원드라이브 앱에서 받아 주세요'}; },
     // PHOTO-전체화면확대: 원드라이브 사진은 확대할 때 원본 해상도(받기 주소, 메모리에만). 직접 올린 사진은 큰 그림 그대로 확대.
-    hires:item => (item.kind === 'od' && !item.video ? odMediaUrl(rt, item.id, 'download').then(r => r.url) : item.kind === 'phone' && !item.video ? Promise.resolve(phone.mediaUrl(item) || null) : null),
+    hires:shown => { const item = viewSrc(shown); return item.kind === 'od' && !item.video ? odMediaUrl(rt, item.id, 'download').then(r => r.url) : item.kind === 'phone' && !item.video ? Promise.resolve(phone.mediaUrl(item) || null) : null; },
     isStarred, toggleStar,
     deletable:item => ({ok:item.kind === 'od' && od.canDelete, title:item.kind === 'od' ? (od.canDelete ? '원드라이브 휴지통으로' : '삭제하려면 원드라이브를 다시 연결해 주세요') : item.kind === 'phone' ? '폰 사진은 사진 메뉴에서 삭제해요' : '직접 올린 사진은 하루 기록 [수정]에서 빼요'}),
     take:item => { const t = takeFromMonth(item); if (t) { renderMonth(); renderPhotos(); } return t; },
@@ -538,7 +546,8 @@ function openViewer(index) {
       try { await odDelete(rt, p.photo.id, {keepalive}); forgetOdPhoto(p.photo.id); }
       catch (error) { if (error?.message === 'onedrive_item_missing') { forgetOdPhoto(p.photo.id); return; } throw error; }
     },
-    errorText:error => `삭제하지 못했어요: ${odErrorText(error)}`, onError:diaryStatus,
+    // 요청 4246: 실패 글 머리는 동작별(stripFailText 한 곳). 이 화면 크게 보기의 실패는 지우기뿐이지만 같은 규칙을 따른다.
+    errorText:(error, act = 'delete') => stripFailText(act, odErrorText(error)), onError:diaryStatus,
     // [별표] list: photos un-starred in the full-screen view leave the list now.
     onClose:({starChanged, restore}) => { if (starChanged && source === 'star' && selected && restore) renderPhotos(); }});
 }
