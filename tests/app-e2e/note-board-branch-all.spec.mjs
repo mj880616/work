@@ -19,20 +19,15 @@ const DEF = { parent_id: null, parent_note: null, ord: 0, side: null, kind: 'top
   z: 0, stroke: null, stroke_w: null, dash: false, alpha: null, bold: false, align: null, ink: null };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const NOTE = '10000000-0000-4000-8000-000000000001', PHOTO = '10000000-0000-4000-8000-000000000002';
-async function fixture(page, width, { old = false, seed = [], photo = false } = {}) {
+// slow: 서버가 줄을 받은 뒤 답을 늦게 주는 상자 글(STAB #4262·#3383). 시험이 본 서버 줄(textRows)과 화면이 답을 받아 상자를 저장됨으로 바꾸는 때를
+// 늘 떨어뜨려, '저장 중 상자는 Enter·Tab·끌기를 받지 않음'(note-board.js 생각 지도 키)을 CI 부하와 상관없이 매번 거친다 — 저장이 끝나기 전에 누르면 늘 실패한다.
+const SLOW_MS = 700;
+async function fixture(page, width, { old = false, seed = [], photo = false, slow = [] } = {}) {
   await page.setViewportSize({ width, height: width > 600 ? 1000 : 860 });
   const errors = [], textCalls = [], textRows = seed.map(t => ({ ...DEF, ...t }));
-  page.on('pageerror', e => errors.push(e.message)); const cons = []; page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') cons.push(m.type() + ': ' + m.text().slice(0, 200)); }); page.__errors = errors; page.__cons = cons;
+  page.on('pageerror', e => errors.push(e.message));
   await installViewPrefsServer(page, { note_boards: [{ id: BID, name: '가지 보드' }], note_board: BID });
   await openHome(page);
-  // [STAB 진단 — 원인을 고치면 지운다] 실패 순간의 키·초점·상자 기록.
-  await page.evaluate(() => { window.__log = []; const L = (...a) => { window.__log.push(performance.now().toFixed(0) + ' ' + a.join(' ')); if (window.__log.length > 400) window.__log.shift(); };
-    const d = el => el ? (el.tagName + '.' + String(el.className || '').slice(0, 40) + '#' + (el.closest?.('[data-nb-text]')?.dataset.nbText || '')) : 'null';
-    document.addEventListener('keydown', e => { L('kd', e.key, d(e.target), e.target.isConnected); setTimeout(() => L('kd-after', e.key, 'prevented=' + e.defaultPrevented, d(document.activeElement), 'editor=' + !!document.querySelector('[data-nb-text-edit]')), 0); }, true);
-    document.addEventListener('focusin', e => L('in', d(e.target)), true);
-    document.addEventListener('focusout', e => L('out', d(e.target), 'rel=' + d(e.relatedTarget)), true);
-    new MutationObserver(ms => { for (const m of ms) { for (const n of m.removedNodes) if (n.nodeType === 1 && n.matches?.('[data-nb-text],[data-nb-text-edit]')) L('rm', n.dataset.nbText ?? 'edit', String(n.className).slice(0, 40)); for (const n of m.addedNodes) if (n.nodeType === 1 && n.matches?.('[data-nb-text],[data-nb-text-edit]')) L('add', n.dataset.nbText ?? 'edit'); } }).observe(document.body, { subtree: true, childList: true });
-  });
   const row = (id, title, board, extra = {}) => ({ id, workspace_id: 'w', kind: 'note', title, raw_text: title + '\n본문', occurred_at: '2026-10-10T01:00:00Z', created_at: '2026-10-10T01:00:00Z', updated_at: '2026-10-10T01:00:00Z', archived_at: null, ai_export_allowed: true, attachments: [], metadata: { boards: { [BID]: board } }, ...extra });
   const rows = [row(NOTE, '가 노트', { x: 60, y: 160, r: 1, z: 0 })];
   if (photo) rows.push(row(PHOTO, '칠판 사진', { x: 60, y: 420, r: 1, z: 1, w: 160, h: 120 }, { raw_text: '', attachments: [{ drive_file_id: 'pf1', mime_type: 'image/png', file_name: 'p.png', size_bytes: 3 }] }));
@@ -59,7 +54,7 @@ async function fixture(page, width, { old = false, seed = [], photo = false } = 
     const strip = t => (old ? Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'parent_note')) : t);
     if (body && body.parent_id && body.parent_note) return r.fulfill({ status: 400, json: { code: '23514', message: 'app_note_board_texts_parent_one_check' } });
     if (method === 'GET') return r.fulfill({ json: textRows.map(t => structuredClone(strip(t))) });
-    if (method === 'POST') { const saved = { ...DEF, id: `T${textCalls.length}`, ...body }; delete saved.workspace_id; textRows.push(saved); return r.fulfill({ status: 201, json: [structuredClone(strip(saved))] }); }
+    if (method === 'POST') { const saved = { ...DEF, id: `T${textCalls.length}`, ...body }; delete saved.workspace_id; textRows.push(saved); if (slow.includes(body.body)) await new Promise(done => setTimeout(done, SLOW_MS)); return r.fulfill({ status: 201, json: [structuredClone(strip(saved))] }); }
     if (method === 'PATCH') { const hit = textRows.find(t => 'eq.' + t.id === q.get('id')); Object.assign(hit, body); return r.fulfill({ json: [structuredClone(strip(hit))] }); }
     if (method === 'DELETE') { const id = q.get('id')?.slice(3); for (let i = textRows.length - 1; i >= 0; i--) if (textRows[i].id === id) textRows.splice(i, 1); return r.fulfill({ json: [] }); }
     return r.fulfill({ status: 500, json: {} });
@@ -80,13 +75,10 @@ const branches = page => page.locator('[data-nb-branches] path');
 const rowBy = (rows, body) => rows.find(t => t.body === body);
 async function box(l) { for (let i = 0; i < 20; i++) { const b = await l.boundingBox({ timeout: 2000 }).catch(() => null); if (b) return b; await new Promise(r => setTimeout(r, 50)); } return null; }
 async function center(l) { const b = await box(l); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }
-async function diag(page) { // [STAB 진단 — 원인을 고치면 지운다]
-  return page.evaluate(() => ({ log: window.__log?.slice(-80), active: (document.activeElement?.outerHTML || '').slice(0, 300), texts: [...document.querySelectorAll('[data-nb-texts] [data-nb-text]')].map(e => e.dataset.nbText + ':' + e.className + ':' + (e.querySelector('.nb-tx')?.textContent || '')), toasts: [...document.querySelectorAll('[role=status],[role=alert],[aria-live]')].map(e => e.textContent.trim()).filter(Boolean), url: location.href, open: [...document.querySelectorAll('[popover]:popover-open, dialog[open]')].map(e => e.id + '.' + e.className) }));
-}
-async function writeAndEnter(page, text) { try { await expect(editor(page)).toBeFocused(); } catch (e) { throw new Error('DIAG ' + text + ' ' + JSON.stringify({ ...(await diag(page)), errors: page.__errors, console: page.__cons }, null, 1)); } await page.keyboard.type(text); await page.keyboard.press('Enter'); }
+async function writeAndEnter(page, text) { await expect(editor(page)).toBeFocused(); await page.keyboard.type(text); await page.keyboard.press('Enter'); }
 
 test('B6 PC: [+ 주제] 없음 · [+ 상자] 한 번에 새 상자 · 도형 ▾ 네모·글자에서 Tab = 같은 모양 하위 칸(가지 선) (1280)', async ({ page }) => {
-  const { errors, textRows } = await fixture(page, 1280, { seed: [{ id: 'lab', board_id: BID, body: '글자 뿌리', x: 520, y: 160, kind: 'label', shape: 'plain', z: 1 }] });
+  const { errors, textRows } = await fixture(page, 1280, { slow: ['글자 아래'], seed: [{ id: 'lab', board_id: BID, body: '글자 뿌리', x: 520, y: 160, kind: 'label', shape: 'plain', z: 1 }] });
   const tools = page.locator('.nb-tools');
   await expect(tools.getByRole('button', { name: '+ 주제' })).toHaveCount(0);
   await expect(page.locator('[data-nb-add-text]')).toHaveText('+ 상자');
@@ -127,7 +119,7 @@ test('B6 PC: [+ 주제] 없음 · [+ 상자] 한 번에 새 상자 · 도형 ▾
 });
 
 test('B6 PC: 노트 카드·사진 카드에서 Tab = 기본 상자 하위(parent_note) · 가지 상자를 카드 위에 끌어 놓으면 그 카드 아래 가지 · 카드를 옮기면 가지도 따라감 · 떠 있는 상자 ↔ 카드는 자리 바꾸기 (1280)', async ({ page }) => {
-  const { errors, textRows, rows } = await fixture(page, 1280, { photo: true, seed: [{ id: 'free', board_id: BID, body: '떠 있는 상자', x: 360, y: 640 }] });
+  const { errors, textRows, rows } = await fixture(page, 1280, { photo: true, slow: ['사진 설명'], seed: [{ id: 'free', board_id: BID, body: '떠 있는 상자', x: 360, y: 640 }] });
   // 카드 Tab은 서버 상자 칸 확인(branchReady)이 끝나야 받는다. 그 확인은 상자 목록과 같은 답으로 오므로, 상자가 그려진 뒤에 누른다
   // (카드만 보고 바로 누르면 확인 전이라 브라우저 기본 Tab으로 초점만 넘어가던 경합).
   await expect(node(page, '떠 있는 상자')).toBeVisible();
