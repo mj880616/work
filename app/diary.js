@@ -266,7 +266,6 @@ days.addEventListener('contextmenu', e => {
   window.KPTUContextMenu.openAt(more, e.clientX || Math.round(r.left + r.width / 2), e.clientY || Math.round(r.bottom));
 });
 function selectDay(day, {focus = false} = {}) {
-  doneRead = {key:'', p:null};
   selected = day; source = 'all'; refreshScreenFind(); // 그날 창 = 목록 없음 → 맨 위 찾기 칸 꺼짐
   days.querySelectorAll('[data-diary-day]').forEach(cell => { const on = cell.dataset.diaryDay === day; cell.setAttribute('aria-pressed', String(on)); cell.classList.toggle('ds-day-sel', on); });
   renderDetail();

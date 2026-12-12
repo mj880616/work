@@ -6456,7 +6456,7 @@ for(const width of [412,884,1280]){
   await date(page,'2026-10-07').click();await page.reload();await openJournal(page,width);
   await expect(lineTexts(page)).toHaveText(['가짜 일기 첫 문단 고침','가짜 둘째 문단','홈에서 쓴 가짜 줄']);
   // 홈 [사진]: 그날 하루 기록에 사진을 넣는다.
-  const photo=page.locator('#journalRoot [data-journal-photo]');
+  const photo=page.locator('#journalRoot [data-journal-add-photo]');
   await expect(photo).toBeVisible();await expect(photo).toHaveText('사진');
   const chooser=page.waitForEvent('filechooser');await photo.click();
   await (await chooser).setFiles({name:'a.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64')});
@@ -6481,7 +6481,7 @@ test('DAY-합치기: 하루 기록이 없는 날 홈 [사진]은 사진 자리 �
  });
  await openJournal(page,412);
  await expect(items(page)).toHaveCount(0);
- const chooser=page.waitForEvent('filechooser');await page.locator('#journalRoot [data-journal-photo]').click();
+ const chooser=page.waitForEvent('filechooser');await page.locator('#journalRoot [data-journal-add-photo]').click();
  await (await chooser).setFiles({name:'a.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64')});
  await expect(page.locator('#journalRoot [data-journal-line-status]')).toHaveText('하루 기록에 사진 1장 넣었어요.');
  const made=work(f,'2026-10-06');
