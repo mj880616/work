@@ -29,7 +29,7 @@
 | 8 | RC1-06 | 메뉴 모양 통일(테두리 없는 글자 목록·[삭제] 경고색·구분선) | 7 |
 | 9 | RC5-02 | 다시 그리기가 입력 초점·열린 메뉴·자판을 빼앗지 않는다 | 7 |
 | 10 | RC6-02 | 콤팩트: 테두리 상자·굵은 단추 대신 테두리 없는 글자·아이콘 | 7 |
-| 11 | RC7-01 | 누르면 화면에 바로, 서버는 뒤에서, 실패하면 되돌림 | 7 |
+| 11 | RC7-01 | 누르면 화면에 바로, 서버는 뒤에서, 실패하면 되돌림 | 8 |
 | 12 | RC7-02 | 모든 설정·화면 상태는 서버에 저장(한 기기에만 두지 않음) | 7 |
 
 ## 1. 메뉴·우클릭·꾹 누르기
@@ -128,7 +128,7 @@
 
 | 번호 | 규칙 | 횟수 | 근거 | 장부 | 시험 |
 | --- | --- | --- | --- | --- | --- |
-| RC7-01 | 누른 동작(저장·숨기기·옮기기·올리기)은 화면에 바로 반영하고 서버는 뒤에서, 실패하면 되돌리고 알린다(공용 부품 한 곳). 저장하면 창은 바로 닫힌다 | 7 | #3885 #3665 PR #3526 #3532 #4044 #4146 #4176 | design-decisions 'TODO-저장뒤닫기' | `quick-act.spec.mjs`, `upload-phone-slow.spec.mjs`, `diary-photo-upload-now.spec.mjs` |
+| RC7-01 | 누른 동작(저장·숨기기·옮기기·올리기·지우기)은 화면에 바로 반영하고 서버는 뒤에서, 실패하면 되돌리고 알린다(공용 부품 한 곳). 저장하면 창은 바로 닫힌다. 확인 창도 서버·폰 답을 기다리지 않고 이미 가진 자료로 바로 뜬다 | 8 | #3885 #3665 #4249 PR #3526 #3532 #4044 #4146 #4176 | design-decisions 'TODO-저장뒤닫기' | `quick-act.spec.mjs`, `upload-phone-slow.spec.mjs`, `diary-photo-upload-now.spec.mjs`, `photos-delete-instant.spec.mjs` |
 | RC7-02 | 모든 설정·화면 상태(접힘·칸 폭·묶음 보기·보이는 위치·잘라낸 자리)는 한 기기가 아니라 서버 사람별 설정에 저장한다. 원본은 그대로 둔다 | 7 | #4203 #3637 #3639 #3640 #3663 #3703 #3673 | T12, 프로젝트 원칙 '모든 저장은 서버' | `folder-prefs-data.test.mjs`, `biz-week-fold-pref.spec.mjs`, `note-photo-frame-crop.spec.mjs`, `table-col-resize.spec.mjs` |
 | RC7-03 | 저장한 것은 다시 열어도·공유·블로그에서도 같은 모양(서식 깨짐·기호 샘·사진 빠짐 없음) | 5 | #3757 #3763 #3785 #3806 #3982 | — | `meeting-doc-field.spec.mjs`, `weekly-cell-format.spec.mjs`, `blog-photo-look.spec.mjs`, `blog-row-photos.spec.mjs` |
 | RC7-13 | 모아 보기·찾기는 저장한 길로 반드시 잡힌다(태그·밑줄·찾는 말). 저장 방식을 바꿀 때 옛 길이 끊기지 않는다 | 3 | #3777 #3805 #3829 | G3, Q6·Q7 | `note-tag-field.spec.mjs`, `highlight-collected.spec.mjs`, `photos-words-phone.spec.mjs` |
