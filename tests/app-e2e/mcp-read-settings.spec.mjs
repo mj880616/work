@@ -319,6 +319,8 @@ test('쓰기 칸(MCX 열기): 원장 대체 줄은 이름이 보이고, 되돌�
   await expect(rows.first()).toContainText('원장 대체');
   await expect(rows.nth(1)).toContainText('통화 수정');
   await expect(rows.nth(1)).not.toContainText('0자');
+  // 글자 수가 없는 줄은 날짜 뒤 가운뎃점만 남지 않는다(검증 발견)
+  expect((await rows.nth(1).innerText()).replace(/\s+/g, ' ')).not.toMatch(/·\s*(되돌리기|되돌림)?\s*$/);
   await p.locator('[data-mw-undo="x1"]').click();
   await expect(page.locator('.kptu-ask')).toContainText('원장은 삭제하지 않아요');
   await page.locator('.kptu-ask-actions button', {hasText: '되돌리기'}).click();

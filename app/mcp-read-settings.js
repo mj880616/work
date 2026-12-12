@@ -56,8 +56,8 @@ export function mountMcpReadSettings(host, {rt = window.KPTURuntime, now = () =>
       else if (!writes) wlog = waitHtml({rows: 2});
       else if (!writes.length) wlog = ''; // 비었으면 '최근 Claude가 수정한 것 · 없음' 한 줄(펼치기 없음)
       else wlog = `<ol class="mr-log">${writes.map(r => r.undone_at || (isAttachRow(r) && !attachDone(r))
-        ? infoRow({label: writeLabel(r), desc: `${when(r.called_at)} · ${writeChars(r)}`, sum: r.undone_at ? '되돌림' : ''})
-        : actionRow({label: writeLabel(r), desc: `${when(r.called_at)} · ${writeChars(r)}`, sum: '되돌리기', disabled: busy, attrs: {'data-mw-undo': r.id}})).map(row => `<li>${row}</li>`).join('')}</ol>`;
+        ? infoRow({label: writeLabel(r), desc: [when(r.called_at), writeChars(r)].filter(Boolean).join(' · '), sum: r.undone_at ? '되돌림' : ''})
+        : actionRow({label: writeLabel(r), desc: [when(r.called_at), writeChars(r)].filter(Boolean).join(' · '), sum: '되돌리기', disabled: busy, attrs: {'data-mw-undo': r.id}})).map(row => `<li>${row}</li>`).join('')}</ol>`;
     }
     host.innerHTML = groupHtml([
       switchRow({label: '연결 켜기', desc: write ? 'claude.ai의 Claude가 내 기록을 읽어요(쓰기는 아래 스위치)' : 'claude.ai의 Claude가 내 기록을 읽기만 해요', checked: s.enabled, disabled: busy, attrs: {'data-mr-enabled': true}, ariaLabel: 'Claude 연결 켜기'}),
