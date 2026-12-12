@@ -1617,7 +1617,14 @@ function paintForgetEnd() {
 paintForgetEnd();
 window.addEventListener(HOME_ASKS_EVENT, paintForgetEnd);
 // HOME-오늘한장 TODAY-1: 칸을 끄거나 켜면(이 줄 끄기·내 프로필 '홈 칸') 일정 칸을 다시 그린다. 기억할 것을 다시 켰으면 서버에서 다시 읽는다.
-window.addEventListener(HOME_OFF_EVENT, () => { if (mode === 'week' || !$('[data-journal-schedule] .journal-schedule-head')) return; sheet.refreshRemind(); renderSchedule(currentCard()); });
+// 화면 기억이 처음 준비될 때도 이 알림이 오므로, 오늘 한 장 줄의 켜고 끔이 실제로 바뀐 때만 다시 그린다(그대로면 일정 줄을 다시 만들지 않음).
+let sheetOffKey = '';
+const sheetOff = () => ['today_remind', 'today_missed'].filter(id => homeCardOff(id)).join(',');
+window.addEventListener(HOME_OFF_EVENT, () => {
+  const now = sheetOff(), changed = now !== sheetOffKey; sheetOffKey = now;
+  if (!changed || mode === 'week' || !$('[data-journal-schedule] .journal-schedule-head')) return;
+  sheet.refreshRemind(); renderSchedule(currentCard());
+});
 
 // MTG-기록겹침거르기 4단계: [주간 정리]를 열 때 이 주에 보이는 줄의 겹침 표를 읽고, 판정이 없고 이어질 만한 짝만 서버 AI(overlap_check)에 물은 뒤
 // (이번 주 포함 최근 WEEK_BACK_WEEKS주만, 한도·실패면 조용히 건너뜀) 표를 다시 읽어 모델에 넘긴다. 확인이 끝나기 전에는 아무것도 빼지 않는다(깜박임 방지).
