@@ -121,6 +121,7 @@ root.innerHTML = `<div class="journal-head">${HEAD_MARK_HTML}<b class="journal-d
 <div class="journal-fill" data-journal-fill hidden></div>
 <div class="journal-materials" data-journal-materials></div>
 </div>
+<div class="journal-resurface" data-journal-resurface hidden></div>
 <div class="journal-forget-end-slot" data-journal-forget-end></div>
 <div class="journal-resurface" data-journal-resurface hidden></div>
 </section>
