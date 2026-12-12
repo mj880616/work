@@ -157,8 +157,9 @@ export function ftLimit(list, all = false, limit = FT_PREVIEW) {
 // 돌아가기 글자·단추('나무로' 등)는 두지 않는다. [‹]는 위치 줄 맨 앞의 작은 꺽쇠(back: 속성, 없으면 없음).
 //  trail: [{label, attrs}] 위 단계(맨 앞 = 저장소·화면 이름), lead: 위치 줄 맨 앞 그림(저장소 로고 등), name·color·count, body: 안 줄(ft 줄 또는 격자).
 // icon: 폴더 아이콘 대신 그릴 아이콘 HTML(폴더가 아닌 자리 — 노트 '밑줄'·'보관한 글', S62-17). 없으면 폴더 아이콘.
-export function ftFocusHtml({back = null, backLabel = '폴더 나무', lead = '', trail = [], name = '', color = null, count = '', body = '', attrs = {}, icon = ''} = {}) {
-  return `<section class="ft-box ft-focus"${attrsHtml(attrs)} aria-label="${esc(name)}">${ftFocusTopHtml({back, backLabel, lead, trail, name, color, count, icon})}<div class="ft-box-body">${body}</div></section>`;
+// act: 머리 줄 오른쪽 끝 단추 HTML(휴지통 [휴지통 비우기] 등, TRH1). 좁으면 이름이 말줄임되고 단추는 줄지 않는다.
+export function ftFocusHtml({back = null, backLabel = '폴더 나무', lead = '', trail = [], name = '', color = null, count = '', body = '', attrs = {}, icon = '', act = ''} = {}) {
+  return `<section class="ft-box ft-focus"${attrsHtml(attrs)} aria-label="${esc(name)}">${ftFocusTopHtml({back, backLabel, lead, trail, name, color, count, icon, act})}<div class="ft-box-body">${body}</div></section>`;
 }
 // '그 폴더만' [‹] 하나(파일·노트·사진·자료실 같은 단추). attrs: 화면이 누르기를 알아보는 표시.
 export function ftFocusBackHtml(attrs, label = '폴더 나무') {
@@ -167,10 +168,10 @@ export function ftFocusBackHtml(attrs, label = '폴더 나무') {
 // 상자 위쪽만(위치 줄 + 머리): 상자 몸통을 그 화면이 따로 그리는 곳(자료실 목록 상자·사진 격자)에서 상자 맨 위에 넣는다.
 // FILES-폰폴더위로 ②: [‹]는 지금 폴더 이름과 같은 줄 맨 앞(누르는 자리 44px), 위치 줄은 그 위 작은 회색 줄(누르면 그 단계).
 // backLabel: '위 폴더'(한 단계 위가 있을 때) 또는 '폴더 나무'(folder-walk.mjs walkUpLabel).
-export function ftFocusTopHtml({back = null, backLabel = '폴더 나무', lead = '', trail = [], name = '', color = null, count = '', icon = ''} = {}) {
+export function ftFocusTopHtml({back = null, backLabel = '폴더 나무', lead = '', trail = [], name = '', color = null, count = '', icon = '', act = ''} = {}) {
   const steps = (trail || []).map(t => `<button type="button" class="ft-btn ft-focus-step"${attrsHtml(t.attrs)}>${esc(t.label)}</button><span class="ft-focus-sep" aria-hidden="true">›</span>`).join('');
   return `<nav class="ft-focus-anc" aria-label="지금 위치">${lead}${steps}</nav>`
-    + `<div class="ft-focus-head">${ftFocusBackHtml(back, backLabel)}${icon || ftIconHtml({color, open: true})}<span class="ft-focus-name">${esc(name)}</span>${count ? ` <span class="ft-num">${esc(count)}</span>` : ''}</div>`;
+    + `<div class="ft-focus-head">${ftFocusBackHtml(back, backLabel)}${icon || ftIconHtml({color, open: true})}<span class="ft-focus-name">${esc(name)}</span>${count ? ` <span class="ft-num">${esc(count)}</span>` : ''}${act}</div>`;
 }
 // 상자 머리 개수: '폴더 1 · 파일 3'(없는 쪽은 뺀다). fileWord: 화면마다 '파일'·'노트'·'사진'.
 // LIB-폴더개수: 글자는 폴더 줄 개수와 같은 한 곳(folder-count.mjs).

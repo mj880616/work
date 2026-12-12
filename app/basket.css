@@ -258,8 +258,6 @@ body.kptu-mobile-keyboard #basketView .basket-approval-footer { position:static;
 .nxt-n { font-size:12px; color:var(--kptu-muted); }
 /* 휴지통 줄 단추: 공용 글자 버튼(row-act)·아이콘 버튼(icon-btn) — 모양은 ui-standard.css 한 곳, 여기는 자리만. */
 #appView #basketView .nxt-empty { color:var(--kptu-danger); }
-#appView #basketView .nxt-empty-head { margin-left:auto; }
-.nxt-bar { display:flex; justify-content:flex-end; }
 .nx-here:not([hidden]) { display:flex; align-items:center; gap:2px; min-height:28px; margin:0 0 2px; font-size:12px; color:var(--kptu-muted); }
 .nx-here-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--kptu-ink); font-weight:500; }
 .nx-here-num { flex:none; }
