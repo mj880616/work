@@ -112,12 +112,13 @@ test('C2 정리함은 PC에서 다른 화면처럼 본문 칸을 꽉 쓴다(예�
   assert.match(css, /@media\(min-width:761px\)\{\s*#basketView\s*\{\s*max-width:none;/);
 });
 
-test('C4 업데이트 줄: 복사 아이콘 없이 ⋯ 하나, [복사]는 ⋯ 메뉴 맨 위(잊지 말기 처리 전 줄은 [할 일로] 노트 갈래 · 가는 줄 다음), 줄에 미분류를 또 쓰지 않음', () => {
+test('C4 업데이트 줄: 복사 아이콘 없이 ⋯ 하나, [복사]는 ⋯ 메뉴 안([할 일로][보낼 곳…] · 가는 줄 다음 첫 항목), 줄에 미분류를 또 쓰지 않음', async () => {
   const js = read('basket.js');
   assert.doesNotMatch(js, /data-basket-row-copy/);
-  // FORGET-줄단추정리(2026-11-29 사용자 결정): 잊지 말기 처리 전 줄(acts)만 맨 위 [할 일로][업무 노트에][가족 노트에] · 가는 줄, 그 아래 첫 항목이 [복사].
-  assert.match(js, /function rowMenuItems\(note,acts=false\)\{\s*const rest=\[\.\.\.\(String\(note\.raw_text\|\|''\)\.trim\(\)\?\[\['copy','복사'\]\]:\[\]\)/);
-  assert.match(js, /return acts\?\[\['task','할 일로'\],\.\.\.\(forget\?\.noteActs\?\.\('u'\)\|\|\[\]\),ROW_MENU_SEP,\.\.\.rest\]:rest;/);
+  // MU2-2 FORGET-보낼곳(2026-12-08 사용자 결정): 업데이트 줄 ⋯도 잊지 말기 한 표(notice-box.mjs forgetMenu) — [할 일로][보낼 곳…] · 가는 줄 · [복사] ….
+  assert.match(js, /update:\{copy:!!String\(note\.raw_text\|\|''\)\.trim\(\)/);
+  const {forgetMenu} = await import('../app/notice-box.mjs');
+  assert.deepEqual(forgetMenu({notes: [], update: {copy: true, link: false, journal: '', report: 'x'}}).items.slice(0, 3).map(it => it.label), ['할 일로', '보낼 곳…', '복사']);
   // S52-20 HOME-잊지말기한목록: 업데이트 줄도 한 목록의 공용 줄(notice-box rowHtml)이고 ⋯은 줄 끝 ⑥ 아이콘(늘 보임).
   // FORGET-처리전만(S71-58): 목록은 늘 처리 전(미분류)이라 '미분류'는 쓰지 않는다.
   assert.match(js, /label !== '미분류' \? label : ''/);
