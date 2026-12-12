@@ -50,6 +50,18 @@ async function open(page,view='week'){
   await page.evaluate(()=>Promise.all([window.__KPTU_CALENDAR_PERSISTENCE_READY__,new Promise(r=>{const t=setInterval(()=>{if(window.__KPTU_CALENDAR_DRAG_READY__){clearInterval(t);r()}},20)})]));
   return state;
 }
+// The calendar is redrawn several times while it starts up (events, tasks, size), and each redraw replaces the day sections.
+// Wait until the box has stopped being redrawn, then measure in one page call, so a redraw cannot detach what is measured.
+async function settle(page,box){
+  await page.evaluate(sel=>new Promise(done=>{
+    const root=document.querySelector(sel);let quiet=0,dirty=false;
+    new MutationObserver(()=>{dirty=true}).observe(root,{childList:true,subtree:true});
+    const tick=()=>{if(dirty){dirty=false;quiet=0}else quiet++;if(quiet>=10)done();else requestAnimationFrame(tick)};requestAnimationFrame(tick);
+  }),box);
+}
+async function rects(page,sels){
+  return page.evaluate(list=>list.map(sel=>{const q=document.querySelector(sel)?.getBoundingClientRect();return q&&q.width>0&&q.height>0?{x:q.x,y:q.y,width:q.width,height:q.height}:null}),sels);
+}
 async function drag(page,from,dx,dy,box){
   const b=box||await from.boundingBox();const x=b.x+b.width/2,y=b.y+Math.min(10,b.height/2);
   await page.mouse.move(x,y);await page.mouse.down();
@@ -80,7 +92,10 @@ test('주간 시간 일정: 아래로 1시간·옆으로 하루 끌면 같은 up
 test('아래 끝을 끌면 끝 시간만 15분 단위로 바뀜',async({page})=>{
   const state=await open(page);
   const card=page.locator('#calendarWeek [data-google-event="timed"]');
-  const b=await card.boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height-2);await page.mouse.down();
+  await expect(card).toHaveAttribute('data-drag','timed');
+  await settle(page,'#calendarWeek');
+  const [b]=await rects(page,['#calendarWeek [data-google-event="timed"]']);expect(b).not.toBeNull();
+  await page.mouse.move(b.x+b.width/2,b.y+b.height-2);await page.mouse.down();
   for(let i=1;i<=4;i++)await page.mouse.move(b.x+b.width/2,b.y+b.height-2+i*9);
   await expect(page.locator('.cwv-drag-preview')).toHaveText('10:00–11:45');
   await page.mouse.up();
@@ -103,9 +118,11 @@ test('짧게 누르면 일정이 열리고, 권한 없는 캘린더 일정은 �
 test('시간 일정을 종일 줄로 끌면 막고 원래 자리로',async({page})=>{
   const state=await open(page);
   const card=page.locator('#calendarWeek [data-google-event="timed"]');
-  const top=(await page.locator('.cwv-header').first().boundingBox()).y;
-  const b=await card.boundingBox();
-  const release=await drag(page,card,0,top+20-(b.y+10));
+  await expect(card).toHaveAttribute('data-drag','timed');
+  await settle(page,'#calendarWeek');
+  const [head,b]=await rects(page,['#calendarWeek .cwv-header','#calendarWeek [data-google-event="timed"]']);
+  expect(head).not.toBeNull();expect(b).not.toBeNull();
+  const release=await drag(page,card,0,head.y+20-(b.y+10),b);
   await expect(page.locator('.cwv-drag-preview')).toHaveClass(/cwv-drag-blocked/);
   await release();
   await expect(page.locator('#toast')).toContainText('종일 줄로 옮길 수 없어요');
@@ -131,17 +148,8 @@ test('월간: 다른 날로 끌면 시간은 그대로 날짜만 바뀜',async({
   const state=await open(page,'month');
   const ev=page.locator('#calendarGrid [data-google-event="timed"]');
   await expect(ev).toHaveAttribute('data-drag','day');
-  // The month grid is redrawn several times while it starts up (events, tasks, size). Wait until the grid has stopped being redrawn,
-  // then measure the event and the drop cell in one page call, so a redraw cannot detach one of them between two measurements.
-  await page.evaluate(()=>new Promise(done=>{
-    const grid=document.querySelector('#calendarGrid');let quiet=0,dirty=false;
-    new MutationObserver(()=>{dirty=true}).observe(grid,{childList:true,subtree:true});
-    const tick=()=>{if(dirty){dirty=false;quiet=0}else quiet++;if(quiet>=10)done();else requestAnimationFrame(tick)};requestAnimationFrame(tick);
-  }));
-  const {to,b}=await page.evaluate(()=>{
-    const r=el=>{const q=el?.getBoundingClientRect();return q&&q.width>0&&q.height>0?{x:q.x,y:q.y,width:q.width,height:q.height}:null};
-    return {to:r(document.querySelector('.cal-cell[data-date="2026-10-28"]')),b:r(document.querySelector('#calendarGrid [data-google-event="timed"]'))};
-  });
+  await settle(page,'#calendarGrid');
+  const [to,b]=await rects(page,['.cal-cell[data-date="2026-10-28"]','#calendarGrid [data-google-event="timed"]']);
   expect(to).not.toBeNull();expect(b).not.toBeNull();
   const release=await drag(page,ev,(to.x+to.width/2)-(b.x+b.width/2),(to.y+to.height/2)-(b.y+5),b);
   await expect(page.locator('.cal-cell[data-date="2026-10-28"].cmv-drop')).toBeVisible();

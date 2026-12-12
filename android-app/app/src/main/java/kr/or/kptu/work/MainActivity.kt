@@ -423,6 +423,11 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun onHideCustomView() = leaveFullScreen()
+
+            // 요청 #4221: 영상 첫 장면이 오기 전 WebView가 그리는 기본 그림(회색 원 안 재생 삼각형)을 투명으로.
+            // 화면이 주는 poster(사진 칸 미리보기)가 그대로 보이고, 못 받으면 화면이 실패 알림을 띄운다(app/photo-strip.js).
+            override fun getDefaultVideoPoster(): android.graphics.Bitmap? =
+                android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
         }
 
         webView.webViewClient = object : WebViewClient() {

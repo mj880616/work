@@ -149,9 +149,11 @@ test('[폰으로 되돌리기] 다리 말: 0.4.11(restore)만, 원래 폴더·�
 test('화면 연결: [삭제] 두 갈래 창·[폰으로 되돌리기] 단추·비운 사진 섞기·비운 기록 삭제', () => {
   const src = read('app/photos.js'), notice = read('app/small-notice.js'), css = read('app/base-ui.css');
   assert.match(src, /if \(needTwoWay\(all\)\) \{ chooseDelete\(anchor, all\); return; \}/);
-  assert.match(src, /const needTwoWay = all => phone\.usable && \(deletePlan\(all, null\)\.twoWay \|\| \(odPlain\(all\)\.length > 0 && ready\(\) && !!phone\.state\(\)\.trash\)\);/);
-  assert.match(src, /choose:own \? \(own\.choose \|\| null\) : \(item, anchor, plain\) => \{/);
-  assert.match(src, /if \(!needTwoWay\(\[item\]\)\) return false; chooseDelete\(anchor, \[item\], \(\) => plain\(\)\); return true;/);
+  // 요청 4249: 원드라이브 칸은 폰 짝을 알거나(copyMap) 아직 모를 때만 두 갈래 창(짝이 없다고 아는 칸은 바로 5초 되돌리기).
+  assert.match(src, /return k\.twins\.length > 0 \|\| k\.unsureOd\.length > 0;/);
+  // 요청 4249: 폴더 안 처음 몇 장(own) 크게 보기도 같은 판단 한 곳.
+  assert.match(src, /choose:own\?\.choose \|\| \(\(item, anchor, plain\) => \{/);
+  assert.match(src, /if \(!needTwoWay\(\[item\]\)\) return false; void chooseDelete\(anchor, \[item\], \(\) => plain\(\)\); return true;/);
   assert.ok(PHOTO_BAR_MENUS.selectBar.more.includes('restore') && PHOTO_BAR_MENUS.viewBar.more.includes('restore')); // 아래 줄 [더보기] 안 항목
   assert.match(src, /if \(u\.phone && !u\.onedrive && kept\?\.length\)/);
   assert.match(src, /void dropKept\(keptIdsFor\(kept, b\.taken/);
@@ -197,20 +199,34 @@ test('삭제 짝 확인: 창 안 칸만 모으고, 창 아래로 내려가면 �
   assert.deepEqual(await readNear([], () => { throw new Error('no'); }), []);
 });
 
-test('화면 연결: [삭제]는 사진 전체 다시 읽기를 하지 않고, 15초 제한·확인 중 안내·[다시]', () => {
+// 요청 4249(사용자 결정 "일단 반응 빠릿 후 백그라운드 처리"): 창을 띄우기 전에 서버·폰을 기다리지 않는다. 짝 찾기·사본 확인은 고른 뒤 뒤에서.
+test('화면 연결: [삭제] 고르기 창은 기다림 없이 바로, 짝 찾기·사본 확인·지우기는 고른 뒤 뒤에서', () => {
   const src = read('app/photos.js');
-  const body = src.slice(src.indexOf('async function chooseDelete('), src.indexOf('// 폰 공간만 비우기: 서버 사본 확인'));
+  const body = src.slice(src.indexOf('async function chooseDelete('), src.indexOf('async function spaceFree('));
+  const before = body.slice(0, body.indexOf('await askChoice('));
+  assert.ok(before.length > 0);
+  assert.doesNotMatch(before, /await |pairCheck\(|checkedWithin\(|odLibrary\(|phone\.page\(/); // 창 전에는 묻지 않는다
+  assert.match(before, /const k = look \? knownNow\(all\)/);
+  // 이미 가진 자료 = 섞은 목록의 같은 사진 짝(copyMap) + 고르는 동안 미리 확인해 둔 답(delKnown).
+  assert.match(src, /const knownNow = all => knownPairs\(all, delCopies, delKnownHere\(\)\);/);
+  assert.match(src, /prepDelete\(on && !inTrash \? group : null\);/);
   assert.doesNotMatch(body, /tidy\.rescan\(/);
-  assert.doesNotMatch(body, /ms:180000/);
-  assert.match(body, /if \(deleting\) \{ if \(cancelCheck\) sayDel\('확인 중이에요'/);
-  assert.match(body, /setTimeout\(\(\) => \{ stop \|\|= 'slow'; ok\(\); \}, DEL_CHECK_MS\)/);
-  assert.match(body, /확인이 오래 걸려 삭제하지 않았어요/);
-  assert.match(body, /label:'다시'/);
-  // 보호 장치 그대로: 폰을 못 읽으면 원드라이브만 삭제하지 않음.
-  assert.match(body, /if \(twins === null\) \{ sayDel\('폰에 같은 사진이 있는지 확인하지 못해 삭제하지 않았어요/);
+  // 고른 뒤: 아직 모르는 칸만 찍은 시각 근처를 읽고(15초 제한), 서버 사본 확인은 그대로.
+  const later = src.slice(src.indexOf('async function findLater('), src.indexOf('let delQueue'));
+  assert.match(later, /delWithin\(pairCheck\(k\.unsurePhone, k\.unsureOd/);
+  const full = src.slice(src.indexOf('async function fullDelete('), src.indexOf('// [폰으로 되돌리기]'));
+  assert.ok(full.indexOf('takeLater(') < full.indexOf('delLater('), '칸은 뒤 처리 전에 바로 뺀다');
+  assert.match(full, /checkedWithin\(plan\.space, plan\.noCopy\)/);
+  // 보호 장치 그대로: 폰을 못 읽은 원드라이브 칸은 남긴다(폰 원본만 남고 백업이 사라지지 않게).
+  assert.match(full, /const odPick = plan\.od\.filter\(x => !unread\.has\(x\.id\)/);
+  // 원드라이브 휴지통 요청은 keepalive(앱을 나가도 서버까지).
+  assert.match(full, /odDeleteMany\(rt, part, \{keepalive:true\}\)/);
   const pc = src.slice(src.indexOf('async function pairCheck('), src.indexOf('async function chooseDelete('));
   assert.match(pc, /readNear\(nearWindows\(phonePart\)/);
   assert.match(pc, /readNear\(nearWindows\(odPart\)/);
+  // 폰 사진만 지우는 확인 창(phoneGate)도 창 전에 기다리지 않는다.
+  const gate = src.slice(src.indexOf('async function phoneGate('), src.indexOf('// ---- S48-17 PHOTO-지우기두갈래: 비운 사진 목록'));
+  assert.doesNotMatch(gate.slice(0, gate.indexOf('await askConfirm(')), /await /);
 });
 
 test('S52-06 PHOTO-폰지우기안전장치: 백업 있음/없음 나누기와 요약 확인 글', () => {
@@ -235,8 +251,8 @@ test('S52-06 폰 원본을 삭제하는 길은 모두 안전장치를 지난다(
   assert.deepEqual(calls.sort(), ['fullDelete', 'trashLogged']);
   // fullDelete는 서버가 사본을 확인한 것(copyOf)이나 체크한 백업 없음만 폰 휴지통으로.
   assert.match(src, /const phoneList = plan\.phone\.filter\(x => withBare \|\| copyOf\.has\(x\.id\)\);/);
-  // trashLogged를 부르는 곳은 서버 확인(copyChecked) 또는 안전장치(phoneGate) 결과만 넘긴다.
-  for (const m of src.matchAll(/await trashLogged\((g\.list|c\.list|list)\b/g)) assert.ok(m[1]); assert.equal([...src.matchAll(/await trashLogged\(/g)].length, [...src.matchAll(/await trashLogged\((g\.list|c\.list|list)\b/g)].length);
+  // trashLogged를 부르는 곳은 서버 확인(copyChecked) 또는 안전장치(phoneGate의 settle) 결과만 넘긴다.
+  for (const m of src.matchAll(/await trashLogged\((s\.list|c\.list|list)\b/g)) assert.ok(m[1]); assert.equal([...src.matchAll(/await trashLogged\(/g)].length, [...src.matchAll(/await trashLogged\((s\.list|c\.list|list)\b/g)].length);
 });
 
 // ---- S71-25 PHOTO-정리삭제: 예전 [정리] 규칙 파일(photo-tidy-model.mjs)에서 지우기 안전장치가 쓰던 짝 찾기만 photo-keep-model.mjs로 옮겼다.
@@ -287,4 +303,58 @@ test('copyCheckPair: size plus kind, dims and exact taken time; unknown values l
   assert.deepEqual(copyCheckPair(tPh(1, 'a.jpg', 1000, t, 'DCIM/Camera/', {width:4000, height:3000, approx:false}), 'O1'), {id:'O1', size:1000, video:false, w:4000, h:3000, taken_at:t});
   assert.deepEqual(copyCheckPair(tPh(2, 'b.mp4', 9, t, 'DCIM/Camera/', {video:true, width:null, height:null, approx:true}), 'O2'), {id:'O2', size:9, video:true});
   assert.deepEqual(Object.keys(copyCheckPair(tPh(3, 'c.jpg', 5, t, 'DCIM/Camera/', {width:1, height:1}), 'O3')).sort(), ['h', 'id', 'size', 'taken_at', 'video', 'w']);
+});
+
+// ---- 요청 4249 PHOTO-지우기바로: 창은 화면이 이미 가진 짝(copyMap)으로 바로, 모르는 칸은 고른 뒤 뒤에서 ----
+test('요청 4249 knownPairs: 섞은 목록 칸은 copyMap이 답(같은 크기 짝만), 그 밖은 아직 모름', async () => {
+  const {knownPairs} = await import('../app/photo-keep-model.mjs');
+  const o1 = {kind:'od', source:'onedrive', id:'O1', size_bytes:10}, o2 = {kind:'od', source:'onedrive', id:'O2', size_bytes:20};
+  const p1 = ph(1, '2026-10-31T00:00:00.000Z'), p2 = ph(2, '2026-10-30T00:00:00.000Z'), pBig = ph(3, '2026-10-29T00:00:00.000Z', {size_bytes:99});
+  const gdCopy = {kind:'gdrive', source:'gdrive', id:'gd:1', size_bytes:10};
+  // o1(보이는 원드라이브 칸)의 숨은 폰 짝 p1, o2의 숨은 폰 칸은 크기가 달라 짝 아님, p2(보이는 폰 칸)는 구글 사본만.
+  const copies = new Map([['O1', [p1]], ['O2', [pBig]], ['ph:2', [gdCopy]]]);
+  const known = new Set(['O1', 'O2', 'ph:2']);
+  const k = knownPairs([o1, o2, p2, ph(4, '2026-10-28T00:00:00.000Z'), {kind:'od', id:'O9', size_bytes:5}, {kind:'od', id:'K1', kept:true}, gdCopy], copies, x => known.has(x.id));
+  assert.deepEqual(k.twins.map(t => [t.item.id, t.copy.id]), [['ph:1', 'O1']]);
+  assert.deepEqual(k.pairs.pairs, []);
+  assert.deepEqual(k.pairs.noCopy.map(x => x.id), ['ph:2']); // 섞은 목록에 폰 칸으로 보임 = 원드라이브 짝 없음(백업 없음)
+  assert.deepEqual(k.unsurePhone.map(x => x.id), ['ph:4']);
+  assert.deepEqual(k.unsureOd.map(x => x.id), ['O9']); // 비운 사진(kept)·구글 칸은 짝 찾기 대상 아님
+  // 폰 칸에 원드라이브 사본이 숨어 있으면(폰 출처가 위인 섞기) 그 사본이 짝.
+  const k2 = knownPairs([p1], new Map([['ph:1', [o1]]]), () => true);
+  assert.deepEqual(k2.pairs.pairs.map(x => [x.item.id, x.copy.id]), [['ph:1', 'O1']]);
+  // 크기를 모르면 짝 없음.
+  assert.deepEqual(knownPairs([ph(5, '2026-10-01T00:00:00.000Z', {size_bytes:0})], new Map([['ph:5', [{...o1, size_bytes:0}]]]), () => true).pairs.noCopy.map(x => x.id), ['ph:5']);
+});
+
+test('요청 4249 settlePairs: 뒤에서 찾은 짝을 더하고, 못 읽은 쪽은 지우지 않는 쪽(폰 = 백업 없음, 원드라이브 = odUnread)', async () => {
+  const {knownPairs, settlePairs} = await import('../app/photo-keep-model.mjs');
+  const p1 = ph(1, '2026-10-31T00:00:00.000Z'), p2 = ph(2, '2026-10-30T00:00:00.000Z'), o9 = {kind:'od', id:'O9', size_bytes:10};
+  const k = knownPairs([p1, p2, o9], new Map(), () => false);
+  const found = {pairs:{pairs:[{item:p1, copy:{id:'C1'}}], noCopy:[p2]}, twins:[{item:ph(7, '2026-10-01T00:00:00.000Z'), copy:o9}]};
+  const s = settlePairs(k, found);
+  assert.deepEqual(s.pairs.pairs.map(x => x.item.id), ['ph:1']); assert.deepEqual(s.pairs.noCopy.map(x => x.id), ['ph:2']);
+  assert.deepEqual(s.twins.map(x => x.item.id), ['ph:7']); assert.deepEqual(s.odUnread, []);
+  // 못 읽음(시간 넘김): 모르는 폰 칸은 모두 백업 없음, 모르는 원드라이브 칸은 남김.
+  const none = settlePairs(k, null);
+  assert.deepEqual(none.pairs.pairs, []); assert.deepEqual(none.pairs.noCopy.map(x => x.id), ['ph:1', 'ph:2']);
+  assert.deepEqual(none.odUnread.map(x => x.id), ['O9']);
+  // 원드라이브만 못 읽음(pairs null)·폰만 못 읽음(twins null).
+  assert.deepEqual(settlePairs(k, {pairs:null, twins:[]}).pairs.noCopy.map(x => x.id), ['ph:1', 'ph:2']);
+  assert.deepEqual(settlePairs(k, {pairs:found.pairs, twins:null}).odUnread.map(x => x.id), ['O9']);
+});
+
+test('요청 4249 deleteChoices: 모르는 칸은 폰 공간만 비우기 후보로 세고, 백업 없음으로 세지 않는다', async () => {
+  const {knownPairs} = await import('../app/photo-keep-model.mjs');
+  const p1 = ph(1, '2026-10-31T00:00:00.000Z', {size_bytes:1000}), p2 = ph(2, '2026-10-30T00:00:00.000Z', {size_bytes:1000});
+  const k = knownPairs([p1, p2], new Map(), () => false);
+  const plan = deletePlan([p1, p2], k.pairs, k.twins);
+  const t = deleteChoices(plan, null, {phone:k.unsurePhone, od:k.unsureOd});
+  assert.equal(t.space.label, '폰 공간만 비우기 · 2장 · 2KB');
+  assert.equal(t.full.label, '완전히 삭제 · 2장 · 2KB'); assert.equal(t.full.needCheck, false);
+  assert.equal(t.foot, '원드라이브에 같은 사진이 없으면 기본으로 삭제하지 않아요');
+  assert.equal(t.check, '백업이 없는 사진도 완전히 삭제에 넣기');
+  assert.equal(t.bare, 0); assert.equal(t.spaceCount, 2);
+  // 모르는 칸이 없으면 예전 글 그대로.
+  assert.equal(deleteChoices(deletePlan([p1], {pairs:[{item:p1, copy:{id:'C1'}}], noCopy:[]})).foot, '');
 });
