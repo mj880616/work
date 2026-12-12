@@ -65,24 +65,6 @@ export async function findUnionTemplate({rt=window.KPTURuntime}={}){
   return pickUnionTemplate(await templateRows({rt}));
 }
 
-// HWP-서식변환: 문서 종류(보고서·공문·회의자료)별 빈 양식도 같은 자료실 분류 "노조 서식"(옛 "양식")의 HWP다. 이름(자료명·파일 이름)에 종류 낱말이 든 것을 먼저 쓰고,
-// 없으면 종류 낱말이 없는 일반 노조 양식을 쓴다(specific:false). 다른 종류의 양식은 쓰지 않는다(공문에 보고서 양식을 넣지 않는다).
-export const CONVERT_TYPE_HINTS=Object.freeze({report:/보고/,letter:/공문/,meeting:/회의/});
-export function pickConvertTemplate(rows,docType){
-  const list=(Array.isArray(rows)?rows:[]).filter(isUnionTemplateRow);
-  const nameOf=row=>`${row.title||''} ${row.file_name||''}`;
-  const hint=CONVERT_TYPE_HINTS[docType];
-  const byName=(a,b)=>String(a.title||a.file_name).localeCompare(String(b.title||b.file_name),'ko');
-  const typed=hint?list.filter(row=>hint.test(nameOf(row))).sort(byName):[];
-  if(typed.length)return {chosen:typed[0],specific:true};
-  const generic=list.filter(row=>!Object.values(CONVERT_TYPE_HINTS).some(re=>re.test(nameOf(row))));
-  const picked=pickUnionTemplate(generic).chosen;
-  return {chosen:picked,specific:false};
-}
-export async function findConvertTemplate(docType,{rt=window.KPTURuntime}={}){
-  return pickConvertTemplate(await templateRows({rt}),docType);
-}
-
 // 양식에서 시작한 새 문서의 파일 이름: 사용자가 정한 제목(파일 이름에 못 쓰는 글자는 뺀다).
 export const newDocumentFileName=title=>`${String(title||'').replace(/[\\/:*?"<>|\u0000-\u001f]/g,' ').replace(/\s+/g,' ').replace(/\.(hwpx?)$/i,'').trim().slice(0,80)||'새 문서'}.hwp`;
 
@@ -101,19 +83,6 @@ export function takeHwpEditRequest(rt=window.KPTURuntime){
   return value&&value.scope===scopeOf(rt)&&Date.now()-value.at<REQUEST_MS?value.target:null;
 }
 export function hasHwpEditRequest(){return !!pending}
-// S71-61 HWP-노트안으로: 노트 ⋯ [이 노트를 HWP로] → HWP 편집의 [노조 서식으로 만들기] 글 칸에 그 노트 글을 넣어 여는 한 번짜리 넘김.
-// 위 넘김과 같은 규칙(로그인한 사람·작업공간에 묶임, 1분, 이 탭 메모리만 — 기기 저장소 없음). 글자만 넘기고 노트는 바꾸지 않는다.
-let convertPending=null;
-export function requestHwpConvert(text,rt=window.KPTURuntime){
-  const scope=scopeOf(rt),value=String(text??'');
-  convertPending=scope&&value.trim()?{text:value,scope,at:Date.now()}:null;
-  return !!convertPending;
-}
-export function takeHwpConvertRequest(rt=window.KPTURuntime){
-  const value=convertPending;convertPending=null;
-  return value&&value.scope===scopeOf(rt)&&Date.now()-value.at<REQUEST_MS?value.text:null;
-}
-
 const failure=(kind,message,extra={})=>Object.assign(new Error(message),{kind,...extra});
 async function session(rt){
   if(!(await rt.session.ensure()))throw failure('session',HWP_TEXT.session);
@@ -207,20 +176,6 @@ export async function saveLibraryCopy(target,bytes,{rt=window.KPTURuntime,fetche
   return newFileOutcome(response.ok?{status:0}:{status:response.status,data},'업무 자료');
 }
 
-// HWP-서식변환 [자료실에 저장]: [노조 서식으로 만들기]로 만든 한글 파일을 자료실에 새 자료로 등록한다(library-files).
-// 자료명과 파일 이름은 화면이 정해 보내므로 서버가 파일 내용을 읽어 이름을 짐작하지 않는다. 분류·프로젝트는 비워 두고 자료실에서 정한다
-// (분류 "노조 서식"을 달지 않는다: 서식 목록에 섞이지 않게). 한 번만 보내고 결과를 모르면 다시 보내지 않는다.
-export async function saveConvertedCopy(bytes,{fileName,title},{rt=window.KPTURuntime,fetcher}={}){
-  const form=new FormData();
-  form.append('file',new File([bytes],newDocumentFileName(String(fileName||'').replace(/\.hwpx?$/i,'')||title),{type:'application/x-hwp'}));
-  form.append('title',String(title||'').trim()||'새 문서');
-  let response;
-  try{response=await send(rt,'/functions/v1/library-files',form,{fetcher})}catch(error){return newFileOutcome({error},'업무 자료')}
-  const data=await readJson(response);
-  if(response.ok&&data?.ok===true&&typeof data.document?.id==='string'){readTextLater(data.document,{rt});return {kind:'created',document:{id:data.document.id,title:String(data.document.title||'')},message:word('업무 자료에 새 문서로 저장했어요. 분류·사업영역은 업무 자료에서 정해 주세요.')};}
-  return newFileOutcome(response.ok?{status:0}:{status:response.status,data},'업무 자료');
-}
-
 // HWP-노조서식분류: 자료실 분류 '노조 서식'이 내 분류 목록에 없으면 기존 분류 추가 함수(app_document_category_add)로 한 번 더한다("폴더 없으면 만들고").
 // 목록을 못 읽었거나(기본 7개뿐), 30개가 찼거나, 추가가 실패해도 올리기는 막지 않는다(자료는 '노조 서식' 값으로 저장되고 꼬리표만 '기타'로 보임).
 // S68-21: 쓸 분류 이름은 templateSaveCategory(내 목록에 있는 지금 이름 → '노조 서식' → 새로 더할 지금 이름). 답 {ok, category}.
@@ -234,12 +189,11 @@ export async function unionFormCategory({rt=window.KPTURuntime}={}){
 export async function ensureUnionFormCategory(opts={}){
   return (await unionFormCategory(opts)).ok;
 }
-// 서식 파일 올리기 규칙: 한글 파일(.hwp·.hwpx)만, 30MB까지. hwpOnly면 .hwp만([노조 서식으로 만들기]의 칸막이 엔진은 HWP 5 바탕만 받음).
-export function unionFormFileProblem(file,{hwpOnly=false}={}){
+// 서식 파일 올리기 규칙: 한글 파일(.hwp·.hwpx)만, 30MB까지.
+export function unionFormFileProblem(file){
   if(!file)return '파일을 읽지 못했어요.';
   const name=String(file.name||'');
-  if(hwpOnly&&/\.hwpx$/i.test(name))return '한글(.hwp) 파일만 서식으로 쓸 수 있어요. 한글에서 다른 이름으로 저장 → .hwp로 저장해 올려 주세요.';
-  if(!(hwpOnly?/\.hwp$/i:/\.hwpx?$/i).test(name))return hwpOnly?'한글(.hwp) 파일만 올릴 수 있어요.':'한글 파일(.hwp·.hwpx)만 올릴 수 있어요.';
+  if(!/\.hwpx?$/i.test(name))return '한글 파일(.hwp·.hwpx)만 올릴 수 있어요.';
   if(!(file.size>0))return '빈 파일이에요. 다른 파일을 선택해 주세요.';
   if(file.size>HWP_EDIT_MAX_BYTES)return '파일이 30MB보다 커서 올리지 않아요.';
   return '';

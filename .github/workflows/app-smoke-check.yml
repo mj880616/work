@@ -120,8 +120,8 @@ on:
       - 'tests/hwp-open-timing.test.mjs'
       - 'tests/hwp-warm.test.mjs'
       - 'tests/hwp-into-note.test.mjs'
+      - 'tests/ai-buttons-removed.test.mjs'
       - 'tests/hwp-union-style.test.mjs'
-      - 'tests/hwp-convert.test.mjs'
       - 'tests/hwp-union-forms.test.mjs'
       - 'tests/library-default-categories.test.mjs'
       - 'tests/hwp-fill-screen.test.mjs'
@@ -254,8 +254,6 @@ on:
       - 'tests/ledger-browse-model.test.mjs'
       - 'tests/global-search-model.test.mjs'
       - 'tests/find-match-model.test.mjs'
-      - 'tests/ask-web2-model.test.mjs'
-      - 'app/ask-web2-model.mjs'
       - 'tests/ledger-candidate-model.test.mjs'
       - 'tests/ledger-export-model.test.mjs'
       - 'tests/ledger-auto-model.test.mjs'
@@ -510,8 +508,8 @@ on:
       - 'tests/hwp-open-timing.test.mjs'
       - 'tests/hwp-warm.test.mjs'
       - 'tests/hwp-into-note.test.mjs'
+      - 'tests/ai-buttons-removed.test.mjs'
       - 'tests/hwp-union-style.test.mjs'
-      - 'tests/hwp-convert.test.mjs'
       - 'tests/hwp-union-forms.test.mjs'
       - 'tests/library-default-categories.test.mjs'
       - 'tests/hwp-fill-screen.test.mjs'
@@ -644,8 +642,6 @@ on:
       - 'tests/ledger-browse-model.test.mjs'
       - 'tests/global-search-model.test.mjs'
       - 'tests/find-match-model.test.mjs'
-      - 'tests/ask-web2-model.test.mjs'
-      - 'app/ask-web2-model.mjs'
       - 'tests/ledger-candidate-model.test.mjs'
       - 'tests/ledger-export-model.test.mjs'
       - 'tests/ledger-auto-model.test.mjs'
@@ -1251,11 +1247,11 @@ jobs:
       - name: Check pinned HWP editor files
         run: node --test tests/hwp-lab-pin.test.mjs tests/hwp-open-timing.test.mjs tests/hwp-warm.test.mjs tests/hwp-into-note.test.mjs
 
+      - name: Removed AI buttons stay removed (요청 #4189 — ask_web2, hwp_convert, meeting-ai-draft have no app caller)
+        run: node --test tests/ai-buttons-removed.test.mjs
+
       - name: Check HWP union-style template and style shortcuts
         run: node --test tests/hwp-union-style.test.mjs
-
-      - name: Check HWP union-form conversion (numbers, template pick, in-editor fill, engine line)
-        run: node --test tests/hwp-convert.test.mjs
 
       - name: Check HWP union-form category (노조 서식, old 양식 read), upload-first, weekly original link
         run: node --test tests/hwp-union-forms.test.mjs
@@ -1328,9 +1324,6 @@ jobs:
 
       - name: Find-alike model (SEARCH-비슷한것찾기 spaces, typos, initials, jamo boundary, prefix, ranking)
         run: node --test tests/find-match-model.test.mjs
-
-      - name: Ask Web2 answer box rules (FEAT-1029묶음 ① question detection, evidence refs, open targets)
-        run: node --test tests/ask-web2-model.test.mjs
 
       - name: Ledger import checker (CSV·xlsx·import file, synthetic sheet)
         run: node --test tests/ledger-import-model.test.mjs tests/ledger-browse-model.test.mjs tests/ledger-candidate-model.test.mjs tests/ledger-export-model.test.mjs tests/ledger-auto-model.test.mjs tests/calendar-ref-model.test.mjs tests/ledger-fix-model.test.mjs tests/overlap-model.test.mjs tests/overlap-paths.test.mjs tests/overlap-weekly.test.mjs tests/ledger-merge-model.test.mjs
