@@ -242,6 +242,14 @@ Web2 **텔레그램 소식** 메뉴를 채우는 설정이다. **통화와 같�
 2. `tgFeed_testModeOn` → 함수 `tgFeed_backfillSenders` → **[실행]**. 로그 `방·날 n, 보낸 사람 n, 실패 n`을 본다(보내지 않음). 시험 모드 동안은 매시 소식 보내기도 세기만 하므로 바로 다음 단계로 간다.
 3. `tgFeed_testModeOff` → `tgFeed_backfillSenders` **[실행]**. `멈춘 이유`가 나오면 다시 **[실행]**하면 이어서 한다(6분 제한 전에 멈춤). `끝`이 나오면 끝. 하루 URL 호출은 매시 보내기 몫과 따로 기본 4,000회(`TG_FEED_SENDERS_BACK_BUDGET`)까지 쓴다.
 4. 처음부터 다시 하려면 `tgFeed_backfillSendersReset` 뒤 2~3단계. 이미 붙은 연결은 서버가 바꾸지 않는다(이름·'나' 표시만 채운다).
+
+#### 내가 쓴 말을 '나'로 표시하기 (요청 #4007)
+
+1. 이 파일을 앱 스크립트에 통째로 붙여 넣은 뒤 `tgFeed_check` → **[실행]**. 로그 `내 번호('나' 표시)`가 `앎`이면 끝.
+2. `모름 — tgFeed_findSelf를 …`이면 함수 `tgFeed_findSelf` → **[실행]** 한 번. 허용 목록의 1:1 방(가족 방 포함) 최근 14일 파일에서 내 번호를 찾아 스크립트 속성 `TG_FEED_SELF_ID`에 적는다(서버로 보내지 않음, 값은 로그에 안 남김).
+3. `1:1 방이 없습니다`면 1:1 방 하나를 허용 목록에 더하거나 `TG_FEED_SELF_ID`에 내 번호를 직접 적는다.
+4. 그 뒤 매시 보내기가 내가 쓴 말에 '나'를 붙인다. 지난 날 이름표까지 바로 붙이려면 `tgFeed_backfillSendersReset` → `tgFeed_backfillSenders`(선택).
+5. 건수 확인: `docs/ops/tg-own-lines-count.sql`(SELECT만, 숫자만).
 5. 확인: `docs/ops/tg-senders-backfill-check.sql`(읽기 전용, 건수만)을 SQL Editor에서 실행.
 
 ## 텔레그램만 멈추기·되돌리기
