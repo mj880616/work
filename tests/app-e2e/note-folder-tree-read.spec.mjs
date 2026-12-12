@@ -123,6 +123,7 @@ for (const width of [1280, 390]) test(`노트 삭제 → '휴지통 1' → 지�
   const line = box.locator('[data-tr-row="n2"]');
   await expect(line).toContainText('나 노트');
   await expect(line.locator('time')).toContainText('2026');
+  await expect(box.locator('[data-tr-auto]')).toHaveText('30일 지나면 저절로 삭제돼요'); // TRASH-30일자동비우기: 머리 아래 한 줄(PC·폰 같은 공용 부품)
   // 시안 '마': 글자 단추·네모 ⋯ 칸 없이 그림 단추 둘(이름은 aria-label).
   await expect(line.locator('summary')).toHaveCount(0);
   await expect(line.locator('[data-tr-purge]')).toHaveAttribute('aria-label', /영구 삭제/);
