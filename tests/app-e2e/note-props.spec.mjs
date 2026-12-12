@@ -10,7 +10,7 @@ test.use({ hasTouch: true });
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const U = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const DAY = 'p_day00001', MONEY = 'p_money001';
-async function fixture(page, width, { defs = {}, props = {} } = {}) {
+async function fixture(page, width, { defs = {}, props = {}, patchMs = 0 } = {}) {
   await page.setViewportSize({ width, height: width > 900 ? 800 : 900 });
   const errors = [], patches = [], rpc = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -26,7 +26,9 @@ async function fixture(page, width, { defs = {}, props = {} } = {}) {
       const body = req.postDataJSON(), hit = rows.find(n => n.id === id);
       patches.push({ id, version: (q.get('updated_at') || '').replace(/^eq\./, ''), body });
       if (!hit || (q.get('updated_at') && 'eq.' + hit.updated_at !== q.get('updated_at'))) return r.fulfill({ json: [] });
-      Object.assign(hit, structuredClone(body)); return r.fulfill({ json: [structuredClone(hit)] });
+      Object.assign(hit, structuredClone(body)); const out = structuredClone(hit);
+      if (patchMs) await new Promise(res => setTimeout(res, patchMs)); // 느린 저장(빠른 연속 고침 시험)
+      return r.fulfill({ json: [out] });
     }
     if (req.method() !== 'GET') return r.fulfill({ status: 500, json: {} });
     if (q.get('metadata')) return r.fulfill({ json: [] });
@@ -228,5 +230,26 @@ test('PC 노트 속성 줄: 칸마다 값 시작 x가 같다 (PC 1280)', async (
   expect(new Set(xs.map(x => x.first)).size).toBe(1);
   expect(xs.map(x => x.box)).toEqual(xs.map(x => x.first));
   expect(xs.every(x => x.align === 'left' || x.align === 'start')).toBe(true);
+  expect(f.errors).toEqual([]);
+});
+
+test('저장 중에 다른 칸을 또 고치면 버리지 않고 앞 저장 뒤에 이어서 저장(새 판·앞 값 포함), 줄 선 값은 칸에 그대로 보임 (폰 412)', async ({ page }) => {
+  const def = [{ id: 'p_day00001', name: '회의일', type: 'date' }, { id: 'p_stat0001', name: '상태', type: 'status', options: [{ id: 'o1', name: '할 일', color: 1, group: 'todo' }, { id: 'o2', name: '진행', color: 2, group: 'doing' }] }];
+  const f = await fixture(page, 412, { defs: { 3: def }, patchMs: 700 });
+  await openNote(page, 'n3');
+  const box = propsBox(page);
+  const day = box.locator('[data-np-in="p_day00001"]');
+  await day.fill('2026-12-18'); await day.dispatchEvent('change');
+  await expect.poll(() => f.patches.length).toBe(1);
+  await expect(box).toHaveAttribute('aria-busy', 'true'); // 첫 저장이 아직 끝나지 않음
+  await box.locator('[data-np-in="p_stat0001"]').selectOption('o2');
+  await expect(box.locator('[data-np="p_stat0001"] [data-np-tag]')).toHaveText('진행');
+  await expect.poll(() => f.patches.length, { timeout: 8000 }).toBe(2);
+  expect(f.patches[1].body.props).toEqual({ p_day00001: '2026-12-18', p_stat0001: 'o2' });
+  expect(f.patches[1].version).toBe(f.patches[0].body.updated_at); // 앞 저장이 돌려준 판으로
+  await expect(box).not.toHaveAttribute('aria-busy', 'true');
+  await expect(box.locator('[data-np="p_stat0001"] [data-np-tag]')).toHaveText('진행');
+  await expect(day).toHaveValue('2026-12-18');
+  expect(f.patches).toHaveLength(2);
   expect(f.errors).toEqual([]);
 });

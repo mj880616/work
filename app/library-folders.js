@@ -22,7 +22,8 @@ import {createDragGhost,setDragGhostImage} from './drag-ghost.js'; // S69-29 끄
 import {openFolderAt,blankRootAt,lineOrBlank} from './drop-open-folder.mjs';
 import {ftHoverExpander} from './folder-tree-press.mjs';
 import {askConfirm} from './small-notice.js';
-import {RECEIVE_MENU} from './library-receive.js';
+import {FOLDER_SET_MENU,FOLDER_SET_TITLE,folderSetItems} from './library-receive.js';
+import {createChoiceSheet} from './choice-sheet.js';
 import {WEEKLY_FOLDER_TEXT} from './weekly-save-folder-model.mjs'; // S70-11 주간보고 저장 폴더 두 줄
 import {word} from './brand/brand.mjs';
 
@@ -164,7 +165,7 @@ export function mountLibraryFolders({api,esc,state,reload,status,reveal=()=>{},n
       // UI-폴더이름펼치기(명진 11/24 18:09): 폴더 이름 누르기는 그 자리 펼치기·접기만이라, 들어가기는 이 메뉴 첫 줄 [이 폴더로 들어가기]로만.
       // S69-28 LIB-한칸탐색기: 탐색기(한 칸 폴더 보기)의 폴더 줄은 펼치지 않고 들어가므로 [펼치기·접기] 줄이 없다(왼쪽 나무는 줄 앞 폴더 그림).
       const extra=(s().explorer?'':`<button type="button" data-lu-folder-action="toggle">${s().isOpen?.(key)?'접기':'펼치기'}</button>`)
-        +receiveLine(f)+weeklyLines(f)+sortLine(f)+(tidy&&s().free?'<button type="button" class="row-act lu-menu-tidy" data-lu-folder-action="tidy">정돈 제안</button>':'');
+        +setLine(f)+sortLine(f)+(tidy&&s().free?'<button type="button" class="row-act lu-menu-tidy" data-lu-folder-action="tidy">정돈 제안</button>':'');
       const items=folderRowItems({open:!!(enter&&s().free),newFolder:canAddChild(s().folders,f.id),rename:true,move:folderMoveTargets(s().folders,f.id,!!s().free).length>0,color:true,side:extra?[{key:'extra',label:'-'}]:[],delete:true});
       const B={open:`<button type="button" data-lu-folder-action="enter">${FOLDER_ROW_LABEL.open}</button>`,newFolder:`<button type="button" data-lu-folder-action="create">${FOLDER_ROW_LABEL.newFolder}</button>`,
         rename:`<button type="button" data-lu-folder-action="rename" aria-keyshortcuts="F2">${FOLDER_ROW_LABEL.rename}<span class="lu-menu-key" aria-hidden="true">F2</span></button>`,
@@ -182,28 +183,30 @@ export function mountLibraryFolders({api,esc,state,reload,status,reveal=()=>{},n
     else if(action==='toggle')toggleNode('f:'+id);
     else if(action==='move')moveFolderSheet(f,trigger);
     else if(action==='paint'){colorFor='f:'+id;colorReopen=true;queueMicrotask(()=>{colorReopen=false;if(trigger?.isConnected)menu.open(trigger)})}
-    else if(action==='receive')void toggleReceive(f,trigger);
-    else if(action==='weekly-personal'||action==='weekly-confirmed')void toggleWeekly(f,action.slice(7));
+    else if(action==='settings')void openSettings(f,trigger);
     else if(action==='sort')void receive?.sort?.(trigger);
     else if(action==='tidy')void tidy?.open?.(trigger,id);
     else if(action==='delete')void trashFolder(f,trigger);
   }
-  // ---- LIB-받는폴더(S59-11, 시안 ①③): 폴더 우클릭(폰 ⋯) 메뉴 한 줄 [폴더 안 정한 자료 받기] — 켜면 ✓, 다시 누르면 끔. 받는 폴더는 하나뿐(다른 폴더에서 켜면 그쪽으로).
-  // 저장은 내 프로필 칸 하나(서버, library-receive.js), 자료를 그 폴더에 넣는 일은 서버 트리거가 한다. 서버 칸이 아직 없으면(DB 적용 전) 줄을 보이지 않는다.
-  function receiveLine(f){
-    if(!receive?.ready?.())return '';
-    const on=receive.get()===f.id;
-    return toggleLine('receive',on,RECEIVE_MENU,'lu-menu-receive');
+  // ---- LIB-받는폴더(S59-11, 시안 ①③)·S70-11 WEEKLY-저장폴더나누기: 켜고 끄는 설정 줄 [폴더 안 정한 자료 받기]·[내 주간 보고 저장 폴더]·[팀 보고 취합 저장 폴더].
+  // MU2-5 LIB-폴더설정: 이 줄들은 폴더 ⋯의 [폴더 설정…] 한 줄 → 하위 창(공용 고르기 창 choice-sheet.js — 폰은 누른 ⋯ 아래 작은 창·자리가 없으면 아래에서 올라오는 판,
+  // PC는 ⋯ 옆 작은 창, Esc·뒤로가기·바깥 누름으로 닫힘)에 둔다. 켠 줄은 ✓(aria-pressed), 누르면 창이 닫힌 뒤 예전 메뉴 줄과 같은 길(toggleReceive·toggleWeekly).
+  // 받는 폴더는 하나뿐(다른 폴더에서 켜면 그쪽으로). 저장은 내 프로필 칸(서버, library-receive.js·weekly-save-folder.js), 자료를 그 폴더에 넣는 일은 서버 트리거가 한다.
+  // 서버 칸이 아직 없으면(DB 적용 전) 그 줄을 보이지 않는다. 주간 보고 줄은 weekly.show(id)인 폴더에서만(규칙·글은 weekly-save-folder-model.mjs).
+  // weekly = {show(id)=이 폴더 메뉴에 보일까, get(kind)=지금 저장 폴더 id|null, set(kind,id|null)=서버에 저장(성공 true)}.
+  function setItems(f){
+    return folderSetItems({receive:receive?.ready?.()?{on:receive.get()===f.id}:null,
+      weekly:weekly?.show?.(f.id)?['personal','confirmed'].map(kind=>({kind,on:weekly.get(kind)===f.id,label:WEEKLY_FOLDER_TEXT.menu(kind)})):[]});
   }
-  // 켜고 끄는 메뉴 줄 한 모양(받는 폴더·주간 보고 저장 폴더 줄이 같이 씀): 켜면 앞에 ✓, aria-pressed.
-  function toggleLine(action,on,label,cls=''){
-    return `<button type="button"${cls?` class="${cls}"`:''} data-lu-folder-action="${action}" aria-pressed="${on}"><span>${on?'<span class="lu-menu-check" aria-hidden="true">✓ </span>':''}${label}</span></button>`;
-  }
-  // S70-11 WEEKLY-저장폴더나누기: [내 주간 보고 저장 폴더]·[팀 보고 취합 저장 폴더] — 받는 폴더 줄과 같은 모양(켜면 ✓, 다시 누르면 끔).
-  // weekly = {show(id)=이 폴더 메뉴에 보일까, get(kind)=지금 저장 폴더 id|null, set(kind,id|null)=서버에 저장(성공 true)}. 규칙·글은 weekly-save-folder-model.mjs.
-  function weeklyLines(f){
-    if(!weekly?.show?.(f.id))return '';
-    return ['personal','confirmed'].map(kind=>toggleLine('weekly-'+kind,weekly.get(kind)===f.id,esc(WEEKLY_FOLDER_TEXT.menu(kind)))).join('');
+  function setLine(f){return setItems(f).length?`<button type="button" class="lu-menu-set" data-lu-folder-action="settings" aria-haspopup="dialog">${esc(FOLDER_SET_MENU)}</button>`:''}
+  let setSheet=null,setFor=null;
+  function openSettings(f,trigger){
+    setSheet||=createChoiceSheet({id:'luFolderSetSheet',titleId:'luFolderSetSheetTitle',historyKey:'kptuLibraryFolderSet',canOpen:()=>!!setFor&&!!folder(setFor.id),choices:async()=>{},
+      render:()=>({title:FOLDER_SET_TITLE,html:setItems(folder(setFor.id)||setFor).map(it=>`<button type="button" class="home-choice-row home-choice-pick" style="--home-choice-depth:0" data-depth="0" data-sheet-value="${esc(it.act)}" data-lu-folder-set="${esc(it.act)}" aria-pressed="${it.on}"><span class="home-choice-check" aria-hidden="true"></span><span class="home-choice-name">${esc(it.label)}</span></button>`).join('')}),
+      onSelect:(kind,act)=>{const f0=setFor&&folder(setFor.id),t=setFor?.trigger;if(!f0||!setItems(f0).some(it=>it.act===act))return;
+        queueMicrotask(()=>setSheet.close().then(()=>{if(act==='receive')void toggleReceive(f0,t?.isConnected?t:null);else void toggleWeekly(f0,act.slice(7));}));}});
+    setFor={id:f.id,name:f.name,trigger};
+    return setSheet.open('settings',trigger);
   }
   async function toggleWeekly(f,kind){
     if(!weekly||busy)return;

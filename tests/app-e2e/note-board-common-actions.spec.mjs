@@ -20,6 +20,13 @@ const patches = calls => calls.filter(c => c.method === 'PATCH').map(c => c.body
 const card = page => page.locator('[data-note-board] [data-nb-card="n1"]');
 const zi = l => l.evaluate(el => Number(getComputedStyle(el).zIndex));
 const bar = page => page.locator('[data-note-board] .nb-node-bar');
+// 폰 막대는 한 줄(B29)이라 넘친 단추는 [… 더 보기] 줄에 있다 — 거기 있으면 먼저 펴고 누른다.
+const tapBar = async (page, sel) => {
+  const b = bar(page).locator(sel);
+  if (await b.getAttribute('data-nb-folded') !== null && !(await b.isVisible())) await bar(page).locator('.nb-bar-main [data-nb-bar-open="more"]').tap();
+  await expect(b).toBeVisible();
+  await b.tap();
+};
 
 test('PC: Ctrl+A = 카드·상자·글자·도형·선 모두 고름 → Delete 한 번에 지우고 되돌리기로 모두 돌아옴 (1280)', async ({ page }) => {
   const { errors, textRows, linkRows, rows } = await boardFixture(page, 1280, { bid: BID, seed: SEED, links: LINKS });
@@ -124,23 +131,64 @@ test('폰: 손가락으로 고른 막대 [복제]·[복사]→[붙여넣기] = �
   const n = nbNode(page, '첫 상자');
   await n.locator('.nb-tx').tap();
   await expect(bar(page)).toBeVisible();
-  await expect(bar(page).locator('[data-nb-bar-dup]')).toBeVisible();
-  await bar(page).locator('[data-nb-bar-dup]').tap();
+  await tapBar(page, '[data-nb-bar-dup]');
   await expect(nbNode(page, '첫 상자')).toHaveCount(2);
   await expect.poll(() => posts(textCalls).filter(b => b.body === '첫 상자').length).toBe(1);
   await expect(page.getByText('복제했어요')).toBeVisible(); // 복제가 끝난 뒤(늦은 '복제했어요'가 '복사했어요'를 덮지 않게)
   // 복제한 상자가 골라진 채 [복사] → [붙여넣기]
-  await expect(bar(page).locator('[data-nb-bar-copy]')).toBeVisible();
-  await bar(page).locator('[data-nb-bar-copy]').tap();
+  await tapBar(page, '[data-nb-bar-copy]');
   await expect(page.getByText(/복사했어요/)).toBeVisible();
-  await bar(page).locator('[data-nb-bar-paste]').tap();
+  await tapBar(page, '[data-nb-bar-paste]');
   await expect(nbNode(page, '첫 상자')).toHaveCount(3);
   // 카드를 손가락으로 고르면 같은 막대 단추
   const c = await nbCenter(card(page));
   await page.touchscreen.tap(c.x, c.y);
   await expect(card(page)).toHaveClass(/nb-sel/);
-  await expect(bar(page).locator('[data-nb-bar-copy]')).toBeVisible();
+  await expect(bar(page).locator('[data-nb-bar-copy]:not([hidden])')).toHaveCount(1);
   // 가로 넘침 없음
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+// 검증 판정 '남은 문제'(PR #4150): 폰에서 카드를 고른 막대가 한 줄(40px) → 두 줄(74px)로 커졌다. 막대 첫 줄은 늘 한 줄(B29),
+// 넘치는 단추는 덜 쓰는 것부터 [… 더 보기] 줄로 — 그 줄에서 눌러도 같은 일.
+const barLines = page => bar(page).evaluate(el => {
+  const main = el.querySelector('.nb-bar-main'), v = [...main.children].filter(b => !b.hidden && b.offsetWidth);
+  return { tops: new Set(v.map(b => b.offsetTop)).size, h: Math.round(el.getBoundingClientRect().height), inside: v.every(b => b.getBoundingClientRect().right <= el.getBoundingClientRect().right + 0.5) };
+});
+for (const w of [412, 390]) {
+  test(`폰: 손가락으로 고른 카드·상자 막대는 한 줄(40px 이하), 넘친 단추는 [… 더 보기] 줄에서 같은 일 (${w})`, async ({ page }) => {
+    const { errors } = await boardFixture(page, w, { bid: BID, seed: SEED, links: LINKS });
+    await page.locator('[data-nb-fit]').tap();
+    const c = await nbCenter(card(page));
+    await page.touchscreen.tap(c.x, c.y);
+    await expect(card(page)).toHaveClass(/nb-sel/);
+    await expect(bar(page).locator('[data-nb-bar-copy]')).toHaveCount(1);
+    expect(await barLines(page)).toEqual({ tops: 1, h: expect.any(Number), inside: true });
+    expect((await barLines(page)).h).toBeLessThanOrEqual(40);
+    // 넘친 단추는 [… 더 보기] 줄에 — 펴면 보이고, 노트 메뉴 […]·[삭제]는 첫 줄에 그대로
+    const more = bar(page).locator('.nb-bar-main [data-nb-bar-open="more"]');
+    await expect(more).toBeVisible();
+    await expect(bar(page).locator('.nb-bar-main [data-nb-bar-note]')).toBeVisible();
+    await expect(bar(page).locator('.nb-bar-main [data-nb-bar-del]')).toBeVisible();
+    await more.tap();
+    const row = bar(page).locator('[data-nb-bar-row="more"]');
+    await expect(row).toBeVisible();
+    await expect(row.locator('[data-nb-folded]').first()).toBeVisible();
+    await expect(row.locator(':scope > :not([data-nb-folded]):visible')).toHaveCount(0); // 카드 [더 보기] 줄 = 접힌 단추만
+    // 첫 줄·접힌 단추를 합치면 [복사][붙여넣기][복제]가 모두 있다
+    for (const k of ['copy', 'paste', 'dup']) await expect(bar(page).locator(`[data-nb-bar-${k}]:visible`)).toHaveCount(1);
+    // 상자를 고르면 접은 단추가 제자리로 돌아와 다시 잰다 — 상자 막대도 한 줄
+    await nbNode(page, '첫 상자').locator('.nb-tx').tap();
+    await expect(bar(page).locator('[data-nb-bar-child]')).toHaveCount(1);
+    expect((await barLines(page)).tops).toBe(1);
+    expect((await barLines(page)).h).toBeLessThanOrEqual(40);
+    await bar(page).locator('.nb-bar-main [data-nb-bar-open="more"]').tap();
+    const dup = bar(page).locator('[data-nb-bar-dup]');
+    await expect(dup).toBeVisible();
+    await dup.tap();
+    await expect(nbNode(page, '첫 상자')).toHaveCount(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}

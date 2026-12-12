@@ -69,9 +69,13 @@ test('주소로 다시 연 글은 [메모] 탭 그대로(두 종류를 다 담�
   assert.equal(tabForItem('outside', 'memos'), 'memos');
 });
 
-test('관심 주제 후보는 목록 위 줄이 아니라 ⋯ 메뉴 안 한 줄(0개면 없음)', () => {
+test('관심 주제 후보는 목록 위 줄이 아니라 머리 ⋯ [수집 설정…] 창 안 한 줄(0개면 없음, MU2-5)', async () => {
   const src = readFileSync(new URL('../app/outside-statements.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /data-now-cand/);
   assert.doesNotMatch(src, /data-now-interests-open/);
-  assert.match(src, /const candidatesItem = \(\) => \{ const n = interests\.candidates\(\); return n \? `<button type="button" data-os-act="interests" data-os-cand>관심 주제 후보 \$\{n\}<\/button>` : ''; \};/);
+  assert.match(src, /osSetItems\(interests\.candidates\(\)\)/);
+  assert.match(src, /\$\{it\.cand \? ' data-os-cand' : ''\}/);
+  const {osSetItems} = await import('../app/outside-statements-model.mjs');
+  assert.equal(osSetItems(0).some(it => it.cand), false);
+  assert.deepEqual(osSetItems(1).filter(it => it.cand).map(it => [it.act, it.label]), [['interests', '관심 주제 후보 1']]);
 });

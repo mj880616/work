@@ -173,3 +173,43 @@ export function formatValue(prop, value) {
 export const optionOf = (prop, value) => (prop.options || []).find(o => o.id === value) || null;
 // 노트에 보일 속성 줄: 지금 폴더의 칸과 그 값(숨은 값은 빠짐).
 export const noteProps = (note, folderId, folders) => effectiveProps(folderId, folders).map(prop => ({prop, value:note?.props?.[prop.id] ?? null}));
+
+// NTP-표(요청 3640번 ③, 설계 3-1): [목록]에서 폴더를 고르면 그 폴더 속성이 칸이 된다. 표 설정은 폴더 table_view({cols, sort, filters, widths, cal_key}).
+//   cols = 보일 속성 칸 id(차례는 칸 세트 차례, 없으면 모두), sort = {key, dir}(key = 공통 칸 정렬 열쇠 또는 'p:' + 속성 id). 화면 없는 계산.
+export const propColKey = id => 'p:' + id;
+export const propColId = key => (typeof key === 'string' && /^p:p_[A-Za-z0-9]{8}$/.test(key) ? key.slice(2) : null);
+export const PROP_COL_WIDTH = {date:84, select:96, status:84, check:48, number:96, text:140};
+export function tableProps(folderId, folders, view) {
+  const all = effectiveProps(folderId, folders), cols = Array.isArray(view?.cols) ? view.cols : null;
+  return cols ? all.filter(p => cols.includes(p.id)) : all;
+}
+// 보일 칸 켜기·끄기: 지금 보이는 칸에서 그 칸을 더하거나 빼 새 cols(칸 세트 차례)를 돌려준다. 모두 켜지면 null(= 모두, 새 칸도 보임).
+export function toggleTableCol(folderId, folders, view, id) {
+  const all = effectiveProps(folderId, folders).map(p => p.id), on = new Set(tableProps(folderId, folders, view).map(p => p.id));
+  if (on.has(id)) on.delete(id); else on.add(id);
+  const next = all.filter(x => on.has(x));
+  return next.length === all.length ? null : next;
+}
+// 표 설정 한 칸 바꾸기(다른 칸은 그대로, 모르는 키는 버림 — 서버가 받는 키만). 모두 비면 null.
+export function patchTableView(view, patch) {
+  const base = view && typeof view === 'object' && !Array.isArray(view) ? view : {};
+  const out = {};
+  for (const k of ['cols', 'sort', 'filters', 'widths', 'cal_key']) if (k in base) out[k] = base[k];
+  for (const [k, v] of Object.entries(patch)) { if (v === null || v === undefined) delete out[k]; else out[k] = v; }
+  return Object.keys(out).length ? out : null;
+}
+// 속성 칸 정렬 값: 빈 값은 null(방향과 상관없이 맨 아래). 고르기·상태는 칸 세트 항목 차례, 체크는 켬이 위(오름차순일 때).
+export function propSortValue(prop, value) {
+  if (value === null || value === undefined || value === '') return null;
+  if (prop.type === 'number') return typeof value === 'number' && Number.isFinite(value) ? value : null;
+  if (prop.type === 'check') return value === true ? 0 : null;
+  if (prop.type === 'date') return typeof value === 'string' && DAY_RE.test(value) ? value : null;
+  if (prop.type === 'select' || prop.type === 'status') { const i = (prop.options || []).findIndex(o => o.id === value); return i < 0 ? null : i; }
+  return String(value);
+}
+export function compareProp(prop, a, b, dir = 'asc') {
+  const x = propSortValue(prop, a), y = propSortValue(prop, b);
+  if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+  const c = typeof x === 'string' && typeof y === 'string' ? x.localeCompare(y, 'ko', {numeric:true}) : x - y;
+  return dir === 'desc' ? -c : c;
+}
