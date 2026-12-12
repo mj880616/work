@@ -167,8 +167,9 @@ test('PC 오른쪽 결과: 후속 할 일(읽기)·프로젝트·회의자료 �
   await expect.poll(()=>s.downloads.at(-1)?.document_id).toBe('labor-doc');
 });
 
-// UI-칸안스크롤하나로(2026-10-30 사용자 결정, 시안 A): 칸마다 따로 스크롤하던 것을 화면 스크롤 하나로 바꿨다.
-test('PC: 차수·종류·결과 글이 길어도 칸 안 스크롤 없이 화면 스크롤 하나, 결과 칸은 화면에 붙어 따라온다',async({page})=>{
+// UI-칸안스크롤하나로(2026-10-30 사용자 결정, 시안 A): 칸 안에 작은 스크롤 상자를 따로 만들지 않는다.
+// SPL1 두칸따로(2026-12-12 사용자 요청 #4264): 칸(종류·차수·결과)은 모두 화면에 붙은 칸이고, 길면 그 칸 안에서만 스크롤한다(서로·문서로 번지지 않음).
+test('PC: 차수·종류·결과 글이 길어도 칸 안에 작은 스크롤 상자 없이 칸마다 자기 스크롤, 세 칸 모두 화면에 붙는다',async({page})=>{
   const s=columnState();
   for(let n=7;n<=40;n++)s.meetings.push({id:`rail-${n}`,workspace_id:s.workspace.id,title:'궤도협의회',series_name:'궤도협의회',round_no:n,meeting_at:`2026-07-${String(1+n%28).padStart(2,'0')}T01:00:00Z`,transcript_text:'원문',created_by:s.user.id});
   for(let i=0;i<20;i++)s.meetings.push({id:`extra-${i}`,workspace_id:s.workspace.id,title:`추가 회의 ${i}`,series_name:`추가 회의 ${i}`,round_no:1,meeting_at:`2026-06-${String(i+1).padStart(2,'0')}T01:00:00Z`,transcript_text:'원문',created_by:s.user.id});
@@ -177,14 +178,18 @@ test('PC: 차수·종류·결과 글이 길어도 칸 안 스크롤 없이 화�
   await kind(page,'궤도협의회').click();
   await expect(detail(page).locator('.mcol-card')).toHaveCount(40);
   await round(page,'rail-6').click();
-  const list=page.locator('#meetingList .mcol-cards'),side=page.locator('#meetingList .mcol-kinds'),body=page.locator('#meetingList #meetingRoundDetailModal.mrd-docked');
-  for(const box of [list,side,body]){
+  const list=page.locator('#meetingList .mcol-cards'),body=page.locator('#meetingList #meetingRoundDetailModal.mrd-docked');
+  for(const box of [list,body]){
     const m=await box.evaluate(e=>({sh:e.scrollHeight,ch:e.clientHeight,oy:getComputedStyle(e).overflowY}));
     expect(m.oy).toBe('visible');expect(m.sh).toBeLessThanOrEqual(m.ch+1);
   }
-  // 화면(문서)만 세로로 넘어가고, 가로 넘김은 없다. 문서 밖 스크롤 틀은 사이드바뿐이다.
-  const doc=await page.evaluate(()=>({w:document.documentElement.scrollWidth-innerWidth,h:document.documentElement.scrollHeight-innerHeight}));
-  expect(doc.w).toBeLessThanOrEqual(0);expect(doc.h).toBeGreaterThan(200);
+  // 세 칸(종류·차수·결과)은 모두 붙은 칸: sticky·칸 안 스크롤.
+  for(const col of ['.mcol-kinds','.mcol-rounds','.mcol-result']){
+    const c=page.locator('#meetingList '+col);await expect(c).toHaveClass(/kptu-follow-pane/);await expect(c).toHaveCSS('position','sticky');await expect(c).toHaveCSS('overflow-y','auto');
+  }
+  // 가로 넘김은 없다. 칸 밖 스크롤 틀은 없다(사이드바는 화면 밖).
+  const doc=await page.evaluate(()=>({w:document.documentElement.scrollWidth-innerWidth}));
+  expect(doc.w).toBeLessThanOrEqual(0);
   expect(await page.evaluate(()=>[...document.querySelectorAll('#meetingsView *')].filter(e=>/(auto|scroll)/.test(getComputedStyle(e).overflowY)&&e.scrollHeight>e.clientHeight+4&&e.getClientRects().length&&!e.classList.contains('kptu-follow-pane')).map(e=>e.className))).toEqual([]);
   // 결과 칸은 화면에 붙어 따라온다: 화면을 내려도 결과 칸 일부가 늘 화면 안에 있다.
   await page.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));

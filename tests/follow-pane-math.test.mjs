@@ -84,3 +84,22 @@ test('NSP1 canRoll: 그 방향으로 더 굴러갈 수 있을 때만 참', async
   assert.equal(canRoll({scrollTop: 600, scrollHeight: 900, clientHeight: 300, dy: -10}), true, '긴 칸 끝에서 위');
   assert.equal(canRoll({scrollTop: 10, scrollHeight: 900, clientHeight: 300, dy: 0}), false, '움직임 없음');
 });
+
+import {besideRect} from '../app/follow-pane.js';
+// SPL1 두칸따로(요청 #4264): 붙인 칸 옆에 나란히 선 칸만 같이 붙인다 — 한 칸 보기(위아래로 쌓임)·위 머리 줄(가로로 겹침)은 옆 칸이 아니다.
+test('besideRect: 나란히 선 두 칸만 옆 칸(가로로 겹치지 않고 세로로 겹침)', () => {
+  const r = (left, top, width, height) => ({left, top, width, height, right: left + width, bottom: top + height});
+  assert.equal(besideRect(r(0, 100, 300, 800), r(312, 100, 500, 800)), true);   // 왼쪽 목록 | 오른쪽 상세
+  assert.equal(besideRect(r(312, 100, 500, 800), r(0, 100, 300, 800)), true);   // 반대 순서
+  assert.equal(besideRect(r(0, 100, 400, 300), r(0, 420, 400, 300)), false);    // 위아래로 쌓인 한 칸 보기
+  assert.equal(besideRect(r(0, 40, 800, 44), r(312, 100, 500, 800)), false);    // 위 머리 줄(가로로 겹침)
+  assert.equal(besideRect(r(0, 100, 300, 800), r(312, 1000, 500, 800)), false); // 세로로 안 겹침
+  assert.equal(besideRect(r(0, 100, 12, 800), r(312, 100, 500, 800)), false);   // 아주 좁은 요소(손잡이 등)
+});
+
+import {roomBelow} from '../app/follow-pane.js';
+test('roomBelow: 칸이 붙는 자리보다 아래면 그 거리만큼 여유, 붙으면 0', () => {
+  assert.equal(roomBelow({top: 60, rectTop: 628}), 568);
+  assert.equal(roomBelow({top: 60, rectTop: 60}), 0);
+  assert.equal(roomBelow({top: 60, rectTop: -200}), 0);
+});

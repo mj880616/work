@@ -179,7 +179,7 @@
 | RC11-01 | 창 안에 작은 스크롤 상자를 또 만들지 않고 마지막 줄이 반쯤 잘리지 않는다. PC 창은 스크롤 없이 다 보이고, 넘치면 전체 화면 목록으로 연다 | 6 | #3848 #3927 #3803 #3638 PR #3407 #3807 | Z1, design-decisions 'UI-설정줄' | `news-media-picker-fit.spec.mjs`, `journal.spec.mjs`, `menu-no-scroll.spec.mjs` |
 | RC11-03 | 긴 제목·이름·낱말이 화면을 넓히거나 하단바를 밀지 않고, 줄임표는 정한 곳에서만 | 4 | PR #3531 #3988 #4036 #4018 | Z3, L2, design-decisions 'UI-화면폭넘침' | `read-bar-long-word.spec.mjs`, `topbar-chip-clip.spec.mjs`, `chip-no-ellipsis.test.mjs` |
 | RC11-06 | 옆으로 미는 사진 줄은 스크롤 막대를 숨기고 끝 사진이 가장자리에서 잘려 보이지 않는다. 폰 사진 칸은 최소 크기를 지킨다 | 3 | #3664 #3671 PR #3983 | — | `ed-divider-scrollbar.spec.mjs` — **끝 사진 잘림은 시험 없음** |
-| RC11-02 | 두 칸 화면은 칸마다 자기 스크롤만 한다 | 1 | #4117 | T6 | `two-pane-own-scroll.spec.mjs` |
+| RC11-02 | 두 칸 화면은 칸마다 자기 스크롤만 한다: 두 칸 모두 자기 높이(창 남은 높이) 안에서 스크롤하고, 한쪽을 끝까지 밀어도 다른 칸·바깥 문서가 움직이지 않는다(한 칸만 붙이고 옆 칸을 문서 스크롤에 맡기지 않는다 — 공용 `follow-pane.js`가 옆 칸도 붙인다) | 2 | #4117 #4264 | T6, design-decisions 'UI-상세칸고정' SPL1 | `two-pane-own-scroll.spec.mjs`, `two-pane-apart.spec.mjs`(두 칸 화면 표, 폴드 884·PC 1280) |
 | RC11-04 | 긴 글은 칸 폭을 다 써서 좁게 꺾이지 않는다(날짜·단추가 세로 칸을 따로 차지하지 않음) | 1 | #3959 | — | `memo-row-full-width.spec.mjs`, `text-wrap-chars.spec.mjs` |
 | RC11-05 | 긴 칸을 고칠 때 서식 줄은 위에 고정되어 늘 보인다 | 1 | #3799 | — | `report-edit-stick.spec.mjs` |
 | RC11-07 | 세로로 긴 사진은 잘릴 때 보이는 위치를 옮기거나 전체 보기로 고를 수 있다 | 1 | #3703 | C17 | `ed-photo-position-whole.spec.mjs` |

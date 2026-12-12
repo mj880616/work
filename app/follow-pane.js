@@ -61,7 +61,15 @@ function paint(el, at) {
   at.lastTop = rectTop;
   const v = `${followMax({ view: window.innerHeight - below, top, rectTop })}px`;
   if (el.style.getPropertyValue('--follow-max') !== v) el.style.setProperty('--follow-max', v);
+  // SPL1: 칸 아래 여유(--follow-room = 칸이 붙는 자리까지 남은 거리). 두 칸이 모두 붙은 칸이면 문서 길이를 늘려 주던 긴 목록이 없어,
+  // 두 칸 위 내용이 길 때 문서가 칸을 붙는 자리까지 올릴 만큼 내려가지 못했다. 칸 높이 + 여유 = 붙었을 때 높이라 문서 길이는 그대로 유지된다.
+  const r = `${roomBelow({ top, rectTop })}px`;
+  if (el.style.getPropertyValue('--follow-room') !== r) el.style.setProperty('--follow-room', r);
   return top;
+}
+/** 순수 계산(tests/follow-pane-math.test.mjs): 칸이 붙는 자리(top)보다 아래(rectTop)에 있을 때 칸 아래에 둘 여유(px, 0 이상). */
+export function roomBelow({ top, rectTop }) {
+  return Math.max(0, Math.round(rectTop - top));
 }
 /** 순수 계산(tests/follow-pane-math.test.mjs): 윗선 맞춤 — 칸을 틀 위끝(boxTop)에서 왼쪽 머리 줄 아래 끝(underBottom)까지 내릴 거리(px, 0 이상). */
 export function underOffset({ underBottom, boxTop }) {
@@ -78,6 +86,9 @@ function refresh() {
   const every = all; all = false;
   for (const [el, at] of panes) {
     if (!el.isConnected) { forget(el); continue; }
+    if (at.owner && mateGone(el, at)) { release(el); continue; }
+    // 옆 칸이 늦게 그려지거나 두 칸 ↔ 한 칸이 바뀐 때: 붙인 칸이 보이면 옆 칸을 다시 찾는다(같으면 그대로).
+    if (!at.owner && el.classList.contains('kptu-follow-pane') && el.getClientRects().length) pairUp(el, at);
     if (every) { paint(el, at); continue; }
     // 크기 변화만으로 깨어난 때: 숨은 화면의 칸·자리가 그대로인 칸은 건드리지 않는다.
     const shown = el.getClientRects().length > 0;
@@ -163,6 +174,80 @@ function guard(el) {
   el.addEventListener('touchcancel', () => { at = null; }, { passive: true });
 }
 
+// SPL1 두칸따로(2026-12-12 사용자 요청 4264번): 두 칸 보기에서 붙인 칸 옆에 나란히 선 칸
+// (왼쪽 목록·오른쪽 목록 — 지금까지 문서 스크롤로 움직이던 칸)도 같은 틀의 붙은 칸으로 만든다. 앞에서는 한쪽 칸만 붙어 있어, 옆 칸을 밀면
+// 문서가 움직였고 붙은 칸도 붙는 자리에 닿을 때까지·틀 끝에서 같이 움직였다(사실: 폴드 884 사업 관리 왼쪽 목록을 밀면 오른쪽 결과 칸이 약 120px 올라감).
+// 이제 두 칸 모두 자기 높이(창 남은 높이) 안에서만 스크롤하고, 칸 끝에 닿아도 문서·옆 칸으로 넘어가지 않는다(위 guard·CSS contain 그대로).
+// 옆 칸은 화면마다 따로 적지 않고 여기서 자리로 찾는다: 붙인 칸(또는 그 칸을 품은 위 틀, 3단계까지)과 같은 틀 안에서 가로로 겹치지 않고
+// 세로로 겹치는(나란히 선) 보이는 형제(display:contents 묶음은 그 안 자식까지). 경계 손잡이(.split-resize-handle·role=separator)·떠 있는 요소·아주 좁은 요소는 뺀다.
+// 한 칸 보기(폰 412)는 위아래로 쌓여 가로로 겹치므로 옆 칸이 없다 — 지금처럼 화면 스크롤 하나.
+/** 순수 계산(tests/follow-pane-math.test.mjs): 두 사각형이 '나란히 선 두 칸'인가(가로로 겹치지 않고 세로로 겹침). */
+export function besideRect(a, b) {
+  const apart = a.right <= b.left + 1 || b.right <= a.left + 1;
+  const level = a.top < b.bottom - 1 && b.top < a.bottom - 1;
+  return apart && level && a.width >= 40 && b.width >= 40;
+}
+// 틀의 칸 후보: 자식, 단 상자 없이 자식만 그리는 묶음(display:contents — 예: 할 일 목록 묶음)은 그 안 자식.
+function cells(box) {
+  const out = [];
+  for (const c of box.children) {
+    if (getComputedStyle(c).display === 'contents') out.push(...cells(c)); else out.push(c);
+  }
+  return out;
+}
+function besideOf(el) {
+  for (let node = el, i = 0; node && i < 3; node = node.parentElement, i++) {
+    const box = node.parentElement;
+    if (!box || box === document.body || node.classList?.contains('view-panel')) break;
+    if (!node.getClientRects().length) break;
+    const r = node.getBoundingClientRect();
+    const out = cells(box).filter(sib => {
+      if (sib === node || !sib.getClientRects().length) return false;
+      if (sib.matches('.split-resize-handle,[role="separator"],script,style,template')) return false;
+      if (/(absolute|fixed)/.test(getComputedStyle(sib).position)) return false;
+      return besideRect(r, sib.getBoundingClientRect());
+    });
+    // 한쪽에 여러 요소가 위아래로 쌓여 있으면(칸 하나가 아니라 줄 여러 개) 칸으로 보지 않는다 — 쌓인 줄마다 칸 높이를 주면 모양이 깨진다.
+    const rects = out.map(c => c.getBoundingClientRect());
+    if (rects.some((a, i) => rects.some((b, j) => j > i && !(a.right <= b.left + 1 || b.right <= a.left + 1)))) return [];
+    if (out.length) return out;
+  }
+  return [];
+}
+// 옆 칸(mate)은 붙인 칸(owner)을 따라간다: owner가 붙은 동안만 붙고, owner가 풀리거나(이름이 빠짐·화면에서 빠짐) 더 이상 나란히 서지 않으면 푼다.
+function release(el) {
+  el.classList.remove('kptu-follow-pane', 'kptu-follow-narrow');
+  el.removeAttribute('data-follow-mate');
+  for (const v of ['--follow-top', '--follow-max', '--follow-offset', '--follow-room']) el.style.removeProperty(v);
+  forget(el);
+}
+function mateGone(el, at) {
+  const o = at.owner;
+  if (!o?.isConnected || !el.isConnected || !o.classList.contains('kptu-follow-pane') || !panes.has(o)) return true;
+  if (!o.getClientRects().length || !el.getClientRects().length) return false; // 화면이 잠깐 숨은 것은 그대로 둔다(돌아오면 다시 잼)
+  return !besideOf(o).includes(el);
+}
+function pairUp(el, at) {
+  const now = new Set(besideOf(el).filter(sib => !panes.has(sib) || panes.get(sib).owner === el));
+  for (const old of at.mates || []) if (!now.has(old) && panes.get(old)?.owner === el) release(old);
+  at.mates = now;
+  for (const sib of now) {
+    sib.classList.add('kptu-follow-pane');
+    sib.classList.toggle('kptu-follow-narrow', !!at.bottom);
+    sib.setAttribute('data-follow-mate', '');
+    const m = panes.get(sib) || { node: null, lastTop: null };
+    Object.assign(m, { top: at.top, bottom: at.bottom, under: null, owner: el });
+    guard(sib); panes.set(sib, m); watch(sib, m); paint(sib, m);
+  }
+}
+
+/** 붙인 칸을 푼다(두 칸 → 한 칸으로 바뀐 화면이 부른다). 그 칸을 따라 붙은 옆 칸도 다음 틀에 함께 풀린다. */
+export function unfollowPane(el) {
+  if (!el) return;
+  if (panes.has(el)) release(el);
+  else el.classList.remove('kptu-follow-pane', 'kptu-follow-narrow');
+}
+
 /** 칸 하나를 화면(위에서 top px)에 붙인다. 같은 칸을 다시 부르면 reset일 때 칸 안 스크롤을 맨 위로.
  *  under(요소를 돌려주는 함수, 선택): 칸 위끝을 그 요소(왼쪽 목록 머리 줄)의 아래 끝에 맞춘다(UI-두칸높이 윗선 맞춤, PC만). */
 export function followPane(el, { top = GAP, reset = true, narrow = false, bottom = null, under = null } = {}) {
@@ -175,6 +260,7 @@ export function followPane(el, { top = GAP, reset = true, narrow = false, bottom
   if (!at.under) el.style.removeProperty('--follow-offset');
   guard(el);
   panes.set(el, at); listen(); watch(el, at); paint(el, at);
+  pairUp(el, at);
   const stuck = Math.round(top + stickTop());
   if (reset) {
     el.scrollTop = 0;
