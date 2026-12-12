@@ -57,6 +57,7 @@ import {homeAsks, homeAsksKnown, HOME_ASKS_EVENT} from './home-asks.js'; // HOME
 import {forgetLine} from './home-forget-line.js';
 import {mountHomeRepeat} from './home-repeat.js'; // HAB-홈(요청 4184): [하루] 맨 위 '꾸준히' 한 줄 + 시트(home-repeat.js가 유일한 renderer)
 import {mountHomeResurface} from './home-resurface.js'; // READ-밑줄다시보기(요청 4214): [하루] 맨 아래 '다시 볼 밑줄' 한 줄(home-resurface.js가 유일한 renderer)
+import {applyHomeCells} from './home-cells.mjs'; // HOME-줄마다두칸(요청 #3949): 폴드 펼침 [하루] 칸을 줄마다 두 칸씩 짝짓는 자리 계산 한 곳
 import {mountDayFill} from './home-day-fill.js'; // HOME-하루채우기: 오늘 사진·읽을 만한 글·이런 기록은 어때요?(세 칸의 renderer)
 import {readDayPicks, askDayPicks, markSuggestDone, setSuggestDone} from './home-day-picks-data.js'; // HOME-하루채우기 ②·③ 서버 결과(ai-assist·owner 표)
 import {homeCardOff, hideHomeCard, HOME_OFF_EVENT} from './home-off.js'; // S67-52 HOME-칸끄기: 끈 칸은 그리지도 AI에 묻지도 않는다(서버 화면 기억 view_prefs.home_off)
@@ -170,7 +171,7 @@ const openReadTopics = trigger => Promise.all([import('./small-form-modal.js'), 
     foot:'읽을 만한 글은 이 주제에 맞춰 선택해요. 바꾼 주제는 다음 선택부터 써요.',
     fill: body => { body.innerHTML = '<div class="now-interests hrt-box" data-home-read-topics></div>'; ni.createNowInterests({box:body.firstElementChild, defaults:topics.DEFAULT_READ_TOPIC_NAMES}).load(); return null; },
     onSubmit: async () => true})).catch(() => {});
-const dayFill = mountDayFill($('[data-journal-fill]'), {rt, owner:() => ownerScope(rt), onOpenDay:openPhotoDay, onWrite:writeDiary, onDrop:dropSuggest, onOpenRead:openRead, onReadTopics:openReadTopics});
+const dayFill = mountDayFill($('[data-journal-fill]'), {rt, owner:() => ownerScope(rt), onOpenDay:openPhotoDay, onWrite:writeDiary, onDrop:dropSuggest, onOpenRead:openRead, onReadTopics:openReadTopics, onLayout:layoutCells});
 // 칸을 끄거나 다시 켜면 그 자리를 다시 그린다(켰으면 서버에 다시 묻는다 — 끈 동안은 기록 제안을 고르지 않았으므로).
 window.addEventListener(HOME_OFF_EVENT, () => { if (!fillReady) return; if (dayPicks.askedSlot && !homeCardOff('suggests')) dayPicks.askedSlot = ''; renderFill(); });
 
@@ -483,7 +484,7 @@ function partBox(part, {heading = 'h4'} = {}) {
 // HOME-업무일지홈: 할 일 칸(그날 일정 칸 오른쪽, 폰은 아래)은 그날 기한인 할 일 + 기한 지난 것(HOME-기한지남펼침: 늘 펼친 목록)이고, 끝낸 할 일(한 일)은
 // 아래 '오늘 한 일' 칸에 오늘 한 줄 목록 다음으로 그린다. 둘 다 이 함수가 유일한 renderer다.
 // MENU-자리나머지: 할 일 ⋯ 메뉴를 연 채 할 일 칸이 다시 그려져도(다시 읽기·다른 화면 알림) 열린 메뉴는 같은 할 일의 새 ⋯에 붙고, 없어지면 닫힌다(공용 keepMenus).
-function renderTasks(card) { return keepMenus([taskLine.menuFollower], {attrs: ['data-journal-task-menu']}, () => renderTasksNow(card)); }
+function renderTasks(card) { const out = keepMenus([taskLine.menuFollower], {attrs: ['data-journal-task-menu']}, () => renderTasksNow(card)); layoutCells(); return out; }
 function renderTasksNow(card) {
   const host = $('[data-journal-tasks]'), part = card.tasks, range = {doneDays};
   const box = document.createElement('section');
@@ -554,7 +555,8 @@ function bindScheduleMenu(host) {
   host.dataset.journalEventMenu = '';
   bindLineHold(host, {selector:'[data-google-event]', onHold:(line, x, y) => { void openGoogleEventMenu(line, x, y).catch(() => { status.textContent = '메뉴를 열지 못했어요. 다시 시도해 주세요.'; }); }});
 }
-function renderSchedule(card) {
+function renderSchedule(card) { renderScheduleBody(card); layoutCells(); }
+function renderScheduleBody(card) {
   const host = $('[data-journal-schedule]'), part = card.events;
   // FOLD-넓은화면 ④(S57-16): 폴드 두 단에서 [머리·목록·알림]만 왼쪽 칸에 두고 '다가오는 일' 줄은 두 칸 폭 전체로 올리려고 묶음(.journal-schedule-body)을 둔다.
   // 폰·PC에서는 display:contents라 묶음이 없는 것과 같은 모양(journal.css).
@@ -618,8 +620,11 @@ function renderFill() {
   const today = todayKey(), picks = selected === today && dayPicks.key === `${ownerScope(rt)}:${today}` ? dayPicks : null;
   dayFill.render({day:selected, today, hour:seoulParts(new Date()).hour, events:materials.events?.status === 'ok' ? materials.events.items : [],
     reads:picks?.state?.reads || null, suggests:homeCardOff('suggests') ? null : picks?.state?.suggests || null, suggestsOff:homeCardOff('suggests'), limit:picks?.limit || '', hidden:mode === 'week'});
+  layoutCells();
   if (fillReady) void syncDayPicks();
 }
+// 보이는 칸을 줄마다 두 칸으로 짝짓는다(home-cells.mjs). 칸이 나타나거나 사라지는 모든 그리기 끝에서 부른다 — 속성만 고치므로 다시 그리기·깜박임이 없다.
+function layoutCells() { applyHomeCells($('[data-journal-day]')); }
 // ②·③ (오늘만): 서버 표를 읽어 그리고, 그 주 일정·할 일 읽기가 끝난 뒤 서버에 고르기를 부탁한다(서버가 아침·저녁 한 번만 AI를 부름).
 // 앱을 켠 직후 첫 부탁은 홈에 2초 머문 뒤·그때도 홈일 때만(AI 부탁이라 서두르지 않음 — 사진 줄은 HOME-오늘사진빨리부터 바로 읽음). 결과는 탭 메모리(dayPicks)에만 둔다.
 let dayPicks = {key:'', state:null, limit:'', read:'', asking:false};
