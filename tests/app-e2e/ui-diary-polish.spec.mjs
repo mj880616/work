@@ -225,7 +225,7 @@ test('⑥ a memo opened from the list hides the switch the same way, and it come
  await page.locator('[data-basket-row="m1"]').click();
  await expect(page.locator('[data-basket-close]')).toBeVisible();await expect(page.locator('[data-sf-tools="forget"]')).toBeHidden();
  await page.locator('[data-basket-close]').click();
- await expect(page.locator('[data-sf-tools="forget"]')).toBeVisible();await expect(basketPaneButton(page,'update')).toBeVisible();
+ await expect(basketPaneButton(page,'update')).toBeVisible();
  expect(f.errors).toEqual([]);
 });
 

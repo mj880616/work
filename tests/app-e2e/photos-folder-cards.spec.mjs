@@ -25,9 +25,9 @@ const FOLDERS = [
 ];
 const TOP = ['S2', 'S3', 'S7', 'S6', 'S1', 'S4', 'S5'];
 
-async function fixture(page, width, height = 1000) {
-  const state = { errors: [], library: [], toggles: [], folders: FOLDERS.map(f => ({ ...f })), all: [] };
-  state.folders.forEach((f, fi) => { for (let i = 0; i < 2 + (fi % 3); i++) state.all.push(media(`${f.id}m${i}`, f.id, `2026-10-${String(5 + fi).padStart(2, '0')}`)); });
+async function fixture(page, width, height = 1000, { folders = FOLDERS, noMedia = [] } = {}) {
+  const state = { errors: [], library: [], toggles: [], folders: folders.map(f => ({ ...f })), all: [] };
+  state.folders.forEach((f, fi) => { if (noMedia.includes(f.id)) return; for (let i = 0; i < 2 + (fi % 3); i++) state.all.push(media(`${f.id}m${i}`, f.id, `2026-10-${String(5 + fi).padStart(2, '0')}`)); });
   state.all.push(media('T1', 'T', '2026-10-02'), media('T2', 'T', '2026-10-01'));
   const total = id => state.all.filter(m => m.parent === id).length + state.folders.filter(f => f.parent_id === id).reduce((n, f) => n + total(f.id), 0);
   page.on('pageerror', e => state.errors.push(e.message));
@@ -161,14 +161,15 @@ for (const [width, height] of [[690, 1000], [750, 1000], [884, 1104], [1199, 900
   });
 }
 
-test('접은 폰 412: [폴더]는 줄 목록 그대로(카드·표지 없음, 꺼 둔 폴더는 흐리게 + 끔)', async ({ page }) => {
+test('접은 폰 412: [폴더]는 줄 목록 그대로(카드·표지 없음, 꺼 둔 폴더는 흐리게 + 줄 스위치 꺼짐, \'끔\' 글자 없음)', async ({ page }) => {
   const s = await fixture(page, 412, 915);
   await openFolders(page);
   await expect(root(page).locator('.photos-fx-boxes')).toHaveCount(1);
   await expect(root(page).locator('.is-cards, .photos-fx-card, [data-photos-cover], .photos-fx-newcard')).toHaveCount(0);
-  const rows = await root(page).locator('[data-photos-box="onedrive"] .ft-box-body > .ft-folder').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return { id: e.dataset.photosFolder, x: Math.round(r.x), w: Math.round(r.width), h: Math.round(r.height), tag: e.querySelector('.ft-offtag')?.textContent || '' }; }));
+  const rows = await root(page).locator('[data-photos-box="onedrive"] .ft-box-body > .ft-folder').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return { id: e.dataset.photosFolder, x: Math.round(r.x), w: Math.round(r.width), h: Math.round(r.height), tag: e.querySelector('.ft-offtag')?.textContent || '', off: e.classList.contains('ft-off'), sw: e.querySelector(':scope > [role="switch"]')?.getAttribute('aria-checked') || '' }; }));
   expect(rows.map(r => r.id)).toEqual(TOP);
-  for (const r of rows) { expect(r.x).toBe(rows[0].x); expect(r.w).toBe(rows[0].w); expect(r.h).toBeLessThanOrEqual(48); expect(r.tag).toBe(['S5', 'S6', 'S7'].includes(r.id) ? '끔' : ''); }
+  // PHOTO-하위줄스위치(요청 4223번): 줄마다 카드와 같은 스위치(꺼 둔 폴더는 꺼짐 + 흐리게), '끔' 글자는 없다.
+  for (const r of rows) { const off = ['S5', 'S6', 'S7'].includes(r.id); expect(r.x).toBe(rows[0].x); expect(r.w).toBe(rows[0].w); expect(r.h).toBeLessThanOrEqual(48); expect(r.tag).toBe(''); expect(r.off, r.id).toBe(off); expect(r.sw, r.id).toBe(off ? 'false' : 'true'); }
   expect(rows[0].w).toBeGreaterThan(350);
   // 표지를 읽지 않는다(맨 위 폴더 사진 줄만).
   expect([...new Set(s.library.filter(Boolean))]).toEqual(['T']);
@@ -184,5 +185,64 @@ for (const width of [1200, 1280]) test(`PC ${width}: [폴더]는 왼쪽 나무 |
   const cols = await root(page).locator('.photos-fx.is-wide').evaluate(el => { const t = el.querySelector(':scope > .photos-fx-tree').getBoundingClientRect(), p = el.querySelector(':scope > .photos-fx-pane').getBoundingClientRect(); return { tree: t.right, pane: p.left, same: Math.abs(t.top - p.top) < 4 }; });
   expect(cols.pane).toBeGreaterThanOrEqual(cols.tree);
   expect(cols.same).toBe(true);
+  expect(s.errors).toEqual([]);
+});
+
+// PHOTO-하위줄스위치·폴더장수합계(요청 4223번, 사용자 신고 12/12): 카드를 펼친 아래 하위 폴더 줄(2단계까지)도 카드와 같은 스위치 하나로 켜고 끈다(서버 저장),
+// '끔' 글자는 없고 꺼진 줄은 카드와 같은 흐림. 스위치 모양은 카드·줄 모두 한 가지, 줄 높이는 그대로. 폴더 장수 = 그 폴더 + 하위 폴더 합계.
+const SUB_FOLDERS = [
+  ...FOLDERS.map(f => (f.id === 'S12' ? { ...f, enabled: false } : f)),
+  { id: 'S121', name: '겨울', parent_id: 'S12', enabled: true }, { id: 'S122', name: '여름', parent_id: 'S12', enabled: false },
+  { id: 'S8', name: '모음', parent_id: 'T', enabled: true }, { id: 'S81', name: '안쪽', parent_id: 'S8', enabled: true },
+];
+const fxRow = (page, id) => root(page).locator(`[data-photos-box="onedrive"] .ft-folder[data-photos-folder="${id}"]`);
+const swLook = page => root(page).locator('[data-photos-box="onedrive"]').evaluate(box => [...box.querySelectorAll('[role="switch"]')].map(el => {
+  const a = getComputedStyle(el, '::before'), k = getComputedStyle(el, '::after'), row = el.parentElement, r = row.getBoundingClientRect();
+  return { id: row.dataset.photosFolder, card: row.classList.contains('photos-fx-card'), on: el.getAttribute('aria-checked'), look: [a.width, a.height, a.borderTopLeftRadius, k.width, k.height, k.borderTopLeftRadius].join(' '), bg: a.backgroundColor, rowH: Math.round(r.height), swH: Math.round(el.getBoundingClientRect().height), bareH: (() => { const at = el.nextSibling; el.remove(); const h = Math.round(row.getBoundingClientRect().height); row.insertBefore(el, at); return h; })() };
+}));
+for (const width of [884, 412]) test(`${width}: 하위 폴더 줄(2단계까지)도 카드와 같은 스위치로 켜고 끔 — 서버 저장·'끔' 글자 없음·스위치 모양 한 가지·장수는 하위 합계`, async ({ page }) => {
+  const s = await fixture(page, width, 1000, { folders: SUB_FOLDERS, noMedia: ['S8'] });
+  await openFolders(page);
+  await fxRow(page, 'S1').locator(':scope > .ft-main').click();
+  await expect(fxRow(page, 'S12')).toBeVisible();
+  await fxRow(page, 'S12').locator(':scope > .ft-main').click();
+  await expect(fxRow(page, 'S122')).toBeVisible();
+  const box = root(page).locator('[data-photos-box="onedrive"]');
+  await expect(box.locator('.ft-offtag')).toHaveCount(0);
+  await expect(box).not.toContainText('끔');
+  // 하위 줄마다 스위치 하나, 상태 = 서버 켜짐, 꺼진 줄은 흐리게(카드 흐림과 같은 값).
+  for (const [id, on] of [['S11', true], ['S12', false], ['S121', true], ['S122', false]]) {
+    await expect(fxRow(page, id).locator(':scope > [role="switch"]')).toHaveCount(1);
+    await expect(fxRow(page, id).getByRole('switch')).toHaveAttribute('aria-checked', String(on));
+    if (on) await expect(fxRow(page, id)).not.toHaveClass(/ft-off/); else await expect(fxRow(page, id)).toHaveClass(/ft-off/);
+  }
+  const dim = await fxRow(page, 'S122').locator(':scope > .ft-main').evaluate(e => Number(getComputedStyle(e).opacity));
+  expect(dim).toBe(0.45);
+  // 모양 한 가지: 카드·줄 스위치의 바탕·손잡이 크기·둥글기가 모두 같고, 켜짐·꺼짐 색도 상태마다 하나. 줄 높이는 스위치 때문에 늘지 않는다.
+  const look = await swLook(page);
+  expect(look.filter(x => !x.card).length).toBeGreaterThanOrEqual(4);
+  if (width === 884) expect(look.filter(x => x.card).length).toBeGreaterThanOrEqual(4);
+  expect(new Set(look.map(x => x.look)).size).toBe(1);
+  expect(new Set(look.filter(x => x.on === 'true').map(x => x.bg)).size).toBe(1);
+  expect(new Set(look.filter(x => x.on === 'false').map(x => x.bg)).size).toBe(1);
+  for (const x of look.filter(y => !y.card)) { expect(x.rowH, x.id).toBe(x.bareH); expect(x.swH, x.id).toBeLessThanOrEqual(x.rowH); }
+  // 장수 = 그 폴더 + 하위 합계: S1(하위 S11·S12·S121·S122 포함), 사진이 직접 없는 S8도 0이 아니라 하위 합계.
+  const total = id => s.all.filter(m => m.parent === id).length + s.folders.filter(f => f.parent_id === id).reduce((n, f) => n + total(f.id), 0);
+  await expect(fxRow(page, 'S1').locator(':scope > .ft-main .ft-num')).toHaveText(String(total('S1')));
+  expect(total('S1')).toBeGreaterThan(s.all.filter(m => m.parent === 'S1').length);
+  await expect(fxRow(page, 'S8').locator(':scope > .ft-main .ft-num')).toHaveText(String(total('S8')));
+  expect(total('S8')).toBeGreaterThan(0);
+  await expect(fxRow(page, 'S12').locator(':scope > .ft-main .ft-num')).toHaveText(String(total('S12')));
+  // 줄에서 바로 켜고 끈다(서버 저장): 꺼진 2단계 줄 켜기, 켜진 1단계 줄 끄기.
+  await fxRow(page, 'S122').getByRole('switch').click();
+  await expect.poll(() => s.toggles).toEqual([{ id: 'S122', enabled: true }]);
+  await expect(fxRow(page, 'S122')).not.toHaveClass(/ft-off/);
+  await expect(fxRow(page, 'S122').getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+  await fxRow(page, 'S11').getByRole('switch').click();
+  await expect.poll(() => s.toggles).toEqual([{ id: 'S122', enabled: true }, { id: 'S11', enabled: false }]);
+  await expect(fxRow(page, 'S11')).toHaveClass(/ft-off/);
+  await expect(fxRow(page, 'S11').getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+  // 스위치를 눌러도 펼친 자리는 그대로(접히지 않음).
+  await expect(fxRow(page, 'S121')).toBeVisible();
   expect(s.errors).toEqual([]);
 });

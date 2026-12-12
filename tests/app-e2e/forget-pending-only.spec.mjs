@@ -84,8 +84,8 @@ for (const width of [1280, 390, ...(process.env.S71_58_SHOTS ? [412] : [])]) {
     await expect(page.locator('[data-forget-view-open]')).toHaveCount(0);
     await expect(page.locator('#forgetViewMenu')).toHaveCount(0);
     await expect(page.getByRole('button', {name: /처리 전/})).toHaveCount(0);
-    // 최신화(↻)는 그대로.
-    await expect(page.locator('[data-sf-tools="forget"] [data-inbox-find]')).toBeVisible();
+    // RADAR-AI없앰(2026-12-12): 최신화(↻ = 다시 찾기)도 없다.
+    await expect(page.locator('[data-sf-tools="forget"], [data-inbox-find]')).toHaveCount(0);
     for (const key of [`c:${cid(1)}`, `c:${cid(3)}`, `u:${uid(1)}`, `n:${nid(2)}`]) await expect(line(page, key)).toBeVisible();
     for (const key of [`c:${cid(5)}`, `c:${cid(6)}`, `c:${cid(7)}`, `u:${uid(2)}`, `n:${nid(4)}`]) await expect(line(page, key)).toHaveCount(0);
     await expect(list(page)).not.toContainText('처리한');

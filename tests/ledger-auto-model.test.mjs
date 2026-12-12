@@ -1,10 +1,9 @@
 // LEDGER-자동기록 3단계(앱): 저장 뒤 묶음 호출·재시도·서버 없음 처리, 원장 화면 도우미, Drive 사본 상태 한 줄(순수 함수).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { affectsLedger, autoOutcome, callsRunDue, createAutoBatcher, WAIT_MS, MAX_WAIT_MS, RETRY_MS } from '../app/ledger-auto-model.mjs';
-import { web2Source, web2OpenTarget, web2SourceLabel, soleSourceRecords, sourceRetireRequest, changeInfo, retireRequest, undoErrorText } from '../app/ledger-browse-model.mjs';
-import { exportDue, copyState, nextExportDelay, ledgerFromStatus, DAY_MS, MIN_GAP_MS, CHANGE_WAIT_MS } from '../app/ledger-export-model.mjs';
+import { web2Source, web2OpenTarget, web2SourceLabel, changeInfo, retireRequest, undoErrorText } from '../app/ledger-browse-model.mjs';
 
 const BASE = 'https://example.supabase.co';
 const U = n => `e0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -143,36 +142,20 @@ test('변경 기록 → 자동 꼬리표·실행 번호·한 줄 글, 틀린 기
   assert.doesNotMatch(undoErrorText({ message: 'LEDGER_X' }), /LEDGER/);
 });
 
-test('Drive 사본: 열 때 하루 넘고 바뀌었으면, 바뀐 뒤 10분·한 시간 간격, 상태 한 줄(멈췄을 때만 경고)', () => {
-  const NOW = Date.parse('2026-10-26T00:00:00Z');
-  const s = over => ledgerFromStatus({ ok: true, ledger: { state: 'found', last_success_at: null, last_failure_at: null, last_failure_code: null, ...over } });
-  const ok = s({ last_success_at: new Date(NOW - 2 * DAY_MS).toISOString() });
-  assert.equal(exportDue(ok, NOW, null), false);
-  assert.equal(exportDue(ok, NOW, NOW - DAY_MS), true);
-  assert.equal(exportDue(ok, NOW, NOW - 3 * DAY_MS), false);
-  assert.equal(exportDue(s({ last_success_at: new Date(NOW - 3600000).toISOString() }), NOW, NOW - 60000), false);
-  assert.equal(nextExportDelay(null, NOW), CHANGE_WAIT_MS);
-  assert.equal(nextExportDelay(NOW - 5 * 60000, NOW), MIN_GAP_MS - 5 * 60000);
-  assert.deepEqual(copyState(ok, NOW, null), { stalled: false, at: NOW - 2 * DAY_MS });
-  assert.equal(copyState(ok, NOW, NOW - 2 * 3600000).stalled, false); // 바뀐 지 하루 안
-  assert.equal(copyState(ok, NOW, NOW - DAY_MS - 1).stalled, true);
-  const failed = s({ last_success_at: new Date(NOW - 3 * DAY_MS).toISOString(), last_failure_at: new Date(NOW - 3600000).toISOString(), last_failure_code: 'DRIVE_TOKEN_FAILED' });
-  assert.deepEqual(copyState(failed, NOW, null), { stalled: true, since: NOW - 3 * DAY_MS, code: 'DRIVE_TOKEN_FAILED' });
-  assert.equal(copyState(null, NOW), null);
-});
-
-test('모듈: 본문은 kind 하나, 브라우저 저장소·서버 키 없음, 내보내기 버튼 없음', () => {
+test('모듈: 본문은 kind 하나, 브라우저 저장소·서버 키 없음, Claude용 원장 Drive 사본 없음', () => {
   const strip = f => readFileSync(new URL(`../app/${f}`, import.meta.url), 'utf8').split('\n').filter(l => !l.trim().startsWith('//')).join('\n');
-  const auto = strip('ledger-auto.js'), model = strip('ledger-auto-model.mjs'), exp = strip('ledger-export.js');
+  const auto = strip('ledger-auto.js'), model = strip('ledger-auto-model.mjs');
   assert.match(auto, /\{ kind: 'ledger_auto' \}/);
-  for (const src of [auto, model, exp]) {
+  for (const src of [auto, model]) {
     // 브라우저 저장소 금지(이름은 browser-storage-audit가 따로 막으므로 여기서는 조각으로 만든다).
     assert.doesNotMatch(src, new RegExp(['local', 'session'].map(x => x + 'Storage').concat(['indexed' + 'DB']).join('|')));
     assert.doesNotMatch(src, /service_role|cron-secret/i);
   }
-  assert.doesNotMatch(exp, /지금 Drive로 내보내기|data-le-action="export"/);
-  assert.match(exp, /'\/functions\/v1\/drive-summary\?action=ledger_export'/);
-  assert.doesNotMatch(exp, /body:/);
+  // 2026-12-12 사용자 결정: Claude용 원장 Drive 사본(ledger-export.js)을 없앴다. 앱 어디서도 ledger_export·ledger_status를 부르지 않는다.
+  for (const f of ['ledger-export.js', 'ledger-export-model.mjs']) assert.equal(existsSync(new URL(`../app/${f}`, import.meta.url)), false, f);
+  const appDir = new URL('../app/', import.meta.url);
+  const walk = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(new URL(e.name + '/', d)) : /\.(m?js|html)$/.test(e.name) ? [new URL(e.name, d)] : []);
+  for (const u of walk(appDir)) assert.doesNotMatch(readFileSync(u, 'utf8'), /action=ledger_(export|status)|KPTULedgerExport|ledger-export/, u.pathname);
   assert.match(strip('loader-v2.js'), /import\('\.\/ledger-auto\.js'\)/);
   // LEDGER-화면에서빼기(2026-11-25): 하루 카드의 '새로 기록된 약속' 줄 재료는 지웠다(자동 기록은 그대로).
   assert.equal(existsSync(new URL('../app/journal-ledger.js', import.meta.url)), false);
@@ -191,20 +174,13 @@ test('통화 근거: web2:call:<id> → 통화 열기(삭제했으면 원문 없
   assert.equal(web2Source(`web2:calendar_ref:${U(1)}`), null);
 });
 
-test('원문 단위 틀림: 그 원문만 근거인 활성 기록만, 요청은 retire·최대 20', () => {
-  const S1 = U(1), S2 = U(2);
-  const links = [{ record_id: U(11), source_id: S1 }, { record_id: U(12), source_id: S1 }, { record_id: U(12), source_id: S2 }, { record_id: U(13), source_id: S1 }, { record_id: 'x', source_id: S1 }];
-  const recs = [{ id: U(11), ledger_id: 'COM-0951', validity: 'needs_check' }, { id: U(12), ledger_id: 'EVT-0952', validity: 'current' }, { id: U(13), ledger_id: 'DEC-0953', validity: 'retired' }];
-  assert.deepEqual(soleSourceRecords([S1], links, recs), ['COM-0951']);
-  assert.deepEqual(soleSourceRecords([S1, S2], links, recs), ['COM-0951', 'EVT-0952']);
-  assert.deepEqual(soleSourceRecords([], links, recs), []);
-  assert.deepEqual(soleSourceRecords([S1], null, null), []);
-  const req = sourceRetireRequest(['COM-0951', 'COM-0951', 'bad']);
-  assert.equal(req.received_from, 'user');
-  assert.deepEqual(req.items.map(i => [i.target, i.do]), [['COM-0951', 'retire']]);
-  assert.ok(req.items.every(i => i.reason.length <= 300));
-  assert.equal(sourceRetireRequest([]), null);
-  assert.equal(sourceRetireRequest(Array.from({ length: 21 }, (_, i) => `COM-${String(1000 + i)}`)), null);
+// 2026-12-12 사용자 결정: 통화를 지울 때 원장 안내·[원장에서도 틀림으로]를 없앴다(원장 기록은 그대로 남는다).
+test('통화 지우기: 원장 안내·원장 읽기 모듈 없음', () => {
+  assert.equal(existsSync(new URL('../app/call-ledger.js', import.meta.url)), false);
+  const feed = readFileSync(new URL('../app/call-feed.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(feed, /원장에 들어간 기록|원장에서도 틀림으로|data-cf-ledger-retire|ledgerAsk|call-ledger\.js/);
+  const model = readFileSync(new URL('../app/ledger-browse-model.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(model, /soleSourceRecords|sourceRetireRequest/);
 });
 
 test('통화 메뉴를 열 때 실행 여부: 마지막 호출 뒤 저장된 통화가 있을 때만', () => {

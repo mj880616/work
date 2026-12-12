@@ -118,7 +118,8 @@ test('도구 호출은 같은 열쇠로 app_mcp_* RPC 하나만 POST하고 봉�
   assert.equal(rpc.length, 1);
   assert.equal(rpc[0].url, 'https://example.supabase.co/rest/v1/rpc/app_mcp_ledger_search');
   assert.equal(rpc[0].init.headers.Authorization, `Bearer ${oauthToken}`);
-  assert.deepEqual(JSON.parse(rpc[0].init.body), { p_query: '교섭' });
+  // MCX 열기: 원장 검색은 늘 p_kind를 보낸다(없으면 'all' — DB 종류 판).
+  assert.deepEqual(JSON.parse(rpc[0].init.body), { p_kind: 'all', p_query: '교섭' });
   assert.equal(result.structuredContent.notice, NOTICE);
   assert.equal(result.structuredContent.records.length, 1);
 });

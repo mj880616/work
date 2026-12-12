@@ -47,6 +47,9 @@ const REVIEWED = {
   'public.app_record_note_save': /not private\.app_is_workspace_owner\(n\.workspace_id\)[\s\S]*from public\.app_suborganizations s\s+where s\.id = n\.record_ref and s\.workspace_id = n\.workspace_id/i,
   // NTR5 사업 영역 이름으로 찾기(20261210230000): 트리거·소급에서만 불리고(실행권 없음) 조직 이름은 그 보고 작업공간(p_ws) 안에서 비교에만 쓴다.
   // 돌려주는 값은 같은 작업공간 사업 영역 id 하나뿐(이름 없음). 연결 줄·보고도 같은 작업공간만.
+  // TRASH-30일자동비우기(20261212100000): 예약 전용(어떤 API 역할에도 실행권 없음). 조직 이름은 읽지 않고 휴지통에 30일 넘게 있던 조직 id만 골라
+  // 그 행을 지운다(작업공간 구분 없이 날짜로만 — 남의 행을 누구에게도 보여 주지 않는다). 돌려주는 값은 지운 개수 하나.
+  'private.app_trash_auto_purge': /for r in select o\.id from public\.app_suborganizations o\s+where o\.deleted_at is not null and o\.deleted_at < v_cut[\s\S]*delete from public\.app_suborganizations o where o\.id = r\.id and o\.deleted_at is not null;[\s\S]*return v_total;/i,
   'private.app_report_area_by_name': /from public\.app_suborganizations so[\s\S]*l\.workspace_id = p_ws[\s\S]*m\.workspace_id = p_ws[\s\S]*where so\.workspace_id = p_ws/i,
 };
 

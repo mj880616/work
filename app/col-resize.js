@@ -40,7 +40,7 @@ const mounted = new Set();
 let listening = false;
 function listen() {
   if (listening || !globalThis.matchMedia) return; listening = true;
-  const again = () => { for (const m of [...mounted]) { if (!m.host.isConnected) { mounted.delete(m); continue; } applyStored(m.host, m.name, m.vars); } };
+  const again = () => { for (const m of [...mounted]) { if (!m.host.isConnected) { mounted.delete(m); continue; } applyStored(m.host, m.name, m.vars, m.store); } };
   for (const q of ['(min-width:600px)', '(min-width:1200px)']) matchMedia(q).addEventListener?.('change', again);
   globalThis.addEventListener?.('kptu:view-prefs-ready', again);
 }
@@ -52,17 +52,22 @@ function listen() {
  * @param {(key:string) => number} o.fit 그 칸의 글 길이에 맞는 너비(px, 여백 제외)
  * @param {number} [o.dir] 손잡이에 data-dir이 없을 때: 1 오른쪽 가장자리(기본) · -1 왼쪽 가장자리
  * @param {Record<string,string>} [o.labels] 칸 이름 → 접근성 이름
+ * vars는 함수(() => 칸 이름 → 변수 이름)여도 된다: 칸이 바뀌는 표(노트 [목록]의 폴더 속성 칸)는 그릴 때마다 지금 칸을 돌려준다.
+ * @param {{get:() => object, save:(key:string, device:string, w:number|null) => void}} [o.store] 너비를 view_prefs.col_widths.<name> 말고 다른 서버 저장에 둘 때
+ *   (노트 속성 칸은 폴더 table_view.widths, 요청 3640번). get은 col-widths-model 꼴({칸[_f|_p]: px}), save는 한 칸 저장(null = 기본 너비).
  */
 export function mountColResize(o) {
-  const { host, name, vars, fit, dir: baseDir = 1 } = o;
-  if (!host || host.dataset.colResize === name) { applyStored(host, name, vars); return { apply: () => applyStored(host, name, vars) }; }
+  const { host, name, vars, fit, store, dir: baseDir = 1 } = o;
+  if (!host || host.dataset.colResize === name) { applyStored(host, name, vars, store); return { apply: () => applyStored(host, name, vars, store) }; }
   host.dataset.colResize = name;
   ensureStyle(); listen();
-  mounted.add({ host, name, vars });
+  mounted.add({ host, name, vars, store });
+  const varOf = key => (typeof vars === 'function' ? vars() : vars)[key];
   const dirOf = grip => Number(grip.dataset.dir) === -1 ? -1 : Number(grip.dataset.dir) === 1 ? 1 : baseDir;
   const save = (key, w) => {
-    viewPrefs.setCols(name, withCol(viewPrefs.getCols(name), key, device(), w == null ? null : clampWidth(w)));
-    applyStored(host, name, vars);
+    const width = w == null ? null : clampWidth(w);
+    if (store) store.save(key, device(), width); else viewPrefs.setCols(name, withCol(viewPrefs.getCols(name), key, device(), width));
+    applyStored(host, name, vars, store);
   };
   const fitTo = key => save(key, fit(key) + PAD);
   let drag = null, guide = null, lastTap = null;
@@ -89,7 +94,7 @@ export function mountColResize(o) {
     if (!drag.moved && Math.abs(e.clientX - drag.x) < 3) return; // 손가락 떨림은 두 번 누르기로 본다
     drag.moved = true; claimGesture(); // 끄는 손짓은 이 손잡이 것 — 탭 넘기기 밀기로 읽지 않는다(gesture-claim.js)
     drag.last = clampWidth(drag.w + (e.clientX - drag.x) * drag.dir);
-    host.style.setProperty(vars[drag.key], `${drag.last}px`);
+    { const v = varOf(drag.key); if (v) host.style.setProperty(v, `${drag.last}px`); }
     drag.grip.setAttribute('aria-valuenow', String(drag.last));
     placeGuide(drag.grip);
   });
@@ -120,14 +125,15 @@ export function mountColResize(o) {
     else return;
     e.preventDefault();
   });
-  applyStored(host, name, vars);
-  return { apply: () => applyStored(host, name, vars) };
+  applyStored(host, name, vars, store);
+  return { apply: () => applyStored(host, name, vars, store) };
 }
 // 저장된 너비(이 화면 종류)를 변수로 옮긴다(없는 칸은 변수를 지워 화면 기본 너비).
-export function applyStored(host, name, vars) {
+export function applyStored(host, name, vars, store) {
   if (!host) return;
-  const cols = colsFor(viewPrefs.getCols(name), Object.keys(vars), device());
-  for (const [key, v] of Object.entries(vars)) { if (cols[key] > 0) host.style.setProperty(v, `${cols[key]}px`); else host.style.removeProperty(v); }
+  const map = typeof vars === 'function' ? vars() : vars;
+  const cols = colsFor(store ? store.get() : viewPrefs.getCols(name), Object.keys(map), device());
+  for (const [key, v] of Object.entries(map)) { if (cols[key] > 0) host.style.setProperty(v, `${cols[key]}px`); else host.style.removeProperty(v); }
 }
 // 머리 칸 안에 넣을 손잡이 글자(화면이 머리를 그릴 때 쓴다). dir=1: 그 칸 오른쪽 금(기본).
 export const gripHtml = (key, label, dir = 1) => `<i class="col-grip" data-col-grip="${key}" data-dir="${dir}" role="separator" aria-orientation="vertical" aria-label="${label} 칸 너비 조절" aria-valuemin="${COL_WIDTH_MIN}" aria-valuemax="${COL_WIDTH_MAX}" tabindex="0"></i>`;

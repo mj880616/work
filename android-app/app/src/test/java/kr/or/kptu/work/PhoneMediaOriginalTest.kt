@@ -61,14 +61,63 @@ class PhoneMediaOriginalTest {
         assertEquals(Range.Unsatisfiable, PhoneMediaRules.range("bytes=-0", 1000))
     }
 
+    /**
+     * 요청 #4221: WebView가 가로챈 답의 흐름을 읽는 방식을 흉내 낸다(Chromium input_stream_reader.cc).
+     * available()로 크기를 재 구간을 맞추고(밖이면 실패), 시작 위치만큼 skip()한 뒤 구간 길이만큼 읽는다.
+     */
+    private fun webViewRead(stream: java.io.InputStream, start: Long, end: Long?): ByteArray? {
+        val size = stream.available().toLong()
+        val last = if (size > 0) (end ?: (size - 1)).coerceAtMost(size - 1) else end ?: Long.MAX_VALUE
+        if (size > 0 && start >= size) return null // ERR_REQUEST_RANGE_NOT_SATISFIABLE → 재생 실패
+        var skip = start
+        while (skip > 0) {
+            val k = stream.skip(skip)
+            if (k <= 0) return null
+            skip -= k
+        }
+        val want = if (size > 0) (last - start + 1).toInt() else Int.MAX_VALUE
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(1024)
+        while (out.size() < want) {
+            val n = stream.read(buf, 0, minOf(buf.size, want - out.size()))
+            if (n < 0) break
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
+    }
+
     @Test
-    fun sliceStreamsOnlyTheAskedBytes() {
+    fun webViewGetsTheAskedBytesForEveryRange() {
         val bytes = ByteArray(5000) { (it % 251).toByte() }
-        val part = PhoneMediaRules.slice(ByteArrayInputStream(bytes), 1234, 100).readBytes()
-        assertArrayEquals(bytes.copyOfRange(1234, 1334), part)
-        // 파일보다 길게 물어도 있는 만큼만.
-        assertArrayEquals(bytes.copyOfRange(4990, 5000), PhoneMediaRules.slice(ByteArrayInputStream(bytes), 4990, 100).readBytes())
-        assertEquals(0, PhoneMediaRules.slice(ByteArrayInputStream(bytes), 0, 0).readBytes().size)
+        for ((h, want) in listOf("bytes=0-" to 0..4999, "bytes=1234-" to 1234..4999, "bytes=4990-" to 4990..4999,
+            "bytes=100-199" to 100..199, "bytes=-100" to 4900..4999, "bytes=10-99999" to 10..4999)) {
+            val r = PhoneMediaRules.range(h, bytes.size.toLong()) as Range.Part
+            val got = webViewRead(PhoneMediaRules.forWebView(ByteArrayInputStream(bytes), r), r.start, r.end)
+            assertArrayEquals(h, bytes.copyOfRange(want.first, want.last + 1), got)
+            // 머리글 길이와 WebView가 읽은 길이가 같아야 한다(재생기는 길이가 다르면 멈춘다).
+            assertEquals(h, PhoneMediaRules.mediaHeaders(bytes.size.toLong(), r)["Content-Length"], got!!.size.toString())
+        }
+        // 범위 없음(통째)은 흐름 그대로.
+        assertArrayEquals(bytes, webViewRead(PhoneMediaRules.forWebView(ByteArrayInputStream(bytes), Range.Whole), 0, null))
+    }
+
+    @Test
+    fun appMustNotSkipBeforeWebViewDoes() {
+        // 예전 길(앱이 시작 위치까지 먼저 건너뜀)은 WebView가 한 번 더 건너뛰어 뒤쪽 구간(동영상 색인)을 못 읽었다.
+        val bytes = ByteArray(5000) { (it % 251).toByte() }
+        val pre = ByteArrayInputStream(bytes).also { it.skip(3000) }
+        assertNull(webViewRead(pre, 3000, null))
+        // 지금 길: 처음부터 주고 WebView가 건너뛴다.
+        val r = PhoneMediaRules.range("bytes=3000-", 5000) as Range.Part
+        assertArrayEquals(bytes.copyOfRange(3000, 5000), webViewRead(PhoneMediaRules.forWebView(ByteArrayInputStream(bytes), r), 3000, null))
+    }
+
+    @Test
+    fun upToStopsAtTheLimit() {
+        val bytes = ByteArray(5000) { (it % 251).toByte() }
+        assertArrayEquals(bytes.copyOfRange(0, 200), PhoneMediaRules.upTo(ByteArrayInputStream(bytes), 200).readBytes())
+        assertEquals(200, PhoneMediaRules.upTo(ByteArrayInputStream(bytes), 200).available())
+        assertEquals(0, PhoneMediaRules.upTo(ByteArrayInputStream(bytes), 0).readBytes().size)
     }
 
     @Test

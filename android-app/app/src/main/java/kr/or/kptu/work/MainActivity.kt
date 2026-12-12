@@ -101,30 +101,30 @@ class MainActivity : ComponentActivity() {
     /** FILES-통합 3단계(S49-51): [파일] '이 폰'(app/phone-files.js)이 'pfiles:hello'로 연 다리. 설정에서 '모든 파일 접근'을 바꾸고 돌아오면 다시 알린다. */
     private var filesReply: JavaScriptReplyProxy? = null
     /**
-     * FILES-통합 3-③: '이 폰' 휴지통(시스템 확인 창) 결과. S53-7(0.5.4): 사진·동영상·음악은 확인 창, 허락하면 그다음 문서·PDF를 직접 휴지통에.
-     * 확인 창에서 그만두면 문서도 넣지 않는다(사람이 그만둔 것 전체).
+     * FILES-통합 3-③: '이 폰' 휴지통(시스템 확인 창) 결과. 사진·동영상·음악은 확인 창, 허락하면 그다음 나머지(문서·PDF·한글·색인에 없는 파일)를
+     * 앱 휴지통에(PF2, 0.5.50 — 0.5.49까지는 색인 줄 IS_TRASHED). 확인 창에서 그만두면 나머지도 넣지 않는다(사람이 그만둔 것 전체).
      */
     private var filesTrashPlan: PhoneFilesWrite.TrashPlan? = null
     private val filesTrash = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         val plan = filesTrashPlan ?: return@registerForActivityResult
         filesTrashPlan = null
         if (result.resultCode != android.app.Activity.RESULT_OK) {
-            postFiles(PhoneFilesRules.trashDone(0, refused = true, missing = plan.missing, direct = 0))
+            postFiles(PhoneFilesRules.trashDone(0, refused = true, missing = plan.missing))
             return@registerForActivityResult
         }
         filesTrashRest(plan, plan.media.size)
     }
 
-    /** 확인 창 뒤(또는 사진·동영상이 없을 때 바로): 문서·PDF를 직접 휴지통에 넣고 한 번에 답한다. */
+    /** 확인 창 뒤(또는 사진·동영상이 없을 때 바로): 나머지를 앱 휴지통에 넣고 한 번에 답한다(넣은 칸 id = 화면 [되돌리기]). */
     private fun filesTrashRest(plan: PhoneFilesWrite.TrashPlan, mediaDone: Int) {
         val app = applicationContext
         PhoneFilesWrite.worker.execute {
             val text = try {
-                val n = PhoneFilesWrite.trashDirect(app, plan.direct)
-                PhoneFilesRules.trashDone(mediaDone + n, refused = false, missing = plan.missing, direct = plan.direct.size - n)
+                val (ids, why) = PhoneFilesWrite.trashApp(app, plan.app)
+                PhoneFilesRules.trashDone(mediaDone + ids.size, refused = false, missing = plan.missing, failed = why, ids = ids)
             } catch (e: Exception) {
-                PhoneFilesWrite.log("trash-direct", e)
-                PhoneFilesRules.trashDone(mediaDone, refused = false, missing = plan.missing, direct = plan.direct.size)
+                PhoneFilesWrite.log("trash-app", e)
+                PhoneFilesRules.trashDone(mediaDone, refused = false, missing = plan.missing, failed = if (e is PhoneFilesWrite.Failed) e.code else if (e is SecurityException) "permission" else "write")
             }
             ui.post { if (alive) postFiles(text) }
         }
@@ -231,6 +231,7 @@ class MainActivity : ComponentActivity() {
     /** 뒤에서 올리던 묶음이 바뀌면(Worker 스레드) 화면에 그 묶음 상태를 알린다. 묶음 이름·자료 id·까닭 코드만 싣는다. */
     private val upListener: (String) -> Unit = { batch ->
         val message = WidgetGuard.get { BackUploadRules.jobMessage(BackUpload.store(applicationContext), batch) }
+            ?: WidgetGuard.get { BackDownRules.jobMessage(BackUpload.downStore(applicationContext), batch) }
         if (message != null) ui.post { if (alive) postUp(message) }
     }
 
@@ -422,6 +423,11 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun onHideCustomView() = leaveFullScreen()
+
+            // 요청 #4221: 영상 첫 장면이 오기 전 WebView가 그리는 기본 그림(회색 원 안 재생 삼각형)을 투명으로.
+            // 화면이 주는 poster(사진 칸 미리보기)가 그대로 보이고, 못 받으면 화면이 실패 알림을 띄운다(app/photo-strip.js).
+            override fun getDefaultVideoPoster(): android.graphics.Bitmap? =
+                android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
         }
 
         webView.webViewClient = object : WebViewClient() {
@@ -1367,7 +1373,7 @@ class MainActivity : ComponentActivity() {
                 // 3일 지난 묶음·받다 만 묶음을 치우고, 멈춰 있던 묶음은 다시 건다(위젯 로그인이 있을 때만).
                 WidgetGuard.run { store?.sweep(upIntake?.batch) }
                 if (on) WidgetGuard.run { BackUpload.resume(app) }
-                answer(BackUploadRules.stateMessage(on, store))
+                answer(BackUploadRules.stateMessage(on, store, down = WidgetGuard.get { BackUpload.downStore(app) }))
             }
             is BackUploadRules.Message.Start -> saveWorker.execute {
                 dropIntake()
@@ -1424,6 +1430,18 @@ class MainActivity : ComponentActivity() {
             BackUploadRules.Message.Login -> startUploadLogin()
             BackUploadRules.Message.Cancel -> saveWorker.execute { dropIntake() }
             is BackUploadRules.Message.Seen -> saveWorker.execute { WidgetGuard.run { BackUpload.store(app).seen(m.batch) } }
+            // APP-뒤에서받기 ①(요청 #4226): 클라우드 → 폰 받기 묶음을 적고 같은 Worker에 맡긴다. 파일 접근 허용·위젯 로그인이 없으면 거절(웹이 지금 길로).
+            is BackUploadRules.Message.Down -> saveWorker.execute {
+                val on = BackUpload.signedIn(app)
+                val id = if (!on || !PhoneFiles.granted()) null else WidgetGuard.get {
+                    val store = BackUpload.downStore(app)
+                    store.sweep().let { gone -> BackDownFiles.dropTemps(gone) }
+                    store.create(m.job).also { BackUpload.start(app, it, BackDownRules.KIND) }
+                }
+                answer(BackUploadRules.ackMessage(id != null, "down", if (id != null) "" else if (!on) "off" else if (!PhoneFiles.granted()) "permission" else "failed", id))
+                if (id != null) WidgetGuard.get { BackDownRules.jobMessage(BackUpload.downStore(app), id) }?.let(::answer)
+            }
+            is BackUploadRules.Message.DownSeen -> saveWorker.execute { WidgetGuard.run { BackUpload.downStore(app).seen(m.batch) } }
         }
     }
 
@@ -1544,7 +1562,7 @@ class MainActivity : ComponentActivity() {
                 is PhoneFilesRules.Write.Trash -> try {
                     if (Build.VERSION.SDK_INT < 30) throw PhoneFilesWrite.Failed("unsupported")
                     val plan = PhoneFilesWrite.trashPlan(app, w)
-                    if (plan.media.isEmpty() && plan.direct.isEmpty()) throw PhoneFilesWrite.Failed("missing")
+                    if (plan.media.isEmpty() && plan.app.isEmpty()) throw PhoneFilesWrite.Failed("not_found")
                     ui.post {
                         if (plan.media.isEmpty()) {
                             filesTrashRest(plan, 0)

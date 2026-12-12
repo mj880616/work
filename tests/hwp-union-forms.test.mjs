@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {pickUnionTemplate,pickConvertTemplate,findUnionTemplate,saveUnionForm,ensureUnionFormCategory,unionFormFileProblem,
+import {pickUnionTemplate,findUnionTemplate,saveUnionForm,ensureUnionFormCategory,unionFormFileProblem,
   UNION_TEMPLATE_CATEGORY,UNION_TEMPLATE_OLD_CATEGORY,UNION_TEMPLATE_FILTER,isUnionTemplateCategory,
   UNION_TEMPLATE_NOJO_CATEGORY,templateCategoriesFor,templateSaveCategory} from '../app/hwp-drive.js';
 import {FACES,wordIn} from '../app/brand/faces.mjs';
@@ -32,8 +32,6 @@ test('category name: new uploads use 노조 서식; reads accept both 노조 서
   const mixed=pickUnionTemplate([row('a','노조 문서 양식','a.hwp','양식'),row('b','노조 보고','b.hwp','노조 서식'),row('c','다른','c.hwp','회의')]);
   assert.equal(mixed.total,2);
   assert.deepEqual([mixed.chosen.id,...mixed.others.map(r=>r.id)].sort(),['a','b']);
-  assert.equal(pickConvertTemplate([row('old','노조 공문 양식','공문.hwp','양식')],'letter').chosen.id,'old');
-  assert.equal(pickConvertTemplate([row('new','노조 보고서','보고서.hwp','노조 서식')],'report').chosen.id,'new');
   assert.equal(pickUnionTemplate([row('x','노조','x.hwpx','노조 서식')]).total,0,'.hwpx is not a form for the editor engine');
 });
 
@@ -92,11 +90,10 @@ test('upload: a failed category add does not block the upload; a refused upload 
   resetDocumentCategories();
 });
 
-test('file check: the editor form takes .hwp only; the weekly original takes .hwp or .hwpx; 30MB cap',()=>{
+test('file check: a form file takes .hwp or .hwpx; 30MB cap',()=>{
   const f=(name,size=10)=>({name,size});
-  assert.equal(unionFormFileProblem(f('a.hwp'),{hwpOnly:true}),'');
-  assert.match(unionFormFileProblem(f('a.hwpx'),{hwpOnly:true}),/\.hwp\)/);
-  assert.match(unionFormFileProblem(f('a.pdf'),{hwpOnly:true}),/한글\(\.hwp\)/);
+  assert.equal(unionFormFileProblem(f('a.hwp')),'');
+  assert.match(unionFormFileProblem(f('a.pdf')),/한글 파일\(\.hwp·\.hwpx\)/);
   assert.equal(unionFormFileProblem(f('a.hwpx')),'');
   assert.match(unionFormFileProblem(f('a.hwp',0)),/빈 파일/);
   assert.match(unionFormFileProblem(f('a.hwp',31*1024*1024)),/30MB/);
@@ -118,12 +115,10 @@ test('weekly own form: the original file id is saved with the form; editing with
 });
 
 // 기기 저장소를 쓰지 않는지는 browser-storage-audit 워크플로가 app/ 전체를 본다.
-test('screen code: the text window waits for a form; the upload goes through saveUnionForm',()=>{
+test('screen code: the weekly original upload goes through saveUnionForm',()=>{
+  // 요청 #4189: HWP [노조 서식으로 만들기](서식 먼저 올리기 창 포함)는 지웠다. 서식이 없으면 [노조 양식으로 새 문서]가 업무 자료에 올리라고 안내한다.
   const lab=readFileSync(new URL('../app/hwp-lab.js',import.meta.url),'utf8');
-  const start=lab.slice(lab.indexOf('async function startConvert'),lab.indexOf('async function runConvert'));
-  assert.ok(start.indexOf('findUnionTemplate')<start.indexOf('openFormUploadDialog'));
-  assert.match(start,/found&&!found\.total/);
-  assert.match(start,/saveUnionForm/);
+  assert.doesNotMatch(lab,/openFormUploadDialog|startConvert/);
   const journal=readFileSync(new URL('../app/journal.js',import.meta.url),'utf8');
   assert.match(journal,/saveUnionForm\(file/);
 });
