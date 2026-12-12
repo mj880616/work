@@ -8,8 +8,8 @@ import { readBasket, updateNote, saveUpdateDoc, readBasketNote, noteState, visib
 import { noteJournalAt, setNoteJournal } from './update-journal.js';
 import { noteRequests, requestTagsHtml } from './update-requests.js';
 import { mountNotes } from './basket-notes.js';
-import { mountForgetList } from './forget-list.js';
-import { plainText } from './notice-box.mjs';
+import { mountForgetList, openForgetSend } from './forget-list.js';
+import { plainText, forgetMenu, menuHtml, NB_SEND_ACT } from './notice-box.mjs';
 import { radarFindState, radarFindAgain, radarClock, radarPromises, openSource as openTodoSource } from './todo-radar.js';
 import { noteTasks, requestTaskOpen, takeBasketNoteRequest, takeNoteDocRequest, takeBasketKindRequest, basketNoteOrigin, basketBackHtml } from './basket-note-tasks.js';
 import { deleteNoteOriginal, disconnectWithUndo, disconnectLabel, offerUndoNotice } from './basket-record-delete.js';
@@ -111,22 +111,17 @@ document.addEventListener('click',e=>{const wrap=root.querySelector('[data-baske
 // Each item reuses the detail's own path (openDetail and its buttons); an item the detail would refuse is left out.
 const rowMenuEl=root.querySelector('#basketRowMenu');
 let rowMenu=null;
-// UI-모바일노트복사메뉴: on a phone the row has no [복사] button; [복사] is the first item of this menu.
-// UI-화면정리 C4(요청함 10/28 20:03, S48-46): PC도 같다 — 줄마다 늘 보이던 복사 아이콘을 없애고 [복사]는 ⋯·우클릭 메뉴 맨 위(노트 줄 17:45 ③과 같게).
-// UI-잊지말기줄단추(11/10 명진 '추천대로'): 줄 버튼과 메뉴 이름을 하나로 — [할 일로]·[노트로](옛 '할 일 만들기'·'노트로 옮기기').
-// FORGET-줄단추정리(2026-11-29 사용자 결정 20:27): 잊지 말기 목록의 처리 전 줄(acts)은 다른 출처 줄과 같은 메뉴 — 맨 위 [할 일로][업무 노트에][가족 노트에]
-// (forget-list.js noteActs, 가족 기능 있을 때만 [가족 노트에]), 가는 줄 뒤 나머지(지금 순서 그대로). 줄에 보이는 [이미 함][참고함][무시]와 같은 일
-// ([참고함], [무시]와 같은 보류인 [보류로])은 메뉴에 두지 않는다(같은 일을 두 곳에 두지 않음).
+// UI-모바일노트복사메뉴·UI-화면정리 C4: 줄에 복사 아이콘 없음 — [복사]는 ⋯·우클릭 메뉴 안.
+// MU2-2 FORGET-보낼곳(2026-12-08 사용자 결정 "'할 일로'는 맨 위에 두고 나머지 보낼 곳을 하위 창으로"): 잊지 말기 목록의 업데이트 줄 ⋯는
+// 처리 전 줄(forget-list.js)과 같은 표 하나(notice-box.mjs forgetMenu) — [할 일로][보낼 곳…] ─ [복사][수정][연결하기][업무일지에 남기기][삭제].
+// [보낼 곳…] 하위 창(forget-list.js openForgetSend) = [업무 노트에][가족 노트에](가족 기능 있을 때만)[일정으로][노트로][하루 기록으로][사업 보고로 옮기기].
+// 줄에 보이는 [이미 함][참고함][무시]와 같은 일(보류)은 메뉴에 두지 않는다(보류는 폰 밀기 칸 [보류로]·상세 ⋯). 옛 acts=false 판(줄 단추 밖 ⋯)은 그리는 곳이 없어 없앴다.
 // FORGET-참고함(2026-11-29 사용자 결정 "조직 사업 삭제 잘 안 씀"): 잊지 말기 줄의 [조직]·[사업]은 없앴다(연결은 [연결하기] 그대로).
-const ROW_MENU_SEP=['sep'];
-function rowMenuItems(note,acts=false){
-  const rest=[...(String(note.raw_text||'').trim()?[['copy','복사']]:[]),['edit','수정'],...(note.archived_at||note.ai_export_allowed!==true?[]:[['link','연결하기']]),...(acts?[]:[['task','할 일로']]),...(acts?[['event','일정으로']]:[]),['to-note','노트로'],['to-report',word('사업 보고로 옮기기')],...journalItem(note),...(acts?[]:[note.archived_at?['unhold','보류 해제']:['hold','보류로']]),['delete','삭제','basket-menu-danger']];
-  return acts?[['task','할 일로'],...(forget?.noteActs?.('u')||[]),ROW_MENU_SEP,...rest]:rest;
-}
+const rowMenuOf=note=>forgetMenu({notes:forget?.noteActs?.('u')||[],update:{copy:!!String(note.raw_text||'').trim(),link:!note.archived_at&&note.ai_export_allowed===true,journal:journalItem(note),report:word('사업 보고로 옮기기')}});
 // BASKET-일지로남기기: [업무일지에 남기기] for an update that went to no organization and no project; [업무일지에서 빼기] once kept.
 function journalItem(note){
-  if(noteJournalAt(note))return [['unjournal','업무일지에서 빼기']];
-  return canKeepInJournal(note,links,docs)?[['journal','업무일지에 남기기']]:[];
+  if(noteJournalAt(note))return 'unjournal';
+  return canKeepInJournal(note,links,docs)?'journal':'';
 }
 // UI-뒤로가기겹규칙: 줄 ⋯ 메뉴가 열려 있으면 라우터 겹 하나 — 뒤로가기 = 메뉴만 닫기(이전 탭으로 건너뛰지 않음).
 // 목록을 다시 그리며 같은 메뉴를 다시 붙일 때(keepRowMenu)는 겹을 그대로 둔다.
@@ -150,12 +145,10 @@ function openRowMenu(trigger){
   rowLayer||=window.KPTURouter?.layer?.open('basket-row-menu',{close:()=>{rowLayer=null;closeRowMenu();return true}})||null;
   rowMenuEl.querySelector('button')?.focus({preventScroll:true});
 }
-// S48-56: [일기로 보내기]는 [노트로 옮기기] 바로 아래(위 목록 줄은 다른 작업과 겹치지 않게 그대로 두고 여기서 끼운다).
-const withDiaryItem=items=>items.flatMap(item=>item[0]==='to-note'?[item,['to-diary','하루 기록으로']]:[item]);
-const rowMenuHtml=(note,acts)=>withDiaryItem(rowMenuItems(note,acts)).map(([act,label,cls])=>act==='sep'?'<hr class="nbx-menu-sep" role="separator">':`<button type="button" data-basket-row-act="${act}"${cls?` class="${cls}"`:''}>${label}</button>`).join('');
+const rowMenuHtml=note=>menuHtml(rowMenuOf(note),{attr:'data-basket-row-act'});
 // Shows the menu under this ⋯ and follows it. The items are rewritten only when they differ, so a press already on an item is not lost.
 function attachRowMenu(note,trigger){
-  const html=rowMenuHtml(note,!!trigger.closest('.nbx-acts'));
+  const html=rowMenuHtml(note);
   if(rowMenuEl.innerHTML!==html)rowMenuEl.innerHTML=html;
   rowMenuEl.hidden=false;
   // UI-메뉴잘림: 높이를 320px로 묶으면 [보류로]·[삭제]가 표시 없는 안쪽 스크롤에 숨었다. 창 높이까지 다 보이고, 정말 길 때만 스크롤 + 아래 흐림.
@@ -486,7 +479,16 @@ function showKind(next,{openId=null,folder=null,address='replace'}={}){
 // UI-업데이트목록메뉴: a list row's menu item. 수정 opens the detail in edit mode; 연결하기·할 일 만들기 open the detail with that
 // panel already open (the detail's own button path); 노트로 옮기기 asks once (the row's text is not on screen), then runs the
 // detail's own move; 삭제 is the detail's delete (same confirmation from basket-record-delete.js), reported on the list.
-function rowMenuAction(act,noteId){
+// 업데이트 줄 메뉴·[보낼 곳…] 하위 창 항목 하나 — 일정·노트 갈래는 잊지 말기 줄 버튼과 같은 길(updateAct), 나머지는 상세가 열려 있으면 닫은 뒤 메뉴 길(rowMenuAction).
+// 메뉴가 닫히는 사이 목록이 다시 그려졌으면 같은 업데이트의 새 ⋯(없으면 null — 줄이 목록에서 빠짐).
+const rowTrigger=(noteId,trigger)=>trigger?.isConnected?trigger:root.querySelector(`[data-basket-row-more="${CSS.escape(noteId)}"]`);
+async function runRowAct(act,noteId,trigger){
+  const anchor=rowTrigger(noteId,trigger)||trigger;
+  if(act==='event'||act==='noted'||act==='note-work'||act==='note-family'){updateAct(noteId,act,anchor);return;}
+  if(selected&&!(await releaseDetail(anchor)))return;
+  rowMenuAction(act,noteId,anchor);
+}
+function rowMenuAction(act,noteId,anchor=null){
   const note=notes.find(n=>n.id===noteId);if(!note||busy)return;
   // FOLD-넓은화면 ④: 폴드 펼침에서 상세가 열린 채 줄 메뉴의 [복사]는 그대로 된다. 나머지는 부른 쪽이 열린 상세를 먼저 닫는다(releaseDetail).
   if(act==='copy'){void copyNote(note);return;} // 메뉴 안 [복사]: 알림('복사했습니다')만 — ⋯ 글자를 '✓'로 바꾸지 않는다(⋯ 모양 그대로).
@@ -497,7 +499,7 @@ function rowMenuAction(act,noteId){
   if(act==='delete'){void deleteFromList(noteId);return;}
   if(act==='journal'||act==='unjournal'){void keepInJournal(noteId,act==='journal');return;}
   if(act==='hold'||act==='unhold'){void holdFromList(noteId,act==='hold');return;}
-  if(act==='to-report'){void moveToReport(note,rowMenuEl.querySelector('button')||root);return;}
+  if(act==='to-report'){void moveToReport(note,anchor||root);return;}
   if(act==='to-note'){void rowToNote(note);return;}
   if(act==='to-diary'){void toDiary(noteId,root.querySelector(`[data-basket-row-more="${CSS.escape(noteId)}"]`));return;}
   openDetail(noteId,{edit:act==='edit'});
@@ -1223,7 +1225,8 @@ root.addEventListener('click', e => {
     const from = closeRowMenu({focus:true}), act = b.dataset.basketRowAct;
     // 복사는 누른 그 순간에(클립보드 권한), 나머지는 메뉴 겹의 뒤로가기가 도착한 뒤에 한다(그다음 여는 창·화면 기록을 지우지 않게).
     // FOLD-넓은화면 ④: 폴드 펼침에서 상세가 열려 있으면 그 상세를 먼저 닫은 뒤(releaseDetail) 목록만 있을 때와 같은 길로 간다.
-    if (from) { if (act === 'copy') rowMenuAction(act, from.noteId); else if (act === 'event' || act === 'noted' || act === 'note-work' || act === 'note-family') from.released.then(() => updateAct(from.noteId, act, from.trigger)); else from.released.then(async () => { if (selected && !(await releaseDetail(from.trigger))) return; rowMenuAction(act, from.noteId); }); }
+    // MU2-2: [보낼 곳…]은 메뉴 겹이 닫힌 뒤 하위 창(공용 고르기 창)을 열고, 고른 항목은 창이 닫힌 뒤 메뉴 항목과 같은 길(runRowAct)로 간다.
+    if (from) { if (act === 'copy') rowMenuAction(act, from.noteId); else if (act === NB_SEND_ACT) from.released.then(() => { const note = notes.find(n => n.id === from.noteId), at = rowTrigger(from.noteId, from.trigger); if (note && at && !busy) void openForgetSend(at, {send: rowMenuOf(note).send, onPick: a => runRowAct(a, from.noteId, at)}); }); else from.released.then(() => runRowAct(act, from.noteId, from.trigger)); }
     return;
   }
   const fromNoteMenu = !!noteMenu()?.contains(b); if (fromNoteMenu) setNoteMenu(false, {focus:true});

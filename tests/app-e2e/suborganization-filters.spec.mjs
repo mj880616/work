@@ -221,12 +221,13 @@ test('기록 [삭제]는 묻지 않고 그 항목만 휴지통으로 옮기고, 
   await expect(page.locator('.kptu-ask')).toHaveCount(0);
   await expect(rows).toHaveCount(1);
   await expect(rows.nth(0).locator('p')).toHaveText('지난주 지부장 통화: 인력 요구안 확정');
+  await expect.poll(()=>page.evaluate(()=>window.__deletes.length)).toBe(1); // 요청 3885: 서버 요청은 화면보다 늦게 도착
   const deletes=await page.evaluate(()=>window.__deletes);
   expect(deletes).toEqual([{path:'/rest/v1/app_suborganization_updates?id=eq.up-2&organization_id=eq.org-rail',prefer:'return=minimal'}]);
   await undoLine(page).getByRole('button',{name:'되돌리기'}).click();
   await expect(rows).toHaveCount(2);
   await expect(rows.filter({hasText:'삭제할 기록'})).toHaveCount(1);
-  expect(await page.evaluate(()=>window.__recRestores)).toEqual(['up-2']);
+  await expect.poll(()=>page.evaluate(()=>window.__recRestores)).toEqual(['up-2']);
 });
 
 test('예전 메모는 읽기 전용이고 [삭제]는 묻지 않고 휴지통으로 옮긴다',async({page})=>{
@@ -238,6 +239,7 @@ test('예전 메모는 읽기 전용이고 [삭제]는 묻지 않고 휴지통�
   await expect(undoLine(page).locator('[data-undo-text]')).toHaveText('메모를 휴지통으로 옮겼어요.');
   await expect(page.locator('.kptu-ask')).toHaveCount(0);
   await expect(page.locator('#wdItems [data-wait-empty]')).toHaveText('없음');
+  await expect.poll(()=>page.evaluate(()=>window.__deletes.length)).toBe(1); // 요청 3885
   const deletes=await page.evaluate(()=>window.__deletes);
   expect(deletes).toEqual([{path:'/rest/v1/app_suborganization_status_items?id=eq.memo-1&organization_id=eq.org-rail',prefer:'return=minimal'}]);
   await expect(page.locator('#wdMonthSummary')).toHaveText('9월 정책교섭과 인력대응 진행 중');
@@ -245,13 +247,14 @@ test('예전 메모는 읽기 전용이고 [삭제]는 묻지 않고 휴지통�
   await expect(page.locator('#wdMonthSummary button,#wdYearSummary button')).toHaveCount(0);
 });
 
-test('삭제 요청이 실패하거나 휴지통에서 확인하지 못하면 항목을 그대로 두고 안내하고, 휴지통 준비 전에는 요청을 보내지 않는다',async({page})=>{
+test('삭제 요청이 실패하거나 휴지통에서 확인하지 못하면 항목이 다시 보이고 안내하고, 휴지통 준비 전에는 요청을 보내지 않는다',async({page})=>{
   await openRail(page);
   const row=page.locator('#wdUpdates .wd-log-row');
   const del=row.getByRole('button',{name:'기록 메뉴'});
   await page.evaluate(()=>{window.__failDelete=true});
   await deleteRecord(page,row);
-  await expect(page.locator('#toast')).toHaveText('삭제하지 못했어요. 네트워크 오류');
+  // 요청 3885(UI-바로반영): 줄은 곧바로 빠졌다가 서버가 거절하면 다시 나타나고 '저장하지 못했어요 [다시 시도]'(공용 quick-act.js).
+  await expect(page.getByText('저장하지 못했어요')).toBeVisible();
   await expect(row).toHaveCount(1);
   await expect(del).toBeEnabled();
   await page.evaluate(()=>{window.__failDelete=false;window.__deleteNoRows=true});
