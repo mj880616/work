@@ -289,8 +289,9 @@ test('빈 상태: 표는 있고 줄이 없으면 빈 한 줄',async({page})=>{
  expect(f.errors).toEqual([]);
 });
 
-// UI-칸안스크롤하나로(2026-10-30 사용자 결정, 시안 A): PC 통화 화면은 스크롤 막대 하나(목록·상세 칸에 따로 스크롤 없음), 상세는 화면에 붙어 따라온다.
-test('통화 PC 1440: 목록이 길어도 칸 안 스크롤 없이 화면 스크롤 하나, 아래쪽 통화를 눌러도 상세가 바로 보임',async({page})=>{
+// UI-칸안스크롤하나로(2026-10-30 사용자 결정, 시안 A): 칸 안에 작은 스크롤 상자를 따로 두지 않는다.
+// SPL1 두칸따로(2026-12-12 사용자 요청 4264번): 목록·상세 두 칸은 각자 붙은 칸이고, 길면 그 칸 안에서만 스크롤(문서·옆 칸으로 번지지 않음).
+test('통화 PC 1440: 목록이 길면 목록 칸 안에서만 스크롤, 아래쪽 통화를 눌러도 상세가 바로 보임',async({page})=>{
  const f=await fixture(page,{width:1440,many:40});
  await openMenu(page,1440,'통화');
  const view=page.locator('#callsView');await expect(view).toBeVisible();
@@ -298,11 +299,11 @@ test('통화 PC 1440: 목록이 길어도 칸 안 스크롤 없이 화면 스크
  await view.locator(`[data-cf-row="${C1}"]`).click();
  await expect(view.locator('#cfDetail [data-cf-meta]')).toBeVisible();
  expect(await innerScrollers(page,'#callsView')).toEqual([]);
- const d=await docScroll(page);expect(d.over).toBeGreaterThan(300);expect(d.wide).toBeLessThanOrEqual(0);
- await expect(view.locator('#cfList')).toHaveCSS('overflow-y','visible');await expect(view.locator('#cfDetail')).toHaveCSS('position','sticky');await expect(view.locator('#cfDetail')).toHaveCSS('overflow-y','auto');
+ const d=await docScroll(page);expect(d.wide).toBeLessThanOrEqual(0);
+ for(const id of ['#cfList','#cfDetail']){await expect(view.locator(id)).toHaveCSS('position','sticky');await expect(view.locator(id)).toHaveCSS('overflow-y','auto')}
  const last=view.locator('[data-cf-row]').last();await last.scrollIntoViewIfNeeded();await last.click();
  await expect(view.locator('#cfDetail [data-cf-meta]')).toContainText('10. 4. (일)');
- expect(await page.evaluate(()=>window.scrollY)).toBeGreaterThan(200);
+ expect(await view.locator('#cfList').evaluate(e=>e.scrollTop)).toBeGreaterThan(200);
  await expect(view.locator('#cfDetail [data-cf-meta]')).toBeInViewport();
  expect(await innerScrollers(page,'#callsView')).toEqual([]);
  expect(f.errors).toEqual([]);

@@ -1,22 +1,20 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {clickView,clickSheetItem} from './helpers/shell-navigation.mjs';
-import {chooseBasketKind} from './helpers/basket-kind.mjs';
 import {pickReportKind} from './helpers/report-filter.mjs';
 import {baseState,mockApp,signIn} from './helpers/filter-chip-fixture.mjs';
 import {testOrigin} from './helpers/test-origin.mjs';
 import {installBusinessNowServer} from './helpers/business-now-server.mjs';
 import {openEmphasisFixture} from './helpers/calendar-task-emphasis.mjs';
 import {fingerScroll} from './helpers/finger-scroll.mjs';
-import {start as filesStart,openFiles} from './helpers/files-server.mjs';
-import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
 
 // SPL1 두칸따로(요청 #4264, 사용자 12/12 결정: 두 칸은 따로 스크롤, 같은 종류는 전수 조사 후 고침):
 // 두 칸 보기(폴드 펼침 884·PC 1280)의 모든 '목록 | 상세' 화면에서 두 칸은 각자 자기 높이 안에서만 스크롤한다.
 // 한쪽 칸을 끝까지 밀어도 다른 칸(칸 안 스크롤·화면 위 자리)과 바깥 문서(scrollY)는 그대로다.
 // 원인(사실): 공용 follow-pane.js가 오른쪽(또는 왼쪽 나무) 한 칸만 붙여 따로 스크롤하고, 옆 칸은 문서 스크롤로 움직였다 →
 // 옆 칸을 밀면 문서가 내려가며 붙은 칸도 붙는 자리에 닿을 때까지(사업 관리 폴드 884: 약 120px)·틀 끝에서 같이 움직였다.
-// 고침: follow-pane.js가 붙인 칸 옆에 나란히 선 칸도 같은 틀의 붙은 칸으로 만든다(화면마다 따로 고치지 않음).
+// 고침: follow-pane.js가 붙인 상세 칸 왼쪽에 나란히 선 목록 칸도 같은 틀의 붙은 칸으로 만든다(화면마다 따로 고치지 않음).
+// 노트·파일처럼 왼쪽 나무를 붙인 화면의 오른쪽 본문은 바꾸지 않는다(NSP1 two-pane-own-scroll.spec.mjs가 나무 쪽을 지킨다).
 // 칸 내용 길이는 시험만 쓰는 긴 여백(::after)으로 늘린다(pc-scroll-one.spec.mjs와 같은 방법). 서버는 흉내, 이름·글은 모두 합성 값.
 test.use({hasTouch:true,timezoneId:'Asia/Seoul'});
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -58,19 +56,6 @@ async function openTasks(page){
   await page.locator('[data-gt-edit="t3"]').click();
   await expect(page.locator('#gtDetailPane #gtTaskModal.gt-docked')).toBeVisible();
 }
-async function openNote(page){
-  await openHome(page);
-  const fid=i=>`00000000-0000-4000-8000-${String(i+1).padStart(12,'0')}`;
-  const at=i=>new Date(Date.UTC(2026,9,1)+i*3600e3).toISOString();
-  const rows=Array.from({length:60},(_,i)=>({id:`n${i}`,workspace_id:'w',kind:'note',title:`가상 노트 ${i}`,raw_text:'본문',occurred_at:at(i),created_at:at(i),updated_at:at(i),archived_at:null,ai_export_allowed:true,attachments:[],metadata:{}}));
-  const folders=Array.from({length:30},(_,i)=>({id:fid(i),workspace_id:'w',parent_id:null,name:`가상 폴더 ${i}`,sort_order:1024*(i+1),created_at:'2026-10-01T00:00:00Z'}));
-  await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_notes',r=>{const q=new URL(r.request().url()).searchParams;return r.request().method()==='GET'?r.fulfill({json:rows.slice(Number(q.get('offset')||0))}):r.fulfill({status:500,json:{}})});
-  await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_note_folders',r=>r.fulfill({json:folders}));
-  await page.route(SB+'/rest/v1/app_record_links?**',r=>{const q=new URL(r.request().url()).searchParams;return q.has('note_id')?r.fulfill({json:[]}):r.fallback()});
-  await page.evaluate(()=>window.KPTURouter.go('basket'));
-  await chooseBasketKind(page,'note');
-  await expect(page.locator('[data-nx-tree]')).toBeVisible();
-}
 async function openForget(page){
   const U=n=>`10000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
   const rows=Array.from({length:30},(_,i)=>({id:U(i+1),workspace_id:'w',kind:'basket',title:null,raw_text:'가짜 업데이트 '+i,occurred_at:'2026-10-05T01:00:00Z',created_at:'2026-10-05T01:00:00Z',updated_at:'2026-10-05T01:00:00Z',archived_at:null,ai_export_allowed:true,attachments:[],metadata:{}}));
@@ -96,23 +81,12 @@ async function openReading(page,width){
   await expect(page.locator('#readingView [data-rd-detail]')).toBeVisible();
 }
 
-async function openFilesScreen(page,width){
-  const {server}=await filesStart(page,width);
-  await installViewPrefsServer(page,null);
-  await page.setViewportSize({width,height:width===884?1104:900});
-  await page.reload();
-  await openFiles(page,width);
-  await expect(page.locator('#filesRoot [data-fx-tree]')).toBeVisible();
-}
-
 // 공통 시험 표: [이름, 여는 법, 왼쪽 칸, 오른쪽 칸]
 const SCREENS=[
   ['조직·사업 › 사업 관리',openBiz,'#meetingList .mcol-rounds','#meetingList .mcol-result'],
   ['조직·사업 › 조직 관리',openOrg,'#soOrganizationList','#wdDetailPane'],
   ['할 일',openTasks,'#gtTaskBody .gt-cols','#gtDetailPane'],
-  ['노트',openNote,'[data-nx-tree]','[data-nx-body] > .nx-pane'],
   ['잊지 말기',openForget,'#basketView [data-basket-list]','#basketView [data-basket-detail]',[884]], // 잊지 말기 두 칸은 600~1199px(PC 1280은 상세가 목록 자리를 대신함)
-  ['파일(나무 | 목록)',openFilesScreen,'#filesRoot [data-fx-tree]','#filesRoot .fx-main'],
   ['저장한 글',openReading,'#readingView [data-rd-list]','#readingView [data-rd-detail]'],
 ];
 

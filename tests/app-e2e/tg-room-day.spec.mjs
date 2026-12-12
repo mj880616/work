@@ -205,8 +205,9 @@ test('텔레그램 1280: 목록 1/3 · 상세 2/3, 선택한 줄 표시, 소식 
 });
 });
 
-// UI-칸안스크롤하나로(2026-10-30 사용자 결정, 시안 A): PC 텔레그램 화면은 스크롤 막대 하나(목록·방 상세 칸에 따로 스크롤 없음), 상세는 화면에 붙어 따라온다.
-test('텔레그램 1440: 목록·방 상세 칸 안에 따로 스크롤이 없고, 상세 칸은 화면에 붙어 따라온다',async({page})=>{
+// UI-칸안스크롤하나로(2026-10-30 사용자 결정, 시안 A): 칸 안에 작은 스크롤 상자를 따로 두지 않는다.
+// SPL1 두칸따로(2026-12-12 사용자 요청 4264번): 목록·방 상세 두 칸은 각자 붙은 칸이고 길면 그 칸 안에서만 스크롤.
+test('텔레그램 1440: 목록·방 상세 칸 안에 따로 작은 스크롤 상자가 없고, 두 칸 모두 화면에 붙는다',async({page})=>{
  const f=await fixture(page,{width:1440});
  await page.setViewportSize({width:1440,height:420});
  await openMenu(page,1440,'텔레그램 소식');
@@ -214,7 +215,7 @@ test('텔레그램 1440: 목록·방 상세 칸 안에 따로 스크롤이 없�
  await rd(view,A6).locator('.feed-rdb').click();
  await expect(detail.locator('[data-tg-daybox]')).toBeVisible();
  expect(await innerScrollers(page,'#telegramView')).toEqual([]);
- await expect(list).toHaveCSS('overflow-y','visible');await expect(detail).toHaveCSS('overflow-y','auto');await expect(detail).toHaveCSS('position','sticky');
+ for(const c of [list,detail]){await expect(c).toHaveCSS('overflow-y','auto');await expect(c).toHaveCSS('position','sticky')}
  const d=await docScroll(page);expect(d.wide).toBeLessThanOrEqual(0);
  // 화면이 낮아 문서가 넘치면 문서만 넘어가고, 끝까지 내려도 상세 칸 일부는 화면 안에 있다.
  if(d.over>0){await page.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));await expect(detail).toBeInViewport();}

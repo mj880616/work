@@ -29,7 +29,7 @@ async function begin(page, width, prefs = null) {
 }
 
 for (const width of [1440, 884]) {
-  test(`${width} 한 칸: 왼쪽 나무를 끝까지 내려도 오른쪽 목록 첫 줄·위치 길은 제자리, 오른쪽 목록 칸을 내리면 그 칸만(나무·맨 위 줄·문서는 제자리)`, async ({ page }) => {
+  test(`${width} 한 칸: 왼쪽 나무를 끝까지 내려도 오른쪽 목록 첫 줄·위치 길은 제자리, 오른쪽(화면)을 내리면 나무·맨 위 줄은 제자리`, async ({ page }) => {
     test.setTimeout(90000);
     const { errors } = await begin(page, width);
     await expect(root(page)).toHaveClass(/fx-split-scroll/);
@@ -45,18 +45,17 @@ for (const width of [1440, 884]) {
     expect(await topOf(crumb)).toBe(crumbTop);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await shot(page, `files-scroll-tree-${width}`);
-    // SPL1 두칸따로(2026-12-12 사용자 요청 #4264): 오른쪽 목록도 붙은 칸 — 목록 위 휠은 목록 칸만 굴리고 나무·맨 위 줄·문서는 제자리.
+    // 오른쪽 목록이 길면 화면 스크롤: 목록만 올라가고, 나무 칸과 맨 위 줄은 화면 위에 붙어 있다.
     await tree(page).evaluate(el => { el.scrollTop = 0; });
-    const treeTop0 = await topOf(tree(page));
-    const main = root(page).locator('.fx-main');
-    await expect(main).toHaveClass(/kptu-follow-pane/);
-    const lb = await main.boundingBox();
-    await page.mouse.move(lb.x + lb.width / 2, Math.min(lb.y + 200, 600));
+    await page.mouse.move(width - 200, 600);
     await page.mouse.wheel(0, 900);
-    await expect.poll(() => main.evaluate(el => el.scrollTop)).toBeGreaterThan(300);
-    expect(await page.evaluate(() => window.scrollY)).toBe(0);
-    expect(await topOf(crumb)).toBe(crumbTop);
-    expect(await topOf(tree(page))).toBe(treeTop0);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+    const headRect = await rectOf(root(page).locator('.fx-top')), head = headRect.top;
+    expect(head).toBeGreaterThanOrEqual(-1);
+    expect(head).toBeLessThan(80);
+    const treeTop = await topOf(tree(page)), headBottom = headRect.bottom;
+    expect(treeTop).toBeGreaterThanOrEqual(headBottom);
+    expect(treeTop).toBeLessThan(headBottom + 60);
     expect(await tree(page).evaluate(el => el.scrollTop)).toBe(0);
     await shot(page, `files-scroll-list-${width}`);
     expect(errors).toEqual([]);

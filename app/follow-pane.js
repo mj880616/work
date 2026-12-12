@@ -182,6 +182,9 @@ function guard(el) {
 // 옆 칸은 화면마다 따로 적지 않고 여기서 자리로 찾는다: 붙인 칸(또는 그 칸을 품은 위 틀, 3단계까지)과 같은 틀 안에서 가로로 겹치지 않고
 // 세로로 겹치는(나란히 선) 보이는 형제(display:contents 묶음은 그 안 자식까지). 경계 손잡이(.split-resize-handle·role=separator)·떠 있는 요소·아주 좁은 요소는 뺀다.
 // 한 칸 보기(폰 412)는 위아래로 쌓여 가로로 겹치므로 옆 칸이 없다 — 지금처럼 화면 스크롤 하나.
+// 붙인 칸의 **왼쪽** 칸만 함께 붙인다(오른쪽 상세 칸을 붙인 '목록 | 상세' 화면의 목록). 노트·파일·사진처럼 왼쪽 나무를 붙인 화면의 오른쪽 본문은
+// 글쓰기 창·끌기·위로 붙는 서식 줄이 문서 스크롤을 기준으로 움직여 칸 안 스크롤로 바꾸면 깨진다(사실: CI 화면 시험 노트 편집기 등 다수 실패) —
+// 그 화면은 NSP1(나무 위 손짓은 나무만)으로 두고, 오른쪽 본문을 칸으로 바꾸는 일은 화면마다 따로 정한다.
 /** 순수 계산(tests/follow-pane-math.test.mjs): 두 사각형이 '나란히 선 두 칸'인가(가로로 겹치지 않고 세로로 겹침). */
 export function besideRect(a, b) {
   const apart = a.right <= b.left + 1 || b.right <= a.left + 1;
@@ -206,7 +209,8 @@ function besideOf(el) {
       if (sib === node || !sib.getClientRects().length) return false;
       if (sib.matches('.split-resize-handle,[role="separator"],script,style,template')) return false;
       if (/(absolute|fixed)/.test(getComputedStyle(sib).position)) return false;
-      return besideRect(r, sib.getBoundingClientRect());
+      const b = sib.getBoundingClientRect();
+      return b.right <= r.left + 1 && besideRect(r, b); // 왼쪽 목록만(아래 설명)
     });
     // 한쪽에 여러 요소가 위아래로 쌓여 있으면(칸 하나가 아니라 줄 여러 개) 칸으로 보지 않는다 — 쌓인 줄마다 칸 높이를 주면 모양이 깨진다.
     const rects = out.map(c => c.getBoundingClientRect());
@@ -240,13 +244,6 @@ function pairUp(el, at) {
     Object.assign(m, { top: at.top, bottom: at.bottom, under: null, owner: el });
     guard(sib); panes.set(sib, m); watch(sib, m); paint(sib, m);
   }
-}
-
-/** 붙인 칸을 푼다(두 칸 → 한 칸으로 바뀐 화면이 부른다). 그 칸을 따라 붙은 옆 칸도 다음 틀에 함께 풀린다. */
-export function unfollowPane(el) {
-  if (!el) return;
-  if (panes.has(el)) release(el);
-  else el.classList.remove('kptu-follow-pane', 'kptu-follow-narrow');
 }
 
 /** 칸 하나를 화면(위에서 top px)에 붙인다. 같은 칸을 다시 부르면 reset일 때 칸 안 스크롤을 맨 위로.
