@@ -197,7 +197,7 @@ function showToast(message) {
   toast.textContent = message; kptuHoldToast(toast);
 }
 export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = () => {}, onMovedToBasket = () => {}}) {
-  let linkOpen = false, notes = [], links = [], selected = null, editing = false, busy = false, epoch = 0, query = '', loaded = false, bigWriter = null, pendingOpen = null, pendingFolder = null;
+  let linkOpen = false, notes = [], links = [], selected = null, editing = false, fieldLoading = false, busy = false, epoch = 0, query = '', loaded = false, bigWriter = null, pendingOpen = null, pendingFolder = null;
   // BUG-뒤로가기: an openSet note is one router layer, so Back returns to the list at the same scroll.
   let layer = null, listScroll = 0;
   // NOTE-하위노트 뒤로가기: 상위 노트에서 하위 노트를 열면 겹(라우터 기록 한 칸)을 하나 더 쌓는다 — 뒤로가기·Esc는 맨 위 한 겹 = 상위 노트로, 상위 노트에서 한 번 더 하면 목록으로.
@@ -1861,7 +1861,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     detail.querySelector('[data-note-head-main]').hidden = editing; if (editing) closeMenu();
     // The link form was openSet from the ⋯ menu; when it closes, focus goes back to the ⋯ (there is no [연결하기] button left to find).
     const linking = manual.isOpen(); if (linkOpen && !linking && !editing) detail.querySelector('[data-note-more]')?.focus({preventScroll:true}); linkOpen = linking;
-    detail.querySelector('[data-note-editor]').hidden = !editing; detail.querySelector('[data-note-edit-actions]').hidden = !editing;
+    // [취소][저장] 줄은 편집기가 다 선 뒤에 한 번 보인다(fieldLoading) — 편집기가 늦게 들어오며 줄이 아래로 밀려 누른 자리가 본문이 되던 것, 편집기 없이 [저장]이 눌리던 것을 막는다.
+    detail.querySelector('[data-note-editor]').hidden = !editing; detail.querySelector('[data-note-edit-actions]').hidden = !editing || fieldLoading;
     (editing ? readPick : editPick)?.close(); if (editing) paintEditTags();
   }
   // UI-돌아가기머리줄: '‹ 노트' (phones only) from the list, '‹ (name)' (every width) when opened from another screen.
@@ -2031,7 +2032,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   async function startEdit() {
     if (!selected || editing || busy) return;
     if (waitLine.going(selected.id)) { report('사진을 올리는 중이에요. 다 올라간 뒤에 수정할 수 있어요.'); return; }
-    editing = true; bodyCursor = false; const f = fields(), id = selected.id, run = epoch; f.title.value = selected.title || ''; say('');
+    editing = true; fieldLoading = true; bodyCursor = false; const f = fields(), id = selected.id, run = epoch; f.title.value = selected.title || ''; say('');
     fieldBase = selected.updated_at; fieldText = textOf(selected); photoTouched = false; editTagList = tagsOfNote(selected);
     paintMode(); fitHeight(f.title); f.title.focus(); // UI-줄입력늘어나기: 긴 제목도 열자마자 전체가 보이게
     const host = detail.querySelector('[data-note-body-field]');
@@ -2043,6 +2044,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       if (run !== epoch || !editing || selected?.id !== id || !host.isConnected) { made.destroy(); return; }
       field?.destroy(); field = made; subsBase = made.getValue(); paintEditTags();
     } catch { if (run === epoch && editing) say('수정 화면을 열지 못했어요. 다시 눌러 주세요.'); }
+    finally { if (run === epoch && editing && selected?.id === id) { fieldLoading = false; paintMode(); } } // 실패해도 [취소]는 보이게
   }
   // NRI2 조직 노트 머리 [+ 기록]: 수정 화면을 열고(이미 열려 있으면 그대로) 맨 위에 오늘 날짜 줄 + 빈 줄, 커서는 그 줄.
   async function addRecord() {
@@ -2052,7 +2054,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (selected?.id !== id || !editing || !field) return;
     field.addRecordLine?.();
   }
-  const dropField = () => { field?.destroy(); field = null; fieldBase = null; fieldText = null; photoTouched = false; editTagList = null; subsBase = null; };
+  const dropField = () => { field?.destroy(); field = null; fieldLoading = false; fieldBase = null; fieldText = null; photoTouched = false; editTagList = null; subsBase = null; };
   // NOTE-노션편집 ①(나): '블록 편집'(손잡이 ⋮⋮) 켜기·끄기. 이 노트에서 고른 값(metadata.block_edit)이 먼저, 없으면 내 기본값(view_prefs.note_blocks), 없으면 끔(글쓰기).
   // [블록]을 누르면 이 노트 값과 내 기본값을 함께 기억한다(서버 저장, 기기 저장 없음). 노트 값 쓰기는 고치기가 아니라 updated_at·저장 판은 그대로다.
   const blocksFor = id => ({

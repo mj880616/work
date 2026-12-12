@@ -173,6 +173,9 @@ for (const width of [390, 1280]) {
     // 수정 in the ⋯ opens the edit view and the head's copy/⋯ give way to the edit buttons.
     await press(page, detail.locator('[data-note-more]'), width); await press(page, menu(page).getByRole('button', { name: '수정', exact: true }), width);
     await expect(detail.locator('[data-note-editor]')).toBeVisible(); await expect(detail.locator('[data-note-more]')).toBeHidden();
+    // [취소][저장] 줄은 편집기(서식 줄·본문)가 다 선 뒤에 한 번 보인다 — 늦게 선 편집기가 줄을 아래로 밀어 [취소]를 누른 손이 본문에 닿던 흔들림(1/200).
+    await expect(detail.locator('[data-note-cancel]')).toBeVisible();
+    expect(await detail.locator('[data-note-editor] [role="toolbar"]').count()).toBeGreaterThan(0);
     await press(page, detail.locator('[data-note-cancel]'), width); await expect(detail.locator('[data-note-more]')).toBeVisible();
     // 삭제 from the open note goes back to the list — 묻지 않고 휴지통 + [되돌리기](K1, LIST-DRAG 요청 3658 ⑤).
     await press(page, detail.locator('[data-note-more]'), width); await press(page, menu(page).getByRole('button', { name: '삭제', exact: true }), width);
