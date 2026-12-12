@@ -73,10 +73,17 @@ details summary{cursor:pointer;font-size:11.5px;color:var(--sub)}
 .wrapx{overflow-x:auto}
 .legend{display:flex;gap:10px;font-size:11px;color:var(--sub);margin:6px 2px 0}
 .legend b{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px;vertical-align:-1px}
-@media (prefers-color-scheme:dark){}
+.chat{display:flex;flex-direction:column;gap:6px;font-size:12.5px;padding:0 2px}
+.msg{max-width:88%;border-radius:10px;padding:6px 8px;line-height:1.45}
+.msg.me{align-self:flex-end;background:var(--accbg)}
+.msg.cl{align-self:flex-start;background:#fff;border:1px solid var(--line)}
+.tool{font:11px ui-monospace,monospace;color:var(--sub);border-left:2px solid var(--acc);padding:1px 6px}
+.pic{width:120px;height:80px;border-radius:8px;background:linear-gradient(160deg,#d5e4d6,#8eae94)}
+.dec{border-collapse:collapse;max-width:900px;margin-top:6px}
+.dec td,.dec th{border:1px solid var(--line);padding:4px 6px;white-space:normal}
 </style></head><body>
 <h1>식물 관리 시안 (PLT1 · 요청 #4187)</h1>
-<p class="note">설계: <code>docs/design/plants.md</code>. 모든 이름·장소·사진은 가짜(사진은 색 칸). 추천안 기준: 식물 하나 = 노트 한 장 + 칸(속성), 노트 안 '식물' 폴더, 장소 그림 = 노트 보드 + 점 카드. 폰 412 먼저, 아래 PC 1280.</p>
+<p class="note">설계: <code>docs/design/plants.md</code>. 모든 이름·장소·사진은 가짜(사진은 색 칸). 2판(12/12): 종류·상태 판단·장소 배치도처럼 AI가 필요한 일은 Claude 대화에서 하고 연결 쓰기 도구로 저장, 앱은 AI 없이 보기·고치기·조합만. 식물 하나 = 노트 한 장 + 칸(속성), 노트 안 '식물' 폴더, 장소 그림 = 노트 보드 + Claude 배치도 바탕 + 점 카드. 폰 412 먼저, 아래 PC 1280.</p>
 
 <h2>폰 412</h2>
 <div class="row">
@@ -98,7 +105,11 @@ details summary{cursor:pointer;font-size:11.5px;color:var(--sub)}
     <tr><td class="no"><span class="pl">계단</span>P-015</td><td><span class="th"></span>고무나무</td><td class="age">3개월</td><td><span class="st m">보통</span></td></tr>
     <tr><td class="no"><span class="pl">거실</span>P-018</td><td><span class="th b"></span>산세베리아</td><td class="age">1년</td><td><span class="st g">좋음</span></td></tr>
   </table></div>
-  <p class="note" style="margin:8px 2px">나이는 '심은 때'로 계산(저장 안 함). 떠나보낸 개체는 기본 거르기에서 빠짐. 칩 길게 누르기 = 그 장소 보드.</p>
+  <p class="note" style="margin:8px 2px">나이는 '심은 때'로 계산. 칩·줄 꾹 누르기·우클릭·Shift+F10 = 같은 메뉴(보드 열기 등). [목록]↔[보드]↔[달력] 좌우 밀기.</p>
+  <div class="box">
+    <div class="sec">홈 [하루] 맨 위 — 꾸준히(장소 단위 물 주기)</div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap"><span class="chip on">💧 집 화단 · 주 2회 1/2</span><span class="chip">💧 회사 계단 · 주 1회</span></div>
+  </div>
   <div class="bar"><span>홈</span><span>일정</span><span class="on">노트</span><span>자료</span><span>더보기</span></div>
 </div></div>
 
@@ -126,12 +137,12 @@ details summary{cursor:pointer;font-size:11.5px;color:var(--sub)}
   </div>
   <div class="box">
     <div class="sec">기록 <span class="age">2단계</span></div>
-    <div class="quick"><span class="qb">💧 물</span><span class="qb">🌱 비료</span><span class="qb">📏 숫자</span><span class="qb">⚠ 문제</span><span class="qb">🪴 분갈이</span></div>
+    <div class="quick" title="앱 빠른 기록 — AI 없음"><span class="qb">💧 물</span><span class="qb">🌱 비료</span><span class="qb">📏 숫자</span><span class="qb">⚠ 문제</span><span class="qb">🪴 분갈이</span></div>
     <div class="sum">3개월 동안 키 +6cm · 마지막 물 12/09(장소 단위)</div>
     <details><summary>키 꺾은선 보기</summary>
       <svg viewBox="0 0 300 60" width="100%" height="60"><polyline fill="none" stroke="#5f8a68" stroke-width="2" points="5,50 80,42 160,30 240,22 295,24"/></svg>
     </details>
-    <div class="lg"><span class="d">12/10</span>⚠ 잎 끝이 마름</div>
+    <div class="lg"><span class="d">12/10</span>⚠ 과습 의심 · 잎 끝이 마름</div>
     <div class="lg"><span class="d">12/01</span>📏 키 32cm</div>
     <div class="lg"><span class="d">10/15</span>🪴 분갈이(큰 화분)</div>
     <div class="lg"><span class="d">09/14</span>↪ 장소 옮김 · 집 거실 → 집 화단</div>
@@ -140,7 +151,7 @@ details summary{cursor:pointer;font-size:11.5px;color:var(--sub)}
 </div></div>
 
 <!-- ③ 장소 그림 -->
-<div><p class="cap">③ [보드] 장소 그림 — 집 화단(도형 + 점 카드)</p>
+<div><p class="cap">③ [보드] 장소 그림 — 바탕은 Claude 배치도(맨 아래 잠김), 점 카드는 끌어서 고침</p>
 <div class="ph">
   <div class="top"><span>‹ 식물</span><b>집 화단</b><span class="r">장소 ▾ ⋯</span></div>
   <div class="tabs"><span>목록</span><span class="on">보드</span><span>달력</span></div>
@@ -175,27 +186,44 @@ details summary{cursor:pointer;font-size:11.5px;color:var(--sub)}
   <div class="bar"><span>홈</span><span>일정</span><span class="on">노트</span><span>자료</span><span>더보기</span></div>
 </div></div>
 
-<!-- ④ 사진으로 더하기 -->
-<div><p class="cap">④ 사진으로 더하기(폰 앱) — 종류 후보 2단계</p>
+<!-- ④ Claude 대화: 상태 판단 -->
+<div><p class="cap">④ Claude 대화 — 사진으로 종류·상태·문제 판단 → 'ㅇ' 뒤 저장</p>
 <div class="ph">
-  <div class="top"><span>✕</span><b>식물로 더하기</b><span class="r" style="color:var(--acc)">저장</span></div>
-  <div style="height:190px;border-radius:12px;background:linear-gradient(160deg,#d5e4d6,#8eae94);margin-bottom:8px"></div>
-  <div class="box">
-    <div class="sec">종류 <span class="age">폰 안에서 찾은 후보 · 사진은 밖으로 안 나감</span></div>
-    <div class="cand"><span class="chip on">로즈마리</span><span class="chip">라벤더</span><span class="chip">타임</span><span class="chip">직접 적기</span></div>
-    <div class="kv" style="margin-top:6px">
-      <span>번호</span><div class="no" style="font-size:12px">P-022 <span class="age">(자동)</span></div>
-      <span>장소</span><div><span class="chip">집 화단 ▾</span></div>
-      <span>심은 때</span><div>📅 <span class="age">찍은 날 2026-12-11 넣기?</span></div>
-      <span>상태</span><div><span class="chip">좋음 ▾</span></div>
-    </div>
+  <div class="top"><b>Claude</b><span class="r">WORK ON+ 연결</span></div>
+  <div class="chat">
+    <div class="msg me"><div class="pic" style="filter:hue-rotate(-25deg)"></div>P-004 잎 끝이 이상해</div>
+    <div class="tool">web2_folder_items · 식물 → P-004 로즈마리 · 집 화단 · 마지막 물 12/09</div>
+    <div class="msg cl">잎 끝이 갈색으로 마르고 흙이 젖어 보여요 → <b>과습</b> 의심.<br>
+      <span class="age">상태</span> 좋음 → <b>나쁨</b> · <span class="age">문제</span> <b>#과습 #잎 시듦</b><br>
+      <span class="age">할 일</span> 물 간격 늘리기 · 화분 배수 구멍 확인<br>P-004에 상태·문제를 저장하고 기록 한 줄 남길까요?</div>
+    <div class="msg me">ㅇ</div>
+    <div class="tool">web2_note_props_set · 칸 2개 ✓</div>
+    <div class="tool">web2_item_log_add · ⚠ 과습 의심 ✓</div>
+    <div class="msg cl">저장했어요. 할 일로도 넣을까요? (Google Tasks)</div>
+    <div class="msg me">새 식물도: 회사 자리 스투키, 오늘 삼</div>
+    <div class="tool">web2_note_create · 식물 · 종류·장소·심은 때 → P-025(번호는 서버) ✓</div>
   </div>
-  <p class="note" style="margin:4px 2px">사진 여러 장을 골랐으면: ○ 각각 새 개체 · ○ 모두 한 개체의 성장 사진</p>
-  <div class="box">
-    <div class="sec">홈 [하루] 맨 위 — 꾸준히 줄(장소 단위 물 주기)</div>
-    <div style="display:flex;gap:5px;flex-wrap:wrap"><span class="chip on">💧 집 화단 물 주기 · 주 2회 1/2</span><span class="chip">💧 회사 계단 · 주 1회</span></div>
+  <p class="note" style="margin:8px 2px">사진 원본은 앱에서 붙임([식물로 더하기]). 대화 사진은 판단에만 씀.</p>
+</div></div>
+
+<!-- ⑤ Claude 대화: 장소 배치도 -->
+<div><p class="cap">⑤ Claude 대화 — 장소 사진으로 배치도 SVG + 점 자리 제안</p>
+<div class="ph">
+  <div class="top"><b>Claude</b><span class="r">WORK ON+ 연결</span></div>
+  <div class="chat">
+    <div class="msg me"><div class="pic" style="background:linear-gradient(160deg,#e4e0d4,#b7ad95)"></div>회사 계단 배치도 그려 줘. 3층·2층 층계참, 1층 입구</div>
+    <div class="tool">web2_folder_items · 식물 · 장소 회사 계단 → 6개</div>
+    <div class="msg cl">위에서 본 배치도예요. 사진에 보이는 화분을 번호로 짝지었어요(P-023은 못 찾음 → '놓을 개체'에 남겨요).
+      <svg viewBox="0 0 360 250" style="width:100%;height:auto;display:block;background:#fbfbfd;border:1px solid var(--line);border-radius:6px;margin-top:4px">
+        <rect x="20" y="15" width="320" height="50" fill="#f3f1ea" stroke="#cfc8b4"/><text x="28" y="30" font-size="11" fill="#9a927c">3층</text>
+        <rect x="20" y="95" width="320" height="50" fill="#f3f1ea" stroke="#cfc8b4"/><text x="28" y="110" font-size="11" fill="#9a927c">2층</text>
+        <rect x="20" y="175" width="320" height="50" fill="#f3f1ea" stroke="#cfc8b4"/><text x="28" y="190" font-size="11" fill="#9a927c">입구</text>
+        <g font-size="10" fill="#4b5f4f" text-anchor="middle"><circle cx="90" cy="45" r="9" fill="#dfe9e0" stroke="#5f8a68" stroke-width="2"/><text x="90" y="62">P-009</text><circle cx="250" cy="45" r="9" fill="#ecebef" stroke="#8f8c96" stroke-width="2"/><text x="250" y="62">P-015</text><circle cx="120" cy="125" r="9" fill="#dfe9e0" stroke="#5f8a68" stroke-width="2"/><text x="120" y="142">P-010</text><circle cx="90" cy="205" r="9" fill="#dfe9e0" stroke="#5f8a68" stroke-width="2"/><text x="90" y="222">P-011</text><circle cx="200" cy="205" r="9" fill="#dfe9e0" stroke="#5f8a68" stroke-width="2"/><text x="200" y="222">P-013</text></g>
+      </svg>저장할까요?</div>
+    <div class="msg me">ㅇ</div>
+    <div class="tool">web2_place_map_set · 회사 계단 · 바탕 + 점 5 ✓</div>
   </div>
-  <div class="bar"><span>홈</span><span>일정</span><span class="on">노트</span><span>자료</span><span>더보기</span></div>
+  <p class="note" style="margin:8px 2px">점 자리는 제안 — 앱 보드에서 끌어 고침(Esc 취소). 바탕은 보드 ⋯ [바탕 그림 빼기].</p>
 </div></div>
 </div>
 
@@ -221,7 +249,7 @@ details summary{cursor:pointer;font-size:11.5px;color:var(--sub)}
     <p class="note" style="margin-top:8px">표·머리 정렬·칸 너비·보일 칸·거르기는 노트 속성 표(#4167·#4170·#4172) 그대로. 새로 더하는 것: 번호(자동)·나이 표시·장소 칩.</p>
   </section>
   <section class="side">
-    <div class="sec">장소 그림 · 회사 계단 <span class="r">보드 열기 ›</span></div>
+    <div class="sec">장소 그림 · 회사 계단 <span class="age">바탕: Claude 배치도</span><span class="r">보드 열기 ›</span></div>
     <div class="board" style="height:330px">
       <svg viewBox="0 0 360 330" preserveAspectRatio="none">
         <rect x="30" y="30" width="300" height="50" fill="#f3f1ea" stroke="#cfc8b4"/><text x="38" y="46" font-size="10" fill="#9a927c">3층 층계참</text>
@@ -237,7 +265,21 @@ details summary{cursor:pointer;font-size:11.5px;color:var(--sub)}
       <div class="dot" style="left:280px;top:220px"><i>금</i>P-023</div>
     </div>
     <div class="legend"><span><b style="background:var(--good)"></b>좋음</span><span><b style="background:var(--mid)"></b>보통</span><span><b style="background:var(--bad)"></b>나쁨</span><span><b style="background:var(--rest)"></b>쉼</span></div>
-    <p class="note" style="margin-top:8px">도형은 노트 보드의 사각형·선 그대로. 점 카드 = 상태 색 테두리 + 종류 첫 글자(또는 대표 사진) + 번호. 누르면 개체 요약.</p>
+    <p class="note" style="margin-top:8px">바탕은 Claude가 그린 배치도(잠김) — 손으로 도형을 더해도 됨. 점 카드 = 상태 색 테두리 + 종류 첫 글자 + 번호, 누르면 옆 칸에 개체 요약. 사진은 표에 끌어 놓아 새 개체.</p>
   </section>
 </div></div>
+<h2>사용자 결정 (설계 8절 요약)</h2>
+<table class="dec">
+<tr><th>#</th><th>질문</th><th>추천 ★</th></tr>
+<tr><td>1</td><td>AI 일(종류·상태 판단·배치도)을 어디서</td><td>Claude 대화 + 연결 쓰기 도구, 앱은 AI 없음</td></tr>
+<tr><td>2</td><td>식물 하나를 무엇으로</td><td>노트 한 장 + 칸</td></tr>
+<tr><td>3</td><td>옷장과 같은 틀·도구</td><td>같은 틀 + 공용 연결 도구</td></tr>
+<tr><td>4</td><td>개체 번호</td><td>전체 일련 P-012</td></tr>
+<tr><td>5</td><td>물 주기·비료 반복</td><td>장소 단위(꾸준히)</td></tr>
+<tr><td>6</td><td>장소 그림 바탕</td><td>Claude 배치도 SVG + 손 도형</td></tr>
+<tr><td>7</td><td>화면 자리</td><td>노트 안 '식물' 폴더</td></tr>
+<tr><td>8</td><td>숫자 기록</td><td>2단계 기록 표 + 꺾은선</td></tr>
+<tr><td>9</td><td>떠나보낸 식물</td><td>상태 '떠나보냄'으로 남김</td></tr>
+<tr><td>10</td><td>쓰기 확인</td><td>저장 도구만 '항상 허용', 고치기·지우기는 '매번 묻기'</td></tr>
+</table>
 </body></html>
