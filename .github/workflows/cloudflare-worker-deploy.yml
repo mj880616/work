@@ -133,9 +133,11 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # 비밀값 올리기(wrangler secret bulk)는 --config를 받지 않으므로 wrangler.toml이 있는 폴더에서 돈다.
+          workingDirectory: cloudflare
           secrets: |
             GITHUB_READ_TOKEN
-          command: secret list --config cloudflare/wrangler.toml
+          command: secret list --config wrangler.toml
 
       - name: Deploy Worker
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3

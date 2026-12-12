@@ -231,13 +231,52 @@ class MainActivity : ComponentActivity() {
     /** 뒤에서 올리던 묶음이 바뀌면(Worker 스레드) 화면에 그 묶음 상태를 알린다. 묶음 이름·자료 id·까닭 코드만 싣는다. */
     private val upListener: (String) -> Unit = { batch ->
         val message = WidgetGuard.get { BackUploadRules.jobMessage(BackUpload.store(applicationContext), batch) }
+            ?: WidgetGuard.get { BackDownRules.jobMessage(BackUpload.downStore(applicationContext), batch) }
         if (message != null) ui.post { if (alive) postUp(message) }
     }
+
+    /** 요청 #4304: 카메라로 찍은 사진을 담을 임시 파일(앱 캐시 capture/). 찍기를 취소하면 지운다. */
+    private var captureFile: java.io.File? = null
 
     private val fileChooser = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val callback = fileCallback ?: return@registerForActivityResult
         fileCallback = null
-        callback.onReceiveValue(pickedUris(result.resultCode, result.data))
+        val shot = captureFile
+        captureFile = null
+        val data = result.data
+        // 카메라로 찍으면 결과 data가 비어 있고(찍은 곳은 우리가 준 임시 파일), 고르기에서 고르면 data에 주소가 온다.
+        val picked = pickedUris(result.resultCode, data)
+        if (picked != null) {
+            shot?.delete()
+            callback.onReceiveValue(picked)
+        } else if (shot != null && result.resultCode == android.app.Activity.RESULT_OK && shot.length() > 0) {
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.shareout", shot)
+            callback.onReceiveValue(arrayOf(uri))
+        } else {
+            shot?.delete()
+            callback.onReceiveValue(null)
+        }
+    }
+
+    /** 요청 #4304: 사진 칸이면 [카메라 촬영] + [사진·파일 고르기]를 한 창에. 사진이 아닌 칸은 지금 그대로. 카메라 권한 선언이 없어(ACTION_IMAGE_CAPTURE만) 권한 요청도 없다. */
+    private fun buildChooserIntent(params: WebChromeClient.FileChooserParams): Intent {
+        val pick = params.createIntent().addCategory(Intent.CATEGORY_OPENABLE)
+        if (!FileChooserRules.isImageRequest(params.acceptTypes)) return pick
+        val camera: Intent = (try {
+            val dir = java.io.File(cacheDir, "share-out/capture").apply { mkdirs() }
+            // 오래 남은 임시 사진은 새로 찍기 전에 치운다.
+            dir.listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > 60 * 60 * 1000L) it.delete() }
+            val file = java.io.File(dir, FileChooserRules.captureFileName(System.currentTimeMillis()))
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.shareout", file)
+            val shoot = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (shoot.resolveActivity(packageManager) == null) null else { captureFile = file; shoot }
+        } catch (_: Exception) { null }) ?: return pick
+        val first = FileChooserRules.cameraFirst(params.isCaptureEnabled)
+        val main = if (first) camera else pick
+        val other = if (first) pick else camera
+        return Intent.createChooser(main, null).putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(other))
     }
 
     /**
@@ -397,11 +436,12 @@ class MainActivity : ComponentActivity() {
                 fileCallback?.onReceiveValue(null)
                 fileCallback = callback
                 return try {
-                    val chooser = params.createIntent().addCategory(Intent.CATEGORY_OPENABLE)
-                    fileChooser.launch(chooser)
+                    fileChooser.launch(buildChooserIntent(params))
                     true
                 } catch (_: Exception) {
                     fileCallback = null
+                    captureFile?.delete()
+                    captureFile = null
                     callback.onReceiveValue(null)
                     true
                 }
@@ -1372,7 +1412,7 @@ class MainActivity : ComponentActivity() {
                 // 3일 지난 묶음·받다 만 묶음을 치우고, 멈춰 있던 묶음은 다시 건다(위젯 로그인이 있을 때만).
                 WidgetGuard.run { store?.sweep(upIntake?.batch) }
                 if (on) WidgetGuard.run { BackUpload.resume(app) }
-                answer(BackUploadRules.stateMessage(on, store))
+                answer(BackUploadRules.stateMessage(on, store, down = WidgetGuard.get { BackUpload.downStore(app) }))
             }
             is BackUploadRules.Message.Start -> saveWorker.execute {
                 dropIntake()
@@ -1429,6 +1469,18 @@ class MainActivity : ComponentActivity() {
             BackUploadRules.Message.Login -> startUploadLogin()
             BackUploadRules.Message.Cancel -> saveWorker.execute { dropIntake() }
             is BackUploadRules.Message.Seen -> saveWorker.execute { WidgetGuard.run { BackUpload.store(app).seen(m.batch) } }
+            // APP-뒤에서받기 ①(요청 #4226): 클라우드 → 폰 받기 묶음을 적고 같은 Worker에 맡긴다. 파일 접근 허용·위젯 로그인이 없으면 거절(웹이 지금 길로).
+            is BackUploadRules.Message.Down -> saveWorker.execute {
+                val on = BackUpload.signedIn(app)
+                val id = if (!on || !PhoneFiles.granted()) null else WidgetGuard.get {
+                    val store = BackUpload.downStore(app)
+                    store.sweep().let { gone -> BackDownFiles.dropTemps(gone) }
+                    store.create(m.job).also { BackUpload.start(app, it, BackDownRules.KIND) }
+                }
+                answer(BackUploadRules.ackMessage(id != null, "down", if (id != null) "" else if (!on) "off" else if (!PhoneFiles.granted()) "permission" else "failed", id))
+                if (id != null) WidgetGuard.get { BackDownRules.jobMessage(BackUpload.downStore(app), id) }?.let(::answer)
+            }
+            is BackUploadRules.Message.DownSeen -> saveWorker.execute { WidgetGuard.run { BackUpload.downStore(app).seen(m.batch) } }
         }
     }
 
