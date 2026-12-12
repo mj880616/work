@@ -83,11 +83,59 @@ p.note{color:var(--sub);font-size:var(--fs-s);margin:0 0 12px}
 .right .board{height:300px}
 table.dec{border-collapse:collapse;font-size:var(--fs-s);margin-top:8px;max-width:900px;width:100%}
 table.dec td,table.dec th{border:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
+/* 3판: 입은 모양 코디 판 · 내 몸 — 앱 기준값(--ds-*)과 같은 값 */
+:root{--ds-text-row:13px;--ds-text-meta:12px;--ds-chip-row-height:26px;--ds-chip-row-gap:4px;--ds-chip-row-pad-x:8px;--ds-chip-radius:999px;--ds-row-pad-x:12px;--ds-row-pad-y:9px;--skin:#ebe5dc;--fit-t-bg:#f1e3d9;--fit-t:#7a4a33;--fit-o-bg:#e3ebe0;--fit-o:#3f5a3a;--fit-l-bg:#dfe6ee;--fit-l:#3d5470;--warn:#a8693f}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--skin:#3a3733;--fit-t-bg:#4a372c;--fit-t:#e8c3ad;--fit-o-bg:#33402f;--fit-o:#c6dcbf;--fit-l-bg:#2f3a46;--fit-l:#c1d2e4;--warn:#d9a27c}}
+:root[data-theme="dark"]{--skin:#3a3733;--fit-t-bg:#4a372c;--fit-t:#e8c3ad;--fit-o-bg:#33402f;--fit-o:#c6dcbf;--fit-l-bg:#2f3a46;--fit-l:#c1d2e4;--warn:#d9a27c}
+.v3 .bar b{font-size:var(--ds-text-row)}
+.tb{border:0;background:none;color:var(--sub);font:inherit;font-size:var(--ds-text-meta);padding:0 4px;height:var(--ds-chip-row-height)}
+.fig{position:relative;padding:4px 0 0}
+.fig svg{display:block;width:100%;height:372px}
+.fig .tag{position:absolute;right:10px;top:6px;font-size:var(--ds-text-meta);color:var(--sub)}
+.lrow{display:flex;gap:var(--ds-chip-row-gap);align-items:center;padding:0 var(--ds-row-pad-x);min-height:var(--ds-chip-row-height);overflow-x:auto;scrollbar-width:none}
+.lrow::-webkit-scrollbar{display:none}
+.lc{flex:none;display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 var(--ds-chip-row-pad-x);border:1px solid var(--line);border-radius:var(--ds-chip-radius);font-size:var(--ds-text-meta);white-space:nowrap;color:var(--ink);background:var(--card)}
+.lc i{font-style:normal;color:var(--sub)}
+.lc.off{color:var(--sub);text-decoration:line-through;border-style:dashed}
+.lc.on{background:var(--soft)}
+.sw{flex:none;font-size:var(--ds-text-meta);color:var(--accent);padding:0 1px}
+.fit{display:inline-block;padding:0 5px;border-radius:4px;font-size:var(--ds-text-meta);line-height:18px}
+.fit.t{background:var(--fit-t-bg);color:var(--fit-t)}.fit.o{background:var(--fit-o-bg);color:var(--fit-o)}.fit.l{background:var(--fit-l-bg);color:var(--fit-l)}
+.hint{font-size:var(--ds-text-meta);color:var(--sub);padding:4px var(--ds-row-pad-x)}
+.demo{display:flex;gap:8px;margin-top:8px}
+.demo>div{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:4px;text-align:center;font-size:var(--ds-text-meta);color:var(--sub)}
+.demo svg{width:100%;height:190px;display:block}
+.body2{display:grid;grid-template-columns:150px 1fr;gap:6px;padding:6px var(--ds-row-pad-x) 0}
+.body2 svg.bd{width:150px;height:330px;display:block}
+.wcol{min-width:0;font-size:var(--ds-text-row)}
+.wline{display:flex;align-items:center;gap:4px;padding:2px 0}
+.wline .d{display:inline-flex;align-items:center;gap:3px;height:26px;padding:0 6px;border-bottom:1px solid var(--line);font-size:var(--ds-text-row)}
+.wline .k{width:54px;height:26px;border:0;border-bottom:1px solid var(--accent);background:none;color:var(--ink);font:inherit;font-size:var(--ds-text-row);text-align:right;padding:0 2px}
+.wline .u{color:var(--sub);font-size:var(--ds-text-meta)}
+.diff{font-size:var(--ds-text-meta);color:var(--ink);padding:2px 0}
+.diff span{color:var(--sub)}
+.spark{width:100%;height:46px;display:block;margin:2px 0}
+.goal{font-size:var(--ds-text-meta);color:var(--sub)}
+.goal b{font-weight:600;color:var(--warn)}
+details.ms{font-size:var(--ds-text-meta);color:var(--sub);margin-top:6px}
+details.ms summary{cursor:pointer;list-style:none;padding:2px 0}
+details.ms table{border-collapse:collapse;width:100%;margin-top:2px}
+details.ms td{padding:1px 0;border-bottom:1px solid var(--soft)}
+details.ms td:last-child{text-align:right;color:var(--ink)}
+.again{margin:6px var(--ds-row-pad-x) 0;padding:5px 0;border-top:1px solid var(--soft);font-size:var(--ds-text-meta);color:var(--ink);display:flex;gap:6px;align-items:flex-start}
+.again span{flex:1;min-width:0}
+.legend{display:flex;gap:10px;font-size:var(--ds-text-meta);color:var(--sub);padding:2px var(--ds-row-pad-x)}
+.legend svg{width:18px;height:8px;vertical-align:middle}
+.fakeph{width:120px;height:170px;border-radius:6px;background:linear-gradient(180deg,#d9d4cb,#c5bfb4);position:relative;overflow:hidden}
+.fakeph svg{position:absolute;inset:0;width:100%;height:100%}
+.fakeph span{position:absolute;left:4px;bottom:3px;font-size:10.5px;color:#fff;background:rgba(0,0,0,.35);padding:0 4px;border-radius:3px}
+.prev{display:flex;gap:6px;align-items:flex-start}
+.prev svg{width:64px;height:150px;flex:none}
 </style>
 </head>
 <body>
 <h1>옷장 — 시안 (MY-옷장, 요청 #4185)</h1>
-<p class="note">2판(12/12): AI 일(칸 채우기·그림·코디 추천)은 Claude 대화에서 하고 연결 쓰기 도구로 저장, 앱은 AI 없이 보기·고치기·조합만. 모든 옷·브랜드·이름은 가짜이고 옷 그림은 Claude가 그릴 SVG(설계 3-2 틀)를 흉내 낸 손그림입니다. 설계: <code>docs/design/wardrobe.md</code></p>
+<p class="note">3판(12/12): 맨 아래 ⑥~⑧ 새로 — 입은 모양 코디 판, 내 몸(몸무게·체형·핏). 2판(12/12): AI 일(칸 채우기·그림·코디 추천)은 Claude 대화에서 하고 연결 쓰기 도구로 저장, 앱은 AI 없이 보기·고치기·조합만. 모든 옷·브랜드·이름은 가짜이고 옷 그림은 Claude가 그릴 SVG(설계 3-2 틀)를 흉내 낸 손그림입니다. 설계: <code>docs/design/wardrobe.md</code></p>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
  <defs>
@@ -100,6 +148,15 @@ table.dec td,table.dec th{border:1px solid var(--line);padding:4px 6px;text-alig
   <symbol id="shoes" viewBox="0 0 100 100"><path d="M8 60 Q10 46 22 46 L34 48 Q40 58 52 58 L58 62 Q60 72 50 74 L10 74 Z M50 60 Q52 46 64 46 L76 48 Q82 58 94 58 L96 66 Q96 74 88 74 L52 74 Z" fill="currentColor" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/><path d="M8 70 H56 M52 70 H96" stroke="rgba(255,255,255,.7)" stroke-width="3"/></symbol>
   <symbol id="bag" viewBox="0 0 100 100"><path d="M36 34 Q36 14 50 14 Q64 14 64 34" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="4"/><rect x="20" y="34" width="60" height="50" rx="6" fill="currentColor" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/></symbol>
   <pattern id="stripe" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="4" fill="rgba(255,255,255,.55)"/></pattern>
+  <!-- 3판: 체형·입은 옷 (체형 좌표 viewBox 0 0 200 500, 정수리 y10·발바닥 y490·가운데 x100). 시안의 손그림 흔들림은 #sk 필터로 흉내 — 실제 그림은 Claude가 선 자체를 흔들어 그림(허용 요소에 filter 없음) -->
+  <filter id="sk" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter>
+  <symbol id="bodyp" viewBox="0 0 200 500"><path d="M92 76 C92 84 90 88 84 90 C70 93 58 95 52 102 C46 110 44 130 42 150 C40 175 38 205 36 230 C35 245 34 258 38 268 C42 274 46 270 47 262 C49 240 52 210 56 185 C58 170 61 158 64 150 C66 175 68 195 68 205 C66 220 62 235 62 250 C62 300 66 360 70 420 C71 445 72 460 72 472 C70 480 66 486 72 490 L96 490 C98 484 96 476 96 470 C97 420 98 340 100 285 C102 340 103 420 104 470 C104 476 102 484 104 490 L128 490 C134 486 130 480 128 472 C128 460 129 445 130 420 C134 360 138 300 138 250 C138 235 134 220 132 205 C132 195 134 175 136 150 C139 158 142 170 144 185 C148 210 151 240 153 262 C154 270 158 274 162 268 C166 258 165 245 164 230 C162 205 160 175 158 150 C156 130 154 110 148 102 C142 95 130 93 116 90 C110 88 108 84 108 76 Z M100 18 C113 18 122 30 122 46 C122 62 113 74 100 74 C87 74 78 62 78 46 C78 30 87 18 100 18 Z"/></symbol>
+  <symbol id="w-pants" viewBox="0 0 200 500"><g filter="url(#sk)" stroke="rgba(0,0,0,.5)" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M65 198 L135 198 C138 230 140 255 139 290 L133 468 L106 468 L101 292 L99 292 L94 468 L67 468 L61 290 C60 255 62 230 65 198 Z" fill="currentColor"/><path d="M65 207 L135 207 M100 207 L100 240" fill="none"/></g></symbol>
+  <symbol id="w-shirt" viewBox="0 0 200 500"><g filter="url(#sk)" stroke="rgba(0,0,0,.5)" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" fill="currentColor"><path d="M86 88 L100 104 L114 88 C128 92 142 95 149 101 C157 112 159 140 161 175 C163 205 165 235 166 262 L153 264 C151 235 148 200 145 172 L141 158 L141 264 L59 264 L59 158 L55 172 C52 200 49 235 47 264 L34 262 C35 235 37 205 39 175 C41 140 43 112 51 101 C58 95 72 92 86 88 Z"/><path d="M86 88 L93 107 L100 104 Z M114 88 L107 107 L100 104 Z"/><path d="M100 104 L100 264" fill="none"/></g></symbol>
+  <symbol id="w-knit" viewBox="0 0 200 500"><g filter="url(#sk)" stroke="rgba(0,0,0,.5)" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M84 90 L100 124 L116 90 C130 94 143 96 150 103 C157 114 160 142 161 176 C162 205 163 228 163 252 L151 253 C149 228 147 200 144 174 L140 160 L140 246 L60 246 L60 160 L56 174 C53 200 51 228 49 253 L37 252 C37 228 38 205 39 176 C40 142 43 114 50 103 C57 96 70 94 84 90 Z" fill="currentColor"/><path d="M60 238 L140 238 M37 244 L49 245 M151 245 L163 244" fill="none"/></g></symbol>
+  <symbol id="w-coat" viewBox="0 0 200 500"><g filter="url(#sk)" stroke="rgba(0,0,0,.55)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M84 86 C70 90 56 94 48 102 C40 116 37 150 35 185 C33 215 32 240 31 268 L45 270 C47 240 50 205 54 178 L58 162 L58 345 L89 345 L89 150 L80 118 Z" fill="currentColor"/><path d="M116 86 C130 90 144 94 152 102 C160 116 163 150 165 185 C167 215 168 240 169 268 L155 270 C153 240 150 205 146 178 L142 162 L142 345 L111 345 L111 150 L120 118 Z" fill="currentColor"/><path d="M84 86 L73 113 L89 150 M116 86 L127 113 L111 150 M62 250 L80 250 M120 250 L138 250" fill="none"/></g></symbol>
+  <symbol id="w-shoes" viewBox="0 0 200 500"><g filter="url(#sk)" stroke="rgba(0,0,0,.5)" stroke-width="1.4" stroke-linejoin="round" fill="currentColor"><path d="M66 468 C62 480 58 490 64 495 L98 495 C100 486 98 476 96 468 Z"/><path d="M134 468 C138 480 142 490 136 495 L102 495 C100 486 102 476 104 468 Z"/></g></symbol>
+  <symbol id="w-bag" viewBox="0 0 200 500"><g filter="url(#sk)" stroke="rgba(0,0,0,.55)" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M165 270 Q175 252 186 270" fill="none" stroke-width="2.4"/><rect x="158" y="270" width="34" height="34" rx="4" fill="currentColor"/></g></symbol>
  </defs>
 </svg>
 
@@ -178,7 +235,7 @@ table.dec td,table.dec th{border:1px solid var(--line);padding:4px 6px;text-alig
 <h2>폰 412 — ④ 코디 판(층 겹치기) · ⑤ Claude 대화로 코디 추천 → [코디] '추천' 칩</h2>
 <div class="row">
  <div>
-  <p class="cap">④ 앱 코디 판(AI 없음). 칸을 누르면 아래 시트(하단바 위)에서 좌우로 넘겨 고름. 순서 바꾸기는 끌기</p>
+  <p class="cap">④ (2판 — 3판에서 ⑥ 입은 모양으로 바뀜) 앱 코디 판(AI 없음). 칸을 누르면 아래 시트(하단바 위)에서 좌우로 넘겨 고름</p>
   <div class="phone">
    <div class="bar"><span class="crumb">옷장 › 코디 ›</span><b>가을 출근 1</b><button class="btn">오늘 입음</button><button class="btn p">저장</button></div>
    <div class="board">
@@ -239,6 +296,110 @@ table.dec td,table.dec th{border:1px solid var(--line);padding:4px 6px;text-alig
  </div>
 </div>
 
+<h2>3판 · 폰 412 — ⑥ 입은 모양 코디 판 · ⑦ 내 몸(몸무게·추이·체형) · ⑧ Claude 대화로 체형 그림</h2>
+<p class="note">사용자 결정(12/12 09:53) 반영: 코디는 내 체형 위에 하의 → 상의 → 겉옷 → 신발·소품 순으로 겹쳐 그려 층이 드러나게, 몸무게 칸, 전신 사진 → 체형 그림(Claude 대화) → 그 위에 옷을 입혀 핏 표시. 몸·옷은 모두 손으로 그린 가짜 그림(실제 사람·사진 없음). 시안의 흔들린 선은 필터로 흉내 낸 것.</p>
+<div class="row v3">
+ <div>
+  <p class="cap">⑥ 코디 판 = 입은 모양. 겉옷 앞섶이 열려 니트·셔츠 깃이 보임. 아래 층 칩: 한 번 누르기 = 빼 보기, ⇅ = 입는 순서 바꾸기, [넣어 입기]. 누를 때마다 서버 저장([저장] 단추 없음)</p>
+  <div class="phone">
+   <div class="bar"><span class="crumb">옷장 › 코디 ›</span><b>가을 출근 1</b><button class="tb">오늘 입음</button><button class="tb" aria-label="메뉴">⋯</button></div>
+   <div class="fig">
+    <span class="tag">내 체형 · 12-12</span>
+    <svg viewBox="-70 0 340 500" role="img" aria-label="체형 위에 바지, 셔츠, 니트, 열린 코트, 신발, 가방을 겹쳐 그린 코디">
+     <use href="#bodyp" style="fill:var(--skin);stroke:var(--ink);stroke-width:1.3;stroke-linejoin:round" filter="url(#sk)"/>
+     <use href="#w-pants" style="color:#c9b89a"/>
+     <use href="#w-shirt" style="color:#f3f0e8"/>
+     <use href="#w-knit" style="color:#8d8f93"/>
+     <use href="#w-coat" style="color:#a8875e"/>
+     <use href="#w-shoes" style="color:#e7e4dc"/>
+     <use href="#w-bag" style="color:#3a3936"/>
+     <g fill="none" stroke-width="1.4" stroke-dasharray="4 3">
+      <path d="M62 140 L138 140" style="stroke:var(--fit-o)"/>
+      <path d="M64 204 L136 204" style="stroke:var(--fit-l)"/>
+     </g>
+     <g stroke-width="1" fill="none" style="stroke:var(--sub)"><path d="M138 140 L198 128"/><path d="M136 204 L198 206"/><path d="M142 345 L204 392"/></g>
+     <g font-size="16" font-family="system-ui,sans-serif">
+      <rect x="198" y="116" width="66" height="22" rx="4" style="fill:var(--fit-o-bg)"/><text x="205" y="132" style="fill:var(--fit-o)">가슴 딱</text>
+      <rect x="198" y="194" width="78" height="22" rx="4" style="fill:var(--fit-l-bg)"/><text x="205" y="210" style="fill:var(--fit-l)">허리 넉넉</text>
+      <text x="206" y="400" style="fill:var(--sub)">코트 무릎</text><text x="206" y="418" style="fill:var(--sub)">위 8cm</text>
+     </g>
+    </svg>
+   </div>
+   <div class="lrow" aria-label="층">
+    <span class="lc">겉옷 <i>베이지 코트</i></span>
+    <span class="lc">상의 <i>회색 니트</i></span><span class="sw" role="button" aria-label="니트와 셔츠 입는 순서 바꾸기">⇅</span><span class="lc">상의 <i>흰 셔츠</i></span>
+    <span class="lc">하의 <i>면바지</i></span><span class="lc">넣어 입기</span>
+    <span class="lc">신발</span><span class="lc">가방</span><span class="lc">＋</span><span class="lc on">핏</span>
+   </div>
+   <div class="hint">어림 · 체형은 사진으로 어림한 치수</div>
+   <div class="bottom"><span>홈</span><span>일정</span><span class="on">노트</span><span>사진</span><span>더보기</span></div>
+  </div>
+  <div class="demo">
+   <div>
+    <svg viewBox="0 0 200 500" aria-label="겉옷을 뺀 모양"><use href="#bodyp" style="fill:var(--skin);stroke:var(--ink);stroke-width:1.3" filter="url(#sk)"/><use href="#w-pants" style="color:#c9b89a"/><use href="#w-shirt" style="color:#f3f0e8"/><use href="#w-knit" style="color:#8d8f93"/><use href="#w-shoes" style="color:#e7e4dc"/></svg>
+    [겉옷] 한 번 누름 → 빼 봄 <span class="lc off">겉옷</span>
+   </div>
+   <div>
+    <svg viewBox="0 0 200 500" aria-label="상의를 하의 안에 넣어 입은 모양"><use href="#bodyp" style="fill:var(--skin);stroke:var(--ink);stroke-width:1.3" filter="url(#sk)"/><use href="#w-shirt" style="color:#f3f0e8"/><use href="#w-knit" style="color:#8d8f93"/><use href="#w-pants" style="color:#c9b89a"/><use href="#w-shoes" style="color:#e7e4dc"/></svg>
+    [넣어 입기] 한 번 누름 → 하의가 위
+   </div>
+   <div>
+    <svg viewBox="0 0 200 500" aria-label="셔츠를 니트 위로 바꿔 입은 모양"><use href="#bodyp" style="fill:var(--skin);stroke:var(--ink);stroke-width:1.3" filter="url(#sk)"/><use href="#w-pants" style="color:#c9b89a"/><use href="#w-knit" style="color:#8d8f93"/><use href="#w-shirt" style="color:#f3f0e8"/><use href="#w-shoes" style="color:#e7e4dc"/></svg>
+    ⇅ 한 번 누름 → 셔츠가 밖
+   </div>
+  </div>
+ </div>
+
+ <div>
+  <p class="cap">⑦ [내 몸] = 옷장 세 번째 보기(좌우 밀기). 몸무게는 날짜(달력)와 함께 서버에, 지난 값과 차이 한 줄·90일 추이 선·목표(선택). 지금 체형은 몸무게로 어림 조정, 그린 때 체형은 점선</p>
+  <div class="phone">
+   <div class="bar"><span class="crumb">노트 ›</span><b>옷장</b><button class="tb" aria-label="메뉴">⋯</button></div>
+   <div class="tabs"><span class="tab">옷 32</span><span class="tab">코디 7</span><span class="tab on">내 몸</span></div>
+   <div class="body2">
+    <svg class="bd" viewBox="0 0 200 500" role="img" aria-label="지금 체형(실선)과 그린 때 체형(점선)">
+     <g transform="translate(100 0) scale(1.05 1) translate(-100 0)"><use href="#bodyp" style="fill:var(--skin);stroke:var(--ink);stroke-width:1.4;stroke-linejoin:round" filter="url(#sk)"/></g>
+     <use href="#bodyp" style="fill:none;stroke:var(--sub);stroke-width:1.3;stroke-dasharray:5 4"/>
+    </svg>
+    <div class="wcol">
+     <div class="wline"><span class="d"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="2" width="10" height="9" rx="1.5" fill="none" stroke="currentColor"/><path d="M1 5 H11 M4 1 V3 M8 1 V3" stroke="currentColor"/></svg>12-12</span><input class="k" value="71.2" inputmode="decimal" aria-label="몸무게"><span class="u">kg</span></div>
+     <div class="diff">지난 기록(12-05 70.4kg)보다 +0.8kg<br><span>30일 전보다 +2.1kg</span></div>
+     <svg class="spark" viewBox="0 0 200 46" preserveAspectRatio="none" aria-label="최근 90일 몸무게 추이">
+      <path d="M0 38 H200" fill="none" stroke-dasharray="3 3" style="stroke:var(--sub)" stroke-width="1"/>
+      <polyline points="0,30 12,32 24,28 36,30 48,26 60,27 72,24 84,25 96,22 108,20 120,21 132,18 144,16 156,17 168,13 180,12 192,9 200,8" fill="none" style="stroke:var(--ink)" stroke-width="1.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+      <circle cx="200" cy="8" r="2.5" style="fill:var(--ink)"/>
+     </svg>
+     <div class="goal" style="display:flex;justify-content:space-between"><span>09-13 69.1</span><span>12-12 71.2</span></div>
+     <div class="goal">목표 68.0 · <b>목표까지 −3.2kg</b></div>
+     <details class="ms"><summary>치수 어림 ▸ 그린 때 10-02 · 68.0kg</summary>
+      <table><tr><td>키</td><td>172</td></tr><tr><td>어깨</td><td>44</td></tr><tr><td>가슴</td><td>96</td></tr><tr><td>허리</td><td>84</td></tr><tr><td>엉덩이</td><td>98</td></tr><tr><td>안다리</td><td>78</td></tr></table>
+     </details>
+    </div>
+   </div>
+   <div class="legend"><span><svg viewBox="0 0 18 8"><path d="M0 4 H18" stroke="currentColor" stroke-width="1.6"/></svg> 지금 · 어림</span><span><svg viewBox="0 0 18 8"><path d="M0 4 H18" stroke="currentColor" stroke-width="1.3" stroke-dasharray="4 3"/></svg> 그린 때 10-02</span></div>
+   <div class="again"><span>체형 그림은 10-02(68.0kg) 때 · 지금 71.2kg — Claude 대화에서 '체형 다시 그려 줘'</span><button class="tb" aria-label="이 줄 메뉴">⋯</button></div>
+   <div class="bottom"><span>홈</span><span>일정</span><span class="on">노트</span><span>사진</span><span>더보기</span></div>
+  </div>
+ </div>
+
+ <div>
+  <p class="cap">⑧ Claude 대화(claude.ai). 전신 사진을 올리면 얼굴 없는 실루엣 + 치수 어림 → 'ㅇ' 뒤 web2_body_set. 사진 원본은 앱에서 내 Drive 사진을 가리키기만</p>
+  <div class="phone">
+   <div class="bar"><b>Claude</b><span class="crumb">WORK ON+ 연결</span></div>
+   <div class="chat">
+    <div class="msg me"><div class="fakeph" aria-label="가짜 전신 사진 자리"><svg viewBox="0 0 200 500"><use href="#bodyp" style="fill:rgba(255,255,255,.35);stroke:none"/></svg><span>사진(가짜)</span></div>체형 그림 만들어 줘, 키 172</div>
+    <div class="tool">web2_body_get · 몸무게 71.2kg(12-12), 지난 체형 1개</div>
+    <div class="msg cl"><div class="prev"><svg viewBox="0 0 200 500" aria-label="새 체형 미리 보기"><use href="#bodyp" style="fill:var(--skin);stroke:var(--ink);stroke-width:2" filter="url(#sk)"/></svg>
+     <table><tr><td>어깨</td><td>45 (어림)</td></tr><tr><td>가슴</td><td>99</td></tr><tr><td>허리</td><td>88</td></tr><tr><td>엉덩이</td><td>100</td></tr><tr><td>안다리</td><td>78</td></tr><tr><td>그린 때</td><td>71.2kg</td></tr></table></div>
+     얼굴·특징 없이 윤곽만 그렸어요. 지난 체형(10-02)보다 허리 +4, 가슴 +3. 이 체형으로 저장할까요?</div>
+    <div class="msg me">ㅇ</div>
+    <div class="tool">web2_body_set · 체형 그림 ✓</div>
+    <div class="msg cl">저장했어요. 사진이 더 필요 없으면 이 대화를 지워도 돼요.</div>
+   </div>
+   <div class="bottom" style="justify-content:flex-start;padding-left:10px">새 체형 기준 면바지 · <span class="fit o">허리 딱</span> <span class="fit t">엉덩이 끼임</span></div>
+  </div>
+ </div>
+</div>
+
 <h2>PC 1280 — 노트 폴더 나무 · 옷 그리드 6열 · 오른쪽 코디 판</h2>
 <div class="pc"><div class="pcin">
  <div class="side">
@@ -275,21 +436,31 @@ table.dec td,table.dec th{border:1px solid var(--line);padding:4px 6px;text-alig
  </div>
 </div></div>
 
-<h2>사용자 결정 (설계 8절 요약)</h2>
+<h2>사용자 결정 (설계 8절 요약) — 1~12는 12/12 09:53 추천대로 확정</h2>
 <table class="dec">
-<tr><th>#</th><th>질문</th><th>추천 ★</th></tr>
+<tr><th>#</th><th>질문</th><th>추천 ★ / 상태</th></tr>
 <tr><td>1</td><td>AI 일을 어디서</td><td>Claude 대화 + 연결 쓰기 도구, 앱은 AI 없음</td></tr>
 <tr><td>2</td><td>화면 자리</td><td>노트 안 '옷장' 폴더 (메뉴 안 늘림)</td></tr>
 <tr><td>3</td><td>옷 기록 몸</td><td>노트 + 폴더 속성(노트 속성 PR 뒤 시작)</td></tr>
-<tr><td>4</td><td>코디 판</td><td>옷장 전용 층 판</td></tr>
+<tr><td>4</td><td>코디 판</td><td>옷장 전용 판 — 확정, 3판에서 입은 모양으로(⑥)</td></tr>
 <tr><td>5</td><td>그림</td><td>Claude SVG + 아이콘 대체</td></tr>
 <tr><td>6</td><td>그림 저장 자리</td><td>노트 행 그림 칸(그리드가 한 번에)</td></tr>
 <tr><td>7</td><td>입은 날</td><td>코디에 기록 + 하루 기록 한 줄</td></tr>
 <tr><td>8</td><td>여러 벌 사진 나누기</td><td>Claude가 대화에서</td></tr>
 <tr><td>9</td><td>쓰기 확인</td><td>칸·그림·코디 저장만 '항상 허용', 고치기·지우기는 '매번 묻기'</td></tr>
 <tr><td>10</td><td>날씨·쇼핑 링크</td><td>앱에 안 붙임(Claude가 대화에서)</td></tr>
-<tr><td>11</td><td>실측 칸</td><td>한 줄 글</td></tr>
+<tr><td>11</td><td>실측 칸</td><td>한 줄 글 — 확정이었으나 핏 셈 때문에 15번에서 다시</td></tr>
 <tr><td>12</td><td>취향 저장</td><td>'내 취향' 노트 한 장</td></tr>
+<tr><td>13</td><td>몸무게 저장 자리</td><td>몸 묶음 작은 표(날짜 하나 한 줄), '꾸준히'는 읽기만</td></tr>
+<tr><td>14</td><td>체형 저장</td><td>작은 표, 새로 그리면 새 줄(지난 체형 겹쳐 보기)</td></tr>
+<tr><td>15</td><td>핏용 옷 실측</td><td>숫자 칸 6개(어깨·가슴·허리·엉덩이 단면, 총장, 안다리), 한 줄 글은 메모로</td></tr>
+<tr><td>16</td><td>몸무게가 바뀌면 그림</td><td>다시 그리기 안내 + 앱이 몸무게 비율로 폭 어림 조정(그린 때는 점선)</td></tr>
+<tr><td>17</td><td>다시 그리기 안내 기준</td><td>그린 때보다 ±2kg</td></tr>
+<tr><td>18</td><td>늘어난 숫자 색</td><td>목표를 정했을 때만, 목표 위면 톤다운 주황</td></tr>
+<tr><td>19</td><td>입는 순서 바꾸기</td><td>⇅·[넣어 입기] 한 번 누르기 + 끌기(장부 D6 예외 한 줄)</td></tr>
+<tr><td>20</td><td>빼 보기 저장</td><td>서버 저장(다시 열어도 같음)</td></tr>
+<tr><td>21</td><td>전신 사진 보이기</td><td>화면엔 안 보임, ⋯ [사진 보기]로만</td></tr>
+<tr><td>22</td><td>몸 기록을 서버 AI 재료에</td><td>넣지 않음(Claude 대화 읽기는 켜짐)</td></tr>
 </table>
 </body>
 </html>
