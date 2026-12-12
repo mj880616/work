@@ -7,7 +7,7 @@ begin;
 -- 권한: grant·revoke·정책·RLS·함수·트리거·새 열·외래 키 변경 없음. 프로필 정책은 task12a 두 개 그대로(내 행만).
 -- 적용은 커맨드센터가 docs/ops-db-workflow.md "승인 한 번 흐름"으로만 한다(이 브랜치는 적용 직전 정지).
 -- 앞 단계: 20261211110000_profile_view_prefs_org_empty_group 기록이 있어야 한다(없으면 멈춘다).
--- 짝: docs/20261212110000_profile_view_prefs_phone_folders_new.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
+-- 짝: docs/20261212150000_profile_view_prefs_phone_folders_new.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 lock table public.app_profiles in access exclusive mode;
@@ -15,7 +15,7 @@ lock table public.app_profiles in access exclusive mode;
 
 do $$
 begin
-  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261212110000')
+  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261212150000')
      or (select count(*) from supabase_migrations.schema_migrations
          where version = '20261211110000' and name = 'profile_view_prefs_org_empty_group') <> 1
      or exists (select 1 from supabase_migrations.schema_migrations where version > '20261211110000' and name like 'profile_view_prefs%')
@@ -377,5 +377,5 @@ end
 $$;
 
 insert into supabase_migrations.schema_migrations (version, name, statements)
-values ('20261212110000', 'profile_view_prefs_phone_folders_new', array['PHOTO-new-phone-folder: app_profiles_view_prefs_check rebuilt on the profile_view_prefs_org_empty_group version with one more key: phone_folders_new = 1..20 phone folder paths under DCIM/ or Pictures/ (ending with a slash, no control characters) made in the photos screen before any photo was moved in. Other keys, the 4000 byte limit, grants, policies and RLS unchanged.']);
+values ('20261212150000', 'profile_view_prefs_phone_folders_new', array['PHOTO-new-phone-folder: app_profiles_view_prefs_check rebuilt on the profile_view_prefs_org_empty_group version with one more key: phone_folders_new = 1..20 phone folder paths under DCIM/ or Pictures/ (ending with a slash, no control characters) made in the photos screen before any photo was moved in. Other keys, the 4000 byte limit, grants, policies and RLS unchanged.']);
 commit;

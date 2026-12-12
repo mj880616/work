@@ -1,5 +1,5 @@
 // Fresh local PostgreSQL only. No Supabase or production credentials. All data synthetic.
-// PHOTO-빈폰폴더(20261212110000_profile_view_prefs_phone_folders_new, 요청 4195): app_profiles_view_prefs_check에 칸 하나 phone_folders_new를 더한다 —
+// PHOTO-빈폰폴더(20261212150000_profile_view_prefs_phone_folders_new, 요청 4195): app_profiles_view_prefs_check에 칸 하나 phone_folders_new를 더한다 —
 // 사진 화면에서 만든 빈 폰 폴더 경로(DCIM/·Pictures/ 아래, 끝 '/', 1~20개) — through the approved DB workflow runner.
 // - 다른 칸 규칙 그대로(앞 판 profile_view_prefs_org_empty_group의 칸을 그대로 받고, 전에 거절하던 다른 값은 계속 거절).
 // - 권한 그대로: 프로필은 내 행만, anon은 못 읽는다. 표 권한·정책 수 그대로.
@@ -17,7 +17,7 @@ import {trackPool,closePool} from './pg-close.mjs';
 import {fixture,OWNER,STRANGER,WS_A,WS_B} from './basket4-fixture.mjs';
 import {prepareMigration} from '../../scripts/ops/db-migration-plan.mjs';
 import {runMigrationPlan} from '../../scripts/ops/db-migration-run.mjs';
-const version='20261212110000',name='profile_view_prefs_phone_folders_new',stem=version+'_'+name;
+const version='20261212150000',name='profile_view_prefs_phone_folders_new',stem=version+'_'+name;
 const read=path=>readFile(new URL('../../'+path,import.meta.url),'utf8');
 const root=new URL('../../',import.meta.url).pathname;
 const OUTSIDER='20000000-0000-4000-8000-000000000003';

@@ -1,7 +1,7 @@
 -- SELECT only. Works after apply (record + check knowing phone_folders_new) and after rollback/dry-run (no record + org_empty_group check without phone_folders_new).
 -- The hash/count items must equal the precheck values of the same name (no grant, policy, trigger or index change; no row added or removed).
 with history as (
-  select count(*) as n,count(*) filter(where name='profile_view_prefs_phone_folders_new') as named from supabase_migrations.schema_migrations where version='20261212110000'
+  select count(*) as n,count(*) filter(where name='profile_view_prefs_phone_folders_new') as named from supabase_migrations.schema_migrations where version='20261212150000'
 ), checks as (
   select count(*) filter(where c.convalidated) as valid,count(*) as n,
     count(*) filter(where pg_get_constraintdef(c.oid) ~ 'phone_folders_new') as with_hint,
