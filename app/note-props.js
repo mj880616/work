@@ -5,7 +5,7 @@
 // ② 폴더 ⋯ [속성 칸…] 창: 폰·폴드 = 아래에서 올라오는 판(bottom-sheet.js), PC = 작은 떠 있는 창. 칸 줄(⠿ 끌어 차례·이름·종류·지우기) + [+ 속성],
 //    고르기·상태는 항목(색 점·이름·상태 묶음·빼기) + [+ 항목], 맨 아래 '지운 칸 n'에서 되살림. 고칠 때마다 서버 함수로 바로 저장(실패하면 앞 칸 세트 그대로).
 //    위 폴더에서 물려받은 칸은 흐린 줄로 보이기만 한다(고치기는 그 폴더에서).
-// PLT-틀(요청 #4187, 설계 docs/design/plants.md 2-1·3-2): 종류 '번호'(자동 — 새 노트에 부르는 쪽이 다음 번호를 채움, 고칠 수 있고 같은 번호는 막음)와
+// PLT-틀(요청 4187번, 설계 docs/design/plants.md 2-1·3-2): 종류 '번호'(자동 — 새 노트에 부르는 쪽이 다음 번호를 채움, 고칠 수 있고 같은 번호는 막음)와
 //    날짜 칸 '나이 표시'(값 옆에 '· 1년 3개월'). 칸이 없는 폴더의 창에는 [틀로 시작 ▾](식물 등 PROP_TEMPLATES).
 // 계산은 note-props-model.mjs 한 곳. 기기 저장 없음.
 import {PROP_TYPES, PROP_TYPE_NAMES, PROP_FOLD_AT, PROP_FOLD_SHOW, STATUS_GROUPS, NAME_MAX, UNIT_MAX, TEXT_MAX, effectiveProps, ownProps, removedProps, validateDef,

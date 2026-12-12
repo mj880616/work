@@ -4,7 +4,7 @@
 // 하위 폴더는 위 폴더 칸을 물려받고 자기 칸을 더한다(effectiveProps). 노트를 다른 폴더로 옮겨도 값은 지우지 않는다 — 새 폴더에 그 칸이 없으면
 // 보이지 않는 '숨은 값'으로 남고, 돌아오면 다시 보인다. 칸을 지우면(removed) 칸 세트에서만 빠지고 노트 값은 남아 되살리면 다시 보인다.
 // 서버 검사(supabase/migrations/20261211080000_note_properties.sql)와 같은 숫자를 쓴다.
-// PLT-틀(요청 #4187, 설계 docs/design/plants.md 3-2, migration 20261212120000_note_props_autonum_age): 종류 '번호'(autonum — 앞글자 prefix 0~5자·
+// PLT-틀(요청 4187번, 설계 docs/design/plants.md 3-2, migration 20261212120000_note_props_autonum_age): 종류 '번호'(autonum — 앞글자 prefix 0~5자·
 //   자릿수 digits 1~6, 값은 'P-012' 같은 글)와 날짜 칸 '나이 표시'(age — 그날부터 오늘까지 '1년 3개월'을 화면이 계산, 저장하지 않음).
 export const PROP_TYPES = ['date', 'select', 'status', 'check', 'number', 'text', 'autonum'];
 export const PROP_TYPE_NAMES = {date:'날짜', select:'선택', status:'상태', check:'체크', number:'숫자', text:'글', autonum:'번호'};
