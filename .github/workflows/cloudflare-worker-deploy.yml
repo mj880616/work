@@ -20,6 +20,9 @@ jobs:
     name: Deploy and verify bokdoong-router
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # 현황판(/cc-board)이 GitHub 공개 자료를 읽을 때 쓰는 읽기 전용 토큰이 저장소 비밀값에 있는지(값은 쓰지 않음).
+      HAS_CC_BOARD_READ_TOKEN: ${{ secrets.CC_BOARD_READ_TOKEN != '' }}
 
     steps:
       - name: Check out repository
@@ -121,6 +124,18 @@ jobs:
           done
           echo "FAIL  GitHub Pages did not match this commit's Actions build output"
           exit 1
+
+      - name: Set CC board read token (optional)
+        if: env.HAS_CC_BOARD_READ_TOKEN == 'true'
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
+        env:
+          GITHUB_READ_TOKEN: ${{ secrets.CC_BOARD_READ_TOKEN }}
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          secrets: |
+            GITHUB_READ_TOKEN
+          command: secret list --config cloudflare/wrangler.toml
 
       - name: Deploy Worker
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
