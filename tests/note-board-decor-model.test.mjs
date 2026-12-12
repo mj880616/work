@@ -13,8 +13,10 @@ test('글자·도형: S71-51부터 가지가 될 수 있음(서버 칸 없으면
   const label = node('l', {kind:'label', parent_id:'p'}), shape = node('s', {kind:'shape', body:'', shape:'diamond', color:NONE});
   assert.equal(label.parent_id, 'p'); assert.equal(label.shape, 'plain'); assert.ok(isFree(label));
   assert.equal(shape.body, ''); assert.equal(shape.shape, 'diamond'); assert.equal(shape.color, -1); assert.ok(isFree(shape));
-  assert.equal(parseText({id:'t', board_id:'all', body:'', x:0, y:0, kind:'topic'}), null, '주제는 빈 글 안 됨');
-  assert.equal(parseText({id:'t', board_id:'all', body:'', x:0, y:0, kind:'label'}), null, '글자는 빈 글 안 됨');
+  // BOARD-빈상자(2026-12-11): 빈 글('')은 모든 상자가 받는다(자리 잡기), 띄어쓰기만은 안 됨.
+  assert.equal(parseText({id:'t', board_id:'all', body:'', x:0, y:0, kind:'topic'})?.body, '', '빈 상자');
+  assert.equal(parseText({id:'t', board_id:'all', body:'', x:0, y:0, kind:'label'})?.body, '', '빈 글자');
+  assert.equal(parseText({id:'t', board_id:'all', body:' \n ', x:0, y:0, kind:'label'}), null, '띄어쓰기만은 안 됨');
   assert.equal(node('s2', {kind:'shape', body:'', shape:'star'}).shape, 'rect');
   assert.equal(node('c', {color:10}).color, null);
   assert.equal(isFree(node('t')), false);

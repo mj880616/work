@@ -6,7 +6,10 @@
 // - 겹침 순서 z: 노트 카드와 글 상자·글자·도형이 한 순서(stackOrd, 요청 3642 ③), 선은 그 아래 칸.
 // - 기기 저장 없음. 범위는 서버 check와 같다(migration 20261125040000_note_board_decor, 20261125040100_note_board_free_lines).
 import { clampCoord } from './note-board-coord.mjs';
-export const FREE_KINDS = Object.freeze(['label', 'shape']);
+export const FREE_KINDS = Object.freeze(['label', 'shape', 'photo']); // photo = 노트 없는 사진 칸(BOARD-사진칸, 사진 메뉴 사진을 가리킴)
+// BOARD-사진칸: 사진 칸이 가리키는 사진 — 출처(원드라이브·구글 드라이브)와 그 출처의 사진 열쇠(서버 check와 같음, migration 20261212020000).
+export const PHOTO_SRCS = Object.freeze(['onedrive', 'gdrive']);
+export const photoRef = row => (PHOTO_SRCS.includes(row?.photo_src) && typeof row?.photo_key === 'string' && /^[^\s\u0000-\u001f\u007f]{1,300}$/.test(row.photo_key) ? {photo_src:row.photo_src, photo_key:row.photo_key} : null);
 export const isFree = t => !!t && FREE_KINDS.includes(t.kind);
 export const SHAPE_KINDS = Object.freeze(['rect', 'round', 'ellipse', 'diamond', 'triangle', 'arrow']);
 export const SHAPE_KIND_NAMES = Object.freeze({rect:'사각형', round:'둥근 사각형', ellipse:'타원', diamond:'마름모', triangle:'삼각형', arrow:'화살표'});
@@ -31,7 +34,7 @@ const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null
 // BOARD-칸한종류(사용자 2026-11-28 21:21 "글상자는 일원화하기로 했잖아. +상자든 화살표 뻗어서 만드는 거든. 폰트 크기·굵게·삭제 여부 등"):
 // 보드 위 글 칸은 만드는 길(+ 상자·화살표 끝 새 칸·하위/형제·노트 카드)과 관계없이 한 종류 — 기본 글자 크기·굵기·테두리·모양이 같다.
 // 기본값은 여기 한 곳(글자 크기 단계 기본 2 = 보통, 굵기는 [굵게]로만, 모양 기본 둥근 상자). 만드는 길마다 따로 정하지 않는다.
-export const FONT_MIN = 1, FONT_MAX = 4, FONT_DEFAULT = 2;
+export const FONT_MIN = 1, FONT_MAX = 8, FONT_DEFAULT = 2; // 글자 크기 단계(BOARD-글자8단계: 12·기본·17·21·28·36·48·64px, DB 검사 1~8 — migration 20261212010000)
 export const BOX_SHAPES = Object.freeze(['round', 'rect', 'pill', 'plain']); // 상자·노트 카드 모양(도형은 SHAPE_KINDS)
 export const BOX_SHAPE_DEFAULT = 'round';
 // 칸 모양 표시(상자·노트 카드 같은 data-*). 색(data-tone)·CSS 변수(decorStyle)는 따로.

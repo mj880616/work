@@ -14,14 +14,16 @@ export function farOf(z) {
 
 // 멀리 볼 때 큰 가지 이름표끼리 겹치지 않게(S71-52 ② 검증 판정 3): 이름표를 중요한 순서(rank 작은 것 먼저 — 윗단계, 같으면 큰 칸)로 놓아 보고,
 // 이미 놓인 이름표와 화면에서 겹치면 그 이름표를 숨긴다(칸은 그대로 있고 이름표 글자만 뺀다 — 가까이 가면 다시 보인다).
-// items = [{id, cx, cy, text, rank}](판 좌표 가운데), z = 지금 배율. 이름표 크기는 화면 글자 크기(FAR_PX) 기준 — 판 좌표로는 /z.
+// items = [{id, cx, cy, text, rank, f?}](판 좌표 가운데, f = 글자 단계 배수 farFontFactor), z = 지금 배율. 이름표 크기는 화면 글자 크기(FAR_PX) 기준 — 판 좌표로는 /z.
 export const FAR_LABEL_H = 20;
+// BOARD-글자8단계: 큰 글자(5~8단계) 상자의 이름표는 멀리서도 그만큼 크게(basket.css --nb-far-f와 같은 값) — 겹침 계산도 그 크기로.
+export const farFontFactor = font => ({5:1.4, 6:1.8, 7:2.4, 8:3.2})[font] || 1;
 export const farLabelWidth = text => [...String(text).slice(0, 40)].reduce((a, c) => a + (c.charCodeAt(0) > 0x2e7f ? FAR_PX : Math.round(FAR_PX * 0.55)), 14);
 export function farLabelHides(items, z) {
   const hide = new Set(), kept = [];
   if (!(z > 0)) return hide;
   for (const it of [...items].sort((a, b) => a.rank - b.rank || (a.id < b.id ? -1 : 1))) {
-    const hw = farLabelWidth(it.text) / 2 / z, hh = FAR_LABEL_H / 2 / z;
+    const f = it.f || 1, hw = farLabelWidth(it.text) * f / 2 / z, hh = FAR_LABEL_H * f / 2 / z;
     if (kept.some(k => Math.abs(k.cx - it.cx) < k.hw + hw && Math.abs(k.cy - it.cy) < k.hh + hh)) hide.add(it.id);
     else kept.push({cx:it.cx, cy:it.cy, hw, hh});
   }
