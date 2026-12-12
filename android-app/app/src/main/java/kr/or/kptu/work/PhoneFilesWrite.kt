@@ -372,3 +372,23 @@ object PhoneFilesWrite {
 
     private const val TAG = "KPTUPhoneFilesWrite"
 }
+
+/** APP-뒤에서받기 ①(요청 4226): 뒤에서 받기(BackUploadWorker)의 폰 저장 공간 쪽 작은 도움 — 올리기 임시 파일(BackUpload.kt, 앱 전용 폴더)과 나눠 여기 둔다(폰 저장 공간 뿌리·갤러리 색인·남은 임시 파일 지우기). 로그에 경로·이름을 싣지 않는다. */
+object BackDownFiles {
+    @Suppress("DEPRECATION")
+    fun root(): File? = WidgetGuard.get { android.os.Environment.getExternalStorageDirectory() }
+
+    fun scan(context: Context, f: File) {
+        WidgetGuard.run { android.media.MediaScannerConnection.scanFile(context.applicationContext, arrayOf(f.path), null, null) }
+    }
+
+    /** 3일 지나 지운 묶음이 받다 만 임시 파일(받을 폴더 안 숨긴 파일)을 지운다. name = 임시 파일 이름. */
+    fun dropTemps(items: List<BackDownRules.Item>) {
+        val base = root() ?: return
+        if (!PhoneFiles.granted()) return
+        for (x in items) {
+            val dir = PhoneFilesRules.resolve(base, x.dir, dir = true) ?: continue
+            WidgetGuard.run { File(dir, x.name).takeIf { f -> f.isFile && f.name.startsWith(PhoneFilesRules.TEMP_PREFIX) }?.delete() }
+        }
+    }
+}

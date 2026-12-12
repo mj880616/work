@@ -1,5 +1,7 @@
 import {waitHtml, barHtml, failHtml, emptyHtml} from './wait-state.js';
 import {sendUpload} from './upload-send.mjs';
+import {appUpload} from './app-upload.js'; // APP-뒤에서받기 ①(요청 4226): 클라우드 → 이 폰 받기를 폰 앱 뒤에서 받기에 맡김
+import {downItems, downChunks, downStrip, downDoneText, downReasonText} from './back-down-model.mjs';
 import {trackUpload, mountUploadRows, announceDock} from './upload-progress.js'; // UI-올리기진행표시 ②: 기기 → 클라우드 올리기의 막대·%
 import {requestLibraryDocument} from './basket-library-send.js';
 import {slotBox, slotImg, slotFailed} from './img-slot.js';
@@ -194,6 +196,11 @@ const GDRIVE_SVG = brandIconSvg('gdrive', {size: 16, cls: 'fx-src-ic'});
 const PDF_LIB = new URL('./pdf-lib/pdfjs-dist-6.3.289/', import.meta.url);
 // '이 폰' 다리(폰 앱에서만 usable). phoneOff = 이번 접속에서 [이 폰]을 끔(메모리만).
 const phone = createPhoneFiles(window);
+// APP-뒤에서받기 ①(요청 4226): 클라우드 → 이 폰 받기(복사·옮기기)는 폰 앱 '뒤에서 올리기' 작업(WorkManager 앞쪽 작업)에 맡긴다.
+//   화면은 '무엇을 어디로'만 넘기고, 받는 동안·끝난 뒤 상태는 앱이 알려 준다(appUp.downs — 이 화면이 따로 저장하지 않음, 전송 줄이 그대로 그림).
+//   앱을 나가도·화면을 꺼도 이어 받고, 앱으로 돌아오면 전송 줄이 그 상태를 잇는다. 다리가 없으면(PC·폰 브라우저·옛 앱·위젯 로그인 없음) 지금 길(화면 안 받기).
+const appUp = appUpload(window);
+const downDone = new Set();
 let phoneOff = false;
 // '내 PC' 다리(윈도우 PC 브라우저에서만). 문에는 지금 Web2 로그인 토큰을 매 요청 싣는다(문이 같은 계정인지 본다). pcOff = 이번 접속에서 [내 PC]를 끔.
 const pc = createPcFiles(window, {enabled: pcDeviceOk({ua: navigator.userAgent || '', kind: DEVICE}), token: async () => {
@@ -3424,6 +3431,9 @@ async function treeDev(mode, folders, dest, {asked = null} = {}) {
       continue;
     } finally { if (state.scope === scope) { state.busy = ''; paintBar(); } }
     if (state.scope !== scope) return;
+    // APP-뒤에서받기 ①: 클라우드 폴더 → 폰이면 안의 파일을 폰 앱이 뒤에서 받는다(폴더째 옮기기는 하나라도 못 받으면 원본을 모두 둠 — whole).
+    if (dest.source === PH && SOURCES.includes(f.source) && send.length
+      && await downHand(mode, send, r => map.get(r._at), {whole: mode === 'move', note: skipNote, skipped: fileSkip, folder: name})) continue;
     const landed = [];
     let failed = 0, code = '';
     if (send.length) {
@@ -3541,11 +3551,13 @@ async function groupGone(g) {
 function paintXfer() {
   const box = $('[data-fx-xfer]');
   if (!box) return;
-  const r = state.run, s = r ? null : jobStrip(state.jobs, state.jobsBatch);
-  const on = !!(r || s) && !state.jobsOpen;
+  const r = state.run, dn = r ? null : downStrip(appUp.downs()), s = r || dn ? null : jobStrip(state.jobs, state.jobsBatch);
+  const on = !!(r || dn || s) && !state.jobsOpen;
   box.hidden = !on;
   root.classList.toggle('fx-xfer-on', on);
   if (!on) { box.innerHTML = ''; return; }
+  // 폰 앱이 뒤에서 받는 중(APP-뒤에서받기 ①): 앱이 알려 준 개수·바이트 그대로 한 줄.
+  if (dn) { box.innerHTML = `<span class="fx-xfer-bar" style="width:${dn.percent}%"></span><span aria-hidden="true">↗</span><b>${esc(dn.text)}</b><span class="fx-xfer-nm">${esc(dn.note)}</span>`; return; }
   if (r) { box.innerHTML = `<span class="fx-xfer-bar" style="width:${xferPercent(r.done + r.failed, r.total)}%"></span><span aria-hidden="true">↗</span><b>${esc(xferLine(r.at, r.total))}</b><span class="fx-xfer-nm">${esc(r.name)}</span>`; return; }
   box.innerHTML = `<span class="fx-xfer-bar" style="width:${s.percent}%"></span><button type="button" class="fx-xfer-go" data-fx-jobs-open aria-haspopup="dialog">`
     + `<span aria-hidden="true">↗</span><b>${esc(s.text)}</b>${s.name ? `<span class="fx-xfer-nm">${esc(s.name)}</span>` : '<span class="fx-xfer-nm"></span>'}`
@@ -3852,6 +3864,8 @@ async function cloudToPhone(rows, dest, mode = 'copy') {
     go.push(r);
   }
   if (!go.length) { if (skipped) notify(xferDoneText('copy', {skipped}), {record: false}); return; }
+  // APP-뒤에서받기 ①: 클라우드 → 폰이면 폰 앱이 뒤에서 받는다(앱을 나가도 이어 받음, 옮기기는 다 받은 뒤에만 원본 휴지통). 못 맡기면 아래 지금 길.
+  if (!inPhone && await downHand(mode, go, () => dest.parent, {skipped})) return;
   const scope = state.scope, landed = [];
   const run = state.run = {mode, total: go.length, at: 1, done: 0, failed: 0, name: go[0].name, code: '', pending: false};
   paintXfer();
@@ -3879,6 +3893,45 @@ async function cloudToPhone(rows, dest, mode = 'copy') {
   const note = kept ? `${kept}개는 폰에 받았지만 원본을 휴지통으로 보내지 못해 그대로 있어요` : run.failed ? why : '';
   notify(xferDoneText(mode, {done: run.done, failed: run.failed, skipped}), {error: !!run.failed || !!kept, note, record: false});
 }
+// APP-뒤에서받기 ①(요청 4226): 클라우드 줄들을 폰 앱 뒤에서 받기에 맡긴다. dirOf(row) = 받을 폰 폴더. 답 = 맡겼나(false면 부른 곳이 지금 길로).
+//   앱이 500개씩 묶음으로 받는다(폴더째 옮기기는 한 묶음에 안 들어가면 지금 길). 위젯 로그인이 없으면 앱 로그인으로 한 번 만든다(올리기와 같은 길).
+async function downHand(mode, rows, dirOf, {whole = false, note = '', skipped = 0, folder = ''} = {}) {
+  if (!appUp.usable) return false;
+  let on = await appUp.ready();
+  if (!on && appUp.canLogin()) on = await appUp.login();
+  if (!on || !appUp.canDown()) return false;
+  const items = downItems(rows, dirOf);
+  const chunks = items && downChunks(items, {whole});
+  if (!chunks?.length) return false;
+  let sent = 0, why = '';
+  for (const c of chunks) {
+    const r = await appUp.down({mode, whole, items: c});
+    if (!r.ok) { if (!sent) return false; why = r.error; break; }
+    sent += c.length;
+  }
+  paintXfer();
+  const head = folder ? `${folder}: ` : '';
+  const left = items.length - sent;
+  notify(`${head}폰으로 ${sent}개 받기 시작 · 앱을 나가도 이어 받아요`, {error: left > 0,
+    note: [left > 0 ? `${left}개는 맡기지 못했어요(${downReasonText(why)})` : '', skipped ? `${skipped}개 건너뜀` : '', note].filter(Boolean).join(' · '), record: false});
+  return true;
+}
+// 앱이 받기 묶음 상태를 알릴 때마다(받는 중·끝남·멈춤) 전송 줄을 다시 그리고, 끝난 묶음은 한 번만 알린 뒤 받은 폰 폴더·클라우드 목록을 새로 읽는다.
+//   이 화면이 보일 때만 끝을 반영한다(다른 화면이면 앱에 남겨 두었다가 돌아왔을 때 — 앱이 끝난 묶음을 다시 알려 준다).
+function downChanged(job) {
+  if (!root) return;
+  paintXfer();
+  if (job.state === 'run' || !visible()) return;
+  const key = `${job.id}:${job.state}:${job.left}`;
+  if (downDone.has(key)) return;
+  downDone.add(key);
+  const t = downDoneText(job);
+  notify(t.text, {error: t.error, note: t.note, record: false});
+  if (job.state === 'done') appUp.downSeen(job.id);
+  if (job.dirs.length) phoneRefresh(job.dirs);
+  if (job.mode === 'move' && job.state === 'done') sync({reason: 'down'});
+}
+appUp.onDown(downChanged);
 // 폰 파일 → 클라우드: 파일(폴더는 xferRun이 treeUp으로 — S53-8). 한 번에 PHONE_UP_MAX개까지 폰에서 읽어 올리기 길로 넘긴다(넘으면 한 줄 알림).
 const PHONE_UP_MAX = 20;
 // 옮기기(S52-43 ②): 서버가 올린 파일을 맞춘 뒤(upload_done)에만 폰 원본을 안드로이드 휴지통으로(내 PC 옮기기와 같은 길, devGone).
@@ -5041,6 +5094,8 @@ async function enter(force = false) {
     startTimer();
     sync({reason: 'enter'});
     loadJobs();
+    // 폰 앱이 뒤에서 받던 묶음(앱을 나간 사이 끝난 것 포함)을 묻는다 — 답이 오면 downChanged가 전송 줄·알림을 맞춘다.
+    if (appUp.usable) appUp.ready();
   })().finally(() => { entering = null; });
   return entering;
 }
