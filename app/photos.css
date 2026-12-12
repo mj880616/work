@@ -12,6 +12,8 @@
 #appView [data-sf-tools="photos"] .photos-head-ic{ position:relative; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; flex:none; width:var(--ds-compact-height,32px); min-width:var(--ds-compact-height,32px); height:var(--ds-compact-height,32px); min-height:0; margin:0; padding:0; border:0; border-radius:var(--kptu-radius-md); background:transparent; box-shadow:none; color:var(--kptu-muted); font-size:var(--ds-compact-text,13px); line-height:1; }
 #appView [data-sf-tools="photos"] .photos-head-ic:is(:hover,[aria-expanded="true"]){ background:var(--kptu-surface-subtle); color:var(--kptu-ink); }
 #appView [data-sf-tools="photos"] .photos-head-ic::after{ content:""; position:absolute; left:0; right:0; top:calc(50% - var(--kptu-touch-target,44px) / 2); height:var(--kptu-touch-target,44px); }
+/* 요청 4203번: [연속 사진 묶어 보기] 켜짐(aria-pressed)은 아이콘 색만 강조색 글자색 — 바탕은 다른 아이콘 단추와 같이 투명(톤다운). */
+#appView [data-sf-tools="photos"] .photos-burst[aria-pressed="true"]{ color:var(--kptu-primary-ink); }
 #appView [data-sf-tools="photos"] .photos-head-ic:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:1px; }
 /* 가져올 곳: 켠 곳 아이콘(여럿이면 나란히, 폭은 아이콘만큼). 연결 안 됨은 엷게, 구글 드라이브 권한·원드라이브 오류는 작은 빨간 점. */
 #appView [data-sf-tools="photos"] .photos-src-pick{ width:auto; padding:0 6px; color:var(--kptu-ink); }
