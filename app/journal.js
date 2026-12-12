@@ -123,7 +123,6 @@ root.innerHTML = `<div class="journal-head">${HEAD_MARK_HTML}<b class="journal-d
 </div>
 <div class="journal-resurface" data-journal-resurface hidden></div>
 <div class="journal-forget-end-slot" data-journal-forget-end></div>
-<div class="journal-resurface" data-journal-resurface hidden></div>
 </section>
 <section class="journal-weekly" data-journal-weekly-root aria-labelledby="journalWeeklyTitle" hidden><h3 id="journalWeeklyTitle" class="a11y-only" tabindex="-1" data-journal-weekly-title></h3><div class="journal-weekly-body" data-journal-weekly></div></section>`;
 const $ = selector => root.querySelector(selector);
