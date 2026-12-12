@@ -222,7 +222,8 @@ export function sharePhotoIds(blocks: unknown[]): string[] {
 }
 
 // BLOG ①: 명진 블로그 화면(bokdoong.com, docs/design/blog.md 5절) 정확히 하나를 더한다.
-export const ALLOWED_ORIGINS = new Set(["https://work.bokdoong.com", "https://bokdoong.com"]);
+// BLOG 주소 ①(요청 #3650): 새 공유 주소(앱과 다른 출처) 정확히 하나를 더한다. work.bokdoong.com은 301 단계 뒤 뺀다.
+export const ALLOWED_ORIGINS = new Set(["https://work.bokdoong.com", "https://bokdoong.com", "https://share.workonplus.com"]);
 export const MAX_BODY_BYTES = 1024;
 const TOKEN = /^[0-9a-f]{64}$/;
 const HASH = /^[0-9a-f]{64}$/;

@@ -325,7 +325,7 @@ test('read is neither routed to the shared Worker nor proxied by it', async () =
   const routes = [...config.matchAll(/^pattern = "([^"]+)"$/gm)].map((match) => match[1]);
   assert.deepEqual(routes, [
     'bokdoong.com', 'work.bokdoong.com', 'desk.bokdoong.com', 'arsenal.bokdoong.com',
-    'nojoplus.com', 'www.nojoplus.com', 'workonplus.com', 'www.workonplus.com'
+    'nojoplus.com', 'www.nojoplus.com', 'workonplus.com', 'www.workonplus.com', 'share.workonplus.com'
   ]);
   for (const path of ['/', '/favicon.ico', '/read-think-write/records/?tab=recent']) {
     const { response, calls } = await request(`https://read.bokdoong.com${path}`);
@@ -1663,4 +1663,68 @@ test('every share-page-read lookup from the Worker pins the function to the data
     assert.deepEqual(regions, ['ap-northeast-2'], url);
     assert.deepEqual(reads[0].headers.sort(), ['content-type', 'x-region'], url);
   }
+});
+
+// BLOG 주소 ①(docs/design/blog.md 6-4 ①, 요청 #3650): share.workonplus.com answers the share page only (a different origin
+// from the app on workonplus.com). work.bokdoong.com keeps answering the same page until the 301 step.
+test('share.workonplus.com serves the share page, its app files and favicon.svg from Pages without credentials', async () => {
+  for (const [url, pagesUrl] of [
+    ['https://share.workonplus.com/work/share/', 'https://mj880616.github.io/work/share/'],
+    ['https://share.workonplus.com/work/share/share.css', 'https://mj880616.github.io/work/share/share.css'],
+    ['https://share.workonplus.com/work/share/frame.html', 'https://mj880616.github.io/work/share/frame.html'],
+    ['https://share.workonplus.com/work/favicon.svg', 'https://mj880616.github.io/work/favicon.svg'],
+    ...['/work/app/theme-tokens.css', '/work/app/ed-render.mjs', '/work/app/share-pages-model.mjs'].map(path => [`https://share.workonplus.com${path}`, `https://mj880616.github.io${path}`])
+  ]) {
+    const { response, calls, fetchInits } = await request(url);
+    assert.equal(response.status, 200, url);
+    assert.equal(calls.length, 1, url);
+    const sent = calls[0] instanceof Request ? calls[0] : new Request(calls[0], fetchInits[0]);
+    assert.equal(sent.url, pagesUrl, url);
+    assert.equal(sent.headers.get('Cookie'), null, url);
+    assert.equal(sent.headers.get('Authorization'), null, url);
+  }
+});
+
+test('share.workonplus.com answers nothing of the app, about, short addresses or old Web1 paths', async () => {
+  for (const path of ['/work/app/', '/work/app', '/work/app/?view=calendar', '/work/app/app.js', '/work/app/index.html',
+    '/work/about/', '/work/personal/', '/work/press/', '/s/minja-rail-k7q2m9xa', '/favicon.ico', '/favicon.png', '/board/x', '/post/x']) {
+    const { response, calls } = await request(`https://share.workonplus.com${path}`);
+    assert.equal(response.status, 404, path);
+    assert.equal(calls.length, 0, path);
+    assert.equal(response.headers.get('Location'), null, path);
+  }
+  const root = await request('https://share.workonplus.com/');
+  assert.equal(root.response.status, 302);
+  assert.equal(root.response.headers.get('Location'), 'https://share.workonplus.com/work/share/');
+  assert.equal(root.calls.length, 0);
+});
+
+test('share links on share.workonplus.com: people get the static page, preview bots get the card with the photo on the same host', async () => {
+  const people = await shareRequest(`https://share.workonplus.com/work/share/?t=${SHARE_TOKEN}`, { ua: BROWSER });
+  assert.equal(people.response.status, 200);
+  assert.equal(people.reads.length, 0);
+  assert.equal(people.pages.length, 1);
+  assert.equal(new URL(people.pages[0].url).search, '');
+  assert.equal(people.response.headers.get('Cache-Control'), 'no-store');
+
+  const bot = await shareRequest(`https://share.workonplus.com/work/share/?t=${SHARE_TOKEN}`, { read: () => Response.json(fullInfo) });
+  assert.equal(bot.response.status, 200);
+  assert.equal(ogTitle(bot.text), '가짜 제목');
+  assert.equal(metaOf(bot.text, 'og:image'), `https://share.workonplus.com/work/share/preview-image?t=${SHARE_TOKEN}`);
+  // the old host keeps its own picture address until the 301 step
+  const old = await shareRequest(`https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`, { read: () => Response.json(fullInfo) });
+  assert.equal(metaOf(old.text, 'og:image'), `https://work.bokdoong.com/work/share/preview-image?t=${SHARE_TOKEN}`);
+
+  const PICTURE = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+  const image = await shareRequest(`https://share.workonplus.com/work/share/preview-image?t=${SHARE_TOKEN}`, {
+    read: () => new Response(PICTURE, { headers: { 'Content-Type': 'image/jpeg' } }) });
+  assert.equal(image.response.status, 200);
+  assert.equal(image.response.headers.get('Content-Type'), 'image/jpeg');
+  assert.equal(image.pages.length, 0);
+  assert.deepEqual(JSON.parse(image.reads[0].body), { token: SHARE_TOKEN, image: true });
+
+  const slash = await shareRequest(`https://share.workonplus.com/work/share?t=${SHARE_TOKEN}`);
+  assert.equal(slash.response.status, 301);
+  assert.equal(slash.response.headers.get('Location'), `https://share.workonplus.com/work/share/?t=${SHARE_TOKEN}`);
+  assert.equal(slash.reads.length + slash.pages.length, 0);
 });
