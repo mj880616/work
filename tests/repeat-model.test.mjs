@@ -80,3 +80,24 @@ test('기록 칸 값: 빈 칸은 null, 범위 밖은 버림, 있는 칸만', () 
   assert.equal([...checkValues(t, {memo: 'x'.repeat(120)}).memo].length, 100);
   assert.deepEqual(checkValues({fields: {minutes: true}}, {minutes: '2000'}), {minutes: null});
 });
+
+// HAB-모양바꾸기(요청 #4270): 음주 = 기록만 고정. 옛 서버 값이 '주 2회'여도 목표·연속·n/m을 세지 않고, 보내는 주기는 늘 log.
+test('음주는 기록만: 목표·연속 없음, 머리 n/m 밖, 만들기·고치기 값은 log', async () => {
+  const {isLog, isLogOnlyShape} = await import('../app/repeat-model.mjs');
+  const T = '2026-12-12', set = (...d) => new Set(d);
+  const old = {id: 'd', shape: 'drink', cadence: 'weekly_n', per_week: 2};
+  assert.equal(isLogOnlyShape('drink'), true);
+  assert.equal(isLogOnlyShape('meal'), false);
+  assert.equal(isLog(old), true);
+  assert.equal(cadenceLabel(old), '기록만');
+  const weeks = set('2026-11-30', '2026-12-01', '2026-12-07', '2026-12-08');
+  const st = trackStat(old, weeks, T);
+  assert.deepEqual(st, {big: '이번 주 2일', small: '최근 30일 4일'});
+  assert.doesNotMatch(`${st.big} ${st.small}`, /\/|연속|채움/);
+  assert.equal(dueOn(old, T, set(T)), false);
+  assert.deepEqual(lineCount([old], new Map([['d', set(T)]]), T), {done: 0, total: 0});
+  for (const cadence of ['daily', 'weekly_n', 'weekdays', 'log', undefined])
+    assert.deepEqual(trackDraft({name: '음주', shape: 'drink', cadence, perWeek: 2, weekdays: [5]}).value, {name: '음주', cadence: 'log', per_week: null, weekdays: null, fields: {}});
+  // 식사는 기록만이 기본일 뿐 고를 수 있다(설계 2-2: 고정은 음주만).
+  assert.equal(trackDraft({name: '식사', shape: 'meal', cadence: 'weekly_n', perWeek: 3}).value.cadence, 'weekly_n');
+});

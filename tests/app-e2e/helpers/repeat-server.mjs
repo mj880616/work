@@ -22,6 +22,24 @@ export function repeatServer(page, { tracks = [], checks = [], entries = [], hol
     state.calls.push({ path: u.pathname, method: route.request().method(), query: u.search, body: null });
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(foods.filter(f => f.name.includes(q)).slice(0, 8)) });
   });
+  // HAB-모양바꾸기(요청 #4270): 서버 함수 app_repeat_track_reshape 흉내(migration 20261212213000과 같은 규칙).
+  // 판(updated_at) 다르면 stale, 다른 모양 살아 있는 줄 n개를 trash로 확인 안 했으면 confirm(안 바뀜), 확인하면 휴지통 + 바꿈, restore_at이면 되살림.
+  await page.route(SB + '/rest/v1/rpc/app_repeat_track_reshape', async route => {
+    const b = route.request().postDataJSON?.() ?? {};
+    state.calls.push({ path: '/rest/v1/rpc/app_repeat_track_reshape', method: 'POST', query: '', body: b });
+    const ok = data => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) });
+    const row = state.tracks.find(t => t.id === b.p_track_id);
+    if (!row) return route.fulfill({ status: 403, contentType: 'application/json', body: '{"code":"42501","message":"REPEAT_TRACK_NOT_FOUND"}' });
+    if (row.updated_at !== b.p_updated_at) return ok({ status: 'stale' });
+    const other = state.entries.filter(e => e.track_id === row.id && !e.deleted_at && e.kind !== b.p_shape);
+    if (other.length && b.p_trash !== other.length) return ok({ status: 'confirm', count: other.length });
+    const at = new Date(Date.parse(row.updated_at) + 60000).toISOString();
+    for (const e of other) e.deleted_at = at;
+    Object.assign(row, { shape: b.p_shape, name: b.p_name, cadence: b.p_cadence, per_week: b.p_per_week, weekdays: b.p_weekdays, fields: b.p_fields || {}, updated_at: at });
+    let restored = 0;
+    if (b.p_restore_at) for (const e of state.entries) if (e.track_id === row.id && e.deleted_at === b.p_restore_at && e.kind === b.p_shape) { e.deleted_at = null; restored++; }
+    return ok({ status: 'ok', track: { ...row }, trashed: other.length, trashed_at: other.length ? at : null, restored });
+  });
   return page.route(SB + '/rest/v1/app_repeat_**', async route => {
     const req = route.request(), u = new URL(req.url()), p = u.pathname, m = req.method();
     const body = req.postDataJSON?.() ?? null;
