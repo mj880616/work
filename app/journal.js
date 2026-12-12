@@ -57,7 +57,7 @@ import {homeAsks, homeAsksKnown, HOME_ASKS_EVENT} from './home-asks.js'; // HOME
 import {forgetLine} from './home-forget-line.js';
 import {mountHomeRepeat} from './home-repeat.js'; // HAB-홈(요청 4184): [하루] 맨 위 '꾸준히' 한 줄 + 시트(home-repeat.js가 유일한 renderer)
 import {mountHomeResurface} from './home-resurface.js'; // READ-밑줄다시보기(요청 4214): [하루] 맨 아래 '다시 볼 밑줄' 한 줄(home-resurface.js가 유일한 renderer)
-import {applyHomeCells} from './home-cells.mjs'; // HOME-줄마다두칸(요청 #3949): 폴드 펼침 [하루] 칸을 줄마다 두 칸씩 짝짓는 자리 계산 한 곳
+import {applyHomeCells} from './home-cells.mjs'; // HOME-줄마다두칸(요청 3949): 폴드 펼침 [하루] 칸을 줄마다 두 칸씩 짝짓는 자리 계산 한 곳
 import {mountDayFill} from './home-day-fill.js'; // HOME-하루채우기: 오늘 사진·읽을 만한 글·이런 기록은 어때요?(세 칸의 renderer)
 import {readDayPicks, askDayPicks, markSuggestDone, setSuggestDone} from './home-day-picks-data.js'; // HOME-하루채우기 ②·③ 서버 결과(ai-assist·owner 표)
 import {homeCardOff, hideHomeCard, HOME_OFF_EVENT} from './home-off.js'; // S67-52 HOME-칸끄기: 끈 칸은 그리지도 AI에 묻지도 않는다(서버 화면 기억 view_prefs.home_off)

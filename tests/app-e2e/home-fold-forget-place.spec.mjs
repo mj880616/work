@@ -77,7 +77,7 @@ for (const [width, height] of FOLD) for (const day of DAYS) {
     expect(m.firstTop - m.inner.top).toBeLessThanOrEqual(1);
     const top = m.dday || m.sched;
     expect(Math.abs(top.y - m.firstTop)).toBeLessThanOrEqual(1);
-    expect(Math.abs(m.done.y - m.sched.y)).toBeLessThanOrEqual(2);
+    expect(Math.abs(m.tasks.y - m.sched.y)).toBeLessThanOrEqual(2); // 첫 줄은 [일정 | 할 일]
     // ② 잊지 말기: 모든 칸 아래, 두 칸 폭 전체.
     const lowest = Math.max(m.tasks.bottom, m.done.bottom, m.fill.bottom, m.mats ? m.mats.bottom : 0);
     expect(m.forget.y).toBeGreaterThanOrEqual(lowest - 1);
