@@ -237,7 +237,7 @@ test('로딩 줄 자리 규칙: 칸 폭 가득(글줄 안 한 칸만 예외), �
 test('[파일]: 두 번째 로딩 글자(맞추는 중) 없음, 불러오는 동안 빈 결과 글 없음', () => {
   const src = read('files.js');
   assert.doesNotMatch(src.split('\n').filter(l => !/^\s*(\/\/|\/\*|\*)/.test(l.replace(/\/\/ UI-로딩자리전수.*$/, ''))).join('\n').replace(/\/\/[^\n]*/g, ''), /맞추는 중/);
-  assert.match(src, /if \(!rows\.length && scanningNow\(\)\) \{ list\.innerHTML = waitHtml/, '맞추는 중에는 빈 폴더·최근 없음 대신 기다림');
+  assert.match(src, /if \(!rows\.length && scanningNow\(\)\) \{ patchHtml\(list, waitHtml/, '맞추는 중에는 빈 폴더·최근 없음 대신 기다림'); // FILES-기억목록: 목록은 공용 dom-patch.mjs로 그린다
   assert.ok(src.indexOf('scanningNow()') < src.indexOf("emptyHtml(w.shelf ?"), '기다림 판정이 빈 결과 글보다 먼저');
 });
 

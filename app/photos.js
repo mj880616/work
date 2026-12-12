@@ -1,4 +1,4 @@
-import {waitHtml, waitInlineHtml, failHtml, emptyHtml} from './wait-state.js';
+import {waitHtml, waitInlineHtml, failHtml, emptyHtml, barHtml} from './wait-state.js';
 // PHOTO-사진메뉴(docs/design/photo-menu.md, 시안 photo-menu-mock.html): '사진' 메뉴(?view=photos). #photosView의 유일한 그리기 주인.
 // 원드라이브 사진·동영상 색인(Edge onedrive-photos, PR 1410: library·months·days·media-url·photo-delete·trash-*)을 읽어 갤러리처럼 보여 준다.
 // - 위 칩 줄: [사진] [달력] [휴지통] · 오른쪽 끝 거르기(전체·★·동영상·스크린샷)·[－][＋]·원드라이브 아이콘(od-link.js).
@@ -299,6 +299,8 @@ let trash = null, trashFailed = '', trashBusy = false;
 // S48-17 PHOTO-지우기두갈래: '폰 공간만 비우기'로 비운 사진(서버 kept-list → 원드라이브 칸 + kept 표시). null = 아직 안 읽음. 폰 앱 + 원드라이브 연결일 때만.
 let kept = null, keptLoading = null;
 // [폴더]: tree(서버 folders-tree), at(보는 폴더 id), openSet(PC 나무에서 펼친 폴더, 화면 기억만), 그 폴더 사진 fItems(fFor = 어느 폴더 것인지).
+// FILES-기억목록(요청 4266): treeStale = 가진 폴더 나무(서버 색인에서 받은 것)를 먼저 보이고 뒤에서 다시 받아야 함(지우기·새로 고침 뒤).
+let treeStale = false;
 let tree = null, treeFailed = '', treeLoading = null, at = null, fFor = null, fItems = [], fNext = null, fEnded = false, fLoading = null, fFailed = '', folderLayer = null, busy = false;
 const openSet = new Set();
 // FOLDER-나무새기준 ③: 폰 [폴더] 첫 화면 나무 — 펼친 폴더(열쇠 'o:원드라이브 id'·'p:폰 폴더 id'), 접은 상자, 폴더 안 처음 몇 장(열쇠 → {items, state}),
@@ -2174,7 +2176,7 @@ async function commitBatch({keepalive = false} = {}) {
   } catch { back.push(...b.taken); }
   trash = null;
   if (back.length) { setListFor(b.tab, putItems(listFor(b.tab), back)); if (current(b.run) && tab === b.tab) repaintShown(); notify(`${back.length}장을 삭제하지 못했어요.`, {error:true}); }
-  else if (b.tab !== 'all') { resetList(); calData.clear(); tree = null; }
+  else if (b.tab !== 'all') { resetList(); calData.clear(); treeStale = !!tree; }
 }
 // 폰 사진: 바로 폰 휴지통 요청(시스템 확인 창이 확인 역할, 되돌리기 시간 없음). 허용하면 칸에서 뺀다.
 async function trashPhonePicked(list, anchor = null) {
@@ -2906,7 +2908,10 @@ function renderFoldersNow() {
   const u = useSrc(), wide = treeWide();
   if (!u.gdrive) { gdAt = null; }
   if (gdAt !== null && !wide) { renderGdFolder(); return; }
-  const top = srcNotes();
+  // 가진 나무로 바로 그리고 뒤에서 다시 받는다 — 받은 뒤 다시 그림(바뀐 폴더만 달라짐). 실패하면 나무 그대로 + 한 줄 안내.
+  if (tree && treeStale && !treeLoading) { treeStale = false; treeFailed = ''; const r = run; loadTree(true).then(() => { if (current(r) && tab === 'folders') renderFolders(); }); }
+  const top = srcNotes() + (tree && treeLoading ? `<div class="photos-fx-wait">${barHtml()}</div>` : '')
+    + (tree && treeFailed && !treeLoading ? `<p class="photos-muted photos-stale" role="status" data-photos-stale>새로 불러오지 못해 전에 본 목록을 보여요 <button type="button" class="mini" data-photos-fx-retry>다시</button></p>` : '');
   places = folderPlaceLabels([...(u.onedrive && tree ? [tree.top, ...tree.folders] : []), ...(u.phone && pFolders ? pFolders.map(f => ({...f, id:'ph:' + f.id, path:f.id})) : [])],
     f => (f.path ? phoneFolderPlace(f.path) : odFolderPlace(tree, f)));
   if (u.phone && pAt !== null && pFolders && !phoneFolderOf(pAt)) pAt = null;
@@ -2930,6 +2935,7 @@ function renderFoldersNow() {
     return;
   }
   if (!tree) {
+    treeStale = false;
     if (treeFailed && !treeLoading) { body.innerHTML = `<p class="photos-muted">폴더를 읽지 못했어요: ${esc(treeFailed)} <button type="button" class="mini" data-photos-fx-retry>다시</button></p>`; return; }
     body.innerHTML = waitHtml({rows:4, h:40});
     const r = run; loadTree().then(() => { if (current(r) && tab === 'folders') renderFolders(); });
@@ -3301,7 +3307,7 @@ function folderClick(b) {
   if (b.matches('[data-photos-fx-at]')) { const id = b.dataset.photosFxAt || tree?.top?.id; if (id) goFolder(id); return true; }
   if (b.matches('[data-photos-fx-more]')) { folderMenu.open(b); return true; }
   if (b.matches('[data-photos-fx-new]')) { newFolder(treeWide() ? at || tree?.top?.id : at || tree?.top?.id); return true; }
-  if (b.matches('[data-photos-fx-retry]')) { treeFailed = ''; renderFolders(); return true; }
+  if (b.matches('[data-photos-fx-retry]')) { treeFailed = ''; if (tree) treeStale = true; renderFolders(); return true; }
   if (b.matches('[data-photos-fx-again]')) { fFailed = ''; paintFolderGrid(); loadFolder(at); return true; }
   if (b.matches('[data-photos-fx-find-more]')) { loadFolder(at); paintFolderGrid(); return true; }
   if (b.matches('[data-photos-pf-open]')) { goPhoneFolder(b.dataset.photosPfOpen); return true; } // PC 나무 폰 저장소 폴더 줄 = 그 폴더(탐색기 나무 — S69-38)
@@ -4543,6 +4549,6 @@ window.addEventListener('kptu:session-changed', () => {
 window.KPTURouter?.on?.('photos', enter);
 // LOAD-끝있는불러오기: 앱이 다시 앞에 오거나 화면이 다시 보이면 실패한 [사진] 불러오기를 다시.
 onResume(() => { if (window.KPTURouter?.current === 'photos' && tab === 'all') retryStalled(); });
-window.KPTUPhotos = {refresh:() => { resetList(); trash = null; calData.clear(); tree = null; fFor = null; pFolders = null; pFor = null; tags = null; aFor = null; gdLevels.clear(); gdChains.clear(); gdFFor = null; return Promise.all([ensureOd(true), ensureGd(true)]).then(() => { paintSources(); render(); }); }};
+window.KPTUPhotos = {refresh:() => { resetList(); trash = null; calData.clear(); treeStale = !!tree; fFor = null; pFolders = null; pFor = null; tags = null; aFor = null; gdLevels.clear(); gdChains.clear(); gdFFor = null; return Promise.all([ensureOd(true), ensureGd(true)]).then(() => { paintSources(); render(); }); }};
 if (window.KPTURouter?.current === 'photos') enter();
 })();
