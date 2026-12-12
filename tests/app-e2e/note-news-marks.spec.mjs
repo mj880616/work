@@ -3,6 +3,7 @@ import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
 import { readPicked } from './helpers/read-switch.mjs';
+import { readingTrashRoutes, toTrash } from './helpers/reading-trash-server.mjs';
 // S62-13 NOTE-News밑줄보관보기(명진 11/15 '가'·'추천대로', 시안 docs/design/mockups/note-news-marks.html ①~④):
 // 노트 [폴더] 목록 맨 아래 'News에서' + [밑줄 n]·[보관한 글 n]. 복사본 없이 News와 같은 서버 자료(app_news_highlights, app_outside_marks·app_news_items 별표)를 읽는다.
 // 밑줄 ⋯ = News 밑줄 메뉴 + [원문에서 보기], 보관한 글 [전체|뉴스|사회운동 글], 노트 검색이 밑줄·보관도 찾음('노트 n · 밑줄 n · 보관 n'),
@@ -75,7 +76,7 @@ async function fixture(page, width, opts = {}) {
       s.reading.unshift(row);
       return r.fulfill({ status: 201, json: [structuredClone(row)] });
     }
-    if (table === 'app_reading_items' && method === 'DELETE') { s.readingDeletes.push(id); s.reading = s.reading.filter(x => x.id !== id); return r.fulfill({ status: 204 }); }
+    if (table === 'app_reading_items' && method === 'DELETE') { s.readingDeletes.push(id); toTrash(s, id, 'reading'); return r.fulfill({ status: 204 }); } // 서버 가로채기 흉내: 휴지통으로(TRASH-저장한글)
     if (table === 'app_outside_article_marks' && method === 'GET') return r.fulfill({ json: [] });
     if (table === 'app_news_marks' && method === 'GET') return r.fulfill({ json: [] });
     if (table === 'app_news_articles' && method === 'GET') return r.fulfill({ json: structuredClone(id ? news.filter(x => x.id === id) : news).map(({ starred_at, folder_id, ...a }) => ({ ...a, app_news_marks: [{ folder_id: folder_id ?? null, hidden_at: null, keywords: [] }], app_reading_items: starred_at ? [{ saved_at: starred_at }] : [] })) });
@@ -84,6 +85,7 @@ async function fixture(page, width, opts = {}) {
     return r.fallback();
   });
   await page.route(u => u.origin === SB && u.pathname.startsWith('/functions/v1/') && /outside-feed|news-feed|ai-assist/.test(u.pathname), r => r.fulfill({ json: { ok: true, sources: [], limits: {}, ran: false, added: 0 } }));
+  await readingTrashRoutes(page, s, 'reading'); // TRASH-저장한글: 직접 넣은 글 [삭제]는 휴지통으로
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
   await expect(page.locator('[data-nx-count]')).toHaveText(`노트 · ${notes.length}`);
@@ -335,11 +337,13 @@ for (const width of [412, 1280]) {
     await press(page, b.locator('[data-nnm-kind="direct"]'), width);
     await expect(b.locator('.nnm-sv')).toHaveCount(1);
     await press(page, b.locator('[data-nnm-kind="all"]'), width);
-    // 줄 ⋯ [삭제] → 묻고 → 저장한 글 표에서 지움 → 두 목록 모두 3.
+    // 줄 ⋯ [삭제] → 묻지 않고 휴지통으로(TRASH-저장한글, [되돌리기] 알림) → 두 목록 모두 3.
     await press(page, first.locator('[data-now-more]'), width);
     await press(page, page.locator('#rowMenu [data-row-item="delete"]'), width);
-    await press(page, page.locator('.kptu-ask-actions .primary'), width);
+    await expect(page.locator('.kptu-ask')).toHaveCount(0);
+    await expect(page.locator('[data-undo-notice] [data-undo-text]')).toHaveText('글을 휴지통으로 옮겼어요.');
     await expect.poll(() => s.readingDeletes).toEqual(['e6000000-0000-4000-8000-000000000001']);
+    await expect.poll(() => s.trash.map(x => x.id)).toEqual(['e6000000-0000-4000-8000-000000000001']);
     await expect(b.locator('.nnm-sv')).toHaveCount(3);
     if (width >= 600) await expect(navRow(page, 'news-saved', width).locator('.ft-num')).toHaveText('3');
     expect(await total()).toBe(3);

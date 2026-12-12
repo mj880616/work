@@ -367,6 +367,8 @@ on:
       - 'tests/news-fold.test.mjs'
       - 'tests/news-find-model.test.mjs'
       - 'tests/files-model.test.mjs'
+      - 'tests/files-remember-list.test.mjs'
+      - 'app/dom-patch.mjs'
       - 'tests/folder-dest-sheet.test.mjs'
       - 'tests/phone-made-folder.test.mjs'
       - 'tests/files-trash.test.mjs'
@@ -761,6 +763,8 @@ on:
       - 'tests/news-fold.test.mjs'
       - 'tests/news-find-model.test.mjs'
       - 'tests/files-model.test.mjs'
+      - 'tests/files-remember-list.test.mjs'
+      - 'app/dom-patch.mjs'
       - 'tests/folder-dest-sheet.test.mjs'
       - 'tests/phone-made-folder.test.mjs'
       - 'tests/files-trash.test.mjs'
@@ -1099,7 +1103,7 @@ jobs:
       - name: Check reading recommend DB shape and app_now_interests readers (S73-147 READ-추천 ①)
         run: node --test tests/read-recs-schema.test.mjs
       - name: Check cloud files explorer model (FILES-클라우드탐색기 ④)
-        run: node --test tests/files-model.test.mjs tests/folder-dest-sheet.test.mjs tests/files-trash.test.mjs tests/trash-row.test.mjs tests/head-sort.test.mjs tests/files-sources-model.test.mjs tests/files-panes-model.test.mjs tests/library-two-pane-model.test.mjs tests/files-look-model.test.mjs tests/touch-drag.test.mjs tests/drag-edge-scroll.test.mjs tests/marquee-select.test.mjs tests/drop-open-folder-blank.test.mjs tests/phone-files-model.test.mjs tests/phone-app-trash-model.test.mjs tests/pc-files-model.test.mjs tests/files-pins-model.test.mjs tests/files-last-model.test.mjs tests/files-find-model.test.mjs tests/files-zip-model.test.mjs
+        run: node --test tests/files-model.test.mjs tests/files-remember-list.test.mjs tests/folder-dest-sheet.test.mjs tests/files-trash.test.mjs tests/trash-row.test.mjs tests/head-sort.test.mjs tests/files-sources-model.test.mjs tests/files-panes-model.test.mjs tests/library-two-pane-model.test.mjs tests/files-look-model.test.mjs tests/touch-drag.test.mjs tests/drag-edge-scroll.test.mjs tests/marquee-select.test.mjs tests/drop-open-folder-blank.test.mjs tests/phone-files-model.test.mjs tests/phone-app-trash-model.test.mjs tests/pc-files-model.test.mjs tests/files-pins-model.test.mjs tests/files-last-model.test.mjs tests/files-find-model.test.mjs tests/files-zip-model.test.mjs
 
       - name: Check meeting draft parser
         run: node --test tests/meeting-draft-parser.test.mjs
@@ -1148,6 +1152,9 @@ jobs:
 
       - name: Check repeat exercise model (HAB-운동 요청 4184 — set volume, steps, recent exercises, trend, pace, week sums)
         run: node --test tests/repeat-exercise-model.test.mjs
+
+      - name: Check repeat meal and drink model (HAB-식사음주 요청 4184 — meal slot by hour, day totals, amount scaling, ref rows, drink +1 merge, week sums)
+        run: node --test tests/repeat-meal-model.test.mjs
 
       - name: Check quick act (UI-바로반영 #3885 — press shows the final screen at once, server write in the background, last intent wins, revert and notice on failure)
         run: node --test tests/quick-act.test.mjs
@@ -1206,6 +1213,8 @@ jobs:
         run: node --test tests/folder-count.test.mjs
       - name: UI-폴더누르기한규칙 폴더 이름 누르기 = 펼침·접힘 공용 부품 시험
         run: node --test tests/folder-tree-press.test.mjs
+      - name: NFD1 펼침 목록 안 폴더 고르기 나무(순수 부분) 시험
+        run: node --test tests/folder-pick-tree.test.mjs
       - name: UI-폴더이름펼치기 그 자리 펼치는 목록 폴더 누르기 = 펼치기·접기(빈 폴더 한 줄·⋯ 첫 줄 들어가기) 시험
         run: node --test tests/folder-press-in-place.test.mjs
       - name: S69-76 폴더 두 번 누르기로 들어가지 않음(들어가기는 ⋯ 첫 줄로만) 시험
@@ -1387,6 +1396,9 @@ jobs:
 
       - name: Check phone app background upload bridge (APP-뒤에서올리기, hand files to the app, synthetic)
         run: node --test tests/app-upload.test.mjs
+
+      - name: Check phone app background download bridge (APP-뒤에서받기, cloud to phone copy handed to the app, synthetic)
+        run: node --test tests/back-down-model.test.mjs
 
       - name: Check report save-then-close background send (BIZ-저장먼저닫기, one batch behind the screen, synthetic)
         run: node --test tests/meeting-send.test.mjs

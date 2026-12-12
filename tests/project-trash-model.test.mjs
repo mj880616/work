@@ -307,3 +307,12 @@ test('TRASH-사업기록 ②: 사업 기록 종류(project_record) — 세 표 �
   assert.equal(purgeConfirmText(rows[1]), '“내용 없는 진행 기록” 진행 기록을 영구 삭제할까요?\n삭제하면 되돌릴 수 없어요.');
   assert.equal(purgeConfirmText(rows[0]), '“합성 사업 기록 줄” 사업 기록을 영구 삭제할까요?\n삭제하면 되돌릴 수 없어요.');
 });
+
+test('HAB-지우기(요청 4285): 꾸준히 휴지통(종류 repeat_track) — 목록 줄 이름·영구 삭제 확인 글(함께 지워지는 기록 날 수)', () => {
+  const rows = normalizeTrashRows([{kind: 'repeat_track', id: 'r1', name: '가상 걷기', shape: 'check', deleted_at: '2026-10-06T01:00:00Z', child_count: 3}, {kind: 'note', id: 'n1'}], 'repeat_track');
+  assert.deepEqual(rows.map(r => [r.kind, r.id, r.name, r.child_count]), [['repeat_track', 'r1', '가상 걷기', 3]]);
+  assert.equal(purgeConfirmText(rows[0]), '“가상 걷기”을(를) 영구 삭제할까요?\n기록 3일도 함께 삭제되고 되돌릴 수 없어요.');
+  assert.equal(purgeConfirmText({...rows[0], child_count: 0}), '“가상 걷기”을(를) 영구 삭제할까요?\n되돌릴 수 없어요.');
+  // 서버가 아직 이 종류를 모르면(DB 적용 전) 준비 중으로 본다 — 화면은 [삭제]·휴지통 줄을 그리지 않는다.
+  assert.equal(classifyTrashError({status: 400, message: 'TRASH_KIND_UNKNOWN'}, 'repeat_track'), TRASH_STATE.MISSING);
+});

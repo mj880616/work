@@ -10,7 +10,8 @@ const expectChev = async (box, open, titleSel) => {
   const c = caret(box);
   await expect(c).toHaveClass(/kptu-chev/);
   await expect(c).toHaveText('');
-  expect(await c.evaluate(el => getComputedStyle(el).transform)).toBe(open ? 'matrix(-1, 0, 0, -1, 0, 0)' : 'none');
+  // 꺾쇠는 돌아가는 움직임(CSS transition)이 있다 — 다시 그려도 같은 칸이 남는 화면(공용 dom-patch.mjs, 요청 4266)은 움직임이 끝난 뒤 모양을 본다.
+  await expect.poll(() => c.evaluate(el => getComputedStyle(el).transform)).toBe(open ? 'matrix(-1, 0, 0, -1, 0, 0)' : 'none');
   const g = await box.locator(titleSel).evaluate(btn => {
     const chev = btn.querySelector('.ft-box-caret'), r = document.createRange();
     const text = [...btn.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()); r.selectNodeContents(text);
