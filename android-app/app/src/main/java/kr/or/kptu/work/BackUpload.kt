@@ -36,7 +36,11 @@ import java.io.File
  */
 object BackUpload {
     private const val DIR = "back-upload"
+    /** APP-뒤에서받기 ①(요청 #4226): 클라우드 → 폰 받기 묶음 기록(BackDownStore). 받는 바이트는 받을 폰 폴더의 숨긴 임시 파일에. */
+    private const val DOWN_DIR = "back-down"
     const val EXTRA_BATCH = "batch"
+    /** 묶음 종류(없으면 올리기). BackDownRules.KIND면 받기. */
+    const val EXTRA_KIND = "kind"
     /** 받기 전에 남겨 둘 폰 빈 공간(이보다 모자라면 넘겨받지 않고 웹이 지금 길로 올린다). */
     private const val SPACE_MARGIN = 64L * 1024 * 1024
 
@@ -47,6 +51,8 @@ object BackUpload {
     /** 백업에서 빠지는 앱 전용 폴더(다른 앱이 못 읽음). 캐시가 아니어서 올리기 전에 폰이 지우지 않는다. */
     fun store(context: Context): BackUploadStore = BackUploadStore(File(context.noBackupFilesDir, DIR).apply { mkdirs() })
 
+    fun downStore(context: Context): BackDownStore = BackDownStore(File(context.noBackupFilesDir, DOWN_DIR).apply { mkdirs() })
+
     /** 위젯 로그인이 있는지(뒤에서 올릴 수 있는지). 서버·세션을 직접 만지지 않고 여기를 거친다. */
     fun signedIn(context: Context): Boolean = WidgetGuard.get { WidgetHub.session(context.applicationContext).signedIn() } == true
 
@@ -55,11 +61,13 @@ object BackUpload {
         WidgetGuard.get { context.noBackupFilesDir.usableSpace > size + SPACE_MARGIN } == true
 
     /** 뒤에서 올리기를 맡긴다(묶음마다 이름 하나, 이미 기다리면 그대로). */
-    fun start(context: Context, batch: String) {
+    fun start(context: Context, batch: String, kind: String? = null) {
         require(QuickPhotoRules.isBatch(batch))
+        val data = Data.Builder().putString(EXTRA_BATCH, batch)
+        if (kind == BackDownRules.KIND) data.putString(EXTRA_KIND, kind)
         val builder = OneTimeWorkRequest.Builder(BackUploadWorker::class.java)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .setInputData(Data.Builder().putString(EXTRA_BATCH, batch).build())
+            .setInputData(data.build())
         if (WidgetRefresh.expedite(Build.VERSION.SDK_INT)) builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
         WorkManager.getInstance(context.applicationContext).enqueueUniqueWork("back-upload-$batch", ExistingWorkPolicy.KEEP, builder.build())
     }
@@ -78,6 +86,19 @@ object BackUpload {
                 start(context, batch)
             }
         }
+        // 뒤에서 받기 묶음도 같은 때 다시 건다(멈춘 까닭을 지워 '받는 중'으로). 3일 지난 묶음은 받던 임시 파일과 함께 지운다.
+        val down = WidgetGuard.get { downStore(context) }
+        if (down != null) {
+            WidgetGuard.get { down.sweep() }?.let { gone -> WidgetGuard.run { BackDownFiles.dropTemps(gone) } }
+            val waiting = WidgetGuard.get { down.pending() }.orEmpty()
+            waiting.forEach { batch ->
+                WidgetGuard.run {
+                    down.stop(batch, null)
+                    start(context, batch, BackDownRules.KIND)
+                }
+            }
+            return pending.size + waiting.size
+        }
         return pending.size
     }
 
@@ -93,6 +114,7 @@ class BackUploadWorker(context: Context, params: WorkerParameters) : Worker(cont
     override fun getForegroundInfo(): ForegroundInfo = BackUploadNote.info(applicationContext, true, 0, 0)
 
     override fun doWork(): Result {
+        if (inputData.getString(BackUpload.EXTRA_KIND) == BackDownRules.KIND) return down()
         val ctx = applicationContext
         val batch = inputData.getString(BackUpload.EXTRA_BATCH)
         if (!QuickPhotoRules.isBatch(batch)) return Result.success()
@@ -137,6 +159,84 @@ class BackUploadWorker(context: Context, params: WorkerParameters) : Worker(cont
         BackUpload.changed(batch)
         return Result.success()
     }
+
+    /**
+     * APP-뒤에서받기 ①(요청 #4226): 클라우드 → 폰 받기 묶음 하나(BackDownRules.run). 같은 앞쪽 작업 알림 자리에 '파일 3/12 받는 중'.
+     * 끝나면 알림 한 줄(BackUploadNote.done), 인터넷·서버 일시 오류는 저절로 다시(최대 3번), 그래도 안 되면 남은 개수를 알리고 앱을 열면 이어 받는다.
+     */
+    private fun down(): Result {
+        val ctx = applicationContext
+        val batch = inputData.getString(BackUpload.EXTRA_BATCH)
+        if (!QuickPhotoRules.isBatch(batch)) return Result.success()
+        val store = BackUpload.downStore(ctx)
+        val job = store.job(batch!!) ?: return Result.success()
+        if (batch !in store.pending()) return Result.success()
+        val total = job.items.size
+        val front: () -> Unit = { if (BuildConfig.FG_SERVICES) WidgetGuard.run { setForegroundAsync(BackUploadNote.downInfo(ctx, store.results(batch).size, total, job.mode)).get() } }
+        front()
+        WidgetGuard.run { store.stop(batch, null) }
+        BackUpload.changed(batch)
+        val root = BackDownFiles.root()
+        val session = WidgetGuard.get { WidgetHub.session(ctx) }
+        val run: BackDownRules.Run = if (root == null || !PhoneFiles.granted()) {
+            BackDownRules.Run.Stopped(BackDownRules.PERMISSION, false, store.left(batch).size, total)
+        } else if (session == null) {
+            BackDownRules.Run.Stopped(BackDownRules.INTERNAL, true, store.left(batch).size, total)
+        } else {
+            WidgetGuard.get { downRun(store, batch, root, session, front) } ?: BackDownRules.Run.Stopped(BackDownRules.INTERNAL, true, store.left(batch).size, total)
+        }
+        when (run) {
+            is BackDownRules.Run.Done -> BackUploadNote.done(ctx, BackDownRules.doneText(run))
+            is BackDownRules.Run.Stopped -> {
+                if (isStopped) return Result.retry()
+                if (BackDownRules.autoRetry(run, runAttemptCount)) return Result.retry()
+                WidgetGuard.run { store.stop(batch, run.reason) }
+                BackUploadNote.done(ctx, BackDownRules.stoppedText(run))
+            }
+        }
+        BackUpload.changed(batch)
+        return Result.success()
+    }
+
+    private fun downRun(store: BackDownStore, batch: String, root: File, session: WidgetSession, front: () -> Unit): BackDownRules.Run {
+        val ctx = applicationContext
+        var lastDone = -1
+        return BackDownRules.run(
+            store, batch, root,
+            stopped = { isStopped },
+            after = {
+                BackUpload.changed(batch)
+                val n = store.results(batch).size
+                if (n != lastDone) {
+                    lastDone = n
+                    front()
+                }
+            },
+            scan = { f -> BackDownFiles.scan(ctx, f) },
+            trash = { source, ids -> session.cloudTrash(source, ids) },
+            fetch = { item, start, end -> session.cloudPiece(item.source, item.id, start, end) },
+        )
+    }
+}
+
+/** 뒤에서 받기의 안드로이드 쪽 작은 도움(폰 저장 공간 뿌리·갤러리 색인·남은 임시 파일 지우기). 로그에 경로·이름을 싣지 않는다. */
+object BackDownFiles {
+    @Suppress("DEPRECATION")
+    fun root(): File? = WidgetGuard.get { android.os.Environment.getExternalStorageDirectory() }
+
+    fun scan(context: Context, f: File) {
+        WidgetGuard.run { android.media.MediaScannerConnection.scanFile(context.applicationContext, arrayOf(f.path), null, null) }
+    }
+
+    /** 3일 지나 지운 묶음이 받다 만 임시 파일(받을 폴더 안 숨긴 파일)을 지운다. name = 임시 파일 이름. */
+    fun dropTemps(items: List<BackDownRules.Item>) {
+        val base = root() ?: return
+        if (!PhoneFiles.granted()) return
+        for (x in items) {
+            val dir = PhoneFilesRules.resolve(base, x.dir, dir = true) ?: continue
+            WidgetGuard.run { File(dir, x.name).takeIf { f -> f.isFile && f.name.startsWith(PhoneFilesRules.TEMP_PREFIX) }?.delete() }
+        }
+    }
 }
 
 /**
@@ -147,25 +247,56 @@ object BackUploadNote {
     private const val CHANNEL = "back-upload"
     const val NOTE_ID = 4410
 
+    /** 끝·멈춤 알림(앞쪽 작업 알림과 다른 자리, 누르면 앱). 소리 없음. */
+    private const val DONE_ID = 4411
+
     fun info(context: Context, photos: Boolean, done: Int, total: Int): ForegroundInfo {
         // 앱 최소 판(minSdk 29)부터 종류를 붙일 수 있다. 안드로이드 14+는 종류가 매니페스트(SystemForegroundService dataSync)와 같아야 한다.
-        return ForegroundInfo(NOTE_ID, build(context, photos, done, total), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        return ForegroundInfo(NOTE_ID, build(context, BackUploadRules.progressTitle(photos, total), if (total > 0) BackUploadRules.progressText(done, total) else null, done, total),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
-    private fun build(context: Context, photos: Boolean, done: Int, total: Int): Notification {
+    /** APP-뒤에서받기 ①: 받는 동안 같은 알림 자리에 '파일 12개 폰으로 복사 중 · 파일 3/12 · 앱을 나가거나 화면을 꺼도 끝까지 받아요'. */
+    fun downInfo(context: Context, done: Int, total: Int, mode: String): ForegroundInfo =
+        ForegroundInfo(NOTE_ID, build(context, BackDownRules.progressTitle(total, mode), BackDownRules.progressText(done, total), done, total, down = true),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+
+    /** 끝났거나 멈췄다는 한 줄(알림이 꺼져 있으면 조용히 넘어감 — 화면을 열면 진행 줄에 같은 결과가 보인다). */
+    fun done(context: Context, text: String) {
+        WidgetGuard.run {
+            channel(context)
+            val n = NotificationCompat.Builder(context, CHANNEL)
+                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setContentTitle(text)
+                .setAutoCancel(true)
+                .setSilent(true)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            openIntent(context)?.let { n.setContentIntent(it) }
+            context.getSystemService(NotificationManager::class.java)?.notify(DONE_ID, n.build())
+        }
+    }
+
+    private fun channel(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
         if (nm?.getNotificationChannel(CHANNEL) == null) {
-            nm?.createNotificationChannel(NotificationChannel(CHANNEL, "올리기", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "사진·자료를 뒤에서 올리는 동안"
+            nm?.createNotificationChannel(NotificationChannel(CHANNEL, "올리기·받기", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "사진·자료를 뒤에서 올리거나 받는 동안"
                 setShowBadge(false)
             })
         }
-        val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
+    }
+
+    private fun openIntent(context: Context): PendingIntent? =
+        context.packageManager.getLaunchIntentForPackage(context.packageName)
             ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
             ?.let { PendingIntent.getActivity(context, NOTE_ID, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
+
+    private fun build(context: Context, title: String, text: String?, done: Int, total: Int, down: Boolean = false): Notification {
+        channel(context)
+        val open = openIntent(context)
         val b = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle(BackUploadRules.progressTitle(photos, total))
+            .setSmallIcon(if (down) android.R.drawable.stat_sys_download else android.R.drawable.stat_sys_upload)
+            .setContentTitle(title)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
@@ -173,7 +304,7 @@ object BackUploadNote {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         if (open != null) b.setContentIntent(open)
-        if (total > 0) b.setContentText(BackUploadRules.progressText(done, total)).setProgress(total, done.coerceIn(0, total), false)
+        if (total > 0 && text != null) b.setContentText(text).setProgress(total, done.coerceIn(0, total), false)
         else b.setProgress(0, 0, true)
         return b.build()
     }
