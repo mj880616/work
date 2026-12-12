@@ -29,7 +29,7 @@ const family=()=>[{id:famId,kind:'plan',body:'지어낸 약속 한 줄',said_whe
 const eqv=v=>v?.replace(/^eq\./,'');
 const textOf=row=>(row?.doc?.doc?.content||[]).map(p=>(p.content||[]).map(c=>c.text).join(''));
 
-async function fixture(page,{width=412,features=['telegram'],rows=[OTHER()],cands=[cand(1),cand(2)]}={}){
+async function fixture(page,{width=412,features=['telegram'],rows=[OTHER()],cands=[cand(1),cand(2)],beforeBasket=null}={}){
   await page.setViewportSize({width,height:860});
   await fingerIfPhone(page,width); // 폰 폭 시험은 손가락 기기(helpers/finger.mjs)
   const fams=family(),f={rows,cands,famCalls:0,famPatches:[],candPatches:[],posts:[],docPatches:[],remind:[]};
@@ -66,6 +66,7 @@ async function fixture(page,{width=412,features=['telegram'],rows=[OTHER()],cand
     });
   }});
   await expect(page.locator('#homeView [data-journal-day]')).toBeVisible();
+  if(beforeBasket)await beforeBasket();
   await page.evaluate(()=>window.KPTURouter.go('basket'));
   await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();
   return f;
@@ -305,4 +306,18 @@ test('업무 노트에 넣지 못하면 쓴 글은 입력칸에 남고 칸 안 �
   await expect(workBox(page).locator('[data-fam-status]')).toHaveText('업무 노트에 넣지 못했어요. 다시 해 주세요.');
   await expect(memoInput(page)).toHaveValue('남아야 할 메모');
   expect(textOf(f.rows.find(r=>r.id===N(3)))).toEqual(WLINES);
+});
+
+// RC5-01 열 때 최종 모양: 업무 칸(머리 줄 + 입력칸)은 업무 노트를 읽기 전부터 자리에 있다. 읽은 뒤에 칸이 새로 끼어들어 아래 목록·열린 줄 메뉴를
+// 밀면 안 된다(메뉴가 ⋯에서 떨어져 보이던 고장). 업무 노트 읽기를 붙잡아 둔 동안 칸이 보이고, 풀어도 잊지 말기 목록 첫 줄 자리가 그대로.
+test('업무 칸은 업무 노트를 읽기 전부터 자리에 있고, 읽은 뒤에도 아래 목록이 밀리지 않는다',async({page})=>{
+  let release;const held=new Promise(r=>{release=r;});
+  await fixture(page,{width:412,features:[],beforeBasket:()=>page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_notes'&&u.searchParams.has('metadata->>work_list'),async r=>{if(r.request().method()==='GET')await held;return r.fallback();})});
+  await expect(memoInput(page)).toBeVisible();
+  const row=line(page,`c:${cid(1)}`);await expect(row).toBeVisible();
+  const before=await row.evaluate(el=>Math.round(el.getBoundingClientRect().top));
+  release();
+  await page.waitForTimeout(400);
+  expect(await row.evaluate(el=>Math.round(el.getBoundingClientRect().top))).toBe(before);
+  await expect(memoInput(page)).toBeVisible();
 });

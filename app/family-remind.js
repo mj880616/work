@@ -9,7 +9,8 @@
 // - FORGET-업무메모입력(2026-12-12 사용자 결정 "잊지말기 창에 업무 기록으로 수기로 입력해서 보낼 입력창 하나 … 랜덤으로 3개씩 보여주는 건 유지"):
 //   업무 칸에만 한 줄 입력칸. Enter = 업무 노트 맨 아래 '☐ 메모' 한 줄(family-note-send.js addLineHere — [업무 노트에]와 같은 길, 서버 저장,
 //   업무 노트가 아직 없으면 처음 한 번 폴더를 골라 만든다). 빈 글은 막고, 더한 뒤 입력칸을 비우고 초점은 그대로, 실패하면 글을 남기고 상태 줄에 알린다.
-//   업무 칸은 노트를 읽은 뒤면 노트가 없거나 비어도 머리 줄 + 입력칸을 그린다(가족 칸은 위 규칙 그대로 — 입력칸 없음).
+//   업무 칸은 처음부터 늘 머리 줄 + 입력칸을 그리고(열 때 최종 모양, basket.js가 정적으로 붙임), 줄은 읽은 뒤 칸 안에 채운다.
+//   노트를 못 읽은 채로는 쓰지 않는다(있는 업무 노트를 모른 채 새로 만들지 않게). 가족 칸은 위 규칙 그대로 — 입력칸 없음.
 //   입력칸은 처음 한 번 만들고 다시 그리기(paintNow)는 그 위 칸만 바꾼다(입력 글·초점·폰 자판을 빼앗지 않음).
 import {esc} from './notice-box.mjs';
 import {seoulDateKey} from './meeting-time.js';
@@ -48,8 +49,9 @@ export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, 
   // 잠금 대상 아님(명진 12/3 15:55 "가족 기억할 것 업무 기억할 것도 잠그지말고"): 이 카드는 노트 폴더·통화·텔레그램 잠금과 상관없이 늘 줄을 그린다(화면 가림이지 보안 경계가 아님). 노트 화면에서 그 노트를 열 때의 잠금은 그대로.
   function paintNow() {
     const lines = !!note && picks.length > 0;
-    // 업무 칸은 읽은 뒤면 줄이 없어도 입력칸을 보인다(못 읽었으면 그리지 않음 — 있는 업무 노트를 모른 채 새로 만들지 않게).
-    if (!lines && !(work && loaded)) { host.hidden = true; main.innerHTML = ''; return; }
+    // 업무 칸은 처음부터 늘 머리 줄 + 입력칸(열 때 최종 모양 — 노트를 읽은 뒤 칸이 새로 끼어들어 아래 목록·열린 메뉴를 밀지 않게).
+    // 줄은 읽은 뒤에 칸 안에 채운다. 가족 칸은 전처럼 줄이 있을 때만.
+    if (!lines && !work) { host.hidden = true; main.innerHTML = ''; return; }
     host.hidden = false;
     // 공용 상자(notice-box: .nbx 머리 줄·줄·⋯·상태 줄) 그대로. 이 칸 CSS는 자리만 정한다(basket.css).
     const other = total > picks.length ? '<button type="button" class="row-act" data-fam-other>↻ 다른 줄</button>' : '';
@@ -97,7 +99,10 @@ export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, 
     if (!text) { input.value = ''; input.focus(); return; }
     adding = true; input.setAttribute('aria-busy', 'true');
     let sent = null, failed = false;
-    try { const {addLineHere} = await import('./family-note-send.js'); sent = await addLineHere(rt, {kind: 'work', line: listLine(text), anchor: input}); }
+    // 업무 노트를 아직 못 읽었으면 먼저 읽는다(있는 업무 노트를 모른 채 새로 만들지 않게). 그래도 못 읽으면 쓰지 않고 알린다.
+    if (!loaded) await refresh();
+    if (!loaded) failed = true;
+    else try { const {addLineHere} = await import('./family-note-send.js'); sent = await addLineHere(rt, {kind: 'work', line: listLine(text), anchor: input}); }
     catch { failed = true; }
     adding = false; input.removeAttribute('aria-busy');
     if (failed) { status = '업무 노트에 넣지 못했어요. 다시 해 주세요.'; paint(); }
