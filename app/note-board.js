@@ -110,6 +110,9 @@ const barBtn = (attrs, text, title = '') => `<button type="button" class="icon-b
 const paletteHtml = (attr, {none = false, line = false} = {}) => PALETTE.map(c => swatchHtml({color:line ? lineVar(c.n) : colorVar(c.n), label:c.name, role:'radio', attrs:{[attr]:c.n, title:c.name}})).join('')
   + (none ? swatchHtml({color:'', label:'없음', text:'⊘', role:'radio', attrs:{[attr]:NONE, title:'없음'}}) : '')
   + swatchHtml({color:'', label:'기본', text:'×', role:'radio', attrs:{[attr]:'', title:'기본'}});
+// B29: 막대 단추 폭·막대가 쓸 수 있는 폭을 기억해 둔다(단추 글자는 고정) — 고를 때마다 판을 한 번 더 재지 않고 접을 단추를 미리 정한다.
+// 이 접속 화면 메모리만(기기 저장 없음). 실제로 잰 값이 다르면 그때 다시 접는다.
+const BAR_W = new Map(), BAR_AVAIL = {w:0};
 const barHtml = () => `<div class="nb-node-bar" data-nb-bar role="toolbar" aria-label="선택한 상자" hidden><div class="nb-bar-main">`
   + barBtn('data-nb-map data-nb-bar-open="tone" aria-expanded="false"', '색')
   + barBtn('data-nb-decor data-nb-bar-open="stroke" aria-expanded="false"', '테두리')
@@ -781,6 +784,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     const tg = barTarget(), el = tg?.el, t = tg?.t;
     const show = !!(tg && !t.pending && !editing && !(tdrag && tdrag.moving) && !(drag && drag.moving) && !rz && !opts.pickActive && !wire && el.isConnected && multi.size < 2);
     if (!show) { if (!bar.hidden) { bar.hidden = true; barOpen = null; } return; }
+    barIx();
     const map = mapReady(), decor = map && decorReady(), free = isFree(t), shapeFor = t.kind === 'shape' ? 'shape' : 'topic';
     const noteBtn = bar.querySelector('[data-nb-bar-note]');
     if (tg.card) {
@@ -792,8 +796,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
       if ((!look || ['tone', 'stroke', 'shape'].includes(barOpen)) && barOpen && barOpen !== 'more') barOpen = null;
       bar.querySelectorAll('[data-nb-bar-child],[data-nb-bar-sibling]').forEach(b => { b.hidden = tg.locked || !map || !canGrow(t); });
       bar.querySelector('[data-nb-bar-edit]').hidden = tg.locked || !onCardLabel;
-      bar.querySelector('[data-nb-bar-open="more"]').hidden = true;
-      if (barOpen === 'more') barOpen = null;
+      bar.querySelector('[data-nb-bar-open="more"]').hidden = true; // 카드의 [더 보기]는 막대가 넘칠 때만(아래 foldBar)
       noteBtn.hidden = false; noteBtn.dataset.noteRowMore = tg.id;
       bar.querySelector('[data-nb-bar-unstack]').hidden = !(tg.photo && stackOf(tg.id).length > 1);
       bar.querySelector('[data-nb-bar-crop]').hidden = !(isPhotoCard(tg.id) && photoUrl);
@@ -810,7 +813,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
       if (barOpen === 'shape' && t.kind === 'label') barOpen = null;
     }
     bar.querySelectorAll('[data-nb-shape-for]').forEach(b => { b.hidden = b.dataset.nbShapeFor !== shapeFor; });
-    if (tg.card) bar.querySelectorAll('[data-nb-bar-row] [data-nb-decor]').forEach(b => { b.hidden = false; }); // 카드 꾸미기 줄은 서버 꾸미기 칸과 상관없음
+    if (tg.card) bar.querySelectorAll('[data-nb-bar-row] [data-nb-decor]:not([data-nb-folded])').forEach(b => { b.hidden = false; }); // 카드 꾸미기 줄은 서버 꾸미기 칸과 상관없음
     bar.querySelectorAll('[data-nb-bar-row]').forEach(r => { r.hidden = (!tg.card && !map) || r.dataset.nbBarRow !== barOpen; });
     bar.querySelectorAll('[data-nb-stroke]').forEach(b => setSwatchOn(b, String(t.stroke ?? '') === b.dataset.nbStroke));
     bar.querySelectorAll('[data-nb-ink]').forEach(b => setSwatchOn(b, String(t.ink ?? '') === b.dataset.nbInk));
@@ -837,8 +840,15 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     }
     bar.querySelectorAll('[data-nb-touch]').forEach(b => { b.hidden = !touchUi(); });
     bar.hidden = false;
+    const ownMore = !bar.querySelector('.nb-bar-main [data-nb-bar-open="more"]').hidden; // 접기와 상관없이 [더 보기]가 제 일(상자 [더 보기] 줄)로 보이나
+    foldBar(tg, ownMore, false); // 기억한 폭으로 미리 접고(재지 않음) → 막대를 세우며 한 번 잰다
+    positionBar(el, () => foldBar(tg, ownMore, true)); // 막대를 세우며 잰 김에(자리를 쓰기 전) 폭을 확인 — 기억과 달라 접기가 바뀐 드문 때만 다시 세운다
+  }
+  function positionBar(el, check = null) {
+    bar.style.left = '0px'; // 지난 자리가 남은 폭을 줄여 막대가 접히지 않게, 판 왼쪽 끝에서 잰 폭으로 자리를 정한다(B29 한 줄)
     // S70-77: 막대는 연결점 동그라미(잡는 범위까지)를 가리지 않게 그 바깥에 선다 — 폰에서 위·아래 동그라미를 막대가 덮어 선을 못 긋던 것.
     const sr = scroll.getBoundingClientRect(), r = reachRect(el), bw = bar.offsetWidth, bh = bar.offsetHeight;
+    if (check?.()) { positionBar(el); return; }
     let left = Math.max(4, Math.min(sr.width - bw - 4, r.left - sr.left + r.width / 2 - bw / 2));
     let top = r.top - sr.top - bh - 4; if (top < 4) top = r.bottom - sr.top + 4;
     top = Math.min(top, sr.height - bh - 4);
@@ -853,6 +863,64 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
       if (spot) { left = spot.x; top = spot.y; }
     }
     bar.style.left = `${Math.round(left)}px`; bar.style.top = `${Math.round(top)}px`;
+  }
+  // BOARD-공통동작(검증 판정 '남은 문제' — 폰 카드 막대가 두 줄): 막대 첫 줄은 늘 한 줄(B29, S8과 같은 원칙). 넘치면 덜 쓰는 단추부터
+  // [… 더 보기] 줄 맨 앞으로 옮긴다(단추는 그대로 — 누르면 같은 일). [삭제]·[… 더 보기]·노트 메뉴 […]는 접지 않는다. 다시 그릴 때마다 제자리에서 다시 잰다.
+  const BAR_FOLD = ['[data-nb-font="-1"]', '[data-nb-font="1"]', '[data-nb-bar-open="shape"]', '[data-nb-bar-open="stroke"]', '[data-nb-bar-open="ink"]', '[data-nb-bar-open="tone"]',
+    '[data-nb-bar-paste]', '[data-nb-bar-dup]', '[data-nb-bar-copy]', '[data-nb-bar-unstack]', '[data-nb-bar-crop]', '[data-nb-bar-edit]', '[data-nb-bar-sibling]', '[data-nb-bar-child]'];
+  function barIx() { // 첫 줄 단추의 원래 순서(접었다 돌려놓을 자리)
+    const main = bar.querySelector('.nb-bar-main');
+    if (!main.dataset.nbFoldIx) { main.dataset.nbFoldIx = '1'; [...main.children].forEach((b, i) => { b.dataset.nbIx = String(i); }); }
+  }
+  // [더 보기]·[더 보기] 줄을 지금 접힌 단추에 맞춘다. 돌려주는 값 = 접기와 상관없이 [더 보기]가 제 일(상자 [더 보기] 줄)로 보이나.
+  function barMoreState(tg, own = null) {
+    const main = bar.querySelector('.nb-bar-main'), row = bar.querySelector('[data-nb-bar-row="more"]'), moreBtn = main.querySelector('[data-nb-bar-open="more"]');
+    const ownMore = own ?? !moreBtn.hidden, folded = [...row.querySelectorAll(':scope > [data-nb-folded]')].filter(b => !b.hidden);
+    if (tg.card) [...row.children].forEach(b => { if (!b.dataset.nbFolded) b.hidden = true; }); // 카드의 [더 보기] 줄 = 접힌 단추만
+    moreBtn.hidden = !(ownMore || folded.length);
+    moreBtn.toggleAttribute('data-nb-fold-only', !ownMore && !!folded.length); // 접은 단추 때문에만 보인 [더 보기](시험·화면 읽기 구분용)
+    if (moreBtn.hidden && barOpen === 'more') barOpen = null;
+    row.hidden = barOpen !== 'more' || (!folded.length && !ownMore);
+    moreBtn.setAttribute('aria-expanded', String(barOpen === 'more'));
+    return ownMore;
+  }
+  // 접을 단추 정하기. measure=false: 기억한 폭(BAR_W·BAR_AVAIL)만 써서 DOM을 읽지 않는다(모르는 폭이 있으면 지금 그대로 둠).
+  // measure=true: 막대를 세운 뒤(판이 이미 재어진 상태) 첫 줄 단추 폭·쓸 수 있는 폭을 읽어 기억을 고치고 다시 정한다.
+  // 접힌 단추가 그대로면 아무것도 옮기지 않는다(고를 때마다 DOM을 옮기거나 판을 다시 재지 않게 — 폰 두 번 터치가 느려지지 않게). 바뀌었으면 true.
+  function foldBar(tg, ownMore, measure) {
+    const main = bar.querySelector('.nb-bar-main'), row = bar.querySelector('[data-nb-bar-row="more"]'), moreBtn = main.querySelector('[data-nb-bar-open="more"]'), noteBtn = main.querySelector('[data-nb-bar-note]');
+    const key = b => `${b.dataset.nbIx}|${b.textContent}`, ix = b => Number(b.dataset.nbIx);
+    if (measure) {
+      for (const b of main.children) if (!b.hidden) BAR_W.set(key(b), b.getBoundingClientRect().width);
+      const cs = getComputedStyle(bar);
+      BAR_AVAIL.w = (bar.offsetParent || scroll).clientWidth - 8 - ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((n, k) => n + (parseFloat(cs[k]) || 0), 0); // .nb-node-bar max-width:calc(100% - 8px)
+      BAR_AVAIL.gap = parseFloat(getComputedStyle(main).columnGap) || 0;
+    }
+    const now = [...row.querySelectorAll(':scope > [data-nb-folded]')];
+    const items = [...main.children, ...now].filter(b => !b.hidden && b !== moreBtn).sort((x, y) => ix(x) - ix(y));
+    const width = b => BAR_W.get(key(b)) ?? (b === moreBtn ? BAR_W.get(key(noteBtn)) : undefined); // 아직 안 보인 [더 보기]는 같은 모양 노트 메뉴 […] 폭
+    let want = null;
+    if (BAR_AVAIL.w && [...items, moreBtn].every(b => width(b) !== undefined)) {
+      const fits = list => list.reduce((n, b) => n + width(b), 0) + (BAR_AVAIL.gap || 0) * Math.max(0, list.length - 1) <= BAR_AVAIL.w + 0.5;
+      want = [];
+      if (!fits(ownMore ? [...items, moreBtn] : items)) {
+        let keep = [...items, moreBtn];
+        for (const sel of BAR_FOLD) {
+          if (fits(keep)) break;
+          const b = keep.find(o => o.matches(sel)); if (!b) continue;
+          keep = keep.filter(o => o !== b); want.push(b);
+        }
+      }
+    }
+    const wantAll = want ? new Set([...want, ...now.filter(b => b.hidden)]) : new Set(now); // 숨은 단추는 접힌 자리에 그대로(옮길 일 없음), 모르면 지금 그대로
+    const same = now.length === wantAll.size && now.every(b => wantAll.has(b));
+    if (!same) {
+      for (const b of now) if (!wantAll.has(b)) { delete b.dataset.nbFolded; main.insertBefore(b, [...main.children].find(o => ix(o) > ix(b)) || null); }
+      const sorted = [...wantAll].sort((x, y) => ix(x) - ix(y));
+      sorted.forEach(b => { b.dataset.nbFolded = '1'; }); row.prepend(...sorted); // 접힌 단추는 첫 줄 순서대로 [더 보기] 줄 맨 앞에
+    }
+    if (!measure || !same) barMoreState(tg, ownMore);
+    return !same;
   }
   function closeBar() { barOpen = null; if (bar) bar.hidden = true; }
   // BOARD-칸한종류: 카드 꾸미기 저장 — 자리 정보(placeFields)에 같은 칸 이름으로, 기본값이면 칸을 지운다(cardLook). 저장 길은 카드 옮기기와 같은 onMove.

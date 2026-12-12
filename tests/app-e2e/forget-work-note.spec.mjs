@@ -6,7 +6,7 @@
 // 서버는 흉내(PATCH는 id·updated_at·ai_export_allowed·family_list·work_list 조건을 지킴), 글·이름은 모두 지어낸 것. 폰 412 · PC 1280.
 import {test,expect} from '@playwright/test';
 import {folderSheet,pickInSheet} from './helpers/folder-sheet.mjs';
-import {pressRowAct} from './helpers/nbx-act.mjs';
+import {pressRowAct,sendSheet} from './helpers/nbx-act.mjs';
 import {openHome} from './helpers/home-entry.mjs';
 import {openRowMenuOn,fingerIfPhone} from './helpers/finger.mjs'; // PCM2: 넓은 화면은 줄 ⋯ 없음 — 우클릭·꾹 누르기
 // PCM2: 넓은 화면(761px~)은 업무 제안·가족·소식 줄 ⋯ 없음(우클릭·꾹 누르기) — 업데이트 줄(u:)은 제 ⋯ 그대로.
@@ -80,12 +80,14 @@ for(const width of [412,1280])test(`가족 기능 없는 계정: [업무 노트�
   const f=await fixture(page,{width,features:[]});
   const row=line(page,`c:${cid(2)}`);
   await expect(row).toBeVisible();
-  // FORGET-줄단추정리: 줄에는 [이미 함][참고함][무시] ⋯, [업무 노트에]는 ⋯ 맨 위 [할 일로] 바로 아래. 가족 쪽 버튼·가족 표 읽기는 없다.
+  // FORGET-줄단추정리 → MU2-2: 줄에는 [이미 함][참고함][무시] ⋯, ⋯ = [할 일로][보낼 곳…], [업무 노트에]는 [보낼 곳…] 하위 창 맨 위. 가족 쪽 버튼·가족 표 읽기는 없다.
   await expect(row.locator('.nbx-acts > button:visible')).toHaveText(rowActs4(width));
   await openRowMenuOn(row,'.nbx-more');
-  await expect(page.locator('#forgetRowMenu [data-nbx-menu-act]')).toHaveText(['할 일로','업무 노트에','일정으로','다른 노트에']);
-  await expect(page.locator('#forgetRowMenu [data-nbx-menu-act="note-family"]')).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  await expect(page.locator('#forgetRowMenu [data-nbx-menu-act]')).toHaveText(['할 일로','보낼 곳…']);
+  await page.locator('#forgetRowMenu [data-nbx-menu-act="send"]').click();
+  await expect(sendSheet(page).locator('[data-nbx-send]')).toHaveText(['업무 노트에','일정으로','다른 노트에']);
+  await expect(sendSheet(page).locator('[data-nbx-send="note-family"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');await expect(sendSheet(page)).toBeHidden();
   expect(f.famCalls).toBe(0);
   await expect(workBox(page)).toBeHidden(); // 업무 노트가 아직 없으면 칸 없음
   const sw=await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);expect(sw).toBe(true);
@@ -119,6 +121,44 @@ for(const width of [412,1280])test(`가족 기능 없는 계정: [업무 노트�
   expect(textOf(f.rows.find(r=>r.id===N(90)))).toEqual(['☐ 가짜 요청 2 (텔레그램 · 10/6)']);
 });
 
+// MU2-2 FORGET-보낼곳(2026-12-08 사용자 결정 "'할 일로'는 맨 위에 두고 나머지 보낼 곳을 하위 창으로"): ⋯ [보낼 곳…] → 공용 고르기 창 → [업무 노트에]는
+// 옛 ⋯ [업무 노트에]와 같은 서버 요청(업무 노트 PATCH 하나 — id·kind 조건, AI 설정 조건 없음 + 후보 done 하나). 키보드만으로도 된다(Enter·화살표).
+// 창을 Esc로 닫으면 아무것도 쓰지 않고 초점은 메뉴를 연 자리로. 폰 412(⋯) · PC 1280(우클릭 — 줄 ⋯ 없음).
+for(const width of [412,1280])test(`[보낼 곳…] 하위 창 → [업무 노트에]: 같은 서버 요청 · Esc는 아무것도 쓰지 않음 · 키보드 ${width}`,async({page})=>{
+  const f=await fixture(page,{width,features:[],rows:[OTHER(),WORKLIST(['☐ 예시: 회의 자료 미리 보내기'])]});
+  const row=line(page,`c:${cid(1)}`),menu=page.locator('#forgetRowMenu');
+  await expect(row).toBeVisible();
+  await openRowMenuOn(row,'.nbx-more');
+  await expect(menu.locator('[data-nbx-menu-act]')).toHaveText(['할 일로','보낼 곳…']);
+  await expect(menu.locator('[data-nbx-menu-act="send"]')).toHaveAttribute('aria-haspopup','dialog');
+  // Esc: 창만 닫고 쓰기 없음.
+  await menu.locator('[data-nbx-menu-act="send"]').click();
+  await expect(menu).toBeHidden();await expect(sendSheet(page)).toBeVisible();
+  await expect(sendSheet(page).locator('[data-nbx-send]').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(sendSheet(page)).toBeHidden();
+  await page.waitForTimeout(200);
+  expect(f.docPatches).toHaveLength(0);expect(f.candPatches).toHaveLength(0);
+  await expect(row).toBeVisible();
+  // 키보드: 메뉴 첫 항목에서 ↓/Tab으로 [보낼 곳…] → Enter → 창 첫 줄 [업무 노트에]에 초점 → Enter.
+  await openRowMenuOn(row,'.nbx-more');
+  await expect(menu.locator('[data-nbx-menu-act="task"]')).toBeFocused();
+  await page.keyboard.press('Tab');await expect(menu.locator('[data-nbx-menu-act="send"]')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(sendSheet(page).locator('[data-nbx-send="note-work"]')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect.poll(()=>f.docPatches.length).toBe(1);
+  await expect(sendSheet(page)).toBeHidden();
+  expect(f.posts).toHaveLength(0);
+  expect(f.docPatches[0].query).toMatchObject({id:`eq.${N(3)}`,kind:'eq.note'});
+  expect(f.docPatches[0].query.ai_export_allowed).toBeUndefined();
+  expect(textOf(f.rows.find(r=>r.id===N(3)))).toEqual(['☐ 예시: 회의 자료 미리 보내기','☐ 가짜 요청 1 (텔레그램 · 10/6)']);
+  await expect.poll(()=>f.candPatches.length).toBe(1);
+  expect(f.candPatches[0]).toMatchObject({id:cid(1),body:{status:'done'}});
+  await expect(undo(page)).toContainText('업무 노트에 넣었어요');
+  await expect(row).toHaveCount(0);
+});
+
 test('폴더 고르기를 닫으면 아무것도 쓰지 않고 줄은 그대로',async({page})=>{
   const f=await fixture(page,{features:[]});
   await pressRowAct(page,line(page,`c:${cid(1)}`),'note-work');
@@ -135,16 +175,19 @@ for(const width of [412,1280])test(`가족 기능 계정: 가족 줄은 [가족 
   const f=await fixture(page,{width,features:['telegram','family'],rows:[OTHER(),FAMLIST(),WORKLIST()]});
   const fam=line(page,`f:${famId}`);
   await expect(fam).toBeVisible();
-  // FORGET-줄단추정리: 노트 갈래는 ⋯ 맨 위. 가족 줄은 [가족 노트에]만, 업무 줄은 두 갈래.
+  // MU2-2: 노트 갈래는 ⋯ [보낼 곳…] 하위 창 맨 위. 가족 줄은 [가족 노트에]만, 업무 줄은 두 갈래.
   await expect(fam.locator('.nbx-acts > button:visible')).toHaveText(rowActs4(width));
-  const menu=page.locator('#forgetRowMenu [data-nbx-menu-act]');
+  const menu=page.locator('#forgetRowMenu [data-nbx-menu-act]'),send=sendSheet(page).locator('[data-nbx-send]');
   await openRowMenuOn(fam,'.nbx-more');
-  await expect(menu).toHaveText(['할 일로','가족 노트에','일정으로','다른 노트에']);
-  await page.keyboard.press('Escape');
+  await expect(menu).toHaveText(['할 일로','보낼 곳…']);
+  await page.locator('#forgetRowMenu [data-nbx-menu-act="send"]').click();
+  await expect(send).toHaveText(['가족 노트에','일정으로','다른 노트에']);
+  await page.keyboard.press('Escape');await expect(sendSheet(page)).toBeHidden();
   await openRowMenuOn(line(page,`c:${cid(1)}`),'.nbx-more');
-  await expect(menu).toHaveText(['할 일로','업무 노트에','가족 노트에','일정으로','다른 노트에']);
+  await page.locator('#forgetRowMenu [data-nbx-menu-act="send"]').click();
+  await expect(send).toHaveText(['업무 노트에','가족 노트에','일정으로','다른 노트에']);
   await shot(page,`menu-${width}`);
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');await expect(sendSheet(page)).toBeHidden();
   await shot(page,`rows-${width}`);
   await pressRowAct(page,fam,'note-family');
   await expect.poll(()=>f.docPatches.length).toBe(1);
