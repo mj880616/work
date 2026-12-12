@@ -2442,20 +2442,29 @@ body.addEventListener('pointerdown', e => {
     drag = {anchor:item.id, x:e.clientX, y:e.clientY, base:new Set(select.items), add:!select.has(item.id), on:false, id:e.pointerId};
     // S69-84 목록 엔진 통일 ①: 이미 선택 모드여도 손가락 꾹 누르기 = 그 칸을 더하기(토글 아님 — 공용 규칙 select-mode.js holdPick, 자료실·노트·파일과 같음).
     // 원인(사실): 선택 모드에서는 꾹 누르기 타이머가 없어 떼면 보통 누르기(고름 ↔ 풂)가 되어, 고른 사진을 다시 꾹 누르면 풀렸다. 그대로 끌면 이어 고르기(더하기).
-    if (e.pointerType !== 'mouse') hold = {b, x:e.clientX, y:e.clientY, timer:setTimeout(() => {
-      hold = null; if (!drag || drag.on || drag.anchor !== item.id) return;
+    if (e.pointerType !== 'mouse') hold = startHold(b, e, () => {
+      if (!drag || drag.on || drag.anchor !== item.id) return;
       ateClick = true; navigator.vibrate?.(15); select.hold(cellIds(item.id)); select.anchor = item.id; paintSelect();
       drag.base = new Set(select.items); drag.add = true; drag.held = true;
-    }, HOLD_MS)};
+    });
     return;
   }
   const pid = e.pointerId;
-  hold = {b, x:e.clientX, y:e.clientY, timer:setTimeout(() => {
-    const was = hold; hold = null; ateClick = true; navigator.vibrate?.(15); startSelect(item);
+  hold = startHold(b, e, was => {
+    ateClick = true; navigator.vibrate?.(15); startSelect(item);
     // 꾹 누른 손가락을 떼지 않고 끌면 그 칸부터 이어 고른다(삼성 갤러리처럼). 이때는 위아래로 끌어도 넘기기가 아니라 고르기.
-    if (was && !multiTouchActive()) drag = {anchor:item.id, x:was.x, y:was.y, base:new Set(select.items), add:true, on:false, id:pid, held:true};
-  }, HOLD_MS)};
+    if (!multiTouchActive()) drag = {anchor:item.id, x:was.x, y:was.y, base:new Set(select.items), add:true, on:false, id:pid, held:true};
+  });
 });
+// STAB-사진삭제단추(#4247): 꾹 누르기는 누른 시각·뗀 시각(event.timeStamp)으로 정한다. 타이머(HOLD_MS)는 떼기 전에 고르기를 시작하는 빠른 길일 뿐이다.
+// 원인(사실, 재현함): 화면이 긴 작업으로 바쁜 사이에 타이머 시각과 손 떼기가 함께 지나면, 브라우저는 입력(pointerup)을 타이머보다 먼저 처리해
+// 꾹 누르기가 취소됐다(0.7초 눌러도 고르기가 안 됨 → [삭제] 막대가 안 열림). 그래서 손을 뗄 때 HOLD_MS 넘게 눌렀으면 아직 안 돈 꾹 누르기를 그 자리에서 한 번 부른다.
+function startHold(b, e, fire) {
+  const me = {b, x:e.clientX, y:e.clientY, t:e.timeStamp, timer:0};
+  me.fire = () => { if (hold !== me) return; clearTimeout(me.timer); hold = null; fire(me); };
+  me.timer = setTimeout(me.fire, HOLD_MS);
+  return me;
+}
 const cancelHold = () => { if (hold) { clearTimeout(hold.timer); hold = null; } };
 // 핀치: 꾹 누르기·폴더 줄 꾹 누르기를 끄고, 이미 끌어 고르던 중이면 끌기 전 선택으로 되돌린다.
 function cancelGestures() {
@@ -2494,7 +2503,8 @@ body.addEventListener('pointermove', e => {
 // 꾹 누른 뒤 이어 끌기: 격자는 touch-action:pan-y라 세로로 움직이면 브라우저가 넘기기를 시작하므로, 그 손가락의 touchmove만 막는다.
 body.addEventListener('touchmove', e => { if (drag?.held && e.touches.length === 1 && e.cancelable) e.preventDefault(); }, {passive:false});
 const endDrag = () => { drag = null; stopAuto(); cancelHold(); };
-for (const t of ['pointerup', 'pointercancel']) body.addEventListener(t, endDrag);
+body.addEventListener('pointerup', e => { if (hold && e.timeStamp - hold.t >= HOLD_MS) hold.fire(); endDrag(); });
+body.addEventListener('pointercancel', endDrag);
 body.addEventListener('pointerleave', cancelHold);
 body.addEventListener('contextmenu', e => {
   const b = e.target.closest('[data-photos-open]'); if (!b) return;
