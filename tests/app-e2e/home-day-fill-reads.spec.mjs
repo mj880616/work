@@ -67,11 +67,10 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     expect(f.errors).toEqual([]);
   });
 
-  test(`${width}: 칸 ⋯ [관심 주제] — 기본 주제가 '기본'으로 보이고, 빼기·더하기는 관심 주제 표에 한 줄씩`, async ({ page }) => {
+  test(`${width}: 칸 머리 [관심 주제] — 기본 주제가 '기본'으로 보이고, 빼기·더하기는 관심 주제 표에 한 줄씩`, async ({ page }) => {
     const f = await boot(page, width, height, { interests: [{ id: 'c1', topic: '기후 위기', state: 'confirmed', origin: 'user', reason: null, decided_at: EVENING, created_at: EVENING }] });
     await expect(reads(page)).toBeVisible();
-    await reads(page).locator('[data-journal-reads-menu]').click();
-    await page.locator('#rowMenu').getByRole('button', { name: '관심 주제', exact: true }).click();
+    await reads(page).locator('[data-journal-reads-topics]').click(); // 요청 3791 MU2-7: 하나짜리 ⋯ 대신 머리 [관심 주제] 단추
     const modal = page.locator('#homeReadTopics');
     await expect(modal).toBeVisible();
     const box = modal.locator('[data-home-read-topics]');
@@ -111,8 +110,7 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
       { id: 'k2', topic: '가상 돌봄', state: 'candidate', origin: 'ai', reason: '짧은 까닭', decided_at: null, created_at: EVENING },
       { id: 'k3', topic: '가상 지역 소식 아주 긴 이름', state: 'candidate', origin: 'ai', reason: null, decided_at: null, created_at: EVENING },
     ] });
-    await reads(page).locator('[data-journal-reads-menu]').click();
-    await page.locator('#rowMenu').getByRole('button', { name: '관심 주제', exact: true }).click();
+    await reads(page).locator('[data-journal-reads-topics]').click(); // 요청 3791 MU2-7: 하나짜리 ⋯ 대신 머리 [관심 주제] 단추
     const modal = page.locator('#homeReadTopics'), box = modal.locator('[data-home-read-topics]');
     await expect(box.locator('[data-ni-row]').first()).toBeVisible();
     await expect(modal.locator('.sfm-foot, [data-sfm-ok]')).toHaveCount(0);

@@ -45,6 +45,6 @@ test('사진: 선택 모드에서도 손가락 꾹 누르기 = 그 칸 더하기
   const photos = read('photos.js');
   const down = between(photos, '  if (select.active) {\n    drag = {anchor:item.id', '\n  const pid = e.pointerId;');
   assert.match(down, /if \(e\.pointerType !== 'mouse'\) hold = /);
-  assert.match(down, /select\.hold\(\[item\.id\]\)/);
+  assert.match(down, /select\.hold\(cellIds\(item\.id\)\)/, '그 칸(묶음 대표면 묶음 사진 모두, 요청 #4179)을 더한다');
   assert.match(down, /ateClick = true/, '꾹 누른 뒤 따라오는 누르기(풀기)는 먹는다');
 });

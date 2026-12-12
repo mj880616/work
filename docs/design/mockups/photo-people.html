@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>사진 사람 보기 시안</title>
+<style>
+/* PHOTO-사람 ③ 화면 시안(설계 docs/design/photo-people.md 5절). 앱 토큰(app/theme-tokens.css 올리브 기본값)을 옮겨 적은 시안 전용 사본 — 앱에는 쓰지 않는다.
+   얼굴 칸은 실제 얼굴 대신 회색 동그라미 + 가짜 이름(가짜사람1…)만 쓴다. */
+:root{
+  --kptu-bg:#f3f1ea;--kptu-surface:#fffefa;--kptu-surface-subtle:#f7f5ee;
+  --kptu-ink:#2a2a23;--kptu-muted:#6e6c60;--kptu-faint:#8f8c7f;
+  --kptu-border:#e2ddd0;--kptu-border-strong:#cfc8b6;
+  --kptu-primary:#5c6a35;--kptu-primary-ink:#47532a;--kptu-primary-soft:#eef0e1;--kptu-on-primary:#fff;
+  --kptu-radius-sm:6px;--kptu-radius-md:8px;--kptu-radius-pill:999px;
+  --ds-compact-height:32px;--ds-compact-height-sm:28px;--ds-text-meta:12px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --kptu-bg:#161613;--kptu-surface:#1f1f1b;--kptu-surface-subtle:#292924;--kptu-ink:#ebe9e1;--kptu-muted:#b1aea2;--kptu-faint:#938f84;
+  --kptu-border:#34332d;--kptu-border-strong:#4a4840;--kptu-primary:#b4c385;--kptu-primary-ink:#c2d095;--kptu-primary-soft:#2c3120;--kptu-on-primary:#161613;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--kptu-bg);color:var(--kptu-ink);font:13px/1.45 system-ui,"Noto Sans KR","Malgun Gothic",sans-serif;padding:12px 16px}
+h1{font-size:14px;font-weight:500;margin:0 0 4px;color:var(--kptu-muted)}
+.note{font-size:12px;color:var(--kptu-muted);margin:0 0 12px;max-width:820px}
+.wrap{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.label{font-size:12px;color:var(--kptu-muted);margin:0 0 4px}
+.phone{width:390px;max-width:100%;height:720px;background:var(--kptu-surface);border:.5px solid var(--kptu-border-strong);border-radius:14px;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.chips{display:flex;gap:6px;padding:8px 10px;border-bottom:.5px solid var(--kptu-border);overflow:hidden;flex:none}
+.chip{height:var(--ds-compact-height-sm);padding:0 10px;border-radius:var(--kptu-radius-pill);border:.5px solid var(--kptu-border-strong);color:var(--kptu-muted);display:inline-flex;align-items:center;font-size:12px;white-space:nowrap}
+.chip.on{background:var(--kptu-primary-soft);color:var(--kptu-primary-ink);border-color:transparent}
+.sum{font-size:12px;color:var(--kptu-muted);padding:6px 12px;border-bottom:.5px solid var(--kptu-border)}
+.sum a{color:var(--kptu-primary-ink);text-decoration:none}
+.sec{font-size:12px;color:var(--kptu-faint);padding:8px 12px 2px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px 4px;padding:4px 10px}
+.p{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--kptu-ink);min-width:0}
+.dot{width:48px;height:48px;border-radius:50%;background:var(--kptu-surface-subtle);border:.5px solid var(--kptu-border-strong);display:flex;align-items:center;justify-content:center;color:var(--kptu-faint);font-size:11px}
+.p small{color:var(--kptu-faint);font-size:10px}
+.group{display:flex;align-items:center;gap:6px;padding:6px 12px;border-bottom:.5px solid var(--kptu-border)}
+.mini{width:32px;height:32px;border-radius:50%;background:var(--kptu-surface-subtle);border:.5px solid var(--kptu-border-strong)}
+.more{font-size:11px;color:var(--kptu-faint);flex:1}
+.btn{height:var(--ds-compact-height-sm);padding:0 10px;border-radius:var(--kptu-radius-sm);border:.5px solid var(--kptu-border-strong);background:transparent;color:var(--kptu-ink);font:inherit;font-size:12px}
+.btn.pri{background:var(--kptu-primary);color:var(--kptu-on-primary);border-color:transparent}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.25)}
+.sheet{position:absolute;left:0;right:0;bottom:56px;background:var(--kptu-surface);border-top:.5px solid var(--kptu-border-strong);border-radius:12px 12px 0 0;padding:10px 12px}
+.sheet h2{font-size:13px;font-weight:500;margin:0 0 6px}
+.faces{display:flex;gap:6px;margin-bottom:8px}
+.input{height:var(--ds-compact-height);border:.5px solid var(--kptu-border-strong);border-radius:var(--kptu-radius-sm);padding:0 8px;display:flex;align-items:center;color:var(--kptu-faint)}
+.pick{font-size:12px;color:var(--kptu-muted);margin:8px 0 4px}
+.row{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:12px}
+.acts{display:flex;justify-content:space-between;margin-top:8px}
+.bar{position:absolute;left:0;right:0;bottom:0;height:56px;border-top:.5px solid var(--kptu-border);display:flex;justify-content:space-around;align-items:center;font-size:11px;color:var(--kptu-faint);background:var(--kptu-surface)}
+.photos{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:4px}
+.photos div{aspect-ratio:1;background:var(--kptu-surface-subtle)}
+.head{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:.5px solid var(--kptu-border)}
+.head b{font-weight:500;flex:1}
+</style>
+</head>
+<body>
+<h1>사진 · 사람 보기 시안 (PHOTO-사람 ③)</h1>
+<p class="note">폰 412 기준. 사진 메뉴 보기 칩에 [사람] 하나 더(폰 앱 github 판 + 서버 허용 photo_people일 때만, 아니면 칩·경로가 없음). 얼굴 칸은 시안이라 회색 동그라미 · 이름은 가짜. 낱말 '사람·이름 붙이기·이 사람은 안 모으기·확인할 사진'은 (제안) — ③ PR에서 ui-words.md에 더한다.</p>
+<div class="wrap">
+ <div>
+  <div class="label">① 사람 보기</div>
+  <div class="phone">
+   <div class="chips"><span class="chip">전체</span><span class="chip">앨범</span><span class="chip on">사람</span><span class="chip">폰</span></div>
+   <div class="sum">사람 5명 · <a href="#">이름 붙일 묶음 2개</a> · <a href="#">확인할 사진 7장</a></div>
+   <div class="sec">사람</div>
+   <div class="grid">
+    <div class="p"><div class="dot">가1</div>가짜사람1<small>132</small></div>
+    <div class="p"><div class="dot">가2</div>가짜사람2<small>88</small></div>
+    <div class="p"><div class="dot">가3</div>가짜사람3<small>41</small></div>
+    <div class="p"><div class="dot">가4</div>가짜사람4<small>17</small></div>
+    <div class="p"><div class="dot">가5</div>가짜사람5<small>6</small></div>
+   </div>
+   <div class="sec">이름 붙일 묶음</div>
+   <div class="group"><span class="mini"></span><span class="mini"></span><span class="mini"></span><span class="mini"></span><span class="more">외 12장</span><button class="btn">이름 붙이기</button></div>
+   <div class="group"><span class="mini"></span><span class="mini"></span><span class="mini"></span><span class="more">3장</span><button class="btn">이름 붙이기</button></div>
+   <div class="bar"><span>홈</span><span>노트</span><span>사진</span><span>할 일</span><span>더보기</span></div>
+  </div>
+ </div>
+ <div>
+  <div class="label">② 이름 붙이기 창(하단바 위로)</div>
+  <div class="phone">
+   <div class="chips"><span class="chip">전체</span><span class="chip">앨범</span><span class="chip on">사람</span><span class="chip">폰</span></div>
+   <div class="sum">사람 5명 · 이름 붙일 묶음 2개 · 확인할 사진 7장</div>
+   <div class="dim"></div>
+   <div class="sheet">
+    <h2>이름 붙이기 · 16장</h2>
+    <div class="faces"><span class="mini"></span><span class="mini"></span><span class="mini"></span><span class="mini"></span><span class="mini"></span><span class="mini"></span></div>
+    <div class="input">이름</div>
+    <div class="pick">같은 사람이면 고르기</div>
+    <div class="row"><span class="mini"></span>가짜사람1 · 132장</div>
+    <div class="row"><span class="mini"></span>가짜사람2 · 88장</div>
+    <div class="acts"><button class="btn">이 사람은 안 모으기</button><span><button class="btn">취소</button> <button class="btn pri">저장</button></span></div>
+   </div>
+   <div class="bar"><span>홈</span><span>노트</span><span>사진</span><span>할 일</span><span>더보기</span></div>
+  </div>
+ </div>
+ <div>
+  <div class="label">③ 한 사람</div>
+  <div class="phone">
+   <div class="head"><span>‹</span><b>가짜사람1 · 132장</b><span>⋯</span></div>
+   <div class="photos"><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>
+   <div class="sec">⋯ = 이름 바꾸기 · 다른 이름과 합치기 · 이 사람 삭제 / 사진 꾹 눌러 고르면 막대 [이 사람 아님] [다른 이름으로]</div>
+   <div class="bar"><span>홈</span><span>노트</span><span>사진</span><span>할 일</span><span>더보기</span></div>
+  </div>
+ </div>
+</div>
+</body>
+</html>
