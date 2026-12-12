@@ -8,14 +8,14 @@ begin;
 --   (번호 값은 200자 이하 글이라 새 검사 없음).
 -- 기존 행: 한 줄도 바꾸지 않는다. 표·칸·정책·표 권한·트리거·RLS·다른 함수는 그대로. anon·PUBLIC 권한 없음.
 -- 적용 경로: 승인형 DB workflow 확장 규칙(함수 교체). 되돌리기는 SQL Editor(폰 경로 C) 전용 — 앞 판 함수로 다시 만든다.
--- 짝: docs/20261212120000_note_props_autonum_age.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
+-- 짝: docs/20261212223000_note_props_autonum_age.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 
 -- 사전 조건이 다르면 아무것도 바꾸지 않고 멈춘다(앞 판 함수 본문 해시까지 같아야 함).
 do $$
 begin
-  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261212120000')
+  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261212223000')
      or (select count(*) from supabase_migrations.schema_migrations where version = '20261211080000' and name = 'note_properties') <> 1
      or not exists (select 1 from pg_proc where oid = to_regprocedure('public.app_note_folder_set_props_def(uuid,jsonb)')
                       and prosecdef and proconfig = array['search_path=""'] and md5(prosrc) = 'f9772efb89df0fcd66d4324ac73e71c3') then
@@ -120,5 +120,5 @@ end
 $$;
 
 insert into supabase_migrations.schema_migrations (version, name, statements)
-values ('20261212120000', 'note_props_autonum_age', array['PLT-template note property kinds: replace public.app_note_folder_set_props_def(uuid,jsonb) with the same signature, SECURITY DEFINER, empty search_path and authenticated-only execute; the folder property set check also accepts kind autonum (keys prefix up to 5 chars without spaces, digits 1-6) and key age (boolean, date kind only); all other checks unchanged; no table, column, policy, grant, trigger or RLS change']);
+values ('20261212223000', 'note_props_autonum_age', array['PLT-template note property kinds: replace public.app_note_folder_set_props_def(uuid,jsonb) with the same signature, SECURITY DEFINER, empty search_path and authenticated-only execute; the folder property set check also accepts kind autonum (keys prefix up to 5 chars without spaces, digits 1-6) and key age (boolean, date kind only); all other checks unchanged; no table, column, policy, grant, trigger or RLS change']);
 commit;

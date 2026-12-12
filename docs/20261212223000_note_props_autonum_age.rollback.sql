@@ -1,5 +1,5 @@
 begin;
--- 20261212120000_note_props_autonum_age의 짝 되돌리기. SQL Editor(폰 경로 C) 전용이다(승인형 DB workflow의 rollback 모드는 함수 다시 만들기를 받지 않는다).
+-- 20261212223000_note_props_autonum_age의 짝 되돌리기. SQL Editor(폰 경로 C) 전용이다(승인형 DB workflow의 rollback 모드는 함수 다시 만들기를 받지 않는다).
 -- 먼저 이 칸 종류를 쓰는 화면 PR을 되돌린다. 칸 세트 함수를 앞 판(20261211080000, 번호 자동·나이 없음)으로 되돌리고 이번 기록 1행을 지운다.
 -- 이미 '번호(자동)' 칸이나 나이 표시 날짜 칸이 있는 폴더가 있으면 바꾸지 않고 멈춘다(자료를 바꿔 통과시키지 않음 — 화면에서 그 칸을 지운 뒤 다시 실행).
 set local lock_timeout = '5s';
@@ -7,7 +7,7 @@ set local statement_timeout = '60s';
 
 do $$
 begin
-  if (select count(*) from supabase_migrations.schema_migrations where version = '20261212120000' and name = 'note_props_autonum_age') <> 1 then
+  if (select count(*) from supabase_migrations.schema_migrations where version = '20261212223000' and name = 'note_props_autonum_age') <> 1 then
     raise exception 'NOTE_PROPS_AUTONUM_ROLLBACK_BLOCKED: migration record differs';
   end if;
   if exists (select 1 from public.app_note_folders f, pg_catalog.jsonb_array_elements(f.props_def) e
@@ -95,5 +95,5 @@ revoke all on function public.app_note_folder_set_props_def(uuid, jsonb) from pu
 grant execute on function public.app_note_folder_set_props_def(uuid, jsonb) to authenticated;
 
 delete from supabase_migrations.schema_migrations
-  where version = '20261212120000' and name = 'note_props_autonum_age';
+  where version = '20261212223000' and name = 'note_props_autonum_age';
 commit;

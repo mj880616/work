@@ -6,5 +6,5 @@ union all select 'policy',p.polname,p.polcmd::text||' '||p.polpermissive::text||
   from pg_policy p where p.polrelid=to_regclass('public.app_note_folders')
 union all select 'trigger',t.tgname,t.tgenabled::text||' '||pg_get_triggerdef(t.oid) from pg_trigger t where t.tgrelid=to_regclass('public.app_note_folders') and not t.tgisinternal
 union all select 'table acl','public.app_note_folders',coalesce(c.relacl::text,'') from pg_class c where c.oid=to_regclass('public.app_note_folders')
-union all select 'history',version,name from supabase_migrations.schema_migrations where version in('20261211080000','20261212120000')
+union all select 'history',version,name from supabase_migrations.schema_migrations where version in('20261211080000','20261212223000')
 order by 1,2;
