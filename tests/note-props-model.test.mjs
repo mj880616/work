@@ -91,3 +91,31 @@ test('값: 읽기(숫자 쉼표·날짜 꼴)·검사·보이기', () => {
   assert.deepEqual(m.validateProps({p_aaaa1111: 'x', p_bbbb2222: 1, p_cccc3333: false}), {p_aaaa1111: 'x', p_bbbb2222: 1, p_cccc3333: false});
   for (const bad of [{x: 1}, {p_aaaa1111: [1]}, {p_aaaa1111: {}}, {p_aaaa1111: '가'.repeat(201)}, [], 'x']) assert.throws(() => m.validateProps(bad), /속성 값/);
 });
+
+// NTP-표(요청 3640번 ③): [목록] 폴더 표 — 보일 속성 칸·켜고 끄기·표 설정 한 칸 바꾸기·속성 칸 정렬.
+test('표: 보일 칸은 cols(칸 세트 차례), 없으면 모두 · 켜고 끄다 모두 켜지면 null', () => {
+  const folders = [{id:'F1', parent_id:null, props_def:[P('p_aaaa1111', '회의일', 'date'), P('p_bbbb2222', '금액', 'number')]}, {id:'F2', parent_id:'F1', props_def:[P('p_cccc3333', '메모', 'text')]}];
+  assert.deepEqual(m.tableProps('F2', folders, null).map(p => p.id), ['p_aaaa1111', 'p_bbbb2222', 'p_cccc3333']);
+  assert.deepEqual(m.tableProps('F2', folders, {cols:['p_cccc3333', 'p_aaaa1111']}).map(p => p.id), ['p_aaaa1111', 'p_cccc3333']);
+  assert.deepEqual(m.toggleTableCol('F2', folders, null, 'p_bbbb2222'), ['p_aaaa1111', 'p_cccc3333']);
+  assert.equal(m.toggleTableCol('F2', folders, {cols:['p_aaaa1111', 'p_cccc3333']}, 'p_bbbb2222'), null);
+  assert.equal(m.propColKey('p_aaaa1111'), 'p:p_aaaa1111');
+  assert.equal(m.propColId('p:p_aaaa1111'), 'p_aaaa1111');
+  assert.equal(m.propColId('changed'), null);
+  assert.equal(m.propColId('p:nope'), null);
+});
+test('표: 설정 한 칸 바꾸기는 서버가 받는 키만 남기고, 모두 비면 null', () => {
+  assert.deepEqual(m.patchTableView({cols:['p_aaaa1111'], junk:1}, {sort:{key:'changed', dir:'desc'}}), {cols:['p_aaaa1111'], sort:{key:'changed', dir:'desc'}});
+  assert.deepEqual(m.patchTableView({cols:['p_aaaa1111'], sort:{key:'x', dir:'asc'}}, {cols:null}), {sort:{key:'x', dir:'asc'}});
+  assert.equal(m.patchTableView(null, {cols:null}), null);
+});
+test('표: 속성 칸 정렬 — 빈 값은 방향과 상관없이 맨 아래, 고르기는 항목 차례, 숫자·날짜·글', () => {
+  const num = P('p_bbbb2222', '금액', 'number'), day = P('p_aaaa1111', '회의일', 'date'), txt = P('p_cccc3333', '메모', 'text');
+  const sel = {...P('p_dddd4444', '상태', 'status'), options:[{id:'o_a0000001', name:'할 일'}, {id:'o_b0000001', name:'진행'}]};
+  const sort = (prop, vals, dir) => vals.slice().sort((a, b) => m.compareProp(prop, a, b, dir));
+  assert.deepEqual(sort(num, [5, null, 1, 30], 'asc'), [1, 5, 30, null]);
+  assert.deepEqual(sort(num, [5, null, 1, 30], 'desc'), [30, 5, 1, null]);
+  assert.deepEqual(sort(day, ['2026-12-18', '2026-01-02', null], 'asc'), ['2026-01-02', '2026-12-18', null]);
+  assert.deepEqual(sort(sel, ['o_b0000001', 'o_a0000001', 'o_gone0001'], 'asc'), ['o_a0000001', 'o_b0000001', 'o_gone0001']);
+  assert.deepEqual(sort(txt, ['나', '가10', '가2'], 'asc'), ['가2', '가10', '나']);
+});
