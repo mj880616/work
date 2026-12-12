@@ -409,7 +409,7 @@ function itemRow(item) {
   if (item.hidden) { li.dataset.journalReportOff = ''; main.insertAdjacentHTML('beforeend', ' <small class="journal-report-off">보고 안 함</small>'); }
   if ('summary' in item) body.insertAdjacentHTML('beforeend', item.summary ? `<p class="journal-item-summary">${esc(item.summary)}</p>` : '<p class="journal-item-summary journal-no-result" data-journal-no-result>결과 아직 없음</p>');
   li.append(body);
-  // MNU2(요청 #3791, RC1-08): 조직·사업에 보낸 업데이트 줄의 ⋯ [원래 글 보기](항목 1개짜리)는 없앴다 — 줄 글을 누르면 그 조직·사업의 기록이 열린다(data-journal-open).
+  // MNU2(요청 3791번, RC1-08): 조직·사업에 보낸 업데이트 줄의 ⋯ [원래 글 보기](항목 1개짜리)는 없앴다 — 줄 글을 누르면 그 조직·사업의 기록이 열린다(data-journal-open).
   return li;
 }
 const listOf = items => { const ul = document.createElement('ul'); ul.className = 'journal-items'; ul.append(...items.map(itemRow)); return ul; };

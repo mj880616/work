@@ -43,7 +43,7 @@ export function wireRowMore(doc) { wire(doc); }
 // data: <details> 자신에게 붙일 data-*. 반환 <details class="journal-kind-more row-more">.
 export function rowMore(doc, {label, items, data = {}}) {
   wire(doc);
-  // MNU2(요청 #3791, RC1-08·MN3): 항목 1개짜리 ⋯는 두지 않는다 — 누르면 한 줄짜리 상자만 뜨니 그 항목을 줄 끝 작은 글자 단추로 바로 보인다.
+  // MNU2(요청 3791번, RC1-08·MN3): 항목 1개짜리 ⋯는 두지 않는다 — 누르면 한 줄짜리 상자만 뜨니 그 항목을 줄 끝 작은 글자 단추로 바로 보인다.
   // 단추는 원래 메뉴 항목의 data-*·읽기 이름·꺼짐·[삭제]/[빼기] 경고색을 그대로 가져 화면마다의 누르기 처리는 바뀌지 않는다(공용 한 곳, 화면별 땜질 없음). ⋯ 몸통(<details>)에만 붙던 data-*는 단추에 옮기지 않는다.
   if (items.length === 1) return soloAct(doc, {label, item: items[0]});
   const box = doc.createElement('details'); box.className = 'journal-kind-more row-more';

@@ -123,7 +123,7 @@ const soMenuItem=(attr,label)=>`<button type="button" ${attr}>${label}</button>`
 // PC 줄 우클릭(맨 위 [열기]가 더 붙음, 화면 메뉴와 함께)에서 연다. 쟁의 단계는 상세의 단계 줄에서 바로 고친다(메뉴 줄 없음).
 let menuFrom='screen';
 // ORGM1(2026-12-09 사용자 결정, 요청 3940번): 화면 ⋯ = [새 담당조직 · 목록 구분 만들기] ─ [설정…] ─ [여러 개 선택 · 휴지통].
-// MNU2(요청 #3791 ⑤): 설정성 세 줄(쟁의 단계 관리·첨부 파일 저장 폴더…·'연락 없는 조직' 기준)은 [설정…] 하위 창(공용 고르기 창 choice-sheet.js — 읽을 거리 [수집 설정…]·자료실 [폴더 설정…]과 같은 부품) 하나에 있다. 글자는 menu-words.mjs ORG_MENU_WORDS 한 곳. 빈 칸 묶음은 구분선 없이 건너뛴다(구분선 두 줄 겹침 없음).
+// MNU2(요청 3791번 ⑤): 설정성 세 줄(쟁의 단계 관리·첨부 파일 저장 폴더…·'연락 없는 조직' 기준)은 [설정…] 하위 창(공용 고르기 창 choice-sheet.js — 읽을 거리 [수집 설정…]·자료실 [폴더 설정…]과 같은 부품) 하나에 있다. 글자는 menu-words.mjs ORG_MENU_WORDS 한 곳. 빈 칸 묶음은 구분선 없이 건너뛴다(구분선 두 줄 겹침 없음).
 // 옛 [부서 묶음 만들기]·[노조 묶음 만들기]와 목록 아래 접힌 '내 묶음' 칸은 화면에서 내렸다(메뉴 줄·칸·코드째, 서버 app_collab_* 함수·권한·자료는 그대로).
 const SEP='<hr class="so-menu-sep" role="separator">';
 const joinParts=parts=>parts.filter(Boolean).join(SEP);
