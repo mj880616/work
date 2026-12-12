@@ -2763,7 +2763,7 @@ async function trashRows(rows, anchor) {
     const ask = phoneTrashAsk({files: files.length, folders: folders.map(r => r.name), one: files[0]?.name, rmdir, filetrash: phone.state.filetrash === true});
     if (!(await confirmDelete({undo: false, ask: () => askConfirm(anchor, {text: ask.text, note: ask.note, ok: rmdir && folders.length ? '삭제' : '휴지통으로', danger: true})}))) return;
     let done = 0, stopped = false;
-    const appIds = []; // PF2(폰 앱 0.5.48+): 앱 휴지통(이 폰 › 휴지통)에 들어간 칸 — 문서·한글·폰 색인에 없는 파일
+    const appIds = []; // PF2(폰 앱 0.5.50+): 앱 휴지통(이 폰 › 휴지통)에 들어간 칸 — 문서·한글·폰 색인에 없는 파일
     for (let i = 0; i < files.length; i += PHONE_TRASH_BATCH) {
       const part = files.slice(i, i + PHONE_TRASH_BATCH);
       const d = await phoneOp({op: 'trash', paths: part.map(r => r.item_id)}, `휴지통으로 보내는 중 (${done}/${files.length})`);

@@ -315,7 +315,7 @@ object PhoneFilesRules {
         // del(S53-7, 0.5.4): 휴지통이 문서·PDF까지 되고, 못 한 이유(refused·direct·missing)를 답에 붙인다.
         // mv·rmdir(FILES-옮기기한도없앰, 0.5.33): 폰 안 옮기기 = 이름 바꾸기 한 번(폴더째, 개수 한도 없음), 빈 폴더 지우기(빈 것만 — 파일은 지우지 않음).
         // page(FILES-폰목록전부, 0.5.34): 폴더 목록 쪽 나눔(offset·limit·sort·order)과 전체 개수(total·folders·files·images)를 안다.
-        // filetrash(PF2, 0.5.48): 파일 휴지통 = 사진·동영상·음악(색인에 있는 것)은 안드로이드 휴지통, 나머지(문서·색인에 없는 파일)는 앱 휴지통(답에 ids).
+        // filetrash(PF2, 0.5.50): 파일 휴지통 = 사진·동영상·음악(색인에 있는 것)은 안드로이드 휴지통, 나머지(문서·색인에 없는 파일)는 앱 휴지통(답에 ids).
         // apptrash(PHONE-폴더휴지통, 0.5.35): 폴더 [삭제] = 폴더째 앱 휴지통(apptrash), 복구(restore)·영구 삭제(purge), 목록(pfiles:trash), 30일 뒤 비움.
         val sb = StringBuilder("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"apptrash\":true,\"filetrash\":true,\"can\":").append(can).append(",\"all\":").append(all && can)
         if (all && can) sb.append(",\"key\":").append(ShellRules.jsonString(key))
@@ -529,10 +529,10 @@ object PhoneFilesRules {
         return sb.append('}').toString()
     }
 
-    // ── 휴지통 길 고르기(S53-7 FILES-이폰지우기 0.5.4 → PF2 0.5.48) ──
+    // ── 휴지통 길 고르기(S53-7 FILES-이폰지우기 0.5.4 → PF2 0.5.50) ──
     // 안드로이드 휴지통 확인 창(MediaStore.createTrashRequest)은 사진·동영상·음악 모음 주소만 받는다. MediaStore.Files 주소를 넘기면
     // IllegalArgumentException("All requested items must be Media items")으로 창이 뜨지 않는다 — 0.5.3까지 '이 폰' 휴지통이 모두 '폰에 쓰지 못했어요'였던 까닭.
-    // PF2(요청 #4196, 0.5.48): '이 폰' 목록은 파일 경로로 읽는데, 0.5.47까지 휴지통은 폰 색인(MediaStore) 줄로만 넣었다(문서는 IS_TRASHED=1).
+    // PF2(요청 #4196, 0.5.50): '이 폰' 목록은 파일 경로로 읽는데, 0.5.49까지 휴지통은 폰 색인(MediaStore) 줄로만 넣었다(문서는 IS_TRASHED=1).
     // 그래서 색인에 없는 파일(.nomedia 폴더 안, 색인이 건너뛴 파일 등)은 목록에 보여도 늘 missing('폰이 아직 모르는 파일이라… 잠시 뒤 다시')이었고,
     // 다시 해도 같았다. 이제 길은 둘이다.
     //  - 색인에 사진·동영상·음악으로 있는 파일 → 그 모음 주소로 안드로이드 휴지통(확인 창, 갤러리 휴지통에서 30일 안에 복구).

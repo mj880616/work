@@ -98,7 +98,7 @@ test('휴지통 못 한 이유: 앱이 준 이유마다 할 일 한 줄, 옛 앱
   assert.deepEqual(phoneState(`pfiles:state:{"v":2,"write":true,"del":true,"can":true,"all":true,"key":"${KEY}"}`), {known: true, can: true, all: true, key: KEY, write: true, del: true, mv: false, rmdir: false, page: false, apptrash: false, filetrash: false});
   assert.match(phoneWriteText('refused'), /확인 창에서 그만둬서/);
   assert.match(phoneWriteText('direct'), /내 파일' 앱에서 삭제해/);
-  // missing은 0.5.47 이하 앱만 준다(색인에 없는 파일은 다시 해도 같다) — '잠시 뒤 다시'가 아니라 새 판 안내(PF2).
+  // missing은 0.5.49 이하 앱만 준다(색인에 없는 파일은 다시 해도 같다) — '잠시 뒤 다시'가 아니라 새 판 안내(PF2).
   assert.match(phoneWriteText('missing'), /새 판으로 올리면/);
   assert.doesNotMatch(phoneWriteText('missing'), /잠시 뒤/);
   assert.match(phoneWriteText('permission'), /모든 파일 접근/);
@@ -238,7 +238,7 @@ test('0.5.34 다리: list()는 쪽을 끝까지 이어 받는다(폴더째 옮�
   }
 });
 
-// PF2(요청 #4196, 폰 앱 0.5.48+): 문서·한글·폰 색인에 없는 파일은 앱 휴지통(이 폰 › 휴지통)으로 — 묻는 글이 가는 곳을 사실대로, 답의 ids를 받는다.
+// PF2(요청 #4196, 폰 앱 0.5.50+): 문서·한글·폰 색인에 없는 파일은 앱 휴지통(이 폰 › 휴지통)으로 — 묻는 글이 가는 곳을 사실대로, 답의 ids를 받는다.
 test('PF2 파일 휴지통: filetrash 상태 · 묻는 글이 가는 곳을 사실대로 · 답 ids', async () => {
   const {phoneTrashAsk, phoneAppTrashAsk, PHONE_FILE_TRASH_NOTE} = await import('../app/phone-files-model.mjs');
   const st = phoneState(`pfiles:state:{"v":2,"write":true,"del":true,"mv":true,"rmdir":true,"page":true,"apptrash":true,"filetrash":true,"can":true,"all":true,"key":"${KEY}"}`);

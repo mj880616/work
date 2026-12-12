@@ -29,7 +29,7 @@ async function phoneApp(page, { trash = [], filetrash = false } = {}) {
     const o = JSON.parse(text.slice('pfiles:op:'.length));
     const done = v => `pfiles:done:${JSON.stringify({ op: o.op, ...v })}`;
     if (o.op === 'trash') {
-      // PF2(0.5.48+ filetrash): 사진·동영상·음악이 아닌 파일(문서·한글, 폰 색인에 없는 파일)은 앱 휴지통 칸으로 — 답에 ids.
+      // PF2(0.5.50+ filetrash): 사진·동영상·음악이 아닌 파일(문서·한글, 폰 색인에 없는 파일)은 앱 휴지통 칸으로 — 답에 ids.
       const ids = [];
       for (const p of o.paths) {
         const row = st.fs[''].find(x => x.p === p && !x.d);
@@ -209,11 +209,11 @@ for (const [label, width, vp] of [['폰 412', 412, { width: 412, height: 915 }],
   });
 }
 
-// PF2(요청 #4196, 폰 앱 0.5.48+): 이 폰 목록에 보이는 한글(.hwp) 파일 ⋮ → [삭제] → 휴지통으로 = 앱 휴지통(폰 색인에 없어도 간다).
+// PF2(요청 #4196, 폰 앱 0.5.50+): 이 폰 목록에 보이는 한글(.hwp) 파일 ⋮ → [삭제] → 휴지통으로 = 앱 휴지통(폰 색인에 없어도 간다).
 // 묻는 글은 가는 곳을 사실대로(사진·동영상·음악은 폰 휴지통, 나머지는 이 폰 › 휴지통), 끝나면 휴지통 줄에 바로 보이고 [되돌리기]로 원래 자리.
 for (const [label, width, vp] of [['폰 412', 412, { width: 412, height: 915 }], ['PC 1280', 1280, { width: 1280, height: 900 }]]) {
-  test.describe(`${label} · 0.5.48 앱 문서 파일 휴지통`, () => {
-    test.use({ viewport: vp, userAgent: UA('0.5.48'), ...(width < 800 ? { hasTouch: true, isMobile: true } : {}) });
+  test.describe(`${label} · 0.5.50 앱 문서 파일 휴지통`, () => {
+    test.use({ viewport: vp, userAgent: UA('0.5.50'), ...(width < 800 ? { hasTouch: true, isMobile: true } : {}) });
 
     test('한글 파일 [삭제] → 이 폰 휴지통 · 알림 [되돌리기] → 원래 자리', async ({ page }) => {
       test.setTimeout(120000);

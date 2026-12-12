@@ -102,7 +102,7 @@ class MainActivity : ComponentActivity() {
     private var filesReply: JavaScriptReplyProxy? = null
     /**
      * FILES-통합 3-③: '이 폰' 휴지통(시스템 확인 창) 결과. 사진·동영상·음악은 확인 창, 허락하면 그다음 나머지(문서·PDF·한글·색인에 없는 파일)를
-     * 앱 휴지통에(PF2, 0.5.48 — 0.5.47까지는 색인 줄 IS_TRASHED). 확인 창에서 그만두면 나머지도 넣지 않는다(사람이 그만둔 것 전체).
+     * 앱 휴지통에(PF2, 0.5.50 — 0.5.49까지는 색인 줄 IS_TRASHED). 확인 창에서 그만두면 나머지도 넣지 않는다(사람이 그만둔 것 전체).
      */
     private var filesTrashPlan: PhoneFilesWrite.TrashPlan? = null
     private val filesTrash = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
