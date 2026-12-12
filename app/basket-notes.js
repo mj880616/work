@@ -31,7 +31,7 @@ import { noteParentReady, createNoteDoc, readNoteDocs, readNoteDoc, detachNoteFi
 // NOTE-탐색기(2026-10-28 09:24·10:34·11:01): 폴더 안 폴더(app_note_folders, 100단), 한 줄 노트, 끌어 옮기기·선택 모드·되돌리기.
 import { readNoteFolders, createNoteFolder, updateNoteFolder, deleteNoteFolder, setNoteFolderColor, setNoteFolderSort, setNoteFolderProps, setNoteFolderTableView } from './note-folders-data.js';
 import { paintNoteProps, openPropsEditor, closePropsEditor } from './note-props.js'; // NTP 노트 속성(요청 3640번): 속성 줄·폴더 [속성 칸…] 창
-import { noteProps, tableProps, toggleTableCol, patchTableView, compareProp, propColKey, propColId, PROP_COL_WIDTH, formatValue, optionOf, effectiveProps } from './note-props-model.mjs';
+import { noteProps, tableProps, toggleTableCol, patchTableView, compareProp, propColKey, propColId, propColWidth, formatValue, optionOf, effectiveProps, propAge, seoulToday, nextNumber, numberTaken } from './note-props-model.mjs';
 // FOLDER-순서·색 ②(S49-38): 폴더 색·끌기 순서 공용 부품(folder-look-model.mjs 계산, folder-look.js 그림, reorder-drag.js 끌기).
 import { mountReorder } from './reorder-drag.js';
 import { bindMarquee, onGrip } from './marquee-select.js'; // LIST-DRAG(요청 3658): 노트 목록 사각형 고르기(S4·S12)
@@ -540,8 +540,10 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   function propCellHtml(key, note, hidden) {
     const prop = listPropOf(key); if (!prop) return `<span class="nl-c nl-prop" data-nl-cell="${esc(key)}"></span>`;
     const value = hidden ? null : note.props?.[prop.id] ?? null, text = hidden ? '' : formatValue(prop, value), opt = (prop.type === 'select' || prop.type === 'status') && !hidden ? optionOf(prop, value) : null;
-    const inner = opt ? `<span class="np-tag nl-prop-tag"${opt.color ? ` data-fc="${opt.color}"` : ''}>${esc(opt.name)}</span>` : esc(text);
-    return `<span class="nl-c nl-prop nl-prop-${prop.type}" data-nl-cell="${esc(key)}"${hidden ? '' : ` data-np-cell="${esc(prop.id)}" title="${esc(prop.name)}${text ? ': ' + esc(text) : ''}"`}>${inner}</span>`;
+    // PLT-틀: 나이 표시 날짜 칸은 '12.18 (목) 1년 3개월'(나이는 흐린 글, 오늘 기준 — 저장하지 않음).
+    const age = hidden ? '' : propAge(prop, value, seoulToday()), full = text + (age ? ' · ' + age : '');
+    const inner = opt ? `<span class="np-tag nl-prop-tag"${opt.color ? ` data-fc="${opt.color}"` : ''}>${esc(opt.name)}</span>` : esc(text) + (age ? `<span class="nl-prop-age">${esc(age)}</span>` : '');
+    return `<span class="nl-c nl-prop nl-prop-${prop.type}" data-nl-cell="${esc(key)}"${hidden ? '' : ` data-np-cell="${esc(prop.id)}" title="${esc(prop.name)}${full ? ': ' + esc(full) : ''}"`}>${inner}</span>`;
   }
   // 머리 줄(PC·펼친 폴드만, 폰은 CSS가 숨김). 칸 오른쪽 금을 끌면 그 칸 너비(공용 col-resize.js, 서버 view_prefs.col_widths.notes, 화면 종류별). 마지막 칸은 금 없음.
   const LIST_COL_VARS = Object.fromEntries(['title', ...NOTE_COLS].map(k => [k, `--nl-w-${k}`]));
@@ -549,8 +551,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // 글이 잘려도 되는 칸(폴더·태그)은 좁은 목록 칸(폴드 펼침 두 칸)에서 저장한 폭·기본 폭보다 LIST_COL_SHRINK까지 줄어든다(그리드가 제목 최소 폭부터 채움).
   // 숫자 칸(수정일·첨부 등)은 머리 글자가 들어가는 제 폭 그대로. 칸 합이 그래도 넓으면 줄이 넘칠 뿐 제목이 0으로 사라지지 않는다.
   const LIST_COL_SHRINK = {folder:48, tags:48};
-  // NTP-표: 속성 칸은 종류마다 정한 폭(PROP_COL_WIDTH — 1단계는 끌어 바꾸지 않음, 설계 3-1의 너비는 다음 단계).
-  const colWidthOf = k => { const prop = propColId(k) ? listPropOf(k) : null; return prop ? `${PROP_COL_WIDTH[prop.type] || 96}px` : `var(--nl-w-${k},${LIST_COL_WIDTH[k]}px)`; };
+  // NTP-표: 속성 칸은 종류마다 정한 폭(propColWidth — 1단계는 끌어 바꾸지 않음, 설계 3-1의 너비는 다음 단계. 나이 표시 날짜는 조금 넓게).
+  const colWidthOf = k => { const prop = propColId(k) ? listPropOf(k) : null; return prop ? `${propColWidth(prop)}px` : `var(--nl-w-${k},${LIST_COL_WIDTH[k]}px)`; };
   const listColTrack = k => { const w = colWidthOf(k); return LIST_COL_SHRINK[k] ? `minmax(min(${LIST_COL_SHRINK[k]}px,${w}),${w})` : w; };
   // NOTE-제목칸폭: 사용자가 정한 제목 폭(--nl-w-title)은 minmax의 '상한'이 아니라 그 폭 그대로다(상한이면 폴더·태그 칸과 남는 자리를 나눠 가져 정한 폭까지 못 자란다).
   // 제목 칸은 오른쪽 칸들이 줄어들 수 있는 최소 폭(+칸 틈)을 남긴 자리까지만 자란다(그 이상은 화면 폭 상한 — 머리 줄 틀 고정을 지키려 가로로 넘기지 않는다). 정한 폭이 없으면 지금처럼 남는 폭 전부(minmax(최소, 1fr)).
@@ -1115,7 +1117,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const el = host.querySelector('[data-nl-prop-pop]'), box = el.querySelector('[data-nl-prop-box]');
     el.hidden = false;
     const state = {discard:false};
-    paintNoteProps(box, {entries:[{prop, value:note.props?.[prop.id] ?? null}], note, save: async props => {
+    paintNoteProps(box, {entries:[{prop, value:note.props?.[prop.id] ?? null}], note, taken:numberTakenFor(note), save: async props => {
       if (state.discard) return;
       try {
         const saved = await saveNoteProps(note.id, {props, version:note.updated_at}, rt);
@@ -1667,7 +1669,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const box = detail.querySelector('[data-note-props]'); if (!box || !selected) return;
     const note = selected, folderId = folderById(folderOf(note)) ? folderOf(note) : null;
     paintNoteProps(box, {entries: folderId ? noteProps(note, folderId, folders) : [], note, more: propsMoreId === note.id,
-      onMore: () => { propsMoreId = note.id; paintProps(); },
+      onMore: () => { propsMoreId = note.id; paintProps(); }, taken: numberTakenFor(note),
       save: async props => {
         try {
           const saved = await saveNoteProps(note.id, {props, version: note.updated_at}, rt);
@@ -2825,6 +2827,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
         catch { failed = true; }
       }
       if (!row && owner === scope()) row = await readNoteDoc(saved.id, rt).catch(() => null);
+      if (into && !failed && row?.updated_at && owner === scope()) row = await fillAutoNumbers(row, into);
     } finally { busy = false; }
     if (owner !== scope()) return;
     if (failed) folderSay(`노트는 저장했지만 '${folderName(into) || ''}' 폴더에 넣지 못했어요. 노트 ⋯의 [폴더로 옮기기]로 옮겨 주세요.`);
@@ -2833,6 +2836,19 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (openIt) open(row.id);
     if (!(openIt && selected?.id === row.id && splitOpen())) renderList(); // 두 칸에서 열었으면 open이 이미 한 번 그렸다
   }
+  // PLT-틀 번호(자동, 설계 docs/design/plants.md 3-2): 폴더(위 폴더에서 물려받은 칸 포함)에 '번호' 칸이 있으면 새 노트에 다음 번호(P-012)를 한 번 채운다.
+  //   다음 번호 = 그 칸을 가진 읽힌 노트 값 중 가장 큰 번호 + 1. 저장은 속성 줄과 같은 saveNoteProps(읽은 판 조건). 못 채우면 노트는 그대로 두고 한 줄 알림.
+  async function fillAutoNumbers(row, into) {
+    const autos = effectiveProps(into, folders).filter(p => p.type === 'autonum' && !row.props?.[p.id]);
+    if (!autos.length) return row;
+    const props = {...(row.props && typeof row.props === 'object' ? row.props : {})};
+    for (const p of autos) props[p.id] = nextNumber(p, numberValues(p, row.id));
+    try { const saved = await saveNoteProps(row.id, {props, version:row.updated_at}, rt); return {...row, ...saved}; }
+    catch { showToast('번호를 채우지 못했어요. 속성 줄에서 적어 주세요.'); return row; }
+  }
+  // 그 칸(id)을 가진 다른 노트 값들(목록에 읽힌 노트 — 휴지통 밖). 번호 겹침 막기·다음 번호가 같이 쓴다.
+  const numberValues = (prop, exceptId = null) => notes.filter(n => n.id !== exceptId).map(n => n.props?.[prop.id]).filter(v => typeof v === 'string');
+  const numberTakenFor = note => (prop, value) => numberTaken(value, numberValues(prop, note.id));
   // 목록 자료(notes)에 서버 줄 하나를 넣거나 바꾼다 — 새 노트를 목록에 올리는 길은 모두 이것 하나(그리기는 부른 쪽이 한 번).
   // reveal: 그 노트가 든 폴더까지 왼쪽 나무(openSet)를 펼치고, 오른쪽 칸이 그 위 폴더 안이면 그 사이 하위 폴더(paneOpen)도 펼친다.
   function takeNote(row, {reveal = false} = {}) {

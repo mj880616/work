@@ -119,3 +119,67 @@ test('표: 속성 칸 정렬 — 빈 값은 방향과 상관없이 맨 아래, �
   assert.deepEqual(sort(sel, ['o_b0000001', 'o_a0000001', 'o_gone0001'], 'asc'), ['o_a0000001', 'o_b0000001', 'o_gone0001']);
   assert.deepEqual(sort(txt, ['나', '가10', '가2'], 'asc'), ['가2', '가10', '나']);
 });
+
+// PLT-틀(요청 #4187, 설계 docs/design/plants.md 2-1·3-2): 번호(자동)·나이 표시·식물 틀.
+test('번호(자동): 같은 앞글자 + 숫자만 세어 가장 큰 번호 + 1, 자릿수 맞춤', () => {
+  const p = {id: 'p_num00001', name: '번호', type: 'autonum', prefix: 'P-', digits: 3};
+  assert.equal(m.nextNumber(p, []), 'P-001');
+  assert.equal(m.nextNumber(p, ['P-004', 'P-011', 'Q-099', '손으로', 'P-2', ' P-009 ']), 'P-012');
+  assert.equal(m.nextNumber({...p, prefix: undefined, digits: 2}, ['07', 'P-099']), '08');
+  assert.equal(m.nextNumber({...p, prefix: 'a.b'}, ['axb7', 'a.b3']), 'a.b004', '앞글자의 . 은 글자 그대로');
+  assert.equal(m.nextNumber(p, ['P-999']), 'P-1000', '자릿수를 넘으면 늘어남');
+  assert.equal(m.numberTaken('P-004', ['P-004']), true);
+  assert.equal(m.numberTaken(' P-004 ', ['P-004']), true);
+  assert.equal(m.numberTaken('P-005', ['P-004']), false);
+  assert.equal(m.numberTaken('', ['']), false);
+  assert.deepEqual(m.parseInput(p, ' P-012 '), {ok: true, value: 'P-012'});
+  assert.equal(m.formatValue(p, 'P-012'), 'P-012');
+});
+
+test('나이: 날짜부터 오늘까지(앞날·빈 값은 빈 글), 나이 표시가 켜진 날짜 칸만', () => {
+  assert.equal(m.ageText('2025-09-14', '2026-12-12'), '1년 2개월');
+  assert.equal(m.ageText('2025-09-12', '2026-12-12'), '1년 3개월');
+  assert.equal(m.ageText('2024-12-12', '2026-12-12'), '2년');
+  assert.equal(m.ageText('2026-07-10', '2026-12-12'), '5개월');
+  assert.equal(m.ageText('2026-12-01', '2026-12-12'), '11일');
+  assert.equal(m.ageText('2026-11-20', '2026-12-12'), '22일');
+  assert.equal(m.ageText('2026-12-12', '2026-12-12'), '오늘');
+  assert.equal(m.ageText('2026-12-13', '2026-12-12'), '');
+  assert.equal(m.ageText('', '2026-12-12'), '');
+  const d = {id: 'p_day00001', name: '심은 때', type: 'date'};
+  assert.equal(m.propAge({...d, age: true}, '2026-07-10', '2026-12-12'), '5개월');
+  assert.equal(m.propAge(d, '2026-07-10', '2026-12-12'), '');
+  assert.equal(m.seoulToday(new Date('2026-12-12T16:00:00Z')), '2026-12-13', '서울 자정 넘김');
+  assert.equal(m.propColWidth({...d, age: true}) > m.propColWidth(d), true);
+});
+
+test('칸 세트 검사: prefix·digits는 번호만, age는 날짜만(서버와 같은 규칙)', () => {
+  const ok = [P('p_num00001', '번호', 'autonum', {prefix: 'P-', digits: 3}), P('p_day00001', '심은 때', 'date', {age: true}), P('p_num00002', '번호2', 'autonum', {prefix: '', digits: 6})];
+  assert.equal(m.validateDef(ok), ok);
+  const bad = [P('p_aaaa1111', 'x', 'text', {prefix: 'P-'}), P('p_aaaa1111', 'x', 'number', {digits: 3}), P('p_aaaa1111', 'x', 'text', {age: true}),
+    P('p_aaaa1111', 'x', 'autonum', {prefix: 'ABCDEF'}), P('p_aaaa1111', 'x', 'autonum', {prefix: 'P -'}), P('p_aaaa1111', 'x', 'autonum', {digits: 7}),
+    P('p_aaaa1111', 'x', 'autonum', {digits: 0}), P('p_aaaa1111', 'x', 'autonum', {digits: 2.5}), P('p_aaaa1111', 'x', 'date', {age: 'yes'})];
+  for (const b of bad) assert.throws(() => m.validateDef([b]), /속성 칸/, JSON.stringify(b));
+  const {def, prop} = m.addProp([], 'autonum', rand);
+  assert.equal(prop.type, 'autonum'); assert.equal(prop.digits, 3); assert.equal(m.validateDef(def), def);
+  assert.equal(m.setPrefix(def, prop.id, ' P- ')[0].prefix, 'P-');
+  assert.equal('prefix' in m.setPrefix(m.setPrefix(def, prop.id, 'P-'), prop.id, '')[0], false);
+  assert.throws(() => m.setPrefix(def, prop.id, 'P 1'), /앞글자/);
+  const day = [P('p_day00001', '날', 'date')];
+  assert.equal(m.setAge(day, 'p_day00001', true)[0].age, true);
+  assert.equal('age' in m.setAge(m.setAge(day, 'p_day00001', true), 'p_day00001', false)[0], false);
+});
+
+test('식물 틀: 여섯 칸(번호 P-·나이 표시 날짜·장소 고르기·상태 다섯 항목·떠나보냄 = 끝), 지금 칸 뒤에 이어 붙임', () => {
+  const def = m.templateDef(null, 'plant', rand);
+  assert.deepEqual(def.map(p => [p.name, p.type]), [['번호', 'autonum'], ['종류', 'text'], ['심은 때', 'date'], ['장소', 'select'], ['상태', 'status'], ['문제', 'text']]);
+  assert.equal(def[0].prefix, 'P-'); assert.equal(def[0].digits, 3); assert.equal(def[2].age, true); assert.deepEqual(def[3].options, []);
+  assert.deepEqual(def[4].options.map(o => [o.name, o.group]), [['좋음', 'doing'], ['보통', 'doing'], ['나쁨', 'doing'], ['쉼', 'todo'], ['떠나보냄', 'done']]);
+  assert.equal(new Set(def.map(p => p.id)).size, 6);
+  const more = m.templateDef([P('p_keep0001', '메모', 'text'), P('p_gone0001', '옛', 'text', {removed: true})], 'plant', rand);
+  assert.equal(more.length, 8); assert.equal(more[0].id, 'p_keep0001'); assert.equal(more[1].removed, true);
+  assert.throws(() => m.templateDef(null, '없는 틀', rand), /틀/);
+  const full = Array.from({length: 18}, (_, i) => P('p_' + String(i).padStart(8, '0'), '칸' + i, 'text'));
+  assert.throws(() => m.templateDef(full, 'plant', rand), /20개/);
+  assert.ok(m.PROP_TYPES.includes('autonum')); assert.equal(m.PROP_TYPE_NAMES.autonum, '번호');
+});

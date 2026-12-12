@@ -4,8 +4,12 @@
 // 하위 폴더는 위 폴더 칸을 물려받고 자기 칸을 더한다(effectiveProps). 노트를 다른 폴더로 옮겨도 값은 지우지 않는다 — 새 폴더에 그 칸이 없으면
 // 보이지 않는 '숨은 값'으로 남고, 돌아오면 다시 보인다. 칸을 지우면(removed) 칸 세트에서만 빠지고 노트 값은 남아 되살리면 다시 보인다.
 // 서버 검사(supabase/migrations/20261211080000_note_properties.sql)와 같은 숫자를 쓴다.
-export const PROP_TYPES = ['date', 'select', 'status', 'check', 'number', 'text'];
-export const PROP_TYPE_NAMES = {date:'날짜', select:'선택', status:'상태', check:'체크', number:'숫자', text:'글'};
+// PLT-틀(요청 #4187, 설계 docs/design/plants.md 3-2, migration 20261212120000_note_props_autonum_age): 종류 '번호'(autonum — 앞글자 prefix 0~5자·
+//   자릿수 digits 1~6, 값은 'P-012' 같은 글)와 날짜 칸 '나이 표시'(age — 그날부터 오늘까지 '1년 3개월'을 화면이 계산, 저장하지 않음).
+export const PROP_TYPES = ['date', 'select', 'status', 'check', 'number', 'text', 'autonum'];
+export const PROP_TYPE_NAMES = {date:'날짜', select:'선택', status:'상태', check:'체크', number:'숫자', text:'글', autonum:'번호'};
+export const PREFIX_MAX = 5, DIGITS_MIN = 1, DIGITS_MAX = 6, DIGITS_DEFAULT = 3;
+const PREFIX_BAD = /[\s\p{Cc}]/u;
 export const PROP_LIMIT = 20, PROP_ALL_LIMIT = 40, OPTION_LIMIT = 30, NAME_MAX = 20, UNIT_MAX = 10, TEXT_MAX = 200, PROPS_BYTES = 16384;
 export const STATUS_GROUPS = ['todo', 'doing', 'done'];
 export const PROP_FOLD_AT = 6, PROP_FOLD_SHOW = 4; // 속성이 6개를 넘으면 처음 4개만 보이고 [속성 n개 더](설계 2-3)
@@ -45,8 +49,11 @@ export function validateDef(def) {
   const ids = new Set();
   for (const p of def) {
     if (!p || typeof p !== 'object' || Array.isArray(p) || !ID_RE.test(p.id) || ids.has(p.id) || !nameOk(p.name) || !PROP_TYPES.includes(p.type)) fail();
-    if (Object.keys(p).some(k => !['id', 'name', 'type', 'options', 'unit', 'removed'].includes(k))) fail();
+    if (Object.keys(p).some(k => !['id', 'name', 'type', 'options', 'unit', 'removed', 'prefix', 'digits', 'age'].includes(k))) fail();
     if ('removed' in p && typeof p.removed !== 'boolean') fail();
+    if ('prefix' in p && (p.type !== 'autonum' || typeof p.prefix !== 'string' || [...p.prefix].length > PREFIX_MAX || PREFIX_BAD.test(p.prefix))) fail();
+    if ('digits' in p && (p.type !== 'autonum' || !Number.isInteger(p.digits) || p.digits < DIGITS_MIN || p.digits > DIGITS_MAX)) fail();
+    if ('age' in p && (p.type !== 'date' || typeof p.age !== 'boolean')) fail();
     if ('unit' in p && (p.type !== 'number' || typeof p.unit !== 'string' || [...p.unit].length > UNIT_MAX)) fail();
     if ('options' in p) {
       if (!['select', 'status'].includes(p.type) || !Array.isArray(p.options) || p.options.length > OPTION_LIMIT) fail();
@@ -74,6 +81,7 @@ export function addProp(def, type, rand) {
   // '상태'는 처음 만들 때 세 묶음 항목 하나씩(설계 2-1 — 고르기와 같은 코드, 틀 하나 제공).
   if (type === 'status') p.options = [['할 일', 'todo', 1], ['진행', 'doing', 3], ['끝', 'done', 5]].reduce((opts, [name, group, color]) => [...opts, {id:newOptionId(opts, rand), name, color, group}], []);
   if (type === 'select') p.options = [];
+  if (type === 'autonum') p.digits = DIGITS_DEFAULT;
   return {def:[...list, p], prop:p};
 }
 const patch = (def, id, fn) => (Array.isArray(def) ? def : []).map(p => (p.id === id ? fn(p) : p));
@@ -86,6 +94,13 @@ export function setUnit(def, id, unit) {
   return patch(def, id, p => { const {unit:_, ...rest} = p; return u ? {...rest, unit:u} : rest; });
 }
 export const removeProp = (def, id) => patch(def, id, p => ({...p, removed:true}));
+// 번호 앞글자(빈 글이면 숫자만), 날짜 나이 표시 켜기·끄기.
+export function setPrefix(def, id, prefix) {
+  const v = String(prefix ?? '').trim();
+  if ([...v].length > PREFIX_MAX || PREFIX_BAD.test(v)) throw new Error(`앞글자는 띄어쓰기 없이 ${PREFIX_MAX}자까지예요.`);
+  return patch(def, id, p => { const {prefix:_, ...rest} = p; return v ? {...rest, prefix:v} : rest; });
+}
+export const setAge = (def, id, on) => patch(def, id, p => { const {age:_, ...rest} = p; return on ? {...rest, age:true} : rest; });
 export function restoreProp(def, id) {
   if (live(def).length >= PROP_LIMIT) throw new Error(`속성 칸은 ${PROP_LIMIT}개까지예요.`);
   return patch(def, id, p => { const {removed:_, ...rest} = p; return rest; });
@@ -153,8 +168,61 @@ export function parseInput(prop, raw) {
     const m = DAY_RE.exec(text); const d = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
     return d && d.toISOString().slice(0, 10) === text ? {ok:true, value:text} : {ok:false, message:'날짜를 확인해 주세요.'};
   }
-  if (prop.type === 'text') return [...text].length <= TEXT_MAX ? {ok:true, value:text} : {ok:false, message:`글은 ${TEXT_MAX}자까지예요.`};
+  if (prop.type === 'text' || prop.type === 'autonum') return [...text].length <= TEXT_MAX ? {ok:true, value:text} : {ok:false, message:`글은 ${TEXT_MAX}자까지예요.`};
   return {ok:true, value:text};
+}
+// PLT-틀 번호(자동): 같은 칸(id)을 가진 노트 값들에서 '앞글자 + 숫자'만 보고 가장 큰 숫자 + 1을 자릿수에 맞춰 돌려준다(P-012).
+//   다른 앞글자·손으로 쓴 글은 세지 않는다. 휴지통에 든 노트는 목록에 없으니 그 번호는 다시 나올 수 있다(설계 3-2 — 서버 채우기는 MCP-내것1).
+const reEsc = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export function nextNumber(prop, values = []) {
+  const prefix = prop?.prefix || '', digits = Number.isInteger(prop?.digits) ? prop.digits : DIGITS_DEFAULT;
+  const re = new RegExp(`^${reEsc(prefix)}(\\d+)$`);
+  let max = 0;
+  for (const v of values) { const m = typeof v === 'string' ? re.exec(v.trim()) : null; if (m) max = Math.max(max, Number(m[1])); }
+  return prefix + String(max + 1).padStart(digits, '0');
+}
+// 같은 번호가 이미 있나(앞뒤 띄어쓰기 무시). values = 그 칸의 다른 노트 값들.
+export const numberTaken = (value, values = []) => { const v = String(value ?? '').trim(); return !!v && values.some(x => typeof x === 'string' && x.trim() === v); };
+// PLT-틀 나이: 날짜(YYYY-MM-DD)부터 오늘(YYYY-MM-DD, 서울)까지. 1년 넘으면 '1년 3개월'·'2년', 1달 넘으면 '5개월', 그 안은 '12일'·'오늘'. 앞날·빈 값 = ''.
+export function ageText(day, today) {
+  const a = DAY_RE.exec(String(day || '')), b = DAY_RE.exec(String(today || ''));
+  if (!a || !b || day > today) return '';
+  let months = (+b[1] - +a[1]) * 12 + (+b[2] - +a[2]);
+  if (+b[3] < +a[3]) months -= 1;
+  if (months >= 12) { const y = Math.floor(months / 12), m = months % 12; return m ? `${y}년 ${m}개월` : `${y}년`; }
+  if (months >= 1) return `${months}개월`;
+  const days = Math.round((Date.UTC(+b[1], +b[2] - 1, +b[3]) - Date.UTC(+a[1], +a[2] - 1, +a[3])) / 86400000);
+  return days > 0 ? `${days}일` : '오늘';
+}
+// 오늘(서울) YYYY-MM-DD — 나이 계산 기준.
+export const seoulToday = (now = new Date()) => new Date(now.getTime() + 9 * 3600000).toISOString().slice(0, 10);
+
+// PLT-틀 칸 세트 틀(설계 1-1·2-1): 폴더 [속성 칸…] 창에서 칸이 없을 때 [틀로 시작 ▾]. 옷장 틀은 옷장 PR이 여기에 한 줄 더한다.
+// 고르기 항목 이름·색은 일반 낱말만(실제 장소 이름은 사람이 앱에서 더함). 상태 묶음: 떠나보냄 = 끝(done, 기본 거르기에서 빠짐), 쉼 = 할 일 묶음.
+export const PROP_TEMPLATES = [
+  {key:'plant', name:'식물', props:[
+    {name:'번호', type:'autonum', prefix:'P-', digits:3},
+    {name:'종류', type:'text'},
+    {name:'심은 때', type:'date', age:true},
+    {name:'장소', type:'select', options:[]},
+    {name:'상태', type:'status', options:[['좋음', 3, 'doing'], ['보통', 8, 'doing'], ['나쁨', 2, 'doing'], ['쉼', 5, 'todo'], ['떠나보냄', 7, 'done']]},
+    {name:'문제', type:'text'},
+  ]},
+];
+// 틀 하나로 새 칸 세트(지금 칸 세트 뒤에 이어 붙임 — 지운 칸은 그대로, id는 새로). 모르는 틀이면 throw.
+export function templateDef(def, key, rand) {
+  const t = PROP_TEMPLATES.find(x => x.key === key); if (!t) throw new Error('틀을 찾지 못했어요.');
+  let list = Array.isArray(def) ? [...def] : [];
+  if (live(list).length + t.props.length > PROP_LIMIT || list.length + t.props.length > PROP_ALL_LIMIT) throw new Error(`속성 칸은 ${PROP_LIMIT}개까지예요.`);
+  for (const src of t.props) {
+    const p = {id:newPropId(list, rand), name:src.name, type:src.type};
+    if (src.prefix) p.prefix = src.prefix;
+    if (src.digits) p.digits = src.digits;
+    if (src.age) p.age = true;
+    if (src.options) p.options = src.options.reduce((opts, [name, color, group]) => [...opts, {id:newOptionId(opts, rand), name, color, ...(src.type === 'status' ? {group} : {})}], []);
+    list = [...list, p];
+  }
+  return validateDef(list);
 }
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 // 화면 글자(칸 안·폰 작은 줄 같은 글): 날짜 12.18 (목) · 숫자 1,200,000원 · 체크 ✓ · 고르기 항목 이름. 빈 값·지운 항목 = ''.
@@ -170,6 +238,8 @@ export function formatValue(prop, value) {
   if (prop.type === 'select' || prop.type === 'status') return optionOf(prop, value)?.name || '';
   return String(value);
 }
+// 날짜 칸 나이 표시: 나이 글('1년 3개월') 또는 ''(나이 표시가 꺼졌거나 날짜가 없거나 앞날).
+export const propAge = (prop, value, today) => (prop?.type === 'date' && prop.age === true ? ageText(value, today) : '');
 export const optionOf = (prop, value) => (prop.options || []).find(o => o.id === value) || null;
 // 노트에 보일 속성 줄: 지금 폴더의 칸과 그 값(숨은 값은 빠짐).
 export const noteProps = (note, folderId, folders) => effectiveProps(folderId, folders).map(prop => ({prop, value:note?.props?.[prop.id] ?? null}));
@@ -178,7 +248,9 @@ export const noteProps = (note, folderId, folders) => effectiveProps(folderId, f
 //   cols = 보일 속성 칸 id(차례는 칸 세트 차례, 없으면 모두), sort = {key, dir}(key = 공통 칸 정렬 열쇠 또는 'p:' + 속성 id). 화면 없는 계산.
 export const propColKey = id => 'p:' + id;
 export const propColId = key => (typeof key === 'string' && /^p:p_[A-Za-z0-9]{8}$/.test(key) ? key.slice(2) : null);
-export const PROP_COL_WIDTH = {date:84, select:96, status:84, check:48, number:96, text:140};
+export const PROP_COL_WIDTH = {date:84, select:96, status:84, check:48, number:96, text:140, autonum:72};
+// 나이를 함께 보이는 날짜 칸은 조금 넓게(날짜 + 나이 한 줄).
+export const propColWidth = prop => (prop?.type === 'date' && prop.age === true ? 136 : PROP_COL_WIDTH[prop?.type] || 96);
 export function tableProps(folderId, folders, view) {
   const all = effectiveProps(folderId, folders), cols = Array.isArray(view?.cols) ? view.cols : null;
   return cols ? all.filter(p => cols.includes(p.id)) : all;

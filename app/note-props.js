@@ -5,9 +5,12 @@
 // ② 폴더 ⋯ [속성 칸…] 창: 폰·폴드 = 아래에서 올라오는 판(bottom-sheet.js), PC = 작은 떠 있는 창. 칸 줄(⠿ 끌어 차례·이름·종류·지우기) + [+ 속성],
 //    고르기·상태는 항목(색 점·이름·상태 묶음·빼기) + [+ 항목], 맨 아래 '지운 칸 n'에서 되살림. 고칠 때마다 서버 함수로 바로 저장(실패하면 앞 칸 세트 그대로).
 //    위 폴더에서 물려받은 칸은 흐린 줄로 보이기만 한다(고치기는 그 폴더에서).
+// PLT-틀(요청 #4187, 설계 docs/design/plants.md 2-1·3-2): 종류 '번호'(자동 — 새 노트에 부르는 쪽이 다음 번호를 채움, 고칠 수 있고 같은 번호는 막음)와
+//    날짜 칸 '나이 표시'(값 옆에 '· 1년 3개월'). 칸이 없는 폴더의 창에는 [틀로 시작 ▾](식물 등 PROP_TEMPLATES).
 // 계산은 note-props-model.mjs 한 곳. 기기 저장 없음.
 import {PROP_TYPES, PROP_TYPE_NAMES, PROP_FOLD_AT, PROP_FOLD_SHOW, STATUS_GROUPS, NAME_MAX, UNIT_MAX, TEXT_MAX, effectiveProps, ownProps, removedProps, validateDef,
-  addProp, renameProp, setUnit, removeProp, restoreProp, moveProp, placeProp, addOption, renameOption, colorOption, groupOption, removeOption, setValue, parseInput, optionOf} from './note-props-model.mjs';
+  addProp, renameProp, setUnit, removeProp, restoreProp, moveProp, placeProp, addOption, renameOption, colorOption, groupOption, removeOption, setValue, parseInput, optionOf,
+  PREFIX_MAX, setPrefix, setAge, propAge, seoulToday, PROP_TEMPLATES, templateDef} from './note-props-model.mjs';
 import {openBottomSheet, sheetWide} from './bottom-sheet.js';
 import {placeAnchored, clearAnchored} from './anchored-popup.js';
 import {createDragGhost} from './drag-ghost.js';
@@ -19,9 +22,11 @@ const GROUP_NAMES = {todo:'할 일', doing:'진행', done:'끝'};
 const numberText = value => (typeof value === 'number' ? value.toLocaleString('ko-KR', {maximumFractionDigits:10}) : '');
 
 // ① 노트 열기 속성 줄 ------------------------------------------------------------------------------------------
-function controlHtml(prop, value) {
+const ageHtml = (prop, value, today) => (prop.type === 'date' && prop.age === true ? `<span class="np-age" data-np-age>${esc(propAge(prop, value, today))}</span>` : '');
+function controlHtml(prop, value, today = seoulToday()) {
   const id = esc(prop.id), label = esc(prop.name);
-  if (prop.type === 'date') return `<input type="date" class="np-in np-date" data-np-in="${id}" value="${esc(typeof value === 'string' ? value : '')}" aria-label="${label}">`;
+  if (prop.type === 'date') return `<input type="date" class="np-in np-date" data-np-in="${id}" value="${esc(typeof value === 'string' ? value : '')}" aria-label="${label}">${ageHtml(prop, value, today)}`;
+  if (prop.type === 'autonum') return `<input type="text" class="np-in np-text np-autonum" data-np-in="${id}" value="${esc(typeof value === 'string' ? value : '')}" maxlength="${TEXT_MAX}" aria-label="${label}" autocomplete="off" spellcheck="false">`;
   if (prop.type === 'check') return `<input type="checkbox" class="np-check" data-np-in="${id}"${value === true ? ' checked' : ''} aria-label="${label}">`;
   if (prop.type === 'number') return `<input type="text" inputmode="decimal" class="np-in np-num" data-np-in="${id}" value="${esc(numberText(value))}" aria-label="${label}" autocomplete="off">${prop.unit ? `<span class="np-unit">${esc(prop.unit)}</span>` : ''}`;
   if (prop.type === 'text') return `<input type="text" class="np-in np-text" data-np-in="${id}" value="${esc(typeof value === 'string' ? value : '')}" maxlength="${TEXT_MAX}" aria-label="${label}" autocomplete="off">`;
@@ -32,21 +37,21 @@ function controlHtml(prop, value) {
 // entries: [{prop, value}] (note-props-model noteProps). 빈 배열이면 ''(속성 줄 없음).
 export function notePropsHtml(entries, {more = false} = {}) {
   if (!entries.length) return '';
-  const fold = entries.length > PROP_FOLD_AT && !more, shown = fold ? entries.slice(0, PROP_FOLD_SHOW) : entries;
-  const rows = shown.map(({prop, value}) => `<div class="np-row" data-np="${esc(prop.id)}" data-np-type="${prop.type}"><span class="np-name">${esc(prop.name)}</span><span class="np-val">${controlHtml(prop, value)}</span></div>`).join('');
+  const fold = entries.length > PROP_FOLD_AT && !more, shown = fold ? entries.slice(0, PROP_FOLD_SHOW) : entries, today = seoulToday();
+  const rows = shown.map(({prop, value}) => `<div class="np-row" data-np="${esc(prop.id)}" data-np-type="${prop.type}"><span class="np-name">${esc(prop.name)}</span><span class="np-val">${controlHtml(prop, value, today)}</span></div>`).join('');
   return `${rows}${fold ? `<button type="button" class="row-act np-more" data-np-more>속성 ${entries.length - PROP_FOLD_SHOW}개 더</button>` : ''}`;
 }
 // 속성 줄 한 덩어리를 그리고 고침을 받는다. 같은 상자에 다시 불러도 듣기는 한 번(on* 칸에 둔다).
-// opts: {entries, note, save(props) → Promise(저장 성공이면 끝, 실패면 throw), more, onMore()}
+// opts: {entries, note, save(props) → Promise(저장 성공이면 끝, 실패면 throw), more, onMore(), taken(prop, value) → 참이면 '이미 있는 번호'(번호 칸만)}
 // 저장 중에 다른 칸을 또 고치면(빠른 연속 고침) 버리지 않고 줄 세운다: 앞 저장이 끝나면 그때의 노트(부르는 쪽이 다시 그리며 넘긴 note — 새 판·앞 값 포함)
 // 위에 이어서 저장한다. 줄 선 값은 다시 그려도 칸에 그대로 보인다. 상태는 box 한 곳(다시 그려도 같은 box)에 둔다.
 // 앞 저장이 실패하면(그사이 바뀜 등) 줄 선 값도 버린다 — 부르는 쪽이 알리고 저장된 값으로 다시 그린다.
-export function paintNoteProps(box, {entries, note, save, more = false, onMore = () => {}}) {
+export function paintNoteProps(box, {entries, note, save, more = false, onMore = () => {}, taken = () => false}) {
   if (!box) return;
   const html = notePropsHtml(entries, {more});
   box.innerHTML = html; box.hidden = !html;
   const st = box._np || (box._np = {saving: false, queue: new Map(), inflight: new Map()});
-  st.note = note; st.save = save; st.entries = entries;
+  st.note = note; st.save = save; st.entries = entries; st.taken = taken;
   if (!html) { st.queue.clear(); return; }
   const propOf = id => st.entries.find(e => e.prop.id === id)?.prop || null;
   const showTag = (input, prop, value) => {
@@ -76,6 +81,8 @@ export function paintNoteProps(box, {entries, note, save, more = false, onMore =
     if (prop.type === 'check') value = input.checked ? true : null;
     else if (prop.type === 'select' || prop.type === 'status') value = input.value || null;
     else { const r = parseInput(prop, input.value); if (!r.ok) { input.setCustomValidity(r.message); input.reportValidity(); return; } input.setCustomValidity(''); value = r.value; }
+    if (prop.type === 'autonum' && value !== null && st.taken(prop, value)) { input.setCustomValidity('이미 있는 번호예요.'); input.reportValidity(); return; }
+    if (prop.type === 'date' && prop.age === true) { const age = input.parentElement?.querySelector('[data-np-age]'); if (age) age.textContent = propAge(prop, value, seoulToday()); }
     // 비교 기준: 줄 선 값 → 지금 저장 중인 값 → 노트 값(같은 값 change가 두 번 와도 두 번 저장하지 않게).
     const before = st.queue.has(prop.id) ? st.queue.get(prop.id) : st.inflight.has(prop.id) ? st.inflight.get(prop.id) : st.note.props?.[prop.id] ?? null;
     if (before === value || (before === null && value === null)) { if (prop.type === 'number') input.value = numberText(before); return; }
@@ -102,10 +109,13 @@ function editorHtml(folder, folders) {
     const group = p.type === 'status' ? `<select class="np-ed-group" data-np-ed-group="${key}" aria-label="${esc(o.name)} 묶음">${STATUS_GROUPS.map(g => `<option value="${g}"${o.group === g ? ' selected' : ''}>${GROUP_NAMES[g]}</option>`).join('')}</select>` : '';
     return `<div class="np-ed-opt" data-np-ed-opt="${key}">${swatchHtml({color:`var(--ds-folder-${o.color || 1}-tag)`, label:`${o.name} 색 바꾸기`, shape:'round', attrs:{'data-np-ed-color':`${p.id}:${o.id}`, title:'색 바꾸기'}})}<input class="np-ed-in" data-np-ed-opt-name="${key}" value="${esc(o.name)}" maxlength="${NAME_MAX}" aria-label="항목 이름" autocomplete="off">${group}<button type="button" class="icon-btn np-ed-x" data-np-ed-opt-remove="${key}" aria-label="${esc(o.name)} 빼기" title="빼기">✕</button></div>`;
   }).join('');
-  const ownRows = own.map(p => `<div class="np-ed-row" data-np-ed-row="${esc(p.id)}"><div class="np-ed-line"><span class="np-ed-grip" data-np-ed-grip="${esc(p.id)}" title="끌어서 차례 바꾸기 (Alt+↑↓)" aria-hidden="true">⠿</span><input class="np-ed-in np-ed-name" data-np-ed-name="${esc(p.id)}" value="${esc(p.name)}" maxlength="${NAME_MAX}" aria-label="속성 이름 (Alt+↑↓로 차례)" autocomplete="off"><span class="np-ed-type">${PROP_TYPE_NAMES[p.type]}</span>${p.type === 'number' ? `<input class="np-ed-in np-ed-unit" data-np-ed-unit="${esc(p.id)}" value="${esc(p.unit || '')}" maxlength="${UNIT_MAX}" placeholder="단위" aria-label="단위" autocomplete="off">` : ''}<button type="button" class="icon-btn np-ed-x" data-np-ed-remove="${esc(p.id)}" aria-label="${esc(p.name)} 삭제" title="삭제">✕</button></div>${p.type === 'select' || p.type === 'status' ? `<div class="np-ed-opts">${optRows(p)}<button type="button" class="row-act" data-np-ed-opt-add="${esc(p.id)}">+ 항목</button></div>` : ''}</div>`).join('');
+  const extra = p => p.type === 'number' ? `<input class="np-ed-in np-ed-unit" data-np-ed-unit="${esc(p.id)}" value="${esc(p.unit || '')}" maxlength="${UNIT_MAX}" placeholder="단위" aria-label="단위" autocomplete="off">`
+    : p.type === 'autonum' ? `<input class="np-ed-in np-ed-unit" data-np-ed-prefix="${esc(p.id)}" value="${esc(p.prefix || '')}" maxlength="${PREFIX_MAX}" placeholder="앞글자" aria-label="번호 앞글자" autocomplete="off" spellcheck="false">`
+    : p.type === 'date' ? `<label class="np-ed-age"><input type="checkbox" class="np-check" data-np-ed-age="${esc(p.id)}"${p.age === true ? ' checked' : ''}>나이</label>` : '';
+  const ownRows = own.map(p => `<div class="np-ed-row" data-np-ed-row="${esc(p.id)}"><div class="np-ed-line"><span class="np-ed-grip" data-np-ed-grip="${esc(p.id)}" title="끌어서 차례 바꾸기 (Alt+↑↓)" aria-hidden="true">⠿</span><input class="np-ed-in np-ed-name" data-np-ed-name="${esc(p.id)}" value="${esc(p.name)}" maxlength="${NAME_MAX}" aria-label="속성 이름 (Alt+↑↓로 차례)" autocomplete="off"><span class="np-ed-type">${PROP_TYPE_NAMES[p.type]}</span>${extra(p)}<button type="button" class="icon-btn np-ed-x" data-np-ed-remove="${esc(p.id)}" aria-label="${esc(p.name)} 삭제" title="삭제">✕</button></div>${p.type === 'select' || p.type === 'status' ? `<div class="np-ed-opts">${optRows(p)}<button type="button" class="row-act" data-np-ed-opt-add="${esc(p.id)}">+ 항목</button></div>` : ''}</div>`).join('');
   const inhRows = inherited.map(p => `<div class="np-ed-row is-inherited" data-np-ed-inherited="${esc(p.id)}"><div class="np-ed-line"><span class="np-ed-name-text">${esc(p.name)}</span><span class="np-ed-type">${PROP_TYPE_NAMES[p.type]} · ${parentName(p.from)}에서</span></div></div>`).join('');
   const goneRows = gone.map(p => `<div class="np-ed-row is-gone"><div class="np-ed-line"><span class="np-ed-name-text">${esc(p.name)}</span><span class="np-ed-type">${PROP_TYPE_NAMES[p.type]}</span><button type="button" class="row-act" data-np-ed-restore="${esc(p.id)}">되살리기</button></div></div>`).join('');
-  return `<div class="np-ed" data-np-ed><p class="np-ed-head">속성 칸 · ${esc(folder.name)}</p>${inhRows}<div class="np-ed-list" data-np-ed-list>${ownRows}</div>${!own.length && !inherited.length ? emptyHtml('속성 칸 없음') : ''}<div class="np-ed-add" role="group" aria-label="속성 더하기"><span class="np-ed-add-label">+ 속성</span>${PROP_TYPES.map(t => `<button type="button" class="ds-chip" data-np-ed-add="${t}">${PROP_TYPE_NAMES[t]}</button>`).join('')}</div>${gone.length ? `<details class="np-ed-gone"><summary>삭제한 칸 ${gone.length}</summary>${goneRows}</details>` : ''}</div>`;
+  return `<div class="np-ed" data-np-ed><p class="np-ed-head">속성 칸 · ${esc(folder.name)}</p>${inhRows}<div class="np-ed-list" data-np-ed-list>${ownRows}</div>${!own.length && !inherited.length ? emptyHtml('속성 칸 없음') : ''}<div class="np-ed-add" role="group" aria-label="속성 더하기"><span class="np-ed-add-label">+ 속성</span>${PROP_TYPES.map(t => `<button type="button" class="ds-chip" data-np-ed-add="${t}">${PROP_TYPE_NAMES[t]}</button>`).join('')}</div>${own.length ? '' : `<select class="np-ed-tpl" data-np-ed-tpl aria-label="틀로 시작"><option value="" selected>틀로 시작</option>${PROP_TEMPLATES.map(t => `<option value="${esc(t.key)}">${esc(t.name)}</option>`).join('')}</select>`}${gone.length ? `<details class="np-ed-gone"><summary>삭제한 칸 ${gone.length}</summary>${goneRows}</details>` : ''}</div>`;
 }
 // 줄을 지운 뒤 초점 자리: 다음 줄 → 없으면 이전 줄 → 없으면 '더하기' 단추(칸은 [+ 속성] 첫 칩, 항목은 그 칸 [+ 항목]).
 const neighbor = (ids, id) => { const i = ids.indexOf(id); return i < 0 ? null : (ids[i + 1] ?? ids[i - 1] ?? null); };
@@ -159,6 +169,9 @@ export function openPropsEditor({folder, folders, trigger = null, save, onError 
     const d = el.dataset;
     if (d.npEdName) { const next = step(() => renameProp(def, d.npEdName, el.value)); if (next) void apply(next); return; }
     if (d.npEdUnit) { const next = step(() => setUnit(def, d.npEdUnit, el.value)); if (next) void apply(next); return; }
+    if (d.npEdPrefix) { const next = step(() => setPrefix(def, d.npEdPrefix, el.value)); if (next) void apply(next); return; }
+    if (d.npEdAge) { void apply(setAge(def, d.npEdAge, el.checked), `[data-np-ed-age="${d.npEdAge}"]`); return; }
+    if ('npEdTpl' in d) { const key = el.value; el.value = ''; if (!key) return; const next = step(() => templateDef(def, key)); if (next) void apply(next, '[data-np-ed-name]'); return; }
     if (d.npEdOptName) { const [id, oid] = d.npEdOptName.split(':'); const next = step(() => renameOption(def, id, oid, el.value)); if (next) void apply(next); return; }
     if (d.npEdGroup) { const [id, oid] = d.npEdGroup.split(':'); void apply(groupOption(def, id, oid, el.value)); }
   };
@@ -199,7 +212,7 @@ export function openPropsEditor({folder, folders, trigger = null, save, onError 
     if (target) void apply(placeProp(def, id, target, where));
   };
   const listen = panel => {
-    panel.addEventListener('change', e => { const el = e.target.closest?.('[data-np-ed-name],[data-np-ed-unit],[data-np-ed-opt-name],[data-np-ed-group]'); if (el) onChange(el); });
+    panel.addEventListener('change', e => { const el = e.target.closest?.('[data-np-ed-name],[data-np-ed-unit],[data-np-ed-prefix],[data-np-ed-age],[data-np-ed-tpl],[data-np-ed-opt-name],[data-np-ed-group]'); if (el) onChange(el); });
     panel.addEventListener('keydown', onKey);
     panel.addEventListener('pointerdown', onDown); panel.addEventListener('pointermove', onMove);
     panel.addEventListener('pointerup', onUp); panel.addEventListener('pointercancel', endDrag);
