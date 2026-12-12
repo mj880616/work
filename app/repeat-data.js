@@ -1,6 +1,6 @@
 // HAB-홈(요청 4184): '꾸준히' 표(migration 20261212110000_repeat_tracks) 읽기·쓰기 한 곳. 기존 owner-RLS REST 길(rt.api)만 쓴다.
 // 기기 저장 없음. 표가 아직 없으면(DB 적용 전, 404·PGRST205) {missing:true}를 돌려주고 화면은 칸을 그리지 않는다.
-// 지우기: 꾸준히 항목은 지우지 않고 보관(archived_at). '했음'은 풀기 = 그 줄 지우기(설계 2절).
+// 그만 챙기기 = 보관(archived_at, 기록 남음). [삭제] = 휴지통(trashTrack, 아래). '했음'은 풀기 = 그 줄 지우기(설계 2절).
 const wsId = rt => { const id = rt.context.read()?.workspace?.id; if (!id) throw new Error('작업공간을 확인하지 못했어요.'); return id; };
 const enc = encodeURIComponent;
 export const TRACK_FIELDS = 'id,name,shape,cadence,per_week,weekdays,fields,remind_at,in_review,sort,archived_at,created_at,updated_at';
@@ -35,6 +35,15 @@ export async function reshapeTrack(id, {updatedAt, shape, value, trash = null, r
     p_weekdays: value.weekdays ?? null, p_fields: value.fields || {}, p_trash: trash, p_restore_at: restoreAt};
   const r = await rt.api('/rest/v1/rpc/app_repeat_track_reshape', {method: 'POST', body});
   if (!r || typeof r !== 'object' || !['ok', 'confirm', 'stale'].includes(r.status)) throw new Error('꾸준히 모양을 바꾸지 못했어요.');
+  return r;
+}
+// HAB-지우기(요청 4285): [삭제] = 서버 함수 하나(app_repeat_track_trash, migration 20261213030000). 주인·살아 있는 항목만 서버가 확인하고,
+// 그 항목과 딸린 '했음'·기록 줄이 함께 앱 휴지통으로 숨는다. 되살리기·영구 삭제는 공용 휴지통 길(trash-rpc.js, 종류 'repeat_track').
+// 돌려줌: {ok:true, kind:'repeat_track', id, deleted_at}.
+export const REPEAT_TRASH_KIND = 'repeat_track';
+export async function trashTrack(id, rt = window.KPTURuntime) {
+  const r = await rt.api('/rest/v1/rpc/app_repeat_track_trash', {method: 'POST', body: {p_track_id: id}, singleFlight: false});
+  if (!r || r.ok !== true || r.id !== id) throw new Error('꾸준히를 삭제하지 못했어요.');
   return r;
 }
 // 고칠 수 있는 칸만(모양은 위 reshapeTrack만 — 표 칸 권한이 없다).
