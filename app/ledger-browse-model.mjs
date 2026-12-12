@@ -332,29 +332,6 @@ export function capList(rows, { expanded = false, openId = null, fromEnd = false
   return { shown: fromEnd ? list.slice(list.length - first) : list.slice(0, first), hidden: cut.length };
 }
 // ---------- 원문 단위로 틀림 처리(설계 2.4 · 6.5): 통화 지우기 확인의 [원장에서도 틀림으로] ----------
-// 한 원문에서 나온 자동 기록 중 그 원문만 근거인 기록(활성)의 원장 ID. 다른 근거도 있는 기록은 남긴다(수정 요청에 '근거 떼기'가 없음).
-// recordSources = [{record_id, source_id}] (그 기록들의 근거 전부), records = [{id, ledger_id, validity}].
-export function soleSourceRecords(sourceIds, recordSources, records) {
-  const mine = new Set(sourceIds), by = new Map();
-  for (const r of Array.isArray(recordSources) ? recordSources : []) {
-    if (!r || !UUID.test(String(r.record_id)) || !UUID.test(String(r.source_id))) continue;
-    (by.get(r.record_id) || by.set(r.record_id, new Set()).get(r.record_id)).add(r.source_id);
-  }
-  const out = [];
-  for (const rec of Array.isArray(records) ? records : []) {
-    if (!rec || !['current', 'needs_check'].includes(rec.validity) || !/^[A-Z]{2,6}-[0-9]{4,6}$/.test(String(rec.ledger_id || ''))) continue;
-    const srcs = by.get(rec.id);
-    if (srcs && srcs.size > 0 && [...srcs].every(id => mine.has(id))) out.push(rec.ledger_id);
-  }
-  return out;
-}
-export const SOURCE_RETIRE_MAX = 20; // app_apply_ledger_fix 한 요청의 항목 수 상한
-export function sourceRetireRequest(ledgerIds) {
-  const ids = [...new Set((Array.isArray(ledgerIds) ? ledgerIds : []).filter(v => /^[A-Z]{2,6}-[0-9]{4,6}$/.test(String(v))))];
-  if (!ids.length || ids.length > SOURCE_RETIRE_MAX) return null;
-  return { format: 'kptu-ledger-fix', version: 1, received_from: 'user', items: ids.map(target => ({ target, do: 'retire', reason: '원문(통화)을 삭제하면서 함께 틀린 기록으로 표시' })) };
-}
-
 // FEAT-1029묶음 ⑥ 결정 변경 이력(설계 docs/design/feature-bundle-1029.md 6절, 명진 결정 10/29): 상세 맨 아래 접힌 '이전 결정 n ▸'.
 // 원장 고치기(app_apply_ledger_fix replace)가 남긴 '대체됨' 기록(validity=superseded, superseded_by=새 기록)을 거꾸로 따라간다.
 // 6-① 결정이 아닌 기록(약속·일어난 일 등)도 같은 방식으로 '이전 기록 n'. 6-② 같은 주제의 다른 결정은 섞지 않고 따로 한 줄.

@@ -209,6 +209,37 @@ for (const width of [1280, 390]) test(`휴지통 줄은 얇고 단추에 테두�
   expect(f.errors).toEqual([]);
 });
 
+// TRH1(이슈 4206번 "휴지통 비우기를 그 윗줄로 올리면 딱 좋겠네"): [휴지통 비우기]는 머리 줄('‹ 휴지통 N' — 폰 .ft-focus-head, PC .nxt-head)
+// 오른쪽 끝에 있고, 따로 한 줄을 차지하지 않는다. 제목·개수와 겹치지 않고 상자 안에 있다. 고르는 중이면 머리 단추는 없다.
+for (const width of [412, 1280]) test(`TRH1 [휴지통 비우기]는 머리 줄 오른쪽 끝 — 따로 한 줄 없음 (${width})`, async ({ page }) => {
+  const f = await fixture(page, width, { trashed: ['t1', 't2'] });
+  await (width < 761 ? page.locator('#noteRows [data-nx-trash-item]').tap() : page.locator('[data-nx-tree] [data-nx-trash-item]').click());
+  const box = page.locator('[data-nx-trash]');
+  await expect(box.locator('[data-tr-row]')).toHaveCount(2);
+  const head = box.locator(width < 761 ? '.ft-focus-head' : '.nxt-head');
+  const btn = box.locator('[data-nxt-empty-all]');
+  await expect(btn).toHaveCount(1);
+  await expect(head.locator('[data-nxt-empty-all]')).toHaveCount(1);
+  await expect(box.locator('.nxt-bar')).toHaveCount(0);
+  const g = await box.evaluate((el, narrow) => {
+    const r = e => e.getBoundingClientRect();
+    const h = el.querySelector(narrow ? '.ft-focus-head' : '.nxt-head'), b = el.querySelector('[data-nxt-empty-all]');
+    const name = el.querySelector(narrow ? '.ft-focus-name' : '.nxt-head b'), num = el.querySelector(narrow ? '.ft-focus-head .ft-num' : '.nxt-n');
+    const hb = r(h), bb = r(b), nb = r(name), cb = r(num), xb = r(el);
+    return { inHead: bb.top >= hb.top - 1 && bb.bottom <= hb.bottom + 1, right: Math.round(hb.right - bb.right), afterName: bb.left >= nb.right, afterNum: bb.left >= cb.right,
+      inBox: bb.right <= xb.right + 0.5 };
+  }, width < 761);
+  expect(g.inHead).toBe(true);
+  expect(g.right).toBeLessThanOrEqual(16);
+  expect(g.afterName).toBe(true);
+  expect(g.afterNum).toBe(true);
+  expect(g.inBox).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  // 머리 줄 다음 첫 줄은 '30일 지나면 저절로 삭제돼요' 안내(비우기 단추 줄이 끼지 않는다).
+  await expect(box.locator('[data-tr-auto] + [data-nxt-empty-all], [data-tr-auto] + div > [data-nxt-empty-all]')).toHaveCount(0);
+  expect(f.errors).toEqual([]);
+});
+
 // C15 휴지통 우클릭(이슈 3636번 '휴지통을 우클릭하면 [휴지통 비우기] 한 줄만'): PC 나무 '휴지통 N' 줄·휴지통 칸 어디를 우클릭해도
 // 공용 줄 메뉴에 항목 하나 [휴지통 비우기]. 고르면 머리 [휴지통 비우기]와 같은 확인(되돌릴 수 없음) → 취소면 그대로, 확인이면 모두 영구 삭제.
 // 빈 휴지통은 흐린 줄, 누르면 '휴지통 비어 있음' 한 줄. Shift+F10(C5)도 같은 메뉴.

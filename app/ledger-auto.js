@@ -6,7 +6,7 @@
 // - 화면이 가려지거나 닫히면 기다리던 묶음을 keepalive 요청으로 바로 보낸다.
 // - 서버가 배포 전(unsupported_kind·404)이거나 DB 함수가 없으면(ledger_not_ready) 이 탭에서는 끄고 조용히 넘어간다(console 한 줄).
 //   저장 흐름은 이 모듈과 무관하게 이미 끝났다(구독자는 저장 결과를 바꾸지 못함).
-// - 원장이 바뀌면 kptu:ledger-changed(목록 다시 읽기)와 KPTULedgerExport.changed()(Drive 사본 자동 갱신 예약)를 알린다.
+// - 원장이 바뀌면 kptu:ledger-changed를 알린다. Claude용 원장 Drive 사본은 2026-12-12 사용자 결정으로 없앴다(Claude 연결이 원장을 직접 읽고, 원장은 WORK ON+ 백업에 들어 있다).
 // 상태는 이 탭 메모리에만 있다(브라우저 저장소 없음).
 import { affectsLedger, callsRunDue, createAutoBatcher, START_DELAY_MS } from './ledger-auto-model.mjs';
 import { callAiAssist, AI_SUMMARY_PATH } from './basket-ai-summary.js';
@@ -34,7 +34,6 @@ function install(win) {
     log: line => console.warn(line),
     onDone: () => {
       try { win.dispatchEvent(new CustomEvent('kptu:ledger-changed', { detail: { source: 'auto' } })); } catch { /* 목록 다시 읽기는 다음 열기에 */ }
-      win.KPTULedgerExport?.changed?.();
     },
   });
   // 통화 메뉴를 열어 목록을 읽은 뒤: 이 탭이 마지막으로 부른 뒤 저장된 통화가 있으면 한 번(하루 상한은 서버가 지킨다).

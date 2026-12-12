@@ -110,6 +110,9 @@ test('excluded forever: no function names diary, basket, work journal, call, tra
     // TRASH-사업기록 ②(20261212003000_project_record_trash_db): 같은 되돌리기 함수를 같은 서명·같은 권한으로 바꿔 사업 기록 줄 '만들기' 되돌리기를 휴지통으로
     // (시험은 tests/auth-handoff/project-record-trash-db.test.mjs). 새 app_mcp_ 함수는 만들지 않는다.
     && f !== '20261212003000_project_record_trash_db.sql'
+    // MCX 열기(20261212130000_mcp_claude_open_all, 사용자 결정 2026-12-12 "모든 곳 / 다 열어"): 이 1판의 '영영 빼기'(가족·AI 제외·원장 S2 가림)를 풀고 원장·통화·가족 줄 쓰기를 더함
+    // (시험은 tests/security/mcp-claude-open-all-migration.test.mjs·tests/auth-handoff/mcp-claude-write-db.test.mjs MCX 절). 이 시험은 1판 파일 원문만 본다.
+    && f !== '20261212130000_mcp_claude_open_all.sql'
     && /function (public|private)\.app_mcp_/.test(readFileSync(`supabase/migrations/${f}`, 'utf8')));
   assert.deepEqual(others, []);
 });

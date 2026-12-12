@@ -89,19 +89,20 @@ for (const vp of [{ name: '폰 390', width: 390, height: 844 }, { name: '폴드 
   test.describe(`PHOTO-폰폴더나무 ${vp.name}`, () => {
     test.use({ viewport: { width: vp.width, height: vp.height }, userAgent: ANDROID, hasTouch: true, isMobile: true });
 
-    test('경로로 나무: 묶음 줄 A(장수 비움, 펼친 채) › B › C 들여쓰기, D는 맨 위 · 줄 수는 처음부터 그대로', async ({ page }) => {
+    test('경로로 나무: 묶음 줄 A(장수 = 하위 합계, 펼친 채) › B › C 들여쓰기, D는 맨 위 · 줄 수는 처음부터 그대로', async ({ page }) => {
       const { state } = await fixture(page, BASE);
       await openFolders(page);
-      await expect.poll(() => shape(page)).toEqual([['A/', '0', '', true], [AB, '1', '1', false], [D, '0', '1', false]]);
+      // PHOTO-폴더장수합계(요청 4223번): 장수 = 그 폴더 + 하위 합계 — 묶음 줄 A는 B·C 합 2, B는 B 1 + C 1 = 2.
+      await expect.poll(() => shape(page)).toEqual([['A/', '0', '2', true], [AB, '1', '2', false], [D, '0', '1', false]]);
       expect(await page.evaluate(() => window.__pfCounts)).toEqual([3]);
       // B 누르기 = 그 자리 펼치기: 하위 C(깊이 2) + B 처음 몇 장.
       await rowOf(page, AB).locator('[data-photos-ftog]').click();
-      await expect.poll(() => shape(page)).toEqual([['A/', '0', '', true], [AB, '1', '1', false], [ABC, '2', '1', false], [D, '0', '1', false]]);
+      await expect.poll(() => shape(page)).toEqual([['A/', '0', '2', true], [AB, '1', '2', false], [ABC, '2', '1', false], [D, '0', '1', false]]);
       await expect(page.locator(`#photosRoot [data-photos-strip="p:${AB}"] .photos-fx-thumb`)).toHaveCount(1);
       await expect(rowOf(page, AB).locator('[data-photos-ftog]')).toHaveAttribute('aria-expanded', 'true');
       // 묶음 줄 A 누르기 = 접기(안 줄이 모두 빠짐), 다시 누르면 펼친 자리 그대로.
       await rowOf(page, 'A/').locator('[data-photos-ftog]').click();
-      await expect.poll(() => shape(page)).toEqual([['A/', '0', '', true], [D, '0', '1', false]]);
+      await expect.poll(() => shape(page)).toEqual([['A/', '0', '2', true], [D, '0', '1', false]]);
       await rowOf(page, 'A/').locator('[data-photos-ftog]').click();
       await expect.poll(() => shape(page).then(s => s.map(r => r[0]))).toEqual(['A/', AB, ABC, D]);
       // 묶음 줄 ⋯: 들어갈 사진이 없어 [이 폴더로 들어가기]가 없다. 사진이 든 폴더 ⋯는 첫 줄이 들어가기.
