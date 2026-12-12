@@ -47,7 +47,13 @@ test('위쪽 [전체 선택]·[취소], 아래 막대 \'N개 선택 · 되살리
 
 test('두 휴지통이 같은 공용 부품을 쓰고, 옛 글자 단추·⋯ 칸·display:none 땜질이 없다', () => {
   // TRASH-조직기록 ②: 앱 서버 휴지통 칸(노트·조직 기록)은 공용 trash-box.js 하나가 trash-row.js 줄을 그린다.
-  for (const f of ['app/note-trash.js', 'app/org-record-trash.js']) assert.match(read(f), /import \{createTrashBox\} from '\.\/trash-box\.js'/, f);
+  // TRASH-저장한글: 휴지통 창(조직 기록·저장한 글)은 공용 trash-sheet.js 하나가 그 trash-box.js를 쓴다 — 화면마다 창을 따로 만들지 않는다.
+  for (const f of ['app/note-trash.js', 'app/trash-sheet.js']) assert.match(read(f), /import \{createTrashBox\} from '\.\/trash-box\.js'/, f);
+  for (const f of ['app/org-record-trash.js', 'app/reading-trash.js']) {
+    assert.match(read(f), /import \{createTrashSheet\b[^}]*\} from '\.\/trash-sheet\.js'/, f);
+    assert.doesNotMatch(read(f), /createTrashBox|document\.createElement\('dialog'\)/, f);
+  }
+  assert.doesNotMatch(read('app/trash-sheet.js').split('\n').filter(l => !l.trim().startsWith('//')).join('\n'), /nxt-more|more-dots|<details|display\s*:\s*none/);
   for (const f of ['app/trash-box.js', 'app/files-trash.js']) {
     let code = read(f).split('\n').filter(l => !l.trim().startsWith('//')).join('\n');
     assert.match(code, /from '\.\/trash-row\.js'/, f);
