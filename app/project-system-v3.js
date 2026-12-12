@@ -28,7 +28,9 @@ import {readLinkedReports,readAllReports,changeOneTarget} from './report-links.j
 import {readReportPhotos,reportPhotosHtml,mountReportPhotos} from './report-photos.js';
 import {openReport} from './report-open.js';
 import {reportTitle,reportKindTag} from './report-links-model.mjs';
-import {TRASH_KIND,TRASH_KINDS,TRASH_KIND_LABEL,TRASH_STATE,TRASH_TEXT,classifyTrashError,classifyTrashList,normalizeTrashRows,mergeTrashStates,restoredText,parentFirstText,deleteDialogText,trashErrorText,purgeConfirmText,archiveButtonLabel,firstArchiveTab,noteKindWord,sharePrevWord} from './project-trash-model.mjs';
+import {TRASH_KIND,TRASH_KINDS,TRASH_KIND_LABEL,TRASH_STATE,TRASH_TEXT,classifyTrashError,classifyTrashList,normalizeTrashRows,mergeTrashStates,restoredText,parentFirstText,deleteDialogText,trashErrorText,purgeConfirmText,archiveButtonLabel,firstArchiveTab,noteKindWord,sharePrevWord,projectRecordWord} from './project-trash-model.mjs';
+import {deleteProjectRecordToTrash} from './project-record-delete.js'; // TRASH-사업기록 ②: 진행 기록·진행상황 [삭제] = 휴지통으로(사업 보고 창과 같은 서버 길)
+import {BIZ_NOW_EVENT} from './business-now-data.js';
 import {purgePage as purgeSharePage} from './share-pages-archive.mjs';
 import {bigWindowOpen} from './big-window-open.js';
 import {hasDoc,sameRecord,recordPatch} from './record-doc.mjs';
@@ -499,7 +501,7 @@ function resetProgressRecord(row){if(!row?.isConnected)return;const id=row.datas
 async function mutateProgressRecord(row,method,summary){
   if(!canEdit(current)||!row||row.dataset.saving==='1')return;
   const id=row.dataset.ps3Record,item=row.dataset.ps3RecordKind==='item',u=item?detail?.workstreams.find(x=>x.id===id):detail?.progress.find(x=>x.id===id);if(!u)return;
-  if(method==='DELETE'){const before=current,anchor=row.contains(document.activeElement)?document.activeElement:(row.querySelector('[data-ps3-record-menu]')||row);if(!(await askConfirm(anchor,{text:'이 기록을 삭제할까요?',ok:'삭제',danger:true}))||current!==before||!row.isConnected||row.dataset.saving==='1')return}
+  if(method==='DELETE')return trashProgressRecord(row,id,item);
   const projectId=current.id,epoch=projectEpoch;
   const active=()=>current?.id===projectId&&projectEpoch===epoch&&row.isConnected;
   row.dataset.saving='1';row.querySelectorAll('button,input').forEach(x=>x.disabled=true);
@@ -511,6 +513,16 @@ async function mutateProgressRecord(row,method,summary){
     if(method==='PATCH'){u.summary=summary;resetProgressRecord(row)}else{if(item)detail.workstreams=detail.workstreams.filter(x=>x.id!==id);else detail.progress=detail.progress.filter(x=>x.id!==id);row.remove()}
     await refreshDetail()
   }catch(e){if(active()){resetProgressRecord(row);toast(method==='PATCH'?'수정 실패':'삭제 실패')}}
+}
+// TRASH-사업기록 ②(이슈 3636번): 진행 기록·진행상황 ⋯ [삭제] = 휴지통으로(서버 삭제 가로채기, project-record-delete.js) + '…휴지통으로 옮겼어요 · [되돌리기]'.
+// 되돌리기 알림이 있어 묻지 않는다(K1). 휴지통에서 확인되면 상세를 다시 읽어 줄이 빠지고, 되돌리면 다시 읽어 돌아온다. 휴지통 보기는 보관 창 [휴지통] 탭.
+async function trashProgressRecord(row,id,item){
+  const projectId=current.id,epoch=projectEpoch,anchor=row.contains(document.activeElement)?document.activeElement:(row.querySelector('[data-ps3-record-menu]')||row);
+  const active=()=>current?.id===projectId&&projectEpoch===epoch;
+  row.dataset.saving='1';row.querySelectorAll('button,input').forEach(x=>x.disabled=true);
+  let r;try{r=await deleteProjectRecordToTrash({table:item?'workstream':'progress',id,scopeId:projectId,rt,anchor,notify:text=>toast(text),afterChange:async()=>{if(active())await refreshDetail().catch(()=>{})}})}catch(e){r={status:'failed',error:e}}
+  if(r.status!=='moved'&&row.isConnected&&active())resetProgressRecord(row);
+  if(r.status==='failed'&&active())toast('삭제 실패');
 }
 async function saveProgressRecord(form){
   const e=saveEditors.get('record:'+form.dataset.ps3EditRecord);if(!e||e.form!==form||!saveEditorCurrent(e))return;const input=e.fields[0],summary=input.value.trim();if(!summary){input.focus();return}const r=beginProjectSave(e,{summary});if(!r)return;
@@ -780,7 +792,8 @@ async function saveWs(){
   const body=e.targetId||e.attempt?.knownId?{title,phase}:{project_id:e.projectId,title,description:null,phase,sort_order:(detail.workstreams.length+1)*10,created_by:e.owner},r=beginProjectSave(e,body);if(!r)return;
   try{await writeSaveBody(r);if(!projectSaveCurrent(r)){if(sameSaveSession(e))r.attempt.needsReview=true;return}if(JSON.stringify(readSaveDraft(e))!==r.draft){saveNotice(e,'제출한 항목은 저장했습니다. 추가 입력은 남겨 두었습니다.');return}forgetSave(r);const active=await closeSavedEditor(r);if(active&&active()&&current?.id===e.projectId)await refreshDetail()}catch(error){failedSave(r,error)}finally{finishProjectSave(r)}
 }
-async function delWs(){const ws=editingWs;if(!ws||!(await askConfirm(document.activeElement,{text:`“${ws.title}” 진행상황을 삭제할까요?`,ok:'삭제',danger:true}))||editingWs!==ws)return;await api(`/rest/v1/app_project_workstreams?id=eq.${ws.id}`,{method:'DELETE'});closeModal('ps3WorkstreamModal');await refreshDetail()}
+// TRASH-사업기록 ②: 진행상황 창 [삭제]도 휴지통으로(묻지 않고 되돌리기 알림, 위 trashProgressRecord와 같은 서버 길).
+async function delWs(){const ws=editingWs,btn=$('#ps3WsDelete');if(!ws||!current||btn?.disabled)return;const projectId=ws.project_id||current.id;if(btn)btn.disabled=true;let r;try{r=await deleteProjectRecordToTrash({table:'workstream',id:ws.id,scopeId:projectId,rt,anchor:btn,notify:text=>toast(text),closeBefore:()=>{if(editingWs===ws)closeModal('ps3WorkstreamModal')},afterChange:async()=>{if(current?.id===projectId)await refreshDetail().catch(()=>{})}})}catch(e){r={status:'failed',error:e}}finally{if(btn)btn.disabled=false}if(r.status==='failed')toast('삭제 실패')}
 function openMilestone(id=''){
   editingMilestone=id?detail.milestones.find(x=>x.id===id):null;
   $('#ps3MilestoneHeading').textContent=editingMilestone?'주요 일정 수정':'주요 일정 추가';$('#ps3MilestoneTitle').value=editingMilestone?.title||'';$('#ps3MilestoneAt').value=localInput(editingMilestone?.start_at);$('#ps3MilestoneNotes').value=editingMilestone?.notes||'';$('#ps3MilestoneDelete').classList.toggle('hidden',!editingMilestone);$('#ps3MilestoneState').textContent='';openModal('ps3MilestoneModal');
@@ -922,9 +935,10 @@ async function renderArchiveList(){const box=$('#ps3ArchiveList'),rows=archived(
 function trashSig(){return trash.merged+'|'+TRASH_KINDS.map(k=>trash.kinds[k]||'').join(',')+'|'+trash.rows.map(r=>`${r.kind}:${r.id}:${r.child_count}:${r.file_count}:${r.parent_in_trash}`).join(',')}
 function paintArchiveBtn(el){const b=el||$('#ps3ArchiveBtn');if(!b)return;const label=archiveButtonLabel({archived:archived().length,trashCount:trash.rows.length,trash:trash.merged});b.textContent=label||'보관 0';b.hidden=!label}
 function trashRowHtml(r){
- const folder=r.kind==='library_folder',note=r.kind==='note',share=r.kind==='share_page',meta=[r.kind===TRASH_KIND?'':note?noteKindWord(r.note_kind):TRASH_KIND_LABEL[r.kind],share?sharePrevWord(r.prev_status):'',folder?(r.project_name||word('사업영역 없음')):'',date(r.deleted_at)+' 넣음',r.child_count?`하위 ${r.child_count}개`:'',folder&&r.file_count?`자료 ${r.file_count}개`:'',note&&r.file_count?`첨부 ${r.file_count}개`:'',note&&r.link_count?`연결 ${r.link_count}곳`:share&&r.link_count?`링크 ${r.link_count}개`:'',share&&r.file_count?`사진 ${r.file_count}장`:''].filter(Boolean).map(esc).join(' · ');
- const hint=r.parent_in_trash?` · <span class="ps3-trash-hint">${esc(parentFirstText(r.kind))}</span>`:'';
- return `<div class="ps3-restore-line ps3-trash-line" data-ps3-trash-row="${esc(r.id)}"><div class="ps3-prow-main kptu-list-row"><span class="kptu-list-row-main"><span class="ps3-prow-name kptu-list-name">${esc(r.name)}</span><span class="ps3-prow-meta kptu-list-summary">${meta}${hint}</span></span></div><button type="button" class="row-act is-now ps3-prow-restore" data-ps3-trash-restore="${esc(r.id)}"${r.parent_in_trash?' disabled':''}>되살리기</button><details class="ps3-more ps3-line-more"><summary class="icon-btn" aria-label="휴지통 관리: ${esc(r.name)}"><span class="more-dots" aria-hidden="true">⋯</span></summary><div class="ps3-more-panel" role="group" aria-label="휴지통 관리"><button type="button" class="ps3-danger" data-ps3-trash-purge="${esc(r.id)}">영구 삭제</button></div></details></div>`
+ const folder=r.kind==='library_folder',note=r.kind==='note',share=r.kind==='share_page',prec=r.kind==='project_record',meta=[r.kind===TRASH_KIND?'':note?noteKindWord(r.note_kind):prec?projectRecordWord(r.project_table):TRASH_KIND_LABEL[r.kind],share?sharePrevWord(r.prev_status):'',folder?(r.project_name||word('사업영역 없음')):prec?r.project_name:'',date(r.deleted_at)+' 넣음',r.child_count?`하위 ${r.child_count}개`:'',folder&&r.file_count?`자료 ${r.file_count}개`:'',note&&r.file_count?`첨부 ${r.file_count}개`:'',note&&r.link_count?`연결 ${r.link_count}곳`:share&&r.link_count?`링크 ${r.link_count}개`:'',share&&r.file_count?`사진 ${r.file_count}장`:''].filter(Boolean).map(esc).join(' · ');
+ // 휴지통 줄(모든 종류 공용): 이름 · 설명은 한 줄에 들어가면 한 줄, 안 들어가면 이름 줄·설명 줄 두 줄(각자 말줄임). 위가 휴지통이라는 안내는 늘 그 아래 따로 한 줄(project-system-v3.css .ps3-trash-line).
+ const hint=r.parent_in_trash?`<span class="ps3-trash-hint">${esc(parentFirstText(r.kind))}</span>`:'';
+ return `<div class="ps3-restore-line ps3-trash-line" data-ps3-trash-row="${esc(r.id)}"><div class="ps3-prow-main kptu-list-row"><span class="kptu-list-row-main"><span class="ps3-prow-name kptu-list-name">${esc(r.name)}</span><span class="ps3-prow-meta kptu-list-summary">${meta}</span>${hint}</span></div><button type="button" class="row-act is-now ps3-prow-restore" data-ps3-trash-restore="${esc(r.id)}"${r.parent_in_trash?' disabled':''}>되살리기</button><details class="ps3-more ps3-line-more"><summary class="icon-btn" aria-label="휴지통 관리: ${esc(r.name)}"><span class="more-dots" aria-hidden="true">⋯</span></summary><div class="ps3-more-panel" role="group" aria-label="휴지통 관리"><button type="button" class="ps3-danger" data-ps3-trash-purge="${esc(r.id)}">영구 삭제</button></div></details></div>`
 }
 function paintTrashList(box){
  if(trash.merged===TRASH_STATE.MISSING){box.innerHTML=empty(TRASH_TEXT.PREPARING);return}
@@ -955,7 +969,7 @@ function paintArchive(){
  tabs.querySelectorAll('[data-ps3-archive-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ps3ArchiveTab===tab)));
  head.textContent=tab==='trash'?'휴지통':word('보관한 사업영역');
  hint.hidden=tab==='trash'&&trash.merged!==TRASH_STATE.READY;
- hint.textContent=tab==='trash'?word('삭제한 사업영역·담당조직·조직 기록·사업 보고·업무 자료 폴더·노트·잊지 말기·공유 페이지입니다. 자동으로 비우지 않으며, 영구 삭제는 직접 누를 때만 됩니다.'):word('삭제하지 않고 목록에서만 숨긴 사업영역입니다.');
+ hint.textContent=tab==='trash'?TRASH_TEXT.AUTO_PURGE:word('삭제하지 않고 목록에서만 숨긴 사업영역입니다.');
  if(tab==='trash')paintTrashList(box);else{trashSwipe?.stopPicking();void renderArchiveList()}
 }
 async function refreshTrash(){
@@ -985,7 +999,7 @@ async function trashRestore(id,kind=TRASH_KIND){
  catch(e){return{ok:false,message:trashErrorText(e,TRASH_TEXT.UNDO_FAILED,kind)}}
 }
 // 담당조직·사업 보고를 되돌리거나 영구 삭제하면 그 화면도 다시 읽게 알린다(프로젝트는 reloadAfterTrash가 그린다).
-function tellOtherViews(kind){if(kind==='organization')window.dispatchEvent(new Event('kptu:suborganization-updated'));else if(kind==='report')window.dispatchEvent(new CustomEvent('kptu:meetings-changed'));else if(kind==='library_folder')window.dispatchEvent(new Event('kptu:library-folders-changed'));else if(kind==='note')window.dispatchEvent(new Event('kptu:basket-notes-restored'));else if(kind==='share_page')window.dispatchEvent(new Event('kptu:share-pages-changed'));else if(kind==='org_record')window.dispatchEvent(new Event('kptu:org-records-changed'))}
+function tellOtherViews(kind){if(kind==='organization')window.dispatchEvent(new Event('kptu:suborganization-updated'));else if(kind==='report')window.dispatchEvent(new CustomEvent('kptu:meetings-changed'));else if(kind==='library_folder')window.dispatchEvent(new Event('kptu:library-folders-changed'));else if(kind==='note')window.dispatchEvent(new Event('kptu:basket-notes-restored'));else if(kind==='share_page')window.dispatchEvent(new Event('kptu:share-pages-changed'));else if(kind==='org_record')window.dispatchEvent(new Event('kptu:org-records-changed'));else if(kind==='project_record'){window.dispatchEvent(new CustomEvent(BIZ_NOW_EVENT,{detail:{records:true}}));if(current)void refreshDetail().catch(()=>{})}}
 async function restoreFromTrash(id){
  const row=trash.rows.find(x=>x.id===id);if(!row||trash.busy)return;trash.busy=true;
  try{const r=await trashRestore(id,row.kind);toast(r.ok?restoredText(row.kind):r.message)}finally{trash.busy=false}
