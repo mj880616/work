@@ -37,6 +37,11 @@ for(const width of [412,700,760]){
     expect(box.bottom).toBeLessThanOrEqual(bar.top);
     expect(bar.top-box.bottom).toBeLessThanOrEqual(16);
     expect(box.left).toBeLessThan(tab.right);expect(box.right).toBeGreaterThan(tab.left);
+    // 재발 방지 점검표 RC4-09(docs/design/regression-checklist.md, 요청 #4207): 운영자 메뉴(줄 많은 사용자)로 열어도 창이 세로 전체를 덮지 않는다 —
+    // 창 높이는 화면 높이의 절반 이하, 창 위끝은 화면 가운데 아래(위쪽 날짜 줄·머리 줄을 가리지 않음).
+    const vh=await page.evaluate(()=>innerHeight);
+    expect(box.bottom-box.top,'메뉴 창 높이 ≤ 화면 절반').toBeLessThanOrEqual(vh/2);
+    expect(box.top,'메뉴 창 위끝이 화면 가운데 아래').toBeGreaterThanOrEqual(vh/2);
     // 하단바 [메뉴] 단추는 창에 가리지 않는다(그 자리 맨 위 요소가 단추).
     expect(await page.evaluate(({x,y})=>!!document.elementFromPoint(x,y)?.closest('#mobileMenuTab'),{x:(tab.left+tab.right)/2,y:(tab.top+tab.bottom)/2})).toBe(true);
 

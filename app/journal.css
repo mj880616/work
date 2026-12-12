@@ -884,9 +884,9 @@
   #appView #homeView .journal-day-right > .journal-materials{ grid-column:2; grid-row:4; align-self:stretch; min-width:0; margin-top:var(--kptu-space-3); padding-left:var(--kptu-space-4); border-left:var(--ds-line-width) solid var(--ds-line); }
   #appView #homeView .journal-day-right > .journal-materials:empty{ display:none; }
   /* 잊지 말기 입구(NAV-잊지말기홈맨아래 '홈 내용 맨 아래'): 자리를 정하지 않으면 빈 첫 줄(다가오는 일이 없는 날)로 들어가 카드 맨 위 왼쪽 반쪽에 빈 띠·가로선과 함께 떴다. */
-  #appView #homeView .journal-forget-end-slot{ grid-column:1 / -1; grid-row:5; }
-  /* READ-밑줄다시보기: '다시 볼 밑줄'은 잊지 말기 입구 아래 두 칸 폭 한 줄(맨 아래 — 후보가 없는 날 빠져도 위 칸이 움직이지 않는다). */
-  #appView #homeView .journal-resurface{ grid-column:1 / -1; grid-row:6; }
+  #appView #homeView .journal-forget-end-slot{ grid-column:1 / -1; grid-row:6; }
+  /* READ-밑줄다시보기: '다시 볼 밑줄'은 잊지 말기 입구 바로 위 두 칸 폭 한 줄(잊지 말기 입구는 홈 맨 아래 그대로 — NAV-잊지말기홈맨아래). */
+  #appView #homeView .journal-resurface{ grid-column:1 / -1; grid-row:5; }
 }
 /* WEEKLY-주간정리다듬기 ④: ⋯ [배운 것 보기]로 여는 맨 아래 '배운 것'(주간보고 기억·규칙·환류) — 머리 줄 = 제목 + 작은 [닫기]. */
 #appView #homeView .journal-weekly-learned-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin:12px 0 4px; }
