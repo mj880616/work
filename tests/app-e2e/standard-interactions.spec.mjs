@@ -1921,9 +1921,10 @@ async function readingSwipe(page) {
     const req = route.request(), u = new URL(req.url());
     if (u.pathname !== '/rest/v1/app_reading_items') return route.fallback();
     const id = (u.searchParams.get('id') || '').replace(/^eq\./, '');
-    if (req.method() === 'DELETE') { s.deletes.push(id); return route.fulfill({ status: 204 }); }
+    if (req.method() === 'DELETE') { s.deletes.push(id); toTrash(s, id); return route.fulfill({ status: 204 }); } // 서버 가로채기 흉내: 휴지통으로(TRASH-저장한글)
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(id ? s.rows.filter(x => x.id === id) : s.rows) });
   });
+  await readingTrashRoutes(page, s);
   await page.locator('#mobileMenuTab').click();
   await clickSheetSub(page, 'reading'); // NAV-파일·읽기합침: [읽기] 칸 → 저장한 글
   const list = page.locator('#readingView [data-rd-list]');
@@ -1933,11 +1934,10 @@ async function readingSwipe(page) {
   return {
     scope: page.locator('#readingView'), rows: list.locator('.rd-row[data-rd-open]'), total: 3,
     first: row(ids[0]), second: row(ids[1]), tapAt: l => l,
-    // 되돌리기가 없는 목록: 확인 한 번(고른 개수), [삭제]를 누르면 고른 줄만 지운다.
+    // TRASH-저장한글: 휴지통으로 가고 [되돌리기]가 있는 목록 — 확인 창 없이(K1) 고른 줄만 휴지통으로, 알림 하나.
     async del() {
-      const ask = page.locator('.kptu-ask');
-      await expect(ask).toContainText('2개');
-      await ask.locator('.kptu-ask-actions .primary').click();
+      await expect(page.locator('.kptu-ask')).toHaveCount(0);
+      await expect(page.locator('[data-undo-notice] [data-undo-text]')).toHaveText('2개를 휴지통으로 옮겼어요.');
       await expect.poll(() => [...s.deletes].sort()).toEqual([ids[0], ids[1]].sort());
       await expect(list.locator('.rd-row[data-rd-open]')).toHaveCount(1);
     },
@@ -2620,6 +2620,7 @@ for (const [name, open] of VIEW_SWIPE_SCREENS) test(`P1 ${name} 폰 412: 왼쪽�
 // D11: 순서 바꾸기 선은 줄 사이에서만 — 나무 맨 끝 줄의 아래 끝은 빈 곳(D10).
 // 화면 표: 파일 한 칸·두 칸(FILE_PICK_SCREENS) · 자료실(PC 1280 왼쪽 나무 + 목록) · 노트 폴더 나무. 이름은 지어낸 것, 가짜 서버.
 import { namePoint, nameSpot } from './helpers/grab-name.mjs';
+import { readingTrashRoutes, toTrash } from './helpers/reading-trash-server.mjs';
 async function marqueeFrom(page, from, to) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
