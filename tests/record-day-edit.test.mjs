@@ -99,7 +99,7 @@ test('조직 한 줄 삭제 서버 길 하나: 조직 창 wdDelRow와 조직보�
   const wd = read('app/workplace-detail.js'), view = read('app/record-window-view.js');
   assert.match(wd, /import \{deleteOrgRowToTrash\} from '\.\/org-row-delete\.js'/);
   assert.match(wd, /r=await deleteOrgRowToTrash\(\{kind,id,orgId,rt:wdRecordRt/);
-  for (const k of ['update', 'memo', 'timeline']) assert.match(wd, new RegExp(`wdDelRow\\('${k}',id,btn\\)`), k);
+  for (const k of ['update', 'memo', 'timeline']) assert.match(wd, new RegExp(`wdDelRow\\('${k}',id,btn[,)]`), k);
   assert.doesNotMatch(wd, /app_suborganization_timeline\?id=eq\.\$\{id\}`,\{method:'DELETE'/, '타임라인도 따로 DELETE 길을 갖지 않음');
   assert.match(view, /import \{deleteOrgRowToTrash\} from '\.\/org-row-delete\.js'/);
   assert.match(view, /deleteOrgRowToTrash\(\{kind: 'update', id: l\.key, orgId: org, rt: ctl\.rt/);

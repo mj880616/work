@@ -80,7 +80,7 @@ for (const width of [390, 1280]) {
     const f = await fixture(page, width);
     // A plain update offers the item before 삭제; it leaves 미분류 at once and the 5-second undo notice appears.
     await press(page, rowMore(page, A), width);
-    await expect(rowMenu(page).locator('button')).toHaveText(['할 일로', '업무 노트에', '복사', '수정', '연결하기', '일정으로', '노트로', '하루 기록으로', '사업 보고로 옮기기', '업무일지에 남기기', '삭제']);
+    await expect(rowMenu(page).locator('button')).toHaveText(['할 일로', '보낼 곳…', '복사', '수정', '연결하기', '업무일지에 남기기', '삭제']); // MU2-2: 보낼 곳 갈래는 [보낼 곳…] 하위 창
     await press(page, rowMenu(page).getByRole('button', { name: '업무일지에 남기기', exact: true }), width);
     await expect(row(page, A)).toHaveCount(0);
     await expect(row(page, B)).toBeVisible();
