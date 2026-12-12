@@ -152,8 +152,13 @@ test('끄기는 PIN 확인 뒤 · 계정 메뉴 [잠금] · 홈 오늘 사진은
   await expect(page.locator('dialog.lk-here')).toHaveCount(0);
   await expect(page.locator('#homeView [data-journal-photos-locked]')).toBeVisible();
   expect(server.diaryReads).toBe(0);
+  // 요청 4315: 계정 메뉴에는 [잠금]이 없다. 내 프로필 화면 '앱' 묶음의 [잠금] 줄로 들어간다.
   await page.locator('[data-account-open]:visible').first().click();
-  await page.locator('.account-panel:visible [data-lock-open]').click();
+  await expect(page.locator('.account-panel:visible .account-action', { hasText: /^잠금$/ })).toHaveCount(0);
+  await expect(page.locator('[data-lock-open]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await go(page, 'profile');
+  await page.locator('#profileView [data-ps-goto="lock"]').click();
   await expect(page.locator('#lockView .lk-list')).toBeVisible();
   await expect(page.locator('#lockView [data-lk-feature="photos"]')).toBeChecked();
   await page.locator('#lockView [data-lk-feature="diary"]').click();
