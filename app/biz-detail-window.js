@@ -4,7 +4,8 @@
 // - 줄 ⋯ = [수정](보고용 글)(작은 ✓)·[원래 글로]·[이번 보고에서 빼기]·[한 줄만 ↔ 상세 포함](본문 있는 사업 보고만)·[기록 열기](사업 보고 줄은 [보고 열기])(+ 홈에서는 [이 종류 늘 빼기]).
 //   보고에만 다른 것은 app_report_line_marks(section 'biz_detail', '그 주부터' 이어짐)에 한 행. 원래 사업 기록·사업 보고는 바꾸지 않는다.
 import {windowSaveKey} from './enter-save.js';
-// - ORG-빠진일2차 3번(S59-3, 명진 결정 11/11 '가'): 사업 기록(한 줄 글) 줄 ⋯ 맨 아래에만 빨간 [삭제](한 번 묻고, 기존 owner RLS DELETE — business-now-data.js deleteBusinessRecord).
+// - ORG-빠진일2차 3번(S59-3, 명진 결정 11/11 '가'): 사업 기록(한 줄 글) 줄 ⋯ 맨 아래에만 빨간 [삭제]. TRASH-사업기록 ②(이슈 3636번): 묻지 않고 휴지통으로 +
+//   '사업 기록을 휴지통으로 옮겼어요 · [되돌리기]'(K1). 서버 길은 project-record-delete.js 하나(기존 owner RLS DELETE를 서버 트리거가 휴지통 표시로 바꿈).
 //   사업 보고 줄에는 [삭제]가 없고 [보고 열기]로 보고 창을 연다(보고 삭제는 보고 창에서 — 자료·Drive까지 가는 길이라 이 ⋯에 두지 않는다).
 // - ORG-뺀줄지난줄메뉴: 뺀 줄도 보이는 줄과 같은 작은 ⋯ 하나(메뉴 맨 위 [되돌리기], 그 아래 [수정](보고용 글)·[원래 글로]·[기록 열기]). 큰 [되돌리기] 단추는 없다. PC 우클릭은 공용 context-menu.js가 그 줄 ⋯를 연다.
 // - 묶음 아래 [뺀 줄 n](펼쳐 ⋯ [되돌리기])·[+ 쓰기](그 사업 사업 기록 한 줄, business-now-data.js saveBusinessRecord), 맨 아래 [+ 쓰기](사업 고르기).
@@ -21,7 +22,7 @@ import * as D from './biz-detail-model.mjs';
 import * as NM from './business-now-model.mjs';
 import * as ND from './business-now-data.js';
 import {meetingLine} from './journal-data.js';
-import {askConfirm} from './small-notice.js';
+import {deleteProjectRecordToTrash} from './project-record-delete.js';
 import {partStyles} from './part-styles.js';
 // S67-41: 이 부품의 모양 파일(part-styles.js 표)을 부품이 열리기 전에 붙인다 — 화면 모양 목록에 없어도 꾸밈 없이 그려지지 않게.
 await partStyles('biz-detail-window');
@@ -35,7 +36,7 @@ export const TEXT = {
   failed: '주요 사업을 불러오지 못했어요.', saveFailed: '저장하지 못했어요. 다시 눌러 주세요.', noBody: '내용을 적어 주세요.', badDay: '날짜를 다시 선택해 주세요.',
   noSpace: '사업을 선택해 주세요.', saved: '저장했어요.', added: '기록을 남겼어요.', out: '이번 보고에서 뺐어요.', back: '보고에 다시 넣었어요.',
   orig: '원래 글로 되돌렸어요.', full: '상세 포함으로 바꿨어요.', one: '한 줄만 보이게 바꿨어요.', marksOff: '보고용 표시 칸이 아직 준비되지 않았어요.',
-  deleted: '사업 기록을 삭제했어요.', delFailed: '사업 기록을 삭제하지 못했어요. 다시 눌러 주세요.', delAsk: '이 사업 기록을 삭제할까요?',
+  delFailed: '사업 기록을 삭제하지 못했어요. 다시 눌러 주세요.',
 };
 let seq = 0;
 
@@ -207,21 +208,26 @@ export function createBizDetailBox({rt = window.KPTURuntime, kinds = false, onRe
     if (!v.ok) { ctl.invalid = 'body'; render(); say(TEXT.noBody, true); ctl.focus = '[data-bd-field="body"]'; render(); return; }
     await mark(hit.line, {report_body: v.value}, TEXT.saved);
   }
-  // 사업 기록 줄 삭제(사업 기록 한 줄만 — 사업 보고 줄에는 이 길이 없다): 한 번 묻고 → 그 작업공간의 그 기록 한 행 DELETE(owner RLS, business-now-data.js) → 줄이 빠지고
-  // 다른 상자·표는 같은 탭 알림으로 다시 읽는다. 사업 보고는 지우지 않는다(보고 삭제는 보고 창 ⋯).
+  // 사업 기록 줄 삭제(사업 기록 한 줄만 — 사업 보고 줄에는 이 길이 없다, TRASH-사업기록 ②): 그 작업공간의 그 기록 한 행을 휴지통으로(서버 삭제 가로채기,
+  // project-record-delete.js). 휴지통에서 확인되면 줄이 빠지고 '사업 기록을 휴지통으로 옮겼어요 · [되돌리기]'. 되돌리기 알림이 있으므로 묻지 않는다(K1).
+  // 다른 상자·표와 되돌린 뒤의 이 상자는 같은 탭 알림(kptu:business-now-changed)으로 다시 읽는다. 사업 보고는 지우지 않는다(보고 삭제는 보고 창 ⋯).
   async function deleteRecord(hit, anchor) {
-    const l = hit.line, week = ctl.week;
-    if (l.kind !== 'biz_record') return;
-    const yes = await askConfirm(anchor, {text: TEXT.delAsk, ok: '삭제', danger: true});
-    if (!yes || week !== ctl.week || ctl.busy || ctl.editing || !findLine(l.id)) return;
-    writing = true;
+    const l = hit.line;
+    if (l.kind !== 'biz_record' || ctl.busy || ctl.editing || !findLine(l.id)) return;
+    writing = true; ctl.busy = true; render();
+    let r;
     try {
-      await work(async () => {
-        await ND.deleteBusinessRecord(l.key, rt, wsOf());
-        ctl.records = ctl.records.filter(r => !(r.kind === 'biz_record' && r.key === l.key));
-        ctl.focus = `[data-bd-add="${CSS.escape(hit.group.space || '')}"], [data-bd-add=""]`; // 줄이 없어졌으니 초점은 그 사업의 [+ 쓰기]로
-      }, TEXT.deleted, TEXT.delFailed);
-    } finally { writing = false; }
+      r = await deleteProjectRecordToTrash({table: 'record', id: l.key, scopeId: wsOf(), rt, anchor, notify: text => say(text, true),
+        afterChange: async () => { window.dispatchEvent(new CustomEvent(ND.BIZ_NOW_EVENT, {detail: {records: true}})); }});
+    } catch (e) { r = {status: 'failed', error: e}; }
+    finally { ctl.busy = false; writing = false; }
+    if (r.status === 'moved') {
+      ctl.records = ctl.records.filter(x => !(x.kind === 'biz_record' && x.key === l.key));
+      ctl.focus = `[data-bd-add="${CSS.escape(hit.group.space || '')}"], [data-bd-add=""]`; // 줄이 없어졌으니 초점은 그 사업의 [+ 쓰기]로
+      ctl.msg = ''; ctl.error = false;
+    } else if (r.status === 'failed') { console.warn('biz detail delete failed', r.error?.message || r.error); ctl.msg = TEXT.delFailed; ctl.error = true; }
+    render();
+    if (r.status === 'moved') announce();
   }
   function cancel() { const e = ctl.editing; ctl.editing = null; ctl.draft = null; ctl.invalid = ''; ctl.focus = e?.id === 'new' ? `[data-bd-add="${CSS.escape(e.space || '')}"]` : e ? `[data-bd-more="${CSS.escape(e.id)}"] > summary` : ''; render(); say(''); }
   function openAdd(space) {
