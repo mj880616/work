@@ -185,7 +185,7 @@ export function phoneFolderTree(folders) {
 export const phoneTreeTotal = (folders, id) => (folders || []).reduce((n, f) => n + (typeof f?.id === 'string' && under(f.id, id) && Number.isInteger(f.count) ? f.count : 0), 0);
 
 // PHOTO-빈폰폴더(요청 4195): 사진 [폴더]·'옮길 곳' 창에서 만든 폰 폴더는 사진을 옮겨 넣기 전에는 폰 사진첩에 없다(위 '빈 폴더는 폰에 없다').
-// 그 경로를 서버 화면 기억 view_prefs.phone_folders_new(20개까지, DB 검사 migration 20261212050000과 같은 모양)에 두어 새로고침·다른 기기에서도 보인다.
+// 그 경로를 서버 화면 기억 view_prefs.phone_folders_new(20개까지, DB 검사 migration 20261212110000과 같은 모양)에 두어 새로고침·다른 기기에서도 보인다.
 // 사진이 들어가 폰 목록에 그 경로(또는 그 아래 폴더)가 나타나면 지운다(그때부터는 폰 사진첩이 원본). 기기 저장 없음.
 export const PHONE_NEW_MAX = 20;
 const NEW_RE = /^(DCIM|Pictures)\/[^\p{Cc}]{1,240}\/$/u;

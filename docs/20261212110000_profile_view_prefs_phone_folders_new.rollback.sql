@@ -1,5 +1,5 @@
 begin;
--- 20261212050000_profile_view_prefs_phone_folders_new의 짝 되돌리기. 화면 기억 검사를 20261211110000 profile_view_prefs_org_empty_group 모양(phone_folders_new 칸 없음)으로 되돌리고
+-- 20261212110000_profile_view_prefs_phone_folders_new의 짝 되돌리기. 화면 기억 검사를 20261211110000 profile_view_prefs_org_empty_group 모양(phone_folders_new 칸 없음)으로 되돌리고
 -- 이번 기록 1행만 지운다. 어떤 프로필이라도 만든 빈 폰 폴더(phone_folders_new)가 저장돼 있으면 멈춘다
 -- (값을 지우거나 고쳐서 통과시키지 않는다 — 먼저 화면 PR을 이전 판으로 되돌리고, 남은 빈 폴더 경로를 어떻게 할지 정한 뒤 다시 계획한다).
 set local lock_timeout = '5s';
@@ -8,7 +8,7 @@ lock table public.app_profiles in access exclusive mode;
 do $$
 begin
   if (select count(*) from supabase_migrations.schema_migrations
-      where version = '20261212050000' and name = 'profile_view_prefs_phone_folders_new') <> 1 then
+      where version = '20261212110000' and name = 'profile_view_prefs_phone_folders_new') <> 1 then
     raise exception 'PROFILE_VIEW_PREFS_PHONE_FOLDERS_NEW_ROLLBACK_BLOCKED: migration record differs';
   end if;
   if exists (select 1 from public.app_profiles where view_prefs ? 'phone_folders_new') then
@@ -330,5 +330,5 @@ alter table public.app_profiles
               else not jsonb_path_exists(view_prefs, 'strict $.forget_shut[*] ? (@.type() != "string" || !(@ == "work" || @ == "family"))') end
     end
   );
-delete from supabase_migrations.schema_migrations where version = '20261212050000' and name = 'profile_view_prefs_phone_folders_new';
+delete from supabase_migrations.schema_migrations where version = '20261212110000' and name = 'profile_view_prefs_phone_folders_new';
 commit;
