@@ -1,5 +1,5 @@
 // Fresh local PostgreSQL only. No Supabase or production credentials. All data synthetic.
-// HAB-DB(요청 #4184) DB(20261212100000_repeat_tracks): '꾸준히' 챙길 것·했음·기록 줄 — through the approved DB workflow runner.
+// HAB-DB(요청 #4184) DB(20261212110000_repeat_tracks): '꾸준히' 챙길 것·했음·기록 줄 — through the approved DB workflow runner.
 // 지킬 것: 세 표 모두 주인만(남의 작업공간 0·anon·service_role 없음), 클라이언트가 보낸 작업공간이 챙길 것과 다르면 거절,
 // 모양과 kind가 다르면 거절, data 남는 키·범위 밖 거절, 기록 줄 넣으면 그날 '했음' 저절로, 하루 50줄 상한,
 // 챙길 것·기록 줄 지우기 없음(보관·휴지통만), 모양 고치기 없음, 출처는 서버 기본값, 되돌리기 = snapshot 그대로.
@@ -16,7 +16,7 @@ import {trackPool,closePool} from './pg-close.mjs';
 import {fixture,OWNER,STRANGER,WS_A,WS_B} from './basket4-fixture.mjs';
 import {prepareMigration,toDryRun} from '../../scripts/ops/db-migration-plan.mjs';
 import {runMigrationPlan} from '../../scripts/ops/db-migration-run.mjs';
-const version='20261212100000',name='repeat_tracks',stem=version+'_'+name;
+const version='20261212110000',name='repeat_tracks',stem=version+'_'+name;
 const read=path=>readFile(new URL('../../'+path,import.meta.url),'utf8');
 const root=new URL('../../',import.meta.url).pathname;
 for(const key of Object.keys(process.env))if(key.startsWith('PG'))delete process.env[key];

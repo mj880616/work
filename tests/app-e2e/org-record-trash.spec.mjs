@@ -114,6 +114,20 @@ for (const width of [1280, 412]) test.describe(`${width}`, () => {
     await expect(rows.first().locator('.tr-name')).toHaveText('테스트 조직 · 합성 기록 첫째');
     await expect(rows.first().locator('.tr-day')).toHaveText(/2026/);
     await expect(sheet(page).locator('#ortTitle')).toHaveText('휴지통 1');
+    // TRASH-30일자동비우기: 머리 바로 아래 작은 회색 한 줄(공용 trash-box.js 한 곳), 목록 줄보다 위.
+    const auto = sheet(page).locator('[data-tr-auto]');
+    await expect(auto).toHaveText('30일 지나면 저절로 삭제돼요');
+    const autoLook = await sheet(page).evaluate(s => {
+      const a = s.querySelector('[data-tr-auto]'), h = s.querySelector('.fx-dest-h'), row = s.querySelector('[data-tr-row]');
+      const muted = getComputedStyle(document.documentElement).getPropertyValue('--kptu-muted').trim();
+      const probe = document.createElement('span'); probe.style.color = muted; document.body.append(probe); const want = getComputedStyle(probe).color; probe.remove();
+      return {belowHead: a.getBoundingClientRect().top >= h.getBoundingClientRect().bottom - 1, aboveRow: a.getBoundingClientRect().bottom <= row.getBoundingClientRect().top + 1,
+        color: getComputedStyle(a).color, want, size: parseFloat(getComputedStyle(a).fontSize), rowSize: parseFloat(getComputedStyle(row.querySelector('.tr-name')).fontSize)};
+    });
+    expect(autoLook.belowHead).toBe(true);
+    expect(autoLook.aboveRow).toBe(true);
+    expect(autoLook.color).toBe(autoLook.want);
+    expect(autoLook.size).toBeLessThanOrEqual(autoLook.rowSize);
     const empty = sheet(page).getByRole('button', {name: '휴지통 비우기'});
     await expect(empty).toBeVisible();
     await shot(page, `org-trash-sheet-${width}`);
@@ -131,6 +145,7 @@ for (const width of [1280, 412]) test.describe(`${width}`, () => {
     // 3) 되살리기 → 창에서 빠지고, 닫으면 원래 자리(조직 기록 목록)에 다시 있다.
     await press(rows.first().locator('[data-tr-restore]'));
     await expect(sheet(page).locator('[data-nxt-empty]')).toHaveText('휴지통 비어 있음');
+    await expect(auto).toHaveText('30일 지나면 저절로 삭제돼요'); // 빈 휴지통에도 같은 한 줄
     expect(st.rpc.filter(r => r.fn === 'app_trash_restore')).toEqual([{fn: 'app_trash_restore', kind: 'org_record', id: U1}]);
     await press(sheet(page).locator('[data-ort-close]'));
     await expect(sheet(page)).toBeHidden();
