@@ -2493,7 +2493,15 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // when it is up the same place quietly gets its drive:<id> (no undo step, no cursor or scroll move). A photo still on its way is left out of getValue();
   // the opener waits for photosSettled() before it saves. A photo that fails stays with [다시 올리기]; the text is kept.
   const localPhotos = new Map(); // blob address → {file, up (the shrunk file sent), failed, again(), paint() (the photo's view sets it)}
-  let photoTail = Promise.resolve(), photoLeft = 0, photoWaiters = [];
+  let photoLeft = 0, photoWaiters = [];
+  // 요청 3669 2단계: photos.parallel(노트 3) — 고른 차례대로 그만큼까지 함께 올린다(서버가 같은 노트의 겹친 첨부 저장을 다시 읽어 붙인다, PR 4069).
+  // 값이 없으면 지금처럼 한 장씩(그 화면의 올리기가 겹치면 안 되는 곳 — 일기는 제 줄이 한 장씩 보낸다).
+  const photoPool = {n: 0, wait: []};
+  const photoMax = () => Math.max(1, Math.min(3, Math.floor(Number(photos.parallel)) || 1));
+  const photoTurn = run => new Promise(resolve => {
+    const go = () => { photoPool.n++; resolve(Promise.resolve().then(run).finally(() => { photoPool.n--; photoPool.wait.shift()?.(); })); };
+    if (photoPool.n < photoMax() && !photoPool.wait.length) go(); else photoPool.wait.push(go);
+  });
   const photoDone = () => { if (!photoLeft) { const w = photoWaiters; photoWaiters = []; for (const f of w) f(); } };
   const stopLocalWatch = watchUploads(() => { for (const info of localPhotos.values()) info.paint(); });
   const photosGoing = () => photoLeft > 0;
@@ -2537,7 +2545,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         info.failed = false; info.paint();
         if (view.isDestroyed) return;
         if (handedOver) { info.held = true; return; } // 줄이는 사이 [저장]이 넘겨 받기로 했으면 시작하지 않는다
-        info.flight = photos.add(info.up, {more: photoLeft > 1});
+        // more = 이 사진 말고도 아직 안 끝난 사진이 있다. 함께 올릴 때(parallel)는 올린 뒤에 묻는 함수로 넘긴다 — 마지막에 끝난 한 장이 노트 다시 읽기·글자 읽기를 맡는다.
+        info.flight = photos.add(info.up, {more: photoMax() > 1 ? () => photoLeft > 1 : photoLeft > 1});
         const made = await info.flight;
         info.done = true; info.src = made.src; info.flight = null; swapLocal(info.local, made.src); info.paint();
       } catch (e) {
@@ -2548,9 +2557,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         tellUpFailed(info.up, e, '사진', info.again);
       }
     };
-    const mine = photoTail.then(run, run).finally(() => { photoLeft--; photoDone(); });
-    photoTail = mine.then(() => {}, () => {});
-    return mine;
+    return photoTurn(run).finally(() => { photoLeft--; photoDone(); });
   }
   const makeItem = (file, used) => {
     const it = {file, local: URL.createObjectURL(file), token: newToken(), up: null, failed: false, done: false, again: null, hold: null, flight: null, unreadable: false, paint() {}};
