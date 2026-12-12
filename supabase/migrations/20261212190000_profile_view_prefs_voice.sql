@@ -1,21 +1,45 @@
 begin;
--- 20261212150000_profile_view_prefs_voice의 짝 되돌리기. 화면 기억 검사를 20261211110000 profile_view_prefs_org_empty_group 모양(말로 남기기 두 칸 없음)으로 되돌리고
--- 이번 기록 1행만 지운다. 어떤 프로필이라도 voice_dest·voice_auto가 저장돼 있으면 멈춘다
--- (값을 지우거나 고쳐서 통과시키지 않는다 — 먼저 화면 PR을 이전 판으로 되돌리고, 남은 값을 어떻게 할지 정한 뒤 다시 계획한다).
+-- REC-말로남기기 VOX-기억(요청 4213, 설계 docs/design/voice-day-record.md 9절 질문 5·8, 사용자 결정 2026-12-12 '추천대로'): '말로 남기기' 창의
+-- 지난번 넣을 곳과 운전용 '말하고 바로 넣기' 켬을 서버 화면 기억(view_prefs)에 둔다("웹의 모든 저장은 서버 저장", 기기 저장 없음).
+-- 바뀌는 것: app_profiles_view_prefs_check에 칸 두 개를 더한다 —
+--   voice_dest = 'note' | 'work'(기본 하루 기록은 저장하지 않고 칸을 지운다), voice_auto = 참/거짓.
+--   다른 칸·한도(전체 4000바이트 등)는 20261212145000 profile_view_prefs_phone_folders_new 판 그대로(지우고 같은 이름으로 다시 만듦). 기존 행은 건드리지 않는다.
+-- 권한: grant·revoke·정책·RLS·함수·트리거·새 열·외래 키 변경 없음. 프로필 정책은 task12a 두 개 그대로(내 행만).
+-- 적용은 커맨드센터가 docs/ops-db-workflow.md "승인 한 번 흐름"으로만 한다(이 브랜치는 적용 직전 정지).
+-- 앞 단계: 20261212145000_profile_view_prefs_phone_folders_new 기록이 있어야 한다(없으면 멈춘다).
+-- 짝: docs/20261212190000_profile_view_prefs_voice.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 lock table public.app_profiles in access exclusive mode;
+
+
 do $$
 begin
-  if (select count(*) from supabase_migrations.schema_migrations
-      where version = '20261212150000' and name = 'profile_view_prefs_voice') <> 1 then
-    raise exception 'PROFILE_VIEW_PREFS_VOICE_ROLLBACK_BLOCKED: migration record differs';
-  end if;
-  if exists (select 1 from public.app_profiles where view_prefs ? 'voice_dest' or view_prefs ? 'voice_auto') then
-    raise exception 'PROFILE_VIEW_PREFS_VOICE_ROLLBACK_BLOCKED: voice value saved; decide it first';
+  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261212190000')
+     or (select count(*) from supabase_migrations.schema_migrations
+         where version = '20261212145000' and name = 'profile_view_prefs_phone_folders_new') <> 1
+     or exists (select 1 from supabase_migrations.schema_migrations where version > '20261212145000' and name like 'profile_view_prefs%')
+     or (select count(*) from pg_constraint where conrelid = 'public.app_profiles'::regclass and conname = 'app_profiles_view_prefs_check'
+         and contype = 'c' and convalidated) <> 1
+     or (select count(*) from information_schema.check_constraints
+         where constraint_schema = 'public' and constraint_name = 'app_profiles_view_prefs_check'
+           and check_clause !~ 'voice_dest' and check_clause !~ 'voice_auto' and check_clause ~ 'phone_folders_new' and check_clause ~ 'forget_shut' and check_clause !~ '"orgs"\.size\(\) < 1' and check_clause ~ 'burst' and check_clause ~ 'split_shut' and check_clause ~ 'rec_size' and check_clause ~ 'mocha' and check_clause ~ 'khaki' and check_clause ~ 'army' and check_clause ~ 'note_open' and check_clause ~ 'pick_tone' and check_clause ~ 'share_folder' and check_clause ~ 'brief_lens' and check_clause ~ 'note_board_bg' and check_clause ~ 'brief_sort' and check_clause ~ '"brief"' and check_clause ~ 'files_prev_shut' and check_clause ~ '"reading"' and check_clause ~ 'note_cols' and check_clause ~ 'note_list_sort' and check_clause ~ 'row_size' and check_clause ~ 'note_blocks' and check_clause ~ 'files_sort' and check_clause ~ 'drive_import_folder' and check_clause ~ 'xxl' and check_clause ~ 'home_off' and check_clause ~ 'record_backup' and check_clause ~ 'note_zoom' and check_clause ~ 'biz_week_open' and check_clause ~ 'library_two' and check_clause ~ 'org_row_order' and check_clause ~ 'category_roles' and check_clause ~ 'files_last' and check_clause ~ 'files_tree' and check_clause ~ 'files_pins' and check_clause ~ 'box_shut' and check_clause ~ 'files_panes' and check_clause ~ 'recent_folded' and check_clause ~ 'files_look' and check_clause ~ 'news_tab' and check_clause ~ 'news_font' and check_clause ~ 'now_tab' and check_clause ~ 'org_order' and check_clause ~ 'report_calendar' and check_clause ~ 'photo_zoom' and check_clause ~ 'note_sort' and check_clause ~ 'files_two' and check_clause ~ 'files_sources' and check_clause ~ 'col_widths' and check_clause ~ 'home_cards') <> 1
+     or (select count(*) from pg_attribute
+         where attrelid = 'public.app_profiles'::regclass and not attisdropped and attname = 'view_prefs') <> 1
+     or exists (select 1 from pg_class where oid = 'public.app_profiles'::regclass and not relrowsecurity)
+     or exists (select 1 from pg_class where oid = 'public.app_profiles'::regclass and relacl::text ~ '(^|[{,])(anon)?=')
+     or (select count(*) from pg_policy where polrelid = 'public.app_profiles'::regclass) <> 2
+     or (select count(*) from pg_catalog.pg_policies
+         where schemaname = 'public' and tablename = 'app_profiles' and policyname = 'task12a_owner_all'
+           and permissive = 'PERMISSIVE' and cmd = 'ALL' and roles = array['authenticated']::name[]) <> 1
+     or (select count(*) from pg_catalog.pg_policies
+         where schemaname = 'public' and tablename = 'app_profiles' and policyname = 'task12a_profile_self_select'
+           and permissive = 'PERMISSIVE' and cmd = 'SELECT' and roles = array['authenticated']::name[]) <> 1 then
+    raise exception 'PROFILE_VIEW_PREFS_VOICE_PREREQUISITE_CHANGED; stop';
   end if;
 end
 $$;
+
 alter table public.app_profiles drop constraint app_profiles_view_prefs_check;
 alter table public.app_profiles
   add constraint app_profiles_view_prefs_check check (
@@ -24,7 +48,7 @@ alter table public.app_profiles
       when jsonb_typeof(view_prefs) <> 'object' then false
       else
         octet_length(view_prefs::text) <= 4000
-        and not jsonb_path_exists(view_prefs, 'strict $.keyvalue() ? (!(@.key == "theme" || @.key == "nav_collapsed" || @.key == "calendar_view" || @.key == "home_quick_mode" || @.key == "note_folder" || @.key == "split_ratio" || @.key == "collect_hidden_on" || @.key == "report_view" || @.key == "menu_layout" || @.key == "home_cards" || @.key == "photo_cols" || @.key == "photo_cols_wide" || @.key == "diary_view" || @.key == "diary_onedrive" || @.key == "photo_view" || @.key == "quiet_weeks" || @.key == "note_view" || @.key == "note_boards" || @.key == "note_board" || @.key == "photo_hint" || @.key == "photo_sources" || @.key == "org_tab" || @.key == "tg_view" || @.key == "phone_folders_off" || @.key == "album_view" || @.key == "now_tab" || @.key == "link_hidden_on" || @.key == "ed_more" || @.key == "phone_folders_known" || @.key == "col_widths" || @.key == "photo_sources_phone" || @.key == "photo_sources_pc" || @.key == "photo_level" || @.key == "report_period" || @.key == "files_sources" || @.key == "files_dest_recent" || @.key == "files_two" || @.key == "note_sort" || @.key == "photo_zoom" || @.key == "org_order" || @.key == "report_calendar" || @.key == "news_tab" || @.key == "news_font" || @.key == "files_look" || @.key == "recent_folded" || @.key == "files_panes" || @.key == "box_shut" || @.key == "files_tree" || @.key == "files_pins" || @.key == "files_last" || @.key == "category_roles" || @.key == "org_row_order" || @.key == "library_two" || @.key == "biz_week_open" || @.key == "note_zoom" || @.key == "record_backup" || @.key == "home_off" || @.key == "drive_import_folder" || @.key == "files_sort" || @.key == "note_blocks" || @.key == "row_size" || @.key == "note_list_sort" || @.key == "note_cols" || @.key == "files_prev_shut" || @.key == "brief_sort" || @.key == "note_board_bg" || @.key == "brief_lens" || @.key == "share_folder" || @.key == "pick_tone" || @.key == "note_open" || @.key == "rec_size" || @.key == "split_shut" || @.key == "forget_shut"))')
+        and not jsonb_path_exists(view_prefs, 'strict $.keyvalue() ? (!(@.key == "theme" || @.key == "nav_collapsed" || @.key == "calendar_view" || @.key == "home_quick_mode" || @.key == "note_folder" || @.key == "split_ratio" || @.key == "collect_hidden_on" || @.key == "report_view" || @.key == "menu_layout" || @.key == "home_cards" || @.key == "photo_cols" || @.key == "photo_cols_wide" || @.key == "diary_view" || @.key == "diary_onedrive" || @.key == "photo_view" || @.key == "quiet_weeks" || @.key == "note_view" || @.key == "note_boards" || @.key == "note_board" || @.key == "photo_hint" || @.key == "photo_sources" || @.key == "org_tab" || @.key == "tg_view" || @.key == "phone_folders_off" || @.key == "album_view" || @.key == "now_tab" || @.key == "link_hidden_on" || @.key == "ed_more" || @.key == "phone_folders_known" || @.key == "col_widths" || @.key == "photo_sources_phone" || @.key == "photo_sources_pc" || @.key == "photo_level" || @.key == "report_period" || @.key == "files_sources" || @.key == "files_dest_recent" || @.key == "files_two" || @.key == "note_sort" || @.key == "photo_zoom" || @.key == "org_order" || @.key == "report_calendar" || @.key == "news_tab" || @.key == "news_font" || @.key == "files_look" || @.key == "recent_folded" || @.key == "files_panes" || @.key == "box_shut" || @.key == "files_tree" || @.key == "files_pins" || @.key == "files_last" || @.key == "category_roles" || @.key == "org_row_order" || @.key == "library_two" || @.key == "biz_week_open" || @.key == "note_zoom" || @.key == "record_backup" || @.key == "home_off" || @.key == "drive_import_folder" || @.key == "files_sort" || @.key == "note_blocks" || @.key == "row_size" || @.key == "note_list_sort" || @.key == "note_cols" || @.key == "files_prev_shut" || @.key == "brief_sort" || @.key == "note_board_bg" || @.key == "brief_lens" || @.key == "share_folder" || @.key == "pick_tone" || @.key == "note_open" || @.key == "rec_size" || @.key == "split_shut" || @.key == "forget_shut" || @.key == "phone_folders_new" || @.key == "voice_dest" || @.key == "voice_auto"))')
         and case when not (view_prefs ? 'theme') then true
               else jsonb_typeof(view_prefs -> 'theme') = 'string' and view_prefs ->> 'theme' in ('olive', 'khaki', 'army', 'beige', 'sage', 'mocha', 'navy', 'ink', 'teal', 'lavender', 'sky', 'mint', 'coral', 'lemon', 'red') end
         and case when not (view_prefs ? 'nav_collapsed') then true
@@ -328,7 +352,36 @@ alter table public.app_profiles
               when jsonb_array_length(view_prefs -> 'forget_shut') < 1 or jsonb_array_length(view_prefs -> 'forget_shut') > 2 then false
               when jsonb_array_length(view_prefs -> 'forget_shut') = 2 and (view_prefs -> 'forget_shut' ->> 0) = (view_prefs -> 'forget_shut' ->> 1) then false
               else not jsonb_path_exists(view_prefs, 'strict $.forget_shut[*] ? (@.type() != "string" || !(@ == "work" || @ == "family"))') end
+        -- 만든 빈 폰 폴더(PHOTO-빈폰폴더 요청 4195): 사진을 옮겨 넣기 전이라 폰 사진첩에 아직 없는 폴더 경로 1~20개 — 'DCIM/'·'Pictures/' 아래, 끝 '/', 제어문자 없음.
+        -- 사진 이름·내용은 넣지 않는다(끈 폰 폴더 phone_folders_off와 같은 경로 글자). 없으면 만든 빈 폴더 없음.
+        and case when not (view_prefs ? 'phone_folders_new') then true
+              when jsonb_typeof(view_prefs -> 'phone_folders_new') <> 'array' then false
+              when jsonb_array_length(view_prefs -> 'phone_folders_new') < 1 or jsonb_array_length(view_prefs -> 'phone_folders_new') > 20 then false
+              else not jsonb_path_exists(view_prefs, 'strict $.phone_folders_new[*] ? (@.type() != "string" || !(@ like_regex "^(DCIM|Pictures)/[^[:cntrl:]]{1,240}/$"))') end
+        -- 말로 남기기 지난번 넣을 곳(REC-말로남기기 VOX-기억): 노트·업무 기억할 것 둘 중 하나. 기본 하루 기록은 칸을 지운다(저장하지 않음).
+        and case when not (view_prefs ? 'voice_dest') then true
+              else jsonb_typeof(view_prefs -> 'voice_dest') = 'string' and view_prefs ->> 'voice_dest' in ('note', 'work') end
+        -- 운전용 '말하고 바로 넣기'(기본 꺼짐): 참/거짓.
+        and case when not (view_prefs ? 'voice_auto') then true
+              else jsonb_typeof(view_prefs -> 'voice_auto') = 'boolean' end
     end
   );
-delete from supabase_migrations.schema_migrations where version = '20261212150000' and name = 'profile_view_prefs_voice';
+-- 사후 확인: 권한 경계 그대로(RLS 켜짐, anon·PUBLIC 없음, 정책 2개), 검사 1개가 검증된 상태에서 앞선 칸을 모두 알고(phone_folders_new 포함) 말로 남기기 두 칸도 안다. 다르면 전체 취소.
+do $$
+begin
+  if exists (select 1 from pg_class where oid = 'public.app_profiles'::regclass and not relrowsecurity)
+     or exists (select 1 from pg_class where oid = 'public.app_profiles'::regclass and relacl::text ~ '(^|[{,])(anon)?=')
+     or (select count(*) from pg_policy where polrelid = 'public.app_profiles'::regclass) <> 2
+     or (select count(*) from pg_constraint where conrelid = 'public.app_profiles'::regclass and conname = 'app_profiles_view_prefs_check'
+         and convalidated) <> 1
+     or (select count(*) from information_schema.check_constraints
+         where constraint_schema = 'public' and constraint_name = 'app_profiles_view_prefs_check'
+           and check_clause ~ 'voice_dest' and check_clause ~ 'voice_auto' and check_clause ~ 'phone_folders_new' and check_clause ~ 'forget_shut' and check_clause !~ '"orgs"\.size\(\) < 1' and check_clause ~ 'burst' and check_clause ~ 'split_shut' and check_clause ~ 'rec_size' and check_clause ~ 'mocha' and check_clause ~ 'khaki' and check_clause ~ 'army' and check_clause ~ 'note_open' and check_clause ~ 'pick_tone' and check_clause ~ 'share_folder' and check_clause ~ 'brief_lens' and check_clause ~ 'note_board_bg' and check_clause ~ 'brief_sort' and check_clause ~ '"brief"' and check_clause ~ 'files_prev_shut' and check_clause ~ '"reading"' and check_clause ~ 'note_cols' and check_clause ~ 'note_list_sort' and check_clause ~ 'row_size' and check_clause ~ 'note_blocks' and check_clause ~ 'files_sort' and check_clause ~ 'drive_import_folder' and check_clause ~ 'xxl' and check_clause ~ 'home_off' and check_clause ~ 'record_backup' and check_clause ~ 'note_zoom' and check_clause ~ 'biz_week_open' and check_clause ~ 'library_two' and check_clause ~ 'org_row_order' and check_clause ~ 'category_roles' and check_clause ~ 'files_last' and check_clause ~ 'files_tree' and check_clause ~ 'files_pins' and check_clause ~ 'box_shut' and check_clause ~ 'files_panes' and check_clause ~ 'recent_folded' and check_clause ~ 'files_look' and check_clause ~ 'news_tab' and check_clause ~ 'news_font' and check_clause ~ 'now_tab' and check_clause ~ 'org_order' and check_clause ~ 'report_calendar' and check_clause ~ 'photo_zoom' and check_clause ~ 'note_sort' and check_clause ~ 'files_two' and check_clause ~ 'files_sources' and check_clause ~ 'col_widths' and check_clause ~ 'home_cards') <> 1 then
+    raise exception 'PROFILE_VIEW_PREFS_VOICE_POSTCHECK_FAILED; stop';
+  end if;
+end
+$$;
+
+insert into supabase_migrations.schema_migrations (version, name, statements)
+values ('20261212190000', 'profile_view_prefs_voice', array['REC-voice: app_profiles_view_prefs_check rebuilt on the profile_view_prefs_phone_folders_new version with two more keys: voice_dest (note or work; the default diary is not stored) and voice_auto (boolean); every other key and rule unchanged']);
 commit;

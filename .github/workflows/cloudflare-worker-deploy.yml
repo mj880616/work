@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Run router regression tests
-        run: node --test tests/domain/bokdoong-router.test.mjs tests/web2-csp.test.mjs
+        run: node --test tests/domain/bokdoong-router.test.mjs tests/web2-csp.test.mjs tests/domain/cc-board.test.mjs
 
       - name: Wait for portal icons on GitHub Pages
         shell: bash
@@ -443,6 +443,15 @@ jobs:
           check_200 'https://workonplus.com/work/app/' 'text/html'
           check_200 'https://workonplus.com/work/about/' 'text/html'
           check_200 'https://work.bokdoong.com/work/favicon.svg'
+          # CC-현황판주소(요청 #4218): 현황판은 검색 제외·CSP를 늘 붙인다. GitHub 한도로 503(불러오지 못했어요)이어도 배포 실패로 보지 않는다.
+          board_headers="$(curl --silent --show-error --max-time 30 --dump-header - --output /dev/null 'https://work.bokdoong.com/cc-board' || true)"
+          if ! grep -qiE '^HTTP/[0-9.]+ (200|503)' <<< "$board_headers" \
+            || ! grep -qi '^x-robots-tag: noindex' <<< "$board_headers" \
+            || ! grep -qi "^content-security-policy: default-src 'none'" <<< "$board_headers"; then
+            echo "FAIL  https://work.bokdoong.com/cc-board headers"
+            exit 1
+          fi
+          echo "OK  https://work.bokdoong.com/cc-board (noindex, CSP)"
           check_icon 'https://bokdoong.com/favicon.png' 'image/png'
           check_icon 'https://bokdoong.com/favicon.ico' 'image/x-icon'
 

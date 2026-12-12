@@ -35,7 +35,7 @@ import {keptItems, keptFilter, keptInFolder, keptMerge, deletePlan, deleteChoice
 import {phonePhotos} from './phone-photos.js';
 import {within, isLoadTimeout, onResume} from './load-deadline.js';
 import {keptText, COPY_BATCH, LOG_BATCH, copyPairs, copyCheckPair} from './photo-keep-model.mjs';
-import {parsePhoneOff, phoneOffValue, remapPhoneOff, knownAfterOff, remapPhoneKnown, knownWith, cleanPhoneName, isPhoneMovable, isPhoneTrashable, newPhonePath, renamedPhonePath, movedPhonePath, phonePickRows, phoneOpText, phoneTrashText, phoneFolderTree, phoneTreeTotal, PHONE_TREE_TOP, phoneParent, phoneLeaf, under as phoneUnder, isPhoneTarget} from './phone-folders-model.mjs';
+import {parsePhoneOff, phoneOffValue, remapPhoneOff, knownAfterOff, remapPhoneKnown, knownWith, cleanPhoneName, isPhoneMovable, isPhoneTrashable, newPhonePath, renamedPhonePath, movedPhonePath, phonePickRows, phoneOpText, phoneTrashText, phoneFolderTree, phoneTreeTotal, PHONE_TREE_TOP, phoneParent, phoneLeaf, under as phoneUnder, isPhoneTarget, parsePhoneNew, phoneNewValue, phoneNewPrune, remapPhoneNew, phoneNewRows, PHONE_NEW_MAX} from './phone-folders-model.mjs';
 import {syncPhoneFolders, quickPhoneFolders, onPhoneFoldersLateAdded, savePhoneKnown, currentPhoneKnown} from './phone-folders-sync.js';
 import {parseSources, sourcesValue, toggleSource, sourceButtons, activeSources, activeCount, mergeSources, dupFinder, twinIndex, copiesOf, localFirst, placesText, remainNote, mergeDays, mergeMonths, daysFromItems, phoneIdOfKey, phoneErrorText, SOURCE_TEXT,
   gdriveToItem, gdriveBefore, gdriveFrom, gdriveKey, gdriveErrorText, gdriveCode, gdriveNeedsReconnect, gdriveState, GDRIVE_RECONNECT, gdriveLinkMode} from './photo-sources-model.mjs';
@@ -291,8 +291,10 @@ const gdLevels = new Map(), gdLevelLoading = new Map(), gdLevelFailed = new Map(
 // FILES-폰폴더위로 ⑤: '그 폴더만'에서 하위 폴더를 눌러 한 단계씩 내려온 길(folder-walk.mjs, 파일·노트·자료실과 같은 규칙). 화면 메모리만.
 let fxWalk = [];
 let gdAt = null, gdFFor = null, gdFItems = [], gdFLoading = null, gdFFailed = '';
-// PHOTO-폴더스위치: 끈 폰 폴더(view_prefs.phone_folders_off, 서버). 앱 0.4.1+만 스위치·바꾸기(phone.state().hide·ops). 새 폴더(사진을 옮겨 넣기 전)는 이 화면 메모리에만.
-let phoneOff = new Set(), pPending = [], manageAsked = false;
+// PHOTO-폴더스위치: 끈 폰 폴더(view_prefs.phone_folders_off, 서버). 앱 0.4.1+만 스위치·바꾸기(phone.state().hide·ops).
+// PHOTO-빈폰폴더(요청 4195): 만든 새 폰 폴더(사진을 옮겨 넣기 전 — 폰 사진첩에는 아직 없음)는 서버 화면 기억 view_prefs.phone_folders_new(경로 배열).
+//   pNewMem = 이번 접속에서 바꾼 값(서버가 거절해도 — DB 적용 전 — 이번 접속은 보이게). null이면 서버 값. 기기 저장 없음.
+let phoneOff = new Set(), pNewMem = null, manageAsked = false;
 const phone = phonePhotos();
 let level = 'day', bar = [], barFor = null, monthsFor = '', calCursor = null, calData = new Map(), tabLayer = null, dayLayer = null, syncing = false, syncAt = 0;
 let trash = null, trashFailed = '', trashBusy = false;
@@ -2738,7 +2740,7 @@ function loadPhoneFolders(force = false) {
   pFoldersLoading = phone.folders().then(async list => {
     if (Array.isArray(list)) { const s = await syncPhoneFolders(phone, {folders:list}); if (s.added.length && current(r)) { phoneOff = new Set(s.off); phoneOffChanged(); } }
     return list;
-  }).then(list => { if (current(r)) { pFolders = list === null ? false : list; pFoldersFailed = ''; if (list) pPending = pPending.filter(x => !list.some(f => f.id === x.id)); } return pFolders; },
+  }).then(list => { if (current(r)) { pFolders = list === null ? false : list; pFoldersFailed = ''; if (list) { const now = pNewList(), left = phoneNewPrune(now, list); if (left.length !== now.length) savePhoneNew(left); } } return pFolders; },
     error => { if (current(r)) pFoldersFailed = phoneErrorText(error); return null; }).finally(() => { pFoldersLoading = null; });
   return pFoldersLoading;
 }
@@ -2760,8 +2762,31 @@ function loadPhoneFolder(id) {
   })();
   return pLoading;
 }
-// 폰 폴더 + 아직 사진을 옮겨 넣지 않은 새 폴더(이 화면 메모리만, 장수 0).
-const phoneFolderList = () => [...(pFolders || []), ...pPending.filter(x => !(pFolders || []).some(f => f.id === x.id))];
+// 만든 새 폰 폴더 경로(서버 화면 기억 phone_folders_new, 이번 접속에서 바꾼 값이 먼저). 바꾸기는 savePhoneNew 한 곳.
+const pNewList = () => pNewMem ?? parsePhoneNew(viewPrefs.get('phone_folders_new'));
+function savePhoneNew(list) {
+  const value = phoneNewValue(list);
+  if (value === false) return false;
+  pNewMem = value || [];
+  viewPrefs.set('phone_folders_new', value, {rejectable:true});
+  return true;
+}
+// 폰 폴더 + 아직 사진을 옮겨 넣지 않은 새 폴더(장수 0, pending).
+const phoneFolderList = () => [...(pFolders || []), ...phoneNewRows(pNewList()).filter(x => !(pFolders || []).some(f => f.id === x.id))];
+// 새 폰 폴더 만들기 한 곳([폴더] '+ 새 폴더'·폴더 ⋯·'옮길 곳' 창 [새 폴더]): parent(폰 폴더 경로) 안에 name. 막히면 까닭 글로 Error를 던진다.
+// 폰에는 사진을 옮겨 넣을 때 생긴다(안드로이드 사진첩은 빈 폴더를 모른다) — 그전까지는 서버 화면 기억에 둔 경로로 보인다.
+function makePhoneFolder(parent, raw) {
+  const name = cleanPhoneName(raw);
+  if (!name) throw new Error('폴더 이름을 확인해 주세요(1~60자, / \\ 없이, 맨 앞 . 없이).');
+  const base = isPhoneTarget(parent) ? parent : 'Pictures/', path = newPhonePath(base, name);
+  if (!path) throw new Error('폴더 이름을 확인해 주세요(1~60자, / \\ 없이, 맨 앞 . 없이).');
+  const low = path.toLowerCase(), have = [...phoneFolderList().map(f => f.id), ...phoneFolderTree(phoneFolderList()).folders.map(f => f.id)];
+  if (have.some(id => typeof id === 'string' && id.toLowerCase() === low)) throw new Error('같은 이름 폴더가 있어요.');
+  const list = pNewList();
+  if (list.length >= PHONE_NEW_MAX) throw new Error(`사진을 넣지 않은 새 폴더는 ${PHONE_NEW_MAX}개까지예요. 먼저 사진을 옮겨 넣어 주세요.`);
+  if (!savePhoneNew([...list, path])) throw new Error('폴더를 만들지 못했어요.');
+  return {id:path, name};
+}
 const phoneFolderOf = id => phoneFolderList().find(f => f.id === id) || null;
 // 폰 나무 줄 하나(사진이 든 폴더 또는 경로에서 만든 묶음 줄 — PHOTO-폰폴더나무). ⋯ 메뉴·지우기·이름 바꾸기가 쓴다.
 const phoneNodeOf = id => phoneFolderOf(id) || (typeof id === 'string' && id !== PHONE_TREE_TOP ? phoneFolderTree(phoneFolderList()).folders.find(f => f.id === id) || null : null);
@@ -3252,18 +3277,21 @@ async function phoneOpGo(anchor, op, done, after = null, undo = null) {
 }
 async function newPhoneFolder(within = pAt) {
   if (!phoneOps()) return;
-  const name = cleanPhoneName(await askName('새 폰 폴더 이름') || '');
-  if (!name) return;
-  const parent = within !== null && phoneFolderOf(within) ? within : 'Pictures/', path = newPhonePath(parent, name);
-  if (!path) return notify('폴더 이름을 확인해 주세요(1~60자, / \\ 없이).', {error:true});
-  if (phoneFolderOf(path)) return notify('같은 이름 폴더가 있어요.', {error:true});
-  pPending = [...pPending, {id:path, name, count:0, pending:true}];
-  notify(`'${name}' 폴더 — 사진을 선택해 [옮기기]로 넣으면 폰에 생겨요`);
+  const raw = await askName('새 폰 폴더 이름');
+  if (raw === null || raw === undefined) return;
+  if (!String(raw).trim()) return notify('폴더 이름을 입력해 주세요.', {error:true});
+  // 묶음 줄(사진이 직접 없는 'DCIM/' 같은 경로 폴더) 안에서도 그 경로 아래에 만든다(전에는 사진 든 폴더만 알아 Pictures/로 갔다).
+  const parent = within !== null && phoneNodeOf(within) && isPhoneTarget(within) ? within : 'Pictures/';
+  let made;
+  try { made = makePhoneFolder(parent, raw); } catch (error) { return notify(error.message, {error:true}); }
+  notify(`'${made.name}' 폴더 — 사진을 선택해 [옮기기]로 넣으면 폰에 생겨요`);
   if (tab === 'folders') renderFolders();
 }
 // 이름 바꾸기·옮기기·지우기 뒤: 보던 폴더와 끈 폴더 목록이 새 경로를 따라간다(지우기면 뺀다).
 function followPhone(from, to) {
   if (pAt !== null && pAt.startsWith(from)) pAt = to ? to + pAt.slice(from.length) : null;
+  const made = pNewList(), moved = remapPhoneNew(made, from, to);
+  if (moved.length !== made.length || moved.some((p, i) => p !== made[i])) savePhoneNew(moved);
   const known = remapPhoneKnown(currentPhoneKnown(), Array.isArray(pFolders) ? pFolders : [], from, to);
   if ([...phoneOff].some(p => p.startsWith(from))) savePhoneOff(remapPhoneOff(phoneOff, from, to), known);
   else if (known) savePhoneKnown(known);
@@ -3274,7 +3302,10 @@ async function renamePhoneFolder(anchor, id) {
   const name = cleanPhoneName(raw), to = name ? renamedPhonePath(id, name) : '';
   if (!to) return notify('폴더 이름을 확인해 주세요(1~60자, / \\ 없이).', {error:true});
   if (name === f.name) return;
-  if (f.pending) { pPending = pPending.map(x => (x.id === id ? {...x, id:to, name} : x)); if (pAt === id) pAt = to; return renderFolders(); }
+  if (f.pending) {
+    if (phoneFolderList().some(x => x.id !== id && x.id.toLowerCase() === to.toLowerCase())) return notify('같은 이름 폴더가 있어요.', {error:true});
+    savePhoneNew(remapPhoneNew(pNewList(), id, to)); if (pAt === id) pAt = to; return renderFolders();
+  }
   await phoneOpGo(anchor, {op:'rename', from:id, name}, r => `이름을 바꿨어요(${r.count}장)`, r => followPhone(id, r.path || to));
 }
 async function movePhoneFolder(anchor, id, into) {
@@ -3292,7 +3323,7 @@ async function movePhoneFolder(anchor, id, into) {
 }
 async function trashPhoneFolder(anchor, id) {
   const f = phoneNodeOf(id); if (!f) return;
-  if (f.pending) { pPending = pPending.filter(x => x.id !== id); if (pAt === id) pAt = null; return renderFolders(); }
+  if (f.pending) { savePhoneNew(remapPhoneNew(pNewList(), id, null)); if (pAt === id) pAt = null; return renderFolders(); }
   if (!isPhoneTrashable(id)) return notify('이 폴더는 삭제할 수 없어요.', {error:true});
   // S52-06: 폴더째 지우기는 한 장씩 고를 수 없고 폴더 안 사진의 원드라이브 백업을 미리 확인하지 않으므로, 늘 체크해야만 지운다.
   // (S71-25 PHOTO-정리삭제: 예전에는 [정리]가 읽어 둔 폰 사진으로 백업 없음 수를 셌다 — 그 기능을 지워 여기서는 늘 '확인하지 못함'.)
@@ -3304,7 +3335,7 @@ async function trashPhoneFolder(anchor, id) {
 async function movePhonePhotos(anchor, list, to) {
   const ids = list.map(x => x.phoneId).filter(Boolean); if (!ids.length || !to) return;
   select.stop();
-  const r = await phoneOpGo(anchor, {op:'move', ids, to}, r => `${r.count}장을 옮겼어요`, () => { pPending = pPending.filter(x => x.id !== to); const k = knownWith(currentPhoneKnown(), to, phoneOff); if (k) savePhoneKnown(k); });
+  const r = await phoneOpGo(anchor, {op:'move', ids, to}, r => `${r.count}장을 옮겼어요`, () => { savePhoneNew(pNewList().filter(p => p !== to)); const k = knownWith(currentPhoneKnown(), to, phoneOff); if (k) savePhoneKnown(k); });
   if (r?.ok && tab === 'folders' && pAt !== to) for (const x of list) photoStripDrop(x.id); // 크게 보기에서 옮겼으면 다음 사진으로
 }
 async function newFolder(parentId) {
@@ -4181,11 +4212,13 @@ function openFolderPick(trigger, p) {
       onGo:id => gdMovePicked(p.items, id ?? GDRIVE_TOP)});
   }
   if (p.kind === 'phfolder' || p.kind === 'phphotos') {
-    const rows = phonePickRows(phoneFolderList(), p.kind === 'phfolder' ? {moving:p.id} : {here:tab === 'folders' ? pAt : null});
-    const ids = rows.map(r => r.id), parentOf = id => ids.filter(x => x !== id && id.startsWith(x)).sort((a, b) => b.length - a.length)[0] ?? null;
-    const off = new Set(rows.filter(r => r.current).map(r => r.id));
+    const pick = () => phonePickRows(phoneFolderList(), p.kind === 'phfolder' ? {moving:p.id} : {here:tab === 'folders' ? pAt : null});
+    const off = new Set(pick().filter(r => r.current).map(r => r.id));
+    // 나무는 열 때마다 지금 폰 폴더(+ 만든 새 폴더)로 다시 만든다 — 창 안 [새 폴더]로 만든 폴더가 바로 그 자리에 보이고 골라진다(요청 4195).
+    const sheetRows = () => { const rows = pick(), ids = rows.map(r => r.id); return rows.map((r, i) => ({id:r.id, name:r.name, parent_id:ids.filter(x => x !== r.id && r.id.startsWith(x)).sort((a, b) => b.length - a.length)[0] ?? null, sort_order:i})); };
     return openFolderSheet({anchor, title, rootName:'이 폰', rootIcon:treeIconHtml('ph', {className:'ft-ico'}), allowRoot:false, rootReason:'폴더를 하나 선택해 주세요', tag:id => places.get('ph:' + id) || '',
-      folders:rows.map((r, i) => ({id:r.id, name:r.name, parent_id:parentOf(r.id), sort_order:i})),
+      folders:sheetRows, rootMk:false,
+      mkdir:phoneOps() ? async (parent, raw) => { if (!parent || !isPhoneTarget(parent)) throw new Error('폴더를 하나 선택해 주세요.'); const made = makePhoneFolder(parent, raw); if (tab === 'folders') renderFolders(); return made; } : null,
       blocked:id => (off.has(id) ? (p.kind === 'phfolder' ? '그곳으로는 옮길 수 없어요' : '지금 있는 곳이에요') : ''),
       onGo:id => (p.kind === 'phfolder' ? movePhoneFolder(p.anchor || trigger, p.id, id) : movePhonePhotos(p.anchor || trigger, p.items, id))});
   }
@@ -4661,7 +4694,7 @@ window.addEventListener('kptu:session-changed', () => {
   closePhotoStrip({fromBack:true, restore:false});
   batch = null; resetList(); syncAt = 0; od = {...OD_NONE}; odReady = false; odFault = false; odMessage = ''; tab = 'all'; filter = 'all'; colsSaved = null; prefsRead = false; sort = DEFAULT_SORT; burst = true; paintSortButton(); calCursor = null;
   trash = null; calData.clear(); starSet.clear(); starDay.clear(); starsReady = null; shareReady = null; settings.drop(); sources = parseSources(null); phStarItems = null;
-  kept = null; keptLoading = null; pFolders = null; pFoldersFailed = ''; pAt = null; pFor = null; pItems = []; phoneOff = new Set(); pPending = []; manageAsked = false;
+  kept = null; keptLoading = null; pFolders = null; pFoldersFailed = ''; pAt = null; pFor = null; pItems = []; phoneOff = new Set(); pNewMem = null; manageAsked = false;
   descById.clear(); descAsked.clear();
   gd = {allowed:false, problem:'', foldersOn:0, checked:false}; gdItems = []; gdEnded = false; gdCursor = null; gdSyncAt = 0; gdLevels.clear(); gdLevelFailed.clear(); gdAt = null; gdFFor = null; gdFItems = []; gdClear();
   if (gdPlayUrl) { URL.revokeObjectURL(gdPlayUrl); gdPlayUrl = ''; }
