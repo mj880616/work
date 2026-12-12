@@ -1,5 +1,5 @@
-// READ-밑줄다시보기(요청 4214, 설계 docs/design/highlight-resurface.md '재발 방지 점검' 표, 사용자 결정 2026-12-12 — 매일·무작위 3줄·폰 알림 없음):
-// 홈 [하루] 맨 아래 '다시 볼 밑줄 3 ›' 한 줄 → 그 자리 3줄. 글·서버는 모두 가상(owner RLS REST 흉내, 가짜 글만).
+// READ-밑줄다시보기(요청 4214, 설계 docs/design/highlight-resurface.md '재발 방지 점검' 표, 사용자 결정 2026-12-12 — 매일·무작위 3줄→5줄(요청 #4294)·폰 알림 없음):
+// 홈 [하루] 맨 아래 '다시 볼 밑줄' — 홈을 열면 처음부터 펼친 5줄(요청 #4294). 글·서버는 모두 가상(owner RLS REST 흉내, 가짜 글만).
 // 시계 2026-10-06(화) 10:00 KST(openHome 기본) — 오늘 = 2026-10-06.
 // 지키는 것: 처음부터 한 번에 그림(RC5-01) · 무작위지만 하루 동안 같음(새로고침·다른 기기) · 뺄 것은 빠짐(지운 원문·가족 노트·다시 안 보기·같은 글 둘째 줄) ·
 // 누르면 원문 그 밑줄 자리, 뒤로 한 번에 홈 그대로(J1·J4) · 본 기록 PATCH(view_prefs.resurface, 기기 저장 없음) · 줄 메뉴(우클릭·꾹 누르기) · 폰 412·폴드 884·PC 1280.
@@ -22,8 +22,8 @@ const at = n => `2026-09-${String(10 + n).padStart(2, '0')}T01:00:00Z`;
 const hl = (id, sourceType, sourceId, quote, extra = {}) => ({ id, source_type: sourceType, source_id: sourceId, quote, quote_prefix: '', quote_suffix: '', memo: null, mark_kind: null, mark_color: null,
   source_title: `가상 글 ${id.slice(-2)}`, source_media: 'example.com', source_date: at(Number(id.slice(-2))), source_url: 'https://example.com/x', created_at: at(Number(id.slice(-2))), updated_at: at(Number(id.slice(-2))), ...extra });
 
-// 저장한 글 6개(있음) + 1개(지움). 밑줄은 글마다 하나(글 1에는 둘 — 같은 글은 하루 한 줄), 지운 글·가족 노트에도 하나씩. 메모는 가족 노트 하나, 저장한 글 하나.
-const LIVE = [1, 2, 3, 4, 5, 6];
+// 저장한 글 12개(있음) + 1개(지움). 밑줄은 글마다 하나(글 1에는 둘 — 같은 글은 하루 한 줄), 지운 글·가족 노트에도 하나씩. 메모는 가족 노트 하나, 저장한 글 하나.
+const LIVE = [1, 2, 3, 4, 5, 6, 10, 11, 12, 13, 14, 15]; // 살아 있는 글 12개(5줄 + [↻] 다른 5줄이 겹치지 않을 만큼)
 const HLS = [
   ...LIVE.map(r => hl(H(r), 'reading', R(r), quoteOf(r, 30 + r), r === 2 ? { mark_kind: 'highlight', mark_color: 'green' } : {})),
   hl(H(9), 'reading', R(1), quoteOf(1, 50)), // 글 1의 둘째 밑줄
@@ -37,7 +37,7 @@ const MEMOS = [
 const NEVER = ['지운 글에 그은 가짜 밑줄', '가족 노트에 그은 가짜 밑줄', '가족 노트에 단 가짜 메모'];
 const readingRow = r => ({ id: R(r), url: `https://example.com/${r}`, title: `가상 글 0${r}`, site: 'example.com', saved_at: at(r), read_at: at(r), body_state: 'ok', body_at: at(r), business_area_id: null, updated_at: at(r) });
 
-// 화면이 고를 3줄을 모델로 미리 계산(같은 날짜 씨앗) — 줄 글자로 맞춘다.
+// 화면이 고를 5줄을 모델로 미리 계산(같은 날짜 씨앗) — 줄 글자로 맞춘다.
 function expected(rec = readResurface(null), opts) {
   const cands = [...HLS.filter(h => LIVE.includes(Number(h.source_id.slice(-2))) && h.source_type === 'reading').map(h => ({ key: itemKey('h', h.id), source: `reading:${h.source_id}`, text: h.quote })),
     { key: itemKey('m', M(2)), source: `reading:${R(3)}`, text: MEMOS[1].body }];
@@ -81,25 +81,29 @@ const texts = async page => (await rows(page).allTextContents()).map(s => s.trim
 const seenToday = f => f.home.prefs.value?.resurface?.seen?.[TODAY] || [];
 
 for (const [width, height] of [[412, 915], [884, 1104], [1280, 900]]) {
-  test(`${width}: 처음부터 한 번에 — 받는 동안 줄 자리만, 받은 뒤 숫자만 채움(위 칸이 움직이지 않음), 펼치면 3줄·가로 넘침 없음`, async ({ page }) => {
+  test(`${width}: 처음부터 펼친 채 한 번에 — 받는 동안도 펼친 머리 줄 + 줄 5칸 자리(접힌 모양을 먼저 그리지 않음), 받은 뒤 같은 자리에 5줄·가로 넘침 없음`, async ({ page }) => {
     let release;
     const hold = new Promise(r => { release = r; });
     const f = await boot(page, width, height, { hold });
     await expect(line(page)).toBeVisible();
     await expect(line(page).locator('.hrs-head')).toHaveText('다시 볼 밑줄');
+    // 받는 동안: 접힌 모양(›)이 아니라 펼친 모양(⌃) 머리 줄 + 빈 줄 자리 5칸.
+    await expect(line(page).locator('.hrs-go')).toHaveText('⌃');
+    await expect(line(page).locator('.hrs-list > li')).toHaveCount(5);
+    await expect(line(page).locator('[data-resurface-row]')).toHaveCount(0);
     const top = async () => (await line(page).boundingBox()).y;
-    const before = await top(), h0 = (await line(page).boundingBox()).height;
-    const forget = await page.locator('#journalRoot [data-journal-forget-end]').boundingBox();
+    const before = await top();
     release();
-    await expect(line(page).locator('[data-resurface-count]')).toHaveText('3');
-    expect(Math.abs((await line(page).boundingBox()).height - h0)).toBeLessThanOrEqual(1);
-    expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
-    expect(Math.abs((await page.locator('#journalRoot [data-journal-forget-end]').boundingBox()).y - forget.y)).toBeLessThanOrEqual(1);
+    await expect(line(page).locator('[data-resurface-count]')).toHaveText('5');
+    await expect(rows(page)).toHaveCount(5);
+    await expect(line(page).locator('[data-resurface-toggle]')).toHaveAttribute('aria-expanded', 'true');
+    expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1); // 위 칸이 움직이지 않음
     // 줄이 다 그려진 뒤에는 그대로(지연 덮어쓰기 없음).
     const html = await line(page).innerHTML();
     await page.waitForTimeout(400);
     expect(await line(page).innerHTML()).toBe(html);
-    // 잊지 말기 입구는 홈 맨 아래 그대로(NAV-잊지말기홈맨아래), 이 줄은 그 바로 위. 폴드 두 단에서는 두 칸 폭 한 줄.
+    // 잊지 말기 입구는 홈 맨 아래 그대로(NAV-잊지말기홈맨아래), 이 줄 목록은 그 바로 위. 폴드 두 단에서는 두 칸 폭 한 줄.
+    const forget = await page.locator('#journalRoot [data-journal-forget-end]').boundingBox();
     const lb0 = await line(page).boundingBox();
     expect(lb0.y + lb0.height).toBeLessThanOrEqual(forget.y + 1);
     expect(await page.locator('#journalRoot [data-journal-forget-end]').evaluate(el => el.matches('[data-journal-day] > :last-child'))).toBe(true);
@@ -107,9 +111,6 @@ for (const [width, height] of [[412, 915], [884, 1104], [1280, 900]]) {
       const lb = await line(page).boundingBox(), day = await page.locator('#journalRoot [data-journal-day]').boundingBox();
       expect(lb.width).toBeGreaterThan(day.width * 0.9);
     }
-    await line(page).locator('[data-resurface-toggle]').click();
-    await expect(rows(page)).toHaveCount(3);
-    await expect(line(page).locator('[data-resurface-toggle]')).toHaveAttribute('aria-expanded', 'true');
     const m = await page.evaluate(() => ({ docW: document.documentElement.scrollWidth, vw: innerWidth, rowH: Math.max(...[...document.querySelectorAll('#journalRoot .hrs-q')].map(e => e.getBoundingClientRect().height)) }));
     expect(m.docW).toBeLessThanOrEqual(m.vw);
     expect(m.rowH).toBeLessThanOrEqual(24); // 밑줄 글은 한 줄 말줄임
@@ -117,60 +118,76 @@ for (const [width, height] of [[412, 915], [884, 1104], [1280, 900]]) {
   });
 }
 
-test('412: 무작위지만 하루 동안 같은 3줄 — 본 기록 PATCH, 새로고침·다른 기기도 같음, 기기 저장 없음', async ({ page, browser }) => {
+test('412: 열자마자 펼친 5줄 · 머리 줄을 누르면 접히고 다시 누르면 펴짐 · 접은 것은 이 접속뿐(새로고침하면 다시 펼침)', async ({ page }) => {
   const f = await boot(page, 412, 915);
-  await line(page).locator('[data-resurface-toggle]').click();
-  await expect(rows(page)).toHaveCount(3);
+  const toggle = line(page).locator('[data-resurface-toggle]');
+  await expect(rows(page)).toHaveCount(5);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(toggle.locator('.hrs-go')).toHaveText('⌃');
+  await toggle.click();
+  await expect(rows(page)).toHaveCount(0);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle.locator('.hrs-go')).toHaveText('›');
+  await expect(toggle.locator('[data-resurface-count]')).toHaveText('5');
+  await toggle.click();
+  await expect(rows(page)).toHaveCount(5);
+  await toggle.click(); // 접은 채 새로고침 → 서버·기기에 접힘을 저장하지 않으므로 다시 펼침
+  await expect(rows(page)).toHaveCount(0);
+  await page.reload();
+  await expect(rows(page)).toHaveCount(5);
+  expect(await page.evaluate(() => window.__rsDeviceWrites)).toEqual([]);
+  expect(JSON.stringify(f.home.prefs.value || {})).not.toMatch(/open|fold|collapse/i);
+  expect(f.errors).toEqual([]);
+});
+
+test('412: 무작위지만 하루 동안 같은 5줄 — 본 기록 PATCH, 새로고침·다른 기기도 같음, 기기 저장 없음', async ({ page, browser }) => {
+  const f = await boot(page, 412, 915);
+  await expect(rows(page)).toHaveCount(5);
   const first = await texts(page);
-  expect([...first].sort()).toEqual([...expected()].sort()); // 날짜 씨앗으로 고른 3줄
+  expect([...first].sort()).toEqual([...expected()].sort()); // 날짜 씨앗으로 고른 5줄
   // 펼쳐 보인 3줄 = 오늘 본 것으로 서버 화면 기억에 저장(글 내용 없이 열쇠만).
-  await expect.poll(() => seenToday(f).length).toBe(3);
+  await expect.poll(() => seenToday(f).length).toBe(5);
   expect(JSON.stringify(f.home.prefs.value.resurface)).not.toMatch(/가상|문단/);
   await page.reload();
-  await expect(line(page).locator('[data-resurface-count]')).toHaveText('3');
-  await line(page).locator('[data-resurface-toggle]').click();
-  await expect(rows(page)).toHaveCount(3);
+  await expect(line(page).locator('[data-resurface-count]')).toHaveText('5');
+  await expect(rows(page)).toHaveCount(5);
   expect(await texts(page)).toEqual(first);
   expect(await page.evaluate(() => window.__rsDeviceWrites)).toEqual([]);
-  // 다른 기기(새 창, 본 기록 없음)에서도 그날은 같은 3줄.
+  // 다른 기기(새 창, 본 기록 없음)에서도 그날은 같은 5줄.
   const other = await browser.newPage();
   const g = await boot(other, 1280, 900);
-  await line(other).locator('[data-resurface-toggle]').click();
-  await expect(rows(other)).toHaveCount(3);
+  await expect(rows(other)).toHaveCount(5);
   expect([...(await texts(other))].sort()).toEqual([...first].sort());
   expect(f.errors).toEqual([]);
   expect(g.errors).toEqual([]);
   await other.close();
 });
 
-test('412: [↻ 다른 것] = 다른 3줄(새로 고쳐도 그대로) — 뺄 것(지운 원문·가족 노트·같은 글 둘째 줄)은 어디에도 안 나옴', async ({ page }) => {
+test('412: [↻ 다른 것] = 다른 5줄(새로 고쳐도 그대로) — 뺄 것(지운 원문·가족 노트·같은 글 둘째 줄)은 어디에도 안 나옴', async ({ page }) => {
   const f = await boot(page, 412, 915);
-  await line(page).locator('[data-resurface-toggle]').click();
-  await expect(rows(page)).toHaveCount(3);
+  await expect(rows(page)).toHaveCount(5);
   const first = await texts(page);
   await line(page).locator('[data-resurface-other]').click();
   await expect.poll(async () => (await texts(page)).some(t => first.includes(t))).toBe(false);
   const second = await texts(page);
-  expect(second).toHaveLength(3);
-  await expect.poll(() => seenToday(f).length).toBe(6);
-  // 6줄 = 살아 있는 글 6개에서 하나씩(글 1의 두 밑줄 중 하나만, 메모와 같은 글 3의 밑줄 중 하나만).
+  expect(second).toHaveLength(5);
+  await expect.poll(() => seenToday(f).length).toBe(10);
+  // 10줄 = 살아 있는 글 12개 중 서로 다른 글 10개에서 하나씩(글 1의 두 밑줄 중 하나만, 메모와 같은 글 3의 밑줄 중 하나만).
   const all = [...first, ...second];
   for (const t of NEVER) expect(all).not.toContain(t);
   expect(all.filter(t => t.startsWith('글1 ')).length).toBe(1);
-  expect(new Set(all).size).toBe(6);
-  // 후보를 다 봤으면 [↻]는 없다.
-  await expect(line(page).locator('[data-resurface-other]')).toHaveCount(0);
+  expect(new Set(all).size).toBe(10);
+  // 후보 12개 중 10개를 봤고 2개가 남았으니 [↻]는 아직 있다.
+  await expect(line(page).locator('[data-resurface-other]')).toHaveCount(1);
   await page.reload();
-  await line(page).locator('[data-resurface-toggle]').click();
-  await expect(rows(page)).toHaveCount(3);
+  await expect(rows(page)).toHaveCount(5);
   expect(await texts(page)).toEqual(second);
   expect(f.errors).toEqual([]);
 });
 
 test('1280: 우클릭 메뉴 [원문에서 보기]·[다시 안 보기] — 다시 안 보기는 빈 자리만 채우고 서버 skip에 저장, 되돌리기', async ({ page }) => {
   const f = await boot(page, 1280, 900);
-  await line(page).locator('[data-resurface-toggle]').click();
-  await expect(rows(page)).toHaveCount(3);
+  await expect(rows(page)).toHaveCount(5);
   const first = await texts(page);
   const row = line(page).locator('[data-resurface-row]').nth(1);
   await row.click({ button: 'right' });
@@ -180,8 +197,8 @@ test('1280: 우클릭 메뉴 [원문에서 보기]·[다시 안 보기] — 다�
   await menu.locator('[data-row-item="skip"]').click();
   await expect.poll(async () => (await texts(page)).includes(first[1])).toBe(false);
   const after = await texts(page);
-  expect(after).toHaveLength(3);
-  expect(after.filter(t => first.includes(t))).toHaveLength(2);
+  expect(after).toHaveLength(5);
+  expect(after.filter(t => first.includes(t))).toHaveLength(4);
   await expect.poll(() => (f.home.prefs.value?.resurface?.skip || []).length).toBe(1);
   await expect(page.locator('.kptu-notice-text')).toHaveText('이 줄은 다시 보이지 않아요');
   // Shift+F10(키보드)도 같은 메뉴.
@@ -194,7 +211,7 @@ test('1280: 우클릭 메뉴 [원문에서 보기]·[다시 안 보기] — 다�
 
 test('412: 꾹 누르기 = 같은 줄 메뉴(줄은 열리지 않음)', async ({ page }) => {
   const f = await boot(page, 412, 915);
-  await line(page).locator('[data-resurface-toggle]').click();
+  await expect(rows(page)).toHaveCount(5);
   const target = line(page).locator('[data-resurface-open]').first();
   const b = await target.boundingBox();
   await target.dispatchEvent('pointerdown', { pointerType: 'touch', clientX: b.x + 20, clientY: b.y + 8, button: 0, isPrimary: true, pointerId: 7 });
@@ -223,8 +240,7 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
   test(`${width}: 줄을 누르면 원문 그 밑줄 자리, 뒤로 한 번에 홈 그대로(펼친 채)`, async ({ page }) => {
     test.setTimeout(90000);
     const f = await boot(page, width, height);
-    await line(page).locator('[data-resurface-toggle]').click();
-    await expect(rows(page)).toHaveCount(3);
+    await expect(rows(page)).toHaveCount(5);
     const before = await texts(page);
     // 밑줄 줄(메모 줄이 아닌 것) 하나를 누른다.
     const pick = HLS.find(h => before.includes(h.quote));
@@ -233,7 +249,7 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     await expect.poll(() => seen(page, pick.id), { timeout: 8000 }).toBe('ok');
     await page.goBack();
     await expect.poll(() => page.evaluate(() => window.KPTURouter.current)).toBe('home');
-    await expect(rows(page)).toHaveCount(3);
+    await expect(rows(page)).toHaveCount(5);
     expect(await texts(page)).toEqual(before);
     expect(f.errors).toEqual([]);
   });
@@ -241,10 +257,10 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
 
 test('412: 오늘이 아닌 날을 고르면 줄이 없다(매일 = 오늘 홈)', async ({ page }) => {
   const f = await boot(page, 412, 915);
-  await expect(line(page).locator('[data-resurface-count]')).toHaveText('3');
+  await expect(line(page).locator('[data-resurface-count]')).toHaveText('5');
   await page.locator('#journalRoot [data-journal-date="2026-10-05"]').click();
   await expect(line(page)).toBeHidden();
   await page.locator('#journalRoot [data-journal-date="2026-10-06"]').click();
-  await expect(line(page).locator('[data-resurface-count]')).toHaveText('3');
+  await expect(line(page).locator('[data-resurface-count]')).toHaveText('5');
   expect(f.errors).toEqual([]);
 });
