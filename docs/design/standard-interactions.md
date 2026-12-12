@@ -456,7 +456,7 @@ W2 화면별 칸(2026-11-26, S70-65 — 결정 장부 W2 — 왼쪽으로 밀었
 | ID | 기대 동작 | 시험 방법 | 공용 부품 |
 | --- | --- | --- | --- |
 | MN1 | 한 메뉴는 구분선 빼고 **8줄 안쪽**. 넘으면 같은 갈래를 하위 창(MN2)으로 묶거나 다른 입구에 이미 있는 항목을 뺀다(조사 3절 기준). | `tests/menu-words.test.mjs` 검사기 `menuRuleIssues` + 'MN1 남은 곳' 기준표(늘면 실패). 새 항목 표는 `menuRuleIssues(...)`가 빈 목록이어야 한다. | `app/menu-words.mjs` `MENU_RULES.maxItems` |
-| MN2 | 같은 갈래(보낼 곳·공유·내보내기·설정 등)가 **3줄 이상**이면 `…` 하위 창 하나로 묶는다(예: 노트 [공유…], 잊지 말기 줄 [보낼 곳…] — MU2-2 `notice-box.mjs` `forgetMenu` 한 표, 하위 창은 공용 고르기 창). | 같은 시험 검사기 `group` | 같은 곳 `groupMin` |
+| MN2 | 같은 갈래(보낼 곳·공유·내보내기·설정 등)가 **3줄 이상**이면 `…` 하위 창 하나로 묶는다(예: 노트 [공유…], 잊지 말기 줄 [보낼 곳…] — MU2-2 `notice-box.mjs` `forgetMenu` 한 표, 하위 창은 공용 고르기 창; 읽을 거리 머리 ⋯ [수집 설정…] — MU2-5 `outside-statements-model.mjs` `OS_HEAD_MENU`·`osSetItems`, 머리 ⋯는 [지금 채우기]·[수집 설정…]·[숨긴 글] 3줄; 자료실 폴더 ⋯ [폴더 설정…] — MU2-5 `library-receive.js` `folderSetItems`, 창 안 켜고 끄는 줄(받는 폴더·주간 보고 저장 폴더 둘), 설정 줄이 하나라도 있으면 늘 같은 자리). | 같은 시험 검사기 `group` | 같은 곳 `groupMin` |
 | MN3 | **항목 1개짜리 ⋯는 두지 않는다** — 그 일을 바깥 단추로. 예외: ⋯ 그림이 없고 우클릭만 있는 줄(우클릭이 유일한 입구 — C11)은 1개여도 된다. | 같은 시험 검사기 `single` | 같은 곳 `minItems` |
 | MN4 | 하위 창(작은 메뉴·고르기 창)을 여는 항목의 표시는 늘 **`…` 하나**(글자 끝). 꺾쇠 `›`·세모 `▸`·표시 없음은 쓰지 않는다. 공용 줄 메뉴는 `popup` 항목을 그릴 때 저절로 `…`를 붙인다. | 같은 시험 'MN4 전수'(화면 코드에 메뉴 단추 끝 꺾쇠 없음)·`subLabel`·`rowMenuHtml` | `row-menu.js` `rowMenuHtml` · `menu-words.mjs` `subLabel` |
 | MN5 | 메뉴 항목 글자는 `MENU_WORDS` 한 곳의 말을 쓴다(이름 바꾸기·내려받기·삭제/영구 삭제·빼기·새 폴더·폴더로 옮기기…·노트로·하루 기록으로·연결하기/연결 해제/연결 끊기·수정한 날·Drive에서 열기·선택 갈래). 말 기준은 `docs/design/ui-words.md` '메뉴 항목 말(MU1)' 행. | `tests/menu-words.test.mjs` '항목 표가 한 곳의 말을 쓴다' + `tests/ui-words.test.mjs`(옛 말이 늘지 않음) | `app/menu-words.mjs` `MENU_WORDS` |
