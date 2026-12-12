@@ -219,26 +219,6 @@ class BackUploadWorker(context: Context, params: WorkerParameters) : Worker(cont
     }
 }
 
-/** 뒤에서 받기의 안드로이드 쪽 작은 도움(폰 저장 공간 뿌리·갤러리 색인·남은 임시 파일 지우기). 로그에 경로·이름을 싣지 않는다. */
-object BackDownFiles {
-    @Suppress("DEPRECATION")
-    fun root(): File? = WidgetGuard.get { android.os.Environment.getExternalStorageDirectory() }
-
-    fun scan(context: Context, f: File) {
-        WidgetGuard.run { android.media.MediaScannerConnection.scanFile(context.applicationContext, arrayOf(f.path), null, null) }
-    }
-
-    /** 3일 지나 지운 묶음이 받다 만 임시 파일(받을 폴더 안 숨긴 파일)을 지운다. name = 임시 파일 이름. */
-    fun dropTemps(items: List<BackDownRules.Item>) {
-        val base = root() ?: return
-        if (!PhoneFiles.granted()) return
-        for (x in items) {
-            val dir = PhoneFilesRules.resolve(base, x.dir, dir = true) ?: continue
-            WidgetGuard.run { File(dir, x.name).takeIf { f -> f.isFile && f.name.startsWith(PhoneFilesRules.TEMP_PREFIX) }?.delete() }
-        }
-    }
-}
-
 /**
  * S67-38: 뒤에서 올리는 동안의 알림 하나('사진 2장 올리는 중 · 1/2 · 앱을 나가거나 화면을 꺼도 끝까지 올려요').
  * 파일 이름·내용·대상은 싣지 않는다. 누르면 앱을 연다. 소리·진동 없음. 작업이 끝나면 WorkManager가 알림을 내린다.
