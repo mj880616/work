@@ -7,10 +7,12 @@
 //   주인도 표시 칸을 직접 채우거나 휴지통 행을 고칠 수 없음.
 // - 같은 주소 다시 넣기: 주인이 넣으면 휴지통의 옛 줄을 지우고 새 줄(남의 작업공간 휴지통 줄은 그대로). 읽을 거리에서 같은 주소를 다시 보관(소유자 권한 연결)하면 휴지통 줄이 되살아남.
 // - 작업공간 삭제(cascade)는 글을 실제로 지움. 30일 자동 비우기에 저장한 글이 들어감(31일 지난 것만, 29일 것은 남음).
-// - rollback(SQL Editor): 휴지통 글을 되살린 뒤 장치를 지우고 함수 4개를 앞 원문으로(스냅숏 같음), 다시 적용 가능.
+// - 꾸준히 휴지통(20261213030000) 위에 올라간다: 적용 뒤에도 종류 repeat_track 목록·되살리기·영구 삭제·30일 비우기가 그대로 돈다.
+// - rollback(SQL Editor): 휴지통 글을 되살린 뒤 장치를 지우고 함수 4개를 앞 원문(20261213030000)으로(스냅숏 같음), 다시 적용 가능.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,readFile} from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomBytes} from 'node:crypto';
@@ -27,6 +29,29 @@ const read=path=>readFile(new URL('../../'+path,import.meta.url),'utf8');
 const root=new URL('../../',import.meta.url).pathname;
 for(const key of Object.keys(process.env))if(key.startsWith('PG'))delete process.env[key];
 const ART='5a000000-0000-4000-8000-000000000001',ART2='5a000000-0000-4000-8000-000000000002';
+
+// 꾸준히 휴지통(20261213030000)이 적용된 운영 판: 휴지통 함수 4개는 그 migration 원문을 그대로 잘라 만든다(사전 확인의 본문 해시가 운영과 같아야 함).
+// 꾸준히 표는 함수가 쓰는 칸만 합성(이름·모양·지운 시각, '했음' 줄의 항목 연결 cascade).
+function cutFn(file,qualified){
+ const sql=readFileSync(new URL('../../supabase/migrations/'+file+'.sql',import.meta.url),'utf8');
+ const start=sql.indexOf(`create or replace function ${qualified}(`);
+ if(start<0)throw new Error(`${qualified} not in ${file}`);
+ const revoke=sql.indexOf(`revoke all on function ${qualified}(`,start);
+ return sql.slice(start,sql.indexOf('\n',revoke)+1);
+}
+function repeatTrackTrashState(){
+ const src='20261213030000_repeat_track_trash';
+ return `
+  create table public.app_repeat_tracks(id uuid primary key default gen_random_uuid(), workspace_id uuid not null, name text not null, shape text not null default 'check', deleted_at timestamptz);
+  create table public.app_repeat_checks(id uuid primary key default gen_random_uuid(), track_id uuid not null references public.app_repeat_tracks(id) on delete cascade);
+  alter table public.app_repeat_tracks enable row level security;
+  alter table public.app_repeat_checks enable row level security;
+  ${cutFn(src,'public.app_trash_list')}
+  ${cutFn(src,'public.app_trash_restore')}
+  ${cutFn(src,'public.app_trash_purge')}
+  ${cutFn(src,'private.app_trash_auto_purge')}
+  insert into supabase_migrations.schema_migrations(version,name) values ('20261213030000','repeat_track_trash');`;
+}
 
 // 저장한 글 표: 20261122100000 원문의 표·색인·권한·정책 부분 + 원래 글 연결 칸(20261122230000의 칸 이름만, 공용 기사 표 없이 합성).
 async function readingTable(){
@@ -48,6 +73,7 @@ test('reading trash db: plan, guards, dry-run, apply, delete-to-trash, linked ro
   pool=trackPool(new pg.Pool({host:'127.0.0.1',port,user:'postgres',password,database:'postgres',ssl:false,options:'-c cron.timezone=GMT'}));
   for(const sql of trashAutoPurgeBase())await pool.query(sql);
   await pool.query(await read('supabase/migrations/20261212100000_trash_auto_purge.sql'));
+  await pool.query(repeatTrackTrashState());
   await pool.query(await readingTable());
   const q=(sql,p)=>pool.query(sql,p);
   const migration=await read('supabase/migrations/'+stem+'.sql');
@@ -94,6 +120,7 @@ test('reading trash db: plan, guards, dry-run, apply, delete-to-trash, linked ro
     `create or replace function private.app_trash_auto_purge() returns integer language plpgsql security definer set search_path = '' as $f$ begin return 0; end $f$`,
     `create function public.synthetic_upd() returns trigger language plpgsql as $f$ begin return new; end $f$; create trigger synthetic_upd before update on public.app_reading_items for each row execute function public.synthetic_upd()`,
     `delete from supabase_migrations.schema_migrations where version = '20261212100000'`,
+    `delete from supabase_migrations.schema_migrations where version = '20261213030000'`,
     `create function public.synthetic_leak() returns setof text language sql security definer set search_path = '' as $f$ select title from public.app_reading_items $f$`,
    ]){
     const c=await pool.connect();
@@ -212,6 +239,22 @@ test('reading trash db: plan, guards, dry-run, apply, delete-to-trash, linked ro
    assert.ok(n>=1);
    assert.equal(await exists(A5),false);assert.ok(await exists(A6));
    assert.deepEqual(await trashed(),[A6]);
+  });
+
+  await t.test('repeat track trash (20261213030000) still works after apply: list, restore, purge, 30-day auto purge',async()=>{
+   const [T1,T2,T3]=(await q(`insert into public.app_repeat_tracks(workspace_id,name,deleted_at) values ($1,'합성 꾸준히 하나',now()),($1,'합성 꾸준히 둘',now()),($1,'합성 꾸준히 셋',now()-interval '31 days') returning id`,[WS_A])).rows.map(r=>r.id);
+   await q('insert into public.app_repeat_checks(track_id) values ($1),($1)',[T1]);
+   const rows=await rpc(owner,'app_trash_list','repeat_track');
+   assert.deepEqual(rows.map(r=>r.id).sort(),[T1,T2,T3].sort());
+   assert.equal(rows.find(r=>r.id===T1).child_count,2);
+   assert.deepEqual(await rpc(stranger,'app_trash_list','repeat_track'),[]);
+   assert.equal((await rpc(owner,'app_trash_restore','repeat_track',T1)).restored,1);
+   assert.deepEqual(await rpc(owner,'app_trash_purge','repeat_track',T2),{ok:true,kind:'repeat_track',id:T2});
+   await assert.rejects(rpc(stranger,'app_trash_purge','repeat_track',T3),/TRASH_NOT_FOUND/);
+   await q('select private.app_trash_auto_purge()');
+   assert.equal((await q('select count(*)::int n from public.app_repeat_tracks where id=any($1)',[[T2,T3]])).rows[0].n,0);
+   assert.equal((await q('select count(*)::int n from public.app_repeat_checks where track_id=$1',[T1])).rows[0].n,2);
+   await q('delete from public.app_repeat_tracks where id=$1',[T1]);
   });
 
   await t.test('rollback restores trashed rows, removes the trash parts and returns to the previous functions; can apply again',async()=>{

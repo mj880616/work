@@ -1,7 +1,7 @@
 begin;
 -- 20261213100000_reading_trash의 짝 되돌리기(SQL Editor·폰 경로 C 전용: 트리거·함수·색인·정책·칸 삭제라 승인형 workflow rollback 모드 대상 아님). 새 쿼리 창(+)에서 실행한다.
 -- 되돌리는 것: 휴지통에 든 저장한 글을 먼저 모두 되살리고(지우지 않음), 트리거 3개·트리거 함수 3개·휴지통 색인·숨김 정책·deleted_at 칸과 기록 1행을 지우고,
--- 휴지통 함수 3개(app_trash_list/restore/purge)를 앞 원문(20261212003000)으로, 30일 자동 비우기(private.app_trash_auto_purge)를 앞 원문(20261212100000)으로 되돌린다.
+-- 휴지통 함수 3개(app_trash_list/restore/purge)와 30일 자동 비우기(private.app_trash_auto_purge)를 앞 원문(20261213030000, 꾸준히 휴지통 포함)으로 되돌린다.
 -- 다른 휴지통 종류·예약·기존 정책·행은 건드리지 않는다. 같은 서명이라 실행권(휴지통 3개는 authenticated만, 자동 비우기는 없음)은 그대로다.
 -- 같은 주소는 고유 제약이 휴지통 줄까지 함께 세므로, 되살려도 같은 주소 줄이 둘이 되는 일은 없다.
 -- 되돌린 뒤의 [삭제]는 적용 전처럼 바로 지운다(화면이 휴지통 종류를 몰라 '준비 중'을 알리면 그 사이에는 지우지 않는다).
@@ -30,8 +30,7 @@ drop index if exists public.app_reading_items_trash_idx;
 drop policy if exists app_reading_items_trash_hidden on public.app_reading_items;
 alter table public.app_reading_items drop column if exists deleted_at;
 
--- 함수 3개: 앞 원문(20261212003000) 그대로.
--- 휴지통 목록: 종류별로 소유한 작업공간만. 'project'·'library_folder'는 묶음의 맨 위 행만, 나머지('note'·'share_page'·'org_record'·'project_record' 포함)는 휴지통 행 전부.
+-- 함수 4개: 앞 원문(20261213030000 — 꾸준히 휴지통까지 든 운영 판) 그대로.
 create or replace function public.app_trash_list(p_kind text)
 returns jsonb
 language plpgsql
@@ -263,6 +262,22 @@ begin
            and private.app_is_workspace_owner(s.workspace_id)
       ) r
     ), '[]'::jsonb);
+  elsif p_kind = 'repeat_track' then
+    -- 꾸준히 항목(app_repeat_tracks, 20261213030000): 이름·모양·지운 날 + 함께 숨은 '했음' 날 수(child_count, 영구 삭제 확인 글에 씀).
+    return coalesce((
+      select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+               'kind', 'repeat_track',
+               'id', t.id,
+               'workspace_id', t.workspace_id,
+               'name', t.name,
+               'shape', t.shape,
+               'deleted_at', t.deleted_at,
+               'child_count', (select pg_catalog.count(*) from public.app_repeat_checks c where c.track_id = t.id))
+             order by t.deleted_at desc, t.id)
+      from public.app_repeat_tracks t
+      where t.deleted_at is not null
+        and private.app_is_workspace_owner(t.workspace_id)
+    ), '[]'::jsonb);
   end if;
   raise exception using errcode = '22023', message = 'TRASH_KIND_UNKNOWN';
 end
@@ -270,7 +285,6 @@ $$;
 revoke all on function public.app_trash_list(text) from public, anon, service_role;
 grant execute on function public.app_trash_list(text) to authenticated;
 
--- 되돌리기: 표시만 비운다. 'project'·'library_folder'는 같은 묶음 전체(상위가 아직 휴지통이면 거절), 나머지는 그 한 행('org_record'는 조직이, 'project_record'는 사업영역이 휴지통이면 거절).
 create or replace function public.app_trash_restore(p_kind text, p_id uuid)
 returns jsonb
 language plpgsql
@@ -460,6 +474,17 @@ begin
     end if;
     get diagnostics v_count = row_count;
     return pg_catalog.jsonb_build_object('ok', true, 'kind', 'project_record', 'id', p_id, 'table', v_tab, 'restored', v_count);
+  elsif p_kind = 'repeat_track' then
+    -- 꾸준히 항목: 표시만 비운다. 딸린 '했음'·기록 줄은 지운 적이 없으므로 함께 돌아온다(기록 줄 하나하나에 따로 찍힌 휴지통 표시는 그대로).
+    select t.workspace_id into v_ws from public.app_repeat_tracks t
+     where t.id = p_id and t.deleted_at is not null
+     for update;
+    if not found or not private.app_is_workspace_owner(v_ws) then
+      raise exception using errcode = 'P0002', message = 'TRASH_NOT_FOUND';
+    end if;
+    update public.app_repeat_tracks t set deleted_at = null where t.id = p_id and t.deleted_at is not null;
+    get diagnostics v_count = row_count;
+    return pg_catalog.jsonb_build_object('ok', true, 'kind', 'repeat_track', 'id', p_id, 'restored', v_count);
   end if;
   raise exception using errcode = '22023', message = 'TRASH_KIND_UNKNOWN';
 end
@@ -467,7 +492,6 @@ $$;
 revoke all on function public.app_trash_restore(text, uuid) from public, anon, service_role;
 grant execute on function public.app_trash_restore(text, uuid) to authenticated;
 
--- 영구 삭제: 휴지통 행만 지운다. 기존 연결 해제 트리거(프로젝트)와 cascade·set null이 지금의 삭제와 똑같이 돈다.
 create or replace function public.app_trash_purge(p_kind text, p_id uuid)
 returns jsonb
 language plpgsql
@@ -657,6 +681,20 @@ begin
       raise exception using errcode = 'P0002', message = 'TRASH_NOT_FOUND';
     end if;
     return pg_catalog.jsonb_build_object('ok', true, 'kind', 'project_record', 'id', p_id, 'table', v_tab);
+  elsif p_kind = 'repeat_track' then
+    -- 꾸준히 항목 영구 삭제: 휴지통 행만. 딸린 '했음'·기록 줄은 외래키 cascade로 함께 지워진다.
+    select t.workspace_id into v_ws from public.app_repeat_tracks t
+     where t.id = p_id and t.deleted_at is not null
+     for update;
+    if not found or not private.app_is_workspace_owner(v_ws) then
+      raise exception using errcode = 'P0002', message = 'TRASH_NOT_FOUND';
+    end if;
+    delete from public.app_repeat_tracks t where t.id = p_id and t.deleted_at is not null;
+    get diagnostics v_count = row_count;
+    if v_count <> 1 then
+      raise exception using errcode = 'P0002', message = 'TRASH_NOT_FOUND';
+    end if;
+    return pg_catalog.jsonb_build_object('ok', true, 'kind', 'repeat_track', 'id', p_id);
   end if;
   raise exception using errcode = '22023', message = 'TRASH_KIND_UNKNOWN';
 end
@@ -664,7 +702,7 @@ $$;
 revoke all on function public.app_trash_purge(text, uuid) from public, anon, service_role;
 grant execute on function public.app_trash_purge(text, uuid) to authenticated;
 
--- 30일 자동 비우기: 앞 원문(20261212100000) 그대로.
+-- 6) 30일 자동 비우기: 저장소 원문(20261212100000)에 꾸준히 항목 묶음 하나(같은 서명·실행권 없음).
 create or replace function private.app_trash_auto_purge()
 returns integer
 language plpgsql
@@ -794,6 +832,15 @@ begin
     v_total := v_total + v_n;
   end loop;
 
+  -- 꾸준히 항목(종류 repeat_track, 20261213030000). 딸린 '했음'·기록 줄은 외래키 cascade로 함께.
+  for r in select t.id from public.app_repeat_tracks t
+            where t.deleted_at is not null and t.deleted_at < v_cut
+            order by t.deleted_at, t.id limit 500 loop
+    delete from public.app_repeat_tracks t where t.id = r.id and t.deleted_at is not null;
+    get diagnostics v_n = row_count;
+    v_total := v_total + v_n;
+  end loop;
+
   return v_total;
 end
 $$;
@@ -807,10 +854,10 @@ begin
      or to_regprocedure('private.app_trash_reading_before_delete()') is not null
      or to_regprocedure('private.app_trash_reading_dup_before_insert()') is not null
      or to_regprocedure('private.app_trash_reading_relink_before_update()') is not null
-     or (select count(*) from pg_proc where (oid = to_regprocedure('public.app_trash_list(text)') and pg_catalog.md5(prosrc) = '98fe3e3f3859989e9eb77fe35be6d272')
-        or (oid = to_regprocedure('public.app_trash_restore(text,uuid)') and pg_catalog.md5(prosrc) = '6ae3821f6634ee784cb83f5494f18737')
-        or (oid = to_regprocedure('public.app_trash_purge(text,uuid)') and pg_catalog.md5(prosrc) = '06bedba2dc3c5d8fd74894a5d0daf099')
-        or (oid = to_regprocedure('private.app_trash_auto_purge()') and pg_catalog.md5(prosrc) = 'cb7c8904dffee683c7537d69497c24aa')) <> 4 then
+     or (select count(*) from pg_proc where (oid = to_regprocedure('public.app_trash_list(text)') and pg_catalog.md5(prosrc) = '4bc88ce615d1a552c0fdd096c4bb2516')
+        or (oid = to_regprocedure('public.app_trash_restore(text,uuid)') and pg_catalog.md5(prosrc) = '51552053453569e94cddd8349878faf9')
+        or (oid = to_regprocedure('public.app_trash_purge(text,uuid)') and pg_catalog.md5(prosrc) = '5a2fcc0f33281054eb40ef723de7a033')
+        or (oid = to_regprocedure('private.app_trash_auto_purge()') and pg_catalog.md5(prosrc) = '744016595fa89b14097abe27585a9875')) <> 4 then
     raise exception 'READING_TRASH_ROLLBACK_POSTCHECK_FAILED; stop';
   end if;
 end

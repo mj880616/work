@@ -19,10 +19,10 @@ begin;
 --        같은 주소의 글을 보관하면 서버(private.app_reading_keep_row, 소유자 권한)가 넣지 않고 같은 주소 줄에 원래 글 연결만 채운다. 그 줄이 휴지통에 있으면
 --        연결이 채워지는 그 고치기에서 휴지통 표시를 비운다(다시 저장 = 되살리기, 본문·밑줄 그대로). 다른 고치기는 건드리지 않는다.
 --     고유 제약 자체는 바꾸지 않는다.
---  5) 휴지통 RPC 3개(app_trash_list/restore/purge)를 저장소 마지막 원문(20261212003000)에서 같은 서명으로 교체해 종류 'reading'을 더한다.
---     앞 종류 동작은 그대로다(원문 그대로 두고 분기 하나만 더함). 주인 확인은 그 줄의 작업공간(private.app_is_workspace_owner)으로 한다.
+--  5) 휴지통 RPC 3개(app_trash_list/restore/purge)를 저장소 마지막 원문(20261213030000 — 꾸준히 휴지통 'repeat_track'까지 든 운영 판)에서 같은 서명으로 교체해 종류 'reading'을 더한다.
+--     앞 종류 동작은 그대로다(꾸준히 'repeat_track' 포함, 원문 그대로 두고 분기 하나만 더함). 주인 확인은 그 줄의 작업공간(private.app_is_workspace_owner)으로 한다.
 --     목록은 제목·매체·주소·저장 시각만(본문 사본 없음). 되살리기는 표시만 비운다. 영구 삭제는 휴지통 행만, 사람이 휴지통에서 누를 때만.
---  6) 30일 자동 비우기(private.app_trash_auto_purge, 20261212100000)를 같은 서명·같은 권한(실행권 없음)으로 교체해 저장한 글 묶음을 더한다(예약은 그대로).
+--  6) 30일 자동 비우기(private.app_trash_auto_purge, 마지막 원문 20261213030000 — 꾸준히 묶음 포함)를 같은 서명·같은 권한(실행권 없음)으로 교체해 저장한 글 묶음을 더한다(예약은 그대로).
 -- 새 표 권한·anon·PUBLIC 권한 없음. 기존 정책·칸·행은 바꾸지 않는다(적용 때 휴지통 행 0개 — 칸이 이번에 생긴다).
 -- 짝 파일: docs/20261213100000_reading_trash.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
 set local lock_timeout = '5s';
@@ -36,6 +36,8 @@ begin
   if exists (select 1 from supabase_migrations.schema_migrations where version = '20261213100000')
      -- 30일 자동 비우기가 적용돼 있어야 한다(아래 6에서 그 함수를 교체).
      or (select count(*) from supabase_migrations.schema_migrations where version = '20261212100000' and name = 'trash_auto_purge') <> 1
+     -- 꾸준히 휴지통이 적용돼 있어야 한다(아래 5·6의 함수 4개는 그 판 위에 저장한 글 분기를 더한 것).
+     or (select count(*) from supabase_migrations.schema_migrations where version = '20261213030000' and name = 'repeat_track_trash') <> 1
      or to_regclass('public.app_reading_items') is null
      -- 칸·정책·트리거·함수·색인이 아직 없어야 한다.
      or exists (select 1 from pg_attribute where attrelid = to_regclass('public.app_reading_items') and attname = 'deleted_at' and not attisdropped)
@@ -68,17 +70,17 @@ begin
      or exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
          where n.nspname in ('public', 'private') and c.relkind in ('v', 'm')
            and pg_get_viewdef(c.oid) ~ 'app_reading_items([^a-z0-9_]|$)')
-     -- 교체하는 함수 4개가 저장소의 마지막 원문(휴지통 3개 20261212003000, 자동 비우기 20261212100000) 그대로여야 한다(본문 해시·권한 모양).
+     -- 교체하는 함수 4개가 저장소의 마지막 원문(휴지통 3개·자동 비우기 모두 20261213030000) 그대로여야 한다(본문 해시·권한 모양).
      -- 다르면 운영에 저장소 밖 변경이 있는 것이라 멈춘다.
      or to_regprocedure('private.app_is_workspace_owner(uuid)') is null
      or (select count(*) from pg_proc where oid = to_regprocedure('public.app_trash_list(text)') and prosecdef
-         and proconfig = array['search_path=""'] and pg_catalog.md5(prosrc) = '98fe3e3f3859989e9eb77fe35be6d272') <> 1
+         and proconfig = array['search_path=""'] and pg_catalog.md5(prosrc) = '4bc88ce615d1a552c0fdd096c4bb2516') <> 1
      or (select count(*) from pg_proc where oid = to_regprocedure('public.app_trash_restore(text,uuid)') and prosecdef
-         and proconfig = array['search_path=""'] and pg_catalog.md5(prosrc) = '6ae3821f6634ee784cb83f5494f18737') <> 1
+         and proconfig = array['search_path=""'] and pg_catalog.md5(prosrc) = '51552053453569e94cddd8349878faf9') <> 1
      or (select count(*) from pg_proc where oid = to_regprocedure('public.app_trash_purge(text,uuid)') and prosecdef
-         and proconfig = array['search_path=""'] and pg_catalog.md5(prosrc) = '06bedba2dc3c5d8fd74894a5d0daf099') <> 1
+         and proconfig = array['search_path=""'] and pg_catalog.md5(prosrc) = '5a2fcc0f33281054eb40ef723de7a033') <> 1
      or (select count(*) from pg_proc where oid = to_regprocedure('private.app_trash_auto_purge()') and prosecdef
-         and proconfig = array['search_path=""'] and pg_catalog.md5(prosrc) = 'cb7c8904dffee683c7537d69497c24aa') <> 1
+         and proconfig = array['search_path=""'] and pg_catalog.md5(prosrc) = '744016595fa89b14097abe27585a9875') <> 1
      -- 적용하는 역할이 이 표의 소유자이거나 RLS를 건너뛴다(트리거·RPC의 소유자가 된다).
      or not exists (select 1 from pg_class c join pg_roles r on r.rolname = current_user and (r.rolbypassrls or r.oid = c.relowner)
          where c.oid = to_regclass('public.app_reading_items')) then
@@ -393,6 +395,22 @@ begin
            and private.app_is_workspace_owner(s.workspace_id)
       ) r
     ), '[]'::jsonb);
+  elsif p_kind = 'repeat_track' then
+    -- 꾸준히 항목(app_repeat_tracks, 20261213030000): 이름·모양·지운 날 + 함께 숨은 '했음' 날 수(child_count, 영구 삭제 확인 글에 씀).
+    return coalesce((
+      select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+               'kind', 'repeat_track',
+               'id', t.id,
+               'workspace_id', t.workspace_id,
+               'name', t.name,
+               'shape', t.shape,
+               'deleted_at', t.deleted_at,
+               'child_count', (select pg_catalog.count(*) from public.app_repeat_checks c where c.track_id = t.id))
+             order by t.deleted_at desc, t.id)
+      from public.app_repeat_tracks t
+      where t.deleted_at is not null
+        and private.app_is_workspace_owner(t.workspace_id)
+    ), '[]'::jsonb);
   elsif p_kind = 'reading' then
     -- 저장한 글(app_reading_items, 20261213100000): 휴지통 행 전부. 제목·매체·주소만 준다(본문 사본은 주지 않음, 소유자 본인에게만).
     return coalesce((
@@ -607,6 +625,17 @@ begin
     end if;
     get diagnostics v_count = row_count;
     return pg_catalog.jsonb_build_object('ok', true, 'kind', 'project_record', 'id', p_id, 'table', v_tab, 'restored', v_count);
+  elsif p_kind = 'repeat_track' then
+    -- 꾸준히 항목: 표시만 비운다. 딸린 '했음'·기록 줄은 지운 적이 없으므로 함께 돌아온다(기록 줄 하나하나에 따로 찍힌 휴지통 표시는 그대로).
+    select t.workspace_id into v_ws from public.app_repeat_tracks t
+     where t.id = p_id and t.deleted_at is not null
+     for update;
+    if not found or not private.app_is_workspace_owner(v_ws) then
+      raise exception using errcode = 'P0002', message = 'TRASH_NOT_FOUND';
+    end if;
+    update public.app_repeat_tracks t set deleted_at = null where t.id = p_id and t.deleted_at is not null;
+    get diagnostics v_count = row_count;
+    return pg_catalog.jsonb_build_object('ok', true, 'kind', 'repeat_track', 'id', p_id, 'restored', v_count);
   elsif p_kind = 'reading' then
     -- 저장한 글: 표시만 비운다(제목·원문 사본·밑줄·메모 연결은 지운 적이 없으므로 그대로 돌아온다). 들어 있던 폴더가 그사이 지워졌으면 '폴더 없음'으로 돌아온다.
     select r.workspace_id into v_ws from public.app_reading_items r
@@ -815,6 +844,20 @@ begin
       raise exception using errcode = 'P0002', message = 'TRASH_NOT_FOUND';
     end if;
     return pg_catalog.jsonb_build_object('ok', true, 'kind', 'project_record', 'id', p_id, 'table', v_tab);
+  elsif p_kind = 'repeat_track' then
+    -- 꾸준히 항목 영구 삭제: 휴지통 행만. 딸린 '했음'·기록 줄은 외래키 cascade로 함께 지워진다.
+    select t.workspace_id into v_ws from public.app_repeat_tracks t
+     where t.id = p_id and t.deleted_at is not null
+     for update;
+    if not found or not private.app_is_workspace_owner(v_ws) then
+      raise exception using errcode = 'P0002', message = 'TRASH_NOT_FOUND';
+    end if;
+    delete from public.app_repeat_tracks t where t.id = p_id and t.deleted_at is not null;
+    get diagnostics v_count = row_count;
+    if v_count <> 1 then
+      raise exception using errcode = 'P0002', message = 'TRASH_NOT_FOUND';
+    end if;
+    return pg_catalog.jsonb_build_object('ok', true, 'kind', 'repeat_track', 'id', p_id);
   elsif p_kind = 'reading' then
     -- 저장한 글 영구 삭제: 휴지통 행만 지운다(지금의 저장한 글 지우기와 같다 — 이미 휴지통 행이라 삭제 가로채기 트리거가 통과시킨다). 밑줄·메모는 지금처럼 남는다.
     select r.workspace_id into v_ws from public.app_reading_items r
@@ -835,7 +878,7 @@ end
 $$;
 revoke all on function public.app_trash_purge(text, uuid) from public, anon, service_role;
 grant execute on function public.app_trash_purge(text, uuid) to authenticated;
--- 30일 자동 비우기(위 6): 저장소 마지막 원문(20261212100000)에 저장한 글 묶음을 더한다. 예약 전용(실행권 없음), 예약은 그대로.
+-- 30일 자동 비우기(위 6): 저장소 마지막 원문(20261213030000, 꾸준히 묶음 포함)에 저장한 글 묶음을 더한다. 예약 전용(실행권 없음), 예약은 그대로.
 create or replace function private.app_trash_auto_purge()
 returns integer
 language plpgsql
@@ -965,6 +1008,15 @@ begin
     v_total := v_total + v_n;
   end loop;
 
+  -- 꾸준히 항목(종류 repeat_track, 20261213030000). 딸린 '했음'·기록 줄은 외래키 cascade로 함께.
+  for r in select t.id from public.app_repeat_tracks t
+            where t.deleted_at is not null and t.deleted_at < v_cut
+            order by t.deleted_at, t.id limit 500 loop
+    delete from public.app_repeat_tracks t where t.id = r.id and t.deleted_at is not null;
+    get diagnostics v_n = row_count;
+    v_total := v_total + v_n;
+  end loop;
+
   -- 저장한 글(종류 reading, 20261213100000). 밑줄·메모는 지금의 저장한 글 지우기처럼 남는다.
   for r in select i.id from public.app_reading_items i
             where i.deleted_at is not null and i.deleted_at < v_cut
@@ -1001,9 +1053,9 @@ begin
      or has_function_privilege('service_role', 'private.app_trash_auto_purge()', 'execute')
      or (select count(*) from pg_proc where oid in (to_regprocedure('public.app_trash_list(text)'), to_regprocedure('public.app_trash_restore(text,uuid)'),
         to_regprocedure('public.app_trash_purge(text,uuid)'))
-        and prosecdef and proconfig = array['search_path=""'] and prosrc like '%''reading''%'
+        and prosecdef and proconfig = array['search_path=""'] and prosrc like '%''reading''%' and prosrc like '%''repeat_track''%'
         and has_function_privilege('authenticated', oid, 'execute') and not has_function_privilege('anon', oid, 'execute')) <> 3
-     or not exists (select 1 from pg_proc where oid = to_regprocedure('private.app_trash_auto_purge()') and prosrc like '%app_reading_items%')
+     or not exists (select 1 from pg_proc where oid = to_regprocedure('private.app_trash_auto_purge()') and prosrc like '%app_reading_items%' and prosrc like '%app_repeat_tracks%')
      or (select count(*) from pg_index where indexrelid = to_regclass('public.app_reading_items_trash_idx') and indpred is not null) <> 1
      or not exists (select 1 from pg_class where oid = to_regclass('public.app_reading_items') and relrowsecurity and not relforcerowsecurity) then
     raise exception 'READING_TRASH_POSTCHECK_FAILED; stop';
@@ -1012,5 +1064,5 @@ end
 $$;
 
 insert into supabase_migrations.schema_migrations (version, name, statements)
-values ('20261213100000', 'reading_trash', array['TRASH-저장한글 (issue 3636): app_reading_items adds deleted_at (nullable, no default), trash index and a restrictive hide policy for PUBLIC (deleted_at is null); SECURITY DEFINER trigger functions without execute grants: before delete turns a direct row delete (no linked article) into a trash mark (trashed rows, linked rows and cascades delete as before), before insert purges the owner''s trashed row with the same url, before update clears the trash mark when a trashed row is linked to an article again; app_trash_list/restore/purge replaced with the same signatures and grants adding kind reading; private.app_trash_auto_purge replaced with the same signature and no API execute adding reading rows; no table grant, anon or PUBLIC privilege or row change']);
+values ('20261213100000', 'reading_trash', array['TRASH-저장한글 (issue 3636): app_reading_items adds deleted_at (nullable, no default), trash index and a restrictive hide policy for PUBLIC (deleted_at is null); SECURITY DEFINER trigger functions without execute grants: before delete turns a direct row delete (no linked article) into a trash mark (trashed rows, linked rows and cascades delete as before), before insert purges the owner''s trashed row with the same url, before update clears the trash mark when a trashed row is linked to an article again; app_trash_list/restore/purge replaced from 20261213030000 (kind repeat_track kept) with the same signatures and grants adding kind reading; private.app_trash_auto_purge replaced from 20261213030000 (repeat tracks kept) with the same signature and no API execute adding reading rows; no table grant, anon or PUBLIC privilege or row change']);
 commit;
