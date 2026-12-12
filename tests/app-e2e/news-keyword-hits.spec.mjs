@@ -18,7 +18,7 @@ for (const width of [412, 1280]) {
       { word: '새말', enabled: true, created_at: '2026-10-03T00:00:00Z' }];
     await openNews(page, width);
     await page.locator('.sf-tools [data-os-more]').click();
-    await page.locator('#osMenu').getByRole('button', { name: '키워드 수정' }).click();
+    await page.locator('#osMenu').getByRole('button', { name: '수집 설정…' }).click(); await page.locator('#osSetSheet').getByRole('button', { name: '키워드 수정', exact: true }).click(); // MU2-5: 수집 설정 줄은 [수집 설정…] 하위 창 안
     await expect(root(page).locator('[data-nc-kw]')).toHaveCount(3);
     // 켠 키워드만, 걸린 글이 있는 것만 묶음(꺼진말은 꺼짐, 새말은 아직 걸린 글 없음). 머리 글자 = 키워드 · 건수 · 새 글.
     await expect(hits(page).locator('.nw-day-head')).toHaveText(['가짜어 · 2건 · 새 글 2']);
