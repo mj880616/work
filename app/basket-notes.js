@@ -2251,7 +2251,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (!row || selected?.id !== id) return;
     selected = {...selected, attachments:row.attachments}; notes = notes.map(n => n.id === id ? selected : n);
   }
-  const waitLine = createWaitLine({upload:id => async (file, opts) => { await freshAttachments(id); return photosFor(id).add(file, opts); }, fill:fillWaitInNote, scope});
+  const waitLine = createWaitLine({upload:id => async (file, opts) => { await freshAttachments(id); return photosFor(id).add(file, opts); }, fill:fillWaitInNote, scope, parallel:3});
   // 읽기 화면의 사진 자리 글자: 올리는 중이면 '올리는 중', 아니면(못 올렸거나 새로 고침으로 끊김) '올리지 못한 사진'.
   const paintWaits = () => {
     if (!selected || editing) return;
@@ -2267,18 +2267,26 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       await noteReread.get(id)?.catch(() => {});
       const note = selected?.id === id ? selected : null; if (!note) throw new Error('노트가 바뀌어 넣지 못했어요.');
       if (editing) photoTouched = true;
-      const batch = createUploadBatch(id, note.attachments || []);
+      const batch = createUploadBatch(id, note.attachments || []), before = new Set((note.attachments || []).map(f => f?.drive_file_id));
       batch.entries = [...files].map(file => ({file, kind:'pending', label:'대기'}));
-      await uploadNoteFiles(id, batch, {rt, isCurrent:() => selected?.id === id, photoText:more ? 'hold' : 'later'});
+      // 요청 3669 2단계: 함께 올릴 때 more는 올린 뒤에 묻는 함수다(그때 아직 안 끝난 사진이 있으면 'hold', 마지막에 끝난 한 장이 다시 읽기·글자 읽기).
+      let held = typeof more === 'function' ? null : !!more;
+      const sent = await uploadNoteFiles(id, batch, {rt, isCurrent:() => selected?.id === id, photoText:held === null ? () => ((held = !!more()) ? 'hold' : 'later') : held ? 'hold' : 'later'});
+      if (held === null) held = !!more();
+      more = held;
+      const added = Array.isArray(sent?.added) ? sent.added : null, out = list => (added ? {attachments:list, added} : list);
       // PHOTO-넣기빠르게: 사진을 뒤이어 더 올릴 때(more)는 노트를 다시 읽지 않고 올린 결과의 첨부만 이 노트에 반영한다(다음 사진이 그 첨부 위에서 이어 올라감).
       // 노트 전체를 다시 읽고 목록을 다시 그리는 일은 마지막 사진 뒤 한 번만 — 그것도 사진을 기다리게 하지 않고 뒤에서 하되, 다음 올리기·저장은 그 뒤에 선다.
       // 올린 첨부는 노트를 다시 읽기 전에도 이 노트에 먼저 반영한다: 기기가 못 그리는 사진(HEIC 등)은 올린 직후 서버 사진 주소를 이 첨부로 찾아 새로 그리는데,
       // 반영 전이면 첨부를 못 찾아 사진이 빈 칸·↻로 남는다.
       if (selected?.id === id && (more || photoOnly(files))) {
-        const next = {...selected, attachments:batch.attachments};
+        // 요청 3669 2단계: 같은 노트에 함께 올린 사진의 답은 순서가 뒤바뀔 수 있다 — 이 결과 목록에 더해, 이 올리기를 시작한 뒤 이 노트에 먼저 들어온
+        // 다른 사진(결과 목록에 아직 없음)은 남긴다(시작 때 있었는데 결과에 없는 첨부는 그사이 빠진 것이라 되살리지 않는다).
+        const got = new Set(batch.attachments.map(f => f?.drive_file_id));
+        const next = {...selected, attachments:[...batch.attachments, ...(selected.attachments || []).filter(f => !before.has(f?.drive_file_id) && !got.has(f?.drive_file_id))]};
         notes = notes.map(n => n.id === id ? next : n); selected = next;
       }
-      if (more && selected?.id === id) return batch.attachments;
+      if (more && selected?.id === id) return out(batch.attachments);
       const reread = (async () => {
         const row = await readNoteDoc(id, rt);
         if (row && selected?.id === id) {
@@ -2291,8 +2299,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       })();
       const done = reread.finally(() => { if (noteReread.get(id) === done) noteReread.delete(id); });
       noteReread.set(id, done); done.catch(() => {});
-      if (photoOnly(files)) return batch.attachments;
-      return (await reread)?.attachments || batch.attachments;
+      if (photoOnly(files)) return out(batch.attachments);
+      return out((await reread)?.attachments || batch.attachments);
     };
   }
   const noteReread = new Map(); // note id → the note's re-read after an upload (behind the screen for photos; the next upload and a save wait for it)
@@ -2412,11 +2420,12 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       // 올리기도 '다른 곳에서 바뀜'으로 잘못 걸린다. 다 올라간 뒤의 판(fieldBase)으로 저장한다.
       if (fileQueue.going(id)) { say('첨부가 다 올라가면 이어서 저장해요…'); await fileQueue.settled(id); if (run !== epoch || owner !== scope()) return {ok:false, message:'화면이 바뀌어 저장 결과를 확인하지 못했어요.'}; changes.version = fieldBase; }
       let note;
-      // 넘긴 사진이 이미 가는 한 장은 그 서버 쓰기가 저장과 겹칠 수 있다: 글이 그대로인데 판만 옮겨졌으면(사진이 올라간 것) 그 판으로 다시 저장한다(최대 3번).
+      // 넘긴 사진이 이미 가는 한 장은 그 서버 쓰기가 저장과 겹칠 수 있다: 글이 그대로인데 판만 옮겨졌으면(사진이 올라간 것) 그 판으로 다시 저장한다.
+      // 요청 3669 2단계: 함께 가는 사진이 3장까지라 판이 그만큼 더 옮겨질 수 있어 최대 5번(글이 다른 곳에서 바뀌면 판을 따라가지 않아 그대로 멈춘다).
       for (let turn = 0; ; turn++) {
         try { note = await saveNoteDoc(id, changes, rt); break; }
         catch (error) {
-          if (!((handOff || photoTouched) && error?.code === 'note_changed' && turn < 2)) throw error;
+          if (!((handOff || photoTouched) && error?.code === 'note_changed' && turn < 4)) throw error;
           const before = fieldBase; await syncBase(id);
           if (run !== epoch || owner !== scope() || !fieldBase || fieldBase === before) throw error;
           changes.version = fieldBase;
