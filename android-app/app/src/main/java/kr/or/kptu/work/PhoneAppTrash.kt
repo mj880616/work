@@ -4,6 +4,7 @@ import java.io.File
 import java.nio.file.Files
 
 /**
+ * PF2(요청 #4196, 0.5.50): 색인에 사진·동영상·음악으로 없는 파일도 같은 휴지통에 한 칸씩(파일째) 들어간다.
  * PHONE-폴더휴지통(사용자 결정 2026-11-30 "폴더째로 휴지통에 넣고 폴더째로 복구" → 추천안 "ㄱ"): [파일] › 이 폰 폴더 [삭제] = 폴더째 앱 휴지통.
  * 안드로이드 휴지통은 파일만 그 폴더 안에 숨겨(.trashed-…) 폴더가 30일 남는다. 그래서 폴더는 앱 전용 휴지통 폴더로 '이름 바꾸기 한 번'(renameTo)으로 옮긴다.
  *
@@ -61,22 +62,23 @@ object PhoneAppTrash {
     }
 
     /**
-     * 폴더 하나를 휴지통으로(renameTo 한 번). folder = 뿌리 안 실제 폴더(PhoneFilesRules.resolve로 찾은 것).
+     * 폴더나 파일 하나를 휴지통으로(renameTo 한 번). target = 뿌리 안 실제 폴더·파일(PhoneFilesRules.resolve로 찾은 것).
+     * 파일(PF2, 0.5.50): 폰 색인에 사진·동영상·음악으로 없는 파일(문서·PDF·한글, 색인에 없는 파일)이 여기로 온다 — 색인에 기대지 않는다.
      * mover는 시험에서 세려고 받는다(기본 File.renameTo).
      */
-    fun put(root: File, folder: File, now: Long, tag: String, mover: (File, File) -> Boolean = { a, b -> a.renameTo(b) }): Item {
+    fun put(root: File, target: File, now: Long, tag: String, mover: (File, File) -> Boolean = { a, b -> a.renameTo(b) }): Item {
         val base = root.canonicalFile
-        if (Files.isSymbolicLink(folder.toPath())) throw Failed("blocked")
-        val f = folder.canonicalFile
-        if (!f.isDirectory) throw Failed("not_dir")
+        if (Files.isSymbolicLink(target.toPath())) throw Failed("blocked")
+        val f = target.canonicalFile
+        if (!f.isDirectory && !f.isFile) throw Failed("not_found")
         val rel = PhoneFilesRules.relOf(base, f) ?: throw Failed("blocked")
         if (rel.isEmpty() || rel.split('/').any { it.startsWith(".") }) throw Failed("blocked")
-        if (PhoneFilesRules.keepDir(rel)) throw Failed("keep")
+        if (f.isDirectory && PhoneFilesRules.keepDir(rel)) throw Failed("keep")
         val h = ensure(base)
         val id = newId(now, tag)
         val entry = File(h, id)
         if (entry.exists() || !entry.mkdir()) throw Failed("write")
-        val item = Item(id, f.name, rel.substringBeforeLast('/', ""), now, countFiles(f))
+        val item = Item(id, f.name, rel.substringBeforeLast('/', ""), now, if (f.isDirectory) countFiles(f) else 1)
         try {
             File(entry, INFO).writeText(infoJson(item))
         } catch (_: Exception) {

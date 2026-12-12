@@ -14,20 +14,33 @@ const tree = page => root(page).locator('[data-fx-tree]');
 const at = Date.parse('2026-11-20T00:00:00Z');
 const T0 = 1764000000000;
 
-async function phoneApp(page, { trash = [] } = {}) {
+async function phoneApp(page, { trash = [], filetrash = false } = {}) {
   const st = {
     ops: [], lists: 0,
     fs: { '': [{ p: '가짜모음', n: '가짜모음', d: true, s: 0, m: at }, { p: '가짜.txt', n: '가짜.txt', d: false, s: 10, m: at, t: 'text/plain' }],
       '가짜모음': [{ p: '가짜모음/가.txt', n: '가.txt', d: false, s: 1, m: at, t: 'text/plain' }, { p: '가짜모음/나.txt', n: '나.txt', d: false, s: 1, m: at, t: 'text/plain' }] },
     trash: trash.map(x => ({ ...x })), seq: 0,
   };
+  if (filetrash) st.fs[''].push({ p: '가짜 문서.hwp', n: '가짜 문서.hwp', d: false, s: 20, m: at, t: 'application/x-hwp' });
   const listMsg = () => `pfiles:trash:${JSON.stringify({ days: 30, items: st.trash.map(x => ({ id: x.id, n: x.n, from: x.from, at: x.at, c: x.c, left: x.left })) })}`;
   await page.exposeFunction('__pfilesWrite', text => {
     if (text === 'pfiles:trash') { st.lists++; return listMsg(); }
     st.ops.push(text);
     const o = JSON.parse(text.slice('pfiles:op:'.length));
     const done = v => `pfiles:done:${JSON.stringify({ op: o.op, ...v })}`;
-    if (o.op === 'trash') { const gone = new Set(o.paths); st.fs[''] = st.fs[''].filter(x => !gone.has(x.p)); return done({ ok: true, count: o.paths.length }); }
+    if (o.op === 'trash') {
+      // PF2(0.5.50+ filetrash): 사진·동영상·음악이 아닌 파일(문서·한글, 폰 색인에 없는 파일)은 앱 휴지통 칸으로 — 답에 ids.
+      const ids = [];
+      for (const p of o.paths) {
+        const row = st.fs[''].find(x => x.p === p && !x.d);
+        if (!row || !filetrash || /^(image|video|audio)\//.test(row.t || '')) continue;
+        const id = `${T0 + (++st.seq)}-0f1e2d3c`;
+        st.trash.unshift({ id, n: row.n, from: '', at: T0, c: 1, left: 30, file: row });
+        ids.push(id);
+      }
+      const gone = new Set(o.paths); st.fs[''] = st.fs[''].filter(x => !gone.has(x.p));
+      return done({ ok: true, count: o.paths.length, ...(ids.length ? { ids } : {}) });
+    }
     if (o.op === 'apptrash') {
       const ids = [];
       for (const p of o.paths) {
@@ -46,7 +59,8 @@ async function phoneApp(page, { trash = [] } = {}) {
         const it = st.trash.find(x => x.id === id);
         if (!it) continue;
         let name = it.n; for (let i = 2; st.fs[''].some(x => x.n === name); i++) name = `${it.n} (${i})`;
-        st.fs[''].unshift({ p: name, n: name, d: true, s: 0, m: at }); st.fs[name] = it.kids.map(k => ({ ...k, p: `${name}/${k.n}` }));
+        if (it.file) st.fs[''].push({ ...it.file, p: name, n: name });
+        else { st.fs[''].unshift({ p: name, n: name, d: true, s: 0, m: at }); st.fs[name] = it.kids.map(k => ({ ...k, p: `${name}/${k.n}` })); }
         st.trash = st.trash.filter(x => x !== it); path = name;
       }
       return done({ ok: !!path, count: path ? 1 : 0, ...(path ? { path } : {}) });
@@ -58,9 +72,9 @@ async function phoneApp(page, { trash = [] } = {}) {
     }
     return done({ ok: false, error: 'bad' });
   });
-  await page.addInitScript(({ key }) => {
+  await page.addInitScript(({ key, filetrash }) => {
     const listeners = [];
-    const tell = () => setTimeout(() => listeners.forEach(fn => fn({ data: `pfiles:state:${JSON.stringify({ v: 2, write: true, del: true, mv: true, rmdir: true, page: true, apptrash: true, can: true, all: true, key })}` })), 0);
+    const tell = () => setTimeout(() => listeners.forEach(fn => fn({ data: `pfiles:state:${JSON.stringify({ v: 2, write: true, del: true, mv: true, rmdir: true, page: true, apptrash: true, ...(filetrash ? { filetrash: true } : {}), can: true, all: true, key })}` })), 0);
     window.KPTUAppShell = {
       postMessage(m) {
         if (m === 'pfiles:hello') tell();
@@ -68,7 +82,7 @@ async function phoneApp(page, { trash = [] } = {}) {
       },
       addEventListener(type, fn) { if (type === 'message') listeners.push(fn); },
     };
-  }, { key: KEY });
+  }, { key: KEY, filetrash });
   await page.route('**/__phone/**', r => {
     const u = new URL(r.request().url());
     if (!u.pathname.endsWith('/files/list')) return r.fulfill({ status: 404, json: { error: 'not_found' } });
@@ -190,6 +204,42 @@ for (const [label, width, vp] of [['폰 412', 412, { width: 412, height: 915 }],
       await expect(page.locator('#kptuNotice')).toContainText('휴지통');
       expect(ops(st, 'trash')).toEqual([{ op: 'trash', paths: ['가짜.txt'], confirm: true }]);
       expect(ops(st, 'apptrash')).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+  });
+}
+
+// PF2(요청 #4196, 폰 앱 0.5.50+): 이 폰 목록에 보이는 한글(.hwp) 파일 ⋮ → [삭제] → 휴지통으로 = 앱 휴지통(폰 색인에 없어도 간다).
+// 묻는 글은 가는 곳을 사실대로(사진·동영상·음악은 폰 휴지통, 나머지는 이 폰 › 휴지통), 끝나면 휴지통 줄에 바로 보이고 [되돌리기]로 원래 자리.
+for (const [label, width, vp] of [['폰 412', 412, { width: 412, height: 915 }], ['PC 1280', 1280, { width: 1280, height: 900 }]]) {
+  test.describe(`${label} · 0.5.50 앱 문서 파일 휴지통`, () => {
+    test.use({ viewport: vp, userAgent: UA('0.5.50'), ...(width < 800 ? { hasTouch: true, isMobile: true } : {}) });
+
+    test('한글 파일 [삭제] → 이 폰 휴지통 · 알림 [되돌리기] → 원래 자리', async ({ page }) => {
+      test.setTimeout(120000);
+      const { errors, st } = await openPhone(page, width, { filetrash: true });
+      await expect(trashRow(page)).toHaveCount(0);
+      const fileRow = () => width < 800 ? tree(page).locator('[data-fx-tmenu="ph:가짜 문서.hwp"]') : root(page).locator('[data-fx-row="ph:가짜 문서.hwp"]').first();
+      if (width < 800) await fileRow().click();
+      else {
+        await tree(page).locator('[data-fx-go="ph"][data-fx-id=""]').first().click();
+        await fileRow().click({ button: 'right' });
+      }
+      await page.locator('#rowMenu').getByRole('button', { name: '삭제', exact: true }).click();
+      const ask = page.locator('.kptu-ask');
+      await expect(ask).toContainText("'가짜 문서.hwp'을(를) 휴지통으로 보낼까요?");
+      await expect(ask).toContainText('이 폰 › 휴지통');
+      await expect(ask).not.toContainText('내 파일 앱');
+      await ask.getByRole('button', { name: '휴지통으로' }).click();
+      const notice = page.locator('#kptuNotice');
+      await expect(notice).toContainText('휴지통');
+      await expect(notice).not.toContainText('폰이 아직 모르는');
+      expect(ops(st, 'trash')).toEqual([{ op: 'trash', paths: ['가짜 문서.hwp'], confirm: true }]);
+      await expect(trashRow(page)).toContainText('1');
+      await notice.getByRole('button', { name: '되돌리기' }).click();
+      await expect(trashRow(page)).toHaveCount(0);
+      expect(ops(st, 'restore')).toEqual([{ op: 'restore', ids: [`${T0 + 1}-0f1e2d3c`], confirm: true }]);
+      expect(st.fs[''].some(x => x.p === '가짜 문서.hwp')).toBe(true);
       expect(errors).toEqual([]);
     });
   });
