@@ -100,7 +100,7 @@ async function odMonth(k, rt, year, month, alive) {
   return {data:await kept(`${k.diary.ownerScope(rt)}:${year}-${month}`, () => k.od.odPhotos(rt, year, month))};
 }
 // → {items, starred:Set<'source:key'>, odPending} 또는 null(홈을 떠나 멈춤). 한 출처를 못 읽어도 나머지는 보인다.
-// TODAYPHOTO(요청 #4377): '오늘 사진' = 그날 찍은 사진. 하루 기록에 넣은 사진 중 찍은 때(첨부 칸 taken_at)가 다른 날인 것은 뺀다
+// TODAYPHOTO(요청 4377): '오늘 사진' = 그날 찍은 사진. 하루 기록에 넣은 사진 중 찍은 때(첨부 칸 taken_at)가 다른 날인 것은 뺀다
 // (식사 기록·하루 기록에 옛 사진을 넣어도 그날 사진으로 세지 않음). 찍은 때를 모르는 첨부(옛 첨부)는 지금처럼 보인다. 판정은 photo-taken-model.mjs 한 곳.
 // HOME-오늘사진빨리 ③: 받는 대로 그린다 — 일기 사진·폰 사진·별표가 원드라이브보다 먼저 오면 onPart로 먼저 넘긴다.
 export async function readDayPhotos(day, rt, {alive = onHome, onPart = () => {}, diary = true} = {}) {

@@ -34,7 +34,7 @@ export async function phoneIds(files, {phone = null} = {}) {
       if (!Number.isInteger(page.next)) break;
       offset = page.next;
     }
-    // TODAYPHOTO(요청 #4377): 최근 몇 쪽에 없는 옛 사진은 원본에서 꺼낸 찍은 때(EXIF·파일 시각, photo-taken-model.mjs) 근처 한 쪽을 더 본다
+    // TODAYPHOTO(요청 4377): 최근 몇 쪽에 없는 옛 사진은 원본에서 꺼낸 찍은 때(EXIF·파일 시각, photo-taken-model.mjs) 근처 한 쪽을 더 본다
     // (그 시각 하루 뒤보다 앞에 찍은 것부터). 그래도 못 찾을 때만 하루 기록 길 — 옛 사진이 오늘 하루 기록 사진으로 들어가는 일을 줄인다.
     const {fileTakenAt} = await import('./photo-taken-model.mjs');
     const looked = new Set();

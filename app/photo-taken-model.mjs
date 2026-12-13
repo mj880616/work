@@ -1,4 +1,4 @@
-// TODAYPHOTO(요청 #4377): 사진을 '찍은 때' 한 곳. 화면 없이 시험한다(tests/photo-taken-model.test.mjs).
+// TODAYPHOTO(요청 4377): 사진을 '찍은 때' 한 곳. 화면 없이 시험한다(tests/photo-taken-model.test.mjs).
 // - fileTakenAt(file): 올리기 전 원본 파일에서 찍은 시각(ISO)을 꺼낸다. JPEG 안의 EXIF 찍은 시각(DateTimeOriginal, 없으면 DateTime)이 먼저,
 //   없으면 파일의 lastModified — 단 지금부터 10분 안쪽이면 쓰지 않는다(앱이 방금 만든 파일·방금 찍은 사진은 '모름'으로 둔다:
 //   사진 화면이 폰·원드라이브 사진을 받아 새로 만든 파일은 lastModified가 지금이라 찍은 날로 쓸 수 없다). 모르면 null.

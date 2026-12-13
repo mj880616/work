@@ -305,7 +305,7 @@ export async function uploadDiaryPhoto(row, photo, {rt = window.KPTURuntime, isC
   const file = await photo;
   if (ownEnd && !job) job = trackUpload({file: source || file, name: (source || file)?.name, size: file?.size, ownEnd: true});
   const fd = new FormData(); fd.append('file', file); fd.append('note_id', row.id);
-  // TODAYPHOTO(요청 #4377): 원본의 찍은 때(EXIF·파일 시각, 모르면 안 보냄)를 첨부 칸 taken_at으로 남긴다 — 홈 '오늘 사진'이 옛 사진을 빼는 근거.
+  // TODAYPHOTO(요청 4377): 원본의 찍은 때(EXIF·파일 시각, 모르면 안 보냄)를 첨부 칸 taken_at으로 남긴다 — 홈 '오늘 사진'이 옛 사진을 빼는 근거.
   const taken = await import('./photo-taken-model.mjs').then(m => m.fileTakenAt(source || file)).catch(() => null);
   if (taken) fd.append('taken_at', taken);
   const result = await request(fd, file, rt, null, isCurrent, {source: source || file, job});
