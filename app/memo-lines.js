@@ -14,6 +14,7 @@ import {openRowMenu, bindRowMenuInput} from './row-menu.js';
 import {notify, askText} from './small-notice.js';
 import {copyText} from './copy-text.js';
 import {partStyles} from './part-styles.js';
+import {memoInlineHtml} from './memo-body.mjs'; // 요청 4324: 줄바꿈 그대로
 
 await partStyles('memo-lines');
 
@@ -32,7 +33,7 @@ export function memoRowHtml(m, {titleOf = x => x.target_title || '', exists = ()
   const lockHere = locked && memoFeature(m) ? ` data-lock-here="${esc(memoFeature(m))}"` : '';
   const title = locked ? '잠김' : cut(titleOf(m) || m.target_title || '제목 없음', 60);
   const color = locked ? '' : memoColorClass(m);
-  const text = `<span class="nh-q memo-line-text">${locked ? '잠김' : esc(cut(m.body, 600))}</span>`;
+  const text = `<span class="nh-q memo-line-text">${locked ? '잠김' : memoInlineHtml(cut(m.body, 600), esc)}</span>`;
   const quote = !locked && m.quote ? `<span class="nh-meta memo-line-quote"><q>${esc(cut(m.quote, 120))}</q></span>` : '';
   const meta = `<span class="nh-meta memo-line-meta"><span><b class="nh-src memo-src" data-memo-src="${esc(m.target_type)}">${esc(memoSource(m))}</b></span>`
     + `<span><time class="row-tail" datetime="${esc(m.created_at || '')}">${esc(shortDay(m.created_at))}</time></span>`

@@ -15,7 +15,7 @@ const M = n => `e3000000-0000-4000-8000-00000000000${n}`;
 const LONG = '가상 기사에서 말한 세 가지 중 둘째가 지금 일과 가장 가깝다. 표로 정리해서 다음 회의 자료에 붙이고, 숫자는 원문 표와 한 번 더 맞춰 보기. 셋째는 아직 근거가 약하니 따로 모아 두기. '.repeat(3).trim();
 const memo = (n, body) => ({ id: M(n), workspace_id: 'w', target_type: 'reading', target_id: R1, target_title: '가상 칼럼', body, quote: null, kind: null, created_at: `2026-11-2${n}T01:00:00Z`, updated_at: `2026-11-2${n}T01:00:00Z` });
 
-async function fixture(page, width) {
+async function fixture(page, width, extra = []) {
   await page.setViewportSize({ width, height: 900 });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -28,11 +28,11 @@ async function fixture(page, width) {
     const cut = x => { const { body, ...rest } = x; return (q.get('select') || '').includes('body') ? { ...rest, body } : rest; };
     return r.fulfill({ json: (id ? items.filter(x => x.id === id) : items).map(cut) });
   });
-  const memos = await routeMemos(page, { memos: [memo(1, '다음 주에 다시 보기'), memo(2, LONG)] });
+  const memos = await routeMemos(page, { memos: [memo(1, '다음 주에 다시 보기'), memo(2, LONG), ...extra] });
   await page.evaluate(id => window.KPTUReading ? window.KPTUReading.open(id) : (window.KPTUReadingOpen = { id }, window.KPTURouter.go('reading')), R1);
   await expect(page.locator('#readingView')).toBeVisible();
   const th = page.locator('#readingView [data-rd-memos]');
-  await expect(th.locator('[data-cm-count]')).toHaveText('메모 2');
+  await expect(th.locator('[data-cm-count]')).toHaveText(`메모 ${2 + extra.length}`);
   return { errors, memos, th };
 }
 const row = (th, n) => th.locator(`[data-cm-row="${M(n)}"]`);
@@ -108,5 +108,28 @@ for (const width of [412, 1280]) {
       await expect(page.getByRole('button', { name: '되돌리기' }).first()).toBeVisible();
       expect(errors).toEqual([]);
     });
+  });
+}
+
+// 요청 #4324 MEMO2: 원문 아래 메모 칸도 붙여 넣은 여러 줄 글(빈 줄·목록·굵게)을 서식대로 보이고, 쓰기 칸은 줄바꿈을 지우지 않고 저장한다. 글 속 태그는 글자로만.
+const PASTED = '결론부터 말씀드리면\n\n- 첫째 항목\n- 둘째 **굵게** 항목\n\n1. 하나\n2. 둘\n<script>window.__memoXss=1</script>';
+for (const width of [412, 1280]) {
+  test(`여러 줄 메모: 목록·굵게·빈 줄이 서식대로, 스크립트는 글자, 쓰기 칸 줄바꿈 그대로 저장 (${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { errors, th, memos } = await fixture(page, width, [memo(3, PASTED)]);
+    const r = row(th, 3);
+    await expect(r.locator('ul > li')).toHaveText(['첫째 항목', '둘째 굵게 항목']);
+    await expect(r.locator('ol > li')).toHaveCount(2);
+    await expect(r.locator('strong')).toHaveText('굵게');
+    await expect(r.locator('script')).toHaveCount(0);
+    await expect(r).toContainText('<script>window.__memoXss=1</script>');
+    expect(await page.evaluate(() => window.__memoXss)).toBeUndefined();
+    const ta = th.locator('[data-cm-text]');
+    await ta.fill('첫 줄\n\n- 항목');
+    await th.locator('[data-cm-save]').click();
+    await expect.poll(() => memos.posts.length).toBe(1);
+    expect(memos.posts[0].body).toBe('첫 줄\n\n- 항목');
+    await expect(th.locator('ul > li').filter({ hasText: '항목' }).last()).toBeVisible();
+    expect(errors).toEqual([]);
   });
 }

@@ -217,8 +217,11 @@ for (const [label, width, touch] of [['폰 412 손가락', 412, true], ['PC 1280
       await expect(impZone(page).locator('mark.hl-mark')).toHaveText(IMP_PICK);
       await expect(impZone(page).locator('.hl-memo-line')).toHaveAttribute('data-memo', '시사점에 단 메모');
 
-      // 메모 줄 누르기 = 수정.
+      // 메모 줄 누르기 = 그 자리 펼침(요청 #4324), 펼친 메모 ⋯ → [메모 수정] = 수정.
       await press(impZone(page).locator('.hl-memo-line'), touch);
+      await expect(field).toHaveCount(0);
+      await press(impZone(page).locator('.hl-memo-line [data-hl-memo-more]'), touch);
+      await press(page.locator('#rowMenu').getByRole('button', { name: '메모 수정' }), touch);
       await expect(field).toHaveValue('시사점에 단 메모');
       await field.fill('고친 메모');
       await press(page.locator('.kptu-ask-actions').getByRole('button', { name: '저장' }), touch);
