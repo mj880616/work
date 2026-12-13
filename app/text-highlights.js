@@ -8,6 +8,7 @@ import {loadMemos, memosNow, memoState, onMemos, leaveMemo, removeMemo, restoreM
 import {takeBodyMemo, keepBodyMemo, memoToThread, onMemoReveal} from './memo-reveal.js';
 import {openRowMenu, bindRowMenuInput} from './row-menu.js';
 import {MEMO_TYPES} from './memo-model.mjs';
+import {memoBodyHtml, memoPreview} from './memo-body.mjs'; // 요청 4324: 메모 글 서식(줄바꿈·목록·굵게)과 한 줄 미리보기
 import {zoneSourceOf} from './text-select-bar.js';
 import {partStyles} from './part-styles.js';
 import {swatchHtml} from './color-swatch.mjs';
@@ -121,7 +122,7 @@ export async function noteWithNotice(list) {
   catch (e) { notify(e?.message && !e?.status ? e.message : '노트로 보내지 못했어요 · 잠시 뒤 다시', {error: true, record: false}); return false; }
 }
 export async function editMemo(h, anchor) {
-  const value = await askText(anchor, {text: h.memo ? '메모 수정' : '메모 달기', value: h.memo || '', placeholder: '생각을 한 줄', max: MEMO_MAX, ok: '저장'});
+  const value = await askText(anchor, {text: h.memo ? '메모 수정' : '메모 달기', value: h.memo || '', placeholder: MEMO_HINT, lines: MEMO_ROWS, max: MEMO_MAX, ok: '저장'});
   if (value === null || (value.trim() || null) === (h.memo || null)) return null;
   try { const row = await setMemo(h.id, value); notify(row.memo ? '메모를 저장했어요' : '메모를 삭제했어요', {record: false}); return row; }
   catch (e) { notify(e?.code === 'gone' ? '이미 삭제한 밑줄이에요' : failNote(e), {error: true, record: false}); if (e?.code === 'gone') void loadHighlights({force: true}).catch(() => {}); return null; }
@@ -148,7 +149,7 @@ export async function replyFromSelection(info) {
   const draft = draftOf(info?.source, info?.quote);
   if (!draft.quote) return null;
   const anchor = info?.anchor?.isConnected && !info.anchor.closest('[hidden]') ? info.anchor : null;
-  const memo = await askText(anchor, {text: '메모 남기기', placeholder: '생각을 한 줄', max: MEMO_MAX, ok: '노트에 저장'});
+  const memo = await askText(anchor, {text: '메모 남기기', placeholder: MEMO_HINT, lines: MEMO_ROWS, max: MEMO_MAX, ok: '노트에 저장'});
   const n = replyNoteOf(draft, memo);
   if (!n) return null;
   try { const row = await createNoteDoc(n, rt()); notify('메모를 노트에 저장했어요', {record: false}); return row; }
@@ -235,7 +236,7 @@ export async function memoFromSelection(info) {
   const src = info?.source, quote = memoQuote(info?.quote);
   if (!src?.id || !MEMO_TYPES.includes(src.type) || !quote) { notify('이 글에는 메모를 남길 수 없어요', {error: true, record: false}); return null; }
   const anchor = info?.anchor?.isConnected && !info.anchor.closest('[hidden]') ? info.anchor : null;
-  const body = cleanMemo(await askText(anchor, {text: '메모', placeholder: '생각을 한 줄', max: MEMO_MAX, ok: '저장'}));
+  const body = cleanMemo(await askText(anchor, {text: '메모', placeholder: MEMO_HINT, lines: MEMO_ROWS, max: MEMO_MAX, ok: '저장'}));
   if (!body) return null;
   // HLS1: 요약·시사점 칸 메모는 그 칸 형광 줄이 있어야 그 칸 메모로 보인다(memoPart) — 칠하기를 먼저 하고, 못 칠하면 메모도 남기지 않는다(안내는 saveMark가).
   const inPart = partOf(src) !== PART_BODY;
@@ -322,10 +323,13 @@ function paintMemoLines(zoneEl) {
     const line = document.createElement('span');
     line.className = 'hl-memo-line' + (pen ? ` hl-c-${markToken(highlightById(pen.dataset.hlId)?.mark_color)}` : '');
     line.dataset.memo = spot.body;
+    line.dataset.memoHead = memoPreview(spot.body); // 접힌 한 줄 = 첫 줄(CSS ::before). 펼치면 전체가 서식대로(openMemoLine)
     line.dataset.memoId = spot.id;
     line.tabIndex = 0;
     line.setAttribute('role', 'button');
-    line.setAttribute('aria-label', `메모 수정: ${spot.body}`);
+    line.setAttribute('aria-expanded', 'false');
+    line.setAttribute('aria-label', `메모 펼치기: ${memoPreview(spot.body)}`);
+    if (openMemoIds.has(spot.id)) setMemoLineOpen(line, true); // 다시 그려도 펼친 메모는 그대로
     if (block && block !== zoneEl && zoneEl.contains(block)) { block.append(line); continue; }
     // 문단 칸이 없는 글(줄바꿈 그대로인 원문): 그 줄 끝(다음 줄바꿈) 뒤, 없으면 고른 글 끝 뒤.
     const nl = pre ? full.indexOf('\n', spot.end) : -1, at = nl >= 0 ? textAt(zoneEl, nl + 1) : end;
@@ -407,10 +411,12 @@ onMemoReveal(() => { for (const z of [...memoZones]) { if (!z.isConnected) { mem
 // HLM1(요청 3944번, 2026-12-09): 메모 줄 누르기·Enter·Space = 그 메모 고치기(옛 펼침·접힘 대신 — 고치는 칸에 긴 메모 전체가 보인다).
 // 우클릭·Shift+F10·폰 꾹 누르기(C6) = 메모 줄 메뉴 [메모 수정]·[메모 삭제](글 전체 메뉴가 아니라 그 메모 하나). 삭제는 메모만 — 칠은 그대로.
 // 고치기·달기·지우기는 모두 아래 한 곳(editMemoRow·memoOnRow·removeMemoRow)을 거친다 — 칠한 곳 메뉴·목록 ⋯도 같은 길.
+// 요청 4324: 메모 입력 칸은 여러 줄(붙여 넣은 글의 줄바꿈·빈 줄·목록이 그대로 남는다). 저장은 Ctrl+Enter 또는 [저장].
+const MEMO_HINT = '생각을 적어요', MEMO_ROWS = 4;
 const memoById = id => (memosNow() || []).find(m => m.id === id) || null;
 async function editMemoRow(m, anchor) {
   if (!m?.id) return null;
-  const value = await askText(anchor, {text: '메모 수정', value: m.body || '', placeholder: '생각을 한 줄', max: MEMO_MAX, ok: '저장'});
+  const value = await askText(anchor, {text: '메모 수정', value: m.body || '', placeholder: MEMO_HINT, lines: MEMO_ROWS, max: MEMO_MAX, ok: '저장'});
   if (value === null) return null;
   const body = cleanMemo(value);
   if (!body) return removeMemoRow(m); // 비우고 저장 = 메모 삭제(옛 밑줄 메모와 같다) — 되돌리기 있음
@@ -426,12 +432,31 @@ async function removeMemoRow(m) {
   if (was) notify('메모를 삭제했어요', {label: '메모 삭제', undo: async () => { try { await restoreMemo(was); } catch { notify('메모를 되돌리지 못했어요.', {error: true}); } }});
   return was;
 }
-const editMemoLine = line => { const m = memoById(line?.dataset?.memoId); if (m) void editMemoRow(m, line); };
+// 요청 4324(2026-12-13 사용자 "긴 메모를 누르면 메모 전체가 보여야 되는데 지금 수정창이 뜨네"): 메모 줄 누르기·Enter·Space = 그 자리에서 전체 펼침/접기(수정 창 아님 — HLM1 변경).
+// 수정은 펼친 메모의 ⋯ 또는 줄 메뉴(우클릭·꾹 누르기)의 [메모 수정]. 펼친 글은 줄 안 shadow 칸에 그려 글 칸 글자(textContent — 칠한 자리 계산)에 섞이지 않는다.
+// 펼침 상태는 이 화면 메모리(openMemoIds)만 — 메모 목록이 바뀌어 줄을 다시 그려도 그대로.
+const openMemoIds = new Set();
+const SHADOW_CSS = ':host{display:block}.b{min-width:0}.b p,.b ul,.b ol{margin:0;white-space:normal;overflow-wrap:anywhere}.b p+p,.b p+ul,.b p+ol,.b ul+p,.b ol+p,.b ul+ul,.b ol+ol,.b ul+ol,.b ol+ul{margin-top:6px}.b ul,.b ol{padding-left:1.3em}.b strong{font-weight:700;color:var(--kptu-ink)}.b a{color:var(--kptu-link,var(--kptu-primary-ink));text-decoration:underline;word-break:break-all}'
+  + '.more{float:right;margin:-2px 0 0 6px;min-width:32px;min-height:28px;padding:0 6px;border:0;border-radius:var(--ds-radius-control,8px);background:transparent;color:var(--kptu-muted);font:inherit;cursor:pointer}.more:focus-visible,.b a:focus-visible{outline:2px solid var(--kptu-link,var(--kptu-primary-ink));outline-offset:1px}';
+function setMemoLineOpen(line, on) {
+  const id = line?.dataset?.memoId, m = memoById(id);
+  if (!id || !m) return;
+  const root = line.shadowRoot || line.attachShadow({mode: 'open'});
+  if (on) {
+    root.innerHTML = `<style>${SHADOW_CSS}</style><button type="button" class="more icon-btn" data-hl-memo-more aria-haspopup="true" aria-label="메모 메뉴"><span class="more-dots" aria-hidden="true">⋯</span></button><div class="b">${memoBodyHtml(m.body, esc, {cls: 'memo-th-link', pcls: 'mb'})}</div>`;
+    root.querySelectorAll('a').forEach(a => a.removeAttribute('class'));
+    openMemoIds.add(id);
+  } else { root.replaceChildren(); openMemoIds.delete(id); }
+  line.classList.toggle('is-open', on);
+  line.setAttribute('aria-expanded', String(on));
+  line.setAttribute('aria-label', `${on ? '메모 접기' : '메모 펼치기'}: ${memoPreview(m.body)}`);
+}
+const toggleMemoLine = line => setMemoLineOpen(line, !line.classList.contains('is-open'));
 const MEMO_LINE_ITEMS = Object.freeze([{id: 'edit', label: '메모 수정'}, {id: 'delete', label: '메모 삭제', last: true}]);
-function openMemoLineMenu(line, at) {
+function openMemoLineMenu(line, at, trigger = null) {
   const id = line?.dataset?.memoId;
   if (!memoById(id)) return false;
-  return openRowMenu(line, {key: `memo:${id}`, label: '메모', items: MEMO_LINE_ITEMS, at, row: line,
+  return openRowMenu(trigger || line, {key: `memo:${id}`, label: '메모', items: MEMO_LINE_ITEMS, at, row: line,
     run: (act, trigger) => { const m = memoById(id), anchor = trigger?.isConnected ? trigger : null; if (!m) return; if (act === 'edit') void editMemoRow(m, anchor); else if (act === 'delete') void removeMemoRow(m); }});
 }
 // 칠 하나에 단 메모(글 칸에 있으면 그 칠 자리, 없으면 목록 줄 메모) 중 가장 나중 것 — 칠한 곳 메뉴 [메모 수정]이 고칠 메모.
@@ -470,7 +495,7 @@ export const openMarkMenu = (trigger, {onSource = null, ...opts} = {}) => { menu
 async function memoOnRow(h, anchor) {
   const quote = memoQuote(h?.quote);
   if (!h?.source_id || !MEMO_TYPES.includes(h.source_type) || !quote) { notify('이 밑줄에는 메모를 남길 수 없어요', {error: true, record: false}); return null; }
-  const body = cleanMemo(await askText(anchor, {text: '메모 달기', placeholder: '생각을 한 줄', max: MEMO_MAX, ok: '저장'}));
+  const body = cleanMemo(await askText(anchor, {text: '메모 달기', placeholder: MEMO_HINT, lines: MEMO_ROWS, max: MEMO_MAX, ok: '저장'}));
   if (!body) return null;
   let saved;
   try { await loadMemos(); saved = await leaveMemo({type: h.source_type, id: h.source_id, title: h.source_title || null}, body, {quote}); }
@@ -484,7 +509,13 @@ export function bindMarks(container) {
   const first = mark => container.querySelector(`mark.hl-mark[data-hl-id="${CSS.escape(mark.dataset.hlId)}"][tabindex]`) || mark;
   container.addEventListener('click', e => {
     const line = e.target.closest?.('.hl-memo-line');
-    if (line && container.contains(line)) { editMemoLine(line); return; }
+    if (line && container.contains(line)) {
+      const hit = e.composedPath?.()[0]; // shadow 칸 안 요소는 e.target이 줄로 바뀐다 — 실제 누른 요소로 본다
+      if (hit?.closest?.('a')) return; // 글 속 주소는 링크만 열린다
+      const more = hit?.closest?.('[data-hl-memo-more]');
+      if (more) openMemoLineMenu(line, null, more); else toggleMemoLine(line);
+      return;
+    }
     const mark = e.target.closest?.('mark.hl-mark');
     if (!mark || !container.contains(mark)) return;
     const sel = window.getSelection?.();
@@ -496,7 +527,7 @@ export function bindMarks(container) {
   bindRowMenuInput(container, {item: '.hl-memo-line', open: (line, at) => openMemoLineMenu(line, at)});
   container.addEventListener('keydown', e => {
     const line = e.target.closest?.('.hl-memo-line');
-    if (line && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); editMemoLine(line); return; }
+    if (line && e.composedPath?.()[0] === line && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleMemoLine(line); return; }
     const mark = e.target.closest?.('mark.hl-mark');
     if (!mark || (e.key !== 'Enter' && e.key !== ' ')) return;
     e.preventDefault();

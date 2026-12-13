@@ -51,3 +51,9 @@ a.memo-th-link:focus-visible { outline:2px solid var(--kptu-link,var(--kptu-prim
 #appView :is(#basketView, #readingView, #outsideView) .memo-line .memo-line-open { min-height:var(--kptu-touch-target,44px); }
 /* 노트 칸의 ⋯는 노트 줄·밑줄 줄과 같은 오른쪽 위 ⋯(ui-standard.css .basket-row-more) — 글 자리를 비워 둔다(news-mark-rows.css '.nnm .nh-row'와 같다). */
 #appView #basketView .memo-lines .nh-row { position:relative; padding-right:var(--kptu-touch-target,44px); }
+/* 요청 #4324 MEMO2: 메모 글 서식(줄바꿈·빈 줄·목록·굵게) — memo-body.mjs. 한 덩어리 = p·ul·ol, 덩어리 사이는 작은 간격. */
+.memo-th-text :is(p, ul, ol).mb + :is(p, ul, ol).mb { margin-top:6px; }
+.memo-th-text :is(ul, ol).mb { margin:0; padding-left:1.3em; white-space:normal; }
+.memo-th-text :is(ul, ol).mb li::after { content:""; display:block; clear:both; }
+.memo-th-text strong { font-weight:var(--ds-weight-strong,700); }
+.memo-line-text { white-space:normal; overflow-wrap:anywhere; }
