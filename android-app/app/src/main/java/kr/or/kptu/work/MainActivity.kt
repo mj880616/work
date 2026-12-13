@@ -416,6 +416,7 @@ class MainActivity : ComponentActivity() {
                 else if (data.startsWith("update:")) onUpdateMessage(data, reply)
                 else if (data.startsWith("words:")) onPhotoWordsMessage(data, reply)
                 else if (data.startsWith("face:")) onFaceProbeMessage(data, reply)
+                else if (data.startsWith(GestureRules.PREFIX)) onGestureMessage(data)
             }
         }
 
@@ -472,6 +473,7 @@ class MainActivity : ComponentActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                 super.onPageStarted(view, url, favicon)
+                if (view.systemGestureExclusionRects.isNotEmpty()) view.systemGestureExclusionRects = emptyList() // EDGRIP2: 앞 화면의 손잡이 자리를 남기지 않는다
                 // APP-다시열림: 웹2 화면을 통째로 다시 열기 시작함 → 까닭 한 줄(종류·시각만).
                 if (ShellRules.isInternalApp(url)) ReopenBook.log.started(System.currentTimeMillis(), ShellRules.isLoginPage(url))
                 // 새 화면을 열기 시작하면 앞 화면의 '로그인됨'·쓰기 창 다리는 더 쓰지 않는다.
@@ -830,6 +832,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }.apply { isDaemon = true }.start()
+    }
+
+    /**
+     * EDGRIP2(요청 #4326): 노트 편집기 줄 손잡이 자리(화면 양쪽 끝)를 시스템 뒤로가기 제스처에서 뺀다(View.setSystemGestureExclusionRects, API 29).
+     * 웹2 화면이 'gesture:l,t,r,b;…'(CSS px)나 'gesture:clear'를 보낸다. 거르기·시스템 한도(가장자리마다 세로 합 200dp)는 GestureRules.
+     */
+    private fun onGestureMessage(data: String) {
+        val boxes = GestureRules.parse(data, resources.displayMetrics.density, webView.width, webView.height) ?: return
+        webView.systemGestureExclusionRects = boxes.map { android.graphics.Rect(it.left, it.top, it.right, it.bottom) }
     }
 
     /**
