@@ -3,9 +3,7 @@
 // 기존 노트 저장 길(basket-data.js saveNoteDoc, app_notes 소유자 RLS)만 쓰고, 읽은 판(updated_at)이 그대로일 때만 저장한다(한 번 다시 읽어 다시 시도).
 import {saveNoteDoc, noteTitleFromText} from './basket-data.js';
 import {toPlain} from './ed-text.mjs';
-import {cleanDoc} from './ed-schema.mjs';
-import {plainToDocKeep} from './ed-markdown.mjs';
-import {LIST_TITLE, addTopDoc, addTopLines, appendDoc, isTopNote} from './family-note-send.mjs';
+import {LIST_TITLE, listDocOf, addTopDoc, addTopLines, appendDoc, isTopNote} from './family-note-send.mjs';
 
 const enc = encodeURIComponent;
 const wsOf = rt => rt.context?.read?.()?.workspace?.id || '';
@@ -21,7 +19,7 @@ export async function appendToNote(rt, id, {lines = [], doc = null, familyOnly =
     const row = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
     if (!row?.updated_at) throw new Error('노트를 찾지 못했어요.');
     if (familyOnly && row.ai_export_allowed !== false) throw Object.assign(new Error(FAMILY_ONLY_TEXT), {code: 'not_family_note'});
-    const base = cleanDoc(row.doc) || plainToDocKeep(row.raw_text || '');
+    const base = listDocOf(row);
     // LISTTOP: 잊지 말기·업무 노트·과거 기록(줄 모으는 노트)은 맨 위에, 보통 노트는 끝에.
     const top = isTopNote(row);
     const next = top ? (doc ? addTopDoc(base, doc) : addTopLines(base, lines)) : appendDoc(base, doc || addTopLines(null, lines));

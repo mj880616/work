@@ -9,7 +9,7 @@ import {esc} from './notice-box.mjs';
 import {emptyHtml} from './wait-state.js';
 import {seoulDateKey} from './meeting-time.js';
 import {remindLines} from './family-remind-model.mjs';
-import {REMIND_CHANGED} from './family-note-send.mjs';
+import {REMIND_CHANGED, listDocOf} from './family-note-send.mjs';
 
 export {REMIND_CHANGED};
 let lineMenu = null, pickMenu = null, ctx = null, pickCtx = null;
@@ -57,7 +57,7 @@ export const remindMenuFollower = {
 
 // 노트 화면(가족 '잊지 말기' 노트·업무 노트 ⋯ [줄 정리]): 그 노트의 줄을 고르는 작은 메뉴 → 고른 줄의 같은 메뉴(노트 안이라 [노트에서 보기]는 빼고 [과거 기록으로]).
 export function openRemindLines(trigger, {rt, note, kind = 'family', onDone = () => {}, onFail = () => {}}) {
-  const lines = remindLines(note?.doc);
+  const lines = remindLines(note ? listDocOf(note) : null);
   pickCtx = {rt, note, kind, lines, onDone, onFail};
   pickMenu ||= createAnchoredMenu({id: 'familyRemindLines', className: 'radar-row-menu fam-remind-pick', label: '줄 선택', historyKey: 'kptuFamilyRemindLines',
     key: () => 'lines', boxWidth: 280,

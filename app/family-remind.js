@@ -17,7 +17,7 @@ import {seoulDateKey} from './meeting-time.js';
 import {readRemind, remindLines, pickToday, pickOther} from './family-remind-model.mjs';
 import {openRemindMenu, remindMenuFollower} from './family-remind-menu.js';
 import {keepMenus} from './anchored-menu.js';
-import {listSpec, listLine, REMIND_CHANGED} from './family-note-send.mjs';
+import {listSpec, listLine, listDocOf, REMIND_CHANGED} from './family-note-send.mjs';
 
 export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, kind = 'family'} = {}) {
   if (!host) return null;
@@ -82,13 +82,13 @@ export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, 
     if (got.next) await save({...got.next});
   }
   function compute() {
-    const got = pickToday(note ? remindLines(note.doc) : [], readRemind(note?.metadata), seoulDateKey());
+    const got = pickToday(note ? remindLines(listDocOf(note)) : [], readRemind(note?.metadata), seoulDateKey());
     picks = got.picks; total = got.total;
     return got;
   }
   async function other() {
     if (!note) return;
-    const got = pickOther(remindLines(note.doc), readRemind(note.metadata), seoulDateKey());
+    const got = pickOther(remindLines(listDocOf(note)), readRemind(note.metadata), seoulDateKey());
     picks = got.picks; total = got.total; status = ''; paint();
     await save(got.next);
   }

@@ -2125,6 +2125,8 @@ button.row-act.row-more-solo.row-more-danger{ color:var(--kptu-danger); }
 /* 기억할 것 상자(family-remind.js, 공용 상자 tone forget): 업무·가족 색 쌍(머리 줄 글자색은 --nbx-ink가 상자 머리에 이미 쓰인다). 목록 규칙 앞뒤 순서는 아래 '네 덩어리'. */
 .nbx.fam-remind[data-work-remind]{ --nbx-ink:var(--kptu-group-work-ink); --nbx-bg:var(--kptu-group-work-bg); }
 .nbx.fam-remind[data-fam-remind]{ --nbx-ink:var(--kptu-group-family-ink); --nbx-bg:var(--kptu-group-family-bg); }
+/* REMIND-글만노트: 다크 모드의 업무·가족 색 바탕 위에서는 흐린 글자(--kptu-faint)가 4.5:1에 못 미쳐(줄 수 '3/5') 같은 칸의 흐린 글자는 --kptu-muted로. 밝은 모드는 그대로. */
+@media (prefers-color-scheme:dark){ .nbx.fam-remind .nbx-faint{ color:var(--kptu-muted); } }
 .nbx-group[data-nbx-kind] > details > summary:focus-visible{ outline:var(--ds-line-width,1px) solid currentColor; outline-offset:calc(var(--ds-line-width,1px) * -2); }
 .nbx-gcount{ font-weight:var(--ds-weight-regular,400); }
 /* V90-HM3 시안 C 맞춤(검증 판정 남은 문제 ①②, 이 목록 두 묶음에만 — 다른 화면의 .nbx-group 모양은 그대로):

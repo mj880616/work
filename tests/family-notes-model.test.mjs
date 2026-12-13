@@ -94,3 +94,21 @@ test('[이미 함] 되돌리기: 맨 위에서부터 같은 글 문단 하나만
   assert.equal(dropLine(null, '☑ 나'), null);
   assert.equal(noteLine({body: '가', origin: 'call', day: '2026-11-06', saidWhen: ''}, true), '☑ 가 (통화 11/6)');
 });
+
+// REMIND-글만노트(2026-12-13): 편집기 서식(doc) 없이 글(raw_text)만 남은 줄 모으는 노트도 기억할 것 상자가 줄을 읽는다.
+import {listDocOf as listDocOfPlain} from '../app/family-note-send.mjs';
+import {remindLines as remindLinesPlain} from '../app/family-remind-model.mjs';
+test('글만 남은 줄 모으는 노트도 줄 하나씩 읽는다', () => {
+  const row = {doc: null, raw_text: '☐ 첫째 줄\n\n☐ 둘째 줄\n\n☐ 셋째 줄'};
+  const lines = remindLinesPlain(listDocOfPlain(row)).map(l => l.text);
+  assert.deepEqual(lines, ['☐ 첫째 줄', '☐ 둘째 줄', '☐ 셋째 줄']);
+});
+test('서식이 있으면 서식을 그대로 읽는다', () => {
+  const doc = {type: 'doc', content: [{type: 'paragraph', content: [{type: 'text', text: '☐ 서식 줄'}]}]};
+  const lines = remindLinesPlain(listDocOfPlain({doc, raw_text: '다른 글'})).map(l => l.text);
+  assert.deepEqual(lines, ['☐ 서식 줄']);
+});
+test('노트가 없거나 비면 줄 없음', () => {
+  assert.deepEqual(remindLinesPlain(listDocOfPlain(null)), []);
+  assert.deepEqual(remindLinesPlain(listDocOfPlain({doc: null, raw_text: ''})), []);
+});

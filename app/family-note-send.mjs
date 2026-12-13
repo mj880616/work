@@ -8,6 +8,7 @@
 // - work: '업무 노트'(metadata.work_list, 일반 노트 — AI 설정을 건드리지 않음). 처음 한 번 사람이 폴더를 고르고(이름으로 정하지 않음),
 //   그 뒤로는 그 노트가 든 폴더가 기억이다(서버 노트 metadata — 기기 저장·새 설정 칸·DB 변경 없음). 과거 기록은 metadata.work_past.
 import {cleanDoc, DEFAULT_BODY} from './ed-schema.mjs';
+import {plainToDocKeep} from './ed-markdown.mjs';
 import {PAST_KEY, PAST_TITLE} from './family-remind-model.mjs';
 
 export const FAMILY_FOLDER = '가족';
@@ -19,6 +20,10 @@ export const LISTS = Object.freeze({
   work: Object.freeze({kind: 'work', listKey: 'work_list', pastKey: 'work_past', title: WORK_TITLE, pastTitle: PAST_TITLE, head: '업무 · 기억할 것', aiExcluded: false}),
 });
 export const listSpec = kind => LISTS[kind] || LISTS.family;
+// REMIND-글만노트(2026-12-13): 노트 행의 본문 모양을 읽는 한 곳. 편집기 서식(doc)이 없고 글(raw_text)만 있는 노트
+// (Claude 연결로 본문을 바꾼 노트, 옛 글 노트)도 같은 문단 모양으로 읽는다 — 노트 화면이 여는 규칙(plainToDocKeep)과 같다.
+// 읽는 곳(기억할 것 상자)과 쓰는 곳(줄 더하기·빼기)이 모두 이것만 쓴다.
+export const listDocOf = row => cleanDoc(row?.doc) || plainToDocKeep(row?.raw_text || '');
 // LISTTOP2: 새 줄이 들어가는 자리·말을 정하는 한 곳. 줄 모으는 노트(잊지 말기·업무 노트·과거 기록)는 맨 위, 보통 노트는 끝.
 // 노트 끝에 붙이는 길(note-append.js)·노트 창 안내 글·미리보기·알림 글이 모두 이 셋만 본다.
 export const isTopNote = row => { const m = row?.metadata && typeof row.metadata === 'object' ? row.metadata : {}; return m.family_list === true || m.work_list === true || m.family_past === true || m.work_past === true; };

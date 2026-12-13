@@ -321,3 +321,11 @@ test('업무 칸은 업무 노트를 읽기 전부터 자리에 있고, 읽은 �
   expect(await row.evaluate(el=>Math.round(el.getBoundingClientRect().top))).toBe(before);
   await expect(memoInput(page)).toBeVisible();
 });
+
+// REMIND-글만노트(2026-12-13): Claude 연결로 본문을 바꿔 편집기 서식(doc)이 없고 글만 남은 업무 노트도 '업무 · 기억할 것' 3줄이 보인다.
+for(const width of [412,1280])test(`글만 남은 업무 노트도 '업무 · 기억할 것' 3줄 ${width}`,async({page})=>{
+  const plain=WORKLIST();plain.doc=null;plain.raw_text=WLINES.join('\n\n');
+  await fixture(page,{width,features:[],rows:[OTHER(),plain]});
+  await expect(workBox(page).locator('.fam-remind-text')).toHaveText(WLINES.slice(0,3));
+  await expect(workBox(page).locator('.nbx-head')).toContainText('3/5');
+});
