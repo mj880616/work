@@ -134,7 +134,8 @@ test.describe('P9 PC 1280', () => {
     for (const off of [null, ['left', 'right']]) {
       await open(page, off);
       await expect(page.locator('.ed-line-grip')).toHaveCount(0);
-      expect(await pad(page, 'left')).toBe(28);
+      // PC 여백은 설정과 상관없이 그대로: 오른쪽 28, 왼쪽은 블록 모드의 PC 손잡이 자리 34(ed-doc.css .ed-blocks-on:not(.ed-blocks-touch)).
+      expect(await pad(page, 'left')).toBe(34);
       expect(await pad(page, 'right')).toBe(28);
     }
   });
