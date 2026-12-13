@@ -289,3 +289,18 @@ test('412: 줄 왼쪽 띠 — 노란 형광(메모 줄 포함)은 노란 띠, �
   }
   expect(bands.some(b => b.c === 'rgba(0, 0, 0, 0)')).toBe(false);
 });
+
+// 요청 #4303(다시 엶): 글을 안 연 홈에서도 노란 형광 줄에 단 메모 줄 = 노란 띠(공용 캐시가 비어 있어도 홈이 받은 형광 줄로 색을 정함).
+test('412: 노란 형광 줄에 단 메모 줄 — 그 글을 안 연 상태에서도 노란 띠(요청 #4303)', async ({ page }) => {
+  const rs = [1, 2, 3, 4, 5];
+  const hls = rs.map(r => hl(H(r), 'reading', R(r), quoteOf(r, 40 + r) + ' 긴 뒷부분', { mark_kind: 'highlight', mark_color: 'yellow' }));
+  const memos = rs.map(r => ({ id: M(10 + r), target_type: 'reading', target_id: R(r), target_title: `가상 글 0${r}`, body: `노란 줄에 단 가짜 메모 ${r}`, quote: quoteOf(r, 40 + r), kind: null, created_at: at(r), updated_at: at(r) }));
+  await boot(page, 412, 915, { hls, memos });
+  const li = line(page).locator('[data-resurface-row]');
+  await expect(li).toHaveCount(5);
+  const rows = await li.evaluateAll(els => els.map(e => ({ key: e.dataset.resurfaceRow, cls: e.className, c: getComputedStyle(e.querySelector('.hrs-open')).borderLeftColor })));
+  const memoRows = rows.filter(r => r.key === itemKey('m', M(10 + 1)) || rs.some(x => r.key === itemKey('m', M(10 + x))));
+  expect(memoRows.length, '메모 줄이 하나도 안 뽑힘 — 시험 자료 조정 필요').toBeGreaterThan(0);
+  const yellow = await page.evaluate(() => { const d = document.createElement('div'); d.className = 'hl-c-yellow'; document.body.append(d); const v = getComputedStyle(d).getPropertyValue('--hl-line').trim(); d.remove(); const i = document.createElement('i'); i.style.color = v; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; });
+  for (const r of rows) { expect(r.cls, r.key).toContain('hl-c-yellow'); expect(r.c, r.key).toBe(yellow); }
+});

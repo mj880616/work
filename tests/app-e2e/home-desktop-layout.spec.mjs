@@ -41,14 +41,14 @@ for (const [width, mode] of [[1440, 'pc'], [884, 'fold'], [412, 'phone']]) {
       expect(tasks.y).toBeGreaterThanOrEqual(sched.bottom - 1);
       expect(Math.abs(tasks.x - sched.x)).toBeLessThanOrEqual(1);
     } else if (mode === 'fold') {
-      // 폴드 펼침: 두 단(5:5). 왼쪽은 일정 위·할 일 아래(같은 x), 오른쪽 오늘 한 일은 일정과 같은 줄에서 시작, 재료는 오늘 한 일 아래. 다가오는 일은 두 단 폭 전체.
+      // 폴드 펼침(HOME-줄마다두칸): 줄마다 두 칸 — [일정 | 할 일], [오늘 한 일 | 사진…], 재료는 그 아래. 다가오는 일은 두 단 폭 전체.
       const dday = await box(page, '#homeView [data-journal-dday]');
       expect(dday.y).toBeGreaterThanOrEqual(day.y - 1); expect(dday.bottom).toBeLessThanOrEqual(sched.y + 1);
-      expect(dday.w).toBeGreaterThan(done.right - sched.x - 2);
-      expect(Math.abs(tasks.x - sched.x)).toBeLessThanOrEqual(1); expect(tasks.y).toBeGreaterThanOrEqual(sched.bottom - 1);
-      expect(done.x).toBeGreaterThanOrEqual(sched.right - 1); expect(Math.abs(done.y - sched.y)).toBeLessThanOrEqual(2);
-      expect(Math.abs(sched.w - done.w)).toBeLessThanOrEqual(40);
-      expect(mats.y).toBeGreaterThanOrEqual(done.bottom - 1); expect(Math.abs(mats.x - done.x)).toBeLessThanOrEqual(1);
+      expect(dday.w).toBeGreaterThan(tasks.right - sched.x - 2);
+      expect(tasks.x).toBeGreaterThanOrEqual(sched.right - 1); expect(Math.abs(tasks.y - sched.y)).toBeLessThanOrEqual(2);
+      expect(Math.abs(done.x - sched.x)).toBeLessThanOrEqual(1); expect(done.y).toBeGreaterThanOrEqual(Math.max(sched.bottom, tasks.bottom) - 1);
+      expect(Math.abs(sched.w - tasks.w)).toBeLessThanOrEqual(40);
+      expect(mats.y).toBeGreaterThanOrEqual(done.bottom - 1);
     } else {
       // PC: 좌우 두 칸, 같은 줄에서 시작.
       expect(Math.abs(tasks.y - sched.y)).toBeLessThanOrEqual(2);
