@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { start, openNews } from './helpers/news-server.mjs';
+import { openParts } from './helpers/now-detail-parts.mjs';
 // S68-40(명진 11/23 09:26 "그리고 아까 사진 넣었는데 없어짐"): 직접 넣기로 붙인 내 사진이 저장 뒤 다시 그릴 때 사라지면 안 된다.
 // - 저장 → 그 자리에 사진 → 요약이 끝난 뒤에도, 다시 불러온 뒤(새로 그림)에도 사진.
 // - 사진 받기(hand_photo)가 잠깐 실패해도 한 번 더 받아 보이고, 계속 실패하면 칸을 감추지 않고 '사진을 불러오지 못함 [다시]'.
@@ -114,6 +115,8 @@ for (const width of [412, 1280]) {
     const fig = () => nd.locator('[data-nd-prose] figure.nd-fig');
     await expect(fig()).toHaveCount(1);
     await expect.poll(() => loaded(fig().locator('img'))).toBe(true);
+    // A29: 요약은 칩을 눌러야 만든다(요약이 끝난 뒤에도 사진이 그대로인지 보려고 누름).
+    await openParts(nd, 'summary');
     await expect(nd.locator('.nd-sum')).toHaveText('가짜 요약.');
     await expect(fig()).toBeVisible();
     await expect.poll(() => loaded(fig().locator('img'))).toBe(true);

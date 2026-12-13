@@ -1,0 +1,234 @@
+import { test, expect } from '@playwright/test';
+import { openHome } from './helpers/home-entry.mjs';
+import { fingerScroll } from './helpers/finger-scroll.mjs';
+import { repeatServer, repeatTrack as T, repeatEntry as E, REPEAT_TODAY as TODAY } from './helpers/repeat-server.mjs';
+// 요청 #4310(HABPAST): 꾸준히 시트 밀기(⑤) · 달력 지난 날짜 세부 기록(①) · 식사 이름·양 바꾸면 다시 계산(②) · 줄 빼기 ✕ 모양·자리(③) ·
+// 칸 닫기 ✕ 없음(⑥) · 음주 ▾ 없음(④, 음주 칩 열기·닫기·1잔은 home-repeat-meal.spec.mjs). 가짜 서버·가짜 이름만. 시계 2026-10-06(화) 10:00 KST.
+const line = page => page.locator('#journalRoot [data-journal-repeat]');
+const chip = (page, name) => line(page).locator('[data-repeat-chip]', { hasText: name });
+const sheetBox = page => page.locator('#repeatSheet[open], #repeatPanel');
+const writes = (s, path) => s.calls.filter(c => c.method !== 'GET' && (!path || c.path.endsWith(path)));
+const dayBtn = (sheet, id, day) => sheet.locator(`[data-repeat-item="${id}"] [data-repeat-day="${day}"]`);
+const pick = (sheet, id) => sheet.locator(`[data-repeat-item="${id}"] [data-repeat-pick-panel]`);
+const TRACKS = [
+  T('m', '식사', { shape: 'meal', cadence: 'log' }), T('d', '음주', { shape: 'drink', cadence: 'log', sort: 1 }),
+  T('r', '달리기', { shape: 'distance', cadence: 'weekly_n', per_week: 3, sort: 2 }), T('w', '웨이트', { shape: 'sets', cadence: 'weekly_n', per_week: 3, sort: 3 }),
+  T('b', '물 마시기', { fields: { number_unit: '잔' }, sort: 4 }), T('c', '책 읽기', { cadence: 'weekly_n', per_week: 3, sort: 5 }),
+];
+const FOODS = [
+  { code: 'D001', name: '가상 볶음밥', base_g: 100, serving_g: 300, kcal: 180, carb_g: 28, protein_g: 5, fat_g: 5 },
+  { code: 'D002', name: '가상 국밥', base_g: 100, serving_g: 200, kcal: 100, carb_g: 15, protein_g: 6, fat_g: 2 },
+  { code: 'D003', name: '가상 국수', base_g: 100, serving_g: 250, kcal: 120, carb_g: 24, protein_g: 4, fat_g: 1 },
+];
+const MEAL_NOW = E('t1', 'm', TODAY, 'meal', { slot: 'breakfast', items: [{ name: '가상 김치', amount: '1인분', kcal: 20, carb_g: 3, protein_g: 1, fat_g: 0 }, { name: '가상 나물', amount: '1인분', kcal: 30, carb_g: 4, protein_g: 2, fat_g: 1 }] });
+async function boot(page, width, height, opts = {}) {
+  await page.setViewportSize({ width, height });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const srv = repeatServer(page, { tracks: TRACKS, foods: FOODS, entries: [], ...opts });
+  const home = await openHome(page, { repeatLine: true, beforeLoad: srv.install });
+  await expect(line(page).locator('[data-repeat-chip]')).toHaveCount(opts.tracks?.length ?? TRACKS.length);
+  return { ...srv, home, errors };
+}
+const openSheet = async page => { await line(page).locator('[data-repeat-open]').click(); const s = sheetBox(page); await expect(s).toHaveCount(1); await page.waitForTimeout(250); return s; };
+
+// ⑤ 폰 시트는 손가락 세로 밀기로 맨 아래까지 밀린다(공용 .bottom-sheet의 touch-action:none이 막던 것) — 맨 아래 칸이 하단바에 가리지 않는다.
+test('412: ⑤ 꾸준히 시트 — 손가락으로 밀어 맨 아래(휴지통 줄)까지 보임, 하단바에 가리지 않음', async ({ page }) => {
+  const many = Array.from({ length: 9 }, (_, i) => T(`x${i}`, `가상 습관${i}`, { sort: i }));
+  const f = await boot(page, 412, 700, { tracks: many });
+  const sheet = await openSheet(page);
+  const sb = await sheet.boundingBox();
+  const scroller = () => sheet.evaluate(el => ({ top: el.scrollTop, max: el.scrollHeight - el.clientHeight }));
+  expect((await scroller()).max).toBeGreaterThan(100); // 판보다 내용이 길다
+  for (let i = 0; i < 6; i++) await fingerScroll(page, { x: sb.x + sb.width / 2, y: sb.y + sb.height * 0.7, dy: sb.height * 0.5 });
+  const after = await scroller();
+  expect(after.top, '손가락으로 밀면 판 안이 움직인다').toBeGreaterThan(50);
+  expect(after.max - after.top).toBeLessThanOrEqual(2); // 맨 아래까지
+  const last = await sheet.locator('[data-repeat-item="x8"] .hrp-cal').boundingBox(), tabs = await page.locator('.mobile-tabs').boundingBox();
+  expect(last.y + last.height).toBeLessThanOrEqual(tabs.y + 1);
+  await expect(sheet).toHaveCount(1); // 밀다가 판이 닫히지 않음
+  expect(f.errors).toEqual([]);
+});
+
+// ① 달력에서 날짜 누르기 = 그 날짜 고르기(세부 기록 칸). 단순 체크만 토글.
+test('412: ① 날짜 누르기 — 음주·식사·달리기·웨이트는 그 날짜의 세부 기록(보기·더하기·고치기·지우기), 미래 막힘, 오늘로, 단순 체크는 토글', async ({ page }) => {
+  const f = await boot(page, 412, 915, {
+    entries: [E('d1', 'd', '2026-10-02', 'drink', { items: [{ type: 'beer', unit: 'glass', n: 2 }] }),
+      E('m1', 'm', '2026-10-03', 'meal', { slot: 'dinner', items: [{ name: '가상 국수', amount: '1인분', kcal: 300, carb_g: 50, protein_g: 10, fat_g: 3 }] })],
+    checks: [{ track_id: 'd', day: '2026-10-02' }, { track_id: 'm', day: '2026-10-03' }],
+  });
+  const sheet = await openSheet(page);
+  // 미래 날짜는 막힘.
+  for (const id of ['m', 'd', 'r', 'w', 'b', 'c']) await expect(dayBtn(sheet, id, '2026-10-07')).toBeDisabled();
+  // 음주: 지난 날 고르기 → 그 날 기록이 보이고, 1병 더하기·빼기.
+  await dayBtn(sheet, 'd', '2026-10-02').click();
+  await expect(pick(sheet, 'd')).toBeVisible();
+  await expect(pick(sheet, 'd').locator('[data-repeat-pick-day]')).toHaveText('10월 2일');
+  await expect(dayBtn(sheet, 'd', '2026-10-02')).toHaveAttribute('aria-expanded', 'true');
+  await expect(pick(sheet, 'd').locator('[data-drink-row]')).toContainText('맥주');
+  expect(writes(f.state, 'app_repeat_checks')).toEqual([]); // 날짜를 누른 것만으로 체크가 바뀌지 않는다
+  await pick(sheet, 'd').locator('[data-drink-type="soju"]').click();
+  await expect.poll(() => f.state.entries.find(e => e.id === 'd1')?.data.items).toEqual([{ type: 'beer', unit: 'glass', n: 2 }, { type: 'soju', unit: 'bottle', n: 1 }]);
+  expect(f.state.entries.filter(e => e.kind === 'drink' && e.day === TODAY)).toEqual([]); // 오늘 칸이 아니라 그 날짜에 들어감
+  await pick(sheet, 'd').locator('[data-drink-row]').filter({ hasText: '소주' }).locator('[data-drink-step="-1"]').click();
+  await expect.poll(() => f.state.entries.find(e => e.id === 'd1')?.data.items).toEqual([{ type: 'beer', unit: 'glass', n: 2 }]);
+  // 같은 날짜를 다시 누르면 닫힘. 다른 날짜를 누르면 그 날짜로 바뀜.
+  await dayBtn(sheet, 'd', '2026-10-02').click();
+  await expect(pick(sheet, 'd')).toHaveCount(0);
+  await dayBtn(sheet, 'd', '2026-10-01').click();
+  await expect(pick(sheet, 'd').locator('[data-repeat-pick-day]')).toHaveText('10월 1일');
+  await expect(pick(sheet, 'd').locator('[data-repeat-pick-today]')).toBeVisible();
+  await pick(sheet, 'd').locator('[data-repeat-pick-today]').click();
+  await expect(pick(sheet, 'd').locator('[data-repeat-pick-day]')).toHaveText('10월 6일 (오늘)');
+  await expect(pick(sheet, 'd').locator('[data-repeat-pick-today]')).toHaveCount(0);
+  // 식사: 지난 날 기록 고치기·지우기, 더하기(음식 찾기).
+  await dayBtn(sheet, 'm', '2026-10-03').click();
+  const meal = pick(sheet, 'm');
+  await meal.locator('[data-meal-slot="dinner"]').click(); // 끼니는 고르는 것 — 그 날 저녁 기록
+  await expect(meal.locator('[data-meal-item="0"] [data-meal-k="name"]')).toHaveValue('가상 국수');
+  const kcal = meal.locator('[data-meal-item="0"] [data-meal-k="kcal"]');
+  await kcal.fill('310'); await kcal.press('Enter');
+  await expect.poll(() => f.state.entries.find(e => e.id === 'm1')?.data.items[0].kcal).toBe(310);
+  await expect(meal.locator('[data-meal-total]')).toHaveText('오늘 310kcal · 탄 50 · 단 10 · 지 3g');
+  await meal.locator('[data-meal-q]').fill('볶음밥');
+  await meal.locator('[data-meal-ref="0"]').click();
+  await expect.poll(() => f.state.entries.find(e => e.id === 'm1')?.data.items.map(i => i.name)).toEqual(['가상 국수', '가상 볶음밥']);
+  await meal.locator('[data-meal-item="1"] [data-meal-del]').click();
+  await expect.poll(() => f.state.entries.find(e => e.id === 'm1')?.data.items.length).toBe(1);
+  await meal.locator('[data-meal-trash]').click();
+  await expect.poll(() => f.state.entries.find(e => e.id === 'm1')?.deleted_at).toBeTruthy();
+  // 달리기: 지난 날 거리·시간 더하기 → 그 날짜로 저장.
+  await dayBtn(sheet, 'r', '2026-10-04').click();
+  const run = pick(sheet, 'r').locator('[data-ex-run-draft]');
+  await run.locator('[data-ex-dist]').fill('5'); await run.locator('[data-ex-time]').fill('30:00'); await run.locator('[data-ex-time]').press('Enter');
+  await expect.poll(() => f.state.entries.find(e => e.kind === 'distance')).toMatchObject({ day: '2026-10-04', data: { sport: 'run', meters: 5000, seconds: 1800 } });
+  // 웨이트: 지난 날 종목 넣기 → 그 날짜로 저장.
+  await dayBtn(sheet, 'w', '2026-10-05').click();
+  await pick(sheet, 'w').locator('[data-ex-adding]').click();
+  await pick(sheet, 'w').locator('[data-ex-new]').fill('가상 스쿼트'); await pick(sheet, 'w').locator('[data-ex-new]').press('Enter');
+  await expect.poll(() => f.state.entries.find(e => e.kind === 'sets')).toMatchObject({ day: '2026-10-05', data: { exercise: '가상 스쿼트' } });
+  // 칸 있는 체크(숫자 칸): 날짜 고르면 [했음으로 하기] → 숫자 칸 → 저장.
+  await dayBtn(sheet, 'b', '2026-10-02').click();
+  await pick(sheet, 'b').locator('[data-repeat-pick-do]').click();
+  await expect.poll(() => f.state.checks.some(c => c.track_id === 'b' && c.day === '2026-10-02')).toBe(true);
+  const num = pick(sheet, 'b').locator('[data-repeat-input="num"]');
+  await num.fill('4'); await num.press('Enter');
+  await expect.poll(() => f.state.checks.find(c => c.track_id === 'b' && c.day === '2026-10-02')?.num).toBe(4);
+  // 단순 체크(책 읽기): 날짜 = 토글 그대로, 고르기 칸 없음.
+  await dayBtn(sheet, 'c', '2026-10-01').click();
+  await expect.poll(() => f.state.checks.some(c => c.track_id === 'c' && c.day === '2026-10-01')).toBe(true);
+  await expect(dayBtn(sheet, 'c', '2026-10-01')).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.locator('[data-repeat-item="c"] [data-repeat-pick-panel]')).toHaveCount(0);
+  await dayBtn(sheet, 'c', '2026-10-01').click();
+  await expect.poll(() => f.state.checks.some(c => c.track_id === 'c' && c.day === '2026-10-01')).toBe(false);
+  expect(f.errors).toEqual([]);
+});
+
+test('1280: ① 날짜 고르기는 PC 떠 있는 창에서도 같다(음주 지난 날 더하기·오늘로)', async ({ page }) => {
+  const f = await boot(page, 1280, 900);
+  const sheet = await openSheet(page);
+  await dayBtn(sheet, 'd', '2026-10-02').click();
+  await pick(sheet, 'd').locator('[data-drink-type="beer"]').click();
+  await expect.poll(() => f.state.entries.find(e => e.kind === 'drink')).toMatchObject({ day: '2026-10-02', data: { items: [{ type: 'beer', unit: 'glass', n: 1 }] } });
+  await expect(sheet.locator('[data-repeat-item="d"] .hrp-stat')).toBeVisible();
+  await pick(sheet, 'd').locator('[data-repeat-pick-today]').click();
+  await expect(pick(sheet, 'd').locator('[data-repeat-pick-day]')).toContainText('(오늘)');
+  expect(f.errors).toEqual([]);
+});
+
+// ② 이름을 바꾸면 참고 표에서 다시 계산, 양도, 표에 없으면 직접 넣기, 직접 고친 숫자는 유지.
+for (const [width, height] of [[412, 915], [1280, 900]]) {
+  test(`${width}: ② 식사 이름 바꾸면 kcal·탄단지·하루 합계 다시 계산, 양 바꾸면 비례, 표에 없으면 직접 넣기, 직접 고친 숫자 유지, 후보 고르기`, async ({ page }) => {
+    const f = await boot(page, width, height, { entries: [MEAL_NOW], checks: [{ track_id: 'm', day: TODAY }] });
+    await chip(page, '식사').click();
+    const meal = line(page).locator('.hrp-meal');
+    const name = i => meal.locator(`[data-meal-item="${i}"] [data-meal-k="name"]`), num = (i, k) => meal.locator(`[data-meal-item="${i}"] [data-meal-k="${k}"]`);
+    await expect(meal.locator('[data-meal-total]')).toHaveText('오늘 50kcal · 탄 7 · 단 3 · 지 1g');
+    // 표에 있는 이름(정확히 같음): 1인분 = 참고 표 serving_g 기준.
+    await name(0).fill('가상 국밥'); await name(0).press('Enter');
+    await expect(num(0, 'kcal')).toHaveValue('200');
+    await expect(num(0, 'carb_g')).toHaveValue('30');
+    await expect(num(0, 'protein_g')).toHaveValue('12');
+    await expect(num(0, 'fat_g')).toHaveValue('4');
+    await expect(meal.locator('[data-meal-total]')).toHaveText('오늘 230kcal · 탄 34 · 단 14 · 지 5g');
+    await expect(chip(page, '식사')).toContainText('230kcal');
+    await expect.poll(() => f.state.entries.find(e => e.id === 't1')?.data.items[0]).toMatchObject({ name: '가상 국밥', kcal: 200, carb_g: 30, protein_g: 12, fat_g: 4, ref: 'D002' });
+    // 양을 바꾸면 비례.
+    await meal.locator('[data-meal-item="0"] [data-meal-k="amount"]').selectOption('½인분');
+    await expect(num(0, 'kcal')).toHaveValue('100');
+    await expect(meal.locator('[data-meal-total]')).toHaveText('오늘 130kcal · 탄 19 · 단 8 · 지 3g');
+    await meal.locator('[data-meal-item="0"] [data-meal-k="amount"]').selectOption('2인분');
+    await expect(num(0, 'kcal')).toHaveValue('400');
+    // 표에 없는 이름 = 숫자 비움 + '직접 넣기'. 서버 AI 추정 길(이름+양)은 아직 없어 호출하지 않는다.
+    await name(1).fill('가상 없는음식'); await name(1).press('Enter');
+    await expect(num(1, 'kcal')).toHaveValue('0');
+    await expect(meal.locator('[data-meal-item="1"] [data-meal-manual]')).toHaveText('직접 넣기');
+    expect(f.state.aiCalls).toHaveLength(0);
+    // 사람이 숫자를 직접 고친 뒤에는 이름·양을 바꿔도 그 숫자 유지.
+    await num(1, 'kcal').fill('250'); await num(1, 'kcal').press('Enter');
+    await expect(meal.locator('[data-meal-item="1"] [data-meal-manual]')).toHaveCount(0);
+    await name(1).fill('가상 국밥'); await name(1).press('Enter');
+    await meal.locator('[data-meal-item="1"] [data-meal-k="amount"]').selectOption('2인분');
+    await page.waitForTimeout(500); // 참고 표 찾기가 끝날 시간
+    await expect(num(1, 'kcal')).toHaveValue('250');
+    await expect.poll(() => f.state.entries.find(e => e.id === 't1')?.data.items[1]).toMatchObject({ name: '가상 국밥', kcal: 250, amount: '2인분' });
+    // 이름이 여러 음식에 걸리면 후보를 그 자리에서 고른다.
+    await name(0).fill('가상 국'); await name(0).press('Enter');
+    await expect(meal.locator('[data-meal-item="0"] [data-meal-swap]')).toHaveCount(2);
+    await meal.locator('[data-meal-item="0"] [data-meal-swap="1"]').click();
+    await expect(name(0)).toHaveValue('가상 국수');
+    await expect(num(0, 'kcal')).toHaveValue('600'); // 2인분 = 250g × 2 × 1.2
+    await expect(meal.locator('[data-meal-item="0"] [data-meal-swap]')).toHaveCount(0);
+    expect(f.errors).toEqual([]);
+  });
+}
+
+// ③ 줄 빼기 ✕: 첫 줄(이름 줄) 오른쪽 끝, 공용 토큰 크기. ⑥ 칸 닫기 ✕ 없음.
+for (const [width, height] of [[412, 915], [884, 1104], [1280, 900]]) {
+  test(`${width}: ③ 줄 빼기 ✕ = 이름 줄 오른쪽 끝·공용 작은 아이콘(식사·웨이트 세트 줄 같음), ⑥ 칸 닫기 ✕ 없음·칩 다시 누르면 닫힘`, async ({ page }) => {
+    const f = await boot(page, width, height, { entries: [MEAL_NOW, E('s1', 'w', TODAY, 'sets', { exercise: '가상 스쿼트', sets: [{ kg: 60, reps: 8 }] })] });
+    await chip(page, '식사').click();
+    const meal = line(page).locator('.hrp-meal');
+    for (let i = 0; i < 2; i++) {
+      const item = meal.locator(`[data-meal-item="${i}"]`), nm = await item.locator('[data-meal-k="name"]').boundingBox(), x = await item.locator('[data-meal-del]').boundingBox(), kc = await item.locator('.hrp-meal-kcal').boundingBox(), mac = await item.locator('.hrp-meal-mac').boundingBox();
+      expect(Math.abs((x.y + x.height / 2) - (nm.y + nm.height / 2)), '✕는 이름과 같은 줄').toBeLessThanOrEqual(3);
+      expect(x.x, '✕는 kcal 오른쪽').toBeGreaterThanOrEqual(kc.x + kc.width - 1);
+      expect(mac.y, '탄·단·지는 이름 줄 아래').toBeGreaterThan(nm.y + nm.height - 2);
+      const box = await item.locator('.hrp-meal-l1').boundingBox();
+      expect(x.x + x.width, '✕는 첫 줄 오른쪽 끝').toBeGreaterThanOrEqual(box.x + box.width - 8);
+    }
+    const tok = await page.evaluate(() => { const s = getComputedStyle(document.documentElement); const probe = document.createElement('i'); probe.style.cssText = 'position:absolute;visibility:hidden;font-size:var(--ds-text-meta);height:var(--ds-compact-height)'; document.body.append(probe); const r = { font: getComputedStyle(probe).fontSize, h: probe.getBoundingClientRect().height }; probe.remove(); void s; return r; });
+    const xs = await meal.locator('[data-meal-del]').evaluateAll(els => els.map(e => { const c = getComputedStyle(e); return { font: c.fontSize, w: Math.round(e.getBoundingClientRect().width), h: Math.round(e.getBoundingClientRect().height), border: c.borderTopColor }; }));
+    for (const b of xs) { expect(b.font).toBe(tok.font); expect(b.w).toBe(Math.round(tok.h)); expect(b.h).toBe(Math.round(tok.h)); expect(b.border).toBe('rgba(0, 0, 0, 0)'); }
+    expect(await meal.locator('[data-meal-del]').first().evaluate(e => parseFloat(getComputedStyle(e).fontSize))).toBeLessThan(20); // 옛 20px 글자보다 작다
+    // 칸 닫기 ✕ 없음: 식사·웨이트 모두. 칩을 다시 누르면 닫힘.
+    await expect(line(page).locator('[data-repeat-field-close],.hrp-field-x')).toHaveCount(0);
+    await chip(page, '식사').click();
+    await expect(meal).toHaveCount(0);
+    await expect(chip(page, '식사')).toHaveAttribute('aria-expanded', 'false');
+    await chip(page, '웨이트').click();
+    await expect(line(page).locator('.hrp-ex')).toBeVisible();
+    await expect(line(page).locator('[data-repeat-field-close],.hrp-field-x')).toHaveCount(0);
+    const setX = await line(page).locator('[data-ex-del-set]').first().evaluate(e => ({ cls: e.className, w: Math.round(e.getBoundingClientRect().width), font: getComputedStyle(e).fontSize }));
+    expect(setX.cls).toContain('hrp-x');
+    expect(setX.w).toBe(Math.round(tok.h));
+    expect(setX.font).toBe(tok.font);
+    await chip(page, '웨이트').click();
+    await expect(line(page).locator('.hrp-ex')).toHaveCount(0);
+    await chip(page, '달리기').click();
+    await expect(line(page).locator('.hrp-ex')).toBeVisible();
+    await expect(line(page).locator('[data-repeat-field-close],.hrp-field-x')).toHaveCount(0);
+    await chip(page, '달리기').click();
+    await expect(line(page).locator('.hrp-ex')).toHaveCount(0);
+    // 칸 있는 체크: 값이 있으면 칩을 다시 눌러도 했음·값은 그대로 두고 칸만 닫힌다.
+    await chip(page, '물 마시기').click();
+    const n = line(page).locator('[data-repeat-input="num"]');
+    await n.fill('3'); await n.press('Enter');
+    await expect.poll(() => f.state.checks.find(c => c.track_id === 'b')?.num).toBe(3);
+    await chip(page, '물 마시기').click();
+    await expect(line(page).locator('[data-repeat-field="b"]')).toHaveCount(0);
+    expect(f.state.checks.find(c => c.track_id === 'b')?.num).toBe(3);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth <= 1)).toBe(true);
+    expect(f.errors).toEqual([]);
+  });
+}
