@@ -20,7 +20,7 @@ export async function probeGramjs(load: () => Promise<Mod>, transport: 'tcp' | '
   const made = await probe.stage('create', async () => {
     const StringSession = mod.sessions?.StringSession ?? (await import('npm:telegram@2/sessions/index.js')).StringSession;
     client = new mod.TelegramClient(new StringSession(''), FAKE_API_ID, FAKE_API_HASH, {
-      connectionRetries: 0,
+      connectionRetries: 1, // 0이면 GramJS가 연결을 한 번도 시도하지 않는다(2차 시험에서 확인)
       autoReconnect: false,
       useWSS: transport === 'wss',
       timeout: 10,
