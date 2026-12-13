@@ -21,10 +21,8 @@ import {createNoteDoc, saveNoteDoc} from './basket-data.js';
 import {appendToNote} from './note-append.js';
 export {appendToNote};
 import {toPlain} from './ed-text.mjs';
-import {cleanDoc} from './ed-schema.mjs';
-import {plainToDocKeep} from './ed-markdown.mjs';
 import {pastLine, putLine, takeLine} from './family-remind-model.mjs';
-import {FAMILY_FOLDER, LIST_TITLE, REMIND_CHANGED, addTopDoc, addTopLines, defaultFolder, dropLine, folderIdOf, listLine, listNoteIn, listSpec, newNoteTitle, nextTopOrder} from './family-note-send.mjs';
+import {FAMILY_FOLDER, LIST_TITLE, listDocOf, REMIND_CHANGED, addTopDoc, addTopLines, defaultFolder, dropLine, folderIdOf, listLine, listNoteIn, listSpec, newNoteTitle, nextTopOrder} from './family-note-send.mjs';
 export {listLine};
 
 const enc = encodeURIComponent;
@@ -105,7 +103,7 @@ async function dropOne(rt, ws, noteId, line) {
     const rows = await rt.api(`/rest/v1/app_notes?id=eq.${enc(noteId)}&workspace_id=eq.${enc(ws)}&kind=eq.note&select=id,title,doc,raw_text,updated_at`, {singleFlight: false});
     const row = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
     if (!row?.updated_at) return;
-    const doc = dropLine(cleanDoc(row.doc) || plainToDocKeep(row.raw_text || ''), line);
+    const doc = dropLine(listDocOf(row), line);
     if (!doc) return;
     try {
       await saveNoteDoc(noteId, {title: String(row.title || '').trim() || LIST_TITLE, raw_text: toPlain(doc), doc, version: row.updated_at}, rt);
@@ -136,7 +134,7 @@ async function rewriteListNote(rt, noteId, change, kind = 'family') {
     const row = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
     if (!row?.updated_at) throw new Error('노트를 찾지 못했어요.');
     if (family && row.ai_export_allowed !== false) throw Object.assign(new Error('가족 노트가 아니에요.'), {code: 'not_family_note'});
-    const out = change(cleanDoc(row.doc) || plainToDocKeep(row.raw_text || ''));
+    const out = change(listDocOf(row));
     if (!out?.doc) return null;
     try {
       await saveNoteDoc(noteId, {title: String(row.title || '').trim() || listSpec(kind).title, raw_text: toPlain(out.doc), doc: out.doc, version: row.updated_at, aiExcluded: family}, rt);
