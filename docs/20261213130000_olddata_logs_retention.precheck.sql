@@ -8,6 +8,11 @@
 -- expect: target tables present = 예
 -- expect: phone trash keep column = 예
 -- expect: rows past cutoff = 0
+-- expect: past cutoff push_log = 0
+-- expect: past cutoff ai_usage = 0
+-- expect: past cutoff library_move = 0
+-- expect: past cutoff phone_trash = 0
+-- expect: past cutoff mcp_read = 0
 -- expect: other cron jobs hash = 기록
 -- 기간 지난 줄이 0이 아니면 적용하지 말고 멈춘다(백업 snapshot을 먼저 만든다). 줄 수는 표마다 따로 아래 'past cutoff' 줄로 본다.
 select 'pg_cron ready' as item, case when to_regprocedure('cron.schedule(text,text,text)') is not null
