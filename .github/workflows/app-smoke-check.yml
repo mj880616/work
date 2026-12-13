@@ -151,6 +151,7 @@ on:
       - 'supabase/functions/_shared/meeting-draft-prompt.mjs'
       - 'tests/recording-removed.test.mjs'
       - 'tests/voice-model.test.mjs'
+      - 'tests/voice-put.test.mjs'
       - 'tests/phone-widget-write.test.mjs'
       - 'tests/phone-pull-refresh.test.mjs'
       - 'tests/phone-reopen.test.mjs'
@@ -548,6 +549,7 @@ on:
       - 'supabase/functions/_shared/meeting-draft-prompt.mjs'
       - 'tests/recording-removed.test.mjs'
       - 'tests/voice-model.test.mjs'
+      - 'tests/voice-put.test.mjs'
       - 'tests/phone-widget-write.test.mjs'
       - 'tests/phone-pull-refresh.test.mjs'
       - 'tests/phone-reopen.test.mjs'
@@ -1314,6 +1316,9 @@ jobs:
 
       - name: Voice day record (REC-말로남기기 요청 4213 — 넣을 곳 셋·첫머리 낱말·하루 기록 줄·폰 앱 받아쓰기 다리 글, 앱은 녹음하지 않음)
         run: node --test tests/voice-model.test.mjs
+
+      - name: Voice into day record (DAYFIX3 — 홈 '오늘 한 일'과 같은 한 길로 한 줄 더하기·그 줄만 되돌리기)
+        run: node --test tests/voice-put.test.mjs
 
       - name: Laptop recording discard and undo (버리기·되돌리기, owner check·other people's recording refused)
         run: node --test tests/meeting-recording-discard.test.mjs

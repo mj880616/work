@@ -2010,6 +2010,13 @@ $('[data-journal-line]').addEventListener('submit', event => { event.preventDefa
 { const pick = $('[data-journal-add-photo-file]');
   $('[data-journal-add-photo]').addEventListener('click', () => { if (!photoBusy) pick.click(); });
   pick.addEventListener('change', () => { const files = [...(pick.files || [])]; pick.value = ''; void addPhotos(files); }); }
+// DAYFIX3: 홈 밖 길(말로 남기기 등)이 같은 저장 길(journal-data.js changeWorkDay)로 하루 기록 줄을 바꾸면 그 행을 받아 '오늘 한 일'을 맞춘다(다시 읽지 않음).
+window.addEventListener('kptu:day-lines-changed', event => {
+  const {day, row} = event.detail || {};
+  if (typeof day !== 'string' || linesState !== 'ok' || !weekDays(start).includes(day)) return;
+  if (row) lines.set(day, row); else lines.delete(day);
+  renderWeekly_(); renderWeek(); renderLine({keepStatus:true});
+});
 // DAY-합치기: 하루 기록 잠금이 풀리거나 걸리면 '오늘 한 일' 줄을 다시 정한다(풀리면 읽고, 걸리면 지우고 '잠김').
 window.addEventListener('kptu:feature-lock-changed', () => {
   const hide = !!window.KPTUFeatureLock?.hides?.('diary');

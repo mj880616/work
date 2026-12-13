@@ -38,6 +38,7 @@ async function boot(page, width, height, { interests = [] } = {}) {
       }
       if (req.method() === 'PATCH') {
         const id = new URL(req.url()).searchParams.get('id')?.replace(/^eq\./, ''), b = req.postDataJSON(); patches.push({ id, ...b });
+        if (state.gate) await state.gate;
         const row = state.interests.find(x => x.id === id);
         if (!row) return r.fulfill({ status: 404, json: [] });
         Object.assign(row, b);
@@ -146,11 +147,17 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     await k1.getByRole('button', { name: '확정', exact: true }).click();
     await expect.poll(() => f.patches.length).toBe(1);
     expect(f.patches[0]).toMatchObject({ id: 'k1', state: 'confirmed' });
+    // [빼기] 저장 답이 [수정] 칸에 글을 쓴 뒤에 와서 창을 다시 그려도 쓰던 글은 그대로다(DAYFIX3: 다시 그리기가 글을 처음 이름으로 되돌려 [저장]이 아무것도 안 보내던 흔들림).
+    let release; f.state.gate = new Promise(resolve => { release = resolve; });
     await box.locator('[data-ni-row="k2"]').getByRole('button', { name: '빼기', exact: true }).click();
     await expect.poll(() => f.patches.length).toBe(2);
     expect(f.patches[1]).toMatchObject({ id: 'k2', state: 'dropped' });
     await box.locator('[data-ni-row="k3"]').getByRole('button', { name: '수정', exact: true }).click();
     await box.locator('[data-ni-edit-input]').fill('가상 지역 소식');
+    f.state.gate = null; release();
+    await expect(box.locator('[data-ni-row="k2"]')).toHaveCount(0);
+    await expect(box.locator('[data-ni-edit-input]')).toHaveValue('가상 지역 소식');
+    await expect(box.locator('[data-ni-edit-input]')).toBeFocused();
     await box.locator('[data-ni-edit-form] button[type=submit]').click();
     await expect.poll(() => f.patches.length).toBe(3);
     expect(f.patches[2]).toMatchObject({ id: 'k3', topic: '가상 지역 소식', state: 'confirmed' });

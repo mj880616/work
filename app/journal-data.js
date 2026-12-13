@@ -111,6 +111,7 @@ export const restoreLine = (index, text) => lines => { const next = [...lines]; 
 // for a text written in the new editor, its other paragraphs as they are). A new day that another device wrote meanwhile (409), or a known row
 // that changed (no row back from the guarded write), is read again and the same change is applied once more on its current lines.
 // A new day's row is AI material like any record (2026-12-12 사용자 결정, migration 20261213010000 — before it the database refuses it).
+const tooLong = () => Object.assign(new Error(`하루 기록 글은 ${DAY_TEXT_MAX.toLocaleString('ko-KR')}자까지 쓸 수 있어요.`), {code:'too_long'});
 export async function changeWorkDay({day, row = null, change}, rt = window.KPTURuntime) {
   checkDay(day);
   let current = row;
@@ -118,13 +119,15 @@ export async function changeWorkDay({day, row = null, change}, rt = window.KPTUR
     const before = workLines(current), next = change(before);
     try {
       if (!current) {
-        if (!next.length) return {row:null};
-        const raw_text = next.map(validateWorkLine).join('\n');
+        // 줄 하나 300자는 홈 입력칸 규칙(addLine·editLine·restoreLine이 본다). 여기서는 하루 기록 글 전체 상한만 — 말로 남기기 긴 줄도 같은 길.
+        const raw_text = next.map(line => String(line ?? '').trim()).filter(Boolean).join('\n');
+        if (!raw_text) return {row:null};
+        if ([...raw_text].length > DAY_TEXT_MAX) throw tooLong();
         return {row:one(await rt.api('/rest/v1/app_notes', {method:'POST', prefer:'return=representation', body:{workspace_id:workspace(rt), kind:'diary', journal_day:day, raw_text, ai_export_allowed:true}}))};
       }
       const out = applyDayLines(current, before, next);
       if (!out.changed) return {row:current};
-      if ([...out.raw_text].length > DAY_TEXT_MAX) throw Object.assign(new Error(`하루 기록 글은 ${DAY_TEXT_MAX.toLocaleString('ko-KR')}자까지 쓸 수 있어요.`), {code:'too_long'});
+      if ([...out.raw_text].length > DAY_TEXT_MAX) throw tooLong();
       const path = `${base(rt)}&id=eq.${encode(current.id)}&updated_at=eq.${encode(current.updated_at)}`;
       const keep = Array.isArray(current.attachments) && current.attachments.length;
       const body = {raw_text:out.raw_text, updated_at:new Date().toISOString()};
