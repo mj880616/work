@@ -140,22 +140,29 @@ test('412: 식사 — 음식 찾기(참고 표) = 1인분 숫자 그대로 한 �
   expect(f.errors).toEqual([]);
 });
 
-test('412: 음주 — 칩 한 번 = 지난번 종류 1잔 더하기, 연타는 누른 수만큼 차례대로, [되돌리기]는 1잔만, [▾] = 종류·단위, 주간 합(목표·경고 없음)', async ({ page }) => {
+test('412: 음주 — 칩 한 번 = 종류·단위 칸 열기·닫기(▾ 단추·✕ 없음, aria-expanded), 칸 안 종류 칩 = 1잔 더하기, 연타는 누른 수만큼, [되돌리기]는 1잔만, 주간 합(목표·경고 없음)', async ({ page }) => {
   const f = await boot(page, 412, 915);
+  await expect(line(page).locator('[data-repeat-drink-more]')).toHaveCount(0); // 요청 4310 ④: 음주 칩 옆 ▾ 없음
+  await expect(chip(page, '음주')).toHaveAttribute('aria-expanded', 'false');
   await chip(page, '음주').click();
+  await expect(drink(page)).toBeVisible();
+  await expect(chip(page, '음주')).toHaveAttribute('aria-expanded', 'true');
+  expect(writes(f.state, 'app_repeat_entries')).toEqual([]); // 칩만 눌러서는 1잔이 더해지지 않는다
+  await expect(line(page).locator('[data-repeat-field-close],.hrp-field-x')).toHaveCount(0); // 요청 4310 ⑥: 칸 닫기 ✕ 없음
+  // 칸 안 종류 칩 = 1잔. 연타는 누른 수만큼.
+  const beer = drink(page).locator('[data-drink-type="beer"]');
+  await beer.click();
   await expect.poll(() => f.state.entries.filter(e => e.day === TODAY && e.kind === 'drink').map(e => e.data.items)).toEqual([[{ type: 'beer', unit: 'glass', n: 1 }]]);
   await expect(chip(page, '음주')).toContainText('맥주 1잔');
   await expect(page.locator('.kptu-notice').filter({ hasText: '맥주 1잔 더함' })).toBeVisible();
-  await chip(page, '음주').click(); await chip(page, '음주').click();
+  await beer.click(); await beer.click();
   await expect(chip(page, '음주')).toContainText('맥주 3잔');
   await expect.poll(() => f.state.entries.find(e => e.day === TODAY && e.kind === 'drink')?.data.items[0].n).toBe(3);
   expect(f.state.entries.filter(e => e.day === TODAY && e.kind === 'drink')).toHaveLength(1); // 하루 한 줄에 합침
   await page.locator('.kptu-notice').getByRole('button', { name: '되돌리기' }).last().click();
   await expect(chip(page, '음주')).toContainText('맥주 2잔');
   await expect.poll(() => f.state.entries.find(e => e.day === TODAY && e.kind === 'drink')?.data.items[0].n).toBe(2);
-  // [▾] = 종류·단위 칸. 소주 칩 = 소주 1병(소주 기본 단위) 더하기.
-  await line(page).locator('[data-repeat-drink-more="d"]').click();
-  await expect(drink(page)).toBeVisible();
+  // 소주 칩 = 소주 1병(소주 기본 단위) 더하기.
   await drink(page).locator('[data-drink-type="soju"]').click();
   await expect.poll(() => f.state.entries.find(e => e.day === TODAY && e.kind === 'drink')?.data.items).toEqual([{ type: 'beer', unit: 'glass', n: 2 }, { type: 'soju', unit: 'bottle', n: 1 }]);
   await expect(drink(page).locator('[data-drink-week]')).toHaveText('이번 주 맥주 4잔 · 소주 1병 · 2일');
@@ -163,13 +170,19 @@ test('412: 음주 — 칩 한 번 = 지난번 종류 1잔 더하기, 연타는 �
   // 줄 ‒ = 1 빼기.
   await drink(page).locator('[data-drink-row]').filter({ hasText: '소주' }).locator('[data-drink-step="-1"]').click();
   await expect.poll(() => f.state.entries.find(e => e.day === TODAY && e.kind === 'drink')?.data.items).toEqual([{ type: 'beer', unit: 'glass', n: 2 }]);
+  // 칩을 다시 누르면 칸이 닫힌다(기록은 그대로).
+  await chip(page, '음주').click();
+  await expect(drink(page)).toHaveCount(0);
+  await expect(chip(page, '음주')).toHaveAttribute('aria-expanded', 'false');
+  await expect(chip(page, '음주')).toContainText('맥주 2잔');
   expect(await noOverflow(page)).toBe(true);
   expect(f.errors).toEqual([]);
 });
 
-test('412: 음주 — 그날 첫 1잔을 [되돌리기]하면 줄과 했음이 함께 빠진다, 기록이 하나도 없으면 칩 = 종류 칸', async ({ page }) => {
+test('412: 음주 — 칸에서 첫 1잔을 [되돌리기]하면 줄과 했음이 함께 빠진다', async ({ page }) => {
   const f = await boot(page, 412, 915);
   await chip(page, '음주').click();
+  await drink(page).locator('[data-drink-type="beer"]').click();
   await expect.poll(() => f.state.checks.some(c => c.track_id === 'd' && c.day === TODAY)).toBe(true);
   await page.locator('.kptu-notice').getByRole('button', { name: '되돌리기' }).click();
   await expect.poll(() => f.state.entries.find(e => e.day === TODAY && e.kind === 'drink')?.deleted_at).toBeTruthy();
@@ -178,7 +191,7 @@ test('412: 음주 — 그날 첫 1잔을 [되돌리기]하면 줄과 했음이 �
   expect(f.errors).toEqual([]);
 });
 
-test('412: 음주 — 지난 기록이 없으면 칩 한 번 = 종류 칸(처음 한 번), 종류 칩 = 1잔', async ({ page }) => {
+test('412: 음주 — 지난 기록이 없어도 칩 한 번 = 종류 칸, 종류 칩 = 1잔', async ({ page }) => {
   const f = await boot(page, 412, 915, { entries: [] });
   await chip(page, '음주').click();
   await expect(drink(page)).toBeVisible();
