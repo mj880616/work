@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { laidOutBox } from './helpers/laid-out.mjs';
-import { repeatServer, repeatTrack as T, repeatEntry as E, REPEAT_TODAY as TODAY } from './helpers/repeat-server.mjs';
+import { repeatServer, repeatTrack as T, repeatEntry as E, REPEAT_TODAY as TODAY, gotoRepeatDetail } from './helpers/repeat-server.mjs';
 // HAB-운동(요청 4184, 설계 docs/design/repeat-tracks.md 5-3·5-4·15-2 C·D절, 시안 ⑤⑥): 꾸준히 줄 아래 웨이트·달리기 빠른 입력과 시트 추이.
 // 가짜 서버(tests/app-e2e/helpers/repeat-server.mjs)·가짜 종목 이름만. 시계 2026-10-06(화) 10:00 KST.
 const line = page => page.locator('#journalRoot [data-journal-repeat]');
@@ -120,9 +120,11 @@ test('412: 시트 — 웨이트 종목별 추이(최고 무게·최고 볼륨)·
   const f = await boot(page, 412, 915);
   await line(page).locator('[data-repeat-open]').click();
   const sheet = page.locator('#repeatSheet[open]');
+  await gotoRepeatDetail(sheet, 'w');
   await expect(sheet.locator('[data-repeat-item="w"] [data-ex-trend="스쿼트"]')).toContainText('최고 60kg · 최고 볼륨 1,440kg');
   await expect(sheet.locator('[data-repeat-item="w"] [data-ex-trend="스쿼트"] .hrp-spark i')).toHaveCount(2);
   await expect(sheet.locator('[data-repeat-item="w"] [data-ex-week]')).toHaveText('이번 주 아직 없음'); // 지난 기록은 지난주(10-01)라 이번 주(10-05~) 합은 없음 — 합 계산은 단위 시험
+  await gotoRepeatDetail(sheet, 'r');
   await expect(sheet.locator('[data-repeat-item="r"] [data-ex-week]')).toHaveText(`달리기 1회 · 4.00km · 23:10 · 평균 5'48"/km · 가장 긴 4.00km`);
   expect(f.errors).toEqual([]);
 });

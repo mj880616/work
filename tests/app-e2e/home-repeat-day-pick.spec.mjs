@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { fingerScroll } from './helpers/finger-scroll.mjs';
-import { repeatServer, repeatTrack as T, repeatEntry as E, REPEAT_TODAY as TODAY } from './helpers/repeat-server.mjs';
+import { repeatServer, repeatTrack as T, repeatEntry as E, REPEAT_TODAY as TODAY, gotoRepeatDetail } from './helpers/repeat-server.mjs';
 // 요청 #4310(HABPAST): 꾸준히 시트 밀기(⑤) · 달력 지난 날짜 세부 기록(①) · 식사 이름·양 바꾸면 다시 계산(②) · 줄 빼기 ✕ 모양·자리(③) ·
 // 칸 닫기 ✕ 없음(⑥) · 음주 ▾ 없음(④, 음주 칩 열기·닫기·1잔은 home-repeat-meal.spec.mjs). 가짜 서버·가짜 이름만. 시계 2026-10-06(화) 10:00 KST.
 const line = page => page.locator('#journalRoot [data-journal-repeat]');
@@ -44,7 +44,7 @@ test('412: ⑤ 꾸준히 시트 — 손가락으로 밀어 맨 아래(휴지통 
   const after = await scroller();
   expect(after.top, '손가락으로 밀면 판 안이 움직인다').toBeGreaterThan(50);
   expect(after.max - after.top).toBeLessThanOrEqual(2); // 맨 아래까지
-  const last = await sheet.locator('[data-repeat-item="x8"] .hrp-cal').boundingBox(), tabs = await page.locator('.mobile-tabs').boundingBox();
+  const last = await sheet.locator('[data-repeat-trash] summary').boundingBox(), tabs = await page.locator('.mobile-tabs').boundingBox();
   expect(last.y + last.height).toBeLessThanOrEqual(tabs.y + 1);
   await expect(sheet).toHaveCount(1); // 밀다가 판이 닫히지 않음
   expect(f.errors).toEqual([]);
@@ -59,8 +59,9 @@ test('412: ① 날짜 누르기 — 음주·식사·달리기·웨이트는 그 
   });
   const sheet = await openSheet(page);
   // 미래 날짜는 막힘.
-  for (const id of ['m', 'd', 'r', 'w', 'b', 'c']) await expect(dayBtn(sheet, id, '2026-10-07')).toBeDisabled();
+  for (const id of ['m', 'd', 'r', 'w', 'b', 'c']) { await gotoRepeatDetail(sheet, id); await expect(dayBtn(sheet, id, '2026-10-07')).toBeDisabled(); }
   // 음주: 지난 날 고르기 → 그 날 기록이 보이고, 1병 더하기·빼기.
+  await gotoRepeatDetail(sheet, 'd');
   await dayBtn(sheet, 'd', '2026-10-02').click();
   await expect(pick(sheet, 'd')).toBeVisible();
   await expect(pick(sheet, 'd').locator('[data-repeat-pick-day]')).toHaveText('10월 2일');
@@ -73,8 +74,10 @@ test('412: ① 날짜 누르기 — 음주·식사·달리기·웨이트는 그 
   await pick(sheet, 'd').locator('[data-drink-row]').filter({ hasText: '소주' }).locator('[data-drink-step="-1"]').click();
   await expect.poll(() => f.state.entries.find(e => e.id === 'd1')?.data.items).toEqual([{ type: 'beer', unit: 'glass', n: 2 }]);
   // 같은 날짜를 다시 누르면 닫힘. 다른 날짜를 누르면 그 날짜로 바뀜.
+  await gotoRepeatDetail(sheet, 'd');
   await dayBtn(sheet, 'd', '2026-10-02').click();
   await expect(pick(sheet, 'd')).toHaveCount(0);
+  await gotoRepeatDetail(sheet, 'd');
   await dayBtn(sheet, 'd', '2026-10-01').click();
   await expect(pick(sheet, 'd').locator('[data-repeat-pick-day]')).toHaveText('10월 1일');
   await expect(pick(sheet, 'd').locator('[data-repeat-pick-today]')).toBeVisible();
@@ -82,6 +85,7 @@ test('412: ① 날짜 누르기 — 음주·식사·달리기·웨이트는 그 
   await expect(pick(sheet, 'd').locator('[data-repeat-pick-day]')).toHaveText('10월 6일 (오늘)');
   await expect(pick(sheet, 'd').locator('[data-repeat-pick-today]')).toHaveCount(0);
   // 식사: 지난 날 기록 고치기·지우기, 더하기(음식 찾기).
+  await gotoRepeatDetail(sheet, 'm');
   await dayBtn(sheet, 'm', '2026-10-03').click();
   const meal = pick(sheet, 'm');
   await meal.locator('[data-meal-slot="dinner"]').click(); // 끼니는 고르는 것 — 그 날 저녁 기록
@@ -98,16 +102,19 @@ test('412: ① 날짜 누르기 — 음주·식사·달리기·웨이트는 그 
   await meal.locator('[data-meal-item="0"] [data-meal-del]').click(); // 마지막 줄 ✕ = 묶음도 휴지통
   await expect.poll(() => f.state.entries.find(e => e.id === 'm1')?.deleted_at).toBeTruthy();
   // 달리기: 지난 날 거리·시간 더하기 → 그 날짜로 저장.
+  await gotoRepeatDetail(sheet, 'r');
   await dayBtn(sheet, 'r', '2026-10-04').click();
   const run = pick(sheet, 'r').locator('[data-ex-run-draft]');
   await run.locator('[data-ex-dist]').fill('5'); await run.locator('[data-ex-time]').fill('30:00'); await run.locator('[data-ex-time]').press('Enter');
   await expect.poll(() => f.state.entries.find(e => e.kind === 'distance')).toMatchObject({ day: '2026-10-04', data: { sport: 'run', meters: 5000, seconds: 1800 } });
   // 웨이트: 지난 날 종목 넣기 → 그 날짜로 저장.
+  await gotoRepeatDetail(sheet, 'w');
   await dayBtn(sheet, 'w', '2026-10-05').click();
   await pick(sheet, 'w').locator('[data-ex-adding]').click();
   await pick(sheet, 'w').locator('[data-ex-new]').fill('가상 스쿼트'); await pick(sheet, 'w').locator('[data-ex-new]').press('Enter');
   await expect.poll(() => f.state.entries.find(e => e.kind === 'sets')).toMatchObject({ day: '2026-10-05', data: { exercise: '가상 스쿼트' } });
   // 칸 있는 체크(숫자 칸): 날짜 고르면 [했음으로 하기] → 숫자 칸 → 저장.
+  await gotoRepeatDetail(sheet, 'b');
   await dayBtn(sheet, 'b', '2026-10-02').click();
   await pick(sheet, 'b').locator('[data-repeat-pick-do]').click();
   await expect.poll(() => f.state.checks.some(c => c.track_id === 'b' && c.day === '2026-10-02')).toBe(true);
@@ -115,10 +122,12 @@ test('412: ① 날짜 누르기 — 음주·식사·달리기·웨이트는 그 
   await num.fill('4'); await num.press('Enter');
   await expect.poll(() => f.state.checks.find(c => c.track_id === 'b' && c.day === '2026-10-02')?.num).toBe(4);
   // 단순 체크(책 읽기): 날짜 = 토글 그대로, 고르기 칸 없음.
+  await gotoRepeatDetail(sheet, 'c');
   await dayBtn(sheet, 'c', '2026-10-01').click();
   await expect.poll(() => f.state.checks.some(c => c.track_id === 'c' && c.day === '2026-10-01')).toBe(true);
   await expect(dayBtn(sheet, 'c', '2026-10-01')).toHaveAttribute('aria-pressed', 'true');
   await expect(sheet.locator('[data-repeat-item="c"] [data-repeat-pick-panel]')).toHaveCount(0);
+  await gotoRepeatDetail(sheet, 'c');
   await dayBtn(sheet, 'c', '2026-10-01').click();
   await expect.poll(() => f.state.checks.some(c => c.track_id === 'c' && c.day === '2026-10-01')).toBe(false);
   expect(f.errors).toEqual([]);
@@ -127,6 +136,7 @@ test('412: ① 날짜 누르기 — 음주·식사·달리기·웨이트는 그 
 test('1280: ① 날짜 고르기는 PC 떠 있는 창에서도 같다(음주 지난 날 더하기·오늘로)', async ({ page }) => {
   const f = await boot(page, 1280, 900);
   const sheet = await openSheet(page);
+  await gotoRepeatDetail(sheet, 'd');
   await dayBtn(sheet, 'd', '2026-10-02').click();
   await pick(sheet, 'd').locator('[data-drink-type="beer"]').click();
   await expect.poll(() => f.state.entries.find(e => e.kind === 'drink')).toMatchObject({ day: '2026-10-02', data: { items: [{ type: 'beer', unit: 'glass', n: 1 }] } });

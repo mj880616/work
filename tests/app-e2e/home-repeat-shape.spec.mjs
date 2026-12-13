@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
-import { repeatServer, repeatTrack as T, repeatEntry as E } from './helpers/repeat-server.mjs';
+import { repeatServer, repeatTrack as T, repeatEntry as E, gotoRepeatDetail } from './helpers/repeat-server.mjs';
 // HAB-모양바꾸기(요청 #4270, 설계 docs/design/repeat-tracks.md 2-2·3·13절 3판):
 // ① [수정]에서 모양 바꾸기 — 기록 줄 없으면 바로, 있으면 확인 한 번 → 그 줄 휴지통 + 바뀜(취소면 그대로), 알림 [되돌리기].
 // ② 음주 = 기록만 — [수정]에 주기 고르기 없음, 시트·줄에 목표·연속 숫자 없음(옛 서버 값이 '주 2회'여도).
@@ -29,7 +29,8 @@ async function boot(page, width, height, opts) {
 for (const [width, height] of [[412, 915], [1280, 900]]) {
   test(`${width}: 기록 줄 없는 챙길 것 — [수정]에서 모양을 바로 바꿈(확인 없음), 주기 기본값이 따라오고 '했음'은 그대로`, async ({ page }) => {
     const f = await boot(page, width, height, { tracks: [T('g', '가상 운동', { fields: { minutes: true } })], checks: [{ track_id: 'g', day: '2026-10-05', minutes: 20 }] });
-    await item(page, 'g').locator('[data-repeat-edit="g"]').click();
+    await gotoRepeatDetail(sheetBox(page), 'g');
+    await item(page, 'g').locator('[data-repeat-edit=\"g\"]').click();
     const form = sheetBox(page).locator('[data-repeat-form]');
     await expect(form.locator('[data-repeat-shape]')).toHaveCount(5);
     await expect(form.locator('[data-repeat-shape="check"]')).toHaveAttribute('aria-pressed', 'true');
@@ -56,7 +57,8 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
       checks: [{ track_id: 'w', day: '2026-10-05' }, { track_id: 'w', day: '2026-10-06' }],
     });
     const form = sheetBox(page).locator('[data-repeat-form]');
-    await item(page, 'w').locator('[data-repeat-edit="w"]').click();
+    await gotoRepeatDetail(sheetBox(page), 'w');
+    await item(page, 'w').locator('[data-repeat-edit=\"w\"]').click();
     await form.locator('[data-repeat-shape="check"]').click();
     await expect(form.locator('[data-repeat-cadence="daily"]')).toHaveAttribute('aria-pressed', 'true');
     await form.locator('[data-repeat-form-save]').click();
@@ -99,13 +101,16 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
       checks: days.map(day => ({ track_id: 'd', day })),
       entries: days.map((day, i) => E('d' + i, 'd', day, 'drink', { items: [{ type: 'beer', unit: 'glass', n: 1 }] })),
     });
-    const head = item(page, 'd').locator('.hrp-it-head');
+    const card = sheetBox(page).locator('[data-repeat-card-item="d"]'); // HABITCARD: 시트 첫 화면 = 카드 목록(머리 줄은 카드 머리)
+    const head = card.locator('.hrp-card-head');
     await expect(head.locator('.hrp-mini')).toHaveText('정하지 않음 · 마신 술');
     await expect(head.locator('.hrp-stat')).toHaveText('이번 주 2일 · 최근 30일 4일');
-    await expect(item(page, 'd')).not.toContainText(/주 2회|\d+\/\d+|연속|채움|목표/);
+    await expect(head).not.toContainText(/주 2회|\d+\/\d+|연속|채움|목표/);
+    await expect(card.locator('.hrp-nums')).not.toContainText(/주 2회|\d+\/\d+|연속|채움|목표/);
     // 줄 머리 n/m에 음주는 세지 않는다(기록만) — 가상 체크 하나만 해야 할 것.
     await expect(line(page).locator('[data-repeat-count]')).toHaveCount(0);
-    await item(page, 'd').locator('[data-repeat-edit="d"]').click();
+    await gotoRepeatDetail(sheetBox(page), 'd');
+    await item(page, 'd').locator('[data-repeat-edit=\"d\"]').click();
     const form = sheetBox(page).locator('[data-repeat-form]');
     await expect(form.locator('[data-repeat-cadence]')).toHaveCount(0);
     await expect(form.locator('[data-repeat-per]')).toHaveCount(0);
@@ -117,7 +122,8 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     await expect.poll(() => trackPatches(f.state).length).toBe(1);
     expect(trackPatches(f.state)[0].body).toMatchObject({ name: '가상 음주', cadence: 'log', per_week: null, weekdays: null });
     // 다른 모양을 음주로 바꿀 때도 주기 고르기가 사라지고 '기록만'으로 간다.
-    await item(page, 'c').locator('[data-repeat-edit="c"]').click();
+    await gotoRepeatDetail(sheetBox(page), 'c');
+    await item(page, 'c').locator('[data-repeat-edit=\"c\"]').click();
     await form.locator('[data-repeat-shape="drink"]').click();
     await expect(form.locator('[data-repeat-cadence]')).toHaveCount(0);
     await form.locator('[data-repeat-form-save]').click();
