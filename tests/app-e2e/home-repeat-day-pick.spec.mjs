@@ -95,7 +95,7 @@ test('412: ① 날짜 누르기 — 음주·식사·달리기·웨이트는 그 
   await expect.poll(() => f.state.entries.find(e => e.id === 'm1')?.data.items.map(i => i.name)).toEqual(['가상 국수', '가상 볶음밥']);
   await meal.locator('[data-meal-item="1"] [data-meal-del]').click();
   await expect.poll(() => f.state.entries.find(e => e.id === 'm1')?.data.items.length).toBe(1);
-  await meal.locator('[data-meal-trash]').click();
+  await meal.locator('[data-meal-item="0"] [data-meal-del]').click(); // 마지막 줄 ✕ = 묶음도 휴지통
   await expect.poll(() => f.state.entries.find(e => e.id === 'm1')?.deleted_at).toBeTruthy();
   // 달리기: 지난 날 거리·시간 더하기 → 그 날짜로 저장.
   await dayBtn(sheet, 'r', '2026-10-04').click();

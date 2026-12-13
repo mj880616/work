@@ -131,8 +131,9 @@ test('412: 식사 — 음식 찾기(참고 표) = 1인분 숫자 그대로 한 �
   await meal(page).locator('[data-meal-slot="snack"]').click();
   await meal(page).locator('[data-meal-recent]', { hasText: '가상 국수' }).click();
   await expect.poll(() => f.state.entries.filter(e => e.day === TODAY && e.data.slot === 'snack').map(e => e.data.items[0].kcal)).toEqual([480]);
-  // 줄 [삭제] = 휴지통(지우기 요청 없음) + [되돌리기].
-  await meal(page).locator('[data-meal-trash]').click();
+  // 마지막 줄 ✕ = 줄과 묶음이 함께 휴지통(지우기 요청 없음) + [되돌리기]. [삭제] 글 단추는 없다.
+  await expect(meal(page).locator('[data-meal-trash]')).toHaveCount(0);
+  await meal(page).locator('[data-meal-item="0"] [data-meal-del]').click();
   await expect.poll(() => f.state.entries.find(e => e.data.slot === 'snack')?.deleted_at).toBeTruthy();
   expect(f.state.calls.filter(c => c.method === 'DELETE' && c.path.endsWith('app_repeat_entries'))).toEqual([]);
   await page.getByRole('button', { name: '되돌리기' }).click();
@@ -299,3 +300,208 @@ test('412: 식사 AI 추정 실패(서버 오류·음식 아님) → 숫자 비�
   await expect.poll(() => f.state.entries.find(e => e.day === TODAY && e.kind === 'meal')?.data.items[0].kcal).toBe(90);
   expect(f.errors).toEqual([]);
 });
+
+// ---- 요청 #4344: 사진 여러 장 · 음주 단위 · 끼니별 합계 · 양 고르기(병) — 가짜 서버·가짜 AI 답·가짜 이름만 ----
+const BEER = { name: '가상 맥주', amount: '1병', kcal: 150, carb_g: 12, protein_g: 1, fat_g: 0 };
+const beerAi = async () => ({ body: { ok: true, kind: 'meal_photo', food: true, items: [BEER] } });
+
+test('412: 음주 — 위 단위를 바꾸면 그날 마지막 줄도 그 단위로(병 고르면 병), 줄의 단위 글자 = 그 줄만 잔→병→캔, 이번 주 합계도 같은 단위', async ({ page }) => {
+  const f = await boot(page, 412, 915, { entries: [] });
+  await chip(page, '음주').click();
+  await drink(page).locator('[data-drink-type="beer"]').click();
+  const items = () => f.state.entries.find(e => e.day === TODAY && e.kind === 'drink')?.data.items;
+  await expect.poll(items).toEqual([{ type: 'beer', unit: 'glass', n: 1 }]);
+  // 위 단위를 병으로 → 이미 넣은 줄도 병.
+  await drink(page).locator('[data-drink-unit="bottle"]').click();
+  await expect(drink(page).locator('[data-drink-unit="bottle"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(items).toEqual([{ type: 'beer', unit: 'bottle', n: 1 }]);
+  await expect(drink(page).locator('[data-drink-row]')).toHaveText(/맥주.*1.*병/);
+  await expect(drink(page).locator('[data-drink-week]')).toHaveText('이번 주 맥주 1병 · 1일');
+  await expect(page.locator('.kptu-notice').filter({ hasText: '맥주 1병으로 바꿨어요' })).toBeVisible();
+  // 이어서 맥주 칩 = 병 하나 더(위 단위 그대로).
+  await drink(page).locator('[data-drink-type="beer"]').click();
+  await expect.poll(items).toEqual([{ type: 'beer', unit: 'bottle', n: 2 }]);
+  // 줄의 단위 글자 한 번 = 병 → 캔(그 줄만).
+  await drink(page).locator('[data-drink-row-unit]').click();
+  await expect.poll(items).toEqual([{ type: 'beer', unit: 'can', n: 2 }]);
+  await expect(drink(page).locator('[data-drink-week]')).toHaveText('이번 주 맥주 2캔 · 1일');
+  // 알림 [되돌리기] = 단위만 되돌림.
+  await page.locator('.kptu-notice').getByRole('button', { name: '되돌리기' }).last().click();
+  await expect.poll(items).toEqual([{ type: 'beer', unit: 'bottle', n: 2 }]);
+  // 소주 줄을 만든 뒤 맥주 줄만 바꾸면 소주는 그대로.
+  await drink(page).locator('[data-drink-type="soju"]').click();
+  await expect.poll(items).toEqual([{ type: 'beer', unit: 'bottle', n: 2 }, { type: 'soju', unit: 'bottle', n: 1 }]);
+  await drink(page).locator('[data-drink-row]').filter({ hasText: '맥주' }).locator('[data-drink-row-unit]').click();
+  await expect.poll(items).toEqual([{ type: 'soju', unit: 'bottle', n: 1 }, { type: 'beer', unit: 'can', n: 2 }]);
+  // 소주 줄만 병 → 캔 → 잔, 맥주 줄은 그대로.
+  await drink(page).locator('[data-drink-row]').filter({ hasText: '소주' }).locator('[data-drink-row-unit]').click();
+  await drink(page).locator('[data-drink-row]').filter({ hasText: '소주' }).locator('[data-drink-row-unit]').click();
+  await expect.poll(items).toEqual([{ type: 'beer', unit: 'can', n: 2 }, { type: 'soju', unit: 'glass', n: 1 }]);
+  expect(await noOverflow(page)).toBe(true);
+  expect(f.errors).toEqual([]);
+});
+
+test('412: 식사 양 고르기 — 병 단위 줄은 ½~4병(2병 있음, 인분 없음), 2병 고르면 kcal·탄단지 두 배, [직접 넣기…]로 5병', async ({ page }) => {
+  const f = await boot(page, 412, 915, { ai: beerAi });
+  await chip(page, '식사').click();
+  await meal(page).locator('[data-meal-file]').setInputFiles(photo);
+  await expect(meal(page).locator('[data-meal-item]')).toHaveCount(1);
+  const amt = meal(page).locator('[data-meal-item="0"] [data-meal-k="amount"]');
+  await expect(amt.locator('option')).toHaveText(['½병', '1병', '1½병', '2병', '3병', '4병', '직접 넣기…']);
+  await expect(amt).toHaveValue('1병');
+  await amt.selectOption('2병');
+  await expect(num(page, 0, 'kcal')).toHaveValue('300');
+  await expect(num(page, 0, 'carb_g')).toHaveValue('24');
+  await expect(num(page, 0, 'protein_g')).toHaveValue('2');
+  await expect(meal(page).locator('[data-meal-total]')).toHaveText('오늘 300kcal · 탄 24 · 단 2 · 지 0g');
+  await expect.poll(() => f.state.entries.find(e => e.day === TODAY && e.kind === 'meal')?.data.items[0]).toMatchObject({ amount: '2병', kcal: 300, carb_g: 24, protein_g: 2 });
+  // 직접 넣기: 숫자 칸이 열리고 5 → '5병'(목록에 끼워 넣음), 숫자는 5배.
+  await amt.selectOption('직접 넣기…');
+  const own = meal(page).locator('[data-meal-item="0"] [data-meal-k="amount-n"]');
+  await expect(own).toBeFocused();
+  await own.fill('5');
+  await own.press('Tab');
+  await expect(meal(page).locator('[data-meal-item="0"] [data-meal-k="amount"]')).toHaveValue('5병');
+  await expect(meal(page).locator('[data-meal-item="0"] [data-meal-k="amount"] option')).toHaveText(['½병', '1병', '1½병', '2병', '3병', '4병', '5병', '직접 넣기…']);
+  await expect(num(page, 0, 'kcal')).toHaveValue('750');
+  // 고치지 않고 나가면 원래 고르기 칸으로.
+  await meal(page).locator('[data-meal-item="0"] [data-meal-k="amount"]').selectOption('직접 넣기…');
+  await meal(page).locator('[data-meal-item="0"] [data-meal-k="amount-n"]').press('Tab');
+  await expect(meal(page).locator('[data-meal-item="0"] [data-meal-k="amount"]')).toHaveValue('5병');
+  await expect(num(page, 0, 'kcal')).toHaveValue('750');
+  expect(await noOverflow(page)).toBe(true);
+  expect(f.errors).toEqual([]);
+});
+
+test('412: 식사 양 고르기 — 인분은 ½~2인분 그대로, 조각은 1~4조각(AI가 준 단위를 따름)', async ({ page }) => {
+  const f = await boot(page, 412, 915, { ai: async () => ({ body: { ok: true, kind: 'meal_photo', food: true, items: [
+    { name: '가상 피자', amount: '2조각', kcal: 500, carb_g: 60, protein_g: 20, fat_g: 20 },
+    { name: '가상 국', amount: '1인분', kcal: 100, carb_g: 10, protein_g: 5, fat_g: 3 },
+  ] } }) });
+  await chip(page, '식사').click();
+  await meal(page).locator('[data-meal-file]').setInputFiles(photo);
+  await expect(meal(page).locator('[data-meal-item]')).toHaveCount(2);
+  await expect(meal(page).locator('[data-meal-item="0"] [data-meal-k="amount"] option')).toHaveText(['1조각', '2조각', '3조각', '4조각', '직접 넣기…']);
+  await expect(meal(page).locator('[data-meal-item="1"] [data-meal-k="amount"] option')).toHaveText(['½인분', '1인분', '1½인분', '2인분', '직접 넣기…']);
+  await meal(page).locator('[data-meal-item="0"] [data-meal-k="amount"]').selectOption('4조각');
+  await expect(num(page, 0, 'kcal')).toHaveValue('1000');
+  await meal(page).locator('[data-meal-item="1"] [data-meal-k="amount"]').selectOption('2인분');
+  await expect(num(page, 1, 'kcal')).toHaveValue('200');
+  expect(f.errors).toEqual([]);
+});
+
+test('412: 식사 — 고른 끼니 합계 한 줄(그 끼니 줄 바로 아래) + 그 아래 오늘 합계 한 줄, 같은 숫자 꼴, 끼니를 바꾸면 그 끼니 합계로, 고치면 바로 바뀜', async ({ page }) => {
+  const lunch = E('t1', 'm', TODAY, 'meal', { slot: 'lunch', items: [{ name: '가상 점심', amount: '1인분', kcal: 500, carb_g: 60, protein_g: 20, fat_g: 10 }] });
+  const f = await boot(page, 412, 915, { entries: [...PAST, lunch] });
+  await chip(page, '식사').click();
+  await expect(meal(page).locator('[data-meal-slot="breakfast"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(meal(page).locator('[data-meal-slot-total]')).toHaveText('아침 0kcal · 탄 0 · 단 0 · 지 0g');
+  await expect(meal(page).locator('[data-meal-total]')).toHaveText('오늘 500kcal · 탄 60 · 단 20 · 지 10g');
+  await meal(page).locator('[data-meal-file]').setInputFiles(photo);
+  await expect(meal(page).locator('[data-meal-item]')).toHaveCount(2);
+  await expect(meal(page).locator('[data-meal-slot-total]')).toHaveText('아침 600kcal · 탄 89 · 단 19 · 지 17g');
+  await expect(meal(page).locator('[data-meal-total]')).toHaveText('오늘 1,100kcal · 탄 149 · 단 39 · 지 27g');
+  // 줄 아래 순서: 끼니 합계 → 오늘 합계.
+  const slotBox = await meal(page).locator('[data-meal-slot-total]').boundingBox(), dayBox = await meal(page).locator('[data-meal-total]').boundingBox(), lastItem = await meal(page).locator('[data-meal-item="1"]').boundingBox();
+  expect(slotBox.y).toBeGreaterThan(lastItem.y);
+  expect(dayBox.y).toBeGreaterThan(slotBox.y);
+  // 줄을 고치면 두 줄이 같이 바뀐다.
+  await num(page, 1, 'kcal').fill('100');
+  await num(page, 1, 'kcal').press('Tab');
+  await expect(meal(page).locator('[data-meal-slot-total]')).toHaveText('아침 640kcal · 탄 89 · 단 19 · 지 17g');
+  await expect(meal(page).locator('[data-meal-total]')).toHaveText('오늘 1,140kcal · 탄 149 · 단 39 · 지 27g');
+  // 점심 탭: 점심 합계만, 오늘 합계는 그대로.
+  await meal(page).locator('[data-meal-slot="lunch"]').click();
+  await expect(meal(page).locator('[data-meal-slot-total]')).toHaveText('점심 500kcal · 탄 60 · 단 20 · 지 10g');
+  await expect(meal(page).locator('[data-meal-total]')).toHaveText('오늘 1,140kcal · 탄 149 · 단 39 · 지 27g');
+  await meal(page).locator('[data-meal-slot="dinner"]').click();
+  await expect(meal(page).locator('[data-meal-slot-total]')).toHaveText('저녁 0kcal · 탄 0 · 단 0 · 지 0g');
+  expect(await noOverflow(page)).toBe(true);
+  expect(f.errors).toEqual([]);
+});
+
+test('412: 식사 사진 여러 장 — 고르기 칸이 여러 장 허용, 한 번의 요청에 다 실어 보내고, 같은 음식은 한 줄, 자리는 한 번에', async ({ page }) => {
+  let release;
+  const gate = new Promise(r => { release = r; });
+  const dup = { name: '가상 볶음밥', amount: '1인분', kcal: 540, carb_g: 84, protein_g: 15, fat_g: 15 };
+  const f = await boot(page, 412, 915, { ai: async () => { await gate; return { body: { ok: true, kind: 'meal_photo', food: true, items: [dup, { name: '가상 국', amount: '1그릇', kcal: 60, carb_g: 5, protein_g: 4, fat_g: 2 }, { ...dup, name: '가상  볶음밥' }] } }; } });
+  await chip(page, '식사').click();
+  await expect(meal(page).locator('[data-meal-file]')).toHaveAttribute('multiple', '');
+  await meal(page).locator('[data-meal-file]').setInputFiles([photo, photo, photo]);
+  await expect(meal(page).locator('[data-meal-wait]')).toBeVisible();
+  await expect(meal(page).locator('[data-meal-wait] img')).toHaveCount(3);
+  await expect(meal(page).locator('[data-meal-photo]')).toBeDisabled();
+  release();
+  await expect(meal(page).locator('[data-meal-wait]')).toHaveCount(0);
+  await expect(meal(page).locator('[data-meal-item]')).toHaveCount(2); // 볶음밥 한 줄 + 국
+  expect(f.state.aiCalls).toHaveLength(1); // 세 장 = 요청 한 번
+  expect(Object.keys(f.state.aiCalls[0]).sort()).toEqual(['images', 'kind']);
+  expect(f.state.aiCalls[0].images).toHaveLength(3);
+  for (const url of f.state.aiCalls[0].images) expect(url).toMatch(/^data:image\/jpeg;base64,/);
+  await expect.poll(() => f.state.entries.filter(e => e.day === TODAY && e.kind === 'meal')).toHaveLength(1);
+  expect(f.state.entries.find(e => e.day === TODAY && e.kind === 'meal')).toMatchObject({ estimated: true, data: { slot: 'breakfast' } });
+  await expect(meal(page).locator('[data-meal-slot-total]')).toHaveText('아침 600kcal · 탄 89 · 단 19 · 지 17g');
+  expect(await noOverflow(page)).toBe(true);
+  expect(f.errors).toEqual([]);
+});
+
+test('412: 식사 사진 — 4장을 넘기면 앞의 4장만 보내고 알려 준다, 한 장은 지금처럼 image 한 장', async ({ page }) => {
+  const f = await boot(page, 412, 915);
+  await chip(page, '식사').click();
+  await meal(page).locator('[data-meal-file]').setInputFiles([photo, photo, photo, photo, photo, photo]);
+  await expect(meal(page).locator('[data-meal-item]')).toHaveCount(2);
+  expect(f.state.aiCalls).toHaveLength(1);
+  expect(f.state.aiCalls[0].images).toHaveLength(4);
+  await expect(page.locator('.kptu-notice').filter({ hasText: '사진은 한 번에 4장까지' })).toBeVisible();
+  expect(f.errors).toEqual([]);
+});
+
+// 요청 #4344 E·F: 줄 ✕ 하나만(글 [삭제] 없음, 마지막 줄 ✕ = 묶음 휴지통 + 되돌리기) · [+ 항목] 빈 줄 손 입력(AI 없음·'추정' 꼬리표 없음) · 음식 찾기 [직접 넣기] = 같은 빈 줄.
+for (const [width, height] of [[412, 915], [1280, 900]]) {
+  test(`${width}: 식사 — [+ 항목] 빈 줄에 손으로 이름·양·kcal·탄단지 → 저장·끼니 합계, [직접 넣기]도 같은 빈 줄, ✕ 하나만(마지막 줄 ✕ = 묶음 되돌리기)`, async ({ page }) => {
+    const f = await boot(page, width, height);
+    await chip(page, '식사').click();
+    await meal(page).locator('[data-meal-slot="lunch"]').click();
+    await expect(meal(page).locator('[data-meal-add]')).toHaveText('+ 항목');
+    await meal(page).locator('[data-meal-add]').click();
+    const it0 = meal(page).locator('[data-meal-item="0"]');
+    await expect(it0.locator('[data-meal-k="name"]')).toBeFocused();
+    await expect(it0.locator('[data-meal-k="kcal"]')).toHaveValue('0');
+    await expect(meal(page).locator('[data-meal-est]')).toHaveCount(0);
+    await it0.locator('[data-meal-k="name"]').fill('가상 도시락');
+    await it0.locator('[data-meal-k="name"]').press('Enter');
+    await it0.locator('[data-meal-k="kcal"]').fill('700');
+    await it0.locator('[data-meal-k="kcal"]').press('Enter');
+    await it0.locator('[data-meal-k="carb_g"]').fill('90');
+    await it0.locator('[data-meal-k="carb_g"]').press('Enter');
+    await it0.locator('[data-meal-k="protein_g"]').fill('30');
+    await it0.locator('[data-meal-k="protein_g"]').press('Enter');
+    await it0.locator('[data-meal-k="fat_g"]').fill('20');
+    await it0.locator('[data-meal-k="fat_g"]').press('Enter');
+    await meal(page).locator('[data-meal-save]').click();
+    await expect.poll(() => f.state.entries.filter(e => e.day === TODAY && e.kind === 'meal').map(e => ({ est: !!e.estimated, items: e.data.items }))).toEqual([{ est: false, items: [{ name: '가상 도시락', amount: '1인분', kcal: 700, carb_g: 90, protein_g: 30, fat_g: 20 }] }]);
+    await expect(meal(page).locator('[data-meal-slot-total]')).toHaveText(/700kcal · 탄 90 · 단 30 · 지 20g/);
+    await expect(meal(page).locator('[data-meal-total]')).toHaveText('오늘 700kcal · 탄 90 · 단 30 · 지 20g');
+    // 음식 찾기에 표에 없는 이름 → [직접 넣기] = 같은 빈 줄(AI 호출 없음).
+    await meal(page).locator('[data-meal-q]').fill('가상 반찬');
+    await meal(page).locator('[data-meal-own]').click();
+    await expect(meal(page).locator('[data-meal-item]')).toHaveCount(2);
+    await expect(meal(page).locator('[data-meal-item="1"] [data-meal-k="name"]')).toHaveValue('가상 반찬');
+    await expect(meal(page).locator('[data-meal-item="1"] [data-meal-k="kcal"]')).toHaveValue('0');
+    await expect(meal(page).locator('[data-meal-item="1"] [data-meal-hint]')).toHaveCount(0);
+    await meal(page).locator('[data-meal-item="1"] [data-meal-k="name"]').fill('가상 반찬 둘');
+    await meal(page).locator('[data-meal-item="1"] [data-meal-k="name"]').press('Enter');
+    await expect.poll(() => f.state.entries.find(e => e.day === TODAY && e.kind === 'meal').data.items.map(i => i.name)).toEqual(['가상 도시락', '가상 반찬 둘']);
+    expect(f.state.aiCalls).toHaveLength(0);
+    // ✕ 하나만: 글 [삭제] 없음. 마지막 줄 ✕ = 묶음도 휴지통 + [되돌리기].
+    await expect(meal(page).locator('[data-meal-trash]')).toHaveCount(0);
+    await meal(page).locator('[data-meal-item="1"] [data-meal-del]').click();
+    await meal(page).locator('[data-meal-item="0"] [data-meal-del]').click();
+    await expect.poll(() => f.state.entries.find(e => e.day === TODAY && e.kind === 'meal')?.deleted_at).toBeTruthy();
+    expect(f.state.calls.filter(c => c.method === 'DELETE' && c.path.endsWith('app_repeat_entries'))).toEqual([]);
+    await page.getByRole('button', { name: '되돌리기' }).click();
+    await expect.poll(() => f.state.entries.find(e => e.day === TODAY && e.kind === 'meal')?.deleted_at).toBeNull();
+    expect(await noOverflow(page)).toBe(true);
+    expect(f.errors).toEqual([]);
+  });
+}
