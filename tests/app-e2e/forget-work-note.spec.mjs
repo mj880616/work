@@ -243,7 +243,7 @@ for(const width of [412,1280])test(`'업무 · 기억할 것' 3줄 · [↻ 다�
 
 // FORGET-업무메모입력(2026-12-12 사용자 결정 "잊지말기 창에 업무 기록으로 수기로 입력해서 보낼 입력창 하나 … 랜덤으로 3개씩 보여주는 건 유지"):
 // '업무 · 기억할 것' 칸 맨 아래 한 줄 입력칸. Enter = 업무 노트 맨 위 '☐ 메모' 한 줄(일반 노트 그대로 — AI 설정 조건 없음), 빈 글은 아무것도 안 씀,
-// 더한 뒤 입력칸은 비고 초점 그대로, 3줄 보기는 그대로(전체 수만 늘어남). 가족 칸에는 입력칸이 없고 가족 노트는 쓰지 않는다.
+// 더한 뒤 입력칸은 비고 초점 그대로, 3줄 보기는 그대로(전체 수만 늘어남). 업무 입력칸은 가족 노트를 쓰지 않는다(가족 칸 입력칸은 아래 시험).
 const memoInput=page=>workBox(page).locator('[data-fam-input]');
 for(const width of [412,1280])test(`업무 칸 손 메모 입력칸: Enter로 업무 노트 맨 위 한 줄 · 빈 글 막기 · 비우고 초점 유지 · 3줄 보기 그대로 · 가족 칸 그대로 ${width}`,async({page})=>{
   const f=await fixture(page,{width,features:['telegram','family'],rows:[OTHER(),FAMLIST(),WORKLIST()]});
@@ -253,10 +253,10 @@ for(const width of [412,1280])test(`업무 칸 손 메모 입력칸: Enter로 �
   // 콤팩트 한 줄(창 안 한 줄 입력칸 높이 --ds-field-height), 단추 없음, 가로로 넘치지 않음.
   const geo=await memoInput(page).evaluate(el=>{const r=el.getBoundingClientRect(),b=el.closest('[data-work-remind]').getBoundingClientRect();return {h:r.height,l:r.left-b.left,r:b.right-r.right,sw:document.documentElement.scrollWidth,w:innerWidth,btn:el.form.querySelectorAll('button').length};});
   expect(geo.h).toBeLessThanOrEqual(32);expect(geo.h).toBeGreaterThanOrEqual(24);expect(geo.btn).toBe(0);expect(geo.sw).toBeLessThanOrEqual(geo.w);
-  // 가족 칸: 입력칸 없음, 줄 그대로.
+  // 가족 칸: 줄 그대로, 가족 칸에도 자기 입력칸이 하나(FORGET-가족메모입력).
   const famBox=page.locator('#basketView [data-fam-remind]');
   await expect(famBox.locator('.fam-remind-text')).toHaveText(['☐ 지어낸 예전 가족 줄']);
-  await expect(famBox.locator('[data-fam-input]')).toHaveCount(0);
+  await expect(famBox.locator('[data-fam-input]')).toHaveCount(1);
   // PC 우클릭은 입력칸의 기본 메뉴(줄 메뉴가 뜨지 않음).
   if(width>=761){await memoInput(page).click({button:'right'});await expect(page.locator('#familyRemindMenu')).toBeHidden();await page.keyboard.press('Escape');}
   // 빈 글(띄어쓰기만)은 아무것도 쓰지 않는다.
@@ -328,4 +328,26 @@ for(const width of [412,1280])test(`글만 남은 업무 노트도 '업무 · �
   await fixture(page,{width,features:[],rows:[OTHER(),plain]});
   await expect(workBox(page).locator('.fam-remind-text')).toHaveText(WLINES.slice(0,3));
   await expect(workBox(page).locator('.nbx-head')).toContainText('3/5');
+});
+
+// FORGET-가족메모입력(2026-12-13 사용자 결정 "가족에도 위에처럼 입력창 하나 추가"): 가족 칸 입력칸 Enter = 가족 '잊지 말기' 노트 맨 위 한 줄.
+// 업무 노트는 쓰지 않고, 입력칸은 비고 초점 그대로. 가족 노트가 없으면 가족 칸(과 입력칸)은 없다(위 시험).
+for(const width of [412,1280])test(`가족 칸 손 메모 입력칸: Enter로 가족 노트 맨 위 한 줄 · 업무 노트 그대로 ${width}`,async({page})=>{
+  const f=await fixture(page,{width,features:['telegram','family'],rows:[OTHER(),FAMLIST(),WORKLIST()]});
+  const famBox=page.locator('#basketView [data-fam-remind]'),famInput=famBox.locator('[data-fam-input]');
+  await expect(famInput).toBeVisible();
+  await expect(famInput).toHaveAttribute('placeholder','메모 한 줄 쓰고 Enter');
+  await expect(famInput).toHaveAttribute('aria-label','가족 메모 더하기');
+  await famInput.fill('   ');await famInput.press('Enter');
+  await page.waitForTimeout(300);
+  expect(f.docPatches).toEqual([]);
+  await famInput.fill('지어낸 가족 메모');await famInput.press('Enter');
+  await expect.poll(()=>f.docPatches.length).toBe(1);
+  expect(f.docPatches[0].query).toMatchObject({id:`eq.${N(2)}`,ai_export_allowed:'is.false'});
+  expect(textOf(f.rows.find(r=>r.id===N(2)))).toEqual(['☐ 지어낸 가족 메모','☐ 지어낸 예전 가족 줄']);
+  expect(f.posts).toEqual([]);
+  await expect(famInput).toHaveValue('');
+  await expect(famInput).toBeFocused();
+  await expect(famBox.locator('.nbx-head')).toContainText('2/2');
+  expect(f.docPatches.some(p=>p.query.id===`eq.${N(3)}`)).toBe(false);
 });

@@ -39,6 +39,7 @@ const WHITE_OK = {
     '#appView #projectsView #projectGrid>.ps3-plist>.add-list-head': '흰 목록 카드(.ps3-plist) 안 머리 줄',
   },
   'ui-standard.css': {
+    '.bottom-sheet .bottom-sheet-head': '공용 아래 판의 머리 줄 — 판 자신이 흰 상자(--kptu-surface)라 같은 색으로 위에 붙음(NPSHEET-1)',
     '#appView .mobile-menu-panel .mobile-menu-head': '폰 메뉴 판 안 손잡이 줄',
   },
 };

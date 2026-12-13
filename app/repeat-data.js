@@ -109,6 +109,10 @@ export async function searchFood(q, rt = window.KPTURuntime) {
   }
 }
 // 사진 한 장(줄인 data URL) → {food, items}. 서버는 사진을 남기지 않고, 저장은 화면이 내 로그인으로 한다.
+// 표에 없는 음식의 이름+양 글 한 줄 → 같은 meal_photo 길(같은 응답 모양)로 서버 AI 추정(요청 4323).
+export async function mealText(name, amount, rt = window.KPTURuntime) {
+  return await rt.api('/functions/v1/ai-assist', {method: 'POST', body: {kind: 'meal_photo', name, amount}, singleFlight: false, timeoutMs: 40000});
+}
 export async function mealPhoto(image, rt = window.KPTURuntime) {
   return await rt.api('/functions/v1/ai-assist', {method: 'POST', body: {kind: 'meal_photo', image}, singleFlight: false, timeoutMs: 60000});
 }

@@ -1036,8 +1036,6 @@
 
 /* 시트(폰·폴드 = 아래 판 .bottom-sheet.hrp-bsheet, PC = 떠 있는 창 .hrp-panel — 둘 다 body 아래라 #homeView 밖). */
 .hrp-panel{ position:fixed; z-index:60; box-sizing:border-box; width:min(360px, calc(100vw - 16px)); max-height:calc(100vh - 16px); margin:0; padding:8px 12px 10px; overflow:auto; background:var(--kptu-surface); color:var(--kptu-ink); border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-box); box-shadow:var(--kptu-shadow-float); }
-.bottom-sheet.hrp-bsheet{ touch-action:pan-y; } /* 공용 .bottom-sheet의 touch-action:none은 손가락 세로 밀기를 막는다 — 습관 시트는 길어 밀려야 한다(요청 4310). 끌어 닫기는 맨 위 손잡이에서 */
-.hrp-bsheet .bottom-sheet-handle{ box-sizing:content-box; height:4px; padding:8px 0; margin:-6px auto 0; background-clip:content-box; touch-action:none; }
 .hrp-sheet{ display:flex; flex-direction:column; gap:2px; font-size:var(--ds-text-meta); }
 .hrp-sh{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); min-height:var(--ds-compact-height); }
 .hrp-sh-name{ font-size:var(--ds-text-row); font-weight:var(--ds-weight-medium); }
