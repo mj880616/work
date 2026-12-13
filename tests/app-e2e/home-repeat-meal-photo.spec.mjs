@@ -200,3 +200,68 @@ test('412: 하루 목표 — 범위 밖 값은 저장하지 않고 창 안에 �
   expect(f.state.calls.filter(c => c.method === 'PATCH' && c.path.endsWith('/app_repeat_tracks')).at(-1).body.fields).toEqual({});
   expect(f.errors).toEqual([]);
 });
+
+// ---- MEALFIX4 ----
+const TWO = [{ src: 'ph', id: '501' }, { src: 'ph', id: '502' }];
+test('412: 저장된 식사 기록의 사진 ✕ — 한 장씩 빼면 서버 photo 칸에서 빠지고(번호만, 이름·양 그대로·다시 계산 없음), 마지막 장은 칸이 사라지며 null', async ({ page }) => {
+  const f = await boot(page, 412, 915, { entries: [E('x1', 'm', TODAY, 'meal', { slot: 'breakfast', items: AI_ITEMS }, { photo: TWO })] });
+  await chip(page, '식사').click();
+  await expect(meal(page).locator('[data-meal-pic]')).toHaveCount(2);
+  await meal(page).locator('[data-meal-pic-x][data-pic-i="0"]').click();
+  await expect(meal(page).locator('[data-meal-pic]')).toHaveCount(1);
+  await expect.poll(() => photoPatches(f.state).length).toBe(1);
+  expect(photoPatches(f.state)[0].body).toEqual({ photo: [{ src: 'ph', id: '502' }] });
+  await meal(page).locator('[data-meal-pic-x]').click();
+  await expect(meal(page).locator('[data-meal-pic]')).toHaveCount(0);
+  await expect.poll(() => photoPatches(f.state).length).toBe(2);
+  expect(photoPatches(f.state)[1].body).toEqual({ photo: null });
+  expect(f.state.entries.find(e => e.id === 'x1').photo).toBeNull();
+  expect(f.state.aiCalls).toHaveLength(0); // 다시 계산하지 않음
+  await expect(meal(page).locator('[data-meal-item]')).toHaveCount(2);
+  expect(f.state.uploads).toBe(0);
+  expect(await noOverflow(page)).toBe(true);
+  expect(f.errors).toEqual([]);
+});
+
+test('412: 사진 ✕ — 서버가 거절하면 사진 칸을 되돌리고 알림 한 줄', async ({ page }) => {
+  const f = await boot(page, 412, 915, { photoFail: true, entries: [E('x1', 'm', TODAY, 'meal', { slot: 'breakfast', items: AI_ITEMS }, { photo: TWO })] });
+  await chip(page, '식사').click();
+  await meal(page).locator('[data-meal-pic-x][data-pic-i="0"]').click();
+  await expect(page.locator('.kptu-notice').filter({ hasText: '사진을 빼지 못했어요' })).toBeVisible();
+  await expect(meal(page).locator('[data-meal-pic]')).toHaveCount(2);
+  expect(f.errors).toEqual([]);
+});
+
+test('412: 폰 밖 사진을 남겨도 하단 "n개 올림" 업로드 알림은 뜨지 않고, 두 번째 사진에도 쌓이지 않는다', async ({ page }) => {
+  const f = await boot(page, 412, 915);
+  await chip(page, '식사').click();
+  for (let n = 1; n <= 2; n++) {
+    await meal(page).locator('[data-meal-file]').setInputFiles(photo);
+    await expect.poll(() => f.state.uploads).toBe(n);
+    await expect.poll(() => photoPatches(f.state).length).toBe(n);
+  }
+  await expect(page.locator('#uploadDock:not([hidden])')).toHaveCount(0);
+  await expect(page.locator('#uploadDock')).not.toContainText('올림');
+  expect(f.errors).toEqual([]);
+});
+
+for (const [width, height] of [[360, 800], [412, 915], [1280, 900]]) {
+  test(`${width}: [수정] 창 하루 목표 칸 — 네 자리 숫자가 잘리지 않고, 이름표(kcal·탄·단·지·g)가 칸과 같은 줄·같은 순서`, async ({ page }) => {
+    await boot(page, width, height, { tracks: [T('m', '식사', { shape: 'meal', cadence: 'log', fields: { goal: { kcal: 2000, carb_g: 250, protein_g: 120, fat_g: 70 } } })] });
+    await line(page).locator('[data-repeat-open]').click();
+    await sheetBox(page).locator('[data-repeat-edit="m"]').click();
+    const form = sheetBox(page).locator('[data-repeat-form]');
+    for (const k of ['kcal', 'carb_g', 'protein_g', 'fat_g']) {
+      const input = form.locator(`[data-repeat-goal="${k}"]`);
+      await input.fill('9999');
+      const fit = await input.evaluate(el => ({ over: el.scrollWidth - el.clientWidth, pad: parseFloat(getComputedStyle(el).paddingLeft) + parseFloat(getComputedStyle(el).paddingRight), w: el.getBoundingClientRect().width }));
+      expect(fit.over).toBeLessThanOrEqual(0); // 글자가 칸 밖으로 넘쳐 잘리지 않음
+      const row = await input.evaluate(el => { const lab = el.closest('label'); const r = el.getBoundingClientRect(); return [...lab.children].map(c => { const b = c.getBoundingClientRect(); return { tag: c.tagName, text: c.textContent, mid: Math.round(b.top + b.height / 2), left: Math.round(b.left) }; }).concat([{ tag: 'self', mid: Math.round(r.top + r.height / 2) }]); });
+      const mids = new Set(row.map(x => x.mid)); // 이름표·칸·단위가 한 줄(가운데 높이 같음)
+      expect(Math.max(...mids) - Math.min(...mids)).toBeLessThanOrEqual(1);
+    }
+    const order = await form.locator('label.hrp-f').evaluateAll(ls => ls.map(l => [...l.children].map(c => (c.tagName === 'INPUT' ? '칸' : c.textContent)).join('|')));
+    expect(order).toEqual(['칸|kcal', '탄|칸|g', '단|칸|g', '지|칸|g']);
+    expect(await noOverflow(page)).toBe(true);
+  });
+}

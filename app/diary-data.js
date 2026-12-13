@@ -6,6 +6,7 @@
 import {seoulDateKey} from './meeting-time.js';
 import {asPicture} from './picture-file.mjs';
 import {uploadBasketFile, driveFileUrl} from './basket-upload.js';
+import {trackUpload} from './upload-progress.js';
 import {holdPhotoMaker, forgetPhotoBlob, localImageBlob} from './photo-share.js';
 import {slotBox, slotLoading, slotShown, slotFailed, slotPreview, slotTiming} from './img-slot.js';
 import {diaryDocToStore, diaryDocError, docPhotoIds} from './diary-doc.mjs';
@@ -299,8 +300,10 @@ const uploadText = error => {
 // shrinking included). Returns the row's attachments after the save and the new one.
 // basket-files saves a note's attachments only while they are still what it read (compare-and-swap), so photos of one day go up one
 // request at a time: two at once would make the later one fail (note_changed) after its bytes were sent.
-export async function uploadDiaryPhoto(row, photo, {rt = window.KPTURuntime, isCurrent = () => true, source = null, job = null, request = uploadBasketFile} = {}) {
+// ownEnd(MEALFIX4): 부른 곳이 끝·실패를 스스로 알린다 — 하단 한 줄에 'n개 올림'을 더하지 않는다(올리는 중 표시는 그대로). 원인: job 없이 부르면 basket-files 올리기가 끝 알림 개수(dock.done)를 올렸다.
+export async function uploadDiaryPhoto(row, photo, {rt = window.KPTURuntime, isCurrent = () => true, source = null, job = null, request = uploadBasketFile, ownEnd = false} = {}) {
   const file = await photo;
+  if (ownEnd && !job) job = trackUpload({file: source || file, name: (source || file)?.name, size: file?.size, ownEnd: true});
   const fd = new FormData(); fd.append('file', file); fd.append('note_id', row.id);
   const result = await request(fd, file, rt, null, isCurrent, {source: source || file, job});
   if (!result?.ok || result.note_id !== row.id || !Array.isArray(result.attachments)) throw Object.assign(new Error(), {code:'note_save_result_unknown'});
@@ -311,7 +314,7 @@ export const diaryUploadText = error => error instanceof Error && error.message 
 // Photos one at a time onto the day's row (note → diary send). A failure stops the rest; photos already up stay on the row.
 // UI-올리기진행표시: 사진마다 올리는 중 표시(upload-progress.js)가 고른 사진(file)을 열쇠로 막대 + %를 그린다(보내는 것은 줄인 사진).
 // ✕로 취소한 사진은 건너뛰고 다음 사진을 이어서 올린다. uploaded = 올라간 사진의 고른 순서 번호(댓글을 그 사진에 붙이는 데 씀).
-export async function uploadDiaryPhotos(row, files, {rt = window.KPTURuntime, isCurrent = () => true, onProgress = () => {}, shrink = shrinkPhoto, request = uploadBasketFile} = {}) {
+export async function uploadDiaryPhotos(row, files, {rt = window.KPTURuntime, isCurrent = () => true, onProgress = () => {}, shrink = shrinkPhoto, request = uploadBasketFile, ownEnd = false} = {}) {
   let attachments = row.attachments || [], done = 0;
   const uploaded = [], addedIds = {};
   if (attachments.length + files.length > DIARY_MAX_PHOTOS) throw new Error(`하루 기록 사진은 ${DIARY_MAX_PHOTOS}장까지예요.`);
@@ -319,7 +322,7 @@ export async function uploadDiaryPhotos(row, files, {rt = window.KPTURuntime, is
     if (!isCurrent()) break;
     onProgress({done, total:files.length, attachments});
     try {
-      const sent = await uploadDiaryPhoto({...row, attachments}, shrink(file), {rt, isCurrent, source:file, request});
+      const sent = await uploadDiaryPhoto({...row, attachments}, shrink(file), {rt, isCurrent, source:file, request, ownEnd});
       attachments = sent.attachments; done++; uploaded.push(index); if (sent.added) addedIds[index] = sent.added.drive_file_id;
     } catch (error) {
       if (error?.code === 'upload_cancelled') continue;

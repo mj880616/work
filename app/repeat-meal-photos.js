@@ -48,7 +48,7 @@ export async function keepPhotos(files, day, {rt = window.KPTURuntime, phone = n
   if (rest.length) {
     try {
       const send = put || (await import('./diary-send.js')).putPhotosInDiary;
-      const r = await send(rest.map(x => x.f), {rt, day});
+      const r = await send(rest.map(x => x.f), {rt, day, ownEnd: true}); // 끝·실패 알림은 식사 줄이 스스로(하단 '올림' 알림 없음)
       rest.forEach((x, k) => { const file = r?.added?.[k]; if (r?.note && file) refs[x.i] = {src: 'att', id: attId(r.note, file)}; else failed++; });
     } catch { failed += rest.length; }
   }
@@ -59,7 +59,8 @@ export async function keepPhotos(files, day, {rt = window.KPTURuntime, phone = n
 export function picsHtml(entryId, photo) {
   const refs = photoRefs(photo);
   if (!refs.length) return '';
-  return `<span class="hrp-meal-pics" role="group" aria-label="사진 ${refs.length}장">${refs.map((r, i) => `<button type="button" class="icon-btn act-photo-thumb hrp-meal-pic" data-meal-pic="${esc(entryId)}" data-pic-i="${i}" data-pic-key="${esc(`${r.src}:${r.id}`)}" aria-label="${LABEL} ${i + 1} 크게 보기"></button>`).join('')}</span>`;
+  // 칸마다 ✕ 하나(하루 기록 사진 칸의 빼기 ×와 같은 모양, aria '사진 N 빼기'). 눌러도 폰 원본·올린 파일은 그대로, 가리키기만 뺀다.
+  return `<span class="hrp-meal-pics" role="group" aria-label="사진 ${refs.length}장">${refs.map((r, i) => `<span class="hrp-meal-pic-cell"><button type="button" class="icon-btn act-photo-thumb hrp-meal-pic" data-meal-pic="${esc(entryId)}" data-pic-i="${i}" data-pic-key="${esc(`${r.src}:${r.id}`)}" aria-label="${LABEL} ${i + 1} 크게 보기"></button><button type="button" class="icon-btn hrp-meal-pic-x" data-meal-pic-x="${esc(entryId)}" data-pic-i="${i}" aria-label="${LABEL} ${i + 1} 빼기" title="사진 빼기">×</button></span>`).join('')}</span>`;
 }
 
 // 그림 칸 하나. 폰 사진을 폰 밖에서 보면 null(→ '폰' 칸). 하루 기록 첨부 열쇠가 틀리면 null.

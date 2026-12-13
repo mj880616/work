@@ -57,3 +57,39 @@ test('사진 칸 글: 장마다 단추 하나(크기 고정 칸), 없으면 빈 
   assert.match(html, /data-pic-key="ph:5"/);
   assert.equal(picsHtml('e1', null), '');
 });
+
+// ---- MEALFIX4 ----
+import {photoWithout} from '../app/repeat-meal-model.mjs';
+import {uploadDiaryPhoto} from '../app/diary-data.js';
+
+test('사진 빼기: i번째 가리키기만 지우고(순서 유지), 다 빠지면 null, 없는 번호면 그대로', () => {
+  const a = {src: 'ph', id: '101'}, b = {src: 'att', id: `${NOTE}:drv_1`}, c = {src: 'ph', id: '7'};
+  assert.deepEqual(photoWithout([a, b, c], 1), [a, c]);
+  assert.deepEqual(photoWithout([a, b, c], 0), [b, c]);
+  assert.equal(photoWithout([a], 0), null);
+  assert.deepEqual(photoWithout([a, b], 5), [a, b]);
+  assert.equal(photoWithout(null, 0), null);
+});
+
+test('사진 칸마다 ✕(사진 N 빼기)가 있고 크게 보기 단추와 따로다', () => {
+  const html = picsHtml('e1', [{src: 'ph', id: '101'}, {src: 'ph', id: '102'}]);
+  assert.equal((html.match(/data-meal-pic-x="e1"/g) || []).length, 2);
+  assert.match(html, /aria-label="식사 사진 2 빼기"/);
+  assert.equal((html.match(/data-meal-pic="e1"/g) || []).length, 2);
+});
+
+test('식사 사진 올리기는 끝 알림을 스스로 맡는다(하단 올림 알림 없음): ownEnd 표시를 request에 넘김, 기본은 job 없음', async () => {
+  const row = {id: NOTE, attachments: []};
+  const seen = [];
+  const request = async (fd, f, rt, fetcher, isCurrent, opts) => { seen.push(opts.job); opts.job?.done(); return {ok: true, note_id: NOTE, attachments: [{drive_file_id: 'd1'}]}; };
+  await uploadDiaryPhoto(row, file('a.jpg', 5), {rt: {}, request, ownEnd: true});
+  assert.equal(seen[0]?.ownEnd, true);
+  await uploadDiaryPhoto(row, file('b.jpg', 5), {rt: {}, request});
+  assert.equal(seen[1], null);
+});
+
+test('keepPhotos는 하루 기록 올리기에 ownEnd를 켠다', async () => {
+  const opts = [];
+  await keepPhotos([file('x.jpg', 1)], '2026-12-13', {phone: fakePhone([], {usable: false}), rt: {}, put: async (files, o) => { opts.push(o); return {ok: true, note: NOTE, added: {0: 'd'}}; }});
+  assert.equal(opts[0].ownEnd, true);
+});

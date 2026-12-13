@@ -13,7 +13,7 @@
 import {SLOTS, DRINK_TYPES, DRINK_UNITS, MEAL_ITEMS_MAX, MEAL_PHOTOS_MAX, slotByHour, slotName, foodName, itemFromRef, cleanItems, editItem,
   amountOptions, parseAmount, amountText, AMOUNT_N_MAX, dedupeItems, slotTotalText, drinkRetag, nextDrinkUnit,
   mealTotals, totalText, recentFoods, weekMeal, fmtInt, fmtCount, drinkTypeName, drinkUnitName, drinkText, lastDrink, unitFor, drinkAdd,
-  weekDrink, weekDrinkText, chipExtraMd, goalProgress, hasGoal, goalPartText, goalBar, weekMealText, photoRefs} from './repeat-meal-model.mjs';
+  weekDrink, weekDrinkText, chipExtraMd, goalProgress, hasGoal, goalPartText, goalBar, weekMealText, photoRefs, photoWithout} from './repeat-meal-model.mjs';
 import {mealGoalOf} from './repeat-model.mjs';
 import {picsHtml, keepPhotos, openPics, mountPics} from './repeat-meal-photos.js'; // MEALPHOTO(요청 4344): 식사 사진 남기기·그리기·크게 보기
 import {addEntry, updateEntry, trashEntry, restoreEntry, searchFood, mealPhoto, mealText, setEntryPhoto} from './repeat-data.js';
@@ -102,6 +102,21 @@ export function createMealDrink(ctx) {
       put(cur.id, {photo: null}); ctx.redraw();
       notify('사진은 남기지 못했어요. 식사 기록은 저장했어요.', {error: true});
     }
+  }
+  // MEALFIX4: 저장된 식사 기록의 사진 한 장 빼기(✕). 화면에서 바로 빼고 서버 photo 칸을 그 값으로 바꾼다(가리키기 번호만 — 폰 원본·올린 파일은 그대로,
+  // 다시 계산하지 않음: 이름·양 그대로). 아직 서버에 없는 줄(tmp)은 화면 값만 바꾸면 저장 때 그 값이 간다. 서버가 거절하면 되돌리고 알림 한 줄.
+  async function dropPhoto(t, entryId, i) {
+    const cur = byId(entryId); if (!cur || !photoRefs(cur.photo).length) return;
+    const before = cur.photo, next = photoWithout(before, i);
+    put(cur.id, {photo: next}); ctx.redraw();
+    if (cur.tmp) return;
+    const p = (chains.get(t.id) || Promise.resolve()).then(() => setEntryPhoto(rid(cur.id), next, ctx.rt)).then(() => true).catch(() => {
+      put(cur.id, {photo: before}); ctx.redraw();
+      notify('사진을 빼지 못했어요. 다시 눌러 주세요.', {error: true});
+      return false;
+    });
+    chains.set(t.id, p);
+    await p;
   }
   async function patch(cur) {
     const s = sig(cur);
@@ -416,6 +431,7 @@ export function createMealDrink(ctx) {
     }
     if (b.matches('[data-meal-slot]')) { s.slot = b.dataset.mealSlot; ctx.redraw(); return true; }
     if (b.matches('[data-meal-pic]')) { const e = byId(b.dataset.mealPic); if (e && photoRefs(e.photo).length) void openPics(e.photo, +b.dataset.picI || 0, b); return true; }
+    if (b.matches('[data-meal-pic-x]')) { void dropPhoto(t, b.dataset.mealPicX, +b.dataset.picI); return true; }
     if (b.matches('[data-meal-photo]')) { box?.querySelector('[data-meal-file]')?.click(); return true; }
     if (b.matches('[data-meal-save]')) { void save(t, b.dataset.mealSave); return true; }
     if (b.matches('[data-meal-add]')) { blankAdd(t, day, MEAL_BLANK_NAME); return true; }

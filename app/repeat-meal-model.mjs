@@ -172,6 +172,11 @@ export function photoValue(refs) {
   return list.length ? list : null;
 }
 
+// MEALFIX4: 사진 한 장 빼기 — i번째 가리키기만 지운 새 값(다 빠지면 null). 폰 원본·하루 기록 첨부 파일은 건드리지 않는다(번호만 지움).
+export function photoWithout(photo, i) {
+  return photoValue(photoRefs(photo).filter((_, k) => k !== i));
+}
+
 // 이번 주 식사: 기록한 날 수와 하루 평균 kcal.
 export function weekMeal(entries, today) {
   const from = weekStartOf(today), to = addDays(from, 6), days = new Map();
