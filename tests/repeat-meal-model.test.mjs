@@ -60,3 +60,47 @@ test('음주 주간 합계(마신 날 수 포함, 목표·경고 없음)·칩 �
   assert.equal(m.chipExtraMd('meal', [E('2026-10-06', 'meal', {slot: 'lunch', items: [{name: '가', kcal: 1850}]})]), '1,850kcal');
   assert.deepEqual(m.weekMeal([E('2026-10-05', 'meal', {items: [{kcal: 1000}]}), E('2026-10-06', 'meal', {items: [{kcal: 2000}]})], '2026-10-06'), {days: 2, avg: 1500});
 });
+
+// 요청 #4344: 양 고르기 목록은 그 줄의 단위를 따른다, 같은 단위면 숫자도 같은 비율, 음주 단위 바꾸기, 끼니별 합계, 같은 음식 한 줄.
+test('양 고르기 목록: 병 → ½~4병(2병 있음), 조각 → 1~4조각, 인분 → ½~2인분, 지금 값이 없으면 끼워 넣기', () => {
+  assert.deepEqual(m.amountOptions('1병'), ['½병', '1병', '1½병', '2병', '3병', '4병']);
+  assert.deepEqual(m.amountOptions('2조각'), ['1조각', '2조각', '3조각', '4조각']);
+  assert.deepEqual(m.amountOptions('1인분'), ['½인분', '1인분', '1½인분', '2인분']);
+  assert.deepEqual(m.amountOptions('5병'), ['½병', '1병', '1½병', '2병', '3병', '4병', '5병'], '목록에 없는 값은 알맞은 자리에');
+  assert.deepEqual(m.amountOptions('2½인분'), ['½인분', '1인분', '1½인분', '2인분', '2½인분']);
+  assert.deepEqual(m.amountOptions('200g'), ['200g'], '큰 수 단위는 지금 값만');
+  assert.deepEqual(m.amountOptions('큰 거'), ['큰 거', '½인분', '1인분', '1½인분', '2인분'], '단위를 모르는 글자는 지금 값 + 인분');
+  assert.ok(m.amountOptions('1병').every(a => !a.includes('인분')), '병 줄에 인분이 섞이지 않는다');
+});
+test('양을 같은 단위로 바꾸면 숫자도 같은 비율(1병 → 2병), 단위가 다르면 글자만', () => {
+  const beer = {name: '가상 맥주', amount: '1병', kcal: 150, carb_g: 12, protein_g: 1, fat_g: 0};
+  assert.deepEqual(m.scaleItem(beer, '2병'), {...beer, amount: '2병', kcal: 300, carb_g: 24, protein_g: 2});
+  assert.deepEqual(m.scaleItem(beer, '½병'), {...beer, amount: '½병', kcal: 75, carb_g: 6, protein_g: 0.5});
+  assert.deepEqual(m.scaleItem(beer, '1인분'), {...beer, amount: '1인분'}, '병 → 인분은 숫자 그대로');
+  assert.deepEqual(m.parseAmount('1½병'), {n: 1.5, unit: '병'});
+  assert.equal(m.parseAmount('조금'), null);
+  assert.equal(m.amountText(2.5, '병'), '2½병');
+  assert.equal(m.amountText(5, '병'), '5병');
+  assert.equal(m.amountText(2.3, '병'), '2.3병');
+  assert.equal(m.scaleItem({name: '가', amount: '100g', kcal: 200}, '300g').kcal, 600);
+});
+test('음주 줄 단위 바꾸기: 그 줄만 바뀌고, 같은 종류·단위 줄이 있으면 합치고, 50을 넘으면 null', () => {
+  assert.deepEqual(m.drinkRetag([{type: 'beer', unit: 'glass', n: 2}], 0, 'bottle'), [{type: 'beer', unit: 'bottle', n: 2}]);
+  assert.deepEqual(m.drinkRetag([{type: 'soju', unit: 'glass', n: 1}, {type: 'beer', unit: 'glass', n: 2}], 1, 'can'), [{type: 'soju', unit: 'glass', n: 1}, {type: 'beer', unit: 'can', n: 2}], '바꾼 줄이 맨 뒤(지난번)로');
+  assert.deepEqual(m.drinkRetag([{type: 'beer', unit: 'bottle', n: 1}, {type: 'beer', unit: 'glass', n: 2}], 1, 'bottle'), [{type: 'beer', unit: 'bottle', n: 3}]);
+  assert.equal(m.drinkRetag([{type: 'beer', unit: 'bottle', n: 49}, {type: 'beer', unit: 'glass', n: 2}], 1, 'bottle'), null);
+  assert.deepEqual(m.drinkRetag([{type: 'beer', unit: 'glass', n: 2}], 0, 'glass'), [{type: 'beer', unit: 'glass', n: 2}]);
+  assert.deepEqual(['glass', 'bottle', 'can'].map(m.nextDrinkUnit), ['bottle', 'can', 'glass']);
+  // 단위가 바뀌면 이번 주 합계 글자도 바뀐 단위
+  const entries = [{day: '2026-10-06', data: {items: m.drinkRetag([{type: 'beer', unit: 'glass', n: 2}], 0, 'bottle')}}];
+  assert.equal(m.weekDrinkText(m.weekDrink(entries, '2026-10-06')), '이번 주 맥주 2병 · 1일');
+});
+test('끼니별 합계 한 줄은 그 끼니 줄만 더하고 숫자 꼴은 오늘 줄과 같다, 같은 음식 이름은 한 줄', () => {
+  const lunch = E('2026-10-06', 'meal', {slot: 'lunch', items: [{name: '가', kcal: 600, carb_g: 89, protein_g: 19, fat_g: 17}]});
+  const dinner = E('2026-10-06', 'meal', {slot: 'dinner', items: [{name: '나', kcal: 300, carb_g: 40.5, protein_g: 10, fat_g: 5}]});
+  assert.equal(m.slotTotalText('lunch', [lunch, dinner]), '점심 600kcal · 탄 89 · 단 19 · 지 17g');
+  assert.equal(m.slotTotalText('breakfast', [lunch, dinner]), '아침 0kcal · 탄 0 · 단 0 · 지 0g');
+  assert.equal(m.totalText(m.mealTotals([lunch, dinner])), '900kcal · 탄 129.5 · 단 29 · 지 22g');
+  assert.deepEqual(m.dedupeItems([{name: '가상 밥'}, {name: '가상밥'}, {name: '국'}]).map(i => i.name), ['가상 밥', '국']);
+  assert.equal(m.MEAL_PHOTOS_MAX, 4);
+});
