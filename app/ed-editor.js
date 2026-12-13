@@ -2337,7 +2337,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         },
         update(n) {
           if (n.type !== node.type) return false;
-          if (n.attrs.src !== node.attrs.src && (broken || !(info.done && typeof n.attrs.src === 'string' && n.attrs.src.indexOf('blob:') !== 0))) return false;
+          // 올라간 직후 같은 사진의 서버 주소(info.src)로 바뀔 때만 그림을 그대로 둔다. 그 밖의 새 주소(예: 자르기로 바뀐 새 사진)는 다시 그린다(NOTE-사진자르기 편집 화면 반영).
+          if (n.attrs.src !== node.attrs.src && (broken || !(info.done && typeof n.attrs.src === 'string' && n.attrs.src === info.src))) return false;
           node = n; applyWidth(); applyAlign(); applyCap(); return true;
         },
         stopEvent: e => handle.contains(e.target) || !!e.target.closest?.('.ed-photo-fail, .ed-photo-retry, .up-x, .ed-photo-cap-add, .ed-photo-cap-input')};
