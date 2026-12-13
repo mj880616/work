@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>걷기 카드 시안 (요청 #4321)</title>
+<style>
+/* app/theme-tokens.css 기준값을 본뜸(가짜 시안, 앱 파일을 부르지 않음). */
+:root{
+  --ds-text-head:15px;--ds-text-row:13px;--ds-text-meta:12px;--ds-text-button:13px;
+  --ds-compact-height:32px;--ds-compact-height-sm:28px;--ds-radius-box:12px;--ds-radius-control:8px;
+  --kptu-bg:#f3f1ea;--kptu-surface:#fffefa;--kptu-ink:#2a2a23;--kptu-muted:#6e6c60;--kptu-border:#e2ddd0;
+  --acc:#5d6b4f;--accbg:#eef1e8;--ok:#4f7a5b;--okbg:#e6efe5;--bar:#d6d1c2;
+}
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:#dcd9cf;font-family:"Noto Sans KR",system-ui,sans-serif;font-size:var(--ds-text-row);color:var(--kptu-ink)}
+.ctl{max-width:860px;margin:0 auto 10px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+.ctl b{color:var(--kptu-ink)}
+.seg{display:inline-flex;border:1px solid var(--kptu-border);border-radius:var(--ds-radius-control);overflow:hidden;background:var(--kptu-surface)}
+.seg button{border:0;background:none;font:inherit;font-size:var(--ds-text-meta);height:var(--ds-compact-height-sm);padding:0 9px;color:var(--kptu-muted);cursor:pointer}
+.seg button.on{background:var(--accbg);color:var(--acc);font-weight:500}
+.ph{width:412px;max-width:100%;margin:0 auto;background:var(--kptu-bg);border-radius:18px;box-shadow:0 1px 4px #0002;height:760px;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:8px;height:44px;padding:0 12px;border-bottom:1px solid var(--kptu-border);font-size:var(--ds-text-head);flex:none}
+.top .back{border:0;background:none;font:inherit;font-size:20px;color:var(--kptu-muted);cursor:pointer;padding:0 4px 0 0}
+.top .more{margin-left:auto;color:var(--kptu-muted);cursor:pointer;border:0;background:none;font-size:18px}
+.body{flex:1;overflow:auto;padding:8px 10px 70px}
+.card{background:var(--kptu-surface);border:1px solid var(--kptu-border);border-radius:var(--ds-radius-box);padding:8px 10px;margin-bottom:7px;cursor:pointer}
+.card:active{background:#f7f5ee}
+.h{display:flex;align-items:baseline;gap:6px}
+.h b{font-weight:500}
+.tag{margin-left:auto;font-size:11px;color:var(--kptu-muted)}
+.tag.fix{color:#8a6a1c}
+.today{margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.today .n{font-weight:500}
+.today.big .n1{font-size:var(--ds-text-head);font-weight:500}
+.today.big .rest{font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+.cmp{font-size:var(--ds-text-meta);color:var(--kptu-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spk{display:flex;align-items:flex-end;gap:3px;height:34px;margin-top:6px;position:relative}
+.spk i{flex:1;background:var(--bar);border-radius:2px 2px 0 0;min-height:2px}
+.spk i.hit{background:#a9c3a6}
+.spk i.now{background:var(--acc)}
+.spk .goal{position:absolute;left:0;right:0;border-top:1px dashed #b7b09c}
+.metric{display:flex;gap:4px;margin-top:5px}
+.metric button{border:1px solid var(--kptu-border);background:none;border-radius:10px;font:inherit;font-size:11px;padding:1px 7px;color:var(--kptu-muted);cursor:pointer}
+.metric button.on{color:var(--acc);border-color:#c9d1bd;background:var(--accbg)}
+.line{font-size:var(--ds-text-meta);color:var(--kptu-muted);margin-top:4px;display:flex;gap:6px;align-items:center}
+.line a{color:var(--acc);cursor:pointer;text-decoration:none;white-space:nowrap}
+.dots{display:flex;gap:3px;margin-top:5px}
+.dots i{width:11px;height:11px;border-radius:3px;background:#e9e5da}
+.dots i.y{background:#a9c3a6}
+.bar{position:absolute;left:0;right:0;bottom:0;height:52px;background:var(--kptu-surface);border-top:1px solid var(--kptu-border);display:flex;justify-content:space-around;align-items:center;font-size:11px;color:var(--kptu-muted)}
+.bar .on{color:var(--acc);font-weight:500}
+/* 세부 */
+.mon{display:flex;align-items:center;justify-content:space-between;margin:2px 2px 6px}
+.mon button{border:0;background:none;font-size:16px;color:var(--kptu-muted);cursor:pointer;height:var(--ds-compact-height-sm);width:32px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.cal .wd{font-size:11px;color:var(--kptu-muted);padding:2px 0}
+.cal .d{background:var(--kptu-surface);border:1px solid var(--kptu-border);border-radius:6px;padding:3px 0 4px;cursor:pointer;min-height:40px}
+.cal .d .dn{font-size:11px;color:var(--kptu-muted)}
+.cal .d .v{font-size:11.5px}
+.cal .d.hit{background:var(--okbg);border-color:#cfe0cc}
+.cal .d.sel{outline:1.5px solid var(--acc)}
+.cal .d.empty{background:none;border-color:transparent;cursor:default}
+.cal .d.fut .v{color:#bbb}
+.day{background:var(--kptu-surface);border:1px solid var(--kptu-border);border-radius:var(--ds-radius-box);padding:8px 10px;margin-top:8px}
+.day .r{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.day .r button,.btn{margin-left:auto;height:var(--ds-compact-height-sm);border:1px solid var(--kptu-border);background:none;border-radius:var(--ds-radius-control);font:inherit;font-size:var(--ds-text-meta);padding:0 10px;color:var(--acc);cursor:pointer}
+.ed{display:flex;gap:6px;margin-top:6px;align-items:center;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+.ed input{width:72px;height:var(--ds-compact-height-sm);border:1px solid var(--kptu-border);border-radius:6px;font:inherit;font-size:var(--ds-text-row);padding:0 6px}
+.sum{font-size:var(--ds-text-meta);color:var(--kptu-muted);margin:8px 2px 0}
+.menu{position:absolute;right:10px;top:42px;background:var(--kptu-surface);border:1px solid var(--kptu-border);border-radius:var(--ds-radius-control);box-shadow:0 2px 8px #0002;font-size:var(--ds-text-row);z-index:3}
+.menu div{padding:7px 14px;cursor:pointer;white-space:nowrap}
+.menu div:hover{background:var(--accbg)}
+.note{max-width:860px;margin:10px auto 0;font-size:var(--ds-text-meta);color:var(--kptu-muted);line-height:1.6}
+</style></head>
+<body>
+<div class="ctl">
+  <span><b>오늘 줄</b> <span class="seg" data-k="look"><button data-v="A" class="on">안 A 숫자 셋 한 줄</button><button data-v="B">안 B 걸음 크게</button></span></span>
+  <span><b>막대</b> <span class="seg" data-k="mx"><button data-v="one" class="on">걸음만</button><button data-v="three">셋 바꿔 보기</button></span></span>
+  <span><b>상황</b> <span class="seg" data-k="st"><button data-v="ok" class="on">정상</button><button data-v="ask">허용 전</button><button data-v="deny">거절</button><button data-v="part">걸음만 허용</button><button data-v="nosh">삼성 헬스 연결 안 됨</button><button data-v="pc">PC</button></span></span>
+</div>
+
+<div class="ph" id="ph">
+  <div class="top" id="top"></div>
+  <div class="body" id="body"></div>
+  <div class="bar"><span>하루</span><span>할 일</span><span class="on">꾸준히</span><span>노트</span><span>더보기</span></div>
+</div>
+
+<p class="note">가짜 숫자 시안(요청 #4321). 꾸준히 화면에서 '걷기' 카드를 누르면 세부(달력)로 들어가고, 날짜를 누르면 숫자 셋과 [고치기]가 열립니다. 왼쪽 위 ‹ 또는 폰 뒤로가기로 목록. 위 단추로 안 A·B, 막대 모양, 권한 상황을 바꿔 봅니다. 설계: docs/design/health-steps.md</p>
+
+<script>
+'use strict';
+// 가짜 숫자: 오늘 = 2026-12-13, 최근 60일. 정해진 식으로 만들어 매번 같게.
+const TODAY = new Date(2026, 11, 13);
+const GOAL = 7000;
+const days = {};
+for (let i = 0; i < 60; i++) {
+  const d = new Date(TODAY); d.setDate(d.getDate() - i);
+  const s = Math.round(4200 + 4800 * Math.abs(Math.sin(i * 1.7 + 0.4)) + (d.getDay() === 6 ? 2500 : 0));
+  days[key(d)] = { steps: s, m: Math.round(s * 0.72), min: Math.round(s / 260), edited: [] };
+}
+days[key(TODAY)] = { steps: 8412, m: 6120, min: 34, edited: [] };
+const state = { look: 'A', mx: 'one', st: 'ok', view: 'list', metric: 'steps', ym: [2026, 11], sel: key(TODAY), edit: false, menu: false };
+
+function key(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function fmt(n) { return n.toLocaleString('ko-KR'); }
+function km(m) { return (m / 1000).toFixed(1) + 'km'; }
+function short(n) { return n >= 10000 ? (n / 10000).toFixed(1) + '만' : (n / 1000).toFixed(1) + '천'; }
+function avg(from, n, f) { let t = 0, c = 0; for (let i = from; i < from + n; i++) { const d = new Date(TODAY); d.setDate(d.getDate() - i); const v = days[key(d)]; if (v) { t += v[f]; c++; } } return c ? Math.round(t / c) : 0; }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+const partial = () => state.st === 'part';
+const noData = () => ['ask', 'deny', 'nosh'].includes(state.st);
+
+function weekStartOffset() { const w = (TODAY.getDay() + 6) % 7; return w; } // 월요일 시작
+function todayLine() {
+  const t = days[key(TODAY)];
+  if (noData()) return '<div class="today" style="color:var(--kptu-muted)">아직 안 들어왔어요</div>';
+  const dist = partial() ? '–' : km(t.m), mn = partial() ? '–' : '운동 ' + t.min + '분';
+  if (state.look === 'B') return `<div class="today big"><span class="n1">${fmt(t.steps)}걸음</span> <span class="rest">· ${dist} · ${mn}</span></div>`;
+  return `<div class="today"><span class="n">${fmt(t.steps)}</span>걸음 · ${dist} · ${mn}</div>`;
+}
+function spark() {
+  const f = state.metric, vals = [];
+  for (let i = 13; i >= 0; i--) { const d = new Date(TODAY); d.setDate(d.getDate() - i); vals.push(days[key(d)][f]); }
+  const max = Math.max(...vals, f === 'steps' ? GOAL : 0);
+  const bars = vals.map((v, i) => `<i class="${i === 13 ? 'now' : (f === 'steps' && v >= GOAL ? 'hit' : '')}" style="height:${Math.round(v / max * 100)}%"></i>`).join('');
+  const goal = f === 'steps' ? `<span class="goal" style="bottom:${Math.round(GOAL / max * 100)}%"></span>` : '';
+  const sw = state.mx === 'three' ? `<div class="metric">${[['steps', '걸음'], ['m', '거리'], ['min', '운동 시간']].map(([k, l]) => `<button data-m="${k}" class="${state.metric === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : '';
+  return sw + `<div class="spk">${goal}${bars}</div>`;
+}
+function walkCard() {
+  const ws = weekStartOffset();
+  const src = state.st === 'pc' ? '삼성 헬스' : (noData() ? '' : '삼성 헬스');
+  let cmp = '', extra = '', sp = '';
+  if (!noData()) {
+    cmp = `<div class="cmp">이번 주 하루 평균 ${fmt(avg(0, ws + 1, 'steps'))} · 지난주 ${fmt(avg(ws + 1, 7, 'steps'))} · 30일 ${fmt(avg(0, 30, 'steps'))}</div>`;
+    sp = spark();
+  }
+  if (state.st === 'ask') extra = '<div class="line">걸음·거리·운동 기록을 폰에서 읽어요 <a data-act="allow">허용</a></div>';
+  if (state.st === 'deny') extra = '<div class="line">폰 건강 자료 읽기가 꺼져 있어요 <a data-act="settings">설정 열기</a></div>';
+  if (state.st === 'part') extra = '<div class="line">거리·운동 시간 읽기는 꺼져 있어요 <a data-act="settings">설정 열기</a></div>';
+  if (state.st === 'nosh') extra = '<div class="line">삼성 헬스에서 Health Connect 연결을 켜 주세요 <a data-act="how">순서 보기</a></div>';
+  return `<div class="card" data-act="open"><div class="h"><b>걷기</b><span class="tag">${esc(src)}</span></div>${todayLine()}${cmp}${sp}${extra}</div>`;
+}
+function otherCard(name, info, hits) {
+  return `<div class="card"><div class="h"><b>${name}</b><span class="tag">${info}</span></div><div class="dots">${hits.map(h => `<i class="${h ? 'y' : ''}"></i>`).join('')}</div><div class="cmp">이번 주 ${hits.slice(-7).filter(Boolean).length}/7 · 지난주 4/7 · 30일 18번</div></div>`;
+}
+function renderList() {
+  document.getElementById('top').innerHTML = '<span>꾸준히</span>';
+  const h1 = [1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 1, 1], h2 = [0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1];
+  document.getElementById('body').innerHTML = walkCard() + otherCard('스트레칭', '매일', h1) + otherCard('물 2L', '매일', h2)
+    + (state.st === 'pc' ? '<div class="sum">PC에서는 폰 앱이 보낸 숫자만 보여요.</div>' : '');
+}
+function renderDetail() {
+  const [y, mo] = state.ym;
+  document.getElementById('top').innerHTML = `<button class="back" data-act="back" aria-label="뒤로">‹</button><span>걷기</span><button class="more" data-act="menu" aria-label="더보기">⋯</button>`
+    + (state.menu ? '<div class="menu"><div>목표 바꾸기 (7,000걸음)</div><div>다시 가져오기</div><div>삭제</div></div>' : '');
+  const first = new Date(y, mo, 1), lead = (first.getDay() + 6) % 7, n = new Date(y, mo + 1, 0).getDate();
+  let cells = ['월', '화', '수', '목', '금', '토', '일'].map(w => `<div class="wd">${w}</div>`).join('');
+  for (let i = 0; i < lead; i++) cells += '<div class="d empty"></div>';
+  let tot = 0, cnt = 0;
+  for (let d = 1; d <= n; d++) {
+    const dt = new Date(y, mo, d), k = key(dt), v = days[k], fut = dt > TODAY;
+    if (v && !fut) { tot += v.steps; cnt++; }
+    cells += `<div class="d ${fut ? 'fut' : ''} ${v && v.steps >= GOAL ? 'hit' : ''} ${k === state.sel ? 'sel' : ''}" data-day="${fut || !v ? '' : k}"><div class="dn">${d}</div><div class="v">${v && !fut ? short(v.steps) : ''}</div></div>`;
+  }
+  const v = days[state.sel];
+  const [sy, sm, sd] = state.sel.split('-').map(Number);
+  let dayBox = '';
+  if (v) {
+    const tag = v.edited.length ? '<span class="tag fix">고침</span>' : '<span class="tag">삼성 헬스</span>';
+    dayBox = `<div class="day"><div class="r"><span>${sm}월 ${sd}일 · <b style="font-weight:500">${fmt(v.steps)}걸음</b> · ${partial() ? '–' : km(v.m)} · ${partial() ? '–' : '운동 ' + v.min + '분'}</span>${tag}${state.edit ? '' : '<button data-act="edit">고치기</button>'}</div>`
+      + (state.edit ? `<div class="ed">걸음 <input id="e1" inputmode="numeric" value="${v.steps}"> km <input id="e2" inputmode="decimal" value="${(v.m / 1000).toFixed(1)}"> 분 <input id="e3" inputmode="numeric" value="${v.min}"><button class="btn" data-act="save">저장</button></div>` : '')
+      + '</div>';
+  }
+  document.getElementById('body').innerHTML = `<div class="mon"><button data-act="prev" aria-label="이전 달">‹</button><span>${y}년 ${mo + 1}월</span><button data-act="next" aria-label="다음 달">›</button></div><div class="cal" id="cal">${cells}</div>${dayBox}<div class="sum">이 달 ${fmt(tot)}걸음 · 하루 평균 ${fmt(cnt ? Math.round(tot / cnt) : 0)}</div>`;
+}
+function render() { state.view === 'list' ? renderList() : renderDetail(); }
+
+document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  state[seg.dataset.k] = b.dataset.v; if (seg.dataset.k === 'mx' && b.dataset.v === 'one') state.metric = 'steps';
+  render();
+}));
+document.getElementById('ph').addEventListener('click', e => {
+  const m = e.target.closest('[data-m]'); if (m) { e.stopPropagation(); state.metric = m.dataset.m; render(); return; }
+  const a = e.target.closest('[data-act]');
+  const dd = e.target.closest('[data-day]');
+  if (dd && dd.dataset.day) { state.sel = dd.dataset.day; state.edit = false; render(); return; }
+  if (!a) { if (state.menu) { state.menu = false; render(); } return; }
+  const act = a.dataset.act;
+  if (['allow', 'settings', 'how'].includes(act)) { e.stopPropagation(); alert({ allow: '(시안) Health Connect 권한 화면이 열립니다', settings: '(시안) Health Connect의 이 앱 설정이 열립니다', how: '(시안) 삼성 헬스 → 설정 → Health Connect 순서가 접힌 줄로 열립니다' }[act]); return; }
+  if (act === 'open') { state.view = 'detail'; state.menu = false; state.edit = false; history.pushState({ d: 1 }, ''); }
+  if (act === 'back') { history.back(); return; }
+  if (act === 'menu') { state.menu = !state.menu; }
+  if (act === 'prev' || act === 'next') { let [y, mo] = state.ym; mo += act === 'next' ? 1 : -1; if (mo < 0) { mo = 11; y--; } if (mo > 11) { mo = 0; y++; } if (new Date(y, mo, 1) > TODAY) return; state.ym = [y, mo]; }
+  if (act === 'edit') state.edit = true;
+  if (act === 'save') {
+    const v = days[state.sel], n1 = +document.getElementById('e1').value, n2 = Math.round(+document.getElementById('e2').value * 1000), n3 = +document.getElementById('e3').value;
+    if (n1 !== v.steps) v.edited.push('steps'); if (n2 !== v.m) v.edited.push('m'); if (n3 !== v.min) v.edited.push('min');
+    v.steps = n1 || 0; v.m = n2 || 0; v.min = n3 || 0; state.edit = false;
+  }
+  render();
+});
+window.addEventListener('popstate', () => { state.view = 'list'; state.menu = false; render(); });
+// 달력 좌우 밀기 = 달 이동(달력 영역 안에서만)
+let sx = null;
+document.getElementById('body').addEventListener('touchstart', e => { if (e.target.closest('#cal')) sx = e.touches[0].clientX; }, { passive: true });
+document.getElementById('body').addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 50) document.querySelector(`[data-act="${dx < 0 ? 'next' : 'prev'}"]`)?.click(); });
+render();
+</script>
+</body></html>
