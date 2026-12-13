@@ -161,6 +161,7 @@
 | RC9-02 | 폴드 접힘·펼침 폭을 모두 확인하고, 펼침은 폴드 기준 배치를 따른다(접힌 화면은 폰 그대로) | 4 | #3948 #3951 #3949 #4195 | Z3, design-decisions 'FILES-폴드나무목록' | `standard-interactions.spec.mjs`(Z3), `fold-bottom-bar-wide.spec.mjs`, `home-fold-two-cols.spec.mjs` |
 | RC9-01 | 자판이 올라와도 입력 칸 초점이 유지되고 칸이 자판 위에 보인다 | 2 | #4101 #4102 | Z4 | `ui-keyboard-cover.spec.mjs`, `read-memo-keyboard.spec.mjs`, `ui-keyboard-tabbar.spec.mjs` |
 | RC9-03 | 폰 앱(웹뷰)은 웹과 따로 확인한다: 클립보드 사진 붙여넣기, 다른 앱으로 공유, 폰 앱을 고치면 판 번호 올림 | 3 | #3639(열림) #4196 #3960 | — | `note-publish.spec.mjs`(공유) — **폰 앱 클립보드 사진은 시험 없음(요청 #3639 진행 중)** |
+| RC9-06 | 폴드 펼침 홈처럼 두 칸으로 놓는 화면은 칸마다 자리를 정하지 않는다 — 보이는 칸을 읽는 순서대로 줄마다 두 칸씩 짝짓고(짝 없는 마지막 칸은 전체 폭) 칸이 더해지거나 빠져도 그대로다. 새 칸은 칸 목록(`HOME_CELLS`)에 한 줄만 더한다. 확인: 폭 690·884·1024·1199, 칸이 있는 날·없는 날, 한쪽 칸이 길 때 다른 쪽이 크게 빔(오른쪽만 비는 모양) | 2 | #3949(재발) #3953 | design-decisions 'FHM1' | `home-cells.test.mjs`(칸 수별 짝짓기), `home-fold-forget-place.spec.mjs`(줄마다 위끝·폭·빈 곳 한도·칸 수 바꾼 뒤) |
 | RC9-05 | 계정 메뉴·[메뉴] 창 구성은 폰·폴드·PC가 같다 | 2 | #4123 #3638 | design-decisions 'UI-설정화면' | `home-mobile-navigation.spec.mjs`, `settings-view.spec.mjs` |
 | RC9-04 | 쓰지 않는 기능은 PC·폰 웹·폰 앱에서 단추·띠·설정·권한까지 모두 지운다 | 1 | #3872 | AGENTS 4절 | `recording-removed.spec.mjs` |
 

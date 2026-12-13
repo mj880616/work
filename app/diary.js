@@ -32,7 +32,7 @@ import {fillPhotos} from './note-body.js';
 import {plainToDocKeep} from './ed-markdown.mjs';
 // JOURNAL-일기목록: [달력 / 목록] 바꾸기. 목록 칸은 diary-list.js가 그리고, 고른 보기는 서버(view_prefs.diary_view)에 기억한다(기기 저장 없음).
 import {createDiaryList} from './diary-list.js';
-import {doneLine, inDiaryPhoto} from './diary-list-model.mjs';
+import {inDiaryPhoto} from './diary-list-model.mjs';
 import {viewPrefs} from './view-prefs.js';
 import {iconHtml} from './tree-icons.js';
 import {photoContextLine} from './diary-context-model.mjs';
@@ -111,21 +111,7 @@ registerScreenFind('diary', {label:'하루 기록에서 찾기',
   marks:'#diaryRoot [data-diary-lv-body] .diary-lv-row',
   apply:(raw, {again} = {}) => { findText = String(raw ?? ''); listView.setQuery(findText, {again}); if (findText.trim() && viewMode() !== 'list') { chosenView = 'list'; renderList(); } }});
 
-// JOURNAL-오늘한일달력 (S50-29, 요청함 11/02 13:17 덧붙임): 일기를 안 쓴 날도 그날 '오늘 한 일'이 있으면 달력 칸에 빈 동그라미, 이 달 목록에
-// 그 날짜 줄('한 일 · 첫 줄')이 나온다. 홈에서 넣은 같은 자료를 읽기만(work-day-lines.js readDoneBetween — 두 벌 저장 없음, 메모리에만).
-// 못 읽으면 일기만 그대로 그린다(안내를 더하지 않는다). 그날을 누르면 그날 창의 '오늘 한 일' 칸(paintDone)이 줄을 보인다.
-let doneMonth = {key:'', days:new Map()};
-const doneOf = day => (doneMonth.key === monthKey() ? doneMonth.days.get(day) : null) || [];
-const doneSign = days => JSON.stringify([...days].sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
-function loadDoneMonth(run, key) {
-  const first = `${cursor.year}-${String(cursor.month + 1).padStart(2, '0')}-01`, last = seoulDateKey(seoulDate(cursor.year, cursor.month + 1, 0));
-  import('./work-day-lines.js').then(m => m.readDoneBetween(first, last, rt)).then(days => {
-    if (!days || !current(run) || key !== monthKey()) return;
-    const same = doneMonth.key === key && doneSign(doneMonth.days) === doneSign(days);
-    doneMonth = {key, days};
-    if (!same && !edit) renderMonth();
-  }).catch(() => {});
-}
+// DAY-합치기(요청 4273): '오늘 한 일'의 원본이 하루 기록 자체가 되어, 달력·목록·그날 창에 따로 붙이던 '오늘 한 일' 읽기 칸은 없앴다.
 let monthSign = '';
 function renderMonth() {
   $('[data-diary-title]').textContent = `${cursor.year}년 ${cursor.month + 1}월`;
@@ -134,11 +120,11 @@ function renderMonth() {
   const info = [];
   for (let n = 1; n <= total; n++) {
     const day = seoulDateKey(addSeoulDays(first, n - 1)), row = rows.get(day), photos = diaryPhotos(row), odDay = odShown()?.days[day] || [];
-    info.push({n, day, row, photos, text: !!diaryText(row), od: odDay.length, done: doneOf(day).length, photo: photos[0] ? `${row.id}:${photos[0].drive_file_id}` : ''});
+    info.push({n, day, row, photos, text: !!diaryText(row), od: odDay.length, photo: photos[0] ? `${row.id}:${photos[0].drive_file_id}` : ''});
   }
   // 달력은 일기·원드라이브·'오늘 한 일'이 따로따로 도착할 때마다 다시 그리라는 부름을 받는다. 그릴 내용이 지금 칸과 같으면 칸을 갈지 않는다 —
   // 누르려던 칸·그 칸의 사진이 같은 모양 새 칸으로 바뀌어 떨어져 나가지 않게(S51-19). 고른 날 표시는 selectDay·closeDetail이 칸에서 바로 맞춘다.
-  const sign = JSON.stringify([lead, today, selected, info.map(i => [i.day, !!i.row, i.photo, i.photos.length, i.text, i.od, i.done])]);
+  const sign = JSON.stringify([lead, today, selected, info.map(i => [i.day, !!i.row, i.photo, i.photos.length, i.text, i.od])]);
   if (sign !== monthSign || days.childElementCount !== lead + total) {
     monthSign = sign;
     // 칸을 다시 만들 때도 칸의 사진은 같은 일기·같은 파일이면 앞서 만든 사진 칸을 옮겨 쓴다 — 새 사진 칸을 만들면 떨어져 나간 옛 칸도
@@ -146,12 +132,12 @@ function renderMonth() {
     const shownPhotos = new Map([...days.querySelectorAll('.diary-cell > .diary-photo[data-diary-cell-photo]')].map(el => [el.dataset.diaryCellPhoto, el]));
     const cells = [];
     for (let i = 0; i < lead; i++) cells.push(Object.assign(document.createElement('span'), {className:'diary-cell diary-blank'}));
-    for (const {n, day, row, photos, text, od, done, photo} of info) {
+    for (const {n, day, row, photos, text, od, photo} of info) {
       const cell = document.createElement('button');
       cell.type = 'button'; cell.className = 'diary-cell'; cell.dataset.diaryDay = day;
       if (day === today) { cell.setAttribute('aria-current', 'date'); cell.classList.add('ds-today'); }
       cell.setAttribute('aria-pressed', String(selected === day)); cell.classList.toggle('ds-day-sel', selected === day);
-      cell.setAttribute('aria-label', `${shortDay(day)}${photos.length ? `, 사진 ${photos.length}장` : text ? ', 글' : ''}${od ? `, 원드라이브 사진 ${od}장` : ''}${done ? `, 한 일 ${done}줄` : ''}`);
+      cell.setAttribute('aria-label', `${shortDay(day)}${photos.length ? `, 사진 ${photos.length}장` : text ? ', 글' : ''}${od ? `, 원드라이브 사진 ${od}장` : ''}`);
       if (photo) {
         cell.classList.add('has-photo');
         let box = shownPhotos.get(photo);
@@ -161,7 +147,6 @@ function renderMonth() {
       }
       const num = document.createElement('span'); num.className = day === today ? 'diary-num ds-day-num ds-today-num' : 'diary-num ds-day-num'; num.textContent = String(n); cell.append(num);
       if (!photos.length && text) { const dot = document.createElement('span'); dot.className = 'diary-dot'; dot.dataset.diaryDot = ''; cell.append(dot); }
-      else if (!row && done) { const dot = document.createElement('span'); dot.className = 'diary-dot diary-dot-done'; dot.dataset.diaryDoneDot = ''; cell.append(dot); }
       if (od) { const dot = document.createElement('span'); dot.className = 'diary-dot diary-dot-od'; dot.dataset.diaryOdDot = ''; cell.append(dot); }
       cells.push(cell);
     }
@@ -207,24 +192,21 @@ function openFromList(day) {
 }
 function renderList() {
   const listMode = applyView();
-  const doneDays = doneMonth.key === monthKey() ? [...doneMonth.days.keys()].filter(day => !rows.get(day)) : [];
-  const days = [...new Set([...rows.keys()].filter(day => monthOf(day) === monthKey() && rows.get(day)).concat(doneDays))].sort().reverse();
+  const days = [...rows.keys()].filter(day => monthOf(day) === monthKey() && rows.get(day)).sort().reverse();
   list.hidden = listMode || !!selected || !!edit || !days.length;
   list.replaceChildren(...days.map(day => {
     const row = rows.get(day), item = document.createElement('button');
     item.type = 'button'; item.className = 'diary-list-item'; item.dataset.diaryListDay = day;
     const date = document.createElement('b'), line = document.createElement('span');
-    date.textContent = shortDay(day); line.textContent = row ? firstLine(row) : doneLine(doneOf(day));
-    if (!row) { item.dataset.diaryListDone = ''; line.className = 'is-done'; }
+    date.textContent = shortDay(day); line.textContent = firstLine(row);
     item.append(date, line); return item;
   }));
 }
 // quiet = 연 화면 유지(PERF-첫로딩, first-load.md 12절): 다 그린 같은 달로 돌아오면 보던 달력·열린 날을 그대로 두고,
 // 뒤에서 이 달 일기를 다시 읽어 바뀐 것이 있을 때만 다시 그린다(기다림 표시 없음). 탭 메모리뿐.
 async function loadMonth({force = false, quiet = false} = {}) {
-  if (!force && loadedMonth === monthKey()) { renderMonth(); if (quiet) { void refreshMonth(); loadDoneMonth(epoch, monthKey()); } return; }
+  if (!force && loadedMonth === monthKey()) { renderMonth(); if (quiet) void refreshMonth(); return; }
   const run = ++epoch, key = monthKey();
-  loadDoneMonth(run, key);
   status.innerHTML = waitInlineHtml(); $('[data-diary-retry]').hidden = true;
   rows = new Map(); odMonth = null; starSet = new Set(); starsState = 'loading'; renderMonth();
   loadOd(run, key, force);
@@ -269,20 +251,6 @@ function writePlace() {
   const t = seoulParts(new Date()), month = `${cursor.year}-${String(cursor.month + 1).padStart(2, '0')}`;
   window.KPTURouter?.setPlace?.('diary', {day:selected || (t.year === cursor.year && t.month === cursor.month ? null : month)});
 }
-// JOURNAL-오늘한일업무개인: 그날 '오늘 한 일' 줄을 그날 보기·쓰기 창에도 보인다(홈에서 넣은 같은 자료를 읽기만, work-day-lines.js —
-// 두 벌 저장 없음, 일기가 없는 날도). 날짜를 고를 때·쓰기 창을 열 때 한 번 읽고, 다시 그릴 때는 읽은 것을 쓴다(메모리에만).
-let doneRead = {key:'', p:null};
-function paintDone(slot, day, {fresh = false} = {}) {
-  if (!slot || !day) return;
-  const key = `${owner}|${day}`;
-  if (fresh || doneRead.key !== key || !doneRead.p) doneRead = {key, p:import('./work-day-lines.js').then(m => m.readDayDone(day, rt).then(lines => ({m, lines})))};
-  const p = doneRead.p;
-  p.then(({m, lines}) => {
-    if (!slot.isConnected || doneRead.p !== p) return;
-    const section = m.dayDoneSection(day, lines);
-    slot.replaceChildren(...(section ? [section] : []));
-  }).catch(() => {});
-}
 // UI-PC손맛묶음(S56-52, 요청함 11/10 "우클릭: 일기 날짜 칸"): PC 달력 날짜 칸 우클릭 = 그날을 고르고(왼쪽 누름과 같은 selectDay) 그날 상세 ⋯ 메뉴를
 // 누른 자리에 연다(상세 우클릭과 같은 메뉴·같은 공용 열기, context-menu.js openAt). 글·사진 없는 날은 그날 상세([일기 쓰기])만 연다. 브라우저 메뉴는 폰 폭·터치·Shift 등 공용 규칙 그대로.
 days.addEventListener('contextmenu', e => {
@@ -298,7 +266,6 @@ days.addEventListener('contextmenu', e => {
   window.KPTUContextMenu.openAt(more, e.clientX || Math.round(r.left + r.width / 2), e.clientY || Math.round(r.bottom));
 });
 function selectDay(day, {focus = false} = {}) {
-  doneRead = {key:'', p:null};
   selected = day; source = 'all'; refreshScreenFind(); // 그날 창 = 목록 없음 → 맨 위 찾기 칸 꺼짐
   days.querySelectorAll('[data-diary-day]').forEach(cell => { const on = cell.dataset.diaryDay === day; cell.setAttribute('aria-pressed', String(on)); cell.classList.toggle('ds-day-sel', on); });
   renderDetail();
@@ -342,10 +309,9 @@ function renderDetail() {
   sendWhere(longDay(selected));
   const row = rows.get(selected), text = diaryText(row), hasPhotos = dayItems(selected, row, odShown()).length + phoneShown(selected).length > 0;
   detail.hidden = false; list.hidden = true; if (!allHost.hidden) listView.hide();
-  detail.innerHTML = `<div class="diary-panel-head"><span class="diary-head-ends">${row || hasPhotos ? detailMenuHtml() : ''}<button type="button" class="icon-btn" data-diary-detail-close aria-label="날짜 닫기">×</button></span></div><div class="diary-done" data-diary-done></div>${row || hasPhotos ? `<div class="diary-photo-bar"><div class="diary-source ds-seg" role="group" aria-label="사진 보기"><button type="button" class="ds-seg-btn" data-diary-source="all" aria-pressed="${source === 'all'}">전체</button><button type="button" class="ds-seg-btn" data-diary-source="star" aria-pressed="${source === 'star'}">별표</button></div>${SIZE_BUTTONS}</div><div data-diary-photos></div>${hasPhotos ? '<div class="diary-ctx-slot" data-diary-context-slot></div>' : ''}` : ''}${row ? `${text ? `<div class="diary-text${diaryHasDoc(row) ? ' is-doc' : ''}" data-diary-text-view>${diaryHasDoc(row) ? '' : esc(text)}</div>` : ''}<div class="diary-actions"><button type="button" class="secondary" data-diary-edit>수정</button><button type="button" class="secondary diary-danger" data-diary-delete>하루 기록 삭제</button></div>` : emptyHtml('하루 기록 없음')}`;
+  detail.innerHTML = `<div class="diary-panel-head"><span class="diary-head-ends">${row || hasPhotos ? detailMenuHtml() : ''}<button type="button" class="icon-btn" data-diary-detail-close aria-label="날짜 닫기">×</button></span></div>${row || hasPhotos ? `<div class="diary-photo-bar"><div class="diary-source ds-seg" role="group" aria-label="사진 보기"><button type="button" class="ds-seg-btn" data-diary-source="all" aria-pressed="${source === 'all'}">전체</button><button type="button" class="ds-seg-btn" data-diary-source="star" aria-pressed="${source === 'star'}">별표</button></div>${SIZE_BUTTONS}</div><div data-diary-photos></div>${hasPhotos ? '<div class="diary-ctx-slot" data-diary-context-slot></div>' : ''}` : ''}${row ? `${text ? `<div class="diary-text${diaryHasDoc(row) ? ' is-doc' : ''}" data-diary-text-view>${diaryHasDoc(row) ? '' : esc(text)}</div>` : ''}<div class="diary-actions"><button type="button" class="secondary" data-diary-edit>수정</button><button type="button" class="secondary diary-danger" data-diary-delete>하루 기록 삭제</button></div>` : emptyHtml('하루 기록 없음')}`;
   syncDetailTitle();
   fillDetailMenu(row, hasPhotos);
-  paintDone(detail.querySelector('[data-diary-done]'), selected);
   const view = detail.querySelector('[data-diary-text-view]');
   // S67-20 본문 사진: 글 안 사진은 노트와 같은 길(fillPhotos — 그 일기 첨부의 본인 전용 사진 보기)로 글 안에만 그린다.
   if (view && diaryHasDoc(row)) { view.replaceChildren(renderDoc(row.doc, null, {videos: true})); fillPhotos(view, row, {rt}); paintDiaryWaits(); }
@@ -748,14 +714,12 @@ function renderEditor(message = '') {
   // 그 옆에 작은 [📷 사진 0/20]. 글 칸도 이름표 없이 편집기만. 아래 줄은 오른쪽에 [취소](작은 버튼)·[저장](진한 버튼 하나).
   editor.innerHTML = `<div class="diary-panel-head"><h3 id="diaryEditorTitle" tabindex="-1">${row ? '하루 기록 수정' : '하루 기록 쓰기'}</h3><span class="diary-head-ends"><button type="button" class="icon-btn" data-diary-editor-close aria-label="하루 기록 창 닫기">×</button></span></div>
 <div class="diary-edit-top"><input type="date" data-diary-date value="${esc(day)}" min="2000-01-01" max="2100-12-31" aria-label="하루 기록 날짜"${dateLocked() ? ' disabled' : ''}><input id="diaryPhotoInput" class="a11y-only" type="file" accept="image/*" multiple tabindex="-1" aria-hidden="true" data-diary-input><button type="button" class="secondary diary-photo-pick" data-diary-pick aria-controls="diaryPhotoInput" aria-label="사진 선택, ${count}장 / 최대 ${DIARY_MAX_PHOTOS}장"${full ? ' disabled' : ''}>${iconHtml('camera')} 사진 <span data-diary-count>${count}/${DIARY_MAX_PHOTOS}</span></button></div>
-<div class="diary-done" data-diary-done></div>
 <div class="diary-thumbs" data-diary-thumbs></div>
 <div data-diary-uploads hidden></div>
 <div class="diary-doc"><div data-diary-doc-slot></div></div>
 <p class="diary-editor-status" data-diary-editor-status role="status" aria-live="polite"></p>
 <div class="diary-actions save-row save-row-sticky">${row ? '<button type="button" class="danger" data-diary-delete>삭제</button>' : ''}<button type="button" class="secondary" data-diary-editor-close>취소</button><button type="button" class="primary" data-diary-save data-enter-save-submit>저장</button></div>`;
   editor.querySelector('[data-diary-doc-slot]').replaceWith(edit.host);
-  paintDone(editor.querySelector('[data-diary-done]'), day);
   const thumbs = editor.querySelector('[data-diary-thumbs]');
   // Each photo has a one-line optional comment under it (max 200 chars), typed text kept in edit state across redraws.
   const commentInput = (value, label, attribute, key) => {
@@ -1135,7 +1099,6 @@ async function changeDay(day) {
   if (edit?.createdHere && day) return moveMadeDay(day);
   if (!edit || edit.row || !day) return;
   edit.day = day;
-  paintDone(editor.querySelector('[data-diary-done]'), day);
   let existing = rows.get(day) || null;
   if (!existing) { try { existing = await readDiaryDay(day, rt); } catch { existing = null; } }
   if (!edit || edit.day !== day) return;
@@ -1153,7 +1116,7 @@ async function moveMadeDay(day) {
     const moved = await moveDiaryDay(fresh, day, rt);
     if (edit !== session) return;
     session.row = moved; session.day = moved.journal_day;
-    paintDone(editor.querySelector('[data-diary-done]'), session.day); setEditorStatus('');
+    setEditorStatus('');
   } catch (error) { back(error?.message && !error.status ? error.message : '날짜를 바꾸지 못했어요. 다시 시도해 주세요.'); }
 }
 // A typed text is kept: appended below the day's saved text.
@@ -1495,7 +1458,7 @@ window.addEventListener('kptu:session-changed', () => {
   closeViewer({fromBack:true, restore:false});
   stopOdSync(); odSyncState.done = false; od = {...OD_NONE}; odStatusFlight = null; odMonth = null; odSettings.setOpen(false); odSettings.drop(); odMessage = ''; odFault = false; odShowChosen = null; starSet = new Set(); starsState = 'loading'; clearOdPhotoCache(); renderOdPanel();
   if (edit) { releasePending(); dropField(); edit = null; editor.hidden = true; editor.replaceChildren(); cal.hidden = false; $('.diary-head').hidden = false; $('[data-diary-new]').hidden = false; status.hidden = false; }
-  editLayer = null; dayLayer = null; selected = null; sendWhere(null); detail.hidden = true; rows = new Map(); loadedMonth = ''; doneMonth = {key:'', days:new Map()}; chosenView = null; lastListDay = null; listView.hide(); listView.reset(); renderMonth();
+  editLayer = null; dayLayer = null; selected = null; sendWhere(null); detail.hidden = true; rows = new Map(); loadedMonth = ''; chosenView = null; lastListDay = null; listView.hide(); listView.reset(); renderMonth();
 });
 function enter() {
   // S67-23: 잠금을 풀고 돌아왔다 — 붙들어 둔 수정 창을 그대로 보인다(뒤로가기가 다시 이 창을 닫게 겹만 새로 연다).
