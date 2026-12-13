@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>눌러 보는 시안 — 습관 식사 칸 (누를 때만 입력칸)</title>
+<!-- MEALUI(요청 #4344): 가짜 자료만. 기기 저장 없음(화면 안 변수만). 값은 app/theme-tokens.css 기본 테마·app/journal.css 습관 칸(.hrp-meal-*)을 본뜸. -->
+<style>
+:root{
+  --kptu-bg:#f3f1ea;--kptu-surface:#fffefa;--kptu-surface-subtle:#f7f5ee;--kptu-ink:#2a2a23;--kptu-muted:#6e6c60;--kptu-faint:#8f8c7f;
+  --kptu-border:#e2ddd0;--kptu-border-strong:#cfc8b6;--kptu-primary:#22262b;--kptu-primary-soft:#e7e5df;--kptu-on-primary:#f3f1ea;
+  --kptu-danger:#b42318;--kptu-danger-soft:#fdecea;
+  --ds-text-row:13px;--ds-text-meta:12px;--ds-tab-text:11px;--ds-text-title:18px;
+  --ds-line-width:.5px;--ds-line:var(--kptu-border-strong);--ds-radius-box:12px;--ds-radius-control:8px;
+  --ds-field-height:28px;--ds-compact-height:32px;--ds-compact-height-sm:28px;--ds-button-gap:8px;--ds-row-pad-x:12px;--ds-gap-pane:10px;
+  --ds-weight-medium:500;--ds-weight-strong:600;
+  --ds-kind-journal-soft:#e3f1e6;--ds-kind-journal-ink:#2a6537;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#dcd8cc;font:var(--ds-text-row)/1.45 system-ui,-apple-system,"Noto Sans KR",sans-serif;color:var(--kptu-ink)}
+button{font:inherit;color:inherit}
+/* ── 시안 조작 막대(앱 아님) ── */
+.mk{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:6px 10px;background:#2b2f36;color:#fff;font-size:12px}
+.mk b{font-weight:600}.mk .g{display:inline-flex;gap:2px;align-items:center}
+.mk button{border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:6px;padding:3px 8px;cursor:pointer}
+.mk button[aria-pressed="true"]{background:#fff;color:#2b2f36}
+.mk .tip{color:#c9ccd1;flex-basis:100%;font-size:11px}
+.stage{display:flex;justify-content:center;padding:10px 0 30px}
+.fit{transform-origin:top center}
+/* ── 앱 틀 ── */
+.dev{position:relative;background:var(--kptu-bg);overflow:hidden;border-radius:14px;box-shadow:0 1px 6px #0003;display:flex;flex-direction:column}
+.dev[data-w="fill"]{border-radius:0;box-shadow:none}
+.top{display:flex;align-items:center;gap:8px;height:44px;padding:0 var(--ds-row-pad-x);background:var(--kptu-surface);border-bottom:var(--ds-line-width) solid var(--ds-line)}
+.top h1{margin:0;font-size:15px;font-weight:var(--ds-weight-strong)}
+.top small{color:var(--kptu-muted);font-size:var(--ds-text-meta)}
+.body{flex:1;display:flex;min-height:0}
+.side{display:none;width:200px;flex:none;padding:10px 8px;background:var(--kptu-surface);border-right:var(--ds-line-width) solid var(--ds-line)}
+.side a{display:block;padding:6px 10px;border-radius:6px;color:var(--kptu-ink);text-decoration:none;font-size:13px}
+.side a.on{background:var(--kptu-primary-soft);font-weight:500}
+.main{flex:1;overflow:auto;padding:var(--ds-gap-pane);min-width:0}
+.cols{display:grid;gap:var(--ds-gap-pane)}
+.ghost{background:var(--kptu-surface);border:var(--ds-line-width) solid var(--ds-line);border-radius:var(--ds-radius-box);padding:8px var(--ds-row-pad-x);color:var(--kptu-faint);font-size:var(--ds-text-meta)}
+.ghost i{display:block;height:8px;margin:7px 0;border-radius:4px;background:var(--kptu-surface-subtle);font-style:normal}
+.tabs{display:flex;height:52px;flex:none;background:var(--kptu-surface);border-top:var(--ds-line-width) solid var(--ds-line)}
+.tabs span{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:var(--ds-tab-text);color:var(--kptu-muted)}
+.tabs span i{font-style:normal;font-size:16px;line-height:1}
+.tabs span.on{color:var(--kptu-primary);font-weight:600}
+.dev[data-lay="pc"] .side{display:block}.dev[data-lay="pc"] .tabs{display:none}
+.dev[data-lay="pc"] .cols{grid-template-columns:minmax(0,1fr) 440px;align-items:start}
+/* ── 습관 칸 ── */
+.card{background:var(--kptu-surface);border:var(--ds-line-width) solid var(--ds-line);border-radius:var(--ds-radius-box);padding:2px var(--ds-row-pad-x) 4px}
+.hd{display:flex;align-items:center;gap:6px;min-height:var(--ds-compact-height)}
+.hd .t{font-size:var(--ds-text-meta);font-weight:var(--ds-weight-medium);color:var(--ds-kind-journal-ink)}
+.hd .r{margin-left:auto;font-size:var(--ds-text-meta);color:var(--kptu-muted);font-variant-numeric:tabular-nums}
+.ib{border:0;background:none;padding:0 4px;min-width:24px;height:24px;border-radius:6px;color:var(--kptu-muted);cursor:pointer;font-size:var(--ds-text-meta)}
+.ib:hover,.ib:focus-visible{background:var(--kptu-surface-subtle);color:var(--kptu-ink)}
+.lk{border:0;background:none;padding:0 4px;height:var(--ds-compact-height-sm);color:var(--ds-kind-journal-ink);cursor:pointer;font-size:var(--ds-text-meta);border-radius:6px}
+.lk:hover{background:var(--ds-kind-journal-soft)}
+/* 목표 대비 */
+.goal{display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;align-items:center;padding:2px 0 6px;font-size:var(--ds-text-meta);font-variant-numeric:tabular-nums;cursor:pointer;border-radius:6px}
+.goal .n{color:var(--kptu-muted)}.goal .v{text-align:right;white-space:nowrap}
+.bar{height:4px;border-radius:2px;background:var(--kptu-surface-subtle);overflow:hidden;box-shadow:inset 0 0 0 .5px var(--kptu-border)}
+.bar>b{display:block;height:100%;background:var(--ds-kind-journal-ink);opacity:.7}
+.bar.over>b{background:var(--kptu-danger);opacity:.8}.v.over em,.n.over{color:var(--kptu-danger)}
+.goal em{font-style:normal;font-size:11px;margin-left:3px}
+.goal.editing{cursor:default;background:var(--kptu-surface-subtle);padding:4px 6px}
+.goal input{width:4.6em;height:24px;margin:0;padding:0 .4em;font:inherit;font-size:var(--ds-text-meta);border:var(--ds-line-width) solid var(--ds-line);border-radius:6px;background:#fff}
+/* 끼니 탭 */
+.ml{display:flex;gap:2px;border-bottom:var(--ds-line-width) solid var(--ds-line)}
+.ml button{flex:1;border:0;background:none;padding:4px 0 5px;font-size:var(--ds-text-meta);color:var(--kptu-muted);border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+.ml button small{font-size:11px;color:var(--kptu-faint);margin-left:2px;font-variant-numeric:tabular-nums}
+.ml button[aria-selected="true"]{color:var(--kptu-ink);font-weight:var(--ds-weight-medium);border-bottom-color:var(--ds-kind-journal-ink)}
+/* 줄 — 읽기 모양 */
+.row{position:relative;display:flex;align-items:center;gap:6px;min-height:36px;padding:3px 0;border-bottom:var(--ds-line-width) solid var(--kptu-border);cursor:pointer;border-radius:4px}
+.row:focus-visible{outline:2px solid var(--ds-kind-journal-ink);outline-offset:-2px}
+.row:hover{background:var(--kptu-surface-subtle)}
+.ph{flex:none;width:28px;height:28px;border-radius:4px;border:0;padding:0;cursor:zoom-in}
+.c0{background:linear-gradient(135deg,#d9b48a,#8a5b3a)}.c1{background:linear-gradient(135deg,#b9c9a0,#5f7a48)}.c2{background:linear-gradient(135deg,#e2c37a,#a0702a)}.c3{background:linear-gradient(135deg,#9bb7c9,#566f7d)}.c4{background:linear-gradient(135deg,#c9a0b9,#7a486a)}
+.tx{flex:1;min-width:0}
+.l1{display:flex;align-items:baseline;gap:6px;min-width:0}
+.nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.am{color:var(--kptu-muted);font-size:var(--ds-text-meta);white-space:nowrap}
+.kc{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kc small{font-size:11px;color:var(--kptu-muted)}
+.l2{font-size:11px;color:var(--kptu-faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+.est{flex:none;font-size:10.5px;line-height:15px;padding:0 4px;border-radius:4px;background:var(--ds-kind-journal-soft);color:var(--ds-kind-journal-ink)}
+.ok{flex:none;font-size:11px;color:var(--ds-kind-journal-ink);animation:fade 1.4s forwards}
+@keyframes fade{0%,60%{opacity:1}100%{opacity:0}}
+.x{flex:none;width:24px;height:24px;border:0;background:none;color:var(--kptu-faint);border-radius:6px;cursor:pointer;font-size:12px}
+.x:hover,.x:focus-visible{background:var(--kptu-danger-soft);color:var(--kptu-danger)}
+/* ②안: 한 줄 */
+.v2 .l1 .mac{font-size:11px;color:var(--kptu-faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 100 auto}.v2 .l1 .nm{flex:0 1 auto;min-width:3.5em}
+.v2 .row{min-height:32px}
+/* 줄 — 입력 모양(누를 때만) */
+.row.open{flex-direction:column;align-items:stretch;gap:4px;cursor:default;background:var(--kptu-surface-subtle);padding:6px;border-radius:8px;border:var(--ds-line-width) solid var(--ds-line)}
+.row.open:hover{background:var(--kptu-surface-subtle)}
+.f1,.f2{display:flex;align-items:center;gap:6px;min-width:0}
+.row.open input,.row.open select{box-sizing:border-box;height:var(--ds-field-height);margin:0;padding:0 .4em;font:inherit;font-size:var(--ds-text-meta);border:var(--ds-line-width) solid var(--ds-line);border-radius:6px;background:#fff;color:var(--kptu-ink);min-width:0}
+.f1 .in-nm{flex:1 1 4em}.f1 select{flex:none;width:6.4em}.f1 .in-q{width:3.6em}
+.f2 label{display:inline-flex;align-items:center;gap:3px;font-size:11px;color:var(--kptu-muted);white-space:nowrap}
+.f2 .in-k{width:4.4em}.f2 .in-m{width:3.4em}
+.f2 .hint{margin-left:auto;font-size:11px;color:var(--kptu-faint)}
+/* 끼니 합계·사진 줄 */
+.sum{display:flex;align-items:center;gap:6px;min-height:var(--ds-compact-height-sm);font-size:var(--ds-text-meta);color:var(--ds-kind-journal-ink);font-variant-numeric:tabular-nums}
+.sum .phs{display:flex;gap:3px;margin-left:auto}.sum .ph{width:22px;height:22px}
+.empty{padding:10px 0;color:var(--kptu-faint);font-size:var(--ds-text-meta)}
+.wait{display:flex;align-items:center;gap:6px;min-height:36px;color:var(--kptu-muted);font-size:var(--ds-text-meta);border-bottom:var(--ds-line-width) solid var(--kptu-border)}
+.wait i{width:28px;height:28px;border-radius:4px;background:var(--kptu-surface-subtle);animation:pulse 1s infinite alternate}
+@keyframes pulse{to{opacity:.4}}
+.foot{display:flex;align-items:center;gap:2px;min-height:var(--ds-compact-height)}
+.foot .sp{flex:1}
+.find{display:flex;flex-direction:column;gap:4px;padding:2px 0 4px}
+.find input{height:var(--ds-field-height);padding:0 .5em;font:inherit;font-size:var(--ds-text-meta);border:var(--ds-line-width) solid var(--ds-line);border-radius:6px}
+.hits{display:flex;flex-wrap:wrap;gap:3px}
+.hits button{border:var(--ds-line-width) solid var(--ds-line);background:var(--kptu-surface);border-radius:999px;height:26px;padding:0 9px;font-size:var(--ds-text-meta);cursor:pointer}
+.hits button small{color:var(--kptu-muted);margin-left:4px}
+/* 음주 */
+.seg{display:inline-flex;border:var(--ds-line-width) solid var(--ds-line);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:none;padding:0 8px;height:22px;font-size:11px;color:var(--kptu-muted);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--kptu-primary-soft);color:var(--kptu-ink);font-weight:500}
+.drow{display:flex;align-items:center;gap:6px;min-height:32px;border-bottom:var(--ds-line-width) solid var(--kptu-border);font-size:var(--ds-text-row)}
+.drow .u{border:0;background:none;padding:0 2px;color:var(--ds-kind-journal-ink);text-decoration:underline dotted;cursor:pointer;font-size:var(--ds-text-meta)}
+/* 알림·사진 크게 */
+.toast{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);background:#2b2f36;color:#fff;border-radius:8px;padding:6px 6px 6px 12px;font-size:12px;display:flex;gap:8px;align-items:center;z-index:30;white-space:nowrap}
+.dev[data-lay="pc"] .toast{bottom:16px}
+.toast button{border:0;background:none;color:#ffd58a;cursor:pointer;font-size:12px}
+.lb{position:absolute;inset:0;background:rgba(0,0,0,.78);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;z-index:40;color:#fff;font-size:12px}
+.lb .big{width:min(86%,520px);aspect-ratio:4/3;border-radius:8px}
+.lb button{border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:6px;padding:4px 12px;cursor:pointer}
+.note{max-width:980px;margin:0 auto;padding:0 12px 24px;color:#4a4840;font-size:12px;line-height:1.6}
+.note b{color:#2a2a23}
+</style></head><body>
+<div class="mk" id="mk">
+  <b>식사 칸 시안</b>
+  <span class="g">안 <button data-v="1" aria-pressed="true">① 두 줄</button><button data-v="2" aria-pressed="false">② 한 줄</button></span>
+  <span class="g">화면 <button data-w="fill" aria-pressed="true">맞춤</button><button data-w="412" aria-pressed="false">폰 412</button><button data-w="344" aria-pressed="false">폴드 344</button><button data-w="1280" aria-pressed="false">PC 1280</button></span>
+  <button id="reset">처음 자료로</button>
+  <span class="tip">줄을 누르면 그 줄만 입력칸 → 바깥·Enter·다른 줄을 누르면 저장(✓). ✕ 지우기(되돌리기). 사진 누르면 크게. 목표 줄을 누르면 목표 고치기. 가짜 자료만, 새로 고치면 처음으로.</span>
+</div>
+<div class="stage"><div class="fit" id="fit"><div class="dev" id="dev" data-w="fill">
+  <div class="top"><h1>홈</h1><small>12월 13일 (일)</small><span style="flex:1"></span><button class="ib" aria-label="찾기">🔍</button><button class="ib" aria-label="더 보기">⋯</button></div>
+  <div class="body">
+    <nav class="side"><a class="on">홈</a><a>일정</a><a>할 일</a><a>노트</a><a>자료실</a><a>더 보기</a></nav>
+    <div class="main"><div class="cols">
+      <div class="ghost">하루 <i></i><i style="width:70%"></i><i style="width:85%"></i></div>
+      <div style="display:flex;flex-direction:column;gap:var(--ds-gap-pane)">
+        <section class="card" id="meal"></section>
+        <section class="card" id="drink"></section>
+      </div>
+    </div></div>
+  </div>
+  <nav class="tabs"><span class="on"><i>⌂</i>홈</span><span><i>▦</i>일정</span><span><i>☑</i>할 일</span><span><i>✎</i>노트</span><span><i>⋯</i>더 보기</span></nav>
+  <div id="ov"></div>
+</div></div></div>
+<div class="note">
+  <b>고를 것</b>: 위 막대에서 ①안(두 줄: 이름·양·kcal / 아래 작은 탄·단·지) ②안(한 줄: 이름·양·kcal·탄/단/지 이어서, 넘치면 말줄임)을 바꿔 보고 고르면 된다.<br>
+  <b>함께 들어간 것</b>(요청 #4344 댓글): [삭제] 글 단추 없이 ✕ 하나 · [+ 항목] 손으로 줄 더하기 · 끼니별 합계 · 양 목록은 음식 단위(½병·1병·2병… + 직접 넣기, 숫자는 양 비율로 다시 계산) · 📷 여러 장(추정 꼬리표) · 줄·끼니 작은 사진(누르면 크게) · 하루 목표 대비(넘김 표시·작은 막대) · 음주 단위 바꾸기(위 단위를 바꾸면 마지막 줄도, 줄 단위 글자를 누르면 그 줄만).
+</div>
+<script>
+'use strict';
+// ── 가짜 자료(화면 안 변수만) ──
+const UNITS={'공기':[.5,1,1.5,2],'그릇':[.5,1,1.5,2],'인분':[.5,1,1.5,2,3],'병':[.5,1,1.5,2,3,4],'개':[1,2,3,4],'조각':[1,2,3],'잔':[1,2,3]};
+const TABLE=[['잡곡밥','공기',310,68,7,1],['미역국','그릇',90,6,6,5],['제육볶음','인분',480,18,32,30],['계란말이','조각',60,1,4,4],['비빔국수','그릇',520,98,13,8],['닭가슴살 샐러드','그릇',260,12,32,9],['바나나','개',95,24,1,0],['요거트','개',110,15,5,3],['김치찌개','그릇',230,10,16,14],['맥주','병',230,18,2,0],['식빵','조각',80,15,3,1],['아메리카노','잔',10,1,0,0]];
+let uid=0;const it=(n,q,o={})=>{const t=TABLE.find(r=>r[0]===n);return {id:++uid,name:n,unit:t[1],qty:q,base:{k:t[2],c:t[3],p:t[4],f:t[5]},est:!!o.est,photo:o.photo??null};};
+function fresh(){uid=0;return {
+  meals:{아침:{photos:[],items:[it('식빵',2),it('요거트',1),it('바나나',1)]},
+         점심:{photos:[0,1],items:[it('비빔국수',1,{est:true,photo:0}),it('계란말이',2,{est:true,photo:1}),it('미역국',1)]},
+         저녁:{photos:[2],items:[it('잡곡밥',1),it('제육볶음',1,{est:true,photo:2}),it('맥주',1.5,{est:true,photo:2})]},
+         간식:{photos:[],items:[]}},
+  goal:{k:2400,c:300,p:60,f:65},
+  drink:{unit:'잔',rows:[{id:1,name:'맥주',qty:2,unit:'잔'},{id:2,name:'맥주',qty:1,unit:'병'}]}};}
+let S=fresh();
+const V={meal:'점심',open:null,draft:null,saved:null,goalOpen:false,find:false,q:'',wait:false,ver:1,toast:null,lb:null};
+const $=s=>document.querySelector(s);
+const r1=v=>Math.round(v*10)/10, fmt=v=>Math.round(v).toLocaleString('ko-KR');
+const val=(x)=>({k:x.base.k*x.qty,c:x.base.c*x.qty,p:x.base.p*x.qty,f:x.base.f*x.qty});
+const qtyTxt=(q,u)=>(q===.5?'½':q%1===.5?Math.floor(q)+'½':String(r1(q)))+u;
+const sum=list=>list.reduce((a,x)=>{const v=val(x);a.k+=v.k;a.c+=v.c;a.p+=v.p;a.f+=v.f;return a;},{k:0,c:0,p:0,f:0});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const findItem=id=>{for(const m in S.meals){const i=S.meals[m].items.findIndex(x=>x.id===id);if(i>=0)return [m,i];}return [null,-1];};
+
+// ── 한 곳에서 그림(칸 하나에 그리는 곳 하나) ──
+function render(){
+  const day=sum(Object.values(S.meals).flatMap(m=>m.items));
+  const g=S.goal, M=S.meals[V.meal];
+  const goalRow=(n,key,unit)=>{const v=day[key],t=g[key],over=v>t;
+    return `<span class="n${over?' over':''}">${n}</span><span class="bar${over?' over':''}" style="display:block" ${over?'':''}><b style="width:${Math.min(100,v/t*100)}%"></b></span><span class="v${over?' over':''}">${key==='k'?fmt(v):r1(v)} / ${key==='k'?fmt(t):t}${unit}${over?`<em>+${key==='k'?fmt(v-t):r1(v-t)} 넘김</em>`:''}</span>`;};
+  const goalHtml=V.goalOpen
+    ? `<div class="goal editing" data-goal-form>${[['kcal','k'],['탄','c'],['단','p'],['지','f']].map(([n,k])=>`<span class="n">${n} 목표</span><span></span><span class="v"><input class="in-g" data-g="${k}" type="number" inputmode="numeric" value="${g[k]}"> ${k==='k'?'kcal':'g'}</span>`).join('')}</div>`
+    : `<div class="goal" role="button" tabindex="0" data-act="goal" aria-label="하루 목표 고치기">${goalRow('오늘','k','kcal')}${goalRow('탄','c','g')}${goalRow('단','p','g')}${goalRow('지','f','g')}</div>`;
+  const tabs=Object.keys(S.meals).map(m=>`<button role="tab" data-act="meal" data-m="${m}" aria-selected="${m===V.meal}">${m}<small>${fmt(sum(S.meals[m].items).k)}</small></button>`).join('');
+  const rows=M.items.map(x=>x.id===V.open?openRow():readRow(x)).join('');
+  const ms=sum(M.items);
+  const phs=M.photos.map(c=>`<button class="ph c${c}" data-act="lb" data-c="${c}" aria-label="끼니 사진 크게"></button>`).join('');
+  const find=V.find?`<div class="find"><input id="q" placeholder="음식 이름" value="${esc(V.q)}" autocomplete="off"><div class="hits">${hits()}</div></div>`:'';
+  $('#meal').innerHTML=`<div class="hd"><span class="t">식사</span><span class="r">오늘 ${fmt(day.k)}kcal</span></div>${goalHtml}
+    <div class="ml" role="tablist">${tabs}</div>
+    <div class="${V.ver===2?'v2':''}">${rows||(V.wait?'':`<div class="empty">아직 없음 — [+ 항목]·음식 찾기·📷</div>`)}${V.wait?`<div class="wait"><i></i>사진 3장 추정 중…</div>`:''}</div>
+    ${M.items.length?`<div class="sum">${V.meal} ${fmt(ms.k)}kcal · 탄 ${r1(ms.c)} · 단 ${r1(ms.p)} · 지 ${r1(ms.f)}g<span class="phs">${phs}</span></div>`:''}
+    ${find}
+    <div class="foot"><button class="lk" data-act="add">+ 항목</button><button class="lk" data-act="find" aria-pressed="${V.find}">음식 찾기</button><span class="sp"></span><button class="ib" data-act="cam" aria-label="사진 여러 장으로 추정">📷</button></div>`;
+  const D=S.drink;
+  $('#drink').innerHTML=`<div class="hd"><span class="t">음주</span><span class="seg">${['잔','병','캔'].map(u=>`<button data-act="dunit" data-u="${u}" aria-pressed="${D.unit===u}">${u}</button>`).join('')}</span><span class="r">${D.rows.map(r=>r.qty+r.unit).join(' + ')||'없음'}</span></div>
+    ${D.rows.map(r=>`<div class="drow"><span class="nm" style="flex:1">${esc(r.name)}</span><span>${r.qty}</span><button class="u" data-act="runit" data-id="${r.id}" aria-label="이 줄 단위 바꾸기">${r.unit}</button><button class="x" data-act="dx" data-id="${r.id}" aria-label="지우기">✕</button></div>`).join('')}
+    <div class="foot"><button class="lk" data-act="dadd">+ 1${D.unit}</button></div>`;
+  $('#ov').innerHTML=(V.toast?`<div class="toast">${V.toast.msg}${V.toast.undo?'<button data-act="undo">되돌리기</button>':''}</div>`:'')
+    +(V.lb!=null?`<div class="lb" data-act="lbx"><div class="big c${V.lb}"></div><span>(가짜 사진) 누르면 닫힘</span><button data-act="lbx">닫기</button></div>`:'');
+  if(V.open){const el=document.querySelector('.row.open .in-nm');if(el&&document.activeElement?.closest?.('.row.open')==null){el.focus();}}
+  if(V.find){const q=$('#q');if(q&&document.activeElement!==q&&!V._qfocused){q.focus();V._qfocused=true;}}
+}
+function readRow(x){
+  const v=val(x), mac=`탄 ${r1(v.c)} · 단 ${r1(v.p)} · 지 ${r1(v.f)}`;
+  const ph=x.photo!=null?`<button class="ph c${x.photo}" data-act="lb" data-c="${x.photo}" aria-label="사진 크게"></button>`:'';
+  const est=x.est?'<span class="est" title="사진으로 추정한 값. 고치면 사라져요.">추정</span>':'';
+  const ok=V.saved===x.id?'<span class="ok">저장됨 ✓</span>':'';
+  if(V.ver===2) return `<div class="row" role="button" tabindex="0" data-act="open" data-id="${x.id}">${ph}<div class="tx"><div class="l1"><span class="nm">${esc(x.name)}</span><span class="am">${qtyTxt(x.qty,x.unit)}</span>${est}<span class="mac">${mac}</span><span class="kc">${fmt(v.k)}<small>kcal</small></span></div></div>${ok}<button class="x" data-act="x" data-id="${x.id}" aria-label="지우기">✕</button></div>`;
+  return `<div class="row" role="button" tabindex="0" data-act="open" data-id="${x.id}">${ph}<div class="tx"><div class="l1"><span class="nm">${esc(x.name)}</span><span class="am">${qtyTxt(x.qty,x.unit)}</span>${est}<span class="kc">${fmt(v.k)}<small>kcal</small></span></div><div class="l2">${mac}</div></div>${ok}<button class="x" data-act="x" data-id="${x.id}" aria-label="지우기">✕</button></div>`;
+}
+function openRow(){
+  const d=V.draft, list=UNITS[d.unit]||[.5,1,1.5,2];
+  const custom=!list.includes(d.qty)||d.custom;
+  const opts=list.map(q=>`<option value="${q}"${!custom&&q===d.qty?' selected':''}>${qtyTxt(q,d.unit)}</option>`).join('')+`<option value="c"${custom?' selected':''}>직접 넣기</option>`;
+  return `<div class="row open" data-id="${d.id}">
+    <div class="f1"><input class="in-nm" value="${esc(d.name)}" placeholder="음식 이름" aria-label="음식 이름"><select class="in-a" aria-label="양">${opts}</select>${custom?`<input class="in-q" type="number" step="0.5" min="0" value="${d.qty}" aria-label="양 숫자">`:''}<button class="x" data-act="x" data-id="${d.id}" aria-label="지우기">✕</button></div>
+    <div class="f2"><label>kcal<input class="in-k" type="number" inputmode="decimal" value="${Math.round(d.base.k*d.qty)}"></label><label>탄<input class="in-m" data-m="c" type="number" inputmode="decimal" value="${r1(d.base.c*d.qty)}"></label><label>단<input class="in-m" data-m="p" type="number" inputmode="decimal" value="${r1(d.base.p*d.qty)}"></label><label>지<input class="in-m" data-m="f" type="number" inputmode="decimal" value="${r1(d.base.f*d.qty)}"></label><span class="hint">Enter·바깥 = 저장</span></div></div>`;
+}
+function hits(){
+  const q=V.q.trim(); if(!q) return '<span style="font-size:11px;color:var(--kptu-faint)">이름을 치면 참고 표에서 찾아요</span>';
+  const h=TABLE.filter(r=>r[0].includes(q)).slice(0,6).map(r=>`<button data-act="pick" data-n="${esc(r[0])}">${esc(r[0])}<small>1${r[1]} ${r[2]}kcal</small></button>`).join('');
+  return h+`<button data-act="manual">직접 넣기 '${esc(q)}'</button>`;
+}
+// ── 열기·저장 ──
+function openItem(id){const [m,i]=findItem(id);if(!m)return;const x=S.meals[m].items[i];V.open=id;V.draft={...x,base:{...x.base}};V.saved=null;}
+function commit(){
+  if(!V.open) return;
+  const [m,i]=findItem(V.open); const d=V.draft; V.open=null; V.draft=null;
+  if(!m) return;
+  if(!d.name.trim()){S.meals[m].items.splice(i,1);return;}
+  const prev=S.meals[m].items[i];
+  const changed=JSON.stringify([prev.name,prev.qty,prev.base])!==JSON.stringify([d.name,d.qty,d.base]);
+  S.meals[m].items[i]={...d,name:d.name.trim(),est:changed?false:prev.est,custom:undefined,blank:undefined};
+  if(changed||prev.blank){V.saved=prev.id;clearTimeout(V._st);V._st=setTimeout(()=>{V.saved=null;render();},1400);}
+}
+function toast(msg,undo){V.toast={msg,undo};clearTimeout(V._tt);V._tt=setTimeout(()=>{V.toast=null;render();},4000);}
+// 입력 중: 그 줄 숫자만 바꿈(다시 그리지 않음 — 글자 칸 초점 유지)
+function setFields(){const r=document.querySelector('.row.open');if(!r)return;const d=V.draft;
+  r.querySelector('.in-k').value=Math.round(d.base.k*d.qty);for(const k of ['c','p','f'])r.querySelector(`.in-m[data-m="${k}"]`).value=r1(d.base[k]*d.qty);}
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.id==='q'){V.q=t.value;document.querySelector('.hits').innerHTML=hits();return;}
+  if(t.classList.contains('in-g')){const v=+t.value;if(v>0)S.goal[t.dataset.g]=v;return;}
+  if(!V.draft) return; const d=V.draft;
+  if(t.classList.contains('in-nm')) d.name=t.value;
+  else if(t.classList.contains('in-q')){const q=+t.value;if(q>0){d.qty=q;setFields();}}
+  else if(t.classList.contains('in-k')){if(d.qty>0)d.base.k=(+t.value||0)/d.qty;}
+  else if(t.classList.contains('in-m')){if(d.qty>0)d.base[t.dataset.m]=(+t.value||0)/d.qty;}
+});
+document.addEventListener('change',e=>{const t=e.target;if(!t.classList.contains('in-a')||!V.draft)return;
+  if(t.value==='c'){V.draft.custom=true;render();document.querySelector('.row.open .in-q')?.focus();return;}
+  V.draft.qty=+t.value;V.draft.custom=false;render();});   // 양을 바꾸면 kcal·탄단지는 양 비율로 다시 계산(per 1단위 × 양)
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.closest?.('.row.open')){e.preventDefault();commit();render();return;}
+  if(e.key==='Enter'&&e.target.closest?.('[data-goal-form]')){e.preventDefault();V.goalOpen=false;render();return;}
+  if(e.key==='Escape'&&V.open){const [m,i]=findItem(V.open);const x=S.meals[m].items[i];V.open=null;V.draft=null;if(x.blank&&!x.name)S.meals[m].items.splice(i,1);render();return;}
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('.row[data-act="open"],.goal[data-act="goal"]')){e.preventDefault();e.target.click();}
+});
+// ── 누르기: 열린 줄 바깥이면 먼저 저장, 그다음 누른 것 처리, 마지막에 한 번 그림 ──
+document.addEventListener('click',e=>{
+  if(e.target.closest('#mk')) return;
+  const inOpen=e.target.closest('.row.open'); const a=e.target.closest('[data-act]');
+  const act=a?.dataset.act;
+  if(V.open&&!inOpen) commit();
+  if(V.goalOpen&&!e.target.closest('[data-goal-form]')) V.goalOpen=false;
+  if(inOpen&&act!=='x') return;
+  const id=a?+a.dataset.id:0;
+  switch(act){
+    case 'open': if(!e.target.closest('.x,.ph')) openItem(id); break;
+    case 'x': {const [m,i]=findItem(id);if(m){const x=S.meals[m].items.splice(i,1)[0];if(V.open===id){V.open=null;V.draft=null;}
+      if(x.name){toast(`'${esc(x.name)}' 지웠어요`,()=>S.meals[m].items.splice(i,0,x));}}break;}
+    case 'undo': V.toast?.undo?.();V.toast=null;break;
+    case 'meal': V.meal=a.dataset.m;break;
+    case 'goal': V.goalOpen=true;break;
+    case 'add': {const x={id:++uid,name:'',unit:'인분',qty:1,base:{k:0,c:0,p:0,f:0},est:false,photo:null,blank:true};S.meals[V.meal].items.push(x);openItem(x.id);break;}
+    case 'find': V.find=!V.find;V.q='';V._qfocused=false;break;
+    case 'pick': {const t=TABLE.find(r=>r[0]===a.dataset.n);const x=it(t[0],1);x.id=++uid;S.meals[V.meal].items.push(x);V.saved=x.id;setTimeout(()=>{V.saved=null;render();},1400);V.q='';V._qfocused=false;break;}
+    case 'manual': {const x={id:++uid,name:V.q.trim(),unit:'인분',qty:1,base:{k:0,c:0,p:0,f:0},est:false,photo:null,blank:true};S.meals[V.meal].items.push(x);V.find=false;V.q='';openItem(x.id);break;}
+    case 'cam': {if(V.wait)break;V.wait=true;const m=V.meal;setTimeout(()=>{V.wait=false;const M=S.meals[m];const c1=3+(M.photos.length%2),c2=4-(M.photos.length%2);M.photos.push(c1,c2);
+        const a1=it('김치찌개',1,{est:true,photo:c1}),a2=it('잡곡밥',1,{est:true,photo:c2});a1.id=++uid;a2.id=++uid;M.items.push(a1,a2);render();},1300);break;}
+    case 'lb': V.lb=+a.dataset.c;break;
+    case 'lbx': V.lb=null;break;
+    case 'dunit': {const D=S.drink;D.unit=a.dataset.u;const last=D.rows[D.rows.length-1];if(last)last.unit=D.unit;break;}
+    case 'runit': {const r=S.drink.rows.find(r=>r.id===id);const us=['잔','병','캔'];r.unit=us[(us.indexOf(r.unit)+1)%3];break;}
+    case 'dadd': {const D=S.drink;const last=D.rows[D.rows.length-1];if(last&&last.unit===D.unit)last.qty++;else D.rows.push({id:Date.now(),name:'맥주',qty:1,unit:D.unit});break;}
+    case 'dx': {const D=S.drink;const i=D.rows.findIndex(r=>r.id===id);const r=D.rows.splice(i,1)[0];toast(`음주 ${r.qty}${r.unit} 지웠어요`,()=>D.rows.splice(i,0,r));break;}
+  }
+  render();
+});
+// ── 시안 조작 막대 ──
+function fit(){const dev=$('#dev'),w=dev.dataset.w,box=$('#fit');dev.dataset.lay=(w==='1280'||(w==='fill'&&innerWidth>=900))?'pc':'ph';
+  if(w==='fill'){dev.style.width='100vw';dev.style.height=(innerHeight-$('#mk').offsetHeight)+'px';box.style.transform='';box.style.height='';$('.stage').style.padding='0';return;}
+  $('.stage').style.padding='10px 0 30px';
+  const W=+w,H=w==='1280'?760:(w==='344'?740:820);dev.style.width=W+'px';dev.style.height=H+'px';
+  const s=Math.min(1,(innerWidth-16)/W);box.style.transform=s<1?`scale(${s})`:'';box.style.height=s<1?H*s+'px':'';}
+$('#mk').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.v){V.ver=+b.dataset.v;document.querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b));render();}
+  if(b.dataset.w){$('#dev').dataset.w=b.dataset.w;document.querySelectorAll('[data-w]').forEach(x=>x.setAttribute('aria-pressed',x===b));fit();}
+  if(b.id==='reset'){S=fresh();Object.assign(V,{meal:'점심',open:null,draft:null,saved:null,goalOpen:false,find:false,q:'',wait:false,toast:null,lb:null});render();}});
+addEventListener('resize',fit);
+fit();render();
+</script>
+</body></html>
