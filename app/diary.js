@@ -7,7 +7,7 @@ import {waitInlineHtml, emptyHtml} from './wait-state.js';
 import './enter-save.js'; // UI-엔터저장: shared Enter-to-save rule for the data-enter-save roots below
 import {seoulParts, seoulDate, addSeoulDays, seoulDateKey, formatSeoulTime} from './meeting-time.js';
 import {readDiaryMonth, readDiaryDay, createDiary, saveDiaryText, removeDiaryPhoto, removeDiaryPhotos, moveDiaryDay, pruneDiaryPhotos, dropEmptyDiary, uploadDiaryPhoto, shrinkPhoto, diaryUploadText, photoElement,
-  diaryPhotos, diaryText, takeRequestedDay, takeRequestedWrite, todayKey, ownerScope, validateDiaryText, DIARY_MAX_PHOTOS, DIARY_COMMENT_MAX,
+  diaryPhotos, diaryCover, diaryText, takeRequestedDay, takeRequestedWrite, todayKey, ownerScope, validateDiaryText, DIARY_MAX_PHOTOS, DIARY_COMMENT_MAX,
   photoComments, cleanComments, saveDiaryComments, diaryPhotoUrl, bodyPhotoIds, HOLD_TEXT} from './diary-data.js';
 import {SIZE_BUTTONS, WIDE_QUERY, currentCols, isWide, paintGrid, paintButtons, changeCols, attachPinch} from './photo-grid-size.js';
 import {putBack, stripFailText} from './photo-viewer-model.mjs';
@@ -19,7 +19,7 @@ import {mountUploadRows, paintUploadOverlay, watchUploads, setUploadRetry, track
 import {openPhotoStrip, closePhotoStrip, photoStripOpen, photoStripNote, photoStripRefresh} from './photo-strip.js';
 import {deleteNoteOriginal, offerUndoNotice} from './basket-record-delete.js';
 import {notify as notifySmall, askConfirm} from './small-notice.js';
-import {odStatusCached, odTakeWarmMonth, odDelete, odPhotos, odPhotoElement, odPrefetchMonth, clearOdPhotoCache, forgetOdPhoto, odKeepReconcile, odStartPrefetch, odStopPrefetch, odKeepCount, odKeepClear, odKeepForOwner,
+import {odStatusCached, odTakeWarmMonth, odDelete, odPhotos, odPhotoElement, coverElement, odPrefetchMonth, clearOdPhotoCache, forgetOdPhoto, odKeepReconcile, odStartPrefetch, odStopPrefetch, odKeepCount, odKeepClear, odKeepForOwner,
   odErrorText, odMediaUrl, odSync, odSyncDelay, odFolderTree, readStars, addStar, removeStar, starKey, dayItems, takenLabel, takeOdReturn} from './diary-onedrive.js';
 // ED③ 일기: the day's text is the new editor (ed-editor.js) inside this panel; the read view draws its saved form (ed-render). The photos,
 // their comments, the calendar and the swipe stay as they were. Letters (raw_text) are still saved with it for every other reader.
@@ -119,8 +119,8 @@ function renderMonth() {
   const total = seoulParts(seoulDate(cursor.year, cursor.month + 1, 0)).day, today = todayKey();
   const info = [];
   for (let n = 1; n <= total; n++) {
-    const day = seoulDateKey(addSeoulDays(first, n - 1)), row = rows.get(day), photos = diaryPhotos(row), odDay = odShown()?.days[day] || [];
-    info.push({n, day, row, photos, text: !!diaryText(row), od: odDay.length, photo: photos[0] ? `${row.id}:${photos[0].drive_file_id}` : ''});
+    const day = seoulDateKey(addSeoulDays(first, n - 1)), row = rows.get(day), photos = diaryPhotos(row), odDay = odShown()?.days[day] || [], cover = diaryCover(row, odDay);
+    info.push({n, day, row, photos, text: !!diaryText(row), od: odDay.length, cover, photo: cover?.key || ''});
   }
   // 달력은 일기·원드라이브·'오늘 한 일'이 따로따로 도착할 때마다 다시 그리라는 부름을 받는다. 그릴 내용이 지금 칸과 같으면 칸을 갈지 않는다 —
   // 누르려던 칸·그 칸의 사진이 같은 모양 새 칸으로 바뀌어 떨어져 나가지 않게(S51-19). 고른 날 표시는 selectDay·closeDetail이 칸에서 바로 맞춘다.
@@ -132,7 +132,7 @@ function renderMonth() {
     const shownPhotos = new Map([...days.querySelectorAll('.diary-cell > .diary-photo[data-diary-cell-photo]')].map(el => [el.dataset.diaryCellPhoto, el]));
     const cells = [];
     for (let i = 0; i < lead; i++) cells.push(Object.assign(document.createElement('span'), {className:'diary-cell diary-blank'}));
-    for (const {n, day, row, photos, text, od, photo} of info) {
+    for (const {n, day, row, photos, text, od, cover, photo} of info) {
       const cell = document.createElement('button');
       cell.type = 'button'; cell.className = 'diary-cell'; cell.dataset.diaryDay = day;
       if (day === today) { cell.setAttribute('aria-current', 'date'); cell.classList.add('ds-today'); }
@@ -142,11 +142,11 @@ function renderMonth() {
         cell.classList.add('has-photo');
         let box = shownPhotos.get(photo);
         if (box) shownPhotos.delete(photo);
-        else { box = photoElement(row, photos[0], 'small', {label:'', link:false, retry:false}); box.dataset.diaryCellPhoto = photo; }
+        else { box = coverElement(cover, day); box.dataset.diaryCellPhoto = photo; }
         cell.append(box);
       }
       const num = document.createElement('span'); num.className = day === today ? 'diary-num ds-day-num ds-today-num' : 'diary-num ds-day-num'; num.textContent = String(n); cell.append(num);
-      if (!photos.length && text) { const dot = document.createElement('span'); dot.className = 'diary-dot'; dot.dataset.diaryDot = ''; cell.append(dot); }
+      if (!photo && text) { const dot = document.createElement('span'); dot.className = 'diary-dot'; dot.dataset.diaryDot = ''; cell.append(dot); }
       if (od) { const dot = document.createElement('span'); dot.className = 'diary-dot diary-dot-od'; dot.dataset.diaryOdDot = ''; cell.append(dot); }
       cells.push(cell);
     }
