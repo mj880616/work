@@ -20,7 +20,7 @@ export function cardHtml({track, stats, head}) {
   const chips = metrics.length > 1
     ? `<div class="hrp-card-metrics" role="group" aria-label="${esc(track.name)} 볼 숫자">${metrics.map(m => `<button type="button" class="ds-chip" data-repeat-metric="${esc(m.id)}" data-repeat-track="${id}" aria-pressed="${m.id === metric.id}">${esc(m.name)}</button>`).join('')}</div>` : '';
   return `<li class="hrp-card" data-repeat-card-item="${id}">`
-    + `<button type="button" class="hrp-card-open" data-repeat-card="${id}" aria-label="${esc(track.name)} 자세히">`
+    + `<button type="button" class="ghost hrp-card-open" data-repeat-card="${id}" aria-label="${esc(track.name)} 자세히">`
     + `<span class="hrp-card-head"><b class="hrp-it-name">${esc(track.name)}</b><span class="hrp-mini">${esc(head.mini)}</span><span class="hrp-stat"><span class="hrp-big">${esc(head.big)}</span>${head.small ? ` · ${esc(head.small)}` : ''}</span><span class="hrp-card-go" aria-hidden="true">›</span></span>`
     + `<span class="hrp-nums" data-repeat-metric-name="${esc(metric.name)}">${nums}</span>`
     + `<span class="hrp-bars-wrap"><span class="hrp-bars" role="img" aria-label="${esc(`${track.name} ${metric.name} 최근 ${bars.length}일`)}">${goalLine}${barList}</span>`
