@@ -250,18 +250,19 @@ async function pastePhoto(page) {
 for (const width of [1280, 412]) {
   test(`즉시 넣은 사진도 [적용] 즉시 편집 화면이 잘린 모양 · ↶ 원래 모양 · [취소] 그대로 (${width})`, async ({page}) => {
     await page.setViewportSize({width, height: 900});
+    if (width <= 760) await finger(page); // 폰 블록 메뉴는 손가락 환경에서만 나온다
     await page.goto(`${fixture}?instant=1`);
     await expect(page.locator('body')).toHaveAttribute('data-ready', '1');
     await pastePhoto(page);
     await openCrop(page, {phone: width <= 760});
     await dragHandle(page, 'se', 0.5, 0.5); await apply(page);
     await expect(modal(page)).toHaveCount(0);
-    await expect.poll(async () => (await images(page))[0].src).toBe('drive:crop2');
+    await expect.poll(async () => (await images(page))[0]?.src).toBe('drive:crop2');
     await expect.poll(async () => (await shownSize(page))?.w).toBeLessThan(400);
     expect((await shownSize(page)).w / (await shownSize(page)).h).toBeCloseTo(4 / 3, 1);
     await page.locator('.ed-input').click({position: {x: 5, y: 5}});
     await page.keyboard.press('Control+z');
-    await expect.poll(async () => (await images(page))[0].src).toBe('drive:crop1');
+    await expect.poll(async () => (await images(page))[0]?.src).toBe('drive:crop1');
     await expect.poll(async () => (await shownSize(page))?.w).toBe(640);
   });
 }
