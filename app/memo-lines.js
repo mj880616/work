@@ -14,7 +14,7 @@ import {openRowMenu, bindRowMenuInput} from './row-menu.js';
 import {notify, askText} from './small-notice.js';
 import {copyText} from './copy-text.js';
 import {partStyles} from './part-styles.js';
-import {memoInlineHtml} from './memo-body.mjs'; // 요청 #4324: 줄바꿈 그대로
+import {memoInlineHtml} from './memo-body.mjs'; // 요청 4324: 줄바꿈 그대로
 
 await partStyles('memo-lines');
 

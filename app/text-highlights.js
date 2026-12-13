@@ -8,7 +8,7 @@ import {loadMemos, memosNow, memoState, onMemos, leaveMemo, removeMemo, restoreM
 import {takeBodyMemo, keepBodyMemo, memoToThread, onMemoReveal} from './memo-reveal.js';
 import {openRowMenu, bindRowMenuInput} from './row-menu.js';
 import {MEMO_TYPES} from './memo-model.mjs';
-import {memoBodyHtml, memoPreview} from './memo-body.mjs'; // 요청 #4324: 메모 글 서식(줄바꿈·목록·굵게)과 한 줄 미리보기
+import {memoBodyHtml, memoPreview} from './memo-body.mjs'; // 요청 4324: 메모 글 서식(줄바꿈·목록·굵게)과 한 줄 미리보기
 import {zoneSourceOf} from './text-select-bar.js';
 import {partStyles} from './part-styles.js';
 import {swatchHtml} from './color-swatch.mjs';
@@ -411,7 +411,7 @@ onMemoReveal(() => { for (const z of [...memoZones]) { if (!z.isConnected) { mem
 // HLM1(요청 3944번, 2026-12-09): 메모 줄 누르기·Enter·Space = 그 메모 고치기(옛 펼침·접힘 대신 — 고치는 칸에 긴 메모 전체가 보인다).
 // 우클릭·Shift+F10·폰 꾹 누르기(C6) = 메모 줄 메뉴 [메모 수정]·[메모 삭제](글 전체 메뉴가 아니라 그 메모 하나). 삭제는 메모만 — 칠은 그대로.
 // 고치기·달기·지우기는 모두 아래 한 곳(editMemoRow·memoOnRow·removeMemoRow)을 거친다 — 칠한 곳 메뉴·목록 ⋯도 같은 길.
-// 요청 #4324: 메모 입력 칸은 여러 줄(붙여 넣은 글의 줄바꿈·빈 줄·목록이 그대로 남는다). 저장은 Ctrl+Enter 또는 [저장].
+// 요청 4324: 메모 입력 칸은 여러 줄(붙여 넣은 글의 줄바꿈·빈 줄·목록이 그대로 남는다). 저장은 Ctrl+Enter 또는 [저장].
 const MEMO_HINT = '생각을 적어요', MEMO_ROWS = 4;
 const memoById = id => (memosNow() || []).find(m => m.id === id) || null;
 async function editMemoRow(m, anchor) {
@@ -432,7 +432,7 @@ async function removeMemoRow(m) {
   if (was) notify('메모를 삭제했어요', {label: '메모 삭제', undo: async () => { try { await restoreMemo(was); } catch { notify('메모를 되돌리지 못했어요.', {error: true}); } }});
   return was;
 }
-// 요청 #4324(2026-12-13 사용자 "긴 메모를 누르면 메모 전체가 보여야 되는데 지금 수정창이 뜨네"): 메모 줄 누르기·Enter·Space = 그 자리에서 전체 펼침/접기(수정 창 아님 — HLM1 변경).
+// 요청 4324(2026-12-13 사용자 "긴 메모를 누르면 메모 전체가 보여야 되는데 지금 수정창이 뜨네"): 메모 줄 누르기·Enter·Space = 그 자리에서 전체 펼침/접기(수정 창 아님 — HLM1 변경).
 // 수정은 펼친 메모의 ⋯ 또는 줄 메뉴(우클릭·꾹 누르기)의 [메모 수정]. 펼친 글은 줄 안 shadow 칸에 그려 글 칸 글자(textContent — 칠한 자리 계산)에 섞이지 않는다.
 // 펼침 상태는 이 화면 메모리(openMemoIds)만 — 메모 목록이 바뀌어 줄을 다시 그려도 그대로.
 const openMemoIds = new Set();
@@ -443,7 +443,7 @@ function setMemoLineOpen(line, on) {
   if (!id || !m) return;
   const root = line.shadowRoot || line.attachShadow({mode: 'open'});
   if (on) {
-    root.innerHTML = `<style>${SHADOW_CSS}</style><button type="button" class="more" data-hl-memo-more aria-haspopup="true" aria-label="메모 메뉴"><span class="more-dots" aria-hidden="true">⋯</span></button><div class="b">${memoBodyHtml(m.body, esc, {cls: 'memo-th-link', pcls: 'mb'})}</div>`;
+    root.innerHTML = `<style>${SHADOW_CSS}</style><button type="button" class="more icon-btn" data-hl-memo-more aria-haspopup="true" aria-label="메모 메뉴"><span class="more-dots" aria-hidden="true">⋯</span></button><div class="b">${memoBodyHtml(m.body, esc, {cls: 'memo-th-link', pcls: 'mb'})}</div>`;
     root.querySelectorAll('a').forEach(a => a.removeAttribute('class'));
     openMemoIds.add(id);
   } else { root.replaceChildren(); openMemoIds.delete(id); }

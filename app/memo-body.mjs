@@ -1,4 +1,4 @@
-// 요청 #4324 MEMO2: 메모 글 보여 주기 한 곳(DOM 없는 계산). 붙여 넣은 글(예: AI 답변)의 줄바꿈·빈 줄·목록(-, *, 1.)·굵게(**)를 그대로 보인다.
+// 요청 4324 MEMO2: 메모 글 보여 주기 한 곳(DOM 없는 계산). 붙여 넣은 글(예: AI 답변)의 줄바꿈·빈 줄·목록(-, *, 1.)·굵게(**)를 그대로 보인다.
 // 안전: 글자는 모두 부르는 쪽 esc로 막은 뒤에만 태그를 붙이고(글 속 HTML은 글자로만 보임), 주소는 urlLinksHtml(http·https만 새 탭 링크)로만 링크한다.
 // 쓰는 곳: 원문 아래 메모 칸(memo-thread.js), 글 속 메모 줄 펼침(text-highlights.js), 모아 보기 메모 줄(memo-lines.js). 저장은 글 그대로(memoDraft — 줄바꿈 보존).
 import {urlLinksHtml} from './now-model.mjs';

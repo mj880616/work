@@ -18,7 +18,7 @@ import {noteLineDate} from './note-tree.mjs';
 import {notify} from './small-notice.js';
 import {waitInlineHtml} from './wait-state.js';
 import {fitAll} from './auto-grow.js';
-import {memoBodyHtml} from './memo-body.mjs'; // 요청 #4324: 줄바꿈·목록·굵게 그대로 + READ-메모링크(http·https 주소만 링크, 나머지는 글자 그대로)
+import {memoBodyHtml} from './memo-body.mjs'; // 요청 4324: 줄바꿈·목록·굵게 그대로 + READ-메모링크(http·https 주소만 링크, 나머지는 글자 그대로)
 import {openRowMenu, bindRowMenuInput} from './row-menu.js'; // MTL1: 메모 줄 메뉴(⋯·우클릭·꾹 누르기 같은 메뉴)
 import {rowDotsShown} from './input-kind.mjs'; // MTL1: 줄 ⋯는 좁은 터치 화면만(C11 판정 한 곳)
 import {copyText} from './copy-text.js';
