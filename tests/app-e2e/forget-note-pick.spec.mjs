@@ -161,7 +161,7 @@ for(const width of [390,884,1440])test(`가족 줄 [노트]: 같은 창, '잊지
   await expect(win(page)).toBeVisible();
   await expect(win(page).locator('[data-edw-target]')).toHaveText('잊지 말기 ▾');
   await expect(win(page).locator('[data-edw-folder]')).toHaveText('가족 ▾');
-  await expect(win(page).locator('[data-edw-target-info]')).toHaveText('끝에 더함');
+  await expect(win(page).locator('[data-edw-target-info]')).toHaveText('맨 위에 더함'); // LISTTOP2: 잊지 말기는 줄이 맨 위에 쌓인다(보통 노트는 아래 '가족 · 끝에 더함')
   await expect(win(page).locator('[data-edw-target-tail] > div')).toHaveText(['☐ 지어낸 예전 줄 (통화 10/1)']);
   await expect(win(page).locator('[data-edw-title]')).toBeHidden();
   await expect(win(page).locator('[data-edw-attach]')).toHaveCount(0);

@@ -12,6 +12,7 @@ import {placeAnchored, followAnchor, clearAnchored, bottomInset} from './anchore
 import {emptyHtml, waitInlineHtml, failHtml} from './wait-state.js';
 import {readNoteFolders} from './note-folders-data.js';
 import {pickSections, tailLines, folderNameOf} from './note-pick.mjs';
+import {isTopNote, addPlaceWords, addedWords} from './family-note-send.mjs';
 import {shortFolder} from './note-window.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -125,7 +126,7 @@ export function openNotePick({anchor, rt = window.KPTURuntime, family = false, c
   return open;
 }
 
-// 노트 창 제목 줄 앞 [새 노트 ▾] 단추 + 옆 '📁 폴더 · 끝에 더함' + 아래 흐린 마지막 두 줄.
+// 노트 창 제목 줄 앞 [새 노트 ▾] 단추 + 옆 '📁 폴더 · 끝에 더함(줄 모으는 노트는 맨 위에 더함)' + 아래 흐린 미리보기 두 줄.
 // start: 처음 고른 것({kind:'new'} 업무 줄, {kind:'list'} 가족 줄). listNote(): 가족 줄 '잊지 말기' 노트(지금 폴더의 것, 없으면 null — 보낼 때 만든다).
 // save(value, {value, text, heading}) → {noteId, folderName, message?}: 고른 곳에 쓰는 일(가족 줄은 family-note-send.js가 준다).
 //   없으면 기존 노트 끝에 더하기(note-append.js appendToNote — 가족 노트 경계를 저장 함수에서 다시 확인하는 같은 길).
@@ -142,12 +143,13 @@ export function createNoteTarget({rt = window.KPTURuntime, family = false, start
     const kind = value.kind, note = kind === 'note' && !hidden ? value.note : kind === 'list' ? listNote() : null;
     const name = kind === 'new' ? '새 노트' : kind === 'list' ? listTitle : hidden ? '잠긴 노트' : noteLineTitle(value.note);
     button.textContent = shortFolder(name) + ' ▾';
-    button.title = kind === 'new' ? '넣을 곳: 새 노트' : `넣을 곳: '${name}' 노트 끝`;
-    button.setAttribute('aria-label', kind === 'new' ? '넣을 곳: 새 노트, 바꾸기' : `넣을 곳: ${name} 노트 끝에 더함, 바꾸기`);
+    const top = kind === 'list' || (!!note && isTopNote(note)), place = addPlaceWords(top);
+    button.title = kind === 'new' ? '넣을 곳: 새 노트' : `넣을 곳: '${name}' 노트 ${top ? '맨 위' : '끝'}`;
+    button.setAttribute('aria-label', kind === 'new' ? '넣을 곳: 새 노트, 바꾸기' : `넣을 곳: ${name} 노트 ${place}, 바꾸기`);
     button.classList.toggle('is-on', kind !== 'new');
     info.hidden = kind === 'new';
-    if (kind === 'note') info.replaceChildren(iconNode('folder'), ` ${value.folderName || OUTSIDE_NAME} · 끝에 더함`);
-    else info.textContent = '끝에 더함';
+    if (kind === 'note') info.replaceChildren(iconNode('folder'), ` ${value.folderName || OUTSIDE_NAME} · ${place}`);
+    else info.textContent = place;
     const {lines, more} = tailLines(note);
     tail.hidden = kind === 'new' || hidden || !lines.length;
     tail.replaceChildren(...lines.map((line, i) => { const d = document.createElement('div'); d.textContent = (i === 0 && more ? '… ' : '') + line; return d; }));
@@ -171,7 +173,7 @@ export function createNoteTarget({rt = window.KPTURuntime, family = false, start
       if (lock.noteHidden(value.note)) throw new Error('노트가 잠겼어요. 풀거나 다른 노트를 선택해 주세요.');
       const {appendToNote} = await import('./note-append.js');
       await appendToNote(rt, value.note.id, {doc: input.value, familyOnly: family});
-      return {noteId: value.note.id, folderName: value.folderName || '', message: `'${[...noteLineTitle(value.note)].slice(0, 20).join('')}' 노트 끝에 더했어요.`};
+      return {noteId: value.note.id, folderName: value.folderName || '', message: `'${[...noteLineTitle(value.note)].slice(0, 20).join('')}' 노트 ${addedWords(isTopNote(value.note))}.`};
     },
     close: () => open?.close(),
   };

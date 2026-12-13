@@ -112,7 +112,7 @@ export async function openNoteQuick({anchor, reanchor = null, text = '', title =
       if (target && (family || !target.isNew())) {
         const result = await target.save({value: doc, text: letters, heading: ''});
         saved = {kind: 'note', id: result?.noteId || '', folderName: result?.folderName || '', added: !target.isNew()};
-        toast(result?.message || (target.isNew() ? '노트로 저장했어요.' : '노트 끝에 더했어요.'));
+        toast(result?.message || (target.isNew() ? '노트로 저장했어요.' : '노트에 더했어요.'));
       } else {
         const note = await createNoteDoc({title: noteTitleFromText(letters) || '노트', raw_text: letters, markdown: false, doc}, rt);
         saved = {kind: 'note', id: note.id};

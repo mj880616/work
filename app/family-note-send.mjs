@@ -19,6 +19,11 @@ export const LISTS = Object.freeze({
   work: Object.freeze({kind: 'work', listKey: 'work_list', pastKey: 'work_past', title: WORK_TITLE, pastTitle: PAST_TITLE, head: '업무 · 기억할 것', aiExcluded: false}),
 });
 export const listSpec = kind => LISTS[kind] || LISTS.family;
+// LISTTOP2: 새 줄이 들어가는 자리·말을 정하는 한 곳. 줄 모으는 노트(잊지 말기·업무 노트·과거 기록)는 맨 위, 보통 노트는 끝.
+// 노트 끝에 붙이는 길(note-append.js)·노트 창 안내 글·미리보기·알림 글이 모두 이 셋만 본다.
+export const isTopNote = row => { const m = row?.metadata && typeof row.metadata === 'object' ? row.metadata : {}; return m.family_list === true || m.work_list === true || m.family_past === true || m.work_past === true; };
+export const addPlaceWords = top => (top ? '맨 위에 더함' : '끝에 더함');
+export const addedWords = top => (top ? '맨 위에 더했어요' : '끝에 더했어요');
 // 두 노트 상자(family-remind.js)와 노트 화면이 다시 읽게 하는 알림 이름(줄을 더하거나 옮기거나 되돌리면 보낸다).
 export const REMIND_CHANGED = 'kptu:family-remind-changed';
 const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);

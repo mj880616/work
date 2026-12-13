@@ -5,7 +5,7 @@ import {saveNoteDoc, noteTitleFromText} from './basket-data.js';
 import {toPlain} from './ed-text.mjs';
 import {cleanDoc} from './ed-schema.mjs';
 import {plainToDocKeep} from './ed-markdown.mjs';
-import {LIST_TITLE, addTopDoc, addTopLines, appendDoc, isListNote} from './family-note-send.mjs';
+import {LIST_TITLE, addTopDoc, addTopLines, appendDoc, isTopNote} from './family-note-send.mjs';
 
 const enc = encodeURIComponent;
 const wsOf = rt => rt.context?.read?.()?.workspace?.id || '';
@@ -23,7 +23,7 @@ export async function appendToNote(rt, id, {lines = [], doc = null, familyOnly =
     if (familyOnly && row.ai_export_allowed !== false) throw Object.assign(new Error(FAMILY_ONLY_TEXT), {code: 'not_family_note'});
     const base = cleanDoc(row.doc) || plainToDocKeep(row.raw_text || '');
     // LISTTOP: 잊지 말기·업무 노트·과거 기록(줄 모으는 노트)은 맨 위에, 보통 노트는 끝에.
-    const top = ['family', 'work'].some(kind => isListNote(row, kind)) || row.metadata?.family_past === true || row.metadata?.work_past === true;
+    const top = isTopNote(row);
     const next = top ? (doc ? addTopDoc(base, doc) : addTopLines(base, lines)) : appendDoc(base, doc || addTopLines(null, lines));
     if (!next) throw new Error('더할 내용을 써 주세요.');
     const raw = toPlain(next);
