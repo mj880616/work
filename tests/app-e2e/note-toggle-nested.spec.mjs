@@ -44,7 +44,7 @@ for (const [label, viewport, touch] of [['PC 1280', {width: 1280, height: 800}, 
     const gripFor = async (page, text) => {
       const line = lineOf(page, text);
       if (!touch) { await line.hover(); return page.locator('.ed-grip'); }
-      const y = (await center(line)).y, grips = page.locator('.ed-line-grip');
+      const y = (await center(line)).y, grips = page.locator('.ed-line-grip[data-ed-side="left"]');
       const n = await grips.count();
       for (let i = 0; i < n; i++) { const c = await center(grips.nth(i)); if (Math.abs(c.y - y) < 6) return grips.nth(i); }
       throw new Error('줄 손잡이 없음: ' + text);

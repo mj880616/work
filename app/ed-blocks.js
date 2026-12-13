@@ -16,6 +16,8 @@ import {createEdgeScroll} from './drag-edge-scroll.js';
 import {menuKindOf, menuKeysFor, COMMON_LABELS, HEAD_TURNS, sectionEnd, canFoldAt} from './ed-block-menu-model.mjs';
 import {blockIcon} from './ed-icons.js';
 import {placeMenuBox, visibleRoom} from './anchored-popup.js';
+import {gripSidesNow, ED_GRIPS_EVENT} from './ed-grips.js';
+import {GRIP_SIDES} from './ed-grips-model.mjs';
 
 // NOTE-블록꾹눌러잡기(S71-66, P6): a phone = a narrow screen used with a finger. There the block handle is gone and a held block is grabbed.
 export const PHONE_TOUCH_QUERY = '(max-width: 760px) and (pointer: coarse)';
@@ -472,8 +474,8 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   // 꾹 눌러 잡기(P6)·도구 줄 ⠿ [블록 메뉴]는 그대로 둔다(키보드·보조기기 길은 도구 줄 ⠿).
   const rail = make('div', 'ed-line-grips'); rail.hidden = true; rail.setAttribute('aria-hidden', 'true');
   box.append(rail);
-  const railGrip = () => {
-    const g = make('button', 'ed-line-grip'); g.type = 'button'; g.tabIndex = -1; g.append(gripIcon());
+  const railGrip = side => {
+    const g = make('button', 'ed-line-grip'); g.type = 'button'; g.tabIndex = -1; g.dataset.edSide = side; g.append(gripIcon());
     g.addEventListener('contextmenu', e => e.preventDefault());
     g.addEventListener('touchmove', e => { if (g.dataset.edArmed && e.cancelable) e.preventDefault(); }, {passive: false});
     g.addEventListener('pointerdown', e => {
@@ -483,22 +485,48 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     });
     return g;
   };
+  // EDGRIP2(요청 4326, 시안 docs/design/mockups/phone-grip-side.html ③ 양쪽 안): 손잡이는 왼쪽·오른쪽 각각 켜고 끈다(ed-grips.js, 기본 양쪽).
+  // 켠 쪽만 글 칸 여백을 손잡이 폭만큼 넓혀(root 클래스 ed-grip-l·ed-grip-r, ed-doc.css 한 곳) 글과 겹치지 않게 한다. 누르는 칸은 가로 36 × 세로 44(기준값 --ds-line-grip-*),
+  // 이웃 줄 칸과 겹치면 사이를 반씩 나눈다. 설정 값은 앱 시작 때 이미 받아 둔 서버 값이라 편집기를 여는 첫 그림부터 최종 모양이다.
+  let sides = gripSidesNow();
+  const syncSides = () => {
+    const p = phone();
+    root.classList.toggle('ed-grip-l', p && sides.left);
+    root.classList.toggle('ed-grip-r', p && sides.right);
+  };
+  syncSides();
+  const onSides = e => { sides = e.detail || gripSidesNow(); syncSides(); paintRail(); };
+  window.addEventListener(ED_GRIPS_EVENT, onSides);
   function paintRail() {
     if (gone) return;
-    if (!phone()) { rail.hidden = true; rail.replaceChildren(); return; }
-    const host = box.getBoundingClientRect(), input = view.dom.getBoundingClientRect();
-    if (!host.height || !input.height) { rail.hidden = true; return; }
-    const list = tops(), pad = parseFloat(getComputedStyle(view.dom).paddingLeft) || 0;
-    while (rail.children.length > list.length) rail.lastChild.remove();
-    while (rail.children.length < list.length) rail.append(railGrip());
-    rail.style.left = `${Math.round(input.left - host.left + box.scrollLeft)}px`;
-    rail.style.width = `${Math.round(pad)}px`;
-    list.forEach((b, i) => {
-      const g = rail.children[i], r = b.dom.getBoundingClientRect();
+    const want = GRIP_SIDES.filter(s => sides[s]);
+    if (!phone() || !want.length) { rail.hidden = true; rail.replaceChildren(); return; }
+    const host = box.getBoundingClientRect();
+    if (!host.height || !view.dom.getBoundingClientRect().height) { rail.hidden = true; return; }
+    const list = tops(), cs = getComputedStyle(root);
+    const gh = parseFloat(cs.getPropertyValue('--ds-line-grip-h')) || 44;
+    const want2 = list.length * want.length;
+    while (rail.children.length > want2) rail.lastChild.remove();
+    for (let i = rail.children.length; i < want2; i++) rail.append(railGrip(want[i % want.length]));
+    rail.style.left = `${Math.round(box.scrollLeft)}px`;
+    rail.style.width = `${Math.round(box.clientWidth)}px`;
+    const centers = list.map(b => {
+      const r = b.dom.getBoundingClientRect();
       const lineH = parseFloat(getComputedStyle(b.dom).lineHeight) || 22;
-      g.style.top = `${Math.round(r.top - host.top + box.scrollTop + Math.min(lineH, r.height || lineH) / 2)}px`;
-      g.dataset.edBlock = b.key;
-      g.setAttribute('aria-expanded', String(!menu.hidden && opener === g));
+      return r.top - host.top + box.scrollTop + Math.min(lineH, r.height || lineH) / 2;
+    });
+    list.forEach((b, i) => {
+      const c = centers[i];
+      const up = i ? Math.min(gh / 2, (c - centers[i - 1]) / 2) : gh / 2;
+      const down = i < list.length - 1 ? Math.min(gh / 2, (centers[i + 1] - c) / 2) : gh / 2;
+      want.forEach((side, k) => {
+        const g = rail.children[i * want.length + k];
+        g.dataset.edSide = side;
+        g.style.top = `${Math.round(c - up)}px`;
+        g.style.height = `${Math.max(1, Math.round(up + down))}px`;
+        g.dataset.edBlock = b.key;
+        g.setAttribute('aria-expanded', String(!menu.hidden && opener === g));
+      });
     });
     rail.hidden = false;
   }
@@ -747,6 +775,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     if (gone) return;
     const p = phone();
     root.classList.toggle('ed-blocks-touch', p);
+    syncSides();
     if (p) { stopHold(); closeMenu(); grip.remove(); shown = null; const c = chosenTop(); if (c) place(c, true); }
     else if (!grip.isConnected) { box.insertBefore(grip, line); place(chosenTop() || topOfSelection(), !!chosenTop()); }
     paintRail();
@@ -1065,6 +1094,6 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       });
       return true;
     },
-    destroy() { gone = true; stopHold(); media?.removeEventListener?.('change', syncPhone); document.removeEventListener('pointerdown', outside, true); window.removeEventListener('scroll', onScroll, true); view.dom.removeEventListener('dragstart', onNativeStart, true); view.dom.removeEventListener('dragover', onNativeOver); view.dom.removeEventListener('dragleave', onNativeLeave); document.removeEventListener('dragend', onNativeDone, true); document.removeEventListener('drop', onNativeDrop, true); document.removeEventListener('keydown', onNativeKey, true); view.dom.removeEventListener('keydown', composeKey, true); railSize?.disconnect(); rail.remove(); menu.remove(); slashBox.remove(); grip.remove(); line.remove(); lift.remove(); },
+    destroy() { gone = true; stopHold(); media?.removeEventListener?.('change', syncPhone); document.removeEventListener('pointerdown', outside, true); window.removeEventListener('scroll', onScroll, true); window.removeEventListener(ED_GRIPS_EVENT, onSides); view.dom.removeEventListener('dragstart', onNativeStart, true); view.dom.removeEventListener('dragover', onNativeOver); view.dom.removeEventListener('dragleave', onNativeLeave); document.removeEventListener('dragend', onNativeDone, true); document.removeEventListener('drop', onNativeDrop, true); document.removeEventListener('keydown', onNativeKey, true); view.dom.removeEventListener('keydown', composeKey, true); railSize?.disconnect(); rail.remove(); menu.remove(); slashBox.remove(); grip.remove(); line.remove(); lift.remove(); },
   };
 }

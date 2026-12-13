@@ -128,6 +128,7 @@
   --ds-compact-height:32px;--ds-compact-pad-x:12px;--ds-compact-text:13px;--ds-chip-radius:999px;
   /* UI-버튼작게(2026-10-18 사용자 결정): 쓰기 창 서식 도구줄 버튼은 한 단계 더 작게 28px(누르는 범위는 그대로 44px). */
   --ds-compact-height-sm:28px;
+  --ds-line-grip-w:36px; --ds-line-grip-h:44px; --ds-line-grip-edge:4px; /* EDGRIP2 폰 줄 손잡이 누르는 칸(가로·세로)·화면 끝에서 안쪽 */
   /* V91-NM3: 켜고 끄는 스위치(알약 바탕 + 동그란 손잡이) 크기 — 설정 목록 스위치(.sl-switch)와 같은 34×20. 새 스위치는 이 값만 쓴다. */
   --ds-switch-width:34px;--ds-switch-height:20px;--ds-switch-knob:16px;--ds-switch-inset:2px;
   /* V88-E1(2026-12-06 시안 A): 편집기 위 줄 단추의 누르는 칸 높이(보이는 높이 --ds-compact-height-sm와 별개). */
