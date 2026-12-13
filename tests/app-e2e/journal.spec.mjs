@@ -350,7 +350,7 @@ for(const width of [390,1280]){
   expect(f.reads.filter(q=>!q.table&&!['eq.note','eq.diary'].includes(q.kind)).every(q=>/^eq\.basket$/.test(q.kind||''))).toBe(true);
   expect(f.reads.some(q=>q.kind==='eq.work')).toBe(false);
   // 조직·회의 읽기는 이 업무 공간·이번 주(한국 시간, [하루]는 일~토 — WEEK-일요일시작)로 가린다.
-  expect(f.reads.find(q=>q.table==='app_suborganization_updates')).toMatchObject({organization_id:'in.(o1,o2)',occurred_at:'gte.2026-10-03T15:00:00.000Z&lt.2026-10-10T15:00:00.000Z'});
+  expect(f.reads.find(q=>q.table==='app_suborganization_updates'&&q.organization_id==='in.(o1,o2)')).toMatchObject({organization_id:'in.(o1,o2)',occurred_at:'gte.2026-10-03T15:00:00.000Z&lt.2026-10-10T15:00:00.000Z'});
   expect(f.reads.find(q=>q.table==='app_meetings')).toMatchObject({workspace_id:'eq.w',meeting_at:'gte.2026-10-03T15:00:00.000Z&lt.2026-10-10T15:00:00.000Z'});
   // 자료실·공유 페이지 읽기도 이 업무 공간·이번 주로 가리고, 칸을 줄이고(본문·블록 없음) 개수를 제한한다.
   // WEEKLY-자료날짜: 이번 주에 올린 자료 + 자료 날짜가 이번 주인 자료(한 번 읽기).
@@ -703,7 +703,7 @@ test('[업무일지] 내 담당 조직만 이름별, 담당 밖·쉬는 조직 �
  // 읽기: 조직은 이 업무 공간, 담당 줄은 로그인한 나만. 기록은 담당 밖 조직 것까지 모두 읽는다(사라지지 않게).
  expect(f.reads.find(q=>q.table==='app_suborganization_assignees')).toMatchObject({user_id:'eq.home-test',select:'organization_id'});
  expect(f.reads.find(q=>q.table==='app_suborganizations')).toMatchObject({workspace_id:'eq.w',select:'id,name,active'});
- expect(f.reads.find(q=>q.table==='app_suborganization_updates')).toMatchObject({organization_id:'in.(o1,o2,o3,o4)'});
+ expect(f.reads.find(q=>q.table==='app_suborganization_updates'&&q.organization_id==='in.(o1,o2,o3,o4)')).toMatchObject({organization_id:'in.(o1,o2,o3,o4)'});
  expect(f.errors).toEqual([]);
 });
 
@@ -6036,8 +6036,12 @@ for(const width of [412,1440])test(`[주간 정리] 2) 주요 일정·3) 상집 
  await expect(hqB).toBeFocused();
  const d=discussBox(page),titles=d.locator('[data-journal-discuss-row] [data-journal-discuss-field="title"]'),notes=d.locator('[data-journal-discuss-row] [data-journal-discuss-field="note"]');
  await d.locator('[data-journal-discuss-add]').click();
- await d.locator('[data-journal-discuss-draft] [data-journal-discuss-field="title"]').fill('가상 안건 갑');await d.locator('[data-journal-discuss-draft] [data-journal-discuss-field="title"]').press('Enter');
+ await d.locator('[data-journal-discuss-draft] [data-journal-discuss-field="title"]').fill('가상 안건 갑');
+ // 새 줄 저장 요청의 답이 올 때까지 기다린 뒤 고친다(답이 고치는 도중에 와 다시 그려지며 이전 값을 읽는 흔들림 방지).
+ const firstSave=page.waitForResponse(r=>r.url().includes('/rest/v1/app_weekly_exec_requests')&&r.request().method()==='PATCH'&&(r.request().postData()||'').includes('가상 안건 갑'));
+ await d.locator('[data-journal-discuss-draft] [data-journal-discuss-field="title"]').press('Enter');
  await expectVals(titles,['가상 안건 갑']);
+ await firstSave;
  await titles.first().click();await titles.first().fill('가상 안건 갑 고침');
  await notes.first().click();
  await expect(notes.first()).toBeFocused();

@@ -54,6 +54,7 @@ on:
       - 'tests/note-secret.test.mjs'
       - 'tests/note-tags-comments.test.mjs'
       - 'tests/memo-model.test.mjs'
+      - 'tests/memo-body.test.mjs'
       - 'tests/note-tags-edit.test.mjs'
       - 'tests/note-secret-server.test.mjs'
       - 'tests/origin-redirect.test.mjs'
@@ -463,6 +464,7 @@ on:
       - 'tests/note-secret.test.mjs'
       - 'tests/note-tags-comments.test.mjs'
       - 'tests/memo-model.test.mjs'
+      - 'tests/memo-body.test.mjs'
       - 'tests/note-tags-edit.test.mjs'
       - 'tests/note-secret-server.test.mjs'
       - 'tests/origin-redirect.test.mjs'
@@ -1069,7 +1071,7 @@ jobs:
       - name: Check board boxes are one kind (BOARD-칸한종류 기본값·카드 꾸미기·안내선)
         run: node --test tests/note-board-one-kind.test.mjs
       - name: Check note hashtags and memos (NOTE-읽생기아이디어, S69-94 NOTE-메모통일)
-        run: node --test tests/note-tags-comments.test.mjs tests/memo-model.test.mjs
+        run: node --test tests/note-tags-comments.test.mjs tests/memo-model.test.mjs tests/memo-body.test.mjs
       - name: Check note tag field add/remove on the text (S67-48)
         run: node --test tests/note-tags-edit.test.mjs
       - name: Check small popup width and title drag (UI-창잘림·끌어옮기기)
