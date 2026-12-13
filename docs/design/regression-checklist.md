@@ -276,3 +276,4 @@ PR 검증 판정에서 '못 봄'으로 거듭 남은 것이다(횟수는 어림)
 | 4 | RC4-12 칸 닫기 ✕·▾ 중복 단추 | #4310 | 칩을 다시 누르면 닫히는 칸에 닫기 ✕·열기 ▾를 따로 두지 않는다. `home-repeat-day-pick.spec.mjs`·`home-repeat-meal.spec.mjs` |
 | 4 | RC4-13 같은 일 두 자리 단추·글자 단추 | #4312 | 홈 칸 끄기가 시트 머리와 설정 두 곳에 있었고 사진 단추는 글자였다. 한 자리만(끄기=설정 '홈 칸'), 아이콘 단추는 aria-label. `home-repeat-habit.spec.mjs`가 시트에 [칸 끄기]가 없음·설정에서 끄고 켬·사진 아이콘 단추를 지킨다 |
 | 4 | RC4-14 이름 바꾸기 남은 옛 글자 | #4312 | 이름을 바꿀 때(꾸준히→습관) 화면 글자를 한 번에 전수 검사: `habit-words.test.mjs`가 app 전체(주석·release-notes·arsenal 제외)에서 옛 이름을 찾는다. 칩 줄 4개 한 줄(412)은 `home-repeat-habit.spec.mjs` |
+| 4 | RC4-15 자동 저장 칸에 [저장] 없음·빈 숫자 칸 | #4323 | 자동 저장만 하는 입력 칸(식사 기록)에도 눈에 보이는 [저장](누르면 바로 저장 + 알림, 실패 땐 오류 알림·[다시 시도])을 둔다. 서버가 채울 수 있는 값(표에 없는 음식 영양)은 빈 칸으로 두지 않고 서버 AI 추정(같은 함수 재사용)으로 채우되 '추정' 꼬리표·숫자 고치면 사라짐·부르는 동안 숫자 칸 자리 유지. `home-repeat-meal.spec.mjs`·`home-repeat-day-pick.spec.mjs`·`tests/security/ai-assist-meal-photo.test.mjs` |

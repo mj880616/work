@@ -139,7 +139,7 @@ test('1280: ① 날짜 고르기는 PC 떠 있는 창에서도 같다(음주 지
 // ② 이름을 바꾸면 참고 표에서 다시 계산, 양도, 표에 없으면 직접 넣기, 직접 고친 숫자는 유지.
 for (const [width, height] of [[412, 915], [1280, 900]]) {
   test(`${width}: ② 식사 이름 바꾸면 kcal·탄단지·하루 합계 다시 계산, 양 바꾸면 비례, 표에 없으면 직접 넣기, 직접 고친 숫자 유지, 후보 고르기`, async ({ page }) => {
-    const f = await boot(page, width, height, { entries: [MEAL_NOW], checks: [{ track_id: 'm', day: TODAY }] });
+    const f = await boot(page, width, height, { entries: [MEAL_NOW], checks: [{ track_id: 'm', day: TODAY }], ai: async body => ({ body: { ok: true, kind: 'meal_photo', food: true, items: [{ name: body.name, amount: body.amount, kcal: 120, carb_g: 20, protein_g: 4, fat_g: 3 }] } }) });
     await chip(page, '식사').click();
     const meal = line(page).locator('.hrp-meal');
     const name = i => meal.locator(`[data-meal-item="${i}"] [data-meal-k="name"]`), num = (i, k) => meal.locator(`[data-meal-item="${i}"] [data-meal-k="${k}"]`);
@@ -159,14 +159,18 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     await expect(meal.locator('[data-meal-total]')).toHaveText('오늘 130kcal · 탄 19 · 단 8 · 지 3g');
     await meal.locator('[data-meal-item="0"] [data-meal-k="amount"]').selectOption('2인분');
     await expect(num(0, 'kcal')).toHaveValue('400');
-    // 표에 없는 이름 = 숫자 비움 + '직접 넣기'. 서버 AI 추정 길(이름+양)은 아직 없어 호출하지 않는다.
-    await name(1).fill('가상 없는음식'); await name(1).press('Enter');
-    await expect(num(1, 'kcal')).toHaveValue('0');
-    await expect(meal.locator('[data-meal-item="1"] [data-meal-manual]')).toHaveText('직접 넣기');
+    // 표에 없는 이름 = 서버 AI 추정(이름+양, 요청 #4323)으로 숫자를 채우고 '추정' 꼬리표. 표에 있는 이름은 AI를 부르지 않았다(위).
     expect(f.state.aiCalls).toHaveLength(0);
+    await name(1).fill('가상 없는음식'); await name(1).press('Enter');
+    await expect(num(1, 'kcal')).toHaveValue('120');
+    await expect(num(1, 'carb_g')).toHaveValue('20');
+    await expect(meal.locator('[data-meal-est]')).toHaveText('추정');
+    await expect(meal.locator('[data-meal-item="1"] [data-meal-manual]')).toHaveCount(0);
+    expect(f.state.aiCalls).toEqual([{ kind: 'meal_photo', name: '가상 없는음식', amount: '1인분' }]);
+    await expect.poll(() => f.state.entries.find(e => e.id === 't1')?.estimated).toBe(true);
     // 사람이 숫자를 직접 고친 뒤에는 이름·양을 바꿔도 그 숫자 유지.
     await num(1, 'kcal').fill('250'); await num(1, 'kcal').press('Enter');
-    await expect(meal.locator('[data-meal-item="1"] [data-meal-manual]')).toHaveCount(0);
+    await expect(meal.locator('[data-meal-est]')).toHaveCount(0); // 숫자를 고치면 꼬리표 사라짐
     await name(1).fill('가상 국밥'); await name(1).press('Enter');
     await meal.locator('[data-meal-item="1"] [data-meal-k="amount"]').selectOption('2인분');
     await page.waitForTimeout(500); // 참고 표 찾기가 끝날 시간
