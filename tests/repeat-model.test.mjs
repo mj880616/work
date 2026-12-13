@@ -1,4 +1,4 @@
-// HAB-홈(요청 #4184): '꾸준히' 숫자·글자 계산(app/repeat-model.mjs). 가짜 날짜만 쓴다.
+// HAB-홈(요청 #4184): '습관' 숫자·글자 계산(app/repeat-model.mjs). 가짜 날짜만 쓴다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {addDays, isoWeekday, weekStartOf, dueOn, lineCount, dailyStreak, filledWeeks, trackStat, chipValue, cadenceLabel, monthCells, shiftMonth,
@@ -89,7 +89,7 @@ test('음주는 기록만: 목표·연속 없음, 머리 n/m 밖, 만들기·고
   assert.equal(isLogOnlyShape('drink'), true);
   assert.equal(isLogOnlyShape('meal'), false);
   assert.equal(isLog(old), true);
-  assert.equal(cadenceLabel(old), '기록만');
+  assert.equal(cadenceLabel(old), '정하지 않음');
   const weeks = set('2026-11-30', '2026-12-01', '2026-12-07', '2026-12-08');
   const st = trackStat(old, weeks, T);
   assert.deepEqual(st, {big: '이번 주 2일', small: '최근 30일 4일'});
