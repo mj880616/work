@@ -485,3 +485,14 @@ W2 화면별 칸(2026-11-26, S70-65 — 결정 장부 W2 — 왼쪽으로 밀었
 | NB1 | 노트를 열면 하위 노트가 **본문 속 블록**으로 보인다(글 아래 '하위 노트 n' 칸 없음). 본문에 블록이 없는 하위 노트는 본문 끝에(만든 차례, 사업 보고 묶음은 회차 날짜 최신이 위) 저절로 이어 보이고, 옛 링크 줄은 그 자리에 블록으로 보인다. 블록을 누르면 그 하위 노트가 열린다. 관련 칸에는 상위·하위 노트가 다시 나오지 않는다. | `tests/note-subnote-blocks.test.mjs`(그리는 규칙), E2E `tests/app-e2e/note-subnote-blocks.spec.mjs` 'NB1'(412·884·1280) | `note-subnote-model.mjs` `placeSubnotes` |
 | NB2 | 편집 중 블록은 다른 블록과 같은 **손잡이(⋮⋮)로 끌어** 자리를 바꾸고, 저장하면 그 자리에 굳는다(다시 열어도 같은 자리). '/' › 하위 노트는 커서 자리에 블록을 넣는다. 이름을 바꾸면 블록 제목이 따라간다(블록은 id만 든다). | E2E 같은 파일 'NB2' | `ed-editor.js` `subnoteView`·`ed-blocks.js` 손잡이 |
 | NB3 | 블록을 **지우고 저장하면 그 하위 노트(와 그 아래)가 휴지통**, 위쪽 알림 '하위 노트 n개를 휴지통으로 옮겼어요 · 되돌리기'(되돌리면 모두 되살아나 본문 끝에 다시 보임). 판정은 저장 때 한 번(자리만 바뀐 것은 휴지통 아님), 2개 이상이면 저장 전에 한 번 묻는다. 서버가 만든 회차 노트 블록은 지워지지 않는다('서버가 만든 기록 블록은 삭제할 수 없어요'). | `tests/note-subnote-blocks.test.mjs` '저장 판정', E2E 같은 파일 'NB3' | `removedSubnotes`·`basket-record-delete.js` `trashSubnotes` |
+
+## 22. 아래 판 (BS)
+
+2026-12-13 사용자 결정(NPSHEET-1, 요청 #4327, 설계 `docs/design/note-props-sheet.md` 4절 "ㅇㅋ"): 공용 아래 판(`app/bottom-sheet.js` + `ui-standard.css` `.bottom-sheet`)을 쓰는 모든 화면(노트 속성 칸·꾸준히·의견·기한 바꾸기·말로 쓰기)에 같은 규칙. 화면마다 덮어쓰지 않는다.
+
+| ID | 기대 동작 | 시험 방법 | 공용 부품 |
+| --- | --- | --- | --- |
+| BS1 | 판 안은 손가락 세로 밀기 = 스크롤이다(넘치는 판 `is-scroll`은 `touch-action:pan-y`). 스크롤하는 동안 판은 닫히지 않는다. 폭 412·884. | `bottom-sheet-scroll.spec.mjs` 첫 시험, `home-repeat-day-pick.spec.mjs` ⑤ | `bottom-sheet.js`, `ui-standard.css` |
+| BS2 | 넘치는 판의 아래로 밀어 닫기는 **손잡이**(누르는 칸 위아래 8px 포함 약 20px)에서만. 판 안 내용을 끌면 닫히지 않는다. 짧은 판(안 넘침)은 판 어디서든 밀어 닫는다(STAB-흔들림 3654). | `bottom-sheet-scroll.spec.mjs` 둘째·셋째 시험 | 같음 |
+| BS3 | 뒤로가기는 판만 닫고 화면은 그대로. | `bottom-sheet-scroll.spec.mjs` 넷째 시험 | 같음 |
+| BS4 | 판의 `touch-action`·손잡이 모양을 화면 CSS에서 덮어쓰지 않는다. | `tests/bottom-sheet-no-override.test.mjs` | 같음 |
