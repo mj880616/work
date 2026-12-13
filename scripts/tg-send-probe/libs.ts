@@ -26,7 +26,7 @@ export async function probeGramjs(load: () => Promise<Mod>, transport: 'tcp' | '
       timeout: 10,
       deviceModel: 'probe',
       systemVersion: 'probe',
-      appVersion: '0',
+      appVersion: '1.0', // '0'은 서버가 CONNECTION_APP_VERSION_EMPTY로 거절(3차 시험)
     });
     // 실패 까닭이 Edge 런타임 기록에 남도록 오류만 남긴다(비밀값·번호가 없는 시험이라 괜찮음).
     try { client.setLogLevel('error'); } catch { /* 옛 판 */ }

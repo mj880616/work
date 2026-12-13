@@ -17,7 +17,8 @@ export type Result = {
 };
 
 // 서버가 텔레그램 오류 이름으로 답했다 = 암호화된 요청이 서버까지 가서 답이 돌아왔다.
-const SERVER_ERRORS = /API_ID_INVALID|API_ID_PUBLISHED_FLOOD|AUTH_KEY_UNREGISTERED|CONNECTION_API_ID_INVALID|CONNECTION_LAYER_INVALID|FLOOD_WAIT|PHONE_NUMBER_INVALID/;
+// GramJS·mtcute는 서버가 돌려준 오류를 'RPCError: 400: 이름' 모양으로 던진다.
+const SERVER_ERRORS = /RPCError: \d{3}:|API_ID_INVALID|CONNECTION_APP_VERSION_EMPTY|API_ID_PUBLISHED_FLOOD|AUTH_KEY_UNREGISTERED|CONNECTION_API_ID_INVALID|CONNECTION_LAYER_INVALID|FLOOD_WAIT|PHONE_NUMBER_INVALID/;
 
 let cpuUsage: (() => { user: number; system: number }) | null = null;
 // Edge 런타임은 process.cpuUsage를 만들지 않았다(경고만 냄). 거기서는 CPU를 재지 않고 하드 한도(2초)에 걸리는지로 본다.
