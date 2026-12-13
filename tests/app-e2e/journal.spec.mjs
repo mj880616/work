@@ -243,9 +243,10 @@ async function openJournal(page,width){
  await expect(page.locator('#journalRoot [data-journal-title]')).toHaveText('10월 6일 화요일');
 }
 const date=(page,day)=>page.locator(`#journalRoot [data-journal-date="${day}"]`);
-const items=page=>page.locator('#journalRoot [data-journal-lines] > li');
-// The saved lines' own text (on a PC each line also holds [수정][삭제]).
-const lineTexts=page=>page.locator('#journalRoot [data-journal-lines] > li > [data-journal-edit]');
+// HOMEFOLD2(명진 "홈화면에서 보여주지 말고 그냥 오늘 일기로 가는 링크만"): 홈에는 줄 목록이 없다 — 그날 줄 수는 [하루 기록 ›] 링크 글자로만 본다.
+const diaryLink=page=>page.locator('#journalRoot [data-journal-diary-open]');
+const dayLink=(page,n,today=true)=>expect(diaryLink(page)).toHaveText(`${today?'오늘':'그날'} 하루 기록${n?` ${n}줄`:''} ›`);
+const noList=page=>expect(page.locator('#journalRoot [data-journal-lines]')).toHaveCount(0);
 const work=(f,day)=>f.rows.find(r=>r.kind==='diary'&&r.journal_day===day);
 const group=(page,key)=>page.locator(`#journalRoot [data-journal-group="${key}"]`);
 // JOURNAL-그밖의기록삭제: 하루 카드에 그 밖의 기록(자료실 새 자료·공유 페이지·기타 메모·참고·어디에도 안 보낸 업데이트)은 없다.
@@ -327,11 +328,13 @@ for(const width of [390,1280]){
   // DAY-합치기: 다른 주의 하루 기록 글은 이 주 화면에 나오지 않는다.
   await expect(page.locator('#journalRoot')).not.toContainText('JOURNAL_SECRET');
   // 다른 날을 누르면 그날 한 줄 목록·재료. 예전 하루 한 줄 기록은 그날 첫 줄로 입력칸 아래에 보이고, 입력칸은 비어 있다.
-  await expect(items(page)).toHaveCount(0);
+  await dayLink(page,0);await noList(page);
   await date(page,'2026-10-05').click();
-  await expect(input).toHaveValue('');await expect(lineTexts(page)).toHaveText(['월요일 한 줄']);
+  await expect(input).toHaveValue('');await dayLink(page,1,false);
   await expect(page.locator('#journalRoot [data-journal-save]')).toHaveText('저장');
-  expect(await page.evaluate(()=>{const f=document.querySelector('[data-journal-line]').getBoundingClientRect(),l=document.querySelector('[data-journal-lines]').getBoundingClientRect(),m=document.querySelector('[data-journal-materials]').getBoundingClientRect();return f.bottom<=l.top&&l.bottom<=m.top;})).toBe(true);
+  // 입력칸 아래에 줄 목록 대신 아무것도 끼지 않고 바로 재료 칸(링크는 머리 줄 오른쪽).
+  await noList(page);
+  expect(await page.evaluate(()=>{const f=document.querySelector('[data-journal-line]').getBoundingClientRect(),l=document.querySelector('[data-journal-diary-open]').getBoundingClientRect(),h=document.querySelector('#journalDoneTitle').getBoundingClientRect(),m=document.querySelector('[data-journal-materials]').getBoundingClientRect();return l.bottom<=f.top+1&&Math.abs((l.top+l.bottom)-(h.top+h.bottom))<8&&f.bottom<=m.top;})).toBe(true);
   await expect(eventTexts(page)).toHaveText(['종일 여러 날 일정']);
   await expect(page.locator('#journalRoot [data-journal-report-empty][data-wait-empty]')).toHaveText('없음');
   await expect(group(page,'orgs')).toHaveCount(0);await expect(group(page,'activities')).toHaveCount(0);
@@ -365,7 +368,7 @@ for(const width of [390,1280]){
 }
 
 for(const width of [390,1280]){
- test(`오늘 한 줄 목록: 저장하면 입력칸이 비고 아래에 한 줄씩 쌓임(세 번 = 세 줄), 버튼은 늘 [저장] ${width}`,async({page})=>{
+ test(`오늘 한 일: 저장하면 입력칸이 비고 링크의 줄 수가 하나씩 늘어남(세 번 = 세 줄, 목록 없음), 버튼은 늘 [저장] ${width}`,async({page})=>{
   const f=await fixture(page,{width});await openJournal(page,width);
   const input=page.locator('#journalRoot [data-journal-input]'),line=page.locator('#journalRoot [data-journal-line-status]'),save=page.locator('#journalRoot [data-journal-save]');
   await input.fill('  교섭 준비 회의 정리  ');
@@ -373,7 +376,7 @@ for(const width of [390,1280]){
   await input.press('Enter');
   await expect(line).toHaveText('한 줄을 저장했어요.');
   await expect(input).toHaveValue('');await expect(page.locator('#journalRoot [data-journal-count]')).toHaveText('0/300자');
-  await expect(lineTexts(page)).toHaveText(['교섭 준비 회의 정리']);
+  await dayLink(page,1);await noList(page);
   await expect(save).toHaveText('저장');
   expect(f.writes[0]).toMatchObject({method:'POST',body:{workspace_id:'w',kind:'diary',journal_day:'2026-10-06',raw_text:'교섭 준비 회의 정리',ai_export_allowed:true}});
   expect(Object.keys(f.writes[0].body).sort()).toEqual(['ai_export_allowed','journal_day','kind','raw_text','workspace_id']);
@@ -381,7 +384,7 @@ for(const width of [390,1280]){
   await input.fill('현장 간담회 자료 공유');await save.click();
   await expect(input).toHaveValue('');
   await input.fill('보도자료 초안');await input.press('Enter');
-  await expect(lineTexts(page)).toHaveText(['교섭 준비 회의 정리','현장 간담회 자료 공유','보도자료 초안']);
+  await dayLink(page,3);
   await expect(save).toHaveText('저장');await expect(input).toHaveValue('');
   // 둘째·셋째 줄은 그날 행 하나를 고친다(본 판의 updated_at 조건, 종류·공간 조건 그대로).
   expect(f.writes.map(w=>w.method)).toEqual(['POST','PATCH','PATCH']);
@@ -390,65 +393,11 @@ for(const width of [390,1280]){
   expect(f.rows.filter(r=>r.kind==='diary'&&r.journal_day==='2026-10-06')).toHaveLength(1);
   expect(work(f,'2026-10-06').raw_text).toBe('교섭 준비 회의 정리\n현장 간담회 자료 공유\n보도자료 초안');
   // 쓰던 글은 날짜를 오가도 남는다(저장 전), 목록은 그날 것만.
-  await date(page,'2026-10-07').click();await expect(items(page)).toHaveCount(0);await input.fill('수요일 초안');
-  await date(page,'2026-10-06').click();await expect(input).toHaveValue('');await expect(items(page)).toHaveCount(3);
+  await date(page,'2026-10-07').click();await dayLink(page,0,false);await input.fill('수요일 초안');
+  await date(page,'2026-10-06').click();await expect(input).toHaveValue('');await dayLink(page,3);
   await date(page,'2026-10-07').click();await expect(input).toHaveValue('수요일 초안');
   expect(f.writes).toHaveLength(3);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  expect(f.errors).toEqual([]);
- });
-
- test(`줄을 누르면 그 자리에서 수정 칸 [삭제] ... [취소][저장](UI-저장자리): 수정·취소·Esc·삭제와 5초 되돌리기 ${width}`,async({page})=>{
-  const f=await fixture(page,{width});
-  f.rows.push({id:'k6',workspace_id:'w',kind:'diary',title:null,journal_day:'2026-10-06',raw_text:'첫 줄\n둘째 줄\n셋째 줄',occurred_at:at,created_at:at,updated_at:'2026-10-06T00:50:00Z',archived_at:null,ai_export_allowed:true,attachments:[],metadata:{}});
-  await openJournal(page,width);
-  await expect(lineTexts(page)).toHaveText(['첫 줄','둘째 줄','셋째 줄']);
-  // 줄 자체가 버튼 + 줄 끝 ⋯ 하나(WEEKLY-화면정돈 ⑤: 안에 [수정][삭제], 폰·PC 같음 — 아래 '오늘 한 일 줄 끝 ⋯' 시험).
-  await expect(page.locator('#journalRoot [data-journal-lines] [data-journal-edit]')).toHaveCount(3);
-  await expect(page.locator('#journalRoot [data-journal-lines] [aria-haspopup]')).toHaveCount(0);
-  await expect(page.locator('#journalRoot [data-journal-lines] button:visible')).toHaveCount(3);
-  await expect(page.locator('#journalRoot [data-journal-lines] details.row-more > summary:visible')).toHaveCount(3);
-  await page.locator('#journalRoot [data-journal-edit="1"]').click();
-  const box=page.locator('#journalRoot [data-journal-edit-input]');
-  await expect(box).toBeFocused();await expect(box).toHaveValue('둘째 줄');
-  await expect(items(page).nth(1).getByRole('button')).toHaveText(['삭제','취소','저장']);
-  await expect(page.locator('.modal:not(.hidden), [role="dialog"]:visible')).toHaveCount(0);
-  // 다른 줄은 고치는 동안 눌리지 않는다.
-  await expect(page.locator('#journalRoot [data-journal-edit="0"]')).toBeDisabled();
-  // 취소: 그대로.
-  await box.fill('바꾸다 만 글');await items(page).nth(1).getByRole('button',{name:'취소'}).click();
-  await expect(lineTexts(page)).toHaveText(['첫 줄','둘째 줄','셋째 줄']);await expect(page.locator('#journalRoot [data-journal-edit="1"]')).toBeFocused();
-  // Esc도 취소.
-  await page.locator('#journalRoot [data-journal-edit="2"]').click();await box.fill('x');await box.press('Escape');
-  await expect(lineTexts(page)).toHaveText(['첫 줄','둘째 줄','셋째 줄']);expect(f.writes).toEqual([]);
-  // 고치기: 301자·줄바꿈은 그 칸에서 거절, 고친 줄은 같은 자리.
-  await page.locator('#journalRoot [data-journal-edit="1"]').click();
-  await box.fill('가'.repeat(301));await expect(items(page).nth(1).locator('[data-journal-edit-count]')).toHaveText('301/300자');
-  await items(page).nth(1).getByRole('button',{name:'저장'}).click();
-  await expect(items(page).nth(1).locator('[data-journal-edit-status]')).toHaveText('한 줄은 300자까지 쓸 수 있어요.');await expect(box).toHaveAttribute('aria-invalid','true');
-  await box.fill('둘째 줄 고침');await box.press('Shift+Enter');
-  await expect(items(page).nth(1).locator('[data-journal-edit-status]')).toHaveText('한 줄로 써 주세요. 줄바꿈은 넣을 수 없어요.');
-  expect(f.writes).toEqual([]);
-  await box.press('Enter');
-  await expect(page.locator('#journalRoot [data-journal-line-status]')).toHaveText('줄을 수정했어요.');
-  await expect(lineTexts(page)).toHaveText(['첫 줄','둘째 줄 고침','셋째 줄']);
-  expect(f.writes[0]).toMatchObject({method:'PATCH',query:{id:'eq.k6',kind:'eq.diary',workspace_id:'eq.w',updated_at:'eq.2026-10-06T00:50:00Z'},body:{raw_text:'첫 줄\n둘째 줄 고침\n셋째 줄'}});
-  // 삭제: 바로 지우고 5초 [되돌리기] 안내(앱 공용 되돌리기), 누르면 같은 자리로.
-  await page.locator('#journalRoot [data-journal-edit="0"]').click();
-  await items(page).nth(0).getByRole('button',{name:'삭제'}).click();
-  await expect(lineTexts(page)).toHaveText(['둘째 줄 고침','셋째 줄']);
-  const undo=page.locator('[data-undo-notice]');
-  await expect(undo.locator('[data-undo-text]')).toHaveText('한 줄을 삭제했어요.');
-  await undo.getByRole('button',{name:'되돌리기'}).click();
-  await expect(undo.locator('[data-undo-text]')).toHaveText('삭제한 줄을 되돌렸어요.');
-  await expect(lineTexts(page)).toHaveText(['첫 줄','둘째 줄 고침','셋째 줄']);
-  expect(work(f,'2026-10-06').raw_text).toBe('첫 줄\n둘째 줄 고침\n셋째 줄');
-  // 마지막 줄까지 지우면 그날 행이 지워지고 초록 점도 사라진다.
-  for(let i=0;i<3;i++){await page.locator('#journalRoot [data-journal-edit="0"]').click();await items(page).nth(0).getByRole('button',{name:'삭제'}).click();await expect(items(page)).toHaveCount(2-i);}
-  await expect(page.locator('#journalRoot [data-journal-lines]')).toBeHidden();
-  await expect(date(page,'2026-10-06').locator('[data-journal-dot]')).toHaveCount(0);
-  expect(work(f,'2026-10-06')).toBeUndefined();
-  expect(f.writes.at(-1)).toMatchObject({method:'DELETE',query:{id:'eq.k6',kind:'eq.diary',workspace_id:'eq.w'}});
   expect(f.errors).toEqual([]);
  });
 }
@@ -456,10 +405,10 @@ for(const width of [390,1280]){
 test('예전 하루 한 줄 기록은 그날 첫 줄: 아래에 새 줄을 더하면 저장 순서대로 이어짐',async({page})=>{
  const f=await fixture(page);await openJournal(page,390);
  await date(page,'2026-10-05').click();
- await expect(lineTexts(page)).toHaveText(['월요일 한 줄']);
+ await dayLink(page,1,false);
  const input=page.locator('#journalRoot [data-journal-input]');
  await input.fill('월요일 둘째 줄');await input.press('Enter');
- await expect(lineTexts(page)).toHaveText(['월요일 한 줄','월요일 둘째 줄']);
+ await dayLink(page,2,false);
  expect(f.writes).toEqual([expect.objectContaining({method:'PATCH',query:expect.objectContaining({id:'eq.k5'}),body:expect.objectContaining({raw_text:'월요일 한 줄\n월요일 둘째 줄'})})]);
  expect(f.errors).toEqual([]);
 });
@@ -477,11 +426,11 @@ test('다른 기기가 먼저 쓴 날(409)은 그 행을 읽어 그 줄들 뒤�
  expect(f.writes.map(w=>w.method)).toEqual(['POST','PATCH']);
  expect(f.writes[1].query.id).toBe('eq.k-other');
  expect(f.rows.filter(r=>r.kind==='diary'&&r.journal_day==='2026-10-06').map(r=>r.raw_text)).toEqual(['다른 기기 한 줄\n이 기기 한 줄']);
- await expect(lineTexts(page)).toHaveText(['다른 기기 한 줄','이 기기 한 줄']);
+ await dayLink(page,2);
  // 화면이 본 뒤 다른 기기가 줄을 더해도(updated_at이 달라져 조건부 PATCH가 빈 결과) 다시 읽어 그 뒤에 더한다.
  const row=work(f,'2026-10-06');row.raw_text+='\n또 다른 기기';row.updated_at='2026-10-06T02:00:00Z';
  await page.locator('#journalRoot [data-journal-input]').fill('셋째');await page.locator('#journalRoot [data-journal-input]').press('Enter');
- await expect(lineTexts(page)).toHaveText(['다른 기기 한 줄','이 기기 한 줄','또 다른 기기','셋째']);
+ await dayLink(page,4);
  expect(row.raw_text).toBe('다른 기기 한 줄\n이 기기 한 줄\n또 다른 기기\n셋째');
  expect(f.errors).toEqual([]);
 });
@@ -512,16 +461,6 @@ for(const width of [390,1280])test(`홈 ${width}: 오늘 한 일 칸은 다섯 �
  expect(capped.h).toBeLessThanOrEqual(Math.round(capped.screen/2)+1);
  expect(capped.inner).toBeGreaterThan(0);expect(capped.overflow).toBe('auto');
 });
-test('홈 390: 저장한 줄 고치기 칸도 글만큼 늘어난다',async({page})=>{
- const f=await fixture(page,{width:390});
- f.rows.push({id:'k9',workspace_id:'w',kind:'diary',title:null,journal_day:'2026-10-06',raw_text:'가나다라마바사 '.repeat(30).trim().slice(0,240),occurred_at:at,created_at:at,updated_at:at,archived_at:null,ai_export_allowed:true,attachments:[],metadata:{}});
- await openJournal(page,390);
- await lineTexts(page).first().click();
- const box=page.locator('#journalRoot [data-journal-edit-input]');await expect(box).toBeVisible();
- const r=await fieldBox(box);
- expect(r.h).toBeGreaterThan(80);expect(r.inner,JSON.stringify(r)).toBeLessThanOrEqual(1);
-});
-
 test('줄마다 300자: 301자·줄바꿈·빈 줄은 저장하지 않고 이유를 보여 준다',async({page})=>{
  const f=await fixture(page);await openJournal(page,390);
  const input=page.locator('#journalRoot [data-journal-input]'),line=page.locator('#journalRoot [data-journal-line-status]'),save=page.locator('#journalRoot [data-journal-save]');
@@ -565,7 +504,7 @@ test('주 단위 넘기기: › 다음 주, ‹‹ 지난주(그 주 한 줄 점
  // 지난주 그 날의 한 줄 목록이 그 주 범위로 다시 읽힌다(어디에도 안 보낸 메모는 하루 카드에 없다 — JOURNAL-그밖의기록삭제).
  await expectNoOthers(page);
  // 지난주 일정은 그 주 범위로 다시 읽는다.
- await date(page,'2026-09-30').click();await expect(lineTexts(page)).toHaveText(['지난주 수요일']);await expect(page.locator('#journalRoot [data-journal-input]')).toHaveValue('');
+ await date(page,'2026-09-30').click();await dayLink(page,1,false);await expect(page.locator('#journalRoot [data-journal-input]')).toHaveValue('');
  await page.locator('#journalRoot [data-journal-today]').click();
  await expect(page.locator('#journalRoot [data-journal-title]')).toHaveText('10월 6일 화요일');
  await expect(date(page,'2026-10-06')).toHaveAttribute('aria-pressed','true');
@@ -786,18 +725,16 @@ for(const width of [1024,1279,1280,1920]){
 // 주간보고 재료 안의 칸 이름은 작은 제목(14px).
 const journalLook=page=>page.evaluate(()=>{
  const cs=sel=>getComputedStyle(document.querySelector(sel));
- const heads=[...document.querySelectorAll('#journalRoot .journal-schedule-head h4, #journalRoot [data-journal-done-day] > h4, #journalRoot .journal-report-title')].map(e=>{const c=getComputedStyle(e);return {text:(e.firstChild?.textContent||'').trim(),size:c.fontSize,weight:Number(c.fontWeight)};});
+ const heads=[...document.querySelectorAll('#journalRoot .journal-schedule-head h4, #journalRoot [data-journal-done-day] h4, #journalRoot .journal-report-title')].map(e=>{const c=getComputedStyle(e);return {text:(e.firstChild?.textContent||'').trim(),size:c.fontSize,weight:Number(c.fontWeight)};});
  const subs=[...document.querySelectorAll('#journalRoot [data-journal-report] [data-journal-group] > h5')].map(e=>getComputedStyle(e).fontSize);
- const line=cs('#journalRoot [data-journal-lines] .journal-line-text'),item=cs('#journalRoot [data-journal-group] .journal-item-open');
- const soft=(()=>{const e=document.createElement('span');e.style.backgroundColor='var(--ds-kind-journal-soft)';document.body.append(e);const c=getComputedStyle(e).backgroundColor;e.remove();return c;})();
- return {heads,subs,line:{size:line.fontSize,bg:line.backgroundColor,left:line.borderLeftWidth,leftStyle:line.borderLeftStyle},item:item.fontSize,soft,
-  more:document.querySelectorAll('#journalRoot [data-journal-lines] .journal-line-item > details.row-more').length};
+ const item=cs('#journalRoot [data-journal-group] .journal-item-open');
+ return {heads,subs,item:item.fontSize};
 });
-test('PC 하루 카드 모양: 큰 제목(그날 일정·할 일·오늘 한 일·주간 보고 재료) 같은 크기 굵게(15px), 칸 이름·내용 14px, 한 줄은 상자 없는 점 목록 1280',async({page})=>{
+test('PC 하루 카드 모양: 큰 제목(그날 일정·할 일·오늘 한 일·주간 보고 재료) 같은 크기 굵게(15px), 칸 이름·내용 14px, 오늘 한 일 칸에 줄 목록 없음 1280',async({page})=>{
  const f=await fixture(page,{width:1280});
  f.rows.push({id:'k6',workspace_id:'w',kind:'diary',title:null,journal_day:'2026-10-06',raw_text:'첫 줄\n둘째 줄',occurred_at:at,created_at:at,updated_at:'2026-10-06T00:50:00Z',archived_at:null,ai_export_allowed:true,attachments:[],metadata:{}});
  await openJournal(page,1280);
- await expect(items(page)).toHaveCount(2);await expect(itemTexts(page,'activities')).toHaveCount(1);
+ await dayLink(page,2);await noList(page);await expect(itemTexts(page,'activities')).toHaveCount(1);
  const look=await journalLook(page);
  expect(look.heads.map(h=>h.text)).toEqual(['오늘 일정','오늘 할 일','오늘 한 일','오늘 사진','주간 보고 재료']);
  // '오늘 한 줄' 이름은 입력칸의 읽기 이름으로만 남는다(화면에 두 번째 제목 줄 없음).
@@ -805,48 +742,17 @@ test('PC 하루 카드 모양: 큰 제목(그날 일정·할 일·오늘 한 일
  expect(new Set(look.heads.map(h=>h.size))).toEqual(new Set(['15px']));
  expect(look.heads.every(h=>h.weight>=600)).toBe(true);
  expect(new Set(look.subs)).toEqual(new Set(['14px']));
- expect(look.line.size).toBe('14px');expect(look.item).toBe('14px');
- // 초록 바탕·왼쪽 막대 없음, 줄 앞에 점.
- expect(look.line.bg).toBe('rgba(0, 0, 0, 0)');expect(look.line.bg).not.toBe(look.soft);expect(look.line.leftStyle==='none'||look.line.left==='0px').toBe(true);
- expect(await items(page).first().evaluate(e=>getComputedStyle(e,'::before').content)).toBe('"•"');
+ expect(look.item).toBe('14px');
+ // 링크는 다른 칸 머리의 [달력 ›]와 같은 공용 모양(같은 클래스·같은 글자 크기).
+ const sameLook=await page.evaluate(()=>{const a=document.querySelector('[data-journal-diary-open]'),b=document.querySelector('[data-journal-calendar]'),ca=getComputedStyle(a),cb=getComputedStyle(b);return a.className===b.className&&ca.fontSize===cb.fontSize&&ca.color===cb.color;});
+ expect(sameLook).toBe(true);
  expect(f.errors).toEqual([]);
 });
-// WEEKLY-화면정돈 ⑤(명진 11/28 '오늘 한 일 ㅇㅋ'): 줄마다 [수정][삭제] 글자 단추 대신 줄 끝 ⋯ 하나 — 폰·PC 같은 자리, 마우스를 올리지 않아도 늘 보인다.
-for(const width of [412,1280])test(`오늘 한 일 줄 끝 ⋯: 늘 보이고 [수정]·[삭제](5초 되돌리기), 줄 오른쪽 끝 ${width}`,async({page})=>{
- const f=await fixture(page,{width});
- f.rows.push({id:'k6',workspace_id:'w',kind:'diary',title:null,journal_day:'2026-10-06',raw_text:'첫 줄\n둘째 줄',occurred_at:at,created_at:at,updated_at:'2026-10-06T00:50:00Z',archived_at:null,ai_export_allowed:true,attachments:[],metadata:{}});
- await openJournal(page,width);
- await expect(lineTexts(page)).toHaveText(['첫 줄','둘째 줄']);
- const more=i=>items(page).nth(i).locator('details.row-more');
- await page.mouse.move(5,5);
- await expect(more(0)).toBeVisible();await expect(more(1)).toBeVisible();
- await expect(page.locator('#journalRoot [data-journal-lines] .journal-line-actions')).toHaveCount(0);
- // ⋯ 는 줄 오른쪽 끝(줄 글자 바로 옆이 아님).
- const gap=await items(page).nth(0).evaluate(li=>{const m=li.querySelector('details.row-more').getBoundingClientRect(),r=li.getBoundingClientRect();return r.right-m.right;});
- expect(gap).toBeLessThan(4);
- // [수정] = 줄을 누른 것과 같은 고치기 칸.
- await more(0).locator('summary').click();
- await more(0).getByRole('button',{name:'1번째 줄 수정'}).click();
- const box=page.locator('#journalRoot [data-journal-edit-input]');
- await expect(box).toBeFocused();await expect(box).toHaveValue('첫 줄');
- await box.press('Escape');await expect(page.locator('#journalRoot [data-journal-edit-input]')).toHaveCount(0);
- // [삭제] = 바로 지우고 공용 5초 [되돌리기].
- await more(1).locator('summary').click();await more(1).getByRole('button',{name:'2번째 줄 삭제'}).click();
- await expect(items(page)).toHaveCount(1);
- expect(work(f,'2026-10-06').raw_text).toBe('첫 줄');
- const undo=page.locator('[data-undo-notice]');
- await expect(undo.locator('[data-undo-text]')).toHaveText('한 줄을 삭제했어요.');
- await undo.getByRole('button',{name:'되돌리기'}).click();
- await expect(undo.locator('[data-undo-text]')).toHaveText('삭제한 줄을 되돌렸어요.');
- await expect(items(page)).toHaveCount(2);expect(work(f,'2026-10-06').raw_text).toBe('첫 줄\n둘째 줄');
- expect(f.writes.map(w=>w.method)).toEqual(['PATCH','PATCH']);
- expect(f.errors).toEqual([]);
-});
-test('폰 업무일지: 폭·1열 그대로, 모양은 PC와 같게(제목 15px 굵게, 내용 14px, 한 줄은 점 목록), 줄 끝 ⋯ 하나 390',async({page})=>{
+test('폰 업무일지: 폭·1열 그대로, 모양은 PC와 같게(제목 15px 굵게, 내용 14px, 줄 목록 없이 링크 하나) 390',async({page})=>{
  const f=await fixture(page,{width:390});
  f.rows.push({id:'k6',workspace_id:'w',kind:'diary',title:null,journal_day:'2026-10-06',raw_text:'첫 줄',occurred_at:at,created_at:at,updated_at:'2026-10-06T00:50:00Z',archived_at:null,ai_export_allowed:true,attachments:[],metadata:{}});
  await openJournal(page,390);
- await expect(itemTexts(page,'activities')).toHaveCount(1);await expect(items(page)).toHaveCount(1);
+ await expect(itemTexts(page,'activities')).toHaveCount(1);await dayLink(page,1);await noList(page);
  const j8=await journalBox(page);
  // HOME-업무일지홈: 폰은 그날 일정 위, 할 일 그 아래, 한 일(오늘 한 일 칸) 맨 아래(같은 왼쪽 끝), 주간보고 재료도 한 줄씩.
  expect(j8.doc).toBeLessThanOrEqual(j8.vw);expect(Math.abs(j8.root-j8.panel)).toBeLessThan(2);
@@ -857,11 +763,7 @@ test('폰 업무일지: 폭·1열 그대로, 모양은 PC와 같게(제목 15px 
  // UI-일지폰정리: 폰도 PC와 같은 모양 — 큰 제목 같은 크기(15px) 굵게, 한 줄·내용 14px, 초록 바탕·왼쪽 막대 없는 점 목록.
  expect(new Set(look.heads.map(h=>h.size))).toEqual(new Set(['15px']));
  expect(look.heads.every(h=>h.weight>=600)).toBe(true);
- expect(look.line.size).toBe('14px');expect(look.item).toBe('14px');
- expect(look.line.bg).toBe('rgba(0, 0, 0, 0)');expect(look.line.bg).not.toBe(look.soft);expect(look.line.leftStyle==='none'||look.line.left==='0px').toBe(true);
- expect(await items(page).first().evaluate(e=>getComputedStyle(e,'::before').content)).toBe('"•"');
- expect(look.more).toBe(1); // WEEKLY-화면정돈 ⑤: 폰도 줄 끝 ⋯ 하나(안에 수정·삭제)
- await expect(page.locator('#journalRoot [data-journal-lines] button:visible')).toHaveCount(1);
+ expect(look.item).toBe('14px');
  expect(f.errors).toEqual([]);
 });
 test('조직 소식 일부 읽기 실패: 읽은 업데이트는 보이고, 못 읽은 것만 안내·[다시 시도]하면 채워진다',async({page})=>{
@@ -5234,7 +5136,7 @@ for(const width of [390,1280])test(`[주간 정리] 2. 1) 요약: 부호만 다�
 test('[업무일지] 연 화면 유지: 탭을 갔다 오면 기다림 표시 없이 그대로, 새 자료는 뒤에서 바뀐다 390',async({page})=>{
  const f=await fixture(page,{width:390});await openJournal(page,390);
  await expect(itemTexts(page,'activities')).toHaveText(['14:00 가상 기자회견']);
- await expect(lineTexts(page)).toHaveCount(0);
+ await dayLink(page,0);
  await expect(page.locator('#journalRoot [data-journal-input]')).toBeEnabled();
  const waits=page.locator('#journalRoot [data-wait]');
  await expect.poll(()=>waits.count()).toBe(0);
@@ -5249,9 +5151,9 @@ test('[업무일지] 연 화면 유지: 탭을 갔다 오면 기다림 표시 �
  await expect(itemTexts(page,'activities')).toHaveText(['14:00 가상 기자회견']);
  await expect(page.locator('#journalRoot [data-journal-input]')).toBeEnabled();
  expect(await waits.count()).toBe(0);
- await expect(lineTexts(page)).toHaveCount(0);
+ await dayLink(page,0);
  release();
- await expect(lineTexts(page)).toHaveText(['다른 기기 한 줄']);
+ await dayLink(page,1);
  await expect(itemTexts(page,'activities')).toHaveText(['14:00 가상 기자회견']);
  expect(await waits.count()).toBe(0);
  await page.unroute(rest,hold);
@@ -6426,8 +6328,8 @@ for(const width of [412,884,1280]){
    return r.fulfill({json:{ok:true,note_id:row.id,attachments:row.attachments}});
   });
   await openJournal(page,width);
-  // 하루 기록 글의 줄(빈 줄 빼고)이 오늘 한 일 줄로 보인다.
-  await expect(lineTexts(page)).toHaveText(['가짜 일기 첫 문단','가짜 둘째 문단']);
+  // 하루 기록 글의 줄(빈 줄 빼고)은 링크의 줄 수로만 보인다(홈에는 줄 목록·글이 없다).
+  await dayLink(page,2);await expect(page.locator('#journalRoot')).not.toContainText('가짜 일기 첫 문단');
   const input=page.locator('#journalRoot [data-journal-input]');
   await input.fill('홈에서 쓴 가짜 줄');await input.press('Enter');
   await expect(page.locator('#journalRoot [data-journal-line-status]')).toHaveText('한 줄을 저장했어요.');
@@ -6438,17 +6340,17 @@ for(const width of [412,884,1280]){
   // 하루 기록 화면에서 글을 고친 것(같은 행)은 홈을 다시 열면 그대로 보인다.
   const row=work(f,'2026-10-06');row.raw_text='가짜 일기 첫 문단 고침\n\n가짜 둘째 문단\n홈에서 쓴 가짜 줄';row.updated_at='2026-10-06T02:30:00Z';
   await date(page,'2026-10-07').click();await page.reload();await openJournal(page,width);
-  await expect(lineTexts(page)).toHaveText(['가짜 일기 첫 문단 고침','가짜 둘째 문단','홈에서 쓴 가짜 줄']);
+  await dayLink(page,3);
   // 홈 [사진]: 그날 하루 기록에 사진을 넣는다.
   const photo=page.locator('#journalRoot [data-journal-add-photo]');
-  await expect(photo).toBeVisible();await expect(photo).toHaveText('사진');
+  await expect(photo).toBeVisible();await expect(photo).toHaveAttribute('aria-label','사진');await expect(photo.locator('svg')).toHaveCount(1);
   const chooser=page.waitForEvent('filechooser');await photo.click();
   await (await chooser).setFiles({name:'a.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64')});
   await expect(page.locator('#journalRoot [data-journal-line-status]')).toHaveText('하루 기록에 사진 1장 넣었어요.');
   expect(uploads).toEqual(['dd6']);
   expect(work(f,'2026-10-06').attachments).toHaveLength(1);
-  // 줄 목록은 그대로(사진은 줄이 아니다).
-  await expect(lineTexts(page)).toHaveText(['가짜 일기 첫 문단 고침','가짜 둘째 문단','홈에서 쓴 가짜 줄']);
+  // 줄 수는 그대로(사진은 줄이 아니다).
+  await dayLink(page,3);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   expect(f.errors.filter(e=>!/400|404|429|500|503/.test(e))).toEqual([]);
  });
@@ -6464,7 +6366,7 @@ test('DAY-합치기: 하루 기록이 없는 날 홈 [사진]은 사진 자리 �
   return r.fulfill({json:{ok:true,note_id:row.id,attachments:row.attachments}});
  });
  await openJournal(page,412);
- await expect(items(page)).toHaveCount(0);
+ await dayLink(page,0);
  const chooser=page.waitForEvent('filechooser');await page.locator('#journalRoot [data-journal-add-photo]').click();
  await (await chooser).setFiles({name:'a.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64')});
  await expect(page.locator('#journalRoot [data-journal-line-status]')).toHaveText('하루 기록에 사진 1장 넣었어요.');
@@ -6472,5 +6374,83 @@ test('DAY-합치기: 하루 기록이 없는 날 홈 [사진]은 사진 자리 �
  expect(f.writes[0]).toMatchObject({method:'POST',body:{kind:'diary',journal_day:'2026-10-06',raw_text:' ',ai_export_allowed:true}});
  expect(uploads).toEqual([made.id]);
  expect(made.raw_text).toBe('');expect(made.attachments).toHaveLength(1);
- await expect(items(page)).toHaveCount(0);
+ await dayLink(page,0);
 });
+
+// HOMEFOLD2(명진 "이거 홈화면에서 보여주지 말고 그냥 오늘 일기로 가는 링크만 가능하게" · "사진은 이모티콘으로 / 저장 맨 우측" · "입력칸은 안잠궈"): 홈 오늘 한 일.
+// ① 홈에는 하루 기록 줄 목록(글·'[사진]' 줄 포함)을 그리지 않는다 — 머리 오른쪽 링크 하나('오늘 하루 기록 ›', 줄이 있으면 'N줄'), 누르면 그날 하루 기록 화면, 뒤로가기는 홈.
+// ② 입력칸 오른쪽 단추 차례 = [📷(아이콘, 테두리 없음)] → [저장](맨 오른쪽). ③ 하루 기록이 잠겨 있어도 입력·사진·저장은 켜져 있고, 링크만 있다(글은 읽지 않음).
+const LONG='가짜 긴 문단입니다 '.repeat(40).trim();
+for(const width of [412,884,1280]){
+ test(`HOMEFOLD2: 홈에 줄 목록 없음·링크 하나(줄 수), 누르면 그날 하루 기록 화면·뒤로가기는 홈, 단추 차례 📷→저장 ${width}`,async({page})=>{
+  const f=await fixture(page,{width});
+  f.rows.push({id:'dd6',workspace_id:'w',kind:'diary',title:null,journal_day:'2026-10-06',raw_text:`${LONG}\n[사진]\n짧은 줄`,occurred_at:at,created_at:at,updated_at:'2026-10-06T00:50:00Z',archived_at:null,ai_export_allowed:true,attachments:[],metadata:{}});
+  await openJournal(page,width);
+  // 줄 목록·글은 홈에 없다. 링크는 하나.
+  await noList(page);
+  await expect(page.locator('#journalRoot')).not.toContainText('가짜 긴 문단입니다');
+  await expect(page.locator('#journalRoot [data-journal-done-day] .journal-line-text, #journalRoot [data-journal-done-day] .journal-line-item')).toHaveCount(0);
+  await expect(page.locator('#journalRoot [data-journal-diary-open]')).toHaveCount(1);
+  await dayLink(page,3);
+  // 단추 차례: 입력칸 → 📷 → 저장(맨 오른쪽). 📷는 테두리 없는 아이콘 단추.
+  const row=page.locator('#journalRoot .journal-line-row');
+  const names=await row.evaluate(el=>[...el.children].filter(c=>c.tagName!=='INPUT').map(c=>c.tagName==='TEXTAREA'?'input':c.hasAttribute('data-journal-add-photo')?'photo':c.hasAttribute('data-journal-save')?'save':'?'));
+  expect(names).toEqual(['input','photo','save']);
+  const photo=row.locator('[data-journal-add-photo]'),save=row.locator('[data-journal-save]');
+  await expect(photo).toHaveAttribute('aria-label','사진');
+  await expect(photo.locator('svg')).toHaveCount(1);
+  expect(await photo.evaluate(el=>getComputedStyle(el).borderTopColor)).toBe('rgba(0, 0, 0, 0)'); // 공용 icon-btn: 테두리 안 보임
+  const pb=await photo.boundingBox(),sb=await save.boundingBox(),ib=await row.locator('textarea').boundingBox();
+  expect(pb.x).toBeLessThan(sb.x);expect(sb.x+sb.width).toBeGreaterThan(ib.x+ib.width);
+  expect(Math.abs((pb.y+pb.height)-(ib.y+ib.height))).toBeLessThan(8); // 입력칸 아래 맞춤
+  // 링크: 머리 줄 오른쪽(제목과 같은 줄), 가로 넘침 없음.
+  const lb=await diaryLink(page).boundingBox(),hb=await page.locator('#journalDoneTitle').boundingBox();
+  expect(lb.x).toBeGreaterThan(hb.x+hb.width);expect(Math.abs((lb.y+lb.height/2)-(hb.y+hb.height/2))).toBeLessThan(8);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(f.errors.filter(e=>!/400|404|429|500|503/.test(e))).toEqual([]);
+  // 누르면 그 날 하루 기록 화면(일정 › 하루 기록), 뒤로가기는 홈.
+  await diaryLink(page).click();
+  await expect.poll(()=>page.evaluate(()=>window.KPTURouter?.current)).toBe('diary');
+  await expect(page.locator('#homeView')).toBeHidden();
+  // 공용 원문 열기 이동(openFrom)이라 하루 기록 화면이 여는 그날 상세(diary-day 겹)가 같은 기록 칸을 이어받아, 뒤로가기 한 번이면 홈이다.
+  await page.goBack();
+  await expect.poll(()=>page.evaluate(()=>window.KPTURouter?.current)).toBe('home');
+  await expect(page.locator('#homeView')).toBeVisible();
+ });
+}
+
+for(const width of [412,1280]){
+ test(`HOMEFOLD2: 하루 기록이 잠겨 있어도 입력·사진·저장은 되고 홈에는 링크만(글은 읽지 않음) ${width}`,async({page})=>{
+  const routes=async()=>{
+   await page.route(u=>u.origin===SB&&u.pathname.startsWith('/rest/v1/rpc/app_lock_'),r=>{
+    const name=new URL(r.request().url()).pathname.split('/').pop();
+    if(name==='app_lock_read')return r.fulfill({json:{has_pin:true,features:['diary'],relock:'5m',left:5,blocked_until:null}});
+    if(name==='app_lock_note_folders')return r.fulfill({json:{folders:[],covered:[],top_names:[]}});
+    return r.fulfill({status:404,body:''});
+   });
+  };
+  const f=await fixture(page,{width,beforeLoad:routes});
+  f.rows.push({id:'dd6',workspace_id:'w',kind:'diary',title:null,journal_day:'2026-10-06',raw_text:'가짜 잠긴 첫 문단',occurred_at:at,created_at:at,updated_at:'2026-10-06T00:50:00Z',archived_at:null,ai_export_allowed:true,attachments:[],metadata:{}});
+  await openJournal(page,width);
+  const input=page.locator('#journalRoot [data-journal-input]');
+  // 잠겨 있으면 링크 글자만(줄 수도 글도 읽지 않음). 입력칸·[📷]·[저장]은 켜져 있다.
+  await noList(page);
+  await dayLink(page,0);
+  await expect(page.locator('#journalRoot')).not.toContainText('가짜 잠긴 첫 문단');
+  await expect(input).toBeEnabled();
+  await expect(page.locator('#journalRoot [data-journal-add-photo]')).toBeEnabled();
+  await expect(page.locator('#journalRoot [data-journal-save]')).toBeEnabled();
+  // 입력칸을 누르면 커서가 들어간다.
+  await input.click();
+  expect(await input.evaluate(el=>document.activeElement===el)).toBe(true);
+  // 더하기: 같은 저장 길(하루 기록 글 끝에 한 줄) — 잠금은 풀지 않고, 알림만 '더했어요', 링크는 잠긴 글자 그대로.
+  await input.fill('잠겨 있어도 더한 가짜 줄');await input.press('Enter');
+  await expect(page.locator('#journalRoot [data-journal-line-status]')).toHaveText('하루 기록에 더했어요.');
+  expect(work(f,'2026-10-06').raw_text).toBe('가짜 잠긴 첫 문단\n잠겨 있어도 더한 가짜 줄');
+  expect(f.rows.filter(r=>r.kind==='diary'&&r.journal_day==='2026-10-06')).toHaveLength(1);
+  await dayLink(page,0);
+  await expect(page.locator('#journalRoot')).not.toContainText('잠겨 있어도 더한 가짜 줄');
+  await expect(input).toHaveValue('');
+  expect(f.errors.filter(e=>!/400|404|429|500|503/.test(e))).toEqual([]);
+ });
+}
