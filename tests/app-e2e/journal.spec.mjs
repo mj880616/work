@@ -778,9 +778,10 @@ for(const width of [1024,1279,1280,1920]){
   expect(j.root).toBeGreaterThan(760);
   // HOME-업무일지홈: [그날 일정 | 할 일]은 좌우(같은 줄, 할 일이 오른쪽, 폭 절반쯤), 끝낸 할 일(한 일)은 그 아래 '오늘 한 일' 칸. 주간보고 재료 세 칸은 보고서 순서대로 위아래.
   if(width<1200){
-   // FOLD-넓은화면 ④(S57-16): 폴드 펼침·작은 창(600~1199)은 5:5 두 단 — 왼쪽 일정 위·할 일 아래(같은 x), 오른쪽에 오늘 한 일(끝낸 할 일 칸)이 일정과 같은 줄에서.
-   expect(Math.round(j.todo.x)).toBe(Math.round(j.schedule.x));expect(j.todo.y).toBeGreaterThan(j.schedule.y);
-   expect(j.done.x).toBeGreaterThan(j.schedule.x+j.schedule.width-1);expect(j.todo.width).toBeLessThan(j.root*0.6);
+   // FOLD-넓은화면 ④(S57-16): 폴드 펼침·작은 창(600~1199)은 5:5 두 단.
+   // HOME-줄마다두칸(요청 3949): 줄마다 두 칸 — [일정 | 할 일] 같은 줄, 그 아래 줄 왼쪽에 오늘 한 일.
+   expect(Math.round(j.todo.y)).toBe(Math.round(j.schedule.y));expect(j.todo.x).toBeGreaterThan(j.schedule.x+j.schedule.width-1);
+   expect(Math.round(j.done.x)).toBe(Math.round(j.schedule.x));expect(j.done.y).toBeGreaterThan(j.todo.y);expect(j.todo.width).toBeLessThan(j.root*0.6);
   }else{
   expect(Math.round(j.todo.y)).toBe(Math.round(j.schedule.y));expect(j.todo.x).toBeGreaterThan(j.schedule.x+j.schedule.width-1);
   expect(j.todo.width).toBeLessThan(j.root*0.6);expect(j.done.y).toBeGreaterThan(j.todo.y);
