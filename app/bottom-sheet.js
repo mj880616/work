@@ -31,6 +31,7 @@ export function openBottomSheet({id = 'bottomSheet', className = '', label = '',
   function close({focus = true, fromBack = false} = {}) {
     if (done) return Promise.resolve();
     done = true; if (open?.panel === panel) open = null;
+    watch?.disconnect();
     window.removeEventListener('popstate', onPop, true);
     try { panel.close(); } catch { /* already closed */ }
     panel.remove();
@@ -45,7 +46,8 @@ export function openBottomSheet({id = 'bottomSheet', className = '', label = '',
   // Esc(dialog의 cancel) — 다른 겹(열린 창)의 Esc 처리로 번지지 않게 여기서 멈춘다.
   panel.addEventListener('cancel', event => { event.preventDefault(); void close(); });
   panel.addEventListener('keydown', event => { if (event.key === 'Escape' && !event.isComposing) { event.preventDefault(); event.stopPropagation(); void close(); } });
-  // 아래로 밀기: 판 어디서든 손가락(마우스)으로 아래로 끌면 판이 따라 내려오고, 56px 넘게 내리고 떼면 닫힌다. 덜 내리면 제자리.
+  // 아래로 밀기: 짧은 판(안 넘침)은 판 어디서든, 넘치는 판(is-scroll)은 손잡이에서만 — 넘치는 판 안은 손가락 스크롤이 먼저다(NPSHEET-1).
+// 손가락(마우스)으로 아래로 끌면 판이 따라 내려오고, 56px 넘게 내리고 떼면 닫힌다. 덜 내리면 제자리.
   // 끌었으면 그 누름의 click은 단추로 가지 않는다(밀다가 줄이 눌리지 않게).
   // 판 자신이 받은 누름은 두 가지다: 어두운 바탕(판 상자 밖) 또는 판 안 여백·줄 사이(판 상자 안). 바탕은 밀기가 아니고(누르면 닫힘),
   // 판 안 여백은 밀기다 — 전에는 여백·줄 사이에서 민 것을 버려 판이 그대로 남았다(STAB-흔들림 3654: 판이 자리를 잡는 사이 잰 줄 자리가 여백에 떨어짐).
@@ -53,6 +55,7 @@ export function openBottomSheet({id = 'bottomSheet', className = '', label = '',
   let drag = null, swallow = false;
   panel.addEventListener('pointerdown', event => {
     if (event.button !== 0 || (event.target === panel && !inBox(event))) return;
+    if (panel.classList.contains('is-scroll') && !event.target.closest?.('.bottom-sheet-handle')) return;
     drag = {id:event.pointerId, y:event.clientY, dy:0, moved:false};
   });
   panel.addEventListener('pointermove', event => {
@@ -77,10 +80,15 @@ export function openBottomSheet({id = 'bottomSheet', className = '', label = '',
     const button = event.target.closest('button');
     if (button && panel.contains(button)) onClick(button, event);
   });
+  // 넘침 판정: 내용이 판보다 길면 is-scroll(손가락 스크롤 + 손잡이 밀기). 내용·판 높이가 바뀌면 다시 본다. 모양은 안 바뀌고 터치 동작만 바뀐다.
+  const syncScroll = () => panel.classList.toggle('is-scroll', panel.scrollHeight > panel.clientHeight + 1);
+  const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(syncScroll) : null;
+  panel.addEventListener('focusin', event => { const t = event.target; if (t !== panel && t.scrollIntoView) requestAnimationFrame(() => t.scrollIntoView({block:'nearest'})); });
   if (reuse) history.replaceState({...history.state, [HISTORY_KEY]:token}, '', location.href);
   else history.pushState({...history.state, [HISTORY_KEY]:token}, '', location.href);
   window.addEventListener('popstate', onPop, true);
   panel.showModal();
+  syncScroll(); watch?.observe(panel); watch?.observe(panel.querySelector('.bottom-sheet-body'));
   if (trigger) trigger.setAttribute('aria-expanded', 'true');
   open = {panel, close, token};
   return open;

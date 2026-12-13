@@ -160,6 +160,8 @@ on:
       - 'tests/family-notes-model.test.mjs'
       - 'tests/family-remind-model.test.mjs'
       - 'tests/resurface-model.test.mjs'
+      - 'tests/ed-grips-model.test.mjs'
+      - 'tests/app-gesture-model.test.mjs'
       - 'tests/lock-origin.test.mjs'
       - 'tests/note-pick.test.mjs'
       - 'tests/note-file-drop.test.mjs'
@@ -559,6 +561,8 @@ on:
       - 'tests/family-notes-model.test.mjs'
       - 'tests/family-remind-model.test.mjs'
       - 'tests/resurface-model.test.mjs'
+      - 'tests/ed-grips-model.test.mjs'
+      - 'tests/app-gesture-model.test.mjs'
       - 'tests/lock-origin.test.mjs'
       - 'tests/note-pick.test.mjs'
       - 'tests/note-file-drop.test.mjs'
@@ -1160,7 +1164,7 @@ jobs:
         run: node --test tests/habit-words.test.mjs
 
       - name: Check resurface model (READ-밑줄다시보기 요청 4214 — random three a day, same all day, 14-day seen, skip, one per source, small saved shape)
-        run: node --test tests/resurface-model.test.mjs
+        run: node --test tests/resurface-model.test.mjs tests/ed-grips-model.test.mjs tests/app-gesture-model.test.mjs
 
       - name: Check repeat exercise model (HAB-운동 요청 4184 — set volume, steps, recent exercises, trend, pace, week sums)
         run: node --test tests/repeat-exercise-model.test.mjs
@@ -1534,6 +1538,9 @@ jobs:
 
       - name: Check task due change list (TASK-기한창, phone bottom sheet · PC menu one shared part, synthetic)
         run: node --test tests/task-due-pick.test.mjs
+
+      - name: Bottom sheet no per-screen override (NPSHEET-1)
+        run: node --test tests/bottom-sheet-no-override.test.mjs
 
       - name: Check new-task window quick due buttons change the due field (FIX-잊지말기할일기한, synthetic)
         run: node --test tests/task-new-due-quick.test.mjs
