@@ -20,7 +20,9 @@ export type Result = {
 const SERVER_ERRORS = /API_ID_INVALID|API_ID_PUBLISHED_FLOOD|AUTH_KEY_UNREGISTERED|CONNECTION_API_ID_INVALID|CONNECTION_LAYER_INVALID|FLOOD_WAIT|PHONE_NUMBER_INVALID/;
 
 let cpuUsage: (() => { user: number; system: number }) | null = null;
-try {
+// Edge 런타임은 process.cpuUsage를 만들지 않았다(경고만 냄). 거기서는 CPU를 재지 않고 하드 한도(2초)에 걸리는지로 본다.
+const inEdge = typeof (globalThis as { EdgeRuntime?: unknown }).EdgeRuntime !== 'undefined';
+if (!inEdge) try {
   const proc = await import('node:process');
   if (typeof proc.default?.cpuUsage === 'function') {
     proc.default.cpuUsage();

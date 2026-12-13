@@ -28,18 +28,24 @@ export async function probeGramjs(load: () => Promise<Mod>, transport: 'tcp' | '
       systemVersion: 'probe',
       appVersion: '0',
     });
-    try { client.setLogLevel('none'); } catch { /* 옛 판 */ }
+    // 실패 까닭이 Edge 런타임 기록에 남도록 오류만 남긴다(비밀값·번호가 없는 시험이라 괜찮음).
+    try { client.setLogLevel('error'); } catch { /* 옛 판 */ }
   });
   if (made.ok) {
-    const connected = await probe.stage('connect', () => timeout(client.connect(), 25_000, 'connect'));
+    // GramJS connect()는 실패해도 던지지 않고 그냥 돌아온다 — connected 값으로 확인한다.
+    const connected = await probe.stage('connect', async () => {
+      await timeout(client.connect(), 25_000, 'connect');
+      if (!client.connected) throw new Error('NOT_CONNECTED (connect()가 연결 없이 돌아옴)');
+    });
     if (connected.ok) await probe.stage('rpc', () => timeout(client.invoke(new mod.Api.help.GetNearestDc()), 15_000, 'rpc'));
     await probe.stage('close', () => timeout(client.destroy(), 5_000, 'close'));
   }
   return probe.result(version);
 }
 
-export async function probeMtcute(load: () => Promise<Mod>, loadCore: () => Promise<Mod>) {
-  const probe = new Probe('mtcute(jsr:@mtcute/deno)', 'tcp');
+export async function probeMtcute(load: () => Promise<Mod>, loadCore: () => Promise<Mod>, flavor: 'deno' | 'web') {
+  // deno 판은 TCP(Deno.connect), web 판은 웹소켓. web 판 기본 저장소(IndexedDB) 대신 메모리 저장소를 준다.
+  const probe = new Probe(`mtcute(jsr:@mtcute/${flavor})`, flavor === 'deno' ? 'tcp' : 'wss');
   const loaded = await probe.stage('import', async () => ({ mod: await load(), core: await loadCore() }));
   if (!loaded.ok) return probe.result(null);
   const { mod, core } = loaded.value as { mod: Mod; core: Mod };

@@ -44,10 +44,12 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p "$RUNNER_TEMP/tg-probe"
-          for c in gramjs-tcp gramjs-wss mtcute-tcp; do
+          # 저장소 맨 위 package.json 때문에 Deno가 npm 꾸러미를 node_modules에서만 찾는다 — 시험 파일을 밖으로 옮겨 설정 없이 돈다.
+          cp -r scripts/tg-send-probe "$RUNNER_TEMP/probe-src"
+          for c in gramjs-tcp gramjs-wss mtcute-tcp mtcute-web; do
             export DENO_DIR="$RUNNER_TEMP/deno-$c"
-            timeout 120 deno run --no-prompt --allow-net --allow-read --allow-env --allow-sys --allow-write="$DENO_DIR" \
-              scripts/tg-send-probe/probe.ts "$c" > "$RUNNER_TEMP/tg-probe/deno-$c.json" 2> "$RUNNER_TEMP/tg-probe/deno-$c.err" || true
+            timeout 120 deno run --no-config --no-prompt --allow-net --allow-read --allow-env --allow-sys --allow-ffi \
+              "$RUNNER_TEMP/probe-src/probe.ts" "$c" > "$RUNNER_TEMP/tg-probe/deno-$c.json" 2> "$RUNNER_TEMP/tg-probe/deno-$c.err" || true
             du -sm "$DENO_DIR" 2>/dev/null | cut -f1 > "$RUNNER_TEMP/tg-probe/deno-$c.cache" || true
             echo "== $c"; tail -c 1500 "$RUNNER_TEMP/tg-probe/deno-$c.json"; echo; tail -n 15 "$RUNNER_TEMP/tg-probe/deno-$c.err" | cut -c1-300
           done
@@ -63,13 +65,13 @@ jobs:
             -v "$GITHUB_WORKSPACE/scripts/tg-send-probe:/home/deno/probe:ro" \
             "supabase/edge-runtime:$TAG" start --main-service /home/deno/probe/edge/main
           for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:9000/ && break; sleep 2; done
-          for c in "gramjs?transport=tcp:edge-gramjs-tcp" "gramjs?transport=wss:edge-gramjs-wss" "mtcute:edge-mtcute-tcp"; do
+          for c in "gramjs?transport=tcp:edge-gramjs-tcp" "gramjs?transport=wss:edge-gramjs-wss" "mtcute:edge-mtcute-web"; do
             path="${c%%:*}"; name="${c##*:}"
             curl -sS --max-time 170 "http://127.0.0.1:9000/$path" > "$RUNNER_TEMP/tg-probe/$name.json" || echo '{"worker_error":"curl 실패"}' > "$RUNNER_TEMP/tg-probe/$name.json"
             echo "== $name"; tail -c 1500 "$RUNNER_TEMP/tg-probe/$name.json"; echo
           done
           echo "== edge-runtime log (tail)"
-          docker logs er 2>&1 | tail -n 60 | cut -c1-300
+          docker logs er 2>&1 | grep -v "^\s*$" | tail -n 80 | cut -c1-300
           echo "$TAG" > "$RUNNER_TEMP/tg-probe/edge-runtime-tag.txt"
 
       - name: Write summary
