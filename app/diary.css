@@ -84,6 +84,8 @@
 #appView #diaryView .diary-grid-more{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; aspect-ratio:1/1; width:100%; min-width:0; height:auto; min-height:0; margin:0; padding:0; border:0; border-radius:6px; box-shadow:none; background:var(--kptu-surface-subtle); color:var(--kptu-muted); font-size:var(--ds-text-meta); line-height:1.2; cursor:pointer; }
 #appView #diaryView .diary-grid-more b{ font-size:var(--ds-text-row); font-weight:600; color:inherit; }
 #appView #diaryView .diary-grid-less{ grid-column:1/-1; justify-self:center; margin:0; padding:2px 12px; border:0; border-radius:6px; box-shadow:none; background:transparent; color:var(--kptu-muted); font-size:var(--ds-text-meta); line-height:1.4; min-height:0; cursor:pointer; }
+#appView #diaryView .diary-grid-less{ position:relative; }
+#appView #diaryView .diary-grid-less::after{ content:""; position:absolute; left:min(0px,calc((100% - var(--kptu-touch-target,44px)) / 2)); right:min(0px,calc((100% - var(--kptu-touch-target,44px)) / 2)); top:-4px; height:var(--kptu-touch-target,44px); } /* 보이는 모양은 그대로, 누름 범위만 44px(위로는 사진 칸 사이 4px까지만) */
 #appView #diaryView .diary-grid-less:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:2px; }
 #appView #diaryView .diary-grid-more:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:2px; }
 #appView :is(#diaryView,#photosView) .diary-grid-item:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:2px; }

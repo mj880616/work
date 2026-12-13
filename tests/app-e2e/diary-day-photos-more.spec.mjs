@@ -87,12 +87,21 @@ for (const width of [412, 884, 1280]) {
     await expect(more).toContainText(`+${20 - (2 * cols - 1)}`);
     expect(await rowsOf(detail)).toBe(2);
     // 더 보기: 두 줄 더. 남은 장이 다 들어가면 버튼이 사라진다.
+    const moreBox = await more.boundingBox();
+    expect(Math.min(moreBox.width, moreBox.height), '[더 보기] 칸은 누름 범위 44px 이상').toBeGreaterThanOrEqual(44);
     await more.click();
     if (4 * cols >= 20) { await expect(photos).toHaveCount(20); await expect(more).toHaveCount(0); }
     else { await expect(photos).toHaveCount(4 * cols - 1); await expect(more).toContainText(`+${20 - (4 * cols - 1)}`); await more.click(); await expect(photos).toHaveCount(20); await expect(more).toHaveCount(0); }
     // 늘린 뒤에는 [접기]가 생기고, 누르면 처음 두 줄과 [더 보기 +N]으로 돌아온다. 다시 더 보기도 된다.
     const less = detail.locator('[data-diary-less]');
     await expect(less).toHaveCount(1);
+    // 누름 범위: 보이는 모양은 그대로(높이 작음), 누르는 범위는 44px 이상이고 [접기]를 가리키는 점이 범위 안에 있다.
+    await less.scrollIntoViewIfNeeded();
+    const hit = await less.evaluate(el => { const r = el.getBoundingClientRect(), a = getComputedStyle(el, '::after'), x = r.left + r.width / 2, top = r.top + parseFloat(a.top), h = parseFloat(a.height), w = r.width + 2 * -Math.min(0, parseFloat(a.left)); const at = y => document.elementFromPoint(x, y)?.closest('button') === el; return { visibleH: r.height, h, w, topOk: at(top + 1), botOk: at(top + h - 1), moreIsSeparate: !el.contains(document.querySelector('[data-diary-more]')) }; });
+    expect(hit.visibleH, '보이는 높이는 그대로 작다').toBeLessThan(30);
+    expect(hit.h, '누름 높이 44px 이상').toBeGreaterThanOrEqual(44);
+    expect(hit.w, '누름 너비 44px 이상').toBeGreaterThanOrEqual(44);
+    expect(hit.topOk && hit.botOk, '범위 위·아래 끝에서도 [접기]가 눌린다').toBe(true);
     await less.click();
     await expect(less).toHaveCount(0);
     await expect(photos).toHaveCount(2 * cols - 1);
