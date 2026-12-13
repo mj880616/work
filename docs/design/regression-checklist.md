@@ -270,3 +270,5 @@ PR 검증 판정에서 '못 봄'으로 거듭 남은 것이다(횟수는 어림)
 | 10 | RC10-03 옮길 곳 창 새 폴더 | #4195 | `folder-dest-sheet.test.mjs`에 이름 검사·만든 폴더 바로 골라짐 — 요청 #4195를 고치는 PR이 함께 |
 | 11 | RC11-06 폰 사진 칸 최소 크기 | PR #3983 | 끝 사진 잘림·스크롤 막대는 `blog-row-photos.spec.mjs`가 지킴. 남은 것: 노트 편집 화면 폰 412 사진 줄 칸 최소 크기 |
 | 12 | RC12-05 숫자 서식 맞춤 | PR #3348 | 기호(▾·›)는 `menu-look-all.spec.mjs`·`ed-toolbar-flat.spec.mjs`가 지킴. 남은 것: 한 화면 숫자 표시는 공용 서식 함수만(단위 시험) |
+| 4 | RC4-11 아래 판 손가락 밀기 | #4310 | 공용 `.bottom-sheet`가 `touch-action:none`이라 긴 판을 손가락으로 못 밀었다(꾸준히 시트가 하단바 뒤로 잘림). `home-repeat-day-pick.spec.mjs` ⑤: 폰 412에서 실제 손가락 밀기로 맨 아래까지 보임. 남은 것: 다른 아래 판(`bottom-sheet.js` 쓰는 화면)도 같은 점검 — 의견 칸만 `pan-y`로 덮어 쓰고 있었음 |
+| 4 | RC4-12 칸 닫기 ✕·▾ 중복 단추 | #4310 | 칩을 다시 누르면 닫히는 칸에 닫기 ✕·열기 ▾를 따로 두지 않는다. `home-repeat-day-pick.spec.mjs`·`home-repeat-meal.spec.mjs` |
