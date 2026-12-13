@@ -155,3 +155,43 @@ test('pure helpers: servings, macro check, table recompute stays in the entry ra
   assert.equal(mp.asFoodRef({code:'bad code',name:'가',base_g:100,kcal:1,carb_g:0,protein_g:0,fat_g:0}),null);
   assert.deepEqual(mp.refNames([{name:'가'},{name:'가'},{name:'나,다'},{name:'라"'}]),['가']);
 });
+
+// 요청 #4323: 같은 meal_photo 길로 글(이름+양) 입력. 같은 응답 모양·같은 검사·같은 한도, 표에 있으면 표 값으로 다시 계산.
+test('text input (name + amount): same kind and response shape; fixed instructions; the name stays as sent; table recompute when the name is there',async()=>{
+  const {handler,calls,db}=harness({openai:()=>respond(answer({food:true,items:[{name:'가상 국물',amount:'아무 양',grams:250,kcal:60,carb_g:5,protein_g:4,fat_g:2},{name:'덤',amount:'1',grams:1,kcal:4,carb_g:1,protein_g:0,fat_g:0}]}))});
+  const res=await post(handler,{kind:'meal_photo',name:'가상 국',amount:'1그릇'});
+  assert.equal(res.status,200);
+  assert.deepEqual(await res.json(),{ok:true,kind:'meal_photo',food:true,items:[{name:'가상 국',amount:'1그릇',kcal:60,carb_g:5,protein_g:4,fat_g:2}]}); // 한 줄만, 받은 이름·양 그대로
+  const o=calls.openai[0];
+  assert.equal(o.store,false);assert.equal(o.text.format.name,'meal_photo');assert.equal(o.tools,undefined);
+  assert.equal(o.input[0].content,mp.MEAL_TEXT_INSTRUCTIONS);
+  assert.equal(o.input[1].content,'음식 이름: 가상 국\n양: 1그릇');
+  assert.equal(db.app_ai_daily_usage[0].requests,1);
+  assert.ok(!JSON.stringify([calls.logs,db.app_ai_daily_usage,db.app_ai_usage_events]).includes('가상 국'),'no food name in logs/usage');
+  // 표에 같은 이름이 있으면 표 값 × 양.
+  const t=harness({openai:()=>respond(answer({food:true,items:[{name:'다른 이름',amount:'1인분',grams:300,kcal:560,carb_g:80,protein_g:15,fat_g:18}]}))});
+  const body=await (await post(t.handler,{kind:'meal_photo',name:'가상 볶음밥',amount:'1인분'})).json();
+  assert.deepEqual(body.items,[{name:'가상 볶음밥',amount:'1인분',kcal:540,carb_g:84,protein_g:15,fat_g:15,ref:'D001'}]);
+  // 양을 안 주면 1인분. 음식이 아니면 food=false.
+  {const h=harness({openai:()=>respond(answer({food:false,items:[]}))});
+   assert.deepEqual(await (await post(h.handler,{kind:'meal_photo',name:'가상 돌'})).json(),{ok:true,kind:'meal_photo',food:false,items:[]});
+   assert.equal(h.calls.openai[0].input[1].content,'음식 이름: 가상 돌\n양: 1인분');}
+});
+
+test('text input: bad names/extra fields are refused before any AI call, over the limit → 429, signed-out → 401, a strange AI answer → 502',async()=>{
+  for(const body of [
+    {kind:'meal_photo',name:''},
+    {kind:'meal_photo',name:'가'.repeat(41)},
+    {kind:'meal_photo',name:'가상 <b>'},
+    {kind:'meal_photo',name:'가상 http://x.test'},
+    {kind:'meal_photo',name:'가상',amount:'x'.repeat(21)},
+    {kind:'meal_photo',name:'가상',workspace_id:WS},
+    {kind:'meal_photo',name:'가상',image:IMG},
+    {kind:'meal_photo',name:123},
+  ]){const {handler,calls}=harness();await err(await post(handler,body),400,'invalid_request');assert.equal(calls.openai.length,0,JSON.stringify(body).slice(0,60));}
+  {const {handler,calls}=harness();assert.equal((await post(handler,{kind:'meal_photo',name:'가상 국'},'stranger-token')).status,401);assert.equal(calls.openai.length,0);}
+  {const daily=harness({usage:[{workspace_id:WS,user_id:OWNER,day:'2026-12-12',requests:DAILY_TOTAL_LIMIT,input_tokens:1,output_tokens:1}]});
+   await err(await post(daily.handler,{kind:'meal_photo',name:'가상 국'}),429,'daily_limit');assert.equal(daily.calls.openai.length,0);}
+  {const {handler}=harness({openai:()=>respond(answer({food:true,items:[{name:'가상 국',amount:'1',grams:1,kcal:4000,carb_g:1,protein_g:0,fat_g:0}]}))});
+   await err(await post(handler,{kind:'meal_photo',name:'가상 국'}),502,'ai_invalid_response');}
+});

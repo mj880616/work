@@ -9,7 +9,7 @@ export const repeatEntry = (id, trackId, day, kind, data, extra = {}) => ({ id, 
 // HAB-지우기: trash = 서버가 휴지통 종류 'repeat_track'을 아는가(false면 DB 적용 전 — app_trash_list가 TRASH_KIND_UNKNOWN).
 // trashed = 처음부터 휴지통에 든 항목(repeatTrack 모양 + deleted_at). trashFail = 휴지통 보내기가 서버 오류(500).
 export function repeatServer(page, { tracks = [], checks = [], entries = [], hold = null, missing = false, foods = [], ai = null, trash = true, trashed = [], trashFail = false } = {}) {
-  const state = { tracks: [...tracks, ...trashed].map(t => ({ deleted_at: null, ...t })), checks: checks.map(c => ({ num: null, minutes: null, memo: null, ...c })), entries: entries.map(e => ({ ...e })), calls: [], aiCalls: [], trashReads: 0 };
+  const state = { tracks: [...tracks, ...trashed].map(t => ({ deleted_at: null, ...t })), checks: checks.map(c => ({ num: null, minutes: null, memo: null, ...c })), entries: entries.map(e => ({ ...e })), calls: [], aiCalls: [], trashReads: 0, entryFail: false };
   let seq = 0;
   const install = async () => {
   if (ai) await page.route(SB + '/functions/v1/ai-assist', async route => {
@@ -94,6 +94,7 @@ export function repeatServer(page, { tracks = [], checks = [], entries = [], hol
       if (m === 'PATCH') { const row = state.checks.find(c => c.track_id === eq('track_id') && c.day === eq('day')); Object.assign(row, body); return ok([row]); }
     }
     if (p.endsWith('/app_repeat_entries')) {
+      if (state.entryFail && m !== 'GET') return route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"fail"}' }); // 시험이 켜는 저장 실패(요청 #4323)
       if (m === 'GET') return ok(state.entries.filter(e => !e.deleted_at && live(e.track_id)));
       if (m === 'POST') {
         const row = repeatEntry('e' + (++seq), body.track_id, body.day, body.kind, body.data, { estimated: body.estimated ?? false });
