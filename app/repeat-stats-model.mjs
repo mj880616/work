@@ -1,4 +1,4 @@
-// HABITCARD(요청 #4314): 습관 카드의 숫자 통계 계산 한 곳(순수 함수, DOM·서버·저장 없음).
+// HABITCARD(요청 4314): 습관 카드의 숫자 통계 계산 한 곳(순수 함수, DOM·서버·저장 없음).
 // 습관마다 '볼 숫자'(metric) 목록 → 이번 주·지난주·30일 값 + 최근 14일 막대 + 목표 대비 %.
 // 입력은 화면이 이미 읽어 둔 서버 기록뿐이다: 했음 줄(done: Set<day>, checks: Map<day,{num,minutes}>)과 기록 줄(entries).
 // 날짜는 서울 날짜 글자 'YYYY-MM-DD', 주는 월요일 시작(repeat-model.mjs). 새 모양(걷기 등)은 metricsOf·goalOf에 한 칸만 더하면 같은 카드에 들어간다.

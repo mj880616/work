@@ -6,7 +6,7 @@
 //   칩 꾹 누르기(폰)·우클릭(PC)·[›] = 시트. 하나도 없으면 `습관 [+ 습관]` 한 줄(만드는 단추 하나만, 안내문 없음).
 // - 자리: 칸 끄기(view_prefs.home_off 'repeat')가 아니면 [하루]를 그릴 때부터 한 줄 높이를 잡고, 서버 목록을 받은 뒤 칩을 채운다(줄 높이 그대로 — 깜박임 없음).
 //   표가 아직 없는 서버(DB 적용 전)면 칸째 없다.
-// - 시트(요청 #4314 HABITCARD): 첫 화면 = 습관 카드 목록(repeat-cards.js, 숫자 계산 repeat-stats-model.mjs): 이름·주기·한눈 숫자 / 이번 주·지난주·30일 숫자 / 최근 14일 막대 / 볼 숫자 고르기.
+// - 시트(요청 4314 HABITCARD): 첫 화면 = 습관 카드 목록(repeat-cards.js, 숫자 계산 repeat-stats-model.mjs): 이름·주기·한눈 숫자 / 이번 주·지난주·30일 숫자 / 최근 14일 막대 / 볼 숫자 고르기.
 //   카드를 누르면 그 습관 '세부'(뒤로가기 한 겹, sheet.detail): 이름·주기·큰 숫자(연속 n일 / 이번 주 n/m)·이번 달 격자(날짜 누르면 지난 날도 넣고 뺌) + [수정]. 머리 [+ 습관]은 카드 목록에만(홈 칸 끄기는 설정 안 '홈 칸'에서만).
 //   날짜 누르기(요청 4310): 기록 칸이 있는 것(식사·음주·운동·숫자/시간/메모 칸)은 '그 날짜 고르기' — 달력 아래에 그 날짜의 기록 칸(홈 칸과 같은 공용 칸 부품)이 열려
 //   보기·더하기·고치기·지우기. 같은 날짜를 다시 누르면 닫힘, [오늘로]. 미래 날짜는 막음. 칸이 없는 단순 체크만 누르면 했음 토글.
@@ -60,7 +60,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
   }
   window.addEventListener('popstate', event => { if (backTok && event.state?.[BACK_KEY] !== backTok) { backTok = ''; if (S.field) { S.field = ''; draw(); } } });
   const closeField = () => { S.field = ''; dropBack({user: true}); };
-  // HABITCARD(요청 #4314): 카드 → 세부 화면도 뒤로가기의 한 겹이다(표준 P2). 열면 같은 주소로 기록 한 칸을 쌓고, 뒤로가기 = 세부만 닫고 카드 목록으로.
+  // HABITCARD(요청 4314): 카드 → 세부 화면도 뒤로가기의 한 겹이다(표준 P2). 열면 같은 주소로 기록 한 칸을 쌓고, 뒤로가기 = 세부만 닫고 카드 목록으로.
   // 판 자신의 뒤로가기 칸(bottom-sheet.js)은 그대로 아래에 남는다. 판을 세부에서 닫으면 판이 자기 칸만 걷고 이 칸이 남으므로, 닫힌 뒤 한 칸 더 걷는다(sheetOrphan).
   const DETAIL_KEY = 'kptuRepeatDetail', SHEET_KEY = 'kptuBottomSheet';
   let detailTok = '', detailSeq = 0;
