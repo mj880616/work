@@ -1147,6 +1147,9 @@ jobs:
       - name: Check repeat tracks model (HAB-홈 요청 4184 — due today n/m, streak, week counts, month grid, create form rules)
         run: node --test tests/repeat-model.test.mjs
 
+      - name: 습관 이름 바꾸기·본보기 시험 (요청 #4312)
+        run: node --test tests/habit-words.test.mjs
+
       - name: Check resurface model (READ-밑줄다시보기 요청 4214 — random three a day, same all day, 14-day seen, skip, one per source, small saved shape)
         run: node --test tests/resurface-model.test.mjs
 
