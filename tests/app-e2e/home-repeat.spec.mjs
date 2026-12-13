@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { repeatServer, repeatTrack as T, REPEAT_TODAY as TODAY } from './helpers/repeat-server.mjs';
 // HAB-홈(요청 4184, 설계 docs/design/repeat-tracks.md 5-3·6·15절, 시안 docs/design/mockups/repeat-tracks.html ①②④):
-// 홈 [하루] 맨 위 '꾸준히' 한 줄 + 시트. 가짜 서버(표 app_repeat_tracks·app_repeat_checks)와 가짜 이름만 쓴다.
+// 홈 [하루] 맨 위 '습관' 한 줄 + 시트. 가짜 서버(표 app_repeat_tracks·app_repeat_checks)와 가짜 이름만 쓴다.
 // 시계 2026-10-06(화) 10:00 KST(openHome 기본).
 const writes = s => s.calls.filter(c => c.method !== 'GET');
 const line = page => page.locator('#journalRoot [data-journal-repeat]');
@@ -14,7 +14,7 @@ async function boot(page, width, height, opts = {}) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const srv = repeatServer(page, opts);
-  // 기기 저장 감시: 이 화면이 브라우저 저장소에 '꾸준히' 값을 쓰면 기록(RC7-02 서버 저장만).
+  // 기기 저장 감시: 이 화면이 브라우저 저장소에 '습관' 값을 쓰면 기록(RC7-02 서버 저장만).
   await page.addInitScript(() => { window.__repeatDeviceWrites = []; const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (/repeat/i.test(String(k))) window.__repeatDeviceWrites.push(String(k)); return set.call(this, k, v); }; });
   const home = await openHome(page, { repeatLine: true, beforeLoad: srv.install });
   await expect(page.locator('#journalRoot [data-journal-date]')).toHaveCount(7);
@@ -27,16 +27,16 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
   test(`${width}: 칩 한 번 = 했음·풀기(서버 저장 1번), 머리 숫자, 기록만은 셈 밖, 다시 열어도 그대로`, async ({ page }) => {
     const f = await boot(page, width, height, { tracks: TRACKS, checks: [{ track_id: 'a', day: '2026-10-05', minutes: 25 }] });
     await expect(line(page).locator('[data-repeat-chip]')).toHaveCount(4);
-    await expect(line(page).locator('[data-repeat-count]')).toHaveText('0/3');
+    await expect(line(page).locator('[data-repeat-count]')).toHaveCount(0); // 분수 없음(요청 4312)
     await chip(page, '책 읽기').click();
     await expect(chip(page, '책 읽기')).toHaveAttribute('aria-pressed', 'true');
-    await expect(line(page).locator('[data-repeat-count]')).toHaveText('1/3');
+    await expect(line(page).locator('[data-repeat-count]')).toHaveCount(0); // 분수 없음(요청 4312)
     await expect.poll(() => writes(f.state).length).toBe(1);
     expect(writes(f.state)[0]).toMatchObject({ method: 'POST', body: { track_id: 'c', day: TODAY, workspace_id: 'w' } });
     // 기록만(연락)은 눌러도 n/m에 안 들어간다.
     await chip(page, '연락').click();
     await expect(chip(page, '연락')).toHaveAttribute('aria-pressed', 'true');
-    await expect(line(page).locator('[data-repeat-count]')).toHaveText('1/3');
+    await expect(line(page).locator('[data-repeat-count]')).toHaveCount(0); // 분수 없음(요청 4312)
     // 다시 누르면 풀림(지우기 1번).
     await chip(page, '책 읽기').click();
     await expect(chip(page, '책 읽기')).toHaveAttribute('aria-pressed', 'false');
@@ -64,7 +64,7 @@ test('412: 기록 칸 있는 것 — 했음과 함께 줄 아래 칸이 열리�
   await input.fill('30');
   await input.press('Enter');
   await expect.poll(() => f.state.checks.find(c => c.track_id === 'a' && c.day === TODAY)?.minutes).toBe(30);
-  await expect(chip(page, '걷기')).toContainText('30분');
+  await expect(chip(page, '걷기')).not.toContainText('30분'); // 칩에는 값 글자 없음(요청 4312) — 값은 연 칸에서
   // 칸이 하단바에 가리지 않는다.
   const box = await field.boundingBox(), tabs = await page.locator('.mobile-tabs').boundingBox();
   expect(box.y + box.height).toBeLessThanOrEqual(tabs.y + 1);
@@ -127,13 +127,15 @@ test('412: [›]·꾹 누르기 = 아래 시트, 뒤로가기는 시트만 닫�
   expect(f.errors).toEqual([]);
 });
 
-test('412: 하나도 없으면 [+ 꾸준히] 하나만 — 만들기(이름·모양·주기) 뒤 칩이 생긴다', async ({ page }) => {
+test('412: 하나도 없으면 [+ 습관] 하나만 — 만들기(본보기·이름·자주) 뒤 칩이 생긴다', async ({ page }) => {
   const f = await boot(page, 412, 915, { tracks: [] });
-  await expect(line(page).locator('[data-repeat-new]')).toHaveText('+ 꾸준히');
+  await expect(line(page).locator('[data-repeat-new]')).toHaveText('+ 습관');
   await expect(line(page).locator('[data-repeat-chip]')).toHaveCount(0);
   await line(page).locator('[data-repeat-new]').click();
   const sheet = sheetBox(page);
   await expect(sheet.locator('[data-repeat-form]')).toBeVisible();
+  await expect(sheet.locator('[data-repeat-shape]')).toHaveCount(0); // 본보기를 고르기 전·본보기만 고르면 기록 방식 고르기는 없음
+  await sheet.locator('[data-repeat-preset="custom"]').click();
   await expect(sheet.locator('[data-repeat-shape]')).toHaveCount(5);
   await sheet.locator('[data-repeat-name]').fill('턱걸이');
   await sheet.locator('[data-repeat-shape="sets"]').click();
@@ -151,7 +153,7 @@ test('412: 하나도 없으면 [+ 꾸준히] 하나만 — 만들기(이름·모
   expect(f.errors).toEqual([]);
 });
 
-test('412: 수정 → 그만 챙기기는 줄에서 빠지고 기록은 남음, [칸 끄기]는 줄을 홈에서 뺌(서버 화면 기억)', async ({ page }) => {
+test('412: 수정 → 그만 챙기기는 줄에서 빠지고 기록은 남음, 시트 머리에 [칸 끄기] 없음(설정에서만)', async ({ page }) => {
   const f = await boot(page, 412, 915, { tracks: TRACKS });
   await line(page).locator('[data-repeat-open]').click();
   const sheet = sheetBox(page);
@@ -160,10 +162,8 @@ test('412: 수정 → 그만 챙기기는 줄에서 빠지고 기록은 남음, 
   await expect.poll(() => f.state.tracks.find(t => t.id === 'd').archived_at).not.toBeNull();
   await expect(sheet.locator('.hrp-old summary')).toHaveText('그만 챙긴 것 1');
   await expect(line(page).locator('[data-repeat-chip]')).toHaveCount(3);
-  await sheet.locator('[data-repeat-off]').click();
-  await expect(sheetBox(page)).toHaveCount(0);
-  await expect(line(page)).toBeHidden();
-  await expect.poll(() => f.home.prefs.value?.home_off).toEqual(['resurface', 'repeat']); // 'resurface'(다시 볼 밑줄)는 openHome 기본으로 꺼 둔 칸
+  await expect(sheet.locator('[data-repeat-off]')).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: '칸 끄기' })).toHaveCount(0);
   expect(f.errors).toEqual([]);
 });
 

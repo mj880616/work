@@ -45,7 +45,7 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     expect(trackPatches(f.state)).toEqual([]); // 모양은 표 고치기가 아니라 서버 함수 하나로만
     expect(f.state.tracks[0]).toMatchObject({ shape: 'sets', cadence: 'weekly_n', per_week: 3 });
     expect(f.state.checks).toHaveLength(1);
-    await expect(item(page, 'g').locator('.hrp-mini').first()).toHaveText('주 3회 · 세트');
+    await expect(item(page, 'g').locator('.hrp-mini').first()).toHaveText('주 3회 · 무게·횟수');
     expect(f.errors).toEqual([]);
   });
 
@@ -79,13 +79,13 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     expect(f.state.entries.filter(e => !e.deleted_at)).toHaveLength(0);
     expect(f.state.checks).toHaveLength(2); // '했음'은 그대로
     await expect(item(page, 'w').locator('.hrp-mini').first()).toHaveText('매일');
-    const notice = page.locator('.kptu-notice').filter({ hasText: '모양을 체크(으)로 바꿨어요' });
+    const notice = page.locator('.kptu-notice').filter({ hasText: '기록 방식을 했다·안 했다만(으)로 바꿨어요' });
     await expect(notice).toContainText('기록 2줄은 휴지통으로 보냈어요');
     await notice.getByRole('button', { name: '되돌리기' }).click();
     await expect.poll(() => f.state.tracks[0].shape).toBe('sets');
     expect(f.state.tracks[0]).toMatchObject({ cadence: 'weekly_n', per_week: 3 });
     expect(f.state.entries.filter(e => !e.deleted_at)).toHaveLength(2);
-    await expect(item(page, 'w').locator('.hrp-mini').first()).toHaveText('주 3회 · 세트');
+    await expect(item(page, 'w').locator('.hrp-mini').first()).toHaveText('주 3회 · 무게·횟수');
     expect(trackPatches(f.state)).toEqual([]);
     expect(await noOverflow(page)).toBe(true);
     expect(f.errors).toEqual([]);
@@ -100,17 +100,17 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
       entries: days.map((day, i) => E('d' + i, 'd', day, 'drink', { items: [{ type: 'beer', unit: 'glass', n: 1 }] })),
     });
     const head = item(page, 'd').locator('.hrp-it-head');
-    await expect(head.locator('.hrp-mini')).toHaveText('기록만 · 음주');
+    await expect(head.locator('.hrp-mini')).toHaveText('정하지 않음 · 마신 술');
     await expect(head.locator('.hrp-stat')).toHaveText('이번 주 2일 · 최근 30일 4일');
     await expect(item(page, 'd')).not.toContainText(/주 2회|\d+\/\d+|연속|채움|목표/);
     // 줄 머리 n/m에 음주는 세지 않는다(기록만) — 가상 체크 하나만 해야 할 것.
-    await expect(line(page).locator('[data-repeat-count]')).toHaveText('0/1');
+    await expect(line(page).locator('[data-repeat-count]')).toHaveCount(0);
     await item(page, 'd').locator('[data-repeat-edit="d"]').click();
     const form = sheetBox(page).locator('[data-repeat-form]');
     await expect(form.locator('[data-repeat-cadence]')).toHaveCount(0);
     await expect(form.locator('[data-repeat-per]')).toHaveCount(0);
     await expect(form.locator('[data-repeat-wd]')).toHaveCount(0);
-    await expect(form.locator('[data-repeat-cadence-fixed]')).toContainText('기록만');
+    await expect(form.locator('[data-repeat-cadence-fixed]')).toContainText('정하지 않음');
     // 이름만 고쳐 저장해도 서버로 가는 주기는 '기록만'(옛 주 n회 값을 다시 보내지 않음).
     await form.locator('[data-repeat-name]').fill('가상 음주');
     await form.locator('[data-repeat-form-save]').click();
