@@ -516,7 +516,9 @@ test('홈 390: 저장한 줄 고치기 칸도 글만큼 늘어난다',async({pag
  const f=await fixture(page,{width:390});
  f.rows.push({id:'k9',workspace_id:'w',kind:'diary',title:null,journal_day:'2026-10-06',raw_text:'가나다라마바사 '.repeat(30).trim().slice(0,240),occurred_at:at,created_at:at,updated_at:at,archived_at:null,ai_export_allowed:true,attachments:[],metadata:{}});
  await openJournal(page,390);
- await lineTexts(page).first().click();
+ // HOMEFOLD: 긴 줄은 눌러도 펼침만 — 수정은 줄 ⋯ 메뉴의 [수정].
+ await items(page).first().locator('details.row-more summary').click();
+ await page.locator('#journalRoot [data-journal-edit-open="0"]').click();
  const box=page.locator('#journalRoot [data-journal-edit-input]');await expect(box).toBeVisible();
  const r=await fieldBox(box);
  expect(r.h).toBeGreaterThan(80);expect(r.inner,JSON.stringify(r)).toBeLessThanOrEqual(1);
