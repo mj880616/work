@@ -12,9 +12,10 @@ import { openHome } from './home-entry.mjs';
 import { chooseBasketKind } from './basket-kind.mjs';
 import { clickView } from './shell-navigation.mjs';
 import { start as startFiles, openFiles } from './files-server.mjs';
+import { appOrigin } from './test-origin.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
-export const MENUS = '#rowMenu, #luMorePanel, #luFolderMenu, #noteDocMenu, #forgetRowMenu, #rdRowMenu, #photosFolderMenu, #photosPhoneFolderMenu, #photosGdFolderMenu, [role="menu"]';
+export const MENUS = '#rowMenu, #luMorePanel, #luFolderMenu, #noteDocMenu, #forgetRowMenu, #rdRowMenu, #photosFolderMenu, #photosPhoneFolderMenu, #photosGdFolderMenu, #soTeamMenu, [role="menu"]';
 const U = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
 
@@ -162,4 +163,18 @@ export const SCREENS = [
   ['사진', photos, { rowOnly: true }],
   ['저장한 글', reading, { rowOnly: true }],
   ['잊지 말기', forget, { rowOnly: true, holdMenu: true }],
+];
+
+// MNU2(요청 #3791): 줄이 아니라 화면 머리 ⋯가 여는 메뉴 표. menu-no-scroll·menu-look-all이 SCREENS와 함께 돌고(줄 메뉴 전용 시험은 SCREENS만),
+// maxLines = 그 메뉴가 구분선 빼고 넘지 않을 줄 수(RC1-04 8줄 안쪽). 새 화면 머리 ⋯는 여기 한 줄 더한다.
+async function orgManageHead(page, width) {
+  await page.setViewportSize({ width, height: 900 });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(`${appOrigin}/tests/app-e2e/suborganization-filters-canonical-fixture.html?orgs=order&collab`);
+  await expect(page.locator('#soTeamMore')).toBeVisible();
+  return { errors, root: 'body', pick: '#soTeamMore', row: '#soTeamMore', focus: '#soTeamMore', dots: '#soTeamMore' };
+}
+export const SCREEN_MENUS = [
+  ['조직 관리 · 화면 머리 ⋯', orgManageHead, { maxLines: 8 }],
 ];

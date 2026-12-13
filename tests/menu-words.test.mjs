@@ -3,7 +3,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
-import {MENU_WORDS, MENU_RULES, subLabel, menuRuleIssues} from '../app/menu-words.mjs';
+import {MENU_WORDS, MENU_RULES, subLabel, menuRuleIssues, ORG_MENU_WORDS, ORG_SETTINGS_ITEM, ORG_FILES_FOLDER_ITEM} from '../app/menu-words.mjs';
 import {rowMenuHtml} from '../app/row-menu.js';
 import {treeMenuItems, TREE_MENU_LABEL} from '../app/files-tree-menu.mjs';
 import {PHOTO_ACT_TEXT, PHOTO_BAR_TEXT} from '../app/photo-menu-items.mjs';
@@ -145,4 +145,31 @@ test('RC1-08 [쓰는 법]·도움말 메뉴 글자가 화면 코드에 없다', 
     for (const m of src.matchAll(/쓰는\s?법|도움말|사용법/g)) hits.push(`${f}: ${src.slice(Math.max(0, m.index - 20), m.index + 10).replace(/\s+/g, ' ')}`);
   }
   assert.deepEqual(hits, []);
+});
+
+// MNU2(요청 #3791 ⑤): 조직 관리 화면 ⋯의 설정성 세 줄은 [설정…] 하위 창 한 줄로 묶었다(MN2·MN4). 창 안 줄은 공용 고르기 창이 그린다.
+test('MNU2 조직 관리 ⋯: [설정…] 한 줄(MN4 \'…\')이고 설정성 줄이 메뉴에 따로 없다', () => {
+  assert.equal(ORG_SETTINGS_ITEM, '설정…');
+  assert.equal(ORG_MENU_WORDS.settings, '설정');
+  assert.equal(ORG_FILES_FOLDER_ITEM, '첨부 파일 저장 폴더…');
+  const src = read('app/suborganizations.js');
+  const screenMenu = src.slice(src.indexOf('function screenMenuHtml()'), src.indexOf('// S71-35: \'담당 조직에서 제외\''));
+  assert.match(screenMenu, /data-so-settings/);
+  for (const gone of ['data-so-stage-manage', 'data-so-files-parent', 'quietItems', 'data-so-quiet']) assert.ok(!screenMenu.includes(gone), `${gone}는 화면 ⋯에 없다`);
+  const items = [{label: '새 담당조직'}, {label: '목록 구분 만들기'}, {label: ORG_SETTINGS_ITEM, popup: true}, {label: ORG_MENU_WORDS.pick}, {label: ORG_MENU_WORDS.trash}];
+  assert.deepEqual(menuRuleIssues(items), []);
+  // 설정 창 안 줄은 공용 고르기 창(choice-sheet.js)으로 — 읽을 거리 [수집 설정…]·자료실 [폴더 설정…]과 같은 부품.
+  assert.match(src, /import\('\.\/choice-sheet\.js'\)/);
+});
+
+// MNU2(요청 #3791, RC1-08·MN3): 항목 1개짜리 ⋯는 두지 않는다 — 공용 rowMore가 한 곳에서 글자 단추로 바꾼다. 홈 조직 소식 줄 ⋯ [원래 글 보기]는 없앴다.
+test('MNU2 항목 1개짜리 ⋯: rowMore 한 곳이 solo 줄을 글자 단추로 그리고, 홈 조직 소식 줄에 ⋯가 없다', () => {
+  const rm = read('app/row-more.js');
+  assert.match(rm, /if \(solo && items\.length === 1\) return soloAct\(/);
+  for (const [file, text] of [['app/journal-weekly.js', '기억 메뉴'], ['app/journal-weekly.js', '${b.label} 메뉴'], ['app/journal.js', '내 양식 다른 모양 선택']]) assert.match(read(file).split('\n').filter(l => l.includes(text)).join('\n'), /solo:true/, `${text}는 solo`);
+  assert.match(rm, /row-act row-more-solo/);
+  assert.match(read('app/ui-standard.css'), /button\.row-act\.row-more-solo\.row-more-danger\{ color:var\(--kptu-danger\); \}/);
+  const journal = read('app/journal.js');
+  assert.ok(!journal.includes('원래 글 보기') || /\/\/[^\n]*원래 글 보기/.test(journal.split('\n').filter(l => l.includes('원래 글 보기')).join('\n')), '코드에 [원래 글 보기] 메뉴 글자가 없다');
+  assert.ok(!journal.includes('journalOriginal') && !journal.includes('data-journal-original'));
 });
