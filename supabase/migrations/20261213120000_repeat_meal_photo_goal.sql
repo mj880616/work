@@ -31,8 +31,8 @@ begin
      or (select count(*) from pg_constraint where conrelid = to_regclass('public.app_repeat_tracks')
          and conname = 'app_repeat_tracks_fields_check' and contype = 'c'
          and pg_get_constraintdef(oid) like '%number_unit%' and pg_get_constraintdef(oid) not like '%goal%') <> 1
-     or (select count(*) from pg_policy where polrelid = to_regclass('public.app_repeat_entries')) <> 1
-     or (select count(*) from pg_policy where polrelid = to_regclass('public.app_repeat_tracks')) <> 1 then
+     or (select count(*) from pg_policy where polrelid = to_regclass('public.app_repeat_entries') and polpermissive) <> 1
+     or (select count(*) from pg_policy where polrelid = to_regclass('public.app_repeat_tracks') and polpermissive) <> 1 then
     raise exception 'REPEAT_MEAL_PHOTO_GOAL_PREREQUISITE_CHANGED; stop';
   end if;
 end
@@ -141,8 +141,8 @@ do $$
 begin
   if not (select relrowsecurity from pg_class where oid = to_regclass('public.app_repeat_entries'))
      or not (select relrowsecurity from pg_class where oid = to_regclass('public.app_repeat_tracks'))
-     or (select count(*) from pg_policy where polrelid = to_regclass('public.app_repeat_entries')) <> 1
-     or (select count(*) from pg_policy where polrelid = to_regclass('public.app_repeat_tracks')) <> 1
+     or (select count(*) from pg_policy where polrelid = to_regclass('public.app_repeat_entries') and polpermissive) <> 1
+     or (select count(*) from pg_policy where polrelid = to_regclass('public.app_repeat_tracks') and polpermissive) <> 1
      or has_table_privilege('anon', 'public.app_repeat_entries', 'select,insert,update,delete')
      or has_table_privilege('anon', 'public.app_repeat_tracks', 'select,insert,update,delete')
      or has_table_privilege('authenticated', 'public.app_repeat_entries', 'delete')

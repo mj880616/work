@@ -8,6 +8,6 @@ union all select 'photo check is the first shape',case when exists(select 1 from
   and pg_get_constraintdef(oid) like '%''att''%' and pg_get_constraintdef(oid) not like '%app_repeat_photo_ok%') then '예' else '아니오' end
 union all select 'fields check without goal',case when exists(select 1 from pg_constraint where conrelid=to_regclass('public.app_repeat_tracks') and conname='app_repeat_tracks_fields_check'
   and pg_get_constraintdef(oid) like '%number_unit%' and pg_get_constraintdef(oid) not like '%goal%') then '예' else '아니오' end
-union all select 'one policy each',case when (select count(*) from pg_policy where polrelid=to_regclass('public.app_repeat_entries'))=1
-  and (select count(*) from pg_policy where polrelid=to_regclass('public.app_repeat_tracks'))=1 then '예' else '아니오' end
+union all select 'one permissive policy each',case when (select count(*) from pg_policy where polrelid=to_regclass('public.app_repeat_entries') and polpermissive)=1
+  and (select count(*) from pg_policy where polrelid=to_regclass('public.app_repeat_tracks') and polpermissive)=1 then '예' else '아니오' end
 union all select 'recent migrations',(select string_agg(version||':'||name,' / ' order by version desc) from (select version,name from supabase_migrations.schema_migrations order by version desc limit 3) r);

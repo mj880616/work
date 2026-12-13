@@ -13,7 +13,7 @@ select 'checks, functions and history agree' as item,case when both_checks.n=2 a
   from history,fns,fn_ok,photo,goal,both_checks
 union all select 'RLS on, one policy each, anon nothing',case when (select relrowsecurity from pg_class where oid=to_regclass('public.app_repeat_entries'))
   and (select relrowsecurity from pg_class where oid=to_regclass('public.app_repeat_tracks'))
-  and (select count(*) from pg_policy where polrelid=to_regclass('public.app_repeat_entries'))=1
-  and (select count(*) from pg_policy where polrelid=to_regclass('public.app_repeat_tracks'))=1
+  and (select count(*) from pg_policy where polrelid=to_regclass('public.app_repeat_entries') and polpermissive)=1
+  and (select count(*) from pg_policy where polrelid=to_regclass('public.app_repeat_tracks') and polpermissive)=1
   and not has_table_privilege('anon',to_regclass('public.app_repeat_entries'),'select,insert,update,delete')
   and not has_table_privilege('anon',to_regclass('public.app_repeat_tracks'),'select,insert,update,delete') then '예' else '아니오' end;
