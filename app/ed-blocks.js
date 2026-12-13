@@ -18,6 +18,7 @@ import {blockIcon} from './ed-icons.js';
 import {placeMenuBox, visibleRoom} from './anchored-popup.js';
 import {gripSidesNow, ED_GRIPS_EVENT} from './ed-grips.js';
 import {GRIP_SIDES} from './ed-grips-model.mjs';
+import {setGripExclusion, inApp} from './app-gesture.js';
 
 // NOTE-블록꾹눌러잡기(S71-66, P6): a phone = a narrow screen used with a finger. There the block handle is gone and a held block is grabbed.
 export const PHONE_TOUCH_QUERY = '(max-width: 760px) and (pointer: coarse)';
@@ -497,10 +498,24 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   syncSides();
   const onSides = e => { sides = e.detail || gripSidesNow(); syncSides(); paintRail(); };
   window.addEventListener(ED_GRIPS_EVENT, onSides);
+  // 폰 앱: 줄 손잡이 자리를 시스템 뒤로가기 제스처에서 빼 달라고 앱에 알린다(app-gesture.js → 앱 GestureRules). 웹 브라우저에서는 아무 일도 없다.
+  // 화면 위치(보이는 화면 기준)라 그림을 다시 그리지 않는 스크롤·창 크기 바뀜에도 다시 잰다(한 틱에 한 번).
+  const exclusionOwner = Symbol('ed-grips');
+  let exclusionFrame = 0;
+  const reportExclusion = () => {
+    if (!inApp() || exclusionFrame) return;
+    exclusionFrame = requestAnimationFrame(() => {
+      exclusionFrame = 0;
+      if (gone) return;
+      const rects = rail.hidden ? [] : [...rail.children].map(g => g.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
+      setGripExclusion(exclusionOwner, rects);
+    });
+  };
+  if (inApp()) { window.addEventListener('scroll', reportExclusion, true); window.addEventListener('resize', reportExclusion); }
   function paintRail() {
     if (gone) return;
     const want = GRIP_SIDES.filter(s => sides[s]);
-    if (!phone() || !want.length) { rail.hidden = true; rail.replaceChildren(); return; }
+    if (!phone() || !want.length) { rail.hidden = true; rail.replaceChildren(); reportExclusion(); return; }
     const host = box.getBoundingClientRect();
     if (!host.height || !view.dom.getBoundingClientRect().height) { rail.hidden = true; return; }
     const list = tops(), cs = getComputedStyle(root);
@@ -529,6 +544,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       });
     });
     rail.hidden = false;
+    reportExclusion();
   }
   const railSize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (!dragging) paintRail(); }) : null;
   railSize?.observe(view.dom);
@@ -1094,6 +1110,6 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       });
       return true;
     },
-    destroy() { gone = true; stopHold(); media?.removeEventListener?.('change', syncPhone); document.removeEventListener('pointerdown', outside, true); window.removeEventListener('scroll', onScroll, true); window.removeEventListener(ED_GRIPS_EVENT, onSides); view.dom.removeEventListener('dragstart', onNativeStart, true); view.dom.removeEventListener('dragover', onNativeOver); view.dom.removeEventListener('dragleave', onNativeLeave); document.removeEventListener('dragend', onNativeDone, true); document.removeEventListener('drop', onNativeDrop, true); document.removeEventListener('keydown', onNativeKey, true); view.dom.removeEventListener('keydown', composeKey, true); railSize?.disconnect(); rail.remove(); menu.remove(); slashBox.remove(); grip.remove(); line.remove(); lift.remove(); },
+    destroy() { gone = true; stopHold(); media?.removeEventListener?.('change', syncPhone); document.removeEventListener('pointerdown', outside, true); window.removeEventListener('scroll', onScroll, true); window.removeEventListener(ED_GRIPS_EVENT, onSides); window.removeEventListener('scroll', reportExclusion, true); window.removeEventListener('resize', reportExclusion); setGripExclusion(exclusionOwner, []); view.dom.removeEventListener('dragstart', onNativeStart, true); view.dom.removeEventListener('dragover', onNativeOver); view.dom.removeEventListener('dragleave', onNativeLeave); document.removeEventListener('dragend', onNativeDone, true); document.removeEventListener('drop', onNativeDrop, true); document.removeEventListener('keydown', onNativeKey, true); view.dom.removeEventListener('keydown', composeKey, true); railSize?.disconnect(); rail.remove(); menu.remove(); slashBox.remove(); grip.remove(); line.remove(); lift.remove(); },
   };
 }
