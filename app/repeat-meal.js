@@ -1,5 +1,5 @@
 // HAB-식사음주(요청 4184, 설계 docs/design/repeat-tracks.md 5-3·5-4·12·13·15-2 E·F절, 사용자 결정 12/12 18:31 "앱에 사진 올리면 알아서"):
-// '꾸준히' 줄 아래 식사·음주 빠른 입력 칸과 시트의 주간 합. home-repeat.js가 줄·시트의 주인이고, 이 파일은 두 모양의 칸 글(HTML)과
+// '습관' 줄 아래 식사·음주 빠른 입력 칸과 시트의 주간 합. home-repeat.js가 줄·시트의 주인이고, 이 파일은 두 모양의 칸 글(HTML)과
 // 그 안 누름·입력 처리만 맡는다(그리기는 ctx.redraw로 주인에게). 기기 저장 없음 — 모든 값·지난번 값은 서버 기록 줄에서.
 // - 식사: 끼니(지금 시각으로 미리 고름) · [사진](폰·PC 기본 사진 고르기 창 = 내 사진에서 고르기·새로 찍기) → 바로 '계산 중' 자리를
 //   미리 잡고(깜박임 없음) 서버 AI(ai-assist meal_photo)가 음식·양을 추정, 숫자는 공용 영양 참고 표로 다시 계산 → 그 자리에 '추정' 꼬리표 줄.
@@ -12,6 +12,7 @@ import {SLOTS, AMOUNTS, DRINK_TYPES, DRINK_UNITS, MEAL_ITEMS_MAX, slotByHour, sl
   weekDrink, weekDrinkText, chipExtraMd} from './repeat-meal-model.mjs';
 import {addEntry, updateEntry, trashEntry, restoreEntry, searchFood, mealPhoto} from './repeat-data.js';
 import {notify} from './small-notice.js';
+import {iconSvg} from './tree-icons.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
 export const MD_SHAPES = new Set(['meal', 'drink']);
@@ -138,7 +139,7 @@ export function createMealDrink(ctx) {
     const waiting = wait && wait.trackId === t.id && wait.day === day && wait.slot === s.slot
       ? `<div class="hrp-meal-wait" data-meal-wait aria-busy="true"><img class="hrp-meal-thumb" src="${esc(wait.url)}" alt=""><span>사진으로 계산 중…</span></div>` : '';
     const find = `<div class="hrp-meal-find"><input type="search" class="hrp-meal-q" data-meal-q enterkeyhint="done" maxlength="20" value="${esc(s.q)}" placeholder="음식 찾기" aria-label="음식 찾기" autocomplete="off"><div class="hrp-meal-res" data-meal-results>${resultsHtml(s)}</div></div>`;
-    return `<div class="hrp-ex-row">${seg}<button type="button" class="row-act" data-meal-photo${wait ? ' disabled' : ''}>사진</button><input type="file" accept="image/*" hidden data-meal-file></div>`
+    return `<div class="hrp-ex-row">${seg}<button type="button" class="icon-btn" data-meal-photo aria-label="사진" title="사진"${wait ? ' disabled' : ''}>${iconSvg('camera', {size: 16})}</button><input type="file" accept="image/*" hidden data-meal-file></div>`
       + chips + mine.map(mealEntryHtml).join('') + waiting + find
       + `<p class="hrp-meal-total" data-meal-total>${esc(`오늘 ${totalText(mealTotals(today))}`)}</p>`;
   }

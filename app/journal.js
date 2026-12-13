@@ -55,7 +55,7 @@ import {readKinds, changeKind} from './journal-meeting-kinds.js';
 import {mountHomeSummary} from './home-summary.js';
 import {homeAsks, homeAsksKnown, HOME_ASKS_EVENT} from './home-asks.js'; // HOME-잊지말기한줄: 할 일 칸 맨 아래 '잊지 말기 n ›'(숫자 주인 하나)
 import {forgetLine} from './home-forget-line.js';
-import {mountHomeRepeat} from './home-repeat.js'; // HAB-홈(요청 4184): [하루] 맨 위 '꾸준히' 한 줄 + 시트(home-repeat.js가 유일한 renderer)
+import {mountHomeRepeat} from './home-repeat.js'; // HAB-홈(요청 4184): [하루] 맨 위 '습관' 한 줄 + 시트(home-repeat.js가 유일한 renderer)
 import {mountHomeResurface} from './home-resurface.js'; // READ-밑줄다시보기(요청 4214): [하루] 맨 아래 '다시 볼 밑줄' 한 줄(home-resurface.js가 유일한 renderer)
 import {mountDayFill} from './home-day-fill.js'; // HOME-하루채우기: 오늘 사진·읽을 만한 글·이런 기록은 어때요?(세 칸의 renderer)
 import {readDayPicks, askDayPicks, markSuggestDone, setSuggestDone} from './home-day-picks-data.js'; // HOME-하루채우기 ②·③ 서버 결과(ai-assist·owner 표)
@@ -69,6 +69,7 @@ import {googleLinkState, startGoogleLink, linkText} from './google-link.js'; // 
 import {photoBriefTargets} from './weekly-photo-material.mjs'; // WEEKLY-재료전체 ②: 설명이 없는 기록 사진
 import {requestPhotoBriefs, PHOTO_BRIEF_BATCH} from './photo-brief-request.js';
 import {word} from './brand/brand.mjs';
+import {voiceButtonHtml} from './voice-model.mjs'; // REC-말로남기기: 홈 머리 줄 [말](받아쓰기가 되는 곳만, 처음부터 그 모양)
 import {WEEK_HEAD_ONE_LINE_QUERY, weekRangeShort, weekNumberShort} from './org-biz-tabs.mjs'; // WEEKLY-머리한줄: 폰·폴드 주간 보고 머리 한 줄(폭 기준 한 곳)
 
 // ORG-묶음순서: the shared organization order (window.KPTUOrganizationOrder) orders the 조직 소식 sections.
@@ -128,7 +129,7 @@ root.innerHTML = `<div class="journal-head">${HEAD_MARK_HTML}<b class="journal-d
 const $ = selector => root.querySelector(selector);
 // HOME-업무일지홈: 잊지 말기 숫자(메뉴 '홈' 표시)·그날 첫 찾기(home-summary.js). 화면에 그리는 것은 없다.
 const homeTop = mountHomeSummary({root:document.querySelector('#homeView') || root, rt});
-// HAB-홈(요청 4184, 설계 docs/design/repeat-tracks.md 6절 가안): 고른 날의 '꾸준히' 한 줄. 칸 끄기('repeat')면 그리지도 읽지도 않는다.
+// HAB-홈(요청 4184, 설계 docs/design/repeat-tracks.md 6절 가안): 고른 날의 '습관' 한 줄. 칸 끄기('repeat')면 그리지도 읽지도 않는다.
 const repeatLine = mountHomeRepeat({host:$('[data-journal-repeat]'), rt, today:() => todayKey(), scope:() => ownerScope(rt), isOff:() => homeCardOff('repeat'), onHide:() => hideHomeCard('repeat')});
 window.addEventListener(HOME_OFF_EVENT, () => repeatLine.render(selected, {hidden:mode === 'week'}));
 // READ-밑줄다시보기(요청 4214, 설계 docs/design/highlight-resurface.md): 오늘이면 매일 '다시 볼 밑줄' 한 줄. 칸 끄기('resurface')면 그리지도 읽지도 않는다.
@@ -148,6 +149,8 @@ const writeDiary = (day, text, id) => import('./diary-data.js').then(diary => {
   });
   window.KPTURouter?.go?.('diary', {source:'delegated'});
 }).catch(() => {});
+// REC-말로남기기(요청 4213): 머리 줄 찾기 돋보기 앞 [말] — 화면을 처음 그리는 이 자리에서 한 번만 넣는다(받아쓰기가 없는 곳은 단추 자체가 없음).
+$('[data-journal-find]')?.insertAdjacentHTML('beforebegin', voiceButtonHtml());
 // S67-52 [빼기]: 그 제안을 서버 표의 suggests_done에 더해(일기를 쓴 제안과 같은 칸 — 다른 기기·새로고침에도 안 보임) 바로 빼고, 위쪽 작은 알림 [되돌리기]로 되살린다.
 const doneOf = day => (dayPicks.key === `${ownerScope(rt)}:${day}` ? dayPicks.state?.suggests : null);
 function dropSuggest(day, id) {
@@ -1869,6 +1872,7 @@ root.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button || !root.contains(button) || button.disabled) return;
   if (button.matches('[data-journal-find]')) return openFind();
+  if (button.matches('[data-journal-voice]')) return void import('./voice-write.js').then(m => m.startVoice({trigger:button})).catch(() => notify('말로 남기기 창을 열지 못했어요', {error:true}));
   if (button.matches('[data-journal-weekly-retry]')) {
     for (const key of button.dataset.journalWeeklyRetry.split(' ')) {
       if (key === 'lines') { if (linesState === 'failed') loadLines(epoch, owner); else if (lineScope.status === 'failed') { lineScope = {key:'', status:'idle', drop:null}; renderWeekly_(); } }

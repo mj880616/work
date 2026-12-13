@@ -124,7 +124,7 @@ test('[삭제] 서버 실패 — 화면에서 먼저 뺐던 항목·했음이 �
   await expect(line(page).locator('[data-repeat-chip="a"]')).toHaveAttribute('aria-pressed', 'true');
   await item(page, 'a').locator('[data-repeat-edit="a"]').click();
   await sheetBox(page).locator('[data-repeat-form] .hrp-form-acts').getByRole('button', { name: '삭제', exact: true }).click();
-  await expect(page.locator('.kptu-notice').filter({ hasText: '꾸준히를 삭제하지 못했어요' })).toBeVisible();
+  await expect(page.locator('.kptu-notice').filter({ hasText: '습관을 삭제하지 못했어요' })).toBeVisible();
   await expect(item(page, 'a')).toBeVisible();
   await expect(line(page).locator('[data-repeat-chip="a"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(sheetBox(page).locator('[data-repeat-item]').first()).toHaveAttribute('data-repeat-item', 'a'); // 순서도 제자리
