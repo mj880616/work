@@ -386,5 +386,7 @@ export function mountDayFill(host, {rt = window.KPTURuntime, owner = () => '', o
       draw();
     },
     forget() { photoReads.clear(); },
+    // DAY-합치기 ④: 홈 '오늘 한 일' [사진]으로 그날 하루 기록에 사진을 넣은 뒤 그날 사진을 다시 읽는다.
+    refreshPhotos(day) { if (last && !last.hidden && last.day === day) ensurePhotos(day, {force:true}); },
   };
 }

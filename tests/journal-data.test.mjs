@@ -57,13 +57,15 @@ test('the line is one line of 1~300 characters, counted like PostgreSQL length()
   assert.equal([...m.validateWorkLine('😀'.repeat(300))].length, 300);
 });
 
-test('week and day reads are kind=work in the signed-in workspace only', async () => {
+// DAY-합치기(요청 #4273): '오늘 한 일'은 그날 하루 기록(kind=diary)을 읽고 쓴다.
+test('week and day reads are the day\'s diary (kind=diary) in the signed-in workspace only', async () => {
   const m = await mod, rt = runtime();
   await m.readWorkWeek('2026-10-05', rt); await m.readWorkDay('2026-10-06', rt);
   const [week, day] = rt.calls.map(params);
-  assert.equal(week.get('workspace_id'), 'eq.w'); assert.equal(week.get('kind'), 'eq.work');
+  assert.equal(week.get('workspace_id'), 'eq.w'); assert.equal(week.get('kind'), 'eq.diary');
   assert.deepEqual(week.getAll('journal_day'), ['gte.2026-10-05', 'lte.2026-10-11']);
-  assert.equal(day.get('kind'), 'eq.work'); assert.equal(day.get('journal_day'), 'eq.2026-10-06');
+  assert.equal(day.get('kind'), 'eq.diary'); assert.equal(day.get('journal_day'), 'eq.2026-10-06');
+  assert.equal(week.get('select'), 'id,journal_day,raw_text,doc,attachments,metadata,updated_at');
 });
 
 test('a day holds its lines in saving order; an old one-line day is line 1; joining keeps the per-line rules', async () => {
@@ -93,19 +95,19 @@ test('save: a new day POSTs its first line; a known day PATCHes the joined lines
   let rt = runtime((path, o) => [{id:'k1', journal_day:'2026-10-06', updated_at:'u1', ...o.body}]);
   const first = await m.changeWorkDay({day:'2026-10-06', change:m.addLine(' 오늘 한 일 ')}, rt);
   assert.equal(rt.calls[0].path, '/rest/v1/app_notes'); assert.equal(rt.calls[0].method, 'POST');
-  assert.deepEqual(rt.calls[0].body, {workspace_id:'w', kind:'work', journal_day:'2026-10-06', raw_text:'오늘 한 일'});
+  assert.deepEqual(rt.calls[0].body, {workspace_id:'w', kind:'diary', journal_day:'2026-10-06', raw_text:'오늘 한 일', ai_export_allowed:true});
   assert.equal(first.row.raw_text, '오늘 한 일');
   rt = runtime((path, o) => [{id:'k1', journal_day:'2026-10-06', ...o.body}]);
   await m.changeWorkDay({day:'2026-10-06', row:{id:'k1', raw_text:'오늘 한 일', updated_at:'2026-10-06T01:00:00Z'}, change:m.addLine('둘째 줄')}, rt);
   const edit = params(rt.calls[0]);
-  assert.equal(rt.calls[0].method, 'PATCH'); assert.equal(edit.get('id'), 'eq.k1'); assert.equal(edit.get('kind'), 'eq.work'); assert.equal(edit.get('workspace_id'), 'eq.w');
+  assert.equal(rt.calls[0].method, 'PATCH'); assert.equal(edit.get('id'), 'eq.k1'); assert.equal(edit.get('kind'), 'eq.diary'); assert.equal(edit.get('workspace_id'), 'eq.w');
   assert.equal(edit.get('updated_at'), 'eq.2026-10-06T01:00:00Z');
   assert.equal(rt.calls[0].body.raw_text, '오늘 한 일\n둘째 줄'); assert.ok(rt.calls[0].body.updated_at);
   assert.deepEqual(Object.keys(rt.calls[0].body).sort(), ['raw_text', 'updated_at']);
   // Removing the last line deletes the day's row (same guard), so the day loses its dot.
   rt = runtime((path, o) => [{id:'k1'}]);
   const gone = await m.changeWorkDay({day:'2026-10-06', row:{id:'k1', raw_text:'하나', updated_at:'u'}, change:m.removeLine(0, '하나')}, rt);
-  assert.equal(gone.row, null); assert.equal(rt.calls[0].method, 'DELETE'); assert.equal(params(rt.calls[0]).get('updated_at'), 'eq.u'); assert.equal(params(rt.calls[0]).get('kind'), 'eq.work');
+  assert.equal(gone.row, null); assert.equal(rt.calls[0].method, 'DELETE'); assert.equal(params(rt.calls[0]).get('updated_at'), 'eq.u'); assert.equal(params(rt.calls[0]).get('kind'), 'eq.diary');
   rt = runtime();
   await assert.rejects(m.changeWorkDay({day:'2026-10-06', change:m.addLine('a\nb')}, rt), e => e.code === 'line_break');
   assert.equal(rt.calls.length, 0);
@@ -133,9 +135,9 @@ test('another device: a 409 for a new day or a changed row is read again and the
   // Editing a line another device removed is refused, not guessed.
   rt = runtime((path, o) => !o.method ? [{id:'k1', journal_day:'2026-10-06', raw_text:'남은 줄', updated_at:'u2'}] : []);
   await assert.rejects(m.changeWorkDay({day:'2026-10-06', row:{id:'k1', raw_text:'지워질 줄\n남은 줄', updated_at:'u1'}, change:m.editLine(0, '지워질 줄', '고침')}, rt), e => e.code === 'line_missing');
-  // Before the database change (20261020051027) a second line is refused with 400: plain notice, nothing guessed.
+  // A refusal from the database (400) is passed on as it is, nothing guessed or retried.
   rt = runtime((path, o) => { if (o.method === 'PATCH') throw Object.assign(new Error('check'), {status:400}); return []; });
-  await assert.rejects(m.changeWorkDay({day:'2026-10-06', row:{id:'k1', raw_text:'하나', updated_at:'u'}, change:m.addLine('둘')}, rt), e => e.code === 'lines_not_ready');
+  await assert.rejects(m.changeWorkDay({day:'2026-10-06', row:{id:'k1', raw_text:'하나', updated_at:'u'}, change:m.addLine('둘')}, rt), e => e.status === 400);
   assert.equal(rt.calls.length, 1);
 });
 

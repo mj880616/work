@@ -20,7 +20,8 @@ const saveFailNote = e => (e?.status === 409 ? '이미 있음' : e?.status ? `�
 // 기본 주제 [빼기] = 그 이름으로 'dropped' 줄 넣기, [수정] = 새 이름 '확정' 줄 + 기본 이름 'dropped' 줄. 저장은 늘 이 표 하나(News 화면은 defaults 없이 예전 그대로).
 const DEFAULT_ID = 'default:';
 export function createNowInterests({box, onChanged, defaults = []} = {}) {
-  let rows = [], loaded = false, failed = false, busy = new Set(), note = '', editing = '', draft = '';
+  // editText: 고치는 중인 주제 칸 글. 다른 줄 저장이 끝나 다시 그려도(paint) 쓰던 글·커서가 처음 이름으로 돌아가지 않게 여기에 둔다.
+  let rows = [], loaded = false, failed = false, busy = new Set(), note = '', editing = '', editText = '', draft = '';
   const keyOf = t => String(t).replace(/\s+/g, '').toLowerCase();
   // 표에 어떤 줄도 없는 기본 주제만(확정·후보·뺀 줄이 있으면 그 줄이 정한다).
   const virtualRows = () => defaults.filter(t => !rows.some(r => keyOf(r.topic) === keyOf(t))).map(t => ({id: DEFAULT_ID + t, topic: t, state: 'confirmed', isDefault: true}));
@@ -96,7 +97,7 @@ export function createNowInterests({box, onChanged, defaults = []} = {}) {
   // 주제 이름 아래 한 줄은 AI가 붙인 까닭(흐린 글자, 길면 말줄임 — 눌러 펼침, 네이티브 <details>). '기본'은 흐린 상태 글자.
   function rowHtml(r, kind) {
     const dis = busy.has(r.id) ? ' disabled' : '';
-    if (editing === r.id) return `<form class="ni-row" data-ni-edit-form="${esc(r.id)}"><input type="text" data-ni-edit-input maxlength="30" value="${esc(r.topic)}" aria-label="주제 수정"><span class="row-acts"><button type="button" class="row-act" data-ni-edit-cancel>취소</button><button type="submit" class="row-act is-now">저장</button></span></form>`;
+    if (editing === r.id) return `<form class="ni-row" data-ni-edit-form="${esc(r.id)}"><input type="text" data-ni-edit-input maxlength="30" value="${esc(editText)}" aria-label="주제 수정"><span class="row-acts"><button type="button" class="row-act" data-ni-edit-cancel>취소</button><button type="submit" class="row-act is-now">저장</button></span></form>`;
     const yes = kind === 'candidate' ? `<button type="button" class="row-act is-now" data-ni-confirm="${esc(r.id)}"${dis}>확정</button>` : '';
     const reason = r.reason && kind === 'candidate' ? `<details class="ni-reason"><summary>${esc(r.reason)}</summary></details>` : '';
     return `<div class="ni-row" data-ni-row="${esc(r.id)}" data-state="${esc(r.state)}"${r.isDefault ? ' data-ni-default' : ''}><span class="ni-main"><span class="ni-title"><span class="ni-topic">${esc(r.topic)}</span>${r.isDefault ? '<small class="ni-tag">기본</small>' : ''}</span>${reason}</span><span class="row-acts">${yes}<button type="button" class="row-act" data-ni-edit="${esc(r.id)}"${dis}>수정</button><button type="button" class="row-act" data-ni-drop="${esc(r.id)}"${dis}>빼기</button></span></div>`;
@@ -109,7 +110,9 @@ export function createNowInterests({box, onChanged, defaults = []} = {}) {
     const candHtml = cand.length ? `<section class="ni-sec" aria-label="관심 주제 후보"><h3 class="ni-h">후보 ${cand.length}</h3>${cand.map(r => rowHtml(r, 'candidate')).join('')}</section>` : '';
     const confHtml = `<section class="ni-sec" aria-label="확정한 관심 주제"><h3 class="ni-h">확정</h3>${conf.length ? conf.map(r => rowHtml(r, 'confirmed')).join('') : emptyHtml('확정한 주제 없음')}</section>`;
     const addHtml = `<form class="ni-add" data-ni-add-form><input type="text" data-ni-add-input maxlength="30" placeholder="주제 더하기" aria-label="관심 주제 더하기" value="${esc(draft)}"><button type="submit" class="secondary"${busy.has('add') ? ' disabled' : ''}>+ 더하기</button></form>`;
+    const typing = box.contains(document.activeElement) && document.activeElement.matches?.('[data-ni-edit-input]');
     box.innerHTML = head + (note ? `<p class="ni-note" role="status">${esc(note)}</p>` : '') + candHtml + confHtml + addHtml;
+    if (typing) { const input = box.querySelector('[data-ni-edit-input]'); if (input) { input.focus({preventScroll: true}); input.setSelectionRange(input.value.length, input.value.length); } }
   }
   box?.addEventListener('click', event => {
     const b = event.target.closest('button');
@@ -117,8 +120,8 @@ export function createNowInterests({box, onChanged, defaults = []} = {}) {
     if (b.matches('[data-ni-retry]')) { failed = false; paint(); load(); return; }
     if (b.matches('[data-ni-confirm]')) { accept(b.dataset.niConfirm); return; }
     if (b.matches('[data-ni-drop]')) { drop(b.dataset.niDrop); return; }
-    if (b.matches('[data-ni-edit]')) { editing = b.dataset.niEdit; note = ''; paint(); box.querySelector('[data-ni-edit-input]')?.focus(); return; }
-    if (b.matches('[data-ni-edit-cancel]')) { editing = ''; paint(); }
+    if (b.matches('[data-ni-edit]')) { editing = b.dataset.niEdit; editText = rowOf(editing)?.topic || ''; note = ''; paint(); box.querySelector('[data-ni-edit-input]')?.focus(); return; }
+    if (b.matches('[data-ni-edit-cancel]')) { editing = ''; editText = ''; paint(); }
   });
   box?.addEventListener('submit', event => {
     event.preventDefault();
@@ -126,12 +129,12 @@ export function createNowInterests({box, onChanged, defaults = []} = {}) {
     if (f.matches('[data-ni-add-form]')) add(f.querySelector('[data-ni-add-input]')?.value);
     else if (f.matches('[data-ni-edit-form]')) rename(f.dataset.niEditForm, f.querySelector('[data-ni-edit-input]')?.value);
   });
-  box?.addEventListener('input', event => { if (event.target.matches('[data-ni-add-input]')) draft = event.target.value; });
+  box?.addEventListener('input', event => { if (event.target.matches('[data-ni-add-input]')) draft = event.target.value; else if (event.target.matches('[data-ni-edit-input]')) editText = event.target.value; });
   return {
     load, paint,
     topics: () => confirmedTopics(rows),
     candidates: () => candidateRows(rows).length,
     loaded: () => loaded,
-    reset: () => { rows = []; loaded = false; failed = false; busy = new Set(); note = ''; editing = ''; draft = ''; },
+    reset: () => { rows = []; loaded = false; failed = false; busy = new Set(); note = ''; editing = ''; editText = ''; draft = ''; },
   };
 }
