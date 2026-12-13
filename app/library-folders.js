@@ -5,7 +5,7 @@ import {emptyHtml} from './wait-state.js';
 // 순환·100단(folder-limits.mjs)·같은 프로젝트 틀은 DB 트리거가 지키고(거절 SQLSTATE 23514 + LIB_FOLDER_*), 화면은 같은 규칙으로 고를 수 있는 곳만 보인다.
 // 폴더·자료 연결만 바꾼다. 자료(app_documents)·프로젝트·Drive 파일은 건드리지 않는다.
 import {createAnchoredMenu} from './anchored-menu.js';
-import {FOLDER_DEPTH,OUTSIDE_KEY,canAddChild,cleanFolderName,folderTrashCounts,folderDepth,folderErrorText,folderMoveTargets,folderSiblings,nextSortOrder,SORT_GAP} from './library-tree.js';
+import {FOLDER_DEPTH,OUTSIDE_KEY,canAddChild,cleanFolderName,folderSubtreeIds,folderTrashCounts,folderDepth,folderErrorText,folderMoveTargets,folderSiblings,nextSortOrder,SORT_GAP} from './library-tree.js';
 import {folderMoveOk} from './library-pick-folders.mjs';
 import {pickerRows,FRAME_REASON,MIXED_REASON} from './library-move.mjs';
 import {folderIndent} from './folder-limits.mjs';
@@ -30,7 +30,8 @@ import {word} from './brand/brand.mjs';
 const T_FOLDERS='/rest/v1/app_library_folders',T_ITEMS='/rest/v1/app_library_folder_items';
 const enc=encodeURIComponent;
 
-export function mountLibraryFolders({api,esc,state,reload,status,reveal=()=>{},notify=null,toggleNode=()=>{},selected=()=>[],pickedFolders=()=>[],onPickedMoved=()=>{},touchOk=()=>false,recent={get:()=>[],push:()=>{}},onMoveProgress=()=>{},onMoved=()=>{},categoryOf=null,changeCategory=null,photoSetDocs=()=>[],twinDocs=()=>null,enter=null,selectNode=null,receive=null,weekly=null,tidy=null,onDragState=()=>{},onHold=()=>false,navOpen=()=>{}}){
+export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,reveal=()=>{},notify=null,toggleNode=()=>{},selected=()=>[],pickedFolders=()=>[],onPickedMoved=()=>{},touchOk=()=>false,recent={get:()=>[],push:()=>{}},onMoveProgress=()=>{},onMoved=()=>{},categoryOf=null,changeCategory=null,photoSetDocs=()=>[],twinDocs=()=>null,enter=null,selectNode=null,receive=null,weekly=null,tidy=null,onDragState=()=>{},onHold=()=>false,navOpen=()=>{}}){
+  // render(): 서버를 읽지 않고 지금 상태로 목록만 다시 그린다(요청 3885 바로 반영 — 휴지통에 넣는 폴더를 서버 답 전에 빼고 그릴 때).
   // state(): {workspace, folders, items, docs, projectName(id), free(폴더 보기: 프로젝트 틀을 보지 않음), isOpen(key)}
   // notify(text,{error,undo}): '… · 되돌리기' 한 줄(없으면 status). toggleNode(key): 토글 접기·펼치기.
   // selected(): 지금 고른 자료 id들(여러 개 끌기). touchOk(): 폰 길게 눌러 끌기를 켤 화면인지. onHold(el): 폰에서 줄을 꾹 눌렀다 움직이지 않고 뗌(고르기).
@@ -83,12 +84,27 @@ export function mountLibraryFolders({api,esc,state,reload,status,reveal=()=>{},n
   // TRASH-다른삭제 3단계: [폴더 지우기]는 휴지통으로 보낸다(공용 흐름 trash-actions.js). 요청은 그대로 폴더 하나의 DELETE이고(설계 3.4),
   // 서버의 가로채기 트리거가 그 폴더와 아래 폴더 전부를 휴지통 표시로 바꾼다(자료 연결은 그대로, 자료실 목록에서만 함께 숨음).
   // 휴지통 함수가 이 종류를 모르면(DB 적용 전) '준비 중'을 알리고 삭제 요청을 보내지 않는다. 영구 삭제만 안의 것을 한 단 위로 올린다.
+  // 요청 3885(UI-바로반영): 휴지통에 넣는 폴더(아래 폴더 포함)를 서버 답 전에 목록에서 빼고 그린다 — 안의 자료는 폴더가 목록에 없으면 함께 숨는다
+  // (documentsInTrashedFolders, 서버가 휴지통에 넣은 뒤와 같은 모양). 서버가 거절하면 뺀 폴더를 다시 넣고 그린다. 상태는 화면 메모리만.
+  const pulled=new Map();
+  function hideFolders(ids){
+    const arr=s().folders,gone=folderSubtreeIds(arr,ids);let changed=false;
+    for(let i=arr.length-1;i>=0;i--)if(gone.has(arr[i].id)){pulled.set(arr[i].id,arr[i]);arr.splice(i,1);changed=true}
+    if(changed)render();
+  }
+  function showFolders(ids){
+    const arr=s().folders,back=folderSubtreeIds([...pulled.values()],ids);let changed=false;
+    for(const id of back){const f=pulled.get(id);pulled.delete(id);if(f&&!arr.some(x=>x.id===id)){arr.push(f);changed=true}}
+    if(changed)render();
+  }
+  const reloadAfterTrash=async()=>{pulled.clear();await reload()};
   async function trashFolder(f,trigger=null){
     if(busy)return false;busy=true;status('');
     try{
       const {deleteToTrash}=await import('./trash-actions.js');
       const r=await deleteToTrash({kind:'library_folder',id:f.id,name:f.name,detail:folderTrashCounts(s().folders,s().items,f.id),
-        remove:()=>api(T_FOLDERS+where(f.id),{method:'DELETE',prefer:'return=minimal'}),afterChange:reload,notify:text=>status(text,true),
+        remove:()=>api(T_FOLDERS+where(f.id),{method:'DELETE',prefer:'return=minimal'}),afterChange:reloadAfterTrash,notify:text=>status(text,true),
+        hide:()=>hideFolders([f.id]),show:()=>showFolders([f.id]),
         ...(trigger?.isConnected?{anchor:trigger}:{})}); // S69-13: 확인창은 메뉴를 연 ⋯ 단추 옆(없으면 공용 부품이 방금 누른 자리)
       if(r.status==='failed')status(folderErrorText(r.error),true);
       return r.status==='moved';
@@ -355,7 +371,9 @@ export function mountLibraryFolders({api,esc,state,reload,status,reveal=()=>{},n
     busy=true;status('');
     try{
       const {deleteManyToTrash}=await import('./trash-actions.js');
-      const r=await deleteManyToTrash({kind:'library_folder',ids:list.map(f=>f.id),remove:id=>api(T_FOLDERS+where(id),{method:'DELETE',prefer:'return=minimal'}),afterChange:reload,notify:text=>status(text,true),movedText:n=>`폴더 ${n}개를 휴지통으로 옮겼어요.`});
+      // 요청 3885: 고른 폴더는 곧바로 빠지고 '폴더 n개를 휴지통으로 옮겼어요 · 되돌리기'가 먼저, 서버 일은 뒤에서(거절된 폴더만 다시 보임).
+      const r=await deleteManyToTrash({kind:'library_folder',ids:list.map(f=>f.id),remove:id=>api(T_FOLDERS+where(id),{method:'DELETE',prefer:'return=minimal'}),afterChange:reloadAfterTrash,notify:text=>status(text,true),movedText:n=>`폴더 ${n}개를 휴지통으로 옮겼어요.`,
+        hide:ids=>hideFolders(ids),show:ids=>showFolders(ids)});
       if(r.error)status(folderErrorText(r.error),true);
       return r;
     }catch(e){status(folderErrorText(e),true);try{await reload()}catch{}return {status:'failed',moved:[]}}

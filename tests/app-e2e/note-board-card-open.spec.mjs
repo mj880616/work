@@ -38,6 +38,20 @@ async function openBoard(page, count = 4) {
 // 실제 터치(CDP): 한 번 터치 = touchStart + touchEnd.
 const tap = async (cdp, p) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y, id: 0 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// 손가락 간격 gap의 두 번 터치. 앱은 두 번째 터치의 이벤트 시각 − 첫 터치의 이벤트 시각(450ms 이내)으로 판정한다.
+// 단순히 sleep(gap)만 하면 두 번째 터치를 보내는 CDP 왕복(부하 때 수십~백 ms)이 간격에 더해져 기준 450ms를 넘는다
+// (main 시험 깨짐 #4296: 서로 다른 실행 두 번). 그래서 첫 터치 끝 시각 + gap에 두 번째 터치 끝이 닿도록 왕복 시간만큼 앞당겨 보낸다(대기를 늘리지 않음).
+async function tapTwice(cdp, p, gap) {
+  const down = { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y, id: 0 }] };
+  const up = { type: 'touchEnd', touchPoints: [] };
+  await cdp.send('Input.dispatchTouchEvent', down);
+  const t1 = performance.now();
+  await cdp.send('Input.dispatchTouchEvent', up);
+  const t2 = performance.now(), rtt = t2 - t1; // 첫 터치 끝을 보낸 뒤 돌아오기까지 = 터치 하나를 보내는 데 드는 시간
+  await sleep(Math.max(0, gap - (performance.now() - t2) - rtt));
+  await cdp.send('Input.dispatchTouchEvent', down);
+  await cdp.send('Input.dispatchTouchEvent', up);
+}
 
 test('모양: 노트·파일 카드는 상자·테두리·그림자 없이 아이콘 18px + 제목 14px, 고르면 점선 + 연한 바탕, 폭 약 210 (1280)', async ({ page }) => {
   const { errors } = await setup(page, 1280);
@@ -162,7 +176,7 @@ test.describe('폰 412 실제 터치(CDP)', () => {
     for (const gap of [250, 300, 350]) {
       for (let i = 0; i < N; i++) {
         const p = await at(noteCard(page));
-        await tap(cdp, p); await sleep(gap); await tap(cdp, p);
+        await tapTwice(cdp, p, gap);
         await expect(detail(page)).toBeVisible();
         await expect(detail(page)).toContainText('가 노트');
         await openBoard(page);
