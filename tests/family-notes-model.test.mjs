@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cleanNotes, suggestions, metaLine, draftOf, decisionBody, openedFromPush, shortDay, noteLine, FIRM_LABEL, NOTE_SELECT} from '../app/family-notes-model.mjs';
-import {appendLines, dropLine, defaultFolder, listNoteIn, newNoteTitle, nextTopOrder, isListNote, FAMILY_FOLDER} from '../app/family-note-send.mjs';
+import {addTopLines, addTopDoc, dropLine, defaultFolder, listNoteIn, newNoteTitle, nextTopOrder, isListNote, FAMILY_FOLDER} from '../app/family-note-send.mjs';
 import {toPlain} from '../app/ed-text.mjs';
 const id = n => `f0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const rows = [
@@ -43,13 +43,33 @@ test('노트 한 줄 = 체크 목록 한 줄 ☐ 내용 (출처 날짜 · 말한
   assert.equal(noteLine(n[2], true), '☑ 우유 사 오기 (텔레그램 11/1)');
   assert.equal([...noteLine({...n[1], body: '가'.repeat(400)})].length, 300);
 });
-test('노트 더하기: 끝에 한 문단씩, 끝 빈 문단은 걷어 냄, 글자는 한 줄씩', () => {
-  const one = appendLines(null, ['☐ 가']);
+test('줄 더하기(LISTTOP): 새 줄은 맨 위, 기존 줄 차례는 그대로, 끝 빈 문단은 걷어 냄', () => {
+  const one = addTopLines(null, ['☐ 가']);
   assert.equal(one.doc.content.length, 1);
-  const two = appendLines({v: 'ed1', doc: {type: 'doc', content: [...one.doc.content, {type: 'paragraph', attrs: {style: 'body2'}}]}}, ['☐ 나']);
+  const two = addTopLines({v: 'ed1', doc: {type: 'doc', content: [...one.doc.content, {type: 'paragraph', attrs: {style: 'body2'}}]}}, ['☐ 나']);
   assert.equal(two.doc.content.length, 2);
-  assert.equal(toPlain(two), '☐ 가\n\n☐ 나');
-  assert.equal(appendLines({bad: 1}, ['☐ 다']).doc.content.length, 1);
+  assert.equal(toPlain(two), '☐ 나\n\n☐ 가');
+  assert.equal(addTopLines({bad: 1}, ['☐ 다']).doc.content.length, 1);
+  assert.equal(toPlain(addTopLines(two, ['☐ 다'])), '☐ 다\n\n☐ 나\n\n☐ 가');
+});
+test('줄 더하기(LISTTOP): 맨 위 제목 문단이 있으면 그 아래, 아래 구역(구분선 뒤 등)은 그대로', () => {
+  const p = text => ({type: 'paragraph', attrs: {style: 'body2'}, content: [{type: 'text', text}]});
+  const h = text => ({type: 'heading', attrs: {level: 1}, content: [{type: 'text', text}]});
+  const base = {v: 'ed1', doc: {type: 'doc', content: [h('제목'), p('☐ 예전'), {type: 'horizontal_rule'}, p('다른 구역')]}};
+  const out = addTopLines(base, ['☐ 새']);
+  assert.deepEqual(out.doc.content.map(n => n.type), ['heading', 'paragraph', 'paragraph', 'horizontal_rule', 'paragraph']);
+  assert.deepEqual(out.doc.content.map(n => n.content?.[0]?.text), ['제목', '☐ 새', '☐ 예전', undefined, '다른 구역']);
+});
+test('글 더하기(LISTTOP): addTopDoc은 빈 문단을 빼고 맨 위에, 빈 글이면 null', () => {
+  const p = text => ({type: 'paragraph', attrs: {style: 'body2'}, content: text ? [{type: 'text', text} ] : []});
+  const out = addTopDoc({v: 'ed1', doc: {type: 'doc', content: [p('예전')]}}, {v: 'ed1', doc: {type: 'doc', content: [p(''), p('새 가'), p('새 나')]}});
+  assert.deepEqual(out.doc.content.map(n => n.content?.[0]?.text), ['새 가', '새 나', '예전']);
+  assert.equal(addTopDoc(null, {v: 'ed1', doc: {type: 'doc', content: [p('')]}}), null);
+});
+test('줄 빼기: 같은 글이 두 번이면 맨 위(방금 더한) 것부터 뺀다', () => {
+  const doc = addTopLines(addTopLines(null, ['☐ 같은 줄']), ['☐ 같은 줄']);
+  const mid = addTopLines(doc, ['☐ 다른']);
+  assert.equal(toPlain(dropLine(mid, '☐ 같은 줄')), '☐ 다른\n\n☐ 같은 줄');
 });
 test('폴더: 마지막으로 더한 잊지 말기 노트의 폴더, 없으면 가족(없으면 만듦)', () => {
   const folders = [{id: 'a', parent_id: null, name: '업무', sort_order: 0}, {id: 'b', parent_id: null, name: FAMILY_FOLDER, sort_order: 3}, {id: 'c', parent_id: 'a', name: '하위', sort_order: 0}];
@@ -67,8 +87,8 @@ test('폴더: 마지막으로 더한 잊지 말기 노트의 폴더, 없으면 �
   assert.equal(newNoteTitle('  소금빵   좋아함 '), '소금빵 좋아함');
 });
 
-test('[이미 함] 되돌리기: 끝에서부터 같은 글 문단 하나만 빼고, 없으면 null', () => {
-  const doc = appendLines(null, ['☐ 가', '☑ 나', '☑ 나']);
+test('[이미 함] 되돌리기: 맨 위에서부터 같은 글 문단 하나만 빼고, 없으면 null', () => {
+  const doc = addTopLines(null, ['☐ 가', '☑ 나', '☑ 나']);
   assert.deepEqual(dropLine(doc, '☑ 나').doc.content.map(p => p.content?.[0]?.text), ['☐ 가', '☑ 나']);
   assert.equal(dropLine(doc, '☑ 다'), null);
   assert.equal(dropLine(null, '☑ 나'), null);

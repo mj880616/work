@@ -170,7 +170,7 @@ for(const width of [390,884,1440])test(`가족 줄 [노트로]: 작은 창에 '�
   await expect.poll(()=>f.notePatches.length).toBe(1);
   expect(f.notePosts).toEqual([]);
   expect(f.notePatches[0].query).toMatchObject({id:`eq.${N(2)}`,ai_export_allowed:'is.false'});
-  expect(textOf(f.notePatches[0].body)).toEqual(['☐ 지어낸 예전 줄 (통화 10/1)','☐ 지어낸 약속 한 줄 (텔레그램 10/5)']);
+  expect(textOf(f.notePatches[0].body)).toEqual(['☐ 지어낸 약속 한 줄 (텔레그램 10/5)','☐ 지어낸 예전 줄 (통화 10/1)']);
   await expect.poll(()=>f.famPatches.length).toBe(1);
   expect(f.famPatches[0].body).toMatchObject({status:'kept'});
   await expect(page.locator('#basketView [data-forget-status]')).toContainText("'가족' 폴더 노트에 넣었어요");

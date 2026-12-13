@@ -84,3 +84,12 @@ test('노트 보드 왼쪽 목록·노트 고르기와 잊지 말기 노트 고�
   assert.doesNotMatch(src('note-tree-row.js') + src('note-boards.js'), /class="nbb-(folder|note)|nbb-caret|nbb-check|lk-open/);
   assert.match(src('note-pick.js'), /noteTreeRowHtml\(r, \{folderAttr: 'np-folder', noteAttr: 'np-note'/);
 });
+
+test('LISTTOP: 노트 저장 길은 줄 모으는 노트(잊지 말기·업무 노트·과거 기록)만 맨 위, 보통 노트는 끝에 더한다', () => {
+  const append = readFileSync(new URL('../app/note-append.js', import.meta.url), 'utf8');
+  assert.match(append, /addTopDoc\(base, doc\)/);
+  assert.match(append, /isListNote\(row, kind\)/);
+  assert.match(append, /family_past === true \|\| row\.metadata\?\.work_past === true/);
+  assert.match(append, /appendDoc\(base, doc \|\| addTopLines\(null, lines\)\)/);
+  assert.match(append, /select=[^`]*metadata`/);
+});

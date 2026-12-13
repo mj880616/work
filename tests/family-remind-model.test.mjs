@@ -68,3 +68,12 @@ test('줄 빼기·제자리 넣기·과거 기록 줄·폰 알림 글', () => {
   assert.equal(push.title, '가족 · 이번 주 기억할 것 2');
   assert.equal(push.body, `가짜 하나 · ${'가'.repeat(23)}…`);
 });
+
+test('LISTTOP: 새 줄이 맨 위에 쌓인 노트 — 안 본 줄 먼저 = 최신 줄 먼저, 보이는 3줄도 최신이 위', async () => {
+  const {addTopLines} = await import('../app/family-note-send.mjs');
+  let doc = null;
+  for (const t of ['☐ 첫째', '☐ 둘째', '☐ 셋째', '☐ 넷째', '☐ 다섯째']) doc = addTopLines(doc, [t]);
+  const got = pickToday(remindLines(doc), readRemind({}), '2026-12-13');
+  assert.deepEqual(got.picks.map(p => p.text), ['☐ 다섯째', '☐ 넷째', '☐ 셋째']);
+  assert.equal(got.total, 5);
+});
