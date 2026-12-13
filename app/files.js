@@ -1159,7 +1159,8 @@ function paintTop() {
   // 두 칸이면 위치 줄·정렬은 칸 위 줄에 있다(위 줄에는 새 폴더·출처·[두 칸], 찾기는 맨 위 칸).
   const twoNow = two(), p = P();
   const crumbNow = twoNow ? '' : crumbHtml(p);
-  if (crumb) { crumb.hidden = !crumbNow; crumb.innerHTML = crumbNow; }
+  // STAB108: 같은 위치 줄을 다시 그릴 때(폴더를 읽은 뒤 등) 단추를 통째로 갈아 끼우지 않는다 — 바뀐 곳만 고친다(patchHtml). 갈아 끼우면 누르던 단추가 떨어져 나간다.
+  if (crumb) { crumb.hidden = !crumbNow; patchHtml(crumb, crumbNow); }
   const sort = $('.fx-top [data-fx-sort]');
   if (sort) { sort.hidden = twoNow; syncSortSelect(sort, p); }
   refreshScreenFind(); // S70-57: 맨 위 칸 글자는 지금 칸의 찾기(두 칸에서 칸을 옮기면 그 칸 글자)
