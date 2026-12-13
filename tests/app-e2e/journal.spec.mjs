@@ -6408,8 +6408,8 @@ for(const width of [412,884,1280]){
   await diaryLink(page).click();
   await expect.poll(()=>page.evaluate(()=>window.KPTURouter?.current)).toBe('diary');
   await expect(page.locator('#homeView')).toBeHidden();
-  // 하루 기록 화면은 그날 상세를 겹(diary-day)으로 열어 두므로 첫 뒤로가기는 그 겹을 닫고, 이어서 뒤로가면 홈이다(최대 두 번).
-  for(let i=0;i<2&&await page.evaluate(()=>window.KPTURouter?.current)==='diary';i++){await page.goBack();await page.waitForTimeout(150);}
+  // 공용 원문 열기 이동(openFrom)이라 하루 기록 화면이 여는 그날 상세(diary-day 겹)가 같은 기록 칸을 이어받아, 뒤로가기 한 번이면 홈이다.
+  await page.goBack();
   await expect.poll(()=>page.evaluate(()=>window.KPTURouter?.current)).toBe('home');
   await expect(page.locator('#homeView')).toBeVisible();
  });
