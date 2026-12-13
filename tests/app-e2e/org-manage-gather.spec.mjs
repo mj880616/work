@@ -2,7 +2,7 @@ import { appOrigin } from './helpers/test-origin.mjs';
 import {test,expect} from '@playwright/test';
 // S71-35 ORG-조직관리로모으기(2026-11-26 사용자 "관련 대상 현황 이것도 걍 없애 / 조직관리에서 추가수정 삭제 보관 가능하게",
 // "내 묶음도 여기서 삭제 조직 관리에서 처리 가능하게"):
-// - 머리줄: [W] 조직 관리 · 찾기 · ⋯ — [+ 담당조직] 없음. ⋯ = [새 담당조직 · 목록 구분 만들기] ─ [쟁의 단계 관리 · 첨부 파일 저장 폴더… · '연락 없는 조직' 기준]
+// - 머리줄: [W] 조직 관리 · 찾기 · ⋯ — [+ 담당조직] 없음. ⋯ = [새 담당조직 · 목록 구분 만들기] ─ [설정…](쟁의 단계 관리·첨부 파일 저장 폴더…·'연락 없는 조직' 기준) ─ [여러 개 선택 · 휴지통]
 //   ─ [여러 개 선택 · 휴지통](ORGM1, 2026-12-09 사용자 결정 — 요청 3940번).
 // - 보관(옛 '담당 조직에서 제외', 같은 값 org_order.hidden): 상세 ⋯·폰 줄 밀기 → 목록 맨 아래 접힌 '보관한 조직 n곳' → 줄 [꺼내기].
 // - 내 묶음: ORGM1(2026-12-09 사용자 결정)로 화면에서 내렸다 — 접힌 '내 묶음' 칸·⋯ 부서·노조 묶음 만들기 줄이 DOM에 없고 app_collab_*를 부르지 않는다.
@@ -31,9 +31,17 @@ for(const width of [390,1280])test(`머리줄에 [+ 담당조직] 없음 · ⋯ 
  await expect(page.locator('#soAddOrg,.so-team-add,#soAddOrgLink')).toHaveCount(0);
  await expect(page.locator('#soTeamTools button')).toHaveCount(1);
  const menu=await openScreenMenu(page);
- // ORGM1: [새 담당조직 · 목록 구분 만들기] ─ [쟁의 단계 관리 · 첨부 파일 저장 폴더…] ─ [여러 개 선택 · 휴지통]
+ // ORGM1·MNU2(요청 #3791 ⑤): [새 담당조직 · 목록 구분 만들기] ─ [설정…] ─ [여러 개 선택 · 휴지통] — 메뉴는 구분선 빼고 6줄(8줄 안쪽)
  const order=await menu.evaluate(m=>[...m.querySelectorAll('button,hr')].map(x=>x.tagName==='HR'?'|':x.textContent.trim()));
- expect(order.map(x=>x.replace(/^휴지통( \d+)?$/,'휴지통'))).toEqual(['새 담당조직','목록 구분 만들기','|','쟁의 단계 관리','첨부 파일 저장 폴더…','|','여러 개 선택','휴지통']);
+ expect(order.map(x=>x.replace(/^휴지통( \d+)?$/,'휴지통'))).toEqual(['새 담당조직','목록 구분 만들기','|','설정…','|','여러 개 선택','휴지통']);
+ // [설정…] = 하위 창(공용 고르기 창): 쟁의 단계 관리 · 첨부 파일 저장 폴더… (통화·텔레그램 수집이 없으면 '연락 없는 조직' 기준 칸은 없다)
+ await expect(menu.getByRole('button',{name:'설정…'})).toHaveAttribute('aria-haspopup','dialog');
+ await menu.getByRole('button',{name:'설정…'}).click();
+ const sheet=page.locator('#soSetSheet');await expect(sheet).toBeVisible();
+ await expect(sheet.locator('#soSetSheetTitle')).toHaveText('설정');
+ await expect(sheet.locator('[data-so-set]').filter({hasNot:page.locator('.ds-seg-btn')}).locator('.home-choice-name')).toHaveText(['쟁의 단계 관리','첨부 파일 저장 폴더…']);
+ await page.keyboard.press('Escape');await expect(sheet).toBeHidden();
+ await page.locator('#soTeamMore').click();await expect(menu).toBeVisible();
  // 옛 항목·묶음 만들기 줄은 DOM에 없다
  for(const old of ['부서 묶음 만들기','노조 묶음 만들기','묶음 만들기','조직 기록 자료 모으는 폴더','여러 개 선택해 삭제'])await expect(menu.getByRole('button',{name:old,exact:true})).toHaveCount(0);
  await expect(page.locator('[data-so-collab-new]')).toHaveCount(0);
@@ -50,7 +58,7 @@ test('조직이 없고 고를 것이 없으면 [여러 개 선택] 없이 구분
  await page.setViewportSize({width:390,height:860});await page.goto(base+'?orgs=none');
  const menu=await openScreenMenu(page);
  const order=await menu.evaluate(m=>[...m.querySelectorAll('button,hr')].map(x=>x.tagName==='HR'?'|':x.textContent.trim()));
- expect(order.map(x=>x.replace(/^휴지통( \d+)?$/,'휴지통'))).toEqual(['새 담당조직','목록 구분 만들기','|','쟁의 단계 관리','첨부 파일 저장 폴더…','|','휴지통']);
+ expect(order.map(x=>x.replace(/^휴지통( \d+)?$/,'휴지통'))).toEqual(['새 담당조직','목록 구분 만들기','|','설정…','|','휴지통']);
 });
 
 for(const width of [412,1280])test(`보관한 조직은 맨 아래 접힌 '보관한 조직 n곳' → 펼쳐 [꺼내기] · 상세 ⋯ [보관]·[꺼내기] · 값은 org_order.hidden 그대로 ${width}px`,async({page})=>{
