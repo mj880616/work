@@ -10,7 +10,7 @@ const field=ed=>ed.locator('[data-diary-text] .ProseMirror');
 const plain={useInnerText:true};
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 // JOURNAL-일기 1차: [일정] [달력|할 일|일지|일기]. The mock keeps one app_notes store, honours PostgREST filters and
-// the diary checks the database has (kind=diary needs journal_day and ai_export_allowed=false, text or a photo, one per day),
+// the diary checks the database has (kind=diary needs journal_day (DAY-합치기 2026-12-12: no more ai_export_allowed=false rule — 하루 기록도 AI 재료), text or a photo, one per day),
 // models basket-files upload (note_id, 20 per row), photo view (?action=photo) and note-delete. The clock is 2026-10-06 KST.
 const at='2026-10-05T01:00:00Z';
 const photo=(id,name=id+'.jpg')=>({drive_file_id:id,file_name:name,mime_type:'image/jpeg',size_bytes:1200});
@@ -36,7 +36,7 @@ function jpegSize(buffer){
  return null;
 }
 function valid(row){
- if(row.kind==='diary'&&(!row.journal_day||row.ai_export_allowed!==false))return false;
+ if(row.kind==='diary'&&!row.journal_day)return false;
  if(row.kind!=='note'&&!(row.raw_text?.length>=1||row.attachments?.length>=1))return false;
  return (row.attachments||[]).length<=20;
 }
@@ -238,7 +238,7 @@ test('사진 보기가 아직 안 되면(배포 전) 칸은 작은 ↻, 크게 �
  expect(f.errors).toEqual([]);
 });
 
-test('쓰기 — 사진만: 그날 행을 먼저 만들고(하루 기록·AI 끔) 2048px JPEG로 줄인 사진을 note_id로 한 장씩, 칸에 첫 사진',async({page})=>{
+test('쓰기 — 사진만: 그날 행을 먼저 만들고(하루 기록·AI 재료 켬) 2048px JPEG로 줄인 사진을 note_id로 한 장씩, 칸에 첫 사진',async({page})=>{
  const f=await fixture(page);await openDiary(page,390);
  const plus=page.locator('#diaryRoot #newDiaryBtn');
  expect(await plus.evaluate(el=>getComputedStyle(el).position)).toBe('fixed');
@@ -253,7 +253,7 @@ test('쓰기 — 사진만: 그날 행을 먼저 만들고(하루 기록·AI 끔
  await expect(ed).toBeHidden();
  await expect(page.locator('#diaryRoot [data-diary-status]')).toHaveText('하루 기록을 저장했어요.');
  const post=f.writes.find(w=>w.method==='POST');
- expect(post.body).toMatchObject({workspace_id:'w',kind:'diary',journal_day:'2026-10-06',ai_export_allowed:false});
+ expect(post.body).toMatchObject({workspace_id:'w',kind:'diary',journal_day:'2026-10-06',ai_export_allowed:true});
  // 저장 칸은 바로 닫히고 사진은 뒤에서 한 장씩 올라간다(B-11) — '저장했어요' 글이 뜬 순간엔 둘째 사진이 아직 올라가는 중일 수 있어, 다 올라간 상태가 될 때까지 기다린다(조건 기다림, 고정 시간 아님).
  await expect.poll(()=>f.uploads.length).toBe(2);
  for(const u of f.uploads){expect(u.note_id).toBe(post.body.id??'d-new-1');expect(u.type).toBe('image/jpeg');expect(u.name).toMatch(/^IMG_\d\.jpg$/);expect(u.size).toEqual({width:2048,height:1024});expect(u.raw_text).toBe(false);}
@@ -276,7 +276,7 @@ test('쓰기 — 글만 / 둘 다: 글만이면 점, 둘 다면 사진과 글',a
  const ed=page.locator('#diaryRoot [data-diary-editor]');await expect(ed.locator('[data-diary-date]')).toHaveValue('2026-10-01');
  await typeInto(page,field(ed),'글만 남긴 하루');await ed.locator('[data-diary-save]').click();
  await expect(cell(page,'2026-10-01').locator('[data-diary-dot]')).toBeVisible();
- expect(f.writes.filter(w=>w.method==='POST').at(-1).body).toMatchObject({kind:'diary',journal_day:'2026-10-01',raw_text:'글만 남긴 하루',ai_export_allowed:false});
+ expect(f.writes.filter(w=>w.method==='POST').at(-1).body).toMatchObject({kind:'diary',journal_day:'2026-10-01',raw_text:'글만 남긴 하루',ai_export_allowed:true});
  expect(f.uploads).toHaveLength(0);
  await page.locator('#diaryRoot [data-diary-detail-close]').click();
  await page.locator('#diaryRoot #newDiaryBtn').click();
@@ -471,75 +471,23 @@ test('[달력] 날짜 목록 맨 위에 그날 하루 기록 첫 사진 작게, 
  expect(f.errors).toEqual([]);
 });
 
-// JOURNAL-오늘한일업무개인: 홈에서 넣은 '오늘 한 일' 줄(노트 표 kind=work)이 달력 날짜 창·일기 그날 보기·쓰기 창에도 읽기만으로 보인다 — 일기를
-// 안 쓴 날도. 업무·개인을 가르지 않고 그대로(가르기는 주간보고 재료로 쓸 때만). 두 벌 저장 없음(쓰기 없음). 가짜 내용만.
+// DAY-합치기(요청 4273): '오늘 한 일'의 원본이 하루 기록 자체라, 달력 날짜 창·하루 기록 그날 창·이 달 목록·[목록]은 '오늘 한 일'을 따로 읽어
+// 붙이지 않는다(같은 글이 두 번 보이지 않게). 옛 업무일지 행(kind=work)은 읽지 않는다. 가짜 내용만.
 const workRow=(day,raw_text)=>({id:'w-'+day,workspace_id:'w',kind:'work',title:null,journal_day:day,raw_text,occurred_at:at,created_at:at,updated_at:at,archived_at:null,ai_export_allowed:true,attachments:[],metadata:{}});
-test('[달력] 날짜 창: 하루 기록 없는 날도 그날 한 일 줄, 하루 기록 있는 날은 하루 기록과 함께, 줄 없는 날은 칸 없음',async({page})=>{
- const rows=[...store(),workRow('2026-10-05','가상 교섭 준비회의\n미술 학원 다녀 옴'),workRow('2026-10-03','산책 전 가상 회의')];
- const f=await fixture(page,{rows});
- await page.locator('.mobile-tabs [data-mobile-schedule-tab]').click();await expect(page.locator('#calendarView')).toBeVisible();
- await page.locator('#calendarView [data-calendar-view="month"]').click();
- await page.locator('#calendarGrid .cmv-date-list[data-date="2026-10-05"]').click();
- const done=page.locator('#calendarDayList #calendarDayDone');
- await expect(done).toBeVisible();await expect(done.locator('h3')).toHaveText('그날 한 일');
- await expect(done.locator('li')).toHaveText(['가상 교섭 준비회의','미술 학원 다녀 옴']);
- await expect(page.locator('#calendarDayDiary')).toHaveCount(0);
- await page.locator('[data-close="calendarDayModal"]').click();await expect(page.locator('#calendarDayModal')).toBeHidden();
- await page.locator('#calendarGrid .cmv-date-list[data-date="2026-10-03"]').click();
- await expect(page.locator('#calendarDayList #calendarDayDiary [data-diary-preview="2026-10-03"]')).toBeVisible();
- await expect(page.locator('#calendarDayList #calendarDayDone li')).toHaveText(['산책 전 가상 회의']);
- await page.locator('[data-close="calendarDayModal"]').click();await expect(page.locator('#calendarDayModal')).toBeHidden();
- await page.locator('#calendarGrid .cmv-date-list[data-date="2026-10-04"]').click();
- await expect(page.locator('#calendarDayModal')).toBeVisible();await expect(page.locator('#calendarDayDiary [data-diary-preview="2026-10-04"]')).toBeVisible();
- await expect(page.locator('#calendarDayDone')).toHaveCount(0);
- expect(f.writes).toEqual([]);expect(f.errors).toEqual([]);
-});
-
-for(const width of [390,1280])test(`[하루 기록] 그날 보기·쓰기 창에 그날 한 일 줄(읽기만, 하루 기록 없는 날도) ${width}`,async({page})=>{
- const rows=[...store(),workRow('2026-10-05','가상 교섭 준비회의\n미술 학원 다녀 옴'),workRow('2026-10-03','산책 전 가상 회의')];
- const f=await fixture(page,{rows,width});await openDiary(page,width);
- const detail=page.locator('#diaryRoot [data-diary-detail]');
- await cell(page,'2026-10-05').click();
- await expect(detail.locator('[data-diary-done] li')).toHaveText(['가상 교섭 준비회의','미술 학원 다녀 옴']);
- await expect(detail).toContainText('하루 기록 없음');
- await page.locator('#diaryRoot #newDiaryBtn').click();
- const ed=page.locator('#diaryRoot [data-diary-editor]');await expect(ed).toBeVisible();
- await expect(ed.locator('[data-diary-done] li')).toHaveText(['가상 교섭 준비회의','미술 학원 다녀 옴']);
- await ed.locator('[data-diary-editor-close]').first().click();await expect(ed).toBeHidden();
+for(const width of [390,1280])test(`DAY-합치기: 하루 기록 화면·달력 날짜 창에 따로 붙던 '그날 한 일' 칸이 없고 옛 업무일지 행을 읽지 않음 ${width}`,async({page})=>{
+ const rows=[...store(),workRow('2026-10-05','옛 가상 줄'),workRow('2026-10-03','옛 가상 줄 둘')];
+ const f=await fixture(page,{rows,width});
+ const workReads=[];page.on('request',r=>{const u=new URL(r.url());if(u.pathname==='/rest/v1/app_notes'&&u.searchParams.get('kind')==='eq.work')workReads.push(u.search);});
+ await openDiary(page,width);
+ await expect(cell(page,'2026-10-05').locator('[data-diary-done-dot]')).toHaveCount(0);
+ await expect(page.locator('#diaryRoot [data-diary-list-day="2026-10-05"]')).toHaveCount(0);
  await cell(page,'2026-10-03').click();
- await expect(detail.locator('[data-diary-done] li')).toHaveText(['산책 전 가상 회의']);await expect(detail).toContainText('가을 산책');
- await cell(page,'2026-10-04').click();
- await expect(detail).toContainText('글만 쓴 날');await expect(detail.locator('[data-diary-done] .work-day-done')).toHaveCount(0);
- expect(f.writes).toEqual([]);expect(f.errors).toEqual([]);
-});
-
-// JOURNAL-오늘한일달력 (S50-29, 요청함 11/02 13:17 덧붙임): 일기를 안 쓴 날도 그날 '오늘 한 일'이 있으면 일기 달력 칸에 빈 동그라미, 이 달 목록·[목록]
-// 보기에 그 날짜 줄('한 일 · 첫 줄')이 나온다. 그런 줄에는 📌·★가 없다(일기 한 편 단위). 누르면 그날 창(일기 없음 + 그날 한 일). 읽기만(쓰기 없음).
-for(const width of [390,1280])test(`[하루 기록] 하루 기록 없는 날도 한 일이 있으면 달력 동그라미·이 달 목록·[목록] 보기에 나옴 ${width}`,async({page})=>{
- const rows=[...store(),workRow('2026-10-05','가상 교섭 준비회의\n미술 학원 다녀 옴'),workRow('2026-10-03','산책 전 가상 회의')];
- const f=await fixture(page,{rows,width});await openDiary(page,width);
- await expect(cell(page,'2026-10-05').locator('[data-diary-done-dot]')).toBeVisible();
- await expect(cell(page,'2026-10-05')).toHaveAttribute('aria-label',/한 일 2줄/);
- await expect(cell(page,'2026-10-03').locator('[data-diary-done-dot]')).toHaveCount(0); // 하루 기록이 있는 날은 하루 기록 표시 그대로
- await expect(cell(page,'2026-10-04').locator('[data-diary-done-dot]')).toHaveCount(0);
- const items=page.locator('#diaryRoot [data-diary-list-day]');
- await expect(items).toHaveCount(3);
- await expect(page.locator('#diaryRoot [data-diary-list-day="2026-10-05"]')).toContainText('한 일 · 가상 교섭 준비회의 외 1');
- await page.locator('#diaryRoot [data-diary-list-day="2026-10-05"]').click();
  const detail=page.locator('#diaryRoot [data-diary-detail]');
- await expect(detail).toContainText('하루 기록 없음');await expect(detail.locator('[data-diary-done] li')).toHaveText(['가상 교섭 준비회의','미술 학원 다녀 옴']);
- await detail.locator('[data-diary-detail-close]').click();await expect(detail).toBeHidden();
+ await expect(detail).toContainText('가을 산책');await expect(detail.locator('[data-diary-done]')).toHaveCount(0);await expect(detail).not.toContainText('옛 가상 줄');
  await page.locator('#diaryRoot [data-diary-view="list"]').click();
  const lv=page.locator('#diaryRoot [data-diary-all]');
- await expect(lv.locator('[data-diary-lv-open]')).toHaveCount(3);
- const doneRow=lv.locator('[data-diary-lv-swipe="2026-10-05"]');
- await expect(doneRow).toHaveAttribute('data-diary-lv-done','');await expect(doneRow).toContainText('한 일 · 가상 교섭 준비회의 외 1');
- await expect(doneRow.locator('[data-diary-lv-star],[data-diary-lv-more],[data-diary-lv-act]')).toHaveCount(0);
- await expect(lv.locator('[data-diary-lv-swipe="2026-10-03"] [data-diary-lv-star]')).toHaveCount(1);
- await page.locator('#diaryRoot [data-diary-lv-filter="star"]').click();await expect(lv.locator('[data-diary-lv-swipe="2026-10-05"]')).toHaveCount(0);
- await page.locator('#diaryRoot [data-diary-lv-filter="all"]').click();
- await doneRow.locator('[data-diary-lv-open]').click();
- await expect(detail.locator('[data-diary-done] li')).toHaveText(['가상 교섭 준비회의','미술 학원 다녀 옴']);
+ await expect(lv.locator('[data-diary-lv-open]').first()).toBeVisible();await expect(lv.locator('[data-diary-lv-done]')).toHaveCount(0);
+ expect(workReads).toEqual([]);
  expect(f.writes).toEqual([]);expect(f.errors).toEqual([]);
 });
 
@@ -1007,7 +955,7 @@ test('[하루 기록] 목록 폰 390 줄 밀기: 왼쪽 [고정][별표][수정]
  await expect(lv.locator('[data-row-swipe-key="select"]')).toHaveCount(0);
  await expect(page.locator('#diaryRoot .row-swipe-pickbar [data-row-pick-stop]')).toHaveCount(0); // S70-64b: ✕ 없음 — 끝내기는 Esc·뒤로가기
  await page.keyboard.press('Escape');await expect(page.locator('#diaryRoot .row-swipe-pickbar')).toBeHidden();
- // 한 일만 있는 날(일기 없음)은 밀어도 칸이 없다.
- await lvSwipe(lv.locator('[data-diary-lv-swipe="2026-10-05"]'),-430);await page.waitForTimeout(300);await expect(ends).toHaveCount(0);
+ // DAY-합치기: '한 일만 있는 날' 줄은 없다(오늘 한 일의 원본이 하루 기록이라).
+ await expect(lv.locator('[data-diary-lv-swipe="2026-10-05"]')).toHaveCount(0);
  expect(f.errors).toEqual([]);
 });

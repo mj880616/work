@@ -171,7 +171,9 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
       if (was) await removeCheck(id, day, rt);
       else {
         const saved = await addCheck(id, day, {}, rt);
-        if (checkOf(id, day)) putCheck({...checkOf(id, day), ...saved, track_id: id, day});
+        // 늦게 온 '했음' 응답(빈 값)이 그사이 칸에 넣은 값(saveField)을 덮지 않게 — 화면의 값이 이긴다(main 시험 깨짐 이슈 4337: 덮인 빈 값 때문에 칩 다시 누름이 '풀기'로 가 기록을 지웠다).
+        const cur = checkOf(id, day);
+        if (cur) putCheck({...saved, ...cur, track_id: id, day});
       }
     } catch {
       if (was) putCheck(was); else dropCheck(id, day);
@@ -191,7 +193,10 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     redrawChip(id); if (box?.dataset.pickDay) paintSheet({keepPick: true});
     try { await setCheckValues(id, day, next, rt); }
     catch {
-      if (checkOf(id, day)) putCheck(before); redrawChip(id);
+      // 되돌리기는 이 저장이 바꾼 칸만, 그사이 다른 값으로 바뀌지 않았을 때만(늦은 실패가 새 값을 옛 값으로 덮지 않게).
+      const now = checkOf(id, day);
+      if (now) putCheck({...now, ...Object.fromEntries(Object.keys(next).filter(k => now[k] === next[k]).map(k => [k, before[k] ?? null]))});
+      redrawChip(id);
       notify(`'${t.name}' 기록을 ${SAVE_FAIL}`, {error: true, actions: [{label: '다시 시도', run: ({close}) => { close(); void setCheckValues(id, day, next, rt).then(() => { putCheck({...before, ...next}); redrawChip(id); }).catch(() => notify(SAVE_FAIL, {error: true})); }}]});
     }
   }

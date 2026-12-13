@@ -615,6 +615,11 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   // 묶음 전체에 걸리는 항목(가리키는 사진이 없어도 나온다) — 이것만 있으면 묶음 메뉴, 사진 항목이 있으면 사진 메뉴.
   const ROW_WIDE_KEYS = new Set(['wide', 'lead']);
   let menuFor = null, opener = null, extras = [], menuPhoto = null; // menuPhoto: 메뉴가 가리키는 사진 한 장의 자리(없으면 null)
+  // 메뉴 항목은 '메뉴가 열린 뒤 메뉴 안에서 시작한 누르기'(menuPressed) 또는 키보드(click detail 0)로만 눌린다(요청 4326, P8).
+  // 손가락으로 손잡이를 짧게 누르면 손을 뗄 때(pointerup) 메뉴가 열리고, 브라우저는 그 뒤에 같은 누르기의 click을 손가락 자리에 보낸다.
+  // 손잡이 바로 아래가 메뉴 첫 항목(복제)이라 그 click이 복제를 눌러, 그 블록 글이 아래에 한 번 더 붙었다. 메뉴를 여는 길(PC 손잡이·폰 줄 손잡이·
+  // 꾹 눌러 잡기·도구 줄 ⠿·우클릭)이 모두 이 메뉴 하나를 쓰므로 여기 한 곳에서 막는다.
+  let menuPressed = false;
   const item = (key, text) => { const b = make('button', '', text); b.type = 'button'; b.dataset.edBlockCmd = key; b.setAttribute('role', 'menuitem'); return b; };
   const turnName = new Map(TURN_ITEMS), headName = new Map(HEAD_TURNS);
   // at: null = beside the handle (below it, else above; the first item takes the focus); {x, y} = beside a finger (above it when it
@@ -635,7 +640,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     if (!blk) return;
     const node = blk.node, index = blk.key;
     if (!menu.hidden) closeMenu();
-    menuFor = index;
+    menuFor = index; menuPressed = false;
     menuPhoto = photoTarget(node, blk.pos, photoPos);
     opener = at?.el || (at ? null : grip);
     const text = isTextual(node);
@@ -714,7 +719,9 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     return true;
   }
   menu.addEventListener('mousedown', e => e.preventDefault());
+  menu.addEventListener('pointerdown', () => { menuPressed = true; });
   menu.addEventListener('click', e => {
+    if (e.detail > 0 && !menuPressed) return; // 메뉴를 연 그 누르기의 click(손가락 자리) — 항목을 누른 것이 아니다
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const index = menuFor, cmd = b.dataset.edBlockCmd, target = menuPhoto;
     closeMenu();
