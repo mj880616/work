@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>폰 줄 손잡이 자리 고르기 (눌러 보는 시안)</title>
+<style>
+/* 요청 #4326 B: 폰 노트 편집기 줄 손잡이 ⠿ 자리 — ① 왼쪽(지금) ② 오른쪽 ③ 양쪽을 바꿔 가며 눌러 보고 끌어 본다. 가짜 글만. */
+:root{--ink:#2b2a25;--faint:#9a978a;--line:#dcd9cd;--soft:#f1efe7;--bg:#f6f5f0;--accent:#4f6b8a;--danger:#a4473b;
+  --fs:15px;--fs-sm:13px;--ctl:28px;--radius:6px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs)/1.6 system-ui,-apple-system,"Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.top b{font-size:var(--fs-sm);margin-right:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:#fff}
+.seg button{border:0;background:transparent;color:var(--ink);font:inherit;font-size:var(--fs-sm);height:var(--ctl);padding:0 10px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.chk{font-size:var(--fs-sm);display:inline-flex;align-items:center;gap:4px;color:var(--faint)}
+.stage{display:flex;justify-content:center;padding:12px 0 40px}
+.phone{width:var(--pw,412px);max-width:100%;background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;position:relative}
+body.real .phone{border:0;border-radius:0;width:100%}
+.bar{display:flex;gap:2px;padding:6px 8px;border-bottom:1px solid var(--line);color:var(--faint);font-size:var(--fs-sm)}
+.bar span{min-width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius)}
+.title{padding:10px 16px 2px;font-size:18px;font-weight:600}
+.doc{position:relative;padding:6px 0 80px}
+/* 글 칸: 왼쪽 여백 18px(지금 앱과 같음). 오른쪽 손잡이를 쓰는 안은 오른쪽 여백을 손잡이 폭만큼 넓힌다(글 폭이 그만큼 줄어든다). */
+.blk{position:relative;padding:3px var(--pr,16px) 3px var(--pl,18px);min-height:30px;-webkit-user-select:text;user-select:text}
+.blk.h{font-size:17px;font-weight:600;padding-top:10px}
+.blk.li::before{content:"•";color:var(--faint);margin-right:6px}
+.blk.quote{padding-left:calc(var(--pl,18px) + 12px);color:#555}
+.blk.quote::after{content:"";position:absolute;left:var(--pl,18px);top:5px;bottom:5px;width:3px;border-radius:2px;background:var(--line)}
+.blk.lifted{background:var(--soft);opacity:.45}
+.blk.open{background:var(--soft)}
+.grip{position:absolute;top:0;display:flex;align-items:center;justify-content:center;border:0;padding:0;margin:0;background:transparent;color:var(--faint);
+  touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;cursor:grab}
+.grip svg{width:14px;height:14px;pointer-events:none}
+.grip.l{left:0;width:18px;height:28px}
+/* 오른쪽 손잡이: 화면 끝(엣지 패널·스크롤 자리)에서 4px 안쪽, 보이는 ⠿는 작게, 누르는 칸은 넓게(폭 36 × 높이 44, 블록 높이 안에서). */
+.grip.r{right:4px;width:36px;height:44px}
+.grip.r svg{width:16px;height:16px}
+.grip[aria-expanded="true"],.grip.armed{color:var(--ink)}
+.grip[aria-expanded="true"] svg,.grip.armed svg{background:var(--soft);border-radius:4px;box-shadow:0 0 0 4px var(--soft)}
+body.hit .grip{background:rgba(79,107,138,.16);outline:1px dashed rgba(79,107,138,.6)}
+.line{position:absolute;left:12px;right:12px;height:2px;background:var(--accent);border-radius:1px;pointer-events:none;display:none}
+.ghost{position:fixed;z-index:30;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.14);opacity:.92;padding:3px 10px;font-size:var(--fs)}
+.menu{position:absolute;z-index:25;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.12);padding:4px;display:grid;grid-template-columns:1fr 1fr;gap:0 4px;min-width:200px}
+.menu[hidden]{display:none}
+.menu button{border:0;background:transparent;font:inherit;font-size:var(--fs-sm);text-align:left;height:32px;padding:0 10px;border-radius:4px;color:var(--ink)}
+.menu button:active{background:var(--soft)}
+.menu .sep{grid-column:1/-1;font-size:12px;color:var(--faint);border-top:1px solid var(--line);margin-top:2px;padding:2px 10px 0}
+.menu .del{color:var(--danger)}
+.status{position:sticky;bottom:0;background:var(--ink);color:#fff;font-size:var(--fs-sm);padding:6px 12px;min-height:32px}
+.notes{max-width:640px;margin:0 auto;padding:0 12px 24px;font-size:var(--fs-sm);color:#555}
+.notes h2{font-size:14px;margin:14px 0 4px;color:var(--ink)}
+.notes ul{margin:4px 0;padding-left:18px}
+</style></head><body>
+<div class="top">
+  <b>손잡이 자리</b>
+  <span class="seg" role="group" aria-label="안 고르기">
+    <button type="button" data-side="left" aria-pressed="true">① 왼쪽(지금)</button>
+    <button type="button" data-side="right" aria-pressed="false">② 오른쪽</button>
+    <button type="button" data-side="both" aria-pressed="false">③ 양쪽</button>
+  </span>
+  <span class="seg" role="group" aria-label="화면 폭">
+    <button type="button" data-w="412" aria-pressed="true">412</button>
+    <button type="button" data-w="360" aria-pressed="false">360</button>
+    <button type="button" data-w="real" aria-pressed="false">이 기기 폭</button>
+  </span>
+  <label class="chk"><input type="checkbox" id="hit"> 누르는 칸 보기</label>
+</div>
+<div class="stage"><div class="phone" id="phone">
+  <div class="bar" aria-hidden="true"><span>↶</span><span>↷</span><span>가</span><span><b>B</b></span><span>☰</span><span>⠿</span></div>
+  <div class="title">주간 메모(가짜 글)</div>
+  <div class="doc" id="doc"><div class="line" id="line"></div></div>
+  <div class="menu" id="menu" role="menu" aria-label="블록 메뉴" hidden></div>
+</div></div>
+<div class="status" id="status" role="status">짧게 누르면 메뉴, 0.35초 머물렀다 움직이면 끌어 옮기기. 안을 바꿔 눌러 보세요.</div>
+<div class="notes">
+  <h2>세 안</h2>
+  <ul>
+    <li><b>① 왼쪽(지금)</b>: 원래 왼쪽 여백(18px) 안. 글 폭 그대로. 누르는 칸이 좁고(18×28) 폰 케이스 가장자리에 가깝다.</li>
+    <li><b>② 오른쪽</b>: 글 칸 오른쪽 끝에서 4px 안쪽(화면 끝 엣지 패널·스크롤 자리는 비움). 누르는 칸 36×44로 넉넉. 대신 글 폭이 오른쪽으로 약 26px 줄어든다. 왼쪽 손잡이는 없다.</li>
+    <li><b>③ 양쪽</b>: 왼쪽·오른쪽 둘 다. 어느 손으로든 누를 수 있다. 글 폭은 ②와 같이 줄고, 줄마다 ⠿가 둘이라 조금 붐벼 보인다.</li>
+  </ul>
+  <h2>누를 때</h2>
+  <ul>
+    <li>짧게 누름 = 그 블록 메뉴(손잡이 아래, 오른쪽 손잡이는 오른쪽에 맞춰 연다). 다시 누르면 닫힘.</li>
+    <li>0.35초 머문 뒤 움직임 = 끌기(파란 줄 = 놓을 자리). 머물기 전에 움직이면 화면 스크롤.</li>
+    <li>오른쪽 누르는 칸(높이 44px)은 줄 높이(약 30px)보다 커서 이웃 줄 칸과 조금 겹친다. 겹친 곳은 아래 줄 손잡이가 받는다.</li>
+    <li>메뉴는 모양만 본뜬 것(복제·삭제·바꾸기). 실제 앱 메뉴 항목은 고르는 안과 상관없이 같다.</li>
+  </ul>
+</div>
+<script>
+(() => {
+  const GRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></g></svg>';
+  const blocks = [
+    {k: 'h', t: '이번 주 할 것'},
+    {k: 'p', t: '월요일 아침 회의 전에 지난주 기록을 한 번 훑어본다.'},
+    {k: 'li', t: '자료 묶음 정리'},
+    {k: 'li', t: '가상지부 일정 확인'},
+    {k: 'li', t: '보고서 초안 다듬기'},
+    {k: 'p', t: '목요일은 외근이라 오후 일정은 비워 둔다. 길게 쓴 줄은 두 줄 넘게 이어져도 손잡이는 첫 줄 높이에 선다.'},
+    {k: 'quote', t: '메모: 다음 달 계획은 이번 주 끝에 다시 본다.'},
+    {k: 'h', t: '다음 주'},
+    {k: 'p', t: 'A노조 행사 준비물 목록 만들기.'},
+    {k: 'p', t: '끝.'},
+  ];
+  const doc = document.getElementById('doc'), line = document.getElementById('line'), menu = document.getElementById('menu');
+  const phoneEl = document.getElementById('phone'), status = document.getElementById('status');
+  let side = 'left', openFor = null, opener = null, menuPressed = false;
+  const say = t => { status.textContent = t; };
+  const label = i => `${i + 1}번째 줄`;
+
+  function render() {
+    [...doc.querySelectorAll('.blk')].forEach(n => n.remove());
+    const pr = side === 'left' ? 16 : 42; // 오른쪽 손잡이 자리만큼 글 폭이 준다
+    blocks.forEach((b, i) => {
+      const d = document.createElement('div');
+      d.className = 'blk ' + b.k; d.dataset.i = i; d.textContent = b.t;
+      d.style.setProperty('--pr', pr + 'px');
+      if (side !== 'right') d.append(grip('l', i));
+      if (side !== 'left') d.append(grip('r', i));
+      doc.append(d);
+    });
+    placeGrips();
+  }
+  function grip(cls, i) {
+    const g = document.createElement('button');
+    g.type = 'button'; g.className = 'grip ' + cls; g.innerHTML = GRIP; g.dataset.i = i;
+    g.setAttribute('aria-label', `${label(i)} 옮기기·메뉴 (${cls === 'l' ? '왼쪽' : '오른쪽'})`);
+    g.setAttribute('aria-expanded', 'false');
+    g.addEventListener('contextmenu', e => e.preventDefault());
+    g.addEventListener('pointerdown', e => press(e, g, +g.dataset.i));
+    g.addEventListener('touchmove', e => { if (g.classList.contains('armed') && e.cancelable) e.preventDefault(); }, {passive: false});
+    return g;
+  }
+  // 손잡이는 그 블록 첫 줄 높이 가운데에 선다(앱과 같다).
+  function placeGrips() {
+    for (const d of doc.querySelectorAll('.blk')) {
+      const lh = parseFloat(getComputedStyle(d).lineHeight) || 24, padTop = parseFloat(getComputedStyle(d).paddingTop) || 0;
+      for (const g of d.querySelectorAll('.grip')) g.style.top = `${Math.round(padTop + lh / 2 - g.offsetHeight / 2)}px`;
+    }
+  }
+
+  // ── 메뉴 ──
+  function openMenu(i, g) {
+    closeMenu();
+    openFor = i; opener = g; menuPressed = false;
+    menu.innerHTML = '';
+    const add = (t, cls) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('role', 'menuitem'); if (cls) b.className = cls; b.dataset.cmd = t; menu.append(b); };
+    add('복제'); add('삭제', 'del');
+    const s = document.createElement('div'); s.className = 'sep'; s.textContent = '바꾸기'; menu.append(s);
+    ['본문', '제목 1', '글머리 목록', '인용'].forEach(t => add(t));
+    menu.hidden = false;
+    const pr = phoneEl.getBoundingClientRect(), r = g.getBoundingClientRect(), m = menu.getBoundingClientRect();
+    let top = r.bottom - pr.top + 4;
+    if (r.bottom + 4 + m.height > innerHeight - 40) top = r.top - pr.top - 4 - m.height;
+    const left = g.classList.contains('r') ? r.right - pr.left - m.width : r.left - pr.left;
+    menu.style.top = `${Math.round(top)}px`;
+    menu.style.left = `${Math.round(Math.max(8, Math.min(left, pr.width - 8 - m.width)))}px`;
+    g.setAttribute('aria-expanded', 'true'); g.closest('.blk').classList.add('open');
+    say(`${label(i)} 메뉴 열림 (${g.classList.contains('r') ? '오른쪽' : '왼쪽'} 손잡이)`);
+  }
+  function closeMenu() {
+    if (menu.hidden) return;
+    menu.hidden = true; opener?.setAttribute('aria-expanded', 'false'); opener?.closest('.blk')?.classList.remove('open');
+    openFor = null; opener = null;
+  }
+  menu.addEventListener('pointerdown', () => { menuPressed = true; });
+  menu.addEventListener('click', e => {
+    if (e.detail > 0 && !menuPressed) return; // 메뉴를 연 누르기의 click은 항목을 누르지 않는다(앱의 고침과 같다)
+    const b = e.target.closest('button'); if (!b) return;
+    const i = openFor, cmd = b.dataset.cmd; closeMenu();
+    if (cmd === '복제') blocks.splice(i + 1, 0, {...blocks[i]});
+    else if (cmd === '삭제') blocks.splice(i, 1);
+    else blocks[i].k = {본문: 'p', '제목 1': 'h', '글머리 목록': 'li', 인용: 'quote'}[cmd];
+    render(); say(`${label(i)}: ${cmd}`);
+  });
+  document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && !opener?.contains(e.target)) closeMenu(); }, true);
+
+  // ── 누르기: 짧게 = 메뉴, 0.35초 머문 뒤 움직임 = 끌기 ──
+  function press(e, g, i) {
+    if (e.button > 0) return;
+    e.preventDefault();
+    const id = e.pointerId, mouse = e.pointerType === 'mouse', sx = e.clientX, sy = e.clientY;
+    let armed = mouse, moved = false, drag = null, hold = null;
+    try { g.setPointerCapture(id); } catch {}
+    const begin = (x, y) => { drag = startDrag(i, y); g.classList.add('armed'); try { navigator.vibrate?.(10); } catch {} };
+    if (!mouse) hold = setTimeout(() => { armed = true; begin(sx, sy); say('끌기 준비 — 위아래로 움직이세요'); }, 350);
+    const move = ev => {
+      if (ev.pointerId !== id) return;
+      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 4) moved = true;
+      if (!drag && armed && mouse && moved) begin(ev.clientX, ev.clientY);
+      if (!drag) { if (!mouse && moved) { clearTimeout(hold); hold = null; } return; }
+      ev.preventDefault(); drag.move(ev.clientY);
+    };
+    const end = ev => {
+      if (ev.pointerId !== id) return;
+      clearTimeout(hold); g.classList.remove('armed');
+      g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', end); g.removeEventListener('pointercancel', end);
+      if (drag) { drag.drop(ev.type === 'pointerup'); return; }
+      if (ev.type === 'pointerup' && !moved) { if (!menu.hidden && opener === g) { closeMenu(); say('메뉴 닫힘'); } else openMenu(i, g); }
+    };
+    g.addEventListener('pointermove', move); g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+  }
+  function startDrag(i, y) {
+    closeMenu();
+    const el = doc.querySelector(`.blk[data-i="${i}"]`), r = el.getBoundingClientRect();
+    const ghost = document.createElement('div'); ghost.className = 'ghost'; ghost.textContent = blocks[i].t;
+    ghost.style.width = `${Math.round(r.width)}px`; ghost.style.left = `${Math.round(r.left)}px`;
+    document.body.append(ghost); el.classList.add('lifted');
+    const shift = y - r.top;
+    let gap = i;
+    const aim = cy => {
+      ghost.style.top = `${Math.round(cy - shift)}px`;
+      const list = [...doc.querySelectorAll('.blk')];
+      gap = list.length;
+      for (let k = 0; k < list.length; k++) { const b = list[k].getBoundingClientRect(); if (cy < b.top + b.height / 2) { gap = k; break; } }
+      const ref = list[gap] ? list[gap].getBoundingClientRect().top : list[list.length - 1].getBoundingClientRect().bottom;
+      line.style.display = 'block'; line.style.top = `${Math.round(ref - doc.getBoundingClientRect().top - 1)}px`;
+      // 화면 끝 가까이면 저절로 굴린다
+      if (cy > innerHeight - 60) scrollBy(0, 8); else if (cy < 80) scrollBy(0, -8);
+    };
+    aim(y);
+    return {
+      move: aim,
+      drop(ok) {
+        ghost.remove(); el.classList.remove('lifted'); line.style.display = 'none';
+        if (!ok || gap === i || gap === i + 1) { say(ok ? '제자리에 놓음 — 글 그대로' : '끌기 취소'); return; }
+        const [b] = blocks.splice(i, 1); blocks.splice(gap > i ? gap - 1 : gap, 0, b);
+        render(); say(`${label(i)}을(를) 옮김`);
+      },
+    };
+  }
+
+  // ── 위 단추 ──
+  document.querySelectorAll('[data-side]').forEach(b => b.addEventListener('click', () => {
+    side = b.dataset.side;
+    document.querySelectorAll('[data-side]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    closeMenu(); render(); say(`${b.textContent} 안으로 바꿈`);
+  }));
+  document.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => {
+    const w = b.dataset.w;
+    document.querySelectorAll('[data-w]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    document.body.classList.toggle('real', w === 'real');
+    if (w !== 'real') phoneEl.style.setProperty('--pw', w + 'px');
+    closeMenu(); placeGrips();
+  }));
+  // 폰에서 열면 처음부터 이 기기 폭으로 본다.
+  if (matchMedia('(max-width: 760px)').matches) document.querySelector('[data-w="real"]').click();
+  document.getElementById('hit').addEventListener('change', e => document.body.classList.toggle('hit', e.target.checked));
+  addEventListener('resize', placeGrips);
+  render();
+})();
+</script>
+</body></html>
