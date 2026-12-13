@@ -106,6 +106,29 @@ test('파일 PC 1280: 위치 줄 [‹]도 같은 부품 · 누르면 위 폴더'
   expect(errors).toEqual([]);
 });
 
+// STAB108: 폴더에 들어가 위치 줄이 처음 그려진 뒤, 폴더 목록을 읽고 다시 그려도 위치 줄 단추([‹])를 갈아 끼우지 않는다(바뀐 곳만 고침).
+// 전에는 같은 글자로 25ms 뒤 통째로 다시 그려 단추가 떨어져 나가, 그 사이 단추를 잡은 시험·손가락이 '요소가 떼어졌다'로 실패했다(CI 간헐).
+test('파일 PC 1280: 폴더에 들어간 뒤 위치 줄 [‹]는 다시 그려도 그대로다',async({page})=>{
+  const {errors}=await start(page,1280);await openFiles(page,1280);
+  const root=page.locator('#filesRoot');
+  await treeGo(page,'od','OD!1');
+  await page.evaluate(()=>{
+    window.__crumbSwaps=0;let last=null,lastNow='';
+    new MutationObserver(()=>{
+      const up=document.querySelector('#filesRoot .fx-top [data-fx-crumb] [data-fx-up]'),now=document.querySelector('#filesRoot .fx-top [data-fx-crumb] .fx-crumb-now')?.textContent||'';
+      if(up&&last&&up!==last&&now===lastNow)window.__crumbSwaps++; // 같은 글자인데 단추만 새로 생김 = 갈아 끼움
+      last=up;lastNow=now;
+    }).observe(document.querySelector('#filesRoot'),{childList:true,subtree:true,characterData:true,attributes:true});
+  });
+  await enterRow(page,root.locator('[data-fx-row="od:OD!10"]'));
+  const crumb=root.locator('.fx-top [data-fx-crumb]');
+  await expect(crumb.locator('.fx-crumb-now')).toHaveText('가짜 2026');
+  await expect(root.locator('[data-fx-row]').first()).toBeVisible(); // 폴더 목록을 다 읽은 뒤
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(r,200)))));
+  expect(await page.evaluate(()=>window.__crumbSwaps),'위치 줄 [‹]를 같은 글자로 갈아 끼운 횟수').toBe(0);
+  expect(errors).toEqual([]);
+});
+
 test('파일 폰 390: 별표 목록 위치 줄 [‹]도 같은 부품 · 누르면 폴더 나무',async({page})=>{
   const {errors}=await start(page,390);await openFiles(page,390);
   const root=page.locator('#filesRoot');

@@ -10,7 +10,9 @@
 //   업무 칸에만 한 줄 입력칸. Enter = 업무 노트 맨 위 '☐ 메모' 한 줄(family-note-send.js addLineHere — [업무 노트에]와 같은 길, 서버 저장,
 //   업무 노트가 아직 없으면 처음 한 번 폴더를 골라 만든다). 빈 글은 막고, 더한 뒤 입력칸을 비우고 초점은 그대로, 실패하면 글을 남기고 상태 줄에 알린다.
 //   업무 칸은 처음부터 늘 머리 줄 + 입력칸을 그리고(열 때 최종 모양, basket.js가 정적으로 붙임), 줄은 읽은 뒤 칸 안에 채운다.
-//   노트를 못 읽은 채로는 쓰지 않는다(있는 업무 노트를 모른 채 새로 만들지 않게). 가족 칸은 위 규칙 그대로 — 입력칸 없음.
+//   노트를 못 읽은 채로는 쓰지 않는다(있는 업무 노트를 모른 채 새로 만들지 않게).
+// - FORGET-가족메모입력(2026-12-13 사용자 결정 "가족에도 위에처럼 입력창 하나 추가"): 가족 칸에도 같은 한 줄 입력칸.
+//   Enter = 가족 '잊지 말기' 노트 맨 위 '☐ 메모' 한 줄([가족 노트에]와 같은 길). 가족 칸은 가족 노트가 있을 때만 그리므로(없으면 칸 없음) 입력칸도 그때만 보인다.
 //   입력칸은 처음 한 번 만들고 다시 그리기(paintNow)는 그 위 칸만 바꾼다(입력 글·초점·폰 자판을 빼앗지 않음).
 import {esc} from './notice-box.mjs';
 import {seoulDateKey} from './meeting-time.js';
@@ -30,14 +32,14 @@ export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, 
   main.className = 'fam-remind-main';
   host.replaceChildren(main);
   let input = null;
-  if (work) {
+  {
     const form = doc.createElement('form');
     form.className = 'fam-remind-add';
     form.dataset.famAdd = '';
     form.noValidate = true;
     input = doc.createElement('input');
     Object.assign(input, {type: 'text', className: 'fam-remind-input', placeholder: '메모 한 줄 쓰고 Enter', autocomplete: 'off', enterKeyHint: 'send'});
-    input.setAttribute('aria-label', '업무 메모 더하기');
+    input.setAttribute('aria-label', `${work ? '업무' : '가족'} 메모 더하기`);
     input.dataset.famInput = '';
     form.append(input);
     form.addEventListener('submit', event => { event.preventDefault(); void add(); });
@@ -50,8 +52,8 @@ export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, 
   function paintNow() {
     const lines = !!note && picks.length > 0;
     // 업무 칸은 처음부터 늘 머리 줄 + 입력칸(열 때 최종 모양 — 노트를 읽은 뒤 칸이 새로 끼어들어 아래 목록·열린 메뉴를 밀지 않게).
-    // 줄은 읽은 뒤에 칸 안에 채운다. 가족 칸은 전처럼 줄이 있을 때만.
-    if (!lines && !work) { host.hidden = true; main.innerHTML = ''; return; }
+    // 줄은 읽은 뒤에 칸 안에 채운다. 가족 칸은 가족 노트가 있을 때만(줄이 없어도 노트가 있으면 머리 줄 + 입력칸).
+    if (!note && !work) { host.hidden = true; main.innerHTML = ''; return; }
     host.hidden = false;
     // 공용 상자(notice-box: .nbx 머리 줄·줄·⋯·상태 줄) 그대로. 이 칸 CSS는 자리만 정한다(basket.css).
     const other = total > picks.length ? '<button type="button" class="row-act" data-fam-other>↻ 다른 줄</button>' : '';
@@ -102,10 +104,10 @@ export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, 
     // 업무 노트를 아직 못 읽었으면 먼저 읽는다(있는 업무 노트를 모른 채 새로 만들지 않게). 그래도 못 읽으면 쓰지 않고 알린다.
     if (!loaded) await refresh();
     if (!loaded) failed = true;
-    else try { const {addLineHere} = await import('./family-note-send.js'); sent = await addLineHere(rt, {kind: 'work', line: listLine(text), anchor: input}); }
+    else try { const {addLineHere} = await import('./family-note-send.js'); sent = await addLineHere(rt, {kind: spec.kind, line: listLine(text), anchor: input}); }
     catch { failed = true; }
     adding = false; input.removeAttribute('aria-busy');
-    if (failed) { status = '업무 노트에 넣지 못했어요. 다시 해 주세요.'; paint(); }
+    if (failed) { status = `${work ? '업무' : '가족'} 노트에 넣지 못했어요. 다시 해 주세요.`; paint(); }
     else if (sent) {
       if (input.value.trim() === text) input.value = '';
       if (status) { status = ''; paint(); }

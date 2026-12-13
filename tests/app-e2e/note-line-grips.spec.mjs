@@ -1,6 +1,6 @@
 // NOTE-폰줄손잡이(요청 3723, 2026-12-09 추천안 docs/design/mockups/phone-line-grips.html, standard-interactions P6·P8). 합성 데이터만.
-// - 폰(폭 760px 이하·손가락) 노트 편집기: 맨 위 블록마다 글 칸 왼쪽 원래 여백 안에 연한 ⠿가 늘 보인다(화면을 열 때부터, 나중에 생기지 않음).
-//   여백을 넓히지 않아 글 폭은 그대로(왼쪽 여백 20px 미만). 손잡이는 그 블록 첫 줄 높이에 선다.
+// - 폰(폭 760px 이하·손가락) 노트 편집기: 맨 위 블록마다 연한 ⠿가 늘 보인다(화면을 열 때부터, 나중에 생기지 않음).
+//   EDGRIP2(요청 4326)부터 기본 양쪽이라 아래 시험은 왼쪽 손잡이만 센다(양쪽·설정은 note-line-grips-sides.spec.mjs). 손잡이는 그 블록 첫 줄 높이에 선다.
 // - 짧게 누름 = 그 블록 메뉴(손잡이 아래, 다시 누르면 닫힘). 0.35초 머물렀다 움직이면 끌어 옮기기(↶ 한 번).
 // - 줄이 늘고 줄면 손잡이 수도 따라간다. PC 1280에는 줄 손잡이가 없다(마우스를 올리면 왼쪽 손잡이 하나, 그대로).
 import {test, expect} from '@playwright/test';
@@ -37,11 +37,12 @@ test.describe('P8 폰 412 줄 손잡이', () => {
 
   test('P8 열 때부터 줄마다 ⠿ · 여백 안(글 폭 그대로) · 첫 줄 높이 · 줄 수 따라감', async ({page}) => {
     await open(page);
-    const grips = page.locator('.ed-line-grip');
+    const grips = page.locator('.ed-line-grip[data-ed-side="left"]');
     // 화면을 열었을 때 이미 3개(나중에 생기는 깜박임 없음).
     expect(await grips.count()).toBe(3);
     const box = page.locator('.ed-input');
-    expect(parseFloat(await box.evaluate(el => getComputedStyle(el).paddingLeft))).toBeLessThan(20);
+    // EDGRIP2: 켠 쪽(기본 양쪽) 글 칸 여백이 손잡이 폭만큼 넓어 글과 겹치지 않는다(P9 시험이 숫자를 지킨다).
+    expect(parseFloat(await box.evaluate(el => getComputedStyle(el).paddingLeft))).toBeGreaterThanOrEqual(36);
     for (let i = 0; i < 3; i++) {
       const g = await grips.nth(i).boundingBox(), para = await box.locator('p').nth(i).boundingBox();
       await expect(grips.nth(i)).toBeVisible();
@@ -62,7 +63,7 @@ test.describe('P8 폰 412 줄 손잡이', () => {
 
   test('P8 짧게 누름 = 그 블록 메뉴(다시 누르면 닫힘) · 메뉴로 바꾸기', async ({page}) => {
     await open(page);
-    const grips = page.locator('.ed-line-grip'), menu = page.getByRole('menu', {name: '블록 메뉴'});
+    const grips = page.locator('.ed-line-grip[data-ed-side="left"]'), menu = page.getByRole('menu', {name: '블록 메뉴'});
     await finger(page, await center(grips.nth(1)));
     await expect(menu).toBeVisible();
     await expect(menu).toHaveAttribute('data-ed-for', '1');
@@ -81,7 +82,7 @@ test.describe('P8 폰 412 줄 손잡이', () => {
 
   test('P8 짧게 누름 뒤 따라오는 브라우저 click은 메뉴 항목을 누르지 않는다(글 개수 그대로, 요청 4326)', async ({page}) => {
     await open(page);
-    const grips = page.locator('.ed-line-grip'), menu = page.getByRole('menu', {name: '블록 메뉴'});
+    const grips = page.locator('.ed-line-grip[data-ed-side="left"]'), menu = page.getByRole('menu', {name: '블록 메뉴'});
     await finger(page, await center(grips.nth(0)));
     await expect(menu).toBeVisible();
     const first = menu.locator('button:not([disabled])').first();
@@ -99,7 +100,7 @@ test.describe('P8 폰 412 줄 손잡이', () => {
 
   test('P8 머물렀다 제자리에 놓으면 글 그대로(복제·옮김 없음, 요청 4326)', async ({page}) => {
     await open(page);
-    const grips = page.locator('.ed-line-grip'), menu = page.getByRole('menu', {name: '블록 메뉴'});
+    const grips = page.locator('.ed-line-grip[data-ed-side="left"]'), menu = page.getByRole('menu', {name: '블록 메뉴'});
     for (const i of [0, 1, 2]) {
       await finger(page, await center(grips.nth(i)), {ms: 500});
       await expect(grips).toHaveCount(3);
@@ -114,7 +115,7 @@ test.describe('P8 폰 412 줄 손잡이', () => {
 
   test('P8 머물렀다 끌면 블록을 옮긴다(↶ 한 번에 되돌림)', async ({page}) => {
     await open(page);
-    const grips = page.locator('.ed-line-grip');
+    const grips = page.locator('.ed-line-grip[data-ed-side="left"]');
     const from = await center(grips.nth(0)), last = await page.locator('.ed-input p').nth(2).boundingBox();
     await finger(page, from, {ms: 500, toY: Math.round(last.y + last.height - 2)});
     await expect.poll(() => texts(page)).toEqual(['둘째', '셋째', '첫째']);
@@ -132,7 +133,7 @@ test.describe('P8 PC 1280', () => {
     await open(page);
     await page.locator('.ed-input p').nth(1).hover();
     await expect(page.locator('.ed-grip')).toBeVisible();
-    await expect(page.locator('.ed-line-grip')).toHaveCount(0);
+    await expect(page.locator('.ed-line-grip[data-ed-side="left"]')).toHaveCount(0);
   });
   test('P8 PC 손잡이 메뉴도 메뉴 밖에서 시작한 click은 항목을 누르지 않는다 · 마우스·키보드는 그대로(요청 4326)', async ({page}) => {
     await open(page);
