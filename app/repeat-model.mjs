@@ -137,6 +137,32 @@ export const shiftMonth = (month, n) => { const y = +month.slice(0, 4), m = +mon
 export const monthLabel = month => `${+month.slice(0, 4)}년 ${+month.slice(5, 7)}월`;
 
 // 만들기·고치기 칸 → 서버로 보낼 값(틀리면 {error}). 서버 제약(migration 20261212110000)과 같은 규칙.
+// ---- MEALPHOTO: 식사 하루 목표(kcal·탄·단·지). 저장 자리 = 기존 fields 칸의 goal(식사 모양만). ----
+export const MEAL_GOAL_KEYS = Object.freeze(['kcal', 'carb_g', 'protein_g', 'fat_g']);
+export const MEAL_GOAL_NAMES = Object.freeze({kcal: 'kcal', carb_g: '탄', protein_g: '단', fat_g: '지'});
+export const MEAL_GOAL_MAX = Object.freeze({kcal: 10000, carb_g: 2000, protein_g: 2000, fat_g: 2000});
+// 칸 글 → {goal}(빈 칸만이면 goal null = 목표 없음) 또는 {error}. 숫자는 소수 한 자리까지.
+export function cleanMealGoal(raw) {
+  const out = {};
+  for (const k of MEAL_GOAL_KEYS) {
+    const v = raw?.[k];
+    if (v === '' || v == null) continue;
+    const n = typeof v === 'number' ? v : Number(String(v).replace(/,/g, '').trim());
+    const unit = k === 'kcal' ? 'kcal' : 'g';
+    if (!Number.isFinite(n) || n < 1 || n > MEAL_GOAL_MAX[k]) return {error: `하루 목표 ${MEAL_GOAL_NAMES[k]}는 1~${MEAL_GOAL_MAX[k].toLocaleString('ko-KR')}${unit}로 넣어 주세요.`};
+    out[k] = Math.round(n * 10) / 10;
+  }
+  return {goal: Object.keys(out).length ? out : null};
+}
+// 저장된 목표 읽기(이상한 값은 버림). 없으면 null.
+export function mealGoalOf(track) {
+  if (track?.shape !== 'meal') return null;
+  const g = track?.fields?.goal;
+  if (!g || typeof g !== 'object' || Array.isArray(g)) return null;
+  const got = cleanMealGoal(Object.fromEntries(MEAL_GOAL_KEYS.filter(k => typeof g[k] === 'number').map(k => [k, g[k]])));
+  return got.goal || null;
+}
+
 export function trackDraft({name, shape = 'check', cadence, perWeek, weekdays, fields}) {
   const nm = String(name ?? '').replace(/\s+/g, ' ').trim();
   if (!nm) return {error: '이름을 적어 주세요.'};
@@ -153,6 +179,12 @@ export function trackDraft({name, shape = 'check', cadence, perWeek, weekdays, f
     const days = [...new Set((weekdays || []).map(Number))].filter(d => d >= 1 && d <= 7).sort((a, b) => a - b);
     if (!days.length) return {error: '요일을 하나 이상 선택해 주세요.'};
     out.weekdays = days;
+  }
+  // MEALPHOTO(요청 4344): 식사 모양만 하루 목표(fields.goal, 서버 검사 private.app_repeat_goal_ok와 같은 범위). 비운 칸 = 그 목표 없음.
+  if (shape === 'meal' && fields?.goal) {
+    const g = cleanMealGoal(fields.goal);
+    if (g.error) return {error: g.error};
+    if (g.goal) out.fields = {goal: g.goal};
   }
   if (shape === 'check' && fields) {
     const f = {};
