@@ -1031,7 +1031,12 @@ function dropEntry(session, entry) {
 function discardSession(session) {
   session.discarded = true; session.failNote?.close(); session.failNote = null;
   // 편집기는 이미 닫혔다: 기다리던 글 안 사진은 넣지 않고 끝낸다(알리지 않음).
-  for (const entry of session.pending.filter(item => item.body && !item.up)) settleBody(session, entry, Object.assign(new Error(''), {code:'session_changed'}));
+  // 지금 보내는 중인 사진(session.current)은 고른 칸에 남긴다: 다 보낸 뒤 마무리 중이면 서버가 받아 일기에 붙으므로, 끝난 뒤 discardUploads가
+  // 그 Drive ID로 다시 뺀다(칸에서 먼저 빼면 붙은 사진이 일기에 남았다 — CIFIX, diary-body-photo '저장하지 않고 닫으면' 시험).
+  for (const entry of session.pending.filter(item => item.body && !item.up)) {
+    const gone = Object.assign(new Error(''), {code:'session_changed'});
+    if (entry === session.current) { entry.reject?.(gone); entry.resolve = entry.reject = null; } else settleBody(session, entry, gone);
+  }
   for (const job of uploadJobs()) if (session.pending.some(entry => entry.file === job.file) && (job.phase === 'sending' || job.phase === 'failed')) job.cancel();
   if (!session.pump) void discardUploads(session);
 }
