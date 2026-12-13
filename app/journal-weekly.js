@@ -897,7 +897,7 @@ function memoryBox(doc, el, r_, ui = {}, picks = null, groups = undefined) {
     for (const e of entries) {
       const li = el('li'); li.dataset.journalMemoryEntry = e.key;
       li.append(el('span', null, line(e)), ' ', el('small', 'journal-muted', used(e)));
-      li.append(rowMore(doc, {label:`${e.origin} 기억 메뉴`, items:[{text:'삭제', data:{journalMemoryDelete:e.key}, disabled:!!ui.busy, aria:`기억 삭제: ${e.origin}`, danger:true}]}));
+      li.append(rowMore(doc, {label:`${e.origin} 기억 메뉴`, solo:true, items:[{text:'삭제', data:{journalMemoryDelete:e.key}, disabled:!!ui.busy, aria:`기억 삭제: ${e.origin}`, danger:true}]}));
       ul.append(li);
     }
     part.append(ul); return part;
@@ -916,7 +916,7 @@ function memoryBox(doc, el, r_, ui = {}, picks = null, groups = undefined) {
         const li = el('li'); li.dataset.journalPickBlocked = b.sig;
         li.append(el('span', null, b.label), ' ', el('small', 'journal-muted', `거절 ${b.drops}${b.takes ? ` · 받음 ${b.takes}` : ''}`));
         // S48-33: 줄 끝 작은 ⋯ 하나([풀기]) — 다른 기억 줄의 ⋯ [지우기]와 같은 모양(WEEKLY-화면디자인정리).
-        li.append(rowMore(doc, {label:`${b.label} 메뉴`, items:[{text:'풀기', data:{journalPickRelease:b.sig}, disabled:!!picks.busy, aria:`다시 내기: ${b.label}`}]})); ul.append(li);
+        li.append(rowMore(doc, {label:`${b.label} 메뉴`, solo:true, items:[{text:'풀기', data:{journalPickRelease:b.sig}, disabled:!!picks.busy, aria:`다시 내기: ${b.label}`}]})); ul.append(li);
       }
       part.append(ul);
     }

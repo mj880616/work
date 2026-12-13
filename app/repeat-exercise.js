@@ -23,8 +23,8 @@ export function createExercise(ctx) {
   const of = (trackId, day) => ctx.entries().filter(e => e.track_id === trackId && e.day === day);
   const hist = trackId => ctx.entries().filter(e => e.track_id === trackId);
 
-  // ---- 칸 글 ---- (close = 주인이 준 ✕ 단추 글, 칸 첫 줄 끝에 둔다)
-  function setsHtml(t, day, close) {
+  // ---- 칸 글 ---- (칸 닫기 ✕ 없음 — 칸은 칩을 다시 눌러 닫는다)
+  function setsHtml(t, day) {
     const s = st(t.id), today = of(t.id, day), all = hist(t.id);
     const names = [...new Set([...today.map(e => exerciseName(e.data?.exercise)), ...recentExercises(all)])].slice(0, 8);
     if (!s.pick || !today.some(e => sameExercise(e.data?.exercise, s.pick))) s.pick = today.at(-1) ? exerciseName(today.at(-1).data.exercise) : '';
@@ -40,12 +40,12 @@ export function createExercise(ctx) {
         + `<div class="hrp-sets" data-ex-entry="${esc(e.id)}">${sets.map((x, i) => setRow(x, i)).join('')}</div>`
         + `<div class="hrp-ex-foot"><button type="button" class="row-act" data-ex-add-set>+세트</button><span class="hrp-mini" data-ex-sum>${esc(setsSummary(sets))}</span></div>`;
     }
-    return `<div class="hrp-ex-row"><div class="hrp-ex-chips" role="group" aria-label="종목">${chips}${add}</div>${close}</div>${body}`;
+    return `<div class="hrp-ex-row"><div class="hrp-ex-chips" role="group" aria-label="종목">${chips}${add}</div></div>${body}`;
   }
   const setRow = (x, i) => `<div class="hrp-set" data-ex-set="${i}"><span class="hrp-set-k">${i + 1}</span>`
     + `<span class="hrp-stp"><button type="button" class="icon-btn" data-ex-step="kg" data-ex-d="${-KG_STEP}" aria-label="${i + 1}세트 무게 빼기">‒</button><input type="number" inputmode="decimal" step="0.5" min="0" max="500" data-ex-kg value="${x.kg}" aria-label="${i + 1}세트 무게(kg)"><span>kg</span><button type="button" class="icon-btn" data-ex-step="kg" data-ex-d="${KG_STEP}" aria-label="${i + 1}세트 무게 더하기">＋</button></span>`
     + `<span class="hrp-stp"><button type="button" class="icon-btn" data-ex-step="reps" data-ex-d="${-REPS_STEP}" aria-label="${i + 1}세트 횟수 빼기">‒</button><input type="number" inputmode="numeric" step="1" min="1" max="100" data-ex-reps value="${x.reps}" aria-label="${i + 1}세트 횟수"><span>회</span><button type="button" class="icon-btn" data-ex-step="reps" data-ex-d="${REPS_STEP}" aria-label="${i + 1}세트 횟수 더하기">＋</button></span>`
-    + `<button type="button" class="icon-btn hrp-set-x" data-ex-del-set aria-label="${i + 1}세트 빼기">✕</button></div>`;
+    + `<button type="button" class="icon-btn hrp-x hrp-set-x" data-ex-del-set aria-label="${i + 1}세트 빼기">✕</button></div>`;
 
   function defaultSport(t) {
     const last = hist(t.id).at(-1)?.data?.sport;
@@ -59,16 +59,16 @@ export function createExercise(ctx) {
       + `<label class="hrp-f"><input type="text" inputmode="numeric" class="hrp-time" data-ex-time value="${esc(time)}" placeholder="분:초" aria-label="시간(분:초)"></label>`
       + `<span class="hrp-pace" data-ex-pace>${esc(pace)}</span>${id ? `<button type="button" class="row-act" data-ex-trash="${esc(id)}">삭제</button>` : ''}</div>`;
   }
-  function distanceHtml(t, day, close) {
+  function distanceHtml(t, day) {
     const s = st(t.id), today = of(t.id, day);
     const rows = today.map(e => runRow({id: e.id, sport: e.data.sport, dist: distanceInput(e.data.sport, e.data.meters), time: fmtDuration(e.data.seconds), meters: e.data.meters, seconds: e.data.seconds}));
     if (!today.length || s.more) { s.draft ||= {sport: defaultSport(t), dist: '', time: ''}; const d = s.draft; rows.push(runRow({sport: d.sport, dist: d.dist, time: d.time, meters: parseDistance(d.sport, d.dist) || 0, seconds: parseDuration(d.time) || 0})); }
     const more = today.length && !s.more ? '<button type="button" class="row-act" data-ex-more>+ 한 번 더</button>' : '';
-    return rows.join('') + `<div class="hrp-ex-foot">${more}<span class="hrp-form-gap"></span>${close}</div>`;
+    return rows.join('') + (more ? `<div class="hrp-ex-foot">${more}</div>` : '');
   }
-  // 줄 아래 칸 안쪽(✕ 닫기는 주인이 붙인다).
-  function panelHtml(t, day, close = '') {
-    return `<div class="hrp-ex" data-ex-shape="${t.shape}" data-ex-track="${esc(t.id)}">${t.shape === 'sets' ? setsHtml(t, day, close) : distanceHtml(t, day, close)}</div>`;
+  // 줄 아래 칸 안쪽.
+  function panelHtml(t, day) {
+    return `<div class="hrp-ex" data-ex-shape="${t.shape}" data-ex-track="${esc(t.id)}">${t.shape === 'sets' ? setsHtml(t, day) : distanceHtml(t, day)}</div>`;
   }
   const chipText = (t, day) => chipExtra(t.shape, of(t.id, day));
 
