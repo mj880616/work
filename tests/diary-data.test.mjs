@@ -34,11 +34,12 @@ test('S67-69 day photos read: only photo columns (no raw_text/doc/title/comments
   await assert.rejects(m.readDiaryDayPhotos('2026-02-30', rt), /날짜/);
 });
 
-test('create sends kind diary, the day and ai_export_allowed=false; a photo-only day holds one space; 409 means the day exists', async () => {
+// DAY-합치기(2026-12-12 사용자 결정): 하루 기록도 AI 재료(ai_export_allowed=true).
+test('create sends kind diary, the day and ai_export_allowed=true; a photo-only day holds one space; 409 means the day exists', async () => {
   const m = await mod;
   let rt = runtime((path, o) => [{id:'d1', ...o.body}]);
   await m.createDiary({day:'2026-10-06', text:'오늘'}, rt);
-  assert.deepEqual(rt.calls[0].body, {workspace_id:'w', kind:'diary', journal_day:'2026-10-06', raw_text:'오늘', ai_export_allowed:false});
+  assert.deepEqual(rt.calls[0].body, {workspace_id:'w', kind:'diary', journal_day:'2026-10-06', raw_text:'오늘', ai_export_allowed:true});
   await m.createDiary({day:'2026-10-07'}, rt);
   assert.equal(rt.calls[1].body.raw_text, ' ');
   rt = runtime(() => { throw Object.assign(new Error('dup'), {status:409}); });

@@ -1,5 +1,5 @@
 // FORGET-업무노트(2026-11-28 사용자 결정 "가족 노트를 업무용으로 하나 더 만드는 거임" · "아예 업무 노트로·가정 노트로 나눠 달라"):
-// - 잊지 말기 줄의 [노트로] 자리가 [업무 노트에]·[가족 노트에]. 고르기 창 없이 그 노트 맨 아래 '☐ 내용 (출처 날짜)' 한 줄, 그 줄은 목록에서 빠지고 되돌리기는 노트 줄까지.
+// - 잊지 말기 줄의 [노트로] 자리가 [업무 노트에]·[가족 노트에]. 고르기 창 없이 그 노트 맨 위 '☐ 내용 (출처 날짜)' 한 줄, 그 줄은 목록에서 빠지고 되돌리기는 노트 줄까지.
 // - 업무 노트가 아직 없으면 처음 한 번만 폴더를 고른다('업무 노트', metadata.work_list — 일반 노트, AI 설정을 보내지 않음). 그 뒤로는 고르지 않는다.
 // - 맨 위 '업무 · 기억할 것' 3줄(가족 칸과 같은 부품) · [↻ 다른 줄] · 줄 ⋯ [과거 기록으로](같은 폴더 '과거 기록' 업무 노트, metadata.work_past) · 되돌리기.
 // - 가족 기능이 없는 계정에는 [가족 노트에]가 없고 가족 표를 부르지 않는다. 가족 줄은 [가족 노트에]만(업무 노트로 보내지 않음, AI 제외 노트에만 씀).
@@ -77,7 +77,7 @@ const undo=page=>page.locator('[data-undo-notice]');
 // 화면 사진(docs/design/screens/forget-work-note)은 KPTU_SHOTS=1일 때만 찍는다(CI는 찍지 않음).
 const shot=async(page,name)=>{if(!process.env.KPTU_SHOTS)return;const {mkdirSync}=await import('node:fs');mkdirSync('docs/design/screens/forget-work-note',{recursive:true});await page.screenshot({path:`docs/design/screens/forget-work-note/${name}.png`});};
 
-for(const width of [412,1280])test(`가족 기능 없는 계정: [업무 노트에]만, 처음 한 번 폴더 고르기로 '업무 노트'를 만들고, 다음 줄은 고르기 없이 맨 아래에 · 되돌리기 ${width}`,async({page})=>{
+for(const width of [412,1280])test(`가족 기능 없는 계정: [업무 노트에]만, 처음 한 번 폴더 고르기로 '업무 노트'를 만들고, 다음 줄은 고르기 없이 맨 위에 · 되돌리기 ${width}`,async({page})=>{
   const f=await fixture(page,{width,features:[]});
   const row=line(page,`c:${cid(2)}`);
   await expect(row).toBeVisible();
@@ -110,14 +110,14 @@ for(const width of [412,1280])test(`가족 기능 없는 계정: [업무 노트�
   await expect(workBox(page)).toBeVisible();
   await expect(workBox(page).locator('.nbx-head')).toContainText('업무 · 기억할 것');
   await expect(workBox(page).locator('.fam-remind-text')).toHaveText(['☐ 가짜 요청 2 (텔레그램 · 10/6)']);
-  // 두 번째 줄: 고르기 창 없이 같은 노트 맨 아래(가족 노트 조건 없이).
+  // 두 번째 줄: 고르기 창 없이 같은 노트 맨 위(가족 노트 조건 없이, 새 줄이 위 — LISTTOP).
   await pressRowAct(page,line(page,`c:${cid(1)}`),'note-work');
   await expect.poll(()=>f.docPatches.length).toBe(1);
   await expect(folderSheet(page)).toHaveCount(0);
   expect(f.posts).toHaveLength(1);
   expect(f.docPatches[0].query).toMatchObject({id:`eq.${N(90)}`,kind:'eq.note'});
   expect(f.docPatches[0].query.ai_export_allowed).toBeUndefined();
-  expect(textOf(f.rows.find(r=>r.id===N(90)))).toEqual(['☐ 가짜 요청 2 (텔레그램 · 10/6)','☐ 가짜 요청 1 (텔레그램 · 10/6)']);
+  expect(textOf(f.rows.find(r=>r.id===N(90)))).toEqual(['☐ 가짜 요청 1 (텔레그램 · 10/6)','☐ 가짜 요청 2 (텔레그램 · 10/6)']);
   // 되돌리기: 줄이 목록에 돌아오고 노트의 그 줄만 빠진다.
   await undo(page).locator('[data-undo-action]').click();
   await expect(undo(page)).toContainText('노트에서 빼고 다시 보이게 했어요');
@@ -156,7 +156,7 @@ for(const width of [412,1280])test(`[보낼 곳…] 하위 창 → [업무 노�
   expect(f.posts).toHaveLength(0);
   expect(f.docPatches[0].query).toMatchObject({id:`eq.${N(3)}`,kind:'eq.note'});
   expect(f.docPatches[0].query.ai_export_allowed).toBeUndefined();
-  expect(textOf(f.rows.find(r=>r.id===N(3)))).toEqual(['☐ 예시: 회의 자료 미리 보내기','☐ 가짜 요청 1 (텔레그램 · 10/6)']);
+  expect(textOf(f.rows.find(r=>r.id===N(3)))).toEqual(['☐ 가짜 요청 1 (텔레그램 · 10/6)','☐ 예시: 회의 자료 미리 보내기']);
   await expect.poll(()=>f.candPatches.length).toBe(1);
   expect(f.candPatches[0]).toMatchObject({id:cid(1),body:{status:'done'}});
   await expect(undo(page)).toContainText('업무 노트에 넣었어요');
@@ -175,7 +175,7 @@ test('폴더 고르기를 닫으면 아무것도 쓰지 않고 줄은 그대로'
   expect(await line(page,`c:${cid(1)}`).evaluate(r=>r.hasAttribute('data-forget-more')||!!r.querySelector('.nbx-more:enabled'))).toBe(true); // PCM2: 줄 메뉴가 다시 열린다(⋯ 또는 줄 자체)
 });
 
-for(const width of [412,1280])test(`가족 기능 계정: 가족 줄은 [가족 노트에]만 — 가족 '잊지 말기' 노트 맨 아래(AI 제외 노트에만), 업무 줄은 두 갈래 ${width}`,async({page})=>{
+for(const width of [412,1280])test(`가족 기능 계정: 가족 줄은 [가족 노트에]만 — 가족 '잊지 말기' 노트 맨 위(AI 제외 노트에만), 업무 줄은 두 갈래 ${width}`,async({page})=>{
   const f=await fixture(page,{width,features:['telegram','family'],rows:[OTHER(),FAMLIST(),WORKLIST()]});
   const fam=line(page,`f:${famId}`);
   await expect(fam).toBeVisible();
@@ -196,12 +196,12 @@ for(const width of [412,1280])test(`가족 기능 계정: 가족 줄은 [가족 
   await pressRowAct(page,fam,'note-family');
   await expect.poll(()=>f.docPatches.length).toBe(1);
   expect(f.docPatches[0].query).toMatchObject({id:`eq.${N(2)}`,ai_export_allowed:'is.false'});
-  expect(textOf(f.rows.find(r=>r.id===N(2)))).toEqual(['☐ 지어낸 예전 가족 줄','☐ 지어낸 약속 한 줄 (텔레그램 10/5)']);
+  expect(textOf(f.rows.find(r=>r.id===N(2)))).toEqual(['☐ 지어낸 약속 한 줄 (텔레그램 10/5)','☐ 지어낸 예전 가족 줄']);
   await expect.poll(()=>f.famPatches.length).toBe(1);
   expect(f.famPatches[0]).toMatchObject({id:famId,body:{status:'kept'}});
   await expect(undo(page)).toContainText('가족 노트에 넣었어요');
   await expect(fam).toHaveCount(0);
-  // 업무 줄 [가족 노트에]도 같은 가족 노트 맨 아래.
+  // 업무 줄 [가족 노트에]도 같은 가족 노트 맨 위.
   await pressRowAct(page,line(page,`c:${cid(1)}`),'note-family');
   await expect.poll(()=>f.docPatches.length).toBe(2);
   expect(f.docPatches[1].query).toMatchObject({id:`eq.${N(2)}`,ai_export_allowed:'is.false'});
@@ -242,10 +242,10 @@ for(const width of [412,1280])test(`'업무 · 기억할 것' 3줄 · [↻ 다�
 });
 
 // FORGET-업무메모입력(2026-12-12 사용자 결정 "잊지말기 창에 업무 기록으로 수기로 입력해서 보낼 입력창 하나 … 랜덤으로 3개씩 보여주는 건 유지"):
-// '업무 · 기억할 것' 칸 맨 아래 한 줄 입력칸. Enter = 업무 노트 맨 아래 '☐ 메모' 한 줄(일반 노트 그대로 — AI 설정 조건 없음), 빈 글은 아무것도 안 씀,
-// 더한 뒤 입력칸은 비고 초점 그대로, 3줄 보기는 그대로(전체 수만 늘어남). 가족 칸에는 입력칸이 없고 가족 노트는 쓰지 않는다.
+// '업무 · 기억할 것' 칸 맨 아래 한 줄 입력칸. Enter = 업무 노트 맨 위 '☐ 메모' 한 줄(일반 노트 그대로 — AI 설정 조건 없음), 빈 글은 아무것도 안 씀,
+// 더한 뒤 입력칸은 비고 초점 그대로, 3줄 보기는 그대로(전체 수만 늘어남). 업무 입력칸은 가족 노트를 쓰지 않는다(가족 칸 입력칸은 아래 시험).
 const memoInput=page=>workBox(page).locator('[data-fam-input]');
-for(const width of [412,1280])test(`업무 칸 손 메모 입력칸: Enter로 업무 노트 맨 아래 한 줄 · 빈 글 막기 · 비우고 초점 유지 · 3줄 보기 그대로 · 가족 칸 그대로 ${width}`,async({page})=>{
+for(const width of [412,1280])test(`업무 칸 손 메모 입력칸: Enter로 업무 노트 맨 위 한 줄 · 빈 글 막기 · 비우고 초점 유지 · 3줄 보기 그대로 · 가족 칸 그대로 ${width}`,async({page})=>{
   const f=await fixture(page,{width,features:['telegram','family'],rows:[OTHER(),FAMLIST(),WORKLIST()]});
   await expect(workBox(page).locator('.fam-remind-text')).toHaveText(WLINES.slice(0,3));
   await expect(memoInput(page)).toBeVisible();
@@ -253,23 +253,23 @@ for(const width of [412,1280])test(`업무 칸 손 메모 입력칸: Enter로 �
   // 콤팩트 한 줄(창 안 한 줄 입력칸 높이 --ds-field-height), 단추 없음, 가로로 넘치지 않음.
   const geo=await memoInput(page).evaluate(el=>{const r=el.getBoundingClientRect(),b=el.closest('[data-work-remind]').getBoundingClientRect();return {h:r.height,l:r.left-b.left,r:b.right-r.right,sw:document.documentElement.scrollWidth,w:innerWidth,btn:el.form.querySelectorAll('button').length};});
   expect(geo.h).toBeLessThanOrEqual(32);expect(geo.h).toBeGreaterThanOrEqual(24);expect(geo.btn).toBe(0);expect(geo.sw).toBeLessThanOrEqual(geo.w);
-  // 가족 칸: 입력칸 없음, 줄 그대로.
+  // 가족 칸: 줄 그대로, 가족 칸에도 자기 입력칸이 하나(FORGET-가족메모입력).
   const famBox=page.locator('#basketView [data-fam-remind]');
   await expect(famBox.locator('.fam-remind-text')).toHaveText(['☐ 지어낸 예전 가족 줄']);
-  await expect(famBox.locator('[data-fam-input]')).toHaveCount(0);
+  await expect(famBox.locator('[data-fam-input]')).toHaveCount(1);
   // PC 우클릭은 입력칸의 기본 메뉴(줄 메뉴가 뜨지 않음).
   if(width>=761){await memoInput(page).click({button:'right'});await expect(page.locator('#familyRemindMenu')).toBeHidden();await page.keyboard.press('Escape');}
   // 빈 글(띄어쓰기만)은 아무것도 쓰지 않는다.
   await memoInput(page).fill('   ');await memoInput(page).press('Enter');
   await page.waitForTimeout(300);
   expect(f.docPatches).toEqual([]);expect(f.posts).toEqual([]);
-  // 쓴 글은 업무 노트 맨 아래 한 줄(고르기 창 없이).
+  // 쓴 글은 업무 노트 맨 위 한 줄(고르기 창 없이).
   await memoInput(page).fill('지어낸 손 메모 한 줄');await memoInput(page).press('Enter');
   await expect.poll(()=>f.docPatches.length).toBe(1);
   expect(f.docPatches[0].query).toMatchObject({id:`eq.${N(3)}`,kind:'eq.note'});
   expect(f.docPatches[0].query.ai_export_allowed).toBeUndefined();
   expect('ai_export_allowed' in f.docPatches[0].body).toBe(false);
-  expect(textOf(f.rows.find(r=>r.id===N(3)))).toEqual([...WLINES,'☐ 지어낸 손 메모 한 줄']);
+  expect(textOf(f.rows.find(r=>r.id===N(3)))).toEqual(['☐ 지어낸 손 메모 한 줄',...WLINES]);
   expect(f.posts).toEqual([]);
   await expect(folderSheet(page)).toHaveCount(0);
   await expect(memoInput(page)).toHaveValue('');
@@ -320,4 +320,34 @@ test('업무 칸은 업무 노트를 읽기 전부터 자리에 있고, 읽은 �
   await page.waitForTimeout(400);
   expect(await row.evaluate(el=>Math.round(el.getBoundingClientRect().top))).toBe(before);
   await expect(memoInput(page)).toBeVisible();
+});
+
+// REMIND-글만노트(2026-12-13): Claude 연결로 본문을 바꿔 편집기 서식(doc)이 없고 글만 남은 업무 노트도 '업무 · 기억할 것' 3줄이 보인다.
+for(const width of [412,1280])test(`글만 남은 업무 노트도 '업무 · 기억할 것' 3줄 ${width}`,async({page})=>{
+  const plain=WORKLIST();plain.doc=null;plain.raw_text=WLINES.join('\n\n');
+  await fixture(page,{width,features:[],rows:[OTHER(),plain]});
+  await expect(workBox(page).locator('.fam-remind-text')).toHaveText(WLINES.slice(0,3));
+  await expect(workBox(page).locator('.nbx-head')).toContainText('3/5');
+});
+
+// FORGET-가족메모입력(2026-12-13 사용자 결정 "가족에도 위에처럼 입력창 하나 추가"): 가족 칸 입력칸 Enter = 가족 '잊지 말기' 노트 맨 위 한 줄.
+// 업무 노트는 쓰지 않고, 입력칸은 비고 초점 그대로. 가족 노트가 없으면 가족 칸(과 입력칸)은 없다(위 시험).
+for(const width of [412,1280])test(`가족 칸 손 메모 입력칸: Enter로 가족 노트 맨 위 한 줄 · 업무 노트 그대로 ${width}`,async({page})=>{
+  const f=await fixture(page,{width,features:['telegram','family'],rows:[OTHER(),FAMLIST(),WORKLIST()]});
+  const famBox=page.locator('#basketView [data-fam-remind]'),famInput=famBox.locator('[data-fam-input]');
+  await expect(famInput).toBeVisible();
+  await expect(famInput).toHaveAttribute('placeholder','메모 한 줄 쓰고 Enter');
+  await expect(famInput).toHaveAttribute('aria-label','가족 메모 더하기');
+  await famInput.fill('   ');await famInput.press('Enter');
+  await page.waitForTimeout(300);
+  expect(f.docPatches).toEqual([]);
+  await famInput.fill('지어낸 가족 메모');await famInput.press('Enter');
+  await expect.poll(()=>f.docPatches.length).toBe(1);
+  expect(f.docPatches[0].query).toMatchObject({id:`eq.${N(2)}`,ai_export_allowed:'is.false'});
+  expect(textOf(f.rows.find(r=>r.id===N(2)))).toEqual(['☐ 지어낸 가족 메모','☐ 지어낸 예전 가족 줄']);
+  expect(f.posts).toEqual([]);
+  await expect(famInput).toHaveValue('');
+  await expect(famInput).toBeFocused();
+  await expect(famBox.locator('.nbx-head')).toContainText('2/2');
+  expect(f.docPatches.some(p=>p.query.id===`eq.${N(3)}`)).toBe(false);
 });

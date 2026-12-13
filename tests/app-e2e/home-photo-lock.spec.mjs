@@ -56,6 +56,10 @@ test('하루 기록만 잠금 → 오늘 사진은 보이고(잠김 아님) 하�
   await expect(box(page).locator('[data-journal-photos-count]')).toHaveText('4'); // 원드라이브 3 + 하루 기록에 넣은 사진 1
   await expect(box(page).locator('[data-journal-photos-locked]')).toHaveCount(0);
   await expect.poll(() => seen.diaryReads).toBeGreaterThan(0);
+  // DAY-합치기(요청 4273): '오늘 한 일' 줄은 하루 기록 글이라 하루 기록 잠금을 따른다 — 잠김 한 줄 + [풀기], 입력·[사진] 잠김, 글은 읽지 않음(아래).
+  await expect(page.locator('#journalRoot [data-journal-lines-locked][data-lock-here="diary"]')).toBeVisible();
+  await expect(page.locator('#journalRoot [data-journal-input]')).toBeDisabled();
+  await expect(page.locator('#journalRoot [data-journal-add-photo]')).toBeDisabled();
   // S67-69: 그때도 하루 기록 글은 읽지 않는다 — 사진 정보 칸만 고른다(글·제목·doc·metadata 통째 없음, select 없는 읽기 없음).
   for (const select of seen.diarySelects) {
     expect(select).toBe('id,journal_day,attachments,body_photos:metadata->body_photos');

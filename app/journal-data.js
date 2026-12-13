@@ -1,3 +1,7 @@
+// DAY-합치기 ②(요청 4273, 2026-12-12 사용자 지시 "앞으로는 홈 화면에서 오늘 한 일에 뭘 입력하면 하루 기록으로 가"): '오늘 한 일' 줄의
+// 원본은 이제 그날 하루 기록(app_notes kind='diary', 하루 1행)이다. 줄 = 하루 기록 글의 빈 줄이 아닌 줄(day-lines-model.mjs). 홈은 줄 하나를
+// 더하고·고치고·지우고, 하루 기록 화면은 같은 글을 편집기로 고친다. 옛 kind=work 행은 migration 20261213020000이 하루 기록으로 옮기고
+// 지우지 않고 남긴다(이 파일은 더 읽지도 쓰지도 않는다). 아래 옛 설명의 'kind=work 행'은 이제 '하루 기록 행'으로 읽는다.
 // JOURNAL-일지 2단계(업무일지): the only stored part is the day's "오늘 한 줄" list — an app_notes row with kind=work, one per
 // day (journal_day, app_notes_journal_day_unique), no attachments. JOURNAL-오늘한줄목록: raw_text holds the day's lines in
 // saving order, joined by one "\n" (1~50 lines, each 1~300 characters, no empty line — app_notes_work_line_check after
@@ -30,10 +34,13 @@ import {reportsMeeting, meetingKindKey, meetingKindName} from './journal-meeting
 import {reportKindOf, reportKindLabel, DEFAULT_KIND} from './report-kinds.mjs';
 import {callAiAssist} from './basket-ai-summary.js';
 import {word} from './brand/brand.mjs';
+import {dayLines, applyDayLines} from './day-lines-model.mjs';
 
 export const WORK_LINE_MAX = 300;
 export const WORK_LINES_PER_DAY = 50;
-const FIELDS = 'id,journal_day,raw_text,updated_at';
+// 하루 기록 글 상한(app_notes_raw_text_check, diary-data.js DIARY_TEXT_MAX와 같음).
+export const DAY_TEXT_MAX = 20000;
+const FIELDS = 'id,journal_day,raw_text,doc,attachments,metadata,updated_at';
 const encode = encodeURIComponent;
 const dayKey = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -65,8 +72,8 @@ export function validateWorkLine(text) {
   if ([...line].length > WORK_LINE_MAX) throw Object.assign(new Error(`한 줄은 ${WORK_LINE_MAX}자까지 쓸 수 있어요.`), {code:'too_long'});
   return line;
 }
-// The day's lines in saving order (oldest first). A row written before the list keeps its one line as line 1.
-export const workLines = row => String(row?.raw_text ?? '').split('\n').map(line => line.trim()).filter(Boolean);
+// The day's lines in saving order: the day's diary text, one line per non-empty line (a photo-only day has none).
+export const workLines = dayLines;
 export function joinWorkLines(lines) {
   if (lines.length > WORK_LINES_PER_DAY) throw Object.assign(new Error(`하루에 ${WORK_LINES_PER_DAY}줄까지 쓸 수 있어요.`), {code:'too_many'});
   return lines.map(validateWorkLine).join('\n');
@@ -75,21 +82,11 @@ const one = rows => {
   if (!Array.isArray(rows) || rows.length !== 1) throw new Error('저장 결과를 확인할 수 없어요. 접근 권한을 확인해 주세요.');
   return rows[0];
 };
-const base = rt => `/rest/v1/app_notes?workspace_id=eq.${encode(workspace(rt))}&kind=eq.work`;
+const base = rt => `/rest/v1/app_notes?workspace_id=eq.${encode(workspace(rt))}&kind=eq.diary`;
 
 export async function readWorkWeek(start, rt = window.KPTURuntime) {
   const days = weekDays(start);
   const rows = await rt.api(`${base(rt)}&journal_day=gte.${days[0]}&journal_day=lte.${days[6]}&select=${FIELDS}&order=journal_day.asc&limit=7`);
-  return Array.isArray(rows) ? rows : [];
-}
-// JOURNAL-오늘한일달력 (S50-29): 일기 화면 달력·목록이 일기 없는 날의 '오늘 한 일'도 보이려고 기간·최근 줄을 읽는다(읽기만, owner RLS).
-export const WORK_LIST_MAX = 1000;
-export async function readWorkBetween(first, last, rt = window.KPTURuntime) {
-  const rows = await rt.api(`${base(rt)}&journal_day=gte.${checkDay(first)}&journal_day=lte.${checkDay(last)}&select=journal_day,raw_text&order=journal_day.asc&limit=40`);
-  return Array.isArray(rows) ? rows : [];
-}
-export async function readWorkRecent(rt = window.KPTURuntime, {max = WORK_LIST_MAX} = {}) {
-  const rows = await rt.api(`${base(rt)}&select=journal_day,raw_text&order=journal_day.desc&limit=${max}`);
   return Array.isArray(rows) ? rows : [];
 }
 export async function readWorkDay(day, rt = window.KPTURuntime) {
@@ -109,28 +106,37 @@ export const editLine = (index, before, text) => lines => { const next = [...lin
 export const removeLine = (index, before) => lines => { const next = [...lines]; next.splice(locate(lines, index, before), 1); return next; };
 export const restoreLine = (index, text) => lines => { const next = [...lines]; next.splice(Math.min(index, next.length), 0, validateWorkLine(text)); return next; };
 
-// One change of one day. Returns {row} — the saved row, or null when the day has no line left (its row is deleted).
-// A new day that another device wrote meanwhile (409), or a known row that changed (no row back from the guarded
-// write), is read again and the same change is applied once more on its current lines.
+// One change of one day. Returns {row} — the saved row, or null when the day has nothing left (no line, no photo: its row is deleted).
+// DAY-합치기: the change is applied to the day's diary text (day-lines-model.mjs applyDayLines keeps the text's other lines, blank lines and,
+// for a text written in the new editor, its other paragraphs as they are). A new day that another device wrote meanwhile (409), or a known row
+// that changed (no row back from the guarded write), is read again and the same change is applied once more on its current lines.
+// A new day's row is AI material like any record (2026-12-12 사용자 결정, migration 20261213010000 — before it the database refuses it).
+const tooLong = () => Object.assign(new Error(`하루 기록 글은 ${DAY_TEXT_MAX.toLocaleString('ko-KR')}자까지 쓸 수 있어요.`), {code:'too_long'});
 export async function changeWorkDay({day, row = null, change}, rt = window.KPTURuntime) {
   checkDay(day);
   let current = row;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const next = change(workLines(current));
-    const raw_text = next.length ? joinWorkLines(next) : '';
+    const before = workLines(current), next = change(before);
     try {
       if (!current) {
-        if (!next.length) return {row:null};
-        return {row:one(await rt.api('/rest/v1/app_notes', {method:'POST', prefer:'return=representation', body:{workspace_id:workspace(rt), kind:'work', journal_day:day, raw_text}}))};
+        // 줄 하나 300자는 홈 입력칸 규칙(addLine·editLine·restoreLine이 본다). 여기서는 하루 기록 글 전체 상한만 — 말로 남기기 긴 줄도 같은 길.
+        const raw_text = next.map(line => String(line ?? '').trim()).filter(Boolean).join('\n');
+        if (!raw_text) return {row:null};
+        if ([...raw_text].length > DAY_TEXT_MAX) throw tooLong();
+        return {row:one(await rt.api('/rest/v1/app_notes', {method:'POST', prefer:'return=representation', body:{workspace_id:workspace(rt), kind:'diary', journal_day:day, raw_text, ai_export_allowed:true}}))};
       }
+      const out = applyDayLines(current, before, next);
+      if (!out.changed) return {row:current};
+      if ([...out.raw_text].length > DAY_TEXT_MAX) throw tooLong();
       const path = `${base(rt)}&id=eq.${encode(current.id)}&updated_at=eq.${encode(current.updated_at)}`;
-      const rows = next.length
-        ? await rt.api(path, {method:'PATCH', prefer:'return=representation', body:{raw_text, updated_at:new Date().toISOString()}})
+      const keep = Array.isArray(current.attachments) && current.attachments.length;
+      const body = {raw_text:out.raw_text, updated_at:new Date().toISOString()};
+      if (current.doc || out.doc) body.doc = out.doc;
+      const rows = out.raw_text || keep
+        ? await rt.api(path, {method:'PATCH', prefer:'return=representation', body})
         : await rt.api(path, {method:'DELETE', prefer:'return=representation'});
-      if (Array.isArray(rows) && rows.length) return {row:next.length ? one(rows) : null};
+      if (Array.isArray(rows) && rows.length) return {row:out.raw_text || keep ? one(rows) : null};
     } catch (error) {
-      // Before 20261020051027 the database takes one line a day only (app_notes_work_line_check).
-      if (error?.status === 400 && next.length > 1) throw Object.assign(new Error('두 번째 줄부터는 서버 준비가 끝난 뒤 저장할 수 있어요. 지금은 하루 한 줄만 저장돼요.'), {code:'lines_not_ready'});
       if (current || error?.status !== 409) throw error;
     }
     current = await readWorkDay(day, rt);

@@ -54,6 +54,7 @@ on:
       - 'tests/note-secret.test.mjs'
       - 'tests/note-tags-comments.test.mjs'
       - 'tests/memo-model.test.mjs'
+      - 'tests/memo-body.test.mjs'
       - 'tests/note-tags-edit.test.mjs'
       - 'tests/note-secret-server.test.mjs'
       - 'tests/origin-redirect.test.mjs'
@@ -151,6 +152,7 @@ on:
       - 'supabase/functions/_shared/meeting-draft-prompt.mjs'
       - 'tests/recording-removed.test.mjs'
       - 'tests/voice-model.test.mjs'
+      - 'tests/voice-put.test.mjs'
       - 'tests/phone-widget-write.test.mjs'
       - 'tests/phone-pull-refresh.test.mjs'
       - 'tests/phone-reopen.test.mjs'
@@ -158,6 +160,8 @@ on:
       - 'tests/family-notes-model.test.mjs'
       - 'tests/family-remind-model.test.mjs'
       - 'tests/resurface-model.test.mjs'
+      - 'tests/ed-grips-model.test.mjs'
+      - 'tests/app-gesture-model.test.mjs'
       - 'tests/lock-origin.test.mjs'
       - 'tests/note-pick.test.mjs'
       - 'tests/note-file-drop.test.mjs'
@@ -460,6 +464,7 @@ on:
       - 'tests/note-secret.test.mjs'
       - 'tests/note-tags-comments.test.mjs'
       - 'tests/memo-model.test.mjs'
+      - 'tests/memo-body.test.mjs'
       - 'tests/note-tags-edit.test.mjs'
       - 'tests/note-secret-server.test.mjs'
       - 'tests/origin-redirect.test.mjs'
@@ -548,6 +553,7 @@ on:
       - 'supabase/functions/_shared/meeting-draft-prompt.mjs'
       - 'tests/recording-removed.test.mjs'
       - 'tests/voice-model.test.mjs'
+      - 'tests/voice-put.test.mjs'
       - 'tests/phone-widget-write.test.mjs'
       - 'tests/phone-pull-refresh.test.mjs'
       - 'tests/phone-reopen.test.mjs'
@@ -555,6 +561,8 @@ on:
       - 'tests/family-notes-model.test.mjs'
       - 'tests/family-remind-model.test.mjs'
       - 'tests/resurface-model.test.mjs'
+      - 'tests/ed-grips-model.test.mjs'
+      - 'tests/app-gesture-model.test.mjs'
       - 'tests/lock-origin.test.mjs'
       - 'tests/note-pick.test.mjs'
       - 'tests/note-file-drop.test.mjs'
@@ -1063,7 +1071,7 @@ jobs:
       - name: Check board boxes are one kind (BOARD-칸한종류 기본값·카드 꾸미기·안내선)
         run: node --test tests/note-board-one-kind.test.mjs
       - name: Check note hashtags and memos (NOTE-읽생기아이디어, S69-94 NOTE-메모통일)
-        run: node --test tests/note-tags-comments.test.mjs tests/memo-model.test.mjs
+        run: node --test tests/note-tags-comments.test.mjs tests/memo-model.test.mjs tests/memo-body.test.mjs
       - name: Check note tag field add/remove on the text (S67-48)
         run: node --test tests/note-tags-edit.test.mjs
       - name: Check small popup width and title drag (UI-창잘림·끌어옮기기)
@@ -1146,6 +1154,9 @@ jobs:
       - name: Check home day fill (today photo row rules and cell count, reads and diary suggestion filters, shared parts)
         run: node --test tests/home-day-fill.test.mjs
 
+      - name: Check home fold cell pairing (HOME-줄마다두칸 요청 3949 — two cells per row, odd last is full width)
+        run: node --test tests/home-cells.test.mjs
+
       - name: Check repeat tracks model (HAB-홈 요청 4184 — due today n/m, streak, week counts, month grid, create form rules)
         run: node --test tests/repeat-model.test.mjs
 
@@ -1153,7 +1164,7 @@ jobs:
         run: node --test tests/habit-words.test.mjs
 
       - name: Check resurface model (READ-밑줄다시보기 요청 4214 — random three a day, same all day, 14-day seen, skip, one per source, small saved shape)
-        run: node --test tests/resurface-model.test.mjs
+        run: node --test tests/resurface-model.test.mjs tests/ed-grips-model.test.mjs tests/app-gesture-model.test.mjs
 
       - name: Check repeat exercise model (HAB-운동 요청 4184 — set volume, steps, recent exercises, trend, pace, week sums)
         run: node --test tests/repeat-exercise-model.test.mjs
@@ -1198,7 +1209,7 @@ jobs:
         run: node --test tests/mobile-tab-selection.test.mjs tests/menu-model.test.mjs tests/read-bar-model.test.mjs tests/fold-bottom-bar.test.mjs tests/blog-app-model.test.mjs tests/blog-store.test.mjs tests/org-biz-tabs.test.mjs tests/menu-home-prefs.test.mjs tests/record-backup-model.test.mjs tests/mcp-read-model.test.mjs tests/help-removed.test.mjs tests/app-download-guide-short.test.mjs
 
       - name: Check basket data and sequential file uploads
-        run: node --test tests/basket-data.test.mjs tests/note-day-value.test.mjs tests/note-props-model.test.mjs tests/note-calendar-key.test.mjs tests/upload-done-model.test.mjs tests/upload-done-open.test.mjs tests/basket-upload.test.mjs tests/paste-files.test.mjs tests/record-attach.test.mjs tests/basket-ocr-text.test.mjs tests/basket-ocr.test.mjs tests/basket-ocr-runtime.test.mjs tests/basket-classification.test.mjs tests/basket-link-records.test.mjs tests/basket-record-delete.test.mjs tests/basket-manual-link.test.mjs tests/basket-ai-summary.test.mjs tests/todo-radar-data.test.mjs tests/todo-feedback-model.test.mjs tests/basket-note-tasks.test.mjs tests/basket-kind-filter.test.mjs tests/basket-library-send.test.mjs tests/diary-data.test.mjs tests/journal-data.test.mjs tests/google-link.test.mjs tests/connect-note.test.mjs tests/journal-weekly.test.mjs tests/weekly-file-lines.test.mjs tests/journal-org-summary.test.mjs tests/journal-meeting-kinds.test.mjs tests/project-order.test.mjs tests/basket-file-docs.test.mjs tests/document-categories.test.mjs tests/basket-note-pin.test.mjs tests/update-requests.test.mjs tests/update-journal.test.mjs tests/task-files.test.mjs tests/task-note-files.test.mjs tests/file-actions.test.mjs tests/chip-no-ellipsis.test.mjs tests/color-swatch.test.mjs tests/grid-fr-guard.test.mjs tests/library-ai-fill.test.mjs tests/library-drop.test.mjs tests/open-window.test.mjs tests/quick-links.test.mjs tests/feed-model.test.mjs tests/call-row-tag.test.mjs tests/org-write-in.test.mjs tests/call-personal-screen.test.mjs tests/call-user-edit.test.mjs tests/project-trash-model.test.mjs tests/summary-part-unify.test.mjs tests/tg-sender-model.test.mjs tests/tg-day-model.test.mjs tests/tg-mark-model.test.mjs tests/ai-tone.test.mjs tests/quick-links-groups.test.mjs tests/tg-summary-edit-model.test.mjs
+        run: node --test tests/basket-data.test.mjs tests/note-day-value.test.mjs tests/note-props-model.test.mjs tests/note-calendar-key.test.mjs tests/upload-done-model.test.mjs tests/upload-done-open.test.mjs tests/basket-upload.test.mjs tests/paste-files.test.mjs tests/record-attach.test.mjs tests/basket-ocr-text.test.mjs tests/basket-ocr.test.mjs tests/basket-ocr-runtime.test.mjs tests/basket-classification.test.mjs tests/basket-link-records.test.mjs tests/basket-record-delete.test.mjs tests/basket-manual-link.test.mjs tests/basket-ai-summary.test.mjs tests/todo-radar-data.test.mjs tests/todo-feedback-model.test.mjs tests/basket-note-tasks.test.mjs tests/basket-kind-filter.test.mjs tests/basket-library-send.test.mjs tests/diary-data.test.mjs tests/journal-data.test.mjs tests/day-lines-model.test.mjs tests/google-link.test.mjs tests/connect-note.test.mjs tests/journal-weekly.test.mjs tests/weekly-file-lines.test.mjs tests/journal-org-summary.test.mjs tests/journal-meeting-kinds.test.mjs tests/project-order.test.mjs tests/basket-file-docs.test.mjs tests/document-categories.test.mjs tests/basket-note-pin.test.mjs tests/update-requests.test.mjs tests/update-journal.test.mjs tests/task-files.test.mjs tests/task-note-files.test.mjs tests/file-actions.test.mjs tests/chip-no-ellipsis.test.mjs tests/color-swatch.test.mjs tests/grid-fr-guard.test.mjs tests/library-ai-fill.test.mjs tests/library-drop.test.mjs tests/open-window.test.mjs tests/quick-links.test.mjs tests/feed-model.test.mjs tests/call-row-tag.test.mjs tests/org-write-in.test.mjs tests/call-personal-screen.test.mjs tests/call-user-edit.test.mjs tests/project-trash-model.test.mjs tests/summary-part-unify.test.mjs tests/tg-sender-model.test.mjs tests/tg-day-model.test.mjs tests/tg-mark-model.test.mjs tests/ai-tone.test.mjs tests/quick-links-groups.test.mjs tests/tg-summary-edit-model.test.mjs
 
       - name: TG-방고정 텔레그램 방 고정 칸 규칙·고정 읽기쓰기·메뉴 문구
         run: node --test tests/tg-room-pin.test.mjs
@@ -1314,6 +1325,9 @@ jobs:
 
       - name: Voice day record (REC-말로남기기 요청 4213 — 넣을 곳 셋·첫머리 낱말·하루 기록 줄·폰 앱 받아쓰기 다리 글, 앱은 녹음하지 않음)
         run: node --test tests/voice-model.test.mjs
+
+      - name: Voice into day record (DAYFIX3 — 홈 '오늘 한 일'과 같은 한 길로 한 줄 더하기·그 줄만 되돌리기)
+        run: node --test tests/voice-put.test.mjs
 
       - name: Laptop recording discard and undo (버리기·되돌리기, owner check·other people's recording refused)
         run: node --test tests/meeting-recording-discard.test.mjs
