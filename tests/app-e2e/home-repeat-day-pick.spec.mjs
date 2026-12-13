@@ -151,7 +151,7 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     await expect(num(0, 'protein_g')).toHaveValue('12');
     await expect(num(0, 'fat_g')).toHaveValue('4');
     await expect(meal.locator('[data-meal-total]')).toHaveText('오늘 230kcal · 탄 34 · 단 14 · 지 5g');
-    await expect(chip(page, '식사')).toContainText('230kcal');
+    await expect(chip(page, '식사')).not.toContainText('230kcal'); // 칩에는 값 글자 없음(요청 4312) — 값은 연 칸에서
     await expect.poll(() => f.state.entries.find(e => e.id === 't1')?.data.items[0]).toMatchObject({ name: '가상 국밥', kcal: 200, carb_g: 30, protein_g: 12, fat_g: 4, ref: 'D002' });
     // 양을 바꾸면 비례.
     await meal.locator('[data-meal-item="0"] [data-meal-k="amount"]').selectOption('½인분');
