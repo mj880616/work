@@ -54,7 +54,7 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     await expect(panel(page).locator('[data-ex-set="0"] [data-ex-kg]')).toHaveValue('67.5');
     await expect.poll(() => f.state.entries.find(e => e.day === TODAY)?.data.sets[0].kg).toBe(67.5);
     expect(writes(f.state, 'app_repeat_entries').length).toBe(before + 1);
-    await expect(chip(page, '웨이트')).toContainText('1종목');
+    await expect(chip(page, '웨이트')).not.toContainText('1종목'); // 칩에는 값 글자 없음(요청 4312) — 값은 연 칸에서
     // RC6-01: 같은 줄 단추(‒＋·✕)는 폭이 같다 — 좁은 폭에서 ✕만 줄어들지 않는다(검증 발견).
     const btnW = await panel(page).locator('[data-ex-set="0"]').evaluate(row => [...row.querySelectorAll('button')].map(b => Math.round(b.getBoundingClientRect().width)));
     expect(new Set(btnW).size, `세트 줄 단추 폭 ${btnW.join(',')}`).toBe(1);
@@ -103,7 +103,7 @@ test('412: 달리기 — 거리·시간 두 칸이 맞으면 저장, 페이스�
   await row.locator('[data-ex-time]').press('Enter');
   await expect.poll(() => writes(f.state, 'app_repeat_entries').at(-1)?.body).toMatchObject({ kind: 'distance', data: { sport: 'run', meters: 5020, seconds: 1684 } });
   await expect(panel(page).locator('[data-ex-run] [data-ex-pace]')).toHaveText(`5'35"/km`);
-  await expect(chip(page, '달리기')).toContainText('5.02km');
+  await expect(chip(page, '달리기')).not.toContainText('5.02km'); // 칩에는 값 글자 없음(요청 4312) — 값은 연 칸에서
   // 칸이 하단바에 가리지 않는다.
   const box = await panel(page).boundingBox(), tabs = await page.locator('.mobile-tabs').boundingBox();
   expect(box.y + box.height).toBeLessThanOrEqual(tabs.y + 1);
