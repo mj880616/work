@@ -45,7 +45,7 @@
 #appView #homeView .journal-line-row{ display:flex; align-items:flex-end; gap:8px; }
 #appView #homeView .journal-line textarea{ flex:1; box-sizing:border-box; min-width:0; min-height:var(--ds-control-height); margin:0; resize:none; font-size:var(--ds-text-read); line-height:1.5; color:var(--kptu-ink); }
 #appView #homeView .journal-line textarea[aria-invalid="true"]{ border-color:var(--kptu-danger); }
-#appView #homeView .journal-line-row button{ flex:0 0 auto; min-height:var(--ds-control-height); }
+#appView #homeView .journal-line-row button:not(.icon-btn){ flex:0 0 auto; min-height:var(--ds-control-height); }
 #appView #homeView .journal-line-meta{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; }
 #appView #homeView .journal-line-meta small{ color:var(--kptu-muted); font-size:var(--ds-text-meta); font-variant-numeric:tabular-nums; }
 #appView #homeView .journal-line-meta small.over{ color:var(--kptu-danger); }
@@ -1173,6 +1173,5 @@
 #appView #homeView .journal-line-body{ display:block; min-width:0; overflow-wrap:anywhere; }
 #appView #homeView .journal-line-body.kptu-clamp:not(.is-open){ display:-webkit-box; }
 #appView #homeView .journal-line-item:not([data-editing]):has(.journal-line-body.is-open){ align-items:flex-start; }
-#appView #homeView .journal-line-row button.icon-btn[data-journal-add-photo]{ flex:0 0 auto; width:var(--ds-compact-height); height:var(--ds-compact-height); min-height:var(--ds-compact-height); border:0; background:transparent; color:var(--kptu-muted); }
-@media(hover:hover){ #appView #homeView .journal-line-row button.icon-btn[data-journal-add-photo]:not(:disabled):hover{ color:var(--kptu-ink); background:var(--kptu-surface-subtle); } }
+#appView #homeView .journal-line-row button.icon-btn[data-journal-add-photo]{ flex:0 0 auto; color:var(--kptu-muted); } /* 모양(32px·테두리 없음)은 공용 icon-btn(UI-버튼6가지) */
 #appView #homeView .journal-line-text{ min-width:0; }

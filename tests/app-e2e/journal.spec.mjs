@@ -6506,7 +6506,7 @@ for(const width of [412,884,1280]){
   const photo=row.locator('[data-journal-add-photo]'),save=row.locator('[data-journal-save]');
   await expect(photo).toHaveAttribute('aria-label','사진');
   await expect(photo.locator('svg')).toHaveCount(1);
-  expect(await photo.evaluate(el=>getComputedStyle(el).borderTopWidth)).toBe('0px');
+  expect(await photo.evaluate(el=>getComputedStyle(el).borderTopColor)).toBe('rgba(0, 0, 0, 0)'); // 공용 icon-btn: 테두리 안 보임
   const pb=await photo.boundingBox(),sb=await save.boundingBox(),ib=await row.locator('textarea').boundingBox();
   expect(pb.x).toBeLessThan(sb.x);expect(sb.x+sb.width).toBeGreaterThan(ib.x+ib.width);
   expect(Math.abs((pb.y+pb.height)-(ib.y+ib.height))).toBeLessThan(8); // 입력칸 아래 맞춤
