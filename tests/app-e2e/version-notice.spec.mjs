@@ -87,8 +87,17 @@ test('equal version has no notice; newer version appears after visibility change
 // (전에는 그 한 번의 답을 탭이 살아 있는 내내 써서, 폰 앱처럼 오래 켜 둔 화면에는 새 판 안내가 끝내 뜨지 않았다).
 test('operator check that failed at open is asked again when a newer version appears',async({page})=>{
   const featuresDown={on:true};
+  // STAB108: 운영자 판정 물음(app_my_features)이 서버(시험 쪽 응답기)에서 끝났는지 센다. 새 판을 처음 본 뒤 그 물음이 실패로 끝나기 전에 응답기를 '정상'으로 바꾸면
+  // 시험이 말하려는 상황(열 때 실패 → 나중에 정상)이 아니라 물음 응답이 뒤바뀌는 상황이 된다(CI에서 가끔 안내가 안 뜸). 실패 응답이 끝난 것을 보고 바꾼다.
+  const feat={started:0,ended:0};
+  page.on('request',r=>{if(r.url().includes('/rpc/app_my_features'))feat.started++});
+  page.on('requestfinished',r=>{if(r.url().includes('/rpc/app_my_features'))feat.ended++});
+  page.on('requestfailed',r=>{if(r.url().includes('/rpc/app_my_features'))feat.ended++});
   await boot(page,{featuresDown});await page.clock.install();
-  await response(page,current+1);const first=page.waitForResponse(origin+'/app/index.html');await visible(page);await first;await settled(page);
+  await response(page,current+1);const asked=feat.started;const first=page.waitForResponse(origin+'/app/index.html');await visible(page);await first;await settled(page);
+  await expect.poll(()=>feat.started>asked,{message:'새 판을 처음 보고 운영자 판정을 물었다'}).toBe(true);
+  await expect.poll(()=>feat.started===feat.ended,{message:'그 물음이 실패 응답으로 끝났다'}).toBe(true);
+  await page.evaluate(()=>0); // 화면 쪽이 그 실패 응답을 받아 처리할 틈(왕복 한 번)
   await expect(notice(page)).toHaveCount(0);
   featuresDown.on=false;
   await advance(page,CHECK_GAP);await visible(page);
