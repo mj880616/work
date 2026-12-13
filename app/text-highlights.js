@@ -443,7 +443,7 @@ function setMemoLineOpen(line, on) {
   if (!id || !m) return;
   const root = line.shadowRoot || line.attachShadow({mode: 'open'});
   if (on) {
-    root.innerHTML = `<style>${SHADOW_CSS}</style><button type="button" class="more" data-hl-memo-more aria-haspopup="true" aria-label="메모 메뉴">⋯</button><div class="b">${memoBodyHtml(m.body, esc, {cls: 'memo-th-link', pcls: 'mb'})}</div>`;
+    root.innerHTML = `<style>${SHADOW_CSS}</style><button type="button" class="more" data-hl-memo-more aria-haspopup="true" aria-label="메모 메뉴"><span class="more-dots" aria-hidden="true">⋯</span></button><div class="b">${memoBodyHtml(m.body, esc, {cls: 'memo-th-link', pcls: 'mb'})}</div>`;
     root.querySelectorAll('a').forEach(a => a.removeAttribute('class'));
     openMemoIds.add(id);
   } else { root.replaceChildren(); openMemoIds.delete(id); }
