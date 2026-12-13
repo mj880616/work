@@ -6437,7 +6437,7 @@ for(const width of [412,884,1280]){
   await expect(lineTexts(page)).toHaveText(['가짜 일기 첫 문단 고침','가짜 둘째 문단','홈에서 쓴 가짜 줄']);
   // 홈 [사진]: 그날 하루 기록에 사진을 넣는다.
   const photo=page.locator('#journalRoot [data-journal-add-photo]');
-  await expect(photo).toBeVisible();await expect(photo).toHaveText('사진');
+  await expect(photo).toBeVisible();await expect(photo).toHaveAttribute('aria-label','사진');await expect(photo.locator('svg')).toHaveCount(1);
   const chooser=page.waitForEvent('filechooser');await photo.click();
   await (await chooser).setFiles({name:'a.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64')});
   await expect(page.locator('#journalRoot [data-journal-line-status]')).toHaveText('하루 기록에 사진 1장 넣었어요.');
@@ -6470,3 +6470,82 @@ test('DAY-합치기: 하루 기록이 없는 날 홈 [사진]은 사진 자리 �
  expect(made.raw_text).toBe('');expect(made.attachments).toHaveLength(1);
  await expect(items(page)).toHaveCount(0);
 });
+
+// HOMEFOLD(명진 "홈에서는 접혀있는 걸 기본으로" · "사진은 이모티콘으로 / 저장 맨 우측" · "입력칸은 안잠궈"): 홈 오늘 한 일.
+// ① 긴 줄은 처음부터 한 줄 높이(말줄임), 누르면 그 자리에서 펼침·다시 누르면 접힘, 짧은 줄은 그대로(누르면 수정 칸). 펼침 상태는 저장하지 않는다.
+// ② 입력칸 오른쪽 단추 차례 = [📷(아이콘, 테두리 없음)] → [저장](맨 오른쪽). ③ 하루 기록이 잠겨 있어도 입력·사진·저장은 켜져 있고, 줄 목록만 잠김으로 가려진다.
+const LONG='가짜 긴 문단입니다 '.repeat(40).trim();
+for(const width of [412,884,1280]){
+ test(`HOMEFOLD: 긴 줄은 접힌 채 시작, 누르면 펼침·다시 누르면 접힘, 짧은 줄은 수정 칸, 단추 차례 📷→저장 ${width}`,async({page})=>{
+  const f=await fixture(page,{width});
+  f.rows.push({id:'dd6',workspace_id:'w',kind:'diary',title:null,journal_day:'2026-10-06',raw_text:`${LONG}\n짧은 줄`,occurred_at:at,created_at:at,updated_at:'2026-10-06T00:50:00Z',archived_at:null,ai_export_allowed:true,attachments:[],metadata:{}});
+  await openJournal(page,width);
+  const longBody=page.locator('#journalRoot [data-journal-lines] .journal-line-body').first();
+  await expect(items(page)).toHaveCount(2);
+  // 처음부터 접힌 모양: 한 줄 높이(글줄 하나) — 펼치기 전에 이미 잘려 있다.
+  const lh=await longBody.evaluate(el=>parseFloat(getComputedStyle(el).lineHeight));
+  const shut=(await longBody.boundingBox()).height;
+  expect(shut).toBeLessThan(lh*1.5);
+  expect(await longBody.evaluate(el=>el.scrollHeight>el.clientHeight+1)).toBe(true);
+  // 누르면 그 자리에서 펼침(수정 칸은 열리지 않음), 다시 누르면 접힘.
+  await lineTexts(page).first().click();
+  await expect(longBody).toHaveClass(/is-open/);
+  await expect(page.locator('#journalRoot [data-journal-edit-input]')).toHaveCount(0);
+  expect((await longBody.boundingBox()).height).toBeGreaterThan(shut*2);
+  await lineTexts(page).first().click();
+  await expect(longBody).not.toHaveClass(/is-open/);
+  expect((await longBody.boundingBox()).height).toBeLessThan(lh*1.5);
+  // 짧은 줄은 예전처럼 누르면 수정 칸.
+  await lineTexts(page).nth(1).click();
+  await expect(page.locator('#journalRoot [data-journal-edit-input]')).toHaveValue('짧은 줄');
+  await page.locator('#journalRoot [data-journal-edit-cancel]').click();
+  // 단추 차례: 입력칸 → 📷 → 저장(맨 오른쪽). 📷는 테두리 없는 아이콘 단추.
+  const row=page.locator('#journalRoot .journal-line-row');
+  const names=await row.evaluate(el=>[...el.children].filter(c=>c.tagName!=='INPUT').map(c=>c.tagName==='TEXTAREA'?'input':c.hasAttribute('data-journal-add-photo')?'photo':c.hasAttribute('data-journal-save')?'save':'?'));
+  expect(names).toEqual(['input','photo','save']);
+  const photo=row.locator('[data-journal-add-photo]'),save=row.locator('[data-journal-save]');
+  await expect(photo).toHaveAttribute('aria-label','사진');
+  await expect(photo.locator('svg')).toHaveCount(1);
+  expect(await photo.evaluate(el=>getComputedStyle(el).borderTopWidth)).toBe('0px');
+  const pb=await photo.boundingBox(),sb=await save.boundingBox(),ib=await row.locator('textarea').boundingBox();
+  expect(pb.x).toBeLessThan(sb.x);expect(sb.x+sb.width).toBeGreaterThan(ib.x+ib.width);
+  expect(Math.abs((pb.y+pb.height)-(ib.y+ib.height))).toBeLessThan(8); // 입력칸 아래 맞춤
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(f.errors.filter(e=>!/400|404|429|500|503/.test(e))).toEqual([]);
+ });
+}
+
+for(const width of [412,1280]){
+ test(`HOMEFOLD: 하루 기록이 잠겨 있어도 입력·사진·저장은 되고 줄 목록은 잠긴 채(방금 쓴 줄도 안 보임) ${width}`,async({page})=>{
+  const routes=async()=>{
+   await page.route(u=>u.origin===SB&&u.pathname.startsWith('/rest/v1/rpc/app_lock_'),r=>{
+    const name=new URL(r.request().url()).pathname.split('/').pop();
+    if(name==='app_lock_read')return r.fulfill({json:{has_pin:true,features:['diary'],relock:'5m',left:5,blocked_until:null}});
+    if(name==='app_lock_note_folders')return r.fulfill({json:{folders:[],covered:[],top_names:[]}});
+    return r.fulfill({status:404,body:''});
+   });
+  };
+  const f=await fixture(page,{width,beforeLoad:routes});
+  f.rows.push({id:'dd6',workspace_id:'w',kind:'diary',title:null,journal_day:'2026-10-06',raw_text:'가짜 잠긴 첫 문단',occurred_at:at,created_at:at,updated_at:'2026-10-06T00:50:00Z',archived_at:null,ai_export_allowed:true,attachments:[],metadata:{}});
+  await openJournal(page,width);
+  const input=page.locator('#journalRoot [data-journal-input]');
+  // 줄 목록은 잠김 한 줄 + [풀기](기존 그대로), 글은 그리지 않는다. 입력칸·[📷]·[저장]은 켜져 있다.
+  await expect(page.locator('#journalRoot [data-journal-lines-locked][data-lock-here="diary"]')).toBeVisible();
+  await expect(page.locator('#journalRoot [data-journal-lines]')).not.toContainText('가짜 잠긴 첫 문단');
+  await expect(input).toBeEnabled();
+  await expect(page.locator('#journalRoot [data-journal-add-photo]')).toBeEnabled();
+  await expect(page.locator('#journalRoot [data-journal-save]')).toBeEnabled();
+  // 입력칸을 누르면 커서가 들어간다.
+  await input.click();
+  expect(await input.evaluate(el=>document.activeElement===el)).toBe(true);
+  // 더하기: 같은 저장 길(하루 기록 글 끝에 한 줄) — 잠금은 풀지 않고, 알림만 '더했어요', 줄 목록은 잠긴 채.
+  await input.fill('잠겨 있어도 더한 가짜 줄');await input.press('Enter');
+  await expect(page.locator('#journalRoot [data-journal-line-status]')).toHaveText('하루 기록에 더했어요.');
+  expect(work(f,'2026-10-06').raw_text).toBe('가짜 잠긴 첫 문단\n잠겨 있어도 더한 가짜 줄');
+  expect(f.rows.filter(r=>r.kind==='diary'&&r.journal_day==='2026-10-06')).toHaveLength(1);
+  await expect(page.locator('#journalRoot [data-journal-lines-locked]')).toBeVisible();
+  await expect(page.locator('#journalRoot [data-journal-lines]')).not.toContainText('잠겨 있어도 더한 가짜 줄');
+  await expect(input).toHaveValue('');
+  expect(f.errors.filter(e=>!/400|404|429|500|503/.test(e))).toEqual([]);
+ });
+}
