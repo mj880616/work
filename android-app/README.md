@@ -105,6 +105,14 @@
 - 웹 브라우저(앱이 아닌 곳)는 시스템 제스처를 막을 수 없다. 웹 쪽은 `KPTUAndroid` 사용자 에이전트가 있을 때만 알린다(`app/app-gesture.js`).
 - 권한·네트워크·저장 변경 없음.
 
+## 사진 선택기로 고르고 폰 사진 번호만 돌려주기 (0.5.53, PHOTOPICK — 요청 #4379 ②)
+
+- 웹 파일 고르기(`input file`)로 받은 사진은 웹이 폰 사진첩 최근 사진을 이름·크기로 훑어 같은 사진을 찾아야 했다(옛 사진은 못 찾아 서버에 다시 올림). 이제 웹이 `photos:pick:{"max":n,"video":bool}`(max 1~30)을 보내면 앱이 안드로이드 사진 선택기(`ActivityResultContracts.PickMultipleVisualMedia`)를 열고, 고른 사진을 사진첩(사진 메뉴 '폰 사진'과 같은 목록)에서 찾아 `photos:picked:{"ok","items":[사진 메뉴 목록 한 장과 같은 모양],"missing":n,"cancel"?,"error"}`로 돌려준다.
+- `items[].id`는 사진 메뉴 `page`의 번호와 같은 체계(MediaStore 번호)라 웹은 기존 폰 사진 칸(`__phone` 가로채기)으로 미리보기를 그린다. 사진 바이트는 웹·서버로 보내지 않는다. 사진첩에서 못 찾은 사진(접근 허용이 '고른 사진만'인데 그 밖, 클라우드 사진)은 `missing` 개수로만 알린다. 고르지 않고 닫으면 `cancel:true`.
+- 찾는 순서(`PhotoPickRules.match`, JVM 시험 `PhotoPickTest`): 선택기 주소의 번호(이름·크기가 맞을 때) → 이름·크기 → 이름 + 찍은 시각 → 크기 + 찍은 시각. 주소로는 이름·크기·찍은 시각만 읽는다.
+- `error`: `none`(사진 접근 허용 없음 — 웹은 예전 파일 고르기 길로) · `busy`(이미 고르는 중) · `bad`(요청 모양) · `failed`. 상태 글에 `"pick":true`를 더해 웹이 이 기능을 아는 앱인지 안다(0.5.52 이하는 없음 → 웹은 예전 길).
+- 새 권한 없음(선택기는 고른 사진만 잠깐 읽게 해 준다). 플레이 판은 '폰 사진'이 없어 이 기능도 없다(`off`).
+
 ## 뒤에서 올리기 (APP-뒤에서올리기 1단계, 다음 판)
 
 - 웹 화면이 고른 사진·파일을 앱에 넘기면 앱이 뒤에서 끝까지 올린다(다른 앱으로 가도·앱을 닫아도·인터넷이 잠깐 끊겨도). 1단계 대상은 사업 보고 사진·회의자료(`kinds`의 `meeting`). 설계·보안 근거는 `docs/design/phone-widget-auth.md` 16절.
@@ -145,6 +153,7 @@
 | `app/src/main/java/kr/or/kptu/work/ActionWidgets.kt` | 빠른 쓰기·한 칸 위젯 그리기, 한 칸 기능 고르기 창, [사진] 고르기·카메라 |
 | `app/src/main/java/kr/or/kptu/work/MiniJson.kt` | 응답 JSON 읽기(JVM 시험용, org.json 대신) |
 | `app/src/main/java/kr/or/kptu/work/PhoneMediaRules.kt`, `PhoneMedia.kt` | 사진 메뉴 폰 사진(주소·열쇠·권한·정렬·쪽·JSON 규칙은 JVM 시험 대상, MediaStore 읽기·그림·폰 휴지통) |
+| `app/src/main/java/kr/or/kptu/work/PhotoPickRules.kt` | 사진 선택기로 고른 사진 → 사진첩 번호 찾기·다리 답 모양(JVM 시험 `PhotoPickTest`, 0.5.53) |
 | `app/src/test/…/ShellRulesTest.kt` | 규칙 단위 시험 |
 | `app/src/test/…/UpdateRulesTest.kt` | 앱 스스로 업데이트 단위 시험(허용 주소·넘김·크기·서명 비교·실패 시 브라우저 길·토큰 없음) |
 | `app/src/test/…/Widget*Test.kt`, `MiniJsonTest.kt` | 위젯 단위 시험(Origin 전송, 표시·저장 순서·실패 종류·주소 목록·로그 없음) |
