@@ -43,8 +43,8 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&l
 // 그날 사진 목록 읽기(일기 화면과 같은 함수들). 무거운 모듈은 처음 필요할 때 부른다(홈 첫 화면을 늦추지 않게).
 let kitFlight = null;
 const kit = () => (kitFlight ||= Promise.all([import('./diary-onedrive.js'), import('./diary-data.js'), import('./phone-photos.js'),
-  import('./time-photos-model.mjs'), import('./photo-sources-device.js'), import('./phone-folders-sync.js')])
-  .then(([od, diary, phone, time, sources, folders]) => ({od, diary, phone, time, sources, folders}))
+  import('./time-photos-model.mjs'), import('./photo-sources-device.js'), import('./phone-folders-sync.js'), import('./photo-taken-model.mjs')])
+  .then(([od, diary, phone, time, sources, folders, taken]) => ({od, diary, phone, time, sources, folders, taken}))
   .catch(error => { kitFlight = null; throw error; }));
 
 // HOME-오늘사진빨리 ①(2026-11-10 명진 요청): 예전에는 앱을 켠 직후 홈에 2초 머문 뒤에야 읽기 시작했다. 이제 홈을 그릴 때 바로 읽고,
@@ -100,13 +100,15 @@ async function odMonth(k, rt, year, month, alive) {
   return {data:await kept(`${k.diary.ownerScope(rt)}:${year}-${month}`, () => k.od.odPhotos(rt, year, month))};
 }
 // → {items, starred:Set<'source:key'>, odPending} 또는 null(홈을 떠나 멈춤). 한 출처를 못 읽어도 나머지는 보인다.
+// TODAYPHOTO(요청 #4377): '오늘 사진' = 그날 찍은 사진. 하루 기록에 넣은 사진 중 찍은 때(첨부 칸 taken_at)가 다른 날인 것은 뺀다
+// (식사 기록·하루 기록에 옛 사진을 넣어도 그날 사진으로 세지 않음). 찍은 때를 모르는 첨부(옛 첨부)는 지금처럼 보인다. 판정은 photo-taken-model.mjs 한 곳.
 // HOME-오늘사진빨리 ③: 받는 대로 그린다 — 일기 사진·폰 사진·별표가 원드라이브보다 먼저 오면 onPart로 먼저 넘긴다.
 export async function readDayPhotos(day, rt, {alive = onHome, onPart = () => {}, diary = true} = {}) {
   if (!alive()) return null;
   const k = await kit();
   if (!alive()) return null;
   const year = Number(day.slice(0, 4)), month = Number(day.slice(5, 7)) - 1;
-  const build = (row, phone, stars, od) => ({items:k.od.dayItems(day, row, od).concat(k.time.phoneDayItems(phone, day, od?.days?.[day] || [])),
+  const build = (row, phone, stars, od) => ({items:k.od.dayItems(day, k.taken.rowTakenOn(row, day), od).concat(k.time.phoneDayItems(phone, day, od?.days?.[day] || [])),
     starred:new Set(stars.map(s => k.od.starKey(s.source, s.item_key)))});
   let odDone = false;
   const local = Promise.all([
