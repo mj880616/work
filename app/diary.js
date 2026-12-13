@@ -9,7 +9,7 @@ import {seoulParts, seoulDate, addSeoulDays, seoulDateKey, formatSeoulTime} from
 import {readDiaryMonth, readDiaryDay, createDiary, saveDiaryText, removeDiaryPhoto, removeDiaryPhotos, moveDiaryDay, pruneDiaryPhotos, dropEmptyDiary, uploadDiaryPhoto, shrinkPhoto, diaryUploadText, photoElement,
   diaryPhotos, diaryText, takeRequestedDay, takeRequestedWrite, todayKey, ownerScope, validateDiaryText, DIARY_MAX_PHOTOS, DIARY_COMMENT_MAX,
   photoComments, cleanComments, saveDiaryComments, diaryPhotoUrl, bodyPhotoIds, HOLD_TEXT} from './diary-data.js';
-import {SIZE_BUTTONS, WIDE_QUERY, paintGrid, paintButtons, changeCols, attachPinch} from './photo-grid-size.js';
+import {SIZE_BUTTONS, WIDE_QUERY, currentCols, isWide, paintGrid, paintButtons, changeCols, attachPinch} from './photo-grid-size.js';
 import {putBack, stripFailText} from './photo-viewer-model.mjs';
 import {pairUp, twinCopies, localFirst} from './photo-sources-model.mjs';
 import {splitPictures} from './picture-file.mjs';
@@ -392,7 +392,12 @@ let dayCopies = new Map();
 const copiesFor = (day, list) => (phoneDay.day === day && phoneDay.state === 'ready' ? twinCopies(pairUp(phoneDay.items.filter(it => it.day === day), list.filter(it => it.kind === 'od').map(it => ({...it, video:!!it.video})))) : new Map());
 const viewSrc = item => localFirst(item, dayCopies, {phone:!!phone.state?.()?.key})[0];
 // The day's photos: the ones uploaded here, then the OneDrive ones of the day, as one small square grid. [별표] keeps the starred ones.
+// 하루 기록 사진 그물: 처음 두 줄, [더 보기]로 두 줄씩. 펼친 줄 수는 이번 접속 동안 메모리에만(날마다 접힘이 기본, 기기 저장 없음).
+const DAY_ROWS = 2, MORE_ROWS = 2;
+const moreRows = new Map();
+let fitGrid = null;
 function renderPhotos() {
+  fitGrid = null;
   const host = detail.querySelector('[data-diary-photos]');
   if (!host || !selected) return;
   const row = rows.get(selected), all = dayItems(selected, row, odShown()).concat(phoneShown(selected));
@@ -413,8 +418,10 @@ function renderPhotos() {
   grid.className = 'diary-grid'; grid.dataset.diaryGrid = '';
   paintGrid(grid); attachPinch(grid, sizeChanged);
   grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', `사진 ${shown.length}장`);
-  shown.forEach((item, i) => {
-    const button = document.createElement('button');
+  const cells = new Map(); // 한 번 만든 칸은 줄 수·칸 수가 바뀌어도 그대로 다시 쓴다(받은 그림 유지)
+  const cellOf = i => {
+    if (cells.has(i)) return cells.get(i);
+    const item = shown[i], button = document.createElement('button');
     button.type = 'button'; button.className = 'diary-grid-item'; button.dataset.diaryOpen = String(i);
     const inDiary = inDiaryPhoto(item, row);
     button.setAttribute('aria-label', `사진 ${i + 1} 크게 보기${inDiary ? ', 하루 기록에 넣은 사진' : ''}${isStarred(item) ? ', 별표' : ''}`);
@@ -422,8 +429,27 @@ function renderPhotos() {
     if (inDiary) { const inMark = document.createElement('span'); inMark.className = 'diary-in-mark'; inMark.setAttribute('aria-hidden', 'true'); inMark.textContent = '하루 기록'; button.append(inMark); }
     const mark = document.createElement('span');
     mark.className = 'diary-star-mark'; mark.setAttribute('aria-hidden', 'true'); mark.textContent = '★'; mark.hidden = !isStarred(item);
-    button.append(mark); grid.append(button);
-  });
+    button.append(mark); cells.set(i, button); return button;
+  };
+  const moreKey = `${selected}|${source}`;
+  // 처음엔 두 줄만. 두 줄째 마지막 칸이 [더 보기 +남은 장 수]. 누르면 두 줄씩 늘고, 다 보이면 버튼이 없어진다.
+  const fit = () => {
+    if (!grid.isConnected && grid.dataset.fitted) return;
+    grid.dataset.fitted = '1';
+    const cap = (DAY_ROWS + (moreRows.get(moreKey) || 0)) * currentCols(isWide()), list = [];
+    if (shown.length <= cap) { for (let i = 0; i < shown.length; i++) list.push(cellOf(i)); }
+    else {
+      for (let i = 0; i < cap - 1; i++) list.push(cellOf(i));
+      const more = document.createElement('button');
+      more.type = 'button'; more.className = 'diary-grid-more'; more.dataset.diaryMore = '';
+      more.setAttribute('aria-label', `사진 ${shown.length - (cap - 1)}장 더 보기`);
+      more.innerHTML = `<span>더 보기</span><b>+${shown.length - (cap - 1)}</b>`;
+      list.push(more);
+    }
+    grid.replaceChildren(...list);
+    if (grid.isConnected) paintStarMarks(); // 접혀 있던 칸에 별표가 바뀌었을 수 있다
+  };
+  fit(); fitGrid = fit;
   host.replaceChildren(grid);
   paintButtons(detail);
   // One short line per uploaded photo that has a comment (the full-screen view shows it under the photo too).
@@ -439,11 +465,12 @@ function renderPhotos() {
   }
 }
 // 칸 수가 바뀌면 격자의 CSS 변수만 바꾼다(다시 그리지 않아 받은 그림·스크롤이 그대로).
-function sizeChanged() { paintGrid(detail.querySelector('[data-diary-grid]')); paintButtons(detail); }
+function sizeChanged() { paintGrid(detail.querySelector('[data-diary-grid]')); paintButtons(detail); fitGrid?.(); }
 // 폴드를 펼치거나 접으면(넓은 화면 ↔ 좁은 화면) CSS가 칸 수를 바꾸고, [－][＋]의 끝 단계 표시만 다시 맞춘다.
-globalThis.matchMedia?.(WIDE_QUERY)?.addEventListener?.('change', () => paintButtons(detail));
+globalThis.matchMedia?.(WIDE_QUERY)?.addEventListener?.('change', () => { paintButtons(detail); fitGrid?.(); });
 // A star changed: the marks on the grid and the full-screen view follow without rebuilding the grid (focus stays).
-function paintStars() {
+function paintStars() { paintStarMarks(); photoStripRefresh(); }
+function paintStarMarks() {
   detail.querySelectorAll('[data-diary-open]').forEach(button => {
     const i = Number(button.dataset.diaryOpen), item = shown[i];
     if (!item) return;
@@ -451,7 +478,6 @@ function paintStars() {
     const mark = button.querySelector('.diary-star-mark'); if (mark) mark.hidden = !on;
     button.setAttribute('aria-label', `사진 ${i + 1} 크게 보기${inDiaryPhoto(item, rows.get(selected)) ? ', 하루 기록에 넣은 사진' : ''}${on ? ', 별표' : ''}`);
   });
-  photoStripRefresh();
 }
 // ☆ saves at once (the server table is the only copy). A failed save puts the star back the way it was.
 async function toggleStar(item) {
@@ -1410,6 +1436,7 @@ root.addEventListener('click', event => {
   if (button.matches('[data-diary-detail-close]')) return closeDetail();
   if (button.matches('[data-diary-source]')) { source = button.dataset.diarySource; return renderDetail(); }
   if (button.matches('[data-photo-size]')) { if (changeCols(Number(button.dataset.photoSize))) sizeChanged(); return; }
+  if (button.matches('[data-diary-more]')) { const key = `${selected}|${source}`; moreRows.set(key, (moreRows.get(key) || 0) + MORE_ROWS); fitGrid?.(); return; }
   if (button.matches('[data-diary-open]')) return openViewer(Number(button.dataset.diaryOpen));
   if (button.matches('[data-od-link]')) return odLinkMenu.open(button);
   if (odSettings.click(button, odPanel)) return;
