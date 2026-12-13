@@ -77,6 +77,8 @@ test('412: 웨이트 — 새 종목은 [+종목] 이름 칸, 줄 [삭제]는 휴
   expect(f.state.entries.find(e => e.day === TODAY).data.sets).toEqual([{ kg: 20, reps: 10 }]);
   await expect(panel(page).locator('[data-ex-pick][aria-pressed="true"]')).toHaveText('벤치프레스');
   // 삭제 = 휴지통(deleted_at), 지우기 요청 없음, [되돌리기]로 돌아옴.
+  // 저장 응답이 와서 화면 줄이 임시(tmp-) 항목에서 실제 항목으로 바뀐 뒤에만 누른다(임시 항목의 삭제 누름은 앱이 무시한다).
+  await expect(panel(page).locator('[data-ex-trash]:not([data-ex-trash^="tmp-"])')).toHaveCount(1);
   await panel(page).locator('[data-ex-trash]').click();
   await expect.poll(() => f.state.entries.find(e => e.data.exercise === '벤치프레스')?.deleted_at).toBeTruthy();
   expect(f.state.calls.filter(c => c.method === 'DELETE' && c.path.endsWith('app_repeat_entries'))).toEqual([]);
