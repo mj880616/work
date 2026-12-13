@@ -138,7 +138,7 @@ test('bad requests are refused before any AI call; signed-out callers get 401; t
     {kind:'meal_photo',image:'data:image/jpeg;base64,'+'A'.repeat(101)},
     {kind:'meal_photo',image:123},
   ]){const {handler,calls}=harness();await err(await post(handler,body),400,'invalid_request');assert.equal(calls.openai.length,0,JSON.stringify(body).slice(0,60));}
-  {const {handler,calls}=harness();await err(await post(handler,{kind:'meal_photo',image:jpeg(mp.MEAL_IMAGE_CHARS)}),413,'invalid_request');assert.equal(calls.openai.length,0);}
+  {const {handler,calls}=harness();await err(await post(handler,{kind:'meal_photo',image:jpeg(mp.MEAL_PHOTO_BODY_BYTES)}),413,'invalid_request');assert.equal(calls.openai.length,0);}
   // 다른 쓰임은 여전히 2KB 몸통(사진 쓰임이 넓힌 상한을 빌려 쓰지 못함).
   {const {handler,calls}=harness();const r=await post(handler,JSON.stringify({kind:'find_expand',text:'가',pad:'x'.repeat(5000)}));assert.ok([400,413].includes(r.status));assert.equal(calls.openai.length,0);}
   {const {handler,calls}=harness();assert.equal((await post(handler,{kind:'meal_photo',image:IMG},'stranger-token')).status,401);assert.equal(calls.openai.length,0);}
@@ -194,4 +194,39 @@ test('text input: bad names/extra fields are refused before any AI call, over th
    await err(await post(daily.handler,{kind:'meal_photo',name:'가상 국'}),429,'daily_limit');assert.equal(daily.calls.openai.length,0);}
   {const {handler}=harness({openai:()=>respond(answer({food:true,items:[{name:'가상 국',amount:'1',grams:1,kcal:4000,carb_g:1,protein_g:0,fat_g:0}]}))});
    await err(await post(handler,{kind:'meal_photo',name:'가상 국'}),502,'ai_invalid_response');}
+});
+
+// 요청 #4344: 사진 여러 장(1~4장)을 한 번의 AI 호출로. 같은 음식은 한 줄, 장수·합계 상한은 서버가 막는다.
+test('several pictures: one AI call with all pictures, same food merged to one line, caps enforced on the server',async()=>{
+  const A=jpeg(300),B=jpeg(400);
+  const ai={food:true,items:[
+    {name:'가상 볶음밥',amount:'1인분',grams:300,kcal:560,carb_g:80,protein_g:15,fat_g:18},
+    {name:'가상 국',amount:'1그릇',grams:250,kcal:60,carb_g:5,protein_g:4,fat_g:2},
+    {name:'가상  볶음밥',amount:'1인분',grams:300,kcal:560,carb_g:80,protein_g:15,fat_g:18},
+  ]};
+  const {handler,calls,db}=harness({openai:()=>respond(answer(ai))});
+  const res=await post(handler,{kind:'meal_photo',images:[A,B]});
+  assert.equal(res.status,200);
+  const body=await res.json();
+  assert.deepEqual(body.items.map(i=>i.name),['가상 볶음밥','가상 국']);
+  assert.equal(calls.openai.length,1,'one AI call for all pictures');
+  const o=calls.openai[0];
+  assert.deepEqual(o.input[1].content.map(c=>c.type),['input_text','input_image','input_image']);
+  assert.deepEqual(o.input[1].content.slice(1).map(c=>c.image_url),[A,B]);
+  const single=harness();await post(single.handler,{kind:'meal_photo',images:[A]});
+  assert.equal(o.max_output_tokens-single.calls.openai[0].max_output_tokens,mp.MEAL_PHOTO_MAX_OUTPUT_TOKENS_MULTI-mp.MEAL_PHOTO_MAX_OUTPUT_TOKENS,'more output room for several pictures');
+  assert.equal(db.app_ai_daily_usage[0].requests,1,'counted once');
+  // 한 장짜리 images 배열도 받는다. 옛 image 모양과 같은 결과(출력 상한은 한 장 그대로).
+  {const h=harness();assert.equal((await post(h.handler,{kind:'meal_photo',images:[A]})).status,200);assert.equal(h.calls.openai[0].max_output_tokens,single.calls.openai[0].max_output_tokens);}
+  // 거절: 0장·5장·섞인 칸·잘못된 장·합계 초과.
+  const five=[A,A,A,A,A];
+  for(const bad of [{images:[]},{images:five},{images:[A],image:A},{images:[A,'https://example.test/a.jpg']},{images:[A,123]},{images:'x'},{images:[A],workspace_id:WS}]){
+    const h=harness();await err(await post(h.handler,{kind:'meal_photo',...bad}),400,'invalid_request');assert.equal(h.calls.openai.length,0,JSON.stringify(bad).slice(0,50));
+  }
+  {const big=jpeg(232500);assert.ok(big.length*4>mp.MEAL_IMAGES_TOTAL_CHARS&&big.length*4<mp.MEAL_PHOTO_BODY_BYTES);const h=harness();await err(await post(h.handler,{kind:'meal_photo',images:[big,big,big,big]}),400,'invalid_request');assert.equal(h.calls.openai.length,0,'total chars cap');}
+  // 순수 함수.
+  assert.equal(mp.MEAL_IMAGES_MAX,4);
+  assert.deepEqual(mp.dedupeMealItems([{name:'가 나'},{name:'가나'},{name:'다'}]).map(i=>i.name),['가 나','다']);
+  assert.equal(mp.parseMealPhoto(JSON.stringify({food:true,items:Array.from({length:10},(_,i)=>({name:'음식'+i,amount:'1',grams:1,kcal:10,carb_g:2,protein_g:0,fat_g:0}))})),null,'10 lines is too many for one picture');
+  assert.equal(mp.parseMealPhoto(JSON.stringify({food:true,items:Array.from({length:10},(_,i)=>({name:'음식'+i,amount:'1',grams:1,kcal:10,carb_g:2,protein_g:0,fat_g:0}))}),mp.MEAL_ITEMS_MAX_MULTI).items.length,10);
 });
