@@ -3,7 +3,7 @@
 //   meal  = {slot:'breakfast'|'lunch'|'dinner'|'snack', items:[{name 1~40, amount? ≤20, kcal? 0~5000, carb_g?·protein_g?·fat_g? 0~1000, ref? 1~30}]} 15줄까지
 //   drink = {items:[{type:'beer'|'soju'|'wine'|'makgeolli'|'other', unit:'glass'|'bottle'|'can', n 0.5~50(0.5 단위)}]} 1~6줄
 // 숫자는 화면이 기록 줄에서 계산한다(합계·주간). 목표·연속·경고는 두지 않는다(음주는 합계만).
-import {addDays, weekStartOf} from './repeat-model.mjs';
+import {addDays, weekStartOf, MEAL_GOAL_KEYS, MEAL_GOAL_NAMES} from './repeat-model.mjs';
 
 export const SLOTS = Object.freeze([
   Object.freeze({id: 'breakfast', name: '아침'}), Object.freeze({id: 'lunch', name: '점심'}),
@@ -129,6 +129,28 @@ export function recentFoods(entries, beforeDay, n = RECENT_FOODS) {
   }
   return out;
 }
+// ---- MEALPHOTO(요청 4344) 하루 목표 대비: 홈 칸 '오늘' 줄·시트 주간 줄이 함께 쓰는 계산 한 곳. 성과 = 목표 대비 %(4314 결정). ----
+// goal = repeat-model.mjs mealGoalOf(track)(없으면 null). 칸마다 {key, name, cur, goal(없으면 null), pct(목표 대비 %, 없으면 null), over(넘김)}.
+export function goalProgress(totals, goal) {
+  return MEAL_GOAL_KEYS.map(key => {
+    const cur = num(totals?.[key]), g = Number(goal?.[key]) > 0 ? Number(goal[key]) : null;
+    return {key, name: MEAL_GOAL_NAMES[key], cur, goal: g, pct: g ? Math.round((cur / g) * 100) : null, over: !!g && cur > g};
+  });
+}
+export const hasGoal = goal => !!goal && MEAL_GOAL_KEYS.some(k => Number(goal[k]) > 0);
+// 칸 하나 글자: 'kcal 1,799 / 2,000'(목표 있음) · 'kcal 1,799'(없음) · '탄 199/250' · '탄 199g'.
+export function goalPartText(p) {
+  if (p.key === 'kcal') return p.goal ? `kcal ${fmtInt(p.cur)} / ${fmtInt(p.goal)}` : `kcal ${fmtInt(p.cur)}`;
+  return p.goal ? `${p.name} ${fmtG(p.cur)}/${fmtG(p.goal)}` : `${p.name} ${fmtG(p.cur)}g`;
+}
+// '오늘' 줄 글자: 목표가 없으면 지금 모양 그대로('오늘 1,850kcal · 탄 … g'), 있으면 'kcal 1,799 / 2,000 · 탄 199/250 · …'.
+export function dayGoalText(totals, goal) {
+  if (!hasGoal(goal)) return `오늘 ${totalText(totals)}`;
+  return `오늘 ${goalProgress(totals, goal).map(goalPartText).join(' · ')}`;
+}
+// 막대 폭(%) — 0~100으로 자른다(넘으면 가득 + 넘김 표시).
+export const goalBar = pct => Math.max(0, Math.min(100, Number(pct) || 0));
+
 // ---- MEALPHOTO 사진 가리키기: 기록 줄 photo 칸(서버 검사 private.app_repeat_photo_ok와 같은 모양) ----
 // 'ph' = 폰 사진첩 번호(폰 앱에서만 그림), 'att' = 하루 기록 첨부 '<노트 id>:<파일 id>', 'gd' = 내 사진 목록 사진(이번 화면은 그리지 않음).
 export const MEAL_PHOTO_REFS_MAX = 4;
@@ -156,6 +178,13 @@ export function weekMeal(entries, today) {
   for (const e of entries) if (e.day >= from && e.day <= to) days.set(e.day, (days.get(e.day) || 0) + mealTotals([e]).kcal);
   const total = [...days.values()].reduce((a, b) => a + b, 0);
   return {days: days.size, avg: days.size ? Math.round(total / days.size) : 0};
+}
+// 시트 주간 줄: '이번 주 3일 기록 · 하루 평균 1,850kcal'(+ kcal 목표가 있으면 ' · 목표 대비 93%'). 계산은 goalProgress 한 곳.
+export function weekMealText(w, goal) {
+  if (!w.days) return '이번 주 없음';
+  const base = `이번 주 ${w.days}일 기록 · 하루 평균 ${fmtInt(w.avg)}kcal`;
+  const k = goalProgress({kcal: w.avg}, goal)[0];
+  return k.goal ? `${base} · 목표 대비 ${k.pct}%` : base;
 }
 
 // ---- 음주 ----

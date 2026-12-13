@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {addDays, isoWeekday, weekStartOf, dueOn, lineCount, dailyStreak, filledWeeks, trackStat, chipValue, cadenceLabel, monthCells, shiftMonth,
-  trackDraft, checkValues, isDay} from '../app/repeat-model.mjs';
+  trackDraft, checkValues, isDay, cleanMealGoal, mealGoalOf} from '../app/repeat-model.mjs';
 
 const T = '2026-12-12'; // 토요일
 const set = (...days) => new Set(days);
@@ -100,4 +100,20 @@ test('음주는 기록만: 목표·연속 없음, 머리 n/m 밖, 만들기·고
     assert.deepEqual(trackDraft({name: '음주', shape: 'drink', cadence, perWeek: 2, weekdays: [5]}).value, {name: '음주', cadence: 'log', per_week: null, weekdays: null, fields: {}});
   // 식사는 기록만이 기본일 뿐 고를 수 있다(설계 2-2: 고정은 음주만).
   assert.equal(trackDraft({name: '식사', shape: 'meal', cadence: 'weekly_n', perWeek: 3}).value.cadence, 'weekly_n');
+});
+
+// MEALPHOTO(요청 #4344): 식사 하루 목표(fields.goal) — 서버 검사(private.app_repeat_goal_ok)와 같은 범위.
+test('식사 하루 목표: 빈 칸 = 그 목표 없음, 숫자만·범위 안, 식사 모양만 저장', () => {
+  assert.deepEqual(cleanMealGoal({kcal: '2,000', carb_g: '', protein_g: '90', fat_g: null}), {goal: {kcal: 2000, protein_g: 90}});
+  assert.deepEqual(cleanMealGoal({kcal: '', carb_g: ''}), {goal: null});
+  assert.match(cleanMealGoal({kcal: '0'}).error, /kcal/);
+  assert.match(cleanMealGoal({fat_g: '2001'}).error, /지/);
+  assert.match(cleanMealGoal({carb_g: 'abc'}).error, /탄/);
+  assert.deepEqual(trackDraft({name: '식사', shape: 'meal', fields: {goal: {kcal: '1800', fat_g: '55.55'}}}).value.fields, {goal: {kcal: 1800, fat_g: 55.6}});
+  assert.deepEqual(trackDraft({name: '식사', shape: 'meal', fields: {goal: {kcal: ''}}}).value.fields, {});
+  assert.deepEqual(trackDraft({name: '걷기', shape: 'check', fields: {goal: {kcal: '1800'}}}).value.fields, {});
+  assert.match(trackDraft({name: '식사', shape: 'meal', fields: {goal: {kcal: '99999'}}}).error, /하루 목표/);
+  assert.deepEqual(mealGoalOf({shape: 'meal', fields: {goal: {kcal: 2000, carb_g: 'x'}}}), {kcal: 2000});
+  assert.equal(mealGoalOf({shape: 'check', fields: {goal: {kcal: 2000}}}), null);
+  assert.equal(mealGoalOf({shape: 'meal', fields: {}}), null);
 });

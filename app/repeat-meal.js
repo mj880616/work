@@ -7,13 +7,14 @@
 //   요청 #4344: 줄은 ✕ 하나(글 [삭제] 없음, 마지막 줄 ✕ = 묶음 휴지통+되돌리기), 끼니마다 [+ 항목] 빈 줄(손 입력, AI 없음). 요청 4323: 줄마다 [저장](지금 바로 서버 저장 + 알림, 자동 저장은 그대로). 참고 표에 없는 이름+양은 같은 meal_photo 길의 글 입력으로 서버 AI가 추정(실패하면 '직접 넣기').
 //   AI에는 줄인 사진을 그 한 번의 계산에만 보낸다(서버에 남기지 않음). 실패하면 칸은 그대로 두고 일상어 한 줄.
 //   MEALPHOTO(요청 4344): 음식 줄이 생기면 그 사진도 기록 줄에 남긴다(repeat-meal-photos.js — 폰 사진은 번호만 가리키고, 그 밖은 하루 기록 사진 길).
-//   기록 줄 아래 작은 사진 칸 → 누르면 공용 크게 보기.
+//   기록 줄 아래 작은 사진 칸 → 누르면 공용 크게 보기. 하루 목표(식사 습관 설정 fields.goal)가 있으면 '오늘' 줄이 목표 대비(글 + 작은 막대, 넘김 경고색).
 // - 음주: 칩 한 번 = 종류·단위 칸 열기·닫기(다른 칩과 같은 규칙, ▾ 단추 없음). 칸 안 종류 칩 한 번 = 1잔 더하기 + 알림 [되돌리기](plusOne). 주간 합만(목표·연속·경고 없음).
 // - 저장은 챙길 것마다 한 줄로 차례대로(연타해도 누른 수만큼, 순서 그대로). 지우기는 휴지통만.
 import {SLOTS, DRINK_TYPES, DRINK_UNITS, MEAL_ITEMS_MAX, MEAL_PHOTOS_MAX, slotByHour, slotName, foodName, itemFromRef, cleanItems, editItem,
   amountOptions, parseAmount, amountText, AMOUNT_N_MAX, dedupeItems, slotTotalText, drinkRetag, nextDrinkUnit,
   mealTotals, totalText, recentFoods, weekMeal, fmtInt, fmtCount, drinkTypeName, drinkUnitName, drinkText, lastDrink, unitFor, drinkAdd,
-  weekDrink, weekDrinkText, chipExtraMd, photoRefs} from './repeat-meal-model.mjs';
+  weekDrink, weekDrinkText, chipExtraMd, goalProgress, hasGoal, goalPartText, goalBar, weekMealText, photoRefs} from './repeat-meal-model.mjs';
+import {mealGoalOf} from './repeat-model.mjs';
 import {picsHtml, keepPhotos, openPics, mountPics} from './repeat-meal-photos.js'; // MEALPHOTO(요청 4344): 식사 사진 남기기·그리기·크게 보기
 import {addEntry, updateEntry, trashEntry, restoreEntry, searchFood, mealPhoto, mealText, setEntryPhoto} from './repeat-data.js';
 import {notify} from './small-notice.js';
@@ -163,7 +164,18 @@ export function createMealDrink(ctx) {
       + chips + mine.map(mealEntryHtml).join('') + waiting
       + `<div class="hrp-meal-e-foot"><button type="button" class="row-act" data-meal-add>+ 항목</button></div>` + find
       + `<p class="hrp-meal-total" data-meal-slot-total>${esc(slotTotalText(s.slot, today))}</p>`
-      + `<p class="hrp-meal-total" data-meal-total>${esc(`오늘 ${totalText(mealTotals(today))}`)}</p>`;
+      + dayTotalHtml(t, today);
+  }
+  // '오늘' 줄: 목표가 없으면 지금 모양 그대로(글 한 줄), 있으면 칸마다 '현재/목표' + 작은 막대(목표 대비 %), 넘으면 경고색(data-over).
+  // 글자(textContent)는 repeat-meal-model.mjs dayGoalText와 같다. 목표가 있는지는 처음 그릴 때 정해져 모양이 바뀌지 않는다.
+  function dayTotalInner(t, list) {
+    const tot = mealTotals(list), goal = mealGoalOf(t);
+    if (!hasGoal(goal)) return esc(`오늘 ${totalText(tot)}`);
+    return '오늘 ' + goalProgress(tot, goal).map(p => `<span class="hrp-goal" data-goal-k="${p.key}"${p.over ? ' data-over title="목표 넘김"' : ''}>${esc(goalPartText(p))}${p.goal ? `<i class="hrp-goal-bar" style="--hrp-goal:${goalBar(p.pct)}%" aria-hidden="true"></i>` : ''}</span>`).join(' · ');
+  }
+  function dayTotalHtml(t, list) {
+    const goal = hasGoal(mealGoalOf(t));
+    return `<p class="hrp-meal-total${goal ? ' hrp-meal-goal' : ''}" data-meal-total${goal ? ' data-goal' : ''}>${dayTotalInner(t, list)}</p>`;
   }
   function resultsHtml(s) {
     if (!s.q) return '';
@@ -186,7 +198,7 @@ export function createMealDrink(ctx) {
         const old = row.querySelector('[data-meal-hint]'), next = tmp.firstElementChild;
         if (old && next) old.replaceWith(next); else if (old) old.remove(); else if (next) row.append(next);
       });
-      const tot = box.querySelector('[data-meal-total]'); if (tot) tot.textContent = `오늘 ${totalText(mealTotals(of(t.id, e.day)))}`;
+      const tot = box.querySelector('[data-meal-total]'); if (tot) tot.innerHTML = dayTotalInner(t, of(t.id, e.day));
       const stot = box.querySelector('[data-meal-slot-total]'); if (stot) stot.textContent = slotTotalText(st(t.id).slot, of(t.id, e.day));
     }
     ctx.chip(t.id);
@@ -381,7 +393,7 @@ export function createMealDrink(ctx) {
   }
   const chipText = (t, day) => chipExtraMd(t.shape, of(t.id, day));
   function sheetHtml(t, today) {
-    if (t.shape === 'meal') { const w = weekMeal(hist(t.id), today); return `<div class="hrp-ex-sum"><p class="hrp-mini" data-md-week>${esc(w.days ? `이번 주 ${w.days}일 기록 · 하루 평균 ${fmtInt(w.avg)}kcal` : '이번 주 없음')}</p></div>`; }
+    if (t.shape === 'meal') { const w = weekMeal(hist(t.id), today); return `<div class="hrp-ex-sum"><p class="hrp-mini" data-md-week>${esc(weekMealText(w, mealGoalOf(t)))}</p></div>`; }
     if (t.shape === 'drink') return `<div class="hrp-ex-sum"><p class="hrp-mini" data-md-week>${esc(weekDrinkText(weekDrink(hist(t.id), today)))}</p></div>`;
     return '';
   }

@@ -106,6 +106,24 @@ test('끼니별 합계 한 줄은 그 끼니 줄만 더하고 숫자 꼴은 오�
 });
 
 // ---- MEALPHOTO(요청 #4344): 하루 목표 대비 · 사진 가리키기 ----
+test('목표 대비: 칸마다 현재/목표·%·넘김, 목표 없는 칸은 숫자만, 목표가 없으면 지금 모양 그대로', () => {
+  const tot = {kcal: 1799, carb_g: 199, protein_g: 68, fat_g: 78};
+  const goal = {kcal: 2000, carb_g: 250, protein_g: 90, fat_g: 60};
+  assert.equal(m.dayGoalText(tot, goal), '오늘 kcal 1,799 / 2,000 · 탄 199/250 · 단 68/90 · 지 78/60');
+  const p = m.goalProgress(tot, goal);
+  assert.deepEqual(p.map(x => [x.key, x.pct, x.over]), [['kcal', 90, false], ['carb_g', 80, false], ['protein_g', 76, false], ['fat_g', 130, true]]);
+  assert.equal(m.goalBar(130), 100); assert.equal(m.goalBar(-5), 0); assert.equal(m.goalBar(null), 0);
+  assert.equal(m.dayGoalText(tot, {kcal: 2000}), '오늘 kcal 1,799 / 2,000 · 탄 199g · 단 68g · 지 78g');
+  assert.equal(m.dayGoalText(tot, null), `오늘 ${m.totalText(tot)}`);
+  assert.equal(m.dayGoalText(tot, {}), `오늘 ${m.totalText(tot)}`);
+});
+
+test('시트 주간 줄: kcal 목표가 있으면 하루 평균의 목표 대비 %, 없으면 지금 글 그대로', () => {
+  assert.equal(m.weekMealText({days: 3, avg: 1850}, {kcal: 2000}), '이번 주 3일 기록 · 하루 평균 1,850kcal · 목표 대비 93%');
+  assert.equal(m.weekMealText({days: 3, avg: 1850}, {carb_g: 250}), '이번 주 3일 기록 · 하루 평균 1,850kcal');
+  assert.equal(m.weekMealText({days: 0, avg: 0}, {kcal: 2000}), '이번 주 없음');
+});
+
 test('사진 가리키기: ph(숫자)·att·gd만, 4개까지, 앞 판 한 장 모양도 읽음, 이상한 값은 버림', () => {
   const NOTE = '00000000-0000-4000-8000-0000000000aa';
   assert.deepEqual(m.photoRefs({src: 'gd', id: 'g1'}), [{src: 'gd', id: 'g1'}]);
