@@ -68,6 +68,11 @@ function notesServer(page, state) {
       const day = (q.get('journal_day') || '').replace(/^eq\./, '');
       return r.fulfill({json: state.rows.filter(n => n.kind === 'diary' && (!day || n.journal_day === day))});
     }
+    if (req.method() === 'DELETE' && q.get('kind') === 'eq.diary') {
+      const id = (q.get('id') || '').replace(/^eq\./, ''), at = state.rows.findIndex(n => n.kind === 'diary' && n.id === id);
+      state.deletes = (state.deletes || 0) + 1;
+      return r.fulfill({json: at < 0 ? [] : state.rows.splice(at, 1)});
+    }
     if (req.method() === 'PATCH' && q.get('kind') === 'eq.diary') {
       const b = req.postDataJSON(); state.patches.push(b);
       const row = state.rows.find(n => n.kind === 'diary'); Object.assign(row, b, {updated_at: '2026-10-06T01:00:05Z'});
@@ -106,10 +111,16 @@ test.describe('PC 브라우저(받아쓰기 있음) 1280', () => {
     await sheet(page).locator('[data-vw-put]').click();
     await expect(sheet(page)).toHaveCount(0);
     expect(state.posts).toHaveLength(1);
-    expect(state.posts[0]).toMatchObject({kind: 'diary', journal_day: '2026-10-06', raw_text: '· 10:00 저녁 운동 30분 걷기 함', ai_export_allowed: false});
+    expect(state.posts[0]).toMatchObject({kind: 'diary', journal_day: '2026-10-06', raw_text: '· 10:00 저녁 운동 30분 걷기 함', ai_export_allowed: true});
     const notice = page.locator('.kptu-notice-text', {hasText: '하루 기록에 넣었어요'});
     await expect(notice).toBeVisible();
     await expect(page.getByRole('button', {name: '되돌리기'})).toBeVisible();
+    // DAYFIX3: 하루 기록 줄 = 홈 '오늘 한 일' 줄(같은 저장 길) — 넣자마자 목록에 보이고, [되돌리기]는 그 줄만 빼서 빈 날의 행은 지운다.
+    const doneLines = page.locator('#journalRoot [data-journal-lines] > li');
+    await expect(doneLines.filter({hasText: '· 10:00 저녁 운동 30분 걷기 함'})).toHaveCount(1);
+    await page.getByRole('button', {name: '되돌리기'}).click();
+    await expect.poll(() => state.deletes || 0).toBe(1);
+    await expect(doneLines.filter({hasText: '저녁 운동'})).toHaveCount(0);
     // 하루 기록은 기본 곳이라 서버 화면 기억에 남기지 않는다.
     expect(JSON.stringify(prefs.patches)).not.toContain('voice_dest');
     expect(await page.evaluate(() => window.__micAsked)).toBe(0);

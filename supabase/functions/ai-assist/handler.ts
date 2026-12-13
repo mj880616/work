@@ -4570,10 +4570,11 @@ async function runMealPhoto(ctx: Ctx, input: MealPhotoInput, deps: RadarDeps): P
   } catch {
     throw new Fail(503, "usage_unavailable");
   }
+  const MEAL_TOKENS = "images" in input && input.images.length > 1 ? MEAL_PHOTO_MAX_OUTPUT_TOKENS_MULTI : MEAL_PHOTO_MAX_OUTPUT_TOKENS;
   const result = await callOpenAi({ doFetch: deps.doFetch, sleep: deps.sleep, log: deps.log }, config.key, {
     model: config.model,
     store: false,
-    max_output_tokens: "images" in input && input.images.length > 1 ? MEAL_PHOTO_MAX_OUTPUT_TOKENS_MULTI : MEAL_PHOTO_MAX_OUTPUT_TOKENS,
+    max_output_tokens: MEAL_TOKENS,
     input: [
       ...("images" in input
         ? [

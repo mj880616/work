@@ -115,7 +115,7 @@ export async function searchFood(q, rt = window.KPTURuntime) {
 export async function mealText(name, amount, rt = window.KPTURuntime) {
   return await rt.api('/functions/v1/ai-assist', {method: 'POST', body: {kind: 'meal_photo', name, amount}, singleFlight: false, timeoutMs: 40000});
 }
-// 요청 #4344: 여러 장(2~4장)은 한 번의 요청 {kind, images}로, 한 장은 지금처럼 {kind, image}.
+// 요청 issue 4344: 여러 장(2~4장)은 한 번의 요청 {kind, images}로, 한 장은 지금처럼 {kind, image}.
 export async function mealPhoto(image, rt = window.KPTURuntime) {
   const list = Array.isArray(image) ? image : [image];
   const body = list.length > 1 ? {kind: 'meal_photo', images: list} : {kind: 'meal_photo', image: list[0]};

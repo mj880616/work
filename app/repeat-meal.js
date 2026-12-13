@@ -4,7 +4,7 @@
 // - 식사: 끼니(지금 시각으로 미리 고름) · [사진](폰·PC 기본 사진 고르기 창 = 내 사진에서 고르기·새로 찍기) → 바로 '계산 중' 자리를
 //   미리 잡고(깜박임 없음) 서버 AI(ai-assist meal_photo)가 음식·양을 추정, 숫자는 공용 영양 참고 표로 다시 계산 → 그 자리에 '추정' 꼬리표 줄.
 //   사람이 칸을 고치면 꼬리표가 사라진다(estimated=false). 음식 찾기(참고 표)·최근 음식 칩·양 고르기로 직접 넣기도 된다. 맨 아래 하루 합계 한 줄.
-//   요청 #4344: 줄은 ✕ 하나(글 [삭제] 없음, 마지막 줄 ✕ = 묶음 휴지통+되돌리기), 끼니마다 [+ 항목] 빈 줄(손 입력, AI 없음). 요청 4323: 줄마다 [저장](지금 바로 서버 저장 + 알림, 자동 저장은 그대로). 참고 표에 없는 이름+양은 같은 meal_photo 길의 글 입력으로 서버 AI가 추정(실패하면 '직접 넣기').
+//   요청 issue 4344: 줄은 ✕ 하나(글 [삭제] 없음, 마지막 줄 ✕ = 묶음 휴지통+되돌리기), 끼니마다 [+ 항목] 빈 줄(손 입력, AI 없음). 요청 4323: 줄마다 [저장](지금 바로 서버 저장 + 알림, 자동 저장은 그대로). 참고 표에 없는 이름+양은 같은 meal_photo 길의 글 입력으로 서버 AI가 추정(실패하면 '직접 넣기').
 //   AI에는 줄인 사진을 그 한 번의 계산에만 보낸다(서버에 남기지 않음). 실패하면 칸은 그대로 두고 일상어 한 줄.
 //   MEALPHOTO(요청 4344): 음식 줄이 생기면 그 사진도 기록 줄에 남긴다(repeat-meal-photos.js — 폰 사진은 번호만 가리키고, 그 밖은 하루 기록 사진 길).
 //   기록 줄 아래 작은 사진 칸 → 누르면 공용 크게 보기. 하루 목표(식사 습관 설정 fields.goal)가 있으면 '오늘' 줄이 목표 대비(글 + 작은 막대, 넘김 경고색).
@@ -61,6 +61,7 @@ export function createMealDrink(ctx) {
   const rid = id => realOf.get(id) || id;
   const keyOf = (entryId, i) => `${rid(entryId)}#${i}`;
   const dropKeys = entryId => { const p = `${rid(entryId)}#`; for (const m of [manual, hints]) for (const k of [...(m instanceof Set ? m : m.keys())]) if (k.startsWith(p)) m.delete(k); };
+  const moveKeys = (from, to) => { const p = `${from}#`; for (const m of [manual, hints]) for (const k of [...(m instanceof Set ? m : m.keys())]) if (k.startsWith(p)) { const nk = `${to}#${k.slice(p.length)}`; if (m instanceof Set) { m.delete(k); m.add(nk); } else { m.set(nk, m.get(k)); m.delete(k); } } };
   const put = (id, patch) => ctx.setEntries(list => list.map(x => (x.id === id ? {...x, ...patch} : x)));
 
   // ---- 저장(챙길 것마다 차례대로) ----
@@ -76,6 +77,7 @@ export function createMealDrink(ctx) {
       if (cur.tmp) {
         const row = await addEntry({trackId: cur.track_id, day: cur.day, kind: cur.kind, data: cur.data, estimated: !!cur.estimated}, ctx.rt);
         realOf.set(cur.id, row.id);
+        moveKeys(cur.id, row.id); // 임시 id 열쇠로 들어간 '사람 숫자'·참고 표 상태를 서버 id 열쇠로 옮긴다(저장 답이 이름 입력보다 빨라도 표시를 잃지 않게)
         saved.set(row.id, JSON.stringify([cur.data, !!cur.estimated]));
         ctx.setEntries(list => list.map(x => (x.id === cur.id ? {...row, data: x.data, estimated: x.estimated, photo: x.photo ?? row.photo ?? null} : x)));
         const now = byId(row.id);
@@ -271,7 +273,7 @@ export function createMealDrink(ctx) {
     const at = addMealItem(t, day, {name, amount: '1인분', kcal: 0, carb_g: 0, protein_g: 0, fat_g: 0});
     if (at) void aiFill(t, at.id, at.index, name);
   }
-  // 손으로 적는 빈 줄(요청 #4344 F): 숫자 0, AI 추정 없음·'추정' 꼬리표 없음. 서버는 이름 1자 이상을 요구해 처음 이름은 '새 음식'(바로 고쳐 쓰게 이름 칸에 초점·선택).
+  // 손으로 적는 빈 줄(요청 issue 4344 F): 숫자 0, AI 추정 없음·'추정' 꼬리표 없음. 서버는 이름 1자 이상을 요구해 처음 이름은 '새 음식'(바로 고쳐 쓰게 이름 칸에 초점·선택).
   // 숫자 칸을 사람 값으로 취급(manual)해 이름·양을 바꿔도 참고 표·AI로 다시 채우지 않는다. 저장 길은 addMealItem 한 곳(persist).
   function blankAdd(t, day, name) {
     const at = addMealItem(t, day, {name, amount: '1인분', kcal: 0, carb_g: 0, protein_g: 0, fat_g: 0});
@@ -280,7 +282,7 @@ export function createMealDrink(ctx) {
     ctx.focus(`[data-meal-entry="${CSS.escape(at.id)}"] [data-meal-item="${at.index}"] [data-meal-k="name"]`);
     setTimeout(() => document.activeElement?.matches?.('[data-meal-k="name"]') && document.activeElement.select(), 0);
   }
-  // 사진 1~4장 → 한 번의 서버 AI 추정(요청 #4344). 자리('계산 중')는 고르자마자 한 번에 그리고, 답이 오면 줄 하나(같은 음식은 한 줄)로 채운다.
+  // 사진 1~4장 → 한 번의 서버 AI 추정(요청 issue 4344). 자리('계산 중')는 고르자마자 한 번에 그리고, 답이 오면 줄 하나(같은 음식은 한 줄)로 채운다.
   async function pickPhotos(t, day, files) {
     const all = [...(files || [])].filter(f => /^image\//.test(f.type || ''));
     if (!all.length || wait) return;
@@ -346,7 +348,7 @@ export function createMealDrink(ctx) {
     void persist(t.id, e.id);
     return true;
   }
-  // 줄의 단위 바꾸기(요청 #4344): 같은 종류·단위 줄이 이미 있으면 합친다. 알림 [되돌리기] = 단위만 되돌림(합쳤을 때는 없음).
+  // 줄의 단위 바꾸기(요청 issue 4344): 같은 종류·단위 줄이 이미 있으면 합친다. 알림 [되돌리기] = 단위만 되돌림(합쳤을 때는 없음).
   const undoRefs = new Set();
   function retag(t, day, type, from, to) {
     const e = of(t.id, day).filter(x => Array.isArray(x.data?.items)).at(-1), cur = e?.data.items.find(x => x.type === type && x.unit === from);

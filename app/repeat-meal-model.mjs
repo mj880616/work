@@ -49,7 +49,7 @@ export const AMOUNT_N_MAX = 5000; // 넣을 수 있는 숫자(g·ml 같은 큰 �
 // 숫자 → 양 글자의 숫자 부분: 0.5 단위는 ½로(1½), 그 밖 소수는 한 자리.
 export const fmtAmountN = n => (n * 2 === Math.round(n * 2) ? fmtCount(n) : String(Math.round(n * 10) / 10));
 export const amountText = (n, unit) => `${fmtAmountN(n)}${unit}`;
-// 단위별로 고르는 값(요청 #4344): 병·캔·잔은 ½~4, 조각·개 같은 셈 단위는 1~4, 인분·그릇 같은 접시 단위는 ½~2. 모르는 단위는 작은 수(≤10)일 때만 ½~2.
+// 단위별로 고르는 값(요청 issue 4344): 병·캔·잔은 ½~4, 조각·개 같은 셈 단위는 1~4, 인분·그릇 같은 접시 단위는 ½~2. 모르는 단위는 작은 수(≤10)일 때만 ½~2.
 const STEPS_DRINK = [0.5, 1, 1.5, 2, 3, 4], STEPS_PIECE = [1, 2, 3, 4], STEPS_PLATE = [0.5, 1, 1.5, 2];
 const UNIT_STEPS = new Map([
   ...['병', '캔', '잔', '컵'].map(u => [u, STEPS_DRINK]),
@@ -220,7 +220,7 @@ export function drinkAdd(items, type, unit, n = 1) {
   if (list.length >= DRINK_ITEMS_MAX) return null;
   return [...list, {type, unit, n}];
 }
-// i번째 줄의 단위를 바꾼다(요청 #4344): 같은 종류·단위 줄이 이미 있으면 합치고(맨 뒤로 옮겨 '지난번'이 되게), 합이 50을 넘으면 null.
+// i번째 줄의 단위를 바꾼다(요청 issue 4344): 같은 종류·단위 줄이 이미 있으면 합치고(맨 뒤로 옮겨 '지난번'이 되게), 합이 50을 넘으면 null.
 export function drinkRetag(items, i, unit) {
   const list = (items || []).map(x => ({...x})), cur = list[i];
   if (!cur || cur.unit === unit) return list;
