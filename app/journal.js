@@ -35,7 +35,7 @@ import {iconSvg} from './tree-icons.js'; // HOMEFOLD: 홈 [📷] 사진 아이�
 import {fitAll, fitHeight} from './auto-grow.js'; // UI-줄입력늘어나기: 글만큼 늘어나는 공용 칸
 import './enter-save.js'; // UI-엔터저장: shared Enter-to-save rule for the data-enter-save roots below
 import {weekStart, viewWeekStart, weekDays, shiftWeek, todayKey, ownerScope, readWorkWeek, changeWorkDay, validateWorkLine, WORK_LINE_MAX,
-  workLines, addLine, editLine, removeLine, restoreLine, readWeekScheduleEvents, readDoneTasksWindow, readBasketUpdates, readOrgUpdates, readProjectUpdates,
+  workLines, addLine, readWeekScheduleEvents, readDoneTasksWindow, readBasketUpdates, readOrgUpdates, readProjectUpdates,
   readWeekMeetings, readWeekDocuments, readWeekSharePages, readScheduleEvents, DONE_TASK_DAYS, WEEK_READ_CAP,
   dayCard, DAY_SOURCES, dueDay, dayRangeNote, readWeekDrafts, requestDayDraft, readWeekCalls, readTaskMeetingNames, readUpcomingMilestones} from './journal-data.js';
 import {dueLabel} from './task-due.mjs';
@@ -46,7 +46,7 @@ import {createTaskInline, objectParticle} from './task-inline.js';
 import {applyCheckPop} from './check-motion.js';
 import {loadDocumentCategories} from './document-categories.js';
 import {formatSeoulTime, seoulParts, seoulDateKey} from './meeting-time.js';
-import {offerUndoNotice, closeUndoNotice} from './basket-record-delete.js';
+import {offerUndoNotice} from './basket-record-delete.js';
 import {requestTagsHtml, normalizeRequests, noteRequests} from './update-requests.js';
 import {requestBasketNoteFrom, requestNoteDocFrom, requestTaskOpen, takeBasketReturn} from './basket-note-tasks.js';
 import {flashRecord, orgRecordSelector} from './record-flash.js';
@@ -116,9 +116,8 @@ root.innerHTML = `<div class="journal-head">${HEAD_MARK_HTML}<b class="journal-d
 <section class="journal-day" data-journal-day>
 <div class="journal-top-cols" data-journal-top-cols><section class="journal-group journal-schedule" data-journal-schedule aria-label="그날 일정"></section><section class="journal-tasks" data-journal-tasks aria-label="할 일"></section></div>
 <div class="journal-day-right" data-journal-day-right>
-<section class="journal-done-day" data-journal-done-day aria-labelledby="journalDoneTitle"><h4 class="journal-heading" id="journalDoneTitle" data-journal-done-title>오늘 한 일</h4>
+<section class="journal-done-day" data-journal-done-day aria-labelledby="journalDoneTitle"><div class="journal-schedule-head"><span class="journal-head-name"><h4 class="journal-heading" id="journalDoneTitle" data-journal-done-title>오늘 한 일</h4></span><button type="button" class="journal-schedule-cal" data-journal-diary-open>오늘 하루 기록 ›</button></div>
 <form class="journal-line" data-journal-line data-enter-save novalidate><label class="a11y-only" for="journalLineInput">오늘 한 줄</label><div class="journal-line-row"><textarea id="journalLineInput" rows="2" data-journal-input data-autogrow data-keep-breaks data-enter-field="single" placeholder="오늘 한 일을 한 줄로 남겨 보세요" aria-describedby="journalLineCount journalLineStatus"></textarea><button type="button" class="icon-btn" data-journal-add-photo aria-label="사진" title="사진">${iconSvg('camera', {size: 16})}</button><button type="submit" class="primary" data-journal-save>저장</button><input type="file" accept="image/*" multiple hidden data-journal-add-photo-file></div><div class="journal-line-meta"><small id="journalLineCount" data-journal-count></small><small class="journal-ai-note" data-journal-ai-note hidden>AI 초안 · 수정해서 [저장]하면 확정</small><p id="journalLineStatus" class="journal-line-status" data-journal-line-status role="status" aria-live="polite"></p></div></form>
-<ol class="journal-lines" data-journal-lines aria-label="이 날 한 줄 목록"></ol>
 <div class="journal-done-tasks" data-journal-done-tasks></div>
 </section>
 <div class="journal-fill" data-journal-fill hidden></div>
@@ -222,8 +221,6 @@ let doneDays = DONE_TASK_DAYS; // days of finished tasks the Edge really covered
 let drafts = new Map(), saving = false;
 // JOURNAL-오늘한줄초안: days this visit already asked the server for an AI draft (owner:day; memory only, the server keeps one a day).
 const draftAsked = new Set();
-// The one line being edited in place: {day, index, before, value}.
-let editing = null;
 // HOME-업무일지홈 B: 할 일 id → 연결된 사업 보고 이름들(loadTaskMeetings).
 let taskMeetings = new Map();
 // 'day' (the day card) or 'week' ([주간 정리]); memory only.
@@ -341,50 +338,14 @@ function renderLine({keepStatus = false} = {}) {
   count();
   renderList();
 }
-// The chosen day's lines under the input, in saving order. One line at a time can be an edit box.
+// HOMEFOLD2(명진 "홈화면에서 보여주지 말고 그냥 오늘 일기로 가는 링크만"): 홈에는 줄 목록을 그리지 않는다. 입력칸 아래 줄 대신 머리 오른쪽 링크 하나 —
+// 그날 하루 기록 화면(일정 › 하루 기록, 그 날짜)으로 간다. 줄 수는 읽어 온 뒤에만 붙이고, 잠겨 있으면 글자만(누르면 하루 기록 화면의 기존 잠금 풀기).
 function renderList() {
-  const list = $('[data-journal-lines]'), items = workLines(lines.get(selected));
-  if (linesState === 'locked') { list.hidden = false; list.innerHTML = '<li class="wait-empty" data-wait-empty data-journal-lines-locked data-lock-here="diary">잠김 <button type="button" class="row-act lk-open">풀기</button></li>'; return; }
-  const edit = editing?.day === selected ? editing : null;
-  list.replaceChildren(...items.map((text, index) => {
-    const item = document.createElement('li');
-    item.className = 'journal-line-item'; item.dataset.journalItem = String(index);
-    if (edit?.index === index) {
-      item.dataset.editing = ''; item.dataset.enterSave = '';
-      item.innerHTML = `<textarea rows="2" data-journal-edit-input data-autogrow data-keep-breaks data-enter-field="single" aria-label="${index + 1}번째 줄 수정" aria-describedby="journalEditCount journalEditStatus"></textarea><div class="journal-edit-meta"><small id="journalEditCount" data-journal-edit-count></small><p id="journalEditStatus" class="journal-line-status" data-journal-edit-status role="status" aria-live="polite"></p></div><div class="journal-edit-actions save-row"><button type="button" class="mini journal-delete save-row-start" data-journal-edit-delete>삭제</button><button type="button" class="mini" data-journal-edit-cancel>취소</button><button type="button" class="mini primary" data-journal-edit-save data-enter-save-submit>저장</button></div>`;
-      const box = item.querySelector('[data-journal-edit-input]');
-      box.value = edit.value; box.disabled = saving;
-      item.querySelectorAll('button').forEach(button => { button.disabled = saving; });
-      item.querySelector('[data-journal-edit-status]').textContent = edit.status || '';
-      if (edit.invalid) box.setAttribute('aria-invalid', 'true');
-      editCount(item);
-      return item;
-    }
-    const button = document.createElement('button');
-    button.type = 'button'; button.className = 'journal-line-text'; button.dataset.journalEdit = String(index);
-    button.disabled = saving || !!edit;
-    // HOMEFOLD(명진 "홈에서는 접혀있는 걸 기본으로"): 줄 글은 처음부터 한 줄 높이(말줄임)로 그린다 — 공용 .kptu-clamp(base-ui.css). 긴 줄만 누르면 펼침·접힘(아래 foldLine).
-    const body = document.createElement('span');
-    body.className = 'journal-line-body kptu-clamp'; body.textContent = text;
-    button.append(body);
-    button.setAttribute('aria-label', `${text} (눌러서 펼치기·수정)`);
-    // WEEKLY-화면정돈 ⑤(명진 11/28 '오늘 한 일 ㅇㅋ'): 줄마다 [수정][삭제] 글자 단추 대신 줄 끝 ⋯ 하나(공용 rowMore — 안에 수정·삭제).
-    // 폰·PC 같은 자리, 마우스를 올릴 때만 보이던 방식 없이 늘 보인다. 누르기 처리(data-journal-edit-open·data-journal-line-delete)는 그대로.
-    const off = saving || !!edit;
-    item.append(button, rowMore(document, {label:`${index + 1}번째 줄 수정·삭제`, data:{journalLineMore:String(index)}, items:[
-      {text:'수정', data:{journalEditOpen:String(index)}, aria:`${index + 1}번째 줄 수정`, disabled:off},
-      {text:'삭제', data:{journalLineDelete:String(index)}, aria:`${index + 1}번째 줄 삭제`, danger:true, disabled:off}]}));
-    return item;
-  }));
-  list.hidden = !items.length;
-}
-function editCount(item = root.querySelector('[data-journal-item][data-editing]')) {
-  const box = item?.querySelector('[data-journal-edit-input]'), counter = item?.querySelector('[data-journal-edit-count]');
-  if (!box || !counter) return;
-  fitHeight(box); // UI-입력칸자동높이
-  const n = length(box.value.trim());
-  counter.textContent = `${n}/${WORK_LINE_MAX}자`;
-  counter.classList.toggle('over', n > WORK_LINE_MAX || /[\r\n]/.test(box.value));
+  const link = $('[data-journal-diary-open]');
+  const n = linesState === 'ok' ? workLines(lines.get(selected)).length : 0;
+  const today = selected === todayKey();
+  link.textContent = `${today ? '오늘' : '그날'} 하루 기록${n ? ` ${n}줄` : ''} ›`;
+  link.setAttribute('aria-label', `${today ? '오늘' : '그날'} 하루 기록 열기${n ? ` (${n}줄)` : ''}`);
 }
 function count() {
   fitHeight(input); // UI-입력칸자동높이: 글만큼 아래로(처음 두 줄, 화면 절반에서 칸 안 스크롤) — 공용 auto-grow.js
@@ -1142,7 +1103,7 @@ async function maybeDraft() {
   try { text = await requestDayDraft(day, draftMaterial(card), rt); } catch { text = ''; }
   if (!text || ownerScope(rt) !== key.slice(0, key.lastIndexOf(':')) || materials.journalDrafts !== read) return;
   read.items.map.set(day, text);
-  if (selected === day && !saving && !editing) renderLine({keepStatus:true});
+  if (selected === day && !saving) renderLine({keepStatus:true});
 }
 
 const readers = {
@@ -1305,7 +1266,7 @@ function loadWeek({shared = false, quiet = false} = {}) {
   const run = ++epoch, scope = owner = ownerScope(rt);
   const sharedRun = shared || changedOwner ? ++sharedEpoch : sharedEpoch;
   if (!quiet) {
-    lines = new Map(); status.textContent = ''; editing = null; orgUi = {busy:false, status:'', error:false, editing:null, open:new Set()}; execUi = freshExec(); fileUi = freshFileUi();
+    lines = new Map(); status.textContent = ''; orgUi = {busy:false, status:'', error:false, editing:null, open:new Set()}; execUi = freshExec(); fileUi = freshFileUi();
   }
   if (changedOwner) hwpx?.close(); else if (mode === 'week') hwpx?.setWeek(start);
   const allKeys = shared ? Object.keys(readers) : ['events', 'calls', 'journalDrafts', 'upcoming', 'orgUpdates', 'projectUpdates', 'meetings', 'documents', 'sharePages', 'execRequests', 'weekDraft'];
@@ -1340,7 +1301,7 @@ function goThisWeek() {
 }
 function selectDay(day) {
   if (day === selected) return;
-  selected = day; editing = null; writePlace(); renderWeek(); renderLine(); renderDay();
+  selected = day; writePlace(); renderWeek(); renderLine(); renderDay();
 }
 
 const saveMessage = error => error?.status === 401 ? '로그인이 필요해요. 다시 로그인한 뒤 저장해 주세요.'
@@ -1416,84 +1377,6 @@ async function addPhotos(files) {
     if (scope === ownerScope(rt)) lineStatus.textContent = error?.message && !error.status ? error.message : '사진을 넣지 못했어요. 다시 시도해 주세요.';
   } finally { photoBusy = false; }
 }
-// HOMEFOLD: 잘린(말줄임) 긴 줄 또는 펼친 줄을 누르면 그 자리에서 펼침·접힘(DOM 상태만 — 저장·기기 기억 없음). 짧은 줄은 false → 예전처럼 수정 칸.
-function foldLine(button) {
-  const body = button.querySelector('.journal-line-body');
-  if (!body) return false;
-  const open = body.classList.contains('is-open');
-  if (!open && body.scrollHeight <= body.clientHeight + 1) return false;
-  body.classList.toggle('is-open', !open);
-  button.setAttribute('aria-expanded', String(!open));
-  return true;
-}
-function startEdit(index) {
-  if (saving) return;
-  const text = workLines(lines.get(selected))[index];
-  if (text === undefined) return;
-  closeUndoNotice();
-  editing = {day:selected, index, before:text, value:text};
-  renderList();
-  const box = root.querySelector('[data-journal-edit-input]');
-  box?.focus(); box?.setSelectionRange(box.value.length, box.value.length);
-}
-function cancelEdit() {
-  if (!editing) return;
-  const index = editing.index; editing = null; renderList();
-  root.querySelector(`[data-journal-edit="${index}"]`)?.focus();
-}
-async function saveEdit() {
-  if (saving || !editing) return;
-  const edit = editing, box = root.querySelector('[data-journal-edit-input]');
-  if (box) edit.value = box.value;
-  let line;
-  try { line = validateWorkLine(edit.value); } catch (error) { edit.status = error.message; edit.invalid = true; renderList(); root.querySelector('[data-journal-edit-input]')?.focus(); return; }
-  if (line === edit.before) { editing = null; renderList(); lineStatus.textContent = '바뀐 내용이 없어요.'; root.querySelector(`[data-journal-edit="${edit.index}"]`)?.focus(); return; }
-  edit.status = '저장하는 중…'; edit.invalid = false;
-  const result = await apply(edit.day, editLine(edit.index, edit.before, line), {onStale:() => { if (editing === edit) editing = null; }});
-  if (result.stale || editing !== edit && !result.error) return;
-  if (result.ok) {
-    editing = null; renderList();
-    lineStatus.textContent = '줄을 수정했어요.';
-    const index = workLines(lines.get(edit.day)).indexOf(line);
-    root.querySelector(`[data-journal-edit="${index}"]`)?.focus();
-  } else if (editing === edit) { edit.status = result.message; renderList(); root.querySelector('[data-journal-edit-input]')?.focus(); }
-  else lineStatus.textContent = result.message;
-}
-// Removes one line right away and offers [되돌리기] for 5 seconds (the app's undo notice). From the edit box, or from [삭제] on a PC.
-async function removeWithUndo(day, index, before, {onStale, onDone, onFail} = {}) {
-  const result = await apply(day, removeLine(index, before), {onStale});
-  if (result.stale) return;
-  if (!result.ok) { onFail?.(result); return; }
-  onDone?.();
-  lineStatus.textContent = '';
-  input.focus();
-  const scope = owner;
-  offerUndoNotice({text:'한 줄을 삭제했어요.', onUndo:async () => {
-    if (scope !== ownerScope(rt)) return {status:'stale'};
-    const back = await apply(day, restoreLine(index, before));
-    if (back.stale) return {status:'stale'};
-    return {status:back.ok ? 'restored' : 'failed', message:back.ok ? '삭제한 줄을 되돌렸어요.' : back.message};
-  }});
-}
-async function deleteEdit() {
-  if (saving || !editing) return;
-  const edit = editing;
-  edit.status = '삭제하는 중…';
-  await removeWithUndo(edit.day, edit.index, edit.before, {
-    onStale:() => { if (editing === edit) editing = null; },
-    onDone:() => { editing = null; renderList(); },
-    onFail:result => { if (editing === edit) { edit.status = result.message; renderList(); } else lineStatus.textContent = result.message; },
-  });
-}
-async function deleteLine(index) {
-  if (saving || editing) return;
-  const day = selected, before = workLines(lines.get(day))[index];
-  if (before === undefined) return;
-  closeUndoNotice();
-  lineStatus.textContent = '삭제하는 중…';
-  await removeWithUndo(day, index, before, {onFail:result => { lineStatus.textContent = result.message; }});
-}
-
 // ── JOURNAL-하루개편 ⑥: open a line's original ──
 // The org/project/meeting screens open through their own modules' open functions (the same ones the top line's ← → and
 // todo-radar.js use); this module only asks and then marks the record. On a PC (≥761) they open on their own screen — a
@@ -2004,28 +1887,7 @@ root.addEventListener('click', event => {
   if (button.matches('[data-journal-open]')) { const target = opens.get(button.dataset.journalOpen); if (target) void openOriginal(target, button); return; }
   if (button.matches('[data-journal-complete]')) return void taskLine.complete(button.dataset.journalComplete, button);
   if (button.matches('[data-journal-task-menu]')) return taskLine.openMenu(button);
-  if (button.matches('[data-journal-edit]')) { if (foldLine(button)) return; return startEdit(Number(button.dataset.journalEdit)); }
-  if (button.matches('[data-journal-edit-open]')) return startEdit(Number(button.dataset.journalEditOpen));
-  if (button.matches('[data-journal-line-delete]')) return deleteLine(Number(button.dataset.journalLineDelete));
-  if (button.matches('[data-journal-edit-save]')) return saveEdit();
-  if (button.matches('[data-journal-edit-cancel]')) return cancelEdit();
-  if (button.matches('[data-journal-edit-delete]')) return deleteEdit();
-});
-// The edit box: Enter saves, Escape cancels, Shift+Enter is refused like a pasted line break.
-const lists = $('[data-journal-lines]');
-lists.addEventListener('keydown', event => {
-  if (!event.target.matches('[data-journal-edit-input]') || event.isComposing) return;
-  if (event.key === 'Escape') { event.preventDefault(); cancelEdit(); return; }
-  // Enter saves through the shared rule (enter-save.js, data-enter-field="single"); Shift+Enter is refused here.
-  if (event.key !== 'Enter' || !event.shiftKey || event.keyCode === 229) return;
-  event.preventDefault();
-  const note = root.querySelector('[data-journal-edit-status]'); if (note) note.textContent = '한 줄로 써 주세요. 줄바꿈은 넣을 수 없어요.'; if (editing) editing.status = note?.textContent;
-});
-lists.addEventListener('input', event => {
-  if (!event.target.matches('[data-journal-edit-input]') || !editing) return;
-  editing.value = event.target.value; editing.invalid = false; event.target.removeAttribute('aria-invalid');
-  if (!saving) { editing.status = ''; const note = root.querySelector('[data-journal-edit-status]'); if (note) note.textContent = ''; }
-  editCount();
+  if (button.matches('[data-journal-diary-open]')) { void openDiaryDay(selected); return; }
 });
 $('[data-journal-line]').addEventListener('submit', event => { event.preventDefault(); save(); });
 { const pick = $('[data-journal-add-photo-file]');
@@ -2041,7 +1903,7 @@ window.addEventListener('kptu:day-lines-changed', event => {
 // DAY-합치기: 하루 기록 잠금이 풀리거나 걸리면 '오늘 한 일' 줄을 다시 정한다(풀리면 읽고, 걸리면 지우고 '잠김').
 window.addEventListener('kptu:feature-lock-changed', () => {
   const hide = !!window.KPTUFeatureLock?.hides?.('diary');
-  if (linesState === 'locked' ? !hide : hide) { editing = null; void loadLines(epoch, owner); }
+  if (linesState === 'locked' ? !hide : hide) void loadLines(epoch, owner);
 });
 // Enter saves (a line has no line break); Shift+Enter is refused the same way as a pasted line break.
 input.addEventListener('keydown', event => {
@@ -2059,7 +1921,7 @@ input.addEventListener('input', () => {
 window.addEventListener('kptu:session-changed', () => {
   if (owner === ownerScope(rt)) return;
   owner = ownerScope(rt); epoch++; sharedEpoch++;
-  kinds = {status:'loading'}; memory = {status:'loading'}; memoryUi = {open:false, busy:false, status:'', error:false, undo:null}; pickUi = {busy:false, undo:null, status:'', error:false}; fileUi = freshFileUi(); overlapFor = -1; drafts = new Map(); lines = new Map(); lineScope = {key:'', status:'idle', drop:null}; materials = {}; orgUi = {busy:false, status:'', error:false, editing:null, open:new Set()}; execUi = freshExec(); doneDays = DONE_TASK_DAYS; saving = false; editing = null; mode = 'day';
+  kinds = {status:'loading'}; memory = {status:'loading'}; memoryUi = {open:false, busy:false, status:'', error:false, undo:null}; pickUi = {busy:false, undo:null, status:'', error:false}; fileUi = freshFileUi(); overlapFor = -1; drafts = new Map(); lines = new Map(); lineScope = {key:'', status:'idle', drop:null}; materials = {}; orgUi = {busy:false, status:'', error:false, editing:null, open:new Set()}; execUi = freshExec(); doneDays = DONE_TASK_DAYS; saving = false; mode = 'day';
   pendingReturn = null; taskLine.close(); selfBusy = 0; taskMeetings = new Map();
   start = weekOf(todayKey()); selected = todayKey();
   enterShown();
@@ -2076,7 +1938,7 @@ function enter(detail, want = 'day') {
   const back = pendingReturn; pendingReturn = null;
   const view = want === 'week' ? 'weekly' : 'home';
   const switched = mode !== want, fromSide = switched && !away; away = false;
-  if (switched) { mode = want; editing = null; }
+  if (switched) { mode = want; }
   if (want === 'day') homeTop?.enter();
   takeBasketReturn(view, rt); // an update/note opened from here has done its job once this screen shows again
   if (back && back.owner === ownerScope(rt) && back.mode === want && back.start === start && back.day === selected && ['popstate', 'back'].includes(detail?.source)) {

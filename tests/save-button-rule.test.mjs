@@ -33,7 +33,7 @@ test('일기·노트·업데이트·일지·창 쓰기 칸: 줄 안에서 [저�
    if(ci>=0)assert.equal(ci,si-1,f+': [취소]는 [저장] 바로 앞');
   }
  }
- assert.ok(checked>=3,'검사한 저장 줄이 너무 적음: '+checked);
+ assert.ok(checked>=2,'검사한 저장 줄이 너무 적음: '+checked); // HOMEFOLD2: 홈 줄 고치기 칸([삭제][취소][저장])이 없어져 3 → 2
 });
 test('팝업 아래 줄(modal-action-footer): 가장 오른쪽(마지막) 단추가 [저장] 계열(primary), 상태 글은 단추 앞',()=>{
  let checked=0;

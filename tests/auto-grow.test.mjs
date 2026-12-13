@@ -110,10 +110,10 @@ test('앱의 여러 줄 입력칸(textarea)은 모두 공용 늘어나는 칸(da
   }
 });
 
-test('홈 오늘 한 일·고치기 칸: 공용 칸 + 줄바꿈은 화면이 거절(바꾸지 않음), 칸이 늘면 쓰는 줄을 자판 위로', () => {
+test('홈 오늘 한 일 입력칸: 공용 칸 + 줄바꿈은 화면이 거절(바꾸지 않음), 칸이 늘면 쓰는 줄을 자판 위로', () => {
   const journal = read('app/journal.js');
   assert.match(journal, /<textarea id="journalLineInput" rows="2" data-journal-input data-autogrow data-keep-breaks data-enter-field="single"/);
-  assert.match(journal, /<textarea rows="2" data-journal-edit-input data-autogrow data-keep-breaks data-enter-field="single"/);
+  assert.doesNotMatch(journal, /data-journal-edit-input/); // HOMEFOLD2: 홈에는 줄 고치기 칸이 없다(줄 목록 없음)
   assert.match(read('app/auto-grow.js'), /hasAttribute\('data-keep-breaks'\)/);
   assert.match(read('app/accessibility-dialog.js'), /addEventListener\('kptu:autogrow'/);
   // 어느 화면을 먼저 열어도 공용 칸이 깔린다.
