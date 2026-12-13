@@ -156,8 +156,8 @@ test('[노트로]: 가족 폴더의 잊지 말기 노트에 체크 한 줄을 �
   expect(notePatches).toHaveLength(1);
   expect(notePatches[0].query).toMatchObject({updated_at:'eq.2026-10-05T00:00:00Z',kind:'eq.note',ai_export_allowed:'is.false'});
   const texts=notePatches[0].body.doc.doc.content.map(p=>p.content?.[0]?.text);
-  expect(texts).toEqual(['☐ 예전 줄 (통화 10/1)','☐ <b>새로 생긴 빵집</b> 소금빵이 맛있었다고 함 (통화 10/5)']);
-  expect(notePatches[0].body.raw_text).toBe('☐ 예전 줄 (통화 10/1)\n\n☐ <b>새로 생긴 빵집</b> 소금빵이 맛있었다고 함 (통화 10/5)');
+  expect(texts).toEqual(['☐ <b>새로 생긴 빵집</b> 소금빵이 맛있었다고 함 (통화 10/5)','☐ 예전 줄 (통화 10/1)']);
+  expect(notePatches[0].body.raw_text).toBe('☐ <b>새로 생긴 빵집</b> 소금빵이 맛있었다고 함 (통화 10/5)\n\n☐ 예전 줄 (통화 10/1)');
   expect(Object.keys(notePatches[0].body).sort()).toEqual(['doc','raw_text','title','updated_at']);
   await expect(box(page).locator(`[data-nbx-row="f:${id(2)}"]`)).toHaveCount(0);
   await expect(page.locator('#basketView [data-forget-status]')).toContainText("'가족' 폴더 노트에 넣었어요");
@@ -200,7 +200,7 @@ test('[이미 함]: 창 없이 잊지 말기 노트에 체크된 줄(☑)을 더
   expect(notePatches).toHaveLength(1);
   expect(notePatches[0].query).toMatchObject({updated_at:'eq.2026-10-05T00:00:00Z',kind:'eq.note'});
   const texts=notePatches[0].body.doc.doc.content.map(p=>p.content?.[0]?.text);
-  expect(texts).toEqual(['☐ 예전 줄 (통화 10/1)','☑ <b>새로 생긴 빵집</b> 소금빵이 맛있었다고 함 (통화 10/5)']);
+  expect(texts).toEqual(['☑ <b>새로 생긴 빵집</b> 소금빵이 맛있었다고 함 (통화 10/5)','☐ 예전 줄 (통화 10/1)']);
   await expect(box(page).locator(`[data-nbx-row="f:${id(2)}"]`)).toHaveCount(0);
   await expect(page.locator('[data-undo-notice]')).toContainText('이미 한 일로 표시함');
   // 되돌리기: 제안이 돌아오고, 노트에 더한 그 줄 하나만 빠진다(읽은 판일 때만).

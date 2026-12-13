@@ -161,7 +161,7 @@ for(const width of [390,884,1440])test(`가족 줄 [노트]: 같은 창, '잊지
   await expect(win(page)).toBeVisible();
   await expect(win(page).locator('[data-edw-target]')).toHaveText('잊지 말기 ▾');
   await expect(win(page).locator('[data-edw-folder]')).toHaveText('가족 ▾');
-  await expect(win(page).locator('[data-edw-target-info]')).toHaveText('끝에 더함');
+  await expect(win(page).locator('[data-edw-target-info]')).toHaveText('맨 위에 더함'); // LISTTOP2: 잊지 말기는 줄이 맨 위에 쌓인다(보통 노트는 아래 '가족 · 끝에 더함')
   await expect(win(page).locator('[data-edw-target-tail] > div')).toHaveText(['☐ 지어낸 예전 줄 (통화 10/1)']);
   await expect(win(page).locator('[data-edw-title]')).toBeHidden();
   await expect(win(page).locator('[data-edw-attach]')).toHaveCount(0);
@@ -170,7 +170,7 @@ for(const width of [390,884,1440])test(`가족 줄 [노트]: 같은 창, '잊지
   await expect.poll(()=>f.notePatches.length).toBe(1);
   expect(f.notePosts).toEqual([]);
   expect(f.notePatches[0].query).toMatchObject({id:`eq.${N(2)}`,ai_export_allowed:'is.false',updated_at:'eq.2026-10-04T00:00:00Z'});
-  expect(textOf(f.notePatches[0].body)).toEqual(['☐ 지어낸 예전 줄 (통화 10/1)','☐ 지어낸 약속 한 줄 (텔레그램 10/5)']);
+  expect(textOf(f.notePatches[0].body)).toEqual(['☐ 지어낸 약속 한 줄 (텔레그램 10/5)','☐ 지어낸 예전 줄 (통화 10/1)']);
   await expect.poll(()=>f.famPatches.length).toBe(1);
   expect(f.famPatches[0].body).toMatchObject({status:'kept'});
   await expect(page.locator('#basketView [data-forget-status]')).toContainText("'가족' 폴더 노트에 넣었어요");
