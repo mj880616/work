@@ -63,7 +63,7 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     await pic.click();
     const view = page.locator('[data-basket-photo-view]');
     await expect(view).toBeVisible();
-    await expect(view.locator('.diary-photo img')).toHaveAttribute('src', /^blob:/);
+    await expect(view.locator('.diary-photo img:not(.img-slot-preview)')).toHaveAttribute('src', /^blob:/);
     expect(f.state.photoReads.some(k => k === `${DIARY_NOTE}:drv_1:large`)).toBe(true);
     await page.keyboard.press('Escape');
     await expect(view).toHaveCount(0);
@@ -96,7 +96,7 @@ test.describe('폰 앱', () => {
     await pic.click();
     const view = page.locator('[data-basket-photo-view]');
     await expect(view).toBeVisible();
-    await expect(view.locator('img').first()).toHaveAttribute('src', /__phone\/PhoneKeyForTest_0123456789\/thumb\/501\?s=large/);
+    await expect(view.locator('.diary-photo img:not(.img-slot-preview)')).toHaveAttribute('src', /__phone\/PhoneKeyForTest_0123456789\/thumb\/501\?s=large/);
     await page.keyboard.press('Escape');
     await expect(view).toHaveCount(0);
     expect(f.errors).toEqual([]);
@@ -137,8 +137,29 @@ test('412: 서버가 사진 가리키기를 거절해도 식사 기록은 남고
   expect(f.errors).toEqual([]);
 });
 
+const GOAL = { kcal: 2000, carb_g: 250, fat_g: 10 };
 for (const [width, height] of [[412, 915], [1280, 900]]) {
-  test(`${width}: 하루 목표 — [수정] 창 '하루 목표'에 넣고 저장(서버), '오늘' 줄 = 현재/목표 + 막대, 넘은 값은 넘김 표시`, async ({ page }) => {
+  test(`${width}: 하루 목표 — '오늘' 줄 = 현재/목표 + 막대(목표 대비 %), 넘은 값은 넘김 표시, 목표 없는 칸은 숫자만, 고치면 바로`, async ({ page }) => {
+    const f = await boot(page, width, height, { tracks: [T('m', '식사', { shape: 'meal', cadence: 'log', fields: { goal: GOAL } })], entries: [E('x1', 'm', TODAY, 'meal', { slot: 'breakfast', items: AI_ITEMS })] });
+    await chip(page, '식사').click();
+    const total = meal(page).locator('[data-meal-total]');
+    await expect(total).toHaveText('오늘 kcal 600 / 2,000 · 탄 89/250 · 단 19g · 지 17/10');
+    await expect(total.locator('[data-goal-k="kcal"] .hrp-goal-bar')).toHaveAttribute('style', '--hrp-goal:30%');
+    await expect(total.locator('[data-goal-k="fat_g"]')).toHaveAttribute('data-over', '');
+    await expect(total.locator('[data-goal-k="fat_g"] .hrp-goal-bar')).toHaveAttribute('style', '--hrp-goal:100%');
+    await expect(total.locator('[data-goal-k="protein_g"] .hrp-goal-bar')).toHaveCount(0); // 목표 없는 칸은 숫자만
+    await expect(total.locator('[data-goal-k="kcal"]')).not.toHaveAttribute('data-over', '');
+    const over = await total.locator('[data-goal-k="fat_g"]').evaluate(el => getComputedStyle(el).color), plain = await total.locator('[data-goal-k="kcal"]').evaluate(el => getComputedStyle(el).color);
+    expect(over).not.toBe(plain); // 넘김은 다른 색(톤다운 경고색)
+    // 숫자를 고치면 목표 대비도 바로.
+    const kcal = meal(page).locator('[data-meal-item="1"] [data-meal-k="kcal"]');
+    await kcal.fill('1500'); await kcal.press('Enter');
+    await expect(total).toHaveText('오늘 kcal 2,040 / 2,000 · 탄 89/250 · 단 19g · 지 17/10');
+    await expect(total.locator('[data-goal-k="kcal"]')).toHaveAttribute('data-over', '');
+    expect(await noOverflow(page)).toBe(true);
+    expect(f.errors).toEqual([]);
+  });
+  test(`${width}: 하루 목표 — [수정] 창 식사 '하루 목표' 줄에 넣고 저장(서버 fields.goal), 시트 주간 줄 목표 대비 %`, async ({ page }) => {
     const f = await boot(page, width, height, { entries: [E('x1', 'm', TODAY, 'meal', { slot: 'breakfast', items: AI_ITEMS })] });
     await chip(page, '식사').click();
     // 목표가 없을 때는 지금 모양 그대로.
@@ -155,24 +176,10 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     await form.locator('[data-repeat-form-save]').click();
     await expect(sheetBox(page).locator('[data-repeat-form]')).toHaveCount(0);
     const patch = f.state.calls.filter(c => c.method === 'PATCH' && c.path.endsWith('/app_repeat_tracks')).at(-1);
-    expect(patch.body.fields).toEqual({ goal: { kcal: 2000, carb_g: 250, fat_g: 10 } });
-    // 시트 주간 줄도 목표 대비 %.
+    expect(patch.body.fields).toEqual({ goal: GOAL });
     await expect(sheetBox(page).locator('[data-repeat-item="m"] [data-md-week]')).toHaveText('이번 주 1일 기록 · 하루 평균 600kcal · 목표 대비 30%');
-    await page.keyboard.press('Escape');
-    await expect(sheetBox(page)).toHaveCount(0);
-    const total = meal(page).locator('[data-meal-total]');
-    await expect(total).toHaveText('오늘 kcal 600 / 2,000 · 탄 89/250 · 단 19g · 지 17/10');
-    await expect(total.locator('[data-goal-k="kcal"] .hrp-goal-bar')).toHaveAttribute('style', '--hrp-goal:30%');
-    await expect(total.locator('[data-goal-k="fat_g"]')).toHaveAttribute('data-over', '');
-    await expect(total.locator('[data-goal-k="fat_g"] .hrp-goal-bar')).toHaveAttribute('style', '--hrp-goal:100%');
-    await expect(total.locator('[data-goal-k="protein_g"] .hrp-goal-bar')).toHaveCount(0); // 목표 없는 칸은 숫자만
-    await expect(total.locator('[data-goal-k="kcal"]')).not.toHaveAttribute('data-over', '');
-    // 숫자를 고치면 목표 대비도 바로.
-    const kcal = meal(page).locator('[data-meal-item="1"] [data-meal-k="kcal"]');
-    await kcal.fill('1500'); await kcal.press('Enter');
-    await expect(total).toHaveText('오늘 kcal 2,040 / 2,000 · 탄 89/250 · 단 19g · 지 17/10');
-    await expect(total.locator('[data-goal-k="kcal"]')).toHaveAttribute('data-over', '');
-    expect(await noOverflow(page)).toBe(true);
+    // 홈 칸(시트 뒤)도 같은 목표 대비 줄로 다시 그려진다.
+    await expect(meal(page).locator('[data-meal-total]')).toHaveText('오늘 kcal 600 / 2,000 · 탄 89/250 · 단 19g · 지 17/10');
     expect(f.errors).toEqual([]);
   });
 }
