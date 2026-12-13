@@ -6,6 +6,7 @@ import { clickView } from './helpers/shell-navigation.mjs';
 import { checkSplit } from './helpers/split-check.mjs';
 import { folderSheet, sheetRow, sheetGo, pickInSheet } from './helpers/folder-sheet.mjs';
 import { treeEnter } from './helpers/tree-enter.mjs';
+import { holdCell } from './helpers/photo-hold.mjs';
 // 사진 메뉴 ②(2026-10-29 08:07 요청): [폴더](원드라이브 폴더 나무·폴더 안 사진·여러 장 옮기기·끌어 놓기·되돌리기·우클릭/⋯ 메뉴·새 폴더)와
 // [앨범](#태그: 새 앨범에 넣기·앨범 카드·앨범 사진·앨범에서 빼기). 지어낸 Supabase: onedrive-photos(Edge)·app_photo_tags·app_photo_tag_items·app_diary_stars.
 // 폭: 폰 412(한 화면씩)·폴드 펼침 884(한 화면씩)·PC 1440(왼쪽 나무 + 오른쪽 격자).
@@ -85,7 +86,7 @@ async function openPhotos(page) {
 const root = page => page.locator('#photosRoot');
 const items = page => root(page).locator('[data-photos-open]');
 const ids = async page => items(page).evaluateAll(list => list.map(b => b.dataset.photosId));
-const hold = async (page, locator) => { const b = await locator.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up(); };
+const hold = (page, locator) => holdCell(page, locator);
 const path = page => root(page).locator('.photos-fx-path');
 
 for (const width of [412, 884, 1440]) {
