@@ -30,16 +30,16 @@ async function boot(page, width, height, { tracks = [T('m', '식사', { shape: '
         addEventListener(type, fn) { if (type === 'message') listeners.push(fn); },
       };
     }, phone.key);
-    await page.route('**/__phone/**', r => {
-      const u = new URL(r.request().url());
-      phoneReads.push(u.pathname.replace(/^.*__phone\/[^/]+\//, '') + u.search);
-      if (u.pathname.endsWith('/page')) return r.fulfill({ json: { items: phone.items, next: null } });
-      if (u.pathname.includes('/thumb/')) return r.fulfill({ status: 200, contentType: 'image/png', body: PNG });
-      return r.fulfill({ status: 404, body: '' });
-    });
   }
   const srv = repeatServer(page, { tracks, entries, ai: async () => ({ body: { ok: true, kind: 'meal_photo', food: true, items: AI_ITEMS } }), ...opts });
-  const home = await openHome(page, { repeatLine: true, beforeLoad: srv.install });
+  const phoneRoute = () => page.route('**/__phone/**', r => {
+    const u = new URL(r.request().url());
+    phoneReads.push(u.pathname.replace(/^.*__phone\/[^/]+\//, '') + u.search);
+    if (u.pathname.endsWith('/page')) return r.fulfill({ json: { items: phone.items, next: null } });
+    if (u.pathname.includes('/thumb/')) return r.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+    return r.fulfill({ status: 404, body: '' });
+  });
+  const home = await openHome(page, { repeatLine: true, beforeLoad: async () => { await srv.install(); if (phone) await phoneRoute(); } });
   await expect(line(page).locator('[data-repeat-chip]').first()).toBeVisible();
   return { ...srv, home, errors, phoneReads };
 }
