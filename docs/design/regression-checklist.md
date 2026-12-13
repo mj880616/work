@@ -161,6 +161,7 @@
 | RC9-02 | 폴드 접힘·펼침 폭을 모두 확인하고, 펼침은 폴드 기준 배치를 따른다(접힌 화면은 폰 그대로) | 4 | #3948 #3951 #3949 #4195 | Z3, design-decisions 'FILES-폴드나무목록' | `standard-interactions.spec.mjs`(Z3), `fold-bottom-bar-wide.spec.mjs`, `home-fold-two-cols.spec.mjs` |
 | RC9-01 | 자판이 올라와도 입력 칸 초점이 유지되고 칸이 자판 위에 보인다 | 2 | #4101 #4102 | Z4 | `ui-keyboard-cover.spec.mjs`, `read-memo-keyboard.spec.mjs`, `ui-keyboard-tabbar.spec.mjs` |
 | RC9-03 | 폰 앱(웹뷰)은 웹과 따로 확인한다: 클립보드 사진 붙여넣기, 다른 앱으로 공유, 폰 앱을 고치면 판 번호 올림 | 3 | #3639(열림) #4196 #3960 | — | `note-publish.spec.mjs`(공유) — **폰 앱 클립보드 사진은 시험 없음(요청 #3639 진행 중)** |
+| RC9-06 | 폴드 펼침 홈처럼 두 칸으로 놓는 화면은 칸마다 자리를 정하지 않는다 — 보이는 칸을 읽는 순서대로 줄마다 두 칸씩 짝짓고(짝 없는 마지막 칸은 전체 폭) 칸이 더해지거나 빠져도 그대로다. 새 칸은 칸 목록(`HOME_CELLS`)에 한 줄만 더한다. 확인: 폭 690·884·1024·1199, 칸이 있는 날·없는 날, 한쪽 칸이 길 때 다른 쪽이 크게 빔(오른쪽만 비는 모양) | 2 | #3949(재발) #3953 | design-decisions 'FHM1' | `home-cells.test.mjs`(칸 수별 짝짓기), `home-fold-forget-place.spec.mjs`(줄마다 위끝·폭·빈 곳 한도·칸 수 바꾼 뒤) |
 | RC9-05 | 계정 메뉴·[메뉴] 창 구성은 폰·폴드·PC가 같다 | 2 | #4123 #3638 | design-decisions 'UI-설정화면' | `home-mobile-navigation.spec.mjs`, `settings-view.spec.mjs` |
 | RC9-04 | 쓰지 않는 기능은 PC·폰 웹·폰 앱에서 단추·띠·설정·권한까지 모두 지운다 | 1 | #3872 | AGENTS 4절 | `recording-removed.spec.mjs` |
 
@@ -272,3 +273,5 @@ PR 검증 판정에서 '못 봄'으로 거듭 남은 것이다(횟수는 어림)
 | 12 | RC12-05 숫자 서식 맞춤 | PR #3348 | 기호(▾·›)는 `menu-look-all.spec.mjs`·`ed-toolbar-flat.spec.mjs`가 지킴. 남은 것: 한 화면 숫자 표시는 공용 서식 함수만(단위 시험) |
 | 4 | RC4-11 아래 판 손가락 밀기 | #4310 | 공용 `.bottom-sheet`가 `touch-action:none`이라 긴 판을 손가락으로 못 밀었다(꾸준히 시트가 하단바 뒤로 잘림). `home-repeat-day-pick.spec.mjs` ⑤: 폰 412에서 실제 손가락 밀기로 맨 아래까지 보임. 남은 것: 다른 아래 판(`bottom-sheet.js` 쓰는 화면)도 같은 점검 — 의견 칸만 `pan-y`로 덮어 쓰고 있었음 |
 | 4 | RC4-12 칸 닫기 ✕·▾ 중복 단추 | #4310 | 칩을 다시 누르면 닫히는 칸에 닫기 ✕·열기 ▾를 따로 두지 않는다. `home-repeat-day-pick.spec.mjs`·`home-repeat-meal.spec.mjs` |
+| 4 | RC4-13 같은 일 두 자리 단추·글자 단추 | #4312 | 홈 칸 끄기가 시트 머리와 설정 두 곳에 있었고 사진 단추는 글자였다. 한 자리만(끄기=설정 '홈 칸'), 아이콘 단추는 aria-label. `home-repeat-habit.spec.mjs`가 시트에 [칸 끄기]가 없음·설정에서 끄고 켬·사진 아이콘 단추를 지킨다 |
+| 4 | RC4-14 이름 바꾸기 남은 옛 글자 | #4312 | 이름을 바꿀 때(꾸준히→습관) 화면 글자를 한 번에 전수 검사: `habit-words.test.mjs`가 app 전체(주석·release-notes·arsenal 제외)에서 옛 이름을 찾는다. 칩 줄 4개 한 줄(412)은 `home-repeat-habit.spec.mjs` |

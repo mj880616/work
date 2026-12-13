@@ -1,17 +1,27 @@
-// HAB-홈(요청 4184, 설계 docs/design/repeat-tracks.md 2·5절): '꾸준히' 숫자·글자 계산 한 곳(순수 함수, DOM·서버 없음).
+// HAB-홈(요청 4184, 설계 docs/design/repeat-tracks.md 2·5절): '습관' 숫자·글자 계산 한 곳(순수 함수, DOM·서버 없음).
 // 날짜는 모두 서울 날짜 글자 'YYYY-MM-DD'. 주는 월요일 시작. 숫자는 화면이 서버 기록(했음 줄)에서 계산한다(AI 없음, 저장 칸 없음).
 export const SHAPES = Object.freeze([
-  Object.freeze({id: 'check', name: '체크', cadence: 'daily'}),
-  Object.freeze({id: 'sets', name: '세트', cadence: 'weekly_n', perWeek: 3}),
-  Object.freeze({id: 'distance', name: '거리·시간', cadence: 'weekly_n', perWeek: 3}),
-  Object.freeze({id: 'meal', name: '식사', cadence: 'log'}),
-  Object.freeze({id: 'drink', name: '음주', cadence: 'log', logOnly: true}), // 음주 = 기록만 고정(설계 13절, 서버 제약 20261212213000)
+  Object.freeze({id: 'check', name: '했다·안 했다만', desc: '했다·안 했다만 적어요', cadence: 'daily'}),
+  Object.freeze({id: 'sets', name: '무게·횟수', desc: '무게와 횟수를 적어요', cadence: 'weekly_n', perWeek: 3}),
+  Object.freeze({id: 'distance', name: '거리·시간', desc: '거리와 시간을 적어요', cadence: 'weekly_n', perWeek: 3}),
+  Object.freeze({id: 'meal', name: '먹은 음식', desc: '먹은 음식을 적어요', cadence: 'log'}),
+  Object.freeze({id: 'drink', name: '마신 술', desc: '마신 술을 적어요', cadence: 'log', logOnly: true}), // 음주 = 기록만 고정(설계 13절, 서버 제약 20261212213000)
 ]);
+// 만들기 칸 본보기(요청 4312): 고르면 이름·기록 방식(서버 값 shape)·자주가 채워지고, 그 방식의 한 줄 설명만 보인다. '직접 만들기'만 방식을 직접 고른다.
+export const PRESETS = Object.freeze([
+  Object.freeze({id: 'walk', name: '걷기·달리기', title: '걷기', shape: 'distance'}),
+  Object.freeze({id: 'strength', name: '근력 운동', title: '근력 운동', shape: 'sets'}),
+  Object.freeze({id: 'meal', name: '식사', title: '식사', shape: 'meal'}),
+  Object.freeze({id: 'drink', name: '음주', title: '음주', shape: 'drink'}),
+  Object.freeze({id: 'read', name: '독서', title: '독서', shape: 'check'}),
+  Object.freeze({id: 'custom', name: '직접 만들기', title: '', shape: 'check', custom: true}),
+]);
+export const presetOf = id => PRESETS.find(p => p.id === id) || null;
 export const CADENCES = Object.freeze([
   Object.freeze({id: 'daily', name: '매일'}),
-  Object.freeze({id: 'weekly_n', name: '주 n회'}),
+  Object.freeze({id: 'weekly_n', name: '주 몇 번'}),
   Object.freeze({id: 'weekdays', name: '요일'}),
-  Object.freeze({id: 'log', name: '기록만'}),
+  Object.freeze({id: 'log', name: '정하지 않음'}),
 ]);
 export const WEEKDAY_NAMES = Object.freeze(['월', '화', '수', '목', '금', '토', '일']);
 export const FIELD_KEYS = Object.freeze(['number_unit', 'minutes', 'memo']);
@@ -37,7 +47,7 @@ export const isLog = track => track?.cadence === 'log' || isLogOnlyShape(track?.
 
 // 주기 글자: '매일' · '주 3회' · '월·수·금' · '기록만'
 export function cadenceLabel(track) {
-  if (isLog(track)) return '기록만';
+  if (isLog(track)) return '정하지 않음';
   if (track?.cadence === 'weekly_n') return `주 ${track.per_week || 1}회`;
   if (track?.cadence === 'weekdays') return (track.weekdays || []).slice().sort((a, b) => a - b).map(d => WEEKDAY_NAMES[d - 1] || '').join('·');
   return '매일';

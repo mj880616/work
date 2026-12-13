@@ -1,6 +1,7 @@
 // JOURNAL-일기 1차: diary rows are app_notes with kind=diary, one per day (journal_day, unique per workspace),
-// read and written through the existing owner-RLS REST paths. ai_export_allowed=false is always sent (the database
-// requires it, app_notes_diary_private_check). Photos go through the existing basket-files upload with note_id, one at a
+// read and written through the existing owner-RLS REST paths. DAY-합치기(2026-12-12 사용자 결정 "하루 기록도 AI 재료로 써도 된다"):
+// a new diary is AI material like any record (ai_export_allowed=true; the 'AI에 보내지 않음' check was removed by migration
+// 20261213010000_diary_ai_open). It is also the one source of the home's '오늘 한 일' lines (journal-data.js). Photos go through the existing basket-files upload with note_id, one at a
 // time, and are shown through its owner-only photo view (GET ?action=photo). No browser storage, no new save path.
 import {seoulDateKey} from './meeting-time.js';
 import {asPicture} from './picture-file.mjs';
@@ -178,7 +179,7 @@ export async function createDiary({day, text = '', doc = null}, rt = window.KPTU
   const bad = diaryDocError(form); if (bad) throw new Error(bad);
   const workspace_id = workspace(rt);
   try {
-    return one(await rt.api('/rest/v1/app_notes', {method:'POST', prefer:'return=representation', body:{workspace_id, kind:'diary', journal_day:checkDay(day), raw_text:text.trim() ? text : HOLD_TEXT, ...(form ? {doc:form} : {}), ai_export_allowed:false}}));
+    return one(await rt.api('/rest/v1/app_notes', {method:'POST', prefer:'return=representation', body:{workspace_id, kind:'diary', journal_day:checkDay(day), raw_text:text.trim() ? text : HOLD_TEXT, ...(form ? {doc:form} : {}), ai_export_allowed:true}}));
   } catch (error) {
     if (error?.status === 409) throw Object.assign(new Error('이 날 하루 기록이 이미 있어요. 수정으로 열게요.'), {code:'diary_exists'});
     throw error;

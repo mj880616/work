@@ -72,7 +72,7 @@ export function mountHomeResurface({host, rt, today, scope, isOff}) {
         const text = oneLine(m.quote || m.body);
         if (!text) continue;
         items.push({key: itemKey('m', m.id), source: `${m.target_type}:${m.target_id}`, type: m.target_type, id: m.target_id, text, memo: m.quote ? oneLine(m.body) : '',
-          title: oneLine(m.target_title), day: thModel.shortDay(m.created_at), color: memoLines.memoColorClass(m), memoRow: m});
+          title: oneLine(m.target_title), day: thModel.shortDay(m.created_at), color: memoLines.memoColorClass(m, hls), memoRow: m});
       }
       // 지운 원문·가족 노트 빼기(원문 종류마다 id만 읽는다 — 내 작업공간·소유자 RLS 그대로).
       const byType = new Map();
@@ -124,7 +124,7 @@ export function mountHomeResurface({host, rt, today, scope, isOff}) {
     if (!got.picks.length) { host.hidden = true; host.replaceChildren(); return; }
     host.hidden = false;
     const focus = document.activeElement && host.contains(document.activeElement) ? (document.activeElement.dataset.resurfaceOpen ? `[data-resurface-open="${document.activeElement.dataset.resurfaceOpen}"]` : document.activeElement.matches('[data-resurface-other]') ? '[data-resurface-other]' : '[data-resurface-toggle]') : '';
-    const list = S.open ? `<ul class="hrs-list" id="hrsList" data-resurface-list>${got.picks.map(rowHtml).join('')}</ul>${got.more ? '<div class="hrs-foot"><button type="button" class="row-act hrs-other" data-resurface-other>↻ 다른 것</button></div>' : ''}` : '';
+    const list = S.open ? `<ul class="hrs-list" id="hrsList" data-resurface-list>${got.picks.map(rowHtml).join('')}</ul>${got.more ? '<div class="hrs-foot"><button type="button" class="icon-btn hrs-other" data-resurface-other aria-label="다른 것" title="다른 것"><span aria-hidden="true">↻</span></button></div>' : ''}` : '';
     host.innerHTML = `<button type="button" class="ghost hrs-line" data-resurface-toggle aria-expanded="${S.open}"${S.open ? ' aria-controls="hrsList"' : ''}>${head(got.picks.length)}<span class="hrs-go" aria-hidden="true">${S.open ? '⌃' : '›'}</span></button>${list}`;
     if (focus) host.querySelector(focus)?.focus({preventScroll: true});
     // 펼쳐서 보인 줄 = 오늘 본 것(다음 날부터 14일 동안 빠진다).

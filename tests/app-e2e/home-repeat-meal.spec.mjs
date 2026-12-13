@@ -63,7 +63,7 @@ for (const [width, height] of [[412, 915], [884, 1104], [1280, 900]]) {
     await expect.poll(() => writes(f.state, 'app_repeat_entries').length).toBe(1);
     expect(writes(f.state, 'app_repeat_entries')[0]).toMatchObject({ method: 'POST', body: { track_id: 'm', day: TODAY, kind: 'meal', estimated: true, data: { slot: 'breakfast', items: AI_ITEMS } } });
     await expect(meal(page).locator('[data-meal-total]')).toHaveText('오늘 600kcal · 탄 89 · 단 19 · 지 17g');
-    await expect(chip(page, '식사')).toContainText('600kcal');
+    await expect(chip(page, '식사')).not.toContainText('600kcal'); // 칩에는 값 글자 없음(요청 4312) — 값은 연 칸에서
     await expect(chip(page, '식사')).toHaveAttribute('aria-pressed', 'true');
     // 사람이 칸을 고치면 '추정' 꼬리표가 사라지고(estimated=false) 합계가 바로 바뀐다.
     const kcal = meal(page).locator('[data-meal-item="1"] [data-meal-k="kcal"]');
@@ -153,14 +153,14 @@ test('412: 음주 — 칩 한 번 = 종류·단위 칸 열기·닫기(▾ 단추
   const beer = drink(page).locator('[data-drink-type="beer"]');
   await beer.click();
   await expect.poll(() => f.state.entries.filter(e => e.day === TODAY && e.kind === 'drink').map(e => e.data.items)).toEqual([[{ type: 'beer', unit: 'glass', n: 1 }]]);
-  await expect(chip(page, '음주')).toContainText('맥주 1잔');
+  await expect(chip(page, '음주')).not.toContainText('맥주 1잔'); // 칩에는 값 글자 없음(요청 4312) — 값은 연 칸에서
   await expect(page.locator('.kptu-notice').filter({ hasText: '맥주 1잔 더함' })).toBeVisible();
   await beer.click(); await beer.click();
-  await expect(chip(page, '음주')).toContainText('맥주 3잔');
+  await expect(chip(page, '음주')).not.toContainText('맥주 3잔'); // 칩에는 값 글자 없음(요청 4312) — 값은 연 칸에서
   await expect.poll(() => f.state.entries.find(e => e.day === TODAY && e.kind === 'drink')?.data.items[0].n).toBe(3);
   expect(f.state.entries.filter(e => e.day === TODAY && e.kind === 'drink')).toHaveLength(1); // 하루 한 줄에 합침
   await page.locator('.kptu-notice').getByRole('button', { name: '되돌리기' }).last().click();
-  await expect(chip(page, '음주')).toContainText('맥주 2잔');
+  await expect(chip(page, '음주')).not.toContainText('맥주 2잔'); // 칩에는 값 글자 없음(요청 4312) — 값은 연 칸에서
   await expect.poll(() => f.state.entries.find(e => e.day === TODAY && e.kind === 'drink')?.data.items[0].n).toBe(2);
   // 소주 칩 = 소주 1병(소주 기본 단위) 더하기.
   await drink(page).locator('[data-drink-type="soju"]').click();
@@ -174,7 +174,7 @@ test('412: 음주 — 칩 한 번 = 종류·단위 칸 열기·닫기(▾ 단추
   await chip(page, '음주').click();
   await expect(drink(page)).toHaveCount(0);
   await expect(chip(page, '음주')).toHaveAttribute('aria-expanded', 'false');
-  await expect(chip(page, '음주')).toContainText('맥주 2잔');
+  await expect(chip(page, '음주')).not.toContainText('맥주 2잔'); // 칩에는 값 글자 없음(요청 4312) — 값은 연 칸에서
   expect(await noOverflow(page)).toBe(true);
   expect(f.errors).toEqual([]);
 });

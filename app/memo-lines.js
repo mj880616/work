@@ -22,7 +22,8 @@ const cut = (v, n) => [...String(v ?? '')].slice(0, n).join('');
 const MORE = '<span class="more-dots" aria-hidden="true">⋯</span>';
 
 // 메모가 달린 형광 줄의 색 칸 이름(hl-c-<색>) — 없으면 ''(기본 톤다운 막대).
-export const memoColorClass = m => { const h = markOfMemo(m, sourceMarks(m?.target_type, m?.target_id)); return h ? rowColorClass(h) : ''; };
+// marks = 부르는 화면이 이미 받은 내 형광 줄 목록(글을 안 연 홈처럼 sourceMarks 캐시가 빈 곳용). 캐시에 있으면 캐시를 먼저 쓴다.
+export const memoColorClass = (m, marks) => { const cached = sourceMarks(m?.target_type, m?.target_id); const h = markOfMemo(m, cached.length ? cached : marks); return h ? rowColorClass(h) : ''; };
 
 // 모아 보기 줄 하나. titleOf(memo) = 지금 원문 제목(모르면 사본), exists(memo) = 원문 있나(true·false·undefined), hidden(memo) = 잠긴 노트(글·제목 가림).
 export function memoRowHtml(m, {titleOf = x => x.target_title || '', exists = () => undefined, hidden = () => false} = {}) {
