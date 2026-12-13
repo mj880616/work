@@ -71,8 +71,8 @@ const twenty = () => ({ '2026-10-12': Array.from({ length: 20 }, (_, i) => photo
 const colsOf = detail => detail.locator('[data-diary-grid]').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
 const rowsOf = detail => detail.locator('[data-diary-grid]').evaluate(el => getComputedStyle(el).gridTemplateRows.split(' ').length);
 
-for (const width of [412, 840, 1280]) {
-  test(`사진 20장: 두 줄과 [더 보기 +N], 누르면 두 줄씩 늘고 끝나면 버튼이 없다. 칸 수를 바꾸면 다시 맞는다 ${width}`, async ({ page }) => {
+for (const width of [412, 884, 1280]) {
+  test(`사진 20장: 두 줄과 [더 보기 +N], 누르면 두 줄씩 늘고 끝나면 더 보기가 없고 [접기]로 돌아온다. 칸 수를 바꾸면 다시 맞는다 ${width}`, async ({ page }) => {
     const f = await fixture(page, { width, days: twenty() });
     await openDiary(page, width);
     await cell(page, '2026-10-12').click();
@@ -90,6 +90,17 @@ for (const width of [412, 840, 1280]) {
     await more.click();
     if (4 * cols >= 20) { await expect(photos).toHaveCount(20); await expect(more).toHaveCount(0); }
     else { await expect(photos).toHaveCount(4 * cols - 1); await expect(more).toContainText(`+${20 - (4 * cols - 1)}`); await more.click(); await expect(photos).toHaveCount(20); await expect(more).toHaveCount(0); }
+    // 늘린 뒤에는 [접기]가 생기고, 누르면 처음 두 줄과 [더 보기 +N]으로 돌아온다. 다시 더 보기도 된다.
+    const less = detail.locator('[data-diary-less]');
+    await expect(less).toHaveCount(1);
+    await less.click();
+    await expect(less).toHaveCount(0);
+    await expect(photos).toHaveCount(2 * cols - 1);
+    await expect(more).toContainText(`+${20 - (2 * cols - 1)}`);
+    await more.click();
+    await expect(less).toHaveCount(1);
+    if (4 * cols < 20) { await more.click(); }
+    await expect(photos).toHaveCount(20);
     // 눌러 늘린 줄 수는 접히지 않고 칸 수를 바꿔도 맞는다: [－]로 칸을 늘리면 줄 수는 그대로, 보이는 장 수가 맞게 바뀐다.
     await detail.locator('[data-photo-size="-1"]').click();
     await expect.poll(() => colsOf(detail)).not.toBe(cols);
@@ -111,7 +122,7 @@ test('사진이 두 줄 안에 다 들어가면 더 보기가 없고, 폴드를 
   const detail = page.locator('#diaryRoot [data-diary-detail]');
   const photos = detail.locator('[data-diary-grid] .diary-grid-item');
   await expect(photos).toHaveCount(7);
-  await page.setViewportSize({ width: 840, height: 900 }); // 펼침: 한 줄 6칸
+  await page.setViewportSize({ width: 884, height: 900 }); // 펼침: 한 줄 6칸
   await expect(photos).toHaveCount(11);
   await expect(detail.locator('[data-diary-more]')).toContainText('+9');
   await page.setViewportSize({ width: 412, height: 900 }); // 접음: 한 줄 4칸

@@ -392,7 +392,7 @@ let dayCopies = new Map();
 const copiesFor = (day, list) => (phoneDay.day === day && phoneDay.state === 'ready' ? twinCopies(pairUp(phoneDay.items.filter(it => it.day === day), list.filter(it => it.kind === 'od').map(it => ({...it, video:!!it.video})))) : new Map());
 const viewSrc = item => localFirst(item, dayCopies, {phone:!!phone.state?.()?.key})[0];
 // The day's photos: the ones uploaded here, then the OneDrive ones of the day, as one small square grid. [별표] keeps the starred ones.
-// 하루 기록 사진 그물: 처음 두 줄, [더 보기]로 두 줄씩. 펼친 줄 수는 이번 접속 동안 메모리에만(날마다 접힘이 기본, 기기 저장 없음).
+// 하루 기록 사진 그물: 처음 두 줄, [더 보기]로 두 줄씩, 늘린 뒤 [접기]로 처음 두 줄. 펼친 줄 수는 이번 접속 동안 메모리에만(날마다 접힘이 기본, 기기 저장 없음).
 const DAY_ROWS = 2, MORE_ROWS = 2;
 const moreRows = new Map();
 let fitGrid = null;
@@ -445,6 +445,13 @@ function renderPhotos() {
       more.setAttribute('aria-label', `사진 ${shown.length - (cap - 1)}장 더 보기`);
       more.innerHTML = `<span>더 보기</span><b>+${shown.length - (cap - 1)}</b>`;
       list.push(more);
+    }
+    // 눌러서 늘린 뒤에는 맨 끝에 [접기] 한 줄: 누르면 처음 두 줄로 돌아온다.
+    if (moreRows.get(moreKey)) {
+      const less = document.createElement('button');
+      less.type = 'button'; less.className = 'diary-grid-less'; less.dataset.diaryLess = '';
+      less.setAttribute('aria-label', '사진 접기'); less.textContent = '접기';
+      list.push(less);
     }
     grid.replaceChildren(...list);
     if (grid.isConnected) paintStarMarks(); // 접혀 있던 칸에 별표가 바뀌었을 수 있다
@@ -1437,6 +1444,7 @@ root.addEventListener('click', event => {
   if (button.matches('[data-diary-source]')) { source = button.dataset.diarySource; return renderDetail(); }
   if (button.matches('[data-photo-size]')) { if (changeCols(Number(button.dataset.photoSize))) sizeChanged(); return; }
   if (button.matches('[data-diary-more]')) { const key = `${selected}|${source}`; moreRows.set(key, (moreRows.get(key) || 0) + MORE_ROWS); fitGrid?.(); return; }
+  if (button.matches('[data-diary-less]')) { moreRows.delete(`${selected}|${source}`); fitGrid?.(); return; }
   if (button.matches('[data-diary-open]')) return openViewer(Number(button.dataset.diaryOpen));
   if (button.matches('[data-od-link]')) return odLinkMenu.open(button);
   if (odSettings.click(button, odPanel)) return;
