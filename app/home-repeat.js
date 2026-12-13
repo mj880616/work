@@ -171,7 +171,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
       if (was) await removeCheck(id, day, rt);
       else {
         const saved = await addCheck(id, day, {}, rt);
-        // 늦게 온 '했음' 응답(빈 값)이 그사이 칸에 넣은 값(saveField)을 덮지 않게 — 화면의 값이 이긴다(main 깨짐 #4337: 덮인 빈 값 때문에 칩 다시 누름이 '풀기'로 가 기록을 지웠다).
+        // 늦게 온 '했음' 응답(빈 값)이 그사이 칸에 넣은 값(saveField)을 덮지 않게 — 화면의 값이 이긴다(main 시험 깨짐 이슈 4337: 덮인 빈 값 때문에 칩 다시 누름이 '풀기'로 가 기록을 지웠다).
         const cur = checkOf(id, day);
         if (cur) putCheck({...saved, ...cur, track_id: id, day});
       }
