@@ -41,8 +41,12 @@ export function wireRowMore(doc) { wire(doc); }
 
 // label: ⋯ 의 읽기 이름(예: '가상 안건 고치기·빼기'). items: [{text, data:{datasetKey:value}, aria, disabled, danger, onClick}].
 // data: <details> 자신에게 붙일 data-*. 반환 <details class="journal-kind-more row-more">.
-export function rowMore(doc, {label, items, data = {}}) {
+export function rowMore(doc, {label, items, data = {}, solo = false}) {
   wire(doc);
+  // MNU2(요청 3791번, RC1-08·MN3): 항목이 늘 1개뿐인 ⋯(solo: true를 준 곳)는 두지 않는다 — 누르면 한 줄짜리 상자만 뜨니 그 항목을 줄 끝 작은 글자 단추로 바로 보인다.
+  // 단추는 원래 메뉴 항목의 data-*·읽기 이름·꺼짐·[삭제]/[빼기] 경고색을 그대로 가져 화면마다의 누르기 처리는 바뀌지 않는다(공용 한 곳). ⋯ 몸통(<details>)에만 붙던 data-*는 단추에 옮기지 않는다.
+  // 항목 수가 때에 따라 1~2개인 ⋯(끝 날짜 넣기·삭제 등)와 다른 칸과 나란한 줄 끝 ⋯는 solo를 주지 않아 모양이 줄마다 바뀌지 않는다.
+  if (solo && items.length === 1) return soloAct(doc, {label, item: items[0]});
   const box = doc.createElement('details'); box.className = 'journal-kind-more row-more';
   for (const [key, value] of Object.entries(data)) box.dataset[key] = value;
   const sum = doc.createElement('summary'); sum.setAttribute('aria-label', label);
@@ -67,6 +71,15 @@ export function rowMore(doc, {label, items, data = {}}) {
   }
   box.append(sum, menu);
   return box;
+}
+
+function soloAct(doc, {label, item}) {
+  const b = doc.createElement('button'); b.type = 'button'; b.className = 'row-act row-more-solo' + (item.danger ? ' row-more-danger' : ''); b.textContent = item.text;
+  for (const [key, value] of Object.entries(item.data ?? {})) b.dataset[key] = value;
+  b.setAttribute('aria-label', item.aria || label || item.text);
+  if (item.disabled) b.disabled = true;
+  if (typeof item.onClick === 'function') b.addEventListener('click', item.onClick);
+  return b;
 }
 
 // 묶음 제목 줄 오른쪽 작은 [+ 추가](와 같은 줄에 둘 작은 글자 버튼들). 묶음(section)에 journal-part-has-add 가 있으면 CSS가 제목 줄 오른쪽에 둔다.

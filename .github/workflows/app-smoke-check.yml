@@ -1213,6 +1213,8 @@ jobs:
         run: node --test tests/folder-count.test.mjs
       - name: UI-폴더누르기한규칙 폴더 이름 누르기 = 펼침·접힘 공용 부품 시험
         run: node --test tests/folder-tree-press.test.mjs
+      - name: NFD1 펼침 목록 안 폴더 고르기 나무(순수 부분) 시험
+        run: node --test tests/folder-pick-tree.test.mjs
       - name: UI-폴더이름펼치기 그 자리 펼치는 목록 폴더 누르기 = 펼치기·접기(빈 폴더 한 줄·⋯ 첫 줄 들어가기) 시험
         run: node --test tests/folder-press-in-place.test.mjs
       - name: S69-76 폴더 두 번 누르기로 들어가지 않음(들어가기는 ⋯ 첫 줄로만) 시험

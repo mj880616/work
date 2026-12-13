@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { start, openNews } from './helpers/news-server.mjs';
+import { openParts } from './helpers/now-detail-parts.mjs';
 // S67-02 NEWS-직접넣기(명진 11/19): 공유로 넣었는데 원문을 못 읽은 기사(사이트가 늦게 답함) → 원문 칸 [직접 넣기] → 같은 자리 입력 칸
 // (제목·매체·기자·기사 시각·본문) → 저장(서버 news-feed hand_fill) → 머리·제목·원문·목록 줄이 넣은 값, 요약은 넣은 본문으로 다시 만든다.
 // 읽은 기사는 원문 ⋯ [수정]으로 같은 칸(값 미리 채움). 서버가 거절하면(운영자 기능 키 밖) 칸은 그대로 + 까닭 한 줄.
@@ -54,6 +55,8 @@ for (const width of [412, 884, 1280]) {
     await row(page, 'x1').locator('[data-nc-open="x1"]').click();
     const nd = detail(page);
     await expect(nd.locator('[data-nd-why]')).toContainText('사이트가 늦게 답해 읽지 못함');
+    // A29: 요약 칩을 눌러야 서버에 묻고, 재료 없음(422)이면 칩 줄이 사라지고 까닭 한 줄이 보인다.
+    await openParts(nd, 'summary');
     await expect(nd.locator('[data-nd-unread]')).toContainText('원문을 가져오면 요약해요');
     await page.screenshot({ path: info.outputPath(`hand-failed-${width}.png`) });
     await nd.locator('[data-nd-hand]').click();
@@ -86,7 +89,8 @@ for (const width of [412, 884, 1280]) {
     await expect(nd.locator('.nd-meta')).toContainText('가짜 기자');
     await expect(nd.locator('[data-nd-manual]')).toHaveText('직접 넣음');
     await expect(nd.locator('[data-nd-prose] p')).toHaveText(['가짜 첫 문단입니다.', '가짜 둘째 문단입니다.']);
-    // 요약은 넣은 본문으로 다시(같은 기사 id로 요청, 재료 없음이 아님).
+    // 요약은 넣은 본문으로 다시(같은 기사 id로 요청, 재료 없음이 아님). 요약 칸을 펼쳐 둔 채 저장했으므로 다시 묻는다(칸이 접혀 있으면 묻지 않음).
+    await openParts(nd, 'summary');
     await expect(nd.locator('.nd-sum')).toHaveText('넣은 본문으로 만든 가짜 요약.');
     expect(seen.ai.filter(id => id === 'x1').length).toBeGreaterThan(aiBefore);
     await page.screenshot({ path: info.outputPath(`hand-saved-${width}.png`) });

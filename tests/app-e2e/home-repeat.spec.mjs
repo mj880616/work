@@ -103,11 +103,12 @@ test('412: [›]·꾹 누르기 = 아래 시트, 뒤로가기는 시트만 닫�
   const sb = await sheet.boundingBox(), tabs = await page.locator('.mobile-tabs').boundingBox();
   expect(sb.y + sb.height).toBeLessThanOrEqual(tabs.y + 1);
   // 달력에서 지난 날(10월 1일) 넣기.
-  await sheet.locator('[data-repeat-item="b"] [data-repeat-day="2026-10-01"]').click();
-  await expect.poll(() => writes(f.state).at(-1)?.body).toMatchObject({ track_id: 'b', day: '2026-10-01' });
-  await expect(sheet.locator('[data-repeat-item="b"] [data-repeat-day="2026-10-01"]')).toHaveAttribute('aria-pressed', 'true');
+  // 기록 칸이 없는 단순 체크(책 읽기)는 날짜 = 했음 토글 그대로(요청 4310). 기록 칸이 있는 것은 날짜 고르기라 home-repeat-day-pick.spec.mjs가 본다.
+  await sheet.locator('[data-repeat-item="c"] [data-repeat-day="2026-10-01"]').click();
+  await expect.poll(() => writes(f.state).at(-1)?.body).toMatchObject({ track_id: 'c', day: '2026-10-01' });
+  await expect(sheet.locator('[data-repeat-item="c"] [data-repeat-day="2026-10-01"]')).toHaveAttribute('aria-pressed', 'true');
   // 미래 날은 누를 수 없다.
-  await expect(sheet.locator('[data-repeat-item="b"] [data-repeat-day="2026-10-07"]')).toBeDisabled();
+  await expect(sheet.locator('[data-repeat-item="c"] [data-repeat-day="2026-10-07"]')).toBeDisabled();
   // 뒤로가기 = 시트만 닫힘(홈 그대로).
   await page.evaluate(() => history.back());
   await expect(sheet).toHaveCount(0);

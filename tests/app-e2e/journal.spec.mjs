@@ -983,7 +983,8 @@ const weekly=(page,key)=>page.locator(`#journalRoot [data-journal-weekly="${key}
 async function openRecords(page,key){const d=page.locator(`#journalRoot [data-journal-weekly-records="${key}"]`);await expect(d).toHaveCount(1);if(!(await d.evaluate(e=>e.open)))await d.locator(':scope > summary').click();await expect(d).toHaveJSProperty('open',true);}
 // 그 주 처음 [주간 정리]를 열면 바탕을 한 번 열어 본다(없으면 칸 자리에 까닭 한 줄). 그 시도가 끝나 다시 그린 뒤에 ⋯ 메뉴를 연다.
 async function settleBase(page){const slot=page.locator('#journalRoot [data-weekly-flow-cells="summary"]');await expect(slot.locator('[data-flow-cell]').or(slot.locator('[data-flow-no-base]').filter({hasText:'바탕을 열지 못해'})).first()).toBeVisible();await expect(page.locator('#journalRoot [data-weekly-flow-top]')).not.toContainText('바탕 여는 중');}
-async function pressMore(scope,button){const m=scope.locator('details.row-more').filter({has:scope.page().locator(button)}).first();if(!(await m.evaluate(e=>e.open)))await m.locator('summary').click();await expect(m).toHaveJSProperty('open',true);await m.locator(button).click();}
+async function pressMore(scope,button){const m=scope.locator('details.row-more').filter({has:scope.page().locator(button)}).first();if(!(await m.count())){await scope.locator(button).first().click();return;} // MNU2: 항목 1개짜리 ⋯는 줄 끝 글자 단추 — 바로 누른다
+if(!(await m.evaluate(e=>e.open)))await m.locator('summary').click();await expect(m).toHaveJSProperty('open',true);await m.locator(button).click();}
 async function openWeekly(page){
  await openWeeklyTab(page);
  await expectWeeklyTab(page);
@@ -1699,14 +1700,12 @@ for(const width of [412,880,1440])test(`[주간 보고] 처음 고르기 2·3번
  await expect(weekly.locator('[data-weekly-own-form-saved]')).toHaveText('내 양식 · 사업별 표 · 조직별 · 항목 2개 양식 수정');
  expect(forms).toEqual([{method:'POST',body:{workspace_id:'w',name:'사업별 표 · 조직별',source_name:null,form:{v:1,sections:[{id:'s1',title:'사업별 진행',level:1,columns:['사업명','진행','계획'],fill:'biz'},{id:'s2',title:'조직별 상황',level:1,columns:['조직','날짜','상황'],fill:'org'}]}}}]);
  await expect(startBox).toHaveCount(0);
- // 저장한 줄 ⋯ → [다른 모양 선택]: 고르기 화면을 다시 열고(취소 있음), 3번으로 바꾸면 [양식 수정] → [저장]은 읽은 판 조건 PATCH.
- await weekly.locator('[data-weekly-own-form-more] > summary').click();
+ // 저장한 줄 [다른 모양 선택](MNU2: 항목 1개짜리 ⋯ 없이 줄 끝 단추): 고르기 화면을 다시 열고(취소 있음), 3번으로 바꾸면 [양식 수정] → [저장]은 읽은 판 조건 PATCH.
  if(process.env.SHOT_DIR)await page.screenshot({path:`${process.env.SHOT_DIR}/saved-${width}.png`});
  await weekly.getByRole('button',{name:'다른 모양 선택'}).click();
  await expect(startBox).toHaveCount(1);await expect(weekly.locator('[data-weekly-own-form-saved]')).toHaveCount(0);
  await startBox.getByRole('button',{name:'취소'}).click();
  await expect(weekly.locator('[data-weekly-own-form-saved]')).toBeVisible();await expect(startBox).toHaveCount(0);
- await weekly.locator('[data-weekly-own-form-more] > summary').click();
  await weekly.getByRole('button',{name:'다른 모양 선택'}).click();
  // 다시 열면 지난번 고른 2·3번이 켜져 있다. 2번을 풀어 3번만.
  await expect(startBox.getByRole('checkbox',{name:/2\. 사업별 표/})).toBeChecked();await expect(startBox.getByRole('checkbox',{name:/3\. 조직별/})).toBeChecked();
@@ -2568,7 +2567,7 @@ for(const width of [412,1280])test(`[주간 정리] 옛 주 2) 세부 내용 줄
 });
 
 // JOURNAL-하루개편 ⑥: 모든 줄은 누르면 원본으로. 담당조직 기록 → 그 조직 화면의 그 기록 자리(스크롤 + 잠깐 강조), 업데이트 → 보낸 자리
-// (조직·프로젝트 화면)에서 강조, ⋯ [원래 글 보기] → 바구니의 그 업데이트. 뒤로가기 한 번이면 일지 같은 자리(같은 날·스크롤·초점)로.
+// (조직·프로젝트 화면)에서 강조(⋯ [원래 글 보기]는 MNU2에서 없앰). 뒤로가기 한 번이면 일지 같은 자리(같은 날·스크롤·초점)로.
 // PC(1280)는 조직·프로젝트 화면으로 옮겨 가고(기록 1칸, 상단 줄 ←와 같은 길), 폰(390)은 일지 위에 그 화면 창이 열린다(창 기록 1칸).
 async function originals(page,f){
  // 조직·프로젝트 상세가 읽는 것(일지 읽기와 다른 조건)만 여기서 답한다.
@@ -2595,29 +2594,17 @@ const backToJournal=async(page,{pressed,scroll})=>{
  await expect(pressed).toBeFocused();
  await expect.poll(()=>page.evaluate(()=>Math.round(scrollY))).toBe(scroll);
 };
-// UI-돌아가기머리줄(시안 B): 일지(HOME-업무일지홈: 홈)에서 연 업데이트는 머리 줄 뒤로 가기 하나('‹ 홈'), 따로 있던 '← …으로 돌아가기' 상자 버튼은 없다.
-const expectOneBack=async(page,text)=>{
- const detail=page.locator('#basketView [data-basket-detail]');
- await expect(detail.locator('.basket-detail-head > button.basket-back:visible')).toHaveCount(1);
- await expect(detail.locator('.basket-detail-head > [data-basket-return]')).toHaveText(text);
- await expect(detail.locator('[data-basket-close]')).toHaveCount(0);
- await expect(page.locator('#basketView .basket-return')).toHaveCount(0);
- await expect(detail.getByText(/돌아가기/)).toHaveCount(0);
-};
-for(const width of [412,884,1440])test(`[업무일지] 원래 업데이트 → 머리 줄 '‹ 홈' 하나(aria '홈으로 돌아가기'), 누르면 일지 그 날 ${width}`,async({page})=>{
+// MNU2(요청 #3791, RC1-08·MN3): 조직·사업에 보낸 업데이트 줄에는 항목 1개짜리 ⋯ [원래 글 보기]를 두지 않는다 — 줄 글을 누르면 그 조직 화면이 열린다.
+for(const width of [412,884,1440])test(`[업무일지] 조직 소식 줄에는 항목 1개짜리 ⋯가 없다(줄 글 누르기가 원본 길) ${width}`,async({page})=>{
  const f=await fixture(page,{width,height:700});await originals(page,f);await openJournal(page,width);await settled(page);
- const more=group(page,'orgs').locator('li',{hasText:'안녕하세요 위원장님'}).locator('.row-more');
- await more.locator('summary').click();
- await more.getByRole('button',{name:'원래 글 보기'}).click();
- await expect(page.locator('[data-basket-text]')).toHaveValue(GREETING);
- await expectOneBack(page,'‹ 홈');
- const back=page.locator('#basketView [data-basket-return]'),box=await back.boundingBox();expect(box.height).toBeGreaterThanOrEqual(44);
- await expect(back).toHaveAttribute('aria-label','홈으로 돌아가기');
- await back.click();
- await expect(page.locator('#homeView')).toBeVisible();await expectJournalDay(page,'10월 6일 화요일');
+ const line=group(page,'orgs').locator('li',{hasText:'안녕하세요 위원장님'});
+ await expect(line).toHaveCount(1);
+ await expect(line.locator('.row-more, details, [data-journal-original]')).toHaveCount(0);
+ await expect(line.getByRole('button',{name:'원래 글 보기'})).toHaveCount(0);
+ await expect(line.locator('.journal-item-open')).toBeVisible();
  expect(f.writes).toEqual([]);expect(f.errors).toEqual([]);
 });
-for(const width of [390,1280])test(`[업무일지] 누르면 원본: 담당조직 기록·조직으로 보낸 업데이트는 그 자리에서 강조, 사업 기록은 사업영역 화면, ⋯ 원래 업데이트, 뒤로가기 한 번이면 일지 그 자리 ${width}`,async({page},info)=>{
+for(const width of [390,1280])test(`[업무일지] 누르면 원본: 담당조직 기록·조직으로 보낸 업데이트는 그 자리에서 강조, 사업 기록은 사업영역 화면, 뒤로가기 한 번이면 일지 그 자리 ${width}`,async({page},info)=>{
  const f=await fixture(page,{width,height:700});await originals(page,f);await openJournal(page,width);await settled(page);
  // ① 담당조직 화면에서 쓴 기록 → 그 조직 화면, 그 기록이 화면 안에 강조.
  const orgRecord=group(page,'orgs').locator('.journal-item-open',{hasText:'조직 화면에서 쓴 업데이트'});
@@ -2649,16 +2636,8 @@ for(const width of [390,1280])test(`[업무일지] 누르면 원본: 담당조�
  await page.goBack();
  await expect(page.locator('#homeView')).toBeVisible();await expect(page.locator('#ps3DetailModal:not(.hidden)')).toHaveCount(0);await expect(progress).toBeFocused();
 
- // ④ ⋯ [원래 글 보기]: 바구니의 그 원문. 뒤로가기 한 번이면 일지.
- const more=group(page,'orgs').locator('li',{hasText:'안녕하세요 위원장님'}).locator('.row-more');
- await more.locator('summary').click();
- await more.getByRole('button',{name:'원래 글 보기'}).click();
- await expect(page.locator('#basketView')).toBeVisible();
- await expect(page.locator('[data-basket-text]')).toHaveValue(GREETING);
- await expectOneBack(page,'‹ 홈');
-
- await page.goBack();
- await expect(page.locator('#homeView')).toBeVisible();await expectJournalDay(page,'10월 6일 화요일');
+ // ④ (MNU2) 조직 소식 줄에 ⋯ [원래 글 보기]는 없다 — 위 ②가 줄 글 누르기로 그 조직의 연결 기록을 연다.
+ await expect(group(page,'orgs').locator('li',{hasText:'안녕하세요 위원장님'}).locator('.row-more')).toHaveCount(0);
  // ⑤ 회의·활동 결과 → 그 회의 결과(PC 회의 화면 오른쪽 칸, 폰 회의 결과 창).
  await itemTexts(page,'activities').first().click();
  if(width>=761){await expect(page.locator('#meetingsView')).toBeVisible();await expect(page.locator('#meetingList #mcolResult')).toHaveAttribute('data-meeting-result','m1');}
