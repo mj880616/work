@@ -55,14 +55,28 @@ Web2 설정 화면(일반 로그인) ─▶ tg-send?action=status | login-start 
 ### 3.1 무엇을 쟀나
 
 - 시험: `scripts/tg-send-probe/`(`probe.ts`·`libs.ts`·`measure.ts`·`edge/`) + workflow `.github/workflows/tg-send-probe.yml`(이 PR에서 돌고, 필수 검사 아님).
-- 경우 6개: 그냥 Deno 2.9.6에서 ① GramJS(`npm:telegram@2`) TCP ② GramJS 웹소켓(WSS) ③ mtcute(`jsr:@mtcute/deno`) TCP, 그리고 **Supabase Edge 런타임 docker(`supabase/edge-runtime` 최신 v1)** 안에서 운영과 같은 제한(메모리 256 MB, CPU 소프트 1초·하드 2초, 벽시계 150초)을 건 사용자 작업자로 ④~⑥ 같은 셋. 작업자는 요청마다 새로 만들어 차가운 시작을 잰다.
+- 경우 7개: 그냥 Deno 2.9.6에서 ① GramJS(`npm:telegram@2`) TCP ② GramJS 웹소켓(WSS) ③ mtcute deno 판(`jsr:@mtcute/deno`) TCP ④ mtcute web 판(`jsr:@mtcute/web`) WSS, 그리고 **Supabase Edge 런타임 docker(`supabase/edge-runtime` 최신 v1)** 안에서 운영과 같은 제한(메모리 256 MB, CPU 소프트 1초·하드 2초, 벽시계 150초)을 건 사용자 작업자로 ⑤ GramJS TCP ⑥ GramJS WSS ⑦ mtcute web 판(1차에서 deno 판은 작업자가 안 떠 web 판으로 바꿈). 작업자는 요청마다 새로 만들어 차가운 시작을 잰다. 묶음 크기는 `deno bundle`로.
 - 단계: 가져오기 → 만들기 → 연결(새 암호 열쇠 만들기 = DH 핸드셰이크 포함) → 요청 한 번(`help.getNearestDc`) → 닫기. 단계마다 벽시계 ms·CPU ms·메모리.
 - **로그인 없음**: 앱 번호를 일부러 틀린 값(1)으로 둔다. 텔레그램 서버가 `API_ID_INVALID`로 답하면 연결·핸드셰이크·암호화 왕복이 모두 된 것이다. 전화번호·세션·비밀값 없음.
 - 이 세션(웹)에는 Deno가 없고 바깥 내려받기가 막혀 있어(사실) 로컬 Deno 대신 GitHub Actions에서 돌렸다. 결과는 3.2 표(PR 댓글에도 붙임).
 
-### 3.2 결과
+### 3.2 결과 (workflow `Telegram send probe` 4차 실행, 2026-12-13, Edge 런타임 `supabase/edge-runtime:v1.81.0`)
 
-(가능성 시험 결과 — 아래 표는 이 PR의 workflow 실행 결과로 채운다.)
+| 경우 | 판정 | 가져오기 | 연결(새 열쇠 DH 포함) | 요청 한 번 | 메모리 | 기타 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Deno · GramJS 2.26.21 · TCP | 됨 | 362 ms(CPU 239) | 1,721 ms(CPU 135) | 97 ms(CPU 3) | rss 163 MB(프로세스 전체)·heap 20 | 모듈 캐시 37 MB |
+| Deno · GramJS · WSS | 됨 | 341 ms(CPU 244) | 1,711 ms(CPU 113) | 132 ms(CPU 3) | 165 / 24 | |
+| Deno · mtcute 0.32.9(deno 판) · TCP | 됨 | 513 ms(CPU 554) | 57 ms(CPU 13) | 1,518 ms(CPU 85, 열쇠 만들기가 여기서) | 163 / 18 | 모듈 캐시 46 MB |
+| Deno · mtcute(web 판) · WSS | 됨 | 374 ms(CPU 450) | 52 ms(CPU 14) | 1,738 ms(CPU 88) | 158 / 15 | |
+| **Edge 런타임 · GramJS · TCP** | **됨** | 작업자 만들기(차가운 시작) 1,048 ms | 1,737 ms | 102 ms | heap 20 MB | 전체 3.0초, CPU 하드 2초에 안 걸림 |
+| **Edge 런타임 · GramJS · WSS** | **됨** | (같은 묶음 재사용) 94 ms | 1,650 ms | 95 ms | heap 20 MB | 전체 2.0초 |
+| **Edge 런타임 · mtcute(web 판) · WSS** | **됨** | 1,342 ms | 48 ms | 2,030 ms | heap 20 MB | 전체 3.4초 |
+| Edge 런타임 · mtcute(deno 판) | **안 됨** | — | — | — | — | 작업자가 안 뜸: `node:sqlite`를 가져옴(Edge 런타임에 없음) |
+
+- 묶음 크기(`deno bundle`): GramJS 1,598 KB(gzip 318 KB), mtcute 2,503 KB(gzip 451 KB). 둘 다 Edge 함수 크기 한도(20 MB) 안.
+- '됨' = 텔레그램 서버가 암호화된 답을 돌려줬다(GramJS는 틀린 앱 번호에 서버 오류 이름으로, mtcute는 `help.getNearestDc` 답으로). 연결 단계에 새 암호 열쇠 만들기(DH)가 들어 있다 — 처음 로그인 때만 드는 일이고, 로그인 뒤에는 세션 문자열에 열쇠가 있어 이 단계가 짧아진다(추정).
+- Edge 런타임 안에서는 CPU를 잴 수 없다(`process.cpuUsage` 없음). 대신 운영과 같은 CPU 하드 한도 2초를 건 작업자가 끝까지 돌았다 = 차가운 시작 + 연결 + 요청이 2초 CPU 안.
+- 1·2차 실행에서 고친 것(시험 쪽 실수): 저장소 `package.json` 때문에 Deno가 npm 꾸러미를 못 찾음 → 설정 밖에서 실행. GramJS `connectionRetries: 0`이면 연결을 한 번도 시도하지 않음 → 1. 앱 판 `'0'`은 서버가 `CONNECTION_APP_VERSION_EMPTY`로 거절 → `'1.0'`.
 
 ### 3.3 판단 기준과 고른 것
 
@@ -75,14 +89,15 @@ Web2 설정 화면(일반 로그인) ─▶ tg-send?action=status | login-start 
 | 벽시계 | 150초(무료)·400초(유료) | 20명 × (3초 + 보내기) ≈ 70~90초 → 150초 안 |
 | 응답 | Claude 도구 응답 10초(읽기 설계 4.4) | 보내기는 접수 뒤 바로 답하고 뒤에서 보냄(`EdgeRuntime.waitUntil`, 사실: `document-actions`가 이미 씀) |
 
-- 고르는 규칙: Edge 런타임 안에서 둘 다 되면 **mtcute**(TypeScript로 쓰여 Deno를 공식 지원, 필요한 것만 가져옴)를 먼저, 안 되면 GramJS. GramJS는 TCP가 안 되고 WSS만 되면 WSS로. 결론은 3.2 표 아래 '판정'에 적는다.
+- **판정: Edge(가) — `npm:telegram`(GramJS) 판 고정 `2.26.21`, TCP 연결(안 되면 같은 라이브러리 WSS로 바꿈)**. 이유: Edge 런타임 안에서 TCP·WSS 둘 다 됨, 가져오기 CPU가 mtcute의 절반(약 240 ms 대 450~550 ms), 묶음이 더 작음(1.6 MB 대 2.5 MB), 가장 널리 쓰여 오류 이름·로그인 흐름(`auth.sendCode`·`signIn`·`checkPassword`) 예가 많음. mtcute는 deno 판이 Edge에서 안 뜨고 web 판(WSS)만 되므로 대안으로 둔다.
+- 새 서버·별도 VM은 필요 없다(아래 대안 C~F로 가지 않음).
 - 처음 로그인(DH 새 열쇠 + 2단계 비밀번호 SRP 계산)은 CPU가 가장 많이 드는 단계다. 시험은 DH까지만 잰다. SRP(2048비트 거듭제곱 몇 번)는 추정 수십~수백 ms. 넘으면 로그인 단계를 요청 셋(코드 받기·코드 넣기·비밀번호 넣기)으로 이미 나눠 두었으므로 한 요청에 몰리지 않는다.
-- 안 되면(Edge 런타임 안에서 둘 다 실패·CPU 초과) 아래 대안 표를 PR 댓글에 올리고 멈춘다(지시서).
+- 안 되면(Edge 런타임 안에서 둘 다 실패·CPU 초과) 아래 대안 표를 PR 댓글에 올리고 멈춘다(지시서). — 이번 결과는 '됨'이라 멈추지 않는다.
 
 | 대안 | 좋은 점 | 나쁜 점 |
 | --- | --- | --- |
-| A. Edge + mtcute | 새 서버 없음, 기존 배포·되돌리기 길 | Edge CPU 2초·벽시계 한도 |
-| B. Edge + GramJS(WSS) | 널리 쓰임, 웹소켓은 Edge에서 확실 | 가져오기 때 TL 해석 CPU가 큼(추정) |
+| A. Edge + GramJS(TCP, 막히면 WSS) — **고름** | 새 서버 없음, 기존 배포·되돌리기 길, 시험에서 가장 가벼움 | Edge CPU 2초·벽시계 한도(5절 상한으로 맞춤) |
+| B. Edge + mtcute(web 판, WSS) | TypeScript, 필요한 것만 가져옴 | deno 판은 Edge에서 안 뜸(`node:sqlite`), 가져오기 CPU 약 2배 |
 | C. 작은 별도 서버(예: 월 몇 천 원 VM·컨테이너)에서 상시 연결 | 제한 없음, 연결 유지로 빠름 | 새 서버·비밀값 위치·운영 일 늘어남, 공개 저장소 밖 설정 |
 | D. Cloudflare Worker(TCP `connect()`·웹소켓) | 이미 Cloudflare 씀 | CPU 한도·라이브러리 호환 시험 필요 |
 | E. 회사 PC 수집기에 보내기 더하기 | 이미 로그인됨 | 사용자 결정 D-T2로 제외(건드리지 않음), PC가 꺼지면 안 됨 |
