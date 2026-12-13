@@ -115,12 +115,12 @@ test.describe('PC 브라우저(받아쓰기 있음) 1280', () => {
     const notice = page.locator('.kptu-notice-text', {hasText: '하루 기록에 넣었어요'});
     await expect(notice).toBeVisible();
     await expect(page.getByRole('button', {name: '되돌리기'})).toBeVisible();
-    // DAYFIX3: 하루 기록 줄 = 홈 '오늘 한 일' 줄(같은 저장 길) — 넣자마자 목록에 보이고, [되돌리기]는 그 줄만 빼서 빈 날의 행은 지운다.
-    const doneLines = page.locator('#journalRoot [data-journal-lines] > li');
-    await expect(doneLines.filter({hasText: '· 10:00 저녁 운동 30분 걷기 함'})).toHaveCount(1);
+    // DAYFIX3 + HOMEFOLD2: 하루 기록 줄 = 홈 '오늘 하루 기록 ›' 링크의 줄 수(같은 저장 길, 홈에는 줄 목록이 없다) — 넣자마자 1줄, [되돌리기]는 그 줄만 빼서 빈 날의 행은 지운다.
+    const diaryLink = page.locator('#journalRoot [data-journal-diary-open]');
+    await expect(diaryLink).toHaveText('오늘 하루 기록 1줄 ›');
     await page.getByRole('button', {name: '되돌리기'}).click();
     await expect.poll(() => state.deletes || 0).toBe(1);
-    await expect(doneLines.filter({hasText: '저녁 운동'})).toHaveCount(0);
+    await expect(diaryLink).toHaveText('오늘 하루 기록 ›');
     // 하루 기록은 기본 곳이라 서버 화면 기억에 남기지 않는다.
     expect(JSON.stringify(prefs.patches)).not.toContain('voice_dest');
     expect(await page.evaluate(() => window.__micAsked)).toBe(0);

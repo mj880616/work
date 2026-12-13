@@ -109,6 +109,13 @@ export async function searchFood(q, rt = window.KPTURuntime) {
   }
 }
 // 사진 한 장(줄인 data URL) → {food, items}. 서버는 사진을 남기지 않고, 저장은 화면이 내 로그인으로 한다.
+// 표에 없는 음식의 이름+양 글 한 줄 → 같은 meal_photo 길(같은 응답 모양)로 서버 AI 추정(요청 4323).
+export async function mealText(name, amount, rt = window.KPTURuntime) {
+  return await rt.api('/functions/v1/ai-assist', {method: 'POST', body: {kind: 'meal_photo', name, amount}, singleFlight: false, timeoutMs: 40000});
+}
+// 요청 issue 4344: 여러 장(2~4장)은 한 번의 요청 {kind, images}로, 한 장은 지금처럼 {kind, image}.
 export async function mealPhoto(image, rt = window.KPTURuntime) {
-  return await rt.api('/functions/v1/ai-assist', {method: 'POST', body: {kind: 'meal_photo', image}, singleFlight: false, timeoutMs: 60000});
+  const list = Array.isArray(image) ? image : [image];
+  const body = list.length > 1 ? {kind: 'meal_photo', images: list} : {kind: 'meal_photo', image: list[0]};
+  return await rt.api('/functions/v1/ai-assist', {method: 'POST', body, singleFlight: false, timeoutMs: 30000 + 20000 * list.length});
 }

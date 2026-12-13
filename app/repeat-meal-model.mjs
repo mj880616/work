@@ -10,6 +10,7 @@ export const SLOTS = Object.freeze([
   Object.freeze({id: 'dinner', name: '저녁'}), Object.freeze({id: 'snack', name: '간식'}),
 ]);
 export const AMOUNTS = Object.freeze(['½인분', '1인분', '1½인분', '2인분']);
+export const MEAL_PHOTOS_MAX = 4; // 한 번에 보낼 사진 장수(서버 meal-photo.ts MEAL_IMAGES_MAX와 같다)
 export const MEAL_ITEMS_MAX = 15, FOOD_NAME_MAX = 40, AMOUNT_MAX = 20, RECENT_FOODS = 6;
 export const DRINK_TYPES = Object.freeze([
   Object.freeze({id: 'beer', name: '맥주'}), Object.freeze({id: 'soju', name: '소주'}), Object.freeze({id: 'wine', name: '와인'}),
@@ -37,12 +38,40 @@ export function servings(amount) {
   const n = (m[1] ? Number(m[1]) : 0) + (m[2] ? 0.5 : 0);
   return n > 0 && n <= 10 ? n : null;
 }
-// 양을 바꾸면 숫자도 같은 비율로(둘 다 'n인분'일 때만). 아니면 양 글자만 바꾼다.
+// 양 글자 '숫자 + 단위'(1병·½병·1½조각·2인분·200g) → {n, unit}. 숫자·단위가 없으면 null. 단위는 글자만(숫자·빈칸 없이 1~8자).
+export function parseAmount(amount) {
+  const m = /^(\d+(?:\.\d+)?)?\s*(½)?\s*([^\d½\s.,][^\d½\s]{0,7})$/.exec(String(amount ?? '').trim());
+  if (!m || (!m[1] && !m[2])) return null;
+  const n = (m[1] ? Number(m[1]) : 0) + (m[2] ? 0.5 : 0);
+  return n > 0 && n <= AMOUNT_N_MAX ? {n, unit: m[3]} : null;
+}
+export const AMOUNT_N_MAX = 5000; // 넣을 수 있는 숫자(g·ml 같은 큰 단위까지). 직접 넣기 칸의 상한은 화면이 단위별로 따로 둔다
+// 숫자 → 양 글자의 숫자 부분: 0.5 단위는 ½로(1½), 그 밖 소수는 한 자리.
+export const fmtAmountN = n => (n * 2 === Math.round(n * 2) ? fmtCount(n) : String(Math.round(n * 10) / 10));
+export const amountText = (n, unit) => `${fmtAmountN(n)}${unit}`;
+// 단위별로 고르는 값(요청 issue 4344): 병·캔·잔은 ½~4, 조각·개 같은 셈 단위는 1~4, 인분·그릇 같은 접시 단위는 ½~2. 모르는 단위는 작은 수(≤10)일 때만 ½~2.
+const STEPS_DRINK = [0.5, 1, 1.5, 2, 3, 4], STEPS_PIECE = [1, 2, 3, 4], STEPS_PLATE = [0.5, 1, 1.5, 2];
+const UNIT_STEPS = new Map([
+  ...['병', '캔', '잔', '컵'].map(u => [u, STEPS_DRINK]),
+  ...['조각', '개', '알', '장', '줄', '마리', '봉지', '토막'].map(u => [u, STEPS_PIECE]),
+  ...['인분', '그릇', '공기', '접시', '판', '대접'].map(u => [u, STEPS_PLATE]),
+]);
+// 그 줄의 양 고르기 목록(글자들): 그 줄의 단위로 만들고, 지금 값이 목록에 없으면 알맞은 자리에 끼워 넣는다.
+// 단위를 알 수 없는 글자('큰 거')는 지금 값 + 인분 목록. 'g'처럼 큰 수는 지금 값만.
+export function amountOptions(amount) {
+  const cur = String(amount || '1인분').trim() || '1인분', p = parseAmount(cur);
+  if (!p) return [...new Set([cur, ...AMOUNTS])];
+  const steps = UNIT_STEPS.get(p.unit) || (p.n <= 10 ? STEPS_PLATE : []);
+  const ns = [...new Set([...steps, p.n])].sort((a, b) => a - b);
+  const out = ns.map(n => (n === p.n ? cur : amountText(n, p.unit)));
+  return [...new Set(out)];
+}
+// 양을 바꾸면 숫자도 같은 비율로(같은 단위일 때만 — 1병 → 2병, 1인분 → 2인분). 단위가 다르거나 모르면 양 글자만 바꾼다.
 export function scaleItem(item, amount) {
-  const a = servings(item.amount || '1인분'), b = servings(amount);
+  const a = parseAmount(item.amount || '1인분'), b = parseAmount(amount);
   const out = {...item, amount};
-  if (!a || !b) return out;
-  const k = b / a;
+  if (!a || !b || a.unit !== b.unit) return out;
+  const k = b.n / a.n;
   for (const key of ['kcal', 'carb_g', 'protein_g', 'fat_g']) if (typeof item[key] === 'number') out[key] = key === 'kcal' ? Math.min(5000, Math.round(item[key] * k)) : Math.min(1000, r1(item[key] * k));
   return out;
 }
@@ -63,6 +92,13 @@ export function cleanItems(items) {
     return out;
   }).filter(Boolean);
 }
+// 같은 음식 이름(빈칸·대소문자 무시)이 겹치면 첫 줄만(사진 여러 장에서 같은 음식이 여러 번 나온 경우 — 서버도 같은 규칙으로 한 번 거른다).
+export function dedupeItems(items) {
+  const seen = new Set();
+  return (items || []).filter(it => { const k = foodName(it.name).replace(/\s+/g, '').toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+}
+// 끼니 하나(그날 그 끼니 줄들) 합계 글자: '점심 600kcal · 탄 …'. 줄이 없으면 0.
+export const slotTotalText = (slot, entries) => `${slotName(slot)} ${totalText(mealTotals(entries.filter(e => e?.data?.slot === slot)))}`;
 // 칸 하나 고치기: 숫자 칸은 범위 안 숫자(빈칸 = 0), 이름은 1~40자(비우면 그대로 둠).
 export function editItem(item, key, raw) {
   if (key === 'name') { const n = foodName(raw); return n ? {...item, name: n} : item; }
@@ -134,6 +170,18 @@ export function drinkAdd(items, type, unit, n = 1) {
   if (list.length >= DRINK_ITEMS_MAX) return null;
   return [...list, {type, unit, n}];
 }
+// i번째 줄의 단위를 바꾼다(요청 issue 4344): 같은 종류·단위 줄이 이미 있으면 합치고(맨 뒤로 옮겨 '지난번'이 되게), 합이 50을 넘으면 null.
+export function drinkRetag(items, i, unit) {
+  const list = (items || []).map(x => ({...x})), cur = list[i];
+  if (!cur || cur.unit === unit) return list;
+  const j = list.findIndex((x, k) => k !== i && x.type === cur.type && x.unit === unit);
+  if (j < 0) { list[i] = {...cur, unit}; return [...list.slice(0, i), ...list.slice(i + 1), list[i]]; }
+  const n = list[j].n + cur.n;
+  if (n > DRINK_N_MAX) return null;
+  return [...list.filter((_, k) => k !== i && k !== j), {...list[j], n}];
+}
+// 잔 → 병 → 캔 → 잔.
+export const nextDrinkUnit = id => DRINK_UNITS[(DRINK_UNITS.findIndex(u => u.id === id) + 1) % DRINK_UNITS.length].id;
 // 이번 주 음주: 종류·단위별 합 + 마신 날 수.
 export function weekDrink(entries, today) {
   const from = weekStartOf(today), to = addDays(from, 6), days = new Set(), sum = new Map();
