@@ -47,13 +47,14 @@ async function hold(page, {x, y}, {ms = 650, toY = null, pointerType = 'touch', 
 test.describe('P6 폰 390', () => {
   test.use({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
 
-  test('P6 손잡이 없음 · 왼쪽 여백 없음 · 도구 줄 ⠿ = 블록 메뉴(커서 블록, 다시 누르면 닫힘)', async ({page}) => {
+  test('P6 PC형 손잡이 없음 · 왼쪽 여백은 줄 손잡이 자리뿐 · 도구 줄 ⠿ = 블록 메뉴(커서 블록, 다시 누르면 닫힘)', async ({page}) => {
     await open(page, 'blocks=on');
     const box = page.locator('.ed-input');
     await expect(page.locator('.ed-editor')).toHaveClass(/ed-blocks-touch/);
     await box.locator('p').nth(1).tap();
     await expect(page.locator('.ed-grip')).toHaveCount(0);
-    expect(parseFloat(await box.evaluate(el => getComputedStyle(el).paddingLeft))).toBeLessThan(20);
+    // EDGRIP2: 폰 왼쪽 여백은 PC형 손잡이(34px)가 아니라 줄 손잡이 자리(기본 켜짐: 4 + 36 = 40px)다. 줄 손잡이는 P9 시험이 지킨다.
+    expect(parseFloat(await box.evaluate(el => getComputedStyle(el).paddingLeft))).toBe(40);
     const btn = page.locator('.ed-bar .ed-tools > [data-ed-cmd="blocks"]');
     await expect(btn).toHaveAccessibleName('블록 메뉴');
     await expect(btn).toHaveAttribute('aria-haspopup', 'menu');
