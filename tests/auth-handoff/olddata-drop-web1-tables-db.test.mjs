@@ -88,7 +88,7 @@ test('olddata drop web1 tables: backup first, drop only when nothing calls them,
     await assert.rejects(run(migration),/OLDDATA_WEB1_DEPENDENTS_FOUND/,label);
     assert.equal(await tableCount(),2,label+': tables kept');
     assert.equal((await pool.query('select count(*)::int n from supabase_migrations.schema_migrations')).rows[0].n,0,label+': no history');
-    assert.equal((await pool.query(`select to_regnamespace('ops_backup') is null or not exists(select 1 from pg_class where relnamespace='ops_backup'::regnamespace) as none`)).rows[0].none,true,label+': no backup left (transaction rolled back)');
+    assert.equal((await pool.query(`select not exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='ops_backup') as none`)).rows[0].none,true,label+': no backup left (transaction rolled back)');
     await pool.query(down);
    }
   });
