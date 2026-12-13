@@ -13,7 +13,7 @@
 // - S48-17 [폰으로 되돌리기](앱 0.4.11+, 상태에 restore): 같은 save 길의 begin에 dir(원래 폰 폴더)·taken(원래 찍은 시각 ms)을 붙인다(동영상도).
 // - S48-60 PHOTO-정보고치기(앱 0.4.15+, 상태에 meta): 'photos:meta:read:[번호]' → 'photos:meta:{ok,items,error}'(찍은 시각·위치·카메라·렌즈),
 //   'photos:meta:write:{items:[{id,taken?,loc?}]}' → 수정 허락 창 한 번 → 'photos:metadone:{ok,count,failed,error}'(파일 EXIF + 사진첩 DATE_TAKEN).
-// - PHOTOPICK(요청 #4379 ②, 앱 0.5.53+, 상태에 pick): 'photos:pick:{max,video}' = 폰 앱 사진 선택기 → 'photos:picked:{ok,items,missing,cancel,error}'.
+// - PHOTOPICK(요청 4379번 ②, 앱 0.5.53+, 상태에 pick): 'photos:pick:{max,video}' = 폰 앱 사진 선택기 → 'photos:picked:{ok,items,missing,cancel,error}'.
 //   items는 사진 메뉴 목록과 같은 한 장 모양(번호 = phoneId). 사진 바이트는 오지 않는다(미리보기는 element 길). 옛 앱·브라우저는 pickPhotos가 null.
 import {phoneToItem, phoneFailure} from './photo-sources-model.mjs';
 import {slotImg, slotBox, slotLoading} from './img-slot.js';
