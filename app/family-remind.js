@@ -7,7 +7,7 @@
 // - FORGET-업무노트(2026-11-28 사용자 결정): 같은 부품을 kind 'work'로 한 번 더 붙이면 '업무 · 기억할 것'(업무 노트, family-note-send.mjs LISTS.work).
 //   규칙·본 기록·[↻ 다른 줄]·줄 ⋯ [과거 기록으로]가 모두 같고, 칸 이름과 읽는 노트만 다르다.
 // - FORGET-업무메모입력(2026-12-12 사용자 결정 "잊지말기 창에 업무 기록으로 수기로 입력해서 보낼 입력창 하나 … 랜덤으로 3개씩 보여주는 건 유지"):
-//   업무 칸에만 한 줄 입력칸. Enter = 업무 노트 맨 아래 '☐ 메모' 한 줄(family-note-send.js addLineHere — [업무 노트에]와 같은 길, 서버 저장,
+//   업무 칸에만 한 줄 입력칸. Enter = 업무 노트 맨 위 '☐ 메모' 한 줄(family-note-send.js addLineHere — [업무 노트에]와 같은 길, 서버 저장,
 //   업무 노트가 아직 없으면 처음 한 번 폴더를 골라 만든다). 빈 글은 막고, 더한 뒤 입력칸을 비우고 초점은 그대로, 실패하면 글을 남기고 상태 줄에 알린다.
 //   업무 칸은 처음부터 늘 머리 줄 + 입력칸을 그리고(열 때 최종 모양, basket.js가 정적으로 붙임), 줄은 읽은 뒤 칸 안에 채운다.
 //   노트를 못 읽은 채로는 쓰지 않는다(있는 업무 노트를 모른 채 새로 만들지 않게). 가족 칸은 위 규칙 그대로 — 입력칸 없음.
@@ -17,7 +17,7 @@ import {seoulDateKey} from './meeting-time.js';
 import {readRemind, remindLines, pickToday, pickOther} from './family-remind-model.mjs';
 import {openRemindMenu, remindMenuFollower} from './family-remind-menu.js';
 import {keepMenus} from './anchored-menu.js';
-import {listSpec, listLine, REMIND_CHANGED} from './family-note-send.mjs';
+import {listSpec, listLine, listDocOf, REMIND_CHANGED} from './family-note-send.mjs';
 
 export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, kind = 'family'} = {}) {
   if (!host) return null;
@@ -82,17 +82,17 @@ export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, 
     if (got.next) await save({...got.next});
   }
   function compute() {
-    const got = pickToday(note ? remindLines(note.doc) : [], readRemind(note?.metadata), seoulDateKey());
+    const got = pickToday(note ? remindLines(listDocOf(note)) : [], readRemind(note?.metadata), seoulDateKey());
     picks = got.picks; total = got.total;
     return got;
   }
   async function other() {
     if (!note) return;
-    const got = pickOther(remindLines(note.doc), readRemind(note.metadata), seoulDateKey());
+    const got = pickOther(remindLines(listDocOf(note)), readRemind(note.metadata), seoulDateKey());
     picks = got.picks; total = got.total; status = ''; paint();
     await save(got.next);
   }
-  // FORGET-업무메모입력: 입력칸의 글을 업무 노트 맨 아래 한 줄로. 같은 글을 두 번 보내지 않게 보내는 동안은 다시 받지 않는다.
+  // FORGET-업무메모입력: 입력칸의 글을 업무 노트 맨 위 한 줄로. 같은 글을 두 번 보내지 않게 보내는 동안은 다시 받지 않는다.
   async function add() {
     if (!input || adding) return;
     const text = input.value.trim();

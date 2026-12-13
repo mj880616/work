@@ -154,7 +154,7 @@ for (const [label, width] of [['phone-412', 412], ['pc-1280', 1280]]) {
     // [메모 달기] → 메모 표에 그 칠의 글과 함께 → 줄에 메모가 보인다.
     await menu.locator('[data-hl-menu="pen-memo"]').click();
     await page.locator('#kptuAskField').fill('형광 줄 메모');
-    await page.locator('#kptuAskField').press('Enter');
+    await page.locator('#kptuAskField').press('Control+Enter');
     await expect.poll(() => s.memoPosts.length).toBe(1);
     expect(s.memoPosts[0]).toMatchObject({ target_type: 'reading', target_id: A, body: '형광 줄 메모', quote: '가상 인력 충원' });
     await expect(noteRows(page).first().locator('.nh-memo')).toContainText('형광 줄 메모');

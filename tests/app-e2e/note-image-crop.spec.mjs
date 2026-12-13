@@ -232,3 +232,33 @@ test('[자르기]는 사진을 올릴 수 있는 노트 편집기에만 (crop �
   expect(body).toMatch(/crop: true/);
   for (const f of ['share-photos.js', 'diary.js']) { try { expect(readFileSync(new URL(`../../app/${f}`, import.meta.url), 'utf8')).not.toMatch(/\bcrop: true/); } catch (e) { if (e.code !== 'ENOENT') throw e; } }
 });
+
+// 편집 화면 반영(CROPFIX, 명진 "자르기 적용했는데 편집화면에서 반영 안 됨, 저장하니 반영"): 이번 편집에서 넣은 사진(하루 기록·노트의 즉시 넣기 = 기기 사본 → 올라가면 서버 주소)도
+// [적용] 즉시 편집 화면 그림이 잘린 모양이어야 한다(저장·다시 열기 없이). ↶·[취소]는 위 시험들이 지킨다(즉시 넣은 사진의 ↶는 PR 본문 범위 밖 발견사항).
+const shownSize = page => page.evaluate(() => { const i = document.querySelector('.ed-input .ed-photo-img'); return i ? {w: i.naturalWidth, h: i.naturalHeight, src: i.currentSrc.slice(0, 5)} : null; });
+async function pastePhoto(page) {
+  await page.locator('.ed-input').click();
+  await page.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 640; c.height = 480; const g = c.getContext('2d'); g.fillStyle = '#e22'; g.fillRect(0, 0, 640, 480);
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    const dt = new DataTransfer(); dt.items.add(new File([blob], 'p.png', {type: 'image/png'}));
+    document.querySelector('.ed-input').dispatchEvent(new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true}));
+  });
+  await expect.poll(async () => (await images(page))[0]?.src).toBe('drive:crop1'); // 올라가 서버 주소가 됨(그림 칸은 기기 사본 그대로)
+  await expect.poll(async () => (await shownSize(page))?.w).toBe(640);
+}
+for (const width of [1280, 412]) {
+  test(`즉시 넣은 사진도 [적용] 즉시 편집 화면이 잘린 모양 (${width})`, async ({page}) => {
+    await page.setViewportSize({width, height: 900});
+    if (width <= 760) await finger(page); // 폰 블록 메뉴는 손가락 환경에서만 나온다
+    await page.goto(`${fixture}?instant=1`);
+    await expect(page.locator('body')).toHaveAttribute('data-ready', '1');
+    await pastePhoto(page);
+    await openCrop(page, {phone: width <= 760});
+    await dragHandle(page, 'se', 0.5, 0.5); await apply(page);
+    await expect(modal(page)).toHaveCount(0);
+    await expect.poll(async () => (await images(page))[0]?.src).toBe('drive:crop2');
+    await expect.poll(async () => (await shownSize(page))?.w).toBeLessThan(400);
+    expect((await shownSize(page)).w / (await shownSize(page)).h).toBeCloseTo(4 / 3, 1);
+  });
+}

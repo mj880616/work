@@ -236,3 +236,35 @@ for (const [width, height] of [[412, 915], [884, 1104], [1280, 900]]) {
     expect(f.errors).toEqual([]);
   });
 }
+
+// main 깨짐 #4337: '했음' 저장(POST) 응답이 칸 값 저장(PATCH)보다 늦게 오면, 빈 값 응답이 화면의 값을 덮어
+// 칩을 다시 누를 때 '칸만 닫기'가 아니라 '풀기'(DELETE)로 가 넣은 기록이 지워졌다. 응답 순서를 고정해 늘 재현한다.
+test('412: 늦게 온 했음 응답이 칸 값을 덮지 않는다 — 칩 다시 눌러도 기록이 남음', async ({ page }) => {
+  const f = await boot(page, 412, 915);
+  let release; const gate = new Promise(r => { release = r; });
+  await page.route('**/rest/v1/app_repeat_checks**', async route => {
+    const req = route.request();
+    if (req.method() !== 'POST') return route.fallback();
+    const body = req.postDataJSON(), row = { track_id: body.track_id, day: body.day, num: null, minutes: null, memo: null };
+    f.state.calls.push({ path: new URL(req.url()).pathname, method: 'POST', query: '', body });
+    f.state.checks.push(row);
+    const sent = { ...row }; // 서버가 넣은 그때의 줄(빈 값)
+    await gate; // 칸 값 저장(PATCH)이 끝난 뒤에야 응답이 도착
+    return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify([sent]) });
+  });
+  await chip(page, '물 마시기').click();
+  const n = line(page).locator('[data-repeat-input="num"]');
+  await n.fill('3'); await n.press('Enter');
+  await expect.poll(() => f.state.checks.find(c => c.track_id === 'b')?.num).toBe(3);
+  const patched = f.state.calls.filter(c => c.method === 'PATCH' && c.path.endsWith('/app_repeat_checks')).length;
+  expect(patched).toBe(1);
+  const postDone = page.waitForResponse(r => r.url().includes('/app_repeat_checks') && r.request().method() === 'POST');
+  release();
+  await postDone;
+  await chip(page, '물 마시기').click();
+  await expect(line(page).locator('[data-repeat-field="b"]')).toHaveCount(0);
+  expect(writes(f.state, '/app_repeat_checks').filter(c => c.method === 'DELETE')).toEqual([]);
+  expect(f.state.checks.find(c => c.track_id === 'b')?.num).toBe(3);
+  await expect(chip(page, '물 마시기')).toHaveAttribute('aria-pressed', 'true');
+  expect(f.errors).toEqual([]);
+});
