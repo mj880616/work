@@ -276,7 +276,7 @@ export function openNoteWindow({text = '', title = '새 노트', rt = window.KPT
     try {
       const result = await target.save({value, text: typed, heading});
       saved = {kind: 'note', id: result?.noteId || '', folderName: result?.folderName || '', added: !target.isNew()};
-      toast(result?.message || (target.isNew() ? '노트로 저장했어요.' : '노트 끝에 더했어요.'));
+      toast(result?.message || (target.isNew() ? '노트로 저장했어요.' : '노트에 더했어요.'));
       return {ok: true};
     } catch (error) {
       return {ok: false, message: error?.message && /[가-힣]/.test(error.message) ? error.message : '저장하지 못했어요. 다시 눌러 주세요.'};

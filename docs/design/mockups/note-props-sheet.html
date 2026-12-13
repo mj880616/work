@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>눌러 보는 시안 — 노트 속성 칸 판(바로 저장 + 저장됨 ✓ + [완료])</title>
+<!--
+  NPSHEET(요청 #4327) 확인용 가상 사이트. 설계: docs/design/note-props-sheet.md.
+  가짜 자료만(가상 폴더 '식물', 가짜 장소 이름). 저장은 이 화면 안 변수뿐(서버·기기 저장 없음 — 새로 열면 처음 상태).
+  모양은 app/theme-tokens.css 기본 색·--ds-* 값을 본떴다. 하단 보기 탭(44px)·하단바(48px)도 실제 높이 그대로.
+-->
+<style>
+  :root{
+    --kptu-bg:#f3f1ea;--kptu-surface:#fffefa;--kptu-surface-subtle:#f7f5ee;--kptu-ink:#2a2a23;--kptu-muted:#6e6c60;--kptu-faint:#8f8c7f;
+    --kptu-border:#e2ddd0;--kptu-border-strong:#cfc8b6;--kptu-primary:#22262b;--kptu-primary-ink:#22262b;--kptu-primary-soft:#e7e5df;--kptu-on-primary:#f3f1ea;
+    --kptu-danger:#b42318;--kptu-danger-soft:#fdecea;--kptu-success:#3f7a52;
+    --ds-text-title:18px;--ds-text-row:13px;--ds-text-meta:12px;--ds-radius-box:12px;--ds-radius-control:8px;--ds-sheet-width:480px;
+    --ds-compact-height:32px;--ds-compact-height-sm:28px;--ds-chip-radius:999px;--ds-prop-name-width:96px;--kptu-touch-target:44px;
+    --tab-h:48px;--switch-h:44px;--kb:0px;
+    --f1:#f0d9d5;--f2:#f1e0c9;--f3:#e2e8cf;--f4:#cfe7e2;--f5:#d3e3ee;--f6:#dcdaf0;--f7:#ecd7e6;--f8:#dde1e5;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:#dcdad2;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;color:var(--kptu-ink);font-size:var(--ds-text-row)}
+  button,input,select{font:inherit;color:inherit}
+  /* PC에서 볼 때: 위 설정 줄 + 폰 틀. 폰에서 열면 틀이 화면 전체. */
+  .bench{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;font-size:12px;color:var(--kptu-muted)}
+  .bench b{color:var(--kptu-ink)}
+  .bench button{height:28px;padding:0 10px;border:1px solid var(--kptu-border-strong);border-radius:var(--ds-radius-control);background:var(--kptu-surface);cursor:pointer}
+  .bench button[aria-pressed="true"]{background:var(--kptu-primary-soft);border-color:var(--kptu-primary)}
+  .bench label{display:inline-flex;align-items:center;gap:4px}
+  .phone{position:relative;margin:0 auto 24px;width:412px;height:820px;max-height:calc(100dvh - 60px);background:var(--kptu-bg);border-radius:18px;overflow:hidden;box-shadow:0 0 0 8px #2b2a26,0 10px 30px rgba(0,0,0,.3)}
+  .phone.fold{width:344px}
+  @media (max-width:520px){
+    .bench{display:none}
+    .phone,.phone.fold{position:fixed;inset:0;width:auto;height:auto;max-height:none;margin:0;border-radius:0;box-shadow:none}
+  }
+  /* 앱 틀 */
+  .top{position:absolute;inset:0 0 auto;height:48px;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--kptu-surface);border-bottom:1px solid var(--kptu-border)}
+  .top .t{font-weight:600;font-size:15px}
+  .top .find{flex:1;height:32px;border:1px solid var(--kptu-border);border-radius:999px;padding:0 12px;color:var(--kptu-faint);display:flex;align-items:center;font-size:13px}
+  .top .gear{border:0;background:transparent;font-size:12px;color:var(--kptu-muted);padding:4px 6px;cursor:pointer}
+  .main{position:absolute;top:48px;left:0;right:0;bottom:calc(var(--tab-h) + var(--switch-h));overflow:auto;padding:6px 10px 12px}
+  .path{display:flex;align-items:center;gap:6px;height:32px;font-size:13px;color:var(--kptu-muted)}
+  .path b{color:var(--kptu-ink);font-weight:600}
+  .path .more{margin-left:auto;width:32px;height:32px;border:0;background:transparent;font-size:18px;border-radius:var(--ds-radius-control);cursor:pointer}
+  .row{display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 6px;border-bottom:1px solid var(--kptu-border);cursor:pointer;background:transparent;border-left:0;border-right:0;border-top:0;width:100%;text-align:left}
+  .row .ti{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .m{font-size:12px;color:var(--kptu-muted);white-space:nowrap}
+  .np-tag{display:inline-block;max-width:100%;padding:0 6px;border-radius:var(--ds-radius-control);background:var(--fl,var(--kptu-surface-subtle));line-height:22px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .np-tag.is-empty{background:transparent;color:var(--kptu-muted)}
+  /* 아래: 보기 탭 줄(전환 줄 44) + 하단바(48) */
+  .switch{position:absolute;left:0;right:0;bottom:var(--tab-h);height:var(--switch-h);display:flex;align-items:center;gap:6px;padding:0 8px;background:var(--kptu-bg);border-top:1px solid var(--kptu-border)}
+  .seg{display:flex;flex:1;min-width:0;overflow-x:auto;border:1px solid var(--kptu-border);border-radius:var(--ds-radius-control);scrollbar-width:none}
+  .seg button{flex:1 0 auto;height:30px;padding:0 9px;border:0;border-left:1px solid var(--kptu-border);background:var(--kptu-surface);font-size:13px;white-space:nowrap}
+  .seg button:first-child{border-left:0}
+  .seg button[aria-pressed="true"]{background:var(--kptu-primary-soft);font-weight:600}
+  .sq{flex:none;width:32px;height:32px;border:1px solid var(--kptu-border);border-radius:var(--ds-radius-control);background:var(--kptu-surface);font-size:18px;cursor:pointer}
+  .tabs{position:absolute;left:0;right:0;bottom:0;height:var(--tab-h);display:grid;grid-template-columns:repeat(5,1fr);background:var(--kptu-surface);border-top:1px solid var(--kptu-border)}
+  .tabs span{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:var(--kptu-muted)}
+  .tabs span i{font-style:normal;font-size:17px;line-height:1.1}
+  .tabs span.on{color:var(--kptu-primary-ink);font-weight:700}
+  .phone.kb .switch,.phone.kb .tabs{display:none}
+  .phone.kb .main{bottom:0}
+
+  /* 바탕·아래 판(공용 .bottom-sheet 본뜸) */
+  .scrim{position:absolute;inset:0;background:color-mix(in srgb,var(--kptu-ink) 40%,transparent);z-index:40}
+  .sheet{position:absolute;z-index:41;left:0;right:0;margin:0 auto;width:min(var(--ds-sheet-width),100%);
+    bottom:calc(var(--tab-h) + var(--switch-h));max-height:calc(100% - 16px - var(--tab-h) - var(--switch-h));
+    background:var(--kptu-surface);border-radius:var(--ds-radius-box) var(--ds-radius-box) 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18);
+    overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:0 8px 8px}
+  .phone.kb .sheet{bottom:var(--kb);max-height:calc(100% - 16px - var(--kb))}
+  .sheet.drag{transition:none}
+  .sheet-top{position:sticky;top:0;z-index:2;background:var(--kptu-surface);padding-top:2px;margin:0 -8px;padding-left:8px;padding-right:8px}
+  .handle{touch-action:none;cursor:grab;padding:8px 0 6px}
+  .handle i{display:block;width:36px;height:4px;margin:0 auto;border-radius:999px;background:var(--kptu-border-strong)}
+  .sheet-head{display:flex;align-items:center;gap:6px;min-height:32px;padding-bottom:4px;border-bottom:1px solid var(--kptu-border)}
+  .sheet-head .h{flex:1;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+  .done{height:var(--ds-compact-height-sm);padding:0 12px;border:0;border-radius:var(--ds-radius-control);background:var(--kptu-primary);color:var(--kptu-on-primary);font-size:13px;font-weight:500;cursor:pointer}
+  .np-ed{display:flex;flex-direction:column;gap:2px;padding-top:4px}
+  .np-ed[aria-busy="true"]{opacity:.75}
+  .ed-row{display:flex;flex-direction:column;gap:2px;padding:2px 0;border-left:2px solid transparent;padding-left:2px;margin-left:-4px}
+  .ed-row.bad{border-left-color:var(--kptu-danger)}
+  .sheet .ed-row,.sheet .opt,.sheet .add{scroll-margin-top:76px} /* 위에 붙은 머리 줄(손잡이·[완료]) 밑으로 숨지 않게 */
+  .ed-line{display:flex;align-items:center;gap:6px;min-height:var(--ds-compact-height)}
+  .grip{color:var(--kptu-muted);padding:0 2px;user-select:none}
+  .ed-in{flex:1 1 8em;min-width:0;height:var(--ds-compact-height-sm);padding:0 4px;font-size:13px;border:1px solid var(--kptu-border);border-radius:var(--ds-radius-control);background:transparent}
+  .ed-in.unit{flex:0 0 4.5em}
+  .type{flex:none;font-size:12px;color:var(--kptu-muted)}
+  .x{flex:none;width:28px;height:28px;border:0;background:transparent;color:var(--kptu-muted);border-radius:var(--ds-radius-control);cursor:pointer}
+  .age{flex:none;display:inline-flex;align-items:center;gap:2px;font-size:12px;color:var(--kptu-muted)}
+  .opts{display:flex;flex-direction:column;gap:2px;padding-left:22px}
+  .opt{display:flex;align-items:center;gap:4px}
+  .sw{flex:none;width:18px;height:18px;border-radius:50%;border:1px solid var(--kptu-border-strong);cursor:pointer;padding:0}
+  .grp{flex:none;max-width:5.5em;height:var(--ds-compact-height-sm);font-size:12px;border:1px solid var(--kptu-border);border-radius:var(--ds-radius-control);background:transparent}
+  .ract{align-self:flex-start;height:var(--ds-compact-height-sm);padding:0 6px;border:0;background:transparent;color:var(--kptu-primary-ink);font-size:13px;cursor:pointer}
+  .add{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:6px}
+  .add .lb{font-size:12px;color:var(--kptu-muted)}
+  .chip{height:var(--ds-compact-height-sm);padding:0 10px;border:1px solid var(--kptu-border);border-radius:var(--ds-chip-radius);background:var(--kptu-surface);font-size:13px;cursor:pointer}
+  .gone summary{cursor:pointer;font-size:12px;color:var(--kptu-muted);padding:6px 0}
+  .gone .ed-row{color:var(--kptu-muted)}
+  /* 저장 표시: 그 줄 끝 작은 글자. 실패는 빨간 글자 + 줄 왼쪽 선 */
+  .saved{flex:none;font-size:12px;color:var(--kptu-success);opacity:0;transition:opacity .2s;white-space:nowrap;pointer-events:none}
+  /* 판 안: 자리를 미리 잡지 않고 줄 오른쪽(✕ 왼쪽)에 잠깐 겹쳐 뜬다 — 좁은 폭에서 이름 칸이 줄지 않게 */
+  .ed-line,.opt{position:relative}
+  .sheet .saved{position:absolute;right:32px;top:50%;transform:translateY(-50%);padding:0 6px;background:var(--kptu-surface);border-radius:6px}
+  .saved.on{opacity:1}
+  .saved.bad{color:var(--kptu-danger);opacity:1}
+  .err-line{font-size:12px;color:var(--kptu-danger);padding-left:22px}
+
+  /* 노트 속성 줄(노트 열기·새 노트 창이 같은 부품) — 폰 모양: '이름 값' 짝을 가로로 */
+  .note-props{display:flex;flex-wrap:wrap;column-gap:12px;row-gap:2px;margin:4px 0 8px;font-size:12px}
+  .np-row{display:inline-flex;align-items:center;gap:4px;max-width:100%}
+  .np-name{color:var(--kptu-muted);max-width:8em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .np-in{height:var(--ds-compact-height-sm);padding:0 4px;font-size:12px;border:1px solid transparent;border-radius:var(--ds-radius-control);background:transparent;width:12ch;min-width:0}
+  .np-in:hover,.np-in:focus{border-color:var(--kptu-border);background:var(--kptu-surface)}
+  .np-in[type=date]{width:auto}
+  .np-pick{position:relative;display:inline-flex}
+  .np-pick select{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+  .np-pick:focus-within .np-tag{outline:2px solid var(--kptu-primary);outline-offset:1px}
+  .np-age{color:var(--kptu-muted)}
+  .np-row .saved{margin-left:2px}
+
+  /* 큰 쓰기 창(새 노트)·노트 열기: 화면 전체 */
+  .win{position:absolute;inset:0;z-index:30;background:var(--kptu-surface);display:flex;flex-direction:column}
+  .win-head{display:flex;align-items:center;gap:6px;height:48px;padding:0 8px;border-bottom:1px solid var(--kptu-border)}
+  .win-head .h{flex:1;font-weight:600;font-size:15px}
+  .win-head .ib{width:32px;height:32px;border:0;background:transparent;font-size:18px;cursor:pointer}
+  .save{height:var(--ds-compact-height);padding:0 14px;border:0;border-radius:var(--ds-radius-control);background:var(--kptu-primary);color:var(--kptu-on-primary);font-size:13px;font-weight:500;cursor:pointer}
+  .win-body{flex:1;overflow:auto;padding:8px 12px}
+  .title-in{width:100%;height:36px;border:0;border-bottom:1px solid var(--kptu-border);font-size:17px;font-weight:600;background:transparent;padding:0}
+  .folder-line{display:flex;align-items:center;gap:6px;height:30px;font-size:12px;color:var(--kptu-muted)}
+  .folder-line select{height:26px;font-size:12px;border:1px solid var(--kptu-border);border-radius:var(--ds-radius-control);background:transparent}
+  .body-in{width:100%;min-height:160px;border:0;resize:none;font-size:14px;line-height:1.6;background:transparent;padding:4px 0}
+  .info{font-size:12px;color:var(--kptu-muted);margin:2px 0 0}
+  .toast{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--tab-h) + var(--switch-h) + 10px);z-index:60;background:var(--kptu-primary);color:var(--kptu-on-primary);font-size:13px;padding:8px 14px;border-radius:999px;white-space:nowrap}
+  .menu{position:absolute;z-index:45;right:10px;top:84px;min-width:150px;background:var(--kptu-surface);border-radius:var(--ds-radius-control);box-shadow:0 6px 20px rgba(0,0,0,.18);padding:4px}
+  .menu button{display:block;width:100%;height:36px;text-align:left;border:0;background:transparent;padding:0 10px;font-size:13px;border-radius:6px;cursor:pointer}
+  .menu button:hover{background:var(--kptu-surface-subtle)}
+  .a11y{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .tip{position:absolute;z-index:70;left:8px;right:8px;top:54px;background:#fffbe6;border:1px solid #e8d98a;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.55}
+  .tip button{float:right;border:0;background:transparent;font-size:12px;color:var(--kptu-muted);cursor:pointer}
+</style>
+</head>
+<body>
+<div class="bench" id="bench">
+  <b>시안 설정</b>
+  <span>폭</span><button type="button" data-w="412" aria-pressed="true">폰 412</button><button type="button" data-w="344" aria-pressed="false">폴드 접힘 344</button>
+  <label><input type="checkbox" id="failBox"> 저장 실패 흉내</label>
+  <button type="button" id="resetBtn">처음 상태로</button>
+  <span>· 폰에서 열면 틀 없이 화면 전체로 보여요(위 오른쪽 '시안'에서 같은 설정).</span>
+</div>
+<div class="phone" id="phone">
+  <div class="top"><span class="t">노트</span><span class="find">노트에서 찾기</span><button type="button" class="gear" id="gear">시안</button></div>
+  <div class="main" id="main"></div>
+  <div class="switch"><div class="seg" role="group" aria-label="노트 보기"><button type="button" aria-pressed="true">폴더</button><button type="button">목록</button><button type="button">보드</button><button type="button">태그</button><button type="button">메모</button><button type="button">밑줄</button><button type="button">달력</button></div><button type="button" class="sq" id="newBtn" aria-label="새 노트">+</button></div>
+  <nav class="tabs" aria-hidden="true"><span><i>⌂</i>홈</span><span><i>▦</i>일정</span><span class="on"><i>✎</i>노트</span><span><i>▤</i>자료</span><span><i>≡</i>메뉴</span></nav>
+  <div id="layer"></div>
+  <p class="a11y" aria-live="polite" id="live"></p>
+</div>
+<script>
+(() => {
+'use strict';
+// ---- 가짜 자료(화면 안 변수만) ----------------------------------------------------------------
+const TYPE_NAMES = {date:'날짜', select:'선택', status:'상태', check:'체크', number:'숫자', text:'글', autonum:'번호'};
+const TYPES = ['date','select','status','check','number','text','autonum'];
+const GROUPS = {todo:'할 일', doing:'진행', done:'끝'};
+let uid = 100; const nid = p => p + (++uid);
+function fresh() {
+  return {
+    def: [
+      {id:'p1', name:'번호', type:'autonum', prefix:'P-'},
+      {id:'p2', name:'종류', type:'text'},
+      {id:'p3', name:'심은 때', type:'date', age:true},
+      {id:'p4', name:'장소', type:'select', options:[{id:'o1', name:'베란다', color:3}, {id:'o2', name:'거실 창가', color:5}, {id:'o3', name:'작은방 책상', color:2}]},
+      {id:'p5', name:'상태', type:'status', options:[{id:'s1', name:'좋음', color:3, group:'doing'}, {id:'s2', name:'보통', color:8, group:'doing'}, {id:'s3', name:'나쁨', color:2, group:'doing'}, {id:'s4', name:'쉼', color:5, group:'todo'}, {id:'s5', name:'떠나보냄', color:7, group:'done'}]},
+      {id:'p6', name:'문제', type:'text'},
+    ],
+    notes: [
+      {id:'n1', title:'몬스테라', body:'잎 하나 새로 남.', props:{p1:'P-001', p2:'관엽', p3:'2025-04-12', p4:'o2', p5:'s1'}},
+      {id:'n2', title:'스투키', body:'', props:{p1:'P-002', p2:'다육', p3:'2024-09-01', p4:'o1', p5:'s2'}},
+      {id:'n3', title:'바질', body:'꽃대 자름.', props:{p1:'P-003', p2:'허브', p3:'2026-05-20', p4:'o1', p5:'s3', p6:'잎 끝 마름'}},
+      {id:'n4', title:'작은 선인장', body:'', props:{p1:'P-012', p2:'다육', p3:'2023-03-02', p4:'o3', p5:'s1'}},
+    ],
+  };
+}
+let S = fresh(), fail = false;
+const live = document.getElementById('live'), phone = document.getElementById('phone'), layer = document.getElementById('layer'), main = document.getElementById('main');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const say = t => { live.textContent = ''; setTimeout(() => { live.textContent = t; }, 30); };
+const live_ = d => d.filter(p => !p.removed);
+const optOf = (p, v) => (p.options || []).find(o => o.id === v) || null;
+const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+function ageText(v) {
+  if (!v) return '';
+  const a = new Date(v + 'T00:00:00Z'), b = new Date(today() + 'T00:00:00Z'); if (isNaN(a) || a > b) return '';
+  let m = (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + (b.getUTCMonth() - a.getUTCMonth()); if (b.getUTCDate() < a.getUTCDate()) m--;
+  if (m >= 12) return `· ${Math.floor(m / 12)}년${m % 12 ? ' ' + (m % 12) + '개월' : ''}`;
+  if (m >= 1) return `· ${m}개월`;
+  return `· ${Math.max(0, Math.round((b - a) / 864e5))}일`;
+}
+function nextNumber(p) {
+  const nums = S.notes.map(n => n.props[p.id]).filter(v => typeof v === 'string').map(v => parseInt(v.replace(/\D+/g, ''), 10)).filter(Number.isFinite);
+  return (p.prefix || '') + String((nums.length ? Math.max(...nums) : 0) + 1).padStart(3, '0');
+}
+// 서버 저장 흉내: 0.25초 뒤 성공, '저장 실패 흉내'면 거절.
+const fakeSave = () => new Promise((ok, no) => setTimeout(() => (fail ? no(new Error('저장하지 못했어요. 앞 값으로 되돌렸어요.')) : ok()), 250));
+function toast(t) {
+  layer.querySelector('.toast')?.remove();
+  const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; layer.append(el); setTimeout(() => el.remove(), 2200);
+}
+
+// ---- 목록 화면 ------------------------------------------------------------------------------
+function paintList() {
+  const pPlace = S.def.find(p => p.id === 'p4'), pState = S.def.find(p => p.id === 'p5');
+  main.innerHTML = `<div class="path"><span>노트</span><span>›</span><b>식물</b><button type="button" class="more" id="folderMore" aria-label="식물 폴더 메뉴" aria-haspopup="true">⋯</button></div>` +
+    S.notes.map(n => {
+      const st = pState && !pState.removed ? optOf(pState, n.props.p5) : null, pl = pPlace && !pPlace.removed ? optOf(pPlace, n.props.p4) : null;
+      return `<button type="button" class="row" data-open="${n.id}"><span class="m">${esc(n.props.p1 || '')}</span><span class="ti">${esc(n.title)}</span>${pl ? `<span class="m">${esc(pl.name)}</span>` : ''}${st ? `<span class="np-tag" style="--fl:var(--f${st.color})">${esc(st.name)}</span>` : ''}</button>`;
+    }).join('');
+}
+main.addEventListener('click', e => {
+  if (e.target.closest('#folderMore')) { openMenu(e.target.closest('#folderMore')); return; }
+  const r = e.target.closest('[data-open]'); if (r) openNote(r.dataset.open);
+});
+function openMenu(trigger) {
+  closeMenu();
+  const m = document.createElement('div'); m.className = 'menu'; m.id = 'menu'; m.setAttribute('role', 'menu');
+  m.innerHTML = '<button type="button" role="menuitem" data-m="new">새 노트</button><button type="button" role="menuitem" data-m="props">속성 칸…</button><button type="button" role="menuitem" data-m="x">이름 바꾸기</button>';
+  layer.append(m); m.querySelector('button').focus();
+  const off = ev => { if (!m.contains(ev.target)) { closeMenu(); document.removeEventListener('pointerdown', off, true); } };
+  setTimeout(() => document.addEventListener('pointerdown', off, true));
+  m.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-m]'); if (!b) return; closeMenu();
+    if (b.dataset.m === 'props') openSheet(trigger); else if (b.dataset.m === 'new') openNew(); else toast('이 시안에서는 속성 칸·새 노트만 돼요');
+  });
+}
+const closeMenu = () => document.getElementById('menu')?.remove();
+
+// ---- 공용: 기본 이름 칸(새로 생긴 줄의 '항목 4'·'글' 같은 이름) --------------------------------
+// 누르면 통째로 골라지고(손가락으로 눌러도 골라짐이 풀리지 않게), 치는 글이 그것을 대신한다. 비우고 나가면 기본 이름 그대로.
+function bindFreshNames(root) {
+  const pick = el => { el.focus({preventScroll:true}); el.select(); };
+  root.addEventListener('focusin', e => { const el = e.target.closest?.('input[data-fresh]'); if (el) pick(el); });
+  // 손가락·마우스를 뗄 때 브라우저가 커서를 찍으며 골라짐을 푼다 — 기본 이름인 동안만 막고 다시 고른다(공용 시간 칸 time-input.js와 같은 길).
+  for (const type of ['pointerup', 'mouseup', 'touchend']) root.addEventListener(type, e => {
+    const el = e.target.closest?.('input[data-fresh]'); if (!el) return;
+    if (e.cancelable) e.preventDefault(); pick(el);
+  });
+  root.addEventListener('input', e => { e.target.closest?.('input[data-fresh]')?.removeAttribute('data-fresh'); });
+}
+
+// ---- ② 폴더 [속성 칸…] 판 ------------------------------------------------------------------
+let sheet = null;
+function openSheet(trigger) {
+  closeSheet(false);
+  const scrim = document.createElement('div'); scrim.className = 'scrim';
+  const el = document.createElement('div'); el.className = 'sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '식물 속성 칸');
+  el.innerHTML = `<div class="sheet-top"><div class="handle" data-handle aria-hidden="true"><i></i></div><div class="sheet-head"><span class="h">속성 칸 · 식물</span><button type="button" class="done" data-done>완료</button></div></div><div class="np-ed" data-body></div>`;
+  layer.append(scrim, el);
+  sheet = {el, scrim, trigger, focusKey:null, fresh:null, flash:null, bad:null};
+  scrim.addEventListener('click', () => closeSheet());
+  el.addEventListener('click', onSheetClick);
+  el.addEventListener('change', onSheetChange);
+  el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closeSheet(); } if (e.key === 'Enter' && e.target.matches('input.ed-in') && !e.isComposing) { e.preventDefault(); e.target.blur(); } });
+  bindFreshNames(el); bindDrag(el);
+  history.pushState({npSheet:1}, '');
+  paintSheet();
+  el.querySelector('[data-done]').focus({preventScroll:true});
+}
+function closeSheet(viaHistory = true) {
+  if (!sheet) return; const {el, scrim, trigger} = sheet;
+  // 칸에 치던 글이 있으면 닫기 전에 그 값부터 저장(바깥·뒤로·밀기·[완료] 모두 같음 — 치던 글을 잃지 않게)
+  const active = el.contains(document.activeElement) ? document.activeElement : null; if (active) active.blur();
+  sheet = null;
+  el.remove(); scrim.remove();
+  if (viaHistory && history.state?.npSheet) history.back();
+  if (trigger?.isConnected) trigger.focus({preventScroll:true});
+  paintList();
+}
+window.addEventListener('popstate', () => { if (sheet) closeSheet(false); else if (win) closeWin(false); });
+
+const swatch = (key, o) => `<button type="button" class="sw" data-color="${key}" aria-label="${esc(o.name)} 색 바꾸기" style="background:var(--f${o.color || 1})"></button>`;
+function savedSpan(key) {
+  if (sheet?.bad?.key === key) return `<span class="saved bad" role="status">저장 못 함</span>`;
+  return `<span class="saved" data-saved="${key}" aria-hidden="true">저장됨 ✓</span>`;
+}
+function paintSheet() {
+  if (!sheet) return;
+  const box = sheet.el.querySelector('[data-body]');
+  const own = live_(S.def), gone = S.def.filter(p => p.removed);
+  const extra = p => p.type === 'number' ? `<input class="ed-in unit" data-unit="${p.id}" value="${esc(p.unit || '')}" placeholder="단위" aria-label="단위" maxlength="6">`
+    : p.type === 'autonum' ? `<input class="ed-in unit" data-prefix="${p.id}" value="${esc(p.prefix || '')}" placeholder="앞글자" aria-label="번호 앞글자" maxlength="5">`
+    : p.type === 'date' ? `<label class="age"><input type="checkbox" data-age="${p.id}"${p.age ? ' checked' : ''}>나이</label>` : '';
+  const optRows = p => (p.options || []).map(o => {
+    const key = `${p.id}:${o.id}`, isFresh = sheet.fresh === key;
+    const grp = p.type === 'status' ? `<select class="grp" data-group="${key}" aria-label="${esc(o.name)} 묶음">${Object.entries(GROUPS).map(([g, n]) => `<option value="${g}"${o.group === g ? ' selected' : ''}>${n}</option>`).join('')}</select>` : '';
+    return `<div class="opt" data-row="${key}">${swatch(key, o)}<input class="ed-in" data-opt-name="${key}" value="${esc(o.name)}" aria-label="항목 이름" maxlength="20" autocomplete="off"${isFresh ? ' data-fresh' : ''}>${grp}${savedSpan(key)}<button type="button" class="x" data-opt-remove="${key}" aria-label="${esc(o.name)} 빼기">✕</button></div>`;
+  }).join('');
+  box.innerHTML = own.map(p => {
+    const isFresh = sheet.fresh === p.id, bad = sheet.bad?.key === p.id || sheet.bad?.key?.startsWith(p.id + ':');
+    return `<div class="ed-row${bad ? ' bad' : ''}" data-row="${p.id}"><div class="ed-line"><span class="grip" aria-hidden="true">⠿</span><input class="ed-in" data-name="${p.id}" value="${esc(p.name)}" aria-label="속성 이름" maxlength="20" autocomplete="off"${isFresh ? ' data-fresh' : ''}><span class="type">${TYPE_NAMES[p.type]}</span>${extra(p)}${savedSpan(p.id)}<button type="button" class="x" data-remove="${p.id}" aria-label="${esc(p.name)} 삭제">✕</button></div>` +
+      (p.type === 'select' || p.type === 'status' ? `<div class="opts">${optRows(p)}<button type="button" class="ract" data-opt-add="${p.id}">+ 항목</button></div>` : '') +
+      (bad ? `<div class="err-line" role="alert">${esc(sheet.bad.message)}</div>` : '') + `</div>`;
+  }).join('') +
+    `<div class="add" role="group" aria-label="속성 더하기"><span class="lb">+ 속성</span>${TYPES.map(t => `<button type="button" class="chip" data-add="${t}">${TYPE_NAMES[t]}</button>`).join('')}</div>` +
+    (gone.length ? `<details class="gone"${sheet.goneOpen ? ' open' : ''}><summary>삭제한 칸 ${gone.length}</summary>${gone.map(p => `<div class="ed-row"><div class="ed-line"><span style="flex:1">${esc(p.name)}</span><span class="type">${TYPE_NAMES[p.type]}</span><button type="button" class="ract" data-restore="${p.id}">되살리기</button></div></div>`).join('')}</details>` : '');
+  box.querySelector('details')?.addEventListener('toggle', e => { if (sheet) sheet.goneOpen = e.target.open; });
+  if (sheet.flash) { const s = box.querySelector(`[data-saved="${CSS.escape(sheet.flash)}"]`); sheet.flash = null; if (s) { requestAnimationFrame(() => s.classList.add('on')); setTimeout(() => s.classList.remove('on'), 1500); } }
+  if (sheet.bad?.show) { sheet.bad.show = false; const r = box.querySelector(`.ed-row.bad`); r?.scrollIntoView({block:'nearest'}); }
+  if (sheet.focusKey) {
+    const t = box.querySelector(sheet.focusKey); sheet.focusKey = null;
+    if (t) { t.focus({preventScroll:true}); t.scrollIntoView({block:'nearest'}); if (t.hasAttribute('data-fresh')) t.select(); }
+  }
+}
+// 바로 저장: 고칠 때마다 저장 → 그 줄 '저장됨 ✓' 잠깐. 실패면 앞 칸 세트 그대로 + 그 줄 빨간 표시.
+let busy = false;
+async function apply(next, key, {focus = null, freshKey = null, done = ''} = {}) {
+  if (busy || !sheet) return; busy = true;
+  const box = sheet.el.querySelector('[data-body]'); box.setAttribute('aria-busy', 'true');
+  try {
+    await fakeSave();
+    S.def = next; if (sheet) { sheet.bad = null; sheet.flash = key; sheet.fresh = freshKey; sheet.focusKey = focus; } say(done || '저장했어요');
+  } catch (err) {
+    if (sheet) { sheet.bad = {key, message:err.message, show:true}; sheet.fresh = null; } else toast(err.message); say(err.message);
+  } finally {
+    busy = false; box.removeAttribute('aria-busy'); if (sheet) paintSheet(); else paintList();
+  }
+}
+const clone = () => JSON.parse(JSON.stringify(S.def));
+function onSheetClick(e) {
+  const b = e.target.closest('button'); if (!b || !sheet) return; const d = b.dataset;
+  if ('done' in d) { closeSheet(); return; }
+  if (d.add) {
+    const next = clone(), p = {id:nid('p'), name:TYPE_NAMES[d.add], type:d.add};
+    if (d.add === 'select') p.options = [];
+    if (d.add === 'status') p.options = [{id:nid('o'), name:'할 일', color:1, group:'todo'}, {id:nid('o'), name:'진행', color:3, group:'doing'}, {id:nid('o'), name:'끝', color:5, group:'done'}];
+    if (d.add === 'autonum') p.prefix = '';
+    next.push(p); void apply(next, p.id, {focus:`[data-name="${p.id}"]`, freshKey:p.id, done:`'${p.name}' 칸을 더했어요`}); return;
+  }
+  if (d.optAdd) {
+    const next = clone(), p = next.find(x => x.id === d.optAdd), o = {id:nid('o'), name:`항목 ${(p.options?.length || 0) + 1}`, color:((p.options?.length || 0) % 8) + 1};
+    if (p.type === 'status') o.group = 'doing';
+    p.options = [...(p.options || []), o]; const key = `${p.id}:${o.id}`;
+    void apply(next, key, {focus:`[data-opt-name="${key}"]`, freshKey:key}); return;
+  }
+  if (d.remove) { const next = clone(); next.find(x => x.id === d.remove).removed = true; void apply(next, null, {done:'칸을 삭제했어요 · 아래 삭제한 칸에서 되살려요'}); return; }
+  if (d.restore) { const next = clone(); delete next.find(x => x.id === d.restore).removed; void apply(next, d.restore, {focus:`[data-name="${d.restore}"]`}); return; }
+  if (d.color) { const [pid, oid] = d.color.split(':'), next = clone(), o = next.find(x => x.id === pid).options.find(x => x.id === oid); o.color = (o.color % 8) + 1; void apply(next, d.color); return; }
+  if (d.optRemove) { const [pid, oid] = d.optRemove.split(':'), next = clone(), p = next.find(x => x.id === pid); p.options = p.options.filter(o => o.id !== oid); void apply(next, pid); }
+}
+function onSheetChange(e) {
+  const el = e.target, d = el.dataset; if (!sheet) return;
+  const next = clone();
+  if (d.name || d.optName) {
+    const v = el.value.trim();
+    if (!v) { el.value = el.defaultValue; return; } // 비우고 나가면 기본 이름 그대로(저장 없음)
+    if (d.name) { next.find(x => x.id === d.name).name = v; void apply(next, d.name); }
+    else { const [pid, oid] = d.optName.split(':'); next.find(x => x.id === pid).options.find(o => o.id === oid).name = v; void apply(next, d.optName); }
+    return;
+  }
+  if (d.unit) { next.find(x => x.id === d.unit).unit = el.value.trim(); void apply(next, d.unit); return; }
+  if (d.prefix) { next.find(x => x.id === d.prefix).prefix = el.value.trim(); void apply(next, d.prefix); return; }
+  if (d.age) { next.find(x => x.id === d.age).age = el.checked; void apply(next, d.age, {focus:`[data-age="${d.age}"]`}); return; }
+  if (d.group) { const [pid, oid] = d.group.split(':'); next.find(x => x.id === pid).options.find(o => o.id === oid).group = el.value; void apply(next, d.group); }
+}
+// 아래로 밀어 닫기: 맨 위 손잡이에서만(판 안은 손가락 세로 밀기 = 스크롤).
+function bindDrag(el) {
+  const h = el.querySelector('[data-handle]'); let y0 = null, dy = 0;
+  h.addEventListener('pointerdown', e => { y0 = e.clientY; dy = 0; h.setPointerCapture(e.pointerId); el.classList.add('drag'); });
+  h.addEventListener('pointermove', e => { if (y0 === null) return; dy = Math.max(0, e.clientY - y0); el.style.transform = `translateY(${dy}px)`; });
+  const end = () => { if (y0 === null) return; y0 = null; el.classList.remove('drag'); el.style.transform = ''; if (dy >= 56) closeSheet(); };
+  h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+}
+
+// ---- ① 노트 속성 줄(노트 열기·새 노트 창 같은 부품) -------------------------------------------
+function propsHtml(props) {
+  return live_(S.def).map(p => {
+    const v = props[p.id] ?? '', lab = esc(p.name);
+    let c;
+    if (p.type === 'date') c = `<input type="date" class="np-in" data-np="${p.id}" value="${esc(v)}" aria-label="${lab}"><span class="np-age" data-age-of="${p.id}">${p.age ? esc(ageText(v)) : ''}</span>`;
+    else if (p.type === 'check') c = `<input type="checkbox" data-np="${p.id}"${v === true ? ' checked' : ''} aria-label="${lab}">`;
+    else if (p.type === 'select' || p.type === 'status') {
+      const o = optOf(p, v);
+      c = `<span class="np-pick"><span class="np-tag${o ? '' : ' is-empty'}" style="${o ? `--fl:var(--f${o.color})` : ''}">${esc(o?.name || '비움')}</span><select data-np="${p.id}" aria-label="${lab}"><option value="">비움</option>${(p.options || []).map(x => `<option value="${x.id}"${x.id === v ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></span>`;
+    } else c = `<input type="text" class="np-in" data-np="${p.id}" value="${esc(v)}" aria-label="${lab}" autocomplete="off"${p.type === 'number' ? ' inputmode="decimal"' : ''}>${p.unit ? `<span class="np-age">${esc(p.unit)}</span>` : ''}`;
+    return `<span class="np-row"><span class="np-name">${lab}</span>${c}<span class="saved" data-np-saved="${p.id}" aria-hidden="true">✓</span></span>`;
+  }).join('');
+}
+// save(props) → Promise. 노트 열기 = 서버 저장 흉내, 새 노트 창 = 창 안 초안에만 담음(노트를 저장할 때 같이 저장).
+function paintProps(box, props, save) {
+  box.innerHTML = propsHtml(props);
+  box.onchange = async e => {
+    const el = e.target.closest('[data-np]'); if (!el) return; const id = el.dataset.np, p = S.def.find(x => x.id === id);
+    let v = el.type === 'checkbox' ? (el.checked || null) : (el.value.trim() || null);
+    if (p.type === 'autonum' && v && S.notes.some(n => n !== box._note && n.props[id] === v)) { el.setCustomValidity('이미 있는 번호예요.'); el.reportValidity(); return; }
+    el.setCustomValidity('');
+    const next = {...props}; if (v === null) delete next[id]; else next[id] = v;
+    try {
+      await save(next); Object.assign(props, next); for (const k of Object.keys(props)) if (!(k in next)) delete props[k];
+      const tag = el.closest('.np-pick')?.querySelector('.np-tag'); if (tag) { const o = optOf(p, v); tag.textContent = o?.name || '비움'; tag.classList.toggle('is-empty', !o); tag.style.cssText = o ? `--fl:var(--f${o.color})` : ''; }
+      const age = box.querySelector(`[data-age-of="${id}"]`); if (age && p.age) age.textContent = ageText(v);
+      const s = box.querySelector(`[data-np-saved="${id}"]`); if (s) { s.classList.add('on'); setTimeout(() => s.classList.remove('on'), 1500); }
+    } catch (err) { paintProps(box, props, save); toast(err.message); }
+  };
+  box.onkeydown = e => { if (e.key === 'Enter' && e.target.matches('input.np-in') && !e.isComposing) { e.preventDefault(); e.target.blur(); } };
+}
+
+// ---- 큰 창: 새 노트 · 노트 열기 -----------------------------------------------------------------
+let win = null;
+function openWin(html) {
+  closeWin(false);
+  const el = document.createElement('div'); el.className = 'win'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.innerHTML = html; layer.append(el);
+  win = el; history.pushState({npWin:1}, ''); return el;
+}
+function closeWin(viaHistory = true) { if (!win) return; win.remove(); win = null; if (viaHistory && history.state?.npWin) history.back(); paintList(); }
+function openNew() {
+  // 그 폴더 칸 세트가 붙은 빈 노트 — 번호는 다음 번호로 미리 채움(고칠 수 있고, 같은 번호는 막음).
+  const draft = {}; for (const p of live_(S.def)) if (p.type === 'autonum') draft[p.id] = nextNumber(p);
+  const el = openWin(`<div class="win-head"><button type="button" class="ib" data-x aria-label="닫기">✕</button><span class="h">새 노트</span><button type="button" class="save" data-save>저장</button></div>
+    <div class="win-body"><input class="title-in" data-title placeholder="제목" aria-label="제목" autocomplete="off">
+    <div class="folder-line">폴더 <select data-folder aria-label="폴더"><option value="plant" selected>식물</option><option value="">폴더 밖</option></select></div>
+    <div class="note-props" data-props></div><textarea class="body-in" data-text placeholder="내용" aria-label="내용"></textarea></div>`);
+  const box = el.querySelector('[data-props]'); box._note = null;
+  const paint = () => { if (el.querySelector('[data-folder]').value) { box.hidden = false; paintProps(box, draft, async () => {}); } else { box.hidden = true; box.innerHTML = ''; } };
+  paint();
+  el.querySelector('[data-folder]').addEventListener('change', paint); // 폴더를 바꾸면 그 폴더 칸 세트로 다시(이 시안은 '폴더 밖' = 속성 줄 없음)
+  el.querySelector('[data-x]').addEventListener('click', () => closeWin());
+  el.querySelector('[data-save]').addEventListener('click', () => {
+    const title = el.querySelector('[data-title]').value.trim() || '제목 없음', inFolder = !!el.querySelector('[data-folder]').value;
+    if (inFolder) { S.notes.push({id:nid('n'), title, body:el.querySelector('[data-text]').value, props:{...draft}}); }
+    closeWin(); toast(inFolder ? '노트를 저장했어요' : '노트를 저장했어요 · 이 시안 목록은 식물 폴더만 보여요');
+  });
+  el.querySelector('[data-title]').focus({preventScroll:true});
+}
+function openNote(id) {
+  const n = S.notes.find(x => x.id === id); if (!n) return;
+  const el = openWin(`<div class="win-head"><button type="button" class="ib" data-x aria-label="뒤로">‹</button><span class="h"></span><button type="button" class="ib" aria-label="노트 메뉴">⋯</button></div>
+    <div class="win-body"><div class="title-in" style="border:0;display:flex;align-items:center">${esc(n.title)}</div><p class="info">식물 · 오늘 고침</p>
+    <div class="note-props" data-props></div><div class="body-in" style="min-height:0">${esc(n.body) || '<span style="color:var(--kptu-faint)">내용 없음</span>'}</div></div>`);
+  const box = el.querySelector('[data-props]'); box._note = n;
+  paintProps(box, n.props, fakeSave);
+  el.querySelector('[data-x]').addEventListener('click', () => closeWin());
+}
+document.getElementById('newBtn').addEventListener('click', openNew);
+
+// ---- 자판: 보이는 화면이 줄면 하단바·보기 탭을 숨기고 판을 자판 바로 위에(앱 body.kptu-mobile-keyboard와 같은 뜻) ----
+const vv = window.visualViewport; let base = window.innerHeight;
+function onViewport() {
+  if (!vv) return;
+  const typing = document.activeElement?.matches?.('input:not([type=checkbox]),textarea');
+  if (!typing) base = window.innerHeight;
+  const cover = Math.max(0, base - vv.height - vv.offsetTop), kb = typing && (base - vv.height) > 120;
+  phone.classList.toggle('kb', !!kb);
+  phone.style.setProperty('--kb', kb ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + 'px' : '0px');
+  if (kb && sheet && sheet.el.contains(document.activeElement)) document.activeElement.scrollIntoView({block:'nearest'});
+}
+vv?.addEventListener('resize', onViewport); document.addEventListener('focusin', () => setTimeout(onViewport, 300)); document.addEventListener('focusout', () => setTimeout(onViewport, 300));
+
+// ---- 시안 설정 -------------------------------------------------------------------------------
+function setWidth(w) { phone.classList.toggle('fold', w === 344); document.querySelectorAll('[data-w]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.w === w))); }
+document.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => setWidth(+b.dataset.w)));
+const failBox = document.getElementById('failBox'); failBox.addEventListener('change', () => { fail = failBox.checked; });
+function reset() { closeSheet(false); closeWin(false); S = fresh(); paintList(); }
+document.getElementById('resetBtn').addEventListener('click', reset);
+document.getElementById('gear').addEventListener('click', () => {
+  const old = layer.querySelector('.tip'); if (old) { old.remove(); return; }
+  const t = document.createElement('div'); t.className = 'tip';
+  t.innerHTML = `<button type="button" data-close>닫기</button><b>시안 설정</b><br><label><input type="checkbox" data-fail${fail ? ' checked' : ''}> 저장 실패 흉내(고치면 그 줄이 빨갛게, 앞 값으로 되돌림)</label><br><button type="button" data-reset style="float:none;color:var(--kptu-primary-ink);padding:6px 0">처음 상태로</button><br>
+    해 볼 것: ① 폴더 ⋯ → 속성 칸… → 판을 손가락으로 위아래로 밀기 ② [+ 항목] → 새 줄 '항목 4'를 눌러 바로 치기 ③ 고칠 때마다 줄 끝 '저장됨 ✓' ④ [완료]·바깥·뒤로·손잡이 아래로 밀기로 닫기 ⑤ 아래 + → 새 노트 창의 속성 줄(번호 자동).`;
+  layer.append(t);
+  t.addEventListener('change', e => { if (e.target.matches('[data-fail]')) { fail = e.target.checked; failBox.checked = fail; } });
+  t.addEventListener('click', e => { if (e.target.closest('[data-close]')) t.remove(); if (e.target.closest('[data-reset]')) { t.remove(); reset(); } });
+});
+paintList();
+})();
+</script>
+</body>
+</html>

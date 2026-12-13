@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 // FOLD-넓은화면 ④(S57-16, 시안 docs/design/mockups/home-fold-two-columns.html '안 1', 명진 선택 11/11 09:51):
-// 홈 [하루] 카드는 폴드 펼침(600~1199px)에서 5:5 두 단 — 왼쪽 [그날 일정 → 할 일], 오른쪽 [오늘 한 일 → 읽을 글·사진 → 재료], 다가오는 일은 두 단 폭 전체 한 줄,
+// 홈 [하루] 카드는 폴드 펼침(600~1199px)에서 5:5 두 단 — HOME-줄마다두칸(요청 #3949 재발): 칸을 읽는 순서대로 줄마다 두 칸씩 [일정 | 할 일], [오늘 한 일 | 사진·읽을 글 …](자세한 시험은 home-fold-forget-place.spec.mjs), 다가오는 일은 두 단 폭 전체 한 줄,
 // 두 단은 한 덩어리로 같이 내림(안쪽 스크롤 없음), 입력 줄은 카드 밖이라 날짜 줄 아래 전체 폭 그대로. 접은 폰(600 미만)·PC(1200~)는 배치가 그대로다.
 // FHM1(요청 #3949, 시안 docs/design/mockups/home-fold-forget-place.html 'B'): 오른쪽 묶음도 접어(display:contents) 줄마다 [일정·할 일 | 오늘 한 일], [사진·읽을 글 | 재료],
 //   맨 아래 잊지 말기 두 칸 폭 — 자세한 자리 시험은 home-fold-forget-place.spec.mjs.
@@ -19,7 +19,7 @@ const rects = page => page.evaluate(() => {
     day: r('[data-journal-day]'), dday: r('[data-journal-dday]'),
     // 폴드 두 단에서는 일정 칸(section)이 display:contents라 상자가 없다 → 그 안 머리·목록 묶음을 잰다.
     sched: sched.getBoundingClientRect().width ? r('[data-journal-schedule]') : r('.journal-schedule-body'),
-    tasks: r('[data-journal-tasks]'), done: r('[data-journal-done-day]'), fill: r('[data-journal-fill]'), mats: r('[data-journal-materials]'),
+    tasks: r('[data-journal-tasks]'), done: r('[data-journal-done-day]'), fill: getComputedStyle(document.querySelector('#journalRoot [data-journal-fill]')).display === 'contents' ? r('.journal-photos') : r('[data-journal-fill]'), mats: r('[data-journal-materials]'),
     right: r('.journal-day-right'), rightDisplay: getComputedStyle(document.querySelector('#journalRoot .journal-day-right')).display,
     dayDisplay: getComputedStyle(document.querySelector('#journalRoot [data-journal-day]')).display,
     quick: document.querySelectorAll('#homeView .home-quick').length, // QUICK-입력정리: 홈 입력 막대 없음
@@ -47,20 +47,18 @@ for (const [width, height] of FOLD) {
     // 다가오는 일: 카드 맨 위 두 단 폭 전체 한 줄(일정·오른쪽 칸보다 위).
     expect(m.dday.y).toBeGreaterThanOrEqual(m.day.y - 1);
     expect(m.dday.bottom).toBeLessThanOrEqual(m.sched.y + 1);
-    expect(m.dday.w).toBeGreaterThan(m.done.right - m.sched.x - 2);
-    // 왼쪽 단: 일정 위 · 할 일 아래, 같은 x. 사이가 벌어지지 않는다(할 일이 일정 바로 아래, 간격 12px 안팎).
-    expect(Math.abs(m.tasks.x - m.sched.x)).toBeLessThanOrEqual(1);
-    expect(m.tasks.y).toBeGreaterThanOrEqual(m.sched.bottom - 1);
-    expect(m.tasks.y - m.sched.bottom).toBeLessThanOrEqual(16);
-    // 오른쪽 단: 오늘 한 일이 일정과 같은 줄에서 시작, 재료는 그 아래 같은 단(FHM1: 사진·읽을 글과 같은 줄).
-    expect(m.done.x).toBeGreaterThanOrEqual(m.sched.right - 1);
-    expect(Math.abs(m.done.y - m.sched.y)).toBeLessThanOrEqual(2);
+    expect(m.dday.w).toBeGreaterThan(m.tasks.right - m.sched.x - 2);
+    // HOME-줄마다두칸(요청 #3949 재발): 칸을 읽는 순서대로 줄마다 두 칸씩 짝짓는다 — [일정 | 할 일], [오늘 한 일 | 오늘 사진], 그 아래 줄들. 줄 안 두 칸은 위끝이 같다.
+    expect(m.tasks.x).toBeGreaterThanOrEqual(m.sched.right - 1);
+    expect(Math.abs(m.tasks.y - m.sched.y)).toBeLessThanOrEqual(2);
+    expect(Math.abs(m.done.x - m.sched.x)).toBeLessThanOrEqual(1);
+    expect(m.done.y).toBeGreaterThanOrEqual(Math.max(m.sched.bottom, m.tasks.bottom) - 1);
+    expect(m.fill.x).toBeGreaterThanOrEqual(m.done.right - 1);
+    expect(Math.abs(m.fill.y - m.done.y)).toBeLessThanOrEqual(2);
     expect(m.mats.y).toBeGreaterThanOrEqual(m.done.bottom - 1);
-    expect(Math.abs(m.mats.x - m.done.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(m.fill.x - m.sched.x)).toBeLessThanOrEqual(1);
     // 5:5(두 단 폭이 같다, 사이 여백·선은 각 단 안쪽 16px) · 두 단이 카드 안쪽 폭을 끝까지 쓴다(오른쪽 단 끝 = 카드 끝 − 안쪽 여백 12px − 테두리).
-    expect(Math.abs(m.sched.w - m.done.w)).toBeLessThanOrEqual(2);
-    expect(Math.abs(m.done.right - (m.day.right - 13))).toBeLessThanOrEqual(2);
+    expect(Math.abs(m.sched.w - m.tasks.w)).toBeLessThanOrEqual(2);
+    expect(Math.abs(m.tasks.right - (m.day.right - 13))).toBeLessThanOrEqual(2);
     // 한 덩어리로 같이 스크롤: 두 단 어느 쪽도 안쪽 스크롤 칸이 아니다.
     const scrolls = await page.evaluate(() => ['[data-journal-done-day]', '.journal-schedule-body', '[data-journal-tasks]'].map(sel => { const e = document.querySelector('#journalRoot ' + sel); const o = getComputedStyle(e).overflowY; return { sel, o, inner: e.scrollHeight > e.clientHeight + 1 && o !== 'visible' }; }));
     for (const s of scrolls) expect(s.inner, s.sel).toBe(false);
@@ -150,13 +148,13 @@ test('폴드 펼침 884: 날짜를 눌러(터치)·키보드로 고르면 고른
   await expect(page.locator('#journalRoot [data-journal-schedule] .journal-schedule-head')).toBeVisible();
   const m = await rects(page);
   expect(m.dayDisplay).toBe('grid');
-  expect(m.done.x).toBeGreaterThanOrEqual(m.sched.right - 1); expect(Math.abs(m.done.y - m.sched.y)).toBeLessThanOrEqual(2);
-  expect(m.tasks.y).toBeGreaterThanOrEqual(m.sched.bottom - 1);
+  expect(m.tasks.x).toBeGreaterThanOrEqual(m.sched.right - 1); expect(Math.abs(m.tasks.y - m.sched.y)).toBeLessThanOrEqual(2);
+  expect(m.done.y).toBeGreaterThanOrEqual(Math.max(m.sched.bottom, m.tasks.bottom) - 1);
   // 이번 주 단추로 돌아오면 다가오는 일 줄이 다시 두 단 폭 전체로.
   await page.locator('#journalRoot [data-journal-today]').click();
   await expect(page.locator('#journalRoot [data-journal-dday] .journal-dday-chip')).toHaveCount(1);
   const back = await rects(page);
-  expect(back.dday.w).toBeGreaterThan(back.done.right - back.sched.x - 2);
+  expect(back.dday.w).toBeGreaterThan(back.tasks.right - back.sched.x - 2);
   expect(errors).toEqual([]);
 });
 

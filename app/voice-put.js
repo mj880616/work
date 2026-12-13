@@ -1,46 +1,35 @@
 // REC-말로남기기(요청 4213): '말로 남기기' 창의 [넣기] — 넣을 곳 셋에 글을 넣고, 되돌리기 함수를 돌려준다. 새 저장 길·새 표 없음.
-// - 하루 기록: 오늘(서울) 하루 기록 끝에 '· 14:20 글' 한 줄(diary-data.js readDiaryDay·createDiary·saveDiaryText, 판 비교 strict 저장).
-//   하루 기록은 지금처럼 AI 내보내기 꺼짐(createDiary가 ai_export_allowed:false). 글 모양(doc)이 있으면 같은 줄을 문단으로 함께 붙인다(diary-send.js와 같은 길).
-//   되돌리기: 방금 만든 하루 기록이면 지우고(사진이 없을 때만 — dropEmptyDiary), 있던 하루 기록이면 넣기 전 글로 판 비교 저장(그사이 바뀌었으면 덮어쓰지 않음).
+// - 하루 기록: 오늘(서울) 하루 기록 끝에 '· 14:20 글' 한 줄. DAY-합치기(DAYFIX3): 홈 '오늘 한 일' 줄 더하기와 같은 한 길
+//   (journal-data.js changeWorkDay → day-lines-model.mjs applyDayLines — 다른 줄·빈 줄·편집기 문단은 그대로, 판 비교 저장, 새 하루 기록은
+//   다른 기록처럼 AI 재료). 넣은 뒤 kptu:day-lines-changed로 홈 '오늘 한 일' 목록을 맞춘다.
+//   되돌리기: 그 줄 하나만 뺀다(같은 길 removeLine — 글이 다 비고 사진도 없으면 그날 하루 기록 행이 지워진다). 그사이 그 줄이 바뀌었거나 없어졌으면 덮어쓰지 않음.
 // - 노트: 새 노트 한 장(basket-data.js createNoteDoc, 제목 = 첫 줄). 되돌리기는 그 노트를 휴지통으로(30일 안 되살리기, basket-record-delete.js).
 // - 업무 · 기억할 것: 기존 '기억할 것으로 보내기'와 같은 길(family-note-send.js addLine kind 'work', '☐ 글' 한 줄). 업무 노트가 아직 없으면
 //   폴더를 묻지 않고 폴더 밖에 만든다(창 위에 또 창을 띄우지 않음). 되돌리기는 그 줄 하나만 뺀다(undoDone).
 // 실패하면 던진다(부른 창은 닫히지 않고 글을 그대로 둔다). 기기에 아무것도 저장하지 않는다.
-import {readDiaryDay, createDiary, saveDiaryText, dropEmptyDiary, diaryText, validateDiaryText, todayKey} from './diary-data.js';
-import {diaryStartDoc, joinDiaryDocs, diaryHasDoc} from './diary-doc.mjs';
 import {plainToDocKeep} from './ed-markdown.mjs';
-import {seoulClock} from './meeting-time.js';
-import {diaryLine, appendDiaryText, cleanVoice, destOf} from './voice-model.mjs';
+import {seoulClock, seoulDateKey} from './meeting-time.js';
+import {diaryLine, cleanVoice, destOf} from './voice-model.mjs';
 
 const conflict = {status: 'conflict'};
 
 async function putDiary(text, rt, now) {
-  const day = todayKey(), line = diaryLine(text, seoulClock(now));
+  const day = seoulDateKey(now), line = diaryLine(text, seoulClock(now));
   if (!line) throw new Error('넣을 글이 없어요.');
-  let row = await readDiaryDay(day, rt), created = false;
-  if (!row) {
-    try { row = await createDiary({day, text: line}, rt); created = true; }
-    catch (error) { if (error?.code !== 'diary_exists') throw error; row = await readDiaryDay(day, rt); if (!row) throw error; }
-  }
-  if (created) {
-    const id = row.id;
-    return async () => {
-      const fresh = await readDiaryDay(day, rt);
-      if (!fresh || fresh.id !== id) return conflict;
-      if (fresh.updated_at !== row.updated_at || fresh.attachments?.length) return conflict;
-      await dropEmptyDiary(fresh, rt);
-      return {status: 'ok'};
-    };
-  }
-  const before = {text: diaryText(row), doc: diaryHasDoc(row) ? row.doc : null};
-  const joined = appendDiaryText(before.text, line);
-  validateDiaryText(joined);
-  const saved = await saveDiaryText(row, joined, rt, {doc: joinDiaryDocs(diaryStartDoc(row), plainToDocKeep(line)), strict: true});
+  const {readWorkDay, changeWorkDay, removeLine} = await import('./journal-data.js');
+  const told = row => { globalThis.window?.dispatchEvent?.(new CustomEvent('kptu:day-lines-changed', {detail: {day, row}})); };
+  let at = -1;
+  const {row} = await changeWorkDay({day, row: await readWorkDay(day, rt), change: lines => { at = lines.length; return [...lines, line]; }}, rt);
+  told(row);
   return async () => {
-    const fresh = await readDiaryDay(day, rt);
-    if (!fresh || fresh.id !== saved.id || fresh.updated_at !== saved.updated_at) return conflict;
-    await saveDiaryText(fresh, before.text, rt, {...(before.doc ? {doc: before.doc} : {}), strict: true});
-    return {status: 'ok'};
+    try {
+      const back = await changeWorkDay({day, row: await readWorkDay(day, rt), change: removeLine(at, line)}, rt);
+      told(back.row);
+      return {status: 'ok'};
+    } catch (error) {
+      if (error?.code === 'line_missing' || error?.code === 'line_formatted') return conflict;
+      throw error;
+    }
   };
 }
 

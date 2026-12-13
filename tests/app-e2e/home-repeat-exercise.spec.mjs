@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { laidOutBox } from './helpers/laid-out.mjs';
 import { repeatServer, repeatTrack as T, repeatEntry as E, REPEAT_TODAY as TODAY } from './helpers/repeat-server.mjs';
 // HAB-운동(요청 4184, 설계 docs/design/repeat-tracks.md 5-3·5-4·15-2 C·D절, 시안 ⑤⑥): 꾸준히 줄 아래 웨이트·달리기 빠른 입력과 시트 추이.
 // 가짜 서버(tests/app-e2e/helpers/repeat-server.mjs)·가짜 종목 이름만. 시계 2026-10-06(화) 10:00 KST.
@@ -105,7 +106,8 @@ test('412: 달리기 — 거리·시간 두 칸이 맞으면 저장, 페이스�
   await expect(panel(page).locator('[data-ex-run] [data-ex-pace]')).toHaveText(`5'35"/km`);
   await expect(chip(page, '달리기')).not.toContainText('5.02km'); // 칩에는 값 글자 없음(요청 4312) — 값은 연 칸에서
   // 칸이 하단바에 가리지 않는다.
-  const box = await panel(page).boundingBox(), tabs = await page.locator('.mobile-tabs').boundingBox();
+  // 저장 답이 오면 칸을 다시 그린다 — 재는 순간 옛 칸이 떨어져 나가 null이 되지 않게, 붙어 있는 칸을 잰다(CIFIX).
+  const box = await laidOutBox(panel(page)), tabs = await laidOutBox(page.locator('.mobile-tabs'));
   expect(box.y + box.height).toBeLessThanOrEqual(tabs.y + 1);
   const url = page.url();
   await page.evaluate(() => history.back());

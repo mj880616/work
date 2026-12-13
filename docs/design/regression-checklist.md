@@ -46,7 +46,8 @@
 | RC1-07 | 사진 같은 칸을 우클릭하면 브라우저 기본 메뉴가 아니라 그 대상의 메뉴가 뜨고, 묶음 안이면 누른 한 장에만 적용된다. 글 쓰는 칸·링크 위는 기본 메뉴 그대로 | 2 | #3702 #3706 | C14, C4 | `ed-photo-context-menu.spec.mjs` |
 | RC1-09 | 운영자 전용 항목은 공용 한 곳에서 톤다운 바탕으로 구분하고, 다른 사람에게는 항목 자체가 없다(서버 허용 표) | 2 | #3899 #4021 | AGENTS 5절 운영자 기능 | `operator-menu-tint.spec.mjs` |
 | RC1-10 | 뜻이 겹치는 메뉴 항목은 합치고, 이름은 하는 일이 분명하게 짓는다 | 2 | #3940 #3790 | MN2 | `org-manage-gather.spec.mjs` |
-| RC1-11 | 글 속 밑줄·메모 줄은 눌러서 바로 고치고, 우클릭·꾹 누르기 메뉴에도 같은 동작이 있다 | 1 | #3944 | G4 | `read-highlight-memo.spec.mjs` |
+| RC1-11 | 글 속 메모 줄은 눌러서 그 자리에서 전체가 펼쳐지고(수정 창 아님, 다시 누르면 접힘), 수정은 펼친 메모 ⋯·우클릭·꾹 누르기 메뉴의 [메모 수정]에 있다(요청 #4324가 #3944를 바꿈) | 2 | #3944 #4324 | G4 | `read-highlight-memo.spec.mjs` |
+| RC1-12 | 메모는 붙여 넣은 글의 줄바꿈·빈 줄·목록·굵게가 저장·다시 열기·보여 주기에서 그대로이고(여러 줄 입력 칸), 글 속 태그는 글자로만 보인다 | 1 | #4324 | G4 | `read-highlight-memo.spec.mjs`, `memo-row-full-width.spec.mjs`, `tests/memo-body.test.mjs` |
 | RC1-12 | 도구 줄 팝업은 Enter로 열고 방향키(↓)로 안 항목에 들어가며 Esc로 닫는다 | 1 | PR #3712 | C8, 7절 K | `ed-menu-esc.spec.mjs`(Esc만) — **방향키로 들어가기는 시험 없음(main에서 깨짐 — #4207 고침 줄)** |
 
 ## 2. 고르기·끌기
@@ -59,7 +60,7 @@
 | RC2-03 | 사각형으로 고르는 중에 '옮기는 중 N개' 막대가 뜨지 않고, 고르기 막대가 들어와도 목록이 튀지 않는다 | 3 | #3658 PR #4079 #4191 | S4·S8 | `select-bar-one-line.spec.mjs` — **막대가 들어올 때 목록 튐은 시험 없음(main에서 깨짐 — #4207 고침 줄)** |
 | RC2-02 | 끄는 동안 놓을 자리를 표시하고, 안내 글자가 끄는 조각 글자 위에 겹치지 않는다 | 2 | #3699 PR #3802 | D1·D2·D9·D12 | `ed-photo-join-cue.spec.mjs` — **달력 안내 글자 겹침은 시험 없음(main에서 깨짐 — #4207 고침 줄)** |
 | RC2-07 | 사진을 붙이면(옆·위아래 모두) 붙는 순간 크기가 맞춰진다 | 2 | #3701 PR #3708 | D12 | `ed-photo-join-cue.spec.mjs`(옆) — **위아래 붙이기는 시험 없음(main에서 깨짐 — #4207 고침 줄)** |
-| RC2-09 | 폰 줄 손잡이: 짧게 누르면 메뉴, 잠깐 머문 뒤 끌면 옮기기. Enter로 줄을 바꾸면 손잡이가 커서 줄을 따라간다 | 2 | #3723 #3639 | P8 | `note-line-grips.spec.mjs`, `ed-grip-follows-cursor.spec.mjs` |
+| RC2-09 | 폰 줄 손잡이: 짧게 누르면 메뉴, 잠깐 머문 뒤 끌면 옮기기. Enter로 줄을 바꾸면 손잡이가 커서 줄을 따라간다. 손을 뗄 때 열린 메뉴는 그 누르기에 따라오는 브라우저 click으로 항목이 눌리지 않고(메뉴 안에서 시작한 누르기·키보드만), 제자리에 놓으면 글 그대로 | 3 | #3723 #3639 #4326 | P8 | `note-line-grips.spec.mjs`, `ed-grip-follows-cursor.spec.mjs` |
 | RC2-12 | 나무 모양 목록은 ▸ 펼치기와 안·밖 끌기가 되고, 들여쓰기는 모든 단계가 같은 기준이다 | 2 | #3984 #3638 | T10·T14 | `tree-item-indent.spec.mjs`, `note-tree-subs.spec.mjs` |
 | RC2-04 | 꾹 눌러 고르기를 시작해도 목록이 다시 그려져 누른 항목이 밀리지 않는다(제자리에서 골라짐) | 1 | #4179(열림) | P4, U1 | `photos-burst.spec.mjs`(사진 묶음 보기) — **다른 화면은 시험 없음(main에서 깨짐 — #4207 고침 줄)** |
 | RC2-08 | 선 같은 개체는 먼저 눌러 고른 뒤에만 끌리고, 화면 이동과 섞이지 않는다 | 1 | #3674 | B19 | `note-board-text-curve.spec.mjs` |
@@ -161,6 +162,7 @@
 | RC9-02 | 폴드 접힘·펼침 폭을 모두 확인하고, 펼침은 폴드 기준 배치를 따른다(접힌 화면은 폰 그대로) | 4 | #3948 #3951 #3949 #4195 | Z3, design-decisions 'FILES-폴드나무목록' | `standard-interactions.spec.mjs`(Z3), `fold-bottom-bar-wide.spec.mjs`, `home-fold-two-cols.spec.mjs` |
 | RC9-01 | 자판이 올라와도 입력 칸 초점이 유지되고 칸이 자판 위에 보인다 | 2 | #4101 #4102 | Z4 | `ui-keyboard-cover.spec.mjs`, `read-memo-keyboard.spec.mjs`, `ui-keyboard-tabbar.spec.mjs` |
 | RC9-03 | 폰 앱(웹뷰)은 웹과 따로 확인한다: 클립보드 사진 붙여넣기, 다른 앱으로 공유, 폰 앱을 고치면 판 번호 올림 | 3 | #3639(열림) #4196 #3960 | — | `note-publish.spec.mjs`(공유) — **폰 앱 클립보드 사진은 시험 없음(요청 #3639 진행 중)** |
+| RC9-06 | 폴드 펼침 홈처럼 두 칸으로 놓는 화면은 칸마다 자리를 정하지 않는다 — 보이는 칸을 읽는 순서대로 줄마다 두 칸씩 짝짓고(짝 없는 마지막 칸은 전체 폭) 칸이 더해지거나 빠져도 그대로다. 새 칸은 칸 목록(`HOME_CELLS`)에 한 줄만 더한다. 확인: 폭 690·884·1024·1199, 칸이 있는 날·없는 날, 한쪽 칸이 길 때 다른 쪽이 크게 빔(오른쪽만 비는 모양) | 2 | #3949(재발) #3953 | design-decisions 'FHM1' | `home-cells.test.mjs`(칸 수별 짝짓기), `home-fold-forget-place.spec.mjs`(줄마다 위끝·폭·빈 곳 한도·칸 수 바꾼 뒤) |
 | RC9-05 | 계정 메뉴·[메뉴] 창 구성은 폰·폴드·PC가 같다 | 2 | #4123 #3638 | design-decisions 'UI-설정화면' | `home-mobile-navigation.spec.mjs`, `settings-view.spec.mjs` |
 | RC9-04 | 쓰지 않는 기능은 PC·폰 웹·폰 앱에서 단추·띠·설정·권한까지 모두 지운다 | 1 | #3872 | AGENTS 4절 | `recording-removed.spec.mjs` |
 
