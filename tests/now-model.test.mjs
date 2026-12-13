@@ -506,6 +506,8 @@ test('READ-메모링크: urlLinksHtml — http·https 주소만 새 탭 링크, 
   assert.equal(M.urlLinksHtml('그냥 <b>글</b>', esc, 'c'), '그냥 &lt;b&gt;글&lt;/b&gt;');
   // 메모를 그리는 두 곳(글 아래 메모 칸·옛 노트 메모 한 줄)이 같은 함수를 쓴다.
   const read = f => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
-  assert.match(read('app/memo-thread.js'), /urlLinksHtml\(m\.body, esc/);
+  // 요청 #4324: 메모 칸은 서식 부품 memo-body.mjs(줄·목록·굵게)를 거쳐 같은 urlLinksHtml로 링크를 건다.
+  assert.match(read('app/memo-thread.js'), /memoBodyHtml\(m\.body, esc/);
+  assert.match(read('app/memo-body.mjs'), /urlLinksHtml\(t, esc, cls\)/);
   assert.match(read('app/now-detail.js'), /urlLinksHtml\(cur\.memo\.raw_text, esc/);
 });

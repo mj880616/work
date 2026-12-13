@@ -69,11 +69,6 @@ export function diaryLine(text, clock) {
   const one = cleanVoice(text).replace(/\s*\n\s*/g, ' ').replace(/\s+/g, ' ').trim();
   return one ? `· ${/^\d{2}:\d{2}$/.test(clock) ? clock + ' ' : ''}${one}` : '';
 }
-/** 하루 기록 글 끝에 줄 하나(빈 줄 없이 다음 줄). */
-export function appendDiaryText(have, line) {
-  const a = String(have ?? '').trim() ? String(have).replace(/\s+$/, '') : '';
-  return a ? `${a}\n${line}` : line;
-}
 
 /** 넣은 뒤 알림 한 줄. */
 export const doneText = dest => `${DEST_LABEL[destOf(dest)]}에 넣었어요`;
