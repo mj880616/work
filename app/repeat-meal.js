@@ -4,7 +4,7 @@
 // - 식사: 끼니(지금 시각으로 미리 고름) · [사진](폰·PC 기본 사진 고르기 창 = 내 사진에서 고르기·새로 찍기) → 바로 '계산 중' 자리를
 //   미리 잡고(깜박임 없음) 서버 AI(ai-assist meal_photo)가 음식·양을 추정, 숫자는 공용 영양 참고 표로 다시 계산 → 그 자리에 '추정' 꼬리표 줄.
 //   사람이 칸을 고치면 꼬리표가 사라진다(estimated=false). 음식 찾기(참고 표)·최근 음식 칩·양 고르기로 직접 넣기도 된다. 맨 아래 하루 합계 한 줄.
-//   요청 4323: 줄마다 [저장](지금 바로 서버 저장 + 알림, 자동 저장은 그대로). 참고 표에 없는 이름+양은 같은 meal_photo 길의 글 입력으로 서버 AI가 추정(실패하면 '직접 넣기').
+//   요청 #4344: 줄은 ✕ 하나(글 [삭제] 없음, 마지막 줄 ✕ = 묶음 휴지통+되돌리기), 끼니마다 [+ 항목] 빈 줄(손 입력, AI 없음). 요청 4323: 줄마다 [저장](지금 바로 서버 저장 + 알림, 자동 저장은 그대로). 참고 표에 없는 이름+양은 같은 meal_photo 길의 글 입력으로 서버 AI가 추정(실패하면 '직접 넣기').
 //   사진은 줄여서 그 한 번의 계산에만 보내고 서버에 남기지 않는다. 실패하면 칸은 그대로 두고 일상어 한 줄.
 // - 음주: 칩 한 번 = 종류·단위 칸 열기·닫기(다른 칩과 같은 규칙, ▾ 단추 없음). 칸 안 종류 칩 한 번 = 1잔 더하기 + 알림 [되돌리기](plusOne). 주간 합만(목표·연속·경고 없음).
 // - 저장은 챙길 것마다 한 줄로 차례대로(연타해도 누른 수만큼, 순서 그대로). 지우기는 휴지통만.
@@ -21,6 +21,7 @@ export const MD_SHAPES = new Set(['meal', 'drink']);
 const PHOTO_EDGE = 1024, PHOTO_CHARS = 590 * 1024, FIND_MS = 250;
 const MULTI_EDGE = 800, MULTI_CHARS = 290 * 1024; // 여러 장은 장당 더 작게(서버 합계 상한 안, meal-photo.ts MEAL_IMAGES_TOTAL_CHARS)
 const PHOTO_FAIL = '사진으로 계산하지 못했어요. 직접 넣어 주세요.';
+const MEAL_BLANK_NAME = '새 음식';
 const PHOTO_NONE = '사진에서 음식을 찾지 못했어요. 직접 넣어 주세요.';
 
 // 사진을 긴 변 1024px JPEG로 줄인다(서버 몸통 상한 안). 방향은 브라우저가 사진 정보대로 세운다.
@@ -136,7 +137,7 @@ export function createMealDrink(ctx) {
   function mealEntryHtml(e) {
     const items = e.data?.items || [];
     return `<div class="hrp-meal-e" data-meal-entry="${esc(e.id)}">${items.map((it, i) => mealItemHtml(it, i, e.id)).join('')}`
-      + `<div class="hrp-meal-e-foot">${e.estimated ? '<span class="hrp-est" data-meal-est title="AI가 추정한 값이에요. 수정하면 사라져요.">추정</span>' : ''}<span class="hrp-form-gap"></span><button type="button" class="row-act" data-meal-save="${esc(e.id)}">저장</button><button type="button" class="row-act" data-meal-trash="${esc(e.id)}">삭제</button></div></div>`;
+      + `<div class="hrp-meal-e-foot">${e.estimated ? '<span class="hrp-est" data-meal-est title="AI가 추정한 값이에요. 수정하면 사라져요.">추정</span>' : ''}<span class="hrp-form-gap"></span><button type="button" class="row-act" data-meal-save="${esc(e.id)}">저장</button></div></div>`;
   }
   function mealHtml(t, day) {
     const s = st(t.id), today = of(t.id, day), mine = today.filter(e => e.data?.slot === s.slot);
@@ -147,7 +148,8 @@ export function createMealDrink(ctx) {
       ? `<div class="hrp-meal-wait" data-meal-wait aria-busy="true">${wait.urls.map(u => `<img class="hrp-meal-thumb" src="${esc(u)}" alt="">`).join('')}<span>사진으로 계산 중…</span></div>` : '';
     const find = `<div class="hrp-meal-find"><input type="search" class="hrp-meal-q" data-meal-q enterkeyhint="done" maxlength="20" value="${esc(s.q)}" placeholder="음식 찾기" aria-label="음식 찾기" autocomplete="off"><div class="hrp-meal-res" data-meal-results>${resultsHtml(s)}</div></div>`;
     return `<div class="hrp-ex-row">${seg}<button type="button" class="icon-btn" data-meal-photo aria-label="사진" title="사진"${wait ? ' disabled' : ''}>${iconSvg('camera', {size: 16})}</button><input type="file" accept="image/*" multiple hidden data-meal-file></div>`
-      + chips + mine.map(mealEntryHtml).join('') + waiting + find
+      + chips + mine.map(mealEntryHtml).join('') + waiting
+      + `<div class="hrp-meal-e-foot"><button type="button" class="row-act" data-meal-add>+ 항목</button></div>` + find
       + `<p class="hrp-meal-total" data-meal-slot-total>${esc(slotTotalText(s.slot, today))}</p>`
       + `<p class="hrp-meal-total" data-meal-total>${esc(`오늘 ${totalText(mealTotals(today))}`)}</p>`;
   }
@@ -244,6 +246,15 @@ export function createMealDrink(ctx) {
   function ownAdd(t, day, name) {
     const at = addMealItem(t, day, {name, amount: '1인분', kcal: 0, carb_g: 0, protein_g: 0, fat_g: 0});
     if (at) void aiFill(t, at.id, at.index, name);
+  }
+  // 손으로 적는 빈 줄(요청 #4344 F): 숫자 0, AI 추정 없음·'추정' 꼬리표 없음. 서버는 이름 1자 이상을 요구해 처음 이름은 '새 음식'(바로 고쳐 쓰게 이름 칸에 초점·선택).
+  // 숫자 칸을 사람 값으로 취급(manual)해 이름·양을 바꿔도 참고 표·AI로 다시 채우지 않는다. 저장 길은 addMealItem 한 곳(persist).
+  function blankAdd(t, day, name) {
+    const at = addMealItem(t, day, {name, amount: '1인분', kcal: 0, carb_g: 0, protein_g: 0, fat_g: 0});
+    if (!at) return;
+    manual.add(keyOf(at.id, at.index));
+    ctx.focus(`[data-meal-entry="${CSS.escape(at.id)}"] [data-meal-item="${at.index}"] [data-meal-k="name"]`);
+    setTimeout(() => document.activeElement?.matches?.('[data-meal-k="name"]') && document.activeElement.select(), 0);
   }
   // 사진 1~4장 → 한 번의 서버 AI 추정(요청 #4344). 자리('계산 중')는 고르자마자 한 번에 그리고, 답이 오면 줄 하나(같은 음식은 한 줄)로 채운다.
   async function pickPhotos(t, day, files) {
@@ -374,10 +385,10 @@ export function createMealDrink(ctx) {
     if (b.matches('[data-meal-slot]')) { s.slot = b.dataset.mealSlot; ctx.redraw(); return true; }
     if (b.matches('[data-meal-photo]')) { box?.querySelector('[data-meal-file]')?.click(); return true; }
     if (b.matches('[data-meal-save]')) { void save(t, b.dataset.mealSave); return true; }
-    if (b.matches('[data-meal-trash]')) { void trash(t, b.dataset.mealTrash); return true; }
+    if (b.matches('[data-meal-add]')) { blankAdd(t, day, MEAL_BLANK_NAME); return true; }
     if (b.matches('[data-meal-recent]')) { const it = recentFoods(hist(t.id), day)[+b.dataset.mealRecent]; if (it) addMealItem(t, day, {...it}); return true; }
     if (b.matches('[data-meal-ref]')) { const r = s.results?.[+b.dataset.mealRef]; if (r) addMealItem(t, day, itemFromRef(r)); return true; }
-    if (b.matches('[data-meal-own]')) { const name = foodName(s.q); if (name) ownAdd(t, day, name); ctx.focus('.hrp-meal-e:last-of-type [data-meal-k="kcal"]'); return true; }
+    if (b.matches('[data-meal-own]')) { const name = foodName(s.q); if (name) blankAdd(t, day, name); return true; }
     if (b.matches('[data-meal-swap]')) {
       const eb = b.closest('[data-meal-entry]'), e = byId(eb?.dataset.mealEntry), i = +b.closest('[data-meal-item]')?.dataset.mealItem;
       const key = e && i >= 0 ? keyOf(e.id, i) : '', r = hints.get(key)?.rows?.[+b.dataset.mealSwap], cur = e?.data?.items?.[i];

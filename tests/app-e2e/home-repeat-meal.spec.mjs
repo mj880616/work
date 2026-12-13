@@ -131,8 +131,9 @@ test('412: 식사 — 음식 찾기(참고 표) = 1인분 숫자 그대로 한 �
   await meal(page).locator('[data-meal-slot="snack"]').click();
   await meal(page).locator('[data-meal-recent]', { hasText: '가상 국수' }).click();
   await expect.poll(() => f.state.entries.filter(e => e.day === TODAY && e.data.slot === 'snack').map(e => e.data.items[0].kcal)).toEqual([480]);
-  // 줄 [삭제] = 휴지통(지우기 요청 없음) + [되돌리기].
-  await meal(page).locator('[data-meal-trash]').click();
+  // 마지막 줄 ✕ = 줄과 묶음이 함께 휴지통(지우기 요청 없음) + [되돌리기]. [삭제] 글 단추는 없다.
+  await expect(meal(page).locator('[data-meal-trash]')).toHaveCount(0);
+  await meal(page).locator('[data-meal-item="0"] [data-meal-del]').click();
   await expect.poll(() => f.state.entries.find(e => e.data.slot === 'snack')?.deleted_at).toBeTruthy();
   expect(f.state.calls.filter(c => c.method === 'DELETE' && c.path.endsWith('app_repeat_entries'))).toEqual([]);
   await page.getByRole('button', { name: '되돌리기' }).click();
@@ -454,3 +455,53 @@ test('412: 식사 사진 — 4장을 넘기면 앞의 4장만 보내고 알려 �
   await expect(page.locator('.kptu-notice').filter({ hasText: '사진은 한 번에 4장까지' })).toBeVisible();
   expect(f.errors).toEqual([]);
 });
+
+// 요청 #4344 E·F: 줄 ✕ 하나만(글 [삭제] 없음, 마지막 줄 ✕ = 묶음 휴지통 + 되돌리기) · [+ 항목] 빈 줄 손 입력(AI 없음·'추정' 꼬리표 없음) · 음식 찾기 [직접 넣기] = 같은 빈 줄.
+for (const [width, height] of [[412, 915], [1280, 900]]) {
+  test(`${width}: 식사 — [+ 항목] 빈 줄에 손으로 이름·양·kcal·탄단지 → 저장·끼니 합계, [직접 넣기]도 같은 빈 줄, ✕ 하나만(마지막 줄 ✕ = 묶음 되돌리기)`, async ({ page }) => {
+    const f = await boot(page, width, height);
+    await chip(page, '식사').click();
+    await meal(page).locator('[data-meal-slot="lunch"]').click();
+    await expect(meal(page).locator('[data-meal-add]')).toHaveText('+ 항목');
+    await meal(page).locator('[data-meal-add]').click();
+    const it0 = meal(page).locator('[data-meal-item="0"]');
+    await expect(it0.locator('[data-meal-k="name"]')).toBeFocused();
+    await expect(it0.locator('[data-meal-k="kcal"]')).toHaveValue('0');
+    await expect(meal(page).locator('[data-meal-est]')).toHaveCount(0);
+    await it0.locator('[data-meal-k="name"]').fill('가상 도시락');
+    await it0.locator('[data-meal-k="name"]').press('Enter');
+    await it0.locator('[data-meal-k="kcal"]').fill('700');
+    await it0.locator('[data-meal-k="kcal"]').press('Enter');
+    await it0.locator('[data-meal-k="carb_g"]').fill('90');
+    await it0.locator('[data-meal-k="carb_g"]').press('Enter');
+    await it0.locator('[data-meal-k="protein_g"]').fill('30');
+    await it0.locator('[data-meal-k="protein_g"]').press('Enter');
+    await it0.locator('[data-meal-k="fat_g"]').fill('20');
+    await it0.locator('[data-meal-k="fat_g"]').press('Enter');
+    await meal(page).locator('[data-meal-save]').click();
+    await expect.poll(() => f.state.entries.filter(e => e.day === TODAY && e.kind === 'meal').map(e => ({ est: !!e.estimated, items: e.data.items }))).toEqual([{ est: false, items: [{ name: '가상 도시락', amount: '1인분', kcal: 700, carb_g: 90, protein_g: 30, fat_g: 20 }] }]);
+    await expect(meal(page).locator('[data-meal-slot-total]')).toHaveText(/700kcal · 탄 90 · 단 30 · 지 20g/);
+    await expect(meal(page).locator('[data-meal-total]')).toHaveText('오늘 700kcal · 탄 90 · 단 30 · 지 20g');
+    // 음식 찾기에 표에 없는 이름 → [직접 넣기] = 같은 빈 줄(AI 호출 없음).
+    await meal(page).locator('[data-meal-q]').fill('가상 반찬');
+    await meal(page).locator('[data-meal-own]').click();
+    await expect(meal(page).locator('[data-meal-item]')).toHaveCount(2);
+    await expect(meal(page).locator('[data-meal-item="1"] [data-meal-k="name"]')).toHaveValue('가상 반찬');
+    await expect(meal(page).locator('[data-meal-item="1"] [data-meal-k="kcal"]')).toHaveValue('0');
+    await expect(meal(page).locator('[data-meal-item="1"] [data-meal-hint]')).toHaveCount(0);
+    await meal(page).locator('[data-meal-item="1"] [data-meal-k="name"]').fill('가상 반찬 둘');
+    await meal(page).locator('[data-meal-item="1"] [data-meal-k="name"]').press('Enter');
+    await expect.poll(() => f.state.entries.find(e => e.day === TODAY && e.kind === 'meal').data.items.map(i => i.name)).toEqual(['가상 도시락', '가상 반찬 둘']);
+    expect(f.state.aiCalls).toHaveLength(0);
+    // ✕ 하나만: 글 [삭제] 없음. 마지막 줄 ✕ = 묶음도 휴지통 + [되돌리기].
+    await expect(meal(page).locator('[data-meal-trash]')).toHaveCount(0);
+    await meal(page).locator('[data-meal-item="1"] [data-meal-del]').click();
+    await meal(page).locator('[data-meal-item="0"] [data-meal-del]').click();
+    await expect.poll(() => f.state.entries.find(e => e.day === TODAY && e.kind === 'meal')?.deleted_at).toBeTruthy();
+    expect(f.state.calls.filter(c => c.method === 'DELETE' && c.path.endsWith('app_repeat_entries'))).toEqual([]);
+    await page.getByRole('button', { name: '되돌리기' }).click();
+    await expect.poll(() => f.state.entries.find(e => e.day === TODAY && e.kind === 'meal')?.deleted_at).toBeNull();
+    expect(await noOverflow(page)).toBe(true);
+    expect(f.errors).toEqual([]);
+  });
+}
