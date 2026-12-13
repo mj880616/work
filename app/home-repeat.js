@@ -149,6 +149,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     const focusChip = document.activeElement?.closest?.('[data-repeat-chip]')?.dataset.repeatChip;
     host.innerHTML = `<div class="hrp-line" data-repeat-line role="group" aria-label="습관" aria-busy="${S.status === 'loading'}"><span class="hrp-head">습관</span>${body}</div>${ft ? fieldHtml(ft, day) : ''}`;
     const chips = host.querySelector('[data-repeat-chips]'); if (chips) chips.scrollLeft = keep;
+    md.mount(host); // MEALPHOTO: 식사 기록 줄 사진 칸에 그림 붙이기
     if (focusChip) host.querySelector(`[data-repeat-chip="${CSS.escape(focusChip)}"]`)?.focus({preventScroll: true});
   }
 
@@ -338,6 +339,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     const caret = keepName ? active.selectionStart : 0;
     sheet.trash?.prunePick();
     box.innerHTML = sheetHtml();
+    md.mount(box);
     scroller.scrollTop = top; sheet.panel.scrollTop = outer;
     if (keepName) { const el = box.querySelector(keepName === 'name' ? '[data-repeat-name]' : '[data-repeat-unit]'); if (el) { el.focus({preventScroll: true}); try { el.setSelectionRange(caret, caret); } catch { /* number 칸 */ } } }
   }

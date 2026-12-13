@@ -1161,6 +1161,11 @@
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-res:empty{ display:none; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-hit small{ margin-left:.35em; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-total{ margin:0; min-height:var(--ds-compact-height-sm); display:flex; align-items:center; color:var(--ds-kind-journal-ink,var(--kptu-primary-ink)); font-variant-numeric:tabular-nums; }
+/* MEALPHOTO: 기록 줄 사진 칸(공용 .act-photo-thumb를 작게) */
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pics{ display:inline-flex; align-items:center; gap:var(--ds-button-gap); flex:none; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic{ position:relative; width:calc(var(--ds-compact-height) * 1.1); height:calc(var(--ds-compact-height) * 1.1); padding:0; overflow:hidden; border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--kptu-radius-sm,3px); background:var(--kptu-surface-subtle); }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic .diary-photo{ position:absolute; inset:0; display:block; }
+.basket-photo-view .hrp-meal-pic-away{ display:grid; place-items:center; padding:1em; color:var(--kptu-muted); font-size:var(--ds-text-meta); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-drink-name{ min-width:3.5em; color:var(--kptu-ink); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-drink-n{ min-width:1.5em; text-align:center; font-weight:var(--ds-weight-medium); font-variant-numeric:tabular-nums; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-drink-week{ margin:0; }

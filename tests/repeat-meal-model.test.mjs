@@ -104,3 +104,16 @@ test('끼니별 합계 한 줄은 그 끼니 줄만 더하고 숫자 꼴은 오�
   assert.deepEqual(m.dedupeItems([{name: '가상 밥'}, {name: '가상밥'}, {name: '국'}]).map(i => i.name), ['가상 밥', '국']);
   assert.equal(m.MEAL_PHOTOS_MAX, 4);
 });
+
+// ---- MEALPHOTO(요청 #4344): 하루 목표 대비 · 사진 가리키기 ----
+test('사진 가리키기: ph(숫자)·att·gd만, 4개까지, 앞 판 한 장 모양도 읽음, 이상한 값은 버림', () => {
+  const NOTE = '00000000-0000-4000-8000-0000000000aa';
+  assert.deepEqual(m.photoRefs({src: 'gd', id: 'g1'}), [{src: 'gd', id: 'g1'}]);
+  assert.deepEqual(m.photoRefs([{src: 'ph', id: '12'}, {src: 'ph', id: 'x1'}, {src: 'url', id: 'a'}, {src: 'att', id: `${NOTE}:f_1`, extra: 1}]),
+    [{src: 'ph', id: '12'}, {src: 'att', id: `${NOTE}:f_1`}]);
+  assert.equal(m.photoRefs(Array.from({length: 6}, (_, i) => ({src: 'ph', id: String(i + 1)}))).length, 4);
+  assert.deepEqual(m.photoRefs(null), []);
+  assert.equal(m.photoValue([]), null);
+  assert.deepEqual(m.attRef(m.attId(NOTE, 'f_1')), {note: NOTE, file: 'f_1'});
+  assert.equal(m.attRef('nope'), null);
+});

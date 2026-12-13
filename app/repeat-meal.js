@@ -5,14 +5,17 @@
 //   미리 잡고(깜박임 없음) 서버 AI(ai-assist meal_photo)가 음식·양을 추정, 숫자는 공용 영양 참고 표로 다시 계산 → 그 자리에 '추정' 꼬리표 줄.
 //   사람이 칸을 고치면 꼬리표가 사라진다(estimated=false). 음식 찾기(참고 표)·최근 음식 칩·양 고르기로 직접 넣기도 된다. 맨 아래 하루 합계 한 줄.
 //   요청 #4344: 줄은 ✕ 하나(글 [삭제] 없음, 마지막 줄 ✕ = 묶음 휴지통+되돌리기), 끼니마다 [+ 항목] 빈 줄(손 입력, AI 없음). 요청 4323: 줄마다 [저장](지금 바로 서버 저장 + 알림, 자동 저장은 그대로). 참고 표에 없는 이름+양은 같은 meal_photo 길의 글 입력으로 서버 AI가 추정(실패하면 '직접 넣기').
-//   사진은 줄여서 그 한 번의 계산에만 보내고 서버에 남기지 않는다. 실패하면 칸은 그대로 두고 일상어 한 줄.
+//   AI에는 줄인 사진을 그 한 번의 계산에만 보낸다(서버에 남기지 않음). 실패하면 칸은 그대로 두고 일상어 한 줄.
+//   MEALPHOTO(요청 4344): 음식 줄이 생기면 그 사진도 기록 줄에 남긴다(repeat-meal-photos.js — 폰 사진은 번호만 가리키고, 그 밖은 하루 기록 사진 길).
+//   기록 줄 아래 작은 사진 칸 → 누르면 공용 크게 보기.
 // - 음주: 칩 한 번 = 종류·단위 칸 열기·닫기(다른 칩과 같은 규칙, ▾ 단추 없음). 칸 안 종류 칩 한 번 = 1잔 더하기 + 알림 [되돌리기](plusOne). 주간 합만(목표·연속·경고 없음).
 // - 저장은 챙길 것마다 한 줄로 차례대로(연타해도 누른 수만큼, 순서 그대로). 지우기는 휴지통만.
 import {SLOTS, DRINK_TYPES, DRINK_UNITS, MEAL_ITEMS_MAX, MEAL_PHOTOS_MAX, slotByHour, slotName, foodName, itemFromRef, cleanItems, editItem,
   amountOptions, parseAmount, amountText, AMOUNT_N_MAX, dedupeItems, slotTotalText, drinkRetag, nextDrinkUnit,
   mealTotals, totalText, recentFoods, weekMeal, fmtInt, fmtCount, drinkTypeName, drinkUnitName, drinkText, lastDrink, unitFor, drinkAdd,
-  weekDrink, weekDrinkText, chipExtraMd} from './repeat-meal-model.mjs';
-import {addEntry, updateEntry, trashEntry, restoreEntry, searchFood, mealPhoto, mealText} from './repeat-data.js';
+  weekDrink, weekDrinkText, chipExtraMd, photoRefs} from './repeat-meal-model.mjs';
+import {picsHtml, keepPhotos, openPics, mountPics} from './repeat-meal-photos.js'; // MEALPHOTO(요청 4344): 식사 사진 남기기·그리기·크게 보기
+import {addEntry, updateEntry, trashEntry, restoreEntry, searchFood, mealPhoto, mealText, setEntryPhoto} from './repeat-data.js';
 import {notify} from './small-notice.js';
 import {iconSvg} from './tree-icons.js';
 
@@ -73,9 +76,10 @@ export function createMealDrink(ctx) {
         const row = await addEntry({trackId: cur.track_id, day: cur.day, kind: cur.kind, data: cur.data, estimated: !!cur.estimated}, ctx.rt);
         realOf.set(cur.id, row.id);
         saved.set(row.id, JSON.stringify([cur.data, !!cur.estimated]));
-        ctx.setEntries(list => list.map(x => (x.id === cur.id ? {...row, data: x.data, estimated: x.estimated} : x)));
+        ctx.setEntries(list => list.map(x => (x.id === cur.id ? {...row, data: x.data, estimated: x.estimated, photo: x.photo ?? row.photo ?? null} : x)));
         const now = byId(row.id);
         if (now && sig(now) !== saved.get(row.id)) await patch(now);
+        if (now?.photo) await keepPhotoRef(now);
         return true;
       }
       await patch(cur);
@@ -88,14 +92,22 @@ export function createMealDrink(ctx) {
     chains.set(trackId, p);
     return p;
   }
+  // 사진 가리키기는 기록 줄을 만든 뒤 따로 한 번 저장한다(사진 저장이 거절돼도 식사 기록은 남게). 실패하면 알림 한 줄, 화면의 사진 칸은 뺀다.
+  async function keepPhotoRef(cur) {
+    try { await setEntryPhoto(cur.id, cur.photo, ctx.rt); }
+    catch {
+      put(cur.id, {photo: null}); ctx.redraw();
+      notify('사진은 남기지 못했어요. 식사 기록은 저장했어요.', {error: true});
+    }
+  }
   async function patch(cur) {
     const s = sig(cur);
     if (saved.get(cur.id) === s) return;
     await updateEntry(cur.id, {data: cur.data, estimated: !!cur.estimated}, ctx.rt);
     saved.set(cur.id, s);
   }
-  function newEntry(t, day, kind, data, estimated = false) {
-    const e = {id: `tmp-${Date.now()}-${++seq}`, track_id: t.id, day, kind, data, estimated, source: 'app', memo: null, created_at: new Date().toISOString(), tmp: true};
+  function newEntry(t, day, kind, data, estimated = false, photo = null) {
+    const e = {id: `tmp-${Date.now()}-${++seq}`, track_id: t.id, day, kind, data, estimated, photo, source: 'app', memo: null, created_at: new Date().toISOString(), tmp: true};
     ctx.setEntries(list => [...list, e]);
     return e;
   }
@@ -137,7 +149,7 @@ export function createMealDrink(ctx) {
   function mealEntryHtml(e) {
     const items = e.data?.items || [];
     return `<div class="hrp-meal-e" data-meal-entry="${esc(e.id)}">${items.map((it, i) => mealItemHtml(it, i, e.id)).join('')}`
-      + `<div class="hrp-meal-e-foot">${e.estimated ? '<span class="hrp-est" data-meal-est title="AI가 추정한 값이에요. 수정하면 사라져요.">추정</span>' : ''}<span class="hrp-form-gap"></span><button type="button" class="row-act" data-meal-save="${esc(e.id)}">저장</button></div></div>`;
+      + `<div class="hrp-meal-e-foot">${picsHtml(e.id, e.photo)}${e.estimated ? '<span class="hrp-est" data-meal-est title="AI가 추정한 값이에요. 수정하면 사라져요.">추정</span>' : ''}<span class="hrp-form-gap"></span><button type="button" class="row-act" data-meal-save="${esc(e.id)}">저장</button></div></div>`;
   }
   function mealHtml(t, day) {
     const s = st(t.id), today = of(t.id, day), mine = today.filter(e => e.data?.slot === s.slot);
@@ -145,7 +157,7 @@ export function createMealDrink(ctx) {
     const recent = recentFoods(hist(t.id), day);
     const chips = recent.length ? `<div class="hrp-ex-chips" role="group" aria-label="최근 먹은 음식">${recent.map((it, i) => `<button type="button" class="ds-chip" data-meal-recent="${i}">${esc(it.name)}</button>`).join('')}</div>` : '';
     const waiting = wait && wait.trackId === t.id && wait.day === day && wait.slot === s.slot
-      ? `<div class="hrp-meal-wait" data-meal-wait aria-busy="true">${wait.urls.map(u => `<img class="hrp-meal-thumb" src="${esc(u)}" alt="">`).join('')}<span>사진으로 계산 중…</span></div>` : '';
+      ? `<div class="hrp-meal-wait" data-meal-wait aria-busy="true">${wait.urls.map(u => `<img class="hrp-meal-thumb" src="${esc(u)}" alt="">`).join('')}<span>${wait.keeping ? '사진 남기는 중…' : '사진으로 계산 중…'}</span></div>` : '';
     const find = `<div class="hrp-meal-find"><input type="search" class="hrp-meal-q" data-meal-q enterkeyhint="done" maxlength="20" value="${esc(s.q)}" placeholder="음식 찾기" aria-label="음식 찾기" autocomplete="off"><div class="hrp-meal-res" data-meal-results>${resultsHtml(s)}</div></div>`;
     return `<div class="hrp-ex-row">${seg}<button type="button" class="icon-btn" data-meal-photo aria-label="사진" title="사진"${wait ? ' disabled' : ''}>${iconSvg('camera', {size: 16})}</button><input type="file" accept="image/*" multiple hidden data-meal-file></div>`
       + chips + mine.map(mealEntryHtml).join('') + waiting
@@ -264,7 +276,7 @@ export function createMealDrink(ctx) {
     if (all.length > list.length) notify(`사진은 한 번에 ${MEAL_PHOTOS_MAX}장까지 계산해요. 앞의 ${MEAL_PHOTOS_MAX}장만 보냈어요.`);
     const s = st(t.id), slot = s.slot, urls = list.map(f => URL.createObjectURL(f));
     wait = {trackId: t.id, day, slot, urls}; ctx.redraw();
-    let items = null, message = '';
+    let items = null, message = '', kept = {photo: null, failed: 0};
     try {
       const images = await Promise.all(list.map(f => (many ? shrinkPhoto(f, MULTI_EDGE, MULTI_CHARS) : shrinkPhoto(f))));
       const got = await mealPhoto(images, ctx.rt);
@@ -273,10 +285,16 @@ export function createMealDrink(ctx) {
     } catch (error) {
       message = error?.status === 429 && error.message ? error.message : PHOTO_FAIL;
     }
+    // 음식 줄이 생길 때만 사진을 남긴다(못 찾음·실패면 아무것도 올리지 않음). 같은 자리에 '사진 남기는 중…' 뒤 줄과 사진 칸을 한 번에.
+    if (items?.length) {
+      wait.keeping = true; ctx.redraw();
+      kept = await keepPhotos(list, day, {rt: ctx.rt});
+    }
     wait = null; for (const u of urls) URL.revokeObjectURL(u);
     if (items?.length) {
-      const e = newEntry(t, day, 'meal', {slot, items}, true);
+      const e = newEntry(t, day, 'meal', {slot, items}, true, kept.photo);
       ctx.markDone(t.id, day); ctx.redraw(); void persist(t.id, e.id);
+      if (kept.failed) notify(kept.photo ? `사진 ${kept.failed}장은 남기지 못했어요.` : '사진은 남기지 못했어요. 식사 기록은 저장해요.', {error: true});
     } else {
       ctx.redraw();
       notify(message, {error: message === PHOTO_FAIL});
@@ -383,6 +401,7 @@ export function createMealDrink(ctx) {
       return false;
     }
     if (b.matches('[data-meal-slot]')) { s.slot = b.dataset.mealSlot; ctx.redraw(); return true; }
+    if (b.matches('[data-meal-pic]')) { const e = byId(b.dataset.mealPic); if (e && photoRefs(e.photo).length) void openPics(e.photo, +b.dataset.picI || 0, b); return true; }
     if (b.matches('[data-meal-photo]')) { box?.querySelector('[data-meal-file]')?.click(); return true; }
     if (b.matches('[data-meal-save]')) { void save(t, b.dataset.mealSave); return true; }
     if (b.matches('[data-meal-add]')) { blankAdd(t, day, MEAL_BLANK_NAME); return true; }
@@ -458,5 +477,6 @@ export function createMealDrink(ctx) {
     return true;
   }
   const flushAll = () => Promise.all([...chains.values()]);
-  return {panelHtml, chipText, sheetHtml, onClick, onChange, onInput, onEnter, plusOne, flushAll, waiting: () => !!wait};
+  // mount: 주인이 칸·시트를 그린 뒤 부른다 — 사진 칸에 그림을 붙인다(MEALPHOTO).
+  return {panelHtml, chipText, sheetHtml, onClick, onChange, onInput, onEnter, plusOne, flushAll, waiting: () => !!wait, mount: root => mountPics(root)};
 }

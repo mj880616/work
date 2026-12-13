@@ -72,7 +72,7 @@ export async function setCheckValues(trackId, day, values, rt = window.KPTURunti
 }
 
 // ---- HAB-운동: 하루 여러 줄 기록(app_repeat_entries). 지우기는 휴지통(deleted_at)만 — 서버에 지우기 권한이 없다. ----
-export const ENTRY_FIELDS = 'id,track_id,day,kind,data,estimated,source,memo,sort,created_at,updated_at';
+export const ENTRY_FIELDS = 'id,track_id,day,kind,data,photo,estimated,source,memo,sort,created_at,updated_at';
 // from~to, 휴지통 줄 빼고, 주어진 모양(kind)만.
 export async function readEntries({from, to, kinds}, rt = window.KPTURuntime) {
   const ws = enc(wsId(rt)), list = (kinds || []).filter(k => /^[a-z]+$/.test(k));
@@ -88,10 +88,12 @@ export async function addEntry({trackId, day, kind, data, sort = 0, estimated}, 
 }
 export async function updateEntry(id, changes, rt = window.KPTURuntime) {
   const body = {};
-  for (const k of ['data', 'memo', 'sort', 'deleted_at', 'estimated']) if (Object.hasOwn(changes, k)) body[k] = changes[k];
+  for (const k of ['data', 'photo', 'memo', 'sort', 'deleted_at', 'estimated']) if (Object.hasOwn(changes, k)) body[k] = changes[k];
   return one(await rt.api(`/rest/v1/app_repeat_entries?id=eq.${enc(id)}&workspace_id=eq.${enc(wsId(rt))}&select=${ENTRY_FIELDS}`, {method: 'PATCH', prefer: 'return=representation', body}), '기록을');
 }
 export const trashEntry = (id, rt) => updateEntry(id, {deleted_at: new Date().toISOString()}, rt);
+// MEALPHOTO(요청 4344): 기록 줄 사진 가리키기(기존 photo 칸, 1~4개 {src:'ph'|'att', id} — 서버 검사 private.app_repeat_photo_ok). 사진 바이트는 보내지 않는다.
+export const setEntryPhoto = (id, photo, rt) => updateEntry(id, {photo: photo ?? null}, rt);
 export const restoreEntry = (id, rt) => updateEntry(id, {deleted_at: null}, rt);
 
 // ---- HAB-식사음주: 공용 영양 참고 표(app_food_ref, 로그인 읽기만) 찾기와 식사 사진 AI(ai-assist meal_photo) ----

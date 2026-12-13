@@ -8,7 +8,9 @@ const line = page => page.locator('#journalRoot [data-journal-repeat]');
 const chip = (page, name) => line(page).locator('[data-repeat-chip]', { hasText: name });
 const meal = page => line(page).locator('.hrp-meal');
 const drink = page => line(page).locator('.hrp-drink');
-const writes = (s, path) => s.calls.filter(c => c.method !== 'GET' && (!path || c.path.endsWith(path)));
+// MEALPHOTO(요청 #4344): 사진 가리키기 한 번 저장(photo 칸만 고치는 PATCH)은 home-repeat-meal-photo.spec.mjs가 본다 — 여기 쓰기 수에서는 뺀다.
+const photoOnly = c => c.method === 'PATCH' && c.body && Object.keys(c.body).join() === 'photo';
+const writes = (s, path) => s.calls.filter(c => c.method !== 'GET' && !photoOnly(c) && (!path || c.path.endsWith(path)));
 const TRACKS = [T('m', '식사', { shape: 'meal', cadence: 'log' }), T('d', '음주', { shape: 'drink', cadence: 'log', sort: 1 })];
 const PAST = [
   E('p1', 'm', '2026-10-05', 'meal', { slot: 'dinner', items: [{ name: '가상 국수', amount: '1인분', kcal: 480, carb_g: 88, protein_g: 16, fat_g: 4 }] }),

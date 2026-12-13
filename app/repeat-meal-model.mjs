@@ -129,6 +129,27 @@ export function recentFoods(entries, beforeDay, n = RECENT_FOODS) {
   }
   return out;
 }
+// ---- MEALPHOTO 사진 가리키기: 기록 줄 photo 칸(서버 검사 private.app_repeat_photo_ok와 같은 모양) ----
+// 'ph' = 폰 사진첩 번호(폰 앱에서만 그림), 'att' = 하루 기록 첨부 '<노트 id>:<파일 id>', 'gd' = 내 사진 목록 사진(이번 화면은 그리지 않음).
+export const MEAL_PHOTO_REFS_MAX = 4;
+const PHONE_ID = /^\d{1,18}$/, REF_ID = /^[^\s\u0000-\u001f\u007f]{1,300}$/;
+export function photoRefs(photo) {
+  const list = Array.isArray(photo) ? photo : photo && typeof photo === 'object' ? [photo] : [];
+  return list.filter(r => r && typeof r === 'object' && typeof r.id === 'string'
+    && ((r.src === 'ph' && PHONE_ID.test(r.id)) || ((r.src === 'att' || r.src === 'gd') && REF_ID.test(r.id)))).slice(0, MEAL_PHOTO_REFS_MAX).map(r => ({src: r.src, id: r.id}));
+}
+// 하루 기록 첨부 열쇠 나누기: '<노트 id>:<파일 id>' → {note, file} (틀리면 null).
+export function attRef(id) {
+  const m = /^([0-9a-f-]{36}):([A-Za-z0-9_-]{1,255})$/i.exec(String(id || ''));
+  return m ? {note: m[1], file: m[2]} : null;
+}
+export const attId = (noteId, fileId) => `${noteId}:${fileId}`;
+// 저장할 값: 고른 순서대로(빈 칸 빼고) 1~4개, 없으면 null.
+export function photoValue(refs) {
+  const list = photoRefs(refs);
+  return list.length ? list : null;
+}
+
 // 이번 주 식사: 기록한 날 수와 하루 평균 kcal.
 export function weekMeal(entries, today) {
   const from = weekStartOf(today), to = addDays(from, 6), days = new Map();

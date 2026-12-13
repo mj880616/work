@@ -137,8 +137,10 @@ export async function putPhotosInDiary(files, {rt = window.KPTURuntime, day = to
   const have = (await readDiaryDay(day, rt))?.attachments?.length || 0;
   if (have + list.length > DIARY_MAX_PHOTOS) return {ok:false, day, message:`하루 기록 사진은 ${DIARY_MAX_PHOTOS}장까지예요. 오늘 하루 기록에 ${have}장이 있어요.`};
   const result = await addToDiary(day, '', list, {rt, isCurrent, origins:kept.map(entry => entry.origin)});
-  if (result.failed) return {ok:false, day, count:result.done, message:result.message};
-  return {ok:true, day, count:result.done};
+  // MEALPHOTO(요청 4344): 붙은 사진을 가리킬 수 있게 그날 하루 기록 행 id와 고른 순서별 첨부 파일 id도 돌려준다(note·added = {순서: drive_file_id}).
+  const ids = {note:result.row?.id || null, added:result.addedIds || {}};
+  if (result.failed) return {ok:false, day, count:result.done, message:result.message, ...ids};
+  return {ok:true, day, count:result.done, ...ids};
 }
 
 // 노트 ⋯·업데이트 ⋯ [일기로 보내기] 한 곳: 날짜를 묻고(기본 = 그 기록을 쓴 날, 달력) 보낸다. 결과 알림까지 여기서 한다.
