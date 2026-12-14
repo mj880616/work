@@ -17,7 +17,7 @@ const onlyWhitespace=/^[\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028
 // BASKET-연결요약선택: a blank summary on connect is allowed; the database keeps NULL and screens show the note's opening text.
 export const isBlankLinkSummary=value=>value===undefined||value===null||(typeof value==='string'&&onlyWhitespace.test(value));
 export const EXCERPT_LENGTH=120;
-// ORGDATE(요청 #4395): 연결 기록의 날짜는 원문 노트의 날짜 칸(app_notes.occurred_at)이다(연결 표에는 날짜 칸이 없다). 수정 칸의 날짜는 그 칸 하나만
+// ORGDATE(요청 4395번): 연결 기록의 날짜는 원문 노트의 날짜 칸(app_notes.occurred_at)이다(연결 표에는 날짜 칸이 없다). 수정 칸의 날짜는 그 칸 하나만
 // 같은 owner RLS 길로 고친다(서울 그날 정오 — 노트 날짜 고치기와 같은 값, 어느 시간대에서 읽어도 같은 날). 서버·권한 변경 없음.
 export function linkDayValue(day){
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day||''));if(!m)return null;
