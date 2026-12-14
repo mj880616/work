@@ -2904,7 +2904,7 @@ for (const [name, noteView] of PICK_MENU_SCREENS) for (const width of [412, 880,
   await togOf(11).click();
   await expect(menu).toBeVisible();
   await expect(tree.locator('.ft-name')).toHaveText(['전체', '가상 위', '가상 아래', '가상 옆']);
-  await expect(s.trigger).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(() => s.trigger.evaluate(el => el.classList.contains('ds-pick') ? el.classList.contains('is-set') : el.getAttribute('aria-pressed') === 'true')).toBe(false); // PILL-A: [폴더 ▾]가 공용 ▾ 상자(.ds-pick)면 고른 표시는 .is-set
   await togOf(11).click();
   await expect(menu).toBeVisible();
   await expect(rowOf(12)).toHaveCount(0);
@@ -2916,7 +2916,7 @@ for (const [name, noteView] of PICK_MENU_SCREENS) for (const width of [412, 880,
   // ③ 이름 = 그 폴더로 거르고 목록 닫힘.
   await nameOf(12).click();
   await expect(menu).toBeHidden();
-  await expect(s.trigger).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => s.trigger.evaluate(el => el.classList.contains('ds-pick') ? el.classList.contains('is-set') : el.getAttribute('aria-pressed') === 'true')).toBe(true); // PILL-A: [폴더 ▾]가 공용 ▾ 상자(.ds-pick)면 고른 표시는 .is-set
   await expect(s.trigger).toContainText('가상 아래');
   if (noteView === 'list') await expect(page.locator('#noteRows [data-nx-note]')).toHaveCount(2); // 아래 + 맨아래
   // ④ 다시 열면: 고른 폴더(가상 아래)까지의 위 폴더만 펼침, 고른 폴더 자신·나머지는 접힘. 고른 줄에서 시작.
