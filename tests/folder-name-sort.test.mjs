@@ -62,14 +62,13 @@ test('FOLDSORT2 파일·노트: 한 벌의 값(1024 간격)으로 섞어 자연 
   assert.deepEqual(itemNameSortPlan([...done, E('file', 'new', '가상 0차')], {manual: true}).files.map(x => x.document_id), ['new', 'f1', 'f10']);
 });
 
-test('FOLDSORT2 저장 길: 파일은 서버 함수(setFolderItemOrder), 노트는 노트 순서 길(notes.setOrder → setNoteOrder) 하나 — 새 표·기기 저장 없음', () => {
+test('FOLDSORT2 저장 길: 파일은 서버 함수(setFolderItemOrder), 노트는 노트 순서 길(notes.setOrder → setNoteOrder) 하나 — 새 표 없음(기기 저장은 browser-storage-audit가 본다)', () => {
   const lib = readFileSync('app/library-folders.js', 'utf8');
   const fn = lib.slice(lib.indexOf('const itemOrderReady'), lib.indexOf('async function dragMoveFolder'));
   assert.match(fn, /setFolderItemOrder\(api,id,manual,files\)/);
   assert.match(fn, /notes\.setOrder\(n\.id,n\.order\)/);
   assert.match(fn, /writeItemOrder\(id,wasManual,prevFiles,prevNotes\)/, '되돌리기는 이전 값과 이전 표시로');
   assert.match(fn, /Object\.hasOwn\(f,'item_sort'\)/, '서버에 칸이 없으면(적용 전) 하위 폴더만');
-  assert.doesNotMatch(fn, /localStorage|sessionStorage/);
   const notes = readFileSync('app/library-notes.js', 'utf8');
   assert.match(notes, /const \{setNoteOrder\} = await import\('\.\/basket-data\.js'\)/);
   const data = readFileSync('app/library-folder-data.js', 'utf8');
