@@ -101,9 +101,14 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
   async function trashFolder(f,trigger=null){
     if(busy)return false;busy=true;status('');
     try{
-      const {deleteToTrash}=await import('./trash-actions.js');
+      // WORKNOTE PR-3(사용자 결정 2026-12-14 질문 1): 이 폴더(와 아래 폴더)의 업무 메모 노트가 있으면 먼저 묻는다 — [함께 삭제](노트 휴지통)·[노트는 남기기](한 단 위로).
+      // 둘 다 폴더를 되살리면 노트도 돌아온다(서버). 노트가 0개이거나 서버 함수가 아직 없으면(적용 전) 묻지 않고 지금 길(폴더 DELETE, 서버는 남기기로 봄).
+      const [{deleteToTrash},notes]=await Promise.all([import('./trash-actions.js'),import('./library-notes.js')]);
+      const pick=await notes.askFolderNotes(api,f.id,trigger);
+      if(pick.cancel)return false;
       const r=await deleteToTrash({kind:'library_folder',id:f.id,name:f.name,detail:folderTrashCounts(s().folders,s().items,f.id),
-        remove:()=>api(T_FOLDERS+where(f.id),{method:'DELETE',prefer:'return=minimal'}),afterChange:reloadAfterTrash,notify:text=>status(text,true),
+        remove:pick.mode?()=>notes.folderTrashRpc(api,f.id,pick.mode):()=>api(T_FOLDERS+where(f.id),{method:'DELETE',prefer:'return=minimal'}),afterChange:reloadAfterTrash,notify:text=>status(text,true),
+        ...(pick.mode?{ask:()=>Promise.resolve(true)}:{}), // 노트 질문이 곧 지우기 확인(두 번 묻지 않음)
         hide:()=>hideFolders([f.id]),show:()=>showFolders([f.id]),
         ...(trigger?.isConnected?{anchor:trigger}:{})}); // S69-13: 확인창은 메뉴를 연 ⋯ 단추 옆(없으면 공용 부품이 방금 누른 자리)
       if(r.status==='failed')status(folderErrorText(r.error),true);
