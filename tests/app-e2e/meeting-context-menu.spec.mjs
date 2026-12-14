@@ -45,8 +45,8 @@ for(const width of [884,1440])test(`PC ${width}: 사업 보고 창 본문 어디
   await page.setViewportSize({width,height:900});
   const {errors,modal}=await setup(page);
   const menu=page.locator('#mrdMoreMenu');
-  // 결과 본문(긴 글) 가운데, 회의록 전문, 후속 할 일 칸의 빈 곳.
-  for(const sel of ['#mrdResult','#mrdSpecial','#mrdTasksHead']){
+  // 결과 본문(긴 글) 가운데, 후속 할 일 칸의 빈 곳(회의록 전문 칸은 MTGFULL111에서 없앴다).
+  for(const sel of ['#mrdResult','#mrdTasksHead']){
     const spot=modal.locator(sel);await spot.scrollIntoViewIfNeeded();
     const b=await spot.boundingBox();const x=Math.round(b.x+Math.min(b.width-4,60)),y=Math.round(b.y+Math.min(b.height/2,40));
     await page.mouse.click(x,y,{button:'right'});

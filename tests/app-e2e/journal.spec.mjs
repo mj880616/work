@@ -450,8 +450,8 @@ for(const width of [390,1280])test(`홈 ${width}: 오늘 한 일 칸은 다섯 �
  expect(grown.h).toBeGreaterThan(start.h+30);
  expect(grown.inner,JSON.stringify(grown)).toBeLessThanOrEqual(1);
  expect(grown.scrollTop).toBe(0);
- // [저장]은 칸 오른쪽 그대로.
- const btn=await save.boundingBox();expect(btn.x).toBeGreaterThanOrEqual(grown.right-1);
+ // CAMPOS(요청 4407): [저장]은 칸이 늘어도 칸 아래 줄 오른쪽 끝(칸 바로 아래·칸 오른쪽 가장자리 안쪽).
+ const btn=await save.boundingBox();expect(btn.y).toBeGreaterThanOrEqual(grown.top+grown.h-1);expect(btn.x+btn.width).toBeLessThanOrEqual(grown.right+1);expect(btn.x+btn.width).toBeGreaterThan(grown.right-16);
  // 지우면 처음 높이로.
  await input.fill('');expect((await fieldBox(input)).h).toBe(start.h);
  // 화면 절반을 넘는 글(300자를 넘는 긴 글, 저장은 거절되지만 칸 모양은 같다): 절반에서 멈추고 그때부터 칸 안 스크롤.
@@ -6392,17 +6392,22 @@ for(const width of [412,884,1280]){
   await expect(page.locator('#journalRoot [data-journal-done-day] .journal-line-text, #journalRoot [data-journal-done-day] .journal-line-item')).toHaveCount(0);
   await expect(page.locator('#journalRoot [data-journal-diary-open]')).toHaveCount(1);
   await dayLink(page,3);
-  // 단추 차례: 입력칸 → 📷 → 저장(맨 오른쪽). 📷는 테두리 없는 아이콘 단추.
-  const row=page.locator('#journalRoot .journal-line-row');
-  const names=await row.evaluate(el=>[...el.children].filter(c=>c.tagName!=='INPUT').map(c=>c.tagName==='TEXTAREA'?'input':c.hasAttribute('data-journal-add-photo')?'photo':c.hasAttribute('data-journal-save')?'save':'?'));
-  expect(names).toEqual(['input','photo','save']);
-  const photo=row.locator('[data-journal-add-photo]'),save=row.locator('[data-journal-save]');
+  // CAMPOS(요청 4407, 시안 '가'): 📷는 입력칸 안 오른쪽 아래 테두리 없는 아이콘, [저장]은 칸 아래 줄 오른쪽 글자 단추(글자 수는 같은 줄 왼쪽).
+  const line=page.locator('#journalRoot [data-journal-line]');
+  const photo=line.locator('[data-journal-add-photo]'),save=line.locator('[data-journal-save]'),box=line.locator('.ds-iline-box'),count=line.locator('[data-journal-count]');
   await expect(photo).toHaveAttribute('aria-label','사진');
   await expect(photo.locator('svg')).toHaveCount(1);
-  expect(await photo.evaluate(el=>getComputedStyle(el).borderTopColor)).toBe('rgba(0, 0, 0, 0)'); // 공용 icon-btn: 테두리 안 보임
-  const pb=await photo.boundingBox(),sb=await save.boundingBox(),ib=await row.locator('textarea').boundingBox();
-  expect(pb.x).toBeLessThan(sb.x);expect(sb.x+sb.width).toBeGreaterThan(ib.x+ib.width);
-  expect(Math.abs((pb.y+pb.height)-(ib.y+ib.height))).toBeLessThan(8); // 입력칸 아래 맞춤
+  await expect(photo).toHaveCSS('border-top-color','rgba(0, 0, 0, 0)');
+  await expect(box.locator('[data-journal-add-photo]')).toHaveCount(1); // 칸 안
+  await expect(line.locator('.ds-iline-meta [data-journal-save]')).toHaveCount(1); // 칸 아래 줄
+  const pb=await photo.boundingBox(),sb=await save.boundingBox(),ib=await line.locator('textarea').boundingBox(),cb=await count.boundingBox();
+  expect(pb.x).toBeGreaterThanOrEqual(ib.x);expect(pb.x+pb.width).toBeLessThanOrEqual(ib.x+ib.width+0.5);
+  expect(pb.y).toBeGreaterThanOrEqual(ib.y);expect(pb.y+pb.height).toBeLessThanOrEqual(ib.y+ib.height+0.5);
+  expect(ib.x+ib.width-(pb.x+pb.width)).toBeLessThanOrEqual(8); // 오른쪽 끝
+  expect(ib.y+ib.height-(pb.y+pb.height)).toBeLessThanOrEqual(8); // 아래 끝
+  expect(sb.y).toBeGreaterThanOrEqual(ib.y+ib.height-0.5); // [저장]은 칸 아래
+  expect(sb.x+sb.width).toBeGreaterThan(ib.x+ib.width-16);expect(cb.x+cb.width).toBeLessThan(sb.x); // 오른쪽 끝, 글자 수는 그 왼쪽 같은 줄
+  expect(Math.abs((cb.y+cb.height/2)-(sb.y+sb.height/2))).toBeLessThan(8);
   // 링크: 머리 줄 오른쪽(제목과 같은 줄), 가로 넘침 없음.
   const lb=await diaryLink(page).boundingBox(),hb=await page.locator('#journalDoneTitle').boundingBox();
   expect(lb.x).toBeGreaterThan(hb.x+hb.width);expect(Math.abs((lb.y+lb.height/2)-(hb.y+hb.height/2))).toBeLessThan(8);

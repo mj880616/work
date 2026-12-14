@@ -18,26 +18,22 @@ const setTone = (page, tone) => page.evaluate(t => {
 }, tone);
 
 for (const [width, name] of [[1280, 'PC 1280'], [412, '폰 412']]) {
-  test(`${name}: 홈 [저장]은 화면 색 강조색, '버튼·탭 색'을 고르면 그 색(바탕·글자)`, async ({ page }) => {
+  // CAMPOS(요청 4407, 2026-12-14 사용자 결정): 홈 [저장]은 칸 아래 줄의 테두리 없는 글자 단추라 바탕을 채우지 않는다(주 색 채움·'버튼·탭 색' 채움 모두 없음).
+  // 글자는 화면 색 강조 글자색(--kptu-primary-ink)을 따른다. 글이 비면 흐리고, 글이 있으면 보통 진하기.
+  test(`${name}: 홈 [저장]은 바탕 없는 글자 단추(화면 색 글자색), '버튼·탭 색'을 골라도 칠하지 않는다`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await openHome(page);
     const save = page.locator('#homeView [data-journal-save]');
     await expect(save).toBeVisible();
-    // 고르지 않음: 화면 색 강조색. 화면 색을 바꾸면 같이 바뀐다.
-    await setTone(page, null);
-    for (const theme of ['ink', 'navy']) {
-      await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
-      await expect(save).toHaveCSS('background-color', await tokenColor(page, '--kptu-primary'));
-      await expect(save).toHaveCSS('color', await tokenColor(page, '--kptu-on-primary'));
-    }
-    // '버튼·탭 색' 진한 색·옅은 색: 탭 고른 칸과 같은 바탕·글자.
-    for (const tone of ['forest', 'sand']) {
+    await page.locator('#homeView #journalLineInput').fill('채운 글');
+    for (const tone of [null, 'forest', 'sand']) {
       await setTone(page, tone);
-      const bg = await tokenColor(page, '--ds-pick-bg');
-      expect(bg).not.toBe(await tokenColor(page, '--kptu-primary'));
-      await expect(save).toHaveCSS('background-color', bg);
-      await expect(save).toHaveCSS('color', await tokenColor(page, '--ds-pick-ink'));
-      await expect(save).toHaveCSS('border-top-color', bg); // 아래 선 맞춤(HOME-저장줄맞춤): 테두리도 바탕과 같은 색
+      for (const theme of ['ink', 'navy']) {
+        await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
+        await expect(save).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        await expect(save).toHaveCSS('border-top-width', '0px');
+        await expect(save).toHaveCSS('color', await tokenColor(page, '--kptu-primary-ink'));
+      }
     }
   });
 }

@@ -29,11 +29,11 @@ for(const theme of THEMES){
   const soft=await rgb(page,'var(--ds-select-bg)'),ink=await rgb(page,'var(--ds-select-ink)'),line=await rgb(page,'var(--ds-select-line)');
   expect(ratio(primary,on)).toBeGreaterThanOrEqual(4.5);expect(ratio(soft,ink)).toBeGreaterThanOrEqual(4.5);
   expect(soft).not.toBe(primary);
-  // 홈 [저장](주 동작)만 주 색으로 채운다. QUICK-입력정리·NAV-조직사업합침(2026-11-28): 홈의 보기 바꾸기([하루|주간 보고]·빠른 입력 칸)는 없어졌다 —
+  // 홈 [저장]은 CAMPOS부터 글자 단추라 채우지 않는다(주 색으로 채운 단추는 이 화면에 없다). QUICK-입력정리·NAV-조직사업합침(2026-11-28): 홈의 보기 바꾸기([하루|주간 보고]·빠른 입력 칸)는 없어졌다 —
   // 보기 바꾸기 한 모양(VIEW-탭거르기통일: 사람별 바탕색 + 그 글자 색, 밑줄 없음 — 테마와 상관없이 같은 바탕색)은 아래에서 [조직·사업] 큰 탭 줄(같은 공용 ⑤)로 본다.
   const segOn=await rgb(page,'var(--ds-pick-bg)'),segInk=await rgb(page,'var(--ds-pick-ink)');expect(ratio(segOn,segInk)).toBeGreaterThanOrEqual(4.5);
   const save=page.locator('#homeView [data-journal-save]').first();
-  expect(await bg(save)).toBe(primary);
+  expect(await bg(save)).toBe('rgba(0, 0, 0, 0)'); // CAMPOS(요청 4407): 홈 [저장]은 칸 아래 글자 단추(바탕 없음) — 주 색으로 채운 단추는 아니다.
   // 사이드바: 지금 화면 하나만 연한 바탕 + 왼쪽 얇은 선, 주 색으로 채운 항목은 없다.
   // 운영자 전용 항목 배경색(2026-12-09 사용자 요청, docs/design-decisions.md UI-운영자줄배경색): 운영자 줄(.ds-ops-only)은 고른 표시와 다른 톤다운 바탕(--ds-ops-row-bg)만 깐다.
   const filled=await nav(page).locator('button,a').evaluateAll(els=>els.filter(e=>e.getClientRects().length&&!e.classList.contains('ds-ops-only')&&getComputedStyle(e).backgroundColor!=='rgba(0, 0, 0, 0)').map(e=>e.textContent.trim()));
