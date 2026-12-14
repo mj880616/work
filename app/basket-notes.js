@@ -1093,11 +1093,11 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const fid = listFolderNow();
     if (on || listChipFolder()) {
       chipsBox.setAttribute('aria-label', '거르기');
-      // NTP-표 3-1: 거르기 줄 맨 앞 [폴더 ▾](공용 ▾ 거르기 — 아무것도 안 고르면 '전체'), 그다음 [게시 중].
+      // NTP-표 3-1: 거르기 줄 맨 앞 [폴더 ▾](공용 ▾ 거르기 상자 .ds-pick — 아무것도 안 고르면 '전체', PILL-A), 그다음 [게시 중].
       const fprops = filterProps(), fl = listFilters(), propById = new Map(fprops.map(p => [p.id, p]));
-      const filterChips = fid && fprops.length ? fl.map(f => propById.get(f.id) ? `<button type="button" class="ds-chip nt-chip nl-filter-chip" data-nt-filter="${esc(f.id)}" aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu" aria-pressed="true">${esc(filterLabel(propById.get(f.id), f))}<span aria-hidden="true"> ▾</span></button>` : '').join('')
+      const filterChips = fid && fprops.length ? fl.map(f => propById.get(f.id) ? `<button type="button" class="ds-pick is-set nl-filter-chip" data-nt-filter="${esc(f.id)}" aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu"><span class="ds-pick-v">${esc(filterLabel(propById.get(f.id), f))}</span></button>` : '').join('')
         + `<button type="button" class="ds-chip nt-chip nl-filter-add" data-nt-filter-add aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu">+ 거르기</button>` : '';
-      chipsBox.innerHTML = (listChipFolder() ? `<button type="button" class="ds-chip nt-chip nl-folder-chip" data-nt-folder aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu" aria-pressed="${!!fid}" aria-label="폴더 거르기: ${esc(folderChipName())}">폴더: ${esc(folderChipName())}<span aria-hidden="true"> ▾</span></button>` : '')
+      chipsBox.innerHTML = (listChipFolder() ? `<button type="button" class="ds-pick${fid ? ' is-set' : ''} nl-folder-chip" data-nt-folder aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu" aria-label="폴더 거르기: ${esc(folderChipName())}"><span class="ds-pick-k">폴더:</span> <span class="ds-pick-v">${esc(folderChipName())}</span></button>` : '')
         + (listChipFolder() ? filterChips : '')
         + (on ? `<button type="button" class="ds-chip nt-chip" data-nt-pub aria-pressed="${pubOnly}">게시 중<span class="nt-num" aria-label="노트 ${on}개">${on}</span></button>` : '')
         + (listChipFolder() ? '<span class="nl-chip-count" data-nl-chip-count></span>' : ''); // 시안 표 보기 가: 거르기 줄 오른쪽 끝 '노트 N'(아래에서 줄 수를 넣는다)

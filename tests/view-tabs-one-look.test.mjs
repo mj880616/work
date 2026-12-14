@@ -69,7 +69,7 @@ test('재발 방지: 화면의 보기 탭은 공용 ⑤ 부품만(일정·노트
   // 그때그때 그리는 보기 줄(seg:true)은 공용 renderFilterChips가 ⑤ 클래스를 붙인다.
   const chips = readFileSync('app/filter-chips.js', 'utf8');
   assert.match(chips, /if\(seg\)host\.classList\.add\('ds-seg'\)/);
-  assert.match(chips, /button\.className=seg\?'ds-seg-btn':'quick-pill-button'/);
+  assert.match(chips, /button\.className=seg\?'ds-seg-btn':'ds-chip'/);
 });
 
 test('재발 방지: 화면 CSS는 보기 탭 모양(테두리·바탕·글자·높이)을 따로 정하지 않는다 — 자리만', () => {

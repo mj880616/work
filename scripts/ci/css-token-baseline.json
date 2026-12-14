@@ -18,8 +18,8 @@
       "buttonHeight": 0
     },
     "app/basket.css": {
-      "fontSize": 70,
-      "buttonHeight": 4
+      "fontSize": 69,
+      "buttonHeight": 3
     },
     "app/biz-summary.css": {
       "fontSize": 4,
@@ -30,7 +30,7 @@
       "buttonHeight": 10
     },
     "app/choice-sheet.css": {
-      "fontSize": 13,
+      "fontSize": 11,
       "buttonHeight": 0
     },
     "app/compact-list.css": {
@@ -66,7 +66,7 @@
       "buttonHeight": 0
     },
     "app/files.css": {
-      "fontSize": 45,
+      "fontSize": 43,
       "buttonHeight": 2
     },
     "app/filter-chips.css": {
@@ -74,7 +74,7 @@
       "buttonHeight": 1
     },
     "app/folder-dest-sheet.css": {
-      "fontSize": 7,
+      "fontSize": 6,
       "buttonHeight": 1
     },
     "app/folder-tree.css": {
@@ -122,8 +122,8 @@
       "buttonHeight": 0
     },
     "app/meeting-ui.css": {
-      "fontSize": 24,
-      "buttonHeight": 6
+      "fontSize": 23,
+      "buttonHeight": 4
     },
     "app/memo-thread.css": {
       "fontSize": 5,
@@ -166,8 +166,8 @@
       "buttonHeight": 6
     },
     "app/quick-controls.css": {
-      "fontSize": 2,
-      "buttonHeight": 3
+      "fontSize": 1,
+      "buttonHeight": 0
     },
     "app/record-sheet.css": {
       "fontSize": 1,

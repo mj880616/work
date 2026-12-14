@@ -83,8 +83,8 @@
 :root{
   /* S67-64 UI-윗줄한줄(명진 2026-11-21 시안 D2 제목 글씨): 폰 화면 윗줄의 화면 이름(앱 머리줄·사업 관리 첫 줄·홈 날짜)은 15px·500. */
   /* S73-06 UI-스크롤막대잡기(명진 11/27): 막대는 창 끝에 붙이고, 평소엔 가늘게·마우스를 올리면 굵게. 막대 칸 = --ds-scrollbar-size(늘 같음, 글 안 흔들림),
-     보이는 굵기 = size - inset. 폰·터치는 예전 그대로(6px·안쪽 비움 0). 마우스가 있는 화면(PC)만 칸 14px · 평소 4px(inset 10) · 올리면 10px(inset 4). 모양 규칙은 base-ui.css 한 곳. */
-  --ds-scrollbar-size:6px;--ds-scrollbar-inset-rest:0px;--ds-scrollbar-inset-hover:0px;--ds-scrollbar-radius:999px;
+     보이는 굵기 = size - inset. 폰·터치는 예전 그대로(6px·안쪽 비움 0). 마우스가 있는 화면(PC)만 칸 16px · 평소 6px(inset 10) · 올리면 12px(inset 4) · 손잡이 최소 길이 48px(12/14 명진 "작아서 잡기 힘듦"). 모양 규칙은 base-ui.css 한 곳. */
+  --ds-scrollbar-size:6px;--ds-scrollbar-inset-rest:0px;--ds-scrollbar-inset-hover:0px;--ds-scrollbar-thumb-min:0px;--ds-scrollbar-radius:999px;
   --ds-text-head:15px;
   --ds-text-title:18px;--ds-text-row:13px;--ds-text-meta:12px;--ds-text-section:13px;
   --ds-text-button:13px;--ds-text-read:15px;
@@ -100,6 +100,8 @@
   --ds-weekly-indent:8px;
   /* WEEKLY-조직이름막대(weekly-tidy.md ⑧): 주간 보고 이름 줄(3. 사업장·4. 조직 이름) 왼쪽 회색 막대. 색은 테마 따라 흐린 글자색 — 진한 테두리색(--kptu-border-strong)은 바탕과 대비 1.5:1이라 3:1을 못 넘는다. */
   --ds-weekly-name-bar:var(--kptu-muted);--ds-weekly-name-bar-width:3px;--ds-weekly-name-gap:8px;
+  /* PILL-B(요청 #4390·사용자 결정 '습관 구분 왼쪽 막대'): 습관 하나하나 왼쪽 세로 막대(굵기·색·막대와 글 사이)와 식사 창 사진 아래 간격. */
+  --ds-habit-bar-width:3px;--ds-habit-bar-color:var(--ds-kind-journal-ink);--ds-habit-bar-gap:var(--ds-gap-pane);--ds-meal-pic-gap:var(--ds-gap-pane);
   --ds-weight-regular:400;--ds-weight-medium:500;
   --ds-line-width:0.5px;--ds-line:var(--kptu-border-strong);
   --ds-radius-box:12px;--ds-radius-control:8px;
@@ -125,7 +127,11 @@
   --ds-col-title-min:max(120px, 35%);
   /* MTG-3칸폭끌기(2026-10-26): 3단 화면(사업 보고)의 칸 폭 — 왼쪽 두 칸의 최소 폭과 기본 비율 1 : 1 : 4(= 1/6 : 1/6 : 2/3). split-resize.js가 끌어서 바꾼 값을 fr로 덮어쓴다. */
   --ds-split-col-min:150px;--ds-split-col-b-min:112px;--ds-split-col-a:1.3fr;--ds-split-col-b:.8fr;--ds-split-col-c:5.9fr; /* S52-34 UI-전체정리(사업 보고): 회의 이름·차수 날짜가 "가상 회…"·"1…"로 잘리지 않게 기본 폭·최소 폭을 넓힘(결과 칸은 여전히 왼쪽 두 칸의 2.6배 이상). S56-36: 차수 칸 최소 112px = '46차 11.10'이 한 줄로 다 보이는 폭(1280에서 기본 비율이면 100px라 '4.. 11...'로 잘렸다, 줄 오른쪽 여백 8px과 함께). 1024~1279px은 meeting-ui.css에서 96px(줄임표) 그대로 */
-  --ds-compact-height:32px;--ds-compact-pad-x:12px;--ds-compact-text:13px;--ds-chip-radius:999px;
+  --ds-compact-height:32px;--ds-compact-pad-x:12px;--ds-compact-text:13px;
+  /* PILL-A(요청 #4390 묶음 A, 2026-12-14 사용자 결정 '칩모양 가'): 칩(고르기 칩·작은 동작 단추)은 둥근 알약이 아니라 선·바탕 없는 글자 —
+     모서리는 누르는 순간 연한 바탕이 보일 때만 쓰는 4px. 고른 칩은 진한 굵은 글자 + 아래 짧은 줄(--ds-chip-mark-h, 바닥에서 --ds-chip-mark-gap).
+     --ds-mark-radius: 꼬리표·숫자 배지·폰 아래 탭 고른 칸(다음 묶음 C·D에서 바꿀 값, 그때까지 예전 그대로). --ds-grip-radius: 창 손잡이 막대(장식). */
+  --ds-chip-radius:4px;--ds-chip-mark-h:2px;--ds-chip-mark-gap:2px;--ds-mark-radius:999px;--ds-grip-radius:999px;
   /* UI-버튼작게(2026-10-18 사용자 결정): 쓰기 창 서식 도구줄 버튼은 한 단계 더 작게 28px(누르는 범위는 그대로 44px). */
   --ds-compact-height-sm:28px;
   --ds-line-grip-w:36px; --ds-line-grip-h:44px; --ds-line-grip-edge:4px; /* EDGRIP2 폰 줄 손잡이 누르는 칸(가로·세로)·화면 끝에서 안쪽 */
@@ -447,7 +453,7 @@
     --kptu-primary:#c8b49a;--kptu-primary-hover:#d3c2ab;--kptu-primary-ink:#d2c0a8;--kptu-primary-soft:#2d2822;--kptu-link:#d2c0a8;
   }
 }
-@media (hover:hover) and (pointer:fine){:root{--ds-scrollbar-size:14px;--ds-scrollbar-inset-rest:10px;--ds-scrollbar-inset-hover:4px}}
+@media (hover:hover) and (pointer:fine){:root{--ds-scrollbar-size:16px;--ds-scrollbar-inset-rest:10px;--ds-scrollbar-inset-hover:4px;--ds-scrollbar-thumb-min:48px}}
 /* NOTE-밑줄탭 ④(2026-11-30): 보기 바꾸기(⑤ .ds-seg-btn) 칸 안 좌우 여백. 기본은 작은 버튼과 같은 값, 좁은 폭(접은 폴드 344px 등)에서는 여백만 줄여
    노트 보기 7칸(폴더·목록·보드·태그·메모·밑줄·달력)이 한 줄에 든다(글자 크기·높이·누르는 칸 44px는 그대로 — 기본 여백이면 약 350px라 376px 아래에서 넘쳤다). */
 :root{--ds-seg-pad-x:var(--ds-compact-pad-x)}

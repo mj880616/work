@@ -94,7 +94,7 @@ export function openKeysFor(tree,groups,keys){
 function render(kind){
   const c=current,t=KINDS[kind];if(!c)return {title:t.title,html:''};
   const known=kind==='area'?c.areaKnown:c.orgKnown,pressed=k=>c.pending.has(k),locked=k=>c.locked?.get(k)||'';
-  const recent=frequentKeys(c.used,new Map([...known].filter(([k])=>!locked(k)))).map(k=>`<button type="button" class="home-choice-chip" data-sheet-value="${esc(k)}" aria-pressed="${pressed(k)}">${esc(known.get(k))}</button>`);
+  const recent=frequentKeys(c.used,new Map([...known].filter(([k])=>!locked(k)))).map(k=>`<button type="button" class="ds-chip home-choice-chip" data-sheet-value="${esc(k)}" aria-pressed="${pressed(k)}">${esc(known.get(k))}</button>`);
   const open=openKeysFor(c.tree,c.orgGroups,c.pending);
   const body=kind==='area'?areaListHtml(c.tree,{open,pressed,locked}):orgListHtml(c.orgGroups,{open,pressed,locked});
   // A one-choice sheet may start with rows of its own (top: [{key,name,attrs}], e.g. '고르지 않음' and a gray '없음'); none:true is the

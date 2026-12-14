@@ -258,22 +258,29 @@ days.addEventListener('contextmenu', e => {
   const cell = e.target instanceof Element ? e.target.closest('[data-diary-day]') : null;
   if (!cell || e.defaultPrevented || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.pointerType === 'touch' || !window.matchMedia('(min-width:761px)').matches) return;
   if (!window.KPTUContextMenu?.openAt) return;
-  if (selected !== cell.dataset.diaryDay) selectDay(cell.dataset.diaryDay);
+  // STAB111: 그날 상세를 화면 안으로 들이는 스크롤은 메뉴를 열기 전에 끝낸다. 부드러운 스크롤이 메뉴를 연 뒤까지 이어지면
+  // 공용 지킴이(menu-dismiss.js '바깥 스크롤 = 닫기', 여는 때 0.3초 유예)가 방금 연 메뉴를 닫았다(바쁜 기기에서 스크롤이 길어질 때).
+  // 그래서 여기서는 애니메이션 없이 바로 스크롤하고, 그 스크롤 알림이 지나간 다음 프레임(스크롤 알림은 같은 프레임의
+  // requestAnimationFrame보다 먼저 온다)에 메뉴를 연다 — 시간 유예에 기대지 않는다.
+  if (selected !== cell.dataset.diaryDay) selectDay(cell.dataset.diaryDay, {scroll:'instant'});
   const more = detail.querySelector('[data-diary-head-more]');
   e.preventDefault();
   // 글·사진이 없는 날은 상세에 ⋯가 없다(상세의 [일기 쓰기] 단추 하나) — 그날을 연 것으로 끝(브라우저 메뉴는 띄우지 않음).
   if (!more || !more.getClientRects().length) return;
-  const r = cell.getBoundingClientRect();
-  window.KPTUContextMenu.openAt(more, e.clientX || Math.round(r.left + r.width / 2), e.clientY || Math.round(r.bottom));
+  const r = cell.getBoundingClientRect(), x = e.clientX || Math.round(r.left + r.width / 2), y = e.clientY || Math.round(r.bottom);
+  const day = selected;
+  requestAnimationFrame(() => { if (selected === day && more.isConnected) window.KPTUContextMenu.openAt(more, x, y); });
 });
-function selectDay(day, {focus = false} = {}) {
+// scroll: 'smooth'(기본, 누른 날 상세가 부드럽게 들어옴) | 'instant'(바로 이어 메뉴를 여는 길 — 지금 바로 스크롤을 끝낸다).
+function selectDay(day, {focus = false, scroll = 'smooth'} = {}) {
   selected = day; source = 'all'; refreshScreenFind(); // 그날 창 = 목록 없음 → 맨 위 찾기 칸 꺼짐
   days.querySelectorAll('[data-diary-day]').forEach(cell => { const on = cell.dataset.diaryDay === day; cell.setAttribute('aria-pressed', String(on)); cell.classList.toggle('ds-day-sel', on); });
   renderDetail();
   // NAV-PC앞뒤통일: › (or the browser's forward) over the day's entry opens the same day again (reopen).
   dayLayer ||= window.KPTURouter?.layer?.open('diary-day', {close:() => { closeDetail({fromBack:true}); return true; }, reopen:() => selectDay(day)}) || null;
   writePlace();
-  requestAnimationFrame(() => { detail.scrollIntoView({block:'nearest', behavior:'smooth'}); if (focus) (detail.querySelector('h3') || detail.querySelector('[data-diary-detail-close]'))?.focus(); });
+  if (scroll === 'instant') detail.scrollIntoView({block:'nearest', behavior:'instant'});
+  requestAnimationFrame(() => { if (scroll !== 'instant') detail.scrollIntoView({block:'nearest', behavior:'smooth'}); if (focus) (detail.querySelector('h3') || detail.querySelector('[data-diary-detail-close]'))?.focus(); });
 }
 // BUG-오늘버튼: [오늘] goes to this month (when needed) and chooses today, opening its detail like a tap on the day.
 // Today already chosen stays as it is. Another month first loads this month, then chooses today if still here.

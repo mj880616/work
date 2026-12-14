@@ -247,7 +247,9 @@ test('전수 도구: 로딩 확인 없이 빈 결과 글을 그리는 곳은 기
   const REVIEWED = {'calendar-tasks.js': 1, 'google-tasks.js': 1, 'library-folders.js': 1, 'meeting-columns.js': 2, 'meeting-name-panel.js': 1 /* S53-20 회의 찾기 결과 없음 — 이미 받은 회의명 목록 안에서만 찾음(불러오기 없음) */, 'note-boards.js': 1, 'project-system-v3.js': 1,
     // UI-폴더이름펼치기(11/24): 펼친 빈 폴더 안 '빈 폴더' 한 줄 — 공용 부품(ftEmptyRowHtml)은 부르는 쪽이 다 읽은 폴더에만 부르고(boxRows known·노트 treeRows·사진 count 0),
     // 자료실 나무는 다 읽은 나무에서만 그린다.
-    'folder-tree-ui.mjs': 1, 'library-tree.js': 1, 'report-views.js': 3, 'team.js': 1};
+    'folder-tree-ui.mjs': 1, 'library-tree.js': 1, 'report-views.js': 3, 'team.js': 1,
+    // BARGAIN ②: 교섭 건 한 건 창의 위임장 종류 '없음' — 창은 조직 상세가 교섭 건을 다 읽은 뒤에만 열린다(읽는 중·실패는 '교섭' 칸이 먼저 처리).
+    'bargaining-cases.js': 1};
   const over = [];
   for (const r of audit()) if (r.suspects.length > (REVIEWED[r.file] || 0)) over.push(`${r.file}: 로딩 확인 없는 빈 결과 글 ${r.suspects.length}곳(줄 ${r.suspects.join(', ')}) — 불러오는 동안 '없음'이 뜨지 않는지 확인하세요.`);
   assert.deepEqual(over, []);

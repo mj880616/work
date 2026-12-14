@@ -207,14 +207,14 @@ export const WRITE_TOOLS = Object.freeze([
   },
   {
     name: 'web2_note_create', annotations: WRITE, multiline: ['body'],
-    description: W(`새 노트를 만든다(마크다운). 폴더는 있는 폴더 이름만. 태그는 본문에 #태그로. ${BODY_PHOTO}`),
-    inputSchema: { type: 'object', additionalProperties: false, required: ['title'], properties: { title: str(200, '제목(한 줄)'), body: str(NOTE_LIMITS.bodyChars, '본문(10만 자까지)'), folder: str(50, '폴더 이름') } },
+    description: W(`새 노트를 만든다(마크다운). 폴더는 있는 폴더의 이름 또는 폴더 id(이름이 겹치면 id로 — web2_record_get의 folder_id). 태그는 본문에 #태그로. ${BODY_PHOTO}`),
+    inputSchema: { type: 'object', additionalProperties: false, required: ['title'], properties: { title: str(200, '제목(한 줄)'), body: str(NOTE_LIMITS.bodyChars, '본문(10만 자까지)'), folder: str(50, '폴더 이름 또는 폴더 id') } },
   },
   {
     name: 'web2_note_edit', annotations: OVERWRITE, multiline: ['body'],
-    description: W(`노트의 제목·본문·폴더를 고친다. body는 본문 전체를 바꾼다(편집기 서식은 글로 바뀜, WORK ON+에서 되돌릴 수 있음). 먼저 web2_record_get. ${BODY_PHOTO}`),
+    description: W(`노트의 제목·본문·폴더를 고친다. folder는 폴더 이름 또는 폴더 id(이름이 겹치면 id). body는 본문 전체를 바꾼다(편집기 서식은 글로 바뀜, WORK ON+에서 되돌릴 수 있음). 먼저 web2_record_get. ${BODY_PHOTO}`),
     inputSchema: { type: 'object', additionalProperties: false, required: ['note_id', 'base_version'], properties: {
-      note_id: uuid('노트 ID'), base_version: version, title: str(200, '새 제목'), body: str(NOTE_LIMITS.bodyChars, '새 본문 전체(10만 자까지)'), folder: str(50, '옮길 폴더 이름') } },
+      note_id: uuid('노트 ID'), base_version: version, title: str(200, '새 제목'), body: str(NOTE_LIMITS.bodyChars, '새 본문 전체(10만 자까지)'), folder: str(50, '옮길 폴더 이름 또는 폴더 id') } },
   },
   {
     name: 'web2_update_create', annotations: WRITE, multiline: ['body'],
