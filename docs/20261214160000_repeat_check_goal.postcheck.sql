@@ -1,5 +1,5 @@
 -- SELECT only. pg_catalog와 migration 기록만 읽는다. 적용 뒤 모두 예, 되돌린 뒤에도 모두 예(기록이 없으면 옛 모양, 있으면 새 모양).
-with history as (select count(*) filter(where name='repeat_check_goal') as named,count(*) as n from supabase_migrations.schema_migrations where version='20261214150000'),
+with history as (select count(*) filter(where name='repeat_check_goal') as named,count(*) as n from supabase_migrations.schema_migrations where version='20261214160000'),
 newfn as (select count(*) as n from pg_proc where oid=to_regprocedure('private.app_repeat_check_goal_ok(jsonb)')),
 fn_ok as (select count(*) as n from pg_proc where oid in (to_regprocedure('private.app_repeat_goal_ok(jsonb)'),to_regprocedure('private.app_repeat_check_goal_ok(jsonb)'))
   and not prosecdef and proconfig=array['search_path=""'] and not has_function_privilege('anon',oid,'execute') and not has_function_privilege('service_role',oid,'execute')

@@ -1,5 +1,5 @@
 // Fresh local PostgreSQL only. No Supabase or production credentials. All data synthetic.
-// HABFIX(요청 #4424) DB(20261214150000_repeat_check_goal) — through the approved DB workflow runner.
+// HABFIX(요청 #4424) DB(20261214160000_repeat_check_goal) — through the approved DB workflow runner.
 // 지킬 것: 숫자 칸(number_unit)이 있는 했다·안 했다 습관만 하루 목표 {num} 1~1,000,000, 식사 목표 규칙 그대로(num 못 받음),
 // 정책·권한 그대로(남의 작업공간 거절), 되돌리기 = snapshot 그대로(걸음 목표가 있으면 멈춤).
 import test from 'node:test';
@@ -15,7 +15,7 @@ import {trackPool,closePool} from './pg-close.mjs';
 import {fixture,OWNER,STRANGER,WS_A,WS_B} from './basket4-fixture.mjs';
 import {prepareMigration,toDryRun} from '../../scripts/ops/db-migration-plan.mjs';
 import {runMigrationPlan} from '../../scripts/ops/db-migration-run.mjs';
-const version='20261214150000',name='repeat_check_goal',stem=version+'_'+name;
+const version='20261214160000',name='repeat_check_goal',stem=version+'_'+name;
 const read=path=>readFile(new URL('../../'+path,import.meta.url),'utf8');
 const root=new URL('../../',import.meta.url).pathname;
 for(const key of Object.keys(process.env))if(key.startsWith('PG'))delete process.env[key];

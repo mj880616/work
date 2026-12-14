@@ -9,14 +9,14 @@ begin;
 -- 기존 행: 한 줄도 바꾸지 않는다(새 검사는 앞 판이 받던 값을 모두 받는다).
 -- 권한: 새 함수 = authenticated 실행만(표 검사가 넣는 사람 권한으로 부른다). PUBLIC·anon·service_role 없음. 정책·표 권한 변경 없음.
 -- 안 하는 것: 새 표·새 칸, SECURITY DEFINER, rtw_* 객체, 기록 줄(entries) 검사 변경.
--- 적용 경로: 승인형 DB workflow 확장 규칙. 짝: docs/20261214150000_repeat_check_goal.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
+-- 적용 경로: 승인형 DB workflow 확장 규칙. 짝: docs/20261214160000_repeat_check_goal.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 
 -- 사전 조건이 다르면 아무것도 바꾸지 않고 멈춘다.
 do $$
 begin
-  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261214150000')
+  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261214160000')
      or not exists (select 1 from supabase_migrations.schema_migrations where version = '20261213120000' and name = 'repeat_meal_photo_goal')
      or to_regclass('public.app_repeat_tracks') is null
      or to_regprocedure('private.app_repeat_goal_ok(jsonb)') is null
@@ -86,5 +86,5 @@ end
 $$;
 
 insert into supabase_migrations.schema_migrations (version, name, statements)
-values ('20261214150000', 'repeat_check_goal', array['HABFIX: app_repeat_tracks.fields accepts a daily goal {num} (1-1000000) for check-shape habits that have a number_unit, via private.app_repeat_check_goal_ok. Invoker function, authenticated execute only, no policy or table grant change; meal goal rules unchanged.']);
+values ('20261214160000', 'repeat_check_goal', array['HABFIX: app_repeat_tracks.fields accepts a daily goal {num} (1-1000000) for check-shape habits that have a number_unit, via private.app_repeat_check_goal_ok. Invoker function, authenticated execute only, no policy or table grant change; meal goal rules unchanged.']);
 commit;
