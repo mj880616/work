@@ -193,7 +193,7 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
       const items=folderRowItems({open:!!(enter&&s().free),newFolder:canAddChild(s().folders,f.id),rename:true,move:folderMoveTargets(s().folders,f.id,!!s().free).length>0,color:true,nameSort:sibs(f.project_id||null,f.id).length>1,side:extra?[{key:'extra',label:'-'}]:[],delete:true});
       const B={open:`<button type="button" data-lu-folder-action="enter">${FOLDER_ROW_LABEL.open}</button>`,newFolder:`<button type="button" data-lu-folder-action="create">${FOLDER_ROW_LABEL.newFolder}</button>`,
         rename:`<button type="button" data-lu-folder-action="rename" aria-keyshortcuts="F2">${FOLDER_ROW_LABEL.rename}<span class="lu-menu-key" aria-hidden="true">F2</span></button>`,
-        move:`<button type="button" data-lu-folder-action="move">${FOLDER_ROW_LABEL.move}</button>`,color:`<button type="button" data-lu-folder-action="paint">${FOLDER_ROW_LABEL.color}</button>`,nameSort:`<button type="button" data-lu-folder-action="namesort">${FOLDER_ROW_LABEL.nameSort}</button>`,
+        move:`<button type="button" data-lu-folder-action="move">${FOLDER_ROW_LABEL.move}</button>`,color:`<button type="button" data-lu-folder-action="paint">${FOLDER_ROW_LABEL.color}</button>`,nameSort:`<button type="button" class="row-act lu-menu-namesort" data-lu-folder-action="namesort">${FOLDER_ROW_LABEL.nameSort}</button>`,
         extra,delete:`<button type="button" class="lu-menu-danger" data-lu-folder-action="delete">${FOLDER_ROW_LABEL.delete}</button>`};
       return items.map(it=>(it.sep?sep:'')+B[it.key]).join('');
     },
