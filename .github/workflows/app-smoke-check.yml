@@ -165,6 +165,7 @@ on:
       - 'tests/app-gesture-model.test.mjs'
       - 'tests/lock-origin.test.mjs'
       - 'tests/note-pick.test.mjs'
+      - 'tests/note-work-mirror.test.mjs'
       - 'tests/note-file-drop.test.mjs'
       - 'tests/notice-done-model.test.mjs'
       - 'tests/meeting-recording-discard.test.mjs'
@@ -568,6 +569,7 @@ on:
       - 'tests/app-gesture-model.test.mjs'
       - 'tests/lock-origin.test.mjs'
       - 'tests/note-pick.test.mjs'
+      - 'tests/note-work-mirror.test.mjs'
       - 'tests/note-file-drop.test.mjs'
       - 'tests/notice-done-model.test.mjs'
       - 'tests/meeting-recording-discard.test.mjs'
@@ -1628,6 +1630,9 @@ jobs:
 
       - name: Check forget note pick and append rules (FORGET-노트고르기)
         run: node --test tests/note-pick.test.mjs
+
+      - name: Check note screen work mirror folder rules (WORKNOTE PR-2)
+        run: node --test tests/note-work-mirror.test.mjs
 
       - name: Check note list file drop title (NOTE-목록에파일놓기)
         run: node --test tests/note-file-drop.test.mjs

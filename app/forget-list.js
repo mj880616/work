@@ -294,7 +294,7 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
   // FORGET-노트작은창(요청함 11/09 21:39, 명진 21:42): [노트로]는 큰 창 대신 누른 줄 아래 작은 창(note-quick.js)이 먼저 뜨고, 길게 쓸 때만 [크게 수정 ↗]로 큰 창.
   async function openWorkNote(text, done, anchor = null) {
     const [{openNoteWindow}, {createNoteTarget}, {createNoteFolderPick}] = await Promise.all([import('./note-window.js'), import('./note-pick.js'), import('./note-folder-pick.js')]);
-    const pick = createNoteFolderPick({rt, initial: WORK_NOTE_FOLDER, title: '노트를 넣을 폴더'});
+    const pick = createNoteFolderPick({rt, initial: WORK_NOTE_FOLDER, initialWorkRoot: true, title: '노트를 넣을 폴더'}); // WORKNOTE PR-2: 이름 대신 서버 표시(work_root)로 찾고, 표시가 없을 때만 이름
     void pick.load();
     const args = {rt, text, noteFolder: {label: pick.label, open: pick.open, get: pick.get, put: pick.put, watch: pick.watch, close: pick.close, write: true},
       target: createNoteTarget({rt}), onClose: ({saved}) => { if (saved) done(); }};
