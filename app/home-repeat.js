@@ -6,7 +6,8 @@
 //   칩 꾹 누르기(폰)·우클릭(PC)·[›] = 시트. 하나도 없으면 `습관 [+ 습관]` 한 줄(만드는 단추 하나만, 안내문 없음).
 // - 자리: 칸 끄기(view_prefs.home_off 'repeat')가 아니면 [하루]를 그릴 때부터 한 줄 높이를 잡고, 서버 목록을 받은 뒤 칩을 채운다(줄 높이 그대로 — 깜박임 없음).
 //   표가 아직 없는 서버(DB 적용 전)면 칸째 없다.
-// - 시트: 것마다 이름·주기·큰 숫자(연속 n일 / 이번 주 n/m)·이번 달 격자(날짜 누르면 지난 날도 넣고 뺌) + [고치기]. 머리 [+ 습관](홈 칸 끄기는 설정 안 '홈 칸'에서만).
+// - 시트(요청 4314 HABITCARD): 첫 화면 = 습관 카드 목록(repeat-cards.js, 숫자 계산 repeat-stats-model.mjs): 이름·주기·한눈 숫자 / 이번 주·지난주·30일 숫자 / 최근 14일 막대 / 볼 숫자 고르기.
+//   카드를 누르면 그 습관 '세부'(뒤로가기 한 겹, sheet.detail): 이름·주기·큰 숫자(연속 n일 / 이번 주 n/m)·이번 달 격자(날짜 누르면 지난 날도 넣고 뺌) + [수정]. 머리 [+ 습관]은 카드 목록에만(홈 칸 끄기는 설정 안 '홈 칸'에서만).
 //   날짜 누르기(요청 4310): 기록 칸이 있는 것(식사·음주·운동·숫자/시간/메모 칸)은 '그 날짜 고르기' — 달력 아래에 그 날짜의 기록 칸(홈 칸과 같은 공용 칸 부품)이 열려
 //   보기·더하기·고치기·지우기. 같은 날짜를 다시 누르면 닫힘, [오늘로]. 미래 날짜는 막음. 칸이 없는 단순 체크만 누르면 했음 토글.
 //   만들기(요청 4312) = 이름 · 본보기 6가지(고르면 기록 방식·자주가 채워지고 한 줄 설명만, '직접 만들기'만 기록 방식 고르기) · 자주 · 기록 칸. 고치기 = 이름·기록 방식·자주·기록 칸 + [그만 챙기기](보관, 기록은 남음) + [삭제].
@@ -26,6 +27,8 @@ import {placeAnchored, clearAnchored} from './anchored-popup.js';
 import {bindLineHold} from './event-open.js';
 import {notify, askConfirm} from './small-notice.js';
 import {failHtml} from './wait-state.js';
+import {cardHtml} from './repeat-cards.js';
+import {cardStats} from './repeat-stats-model.mjs';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
 const SAVE_FAIL = '저장하지 못했어요.';
@@ -41,7 +44,7 @@ const TRASH_MISSING = 'missing'; // project-trash-model TRASH_STATE.MISSING과 �
 export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
   const S = {key: '', status: 'idle', tracks: [], checks: new Map(), entries: [], from: '', to: '', day: '', field: '', seq: 0};
   const ENTRY_DAYS = 84; // 운동 추이·최근 종목은 최근 12주 기록 줄에서(설계 3절)
-  let sheet = null; // {panel, close, month, form:{mode,id}|null, focus}
+  let sheet = null; // {panel, close, month, form:{mode,id}|null, detail:track id|null(세부 화면), metrics:{track id: 볼 숫자 id}, pick, trash...}
   // 빠른 입력 칸(줄 아래 한 줄)도 뒤로가기의 한 겹이다(설계 15-1, P2·B1): 열면 같은 주소로 기록 한 칸을 쌓고, 뒤로가기 = 칸만 닫힘(값은 이미 저장).
   // 사람이 닫으면(✕·칩) 그 칸을 history.back()으로 걷고, 날을 바꿔 저절로 닫힐 때는 주소를 움직이지 않도록 칸 표시만 지운다(replaceState).
   const BACK_KEY = 'kptuRepeatField';
@@ -57,6 +60,40 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
   }
   window.addEventListener('popstate', event => { if (backTok && event.state?.[BACK_KEY] !== backTok) { backTok = ''; if (S.field) { S.field = ''; draw(); } } });
   const closeField = () => { S.field = ''; dropBack({user: true}); };
+  // HABITCARD(요청 4314): 카드 → 세부 화면도 뒤로가기의 한 겹이다(표준 P2). 열면 같은 주소로 기록 한 칸을 쌓고, 뒤로가기 = 세부만 닫고 카드 목록으로.
+  // 판 자신의 뒤로가기 칸(bottom-sheet.js)은 그대로 아래에 남는다. 판을 세부에서 닫으면 판이 자기 칸만 걷고 이 칸이 남으므로, 닫힌 뒤 한 칸 더 걷는다(sheetOrphan).
+  const DETAIL_KEY = 'kptuRepeatDetail', SHEET_KEY = 'kptuBottomSheet';
+  let detailTok = '', detailSeq = 0;
+  const armDetail = () => { if (detailTok) return; detailTok = `rd-${++detailSeq}`; try { history.pushState({...history.state, [DETAIL_KEY]: detailTok}, '', location.href); } catch { detailTok = ''; } };
+  function dropDetail({user = false} = {}) {
+    if (!detailTok) return;
+    const t = detailTok; detailTok = '';
+    if (history.state?.[DETAIL_KEY] !== t) return;
+    if (user) { history.back(); return; }
+    const st = {...history.state}; delete st[DETAIL_KEY];
+    try { history.replaceState(st, '', location.href); } catch { /* 칸 표시만 */ }
+  }
+  window.addEventListener('popstate', event => {
+    if (!detailTok || event.state?.[DETAIL_KEY] === detailTok) return;
+    detailTok = '';
+    if (sheet?.detail) { sheet.detail = null; sheet.pick = null; paintSheet(); }
+  });
+  function openDetail(id) {
+    if (!sheet) return;
+    void ex.flushAll(); void md.flushAll();
+    sheet.detail = id; sheet.hadDetail = true; sheet.pick = null; sheet.form = null; armDetail(); paintSheet();
+    sheet.panel.querySelector('[data-repeat-detail-back]')?.focus({preventScroll: true});
+  }
+  function closeDetail({focusCard = true} = {}) {
+    if (!sheet?.detail) return;
+    const id = sheet.detail;
+    void ex.flushAll(); void md.flushAll();
+    sheet.detail = null; sheet.pick = null; sheet.form = null;
+    dropDetail({user: true}); paintSheet();
+    if (focusCard) sheet.panel.querySelector(`[data-repeat-card="${CSS.escape(id)}"]`)?.focus({preventScroll: true});
+  }
+  // 판(폰·폴드)을 닫은 뒤에도 판 칸이 남아 있으면(세부에서 닫은 경우만) 한 칸 걷는다.
+  const sheetOrphan = () => { if (history.state && Object.hasOwn(history.state, SHEET_KEY) && !document.querySelector('dialog.bottom-sheet[open]')) history.back(); };
   const ex = createExercise({rt, entries: () => S.entries, setEntries: fn => { S.entries = fn(S.entries); },
     markDone: (id, day) => { if (!checkOf(id, day)) putCheck({track_id: id, day, num: null, minutes: null, memo: null}); },
     redraw: () => { draw(); paintSheet(); }, focus,
@@ -298,21 +335,33 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     const acts = `<div class="hrp-form-acts">${t ? `<button type="button" class="row-act" data-repeat-archive="${esc(t.id)}">그만 챙기기</button>` : ''}${canTrash ? `<button type="button" class="row-act" data-repeat-trash-track="${esc(t.id)}">삭제</button>` : ''}<span class="hrp-form-gap"></span><button type="button" class="row-act" data-repeat-form-cancel>취소</button><button type="button" class="primary" data-repeat-form-save>${t ? '저장' : '만들기'}</button></div>`;
     return `<form class="hrp-form" data-repeat-form novalidate><label class="hrp-form-row"><span class="hrp-form-k">이름</span><input type="text" data-repeat-name maxlength="${NAME_MAX}" value="${esc(d.name)}" placeholder="예: 걷기" required></label>${presetRow}${descRow}${shapeRow}${cad}${per}${wd}${fields}${goalRow}<p class="hrp-form-err" data-repeat-form-err role="alert"></p>${acts}</form>`;
   }
+  // 카드 목록의 한 장: 숫자 계산은 repeat-stats-model.mjs, 그림은 repeat-cards.js. 볼 숫자 고르기는 이 판이 열려 있는 동안만 기억(기기 저장 없음).
+  function cardOf(t) {
+    const stats = cardStats(t, sheet?.metrics?.[t.id], {done: doneSet(t.id), checks: S.checks.get(t.id) || new Map(), entries: S.entries}, today());
+    const st = trackStat(t, doneSet(t.id), today()), fl = fieldsLabel(t);
+    return cardHtml({track: t, stats, head: {mini: [cadenceLabel(t), shapeOf(t.shape).id === 'check' ? fl : shapeOf(t.shape).name].filter(Boolean).join(' · '), big: st.big, small: st.small}});
+  }
   function sheetHtml() {
     if (!sheet) return '';
     const day = S.day, month = sheet.month, list = active(), old = S.tracks.filter(t => t.archived_at);
-    const head = `<div class="hrp-sh"><b class="hrp-sh-name">습관</b><span class="hrp-sh-month"><button type="button" class="icon-btn" data-repeat-month="-1" aria-label="이전 달">‹</button><span data-repeat-month-label>${esc(monthLabel(month))}</span><button type="button" class="icon-btn" data-repeat-month="1" aria-label="다음 달"${month >= monthOf(today()) ? ' disabled' : ''}>›</button></span><span class="hrp-sh-acts"><button type="button" class="row-act" data-repeat-new>+ 습관</button></span></div>`;
+    const detail = sheet.detail ? list.find(t => t.id === sheet.detail) : null;
+    if (sheet.detail && !detail) { sheet.detail = null; dropDetail({user: true}); } // 그만 챙기기·삭제로 사라진 습관의 세부는 카드 목록으로
+    // 머리: 카드 목록 = '습관' + [+ 습관] / 세부 = [‹ 이름] + 달 넘기기(달력은 세부에만 있다).
+    const head = detail
+      ? `<div class="hrp-sh"><button type="button" class="row-act hrp-back" data-repeat-detail-back aria-label="습관 목록으로">‹ 습관</button><b class="hrp-sh-name">${esc(detail.name)}</b><span class="hrp-sh-month"><button type="button" class="icon-btn" data-repeat-month="-1" aria-label="이전 달">‹</button><span data-repeat-month-label>${esc(monthLabel(month))}</span><button type="button" class="icon-btn" data-repeat-month="1" aria-label="다음 달"${month >= monthOf(today()) ? ' disabled' : ''}>›</button></span></div>`
+      : `<div class="hrp-sh"><b class="hrp-sh-name">습관</b><span class="hrp-sh-acts"><button type="button" class="row-act" data-repeat-new>+ 습관</button></span></div>`;
     const form = sheet.form ? formHtml(sheet.form) : '';
     const body = S.status === 'error' ? failHtml({text: '습관을 불러오지 못했어요.'})
-      : list.length ? `<ul class="hrp-list">${list.map(t => itemHtml(t, month, day)).join('')}</ul>` : '';
-    const arch = old.length ? `<details class="hrp-old"><summary>그만 챙긴 것 ${old.length}</summary><ul class="hrp-old-list">${old.map(t => `<li><span>${esc(t.name)}</span><button type="button" class="row-act" data-repeat-unarchive="${esc(t.id)}">다시 챙기기</button></li>`).join('')}</ul></details>` : '';
-    return `<div class="hrp-sheet" data-repeat-sheet>${head}${form}${body}${arch}${trashHtml()}</div>`;
+      : detail ? `<ul class="hrp-list">${itemHtml(detail, month, day)}</ul>`
+      : list.length ? `<ul class="hrp-list hrp-cards">${list.map(cardOf).join('')}</ul>` : '';
+    const arch = !detail && old.length ? `<details class="hrp-old"><summary>그만 챙긴 것 ${old.length}</summary><ul class="hrp-old-list">${old.map(t => `<li><span>${esc(t.name)}</span><button type="button" class="row-act" data-repeat-unarchive="${esc(t.id)}">다시 챙기기</button></li>`).join('')}</ul></details>` : '';
+    return `<div class="hrp-sheet" data-repeat-sheet${detail ? ' data-repeat-detail' : ''}>${head}${form}${body}${arch}${detail ? '' : trashHtml()}</div>`;
   }
   // 시트 맨 아래 접힌 '휴지통 N'(그만 챙긴 것 아래). 서버에 휴지통 종류가 아직 없으면(DB 적용 전) 줄도 없다. 0개면 글자만 흐리게(숨기지 않음 — trash-standard 3-1).
   // 펼치면 공용 휴지통 부품의 머리 단추([휴지통 비우기])와 줄(되살리기·영구 삭제). 우클릭(C15)은 줄 어디서나 [휴지통 비우기].
   function trashHtml() {
     const tb = sheet?.trash;
-    if (!tb || tb.state() === TRASH_MISSING) return '';
+    if (!tb || sheet.detail || tb.state() === TRASH_MISSING) return ''; // 세부 화면에는 휴지통 줄이 없다(카드 목록 맨 아래에만)
     const n = tb.count(), ctx = `data-ctx-trash="${REPEAT_TRASH}"${n === null ? '' : ` data-ctx-trash-n="${n}"`}`;
     const inside = sheet.trashOpen ? `<div class="hrp-trash-act">${tb.headActHtml()}</div>${tb.listHtml()}` : '';
     return `<details class="hrp-trash${n === 0 ? ' is-empty' : ''}" data-repeat-trash${sheet.trashOpen ? ' open' : ''}><summary ${ctx}>휴지통${n === null ? '' : ` <span class="hrp-trash-n">${n}</span>`}</summary><div class="hrp-trash-box" ${ctx}>${inside}</div></details>`;
@@ -359,14 +408,14 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     const month = monthOf(isDay(S.day) ? S.day : today());
     const html = '<div data-repeat-sheet-body></div>', label = '습관';
     if (!sheetWide()) {
-      const s = openBottomSheet({id: 'repeatSheet', className: 'hrp-bsheet', label, html, trigger, host: sheetHost(), onClick: b => onSheetClick(b), onClose: () => { sheet = null; draw(); }});
+      const s = openBottomSheet({id: 'repeatSheet', className: 'hrp-bsheet', label, html, trigger, host: sheetHost(), onClick: b => onSheetClick(b), onClose: () => { const had = sheet?.hadDetail; sheet = null; draw(); if (had) sheetOrphan(); }});
       sheet = {panel: s.panel, close: () => s.close(), month, form};
     } else {
       const panel = document.createElement('dialog');
       panel.id = 'repeatPanel'; panel.className = 'hrp-panel'; panel.setAttribute('aria-label', label); panel.setAttribute('role', 'dialog'); panel.innerHTML = html; // role: 창 안에서 여는 공용 줄 메뉴(휴지통 우클릭 C15)가 이 창 안에 붙게(row-menu.js)
       sheetHost().append(panel); panel.show();
       const outside = e => { if (!panel.contains(e.target) && !e.target.closest?.('#kptuNotice,.kptu-notice,[data-repeat-open]')) close(); };
-      const close = () => { document.removeEventListener('pointerdown', outside, true); clearAnchored(panel); panel.remove(); sheet = null; if (trigger?.isConnected) trigger.focus({preventScroll: true}); };
+      const close = () => { document.removeEventListener('pointerdown', outside, true); clearAnchored(panel); panel.remove(); sheet = null; dropDetail({user: true}); if (trigger?.isConnected) trigger.focus({preventScroll: true}); };
       panel.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); close(); } });
       panel.addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && panel.contains(b)) onSheetClick(b); });
       document.addEventListener('pointerdown', outside, true);
@@ -381,7 +430,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     sheet.panel.addEventListener('toggle', e => { if (!sheet || !e.target.matches?.('[data-repeat-trash]')) return; if (sheet.trashOpen === e.target.open) return; sheet.trashOpen = e.target.open; paintTrash(); if (sheet.trashOpen) void reloadTrash(); }, true);
     void attachTrash(sheet);
     paintSheet();
-    const target = !focus ? null : sheet.panel.querySelector(`[data-repeat-item="${CSS.escape(focus)}"]`);
+    const target = !focus ? null : sheet.panel.querySelector(`[data-repeat-card-item="${CSS.escape(focus)}"]`);
     if (target) target.scrollIntoView({block: 'nearest'});
     (sheet.panel.querySelector('[data-repeat-name]') || target?.querySelector('button') || sheet.panel.querySelector('[data-repeat-new]'))?.focus({preventScroll: true});
   }
@@ -410,6 +459,12 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
       const same = sheet.pick?.id === t.id && sheet.pick.day === b.dataset.repeatDay;
       sheet.pick = same ? null : {id: t.id, day: b.dataset.repeatDay};
       paintSheet(); return;
+    }
+    if (b.matches('[data-repeat-card]')) { openDetail(b.dataset.repeatCard); return; }
+    if (b.matches('[data-repeat-detail-back]')) { closeDetail(); return; }
+    if (b.matches('[data-repeat-metric]')) {
+      const id = b.dataset.repeatTrack; (sheet.metrics ||= {})[id] = b.dataset.repeatMetric; paintSheet();
+      sheet.panel.querySelector(`[data-repeat-metric="${CSS.escape(b.dataset.repeatMetric)}"][data-repeat-track="${CSS.escape(id)}"]`)?.focus({preventScroll: true}); return;
     }
     if (b.matches('[data-repeat-month]')) { sheet.month = shiftMonth(sheet.month, +b.dataset.repeatMonth); if (sheet.month < S.from.slice(0, 7)) void load(`${sheet.month}-01`); paintSheet(); return; }
     if (b.matches('[data-repeat-new]')) { sheet.form = {mode: 'new'}; paintSheet(); sheet.panel.querySelector('[data-repeat-name]')?.focus(); return; }

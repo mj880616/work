@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
-import { repeatServer, repeatTrack as T, repeatEntry as E, REPEAT_TODAY as TODAY, DIARY_NOTE } from './helpers/repeat-server.mjs';
+import { repeatServer, repeatTrack as T, repeatEntry as E, REPEAT_TODAY as TODAY, DIARY_NOTE, gotoRepeatDetail } from './helpers/repeat-server.mjs';
 import { ANDROID } from './helpers/phone-photos-fixture.mjs';
 // MEALPHOTO(요청 #4344, 설계 docs/design/repeat-tracks.md 18절):
 // A. 사진으로 만든 식사 기록에 그 사진을 남기고(작은 칸 → 누르면 공용 크게 보기). 폰 앱에서 고른 폰 사진은 다시 올리지 않고 폰 사진 번호만 가리킨다.
@@ -166,7 +166,8 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     await expect(meal(page).locator('[data-meal-total]')).toHaveText('오늘 600kcal · 탄 89 · 단 19 · 지 17g');
     await expect(meal(page).locator('[data-meal-total] [data-goal-k]')).toHaveCount(0);
     await line(page).locator('[data-repeat-open]').click();
-    await sheetBox(page).locator('[data-repeat-edit="m"]').click();
+    await gotoRepeatDetail(sheetBox(page), 'm');
+    await sheetBox(page).locator('[data-repeat-edit=\"m\"]').click();
     const form = sheetBox(page).locator('[data-repeat-form]');
     await expect(form.locator('[data-repeat-goal]')).toHaveCount(4);
     await form.locator('[data-repeat-goal="kcal"]').fill('2000');
@@ -187,7 +188,8 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
 test('412: 하루 목표 — 범위 밖 값은 저장하지 않고 창 안에 한 줄, 다 비우면 목표 없음으로 저장', async ({ page }) => {
   const f = await boot(page, 412, 915, { tracks: [T('m', '식사', { shape: 'meal', cadence: 'log', fields: { goal: { kcal: 1800 } } })] });
   await line(page).locator('[data-repeat-open]').click();
-  await sheetBox(page).locator('[data-repeat-edit="m"]').click();
+  await gotoRepeatDetail(sheetBox(page), 'm');
+  await sheetBox(page).locator('[data-repeat-edit=\"m\"]').click();
   const form = sheetBox(page).locator('[data-repeat-form]');
   await expect(form.locator('[data-repeat-goal="kcal"]')).toHaveValue('1800');
   await form.locator('[data-repeat-goal="kcal"]').fill('0');
@@ -249,7 +251,8 @@ for (const [width, height] of [[360, 800], [412, 915], [1280, 900]]) {
   test(`${width}: [수정] 창 하루 목표 칸 — 네 자리 숫자가 잘리지 않고, 이름표(kcal·탄·단·지·g)가 칸과 같은 줄·같은 순서`, async ({ page }) => {
     await boot(page, width, height, { tracks: [T('m', '식사', { shape: 'meal', cadence: 'log', fields: { goal: { kcal: 2000, carb_g: 250, protein_g: 120, fat_g: 70 } } })] });
     await line(page).locator('[data-repeat-open]').click();
-    await sheetBox(page).locator('[data-repeat-edit="m"]').click();
+    await gotoRepeatDetail(sheetBox(page), 'm');
+    await sheetBox(page).locator('[data-repeat-edit=\"m\"]').click();
     const form = sheetBox(page).locator('[data-repeat-form]');
     for (const k of ['kcal', 'carb_g', 'protein_g', 'fat_g']) {
       const input = form.locator(`[data-repeat-goal="${k}"]`);

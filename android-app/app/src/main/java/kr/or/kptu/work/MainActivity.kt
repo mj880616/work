@@ -133,6 +133,25 @@ class MainActivity : ComponentActivity() {
         PhoneMedia.forget()
         postPhotos(PhoneMedia.stateMessage(this))
     }
+    /**
+     * PHOTOPICK(0.5.53, 요청 #4379 ②): 웹이 'photos:pick'으로 연 사진 선택기. 고른 사진은 사진첩 번호로만 웹에 돌려준다(바이트 안 보냄).
+     * 고르는 중이면 그 요청(장수·동영상), 아니면 null.
+     */
+    private var pickWant: PhotoPickRules.Pick? = null
+    private val photoPick = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(PhotoPickRules.PICK_MAX)) { uris ->
+        val want = pickWant ?: return@registerForActivityResult
+        pickWant = null
+        if (uris.isNullOrEmpty()) {
+            postPhotos(PhotoPickRules.pickedMessage(true, cancel = true))
+            return@registerForActivityResult
+        }
+        val app = applicationContext
+        val list = uris.toList()
+        Thread {
+            val text = PhoneMedia.pickAnswer(app, list, want.max)
+            ui.post { if (alive) postPhotos(text) }
+        }.start()
+    }
     /** 폰 휴지통으로 보내기: 시스템 확인 창 결과. */
     private var trashCount = 0
     private val photoTrash = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -1033,6 +1052,12 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        val pick = PhotoPickRules.message(data)
+        if (pick != null) {
+            photoReply = reply
+            startPick(pick)
+            return
+        }
         val m = PhoneMediaRules.message(data) ?: return
         photoReply = reply
         when (m) {
@@ -1069,6 +1094,30 @@ class MainActivity : ComponentActivity() {
                     postPhotos(PhoneMediaRules.trashedMessage(false, 0, "failed"))
                 }
             }
+        }
+    }
+
+    /** PHOTOPICK: 사진 선택기 열기. 접근 허용이 없으면 none(웹은 예전 파일 고르기 길로), 고르는 중이면 busy. */
+    private fun startPick(m: PhotoPickRules.Message) {
+        if (m !is PhotoPickRules.Message.Start) {
+            postPhotos(PhotoPickRules.pickedMessage(false, error = "bad"))
+            return
+        }
+        if (pickWant != null) {
+            postPhotos(PhotoPickRules.pickedMessage(false, error = "busy"))
+            return
+        }
+        if (PhoneMedia.access(this) == PhoneMediaRules.Access.NONE) {
+            postPhotos(PhotoPickRules.pickedMessage(false, error = "none"))
+            return
+        }
+        val type = if (m.pick.video) ActivityResultContracts.PickVisualMedia.ImageAndVideo else ActivityResultContracts.PickVisualMedia.ImageOnly
+        try {
+            pickWant = m.pick
+            photoPick.launch(androidx.activity.result.PickVisualMediaRequest.Builder().setMediaType(type).build())
+        } catch (_: Exception) {
+            pickWant = null
+            postPhotos(PhotoPickRules.pickedMessage(false, error = "failed"))
         }
     }
 
