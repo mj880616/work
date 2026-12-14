@@ -72,10 +72,11 @@ export async function clickView(page,view){
     await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden'),view);
     return;
   }
+  // FILETAB: [드라이브](files)는 폰에서 하단바 [파일] 칸이 첫 탭 [업무 자료]를 열기 때문에 하위 탭 줄로 간다(files:'files').
   // NAV-파일·읽기합침: [업무 자료](library)는 [파일] 아래, [읽을 거리]·[저장한 글]·[아스날]은 [읽기] 아래 하위 줄이다. PC는 왼쪽 메뉴 하위 줄(아래 direct),
   // 폰은 사람처럼 메뉴 칸([파일]·[읽기])을 누른 뒤 그 화면 맨 위 하위 탭 줄을 누른다(이미 그 묶음 화면이면 탭 줄만).
   // NAV-파일안브리핑(2026-11-29): [브리핑 룸](brief)도 [파일] 아래 하위 줄 셋째. 옛 판 화면([메뉴] 창에 브리핑 룸 칸이 있는 main 기준 페이지)은 아래 [메뉴] 창 길 그대로.
-  const SUB_GROUP={library:'files',brief:'files',outside:'read',recs:'read',reading:'read',arsenal:'read'};
+  const SUB_GROUP={files:'files',library:'files',brief:'files',outside:'read',recs:'read',reading:'read',arsenal:'read'};
   // RLN1(2026-12-10): PC 왼쪽 메뉴 [읽기] 아래 줄은 아래 막대와 같은 [읽을 거리·저장한 글·밑줄·메모] — 추천·아스날은 '읽을 거리' 줄 뒤 제목 고르기.
   // 사람처럼 그 줄(좁은 PC 틀에서 숨은 '읽을 거리' 줄이면 머리 [읽기])을 누르고, 아직 그 화면이 아니면 제목 고르기(openReadPlace).
   const readHead=page.locator('#appView>.app-nav .nav-btn[data-menu-id="read"]:visible');

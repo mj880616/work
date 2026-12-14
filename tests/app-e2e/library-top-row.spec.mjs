@@ -184,3 +184,23 @@ test('자료실 처음 열기 폰 412: 자료를 다 받기 전에는 [분류 �
   await expect(page.locator('#libraryCategorySheet')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+// STAB112(#4410 CI 간헐 실패 library-tree-view.spec.mjs '검색·종류 거르기 390'): 폰에서 찾기 칸을 펼친 채 비우고 [분류 ▾]를 누르면,
+// 누르기 시작(pointerdown)에 찾기 칸이 접히며 머리 줄이 다시 재어져 [폴더 ▾][분류 ▾]가 앱 머리 줄로 옮겨졌다(menu-sub-tabs.js lift/lower) —
+// 누르는 손가락 아래 단추가 문서에서 빠졌다 다시 붙으니 브라우저가 click을 단추가 아닌 옛 부모에 보내 창이 안 열렸다(손가락을 떼기 전 화면이 한 번 그려지면 늘).
+// 손가락 누름처럼 누름과 뗌 사이에 화면이 한 번 그려지게 하고, 첫 누름에 창이 열리는지 본다.
+test('자료실 폰 390: 찾기 칸을 펼쳐 비운 채 [분류 ▾]를 누르면(누름·뗌 사이 화면 그림) 첫 누름에 창이 열리고 찾기 칸은 접힌다',async({page})=>{
+  test.setTimeout(60000);
+  const {errors}=await bootLibrary(page,390,{folders:FOLDERS,items:ITEMS,docs:DOCS});
+  const head=page.locator('#appView > .mobile-shell-header'),open=head.locator('.sf-open');
+  await expect(pick(page)).toHaveAttribute('data-label',/^분류: /);
+  const find=await screenFind(page);await find.fill('요구');await find.fill('');await expect(find).toBeVisible();
+  const b=await pick(page).boundingBox();
+  await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  await page.mouse.up();
+  await expect(sheet(page)).toBeVisible();
+  await sheet(page).locator('[data-sheet-cancel]').click();await expect(sheet(page)).toBeHidden();
+  await expect(find).toBeHidden();await expect(open).toBeVisible();
+  expect(errors).toEqual([]);
+});

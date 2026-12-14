@@ -1002,7 +1002,11 @@
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field-name{ color:var(--kptu-ink); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field .hrp-f{ display:inline-flex; flex-direction:row; align-items:center; flex:none; gap:4px; margin:0; white-space:nowrap; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field input{ box-sizing:border-box; height:var(--ds-field-height); min-height:0; margin:0; padding:0 6px; font-size:var(--ds-text-meta); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field input[type="number"]{ flex:none; width:5.5em; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field input[type="number"]{ flex:none; width:5.5em; min-width:var(--ds-habit-num-w); }
+/* HABFIX(요청 4424): 습관 숫자 칸 위아래 화살표(PC)가 칸 안쪽 폭을 먹어 '7.5'가 '7.!'로 잘리던 것 — 화살표를 없앤다(숫자판·직접 입력은 그대로). */
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) :is(.hrp-meal-it,.hrp-set,.hrp-run,.hrp-field,.hrp-stp) input[type="number"]{ -moz-appearance:textfield; appearance:textfield; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) :is(.hrp-meal-it,.hrp-set,.hrp-run,.hrp-field,.hrp-stp) input[type="number"]::-webkit-inner-spin-button,
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) :is(.hrp-meal-it,.hrp-set,.hrp-run,.hrp-field,.hrp-stp) input[type="number"]::-webkit-outer-spin-button{ -webkit-appearance:none; margin:0; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-memo{ flex:1 1 8em; min-width:6em; }
 /* READ-밑줄다시보기(요청 4214, 설계 docs/design/highlight-resurface.md 5-1, 사용자 결정 매일·무작위 3줄·그 자리 펼침):
    홈 맨 아래 흐린 작은 한 줄 '다시 볼 밑줄 3 ›'(줄 전체가 단추, 굵은 글자 없음 — 잊지 말기 입구와 같은 결). 숫자 칸은 처음부터 폭을 잡아 숫자가 와도 줄이 흔들리지 않는다.
@@ -1086,6 +1090,8 @@
 .hrp-unit{ width:5em; box-sizing:border-box; height:var(--ds-compact-height-sm); font-size:var(--ds-text-meta); }
 /* MEALPHOTO(요청 4344): 식사 습관 '하루 목표' 칸 — 기록 칸 단위 칸과 같은 높이·글자 */
 .hrp-goal-in{ flex:none; width:6em; box-sizing:border-box; height:var(--ds-compact-height-sm); font-size:var(--ds-text-meta); }
+/* FIX112: 걸음 같은 숫자 하루 목표(최대 7자리 + PC 위아래 화살표)는 칸이 더 넓게 — 5자리(10000)가 잘리던 것 */
+.hrp-goal-in[data-repeat-goal="num"]{ width:9em; }
 /* MEALFIX4: 목표 칸은 이름표(탄·단·지)·칸·단위(kcal·g)를 한 줄·같은 순서로 나란히(네 자리 숫자가 다 보이는 폭). 다른 습관 시트 숫자 칸(.hrp-unit·.hrp-field)은 이미 한 줄 규칙이라 그대로. */
 .hrp-form .hrp-f{ display:inline-flex; flex-direction:row; align-items:center; gap:4px; margin:0; white-space:nowrap; }
 .hrp-form-err{ margin:0; min-height:0; color:var(--kptu-danger); }
@@ -1114,12 +1120,12 @@
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-set{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); border-top:var(--ds-line-width) solid var(--ds-line); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-set-k{ width:1.5em; text-align:right; color:var(--kptu-muted); font-variant-numeric:tabular-nums; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-stp{ display:inline-flex; align-items:center; gap:2px; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-stp input{ width:4.2em; text-align:center; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-stp input{ width:var(--ds-habit-num-w); text-align:center; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-set-x{ margin-left:auto; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-ex-foot{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-run{ display:flex; align-items:center; flex-wrap:wrap; gap:var(--ds-chip-row-gap) var(--ds-button-gap); min-height:var(--ds-compact-height); border-top:var(--ds-line-width) solid var(--ds-line); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-run .hrp-f{ display:inline-flex; flex-direction:row; align-items:center; gap:4px; margin:0; white-space:nowrap; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-run input{ box-sizing:border-box; width:5em; height:var(--ds-field-height); min-height:0; margin:0; padding:0 6px; font-size:var(--ds-text-meta); }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-run input{ box-sizing:border-box; width:var(--ds-habit-num-w); min-width:5em; height:var(--ds-field-height); min-height:0; margin:0; padding:0 6px; font-size:var(--ds-text-meta); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-pace{ color:var(--ds-kind-journal-ink,var(--kptu-primary-ink)); font-variant-numeric:tabular-nums; }
 .hrp-ex-sum{ margin-top:2px; }
 .hrp-ex-sum .hrp-mini{ margin:0; }
@@ -1140,12 +1146,12 @@
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-l2{ display:flex; align-items:center; min-width:0; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-hint{ display:flex; align-items:center; flex-wrap:wrap; gap:2px var(--ds-button-gap); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-it input,#appView #homeView .hrp-meal-it select{ box-sizing:border-box; height:var(--ds-field-height); min-height:0; margin:0; padding:0 .4em; font-size:var(--ds-text-meta); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-name{ flex:1 1 4em; min-width:0; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-amt{ flex:none; width:6.2em; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-name{ flex:1 1 0; min-width:2em; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-amt{ flex:none; width:var(--ds-habit-select-w); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-it .hrp-f{ display:inline-flex; flex-direction:row; align-items:center; gap:.25em; margin:0; white-space:nowrap; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-it input.hrp-meal-kcal[type="number"]{ width:4.4em; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-mac{ display:inline-flex; align-items:center; gap:var(--ds-button-gap); flex:1 1 auto; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-mac input[type="number"]{ width:3.4em; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-it input.hrp-meal-kcal[type="number"]{ width:var(--ds-habit-num-w); }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-mac{ display:inline-flex; align-items:center; flex-wrap:wrap; gap:2px var(--ds-button-gap); flex:1 1 auto; min-width:0; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-mac input[type="number"]{ width:var(--ds-habit-num-w); }
 /* 줄 빼기 ✕ 공용(식사 줄·운동 세트 줄): 테두리 없는 작은 아이콘 — 글자는 --ds-text-meta(기본 20px보다 작게), 칸은 세트 줄 다른 단추와 같은 폭, 누르는 범위 44px는 공용 icon-btn ::after. 자리는 줄 오른쪽 끝(각 줄 규칙). */
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-x{ flex:none; width:var(--ds-compact-height); min-width:0; height:var(--ds-compact-height); min-height:0; padding:0; font-size:var(--ds-text-meta); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-x{ margin-left:auto; }
@@ -1174,9 +1180,9 @@
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic[data-pic-state="fail"] img{ opacity:.35; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic-retry{ flex:none; align-self:center; margin-left:var(--ds-button-gap); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-goal{ flex-wrap:wrap; column-gap:.3em; row-gap:2px; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-goal{ display:inline-flex; flex-direction:column; white-space:nowrap; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-goal-bar{ display:block; height:.18em; border-radius:var(--kptu-radius-sm,3px); background:linear-gradient(to right, currentColor var(--hrp-goal, 0%), var(--ds-line) var(--hrp-goal, 0%)); opacity:.7; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-goal[data-over]{ color:var(--kptu-warning); }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-goal-k{ display:inline-flex; flex-direction:column; white-space:nowrap; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-goal-bar{ display:block; height:.18em; border-radius:var(--kptu-radius-sm,3px); background:linear-gradient(to right, currentColor var(--hrp-goal, 0%), var(--ds-line) var(--hrp-goal, 0%)); opacity:.7; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-goal-k[data-over]{ color:var(--kptu-warning); }
 .basket-photo-view .hrp-meal-pic-away{ display:grid; place-items:center; padding:1em; color:var(--kptu-muted); font-size:var(--ds-text-meta); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-drink-name{ min-width:3.5em; color:var(--kptu-ink); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-drink-n{ min-width:1.5em; text-align:center; font-weight:var(--ds-weight-medium); font-variant-numeric:tabular-nums; }

@@ -34,7 +34,7 @@ test('같은 부품 하나: 정리함 한 목록의 줄은 notice-box.mjs로 그
   // S52-20: 정리함 안은 상자 없이 한 목록(forget-list.js)이고, 그 줄도 같은 부품(rowHtml) — 따로 줄·버튼 HTML 없음.
   assert.doesNotMatch(read('inbox-todos.js'), /mountAsksBox|asksHost/);
   const fl = read('forget-list.js');
-  assert.match(fl, /from '\.\/notice-box\.mjs'/); assert.match(fl, /rowHtml\(\{id: `c:/); assert.match(fl, /rowHtml\(\{id: `f:/); assert.match(fl, /rowHtml\(\{id: `u:/);
+  assert.match(fl, /from '\.\/notice-box\.mjs'/); assert.doesNotMatch(fl, /rowHtml\(\{id: `(c|n):/, 'FORGETWORK: 업무 제안 줄(c·n)은 그리지 않는다'); assert.match(fl, /rowHtml\(\{id: `f:/); assert.match(fl, /rowHtml\(\{id: `u:/);
   assert.doesNotMatch(fl, /<li class=|class="[^"]*nbx-(act|x|head|item)/, 'forget-list.js: 줄·버튼 HTML은 공용 부품만');
   assert.match(read('basket.js'), /<section class="nbx forget-list" data-nbx-tone="list" data-forget-section[^>]*><ul class="nbx-list"(?: role="list")? data-basket-rows id="basketRows"><\/ul>/); // V90-HM5: 두 묶음이 그려지면 목록(ul)이 내용만 내므로(display:contents) 목록 뜻(role="list")을 분명히 단다
   // QUICK-입력정리(2026-11-28): 홈의 잊지 말기 칩은 입력 막대째 지웠다 — home-summary.js는 숫자만 센다(그리는 것 없음).
@@ -51,17 +51,16 @@ test('같은 부품 하나: 정리함 한 목록의 줄은 notice-box.mjs로 그
 
 // S52-20 HOME-잊지말기한목록 ② → S53-13 HOME-잊지말기칩 → QUICK-입력정리(2026-11-28 사용자 결정 '홈 막대 통째로 없앰'): 홈에는 잊지 말기 띠 줄도
 // 칩도 없다(입력 막대째 지움). 처리 안 한 수는 메뉴 '홈' 표시(home-asks.js)만 쓰고, 잊지 말기는 메뉴의 [잊지 말기]로 연다.
-test('홈: 잊지 말기 띠 줄·칩 없음(입력 막대째 지움). 숫자 = 미분류 업데이트 + 처리 전 후보 + 가족 제안 → 메뉴 홈 표시', () => {
+test('홈: 잊지 말기 띠 줄·칩 없음(입력 막대째 지움). 숫자 = 미분류 업데이트 + 가족 제안 → 메뉴 홈 표시(FORGETWORK: 처리 전 후보는 세지 않음)', () => {
   const j = read('journal.js'), quick = read('home-quick.js'), hs = read('home-summary.js');
   assert.doesNotMatch(j, /class="home-summary"|data-home-family|home-family\.js|data-home-summary|class="home-forget"|home-quick-placeholder/, '자리 자체가 없다(숨김 아님)');
   assert.doesNotMatch(quick, /home-quick-head|home-forget-slot|data-home-summary|잊지 말기 전체 보기|home-basket-link/);
   assert.doesNotMatch(hs, /forgetChipHtml|home-forget-chip|data-home-forget-open/);
   assert.match(hs, /setHomeAsks\(count\)/);
-  const open = n => Array.from({length: n}, (_, i) => ({id: `c${i}`, status: 'open', summary: `가짜 ${i}`}));
-  assert.equal(forgetOpenCount({updates: 2, candidates: open(3), family: [{}]}), 6);
-  assert.equal(forgetOpenCount({updates: 0, candidates: []}), 0);
-  assert.equal(forgetOpenCount({updates: null, candidates: open(1)}), null);
-  assert.equal(forgetOpenCount({updates: 1, candidates: open(1), family: null}), 2, '가족 기능 없음·못 읽음은 0');
+  assert.equal(forgetOpenCount({updates: 2, family: [{}]}), 3);
+  assert.equal(forgetOpenCount({updates: 0}), 0);
+  assert.equal(forgetOpenCount({updates: null}), null);
+  assert.equal(forgetOpenCount({updates: 1, family: null}), 1, '가족 기능 없음·못 읽음은 0');
   assert.match(nb.headHtml({title: 'x', badge: 120}), /<span class="nbx-badge" data-nbx-badge>99\+<\/span>/);
   // LEDGER-화면에서빼기(2026-11-25): '내일 약속 n ›'(원장으로) 없음.
   assert.doesNotMatch(hs, /data-goto="ledger"|home-forget-promises|tomorrowCommitmentsPath/);
@@ -73,14 +72,12 @@ test('홈: 잊지 말기 띠 줄·칩 없음(입력 막대째 지움). 숫자 = 
   assert.match(read('family-notes-data.js'), /hasFeature\(rt, 'family'\)/);
 });
 
-test('요청·챙길 것 줄 글(한 목록): 방 이름·원래 기록 · 날짜(+ 기한), 할 일·일정 창에는 제목과 출처 메모', async () => {
-  const {candidateMeta, candidateDraft} = await import('../app/forget-list.js');
-  const c = {summary: '가짜 회의 자료 요청', source_kind: 'telegram', source_day: '2026-10-06', due: null, status: 'open', tg: {room_label: '가상 지부방'}};
-  assert.equal(candidateMeta(c), '가상 지부방 · 10/6');
-  assert.equal(candidateMeta({...c, tg: null}), '10/6');
-  assert.equal(candidateMeta({...c, source_kind: 'basket', tg: null}), '잊지 말기에서 · 10/6');
-  assert.deepEqual(candidateDraft(c), {title: '가짜 회의 자료 요청', memo: '텔레그램 · 가상 지부방 · 10/6'});
-  assert.equal([...candidateDraft({summary: '가'.repeat(150)}).title].length, 100);
+// FORGETWORK(2026-12-14 사용자 결정, 요청 4411): 업무 제안 줄(요청·챙길 것·소식)은 잊지 말기 목록에서 뺐다 — 그 줄 글 만들기(candidateMeta·candidateDraft)도 없다.
+test('FORGETWORK: 잊지 말기 목록은 업무 제안(후보·소식)을 읽지도 그리지도 않는다', async () => {
+  const fl = await import('../app/forget-list.js'), src = read('forget-list.js').replace(/\/\/.*$/gm, '');
+  for (const k of ['candidateMeta', 'candidateDraft', 'candidateSource', 'PROMISE_NEWS_ACTS', 'promiseNewsLedger']) assert.equal(fl[k], undefined, k);
+  assert.doesNotMatch(src, /readInboxCandidates|forget-news-data|pickTodayNews|journal_memorable|app_todo_candidates|data-forget-src="(news|promise|telegram|todo)"/);
+  assert.deepEqual(Object.keys(fl.SOURCE_TAG).sort(), ['family', 'update']);
 });
 
 // S52-20 HOME-잊지말기한목록(시안 docs/design/mockups/forget-one-list.html): 출처가 달라도 같은 줄. 다른 점은 출처 꼬리표뿐.
@@ -144,7 +141,7 @@ test('줄 단추 정리: 줄 [이미 함][참고함][무시] ⋯ · ⋯ [할 일
   assert.match(ui, /\.nbx-meta\{ flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;/, '모자라면 출처·날짜 글이 먼저 …');
   assert.doesNotMatch(ui, /nbx-fold|\.nbx-item \.nbx-acts\{ opacity:0; \}/, '폭별 접기·PC 마우스 올린 줄만 보이기 없음');
   const fl = read('forget-list.js');
-  assert.match(fl, /forgetMenu\(\{notes: noteActsFor\(kind, fOn\), notMine:/);
+  assert.match(fl, /forgetMenu\(\{notes: noteActsFor\(rowKind\(key\), fOn\)\}\)/); // FORGETWORK: [내 일 아님](챙길 것 줄만)은 그 줄이 없어 쓰지 않는다
   assert.match(fl, /render: key => menuHtml\(rowMenu\(key\), \{hint: rowHint\(key\)\}\)/);
   assert.match(fl, /rowAct\(key, act, active\.trigger\)/, '메뉴 항목은 줄 버튼과 같은 길');
   assert.match(fl, /openForgetSend\(active\.trigger, \{send: rowMenu\(key\)\.send, hint: rowHint\(key\), onPick: a => rowAct\(key, a,/, '하위 창 항목도 같은 길');

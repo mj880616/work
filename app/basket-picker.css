@@ -4,6 +4,7 @@
 .basket-clip-picker .basket-clip:hover { background:var(--kptu-primary-soft); }
 .basket-clip-picker .basket-clip:focus-visible { outline:2px solid var(--kptu-info); outline-offset:-2px; }
 .basket-clip-count { position:absolute; top:2px; right:0; display:grid; place-items:center; min-width:16px; height:16px; padding:0 2px; border-radius:var(--kptu-radius-pill); background:var(--kptu-primary); color:var(--kptu-on-primary); font-size:10px; line-height:1; font-weight:700; }
+.basket-clip-picker[data-icon-only] .basket-clip .basket-clip-label { display:none; }
 .basket-clip-picker [hidden],.basket-file-selection[hidden],.basket-file-selection [hidden] { display:none; }
 .basket-file-selection .basket-file-hint { display:block; margin:0 0 6px; color:var(--kptu-muted); font-size:11px; line-height:1.4; }
 .basket-file-selection .library-selected-files { margin:0; }

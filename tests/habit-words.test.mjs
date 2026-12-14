@@ -31,9 +31,9 @@ test('설정 안 홈 칸 이름과 모델 말', () => {
   assert.deepEqual(CADENCES.map(c => c.id), ['daily', 'weekly_n', 'weekdays', 'log']);
 });
 
-test('본보기: 여섯 가지, 서버 모양 값에 이어지고 설명은 한 줄', () => {
-  assert.deepEqual(PRESETS.map(p => p.name), ['걷기·달리기', '근력 운동', '식사', '음주', '독서', '직접 만들기']);
-  assert.deepEqual(PRESETS.map(p => p.shape), ['distance', 'sets', 'meal', 'drink', 'check', 'check']);
+test('본보기: 일곱 가지, 서버 모양 값에 이어지고 설명은 한 줄', () => {
+  assert.deepEqual(PRESETS.map(p => p.name), ['걷기·달리기', '걸음 수', '근력 운동', '식사', '음주', '독서', '직접 만들기']);
+  assert.deepEqual(PRESETS.map(p => p.shape), ['distance', 'check', 'sets', 'meal', 'drink', 'check', 'check']);
   assert.equal(presetOf('walk').shape, 'distance');
   assert.equal(shapeOf('distance').desc, '거리와 시간을 적어요');
   for (const s of SHAPES) assert.ok(s.desc && !s.desc.includes('\n'));

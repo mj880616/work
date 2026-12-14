@@ -192,7 +192,7 @@ const NOTE_BOARD_ID_RE = /^b[0-9a-z]{6,12}$/;
 // 보드 바탕색 이름(note-boards-model.mjs BOARD_BGS와 같음 — tests/note-board-bg.test.mjs가 둘과 DB 검사를 맞춘다).
 export const NOTE_BOARD_BGS = Object.freeze(['sand', 'sage', 'sky', 'lilac', 'peach', 'mint', 'rose', 'gray']);
 const noteBoardName = v => typeof v === 'string' && v.length > 0 && [...v].length <= 20 && !/[\p{Cc}]/u.test(v);
-export const KEYS = Object.freeze(['theme', 'nav_collapsed', 'calendar_view', 'home_quick_mode', 'note_folder', 'split_ratio', 'collect_hidden_on', 'report_view', 'menu_layout', 'home_cards', 'photo_cols', 'photo_cols_wide', 'diary_view', 'diary_onedrive', 'photo_view', 'quiet_weeks', 'note_view', 'note_boards', 'note_board', 'photo_hint', 'photo_sources', 'org_tab', 'tg_view', 'phone_folders_off', 'album_view', 'link_hidden_on', 'ed_more', 'phone_folders_known', 'now_tab', 'photo_sources_phone', 'photo_sources_pc', 'photo_level', 'col_widths', 'report_period', 'files_sources', 'files_dest_recent', 'files_two', 'note_sort', 'photo_zoom', 'org_order', 'report_calendar', 'news_tab', 'news_font', 'files_look', 'recent_folded', 'files_panes', 'box_shut', 'files_tree', 'files_pins', 'files_last', 'category_roles', 'org_row_order', 'library_two', 'biz_week_open', 'note_zoom', 'record_backup', 'home_off', 'drive_import_folder', 'files_sort', 'note_blocks', 'row_size', 'note_list_sort', 'note_cols', 'files_prev_shut', 'brief_sort', 'note_board_bg', 'share_folder', 'pick_tone', 'note_open', 'split_shut', 'rec_size', 'forget_shut', 'phone_folders_new', 'resurface', 'voice_dest', 'voice_auto', 'ed_grips_off']);
+export const KEYS = Object.freeze(['theme', 'nav_collapsed', 'calendar_view', 'home_quick_mode', 'note_folder', 'split_ratio', 'collect_hidden_on', 'report_view', 'menu_layout', 'home_cards', 'photo_cols', 'photo_cols_wide', 'diary_view', 'diary_onedrive', 'photo_view', 'quiet_weeks', 'note_view', 'note_boards', 'note_board', 'photo_hint', 'photo_sources', 'org_tab', 'tg_view', 'phone_folders_off', 'album_view', 'link_hidden_on', 'ed_more', 'phone_folders_known', 'now_tab', 'photo_sources_phone', 'photo_sources_pc', 'photo_level', 'col_widths', 'report_period', 'files_sources', 'files_dest_recent', 'files_two', 'note_sort', 'photo_zoom', 'org_order', 'report_calendar', 'news_tab', 'news_font', 'files_look', 'recent_folded', 'files_panes', 'box_shut', 'files_tree', 'files_pins', 'files_last', 'category_roles', 'org_row_order', 'library_two', 'biz_week_open', 'note_zoom', 'record_backup', 'home_off', 'drive_import_folder', 'files_sort', 'note_blocks', 'row_size', 'note_list_sort', 'note_cols', 'files_prev_shut', 'brief_sort', 'note_board_bg', 'share_folder', 'pick_tone', 'note_open', 'split_shut', 'rec_size', 'forget_shut', 'phone_folders_new', 'resurface', 'voice_dest', 'voice_auto', 'ed_grips_off', 'upcoming_done']);
 export const VOICE_DESTS_SAVED = Object.freeze(['note', 'work']); // voice_dest 서버 값(기본 하루 기록 'diary'는 저장하지 않는다, DB 검사와 같음)
 export const ID_RE = /^[a-z][a-z0-9_-]{0,29}$/;
 // S51-22 '최근' 상자 접기: recent_folded = 접은 화면 이름 배열(4개까지, 값은 아래 셋). migration 20261106233000. 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 접힌다(알림 없음).
@@ -209,6 +209,10 @@ const resurfaceOk = v => !!v && typeof v === 'object' && !Array.isArray(v) && Ob
   && (!('skip' in v) || resurfaceKeys(v.skip))
   && (!('seen' in v) || (!!v.seen && typeof v.seen === 'object' && !Array.isArray(v.seen) && Object.keys(v.seen).length >= 1 && Object.keys(v.seen).length <= 15
     && Object.entries(v.seen).every(([day, keys]) => DATE_RE.test(day) && resurfaceKeys(keys))));
+// FW112(요청 4411 ④-a 뒤처리): 잊지 말기 '다가오는 것' [준비됨]·[알림 끄기] 표시 열쇠 '<d|o>:<일정 id 해시 8자>:<날짜>'(forget-upcoming-model.mjs, DB 검사와 같음).
+export const UPCOMING_DONE_MAX = 20;
+const UPCOMING_DONE_RE = /^[do]:[0-9a-z]{8}:\d{4}-\d{2}-\d{2}$/;
+const upcomingDoneOk = v => Array.isArray(v) && v.length >= 1 && v.length <= UPCOMING_DONE_MAX && v.every(k => typeof k === 'string' && UPCOMING_DONE_RE.test(k));
 const ratioOk = v => typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 1;
 
 // 칸 하나의 값이 맞는 모양인가(DB 검사와 같은 규칙).
@@ -287,6 +291,9 @@ export function validValue(key, value) {
     // EDGRIP2(요청 4326): ed_grips_off = 폰 노트 편집기 줄 손잡이를 끈 쪽 배열('left'·'right' 중 겹침 없이 1~2개, 없으면 양쪽 켬, ed-grips-model.mjs). 모든 기기 같음.
     // migration 20261213110000. 둘 다 켬이면 칸을 지운다(null). 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 기억한다(ed-grips.js).
     case 'ed_grips_off': return gripsOffOk(value);
+    // FW112(요청 4411 ④-a 뒤처리): upcoming_done = 잊지 말기 '다가오는 것'에서 [준비됨](d)·[알림 끄기](o)를 누른 일정 열쇠 배열(일정 id 해시 8자·날짜, 제목 없음, 1~20개).
+    // 지난 날짜는 화면이 새로 표시할 때 지우고, 비면 칸을 지운다(null). migration 20261214180000. 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 기억한다(forget-upcoming.js).
+    case 'upcoming_done': return upcomingDoneOk(value);
     case 'split_shut': return Array.isArray(value) && value.length >= 1 && value.length <= SPLIT_SCREENS.length && new Set(value).size === value.length && value.every(v => SPLIT_SCREENS.includes(v));
     case 'diary_onedrive':
     case 'ed_more': return typeof value === 'boolean';

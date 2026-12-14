@@ -44,8 +44,8 @@ test('폰 412: 왼쪽 메뉴가 없고 하단바·[메뉴] 창 고른 표시는 
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await openHome(page,{features:[],menuLayout:null});
   await expect(page.locator('#appView>.app-nav')).toBeHidden();
-  await page.locator('.mobile-tabs [data-view="files"]').click();
-  await expect(page.locator('#filesView')).toBeVisible();
-  await expect(page.locator('.mobile-tabs [data-view="files"]')).toHaveAttribute('aria-current','page');
+  await page.locator('.mobile-tabs [data-menu-id="files"]').click();
+  await expect(page.locator('#libraryView')).toBeVisible(); // FILETAB: [파일]을 누르면 첫 탭 [업무 자료]
+  await expect(page.locator('.mobile-tabs [data-menu-id="files"]')).toHaveAttribute('aria-current','page');
   expect(errors).toEqual([]);
 });

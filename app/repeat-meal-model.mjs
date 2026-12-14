@@ -11,7 +11,7 @@ export const SLOTS = Object.freeze([
 ]);
 export const AMOUNTS = Object.freeze(['½인분', '1인분', '1½인분', '2인분']);
 export const MEAL_PHOTOS_MAX = 4; // 한 번에 보낼 사진 장수(서버 meal-photo.ts MEAL_IMAGES_MAX와 같다)
-export const MEAL_ITEMS_MAX = 15, FOOD_NAME_MAX = 40, AMOUNT_MAX = 20, RECENT_FOODS = 6;
+export const MEAL_ITEMS_MAX = 15, FOOD_NAME_MAX = 40, AMOUNT_MAX = 20;
 export const DRINK_TYPES = Object.freeze([
   Object.freeze({id: 'beer', name: '맥주'}), Object.freeze({id: 'soju', name: '소주'}), Object.freeze({id: 'wine', name: '와인'}),
   Object.freeze({id: 'makgeolli', name: '막걸리'}), Object.freeze({id: 'other', name: '기타'}),
@@ -116,19 +116,6 @@ export function mealTotals(entries) {
 }
 export const totalText = t => `${fmtInt(t.kcal)}kcal · 탄 ${fmtG(t.carb_g)} · 단 ${fmtG(t.protein_g)} · 지 ${fmtG(t.fat_g)}g`;
 export const itemMacroText = it => `탄 ${fmtG(it.carb_g)} · 단 ${fmtG(it.protein_g)} · 지 ${fmtG(it.fat_g)}g`;
-// 최근 먹은 음식(그날 앞 기록에서, 최근 순, 이름 하나에 한 번) — 누르면 그때 숫자 그대로 한 줄.
-export function recentFoods(entries, beforeDay, n = RECENT_FOODS) {
-  const out = [], seen = new Set();
-  for (const e of [...entries].filter(x => x.day < beforeDay).sort((a, b) => (b.day + (b.created_at || '')).localeCompare(a.day + (a.created_at || '')))) {
-    for (const it of [...(e.data?.items || [])].reverse()) {
-      const key = foodName(it.name).toLowerCase();
-      if (!key || seen.has(key)) continue;
-      seen.add(key); out.push(it);
-      if (out.length >= n) return out;
-    }
-  }
-  return out;
-}
 // ---- MEALPHOTO(요청 4344) 하루 목표 대비: 홈 칸 '오늘' 줄·시트 주간 줄이 함께 쓰는 계산 한 곳. 성과 = 목표 대비 %(4314 결정). ----
 // goal = repeat-model.mjs mealGoalOf(track)(없으면 null). 칸마다 {key, name, cur, goal(없으면 null), pct(목표 대비 %, 없으면 null), over(넘김)}.
 export function goalProgress(totals, goal) {

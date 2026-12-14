@@ -32,7 +32,7 @@ test('저장 칸 검사(DB 검사와 같은 모양): 1~2개, 아는 이름, 겹�
 });
 test('view-prefs.js가 ed_grips_off를 아는 칸으로 두고 같은 검사를 쓴다', () => {
   const src = readFileSync(new URL('../app/view-prefs.js', import.meta.url), 'utf8');
-  assert.match(src, /'ed_grips_off'\]\);/);
+  assert.match(src, /'ed_grips_off'[,\]]/); // 칸 목록(KEYS)에 있다 — 뒤에 칸이 더 붙어도 그대로
   assert.match(src, /case 'ed_grips_off': return gripsOffOk\(value\);/);
 });
 test('프로필 장 \'edit\'이 장 목록·주소 목록·머리글·본문에 모두 있다', () => {

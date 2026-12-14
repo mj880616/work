@@ -32,8 +32,10 @@
 //   AI가 그날 요약(day)을 앞서 모인 소식까지 합쳐 다시 쓰게 한다. 이렇게 쓴 요약은 묶음 이름 앞에 `c-`를 붙여 저장하고, 화면은 가장 나중의 `c-` 요약 하나를 그날 요약으로 쓴다.
 //   함수가 없거나 읽기에 실패하면 앞서 모인 소식 없이 지금처럼 묶음 몫 요약(이름 앞 `c-` 없음)으로 저장한다.
 //   FEAT-1029 ⑤(10/29): 같은 AI 호출의 소식마다 ask_me(나한테 온 질문·부탁, 단체방 전체 부탁 포함, 이미 답한 것 제외)를 함께 받는다.
-//   ask=true인 소식은 저장 뒤 서버 전용 DB 함수 app_todo_candidate_from_telegram으로 챙길 것 후보(open) 한 줄을 넣는다. 할 일은 만들지 않는다.
-//   AI 추가 호출 없음. 함수가 없으면(DB 적용 전) 로그만 남기고 소식 저장은 그대로. 옛 소식은 다시 판정하지 않는다(새로 수집되는 것부터).
+//   FORGETWORK(2026-12-14 사용자 결정, 요청 4411 "업무를 요청받은 즉시 거의 해 … 이 기능 자체를 내가 쓸 일이 거의 없더라"):
+//   ask=true인 소식을 챙길 것 후보(업무 잊지 말기 제안)로 넣던 길은 없앴다. 요청은 알아보되 개수만 로그에 남기고 후보 표에는 넣지 않는다.
+//   이미 쌓인 후보 줄·DB 함수(app_todo_candidate_from_telegram*)는 지우지 않는다(데이터 보존). 앞서 올린 처리 전 요청을 내가 답하면
+//   '이미 함(저절로)'으로 옮기는 길(autoDoneEarlier·autoDoneOtherRooms)은 쌓인 줄 정리라 그대로 둔다.
 //   TODO-내일만(10/29 결정): ask_me.to(me|all)를 함께 받는다. 단체방 전체 부탁(all)은 기본으로 빼고, 개인 대화방이거나 사람별 예외 방
 //   (app_todo_ask_rooms, 서버 전용 읽기 함수 app_todo_ask_filter)일 때만 후보로 올린다. 같은 함수가 주는 [내 일 아님] 예시를 재료에 붙인다.
 // - 하루 숫자는 app_feed_days에 더한다. 받은 요청 수(batch_count)·AI 사용량(ai_*)은 받은 날(한국 날짜) 줄, 나머지는 내용 날짜 줄.
@@ -71,7 +73,7 @@
 //   file_name?, file_kind?, drive_file_id?, md5?}]} 300개·200 KB 이하. app_tg_archive_messages(migration 20261201153000의 칸 단위 insert)에 넣고
 //   같은 메시지는 건너뛴다. 문서 md5는 app_tg_archive_files에 한 줄. 작업공간은 telegram 기능, 가족 방은 400 FAMILY_ROOM. 하루 상한 ARCHIVE_DAILY_REQUESTS(인스턴스 메모리).
 // 응답·로그에는 개수와 단계 코드만 넣는다. 원문·요약·이름·주소·오류 원문은 넣지 않는다.
-import { askDirect, askReplied, AUTO_DONE_REPLIED, messagedAfter, type ReplyMsg } from "./replied.ts";
+import { askReplied, AUTO_DONE_REPLIED, messagedAfter, type ReplyMsg } from "./replied.ts";
 import { ARCHIVE_DAILY_REQUESTS, ARCHIVE_MAX_BYTES, ArchiveFail, parseArchiveBody, runArchive } from "./archive.ts";
 import { readBoundedJson } from "../_shared/bounded-json.mjs";
 import { cleanArticleUrl, openArticleUrl, urlKey } from "../_shared/news-url.ts";
@@ -91,7 +93,7 @@ import {
   type FamilyMessage, type FamilyRecent, parseFamily,
 } from "./family.ts";
 import {
-  askEvidence, parseTelegram, rawLines, TELEGRAM_INSTRUCTIONS, TELEGRAM_SCHEMA, telegramMaterial, tgOrgEvidenced, TG_LIMITS, type TgAsk, type TgDay, type TgEarlier, type TgMessage,
+  parseTelegram, rawLines, TELEGRAM_INSTRUCTIONS, TELEGRAM_SCHEMA, telegramMaterial, tgOrgEvidenced, TG_LIMITS, type TgDay, type TgEarlier, type TgMessage,
 } from "./telegram.ts";
 
 export type Env = (name: string) => string | undefined;
@@ -165,15 +167,10 @@ export const ROOM_TOUCH_FN = "app_feed_room_touch";
 export const ROOM_DAY_ADD_FN = "app_feed_room_day_add";
 // TG-1시간수집: 그 방·그날 앞서 저장된 소식 읽기(migration 20261028030000, service_role 전용, 읽기만).
 export const ROOM_DAY_CONTEXT_FN = "app_feed_room_day_context";
-// FEAT-1029 ⑤ 나한테 온 요청 → 챙길 것 후보 한 줄(migration 20261029120000, service_role 전용). 소식은 source_ref로 찾고 출처 날짜·조직은 DB가 소식 줄에서 읽는다.
-export const ASK_CANDIDATE_FN = "app_todo_candidate_from_telegram";
-// FORGET-이미한일빼기(migration 20261125120000, service_role 전용): 요청 메시지 시각·번호를 함께 남기고, 같은 묶음에서 내가 이미 답한 요청은
-// '이미 함(저절로, 답장함)'으로 넣는다. 함수가 아직 없으면(404) 위 옛 함수로 넣는다(처리 전, 지금과 같음).
-export const ASK_CANDIDATE_AT_FN = "app_todo_candidate_from_telegram_at";
-// 이 방의 처리 전 텔레그램 요청(id·요청 시각·번호만, 글 없음) 읽기와, 그 뒤 내가 답한 것을 '이미 함(저절로)'으로 옮기기.
+// FORGETWORK(2026-12-14): 나한테 온 요청을 챙길 것 후보로 넣던 DB 함수 셋(app_todo_candidate_from_telegram·_at·_ask)은 더 부르지 않는다(함수·쌓인 줄은 그대로).
+// FORGET-이미한일빼기(migration 20261125120000, service_role 전용): 이 방의 처리 전 텔레그램 요청(id·요청 시각·번호만, 글 없음) 읽기와,
+// 그 뒤 내가 답한 것을 '이미 함(저절로)'으로 옮기기 — 앞서 쌓인 처리 전 줄 정리라 그대로 둔다.
 export const OPEN_ASKS_FN = "app_todo_tg_open_asks";
-// FORGET-기본이미함(migration 20261125160000): 위 넣기에 '직접 부름'(p_direct)을 더한 판. 없으면(404) ASK_CANDIDATE_AT_FN → ASK_CANDIDATE_FN 순으로 물러난다.
-export const ASK_CANDIDATE_DIRECT_FN = "app_todo_candidate_from_telegram_ask";
 // ② 다른 방 답: 1:1 방 상대가 다른 방에서 한 처리 전 요청의 id·시각만 읽는다(상대는 DB 이름표 표로 정함, 같은 migration). 없으면(404) 조용히 건너뜀.
 export const OPEN_ASKS_PEER_FN = "app_todo_tg_open_asks_peer";
 export const AUTO_DONE_FN = "app_todo_tg_auto_done";
@@ -771,34 +768,6 @@ async function senderNames(db: Db, ws: string, input: TelegramInput, log: Log) {
   }
   return { names: out, self, selfNames: [...selfNames] };
 }
-// 나한테 온 요청을 챙길 것 후보로(FEAT-1029 ⑤). 소식 저장 뒤에 부른다. 실패해도 던지지 않는다: 소식은 이미 저장됐다.
-// 함수가 아직 없으면(DB 적용 전, 404) 한 번만 로그를 남기고 그만 부른다. 요약·근거·이름은 로그에 넣지 않는다(개수와 단계 코드만).
-type AskRow = { source_ref: string; ask: TgAsk; evidence: string; ask_ref: string; ask_at: number; auto_done: string | null; direct: boolean; from: string | null };
-async function saveAsks(db: Db, ws: string, asks: AskRow[], log: Log) {
-  let added = 0, exists = 0, failed = 0, auto = 0, atFn = true, directFn = true;
-  for (const a of asks) {
-    try {
-      const old = { p_workspace: ws, p_source_ref: a.source_ref, p_summary: a.ask.request, p_evidence: a.evidence, p_due: a.ask.due };
-      const at = { ...old, p_ask_at: new Date(a.ask_at).toISOString(), p_ask_ref: a.ask_ref, p_auto_done: a.auto_done };
-      let r = directFn ? await db.rpcObject(ASK_CANDIDATE_DIRECT_FN, { ...at, p_direct: a.direct === true, p_from: a.from }) : null;
-      // '직접 부름' 판이 아직 없으면(404) 요청 시각 판으로. 한 번 없으면 이번 요청 안에서는 다시 묻지 않는다.
-      if (r && !r.ok && r.code === "FN_MISSING") { directFn = false; r = null; }
-      if (!r && atFn) r = await db.rpcObject(ASK_CANDIDATE_AT_FN, at);
-      // DB 단계가 아직 적용 전이면(404) 옛 함수로(처리 전으로 넣음). 한 번 없으면 이번 요청 안에서는 다시 묻지 않는다.
-      if (r && !r.ok && r.code === "FN_MISSING") { atFn = false; r = null; }
-      if (!r) r = await db.rpcObject(ASK_CANDIDATE_FN, old);
-      else if (r.ok && r.value.result === "added" && a.auto_done) auto++;
-      if (!r.ok) {
-        failed++;
-        log("telegram_ask_failed", { stage: r.code });
-        if (r.code === "FN_MISSING") break;
-        continue;
-      }
-      if (r.value.result === "added") added++; else exists++;
-    } catch { failed++; log("telegram_ask_failed", { stage: "INTERNAL" }); }
-  }
-  if (asks.length) log("telegram_ask_saved", { added, exists, failed, auto });
-}
 // FORGET-이미한일빼기: 이번 묶음에 내 메시지가 있을 때만 이 방의 처리 전 요청(최근 3일, 글 없음)을 읽어, 그 뒤 내가 답한 것을 '이미 함(저절로)'으로 옮긴다.
 // 실패해도 던지지 않는다(소식 저장 우선, 그 줄은 처리 전 그대로). 수만 로그에 남긴다.
 export async function autoDoneEarlier(db: Db, ws: string, roomKey: string, msgs: ReplyMsg[], personal: boolean, log: Log) {
@@ -909,7 +878,7 @@ async function runTelegram(db: Db, ws: string, input: TelegramInput, nowMs: numb
   const orgs = organizationOptions(orgRows);
   const projects = projectOptions(settledValue(settled[2]));
   // 한 방·하루가 여러 묶음이면(둘째 묶음부터, 또는 보낸 메시지가 하루 전체보다 적을 때) 요약을 그 묶음 몫으로 쓰게 한다(설계 3.2절).
-  const { names, self, selfNames } = settledValue(settled[3]);
+  const { names, self } = settledValue(settled[3]);
   const earlier = settledValue(settled[4]);
   const filter = settledValue(settled[5]);
   const partial = input.part > 1 || input.cont || input.total > input.messages.length;
@@ -954,15 +923,10 @@ async function runTelegram(db: Db, ws: string, input: TelegramInput, nowMs: numb
     if (!tgOrgEvidenced(item.organization_id, orgRows, evidence)) { item.organization_id = null; orgDropped++; }
   }
   if (orgDropped) deps.log("telegram_org_unevidenced", { count: orgDropped });
-  let kept = 0, groupAsksSkipped = 0;
-  const asks: AskRow[] = [];
+  let kept = 0, groupAsksSkipped = 0, asksFound = 0;
   // FORGET-이미한일빼기: 내가 보낸 메시지인지는 이름표의 '나'(self)로만 본다. 1:1 방이면 요청 뒤 6시간 안 내 메시지도 답으로 본다(replied.ts).
   const replyMsgs: ReplyMsg[] = input.messages.map((m) => ({ ref: m.ref, at: m.at, self: self.has(m.sender), reply_to: m.reply_to, forwarded: m.forwarded }));
   const personal = input.chat_kind === "user";
-  // FORGET-기본이미함 ③: 직접 부름 판정 재료(replied.ts askDirect). 내 이름은 이름표에 손으로 붙인 이름만('나'·라벨 그대로는 쓰지 않음).
-  const directMsgs = input.messages.map((m) => ({ ref: m.ref, self: self.has(m.sender), reply_to: m.reply_to, text: m.text }));
-  // ② 다른 방 답: 부탁한 사람의 이름표 열쇠(수집기가 만든 해시, 이름·번호 원문 아님). 열쇠가 없는 사람은 null(그 길은 판정 안 함).
-  const senderKey = new Map(input.senders.filter((x) => x.key).map((x) => [x.label, x.key as string]));
   // 단체방 전체에게 한 부탁(to=all)은 기본으로 뺀다. 개인 대화방이거나 사용자가 설정한 예외 방이면 남긴다(TODO-내일만 결정 4).
   const allowAll = input.chat_kind === "user" || filter.groupRoom;
   const judged = new Date(nowMs).toISOString();
@@ -979,13 +943,7 @@ async function runTelegram(db: Db, ws: string, input: TelegramInput, nowMs: numb
     if (r === "ok") {
       kept++;
       if (item.ask && item.ask.to === "all" && !allowAll) groupAsksSkipped++;
-      else if (item.ask) {
-        const quoted = input.messages[item.ask.quote];
-        asks.push({ source_ref: `${prefix}${n + 1}`, ask: item.ask, evidence: askEvidence(quoted, names), ask_ref: quoted.ref, ask_at: quoted.at,
-          auto_done: askReplied({ ref: quoted.ref, at: quoted.at }, replyMsgs, personal),
-          direct: askDirect({ ref: quoted.ref, self: self.has(quoted.sender), reply_to: quoted.reply_to, text: quoted.text }, directMsgs, personal, selfNames),
-          from: self.has(quoted.sender) ? null : senderKey.get(quoted.sender) ?? null });
-      }
+      else if (item.ask) asksFound++; // FORGETWORK: 후보로 넣지 않고 개수만(글·이름·번호 없음)
     }
   }
   await addDay(db, ws, input.day, "telegram", counts(kept), nowMs);
@@ -996,7 +954,7 @@ async function runTelegram(db: Db, ws: string, input: TelegramInput, nowMs: numb
   // 앞 묶음에서 올린 이 방의 처리 전 요청 중 이번 묶음에서 내가 답한 것(새로 넣기 전에 — 새 줄은 위에서 이미 판정함).
   await autoDoneEarlier(db, ws, input.room_key, replyMsgs, personal, deps.log);
   if (personal) await autoDoneOtherRooms(db, ws, input.room_key, replyMsgs, deps.log);
-  await saveAsks(db, ws, asks, deps.log);
+  if (asksFound) deps.log("telegram_ask_not_saved", { count: asksFound });
   return callResult({ kept });
 }
 

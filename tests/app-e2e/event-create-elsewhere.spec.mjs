@@ -90,13 +90,7 @@ for(const width of [390,1280])test(`${width}px: 달력을 안 연 채 가족 줄
   expect(s.famPatches[0]).toMatchObject({status:'scheduled'});
 });
 
-test('달력을 안 연 채 텔레그램 요청 줄 [일정으로] → 저장되고 줄은 처리됨',async({page})=>{
-  const s=await fixture(page);
-  await pressRowAct(page,line(page,`c:${cid(1)}`),'event');
-  await expectReadyAndSave(page,s,'가짜 요청 1');
-  await expect.poll(()=>s.candPatches.length).toBe(1);
-  expect(s.candPatches[0]).toMatchObject({id:cid(1),body:{status:'done'}});
-});
+// FORGETWORK(2026-12-14 사용자 결정, 요청 4411): 텔레그램 요청(후보) 줄은 잊지 말기 목록에서 없앴다 — 그 줄의 [일정으로] 시험도 없앰.
 
 test('달력을 안 연 채 업데이트 줄 [일정으로] → 세부 캘린더·색이 채워지고 저장된다',async({page})=>{
   const s=await fixture(page,{width:884});

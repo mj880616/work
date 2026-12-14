@@ -63,10 +63,11 @@ test('PC 1280: 이동 뒤에도 사이드바에 채워진 항목은 지금 화�
  const filledNames=()=>nav(page).locator('button,a').evaluateAll((els,p)=>els.filter(e=>e.getClientRects().length&&getComputedStyle(e).backgroundColor===p).map(e=>e.textContent.trim()),soft);
  const seen=async name=>{await expect.poll(filledNames).toEqual([name]);await expect(nav(page).locator('.active:visible, [aria-current]:visible')).not.toHaveCount(0)};
  // 자료실 → 파일: 포인터가 이전 항목(자료실) 위에 남아 있어도 표시는 한 곳.
- await nav(page).locator('.nav-sub-btn[data-view="library"]').click(); /* NAV-파일·읽기합침: [파일] 아래 하위 줄 */await expect(page.locator('#libraryView')).toBeVisible();await seen('업무 자료');
+ await nav(page).locator('.nav-sub-btn:is([data-view="library"],[data-goto="library"])').click(); /* NAV-파일·읽기합침: [파일] 아래 하위 줄 */await expect(page.locator('#libraryView')).toBeVisible();await seen('업무 자료');
  await page.evaluate(()=>window.KPTURouter.go('files'));await expect(page.locator('#filesView')).toBeVisible();await seen('드라이브');
- // V93-FT1 보강: [파일] 아래 첫 하위 줄 [드라이브]가 머리와 같은 화면(data-goto) — [일정]·[달력]처럼 채워지는 것은 하위 줄 하나, 지금 화면 표시는 머리(page)와 그 줄(true).
- await expect(nav(page).locator('[aria-current]')).toHaveCount(2);await expect(nav(page).locator('.nav-btn[data-menu-id="files"]')).toHaveAttribute('aria-current','page');
+ // FILETAB: 첫 하위 줄은 [업무 자료](머리와 같은 화면, data-goto). 드라이브 화면에서는 [드라이브] 줄만 현재 쪽(page), 머리는 업무 자료 화면에서만.
+ await expect(nav(page).locator('[aria-current]')).toHaveCount(1);await expect(nav(page).locator('.nav-sub-btn[data-view="files"]')).toHaveAttribute('aria-current','page');await expect(nav(page).locator('.nav-btn[data-menu-id="files"]')).not.toHaveAttribute('aria-current',/.+/); // 머리는 자기 화면(첫 탭 업무 자료)에서만 현재 쪽 — [읽기]와 같다
+ await page.evaluate(()=>window.KPTURouter.go('library'));await expect(page.locator('#libraryView')).toBeVisible();await seen('업무 자료');await expect(nav(page).locator('[aria-current]')).toHaveCount(2);await expect(nav(page).locator('.nav-btn[data-menu-id="files"]')).toHaveAttribute('aria-current','page');
  // 일정 → 사업 보고: [일정] 머리와 [달력]이 둘 다 채워지지 않는다(MTG-프로젝트합치기 3단계: [프로젝트] 줄은 없다).
  await nav(page).locator('.nav-btn[data-view="calendar"]').click();await expect(page.locator('#calendarView')).toBeVisible();await seen('달력');
  // NAV-조직사업하위줄: [조직·사업] 아래 하위 줄이 생겨 [일정]·[달력]처럼 채워지는 것은 지금 화면 하위 줄 하나(머리 줄은 채우지 않음).

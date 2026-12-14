@@ -62,7 +62,8 @@ const watchBox=page=>page.addInitScript(()=>{
 });
 const line=page=>page.locator('#homeView [data-home-forget]');
 const box=page=>page.locator('#homeView [data-journal-tasks] > [data-journal-group="todo"]');
-const two=()=>({cands:[cand(1),cand(2,{status:'dismissed',decided_at:'2026-10-06T05:00:00Z'})],notes:[note(4)]});
+// FORGETWORK(2026-12-14 사용자 결정, 요청 4411): 처리 전 후보는 세지 않는다 — 잊지 말기 2 = 미분류 업데이트 둘(후보 줄이 있어도 0으로 셈).
+const two=()=>({cands:[cand(1),cand(2,{status:'dismissed',decided_at:'2026-10-06T05:00:00Z'})],notes:[note(4),note(5)]});
 const none=()=>({cands:[cand(1,{status:'tasked',decided_at:'2026-10-06T05:00:00Z'})],notes:[note(1,{archived_at:'2026-10-06T06:00:00Z'})]});
 // 폰에서 자판이 올라온 모양(대부분의 안드로이드 브라우저: 보이는 창 높이만 줄어든다 — ui-keyboard-tabbar.spec.mjs와 같은 흉내).
 const keyboard=(page,open)=>page.evaluate(open=>{if(open)Object.defineProperty(window.visualViewport,'height',{configurable:true,value:444});else delete window.visualViewport.height;visualViewport.dispatchEvent(new Event('resize'));},open);

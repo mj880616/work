@@ -17,7 +17,7 @@
 //   음주는 주기 '기록만' 고정 — 주기 고르기 줄 대신 글자만, 목표·연속 숫자 없음(repeat-model isLog).
 // 기기 저장 없음(모든 값·지난번 값은 서버 기록에서). 숫자는 repeat-model.mjs가 계산한다.
 import {SHAPES, CADENCES, WEEKDAY_NAMES, FIELD_KEYS, FIELD_NAMES, NAME_MAX, MEMO_MAX, STAT_DAYS, addDays, trackStat, chipValue,
-  cadenceLabel, fieldsLabel, monthCells, monthOf, shiftMonth, monthLabel, trackDraft, checkValues, shapeOf, isDay, isLogOnlyShape, PRESETS, presetOf,
+  cadenceLabel, fieldsLabel, monthCells, monthOf, shiftMonth, monthLabel, trackDraft, checkValues, shapeOf, isDay, isLogOnlyShape, PRESETS, presetOf, CHECK_GOAL_MAX,
   MEAL_GOAL_KEYS, MEAL_GOAL_NAMES, MEAL_GOAL_MAX} from './repeat-model.mjs';
 import {readRepeat, readEntries, createTrack, updateTrack, reshapeTrack, trashTrack, REPEAT_TRASH_KIND, addCheck, removeCheck, setCheckValues} from './repeat-data.js';
 import {createExercise, EXERCISE_SHAPES} from './repeat-exercise.js'; // HAB-운동: 세트·거리 빠른 입력 칸과 시트 추이
@@ -321,7 +321,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     const pressed = on => `aria-pressed="${!!on}"`;
     const preset = form.mode === 'new' ? presetOf(d.preset) : null, showShape = form.mode === 'edit' || preset?.custom, cur = shapeOf(d.shape);
     const presetRow = form.mode === 'new' ? `<div class="hrp-form-row" role="group" aria-label="습관 종류"><span class="hrp-form-k">본보기</span><span class="hrp-form-chips">${PRESETS.map(p => `<button type="button" class="ds-chip" data-repeat-preset="${p.id}" ${pressed(d.preset === p.id)}>${esc(p.name)}</button>`).join('')}</span></div>` : '';
-    const descRow = preset && !preset.custom ? `<p class="hrp-form-row hrp-form-desc" data-repeat-desc>${esc(cur.desc)}</p>` : '';
+    const descRow = preset && !preset.custom ? `<p class="hrp-form-row hrp-form-desc" data-repeat-desc>${esc(preset.desc || cur.desc)}</p>` : '';
     const shapeRow = !showShape ? '' : `<div class="hrp-form-row" role="group" aria-label="기록 방식"><span class="hrp-form-k">기록 방식</span><span class="hrp-form-chips">${SHAPES.map(s => `<button type="button" class="ds-chip" data-repeat-shape="${s.id}" ${pressed(d.shape === s.id)}>${esc(s.name)}</button>`).join('')}</span></div><p class="hrp-form-row hrp-form-desc" data-repeat-desc>${esc(cur.desc)}</p>`;
     const cad = isLogOnlyShape(d.shape) ? `<p class="hrp-form-row" data-repeat-cadence-fixed><span class="hrp-form-k">자주</span><span>${esc(CADENCES.find(c => c.id === 'log').name)}</span></p>`
       : `<div class="hrp-form-row" role="group" aria-label="자주"><span class="hrp-form-k">자주</span><span class="ds-seg ds-seg-sm">${CADENCES.map(c => `<button type="button" class="ds-seg-btn" data-repeat-cadence="${c.id}" ${pressed(d.cadence === c.id)}>${esc(c.name)}</button>`).join('')}</span></div>`;
@@ -331,9 +331,12 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     // MEALPHOTO(요청 4344): 식사 모양만 '하루 목표' 줄(kcal·탄·단·지, 비우면 그 목표 없음). 저장은 이 창의 [저장]/[만들기](서버 fields.goal).
     const goalIn = k => `<input type="number" inputmode="decimal" min="1" max="${MEAL_GOAL_MAX[k]}" step="any" class="hrp-goal-in" data-repeat-goal="${k}" value="${esc(d.fields.goal?.[k] ?? '')}" placeholder="없음" aria-label="하루 목표 ${MEAL_GOAL_NAMES[k]}${k === 'kcal' ? '' : '(g)'}">`;
     const goalRow = d.shape === 'meal' ? `<div class="hrp-form-row" role="group" aria-label="하루 목표"><span class="hrp-form-k">하루 목표</span><span class="hrp-form-chips">${MEAL_GOAL_KEYS.map(k => `<label class="hrp-f">${k === 'kcal' ? `${goalIn(k)}<span>kcal</span>` : `<span>${MEAL_GOAL_NAMES[k]}</span>${goalIn(k)}<span>g</span>`}</label>`).join('')}</span></div>` : '';
+    // 요청 4424: 숫자 칸이 있는 했다·안 했다 습관(걸음 수 등)도 '하루 목표' 한 칸(비우면 목표 없음). 저장 자리 = fields.goal.num.
+    const unit = d.fields.number_unit === true ? '' : d.fields.number_unit || '';
+    const checkGoalRow = d.shape === 'check' && 'number_unit' in d.fields ? `<div class="hrp-form-row" role="group" aria-label="하루 목표"><span class="hrp-form-k">하루 목표</span><span class="hrp-form-chips"><label class="hrp-f"><input type="number" inputmode="decimal" min="1" max="${CHECK_GOAL_MAX}" step="any" class="hrp-goal-in" data-repeat-goal="num" value="${esc(d.fields.goal?.num ?? '')}" placeholder="없음" aria-label="하루 목표 ${esc(unit || '숫자')}"><span>${esc(unit)}</span></label></span></div>` : '';
     const canTrash = t && sheet?.trash?.state() !== TRASH_MISSING;
     const acts = `<div class="hrp-form-acts">${t ? `<button type="button" class="row-act" data-repeat-archive="${esc(t.id)}">그만 챙기기</button>` : ''}${canTrash ? `<button type="button" class="row-act" data-repeat-trash-track="${esc(t.id)}">삭제</button>` : ''}<span class="hrp-form-gap"></span><button type="button" class="row-act" data-repeat-form-cancel>취소</button><button type="button" class="primary" data-repeat-form-save>${t ? '저장' : '만들기'}</button></div>`;
-    return `<form class="hrp-form" data-repeat-form novalidate><label class="hrp-form-row"><span class="hrp-form-k">이름</span><input type="text" data-repeat-name maxlength="${NAME_MAX}" value="${esc(d.name)}" placeholder="예: 걷기" required></label>${presetRow}${descRow}${shapeRow}${cad}${per}${wd}${fields}${goalRow}<p class="hrp-form-err" data-repeat-form-err role="alert"></p>${acts}</form>`;
+    return `<form class="hrp-form" data-repeat-form novalidate><label class="hrp-form-row"><span class="hrp-form-k">이름</span><input type="text" data-repeat-name maxlength="${NAME_MAX}" value="${esc(d.name)}" placeholder="예: 걷기" required></label>${presetRow}${descRow}${shapeRow}${cad}${per}${wd}${fields}${goalRow}${checkGoalRow}<p class="hrp-form-err" data-repeat-form-err role="alert"></p>${acts}</form>`;
   }
   // 카드 목록의 한 장: 숫자 계산은 repeat-stats-model.mjs, 그림은 repeat-cards.js. 볼 숫자 고르기는 이 판이 열려 있는 동안만 기억(기기 저장 없음).
   function cardOf(t) {
@@ -479,13 +482,13 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
       const p = presetOf(b.dataset.repeatPreset); if (!p) return;
       const s = shapeOf(p.shape);
       if (!p.custom && (!d.name.trim() || d.name === d.autoName)) { d.name = p.title; d.autoName = p.title; } // 본보기가 채운 이름만 다음 본보기가 바꾼다(직접 쓴 이름은 그대로)
-      d.preset = p.id; d.shape = s.id; d.cadence = s.cadence; d.perWeek = s.perWeek || 3; d.weekdays = []; d.fields = {};
+      d.preset = p.id; d.shape = s.id; d.cadence = s.cadence; d.perWeek = s.perWeek || 3; d.weekdays = []; d.fields = p.fields ? JSON.parse(JSON.stringify(p.fields)) : {};
     }
     else if (b.matches('[data-repeat-shape]')) { const s = shapeOf(b.dataset.repeatShape); d.shape = s.id; d.cadence = s.cadence; if (s.perWeek) d.perWeek = s.perWeek; if (s.id !== 'check') d.fields = {}; }
     else if (b.matches('[data-repeat-cadence]')) { if (!isLogOnlyShape(d.shape)) d.cadence = b.dataset.repeatCadence; }
     else if (b.matches('[data-repeat-per]')) d.perWeek = +b.dataset.repeatPer;
     else if (b.matches('[data-repeat-wd]')) { const n = +b.dataset.repeatWd; d.weekdays = d.weekdays.includes(n) ? d.weekdays.filter(x => x !== n) : [...d.weekdays, n]; }
-    else if (b.matches('[data-repeat-fieldkey]')) { const k = b.dataset.repeatFieldkey; if (k in d.fields) delete d.fields[k]; else d.fields[k] = k === 'number_unit' ? '' : true; }
+    else if (b.matches('[data-repeat-fieldkey]')) { const k = b.dataset.repeatFieldkey; if (k in d.fields) { delete d.fields[k]; if (k === 'number_unit') delete d.fields.goal; } else d.fields[k] = k === 'number_unit' ? '' : true; }
     else return;
     paintSheet();
   }

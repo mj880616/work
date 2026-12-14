@@ -37,7 +37,7 @@ test('PC 1280: 잊지 말기 줄은 없고, [노트]는 [일정] 앞 독립 줄,
  await expect(noteRow).toBeVisible();await expect(noteRow).toHaveText('노트');
  // 순서(MULTI-하단바기본노트·S68-37, 하단바 기본과 같음): 노트 / 일정 / 달력…일기 / 파일 / 업무 자료 / 사진 / 읽기 / 조직·사업(NAV-파일·읽기합침)(NAV-조직사업합침: 조직 관리·사업 관리 한 줄).
  const readRow=nav(page).locator('.nav-btn[data-menu-id="read"]');
- const ys=[];for(const l of [noteRow,nav(page).locator('.nav-btn[data-view="calendar"]'),nav(page).locator('.nav-sub[aria-label="일정"] [data-goto="calendar"]'),nav(page).locator('.nav-btn[data-menu-id="files"]'),nav(page).locator('.nav-sub[aria-label="파일"] [data-view="library"]'),nav(page).locator('.nav-btn[data-view="photos"]'),readRow,nav(page).locator('.nav-btn[data-view="team"]')])ys.push((await l.boundingBox()).y);
+ const ys=[];for(const l of [noteRow,nav(page).locator('.nav-btn[data-view="calendar"]'),nav(page).locator('.nav-sub[aria-label="일정"] [data-goto="calendar"]'),nav(page).locator('.nav-btn[data-menu-id="files"]'),nav(page).locator('.nav-sub[aria-label="파일"] [data-goto="library"]'),nav(page).locator('.nav-btn[data-view="photos"]'),readRow,nav(page).locator('.nav-btn[data-view="team"]')])ys.push((await l.boundingBox()).y);
  expect([...ys].sort((a,b)=>a-b)).toEqual(ys);
  const n=await noteRow.boundingBox(),b=await readRow.boundingBox();expect(Math.abs(n.x-b.x)).toBeLessThan(2);
  await noteRow.click();

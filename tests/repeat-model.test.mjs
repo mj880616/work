@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {addDays, isoWeekday, weekStartOf, dueOn, lineCount, dailyStreak, filledWeeks, trackStat, chipValue, cadenceLabel, monthCells, shiftMonth,
-  trackDraft, checkValues, isDay, cleanMealGoal, mealGoalOf} from '../app/repeat-model.mjs';
+  trackDraft, checkValues, isDay, cleanMealGoal, mealGoalOf, cleanCheckGoal, checkGoalOf} from '../app/repeat-model.mjs';
 
 const T = '2026-12-12'; // 토요일
 const set = (...days) => new Set(days);
@@ -116,4 +116,18 @@ test('식사 하루 목표: 빈 칸 = 그 목표 없음, 숫자만·범위 안, 
   assert.deepEqual(mealGoalOf({shape: 'meal', fields: {goal: {kcal: 2000, carb_g: 'x'}}}), {kcal: 2000});
   assert.equal(mealGoalOf({shape: 'check', fields: {goal: {kcal: 2000}}}), null);
   assert.equal(mealGoalOf({shape: 'meal', fields: {}}), null);
+});
+
+test('걸음 목표(요청 4424): 숫자 칸이 있는 했다·안 했다 습관만 하루 목표 num 하나, 범위 밖은 오류, 비우면 목표 없음', () => {
+  assert.deepEqual(trackDraft({name: '걷기', shape: 'check', fields: {number_unit: '보', goal: {num: '10,000'}}}).value.fields, {number_unit: '보', goal: {num: 10000}});
+  assert.deepEqual(trackDraft({name: '걷기', shape: 'check', fields: {number_unit: '보', goal: {num: ''}}}).value.fields, {number_unit: '보'});
+  assert.deepEqual(trackDraft({name: '걷기', shape: 'check', fields: {minutes: true, goal: {num: 5}}}).value.fields, {minutes: true}, '숫자 칸이 없으면 목표는 버린다');
+  assert.deepEqual(trackDraft({name: '걷기', shape: 'check', fields: {number_unit: '보', minutes: true, memo: true, goal: {num: 5}}}).error, '기록 칸은 2개까지예요.', '목표는 기록 칸 수에 안 센다');
+  assert.deepEqual(trackDraft({name: '걷기', shape: 'check', fields: {number_unit: '보', minutes: true, goal: {num: 5}}}).value.fields, {number_unit: '보', minutes: true, goal: {num: 5}});
+  assert.match(trackDraft({name: '걷기', shape: 'check', fields: {number_unit: '보', goal: {num: '0'}}}).error, /1~1,000,000/);
+  assert.match(cleanCheckGoal({num: '2000000'}).error, /하루 목표/);
+  assert.equal(checkGoalOf({shape: 'check', fields: {number_unit: '보', goal: {num: 10000}}}), 10000);
+  assert.equal(checkGoalOf({shape: 'check', fields: {goal: {num: 10000}}}), null);
+  assert.equal(checkGoalOf({shape: 'meal', fields: {number_unit: '보', goal: {num: 10000}}}), null);
+  assert.equal(checkGoalOf({shape: 'check', fields: {number_unit: '보', goal: {num: '1'}}}), null, '글자 값은 버린다');
 });
