@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
-import { repeatServer, repeatTrack as T, REPEAT_TODAY as TODAY } from './helpers/repeat-server.mjs';
+import { repeatServer, repeatTrack as T, REPEAT_TODAY as TODAY, gotoRepeatDetail } from './helpers/repeat-server.mjs';
 // HAB-홈(요청 4184, 설계 docs/design/repeat-tracks.md 5-3·6·15절, 시안 docs/design/mockups/repeat-tracks.html ①②④):
 // 홈 [하루] 맨 위 '습관' 한 줄 + 시트. 가짜 서버(표 app_repeat_tracks·app_repeat_checks)와 가짜 이름만 쓴다.
 // 시계 2026-10-06(화) 10:00 KST(openHome 기본).
@@ -97,19 +97,25 @@ test('412: [›]·꾹 누르기 = 아래 시트, 뒤로가기는 시트만 닫�
   await line(page).locator('[data-repeat-open]').click();
   const sheet = sheetBox(page);
   await expect(sheet).toHaveCount(1);
-  await expect(sheet.locator('[data-repeat-item]')).toHaveCount(4);
-  await expect(sheet.locator('[data-repeat-item="a"] .hrp-big')).toHaveText('연속 2일');
+  await expect(sheet.locator('[data-repeat-card-item]')).toHaveCount(4); // HABITCARD: 첫 화면은 습관 카드 목록(달력은 카드를 눌러 들어가는 세부에)
+  await expect(sheet.locator('[data-repeat-item]')).toHaveCount(0);
+  await expect(sheet.locator('[data-repeat-card-item="a"] .hrp-big')).toHaveText('연속 2일');
   await page.waitForTimeout(250); // 판이 다 올라온 뒤 잰다
   const sb = await sheet.boundingBox(), tabs = await page.locator('.mobile-tabs').boundingBox();
   expect(sb.y + sb.height).toBeLessThanOrEqual(tabs.y + 1);
   // 달력에서 지난 날(10월 1일) 넣기.
   // 기록 칸이 없는 단순 체크(책 읽기)는 날짜 = 했음 토글 그대로(요청 4310). 기록 칸이 있는 것은 날짜 고르기라 home-repeat-day-pick.spec.mjs가 본다.
+  await gotoRepeatDetail(sheet, 'c');
   await sheet.locator('[data-repeat-item="c"] [data-repeat-day="2026-10-01"]').click();
   await expect.poll(() => writes(f.state).at(-1)?.body).toMatchObject({ track_id: 'c', day: '2026-10-01' });
   await expect(sheet.locator('[data-repeat-item="c"] [data-repeat-day="2026-10-01"]')).toHaveAttribute('aria-pressed', 'true');
   // 미래 날은 누를 수 없다.
   await expect(sheet.locator('[data-repeat-item="c"] [data-repeat-day="2026-10-07"]')).toBeDisabled();
-  // 뒤로가기 = 시트만 닫힘(홈 그대로).
+  // 뒤로가기 = 맨 위 한 겹(P2): 세부 → 카드 목록, 한 번 더 → 시트 닫힘(홈 그대로).
+  await page.evaluate(() => history.back());
+  await expect(sheet.locator('[data-repeat-item]')).toHaveCount(0);
+  await expect(sheet.locator('[data-repeat-card-item]')).toHaveCount(4);
+  await expect(sheet).toHaveCount(1);
   await page.evaluate(() => history.back());
   await expect(sheet).toHaveCount(0);
   await expect(line(page)).toBeVisible();
@@ -157,6 +163,7 @@ test('412: 수정 → 그만 챙기기는 줄에서 빠지고 기록은 남음, 
   const f = await boot(page, 412, 915, { tracks: TRACKS });
   await line(page).locator('[data-repeat-open]').click();
   const sheet = sheetBox(page);
+  await gotoRepeatDetail(sheet, 'd');
   await sheet.locator('[data-repeat-edit="d"]').click();
   await sheet.locator('[data-repeat-archive="d"]').click();
   await expect.poll(() => f.state.tracks.find(t => t.id === 'd').archived_at).not.toBeNull();

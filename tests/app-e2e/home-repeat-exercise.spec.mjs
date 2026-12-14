@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { laidOutBox } from './helpers/laid-out.mjs';
-import { repeatServer, repeatTrack as T, repeatEntry as E, REPEAT_TODAY as TODAY } from './helpers/repeat-server.mjs';
+import { repeatServer, repeatTrack as T, repeatEntry as E, REPEAT_TODAY as TODAY, gotoRepeatDetail } from './helpers/repeat-server.mjs';
 // HAB-운동(요청 4184, 설계 docs/design/repeat-tracks.md 5-3·5-4·15-2 C·D절, 시안 ⑤⑥): 꾸준히 줄 아래 웨이트·달리기 빠른 입력과 시트 추이.
 // 가짜 서버(tests/app-e2e/helpers/repeat-server.mjs)·가짜 종목 이름만. 시계 2026-10-06(화) 10:00 KST.
 const line = page => page.locator('#journalRoot [data-journal-repeat]');
@@ -77,6 +77,8 @@ test('412: 웨이트 — 새 종목은 [+종목] 이름 칸, 줄 [삭제]는 휴
   expect(f.state.entries.find(e => e.day === TODAY).data.sets).toEqual([{ kg: 20, reps: 10 }]);
   await expect(panel(page).locator('[data-ex-pick][aria-pressed="true"]')).toHaveText('벤치프레스');
   // 삭제 = 휴지통(deleted_at), 지우기 요청 없음, [되돌리기]로 돌아옴.
+  // 저장 응답이 와서 화면 줄이 임시(tmp-) 항목에서 실제 항목으로 바뀐 뒤에만 누른다(임시 항목의 삭제 누름은 앱이 무시한다).
+  await expect(panel(page).locator('[data-ex-trash]:not([data-ex-trash^="tmp-"])')).toHaveCount(1);
   await panel(page).locator('[data-ex-trash]').click();
   await expect.poll(() => f.state.entries.find(e => e.data.exercise === '벤치프레스')?.deleted_at).toBeTruthy();
   expect(f.state.calls.filter(c => c.method === 'DELETE' && c.path.endsWith('app_repeat_entries'))).toEqual([]);
@@ -120,9 +122,11 @@ test('412: 시트 — 웨이트 종목별 추이(최고 무게·최고 볼륨)·
   const f = await boot(page, 412, 915);
   await line(page).locator('[data-repeat-open]').click();
   const sheet = page.locator('#repeatSheet[open]');
+  await gotoRepeatDetail(sheet, 'w');
   await expect(sheet.locator('[data-repeat-item="w"] [data-ex-trend="스쿼트"]')).toContainText('최고 60kg · 최고 볼륨 1,440kg');
   await expect(sheet.locator('[data-repeat-item="w"] [data-ex-trend="스쿼트"] .hrp-spark i')).toHaveCount(2);
   await expect(sheet.locator('[data-repeat-item="w"] [data-ex-week]')).toHaveText('이번 주 아직 없음'); // 지난 기록은 지난주(10-01)라 이번 주(10-05~) 합은 없음 — 합 계산은 단위 시험
+  await gotoRepeatDetail(sheet, 'r');
   await expect(sheet.locator('[data-repeat-item="r"] [data-ex-week]')).toHaveText(`달리기 1회 · 4.00km · 23:10 · 평균 5'48"/km · 가장 긴 4.00km`);
   expect(f.errors).toEqual([]);
 });

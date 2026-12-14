@@ -143,3 +143,15 @@ export function repeatServer(page, { tracks = [], checks = [], entries = [], hol
   };
   return { state, install };
 }
+
+// HABITCARD(요청 #4314): 시트 첫 화면은 습관 카드 목록이고, 달력·날짜 기록·[수정]은 카드를 눌러 들어가는 '세부'에 있다.
+// 그 습관의 세부(`[data-repeat-item]`)를 연다 — 이미 열려 있으면 그대로, 다른 습관 세부가 열려 있으면 '‹ 습관'으로 목록에 돌아간 뒤 그 카드를 누른다.
+export async function gotoRepeatDetail(sheet, id) {
+  const item = sheet.locator(`[data-repeat-item="${id}"]`);
+  if (await item.count()) return item;
+  const back = sheet.locator('[data-repeat-detail-back]');
+  if (await back.count()) await back.click();
+  await sheet.locator(`[data-repeat-card="${id}"]`).click();
+  await item.waitFor();
+  return item;
+}
