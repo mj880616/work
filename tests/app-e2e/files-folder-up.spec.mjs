@@ -73,7 +73,8 @@ for (const width of [390, 344]) {
     await threeDown(page);
     // 왼쪽 끝이 아닌 곳에서 민 것·왼쪽 끝에서 세로로 끈 것은 아무 일도 없다.
     const b = await box(page).boundingBox();
-    await swipeAt(page, Math.round(width / 2), b.y + b.height / 2, 140);
+    // FILETAB: [드라이브]는 [파일] 하위 탭의 맨 끝이라 왼쪽 밀기는 탭도 안 옮긴다(오른쪽 밀기는 앞 탭 [업무 자료]로 간다).
+    await swipeAt(page, Math.round(width / 2), b.y + b.height / 2, -140);
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 4, y: b.y + 10, id: 0 }] });
     for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 4 + i * 4, y: b.y + 10 + i * 30, id: 0 }] });
