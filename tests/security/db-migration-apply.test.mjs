@@ -17,7 +17,7 @@ const projectRef = 'abcdefghijklmnopqrst';
 test('DB workflow exposes only manual approved modes, main, fixed permissions and concurrency', () => {
   assert.match(source, /^on:\n  workflow_dispatch:/m);
   assert.doesNotMatch(source, /^  (push|schedule|pull_request|pull_request_target|workflow_call):/m);
-  assert.match(source, /options: \[check, tx-probe, dry-run, apply, rollback\]/);
+  assert.match(source, /options: \[check, tx-probe, dry-run, apply, rollback, ref-check, ref-load\]/);
   assert.doesNotMatch(source, /inputs\.ref/);
   assert.match(source, /version:[\s\S]*?required: false[\s\S]*?type: string/);
   assert.equal([...source.matchAll(/DB_VERSION: \$\{\{ inputs\.version \}\}/g)].length, 2);
