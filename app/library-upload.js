@@ -1292,7 +1292,7 @@ document.addEventListener('click',e=>{const b=e.target.closest?.('#libraryPath [
 // 폴더 줄 두 번 누르기(PC 더블클릭·폰 두 번 탭)로 들어가던 처리를 지웠다 — 두 번 누르면 한 번 누르기 두 번(펼치기·접기)과 같다.
 // 들어가기는 ⋯ 첫 줄 [이 폴더로 들어가기](PC 우클릭 같은 메뉴)만. 자료 줄 누르기·두 번 누르기는 그대로.
 // UI-폴더펼치면위로(S61-7): 다시 그리는 앞뒤를 공용 부품(ftKeepPlace)으로 감싼다 — 왼쪽 나무·두 칸 칸 안을 내려 둔 자리가 그대로 남는다.
-// STAB110a(#4292·#4297): 자료실은 처음 열 때 필요한 자료(자료·폴더·분류 목록·화면 기억·받는 폴더)를 다 받은 뒤 한 번에 그린다(luInit).
+// STAB110a(이슈 4292·4297): 자료실은 처음 열 때 필요한 자료(자료·폴더·분류 목록·화면 기억·받는 폴더)를 다 받은 뒤 한 번에 그린다(luInit).
 // 전에는 그 사이 먼저 끝난 읽기(화면 기억·받는 폴더)가 목록·[분류 ▾] 단추를 미리 그려, 단추 글자는 보이는데 누르기는 아직 붙지 않은
 // 순간이 있었다(그때 누르면 창이 안 열림). 다 받기 전에 온 그리기 부탁은 버리고, luInit 끝의 그리기 한 번이 최종 모양을 그린다.
 function luRenderLibrary(){if(!luBooted)return;const card=document.querySelector('#libraryListCard');return card?ftKeepPlace(card,luRenderLibraryNow):luRenderLibraryNow()}
