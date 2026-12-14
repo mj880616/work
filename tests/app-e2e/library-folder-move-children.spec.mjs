@@ -31,10 +31,16 @@ async function expectFollowed(page,s,width){
   expect(s.folders.find(f=>f.id==='fc')?.parent_id).toBe('fa');
   expect(Object.fromEntries(s.items.map(x=>[x.document_id,x.folder_id]))).toEqual({'a-1':'fc','a-2':'fa','n-1':'fn'});
   expect(s.writes.filter(w=>w.table==='items')).toEqual([]);
+  // 옮긴 뒤 알림까지 끝나고, 닫힌 메뉴·옮길 곳 창·고르기 막대가 제 기록 칸을 뒤로가기로 다 뺀 다음 새로 고침한다
+  // (그 뒤로가기가 새로 고침과 겹치면 새로 고침이 취소되거나 뒤로가기가 새 화면에 도착한다).
+  await expect(line(page)).toContainText('옮겼어요');
+  await expect(movePicker(page)).toHaveCount(0);
+  await expect(bar(page)).toBeHidden();
+  await expect.poll(()=>page.evaluate(()=>JSON.stringify(history.state||{}))).not.toMatch(/kptuOverlay|kptuLibraryMenu|"kptuLayers":\["/);
   // 새로 고침 뒤에도: 받는 곳 안에 폴더, 폴더 안에 파일·하위 폴더, 하위 폴더 안 파일.
   await page.reload();
   await treeView(page,width);
-  expect(await childrenOf(page,'f:fn')).toContain('f:fa');
+  await expect.poll(()=>childrenOf(page,'f:fn')).toEqual(expect.arrayContaining(['f:fa','n-1']));
   const inA=await childrenOf(page,'f:fa');
   expect(inA).toContain('a-2');expect(inA).toContain('f:fc');
   expect(await childrenOf(page,'f:fc')).toContain('a-1');
