@@ -105,7 +105,7 @@ for(const width of [1280,412]){
     // [‹] = 그 폴더 내용(제자리·그 줄에 초점).
     await read(page).locator('[data-lu-nr-back]').click();
     await expect(read(page)).toHaveCount(0);
-    await expect(page.locator('#libraryPath')).toBeVisible(); // 읽기를 닫으면 폴더 길 줄이 돌아온다
+    if(width>=761)await expect(page.locator('#libraryPath')).toBeVisible(); // 읽기를 닫으면 폴더 길 줄이 돌아온다(폰 나무 펼침 화면에는 폴더 길 줄이 원래 없음)
     await expect(noteRow(page,N1)).toBeVisible();await expect(noteRow(page,N1)).toBeFocused();
     expect(await page.evaluate(()=>window.scrollY)).toBe(scroll0);
     // 브라우저 뒤로가기도 같은 곳으로(라우터 한 겹).
