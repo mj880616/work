@@ -124,7 +124,8 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     { const n = api.openCount(updateCount()); if (n !== null) setHomeAsks(n); }
     const list = items(), u = updates();
     const focus = host.contains(document.activeElement) ? {row: document.activeElement.closest('[data-nbx-row]')?.dataset.nbxRow, act: document.activeElement.dataset.nbxAct || ''} : null;
-    if (list.length && fKnown) host.innerHTML = list.map(x => x.html).join('');
+    // 화면을 열 때 한 번에 최종 모양: 업데이트 줄 읽기가 끝나기 전에는 묶음을 그리지 않는다(가족 묶음만 먼저 그렸다가 업무 묶음이 끼어드는 깜박임 방지).
+    if (list.length && fKnown && !u.loading) host.innerHTML = list.map(x => x.html).join('');
     // 업데이트를 읽는 동안의 기다림은 정리함의 상태 줄(basket.js)이 보인다. 여기서는 가족 기능 판정만 기다릴 때 그린다(기다림 표시 하나).
     else if (u.loading && fKnown) host.innerHTML = '';
     else if (!fKnown) host.innerHTML = `<li>${waitHtml({rows: 2})}</li>`;
