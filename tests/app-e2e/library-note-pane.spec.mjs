@@ -94,7 +94,7 @@ for(const width of [1280,412]){
     await expect(read(page)).toBeVisible();
     await expect(page.locator('.ed-window')).toHaveCount(0);
     await expect(read(page).locator('.lu-nr-title')).toHaveText('가상 노트 하나');
-    await expect(read(page).locator('.lu-nr-when')).toHaveText('고친 날 12.05');
+    await expect(read(page).locator('.lu-nr-when')).toHaveText('수정한 날 12.05');
     await expect(read(page).locator('[data-lu-nr-text]')).toContainText('가상 노트 하나 본문');
     await expect(read(page).locator('.lu-nr-crumb-i')).toHaveText(['업무 자료','가상 A','가상 노트 하나']);
     await expect(page.locator('#documentList .lu-row')).toHaveCount(0);

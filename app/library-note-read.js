@@ -11,7 +11,7 @@ import {attachmentName} from './attachment-name.mjs';
 import {noteRowDate} from './library-notes-model.mjs';
 import {hasDoc} from './note-doc.mjs';
 
-// 읽기 틀: 머리 한 줄([‹]·길·[수정]) → 제목·고친 날 → 본문 → HTML 첨부 → 사진 → 첨부. 차례는 노트 화면(NTM1)과 같다.
+// 읽기 틀: 머리 한 줄([‹]·길·[수정]) → 제목·수정한 날 → 본문 → HTML 첨부 → 사진 → 첨부. 차례는 노트 화면(NTM1)과 같다.
 export function noteReadShell({esc, crumb = []}) {
   const trail = crumb.map(c => `<span class="lu-nr-crumb-i">${esc(c)}</span>`).join('<span class="lu-nr-crumb-sep" aria-hidden="true">›</span>');
   return `<article class="lu-note-read" data-lu-note-read tabindex="-1" aria-label="노트 읽기">`
@@ -30,7 +30,7 @@ export function paintNoteRead(root, note, {rt, esc, isCurrent = () => root.isCon
   const q = s => root.querySelector(s);
   q('[data-lu-nr-title]').textContent = note.title || '노트';
   const when = noteRowDate(note.updated_at);
-  q('[data-lu-nr-when]').textContent = when ? `고친 날 ${when}` : '';
+  q('[data-lu-nr-when]').textContent = when ? `수정한 날 ${when}` : '';
   const text = q('[data-lu-nr-text]'), files = note.attachments || [], raw = note.raw_text || '';
   const htmlCount = paintHtmlAttachments(q('[data-lu-nr-html]'), {noteId: note.id, attachments: files, rt, isCurrent});
   const photoFiles = photoOnlyFiles(note);
