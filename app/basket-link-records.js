@@ -225,7 +225,7 @@ export function mountLinkSummaryEditor(host,{getRecord,getName=()=>'',isCurrent=
   }
   function paintFiles(state,form){
     const list=form.querySelector('[data-link-files-list]');if(!list)return;
-    list.innerHTML=state.files.map(file=>{const id=escape(file.drive_file_id),name=escape(attachmentName(file)),gone=state.removed.has(file.drive_file_id);return `<li class="basket-link-file" data-link-file="${id}"${gone?' data-removed':''}><span class="basket-link-file-thumb" data-link-file-thumb aria-hidden="true"></span><span class="basket-link-file-name">${name}</span><button type="button" class="ghost" data-link-file-remove="${id}" aria-label="${name} ${gone?'빼기 취소':'빼기'}">${gone?'되돌리기':'빼기'}</button></li>`;}).join('');
+    list.innerHTML=state.files.map(file=>{const id=escape(file.drive_file_id),name=escape(attachmentName(file)),gone=state.removed.has(file.drive_file_id);return `<li class="basket-link-file" data-link-file="${id}"${gone?' data-removed':''}><span class="basket-link-file-thumb" data-link-file-thumb aria-hidden="true"></span><span class="basket-link-file-name">${name}</span><button type="button" class="row-act" data-link-file-remove="${id}" aria-label="${name} ${gone?'빼기 취소':'빼기'}">${gone?'되돌리기':'빼기'}</button></li>`;}).join('');
     const mods=fileMods;if(!mods)return;
     list.querySelectorAll('[data-link-file]').forEach(item=>{const file=state.files.find(f=>f.drive_file_id===item.dataset.linkFile);if(file&&/^image\//i.test(String(file.mime_type||'')))item.querySelector('[data-link-file-thumb]').append(mods.diary.photoElement({id:state.noteId},file,'small',{label:'',link:false,rt,retry:false}));});
   }

@@ -288,4 +288,3 @@ details.okp-brief>summary{display:flex;gap:6px;align-items:baseline;cursor:point
 #wdUpdates [data-link-summary-form] .basket-link-file-thumb img{width:100%;height:100%;object-fit:cover}
 #wdUpdates [data-link-summary-form] .basket-link-file-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--ds-text-meta)}
 #wdUpdates [data-link-summary-form] .basket-link-file[data-removed] .basket-link-file-name{text-decoration:line-through;color:var(--kptu-muted)}
-#wdUpdates [data-link-summary-form] .basket-link-file button{flex:none;min-height:var(--ds-compact-height-sm)}
