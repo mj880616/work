@@ -12,7 +12,8 @@ export const libDoc=(id,project_id,extra={})=>({id,workspace_id:'workspace-1',pr
 export const libFolder=(id,project_id,extra={})=>({id,project_id,parent_id:null,name:'폴더 '+id,sort_order:1024,...extra});
 let seq=0;
 // state: 다른 기기(새 브라우저)로 같은 서버 상태를 다시 열 때 앞서 쓴 s를 넘긴다. init: 서버 상태에 덧씌울 값(libraryView, libraryViewNoFolder=LIB-폴더묶기기억 적용 전).
-export async function bootLibrary(page,width,{folders=[],items=[],docs=null,dbFree=true,group=null,scheme='light',state=null,init={}}={}){
+// before(page,s): 로그인 전에 더 붙일 가짜 서버 길(뒤에 붙인 길이 먼저 받는다 — 필요 없는 요청은 route.fallback()으로 위 길에 넘긴다).
+export async function bootLibrary(page,width,{folders=[],items=[],docs=null,dbFree=true,group=null,scheme='light',state=null,init={},before=null}={}){
   await page.setViewportSize({width,height:900});
   await fingerIfPhone(page,width); // S73-137: 폰 폭 = 손가락 기기(줄 ⋯는 손가락 기기에만)
   await page.emulateMedia({colorScheme:scheme});
@@ -130,6 +131,7 @@ export async function bootLibrary(page,width,{folders=[],items=[],docs=null,dbFr
     if(m==='DELETE'){const b=eq(url,'batch_id'),lt=(url.searchParams.get('created_at')||'').replace(/^lt\./,'');s.moveLog=s.moveLog.filter(r=>!(b?r.batch_id===b:(lt&&String(r.created_at)<lt)));return route.fulfill({status:204,body:''})}
     return route.fulfill({status:405,body:''});
   });
+  if(before)await before(page,s);
   await signIn(page,`${appOrigin}/app/?view=library`);
   await page.waitForFunction(()=>window.KPTUViewLoader?.isLoaded('library'));
   await expect(page.locator('#documentList details[data-lu-node]').first()).toBeAttached();

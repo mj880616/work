@@ -312,6 +312,10 @@
 #appView #libraryView .lu-file-kind[data-lu-kind="doc"]{ color:var(--ds-file-doc-ink); background:var(--ds-file-doc-soft); }
 #appView #libraryView .lu-file-kind[data-lu-kind="ppt"]{ color:var(--ds-file-ppt-ink); background:var(--ds-file-ppt-soft); }
 #appView #libraryView .lu-file-kind[data-lu-kind="img"]{ color:var(--ds-file-img-ink); background:var(--ds-file-img-soft); }
+/* WORKNOTE PR-3: 업무 메모 노트 줄 — 종류 자리에 노트(문서) 그림, 분류 자리에 흐린 '노트' 꼬리표(바탕 없음). 자리·크기는 파일 줄과 같다. */
+#appView #libraryView .lu-file-kind[data-lu-kind="note"]{ color:var(--kptu-muted); background:transparent; }
+#appView #libraryView .lu-file-kind[data-lu-kind="note"] svg{ display:block; margin:auto; }
+#appView #libraryView .lu-row-tag .lu-note-tag{ color:var(--kptu-muted); background:transparent; font-weight:var(--ds-weight-regular); }
 
 /* 담당조직 목록(2026-10-16 사용자 결정): 이름 한 줄(보조 줄·할 일 수 없음), 오른쪽은 › 만, 줄 높이 44px.
    묶음 제목은 테마 색 12px, 오른쪽에 "N곳". 이름 왼쪽 8px 점은 마지막 기록이 며칠 전인지(KST)를 색으로:
