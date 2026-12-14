@@ -91,38 +91,13 @@ export function createLibraryNotes({api, esc, workspace, render, folders, rt = g
   }
   const rowEl = id => [...document.querySelectorAll('#documentList [data-lu-note]')].find(x => x.dataset.luNote === id) || null;
 
-  // 열기: 업무 자료 화면 위 노트 창(note-window.js). 닫으면 그 자리(목록은 그대로, 저장했으면 줄만 다시 그림).
-  let opening = false;
+  // 열기: 업무 자료 화면 위 노트 창(note-window.js, 아래 openWorkNote). 닫으면 그 자리(목록은 그대로, 저장했으면 줄만 다시 그림).
   async function open(id) {
-    if (opening || !byNote(id)) return;
-    opening = true;
-    try {
-      const [data, body, win, upl] = await Promise.all([import('./basket-data.js'), import('./note-body.js'), import('./note-window.js'), import('./basket-upload.js')]);
-      let cur = await data.readNoteDoc(id, rt);
-      if (!cur) { notify('노트를 찾지 못했어요. 이미 삭제됐을 수 있어요.', {error: true, record: false}); await load(); render(); return; }
-      if (lock.noteHidden(cur)) { lock.askHere?.({title: '잠김'}); return; }
-      const value = await body.startValue(cur);
-      const upload = async (files, {more = false} = {}) => {
-        const batch = upl.createUploadBatch(id, cur.attachments || []);
-        batch.entries = [...files].map(file => ({file, kind: 'pending', label: '대기'}));
-        const sent = await upl.uploadNoteFiles(id, batch, {rt, photoText: more ? 'hold' : 'later'});
-        cur = (await data.readNoteDoc(id, rt)) || cur;
-        const added = Array.isArray(sent?.added) ? sent.added : null;
-        return added ? {attachments: cur.attachments || [], added} : (cur.attachments || []);
-      };
-      const back = rowEl(id);
-      win.openNoteEditWindow({value, title: String(cur.title || ''), photos: body.notePhotos({rt, getNote: () => cur, upload}), files: body.noteFiles({getNote: () => cur, upload}),
-        save: async (next, text, extra) => {
-          try {
-            const saved = await data.saveNoteDoc(id, {title: String(extra?.title || '').trim() || data.noteTitleFromText(text) || '노트', raw_text: text, doc: next, version: cur.updated_at}, rt);
-            cur = {...cur, ...saved};
-            const n = byNote(id); if (n) Object.assign(n, {title: saved.title, updated_at: saved.updated_at});
-            return {ok: true, message: '저장했어요'};
-          } catch (error) { return {ok: false, message: error?.message || '저장하지 못했어요.'}; }
-        },
-        onClose: ({saved} = {}) => { if (saved) render(); const el = rowEl(id) || back; if (el?.isConnected) el.focus({preventScroll: true}); }});
-    } catch { notify('노트를 열지 못했어요. 다시 시도해 주세요.', {error: true, record: false}); }
-    finally { opening = false; }
+    if (!byNote(id)) return;
+    const back = rowEl(id);
+    await openWorkNote(id, {rt, onMissing: async () => { await load(); render(); },
+      onSaved: saved => { const n = byNote(id); if (n) Object.assign(n, {title: saved.title, updated_at: saved.updated_at}); },
+      onClose: ({saved} = {}) => { if (saved) render(); const el = rowEl(id) || back; if (el?.isConnected) el.focus({preventScroll: true}); }});
   }
 
   // 이름 바꾸기(F2): 그 줄 제목 자리가 입력칸(파일 줄과 같은 모양). Enter·바깥 = 저장, Esc = 취소. 저장은 노트 제목만(판 확인).
@@ -196,32 +171,70 @@ export function createLibraryNotes({api, esc, workspace, render, folders, rt = g
       onGo: fid => moveTo(id, fid || null)});
   }
 
-  // 노트에서 보기: 노트 화면 그 노트로.
-  async function view(id) {
-    const tasks = await import('./basket-note-tasks.js');
-    tasks.requestNoteDocOpen(id, rt);
-    window.KPTURouter?.go?.('basket', {source: 'delegated'});
-  }
-
-  // 삭제: 노트 휴지통(묻지 않고 바로 빠짐 + '휴지통으로 옮겼어요 · 되돌리기' — 노트 화면과 같은 길).
+  // 삭제: 노트 휴지통(묻지 않고 바로 빠짐 + '휴지통으로 옮겼어요 · 되돌리기' — 노트 화면과 같은 길, 아래 trashWorkNote).
   async function remove(id) {
     if (!byNote(id) || gone.has(id)) return;
     gone.add(id); render();
-    let result;
-    try { const {deleteNoteOriginal} = await import('./basket-record-delete.js'); result = await deleteNoteOriginal(id, {rt, trash: true, confirmed: true}); }
-    catch { result = {status: 'failed'}; }
-    if (result?.status === 'deleted') { state.notes = state.notes.filter(n => n.id !== id); gone.delete(id); render(); return; }
+    const ok = await trashWorkNote(id, rt);
+    if (ok) state.notes = state.notes.filter(n => n.id !== id);
     gone.delete(id); render();
-    notify(result?.message || '노트를 삭제하지 못했어요. 다시 시도해 주세요.', {error: true, record: false});
   }
 
   function act(kind, id, anchor) {
     if (kind === 'open') void open(id);
     else if (kind === 'rename') rename(id);
     else if (kind === 'move') void move(id, anchor);
-    else if (kind === 'view') void view(id);
+    else if (kind === 'view') void viewWorkNote(id, rt);
     else if (kind === 'delete') void remove(id);
   }
   return {load, rows, rowHtml, menuHtml, act, open, rename, remove, has: id => !!byNote(id) && !gone.has(id), libFolderOf, ready: () => ready, waiting: () => loading,
     renaming: () => !!renaming};
+}
+
+// ---- 노트 줄 동작(업무 자료 목록·조직·사업영역 상세가 같이 쓴다, WORKNOTE PR-3·PR-4) ----
+// 열기: 지금 화면 위 노트 창(note-window.js openNoteEditWindow). 저장은 기존 노트 길(saveNoteDoc 판 확인), 사진·파일 넣기는 노트 첨부 길(basket-upload.js).
+let opening = false;
+export async function openWorkNote(id, {rt = globalThis.window?.KPTURuntime, onSaved = () => {}, onClose = () => {}, onMissing = () => {}} = {}) {
+  if (opening || !id) return;
+  opening = true;
+  try {
+    const [data, body, win, upl] = await Promise.all([import('./basket-data.js'), import('./note-body.js'), import('./note-window.js'), import('./basket-upload.js')]);
+    let cur = await data.readNoteDoc(id, rt);
+    if (!cur) { notify('노트를 찾지 못했어요. 이미 삭제됐을 수 있어요.', {error: true, record: false}); await onMissing(); return; }
+    if (lock.noteHidden(cur)) { lock.askHere?.({title: '잠김'}); return; }
+    const value = await body.startValue(cur);
+    const upload = async (files, {more = false} = {}) => {
+      const batch = upl.createUploadBatch(id, cur.attachments || []);
+      batch.entries = [...files].map(file => ({file, kind: 'pending', label: '대기'}));
+      const sent = await upl.uploadNoteFiles(id, batch, {rt, photoText: more ? 'hold' : 'later'});
+      cur = (await data.readNoteDoc(id, rt)) || cur;
+      const added = Array.isArray(sent?.added) ? sent.added : null;
+      return added ? {attachments: cur.attachments || [], added} : (cur.attachments || []);
+    };
+    win.openNoteEditWindow({value, title: String(cur.title || ''), photos: body.notePhotos({rt, getNote: () => cur, upload}), files: body.noteFiles({getNote: () => cur, upload}),
+      save: async (next, text, extra) => {
+        try {
+          const saved = await data.saveNoteDoc(id, {title: String(extra?.title || '').trim() || data.noteTitleFromText(text) || '노트', raw_text: text, doc: next, version: cur.updated_at}, rt);
+          cur = {...cur, ...saved}; onSaved(saved);
+          return {ok: true, message: '저장했어요'};
+        } catch (error) { return {ok: false, message: error?.message || '저장하지 못했어요.'}; }
+      },
+      onClose});
+  } catch { notify('노트를 열지 못했어요. 다시 시도해 주세요.', {error: true, record: false}); }
+  finally { opening = false; }
+}
+// 노트에서 보기: 노트 화면 그 노트로.
+export async function viewWorkNote(id, rt = globalThis.window?.KPTURuntime) {
+  const tasks = await import('./basket-note-tasks.js');
+  tasks.requestNoteDocOpen(id, rt);
+  window.KPTURouter?.go?.('basket', {source: 'delegated'});
+}
+// 삭제: 노트 휴지통 + 되돌리기(노트 화면과 같은 길). 휴지통에 들어갔으면 true.
+export async function trashWorkNote(id, rt = globalThis.window?.KPTURuntime) {
+  let result;
+  try { const {deleteNoteOriginal} = await import('./basket-record-delete.js'); result = await deleteNoteOriginal(id, {rt, trash: true, confirmed: true}); }
+  catch { result = {status: 'failed'}; }
+  if (result?.status === 'deleted') return true;
+  notify(result?.message || '노트를 삭제하지 못했어요. 다시 시도해 주세요.', {error: true, record: false});
+  return false;
 }

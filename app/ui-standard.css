@@ -316,6 +316,8 @@
 #appView #libraryView .lu-file-kind[data-lu-kind="note"]{ color:var(--kptu-muted); background:transparent; }
 #appView #libraryView .lu-file-kind[data-lu-kind="note"] svg{ display:block; margin:auto; }
 #appView #libraryView .lu-row-tag .lu-note-tag{ color:var(--kptu-muted); background:transparent; font-weight:var(--ds-weight-regular); }
+/* WORKNOTE PR-4: 조직·사업영역 상세 자료 칸의 노트 줄 '노트' 꼬리표(흐린 글자). */
+.wn-row .wn-tag{ color:var(--kptu-muted); font-weight:var(--ds-weight-regular); }
 
 /* 담당조직 목록(2026-10-16 사용자 결정): 이름 한 줄(보조 줄·할 일 수 없음), 오른쪽은 › 만, 줄 높이 44px.
    묶음 제목은 테마 색 12px, 오른쪽에 "N곳". 이름 왼쪽 8px 점은 마지막 기록이 며칠 전인지(KST)를 색으로:
