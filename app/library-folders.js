@@ -21,6 +21,7 @@ import {createEdgeScroll,installDragEdgeScroll,followTouch} from './drag-edge-sc
 import {createDragGhost,setDragGhostImage} from './drag-ghost.js'; // S69-29 끄는 동안 따라오는 반투명 조각(노트 폴더 보기와 같은 공용 부품)
 import {openFolderAt,blankRootAt,lineOrBlank} from './drop-open-folder.mjs';
 import {ftHoverExpander} from './folder-tree-press.mjs';
+import {nameSortPlan} from './folder-name-sort.mjs'; // FOLDSORT112 [이름 순으로 정리]
 import {askConfirm} from './small-notice.js';
 import {FOLDER_SET_MENU,FOLDER_SET_TITLE,folderSetItems} from './library-receive.js';
 import {createChoiceSheet} from './choice-sheet.js';
@@ -190,10 +191,10 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
       // S69-28 LIB-한칸탐색기: 탐색기(한 칸 폴더 보기)의 폴더 줄은 펼치지 않고 들어가므로 [펼치기·접기] 줄이 없다(왼쪽 나무는 줄 앞 폴더 그림).
       const extra=(s().explorer?'':`<button type="button" data-lu-folder-action="toggle">${s().isOpen?.(key)?'접기':'펼치기'}</button>`)
         +setLine(f)+sortLine(f)+(tidy&&s().free?'<button type="button" class="row-act lu-menu-tidy" data-lu-folder-action="tidy">정돈 제안</button>':'');
-      const items=folderRowItems({open:!!(enter&&s().free),newFolder:canAddChild(s().folders,f.id),rename:true,move:folderMoveTargets(s().folders,f.id,!!s().free).length>0,color:true,side:extra?[{key:'extra',label:'-'}]:[],delete:true});
+      const items=folderRowItems({open:!!(enter&&s().free),newFolder:canAddChild(s().folders,f.id),rename:true,move:folderMoveTargets(s().folders,f.id,!!s().free).length>0,color:true,nameSort:sibs(f.project_id||null,f.id).length>1,side:extra?[{key:'extra',label:'-'}]:[],delete:true});
       const B={open:`<button type="button" data-lu-folder-action="enter">${FOLDER_ROW_LABEL.open}</button>`,newFolder:`<button type="button" data-lu-folder-action="create">${FOLDER_ROW_LABEL.newFolder}</button>`,
         rename:`<button type="button" data-lu-folder-action="rename" aria-keyshortcuts="F2">${FOLDER_ROW_LABEL.rename}<span class="lu-menu-key" aria-hidden="true">F2</span></button>`,
-        move:`<button type="button" data-lu-folder-action="move">${FOLDER_ROW_LABEL.move}</button>`,color:`<button type="button" data-lu-folder-action="paint">${FOLDER_ROW_LABEL.color}</button>`,
+        move:`<button type="button" data-lu-folder-action="move">${FOLDER_ROW_LABEL.move}</button>`,color:`<button type="button" data-lu-folder-action="paint">${FOLDER_ROW_LABEL.color}</button>`,nameSort:`<button type="button" class="row-act lu-menu-namesort" data-lu-folder-action="namesort">${FOLDER_ROW_LABEL.nameSort}</button>`,
         extra,delete:`<button type="button" class="lu-menu-danger" data-lu-folder-action="delete">${FOLDER_ROW_LABEL.delete}</button>`};
       return items.map(it=>(it.sep?sep:'')+B[it.key]).join('');
     },
@@ -207,6 +208,7 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
     else if(action==='toggle')toggleNode('f:'+id);
     else if(action==='move')moveFolderSheet(f,trigger);
     else if(action==='paint'){colorFor='f:'+id;colorReopen=true;queueMicrotask(()=>{colorReopen=false;if(trigger?.isConnected)menu.open(trigger)})}
+    else if(action==='namesort')void nameSortFolder(id);
     else if(action==='settings')void openSettings(f,trigger);
     else if(action==='sort')void receive?.sort?.(trigger);
     else if(action==='tidy')void tidy?.open?.(trigger,id);
@@ -628,6 +630,18 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
     const what=also?`폴더 ${also.count}개 · 자료 ${moved.length}개`:`${moved.length}개`;
     const undoDocs=()=>run(()=>undoMoves({api,ws:s().workspace,moved,folderId}),'되돌렸어요.');
     say(`옮겼어요 ${what} → ${where_}${failed.length?` · ${failed.length}개는 옮기지 못했어요(선택한 채로 남김) — ${why}`:''} ·`,{error:failed.length>0,undo:also?async()=>{await undoDocs();return also.undo()}:undoDocs});
+    return true;
+  }
+  // FOLDSORT112 [이름 순으로 정리]: 누른 폴더 바로 안의 하위 폴더만(그 아래 아래는 그대로) 이름 순(자연 정렬)으로 다시 늘어놓고, 순서 칸(sort_order, 끌어서 바꾸기와 같은 저장 길)에 남긴다.
+  // 파일·노트 줄은 저장하는 순서 칸이 없어(날짜순 묶음) 이번 범위 밖. 되돌리기 = 바뀐 줄의 이전 순서 값으로(그 사이 또 바뀌었으면 되돌리지 않음).
+  async function nameSortFolder(id){
+    const f=folder(id);if(!f)return false;
+    const plan=nameSortPlan(sibs(f.project_id||null,id));
+    if(!plan.length){say('이미 이름 순이에요.');return false}
+    const prev=plan.map(p=>({id:p.id,sort_order:folder(p.id).sort_order}));
+    const ok=await run(async()=>{for(const p of plan)await api(T_FOLDERS+where(p.id),{method:'PATCH',prefer:'return=minimal',body:{sort_order:p.sort_order}})});if(!ok)return false;
+    say('이름 순으로 정리했어요 ·',{undo:()=>{if(plan.some(p=>Number(folder(p.id)?.sort_order)!==p.sort_order)){say('그 사이 폴더 순서가 또 바뀌어 되돌리지 않았어요.');return Promise.resolve(false)}
+      return run(async()=>{for(const p of prev)await api(T_FOLDERS+where(p.id),{method:'PATCH',prefer:'return=minimal',body:{sort_order:p.sort_order}})},'되돌렸어요.')}});
     return true;
   }
   async function dragMoveFolder(id,parentId){
