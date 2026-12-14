@@ -76,7 +76,7 @@ test('▾ 거르기 칩은 공용 ▾ 상자(.ds-pick)로', () => {
   assert.match(read('files.js'), /class="ds-pick\$\{f\[d\] !== 'all' \? ' is-set' : ''\}" data-fx-fdim=/);
   assert.match(read('files.css'), /\.fx-sort \{[^}]*border:0; border-radius:var\(--ds-pick-radius\); background:var\(--ds-pick-bg\);/);
   assert.match(read('record-day-edit.js'), /class="ds-pick rde-chip"/);
-  assert.match(strip(read('meeting-ui.css')), /\.due-chip\{[^}]*border:0;border-radius:var\(--ds-pick-radius\);background:var\(--ds-pick-bg\);/);
+  assert.match(strip(read('meeting-ui.css')), /\.due-chip\{[^}]*border:0;border-radius:var\(--kptu-radius-sm\);background:var\(--ds-pick-bg\);/);
 });
 
 test('재발 방지: 알약 모서리(999px·--kptu-radius-pill 등)는 정해 둔 곳(장식·다음 묶음 몫) 밖에서 다시 생기지 않는다', () => {
