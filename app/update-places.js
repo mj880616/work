@@ -384,7 +384,7 @@ export async function saveUpdateFilesBehind({places, text, batch, doc = null, fi
     }});
   return {note, linkError};
 }
-// RECATT-B(요청 #4422): 이미 있는 기록(업데이트·노트 원본)에 파일을 더한다 — 기록 수정 칸 [저장]의 뒤 올리기. 새 길을 만들지 않고 위 saveUpdateFilesBehind와 같은 부품만 쓴다:
+// RECATT-B(요청 4422번): 이미 있는 기록(업데이트·노트 원본)에 파일을 더한다 — 기록 수정 칸 [저장]의 뒤 올리기. 새 길을 만들지 않고 위 saveUpdateFilesBehind와 같은 부품만 쓴다:
 // 그 글의 뒤 줄(updateFileLine)에서 한 개씩 올리고, 사진 글자 읽기·끝 알림·[다시 올리기]는 같고, 올린 새 파일(원래 붙어 있던 것 제외)은 그 조직·사업 자료로도 들어간다
 // (기록 입력칸으로 넣은 파일과 같은 결과). 저장 때 AI 한 줄은 부르지 않는다. batch는 note_id·attachments(빼기를 마친 지금 첨부)를 갖고 있어야 한다.
 export function addFilesToRecord({noteId, places, batch, where = '기록', done = () => {}}, rt = window.KPTURuntime) {

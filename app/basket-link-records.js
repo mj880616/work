@@ -187,7 +187,7 @@ export const linkMenuFollower={get active(){return linkMenu?.active||null},follo
 // on the exact previous summary. [AI 요약] never saves and never replaces typed text without [이걸로 바꾸기]; any automatic
 // filler must send expected NULL, so a summary a person saved (non-NULL) makes it fail with SUMMARY_CHANGED instead of overwriting.
 const LINK_KINDS=['basket','note'];
-// RECATT-B(요청 #4422 ①): 수정 칸의 첨부(붙은 파일 보기·빼기·더하기)에 쓰는 부품은 수정 칸을 쓰는 화면이 열릴 때 미리 받아 둔다(칸을 열 때 늦게 끼어들지 않게).
+// RECATT-B(요청 4422번 ①): 수정 칸의 첨부(붙은 파일 보기·빼기·더하기)에 쓰는 부품은 수정 칸을 쓰는 화면이 열릴 때 미리 받아 둔다(칸을 열 때 늦게 끼어들지 않게).
 let fileMods=null,fileModsRun=null;
 const loadFileMods=()=>fileModsRun||(fileModsRun=Promise.all([import('./basket-upload.js'),import('./diary-data.js'),import('./basket-data.js')]).then(([upload,diary,data])=>(fileMods={upload,diary,data})).catch(()=>{fileModsRun=null;return null}));
 const FILE_ID=/^[A-Za-z0-9_-]{1,255}$/;
@@ -207,7 +207,7 @@ export function mountLinkSummaryEditor(host,{getRecord,getName=()=>'',isCurrent=
     void aiGate(state,form,record);
     void mountFiles(state,form,record);
   }
-  // RECATT-B(요청 #4422 ①): 기록에 붙은 첨부를 수정 칸에서 보고(작은 그림·이름 한 줄씩) 빼고 더한다. 바꾸기 = 빼기 + 더하기.
+  // RECATT-B(요청 4422번 ①): 기록에 붙은 첨부를 수정 칸에서 보고(작은 그림·이름 한 줄씩) 빼고 더한다. 바꾸기 = 빼기 + 더하기.
   // 빼기는 이 기록의 원본(업데이트·노트)의 첨부에서 떼어 낼 뿐 Drive 원본 파일과 조직·사업 자료에 넣어 둔 사본은 그대로 둔다(basket-data.js detachNoteFile — 노트 [빼기]와 같은 길).
   // [저장]을 눌러야 한 번에 반영되고 [취소]면 아무것도 바뀌지 않는다. 더한 파일은 저장 뒤 기록 입력칸과 같은 뒤 올리기(update-places.js addFilesToRecord)로 올라간다.
   async function mountFiles(state,form,record){

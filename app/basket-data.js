@@ -224,7 +224,7 @@ export async function readBasketNote(id, rt = window.KPTURuntime) {
 // The same owner-RLS PATCH as the other note writes: the row is read again and the PATCH only applies while it is still the
 // version read (updated_at — every attachment writer, basket-files included, moves it), so a file added meanwhile is never
 // dropped. Only attachments and updated_at are written; the other columns (metadata: pin, folder, …) are left as they are.
-// RECATT-B(요청 #4422): 기록 수정 칸의 첨부 [빼기]도 이 길 하나를 쓴다(새 저장 길 없음) — fileId는 하나 또는 여러 개, kind는 노트('note') 또는
+// RECATT-B(요청 4422번): 기록 수정 칸의 첨부 [빼기]도 이 길 하나를 쓴다(새 저장 길 없음) — fileId는 하나 또는 여러 개, kind는 노트('note') 또는
 // 업데이트('basket', 조직·사업 기록이 가리키는 원본). 소유자 RLS PATCH와 판 확인은 그대로이고 attachments·updated_at만 쓴다.
 export async function detachNoteFile(id, fileId, rt = window.KPTURuntime, now = new Date(), {kind = 'note'} = {}) {
   if (kind !== 'note' && kind !== 'basket') throw Object.assign(new Error('노트를 찾지 못했어요.'), {code:'note_missing'});
