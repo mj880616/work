@@ -99,4 +99,23 @@ test.describe('PC 1280', () => {
     await pick3(page);
     await expect(pop(page)).toBeHidden();
   });
+
+  // 흔들림 이슈 3905·4127·4255: 편집기에 처음 초점이 온 뒤 20ms 되돌리기 장치가 키를 누르고 떼는 사이에 오면(바쁜 컴퓨터) 키로 옮긴 커서가
+  // 누른 자리로 돌아가 고른 글이 없어졌다. 그 장치(초점 때 건 20ms 타이머)를 붙잡아 두었다가 Home 키를 떼기 직전에 돌려 그 순서를 정해 재현한다.
+  test('초점 직후 되돌리기 장치가 키 사이에 와도 키로 고른 글이 그대로이고 서식 창이 뜬다', async ({page}) => {
+    await page.goto(`${url}?doc=${encodeURIComponent(JSON.stringify(doc(p('가나다 라마바 사아자'))))}`);
+    await expect(page.locator('body')).toHaveAttribute('data-ready', '1');
+    await page.evaluate(() => {
+      const real = window.setTimeout; window.heldFocusFix = [];
+      window.setTimeout = (fn, ms, ...rest) => (ms === 20 && window.holdFocusFix ? (window.heldFocusFix.push(fn), 0) : real(fn, ms, ...rest));
+      window.addEventListener('keyup', () => { if (window.runAtKeyup) { window.runAtKeyup = false; window.heldFocusFix.splice(0).forEach(fn => fn()); } }, true);
+      window.holdFocusFix = true;
+    });
+    await page.locator('.ed-input p').first().click(); // 글 끝(누른 자리)에 커서
+    await page.evaluate(() => { window.holdFocusFix = false; window.runAtKeyup = true; });
+    expect(await page.evaluate(() => window.heldFocusFix.length)).toBe(1);
+    await pick3(page);
+    await expect(pop(page)).toBeVisible();
+    expect(await page.evaluate(() => getSelection().toString())).toBe('가나다');
+  });
 });

@@ -1111,7 +1111,23 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (!empty || ($from.parent.type !== N.record_line && $from.parent.type !== N.date_line) || $from.parentOffset !== 0 || $from.depth !== 1) return false;
     unchipAt(v, $from.before(1)); return true;
   }}});
-  const plugins = [recordGuard, subnoteGuard, recordKeys, noteLinkKeys, blockKeys, resizePlugin, pm.columnResizing({handleWidth: 6, cellMinWidth: 32, defaultCellMinWidth: 48, View: TableView}),
+  // 흔들림 이슈 3905·4127·4255(원인 — 사실): ProseMirror는 편집기에 처음 초점이 올 때 20ms 뒤 '브라우저 선택이 편집기가 아는 선택과 다르면 편집기 쪽으로
+  // 되돌리기'를 한다(크롬이 초점 때 선택을 엉뚱한 곳에 두는 것을 바로잡는 장치). 그 20ms 안에 키(Home·Shift+화살표)로 선택을 옮기면, 편집기가 그 선택을
+  // 읽기 전(selectionchange·키를 뗄 때 읽음)에 되돌리기가 먼저 와서 커서가 누른 자리로 돌아가고 고른 글이 없어졌다(서식 창이 뜨지 않음 — 키를 누르고 떼는
+  // 사이에 20ms가 지나면 매번 재현). 같은 장치를 여기서 하되, 초점 뒤 키를 누른 적이 있으면 되돌리지 않는다(사람이 키로 옮긴 선택이 맞다).
+  // 여기서 focused를 켜 두므로 뒤따르는 PM 기본 focus 처리(마지막 초점 시각 기록)는 자기 되돌리기를 다시 걸지 않는다.
+  let keysSinceFocus = 0;
+  const focusSettle = new pm.Plugin({props: {handleDOMEvents: {
+    keydown: () => { keysSinceFocus++; return false; },
+    focus: v => {
+      if (v.focused) return false;
+      v.domObserver.stop(); v.dom.classList.add('ProseMirror-focused'); v.domObserver.start(); v.focused = true;
+      const mark = keysSinceFocus;
+      setTimeout(() => { if (v.docView && v.hasFocus() && keysSinceFocus === mark && !v.domObserver.currentSelection.eq(v.domSelectionRange())) v.focus(); }, 20);
+      return false;
+    },
+  }}});
+  const plugins = [focusSettle, recordGuard, subnoteGuard, recordKeys, noteLinkKeys, blockKeys, resizePlugin, pm.columnResizing({handleWidth: 6, cellMinWidth: 32, defaultCellMinWidth: 48, View: TableView}),
     pm.history(), ...(shortcuts ? [pm.inputRules({rules: shortcutRules}), pm.keymap(shortcutKeys)] : []),
     pm.keymap(keys), pm.keymap(pm.baseKeymap), pm.gapCursor(), pm.tableEditing(), pastePlugin, endLinePlugin, foldLimit, rowsPlugin, gtaskDedupe(pm, N)];
   // 문서가 그림으로 시작하면 ProseMirror의 첫 선택이 그 그림(블록 선택)이 된다. 아직 아무도 누르지 않았는데 선택돼 있으면
