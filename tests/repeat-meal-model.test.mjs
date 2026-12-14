@@ -30,13 +30,9 @@ test('칸 고치기: 숫자는 범위 안으로, 빈칸 = 0, 이름 비우면 �
     [{name: '나', amount: '1개', kcal: 90, carb_g: 20, protein_g: 1, fat_g: 0}]);
 });
 
-test('최근 먹은 음식: 오늘 다른 끼니 것도 뜨고, 새것부터·이름 하나에 한 번, 지금 끼니에 이미 있는 건 빼고, 그날 뒤 기록은 안 봄', () => {
-  const list = [E('2026-10-01', 'meal', {slot: 'lunch', items: [{name: '가'}, {name: '나'}]}), E('2026-10-05', 'meal', {slot: 'dinner', items: [{name: '나'}, {name: '다'}]}),
-    E('2026-10-06', 'meal', {slot: 'breakfast', items: [{name: '아침빵'}]}, {created_at: '2026-10-06T00:30:00Z'}), E('2026-10-06', 'meal', {slot: 'lunch', items: [{name: '점심밥'}]}),
-    E('2026-10-07', 'meal', {slot: 'lunch', items: [{name: '내일'}]})];
-  assert.deepEqual(m.recentFoods(list, '2026-10-06').map(i => i.name), ['점심밥', '아침빵', '다', '나', '가'], '오늘 줄도 뜬다(새것부터), 내일 기록은 안 뜬다');
-  assert.deepEqual(m.recentFoods(list, '2026-10-06', 'lunch').map(i => i.name), ['아침빵', '다', '나', '가'], '지금 점심에 이미 있는 건 뺀다');
-  assert.deepEqual(m.recentFoods(list, '2026-10-06', 'dinner', 2).map(i => i.name), ['점심밥', '아침빵'], '개수 상한');
+test('최근 먹은 음식 계산은 없다(요청 MEALCHIP) — 칩 줄을 없애며 recentFoods·RECENT_FOODS도 지웠다', () => {
+  assert.equal(m.recentFoods, undefined);
+  assert.equal(m.RECENT_FOODS, undefined);
 });
 
 test('음주: 1잔 더하기는 같은 종류·단위에 합치고 맨 뒤로(= 지난번), 빼면 0이 되면 줄이 빠짐, 6종류·50 넘으면 null', () => {

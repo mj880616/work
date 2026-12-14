@@ -12,7 +12,7 @@
 // - 저장은 챙길 것마다 한 줄로 차례대로(연타해도 누른 수만큼, 순서 그대로). 지우기는 휴지통만.
 import {SLOTS, DRINK_TYPES, DRINK_UNITS, MEAL_ITEMS_MAX, MEAL_PHOTOS_MAX, slotByHour, slotName, foodName, itemFromRef, cleanItems, editItem,
   amountOptions, parseAmount, amountText, AMOUNT_N_MAX, dedupeItems, slotTotalText, drinkRetag, nextDrinkUnit,
-  mealTotals, totalText, recentFoods, weekMeal, fmtInt, fmtCount, drinkTypeName, drinkUnitName, drinkText, lastDrink, unitFor, drinkAdd,
+  mealTotals, totalText, weekMeal, fmtInt, fmtCount, drinkTypeName, drinkUnitName, drinkText, lastDrink, unitFor, drinkAdd,
   weekDrink, weekDrinkText, chipExtraMd, goalProgress, hasGoal, goalPartText, goalBar, weekMealText, photoRefs, photoWithout, photoValue} from './repeat-meal-model.mjs';
 import {mealGoalOf} from './repeat-model.mjs';
 import {picsHtml, keepEach, phoneIds, openPics, mountPics} from './repeat-meal-photos.js'; // MEALPHOTO(요청 4344): 식사 사진 남기기·그리기·크게 보기
@@ -214,13 +214,11 @@ export function createMealDrink(ctx) {
   function mealHtml(t, day) {
     const s = st(t.id), today = of(t.id, day), mine = today.filter(e => e.data?.slot === s.slot);
     const seg = `<span class="ds-seg ds-seg-sm" role="group" aria-label="끼니">${SLOTS.map(x => `<button type="button" class="ds-seg-btn" data-meal-slot="${x.id}" aria-pressed="${s.slot === x.id}">${x.name}${today.some(e => e.data?.slot === x.id && e.data.items?.length) ? '<span class="hrp-dot" aria-label="기록 있음"></span>' : ''}</button>`).join('')}</span>`;
-    const recent = recentFoods(hist(t.id), day, s.slot);
-    const chips = recent.length ? `<div class="hrp-ex-chips" role="group" aria-label="최근 먹은 음식">${recent.map((it, i) => `<button type="button" class="ds-chip" data-meal-recent="${i}">${esc(it.name)}</button>`).join('')}</div>` : '';
     const waiting = wait && wait.trackId === t.id && wait.day === day && wait.slot === s.slot
       ? `<div class="hrp-meal-wait" data-meal-wait aria-busy="true">${wait.urls.map(u => `<img class="hrp-meal-thumb" src="${esc(u)}" alt="">`).join('')}<span>사진으로 계산 중…</span></div>` : '';
     const find = `<div class="hrp-meal-find"><input type="search" class="hrp-meal-q" data-meal-q enterkeyhint="done" maxlength="20" value="${esc(s.q)}" placeholder="음식 찾기" aria-label="음식 찾기" autocomplete="off"><div class="hrp-meal-res" data-meal-results>${resultsHtml(s)}</div></div>`;
     return `<div class="hrp-ex-row">${seg}<button type="button" class="icon-btn" data-meal-photo aria-label="사진" title="사진"${wait ? ' disabled' : ''}>${iconSvg('camera', {size: 16})}</button><input type="file" accept="image/*" multiple hidden data-meal-file></div>`
-      + chips + mine.map(mealEntryHtml).join('') + waiting
+      + mine.map(mealEntryHtml).join('') + waiting
       + `<div class="hrp-meal-e-foot"><button type="button" class="row-act" data-meal-add>+ 항목</button></div>` + find
       + `<p class="hrp-meal-total" data-meal-slot-total>${esc(slotTotalText(s.slot, today))}</p>`
       + dayTotalHtml(t, today);
@@ -569,7 +567,6 @@ export function createMealDrink(ctx) {
     if (b.matches('[data-meal-pend-x]')) { dropPend(t, b.dataset.mealPendX, +b.dataset.pendI); return true; }
     if (b.matches('[data-meal-save]')) { void save(t, b.dataset.mealSave); return true; }
     if (b.matches('[data-meal-add]')) { blankAdd(t, day, MEAL_BLANK_NAME); return true; }
-    if (b.matches('[data-meal-recent]')) { const it = recentFoods(hist(t.id), day, st(t.id).slot)[+b.dataset.mealRecent]; if (it) addMealItem(t, day, {...it}); return true; }
     if (b.matches('[data-meal-ref]')) { const r = s.results?.[+b.dataset.mealRef]; if (r) addMealItem(t, day, itemFromRef(r)); return true; }
     if (b.matches('[data-meal-own]')) { const name = foodName(s.q); if (name) blankAdd(t, day, name); return true; }
     if (b.matches('[data-meal-swap]')) {

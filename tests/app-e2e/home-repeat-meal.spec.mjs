@@ -129,10 +129,13 @@ test('412: 식사 — 음식 찾기(참고 표) = 1인분 숫자 그대로 한 �
   await meal(page).locator('[data-meal-q]').press('Enter');
   await expect(meal(page).locator('[data-meal-item]')).toHaveCount(2);
   await expect.poll(() => f.state.entries.filter(e => e.day === TODAY && e.kind === 'meal').map(e => e.data.items.map(i => i.name))).toEqual([['가상 볶음밥', '가상 샐러드']]);
-  // 최근 음식 칩(지난 기록) = 그때 숫자 그대로.
+  // 최근 음식 칩 줄은 없다(요청 MEALCHIP: 사용자 결정 '없애자'). 지난 기록이 있어도 끼니 단추 아래에 칩이 뜨지 않는다.
   await meal(page).locator('[data-meal-slot="snack"]').click();
-  await meal(page).locator('[data-meal-recent]', { hasText: '가상 국수' }).click();
-  await expect.poll(() => f.state.entries.filter(e => e.day === TODAY && e.data.slot === 'snack').map(e => e.data.items[0].kcal)).toEqual([480]);
+  await expect(meal(page).locator('[data-meal-recent]')).toHaveCount(0);
+  await expect(meal(page).locator('[aria-label="최근 먹은 음식"]')).toHaveCount(0);
+  await meal(page).locator('[data-meal-q]').fill('가상 간식');
+  await meal(page).locator('[data-meal-q]').press('Enter');
+  await expect.poll(() => f.state.entries.filter(e => e.day === TODAY && e.data.slot === 'snack').map(e => e.data.items[0].name)).toEqual(['가상 간식']);
   // 마지막 줄 ✕ = 줄과 묶음이 함께 휴지통(지우기 요청 없음) + [되돌리기]. [삭제] 글 단추는 없다.
   await expect(meal(page).locator('[data-meal-trash]')).toHaveCount(0);
   await meal(page).locator('[data-meal-item="0"] [data-meal-del]').click();

@@ -307,18 +307,18 @@ for (const [width, height] of [[360, 800], [412, 915], [1280, 900]]) {
   });
 }
 
-test('412: 최근 음식 칩 — 오늘 다른 끼니에 넣은 것도 뜨고, 지금 끼니에 이미 있는 것은 빠진다', async ({ page }) => {
+test('412: 최근 음식 칩 줄은 없다 — 지난 기록·오늘 다른 끼니 기록이 있어도 끼니 단추 아래에 칩이 뜨지 않는다', async ({ page }) => {
   const f = await boot(page, 412, 915, { entries: [
     E('e1', 'm', TODAY, 'meal', { slot: 'breakfast', items: [{ name: '가상 토스트', amount: '1인분', kcal: 300, carb_g: 40, protein_g: 8, fat_g: 9 }] }),
     E('e2', 'm', '2026-10-05', 'meal', { slot: 'dinner', items: [{ name: '가상 국수', amount: '1인분', kcal: 480, carb_g: 80, protein_g: 12, fat_g: 6 }] }),
   ] });
   await chip(page, '식사').click();
-  await meal(page).locator('[data-meal-slot="lunch"]').click();
-  await expect(meal(page).locator('[data-meal-recent]')).toHaveText(['가상 토스트', '가상 국수']); // 오늘 아침 것이 어제 것보다 앞
-  await meal(page).locator('[data-meal-slot="breakfast"]').click();
-  await expect(meal(page).locator('[data-meal-recent]')).toHaveText(['가상 국수']); // 아침에 이미 있는 토스트는 빠진다
-  await meal(page).locator('[data-meal-slot="lunch"]').click();
-  await meal(page).locator('[data-meal-recent]', { hasText: '가상 토스트' }).click();
-  await expect.poll(() => f.state.entries.filter(e => e.day === TODAY && e.data.slot === 'lunch').map(e => e.data.items[0].kcal)).toEqual([300]);
+  for (const slot of ['lunch', 'breakfast']) {
+    await meal(page).locator(`[data-meal-slot="${slot}"]`).click();
+    await expect(meal(page).locator('[data-meal-recent]')).toHaveCount(0);
+    await expect(meal(page).locator('[aria-label="최근 먹은 음식"]')).toHaveCount(0);
+  }
+  await expect(meal(page).locator('[data-meal-find], .hrp-meal-find')).toHaveCount(1); // 음식 찾기는 그대로
+  await expect(meal(page).locator('[data-meal-add]')).toHaveCount(1); // + 항목도 그대로
   expect(f.errors).toEqual([]);
 });
