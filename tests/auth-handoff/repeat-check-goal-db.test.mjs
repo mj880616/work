@@ -56,7 +56,7 @@ test('repeat check goal db: plan, dry-run, apply, check goal, meal goal unchange
   const meal=await track(owner,WS_A,'식사','meal');
   const walk=await track(owner,WS_A,'걷기','check','daily',{number_unit:'보'});
   const plain=await track(owner,WS_A,'독서','check','daily');
-  const sets=await track(owner,WS_A,'웨이트','sets','weekly_n');
+  const sets=await track(owner,WS_A,'웨이트','sets','log');
   await setFields(owner,meal,{goal:{kcal:2000}}); // 앞 판 식사 목표 — 적용 뒤에도 그대로여야 한다
   const before=(await pool.query(snapshot)).rows,beforeCheck=await readOnly(precheck);
 
