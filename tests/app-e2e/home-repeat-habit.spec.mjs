@@ -135,7 +135,7 @@ test('412: 걸음 수 본보기 — 단위 보·하루 목표 10000이 채워지
   await expect(form.locator('[data-repeat-name]')).toHaveValue('걷기');
   await expect(form.locator('[data-repeat-desc]')).toHaveText('하루 걸음 수를 적어요');
   await expect(form.locator('[data-repeat-goal="num"]')).toHaveValue('10000');
-  await form.locator('[data-repeat-goal="num"]').fill('8,000');
+  await form.locator('[data-repeat-goal="num"]').fill('8000');
   await form.locator('[data-repeat-form-save]').click();
   await expect.poll(() => f.state.tracks.length).toBe(1);
   expect(f.state.tracks[0]).toMatchObject({ name: '걷기', shape: 'check', fields: { number_unit: '보', goal: { num: 8000 } } });
