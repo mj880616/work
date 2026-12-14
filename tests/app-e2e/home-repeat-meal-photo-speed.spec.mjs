@@ -34,6 +34,8 @@ function jpegSize(buf) {
 }
 const jpegOf = buf => { const a = buf.indexOf(Buffer.from([0xff, 0xd8, 0xff])), b = buf.lastIndexOf(Buffer.from([0xff, 0xd9])); return buf.subarray(a, b + 2); };
 const PNG = bigPng(1, 1);
+// 올리기 요청 몸통(multipart)의 파일 이름 IMG_MEAL_<n>.jpg → 고른 차례 n(못 찾으면 0).
+const photoNo = req => Number(/filename="IMG_MEAL_(\d+)\./.exec(req.postDataBuffer()?.toString('latin1') || '')?.[1] || 0);
 const file = (n, buffer = PNG) => ({ name: `IMG_MEAL_${n}.png`, mimeType: 'image/png', buffer });
 
 async function boot(page, { width = 412, height = 915, ai, upload = null, phone = null } = {}) {
@@ -121,7 +123,9 @@ test('412: 사진 저장 실패 → 그 칸에 [다시](식사 기록은 남음)
 
 test('412: 사진 4장 — 하루 기록 길로 2~3장 함께 올리고(늦게 끝나도) 가리키기는 고른 순서 그대로', async ({ page }) => {
   // 앞 사진일수록 늦게 끝나게: 끝난 차례와 고른 차례가 다르다.
-  const f = await boot(page, { upload: async n => ({ ms: [600, 400, 200, 50][n - 1] ?? 0 }) });
+  // STAB113b(main 깨짐 #4458): 늦추기는 받은 차례(n)가 아니라 보낸 사진 이름(IMG_MEAL_<고른 차례>)으로 정한다 — 함께 올리면 장마다 작은 사본을 따로 만들어
+  // 요청이 서버에 닿는 차례가 고른 차례와 다를 수 있다(바쁜 기기에서 2번 사진 요청이 먼저 닿으면 600ms가 2번에 걸려 1번이 drv_3이 됐다).
+  const f = await boot(page, { upload: async (n, req) => ({ ms: [600, 400, 200, 50][photoNo(req) - 1] ?? 0 }) });
   await meal(page).locator('[data-meal-file]').setInputFiles([1, 2, 3, 4].map(n => file(n)));
   await expect(meal(page).locator('[data-meal-item]')).toHaveCount(1);
   await expect(meal(page).locator('[data-meal-pic]')).toHaveCount(4, { timeout: 10000 });
