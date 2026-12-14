@@ -46,7 +46,7 @@ async function readEvents(rt, now) {
   return data.events.map(e => ({...e, calendarName: names.get(e.calendarId) ?? ''}));
 }
 async function readTasks(rt) {
-  const data = await rt.api('/functions/v1/google-tasks?action=tasks');
+  const data = await rt.api('/functions/v1/google-tasks?action=tasks&pending_scope=all');
   return Array.isArray(data?.tasks) && !data?.needs_reconnect && !data?.error ? data.tasks : [];
 }
 
