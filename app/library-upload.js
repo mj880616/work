@@ -60,7 +60,7 @@ import {createAnchoredMenu,moveMenuTrigger} from './anchored-menu.js';
 import {notify,NOTICE_UNDO_MS,askConfirm,askActions,recordUndo,dropUndo} from './small-notice.js';
 // UI-알림창정리(자료실): 파일 열기·내려받기·Drive 열기 실패는 브라우저 기본 알림창 대신 위쪽 작은 알림(오류 5초).
 const luErrorNotice=message=>notify(message,{error:true});
-import {takeLibraryDocumentRequest,takeLibrarySelectionRequest} from './basket-library-send.js';
+import {takeLibraryDocumentRequest,takeLibrarySelectionRequest,takeLibraryFolderRequest} from './basket-library-send.js';
 import {isHwpName,requestHwpEdit} from './hwp-drive.js';
 import {pressFile,downloadFile,openInDrive,canOpenInDrive,fileAttrs,driveOpenUrl} from './file-actions.js';
 import {registerScreenFind,refreshScreenFind,toolsBox,findFor} from './screen-find.js'; // S70-54 UI-검색창하나로
@@ -2457,7 +2457,9 @@ function luSelectRequested(){
   const miss=ids.length-have.length;if(miss)luFolderStatus(`${miss}개는 업무 자료 목록에 없어 선택하지 못했어요.`,true);
   return true;
 }
-function luRevealRequested(){if(luSelectRequested())return;const id=takeLibraryDocumentRequest();if(!id||window.KPTURouter?.current!=='library')return;const doc=luDocuments.find(d=>d.id===id);if(!doc)return;const find=()=>document.querySelector(`#documentList [data-lu-document="${CSS.escape(id)}"]`);let row=find();if(!row){const project=document.querySelector('#documentProject');luQuery='';refreshScreenFind();if(project)project.value='all';luCategoryOff=new Set();luViewHold=true;luOrganization=null;luRenderLibrary();row=find()}if(!row||!row.checkVisibility?.()){luRevealInTree(id);row=find()}if(row){row.scrollIntoView({block:'center'});row.focus({preventScroll:true})}}
+// WORKNOTE PR-2: 노트 화면 [업무 자료에서 열기]가 넘긴 폴더로 들어간다(주소 ?folder=와 같은 길 luApplyPlaceFolder 하나).
+function luFolderRequested(){const id=takeLibraryFolderRequest();if(!id||window.KPTURouter?.current!=='library')return false;luPlaceFolder=id;luApplyPlaceFolder();luRenderLibrary();return true}
+function luRevealRequested(){if(luFolderRequested())return;if(luSelectRequested())return;const id=takeLibraryDocumentRequest();if(!id||window.KPTURouter?.current!=='library')return;const doc=luDocuments.find(d=>d.id===id);if(!doc)return;const find=()=>document.querySelector(`#documentList [data-lu-document="${CSS.escape(id)}"]`);let row=find();if(!row){const project=document.querySelector('#documentProject');luQuery='';refreshScreenFind();if(project)project.value='all';luCategoryOff=new Set();luViewHold=true;luOrganization=null;luRenderLibrary();row=find()}if(!row||!row.checkVisibility?.()){luRevealInTree(id);row=find()}if(row){row.scrollIntoView({block:'center'});row.focus({preventScroll:true})}}
 // UI-PC자료실 B안: 이름이 잘린 줄에만 ⋯ 왼쪽 작은 펼치기 버튼. 누르면 그 줄만 전체 이름을 펼치고(다시 누르면 접기), 자료는 열지 않는다.
 // 잘림 여부는 그린 뒤와 목록 폭이 바뀔 때 다시 잰다. 펼친 줄의 버튼은 접을 수 있게 남긴다.
 const luTruncated=el=>!!el&&(el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1);
