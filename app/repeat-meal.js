@@ -214,7 +214,7 @@ export function createMealDrink(ctx) {
   function mealHtml(t, day) {
     const s = st(t.id), today = of(t.id, day), mine = today.filter(e => e.data?.slot === s.slot);
     const seg = `<span class="ds-seg ds-seg-sm" role="group" aria-label="끼니">${SLOTS.map(x => `<button type="button" class="ds-seg-btn" data-meal-slot="${x.id}" aria-pressed="${s.slot === x.id}">${x.name}${today.some(e => e.data?.slot === x.id && e.data.items?.length) ? '<span class="hrp-dot" aria-label="기록 있음"></span>' : ''}</button>`).join('')}</span>`;
-    const recent = recentFoods(hist(t.id), day);
+    const recent = recentFoods(hist(t.id), day, s.slot);
     const chips = recent.length ? `<div class="hrp-ex-chips" role="group" aria-label="최근 먹은 음식">${recent.map((it, i) => `<button type="button" class="ds-chip" data-meal-recent="${i}">${esc(it.name)}</button>`).join('')}</div>` : '';
     const waiting = wait && wait.trackId === t.id && wait.day === day && wait.slot === s.slot
       ? `<div class="hrp-meal-wait" data-meal-wait aria-busy="true">${wait.urls.map(u => `<img class="hrp-meal-thumb" src="${esc(u)}" alt="">`).join('')}<span>사진으로 계산 중…</span></div>` : '';
@@ -230,7 +230,7 @@ export function createMealDrink(ctx) {
   function dayTotalInner(t, list) {
     const tot = mealTotals(list), goal = mealGoalOf(t);
     if (!hasGoal(goal)) return esc(`오늘 ${totalText(tot)}`);
-    return '오늘 ' + goalProgress(tot, goal).map(p => `<span class="hrp-goal" data-goal-k="${p.key}"${p.over ? ' data-over title="목표 넘김"' : ''}>${esc(goalPartText(p))}${p.goal ? `<i class="hrp-goal-bar" style="--hrp-goal:${goalBar(p.pct)}%" aria-hidden="true"></i>` : ''}</span>`).join(' · ');
+    return '오늘 ' + goalProgress(tot, goal).map(p => `<span class="hrp-meal-goal-k" data-goal-k="${p.key}"${p.over ? ' data-over title="목표 넘김"' : ''}>${esc(goalPartText(p))}${p.goal ? `<i class="hrp-meal-goal-bar" style="--hrp-goal:${goalBar(p.pct)}%" aria-hidden="true"></i>` : ''}</span>`).join(' · ');
   }
   function dayTotalHtml(t, list) {
     const goal = hasGoal(mealGoalOf(t));
@@ -569,7 +569,7 @@ export function createMealDrink(ctx) {
     if (b.matches('[data-meal-pend-x]')) { dropPend(t, b.dataset.mealPendX, +b.dataset.pendI); return true; }
     if (b.matches('[data-meal-save]')) { void save(t, b.dataset.mealSave); return true; }
     if (b.matches('[data-meal-add]')) { blankAdd(t, day, MEAL_BLANK_NAME); return true; }
-    if (b.matches('[data-meal-recent]')) { const it = recentFoods(hist(t.id), day)[+b.dataset.mealRecent]; if (it) addMealItem(t, day, {...it}); return true; }
+    if (b.matches('[data-meal-recent]')) { const it = recentFoods(hist(t.id), day, st(t.id).slot)[+b.dataset.mealRecent]; if (it) addMealItem(t, day, {...it}); return true; }
     if (b.matches('[data-meal-ref]')) { const r = s.results?.[+b.dataset.mealRef]; if (r) addMealItem(t, day, itemFromRef(r)); return true; }
     if (b.matches('[data-meal-own]')) { const name = foodName(s.q); if (name) blankAdd(t, day, name); return true; }
     if (b.matches('[data-meal-swap]')) {

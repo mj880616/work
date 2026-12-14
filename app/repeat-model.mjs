@@ -10,6 +10,8 @@ export const SHAPES = Object.freeze([
 // 만들기 칸 본보기(요청 4312): 고르면 이름·기록 방식(서버 값 shape)·자주가 채워지고, 그 방식의 한 줄 설명만 보인다. '직접 만들기'만 방식을 직접 고른다.
 export const PRESETS = Object.freeze([
   Object.freeze({id: 'walk', name: '걷기·달리기', title: '걷기', shape: 'distance'}),
+  // 요청 4424: 걸음 수 본보기 = 했음 줄 숫자 칸(단위 '보') + 하루 목표(fields.goal.num, 서버 20261214150000). 새 저장소 없음.
+  Object.freeze({id: 'steps', name: '걸음 수', title: '걷기', shape: 'check', desc: '하루 걸음 수를 적어요', fields: Object.freeze({number_unit: '보', goal: Object.freeze({num: 10000})})}),
   Object.freeze({id: 'strength', name: '근력 운동', title: '근력 운동', shape: 'sets'}),
   Object.freeze({id: 'meal', name: '식사', title: '식사', shape: 'meal'}),
   Object.freeze({id: 'drink', name: '음주', title: '음주', shape: 'drink'}),
@@ -163,6 +165,23 @@ export function mealGoalOf(track) {
   return got.goal || null;
 }
 
+// ---- 요청 4424: 숫자 칸(했음 줄 number_unit)이 있는 '했다·안 했다' 습관의 하루 목표(예: 걸음 10,000보). 저장 자리 = 기존 fields.goal 의 num 하나. ----
+export const CHECK_GOAL_MAX = 1000000;
+export function cleanCheckGoal(raw) {
+  const v = raw?.num;
+  if (v === '' || v == null) return {goal: null};
+  const n = typeof v === 'number' ? v : Number(String(v).replace(/,/g, '').trim());
+  if (!Number.isFinite(n) || n < 1 || n > CHECK_GOAL_MAX) return {error: `하루 목표는 1~${CHECK_GOAL_MAX.toLocaleString('ko-KR')}로 넣어 주세요.`};
+  return {goal: {num: Math.round(n * 10) / 10}};
+}
+// 저장된 목표 읽기(숫자 칸이 있는 했다·안 했다 습관만). 없으면 null.
+export function checkGoalOf(track) {
+  if (track?.shape !== 'check' || !track?.fields || !('number_unit' in track.fields)) return null;
+  const g = track.fields.goal;
+  if (!g || typeof g !== 'object' || Array.isArray(g) || typeof g.num !== 'number') return null;
+  return cleanCheckGoal({num: g.num}).goal?.num ?? null;
+}
+
 export function trackDraft({name, shape = 'check', cadence, perWeek, weekdays, fields}) {
   const nm = String(name ?? '').replace(/\s+/g, ' ').trim();
   if (!nm) return {error: '이름을 적어 주세요.'};
@@ -193,6 +212,11 @@ export function trackDraft({name, shape = 'check', cadence, perWeek, weekdays, f
       else f[k] = true;
     }
     if (Object.keys(f).length > FIELDS_MAX) return {error: `기록 칸은 ${FIELDS_MAX}개까지예요.`};
+    if ('number_unit' in f && fields.goal) { // 하루 목표는 숫자 칸이 있을 때만(서버 검사와 같다)
+      const g = cleanCheckGoal(fields.goal);
+      if (g.error) return {error: g.error};
+      if (g.goal) f.goal = g.goal;
+    }
     out.fields = f;
   }
   return {value: out};

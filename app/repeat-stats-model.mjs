@@ -2,7 +2,7 @@
 // 습관마다 '볼 숫자'(metric) 목록 → 이번 주·지난주·30일 값 + 최근 14일 막대 + 목표 대비 %.
 // 입력은 화면이 이미 읽어 둔 서버 기록뿐이다: 했음 줄(done: Set<day>, checks: Map<day,{num,minutes}>)과 기록 줄(entries).
 // 날짜는 서울 날짜 글자 'YYYY-MM-DD', 주는 월요일 시작(repeat-model.mjs). 새 모양(걷기 등)은 metricsOf·goalOf에 한 칸만 더하면 같은 카드에 들어간다.
-import {addDays, weekStartOf, mealGoalOf} from './repeat-model.mjs';
+import {addDays, weekStartOf, mealGoalOf, checkGoalOf} from './repeat-model.mjs';
 
 export const BAR_DAYS = 14;
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -56,7 +56,8 @@ export function metricsOf(track, {swimOnly = false} = {}) {
       const f = track?.fields || {}, out = [{...DAYS}];
       if ('number_unit' in f) {
         const unit = typeof f.number_unit === 'string' ? f.number_unit : '';
-        out.push({id: 'num', name: unit || '숫자', agg: 'sum', fmt: 'one', unit, day: (c, d) => { const k = c.checks.get(d); return k && k.num != null && k.num !== '' ? num(k.num) : null; }});
+        out.push({id: 'num', name: unit || '숫자', agg: checkGoalOf(track) ? 'avg' : 'sum', // 목표가 있으면 '하루 평균'(목표는 하루 기준, 합계엔 목표 대비를 만들지 않는다)
+           fmt: unit === '보' ? 'int' : 'one', unit, day: (c, d) => { const k = c.checks.get(d); return k && k.num != null && k.num !== '' ? num(k.num) : null; }});
       }
       if ('minutes' in f) out.push({id: 'minutes', name: '시간', agg: 'sum', fmt: 'min', unit: '', day: (c, d) => { const k = c.checks.get(d); return k && k.minutes != null ? num(k.minutes) * 60 : null; }});
       return out;
@@ -68,6 +69,7 @@ export function metricById(track, id, opts) { const list = metricsOf(track, opts
 // 숫자 목표(하루 기준). 지금은 식사(fields.goal)만 — 걷기 등 새 카드도 같은 모양({지표 id: 숫자})으로 여기 한 곳에 더한다.
 export function goalOf(track, metricId) {
   if (track?.shape === 'meal') { const v = Number(mealGoalOf(track)?.[metricId]); return v > 0 ? v : null; }
+  if (track?.shape === 'check' && metricId === 'num') return checkGoalOf(track); // 요청 4424: 걸음 수 같은 숫자 칸의 하루 목표
   return null;
 }
 
