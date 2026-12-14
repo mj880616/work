@@ -82,9 +82,9 @@ for(const width of [1280,1440])test(`PC ${width}: 3단 — 왼쪽 회의 종류 
   await expect(page.locator('#meetingList :is([data-meeting-add],.mcol-scroller,.mcol-docs)')).toHaveCount(0);
   await expect(detail(page)).not.toContainText('회의자료');
   await expect(result(page)).toHaveAttribute('data-meeting-result','rail-6');
-  // 오른쪽에 회의자료(이름·크기)·특이사항이 결과 창처럼 보인다. 자료가 없는 차수는 "회의자료가 없습니다."
+  // 오른쪽에 회의자료(이름·크기)가 결과 창처럼 보인다(회의록 전문 칸은 없다). 자료가 없는 차수는 "회의자료가 없습니다."
   await expect(result(page).locator('#mrdMaterials .mrd-file-row')).toHaveCount(2);await expect(result(page).locator('#mrdMaterials .mrd-file-row').first()).toContainText('궤도 자료 1');
-  await expect(result(page).locator('#mrdSpecial')).toHaveText('가상 특이사항');
+  await expect(result(page).locator('#mrdSpecialSection')).toBeHidden(); // MTGFULL111: [회의] 칸의 notes(회의록 전문)는 그리지 않는다
   // 차수를 고르면 오른쪽만 바뀐다(창 없이).
   await round(page,'rail-5').click();
   await expect(round(page,'rail-5')).toHaveAttribute('aria-current','true');await expect(round(page,'rail-6')).not.toHaveAttribute('aria-current','true');

@@ -25,6 +25,9 @@
 
 #wdUpdates .basket-link-record{min-width:0;max-width:100%;box-sizing:border-box;padding:9px;margin-top:7px;border:1px solid var(--kptu-border);border-radius:var(--kptu-radius-md);background:var(--kptu-surface-subtle)}
 #wdUpdates .basket-link-record small{color:var(--kptu-muted)}
+/* RECATT-A: 올리는 중 줄 — 실제 기록 줄과 같은 틀, 아래에 작은 상태 줄(막대·%는 공용 .up-inline) */
+#wdUpdates .wd-pend-state{display:flex;align-items:center;gap:6px;margin-top:2px;min-height:var(--ds-compact-height-sm);color:var(--kptu-muted);font-size:var(--ds-text-meta)}
+#wdUpdates .wd-pend[data-state="failed"] .wd-pend-state{color:var(--kptu-danger,var(--kptu-muted))}
 #wdUpdates .basket-link-record p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;margin:0}
 #wdUpdates .basket-link-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 /* BUG-바구니연결해제: the line opens the note; ⋯ (44px) holds the record's actions. */

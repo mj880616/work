@@ -91,13 +91,106 @@ export function createLibraryNotes({api, esc, workspace, render, folders, rt = g
   }
   const rowEl = id => [...document.querySelectorAll('#documentList [data-lu-note]')].find(x => x.dataset.luNote === id) || null;
 
-  // 열기: 업무 자료 화면 위 노트 창(note-window.js, 아래 openWorkNote). 닫으면 그 자리(목록은 그대로, 저장했으면 줄만 다시 그림).
-  async function open(id) {
+  // 수정: 업무 자료 화면 위 노트 큰 창(공용 openWorkNote, note-window.js) — 읽기 화면의 [수정]이 연다(요청 4420: 칸 안에 편집기를 따로 만들지 않고 지금 쓰는 편집 창 그대로).
+  // 닫으면 그 자리(저장했으면 줄과 읽기 화면을 다시 그림).
+  async function openEditor(id) {
     if (!byNote(id)) return;
     const back = rowEl(id);
     await openWorkNote(id, {rt, onMissing: async () => { await load(); render(); },
       onSaved: saved => { const n = byNote(id); if (n) Object.assign(n, {title: saved.title, updated_at: saved.updated_at}); },
-      onClose: ({saved} = {}) => { if (saved) render(); const el = rowEl(id) || back; if (el?.isConnected) el.focus({preventScroll: true}); }});
+      onClose: ({saved} = {}) => { if (saved) { render(); if (reading?.id === id) void paintReading(); } const el = reading?.id === id ? readEl : rowEl(id) || back; if (el?.isConnected) el.focus({preventScroll: true}); }});
+  }
+
+  // 읽기(요청 4420 LIBNOTE, 승인 시안 docs/design/approved/libnote-open-in-pane.md): 노트를 누르면 오른쪽 내용 칸(두 칸이면 누른 칸, 폰은 그 자리 전체)이 그 노트 읽기 화면으로 바뀐다.
+  // 칸을 바꾸는 일은 library-upload.js 그리기 끝에서 placeRead(box)를 부르는 한 곳 — 목록을 다시 그려도 이 읽기 칸(readEl)은 그대로 다시 얹는다(스크롤·읽던 자리 유지).
+  // 길 '업무 자료 › 폴더 › 노트 제목', [‹]·Esc·브라우저 뒤로가기(라우터 한 겹) = 그 폴더 내용으로. 잠긴 노트·삭제된 노트는 바로 닫는다.
+  let reading = null, readEl = null, readLayer = null, readSeq = 0;
+  const crumbOf = id => {
+    const n = byNote(id), names = [];
+    let f = (folders() || []).find(x => x.id === libFolderOf(id)), guard = 0;
+    while (f && guard++ < 120) { names.unshift(String(f.name || '')); f = f.parent_id ? (folders() || []).find(x => x.id === f.parent_id) : null; }
+    return ['업무 자료', ...names, String(n?.title || '노트')];
+  };
+  async function paintReading() {
+    if (!reading || !readEl) return;
+    const id = reading.id, seq = ++readSeq;
+    try {
+      const [data, view] = await Promise.all([import('./basket-data.js'), import('./library-note-read.js')]);
+      const cur = await data.readNoteDoc(id, rt);
+      if (!reading || reading.id !== id || seq !== readSeq) return;
+      if (!cur) { notify('노트를 찾지 못했어요. 이미 삭제됐을 수 있어요.', {error: true, record: false}); closeRead(); await load(); render(); return; }
+      if (lock.noteHidden(cur)) { closeRead(); lock.askHere?.({title: '잠김'}); return; }
+      reading.note = cur;
+      view.paintNoteRead(readEl, cur, {rt, esc, isCurrent: () => !!reading && reading.id === id && readEl.isConnected});
+      const title = readEl.querySelector('.lu-nr-crumb-i:last-child'); if (title) title.textContent = String(cur.title || '노트');
+    } catch { if (reading?.id === id) { notify('노트를 열지 못했어요. 다시 시도해 주세요.', {error: true, record: false}); closeRead(); } }
+  }
+  // 열기(RC5-01): 제목·본문까지 받은 뒤에야 읽기 틀을 세운다 — 빈 틀이 먼저 서고 나중에 채워지는 일이 없다(늦은 덮어쓰기·setTimeout 없음).
+  // 받는 동안에는 목록이 그대로 있고, 받은 뒤 틀을 채워 칸에 한 번에 얹는다. 받는 중에 같은 노트를 또 누르면 무시한다.
+  let readPending = null;
+  async function openRead(id, anchor = null) {
+    if (!byNote(id)) return;
+    if (reading?.id === id) { readEl?.focus({preventScroll: true}); return; }
+    if (readPending === id) return;
+    readPending = id;
+    const seq = ++readSeq, back = anchor?.isConnected ? anchor : rowEl(id), scroll = globalThis.window?.scrollY || 0;
+    try {
+      const [data, view] = await Promise.all([import('./basket-data.js'), import('./library-note-read.js')]);
+      if (!byNote(id)) return;
+      if (lock.noteHidden(byNote(id))) { lock.askHere?.({title: '잠김'}); return; }
+      const cur = await data.readNoteDoc(id, rt);
+      if (seq !== readSeq) return; // 받는 사이 다른 노트를 열었거나 닫았다
+      if (!cur) { notify('노트를 찾지 못했어요. 이미 삭제됐을 수 있어요.', {error: true, record: false}); await load(); render(); return; }
+      if (lock.noteHidden(cur)) { lock.askHere?.({title: '잠김'}); return; }
+      if (reading) closeRead({keepLayer: true});
+      reading = {id, note: cur, focusNow: true, scroll, back, pane: Number(back?.closest?.('[data-lu-pane-i]')?.dataset.luPaneI ?? -1), folder: libFolderOf(id)};
+      const host = document.createElement('div');
+      host.innerHTML = view.noteReadShell({esc, crumb: crumbOf(id)});
+      const inner = host.firstElementChild;
+      readEl = inner; // 칸에 얹는 것은 읽기 틀 하나
+      view.paintNoteRead(inner, cur, {rt, esc, isCurrent: () => !!reading && reading.id === id && readEl === inner});
+      const title = inner.querySelector('.lu-nr-crumb-i:last-child'); if (title) title.textContent = String(cur.title || '노트');
+      inner.addEventListener('click', e => {
+        if (e.target.closest('[data-lu-nr-back]')) { e.preventDefault(); closeRead({focus: true}); return; }
+        if (e.target.closest('[data-lu-nr-edit]')) { e.preventDefault(); void openEditor(reading?.id); }
+      });
+      inner.addEventListener('keydown', e => {
+        if (e.key !== 'Escape' || e.defaultPrevented || e.target.closest?.('input,textarea,select,[contenteditable="true"]')) return;
+        e.preventDefault(); e.stopPropagation(); closeRead({focus: true});
+      });
+      if (globalThis.window?.KPTURouter?.current === 'library') readLayer = window.KPTURouter?.layer?.open('library-note-read', {reopen: () => void openRead(id), close: () => { readLayer = null; closeRead({fromBack: true}); return true; }}) || null;
+      render(); // 다 채운 틀을 칸에 한 번에 얹는다
+    } catch { notify('노트를 열지 못했어요. 다시 시도해 주세요.', {error: true, record: false}); if (reading?.id === id) closeRead(); }
+    finally { if (readPending === id) readPending = null; }
+  }
+  function closeRead({fromBack = false, focus = false, keepLayer = false} = {}) {
+    if (!reading) return;
+    const was = reading, layer = readLayer; reading = null; readEl = null; ++readSeq;
+    if (!keepLayer) { readLayer = null; if (!fromBack) layer?.close(); }
+    render();
+    const y = was.scroll;
+    requestAnimationFrame(() => {
+      if (Number.isFinite(y)) window.scrollTo?.({top: y, behavior: 'instant'});
+      const el = rowEl(was.id) || (was.back?.isConnected ? was.back : null);
+      if (focus || fromBack) el?.focus({preventScroll: true});
+    });
+  }
+  // library-upload.js 그리기 끝: 지금 읽는 노트가 있으면 내용 칸(box, 두 칸이면 그 폴더 칸)을 읽기 칸으로 바꾼다. 못 얹으면(잠김·삭제·다른 폴더로 이동) 닫는다.
+  // ctx: {two: 두 칸 보기인가, folder: 한 칸 보기에서 지금 들어간 업무 자료 폴더(없으면 null), loose: 칸 구조가 없는 화면(찾는 중 등) — 폴더 대조 없이 목록 자리에 얹음}
+  function placeRead(box, {two = false, folder = null, loose = false} = {}) {
+    if (!reading || !readEl) return false;
+    const n = byNote(reading.id);
+    if (!ready || !n || gone.has(reading.id) || lock.noteHidden(n)) { closeRead(); return false; }
+    const at = libFolderOf(reading.id) ?? null;
+    let host = box;
+    if (two) {
+      const panes = [...box.querySelectorAll('[data-lu-pane-i]')], mine = panes.filter(p => (p.dataset.luPaneFolder || null) === at);
+      host = mine.find(p => Number(p.dataset.luPaneI) === reading.pane) || mine[0] || null;
+    } else if (!loose && (folder ?? null) !== at) host = null;
+    if (!host) { closeRead(); return false; }
+    host.replaceChildren(readEl);
+    if (reading.focusNow) { reading.focusNow = false; readEl.focus({preventScroll: true}); }
+    return true;
   }
 
   // 이름 바꾸기(F2): 그 줄 제목 자리가 입력칸(파일 줄과 같은 모양). Enter·바깥 = 저장, Esc = 취소. 저장은 노트 제목만(판 확인).
@@ -181,13 +274,13 @@ export function createLibraryNotes({api, esc, workspace, render, folders, rt = g
   }
 
   function act(kind, id, anchor) {
-    if (kind === 'open') void open(id);
+    if (kind === 'open') void openRead(id, anchor);
     else if (kind === 'rename') rename(id);
     else if (kind === 'move') void move(id, anchor);
     else if (kind === 'view') void viewWorkNote(id, rt);
     else if (kind === 'delete') void remove(id);
   }
-  return {load, rows, rowHtml, menuHtml, act, open, rename, remove, has: id => !!byNote(id) && !gone.has(id), libFolderOf, ready: () => ready, waiting: () => loading,
+  return {load, rows, rowHtml, menuHtml, act, open: openRead, edit: openEditor, placeRead, closeRead, reading: () => reading?.id || null, rename, remove, has: id => !!byNote(id) && !gone.has(id), libFolderOf, ready: () => ready, waiting: () => loading,
     renaming: () => !!renaming};
 }
 

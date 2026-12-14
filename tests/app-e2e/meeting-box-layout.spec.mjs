@@ -93,8 +93,9 @@ for(const [name,width] of [['폰',390],['폴드',700],['PC',1280]]){
     }).map(el=>`${el.tagName}#${el.id}.${String(el.className).slice(0,40)}`));
     expect(empties).toEqual([]);
     // 큰 창 ⤢: 칸 이름 줄 안 작은 아이콘(글자 높이 정도).
-    const bigs=modal.locator('.record-big-write');
-    await expect(bigs).toHaveCount(2);
+    // MTGFULL111: [회의] 칸 수정 창에는 회의록 전문 글 칸이 없어 보이는 ⤢는 회의 결과 칸 하나뿐이다.
+    const bigs=modal.locator('.record-big-write:visible');
+    await expect(bigs).toHaveCount(1);
     for(const b of await bigs.all()){
       const box=await b.boundingBox();
       expect(box.height).toBeLessThanOrEqual(24);expect(box.width).toBeLessThanOrEqual(28);

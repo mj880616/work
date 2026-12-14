@@ -50,4 +50,8 @@ export function takeLibraryDocumentRequest(rt=window.KPTURuntime){const value=re
 let selectRequest=null;
 export function requestLibrarySelection(ids,rt=window.KPTURuntime){const scope=revealScope(rt),list=[...new Set((ids||[]).filter(x=>typeof x==='string'&&x))];selectRequest=list.length&&scope?{ids:list,scope,at:Date.now()}:null;}
 export function takeLibrarySelectionRequest(rt=window.KPTURuntime){const value=selectRequest;selectRequest=null;return value&&value.scope===revealScope(rt)&&Date.now()-value.at<REVEAL_MS?value.ids:null;}
+// WORKNOTE PR-2: 노트 화면 거울 폴더 ⋯ [업무 자료에서 열기] — 업무 자료가 열리면 그 폴더로 들어간다(같은 한 번 넘기기, 화면 메모리만).
+let folderRequest=null;
+export function requestLibraryFolder(id,rt=window.KPTURuntime){const scope=revealScope(rt);folderRequest=typeof id==='string'&&id&&scope?{id,scope,at:Date.now()}:null;}
+export function takeLibraryFolderRequest(rt=window.KPTURuntime){const value=folderRequest;folderRequest=null;return value&&value.scope===revealScope(rt)&&Date.now()-value.at<REVEAL_MS?value.id:null;}
 export const libraryHref='./?view=library';
