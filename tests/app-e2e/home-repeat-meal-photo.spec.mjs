@@ -294,8 +294,9 @@ for (const [width, height] of [[360, 800], [412, 915], [1280, 900]]) {
       return { room: el.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 22 - text }; // 22 = 고르기 화살표 몫
     });
     expect(amt.room, '양 칸 안쪽 여유').toBeGreaterThanOrEqual(0);
-    const l1 = await row.locator('.hrp-meal-l1').evaluate(el => el.scrollWidth - el.clientWidth);
-    expect(l1).toBeLessThanOrEqual(0);
+    // 첫 줄 칸들이 줄 밖으로 밀려 나가지 않는다(누르는 범위용 ::after는 세지 않으려고 칸 자체의 오른쪽 끝만 본다).
+    const l1 = await row.locator('.hrp-meal-l1').evaluate(el => { const box = el.getBoundingClientRect(); return Math.max(...[...el.children].map(c => c.getBoundingClientRect().right - box.right)); });
+    expect(l1).toBeLessThanOrEqual(1);
     expect(await noOverflow(page)).toBe(true);
   });
 }
