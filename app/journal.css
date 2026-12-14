@@ -42,22 +42,17 @@
 #appView #homeView .journal-day h3:focus{ outline:none; }
 #appView #homeView .journal-line{ display:flex; flex-direction:column; gap:4px; margin:0; }
 #appView #homeView .journal-line label{ color:var(--kptu-muted); font-size:var(--ds-text-meta); }
-#appView #homeView .journal-line-row{ display:flex; align-items:flex-end; gap:8px; }
 #appView #homeView .journal-line textarea{ flex:1; box-sizing:border-box; min-width:0; min-height:var(--ds-control-height); margin:0; resize:none; font-size:var(--ds-text-read); line-height:1.5; color:var(--kptu-ink); }
 #appView #homeView .journal-line textarea[aria-invalid="true"]{ border-color:var(--kptu-danger); }
 /* HOMEFOLD3(요청 #4346): 입력칸 아래 끝은 옆 [저장] 바탕 끝과 같은 선으로 보여야 한다. 배율이 소수(PC 125%·140%)이면 1px 테두리(1.25·1.4 화면점)가
    줄 높이 위치에 따라 화면 두 줄에 걸쳐 흐리게 그려지고, 같은 배치인데도 칸 아래 선이 단추 끝보다 0.2점쯤 달라 보이는 자리가 생긴다(홈 줄이 내려앉은 위치에 따라).
    아래 테두리만 2px(화면점 2 이상)로 해 어느 위치에서도 온전히 칠해진 줄이 하나 있게 한다. 칸·단추 높이·위치는 그대로(칸은 border-box). */
 #appView #homeView .journal-line textarea{ border-bottom-width:2px; }
-#appView #homeView .journal-line-row button:not(.icon-btn){ flex:0 0 auto; min-height:var(--ds-control-height); }
-#appView #homeView .journal-line-meta{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; }
-#appView #homeView .journal-line-meta small{ color:var(--kptu-muted); font-size:var(--ds-text-meta); font-variant-numeric:tabular-nums; }
-#appView #homeView .journal-line-meta small.over{ color:var(--kptu-danger); }
 #appView #homeView .journal-line-status{ margin:0; font-size:var(--ds-text-row); }
 #appView #homeView .journal-line-status:empty{ display:none; }
 /* JOURNAL-오늘한줄초안: 저장 전 AI 초안은 흐린 글씨(고치기 시작하면 보통 글씨). 안내는 글자 수 옆 작은 한 줄. */
 #appView #homeView textarea.is-ai-draft{ color:var(--kptu-muted); font-style:italic; }
-#appView #homeView .journal-line-meta small.journal-ai-note[hidden]{ display:none; }
+#appView #homeView .ds-iline-left small.journal-ai-note[hidden]{ display:none; }
 #appView #homeView .journal-edit-actions{ gap:6px; margin-top:0; }
 #appView #homeView .journal-materials{ display:flex; flex-direction:column; gap:10px; }
 #appView #homeView .journal-group{ display:flex; flex-direction:column; gap:4px; padding-top:10px; border-top:var(--ds-line-width) solid var(--ds-line); }
@@ -1178,4 +1173,3 @@
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-drink-week{ margin:0; }
 /* HOMEFOLD(명진 "홈에서는 접혀있는 걸 기본으로" · "사진은 이모티콘으로 / 저장 맨 우측"): 홈 오늘 한 일 줄 글은 처음부터 한 줄 높이(말줄임), 누르면 그 자리에서 펼침.
    접힘 모양은 공용 .kptu-clamp(base-ui.css)를 한 줄로 쓴다. 입력칸 오른쪽 단추 차례 = [📷 아이콘(테두리 없음)] [저장](맨 오른쪽), 크기는 공용 작은 단추 기준값. */
-#appView #homeView .journal-line-row button.icon-btn[data-journal-add-photo]{ flex:0 0 auto; color:var(--kptu-muted); } /* 모양(32px·테두리 없음)은 공용 icon-btn(UI-버튼6가지) */

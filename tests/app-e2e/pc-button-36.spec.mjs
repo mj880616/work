@@ -80,12 +80,12 @@ test('PC 1280: 큰 버튼은 회의 [+ 회의 결과]와 같은 36px, 옆 입력
  await open(page,'meetings');await pcCompact(page.locator('#newMeetingBtn'),'사업 보고');/* BIZ-버튼줄정리(10/29) → BIZ-위쪽정돈PC(11/09): 사업 보고 [+]는 작은 32px 아이콘(누르는 범위 44px) */
  await open(page,'library');{const b=await page.locator('#newDocumentBtn').boundingBox();expect([b.width,b.height],'#newDocumentBtn').toEqual([32,32]);}/* LIB-위쪽한줄(11/09): 자료실 [+]는 위 줄 작은 아이콘 32px */
  await open(page,'projects');await pcCompact(page.locator('#newProjectBtn'),'사업영역');
- await open(page,'home');await pcButton(page.locator('#homeView [data-journal-save]'),'업무일지 저장');
+ await open(page,'home');await pcCompact(page.locator('#homeView [data-journal-save]'),'업무일지 저장'); // CAMPOS: 칸 아래 글자 단추 32px
  // QUICK-입력정리(2026-11-28): 홈·잊지 말기 손 입력칸은 지웠다 — 남은 [할 일] 입력 줄을 본다.
  // 할 일: 입력칸·칸 안 [+]·[추가].
  await open(page,'tasks');const tq=page.locator('#tasksView [data-home-quick]');
- const ti=await measure(tq.locator('[data-quick-input]')),ts=await pcButton(tq.locator('[data-quick-save]'),'할 일 추가',40),td=await measure(tq.locator('[data-quick-detail]'));
- expect(ti.height).toBe(40);expect(td.height).toBe(38);expect(td.touch).toBeGreaterThanOrEqual(44);expect(Math.abs(ti.top-ts.top)).toBeLessThanOrEqual(0.5);
+ const ti=await measure(tq.locator('[data-quick-input]')),ts=await pcCompact(tq.locator('[data-quick-save]'),'할 일 추가'),td=await measure(tq.locator('[data-quick-detail]'));
+ expect(ti.height).toBe(40);expect(td.height).toBe(32);expect(td.touch).toBeGreaterThanOrEqual(44);expect(ts.top).toBeGreaterThanOrEqual(ti.top+ti.height-0.5); // CAMPOS(요청 #4407): [추가]는 입력칸 아래 줄 글자 단추
  // 노트(NQ1 2026-12-09: 입력 줄 없음): 보기 탭 줄 끝 [+ 새 노트]는 공용 ② 작은 버튼 32px. 노트 찾기 칸 36px.
  await open(page,'basket');
  await chooseBasketKind(page,'note');
@@ -109,11 +109,11 @@ test('폰 390: 동그란 [+]는 그대로, 빠른 입력 [추가]는 입력칸�
  await open(page,'meetings');{const b=await page.locator('#newMeetingBtn').boundingBox();expect([b.width,b.height],'#newMeetingBtn').toEqual([32,32]);
   expect(await page.locator('#newMeetingBtn').evaluate(el=>getComputedStyle(el).position)).not.toBe('fixed');}
  await open(page,'tasks');const tq=page.locator('#tasksView [data-home-quick]');
- expect((await tq.locator('[data-quick-save]').boundingBox()).height).toBe(40);
+ expect((await tq.locator('[data-quick-save]').boundingBox()).height).toBe(32); // CAMPOS
 });
 
 test('중간 폭 900: 목록 머리 채운 버튼은 36px(UI-버튼전수조사), 빠른 입력 [추가]는 40px(NOTE-입력줄높이)',async({page})=>{
  await boot(page,900);
  await open(page,'projects');expect((await page.locator('#newProjectBtn').boundingBox()).height).toBe(32);/* MTG-프로젝트합치기 ①: [+ 사업영역]은 사업영역 관리 창 머리줄의 작고 낮은 버튼(32px) */
- await open(page,'tasks');expect((await page.locator('#tasksView [data-home-quick] [data-quick-save]').boundingBox()).height).toBe(40);
+ await open(page,'tasks');expect((await page.locator('#tasksView [data-home-quick] [data-quick-save]').boundingBox()).height).toBe(32); // CAMPOS
 });

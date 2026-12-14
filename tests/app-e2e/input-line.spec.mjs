@@ -13,7 +13,9 @@ async function expectShape(line, { iconSel, saveSel, label }) {
   await expect(box.locator(iconSel), label + ' 아이콘은 칸 안').toHaveCount(1);
   await expect(line.locator('.ds-iline-meta').locator(saveSel), label + ' 단추는 칸 아래 줄').toHaveCount(1);
   for (const [name, el] of [['아이콘', icon], ['글자 단추', save]]) {
-    await expect(el, `${label} ${name} 테두리 없음`).toHaveCSS('border-top-width', '0px');
+    // 아이콘(공용 ⑥ icon-btn)은 투명 선, 글자 단추(공용 ③ row-act)는 선 없음.
+    if (name === '아이콘') await expect(el, `${label} ${name} 테두리 안 보임`).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+    else await expect(el, `${label} ${name} 테두리 없음`).toHaveCSS('border-top-width', '0px');
     await expect(el, `${label} ${name} 바탕 없음`).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     expect(await el.evaluate(e => parseFloat(getComputedStyle(e, '::after').height)), `${label} ${name} 누르는 범위`).toBeGreaterThanOrEqual(44);
     expect((await el.boundingBox()).height, `${label} ${name} 보이는 높이`).toBe(32);

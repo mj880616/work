@@ -7,14 +7,14 @@ import {iconSvg} from './tree-icons.js';
 
 const esc = value => String(value ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
-// 카메라 아이콘 단추(테두리 없음·누를 때만 연한 바탕·누르는 범위 44px는 CSS). attrs는 부르는 화면의 data-* 표시.
+// 카메라 아이콘 단추(공용 ⑥ icon-btn: 테두리 없음·누를 때만 연한 바탕·누르는 범위 44px). attrs는 부르는 화면의 data-* 표시.
 export function cameraButtonHtml({attrs = '', label = '사진', extra = ''} = {}) {
-  return `<button type="button" class="ds-cam" ${attrs} aria-label="${esc(label)}" title="${esc(label)}">${iconSvg('camera', {size: 18})}${extra}</button>`;
+  return `<button type="button" class="icon-btn ds-cam" ${attrs} aria-label="${esc(label)}" title="${esc(label)}">${iconSvg('camera', {size: 18})}${extra}</button>`;
 }
 
-// 칸 아래 오른쪽 글자 단추. submit이면 폼 Enter 저장 길(data-enter-save)이 그대로 이 단추를 누른다.
+// 칸 아래 오른쪽 글자 단추(공용 ③ row-act). submit이면 폼 Enter 저장 길(data-enter-save)이 그대로 이 단추를 누른다.
 export function inputLineSaveHtml({label = '저장', attrs = '', type = 'button'} = {}) {
-  return `<button type="${type}" class="ds-iline-save" data-iline-save ${attrs}>${esc(label)}</button>`;
+  return `<button type="${type}" class="row-act ds-iline-save" data-iline-save ${attrs}>${esc(label)}</button>`;
 }
 
 // input·tools·left·save는 부르는 화면이 만든 HTML 조각. below(상태 글 줄 등)는 meta 줄 아래.

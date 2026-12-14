@@ -1,6 +1,7 @@
 import {holdToast as kptuHoldToast} from './small-notice.js'; // UI-작은알림자리: #toast도 위쪽·2초·올려 두면 멈춤(시계 하나)
 import { waitInlineHtml } from './wait-state.js'; // UI-기다림표시통일 2차: 누른 뒤 기다리는 동안 상태 줄은 글자 없는 회색 칸(wait-state.js)
 import { createGoogleTask } from './quick-save.js';
+import { inputLineHtml, inputLineSaveHtml, bindInputLine, syncInputLine } from './input-line.mjs'; // CAMPOS: 공용 입력 줄
 import { createUploadBatch, mountBasketPicker } from './basket-upload.js';
 import { dayKey } from './home-read-model.js';
 import { newTaskDue } from './task-due.mjs';
@@ -35,13 +36,15 @@ export function mountQuick({root, refreshTasks=()=>{}, taskOnly=false, view="tas
   const takesFiles=()=>taskFilesOn;
   let taskAttempt=null,taskRequest=null,taskSequence=0,taskReading=false,taskSessionEpoch=window.KPTURuntime.session.epoch();
   let upload = createUploadBatch();
-  box.innerHTML=`<div class="home-quick-entry"><div class="home-quick-input-wrap"><div data-quick-file-picker hidden></div><textarea data-quick-input aria-label="빠른 입력" rows="1" placeholder="할 일을 입력하세요"></textarea><button type="button" class="home-quick-detail" data-quick-detail aria-label="상세 설정으로 추가" aria-haspopup="dialog"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><button type="button" class="home-quick-save" data-quick-save data-enter-save-submit>추가</button></div><p class="home-quick-hint" data-quick-hint role="status"></p><div data-quick-basket-options hidden><div data-quick-files></div></div><div data-quick-status role="status"></div>`;
+  // CAMPOS(요청 #4407): 입력칸·칸 안 ⤢·칸 아래 [추가] 글자 단추는 공용 입력 줄(input-line.mjs) 한 곳이 그린다. 첨부 클립은 칸 안 왼쪽 그대로.
+  const quickDetailTool=`<button type="button" class="icon-btn ds-iline-tool" data-quick-detail aria-label="상세 설정으로 추가" aria-haspopup="dialog"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+  box.innerHTML=inputLineHtml({className:'home-quick-entry',input:`<div class="home-quick-input-wrap"><div data-quick-file-picker hidden></div><textarea data-quick-input aria-label="빠른 입력" rows="1" placeholder="할 일을 입력하세요"></textarea></div>`,tools:quickDetailTool,left:`<p class="home-quick-hint" data-quick-hint role="status"></p>`,save:inputLineSaveHtml({label:'추가',attrs:'data-quick-save data-enter-save-submit'})})+`<div data-quick-basket-options hidden><div data-quick-files></div></div><div data-quick-status role="status"></div>`;
   const input=box.querySelector('[data-quick-input]'),status=box.querySelector('[data-quick-status]'),hint=box.querySelector('[data-quick-hint]');
   const pickerFiles=mountBasketPicker(box.querySelector('[data-quick-file-picker]'),{id:idPrefix+'QuickBasketFiles',filesHost:box.querySelector('[data-quick-files]'),dropTarget:box,pasteTarget:input,isActive:()=>takesFiles(),getBatch:()=>upload,isBusy:()=>saving,onError:message=>{status.textContent=message;},onChange:()=>{status.textContent='';paint();}});
   // NOTE-입력줄높이(S71-67, 사용자 결정 2026-11-26 'B인데 위로 화살표는 추가로'): the clip is the input's own left icon at every width.
   // One row = [입력칸(📎 … ⤢)] [추가]; the two are one height (ui-standard.css 'NOTE-입력줄높이', --quick-row-h).
   function paint(){
-    pickerFiles.render();
+    pickerFiles.render();syncInputLine(input);
     // BIZ-저장먼저닫기 2차(S59-10): the files of a save always go to the note's or task's own line behind (the input gets a fresh batch
     // at once), so the input never holds a saved or unconfirmed batch and never locks.
     box.dataset.mode=mode; input.rows=1;
@@ -53,6 +56,7 @@ export function mountQuick({root, refreshTasks=()=>{}, taskOnly=false, view="tas
     box.querySelector('[data-quick-basket-options]').hidden=!takesFiles()||!upload.entries.length;
   }
   input.addEventListener('input',()=>{if(input.value.trim())hint.textContent='';});
+  bindInputLine(input); // CAMPOS: 글이 비면 [추가] 흐림(입력·저장 뒤 비움은 paint()가 다시 맞춘다)
   // The clip shows in [할 일] only when the task-file table answers for this owner (only a yes is kept). The [할 일] screen's input does
   // not ask itself: the task list below it reads the table anyway, and its answer (onTaskFilesReady, a failed read too) turns the clip on.
   const filesAnswer=on=>{taskFilesWait=false;if(on){taskFilesOn=true;void taskFilesModule().catch(()=>{});}paint();};
