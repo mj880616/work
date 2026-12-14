@@ -232,11 +232,7 @@ html.diary-viewer-open,html.diary-viewer-open body{ overflow:hidden; }
 #appView :is(#diaryView,#photosView) .diary-od-tree{ display:flex; flex-direction:column; margin:0; padding:0; list-style:none; max-height:42vh; overflow-y:auto; }
 #appView :is(#diaryView,#photosView) .diary-od-tree li{ display:flex; align-items:center; gap:4px; min-height:var(--kptu-touch-target,44px); }
 #appView :is(#diaryView,#photosView) .diary-od-toprow{ padding-left:4px; color:var(--kptu-muted); min-height:32px!important; }
-#appView :is(#diaryView,#photosView) .diary-od-row[data-depth="1"]{ padding-left:16px; }
-#appView :is(#diaryView,#photosView) .diary-od-row[data-depth="2"]{ padding-left:32px; }
-#appView :is(#diaryView,#photosView) .diary-od-row[data-depth="3"]{ padding-left:48px; }
-#appView :is(#diaryView,#photosView) .diary-od-row[data-depth="4"]{ padding-left:64px; }
-#appView :is(#diaryView,#photosView) .diary-od-row[data-depth="5"]{ padding-left:80px; }
+#appView :is(#diaryView,#photosView) .diary-od-row{ padding-left:calc(var(--ft-depth,0) * var(--ft-indent,12px)); } /* UI-나무들여쓰기12: 사진 폴더 나무도 공용 한 단계 폭, 깊이 제한 없음 */
 #appView :is(#diaryView,#photosView) .diary-od-row.is-dim .diary-od-fname,#appView :is(#diaryView,#photosView) .diary-od-row.is-dim .diary-od-n{ opacity:.45; }
 #appView :is(#diaryView,#photosView) .diary-od-fname{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #appView :is(#diaryView,#photosView) .diary-od-n{ flex:none; font-size:var(--ds-text-meta); color:var(--kptu-muted); font-variant-numeric:tabular-nums; }
