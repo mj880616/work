@@ -555,7 +555,7 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 .nbb .nbb-lead { display:inline-flex; align-items:center; gap:4px; flex:none; }
 .nbb [hidden] { display:none; }
 #appView #basketView .nbb .nbb-cur { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--ds-text-body,14px); font-weight:var(--ds-weight-medium,500); }
-#appView #basketView .nbb .nbb-drawer-btn { width:var(--ds-compact-height,32px); min-width:var(--ds-compact-height,32px); height:var(--ds-compact-height,32px); padding:0; border-radius:var(--ds-radius-control,8px); font-size:var(--ds-text-body,14px); }
+#appView #basketView .nbb .nbb-drawer-btn { width:var(--ds-compact-height,32px); min-width:var(--ds-compact-height,32px); height:var(--ds-compact-height,32px); min-height:0; padding:0; border-radius:var(--ds-radius-control,8px); font-size:var(--ds-text-body,14px); }
 #appView #basketView .nbb .nbb-cur-more { width:var(--ds-compact-height,32px); min-width:var(--ds-compact-height,32px); height:var(--ds-compact-height,32px); border-radius:var(--ds-radius-control,8px); padding:0; }
 @media (min-width:761px) { #appView #basketView .nbw:not(.nbw-full) .nbb .nbb-drawer-btn { display:none; } }
 /* '보드' 상자(왼쪽 칸 위·서랍 안): 줄은 공용 폴더 줄, 맨 아래 [+ 새 보드] [+ 새 폴더]. 노트 목록 상자와 간격만. */
