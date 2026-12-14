@@ -83,7 +83,7 @@ test('표의 부품은 따로 link를 만들어 모양을 붙이지 않는다(�
 const KNOWN = {
   'row-swipe.css': {'row-marks.mjs': {why: '리본·줄 아이콘 글자만 만드는 순수 함수 — 쓰는 곳(news-row.mjs·now-row-acts.js·note-news-marks.js)은 읽을 거리·홈·노트·저장한 글 화면이고, 그 화면 목록(view-loader.js)이 row-swipe.css를 모두 싣는다(V91-HL5)'}},
   'library-upload.css': {
-    'library-drop.js': {routes: ['library']}, 'library-html-view.js': {routes: ['library']},
+    'library-drop.js': {routes: ['library']}, 'library-html-view.js': {routes: ['library']}, 'library-note-read.js': {routes: ['library']}, // 요청 4420: 업무 자료 오른쪽 칸 노트 읽기(library-notes.js가 자료실 화면 안에서만 불러 그린다)
     'library-tree.js': {routes: ['library'], why: '자료실 나무 줄 그리기(다른 화면은 이 파일의 계산 함수만 씀)'},
     'library-two-pane.js': {routes: ['library']},
     'library-drive-line.js': {routes: ['library'], why: '자료실 위 드라이브 저장 위치 한 줄(S69-20)·[앱 폴더 모으기](S69-22) — library-upload.js가 자료실에서만 붙임'},
