@@ -105,6 +105,13 @@ test.describe('PC 1280',()=>{
     expect(items.filter(t=>t!=='폴더로 가기')).toEqual(['열기','이름 바꾸기F2','폴더로 옮기기…','노트에서 보기','삭제']);
     for(const no of ['분류 바꾸기…','내려받기','Drive에서 열기','정보 수정…','선택'])expect(items).not.toContain(no);
     await page.keyboard.press('Escape');
+    // 노트 메뉴 줄 모양 = 자료 메뉴 줄 모양(같은 높이·글자 크기·왼쪽 끝).
+    const look=()=>page.locator('#luMorePanel button').evaluateAll(xs=>xs.map(b=>{const c=getComputedStyle(b),r=b.getBoundingClientRect();return [Math.round(r.height),c.fontSize,Math.round(r.left)]}));
+    await openNoteMenu(page,N1);const noteLook=await look();await page.keyboard.press('Escape');
+    await openRowMenuOn(page.locator('#documentList .lu-row[data-lu-document="d-a1"]'),'[data-lu-menu]');await expect(page.locator('#luMorePanel')).toBeVisible();
+    const docLook=await look();await page.keyboard.press('Escape');
+    expect(new Set(noteLook.map(x=>x.join('|'))).size).toBe(1);
+    expect(noteLook[0]).toEqual(docLook[0]);
     expect(s.noteWrites).toEqual([]);
     expect(errors).toEqual([]);
   });

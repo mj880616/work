@@ -83,10 +83,11 @@ export function createLibraryNotes({api, esc, workspace, render, folders, rt = g
   const LABEL = {goto: GOTO_FOLDER_LABEL, open: MENU_WORDS.open, rename: MENU_WORDS.rename, move: MENU_WORDS.moveToFolder, view: NOTE_VIEW_LABEL, delete: MENU_WORDS.delete};
   function menuHtml(id, {goFolder = false} = {}) {
     const e = esc(id);
-    return noteMenuItems({goFolder}).map(k => k === 'goto' ? `<button type="button" data-lu-goto-folder="${e}">${LABEL.goto}</button>`
-      : k === 'delete' ? `<hr class="lu-menu-sep" role="separator"><button type="button" class="lu-menu-danger" data-lu-note-act="delete" data-lu-note-id="${e}">${LABEL.delete}</button>`
-      : k === 'rename' ? `<button type="button" data-lu-note-act="rename" data-lu-note-id="${e}" aria-keyshortcuts="F2">${LABEL.rename}<span class="lu-menu-key" aria-hidden="true">F2</span></button>`
-      : `<button type="button" data-lu-note-act="${k}" data-lu-note-id="${e}"${k === 'move' ? ' aria-haspopup="dialog"' : ''}>${LABEL[k]}</button>`).join('');
+    // 메뉴 줄은 공용 ③ 글자 버튼(row-act) — 자료 메뉴 칸(.lu-more-panel)이 다른 줄과 같은 모양으로 맞춘다(library-upload.css).
+    return noteMenuItems({goFolder}).map(k => k === 'goto' ? `<button type="button" class="row-act" data-lu-goto-folder="${e}">${LABEL.goto}</button>`
+      : k === 'delete' ? `<hr class="lu-menu-sep" role="separator"><button type="button" class="row-act lu-menu-danger" data-lu-note-act="delete" data-lu-note-id="${e}">${LABEL.delete}</button>`
+      : k === 'rename' ? `<button type="button" class="row-act" data-lu-note-act="rename" data-lu-note-id="${e}" aria-keyshortcuts="F2">${LABEL.rename}<span class="lu-menu-key" aria-hidden="true">F2</span></button>`
+      : `<button type="button" class="row-act" data-lu-note-act="${k}" data-lu-note-id="${e}"${k === 'move' ? ' aria-haspopup="dialog"' : ''}>${LABEL[k]}</button>`).join('');
   }
   const rowEl = id => [...document.querySelectorAll('#documentList [data-lu-note]')].find(x => x.dataset.luNote === id) || null;
 
