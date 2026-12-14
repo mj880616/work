@@ -25,7 +25,7 @@
 | 습관 시트 카드 '볼 숫자'(열량·탄수화물… / 거리·시간·횟수 / 볼륨·세트… / 잔 수·마신 날) | `button.ds-chip` · `repeat-cards.js:21` | 공용 `ui-standard.css` `button.ds-chip` | 습관 시트 열면 바로(측정 14개) |
 | 홈 습관 줄 · 습관 시트(✓식사·달리기…) | `ds-chip hrp-chip` · `home-repeat.js:150` | 공용 | 바로(측정 5개) |
 | 새 습관 칸 본보기·기록 방식·주 n번·요일·기록 칸 | `ds-chip` · `home-repeat.js:323~330` | 공용 | [+ 습관] |
-| 운동 고르기 · 최근 먹은 음식 · 술 종류 · 다른 음식으로 계산 | `ds-chip` · `repeat-exercise.js:31`, `repeat-meal.js:153·176·351` | 공용 | 기록 넣기 칸 |
+| 운동 고르기 · 술 종류 · 다른 음식으로 계산 | `ds-chip` · `repeat-exercise.js:31`, `repeat-meal.js:153·351` | 공용 | 기록 넣기 칸 |
 | 자료실·사업 보고(회의)·바구니 거르기 줄 | `.filter-chips button` · `ui-standard.css:727~736` | 공용(3화면) | 자료가 있을 때 |
 | 잊지 말기 [미분류·분류·보류] · 할 일 [프로젝트 ▾][오늘][내일][날짜] | `.basket-filters button`, `[data-manual-task-day]` · `ui-standard.css:728~736` | 공용 | 항목·할 일 칸 |
 | 조직 화면 캘린더 고르기 | `ds-chip cal-chip` · `team.js` | 공용 | 캘린더 칸 |
