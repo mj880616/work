@@ -70,13 +70,7 @@ test('가족 노트 경계: 저장 함수가 읽은 행을 다시 보고, PATCH�
   assert.doesNotMatch(fam, /familyNoteSend|data-fs-/);
 });
 
-test('업무 줄 기본값: 새 노트 · 폴더 01. 업무메모(없으면 폴더 없음), 기존 노트는 미리 고르지 않는다', () => {
-  const list = src('forget-list.js');
-  assert.match(list, /export const WORK_NOTE_FOLDER = '01\. 업무메모';/);
-  assert.match(list, /createNoteFolderPick\(\{rt, initial: WORK_NOTE_FOLDER/);
-  assert.match(list, /target: createNoteTarget\(\{rt\}\)/);
-});
-
+// FORGETWORK(2026-12-14): 업무 제안 줄의 [노트] 길(새 노트 · 폴더 01. 업무메모)은 그 줄과 함께 없앴다.
 test('노트 보드 왼쪽 목록·노트 고르기와 잊지 말기 노트 고르기가 같은 줄 부품(note-tree-row.js → 공용 ft 줄)을 쓴다', () => {
   // S70-82 NOTE-폴더디자인통일: 보드 왼쪽 '노트 목록'도 같은 부품, 줄 부품은 [파일]·노트 [폴더] 나무와 같은 folder-tree-ui.mjs 줄이다.
   assert.match(src('note-boards.js'), /noteTreeRowHtml\(r, \{folderAttr:'nbb-pf', noteAttr:'nbb-pn'/);
