@@ -43,6 +43,15 @@ export const bodyPhotoIds = row => {
 };
 export const diaryPhotos = row => { const body = bodyPhotoIds(row); return imageFiles(row).filter(file => !body.has(file.drive_file_id)); };
 export const diaryBodyPhotos = row => { const body = bodyPhotoIds(row); return imageFiles(row).filter(file => body.has(file.drive_file_id)); };
+// DAYTHUMB(요청 4376): 하루를 사진 하나로 보이는 곳(달력 칸·목록 줄·그날 미리보기)의 대표 사진은 이 한 곳에서 고른다.
+// 사진 칸 첫 장 → 없으면 글 속 사진 첫 장 → 없으면 그날 원드라이브 첫 장(odItems: 달 단위로 이미 읽은 그날 목록, 새 호출 없음).
+// 돌려주는 key는 칸 다시 그리기 서명·사진 칸 옮겨 쓰기에 쓴다.
+export const diaryCover = (row, odItems = []) => {
+  const file = diaryPhotos(row)[0] || diaryBodyPhotos(row)[0];
+  if (file) return {kind:'row', row, file, key:`${row.id}:${file.drive_file_id}`};
+  const od = Array.isArray(odItems) ? odItems[0] : null;
+  return od ? {kind:'od', item:od, key:`od:${od.id}`} : null;
+};
 // metadata with body_photos set to the text photos of doc that are on the row (other keys kept; removed when none).
 function withBody(metadata, doc, attachments) {
   const on = new Set((attachments || []).map(file => file?.drive_file_id).filter(Boolean));
@@ -431,11 +440,11 @@ export function takeRequestedWrite(day, rt = window.KPTURuntime) { const value =
 export async function diaryDayPreview(day, {rt = window.KPTURuntime} = {}) {
   const row = await readDiaryDay(day, rt);
   if (!row) return null;
-  const photos = diaryPhotos(row), text = diaryText(row);
+  const photos = diaryPhotos(row), text = diaryText(row), cover = diaryCover(row);
   const button = document.createElement('button');
   button.type = 'button'; button.className = 'diary-day-preview'; button.dataset.diaryPreview = day;
   button.setAttribute('aria-label', `이 날 하루 기록 보기${photos.length ? `, 사진 ${photos.length}장` : ''}`);
-  if (photos[0]) button.append(photoElement(row, photos[0], 'small', {label:'하루 기록 첫 사진', rt, link:false, retry:false}));
+  if (cover) button.append(photoElement(row, cover.file, 'small', {label:'하루 기록 첫 사진', rt, link:false, retry:false}));
   const body = document.createElement('span'); body.className = 'diary-day-preview-text';
   const title = document.createElement('b'); title.textContent = '하루 기록';
   const line = document.createElement('span'); line.textContent = text ? [...text.replace(/\s+/g, ' ').trim()].slice(0, 60).join('') : `사진 ${photos.length}장`;

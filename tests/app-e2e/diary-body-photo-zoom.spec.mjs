@@ -78,7 +78,8 @@ for (const [width, dsf] of [[412, 1], [412, 2.625]]) {
       await expect(view(page)).toBeVisible();
       await expect(count(page)).toHaveText('1/2');
       await expect(shown(page)).toHaveAttribute('data-state', 'shown');
-      expect(f.photoReads.filter(r => r.startsWith('bodyA:')).every(r => r === 'bodyA:large')).toBe(true); // 큰 판(1600) — 글 속과 같은 것을 다시 쓴다
+      // 큰 판(1600) — 글 속과 같은 것을 다시 쓴다. DAYTHUMB: 달력 칸이 글 속 사진을 작은 썸네일로 읽는 것은 따로 센다(크게 보기가 늘리는 읽기가 아니다).
+      expect(f.photoReads.filter(r => r.startsWith('bodyA:') && r !== 'bodyA:small').every(r => r === 'bodyA:large')).toBe(true);
       const t = await touches(page), c = await stageCenter(page);
       // 두 손가락 벌리기 = 사진 안 확대(화면 전체 확대 아님).
       await t.spread(c.x, c.y);
