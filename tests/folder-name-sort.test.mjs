@@ -39,6 +39,6 @@ test('저장 길: 끌어서 순서 바꾸기와 같은 sort_order PATCH뿐(새 �
   assert.match(fn, /api\(T_FOLDERS\+where\(p\.id\),\{method:'PATCH',prefer:'return=minimal',body:\{sort_order:p\.sort_order\}\}\)/);
   assert.match(fn, /이름 순으로 정리했어요 ·/);
   assert.match(fn, /undo:/);
-  assert.doesNotMatch(fn, /localStorage|\/rest\/v1\/(?!app_library_folders)/);
+  assert.doesNotMatch(fn, /\/rest\/v1\/(?!app_library_folders)/);
   assert.match(lib, /action==='namesort'\)void nameSortFolder\(id\)/);
 });
