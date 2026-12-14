@@ -90,7 +90,7 @@ test('bargaining cases db: plan, dry-run, apply, owner + feature, same workspace
    assert.deepEqual(plan.review.definer,[]);
    assert.equal(plan.review.policies,8);assert.equal(plan.review.restrictive,4);
    assert.match(toDryRun(migration),/rollback;\s*$/);
-   assert.doesNotMatch(migration,/create\s+extension|security\s+definer|create\s+(or\s+replace\s+)?function|create\s+trigger|insert\s+into\s+public\.app_operator_features|rtw_|app_collab_/i);
+   assert.doesNotMatch(migration.replace(/--[^\n]*/g,''),/create\s+extension|security\s+definer|create\s+(or\s+replace\s+)?function|create\s+trigger|insert\s+into\s+public\.app_operator_features|rtw_|app_collab_/i);
    assert.match(summary,/^무엇이 바뀌나:/m);assert.match(summary,/^잘못되면:/m);assert.match(summary,/^되돌리는 법:/m);
   });
   await t.test('precheck: all yes before apply',()=>{for(const r of beforeCheck)assert.equal(r.value,'예',r.item);});
