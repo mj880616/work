@@ -1,11 +1,6 @@
 /* Existing home and basket controls, also used by list filters. */
-#basketView .quick-mode-group,.quick-mode-group { display:flex; background:var(--kptu-surface-subtle); border-radius:var(--kptu-radius-pill); padding:2px; width:max-content; gap:0; }
-#basketView .quick-pill-button,.quick-pill-button { position:relative; height:30px; border:0; border-radius:var(--kptu-radius-pill); padding:0 12px; background:transparent; color:var(--kptu-muted); font-weight:700; }
-#basketView .quick-mode-group button[aria-pressed="true"],.quick-pill-button[aria-checked="true"] { background:var(--kptu-surface); color:var(--kptu-ink); }
+/* PILL-A(2026-12-14): 옛 알약 거르기 줄(.quick-mode-group·.quick-pill-button)은 지웠다 — 거르기 칩은 공용 ④ button.ds-chip(filter-chips.js). */
 #basketView .quick-text-link { min-height:44px; border:0; background:transparent; color:var(--kptu-primary-ink); text-align:right; }
 
-#basketView .quick-pill-button { min-height:30px; font-family:inherit; font-size:12px; }
-/* Retain a 44px target around the 30px painted pill, as in base-ui.css. */
-#basketView .quick-pill-button::after,.quick-pill-button::after { content:""; position:absolute; left:0; right:0; top:calc(50% - 22px); height:44px; }
 #basketView .quick-pill-primary { background:var(--ds-primary-fill,var(--kptu-primary)); color:var(--ds-primary-fill-ink,var(--kptu-on-primary)); }
 #basketView .quick-text-link { padding:1px 6px; border-radius:0; font-family:inherit; font-size:12px; }

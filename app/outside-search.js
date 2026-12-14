@@ -50,7 +50,7 @@ export function createOutsideSearch({box, nameOf, keysOf, workspaceOf}) {
 <p class="osq-note" data-osq-note role="status" aria-live="polite"></p>
 <div class="osq-results" data-osq-results aria-label="찾은 문장"></div>`;
   }
-  const chip = (attr, id, label, on) => `<button type="button" class="os-chip" ${attr}="${esc(id)}" aria-pressed="${on}">${esc(label)}</button>`;
+  const chip = (attr, id, label, on) => `<button type="button" class="ds-chip os-chip" ${attr}="${esc(id)}" aria-pressed="${on}">${esc(label)}</button>`;
   function filtersHtml() {
     const periods = PERIODS.map(p => chip('data-osq-period', p.id, p.label, state.period === p.id)).join('');
     const pick = state.period === 'pick' ? `<span class="osq-pick"><input type="date" class="osq-date" data-osq-from value="${esc(state.pickFrom)}" aria-label="시작 날짜"><span aria-hidden="true">~</span><input type="date" class="osq-date" data-osq-to value="${esc(state.pickTo)}" aria-label="끝 날짜"></span>` : '';

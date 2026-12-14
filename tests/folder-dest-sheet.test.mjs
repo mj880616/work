@@ -16,7 +16,7 @@ const F = [
 test('창 HTML: 제목·최근 칩·나무·아래 경로·[새 폴더]·[여기에 옮기기], 이름은 글자로만', () => {
   const html = destSheetHtml({title: '2개 옮길 곳', chips: [{key: 'a', name: '<가>', on: true}], tree: '<div>나무</div>', at: '자료실 › 가', canMk: true, canGo: true});
   assert.match(html, /<span id="fxDestTitle">2개 옮길 곳<\/span>/);
-  assert.match(html, /최근 보낸 곳<\/div><div class="fx-dest-recent"><button type="button" class="fx-dest-chip on" data-fx-dest-pick="a" data-fx-dest-name="&lt;가&gt;">/);
+  assert.match(html, /최근 보낸 곳<\/div><div class="fx-dest-recent"><button type="button" class="ds-chip fx-dest-chip on" data-fx-dest-pick="a" data-fx-dest-name="&lt;가&gt;" aria-pressed="true">/);
   assert.match(html, /<nav class="fx-dest-tree nx-tree" aria-label="받을 곳 폴더"><div>나무<\/div><\/nav>/);
   assert.match(html, /<span class="fx-dest-at">자료실 › 가<\/span><button type="button" class="fx-btn" data-fx-dest-mkdir>새 폴더<\/button><button type="button" class="fx-btn fx-pri" data-fx-dest-go>여기에 옮기기<\/button>/);
   const off = destSheetHtml({title: 't', wait: 'W', mk: false, goLabel: '이 폴더로 정하기'});
