@@ -6,7 +6,7 @@ import {emptyHtml} from './wait-state.js';
 // 폴더·자료 연결만 바꾼다. 자료(app_documents)·프로젝트·Drive 파일은 건드리지 않는다.
 import {createAnchoredMenu} from './anchored-menu.js';
 import {FOLDER_DEPTH,OUTSIDE_KEY,canAddChild,cleanFolderName,folderSubtreeIds,folderTrashCounts,folderDepth,folderErrorText,folderMoveTargets,folderSiblings,nextSortOrder,SORT_GAP} from './library-tree.js';
-import {folderMoveOk} from './library-pick-folders.mjs';
+import {folderMoveOk,looseDocs} from './library-pick-folders.mjs';
 import {pickerRows,FRAME_REASON,MIXED_REASON} from './library-move.mjs';
 import {folderIndent} from './folder-limits.mjs';
 import {openFolderSheet,closeFolderSheet,folderSheetOpen,folderSheetContains} from './folder-dest-sheet.js'; // S69-62 폴더 고르기 = [파일] '옮길 곳' 창 하나
@@ -336,7 +336,8 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
   // S69-69 LIB-사각형폴더: folders(고른 폴더 id들, 위 폴더를 함께 고른 아래 폴더는 부르는 쪽이 뺐다)가 있으면 폴더째 함께 옮긴다.
   // 옮길 수 있는 곳은 고른 폴더·그 아래가 아니고 폴더 단 제한 안(folderMoveOk). [새 폴더]는 자료만 고른 때만.
   function openMove(docs,anchor,{closeOuter=null,trigger=anchor,onClosed=null,all=false,folders=[],done=null}={}){
-    const list=(docs||[]).filter(Boolean),fids=(folders||[]).filter(id=>folder(id));if((!list.length&&!fids.length)||!anchor)return false;
+    // FOLDMOVE112: 폴더째 고른 폴더 안 자료는 폴더에 딸려 간다(따로 옮기면 받는 곳으로 빠져나와 폴더 밖에 남았다) — 개수·틀 판정에서도 뺀다.
+    const fids=(folders||[]).filter(id=>folder(id)),list=pickedLoose((docs||[]).filter(Boolean),fids);if((!list.length&&!fids.length)||!anchor)return false;
     const fin=ok=>{try{done?.(ok)}catch{}return ok}; // 폴더째 옮긴 뒤 부른 쪽이 선택을 끝낸다
     const fm=fids.length?folderMoveOk(s().folders,fids,{maxDepth:FOLDER_DEPTH,free:!!s().free}):null;
     const free=!!s().free,frames=new Set([...list.map(d=>d.project_id||null),...fids.map(id=>folder(id)?.project_id||null)]),frame=frames.size===1?[...frames][0]:undefined;
@@ -362,7 +363,11 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
     return {ok,moved,prev:prev.filter(p=>moved.includes(p.id))};
   }
   // 폴더째 + 자료를 함께 옮긴다. 알림은 한 줄 '옮겼어요 폴더 n개 · 자료 m개 → 곳 · 되돌리기'(되돌리기 = 둘 다, 그 사이 또 옮겨진 폴더는 그대로).
+  // 폴더째 고른 폴더 아래(하위 폴더 안 포함)에 든 자료는 빼고 남은 자료(FOLDMOVE112). 자리는 저장된 연결 줄(rawItem) 그대로 본다.
+  const pickedLoose=(docs,folderIds)=>looseDocs(s().folders,folderIds,docs,d=>rawItem(d)?.folder_id||null);
   async function movePicked(docs,folderIds,target){
+    // 메뉴 [폴더로 옮기기]·끌어 놓기(kind 'many') 모두 여기로 — 폴더째 고른 폴더 안 자료는 폴더를 따라가므로 따로 옮기지 않는다.
+    docs=pickedLoose(docs,folderIds);
     const r=await moveFoldersTo(folderIds,target);
     const where_=target?`${folder(target)?.name||''} 폴더`:'맨 위';
     const undoFolders=async()=>{const back=r.prev.filter(p=>(folder(p.id)?.parent_id||null)===(target||null));if(!back.length)return true;return run(async()=>{for(const p of back)await api(T_FOLDERS+where(p.id),{method:'PATCH',prefer:'return=minimal',body:{parent_id:p.parent_id,sort_order:p.sort_order}})},'되돌렸어요.')};
