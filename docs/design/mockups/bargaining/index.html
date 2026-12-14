@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>교섭 건 시안 (BARGAIN)</title>
+<meta name="claude:search" content="업무 앱 조직 상세 화면 안에 조직별 교섭 건 기록 칸을 붙여 보는 눌러 보는 시안. 교섭 건 목록을 열어 날짜·인준투표·위임장·유효기간·파일 칸을 접고 펴 보고, 찬성률 자동 계산과 경고 표시, 반기 교섭 현황 표를 확인한다. 가짜 자료만 쓰는 폰·PC 폭 전환 시안.">
 <style>
 /* 시안 전용: 앱 공용 토큰(app/theme-tokens.css 먹 테마) 값을 본뜸. 가짜 자료만, 저장은 화면 안 변수, 외부 주소 없음. */
 :root{
@@ -375,14 +376,13 @@ function reportHtml(L){
 const openDetails = new Set(['dates']);
 function keepOpen(){ dev.querySelectorAll('details.grp').forEach(d => { if (openDetails.has(d.dataset.g)) d.open = true; }); }
 function redraw(){ const body = dev.querySelector('.layer-body'), top = body ? body.scrollTop : 0; const focusKey = document.activeElement?.dataset?.f; render(); keepOpen(); const b2 = dev.querySelector('.layer-body'); if (b2) b2.scrollTop = top; if (focusKey) dev.querySelector(`.layer [data-f="${focusKey}"]`)?.focus(); }
-function pushLayer(L){ S.layers.push(L); history.pushState({depth:S.layers.length, org:S.org}, ''); redraw(); }
-function back(){ history.back(); }
-window.addEventListener('popstate', () => {
-  closeMenu();
-  if (S.layers.length) { S.layers.pop(); redraw(); return; }
-  if (S.width === 'phone' && S.org) { S.org = null; redraw(); }
-});
-function openOrg(id){ S.org = id; if (S.width === 'phone') history.pushState({org:id}, ''); redraw(); }
+const hist = f => { try { f(); return true; } catch { return false; } };
+function pushLayer(L){ S.layers.push(L); hist(() => history.pushState({depth:S.layers.length, org:S.org}, '')); redraw(); }
+function back(){ popOne(); hist(() => { skipPop++; history.back(); }); }
+let skipPop = 0;
+function popOne(){ closeMenu(); if (S.layers.length) { S.layers.pop(); redraw(); return; } if (S.width === 'phone' && S.org) { S.org = null; redraw(); } }
+window.addEventListener('popstate', () => { if (skipPop) { skipPop--; return; } popOne(); });
+function openOrg(id){ S.org = id; if (S.width === 'phone') hist(() => history.pushState({org:id}, '')); redraw(); }
 function topCase(){ const L = S.layers[S.layers.length - 1]; return L?.type === 'case' ? cases.find(c => c.id === L.id) : null; }
 let menuEl = null;
 function closeMenu(){ menuEl?.remove(); menuEl = null; }
@@ -432,8 +432,8 @@ function act(k, el){
   if (k === 'new-case') { const o = S.org; const n = Object.assign(blank(), {id:nid(), org:o, year:2027, kind:'wage', title:'2027 임금교섭', counterpart:'', status:'preparing'}); cases.push(n); openDetails.add('basic'); pushLayer({type:'case', id:n.id}); return; }
   const c = topCase();
   if (k === 'add-mand' && c) { c.mandates.push({id:nid(), kind:el.dataset.kind, serial:'', issued_on:'', recipient:'', scope:'wage_collective', scope_note:''}); openDetails.add('mand'); redraw(); return; }
-  if (k === 'del-mand' && c) { if (!confirm('이 위임장을 지울까요?')) return; c.mandates = c.mandates.filter(m => m.id !== el.dataset.id); redraw(); return; }
-  if (k === 'add-file' && c) { const n = prompt('가짜 파일 이름(시안에서는 올리지 않아요. 앱에서는 자료실 올리기가 열려요)', '새 파일.pdf'); if (n) { (c.files[el.dataset.k] ||= []).push({n, d:md(TODAY)}); openDetails.add('files'); redraw(); toast('올렸어요 · 조직 폴더에도 들어가요'); } return; }
+  if (k === 'del-mand' && c) { if (el.dataset.sure !== '1') { el.dataset.sure = '1'; el.textContent = '한 번 더 누르면 지움'; return; } c.mandates = c.mandates.filter(m => m.id !== el.dataset.id); redraw(); return; }
+  if (k === 'add-file' && c) { const n = `새 파일 ${++seq}.pdf`; (c.files[el.dataset.k] ||= []).push({n, d:md(TODAY)}); openDetails.add('files'); redraw(); toast('가짜 파일을 붙였어요 · 앱에서는 자료실 올리기가 열리고 조직 폴더에 들어가요'); return; }
   if (k === 'unlink' && c) { c.files[el.dataset.k].splice(+el.dataset.i, 1); redraw(); toast('연결만 끊었어요 (자료는 자료실에 남아요)'); return; }
   if (k === 'copy') { const t = dev.querySelector('#repTable'); const tsv = [...t.rows].map(r => [...r.cells].map(x => x.textContent).join('\t')).join('\n');
     const html = t.outerHTML; try { navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}), 'text/plain':new Blob([tsv],{type:'text/plain'})})]).then(() => toast('표를 복사했어요 · 한글·엑셀에 붙이면 표로 들어가요'), () => toast('복사 권한이 없어요(시안)')); } catch { toast('이 브라우저는 표 복사를 못 해요(시안)'); } return; }
@@ -454,8 +454,8 @@ dev.addEventListener('input', e => {
     if (e.target.type === 'number' && f.startsWith('ratify_')) { const r = rate(c), t = turnout(c); const el = dev.querySelector('[data-calc]'); if (el) el.innerHTML = `${r != null ? `<b>${r}%</b>` : '-'}${t != null ? ` · 투표율 ${t}%` : ''} <span style="color:var(--kptu-faint)">(자동 계산)</span>`; } }
   if (m) { const card = e.target.closest('[data-mand]'); const md_ = c.mandates.find(x => x.id === card.dataset.mand); md_[m] = e.target.value; }
 });
-// 날짜·숫자는 바뀐 뒤(change) 다시 그려 경고·요지를 맞춘다. 글자 칸은 입력 중 다시 그리지 않는다(초점 지킴).
-dev.addEventListener('change', e => { if (e.target.matches('input[type=date], input[type=number]')) redraw(); else if (e.target.matches('[data-f="title"],[data-f="counterpart"],[data-m]')) redraw(); });
+// 날짜는 고르는 즉시(change) 다시 그려 경고·요지를 맞춘다. 글자·숫자 칸은 다시 그리지 않는다(떠날 때 다시 그리면 바로 누른 단추가 먹지 않음 — 초점·누름 지킴).
+dev.addEventListener('change', e => { if (e.target.matches('input[type=date]')) redraw(); });
 // 파일 끌어 놓기(PC): 종류 줄에 놓으면 그 종류로
 dev.addEventListener('dragover', e => { const fk = e.target.closest('.fk'); if (!fk) return; e.preventDefault(); dev.querySelectorAll('.fk.drop').forEach(x => x.classList.remove('drop')); fk.classList.add('drop'); });
 dev.addEventListener('dragleave', e => { const fk = e.target.closest('.fk'); if (fk && !fk.contains(e.relatedTarget)) fk.classList.remove('drop'); });
@@ -469,7 +469,7 @@ document.querySelectorAll('.mock-seg').forEach(g => g.addEventListener('click', 
   if (g.dataset.mock === 'place') S.tab = S.place === 'b' ? 'bargain' : 'people';
   closeMenu(); redraw();
 }));
-history.replaceState({depth:0}, '');
+hist(() => history.replaceState({depth:0}, ''));
 render(); keepOpen();
 </script>
 </body>
