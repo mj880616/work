@@ -5,6 +5,7 @@ import {typeInto} from './helpers/note-editor.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
 import { segBox } from './helpers/seg-box.mjs';
 import { expectStickyBand } from './helpers/ed-stick.mjs';
+import { stillBox, scrollStill } from './helpers/scroll-still.mjs';
 // ED③ 일기: the day's text is the new editor ([data-diary-text] .ProseMirror). Typing goes through the editor like a person (select all, type).
 const field=ed=>ed.locator('[data-diary-text] .ProseMirror');
 const plain={useInnerText:true};
@@ -856,14 +857,16 @@ test('1280 하루 기록 상세 우클릭: 본문·빈 자리는 [수정][그날
  // 아래 [수정][일기 삭제] 단추는 그대로.
  await expect(detail.locator('.diary-actions button')).toHaveText(['수정','하루 기록 삭제']);
  await page.evaluate(()=>{window.__kept=[];window.addEventListener('contextmenu',e=>window.__kept.push(!e.defaultPrevented));});
- const tb=await detail.locator('[data-diary-text-view]').boundingBox(),x=Math.round(tb.x+20),y=Math.round(tb.y+tb.height/2);
+ // STAB111: 날짜를 고르면 상세가 부드럽게 스크롤돼 들어온다. 누를 자리는 스크롤이 멈춘 뒤, 누르기 직전마다 다시 잰다(낡은 자리 금지).
+ const textAt=async()=>{const tb=await stillBox(page,detail.locator('[data-diary-text-view]'));return {x:Math.round(tb.x+20),y:Math.round(tb.y+tb.height/2)};};
+ let {x,y}=await textAt();
  await page.mouse.click(x,y,{button:'right'});
  await expect(menu).toBeVisible();
  await expect(menu.locator('button')).toHaveText(['수정','그날 사진 크게 보기','하루 기록 삭제']);
  const mb=await menu.boundingBox();expect(Math.abs(mb.x-x)).toBeLessThanOrEqual(12);
  await page.keyboard.press('Escape');await expect(menu).toBeHidden();
  // 빈 자리(아래 단추 줄 옆)도 같은 메뉴.
- const ab=await detail.locator('.diary-actions').boundingBox();
+ const ab=await stillBox(page,detail.locator('.diary-actions'));
  await page.mouse.click(Math.round(ab.x+ab.width-10),Math.round(ab.y+ab.height/2),{button:'right'});
  await expect(menu).toBeVisible();
  // 메뉴 [그날 사진 크게 보기] = 크게 보기, 메뉴는 닫힘.
@@ -872,6 +875,7 @@ test('1280 하루 기록 상세 우클릭: 본문·빈 자리는 [수정][그날
  await expect(page.locator('#diaryRoot [data-diary-viewer]')).toBeVisible();
  await page.keyboard.press('Escape');await expect(page.locator('#diaryRoot [data-diary-viewer]')).toBeHidden();
  // 글자를 고른 상태·Shift는 브라우저 메뉴(복사).
+ ({x,y}=await textAt());
  await page.evaluate(()=>{const t=document.querySelector('#diaryRoot [data-diary-text-view]');getSelection().selectAllChildren(t);window.__kept=[];});
  await page.mouse.click(x,y,{button:'right'});
  await page.evaluate(()=>getSelection().removeAllRanges());
@@ -879,6 +883,7 @@ test('1280 하루 기록 상세 우클릭: 본문·빈 자리는 [수정][그날
  expect(await page.evaluate(()=>window.__kept)).toEqual([true,true]);
  await expect(menu).toBeHidden();
  // 메뉴 [수정]은 아래 [수정]과 같은 쓰기 창.
+ ({x,y}=await textAt());
  await page.mouse.click(x,y,{button:'right'});await menu.locator('button',{hasText:'수정'}).click();
  await expect(page.locator('#diaryRoot [data-diary-editor]')).toBeVisible();
  expect(f.writes).toEqual([]);expect(f.errors).toEqual([]);
@@ -898,16 +903,35 @@ test('1280 하루 기록 날짜 칸 우클릭: 그날을 고르고 그날 하루
  const mb=await menu.boundingBox();expect(Math.abs(mb.y-y)).toBeLessThanOrEqual(12);expect(mb.x).toBeLessThanOrEqual(x);expect(mb.x+mb.width).toBeLessThanOrEqual(1280);
  expect(await page.evaluate(()=>window.__kept.at(-1))).toBe(false);
  await page.keyboard.press('Escape');await expect(menu).toBeHidden();
+ // STAB111: 고른 날의 상세가 부드럽게 스크롤돼 들어오는 동안 잰 칸 자리는 낡는다 — 멈춘 뒤 잰다.
  // 글·사진 없는 날은 ⋯가 없으니 그날 상세(쓰기 단추)만 열고 브라우저 메뉴는 띄우지 않는다.
- const e=await cell(page,'2026-10-14').boundingBox();
+ const e=await stillBox(page,cell(page,'2026-10-14'));
  await page.mouse.click(Math.round(e.x+e.width/2),Math.round(e.y+e.height/2),{button:'right'});
  await expect(cell(page,'2026-10-14')).toHaveAttribute('aria-pressed','true');
  await expect(page.locator('#diaryDetailMenu')).toHaveCount(0);
  expect(await page.evaluate(()=>window.__kept.at(-1))).toBe(false);
- // Shift는 브라우저 메뉴 그대로.
- await page.keyboard.down('Shift');await page.mouse.click(x,y,{button:'right'});await page.keyboard.up('Shift');
+ // Shift는 브라우저 메뉴 그대로(그 날 칸의 지금 자리에서).
+ const b2=await stillBox(page,cell(page,'2026-10-03'));
+ await page.keyboard.down('Shift');await page.mouse.click(Math.round(b2.x+b2.width/2),Math.round(b2.y+b2.height/2),{button:'right'});await page.keyboard.up('Shift');
  expect(await page.evaluate(()=>window.__kept.at(-1))).toBe(true);
  expect(f).toBeTruthy();
+});
+
+// STAB111(#4417): 낮은 창(1280×520)에서는 날짜 칸 우클릭으로 고른 날의 상세가 화면 아래 멀리 있다. 상세를 들이는 스크롤이 길어도
+// 방금 연 메뉴가 그 스크롤 때문에 닫히지 않는다(전: 부드러운 스크롤이 공용 '바깥 스크롤 = 닫기' 유예 0.3초를 넘겨 메뉴가 닫힘 — 이 창에서 매번).
+test('1280×520 하루 기록 날짜 칸 우클릭: 상세를 들이는 스크롤이 길어도 연 메뉴는 그대로',async({page})=>{
+ const f=await fixture(page,{width:1280,height:520});await openDiary(page,1280);
+ const menu=page.locator('#diaryDetailMenu');
+ const b=await stillBox(page,cell(page,'2026-10-03')),x=Math.round(b.x+b.width/2),y=Math.round(b.y+b.height/2);
+ await page.mouse.click(x,y,{button:'right'});
+ await expect(menu).toBeVisible();
+ await scrollStill(page);
+ expect(await page.evaluate(()=>scrollY),'상세가 화면 안으로 스크롤됐다').toBeGreaterThan(0);
+ await expect(menu).toBeVisible();
+ const mb=await menu.boundingBox();expect(Math.abs(mb.y-y)).toBeLessThanOrEqual(12);
+ await menu.locator('button',{hasText:'수정'}).click();
+ await expect(page.locator('#diaryRoot [data-diary-editor]')).toBeVisible();
+ expect(f.writes).toEqual([]);expect(f.errors).toEqual([]);
 });
 
 // NOTE-제목서식줄고정(S61-16 ②): 일기 쓰기 칸도 같은 편집기 띠(.ed-stick) — 긴 일기를 내려도 서식 줄이 위에(PC는 맨 위 줄 아래) 보인다.
