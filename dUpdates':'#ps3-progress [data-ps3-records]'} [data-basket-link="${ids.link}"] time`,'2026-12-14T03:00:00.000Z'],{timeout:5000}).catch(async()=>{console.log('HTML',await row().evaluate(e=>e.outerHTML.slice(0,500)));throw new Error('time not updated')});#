@@ -1,0 +1,1 @@
+ await page.waitForFunction(([s,v])=>document.querySelector(s)?.getAttribute('datetime')===v,[`${kind==='organization'?'
