@@ -60,7 +60,7 @@ test('따로 그린 칩·작은 단추는 공용 칩으로 옮겼고, 화면 CSS
   ];
   for (const [f, re] of marks) assert.match(read(f), re, `${f}: 공용 칩 클래스`);
   const css = readdirSync(APP).filter(f => f.endsWith('.css') && f !== 'ui-standard.css').map(f => [f, strip(read(f))]);
-  const moved = ['feed-chip', 'os-chip', 'fx-dest-chip', 'biz-area-chip', 'area-untagged-btn', 'ntf-item', 'nbb-new', 'md-image-chip', 'okp-chip', 'rv-nav', 'home-choice-chip', 'quick-pill-button', 'fx-sort'];
+  const moved = ['feed-chip', 'os-chip', 'fx-dest-chip', 'biz-area-chip', 'area-untagged-btn', 'ntf-item', 'nbb-new', 'md-image-chip', 'okp-chip', 'rv-nav', 'home-choice-chip', 'quick-pill-button'];
   const SHAPE = /(?:^|;)\s*(border(?:-(?:color|style|width))?|border-radius|background(?:-color)?)\s*:/;
   const hits = [];
   for (const [f, text] of css) for (const m of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
@@ -74,7 +74,7 @@ test('▾ 거르기 칩은 공용 ▾ 상자(.ds-pick)로', () => {
   assert.match(read('basket-notes.js'), /class="ds-pick\$\{fid \? ' is-set' : ''\} nl-folder-chip"/);
   assert.match(read('basket-notes.js'), /class="ds-pick is-set nl-filter-chip"/);
   assert.match(read('files.js'), /class="ds-pick\$\{f\[d\] !== 'all' \? ' is-set' : ''\}" data-fx-fdim=/);
-  assert.match(read('files.js'), /<select class="ds-pick fx-sort" data-fx-sort/);
+  assert.match(read('files.css'), /\.fx-sort \{[^}]*border:0; border-radius:var\(--ds-pick-radius\); background:var\(--ds-pick-bg\);/);
   assert.match(read('record-day-edit.js'), /class="ds-pick rde-chip"/);
   assert.match(strip(read('meeting-ui.css')), /\.due-chip\{[^}]*border:0;border-radius:var\(--ds-pick-radius\);background:var\(--ds-pick-bg\);/);
 });

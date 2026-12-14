@@ -143,8 +143,8 @@
 /* 폰: 한 칸. 첫 화면은 나무(data-fx-pane="tree"), 폴더·별표를 누르면 같은 자리에 목록(pane="list"). 두 줄 줄 */
 /* 정렬 기준은 작은 칩(PC): 칸 머리에서 따로 상자처럼 보이지 않게 */
 /* 정렬 기준 칩: 공용 select(폭 100%·높이 큼)가 폰에서 폭 가득 빈 칸처럼 보이던 것을 폰·PC 모두 같은 작은 칩으로. */
-/* PILL-A: 정렬 상자는 공용 ▾ 거르기 상자(select.ds-pick) 모양 — 여기는 자리만. */
-.fx-sort { flex:none; max-width:12em; }
+/* PILL-A: 정렬 상자는 작은 칩 크기 그대로(파일 폰 둘째 줄 28px 안), 모양은 공용 ▾ 상자와 같은 선 없는 연한 바탕·모서리 --ds-pick-radius(옛 알약 아님). */
+.fx-sort { flex:none; width:auto; min-height:0; height:24px; max-width:96px; padding:0 8px; font:inherit; font-size:var(--ds-text-meta); color:var(--kptu-muted); border:0; border-radius:var(--ds-pick-radius); background:var(--ds-pick-bg); }
 @media (max-width:599px) {
   /* S50-33 → S70-57: 찾기는 앱 머리 줄 맨 위 칸('파일에서 찾기')이라 첫 줄 = 출처 단추 …… [한 칸 | 두 칸](그림만, 칸 34px 둘, 오른쪽 끝).
      둘째 줄은 그대로 위치 길(‹ 원드라이브 › Pictures)·정렬·[새 폴더]·[올리기] — 줄 나눔(::before, 높이 0)이 두 줄을 가른다. */
@@ -157,7 +157,7 @@
   #appView :is(#filesView,.screen-seg-slot) .fx-srcs [data-src-chip] { min-width:28px; width:28px; height:28px; min-height:28px; padding:0; }
   .fx-crumb { order:3; flex:1 1 120px; }
   /* FILES-폰폴더위로 ②: 정렬·[새 폴더]·[올리기]는 둘째 줄 오른쪽에 작게. */
-  .fx-sort { order:4; margin-left:auto; }
+  .fx-sort { order:4; height:26px; margin-left:auto; }
   .fx-mkdir, .fx-upload { order:5; }
   .fx-tree { display:none; }
   .fx[data-fx-pane="tree"] .fx-tree { display:block; position:static; flex:1 1 auto; width:100%; padding:2px 0 8px; border-right:0; }

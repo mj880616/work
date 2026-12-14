@@ -1091,7 +1091,7 @@ const sortOptionsHtml = p => {
   return (p.query ? `<option value="${FIND_ORDER}"${now === FIND_ORDER ? ' selected' : ''}>맞는 순</option>` : '')
     + sortOptions(sortKeysOf(p), SORT_NAME, {descFirst: SORT_DESC_FIRST}).map(o => `<option value="${esc(o.value)}"${o.value === now ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
 };
-const sortHtml = p => `<select class="ds-pick fx-sort" data-fx-sort aria-label="${p ? side(idxOf(p)) + ' 칸 ' : ''}정렬">${sortOptionsHtml(p)}</select>`;
+const sortHtml = p => `<select class="fx-sort" data-fx-sort aria-label="${p ? side(idxOf(p)) + ' 칸 ' : ''}정렬">${sortOptionsHtml(p)}</select>`;
 // 정렬 고르기를 지금 값에 맞춘다(보기 목록이 달라졌으면 다시 채움).
 function syncSortSelect(sel, p) {
   if (!sel) return;
