@@ -19,6 +19,10 @@
 *{box-sizing:border-box}
 html,body{margin:0;background:#dcd8cc;color:var(--kptu-ink);font:var(--ds-text-row)/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
 button,input,textarea,select{font:inherit;color:inherit}
+/* 줄바꿈 규칙: 단추·이름표 글자는 절대 줄바꿈 안 됨. 괄호 설명은 이름표 아래 작은 회색 한 줄(.sub) */
+button{white-space:nowrap}
+.lab,.kn{white-space:nowrap}
+.sub{display:block;font-size:var(--ds-tab-text);line-height:1.3;color:var(--kptu-faint);font-weight:400}
 /* 시안 조종 줄(앱 화면 아님) */
 .mock-bar{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:6px 10px;background:#2f2f2a;color:#eeeadf;font-size:var(--ds-text-meta)}
 .mock-bar b{font-weight:var(--ds-weight-strong)}
@@ -27,7 +31,9 @@ button,input,textarea,select{font:inherit;color:inherit}
 .mock-seg button[aria-pressed="true"]{background:#eeeadf;color:#2f2f2a}
 .stage{display:flex;justify-content:center;padding:12px 0 40px}
 .device{width:412px;height:860px;background:var(--kptu-bg);border:1px solid var(--kptu-border-strong);border-radius:14px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.device{max-width:100%}
 .device.pc{width:1280px;height:800px;border-radius:8px}
+.device.pc.fold{width:884px}
 /* 앱 머리·하단바 흉내 */
 .app-head{display:flex;align-items:center;gap:8px;height:44px;padding:0 12px;border-bottom:.5px solid var(--ds-line);background:var(--kptu-surface)}
 .app-head h1{font-size:var(--ds-text-head);margin:0;font-weight:var(--ds-weight-strong);flex:1}
@@ -47,7 +53,8 @@ button,input,textarea,select{font:inherit;color:inherit}
 .org-row{display:flex;align-items:baseline;gap:8px;padding:var(--ds-row-pad-y) var(--ds-row-pad-x);border-bottom:.5px solid var(--kptu-border);cursor:pointer;background:var(--kptu-surface)}
 .org-row:hover,.org-row.sel{background:var(--kptu-primary-soft)}
 .org-row .n{font-weight:var(--ds-weight-medium)}
-.org-row .st{font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+.org-row .n{white-space:nowrap}
+.org-row .st{font-size:var(--ds-text-meta);color:var(--kptu-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .org-row .exp{margin-left:auto;font-size:var(--ds-text-meta);color:var(--ds-kind-basket-ink);white-space:nowrap}
 .group-h{padding:10px 12px 4px;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
 /* 조직 상세 */
@@ -77,6 +84,7 @@ button,input,textarea,select{font:inherit;color:inherit}
 .tabs button[aria-selected="true"]{color:var(--kptu-ink);border-bottom-color:var(--kptu-primary);font-weight:var(--ds-weight-strong)}
 /* 한 겹 화면 */
 .layer{position:absolute;inset:0;background:var(--kptu-surface);display:flex;flex-direction:column;z-index:20}
+.device.pc.fold .layer{inset:40px 60px}
 .device.pc .layer{inset:40px 160px;border:1px solid var(--kptu-border-strong);border-radius:var(--ds-radius-box);box-shadow:0 12px 40px rgba(0,0,0,.18)}
 .device.pc .layer-dim{position:absolute;inset:0;background:rgba(40,38,30,.25);z-index:19}
 .layer-head{display:flex;align-items:center;gap:6px;height:44px;padding:0 8px;border-bottom:.5px solid var(--ds-line)}
@@ -91,9 +99,13 @@ button,input,textarea,select{font:inherit;color:inherit}
 .seg.full{display:flex}.seg.full button{flex:1;padding:0 4px}
 .warn{margin:8px 0;padding:6px 10px;border-radius:var(--ds-radius-control);background:var(--ds-kind-basket-soft);color:var(--ds-kind-basket-ink);font-size:var(--ds-text-meta)}
 .warn div+div{margin-top:2px}
-.sum{display:grid;grid-template-columns:var(--ds-prop-name-width) 1fr;gap:4px 8px;margin:10px 0 6px;align-items:start}
+.sum{display:grid;grid-template-columns:var(--ds-prop-name-width) minmax(0,1fr);gap:4px 8px;margin:10px 0 6px;align-items:start}
 .lab{font-size:var(--ds-text-meta);color:var(--kptu-muted);padding-top:5px}
-.sum textarea{resize:none;min-height:var(--ds-field-height);border:.5px solid var(--kptu-border);border-radius:6px;padding:4px 6px;background:var(--kptu-surface-subtle);font-size:var(--ds-text-row);line-height:1.4}
+.sumc{min-width:0}
+.sumc .more{display:block;margin-top:2px}
+.sumc .more[hidden]{display:none}
+/* 한 줄 요약: 안쪽 스크롤 없음. 글 길이만큼 칸이 자라고(JS가 높이 맞춤), 3줄이 넘으면 3줄까지만 보이고 [더 보기]로 폄 */
+.sum textarea{display:block;width:100%;overflow:hidden;resize:none;min-height:var(--ds-field-height);border:.5px solid var(--kptu-border);border-radius:6px;padding:4px 6px;background:var(--kptu-surface-subtle);font-size:var(--ds-text-row);line-height:1.4}
 details.grp{border-top:.5px solid var(--kptu-border)}
 details.grp>summary{list-style:none;display:flex;gap:8px;align-items:baseline;padding:8px 0;cursor:pointer}
 details.grp>summary::-webkit-details-marker{display:none}
@@ -101,7 +113,7 @@ details.grp>summary::before{content:"▸";color:var(--kptu-faint);font-size:10px
 details.grp[open]>summary::before{content:"▾"}
 details.grp>summary b{font-size:var(--ds-text-section);font-weight:var(--ds-weight-strong);white-space:nowrap}
 details.grp>summary .gist{font-size:var(--ds-text-meta);color:var(--kptu-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.fields{display:grid;grid-template-columns:var(--ds-prop-name-width) 1fr;gap:6px 8px;align-items:center;padding:0 0 10px 18px}
+.fields{display:grid;grid-template-columns:var(--ds-prop-name-width) minmax(0,1fr);gap:6px 8px;align-items:center;padding:0 0 10px 18px}
 .fields input,.fields select{height:var(--ds-field-height);border:.5px solid var(--kptu-border);border-radius:6px;padding:0 6px;background:var(--kptu-surface-subtle);min-width:0;font-size:var(--ds-text-row)}
 .fields input[type=number]{width:90px}
 .fields input[type=date]{max-width:180px}
@@ -111,17 +123,18 @@ details.grp>summary .gist{font-size:var(--ds-text-meta);color:var(--kptu-muted);
 .calc b{color:var(--kptu-ink);font-weight:var(--ds-weight-strong)}
 .date-bad{outline:1px solid var(--ds-kind-basket-ink)}
 .mand{padding:4px 0 8px 18px}
-.mand-card{display:grid;grid-template-columns:var(--ds-prop-name-width) 1fr;gap:4px 8px;align-items:center;padding:6px 0;border-bottom:.5px dashed var(--kptu-border)}
+.mand-card{display:grid;grid-template-columns:var(--ds-prop-name-width) minmax(0,1fr);gap:4px 8px;align-items:center;padding:6px 0;border-bottom:.5px dashed var(--kptu-border)}
 .mand-card input,.mand-card select{height:var(--ds-field-height);border:.5px solid var(--kptu-border);border-radius:6px;padding:0 6px;background:var(--kptu-surface-subtle);font-size:var(--ds-text-row);min-width:0}
 .mand-k{font-weight:var(--ds-weight-medium);font-size:var(--ds-text-meta);grid-column:1/-1;display:flex;align-items:center;gap:6px}
-.txt-btn{border:0;background:transparent;color:var(--kptu-muted);font-size:var(--ds-text-meta);text-decoration:underline;text-underline-offset:2px;cursor:pointer;padding:2px}
+.txt-btn{white-space:nowrap;border:0;background:transparent;color:var(--kptu-muted);font-size:var(--ds-text-meta);text-decoration:underline;text-underline-offset:2px;cursor:pointer;padding:2px}
 .files{padding:0 0 8px 18px}
-.fk{display:grid;grid-template-columns:120px 1fr 28px;gap:6px;align-items:start;padding:5px 0;border-bottom:.5px solid var(--kptu-border);border-radius:4px}
+.fk{display:grid;grid-template-columns:108px minmax(0,1fr) 28px;gap:6px;align-items:start;padding:5px 0;border-bottom:.5px solid var(--kptu-border);border-radius:4px}
 .fk.drop{background:var(--kptu-primary-soft)}
 .fk .kn{font-size:var(--ds-text-meta);color:var(--kptu-muted);padding-top:2px}
-.fk .opt{color:var(--kptu-faint)}
 .fk ul{list-style:none;margin:0;padding:0}
-.fk li{display:flex;gap:6px;align-items:baseline;font-size:var(--ds-text-row)}
+.fk li{display:flex;gap:6px;align-items:baseline;font-size:var(--ds-text-row);min-width:0}
+.fk li .fn{flex:1 1 auto}
+.fk li .fd,.fk li .txt-btn{flex:none}
 .fk li .fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;text-decoration:underline;text-decoration-color:var(--kptu-border-strong);text-underline-offset:2px}
 .fk li .fd{font-size:var(--ds-text-meta);color:var(--kptu-faint);white-space:nowrap}
 .fk .none{font-size:var(--ds-text-meta);color:var(--kptu-faint)}
@@ -150,7 +163,7 @@ table.rep th{background:var(--kptu-surface-subtle);font-weight:var(--ds-weight-m
 <body>
 <div class="mock-bar" role="toolbar" aria-label="시안 조종">
   <b>시안 조종</b>
-  <span>폭 <span class="mock-seg" data-mock="width"><button data-v="phone" aria-pressed="true">폰 412</button><button data-v="pc" aria-pressed="false">PC 1280</button></span></span>
+  <span>폭 <span class="mock-seg" data-mock="width"><button data-v="phone" aria-pressed="true">폰 412</button><button data-v="fold" aria-pressed="false">폴드 884</button><button data-v="pc" aria-pressed="false">PC 1280</button></span></span>
   <span>교섭 칸 자리 <span class="mock-seg" data-mock="place"><button data-v="a" aria-pressed="true">가) 기록 아래 칸</button><button data-v="b" aria-pressed="false">나) 아래 탭</button></span></span>
   <span>위임장 <span class="mock-seg" data-mock="mand"><button data-v="many" aria-pressed="true">여러 장</button><button data-v="one" aria-pressed="false">1장 고정</button></span></span>
   <span>기능 <span class="mock-seg" data-mock="feat"><button data-v="on" aria-pressed="true">켠 사람</button><button data-v="off" aria-pressed="false">끈 사람(기본)</button></span></span>
@@ -166,9 +179,9 @@ const STATUS = {preparing:'준비중', bargaining:'교섭진행중', tentative:'
 const METHOD = {assembly:'총회', electronic:'전자투표', delegates:'대의원대회'};
 const SCOPE = {wage_only:'임협만', wage_collective:'임단협', other:'기타'};
 const FILE_KINDS = [
-  ['demand','요구안'],['negotiate_mandate','교섭권 위임장'],['tentative','잠정합의안'],['ratify_result','인준투표 결과(공고문)'],
-  ['explainer','잠정합의 해설서',true],['conclude_mandate','체결권 위임장'],['agreement','합의서(체결본·부속·부대)']];
-const DATES = [['demand_sent_on','요구안 전달'],['first_session_on','1차 본교섭(상견례)'],['broke_off_on','결렬'],['strike_right_on','쟁의권 확보'],['tentative_on','잠정합의'],['ratify_from','인준투표 시작'],['ratify_to','인준투표 끝'],['signed_on','조인']];
+  ['demand','요구안'],['negotiate_mandate','교섭권 위임장'],['tentative','잠정합의안'],['ratify_result','인준투표 결과','공고문'],
+  ['explainer','잠정합의 해설서','있을 때만'],['conclude_mandate','체결권 위임장'],['agreement','합의서','체결본·부속·부대']];
+const DATES = [['demand_sent_on','요구안 전달'],['first_session_on','1차 본교섭','상견례'],['broke_off_on','결렬'],['strike_right_on','쟁의권 확보'],['tentative_on','잠정합의'],['ratify_from','인준투표 시작'],['ratify_to','인준투표 끝'],['signed_on','조인']];
 let seq = 100; const nid = () => 'x' + (++seq);
 // ---- 가짜 자료 ----
 const orgs = [
@@ -180,14 +193,14 @@ const orgs = [
 const blank = () => ({demand_sent_on:'',first_session_on:'',broke_off_on:'',strike_right_on:'',tentative_on:'',ratify_from:'',ratify_to:'',signed_on:'',ratify_eligible:'',ratify_voted:'',ratify_yes:'',ratify_method:'',valid_from:'',valid_to:'',demand_summary:'',employer_summary:'',agreed_summary:'',mandates:[],files:{}});
 const cases = [
   Object.assign(blank(), {id:'c1', org:'o1', year:2026, kind:'wage', title:'2026 임금교섭', counterpart:'가상공사', status:'bargaining',
-    demand_sent_on:'2026-03-12', first_session_on:'2026-04-02', demand_summary:'기본급 정률 인상, 직무수당 신설', employer_summary:'정부 지침 범위 안 인상만 가능', agreed_summary:'',
+    demand_sent_on:'2026-03-12', first_session_on:'2026-04-02', demand_summary:'기본급 정률 인상, 직무수당 신설, 교대근무 수당 현실화, 정기 상여 지급 기준 명확화, 휴게시간 보장 및 인력 충원 계획 문서화, 안전 점검 주기 단축, 복지 포인트 단가 상향', employer_summary:'정부 지침 범위 안 인상만 가능', agreed_summary:'',
     mandates:[{id:'m1',kind:'negotiate',serial:'2026-03',issued_on:'2026-03-20',recipient:'가상연맹',scope:'wage_only',scope_note:''}],
     files:{demand:[{n:'2026 임금요구안.hwpx',d:'3.12'}], negotiate_mandate:[{n:'교섭권 위임장(2026-03).pdf',d:'3.20'}]}}),
   Object.assign(blank(), {id:'c2', org:'o1', year:2025, kind:'collective', title:'2025 단체교섭', counterpart:'가상공사', status:'concluded',
     demand_sent_on:'2025-02-10', first_session_on:'2025-03-04', broke_off_on:'2025-05-20', strike_right_on:'2025-06-12', tentative_on:'2025-06-30', ratify_from:'2025-07-07', ratify_to:'2025-07-09', signed_on:'2025-07-15',
     ratify_eligible:'412', ratify_voted:'363', ratify_yes:'263', ratify_method:'electronic', valid_from:'2025-06-01', valid_to:'2027-05-31',
     demand_summary:'인력 충원, 안전 조항 강화', employer_summary:'충원은 예산 확보 뒤 논의', agreed_summary:'2026년 상반기 12명 충원, 안전위원회 분기 1회',
-    mandates:[{id:'m2',kind:'negotiate',serial:'2025-02',issued_on:'2025-02-15',recipient:'가상연맹',scope:'wage_collective',scope_note:''},{id:'m3',kind:'conclude',serial:'2025-09',issued_on:'2025-07-10',recipient:'가상연맹',scope:'wage_collective',scope_note:''}],
+    mandates:[{id:'m2',kind:'negotiate',serial:'2025-02',issued_on:'2025-02-15',recipient:'가상연맹',scope:'wage_collective',scope_note:''},{id:'m3',kind:'conclude',serial:'2025-07',issued_on:'2025-07-10',recipient:'가상연맹',scope:'wage_collective',scope_note:''}],
     files:{demand:[{n:'2025 단협 요구안.hwpx',d:'2.10'}], tentative:[{n:'잠정합의안.pdf',d:'6.30'}], ratify_result:[{n:'인준투표 결과 공고.pdf',d:'7.09'}], conclude_mandate:[{n:'체결권 위임장.pdf',d:'7.10'}], agreement:[{n:'단체협약 체결본.pdf',d:'7.15'},{n:'부속합의서.pdf',d:'7.15'}]}}),
   Object.assign(blank(), {id:'c3', org:'o2', year:2026, kind:'subcontract', title:'2026 원하청 교섭', counterpart:'가상공단 · 가상협력사', status:'tentative',
     demand_sent_on:'2026-05-08', first_session_on:'2026-06-01', tentative_on:'2026-11-20', ratify_from:'2026-12-16', ratify_to:'2026-12-18',
@@ -197,7 +210,7 @@ const cases = [
     first_session_on:'2025-04-10', tentative_on:'2025-06-20', ratify_from:'2025-06-24', ratify_to:'2025-06-24', signed_on:'2025-07-01',
     ratify_eligible:'88', ratify_voted:'80', ratify_yes:'61', ratify_method:'assembly', valid_from:'2025-01-01', valid_to:'2025-12-31',
     demand_summary:'정률 5% 인상', employer_summary:'2% 제시', agreed_summary:'3.1% 인상, 소급 적용',
-    mandates:[{id:'m4',kind:'conclude',serial:'2025-11',issued_on:'2025-07-03',recipient:'가상연맹',scope:'wage_only',scope_note:''}],
+    mandates:[{id:'m4',kind:'conclude',serial:'2025-07',issued_on:'2025-07-03',recipient:'가상연맹',scope:'wage_only',scope_note:''}],
     files:{agreement:[{n:'2025 임금협정서.pdf',d:'7.01'}]}}),
   Object.assign(blank(), {id:'c5', org:'o4', year:2024, kind:'collective', title:'2024 단체교섭', counterpart:'가상산업', status:'concluded',
     signed_on:'2024-09-02', valid_from:'2024-09-01', valid_to:'2028-08-31', agreed_summary:'유효기간 4년 합의'}),
@@ -232,7 +245,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&l
 function toast(t){ let el = dev.querySelector('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; dev.appendChild(el); } el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1600); }
 // ---- 그리기 ----
 function render(){
-  dev.className = 'device' + (S.width === 'pc' ? ' pc' : '');
+  dev.className = 'device' + (S.width === 'pc' ? ' pc' : S.width === 'fold' ? ' pc fold' : '');
   const phoneDetail = S.width === 'phone' && S.org;
   dev.innerHTML = `
     <div class="app-head">${phoneDetail ? '<button class="icon-btn" data-act="back" aria-label="뒤로">‹</button>' : ''}<h1>${phoneDetail ? '조직 상세' : '조직 관리'}</h1>
@@ -280,7 +293,7 @@ function detailHtml(){
   </div>`;
 }
 function layerHtml(L){
-  const dim = S.width === 'pc' ? '<div class="layer-dim" data-act="back"></div>' : '';
+  const dim = S.width !== 'phone' ? '<div class="layer-dim" data-act="back"></div>' : '';
   if (L.type === 'case') return dim + caseHtml(cases.find(c => c.id === L.id));
   if (L.type === 'report') return dim + reportHtml(L);
   return '';
@@ -288,12 +301,12 @@ function layerHtml(L){
 function seg(name, map, cur, cls=''){ return `<span class="seg ${cls}" data-field="${name}">${Object.entries(map).map(([k,v]) => `<button type="button" data-v="${k}" aria-pressed="${cur === k}">${v}</button>`).join('')}</span>`; }
 function caseHtml(c){
   const r = rate(c), t = turnout(c), w = warnings(c), bad = badDateKeys(c);
-  const dateGist = DATES.filter(([k]) => c[k]).slice(0,4).map(([k,n]) => `${n.replace(/\(.*\)/,'').replace('인준투표 ','인준 ')} ${md(c[k])}`).join(' · ') || '없음';
+  const dateGist = DATES.filter(([k]) => c[k]).slice(0,4).map(([k,n]) => `${n.replace('인준투표 ','인준 ')} ${md(c[k])}`).join(' · ') || '없음';
   const voteGist = r != null ? `찬성 ${r}%${c.ratify_from ? ` · ${md(c.ratify_from)}~${md(c.ratify_to)}` : ''}` : (c.ratify_from ? `${md(c.ratify_from)}~${md(c.ratify_to)}` : '없음');
   const mands = c.mandates;
   const mandGist = ['negotiate','conclude'].map(k => { const m = mands.filter(x => x.kind === k); return `${k === 'negotiate' ? '교섭권' : '체결권'} ${m.length ? md(m[0].issued_on) || '날짜 없음' : '없음'}`; }).join(' · ');
   const fileCount = Object.values(c.files).reduce((n, l) => n + l.length, 0);
-  const fileGist = fileCount ? `${fileCount}개 · ` + FILE_KINDS.filter(([k]) => c.files[k]?.length).map(([,n]) => n.replace(/\(.*\)/,'')).join(', ') : '없음';
+  const fileGist = fileCount ? `${fileCount}개 · ` + FILE_KINDS.filter(([k]) => c.files[k]?.length).map(([,n]) => n).join(', ') : '없음';
   const mandHtml = ['negotiate','conclude'].map(k => {
     let list = mands.filter(m => m.kind === k);
     if (S.mand === 'one') list = list.slice(0,1);
@@ -310,22 +323,22 @@ function caseHtml(c){
     const add = (S.mand === 'many' || !list.length) ? `<button class="txt-btn" data-act="add-mand" data-kind="${k}">+ ${label}</button>` : '';
     return cards + empty + add;
   }).join('');
-  const files = FILE_KINDS.map(([k, n, opt]) => {
+  const files = FILE_KINDS.map(([k, n, note]) => {
     const l = c.files[k] || [];
-    return `<div class="fk" data-fk="${k}"><span class="kn">${esc(n)}${opt ? ' <span class="opt">(있을 때만)</span>' : ''}</span>
+    return `<div class="fk" data-fk="${k}"><span class="kn">${esc(n)}${note ? `<span class="sub">${esc(note)}</span>` : ''}</span>
       <div>${l.length ? `<ul>${l.map((f,i) => `<li><span class="fn" title="${esc(f.n)}">${esc(f.n)}</span><span class="fd">${esc(f.d)}</span><button class="txt-btn" data-act="unlink" data-k="${k}" data-i="${i}" aria-label="연결 끊기">끊기</button></li>`).join('')}</ul>` : '<span class="none">없음</span>'}</div>
       <button class="plus" data-act="add-file" data-k="${k}" aria-label="${esc(n)} 올리기">+</button></div>`;
   }).join('');
-  const dateRows = DATES.filter(([k]) => !k.startsWith('ratify_')).map(([k,n]) => `<span class="lab">${n}</span><input type="date" data-f="${k}" value="${esc(c[k])}" class="${bad.has(k) ? 'date-bad' : ''}">`).join('');
+  const dateRows = DATES.filter(([k]) => !k.startsWith('ratify_')).map(([k,n,note]) => `<span class="lab">${n}${note ? `<span class="sub">${note}</span>` : ''}</span><input type="date" data-f="${k}" value="${esc(c[k])}" class="${bad.has(k) ? 'date-bad' : ''}">`).join('');
   return `<div class="layer" role="dialog" aria-label="교섭 건">
-    <div class="layer-head"><button class="icon-btn" data-act="back" aria-label="닫기">${S.width === 'pc' ? '×' : '‹'}</button><input class="ttl" data-f="title" value="${esc(c.title)}" aria-label="제목"><button class="icon-btn" data-act="case-menu" data-id="${c.id}" aria-label="교섭 건 메뉴">⋯</button></div>
+    <div class="layer-head"><button class="icon-btn" data-act="back" aria-label="닫기">${S.width !== 'phone' ? '×' : '‹'}</button><input class="ttl" data-f="title" value="${esc(c.title)}" aria-label="제목"><button class="icon-btn" data-act="case-menu" data-id="${c.id}" aria-label="교섭 건 메뉴">⋯</button></div>
     <div class="layer-body">
       <div style="margin-top:6px">${seg('status', STATUS, c.status, 'full')}</div>
       ${w.length ? `<div class="warn" role="status">${w.map(x => `<div>! ${esc(x)}</div>`).join('')}</div>` : ''}
       <div class="sum">
-        <span class="lab">요구안</span><textarea rows="1" data-f="demand_summary" placeholder="한 줄 요약">${esc(c.demand_summary)}</textarea>
-        <span class="lab">사측입장</span><textarea rows="1" data-f="employer_summary" placeholder="한 줄 요약">${esc(c.employer_summary)}</textarea>
-        <span class="lab">합의안</span><textarea rows="1" data-f="agreed_summary" placeholder="한 줄 요약">${esc(c.agreed_summary)}</textarea>
+        <span class="lab">요구안</span><div class="sumc"><textarea rows="1" data-f="demand_summary" placeholder="한 줄 요약">${esc(c.demand_summary)}</textarea><button type="button" class="txt-btn more" data-act="sum-more" hidden>더 보기</button></div>
+        <span class="lab">사측입장</span><div class="sumc"><textarea rows="1" data-f="employer_summary" placeholder="한 줄 요약">${esc(c.employer_summary)}</textarea><button type="button" class="txt-btn more" data-act="sum-more" hidden>더 보기</button></div>
+        <span class="lab">합의안</span><div class="sumc"><textarea rows="1" data-f="agreed_summary" placeholder="한 줄 요약">${esc(c.agreed_summary)}</textarea><button type="button" class="txt-btn more" data-act="sum-more" hidden>더 보기</button></div>
       </div>
       <details class="grp" data-g="basic"><summary><b>기본</b><span class="gist">${c.year} · ${KIND[c.kind]} · ${esc(c.counterpart || '상대 없음')}</span></summary>
         <div class="fields"><span class="lab">연도</span><input type="number" data-f="year" min="2000" max="2100" value="${c.year}">
@@ -363,7 +376,7 @@ function reportHtml(L){
   const rows = halfYearRows(from, to);
   const head = ['조직명','교섭 구분','교섭 상대','요구안','사측입장','합의안','개시일','진행상황','타결일'];
   return `<div class="layer" role="dialog" aria-label="교섭 현황 표">
-    <div class="layer-head"><button class="icon-btn" data-act="back" aria-label="닫기">${S.width === 'pc' ? '×' : '‹'}</button><span class="ttl">교섭 현황 표</span></div>
+    <div class="layer-head"><button class="icon-btn" data-act="back" aria-label="닫기">${S.width !== 'phone' ? '×' : '‹'}</button><span class="ttl">교섭 현황 표</span></div>
     <div class="layer-body">
       <div class="rep-tools">${seg('period', Object.fromEntries(Object.entries(PERIODS).map(([k,v]) => [k, v[2]])), L.period)}
         <button class="btn" data-act="copy">표 복사</button><button class="btn" data-act="xlsx">엑셀 받기</button></div>
@@ -375,7 +388,19 @@ function reportHtml(L){
 // ---- 동작 ----
 const openDetails = new Set(['dates']);
 function keepOpen(){ dev.querySelectorAll('details.grp').forEach(d => { if (openDetails.has(d.dataset.g)) d.open = true; }); }
-function redraw(){ const body = dev.querySelector('.layer-body'), top = body ? body.scrollTop : 0; const focusKey = document.activeElement?.dataset?.f; render(); keepOpen(); const b2 = dev.querySelector('.layer-body'); if (b2) b2.scrollTop = top; if (focusKey) dev.querySelector(`.layer [data-f="${focusKey}"]`)?.focus(); }
+const sumOpen = new Set();
+function fitSum(ta){
+  const key = (topCase()?.id || '') + ':' + ta.dataset.f, more = ta.parentElement.querySelector('.more');
+  ta.style.height = 'auto';
+  const cs = getComputedStyle(ta), lh = parseFloat(cs.lineHeight) || 18;
+  const bd = parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + bd;
+  const full = ta.scrollHeight + bd, limit = Math.ceil(lh * 3 + pad), long = full > limit + 1, open = sumOpen.has(key);
+  ta.style.height = (long && !open ? limit : full) + 'px';
+  if (more) { more.hidden = !long; more.textContent = open ? '접기' : '더 보기'; }
+}
+const fitAll = () => dev.querySelectorAll('.sum textarea').forEach(fitSum);
+window.addEventListener('resize', fitAll);
+function redraw(){ const body = dev.querySelector('.layer-body'), top = body ? body.scrollTop : 0; const focusKey = document.activeElement?.dataset?.f; render(); keepOpen(); fitAll(); const b2 = dev.querySelector('.layer-body'); if (b2) b2.scrollTop = top; if (focusKey) dev.querySelector(`.layer [data-f="${focusKey}"]`)?.focus(); }
 const hist = f => { try { f(); return true; } catch { return false; } };
 function pushLayer(L){ S.layers.push(L); hist(() => history.pushState({depth:S.layers.length, org:S.org}, '')); redraw(); }
 function back(){ popOne(); hist(() => { skipPop++; history.back(); }); }
@@ -427,6 +452,7 @@ function menuAct(k, id){
 }
 function act(k, el){
   if (k === 'back') { back(); return; }
+  if (k === 'sum-more') { const ta = el.parentElement.querySelector('textarea'), key = (topCase()?.id || '') + ':' + ta.dataset.f; sumOpen.has(key) ? sumOpen.delete(key) : sumOpen.add(key); fitSum(ta); return; }
   if (k === 'list-menu') { const items = S.feat === 'on' ? [{k:'report', t:'교섭 현황 표'}, '-', {k:'x', t:'조직 추가'}, {k:'x', t:'순서 바꾸기'}] : [{k:'x', t:'조직 추가'}, {k:'x', t:'순서 바꾸기'}]; openMenu(el, items); return; }
   if (k === 'case-menu') { caseMenu(el, el.dataset.id); return; }
   if (k === 'new-case') { const o = S.org; const n = Object.assign(blank(), {id:nid(), org:o, year:2027, kind:'wage', title:'2027 임금교섭', counterpart:'', status:'preparing'}); cases.push(n); openDetails.add('basic'); pushLayer({type:'case', id:n.id}); return; }
@@ -450,11 +476,13 @@ dev.addEventListener('toggle', e => { const d = e.target; if (d.matches?.('detai
 dev.addEventListener('input', e => {
   const c = topCase(); if (!c) return;
   const f = e.target.dataset.f, m = e.target.dataset.m;
+  if (e.target.matches('.sum textarea')) { sumOpen.add(c.id + ':' + f); fitSum(e.target); }
   if (f) { c[f] = f === 'year' ? (+e.target.value || c.year) : e.target.value;
     if (e.target.type === 'number' && f.startsWith('ratify_')) { const r = rate(c), t = turnout(c); const el = dev.querySelector('[data-calc]'); if (el) el.innerHTML = `${r != null ? `<b>${r}%</b>` : '-'}${t != null ? ` · 투표율 ${t}%` : ''} <span style="color:var(--kptu-faint)">(자동 계산)</span>`; } }
   if (m) { const card = e.target.closest('[data-mand]'); const md_ = c.mandates.find(x => x.id === card.dataset.mand); md_[m] = e.target.value; }
 });
 // 날짜는 고르는 즉시(change) 다시 그려 경고·요지를 맞춘다. 글자·숫자 칸은 다시 그리지 않는다(떠날 때 다시 그리면 바로 누른 단추가 먹지 않음 — 초점·누름 지킴).
+dev.addEventListener('focusin', e => { if (e.target.matches('.sum textarea')) { const c = topCase(); if (c) { sumOpen.add(c.id + ':' + e.target.dataset.f); fitSum(e.target); } } });
 dev.addEventListener('change', e => { if (e.target.matches('input[type=date]')) redraw(); });
 // 파일 끌어 놓기(PC): 종류 줄에 놓으면 그 종류로
 dev.addEventListener('dragover', e => { const fk = e.target.closest('.fk'); if (!fk) return; e.preventDefault(); dev.querySelectorAll('.fk.drop').forEach(x => x.classList.remove('drop')); fk.classList.add('drop'); });
@@ -464,13 +492,13 @@ dev.addEventListener('drop', e => { const fk = e.target.closest('.fk'); if (!fk)
 document.querySelectorAll('.mock-seg').forEach(g => g.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; S[g.dataset.mock] = b.dataset.v;
   g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-  if (g.dataset.mock === 'width' && S.width === 'pc' && !S.org) S.org = 'o1';
+  if (g.dataset.mock === 'width' && S.width !== 'phone' && !S.org) S.org = 'o1';
   if (g.dataset.mock === 'feat' && S.feat === 'off') S.layers = [];
   if (g.dataset.mock === 'place') S.tab = S.place === 'b' ? 'bargain' : 'people';
   closeMenu(); redraw();
 }));
 hist(() => history.replaceState({depth:0}, ''));
-render(); keepOpen();
+render(); keepOpen(); fitAll();
 </script>
 </body>
 </html>
