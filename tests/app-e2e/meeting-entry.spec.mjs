@@ -685,19 +685,22 @@ test('meeting edit preserves legacy name fields when the user does not rename th
   });
   await openMeetingResult(page,'meeting-1');
   await expect(page.locator('#mrdResult')).toHaveText('원문 첫 줄\n원문 둘째 줄');
-  await expect(page.locator('#mrdSpecialSection')).toBeVisible();
+  // MTGFULL111: [회의] 칸의 notes(회의록 전문)는 상세·수정 창에 없다.
+  await expect(page.locator('#mrdSpecialSection')).toBeHidden();
   await mrdMenu(page,'edit');
+  await expect(page.locator('#mrdEditNotesRow')).toBeHidden();
   await expect(page.locator('#mrdEditSeries')).toHaveCount(0);
   await expect(page.locator('#mrdEditTitle')).toHaveValue('궤도협의회');
   await expect(page.locator('#mrdEditAt')).toHaveValue('2026-09-17T19:00');
   await expect(page.locator('#mrdEditProject option[value="child"]')).toContainText('↳');
   const raw='  수정 원문 첫 줄\n둘째 줄\n마지막 줄  ';
   await fillRecordText(page.locator('#mrdEditTranscript'),raw);
-  await fillRecordText(page.locator('#mrdEditNotes'),'수정 특이사항\n둘째 줄');
   await page.locator('#mrdSaveEdit').click();
   await expect.poll(()=>saved).not.toBeNull();
   expect(saved.transcript_text).toBe(raw);
-  expect(saved.notes).toBe('수정 특이사항\n둘째 줄');
+  // 서버에 있는 회의록 전문(notes·notes_doc)은 저장 요청 몸통에 실리지 않아 그대로 남는다.
+  expect(saved).not.toHaveProperty('notes');
+  expect(saved).not.toHaveProperty('notes_doc');
   expect(saved.meeting_at).toBe('2026-09-17T10:00:00.000Z');
   expect(saved).not.toHaveProperty('title');
   expect(saved).not.toHaveProperty('series_name');
@@ -771,7 +774,7 @@ test('meeting edit does not report success when RLS updates zero rows',async({pa
   await expect(page.locator('#mrdEditStatus')).toContainText('저장 결과를 확인하지 못했어요.');
   await expect(page.locator('#mrdEditStatus')).not.toHaveClass(/ok/);
   await expect(page.locator('#mrdEditStatus').getByRole('button',{name:'저장 결과 확인',exact:true})).toBeVisible();
-  await expect(page.locator('#mrdEditNotes')).toHaveValue(meeting.notes);
+  await expect(page.locator('#mrdEditNotesRow')).toBeHidden();
   await expect(page.locator('#mrdEditTranscript')).toHaveValue(meeting.transcript_text);
   await expect(page.locator('#mrdEditor')).toBeVisible();
 });

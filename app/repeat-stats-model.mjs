@@ -57,7 +57,7 @@ export function metricsOf(track, {swimOnly = false} = {}) {
       if ('number_unit' in f) {
         const unit = typeof f.number_unit === 'string' ? f.number_unit : '';
         out.push({id: 'num', name: unit || '숫자', agg: checkGoalOf(track) ? 'avg' : 'sum', // 목표가 있으면 '하루 평균'(목표는 하루 기준, 합계엔 목표 대비를 만들지 않는다)
-           fmt: 'one', unit, day: (c, d) => { const k = c.checks.get(d); return k && k.num != null && k.num !== '' ? num(k.num) : null; }});
+           fmt: unit === '보' ? 'int' : 'one', unit, day: (c, d) => { const k = c.checks.get(d); return k && k.num != null && k.num !== '' ? num(k.num) : null; }});
       }
       if ('minutes' in f) out.push({id: 'minutes', name: '시간', agg: 'sum', fmt: 'min', unit: '', day: (c, d) => { const k = c.checks.get(d); return k && k.minutes != null ? num(k.minutes) * 60 : null; }});
       return out;

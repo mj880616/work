@@ -70,10 +70,14 @@ test('가족 노트 경계: 저장 함수가 읽은 행을 다시 보고, PATCH�
   assert.doesNotMatch(fam, /familyNoteSend|data-fs-/);
 });
 
-test('업무 줄 기본값: 새 노트 · 폴더 01. 업무메모(없으면 폴더 없음), 기존 노트는 미리 고르지 않는다', () => {
+test('업무 줄 기본값: 새 노트 · 서버 표시(work_root = 업무 메모)가 있으면 그 폴더, 표시가 없을 때만 이름 01. 업무메모(없으면 폴더 없음), 기존 노트는 미리 고르지 않는다', () => {
   const list = src('forget-list.js');
   assert.match(list, /export const WORK_NOTE_FOLDER = '01\. 업무메모';/);
-  assert.match(list, /createNoteFolderPick\(\{rt, initial: WORK_NOTE_FOLDER/);
+  assert.match(list, /createNoteFolderPick\(\{rt, initial: WORK_NOTE_FOLDER, initialWorkRoot: true/);
+  // WORKNOTE PR-2: 처음 폴더는 이름보다 표시가 먼저(이름이 바뀌어도 따라감) — 표시를 찾는 곳은 폴더 고르기 부품 한 곳.
+  const pickSrc = src('note-folder-pick.js');
+  assert.match(pickSrc, /initialWorkRoot && !value\) \{ value = workRootOf\(folders\)\?\.id/);
+  assert.ok(pickSrc.indexOf('workRootOf(folders)') < pickSrc.indexOf('folderIdFromName(folders, wantedName)'), '표시가 이름보다 먼저');
   assert.match(list, /target: createNoteTarget\(\{rt\}\)/);
 });
 

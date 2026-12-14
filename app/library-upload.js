@@ -60,7 +60,7 @@ import {createAnchoredMenu,moveMenuTrigger} from './anchored-menu.js';
 import {notify,NOTICE_UNDO_MS,askConfirm,askActions,recordUndo,dropUndo} from './small-notice.js';
 // UI-알림창정리(자료실): 파일 열기·내려받기·Drive 열기 실패는 브라우저 기본 알림창 대신 위쪽 작은 알림(오류 5초).
 const luErrorNotice=message=>notify(message,{error:true});
-import {takeLibraryDocumentRequest,takeLibrarySelectionRequest} from './basket-library-send.js';
+import {takeLibraryDocumentRequest,takeLibrarySelectionRequest,takeLibraryFolderRequest} from './basket-library-send.js';
 import {isHwpName,requestHwpEdit} from './hwp-drive.js';
 import {pressFile,downloadFile,openInDrive,canOpenInDrive,fileAttrs,driveOpenUrl} from './file-actions.js';
 import {registerScreenFind,refreshScreenFind,toolsBox,findFor} from './screen-find.js'; // S70-54 UI-검색창하나로
@@ -1316,6 +1316,7 @@ luSuggest=luGroupBy==='folder'&&!luPick.items?folderSuggestions((tree.find(n=>n.
 luExplorerNow=luExplorerOn(filtering,inKey);const treeOpts={isOpen:k=>k===inKey||luIsOpen(k,filtering,matched),showAll:k=>luShowAll.has(k),fileHtml:luDragRowHtml,esc:luEsc,menu:luNodeMenuLabel,canDrag:n=>luCanDrag()&&n.kind==='folder',pick:luNodePick,emoji:luGroupBy==='folder',isPhoto:luIsPhotoRow,photoTail:luPhotoTail};
 const html=luTwoActive()?luTwo.html(tree):luExplorerNow?luExplorerHtml(tree,shown,{...treeOpts,isOpen:k=>luXOpen.has(k)}):((inKey?shown.length>0:(matches.length||tree.some(n=>n.children.length)||(luGroupBy==='folder'&&!filtering)))?treeHtml(shown,treeOpts):'');
 luRenderPath(box);luRenderFolderNav(tree);box.innerHTML=(html||(globalThis.KPTUWait?.emptyHtml?.(!inKey&&topDocumentCategories().every(n=>luCategoryOff.has(n))?'선택한 분류 없음':'없음')||''))+(q?luOffHint(found.filter(d=>!luCategoryShown(categoryOf(d.category),hiddenNow))):'');// 다시 그려도 초점이 있던 자료 줄에 초점을 돌려준다(다른 화면이 짚어 연 줄이 늦게 끝난 읽기의 다시 그리기로 초점을 잃지 않게).
+{const reading=luNotes().placeRead(box,{two:luTwoActive(),folder:luInFolder||null,loose:!luTwoActive()&&!luInFolder&&!(luExplorerNow&&LU_SPLIT?.matches)});document.querySelector('#libraryPath')?.toggleAttribute('hidden',!!reading)} // 요청 4420 LIBNOTE: 읽는 노트가 있으면 내용 칸(두 칸이면 그 폴더 칸)을 그 노트 읽기로 바꾼다(그리기 끝 한 곳). 읽는 동안 칸 맨 위 폴더 길 줄은 읽기 머리의 길 한 줄로 합쳐 숨긴다(FIX111: 두 겹 없음)
 if(focusId)box.querySelector(`[data-lu-document="${CSS.escape(focusId)}"],[data-lu-note="${CSS.escape(focusId)}"]`)?.focus({preventScroll:true});luRenderExpandAll(filtering,matched);luMarkLongNames(box);if(luTwoActive())luTwo.after(SPLIT_QUERY);hydrateLibraryThumbs(box);mountReportPhotos(box,{isCurrent:()=>box.isConnected});luRenderRecent(matches);luFollowMenus(...menuSpots);luAfterRender()}
 // LIB-최근올린파일 (2026-10-27 17:01 요청): 묶기 칩 바로 아래 작은 칸. 서버에 있는 올린 시각(created_at) 기준 최근 5개(더보기 15개)를 줄마다
 // 종류·제목·들어간 묶음·올린 시각으로 보이고, 줄을 누르면 아래 목록에서 그 파일이 든 묶음을 펴고 그 줄로 가서 잠깐 강조한다.
@@ -2457,7 +2458,9 @@ function luSelectRequested(){
   const miss=ids.length-have.length;if(miss)luFolderStatus(`${miss}개는 업무 자료 목록에 없어 선택하지 못했어요.`,true);
   return true;
 }
-function luRevealRequested(){if(luSelectRequested())return;const id=takeLibraryDocumentRequest();if(!id||window.KPTURouter?.current!=='library')return;const doc=luDocuments.find(d=>d.id===id);if(!doc)return;const find=()=>document.querySelector(`#documentList [data-lu-document="${CSS.escape(id)}"]`);let row=find();if(!row){const project=document.querySelector('#documentProject');luQuery='';refreshScreenFind();if(project)project.value='all';luCategoryOff=new Set();luViewHold=true;luOrganization=null;luRenderLibrary();row=find()}if(!row||!row.checkVisibility?.()){luRevealInTree(id);row=find()}if(row){row.scrollIntoView({block:'center'});row.focus({preventScroll:true})}}
+// WORKNOTE PR-2: 노트 화면 [업무 자료에서 열기]가 넘긴 폴더로 들어간다(주소 ?folder=와 같은 길 luApplyPlaceFolder 하나).
+function luFolderRequested(){const id=takeLibraryFolderRequest();if(!id||window.KPTURouter?.current!=='library')return false;luPlaceFolder=id;luApplyPlaceFolder();luRenderLibrary();return true}
+function luRevealRequested(){if(luFolderRequested())return;if(luSelectRequested())return;const id=takeLibraryDocumentRequest();if(!id||window.KPTURouter?.current!=='library')return;const doc=luDocuments.find(d=>d.id===id);if(!doc)return;const find=()=>document.querySelector(`#documentList [data-lu-document="${CSS.escape(id)}"]`);let row=find();if(!row){const project=document.querySelector('#documentProject');luQuery='';refreshScreenFind();if(project)project.value='all';luCategoryOff=new Set();luViewHold=true;luOrganization=null;luRenderLibrary();row=find()}if(!row||!row.checkVisibility?.()){luRevealInTree(id);row=find()}if(row){row.scrollIntoView({block:'center'});row.focus({preventScroll:true})}}
 // UI-PC자료실 B안: 이름이 잘린 줄에만 ⋯ 왼쪽 작은 펼치기 버튼. 누르면 그 줄만 전체 이름을 펼치고(다시 누르면 접기), 자료는 열지 않는다.
 // 잘림 여부는 그린 뒤와 목록 폭이 바뀔 때 다시 잰다. 펼친 줄의 버튼은 접을 수 있게 남긴다.
 const luTruncated=el=>!!el&&(el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1);

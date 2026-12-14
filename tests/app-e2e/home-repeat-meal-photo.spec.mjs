@@ -86,7 +86,8 @@ test.describe('폰 앱', () => {
     await expect(meal(page).locator('[data-meal-item]')).toHaveCount(2);
     const pic = meal(page).locator('[data-meal-pic]');
     await expect(pic).toHaveCount(1);
-    await expect(pic.locator('img')).toHaveAttribute('src', /__phone\/PhoneKeyForTest_0123456789\/thumb\/501\?s=small/);
+    // PHOTOSPEED(요청 #4379 ①): 이번 화면에서는 고른 파일 미리보기 그대로(바꿔 그리지 않음). 새로 열면 폰 사진첩 그림(아래 '폰 밖' 시험과 같은 칸 길).
+    await expect(pic.locator('img')).toHaveAttribute('src', /^blob:/);
     await expect.poll(() => photoPatches(f.state).length).toBe(1);
     expect(photoPatches(f.state)[0].body).toEqual({ photo: [{ src: 'ph', id: '501' }] });
     // 다시 올리지 않는다: 하루 기록 길(업로드·하루 기록 만들기) 없음.
@@ -144,10 +145,15 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     await chip(page, '식사').click();
     const total = meal(page).locator('[data-meal-total]');
     await expect(total).toHaveText('오늘 kcal 600 / 2,000 · 탄 89/250 · 단 19g · 지 17/10');
-    await expect(total.locator('[data-goal-k="kcal"] .hrp-goal-bar')).toHaveAttribute('style', '--hrp-goal:30%');
+    // FIX112: 합계 줄 칸은 차트 목표선(.hrp-goal) 규칙을 받지 않는다 — 칸마다 따로 자리(겹침 0), 점선 없음, 줄 안에 들어감.
+    const parts=await total.locator('[data-goal-k]').evaluateAll(els=>els.map(e=>{const r=e.getBoundingClientRect(),cs=getComputedStyle(e);return {x:r.x,y:r.y,w:r.width,h:r.height,pos:cs.position,bt:cs.borderTopStyle}}));
+    expect(parts.length).toBeGreaterThan(1);
+    for(const p of parts){expect(p.pos).not.toBe('absolute');expect(p.bt).toBe('none');expect(p.w).toBeGreaterThan(8)}
+    for(let i=1;i<parts.length;i++){const a=parts[i-1],b=parts[i];expect(a.y+a.h<=b.y+1||a.x+a.w<=b.x+1).toBe(true)}
+    await expect(total.locator('[data-goal-k="kcal"] .hrp-meal-goal-bar')).toHaveAttribute('style', '--hrp-goal:30%');
     await expect(total.locator('[data-goal-k="fat_g"]')).toHaveAttribute('data-over', '');
-    await expect(total.locator('[data-goal-k="fat_g"] .hrp-goal-bar')).toHaveAttribute('style', '--hrp-goal:100%');
-    await expect(total.locator('[data-goal-k="protein_g"] .hrp-goal-bar')).toHaveCount(0); // 목표 없는 칸은 숫자만
+    await expect(total.locator('[data-goal-k="fat_g"] .hrp-meal-goal-bar')).toHaveAttribute('style', '--hrp-goal:100%');
+    await expect(total.locator('[data-goal-k="protein_g"] .hrp-meal-goal-bar')).toHaveCount(0); // 목표 없는 칸은 숫자만
     await expect(total.locator('[data-goal-k="kcal"]')).not.toHaveAttribute('data-over', '');
     const over = await total.locator('[data-goal-k="fat_g"]').evaluate(el => getComputedStyle(el).color), plain = await total.locator('[data-goal-k="kcal"]').evaluate(el => getComputedStyle(el).color);
     expect(over).not.toBe(plain); // 넘김은 다른 색(톤다운 경고색)

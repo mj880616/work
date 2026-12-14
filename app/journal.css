@@ -42,22 +42,17 @@
 #appView #homeView .journal-day h3:focus{ outline:none; }
 #appView #homeView .journal-line{ display:flex; flex-direction:column; gap:4px; margin:0; }
 #appView #homeView .journal-line label{ color:var(--kptu-muted); font-size:var(--ds-text-meta); }
-#appView #homeView .journal-line-row{ display:flex; align-items:flex-end; gap:8px; }
 #appView #homeView .journal-line textarea{ flex:1; box-sizing:border-box; min-width:0; min-height:var(--ds-control-height); margin:0; resize:none; font-size:var(--ds-text-read); line-height:1.5; color:var(--kptu-ink); }
 #appView #homeView .journal-line textarea[aria-invalid="true"]{ border-color:var(--kptu-danger); }
 /* HOMEFOLD3(요청 #4346): 입력칸 아래 끝은 옆 [저장] 바탕 끝과 같은 선으로 보여야 한다. 배율이 소수(PC 125%·140%)이면 1px 테두리(1.25·1.4 화면점)가
    줄 높이 위치에 따라 화면 두 줄에 걸쳐 흐리게 그려지고, 같은 배치인데도 칸 아래 선이 단추 끝보다 0.2점쯤 달라 보이는 자리가 생긴다(홈 줄이 내려앉은 위치에 따라).
    아래 테두리만 2px(화면점 2 이상)로 해 어느 위치에서도 온전히 칠해진 줄이 하나 있게 한다. 칸·단추 높이·위치는 그대로(칸은 border-box). */
 #appView #homeView .journal-line textarea{ border-bottom-width:2px; }
-#appView #homeView .journal-line-row button:not(.icon-btn){ flex:0 0 auto; min-height:var(--ds-control-height); }
-#appView #homeView .journal-line-meta{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; }
-#appView #homeView .journal-line-meta small{ color:var(--kptu-muted); font-size:var(--ds-text-meta); font-variant-numeric:tabular-nums; }
-#appView #homeView .journal-line-meta small.over{ color:var(--kptu-danger); }
 #appView #homeView .journal-line-status{ margin:0; font-size:var(--ds-text-row); }
 #appView #homeView .journal-line-status:empty{ display:none; }
 /* JOURNAL-오늘한줄초안: 저장 전 AI 초안은 흐린 글씨(고치기 시작하면 보통 글씨). 안내는 글자 수 옆 작은 한 줄. */
 #appView #homeView textarea.is-ai-draft{ color:var(--kptu-muted); font-style:italic; }
-#appView #homeView .journal-line-meta small.journal-ai-note[hidden]{ display:none; }
+#appView #homeView .ds-iline-left small.journal-ai-note[hidden]{ display:none; }
 #appView #homeView .journal-edit-actions{ gap:6px; margin-top:0; }
 #appView #homeView .journal-materials{ display:flex; flex-direction:column; gap:10px; }
 #appView #homeView .journal-group{ display:flex; flex-direction:column; gap:4px; padding-top:10px; border-top:var(--ds-line-width) solid var(--ds-line); }
@@ -1046,9 +1041,11 @@
 .hrp-sh-month{ display:inline-flex; align-items:center; gap:2px; color:var(--kptu-muted); font-variant-numeric:tabular-nums; }
 .hrp-sh-acts{ display:inline-flex; align-items:center; gap:2px; margin-left:auto; }
 .hrp-list,.hrp-old-list{ margin:0; padding:0; list-style:none; }
-.hrp-it{ padding:6px 0; border-top:var(--ds-line-width) solid var(--ds-line); }
+.hrp-it{ padding:var(--ds-gap-bar) 0 var(--ds-gap-bar) var(--ds-habit-bar-gap); border-left:var(--ds-habit-bar-width) solid var(--ds-habit-bar-color); }
+.hrp-list>.hrp-it+.hrp-it,.hrp-old-list>.hrp-it+.hrp-it{ margin-top:var(--ds-chip-row-gap); }
 /* HABITCARD(요청 #4314): 습관 카드 — 이름 줄 / 이번 주·지난주·30일 숫자 / 최근 14일 막대 / 볼 숫자 고르기. 값은 --ds-* 기준값만. */
-.hrp-cards .hrp-card{ padding:var(--ds-chip-row-gap) 0; border-top:var(--ds-line-width) solid var(--ds-line); }
+.hrp-cards .hrp-card{ padding:var(--ds-chip-row-gap) 0 var(--ds-chip-row-gap) var(--ds-habit-bar-gap); border-left:var(--ds-habit-bar-width) solid var(--ds-habit-bar-color); }
+.hrp-cards .hrp-card+.hrp-card{ margin-top:var(--ds-gap-pane); }
 .hrp-cards .hrp-card .hrp-card-open[data-repeat-card]{ display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:var(--ds-chip-row-gap); width:100%; height:auto; min-height:0; margin:0; padding:0; border:0; border-radius:0; box-shadow:none; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; min-width:0; }
 .hrp-cards .hrp-card .hrp-card-open[data-repeat-card]:focus-visible{ outline:var(--ds-line-width) solid var(--kptu-primary-ink); outline-offset:var(--ds-line-width); }
 .hrp-card-head{ display:flex; align-items:baseline; flex-wrap:wrap; gap:var(--ds-line-width) var(--ds-button-gap); min-width:0; }
@@ -1093,6 +1090,8 @@
 .hrp-unit{ width:5em; box-sizing:border-box; height:var(--ds-compact-height-sm); font-size:var(--ds-text-meta); }
 /* MEALPHOTO(요청 4344): 식사 습관 '하루 목표' 칸 — 기록 칸 단위 칸과 같은 높이·글자 */
 .hrp-goal-in{ flex:none; width:6em; box-sizing:border-box; height:var(--ds-compact-height-sm); font-size:var(--ds-text-meta); }
+/* FIX112: 걸음 같은 숫자 하루 목표(최대 7자리 + PC 위아래 화살표)는 칸이 더 넓게 — 5자리(10000)가 잘리던 것 */
+.hrp-goal-in[data-repeat-goal="num"]{ width:9em; }
 /* MEALFIX4: 목표 칸은 이름표(탄·단·지)·칸·단위(kcal·g)를 한 줄·같은 순서로 나란히(네 자리 숫자가 다 보이는 폭). 다른 습관 시트 숫자 칸(.hrp-unit·.hrp-field)은 이미 한 줄 규칙이라 그대로. */
 .hrp-form .hrp-f{ display:inline-flex; flex-direction:row; align-items:center; gap:4px; margin:0; white-space:nowrap; }
 .hrp-form-err{ margin:0; min-height:0; color:var(--kptu-danger); }
@@ -1156,9 +1155,10 @@
 /* 줄 빼기 ✕ 공용(식사 줄·운동 세트 줄): 테두리 없는 작은 아이콘 — 글자는 --ds-text-meta(기본 20px보다 작게), 칸은 세트 줄 다른 단추와 같은 폭, 누르는 범위 44px는 공용 icon-btn ::after. 자리는 줄 오른쪽 끝(각 줄 규칙). */
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-x{ flex:none; width:var(--ds-compact-height); min-width:0; height:var(--ds-compact-height); min-height:0; padding:0; font-size:var(--ds-text-meta); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-x{ margin-left:auto; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-e{ padding-bottom:var(--ds-meal-pic-gap); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-e-foot{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-est{ padding:0 .4em; border-radius:var(--kptu-radius-sm,4px); background:var(--ds-kind-journal-soft); color:var(--kptu-muted); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-wait{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:calc(var(--ds-compact-height) * 1.5); border-top:var(--ds-line-width) solid var(--ds-line); color:var(--kptu-muted); }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-wait{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:calc(var(--ds-compact-height) * 1.5); margin-bottom:var(--ds-meal-pic-gap); border-top:var(--ds-line-width) solid var(--ds-line); color:var(--kptu-muted); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-thumb{ flex:none; width:calc(var(--ds-compact-height) * 1.3); height:calc(var(--ds-compact-height) * 1.3); object-fit:cover; border-radius:var(--kptu-radius-sm,4px); background:var(--ds-kind-journal-soft); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-find{ display:flex; flex-direction:column; gap:2px; border-top:var(--ds-line-width) solid var(--ds-line); padding-top:2px; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-q{ box-sizing:border-box; width:100%; height:var(--ds-field-height); min-height:0; margin:0; padding:0 .5em; font-size:var(--ds-text-meta); }
@@ -1172,14 +1172,20 @@
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pics{ display:inline-flex; align-items:center; gap:var(--ds-button-gap); flex:none; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic{ position:relative; width:calc(var(--ds-compact-height) * 1.1); height:calc(var(--ds-compact-height) * 1.1); padding:0; overflow:hidden; border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--kptu-radius-sm,3px); background:var(--kptu-surface-subtle); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic .diary-photo{ position:absolute; inset:0; display:block; }
+/* PHOTOSPEED(요청 4379 ①): 고르자마자 그린 기기 안 미리보기 칸 — 남기는 중은 흐리게(진행 표시는 이것만, 작게), 못 남긴 칸은 더 흐리게 + 톤다운 경고색 테두리 + [다시] */
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic .diary-photo img{ width:100%; height:100%; object-fit:cover; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic[data-pic-state="wait"]{ cursor:progress; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic[data-pic-state="wait"] img{ opacity:.5; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic[data-pic-state="fail"]{ border-color:var(--kptu-warning); }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic[data-pic-state="fail"] img{ opacity:.35; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic-retry{ flex:none; align-self:center; margin-left:var(--ds-button-gap); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-goal{ flex-wrap:wrap; column-gap:.3em; row-gap:2px; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-goal{ display:inline-flex; flex-direction:column; white-space:nowrap; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-goal-bar{ display:block; height:.18em; border-radius:var(--kptu-radius-sm,3px); background:linear-gradient(to right, currentColor var(--hrp-goal, 0%), var(--ds-line) var(--hrp-goal, 0%)); opacity:.7; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-goal[data-over]{ color:var(--kptu-warning); }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-goal-k{ display:inline-flex; flex-direction:column; white-space:nowrap; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-goal-bar{ display:block; height:.18em; border-radius:var(--kptu-radius-sm,3px); background:linear-gradient(to right, currentColor var(--hrp-goal, 0%), var(--ds-line) var(--hrp-goal, 0%)); opacity:.7; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-goal-k[data-over]{ color:var(--kptu-warning); }
 .basket-photo-view .hrp-meal-pic-away{ display:grid; place-items:center; padding:1em; color:var(--kptu-muted); font-size:var(--ds-text-meta); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-drink-name{ min-width:3.5em; color:var(--kptu-ink); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-drink-n{ min-width:1.5em; text-align:center; font-weight:var(--ds-weight-medium); font-variant-numeric:tabular-nums; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-drink-week{ margin:0; }
 /* HOMEFOLD(명진 "홈에서는 접혀있는 걸 기본으로" · "사진은 이모티콘으로 / 저장 맨 우측"): 홈 오늘 한 일 줄 글은 처음부터 한 줄 높이(말줄임), 누르면 그 자리에서 펼침.
    접힘 모양은 공용 .kptu-clamp(base-ui.css)를 한 줄로 쓴다. 입력칸 오른쪽 단추 차례 = [📷 아이콘(테두리 없음)] [저장](맨 오른쪽), 크기는 공용 작은 단추 기준값. */
-#appView #homeView .journal-line-row button.icon-btn[data-journal-add-photo]{ flex:0 0 auto; color:var(--kptu-muted); } /* 모양(32px·테두리 없음)은 공용 icon-btn(UI-버튼6가지) */
