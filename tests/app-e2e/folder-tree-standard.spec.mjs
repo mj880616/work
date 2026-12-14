@@ -83,7 +83,7 @@ test('노트 폰 412: 최근 상자 + 폴더 상자, 그 자리 펼치기 · n�
   expect(await sub.evaluate(e => getComputedStyle(e).borderTopWidth)).toBe('0px');
   expect(await sub.locator('.ft-name').evaluate(e => getComputedStyle(e).fontWeight)).toBe('400');
   const [topX, subX] = await Promise.all([folderRow(page, U(2)).locator('.ft-ico').boundingBox(), sub.locator('.ft-ico').boundingBox()]);
-  expect(subX.x - topX.x).toBeGreaterThan(15);
+  expect(Math.abs(subX.x - topX.x - 12)).toBeLessThan(1); // 한 단계 12px(UI-나무들여쓰기12)
   await noDots(page, '[data-note-list]');
   await page.screenshot({ path: 'test-results/ft-notes-phone-tree.png' });
   // ④ 펼친 '업무 메모' ⋯ [이 폴더로 들어가기] → 그 폴더만([‹] 노트 › 업무 메모 · 8), 폴더 상자·최근 상자 없음.
