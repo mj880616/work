@@ -209,7 +209,7 @@
 #appView #libraryView #documentList .lu-photo-sets > .lu-row{padding-left:var(--lu-row-x)}
 /* 폰: 목록 상자 안쪽 여백도 [파일] 상자처럼 없다(줄이 상자 테두리까지, 구분선이 상자 끝까지). 상자 안 다른 줄(안내·고르기 줄)은 [파일] 줄과 같은 12px 안쪽. */
 @media(max-width:760px){
-  #appView #libraryView #libraryListCard{padding:0;overflow:hidden}
+  #appView #libraryView #libraryListCard{padding:0;overflow:hidden;overflow:clip}/* SELBAR112: clip = 넘침만 자르고 스크롤 상자는 아님 → 안의 고르기 막대가 위에 붙을 수 있다(hidden은 붙기를 막음) */
   #appView #libraryView #libraryListCard > :not(#documentList):not(.add-list-head){margin-left:12px;margin-right:12px}
   #appView #libraryView #documentList{--lu-row-x:12px}
   #appView #libraryView #documentList > .lu-row{padding-left:var(--lu-row-x);padding-right:0}
@@ -289,7 +289,9 @@
 :is(.lu-bulk-menu) button[aria-current="true"] .lu-menu-key{display:inline;color:var(--kptu-primary-ink);font-weight:700}
 :is(.lu-bulk-menu) button:disabled{opacity:.55;cursor:default}
 .lu-select-bar[hidden]{display:none}
-.lu-select-row{display:flex;align-items:center;min-width:0;margin:0 0 4px}
+/* SELBAR112: 막대 하나만 품은 상자라 붙을 곳이 없다 → 상자는 없는 셈(display:contents), 막대가 카드 안에서 공용 규칙(base-ui.css)으로 위에 붙는다. */
+.lu-select-row{display:contents}
+.lu-select-bar:not([hidden]){margin:0 0 4px}
 /* 빠짐9: 평소에는 선택 줄이 비어 있으니(⋯ 메뉴로 합침) 자리를 차지하지 않는다. */
 #libraryListCard:not(.lu-selecting) .lu-select-row{display:none}
 /* UI-자료실파일모양(S69-85 ②, 명진 11/25 "파일 인터페이스로 자료실도 바꿔", 버릴 것: 큰 체크칸): 파일 목록처럼 네모 칸 없이 고른 줄은
