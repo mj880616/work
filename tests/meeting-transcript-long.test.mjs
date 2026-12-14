@@ -73,6 +73,12 @@ test('[회의] 칸만 notes 칸 이름이 회의록 전문, 다른 칸은 특이
   const mrd=read('app/meeting-round-detail.js'),team=read('app/team.js'),html=read('app/index.html');
   assert.match(mrd,/set\('#mrdSpecialHead',w\.notesLabel\);set\('#mrdEditNotesLabel',w\.notesLabel\)/);
   assert.match(mrd,/<details id="mrdSpecialFold" class="mrd-special-fold" open>/);
+  // MTGFULL111: 상세·수정 창에서 [회의] 칸의 회의록 전문 칸(접기·글자 수·수정 칸)은 없고, 수정 저장은 그 칸 값을 보내지 않는다(서버 값 보존).
+  assert.doesNotMatch(mrd,/mrdSpecialSize|mrd-special-size/);
+  assert.match(mrd,/const special=isMeetingKind\(reportKindOf\(m\)\)\?'':String\(m\.notes\|\|''\)/);
+  assert.match(mrd,/row\.hidden=w\.meeting/);
+  assert.match(mrd,/\.\.\.\(notesOn\?\{notes:notes\.trim\(\)\?notes:''\}:\{\}\)/);
+  assert.match(mrd,/\.\.\.\(notesOn\?docPatch\(mrdCurrent,'notes'/);
   assert.match(team,/set\('#meetingNotesLabel',w\.notesLabel\)/);
   assert.match(html,/<span id="meetingNotesLabel">특이사항<\/span>/);
 });

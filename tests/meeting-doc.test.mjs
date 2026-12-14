@@ -65,7 +65,7 @@ test('the 사업 보고 screens keep the saved form with the letters (create, ed
   assert.match(mrd, /setRecordDoc\(document\.querySelector\('#mrdEditTranscript'\),\{text:mrdCurrent\.transcript_text\?\?'',doc:liveDoc\(mrdCurrent,'transcript_text'\)\}\)/);
   assert.match(mrd, /docPatch\(mrdCurrent,'transcript_text',recordDocOf\(document\.querySelector\('#mrdEditTranscript'\)\)\)/);
   assert.match(mrd, /paintRecordText\(document\.querySelector\('#mrdResult'\),text,\{isCurrent:same,doc:liveDoc\(m,'transcript_text'\)\}\)/);
-  assert.match(mrd, /paintRecordText\(document\.querySelector\('#mrdSpecial'\),special,\{isCurrent:\(\)=>mrdCurrent\?\.id===m\.id,doc:liveDoc\(m,'notes'\)\}\)/);
+  assert.match(mrd, /paintRecordText\(document\.querySelector\('#mrdSpecial'\),special,\{isCurrent:\(\)=>mrdCurrent\?\.id===m\.id,doc:special\?liveDoc\(m,'notes'\):null\}\)/);
   assert.match(mrd, /sameJson\(row\[k\],v\)/);
   assert.match(write, /createDocEditor\(\{host: field\.host/);
   assert.match(loader, /meetings:\[[^\]]*'\.\/ed-doc\.css'/); // 보기 화면이 서식 문서를 그릴 때 모양이 늦게 붙지 않게
