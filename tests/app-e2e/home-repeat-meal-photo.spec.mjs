@@ -86,7 +86,8 @@ test.describe('폰 앱', () => {
     await expect(meal(page).locator('[data-meal-item]')).toHaveCount(2);
     const pic = meal(page).locator('[data-meal-pic]');
     await expect(pic).toHaveCount(1);
-    await expect(pic.locator('img')).toHaveAttribute('src', /__phone\/PhoneKeyForTest_0123456789\/thumb\/501\?s=small/);
+    // PHOTOSPEED(요청 #4379 ①): 이번 화면에서는 고른 파일 미리보기 그대로(바꿔 그리지 않음). 새로 열면 폰 사진첩 그림(아래 '폰 밖' 시험과 같은 칸 길).
+    await expect(pic.locator('img')).toHaveAttribute('src', /^blob:/);
     await expect.poll(() => photoPatches(f.state).length).toBe(1);
     expect(photoPatches(f.state)[0].body).toEqual({ photo: [{ src: 'ph', id: '501' }] });
     // 다시 올리지 않는다: 하루 기록 길(업로드·하루 기록 만들기) 없음.
