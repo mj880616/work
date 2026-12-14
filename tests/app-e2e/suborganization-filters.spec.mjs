@@ -58,8 +58,9 @@ test('담당조직 상세 맨 위는 조직명과 입력칸 하나, 저장 버�
   await expect(page.locator('#wdModal textarea:visible, #wdModal input:visible:not(#wdStage input):not([type="file"])')).toHaveCount(1);
   await expect(page.locator('#wdUpdateCurrent,#wdCurrentModal,#wdAddItem,#wdItemModal,#warRaw,#warSaveRaw')).toHaveCount(0);
   await expect(page.locator('#wdDeleteOrg')).toHaveCount(0);
-  const order=await page.locator('#wdModal .wd-card').evaluate(card=>[...card.querySelectorAll(':scope > .wd-body > .wd-sec')].map(sec=>(sec.querySelector('h3')||sec.querySelector('[role="tab"]'))?.firstChild?.textContent?.trim()));
+  const order=await page.locator('#wdModal .wd-card').evaluate(card=>[...card.querySelectorAll(':scope > .wd-body > .wd-sec:not([hidden])')].map(sec=>(sec.querySelector('h3')||sec.querySelector('[role="tab"]'))?.firstChild?.textContent?.trim()));
   // UI-상세기록맨위(S64-19): 폰 창도 입력칸 바로 아래가 기록이다.
+  // BARGAIN ②: 기록 아래 '교섭' 칸은 기능 bargaining 켠 작업공간만 보인다(꺼지면 hidden — 이 시험 계정은 꺼짐).
   expect(order).toEqual(['기록','할 일','자료','사업 보고','연도별 타임라인','주요 인물']);
   const pos=await page.locator('#wdModal .wd-card').evaluate(card=>({
     title:card.querySelector('#wdTitle').getBoundingClientRect().top,

@@ -22,9 +22,8 @@ body:has(.home-choice-sheet[open]) { overflow:hidden; }
 .home-choice-group { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
 /* BASKET-업데이트통합: [바구니(미분류)]와 최근 칩이 한 줄에 이어 놓이도록 감싼 칸은 상자를 만들지 않는다. */
 .home-choice-inline { display:contents; }
-.home-choice-chip { position:relative; box-sizing:border-box; height:32px; min-width:44px; padding:0 10px; border:1px solid var(--kptu-border-strong); border-radius:var(--kptu-radius-pill); font-size:14px; background:var(--kptu-surface); }
-.home-choice-chip::after { content:""; position:absolute; height:38px; top:50%; left:-4px; right:-4px; transform:translateY(-50%); }
-.home-choice-sheet button[aria-pressed="true"] { background:var(--kptu-primary-soft); color:var(--kptu-primary-ink); font-weight:700; }
+/* PILL-A: 고르기 창의 최근 칩(.home-choice-chip)은 공용 ④ button.ds-chip(칩모양 가) — 여기는 크기·자리만. */
+.home-choice-sheet button:not(.ds-chip)[aria-pressed="true"] { background:var(--kptu-primary-soft); color:var(--kptu-primary-ink); font-weight:700; }
 .home-choice-row { display:block; position:relative; box-sizing:border-box; width:100%; height:40px; padding:0 10px 0 calc(10px + var(--home-choice-depth)*12px); border:0; border-radius:var(--kptu-radius-sm); font-size:14px; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:transparent; }
 .home-choice-sheet button:focus-visible { outline:2px solid var(--kptu-primary-ink); outline-offset:2px; }
 @media (prefers-reduced-motion:no-preference) { .home-choice-sheet[open] { animation:home-choice-rise .16s ease-out; } @keyframes home-choice-rise { from { transform:translateY(100%); } to { transform:translateY(0); } } }
@@ -67,10 +66,7 @@ body:has(.home-choice-sheet[open]) { overflow:hidden; }
   .home-choice-sheet.home-choice-anchored .home-choice-group-name { line-height:24px; margin:6px 0 0; }
   .home-choice-sheet.home-choice-anchored .home-choice-org-group:first-child > .home-choice-group-name { margin-top:0; }
   .home-choice-sheet.home-choice-anchored .home-choice-group { row-gap:8px; }
-  .home-choice-sheet.home-choice-anchored .home-choice-chip { height:auto; min-height:24px; max-width:100%; padding:2px 8px; font-size:13px; line-height:18px; white-space:normal; text-align:left; overflow-wrap:anywhere; }
-  .home-choice-sheet.home-choice-anchored .home-choice-chip::after { height:32px; left:-3px; right:-3px; }
-  .home-choice-sheet.home-choice-anchored .home-choice-chip[aria-pressed="true"] { border-color:var(--kptu-success); background:var(--kptu-success-soft); color:var(--kptu-success); font-weight:var(--ds-weight-medium,500); }
-  .home-choice-sheet.home-choice-anchored .home-choice-chip[aria-pressed="true"]::before { content:"✓" / ""; margin-right:4px; }
+  .home-choice-sheet.home-choice-anchored .home-choice-chip { height:auto; min-height:var(--ds-compact-height-sm); max-width:100%; line-height:1.4; white-space:normal; text-align:left; overflow-wrap:anywhere; }
 }
 /* UI-기록할곳창PC(넓은 PC 761px~, 기록할 곳 창만): 제목 옆 검색칸, 그 아래 "최근" 한 줄, 그 아래 왼쪽 담당조직(묶음별 줄) / 오른쪽
    프로젝트(한 줄 목록). 창 높이는 버튼 아래 남은 화면만큼이고, 항목이 많으면 각 열 안에서만 스크롤한다. 폰은 위아래 그대로. */

@@ -197,10 +197,7 @@ button.wd-doc-main:hover{background:var(--kptu-surface-subtle)}
 /* 창 공용 글자 규칙(workspace-ui.css D-6b: 창 안 h4 16px·p 14px)이 아이디 무게로 이 칸의 작은 글 규칙을 덮던 것 — 이 칸 작은 머리·'요즘' 줄은 원래대로 작은 글. */
 #wdModal #wdPeople :is(.okp-h,.okp-brief,.okp-faint){font-size:var(--ds-text-meta)}
 /* LIB-맨위다듬기(S53-18) 같은 종류 전수: 주요 인물 칩도 공용 거르기 칩 모양(26px·옅은 선, 고른 칩만 공용 선택 색, 굵게 하지 않음). */
-.okp-chip,.okp-add{position:relative;height:var(--ds-chip-row-height,26px);min-height:0;padding:0 var(--ds-chip-row-pad-x,8px);border:var(--ds-line-width,1px) solid var(--ds-line);border-radius:var(--kptu-radius-pill);background:var(--kptu-surface);color:var(--kptu-ink);font-size:var(--ds-text-meta);-webkit-touch-callout:none;user-select:none}
-.okp-chip::after,.okp-add::after{content:"";position:absolute;inset:-8px -2px}
-.okp-chip[aria-pressed="true"]{background:var(--ds-select-bg);border-color:var(--ds-select-line);color:var(--ds-select-ink)}
-.okp-add{border-style:dashed;color:var(--kptu-muted)}
+/* PILL-A: 주요 인물 거르기 칩은 공용 ④ button.ds-chip(칩모양 가) — 화면 모양 규칙 없음. */
 .okp-menu{display:flex;align-items:center;gap:8px;padding:4px 8px;border:1px solid var(--kptu-border);border-radius:var(--kptu-radius-md);background:var(--kptu-surface-subtle);font-size:var(--ds-text-meta)}
 .okp-menu>span{color:var(--kptu-muted)}
 .okp-link{position:relative;min-height:0;height:auto;padding:0;border:0;background:none;color:var(--kptu-link);font-size:var(--ds-text-meta)}

@@ -91,6 +91,7 @@ const OWN_HEIGHT = new Map([
   ['note-board.js', '보드 메모 칸: 메모 상자 크기를 그대로 따른다(보드 자리·크기는 그 화면 몫)'],
   ['enter-save.js', '설명 주석 속 낱말'],
   ['auto-grow.js', '공용 칸 자신'],
+  ['bargaining-cases.js', '교섭 건 한 줄 요약 칸: 안쪽 스크롤 없이 글 길이만큼 자라고 3줄 뒤 [펼치기 ›]로 접고 펴서 높이를 스스로 맞춘다(요청 4399번 사용자 의견)'],
 ]);
 test('앱의 여러 줄 입력칸(textarea)은 모두 공용 늘어나는 칸(data-autogrow)', async () => {
   const {readdirSync} = await import('node:fs');
