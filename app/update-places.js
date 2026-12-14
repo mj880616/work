@@ -119,7 +119,7 @@ function usedPlaces(places) {
 // sets them side by side under the 최근 line (choice-sheet.js wide, choice-sheet.css). Phones and middle widths keep them stacked.
 export function placeSheetHtml(places, chosen, esc, {basket: withBasket = true, writeIn = null} = {}) {
   const list = placeList(chosen), picked = value => value === 'basket' ? !list.length : list.some(p => placeValue(p) === value);
-  const chip = (value, name) => `<button type="button" class="home-choice-chip" data-sheet-value="${esc(value)}" aria-pressed="${picked(value)}">${esc(name)}</button>`;
+  const chip = (value, name) => `<button type="button" class="ds-chip home-choice-chip" data-sheet-value="${esc(value)}" aria-pressed="${picked(value)}">${esc(name)}</button>`;
   const basket = `<span data-sheet-basket class="home-choice-inline">${chip('basket', '잊지 말기(미분류)')}</span>`;
   const orgs = places?.orgs || {recent:[], groups:[]}, projects = places?.projects || [];
   const used = usedPlaces(places), usedIds = new Set(used.filter(p => p.kind === 'organization').map(p => p.id));

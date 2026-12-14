@@ -976,11 +976,11 @@ const visible = () => window.KPTURouter?.current === 'files' && document.visibil
 // S52-44 ④: 찾기 거르기(이 폴더/전체 · 종류 · 날짜 · 크기)는 받은 줄 안에서 화면이 거른다(files-find-model.mjs). 고르기·키·미리보기 ←→도 이 줄을 쓴다.
 const findBase = p => { const w = p.where; return w && !w.shelf && SOURCES.includes(w.source) ? {source: w.source, path: baseOf(trailNames(w.source, p.trail))} : null; };
 const foundShown = p => findFilter((p.found || []).filter(r => !isLockedItem(r)), {...p.ff, scope: findBase(p) ? p.ff.scope : 'all'}, {base: findBase(p)});
-// 찾기 거르기 줄: [이 폴더|전체](폴더를 연 칸에서만) + 종류·날짜·크기 칩(누르면 작은 메뉴).
+// 찾기 거르기 줄: [이 폴더|전체](폴더를 연 칸에서만) + 종류·날짜·크기 ▾ 거르기 상자(공용 .ds-pick, 고른 값이면 .is-set — PILL-A, 누르면 작은 메뉴).
 function findBarHtml(p) {
   const base = findBase(p), f = p.ff;
   const seg = base ? `<div class="ds-seg fx-find-scope" role="radiogroup" aria-label="찾을 곳">${FIND_SCOPES.map(o => `<button type="button" class="ds-seg-btn" role="radio" aria-checked="${f.scope === o.value}" data-fx-fscope="${o.value}">${esc(o.value === 'here' && base.path ? base.path.split(' › ').at(-1) : o.value === 'here' ? SOURCE_NAME[base.source] : o.label)}</button>`).join('')}</div>` : '';
-  const chips = Object.keys(FIND_DIMS).map(d => `<button type="button" class="ds-chip" data-fx-fdim="${d}" aria-pressed="${f[d] !== 'all'}" aria-haspopup="true" aria-label="${esc(FIND_DIM_NAME[d])} 거르기: ${esc(dimLabel(f, d))}">${esc(dimLabel(f, d))}<span class="fx-psrc-caret" aria-hidden="true"></span></button>`).join('');
+  const chips = Object.keys(FIND_DIMS).map(d => `<button type="button" class="ds-pick${f[d] !== 'all' ? ' is-set' : ''}" data-fx-fdim="${d}" aria-haspopup="true" aria-label="${esc(FIND_DIM_NAME[d])} 거르기: ${esc(dimLabel(f, d))}"><span class="ds-pick-v">${esc(dimLabel(f, d))}</span></button>`).join('');
   return `<div class="fx-find-bar" data-fx-find-bar>${seg}${chips}</div>`;
 }
 function findDimMenu(b) {

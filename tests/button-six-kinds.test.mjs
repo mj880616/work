@@ -9,9 +9,9 @@ const block = ui.slice(ui.indexOf('/* ===== UI-버튼6가지')); // 다른 규�
 test('6가지 공용 규칙이 ui-standard.css 한 곳에 있고 값은 토큰만 쓴다', () => {
   assert.ok(ui.indexOf('/* ===== UI-버튼6가지') > 0);
   assert.deepEqual(KIND_CLASSES, ['primary', 'secondary', 'ghost', 'danger', 'row-act', 'ds-chip', 'ds-seg-btn', 'icon-btn', 'ds-doc-icon', 'ds-pick']);
-  // ④ 칩: 알약, 28px, 고른 것만 선택 표시 색(연한 바탕 + 선)
-  assert.match(block, /button\.ds-chip\{[^}]*height:var\(--ds-compact-height-sm\)[^}]*border-radius:var\(--ds-chip-radius\)/);
-  assert.match(block, /button\.ds-chip:is\(\[aria-pressed="true"\],\[aria-checked="true"\]\)\{[^}]*background:var\(--ds-select-bg\)[^}]*border-color:var\(--ds-select-line\)/);
+  // ④ 칩(PILL-A 2026-12-14 '칩모양 가', 옛 알약을 바꿈): 선·바탕 없는 글자, 28px, 고른 것은 진한 굵은 글자 + 아래 짧은 줄 — 자세한 검사는 tests/pill-shape.test.mjs
+  assert.match(block, /button\.ds-chip\{[^}]*height:var\(--ds-compact-height-sm\)[^}]*border:0;[^}]*border-radius:var\(--ds-chip-radius\);[^}]*background:transparent;/);
+  assert.match(block, /button\.ds-chip:is\(\[aria-pressed="true"\],\[aria-checked="true"\]\),button\.ds-chip\.ds-chip-toggle\[aria-expanded="true"\]\{[^}]*color:var\(--kptu-ink\);[^}]*font-weight:var\(--ds-weight-strong\)/);
   // ⑤ 보기 바꾸기(VIEW-탭거르기통일): 붙은 네모 칸, 고른 칸만 사람별 바탕색 — 자세한 검사는 tests/view-tabs-one-look.test.mjs
   assert.match(block, /\.ds-seg button\.ds-seg-btn\{[^}]*border:0;[^}]*border-radius:0;[^}]*box-shadow:inset 0 0 0 var\(--ds-line-width\) var\(--ds-line\);/);
   assert.match(block, /\.ds-seg button\.ds-seg-btn:is\(\[aria-pressed="true"\],\[aria-selected="true"\],\[aria-checked="true"\]\),[^{]*\{ z-index:1; background:var\(--ds-pick-bg\); color:var\(--ds-pick-ink\); \}/);
