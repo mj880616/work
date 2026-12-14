@@ -98,10 +98,14 @@ for(const width of [1280,412]){
     await expect(read(page).locator('[data-lu-nr-text]')).toContainText('가상 노트 하나 본문');
     await expect(read(page).locator('.lu-nr-crumb-i')).toHaveText(['업무 자료','가상 A','가상 노트 하나']);
     await expect(page.locator('#documentList .lu-row')).toHaveCount(0);
+    // FIX111: 길 머리는 한 줄 — 읽는 동안 칸 맨 위 폴더 길 줄(#libraryPath)은 보이지 않고, ‹ 는 읽기 머리의 것 하나뿐.
+    await expect(page.locator('#libraryPath')).toBeHidden();
+    await expect(page.locator('[data-lu-path-back]:visible, [data-lu-nr-back]:visible')).toHaveCount(1);
     if(width>=761)await expect(page.locator('#libraryFolderNav')).toBeVisible(); // PC: 왼쪽 폴더 나무는 그대로
     // [‹] = 그 폴더 내용(제자리·그 줄에 초점).
     await read(page).locator('[data-lu-nr-back]').click();
     await expect(read(page)).toHaveCount(0);
+    await expect(page.locator('#libraryPath')).toBeVisible(); // 읽기를 닫으면 폴더 길 줄이 돌아온다
     await expect(noteRow(page,N1)).toBeVisible();await expect(noteRow(page,N1)).toBeFocused();
     expect(await page.evaluate(()=>window.scrollY)).toBe(scroll0);
     // 브라우저 뒤로가기도 같은 곳으로(라우터 한 겹).
@@ -174,5 +178,22 @@ test('화면을 열 때 묶기 선택 메뉴 구성이 바뀌지 않는다 (PC 1
   const before=await opts();
   await enter(page,LA,1280);await noteRow(page,N1).click();await expect(read(page)).toBeVisible();
   expect(await opts()).toEqual(before);
+  expect(errors).toEqual([]);
+});
+
+test('빈 읽기 틀이 먼저 서지 않는다: 본문을 받기 전에는 목록 그대로, 받은 뒤 제목·본문이 찬 틀이 한 번에 (PC 1280)',async({page})=>{
+  const {errors,s}=await boot(page,1280);
+  await enter(page,LA,1280);
+  let release;s.noteReadHold=new Promise(r=>{release=r});
+  // 읽기 질문(노트 하나 id)만 붙잡는다 — 목록 질문(폴더 id)은 그대로 지나간다.
+  await page.route(`${SB}/rest/v1/app_notes*`,async route=>{const u=new URL(route.request().url());if(route.request().method()==='GET'&&u.searchParams.get('id')===`eq.${N1}`)await s.noteReadHold;return route.fallback()},{times:1});
+  await noteRow(page,N1).click();
+  await page.waitForTimeout(300);
+  await expect(page.locator('[data-lu-note-read]')).toHaveCount(0); // 빈 틀 없음
+  await expect(noteRow(page,N1)).toBeVisible();                       // 받는 동안 목록 그대로
+  release();
+  await expect(read(page)).toBeVisible();
+  await expect(read(page).locator('.lu-nr-title')).toHaveText('가상 노트 하나'); // 보이는 순간 이미 찬 틀
+  await expect(read(page).locator('[data-lu-nr-text]')).toContainText('가상 노트 하나 본문');
   expect(errors).toEqual([]);
 });

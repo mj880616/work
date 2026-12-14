@@ -150,30 +150,43 @@ export function createLibraryNotes({api, esc, workspace, render, folders, rt = g
       const title = readEl.querySelector('.lu-nr-crumb-i:last-child'); if (title) title.textContent = String(cur.title || '노트');
     } catch { if (reading?.id === id) { notify('노트를 열지 못했어요. 다시 시도해 주세요.', {error: true, record: false}); closeRead(); } }
   }
+  // 열기(RC5-01): 제목·본문까지 받은 뒤에야 읽기 틀을 세운다 — 빈 틀이 먼저 서고 나중에 채워지는 일이 없다(늦은 덮어쓰기·setTimeout 없음).
+  // 받는 동안에는 목록이 그대로 있고, 받은 뒤 틀을 채워 칸에 한 번에 얹는다. 받는 중에 같은 노트를 또 누르면 무시한다.
+  let readPending = null;
   async function openRead(id, anchor = null) {
     if (!byNote(id)) return;
     if (reading?.id === id) { readEl?.focus({preventScroll: true}); return; }
-    const view = await import('./library-note-read.js');
-    if (!byNote(id)) return;
-    if (lock.noteHidden(byNote(id))) { lock.askHere?.({title: '잠김'}); return; }
-    const back = anchor?.isConnected ? anchor : rowEl(id), scroll = globalThis.window?.scrollY || 0;
-    if (reading) closeRead({keepLayer: true});
-    reading = {id, note: null, focusNow: true, scroll, back, pane: Number(back?.closest?.('[data-lu-pane-i]')?.dataset.luPaneI ?? -1), folder: libFolderOf(id)};
-    readEl = document.createElement('div'); readEl.className = 'lu-note-read-host';
-    readEl.innerHTML = view.noteReadShell({esc, crumb: crumbOf(id)});
-    const inner = readEl.firstElementChild;
-    readEl = inner; // 칸에 얹는 것은 읽기 틀 하나
-    readEl.addEventListener('click', e => {
-      if (e.target.closest('[data-lu-nr-back]')) { e.preventDefault(); closeRead({focus: true}); return; }
-      if (e.target.closest('[data-lu-nr-edit]')) { e.preventDefault(); void openEditor(reading?.id); }
-    });
-    readEl.addEventListener('keydown', e => {
-      if (e.key !== 'Escape' || e.defaultPrevented || e.target.closest?.('input,textarea,select,[contenteditable="true"]')) return;
-      e.preventDefault(); e.stopPropagation(); closeRead({focus: true});
-    });
-    if (globalThis.window?.KPTURouter?.current === 'library') readLayer = window.KPTURouter?.layer?.open('library-note-read', {reopen: () => void openRead(id), close: () => { readLayer = null; closeRead({fromBack: true}); return true; }}) || null;
-    render();
-    void paintReading();
+    if (readPending === id) return;
+    readPending = id;
+    const seq = ++readSeq, back = anchor?.isConnected ? anchor : rowEl(id), scroll = globalThis.window?.scrollY || 0;
+    try {
+      const [data, view] = await Promise.all([import('./basket-data.js'), import('./library-note-read.js')]);
+      if (!byNote(id)) return;
+      if (lock.noteHidden(byNote(id))) { lock.askHere?.({title: '잠김'}); return; }
+      const cur = await data.readNoteDoc(id, rt);
+      if (seq !== readSeq) return; // 받는 사이 다른 노트를 열었거나 닫았다
+      if (!cur) { notify('노트를 찾지 못했어요. 이미 삭제됐을 수 있어요.', {error: true, record: false}); await load(); render(); return; }
+      if (lock.noteHidden(cur)) { lock.askHere?.({title: '잠김'}); return; }
+      if (reading) closeRead({keepLayer: true});
+      reading = {id, note: cur, focusNow: true, scroll, back, pane: Number(back?.closest?.('[data-lu-pane-i]')?.dataset.luPaneI ?? -1), folder: libFolderOf(id)};
+      const host = document.createElement('div');
+      host.innerHTML = view.noteReadShell({esc, crumb: crumbOf(id)});
+      const inner = host.firstElementChild;
+      readEl = inner; // 칸에 얹는 것은 읽기 틀 하나
+      view.paintNoteRead(inner, cur, {rt, esc, isCurrent: () => !!reading && reading.id === id && readEl === inner});
+      const title = inner.querySelector('.lu-nr-crumb-i:last-child'); if (title) title.textContent = String(cur.title || '노트');
+      inner.addEventListener('click', e => {
+        if (e.target.closest('[data-lu-nr-back]')) { e.preventDefault(); closeRead({focus: true}); return; }
+        if (e.target.closest('[data-lu-nr-edit]')) { e.preventDefault(); void openEditor(reading?.id); }
+      });
+      inner.addEventListener('keydown', e => {
+        if (e.key !== 'Escape' || e.defaultPrevented || e.target.closest?.('input,textarea,select,[contenteditable="true"]')) return;
+        e.preventDefault(); e.stopPropagation(); closeRead({focus: true});
+      });
+      if (globalThis.window?.KPTURouter?.current === 'library') readLayer = window.KPTURouter?.layer?.open('library-note-read', {reopen: () => void openRead(id), close: () => { readLayer = null; closeRead({fromBack: true}); return true; }}) || null;
+      render(); // 다 채운 틀을 칸에 한 번에 얹는다
+    } catch { notify('노트를 열지 못했어요. 다시 시도해 주세요.', {error: true, record: false}); if (reading?.id === id) closeRead(); }
+    finally { if (readPending === id) readPending = null; }
   }
   function closeRead({fromBack = false, focus = false, keepLayer = false} = {}) {
     if (!reading) return;

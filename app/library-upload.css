@@ -690,3 +690,4 @@
 .lu-note-read .lu-nr-text:not(.md-body){white-space:pre-wrap}
 .lu-note-read .lu-nr-text[hidden],.lu-note-read [hidden]{display:none}
 .lu-nr-files-head{margin:0;font-size:var(--ds-text-meta,12px);color:var(--kptu-muted)}
+#libraryPath[hidden]{display:none} /* FIX111: 노트를 읽는 동안 폴더 길 줄은 읽기 머리의 길 한 줄로 합쳐진다(두 겹 없음) */
