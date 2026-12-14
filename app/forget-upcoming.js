@@ -1,4 +1,4 @@
-// FW111-4a FORGETWORK ④-a(요청 #4411): 잊지 말기 '다가오는 것' 묶음의 재료 읽기·상태. 그리는 곳은 forget-list.js 하나(유일한 renderer).
+// FW111-4a FORGETWORK ④-a(요청 4411): 잊지 말기 '다가오는 것' 묶음의 재료 읽기·상태. 그리는 곳은 forget-list.js 하나(유일한 renderer).
 // - 일정·할 일 원본은 Google: 화면이 이미 쓰는 길(google-calendar action=events·status, google-tasks action=tasks)을 그대로 읽는다. 새 권한 범위 없음, AI 호출 없음.
 // - [준비됨]·[알림 끄기] 표시(일정 id·날짜만, 제목 저장 없음)는 이 화면을 연 동안(이번 접속)만 기억한다 — 기기 저장 없음. 서버에 남기려면 view_prefs에 새 칸을 받는
 //   DB 규칙 변경(정지 지점)이 필요해 이 PR에는 넣지 않고 제안으로 올렸다(docs/design/forget-work-repurpose.md 4-4). 칸이 생기면 marks() 한 곳만 서버 칸으로 바꾼다.

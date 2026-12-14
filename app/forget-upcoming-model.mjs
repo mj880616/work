@@ -1,4 +1,4 @@
-// FW111-4a FORGETWORK ④-a(요청 #4411, 설계 docs/design/forget-work-repurpose.md 4절): 잊지 말기 '다가오는 것' 묶음의 순수 계산(DOM·네트워크 없음).
+// FW111-4a FORGETWORK ④-a(요청 4411, 설계 docs/design/forget-work-repurpose.md 4절): 잊지 말기 '다가오는 것' 묶음의 순수 계산(DOM·네트워크 없음).
 // 사용자 결정(2026-12-14): 일정 준비 알림은 하루 전 아침 · 업무 달력만, 반복 회의·하루 종일 일정 빼기. AI를 부르지 않는다.
 // 일정·할 일 원본은 Google(읽기만). 일정 제목·할 일 제목은 저장하지 않는다(표시 상태는 id·날짜뿐, view-prefs.js upcoming_done).
 import {seoulDateKey, addSeoulDays} from './meeting-time.js';
