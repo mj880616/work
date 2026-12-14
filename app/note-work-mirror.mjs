@@ -6,7 +6,6 @@ export const WORK_ROOT = 'work_root';
 export const WORK = 'work';
 export const WORK_TAG = '업무 자료';
 export const WORK_OPEN_LABEL = '업무 자료에서 열기';
-export const WORK_ON_LABEL = '업무 자료 폴더와 맞추기';
 export const WORK_CHANGED_TEXT = '다른 곳에서 바뀌었어요. 다시 불러왔어요.';
 export const WORK_SERVER_PART_TEXT = '업무 자료 폴더는 업무 자료와 함께 바뀌어요. 다시 해 주세요.';
 export const WORK_MOVE_OUT_TEXT = '업무 자료 폴더는 업무 메모 안에서만 옮길 수 있어요';

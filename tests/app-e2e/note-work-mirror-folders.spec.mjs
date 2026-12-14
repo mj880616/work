@@ -6,7 +6,7 @@ import { openNoteFolderMenu } from './helpers/note-row-menu.mjs';
 // WORKNOTE PR-2(요청 4393, 설계 docs/design/work-notes-library.md 4절 (다)): 노트 화면의 '업무 자료 거울 폴더'.
 // 거울 폴더(서버 표시 record_role work)는 흐린 '업무 자료' 표시 · 메뉴 항목은 그대로 + [업무 자료에서 열기] · 이름·옮기기·색·지우기·새 폴더 저장은
 // 노트 폴더 표 직접 쓰기가 아니라 서버 함수 app_note_work_folder_edit(판 확인) · 판이 다르면 '다른 곳에서 바뀌었어요' 뒤 다시 불러옴 ·
-// 지우기는 업무 자료와 같은 질문 '이 폴더 안 노트 N개도 함께 삭제할까요?' · 표시 없는 맨 위 폴더 ⋯ [업무 자료 폴더와 맞추기]. 이름·글은 모두 지어낸 것.
+// 지우기는 업무 자료와 같은 질문 '이 폴더 안 노트 N개도 함께 삭제할까요?' · 표시 없는 맨 위 폴더 메뉴에는 [업무 자료 폴더와 맞추기]가 없다(처음 켜기는 CC가 SQL로 한 번). 이름·글은 모두 지어낸 것.
 test.use({ hasTouch: true });
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const U = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -173,16 +173,14 @@ for (const width of [1280, 412]) {
       await expect.poll(() => page.evaluate(() => window.KPTURouter.current)).toBe('library');
     });
 
-    test('표시 없는 맨 위 폴더: [업무 자료 폴더와 맞추기] → 서버 함수 하나, 맞춘 뒤에는 그 줄이 없다', async ({ page }) => {
+    test('표시 없는 맨 위 폴더 메뉴에도 [업무 자료 폴더와 맞추기]가 없다 — 거울 처음 켜기는 화면 줄이 아니다', async ({ page }) => {
       const folders = FOLDERS().filter(f => f.record_role === null || f.id === P).map(f => ({ ...f, parent_id: null }));
-      const { s } = await boot(page, width, { folders: folders.map(f => ({ ...f, record_role: null })) });
+      const { s, errors } = await boot(page, width, { folders: folders.map(f => ({ ...f, record_role: null })) });
       await openMenu(page, width, P);
-      await expect(menu(page).locator('[data-nx-work-on]')).toHaveText('업무 자료 폴더와 맞추기');
-      await menu(page).locator('[data-nx-work-on]').click();
-      await page.locator('.kptu-ask').getByRole('button', { name: '맞추기' }).click();
-      await expect.poll(() => s.rpc.length).toBe(1);
-      expect(s.rpc[0]).toMatchObject({ fn: 'work_root_set', p_folder: P, p_on: true });
-      expect(s.restWrites).toEqual([]);
+      await expect(menu(page).locator('[data-nx-work-on], [data-nx-open-work]')).toHaveCount(0);
+      await expect(menu(page)).not.toContainText('맞추기');
+      expect(s.rpc).toEqual([]);
+      expect(errors).toEqual([]);
     });
   });
 }

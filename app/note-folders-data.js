@@ -81,12 +81,6 @@ async function readOneFolder(id, rt) {
 // 거울 폴더 지우기(질문 1): 업무 자료 폴더를 휴지통에 넣는다. notes = 'trash'(안 노트도 노트 휴지통) | 'keep'(노트는 한 단 위로). 되살리기는 업무 자료 휴지통 되살리기와 같다.
 export const trashWorkFolder = (folder, notes, rt = window.KPTURuntime) =>
   editWorkFolder({p_folder: folder.id, p_action: 'trash', p_name: null, p_target: null, p_sort: null, p_color: null, p_notes: notes === 'trash' ? 'trash' : 'keep', p_base: workBase(folder)}, rt, {follow: false});
-// 맨 위 폴더 하나를 업무 자료 폴더와 맞추기(켜기). 서버가 거울을 만든다.
-export async function setWorkRoot(id, on, rt = window.KPTURuntime) {
-  const result = await rt.api('/rest/v1/rpc/app_note_work_root_set', {method: 'POST', body: {p_folder: id, p_on: !!on}, singleFlight: false});
-  if (!result || result.ok !== true) throw new Error('폴더를 저장하지 못했어요.');
-  return result;
-}
 // NOR1 폴더마다 노트 정렬('changed'·'manual', null = 작업공간 설정 note_sort를 따름): 표 권한을 넓히지 않고 서버 함수(owner만)로만 쓴다.
 // 적용 전이면 이 호출이 404/42883으로 실패해 부르는 쪽이 알린다(순서 값은 그대로 남는다).
 export async function setNoteFolderSort(id, sort, rt = window.KPTURuntime) {

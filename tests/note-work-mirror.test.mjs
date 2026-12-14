@@ -71,7 +71,7 @@ test('note-folders-data: 거울 폴더 이름·옮기기·색·새 폴더·지�
   assert.match(data, /parent\.record_role === 'work' \|\| parent\.record_role === 'work_root'\)\) \{\n    const result = await editWorkFolder\(\{p_folder: parent\.id, p_action: 'create'/);
   assert.match(data, /p_action: 'trash'/);
   assert.match(data, /askDriveFollow\(\(path, opts\) => rt\.api\(path, opts\)\)/);
-  assert.match(data, /app_note_work_root_set/);
+  assert.doesNotMatch(data, /app_note_work_root_set/, '거울 처음 켜기는 화면이 아니라 CC가 SQL로 한 번(AGENTS.md 4절)');
   assert.match(data, /FIELDS_MIRROR = FIELDS_BASE \+ ',record_role,record_ref'/);
 });
 

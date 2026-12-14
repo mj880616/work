@@ -30,8 +30,8 @@ import { formatSeoulTime, seoulDateKey } from './meeting-time.js';
 import './enter-save.js'; // UI-엔터저장: shared Enter-to-save rule for the data-enter-save roots below
 import { noteParentReady, createNoteDoc, readNoteDocs, readNoteDoc, detachNoteFile, saveNoteDoc, saveNoteTags, saveNoteDay, saveNoteProps, moveToBasket, noteState, validateNoteTitle, validateNoteBody, sortNotes, notePinnedAt, setNotePinned, setNoteFolderRef, setNoteParent, setNoteOrder, noteBlockEdit, setNoteBlockEdit, recordLinesOf, isOrgNote, isRecordLineNote } from './basket-data.js';
 // NOTE-탐색기(2026-10-28 09:24·10:34·11:01): 폴더 안 폴더(app_note_folders, 100단), 한 줄 노트, 끌어 옮기기·선택 모드·되돌리기.
-import { readNoteFolders, createNoteFolder, updateNoteFolder, deleteNoteFolder, setNoteFolderColor, setNoteFolderSort, setNoteFolderProps, setNoteFolderTableView, trashWorkFolder, setWorkRoot } from './note-folders-data.js';
-import { isWorkFolder, isWorkRoot, isWorkChild, workRootOf, workMoveBlock, canMoveWork, workErrorKind, WORK_TAG, WORK_OPEN_LABEL, WORK_ON_LABEL } from './note-work-mirror.mjs'; // WORKNOTE PR-2: 업무 자료 거울 폴더(서버 표시) 알아보기·옮길 곳 규칙·말
+import { readNoteFolders, createNoteFolder, updateNoteFolder, deleteNoteFolder, setNoteFolderColor, setNoteFolderSort, setNoteFolderProps, setNoteFolderTableView, trashWorkFolder } from './note-folders-data.js';
+import { isWorkFolder, isWorkRoot, isWorkChild, workRootOf, workMoveBlock, canMoveWork, workErrorKind, WORK_TAG, WORK_OPEN_LABEL } from './note-work-mirror.mjs'; // WORKNOTE PR-2: 업무 자료 거울 폴더(서버 표시) 알아보기·옮길 곳 규칙·말
 import { paintNoteProps, openPropsEditor, closePropsEditor } from './note-props.js'; // NTP 노트 속성(요청 3640번): 속성 줄·폴더 [속성 칸…] 창
 import { noteProps, tableProps, toggleTableCol, patchTableView, compareProp, propColKey, propColId, propColWidth, tableWidths, withTableWidth, formatValue, optionOf, effectiveProps, propAge, seoulToday, nextNumber, numberTaken, FILTER_TYPES, FILTER_TEXT_MAX, DATE_OP_NAMES, cleanFilters, matchFilters, filterLabel, setPropFilters } from './note-props-model.mjs';
 // FOLDER-순서·색 ②(S49-38): 폴더 색·끌기 순서 공용 부품(folder-look-model.mjs 계산, folder-look.js 그림, reorder-drag.js 끌기).
@@ -1509,11 +1509,11 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       // NOTE-폴더메뉴새노트(11/07): [새 노트](11/24부터 [이 폴더로 들어가기] 다음) — 기존 새 노트 창이 이 폴더가 골라진 채로 열린다(newNoteIn).
       // UI-폴더이름펼치기(명진 11/24 18:09): 폰 폴더 이름 누르기는 그 자리 펼치기·접기만이라, 들어가기는 이 메뉴 첫 줄.
       // WORKNOTE PR-2: 거울 폴더(업무 자료)는 같은 항목에 [업무 자료에서 열기] 한 줄 더. 맨 위 '업무 메모'는 옮기기·삭제가 없다(서버가 거절 — 처음부터 목록에 없음).
-      // 표시 없는 맨 위 폴더(아직 거울이 없는 작업공간에서)는 [업무 자료 폴더와 맞추기] 한 줄(사람마다 한 번 고르는 설정).
+      // 거울을 처음 켜는 일은 화면 메뉴 줄이 아니다(사용자 결정 2026-12-14 CC 판단, AGENTS.md 4절 '한 번 정리는 화면 버튼으로 만들지 않음') — CC가 SQL로 한 번 켠다.
       const wf = folderById(folderId), mirror = isWorkFolder(wf), mirrorRoot = isWorkRoot(wf);
-      const workOpen = mirror ? [['data-nx-open-work', WORK_OPEN_LABEL]] : [], workOn = lockable && wf && !wf.parent_id && !wf.record_role && !workRootOf(folders) ? [['data-nx-work-on', WORK_ON_LABEL]] : [];
+      const workOpen = mirror ? [['data-nx-open-work', WORK_OPEN_LABEL]] : [];
       return [['data-nx-enter', '이 폴더로 들어가기'], ['data-nx-new-note', '새 노트'], ['data-nx-select', '선택'], ...backToChanged(folderId), ...(canEditFolders() ? [['data-nx-new-in', '새 폴더'], ['data-nx-rename', '이름 바꾸기'], ['data-nx-color', '색 선택…'],
-        ...(lockable ? [['data-nx-props', '속성 칸…']] : []), ...(mirrorRoot ? [] : [['data-nx-move-folder', '옮기기…']]), ...lockItem, ...workOpen, ...workOn, ...(mirrorRoot ? [] : [['data-nx-delete-folder', '삭제', 'basket-menu-danger']])] : [])];
+        ...(lockable ? [['data-nx-props', '속성 칸…']] : []), ...(mirrorRoot ? [] : [['data-nx-move-folder', '옮기기…']]), ...lockItem, ...workOpen, ...(mirrorRoot ? [] : [['data-nx-delete-folder', '삭제', 'basket-menu-danger']])] : [])];
     }
     // PRESS-성명초안삭제(11/09 명진 결정): [성명·보도자료 초안] 메뉴는 기능째 삭제했다(저장해 둔 초안 노트·폴더는 그대로).
     // V91-NM1(2026-12-08 사용자 "서식으로 새 노트는 없애고 … 이 폴더에 새폴더 … 걍 새 폴더로 통일 / 위 폴더로 … 없애 / 노트 정렬: 내가 정한 순서로 이것도 없애 /
@@ -2884,15 +2884,6 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     requestLibraryFolder(isWorkChild(f) ? f.record_ref : '', rt);
     window.KPTURouter?.go?.('library', {source:'delegated'});
   }
-  // 표시 없는 맨 위 폴더 ⋯ [업무 자료 폴더와 맞추기]: 서버가 업무 자료 폴더 나무를 이 폴더 안에 거울로 만든다(작업공간에 하나, 폴더·노트는 그대로).
-  async function enableWorkRoot(id, trigger) {
-    const f = folderById(id); if (!f || busy || !canEditFolders() || f.parent_id || f.record_role || workRootOf(folders)) return;
-    if (!await askConfirm(trigger, {text:`'${f.name}' 폴더를 업무 자료 폴더와 맞출까요?`, note:'업무 자료의 폴더가 이 폴더 안에 같은 모양으로 생겨요. 노트는 그대로예요.', ok:'맞추기'})) return;
-    busy = true;
-    try { const r = await setWorkRoot(id, true, rt); folderSay(''); busy = false; await refresh(); notify(`업무 자료 폴더와 맞췄어요. 폴더 ${Number(r?.made) || 0}개`); }
-    catch (error) { folderFail(error); }
-    finally { busy = false; renderList(); }
-  }
   // 거울 폴더 지우기(사용자 결정 2026-12-14): 업무 자료 폴더를 휴지통에 넣는다 — 안 노트가 있으면 '이 폴더 안 노트 N개도 함께 삭제할까요?'(업무 자료와 같은 질문·같은 서버 함수),
   // 되돌리기는 업무 자료 휴지통 되살리기(노트도 서버가 같은 거래에서 되돌림). 노트가 없으면 업무 자료 폴더 삭제와 같은 확인 하나.
   let workTrashing = false;
@@ -3457,7 +3448,6 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       else if (b.hasAttribute('data-nx-move-folder')) openMovePicker(from.trigger, {notes:[], folders:[id]});
       else if (b.hasAttribute('data-nx-delete-folder')) void deleteFolder(id, from.trigger);
       else if (b.hasAttribute('data-nx-open-work')) void openWorkFolder(id);
-      else if (b.hasAttribute('data-nx-work-on')) void enableWorkRoot(id, from.trigger);
       return;
     }
     const note = notes.find(n => n.id === from.noteId); if (!note) return;
