@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 
 // NOTE-입력줄높이(S71-67, 2026-11-26 사용자 결정 — 시안 B 변형 'B인데 위로 화살표는 추가로'):
-// 빠른 입력 줄(home-quick.js 한 부품)은 CAMPOS(요청 #4407)부터 [입력칸(안 왼쪽 클립 = 첨부, 안 오른쪽 아래 ⤢)] + 칸 아래 줄 오른쪽 [추가](글자 단추).
+// 빠른 입력 줄(home-quick.js 한 부품)은 CAMPOS(요청 4407)부터 [입력칸(안 왼쪽 클립 = 첨부, 안 오른쪽 아래 ⤢)] + 칸 아래 줄 오른쪽 [추가](글자 단추).
 // 두 칸은 폰 390·폴드 884·PC 1280 모두 같은 높이(±1px). 따로 있던 [📎 첨부] 단추는 없고 클립은 입력칸 안에 있다.
 // NQ1(2026-12-09): 노트 목록 입력 줄은 지웠다 — 남은 [할 일] 입력 줄을 본다(공용 규칙 한 곳, ui-standard.css 'NOTE-입력줄높이').
 test.use({ hasTouch: true });

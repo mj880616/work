@@ -42,7 +42,7 @@ for(const width of [390,1280]){
   // No [+] on [할 일].
   await expect(page.locator('#newTaskBtn')).toHaveCount(0);
   // UI-PC버튼36: PC(≥1024) input and [추가] are the input height 36px (touch area 44px), phone keeps 46px.
-  const h=40;expect((await input.boundingBox()).height).toBe(h);expect((await add.boundingBox()).height).toBe(32);/* CAMPOS(요청 #4407): 입력칸 40px, [추가]는 칸 아래 글자 단추 32px */
+  const h=40;expect((await input.boundingBox()).height).toBe(h);expect((await add.boundingBox()).height).toBe(32);/* CAMPOS(요청 4407): 입력칸 40px, [추가]는 칸 아래 글자 단추 32px */
   // Empty or blank text sends nothing.
   await add.click();await input.fill('   ');await add.click();await input.press('Enter');
   await expect(todayGroup(page)).toContainText('오늘 항목');

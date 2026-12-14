@@ -85,7 +85,7 @@ test('PC 1280: 큰 버튼은 회의 [+ 회의 결과]와 같은 36px, 옆 입력
  // 할 일: 입력칸·칸 안 [+]·[추가].
  await open(page,'tasks');const tq=page.locator('#tasksView [data-home-quick]');
  const ti=await measure(tq.locator('[data-quick-input]')),ts=await pcCompact(tq.locator('[data-quick-save]'),'할 일 추가'),td=await measure(tq.locator('[data-quick-detail]'));
- expect(ti.height).toBe(40);expect(td.height).toBe(32);expect(td.touch).toBeGreaterThanOrEqual(44);expect(ts.top).toBeGreaterThanOrEqual(ti.top+ti.height-0.5); // CAMPOS(요청 #4407): [추가]는 입력칸 아래 줄 글자 단추
+ expect(ti.height).toBe(40);expect(td.height).toBe(32);expect(td.touch).toBeGreaterThanOrEqual(44);expect(ts.top).toBeGreaterThanOrEqual(ti.top+ti.height-0.5); // CAMPOS(요청 4407): [추가]는 입력칸 아래 줄 글자 단추
  // 노트(NQ1 2026-12-09: 입력 줄 없음): 보기 탭 줄 끝 [+ 새 노트]는 공용 ② 작은 버튼 32px. 노트 찾기 칸 36px.
  await open(page,'basket');
  await chooseBasketKind(page,'note');

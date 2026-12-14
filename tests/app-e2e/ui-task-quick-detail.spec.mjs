@@ -21,7 +21,7 @@ for(const width of [412,870,1280]){
   // (46px; UI-PC버튼36: PC ≥1024 is the input height 36px and the touch area is the 44px ::after).
   const ib=await input.boundingBox(),pb=await plus.boundingBox(),ab=await q.locator('[data-quick-save]').boundingBox(),h=40;
   // NOTE-입력줄높이(S71-67): 입력칸·[추가]는 폭과 상관없이 같은 40px, 칸 안 [+]는 칸 안쪽 높이(38px). 누르는 범위는 ::after 44px.
-  // CAMPOS(요청 #4407): 입력칸 40px, 칸 안 오른쪽 아래 [+]는 보이는 32px(누르는 범위 44px), [추가]는 칸 아래 줄 오른쪽 글자 단추(32px).
+  // CAMPOS(요청 4407): 입력칸 40px, 칸 안 오른쪽 아래 [+]는 보이는 32px(누르는 범위 44px), [추가]는 칸 아래 줄 오른쪽 글자 단추(32px).
   expect(ib.height).toBe(h);expect(ab.height).toBe(32);expect(pb.height).toBe(32);
   expect(pb.width).toBeGreaterThanOrEqual(32);
   expect(await plus.evaluate(el=>parseFloat(getComputedStyle(el,'::after').height))).toBe(44);

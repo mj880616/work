@@ -450,7 +450,7 @@ for(const width of [390,1280])test(`홈 ${width}: 오늘 한 일 칸은 다섯 �
  expect(grown.h).toBeGreaterThan(start.h+30);
  expect(grown.inner,JSON.stringify(grown)).toBeLessThanOrEqual(1);
  expect(grown.scrollTop).toBe(0);
- // CAMPOS(요청 #4407): [저장]은 칸이 늘어도 칸 아래 줄 오른쪽 끝(칸 바로 아래·칸 오른쪽 가장자리 안쪽).
+ // CAMPOS(요청 4407): [저장]은 칸이 늘어도 칸 아래 줄 오른쪽 끝(칸 바로 아래·칸 오른쪽 가장자리 안쪽).
  const btn=await save.boundingBox();expect(btn.y).toBeGreaterThanOrEqual(grown.top+grown.h-1);expect(btn.x+btn.width).toBeLessThanOrEqual(grown.right+1);expect(btn.x+btn.width).toBeGreaterThan(grown.right-16);
  // 지우면 처음 높이로.
  await input.fill('');expect((await fieldBox(input)).h).toBe(start.h);
@@ -6392,7 +6392,7 @@ for(const width of [412,884,1280]){
   await expect(page.locator('#journalRoot [data-journal-done-day] .journal-line-text, #journalRoot [data-journal-done-day] .journal-line-item')).toHaveCount(0);
   await expect(page.locator('#journalRoot [data-journal-diary-open]')).toHaveCount(1);
   await dayLink(page,3);
-  // CAMPOS(요청 #4407, 시안 '가'): 📷는 입력칸 안 오른쪽 아래 테두리 없는 아이콘, [저장]은 칸 아래 줄 오른쪽 글자 단추(글자 수는 같은 줄 왼쪽).
+  // CAMPOS(요청 4407, 시안 '가'): 📷는 입력칸 안 오른쪽 아래 테두리 없는 아이콘, [저장]은 칸 아래 줄 오른쪽 글자 단추(글자 수는 같은 줄 왼쪽).
   const line=page.locator('#journalRoot [data-journal-line]');
   const photo=line.locator('[data-journal-add-photo]'),save=line.locator('[data-journal-save]'),box=line.locator('.ds-iline-box'),count=line.locator('[data-journal-count]');
   await expect(photo).toHaveAttribute('aria-label','사진');

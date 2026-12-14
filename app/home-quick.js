@@ -36,7 +36,7 @@ export function mountQuick({root, refreshTasks=()=>{}, taskOnly=false, view="tas
   const takesFiles=()=>taskFilesOn;
   let taskAttempt=null,taskRequest=null,taskSequence=0,taskReading=false,taskSessionEpoch=window.KPTURuntime.session.epoch();
   let upload = createUploadBatch();
-  // CAMPOS(요청 #4407): 입력칸·칸 안 ⤢·칸 아래 [추가] 글자 단추는 공용 입력 줄(input-line.mjs) 한 곳이 그린다. 첨부 클립은 칸 안 왼쪽 그대로.
+  // CAMPOS(요청 4407): 입력칸·칸 안 ⤢·칸 아래 [추가] 글자 단추는 공용 입력 줄(input-line.mjs) 한 곳이 그린다. 첨부 클립은 칸 안 왼쪽 그대로.
   const quickDetailTool=`<button type="button" class="icon-btn ds-iline-tool" data-quick-detail aria-label="상세 설정으로 추가" aria-haspopup="dialog"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
   box.innerHTML=inputLineHtml({className:'home-quick-entry',input:`<div class="home-quick-input-wrap"><div data-quick-file-picker hidden></div><textarea data-quick-input aria-label="빠른 입력" rows="1" placeholder="할 일을 입력하세요"></textarea></div>`,tools:quickDetailTool,left:`<p class="home-quick-hint" data-quick-hint role="status"></p>`,save:inputLineSaveHtml({label:'추가',attrs:'data-quick-save data-enter-save-submit'})})+`<div data-quick-basket-options hidden><div data-quick-files></div></div><div data-quick-status role="status"></div>`;
   const input=box.querySelector('[data-quick-input]'),status=box.querySelector('[data-quick-status]'),hint=box.querySelector('[data-quick-hint]');
