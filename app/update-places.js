@@ -243,23 +243,22 @@ export const fileFailText = '파일은 잊지 말기에 저장했지만 선택�
 //    document-actions register-basket-attachment + the owner-RLS app_documents update). A document belongs to one project and
 //    one organization, so further places of the same kind show the files through the linked update only.
 // A refused link or filing leaves the update (and files) saved in the basket; {linkError, filed} says which, never a retry.
-// ORG-기록첨부(S50-22): fileLine(files) → Promise<string> is given only by the organization/project record input (record-attach.js).
-// With it, files without letters still make the record: one line (the server AI's reading of the file, or the file's name) goes in
-// as that link's summary, which [요약 수정] changes later. Without it (home, basket, update window opened elsewhere) nothing changes.
-// It starts before the upload (the picked File objects are dropped once they are sent) and never stops the save.
+// ORG-기록첨부(S50-22): fileRecord (true) is given only by the organization/project record input (record-attach.js).
+// With it, files without letters still make the record: one line made from the files themselves ('그림 1장 · 이름', record-file-line.mjs)
+// goes in as that link's summary, which [요약 수정]·[요약 만들기] changes later. RECATT-A(요청 #4422, 사용자 결정 "AI 한줄요약은 내가 요청할 때만"):
+// saving never asks the server AI for a line. Without it (home, basket, update window opened elsewhere) nothing changes.
 // saveUpdateWithFiles waits for all of it (the 기록 표 drop queue, which is itself behind the screen); the save buttons use
 // saveUpdateFilesBehind below (BIZ-저장먼저닫기 2차): ① waited, ②③ behind.
-function filesPlan({places, text, batch, fileLine, basket = false}) {
+function filesPlan({places, text, batch, fileRecord, basket = false}) {
   const list = placeList(places);
   if (!basket && !list.length) throw new Error('기록할 곳을 선택해 주세요.');
   if (list.length > PLACE_LIMIT) throw new Error(`한 번에 ${PLACE_LIMIT}곳까지 선택할 수 있어요.`);
   const lettered = !!String(text || '').trim();
-  const picked = !lettered && typeof fileLine === 'function' && list.some(p => p.kind === 'project' || p.kind === 'organization') ? batch.entries.filter(e => e.kind !== 'success' && e.file).map(e => e.file) : [];
-  const linePromise = picked.length ? Promise.resolve().then(() => fileLine(picked)).catch(() => '') : null;
-  return {list, lettered, picked, linePromise};
+  const picked = !lettered && fileRecord === true && list.some(p => p.kind === 'project' || p.kind === 'organization') ? batch.entries.filter(e => e.kind !== 'success' && e.file).map(e => e.file) : [];
+  return {list, lettered, picked};
 }
-const filesLine = async ({picked, linePromise}) => linePromise ? String(await linePromise || '').trim() || fallbackFileLine(picked) : '';
-// ②③ after the upload. link: files only, not linked yet — linked with that line (fileLine); without a line it stays unlinked.
+const filesLine = ({picked}) => picked.length ? fallbackFileLine(picked) : '';
+// ②③ after the upload. link: files only, not linked yet — linked with that line (filesLine); without a line it stays unlinked.
 // files: the update's files to put into documents (a retry passes only the ones not put in yet). Another account by now: nothing (stale).
 async function placeFiles({noteId, list, link, line, files, sameOwner}, rt) {
   const linkTo = link && line ? list : [];
@@ -287,14 +286,14 @@ async function placeFiles({noteId, list, link, line, files, sameOwner}, rt) {
   }
   return {note:note || {id:noteId}, linkError, filed};
 }
-export async function saveUpdateWithFiles({places, text, batch, doc = null, isCurrent = () => true, sameOwner = () => true, ocr, onChange, onOcrChange, fileLine = null}, rt = window.KPTURuntime) {
-  const plan = filesPlan({places, text, batch, fileLine});
+export async function saveUpdateWithFiles({places, text, batch, doc = null, isCurrent = () => true, sameOwner = () => true, ocr, onChange, onOcrChange, fileRecord = false}, rt = window.KPTURuntime) {
+  const plan = filesPlan({places, text, batch, fileRecord});
   validateBatch(batch);
   let note = null, linkError = '';
   if (plan.lettered) { ({note, linkError} = await saveLetters({list:plan.list, text, doc}, rt)); batch.note_id = note.id; }
   await uploadBatch(batch, {rt, isCurrent, ...(ocr ? {ocr} : {}), ...(onChange ? {onChange} : {}), ...(onOcrChange ? {onOcrChange} : {})});
   window.dispatchEvent(new CustomEvent('kptu:basket-note-created'));
-  const line = await filesLine(plan);
+  const line = filesLine(plan);
   const placed = await placeFiles({noteId:batch.note_id, list:plan.list, link:!plan.lettered, line, files:batch.attachments || [], sameOwner}, rt);
   return {...placed, note:note || placed.note, linkError:placed.linkError || linkError};
 }
@@ -305,7 +304,7 @@ export async function saveUpdateWithFiles({places, text, batch, doc = null, isCu
 //   places가 비면 잊지 말기(미분류) 업데이트다.
 // - 뒤(기다리지 않음): 고른 파일을 그 업데이트의 줄(updateFileLine — basket.js [첨부 저장]과 같은 줄)에 세워 화면을 옮겨도 끝까지 올린다
 //   (sendFilesBehind: 하단바 위 한 줄, 끝 '<where>에 사진 n장 올렸어요', 못 올린 것만 [다시 올리기]). 글이 없으면 첫 파일이 업데이트를 만든다.
-//   올린 뒤 ②③(파일만 + fileLine이면 그 한 줄로 기록 연결, 자료로 넣기)을 하고, 못 한 것은 끝 알림 둘째 줄에 붙인다.
+//   올린 뒤 ②③(파일만 + fileRecord면 파일 이름 한 줄로 기록 연결, 자료로 넣기 — 저장 때 AI 한 줄은 부르지 않는다)을 하고, 못 한 것은 끝 알림 둘째 줄에 붙인다.
 //   사진 글자 읽기는 지금처럼 올린 뒤 저절로 한다(PR 2407의 결정 거리 — 바꾸지 않음). 지킴도 예전 그대로 저장한 그 화면·그 로그인인 동안만이고
 //   (photoGuard), 확인이 필요한 결과만 끝 알림 둘째 줄에 붙인다(그냥 못 읽은 사진은 사진의 [글자 읽기]로).
 // - done(id): 뒤가 끝난 뒤 부른 곳의 화면 일(목록 다시 읽기). 계정·작업공간이 바뀌면 남은 파일을 보내지 않고 알리지도 않는다.
@@ -342,8 +341,8 @@ function photoGuard(rt) {
   guard.done = () => photoGuards.delete(guard);
   return guard;
 }
-export async function saveUpdateFilesBehind({places, text, batch, doc = null, fileLine = null, where = '잊지 말기', done = () => {}}, rt = window.KPTURuntime) {
-  const plan = filesPlan({places, text, batch, fileLine, basket:true});
+export async function saveUpdateFilesBehind({places, text, batch, doc = null, fileRecord = false, where = '잊지 말기', done = () => {}}, rt = window.KPTURuntime) {
+  const plan = filesPlan({places, text, batch, fileRecord, basket:true});
   validateBatch(batch);
   const owner = contextScope(rt), sameOwner = () => contextScope(rt) === owner, photos = photoGuard(rt);
   photos.watch();
@@ -354,7 +353,11 @@ export async function saveUpdateFilesBehind({places, text, batch, doc = null, fi
   if (note) batch.note_id = note.id;
   const filed = new Set();
   let linkTried = plan.lettered, ocrNote = '';
-  void sendFilesBehind({line:updateFileLine, key:note?.id || `new-update:${++newUpdateKeys}`, batch, rt, where,
+  const key = note?.id || `new-update:${++newUpdateKeys}`;
+  // RECATT-A(요청 #4422): 글 없이 파일만 넣은 기록은 올리기가 끝나야 서버에 기록이 생긴다 — 그래서 [넣기]를 누른 즉시 그 조직 목록이
+  // 맨 위에 '올리는 중' 줄을 그린다(그리는 곳은 목록 하나: 부른 화면이 이 알림을 듣고 자기 목록 그리기에 더한다). 기록이 생기면 같은 자리에서 실제 줄로 바뀐다.
+  if (plan.picked.length) window.dispatchEvent(new CustomEvent('kptu:record-pending', {detail:{key, places:plan.list, batch, files:plan.picked, line:fallbackFileLine(plan.picked)}}));
+  void sendFilesBehind({line:updateFileLine, key, batch, rt, where,
     send:async ({request, isCurrent}) => {
       ocrNote = ''; photos.watch();
       const originalIds = new Set((batch.attachments || []).map(file => file.drive_file_id)), reading = () => isCurrent() && photos();
@@ -366,7 +369,7 @@ export async function saveUpdateFilesBehind({places, text, batch, doc = null, fi
     finish:async () => {
       const noteId = batch.note_id; if (!noteId) return '';
       const link = !linkTried; linkTried = true;
-      const line = link ? await filesLine(plan) : '';
+      const line = link ? filesLine(plan) : '';
       const fresh = (batch.attachments || []).filter(file => !filed.has(file.drive_file_id));
       const placed = await placeFiles({noteId, list:plan.list, link, line, files:fresh, sameOwner}, rt);
       if (placed.filed?.ok !== false) for (const file of fresh) filed.add(file.drive_file_id);
@@ -375,6 +378,8 @@ export async function saveUpdateFilesBehind({places, text, batch, doc = null, fi
     done:() => {
       window.dispatchEvent(new CustomEvent('kptu:basket-note-created'));
       if (batch.note_id) window.dispatchEvent(new CustomEvent('kptu:update-files-sent', {detail:{id:batch.note_id, attachments:batch.attachments || []}}));
+      // 못 올린 파일이 남았으면 '올리는 중' 줄은 그대로 두고 [다시]를 보인다(다시 올려 다 끝나면 그때 실제 줄로 바뀜).
+      if (batch.entries.every(entry => entry.kind === 'success')) window.dispatchEvent(new CustomEvent('kptu:record-pending-end', {detail:{key}}));
       done(batch.note_id || null);
     }});
   return {note, linkError};
