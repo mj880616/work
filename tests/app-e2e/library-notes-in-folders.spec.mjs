@@ -132,11 +132,13 @@ test.describe('PC 1280',()=>{
   test('열기 = 노트 창, 닫으면 제자리 · 이름 바꾸기(F2) · 폴더로 옮기기 · 삭제는 노트 휴지통 + 되돌리기',async({page})=>{
     const {errors,s}=await boot(page,1280);
     await enter(page,LA,1280);
-    // 열기: 줄 누르기 → 노트 창(업무 자료 화면 위), 닫으면 업무 자료 그 자리·그 줄.
+    // 열기: 줄 누르기 → 오른쪽 칸 읽기(요청 4420, tests/app-e2e/library-note-pane.spec.mjs) → [수정] → 노트 창(업무 자료 화면 위), 닫으면 읽기 화면 → [‹]로 그 폴더 그 줄.
     await noteRow(page,N1).click();
+    await page.locator('#documentList [data-lu-nr-edit]').click();
     const win=page.locator('.ed-window');await expect(win).toBeVisible();
     await expect(win.locator('[data-edw-title]')).toHaveValue('가상 노트 하나');
     await win.locator('.ed-window-close').click();await expect(win).toHaveCount(0);
+    await page.locator('#documentList [data-lu-nr-back]').click();
     await expect(page.locator('#libraryView')).toBeVisible();await expect(noteRow(page,N1)).toBeVisible();
     // 이름 바꾸기: F2 → 입력칸 → Enter. 노트 제목만 판 확인으로 고친다.
     await noteRow(page,N1).focus();await page.keyboard.press('F2');

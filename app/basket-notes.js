@@ -117,6 +117,7 @@ import { createBoardLinks } from './note-board-links-data.js';
 import { onBoard } from './note-boards-model.mjs';
 import { folderTone } from './note-board-model.mjs';
 import { noteMarkdown } from './note-markdown.mjs';
+import { paintNoteBody } from './note-read-body.js'; // 요청 4420: 노트 읽기 본문 그리기 한 곳(업무 자료 오른쪽 칸 읽기와 같이 씀)
 import { basketNoteOrigin, basketBackHtml, takeNoteMark } from './basket-note-tasks.js';
 import { noteTaskProvider } from './note-gtasks.js'; // S69-97 노트 안 할 일 → 구글 할 일
 import { noteAlarmAt, alarmLabel } from './note-alarm-model.mjs'; // S69-97 노트 알림
@@ -1913,16 +1914,10 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     text.hidden = importing || (blank && (htmlCount > 0 || files > 0 || subs > 0));
     text.classList.toggle('basket-read-empty', blank);
     if (blank) return showPlainText(text, htmlCount || files || subs ? '' : '본문이 없는 노트입니다.');
-    // ED③ 노트: a note saved in the new editor reads its saved form (ed-render: headings, tables, colours, photos of this note).
-    if (paintDoc(text, blockOnly ? {...selected, doc:withBlocks(null)} : selected, {rt, tasks:noteTaskProvider(selected.id, {rt}), shape:docSubs ? withBlocks : null, subnote:subTitle})) { paintWaits(); noteMarksNow(); return; }
-    showPlainText(text, raw);
-    // NOTE-마크다운선택: a note with 마크다운 off is shown exactly as written (no list, heading or indent made from its lines).
-    text.dataset.noteView = noteMarkdown(selected) ? 'markdown' : 'plain';
-    // NOTE-유튜브보기: 있는 그대로 보기에서도 글 속 유튜브 주소마다 영상 칸(글 끝에, ▶ 누를 때 재생). 글자는 그대로.
-    if (!noteMarkdown(selected)) { addVideoBoxes(text, {whole: true}); noteMarksNow(); return; }
+    // ED③ 노트: 본문 그리기는 업무 자료 오른쪽 칸 읽기와 같은 부품 한 곳(note-read-body.js, 요청 4420).
     const isCurrent = () => owner === scope() && selected?.id === id && !editing, marks = () => { if (owner === scope() && selected?.id === id) noteMarksNow(); };
-    // IMG1: a markdown note with its own photo on a line (`![설명](drive:<id>)`, Claude connection) reads its converted form with the photo in place.
-    void paintMarkdownPhotos(text, selected, {rt, isCurrent}).then(drew => drew ? marks() : renderMarkdownInto(text, raw, {isCurrent, videos: true}).then(marks));
+    paintNoteBody(text, selected, {rt, docNote:blockOnly ? {...selected, doc:withBlocks(null)} : selected, docOpts:{tasks:noteTaskProvider(selected.id, {rt}), shape:docSubs ? withBlocks : null, subnote:subTitle},
+      isCurrent, onDoc:() => { paintWaits(); noteMarksNow(); }, onText:marks});
   }
   function paintMode() {
     if (!selected) return;

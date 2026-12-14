@@ -675,3 +675,18 @@
 #libraryPath .lu-focus-here{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--kptu-ink);font-weight:700}
 /* S69-69 LIB-사각형폴더: 사각형으로 폴더째 고른 폴더 줄(탐색기 칸 하위 폴더 줄·두 칸 칸 폴더 줄). */
 #appView #libraryView #documentList .lu-folder-picked{background:var(--kptu-primary-soft);box-shadow:var(--kptu-shadow-select)}
+
+/* 요청 4420 LIBNOTE: 업무 자료 오른쪽 칸의 노트 읽기. 글자·간격은 공용 기준값(--ds-*)만 — 새 px 직접값 없음. 본문 모양은 노트 화면 읽기와 같은 부품이 그린다. */
+.lu-note-read{display:block;min-width:0;padding:var(--ds-gap-pane,8px);outline:none}
+.lu-nr-head{display:flex;align-items:center;gap:var(--ds-button-gap,6px);min-width:0}
+.lu-nr-back{flex:none}
+.lu-nr-crumb{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ds-button-gap,6px);flex:1 1 auto;min-width:0;font-size:var(--ds-text-meta,12px);color:var(--kptu-muted)}
+.lu-nr-crumb-i{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lu-nr-crumb-i:last-child{color:var(--kptu-ink);font-weight:700}
+.lu-nr-edit{flex:none;margin-inline-start:auto}
+.lu-nr-title{margin:var(--ds-gap-pane,8px) 0 0;font-size:var(--ds-text-title,18px);line-height:1.35;overflow-wrap:anywhere}
+.lu-nr-when{margin:0;font-size:var(--ds-text-meta,12px);color:var(--kptu-muted)}
+.lu-note-read .lu-nr-text{box-sizing:border-box;margin:var(--ds-gap-pane,8px) 0;padding:0;font-size:var(--ds-text-read,15px);line-height:1.6;overflow-wrap:anywhere;color:var(--kptu-ink)}
+.lu-note-read .lu-nr-text:not(.md-body){white-space:pre-wrap}
+.lu-note-read .lu-nr-text[hidden],.lu-note-read [hidden]{display:none}
+.lu-nr-files-head{margin:0;font-size:var(--ds-text-meta,12px);color:var(--kptu-muted)}
