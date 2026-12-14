@@ -205,14 +205,14 @@ test('meeting edit save sends one request on double press and unlocks after fail
   await expect(page.locator('#mrdEditor')).toBeHidden();
   await openMeetingEdit(page);
   const button=page.locator('#mrdSaveEdit');
-  await fillRecordText(page.locator('#mrdEditNotes'),'명시 거부 뒤 재시도');state.meetingFailure=403;
+  await fillRecordText(page.locator('#mrdEditTranscript'),'명시 거부 뒤 재시도');state.meetingFailure=403;
   await button.click();await expect.poll(()=>state.writes.meeting).toBe(2);
   await expect(page.locator('#mrdEditStatus')).toContainText('권한');
-  await expect(page.locator('#mrdEditNotes')).toHaveValue('명시 거부 뒤 재시도');
+  await expect(page.locator('#mrdEditTranscript')).toHaveValue('명시 거부 뒤 재시도');
   await expect(button).toBeEnabled();await expect(button).toHaveText('저장');
   await button.click();await expect.poll(()=>state.writes.meeting).toBe(3);
   await expect(page.locator('#mrdEditor')).toBeHidden();
-  await openMeetingEdit(page);await fillRecordText(page.locator('#mrdEditNotes'),'결과 불명인 제출');state.meetingFailure=500;
+  await openMeetingEdit(page);await fillRecordText(page.locator('#mrdEditTranscript'),'결과 불명인 제출');state.meetingFailure=500;
   await button.click();await expect.poll(()=>state.writes.meeting).toBe(4);
   await expect(page.locator('#mrdEditStatus')).toContainText('저장 결과를 확인하지 못했어요.');
   await expect(button).toBeEnabled();await expect(button).toHaveText('저장');
@@ -221,15 +221,15 @@ test('meeting edit save sends one request on double press and unlocks after fail
   await page.locator('#mrdEditStatus').getByRole('button',{name:'저장 결과 확인',exact:true}).click();
   await expect(page.locator('#mrdEditStatus')).toContainText('아직 확인하지 못했어요.');
   expect(state.meetingReads).toBe(reads+1);expect(state.writes.meeting).toBe(4);
-  await expect(page.locator('#mrdEditNotes')).toHaveValue('결과 불명인 제출');
+  await expect(page.locator('#mrdEditTranscript')).toHaveValue('결과 불명인 제출');
   // Model the same accepted request finishing later on the server, without sending it again.
   Object.assign(state.meetingRow,state.lastMeetingBody);
-  await fillRecordText(page.locator('#mrdEditNotes'),'확인 중 추가 입력');reads=state.meetingReads;
+  await fillRecordText(page.locator('#mrdEditTranscript'),'확인 중 추가 입력');reads=state.meetingReads;
   await page.locator('#mrdEditStatus').getByRole('button',{name:'저장 결과 확인',exact:true}).click();
   await expect(page.locator('#mrdEditStatus')).toContainText('제출한 내용은 확인했습니다.');
   expect(state.meetingReads).toBe(reads+1);expect(state.writes.meeting).toBe(4);
   await expect(page.locator('#mrdEditor')).toBeVisible();
-  await expect(page.locator('#mrdEditNotes')).toHaveValue('확인 중 추가 입력');
+  await expect(page.locator('#mrdEditTranscript')).toHaveValue('확인 중 추가 입력');
   await button.click();await expect.poll(()=>state.writes.meeting).toBe(5);
   await expect(page.locator('#mrdEditor')).toBeHidden();
 });

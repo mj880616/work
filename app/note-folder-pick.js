@@ -10,6 +10,7 @@ import {folderSiblings, nextSortOrder, cleanFolderName} from './library-tree.js'
 import {noteFolderErrorText} from './note-tree.mjs';
 import {setNoteFolderRef} from './basket-data.js';
 import {folderFromView, folderIdFromName, noteFolderPlace} from './note-folder-pick.mjs';
+import {workRootOf} from './note-work-mirror.mjs';
 
 
 // 폴더 표를 한 번 읽는다. 표가 없거나 읽지 못하면 {ready:false, folders:[]} — 고르기 창은 [폴더 밖으로]만 보인다.
@@ -24,7 +25,7 @@ export async function makeNoteFolderIn(folders, parentId, typed, {rt = window.KP
   const name = cleanFolderName(typed);
   if (!name) throw new Error('폴더 이름은 1~40자로 써 주세요.');
   try {
-    const row = await createNoteFolder({name, parent_id: parentId || null, sort_order: nextSortOrder(folderSiblings(folders, {free: true, parentId: parentId || null}))}, rt);
+    const row = await createNoteFolder({name, parent_id: parentId || null, parent: parentId ? folders.find(f => f.id === parentId) || null : null, sort_order: nextSortOrder(folderSiblings(folders, {free: true, parentId: parentId || null}))}, rt); // WORKNOTE PR-2: 거울 폴더 안이면 서버 함수로
     folders.push(row);
     window.dispatchEvent(new CustomEvent('kptu:basket-notes-restored'));
     return row;
@@ -76,7 +77,8 @@ export async function moveNotesToFolder(ids, folder, {rt = window.KPTURuntime, f
 
 // initial: 처음 고른 폴더 이름(서버 화면 설정에서 읽은 옛 이름, 없으면 null). 폴더 표를 읽은 뒤 같은 이름의 맨 위 폴더로 바꿔 둔다.
 // title: 창 이름. onChange(): 고른 뒤 단추를 다시 그리라는 알림.
-export function createNoteFolderPick({rt = window.KPTURuntime, initial = null, title = '노트를 넣을 폴더', onChange = null} = {}) {
+// initialWorkRoot: true면 처음 폴더를 이름이 아니라 서버 표시(work_root = 맨 위 '업무 메모')로 찾는다. 표시가 없는 작업공간(맞추기 전)이면 initial 이름을 그대로 쓴다.
+export function createNoteFolderPick({rt = window.KPTURuntime, initial = null, initialWorkRoot = false, title = '노트를 넣을 폴더', onChange = null} = {}) {
   const owner = rt.session.read()?.user?.id;
   let folders = [], value = null, wantedName = initial || null, flight = null, closed = false, failed = false;
   const watchers = onChange ? [onChange] : [], tell = () => watchers.forEach(fn => fn());
@@ -85,7 +87,9 @@ export function createNoteFolderPick({rt = window.KPTURuntime, initial = null, t
   function load() {
     flight ||= loadNoteFolders(rt).then(result => {
       folders = result.folders;
+      if (initialWorkRoot && !value) { value = workRootOf(folders)?.id || null; if (value) wantedName = null; }
       if (wantedName && !value) { value = folderIdFromName(folders, wantedName); wantedName = null; if (value) tell(); }
+      else if (value) tell();
       return folders;
     }).catch(() => { flight = null; return []; });
     return flight;
