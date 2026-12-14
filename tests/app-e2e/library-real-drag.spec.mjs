@@ -100,3 +100,37 @@ test.describe('손가락 길게 눌러 끌기(노트가 섞인 업무 자료)',(
     expect(errors).toEqual([]);
   });
 });
+
+// DRAGAPP113(2026-12-15 사용자: 끌기가 안 되는 곳은 폰 앱): 위 손가락 시험은 일반 브라우저라 폰 앱에서만 붙는 웹 코드
+// (loader-v2.js가 KPTUAndroid 표시를 보고 불러오는 phone-pull-refresh.js 등)가 빠져 있었다. 폰 앱과 같은 표시·앱 다리(가짜 KPTUAppShell)로
+// 같은 길게 눌러 끌기를 하고, 앱 껍데기(당겨서 새로고침)가 손가락을 빼앗지 않도록 웹이 '잡기 전에' pull:off를 보냈는지 본다
+// (ShellRules.pullBlocked: 앱은 움직이는 순간마다 이 값을 본다 — 잡은 뒤 아래로 끌 때 pull:on이면 껍데기가 끌기를 끊는다).
+test.describe('폰 앱 안(KPTUAndroid 표시 + 앱 다리) 길게 눌러 끌기',()=>{
+  test.use({hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 14; SM-F946N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 KPTUAndroid/0.5.53'});
+  test.beforeEach(async({page})=>{
+    await page.addInitScript(()=>{
+      // 앱 다리가 받은 당기기 글자와, 웹이 손가락을 잡은 때(lu-grabbed가 붙은 때)를 한 줄로 적는다.
+      const log=window.__shell=[];
+      window.KPTUAppShell={postMessage:m=>{if(/^pull:/.test(String(m)))log.push(String(m))}};
+      new MutationObserver(ms=>{for(const m of ms)if(m.target.classList?.contains('lu-grabbed')&&!String(m.oldValue||'').includes('lu-grabbed'))log.push('grab')})
+        .observe(document,{subtree:true,attributes:true,attributeFilter:['class'],attributeOldValue:true});
+    });
+  });
+  test('폰 412 나무: 펼친 폴더 안 파일을 아래 폴더로(맨 위에서 시작, 당기기는 잡기 전에 꺼짐)',async({page})=>{
+    const {s,errors}=await boot(page,412);
+    await expect.poll(()=>page.evaluate(()=>window.__KPTU_PULL_REFRESH__)).toBe(true); // 폰 앱에서만 붙는 당겨서 새로고침(첫 화면 뒤에 붙음)이 붙은 화면
+    const cdp=await page.context().newCDPSession(page);
+    const head=id=>page.locator(`#documentList details[data-lu-node="f:${id}"] > summary`);
+    await head(LA).click();await expect(page.locator(`#documentList details[data-lu-node="f:${LA}"]`)).toHaveAttribute('open','');
+    await page.evaluate(()=>{window.scrollTo(0,0);window.__shell.length=0});
+    await holdDrag(page,cdp,page.locator('#documentList [data-lu-document="d-a1"]'),head(LB));
+    await expect.poll(()=>itemOf(s,'d-a1')).toBe(LB);
+    await expect(line(page)).toContainText('옮겼어요');
+    const log=await page.evaluate(()=>window.__shell.slice());
+    expect(log[0]).toBe('pull:on'); // 맨 위에서 댄 손가락이라 앱은 처음에 당기기를 받을 수 있다
+    expect(log.indexOf('pull:off')).toBeGreaterThan(-1);
+    expect(log.indexOf('pull:off')).toBeLessThan(log.indexOf('grab')); // 잡기 전에 껍데기에 당기기를 끈다
+    expect(log.slice(log.indexOf('pull:off'))).not.toContain('pull:on');
+    expect(errors).toEqual([]);
+  });
+});
