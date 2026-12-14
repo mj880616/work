@@ -12,9 +12,11 @@ export const repeatEntry = (id, trackId, day, kind, data, extra = {}) => ({ id, 
 // 그 길을 흉내 낸다(diaries = 날짜별 하루 기록 가짜 행, uploads = 받은 업로드 수, photoReads = 사진 그림 읽기). photoFail = 서버가 사진 가리키기를 거절(DB 적용 전).
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
 export const DIARY_NOTE = '00000000-0000-4000-8000-00000000d1a7';
-export function repeatServer(page, { tracks = [], checks = [], entries = [], hold = null, missing = false, foods = [], ai = null, trash = true, trashed = [], trashFail = false, photoFail = false } = {}) {
+// PHOTOSPEED(요청 #4379): upload(n) = n번째 사진 올리기 흉내 조절({ms: 늦추기, fail: 거절}). uploadBodies = 받은 몸통(작은 사본 크기 확인),
+// uploadPeak = 한꺼번에 받던 가장 많은 수(함께 올리기 확인). 답에는 서버와 같이 이번 요청이 붙인 첨부 id(added)를 넣는다(요청 3669).
+export function repeatServer(page, { tracks = [], checks = [], entries = [], hold = null, missing = false, foods = [], ai = null, trash = true, trashed = [], trashFail = false, photoFail = false, upload = null } = {}) {
   const state = { tracks: [...tracks, ...trashed].map(t => ({ deleted_at: null, ...t })), checks: checks.map(c => ({ num: null, minutes: null, memo: null, ...c })), entries: entries.map(e => ({ photo: null, ...e })), calls: [], aiCalls: [], trashReads: 0, entryFail: false,
-    diaries: [], uploads: 0, photoReads: [] };
+    diaries: [], uploads: 0, photoReads: [], uploadBodies: [], uploadNow: 0, uploadPeak: 0, uploadTries: 0 };
   let seq = 0;
   const install = async () => {
   await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes' && (u.searchParams.get('kind') === 'eq.diary'), async route => {
@@ -39,9 +41,16 @@ export function repeatServer(page, { tracks = [], checks = [], entries = [], hol
     if (req.method() !== 'POST' || u.searchParams.get('action')) return route.fallback();
     const row = state.diaries[0];
     if (!row) return route.fulfill({ status: 400, contentType: 'application/json', body: '{"error":"no note"}' });
+    const n = ++state.uploadTries, how = (await upload?.(n, req)) || {};
+    state.uploadNow++; state.uploadPeak = Math.max(state.uploadPeak, state.uploadNow);
+    if (how.ms) await new Promise(r => setTimeout(r, how.ms));
+    state.uploadNow--;
+    if (how.fail) return route.fulfill({ status: 400, contentType: 'application/json', body: '{"code":"drive_upload_failed"}' });
     state.uploads++;
-    row.attachments = [...row.attachments, { drive_file_id: `drv_${state.uploads}`, file_name: `meal-${state.uploads}.jpg`, mime_type: 'image/jpeg', size: 10 }];
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, note_id: row.id, attachments: row.attachments }) });
+    state.uploadBodies.push(req.postDataBuffer());
+    const id = `drv_${state.uploads}`;
+    row.attachments = [...row.attachments, { drive_file_id: id, file_name: `meal-${state.uploads}.jpg`, mime_type: 'image/jpeg', size: 10 }];
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, note_id: row.id, attachments: row.attachments, added: [id] }) });
   });
   if (ai) await page.route(SB + '/functions/v1/ai-assist', async route => {
     const body = route.request().postDataJSON?.() ?? null;

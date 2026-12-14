@@ -239,7 +239,7 @@ test('사진 보기가 아직 안 되면(배포 전) 칸은 작은 ↻, 크게 �
  expect(f.errors).toEqual([]);
 });
 
-test('쓰기 — 사진만: 그날 행을 먼저 만들고(하루 기록·AI 재료 켬) 2048px JPEG로 줄인 사진을 note_id로 한 장씩, 칸에 첫 사진',async({page})=>{
+test('쓰기 — 사진만: 그날 행을 먼저 만들고(하루 기록·AI 재료 켬) 1280px JPEG로 줄인 사진(PHOTOSPEED #4379 ③)을 note_id로 한 장씩, 칸에 첫 사진',async({page})=>{
  const f=await fixture(page);await openDiary(page,390);
  const plus=page.locator('#diaryRoot #newDiaryBtn');
  expect(await plus.evaluate(el=>getComputedStyle(el).position)).toBe('fixed');
@@ -257,7 +257,7 @@ test('쓰기 — 사진만: 그날 행을 먼저 만들고(하루 기록·AI 재
  expect(post.body).toMatchObject({workspace_id:'w',kind:'diary',journal_day:'2026-10-06',ai_export_allowed:true});
  // 저장 칸은 바로 닫히고 사진은 뒤에서 한 장씩 올라간다(B-11) — '저장했어요' 글이 뜬 순간엔 둘째 사진이 아직 올라가는 중일 수 있어, 다 올라간 상태가 될 때까지 기다린다(조건 기다림, 고정 시간 아님).
  await expect.poll(()=>f.uploads.length).toBe(2);
- for(const u of f.uploads){expect(u.note_id).toBe(post.body.id??'d-new-1');expect(u.type).toBe('image/jpeg');expect(u.name).toMatch(/^IMG_\d\.jpg$/);expect(u.size).toEqual({width:2048,height:1024});expect(u.raw_text).toBe(false);}
+ for(const u of f.uploads){expect(u.note_id).toBe(post.body.id??'d-new-1');expect(u.type).toBe('image/jpeg');expect(u.name).toMatch(/^IMG_\d\.jpg$/);expect(u.size).toEqual({width:1280,height:640});expect(u.raw_text).toBe(false);}
  // 사진이 붙은 뒤 자리 지킴 글(공백 하나)은 지운다.
  await expect.poll(()=>f.rows.find(r=>r.journal_day==='2026-10-06')?.attachments?.length).toBe(2); // 올라간 사진이 행에 붙을 때까지
  // 요청 3665 ②: [저장]은 보내는 한 장도 기다리지 않으므로, 자리 지킴 글은 사진이 붙은 뒤 뒤 줄이 지운다(조건 기다림).
