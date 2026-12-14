@@ -80,6 +80,9 @@ test('켜기 → PIN 정하기 → 하루 기록 잠김(자료 안 읽음) → �
 
   // 방금 PIN을 넣었으니 풀린 채 — 잠금 화면을 떠난 뒤 5분이 지나면 잠긴다.
   await go(page, 'home');
+  // 홈 '오늘 사진'은 하루 기록이 잠겨도 그날 넣은 사진 칸만 읽는다(S67-69). 그 읽기가 끝난 뒤(건수 글자)에 센다 — 홈 읽기가 늦게 나가
+  // 아래 '잠긴 동안 읽지 않음' 수에 섞이지 않게(TODAYPHOTO: 사진 모듈이 하나 늘어 첫 홈 읽기가 조금 늦어짐).
+  await expect(page.locator('#journalRoot [data-journal-photos-count]')).not.toHaveText('');
   await page.clock.setFixedTime(new Date(T0 + 6 * 60 * 1000));
   const readsBefore = server.diaryReads;
   await go(page, 'diary');
