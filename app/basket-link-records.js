@@ -220,7 +220,7 @@ export function mountLinkSummaryEditor(host,{getRecord,getName=()=>'',isCurrent=
     // addFiles(화면이 줄 뒤 올리기 길, update-places.js addFilesToRecord)를 받은 화면만 [📎 첨부]를 둔다(이 부품이 update-places를 부르면 불러오기 고리가 생긴다).
     section.innerHTML=`<ul class="basket-link-files-list" data-link-files-list></ul>${addFiles?'<div data-link-files-new></div><div class="basket-link-files-add" data-link-files-picker></div>':''}`;
     form.querySelector('[data-link-summary-status]').before(section);
-    if(addFiles)state.picker=mods.upload.mountBasketPicker(section.querySelector('[data-link-files-picker]'),{id:`blf-${state.id}`,filesHost:section.querySelector('[data-link-files-new]'),dropTarget:form,pasteTarget:form.querySelector('textarea'),getBatch:()=>state.batch,isBusy:()=>state.busy,isActive:()=>isCurrent()&&states.get(state.id)===state,onError:message=>{const status=form.querySelector('[data-link-summary-status]');if(status)status.textContent=message;},onChange:()=>{}});
+    if(addFiles)state.picker=mods.upload.mountBasketPicker(section.querySelector('[data-link-files-picker]'),{id:`blf-${state.id}`,filesHost:section.querySelector('[data-link-files-new]'),dropTarget:form,pasteTarget:form.querySelector('textarea'),getBatch:()=>state.batch,isBusy:()=>state.busy,isActive:()=>isCurrent()&&states.get(state.id)===state,onError:message=>{const status=form.querySelector('[data-link-summary-status]');if(status)status.textContent=message;},onChange:()=>{},iconOnly:true});
     state.picker?.render();paintFiles(state,form);
   }
   function paintFiles(state,form){

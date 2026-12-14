@@ -52,6 +52,11 @@ for(const width of [412,1280]){
   await expect(form.locator('[data-link-file="drvB"] .basket-link-file-name')).toHaveText('합성 공문.pdf');
   await expect(form.locator('[data-link-file="drvA"] [data-link-file-thumb]')).toHaveCount(1);
   await expect(form.locator('[data-link-files-picker] [data-basket-clip]')).toBeVisible();
+  // FIX112: 수정 칸 첨부 단추는 입력 줄과 같은 아이콘만 — '첨부' 글자 없음, 단추가 44px 안, 숫자 배지는 단추 안에서 겹치지 않음.
+  await expect(form.locator('[data-link-files-picker] .basket-clip-label')).toBeHidden();
+  const clipBox=await form.locator('[data-link-files-picker] [data-basket-clip]').boundingBox();
+  expect(clipBox.width).toBeLessThanOrEqual(44.5);expect(clipBox.height).toBeLessThanOrEqual(44.5);
+  expect(await form.locator('[data-link-files-picker] [data-basket-clip]').evaluate(b=>b.scrollWidth<=b.clientWidth+1)).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await form.locator('[data-link-file-remove="drvB"]').click();
   await expect(form.locator('[data-link-file="drvB"]')).toHaveAttribute('data-removed','');
