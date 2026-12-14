@@ -42,3 +42,36 @@ test('저장 길: 끌어서 순서 바꾸기와 같은 sort_order PATCH뿐(새 �
   assert.doesNotMatch(fn, /\/rest\/v1\/(?!app_library_folders)/);
   assert.match(lib, /action==='namesort'\)void nameSortFolder\(id\)/);
 });
+
+// FOLDSORT2(사용자 결정 2026-12-15): 파일·노트도 이름 순으로 저장 — 파일 = 연결 줄 sort_order(서버 함수 한 번), 노트 = metadata.order(노트 화면과 같은 칸).
+import {itemNameSortPlan} from '../app/folder-name-sort.mjs';
+const E = (kind, id, name, order = null) => ({kind, id, name, order});
+
+test('FOLDSORT2 파일·노트: 한 벌의 값(1024 간격)으로 섞어 자연 정렬, 바뀌는 줄만, 날짜순 폴더는 늘 저장(정한 순서로 켬)', () => {
+  const entries = [E('file', 'f10', '가상 10차'), E('note', 'n2', '가상 2차'), E('file', 'f1', '가상 1차'), E('note', 'nz', 'Alpha 가상')];
+  const plan = itemNameSortPlan(entries);
+  assert.equal(plan.save, true);
+  assert.deepEqual(plan.files, [{document_id: 'f1', sort_order: 1024}, {document_id: 'f10', sort_order: 3072}]);
+  assert.deepEqual(plan.notes, [{id: 'n2', order: 2048}, {id: 'nz', order: 4096}]);
+  // 이미 '정한 순서'이고 값이 모두 맞으면 저장할 것이 없다.
+  const done = [E('file', 'f1', '가상 1차', 1024), E('note', 'n2', '가상 2차', 2048), E('file', 'f10', '가상 10차', 3072)];
+  assert.deepEqual(itemNameSortPlan(done, {manual: true}), {save: false, files: [], notes: []});
+  // 값은 맞아도 날짜순 폴더면 '정한 순서'로 켜야 하므로 저장한다(바뀌는 줄은 없음).
+  assert.deepEqual(itemNameSortPlan(done, {manual: false}), {save: true, files: [], notes: []});
+  // 정리한 뒤 새로 들어온 줄(값 없음)만 값을 받는다.
+  assert.deepEqual(itemNameSortPlan([...done, E('file', 'new', '가상 0차')], {manual: true}).files.map(x => x.document_id), ['new', 'f1', 'f10']);
+});
+
+test('FOLDSORT2 저장 길: 파일은 서버 함수(setFolderItemOrder), 노트는 노트 순서 길(notes.setOrder → setNoteOrder) 하나 — 새 표·기기 저장 없음', () => {
+  const lib = readFileSync('app/library-folders.js', 'utf8');
+  const fn = lib.slice(lib.indexOf('const itemOrderReady'), lib.indexOf('async function dragMoveFolder'));
+  assert.match(fn, /setFolderItemOrder\(api,id,manual,files\)/);
+  assert.match(fn, /notes\.setOrder\(n\.id,n\.order\)/);
+  assert.match(fn, /writeItemOrder\(id,wasManual,prevFiles,prevNotes\)/, '되돌리기는 이전 값과 이전 표시로');
+  assert.match(fn, /Object\.hasOwn\(f,'item_sort'\)/, '서버에 칸이 없으면(적용 전) 하위 폴더만');
+  assert.doesNotMatch(fn, /localStorage|sessionStorage/);
+  const notes = readFileSync('app/library-notes.js', 'utf8');
+  assert.match(notes, /const \{setNoteOrder\} = await import\('\.\/basket-data\.js'\)/);
+  const data = readFileSync('app/library-folder-data.js', 'utf8');
+  assert.match(data, /\/rest\/v1\/rpc\/app_library_folder_order/);
+});
