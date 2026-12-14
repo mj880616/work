@@ -2115,7 +2115,9 @@ jobs:
           if grep -Eq "ps3-project-card|ps3-kind|ps3-archive-row" app/project-system-v3.js app/project-system-v3.css; then echo 'project list card layout returned'; exit 1; fi
           grep -q "ps3-more" app/project-system-v3.js
           # LIB-사진숨김(S60-10): 사진 자료는 줄에서 빼고 칩 줄 끝 [사진 n]이라, 최근 5줄·종류 거르기는 사진을 뺀 자료(rest)에 건다.
-          grep -Fq "rest.filter(x=>!off.has(categoryOf(x.category))).slice(0,5)" app/project-system-v3.js
+          # WORKNOTE PR-4: 업무 메모 노트를 날짜로 섞어도 종류 거르기는 사진을 뺀 자료(rest)에 걸고, 줄은 최근 5개.
+          grep -Fq "kept=rest.filter(x=>!off.has(categoryOf(x.category)))" app/project-system-v3.js
+          grep -Fq "mixByDate(kept,d.notes):kept).slice(0,5)" app/project-system-v3.js
           if grep -Eq "data-ps3-nav|data-ps3-doc-filter|ps3DocSearch" app/project-system-v3.js; then echo 'removed project chip row or document filter returned'; exit 1; fi
           grep -q "app-icon.svg" app/project-system-v3.css
           if grep -Eq 'id="projectModal"|id="projectCreateModal"|projectModalTitle|projectUpdates|projectChecks|projectComments' app/index.html; then echo 'legacy project modal returned'; exit 1; fi
