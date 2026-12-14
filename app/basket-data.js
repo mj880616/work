@@ -224,13 +224,17 @@ export async function readBasketNote(id, rt = window.KPTURuntime) {
 // The same owner-RLS PATCH as the other note writes: the row is read again and the PATCH only applies while it is still the
 // version read (updated_at — every attachment writer, basket-files included, moves it), so a file added meanwhile is never
 // dropped. Only attachments and updated_at are written; the other columns (metadata: pin, folder, …) are left as they are.
-export async function detachNoteFile(id, fileId, rt = window.KPTURuntime, now = new Date()) {
-  const base = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.note`;
+// RECATT-B(요청 4422번): 기록 수정 칸의 첨부 [빼기]도 이 길 하나를 쓴다(새 저장 길 없음) — fileId는 하나 또는 여러 개, kind는 노트('note') 또는
+// 업데이트('basket', 조직·사업 기록이 가리키는 원본). 소유자 RLS PATCH와 판 확인은 그대로이고 attachments·updated_at만 쓴다.
+export async function detachNoteFile(id, fileId, rt = window.KPTURuntime, now = new Date(), {kind = 'note'} = {}) {
+  if (kind !== 'note' && kind !== 'basket') throw Object.assign(new Error('노트를 찾지 못했어요.'), {code:'note_missing'});
+  const base = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.${kind}`;
   const rows = await rt.api(`${base}&select=id,updated_at,attachments`, {singleFlight:false});
   if (!Array.isArray(rows) || rows.length !== 1 || !rows[0]?.updated_at) throw Object.assign(new Error('노트를 찾지 못했어요.'), {code:'note_missing'});
   const fresh = rows[0], files = Array.isArray(fresh.attachments) ? fresh.attachments : [];
-  const kept = files.filter(file => file?.drive_file_id !== fileId);
-  if (kept.length === files.length) return {row:await readNoteDoc(id, rt), already:true};
+  const drop = new Set([].concat(fileId));
+  const kept = files.filter(file => !drop.has(file?.drive_file_id));
+  if (kept.length === files.length) return {row:kind === 'note' ? await readNoteDoc(id, rt) : {id, attachments:files}, already:true};
   const saved = await rt.api(`${base}&updated_at=eq.${encodeURIComponent(fresh.updated_at)}&select=${noteFields()}`, {method:'PATCH', prefer:'return=representation', body:{attachments:kept, updated_at:now.toISOString()}});
   if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 빼 주세요.'), {code:'note_changed'});
   return {row:saved[0], already:false};

@@ -1,5 +1,7 @@
 // S56-10 FORGET-원문열기·뒤로가기: 잊지 말기(정리함) 소식 줄 → 근거 원문(통화) → 뒤로가기 한 번 → 잊지 말기 같은 스크롤 자리(S71-58: 보기·거르기는 없앴다).
 // 폰은 통화 상세가 router layer라 예전에는 뒤로가기를 두 번 눌러야 했다(목록 → 잊지 말기). 라우터 openFrom 한 길로 한 번에 돌아온다.
+// FORGETWORK(2026-12-14 사용자 결정, 요청 4411): 업무 쪽 소식 줄(통화·텔레그램, app_journal_memorable)은 잊지 말기 목록에서 없앴다 — 소식 줄 원문 열기·뒤로가기 시험은
+// 그 줄과 함께 없앴다(다른 화면의 원문 열기 길 자체는 call-detail-back.spec 등이 본다). 남은 시험: 소식 표에 줄이 있어도 목록에 없고 소식 고르기(AI)를 부르지 않는다.
 // 서버는 모두 흉내이고 이름·글은 지어낸 것이다.
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
@@ -17,7 +19,7 @@ const news=()=>Array.from({length:N},(_,i)=>({id:nid(i+1),day:'2026-10-06',sourc
 
 async function fixture(page,{width}){
   await page.setViewportSize({width,height:800});
-  const items=calls(),rows=news();
+  const items=calls(),rows=news(),ai=[];
   await openHome(page,{beforeLoad:async()=>{
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/rpc/app_my_features',r=>r.fulfill({json:['calls','telegram']}));
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_todo_candidates',r=>r.fulfill({json:[]}));
@@ -26,7 +28,7 @@ async function fixture(page,{width}){
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_notes',r=>r.fulfill({json:[]}));
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_record_links',r=>r.fulfill({json:[]}));
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_journal_memorable',r=>r.fulfill({json:rows}));
-    await page.route(u=>u.origin===SB&&u.pathname==='/functions/v1/ai-assist',r=>r.fulfill({json:{ok:true,kind:'journal_memorable',skipped:'fresh'}}));
+    await page.route(u=>u.origin===SB&&u.pathname==='/functions/v1/ai-assist',r=>{let b=null;try{b=r.request().postDataJSON();}catch{b=null;}ai.push(b?.kind);return r.fulfill({json:{ok:true,kind:'journal_memorable',skipped:'fresh'}});});
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_feed_items',r=>{
       const q=new URL(r.request().url()).searchParams,eq=k=>q.get(k)?.startsWith('eq.')?decodeURIComponent(q.get(k).slice(3)):null;
       if(Number(q.get('offset')||0))return r.fulfill({json:[]});
@@ -41,47 +43,16 @@ async function fixture(page,{width}){
       await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/'+t,r=>r.fulfill({json:[]}));
   }});
   await page.evaluate(()=>window.KPTURouter.go('basket',{source:'delegated'}));
-  await expect(page.locator('#basketView [data-nbx-row]').first()).toBeVisible();
-}
-const row=(page,n)=>page.locator(`#basketView [data-nbx-row="n:${nid(n)}"]`);
-// 뒤로가기: 폰은 안드로이드 앱과 같은 KPTURouter.back(), PC는 브라우저 뒤로.
-// 화면 사진(docs/design/screens/s56-10/): S56_10_SHOTS=1일 때만 찍는다.
-const SHOTS=process.env.S56_10_SHOTS?'docs/design/screens/s56-10/':'';
-const back=(page,width)=>width<761?page.evaluate(()=>window.KPTURouter.back()):page.goBack();
-
-for(const width of [412,1280]){
-  test(`${width}: 소식 줄 출처 › → 통화 원문, 뒤로가기 한 번 → 잊지 말기 같은 자리`,async({page})=>{
-    await fixture(page,{width});
-    // 원문이 있는 줄은 출처 꼬리표 줄 끝에 작은 ›(눌러도 열림).
-    const target=row(page,4); // 새 것이 위라 4번째는 목록 아래쪽
-    await expect(target.locator('.nbx-meta-open')).toHaveText(/^소식 · 통화.*›$/);
-    if(SHOTS)await page.screenshot({path:`${SHOTS}forget-source-${width}.png`});
-    await target.scrollIntoViewIfNeeded();
-    await page.evaluate(()=>window.scrollBy(0,-120));
-    const y=await page.evaluate(()=>Math.round(scrollY));
-    expect(y).toBeGreaterThan(100);
-    if(width<761)await target.locator('.nbx-meta-open').tap();else await target.locator('.nbx-meta-open').click();
-    await expect(page.locator('#callsView')).toBeVisible();
-    await expect(page.locator(`#cfDetail [data-cf-detail="${callId(4)}"]`)).toBeVisible();
-    // 원문 줄은 잠깐 밝게 표시된다(record-flash.js).
-    await expect(page.locator(`#cfDetail [data-cf-detail="${callId(4)}"][data-journal-flash]`)).toHaveCount(1);
-    if(SHOTS)await page.screenshot({path:`${SHOTS}source-open-${width}.png`});
-    await back(page,width);
-    await expect(page.locator('#basketView')).toBeVisible();
-    await expect(page.locator('#callsView')).toBeHidden();
-    await expect.poll(()=>page.evaluate(()=>Math.round(scrollY))).toBe(y);
-    await expect(target).toBeInViewport();
-  });
+  await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();
+  return {ai};
 }
 
-test('412: 원문 화면의 ‹(화면 뒤로)도 한 번에 잊지 말기로',async({page})=>{
-  await fixture(page,{width:412});
-  const at=await page.evaluate(()=>navigation.currentEntry.index);
-  await row(page,3).locator('.nbx-body-btn').tap();
-  await expect(page.locator(`#cfDetail [data-cf-detail="${callId(3)}"]`)).toBeVisible();
-  await page.locator('#cfDetail [data-cf-back]').tap();
-  await expect(page.locator('#basketView')).toBeVisible();
-  await expect(row(page,3)).toBeVisible();
-  // 잊지 말기의 기록 칸 그대로(원문 쪽 기록 칸은 하나뿐이었다).
-  await expect.poll(()=>page.evaluate(()=>navigation.currentEntry.index)).toBe(at);
+for(const width of [412,1280])test(`${width}: 소식 표에 줄이 있어도 잊지 말기에 소식 줄·원문 ›가 없고, 소식 고르기를 부르지 않는다`,async({page})=>{
+  const f=await fixture(page,{width});
+  await expect(page.locator('#basketView [data-forget-section] [data-forget-empty]')).toBeVisible();
+  await expect(page.locator(`#basketView [data-nbx-row^="n:"]`)).toHaveCount(0);
+  await expect(page.locator('#basketView [data-forget-section] .nbx-meta-open')).toHaveCount(0);
+  await expect(page.locator('#basketView [data-forget-section]')).not.toContainText('가상 소식');
+  await page.waitForLoadState('networkidle');
+  expect(f.ai.filter(k=>k==='journal_memorable')).toEqual([]);
 });
