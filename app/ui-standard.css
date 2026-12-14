@@ -2166,6 +2166,25 @@ button.ds-chip[data-dot-toggle][aria-pressed="false"] > .ui-color-dot{ backgroun
   [data-rh-head],[data-rh-bar],[data-rh-off] > [data-rh-head],[data-rh-off] [data-rh-bar]{ transition:none; }
 }
 
+/* ===== CAMPOS(요청 #4407, 2026-12-14 사용자 결정 시안 '가' + 사진 단추·[추가]도 같은 모양) 공용 입력 줄 — app/input-line.mjs 한 곳.
+   입력칸 안 오른쪽 아래에 아이콘 도구(카메라·큰 창 열기 = 공용 ⑥ icon-btn), 칸 아래 줄 왼쪽 글자 수·오른쪽 글자 단추(공용 ③ row-act, [저장]·[추가]).
+   버튼 모양(높이·모서리·바탕·테두리·누르는 범위 44px)은 위 'UI-버튼6가지' 그대로이고 여기서는 자리·여백·글자만 정한다(새 크기 숫자 없음).
+   긴 글이 도구 아이콘 뒤로 가지 않게 칸 오른쪽 안쪽 여백을 둔다. 글이 비면 단추는 흐림(data-empty, 누를 수는 있다).
+   화면 id를 :is에 적은 것은 그 화면의 입력칸 규칙(id 두 개)보다 이기기 위해서다 — 새 화면이 이 부품을 쓰면 그 화면 id를 더한다. 시험: tests/app-e2e/input-line.spec.mjs */
+.ds-iline{ display:flex; flex-direction:column; gap:var(--kptu-space-2); min-width:0; } /* 칸 안 아이콘과 칸 아래 [저장]의 누르는 범위(위아래 6px씩)가 겹치지 않게 아이콘 아래 여백 4px + 이 간격 8px */
+.ds-iline-box{ position:relative; display:flex; min-width:0; }
+#appView :is(#homeView,#tasksView,#diaryView) .ds-iline .ds-iline-box :is(textarea,input:not([type=file])){ flex:1; min-width:0; box-sizing:border-box; padding-right:calc(var(--ds-compact-height) + var(--kptu-space-2)); }
+.ds-iline-tools{ position:absolute; right:var(--kptu-space-1); bottom:var(--kptu-space-1); z-index:1; display:flex; align-items:center; }
+button.icon-btn.ds-cam:has(.ds-cam-count){ display:inline-flex; align-items:center; gap:var(--kptu-space-1); width:auto; padding:0 var(--kptu-space-2); font-size:var(--ds-text-meta); }
+.ds-cam .ds-cam-count{ font-variant-numeric:tabular-nums; }
+.ds-iline-meta{ display:flex; align-items:center; gap:var(--kptu-space-2); min-height:var(--ds-compact-height); }
+.ds-iline-left{ display:flex; flex:1; flex-wrap:wrap; align-items:baseline; gap:2px var(--kptu-space-2); min-width:0; }
+.ds-iline-left small{ color:var(--kptu-muted); font-size:var(--ds-text-meta); font-variant-numeric:tabular-nums; }
+.ds-iline-left small.over{ color:var(--kptu-danger); }
+.ds-iline button.row-act.ds-iline-save{ height:var(--ds-compact-height); margin:0 0 0 auto; padding:0 var(--kptu-space-2); color:var(--kptu-primary-ink); font-size:var(--ds-text-button); font-weight:var(--ds-weight-medium); line-height:1; }
+.ds-iline button.row-act.ds-iline-save[data-empty]{ opacity:.5; font-weight:var(--ds-weight-regular,400); }
+.ds-iline button.row-act.ds-iline-save:disabled{ opacity:.5; cursor:wait; }
+
 /* ===== UI-버튼6가지(2026-11-06 명진 요청 23:23 '버튼 모양 크기 색깔 테두리 등 전수조사 통일감', 시안 docs/design/mockups/button-six-kinds.html 승인 'ㅇ') =====
    사이트 버튼은 이 6가지뿐이고 모양(높이·모서리·바탕·테두리·글자)은 여기 한 곳이 정한다. 화면 CSS는 자리(간격·순서)만 정한다.
    ① 주 동작 button.primary — 진한 주 색 채움, 한 화면·창에 하나(UI-저장자리), 높이 --kptu-control-height(위 'UI-버튼통일' 그대로)
@@ -2349,21 +2368,3 @@ button.row-act.is-danger{ color:var(--kptu-danger); }
 .sl-group :is(button,a).sl-row.ds-ops-only:not(#sl-none):not(:hover,:focus-visible){ background:var(--ds-ops-row-bg); }
 /* RTB1(2026-12-10): 탭 줄(.ds-seg)에는 운영자 바탕을 깔지 않는다 — 한 줄 안 탭은 모두 같은 모양(menu-sub-tabs.js가 표시를 붙이지 않음). */
 
-/* ===== CAMPOS(요청 #4407, 2026-12-14 사용자 결정 시안 '가' + 사진 단추·[추가]도 같은 모양) 공용 입력 줄 — app/input-line.mjs 한 곳.
-   입력칸 안 오른쪽 아래에 아이콘 도구(카메라·큰 창 열기 = 공용 ⑥ icon-btn), 칸 아래 줄 왼쪽 글자 수·오른쪽 글자 단추(공용 ③ row-act, [저장]·[추가]).
-   버튼 모양(높이·모서리·바탕·테두리·누르는 범위 44px)은 위 'UI-버튼6가지' 그대로이고 여기서는 자리·여백·글자만 정한다(새 크기 숫자 없음).
-   긴 글이 도구 아이콘 뒤로 가지 않게 칸 오른쪽 안쪽 여백을 둔다. 글이 비면 단추는 흐림(data-empty, 누를 수는 있다).
-   화면 id를 :is에 적은 것은 그 화면의 입력칸 규칙(id 두 개)보다 이기기 위해서다 — 새 화면이 이 부품을 쓰면 그 화면 id를 더한다. 시험: tests/app-e2e/input-line.spec.mjs */
-.ds-iline{ display:flex; flex-direction:column; gap:var(--kptu-space-2); min-width:0; } /* 칸 안 아이콘과 칸 아래 [저장]의 누르는 범위(위아래 6px씩)가 겹치지 않게 아이콘 아래 여백 4px + 이 간격 8px */
-.ds-iline-box{ position:relative; display:flex; min-width:0; }
-#appView :is(#homeView,#tasksView,#diaryView) .ds-iline .ds-iline-box :is(textarea,input:not([type=file])){ flex:1; min-width:0; box-sizing:border-box; padding-right:calc(var(--ds-compact-height) + var(--kptu-space-2)); }
-.ds-iline-tools{ position:absolute; right:var(--kptu-space-1); bottom:var(--kptu-space-1); z-index:1; display:flex; align-items:center; }
-button.icon-btn.ds-cam:has(.ds-cam-count){ display:inline-flex; align-items:center; gap:var(--kptu-space-1); width:auto; padding:0 var(--kptu-space-2); font-size:var(--ds-text-meta); }
-.ds-cam .ds-cam-count{ font-variant-numeric:tabular-nums; }
-.ds-iline-meta{ display:flex; align-items:center; gap:var(--kptu-space-2); min-height:var(--ds-compact-height); }
-.ds-iline-left{ display:flex; flex:1; flex-wrap:wrap; align-items:baseline; gap:2px var(--kptu-space-2); min-width:0; }
-.ds-iline-left small{ color:var(--kptu-muted); font-size:var(--ds-text-meta); font-variant-numeric:tabular-nums; }
-.ds-iline-left small.over{ color:var(--kptu-danger); }
-.ds-iline button.row-act.ds-iline-save{ height:var(--ds-compact-height); margin:0 0 0 auto; padding:0 var(--kptu-space-2); color:var(--kptu-primary-ink); font-size:var(--ds-text-button); font-weight:var(--ds-weight-medium); line-height:1; }
-.ds-iline button.row-act.ds-iline-save[data-empty]{ opacity:.5; font-weight:var(--ds-weight-regular,400); }
-.ds-iline button.row-act.ds-iline-save:disabled{ opacity:.5; cursor:wait; }
