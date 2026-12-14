@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
-import { repeatServer, repeatTrack as T } from './helpers/repeat-server.mjs';
+import { repeatServer, repeatTrack as T, gotoRepeatDetail } from './helpers/repeat-server.mjs';
 // 요청 #4312: '꾸준히' → '습관' 이름 바꾸기 · 홈 습관 줄 A안(이름과 ✓만, 분수·값 글자 없음, 폰 412 한 줄) · 사진 아이콘 단추 ·
 // 시트 머리 '칸 끄기' 없음(설정에서 끄고 켬) · 만들기 칸 본보기(고르면 자동 채움·한 줄 설명, '직접 만들기'만 기록 방식 고르기). 가짜 서버·가짜 이름만.
 const line = page => page.locator('#journalRoot [data-journal-repeat]');
@@ -115,7 +115,8 @@ test('412: + 습관 — 본보기를 고르면 이름·기록 방식·자주가 
 test('412: [수정] 칸도 같은 말 — 기록 방식·자주, 본보기 줄은 없음', async ({ page }) => {
   const f = await boot(page, 412, 915, { tracks: FOUR });
   await line(page).locator('[data-repeat-open]').click();
-  await sheetBox(page).locator('[data-repeat-edit="a"]').click();
+  await gotoRepeatDetail(sheetBox(page), 'a');
+  await sheetBox(page).locator('[data-repeat-edit=\"a\"]').click();
   const form = sheetBox(page).locator('[data-repeat-form]');
   await expect(form.locator('[data-repeat-preset]')).toHaveCount(0);
   await expect(form.locator('[data-repeat-shape]')).toHaveCount(5);

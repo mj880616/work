@@ -1170,7 +1170,7 @@ jobs:
         run: node --test tests/repeat-exercise-model.test.mjs
 
       - name: Check repeat meal and drink model (HAB-식사음주 요청 4184 — meal slot by hour, day totals, amount scaling, ref rows, drink +1 merge, week sums)
-        run: node --test tests/repeat-meal-model.test.mjs tests/repeat-meal-photos.test.mjs
+        run: node --test tests/repeat-meal-model.test.mjs tests/repeat-meal-photos.test.mjs tests/repeat-stats-model.test.mjs
 
       - name: Check quick act (UI-바로반영 #3885 — press shows the final screen at once, server write in the background, last intent wins, revert and notice on failure)
         run: node --test tests/quick-act.test.mjs
@@ -1506,6 +1506,8 @@ jobs:
         run: node --test tests/phone-exif-taken.test.mjs
       - name: "Phone photo gallery edit (PHOTO-갤러리편집: 편집·받기 다리 말, [편집] 단추 자리, synthetic)"
         run: node --test tests/phone-photo-edit.test.mjs
+      - name: "Phone photo picker bridge (PHOTOPICK 요청 #4379 ②: 사진 선택기 다리 말·결과 모양·옛 앱은 예전 길, synthetic)"
+        run: node --test tests/phone-photo-pick.test.mjs
       - name: "Photo sources on every chip (PHOTO-출처모든칩: 폴더·휴지통·앨범 출처 따르기·폰 폴더 보기, synthetic)"
         run: node --test tests/photo-sources-chips.test.mjs
       - name: "Google Drive photo source screen (S46-24 ④: 칩은 운영자 기능만·쓰기 confirm·썸네일 4장씩·지우기 확인 창, synthetic)"
