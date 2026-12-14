@@ -34,7 +34,7 @@ import {createLibraryNotes} from './library-notes.js'; // WORKNOTE PR-3(요청 4
 import {GOTO_FOLDER_LABEL,flashRow} from './goto-folder.mjs'; // LIB-최근폴더로가기(S61-12): 메뉴 맨 위 [폴더로 가기]
 import {foldPhotoSets,isPhotoSet,photoMeetingChunks} from './library-photoset.mjs';
 import {twinPlan,withTwins} from './library-twins.mjs';
-import {folderPick,isFolderPick,splitPicks,topPicked,pickCountLabel} from './library-pick-folders.mjs';
+import {folderPick,isFolderPick,splitPicks,topPicked,pickCountLabel,looseDocs} from './library-pick-folders.mjs';
 import {reportPhotosHtml,mountReportPhotos} from './report-photos.js';
 import {OUTSIDE_KEY as OUT_KEY,GROUP_BY,GROUP_LABELS,fileKindOf,buildTree,treeHtml,folderCountOf,folderSuggestions,keys as luTreeKeys,walk as luTreeWalk,matchedKeys,pathTo,documentsInTrashedFolders,nextSortOrder,folderDepth,FOLDER_DEPTH} from './library-tree.js';
 import {mountLibraryFolders} from './library-folders.js';
@@ -1942,6 +1942,8 @@ const luVisibleIds=()=>[...new Set((luLastTree||[]).flatMap(nodeDocumentIds))];
 const luPickKeep=()=>[...luVisibleIds(),...luFolders_.map(f=>folderPick(f.id))];
 const luPickedFolderIds=()=>luPick.items?topPicked(luFolders_,splitPicks(luPick.items).folders):[];
 // 고른 폴더 안 자료(분류·사업영역·담당조직 바꾸기처럼 폴더에 맞지 않는 일은 그 안 자료에 — 폴더 칸 네모 고르기와 같은 묶음).
+// FOLDMOVE112: 자료 id들 가운데 폴더째 고른 폴더 아래에 든 것을 뺀다(그 자료는 폴더에 딸려 옮겨지고 지워진다).
+const luLooseIds=(ids,fids)=>looseDocs(luFolders_,fids,ids,id=>luFolderItems.find(x=>x.document_id===id)?.folder_id||null);
 const luPickedFolderDocIds=()=>luPickedFolderIds().flatMap(id=>nodeDocumentIds(luTreeNode('f:'+id)));
 function luNodePick(n){if(!luPick.items)return '';const ids=nodeDocumentIds(n);if(!ids.length)return '';return `<input type="checkbox" class="lu-pick lu-pick-node" data-lu-pick-node="${luEsc(n.key)}" aria-label="${luEsc(n.label)} 안 자료 모두 선택"${allSelected(luPick.items,ids)?' checked':''}>`}
 function luAfterRender(){
@@ -2133,6 +2135,12 @@ function luPickNode(key){
   // S69-69: 사각형으로 폴더째 고른 폴더를 누르면 폴더째 풀린다(그 안 자료도 함께).
   if(key.startsWith('f:')&&luPick.items?.has(folderPick(key.slice(2)))){const next=new Set(luPick.items);next.delete(folderPick(key.slice(2)));for(const id of luTwinIds(nodeDocumentIds(luTreeNode(key))))next.delete(id);luPick.items=next;luSyncPicks();return}
   const ids=luTwinIds(nodeDocumentIds(luTreeNode(key)));
+  // FOLDMOVE112(2026-12-15 사용자 "폴더를 옮기면 안에 파일이 따라가야 하는데 못 따라가고 파일이 폴더 밖으로 튕겨나옴"): 폴더 머리 고르기 = 폴더째(열쇠 'F:폴더 id')
+  //  + 그 안 자료(표시·개수). 원인(사실): 전에는 안 자료만 골라서 [폴더로 옮기기]가 자료만 받는 곳으로 옮겼고, 폴더는 제자리에 남았다(하위 폴더 안 자료까지 빠져나옴).
+  //  왼쪽 나무·두 칸 칸 폴더 줄(.ft-row)과 사각형 고르기는 이미 폴더째였다 — 이제 폴더를 고르는 길이 모두 같다. 일부만 고른 폴더('−')는 그대로 모두 풀기(S1).
+  if(key.startsWith('f:')&&luFolders_.some(f=>f.id===key.slice(2))&&ids.length){const next=new Set(luPick.items);
+    if(ids.some(id=>next.has(id))){for(const id of ids)next.delete(id)}else{next.add(folderPick(key.slice(2)));for(const id of ids)next.add(id)}
+    luPick.items=next;luSyncPicks();return}
   // S70-08: 안에 자료가 없는 폴더는 폴더째 더하기/빼기(S69-89 '안에 자료가 없는 폴더 줄은 폴더째'와 같은 규칙 — 전에는 앞 네모가 있으면 아무 일도 없었다).
   if(!ids.length){if(key.startsWith('f:')&&luFolders_.some(f=>f.id===key.slice(2))){luPick.toggle([folderPick(key.slice(2))]);if(!luPick.size){luPick.stop();luRenderLibrary();return}}luSyncPicks();return}
   const next=new Set(luPick.items);
@@ -2201,7 +2209,8 @@ function luRowHold(el){
   // 폴더째 고른다(열쇠 'F:폴더 id' — 사각형 고르기 luMqKey와 같음). '자료실 전체'·'폴더 밖' 줄은 폴더가 아니라 고르지 않는다.
   if(el.matches?.('.ft-row')){const id=luMqFolderId(el);return id?luHoldIds([folderPick(id)]):false}
   // S70-08: 안에 자료가 없는 폴더 머리는 폴더째(누르기 S69-89와 같은 규칙 — 전에는 0개가 골라져 꾹 눌러 고르기가 시작되지 않았다).
-  if(el.matches?.('summary')){const key=el.parentElement?.dataset.luNode;if(!key)return false;const ids=nodeDocumentIds(luTreeNode(key));if(!ids.length&&key.startsWith('f:')&&luFolders_.some(f=>f.id===key.slice(2)))return luHoldIds([folderPick(key.slice(2))]);return luHoldIds(ids)}
+  // FOLDMOVE112: 진짜 폴더 머리는 자료가 있어도 폴더째(+ 안 자료 표시) — 누르기(luPickNode)와 같은 규칙. 사업영역·분류·월 묶음 머리는 그대로 안 자료만.
+  if(el.matches?.('summary')){const key=el.parentElement?.dataset.luNode;if(!key)return false;const ids=nodeDocumentIds(luTreeNode(key));if(key.startsWith('f:')&&luFolders_.some(f=>f.id===key.slice(2)))return luHoldIds([folderPick(key.slice(2)),...luTwinIds(ids)]);return luHoldIds(ids)}
   const set=el.dataset?.luPhotoset;if(set)return luHoldIds(luPhotoSetMembers(set).map(d=>d.id));
   const id=el.dataset?.luDocument;if(!id||!luDocuments.some(d=>d.id===id))return false;
   return luHoldIds(luTwinIds([id]));
@@ -2296,9 +2305,10 @@ function luSelAll(){if(!luPick.items||luSelBusy)return;luPickToggle(luVisibleIds
 async function luSelDelete(anchor=document.querySelector('#librarySelectDelete')){
   if(!luPick.items||luSelBusy||!luPick.items.size)return;
   const shown=luVisibleIds(),at=new Map(shown.map((id,i)=>[id,i])),have=new Map(luDocuments.map(d=>[d.id,d]));
-  const ids=[...luPick.items].filter(id=>have.has(id)).sort((a,b)=>(at.get(a)??1e9)-(at.get(b)??1e9));// 화면에 보이는 차례로
   // S69-69 LIB-사각형폴더: 폴더째 고른 폴더는 폴더째 휴지통으로(폴더 하나 [폴더 삭제]와 같은 길 — 안의 자료는 폴더와 함께 숨고 휴지통에서 되살린다).
   const fids=luPickedFolderIds();
+  // FOLDMOVE112: 폴더째 고른 폴더 안 자료는 폴더와 함께 휴지통으로 간다 — 따로 지우지 않는다(따로 지우면 폴더를 되살려도 그 자료는 돌아오지 않았다).
+  const ids=luLooseIds([...luPick.items].filter(id=>have.has(id)),fids).sort((a,b)=>(at.get(a)??1e9)-(at.get(b)??1e9));// 화면에 보이는 차례로
   if(!ids.length&&!fids.length)return;
   // K1 한 규칙(I-6, select-keys.js confirmDelete): 자료는 줄이 바로 빠지고 '삭제했어요 · 되돌리기'(luQueueDelete), 폴더는 휴지통 + '· 되돌리기'(trashFolders) —
   // 둘 다 [되돌리기]가 있으니 여럿·폴더여도 묻지 않는다(되돌리기가 없어지면 아래 확인 창이 다시 나온다).
