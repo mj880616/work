@@ -343,7 +343,14 @@ function cleanInline(list, budget, allowMarks) {
   for (var i = 0; i < list.length; i++) {
     var n = list[i];
     if (!isObject(n) || budget.nodes >= LIMITS.nodes) continue;
-    if (n.type === 'hard_break') { budget.nodes++; out.push({type:'hard_break'}); continue; }
+    if (n.type === 'hard_break') {
+      // EDMARK111: a line break keeps the marks it carries (the editor puts the surrounding highlight·color on it), so a mark that
+      // runs over several lines through Shift+Enter is the same after saving and opening again.
+      budget.nodes++;
+      var brMarks = allowMarks ? cleanMarks(n.marks) : [], br = {type:'hard_break'};
+      if (brMarks.length) br.marks = brMarks;
+      out.push(br); continue;
+    }
     var text = n.type === 'text' ? cleanString(n.text) : textOfAny(n, 0);
     if (!text || budget.text + text.length > LIMITS.text) continue;
     budget.nodes++; budget.text += text.length;
