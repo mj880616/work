@@ -31,7 +31,7 @@
 //   (업무 묶음은 처리 전 업데이트가 있을 때만). '업무 · 기억할 것'·'가족 · 기억할 것' 칸(family-remind.js)은 그대로다.
 // - FW111-4a FORGETWORK ④-a(요청 4411, 사용자 결정 2026-12-14, 설계 docs/design/forget-work-repurpose.md 4절): 목록 맨 위 '다가오는 것 n' 묶음 —
 //   업무 달력의 내일 일정(하루 전 아침부터 '준비할 것') + 기한이 내일인 할 일('곧 기한'), 시각 순. 반복 회의·하루 종일 일정은 뺀다. AI 호출 없음.
-//   줄 = 같은 공용 부품 rowHtml(acts로 버튼만 [준비됨][알림 끄기] / [했음][기한 바꾸기]). 읽기·상태는 forget-upcoming.js, 표시 상태는 서버 view_prefs.upcoming_done.
+//   줄 = 같은 공용 부품 rowHtml(acts로 버튼만 [준비됨][알림 끄기] / [했음][기한 바꾸기]). 읽기·상태는 forget-upcoming.js, 표시 상태는 이번 접속 메모리(서버 칸은 DB 변경이 필요해 제안으로 남김).
 //   재료(일정·할 일)를 다 읽은 뒤 한 번에 그린다(묶음이 늦게 끼어드는 깜박임 없음). 숫자는 홈 숫자와 같은 함수(inbox-count.js forgetOpenCount) 한 곳.
 // 이 파일이 이 목록 자리의 유일한 renderer다. 기기 저장 없음.
 import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
