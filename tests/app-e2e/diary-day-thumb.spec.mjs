@@ -9,7 +9,7 @@ const file = id => ({ drive_file_id: id, file_name: id + '.jpg', mime_type: 'ima
 const od = (id, day) => ({ id, name: id + '.jpg', taken_at: `${day}T01:00:00Z`, approx: false });
 const row = (id, day, extra) => ({ id, workspace_id: 'w', kind: 'diary', journal_day: day, raw_text: '합성 ' + day, doc: null, title: null, occurred_at: at, created_at: at, updated_at: at, archived_at: null, attachments: [], metadata: {}, ...extra });
 
-async function fixture(page, width) {
+async function fixture(page, width, gate) {
   const rows = [
     row('d3', '2026-10-03', { attachments: [file('b1')], metadata: { body_photos: ['b1'] } }), // 글 속 사진만
     row('d5', '2026-10-05', { attachments: [file('p1')] }), // 사진 칸 사진 + 원드라이브도 있음 → 사진 칸이 먼저
@@ -29,11 +29,11 @@ async function fixture(page, width) {
   await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_diary_stars', r => r.fulfill({ json: [] }));
   await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_record_links', r => r.fulfill({ json: [] }));
   await page.route(u => u.origin === SB && u.pathname === '/functions/v1/basket-files', r => { const url = new URL(r.request().url()); photoReads.push(url.searchParams.get('file_id')); return r.fulfill({ status: 200, contentType: 'image/png', body: PNG }); });
-  await page.route(u => u.origin === SB && u.pathname === '/functions/v1/onedrive-photos', r => {
+  await page.route(u => u.origin === SB && u.pathname === '/functions/v1/onedrive-photos', async r => {
     const body = r.request().postDataJSON();
     if (body.action === 'photo') { photoReads.push('od:' + body.id); return r.fulfill({ status: 200, contentType: 'image/png', body: PNG }); }
     if (body.action === 'status') return r.fulfill({ json: { configured: true, connected: true, folder: { name: '카메라' }, can_delete: true } });
-    if (body.action === 'photos') return r.fulfill({ json: { month: body.month, days, truncated: false } });
+    if (body.action === 'photos') { if (gate) await gate; return r.fulfill({ json: { month: body.month, days, truncated: false } }); }
     return r.fulfill({ json: {} });
   });
   return { errors, photoReads };
@@ -78,5 +78,22 @@ for (const width of [412, 884, 1280]) {
     await expect(thumb('2026-10-08')).not.toHaveClass(/has-photo/);
     await expect(thumb('2026-10-07').locator('img')).toBeVisible();
     expect(f.errors).toEqual([]);
+  });
+}
+
+// DAYTHUMB2: 원드라이브 사진이 늦게 도착해도 달력 줄 높이(칸 높이)가 도착 전후 같다 — 칸 모양은 사진과 상관없이 처음부터 고정.
+for (const width of [412, 884, 1280]) {
+  test(`원드라이브 사진이 늦게 와도 달력 줄 높이가 같다 ${width}`, async ({ page }) => {
+    let open; const gate = new Promise(res => { open = res; });
+    await fixture(page, width, gate);
+    await openDiary(page, width);
+    const heights = () => page.evaluate(() => [...document.querySelectorAll('#diaryRoot .diary-days > *')].map(el => Math.round(el.getBoundingClientRect().height)));
+    await expect(cell(page, '2026-10-04')).toBeVisible();
+    await expect(cellPhoto(page, '2026-10-04')).toHaveCount(0);
+    const before = await heights();
+    open();
+    await expect(cellPhoto(page, '2026-10-04')).toHaveAttribute('data-diary-cell-photo', 'od:O4');
+    await expect(cell(page, '2026-10-04')).toHaveClass(/has-photo/);
+    expect(await heights()).toEqual(before);
   });
 }
