@@ -137,3 +137,19 @@ test('모르는 지표 id는 첫 지표로, 시험 도우미(periodValue·buildC
   assert.equal(periodValue(m, ctx, '2026-09-01', '2026-09-02'), null);
   assert.equal(fmtMetric(m, null), '–');
 });
+
+test('걸음 카드(요청 4424): 숫자 칸 하루 목표가 있으면 숫자 지표가 하루 평균이 되고 기간·막대마다 목표 대비, 없으면 합계 그대로', () => {
+  const checks = new Map([['2026-10-05', {num: 12000}], ['2026-10-06', {num: 8000}]]);
+  const walk = T('check', {fields: {number_unit: '보', goal: {num: 10000}}});
+  const s = cardStats(walk, 'num', {checks, done: new Set(checks.keys())}, TODAY);
+  assert.equal(s.goal, 10000);
+  assert.equal(s.periods[0].value, 10000);
+  assert.equal(s.periods[0].gap.text, '±0%');
+  assert.equal(s.bars.at(-1).gap.text, '−20%');
+  assert.equal(s.bars.at(-2).gap.text, '+20%');
+  assert.equal(goalOf(walk, 'num'), 10000);
+  const none = cardStats(T('check', {fields: {number_unit: '보'}}), 'num', {checks, done: new Set(checks.keys())}, TODAY);
+  assert.equal(none.goal, null);
+  assert.equal(none.metric.agg, 'sum');
+  assert.equal(none.periods[0].value, 20000);
+});

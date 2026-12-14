@@ -78,7 +78,7 @@ test('412: + 습관 — 본보기를 고르면 이름·기록 방식·자주가 
   const f = await boot(page, 412, 915, { tracks: [] });
   await line(page).locator('[data-repeat-new]').click();
   const form = sheetBox(page).locator('[data-repeat-form]');
-  await expect(form.locator('[data-repeat-preset]')).toHaveText(['걷기·달리기', '근력 운동', '식사', '음주', '독서', '직접 만들기']);
+  await expect(form.locator('[data-repeat-preset]')).toHaveText(['걷기·달리기', '걸음 수', '근력 운동', '식사', '음주', '독서', '직접 만들기']);
   await expect(form).not.toContainText('모양');
   await expect(form.locator('[data-repeat-shape]')).toHaveCount(0);
   // 걷기·달리기: 이름·자주 자동, 설명 한 줄, 기록 방식 고르기 없음.
@@ -123,5 +123,21 @@ test('412: [수정] 칸도 같은 말 — 기록 방식·자주, 본보기 줄�
   await expect(form.locator('.hrp-form-k', { hasText: '기록 방식' })).toHaveCount(1);
   await expect(form.locator('.hrp-form-k', { hasText: '자주' })).toHaveCount(1);
   await expect(form.locator('[data-repeat-desc]')).toHaveText('거리와 시간을 적어요');
+  expect(f.errors).toEqual([]);
+});
+
+// 요청 4424: 걸음 수 본보기 — 숫자 칸(보) + 하루 목표 10,000이 채워지고, 고쳐서 저장하면 서버 fields.goal.num으로 간다.
+test('412: 걸음 수 본보기 — 단위 보·하루 목표 10000이 채워지고 저장하면 fields에 goal.num, 목표를 비우면 목표 없음', async ({ page }) => {
+  const f = await boot(page, 412, 915, { tracks: [] });
+  await line(page).locator('[data-repeat-new]').click();
+  const form = sheetBox(page).locator('[data-repeat-form]');
+  await form.locator('[data-repeat-preset="steps"]').click();
+  await expect(form.locator('[data-repeat-name]')).toHaveValue('걷기');
+  await expect(form.locator('[data-repeat-desc]')).toHaveText('하루 걸음 수를 적어요');
+  await expect(form.locator('[data-repeat-goal="num"]')).toHaveValue('10000');
+  await form.locator('[data-repeat-goal="num"]').fill('8,000');
+  await form.locator('[data-repeat-form-save]').click();
+  await expect.poll(() => f.state.tracks.length).toBe(1);
+  expect(f.state.tracks[0]).toMatchObject({ name: '걷기', shape: 'check', fields: { number_unit: '보', goal: { num: 8000 } } });
   expect(f.errors).toEqual([]);
 });

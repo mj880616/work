@@ -268,3 +268,50 @@ for (const [width, height] of [[360, 800], [412, 915], [1280, 900]]) {
     expect(await noOverflow(page)).toBe(true);
   });
 }
+
+// 요청 #4424: 숫자 칸·양 고르기 칸이 내용을 자르지 않고(PC 숫자 화살표 포함), 최근 음식 칩에 오늘 다른 끼니 것도 뜬다.
+for (const [width, height] of [[360, 800], [412, 915], [1280, 900]]) {
+  test(`${width}: 식사 줄 — 탄·단·지·kcal 칸에 소수 한 자리·네 자리, 양 칸에 '작은 접시'가 잘리지 않고 한 줄에 들어간다`, async ({ page }) => {
+    const items = [{ name: '가상 볶음밥', amount: '작은 접시', kcal: 1234, carb_g: 7.5, protein_g: 12.5, fat_g: 99.9 }];
+    await boot(page, width, height, { entries: [E('e1', 'm', TODAY, 'meal', { slot: 'lunch', items })] });
+    await chip(page, '식사').click();
+    await meal(page).locator('[data-meal-slot="lunch"]').click();
+    const row = meal(page).locator('[data-meal-item]').first();
+    await expect(row).toBeVisible();
+    for (const k of ['kcal', 'carb_g', 'protein_g', 'fat_g']) {
+      const fit = await row.locator(`[data-meal-k="${k}"]`).evaluate(el => {
+        const cs = getComputedStyle(el), probe = document.createElement('span');
+        probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${cs.font}`; probe.textContent = el.value; document.body.append(probe);
+        const text = probe.getBoundingClientRect().width; probe.remove();
+        return { room: el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - text, spin: cs.appearance };
+      });
+      expect(fit.room, `${k} 칸 안쪽 여유`).toBeGreaterThanOrEqual(0);
+    }
+    const amt = await row.locator('[data-meal-k="amount"]').evaluate(el => {
+      const cs = getComputedStyle(el), probe = document.createElement('span');
+      probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${cs.font}`; probe.textContent = el.options[el.selectedIndex].text; document.body.append(probe);
+      const text = probe.getBoundingClientRect().width; probe.remove();
+      return { room: el.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 22 - text }; // 22 = 고르기 화살표 몫
+    });
+    expect(amt.room, '양 칸 안쪽 여유').toBeGreaterThanOrEqual(0);
+    const l1 = await row.locator('.hrp-meal-l1').evaluate(el => el.scrollWidth - el.clientWidth);
+    expect(l1).toBeLessThanOrEqual(0);
+    expect(await noOverflow(page)).toBe(true);
+  });
+}
+
+test('412: 최근 음식 칩 — 오늘 다른 끼니에 넣은 것도 뜨고, 지금 끼니에 이미 있는 것은 빠진다', async ({ page }) => {
+  const f = await boot(page, 412, 915, { entries: [
+    E('e1', 'm', TODAY, 'meal', { slot: 'breakfast', items: [{ name: '가상 토스트', amount: '1인분', kcal: 300, carb_g: 40, protein_g: 8, fat_g: 9 }] }),
+    E('e2', 'm', '2026-10-05', 'meal', { slot: 'dinner', items: [{ name: '가상 국수', amount: '1인분', kcal: 480, carb_g: 80, protein_g: 12, fat_g: 6 }] }),
+  ] });
+  await chip(page, '식사').click();
+  await meal(page).locator('[data-meal-slot="lunch"]').click();
+  await expect(meal(page).locator('[data-meal-recent]')).toHaveText(['가상 토스트', '가상 국수']); // 오늘 아침 것이 어제 것보다 앞
+  await meal(page).locator('[data-meal-slot="breakfast"]').click();
+  await expect(meal(page).locator('[data-meal-recent]')).toHaveText(['가상 국수']); // 아침에 이미 있는 토스트는 빠진다
+  await meal(page).locator('[data-meal-slot="lunch"]').click();
+  await meal(page).locator('[data-meal-recent]', { hasText: '가상 토스트' }).click();
+  await expect.poll(() => f.state.entries.filter(e => e.day === TODAY && e.data.slot === 'lunch').map(e => e.data.items[0].kcal)).toEqual([300]);
+  expect(f.errors).toEqual([]);
+});

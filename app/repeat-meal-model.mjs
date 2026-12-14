@@ -116,10 +116,12 @@ export function mealTotals(entries) {
 }
 export const totalText = t => `${fmtInt(t.kcal)}kcal · 탄 ${fmtG(t.carb_g)} · 단 ${fmtG(t.protein_g)} · 지 ${fmtG(t.fat_g)}g`;
 export const itemMacroText = it => `탄 ${fmtG(it.carb_g)} · 단 ${fmtG(it.protein_g)} · 지 ${fmtG(it.fat_g)}g`;
-// 최근 먹은 음식(그날 앞 기록에서, 최근 순, 이름 하나에 한 번) — 누르면 그때 숫자 그대로 한 줄.
-export function recentFoods(entries, beforeDay, n = RECENT_FOODS) {
+// 최근 먹은 음식(그날과 그 앞 기록에서, 새것부터, 이름 하나에 한 번) — 누르면 그때 숫자 그대로 한 줄.
+// 오늘 다른 끼니에 넣은 것도 뜬다(요청 4424). 지금 고른 끼니(slot)에 이미 있는 음식은 뺀다. 그날 뒤 기록은 보지 않는다.
+export function recentFoods(entries, day, slot = null, n = RECENT_FOODS) {
   const out = [], seen = new Set();
-  for (const e of [...entries].filter(x => x.day < beforeDay).sort((a, b) => (b.day + (b.created_at || '')).localeCompare(a.day + (a.created_at || '')))) {
+  if (slot) for (const e of entries) if (e.day === day && e.data?.slot === slot) for (const it of e.data?.items || []) seen.add(foodName(it.name).toLowerCase());
+  for (const e of [...entries].filter(x => x.day <= day).sort((a, b) => (b.day + (b.created_at || '')).localeCompare(a.day + (a.created_at || '')))) {
     for (const it of [...(e.data?.items || [])].reverse()) {
       const key = foodName(it.name).toLowerCase();
       if (!key || seen.has(key)) continue;
