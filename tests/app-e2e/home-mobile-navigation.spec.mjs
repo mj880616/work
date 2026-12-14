@@ -46,7 +46,7 @@ for(const width of [390,760,761,1024,1440])test(`home and navigation at ${width}
     const box=await page.locator('.mobile-tabs').boundingBox();expect(box.y+box.height).toBe(844);expect(box.height).toBe(48); // S48-6 하단바 44px → S49-8 UI-하단바위여백: 아이콘 위 4px 더해 48px
     for(const view of tabs){
       const tab=page.locator(`.mobile-tabs :is([data-view="${view}"],[data-menu-id="${view}"])`),r=await tab.boundingBox();expect(r.width).toBeGreaterThanOrEqual(44);expect(r.height).toBeGreaterThanOrEqual(44);
-      await tab.click();await expect(page.locator('#'+view+'View')).toBeVisible();await expect(tab).toHaveAttribute('aria-current','page');
+      await tab.click();await expect(page.locator('#'+(view==='files'?'library':view)+'View')).toBeVisible();await expect(tab).toHaveAttribute('aria-current','page'); // FILETAB: [파일] 탭은 첫 탭 [업무 자료](libraryView)를 연다
     }
     const note=page.locator('.mobile-tabs [data-basket-kind-nav="note"]');
     await note.click();await expect(page.locator('#basketView')).toBeVisible();await expect(note).toHaveAttribute('aria-current','page');
