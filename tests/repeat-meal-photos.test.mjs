@@ -93,3 +93,14 @@ test('keepPhotos는 하루 기록 올리기에 ownEnd를 켠다', async () => {
   await keepPhotos([file('x.jpg', 1)], '2026-12-13', {phone: fakePhone([], {usable: false}), rt: {}, put: async (files, o) => { opts.push(o); return {ok: true, note: NOTE, added: {0: 'd'}}; }});
   assert.equal(opts[0].ownEnd, true);
 });
+
+// ---- TODAYPHOTO(요청 #4377) ----
+test('하루 기록 사진 올리기는 원본의 찍은 때를 taken_at으로 함께 보낸다(모르면 안 보냄)', async () => {
+  const row = {id: NOTE, attachments: []};
+  const sent = [];
+  const request = async fd => { sent.push(fd.get('taken_at')); return {ok: true, note_id: NOTE, attachments: [{drive_file_id: 'd1'}]}; };
+  const old = new File(['x'], 'old.png', {type: 'image/png', lastModified: Date.parse('2026-10-01T03:00:00Z')});
+  await uploadDiaryPhoto(row, old, {rt: {}, request, source: old});
+  await uploadDiaryPhoto(row, new File(['x'], 'now.png', {type: 'image/png'}), {rt: {}, request});
+  assert.deepEqual(sent, ['2026-10-01T03:00:00.000Z', null]);
+});

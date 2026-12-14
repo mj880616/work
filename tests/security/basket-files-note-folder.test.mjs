@@ -201,3 +201,27 @@ test('동시 올리기: 매번 바뀌면 정해진 횟수(첫 저장 + 3번)만 
   assert.equal(h.calls.writes.filter(w => w.kind === 'update').length, 4);
   assert.equal(h.calls.deleted.length, 1);
 });
+
+// TODAYPHOTO(요청 #4377): 첨부 칸 taken_at(사진을 찍은 때) — 맞는 값만 ISO로 저장, 틀린 값·먼 앞날·개수 다름은 버리고 올리기는 그대로.
+test('taken_at: a valid shot time is kept on the attachment (as ISO), a bad one is dropped and the upload still goes through', async () => {
+  const good = harness({child: 'private'});
+  const r1 = await send(good, {note_id: NOTE, taken_at: '2026-12-01T08:30:00+09:00'});
+  assert.equal(r1.status, 200);
+  assert.equal(good.state.note.attachments[0].taken_at, '2026-11-30T23:30:00.000Z');
+  for (const bad of ['어제', '2026-12-01', '2999-01-01T00:00:00Z', '1980-01-01T00:00:00Z', 'x'.repeat(50)]) {
+    const h = harness({child: 'private'});
+    const r = await send(h, {note_id: NOTE, taken_at: bad});
+    assert.equal(r.status, 200, bad);
+    assert.equal('taken_at' in h.state.note.attachments[0], false, bad);
+  }
+  const none = harness({child: 'private'});
+  await send(none, {note_id: NOTE});
+  assert.deepEqual(Object.keys(none.state.note.attachments[0]).sort(), ['drive_file_id', 'file_name', 'mime_type', 'size_bytes']);
+});
+test('taken_at: one value per file in order; a count that does not match the files is ignored', async () => {
+  const {takenTimes} = await import('../../supabase/functions/basket-files/handler.ts');
+  const now = Date.parse('2026-12-14T00:00:00Z');
+  assert.deepEqual(takenTimes(['2026-12-01T00:00:00Z', 'bad'], 2, now), ['2026-12-01T00:00:00.000Z', null]);
+  assert.deepEqual(takenTimes(['2026-12-01T00:00:00Z'], 2, now), [null, null]);
+  assert.deepEqual(takenTimes([], 1, now), [null]);
+});

@@ -1,5 +1,5 @@
 import './enter-save.js'; // UI-엔터저장: shared Enter-to-save rule for the data-enter-save roots below
-import {formatSeoulTime} from './meeting-time.js';
+import {formatSeoulTime,seoulDateKey} from './meeting-time.js';
 import {disconnectWithUndo} from './basket-record-delete.js';
 import {createAnchoredMenu} from './anchored-menu.js';
 import {aiSummaryAllowed,aiSummaryMarkup,newAiState,placeAiSummary,requestLinkSummary} from './basket-ai-summary.js';
@@ -17,6 +17,20 @@ const onlyWhitespace=/^[\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028
 // BASKET-연결요약선택: a blank summary on connect is allowed; the database keeps NULL and screens show the note's opening text.
 export const isBlankLinkSummary=value=>value===undefined||value===null||(typeof value==='string'&&onlyWhitespace.test(value));
 export const EXCERPT_LENGTH=120;
+// ORGDATE(요청 4395번): 연결 기록의 날짜는 원문 노트의 날짜 칸(app_notes.occurred_at)이다(연결 표에는 날짜 칸이 없다). 수정 칸의 날짜는 그 칸 하나만
+// 같은 owner RLS 길로 고친다(서울 그날 정오 — 노트 날짜 고치기와 같은 값, 어느 시간대에서 읽어도 같은 날). 서버·권한 변경 없음.
+export function linkDayValue(day){
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day||''));if(!m)return null;
+  const at=new Date(`${m[1]}-${m[2]}-${m[3]}T12:00:00+09:00`);
+  return Number.isNaN(at.getTime())||at.toISOString().slice(0,10)!==`${m[1]}-${m[2]}-${m[3]}`?null:at.toISOString();
+}
+export async function updateLinkDay(noteId,day,rt=window.KPTURuntime){
+  const at=linkDayValue(day),workspaceId=contextFor(rt)?.workspace?.id;
+  if(!at||!noteId||!workspaceId)throw Object.assign(new Error('날짜를 확인해 주세요.'),{code:'day_invalid'});
+  const rows=await rt.api(`/rest/v1/app_notes?id=eq.${encodeURIComponent(noteId)}&workspace_id=eq.${encodeURIComponent(workspaceId)}&select=id,occurred_at`,{method:'PATCH',prefer:'return=representation',singleFlight:false,body:{occurred_at:at}});
+  if(!Array.isArray(rows)||rows.length!==1)throw Object.assign(new Error('날짜를 저장하지 못했어요. 다시 불러온 뒤 시도해 주세요.'),{code:'day_failed'});
+  return rows[0];
+}
 export const noteExcerpt=text=>previewText(text,EXCERPT_LENGTH);
 export function validateLinkSummary(value){
   if(typeof value!=='string'||onlyWhitespace.test(value))throw Error('기록 요약을 입력해 주세요.');
@@ -182,8 +196,8 @@ export function mountLinkSummaryEditor(host,{getRecord,getName=()=>'',isCurrent=
     const existing=formFor(id);if(existing){existing.querySelector('textarea')?.focus();return;}
     const row=[...host.querySelectorAll('[data-basket-link]')].find(row=>row.dataset.basketLink===id);if(!row)return;
     const state={id,expected:record.summary??null,busy:false,needsReview:false,latest:null,ai:newAiState(),aiTarget:null};states.set(id,state);
-    row.insertAdjacentHTML('beforeend',`<form data-enter-save data-link-summary-form="${escape(id)}"><label>내용<textarea data-autogrow data-link-summary-input rows="3"></textarea></label><p data-link-summary-status role="status" aria-live="polite"></p><div data-link-summary-latest hidden></div><button type="button" class="secondary" data-link-summary-current hidden>최신 요약 확인</button><div class="basket-link-actions">${onBig?'<button type="button" class="secondary" data-link-summary-big aria-haspopup="dialog" aria-label="크게" title="큰 창에서 수정"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>':''}<button type="button" class="ghost" data-link-summary-cancel>취소</button><button type="submit" class="primary" data-link-summary-save aria-keyshortcuts="Control+Enter" title="Ctrl+Enter로 저장">저장</button></div></form>`);
-    const form=formFor(id),input=form.querySelector('textarea');input.value=String(recordSourceText(record)??'');input.focus(); // 기록에 보이는 글 그대로에서 고친다(저장은 이 연결 줄 글만 — 원문은 그대로)
+    row.insertAdjacentHTML('beforeend',`<form data-enter-save data-link-summary-form="${escape(id)}"><label class="basket-link-day-field">날짜<input type="date" data-link-summary-day aria-label="기록 날짜"></label><label>내용<textarea data-autogrow data-link-summary-input rows="3"></textarea></label><p data-link-summary-status role="status" aria-live="polite"></p><div data-link-summary-latest hidden></div><button type="button" class="secondary" data-link-summary-current hidden>최신 요약 확인</button><div class="basket-link-actions">${onBig?'<button type="button" class="secondary" data-link-summary-big aria-haspopup="dialog" aria-label="크게" title="큰 창에서 수정"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>':''}<button type="button" class="ghost" data-link-summary-cancel>취소</button><button type="submit" class="primary" data-link-summary-save aria-keyshortcuts="Control+Enter" title="Ctrl+Enter로 저장">저장</button></div></form>`);
+    const form=formFor(id),input=form.querySelector('textarea');input.value=String(recordSourceText(record)??'');const dayInput=form.querySelector('[data-link-summary-day]');state.day=Number.isFinite(Date.parse(record.occurred_at))?seoulDateKey(record.occurred_at):'';state.noteId=record.note_id;dayInput.value=state.day;input.focus(); // 기록에 보이는 글 그대로에서 고친다(저장은 이 연결 줄 글만 — 원문은 그대로)
     void aiGate(state,form,record);
   }
   // AI-서버연동 S4: [AI 요약] appears only for a note the server would summarize (not archived, not AI-excluded, not a diary).
@@ -236,8 +250,15 @@ export function mountLinkSummaryEditor(host,{getRecord,getName=()=>'',isCurrent=
     let summary;try{summary=validateLinkSummary(input.value);}catch(error){status.textContent=error.message;input.focus();return;}
     const invalidate=()=>{if(owner===scope(rt))window.dispatchEvent(new Event('kptu:basket-links-changed'));};
     let acknowledged=false;
-    state.busy=true;form.querySelectorAll('button,textarea').forEach(el=>el.disabled=true);status.textContent='저장 중…';
+    state.busy=true;form.querySelectorAll('button,textarea,input').forEach(el=>el.disabled=true);status.textContent='저장 중…';
     try{
+      const dayValue=form.querySelector('[data-link-summary-day]')?.value||'';
+      if(dayValue&&dayValue!==state.day){
+        if(!linkDayValue(dayValue)){status.textContent='날짜를 확인해 주세요.';return;}
+        try{await updateLinkDay(state.noteId,dayValue,rt);state.day=dayValue;acknowledged=true;}
+        catch(error){if(valid(state,run,owner))status.textContent=error?.message||'날짜를 저장하지 못했어요.';return;}
+        if(!valid(state,run,owner)){invalidate();return;}
+      }
       const result=await updateLinkSummary(state.id,state.expected,summary,rt);acknowledged=result.ok===true;if(!valid(state,run,owner)){if(acknowledged||result.error==='RESULT_UNKNOWN')invalidate();return;}
       if(!result.ok){status.textContent=SUMMARY_ERROR_TEXT[result.error]||SUMMARY_ERROR_TEXT.RESULT_UNKNOWN;
         if(['SUMMARY_CHANGED','RESULT_UNKNOWN'].includes(result.error)){state.needsReview=true;await latest(state,form,run,owner);}
@@ -252,7 +273,7 @@ export function mountLinkSummaryEditor(host,{getRecord,getName=()=>'',isCurrent=
       if(!valid(state,run,owner)){if(acknowledged)invalidate();return;}
       if(valid(state,run,owner)){status.textContent=SUMMARY_ERROR_TEXT.RESULT_UNKNOWN;state.needsReview=true;await latest(state,form,run,owner);invalidate();}
     }finally{
-      if(valid(state,run,owner)){state.busy=false;form.querySelectorAll('button,textarea').forEach(el=>el.disabled=false);paintAi(state,form);}
+      if(valid(state,run,owner)){state.busy=false;form.querySelectorAll('button,textarea,input').forEach(el=>el.disabled=false);paintAi(state,form);}
     }
   }
   // RECORD-기록하나로: 기록 [삭제] = 이 연결 줄 하나만 지운다(되돌리기 알림, basket-record-delete.js disconnectWithUndo). 원문 노트·업데이트는

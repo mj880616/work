@@ -155,3 +155,32 @@ test('자료실 폰 390: 머리 줄 ⌕로 찾기 칸을 펼치고, 비운 채 E
   await expect(page.locator('#gsScreenInput')).toHaveValue('');
   expect(errors).toEqual([]);
 });
+
+// STAB110a(#4292·#4297): 자료실은 처음 열 때 자료·폴더·분류 목록·화면 기억을 다 받은 뒤 한 번에 그린다. 전에는 먼저 끝난 화면 기억 읽기가
+// (폴더 표를 먼저 읽은 뒤 기억한 묶기가 '폴더'면) 목록과 [분류 ▾] 단추를 미리 그려 — 글자는 보이는데 누르기는 아직 붙기 전이라 — 그때 누른
+// 단추는 창을 열지 못했다(main 시험 간헐 실패). 그 읽기 순서(폴더 표 → 화면 기억, 자료는 아직)를 일부러 만들고, 그 사이 단추가 그려지지 않는지,
+// 자료가 오면 그린 단추가 바로 창을 여는지 본다.
+test('자료실 처음 열기 폰 412: 자료를 다 받기 전에는 [분류 ▾]를 미리 그리지 않고, 그린 단추는 누르면 바로 창이 열린다',async({page})=>{
+  const {baseState,mockApp,signIn}=await import('./helpers/filter-chip-fixture.mjs');
+  const {appOrigin}=await import('./helpers/test-origin.mjs');
+  await page.setViewportSize({width:412,height:900});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const s=baseState();s.libraryView={group_by:'folder'};
+  await mockApp(page,s);
+  let release=null,held=0,foldersRead=null;const gate=new Promise(r=>{release=r}),folders=new Promise(r=>{foldersRead=r});
+  page.on('requestfinished',r=>{if(new URL(r.url()).pathname==='/rest/v1/app_library_folders')foldersRead()});
+  await page.route(u=>u.pathname==='/rest/v1/app_documents',async route=>{if(route.request().method()==='GET'){held++;await gate}return route.fallback()});
+  await page.route(u=>u.pathname==='/rest/v1/app_profiles',async route=>{if(route.request().url().includes('select=library_view'))await folders;return route.fallback()});
+  const viewRead=page.waitForResponse(r=>r.url().includes('/rest/v1/app_profiles')&&r.url().includes('select=library_view'));
+  await signIn(page,`${appOrigin}/app/?view=library`);
+  await viewRead;await expect.poll(()=>held).toBeGreaterThan(0);
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  const pick=page.locator('#libraryCategoryPick');
+  expect(await pick.getAttribute('data-label'),'자료를 받기 전에는 단추를 그리지 않는다').toBeNull();
+  expect(await page.locator('#documentList [data-lu-node]').count(),'자료를 받기 전에는 목록을 그리지 않는다').toBe(0);
+  release();
+  await expect(pick).toHaveAttribute('data-label',/^분류: /);
+  await pick.click();
+  await expect(page.locator('#libraryCategorySheet')).toBeVisible();
+  expect(errors).toEqual([]);
+});

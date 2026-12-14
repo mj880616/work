@@ -1,6 +1,7 @@
 // MEALPHOTO(요청 4344, 설계 docs/design/repeat-tracks.md 18절, DB 20261213120000_repeat_meal_photo_goal): 식사 기록 사진 남기기·그리기·크게 보기 한 곳.
 // - 남기기(keepPhotos): 폰 앱이면 고른 파일을 폰 사진첩(최근 사진부터 몇 쪽)과 이름·크기로 맞춰(photo-sources-model.mjs sameMedia) 그 폰 사진 번호만
-//   가리킨다({src:'ph'} — 다시 올리지 않음, 바이트가 서버로 가지 않음). 못 찾은 사진·폰 밖 사진은 기존 하루 기록 사진 길
+//   가리킨다({src:'ph'} — 다시 올리지 않음, 바이트가 서버로 가지 않음). 최근 쪽에 없으면 찍은 때 근처 쪽도 본다(TODAYPHOTO).
+//   못 찾은 사진·폰 밖 사진은 기존 하루 기록 사진 길
 //   (diary-send.js putPhotosInDiary = basket-files, 주인만)로 그날 하루 기록에 올리고 그 첨부를 가리킨다({src:'att', id:'<노트 id>:<파일 id>'}). 새 저장소 없음.
 // - 그리기(picsHtml + mountPics): 기록 줄 아래 작은 사진 칸(공용 .act-photo-thumb). 그림은 기존 부품(폰 = phone-photos.js element,
 //   하루 기록 = diary-data.js photoElement)이 그린다. 다시 그려도 같은 그림 칸을 옮겨 붙여 깜박이지 않는다.
@@ -10,7 +11,7 @@
 import {photoRefs, attRef, attId, photoValue, MEAL_PHOTO_REFS_MAX} from './repeat-meal-model.mjs';
 import {sameMedia} from './photo-sources-model.mjs';
 
-const PHONE_PAGES = 3, PHONE_PAGE = 200;
+const PHONE_PAGES = 3, PHONE_PAGE = 200, NEAR_MS = 86400000;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const phoneApi = () => import('./phone-photos.js').then(m => m.phonePhotos());
 const LABEL = '식사 사진';
@@ -32,6 +33,22 @@ export async function phoneIds(files, {phone = null} = {}) {
       }
       if (!Number.isInteger(page.next)) break;
       offset = page.next;
+    }
+    // TODAYPHOTO(요청 4377): 최근 몇 쪽에 없는 옛 사진은 원본에서 꺼낸 찍은 때(EXIF·파일 시각, photo-taken-model.mjs) 근처 한 쪽을 더 본다
+    // (그 시각 하루 뒤보다 앞에 찍은 것부터). 그래도 못 찾을 때만 하루 기록 길 — 옛 사진이 오늘 하루 기록 사진으로 들어가는 일을 줄인다.
+    const {fileTakenAt} = await import('./photo-taken-model.mjs');
+    const looked = new Set();
+    for (const [i, f] of files.entries()) {
+      if (out[i]) continue;
+      const ms = Date.parse(await fileTakenAt(f) || '');
+      if (!Number.isFinite(ms)) continue;
+      const before = ms + NEAR_MS;
+      if (looked.has(before)) continue;
+      looked.add(before);
+      const page = await p.page({sort: 'taken_desc', before, limit: PHONE_PAGE});
+      for (const it of page.items || []) {
+        want.forEach((w, j) => { if (!out[j] && !out.includes(it.phoneId) && sameMedia(w, it)) out[j] = it.phoneId; });
+      }
     }
   } catch { /* 사진첩을 못 읽음 → 하루 기록 길 */ }
   return out;
