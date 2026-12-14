@@ -23,7 +23,7 @@
 ### 결정 없이 정한 것(추천 기본, 다르면 말해 주면 바꿈)
 
 - '업무 메모' 폴더는 **이름이 아니라 서버 표시**로 알아본다(3절 사실 1: 지금은 코드가 이름 `'01. 업무메모'` 글자로만 찾는다 — 요청 원문의 '01. 업무 메모'처럼 띄어쓰기 하나만 달라도 못 찾는다). 표시가 붙은 뒤에는 그 폴더 이름을 바꿔도 거울이 그대로 돈다.
-- 다른 사용자: 기능은 누구나 쓸 수 있게 만들되 **기본은 꺼짐**. 켜는 길은 노트 맨 위 폴더 ⋯ **[업무 자료 폴더와 맞추기]** 한 줄(사람마다 한 번 고르는 설정이지 한 번 정리 버튼이 아니다 — AGENTS.md 4절). 사용자 본인 작업공간은 CC가 6절 절차로 켠다(화면 누를 일 없음).
+- 다른 사용자: 기능은 누구나 쓸 수 있게 만들되 **기본은 꺼짐**. 처음 켜기는 화면 메뉴 줄로 만들지 않는다(2026-12-14 CC 판단, FIX111 — 한 번 정리는 화면 버튼으로 만들지 않음, AGENTS.md 4절). 거울이 없는 작업공간·보통 맨 위 폴더 메뉴에는 [업무 자료 폴더와 맞추기]를 두지 않고, 켜기는 CC가 SQL로 한 번(6절 절차).
 - 업무 자료 줄에서 노트를 누르면 **업무 자료 화면 위 노트 창**(잊지 말기에서 이미 쓰는 `note-window.js`)으로 열고, 닫으면(뒤로가기 포함) 업무 자료 그 자리로 돌아간다.
 
 ---
@@ -265,7 +265,7 @@ AGENTS.md 4절(한 번 정리는 CC가 승인형 DB workflow 또는 사용자 Cl
 | --- | --- | --- | --- |
 | PR-1 ★DB 적용 CC★ | 5절 DB(거울 트리거·지킴이·켜기·휴지통·노트 화면 손질 함수) + 짝 파일 5개 + `docs/migration-history.md` + 6절 정리용 읽기 SQL(`docs/ops/worknote-move-plan.sql`) | `supabase/migrations/<버전>_work_notes_mirror.sql`, `docs/<버전>_*` | #4253(ORN1)과 순서 무관(ORN1이 조직 폴더 이름·순서를 바꾸면 거울이 따라감, ORN1 사전 확인은 업무 자료 폴더 트리거 수를 보지 않음). 화면 파일 없음 |
 | PR-5 ★DB 적용 CC★ | 커넥터 `web2_note_edit`·`web2_note_create`의 `folder`가 id도 받기(이름 겹침 `AMBIGUOUS` 피함) | `supabase/migrations/<버전>_mcp_note_folder_id.sql`, `supabase/functions/mcp-read/core.mjs`(설명 글), `docs/design/mcp-claude-write.md` | PR-1과 따로 가능(같은 날 줄 세움). Edge 배포 1회 |
-| PR-2 | 노트 화면: 거울 폴더 표시(흐린 '업무 자료' 표시), 메뉴 항목은 지금 그대로 두고 이름·옮기기·순서·색·지우기·새 폴더 저장을 `app_note_work_folder_edit`로(판 확인·'다른 곳에서 바뀌었어요'·드라이브 맞추기), 지우기는 질문 1과 같은 질문, [업무 자료에서 열기] 한 줄 더함, 맨 위 ⋯ [업무 자료 폴더와 맞추기], 잊지 말기 '업무 메모' 기본 폴더를 이름 대신 `work_root` 표시로 | `app/basket-notes.js`, `app/note-folders-data.js`, `app/note-folder-pick.js/.mjs`, `app/forget-list.js`, `docs/design/ui-words.md` | **STAB110b(#4394) merge 뒤**(같은 노트 영역). PR-1 적용 뒤 |
+| PR-2 | 노트 화면: 거울 폴더 표시(흐린 '업무 자료' 표시), 메뉴 항목은 지금 그대로 두고 이름·옮기기·순서·색·지우기·새 폴더 저장을 `app_note_work_folder_edit`로(판 확인·'다른 곳에서 바뀌었어요'·드라이브 맞추기), 지우기는 질문 1과 같은 질문, [업무 자료에서 열기] 한 줄 더함(맨 위 ⋯ 맞추기 줄은 FIX111로 뺌), 잊지 말기 '업무 메모' 기본 폴더를 이름 대신 `work_root` 표시로 | `app/basket-notes.js`, `app/note-folders-data.js`, `app/note-folder-pick.js/.mjs`, `app/forget-list.js`, `docs/design/ui-words.md` | **STAB110b(#4394) merge 뒤**(같은 노트 영역). PR-1 적용 뒤 |
 | PR-3 | 업무 자료 목록에 노트(4절 가): 읽기·줄·메뉴·묶기·칩·찾기·여럿 고르기·끌기 | `app/library-upload.js`, `app/library-tree.js`, 새 `app/library-notes-data.js`, `app/library-select.js`, `app/library-bulk.js`, `app/library-move-picker.js`, `app/category-chips.js`, `app/library-two-pane.js` | **STAB110a(#4387) merge 뒤**(같은 파일 `library-upload.js`). PR-1 적용 뒤. 공용 부품(`category-chips.js`) 고침 → 전체 시험 + `--repeat-each=5`(AGENTS.md 9절) |
 | PR-4 | 조직·사업 영역 상세 업무 자료 칸 노트(4절 나). 기록 칸은 그대로(질문 2 결정: 두 곳 모두) | `app/workplace-detail.js`, `app/project-system-v3.js` | PR-3 뒤(노트 줄 부품을 같이 씀) |
 | 정리 | 6절(CC 직접, PR 아님 — 1·5단계 SQL은 승인형 DB workflow용 파일만 PR) | `docs/ops/…`(내용 없는 SQL, 숫자만 출력) | PR-1·PR-2·PR-5 뒤 |
@@ -306,5 +306,5 @@ AGENTS.md 4절(한 번 정리는 CC가 승인형 DB workflow 또는 사용자 Cl
 | 9 폰 앱·키보드·폴드 | 꾹 누르기·F2·Enter | 폰은 꾹 누르기 = 고르기 그대로, 키보드 F2(이름)·Enter(열기) 노트 줄도 같음 | `row-more-press.spec.mjs`에 노트 줄 |
 | 10 날짜 입력·파일 끌어 놓기 | 해당 없음 | 파일 끌어 놓아 올리기는 그대로, 노트는 영향 없음 | — |
 | 11 글자 잘림·꺾임·넘침·스크롤 | 긴 제목 | 노트 제목은 파일 제목과 같은 한 줄 말줄임 | 기준 사진 |
-| 12 화면 말 | RC12-01 | '노트' 꼬리표·[노트에서 보기]·[업무 자료에서 열기]·[업무 자료에 새 폴더]·[업무 자료 폴더와 맞추기]·[조직 연결 빼기]를 `ui-words.md`에 먼저 올림 | `ui-words.test.mjs` |
+| 12 화면 말 | RC12-01 | '노트' 꼬리표·[노트에서 보기]·[업무 자료에서 열기]·[업무 자료에 새 폴더]·[조직 연결 빼기]를 `ui-words.md`에 먼저 올림 | `ui-words.test.mjs` |
 | 13 확인 공백(실기기 등) | 폴드·삼성 인터넷 | 실기기 확인은 사용자(설치·화면 보기)만 — PR-3 뒤 한 번 | — |
