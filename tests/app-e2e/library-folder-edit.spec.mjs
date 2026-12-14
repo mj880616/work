@@ -71,7 +71,7 @@ const noScroll=page=>page.evaluate(()=>document.documentElement.scrollWidth<=inn
 
 for(const width of [390,1280])test.describe(`폴더 수정 ${width}`,()=>{
   test.use({hasTouch:width<761});
-  test(`만들기·안에 만들기(4단 넘어서도, 들여쓰기는 4단까지)·이름 바꾸기·위로/아래로, 프로젝트 토글은 ⋯=폴더 만들기만 ${width}`,async({page},info)=>{
+  test(`만들기·안에 만들기(4단 넘어서도, 들여쓰기는 깊이만큼)·이름 바꾸기·위로/아래로, 프로젝트 토글은 ⋯=폴더 만들기만 ${width}`,async({page},info)=>{
     const {s,errors}=await boot(page,width);
     // ⋯는 [파일] 폴더 줄 ⋯와 같은 작은 버튼(36×32, 누르는 범위 44px — UI-폴더줄크기 S69-99). 누르면 토글은 여닫히지 않고 메뉴만.
     const more=menuOf(page,'p:top-a');
@@ -110,11 +110,11 @@ for(const width of [390,1280])test.describe(`폴더 수정 ${width}`,()=>{
     await expect(page.locator('#libraryFolderStatusLine')).toContainText('이름을 바꿨어요');
     await page.locator('#libraryFolderStatusLine .lu-undo').click();await expect(libraryNodeHead(page,'f:'+f1).locator('.lu-node-name')).toHaveText('가상 회의록');
     expect(s.writes.at(-1)).toEqual({table:'folders',method:'PATCH',id:f1,body:{name:'가상 회의록'}});
-    // LIB-폴더100단: 안에 새 폴더 → 3단을 넘어 5단까지 만든다. 5단 폴더 메뉴에도 '안에 새 폴더'가 있고, 들여쓰기는 4단에서 멈춘다.
+    // LIB-폴더100단: 안에 새 폴더 → 3단을 넘어 5단까지 만든다. 5단 폴더 메뉴에도 '안에 새 폴더'가 있고, 들여쓰기는 깊이만큼 계속 늘어난다(UI-나무들여쓰기12).
     let parent=f1;
     for(const name of ['2단','3단','4단','5단']){await press(page,menuOf(page,'f:'+parent),width);await press(page,action(page,'새 폴더'),width);await page.locator('#libraryFolderName').fill(name);await page.keyboard.press('Enter');await expect(page.locator('#libraryFolderModal')).toBeHidden();parent=s.folders.at(-1).id;expect(s.folders.at(-1).parent_id).not.toBeNull()}
     await libraryTopMenu(page,'expand');
-    await expect(libraryNode(page,'f:'+parent)).toHaveAttribute('style',/--lu-depth:4(;|$)/);
+    await expect(libraryNode(page,'f:'+parent)).toHaveAttribute('style',/--lu-depth:5(;|$)/);
     await expect(libraryNode(page,'f:'+s.folders.at(-2).id)).toHaveAttribute('style',/--lu-depth:4(;|$)/);
     await press(page,menuOf(page,'f:'+parent),width);await expect(action(page,'새 폴더')).toHaveCount(1);await page.keyboard.press('Escape');await expect(page.locator('#luFolderMenu')).toBeHidden();
     // '프로젝트 없음' 안에도 폴더를 만든다. 보관·확인 불가 토글에는 ⋯가 없다.

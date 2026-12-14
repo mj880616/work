@@ -152,7 +152,7 @@ body.kptu-mobile-keyboard #basketView .basket-approval-footer { position:static;
 .nx-body { display:block; }
 /* UI-칸폭끌기전수: 나무 | 노트 경계를 끌어 폭 조절(split-resize.js가 --ds-split-list·detail에 fr 값을 넣음, 기본 30:70). */
 [data-note-list].nx-wide .nx-body { --ds-split-list:30fr; --ds-split-detail:70fr; --ds-split-list-min:180px; display:grid; grid-template-columns:minmax(var(--ds-split-list-min), var(--ds-split-list)) minmax(0, var(--ds-split-detail)); gap:var(--ds-gap-pane); align-items:start; }
-#appView #basketView .nx-row.nx-note { padding-left:calc(var(--nx-indent, 0) * 14px); }
+#appView #basketView .nx-row.nx-note { padding-left:calc(var(--nx-indent, 0) * var(--ft-indent,12px)); }
 .nx-outside .ft-name { color:var(--kptu-muted); font-weight:400; }
 #appView #basketView .nx-note .note-row { display:flex; align-items:center; gap:6px; min-height:var(--ft-item-h,40px); } /* 폴더 안 파일 줄과 같은 높이·줄 크기 단계(S69-99) */
 #appView #basketView .nx-note .note-row .basket-title { flex:1 1 auto; min-width:0; font-weight:500; }
@@ -201,7 +201,7 @@ body.kptu-mobile-keyboard #basketView .basket-approval-footer { position:static;
 #basketView .note-editor .note-body-field .ed-editor .ProseMirror { min-height:var(--note-body-min); }
 
 /* FOLDER-나무새기준(S51-12): 폴더 줄·상자 모양은 공용 folder-tree.css(ft-) 한 곳. 여기는 노트 줄을 나무 안 들여쓰기 자리에 두는 것만. */
-#appView #basketView [data-note-list] .nx-note.ft-item { padding-left:calc(var(--ft-depth, 0) * var(--ft-indent,22px) + min(var(--ft-depth, 0), 1) * var(--ft-item-shift, 0px)); }
+#appView #basketView [data-note-list] .nx-note.ft-item { padding-left:calc(var(--ft-depth, 0) * var(--ft-indent,12px) + min(var(--ft-depth, 0), 1) * var(--ft-item-shift, 0px)); }
 #appView #basketView [data-note-list] .ft-box-body > .nx-note { border-top:0; }
 #appView #basketView [data-note-list] button:is(.nx-new-folder,.nx-back) { min-height:28px; padding:0 6px; border:0; background:none; box-shadow:none; color:var(--kptu-muted); font-size:13px; font-weight:400; justify-content:flex-start; }
 #appView #basketView [data-note-list] button.nx-new-folder { display:flex; margin:2px 0 0; }
@@ -223,7 +223,7 @@ body.kptu-mobile-keyboard #basketView .basket-approval-footer { position:static;
    폰·오른쪽 목록은 줄 앞에 자리를 차지하고(제목만 밀림, 칸 줄은 오른쪽 기준이라 머리 줄과 그대로 맞음), 왼쪽 나무는 노트 줄의 비어 있는 그림 자리에 얹는다(제목 자리 그대로). */
 #appView #basketView [data-note-list] .nx-note > .nx-sub-tog { align-self:center; }
 #appView #basketView [data-note-list] .nx-tree .nx-note.nx-side > .nx-sub-tog { position:absolute; z-index:1; top:calc(50% - 12px); margin:0; left:calc(12px + var(--ft-depth,0) * var(--ft-indent) + min(var(--ft-depth,0), 1) * (15px - var(--ft-indent)) + (var(--ft-ico) - 24px) / 2); }
-#appView #basketView [data-note-list] [data-note-rows] .nx-note.ft-item.nl-cols > .nx-sub-tog { margin-left:calc(var(--ft-depth,0) * var(--ft-indent,22px)); }
+#appView #basketView [data-note-list] [data-note-rows] .nx-note.ft-item.nl-cols > .nx-sub-tog { margin-left:calc(var(--ft-depth,0) * var(--ft-indent,12px)); }
 #appView #basketView [data-note-list] [data-note-rows] .nx-note.ft-item.nl-cols:has(> .nx-sub-tog) .note-row .basket-title { padding-left:0; }
 /* S69-27 노트 휴지통(note-trash.js): 지운 노트 한 줄씩 — 제목 · 지운 날 · 그림 단추(되살리기·영구 삭제, 줄 모양은 trash-row.css). 작고 낮게. */
 .nxt:not([hidden]) { display:block; }
@@ -845,7 +845,7 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
   /* NOTE-폴더디자인통일(S70-82): [폴더] 보기 오른쪽 목록도 같은 머리·칸([목록]과 같은 grid). 펼친 하위 폴더 안 노트는 제목 칸 안에서만 들여 써서
      날짜·폴더 칸이 머리 줄과 세로로 맞는다(줄 전체를 들이지 않는다). */
   #appView #basketView [data-note-list] [data-note-rows] .nx-note.ft-item.nl-cols { padding-left:0; }
-  #appView #basketView [data-note-list] [data-note-rows] .nx-note.ft-item.nl-cols .basket-title { padding-left:calc(var(--ft-depth,0) * var(--ft-indent,22px)); }
+  #appView #basketView [data-note-list] [data-note-rows] .nx-note.ft-item.nl-cols .basket-title { padding-left:calc(var(--ft-depth,0) * var(--ft-indent,12px)); }
 }
 .nl-head > .nl-cols-btn { display:none; }
 @media (min-width:600px) { [data-note-list]:is([data-notes-view="list"],[data-notes-view="folder"]) .nl-head > .nl-cols-btn { display:inline-grid; place-items:center; } }
