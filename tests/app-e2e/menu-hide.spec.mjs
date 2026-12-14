@@ -12,7 +12,7 @@ async function openEdit(page,width){
 }
 // 폰 하단바와 PC 왼쪽 메뉴에 그려진 메뉴 이름, 그리고 '숨긴 메뉴' 글자가 든 줄(있으면 안 됨). MENU-폰막대(요청 4123번): 폰 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음).
 const placed=page=>page.evaluate(()=>{
-  const view=el=>el.dataset.view||el.dataset.basketKindNav||'';
+  const view=el=>el.dataset.menuId==='files'?'files':(el.dataset.view||el.dataset.basketKindNav||''); // FILETAB: [파일] 칸의 data-view는 첫 탭 library — 칸 이름(menuId)으로 files
   const sheet=document.querySelector('#appView .mobile-tabs'),nav=document.querySelector('#appNav');
   const rows=root=>[...root.querySelectorAll('details,summary')].filter(el=>/숨긴 메뉴/.test(el.textContent)).length;
   return {
