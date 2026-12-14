@@ -84,7 +84,7 @@ test('WNROOT: one-time enable of the work notes folder builds the mirror, guards
    assert.match(toDryRun(migration),/rollback;\s*$/);
    const lines=summary.trim().split('\n');
    assert.equal(lines.length,3);['무엇이 바뀌나:','잘못되면:','되돌리는 법:'].forEach((p,i)=>assert.ok(lines[i].startsWith(p)));
-   const code=migration.replace(/--.*$/gm,'');
+   const code=migration.replace(/--.*$/gm,'').replace(/insert into supabase_migrations[\s\S]*$/,''); // 기록 줄의 설명 글('no … grant …')은 빼고 본다
    assert.doesNotMatch(code,/\bgrant\b|\brevoke\b|create (or replace )?(function|policy|trigger|table|index)|disable row level security|security definer|alter table|drop |rtw_|set_config/i);
    assert.match(code,/where o\.feature = 'calls'/,'workspace chosen inside SQL from the operator allow table');
    assert.doesNotMatch(rollbackSQL.replace(/--.*$/gm,''),/delete from public\.app_note(s|_folders)\b|drop |alter table|grant|revoke/i,'rollback keeps folders and notes, no schema change');
