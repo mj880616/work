@@ -745,6 +745,18 @@ function recordCounts(p, scope) {
   counts.set(countKey(scope, where.source, where.parent), {folders: rows.filter(r => r.is_folder).length, files: rows.filter(r => !r.is_folder).length});
 }
 const countOf = (source, id) => folderCountText(counts.get(countKey(state.scope, source, id)));
+// STAB110a(이슈 4130): 바로 읽기가 끝나기 전에 그 폴더를 떠났으면(위 폴더로 가기 등) 그 폴더를 보는 칸이 없어 위에서 개수를 적지 못했고,
+// 그 폴더 줄의 '폴더 n · 파일 n'은 다시 들어가기 전까지 비어 있었다(읽기는 끝났는데 개수가 안 나옴). 그때는 색인에서 그 폴더 줄을 읽어
+// 같은 셈(recordCounts)으로 적고, 보이는 칸·나무를 다시 그린다(바뀐 곳만 — patchHtml). 개수는 '읽은 뒤에만' 그대로다.
+async function countLeftFolder(where, scope) {
+  try {
+    const rows = await indexList(where.source, where.parent);
+    if (state.scope !== scope || counts.has(countKey(scope, where.source, where.parent))) return;
+    recordCounts({where, rows: Array.isArray(rows) ? rows : []}, scope);
+    for (const q of panesOn()) if (q.loaded) paintPane(q);
+    paintTree();
+  } catch { /* 이번엔 개수 없이 둔다. 그 폴더를 다시 읽을 때 적는다 */ }
+}
 async function directRead(p, where, scope) {
   const key = scope + '|' + folderKey(where.source, where.parent);
   if (directDone.has(key) || !connected().includes(where.source)) return;
@@ -759,11 +771,14 @@ async function directRead(p, where, scope) {
     directBusy.delete(key);
     if (state.scope !== scope) return;
     // 두 칸이 같은 폴더를 보고 있으면 둘 다 고친다.
+    let shown = false;
     for (const q of panesOn()) {
       if (q.where?.source !== where.source || (q.where.parent || null) !== (where.parent || null) || q.where.shelf) continue;
+      shown = true;
       if (d?.added > 0 || d?.reload) await loadList(q, {quiet: true});
       else { recordCounts(q, scope); paintPane(q); }
     }
+    if (!shown) await countLeftFolder(where, scope);
     for (const q of panesOn()) if (here(q) && !directPending(q)) q.fresh = false;
     paintTree();
     paintTop();
