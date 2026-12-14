@@ -68,13 +68,13 @@ for(const [label,width] of [['PC',1280],['폰',412]]){
     await expect(menu).not.toContainText('녹음');
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
-    // ③ 저장된 보고를 열면 회의 결과·회의록 전문·회의자료의 녹음 파일이 그대로 보인다.
+    // ③ 저장된 보고를 열면 회의 결과·회의자료의 녹음 파일이 그대로 보인다.
     await openMeetingResult(page,'meeting-1');
     const modal=page.locator('#meetingRoundDetailModal');
     await expect(modal.locator('#mrdResult')).toContainText('합성 결정 하나',{timeout:15000});
-    const fold=modal.locator('#mrdSpecialFold');
-    if(await fold.count()&&!(await fold.evaluate(el=>el.open)))await fold.locator('summary').click();
-    await expect(modal.locator('#mrdSpecial')).toContainText('합성 회의록 전문 첫 줄입니다.');
+    // MTGFULL111: 회의록 전문 칸은 상세에 그리지 않는다(데이터는 그대로).
+    await expect(modal.locator('#mrdSpecialSection')).toBeHidden();
+    await expect(modal.locator('#mrdSpecial')).not.toContainText('합성 회의록 전문');
     await expect(modal.locator('#mrdMaterials')).toContainText('합성 회의 녹음 1');
     await noRecording(page);
     // ② 고치기: 글자 단추는 [취소][저장] 둘, 이 순서(아이콘 ⋯·× 제외). PC는 머리 줄, 폰은 창 아래 줄.

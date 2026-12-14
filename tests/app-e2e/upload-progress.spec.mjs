@@ -197,13 +197,13 @@ test.describe('PC 1440',()=>{
    return r.fulfill({status:500,json:{}});
   });
   await page.route(u=>u.origin===SB&&u.pathname==='/functions/v1/basket-files',r=>r.fulfill({status:200,contentType:'image/png',body:PNG}));
-  // 줄이지 않고 그대로 보내는 큰 JPEG(가로세로가 작아 다시 그리지 않음): 보낸 양이 충분히 크다.
+  // 줄이지 않고 그대로 보내는 큰 JPEG(긴 변 1280px 이하라 다시 그리지 않음 — PHOTOSPEED #4379 ③ 하루 기록 기준 1280px): 보낸 양이 충분히 크다.
   await page.evaluate(()=>window.KPTURouter.go('diary'));
   await expect(page.locator('#diaryView')).toBeVisible();
   await page.locator('#diaryRoot #newDiaryBtn').click();
   const ed=page.locator('#diaryRoot [data-diary-editor]');
-  const jpeg=Buffer.from((await page.evaluate(async()=>{const k=document.createElement('canvas');k.width=2000;k.height=1500;const x=k.getContext('2d');const img=x.createImageData(2000,1500);let s=7;for(let i=0;i<img.data.length;i++){s=(s*1103515245+12345)>>>0;img.data[i]=i%4===3?255:s>>>24;}x.putImageData(img,0,0);return k.toDataURL('image/jpeg',1);})).split(',')[1],'base64');
-  expect(jpeg.length).toBeGreaterThan(5*MB);
+  const jpeg=Buffer.from((await page.evaluate(async()=>{const k=document.createElement('canvas');k.width=1280;k.height=1280;const x=k.getContext('2d');const img=x.createImageData(1280,1280);let s=7;for(let i=0;i<img.data.length;i++){s=(s*1103515245+12345)>>>0;img.data[i]=i%4===3?255:s>>>24;}x.putImageData(img,0,0);return k.toDataURL('image/jpeg',1);})).split(',')[1],'base64');
+  expect(jpeg.length).toBeGreaterThan(2*MB);
   await ed.locator('[data-diary-input]').setInputFiles([{name:'하루 기록.jpg',mimeType:'image/jpeg',buffer:jpeg}]);
   await expect(ed.locator('.diary-thumb.pending')).toHaveCount(1);
   // 고르자마자 올라간다: [저장] 전에 칸 위 막대·%와 합계 줄이 실제 보낸 양으로 오른다.

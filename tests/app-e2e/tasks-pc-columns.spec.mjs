@@ -80,7 +80,7 @@ for(const width of [1280,1440]){
     const quick=page.locator('#tasksView .home-quick');
     await expect(quick.locator('[data-quick-save]')).toHaveText('추가');await expect(quick.locator('[data-quick-input]')).toBeVisible();
     const qbox=await quick.boundingBox(),input=await quick.locator('[data-quick-input]').boundingBox();
-    expect(qbox.height-input.height).toBeLessThanOrEqual(16);
+    expect(qbox.height-input.height).toBeLessThanOrEqual(16+8+32); // CAMPOS(요청 4407): 입력칸 아래에 [추가] 글자 단추 줄(32px + 간격 8px)이 더 있다
     // 폰 묶음 목록은 PC에 없다.
     await expect(page.locator('#gtTaskBody > .gt-group')).toHaveCount(0);
     expect(errors).toEqual([]);

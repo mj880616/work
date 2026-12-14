@@ -31,7 +31,7 @@ import {HEAD_MARK_HTML} from './head-mark.mjs'; // S67-64 UI-윗줄한줄: 폰 �
 // usual window (its own history entry), so one back also returns. Coming back by back/← keeps this card as it was (no re-read)
 // and the same scroll and focus.
 import {rowMore} from './row-more.js';
-import {iconSvg} from './tree-icons.js'; // HOMEFOLD: 홈 [📷] 사진 아이콘 단추(공용 아이콘)
+import {inputLineHtml, inputLineSaveHtml, cameraButtonHtml, syncInputLine} from './input-line.mjs'; // CAMPOS: 공용 입력 줄(칸 안 카메라·칸 아래 글자 단추)
 import {fitAll, fitHeight} from './auto-grow.js'; // UI-줄입력늘어나기: 글만큼 늘어나는 공용 칸
 import './enter-save.js'; // UI-엔터저장: shared Enter-to-save rule for the data-enter-save roots below
 import {weekStart, viewWeekStart, weekDays, shiftWeek, todayKey, ownerScope, readWorkWeek, changeWorkDay, validateWorkLine, WORK_LINE_MAX,
@@ -117,7 +117,12 @@ root.innerHTML = `<div class="journal-head">${HEAD_MARK_HTML}<b class="journal-d
 <div class="journal-top-cols" data-journal-top-cols><section class="journal-group journal-schedule" data-journal-schedule aria-label="그날 일정"></section><section class="journal-tasks" data-journal-tasks aria-label="할 일"></section></div>
 <div class="journal-day-right" data-journal-day-right>
 <section class="journal-done-day" data-journal-done-day aria-labelledby="journalDoneTitle"><div class="journal-schedule-head"><span class="journal-head-name"><h4 class="journal-heading" id="journalDoneTitle" data-journal-done-title>오늘 한 일</h4></span><button type="button" class="journal-schedule-cal" data-journal-diary-open>오늘 하루 기록 ›</button></div>
-<form class="journal-line" data-journal-line data-enter-save novalidate><label class="a11y-only" for="journalLineInput">오늘 한 줄</label><div class="journal-line-row"><textarea id="journalLineInput" rows="2" data-journal-input data-autogrow data-keep-breaks data-enter-field="single" placeholder="오늘 한 일을 한 줄로 남겨 보세요" aria-describedby="journalLineCount journalLineStatus"></textarea><button type="button" class="icon-btn" data-journal-add-photo aria-label="사진" title="사진">${iconSvg('camera', {size: 16})}</button><button type="submit" class="primary" data-journal-save>저장</button><input type="file" accept="image/*" multiple hidden data-journal-add-photo-file></div><div class="journal-line-meta"><small id="journalLineCount" data-journal-count></small><small class="journal-ai-note" data-journal-ai-note hidden>AI 초안 · 수정해서 [저장]하면 확정</small><p id="journalLineStatus" class="journal-line-status" data-journal-line-status role="status" aria-live="polite"></p></div></form>
+<form class="journal-line" data-journal-line data-enter-save novalidate><label class="a11y-only" for="journalLineInput">오늘 한 줄</label>${inputLineHtml({
+  input: '<textarea id="journalLineInput" rows="2" data-journal-input data-autogrow data-keep-breaks data-enter-field="single" placeholder="오늘 한 일을 한 줄로 남겨 보세요" aria-describedby="journalLineCount journalLineStatus"></textarea>',
+  tools: cameraButtonHtml({attrs: 'data-journal-add-photo'}) + '<input type="file" accept="image/*" multiple hidden data-journal-add-photo-file>',
+  left: '<small id="journalLineCount" data-journal-count></small><small class="journal-ai-note" data-journal-ai-note hidden>AI 초안 · 수정해서 [저장]하면 확정</small>',
+  save: inputLineSaveHtml({attrs: 'data-journal-save', type: 'submit'}),
+  below: '<p id="journalLineStatus" class="journal-line-status" data-journal-line-status role="status" aria-live="polite"></p>'})}</form>
 <div class="journal-done-tasks" data-journal-done-tasks></div>
 </section>
 <div class="journal-fill" data-journal-fill hidden></div>
@@ -354,6 +359,7 @@ function count() {
   const counter = $('[data-journal-count]');
   counter.textContent = `${n}/${WORK_LINE_MAX}자`;
   counter.classList.toggle('over', n > WORK_LINE_MAX || /[\r\n]/.test(input.value));
+  syncInputLine(input); // CAMPOS: 글이 비면 [저장] 흐림(글이 바뀌는 모든 길이 count()를 부른다)
 }
 // ── JOURNAL-하루개편: ② 할 일 / 한 일 and ④ 주간보고 재료 (one renderer: renderDay) ──
 // Each drawn line that opens something gets a key into `opens` (rebuilt on every draw).

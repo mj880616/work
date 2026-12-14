@@ -13,9 +13,9 @@
 import {SLOTS, DRINK_TYPES, DRINK_UNITS, MEAL_ITEMS_MAX, MEAL_PHOTOS_MAX, slotByHour, slotName, foodName, itemFromRef, cleanItems, editItem,
   amountOptions, parseAmount, amountText, AMOUNT_N_MAX, dedupeItems, slotTotalText, drinkRetag, nextDrinkUnit,
   mealTotals, totalText, recentFoods, weekMeal, fmtInt, fmtCount, drinkTypeName, drinkUnitName, drinkText, lastDrink, unitFor, drinkAdd,
-  weekDrink, weekDrinkText, chipExtraMd, goalProgress, hasGoal, goalPartText, goalBar, weekMealText, photoRefs, photoWithout} from './repeat-meal-model.mjs';
+  weekDrink, weekDrinkText, chipExtraMd, goalProgress, hasGoal, goalPartText, goalBar, weekMealText, photoRefs, photoWithout, photoValue} from './repeat-meal-model.mjs';
 import {mealGoalOf} from './repeat-model.mjs';
-import {picsHtml, keepPhotos, openPics, mountPics} from './repeat-meal-photos.js'; // MEALPHOTO(요청 4344): 식사 사진 남기기·그리기·크게 보기
+import {picsHtml, keepEach, phoneIds, openPics, mountPics} from './repeat-meal-photos.js'; // MEALPHOTO(요청 4344): 식사 사진 남기기·그리기·크게 보기
 import {addEntry, updateEntry, trashEntry, restoreEntry, searchFood, mealPhoto, mealText, setEntryPhoto} from './repeat-data.js';
 import {notify} from './small-notice.js';
 import {iconSvg} from './tree-icons.js';
@@ -30,7 +30,7 @@ const PHOTO_NONE = '사진에서 음식을 찾지 못했어요. 직접 넣어 �
 
 // 사진을 긴 변 1024px JPEG로 줄인다(서버 몸통 상한 안). 방향은 브라우저가 사진 정보대로 세운다.
 export async function shrinkPhoto(file, edge = PHOTO_EDGE, maxChars = PHOTO_CHARS) {
-  const bmp = await createImageBitmap(file);
+  const bmp = await createImageBitmap(file, {imageOrientation: 'from-image'});
   try {
     const k = Math.min(1, edge / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
@@ -42,6 +42,18 @@ export async function shrinkPhoto(file, edge = PHOTO_EDGE, maxChars = PHOTO_CHAR
   } finally { bmp.close?.(); }
 }
 
+// PHOTOSPEED(요청 4379 ③⑤): 고른 사진마다 작은 사본 하나(하루 기록 길과 같은 1280px JPEG, diary-data.js shrinkPhoto)를 한 번만 만든다.
+// AI에는 그 사본을 그대로 보내고(서버 상한을 넘으면 그 사본에서 더 줄인다 — 원본을 다시 풀지 않음), 하루 기록 길에도 같은 사본을 올린다.
+// 못 줄이면(사진이 아님 등) null → AI 계산은 실패 안내.
+const copyOf = file => import('./diary-data.js').then(m => m.shrinkPhoto(file)).catch(() => null);
+const dataUrlOf = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result || '')); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
+export async function aiImageOf(copy, many = false) {
+  const max = many ? MULTI_CHARS : PHOTO_CHARS;
+  if (copy.type === 'image/jpeg') { const url = await dataUrlOf(copy); if (url.length <= max) return url; }
+  return shrinkPhoto(copy, many ? MULTI_EDGE : PHOTO_EDGE, max);
+}
+const isPhoneApp = () => /KPTUAndroid/i.test(globalThis.navigator?.userAgent || '');
+
 // ctx: {rt, entries(), setEntries(fn), markDone(id, day), undoDone(id, day), redraw(), chip(id), focus(sel), saveFail(what, retry), hour()}
 export function createMealDrink(ctx) {
   const ui = new Map(); // trackId → {slot, q, results, unit, findSeq}
@@ -52,7 +64,8 @@ export function createMealDrink(ctx) {
   const hints = new Map(); // 이름을 바꾼 뒤: {none:true}(참고 표에 없음 → 직접 넣기) · {rows}(고를 수 있는 후보)
   const realOf = new Map(); // 임시 id → 서버 id
   let wait = null; // {trackId, day, slot, url} — 사진 계산 중 자리
-  let seq = 0, findTimer = 0;
+  let seq = 0, findTimer = 0, phone = null; // phone: 폰 앱 사진 다리(폰 앱에서만 미리 불러 둔다 — [사진]을 누른 그 자리에서 고르기 길을 정하려고)
+  const photoSent = new Map(); // 서버 줄 id → 마지막으로 서버에 보낸 photo 값(같은 값을 두 번 보내지 않게)
   const st = id => { if (!ui.has(id)) ui.set(id, {slot: slotByHour(ctx.hour()), q: '', results: null, unit: '', findSeq: 0}); return ui.get(id); };
   const of = (trackId, day) => ctx.entries().filter(e => e.track_id === trackId && e.day === day);
   const hist = trackId => ctx.entries().filter(e => e.track_id === trackId);
@@ -63,6 +76,7 @@ export function createMealDrink(ctx) {
   const dropKeys = entryId => { const p = `${rid(entryId)}#`; for (const m of [manual, hints]) for (const k of [...(m instanceof Set ? m : m.keys())]) if (k.startsWith(p)) m.delete(k); };
   const moveKeys = (from, to) => { const p = `${from}#`; for (const m of [manual, hints]) for (const k of [...(m instanceof Set ? m : m.keys())]) if (k.startsWith(p)) { const nk = `${to}#${k.slice(p.length)}`; if (m instanceof Set) { m.delete(k); m.add(nk); } else { m.set(nk, m.get(k)); m.delete(k); } } };
   const put = (id, patch) => ctx.setEntries(list => list.map(x => (x.id === id ? {...x, ...patch} : x)));
+  const picsWaiting = e => !!e?.pics?.some(p => p.state === 'wait');
 
   // ---- 저장(챙길 것마다 차례대로) ----
   function persist(trackId, entryId) {
@@ -79,10 +93,10 @@ export function createMealDrink(ctx) {
         realOf.set(cur.id, row.id);
         moveKeys(cur.id, row.id); // 임시 id 열쇠로 들어간 '사람 숫자'·참고 표 상태를 서버 id 열쇠로 옮긴다(저장 답이 이름 입력보다 빨라도 표시를 잃지 않게)
         saved.set(row.id, JSON.stringify([cur.data, !!cur.estimated]));
-        ctx.setEntries(list => list.map(x => (x.id === cur.id ? {...row, data: x.data, estimated: x.estimated, photo: x.photo ?? row.photo ?? null} : x)));
+        ctx.setEntries(list => list.map(x => (x.id === cur.id ? {...row, data: x.data, estimated: x.estimated, photo: x.photo ?? row.photo ?? null, ...(x.pics ? {pics: x.pics} : {})} : x)));
         const now = byId(row.id);
         if (now && sig(now) !== saved.get(row.id)) await patch(now);
-        if (now?.photo) await keepPhotoRef(now);
+        if (now?.photo && !picsWaiting(now)) await keepPhotoRef(now); // 남기는 중인 장이 있으면 다 끝난 뒤 한 번(savePhoto)
         return true;
       }
       await patch(cur);
@@ -97,21 +111,36 @@ export function createMealDrink(ctx) {
   }
   // 사진 가리키기는 기록 줄을 만든 뒤 따로 한 번 저장한다(사진 저장이 거절돼도 식사 기록은 남게). 실패하면 알림 한 줄, 화면의 사진 칸은 뺀다.
   async function keepPhotoRef(cur) {
-    try { await setEntryPhoto(cur.id, cur.photo, ctx.rt); }
+    const val = JSON.stringify(cur.photo ?? null);
+    if (photoSent.get(cur.id) === val) return;
+    try { await setEntryPhoto(cur.id, cur.photo, ctx.rt); photoSent.set(cur.id, val); }
     catch {
-      put(cur.id, {photo: null}); ctx.redraw();
+      put(cur.id, {photo: null, pics: null}); ctx.redraw();
       notify('사진은 남기지 못했어요. 식사 기록은 저장했어요.', {error: true});
     }
+  }
+  // PHOTOSPEED: 뒤에서 남기던 장이 다 끝나면(남기는 중 0) 지금 가리키기를 차례 저장에 한 번 얹는다. 아직 서버에 없는 줄(tmp)은 persist가 만든 뒤 보낸다.
+  function savePhoto(t, entryId) {
+    const p = (chains.get(t.id) || Promise.resolve()).then(async () => {
+      const cur = byId(entryId);
+      if (!cur || cur.tmp || picsWaiting(cur)) return;
+      if (cur.photo == null && !photoSent.has(cur.id)) return; // 한 장도 못 남김 — 처음부터 없던 값을 보내지 않는다
+      await keepPhotoRef(cur);
+    }).then(() => true, () => true);
+    chains.set(t.id, p);
+    return p;
   }
   // MEALFIX4: 저장된 식사 기록의 사진 한 장 빼기(✕). 화면에서 바로 빼고 서버 photo 칸을 그 값으로 바꾼다(가리키기 번호만 — 폰 원본·올린 파일은 그대로,
   // 다시 계산하지 않음: 이름·양 그대로). 아직 서버에 없는 줄(tmp)은 화면 값만 바꾸면 저장 때 그 값이 간다. 서버가 거절하면 되돌리고 알림 한 줄.
   async function dropPhoto(t, entryId, i) {
     const cur = byId(entryId); if (!cur || !photoRefs(cur.photo).length) return;
-    const before = cur.photo, next = photoWithout(before, i);
-    put(cur.id, {photo: next}); ctx.redraw();
-    if (cur.tmp) return;
-    const p = (chains.get(t.id) || Promise.resolve()).then(() => setEntryPhoto(rid(cur.id), next, ctx.rt)).then(() => true).catch(() => {
-      put(cur.id, {photo: before}); ctx.redraw();
+    const before = cur.photo, next = photoWithout(before, i), pics0 = cur.pics || null;
+    let k = -1; // 기기 안 미리보기 칸(pics)이 있으면 그 i번째 '남김' 칸도 같이 뺀다
+    const pics = pics0 ? pics0.filter(p => p.state !== 'done' || ++k !== i) : null;
+    put(cur.id, {photo: next, ...(pics0 ? {pics: pics.length ? pics : null} : {})}); ctx.redraw();
+    if (cur.tmp || picsWaiting(byId(cur.id))) return; // 남기는 중인 장이 끝나면 savePhoto가 그때 값으로
+    const p = (chains.get(t.id) || Promise.resolve()).then(() => setEntryPhoto(rid(cur.id), next, ctx.rt)).then(() => { photoSent.set(rid(cur.id), JSON.stringify(next ?? null)); return true; }).catch(() => {
+      put(cur.id, {photo: before, ...(pics0 ? {pics: pics0} : {})}); ctx.redraw();
       notify('사진을 빼지 못했어요. 다시 눌러 주세요.', {error: true});
       return false;
     });
@@ -164,10 +193,23 @@ export function createMealDrink(ctx) {
       + `<div class="hrp-meal-l2"><span class="hrp-meal-mac"><label class="hrp-f"><span>탄</span>${n('carb_g', '탄수화물(g)')}</label><label class="hrp-f"><span>단</span>${n('protein_g', '단백질(g)')}</label><label class="hrp-f"><span>지</span>${n('fat_g', '지방(g)')}<span>g</span></label></span></div>`
       + hintHtml(keyOf(entryId, i)) + '</div>';
   }
+  // PHOTOSPEED(요청 4379 ①): 이번에 고른 사진의 기기 안 미리보기 칸(pics, 저장하지 않음). 칸 크기는 서버 그림 칸(picsHtml)과 같다.
+  // 남김(done) = 크게 보기·✕(서버 그림 칸과 같은 단추, data-pic-i = 가리키기 순서), 남기는 중(wait) = 흐린 그림, 못 남김(fail) = [다시]·✕.
+  // 그림은 고른 파일(blob)·폰 사진 주소 그대로 — 저장이 끝나도 서버 그림으로 바꿔 그리지 않는다(깜박임 없음). 새로 열면 서버 그림 칸.
+  function localPicsHtml(e) {
+    let k = -1;
+    const cells = e.pics.map((p, j) => {
+      const img = `<span class="diary-photo"><img src="${esc(p.url)}" alt="" decoding="async"></span>`;
+      if (p.state === 'done') { k++; return `<span class="hrp-meal-pic-cell"><button type="button" class="icon-btn act-photo-thumb hrp-meal-pic" data-meal-pic="${esc(e.id)}" data-pic-i="${k}" data-pic-on="" data-pic-state="done" aria-label="식사 사진 ${k + 1} 크게 보기">${img}</button><button type="button" class="icon-btn hrp-meal-pic-x" data-meal-pic-x="${esc(e.id)}" data-pic-i="${k}" aria-label="식사 사진 ${k + 1} 빼기" title="사진 빼기">×</button></span>`; }
+      if (p.state === 'wait') return `<span class="hrp-meal-pic-cell"><span class="act-photo-thumb hrp-meal-pic" data-meal-pend="${esc(e.id)}" data-pic-state="wait" role="img" aria-busy="true" aria-label="사진 남기는 중" title="사진 남기는 중">${img}</span></span>`;
+      return `<span class="hrp-meal-pic-cell"><span class="act-photo-thumb hrp-meal-pic" data-meal-pend="${esc(e.id)}" data-pic-state="fail" role="img" aria-label="남기지 못한 사진" title="남기지 못한 사진">${img}</span><button type="button" class="row-act hrp-meal-pic-retry" data-meal-pic-retry="${esc(e.id)}" data-pend-i="${j}">다시</button><button type="button" class="icon-btn hrp-meal-pic-x" data-meal-pend-x="${esc(e.id)}" data-pend-i="${j}" aria-label="남기지 못한 사진 빼기" title="사진 빼기">×</button></span>`;
+    });
+    return `<span class="hrp-meal-pics" role="group" aria-label="사진 ${e.pics.length}장">${cells.join('')}</span>`;
+  }
   function mealEntryHtml(e) {
     const items = e.data?.items || [];
     return `<div class="hrp-meal-e" data-meal-entry="${esc(e.id)}">${items.map((it, i) => mealItemHtml(it, i, e.id)).join('')}`
-      + `<div class="hrp-meal-e-foot">${picsHtml(e.id, e.photo)}${e.estimated ? '<span class="hrp-est" data-meal-est title="AI가 추정한 값이에요. 수정하면 사라져요.">추정</span>' : ''}<span class="hrp-form-gap"></span><button type="button" class="row-act" data-meal-save="${esc(e.id)}">저장</button></div></div>`;
+      + `<div class="hrp-meal-e-foot">${e.pics?.length ? localPicsHtml(e) : picsHtml(e.id, e.photo)}${e.estimated ? '<span class="hrp-est" data-meal-est title="AI가 추정한 값이에요. 수정하면 사라져요.">추정</span>' : ''}<span class="hrp-form-gap"></span><button type="button" class="row-act" data-meal-save="${esc(e.id)}">저장</button></div></div>`;
   }
   function mealHtml(t, day) {
     const s = st(t.id), today = of(t.id, day), mine = today.filter(e => e.data?.slot === s.slot);
@@ -175,7 +217,7 @@ export function createMealDrink(ctx) {
     const recent = recentFoods(hist(t.id), day, s.slot);
     const chips = recent.length ? `<div class="hrp-ex-chips" role="group" aria-label="최근 먹은 음식">${recent.map((it, i) => `<button type="button" class="ds-chip" data-meal-recent="${i}">${esc(it.name)}</button>`).join('')}</div>` : '';
     const waiting = wait && wait.trackId === t.id && wait.day === day && wait.slot === s.slot
-      ? `<div class="hrp-meal-wait" data-meal-wait aria-busy="true">${wait.urls.map(u => `<img class="hrp-meal-thumb" src="${esc(u)}" alt="">`).join('')}<span>${wait.keeping ? '사진 남기는 중…' : '사진으로 계산 중…'}</span></div>` : '';
+      ? `<div class="hrp-meal-wait" data-meal-wait aria-busy="true">${wait.urls.map(u => `<img class="hrp-meal-thumb" src="${esc(u)}" alt="">`).join('')}<span>사진으로 계산 중…</span></div>` : '';
     const find = `<div class="hrp-meal-find"><input type="search" class="hrp-meal-q" data-meal-q enterkeyhint="done" maxlength="20" value="${esc(s.q)}" placeholder="음식 찾기" aria-label="음식 찾기" autocomplete="off"><div class="hrp-meal-res" data-meal-results>${resultsHtml(s)}</div></div>`;
     return `<div class="hrp-ex-row">${seg}<button type="button" class="icon-btn" data-meal-photo aria-label="사진" title="사진"${wait ? ' disabled' : ''}>${iconSvg('camera', {size: 16})}</button><input type="file" accept="image/*" multiple hidden data-meal-file></div>`
       + chips + mine.map(mealEntryHtml).join('') + waiting
@@ -188,7 +230,7 @@ export function createMealDrink(ctx) {
   function dayTotalInner(t, list) {
     const tot = mealTotals(list), goal = mealGoalOf(t);
     if (!hasGoal(goal)) return esc(`오늘 ${totalText(tot)}`);
-    return '오늘 ' + goalProgress(tot, goal).map(p => `<span class="hrp-goal" data-goal-k="${p.key}"${p.over ? ' data-over title="목표 넘김"' : ''}>${esc(goalPartText(p))}${p.goal ? `<i class="hrp-goal-bar" style="--hrp-goal:${goalBar(p.pct)}%" aria-hidden="true"></i>` : ''}</span>`).join(' · ');
+    return '오늘 ' + goalProgress(tot, goal).map(p => `<span class="hrp-meal-goal-k" data-goal-k="${p.key}"${p.over ? ' data-over title="목표 넘김"' : ''}>${esc(goalPartText(p))}${p.goal ? `<i class="hrp-meal-goal-bar" style="--hrp-goal:${goalBar(p.pct)}%" aria-hidden="true"></i>` : ''}</span>`).join(' · ');
   }
   function dayTotalHtml(t, list) {
     const goal = hasGoal(mealGoalOf(t));
@@ -298,36 +340,122 @@ export function createMealDrink(ctx) {
     setTimeout(() => document.activeElement?.matches?.('[data-meal-k="name"]') && document.activeElement.select(), 0);
   }
   // 사진 1~4장 → 한 번의 서버 AI 추정(요청 issue 4344). 자리('계산 중')는 고르자마자 한 번에 그리고, 답이 오면 줄 하나(같은 음식은 한 줄)로 채운다.
-  async function pickPhotos(t, day, files) {
-    const all = [...(files || [])].filter(f => /^image\//.test(f.type || ''));
-    if (!all.length || wait) return;
-    const list = all.slice(0, MEAL_PHOTOS_MAX), many = list.length > 1;
-    if (all.length > list.length) notify(`사진은 한 번에 ${MEAL_PHOTOS_MAX}장까지 계산해요. 앞의 ${MEAL_PHOTOS_MAX}장만 보냈어요.`);
-    const s = st(t.id), slot = s.slot, urls = list.map(f => URL.createObjectURL(f));
-    wait = {trackId: t.id, day, slot, urls}; ctx.redraw();
-    let items = null, message = '', kept = {photo: null, failed: 0};
+  // PHOTOSPEED(요청 4379 ①③⑤): 음식 줄이 생기면 그 자리에서 바로 기록 줄 + 고른 사진 미리보기 칸을 그리고, 사진 남기기는 뒤에서 장마다
+  // (폰 사진 번호 맞추기는 고르자마자 AI 계산과 함께 시작, 하루 기록 길은 2~3장 함께). 남기는 중인 칸은 흐리게, 못 남긴 칸은 [다시].
+  // 음식 줄이 안 생기면(못 찾음·실패) 아무것도 올리지 않는다(빈 하루 기록 사진이 생기지 않게 — 18-1 순서 그대로).
+  // srcs: [{url(미리보기), file?(고른 파일), ref?(폰 앱 선택기로 고른 폰 사진 = 바로 가리키기), copy: Promise<작은 사본 File|null>}]
+  async function runPhotos(t, day, srcs, match) {
+    const s = st(t.id), slot = s.slot, many = srcs.length > 1;
+    wait = {trackId: t.id, day, slot, urls: srcs.map(x => x.url)}; ctx.redraw();
+    let items = null, message = '';
     try {
-      const images = await Promise.all(list.map(f => (many ? shrinkPhoto(f, MULTI_EDGE, MULTI_CHARS) : shrinkPhoto(f))));
+      const images = await Promise.all(srcs.map(x => x.copy.then(c => { if (!c) throw new Error('photo_copy'); return aiImageOf(c, many); })));
       const got = await mealPhoto(images, ctx.rt);
       items = got?.food === false ? [] : dedupeItems(cleanItems(got?.items));
       if (!items.length) message = PHOTO_NONE;
     } catch (error) {
       message = error?.status === 429 && error.message ? error.message : PHOTO_FAIL;
     }
-    // 음식 줄이 생길 때만 사진을 남긴다(못 찾음·실패면 아무것도 올리지 않음). 같은 자리에 '사진 남기는 중…' 뒤 줄과 사진 칸을 한 번에.
-    if (items?.length) {
-      wait.keeping = true; ctx.redraw();
-      kept = await keepPhotos(list, day, {rt: ctx.rt});
-    }
-    wait = null; for (const u of urls) URL.revokeObjectURL(u);
-    if (items?.length) {
-      const e = newEntry(t, day, 'meal', {slot, items}, true, kept.photo);
-      ctx.markDone(t.id, day); ctx.redraw(); void persist(t.id, e.id);
-      if (kept.failed) notify(kept.photo ? `사진 ${kept.failed}장은 남기지 못했어요.` : '사진은 남기지 못했어요. 식사 기록은 저장해요.', {error: true});
-    } else {
+    wait = null;
+    if (!items?.length) {
+      for (const x of srcs) if (x.file) URL.revokeObjectURL(x.url);
       ctx.redraw();
       notify(message, {error: message === PHOTO_FAIL});
+      return;
     }
+    const pics = srcs.map(x => ({url: x.url, file: x.file || null, copy: x.copy, ref: x.ref || null, state: x.ref ? 'done' : 'wait'}));
+    const allKnown = pics.every(p => p.ref);
+    const e = newEntry(t, day, 'meal', {slot, items}, true, photoValue(pics.map(p => p.ref).filter(Boolean)));
+    if (!allKnown) put(e.id, {pics});
+    ctx.markDone(t.id, day); ctx.redraw(); void persist(t.id, e.id);
+    if (!allKnown) void keepRest(t, day, e.id, match);
+  }
+  // 뒤에서 바뀐 사진 칸만 그 자리에서 다시 그린다(칸 전체를 다시 그리지 않는다 — 그사이 사람이 고치던 이름·숫자 칸을 덮지 않게).
+  // 화면의 줄 id는 아직 임시 id일 수 있다(paintMealNumbers와 같은 규칙) — 임시·서버 id 둘 다 찾는다.
+  function paintPics(entryId) {
+    const cur = byId(entryId); if (!cur) return;
+    const html = cur.pics?.length ? localPicsHtml(cur) : picsHtml(cur.id, cur.photo);
+    const ids = new Set([entryId, cur.id]); for (const [tmp, real] of realOf) if (real === cur.id) ids.add(tmp);
+    for (const id of ids) {
+      for (const foot of document.querySelectorAll(`[data-meal-entry="${CSS.escape(id)}"] > .hrp-meal-e-foot`)) {
+        const tpl = document.createElement('template'); tpl.innerHTML = html;
+        const next = tpl.content.firstElementChild, old = foot.querySelector(':scope > .hrp-meal-pics');
+        if (old && next) old.replaceWith(next); else if (old) old.remove(); else if (next) foot.prepend(next);
+        mountPics(foot);
+      }
+    }
+  }
+  // 칸 하나 바꾸기(남김·못 남김). photo = 남긴 칸의 가리키기(칸 차례 그대로).
+  function setPic(entryId, j, patch) {
+    const cur = byId(entryId); if (!cur?.pics?.[j]) return null;
+    const pics = cur.pics.map((p, n) => (n === j ? {...p, ...patch} : p));
+    put(cur.id, {pics, photo: photoValue(pics.filter(p => p.state === 'done').map(p => p.ref))});
+    return byId(entryId);
+  }
+  async function keepRest(t, day, entryId, match) {
+    const ids = await match.catch(() => []);
+    let pics = byId(entryId)?.pics || [];
+    pics.forEach((p, j) => { if (p.state === 'wait' && ids[j]) setPic(entryId, j, {state: 'done', ref: {src: 'ph', id: ids[j]}}); });
+    pics = byId(entryId)?.pics || [];
+    paintPics(entryId);
+    if (picsWaiting(byId(entryId))) {
+      const files = pics.map(p => (p.state === 'wait' ? p.file : null));
+      const copies = new Map(pics.filter(p => p.file).map(p => [p.file, p.copy]));
+      await keepEach(files, day, {rt: ctx.rt, shrink: f => copies.get(f).then(c => c || f), onEach: (j, ref) => {
+        // 칸 차례는 그사이 ✕로 바뀔 수 있다 — 같은 파일 칸을 찾아 바꾼다
+        const at = (byId(entryId)?.pics || []).findIndex(p => p.file === files[j]);
+        if (at >= 0) { setPic(entryId, at, ref ? {state: 'done', ref} : {state: 'fail'}); paintPics(entryId); }
+      }});
+    }
+    settle(t, entryId);
+  }
+  function settle(t, entryId) {
+    const cur = byId(entryId); if (!cur) return;
+    paintPics(entryId);
+    if (picsWaiting(cur)) return;
+    const failed = (cur.pics || []).filter(p => p.state === 'fail').length;
+    void savePhoto(t, entryId);
+    if (failed) notify(`사진 ${failed}장을 남기지 못했어요. 사진 칸의 [다시]를 눌러 주세요.`, {error: true});
+  }
+  // 못 남긴 칸 [다시]: 같은 작은 사본으로 그 한 장만 다시 하루 기록 길로.
+  async function retryPic(t, day, entryId, j) {
+    const p = byId(entryId)?.pics?.[j]; if (!p || p.state !== 'fail' || !p.file) return;
+    setPic(entryId, j, {state: 'wait'}); paintPics(entryId);
+    await keepEach([p.file], day, {rt: ctx.rt, shrink: () => p.copy.then(c => c || p.file), onEach: (_, ref) => {
+      const at = (byId(entryId)?.pics || []).findIndex(x => x.file === p.file);
+      if (at >= 0) setPic(entryId, at, ref ? {state: 'done', ref} : {state: 'fail'});
+    }});
+    settle(t, entryId);
+  }
+  // 못 남긴 칸 ✕: 그 칸만 뺀다(남긴 칸·식사 기록은 그대로).
+  function dropPend(t, entryId, j) {
+    const cur = byId(entryId); if (!cur?.pics?.[j] || cur.pics[j].state !== 'fail') return;
+    const pics = cur.pics.filter((_, n) => n !== j);
+    put(cur.id, {pics: pics.length ? pics : null});
+    paintPics(entryId);
+  }
+  // 고른 파일(폰·PC 기본 사진 고르기 창, 옛 판 폰 앱). 폰 앱이면 고른 파일을 폰 사진첩과 맞춰 번호를 찾는다(AI 계산과 함께, 뒤에서).
+  async function pickPhotos(t, day, files) {
+    const all = [...(files || [])].filter(f => /^image\//.test(f.type || ''));
+    if (!all.length || wait) return;
+    const list = all.slice(0, MEAL_PHOTOS_MAX);
+    if (all.length > list.length) notify(`사진은 한 번에 ${MEAL_PHOTOS_MAX}장까지 계산해요. 앞의 ${MEAL_PHOTOS_MAX}장만 보냈어요.`);
+    const srcs = list.map(f => ({url: URL.createObjectURL(f), file: f, copy: copyOf(f)}));
+    const match = isPhoneApp() ? phoneIds(list) : Promise.resolve([]);
+    await runPhotos(t, day, srcs, match);
+  }
+  // PHOTOPICK(폰 앱 0.5.53+, 요청 4379 ②①): 폰 앱 사진 선택기로 고르면 폰 사진 번호가 바로 온다 — 사진첩을 훑지 않고 그 번호를 가리킨다.
+  // AI에 보낼 작은 사본은 폰 앱 큰 그림(__phone thumb large)에서 만든다(서버로 원본을 올리지 않음).
+  async function pickFromPhone(t, day) {
+    if (wait) return;
+    const r = await phone.pickPhotos({max: MEAL_PHOTOS_MAX});
+    if (!r) return;
+    const items = (r.items || []).filter(x => !x.video).slice(0, MEAL_PHOTOS_MAX);
+    if (!items.length) { if (!r.cancel) notify('사진을 받지 못했어요. 다시 눌러 주세요.', {error: true}); return; }
+    if (r.missing) notify(`사진 ${r.missing}장은 폰 사진첩에서 찾지 못해 뺐어요.`);
+    const copy = it => phone.blob(it, 'large').then(b => copyOf(new File([b], it.name || 'photo.jpg', {type: b.type || 'image/jpeg'}))).catch(() => null);
+    const srcs = items.map(it => ({url: phone.thumbUrl(it, 'small'), ref: {src: 'ph', id: it.phoneId}, copy: copy(it)}));
+    await runPhotos(t, day, srcs, Promise.resolve([]));
   }
   function find(t, q) {
     const s = st(t.id), my = ++s.findSeq;
@@ -432,7 +560,13 @@ export function createMealDrink(ctx) {
     if (b.matches('[data-meal-slot]')) { s.slot = b.dataset.mealSlot; ctx.redraw(); return true; }
     if (b.matches('[data-meal-pic]')) { const e = byId(b.dataset.mealPic); if (e && photoRefs(e.photo).length) void openPics(e.photo, +b.dataset.picI || 0, b); return true; }
     if (b.matches('[data-meal-pic-x]')) { void dropPhoto(t, b.dataset.mealPicX, +b.dataset.picI); return true; }
-    if (b.matches('[data-meal-photo]')) { box?.querySelector('[data-meal-file]')?.click(); return true; }
+    if (b.matches('[data-meal-photo]')) {
+      if (phone?.canPick?.()) void pickFromPhone(t, day); // 폰 앱 사진 선택기(0.5.53+)
+      else box?.querySelector('[data-meal-file]')?.click(); // 옛 판 앱·폰 밖: 기본 사진 고르기 창(누른 그 자리에서 열어야 해서 기다리지 않는다)
+      return true;
+    }
+    if (b.matches('[data-meal-pic-retry]')) { void retryPic(t, day, b.dataset.mealPicRetry, +b.dataset.pendI); return true; }
+    if (b.matches('[data-meal-pend-x]')) { dropPend(t, b.dataset.mealPendX, +b.dataset.pendI); return true; }
     if (b.matches('[data-meal-save]')) { void save(t, b.dataset.mealSave); return true; }
     if (b.matches('[data-meal-add]')) { blankAdd(t, day, MEAL_BLANK_NAME); return true; }
     if (b.matches('[data-meal-recent]')) { const it = recentFoods(hist(t.id), day, st(t.id).slot)[+b.dataset.mealRecent]; if (it) addMealItem(t, day, {...it}); return true; }
@@ -508,5 +642,8 @@ export function createMealDrink(ctx) {
   }
   const flushAll = () => Promise.all([...chains.values()]);
   // mount: 주인이 칸·시트를 그린 뒤 부른다 — 사진 칸에 그림을 붙인다(MEALPHOTO).
-  return {panelHtml, chipText, sheetHtml, onClick, onChange, onInput, onEnter, plusOne, flushAll, waiting: () => !!wait, mount: root => mountPics(root)};
+  // 폰 앱이면 사진 다리를 미리 불러 둔다([사진]을 누른 그 자리에서 선택기·파일 고르기 중 하나를 바로 연다).
+  let warming = false;
+  const warmPhone = () => { if (warming || !isPhoneApp()) return; warming = true; import('./phone-photos.js').then(m => { const p = m.phonePhotos(); return p.hello().then(() => { phone = p; }); }).catch(() => {}); };
+  return {panelHtml, chipText, sheetHtml, onClick, onChange, onInput, onEnter, plusOne, flushAll, waiting: () => !!wait, mount: root => { warmPhone(); mountPics(root); }};
 }

@@ -70,7 +70,7 @@ async function fixture(page,{rows=[]}={}){
  await expect(page.locator('#diaryView')).toBeVisible();
  return {rows,uploads,writes,prunes,noteDeletes,errors,srv};
 }
-// 줄이지 않고 그대로 보내는 JPEG(긴 변 2048 이하): 보낸 양이 충분히 커서 느린 서버에서 몇 초 걸린다.
+// 1600px JPEG(긴 변 1280px로 줄여 보낸다, PHOTOSPEED #4379 ③): 보낸 양이 충분히 커서 느린 서버에서 몇 초 걸린다.
 async function photos(page,count){
  const list=[];
  for(let i=1;i<=count;i++){

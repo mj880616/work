@@ -1,4 +1,6 @@
 // MEALPHOTO(요청 4344, 설계 docs/design/repeat-tracks.md 18절, DB 20261213120000_repeat_meal_photo_goal): 식사 기록 사진 남기기·그리기·크게 보기 한 곳.
+// - PHOTOSPEED(요청 4379): 고르는 즉시 칸에 미리보기, 남기기는 뒤에서 장마다(keepEach, 하루 기록 길 2~3장 함께) — repeat-meal.js가 칸 상태를 쥔다.
+//   폰 앱 0.5.53+는 폰 앱 사진 선택기(phone-photos.js pickPhotos)로 고르고 그 번호를 바로 가리킨다(사진첩 훑기 없음).
 // - 남기기(keepPhotos): 폰 앱이면 고른 파일을 폰 사진첩(최근 사진부터 몇 쪽)과 이름·크기로 맞춰(photo-sources-model.mjs sameMedia) 그 폰 사진 번호만
 //   가리킨다({src:'ph'} — 다시 올리지 않음, 바이트가 서버로 가지 않음). 최근 쪽에 없으면 찍은 때 근처 쪽도 본다(TODAYPHOTO).
 //   못 찾은 사진·폰 밖 사진은 기존 하루 기록 사진 길
@@ -54,21 +56,31 @@ export async function phoneIds(files, {phone = null} = {}) {
   return out;
 }
 
-// 사진 남기기 → {photo(기록 줄 photo 칸 값, 없으면 null), failed(못 남긴 장 수)}. 폰 사진은 올리지 않는다.
-export async function keepPhotos(files, day, {rt = window.KPTURuntime, phone = null, put = null} = {}) {
+// PHOTOSPEED(요청 4379 ①③): 하루 기록 길로 장마다 남기기. known[i]가 있는 장(폰 사진 번호)은 건너뛰고, 나머지는 하루 기록 길로
+// 함께(최대 3장, diary-data.js DIARY_PARALLEL_MAX) 올리며 한 장 끝날 때마다 onEach(고른 순서 번호, 가리키기 | null=못 남김).
+// shrink: 미리 줄여 둔 사본을 돌려주는 함수(AI에 보낸 것과 같은 1280px 사본 — 원본을 다시 줄이지 않는다). 없으면 하루 기록 기본 줄이기.
+export async function keepEach(files, day, {rt = window.KPTURuntime, known = [], shrink = null, put = null, onEach = () => {}} = {}) {
+  const rest = files.map((f, i) => ({f, i})).filter(x => x.f && !known[x.i]);
+  if (!rest.length) return;
+  const got = new Set();
+  const hit = (k, note, file) => { if (got.has(k) || !note || !file) return; got.add(k); onEach(rest[k].i, {src: 'att', id: attId(note, file)}); };
+  try {
+    const send = put || (await import('./diary-send.js')).putPhotosInDiary;
+    // 끝·실패 알림은 식사 줄이 스스로(하단 '올림' 알림 없음)
+    const r = await send(rest.map(x => x.f), {rt, day, ownEnd: true, parallel: 3, onAdded: (k, file, note) => hit(k, note, file), ...(shrink ? {shrink} : {})});
+    rest.forEach((_, k) => hit(k, r?.note, r?.added?.[k])); // 한 장씩 알림을 주지 않는 길(옛 모양 답)도 같은 결과
+  } catch { /* 아래에서 못 남긴 장으로 */ }
+  rest.forEach((x, k) => { if (!got.has(k)) onEach(x.i, null); });
+}
+
+// 사진 남기기 한 번에 → {photo(기록 줄 photo 칸 값, 없으면 null), failed(못 남긴 장 수)}. 폰 사진은 올리지 않는다.
+export async function keepPhotos(files, day, {rt = window.KPTURuntime, phone = null, put = null, shrink = null} = {}) {
   const list = [...(files || [])].slice(0, MEAL_PHOTO_REFS_MAX);
   if (!list.length) return {photo: null, failed: 0};
   const ids = await phoneIds(list, {phone});
   const refs = list.map((_, i) => (ids[i] ? {src: 'ph', id: ids[i]} : null));
-  const rest = list.map((f, i) => ({f, i})).filter(x => !refs[x.i]);
   let failed = 0;
-  if (rest.length) {
-    try {
-      const send = put || (await import('./diary-send.js')).putPhotosInDiary;
-      const r = await send(rest.map(x => x.f), {rt, day, ownEnd: true}); // 끝·실패 알림은 식사 줄이 스스로(하단 '올림' 알림 없음)
-      rest.forEach((x, k) => { const file = r?.added?.[k]; if (r?.note && file) refs[x.i] = {src: 'att', id: attId(r.note, file)}; else failed++; });
-    } catch { failed += rest.length; }
-  }
+  await keepEach(list, day, {rt, known: refs.slice(), put, shrink, onEach: (i, ref) => { if (ref) refs[i] = ref; else failed++; }});
   return {photo: photoValue(refs.filter(Boolean)), failed};
 }
 
