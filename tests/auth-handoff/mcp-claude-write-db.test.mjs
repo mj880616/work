@@ -1026,7 +1026,9 @@ test('mcp claude write db: plan, dry-run, apply, allow table, write switch, scop
    await refuse(w(delegated(),'web2_note_create',{title:'id 뒤',folder:F_TWIN2}),'NOT_FOUND');
    assert.ok(await note(c2.id));
    await age();
-   await pool.query(`delete from public.app_note_folders where id in ('${F_MIRROR}','${F_ROOT}','${F_OTHER}'); alter table public.app_note_folders drop column record_role, drop column record_ref;`);
+   // 지우면 아래 폴더를 위로 올리는 트리거가 있어 한 줄씩(아래 거울 먼저).
+   for(const id of [F_MIRROR,F_ROOT,F_OTHER])await pool.query('delete from public.app_note_folders where id=$1',[id]);
+   await pool.query('alter table public.app_note_folders drop column record_role, drop column record_ref');
    await pool.query(xRollback);await pool.query(gRollback);await pool.query(mRollback);await pool.query(await read('docs/20261128120000_mcp_claude_attach.rollback.sql'));
    await pool.query('alter table public.app_notes drop constraint app_notes_raw_text_check');
   });
