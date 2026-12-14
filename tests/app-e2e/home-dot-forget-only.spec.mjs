@@ -32,9 +32,11 @@ async function fixture(page,{width,cands,notes}){
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_record_links',r=>r.fulfill({json:[]}));
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_notes',r=>{
       const req=r.request(),q=new URL(req.url()).searchParams;
+      const pick=n=>(!q.get('kind')||'eq.'+n.kind===q.get('kind'))&&(!q.get('id')||'eq.'+n.id===q.get('id'));
+      if(req.method()==='PATCH'){const body=req.postDataJSON(),hit=notes.filter(pick);hit.forEach(n=>Object.assign(n,body));return r.fulfill({json:hit});}
       if(req.method()!=='GET')return r.fulfill({json:[]});
       if(q.get('metadata'))return r.fulfill({json:[]});
-      return r.fulfill({json:notes.filter(n=>!q.get('kind')||'eq.'+n.kind===q.get('kind'))});
+      return r.fulfill({json:notes.filter(pick)});
     });
     await page.route(u=>u.origin===SB&&u.pathname==='/functions/v1/ai-assist',r=>{
       let body=null;try{body=r.request().postDataJSON();}catch{body=null;}
@@ -66,15 +68,17 @@ for(const width of [412,1280]){
   });
 
   test(`${width}px: 처리 전 줄 2 → 점(PC '2'), 홈 숫자 = 목록 줄 수, 처리하면 그 자리에서 1`,async({page})=>{
+    // FORGETWORK(2026-12-14 사용자 결정, 요청 4411): 처리 전 후보(c:)는 세지도 그리지도 않는다 — 줄 2 = 미분류 업데이트 둘.
     const cands=[cand(1),cand(2,{status:'dismissed',decided_at:'2026-10-06T05:00:00Z'})];
-    await fixture(page,{width,cands,notes:[note(4),note(5,{archived_at:'2026-10-06T06:00:00Z'})]});
+    await fixture(page,{width,cands,notes:[note(4),note(6),note(5,{archived_at:'2026-10-06T06:00:00Z'})]});
     await expect.poll(async()=>(await mark(page)).attr).toBe('2');
     expect((await mark(page)).content).toBe(width<=760?'""':'"2"');
     await openList(page);
     await expect(rows(page)).toHaveCount(2);
     expect(await rows(page).count()).toBe(Number((await mark(page)).attr));
-    // 제안 줄 [이미 함] → 목록에서 빠지고 점 숫자도 바로 1(홈 다시 읽기 없이 같은 셈).
-    const row=page.locator(`#basketView [data-nbx-row="c:${cid(1)}"]`);
+    await expect(page.locator(`#basketView [data-nbx-row="c:${cid(1)}"]`)).toHaveCount(0);
+    // 업데이트 줄 [이미 함] → 목록에서 빠지고 점 숫자도 바로 1(홈 다시 읽기 없이 같은 셈).
+    const row=page.locator(`#basketView [data-nbx-row="u:${uid(4)}"]`);
     const done=row.locator('[data-nbx-act="done"]');
     await done.click(); // FORGET-줄단추정리: [이미 함]은 모든 폭에서 줄에 있다
     await expect(row).toHaveCount(0);

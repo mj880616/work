@@ -135,21 +135,23 @@ async function reading(page, width) {
   return { errors, root: '#readingView [data-rd-list]', pick: '.rd-row [data-rd-more]', row: '.rd-row[data-rd-pick]', focus: '.rd-row[data-rd-pick]', dots: '[data-rd-more]', rowOnly: true, menus: '#rdRowMenu' };
 }
 // 잊지 말기: 홈 맨 아래 입구 → 줄마다 [이미 함][참고함][무시] ⋯(그 줄 메뉴).
+// FORGETWORK(2026-12-14 사용자 결정, 요청 4411): 업무 제안(후보) 줄은 목록에 없다 — 같은 줄 메뉴(#forgetRowMenu)를 쓰는 가족 제안 줄로 본다(가족 기능 작업공간).
 async function forget(page, width) {
   await page.setViewportSize({ width, height: 900 });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  const cid = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`, fid = n => `a0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-  const cands = [1, 2].map(n => ({ id: cid(n), kind: 'request', summary: `가상 요청 ${n}`, due: null, source_kind: 'basket', source_id: fid(n), source_day: '2026-10-06', evidence: '근거',
-    project_id: null, organization_id: null, status: 'open', task_id: null, task_due: null, created_at: `2026-10-06T0${n}:00:00Z`, decided_at: null }));
+  const fid = n => `f0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const fam = [1, 2].map(n => ({ id: fid(n), kind: 'plan', body: `가상 가족 약속 ${n}`, said_when: null, firmness: 'planned', origin: 'telegram', origin_day: '2026-10-05', status: 'new', created_at: `2026-10-06T0${n}:00:00Z` }));
   await openHome(page, { beforeLoad: async () => {
-    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_todo_candidates', r => r.fulfill({ json: new URL(r.request().url()).searchParams.get('status') === 'eq.open' ? cands : [] }));
-    for (const t of ['app_todo_feedback', 'app_feed_items', 'app_notes', 'app_record_links', 'app_journal_memorable']) await page.route(u => u.origin === SB && u.pathname === `/rest/v1/${t}`, r => r.fulfill({ json: [] }));
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/rpc/app_my_features', r => r.fulfill({ json: ['family'] }));
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_family_notes', r => r.fulfill({ json: r.request().method() === 'GET' ? fam : [] }));
+    for (const t of ['app_todo_candidates', 'app_todo_feedback', 'app_feed_items', 'app_notes', 'app_record_links', 'app_journal_memorable']) await page.route(u => u.origin === SB && u.pathname === `/rest/v1/${t}`, r => r.fulfill({ json: [] }));
   } });
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();
+  await expect(page.locator('#basketView [data-forget-section] [data-nbx-row^="f:"]')).toHaveCount(2);
   // PCM2: 넓은 화면은 줄 ⋯ 없이 줄 우클릭·Shift+F10·손가락 꾹 누르기(holdMenu — 꾹 누르기가 다른 일에 쓰이지 않는 줄).
-  return { errors, root: '#basketView [data-forget-section]', pick: '.nbx-more', row: '[data-nbx-row^="c:"]', focus: '[data-nbx-row^="c:"] [data-nbx-act]', dots: '.nbx-more', rowOnly: true, holdMenu: true };
+  return { errors, root: '#basketView [data-forget-section]', pick: '.nbx-more', row: '[data-nbx-row^="f:"]', focus: '[data-nbx-row^="f:"] [data-nbx-act]', dots: '.nbx-more', rowOnly: true, holdMenu: true };
 }
 
 export const SCREENS = [

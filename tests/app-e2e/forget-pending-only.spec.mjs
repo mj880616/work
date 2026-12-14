@@ -2,6 +2,7 @@
 // - 걸러 보기 단추([처리 전 ▾] — 처리 상태 5가지·출처 6가지 메뉴)는 없다. 목록은 늘 처리 전 줄만(출처 구분 없이 한 목록).
 // - 처리(이미 함·무시·일정으로 등)하면 그 줄은 바로 빠지고, 아래 공용 되돌리기 알림 하나. [되돌리기]를 누르면 그 줄이 돌아온다.
 // - 처리한 것을 다시 모아 보는 화면·메뉴는 없다(처리한 가짜 자료는 보이지 않는다).
+// - FORGETWORK(2026-12-14 사용자 결정, 요청 4411): 업무 제안(후보·소식) 줄은 처리 전이어도 목록에 없다 — 처리해 보는 줄은 미분류 업데이트로 본다.
 // 서버는 흉내, 글·이름은 모두 지어낸 것.
 import {test, expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
@@ -67,7 +68,7 @@ async function fixture(page, width) {
   }});
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();
-  await expect(line(page, `c:${cid(1)}`)).toBeVisible();
+  await expect(line(page, `u:${uid(1)}`)).toBeVisible();
   return {cands, patches, notePatches, newsPatches};
 }
 const list = page => page.locator('#basketView [data-forget-section] .nbx-list');
@@ -86,38 +87,23 @@ for (const width of [1280, 390, ...(process.env.S71_58_SHOTS ? [412] : [])]) {
     await expect(page.getByRole('button', {name: /처리 전/})).toHaveCount(0);
     // RADAR-AI없앰(2026-12-12): 최신화(↻ = 다시 찾기)도 없다.
     await expect(page.locator('[data-sf-tools="forget"], [data-inbox-find]')).toHaveCount(0);
-    for (const key of [`c:${cid(1)}`, `c:${cid(3)}`, `u:${uid(1)}`, `n:${nid(2)}`]) await expect(line(page, key)).toBeVisible();
-    for (const key of [`c:${cid(5)}`, `c:${cid(6)}`, `c:${cid(7)}`, `u:${uid(2)}`, `n:${nid(4)}`]) await expect(line(page, key)).toHaveCount(0);
+    await expect(line(page, `u:${uid(1)}`)).toBeVisible();
+    // 처리한 것은 안 보이고, 업무 제안(후보·소식)은 처리 전이어도 없다(FORGETWORK).
+    for (const key of [`c:${cid(1)}`, `c:${cid(3)}`, `n:${nid(2)}`, `c:${cid(5)}`, `c:${cid(6)}`, `c:${cid(7)}`, `u:${uid(2)}`, `n:${nid(4)}`]) await expect(line(page, key)).toHaveCount(0);
+    await expect(list(page).locator('[data-nbx-row]')).toHaveCount(1);
     await expect(list(page)).not.toContainText('처리한');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 
-  test(`${width}px: 처리하면 바로 사라짐 · 되돌리기 알림으로 돌아옴(이미 함·일정으로·무시·업데이트 일정으로)`, async ({page}) => {
+  test(`${width}px: 처리하면 바로 사라짐 · 되돌리기 알림으로 돌아옴(이미 함·일정으로)`, async ({page}) => {
     const f = await fixture(page, width);
     await fakeEvent(page);
-    // 후보 [이미 함] → 바로 빠짐 → [되돌리기] → 돌아옴.
-    await pressRowAct(page, line(page, `c:${cid(1)}`), 'done');
-    await expect(line(page, `c:${cid(1)}`)).toHaveCount(0);
+    // 업데이트 [이미 함] → 바로 빠짐 → [되돌리기] → 돌아옴.
+    await pressRowAct(page, line(page, `u:${uid(1)}`), 'done');
+    await expect(line(page, `u:${uid(1)}`)).toHaveCount(0);
     await expect(undoBox(page).locator('[data-undo-action]')).toHaveText('되돌리기');
     await undoBox(page).locator('[data-undo-action]').click();
-    await expect(line(page, `c:${cid(1)}`)).toBeVisible();
-    await expect.poll(() => f.patches.map(p => [p.from, p.body.status])).toEqual([['open', 'done'], ['done', 'open']]); // UI-바로반영(이슈 3885): 줄은 먼저, 서버 쓰기는 앞 쓰기 뒤 차례대로
-    await expect(undoBox(page)).toHaveCount(0, {timeout: 10000});
-
-    // 후보 [일정으로](일정을 만든 뒤) → 빠짐 → 되돌리기 알림(만든 일정은 그대로).
-    await pressRowAct(page, line(page, `c:${cid(3)}`), 'event');
-    await expect(line(page, `c:${cid(3)}`)).toHaveCount(0);
-    await undoBox(page).locator('[data-undo-action]').click();
-    await expect(line(page, `c:${cid(3)}`)).toBeVisible();
-    await expect(undoBox(page)).toContainText('만든 일정은 그대로예요');
-    await expect(undoBox(page)).toHaveCount(0, {timeout: 10000});
-
-    // 소식 [×](무시) → 빠짐 → 되돌리기.
-    await pressRowAct(page, line(page, `n:${nid(2)}`), 'dismissed');
-    await expect(line(page, `n:${nid(2)}`)).toHaveCount(0);
-    await undoBox(page).locator('[data-undo-action]').click();
-    await expect(line(page, `n:${nid(2)}`)).toBeVisible();
-    expect(f.newsPatches.map(p => p.body.status)).toEqual(['dropped', 'suggested']);
+    await expect(line(page, `u:${uid(1)}`)).toBeVisible();
     await expect(undoBox(page)).toHaveCount(0, {timeout: 10000});
 
     // 업데이트 [일정으로] → 일정을 만들면 그 업데이트도 처리한 것(보류) → 빠짐 → 되돌리기(보류 해제).
@@ -125,6 +111,7 @@ for (const width of [1280, 390, ...(process.env.S71_58_SHOTS ? [412] : [])]) {
     await expect(line(page, `u:${uid(1)}`)).toHaveCount(0);
     await undoBox(page).locator('[data-undo-action]').click();
     await expect(line(page, `u:${uid(1)}`)).toBeVisible();
-    expect(f.notePatches.map(p => !!p.body.archived_at)).toEqual([true, false]);
+    await expect.poll(() => f.notePatches.map(p => !!p.body.archived_at)).toEqual([true, false, true, false]);
+    expect(f.patches).toEqual([]); expect(f.newsPatches).toEqual([]);
   });
 }
