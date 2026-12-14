@@ -124,6 +124,7 @@
 ### 사실 8. 노트 쓰기 커넥터(사용자 Claude 연결)
 - `web2_note_edit`의 `folder`는 **이름**(50자)으로만 찾고 같은 이름이 둘 이상이면 `AMBIGUOUS`로 거절, 잠긴 폴더면 거절(`20261212130000_mcp_claude_open_all.sql:967~976`). 폴더 지우기 도구는 없다(`docs/design/mcp-claude-write.md` 293줄).
 - 거울이 생기면 옛 하위 폴더와 새 거울 폴더 이름이 겹칠 수 있어(예: 둘 다 'A 폴더') 6절 옮기기 전에 **id로도 받게** 고쳐야 한다(7절 PR-5).
+  - PR-5 구현: `20261214150000_mcp_note_folder_id` — `web2_note_create`·`web2_note_edit`의 `folder`가 이 작업공간 폴더 id도 받고(거울 포함), `web2_record_get` 노트 결과에 `folder_id`가 나온다(`docs/design/mcp-claude-write.md` 4절).
 
 ---
 

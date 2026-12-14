@@ -80,8 +80,8 @@
 | 도구 | 입력 | 하는 일 | 표시 |
 | --- | --- | --- | --- |
 | `web2_record_get` | `kind`(note·update·work·org_record·business_record), `id` 또는 `day`(업무일지), `page` | 고치기 전 지금 글 전체(8,000자 쪽 나눔)·`updated_at` | 읽기 |
-| `web2_note_create` | `title`(200), `body`(100,000 — 앱 노트 상한과 같음, MCL1 2026-12-10), `folder`(50, 있는 폴더 이름) | 새 노트(마크다운 표시) | 쓰기 |
-| `web2_note_edit` | `note_id`, `base_version`, `title`·`body`(100,000)·`folder` 중 하나 이상 | 노트 고치기 | 쓰기 |
+| `web2_note_create` | `title`(200), `body`(100,000 — 앱 노트 상한과 같음, MCL1 2026-12-10), `folder`(50, 있는 폴더 이름 또는 폴더 id — WN-5) | 새 노트(마크다운 표시) | 쓰기 |
+| `web2_note_edit` | `note_id`, `base_version`, `title`·`body`(100,000)·`folder`(이름 또는 폴더 id) 중 하나 이상 | 노트 고치기 | 쓰기 |
 | `web2_update_create` | `body`(20,000), `day`(선택) | 새 업데이트 | 쓰기 |
 | `web2_update_edit` | `item_id`, `base_version`, `body` | 업데이트 고치기 | 쓰기 |
 | `web2_trash` | `kind`(note·update), `id`, `base_version` | 휴지통으로(되살리기 가능) | 지우기(되돌릴 수 있음) |
@@ -92,6 +92,7 @@
 | `web2_business_record_edit` | `record_id`, `base_version`, `body` | 사업 기록 글 고치기 | 쓰기 |
 
 - 이름으로 고를 때(폴더·조직·사업) 정확히 같은 이름이 하나여야 한다. 없으면 `NOT_FOUND`, 둘 이상이면 `AMBIGUOUS`(Claude가 사용자에게 다시 묻게).
+- 노트 폴더는 id로도 고른다(WORKNOTE PR-5, `20261214150000_mcp_note_folder_id`, 요청 #4393). `folder`가 UUID 모양이고 **열쇠로 정한 작업공간의 폴더 id**이면 정확히 그 폴더(이름이 겹쳐도 성공, 업무 메모 거울 `work_root`·`work` 폴더도 같음), 아니면 지금처럼 이름으로 찾는다 — 남의 작업공간 폴더 id는 이름 찾기로 넘어가 `NOT_FOUND`, 잠긴 폴더 id는 `LOCKED`, 이름 겹침+이름은 그대로 `AMBIGUOUS`. 노트 폴더 표에는 휴지통 칸이 없어 지운 폴더는 행이 없다(`NOT_FOUND`). id를 알 수 있게 `web2_record_get` 노트 결과에 지금 폴더의 `folder_id`를 더한다(노트 찾기 결과는 그대로 이름만).
 - 응답: `{ok, kind, id, updated_at, action}` + 서버가 만든 Web2 주소 없음(글 없음). `web2_record_get`만 글을 돌려주고 읽기 봉투 안내(`notice`, `untrusted_text`)를 붙인다.
 - 거절 코드(일상어): `NOT_ALLOWED`·`DISCONNECTED`·`WRITE_OFF`·`RATE_LIMITED`·`CHANGED`(그사이 바뀜)·`NOT_FOUND`·`AMBIGUOUS`·`LOCKED`(잠금·가족·AI 제외)·`BAD_INPUT`.
 
