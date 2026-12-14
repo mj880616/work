@@ -3,6 +3,7 @@
 // - 서버가 칸을 아직 모르면(DB 규칙 적용 전) 이번 접속만 기억한다. 서버·글은 모두 지어낸 것, AI 호출 없음.
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
+import {leftoverDeviceKeys} from './helpers/view-prefs-server.mjs';
 import {OPERATOR_REPORT_CALENDAR} from '../org-order-fixture.mjs'; // 기본 계정의 업무 달력 이름(고정 시험 자료)
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const NOW='2026-12-14T00:00:00Z'; // 한국 시간 12/14 09:00 — 하루 전 아침
@@ -52,7 +53,7 @@ for(const width of [412,1280])test(`${width}px: [준비됨]을 누르면 줄이 
   await expect.poll(()=>JSON.stringify(h.prefs.patches.at(-1))).toContain('d:ev1:2026-12-15');
   await page.reload();await openHomeReady(page);await goBasket(page);
   await expect(rows(page)).toHaveCount(1);await expect(group(page)).not.toContainText('가상 회의 ev1');
-  expect(await page.evaluate(()=>JSON.stringify({...localStorage})+JSON.stringify({...sessionStorage}))).not.toContain('upcoming');
+  expect(await leftoverDeviceKeys(page)).toEqual([]); // 기기 저장 없음
 });
 test('[알림 끄기]도 그 일정 줄을 뺀다',async({page})=>{
   const h=await open(page,{width:1280});await goBasket(page);

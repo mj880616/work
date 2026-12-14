@@ -66,6 +66,6 @@ test('서버 저장 칸: upcoming_done은 일정 id·날짜 표만, 제목·기�
   assert.equal(prefs.validValue('upcoming_done', ['x:abc:2026-12-15']), false);
   assert.equal(prefs.validValue('upcoming_done', Array.from({length: 41}, (_, i) => `d:e${i}:2026-12-15`)), false);
   const src = read('app/forget-upcoming.js') + read('app/forget-upcoming-model.mjs');
-  assert.ok(!/localStorage|sessionStorage|indexedDB/.test(src));
+  assert.ok(!/(?:local|session)Storage|indexedDB/.test(src));
   assert.ok(!/openai|anthropic|ai-assist/i.test(src), 'AI 호출 없음');
 });
