@@ -723,7 +723,7 @@
 /* 홈 [업데이트 ▾]: [업데이트]와 ▾는 한 칸처럼 붙고(사이 선 없음), ▾는 보이는 폭 28px·누르는 범위는 오른쪽으로 늘려 44×44px. */
 /* 홈 [업데이트 ▾]: 모양은 공용 ⑤(붙은 두 칸), 여기는 자리만 — ▾는 보이는 폭 28px, 누르는 범위는 오른쪽 [할 일]을 덮지 않게 왼쪽으로 늘린다(BASKET-업데이트통합). */
 
-/* ② 필터·날짜 고르기(알약 칩): 바구니 [미분류·분류·보류]와 [분류] 아래 분류된 곳 칩, 자료실 프로젝트·자료 분류, 회의 종류, 할 일 [프로젝트 ▾]·[오늘]·[내일]·[날짜]. */
+/* ② 필터·날짜 고르기(칩 줄 — PILL-A '칩모양 가': 공용 ④ 칩과 같은 선·바탕 없는 글자, 고른 것은 진한 굵은 글자 + 아래 짧은 줄, 누를 때만 연한 바탕): 바구니 [미분류·분류·보류]와 [분류] 아래 분류된 곳 칩, 자료실 프로젝트·자료 분류, 회의 종류, 할 일 [프로젝트 ▾]·[오늘]·[내일]·[날짜]. */
 #appView #basketView .basket-switch-row .basket-filters:not([hidden]){ display:flex; flex-wrap:wrap; align-items:center; gap:12px 6px; width:auto; max-width:100%; margin:0; padding:0; background:transparent; border:0; border-radius:0; }
 #appView :is(#libraryView,#meetingsView,#basketView) .filter-chips:not([hidden]){ display:flex; flex-wrap:wrap; align-items:center; gap:var(--ds-chip-row-gap); min-height:0; padding:2px 2px; }
 #appView #basketView .basket-switch-row .basket-filters button,
@@ -732,7 +732,7 @@
   position:relative; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:0 0 auto; width:auto; min-width:0;
   height:var(--ds-compact-height); min-height:var(--ds-compact-height); max-width:100%; margin:0; padding:0 var(--ds-compact-pad-x);
   font-size:var(--ds-compact-text); font-weight:var(--ds-weight-medium); line-height:1; white-space:nowrap;
-  color:var(--kptu-ink); background:var(--kptu-surface); border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-chip-radius); box-shadow:none;
+  color:var(--kptu-muted); background:transparent; border:0; border-radius:var(--ds-chip-radius); box-shadow:none;
 }
 /* UI-칩줄두줄: 칩 줄 안의 칩은 더 작고 낮게(26px·12px). 누르는 범위는 칩 둘레 2px(두 줄이 겹치지 않게). */
 #appView :is(#libraryView,#meetingsView,#basketView) .filter-chips button:not(.icon-btn,.chip-rows-more){ gap:4px; height:var(--ds-chip-row-height); min-height:var(--ds-chip-row-height); padding:0 var(--ds-chip-row-pad-x); font-size:var(--ds-text-meta); }
@@ -742,16 +742,20 @@
 #appView :is(#libraryView,#meetingsView,#basketView) .filter-chips button::after{ content:""; position:absolute; left:0; right:0; top:calc(50% - var(--kptu-touch-target,44px) / 2); height:var(--kptu-touch-target,44px); width:auto; min-width:0; bottom:auto; }
 #appView #basketView .basket-switch-row .basket-filters button[aria-pressed="true"],
 #appView #basketView button[data-manual-task-day][aria-pressed="true"],
-#appView :is(#libraryView,#meetingsView,#basketView) .filter-chips button[aria-checked="true"]{ color:var(--ds-kind-other-ink); background:var(--ds-kind-other-soft); border-color:var(--ds-kind-other-soft); }
+#appView :is(#libraryView,#meetingsView,#basketView) .filter-chips button:is([aria-pressed="true"],[aria-checked="true"]):not(.icon-btn,.chip-rows-more){ color:var(--kptu-ink); background:transparent; font-weight:var(--ds-weight-strong); }
+#appView #basketView .basket-switch-row .basket-filters button[aria-pressed="true"]::before,
+#appView #basketView button[data-manual-task-day][aria-pressed="true"]::before,
+#appView :is(#libraryView,#meetingsView,#basketView) .filter-chips button:is([aria-pressed="true"],[aria-checked="true"]):not(.icon-btn,.chip-rows-more)::before{ content:""; position:absolute; left:var(--ds-chip-row-pad-x); right:var(--ds-chip-row-pad-x); bottom:var(--ds-chip-mark-gap); height:var(--ds-chip-mark-h); background:var(--ds-select-line); pointer-events:none; }
 
 /* 눌림 색: 누르는 순간 기기 기본 탭 하이라이트(폰에서 민트·파란 빛)가 보이지 않게 끄고, 누르는 동안은 고른 쪽과 같은 회색.
    마우스가 올라가면 아주 옅은 바탕(--kptu-surface-subtle)만. 키보드 포커스 테두리는 그대로. */
 :is(.modal .event-create-modes button,
   #appView #basketView .basket-switch-row .basket-filters button,
   #appView #basketView button:is([data-manual-task-day],[data-manual-task-project]),#appView :is(#libraryView,#meetingsView,#basketView) .filter-chips button){ -webkit-tap-highlight-color:transparent; }
-:is(.modal .event-create-modes button,
-  #appView #basketView .basket-switch-row .basket-filters button,
-  #appView #basketView button:is([data-manual-task-day],[data-manual-task-project]),#appView :is(#libraryView,#meetingsView,#basketView) .filter-chips button):active:not([aria-pressed="true"],[aria-checked="true"],.active){ color:var(--ds-kind-other-ink); background:var(--ds-kind-other-soft); }
+.modal .event-create-modes button:active:not([aria-pressed="true"],[aria-checked="true"],.active){ color:var(--ds-kind-other-ink); background:var(--ds-kind-other-soft); }
+/* PILL-A: 칩 줄 칩은 고른 것도 누르는 순간 연한 바탕(공용 ④ 칩과 같음). */
+:is(#appView #basketView .basket-switch-row .basket-filters button,
+  #appView #basketView button:is([data-manual-task-day],[data-manual-task-project]),#appView :is(#libraryView,#meetingsView,#basketView) .filter-chips button:not(.icon-btn,.chip-rows-more)):active{ background:var(--kptu-primary-soft); }
 @media(hover:hover){
   :is(.modal .event-create-modes button,
   #appView #basketView .basket-switch-row .basket-filters button,
@@ -1183,7 +1187,7 @@ body:has(.basket-photo-view) > :is(.kptu-ask,.kptu-notice,.kptu-undo-notice,.toa
 #appView :is(#basketView,#homeView) .update-request-tags{ display:inline-flex; flex-wrap:wrap; gap:4px; vertical-align:baseline; }
 #appView #basketView .basket-row .update-request-tags{ display:flex; margin-top:2px; }
 #appView #homeView .update-request-tags{ margin-right:6px; }
-#appView :is(#basketView,#homeView) .update-request-tag{ display:inline-flex; align-items:center; padding:1px 6px; font-size:12px; line-height:1.4; font-weight:var(--ds-weight-medium); border:var(--ds-line-width) solid transparent; border-radius:var(--ds-chip-radius,999px); white-space:nowrap; }
+#appView :is(#basketView,#homeView) .update-request-tag{ display:inline-flex; align-items:center; padding:1px 6px; font-size:12px; line-height:1.4; font-weight:var(--ds-weight-medium); border:var(--ds-line-width) solid transparent; border-radius:var(--ds-mark-radius); white-space:nowrap; }
 
 /* ───────── UI-선택표시톤다운(2026-10-28 명진 결정, 2026-10-22 UI-테마선택색을 바꿈) ─────────
    선택 표시 규칙(docs/design-decisions.md '선택 표시 규칙'): 고른 쪽 = 연한 바탕(--ds-select-bg) + 얇은 선(--ds-select-line) + 보통 글자(--ds-select-ink).
@@ -1230,7 +1234,7 @@ html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):not(.active,[
 
 /* ② 폰 하단 탭 */
 @media(max-width:760px){
-  html #appView > .mobile-tabs button svg{ box-sizing:content-box; width:22px; height:22px; padding:3px var(--ds-tab-icon-pad-x); border-radius:var(--ds-chip-radius); background:transparent; }
+  html #appView > .mobile-tabs button svg{ box-sizing:content-box; width:22px; height:22px; padding:3px var(--ds-tab-icon-pad-x); border-radius:var(--ds-mark-radius); background:transparent; }
   /* MENU-폰막대(요청 4123번): 하단바 칸이 많아(숨긴 메뉴 뺀 모든 메뉴 + [메뉴]) 칸 이름은 한 줄·작은 글자로. 칸이 화면 밖으로 밀리지 않게 최소 폭은 두지 않는다(칸 = 화면 폭 ÷ 칸 수). */
   html #appView > .mobile-tabs button{ min-width:0; }
   html #appView > .mobile-tabs button > span{ max-width:100%; overflow:hidden; text-overflow:clip; white-space:nowrap; font-size:var(--ds-tab-text); }
@@ -1356,7 +1360,7 @@ html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):not(.active,[
 .bottom-sheet.is-scroll{ touch-action:pan-y; }
 .bottom-sheet[open]{ display:block; }
 .bottom-sheet::backdrop{ background:color-mix(in srgb,var(--kptu-ink) 40%,transparent); }
-.bottom-sheet .bottom-sheet-handle{ box-sizing:content-box; width:36px; height:4px; padding:8px 0; margin:-6px auto 0; border-radius:var(--ds-chip-radius); background:var(--kptu-border-strong); background-clip:content-box; touch-action:none; } /* 보이는 막대는 그대로(4px), 누르는 칸만 위아래 8px씩 넓힘 — 화면마다 덮던 값을 공용으로 올림 */
+.bottom-sheet .bottom-sheet-handle{ box-sizing:content-box; width:36px; height:4px; padding:8px 0; margin:-6px auto 0; border-radius:var(--ds-grip-radius); background:var(--kptu-border-strong); background-clip:content-box; touch-action:none; } /* 보이는 막대는 그대로(4px), 누르는 칸만 위아래 8px씩 넓힘 — 화면마다 덮던 값을 공용으로 올림 */
 /* 머리 줄(제목 + 오른쪽 단추)을 받는 판은 부르는 쪽이 .bottom-sheet-head로 감싸면 스크롤해도 판 위에 붙어 있고, 판 안 칸은 그 밑으로 숨지 않는다. */
 .bottom-sheet .bottom-sheet-head{ position:sticky; top:0; z-index:1; background:var(--kptu-surface); }
 .bottom-sheet .bottom-sheet-body :is(input,select,textarea,button,[tabindex]){ scroll-margin-top:calc(var(--ds-compact-height) + 8px); }
@@ -2154,7 +2158,7 @@ button.row-act.row-more-solo.row-more-danger{ color:var(--kptu-danger); }
    쓰는 곳: 일정 '표시할 Google 캘린더' 칩, 사업영역 색(.ps3-color-dot), 사업 보고 종류(.mcol-dot), 필터 칩 색(.filter-chip-dot), 정리함 연결 칩(.basket-chip-dot), 지금 매체 고르기(2026-12-09부터 점 없음). */
 :root .ui-color-dot{ box-sizing:border-box; display:inline-block; flex:0 0 var(--ds-color-dot); width:var(--ds-color-dot); height:var(--ds-color-dot); min-width:var(--ds-color-dot); margin:0; padding:0; border-radius:50%; box-shadow:inset 0 0 0 var(--ds-line-width,1px) color-mix(in srgb,var(--kptu-ink) 18%,transparent); vertical-align:middle; }
 :root .ui-color-dot[style*="--ui-dot"]{ background:var(--ui-dot); }
-button.ds-chip[data-dot-toggle]{ color:var(--kptu-ink); background:var(--kptu-surface); border-color:var(--ds-line); }
+button.ds-chip[data-dot-toggle]{ color:var(--kptu-ink); }
 button.ds-chip[data-dot-toggle][aria-pressed="false"]{ color:var(--kptu-faint); background:transparent; }
 button.ds-chip[data-dot-toggle][aria-pressed="false"] > .ui-color-dot{ background:transparent; box-shadow:inset 0 0 0 1.5px currentColor; }
 
@@ -2204,20 +2208,24 @@ button.ds-chip[data-dot-toggle][aria-pressed="false"] > .ui-color-dot{ backgroun
    ① 주 동작 button.primary — 진한 주 색 채움, 한 화면·창에 하나(UI-저장자리), 높이 --kptu-control-height(위 'UI-버튼통일' 그대로)
    ② 작은 버튼 button.secondary(.ghost) — 흰 바탕·얇은 회색 선, --ds-compact-height. 지우기만 button.danger(빨강)
    ③ 글자 버튼 button.row-act — 선·바탕 없는 작은 회색 글자(위 'UI-줄버튼' 그대로)
-   ④ 칩 button.ds-chip — 알약, --ds-compact-height-sm, 고른 것만 선택 표시 색(연한 바탕 + 선, '선택 표시 규칙')
+   ④ 칩 button.ds-chip — 선·바탕 없는 글자(PILL-A '칩모양 가'), --ds-compact-height-sm. 안 고른 것은 흐린 글자, 고른 것은 진한 굵은 글자 + 아래 짧은 줄, 누르는 순간만 연한 바탕
    ⑤ 보기 바꾸기 .ds-seg 안의 button.ds-seg-btn — 붙은 네모 칸 한 묶음(얇은 선), --ds-compact-height, 고른 칸만 사람별 바탕색 + 굵게(VIEW-탭거르기통일). 보기 탭은 이 부품만(tests/view-tabs-one-look.test.mjs)
      (▾ 거르기 상자 .ds-pick는 ⑤와 같은 높이·글자·바탕의 짝 — 버튼 6가지 밖 새 종류가 아니라 ⑤의 거르기 쪽)
    ⑥ 아이콘 button.icon-btn — ⋯ ✕ ‹ › ⤢, 선·바탕 없음(마우스를 올리면 옅은 바탕)
-   모두: 모서리는 --ds-radius-control(칩만 알약), 색은 주 색 하나 + 회색 선 하나 + 빨강은 지우기만, 누르는 범위 44px(::after),
+   모두: 모서리는 --ds-radius-control(칩은 --ds-chip-radius — 누를 때 연한 바탕에만 보임, 둥근 알약 없음), 색은 주 색 하나 + 회색 선 하나 + 빨강은 지우기만, 누르는 범위 44px(::after),
    눌림은 UI-누름움직임(위 공용 규칙), 꺼짐은 흐리게만(① 채운 버튼만 아래 '채운 버튼 꺼짐' — 흐리게 하지 않고 옅은 바탕 + 읽히는 글자). 값은 --ds-*·--kptu-* 토큰만 쓰고 숫자를 새로 정하지 않는다.
    재발 방지: tests/button-six-kinds.test.mjs(6가지 밖 버튼·화면별 버튼 모양 선언이 기준표보다 늘면 실패). */
+/* ④ 칩(PILL-A 2026-12-14 사용자 결정 '칩모양 가', 요청 4390번 묶음 A — 옛 '알약 + 얇은 선, 고른 것만 연한 바탕'을 바꿈, 시안 docs/design/approved/pill-redesign.md):
+   선·바탕 없는 글자. 안 고른 칩은 흐린 글자, 고른 칩(aria-pressed·aria-checked, 펼친 .ds-chip-toggle)은 진한 굵은 글자 + 아래 짧은 줄(보기 탭 고른 표시와 같은 말 — 색이 아니라 굵기·줄로 알아봄, 두 테마 모두).
+   누르는 순간만 연한 바탕(모서리 --ds-chip-radius). 작은 동작 단추(누르면 바로 하는 칩)도 같은 글자 단추.
+   화면 CSS는 칩 모양(선·바탕·모서리·높이)을 다시 쓰지 않는다 — tests/pill-shape.test.mjs. */
 button.ds-chip{ position:relative; box-sizing:border-box; display:inline-flex; align-items:center; gap:var(--ds-chip-row-gap); flex:none;
   height:var(--ds-compact-height-sm); min-height:var(--ds-compact-height-sm); margin:0; padding:0 var(--ds-chip-row-pad-x);
-  border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-chip-radius); background:var(--kptu-surface); box-shadow:none;
-  color:var(--kptu-ink); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-medium); line-height:1; white-space:nowrap; cursor:pointer; }
-button.ds-chip:is([aria-pressed="true"],[aria-checked="true"]){ color:var(--ds-select-ink); background:var(--ds-select-bg); border-color:var(--ds-select-line); }
-/* A29: 펼침 칩(접기 단추 aria-expanded — 예: 글 보기 [요약]·[시사점])은 .ds-chip-toggle을 붙이면 펼쳤을 때 고른 칩과 같은 모양. */
-button.ds-chip.ds-chip-toggle[aria-expanded="true"]{ color:var(--ds-select-ink); background:var(--ds-select-bg); border-color:var(--ds-select-line); }
+  border:0; border-radius:var(--ds-chip-radius); background:transparent; box-shadow:none;
+  color:var(--kptu-muted); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-medium); line-height:1; white-space:nowrap; cursor:pointer; }
+button.ds-chip:is([aria-pressed="true"],[aria-checked="true"]),button.ds-chip.ds-chip-toggle[aria-expanded="true"]{ color:var(--kptu-ink); background:transparent; font-weight:var(--ds-weight-strong); }
+/* A29: 펼침 칩(접기 단추 aria-expanded — 예: 글 보기 [요약]·[시사점])은 .ds-chip-toggle을 붙이면 펼쳤을 때 고른 칩과 같은 모양(위 규칙). 아래 짧은 줄: */
+button.ds-chip:is([aria-pressed="true"],[aria-checked="true"])::before,button.ds-chip.ds-chip-toggle[aria-expanded="true"]::before{ content:""; position:absolute; left:var(--ds-chip-row-pad-x); right:var(--ds-chip-row-pad-x); bottom:var(--ds-chip-mark-gap); height:var(--ds-chip-mark-h); background:var(--ds-select-line); pointer-events:none; }
 /* ⑤ 보기 바꾸기(VIEW-탭거르기통일 2026-11-28 사용자 확정 '1번 각진 묶음 칸', 옛 UI-보기탭한모양 S52-17 알약을 바꿈): 붙은 네모 칸 한 묶음.
    칸마다 얇은 회색 선(--ds-line, 안쪽 그림자 선 — 테두리가 아니라서 누르는 범위 ::after가 칸 폭 그대로), 이웃 칸과 선 하나로 겹침, 묶음 바깥 모서리만 --ds-pick-radius. 고른 칸만 사람별 바탕색(--ds-pick-bg)·그 글자 색(--ds-pick-ink) + 굵게.
    보이는 높이 --ds-compact-height. 누르는 범위(--kptu-touch-target)가 잘리지 않게 묶음 위아래에 투명 여백(--ds-seg-hit)을 두고 바깥 여백으로 그만큼 뺀다(줄 높이는 보이는 높이 그대로).
@@ -2264,7 +2272,7 @@ button.ds-pick::after{ content:""; position:absolute; left:0; right:0; top:calc(
 :is(button,select).ds-pick:disabled{ opacity:.5; cursor:default; }
 /* 누르는 순간: 기기 기본 탭 하이라이트(폰 민트·파란 빛) 없이 공용 눌림(UI-누름움직임). 칩·보기 바꾸기의 안 고른 칸은 누르는 동안 고른 쪽처럼 옅은 회색(전부터의 전환 칸과 같음). */
 :is(button.primary,button.secondary,button.ghost,button.danger,button.row-act,button.ds-chip,.ds-seg button.ds-seg-btn,button.icon-btn){ -webkit-tap-highlight-color:transparent; }
-button.ds-chip:active:not(:disabled,[aria-pressed="true"],[aria-checked="true"]){ color:var(--ds-kind-other-ink); background:var(--ds-kind-other-soft); }
+button.ds-chip:active:not(:disabled){ background:var(--kptu-primary-soft); }
 .ds-seg button.ds-seg-btn:active:not(:disabled,[aria-pressed="true"],[aria-selected="true"],[aria-checked="true"]){ color:var(--kptu-ink); }
 :is(button.ds-chip,.ds-seg button.ds-seg-btn)::after{ content:""; position:absolute; left:0; right:0; top:calc(50% - var(--kptu-touch-target,44px) / 2); height:var(--kptu-touch-target,44px); }
 button.icon-btn{ border-color:transparent; background:transparent; box-shadow:none; color:var(--kptu-muted); }

@@ -47,7 +47,7 @@ test('PC 1440 찾기 거르기: [이 폴더|전체] · 종류 · 날짜 · 크�
   await root(page).locator('[data-fx-fdim="kind"]').click();
   await page.locator('#rowMenu').getByRole('button', { name: '사진' }).click();
   await expect(root(page).locator('[data-fx-fdim="kind"]')).toHaveText('사진');
-  await expect(root(page).locator('[data-fx-fdim="kind"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(root(page).locator('[data-fx-fdim="kind"]')).toHaveClass(/\bis-set\b/); // PILL-A: ▾ 거르기 상자(.ds-pick) 고른 표시
   await expect(listRows(page)).toHaveCount(1);
   await expect(row(page, 'od:OD!50')).toBeVisible();
   await expect(root(page).locator('.fx-crumb-now').first()).toHaveText('찾은 것 1');

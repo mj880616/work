@@ -155,7 +155,7 @@ function focusEdit() {
 // 맨 위 오른쪽 작은 '개인 통화함 n ›'. 개인 표가 없으면(DB 미적용) 보이지 않는다.
 function boxChip() {
   if (state.pmissing) return '';
-  return `<button type="button" class="feed-chip" data-cf-box="personal">개인 통화함${state.pfail ? '' : ` ${personalRows().length}`} <span aria-hidden="true">›</span></button>`;
+  return `<button type="button" class="ds-chip feed-chip" data-cf-box="personal">개인 통화함${state.pfail ? '' : ` ${personalRows().length}`} <span aria-hidden="true">›</span></button>`;
 }
 const titleInputHtml = (cls = 'feed-title-input') => `<textarea rows="1" class="${cls}" data-cf-title-input data-autogrow data-enter-field="off" maxlength="${EDIT_TITLE_MAX}" autocomplete="off" aria-label="통화 제목 바꾸기">${esc(state.edit?.value ?? '')}</textarea>`;
 // 업무 · 개인: 작은 글자 버튼 둘(CALL-손고치기 3). 누르는 범위 44px은 .feed-text-btn의 ::after.

@@ -1,0 +1,342 @@
+{
+ "_설명": "PILL-A(요청 #4390): 앱 CSS에서 높이의 반 이상 둥근 모서리(999px·--kptu-radius-pill·--ds-mark-radius 등)를 쓸 수 있는 곳의 목록. 여기 없는 곳에 알약 모서리가 생기면 tests/pill-shape.test.mjs가 실패한다. 묶음 C·D가 끝나면 그 줄을 지운다(늘리지 않는다).",
+ "roles": {
+  "deco": "장식(원·점·손잡이·스크롤 막대·도형) — 알약 칩이 아님, 바꾸지 않음(pill-audit.md 8절)",
+  "tag": "④ 꼬리표 — 묶음 C에서 바꿈",
+  "badge": "⑤ 숫자 배지 — 묶음 C에서 바꿈",
+  "switch": "⑥ 스위치 — 묶음 D에서 바꿈",
+  "tab": "⑦ 폰 아래 탭 고른 칸 — 묶음 D에서 바꿈"
+ },
+ "allow": [
+  {
+   "file": "area-org-picker.css",
+   "selector": ".aop-chip",
+   "role": "tag"
+  },
+  {
+   "file": "base-ui.css",
+   "selector": ".brand b",
+   "role": "tag"
+  },
+  {
+   "file": "base-ui.css",
+   "selector": ".badge",
+   "role": "tag"
+  },
+  {
+   "file": "base-ui.css",
+   "selector": ":where(html, body, *)::-webkit-scrollbar-thumb",
+   "role": "deco"
+  },
+  {
+   "file": "basket-picker.css",
+   "selector": ".basket-clip-count",
+   "role": "badge"
+  },
+  {
+   "file": "basket.css",
+   "selector": "#appView #basketView [data-note-list][data-notes-view=\"list\"] .nx-path[data-tone]",
+   "role": "tag"
+  },
+  {
+   "file": "basket.css",
+   "selector": ":is(.nb-text,.nb-card)[data-shape=\"pill\"]",
+   "role": "deco"
+  },
+  {
+   "file": "basket.css",
+   "selector": "#basketView .nt-cal-count::before",
+   "role": "deco"
+  },
+  {
+   "file": "basket.css",
+   "selector": "#noteShareSheet .ns-switch::before",
+   "role": "switch"
+  },
+  {
+   "file": "basket.css",
+   "selector": "#noteShareSheet .ns-switch .ns-knob",
+   "role": "switch"
+  },
+  {
+   "file": "basket.css",
+   "selector": "#appView #basketView .note-source-line .note-source-chip.is-gone",
+   "role": "tag"
+  },
+  {
+   "file": "calendar-ui.css",
+   "selector": ".cmv-task-mark",
+   "role": "deco"
+  },
+  {
+   "file": "calendar-ui.css",
+   "selector": ".cwv-now::before",
+   "role": "deco"
+  },
+  {
+   "file": "calendar-ui.css",
+   "selector": ".cal-drag-ghost.cal-drag-ghost-copy .cal-drag-plus",
+   "role": "deco"
+  },
+  {
+   "file": "diary.css",
+   "selector": "#appView #diaryView .diary-cell .diary-num",
+   "role": "badge"
+  },
+  {
+   "file": "ed-doc.css",
+   "selector": ".ed-doc .ed-rec-date",
+   "role": "tag"
+  },
+  {
+   "file": "ed-doc.css",
+   "selector": ".ed-input .ed-rec-chip",
+   "role": "tag"
+  },
+  {
+   "file": "ed-doc.css",
+   "selector": ".ed-input .ed-rec-unchip",
+   "role": "tag"
+  },
+  {
+   "file": "folder-tree.css",
+   "selector": ".nx-path[data-fc]",
+   "role": "tag"
+  },
+  {
+   "file": "global-search.css",
+   "selector": ".gs-state",
+   "role": "tag"
+  },
+  {
+   "file": "google-tasks.css",
+   "selector": ":is(#gtTaskSection,.gt-linked) .gt-check",
+   "role": "deco"
+  },
+  {
+   "file": "google-tasks.css",
+   "selector": "#gtTaskBody .gt-check::before",
+   "role": "deco"
+  },
+  {
+   "file": "google-tasks.css",
+   "selector": "#mrdTasks .gt-check::before",
+   "role": "deco"
+  },
+  {
+   "file": "journal.css",
+   "selector": "#appView #homeView .journal-num",
+   "role": "badge"
+  },
+  {
+   "file": "journal.css",
+   "selector": "#appView #homeView .journal-exec-carried",
+   "role": "tag"
+  },
+  {
+   "file": "journal.css",
+   "selector": "#appView #homeView .journal-weekly-table .journal-weekend-day",
+   "role": "tag"
+  },
+  {
+   "file": "journal.css",
+   "selector": "#appView #homeView .journal-check",
+   "role": "deco"
+  },
+  {
+   "file": "journal.css",
+   "selector": "#appView #homeView .journal-check::before",
+   "role": "deco"
+  },
+  {
+   "file": "journal.css",
+   "selector": "#appView #homeView .journal-file-tag",
+   "role": "tag"
+  },
+  {
+   "file": "journal.css",
+   "selector": "#appView #homeView .journal-dday-chip",
+   "role": "tag"
+  },
+  {
+   "file": "library-upload.css",
+   "selector": ":is(#librarySortModal,#libraryTidyModal) .lu-sort-nf",
+   "role": "tag"
+  },
+  {
+   "file": "library-upload.css",
+   "selector": "#libraryTidyModal .lu-tidy-mix",
+   "role": "tag"
+  },
+  {
+   "file": "list-edit.css",
+   "selector": ".le-tag",
+   "role": "tag"
+  },
+  {
+   "file": "meeting-ui.css",
+   "selector": ".mtg-add-plus",
+   "role": "deco"
+  },
+  {
+   "file": "meeting-ui.css",
+   "selector": ".modal #meetingActionList .gt-check::before",
+   "role": "deco"
+  },
+  {
+   "file": "meeting-ui.css",
+   "selector": "#meetingList .rv-dot",
+   "role": "deco"
+  },
+  {
+   "file": "meeting-ui.css",
+   "selector": ".rv-pop-row .rv-dot",
+   "role": "deco"
+  },
+  {
+   "file": "month-cal.css",
+   "selector": ":is(#meetingList,#noteRows) .rv-num",
+   "role": "badge"
+  },
+  {
+   "file": "news-clipping.css",
+   "selector": "#appView #nowPanelNews .nc-switch-dot",
+   "role": "switch"
+  },
+  {
+   "file": "outside-statements.css",
+   "selector": "#appView #outsideView .os-switch-dot",
+   "role": "switch"
+  },
+  {
+   "file": "photos.css",
+   "selector": "#appView #photosView .photos-rail-bubble",
+   "role": "deco"
+  },
+  {
+   "file": "photos.css",
+   "selector": "#appView #photosView .diary-viewer .diary-viewer-play",
+   "role": "deco"
+  },
+  {
+   "file": "photos.css",
+   "selector": ":is(.photo-info-dialog,.diary-viewer-info) .pi-chip",
+   "role": "tag"
+  },
+  {
+   "file": "photos.css",
+   "selector": ".photo-info-dialog .pi-chip-input",
+   "role": "tag"
+  },
+  {
+   "file": "photos.css",
+   "selector": ".photo-desc-sheet .pd-word",
+   "role": "tag"
+  },
+  {
+   "file": "project-system-v3.css",
+   "selector": ".ps3-type,.ps3-phase",
+   "role": "tag"
+  },
+  {
+   "file": "project-system-v3.css",
+   "selector": ".ps3-phase",
+   "role": "tag"
+  },
+  {
+   "file": "project-system-v3.css",
+   "selector": ".ps3-public [data-ps3-public-status]",
+   "role": "tag"
+  },
+  {
+   "file": "project-system-v3.css",
+   "selector": ".ps3-add-plus",
+   "role": "deco"
+  },
+  {
+   "file": "record-sheet.css",
+   "selector": ".record-sheet-grip",
+   "role": "deco"
+  },
+  {
+   "file": "sr-blocks.css",
+   "selector": ".sr-stage-mark",
+   "role": "deco"
+  },
+  {
+   "file": "suborganizations.css",
+   "selector": ".so-stage-tag",
+   "role": "tag"
+  },
+  {
+   "file": "topbar-actions.css",
+   "selector": ".theme-swatch i",
+   "role": "deco"
+  },
+  {
+   "file": "ui-standard.css",
+   "selector": "#appView :is(#homeView,#diaryView,#meetingsView,#calendarView,#photosView,#basketView) .ds-day-sel .ds-day-num:not(#ds-none)",
+   "role": "deco"
+  },
+  {
+   "file": "ui-standard.css",
+   "selector": "#appView #projectsView .ps3-dday",
+   "role": "tag"
+  },
+  {
+   "file": "ui-standard.css",
+   "selector": "#appView #basketView .basket-chip",
+   "role": "tag"
+  },
+  {
+   "file": "ui-standard.css",
+   "selector": ".doc-category-tag",
+   "role": "tag"
+  },
+  {
+   "file": "ui-standard.css",
+   "selector": "#appView :is(#basketView,#homeView) .update-request-tag",
+   "role": "tag"
+  },
+  {
+   "file": "ui-standard.css",
+   "selector": "html #appView > .mobile-tabs button svg",
+   "role": "tab"
+  },
+  {
+   "file": "ui-standard.css",
+   "selector": ".bottom-sheet .bottom-sheet-handle",
+   "role": "deco"
+  },
+  {
+   "file": "ui-standard.css",
+   "selector": ".sl-group input.sl-switch",
+   "role": "switch"
+  },
+  {
+   "file": "ui-standard.css",
+   "selector": ".sl-group input.sl-switch::after",
+   "role": "switch"
+  },
+  {
+   "file": "ui-standard.css",
+   "selector": ".nbx-badge",
+   "role": "badge"
+  },
+  {
+   "file": "workplace-detail.css",
+   "selector": ".wd-add-plus",
+   "role": "deco"
+  },
+  {
+   "file": "workplace-detail.css",
+   "selector": ".wd-count",
+   "role": "badge"
+  },
+  {
+   "file": "workplace-detail.css",
+   "selector": ".wd-aff-chip",
+   "role": "tag"
+  }
+ ]
+}

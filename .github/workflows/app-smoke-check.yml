@@ -1637,6 +1637,9 @@ jobs:
       - name: Check six button kinds rule and debt ratchet (UI-버튼6가지)
         run: node --test tests/button-six-kinds.test.mjs
 
+      - name: Check no pill chips come back (PILL-A, 요청 4390번 묶음 A)
+        run: node --test tests/pill-shape.test.mjs
+
       - name: Check repeated-row bordered buttons ratchet (UI-반복단추줄이기)
         run: node --test tests/repeat-row-buttons.test.mjs
 
