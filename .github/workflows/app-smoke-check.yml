@@ -1645,6 +1645,9 @@ jobs:
       - name: Check no pill chips come back (PILL-A, 요청 4390번 묶음 A)
         run: node --test tests/pill-shape.test.mjs
 
+      - name: Check habit left bar and meal photo gap (PILL-B, 요청 4390번 묶음 B·4378번)
+        run: node --test tests/habit-bar-meal-gap.test.mjs
+
       - name: Check repeated-row bordered buttons ratchet (UI-반복단추줄이기)
         run: node --test tests/repeat-row-buttons.test.mjs
 

@@ -213,6 +213,27 @@ for(const width of [390,1280])test.describe(`폴더 보기 ${width}`,()=>{
     await expect(page.locator('#libraryFolderStatusLine')).toContainText('아직 준비 중이에요');expect(s.folders.find(f=>f.id==='fn').parent_id).toBeNull();
     expect(errors).toEqual([]);
   });
+
+  // STAB111(#4417): 실패 알림('준비 중')이 보이자마자 다시 옮겨도 그 옮기기가 된다. 전: 알림을 먼저 띄우고 목록을 다시 읽는 동안(바쁨)
+  // 들어온 다음 옮기기를 아무 말 없이 버렸다 — 다시 읽기가 늦는 바쁜 기기에서 '같은 틀 안 옮기기'가 안 됨. 여기서는 다시 읽기를 일부러 늦춘다.
+  test(`'준비 중' 알림 직후 다시 읽기가 늦어도 바로 한 같은 틀 안 옮기기는 된다 ${width}`,async({page})=>{
+    let slow=false;
+    const {s,errors}=await bootLibrary(page,width,{folders:FOLDERS,items:ITEMS,group:'폴더',dbFree:false,before:async p=>{
+      await p.route(u=>/\/rest\/v1\/app_library_folder(s|_items)$/.test(new URL(u).pathname),async route=>{
+        if(slow&&route.request().method()==='GET'){slow=false;await new Promise(r=>setTimeout(r,1500));}
+        return route.fallback();
+      });
+    }});
+    await expandLibraryTree(page);
+    await openMove(page,'a-2',width);
+    slow=true;
+    await pickMove(page,'fn',width);
+    await expect(page.locator('#libraryFolderStatusLine')).toContainText('아직 준비 중이에요');
+    await openMove(page,'a-2',width);
+    await pickMove(page,'fa',width);await expect(movePicker(page)).toHaveCount(0);
+    await expect.poll(()=>s.items.find(x=>x.document_id==='a-2')?.folder_id).toBe('fa');
+    expect(errors).toEqual([]);
+  });
 });
 
 test.describe('빈 곳 우클릭(PC)',()=>{
