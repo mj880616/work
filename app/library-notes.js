@@ -1,4 +1,4 @@
-// WORKNOTE PR-3(요청 #4393, 설계 docs/design/work-notes-library.md 4절 (가)): 업무 자료 목록의 '업무 메모' 노트.
+// WORKNOTE PR-3(요청 4393, 설계 docs/design/work-notes-library.md 4절 (가)): 업무 자료 목록의 '업무 메모' 노트.
 // 읽기: 노트 폴더 표의 서버 표시(work_root·work, migration 20261214090000)와 그 거울 폴더 안 노트(본문 제외, 휴지통 밖 — 휴지통은 RLS가 가림)를
 //   업무 자료 폴더 읽기와 함께 한 번에 읽는다(library-upload.js luLoadFolders가 기다린 뒤 한 번에 그림). 표시가 없거나 칸이 없으면(적용 전) 노트 없음.
 // 잠금: 잠근 노트 폴더 안 노트는 노트 화면과 같은 판정 하나(feature-lock.js noteHidden)로 가린다. 잠금 설정을 다 읽기 전에는 그리지 않는다(ready).

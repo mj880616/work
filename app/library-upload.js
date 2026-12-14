@@ -30,7 +30,7 @@ import {deleteInChunks,confirmNote as luDeleteNote,progressText as luDeleteProgr
 import {isLibraryPhoto,hydrateLibraryThumbs} from './library-photo.js';
 import {isPictureDoc,recentSplit} from './photo-fold-model.mjs'; // LIB-사진숨김: 묶음 안 사진은 줄에서 빼고 끝에 '사진 n'
 import {photoToggleHtml,photoTilesHtml,bindPhotoTileMenus} from './photo-fold.js';
-import {createLibraryNotes} from './library-notes.js'; // WORKNOTE PR-3(요청 #4393): 업무 메모 노트 줄(읽기·줄·메뉴·동작 — 그리기는 여기 하나)
+import {createLibraryNotes} from './library-notes.js'; // WORKNOTE PR-3(요청 4393): 업무 메모 노트 줄(읽기·줄·메뉴·동작 — 그리기는 여기 하나)
 import {GOTO_FOLDER_LABEL,flashRow} from './goto-folder.mjs'; // LIB-최근폴더로가기(S61-12): 메뉴 맨 위 [폴더로 가기]
 import {foldPhotoSets,isPhotoSet,photoMeetingChunks} from './library-photoset.mjs';
 import {twinPlan,withTwins} from './library-twins.mjs';

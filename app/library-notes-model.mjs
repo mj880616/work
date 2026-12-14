@@ -1,4 +1,4 @@
-// WORKNOTE PR-3(요청 #4393, 설계 docs/design/work-notes-library.md 4절 (가)): 업무 자료 목록에 '업무 메모' 노트를 섞어 보이는 순수 부분
+// WORKNOTE PR-3(요청 4393, 설계 docs/design/work-notes-library.md 4절 (가)): 업무 자료 목록에 '업무 메모' 노트를 섞어 보이는 순수 부분
 // (화면·네트워크 없음, node --test로 시험). 노트 폴더 표의 서버 표시 work_root(맨 위 '업무 메모')·work(record_ref = 업무 자료 폴더 id, 거울)로
 // 노트가 업무 자료의 어느 폴더 자리에 있는지 정한다. work_root 바로 아래 노트 = 업무 자료 '폴더 밖'.
 // 표시가 없거나(서버 표시 전·끈 작업공간) work 폴더가 없으면 노트를 하나도 그리지 않는다(지금 화면 그대로).
