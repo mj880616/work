@@ -245,7 +245,7 @@ export const fileFailText = '파일은 잊지 말기에 저장했지만 선택�
 // A refused link or filing leaves the update (and files) saved in the basket; {linkError, filed} says which, never a retry.
 // ORG-기록첨부(S50-22): fileRecord (true) is given only by the organization/project record input (record-attach.js).
 // With it, files without letters still make the record: one line made from the files themselves ('그림 1장 · 이름', record-file-line.mjs)
-// goes in as that link's summary, which [요약 수정]·[요약 만들기] changes later. RECATT-A(요청 #4422, 사용자 결정 "AI 한줄요약은 내가 요청할 때만"):
+// goes in as that link's summary, which [요약 수정]·[요약 만들기] changes later. RECATT-A(요청 4422번, 사용자 결정 "AI 한줄요약은 내가 요청할 때만"):
 // saving never asks the server AI for a line. Without it (home, basket, update window opened elsewhere) nothing changes.
 // saveUpdateWithFiles waits for all of it (the 기록 표 drop queue, which is itself behind the screen); the save buttons use
 // saveUpdateFilesBehind below (BIZ-저장먼저닫기 2차): ① waited, ②③ behind.
@@ -354,7 +354,7 @@ export async function saveUpdateFilesBehind({places, text, batch, doc = null, fi
   const filed = new Set();
   let linkTried = plan.lettered, ocrNote = '';
   const key = note?.id || `new-update:${++newUpdateKeys}`;
-  // RECATT-A(요청 #4422): 글 없이 파일만 넣은 기록은 올리기가 끝나야 서버에 기록이 생긴다 — 그래서 [넣기]를 누른 즉시 그 조직 목록이
+  // RECATT-A(요청 4422번): 글 없이 파일만 넣은 기록은 올리기가 끝나야 서버에 기록이 생긴다 — 그래서 [넣기]를 누른 즉시 그 조직 목록이
   // 맨 위에 '올리는 중' 줄을 그린다(그리는 곳은 목록 하나: 부른 화면이 이 알림을 듣고 자기 목록 그리기에 더한다). 기록이 생기면 같은 자리에서 실제 줄로 바뀐다.
   if (plan.picked.length) window.dispatchEvent(new CustomEvent('kptu:record-pending', {detail:{key, places:plan.list, batch, files:plan.picked, line:fallbackFileLine(plan.picked)}}));
   void sendFilesBehind({line:updateFileLine, key, batch, rt, where,

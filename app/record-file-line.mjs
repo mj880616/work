@@ -1,5 +1,5 @@
 // ORG-기록첨부(S50-22): the one line a record gets when only pictures or files were put in.
-// RECATT-A(요청 #4422): the line is made here from the files themselves ('그림 1장 · 붙여넣은 그림 11-05 16:18.png'); saving never asks the AI.
+// RECATT-A(요청 4422번): the line is made here from the files themselves ('그림 1장 · 붙여넣은 그림 11-05 16:18.png'); saving never asks the AI.
 // Pure functions only.
 import { isPictureFile } from './photo-fold-model.mjs';
 const IMAGE = /^image\//i;

@@ -42,7 +42,7 @@ import {dayCell,splitRecent} from './org-record-rows.mjs'; // ORG-기록하나�
 import {mountDayField,readOptional,colsOf,mountDayPick} from './record-day-edit.js';
 import {checkNewDay,newRecordFields} from './record-window-model.mjs'; // ORG-기록입력날짜: 새 기록 날짜 검사·서버 칸(조직보고 표 [+ 쓰기]와 같은 규칙) // RECORD-기록하나로: 기록 [수정] 칸 안 날짜 = 조직보고 표와 같은 칸
 import {word} from './brand/brand.mjs';
-import {uploadJobs,watchUploads,paintUploadLine} from './upload-progress.js'; // RECATT-A(요청 #4422): 올리는 중 줄의 막대·%·✕는 공용 올리기 표시
+import {uploadJobs,watchUploads,paintUploadLine} from './upload-progress.js'; // RECATT-A(요청 4422번): 올리는 중 줄의 막대·%·✕는 공용 올리기 표시
 import {fallbackFileLine} from './record-file-line.mjs';
 import {readBargainCases,paintBargainSection,resetBargain} from './bargaining-cases.js'; // BARGAIN ②(요청 4399번): 기록 아래 '교섭' 칸(기능 bargaining 켠 작업공간만)
 import {memosNow,loadMemos} from './memo-store.js'; // S69-95: 기록 ⋯ [메모 n]
@@ -153,7 +153,7 @@ function wdBindSwipe(box){bindRowSwipe(box,{row:'[data-wd-up],[data-basket-link]
   actions:el=>{if(el.dataset.basketLink)return el.querySelector('[data-basket-link-menu]:not(:disabled)')?{start:null,end:[EDIT,DELETE]}:null;return wdUpdates.some(u=>u.id===el.dataset.wdUp)&&!el.querySelector('[data-wd-up-edit]')?{start:null,end:[EDIT,DELETE]}:null},
   run:(key,el)=>{if(!wdOrg?.canEdit)return;const link=el.dataset.basketLink;if(link){linkRowAction(box,key==='edit'?'edit':'delete',link);return}
     const id=el.dataset.wdUp;if(!wdUpdates.some(u=>u.id===id))return;if(key==='edit')wdUpEdit(id);else if(key==='delete')void wdDelUpdate(id,el.querySelector('[data-wd-up-menu]')||el)}})}
-// RECATT-A(요청 #4422): 글 없이 파일만 넣은 기록은 올리기가 끝나야 서버에 기록이 생긴다. [넣기]를 누른 즉시 이 목록 맨 위에 '올리는 중' 줄을 그리고
+// RECATT-A(요청 4422번): 글 없이 파일만 넣은 기록은 올리기가 끝나야 서버에 기록이 생긴다. [넣기]를 누른 즉시 이 목록 맨 위에 '올리는 중' 줄을 그리고
 // (update-places.js가 알리는 kptu:record-pending), 기록이 생기면 그 줄을 같은 자리에서 실제 줄로 바꾼다(같은 노트의 실제 줄이 목록에 있으면 이 줄은 그리지 않는다).
 // 줄을 그리는 곳은 이 목록 그리기 하나이고, 올리기 막대·%·실패는 공용 올리기 표시(upload-progress.js)를 제자리에서 갱신할 뿐 다시 그리지 않는다.
 let wdPend=[];

@@ -5,7 +5,7 @@
 //   the basket update with its files in Drive, linked to this organization as a record, and its files put into this
 //   organization's 자료 (basket-file-docs.js putFilesIntoTargets — the same 자료 link as 정리함 [자료로 넣기]).
 // - Letters written → the letters are the record and the files hang on it.
-// - No letters → the record's one line is made from the files ('그림 1장 · 이름', record-file-line.mjs fallbackFileLine). RECATT-A(요청 #4422,
+// - No letters → the record's one line is made from the files ('그림 1장 · 이름', record-file-line.mjs fallbackFileLine). RECATT-A(요청 4422번,
 //   사용자 결정 "AI 한줄요약은 내가 요청할 때만"): saving never asks the server AI for a line; the AI line is made only when the person presses
 //   ⋯ [수정] › [요약 만들기]. The record's row is drawn at once as an 'uploading' row (workplace-detail.js) and becomes the real row in place.
 import { createUploadBatch, mountBasketPicker } from './basket-upload.js';
