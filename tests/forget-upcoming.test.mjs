@@ -58,14 +58,10 @@ test('홈 숫자는 같은 함수 한 곳(forgetOpenCount)에 다가오는 것�
   assert.match(read('app/home-summary.js'), /readUpcomingCount/);
   assert.match(read('app/forget-list.js'), /upcoming: upcoming\.loaded/);
 });
-test('서버 저장 칸: upcoming_done은 일정 id·날짜 표만, 제목·기기 저장 없음', () => {
-  assert.ok(prefs.KEYS.includes('upcoming_done'));
-  assert.equal(prefs.validValue('upcoming_done', ['d:abc123:2026-12-15', 'o:abc_1:2026-12-15']), true);
-  assert.equal(prefs.validValue('upcoming_done', ['d:가상 회의:2026-12-15']), false);
-  assert.equal(prefs.validValue('upcoming_done', []), false);
-  assert.equal(prefs.validValue('upcoming_done', ['x:abc:2026-12-15']), false);
-  assert.equal(prefs.validValue('upcoming_done', Array.from({length: 41}, (_, i) => `d:e${i}:2026-12-15`)), false);
+test('표시 상태는 이번 접속 메모리만(일정 id·날짜, 제목 없음), 기기 저장·AI 호출·view_prefs 새 칸 없음', () => {
   const src = read('app/forget-upcoming.js') + read('app/forget-upcoming-model.mjs');
   for (const word of ['local' + 'Storage', 'session' + 'Storage', 'indexed' + 'DB']) assert.ok(!src.includes(word), `기기 저장 낱말 없음: ${word}`);
   assert.ok(!/openai|anthropic|ai-assist/i.test(src), 'AI 호출 없음');
+  assert.ok(!prefs.KEYS.includes('upcoming_done'), 'DB 규칙 변경 없이는 서버 화면 기억 칸을 더하지 않는다');
+  assert.equal(model.doneKey('d', 'abc', '2026-12-15'), 'd:abc:2026-12-15');
 });
