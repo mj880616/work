@@ -241,3 +241,72 @@ test.describe('폰 412',()=>{
     expect(errors).toEqual([]);
   });
 });
+
+// LIBDRAG112(사용자 "업무자료에서 노트를 끌어서 이동이 안되네 / 노트에서는 됨"): 업무 자료 노트 줄도 파일 줄처럼 끌어 폴더에 놓으면
+// 그 폴더 짝 노트 폴더로 옮겨진다(메뉴 [폴더로 옮기기]와 같은 저장 — metadata.folder_id = 거울, 노트 화면도 같은 칸을 읽는다). 같은 자리·짝 없는 폴더는 놓기 거절.
+async function htmlDrag(page,from,to){
+  await page.evaluate(({from,to})=>{
+    const src=document.querySelector(from),dst=document.querySelector(to),dt=new DataTransfer(),r=dst.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+    src.dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer:dt}));
+    const over=new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:dt,clientX:x,clientY:y});dst.dispatchEvent(over);
+    window.__ndAllowed=over.defaultPrevented;window.__ndClass=dst.closest('.ft-row')?.className||dst.className;
+    dst.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt,clientX:x,clientY:y}));
+    src.dispatchEvent(new DragEvent('dragend',{bubbles:true,dataTransfer:dt}));
+  },{from,to});
+  return page.evaluate(()=>({allowed:window.__ndAllowed,cls:window.__ndClass}));
+}
+const noteSel=id=>`#documentList .lu-row[data-lu-note="${id}"]`,navSel=id=>`#libraryFolderNav [data-lu-nav="${id}"]`;
+test.describe('노트 끌어 옮기기(LIBDRAG112)',()=>{
+  test('PC 1280 마우스: 노트 줄을 나무 폴더에 놓으면 짝 노트 폴더로 · 되돌리기 · 같은 자리는 거절',async({page})=>{
+    const {errors,s}=await boot(page,1280);
+    await expect(page.locator(noteSel(N2))).toHaveAttribute('draggable','true');
+    // 맨 위(업무 메모)에 있는 노트를 다시 맨 위('자료실 전체')로 = 할 일 없음 → 거절.
+    let r=await htmlDrag(page,noteSel(N2),navSel(''));expect(r.allowed).toBe(false);
+    r=await htmlDrag(page,noteSel(N2),navSel(LA));expect(r.allowed).toBe(true);expect(r.cls).toContain('lu-drop-into');
+    await expect.poll(()=>s.notes.find(n=>n.id===N2).metadata.folder_id).toBe(NA);
+    expect(s.notes.find(n=>n.id===N2).metadata.folder).toBe('가상 A');
+    await expect(page.locator(noteSel(N2))).toHaveCount(0);
+    // 되돌리기 → 원래 자리(업무 메모 맨 위), 다시 끌어 옮긴 뒤 그 폴더에서 보인다.
+    await expect(page.locator('.kptu-notice-text')).toHaveText('노트를 옮겼어요');
+    await page.locator('.kptu-notice-undo').click();
+    await expect.poll(()=>s.notes.find(n=>n.id===N2).metadata.folder_id).toBe(NR);
+    await expect(page.locator(noteSel(N2))).toBeVisible();
+    r=await htmlDrag(page,noteSel(N2),navSel(LA));expect(r.allowed).toBe(true);
+    await expect.poll(()=>s.notes.find(n=>n.id===N2).metadata.folder_id).toBe(NA);
+    await enter(page,LA,1280);
+    expect(await rowKeys(page)).toEqual(['n:'+N1,'n:'+N2,'d:d-a1']);
+    expect(errors).toEqual([]);
+  });
+  test('PC 1280 마우스: 짝 노트 폴더가 없는 업무 자료 폴더에는 놓을 수 없다',async({page})=>{
+    const {errors,s}=await bootLibrary(page,1280,{folders:[...FOLDERS,libFolder(U(9),null,{name:'가상 짝없음',sort_order:4096})],items:ITEMS,docs:DOCS,init:{viewPrefs:{library_two:false}},before:noteServer()});
+    await page.locator('#libraryGroupBy').selectOption({label:'폴더'});
+    const r=await htmlDrag(page,noteSel(N2),navSel(U(9)));expect(r.allowed).toBe(false);
+    await page.waitForTimeout(200);
+    expect(s.noteWrites).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+  test.describe('폰 412 길게 눌러 끌기',()=>{
+    test.use({hasTouch:true});
+    test('노트 줄을 길게 눌러 폴더 머리에 놓으면 그 폴더로 옮겨진다',async({page})=>{
+      const {errors,s}=await boot(page,412);
+      const cdp=await page.context().newCDPSession(page);
+      const touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map((p,i)=>({x:p.x,y:p.y,id:i}))});
+      const center=sel=>page.locator(sel).evaluate(el=>{const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}});
+      await enter(page,LA,412);
+      await page.locator(noteSel(N1)).scrollIntoViewIfNeeded();
+      const from=await center(noteSel(N1)+' .lu-row-title');
+      await touch('touchStart',[from]);await page.waitForTimeout(700);
+      await expect(page.locator(noteSel(N1))).toHaveClass(/lu-grabbed/);
+      const headSel=`#documentList details[data-lu-node="f:${LB}"] > summary`,to=await center(headSel);
+      for(const f of [0.25,0.5,0.75,1])await touch('touchMove',[{x:from.x+(to.x-from.x)*f,y:from.y+(to.y-from.y)*f}]);
+      await expect(page.locator(headSel)).toHaveClass(/lu-drop-into/);
+      await touch('touchEnd',[]);
+      await expect.poll(()=>s.notes.find(n=>n.id===N1).metadata.folder_id).toBe(NB);
+      const lb=page.locator(`#documentList details[data-lu-node="f:${LB}"]`);
+      await page.waitForTimeout(700); // 뗀 직후 클릭은 끌기 부품이 삼킨다(suppressUntil 600ms)
+      if(await lb.getAttribute('open')===null)await enter(page,LB,412);
+      await expect(lb.locator(noteSel(N1).replace('#documentList ',''))).toBeVisible();
+      expect(errors).toEqual([]);
+    });
+  });
+});

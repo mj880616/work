@@ -76,9 +76,10 @@ export function createLibraryNotes({api, esc, workspace, render, folders, rt = g
   }
   const row = id => { const n = byNote(id); return n ? rows(folders()).docs.find(d => d.id === id) || null : null; };
   const libFolderOf = id => row(id)?.libFolderId ?? null;
-  function rowHtml(d, {picking = false} = {}) {
+  // drag: 끌 수 있는 화면이면 파일 줄과 같은 draggable 표시(마우스 HTML 끌기, library-folders.js dragFrom이 본다). LIBDRAG112.
+  function rowHtml(d, {picking = false, drag = false} = {}) {
     const raw = esc(d.title), date = esc(noteRowDate(d.updated_at));
-    return `<article class="lu-row lu-row-note${picking ? ' lu-row-picking' : ''}" role="button" tabindex="0" data-lu-note="${esc(d.id)}"><span class="lu-file-kind" data-lu-kind="note" aria-hidden="true">${iconSvg('doc', {size: 14})}</span><span class="lu-row-tag"><span class="doc-category-tag lu-note-tag">${NOTE_TAG}</span></span><h3 class="lu-row-title">${raw}</h3>${date ? `<span class="lu-row-date">${date}</span>` : ''}${rowDotsShown({touchPath: true}) ? `<button class="icon-btn lu-more-trigger" type="button" aria-label="노트 관리: ${raw}" aria-expanded="false" aria-controls="luMorePanel" data-lu-menu="${esc(d.id)}"><span class="more-dots" aria-hidden="true">⋯</span></button>` : ''}</article>`;
+    return `<article ${drag ? 'draggable="true" ' : ''}class="lu-row lu-row-note${picking ? ' lu-row-picking' : ''}" role="button" tabindex="0" data-lu-note="${esc(d.id)}"><span class="lu-file-kind" data-lu-kind="note" aria-hidden="true">${iconSvg('doc', {size: 14})}</span><span class="lu-row-tag"><span class="doc-category-tag lu-note-tag">${NOTE_TAG}</span></span><h3 class="lu-row-title">${raw}</h3>${date ? `<span class="lu-row-date">${date}</span>` : ''}${rowDotsShown({touchPath: true}) ? `<button class="icon-btn lu-more-trigger" type="button" aria-label="노트 관리: ${raw}" aria-expanded="false" aria-controls="luMorePanel" data-lu-menu="${esc(d.id)}"><span class="more-dots" aria-hidden="true">⋯</span></button>` : ''}</article>`;
   }
   const LABEL = {goto: GOTO_FOLDER_LABEL, open: MENU_WORDS.open, rename: MENU_WORDS.rename, move: MENU_WORDS.moveToFolder, view: NOTE_VIEW_LABEL, delete: MENU_WORDS.delete};
   function menuHtml(id, {goFolder = false} = {}) {
@@ -255,6 +256,13 @@ export function createLibraryNotes({api, esc, workspace, render, folders, rt = g
     }});
     return true;
   }
+  // 끌어 놓기(LIBDRAG112): 업무 자료 폴더 libFolderId(null = 맨 위 '업무 메모')에 놓을 수 있나 — 짝 노트 폴더가 있고 지금 자리와 다를 때만.
+  function canMoveTo(id, libFolderId) {
+    const n = byNote(id), m = state.mirror;
+    if (!n || gone.has(id) || !m.on) return false;
+    const target = libFolderId ? m.mirrorOf.get(libFolderId) : m.rootId;
+    return !!target && (n.metadata?.folder_id || null) !== target;
+  }
   async function move(id, anchor) {
     const d = row(id); if (!d) return;
     const {openFolderSheet} = await import('./folder-dest-sheet.js');
@@ -280,7 +288,7 @@ export function createLibraryNotes({api, esc, workspace, render, folders, rt = g
     else if (kind === 'view') void viewWorkNote(id, rt);
     else if (kind === 'delete') void remove(id);
   }
-  return {load, rows, rowHtml, menuHtml, act, open: openRead, edit: openEditor, placeRead, closeRead, reading: () => reading?.id || null, rename, remove, has: id => !!byNote(id) && !gone.has(id), libFolderOf, ready: () => ready, waiting: () => loading,
+  return {load, rows, rowHtml, menuHtml, act, open: openRead, edit: openEditor, placeRead, closeRead, reading: () => reading?.id || null, rename, remove, moveTo, canMoveTo, title: id => String(byNote(id)?.title || ''), has: id => !!byNote(id) && !gone.has(id), libFolderOf, ready: () => ready, waiting: () => loading,
     renaming: () => !!renaming};
 }
 
