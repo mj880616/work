@@ -83,13 +83,18 @@ function mrdPaintMore(editing=false){const b=document.querySelector('#mrdMore');
 // 메뉴의 주인 보고: 창 안 ⋯(#mrdMore)면 창에 뜬 보고(mrdCurrent), 창 밖 줄이면 그 줄을 누를 때 한 줄 읽은 보고(mrdOutside — 창·mrdCurrent는 건드리지 않음).
 // 항목·순서·동작은 하나다. 상자는 누른 것이 든 창 안(보고 창·그날 창), 창 밖이면 body에 둔다(row-menu.js와 같은 규칙).
 let mrdOutside=null,mrdOutsideSeq=0;
+// STAB113b: 창 밖 줄을 누른 뒤 그 보고 한 줄을 읽는 동안(mrdMenuAt)의 '열 메뉴'(mrdOutsidePending = {id, trigger}). 읽는 사이 그 줄을 그린 쪽이 다시 그리면
+// (저장 뒤 달력 다시 그리기 등) 누른 줄이 떨어지는데, 열린 메뉴와 같은 길(keepMenus → follow)로 같은 보고의 새 줄로 옮겨 그 줄에 연다(새 줄이 없으면 열지 않음).
+let mrdOutsidePending=null;
 const mrdMenuOut=trigger=>trigger&&mrdOutside?.trigger===trigger?mrdOutside:null;
 const mrdMenuMeeting=trigger=>mrdMenuOut(trigger)?.meeting||mrdCurrent;
 // MENU-자리나머지: 창 밖 줄에서 연 메뉴(mrdOutside)를, 그 줄을 그린 쪽(team.js 사업 보고 목록·달력·사진, 그날 창)이 다시 그린 뒤 같은 보고의 새 줄로 옮긴다(anchored-menu keepMenus에 넘김).
 // 메뉴 주인 판단(mrdMenuOut — trigger 동일성)이 새 줄에서도 맞도록 mrdOutside.trigger도 함께 바꾼다. 창 안 ⋯(#mrdMore)로 연 메뉴는 건드리지 않는다.
 const mrdOutsideFollower={
-  get active(){const a=mrdMoreMenu?.active;return a&&mrdMenuOut(a.trigger)?a:null},
-  follow(find){const a=mrdMoreMenu?.active,out=a&&mrdMenuOut(a.trigger);if(!out||a.trigger.isConnected)return;
+  get active(){const a=mrdMoreMenu?.active;return a&&mrdMenuOut(a.trigger)?a:mrdOutsidePending},
+  follow(find){const a=mrdMoreMenu?.active,out=a&&mrdMenuOut(a.trigger);
+    if(!out){const p=mrdOutsidePending;if(!p||p.trigger?.isConnected)return;const next=find(p.id,p.trigger);p.trigger=next?.isConnected&&next.getClientRects().length?next:null;return}
+    if(a.trigger.isConnected)return;
     mrdMoreMenu.follow((id,old)=>{const next=find(id,old);if(next&&mrdOutside===out)out.trigger=next;return next})}
 };
 function mrdEnsureMoreMenu(){
@@ -386,16 +391,19 @@ async function mrdReload(id){
 // before = [수정]으로 창을 열기 전에 부르는 쪽이 할 일(그날 창 닫기 — 그날 창 줄을 왼쪽으로 누를 때와 같은 순서). 메뉴를 열었으면 true.
 async function mrdMenuAt(id,trigger,at,{before=null}={}){
   const seq=++mrdOutsideSeq;id=String(id||'');if(!id||!trigger?.isConnected)return false;
+  const pending={id,trigger};mrdOutsidePending=pending;
+  const here=()=>seq===mrdOutsideSeq&&!!pending.trigger?.isConnected; // 다시 그려졌으면 pending.trigger = 같은 보고의 새 줄(mrdOutsideFollower.follow)
   try{
     await window.__KPTU_MEETING_ROUND_DETAIL_READY__;
     const m=(await mrdApi('/rest/v1/app_meetings?id=eq.'+encodeURIComponent(id)+'&select=*&limit=1'))?.[0];
-    if(seq!==mrdOutsideSeq||!trigger.isConnected)return false;
+    if(!here())return false;
     if(!m)throw new Error(word('사업 보고를 찾을 수 없어요.'));
     await window.KPTUMeetingJoin?.prepareMenu?.(m); // REC-한회의로잇기 PR-4: 합친 보고면 [두 보고로 되돌리기]를 그릴 수 있게 마지막 잇기 행을 읽어 둔다
-    if(seq!==mrdOutsideSeq||!trigger.isConnected)return false;
-    mrdOutside={meeting:m,trigger,before:typeof before==='function'?before:null};
+    if(!here())return false;
+    trigger=pending.trigger;mrdOutside={meeting:m,trigger,before:typeof before==='function'?before:null};
     mrdEnsureMoreMenu().open(trigger,{at});return true;
   }catch(e){if(seq===mrdOutsideSeq)notify(e.message||String(e),{error:true});return false}
+  finally{if(mrdOutsidePending===pending)mrdOutsidePending=null}
 }
 // 창 밖 메뉴 [수정]: 그때 창을 열고(왼쪽 누름과 같은 열기 길 mrdOpenMeeting) 바로 수정 면. 창을 닫으면 초점은 누른 줄로 돌아간다(그날 창 줄이면 그 창이 돌려주는 '+n').
 async function mrdOutsideEdit({meeting,trigger,before}){
