@@ -191,7 +191,7 @@ const LINK_KINDS=['basket','note'];
 let fileMods=null,fileModsRun=null;
 const loadFileMods=()=>fileModsRun||(fileModsRun=Promise.all([import('./basket-upload.js'),import('./diary-data.js'),import('./basket-data.js')]).then(([upload,diary,data])=>(fileMods={upload,diary,data})).catch(()=>{fileModsRun=null;return null}));
 const FILE_ID=/^[A-Za-z0-9_-]{1,255}$/;
-export function mountLinkSummaryEditor(host,{getRecord,getName=()=>'',isCurrent=()=>true,onUpdated=()=>{},onRemoved=()=>{},onBig=null,openRecordSheet=null},rt=window.KPTURuntime){
+export function mountLinkSummaryEditor(host,{getRecord,getName=()=>'',isCurrent=()=>true,onUpdated=()=>{},onRemoved=()=>{},onBig=null,openRecordSheet=null,addFiles=null},rt=window.KPTURuntime){
   void loadFileMods();
   const states=new Map();let epoch=0;
   const valid=(state,run,owner)=>run===epoch&&states.get(state.id)===state&&owner===scope(rt)&&isCurrent()&&host.isConnected;
@@ -217,10 +217,11 @@ export function mountLinkSummaryEditor(host,{getRecord,getName=()=>'',isCurrent=
     if(!mods||states.get(state.id)!==state||!form.isConnected)return;
     state.files=files;state.removed=new Set();state.batch=mods.upload.createUploadBatch(record.note_id,[...record.attachments]);
     const section=document.createElement('div');section.className='basket-link-files';section.dataset.linkFiles='';
-    section.innerHTML='<ul class="basket-link-files-list" data-link-files-list></ul><div data-link-files-new></div><div class="basket-link-files-add" data-link-files-picker></div>';
+    // addFiles(화면이 줄 뒤 올리기 길, update-places.js addFilesToRecord)를 받은 화면만 [📎 첨부]를 둔다(이 부품이 update-places를 부르면 불러오기 고리가 생긴다).
+    section.innerHTML=`<ul class="basket-link-files-list" data-link-files-list></ul>${addFiles?'<div data-link-files-new></div><div class="basket-link-files-add" data-link-files-picker></div>':''}`;
     form.querySelector('[data-link-summary-status]').before(section);
-    state.picker=mods.upload.mountBasketPicker(section.querySelector('[data-link-files-picker]'),{id:`blf-${state.id}`,filesHost:section.querySelector('[data-link-files-new]'),dropTarget:form,pasteTarget:form.querySelector('textarea'),getBatch:()=>state.batch,isBusy:()=>state.busy,isActive:()=>isCurrent()&&states.get(state.id)===state,onError:message=>{const status=form.querySelector('[data-link-summary-status]');if(status)status.textContent=message;},onChange:()=>{}});
-    state.picker.render();paintFiles(state,form);
+    if(addFiles)state.picker=mods.upload.mountBasketPicker(section.querySelector('[data-link-files-picker]'),{id:`blf-${state.id}`,filesHost:section.querySelector('[data-link-files-new]'),dropTarget:form,pasteTarget:form.querySelector('textarea'),getBatch:()=>state.batch,isBusy:()=>state.busy,isActive:()=>isCurrent()&&states.get(state.id)===state,onError:message=>{const status=form.querySelector('[data-link-summary-status]');if(status)status.textContent=message;},onChange:()=>{}});
+    state.picker?.render();paintFiles(state,form);
   }
   function paintFiles(state,form){
     const list=form.querySelector('[data-link-files-list]');if(!list)return;
@@ -309,7 +310,7 @@ export function mountLinkSummaryEditor(host,{getRecord,getName=()=>'',isCurrent=
       const fresh=(await readLinkRecords({linkId:state.id,noteKinds:LINK_KINDS,withFiles:true},rt))[0];if(!valid(state,run,owner)){invalidate();return;}
       if(!fresh){status.textContent=SUMMARY_ERROR_TEXT.NOT_FOUND;state.needsReview=true;invalidate();return;}
       // 더한 파일은 저장 뒤 뒤에서 올린다(기록 입력칸과 같은 뒤 올리기 길). 끝나면 목록이 저절로 다시 읽힌다.
-      if(adding.length){try{(await import('./update-places.js')).addFilesToRecord({noteId:state.noteId,places:state.place?[state.place]:[],batch:state.batch,where:`${getName()||'기록'} 기록`},rt);}catch(error){status.textContent=error?.message||'파일을 올리지 못했어요.';await onUpdated(fresh);invalidate();return;}}
+      if(adding.length&&addFiles){try{await addFiles({noteId:state.noteId,places:state.place?[state.place]:[],batch:state.batch,where:`${getName()||'기록'} 기록`});}catch(error){status.textContent=error?.message||'파일을 올리지 못했어요.';await onUpdated(fresh);invalidate();return;}}
       await onUpdated(fresh);if(!valid(state,run,owner)){invalidate();return;}
       states.delete(state.id);form.remove();window.dispatchEvent(new Event('kptu:basket-links-changed'));
     }catch{
