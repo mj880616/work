@@ -166,7 +166,7 @@ async function wdRefreshLinks(){const id=wdTargetId,epoch=wdEpoch;if(!id)return;
 // 파일은 자료실(Drive)에 하나뿐이고 여기는 붙어 있다는 표시만이다. 줄 ⋯ 의 [조직에서 빼기]는 붙임만 풀고 자료·파일은 그대로 둔다.
 const WD_DOC_ROWS=5;
 // WORKNOTE PR-4: 자료 칸 = 이 조직 자료 + 업무 메모 노트(확정 연결 + 조직 짝 폴더 거울 안). 둘을 다 받은 뒤 한 번에 그린다. 노트 읽기가 실패하면 노트 없이.
-function wdReadPlace(id){return Promise.all([wdReadDocs(id),readPlaceWorkNotes(wdApi,wdWorkspace,{organizationId:id}).catch(()=>[])]).then(([docs,notes])=>({docs,notes}))}
+function wdReadPlace(id){return Promise.all([wdReadDocs(id),Promise.resolve().then(()=>readPlaceWorkNotes(wdApi,wdWorkspace,{organizationId:id})).catch(()=>[])]).then(([docs,notes])=>({docs,notes:Array.isArray(notes)?notes:[]}))}
 function wdReadDocs(id){return readRecordPages(`/rest/v1/app_documents?organization_id=eq.${encodeURIComponent(id)}&workspace_id=eq.${encodeURIComponent(wdWorkspace)}&select=id,title,file_name,mime_type,file_id,category,document_date,drive_url,created_at&order=document_date.desc.nullslast,created_at.desc,id.asc`,wdRecordRt)}
 function wdDocRow(x,can){const fa={name:x.file_name||x.title||'',mime:x.mime_type||'',documentId:x.file_id?x.id:'',driveId:x.file_id||'',driveUrl:x.drive_url||''},title=x.title||x.file_name||'파일',href=httpUrl(x.drive_url),rn=can&&x.file_id&&x.file_name&&(title===x.file_name||title===splitFileName(x.file_name).base)?{target:'document',id:x.id,driveId:x.file_id,name:x.file_name}:null,main=`<b${renameHostAttrs(rn)}>${wdE(title)}</b><small>${docKindHtml(x)}${categoryTag(x.category)}${x.document_date?' '+wdE(x.document_date):''}</small>`;return `<div class="wd-doc-row" data-wd-doc="${wdE(x.id)}" data-fr-row>${href?`<a class="wd-doc-main" href="${wdE(href)}" target="_blank" rel="noopener noreferrer"${fileAttrs(fa,{press:true})}>${main}</a>`:`<div class="wd-doc-main">${main}</div>`}${can?wdDocMenu(x,fa,rn,title):''}</div>`}
 const wdDocFile=x=>({name:x.file_name||x.title||'',mime:x.mime_type||'',documentId:x.file_id?x.id:'',driveId:x.file_id||'',driveUrl:x.drive_url||''});
@@ -187,7 +187,7 @@ function wdRenderDocs(){
   if(kinds){kinds.hidden=wdDocsError||!wdDocs.length;if(!kinds.hidden)wdDocKind=renderKindPick(kinds,{names,docs:rest,photos:pictures.length,value:wdDocKind,controls:'wdDocBody',onPick:wdPickDocKind})}
   const pick=kindPickState(names,wdDocKind),wdDocPhotos=pick.photos&&pictures.length>0,hidden=hiddenCategories(names,pick.off,pick.sub);
   // WORKNOTE PR-4: 노트는 '종류 전체'일 때만 파일과 날짜로 섞어(최근 5개), 개수·[전체 N개]는 파일 + 노트.
-  const can=!!wdOrg?.canEdit,shown=mixByDate(rest.filter(x=>!hidden.has(categoryOf(x.category))),wdDocKind===KIND_ALL?wdNotes:[]),rows=shown.slice(0,WD_DOC_ROWS),total=wdDocs.length+wdNotes.length,count=document.querySelector('#wdDocs [data-wd-doc-count]');
+  const can=!!wdOrg?.canEdit,kept=rest.filter(x=>!hidden.has(categoryOf(x.category))),shown=wdNotes.length&&wdDocKind===KIND_ALL?mixByDate(kept,wdNotes):kept,rows=shown.slice(0,WD_DOC_ROWS),total=wdDocs.length+wdNotes.length,count=document.querySelector('#wdDocs [data-wd-doc-count]');
   if(count){count.textContent=wdDocsError?'':total;count.hidden=wdDocsError}
   const add=document.querySelector('#wdDocAdd');if(add)add.hidden=!can;
   if(wdDocsError){box.innerHTML='<div class="status error" role="status">자료를 불러오지 못했어요. <button type="button" data-wd-doc-retry>다시</button></div>';return}
