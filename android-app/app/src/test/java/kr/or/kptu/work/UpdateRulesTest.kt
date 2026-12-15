@@ -22,6 +22,13 @@ class UpdateRulesTest {
     private fun releaseJson(tag: String, url: String, size: Long = 7_930_188, draft: Boolean = false, pre: Boolean = false, digest: String = "sha256:$sha") =
         """{"tag_name":"$tag","draft":$draft,"prerelease":$pre,"assets":[{"name":"x.apk","size":$size,"digest":"$digest","browser_download_url":"$url"}]}"""
 
+    // UPDKEEP(0.5.54): 앱 새 판 설치는 앱이 뒤에 30분 머문 뒤에만(웹 화면 새 판 바꾸기와 같은 30분). 잠깐 다녀오면 앱이 닫히지 않는다.
+    @Test fun 뒤에_머문_뒤_설치는_30분() {
+        assertEquals(30L, UpdateRules.BACKGROUND_DELAY_MIN)
+        // 시험은 android-app/app에서 돈다(위 MainActivity 읽기와 같은 자리). 저장소 맨 위 app/ 은 두 칸 위.
+        assertTrue(File("../../app/version-notice.js").readText().contains("AWAY_SWAP_MS=30*60*1000"))
+    }
+
     // ── 허용 주소 ──
 
     @Test fun 릴리스_고르기_우리_저장소_phone_app_자산만() {

@@ -329,38 +329,61 @@ async function stays(page){
   await page.waitForTimeout(400);
   expect(await page.evaluate(()=>window.__updSame===true)).toBe(true);
 }
-test('UPD1: new version seen while in use keeps the line; leaving the screen with nothing unsaved swaps to it',async({page})=>{
-  await boot(page);await response(page,current+1);await visible(page);await expect(notice(page)).toBeVisible();
+// UPDKEEP(2026-12-15 사용자 결정 '오래 떠났을 때만 바꾸기'): 떠나는 순간에는 바꾸지 않고, 돌아왔을 때 30분 이상 숨어 있었으면 바꾼다.
+// 가짜 시계(page.clock)로 숨어 있던 시간을 보낸다. 떠나는 순간 다시 읽기가 없는지도 여기서 본다.
+const LONG_AWAY=31*60*1000,SHORT_AWAY=29*60*1000;
+async function leaveFor(page,ms){
+  await setShown(page,'hidden');await stays(page);
+  await advance(page,ms);
+}
+test('UPDKEEP: new version seen while in use keeps the line; leaving does not swap; coming back after 31 minutes swaps',async({page})=>{
+  await boot(page);await page.clock.install();await response(page,current+1);await visible(page);await expect(notice(page)).toBeVisible();
   await stays(page);
-  const reloaded=page.waitForEvent('load');await setShown(page,'hidden');await reloaded;
-});
-test('UPD1: coming back to the screen with nothing unsaved swaps at once',async({page})=>{
-  await boot(page);await page.clock.install();
-  await response(page,current);await setShown(page,'hidden');await stays(page);
-  await advance(page,CHECK_GAP);await response(page,current+1);
+  await leaveFor(page,LONG_AWAY);
   const reloaded=page.waitForEvent('load');await setShown(page,'visible');await reloaded;
 });
-test('UPD1: unsaved input blocks the automatic swap without asking; after it is cleared leaving swaps',async({page})=>{
-  await boot(page);await response(page,current+1);await visible(page);await expect(notice(page)).toBeVisible();
+test('UPDKEEP: coming back after 29 minutes keeps the screen as it was',async({page})=>{
+  await boot(page);await page.clock.install();await response(page,current+1);await visible(page);await expect(notice(page)).toBeVisible();
+  await leaveFor(page,SHORT_AWAY);
+  await setShown(page,'visible');await stays(page);
+  await expect(notice(page)).toBeVisible();
+  // 다시 떠났다 오래 있다 돌아오면 그때 바뀐다(숨은 시각은 떠날 때마다 새로 잰다).
+  await leaveFor(page,LONG_AWAY);
+  const reloaded=page.waitForEvent('load');await setShown(page,'visible');await reloaded;
+});
+test('UPDKEEP: a short trip away twice does not add up to a long one',async({page})=>{
+  await boot(page);await page.clock.install();await response(page,current+1);await visible(page);await expect(notice(page)).toBeVisible();
+  await leaveFor(page,20*60*1000);await setShown(page,'visible');await stays(page);
+  await advance(page,20*60*1000);
+  await leaveFor(page,20*60*1000);await setShown(page,'visible');await stays(page);
+});
+test('UPD1: coming back after a long time with nothing unsaved swaps at once',async({page})=>{
+  await boot(page);await page.clock.install();
+  await response(page,current);await leaveFor(page,LONG_AWAY);await response(page,current+1);
+  const reloaded=page.waitForEvent('load');await setShown(page,'visible');await reloaded;
+});
+test('UPD1: unsaved input blocks the automatic swap without asking even after 31 minutes; after it is cleared a long trip swaps',async({page})=>{
+  await boot(page);await page.clock.install();await response(page,current+1);await visible(page);await expect(notice(page)).toBeVisible();
   await page.locator('#newEventBtn').click();
   const field=page.locator('#eventTitle');await field.fill('Unsaved QA');await field.blur();
   const dialogs=[];page.on('dialog',d=>{dialogs.push(d.message());return d.dismiss()});
-  await setShown(page,'hidden');await stays(page);await setShown(page,'visible');await stays(page);
+  await leaveFor(page,LONG_AWAY);await setShown(page,'visible');await stays(page);
   await expect(field).toHaveValue('Unsaved QA');await expect(page.locator('.kptu-ask')).toHaveCount(0);expect(dialogs).toEqual([]);
   await field.fill('');await field.blur();
-  const reloaded=page.waitForEvent('load');await setShown(page,'hidden');await reloaded;
+  await leaveFor(page,LONG_AWAY);
+  const reloaded=page.waitForEvent('load');await setShown(page,'visible');await reloaded;
 });
 test('UPD1: unsaved project draft blocks the automatic swap without a confirm window',async({page})=>{
-  await boot(page);await response(page,current+1);await visible(page);await expect(notice(page)).toBeVisible();await openProject(page);
+  await boot(page);await page.clock.install();await response(page,current+1);await visible(page);await expect(notice(page)).toBeVisible();await openProject(page);
   const input=await editLinkSummary(page);await input.fill('QA record');await input.blur();
   const dialogs=[];page.on('dialog',d=>{dialogs.push(d.message());return d.dismiss()});
-  await setShown(page,'hidden');await stays(page);
+  await leaveFor(page,LONG_AWAY);await setShown(page,'visible');await stays(page);
   expect(dialogs).toEqual([]);expect(await input.inputValue()).toBe('QA record');
 });
 
 // UPD2(2026-12-09 사용자 결정 A안 확정): 저절로 바꾸기는 운영자가 아닌 이용자에게도 켠다. 이용자에게는 줄이 없다(2026-11-15 결정 유지).
 // 이용자는 '운영자 아님' 답을 한 번 받으면 서버 허용 표를 다시 묻지 않고, 새 판을 안 뒤에는 index.html도 더 받지 않는다.
-test('UPD2: a non-operator user gets no line but leaving the screen swaps to the new version',async({page})=>{
+test('UPD2: a non-operator user gets no line but coming back after a long time swaps to the new version',async({page})=>{
   const featureCalls={n:0};
   await boot(page,{operator:false,featureCalls});await page.clock.install();
   const asked=featureCalls.n;
@@ -372,33 +395,34 @@ test('UPD2: a non-operator user gets no line but leaving the screen swaps to the
   await stays(page);
   expect(await page.evaluate(()=>window.__versionChecks.started)).toBe(started);
   expect(featureCalls.n).toBe(asked);
-  const reloaded=page.waitForEvent('load');await setShown(page,'hidden');await reloaded;
+  await leaveFor(page,LONG_AWAY);
+  const reloaded=page.waitForEvent('load');await setShown(page,'visible');await reloaded;
 });
-test('UPD2: a non-operator user coming back to the screen swaps at once',async({page})=>{
+test('UPD2: a non-operator user coming back after a long time swaps at once',async({page})=>{
   await boot(page,{operator:false});await page.clock.install();
-  await response(page,current);await setShown(page,'hidden');await stays(page);
-  await advance(page,CHECK_GAP);await response(page,current+1);
+  await response(page,current);await leaveFor(page,LONG_AWAY);await response(page,current+1);
   const reloaded=page.waitForEvent('load');await setShown(page,'visible');await reloaded;
   await expect(notice(page)).toHaveCount(0);
 });
 test('UPD2: a non-operator user writing in a dialog keeps the old version without a question',async({page})=>{
-  await boot(page,{operator:false});await response(page,current+1);await visible(page);await settled(page);
+  await boot(page,{operator:false});await page.clock.install();await response(page,current+1);await visible(page);await settled(page);
   await page.locator('#newEventBtn').click();
   const field=page.locator('#eventTitle');await field.fill('Unsaved QA');await field.blur();
   const dialogs=[];page.on('dialog',d=>{dialogs.push(d.message());return d.dismiss()});
-  await setShown(page,'hidden');await stays(page);await setShown(page,'visible');await stays(page);
+  await leaveFor(page,LONG_AWAY);await setShown(page,'visible');await stays(page);
   await expect(field).toHaveValue('Unsaved QA');await expect(page.locator('.kptu-ask')).toHaveCount(0);expect(dialogs).toEqual([]);
   await expect(notice(page)).toHaveCount(0);
 });
 // 창 밖 화면 안 글칸(업무일지 줄·주간 보고 칸·기록 창처럼 화면이 따로 알리지 않는 곳)도 저절로 바꾸기에서는 쓰던 것으로 본다.
 // 시험용 글칸 하나를 화면에 붙여 같은 추적을 본다(고르기 칸·찾기 칸은 세지 않는다).
 test('UPD2: unsaved text in an on-screen field outside dialogs blocks the automatic swap',async({page})=>{
-  await boot(page,{operator:false});await response(page,current+1);await visible(page);await settled(page);
+  await boot(page,{operator:false});await page.clock.install();await response(page,current+1);await visible(page);await settled(page);
   await page.evaluate(()=>{for(const [id,html] of [['updLine','<textarea id="updLine" aria-label="QA line"></textarea>'],['updFind','<input id="updFind" type="search" aria-label="QA find">']]){const box=document.createElement('div');box.innerHTML=html;document.querySelector('#calendarView').prepend(box.firstChild)}});
   await page.locator('#updFind').fill('find');await page.locator('#updFind').blur();
   await page.locator('#updLine').fill('Unsaved line');await page.locator('#updLine').blur();
-  await setShown(page,'hidden');await stays(page);await setShown(page,'visible');await stays(page);
+  await leaveFor(page,LONG_AWAY);await setShown(page,'visible');await stays(page);
   await expect(page.locator('#updLine')).toHaveValue('Unsaved line');
   await page.locator('#updLine').fill('');await page.locator('#updLine').blur();
-  const reloaded=page.waitForEvent('load');await setShown(page,'hidden');await reloaded;
+  await leaveFor(page,LONG_AWAY);
+  const reloaded=page.waitForEvent('load');await setShown(page,'visible');await reloaded;
 });
