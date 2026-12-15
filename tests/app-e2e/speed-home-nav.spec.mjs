@@ -35,7 +35,13 @@ async function mock(page, state) {
     if (path === '/rest/v1/rpc/app_lock_read' && state.appLock) return ok({has_pin: true, features: ['app'], relock: '5m', left: 5, blocked_until: null});
     if (path === '/rest/v1/rpc/app_lock_note_folders' && state.appLock) return ok({folders: []});
     if (path.startsWith('/rest/v1/rpc/')) return ok(null);
-    if (path.startsWith('/rest/v1/')) return ok([]);
+    if (path === '/rest/v1/app_documents' && state.release) { state.docsAsked = true; state.release(); }
+    if (path === '/rest/v1/app_spaces' && state.holdSpaces) {
+      // 프로젝트 목록 응답을 붙들어 둔다: 자료 읽기가 이것을 기다리면 5초 동안 오지 않는다(시간이 아니라 '붙든 동안 왔나'로 본다).
+      await new Promise(r => { state.release = r; setTimeout(r, 5000); });
+      state.holdSpaces = false;
+    }
+    if (path.startsWith('/rest/v1/')) { if (state.restDelay) await new Promise(r => setTimeout(r, state.restDelay)); return ok([]); }
     return ok({});
   });
 }
@@ -107,4 +113,59 @@ test('with the whole app locked, home sends no Google read before the PIN', asyn
   await expect(page.locator('#lockView .lk-pad .lk-title')).toHaveText('앱 잠김', {timeout: 20000});
   await page.waitForTimeout(800);
   expect(seen.filter(x => x !== 'journal.js')).toEqual([]);
+});
+
+// SPEED117 ③(요청 4488 "하단 메뉴 이동할 때 다 로딩이 느려"): 메뉴 첫 열기의 줄 서기·같은 읽기 두 번을 센다.
+function restLog(page) {
+  const rows = [];
+  page.on('request', req => { const u = new URL(req.url()); if (u.origin === SPEED_SB && u.pathname.startsWith('/rest/v1/') && req.method() === 'GET') rows.push({table: u.pathname.slice(9), url: req.url(), start: Date.now(), end: Infinity, req}); });
+  page.on('requestfinished', req => { const row = rows.find(r => r.req === req); if (row) row.end = Date.now(); });
+  return rows;
+}
+const tap = (page, name) => page.evaluate(name => [...document.querySelectorAll('.mobile-tabs button')].find(b => b.textContent.trim() === name).click(), name);
+
+test('files first open: the document reads do not wait for the project list, and are not sent twice', async ({page}) => {
+  await page.setViewportSize({width: 412, height: 860});
+  const state = {events: 0, tasks: 0};
+  await mock(page, state);
+  await openSignedIn(page, APP);
+  await homeLines(page);
+  state.restDelay = 300; state.holdSpaces = true; state.docsAsked = false;
+  const rows = restLog(page);
+  await tap(page, '파일');
+  await expect(page.locator('#libraryView')).toBeVisible();
+  await page.waitForTimeout(1200);
+  const docs = rows.filter(r => r.table === 'app_documents');
+  // 직렬 단계: 자료 읽기가 프로젝트 목록 응답을 기다리지 않고 떠난다(목록 응답을 붙든 동안 자료 읽기가 왔다).
+  expect(state.docsAsked).toBe(true);
+  // 요청 수: 첫 열기에 자료·폴더 목록을 한 번만 읽는다(들어오기 새로 고침이 같은 읽기를 다시 보내지 않음).
+  expect(docs.length).toBe(1);
+  expect(rows.filter(r => r.table === 'app_library_folders').length).toBe(1);
+  // 두 번째 들어오기는 뒤에서 새로 읽는다(옛 자료는 그대로 보임).
+  await tap(page, '홈');
+  await expect(page.locator('#homeView')).toBeVisible();
+  await tap(page, '파일');
+  await expect(page.locator('#libraryView')).toBeVisible();
+  await expect.poll(() => rows.filter(r => r.table === 'app_documents').length).toBeGreaterThanOrEqual(2);
+});
+
+test('notes first open reads its lists once', async ({page}) => {
+  await page.setViewportSize({width: 412, height: 860});
+  const state = {events: 0, tasks: 0};
+  await mock(page, state);
+  await openSignedIn(page, APP);
+  await homeLines(page);
+  state.restDelay = 300;
+  const rows = restLog(page);
+  await tap(page, '노트');
+  await expect(page.locator('#basketView')).toBeVisible();
+  await page.waitForTimeout(1200);
+  const basket = rows.filter(r => r.table === 'app_notes' && r.url.includes('kind=eq.basket'));
+  expect(basket.length).toBe(1);
+  // 잊지 말기·가족 알림 줄 읽기도 첫 열기에 한 번씩(모듈이 막 읽은 것을 들어오기가 다시 보내지 않음).
+  for (const mark of ['family_list', 'work_list']) expect(rows.filter(r => r.table === 'app_notes' && r.url.includes(mark)).length, mark).toBe(1);
+  await tap(page, '홈');
+  await expect(page.locator('#homeView')).toBeVisible();
+  await tap(page, '노트');
+  await expect.poll(() => rows.filter(r => r.table === 'app_notes' && r.url.includes('kind=eq.basket')).length).toBeGreaterThanOrEqual(2);
 });

@@ -1401,11 +1401,13 @@ window.KPTURouter.on('basket', detail => {
   if (busy || noteDocs.isBusy() || noteDocs.hasDraft()) { window.KPTURouter.setSub('basket', paneSub(), {replace:true}); return; }
   const noteSide = detail?.sub === 'note' || wantedKind === 'note' || !!wantedDoc;
   noteDocs.close({focus:false,force:true}); showKind('memo',{address:false});
+  // SPEED117(요청 4488): 첫 열기(모듈이 불러올 때 막 읽음) 바로 뒤의 이 들어오기는 같은 읽기를 다시 보내지 않는다(KPTUViewLoader.justLoaded).
+  const fresh = !!window.KPTUViewLoader?.justLoaded?.('basket');
   // FORGET-원문열기·뒤로가기: coming back by Back (from a source opened on another screen) — the router gives the scroll position back.
-  void forget.refresh(); void refreshFamRemind();
+  if (!fresh) { void forget.refresh(); void refreshFamRemind(); }
   // Keep the same editor and its unsaved text when returning from another view.
   if (dirty() || manualDraft()) { openNoteLayer({adoptOnly:true}); return; }
-  closeDetail({focus:false}); if (wanted) requestedNote = wanted; renderList(); void refresh();
+  closeDetail({focus:false}); if (wanted) requestedNote = wanted; renderList(); if (!fresh || wanted) void refresh();
   // BASKET-정리함한화면: the old '챙길 것' address opens the one screen at that box (the address drops the old side).
   if (detail?.sub === 'todo' && !noteSide) { window.KPTURouter.setSub('basket', null, {replace:true}); requestAnimationFrame(showTodoBox); }
   // V93-FT1: 옛 [자료 요약] 줄·?view=brief로 노트 '자료 요약' 폴더를 열던 길은 없앴다(그 주소는 [파일] 화면).
