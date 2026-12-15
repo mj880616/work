@@ -73,19 +73,6 @@
   }
   // 로그인 확인 뒤: 다음 묶음(앱 바탕·사업 공간 확인 — 로그인한 누구나 받는 것)은 첫 묶음과 함께 받아만 둔다.
   // 화면 기능 모듈(view-loader·창 그릇 등)은 사업 공간 소유자로 확인된 뒤에만 받는다(비구성원은 거절 화면만, nonmember-access 시험).
-  // SPEED117(요청 4488): 잠금 설정 읽기(내 것만 — 잠금 화면이 떠 있어도 허락된 읽기)를 로그인 확인 직후 시작한다. 아래 첫 화면 잠금 확인이 이 결과를 쓴다.
-  // 홈 오늘 [하루]로 시작하고 앱 전체가 잠기지 않았으면 구글 일정·할 일 읽기를 바로 보내 둔다(home-first-reads.mjs 한 곳의 주소).
-  // 전에는 홈 프로그램을 받고 실행한 뒤에야 물어, 구글 지연(약 1초)이 화면이 보인 뒤에 그대로 더해졌다. 업무일지가 같은 주소를 처음 물을 때
-  // 이 결과를 받아 쓰고(KPTURuntime.prefetch — 메모리만, 한 번), 그리는 것은 지금처럼 작업공간·잠금 확인 뒤 업무일지가 한다. 기다리지 않는다.
-  // 앱 전체 잠금이 켜져 있거나 잠금 설정을 못 읽었으면 보내지 않는다(잠긴 동안 자료를 받지 않는다 — app-lock-whole 시험).
-  const earlyLock=import('./feature-lock.js').then(m=>{void m.ready();return m});
-  Promise.all([earlyLock,import('./home-first-reads.mjs')]).then(async([lock,reads])=>{
-    const paths=reads.homeFirstReadPaths(location.search);
-    if(!paths.length)return;
-    await lock.ready();
-    if(lock.appLocked())return;
-    for(const path of paths)window.KPTURuntime.prefetch?.(path);
-  }).catch(err=>console.warn('home first reads',err?.name||'Error'));
   preload(/*static-chain*/['./action-labels.js','./topbar-actions.js','./context-menu.js','./select-menu.js','./date-field.js','./team.js']);
 
   const bootSession=window.KPTURuntime.session.read();
@@ -157,6 +144,20 @@
   // S67-62: 같은 때 서버 기능 목록(app_my_features, GET 읽기)도 한 번 읽는다 — 바탕 낱말 묶음(운영자 허용 표 'nojo_words' 등,
   // app/brand/custom-words-model.mjs)을 첫 그리기 전에 알기 위해. 둘은 따로 실패한다(못 읽으면 그쪽만 없음). 값: {custom_words, features}.
   // 이 답은 my-features.js가 같은 사람의 첫 물음에 그대로 쓴다(window.__KPTU_BOOT_FEATURES__, 같은 주소를 두 번 묻지 않음).
+  // SPEED117(요청 4488): 소속이 확인되면(위 소속 확인 — 소속 없는 사람에게는 아무것도 더 묻지 않는다) 잠금 설정 읽기(내 것만 — 잠금 화면이 떠 있어도
+  // 허락된 읽기)를 바로 시작한다. 아래 첫 화면 잠금 확인이 이 결과를 쓴다. 홈 오늘 [하루]로 시작하고 앱 전체가 잠기지 않았으면 구글 일정·할 일 읽기를
+  // 바로 보내 둔다(home-first-reads.mjs 한 곳의 주소). 전에는 홈 프로그램을 받고 실행한 뒤에야 물어, 구글 지연(약 1초)이 화면이 보인 뒤에 그대로 더해졌다.
+  // 업무일지가 같은 주소를 처음 물을 때 이 결과를 받아 쓰고(KPTURuntime.prefetch — 메모리만), 그리는 것은 지금처럼 작업공간·잠금 확인 뒤 업무일지가 한다.
+  // 앱 전체 잠금이 켜져 있거나 잠금 설정을 못 읽었으면 보내지 않는다(잠긴 동안 자료를 받지 않는다 — app-lock-whole 시험). 기다리지 않는다.
+  const earlyLock=Promise.resolve(window.__KPTU_BOOT_MEMBERSHIP_PROMISE__).then(member=>member?.ok&&Array.isArray(member.rows)&&member.rows.length===1
+    ?import('./feature-lock.js').then(m=>{void m.ready();return m}):null).catch(()=>null);
+  Promise.all([earlyLock,import('./home-first-reads.mjs')]).then(async([lock,reads])=>{
+    const paths=reads.homeFirstReadPaths(location.search);
+    if(!lock||!paths.length)return;
+    await lock.ready();
+    if(lock.appLocked())return;
+    for(const path of paths)window.KPTURuntime.prefetch?.(path);
+  }).catch(err=>console.warn('home first reads',err?.name||'Error'));
   const BOOT_WORDS_MS=15000; // 소속 확인과 같은 기다림(runtime-client.js 기본 15초)
   window.__KPTU_CUSTOM_WORDS__=bootUserId&&window.__KPTU_BOOT_MEMBERSHIP_PROMISE__?Promise.race([
     window.__KPTU_BOOT_MEMBERSHIP_PROMISE__.then(member=>member?.ok&&Array.isArray(member.rows)&&member.rows.length===1&&member.rows[0]?.role==='owner'
@@ -217,8 +218,8 @@
     // ORG-사본자동갱신: 저장 뒤 Drive 읽기용 사본 자동 갱신(화면 표시 없음).
     import('./drive-summary.js').catch(err=>console.warn('drive summary refresh load failed',err?.name||'Error')),
     // S69-08: 잠금 설정 읽기를 보기 설정과 함께 시작한다(아래 앱 잠금 확인이 기다리는 시간을 줄임). 기다리지는 않는다.
-    // SPEED117: 위에서 로그인 확인 직후 시작한 잠금 설정 읽기를 그대로 쓴다(다 읽었으면 다시 읽지 않음, 못 읽었으면 다시 읽음).
-    earlyLock.then(m=>{void m.ready()})
+    // SPEED117: 위에서 소속 확인 직후 시작한 잠금 설정 읽기를 그대로 쓴다(다 읽었으면 다시 읽지 않음, 못 읽었으면 다시 읽음).
+    earlyLock.then(m=>m||import('./feature-lock.js')).then(m=>{void m.ready()})
   ]);
   const savedTheme=viewPrefs?.get('theme');
   if(savedTheme){document.documentElement.setAttribute('data-theme',savedTheme);window.dispatchEvent(new CustomEvent('kptu:theme-applied'))}
