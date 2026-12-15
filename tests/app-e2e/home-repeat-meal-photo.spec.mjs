@@ -265,8 +265,10 @@ for (const [width, height] of [[360, 800], [412, 915], [1280, 900]]) {
     for (const k of ['g0', 'g1', 'g2', 'g3']) {
       const input = form.locator(`[data-hv-f="${k}"]`);
       await input.fill('9999');
-      const fit = await input.evaluate(el => ({ over: el.scrollWidth - el.clientWidth, pad: parseFloat(getComputedStyle(el).paddingLeft) + parseFloat(getComputedStyle(el).paddingRight), w: el.getBoundingClientRect().width }));
-      expect(fit.over).toBeLessThanOrEqual(0); // 글자가 칸 밖으로 넘쳐 잘리지 않음
+      // 글자 폭(칸 글꼴로 잰 값)이 칸 안쪽 폭(테두리·안쪽 여백 뺀)보다 좁다 = 잘리지 않음. 오른쪽 맞춤 칸은 scrollWidth가 반 픽셀 반올림으로 1 커질 수 있어 글자 폭을 직접 잰다.
+      const fit = await input.evaluate(el => { const cs = getComputedStyle(el), c = document.createElement('canvas').getContext('2d'); c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        const inner = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); return { text: c.measureText(el.value).width, inner }; });
+      expect(fit.text).toBeLessThan(fit.inner); // 글자가 칸 밖으로 넘쳐 잘리지 않음
       const row = await input.evaluate(el => { const lab = el.closest('label'); const r = el.getBoundingClientRect(); return [...lab.children].map(c => { const b = c.getBoundingClientRect(); return { tag: c.tagName, text: c.textContent, mid: Math.round(b.top + b.height / 2), left: Math.round(b.left) }; }).concat([{ tag: 'self', mid: Math.round(r.top + r.height / 2) }]); });
       const mids = new Set(row.map(x => x.mid)); // 이름표·칸·단위가 한 줄(가운데 높이 같음)
       expect(Math.max(...mids) - Math.min(...mids)).toBeLessThanOrEqual(1);

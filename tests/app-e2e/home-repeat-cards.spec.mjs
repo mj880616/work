@@ -215,6 +215,7 @@ test('412: 설정 — 근력 주 n회 − +, 독서 매일 ↔ 주 몇 번, 걸�
   await expect(box.locator('.hv-ed-step b')).toHaveText('2');
   await expect(box.locator('[data-hv-step="-1"]')).toBeFocused();
   await box.locator('[data-hv-ed-save]').click();
+  await expect(sheet.locator('[data-repeat-edit-box]')).toHaveCount(0); // 저장이 끝나 세부로 돌아온 뒤 다음 단계(설정 화면에는 ‹ 습관이 없다)
   await expect.poll(() => patches().length).toBe(1);
   expect(patches()[0].body).toMatchObject({ name: '웨이트', cadence: 'weekly_n', per_week: 2 });
   await expect(sheet.locator('[data-repeat-item="w"] .hv-detail-head .hv-c-name')).toHaveText('웨이트'); // 저장하면 세부로
@@ -224,6 +225,7 @@ test('412: 설정 — 근력 주 n회 − +, 독서 매일 ↔ 주 몇 번, 걸�
   await box.locator('[data-hv-cad="daily"]').click();
   await expect(box.locator('.hv-ed-step')).toHaveCount(0);
   await box.locator('[data-hv-ed-save]').click();
+  await expect(sheet.locator('[data-repeat-edit-box]')).toHaveCount(0); // 저장이 끝나 세부로 돌아온 뒤 다음 단계(설정 화면에는 ‹ 습관이 없다)
   await expect.poll(() => patches().length).toBe(2);
   expect(patches()[1].body).toMatchObject({ cadence: 'daily', per_week: null });
   // 걸음 하루 목표 8000 → 10000
@@ -231,6 +233,7 @@ test('412: 설정 — 근력 주 n회 − +, 독서 매일 ↔ 주 몇 번, 걸�
   await expect(box.locator('[data-hv-f="goal"]')).toHaveValue('8000');
   await box.locator('[data-hv-f="goal"]').fill('10000');
   await box.locator('[data-hv-ed-save]').click();
+  await expect(sheet.locator('[data-repeat-edit-box]')).toHaveCount(0); // 저장이 끝나 세부로 돌아온 뒤 다음 단계(설정 화면에는 ‹ 습관이 없다)
   await expect.poll(() => patches().length).toBe(3);
   expect(patches()[2].body.fields).toEqual({ number_unit: '보', goal: { num: 10000 } });
   // 취소: 아무것도 안 바뀜
