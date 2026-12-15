@@ -119,3 +119,29 @@ test.describe('PC 1280', () => {
     expect(await page.evaluate(() => getSelection().toString())).toBe('가나다');
   });
 });
+
+// 손가락 누름(폰 390). 서식 창 시험은 아니지만 같은 '초점 직후 되돌리기 장치'(ed-editor.js focusSettle)의 짝 시험이라 위 시험 옆에 둔다.
+test.describe('폰 390 손가락 누름', () => {
+  test.use({viewport: {width: 390, height: 800}, hasTouch: true});
+
+  // 흔들림 이슈 4419: 초점이 누름으로 올 때(mousedown → 초점 → mouseup) 20ms 되돌리기가 편집기가 누른 자리를 읽기 전에 오면(바쁜 컴퓨터·폰 손가락 누름)
+  // 커서가 글 맨 앞 줄로 돌아가, 둘째 줄을 누르고 단추를 눌렀는데 첫 줄에 적용됐다. 그 타이머를 붙잡아 두었다가 브라우저가 커서를 옮긴 첫 알림(selectionchange)에서
+  // 편집기보다 먼저(편집기가 그 커서를 읽기 전에) 돌려 그 순서를 정해 재현한다. 마우스 누름은 편집기가 mouseup 전에 커서를 읽어 이 틈이 없고, 손가락 누름(tap)에서만 생긴다. 알림 듣기를 편집기보다 먼저 걸어야 해서 페이지 스크립트 전에 넣는다.
+  test('초점 직후 되돌리기 장치가 누른 자리를 읽기 전에 와도 누른 줄에 커서가 남는다', async ({page}) => {
+    await page.addInitScript(() => {
+      const real = window.setTimeout; window.heldFocusFix = []; window.ranAtSelect = -1;
+      window.setTimeout = (fn, ms, ...rest) => (ms === 20 && window.holdFocusFix ? (window.heldFocusFix.push(fn), 0) : real(fn, ms, ...rest));
+      document.addEventListener('selectionchange', () => {
+        if (!window.holdFocusFix || !window.heldFocusFix.length || !getSelection().anchorNode?.parentElement?.closest('.ed-input')) return;
+        window.holdFocusFix = false; window.ranAtSelect = window.heldFocusFix.length; window.heldFocusFix.splice(0).forEach(fn => fn());
+      });
+    });
+    await page.goto(`${url}?doc=${encodeURIComponent(JSON.stringify(doc(p('첫 줄 글'), p('둘째 줄 글'))))}`);
+    await expect(page.locator('body')).toHaveAttribute('data-ready', '1');
+    await page.evaluate(() => { window.holdFocusFix = true; });
+    await page.locator('.ed-input p').nth(1).tap();
+    await expect.poll(() => page.evaluate(() => window.ranAtSelect)).toBe(1); // 초점 때 건 되돌리기 장치가 편집기가 읽기 전에 돌았다
+    await expect.poll(() => page.evaluate(() => window.ed.view.state.selection.$from.parent.textContent)).toBe('둘째 줄 글');
+    expect(await page.evaluate(() => getSelection().anchorNode?.textContent)).toBe('둘째 줄 글');
+  });
+});

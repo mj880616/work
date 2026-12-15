@@ -1116,17 +1116,29 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // 읽기 전(selectionchange·키를 뗄 때 읽음)에 되돌리기가 먼저 와서 커서가 누른 자리로 돌아가고 고른 글이 없어졌다(서식 창이 뜨지 않음 — 키를 누르고 떼는
   // 사이에 20ms가 지나면 매번 재현). 같은 장치를 여기서 하되, 초점 뒤 키를 누른 적이 있으면 되돌리지 않는다(사람이 키로 옮긴 선택이 맞다).
   // 여기서 focused를 켜 두므로 뒤따르는 PM 기본 focus 처리(마지막 초점 시각 기록)는 자기 되돌리기를 다시 걸지 않는다.
-  let keysSinceFocus = 0;
-  const focusSettle = new pm.Plugin({props: {handleDOMEvents: {
-    keydown: () => { keysSinceFocus++; return false; },
-    focus: v => {
-      if (v.focused) return false;
-      v.domObserver.stop(); v.dom.classList.add('ProseMirror-focused'); v.domObserver.start(); v.focused = true;
-      const mark = keysSinceFocus;
-      setTimeout(() => { if (v.docView && v.hasFocus() && keysSinceFocus === mark && !v.domObserver.currentSelection.eq(v.domSelectionRange())) v.focus(); }, 20);
-      return false;
+  // 흔들림 이슈 4419(원인 — 사실): 초점이 누름(마우스·손가락)으로 왔을 때도 같은 일이 났다. 누름의 차례는 mousedown → 초점 → mouseup이고 브라우저는
+  // 누른 자리에 커서를 둔다. 편집기가 그 커서를 읽기(selectionchange) 전에 20ms가 지나면 되돌리기가 커서를 편집기가 알던 자리(글 맨 앞 줄)로 옮겨,
+  // 둘째 줄을 누르고 [구글 할 일로]를 눌렀는데 첫 줄이 할 일로 바뀌었다(폰 손가락 누름은 touchend 뒤 mousedown·초점·mouseup이 한꺼번에 와 이 틈에 잘 걸림).
+  // 누름으로 온 초점은 누른 자리가 맞으므로 되돌리지 않는다(누르는 동안 = 편집기 안 mousedown부터 mouseup까지).
+  let keysSinceFocus = 0, pressing = false;
+  const pressEnd = () => { pressing = false; };
+  const focusSettle = new pm.Plugin({
+    view: () => {
+      window.addEventListener('mouseup', pressEnd, true); window.addEventListener('dragend', pressEnd, true);
+      return {destroy() { window.removeEventListener('mouseup', pressEnd, true); window.removeEventListener('dragend', pressEnd, true); }};
     },
-  }}});
+    props: {handleDOMEvents: {
+      mousedown: () => { pressing = true; return false; },
+      keydown: () => { keysSinceFocus++; return false; },
+      focus: v => {
+        if (v.focused) return false;
+        v.domObserver.stop(); v.dom.classList.add('ProseMirror-focused'); v.domObserver.start(); v.focused = true;
+        const mark = keysSinceFocus, byPress = pressing;
+        setTimeout(() => { if (v.docView && v.hasFocus() && !byPress && keysSinceFocus === mark && !v.domObserver.currentSelection.eq(v.domSelectionRange())) v.focus(); }, 20);
+        return false;
+      },
+    }},
+  });
   const plugins = [focusSettle, recordGuard, subnoteGuard, recordKeys, noteLinkKeys, blockKeys, resizePlugin, pm.columnResizing({handleWidth: 6, cellMinWidth: 32, defaultCellMinWidth: 48, View: TableView}),
     pm.history(), ...(shortcuts ? [pm.inputRules({rules: shortcutRules}), pm.keymap(shortcutKeys)] : []),
     pm.keymap(keys), pm.keymap(pm.baseKeymap), pm.gapCursor(), pm.tableEditing(), pastePlugin, endLinePlugin, foldLimit, rowsPlugin, gtaskDedupe(pm, N)];
