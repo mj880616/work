@@ -1931,7 +1931,9 @@ function tgFeedParseMessage(obj, jsonId) {
     id: id, day: callFeedKstDay(ms), at: new Date(ms).toISOString(),
     text: Array.from(text).slice(0, TG_FEED_MAX_CHARS).join(''), hasText: !service && text.length > 0, service: service,
     senderId: sender, senderName: senderName, senderSelf: senderSelf, chatKind: chatKind, replyTo: replyTo, forwarded: !!obj.forwarded,
-    backfill: obj.backfill === true,   // TGBACK ①: 수집기가 과거 구간을 거슬러 채운 메시지. 소식 몸통에 그대로 실어 서버가 뺀다(서버 한 곳에서 판정)
+    // TGBACK ①: 과거 백필 스크립트(scripts/tg-backfill)가 거슬러 채운 메시지(backfill true + backfill_kind 'history'). 소식 몸통에 실어 서버가 뺀다.
+    // 수집기가 원래 쓰던 backfill 칸만 있는 메시지는 뜻(늦게 따라잡은 최근 메시지일 수 있음)이 확인되지 않아 지금처럼 보낸다.
+    backfill: obj.backfill === true && obj.backfill_kind === 'history',
     fileName: file.name, fileKind: file.kind, groupedId: grouped, jsonId: typeof jsonId === 'string' && /^[A-Za-z0-9_-]{10,200}$/.test(jsonId) ? jsonId : '',
   };
 }

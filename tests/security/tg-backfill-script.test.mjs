@@ -95,7 +95,7 @@ ms=[
 out=[t.build_record(ms[0],chat,None),t.build_record(ms[1],chat,"files/2019-03/502_가상_공문.hwp"),t.build_record(ms[2],chat,None)]
 print(json.dumps(out,ensure_ascii=False))`);
   assert.equal(recs.length,3);
-  for(const r of recs){assert.equal(r.backfill,true);assert.equal(r.attachment_pending,false);assert.equal(r.backfill_month,'2019-03');}
+  for(const r of recs){assert.equal(r.backfill,true);assert.equal(r.backfill_kind,'history');assert.equal(r.attachment_pending,false);assert.equal(r.backfill_month,'2019-03');}
   assert.equal(recs[0].date_kst,'2019-03-04T10:00:00+09:00');assert.equal(recs[0].sender_id,9001);assert.equal(recs[0].forwarded,false);
   assert.equal(recs[1].forwarded,true);assert.equal(recs[1].forward_from_id,7001);assert.equal(recs[1].file_extension,'hwp');assert.equal(recs[1].sender_id,9002);
   assert.equal(recs[2].attachment_skipped,'photo');assert.equal(recs[2].sender_is_self,true);

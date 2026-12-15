@@ -141,6 +141,7 @@ def build_record(m: dict, chat: dict, attachment_path: str | None, month_tz: str
         "attachment_pending": False,
         "attachment_skipped": m.get("skip_reason"),
         "backfill": True,
+        "backfill_kind": "history",   # 수집기의 원래 backfill 칸과 구분(앱 스크립트는 이 값이 있을 때만 서버에 백필로 알린다)
         "backfill_month": month_of(dt, month_tz),
     }
     return rec
