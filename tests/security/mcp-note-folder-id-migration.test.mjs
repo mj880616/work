@@ -58,7 +58,7 @@ test('guards: prerequisite hash is the previous text; rollback restores the prev
 });
 
 test('connector descriptions say folder takes a name or a folder id', () => {
-  for (const n of ['web2_note_create', 'web2_note_edit']) {
+  for (const n of ['note_create', 'note_edit']) {
     const t = WRITE_TOOLS.find((x) => x.name === n);
     assert.match(t.inputSchema.properties.folder.description, /폴더 id/);
     assert.equal(t.inputSchema.properties.folder.maxLength ?? 50, 50);
