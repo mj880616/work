@@ -99,18 +99,18 @@ test('412: [›]·꾹 누르기 = 아래 시트, 뒤로가기는 시트만 닫�
   await expect(sheet).toHaveCount(1);
   await expect(sheet.locator('[data-repeat-card-item]')).toHaveCount(4); // HABITCARD: 첫 화면은 습관 카드 목록(달력은 카드를 눌러 들어가는 세부에)
   await expect(sheet.locator('[data-repeat-item]')).toHaveCount(0);
-  await expect(sheet.locator('[data-repeat-card-item="a"] .hrp-big')).toHaveText('연속 2일');
+  await expect(sheet.locator('[data-repeat-card-item="a"] .hv-cmp-v').first()).toHaveText('연속 2일');
   await page.waitForTimeout(250); // 판이 다 올라온 뒤 잰다
   const sb = await sheet.boundingBox(), tabs = await page.locator('.mobile-tabs').boundingBox();
   expect(sb.y + sb.height).toBeLessThanOrEqual(tabs.y + 1);
   // 달력에서 지난 날(10월 1일) 넣기.
   // 기록 칸이 없는 단순 체크(책 읽기)는 날짜 = 했음 토글 그대로(요청 4310). 기록 칸이 있는 것은 날짜 고르기라 home-repeat-day-pick.spec.mjs가 본다.
   await gotoRepeatDetail(sheet, 'c');
-  await sheet.locator('[data-repeat-item="c"] [data-repeat-day="2026-10-01"]').click();
+  await sheet.locator('[data-repeat-item="c"] [data-hv-paint="2026-10-01"]').click();
   await expect.poll(() => writes(f.state).at(-1)?.body).toMatchObject({ track_id: 'c', day: '2026-10-01' });
-  await expect(sheet.locator('[data-repeat-item="c"] [data-repeat-day="2026-10-01"]')).toHaveAttribute('aria-pressed', 'true');
-  // 미래 날은 누를 수 없다.
-  await expect(sheet.locator('[data-repeat-item="c"] [data-repeat-day="2026-10-07"]')).toBeDisabled();
+  await expect(sheet.locator('[data-repeat-item="c"] [data-hv-paint="2026-10-01"]')).toHaveAttribute('aria-label', '10/1 함');
+  // 미래 날은 누르는 칸이 아니다(HABITAPPLY 확정 시안: 점선 빈 칸).
+  await expect(sheet.locator('[data-repeat-item="c"] [data-hv-paint="2026-10-07"]')).toHaveCount(0);
   // 뒤로가기 = 맨 위 한 겹(P2): 세부 → 카드 목록, 한 번 더 → 시트 닫힘(홈 그대로).
   await page.evaluate(() => history.back());
   await expect(sheet.locator('[data-repeat-item]')).toHaveCount(0);
@@ -159,16 +159,18 @@ test('412: 하나도 없으면 [+ 습관] 하나만 — 만들기(본보기·이
   expect(f.errors).toEqual([]);
 });
 
-test('412: 수정 → 그만 챙기기는 줄에서 빠지고 기록은 남음, 시트 머리에 [칸 끄기] 없음(설정에서만)', async ({ page }) => {
-  const f = await boot(page, 412, 915, { tracks: TRACKS });
+// HABITAPPLY(확정 시안 설정 화면): 설정에는 [그만 챙기기]가 없다(다시 둘지는 PR 댓글로 묻는 중). 이미 그만 챙긴 습관은 카드 목록 아래 '그만 챙긴 것'에서 다시 챙긴다.
+test('412: 그만 챙긴 것 → 다시 챙기기는 그대로, 시트 머리에 [칸 끄기] 없음(설정에서만)', async ({ page }) => {
+  const f = await boot(page, 412, 915, { tracks: [...TRACKS.filter(t => t.id !== 'd'), { ...TRACKS.find(t => t.id === 'd'), archived_at: '2026-10-01T00:00:00Z' }] });
   await line(page).locator('[data-repeat-open]').click();
   const sheet = sheetBox(page);
-  await gotoRepeatDetail(sheet, 'd');
-  await sheet.locator('[data-repeat-edit="d"]').click();
-  await sheet.locator('[data-repeat-archive="d"]').click();
-  await expect.poll(() => f.state.tracks.find(t => t.id === 'd').archived_at).not.toBeNull();
+  await expect(sheet.locator('[data-repeat-edit-box] [data-repeat-archive]')).toHaveCount(0);
   await expect(sheet.locator('.hrp-old summary')).toHaveText('그만 챙긴 것 1');
   await expect(line(page).locator('[data-repeat-chip]')).toHaveCount(3);
+  await sheet.locator('.hrp-old summary').click();
+  await sheet.locator('[data-repeat-unarchive="d"]').click();
+  await expect.poll(() => f.state.tracks.find(t => t.id === 'd').archived_at).toBeNull();
+  await expect(line(page).locator('[data-repeat-chip]')).toHaveCount(4);
   await expect(sheet.locator('[data-repeat-off]')).toHaveCount(0);
   await expect(sheet.getByRole('button', { name: '칸 끄기' })).toHaveCount(0);
   expect(f.errors).toEqual([]);

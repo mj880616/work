@@ -165,7 +165,7 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     expect(await noOverflow(page)).toBe(true);
     expect(f.errors).toEqual([]);
   });
-  test(`${width}: 하루 목표 — [수정] 창 식사 '하루 목표' 줄에 넣고 저장(서버 fields.goal), 시트 주간 줄 목표 대비 %`, async ({ page }) => {
+  test(`${width}: 하루 목표 — [수정] 창 식사 '하루 목표' 줄에 넣고 저장(서버 fields.goal), 시트 세부 오늘 칸 목표 대비`, async ({ page }) => {
     const f = await boot(page, width, height, { entries: [E('x1', 'm', TODAY, 'meal', { slot: 'breakfast', items: AI_ITEMS })] });
     await chip(page, '식사').click();
     // 목표가 없을 때는 지금 모양 그대로.
@@ -174,17 +174,18 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     await line(page).locator('[data-repeat-open]').click();
     await gotoRepeatDetail(sheetBox(page), 'm');
     await sheetBox(page).locator('[data-repeat-edit=\"m\"]').click();
-    const form = sheetBox(page).locator('[data-repeat-form]');
-    await expect(form.locator('[data-repeat-goal]')).toHaveCount(4);
-    await form.locator('[data-repeat-goal="kcal"]').fill('2000');
-    await form.locator('[data-repeat-goal="carb_g"]').fill('250');
-    await form.locator('[data-repeat-goal="fat_g"]').fill('10');
+    const form = sheetBox(page).locator('[data-repeat-edit-box="m"]'); // HABITAPPLY: 확정 시안 설정 화면 — 하루 목표 4칸(열량·탄수·단백질 이상·지방)
+    await expect(form.locator('[data-hv-f^="g"]')).toHaveCount(4);
+    await expect(form.locator('.hv-ed-g i')).toHaveText(['kcal', 'g', 'g 이상', 'g']);
+    await form.locator('[data-hv-f="g0"]').fill('2000');
+    await form.locator('[data-hv-f="g1"]').fill('250');
+    await form.locator('[data-hv-f="g3"]').fill('10');
     expect(await noOverflow(page)).toBe(true);
-    await form.locator('[data-repeat-form-save]').click();
-    await expect(sheetBox(page).locator('[data-repeat-form]')).toHaveCount(0);
+    await form.locator('[data-hv-ed-save]').click();
+    await expect(sheetBox(page).locator('[data-repeat-edit-box]')).toHaveCount(0);
     const patch = f.state.calls.filter(c => c.method === 'PATCH' && c.path.endsWith('/app_repeat_tracks')).at(-1);
     expect(patch.body.fields).toEqual({ goal: GOAL });
-    await expect(sheetBox(page).locator('[data-repeat-item="m"] [data-md-week]')).toHaveText('이번 주 1일 기록 · 하루 평균 600kcal · 목표 대비 30%');
+    await expect(sheetBox(page).locator('[data-repeat-item="m"] .hv-td-v')).toHaveText(['600/2,000', '89/250', '19', '17/10']); // 세부 판단 줄(오늘 4칸)이 새 목표로(HABITAPPLY)
     // 홈 칸(시트 뒤)도 같은 목표 대비 줄로 다시 그려진다.
     await expect(meal(page).locator('[data-meal-total]')).toHaveText('오늘 kcal 600 / 2,000 · 탄 89/250 · 단 19g · 지 17/10');
     expect(f.errors).toEqual([]);
@@ -196,15 +197,16 @@ test('412: 하루 목표 — 범위 밖 값은 저장하지 않고 창 안에 �
   await line(page).locator('[data-repeat-open]').click();
   await gotoRepeatDetail(sheetBox(page), 'm');
   await sheetBox(page).locator('[data-repeat-edit=\"m\"]').click();
-  const form = sheetBox(page).locator('[data-repeat-form]');
-  await expect(form.locator('[data-repeat-goal="kcal"]')).toHaveValue('1800');
-  await form.locator('[data-repeat-goal="kcal"]').fill('0');
-  await form.locator('[data-repeat-form-save]').click();
+  const form = sheetBox(page).locator('[data-repeat-edit-box="m"]');
+  await expect(form.locator('[data-hv-f="g0"]')).toHaveValue('1800');
+  await form.locator('[data-hv-f="g0"]').fill('0');
+  await form.locator('[data-hv-ed-save]').click();
   await expect(form.locator('[data-repeat-form-err]')).toContainText('하루 목표 kcal');
+  await expect(form.locator('[data-hv-f="g0"]')).toHaveValue('0'); // 고친 값은 그대로(다시 그려도 칸 값 유지)
   expect(f.state.calls.filter(c => c.method === 'PATCH' && c.path.endsWith('/app_repeat_tracks'))).toEqual([]);
-  await form.locator('[data-repeat-goal="kcal"]').fill('');
-  await form.locator('[data-repeat-form-save]').click();
-  await expect(sheetBox(page).locator('[data-repeat-form]')).toHaveCount(0);
+  await form.locator('[data-hv-f="g0"]').fill('');
+  await form.locator('[data-hv-ed-save]').click();
+  await expect(sheetBox(page).locator('[data-repeat-edit-box]')).toHaveCount(0);
   expect(f.state.calls.filter(c => c.method === 'PATCH' && c.path.endsWith('/app_repeat_tracks')).at(-1).body.fields).toEqual({});
   expect(f.errors).toEqual([]);
 });
@@ -254,23 +256,25 @@ test('412: 폰 밖 사진을 남겨도 하단 "n개 올림" 업로드 알림은 
 });
 
 for (const [width, height] of [[360, 800], [412, 915], [1280, 900]]) {
-  test(`${width}: [수정] 창 하루 목표 칸 — 네 자리 숫자가 잘리지 않고, 이름표(kcal·탄·단·지·g)가 칸과 같은 줄·같은 순서`, async ({ page }) => {
+  test(`${width}: 설정 화면 하루 목표 칸 — 네 자리 숫자가 잘리지 않고, 이름표(열량·탄수·단백질·지방, kcal·g·g 이상)가 칸과 같은 줄·같은 순서`, async ({ page }) => {
     await boot(page, width, height, { tracks: [T('m', '식사', { shape: 'meal', cadence: 'log', fields: { goal: { kcal: 2000, carb_g: 250, protein_g: 120, fat_g: 70 } } })] });
     await line(page).locator('[data-repeat-open]').click();
     await gotoRepeatDetail(sheetBox(page), 'm');
     await sheetBox(page).locator('[data-repeat-edit=\"m\"]').click();
-    const form = sheetBox(page).locator('[data-repeat-form]');
-    for (const k of ['kcal', 'carb_g', 'protein_g', 'fat_g']) {
-      const input = form.locator(`[data-repeat-goal="${k}"]`);
+    const form = sheetBox(page).locator('[data-repeat-edit-box="m"]'); // HABITAPPLY: 확정 시안 설정 화면
+    for (const k of ['g0', 'g1', 'g2', 'g3']) {
+      const input = form.locator(`[data-hv-f="${k}"]`);
       await input.fill('9999');
-      const fit = await input.evaluate(el => ({ over: el.scrollWidth - el.clientWidth, pad: parseFloat(getComputedStyle(el).paddingLeft) + parseFloat(getComputedStyle(el).paddingRight), w: el.getBoundingClientRect().width }));
-      expect(fit.over).toBeLessThanOrEqual(0); // 글자가 칸 밖으로 넘쳐 잘리지 않음
+      // 글자 폭(칸 글꼴로 잰 값)이 칸 안쪽 폭(테두리·안쪽 여백 뺀)보다 좁다 = 잘리지 않음. 오른쪽 맞춤 칸은 scrollWidth가 반 픽셀 반올림으로 1 커질 수 있어 글자 폭을 직접 잰다.
+      const fit = await input.evaluate(el => { const cs = getComputedStyle(el), c = document.createElement('canvas').getContext('2d'); c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        const inner = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); return { text: c.measureText(el.value).width, inner }; });
+      expect(fit.text).toBeLessThan(fit.inner); // 글자가 칸 밖으로 넘쳐 잘리지 않음
       const row = await input.evaluate(el => { const lab = el.closest('label'); const r = el.getBoundingClientRect(); return [...lab.children].map(c => { const b = c.getBoundingClientRect(); return { tag: c.tagName, text: c.textContent, mid: Math.round(b.top + b.height / 2), left: Math.round(b.left) }; }).concat([{ tag: 'self', mid: Math.round(r.top + r.height / 2) }]); });
       const mids = new Set(row.map(x => x.mid)); // 이름표·칸·단위가 한 줄(가운데 높이 같음)
       expect(Math.max(...mids) - Math.min(...mids)).toBeLessThanOrEqual(1);
     }
-    const order = await form.locator('label.hrp-f').evaluateAll(ls => ls.map(l => [...l.children].map(c => (c.tagName === 'INPUT' ? '칸' : c.textContent)).join('|')));
-    expect(order).toEqual(['칸|kcal', '탄|칸|g', '단|칸|g', '지|칸|g']);
+    const order = await form.locator('label.hv-ed-g').evaluateAll(ls => ls.map(l => [...l.children].map(c => (c.tagName === 'INPUT' ? '칸' : c.textContent)).join('|')));
+    expect(order).toEqual(['열량|칸|kcal', '탄수|칸|g', '단백질|칸|g 이상', '지방|칸|g']);
     expect(await noOverflow(page)).toBe(true);
   });
 }

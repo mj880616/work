@@ -1,0 +1,122 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {habitKind, habitData, habitView, cardHtml, calHtml, detailHtml, drinkLevelOf, nextDrinkLevel, perOf, isEmpty, DRINK_DEFAULT_LEVEL} from '../app/habit-view.mjs';
+// HABITAPPLY(확정 시안 docs/design/approved/habit-view.html): 습관 시트 글을 만드는 순수 함수. 가짜 이름·값만.
+const T = (id, extra = {}) => ({id, name: '가상', shape: 'check', cadence: 'daily', per_week: null, weekdays: null, fields: {}, ...extra});
+const TODAY = '2026-12-15'; // 화요일
+const data = ({done = [], checks = {}, entries = []} = {}) => ({done: new Set(done), checks: new Map(Object.entries(checks)), entries});
+const count = (s, re) => (s.match(re) || []).length;
+
+test('모양 고르기: 서버 모양 → 시안 모양(숫자 목표 체크 = check, 그 밖의 체크 = read)', () => {
+  assert.equal(habitKind(T('a', {shape: 'meal'})), 'meal');
+  assert.equal(habitKind(T('a', {shape: 'drink'})), 'drink');
+  assert.equal(habitKind(T('a', {shape: 'distance'})), 'distance');
+  assert.equal(habitKind(T('a', {shape: 'sets'})), 'sets');
+  assert.equal(habitKind(T('a', {fields: {number_unit: '보', goal: {num: 10000}}})), 'check');
+  assert.equal(habitKind(T('a', {fields: {number_unit: '보'}})), 'read'); // 목표 없는 숫자 칸 = 칠하기 그림
+  assert.equal(habitKind(T('a')), 'read');
+});
+
+test('음주 단계: 했음 줄 num 1~3, 단계 없는 옛 기록은 적당히(2)로 보이고, 누를 때마다 조금 → 적당히 → 많이 → 안 마심', () => {
+  assert.equal(DRINK_DEFAULT_LEVEL, 2);
+  assert.equal(drinkLevelOf({num: null}), 2);
+  assert.equal(drinkLevelOf({num: 7}), 2); // 옛 잔 수 같은 범위 밖 숫자도 그대로 두고 적당히로 보임
+  assert.equal(drinkLevelOf({num: 1}), 1);
+  assert.equal(drinkLevelOf({num: 3}), 3);
+  assert.deepEqual([0, 1, 2, 3].map(nextDrinkLevel), [1, 2, 3, 0]);
+  const H = habitData(T('d', {shape: 'drink', cadence: 'log'}), data({done: ['2026-12-14', '2026-12-10'], checks: {'2026-12-14': {num: 3}, '2026-12-10': {num: null}}}));
+  assert.deepEqual(H.DRINK, {'2026-12-14': 3, '2026-12-10': 2});
+});
+
+test('음주 카드: 최근 5주 달력(월요일 시작 35칸), 지난 날·오늘은 누르는 칸, 앞날은 빈 칸, 단계 색', () => {
+  const t = T('d', {shape: 'drink', cadence: 'log'});
+  const html = cardHtml(t, habitData(t, data({done: ['2026-12-14'], checks: {'2026-12-14': {num: 3}}})), TODAY);
+  assert.equal(count(html, /data-hv-drink="/g), 30); // 11/16(월) ~ 12/15(화)
+  assert.equal(count(html, /hv-dc hv-future/g), 5); // 12/16 ~ 12/20
+  assert.match(html, /data-hv-drink="2026-11-16"/);
+  assert.match(html, /class="hv-dc hv-on hv-lv3" data-hv-drink="2026-12-14"[^>]*aria-label="12\/14 많이"/);
+  assert.match(html, /class="hv-dc\s+hv-today" data-hv-drink="2026-12-15"[^>]*aria-label="12\/15 안 마심"/);
+  assert.match(html, />12\/1<\/button>/); // 달 첫날은 '월/1'
+  assert.ok(!isEmpty(habitData(t, data()))); // 기록이 없어도 달력(적는 칸)은 보인다
+});
+
+test('근력: 한 날 칠하기 달력 + 오른쪽 그 주 횟수, 주 n회를 채운 주만 강조', () => {
+  const t = T('g', {shape: 'sets', cadence: 'weekly_n', per_week: 2});
+  const html = cardHtml(t, habitData(t, data({done: ['2026-12-08', '2026-12-11', '2026-12-15']})), TODAY);
+  assert.equal(perOf(t), 2);
+  assert.equal(count(html, /data-hv-paint="/g), 30);
+  assert.match(html, /<span class="hv-wn hv-hit">2회<\/span>/); // 12/7 주
+  assert.match(html, /<span class="hv-wn">1회<\/span><\/div><\/div><\/li>$/); // 이번 주(오늘 1번)
+  assert.doesNotMatch(html, /kg|세트/); // 무게·횟수는 보이지 않는다
+});
+
+test('식사: 오늘 4칸(목표 대비 막대) + 7일 × 목표가 있는 줄, 단백질은 이상(모자라면 노랑), 오늘은 평균·판단에서 뺌', () => {
+  const t = T('m', {shape: 'meal', cadence: 'log', fields: {goal: {kcal: 2000, carb_g: 200, protein_g: 100, fat_g: 50}}});
+  const meal = (day, kcal, p) => ({track_id: 'm', day, kind: 'meal', data: {items: [{kcal, carb_g: 200, protein_g: p, fat_g: 50}]}});
+  const H = habitData(t, data({entries: [meal('2026-12-15', 1000, 40), meal('2026-12-14', 2000, 95), meal('2026-12-13', 2500, 80)]}));
+  const v = habitView(t, H, TODAY);
+  assert.match(v.verdict, /<span class="hv-td-l">단백질<\/span><span class="hv-td-v "><b>40<\/b><i>\/100<\/i>/);
+  assert.equal(count(v.full, /<span class="hv-rl">/g), 4);
+  assert.match(v.full, /<span class="hv-rl">열량<\/span>.*?<span class="hv-cnt">1\/2<\/span>/); // 12/14 알맞음, 12/13 넘침
+  assert.match(v.full, /<span class="hv-rl">단백질<\/span>.*?<span class="hv-cnt">1\/2<\/span>/); // 95 ok, 80 모자람(노랑)
+  assert.match(v.full, /class="hv-tb hv-over" title="12\/13 단백질/);
+  assert.match(v.full, /class="hv-tb hv-today" title="12\/15 열량/);
+  // 오늘 기록이 없으면 '오늘 기록 없음'
+  const H2 = habitData(t, data({entries: [meal('2026-12-14', 2000, 95)]}));
+  assert.match(habitView(t, H2, TODAY).verdict, /오늘 기록 없음/);
+});
+
+test('달리기: 이번 주·지난주 동그라미(주 n회)와 km, 8주 막대·횟수 채운 주 진하게', () => {
+  const t = T('r', {shape: 'distance', cadence: 'weekly_n', per_week: 2});
+  const run = (day, m) => ({track_id: 'r', day, kind: 'distance', data: {meters: m, seconds: 1800}});
+  const v = habitView(t, habitData(t, data({entries: [run('2026-12-15', 5400), run('2026-12-08', 5000), run('2026-12-10', 6050)]})), TODAY);
+  assert.match(v.verdict, /이번 주<\/span><span class="hv-dots" aria-label="1\/2">.*?5\.4km/);
+  assert.match(v.verdict, /지난주<\/span><span class="hv-dots" aria-label="2\/2">.*?11\.1km/);
+  assert.equal(count(v.full, /class="hv-bar[ "]/g), 8);
+  assert.match(v.full, /<b>2회<\/b>/);
+});
+
+test('걸음(숫자 목표): 지난 7일 하루 평균 막대 눈금, 7일 막대(목표 점선), 5주 하루 평균', () => {
+  const t = T('w', {fields: {number_unit: '보', goal: {num: 10000}}});
+  const checks = {'2026-12-14': {num: 12000}, '2026-12-13': {num: 8000}, '2026-12-15': {num: 3000}};
+  const v = habitView(t, habitData(t, data({done: Object.keys(checks), checks})), TODAY);
+  assert.match(v.verdict, /하루 1만보/); // 12/8~12/14 기록 2날 평균 10,000(오늘 뺌)
+  assert.match(v.verdict, /hv-gg-v hv-ok/);
+  assert.equal(count(v.full, /<span>목표 1만<\/span>/g), 2);
+  assert.equal(count(v.full, /class="hv-bar[ "]/g), 12); // 7일 + 5주
+});
+
+test('칠하기 체크(독서): 최근 7일·그 전 7일 동그라미 + 연속, 4주 격자(매일이면 안 한 날 테두리), 기록 없으면 빈 카드', () => {
+  const t = T('b');
+  const H = habitData(t, data({done: ['2026-12-15', '2026-12-14', '2026-12-12', '2026-12-05']}));
+  const v = habitView(t, H, TODAY);
+  assert.match(v.verdict, /최근 7일<\/span><span class="hv-dots" aria-label="3\/7">.*?연속 2일/);
+  assert.match(v.verdict, /그 전 7일<\/span><span class="hv-dots" aria-label="1\/7">/);
+  assert.match(v.full, /class="hv-dc hv-due" title="12\/13 안 함"/);
+  const weekly = T('b2', {cadence: 'weekly_n', per_week: 3});
+  assert.doesNotMatch(habitView(weekly, habitData(weekly, data({done: ['2026-12-15']})), TODAY).full, /hv-due/); // 주 몇 번은 '해야 했던 날'이 없다
+  assert.match(cardHtml(t, habitData(t, data()), TODAY), /<p class="wait-empty" data-wait-empty data-hv-empty>아직 기록 없음<\/p>/);
+});
+
+test('세부: 달력만 쓰는 모양(음주·근력·독서)은 그림 없이 판단 + 달력, 칸을 눌러 바로 바꿈 / 식사·거리·걸음은 칸 = 그날 기록 칸', () => {
+  const opt = {month: '2026-12', today: TODAY, monthLabel: '2026년 12월', canNext: false};
+  const d = T('d', {shape: 'drink', cadence: 'log'});
+  const dh = detailHtml(d, habitData(d, data()), opt);
+  assert.match(dh, /data-repeat-detail-back/); assert.match(dh, /data-repeat-edit="d"/);
+  assert.match(dh, /날짜를 누르면 조금 → 적당히 → 많이 → 안 마심/);
+  assert.equal(count(dh, /data-hv-drink="2026-12-/g), 15); // 12/1~12/15만 누르는 칸
+  assert.doesNotMatch(dh, /hv-dcal/); // 카드의 5주 달력은 세부에 없다
+  const b = T('b');
+  assert.equal(count(detailHtml(b, habitData(b, data({done: ['2026-12-03']})), opt), /data-hv-paint="2026-12-/g), 15);
+  const w = T('w', {fields: {number_unit: '보', goal: {num: 10000}}});
+  const wh = detailHtml(w, habitData(w, data({done: ['2026-12-03'], checks: {'2026-12-03': {num: 12345}}})), opt);
+  assert.match(wh, /data-repeat-day="2026-12-03"[^>]*><span>3<\/span><b>1.2만<\/b>/);
+  assert.match(wh, /날짜를 누르면 그날 기록 칸</);
+  assert.match(wh, /data-repeat-month="1" aria-label="다음 달" disabled/);
+});
+
+test('달력 칸 글은 이름·값을 글자로만(태그 끼워 넣기 없음)', () => {
+  const t = T('x"><img>', {name: '<b>가상</b>'});
+  const html = cardHtml(t, habitData(t, data({done: ['2026-12-15']})), TODAY) + calHtml(t, habitData(t, data()), '2026-12', TODAY);
+  assert.doesNotMatch(html, /<img>|<b>가상/);
+});

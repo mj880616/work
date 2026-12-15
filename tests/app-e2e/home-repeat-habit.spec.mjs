@@ -53,8 +53,8 @@ test('412: 시트 머리에 [칸 끄기] 없음 — 홈 칸 끄기·켜기는 �
   const f = await boot(page, 412, 915, { tracks: FOUR });
   await line(page).locator('[data-repeat-open]').click();
   const sheet = sheetBox(page);
-  await expect(sheet.locator('.hrp-sh-name')).toHaveText('습관');
-  await expect(sheet.locator('[data-repeat-new]')).toHaveText('+ 습관');
+  await expect(sheet.locator('.hv-sheet-head b')).toHaveText('습관');
+  await expect(sheet.locator('[data-repeat-new]')).toHaveCount(0); // 사용자 결정(12/15): 카드 목록 머리에 [+ 습관] 없음
   await expect(sheet.locator('[data-repeat-off]')).toHaveCount(0);
   await expect(sheet.getByText('칸 끄기')).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -112,17 +112,16 @@ test('412: + 습관 — 본보기를 고르면 이름·기록 방식·자주가 
   expect(f.errors).toEqual([]);
 });
 
-test('412: [수정] 칸도 같은 말 — 기록 방식·자주, 본보기 줄은 없음', async ({ page }) => {
+test('412: [수정] = 확정 시안 설정 화면 — 이름·적는 것·주 n회(− +), 본보기·기록 방식 고르기 줄은 없음', async ({ page }) => {
   const f = await boot(page, 412, 915, { tracks: FOUR });
   await line(page).locator('[data-repeat-open]').click();
   await gotoRepeatDetail(sheetBox(page), 'a');
   await sheetBox(page).locator('[data-repeat-edit=\"a\"]').click();
-  const form = sheetBox(page).locator('[data-repeat-form]');
-  await expect(form.locator('[data-repeat-preset]')).toHaveCount(0);
-  await expect(form.locator('[data-repeat-shape]')).toHaveCount(5);
-  await expect(form.locator('.hrp-form-k', { hasText: '기록 방식' })).toHaveCount(1);
-  await expect(form.locator('.hrp-form-k', { hasText: '자주' })).toHaveCount(1);
-  await expect(form.locator('[data-repeat-desc]')).toHaveText('거리와 시간을 적어요');
+  const form = sheetBox(page).locator('[data-repeat-edit-box="a"]');
+  await expect(form.locator('[data-repeat-preset], [data-repeat-shape]')).toHaveCount(0);
+  await expect(form.locator('.hv-ed-l')).toHaveText(['이름', '적는 것', '목표']);
+  await expect(form.locator('.hv-ed-row').nth(1)).toContainText('거리·시간');
+  await expect(form.locator('.hv-ed-step b')).toHaveText('3');
   expect(f.errors).toEqual([]);
 });
 

@@ -498,3 +498,15 @@ W2 화면별 칸(2026-11-26, S70-65 — 결정 장부 W2 — 왼쪽으로 밀었
 | BS3 | 뒤로가기는 판만 닫고 화면은 그대로. | `bottom-sheet-scroll.spec.mjs` 넷째 시험 | 같음 |
 | BS4 | 판의 `touch-action`·손잡이 모양을 화면 CSS에서 덮어쓰지 않는다. | `tests/bottom-sheet-no-override.test.mjs` | 같음 |
 | BS5 | 넘치는 판 안 스크롤이 맨 위(scrollTop 0)일 때 손가락을 아래로 당기면 판이 따라 내려가고, 56px 넘게 내리고 떼면 닫힌다(덜 내리면 제자리). ① 맨 위에서 새로 손대 당김 ② 한 번 손댄 채 위로 스크롤해 맨 위에 닿은 뒤 계속 당김 — 둘 다. 맨 위가 아니면 스크롤만. 옆으로 먼저 움직인 손가락(가로 막대 줄·탭 넘기기)은 판을 움직이지 않고, 판 안에 따로 스크롤 중인 칸이 있으면 그 칸이 먼저다. 2026-12-15 08:12 사용자 결정(SHEETPULL). 폭 412·884. | `bottom-sheet-scroll.spec.mjs` BS5 시험 4개 | 같음 |
+
+## 23. 습관 시트 (HV)
+
+2026-12-15 사용자 결정(HABITAPPLY, 확정 시안 `docs/design/approved/habit-view.html` — 카드 '가 다 펼침' · 식사 목표 4개 다 · 습관별 설정 화면, "이 화면 그대로 딱 빼다박은 정도로 똑같이"). 글은 `app/habit-view.mjs` 한 곳, 상태·누름은 `app/home-repeat.js`.
+
+| ID | 기대 동작 | 시험 방법 | 공용 부품 |
+| --- | --- | --- | --- |
+| HV1 | 시트 첫 화면 = 습관마다 모양에 맞는 카드(띠 색은 모양별: 식사·음주·거리·근력·숫자 목표 체크·그 밖의 체크). 폰 412는 한 줄, 폴드 884·PC 1280은 두 줄. 화면 글자 크기·굵기·줄 높이·색·바탕·줄 수·폭·자리가 확정 시안과 같다(밝게·어둡게). | E2E `habit-view-match.spec.mjs`(412·884·1280 × 밝게·어둡게, 카드·세부 6·설정 6), `home-repeat-cards.spec.mjs` 첫 시험 | `habit-view.mjs` `cardHtml`·`detailHtml`·`editHtml`, `journal.css` `.hv` |
+| HV2 | 음주 달력 칸(카드 5주·세부 그 달)을 누를 때마다 **조금 → 적당히 → 많이 → 안 마심**. 단계는 그날 '했음' 줄 num(1~3), 단계 없는 옛 기록은 적당히로 보이고 서버 값은 그대로. 옛 잔·병·캔 기록 줄은 지우거나 바꾸지 않는다. 안 마심은 알림 [되돌리기]. 화면 먼저 바꾸고 실패하면 되돌림. 앞날은 누르는 칸이 아니다. | `home-repeat-cards.spec.mjs` '음주 달력 칸', `home-repeat-day-pick.spec.mjs` ①, `tests/habit-view-model.test.mjs` | `habit-view.mjs` `drinkLevelOf`·`nextDrinkLevel`, `home-repeat.js` `cycleDrink` |
+| HV3 | 근력·그 밖의 체크(독서 등) 달력 칸 = 한 날 **칠하기 ↔ 지우기**('했음' 줄). 근력은 오른쪽에 그 주 횟수, 주 n회를 채운 주는 진하게. 그날 옛 무게·횟수 기록 줄은 그대로 두고, 지울 때 알림 [되돌리기]. | `home-repeat-cards.spec.mjs` '근력 달력 칸', `home-repeat.spec.mjs` 달력 날짜 | `home-repeat.js` `paintDay` |
+| HV4 | 식사·거리·숫자 칸 습관은 세부 달력 칸 = 그날 기록 칸(지금 동작 그대로: 보기·더하기·고치기·지우기·[오늘로]). | `home-repeat-day-pick.spec.mjs` ① | `home-repeat.js` `pickHtml` |
+| HV5 | 세부 [수정] = 습관별 설정 화면(이름 · 적는 것 · 식사 하루 목표 4칸(단백질 '이상') · 주 n회 − + · 걸음 하루 목표 · 독서 매일/주 몇 번 · [휴지통으로] [취소] [저장]). 저장은 표 고치기 한 번(모양은 바꾸지 않음), 저장·취소 뒤 세부로. 범위 밖 값은 저장하지 않고 화면 안 한 줄. | `home-repeat-cards.spec.mjs` '설정', `home-repeat-meal-photo.spec.mjs` 하루 목표, `home-repeat-shape.spec.mjs`, `home-repeat-trash.spec.mjs` | `habit-view.mjs` `editHtml`·`editValue`, `repeat-model.mjs` `trackDraft` |
