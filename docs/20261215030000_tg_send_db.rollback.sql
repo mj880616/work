@@ -1,6 +1,6 @@
 begin;
 -- 20261215030000_tg_send_db의 짝 되돌리기(SQL Editor·폰 경로 C 전용: 표·함수 삭제라 승인형 workflow rollback 모드 대상 아님). 새 쿼리 창(+)에서 실행한다.
--- 되돌리는 것: 새 표 넷·새 함수 스물, 묶음 도구 목록·묶음 갈래·쓰기 도구 목록 함수를 앞 원문으로, 기능 이름 tg_send·기록 표 검사 값, 텔레그램 쓰기 호출 기록 줄(내용 없음), 기록 1행.
+-- 되돌리는 것: 새 표 넷·새 함수 스물하나, 묶음 도구 목록·묶음 갈래·쓰기 도구 목록 함수를 앞 원문으로, 기능 이름 tg_send·기록 표 검사 값, 텔레그램 쓰기 호출 기록 줄(내용 없음), 기록 1행.
 -- 멈추는 때: tg_send 허용 행이 있거나(먼저 그 행을 지운다), 연결·로그인 중인 세션이 있거나([끊기]로 텔레그램 쪽도 끊은 뒤), 보낸 기록이 한 줄이라도 있으면
 --   (보낸 기록은 사용자 자료 — 되돌리기 대신 허용 행을 지워 기능을 끈다). 이미 보낸 텔레그램 글은 되돌릴 수 없다.
 -- 다른 표·다른 허용 행·다른 쓰기 기록은 그대로.
@@ -88,6 +88,7 @@ drop function if exists public.app_tg_send_login_start(uuid);
 drop function if exists public.app_tg_send_session_get(uuid);
 drop function if exists private.app_tg_send_user_ws(uuid);
 drop function if exists public.app_tg_send_login_check();
+drop function if exists private.app_tg_send_my_ws();
 drop function if exists private.app_mcp_w_tg_sends_list(jsonb);
 drop function if exists private.app_mcp_w_tg_send(jsonb);
 drop function if exists private.app_mcp_w_tg_find(jsonb);

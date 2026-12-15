@@ -88,8 +88,8 @@ create table public.app_tg_send_sessions (
   login_day date,
   updated_at timestamptz not null default now(),
   constraint app_tg_send_sessions_status_check check (status in ('off', 'pending_code', 'pending_password', 'connected')),
-  constraint app_tg_send_sessions_ct_check check ((session_ct is null or session_ct ~ '^[A-Za-z0-9+/=_.:-]{16,16000}$')
-    and (pending_ct is null or pending_ct ~ '^[A-Za-z0-9+/=_.:-]{16,16000}$')),
+  constraint app_tg_send_sessions_ct_check check ((session_ct is null or (char_length(session_ct) between 16 and 16000 and session_ct ~ '^[A-Za-z0-9+/=_.:-]+$'))
+    and (pending_ct is null or (char_length(pending_ct) between 16 and 16000 and pending_ct ~ '^[A-Za-z0-9+/=_.:-]+$'))),
   constraint app_tg_send_sessions_shape_check check (case status
     when 'connected' then session_ct is not null and pending_ct is null and pending_expires_at is null and tg_user_id is not null and connected_at is not null
     when 'off' then session_ct is null and pending_ct is null and pending_expires_at is null and tg_user_id is null and display_name is null and connected_at is null
@@ -260,7 +260,8 @@ begin
   delete from public.app_tg_send_candidates c where c.workspace_id = p_ws and c.found_at < pg_catalog.now() - interval '60 minutes';
   select pg_catalog.string_agg(u::text, ',' order by o) into v_missing
     from pg_catalog.unnest(p_users) with ordinality x(u, o)
-   where not exists (select 1 from public.app_tg_send_candidates c where c.workspace_id = p_ws and c.tg_user_id = x.u);
+   where not exists (select 1 from public.app_tg_send_candidates c where c.workspace_id = p_ws and c.tg_user_id = x.u
+                       and c.found_at > pg_catalog.now() - interval '60 minutes');
   if v_missing is not null then
     raise exception using errcode = 'PT403', message = 'NOT_CONFIRMED', detail = v_missing;
   end if;
@@ -273,7 +274,8 @@ begin
     into v_pick
     from pg_catalog.unnest(p_users) with ordinality x(u, o)
     cross join lateral (select c.name, c.username from public.app_tg_send_candidates c
-                         where c.workspace_id = p_ws and c.tg_user_id = x.u order by c.found_at desc limit 1) c;
+                         where c.workspace_id = p_ws and c.tg_user_id = x.u and c.found_at > pg_catalog.now() - interval '60 minutes'
+                         order by c.found_at desc limit 1) c;
   select pg_catalog.count(*) filter (where not (e ->> 'dup')::boolean) into v_new from pg_catalog.jsonb_array_elements(v_pick) e;
   if v_new = 0 then
     raise exception using errcode = 'PT409', message = 'DUPLICATE';
@@ -533,30 +535,6 @@ $$;
 revoke all on function public.app_mcp_write_tools() from public, anon, service_role;
 grant execute on function public.app_mcp_write_tools() to authenticated;
 
--- ⑤ 화면 확인: 일반 로그인만(위임 열쇠는 거짓). 내가 owner인 작업공간이 하나이고 tg_send 허용이 있으면 참. 다른 값은 돌려주지 않는다.
-create function public.app_tg_send_login_check()
-returns jsonb
-language plpgsql
-stable
-security invoker
-set search_path = ''
-as $$
-begin
-  if (select auth.uid()) is null or coalesce((select auth.jwt()) ->> 'client_id', '') <> '' then
-    return pg_catalog.jsonb_build_object('allowed', false);
-  end if;
-  return pg_catalog.jsonb_build_object('allowed', coalesce((
-    select private.app_tg_send_ready(m.workspace_id, false) = 'ok'
-      from public.app_workspace_members m
-     where m.user_id = (select auth.uid()) and m.role = 'owner'
-       and (select pg_catalog.count(*) from public.app_workspace_members o where o.user_id = (select auth.uid()) and o.role = 'owner') = 1), false));
-end
-$$;
-revoke all on function public.app_tg_send_login_check() from public, anon, service_role;
-grant execute on function public.app_tg_send_login_check() to authenticated;
-
--- ④ 서버 키(service_role) 전용 -----------------------------------------------------------------------------
-
 -- 사용자 id(Edge가 Auth로 확인한 값) → owner 작업공간이 정확히 하나 + tg_send 허용이면 그 id, 아니면 null. 아무도 직접 못 부른다.
 create function private.app_tg_send_user_ws(p_user uuid)
 returns uuid
@@ -571,6 +549,39 @@ as $$
   having bool_and(exists (select 1 from public.app_operator_features f where f.workspace_id = m.workspace_id and f.feature = 'tg_send'))
 $$;
 revoke all on function private.app_tg_send_user_ws(uuid) from public, anon, authenticated, service_role;
+
+-- ⑤ 화면 확인: 일반 로그인만(위임 열쇠는 거짓). 내가 owner인 작업공간이 하나이고 tg_send 허용이 있으면 참. 다른 값은 돌려주지 않는다.
+-- 작업공간 표는 API 역할에 닫혀 있어, 부른 사람 자신(auth.uid())만 보는 DEFINER 도우미로 고른다(참/거짓만 씀).
+create function private.app_tg_send_my_ws()
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.app_tg_send_user_ws((select auth.uid()))
+$$;
+revoke all on function private.app_tg_send_my_ws() from public, anon, service_role;
+grant execute on function private.app_tg_send_my_ws() to authenticated;
+
+create function public.app_tg_send_login_check()
+returns jsonb
+language plpgsql
+stable
+security invoker
+set search_path = ''
+as $$
+begin
+  if (select auth.uid()) is null or coalesce((select auth.jwt()) ->> 'client_id', '') <> '' then
+    return pg_catalog.jsonb_build_object('allowed', false);
+  end if;
+  return pg_catalog.jsonb_build_object('allowed', private.app_tg_send_my_ws() is not null);
+end
+$$;
+revoke all on function public.app_tg_send_login_check() from public, anon, service_role;
+grant execute on function public.app_tg_send_login_check() to authenticated;
+
+-- ④ 서버 키(service_role) 전용 -----------------------------------------------------------------------------
 
 -- 화면 길 상태: 허용·상태·표시 이름·연결 날짜 + (Edge만 쓰는) 암호문. 10분 지난 로그인 중 값은 버린다.
 create function public.app_tg_send_session_get(p_user uuid)

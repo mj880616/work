@@ -188,6 +188,7 @@ Web2 설정 화면(일반 로그인) ─▶ tg-send?action=status | login-start 
 | 도구 목록 | `app_mcp_write_tools()` 답에 `tg_send: true|false` 칸 더함(기존 `allowed` 뜻 그대로) |
 | 호출 기록 | 기존 `app_mcp_write_log`에 도구 이름 3개·동작 `send`·`find` 더함(내용 없음: 받는 사람 수·글자 수만). 글·받는 사람은 보낸 기록 표에만 |
 
+- **PR2에서 정한 것**(2판, 2026-12-15, `20261215030000_tg_send_db`): ① 기능 이름은 그사이 `bargaining`이 들어가 17 → 18. ② 세션 표 상태에 `off`를 두어 [끊기] 뒤에도 하루 로그인 횟수가 남게 했다(행을 지우지 않음, 암호문은 모두 비움). 로그인 단계 함수는 `app_tg_send_login_start`(하루 5번 세기, 텔레그램 코드 요청 전) → `app_tg_send_login_pending`(코드·비밀번호 기다림 암호문) → `app_tg_send_connect` → `app_tg_send_disconnect`. ③ 서버 키 함수는 작업공간을 입력으로 받지 않는다: 화면 길은 Edge가 Auth로 확인한 사용자 id에서(owner 하나 + `tg_send` 허용), Claude 찾기 길은 `web2_tg_recipients_find`가 돌려준 **찾기 기록 id**(`app_mcp_write_log` 한 줄, 2분 안, 한 번만)에서 — `app_tg_send_find_open(find_id)`·`app_tg_send_candidates_put(find_id, rows)`. 세션 끊김은 `app_tg_send_session_lost(작업공간)`(잡기·찾기 열기가 준 값). ④ 화면 확인은 작업공간 표를 직접 읽지 않도록 DEFINER 도우미(`private.app_tg_send_my_ws`, 부른 사람 자신만)를 쓴다. ⑤ 호출 기록은 내용 없음: 보내기는 `chars_before` = 받는 사람 수, `chars_after` = 글자 수. ⑥ `NOT_CONFIRMED`의 아이디 목록은 오류 detail로 준다.
 - 짝 파일 5개(확장 규칙): migration·dry-run·precheck·postcheck·rollback(`docs/ops-db-workflow.md`). 승인형 workflow로 적용(시험 적용 먼저). Vault·확장·cron 문 없음.
 - rollback: 새 표 4개·함수 지움, 기능 이름 목록·도구 갈래·`app_mcp_write_tools` 앞 원문으로. 이미 보낸 텔레그램 글은 되돌릴 수 없음(보낸 기록 표는 rollback 전에 내보낼지 CC 판단 — 기본은 백업 `ops_backup`에 남음).
 
