@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
-import {createReleaseNotesSyncHandler,claimProblem,notesProblem,ISSUER,AUDIENCE,WORKFLOW_REF} from '../supabase/functions/release-notes-sync/handler.mjs';
+import {createReleaseNotesSyncHandler,claimProblem,notesProblem,ISSUER,AUDIENCE,WORKFLOW_REF,REPOSITORY_NEW,WORKFLOW_REF_NEW,ALLOWED_WORKFLOWS} from '../supabase/functions/release-notes-sync/handler.mjs';
 
 const subtle = webcrypto.subtle;
 const enc = obj => Buffer.from(JSON.stringify(obj)).toString('base64url');
@@ -74,4 +74,26 @@ test('claimProblem·notesProblem', () => {
   assert.equal(claimProblem({...good, job_workflow_ref: undefined, workflow_ref: WORKFLOW_REF}, NOW), '');
   assert.equal(notesProblem(NOTES), '');
   assert.equal(notesProblem([]), 'shape');
+});
+
+// ORGMOVE1: 저장소 단체 이전 동안 정확히 두 저장소(각자 자기 pages-deploy.yml@main 짝)만 받는다.
+test('ORGMOVE1: 옛 저장소·새 단체 저장소 둘 다 받고, 짝이 어긋나거나 다른 저장소면 거절', async () => {
+  assert.deepEqual(Object.keys(ALLOWED_WORKFLOWS).sort(), ['mj880616/work', 'workonplus/work']);
+  assert.equal(REPOSITORY_NEW, 'workonplus/work');
+  assert.equal(WORKFLOW_REF_NEW, 'workonplus/work/.github/workflows/pages-deploy.yml@refs/heads/main');
+  const moved = {...good, repository: REPOSITORY_NEW, job_workflow_ref: WORKFLOW_REF_NEW};
+  assert.equal(claimProblem(moved, NOW), '');
+  assert.equal(claimProblem({...moved, job_workflow_ref: undefined, workflow_ref: WORKFLOW_REF_NEW}, NOW), '');
+  // 짝 어긋남: 새 저장소 토큰이 옛 workflow 이름을 대거나 그 반대.
+  assert.equal(claimProblem({...moved, job_workflow_ref: WORKFLOW_REF, workflow_ref: WORKFLOW_REF}, NOW), 'workflow');
+  assert.equal(claimProblem({...good, job_workflow_ref: WORKFLOW_REF_NEW, workflow_ref: WORKFLOW_REF_NEW}, NOW), 'workflow');
+  // 다른 저장소·비슷한 이름·대소문자 다름·객체 속성 이름은 모두 거절(정확히 두 값만).
+  for (const repository of ['someone/work', 'workonplus/work2', 'workonplus/work-fork', 'WorkOnPlus/work', 'xworkonplus/work', 'workonplus', 'constructor', 'toString', '__proto__', undefined, 7])
+    assert.equal(claimProblem({...moved, repository}, NOW), 'repository', String(repository));
+  assert.equal(claimProblem({...moved, job_workflow_ref: 'workonplus/work/.github/workflows/other.yml@refs/heads/main', workflow_ref: 'x'}, NOW), 'workflow');
+  assert.equal(claimProblem({...moved, ref: 'refs/heads/feature'}, NOW), 'ref');
+  const {sign, calls, post} = await setup();
+  assert.equal((await post(await sign(moved))).status, 200);
+  assert.equal((await post(await sign({...moved, repository: 'someone/work'}))).status, 401);
+  assert.equal(calls.filter(c => c.url.endsWith('/rpc/app_release_notes_put')).length, 1);
 });

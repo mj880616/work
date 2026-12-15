@@ -64,3 +64,23 @@ test('모든 Web2 HTML이 다른 스크립트·미리 불러오기보다 먼저 
     assert.ok(before.includes('<meta charset="utf-8">'), `${page}: 글자 설정 뒤`);
   }
 });
+
+// ORGMOVE1: 저장소 단체 이전 뒤 Pages 주소(workonplus.github.io)도 같은 규칙으로 넘긴다. 비슷한 호스트는 넘기지 않는다.
+test('ORGMOVE1: workonplus.github.io의 Web2 주소도 같은 규칙으로 넘기고, 설치 앱·Web2 밖·비슷한 호스트는 넘기지 않는다', () => {
+  const {calls} = run('https://workonplus.github.io/work/app/?view=home&x=1#section');
+  assert.deepEqual(calls.replace, ['https://bokdoong.com/work/app/?view=home&x=1#section']);
+  assert.deepEqual(calls.write, ['<plaintext hidden>']);
+  assert.deepEqual(run('https://workonplus.github.io/work/app/login/').calls.replace, ['https://bokdoong.com/work/app/login/']);
+  for (const href of [
+    'https://workonplus.github.io/work/',
+    'https://workonplus.github.io/work/share/',
+    'http://workonplus.github.io/work/app/',
+    'https://evil.github.io/work/app/',
+    'https://xworkonplus.github.io/work/app/',
+    'https://workonplus.github.io.evil.example/work/app/',
+    'https://sub.workonplus.github.io/work/app/',
+  ]) assert.deepEqual(run(href).calls, {replace: [], write: []}, href);
+  for (const ua of [`${BROWSER_UA} KPTUWindows/0.1.0`, `${BROWSER_UA} KPTUAndroid/0.3.1`]) {
+    assert.deepEqual(run('https://workonplus.github.io/work/app/', ua).calls, {replace: [], write: []}, ua);
+  }
+});

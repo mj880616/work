@@ -34,6 +34,11 @@ test('머리글: 세 수집 함수 User-Agent는 브라우저 호환 꼴(Mozilla
   assert.equal(OH.USER_AGENT, B.NOW_OUTSIDE_UA, '사회운동 글은 어느 함수가 읽어도 같은 이름');
   assert.throws(() => RH.readerUserAgent('Chrome 120', '1.0', 'https://github.com/mj880616/work/x'));
   assert.throws(() => RH.readerUserAgent('Web2X', '1.0', 'https://evil.example/x'));
+  // ORGMOVE1: 설명 주소는 저장소 단체 이전 앞뒤 두 주인 이름만(정확히 이 둘).
+  assert.match(RH.readerUserAgent('Web2X', '1.0', 'https://github.com/workonplus/work/blob/main/x.md'), /\+https:\/\/github\.com\/workonplus\/work\//);
+  for (const doc of ['https://github.com/someone/work/x', 'https://github.com/workonplus/work2/x', 'https://github.com/xworkonplus/work/x',
+    'https://github.com/workonplusx/work/x', 'https://github.com/mj880616x/work/x', 'https://github.com/WorkOnPlus/work/x'])
+    assert.throws(() => RH.readerUserAgent('Web2X', '1.0', doc), doc);
   const h = RH.readerHeaders(OH.USER_AGENT, RH.BROWSER_ACCEPT_HTML);
   assert.deepEqual(Object.keys(h).sort(), ['Accept', 'Accept-Language', 'User-Agent'], '쿠키·인증·압축 머리글은 넣지 않음(압축은 실행 환경이 알림)');
   assert.match(h.Accept, /^text\/html,application\/xhtml\+xml/);

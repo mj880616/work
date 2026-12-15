@@ -27,6 +27,8 @@ function returnOrigin(state?: string | null) {
 }
 const ALLOWED_ORIGINS = new Set([
   'https://mj880616.github.io',
+  // ORGMOVE1: 저장소 단체 이전 뒤 Pages 주소(정확한 출처 하나).
+  'https://workonplus.github.io',
   'https://work.bokdoong.com',
   'https://desk.bokdoong.com',
   'https://bokdoong.com',

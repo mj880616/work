@@ -63,7 +63,7 @@ test('schedule workflow: four schedules match the script table, read-only, only 
   assert.doesNotMatch(workflow, /contents:\s*write|environment:|production-edge|SUPABASE_ACCESS_TOKEN|SERVICE_ROLE|FCM_SERVICE_ACCOUNT_JSON|OPENAI/);
   const exprs = [...workflow.matchAll(/\$\{\{\s*([^}]+?)\s*\}\}/g)].map(m => m[1]);
   assert.deepEqual(exprs, ['secrets.PHONE_PUSH_CRON_SECRET', 'github.event.schedule', 'inputs.slot']);
-  assert.match(workflow, /if: github\.repository == 'mj880616\/work' && vars\.PHONE_PUSH_ENABLED == 'true'\n/);
+  assert.match(workflow, /if: contains\(fromJSON\('\[\"mj880616\/work\",\"workonplus\/work\"\]'\), github\.repository\) && vars\.PHONE_PUSH_ENABLED == 'true'\n/);
   assert.match(workflow, /run: node scripts\/ops\/phone-push\.mjs\n/);
   assert.doesNotMatch(workflow, /continue-on-error|\|\| true|echo|set -x/);
   for (const use of workflow.matchAll(/uses:\s*(\S+)/g)) assert.match(use[1], /@[0-9a-f]{40}$/, use[1]);
