@@ -4,6 +4,8 @@
 //   appProperties has { key='k' and value='v' }, properties has { … }, createdTime < '…'(늘 참). 모르는 모양은 예외(시험이 알아챔).
 // - files/{id} GET·PATCH, files POST(폴더·문서), upload POST(multipart 메타만), permissions GET.
 const FOLDER = 'application/vnd.google-apps.folder';
+// 창구별 appProperties(appPropsBy). 시험이 appProperties를 바로 넣은 파일(appPropsBy 없음)은 모든 창구에 보이는 것으로 본다(옛 시험 호환).
+const apOf = (f, client) => (f.appPropsBy ? f.appPropsBy[client] : f.appProperties) || {};
 
 function tokenize(q) {
   const out = []; let i = 0;
@@ -41,10 +43,11 @@ export function compileQuery(q) {
       if (what === 'parents') return f => (f.parents || []).includes(s);
       if (what === 'owners') return f => s === 'me' && f.ownedByMe !== false;
       throw new Error('fake-drive: in ' + what); }
-    if (x === 'name' || x === 'mimeType') { expect('='); const s = next().str; return f => f[x] === s; }
+    if (x === 'name') { expect('='); const s = next().str; return f => f.name === s; }
+    if (x === 'mimeType') { expect('='); const s = next().str; return f => (f.mimeType ?? FOLDER) === s; }
     if (x === 'trashed') { expect('='); const v = next(); return f => String(!!f.trashed) === v; }
     if (x === 'createdTime') { next(); next(); return () => true; }
-    if (x === 'appProperties') { expect('has'); const [k, v] = has(); return (f, client) => (f.appPropsBy?.[client] || {})[k] === v; }
+    if (x === 'appProperties') { expect('has'); const [k, v] = has(); return (f, client) => apOf(f, client)[k] === v; }
     if (x === 'properties') { expect('has'); const [k, v] = has(); return f => (f.properties || {})[k] === v; }
     throw new Error('fake-drive: unknown term ' + JSON.stringify(x) + ' in ' + q);
   }
@@ -60,12 +63,20 @@ export function compileQuery(q) {
 export function fakeDrive({ clientOf = () => 'review', files = [], ids = 'drvFakeId' } = {}) {
   const calls = []; let n = 0;
   const id = () => `${ids}${String(++n).padStart(6, '0')}`;
-  const add = f => { const file = { id: f.id || id(), mimeType: FOLDER, parents: ['root'], trashed: false, ownedByMe: true, appPropsBy: {}, properties: {}, ...f }; files.push(file); return file; };
-  const view = (f, client) => ({ id: f.id, name: f.name, mimeType: f.mimeType, parents: f.parents, trashed: f.trashed, ownedByMe: f.ownedByMe,
-    ...(f.appPropsBy?.[client] && Object.keys(f.appPropsBy[client]).length ? { appProperties: { ...f.appPropsBy[client] } } : {}),
+  const add = f => { const file = { id: f.id || id(), mimeType: FOLDER, parents: ['root'], trashed: false, ownedByMe: true, properties: {}, ...(f.appProperties ? {} : { appPropsBy: {} }), ...f };
+    // 시험이 읽기 쉽게: 창구별로 붙인 파일도 f.appProperties로 모든 창구·공개 속성을 합쳐 본다(검색·응답은 apOf로 창구별).
+    if (file.appPropsBy) Object.defineProperty(file, 'appProperties', { get: () => ({ ...file.properties, ...Object.assign({}, ...Object.values(file.appPropsBy)) }), enumerable: false, configurable: true });
+    files.push(file); return file; };
+  const perms = {};
+  const view = (f, client) => ({ id: f.id, name: f.name, mimeType: f.mimeType ?? FOLDER, parents: f.parents, trashed: !!f.trashed, ownedByMe: f.ownedByMe !== false,
+    ...(Object.keys(apOf(f, client)).length ? { appProperties: { ...apOf(f, client) } } : {}),
     ...(f.properties && Object.keys(f.properties).length ? { properties: { ...f.properties } } : {}) });
   const writeProps = (f, client, b) => {
-    if (b.appProperties) { f.appPropsBy[client] = { ...(f.appPropsBy[client] || {}), ...b.appProperties }; for (const [k, v] of Object.entries(b.appProperties)) if (v === null) delete f.appPropsBy[client][k]; }
+    if (b.appProperties) {
+      const next = { ...apOf(f, client), ...b.appProperties };
+      for (const [k, v] of Object.entries(b.appProperties)) if (v === null) delete next[k];
+      if (f.appPropsBy) f.appPropsBy[client] = next; else f.appProperties = next;
+    }
     if (b.properties) f.properties = { ...(f.properties || {}), ...b.properties };
   };
   async function fetch(url, init = {}) {
@@ -79,14 +90,14 @@ export function fakeDrive({ clientOf = () => 'review', files = [], ids = 'drvFak
       return Response.json({ files: files.filter(f => match(f, client)).map(f => view(f, client)), incompleteSearch: false });
     }
     if (u.pathname === '/drive/v3/files' && method === 'POST') {
-      const b = JSON.parse(init.body); const f = add({ name: b.name, mimeType: b.mimeType, parents: b.parents || ['root'] }); writeProps(f, client, b);
+      const b = JSON.parse(init.body); const f = add({ name: b.name, mimeType: b.mimeType, parents: b.parents || ['root'], appPropsBy: {} }); writeProps(f, client, b);
       return Response.json(view(f, client));
     }
     if (u.pathname.startsWith('/upload/drive/v3/files')) {
       const meta = JSON.parse(String(init.body).split('\r\n\r\n')[1].split('\r\n--')[0]);
       const fid = decodeURIComponent(u.pathname.split('/files/')[1] || '');
       let f = fid ? files.find(x => x.id === fid) : null;
-      if (!f) f = add({ name: meta.name, mimeType: meta.mimeType, parents: meta.parents || ['root'] });
+      if (!f) f = add({ name: meta.name, mimeType: meta.mimeType, parents: meta.parents || ['root'], appPropsBy: {} });
       writeProps(f, client, meta); f.content = String(init.body);
       return Response.json({ id: f.id });
     }
@@ -94,13 +105,13 @@ export function fakeDrive({ clientOf = () => 'review', files = [], ids = 'drvFak
     if (m) {
       const f = files.find(x => x.id === decodeURIComponent(m[1]));
       if (!f) return new Response('{}', { status: 404 });
-      if (m[2]) return Response.json({ permissions: f.perms || [{ type: 'user', role: 'owner' }] });
+      if (m[2]) return Response.json({ permissions: perms[f.id] || f.perms || [{ type: 'user', role: 'owner' }] });
       if (method === 'GET') return Response.json(view(f, client));
       if (method === 'PATCH') { const b = JSON.parse(init.body); if (b.trashed) f.trashed = true; if (b.name) f.name = b.name; writeProps(f, client, b); return Response.json(view(f, client)); }
     }
     throw new Error('fake-drive: unexpected ' + method + ' ' + url);
   }
-  return { fetch, files, calls, add, view };
+  return { fetch, files, calls, add, view, perms };
 }
 
 /** 가짜 store(app-folder-store.mjs 모양): 칸 값·잠금을 메모리에. */

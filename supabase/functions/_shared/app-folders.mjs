@@ -201,8 +201,8 @@ const FOLDER_FIELDS = 'id,name,mimeType,trashed,ownedByMe,parents,appProperties,
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 /** 표식 조건 하나: 어느 창구가 붙였든(appProperties) 또는 공개 속성(properties)이든. */
 export const anyMarkClause = m => `(appProperties has { key='${quoted(m.key)}' and value='${quoted(m.value)}' } or properties has { key='${quoted(m.key)}' and value='${quoted(m.value)}' })`;
-/** 파일의 두 속성을 하나로(공개 속성 위에 이 창구 속성). 읽기 전용 보기. */
-export const mergedProps = f => ({ ...(isObj(f?.properties) ? f.properties : {}), ...(isObj(f?.appProperties) ? f.appProperties : {}) });
+/** 파일의 두 속성을 하나로(이 창구 속성 위에 공개 속성 — 앞으로는 둘에 같은 값을 쓰므로, 어긋나면 어느 창구나 같이 보는 공개 속성이 최신). 읽기 전용 보기. */
+export const mergedProps = f => ({ ...(isObj(f?.appProperties) ? f.appProperties : {}), ...(isObj(f?.properties) ? f.properties : {}) });
 export const hasMarks = (f, marks) => { const p = mergedProps(f); return marks.every(m => p[m.key] === m.value); };
 /** 새로 만들거나 고쳐 쓸 때 보낼 표식 몸통(두 속성 모두). */
 export const markBody = props => ({ appProperties: { ...props }, properties: { ...props } });

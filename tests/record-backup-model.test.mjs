@@ -90,3 +90,14 @@ test('B2: 기본 꺼짐 종류는 처음 꺼져 있고 자동 백업에 들어�
   assert.equal(M.parseKinds({kinds: ['telegram']}), null, '기본은 운영자 종류를 받지 않는다');
   assert.deepEqual(M.parseKinds({kinds: ['telegram', 'notes']}, M.availableCategories(['telegram']).map(c => c.key)), ['notes', 'telegram']);
 });
+
+// DRVFIX(12/15): 서버가 폴더를 못 찾거나 같은 이름이 둘이라 멈춘 것은 일상어로 알리고(맨 위 알림 줄), 자동 백업은 그때 돌지 않는다.
+test('DRVFIX: 폴더 문제 코드의 일상어 안내와 자동 백업 멈춤', () => {
+  assert.deepEqual([...C.FOLDER_PROBLEMS], ['BACKUP_FOLDER_GONE', 'BACKUP_FOLDER_AMBIGUOUS']);
+  assert.match(C.errorText('BACKUP_FOLDER_GONE'), /^백업 폴더를 찾지 못해 이번 백업을 하지 않았어요/);
+  assert.match(C.errorText('BACKUP_FOLDER_AMBIGUOUS'), /백업 폴더가 둘이라 이번 백업을 하지 않았어요/);
+  assert.match(C.errorText('BACKUP_BUSY'), /이미 진행 중/);
+  const src = read('app/record-backup.js');
+  assert.match(src, /if \(FOLDER_PROBLEMS\.includes\(s\.folder_error\)\) \{ folderLine\(s\.folder_error\); return; \}/, '상태에 폴더 문제가 있으면 자동 백업 전에 멈춘다');
+  assert.match(src, /putNotice\(FOLDER_KEY/);
+});
