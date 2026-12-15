@@ -96,7 +96,7 @@ export const trashEntry = (id, rt) => updateEntry(id, {deleted_at: new Date().to
 export const setEntryPhoto = (id, photo, rt) => updateEntry(id, {photo: photo ?? null}, rt);
 export const restoreEntry = (id, rt) => updateEntry(id, {deleted_at: null}, rt);
 
-// ---- HAB-식사음주: 공용 영양 참고 표(app_food_ref, 로그인 읽기만) 찾기와 식사 사진 AI(ai-assist meal_photo) ----
+// ---- HAB-식사음주: 공용 영양 참고 표(app_food_ref, 로그인 읽기만) 찾기와 이름+양 AI 추정(ai-assist meal_photo 글 입력) ----
 // 찾는 글은 PostgREST 거르기 기호(* , ( ) " \)를 빼고 넣는다. 표가 아직 없으면(DB 적용 전) 빈 목록.
 export const FOOD_FIELDS = 'code,name,base_g,serving_g,kcal,carb_g,protein_g,fat_g';
 export async function searchFood(q, rt = window.KPTURuntime) {
@@ -110,14 +110,8 @@ export async function searchFood(q, rt = window.KPTURuntime) {
     throw error;
   }
 }
-// 사진 한 장(줄인 data URL) → {food, items}. 서버는 사진을 남기지 않고, 저장은 화면이 내 로그인으로 한다.
 // 표에 없는 음식의 이름+양 글 한 줄 → 같은 meal_photo 길(같은 응답 모양)로 서버 AI 추정(요청 4323).
 export async function mealText(name, amount, rt = window.KPTURuntime) {
   return await rt.api('/functions/v1/ai-assist', {method: 'POST', body: {kind: 'meal_photo', name, amount}, singleFlight: false, timeoutMs: 40000});
 }
-// 요청 issue 4344: 여러 장(2~4장)은 한 번의 요청 {kind, images}로, 한 장은 지금처럼 {kind, image}.
-export async function mealPhoto(image, rt = window.KPTURuntime) {
-  const list = Array.isArray(image) ? image : [image];
-  const body = list.length > 1 ? {kind: 'meal_photo', images: list} : {kind: 'meal_photo', image: list[0]};
-  return await rt.api('/functions/v1/ai-assist', {method: 'POST', body, singleFlight: false, timeoutMs: 30000 + 20000 * list.length});
-}
+// MEALPASTE(요청 4483): 식사 사진 AI 계산(사진 → 음식 줄)은 걷어 냈다 — 사진은 기록용으로 남기기만 한다(repeat-meal.js runPhotos).

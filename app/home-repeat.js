@@ -267,6 +267,11 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     const el = event.target.closest?.('.hrp-md [data-meal-q]'); if (!el) return;
     const t = trackOf(el); if (t) md.onInput(el, t);
   }
+  // MEALPASTE(요청 4483): 식사 칸 안에 붙여 넣은 영양 표 → 줄마다 채움(표가 아니면 그대로 글로 들어감).
+  function fieldPaste(event) {
+    const el = event.target.closest?.('.hrp-md'); if (!el) return;
+    const t = trackOf(el); if (t) md.onPaste(event, t, dayOf(el));
+  }
   function fieldKey(event) {
     if (event.key !== 'Enter' || event.isComposing) return;
     const q = event.target.closest?.('.hrp-md [data-meal-q]');
@@ -288,6 +293,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
   host.addEventListener('change', fieldChange);
   host.addEventListener('input', fieldInput);
   host.addEventListener('keydown', fieldKey);
+  host.addEventListener('paste', fieldPaste);
   bindLineHold(host, {selector: '[data-repeat-chip]', onHold: chip => openSheet({trigger: host.querySelector('[data-repeat-open]') || chip, focus: chip.dataset.repeatChip})});
 
   // ---- 시트 ----
@@ -423,6 +429,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     sheet.panel.addEventListener('input', e => { onSheetInput(e); fieldInput(e); });
     sheet.panel.addEventListener('change', e => { if (fieldChange(e)) draw(); });
     sheet.panel.addEventListener('keydown', fieldKey);
+    sheet.panel.addEventListener('paste', fieldPaste);
     sheet.panel.addEventListener('submit', e => { e.preventDefault(); void saveForm(); });
     // 휴지통 접힘 상태는 화면 메모리만(기기 저장 없음). 펼칠 때 목록을 다시 읽는다.
     sheet.panel.addEventListener('toggle', e => { if (!sheet || !e.target.matches?.('[data-repeat-trash]')) return; if (sheet.trashOpen === e.target.open) return; sheet.trashOpen = e.target.open; paintTrash(); if (sheet.trashOpen) void reloadTrash(); }, true);
