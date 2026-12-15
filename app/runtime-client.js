@@ -268,29 +268,23 @@
     return data;
   }
   // SPEED117(요청 4488): 미리 보낸 읽기. 첫 화면이 곧 물을 GET을 앱 시작이 먼저 보내 두고(prefetch), 같은 주소·같은 로그인(sessionEpoch가 키에
-  // 들어 있음)의 첫 api() 호출 하나가 그 결과를 받아 간다(받으면 버림 — 두 번째부터는 늘 새로 읽음). 아무도 안 받으면 holdMs 뒤 버린다.
-  // 메모리만 쓰고 기기에 남기지 않는다. 미리 보낸 읽기가 실패했으면 받는 쪽이 한 번 새로 읽는다. singleFlight:false(늘 새로 읽기)인 호출은 받지 않는다.
+  // 들어 있음)의 api() 호출이 그 결과를 받아 쓴다. 첫 화면이 드러날 때까지(kptu:app-ui-ready — 그 신호로 이어지는 첫 들어오기까지)만 함께 쓰고
+  // 그 뒤에는 버린다: 첫 화면 프로그램은 시작 때 같은 읽기를 두 번 부를 수 있고(모듈 시작 + 첫 들어오기) 전에는 응답 중인 읽기 하나에 붙었다.
+  // 드러난 뒤의 묻기(다시 들어오기·새로 고침)는 늘 새로 읽는다. 아무도 안 받으면 holdMs 뒤에도 버린다. 메모리만 쓰고 기기에 남기지 않는다.
+  // 미리 보낸 읽기가 실패했으면 바로 버리고 받는 쪽이 새로 읽는다. singleFlight:false(늘 새로 읽기)인 호출은 받지 않는다.
   const held=new Map();
+  function dropHeld(key,flight){const entry=held.get(key);if(entry&&(!flight||entry.flight===flight)){clearTimeout(entry.timer);held.delete(key)}}
   function prefetch(path,{holdMs=15000,...options}={}){
     const key=getKey(path,options);
     if(!key||held.has(key))return false;
     const flight=api(path,options);
-    const drop=()=>{const entry=held.get(key);if(entry?.flight===flight){clearTimeout(entry.timer);held.delete(key)}};
-    held.set(key,{flight,timer:setTimeout(drop,holdMs)});
-    flight.catch(drop);
+    held.set(key,{flight,timer:setTimeout(()=>dropHeld(key,flight),holdMs)});
+    flight.catch(()=>dropHeld(key,flight));
     return true;
   }
-  // SPEED117: 받아 간 뒤 1초 동안은 같은 주소 묻기가 그 결과를 함께 쓴다(한 화면이 같은 읽기를 연달아 부를 때 — 원래라면 응답 중인 읽기 하나에 붙었을 것).
-  const SHARE_AFTER_TAKE_MS=1000;
-  function takeHeld(key){
-    const entry=key?held.get(key):null;
-    if(!entry)return null;
-    clearTimeout(entry.timer);held.delete(key);
-    const flight=entry.flight;
-    if(!getFlights.has(key)){getFlights.set(key,flight);setTimeout(()=>{if(getFlights.get(key)===flight)getFlights.delete(key)},SHARE_AFTER_TAKE_MS)}
-    flight.catch(()=>{if(getFlights.get(key)===flight)getFlights.delete(key)});
-    return flight;
-  }
+  const takeHeld=key=>key?held.get(key)?.flight||null:null;
+  // 첫 화면 들어오기(라우터도 같은 신호를 듣고 화면에 들어온다)가 다 묻고 난 다음 차례에 버린다.
+  window.addEventListener('kptu:app-ui-ready',()=>setTimeout(()=>{for(const key of [...held.keys()])dropHeld(key)},0));
   async function api(path,options={}){
     // Validate before sharing a flight: a stale caller must not join a current one.
     checkRequestSession(options.expectedSessionEpoch);
