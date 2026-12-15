@@ -10,7 +10,7 @@ import { mountSplitResize, splitOf } from './split-resize.js';
 import { treeIconHtml, iconSvg } from './tree-icons.js';
 import { mountColResize, gripHtml } from './col-resize.js';
 import { headCellHtml, nextSort, bindHeadSort, cleanSort, naturalCompare, arrowOf, ASC, DESC } from './head-sort.mjs';
-import { NOTE_LIST_SORT_KEYS, NOTE_COLS, COL_WIDTH_MIN } from './view-prefs.js';
+import { NOTE_LIST_SORT_KEYS, NOTE_COLS } from './view-prefs.js';
 // FOLDER-나무새기준(S51-12): 폴더 나무 줄·상자는 파일·사진·자료실과 같은 공용 부품, 두 손가락은 줄 크기(folder-pinch.js).
 import { ftExplorePress, ftBindTreeArrows, ftKeepPlace } from './folder-tree-press.mjs';
 import { ftFolderRowHtml, ftMoreRowHtml, ftBoxHtml, ftFocusHtml, ftFocusCount, ftEmptyRowHtml, ftCaretHtml, ftTogHtml, FT_PREVIEW } from './folder-tree-ui.mjs';
@@ -551,11 +551,10 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // 머리 줄(PC·펼친 폴드만, 폰은 CSS가 숨김). 칸 오른쪽 금을 끌면 그 칸 너비(공용 col-resize.js, 서버 view_prefs.col_widths.notes, 화면 종류별). 마지막 칸은 금 없음.
   const LIST_COL_VARS = Object.fromEntries(['title', ...NOTE_COLS].map(k => [k, `--nl-w-${k}`]));
   // FIX-노트폴드목록: 칸 정의는 여기 한 곳(머리 줄·노트 줄이 같은 --nl-grid). 제목 칸은 최소 --ds-col-title-min을 늘 갖고 남는 폭을 받는다.
-  // 글이 잘려도 되는 칸(폴더·태그)은 좁은 목록 칸(폴드 펼침 두 칸)에서 저장한 폭·기본 폭보다 shrinkOf(아래)까지 줄어든다(그리드가 제목 최소 폭부터 채움).
+  // 글이 잘려도 되는 칸(폴더·태그)은 좁은 목록 칸(폴드 펼침 두 칸)에서 저장한 폭·기본 폭보다 LIST_COL_SHRINK까지 줄어든다(그리드가 제목 최소 폭부터 채움).
   // 숫자 칸(수정일·첨부 등)은 머리 글자가 들어가는 제 폭 그대로. 칸 합이 그래도 넓으면 줄이 넘칠 뿐 제목이 0으로 사라지지 않는다.
-  // NOTECOLS(요청 4527번): 글 칸(폴더·태그)은 칸 끌기 최소 폭(COL_WIDTH_MIN)까지 줄어든다 — 제목을 넓히면 이 칸들이 끌기로 줄일 수 있는 데까지 줄고
-  // 제목이 그 자리를 받는다(옛 48px에서 멈췄다). 숫자 칸(수정일·첨부 등)과 폴더 속성 칸은 정한 폭·제 폭 그대로(속성 칸은 사용자가 끌어 정한 폭이 줄어들지 않게).
-  const shrinkOf = k => k === 'folder' || k === 'tags' ? COL_WIDTH_MIN : 0;
+  // 48px = 글 4자(화면 폭 검사 width-audit의 '좁은 칸' 기준 — 12px 글 4자). 제목 칸 상한은 이 최소 폭과 숫자 칸 제 폭을 남긴 곳(NOTECOLS 시험이 지킴).
+  const LIST_COL_SHRINK = {folder:48, tags:48};
   // NTP-표: 속성 칸 기본 폭은 종류마다 정한 폭(propColWidth — PLT-틀: 나이 표시 날짜는 조금 넓게). 칸 경계를 끌면 그 폴더의 table_view.widths에 화면 종류별로 저장(설계 3-1) — 변수 --nl-w-<속성 id>.
   const propColVar = k => `--nl-w-${propColId(k)}`;
   const colWidthOf = k => { const prop = propColId(k) ? listPropOf(k) : null; return prop ? `var(${propColVar(k)},${propColWidth(prop)}px)` : `var(--nl-w-${k},${LIST_COL_WIDTH[k]}px)`; };
@@ -572,10 +571,10 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       if (grip?.dataset.colGrip === key && box) box.querySelector(`[data-col-grip="${CSS.escape(key)}"]`)?.focus({preventScroll:true});
     },
   };
-  const listColTrack = k => { const w = colWidthOf(k); return shrinkOf(k) ? `minmax(min(${shrinkOf(k)}px,${w}),${w})` : w; };
+  const listColTrack = k => { const w = colWidthOf(k); return LIST_COL_SHRINK[k] ? `minmax(min(${LIST_COL_SHRINK[k]}px,${w}),${w})` : w; };
   // NOTE-제목칸폭: 사용자가 정한 제목 폭(--nl-w-title)은 minmax의 '상한'이 아니라 그 폭 그대로다(상한이면 폴더·태그 칸과 남는 자리를 나눠 가져 정한 폭까지 못 자란다).
   // 제목 칸은 오른쪽 칸들이 줄어들 수 있는 최소 폭(+칸 틈)을 남긴 자리까지만 자란다(그 이상은 화면 폭 상한 — 머리 줄 틀 고정을 지키려 가로로 넘기지 않는다). 정한 폭이 없으면 지금처럼 남는 폭 전부(minmax(최소, 1fr)).
-  const listTitleTrack = cols => { const rest = cols.map(k => shrinkOf(k) ? `min(${shrinkOf(k)}px,${colWidthOf(k)})` : colWidthOf(k)).concat(`${cols.length * 8}px`).join(' + ');
+  const listTitleTrack = cols => { const rest = cols.map(k => LIST_COL_SHRINK[k] ? `min(${LIST_COL_SHRINK[k]}px,${colWidthOf(k)})` : colWidthOf(k)).concat(`${cols.length * 8}px`).join(' + ');
     return `minmax(max(40px,min(var(--nl-w-title,var(--ds-col-title-min)),calc(100% - (${rest})))),var(--nl-w-title,1fr))`; };
   const listGrid = cols => [listTitleTrack(cols), ...cols.map(listColTrack)].join(' ');
   // ①-2: 머리 칸 = 공용 head-sort.mjs headCellHtml(누르면 그 칸 정렬, 다시 누르면 반대, ▲/▼·aria-sort). 태그·공유 칸은 정렬하지 않는다. 너비 손잡이는 버튼 밖이라 끌어도 정렬되지 않는다.

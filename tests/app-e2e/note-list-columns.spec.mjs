@@ -738,7 +738,7 @@ test('PC 1280: 제목 칸 금을 끌면 그만큼 넓어지고 줄·다른 칸·
   expect(Math.abs((await widthOf(page, 'title')) - (t0 + 60))).toBeLessThan(3);
   // 줄의 제목 칸도 같은 폭(머리와 줄이 같은 칸), 폴더 칸은 그대로 읽을 수 있는 폭(최소 48px 이상)
   expect(Math.abs((await rowsBox(page).locator('[data-nx-note="n1"] .basket-title').boundingBox()).width - (t0 + 60))).toBeLessThan(3);
-  expect(await widthOf(page, 'folder')).toBeGreaterThanOrEqual(39); // NOTECOLS: 글 칸 최소 폭 = 칸 끌기 최소 폭(40)
+  expect(await widthOf(page, 'folder')).toBeGreaterThanOrEqual(47);
   expect(await widthOf(page, 'folder')).toBeLessThanOrEqual(f0 + 1);
   await expect.poll(() => Math.abs((stored()?.title ?? 0) - (t0 + 60))).toBeLessThan(3);
   const saved = stored().title;
@@ -759,7 +759,7 @@ test('PC 1280: 제목 칸은 상한(오른쪽 칸 최소 폭을 남긴 곳)에�
   // 가로로 넘치지 않는다(마지막 칸이 머리 줄 안) · 오른쪽 칸 글자가 남는다
   expect(lastRight.x + lastRight.width).toBeLessThanOrEqual(headBox.x + headBox.width + 1);
   expect(wide).toBeGreaterThan(box.width * 0.35);
-  expect(await widthOf(page, 'folder')).toBeGreaterThanOrEqual(39); // NOTECOLS: 글 칸 최소 폭 = 칸 끌기 최소 폭(40)
+  expect(await widthOf(page, 'folder')).toBeGreaterThanOrEqual(47);
   await expect(rowsBox(page).locator('[data-nx-note="n1"] .nl-day')).toBeVisible();
   // 다시 좁히기: 화면 폭의 35%보다 좁게도 정한 대로(하한 40px)
   const narrow = Math.round(box.width * 0.2);
@@ -804,7 +804,7 @@ for (const [width, view] of [[412, 'list'], [884, 'list'], [884, 'folder'], [128
   });
 }
 for (const [width, view] of [[884, 'folder'], [884, 'list'], [1280, 'list']]) {
-  test(`${width} [${view === 'list' ? '목록' : '폴더'}]: 제목 칸은 다른 칸이 최소 폭(글 칸 40)만 남을 때까지 넓어진다`, async ({ page }) => {
+  test(`${width} [${view === 'list' ? '목록' : '폴더'}]: 제목 칸은 다른 칸이 최소 폭(글 칸 48 = 글 4자)만 남을 때까지 넓어진다`, async ({ page }) => {
     const s = await fixture(page, width, { view });
     const g = await head(page).locator('[data-col-grip="title"]').boundingBox(), y = g.y + g.height / 2;
     await page.mouse.move(g.x + g.width / 2, y); await page.mouse.down();
@@ -812,8 +812,8 @@ for (const [width, view] of [[884, 'folder'], [884, 'list'], [1280, 'list']]) {
     await page.mouse.up(); await settle(page);
     const m = await head(page).evaluate(h => { const cs = getComputedStyle(h), w = k => h.querySelector(`[data-nl-col="${k}"]`).getBoundingClientRect().width;
       return { inner: h.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), gap: parseFloat(cs.columnGap), title: w('title'), folder: w('folder'), tags: w('tags'), day: w('day'), clip: w('clip') }; });
-    expect(Math.round(m.folder)).toBe(40);
-    expect(Math.round(m.tags)).toBe(40);
+    expect(Math.round(m.folder)).toBe(48);
+    expect(Math.round(m.tags)).toBe(48);
     // 제목 = 머리 줄 안쪽 폭 - 다른 칸 최소 폭 - 칸 틈(끝까지 넓힘).
     expect(Math.abs(m.title - (m.inner - m.folder - m.tags - m.day - m.clip - 4 * m.gap))).toBeLessThan(2);
     // 줄 제목 칸도 같은 폭(머리와 줄이 같은 그리드).
