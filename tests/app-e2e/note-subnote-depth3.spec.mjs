@@ -78,7 +78,7 @@ for (const [name, size] of [['PC 1280', {width: 1280, height: 860}], ['폰 412',
   async function slash(page, typed) {
     await noteMenuAction(page, 'data-note-edit', {width: size.width});
     const field = noteField(page); await expect(field).toBeVisible();
-    await field.click(); await page.keyboard.press('Control+End');
+    await field.focus(); await page.keyboard.press('Control+End'); // NTB3: 가운데를 누르면 하위 노트 줄 제목 칸에 커서가 가므로 편집기에 직접 커서
     await page.keyboard.press('Enter'); await page.keyboard.type(typed);
     await expect(page.locator('.ed-slash[aria-label="넣을 블록"]')).toBeVisible();
   }

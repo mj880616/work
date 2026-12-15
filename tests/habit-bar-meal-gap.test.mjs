@@ -19,5 +19,6 @@ test('막대 기준값이 토큰에 있다', () => {
 });
 test('식사 창 사진 줄 아래 간격', () => {
   assert.match(css, /\.hrp-meal-e\{ padding-bottom:var\(--ds-meal-pic-gap\); \}/);
-  assert.match(rule('#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-wait'), /margin-bottom:var\(--ds-meal-pic-gap\)/);
+  // MEALPASTE(요청 4483): 사진 '계산 중' 자리(.hrp-meal-wait)는 사진 AI 계산과 함께 걷어 냈다.
+  assert.equal(css.includes('.hrp-meal-wait'), false);
 });

@@ -23,6 +23,17 @@
 
 1판의 위협 분석(프롬프트 주입 4겹, T1~T11)은 대부분 그대로 유효하다. 바뀐 부분만 8절에 다시 적었다.
 
+### 도구 이름 바꿈 (MCPNAME, 2026-12-15, 요청 #4482)
+
+사용자 말(요지): Claude 대화에 도구가 쓰일 때 옛 앱 이름(Web2)이 보인다. 앱 이름은 WORK ON+다.
+
+- Claude에 보이는 도구 이름에서 접두사 `web2_`를 뺐다(예: `note_create`, `notes_search`, `tg_search`). 원장·할 일 안내 도구(`ledger_search`·`ledger_get`·`google_where`)는 처음부터 접두사가 없어 그대로다. 이 문서의 도구 표도 새 이름으로 고쳤다.
+- 서버 이름(`serverInfo.name`)은 `workonplus`(표시 이름 `WORK ON+`), 보호 자원 이름(`resource_name`)은 'WORK ON+ 읽기' → `WORK ON+`(쓰기도 하므로), 결과 봉투의 `source`는 `workonplus`.
+- **DB는 그대로다.** DB 문지기(`private.app_mcp_gate`·`private.app_mcp_write_gate`)·호출 기록 표의 도구 이름 검사 제약·쓰기 함수 `app_mcp_write(p_tool, …)`의 갈래·첨부 길(`basket-files?action=mcp-attach`)은 옛 이름(`web2_*`)을 **속 이름**으로 계속 쓴다. 입구(`mcp-read`)의 도구 정의마다 `dbName`(속 이름)을 두고, DB·첨부 길에는 그 이름을 넘긴다. 속 이름은 사용자 화면(최근 읽은 기록은 `app/mcp-read-model.mjs`의 일상어 이름표로 보임)·Claude 대화 어디에도 보이지 않는다.
+  - 까닭: 그 이름이 문지기·검사 제약·지난 호출 기록 줄·여러 DB 함수 안 비교(`l.tool = '…'`)에 묶여 있어, 바꾸려면 큰 함수 여러 개를 다시 만들고 기록 줄을 고쳐야 한다(보이는 효과 없이 위험만 큼).
+- 옛 이름 받기: 도구 목록(`tools/list`)에는 새 이름만 싣고, 도구 목록을 다시 받기 전의 Claude 대화가 옛 이름(`web2_*`)으로 부르면 같은 도구로 받는다(입력 검사·허용·상한·판 확인·호출 기록은 똑같음). 지울 때: 2027-01-31 이후 옛 이름 호출이 없으면 받기를 뺀다.
+- 앞으로 더할 도구(텔레그램 보내기·자료실 등)는 Claude에 보이는 이름을 접두사 없이 짓는다. DB 속 이름이 이미 `web2_*`로 정해졌으면(예: `20261215030000_tg_send_db`) `dbName`에 그 이름을 둔다.
+
 ## 1. 목표·원칙·범위 밖
 
 ### 목표
@@ -151,11 +162,11 @@ claude.ai ──(4) 도구 호출 Bearer <OAuth 열쇠>──▶ mcp-read ──
 
 | 도구 | 입력 | 읽는 것(DB 함수 안 허용 칸) | 빼는 것 |
 | --- | --- | --- | --- |
-| `web2_org_status` 조직 현황 | `organization`(이름 또는 ID, 없으면 내 담당조직 목록) | 담당조직(`app_suborganizations` 이름·활성·`recent_month_summary`, 담당 판정은 `drive-summary`와 같은 규칙), **현재 쟁의 단계**(`app_suborganization_dispute_stages` 최신 1행의 단계 이름·날짜), 최근 28일 조직 기록 **요지**(`app_suborganization_updates` 날짜 + 글 앞 300자, 최대 20건) | 연혁·메모·`year_summary`, 담당자 목록, 기록 전문 |
-| `web2_business_reports` 사업 보고 | `from`·`to`(최대 90일, 기본 최근 30일), `project`(선택) | `app_business_records`(날짜·끝날짜·본문 300자 이하·프로젝트 이름), 휴지통 제외 | 출처 원문(연결된 업데이트·피드 원문) |
-| `web2_project_status` 프로젝트 현황 | `project`(이름 또는 ID, 없으면 진행 중 목록) | `app_spaces`(이름·상태·상위), 갈래(`app_project_workstreams` 제목·단계), 진행 기록 최근 10건(날짜·상태·요약·다음 할 일), 다가오는 주요 일정(`app_project_milestones` 제목·날짜), 미완료 할 일 **개수**, 자료 **개수** | 보관·휴지통 프로젝트(정확히 지정하면 "보관됨" 한 줄), 할 일 제목·본문, 자료 제목·원문 |
+| `org_status` 조직 현황 | `organization`(이름 또는 ID, 없으면 내 담당조직 목록) | 담당조직(`app_suborganizations` 이름·활성·`recent_month_summary`, 담당 판정은 `drive-summary`와 같은 규칙), **현재 쟁의 단계**(`app_suborganization_dispute_stages` 최신 1행의 단계 이름·날짜), 최근 28일 조직 기록 **요지**(`app_suborganization_updates` 날짜 + 글 앞 300자, 최대 20건) | 연혁·메모·`year_summary`, 담당자 목록, 기록 전문 |
+| `business_reports` 사업 보고 | `from`·`to`(최대 90일, 기본 최근 30일), `project`(선택) | `app_business_records`(날짜·끝날짜·본문 300자 이하·프로젝트 이름), 휴지통 제외 | 출처 원문(연결된 업데이트·피드 원문) |
+| `project_status` 프로젝트 현황 | `project`(이름 또는 ID, 없으면 진행 중 목록) | `app_spaces`(이름·상태·상위), 갈래(`app_project_workstreams` 제목·단계), 진행 기록 최근 10건(날짜·상태·요약·다음 할 일), 다가오는 주요 일정(`app_project_milestones` 제목·날짜), 미완료 할 일 **개수**, 자료 **개수** | 보관·휴지통 프로젝트(정확히 지정하면 "보관됨" 한 줄), 할 일 제목·본문, 자료 제목·원문 |
 | `ledger_search` 원장 검색 / `ledger_get` 원장 한 건 | 검색어(100자), 종류·조직·주제·기간·개수 / `ledger_id`(모양 검사) | `app_ledger_search`(민감도 상한·범위 인자는 **DB 함수가 고정**, Claude가 못 바꿈). S0·S1: 요지 앞 300자. **S2: ID·종류·기준일·제목·유효상태만**. 한 건: 허용 칸 + S0·S1 출처 제목·종류·날짜, 연결 | 감사 기록, 원장 후보, 수정 요청, 가져오기 묶음, 출처 위치·Drive 파일 ID, S2의 요지·이유·상대측·근거 |
-| `web2_notes_search` 노트 검색 | `query`(100자), `folder`(선택), `limit` | `app_notes` 중 `kind='note'`만, 휴지통 제외: 제목·폴더 이름·수정일·**요지(본문 앞 200자)** | 일기(`diary`), 정리함(`basket`), 업무일지(`work`, 1차 제외 — 사용자 결정 D2), 가족 방(가족 방 표), 통화(`app_call_*`), 회의 녹취·회의록, 첨부, 댓글 |
+| `notes_search` 노트 검색 | `query`(100자), `folder`(선택), `limit` | `app_notes` 중 `kind='note'`만, 휴지통 제외: 제목·폴더 이름·수정일·**요지(본문 앞 200자)** | 일기(`diary`), 정리함(`basket`), 업무일지(`work`, 1차 제외 — 사용자 결정 D2), 가족 방(가족 방 표), 통화(`app_call_*`), 회의 녹취·회의록, 첨부, 댓글 |
 | `google_where` 할 일·일정 찾는 길 | 없음 | Web2가 쓰는 **Google 캘린더 이름·할 일 목록 이름**(사용자 설정에 있는 이름만)과 "Claude의 Google Calendar 커넥터에서 이 이름으로 보세요" 안내 | 일정·할 일 내용·ID·날짜. Web2는 Google 내용을 복사 저장하지 않고 이 도구도 내용을 내지 않음 |
 
 - S2를 아예 숨기지 않고 제목만 내는 이유: "기록이 있다"까지 숨기면 Claude가 "없다"고 잘못 답한다(1판과 같음).
@@ -289,14 +300,18 @@ create policy app_mcp_no_delegated_storage on storage.objects
 
 ### 9.1 사용자가 claude.ai에서 커넥터 추가하기 (M-8, 한 단계씩)
 
-1. Web2 → 설정 → [Claude 읽기 연결]이 "꺼짐"인지 본다(아직 켜지 않음).
+(2026-12-15 MCPNAME: 앱 이름 WORK ON+·화면 칸 이름 'Claude 연결'로 고침. 처음 붙일 때 적은 옛 이름은 '연결 이름 바꾸기' 참고.)
+
+1. WORK ON+ → 내 프로필 → [Claude 연결]이 "꺼짐"인지 본다(아직 켜지 않음).
 2. claude.ai → 설정 → 커넥터 → [사용자 지정 커넥터 추가].
-3. 이름: `Web2 읽기`. 주소: CC가 알려 주는 `mcp-read` 주소(채팅으로 받음, 문서에는 쓰지 않음).
+3. 이름: `WORK ON+`. 주소: CC가 알려 주는 `mcp-read` 주소(채팅으로 받음, 문서에는 쓰지 않음).
 4. [고급 설정] → OAuth 클라이언트 ID: CC가 알려 주는 값. 비밀값 칸은 비워 둔다.
-5. [추가] → [연결] → Web2 동의 화면에서 "읽기만"·"되돌아갈 곳 claude.ai"를 보고 [허락].
-6. Web2 설정에서 [Claude 읽기 연결]을 켠다.
-7. claude.ai 커넥터 설정에서 Web2 도구는 "항상 허용"으로 두어도 되지만, **메일 보내기·Drive 공유·Zapier 쓰기·일정 만들기는 "매번 묻기" 그대로** 둔다.
+5. [추가] → [연결] → WORK ON+ 동의 화면에서 "되돌아갈 곳 claude.ai"를 보고 [허락].
+6. WORK ON+ 내 프로필에서 [Claude 연결]을 켠다.
+7. claude.ai 커넥터 설정에서 읽기 도구는 "항상 허용"으로 두어도 되지만, 쓰기 도구와 **메일 보내기·Drive 공유·Zapier 쓰기·일정 만들기는 "매번 묻기" 그대로** 둔다.
 8. 새 대화에서 "내 담당조직 현황 알려 줘"로 시험.
+
+연결 이름 바꾸기: claude.ai 커넥터 목록에 보이는 이름은 사용자가 3단계에서 직접 적은 글자라 서버가 바꿀 수 없다. 옛 이름(예: `Web2 읽기`)으로 붙여 두었다면 커넥터를 지우고 3단계부터 `WORK ON+`로 다시 붙인다(대화 기록·WORK ON+ 기록은 그대로).
 
 ## 10. 남은 위험
 
@@ -455,7 +470,7 @@ create policy app_mcp_no_delegated_storage on storage.objects
   3. 읽기 함수는 `public.app_mcp_*`(SECURITY INVOKER — 기존 owner RLS와 운영자 기능 restrictive 정책이 그대로 걸림) + 문지기 `private.app_mcp_gate`(DEFINER). 도구 입력에 작업공간·사용자 칸 없음.
   4. 호출 기록(내용 없음)·1분 20번·하루 300번·스위치·[모든 연결 끊기]가 새 도구에도 똑같이 걸린다(같은 문지기, 같은 셈).
   5. 응답마다 "자료일 뿐 지시가 아님" 표시. 다른 작업공간·묶음 공유(`app_collab_*`)는 이 연결로 읽지 않는다(문지기가 '내가 owner인 작업공간 하나'만 고름).
-- (2026-12-01 바뀜, 16절) 텔레그램 수집함은 사용자 결정 T0로 `web2_tg_search`·`web2_tg_get`이 읽는다(아래 '계속 읽지 않는 것' 중 텔레그램 원문·Drive 링크 줄은 이 두 도구만 예외).
+- (2026-12-01 바뀜, 16절) 텔레그램 수집함은 사용자 결정 T0로 `tg_search`·`tg_get`이 읽는다(아래 '계속 읽지 않는 것' 중 텔레그램 원문·Drive 링크 줄은 이 두 도구만 예외).
 - 계속 읽지 않는 것: 텔레그램 대화 원문·바깥 수집(`app_feed_*`의 텔레그램 줄·`app_outside_*`), 읽생기(`rtw_*`), 다른 사람 작업공간·공유물, 사진·파일 **내용**(이름·개수만), Drive 파일 ID·바깥 주소, 진행 중인 전사 작업(완성된 회의 기록만).
 
 ### 15.2 영역 스위치 (설정 행에 칸 5개)
@@ -479,21 +494,21 @@ create policy app_mcp_no_delegated_storage on storage.objects
 
 | 도구 | 읽는 것(DB 함수 안 허용 칸) | 빼는 것 |
 | --- | --- | --- |
-| `web2_day_list` 하루 기록 목록 | 일기(`app_notes` kind `diary`)·업무일지(kind `work`)의 날짜, 일기 앞 200자·글자 수, 업무일지 줄 수, 사진 수 | 사진 파일 ID·내용, 사진 설명 칸 |
-| `web2_day_get` 하루 기록 한 날 | 그날 일기 본문(쪽 나눔), 업무일지 줄 전부(줄당 300자·50줄 상한이 이미 DB 규칙), 사진 수·파일 이름(최대 20) | 그날 끝낸 할 일 — DB에 없다(Google Tasks 원본, `google_where`로 안내) |
-| `web2_calls_list` 통화 목록 | 업무 통화(`app_feed_items` source `call`)와 개인·애매 통화 상자: 날짜·상자(업무/개인/애매)·제목·상대 표기·요약(400자) | 숨긴 통화, 번호(저장 안 됨)·연락처 해시·Drive 주소 |
-| `web2_call_get` 통화 한 건 | 제목·상대 표기·요약·요점·전사 본문(쪽 나눔) | 위와 같음 |
-| `web2_recordings_list` 녹음 목록 | 회의 기록(`app_meetings`, 휴지통 제외) 중 회의록 전문(`notes`)이나 회의 결과 글(`transcript_text`)이 있는 것: 날짜·제목·전문 글자 수·결과 앞 200자 | 진행 중 전사 작업 표, 녹음 조각·Drive 파일 ID |
-| `web2_recording_get` 녹음 한 건 | 제목·날짜·회의 결과 글(4,000자)·결정 사항(2,000자)·회의록 전문(쪽 나눔) | 위와 같음, 참석자 칸 |
-| `web2_basket_search` 정리함 검색 | 정리함(kind `basket`, 휴지통 제외, 보류 포함 — 보류 표시): 날짜·앞 200자·글자 수·첨부 수 | AI 내보내기 금지 표시 행(사용자가 'AI 재료에서 빼기'로 둔 것)·잠근 폴더 행, 첨부 파일 ID·OCR 글 |
-| `web2_basket_get` 정리함 한 건 | 본문(쪽 나눔)·첨부 이름·개수 | 위와 같음 |
-| `web2_family_list` 가족 방 목록 | 가족 방 잊지 말기 줄(가족 표: 종류·글 150자·말한 때·확실한 정도·출처 종류·날짜·상태)과 가족 '잊지 말기'·'과거 기록' 노트(metadata `family_list`·`family_past`)의 제목·앞 200자 | 가족 대화 원문(DB에 없음), 출처 위치·Drive 주소 |
-| `web2_family_get` 가족 노트 한 건 | 가족 노트 본문(쪽 나눔) | 위와 같음 |
+| `day_list` 하루 기록 목록 | 일기(`app_notes` kind `diary`)·업무일지(kind `work`)의 날짜, 일기 앞 200자·글자 수, 업무일지 줄 수, 사진 수 | 사진 파일 ID·내용, 사진 설명 칸 |
+| `day_get` 하루 기록 한 날 | 그날 일기 본문(쪽 나눔), 업무일지 줄 전부(줄당 300자·50줄 상한이 이미 DB 규칙), 사진 수·파일 이름(최대 20) | 그날 끝낸 할 일 — DB에 없다(Google Tasks 원본, `google_where`로 안내) |
+| `calls_list` 통화 목록 | 업무 통화(`app_feed_items` source `call`)와 개인·애매 통화 상자: 날짜·상자(업무/개인/애매)·제목·상대 표기·요약(400자) | 숨긴 통화, 번호(저장 안 됨)·연락처 해시·Drive 주소 |
+| `call_get` 통화 한 건 | 제목·상대 표기·요약·요점·전사 본문(쪽 나눔) | 위와 같음 |
+| `recordings_list` 녹음 목록 | 회의 기록(`app_meetings`, 휴지통 제외) 중 회의록 전문(`notes`)이나 회의 결과 글(`transcript_text`)이 있는 것: 날짜·제목·전문 글자 수·결과 앞 200자 | 진행 중 전사 작업 표, 녹음 조각·Drive 파일 ID |
+| `recording_get` 녹음 한 건 | 제목·날짜·회의 결과 글(4,000자)·결정 사항(2,000자)·회의록 전문(쪽 나눔) | 위와 같음, 참석자 칸 |
+| `basket_search` 정리함 검색 | 정리함(kind `basket`, 휴지통 제외, 보류 포함 — 보류 표시): 날짜·앞 200자·글자 수·첨부 수 | AI 내보내기 금지 표시 행(사용자가 'AI 재료에서 빼기'로 둔 것)·잠근 폴더 행, 첨부 파일 ID·OCR 글 |
+| `basket_get` 정리함 한 건 | 본문(쪽 나눔)·첨부 이름·개수 | 위와 같음 |
+| `family_list` 가족 방 목록 | 가족 방 잊지 말기 줄(가족 표: 종류·글 150자·말한 때·확실한 정도·출처 종류·날짜·상태)과 가족 '잊지 말기'·'과거 기록' 노트(metadata `family_list`·`family_past`)의 제목·앞 200자 | 가족 대화 원문(DB에 없음), 출처 위치·Drive 주소 |
+| `family_get` 가족 노트 한 건 | 가족 노트 본문(쪽 나눔) | 위와 같음 |
 
-- DB 읽기 함수(도구와 1:1, `public`·INVOKER): `app_mcp_day_list`·`app_mcp_day_get`·`app_mcp_calls_list`·`app_mcp_call_get`·`app_mcp_recordings_list`·`app_mcp_recording_get`·`app_mcp_basket_search`·`app_mcp_basket_get`·`app_mcp_family_list`·`app_mcp_family_get`. 입력 칸 이름은 도구 칸 앞에 `p_`(예: `web2_call_get`의 `call_id` → `p_call_id`).
+- DB 읽기 함수(도구와 1:1, `public`·INVOKER): `app_mcp_day_list`·`app_mcp_day_get`·`app_mcp_calls_list`·`app_mcp_call_get`·`app_mcp_recordings_list`·`app_mcp_recording_get`·`app_mcp_basket_search`·`app_mcp_basket_get`·`app_mcp_family_list`·`app_mcp_family_get`. 입력 칸 이름은 도구 칸 앞에 `p_`(예: `call_get`의 `call_id` → `p_call_id`).
 - 거절 코드 하나 더: `AREA_OFF`(그 영역 스위치가 꺼졌거나 앱 잠금 영역) — "Web2 설정에서 이 영역이 꺼져 있습니다."
 - `ai_export_allowed`: 일기는 DB 규칙상 늘 `false`라(일기 보호용 표시) 하루 기록 도구는 이 칸을 보지 않고 **영역 스위치**로 판단한다. 가족 노트도 늘 `false`라 가족 도구는 영역 스위치로 판단한다. 정리함·노트는 사용자가 행마다 정한 표시이므로 계속 따른다(D6 추천).
-- 기존 `web2_notes_search`(노트만)는 그대로 둔다. 설명 글만 "일기·정리함·통화·녹음·가족 방은 각 영역 도구로"로 고친다.
+- 기존 `notes_search`(노트만)는 그대로 둔다. 설명 글만 "일기·정리함·통화·녹음·가족 방은 각 영역 도구로"로 고친다.
 
 ### 15.4 지시문 무력화 (외부 입력 원문)
 
@@ -551,8 +566,8 @@ create policy app_mcp_no_delegated_storage on storage.objects
 
 | 도구 | DB 함수 | 하는 일 |
 | --- | --- | --- |
-| `web2_tg_search` | `app_mcp_tg_search` | 수집 메시지 글·첨부 이름·첨부 문서 글자에서 낱말 찾기(띄어쓰기 무시, 방·기간 최대 366일·종류·30건), 발췌 160자·드라이브 링크 |
-| `web2_tg_get` | `app_mcp_tg_get` | 같은 방 앞뒤 대화(앞뒤 0~20개) 또는 첨부 문서 글자 한 쪽(8,000자) |
+| `tg_search` | `app_mcp_tg_search` | 수집 메시지 글·첨부 이름·첨부 문서 글자에서 낱말 찾기(띄어쓰기 무시, 방·기간 최대 366일·종류·30건), 발췌 160자·드라이브 링크 |
+| `tg_get` | `app_mcp_tg_get` | 같은 방 앞뒤 대화(앞뒤 0~20개) 또는 첨부 문서 글자 한 쪽(8,000자) |
 
 - 표: `app_tg_archive_messages`·`app_tg_archive_files`(migration `20261201153000_tg_archive`), 매시 앱 스크립트가 `collector-feed ?action=archive`로 이어 붙인다.
 - 문지기: 영역 `telegram` — 운영자 기능 `telegram` + 설정 칸 `area_telegram`(기본 켬) + 앱 잠금 '텔레그램'이면 꺼짐(`AREA_OFF`). 같은 셈(1분 20번·하루 300번).

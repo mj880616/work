@@ -1271,8 +1271,6 @@
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-e{ padding-bottom:var(--ds-meal-pic-gap); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-e-foot{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-est{ padding:0 .4em; border-radius:var(--kptu-radius-sm,4px); background:var(--ds-kind-journal-soft); color:var(--kptu-muted); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-wait{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:calc(var(--ds-compact-height) * 1.5); margin-bottom:var(--ds-meal-pic-gap); border-top:var(--ds-line-width) solid var(--ds-line); color:var(--kptu-muted); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-thumb{ flex:none; width:calc(var(--ds-compact-height) * 1.3); height:calc(var(--ds-compact-height) * 1.3); object-fit:cover; border-radius:var(--kptu-radius-sm,4px); background:var(--ds-kind-journal-soft); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-find{ display:flex; flex-direction:column; gap:2px; border-top:var(--ds-line-width) solid var(--ds-line); padding-top:2px; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-q{ box-sizing:border-box; width:100%; height:var(--ds-field-height); min-height:0; margin:0; padding:0 .5em; font-size:var(--ds-text-meta); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-res{ display:flex; flex-wrap:wrap; gap:2px var(--ds-button-gap); }
