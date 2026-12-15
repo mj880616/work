@@ -105,6 +105,11 @@
 - 웹 브라우저(앱이 아닌 곳)는 시스템 제스처를 막을 수 없다. 웹 쪽은 `KPTUAndroid` 사용자 에이전트가 있을 때만 알린다(`app/app-gesture.js`).
 - 권한·네트워크·저장 변경 없음.
 
+## 잠깐 다른 앱에 다녀와도 앱 새 판 설치로 닫히지 않기 (0.5.54, UPDKEEP — 사용자 결정 2026-12-15)
+
+- 받아 둔 앱 새 판(APK)은 앱이 뒤에 **30분**(전에는 10분) 머문 뒤에야 설치한다(`UpdateRules.BACKGROUND_DELAY_MIN`, JVM 시험 `UpdateRulesTest`). 웹 화면이 새 판으로 저절로 바뀌는 기준(`app/version-notice.js` `AWAY_SWAP_MS`, 30분 이상 떠났다 돌아왔을 때만)과 같다. [지금 업데이트]는 그대로 바로 설치.
+- 권한·네트워크·저장 변경 없음.
+
 ## 사진 선택기로 고르고 폰 사진 번호만 돌려주기 (0.5.53, PHOTOPICK — 요청 #4379 ②)
 
 - 웹 파일 고르기(`input file`)로 받은 사진은 웹이 폰 사진첩 최근 사진을 이름·크기로 훑어 같은 사진을 찾아야 했다(옛 사진은 못 찾아 서버에 다시 올림). 이제 웹이 `photos:pick:{"max":n,"video":bool}`(max 1~30)을 보내면 앱이 안드로이드 사진 선택기(`ActivityResultContracts.PickMultipleVisualMedia`)를 열고, 고른 사진을 사진첩(사진 메뉴 '폰 사진'과 같은 목록)에서 찾아 `photos:picked:{"ok","items":[사진 메뉴 목록 한 장과 같은 모양],"missing":n,"cancel"?,"error"}`로 돌려준다.

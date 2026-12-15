@@ -10,3 +10,15 @@ export function nameSortPlan(siblings) {
   if (sorted.every((f, i) => f.id === siblings[i].id)) return [];
   return sorted.map((f, k) => ({id: f.id, sort_order: (k + 1) * SORT_GAP})).filter(p => Number(siblings.find(f => f.id === p.id).sort_order) !== p.sort_order);
 }
+// FOLDSORT2: 폴더 바로 안 파일·노트도 같은 자연 정렬로 늘어놓고 순서 값을 저장한다(파일 = 연결 줄 sort_order, 노트 = metadata.order).
+// entries: 지금 보이는 순서대로 [{kind:'file'|'note', id, name, order(지금 값 또는 null)}], manual: 그 폴더가 이미 '정한 순서'인가.
+// → {save, files:[{document_id, sort_order}](바뀌는 파일만), notes:[{id, order}](바뀌는 노트만)}. 이미 '정한 순서'이고 값이 모두 맞으면 save=false.
+// 파일과 노트는 한 줄로 섞여 보이므로(같은 정렬) 한 벌의 값(1024 간격)을 함께 매긴다.
+export function itemNameSortPlan(entries, {manual = false} = {}) {
+  const list = Array.isArray(entries) ? entries : [];
+  const sorted = list.map((e, i) => ({e, i})).sort((a, b) => naturalNameCompare(a.e.name, b.e.name) || a.i - b.i).map(x => x.e);
+  const want = sorted.map((e, k) => ({...e, next: (k + 1) * SORT_GAP})).filter(e => e.order !== e.next);
+  const files = want.filter(e => e.kind === 'file').map(e => ({document_id: e.id, sort_order: e.next}));
+  const notes = want.filter(e => e.kind === 'note').map(e => ({id: e.id, order: e.next}));
+  return {save: !manual || want.length > 0, files, notes};
+}

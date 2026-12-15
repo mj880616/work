@@ -1258,6 +1258,8 @@ jobs:
         run: node --test tests/folder-row-menu.test.mjs
       - name: FOLDSORT112 폴더 ⋯ [이름 순으로 정리] 시험
         run: node --test tests/folder-name-sort.test.mjs
+      - name: FOLDSORT2 정한 순서 폴더 파일·노트 줄 순서 시험
+        run: node --test tests/library-tree-manual-order.test.mjs
       - name: S51-27 PC 우클릭 달력 메뉴 항목·공용 줄 메뉴 시험
         run: node --test tests/calendar-row-menu.test.mjs
       - name: S57-20 BIZ-보고할일정 규칙 모듈·읽고 쓰는 길(서버 저장만) 시험

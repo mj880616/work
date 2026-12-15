@@ -45,7 +45,8 @@ export function workNoteRows(notes, mirror, libFolders, {hidden = () => false, m
 
 export function noteRow(n, lib) {
   return {id: n.id, note: true, title: noteLineTitle(n), updated_at: n.updated_at || n.created_at || '', created_at: n.created_at || '',
-    tags: Array.isArray(n.tags) ? n.tags : [], libFolderId: lib, noteFolderId: plain(n.metadata) ? n.metadata.folder_id : null};
+    tags: Array.isArray(n.tags) ? n.tags : [], libFolderId: lib, noteFolderId: plain(n.metadata) ? n.metadata.folder_id : null,
+    order: plain(n.metadata) && Number.isInteger(n.metadata.order) ? n.metadata.order : null}; // FOLDSORT2: 노트 순서 값(노트 화면 '내가 정한 순서'와 같은 칸)
 }
 
 // 날짜 칸(고친 날, 서울 시간 MM.DD). 없으면 빈 글자.

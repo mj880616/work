@@ -15,8 +15,12 @@ object UpdateRules {
     /** 받을 APK 크기 상한. PHOTO-찾는말 ② PV2부터 사진 뜻 모델(약 178MB)이 앱에 들어 약 250MB(사용자 결정 2026-12-08 '모델 앱에 넣기'). */
     const val MAX_APK_BYTES = 512L * 1024 * 1024
     const val MAX_REDIRECTS = 5
-    /** 앱이 뒤로 간 뒤 이만큼(분) 다시 열지 않으면 그때 설치한다. */
-    const val BACKGROUND_DELAY_MIN = 10L
+    /**
+     * 앱이 뒤로 간 뒤 이만큼(분) 다시 열지 않으면 그때 설치한다.
+     * UPDKEEP(0.5.54, 사용자 결정 2026-12-15 '오래 떠났을 때만 바꾸기'): 10분 → 30분. 웹 화면 새 판 바꾸기(app/version-notice.js AWAY_SWAP_MS)와 같은 30분이다.
+     * 잠깐(30분 안) 다른 앱에 다녀오면 설치로 앱이 닫혀 보던 화면이 사라지지 않게 한다.
+     */
+    const val BACKGROUND_DELAY_MIN = 30L
     /** S68-15: 앱이 다시 앞에 나올 때(onResume) 새 판을 다시 묻는 최소 간격(분). GitHub 공개 조회 횟수 제한을 생각해 둔다. */
     const val RECHECK_INTERVAL_MIN = 10L
 

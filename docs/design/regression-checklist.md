@@ -166,6 +166,7 @@
 | RC9-06 | 폴드 펼침 홈처럼 두 칸으로 놓는 화면은 칸마다 자리를 정하지 않는다 — 보이는 칸을 읽는 순서대로 줄마다 두 칸씩 짝짓고(짝 없는 마지막 칸은 전체 폭) 칸이 더해지거나 빠져도 그대로다. 새 칸은 칸 목록(`HOME_CELLS`)에 한 줄만 더한다. 확인: 폭 690·884·1024·1199, 칸이 있는 날·없는 날, 한쪽 칸이 길 때 다른 쪽이 크게 빔(오른쪽만 비는 모양) | 2 | #3949(재발) #3953 | design-decisions 'FHM1' | `home-cells.test.mjs`(칸 수별 짝짓기), `home-fold-forget-place.spec.mjs`(줄마다 위끝·폭·빈 곳 한도·칸 수 바꾼 뒤) |
 | RC9-05 | 계정 메뉴·[메뉴] 창 구성은 폰·폴드·PC가 같다 | 2 | #4123 #3638 | design-decisions 'UI-설정화면' | `home-mobile-navigation.spec.mjs`, `settings-view.spec.mjs` |
 | RC9-04 | 쓰지 않는 기능은 PC·폰 웹·폰 앱에서 단추·띠·설정·권한까지 모두 지운다 | 1 | #3872 | AGENTS 4절 | `recording-removed.spec.mjs` |
+| RC9-07 | 잠깐(30분 안) 다른 앱에 다녀오면 보던 화면 그대로다: 새 판 바꾸기(웹 `AWAY_SWAP_MS`)·앱 새 판 설치(`BACKGROUND_DELAY_MIN`)는 30분 넘게 떠났을 때만, 돌아올 때 다시 읽는 화면은 창·글을 건드리지 않는다 | 2 | S71-20 UPDKEEP(2026-12-15) | `docs/design/update-auto-swap.md` 9절, `docs/design/input-resume.md` | `version-notice.spec.mjs` 'UPDKEEP', `keep-open-on-resume.spec.mjs`, `UpdateRulesTest` |
 
 ## 10. 날짜 입력·파일 끌어 놓기·붙여넣기
 

@@ -952,6 +952,8 @@ function luUploadDate(d){const t=new Date(d.created_at||'');if(Number.isNaN(t.ge
 function luRowDate(d){const date=/^\d{4}-(\d{2})-(\d{2})/.exec(d.document_date||'');return date?date[1]+'.'+date[2]:''}
 // UI-바구니첨부메모 ⑩: 최신 위, 달별 묶음. 문서 날짜가 없으면 등록한 날로 본다.
 const luSortKey=d=>String((d.note?d.updated_at:d.document_date||d.created_at)||'').slice(0,10); // WORKNOTE PR-3: 노트 줄은 고친 날
+// FOLDSORT2: '정한 순서' 폴더 안 줄의 순서 값 — 파일 = 연결 줄 sort_order, 노트 = 노트 metadata.order(노트 화면과 같은 칸), 사진 묶음 = 안 사진 값 중 가장 작은 것.
+function luOrderOf(order){return d=>{if(d.note)return d.order??null;if(d.photoset){const v=(d.photos||[]).map(p=>order.get(p.id)).filter(x=>typeof x==='number');return v.length?Math.min(...v):null}const v=order.get(d.id);return typeof v==='number'?v:null}}
 function luMonthLabel(key){const m=/^(\d{4})-(\d{2})/.exec(key);return m?`${m[1]}년 ${Number(m[2])}월`:'날짜 없음'}
 // UI-PC자료실: PC(761px 이상)는 파일 종류 → 분류 꼬리표 → 자료명 한 줄(…) → 날짜 → [펼치기] → ⋯. 줄을 누르면 지금처럼 연다.
 // 폰(760px 이하, M2)은 같은 줄을 두 단으로: 다듬은 이름(2줄까지)·오른쪽 날짜 / 아래 작은 줄에 종류·분류. 펼치기는 쓰지 않는다.
@@ -1308,7 +1310,7 @@ luSyncSearchPickAll(q,matches);
 const filtering=luFiltering(q,pid),signature=filtering?JSON.stringify([q,[...luCategoryOff].sort(),luCategorySub,luOrganization?.id||'',pid,luGroupBy]):'-';if(signature!==luFilterSignature){luFilterOpen.clear();luFilterSignature=signature}
 if(luGroupBy==='organization'&&!luOrganizations)luLoadOrganizations();
 const nr=luGroupBy==='folder'&&luFoldersReady&&!scope&&!luOrganization?luNotes().rows(luFolders_,n=>!q||!!luFind.hitAt(n.title,n.tags.join(' '))):null; // WORKNOTE PR-3: 업무 메모 노트는 그 업무 자료 폴더 자리에 파일과 섞어(같은 정렬)
-const tree=buildTree({groupBy:luGroupBy,docs:nr?.docs.length?[...matches,...nr.docs]:matches,filtering,receiveId:luReceiveFolder()?.id||'',tree:luCatalog()?.tree||[],folders:luFolders_,items:nr?.items.length?[...luFolderItems,...nr.items]:luFolderItems,organizations:luOrganizations||[],categories:orderedDocumentCategories(),categoryOf,categoryLabel,projectName:luProjectName,sortKey:luSortKey,monthLabel:luMonthLabel});
+const tree=buildTree({groupBy:luGroupBy,docs:nr?.docs.length?[...matches,...nr.docs]:matches,filtering,receiveId:luReceiveFolder()?.id||'',tree:luCatalog()?.tree||[],folders:luFolders_,items:nr?.items.length?[...luFolderItems,...nr.items]:luFolderItems,organizations:luOrganizations||[],categories:orderedDocumentCategories(),categoryOf,categoryLabel,projectName:luProjectName,sortKey:luSortKey,orderOf:luOrderOf(new Map(luFolderItems.map(x=>[x.document_id,x.sort_order==null?null:Number(x.sort_order)]))),monthLabel:luMonthLabel});
 if(luTwoActive())luOutOnly=false;const shown=luFolderScope(tree),inKey=luInFolder?'f:'+luInFolder:luOutOnly?OUT_KEY:'';
 luLastTree=shown;const matched=filtering?matchedKeys(luTwoActive()?tree:shown):new Set();luTwins=twinPlan(luTwoActive()?luTwo.shownNodes(tree,k=>filtering&&luIsOpen(k,filtering,matched)):shown);
 // LIB-정리보충 ③: 폴더 묶기의 '폴더 밖' 자료마다 작게 '📁 ○○?' 추천(AI 없음, 고르는 중에는 숨김). 누르면 그 폴더로 옮기고 '옮겼어요 · 되돌리기'.
