@@ -13,6 +13,7 @@
 //   요약이 없는 옛 개인 기록(3.2~3.4)·status '애매'가 아닌 구분 없음(옛 3.1·비어 있음)은 box가 null이라 개수만 센다. 모양이 다르면 failed.
 // 순수 함수만 둔다(네트워크·로그 없음). 바깥에서 온 글이므로 제어 문자를 지우고 길이를 자른다.
 import { matchOrg, mentionedOrgs, orgAllNames, orgKey, orgKeys } from "../_shared/org-name-match.mjs";
+import { parseContact, resolveCallCounterpart } from "../_shared/call-counterpart.mjs";
 
 export const CALL_LIMITS = Object.freeze({
   analysisBytes: 64 * 1024,
@@ -33,11 +34,17 @@ export type BoxCall = {
   title: string;
   points: string[];
   counterpart: string | null;
+  counterpart_basis: CounterpartBasis | null;
   speaker_split: boolean;
   raw_text: string | null;
   model: string | null;
   judged_at: string | null;
 };
+export type CounterpartBasis = "contact" | "calendar" | "telegram" | "analysis";
+// CALLNAME: 상대 이름 확정의 추가 재료(통화마다). calendar = 앱 스크립트가 보낸 통화 무렵 일정(선택 칸), telegram = 최근 7일 보낸 이 이름(서버가 읽음).
+// 둘 다 이름 맞추기에만 쓰고 저장하지 않는다.
+export type CallClues = { calendar?: CalendarClue[]; telegram?: string[] };
+export type CalendarClue = { start: string; end: string; title: string; people: string[] };
 export type CallParsed =
   | { kind: "failed"; day: string | null }
   | { kind: "personal"; day: string | null; box: BoxCall | null }
@@ -49,6 +56,7 @@ export type CallParsed =
     title: string;
     points: string[];
     counterpart: string | null;
+    counterpart_basis: CounterpartBasis | null;
     organization_id: string | null;
     speaker_split: boolean;
     raw_text: string | null;
@@ -348,24 +356,81 @@ export function relatedOrgNames(value: unknown): string[] {
   }
 }
 
-// v3.2 본문 머리의 `- 상대 이름: …`·`- 상대 직책: …`(제목 바로 아래, 첫 절 앞). '주체 확인필요: 예'이면 쓰지 않는다.
-export function headerCounterpart(body: string): { name: string; role: string } | null {
+// 본문 머리(제목 바로 아래, 첫 절 앞)의 `- 키: 값` 줄 읽기.
+function headField(body: string) {
   const head: string[] = [];
   for (const line of body.split(/\r?\n/)) {
     if (/^\s{0,3}#{2,6}\s/.test(line)) break;
     head.push(line);
   }
-  const field = (key: string) => {
+  return (key: string) => {
     for (const l of head) {
       const m = new RegExp(`^\\s*[-*]\\s*${key}\\s*[:：]\\s*(.+?)\\s*$`).exec(l);
       if (m) return m[1];
     }
     return "";
   };
+}
+
+// v3.2 본문 머리의 `- 상대 이름: …`·`- 상대 직책: …`(제목 바로 아래, 첫 절 앞). '주체 확인필요: 예'이면 쓰지 않는다.
+export function headerCounterpart(body: string): { name: string; role: string } | null {
+  const field = headField(body);
   if (/^예/.test(field("주체\\s*확인\\s*필요"))) return null;
   const ok = (v: string) => (v && !EMPTY_ITEM.test(cleanLine(v, 60) ?? "") ? v : "");
   const name = ok(field("상대\\s*이름")), role = ok(field("상대\\s*직책"));
   return name ? { name, role } : null;
+}
+
+// CALLNAME: 분석 본문이 본 상대(이름·직책)와 '확인필요' 여부. 확인필요여도 이름은 읽는다(일정·텔레그램과 맞춰 볼 재료일 뿐, 혼자서는 확정하지 않음).
+// 순서: counterparty_name·counterparty_title(v3.3) → 본문 머리 줄 → `## 상대 이름·직책` 절. 아무것도 없으면 null.
+export function analysisPerson(meta: Record<string, string>, body: string): { name: string; role: string; unsure: boolean } | null {
+  const ok = (v: unknown) => {
+    const c = cleanLine(v, 60);
+    return c && !hasPhone(c) && !EMPTY_ITEM.test(c) ? c : "";
+  };
+  const field = headField(body);
+  const unsure = /^예/.test(field("주체\\s*확인\\s*필요")) || /^(확인\s*필요|미상|불명)/.test(cleanLine(meta.counterparty_name, 60) ?? "");
+  let name = ok(meta.counterparty_name), role = name ? ok(meta.counterparty_title) : "";
+  if (!name) { name = ok(field("상대\\s*이름")); role = name ? ok(field("상대\\s*직책")) : ""; }
+  if (!name) {
+    const lines = sections(body).counterpart;
+    if (lines) name = ok(counterpartOf(lines, null, []).counterpart);
+  }
+  if (!name && !unsure) return null;
+  return { name, role, unsure };
+}
+
+// CALLNAME(요청 #4503): 상대 이름 확정 규칙(_shared/call-counterpart.mjs)을 통화 한 건에 건다.
+// 확신 높은 근거(연락처 이름·일정·텔레그램)면 {text, basis}. 아니면 null — 그때는 기존 분석 추정을 그대로 쓰고 근거는 'analysis'(있을 때).
+// 소속: 담당조직과 맞는 연락처 소속(confirmed)이 있으면 그 정식 이름, 없으면 연락처의 소속 글 중 담당조직 낱말이 아닌 것(사용자가 붙인 글).
+export function confirmedCounterpart(
+  meta: Record<string, string>, body: string, at: number | null, clues: CallClues | undefined, orgs: OrgRow[], confirmed: OrgRow | null,
+): { text: string; basis: CounterpartBasis; conflict: boolean } | null {
+  const contact = transcriptName(meta.source_txt_name).contact;
+  const r = resolveCallCounterpart({
+    contact, analysis: analysisPerson(meta, body), calendar: clues?.calendar ?? [], telegram: clues?.telegram ?? [], orgs, atMs: at ?? NaN,
+  });
+  if (!r.name || (r.basis !== "contact" && r.basis !== "calendar" && r.basis !== "telegram")) return null;
+  const prefix = confirmed?.name ?? (r.orgText ? dropOrgWords(r.orgText, orgs) : "");
+  const text = cleanLine([prefix, r.name, r.role].filter(Boolean).join(" "), CALL_LIMITS.counterpart);
+  return text && !hasPhone(text) ? { text, basis: r.basis as CounterpartBasis, conflict: !!r.conflict } : null;
+}
+// 연락처 이름에 사람 이름이 있나(있으면 일정·텔레그램 재료를 읽을 필요가 없다).
+export function contactHasPerson(analysisMd: string): boolean {
+  const fm = frontmatter(analysisMd);
+  return !!fm && !!parseContact(transcriptName(fm.meta.source_txt_name).contact).name;
+}
+// 일정·텔레그램 재료가 쓸모 있나: 연락처에 사람 이름이 없을 때만. 텔레그램은 분석 본문 이름이 있을 때만 쓴다.
+export function cluesWanted(analysisMd: string): { calendar: boolean; telegram: boolean } {
+  const fm = frontmatter(analysisMd);
+  if (!fm || contactHasPerson(analysisMd)) return { calendar: false, telegram: false };
+  return { calendar: true, telegram: !!analysisPerson(fm.meta, fm.body)?.name };
+}
+// 화자 이름표의 상대 칸 바꾸기: '나'가 아닌 화자가 딱 하나일 때만(두 사람 통화) 확정한 상대 글로 바꾼다.
+function relabelOther(labels: Record<string, string>, text: string | null): Record<string, string> {
+  if (!text) return labels;
+  const others = Object.keys(labels).filter((k) => labels[k] !== "나");
+  return others.length === 1 ? { ...labels, [others[0]]: text } : labels;
 }
 
 // call_title('조직 · 사람 직함 · 주제')에서 상대: 주제(끝 조각)를 뺀 앞부분 안의 한 낱말이 담당조직 하나와 맞을 때만 org.
@@ -429,13 +494,16 @@ export function titleWith(title: string, confirmed: OrgRow | null, orgs: OrgRow[
 // - 핵심요약이 실제로 있어야 한다(옛 개인 기록은 요약이 없어 여기서 걸러진다. 얇은 줄이 먼저 저장돼 새 분석이 중복으로 막히는 일을 피한다).
 // - 애매는 status '애매'가 분명할 때만(옛 3.1의 칸 없음·비어 있음은 기존대로 개수만).
 // - 상대는 counterparty_name·counterparty_title을 우선, 없으면 상대 절·본문 머리 줄. 조직은 맞추지 않는다(연결 칸이 없다).
-function boxCallOf(kind: "personal" | "unsure", meta: Record<string, string>, body: string, rawTranscript: string, at: number | null, nowMs: number): BoxCall | null {
+function boxCallOf(kind: "personal" | "unsure", meta: Record<string, string>, body: string, rawTranscript: string, at: number | null, nowMs: number, clues?: CallClues, resolveName = true): BoxCall | null {
   if (at === null || at > nowMs + 86400000) return null;
   if (kind === "unsure" && (meta.status ?? "").replace(/\s/g, "") !== "애매") return null;
   const s = sections(body);
   const summary = bullets(s.summary);
   if (!summary.length) return null;
-  const labels = speakerLabelsOf(meta.speaker_labels);
+  // CALLNAME: 연락처 이름·일정·텔레그램으로 확정되면 그것이 상대(근거와 함께), 화자 이름표의 상대 칸도 그 글로.
+  // 가족 1명 통화(forcePersonal)는 하지 않는다: 상대 칸은 가족 이름 설정(FAMILY_NAME, family.ts)만 쓴다.
+  const fixed = resolveName ? confirmedCounterpart(meta, body, at, clues, [], null) : null;
+  const labels = relabelOther(speakerLabelsOf(meta.speaker_labels), fixed?.text ?? null);
   const title0 = cleanLine(meta.call_title, CALL_LIMITS.title) ?? firstSentence(summary[0]);
   if (!title0) return null;
   const title = applySpeakerLabelsInText(title0, labels);
@@ -451,6 +519,8 @@ function boxCallOf(kind: "personal" | "unsure", meta: Record<string, string>, bo
       counterpart = counterpartOf(lines, s.counterpart ? transcriptName(meta.source_txt_name).contact : null, []).counterpart;
     }
   }
+  if (fixed) counterpart = fixed.text;
+  const counterpart_basis: CounterpartBasis | null = fixed ? fixed.basis : counterpart ? "analysis" : null;
   const transcript = rawTranscript.normalize("NFC").replace(CONTROL, "").trim();
   const judged = parseKstDateTime(meta.analysis_at);
   return {
@@ -459,6 +529,7 @@ function boxCallOf(kind: "personal" | "unsure", meta: Record<string, string>, bo
     title,
     points: pointsOf(s).map((p) => applySpeakerLabelsInText(p, labels)),
     counterpart,
+    counterpart_basis,
     speaker_split: transcript ? speakerSplit(transcript) : false,
     raw_text: transcript ? applySpeakerLabels(transcript, labels) : null,
     model: cleanLine(meta.analysis_model, CALL_LIMITS.model),
@@ -470,13 +541,13 @@ export type CallResolve = "business" | "personal";
 // CALL-업무기본: 분석이 '애매'로 본 통화를 서버 규칙(상대별 기억·연락처 이름 규칙)으로 다시 갈랐을 때의 구분(resolve).
 // 업무로 갈랐는데 업무 줄을 만들 재료(핵심요약·제목·녹음 시각)가 없으면 원래대로 애매로 둔다(줄 없이 개수만 세는 기존 동작).
 // FAMILY-잊지말기: forcePersonal이면(가족 1명 번호 통화) 분석이 업무·애매로 봤어도 개인으로 본다(업무 통화함에 넣지 않음). 분석 실패는 그대로 실패.
-export function parseCall(input: { ref: string; analysis_md: string; transcript: string }, orgs: OrgRow[], nowMs: number, resolve?: CallResolve, forcePersonal = false): CallParsed {
+export function parseCall(input: { ref: string; analysis_md: string; transcript: string; clues?: CallClues }, orgs: OrgRow[], nowMs: number, resolve?: CallResolve, forcePersonal = false): CallParsed {
   if (forcePersonal) return parseCallAs(input, orgs, nowMs, undefined, true);
   const r = parseCallAs(input, orgs, nowMs, resolve);
   return r.kind === "failed" && resolve === "business" ? parseCallAs(input, orgs, nowMs) : r;
 }
 
-function parseCallAs(input: { ref: string; analysis_md: string; transcript: string }, orgs: OrgRow[], nowMs: number, resolve?: CallResolve, forcePersonal = false): CallParsed {
+function parseCallAs(input: { ref: string; analysis_md: string; transcript: string; clues?: CallClues }, orgs: OrgRow[], nowMs: number, resolve?: CallResolve, forcePersonal = false): CallParsed {
   const fm = frontmatter(input.analysis_md);
   if (!fm) return { kind: "failed", day: null };
   const meta = fm.meta;
@@ -488,17 +559,19 @@ function parseCallAs(input: { ref: string; analysis_md: string; transcript: stri
   if ((meta.status ?? "").replace(/\s/g, "") === "분석실패") return { kind: "failed", day };
   const kind0 = workKind(meta);
   const kind = forcePersonal ? "personal" : kind0 === "unsure" && resolve && (meta.status ?? "").replace(/\s/g, "") === "애매" ? resolve : kind0;
-  if (kind !== "business") return { kind, day, box: boxCallOf(kind, meta, fm.body, input.transcript, at, nowMs) };
+  if (kind !== "business") return { kind, day, box: boxCallOf(kind, meta, fm.body, input.transcript, at, nowMs, input.clues, !forcePersonal) };
   if (at === null || at > nowMs + 86400000) return { kind: "failed", day: null };
   const s = sections(fm.body);
   const active = orgs.filter((o) => o && o.active !== false && typeof o.name === "string");
   // S67-47: 조직의 근거는 연락처 이름뿐. 화자 이름표('소속 이름 직책', 분석이 쓴 것)의 조직도 근거가 없으면 빼고 근거 조직으로 바꾼다.
   const confirmed = contactOrg(named.contact, active);
-  const labels = Object.fromEntries(Object.entries(speakerLabelsOf(meta.speaker_labels)).flatMap(([k, v]) => {
+  // CALLNAME: 연락처 이름·일정·텔레그램으로 확정한 상대(있으면 아래 분석 추정보다 이긴다). 화자 이름표의 상대 칸도 그 글로 바꾼다.
+  const fixed = confirmedCounterpart(meta, fm.body, at, input.clues, active, confirmed);
+  const labels = relabelOther(Object.fromEntries(Object.entries(speakerLabelsOf(meta.speaker_labels)).flatMap(([k, v]) => {
     if (v === "나") return [[k, v]];
-    const fixed = counterpartWith(v, confirmed, active);
-    return fixed ? [[k, fixed]] : [];
-  }));
+    const label = counterpartWith(v, confirmed, active);
+    return label ? [[k, label]] : [];
+  })), fixed?.text ?? null);
   const points = pointsOf(s).map((p) => applySpeakerLabelsInText(p, labels));
   const summary = bullets(s.summary);
   const title0 = cleanLine(meta.call_title, CALL_LIMITS.title) ?? (summary[0] ? firstSentence(summary[0]) : null);
@@ -532,7 +605,8 @@ function parseCallAs(input: { ref: string; analysis_md: string; transcript: stri
   // S67-47 ORG-근거만: 조직 연결은 연락처 이름이 가리키는 조직(confirmed)만. 분석이 고른 조직(related_organizations·소속 칸·제목·상대 절)은
   // 연결·상대 표기·제목 앞 조각에 쓰지 않는다(근거 조직이 있으면 그 이름으로 바꾸고, 없으면 뺀다). 비워 두면 명진이 상세에서 고른다.
   const organization_id = confirmed ? confirmed.id : null;
-  counterpart = counterpartWith(counterpart, confirmed, active, cpOrgText);
+  counterpart = fixed ? fixed.text : counterpartWith(counterpart, confirmed, active, cpOrgText);
+  const counterpart_basis: CounterpartBasis | null = fixed ? fixed.basis : counterpart ? "analysis" : null;
   const title = titleWith(title1, confirmed, active);
   const transcript = input.transcript.normalize("NFC").replace(CONTROL, "").trim();
   const judged = parseKstDateTime(meta.analysis_at);
@@ -543,10 +617,29 @@ function parseCallAs(input: { ref: string; analysis_md: string; transcript: stri
     title,
     points,
     counterpart,
+    counterpart_basis,
     organization_id,
     speaker_split: transcript ? speakerSplit(transcript) : false,
     raw_text: transcript ? applySpeakerLabels(transcript, labels) : null,
     model: cleanLine(meta.analysis_model, CALL_LIMITS.model),
     judged_at: judged === null ? null : new Date(judged).toISOString(),
   };
+}
+
+// CALLNAME: 통화 시각(녹음 일시 → 전사 파일 이름 시각). 모르면 null.
+export function callAtMs(analysisMd: string): number | null {
+  const fm = frontmatter(analysisMd);
+  if (!fm) return null;
+  return parseKstDateTime(fm.meta.recording_datetime) ?? transcriptName(fm.meta.source_txt_name).at;
+}
+// CALLNAME 다시 확정(action=call_recheck): 분석 파일만으로 확신 높은 상대(연락처 이름·일정·텔레그램)를 낸다. 아니면 null(바꾸지 않음).
+// 조직은 기존 규칙(S67-47)대로 연락처 이름이 가리키는 담당조직만.
+export function recheckCounterpart(analysisMd: string, clues: CallClues, orgs: OrgRow[]): { text: string; basis: CounterpartBasis } | null {
+  const fm = frontmatter(analysisMd);
+  if (!fm || !KNOWN_VERSION.test(fm.meta.analysis_version ?? "")) return null;
+  const active = orgs.filter((o) => o && o.active !== false && typeof o.name === "string");
+  // 줄이 업무·개인 어느 표에 있든 같은 모양(업무 규칙: 담당조직과 맞으면 정식 이름)으로 짓는다. 개인 표 줄도 사용자가 옮길 수 있다.
+  const confirmed = contactOrg(transcriptName(fm.meta.source_txt_name).contact, active);
+  const fixed = confirmedCounterpart(fm.meta, fm.body, callAtMs(analysisMd), clues, active, confirmed);
+  return fixed ? { text: fixed.text, basis: fixed.basis } : null;
 }

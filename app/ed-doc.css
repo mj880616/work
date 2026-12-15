@@ -599,3 +599,13 @@
 .ed-input .ed-subnote-open{flex:0 0 auto;margin:0;padding:.1em .6em;min-height:var(--ds-field-height);border:var(--ds-line-width,1px) solid var(--kptu-border-strong);border-radius:var(--ds-radius-control,8px);background:transparent;color:var(--kptu-ink);font:inherit;font-size:.85em;cursor:pointer}
 .ed-input .ed-subnote-open:hover,.ed-input .ed-subnote-open:focus-visible{background:var(--kptu-surface-subtle)}
 @media (pointer:coarse){.ed-input .ed-subnote-input,.ed-input .ed-subnote-open{min-height:var(--kptu-touch-target)}}
+/* QUOTEJUMP(요청 4474, docs/design/quotejump.md): 인용한 원래 글은 옅은 점선 밑줄(늘), 인용 칸을 눌러 오면 형광(--ds-project-yellow-soft)으로 잠깐 깜박인다.
+   원래 글을 기억하는 인용 칸은 읽는 화면에서 누를 수 있고(quote-jump.js가 .ed-quote-jump를 붙임), 원래 글이 지워진 칸은 '원래 글 없음' 한 줄. */
+.ed-qsrc{text-decoration-line:underline;text-decoration-style:dotted;text-decoration-color:var(--kptu-primary-ink);text-decoration-thickness:.08em;text-underline-offset:.22em;border-radius:.15em}
+.ed-qsrc.is-flash{animation:ed-qsrc-flash 2.6s ease-in-out 1}
+@keyframes ed-qsrc-flash{0%,100%{background:transparent}12%,38%,64%,90%{background:var(--ds-project-yellow-soft)}25%,51%,77%{background:transparent}}
+.ed-doc .ed-quote.ed-quote-jump{cursor:pointer}
+.ed-doc .ed-quote.ed-quote-jump:hover{background:var(--kptu-primary-soft)}
+.ed-doc .ed-quote.ed-quote-jump:focus-visible{outline:2px solid var(--kptu-primary);outline-offset:.15em}
+.ed-doc .ed-quote-meta{display:block;margin-top:.15em;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+@media (prefers-reduced-motion:reduce){.ed-qsrc.is-flash{animation:none;background:var(--ds-project-yellow-soft)}}

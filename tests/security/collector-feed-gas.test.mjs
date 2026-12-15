@@ -613,3 +613,15 @@ test('다시 보내기: 비밀값이 없으면 시험 모드가 아닐 때 멈�
   ahead.env.callFeed_resendReset();
   assert.equal(ahead.store.CALL_FEED_RESEND_STATE,undefined);
 });
+
+test('CALLNAME: 상대 이름 다시 확정 몸통은 서버 parseRecheckBody가 받는 칸(ref·analysis_md)만, 비었거나 너무 크면 보내지 않는다',async()=>{
+  const {parseRecheckBody}=await import('../../supabase/functions/collector-feed/handler.ts');
+  const md='---\nanalysis_version: "3.3"\nsource_txt_name: "통화 가상노조 김가상_261024_093000.txt"\n---\n# 가상\n';
+  const body=G.callFeedRecheckBody('SRCFAKE0001aa',md);
+  assert.deepEqual(Object.keys(body).sort(),['analysis_md','ref']);
+  assert.equal(parseRecheckBody(JSON.parse(JSON.stringify(body))).ref,'SRCFAKE0001aa');
+  assert.equal(G.callFeedRecheckBody('SRCFAKE0001aa','   '),null);
+  assert.equal(G.callFeedRecheckBody('SRCFAKE0001aa','가'.repeat(30000)),null);
+  assert.match(source,/function callFeed_recheckNames\(\)/);
+  assert.match(source,/callFeed_post_\('call_recheck'/);
+});

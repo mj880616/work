@@ -60,7 +60,7 @@ import {visibleRoom} from './anchored-popup.js';
 import {noteLinkHref} from './note-link-model.mjs';
 import {TEXT_STYLES, DEFAULT_BODY, BODY_STYLES, TEXT_COLORS, HIGHLIGHTS, LIMITS, PHOTO_ROW_MAX, PHOTO_TILE_MIN, PHOTO_TILE_MAX, PHOTO_STACK_LINES, leadShape, stackLines, fitRowWidths, fileSizeText, cleanDoc, emptyDoc, safeHref, nextCircled, CHECK_MARKER,
   circled, PHOTO_W_MIN, PHOTO_W_MAX, PHOTO_WHOLE_MIN, PHOTO_WHOLE_MAX, widthsOfRow, tableLayout, scaleWidths, stepWidths, evenWidths, BULLET_MARKERS, ORDER_MARKERS, autoMarker, bulletGlyph, orderedLabel, COLS_SPLIT_MIN, COLS_SPLIT_MAX, COLS_SPLIT_DEFAULT,
-  RECORD_NODES, recordNodesOf, keepRecordNodes, TOGGLE_DEPTH_MAX} from './ed-schema.mjs';
+  RECORD_NODES, recordNodesOf, keepRecordNodes, TOGGLE_DEPTH_MAX, QUOTE_ID} from './ed-schema.mjs';
 import {renderDoc} from './ed-render.mjs';
 import {seoulToday, newRecordId, addLineIndex, datePlace} from './record-line-model.mjs';
 import {looksLikeMarkdown} from './note-markdown.mjs';
@@ -102,6 +102,8 @@ const COLOR_KEYS = TEXT_COLORS.map(([v]) => v), HIGHLIGHT_KEYS = HIGHLIGHTS.map(
 const colsSplitOf = val => { if (!Number.isFinite(val)) return null; const r = Math.round(Math.min(COLS_SPLIT_MAX, Math.max(COLS_SPLIT_MIN, val))); return r === COLS_SPLIT_DEFAULT ? null : r; };
 const nameFrom = (el, prefix, list) => { const m = new RegExp(`\\b${prefix}-([a-z]+)\\b`).exec(el.className || ''); return m && list.includes(m[1]) ? m[1] : null; };
 
+// QUOTEJUMP: 새 원래 글 표시 id(q + 영문 소문자·숫자 12자, ed-schema.mjs QUOTE_ID). 한 노트 안에서만 쓰이는 이름이라 겹칠 일이 사실상 없다.
+const newQuoteId = () => { const b = new Uint8Array(12); crypto.getRandomValues(b); return 'q' + [...b].map(x => (x % 36).toString(36)).join(''); };
 // NTB2: 하위 노트 블록 복사 글자(toDOM)가 쓸 제목 — 그린 블록(subnoteView)이 적어 둔다.
 const SUBNOTE_TITLES = new Map();
 function buildSchema(pm) {
@@ -121,7 +123,10 @@ function buildSchema(pm) {
       heading: {group: 'block', content: 'inline*', defining: true, attrs: {level: {default: 2}, align: {default: null}, indent: {default: 0}},
         parseDOM: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map(tag => ({tag, getAttrs: el => ({level: headingLevel(el), align: alignOf(el), indent: indentOf(el)})})),
         toDOM: n => [`h${n.attrs.level + 1}`, {class: blockClass(`ed-h ed-h${n.attrs.level}`, n.attrs)}, 0]},
-      blockquote: {group: 'block', content: 'block+', defining: true, parseDOM: [{tag: 'blockquote'}], toDOM: () => ['blockquote', {class: 'ed-quote'}, 0]},
+      // QUOTEJUMP(요청 4474): src = 이 인용이 기억하는 원래 글 표시(quote_src) id. 잘라 붙여도 따라가게 DOM에도 싣는다(복사본도 같은 원래 글을 가리킨다).
+      blockquote: {group: 'block', content: 'block+', defining: true, attrs: {src: {default: null}},
+        parseDOM: [{tag: 'blockquote', getAttrs: el => { const src = el.getAttribute('data-quote-src'); return {src: src && QUOTE_ID.test(src) ? src : null}; }}],
+        toDOM: n => ['blockquote', n.attrs.src ? {class: 'ed-quote ed-quote-link', 'data-quote-src': n.attrs.src} : {class: 'ed-quote'}, 0]},
       // ED-서식줄펼침: `marker` is a shape name (ed-schema.mjs BULLET_MARKERS·ORDER_MARKERS) or null = automatic by nesting depth.
       bullet_list: {group: 'block', content: 'list_item+', attrs: {marker: {default: null}},
         parseDOM: [{tag: 'ul', getAttrs: el => ({marker: nameFrom(el, 'ed-ul', [...BULLET_MARKERS, CHECK_MARKER])})}],
@@ -209,6 +214,9 @@ function buildSchema(pm) {
         toDOM: m => ['span', {class: `ed-c ed-c-${m.attrs.color}`}, 0]},
       highlight: {attrs: {color: {}}, parseDOM: [{tag: 'mark', getAttrs: el => ({color: nameFrom(el, 'ed-hl', HIGHLIGHT_KEYS) || 'yellow'})}],
         toDOM: m => ['mark', {class: `ed-hl ed-hl-${m.attrs.color}`}, 0]},
+      // QUOTEJUMP: 인용한 원래 글 표시(옅은 점선 밑줄). [인용]만 입힌다 — 붙여넣기로는 만들지 않는다(parseDOM 없음: 원래 글을 복사해 다른 곳에 붙여도
+      // 같은 id가 둘이 되지 않는다). 글자를 지우면 표시도 함께 사라져 인용 칸은 '원래 글 없음'이 된다.
+      quote_src: {attrs: {id: {}}, inclusive: false, toDOM: m => ['span', {class: 'ed-qsrc', 'data-qsrc': m.attrs.id}, 0]},
     },
   });
 }
@@ -1601,12 +1609,31 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   }
   // [인용]: the text stays as it is; right under the top-level block that holds the chosen letters (a table or code block: under it)
   // go a quote (the chosen letters, one line each, letters only) and an empty line, and the cursor moves to that line. One undo step.
+  // QUOTEJUMP(요청 4474): 고른 글에 원래 글 표시(quote_src)를 입히고 인용 칸이 그 id를 기억한다(src). 고른 글이 이미 한 표시로 통째 덮여 있으면
+  // 그 id를 다시 쓴다(같은 글을 두 번 인용해도 앞 인용의 연결이 끊기지 않는다). 기록 블록(조직 기록 날짜 줄·상세·결과)과 표시를 못 받는 칸(코드)은 건너뛴다.
+  function quoteSource(st, from, to) {
+    const spans = [], ids = new Set();
+    let whole = true;
+    st.doc.nodesBetween(from, to, (node, pos, parent) => {
+      if (RECORD_NODES.includes(node.type.name)) return false;
+      if (!node.isText || !parent?.type.allowsMarkType(M.quote_src)) return true;
+      const a = Math.max(from, pos), b = Math.min(to, pos + node.nodeSize);
+      if (b <= a) return true;
+      spans.push([a, b]);
+      const had = M.quote_src.isInSet(node.marks);
+      if (had) ids.add(had.attrs.id); else whole = false;
+      return true;
+    });
+    if (!spans.length) return null;
+    return {spans, id: whole && ids.size === 1 ? [...ids][0] : newQuoteId()};
+  }
   function quoteSelection() {
     const st = view.state, sel = st.selection;
     if (!canQuote(st)) return false;
     const lines = st.doc.textBetween(sel.from, sel.to, '\n', '').split('\n').map(l => l.replace(/\s+$/, '')).filter(l => /\S/.test(l));
     const para = text => N.paragraph.create({style: DEFAULT_BODY}, text ? schema.text(text) : null);
-    const quote = N.blockquote.create(null, lines.map(para));
+    const source = quoteSource(st, sel.from, sel.to);
+    const quote = N.blockquote.create(source ? {src: source.id} : null, lines.map(para));
     // A drag over a whole line ends at the start of the next one: that next line holds no chosen letter.
     const $from = sel.$from, $to = sel.$to;
     let last = $to.index(0);
@@ -1615,6 +1642,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     for (let i = 0; i <= last; i++) at += st.doc.child(i).nodeSize;
     const tr = st.tr;
     if (pm.closeHistory) pm.closeHistory(tr);
+    // 표시 입히기는 글자 수를 바꾸지 않으므로 아래 at·커서 자리는 그대로다.
+    if (source) for (const [a, b] of source.spans) tr.addMark(a, b, M.quote_src.create({id: source.id}));
     tr.insert(at, [quote, para('')]);
     tr.setSelection(pm.TextSelection.create(tr.doc, at + quote.nodeSize + 1)).scrollIntoView();
     view.dispatch(tr);

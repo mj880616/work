@@ -5,11 +5,13 @@ import {renderMarkdownInto, showPlainText} from './markdown-view.js';
 import {addVideoBoxes} from './video-embed.mjs';
 import {paintDoc, paintMarkdownPhotos} from './note-body.js';
 import {noteMarkdown} from './note-markdown.mjs';
+import {bindQuoteJump, decorateQuotes} from './quote-jump.js';
 
 // docNote: 본문(doc)으로 그릴 때 쓸 노트 값(하위 노트 블록 묶음이 다르면 노트 화면이 바꿔 준다). docOpts: paintDoc 추가 옵션(tasks·shape·subnote).
 export function paintNoteBody(text, note, {rt, docNote = note, docOpts = {}, isCurrent = () => true, onDoc = () => {}, onText = () => {}} = {}) {
   const raw = note.raw_text || '';
-  if (paintDoc(text, docNote, {rt, ...docOpts})) { onDoc(); return; }
+  // QUOTEJUMP: 원래 글을 기억하는 인용 칸은 누르면 원래 글로(quote-jump.js). 같은 그리기 안에서 표시를 두고, 누르기는 칸마다 한 번만 붙인다.
+  if (paintDoc(text, docNote, {rt, ...docOpts})) { decorateQuotes(text); bindQuoteJump(text); onDoc(); return; }
   showPlainText(text, raw);
   text.dataset.noteView = noteMarkdown(note) ? 'markdown' : 'plain';
   // NOTE-유튜브보기: 있는 그대로 보기에서도 글 속 유튜브 주소마다 영상 칸(글 끝에). 글자는 그대로.
