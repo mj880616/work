@@ -49,7 +49,7 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     const f = await boot(page, width, height);
     await chip(page, '식사').click();
     await meal(page).locator('[data-meal-file]').setInputFiles(photo);
-    await expect(meal(page).locator('[data-meal-item]')).toHaveCount(2);
+    await expect(meal(page).locator('[data-meal-item]')).toHaveCount(0); // MEALPASTE(요청 #4483): 사진은 기록만(AI 계산·음식 줄 없음)
     // 기록 줄 아래 사진 칸(처음 그릴 때부터) — 하루 기록 첨부를 가리킨다.
     const pic = meal(page).locator('[data-meal-pic]');
     await expect(pic).toHaveCount(1);
@@ -68,6 +68,7 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     await page.keyboard.press('Escape');
     await expect(view).toHaveCount(0);
     expect(f.phoneReads).toEqual([]);
+    expect(f.state.aiCalls).toEqual([]);
     expect(await noOverflow(page)).toBe(true);
     expect(f.errors).toEqual([]);
   });
@@ -83,7 +84,6 @@ test.describe('폰 앱', () => {
     const f = await boot(page, 412, 915, { phone: { key: 'PhoneKeyForTest_0123456789', items } });
     await chip(page, '식사').click();
     await meal(page).locator('[data-meal-file]').setInputFiles(photo);
-    await expect(meal(page).locator('[data-meal-item]')).toHaveCount(2);
     const pic = meal(page).locator('[data-meal-pic]');
     await expect(pic).toHaveCount(1);
     // PHOTOSPEED(요청 #4379 ①): 이번 화면에서는 고른 파일 미리보기 그대로(바꿔 그리지 않음). 새로 열면 폰 사진첩 그림(아래 '폰 밖' 시험과 같은 칸 길).
@@ -127,14 +127,15 @@ test('412: 폰 사진을 폰 밖에서 보면 그림 대신 "폰" 칸, 누르면
   expect(f.errors).toEqual([]);
 });
 
-test('412: 서버가 사진 가리키기를 거절해도 식사 기록은 남고, 사진 칸은 빠지며 알림 한 줄', async ({ page }) => {
-  const f = await boot(page, 412, 915, { photoFail: true });
+test('412: 서버가 사진 가리키기를 거절하면 — 음식 줄이 있는 기록은 남고 사진 칸만 빠짐, 사진만 남기던 기록은 휴지통으로(알림 한 줄)', async ({ page }) => {
+  const f = await boot(page, 412, 915, { photoFail: true, entries: [E('x1', 'm', TODAY, 'meal', { slot: 'breakfast', items: AI_ITEMS })] });
   await chip(page, '식사').click();
+  // 음식 줄이 있는 기록에 사진 더하기는 없다 — 사진은 새 기록 줄(음식 줄 없음)로 남는다. 가리키기가 거절되면 그 빈 줄은 남기지 않는다.
   await meal(page).locator('[data-meal-file]').setInputFiles(photo);
-  await expect(page.locator('.kptu-notice').filter({ hasText: '사진은 남기지 못했어요. 식사 기록은 저장했어요.' })).toBeVisible();
+  await expect(page.locator('.kptu-notice').filter({ hasText: '사진을 남기지 못했어요.' })).toBeVisible();
   await expect(meal(page).locator('[data-meal-pic]')).toHaveCount(0);
   await expect(meal(page).locator('[data-meal-item]')).toHaveCount(2);
-  expect(f.state.entries.filter(e => e.day === TODAY && e.kind === 'meal')).toHaveLength(1);
+  await expect.poll(() => f.state.entries.filter(e => e.day === TODAY && e.kind === 'meal' && !e.deleted_at).map(e => e.id)).toEqual(['x1']);
   expect(f.errors).toEqual([]);
 });
 

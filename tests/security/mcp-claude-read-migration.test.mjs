@@ -52,7 +52,8 @@ test('read functions match the mcp-read tools by name and arguments', () => {
   if (existsSync(core)) {
     const text = readFileSync(core, 'utf8');
     for (const [tool, [fn, args]] of Object.entries(TOOLS)) {
-      assert.match(text, new RegExp(`name: '${tool}', rpc: '${fn}'`), tool);
+      // DB·호출 기록 이름은 옛 이름(dbName) 그대로, Claude에 보이는 이름은 접두사 없음(MCPNAME). 원장 도구는 처음부터 접두사 없음.
+      assert.match(text, new RegExp(`(?:name|dbName): '${tool}', rpc: '${fn}'`), tool);
       for (const a of args) assert.match(text, new RegExp(`\\b${a}(:| *[,}])`), `${tool}.${a}`);
     }
   }

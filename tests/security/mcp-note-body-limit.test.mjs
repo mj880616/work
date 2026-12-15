@@ -37,20 +37,20 @@ test('상한 값: 노트 본문 10만 자(앱 노트 DB 검사와 같음)·노�
 
 test('입력 검사: 노트 만들기·고치기 본문 99,000자 받음, 100,001자 거절', () => {
   const big = '가'.repeat(99000);
-  assert.equal(validateArguments(get('web2_note_create'), { title: '제목', body: big }), null);
-  assert.equal(validateArguments(get('web2_note_edit'), { note_id: NOTE_ID, base_version: VERSION, body: big }), null);
-  assert.equal(validateArguments(get('web2_note_create'), { title: '제목', body: '가'.repeat(100000) }), null);
-  assert.equal(validateArguments(get('web2_note_create'), { title: '제목', body: '가'.repeat(100001) }), 'body length');
-  assert.equal(validateArguments(get('web2_note_edit'), { note_id: NOTE_ID, base_version: VERSION, body: '가'.repeat(100001) }), 'body length');
+  assert.equal(validateArguments(get('note_create'), { title: '제목', body: big }), null);
+  assert.equal(validateArguments(get('note_edit'), { note_id: NOTE_ID, base_version: VERSION, body: big }), null);
+  assert.equal(validateArguments(get('note_create'), { title: '제목', body: '가'.repeat(100000) }), null);
+  assert.equal(validateArguments(get('note_create'), { title: '제목', body: '가'.repeat(100001) }), 'body length');
+  assert.equal(validateArguments(get('note_edit'), { note_id: NOTE_ID, base_version: VERSION, body: '가'.repeat(100001) }), 'body length');
 });
 
 test('다른 도구 상한은 그대로: 업데이트 본문 2만 자·제목 200자·업무일지 줄 300자', () => {
-  assert.equal(validateArguments(get('web2_update_create'), { body: 'a'.repeat(20001) }), 'body length');
-  assert.equal(validateArguments(get('web2_update_edit'), { item_id: NOTE_ID, base_version: VERSION, body: 'a'.repeat(20001) }), 'body length');
-  assert.equal(validateArguments(get('web2_note_create'), { title: 'a'.repeat(201) }), 'title length');
-  assert.equal(validateArguments(get('web2_work_line_add'), { day: '2026-12-10', line: 'a'.repeat(301) }), 'line length');
+  assert.equal(validateArguments(get('update_create'), { body: 'a'.repeat(20001) }), 'body length');
+  assert.equal(validateArguments(get('update_edit'), { item_id: NOTE_ID, base_version: VERSION, body: 'a'.repeat(20001) }), 'body length');
+  assert.equal(validateArguments(get('note_create'), { title: 'a'.repeat(201) }), 'title length');
+  assert.equal(validateArguments(get('work_line_add'), { day: '2026-12-10', line: 'a'.repeat(301) }), 'line length');
   for (const t of WRITE_TOOLS) {
-    if (t.name === 'web2_note_create' || t.name === 'web2_note_edit') continue;
+    if (t.name === 'note_create' || t.name === 'note_edit') continue;
     for (const [key, rule] of Object.entries(t.inputSchema.properties)) {
       if (rule.type === 'string' && rule.maxLength) assert.ok(rule.maxLength <= 20000, `${t.name}.${key}`);
     }
@@ -59,7 +59,7 @@ test('다른 도구 상한은 그대로: 업데이트 본문 2만 자·제목 20
 
 test('입구: 노트 본문 99,000자(한글·이스케이프 둘 다) 몸통은 받아 RPC 하나로, 같은 열쇠·입력 그대로', async () => {
   const body = '가나다라마바사\n'.repeat(12375).slice(0, 99000);
-  const plain = call('web2_note_create', { title: '긴 노트', body });
+  const plain = call('note_create', { title: '긴 노트', body });
   const escaped = plain.replace(/[\u0080-￿]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
   assert.ok(escaped.length > 512 * 1024 && escaped.length < NOTE_LIMITS.bodyBytes, String(escaped.length));
   for (const text of [plain, escaped]) {
@@ -73,26 +73,26 @@ test('입구: 노트 본문 99,000자(한글·이스케이프 둘 다) 몸통은
     assert.deepEqual(JSON.parse(rest(calls)[0].init.body), { p_tool: 'web2_note_create', p_args: { title: '긴 노트', body } });
   }
   const calls = [];
-  const edit = await createHandler({ env, fetchImpl: fake(calls) })(postText(call('web2_note_edit', { note_id: NOTE_ID, base_version: VERSION, body })));
+  const edit = await createHandler({ env, fetchImpl: fake(calls) })(postText(call('note_edit', { note_id: NOTE_ID, base_version: VERSION, body })));
   assert.equal(edit.status, 200);
   assert.equal(rest(calls).length, 1);
 });
 
 test('입구: 노트 본문 100,001자는 RPC 전에 거절', async () => {
   const calls = [];
-  const res = await createHandler({ env, fetchImpl: fake(calls) })(postText(call('web2_note_create', { title: 'x', body: 'a'.repeat(100001) })));
+  const res = await createHandler({ env, fetchImpl: fake(calls) })(postText(call('note_create', { title: 'x', body: 'a'.repeat(100001) })));
   const out = await res.json();
   assert.equal(out.result ? out.result.isError : true, true);
   assert.equal(rest(calls).some((c) => c.url.endsWith('/rpc/app_mcp_write')), false);
 });
 
 test('입구: 노트 도구도 몸통 768 KB를 넘으면 413, 다른 도구·목록은 64 KB 그대로', async () => {
-  const over = call('web2_note_create', { title: 'x', body: 'a'.repeat(10) }).replace('"title"', `"pad":"${' '.repeat(NOTE_LIMITS.bodyBytes)}","title"`);
+  const over = call('note_create', { title: 'x', body: 'a'.repeat(10) }).replace('"title"', `"pad":"${' '.repeat(NOTE_LIMITS.bodyBytes)}","title"`);
   assert.equal((await createHandler({ env, fetchImpl: fake([]) })(postText(over))).status, 413);
   const pad = ' '.repeat(NOTE_LIMITS.bodyBytes + 1);
-  assert.equal((await createHandler({ env, fetchImpl: fake([]) })(postText(`${call('web2_note_edit', { note_id: NOTE_ID, base_version: VERSION, body: 'a' })}${pad}`))).status, 413);
-  for (const [name, args] of [['web2_update_create', { body: 'a'.repeat(70 * 1024) }], ['web2_work_line_add', { day: '2026-12-10', line: 'a'.repeat(70 * 1024) }],
-    ['web2_record_get', { kind: 'note', id: NOTE_ID, pad: 'a'.repeat(70 * 1024) }], ['web2_notes_search', { query: 'a'.repeat(70 * 1024) }]]) {
+  assert.equal((await createHandler({ env, fetchImpl: fake([]) })(postText(`${call('note_edit', { note_id: NOTE_ID, base_version: VERSION, body: 'a' })}${pad}`))).status, 413);
+  for (const [name, args] of [['update_create', { body: 'a'.repeat(70 * 1024) }], ['work_line_add', { day: '2026-12-10', line: 'a'.repeat(70 * 1024) }],
+    ['record_get', { kind: 'note', id: NOTE_ID, pad: 'a'.repeat(70 * 1024) }], ['notes_search', { query: 'a'.repeat(70 * 1024) }]]) {
     const calls = [];
     assert.equal((await createHandler({ env, fetchImpl: fake(calls) })(postText(call(name, args)))).status, 413, name);
     assert.equal(rest(calls).length, 0, name);
@@ -100,19 +100,19 @@ test('입구: 노트 도구도 몸통 768 KB를 넘으면 413, 다른 도구·�
   const list = JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tools/list', params: { pad: 'a'.repeat(70 * 1024) } });
   assert.equal((await createHandler({ env, fetchImpl: fake([]) })(postText(list))).status, 413);
   // 노트 도구 이름을 목록 요청 밖 칸에 넣어도 넓어지지 않는다(tools/call의 params.name만 본다).
-  const sneaky = JSON.stringify({ jsonrpc: '2.0', id: 5, method: 'tools/list', params: { name: 'web2_note_create', pad: 'a'.repeat(70 * 1024) } });
+  const sneaky = JSON.stringify({ jsonrpc: '2.0', id: 5, method: 'tools/list', params: { name: 'note_create', pad: 'a'.repeat(70 * 1024) } });
   assert.equal((await createHandler({ env, fetchImpl: fake([]) })(postText(sneaky))).status, 413);
 });
 
 test('하루 상한·잠금·작업공간은 DB가 정한다: 긴 노트도 DB 거절 문구 그대로, 작업공간 칸은 입력으로 못 받음', async () => {
   const body = 'a'.repeat(99000);
   for (const message of ['RATE_LIMITED', 'LOCKED', 'NOT_ALLOWED', 'WRITE_OFF']) {
-    const res = await createHandler({ env, fetchImpl: fake([], { status: 403, body: { message, code: 'PT403' } }) })(postText(call('web2_note_create', { title: 'x', body })));
+    const res = await createHandler({ env, fetchImpl: fake([], { status: 403, body: { message, code: 'PT403' } }) })(postText(call('note_create', { title: 'x', body })));
     const { result } = await res.json();
     assert.equal(result.isError, true);
     assert.match(result.content[0].text, new RegExp(`^${message}:`));
   }
-  assert.equal(validateArguments(get('web2_note_create'), { title: 'x', body, workspace_id: 'w' }), 'unknown argument: workspace_id');
+  assert.equal(validateArguments(get('note_create'), { title: 'x', body, workspace_id: 'w' }), 'unknown argument: workspace_id');
 });
 
 test('DB 쓰기 함수도 같은 상한: 노트 두 도구만 본문 10만 자·입력 묶음 410000바이트, 다른 도구는 2만 자·60000바이트 그대로(실제 동작은 DB 시험 MCL1 절)', () => {

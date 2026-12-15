@@ -54,11 +54,11 @@ test('서버(Edge 함수) 글자에는 옛 앱 이름이 없다(허용 표의 �
   assert.deepEqual(bad, []);
 });
 
-test('mcp-read 사용자 안내 글에는 옛 이름 Web2가 없다(식별자 web2_*·source 값은 예외)', () => {
+test('mcp-read 사용자 안내 글에는 옛 이름 Web2가 없다(DB 속 이름 dbName web2_*만 예외)', () => {
   const lines = read('supabase/functions/mcp-read/core.mjs').split('\n').filter(l => !l.trim().startsWith('//'));
   const bad = lines.filter(l => /Web2/.test(l));
   assert.deepEqual(bad, []);
-  assert.match(read('supabase/functions/mcp-read/core.mjs'), /resource_name: 'WORK ON\+ 읽기'/);
+  assert.match(read('supabase/functions/mcp-read/core.mjs'), /resource_name: 'WORK ON\+',/); // MCPNAME: 쓰기도 하므로 '읽기'를 뺌
 });
 
 test('물어보기 준비 안 됨 안내는 WORK ON+ 이름을 쓴다', () => {
