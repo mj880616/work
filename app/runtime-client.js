@@ -267,11 +267,32 @@
     }
     return data;
   }
+  // SPEED117(요청 #4488): 미리 보낸 읽기. 첫 화면이 곧 물을 GET을 앱 시작이 먼저 보내 두고(prefetch), 같은 주소·같은 로그인(sessionEpoch가 키에
+  // 들어 있음)의 첫 api() 호출 하나가 그 결과를 받아 간다(받으면 버림 — 두 번째부터는 늘 새로 읽음). 아무도 안 받으면 holdMs 뒤 버린다.
+  // 메모리만 쓰고 기기에 남기지 않는다. 미리 보낸 읽기가 실패했으면 받는 쪽이 한 번 새로 읽는다. singleFlight:false(늘 새로 읽기)인 호출은 받지 않는다.
+  const held=new Map();
+  function prefetch(path,{holdMs=15000,...options}={}){
+    const key=getKey(path,options);
+    if(!key||held.has(key))return false;
+    const flight=api(path,options);
+    const drop=()=>{const entry=held.get(key);if(entry?.flight===flight){clearTimeout(entry.timer);held.delete(key)}};
+    held.set(key,{flight,timer:setTimeout(drop,holdMs)});
+    flight.catch(drop);
+    return true;
+  }
+  function takeHeld(key){
+    const entry=key?held.get(key):null;
+    if(!entry)return null;
+    clearTimeout(entry.timer);held.delete(key);
+    return entry.flight;
+  }
   async function api(path,options={}){
     // Validate before sharing a flight: a stale caller must not join a current one.
     checkRequestSession(options.expectedSessionEpoch);
     const dedupe=options.singleFlight!==false;
     const getFlightKey=dedupe?getKey(path,options):null;
+    const early=takeHeld(getFlightKey);
+    if(early)return early.catch(()=>api(path,options));
     if(getFlightKey&&getFlights.has(getFlightKey))return getFlights.get(getFlightKey);
     const mutationFlightKey=dedupe?mutationKey(path,options):null;
     if(mutationFlightKey&&mutationFlights.has(mutationFlightKey))return mutationFlights.get(mutationFlightKey);
@@ -292,6 +313,7 @@
     session:{read,write,refresh,ensure,epoch:()=>sessionEpoch},
     ownerCache:{prefix:OWNER_CACHE_PREFIX,clear:clearOwnerCaches},
     context:{read:contextRead,set:contextSet,clear:contextClear},
-    api
+    api,
+    prefetch
   };
 })();

@@ -1,0 +1,110 @@
+import { test, expect } from '@playwright/test';
+import { appOrigin } from './helpers/test-origin.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
+import { SPEED_SB, SPEED_USER, SPEED_WS, SPEED_EVENTS, SPEED_TASKS } from './helpers/speed-server.mjs';
+
+// SPEED117(요청 #4488 "홈화면 오늘일정 오늘 할일 늦게뜸"): 시간 대신 흔들리지 않는 셀 수 있는 기준으로 지킨다.
+// ① 홈 오늘로 열면 구글 일정·할 일 읽기를 홈 프로그램(journal.js)을 받기 전에 보낸다(로그인 확인 직후, KPTURuntime.prefetch).
+// ② 미리 보낸 읽기를 업무일지가 받아 써서 같은 읽기가 두 번 가지 않는다(일정 1번·할 일 1번).
+// ③ 미리 보낸 결과는 한 번만 쓴다(두 번째 묻기는 새로 읽음), 실패했으면 받는 쪽이 새로 읽는다.
+// 재는 도구(시간 표)는 tests/app-e2e/speed-nav-benchmark.mjs, 문서는 docs/design/speed-home-nav.md.
+const APP = `${appOrigin}/app/`;
+async function mock(page, state) {
+  await page.route(`${SPEED_SB}/**`, async route => {
+    const url = new URL(route.request().url()), path = url.pathname, action = url.searchParams.get('action') || '';
+    const ok = data => route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(data ?? null)});
+    if (path === '/auth/v1/token') return ok({access_token: 'speed-access', refresh_token: 'speed-refresh', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, token_type: 'bearer', user: SPEED_USER});
+    if (path === '/auth/v1/user') return ok(SPEED_USER);
+    if (path === '/functions/v1/google-calendar') {
+      // 실제처럼 구글은 늦다(앞당긴 읽기가 홈 프로그램보다 먼저 떠났는지는 '보낸 순서'로 본다 — 시간이 아님).
+      await new Promise(r => setTimeout(r, 300));
+      if (action === 'events') { state.events++; return ok({connected: true, events: SPEED_EVENTS, eventColors: {}}); }
+      return ok({connected: true, enabled: true, selected: ['primary'], colors: {}, eventColors: {}, calendars: [{id: 'primary', summary: '내 캘린더', primary: true, accessRole: 'owner'}]});
+    }
+    if (path === '/functions/v1/google-tasks') {
+      await new Promise(r => setTimeout(r, 300));
+      if (action === 'tasks') state.tasks++;
+      if (action === 'tasks' && url.searchParams.get('completed_days') === '3') state.probe++;
+      if (state.failTasks && url.searchParams.get('completed_days') === '3') { state.failTasks = false; return route.fulfill({status: 503, contentType: 'application/json', body: '{"error":"busy"}'}); }
+      return ok({connected: true, authorized: true, completed_days: 8, tasks: SPEED_TASKS, lists: []});
+    }
+    if (path.startsWith('/functions/v1/')) return ok({});
+    if (path === '/rest/v1/app_workspace_members') return ok([{workspace_id: SPEED_WS.id, user_id: SPEED_USER.id, role: 'owner', workspace: SPEED_WS}]);
+    if (path === '/rest/v1/app_workspaces') return ok([SPEED_WS]);
+    if (path === '/rest/v1/app_profiles') return ok([{user_id: SPEED_USER.id, display_name: '속도'}]);
+    if (path === '/rest/v1/rpc/app_lock_read' && state.appLock) return ok({has_pin: true, features: ['app'], relock: '5m', left: 5, blocked_until: null});
+    if (path === '/rest/v1/rpc/app_lock_note_folders' && state.appLock) return ok({folders: []});
+    if (path.startsWith('/rest/v1/rpc/')) return ok(null);
+    if (path.startsWith('/rest/v1/')) return ok([]);
+    return ok({});
+  });
+}
+function order(page) {
+  const seen = [];
+  page.on('request', req => {
+    const u = new URL(req.url());
+    if (/\/app\/journal\.js$/.test(u.pathname)) seen.push('journal.js');
+    else if (u.pathname === '/functions/v1/google-calendar' && u.searchParams.get('action') === 'events') seen.push('events');
+    else if (u.pathname === '/functions/v1/google-tasks' && u.searchParams.get('action') === 'tasks') seen.push('tasks');
+  });
+  return seen;
+}
+const homeLines = page => Promise.all([
+  expect(page.locator('[data-journal-schedule] .journal-events li')).toHaveCount(SPEED_EVENTS.length),
+  expect(page.locator('[data-journal-tasks] .journal-items li')).toHaveCount(SPEED_TASKS.length),
+]);
+
+test('home today sends the Google reads before the home program, once each', async ({page}) => {
+  const state = {events: 0, tasks: 0}, seen = order(page);
+  await mock(page, state);
+  await openSignedIn(page, APP);
+  await homeLines(page);
+  // 직렬 단계: 구글 읽기는 홈 프로그램을 기다리지 않는다.
+  expect(seen.indexOf('events')).toBeGreaterThanOrEqual(0);
+  expect(seen.indexOf('events')).toBeLessThan(seen.indexOf('journal.js'));
+  expect(seen.indexOf('tasks')).toBeLessThan(seen.indexOf('journal.js'));
+  // 기다린 요청 수: 미리 보낸 것을 받아 써서 두 번 가지 않는다.
+  await page.waitForTimeout(500);
+  expect(state.events).toBe(1);
+  expect(state.tasks).toBe(1);
+});
+
+test('another start screen or a past day does not send them early', async ({page}) => {
+  const state = {events: 0, tasks: 0}, seen = order(page);
+  await mock(page, state);
+  await openSignedIn(page, `${APP}?view=home&day=2026-01-06`);
+  await expect(page.locator('[data-journal-schedule]')).toBeVisible();
+  await expect.poll(() => seen.includes('events')).toBe(true);
+  expect(seen.indexOf('events')).toBeGreaterThan(seen.indexOf('journal.js'));
+});
+
+test('an early read is used once; a failed one is read again by the asker', async ({page}) => {
+  const state = {events: 0, tasks: 0};
+  await mock(page, state);
+  await openSignedIn(page, APP);
+  await homeLines(page);
+  state.probe = 0;
+  const path = '/functions/v1/google-tasks?action=tasks&completed_days=3';
+  const got = await page.evaluate(async path => {
+    const rt = window.KPTURuntime;
+    rt.prefetch(path);
+    const a = await rt.api(path);
+    const b = await rt.api(path);
+    return [a?.tasks?.length, b?.tasks?.length];
+  }, path);
+  expect(got).toEqual([SPEED_TASKS.length, SPEED_TASKS.length]);
+  expect(state.probe).toBe(2);
+  state.failTasks = true;
+  const again = await page.evaluate(async path => { window.KPTURuntime.prefetch(path); return (await window.KPTURuntime.api(path))?.tasks?.length; }, path);
+  expect(again).toBe(SPEED_TASKS.length);
+  expect(state.probe).toBe(4);
+});
+
+test('with the whole app locked, home sends no Google read before the PIN', async ({page}) => {
+  const state = {events: 0, tasks: 0, appLock: true}, seen = order(page);
+  await mock(page, state);
+  await openSignedIn(page, APP);
+  await expect(page.locator('#lockView .lk-pad .lk-title')).toHaveText('앱 잠김', {timeout: 20000});
+  await page.waitForTimeout(800);
+  expect(seen.filter(x => x !== 'journal.js')).toEqual([]);
+});
