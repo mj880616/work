@@ -14,14 +14,14 @@ import {sheetTitle} from './folder-dest-sheet.mjs';
 import {colorChoiceHtml,colorFromButton} from './folder-look.js';
 import {folderRowItems,FOLDER_ROW_LABEL} from './folder-row-menu.mjs'; // V91-MU1 ③ 폴더 줄 ⋯ 한 표
 import {colorOf,dropZone,folderDropPlan,placeAt,isSamePlace} from './folder-look-model.mjs';
-import {setLibraryFolderColor,createLibraryFolder,putDocumentInFolder} from './library-folder-data.js';
+import {setLibraryFolderColor,createLibraryFolder,putDocumentInFolder,setFolderItemOrder} from './library-folder-data.js';
 import {paneDropAt} from './library-drop.js';
 import {writeMoves,undoMoves} from './library-move-write.mjs';
 import {createEdgeScroll,installDragEdgeScroll,followTouch} from './drag-edge-scroll.js';
 import {createDragGhost,setDragGhostImage} from './drag-ghost.js'; // S69-29 끄는 동안 따라오는 반투명 조각(노트 폴더 보기와 같은 공용 부품)
 import {openFolderAt,blankRootAt,lineOrBlank} from './drop-open-folder.mjs';
 import {ftHoverExpander} from './folder-tree-press.mjs';
-import {nameSortPlan} from './folder-name-sort.mjs'; // FOLDSORT112 [이름 순으로 정리]
+import {nameSortPlan,itemNameSortPlan} from './folder-name-sort.mjs'; // FOLDSORT112·FOLDSORT2 [이름 순으로 정리]
 import {askConfirm} from './small-notice.js';
 import {FOLDER_SET_MENU,FOLDER_SET_TITLE,folderSetItems} from './library-receive.js';
 import {createChoiceSheet} from './choice-sheet.js';
@@ -191,7 +191,7 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
       // S69-28 LIB-한칸탐색기: 탐색기(한 칸 폴더 보기)의 폴더 줄은 펼치지 않고 들어가므로 [펼치기·접기] 줄이 없다(왼쪽 나무는 줄 앞 폴더 그림).
       const extra=(s().explorer?'':`<button type="button" data-lu-folder-action="toggle">${s().isOpen?.(key)?'접기':'펼치기'}</button>`)
         +setLine(f)+sortLine(f)+(tidy&&s().free?'<button type="button" class="row-act lu-menu-tidy" data-lu-folder-action="tidy">정돈 제안</button>':'');
-      const items=folderRowItems({open:!!(enter&&s().free),newFolder:canAddChild(s().folders,f.id),rename:true,move:folderMoveTargets(s().folders,f.id,!!s().free).length>0,color:true,nameSort:sibs(f.project_id||null,f.id).length>1,side:extra?[{key:'extra',label:'-'}]:[],delete:true});
+      const items=folderRowItems({open:!!(enter&&s().free),newFolder:canAddChild(s().folders,f.id),rename:true,move:folderMoveTargets(s().folders,f.id,!!s().free).length>0,color:true,nameSort:canNameSort(f),side:extra?[{key:'extra',label:'-'}]:[],delete:true});
       const B={open:`<button type="button" data-lu-folder-action="enter">${FOLDER_ROW_LABEL.open}</button>`,newFolder:`<button type="button" data-lu-folder-action="create">${FOLDER_ROW_LABEL.newFolder}</button>`,
         rename:`<button type="button" data-lu-folder-action="rename" aria-keyshortcuts="F2">${FOLDER_ROW_LABEL.rename}<span class="lu-menu-key" aria-hidden="true">F2</span></button>`,
         move:`<button type="button" data-lu-folder-action="move">${FOLDER_ROW_LABEL.move}</button>`,color:`<button type="button" data-lu-folder-action="paint">${FOLDER_ROW_LABEL.color}</button>`,nameSort:`<button type="button" class="row-act lu-menu-namesort" data-lu-folder-action="namesort">${FOLDER_ROW_LABEL.nameSort}</button>`,
@@ -632,16 +632,45 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
     say(`옮겼어요 ${what} → ${where_}${failed.length?` · ${failed.length}개는 옮기지 못했어요(선택한 채로 남김) — ${why}`:''} ·`,{error:failed.length>0,undo:also?async()=>{await undoDocs();return also.undo()}:undoDocs});
     return true;
   }
-  // FOLDSORT112 [이름 순으로 정리]: 누른 폴더 바로 안의 하위 폴더만(그 아래 아래는 그대로) 이름 순(자연 정렬)으로 다시 늘어놓고, 순서 칸(sort_order, 끌어서 바꾸기와 같은 저장 길)에 남긴다.
-  // 파일·노트 줄은 저장하는 순서 칸이 없어(날짜순 묶음) 이번 범위 밖. 되돌리기 = 바뀐 줄의 이전 순서 값으로(그 사이 또 바뀌었으면 되돌리지 않음).
+  // FOLDSORT112 [이름 순으로 정리]: 누른 폴더 바로 안의 하위 폴더(그 아래 아래는 그대로)를 이름 순(자연 정렬)으로 다시 늘어놓고, 순서 칸(sort_order, 끌어서 바꾸기와 같은 저장 길)에 남긴다.
+  // FOLDSORT2(2026-12-15 사용자 결정): 바로 안 파일·노트도 같은 자연 정렬로 순서 값을 저장하고 폴더를 '정한 순서'(item_sort='manual')로 —
+  // 파일 = 연결 줄 sort_order(서버 함수 app_library_folder_order 한 번), 노트 = 노트 metadata.order(노트 화면 '내가 정한 순서'와 같은 칸·같은 길).
+  // 폴더 먼저·파일과 노트는 그 아래 한 줄로 섞임(지금 화면 규칙 그대로). 서버에 칸이 없으면(적용 전, 폴더 줄에 item_sort 칸 없음) 하위 폴더만.
+  // 되돌리기 = 바뀐 줄의 이전 값으로(그 사이 또 바뀌었으면 되돌리지 않음).
+  const itemOrderReady=f=>!!f&&Object.hasOwn(f,'item_sort');
+  function folderEntries(id){
+    const docs=new Map(s().docs.map(d=>[d.id,d]));
+    const files=s().items.filter(x=>x.folder_id===id&&docs.has(x.document_id)).map(x=>{const d=docs.get(x.document_id);return {kind:'file',id:d.id,name:String(d.title||d.file_name||''),order:x.sort_order==null?null:Number(x.sort_order)}});
+    const noteRows=(notes?.inFolder?.(id)||[]).map(n=>({kind:'note',id:n.id,name:String(n.title||''),order:n.order??null}));
+    return [...files,...noteRows];
+  }
+  const canNameSort=f=>sibs(f.project_id||null,f.id).length>1||(itemOrderReady(f)&&folderEntries(f.id).length>1);
+  async function writeItemOrder(id,manual,files,noteOrders){
+    await setFolderItemOrder(api,id,manual,files);
+    for(const n of noteOrders)await notes.setOrder(n.id,n.order);
+  }
   async function nameSortFolder(id){
     const f=folder(id);if(!f)return false;
     const plan=nameSortPlan(sibs(f.project_id||null,id));
-    if(!plan.length){say('이미 이름 순이에요.');return false}
+    const wasManual=f.item_sort==='manual',entries=itemOrderReady(f)?folderEntries(id):[];
+    const items=entries.length?itemNameSortPlan(entries,{manual:wasManual}):{save:false,files:[],notes:[]};
+    if(!plan.length&&!items.save){say('이미 이름 순이에요.');return false}
     const prev=plan.map(p=>({id:p.id,sort_order:folder(p.id).sort_order}));
-    const ok=await run(async()=>{for(const p of plan)await api(T_FOLDERS+where(p.id),{method:'PATCH',prefer:'return=minimal',body:{sort_order:p.sort_order}})});if(!ok)return false;
-    say('이름 순으로 정리했어요 ·',{undo:()=>{if(plan.some(p=>Number(folder(p.id)?.sort_order)!==p.sort_order)){say('그 사이 폴더 순서가 또 바뀌어 되돌리지 않았어요.');return Promise.resolve(false)}
-      return run(async()=>{for(const p of prev)await api(T_FOLDERS+where(p.id),{method:'PATCH',prefer:'return=minimal',body:{sort_order:p.sort_order}})},'되돌렸어요.')}});
+    const was=new Map(entries.map(e=>[e.kind+':'+e.id,e.order]));
+    const prevFiles=items.files.map(x=>({document_id:x.document_id,sort_order:was.get('file:'+x.document_id)??null}));
+    const prevNotes=items.notes.map(x=>({id:x.id,order:was.get('note:'+x.id)??null}));
+    const ok=await run(async()=>{
+      for(const p of plan)await api(T_FOLDERS+where(p.id),{method:'PATCH',prefer:'return=minimal',body:{sort_order:p.sort_order}});
+      if(items.save)await writeItemOrder(id,true,items.files,items.notes);
+    });if(!ok)return false;
+    say('이름 순으로 정리했어요 ·',{undo:()=>{
+      const now=new Map(folderEntries(id).map(e=>[e.kind+':'+e.id,e.order]));
+      if(plan.some(p=>Number(folder(p.id)?.sort_order)!==p.sort_order)||items.files.some(x=>now.has('file:'+x.document_id)&&now.get('file:'+x.document_id)!==x.sort_order)
+        ||items.notes.some(x=>now.has('note:'+x.id)&&now.get('note:'+x.id)!==x.order)){say('그 사이 순서가 또 바뀌어 되돌리지 않았어요.');return Promise.resolve(false)}
+      return run(async()=>{
+        for(const p of prev)await api(T_FOLDERS+where(p.id),{method:'PATCH',prefer:'return=minimal',body:{sort_order:p.sort_order}});
+        if(items.save)await writeItemOrder(id,wasManual,prevFiles,prevNotes);
+      },'되돌렸어요.')}});
     return true;
   }
   async function dragMoveFolder(id,parentId){
