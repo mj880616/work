@@ -1088,7 +1088,7 @@
 .hv .hv-td-b i{display:block;height:100%;background:var(--kptu-muted)}
 .hv .hv-td-b i.hv-ok{background:var(--ds-goal-ok-ink)}.hv .hv-td-b i.hv-over{background:var(--ds-goal-over-ink)}
 .hv .hv-meta{font-size:var(--ds-tab-text);color:var(--kptu-faint)}
-.hv .hv-empty-line{font-size:var(--ds-text-meta);color:var(--kptu-muted);padding:4px 8px 6px;border:1px solid var(--kptu-border);border-left:0;border-top:0;border-radius:0 0 6px 0}
+.hv .wait-empty[data-hv-empty]{margin:0;font-size:var(--ds-text-meta);color:var(--kptu-muted);padding:4px 8px 6px;border:1px solid var(--kptu-border);border-left:0;border-top:0;border-radius:0 0 6px 0}
 .hv .hv-mt{display:grid;grid-template-columns:3.9em repeat(7,minmax(0,1fr)) 2.8em;gap:3px 2px;align-items:center;font-size:var(--ds-tab-text)}
 .hv .hv-mt .hv-h{color:var(--kptu-faint);text-align:center;line-height:1.2}
 .hv .hv-mt .hv-h.hv-today{color:var(--kptu-ink);font-weight:var(--ds-weight-strong)}

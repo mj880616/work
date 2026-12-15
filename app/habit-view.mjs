@@ -10,6 +10,7 @@
 //   숫자 목표 체크  = 했음 줄 num(걸음 등), 목표 = fields.goal.num.
 //   그 밖의 체크    = 했음 줄 = 한 날(칠하기).
 import {addDays, weekStartOf, isoWeekday, mealGoalOf, checkGoalOf, isLog} from './repeat-model.mjs';
+import {emptyHtml} from './wait-state.js'; // 빈 칸 글은 공용 없음 부품(모양은 시안 empty-line — journal.css [data-hv-empty])
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const WD = ['월', '화', '수', '목', '금', '토', '일'];
@@ -198,7 +199,7 @@ export function habitView(track, H, today) {
 const head = t => `<button type="button" class="hv-c-head" data-repeat-card="${esc(t.id)}" aria-label="${esc(t.name)} 자세히"><span class="hv-c-name">${esc(t.name)}</span><span class="hv-c-sp"></span><span class="hv-c-go" aria-hidden="true">›</span></button>`;
 export function cardHtml(track, H, today) {
   const v = habitView(track, H, today), sh = H.kind;
-  if (!v) return `<li class="hv-card" data-shape="${sh}" data-repeat-card-item="${esc(track.id)}">${head(track)}<div class="hv-empty-line">아직 기록 없음</div></li>`;
+  if (!v) return `<li class="hv-card" data-shape="${sh}" data-repeat-card-item="${esc(track.id)}">${head(track)}${emptyHtml('아직 기록 없음', {attrs: 'data-hv-empty'})}</li>`;
   return `<li class="hv-card" data-shape="${sh}" data-repeat-card-item="${esc(track.id)}">${head(track)}<div class="hv-c-body">${v.verdict ? `<div class="hv-verdict">${v.verdict}</div>` : ''}${v.full}</div></li>`;
 }
 // 카드 목록 화면(머리 '습관' + [+ 습관] + 카드들).

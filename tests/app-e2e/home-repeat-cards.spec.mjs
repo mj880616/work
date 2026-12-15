@@ -184,9 +184,9 @@ test('1280: PC 떠 있는 창도 카드 목록 → 세부 → [‹ 습관], 창�
 test('412: 기록이 없는 습관 카드는 제목 줄 + 아직 기록 없음 한 줄(빈 막대·– 칸 없음), 음주·근력은 기록이 없어도 달력(적는 칸), 넘침 없음', async ({ page }) => {
   const f = await boot(page, 412, 915, { tracks: [T('a', '가상 걷기', { shape: 'distance', cadence: 'weekly_n', per_week: 3 }), T('c', '책 읽기', { sort: 1 }), T('d', '음주', { shape: 'drink', cadence: 'log', sort: 2 })], entries: [], checks: [] });
   const sheet = await openSheet(page);
-  await expect(card(sheet, 'a').locator('.hv-empty-line')).toHaveText('아직 기록 없음');
+  await expect(card(sheet, 'a').locator('[data-hv-empty]')).toHaveText('아직 기록 없음');
   await expect(card(sheet, 'a').locator('.hv-bar, .hv-cmp')).toHaveCount(0);
-  await expect(card(sheet, 'c').locator('.hv-empty-line')).toHaveText('아직 기록 없음');
+  await expect(card(sheet, 'c').locator('[data-hv-empty]')).toHaveText('아직 기록 없음');
   await expect(card(sheet, 'd').locator('[data-hv-drink]')).toHaveCount(30);
   expect(await noOverflow(page)).toBe(true);
   expect(f.errors).toEqual([]);

@@ -95,7 +95,7 @@ test('칠하기 체크(독서): 최근 7일·그 전 7일 동그라미 + 연속,
   assert.match(v.full, /class="hv-dc hv-due" title="12\/13 안 함"/);
   const weekly = T('b2', {cadence: 'weekly_n', per_week: 3});
   assert.doesNotMatch(habitView(weekly, habitData(weekly, data({done: ['2026-12-15']})), TODAY).full, /hv-due/); // 주 몇 번은 '해야 했던 날'이 없다
-  assert.match(cardHtml(t, habitData(t, data()), TODAY), /<div class="hv-empty-line">아직 기록 없음<\/div>/);
+  assert.match(cardHtml(t, habitData(t, data()), TODAY), /<p class="wait-empty" data-wait-empty data-hv-empty>아직 기록 없음<\/p>/);
 });
 
 test('세부: 달력만 쓰는 모양(음주·근력·독서)은 그림 없이 판단 + 달력, 칸을 눌러 바로 바꿈 / 식사·거리·걸음은 칸 = 그날 기록 칸', () => {
