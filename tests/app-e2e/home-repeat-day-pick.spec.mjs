@@ -200,7 +200,7 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
 
 // ③ 줄 빼기 ✕: 첫 줄(이름 줄) 오른쪽 끝, 공용 토큰 크기. ⑥ 칸 닫기 ✕ 없음.
 for (const [width, height] of [[412, 915], [884, 1104], [1280, 900]]) {
-  test(`${width}: ③ 줄 빼기 ✕ = 이름 줄 오른쪽 끝·공용 작은 아이콘(식사·웨이트 세트 줄 같음), ⑥ 칸 닫기 ✕ 없음·칩 다시 누르면 닫힘`, async ({ page }) => {
+  test(`${width}: ③ 줄 빼기 ✕ = 이름 줄 오른쪽 끝·공용 작은 아이콘(식사 줄), ⑥ 칸 닫기 ✕ 없음·칩 다시 누르면 닫힘(식사·달리기)`, async ({ page }) => {
     const f = await boot(page, width, height, { entries: [MEAL_NOW, E('s1', 'w', TODAY, 'sets', { exercise: '가상 스쿼트', sets: [{ kg: 60, reps: 8 }] })] });
     await chip(page, '식사').click();
     const meal = line(page).locator('.hrp-meal');
@@ -221,15 +221,6 @@ for (const [width, height] of [[412, 915], [884, 1104], [1280, 900]]) {
     await chip(page, '식사').click();
     await expect(meal).toHaveCount(0);
     await expect(chip(page, '식사')).toHaveAttribute('aria-expanded', 'false');
-    await chip(page, '웨이트').click();
-    await expect(line(page).locator('.hrp-ex')).toBeVisible();
-    await expect(line(page).locator('[data-repeat-field-close],.hrp-field-x')).toHaveCount(0);
-    const setX = await line(page).locator('[data-ex-del-set]').first().evaluate(e => ({ cls: e.className, w: Math.round(e.getBoundingClientRect().width), font: getComputedStyle(e).fontSize }));
-    expect(setX.cls).toContain('hrp-x');
-    expect(setX.w).toBe(Math.round(tok.h));
-    expect(setX.font).toBe(tok.font);
-    await chip(page, '웨이트').click();
-    await expect(line(page).locator('.hrp-ex')).toHaveCount(0);
     await chip(page, '달리기').click();
     await expect(line(page).locator('.hrp-ex')).toBeVisible();
     await expect(line(page).locator('[data-repeat-field-close],.hrp-field-x')).toHaveCount(0);

@@ -8,12 +8,9 @@
 //   AI에는 줄인 사진을 그 한 번의 계산에만 보낸다(서버에 남기지 않음). 실패하면 칸은 그대로 두고 일상어 한 줄.
 //   MEALPHOTO(요청 4344): 음식 줄이 생기면 그 사진도 기록 줄에 남긴다(repeat-meal-photos.js — 폰 사진은 번호만 가리키고, 그 밖은 하루 기록 사진 길).
 //   기록 줄 아래 작은 사진 칸 → 누르면 공용 크게 보기. 하루 목표(식사 습관 설정 fields.goal)가 있으면 '오늘' 줄이 목표 대비(글 + 작은 막대, 넘김 경고색).
-// - 음주: 칩 한 번 = 종류·단위 칸 열기·닫기(다른 칩과 같은 규칙, ▾ 단추 없음). 칸 안 종류 칩 한 번 = 1잔 더하기 + 알림 [되돌리기](plusOne). 주간 합만(목표·연속·경고 없음).
+// - 음주: HABITCHIP으로 잔 수 칸을 걷어 냄 — 홈 칩·시트 달력 칸 모두 조금 → 적당히 → 많이 → 안 마심(home-repeat.js cycleDrink). 옛 잔·병·캔 기록 줄은 그대로 남는다.
 // - 저장은 챙길 것마다 한 줄로 차례대로(연타해도 누른 수만큼, 순서 그대로). 지우기는 휴지통만.
-import {SLOTS, DRINK_TYPES, DRINK_UNITS, MEAL_ITEMS_MAX, MEAL_PHOTOS_MAX, slotByHour, slotName, foodName, itemFromRef, cleanItems, editItem,
-  amountOptions, parseAmount, amountText, AMOUNT_N_MAX, dedupeItems, slotTotalText, drinkRetag, nextDrinkUnit,
-  mealTotals, totalText, weekMeal, fmtInt, fmtCount, drinkTypeName, drinkUnitName, drinkText, lastDrink, unitFor, drinkAdd,
-  weekDrink, weekDrinkText, chipExtraMd, goalProgress, hasGoal, goalPartText, goalBar, weekMealText, photoRefs, photoWithout, photoValue} from './repeat-meal-model.mjs';
+import {SLOTS, MEAL_ITEMS_MAX, MEAL_PHOTOS_MAX, slotByHour, slotName, foodName, itemFromRef, cleanItems, editItem, amountOptions, parseAmount, amountText, AMOUNT_N_MAX, dedupeItems, slotTotalText, mealTotals, totalText, fmtInt, goalProgress, hasGoal, goalPartText, goalBar, photoRefs, photoWithout, photoValue} from './repeat-meal-model.mjs';
 import {mealGoalOf} from './repeat-model.mjs';
 import {picsHtml, keepEach, phoneIds, openPics, mountPics} from './repeat-meal-photos.js'; // MEALPHOTO(요청 4344): 식사 사진 남기기·그리기·크게 보기
 import {addEntry, updateEntry, trashEntry, restoreEntry, searchFood, mealPhoto, mealText, setEntryPhoto} from './repeat-data.js';
@@ -21,7 +18,7 @@ import {notify} from './small-notice.js';
 import {iconSvg} from './tree-icons.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
-export const MD_SHAPES = new Set(['meal', 'drink']);
+export const MD_SHAPES = new Set(['meal']); // HABITCHIP: 음주는 칩·시트 달력 칸(home-repeat.js cycleDrink)으로 — 잔 수 칸 없음
 const PHOTO_EDGE = 1024, PHOTO_CHARS = 590 * 1024, FIND_MS = 250;
 const MULTI_EDGE = 800, MULTI_CHARS = 290 * 1024; // 여러 장은 장당 더 작게(서버 합계 상한 안, meal-photo.ts MEAL_IMAGES_TOTAL_CHARS)
 const PHOTO_FAIL = '사진으로 계산하지 못했어요. 직접 넣어 주세요.';
@@ -82,12 +79,6 @@ export function createMealDrink(ctx) {
   function persist(trackId, entryId) {
     const job = async () => {
       const cur = byId(entryId); if (!cur) return true;
-      const empty = !(cur.data?.items?.length);
-      if (cur.kind === 'drink' && empty) { // 되돌리기로 다 빠진 음주 줄: 서버에 있으면 휴지통, 아직 없으면 그냥 뺌
-        if (!cur.tmp) await trashEntry(cur.id, ctx.rt);
-        ctx.setEntries(list => list.filter(x => x.id !== cur.id));
-        return true;
-      }
       if (cur.tmp) {
         const row = await addEntry({trackId: cur.track_id, day: cur.day, kind: cur.kind, data: cur.data, estimated: !!cur.estimated}, ctx.rt);
         realOf.set(cur.id, row.id);
@@ -103,7 +94,7 @@ export function createMealDrink(ctx) {
       return true;
     };
     const p = (chains.get(trackId) || Promise.resolve()).then(job).then(() => true).catch(() => {
-      ctx.saveFail(byId(entryId)?.kind === 'drink' ? '음주 기록을' : '식사 기록을', () => void persist(trackId, entryId));
+      ctx.saveFail('식사 기록을', () => void persist(trackId, entryId));
       return false;
     });
     chains.set(trackId, p);
@@ -469,92 +460,12 @@ export function createMealDrink(ctx) {
     }, FIND_MS);
   }
 
-  // ---- 음주 ----
-  function drinkHtml(t, day) {
-    const s = st(t.id), today = of(t.id, day), last = lastDrink(hist(t.id));
-    const items = today.flatMap(e => (e.data?.items || []).map((it, i) => ({it, i, id: e.id})));
-    const unit = s.unit || (last ? last.unit : 'glass');
-    const types = `<div class="hrp-ex-chips" role="group" aria-label="종류(누르면 1${esc(drinkUnitName(unit))} 더함)">${DRINK_TYPES.map(x => `<button type="button" class="ds-chip" data-drink-type="${x.id}" aria-pressed="${last?.type === x.id}">${x.name}</button>`).join('')}</div>`;
-    const units = `<span class="ds-seg ds-seg-sm" role="group" aria-label="단위">${DRINK_UNITS.map(u => `<button type="button" class="ds-seg-btn" data-drink-unit="${u.id}" aria-pressed="${unit === u.id}">${u.name}</button>`).join('')}</span>`;
-    const rows = items.map(({it, i, id}) => `<div class="hrp-set" data-drink-row="${esc(id)}" data-drink-i="${i}"><span class="hrp-drink-name">${esc(drinkTypeName(it.type))}</span><span class="hrp-stp"><button type="button" class="icon-btn" data-drink-step="-1" aria-label="${esc(drinkTypeName(it.type))} 빼기">‒</button><b class="hrp-drink-n">${esc(fmtCount(it.n))}</b><button type="button" class="row-act hrp-drink-unit" data-drink-row-unit aria-label="${esc(drinkTypeName(it.type))} 단위 바꾸기(지금 ${esc(drinkUnitName(it.unit))})" title="누르면 ${esc(drinkUnitName(nextDrinkUnit(it.unit)))}으로 바뀌어요">${esc(drinkUnitName(it.unit))}</button><button type="button" class="icon-btn" data-drink-step="1" aria-label="${esc(drinkTypeName(it.type))} 더하기">＋</button></span></div>`).join('');
-    return `<div class="hrp-ex-row">${types}${units}</div>${rows}<p class="hrp-mini hrp-drink-week" data-drink-week>${esc(weekDrinkText(weekDrink(hist(t.id), day)))}</p>`;
-  }
-  // 그날 음주 줄 하나(없으면 새로)에 바꾸기를 적용. 너무 많으면 false.
-  function drinkChange(t, day, fn) {
-    const e = of(t.id, day).filter(x => Array.isArray(x.data?.items)).at(-1) || newEntry(t, day, 'drink', {items: []});
-    const items = fn(e.data.items);
-    if (!items) { if (e.tmp && !e.data.items.length) ctx.setEntries(list => list.filter(x => x.id !== e.id)); notify('더 넣을 수 없어요.'); return false; }
-    put(e.id, {data: {items}});
-    if (items.length) ctx.markDone(t.id, day);
-    void persist(t.id, e.id);
-    return true;
-  }
-  // 줄의 단위 바꾸기(요청 issue 4344): 같은 종류·단위 줄이 이미 있으면 합친다. 알림 [되돌리기] = 단위만 되돌림(합쳤을 때는 없음).
-  const undoRefs = new Set();
-  function retag(t, day, type, from, to) {
-    const e = of(t.id, day).filter(x => Array.isArray(x.data?.items)).at(-1), cur = e?.data.items.find(x => x.type === type && x.unit === from);
-    if (!cur || from === to) return false;
-    const merged = e.data.items.some(x => x.type === type && x.unit === to), n = cur.n;
-    if (!drinkChange(t, day, items => drinkRetag(items, items.findIndex(x => x.type === type && x.unit === from), to))) return false;
-    for (const r of undoRefs) if (r.type === type && r.unit === from) r.unit = to;
-    ctx.redraw();
-    const text = `${drinkTypeName(type)} ${fmtCount(n)}${drinkUnitName(to)}으로 바꿨어요`;
-    if (merged) notify(text);
-    else notify(text, {label: `${drinkTypeName(type)} 단위 되돌리기`, undo: async () => {
-      drinkChange(t, day, items => { const i = items.findIndex(x => x.type === type && x.unit === to); return i < 0 ? items : drinkRetag(items, i, from) || items; });
-      for (const r of undoRefs) if (r.type === type && r.unit === to) r.unit = from;
-      ctx.redraw(); return true;
-    }});
-    return true;
-  }
-  // 칸 위쪽 단위를 바꾸면 그날 마지막 줄도 그 단위로.
-  function retagLast(t, day, to) {
-    const last = of(t.id, day).filter(x => Array.isArray(x.data?.items) && x.data.items.length).at(-1)?.data.items.at(-1);
-    if (last && last.unit !== to) retag(t, day, last.type, last.unit, to);
-  }
-  // 칩 한 번 = 지난번 종류 1잔 더하기(처음이면 종류 칸을 연다 — false). 알림 [되돌리기] = 그 1잔만 빼기.
-  function plusOne(t, day, pick = null) {
-    const found = pick || lastDrink(hist(t.id));
-    if (!found) return false;
-    const last = {...found}; undoRefs.add(last); // 더한 뒤 줄의 단위를 바꾸면 되돌리기도 바뀐 단위를 따라간다(retag)
-    const fresh = !of(t.id, day).some(e => e.data?.items?.length) && !ctx.isDone(t.id, day);
-    if (!drinkChange(t, day, items => drinkAdd(items, last.type, last.unit, 1))) return true;
-    ctx.redraw();
-    notify(`${drinkTypeName(last.type)} 1${drinkUnitName(last.unit)} 더함`, {label: `${drinkTypeName(last.type)} 1${drinkUnitName(last.unit)} 더하기`, undo: async () => {
-      drinkChange(t, day, items => drinkAdd(items, last.type, last.unit, -1) || items);
-      ctx.redraw();
-      await chains.get(t.id);
-      if (fresh && !of(t.id, day).some(e => e.data?.items?.length)) await ctx.undoDone(t.id, day);
-      return true;
-    }});
-    return true;
-  }
-
   // ---- 주인에게 주는 것 ----
   function panelHtml(t, day) {
-    return `<div class="hrp-md hrp-${t.shape}" data-md-track="${esc(t.id)}">${t.shape === 'meal' ? mealHtml(t, day) : drinkHtml(t, day)}</div>`;
-  }
-  const chipText = (t, day) => chipExtraMd(t.shape, of(t.id, day));
-  function sheetHtml(t, today) {
-    if (t.shape === 'meal') { const w = weekMeal(hist(t.id), today); return `<div class="hrp-ex-sum"><p class="hrp-mini" data-md-week>${esc(weekMealText(w, mealGoalOf(t)))}</p></div>`; }
-    if (t.shape === 'drink') return `<div class="hrp-ex-sum"><p class="hrp-mini" data-md-week>${esc(weekDrinkText(weekDrink(hist(t.id), today)))}</p></div>`;
-    return '';
+    return `<div class="hrp-md hrp-${t.shape}" data-md-track="${esc(t.id)}">${mealHtml(t, day)}</div>`;
   }
   function onClick(b, t, day) {
     const s = st(t.id), box = b.closest('.hrp-md');
-    if (t.shape === 'drink') {
-      if (b.matches('[data-drink-unit]')) { s.unit = b.dataset.drinkUnit; retagLast(t, day, s.unit); ctx.redraw(); return true; }
-      if (b.matches('[data-drink-row-unit]')) {
-        const row = b.closest('[data-drink-row]'), it = byId(row?.dataset.drinkRow)?.data?.items?.[+row.dataset.drinkI]; if (!it) return true;
-        retag(t, day, it.type, it.unit, nextDrinkUnit(it.unit)); return true;
-      }
-      if (b.matches('[data-drink-type]')) { const type = b.dataset.drinkType; plusOne(t, day, {type, unit: s.unit || unitFor(hist(t.id), type)}); return true; }
-      if (b.matches('[data-drink-step]')) {
-        const row = b.closest('[data-drink-row]'), e = byId(row?.dataset.drinkRow), it = e?.data?.items?.[+row.dataset.drinkI]; if (!it) return true;
-        drinkChange(t, day, items => drinkAdd(items, it.type, it.unit, +b.dataset.drinkStep) || items); ctx.redraw(); return true;
-      }
-      return false;
-    }
     if (b.matches('[data-meal-slot]')) { s.slot = b.dataset.mealSlot; ctx.redraw(); return true; }
     if (b.matches('[data-meal-pic]')) { const e = byId(b.dataset.mealPic); if (e && photoRefs(e.photo).length) void openPics(e.photo, +b.dataset.picI || 0, b); return true; }
     if (b.matches('[data-meal-pic-x]')) { void dropPhoto(t, b.dataset.mealPicX, +b.dataset.picI); return true; }
@@ -642,5 +553,5 @@ export function createMealDrink(ctx) {
   // 폰 앱이면 사진 다리를 미리 불러 둔다([사진]을 누른 그 자리에서 선택기·파일 고르기 중 하나를 바로 연다).
   let warming = false;
   const warmPhone = () => { if (warming || !isPhoneApp()) return; warming = true; import('./phone-photos.js').then(m => { const p = m.phonePhotos(); return p.hello().then(() => { phone = p; }); }).catch(() => {}); };
-  return {panelHtml, chipText, sheetHtml, onClick, onChange, onInput, onEnter, plusOne, flushAll, waiting: () => !!wait, mount: root => { warmPhone(); mountPics(root); }};
+  return {panelHtml, onClick, onChange, onInput, onEnter, flushAll, waiting: () => !!wait, mount: root => { warmPhone(); mountPics(root); }};
 }

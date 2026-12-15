@@ -995,6 +995,12 @@
 #appView #homeView .hrp-chips{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); flex:1 1 auto; min-width:0; flex-wrap:nowrap; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; }
 #appView #homeView .hrp-chips::-webkit-scrollbar{ display:none; }
 #appView #homeView .hrp-chip{ -webkit-touch-callout:none; user-select:none; }
+/* HABITCHIP: 음주·근력 칩 오늘 값 — 시트 달력 칸(.hv-dc)과 같은 색 단계(종류색 --ds-kind-*, 조금=연함·적당히·많이=진함). */
+#appView #homeView .hrp-chip[data-shape=drink]{ --hc-ink:var(--ds-kind-diary-ink); --hc-soft:var(--ds-kind-diary-soft); }
+#appView #homeView .hrp-chip[data-shape=sets]{ --hc-ink:var(--ds-kind-task-ink); --hc-soft:var(--ds-kind-task-soft); }
+#appView #homeView .hrp-chip[data-lv]{ background:var(--hc-soft); color:var(--hc-ink); }
+#appView #homeView .hrp-chip[data-lv="2"]{ background:color-mix(in srgb,var(--hc-ink) 30%,var(--hc-soft)); }
+#appView #homeView .hrp-chip[data-lv="3"]{ background:color-mix(in srgb,var(--hc-ink) 55%,var(--hc-soft)); color:var(--kptu-surface); }
 #appView #homeView .hrp-more{ flex:none; margin-left:auto; }
 #appView #homeView .hrp-add{ margin-left:2px; }
 #appView #homeView .hrp-line > .wait-fail{ margin:0; font-size:var(--ds-text-meta); }
