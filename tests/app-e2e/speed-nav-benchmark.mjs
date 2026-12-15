@@ -6,7 +6,7 @@
 // JS 모듈 받기와 서버 요청을 따로)를 적는다. ②·③은 기계·시간 흔들림과 상관없는 '셀 수 있는 기준'이다.
 //
 // 사용: 저장소 루트에서 정적 서버를 띄운 뒤(python3 tests/app-e2e/helpers/static-server.py 8123)
-//   python3 tests/app-e2e/helpers/static-server.py 8125 --speed   (운영처럼 gzip·immutable)
+//   python3 tests/app-e2e/helpers/speed-static-server.py 8125   (운영처럼 gzip·immutable)
 //   node tests/app-e2e/speed-nav-benchmark.mjs [--runs=3] [--out=/tmp/speed-nav.json] [--profiles=phone,pc]
 // 재는 장면은 '평소 다시 켜기'다: 한 번 앱을 열어 모든 메뉴를 한 번씩 눌러(파일이 브라우저 캐시에 남음) 둔 뒤 앱을 다시 연다
 // (메모리는 비고 파일 캐시만 남은 상태 — 매일 앱을 다시 켜는 사람과 같음). 그 뒤 홈 → 메뉴 처음 누름 → 두 번째 누름을 잰다.
@@ -20,7 +20,7 @@ import { trackRequests, serialDepth, homeTodayShown, navTabs, tapTab, waitScreen
 const args = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('=')));
 const RUNS = Number(args.runs || 3);
 const OUT = args.out || '/tmp/speed-nav.json';
-// '운영처럼' 정적 서버(gzip·immutable, static-server.py --speed). 화면 시험 서버(8123)와 따로 띄운다.
+// '운영처럼' 정적 서버(gzip·immutable, speed-static-server.py). 화면 시험 서버(8123)와 따로 띄운다.
 const ORIGIN = args.origin || 'http://127.0.0.1:8125';
 const PROFILES = {
   phone: {viewport: {width: 412, height: 915}, isMobile: true, hasTouch: true, network: {latency: 150, downloadThroughput: 1.6e6 / 8, uploadThroughput: 750e3 / 8}, cpu: 4},
