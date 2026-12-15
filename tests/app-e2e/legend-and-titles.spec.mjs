@@ -92,3 +92,17 @@ test('1280 업무 자료 한 칸 탐색기: 지금 폴더 이름은 한 번만(�
   expect(texts.filter(t => t === '가상 묶음 0')).toHaveLength(1);
   await expect(page.locator('#libraryPath .fp-here')).toHaveCount(0);
 });
+
+// 폰 412 달력 목록 보기(기본): 범례는 길게 늘어나는 목록 밑이 아니라 머리 줄 근처 — 첫 화면에서 보이고 한 번 눌러 펼쳐진다.
+test('412 달력 목록 보기: 일정 색 뜻 범례가 첫 화면(목록 위)에서 닿고 펼쳐진다', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await openHome(page, { query: '?view=calendar' });
+  await expect(page.locator('#calendarList')).toBeVisible();
+  const head = page.locator('#calendarLegend details.ui-legend summary');
+  await expect(head).toBeVisible();
+  const [h, list] = [await head.boundingBox(), await page.locator('#calendarList').boundingBox()];
+  expect(h.y + h.height).toBeLessThanOrEqual(list.y + 1); // 목록 위
+  expect(h.y + h.height).toBeLessThan(915 - 120);        // 하단 탭 줄 위, 첫 화면 안
+  await head.click();
+  await expect(page.locator('#calendarLegend .ui-legend-item').first()).toBeVisible();
+});
