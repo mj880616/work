@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   read:
-    if: github.repository == 'mj880616/work'
+    if: contains(fromJSON('["mj880616/work","workonplus/work"]'), github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

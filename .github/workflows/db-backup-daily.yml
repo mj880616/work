@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   config:
-    if: github.repository == 'mj880616/work' && github.ref == 'refs/heads/main'
+    if: contains(fromJSON('["mj880616/work","workonplus/work"]'), github.repository) && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:

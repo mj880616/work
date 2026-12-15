@@ -7,6 +7,7 @@ const source=readFileSync(new URL('../../supabase/functions/public-policy-drive/
 test('Drive reconnect CORS explicitly allows every production Web2 origin',()=>{
   for(const origin of [
     'https://mj880616.github.io',
+    'https://workonplus.github.io',
     'https://work.bokdoong.com',
     'https://desk.bokdoong.com',
     'https://bokdoong.com',
@@ -17,7 +18,7 @@ test('Drive reconnect CORS explicitly allows every production Web2 origin',()=>{
   assert.match(source,/const ALLOWED_ORIGINS = new Set\(\[/);
 });
 
-test('Drive CORS allowlist is an exact set of six origins (no prefix or suffix match)',()=>{
+test('Drive CORS allowlist is an exact set of seven origins (ORGMOVE1: + workonplus.github.io) (no prefix or suffix match)',()=>{
   const block=source.match(/const ALLOWED_ORIGINS = new Set\(\[([\s\S]*?)\]\);/);
   assert.ok(block);
   const origins=[...block[1].matchAll(/'([^']+)'/g)].map(m=>m[1]).sort();
@@ -26,6 +27,7 @@ test('Drive CORS allowlist is an exact set of six origins (no prefix or suffix m
     'https://desk.bokdoong.com',
     'https://mj880616.github.io',
     'https://nojoplus.com',
+    'https://workonplus.github.io',
     'https://work.bokdoong.com',
     'https://workonplus.com'
   ].sort());
