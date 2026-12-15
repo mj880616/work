@@ -2,11 +2,13 @@ import { test, expect } from '@playwright/test';
 import { appOrigin } from './helpers/test-origin.mjs';
 import { openSignedIn } from './helpers/session-login.mjs';
 import { SPEED_SB, SPEED_USER, SPEED_WS, SPEED_EVENTS, SPEED_TASKS } from './helpers/speed-server.mjs';
+import { homeFirstReadPaths } from '../../app/home-first-reads.mjs';
 
 // SPEED117(요청 #4488 "홈화면 오늘일정 오늘 할일 늦게뜸"): 시간 대신 흔들리지 않는 셀 수 있는 기준으로 지킨다.
 // ① 홈 오늘로 열면 구글 일정·할 일 읽기를 홈 프로그램(journal.js)을 받기 전에 보낸다(로그인 확인 직후, KPTURuntime.prefetch).
 // ② 미리 보낸 읽기를 업무일지가 받아 써서 같은 읽기가 두 번 가지 않는다(일정 1번·할 일 1번).
-// ③ 미리 보낸 결과는 한 번만 쓴다(두 번째 묻기는 새로 읽음), 실패했으면 받는 쪽이 새로 읽는다.
+// ③ 미리 보낸 결과는 첫 묻기가 받아 간다(그 뒤 1초까지만 같은 주소가 함께 씀 — 응답 중인 읽기에 붙는 것과 같음, 그 뒤는 새로 읽음).
+//    실패했으면 받는 쪽이 새로 읽는다.
 // 재는 도구(시간 표)는 tests/app-e2e/speed-nav-benchmark.mjs, 문서는 docs/design/speed-home-nav.md.
 const APP = `${appOrigin}/app/`;
 async function mock(page, state) {
@@ -18,12 +20,14 @@ async function mock(page, state) {
     if (path === '/functions/v1/google-calendar') {
       // 실제처럼 구글은 늦다(앞당긴 읽기가 홈 프로그램보다 먼저 떠났는지는 '보낸 순서'로 본다 — 시간이 아님).
       await new Promise(r => setTimeout(r, 300));
-      if (action === 'events') { state.events++; return ok({connected: true, events: SPEED_EVENTS, eventColors: {}}); }
+      // 센다: 홈 오늘의 그 주 일정 읽기(앱 시작이 미리 보내는 주소와 같은 것)만. 다른 범위(잊지 말기 '다가오는 일' 등)는 세지 않는다.
+      if (action === 'events' && homeFirstReadPaths('').includes(path + url.search)) state.events++;
+      if (action === 'events') return ok({connected: true, events: SPEED_EVENTS, eventColors: {}});
       return ok({connected: true, enabled: true, selected: ['primary'], colors: {}, eventColors: {}, calendars: [{id: 'primary', summary: '내 캘린더', primary: true, accessRole: 'owner'}]});
     }
     if (path === '/functions/v1/google-tasks') {
       await new Promise(r => setTimeout(r, 300));
-      if (action === 'tasks') state.tasks++;
+      if (action === 'tasks' && homeFirstReadPaths('').includes(path + url.search)) state.tasks++;
       if (action === 'tasks' && url.searchParams.get('completed_days') === '3') state.probe++;
       if (state.failTasks && url.searchParams.get('completed_days') === '3') { state.failTasks = false; return route.fulfill({status: 503, contentType: 'application/json', body: '{"error":"busy"}'}); }
       return ok({connected: true, authorized: true, completed_days: 8, tasks: SPEED_TASKS, lists: []});
