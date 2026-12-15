@@ -2442,7 +2442,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           const done = await noteLinks.renameSub(id, next).catch(() => ({ok:false}));
           going = false;
           if (done?.ok) { SUBNOTE_TITLES.set(id, done.title || next); input.value = done.title || next; }
-          else { input.value = subnoteTitle(id); showNote(done?.message || '제목을 고치지 못했어요.'); }
+          else { input.value = subnoteTitle(id); showNote(done?.message || '제목을 수정하지 못했어요.'); }
         });
         input.addEventListener('keydown', e => {
           if (e.isComposing) return;

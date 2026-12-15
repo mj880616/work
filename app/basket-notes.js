@@ -2178,7 +2178,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       notes = notes.map(n => n.id === row.id ? {...n, title:saved.title, updated_at:saved.updated_at} : n);
       renderList();
       return {ok:true, title:saved.title};
-    } catch (e) { return {ok:false, message:e?.message || '제목을 고치지 못했어요. 다시 해 주세요.'}; }
+    } catch (e) { return {ok:false, message:e?.message || '제목을 수정하지 못했어요. 다시 해 주세요.'}; }
   }
   // 편집 중 하위 노트 줄을 누르면: 상위 노트를 먼저 저장하고(저장 실패면 열지 않고 알림) 그 하위 노트를 바로 편집 상태로 연다.
   // 뒤로 가기(Esc 포함)는 상위 노트를 다시 편집 상태로, 열기 전 스크롤 자리 그대로(pushSubLayer의 resume).
