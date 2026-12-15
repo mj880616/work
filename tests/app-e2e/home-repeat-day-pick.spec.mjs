@@ -20,7 +20,9 @@ const FOODS = [
   { code: 'D002', name: '가상 국밥', base_g: 100, serving_g: 200, kcal: 100, carb_g: 15, protein_g: 6, fat_g: 2 },
   { code: 'D003', name: '가상 국수', base_g: 100, serving_g: 250, kcal: 120, carb_g: 24, protein_g: 4, fat_g: 1 },
 ];
-const MEAL_NOW = E('t1', 'm', TODAY, 'meal', { slot: 'breakfast', items: [{ name: '가상 김치', amount: '1인분', kcal: 20, carb_g: 3, protein_g: 1, fat_g: 0 }, { name: '가상 나물', amount: '1인분', kcal: 30, carb_g: 4, protein_g: 2, fat_g: 1 }] });
+// 참고 표에서 고른 줄(ref 있음) — 이름을 바꾸면 다시 계산한다. MEALPASTE(#4323 결정): 참고 표 코드 없이 숫자가 있는 줄(붙여 넣음·손으로 넣음)은
+// 이름을 바꿔도 추정으로 덮지 않는다(home-repeat-meal.spec.mjs 붙여 넣기 시험).
+const MEAL_NOW = E('t1', 'm', TODAY, 'meal', { slot: 'breakfast', items: [{ name: '가상 김치', amount: '1인분', kcal: 20, carb_g: 3, protein_g: 1, fat_g: 0, ref: 'D901' }, { name: '가상 나물', amount: '1인분', kcal: 30, carb_g: 4, protein_g: 2, fat_g: 1, ref: 'D902' }] });
 async function boot(page, width, height, opts = {}) {
   await page.setViewportSize({ width, height });
   const errors = [];

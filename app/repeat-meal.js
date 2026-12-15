@@ -1,54 +1,33 @@
 // HAB-식사음주(요청 4184, 설계 docs/design/repeat-tracks.md 5-3·5-4·12·13·15-2 E·F절, 사용자 결정 12/12 18:31 "앱에 사진 올리면 알아서"):
 // '습관' 줄 아래 식사·음주 빠른 입력 칸과 시트의 주간 합. home-repeat.js가 줄·시트의 주인이고, 이 파일은 두 모양의 칸 글(HTML)과
 // 그 안 누름·입력 처리만 맡는다(그리기는 ctx.redraw로 주인에게). 기기 저장 없음 — 모든 값·지난번 값은 서버 기록 줄에서.
-// - 식사: 끼니(지금 시각으로 미리 고름) · [사진](폰·PC 기본 사진 고르기 창 = 내 사진에서 고르기·새로 찍기) → 바로 '계산 중' 자리를
-//   미리 잡고(깜박임 없음) 서버 AI(ai-assist meal_photo)가 음식·양을 추정, 숫자는 공용 영양 참고 표로 다시 계산 → 그 자리에 '추정' 꼬리표 줄.
-//   사람이 칸을 고치면 꼬리표가 사라진다(estimated=false). 음식 찾기(참고 표)·최근 음식 칩·양 고르기로 직접 넣기도 된다. 맨 아래 하루 합계 한 줄.
-//   요청 issue 4344: 줄은 ✕ 하나(글 [삭제] 없음, 마지막 줄 ✕ = 묶음 휴지통+되돌리기), 끼니마다 [+ 항목] 빈 줄(손 입력, AI 없음). 요청 4323: 줄마다 [저장](지금 바로 서버 저장 + 알림, 자동 저장은 그대로). 참고 표에 없는 이름+양은 같은 meal_photo 길의 글 입력으로 서버 AI가 추정(실패하면 '직접 넣기').
-//   AI에는 줄인 사진을 그 한 번의 계산에만 보낸다(서버에 남기지 않음). 실패하면 칸은 그대로 두고 일상어 한 줄.
-//   MEALPHOTO(요청 4344): 음식 줄이 생기면 그 사진도 기록 줄에 남긴다(repeat-meal-photos.js — 폰 사진은 번호만 가리키고, 그 밖은 하루 기록 사진 길).
+// - 식사: 끼니(지금 시각으로 미리 고름) · [사진](폰·PC 기본 사진 고르기 창) → MEALPASTE(요청 4483): 사진은 기록용으로 그 끼니에 남기기만 한다
+//   (AI로 음식 찾기·열량 계산 없음). 다른 AI 채팅에서 받은 영양 표(탭 표·마크다운 표)를 칸에 붙여 넣으면 앱 안에서 표를 읽어
+//   줄마다 채운다(repeat-meal-paste.mjs, AI 호출 없음). 못 읽은 줄은 그 줄만 '숫자 확인' 표시, 붙여 넣은 합계와 10% 넘게 다르면 끼니 합계 옆에 작게.
+//   음식 찾기(참고 표)·양 고르기·[+ 항목]으로 직접 넣기도 된다. 맨 아래 하루 합계 한 줄.
+//   요청 issue 4344: 줄은 ✕ 하나(마지막 줄 ✕ = 묶음 휴지통+되돌리기 — 사진이 남은 묶음은 사진과 함께 남음). 요청 4323: 줄마다 [저장].
+//   참고 표에 없는 이름+양은 서버 AI(ai-assist meal_photo 글 입력)가 추정 — 요청 4323 결정 '붙여넣기 없을 때만 추측해서 채워': 붙여 넣은 값·사람이
+//   넣은 값(참고 표 코드 없이 숫자가 있는 칸, repeat-meal-paste.mjs userValues)은 이름·양을 바꿔도 추정으로 덮지 않는다.
+//   MEALPHOTO(요청 4344): 사진은 기록 줄 photo 칸에(repeat-meal-photos.js — 폰 사진은 번호만 가리키고, 그 밖은 하루 기록 사진 길).
 //   기록 줄 아래 작은 사진 칸 → 누르면 공용 크게 보기. 하루 목표(식사 습관 설정 fields.goal)가 있으면 '오늘' 줄이 목표 대비(글 + 작은 막대, 넘김 경고색).
 // - 음주: HABITCHIP으로 잔 수 칸을 걷어 냄 — 홈 칩·시트 달력 칸 모두 조금 → 적당히 → 많이 → 안 마심(home-repeat.js cycleDrink). 옛 잔·병·캔 기록 줄은 그대로 남는다.
 // - 저장은 챙길 것마다 한 줄로 차례대로(연타해도 누른 수만큼, 순서 그대로). 지우기는 휴지통만.
-import {SLOTS, MEAL_ITEMS_MAX, MEAL_PHOTOS_MAX, slotByHour, slotName, foodName, itemFromRef, cleanItems, editItem, amountOptions, parseAmount, amountText, AMOUNT_N_MAX, dedupeItems, slotTotalText, mealTotals, totalText, fmtInt, goalProgress, hasGoal, goalPartText, goalBar, photoRefs, photoWithout, photoValue} from './repeat-meal-model.mjs';
+import {SLOTS, MEAL_ITEMS_MAX, MEAL_PHOTOS_MAX, slotByHour, slotName, foodName, itemFromRef, cleanItems, editItem, amountOptions, parseAmount, amountText, AMOUNT_N_MAX, slotTotalText, mealTotals, totalText, fmtInt, goalProgress, hasGoal, goalPartText, goalBar, photoRefs, photoWithout, photoValue} from './repeat-meal-model.mjs';
 import {mealGoalOf} from './repeat-model.mjs';
 import {picsHtml, keepEach, phoneIds, openPics, mountPics} from './repeat-meal-photos.js'; // MEALPHOTO(요청 4344): 식사 사진 남기기·그리기·크게 보기
-import {addEntry, updateEntry, trashEntry, restoreEntry, searchFood, mealPhoto, mealText, setEntryPhoto} from './repeat-data.js';
+import {addEntry, updateEntry, trashEntry, restoreEntry, searchFood, mealText, setEntryPhoto} from './repeat-data.js';
+import {parseMealPaste, pasteTotalDiff, userValues, PASTE_KEYS} from './repeat-meal-paste.mjs'; // MEALPASTE: 붙여 넣은 영양 표 읽기 한 곳
 import {notify} from './small-notice.js';
 import {iconSvg} from './tree-icons.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
 export const MD_SHAPES = new Set(['meal']); // HABITCHIP: 음주는 칩·시트 달력 칸(home-repeat.js cycleDrink)으로 — 잔 수 칸 없음
-const PHOTO_EDGE = 1024, PHOTO_CHARS = 590 * 1024, FIND_MS = 250;
-const MULTI_EDGE = 800, MULTI_CHARS = 290 * 1024; // 여러 장은 장당 더 작게(서버 합계 상한 안, meal-photo.ts MEAL_IMAGES_TOTAL_CHARS)
-const PHOTO_FAIL = '사진으로 계산하지 못했어요. 직접 넣어 주세요.';
+const FIND_MS = 250;
 const MEAL_BLANK_NAME = '새 음식';
-const PHOTO_NONE = '사진에서 음식을 찾지 못했어요. 직접 넣어 주세요.';
 
-// 사진을 긴 변 1024px JPEG로 줄인다(서버 몸통 상한 안). 방향은 브라우저가 사진 정보대로 세운다.
-export async function shrinkPhoto(file, edge = PHOTO_EDGE, maxChars = PHOTO_CHARS) {
-  const bmp = await createImageBitmap(file, {imageOrientation: 'from-image'});
-  try {
-    const k = Math.min(1, edge / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    let url = c.toDataURL('image/jpeg', 0.8);
-    if (url.length > maxChars) url = c.toDataURL('image/jpeg', 0.55);
-    if (url.length > maxChars) throw new Error('photo_too_big');
-    return url;
-  } finally { bmp.close?.(); }
-}
-
-// PHOTOSPEED(요청 4379 ③⑤): 고른 사진마다 작은 사본 하나(하루 기록 길과 같은 1280px JPEG, diary-data.js shrinkPhoto)를 한 번만 만든다.
-// AI에는 그 사본을 그대로 보내고(서버 상한을 넘으면 그 사본에서 더 줄인다 — 원본을 다시 풀지 않음), 하루 기록 길에도 같은 사본을 올린다.
-// 못 줄이면(사진이 아님 등) null → AI 계산은 실패 안내.
+// PHOTOSPEED(요청 4379 ③): 고른 사진마다 작은 사본 하나(하루 기록 길과 같은 1280px JPEG, diary-data.js shrinkPhoto)를 한 번만 만들어
+// 하루 기록 길로 올린다. MEALPASTE(요청 4483): 사진은 기록용으로 남기기만 한다 — AI로 음식을 찾거나 계산하지 않는다.
 const copyOf = file => import('./diary-data.js').then(m => m.shrinkPhoto(file)).catch(() => null);
-const dataUrlOf = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result || '')); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
-export async function aiImageOf(copy, many = false) {
-  const max = many ? MULTI_CHARS : PHOTO_CHARS;
-  if (copy.type === 'image/jpeg') { const url = await dataUrlOf(copy); if (url.length <= max) return url; }
-  return shrinkPhoto(copy, many ? MULTI_EDGE : PHOTO_EDGE, max);
-}
 const isPhoneApp = () => /KPTUAndroid/i.test(globalThis.navigator?.userAgent || '');
 
 // ctx: {rt, entries(), setEntries(fn), markDone(id, day), undoDone(id, day), redraw(), chip(id), focus(sel), saveFail(what, retry), hour()}
@@ -60,7 +39,6 @@ export function createMealDrink(ctx) {
   const manual = new Set(); // 사람이 숫자 칸을 직접 고친 칸 — 이름·양을 바꿔도 그 숫자는 그대로
   const hints = new Map(); // 이름을 바꾼 뒤: {none:true}(참고 표에 없음 → 직접 넣기) · {rows}(고를 수 있는 후보)
   const realOf = new Map(); // 임시 id → 서버 id
-  let wait = null; // {trackId, day, slot, url} — 사진 계산 중 자리
   let seq = 0, findTimer = 0, phone = null; // phone: 폰 앱 사진 다리(폰 앱에서만 미리 불러 둔다 — [사진]을 누른 그 자리에서 고르기 길을 정하려고)
   const photoSent = new Map(); // 서버 줄 id → 마지막으로 서버에 보낸 photo 값(같은 값을 두 번 보내지 않게)
   const st = id => { if (!ui.has(id)) ui.set(id, {slot: slotByHour(ctx.hour()), q: '', results: null, unit: '', findSeq: 0}); return ui.get(id); };
@@ -74,6 +52,7 @@ export function createMealDrink(ctx) {
   const moveKeys = (from, to) => { const p = `${from}#`; for (const m of [manual, hints]) for (const k of [...(m instanceof Set ? m : m.keys())]) if (k.startsWith(p)) { const nk = `${to}#${k.slice(p.length)}`; if (m instanceof Set) { m.delete(k); m.add(nk); } else { m.set(nk, m.get(k)); m.delete(k); } } };
   const put = (id, patch) => ctx.setEntries(list => list.map(x => (x.id === id ? {...x, ...patch} : x)));
   const picsWaiting = e => !!e?.pics?.some(p => p.state === 'wait');
+  const hasPhotos = e => !!(photoRefs(e?.photo).length || e?.pics?.length);
 
   // ---- 저장(챙길 것마다 차례대로) ----
   function persist(trackId, entryId) {
@@ -106,6 +85,13 @@ export function createMealDrink(ctx) {
     if (photoSent.get(cur.id) === val) return;
     try { await setEntryPhoto(cur.id, cur.photo, ctx.rt); photoSent.set(cur.id, val); }
     catch {
+      const now = byId(cur.id) || cur;
+      if (!(now.data?.items || []).length) { // 사진만 남기던 줄 — 빈 기록 줄을 남기지 않는다(휴지통, 되돌리기 알림 없이)
+        ctx.setEntries(list => list.filter(x => x.id !== now.id)); ctx.redraw();
+        await trashEntry(now.id, ctx.rt).catch(() => {});
+        notify('사진을 남기지 못했어요. 다시 올려 주세요.', {error: true});
+        return;
+      }
       put(cur.id, {photo: null, pics: null}); ctx.redraw();
       notify('사진은 남기지 못했어요. 식사 기록은 저장했어요.', {error: true});
     }
@@ -129,6 +115,7 @@ export function createMealDrink(ctx) {
     let k = -1; // 기기 안 미리보기 칸(pics)이 있으면 그 i번째 '남김' 칸도 같이 뺀다
     const pics = pics0 ? pics0.filter(p => p.state !== 'done' || ++k !== i) : null;
     put(cur.id, {photo: next, ...(pics0 ? {pics: pics.length ? pics : null} : {})}); ctx.redraw();
+    if (!(cur.data?.items || []).length && !hasPhotos(byId(cur.id))) { void trash(t, cur.id); return; } // 사진만 남긴 줄의 마지막 장 = 줄째 휴지통(되돌리기)
     if (cur.tmp || picsWaiting(byId(cur.id))) return; // 남기는 중인 장이 끝나면 savePhoto가 그때 값으로
     const p = (chains.get(t.id) || Promise.resolve()).then(() => setEntryPhoto(rid(cur.id), next, ctx.rt)).then(() => { photoSent.set(rid(cur.id), JSON.stringify(next ?? null)); return true; }).catch(() => {
       put(cur.id, {photo: before, ...(pics0 ? {pics: pics0} : {})}); ctx.redraw();
@@ -169,6 +156,7 @@ export function createMealDrink(ctx) {
     const h = hints.get(key); if (!h) return '';
     if (h.busy) return '<div class="hrp-meal-hint" data-meal-hint aria-busy="true"><span class="hrp-mini" data-meal-busy>추정 중…</span></div>';
     if (h.est) return '<div class="hrp-meal-hint" data-meal-hint><span class="hrp-mini">AI가 추정한 값이에요. 맞는지 확인해 주세요.</span></div>';
+    if (h.bad) return '<div class="hrp-meal-hint" data-meal-hint><span class="hrp-est" data-meal-bad>숫자 확인</span><span class="hrp-mini">표에서 숫자를 다 읽지 못했어요. 직접 수정해 주세요.</span></div>';
     if (h.none) return '<div class="hrp-meal-hint" data-meal-hint><span class="hrp-est" data-meal-manual>직접 넣기</span><span class="hrp-mini">표에 없는 음식이에요. 숫자를 넣어 주세요.</span></div>';
     return `<div class="hrp-meal-hint" data-meal-hint><span class="hrp-mini">다른 음식으로 계산</span>${h.rows.map((r, n) => `<button type="button" class="ds-chip" data-meal-swap="${n}">${esc(r.name)}</button>`).join('')}</div>`;
   };
@@ -205,14 +193,18 @@ export function createMealDrink(ctx) {
   function mealHtml(t, day) {
     const s = st(t.id), today = of(t.id, day), mine = today.filter(e => e.data?.slot === s.slot);
     const seg = `<span class="ds-seg ds-seg-sm" role="group" aria-label="끼니">${SLOTS.map(x => `<button type="button" class="ds-seg-btn" data-meal-slot="${x.id}" aria-pressed="${s.slot === x.id}">${x.name}${today.some(e => e.data?.slot === x.id && e.data.items?.length) ? '<span class="hrp-dot" aria-label="기록 있음"></span>' : ''}</button>`).join('')}</span>`;
-    const waiting = wait && wait.trackId === t.id && wait.day === day && wait.slot === s.slot
-      ? `<div class="hrp-meal-wait" data-meal-wait aria-busy="true">${wait.urls.map(u => `<img class="hrp-meal-thumb" src="${esc(u)}" alt="">`).join('')}<span>사진으로 계산 중…</span></div>` : '';
-    const find = `<div class="hrp-meal-find"><input type="search" class="hrp-meal-q" data-meal-q enterkeyhint="done" maxlength="20" value="${esc(s.q)}" placeholder="음식 찾기" aria-label="음식 찾기" autocomplete="off"><div class="hrp-meal-res" data-meal-results>${resultsHtml(s)}</div></div>`;
-    return `<div class="hrp-ex-row">${seg}<button type="button" class="icon-btn" data-meal-photo aria-label="사진" title="사진"${wait ? ' disabled' : ''}>${iconSvg('camera', {size: 16})}</button><input type="file" accept="image/*" multiple hidden data-meal-file></div>`
-      + mine.map(mealEntryHtml).join('') + waiting
+    const find = `<div class="hrp-meal-find"><input type="search" class="hrp-meal-q" data-meal-q enterkeyhint="done" maxlength="20" value="${esc(s.q)}" placeholder="음식 찾기·표 붙여 넣기" aria-label="음식 찾기" autocomplete="off"><div class="hrp-meal-res" data-meal-results>${resultsHtml(s)}</div></div>`;
+    return `<div class="hrp-ex-row">${seg}<button type="button" class="icon-btn" data-meal-photo aria-label="사진" title="사진">${iconSvg('camera', {size: 16})}</button><input type="file" accept="image/*" multiple hidden data-meal-file></div>`
+      + mine.map(mealEntryHtml).join('')
       + `<div class="hrp-meal-e-foot"><button type="button" class="row-act" data-meal-add>+ 항목</button></div>` + find
-      + `<p class="hrp-meal-total" data-meal-slot-total>${esc(slotTotalText(s.slot, today))}</p>`
+      + `<p class="hrp-meal-total" data-meal-slot-total>${slotTotalInner(s, day, today)}</p>`
       + dayTotalHtml(t, today);
+  }
+  // 고른 끼니 합계 한 줄 + (방금 붙여 넣은 표의 합계와 10% 넘게 다르면) 옆에 작게 붙여 넣은 합계. 화면 상태만(저장하지 않음).
+  function slotTotalInner(s, day, list) {
+    const pd = s.pasteDiff && s.pasteDiff.day === day && s.pasteDiff.slot === s.slot ? s.pasteDiff.diffs : [];
+    const diff = pd.length ? ` <small class="hrp-mini" data-meal-paste-diff title="붙여 넣은 표의 합계와 달라요">붙여 넣은 합계 ${esc(pd.map(d => (d.key === 'kcal' ? `${fmtInt(d.pasted)}kcal` : `${PASTE_NAMES[d.key]} ${d.pasted}g`)).join(' · '))}</small>` : '';
+    return esc(slotTotalText(s.slot, list)) + diff;
   }
   // '오늘' 줄: 목표가 없으면 지금 모양 그대로(글 한 줄), 있으면 칸마다 '현재/목표' + 작은 막대(목표 대비 %), 넘으면 경고색(data-over).
   // 글자(textContent)는 repeat-meal-model.mjs dayGoalText와 같다. 목표가 있는지는 처음 그릴 때 정해져 모양이 바뀌지 않는다.
@@ -230,7 +222,8 @@ export function createMealDrink(ctx) {
     const rows = (s.results || []).map((r, i) => `<button type="button" class="row-act hrp-meal-hit" data-meal-ref="${i}">${esc(r.name)}<small class="hrp-mini">${esc(fmtInt(itemFromRef(r).kcal))}kcal/1인분</small></button>`).join('');
     return rows + `<button type="button" class="row-act hrp-meal-hit" data-meal-own>직접 넣기 '${esc(s.q)}'</button>`;
   }
-  const NUM_KEYS = ['kcal', 'carb_g', 'protein_g', 'fat_g'];
+  const NUM_KEYS = PASTE_KEYS;
+  const PASTE_NAMES = {carb_g: '탄', protein_g: '단', fat_g: '지'};
   // 숫자·안내·합계를 줄을 다시 그리지 않고 바꾼다(입력 중 초점 지킴). 같은 칸이 홈 칸과 시트 칸에 둘 다 열려 있을 수 있어 모두 바꾼다.
   function paintMealNumbers(t, entryId) {
     const e = byId(entryId); if (!e) return;
@@ -247,7 +240,7 @@ export function createMealDrink(ctx) {
         if (old && next) old.replaceWith(next); else if (old) old.remove(); else if (next) row.append(next);
       });
       const tot = box.querySelector('[data-meal-total]'); if (tot) tot.innerHTML = dayTotalInner(t, of(t.id, e.day));
-      const stot = box.querySelector('[data-meal-slot-total]'); if (stot) stot.textContent = slotTotalText(st(t.id).slot, of(t.id, e.day));
+      const stot = box.querySelector('[data-meal-slot-total]'); if (stot) stot.innerHTML = slotTotalInner(st(t.id), e.day, of(t.id, e.day));
     }
     ctx.chip(t.id);
   }
@@ -314,6 +307,25 @@ export function createMealDrink(ctx) {
     ctx.markDone(t.id, day); ctx.redraw(); void persist(t.id, e.id);
     return {id: e.id, index: (e.data.items || []).length};
   }
+  // MEALPASTE(요청 4483): 붙여 넣은 표 → 그 끼니 줄들. 마지막 '추정 아님' 줄(사진만 남긴 줄 포함)에 다 들어가면 거기에, 아니면 새 줄 하나.
+  // 붙여 넣은 값은 사람 값(manual) — 이름·양을 바꿔도 참고 표·AI 추정으로 덮지 않는다. 못 읽은 줄만 '숫자 확인' 안내.
+  function pasteTable(t, day, parsed) {
+    const s = st(t.id), items = parsed.rows.map(r => r.item);
+    const target = of(t.id, day).filter(e => e.data?.slot === s.slot && !e.estimated).at(-1);
+    const fits = target && (target.data.items || []).length + items.length <= MEAL_ITEMS_MAX;
+    const e = fits ? target : newEntry(t, day, 'meal', {slot: s.slot, items: []});
+    const start = (e.data.items || []).length;
+    put(e.id, {data: {...e.data, items: [...(e.data.items || []), ...items]}, estimated: false});
+    s.q = ''; s.results = null;
+    parsed.rows.forEach((r, n) => { const key = keyOf(e.id, start + n); manual.add(key); if (r.bad) hints.set(key, {bad: true}); else hints.delete(key); });
+    const diffs = pasteTotalDiff(items, parsed.total);
+    s.pasteDiff = diffs.length ? {day, slot: s.slot, diffs} : null;
+    ctx.markDone(t.id, day); ctx.redraw(); void persist(t.id, e.id);
+    const bad = parsed.rows.filter(r => r.bad).length;
+    if (parsed.over) notify(`한 끼에 15가지까지 넣을 수 있어요. 앞의 ${items.length}줄만 넣었어요.`);
+    else if (bad) notify(`${items.length}줄을 넣었어요. ${bad}줄은 숫자를 확인해 주세요.`);
+    else notify(`${items.length}줄을 넣었어요.`);
+  }
   // 표에 없는 이름을 직접 넣을 때도 서버 AI가 1인분 숫자를 채워 준다(요청 4323).
   function ownAdd(t, day, name) {
     const at = addMealItem(t, day, {name, amount: '1인분', kcal: 0, carb_g: 0, protein_g: 0, fat_g: 0});
@@ -328,33 +340,15 @@ export function createMealDrink(ctx) {
     ctx.focus(`[data-meal-entry="${CSS.escape(at.id)}"] [data-meal-item="${at.index}"] [data-meal-k="name"]`);
     setTimeout(() => document.activeElement?.matches?.('[data-meal-k="name"]') && document.activeElement.select(), 0);
   }
-  // 사진 1~4장 → 한 번의 서버 AI 추정(요청 issue 4344). 자리('계산 중')는 고르자마자 한 번에 그리고, 답이 오면 줄 하나(같은 음식은 한 줄)로 채운다.
-  // PHOTOSPEED(요청 4379 ①③⑤): 음식 줄이 생기면 그 자리에서 바로 기록 줄 + 고른 사진 미리보기 칸을 그리고, 사진 남기기는 뒤에서 장마다
-  // (폰 사진 번호 맞추기는 고르자마자 AI 계산과 함께 시작, 하루 기록 길은 2~3장 함께). 남기는 중인 칸은 흐리게, 못 남긴 칸은 [다시].
-  // 음식 줄이 안 생기면(못 찾음·실패) 아무것도 올리지 않는다(빈 하루 기록 사진이 생기지 않게 — 18-1 순서 그대로).
+  // MEALPASTE(요청 4483): 사진 1~4장 → 그 끼니에 기록용으로 남기기만(AI로 음식 찾기·계산 없음). 고르자마자 음식 줄 없는 기록 줄 하나와
+  // 고른 사진 미리보기 칸을 그리고(PHOTOSPEED ①), 사진 남기기는 뒤에서 장마다(폰 사진 번호 맞추기·하루 기록 길 2~3장 함께, 4379 ③⑤).
+  // 남기는 중인 칸은 흐리게, 못 남긴 칸은 [다시]. 음식은 [+ 항목]·음식 찾기·표 붙여 넣기로 같은 줄에 채운다.
   // srcs: [{url(미리보기), file?(고른 파일), ref?(폰 앱 선택기로 고른 폰 사진 = 바로 가리키기), copy: Promise<작은 사본 File|null>}]
-  async function runPhotos(t, day, srcs, match) {
-    const s = st(t.id), slot = s.slot, many = srcs.length > 1;
-    wait = {trackId: t.id, day, slot, urls: srcs.map(x => x.url)}; ctx.redraw();
-    let items = null, message = '';
-    try {
-      const images = await Promise.all(srcs.map(x => x.copy.then(c => { if (!c) throw new Error('photo_copy'); return aiImageOf(c, many); })));
-      const got = await mealPhoto(images, ctx.rt);
-      items = got?.food === false ? [] : dedupeItems(cleanItems(got?.items));
-      if (!items.length) message = PHOTO_NONE;
-    } catch (error) {
-      message = error?.status === 429 && error.message ? error.message : PHOTO_FAIL;
-    }
-    wait = null;
-    if (!items?.length) {
-      for (const x of srcs) if (x.file) URL.revokeObjectURL(x.url);
-      ctx.redraw();
-      notify(message, {error: message === PHOTO_FAIL});
-      return;
-    }
+  function runPhotos(t, day, srcs, match) {
+    const slot = st(t.id).slot;
     const pics = srcs.map(x => ({url: x.url, file: x.file || null, copy: x.copy, ref: x.ref || null, state: x.ref ? 'done' : 'wait'}));
     const allKnown = pics.every(p => p.ref);
-    const e = newEntry(t, day, 'meal', {slot, items}, true, photoValue(pics.map(p => p.ref).filter(Boolean)));
+    const e = newEntry(t, day, 'meal', {slot, items: []}, false, photoValue(pics.map(p => p.ref).filter(Boolean)));
     if (!allKnown) put(e.id, {pics});
     ctx.markDone(t.id, day); ctx.redraw(); void persist(t.id, e.id);
     if (!allKnown) void keepRest(t, day, e.id, match);
@@ -421,30 +415,28 @@ export function createMealDrink(ctx) {
     const cur = byId(entryId); if (!cur?.pics?.[j] || cur.pics[j].state !== 'fail') return;
     const pics = cur.pics.filter((_, n) => n !== j);
     put(cur.id, {pics: pics.length ? pics : null});
+    if (!(cur.data?.items || []).length && !hasPhotos(byId(cur.id))) { void trash(t, cur.id); return; }
     paintPics(entryId);
   }
   // 고른 파일(폰·PC 기본 사진 고르기 창, 옛 판 폰 앱). 폰 앱이면 고른 파일을 폰 사진첩과 맞춰 번호를 찾는다(AI 계산과 함께, 뒤에서).
   async function pickPhotos(t, day, files) {
     const all = [...(files || [])].filter(f => /^image\//.test(f.type || ''));
-    if (!all.length || wait) return;
+    if (!all.length) return;
     const list = all.slice(0, MEAL_PHOTOS_MAX);
-    if (all.length > list.length) notify(`사진은 한 번에 ${MEAL_PHOTOS_MAX}장까지 계산해요. 앞의 ${MEAL_PHOTOS_MAX}장만 보냈어요.`);
+    if (all.length > list.length) notify(`사진은 한 번에 ${MEAL_PHOTOS_MAX}장까지 남겨요. 앞의 ${MEAL_PHOTOS_MAX}장만 남겼어요.`);
     const srcs = list.map(f => ({url: URL.createObjectURL(f), file: f, copy: copyOf(f)}));
     const match = isPhoneApp() ? phoneIds(list) : Promise.resolve([]);
-    await runPhotos(t, day, srcs, match);
+    runPhotos(t, day, srcs, match);
   }
-  // PHOTOPICK(폰 앱 0.5.53+, 요청 4379 ②①): 폰 앱 사진 선택기로 고르면 폰 사진 번호가 바로 온다 — 사진첩을 훑지 않고 그 번호를 가리킨다.
-  // AI에 보낼 작은 사본은 폰 앱 큰 그림(__phone thumb large)에서 만든다(서버로 원본을 올리지 않음).
+  // PHOTOPICK(폰 앱 0.5.53+, 요청 4379 ②①): 폰 앱 사진 선택기로 고르면 폰 사진 번호가 바로 온다 — 사진첩을 훑지 않고 그 번호를 가리킨다(올리기 없음).
   async function pickFromPhone(t, day) {
-    if (wait) return;
     const r = await phone.pickPhotos({max: MEAL_PHOTOS_MAX});
     if (!r) return;
     const items = (r.items || []).filter(x => !x.video).slice(0, MEAL_PHOTOS_MAX);
     if (!items.length) { if (!r.cancel) notify('사진을 받지 못했어요. 다시 눌러 주세요.', {error: true}); return; }
     if (r.missing) notify(`사진 ${r.missing}장은 폰 사진첩에서 찾지 못해 뺐어요.`);
-    const copy = it => phone.blob(it, 'large').then(b => copyOf(new File([b], it.name || 'photo.jpg', {type: b.type || 'image/jpeg'}))).catch(() => null);
-    const srcs = items.map(it => ({url: phone.thumbUrl(it, 'small'), ref: {src: 'ph', id: it.phoneId}, copy: copy(it)}));
-    await runPhotos(t, day, srcs, Promise.resolve([]));
+    const srcs = items.map(it => ({url: phone.thumbUrl(it, 'small'), ref: {src: 'ph', id: it.phoneId}, copy: Promise.resolve(null)}));
+    runPhotos(t, day, srcs, Promise.resolve([]));
   }
   function find(t, q) {
     const s = st(t.id), my = ++s.findSeq;
@@ -492,7 +484,7 @@ export function createMealDrink(ctx) {
       const eb = b.closest('[data-meal-entry]'), e = byId(eb?.dataset.mealEntry), i = +b.closest('[data-meal-item]')?.dataset.mealItem; if (!e || !(i >= 0)) return true;
       const items = e.data.items.filter((_, k) => k !== i);
       dropKeys(e.id);
-      if (!items.length) { void trash(t, e.id); return true; }
+      if (!items.length && !hasPhotos(e)) { void trash(t, e.id); return true; } // 사진이 남은 줄은 사진과 함께 남는다
       put(e.id, {data: {...e.data, items}, estimated: false}); ctx.redraw(); void persist(t.id, e.id); return true;
     }
     return false;
@@ -503,6 +495,7 @@ export function createMealDrink(ctx) {
       const eb = el.closest('[data-meal-entry]'), e = byId(eb?.dataset.mealEntry), i = +el.closest('[data-meal-item]')?.dataset.mealItem;
       if (!e || !(i >= 0) || !e.data.items[i]) return true;
       const base = e.data.items[i], key = keyOf(e.id, i);
+      const keepVals = manual.has(key) || (!e.estimated && userValues(base)); // 요청 4323: 붙여 넣은 값·사람 값이 있는 칸은 이름을 바꿔도 추측으로 덮지 않는다(다시 불러온 뒤에도)
       let k = el.dataset.mealK, val = el.value, ownAmount = false;
       if (k === 'amount' && val === '__own') { ownAmountInput(el, base); return true; }
       if (k === 'amount-n') { // 양 직접 넣기: 숫자 + 그 줄의 단위
@@ -520,7 +513,7 @@ export function createMealDrink(ctx) {
       paintMealNumbers(t, eb.dataset.mealEntry); // 화면의 줄 id(아직 임시 id일 수 있음)로 찾는다
       if (ownAmount) ctx.redraw(); // 직접 넣은 값이 목록에 끼워진 고르기 칸으로
       void persist(t.id, e.id);
-      if (k === 'name' && !manual.has(key)) void relookup(t, e.id, i, next.name);
+      if (k === 'name' && !keepVals) void relookup(t, e.id, i, next.name);
       return true;
     }
     return false;
@@ -534,6 +527,16 @@ export function createMealDrink(ctx) {
     sel.value = [...sel.options].some(o => o.value === item.amount || o.text === item.amount) ? item.amount : sel.options[0].value;
     sel.replaceWith(inp); inp.focus(); inp.select();
     inp.addEventListener('blur', () => { if (inp.isConnected) inp.replaceWith(sel); });
+  }
+  // MEALPASTE(요청 4483): 식사 칸 안 어디에 붙여 넣어도(음식 찾기·이름 칸) 표면 줄로 채운다. 표가 아니면 false — 지금처럼 글로 들어간다.
+  function onPaste(event, t, day) {
+    const text = event.clipboardData?.getData('text/plain') || '';
+    const parsed = parseMealPaste(text);
+    if (!parsed) return false;
+    event.preventDefault();
+    const q = event.target?.closest?.('[data-meal-q]'); if (q) q.value = '';
+    pasteTable(t, day, parsed);
+    return true;
   }
   function onInput(el, t) {
     if (el.matches('[data-meal-q]')) { find(t, el.value); return true; }
@@ -553,5 +556,5 @@ export function createMealDrink(ctx) {
   // 폰 앱이면 사진 다리를 미리 불러 둔다([사진]을 누른 그 자리에서 선택기·파일 고르기 중 하나를 바로 연다).
   let warming = false;
   const warmPhone = () => { if (warming || !isPhoneApp()) return; warming = true; import('./phone-photos.js').then(m => { const p = m.phonePhotos(); return p.hello().then(() => { phone = p; }); }).catch(() => {}); };
-  return {panelHtml, onClick, onChange, onInput, onEnter, flushAll, waiting: () => !!wait, mount: root => { warmPhone(); mountPics(root); }};
+  return {panelHtml, onClick, onChange, onInput, onEnter, onPaste, flushAll, mount: root => { warmPhone(); mountPics(root); }};
 }

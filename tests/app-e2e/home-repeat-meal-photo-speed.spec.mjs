@@ -4,9 +4,10 @@ import { openHome } from './helpers/home-entry.mjs';
 import { repeatServer, repeatTrack as T, DIARY_NOTE } from './helpers/repeat-server.mjs';
 import { ANDROID } from './helpers/phone-photos-fixture.mjs';
 // PHOTOSPEED(요청 #4379 ①③⑤, 설계 docs/design/repeat-tracks.md 18절): 식사 사진 '사진 남기는 중…' 기다림 없애기.
-// ① 고르자마자 칸에 그림(서버 답 전), 음식 줄은 AI 답이 오면 바로 — 사진 남기기는 뒤에서 장마다(흐린 칸 → 그림), 못 남긴 칸은 [다시].
+// ① 고르자마자 칸에 그림 — 사진 남기기는 뒤에서 장마다(흐린 칸 → 그림), 못 남긴 칸은 [다시].
+//   MEALPASTE(요청 #4483): 사진은 기록용으로 남기기만 한다(AI로 음식 찾기·계산 없음, 음식 줄 없음).
 //   폰 앱 0.5.53+ 사진 선택기(가짜 다리)로 고르면 폰 사진첩을 훑지 않고(page 읽기 0번) 그 번호를 바로 가리킨다.
-// ③ 하루 기록 길은 긴 변 1280px JPEG 사본, 2~3장 함께(고른 순서대로 가리킴). ⑤ AI에는 그 같은 사본(한 장이면 바이트까지 같음).
+// ③ 하루 기록 길은 긴 변 1280px JPEG 사본, 2~3장 함께(고른 순서대로 가리킴). AI에는 보내지 않는다.
 // 가짜 서버(helpers/repeat-server.mjs)·가짜 AI·가짜 폰 다리·가짜 이름만. 시계 2026-10-06(화) 10:00 KST = 아침.
 const line = page => page.locator('#journalRoot [data-journal-repeat]');
 const chip = (page, name) => line(page).locator('[data-repeat-chip]', { hasText: name });
@@ -71,18 +72,13 @@ async function boot(page, { width = 412, height = 915, ai, upload = null, phone 
   return { ...srv, errors, phoneReads, bridge };
 }
 
-test('412: 고르자마자 칸에 그림(AI 답 전), 음식 줄은 AI 답이 오면 바로 — 사진 남기기를 기다리지 않는다(흐린 칸 → 남기면 그림 칸·서버 가리키기)', async ({ page }) => {
-  const aiGate = later(), upGate = later();
-  const f = await boot(page, { ai: async () => { await aiGate.p; return { body: { ok: true, kind: 'meal_photo', food: true, items: AI_ITEMS } }; }, upload: async () => { await upGate.p; return {}; } });
+test('412: 고르자마자 칸에 그림 — 음식 줄·AI 계산 없이 사진 남기기만(흐린 칸 → 남기면 그림 칸·서버 가리키기)', async ({ page }) => {
+  const upGate = later();
+  const f = await boot(page, { upload: async () => { await upGate.p; return {}; } });
   await meal(page).locator('[data-meal-file]').setInputFiles(file(1));
-  // 서버 답 전: 계산 중 자리에 고른 사진 그림이 이미 있다.
-  const waiting = meal(page).locator('[data-meal-wait]');
-  await expect(waiting.locator('img')).toHaveAttribute('src', /^blob:/);
-  expect(f.state.uploads).toBe(0);
-  aiGate.open();
-  // AI 답 → 올리기가 아직 안 끝났어도 음식 줄 + 사진 칸(흐린 '남기는 중')이 바로.
-  await expect(meal(page).locator('[data-meal-item]')).toHaveCount(1);
+  // 올리기 전: '계산 중' 자리 없이 바로 기록 줄 + 사진 칸(흐린 '남기는 중').
   await expect(meal(page).locator('[data-meal-wait]')).toHaveCount(0);
+  await expect(meal(page).locator('[data-meal-item]')).toHaveCount(0);
   const cell = meal(page).locator('[data-pic-state="wait"]');
   await expect(cell).toHaveCount(1);
   await expect(cell.locator('img')).toHaveAttribute('src', /^blob:/);
@@ -100,13 +96,13 @@ test('412: 고르자마자 칸에 그림(AI 답 전), 음식 줄은 AI 답이 �
   await done.click();
   await expect(page.locator('[data-basket-photo-view]')).toBeVisible();
   await page.keyboard.press('Escape');
+  expect(f.state.aiCalls).toEqual([]);
   expect(f.errors).toEqual([]);
 });
 
 test('412: 사진 저장 실패 → 그 칸에 [다시](식사 기록은 남음), 누르면 그 한 장만 다시 올려 가리킨다', async ({ page }) => {
   const f = await boot(page, { upload: async n => (n === 1 ? { fail: true } : {}) });
   await meal(page).locator('[data-meal-file]').setInputFiles(file(1));
-  await expect(meal(page).locator('[data-meal-item]')).toHaveCount(1);
   const retry = meal(page).locator('[data-meal-pic-retry]');
   await expect(retry).toHaveText('다시');
   await expect(meal(page).locator('[data-pic-state="fail"] img')).toHaveAttribute('src', /^blob:/);
@@ -127,7 +123,6 @@ test('412: 사진 4장 — 하루 기록 길로 2~3장 함께 올리고(늦게 �
   // 요청이 서버에 닿는 차례가 고른 차례와 다를 수 있다(바쁜 기기에서 2번 사진 요청이 먼저 닿으면 600ms가 2번에 걸려 1번이 drv_3이 됐다).
   const f = await boot(page, { upload: async (n, req) => ({ ms: [600, 400, 200, 50][photoNo(req) - 1] ?? 0 }) });
   await meal(page).locator('[data-meal-file]').setInputFiles([1, 2, 3, 4].map(n => file(n)));
-  await expect(meal(page).locator('[data-meal-item]')).toHaveCount(1);
   await expect(meal(page).locator('[data-meal-pic]')).toHaveCount(4, { timeout: 10000 });
   await expect.poll(() => photoPatches(f.state).length).toBe(1);
   expect(f.state.uploadPeak).toBeGreaterThanOrEqual(2);
@@ -137,27 +132,24 @@ test('412: 사진 4장 — 하루 기록 길로 2~3장 함께 올리고(늦게 �
   expect(ids).toHaveLength(4);
   expect(new Set(ids).size).toBe(4);
   expect(ids[0]).toBe('drv_4'); // 600ms로 가장 늦은 첫 장이 마지막으로 붙음
-  expect(f.state.aiCalls).toHaveLength(1);
+  expect(f.state.aiCalls).toEqual([]);
   expect(f.errors).toEqual([]);
 });
 
-test('412: 작은 사본 — 큰 사진(4000×3000)은 긴 변 1280px JPEG로 올리고, AI에는 그 같은 사본을 한 번 보낸다', async ({ page }) => {
+test('412: 작은 사본 — 큰 사진(4000×3000)은 긴 변 1280px JPEG로 올리고, AI에는 보내지 않는다', async ({ page }) => {
   const f = await boot(page);
   await meal(page).locator('[data-meal-file]').setInputFiles(file(1, bigPng(4000, 3000)));
   await expect.poll(() => photoPatches(f.state).length).toBe(1);
   expect(f.state.uploadBodies).toHaveLength(1);
   const up = jpegOf(f.state.uploadBodies[0]);
   expect(jpegSize(up)).toEqual({ w: 1280, h: 960 });
-  expect(f.state.aiCalls).toHaveLength(1);
-  const ai = Buffer.from(String(f.state.aiCalls[0].image).split(',')[1], 'base64');
-  expect(jpegSize(ai)).toEqual({ w: 1280, h: 960 });
-  expect(ai.equals(up)).toBe(true); // 같은 사본(원본을 다시 줄이거나 다시 보내지 않음)
+  expect(f.state.aiCalls).toEqual([]);
   expect(f.errors).toEqual([]);
 });
 
 test.describe('폰 앱 0.5.53+', () => {
   test.use({ userAgent: ANDROID.replace('KPTUAndroid/0.3.9', 'KPTUAndroid/0.5.53') });
-  test('412: 폰 앱 사진 선택기로 고르면 사진첩 훑기 0번·올리기 0번 — 그 폰 사진 번호를 바로 가리키고, AI에는 폰 큰 그림의 작은 사본', async ({ page }) => {
+  test('412: 폰 앱 사진 선택기로 고르면 사진첩 훑기 0번·올리기 0번 — 그 폰 사진 번호를 바로 가리키고, AI 계산 없음', async ({ page }) => {
     const picked = [{ id: '501', name: 'IMG_501.jpg', taken_at: '2026-10-06T00:30:00.000Z', approx: false, day: '2026-10-06', kind: 'photo', width: 1600, height: 1200, mime: 'image/jpeg', size_bytes: 900 },
       { id: '502', name: 'IMG_502.jpg', taken_at: '2026-10-06T00:31:00.000Z', approx: false, day: '2026-10-06', kind: 'photo', width: 1600, height: 1200, mime: 'image/jpeg', size_bytes: 800 }];
     const f = await boot(page, { phone: { key: 'PhoneKeyForTest_0123456789', picked } });
@@ -168,7 +160,6 @@ test.describe('폰 앱 0.5.53+', () => {
     const chooser = [];
     page.on('filechooser', c => chooser.push(c));
     await meal(page).locator('[data-meal-photo]').click();
-    await expect(meal(page).locator('[data-meal-item]')).toHaveCount(1);
     await expect(meal(page).locator('[data-meal-pic]')).toHaveCount(2);
     await expect(meal(page).locator('[data-meal-pic] img').first()).toHaveAttribute('src', /__phone\/PhoneKeyForTest_0123456789\/thumb\/501\?s=small/);
     await expect.poll(() => photoPatches(f.state).length).toBe(1);
@@ -178,12 +169,9 @@ test.describe('폰 앱 0.5.53+', () => {
     expect(f.phoneReads.filter(r => r.startsWith('page')).length).toBe(pagesBefore); // 사진 고르기·남기기에서 사진첩 훑기 0번
     expect(f.state.uploads).toBe(0);
     expect(f.state.diaries).toEqual([]);
-    // AI에는 폰 큰 그림(1600×1200)에서 만든 1280px 사본(여러 장이면 서버 상한 안으로 더 줄임 — 원본 아님).
-    expect(f.state.aiCalls).toHaveLength(1);
-    for (const img of f.state.aiCalls[0].images) {
-      const s = jpegSize(Buffer.from(String(img).split(',')[1], 'base64'));
-      expect(Math.max(s.w, s.h)).toBeLessThanOrEqual(1280);
-    }
+    expect(f.state.aiCalls).toEqual([]); // 폰 큰 그림을 받아 AI로 보내지 않는다
+    expect(f.phoneReads.filter(r => r.startsWith('thumb/') && r.includes('s=large'))).toEqual([]);
+    await expect(meal(page).locator('[data-meal-item]')).toHaveCount(0);
     expect(f.errors).toEqual([]);
   });
 });
