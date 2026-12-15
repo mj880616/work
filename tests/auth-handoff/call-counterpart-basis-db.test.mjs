@@ -65,7 +65,9 @@ test('call counterpart basis: nullable basis column with a check (no grant chang
    assert.deepEqual(grants,['grant execute on function public.app_call_tg_names_near(uuid, date) to service_role;','grant execute on function public.app_call_counterpart_set(uuid, text, text, text) to service_role;']);
    assert.doesNotMatch(code,/create table|create policy|create trigger|alter policy|drop policy|create or replace|rtw_|disable row level security|\bto (anon|public|authenticated)\b/i);
    // 텔레그램 함수는 보낸 이 이름만 읽는다(대화 글·방 이름·열쇠는 읽지 않음).
-   assert.doesNotMatch(code,/app_feed_items[^;]*raw_text|room_label|sender_key|messages/i);
+   const tgBody=code.slice(code.indexOf('create function public.app_call_tg_names_near'),code.indexOf('revoke all on function public.app_call_tg_names_near'));
+   assert.ok(tgBody.length>100);
+   assert.doesNotMatch(tgBody,/raw_text|room_label|sender_key|app_feed_items|summary|points/i);
    assert.match(rollbackSQL,/SQL Editor 새 쿼리 창 전용/);assert.doesNotMatch(rollbackSQL.replace(/--.*$/gm,''),/truncate|drop table|delete from public/i);
   });
 
