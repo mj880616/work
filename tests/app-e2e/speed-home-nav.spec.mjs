@@ -6,8 +6,7 @@ import { SPEED_SB, SPEED_USER, SPEED_WS, SPEED_EVENTS, SPEED_TASKS } from './hel
 // SPEED117(요청 #4488 "홈화면 오늘일정 오늘 할일 늦게뜸"): 시간 대신 흔들리지 않는 셀 수 있는 기준으로 지킨다.
 // ① 홈 오늘로 열면 구글 일정·할 일 읽기를 홈 프로그램(journal.js)을 받기 전에 보낸다(로그인 확인 직후, KPTURuntime.prefetch).
 // ② 미리 보낸 읽기를 업무일지가 받아 써서 같은 읽기가 두 번 가지 않는다(일정 1번·할 일 1번).
-// ③ 미리 보낸 결과는 첫 묻기가 받아 간다(그 뒤 1초까지만 같은 주소가 함께 씀 — 응답 중인 읽기에 붙는 것과 같음, 그 뒤는 새로 읽음).
-//    실패했으면 받는 쪽이 새로 읽는다.
+// ③ 미리 보낸 결과는 첫 화면이 드러날 때까지만 같은 주소 묻기가 함께 쓰고 그 뒤엔 새로 읽는다. 실패했으면 받는 쪽이 새로 읽는다.
 // 재는 도구(시간 표)는 tests/app-e2e/speed-nav-benchmark.mjs, 문서는 docs/design/speed-home-nav.md.
 const APP = `${appOrigin}/app/`;
 async function mock(page, state) {
@@ -88,11 +87,14 @@ test('another start screen or a past day does not send them early', async ({page
   expect(seen.indexOf('events')).toBeGreaterThan(seen.indexOf('journal.js'));
 });
 
-test('an early read is used once; a failed one is read again by the asker', async ({page}) => {
+test('an early read is shared until the first screen is shown; a failed one is read again by the asker', async ({page}) => {
   const state = {events: 0, tasks: 0};
   await mock(page, state);
   await openSignedIn(page, APP);
   await homeLines(page);
+  // 앱의 첫 화면 드러내기 신호가 지난 뒤에 본다(그 신호가 시험 도중에 오면 미리 읽은 것이 버려진다).
+  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
+  await page.waitForTimeout(50);
   state.probe = 0;
   const path = '/functions/v1/google-tasks?action=tasks&completed_days=3';
   const got = await page.evaluate(async path => {
@@ -100,9 +102,13 @@ test('an early read is used once; a failed one is read again by the asker', asyn
     rt.prefetch(path);
     const a = await rt.api(path);
     const b = await rt.api(path);
-    return [a?.tasks?.length, b?.tasks?.length];
+    // 첫 화면이 드러났다는 신호 뒤에는 버린다 — 다음 묻기는 새로 읽는다.
+    window.dispatchEvent(new Event('kptu:app-ui-ready'));
+    await new Promise(r => setTimeout(r, 20));
+    const c = await rt.api(path);
+    return [a?.tasks?.length, b?.tasks?.length, c?.tasks?.length];
   }, path);
-  expect(got).toEqual([SPEED_TASKS.length, SPEED_TASKS.length]);
+  expect(got).toEqual([SPEED_TASKS.length, SPEED_TASKS.length, SPEED_TASKS.length]);
   expect(state.probe).toBe(2);
   state.failTasks = true;
   const again = await page.evaluate(async path => { window.KPTURuntime.prefetch(path); return (await window.KPTURuntime.api(path))?.tasks?.length; }, path);
