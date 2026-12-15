@@ -1,3 +1,4 @@
+import {colorLegendHtml,RECENCY_LEGEND} from './color-legend.mjs';
 import {word} from './brand/brand.mjs';
 import {registerScreenFind,findFor} from './screen-find.js'; // S70-54 UI-검색창하나로 · S70-67 비슷한 것 찾기(공용 판정)
 import {emptyHtml} from './wait-state.js';
@@ -47,7 +48,7 @@ let soQuery='',soFindText='';
 registerScreenFind('team',{label:word('조직 관리에서 찾기'),active:()=>{const v=document.querySelector('#teamView');return !!v&&!v.classList.contains('hidden')&&!!document.querySelector('#soTeamSection')},value:()=>soQuery?soFindText:'',
   marks:'#soOrganizationList [data-so-org]',
   apply:(raw,{again}={})=>{soFindText=String(raw??'');const next=norm(soFindText);if(next===soQuery&&!again)return;soQuery=next;renderTeam()}});
-function installTeam(){const team=document.querySelector('#teamView');if(!team)return false;let section=document.querySelector('#soTeamSection');if(!section){section=document.createElement('section');section.id='soTeamSection';section.className='so-team-section';section.innerHTML='<div id="soOrganizationList" class="so-list"></div>';team.appendChild(section)}installTeamHead(section);if(!document.querySelector('#wdDetailPane'))section.insertAdjacentHTML('beforeend',word('<aside id="wdDetailPane" class="so-pane" aria-label="담당조직 상세"></aside>'));return true}
+function installTeam(){const team=document.querySelector('#teamView');if(!team)return false;let section=document.querySelector('#soTeamSection');if(!section){section=document.createElement('section');section.id='soTeamSection';section.className='so-team-section';section.innerHTML='<div id="soOrganizationList" class="so-list"></div>';team.appendChild(section)}installTeamHead(section);if(!section.querySelector('#soLegend'))section.querySelector('#soOrganizationList')?.insertAdjacentHTML('beforebegin',`<div id="soLegend" class="so-legend" hidden>${colorLegendHtml({id:'org-recency',label:word('점 색 뜻'),items:RECENCY_LEGEND})}</div>`);if(!document.querySelector('#wdDetailPane'))section.insertAdjacentHTML('beforeend',word('<aside id="wdDetailPane" class="so-pane" aria-label="담당조직 상세"></aside>'));return true}
 // ORG-PC좌우: on a PC the organization shown on the right (workplace-detail.js, kptu:workplace-selection) is marked in the list.
 let soSelected=null;
 function paintSelection(){document.querySelectorAll('#soOrganizationList [data-so-org]').forEach(row=>{const on=!!soSelected&&row.dataset.soOrg===soSelected;row.classList.toggle('is-selected',on);if(on)row.setAttribute('aria-current','true');else row.removeAttribute('aria-current')})}
@@ -92,7 +93,7 @@ function renderTeam(){const box=document.querySelector('#soOrganizationList');if
  const archOpen=soArchivedOpen||(!!soQuery&&excluded.length>0);
  const excludedHtml=excluded.length?`<div class="so-org-group so-excluded-group"><details class="so-group-card so-archived" data-so-archived${archOpen?' open':''}><summary class="so-group-heading"><span>${word('보관한 조직')}</span><span class="so-group-count">${excluded.length}곳</span></summary>${excluded.map(row).join('')}</details></div>`:'';
  // 묶음 이름 줄이 없는 목록(묶음을 정하지 않은 사람)은 PC에서 맨 위 줄(+ 담당조직·⋯)을 목록 위 따로 한 줄로(첫 조직 줄을 덮지 않게).
- const sec=document.querySelector('#soTeamSection');sec?.classList.toggle('so-none',!mine.length);
+ const sec=document.querySelector('#soTeamSection');sec?.classList.toggle('so-none',!mine.length);const legend=document.querySelector('#soLegend');if(legend)legend.hidden=!mine.length||pk;
  // MULTI-다른담당자맞춤 ②: 묶음이 있거나(값) 빈 묶음을 만들었으면 묶음 칸·손잡이·묶음 ⋯(org-groups-drag.js), 아니면 지금처럼 가나다순 한 목록.
  const grouped=!!soGroupsMod&&(window.KPTUOrganizationOrder.hasGroups?.()||soGroupsMod.hasPending());
  box.classList.toggle('so-picking',pk);

@@ -46,12 +46,14 @@ test('자료실 PC 1280 한 칸(나무 | 목록): 위치 줄 [‹]는 작은 아
   const path=page.locator('#libraryPath');
   await openFolderMenu(page,'f:fa');await folderMenuItem(page,'이 폴더로 들어가기').click();
   await openFolderMenu(page,'f:fb');await folderMenuItem(page,'이 폴더로 들어가기').click();
-  await expect(path.locator('.fp-here')).toHaveText('가상 B');
+  // UI-중복제목(요청 #4515): 넓은 한 칸 탐색기의 지금 폴더는 왼쪽 나무 강조가 알리고, 위치 줄 끝에는 같은 이름을 또 그리지 않는다.
+  await expect(path.locator('.fp-here')).toHaveCount(0);
+  await expect(page.locator('#libraryFolderNav .ft-current')).toContainText('가상 B');
   const up=path.locator('[data-lu-path-back]');
   small(await look(up));
   await page.screenshot({path:'test-results/s70-13-lib-one.png'});
   await up.click();
-  await expect(path.locator('.fp-here')).toHaveText('가상 A');
+  await expect(page.locator('#libraryFolderNav .ft-current')).toContainText('가상 A'); // 위 폴더로 — 지금 폴더는 왼쪽 나무 강조
   await up.focus();await page.keyboard.press('Enter');
   await expect(path).toHaveCount(0);
   expect(errors).toEqual([]);
