@@ -273,6 +273,8 @@ export function createDriveUpload(
       throw new UploadError(409, "drive_folder_missing", "drive_folder");
     }
     const found = await rootFolders();
+    // DRVFIX(12/15): 저장한 id가 없는데 바구니 폴더로 보이는 것이 둘 이상이면 고르지 않고 멈춘다(새로 만들지도 않음).
+    if (found.length > 1) throw new UploadError(409, "drive_folder_ambiguous", "drive_folder");
     if (found.length) {
       verify(found[0], true);
       await renameOld(found[0]);

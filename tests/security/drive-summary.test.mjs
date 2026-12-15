@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 import * as core from '../../supabase/functions/drive-summary/core.mjs';
+import { fakeFolderStore } from '../helpers/fake-drive.mjs';
 const now = new Date('2026-10-03T15:30:00Z'); // October 4, 00:30 KST
 const fixture = {
   app_workspaces: [{ id: 'ws', slug: 'kptu-work' }],
@@ -21,12 +22,12 @@ const fixture = {
 };
 
 function harness(options = {}) {
-  const calls = [], uploads = [], patches = [];
+  const calls = [], uploads = [], patches = [], propertyMarks = [];
   let contentReads=0,headerScans=0,linkScans=0;
   const files = new Map(options.existing ? [
-    ['folder', { id: 'folder', ...(options.folderName ? { name: options.folderName } : {}), mimeType: 'application/vnd.google-apps.folder', appProperties: { kptu_summary: 'folder', last_success_at: 'old-success', extra: 'keep', ...options.folderProps } }],
-    ['org-doc', { id: 'org-doc', mimeType: 'application/vnd.google-apps.document', appProperties: { kptu_summary: 'org' } }],
-    ['project-doc', { id: 'project-doc', mimeType: 'application/vnd.google-apps.document', appProperties: { kptu_summary: 'project' } }],
+    ['folder', { id: 'folder', ...(options.folderName ? { name: options.folderName } : {}), mimeType: 'application/vnd.google-apps.folder', appProperties: { kptu_summary: 'folder', kptu_workspace: 'kptu-work', last_success_at: 'old-success', extra: 'keep', ...options.folderProps } }],
+    ['org-doc', { id: 'org-doc', mimeType: 'application/vnd.google-apps.document', appProperties: { kptu_summary: 'org', kptu_workspace: 'kptu-work' } }],
+    ['project-doc', { id: 'project-doc', mimeType: 'application/vnd.google-apps.document', appProperties: { kptu_summary: 'project', kptu_workspace: 'kptu-work' } }],
   ] : []);
   const fetcher = async (input, init = {}) => {
     const url = new URL(input), method = init.method || 'GET';
@@ -90,16 +91,24 @@ function harness(options = {}) {
     if (url.hostname !== 'www.googleapis.com') throw new Error(`Unexpected request ${url}`);
     if (url.searchParams.has('q')) {
       const q = url.searchParams.get('q');
+      // DRVFIX: 표식이 안 보일 때의 같은 제목 찾기(표식 조건 없음) — 이름·부모가 맞는 파일만.
+      if (!/value='/.test(q)) { const name = /name = '([^']+)'/.exec(q)?.[1], parent = /'([^']+)' in parents/.exec(q)?.[1]; return reply({ files: [...files.values()].filter(f => !f.trashed && f.name === name && (f.parents || []).includes(parent)) }); }
       const kind = ['folder', 'org', 'project'].find(k => q.includes(`value='${k}'`));
       assert.ok(kind, 'appProperties discovery is required');
       assert.match(q, /kptu_workspace/);
       assert.match(q, /trashed = false/);
       if (kind !== 'folder') assert.match(q, /'folder' in parents/);
       // S69-22: 맨 위 사본 폴더는 자리 조건 없이 표식만(맨 위 앱 폴더 아래로 옮겨도 같은 폴더, 둘이면 실패).
-      else assert.doesNotMatch(q, /in parents/);
+      // DRVFIX: 표식 부분은 여전히 자리 조건 없이(표식은 appProperties·properties 둘 다), 같은 이름 채택만 맨 위·맨 위 앱 폴더 안에서.
+      else assert.match(q, /\(\(\(appProperties has \{ key='kptu_summary' and value='folder' \} or properties has \{ key='kptu_summary' and value='folder' \}\) and \(appProperties has \{ key='kptu_workspace'/);
       if (options.discoveryPages && !url.searchParams.has('pageToken')) return reply({ files: [], nextPageToken: 'discovery-page-2' });
-      if (options.duplicate && kind === 'folder') return reply({ files: [{ id: 'folder' }, { id: 'duplicate-folder' }] });
+      if (options.duplicate && kind === 'folder') return reply({ files: [{ id: 'folder', appProperties: { kptu_summary: 'folder', kptu_workspace: 'kptu-work' } }, { id: 'duplicate-folder', appProperties: { kptu_summary: 'folder', kptu_workspace: 'kptu-work' } }] });
       return reply({ files: [...files.values()].filter(f => f.appProperties.kptu_summary === kind) });
+    }
+    // DRVFIX: 저장한 폴더 id로 바로 가져오기(GET files/<id>).
+    if (method === 'GET' && /^\/drive\/v3\/files\/[^/]+$/.test(url.pathname)) {
+      const f = files.get(decodeURIComponent(url.pathname.split('/').at(-1)));
+      return f ? reply({ ...f, trashed: !!f.trashed, ownedByMe: true }) : reply({}, 404);
     }
     if (url.pathname.startsWith('/upload/')) {
       uploads.push({ method, body: init.body, url });
@@ -121,6 +130,9 @@ function harness(options = {}) {
     if (method === 'PATCH') {
       if (options.statusFail) return reply({}, 503);
       const patch = JSON.parse(init.body);
+      // DRVFIX: 표식만 공개 속성(properties)에 더하는 덤 쓰기는 따로 센다. 상태 쓰기는 appProperties와 같은 값을 properties에도 쓴다.
+      if (Object.keys(patch).length === 1 && patch.properties) { propertyMarks.push(patch.properties); return reply(files.get('folder')); }
+      if (patch.properties && patch.appProperties) { assert.deepEqual(patch.properties, patch.appProperties, 'DRVFIX: 공개 속성에도 같은 값'); delete patch.properties; }
       patches.push(patch);
       // Drive v3 update merges appProperties per key; a null value clears that key.
       const folder = files.get('folder'), { appProperties, ...rest } = patch;
@@ -134,11 +146,12 @@ function harness(options = {}) {
     throw new Error(`Unhandled ${method} ${url}`);
   };
   const env = { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'test-service', DRIVE_SUMMARY_CRON_SECRET: options.noSecret ? undefined : 'right-secret', COLLECTOR_HEARTBEAT_SECRET: options.noHeartbeatSecret ? undefined : 'beat-secret' };
-  const handler = core?.createHandler({ env, fetcher, now: () => now });
+  const folderStore = fakeFolderStore(options.savedFolders || {});
+  const handler = core?.createHandler({ env, fetcher, now: () => now, folderStore });
   const request = (headers = {}, method = 'POST', body) => handler(new Request('https://edge.test/drive-summary', { method, headers, body }));
   const statusRequest = (headers = {}, query = '?action=status') => handler(new Request(`https://edge.test/drive-summary${query}`, { method: 'GET', headers }));
   const heartbeatRequest = (headers = {}, body, query = '?action=heartbeat') => handler(new Request(`https://edge.test/drive-summary${query}`, { method: 'POST', headers, body: typeof body === 'string' || body === undefined ? body : JSON.stringify(body) }));
-  return { calls, uploads, patches, files, request, statusRequest, heartbeatRequest };
+  return { calls, uploads, patches, propertyMarks, folderStore, files, request, statusRequest, heartbeatRequest };
 }
 
   test('rejects anonymous, invalid JWT, non-owner, wrong/unset cron secret before Google/data reads', async () => {
@@ -706,7 +719,7 @@ test('heartbeat: records only this source\'s time, count and received time on th
   assert.equal(props.last_success_at, '2026-10-03T04:17:00.000Z', 'copy status untouched');
   assert.equal(props.collector_telegram_at, '2026-10-03T10:00:00.000Z', 'other source untouched');
   assert.equal(h.uploads.length, 0, 'no document rebuild');
-  assert.ok(h.calls.every(c => c.url.hostname !== 'db.test' || (c.method === 'GET' && /public_policy_drive_config/.test(c.url.pathname))), 'DB: Drive config read only');
+  assert.ok(h.calls.every(c => c.url.hostname !== 'db.test' || (c.method === 'GET' && /public_policy_drive_config|app_workspaces/.test(c.url.pathname))), 'DB: Drive config and the copy workspace id read only');
   assert.ok(h.calls.some(c => c.url.pathname.endsWith('/permissions')), 'sharing check kept');
   assert.ok(!h.calls.some(c => c.method === 'POST' && c.url.hostname === 'www.googleapis.com'), 'never creates a folder');
   const status = await (await h.statusRequest({ Authorization: 'Bearer valid-owner' })).json();
