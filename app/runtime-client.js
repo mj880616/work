@@ -284,7 +284,7 @@
   }
   const takeHeld=key=>key?held.get(key)?.flight||null:null;
   // 첫 화면 들어오기(라우터도 같은 신호를 듣고 화면에 들어온다)가 다 묻고 난 다음 차례에 버린다.
-  window.addEventListener('kptu:app-ui-ready',()=>setTimeout(()=>{for(const key of [...held.keys()])dropHeld(key)},0));
+  window.addEventListener?.('kptu:app-ui-ready',()=>setTimeout(()=>{for(const key of [...held.keys()])dropHeld(key)},0));
   async function api(path,options={}){
     // Validate before sharing a flight: a stale caller must not join a current one.
     checkRequestSession(options.expectedSessionEpoch);
