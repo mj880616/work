@@ -1,7 +1,28 @@
 import { ccBoardResponse, ccBoardRoute } from './cc-board.mjs';
 import { WEB2_CSP, WEB2_REFERRER_POLICY, WEB2_REPORTING_ENDPOINTS, WEB2_SECURITY_HEADERS, web2CspPage } from './web2-csp.mjs';
 
-const PAGES_ORIGIN = 'https://mj880616.github.io';
+// ORGMOVE1 (저장소 단체 이전 '미리 준비'): the repository moves from the personal account to the workonplus
+// organization, and GitHub does not forward the old github.io address. Until the clean-up PR (ORGMOVE2) the Worker
+// asks the new Pages address first and, only when it answers 404, the old one once more. Both are fixed values:
+// no pattern, no suffix match. Every caller goes through pagesFetch() below.
+const PAGES_ORIGIN = 'https://workonplus.github.io';
+const PAGES_ORIGIN_OLD = 'https://mj880616.github.io';
+const PAGES_ORIGINS = Object.freeze([PAGES_ORIGIN, PAGES_ORIGIN_OLD]);
+
+export function pagesOrigin(origin) {
+  return PAGES_ORIGINS.includes(origin);
+}
+
+// url: a URL on PAGES_ORIGIN (path + ?query already checked by the caller). Returns { response, url } where url is
+// the address that answered (so a Location is read against it). A 404 from the new address is dropped unread
+// (its small "site not found" page) and the same path + ?query is asked of the old address. Errors are not retried.
+export async function pagesFetch(url, init) {
+  const first = new URL(url.href);
+  const response = await fetch(new Request(first, init));
+  if (response.status !== 404 || first.origin !== PAGES_ORIGIN) return { response, url: first };
+  const second = new URL(`${first.pathname}${first.search}`, PAGES_ORIGIN_OLD);
+  return { response: await fetch(new Request(second, init)), url: second };
+}
 const SERVICES = Object.freeze({
   'work.bokdoong.com': { root: '/work/', prefix: '/work/' },
   // Redirect-only since DOMAIN-주소이전 ①-D1: movesToWeb2() sends / and /work/app/** to bokdoong.com first.
@@ -106,7 +127,7 @@ async function blogResponse(request, route, incoming, previewKey = null) {
   // The page is one static file: no ?query reaches Pages for it. Its scripts and styles keep their ?v= (content hash).
   const originUrl = new URL(route.upstream, PAGES_ORIGIN);
   if (!route.page || route.upstream !== BLOG_PAGE) originUrl.search = incoming.search;
-  const pending = fetch(new Request(originUrl, { method: request.method, headers: { Accept: request.headers.get('Accept') || '*/*' }, redirect: 'manual', cache: 'no-store' }));
+  const pending = pagesFetch(originUrl, { method: request.method, headers: { Accept: request.headers.get('Accept') || '*/*' }, redirect: 'manual', cache: 'no-store' }).then(answer => answer.response);
   const [upstream, info] = await Promise.all([pending, previewKey ? shareInfo({ blog: 'post', post: previewKey }) : null]);
   const headers = new Headers(upstream.headers);
   headers.set('Cache-Control', route.page ? 'no-store' : 'no-cache, must-revalidate');
@@ -294,8 +315,8 @@ let manifestMemo = null;
 
 function loadManifest(now = Date.now()) {
   if (manifestMemo && now - manifestMemo.at < MANIFEST_REUSE_MS) return manifestMemo.promise;
-  const promise = fetch(new Request(`${MANIFEST_URL}?t=${now}`, { cache: 'no-store', redirect: 'manual' }))
-    .then(response => (response.status === 200 ? response.json() : null))
+  const promise = pagesFetch(new URL(`${MANIFEST_URL}?t=${now}`), { cache: 'no-store', redirect: 'manual' })
+    .then(({ response }) => (response.status === 200 ? response.json() : null))
     .then(data => (data && typeof data.assets === 'object' ? data.assets : null))
     .catch(() => null);
   manifestMemo = { at: now, promise };
@@ -533,8 +554,8 @@ async function sharePreviewImage(request, incoming) {
     'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' } });
 }
 
-async function sharePreview(upstreamRequest, ask) {
-  const [upstream, info] = await Promise.all([fetch(upstreamRequest), shareInfo(ask)]);
+async function sharePreview(originUrl, init, ask) {
+  const [upstream, info] = await Promise.all([pagesFetch(originUrl, init).then(answer => answer.response), shareInfo(ask)]);
   const headers = new Headers(upstream.headers);
   headers.set('Cache-Control', 'no-store');
   headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
@@ -637,7 +658,7 @@ export default {
       const slug = shortSlugOf(incoming.pathname);
       if (!slug || incoming.search) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } });
       if (request.method === 'GET' && previewBot(request)) {
-        return sharePreview(new Request(new URL(SHARE_PAGE, PAGES_ORIGIN), { method: 'GET', headers: { Accept: 'text/html' }, redirect: 'manual', cache: 'no-store' }), { slug });
+        return sharePreview(new URL(SHARE_PAGE, PAGES_ORIGIN), { method: 'GET', headers: { Accept: 'text/html' }, redirect: 'manual', cache: 'no-store' }, { slug });
       }
       return new Response(null, { status: 302, headers: {
         Location: `https://work.bokdoong.com${SHARE_PAGE}?s=${slug}`,
@@ -691,14 +712,14 @@ export default {
     if (shareAsk && request.method === 'GET' && previewBot(request)) {
       // The bot gets the full page every time: no conditional or partial answers to rewrite.
       for (const name of ['If-None-Match', 'If-Modified-Since', 'Range']) headers.delete(name);
-      return sharePreview(new Request(originUrl, { method: 'GET', headers, redirect: 'manual', cache: 'no-store' }), shareAsk);
+      return sharePreview(originUrl, { method: 'GET', headers, redirect: 'manual', cache: 'no-store' }, shareAsk);
     }
-    const upstream = await fetch(new Request(originUrl, {
+    const { response: upstream, url: answeredUrl } = await pagesFetch(originUrl, {
       method: request.method,
       headers,
       redirect: 'manual',
       cache: 'no-store'
-    }));
+    });
     const responseHeaders = new Headers(upstream.headers);
     if (web2Host(host) && upstream.ok) {
       if (incoming.pathname === '/favicon.png') responseHeaders.set('Content-Type', 'image/png');
@@ -723,8 +744,9 @@ export default {
     );
     const location = responseHeaders.get('Location');
     if (location) {
-      const target = new URL(location, originUrl);
-      if (target.origin === PAGES_ORIGIN && allowedPath(host, target.pathname)) {
+      const target = new URL(location, answeredUrl);
+      // ORGMOVE1: only the two Pages addresses are rewritten to this host; any other origin is passed as is (unchanged).
+      if (pagesOrigin(target.origin) && allowedPath(host, target.pathname)) {
         target.hostname = host;
         if (freshDocument) withoutFreshness(target);
         responseHeaders.set('Location', target.href);
