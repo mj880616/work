@@ -89,3 +89,70 @@ for (const width of WIDTHS) {
     expect(await page.evaluate(() => window.__sheetClosed)).toBe(1);
   });
 }
+
+// BS5(SHEETPULL, 사용자 결정 2026-12-15 08:12): 넘치는 판도 안쪽 스크롤이 맨 위일 때 아래로 당기면 판이 따라 내려가고, 놓으면 닫힌다.
+// ① 맨 위에서 새로 손대 아래로 당김 ② 한 번 손댄 채 위로 스크롤해 맨 위에 닿은 뒤 계속 당김. 맨 위가 아니면 스크롤만, 가로 밀기는 판을 움직이지 않는다.
+async function pull(page, x, y, dy, dx = 0, steps = 16) { // 손가락을 아래(dy>0)·옆(dx)으로 천천히 끌었다 뗀다
+  const cdp = await page.context().newCDPSession(page);
+  const tp = (px, py) => [{ x: Math.round(px), y: Math.round(py), id: 0 }];
+  try {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp(x, y) });
+    for (let i = 1; i <= steps; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: tp(x + dx * i / steps, y + dy * i / steps) }); await page.waitForTimeout(16); }
+    await page.waitForTimeout(60);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } finally { await cdp.detach(); }
+}
+for (const width of WIDTHS) {
+  test(`${width}: 넘치는 판 — 맨 위에서 판 안을 아래로 당기면 판이 내려가 닫힌다(BS5 ①)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 600 });
+    await openHome(page);
+    const sheet = await openFake(page, 20);
+    expect((await metrics(sheet)).scroll).toBe(true);
+    const box = await sheet.boundingBox();
+    // 조금만 당기면 제자리로 돌아간다
+    await pull(page, box.x + box.width / 2, box.y + box.height * 0.4, 30);
+    await expect(sheet).toBeVisible();
+    expect(await sheet.evaluate(el => el.style.transform)).toBe('');
+    // 충분히 당기면 닫힌다
+    await pull(page, box.x + box.width / 2, box.y + box.height * 0.4, 140);
+    await expect(sheet).toHaveCount(0);
+    expect(await page.evaluate(() => window.__sheetClosed)).toBe(1);
+  });
+
+  test(`${width}: 넘치는 판 — 한 번 손댄 채 위로 스크롤해 맨 위에 닿고 계속 당기면 판이 내려가 닫힌다(BS5 ②)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 600 });
+    await openHome(page);
+    const sheet = await openFake(page, 20);
+    await sheet.evaluate(el => { el.scrollTop = 60; });
+    const box = await sheet.boundingBox();
+    await pull(page, box.x + box.width / 2, box.y + 100, 260, 0, 26);
+    await expect(sheet).toHaveCount(0);
+    expect(await page.evaluate(() => window.__sheetClosed)).toBe(1);
+  });
+
+  test(`${width}: 넘치는 판 — 중간에서 아래로 당기면 스크롤만 되고 판은 그대로(BS5)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 600 });
+    await openHome(page);
+    const sheet = await openFake(page, 30);
+    const max = (await metrics(sheet)).max;
+    await sheet.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    const box = await sheet.boundingBox();
+    await pull(page, box.x + box.width / 2, box.y + 100, 120);
+    await expect(sheet).toBeVisible();
+    const after = await metrics(sheet);
+    expect(after.top, '스크롤이 위로 움직였다').toBeLessThan(max - 40);
+    expect(after.top, '맨 위까지는 안 감').toBeGreaterThan(0);
+    expect(await sheet.evaluate(el => el.style.transform)).toBe('');
+    expect(await page.evaluate(() => window.__sheetClosed)).toBe(0);
+  });
+
+  test(`${width}: 넘치는 판 — 맨 위에서 옆으로 밀면 판은 내려가지 않는다(BS5 방향 판정)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 600 });
+    await openHome(page);
+    const sheet = await openFake(page, 20);
+    const box = await sheet.boundingBox();
+    await pull(page, box.x + box.width * 0.8, box.y + box.height * 0.4, 30, -200);
+    await expect(sheet).toBeVisible();
+    expect(await page.evaluate(() => window.__sheetClosed)).toBe(0);
+  });
+}

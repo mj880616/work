@@ -46,13 +46,20 @@ export function openBottomSheet({id = 'bottomSheet', className = '', label = '',
   // Esc(dialog의 cancel) — 다른 겹(열린 창)의 Esc 처리로 번지지 않게 여기서 멈춘다.
   panel.addEventListener('cancel', event => { event.preventDefault(); void close(); });
   panel.addEventListener('keydown', event => { if (event.key === 'Escape' && !event.isComposing) { event.preventDefault(); event.stopPropagation(); void close(); } });
-  // 아래로 밀기: 짧은 판(안 넘침)은 판 어디서든, 넘치는 판(is-scroll)은 손잡이에서만 — 넘치는 판 안은 손가락 스크롤이 먼저다(NPSHEET-1).
-// 손가락(마우스)으로 아래로 끌면 판이 따라 내려오고, 56px 넘게 내리고 떼면 닫힌다. 덜 내리면 제자리.
+  // 아래로 밀기: 짧은 판(안 넘침)은 판 어디서든, 넘치는 판(is-scroll)은 손잡이에서 — 그리고 판 안 스크롤이 맨 위일 때 아래로 당기는 손가락(BS5).
+  // 손가락(마우스)으로 아래로 끌면 판이 따라 내려오고, 56px 넘게 내리고 떼면 닫힌다. 덜 내리면 제자리.
   // 끌었으면 그 누름의 click은 단추로 가지 않는다(밀다가 줄이 눌리지 않게).
   // 판 자신이 받은 누름은 두 가지다: 어두운 바탕(판 상자 밖) 또는 판 안 여백·줄 사이(판 상자 안). 바탕은 밀기가 아니고(누르면 닫힘),
   // 판 안 여백은 밀기다 — 전에는 여백·줄 사이에서 민 것을 버려 판이 그대로 남았다(STAB-흔들림 3654: 판이 자리를 잡는 사이 잰 줄 자리가 여백에 떨어짐).
   const inBox = event => { const r = panel.getBoundingClientRect(); return event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom; };
   let drag = null, swallow = false;
+  // 판 끌기 모양 한 곳: 따라 내려가기·떼면 닫기 또는 제자리(손잡이·짧은 판의 포인터 길과 넘치는 판 안의 손가락 길이 같이 쓴다).
+  const dragTo = dy => { panel.classList.add('is-dragging'); panel.style.transform = `translateY(${dy}px)`; };
+  const dragEnd = (dy, release) => {
+    panel.classList.remove('is-dragging'); panel.style.transform = '';
+    swallow = true; setTimeout(() => { swallow = false; }, 0);
+    if (release && dy >= SWIPE_CLOSE) void close();
+  };
   panel.addEventListener('pointerdown', event => {
     if (event.button !== 0 || (event.target === panel && !inBox(event))) return;
     if (panel.classList.contains('is-scroll') && !event.target.closest?.('.bottom-sheet-handle')) return;
@@ -61,18 +68,57 @@ export function openBottomSheet({id = 'bottomSheet', className = '', label = '',
   panel.addEventListener('pointermove', event => {
     if (!drag || event.pointerId !== drag.id) return;
     drag.dy = Math.max(0, event.clientY - drag.y);
-    if (!drag.moved && drag.dy > SWIPE_START) { drag.moved = true; try { panel.setPointerCapture(event.pointerId); } catch { /* pointer gone */ } panel.classList.add('is-dragging'); }
-    if (drag.moved) panel.style.transform = `translateY(${drag.dy}px)`;
+    if (!drag.moved && drag.dy > SWIPE_START) { drag.moved = true; try { panel.setPointerCapture(event.pointerId); } catch { /* pointer gone */ } }
+    if (drag.moved) dragTo(drag.dy);
   });
   const endDrag = event => {
     if (!drag || event.pointerId !== drag.id) return;
     const {moved, dy} = drag; drag = null;
-    panel.classList.remove('is-dragging'); panel.style.transform = '';
-    if (!moved) return;
-    swallow = true; setTimeout(() => { swallow = false; }, 0);
-    if (event.type === 'pointerup' && dy >= SWIPE_CLOSE) void close();
+    if (moved) dragEnd(dy, event.type === 'pointerup'); else { panel.classList.remove('is-dragging'); panel.style.transform = ''; }
   };
   panel.addEventListener('pointerup', endDrag); panel.addEventListener('pointercancel', endDrag);
+  // 넘치는 판 안의 손가락 당기기(BS5, 사용자 결정 2026-12-15): 브라우저가 세로 스크롤을 맡으면 포인터 이벤트는 끊기므로(pointercancel) 터치 이벤트로 본다.
+  // ① 판 안 스크롤이 맨 위(scrollTop 0)에서 새로 손대 아래로 당기면 첫 움직임에서 스크롤을 막고 판을 끈다.
+  // ② 위로 스크롤하던 손가락이 맨 위에 닿은 뒤 계속 아래로 가면 그 자리부터 판을 끈다(스크롤은 overscroll-behavior:contain이라 더 가지 않는다).
+  // 맨 위가 아니면 스크롤만, 옆으로 먼저 움직인 손가락(가로 막대 줄·탭 넘기기)은 판을 움직이지 않는다. 판 안에 또 세로로 스크롤 중인 칸이 있으면 그 칸이 먼저다.
+  let pull = null;
+  const innerScrolled = target => {
+    for (let el = target; el && el !== panel; el = el.parentElement) {
+      if (el.scrollTop > 0 && el.scrollHeight > el.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) return true;
+    }
+    return false;
+  };
+  panel.addEventListener('touchstart', event => {
+    pull = null;
+    if (event.touches.length !== 1 || !panel.classList.contains('is-scroll') || event.target.closest?.('.bottom-sheet-handle')) return;
+    const t = event.touches[0];
+    pull = {x:t.clientX, y:t.clientY, lastY:t.clientY, way:'', from:0, dy:0, target:event.target};
+  }, {passive:true});
+  panel.addEventListener('touchmove', event => {
+    if (!pull) return;
+    if (event.touches.length !== 1) { if (pull.way === 'sheet') dragEnd(0, false); pull = null; return; }
+    const t = event.touches[0], down = t.clientY > pull.lastY;
+    pull.lastY = t.clientY;
+    if (!pull.way) {
+      const ax = Math.abs(t.clientX - pull.x), ay = Math.abs(t.clientY - pull.y);
+      if (ax < 2 && ay < 2) return;
+      if (ax > ay) { pull = null; return; } // 옆으로 먼저 = 판 끌기 아님
+      pull.way = 'scroll';
+    }
+    if (pull.way === 'scroll') {
+      if (!down || panel.scrollTop > 0 || innerScrolled(pull.target)) return;
+      pull.way = 'sheet'; pull.from = t.clientY; // 맨 위에서 아래로: 여기부터 판 끌기
+    }
+    if (event.cancelable) event.preventDefault();
+    pull.dy = Math.max(0, t.clientY - pull.from);
+    if (pull.dy > 0) dragTo(pull.dy); else { panel.classList.remove('is-dragging'); panel.style.transform = ''; }
+  }, {passive:false});
+  const endPull = event => {
+    if (!pull) return;
+    const {way, dy} = pull; pull = null;
+    if (way === 'sheet') dragEnd(dy, event.type === 'touchend');
+  };
+  panel.addEventListener('touchend', endPull); panel.addEventListener('touchcancel', endPull);
   panel.addEventListener('click', event => {
     if (swallow) { event.preventDefault(); event.stopPropagation(); swallow = false; return; }
     // 바깥(어두운 바탕) 누르기: dialog 자기 자신이 눌렸고 판 상자 밖이면 닫는다.
