@@ -1415,7 +1415,9 @@ window.addEventListener('kptu:update-files-sent',e=>{
   if(selected?.id===id){selected.attachments=list;if(upload.note_id===id)upload.attachments=list;}
   if(row||selected?.id===id){renderList();if(selected?.id===id){paintAttachments();pickerFiles?.render();}}
 });
-// STAB113c: 첫 목록을 그린 뒤 쉬는 틈에 노트 쪽을 붙여 둔다(화면에는 아직 안 보임) — 그 뒤 다른 화면이 노트 열기를 부탁하거나 [노트]를 누르면
-// 잊지 말기 쪽을 거치지 않고 바로 노트 쪽이 보인다. 붙이기만 하고 노트를 읽지는 않는다(읽기는 노트 쪽을 볼 때 show).
+// STAB113c: 정리함을 떠날 때(다른 화면으로) 쉬는 틈에 노트 쪽을 붙여 둔다(화면에는 아직 안 보임) — 다음에 다른 화면이 노트 열기를 부탁해 돌아오면
+// 잊지 말기 쪽을 거치지 않고 바로 노트 쪽이 보인다. 정리함 첫 화면을 그리는 동안에는 붙이지 않는다(그 시간을 다투지 않게). 붙이기만 하고 노트를 읽지는
+// 않는다(읽기는 노트 쪽을 볼 때 show). 정리함 안에서 [노트]를 누르면 showKind가 붙인 뒤 바꾼다.
 const whenIdle=fn=>window.requestIdleCallback?window.requestIdleCallback(fn,{timeout:5000}):window.setTimeout(fn,500);
-renderList(); void refresh().catch(()=>{}).finally(()=>whenIdle(()=>void loadNotes().catch(()=>{})));
+window.addEventListener('kptu:view-changed',e=>{if(!notesLoad&&e.detail?.view!=='basket')whenIdle(()=>void loadNotes().catch(()=>{}));});
+renderList(); void refresh();

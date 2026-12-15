@@ -18,10 +18,11 @@ async function fixture(page){
   // 노트 쪽 묶음을 붙잡는다(쉬는 틈 미리 받기 요청도 같이). release()로 푼다.
   let release;const held=new Promise(resolve=>{release=resolve;});const asked=[];
   await page.route(/\/app\/basket-notes\.js(\?.*)?$/,async route=>{asked.push(route.request().url());await held;await route.continue();});
-  // 노트 쪽으로 바뀔 때의 모양을 적는다(노트 쪽이 비어 있는 채 잠깐이라도 보였는지).
+  // 정리함 모양을 적는다(노트 쪽이 비어 있는 채 잠깐이라도 보였는지, 잊지 말기 목록이 보였는지).
   await page.addInitScript(()=>{
-    const seen=window.__basketSeen={emptyNote:false};
+    const seen=window.__basketSeen={emptyNote:false,memoShown:false};
     const look=()=>{const v=document.querySelector('#basketView');if(!v||v.hidden||!v.offsetParent)return;
+      if(v.dataset.kind==='memo'&&v.querySelector('[data-forget-section]')?.offsetParent)seen.memoShown=true;
       if(v.dataset.kind==='note'&&!v.querySelector('[data-note-host] [data-note-list]'))seen.emptyNote=true;};
     new MutationObserver(look).observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['data-kind','hidden','class']});
   });
@@ -59,5 +60,20 @@ for(const width of [390,1280])test.describe(`노트 쪽 묶음은 노트 쪽을 
     await expect(page.locator('#basketView')).toHaveAttribute('data-kind','note');
     await expect(page.locator('[data-note-host] [data-note-list]')).toBeVisible();
     expect(await page.evaluate(()=>window.__basketSeen.emptyNote)).toBe(false);
+  });
+  test('정리함을 떠나 있는 동안 노트 쪽을 붙여 두어, 다른 화면이 노트 쪽을 부탁하면 돌아올 때 노트 쪽이 바로 보인다',async({page})=>{
+    const f=await fixture(page);f.release();
+    await page.goto(testOrigin+'/app/?view=basket');
+    await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();
+    // 정리함 첫 화면에서는 노트 쪽을 붙이지 않는다.
+    expect(await page.locator('[data-note-host] [data-note-list]').count()).toBe(0);
+    await page.evaluate(()=>window.KPTURouter.go('calendar'));
+    await expect(page.locator('#basketView')).toBeHidden();
+    await expect(page.locator('[data-note-host] [data-note-list]')).toBeAttached();
+    await page.evaluate(()=>import('./basket-note-tasks.js').then(m=>m.requestBasketKind('note')));
+    await page.evaluate(()=>{window.__basketSeen.memoShown=false;window.KPTURouter.go('basket');});
+    await expect(page.locator('#basketView')).toHaveAttribute('data-kind','note');
+    await expect(page.locator('[data-note-host] [data-note-list]')).toBeVisible();
+    expect(await page.evaluate(()=>window.__basketSeen)).toEqual({emptyNote:false,memoShown:false});
   });
 });
