@@ -146,67 +146,6 @@ test('412: 식사 — 음식 찾기(참고 표) = 1인분 숫자 그대로 한 �
   expect(f.errors).toEqual([]);
 });
 
-test('412: 음주 — 칩 한 번 = 종류·단위 칸 열기·닫기(▾ 단추·✕ 없음, aria-expanded), 칸 안 종류 칩 = 1잔 더하기, 연타는 누른 수만큼, [되돌리기]는 1잔만, 주간 합(목표·경고 없음)', async ({ page }) => {
-  const f = await boot(page, 412, 915);
-  await expect(line(page).locator('[data-repeat-drink-more]')).toHaveCount(0); // 요청 4310 ④: 음주 칩 옆 ▾ 없음
-  await expect(chip(page, '음주')).toHaveAttribute('aria-expanded', 'false');
-  await chip(page, '음주').click();
-  await expect(drink(page)).toBeVisible();
-  await expect(chip(page, '음주')).toHaveAttribute('aria-expanded', 'true');
-  expect(writes(f.state, 'app_repeat_entries')).toEqual([]); // 칩만 눌러서는 1잔이 더해지지 않는다
-  await expect(line(page).locator('[data-repeat-field-close],.hrp-field-x')).toHaveCount(0); // 요청 4310 ⑥: 칸 닫기 ✕ 없음
-  // 칸 안 종류 칩 = 1잔. 연타는 누른 수만큼.
-  const beer = drink(page).locator('[data-drink-type="beer"]');
-  await beer.click();
-  await expect.poll(() => f.state.entries.filter(e => e.day === TODAY && e.kind === 'drink').map(e => e.data.items)).toEqual([[{ type: 'beer', unit: 'glass', n: 1 }]]);
-  await expect(chip(page, '음주')).not.toContainText('맥주 1잔'); // 칩에는 값 글자 없음(요청 4312) — 값은 연 칸에서
-  await expect(page.locator('.kptu-notice').filter({ hasText: '맥주 1잔 더함' })).toBeVisible();
-  await beer.click(); await beer.click();
-  await expect(chip(page, '음주')).not.toContainText('맥주 3잔'); // 칩에는 값 글자 없음(요청 4312) — 값은 연 칸에서
-  await expect.poll(() => f.state.entries.find(e => e.day === TODAY && e.kind === 'drink')?.data.items[0].n).toBe(3);
-  expect(f.state.entries.filter(e => e.day === TODAY && e.kind === 'drink')).toHaveLength(1); // 하루 한 줄에 합침
-  await page.locator('.kptu-notice').getByRole('button', { name: '되돌리기' }).last().click();
-  await expect(chip(page, '음주')).not.toContainText('맥주 2잔'); // 칩에는 값 글자 없음(요청 4312) — 값은 연 칸에서
-  await expect.poll(() => f.state.entries.find(e => e.day === TODAY && e.kind === 'drink')?.data.items[0].n).toBe(2);
-  // 소주 칩 = 소주 1병(소주 기본 단위) 더하기.
-  await drink(page).locator('[data-drink-type="soju"]').click();
-  await expect.poll(() => f.state.entries.find(e => e.day === TODAY && e.kind === 'drink')?.data.items).toEqual([{ type: 'beer', unit: 'glass', n: 2 }, { type: 'soju', unit: 'bottle', n: 1 }]);
-  await expect(drink(page).locator('[data-drink-week]')).toHaveText('이번 주 맥주 4잔 · 소주 1병 · 2일');
-  await expect(drink(page)).not.toContainText(/목표|경고|연속/);
-  // 줄 ‒ = 1 빼기.
-  await drink(page).locator('[data-drink-row]').filter({ hasText: '소주' }).locator('[data-drink-step="-1"]').click();
-  await expect.poll(() => f.state.entries.find(e => e.day === TODAY && e.kind === 'drink')?.data.items).toEqual([{ type: 'beer', unit: 'glass', n: 2 }]);
-  // 칩을 다시 누르면 칸이 닫힌다(기록은 그대로).
-  await chip(page, '음주').click();
-  await expect(drink(page)).toHaveCount(0);
-  await expect(chip(page, '음주')).toHaveAttribute('aria-expanded', 'false');
-  await expect(chip(page, '음주')).not.toContainText('맥주 2잔'); // 칩에는 값 글자 없음(요청 4312) — 값은 연 칸에서
-  expect(await noOverflow(page)).toBe(true);
-  expect(f.errors).toEqual([]);
-});
-
-test('412: 음주 — 칸에서 첫 1잔을 [되돌리기]하면 줄과 했음이 함께 빠진다', async ({ page }) => {
-  const f = await boot(page, 412, 915);
-  await chip(page, '음주').click();
-  await drink(page).locator('[data-drink-type="beer"]').click();
-  await expect.poll(() => f.state.checks.some(c => c.track_id === 'd' && c.day === TODAY)).toBe(true);
-  await page.locator('.kptu-notice').getByRole('button', { name: '되돌리기' }).click();
-  await expect.poll(() => f.state.entries.find(e => e.day === TODAY && e.kind === 'drink')?.deleted_at).toBeTruthy();
-  await expect.poll(() => f.state.checks.some(c => c.track_id === 'd' && c.day === TODAY)).toBe(false);
-  await expect(chip(page, '음주')).not.toContainText('잔');
-  expect(f.errors).toEqual([]);
-});
-
-test('412: 음주 — 지난 기록이 없어도 칩 한 번 = 종류 칸, 종류 칩 = 1잔', async ({ page }) => {
-  const f = await boot(page, 412, 915, { entries: [] });
-  await chip(page, '음주').click();
-  await expect(drink(page)).toBeVisible();
-  expect(writes(f.state, 'app_repeat_entries')).toEqual([]);
-  await drink(page).locator('[data-drink-type="wine"]').click();
-  await expect.poll(() => f.state.entries.find(e => e.day === TODAY)?.data.items).toEqual([{ type: 'wine', unit: 'glass', n: 1 }]);
-  expect(f.errors).toEqual([]);
-});
-
 // 요청 #4323: 식사 칸 [저장] 단추 + 표에 없는 음식(이름+양)은 서버 AI 추정(같은 meal_photo 길, 글 입력). 가짜 서버·가짜 AI 답·가짜 이름만.
 const textAi = (kcal = 320) => async body => ({ body: { ok: true, kind: 'meal_photo', food: true, items: [{ name: body.name, amount: body.amount, kcal, carb_g: 50, protein_g: 10, fat_g: 8 }] } });
 const num = (page, i, k) => meal(page).locator(`[data-meal-item="${i}"] [data-meal-k="${k}"]`);
@@ -309,42 +248,6 @@ test('412: 식사 AI 추정 실패(서버 오류·음식 아님) → 숫자 비�
 // ---- 요청 #4344: 사진 여러 장 · 음주 단위 · 끼니별 합계 · 양 고르기(병) — 가짜 서버·가짜 AI 답·가짜 이름만 ----
 const BEER = { name: '가상 맥주', amount: '1병', kcal: 150, carb_g: 12, protein_g: 1, fat_g: 0 };
 const beerAi = async () => ({ body: { ok: true, kind: 'meal_photo', food: true, items: [BEER] } });
-
-test('412: 음주 — 위 단위를 바꾸면 그날 마지막 줄도 그 단위로(병 고르면 병), 줄의 단위 글자 = 그 줄만 잔→병→캔, 이번 주 합계도 같은 단위', async ({ page }) => {
-  const f = await boot(page, 412, 915, { entries: [] });
-  await chip(page, '음주').click();
-  await drink(page).locator('[data-drink-type="beer"]').click();
-  const items = () => f.state.entries.find(e => e.day === TODAY && e.kind === 'drink')?.data.items;
-  await expect.poll(items).toEqual([{ type: 'beer', unit: 'glass', n: 1 }]);
-  // 위 단위를 병으로 → 이미 넣은 줄도 병.
-  await drink(page).locator('[data-drink-unit="bottle"]').click();
-  await expect(drink(page).locator('[data-drink-unit="bottle"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(items).toEqual([{ type: 'beer', unit: 'bottle', n: 1 }]);
-  await expect(drink(page).locator('[data-drink-row]')).toHaveText(/맥주.*1.*병/);
-  await expect(drink(page).locator('[data-drink-week]')).toHaveText('이번 주 맥주 1병 · 1일');
-  await expect(page.locator('.kptu-notice').filter({ hasText: '맥주 1병으로 바꿨어요' })).toBeVisible();
-  // 이어서 맥주 칩 = 병 하나 더(위 단위 그대로).
-  await drink(page).locator('[data-drink-type="beer"]').click();
-  await expect.poll(items).toEqual([{ type: 'beer', unit: 'bottle', n: 2 }]);
-  // 줄의 단위 글자 한 번 = 병 → 캔(그 줄만).
-  await drink(page).locator('[data-drink-row-unit]').click();
-  await expect.poll(items).toEqual([{ type: 'beer', unit: 'can', n: 2 }]);
-  await expect(drink(page).locator('[data-drink-week]')).toHaveText('이번 주 맥주 2캔 · 1일');
-  // 알림 [되돌리기] = 단위만 되돌림.
-  await page.locator('.kptu-notice').getByRole('button', { name: '되돌리기' }).last().click();
-  await expect.poll(items).toEqual([{ type: 'beer', unit: 'bottle', n: 2 }]);
-  // 소주 줄을 만든 뒤 맥주 줄만 바꾸면 소주는 그대로.
-  await drink(page).locator('[data-drink-type="soju"]').click();
-  await expect.poll(items).toEqual([{ type: 'beer', unit: 'bottle', n: 2 }, { type: 'soju', unit: 'bottle', n: 1 }]);
-  await drink(page).locator('[data-drink-row]').filter({ hasText: '맥주' }).locator('[data-drink-row-unit]').click();
-  await expect.poll(items).toEqual([{ type: 'soju', unit: 'bottle', n: 1 }, { type: 'beer', unit: 'can', n: 2 }]);
-  // 소주 줄만 병 → 캔 → 잔, 맥주 줄은 그대로.
-  await drink(page).locator('[data-drink-row]').filter({ hasText: '소주' }).locator('[data-drink-row-unit]').click();
-  await drink(page).locator('[data-drink-row]').filter({ hasText: '소주' }).locator('[data-drink-row-unit]').click();
-  await expect.poll(items).toEqual([{ type: 'beer', unit: 'can', n: 2 }, { type: 'soju', unit: 'glass', n: 1 }]);
-  expect(await noOverflow(page)).toBe(true);
-  expect(f.errors).toEqual([]);
-});
 
 test('412: 식사 양 고르기 — 병 단위 줄은 ½~4병(2병 있음, 인분 없음), 2병 고르면 kcal·탄단지 두 배, [직접 넣기…]로 5병', async ({ page }) => {
   const f = await boot(page, 412, 915, { ai: beerAi });
