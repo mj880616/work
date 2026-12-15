@@ -25,7 +25,7 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     await expect(c).toHaveText('음주');
     for (const [word, num] of [['조금', 1], ['적당히', 2], ['많이', 3]]) {
       await c.click();
-      await expect(c).toHaveText(`음주 ${word}`);
+      await expect(c).toHaveAttribute('aria-label', `음주 ${word}`);
       await expect(c).toHaveAttribute('data-lv', String(num));
       await expect.poll(() => saved(f, 'd')?.num).toBe(num);
       await expect(line(page).locator('.hrp-field, .hrp-md')).toHaveCount(0); // 잔 수 칸이 열리지 않음
@@ -45,16 +45,16 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
 
   test(`${width}: 시트 달력에서 바꾼 음주 단계가 칩에 같은 말·단계로 보이고, 새로고침 뒤에도 유지`, async ({ page }) => {
     const f = await boot(page, width, height, { checks: [{ track_id: 'd', day: REPEAT_TODAY, num: 3 }] });
-    await expect(chip(page, '음주')).toHaveText('음주 많이');
+    await expect(chip(page, '음주')).toHaveAttribute('aria-label', '음주 많이');
     await page.reload();
     await expect(page.locator('#journalRoot [data-journal-date]')).toHaveCount(7);
-    await expect(chip(page, '음주')).toHaveText('음주 많이');
+    await expect(chip(page, '음주')).toHaveAttribute('aria-label', '음주 많이');
     expect(f.errors).toEqual([]);
   });
 
   test(`${width}: 옛 음주 기록(단계 없음)은 칩에서도 '적당히'로 보이고 다음 한 번 = 많이`, async ({ page }) => {
     const f = await boot(page, width, height, { checks: [{ track_id: 'd', day: REPEAT_TODAY }] });
-    await expect(chip(page, '음주')).toHaveText('음주 적당히');
+    await expect(chip(page, '음주')).toHaveAttribute('aria-label', '음주 적당히');
     await chip(page, '음주').click();
     await expect.poll(() => saved(f, 'd')?.num).toBe(3);
     expect(f.errors).toEqual([]);
@@ -80,14 +80,14 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
   });
 }
 
-test('412: 칩 색은 시트 달력 칸과 같은 토큰(단계가 진할수록 배경이 진함)', async ({ page }) => {
+test('412: 음주 단계는 아이콘 색 진하기로 보인다(조금 < 적당히 < 많이)', async ({ page }) => {
   const f = await boot(page, 412, 915, { checks: [{ track_id: 'd', day: REPEAT_TODAY, num: 1 }] });
-  const bg = () => chip(page, '음주').evaluate(el => getComputedStyle(el).backgroundColor);
-  const b1 = await bg();
+  const ink = () => chip(page, '음주').evaluate(el => ({ ic: getComputedStyle(el.querySelector('svg.hrp-ic')).color, bg: getComputedStyle(el).backgroundColor }));
+  const c1 = await ink();
   await chip(page, '음주').click();
-  const b2 = await bg();
+  const c2 = await ink();
   await chip(page, '음주').click();
-  const b3 = await bg();
-  expect(new Set([b1, b2, b3]).size, '단계마다 배경이 다름').toBe(3);
+  const c3 = await ink();
+  expect(new Set([c1.ic, c2.ic, c3.ic]).size, '단계마다 아이콘 색이 다름').toBe(3);
   expect(f.errors).toEqual([]);
 });
