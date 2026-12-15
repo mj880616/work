@@ -553,9 +553,9 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // FIX-노트폴드목록: 칸 정의는 여기 한 곳(머리 줄·노트 줄이 같은 --nl-grid). 제목 칸은 최소 --ds-col-title-min을 늘 갖고 남는 폭을 받는다.
   // 글이 잘려도 되는 칸(폴더·태그)은 좁은 목록 칸(폴드 펼침 두 칸)에서 저장한 폭·기본 폭보다 shrinkOf(아래)까지 줄어든다(그리드가 제목 최소 폭부터 채움).
   // 숫자 칸(수정일·첨부 등)은 머리 글자가 들어가는 제 폭 그대로. 칸 합이 그래도 넓으면 줄이 넘칠 뿐 제목이 0으로 사라지지 않는다.
-  // NOTECOLS(요청 #4527): 글 칸(폴더·태그·폴더 속성 칸)은 칸 끌기 최소 폭(COL_WIDTH_MIN)까지 줄어든다 — 제목을 넓히면 이 칸들이 끌기로 줄일 수 있는 데까지 줄고
-  // 제목이 그 자리를 받는다(옛 48px·속성 칸 제 폭 그대로는 제목이 '일정 구간'에서 멈췄다). 숫자 칸(수정일·첨부 등)은 머리 글자가 들어가는 제 폭 그대로.
-  const shrinkOf = k => k === 'folder' || k === 'tags' || propColId(k) ? COL_WIDTH_MIN : 0;
+  // NOTECOLS(요청 #4527): 글 칸(폴더·태그)은 칸 끌기 최소 폭(COL_WIDTH_MIN)까지 줄어든다 — 제목을 넓히면 이 칸들이 끌기로 줄일 수 있는 데까지 줄고
+  // 제목이 그 자리를 받는다(옛 48px에서 멈췄다). 숫자 칸(수정일·첨부 등)과 폴더 속성 칸은 정한 폭·제 폭 그대로(속성 칸은 사용자가 끌어 정한 폭이 줄어들지 않게).
+  const shrinkOf = k => k === 'folder' || k === 'tags' ? COL_WIDTH_MIN : 0;
   // NTP-표: 속성 칸 기본 폭은 종류마다 정한 폭(propColWidth — PLT-틀: 나이 표시 날짜는 조금 넓게). 칸 경계를 끌면 그 폴더의 table_view.widths에 화면 종류별로 저장(설계 3-1) — 변수 --nl-w-<속성 id>.
   const propColVar = k => `--nl-w-${propColId(k)}`;
   const colWidthOf = k => { const prop = propColId(k) ? listPropOf(k) : null; return prop ? `var(${propColVar(k)},${propColWidth(prop)}px)` : `var(--nl-w-${k},${LIST_COL_WIDTH[k]}px)`; };

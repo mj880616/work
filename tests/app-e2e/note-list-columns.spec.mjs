@@ -772,8 +772,9 @@ test('PC 1280: 제목 칸은 상한(오른쪽 칸 최소 폭을 남긴 곳)에�
 
 // ---------- NOTECOLS(요청 #4527): 보일 칸 해제가 안 되거나 저절로 다시 켜짐 · 제목 칸이 '일정 구간'에서 멈춤 ----------
 // 원인: 칸을 켜고 끌 때마다 목록(머리 줄의 눈 단추 포함)을 다시 그리는데, 열린 메뉴는 옛 눈 단추를 기준으로 붙들고 있어서
-// 다음 스크롤·폰 주소창 움직임(창 크기 바뀜)에 '기준 사라짐'으로 메뉴가 닫혔다 — 그다음 누름은 메뉴 대신 아래 목록에 떨어졌다.
-const nudge = page => page.evaluate(() => { window.dispatchEvent(new Event('scroll')); window.dispatchEvent(new Event('resize')); window.visualViewport?.dispatchEvent(new Event('resize')); });
+// 다음 보이는 화면 움직임(폰 주소창·확대)에 '기준 사라짐'으로 메뉴가 닫혔다 — 그다음 누름은 메뉴 대신 아래 목록에 떨어졌다.
+// 폰 주소창이 나오고 들어가거나 화면 확대가 바뀌면 보이는 화면(visualViewport)만 움직인다 — 창 스크롤·창 크기 바뀜(바깥 닫기 규칙 C8 ③)과 다르다.
+const nudge = page => page.evaluate(() => { window.visualViewport.dispatchEvent(new Event('resize')); window.visualViewport.dispatchEvent(new Event('scroll')); });
 for (const [width, view] of [[412, 'list'], [884, 'list'], [884, 'folder'], [1280, 'folder'], [1280, 'list']]) {
   test(`${width} [${view === 'list' ? '목록' : '폴더'}]: 선택 칸을 하나씩 모두 끄면 메뉴가 열린 채 모두 꺼지고, 새로 열어도 다시 켜지지 않음`, async ({ page }) => {
     test.setTimeout(90000);
@@ -787,7 +788,7 @@ for (const [width, view] of [[412, 'list'], [884, 'list'], [884, 'folder'], [128
       await expect(item).toHaveAttribute('aria-checked', 'true');
       await item.click();
       await expect(item).toHaveAttribute('aria-checked', 'false');
-      // 폰 주소창·스크롤로 화면이 움직여도 메뉴는 열린 채(다음 칸을 이어서 끌 수 있다), 지금 보이는 눈 단추가 '열림'.
+      // 보이는 화면이 움직여도(폰 주소창·확대) 메뉴는 열린 채(다음 칸을 이어서 끌 수 있다), 지금 보이는 눈 단추가 '열림'.
       await nudge(page); await settle(page); await settle(page);
       await expect(colsMenu(page)).toBeVisible();
       await expect(page.locator('#basketView [data-nl-cols-menu], #basketView [data-nl-ph-cols]').filter({ visible: true })).toHaveAttribute('aria-expanded', 'true');
