@@ -903,3 +903,58 @@ test('CALLNAME call_recheck: 이미 들어온 통화를 연락처 이름으로 �
   assert.ok(!h.calls.logs.some(l=>/김가상/.test(l)));
   assert.ok(!h.calls.rest.some(c=>c.method!=='GET'),'표에 직접 쓰지 않는다(DB 함수만)');
 });
+
+// ---- TGBACK ①(요청 #4524): 과거 백필 메시지는 소식·AI·후보 재료로 가지 않는다 ---------------------------------------------
+
+test('TGBACK ①: backfill 표시 메시지는 서버가 빼서 AI·소식·후보로 가지 않고, 개수만 로그에 남긴다',async()=>{
+  const back=(m)=>({...m,backfill:true});
+  // 전부 백필이면 AI를 부르지 않고 소식 줄도 만들지 않는다(글 없는 묶음과 같은 길).
+  let h=harness();
+  const all=tgBody({messages:tgBody().messages.map(back)});
+  let r=await h.send('telegram',all);
+  assert.equal(r.status,200);
+  assert.equal(h.calls.openai.length,0,'백필 메시지로 AI를 부르지 않는다');
+  assert.equal(h.db.app_feed_items.length,0,'소식 줄이 생기지 않는다');
+  assert.ok(h.calls.logs.some((l)=>JSON.parse(l).code==='telegram_backfill_dropped'&&JSON.parse(l).count===3),'뺀 개수만 로그에 남긴다');
+  assert.ok(!h.calls.logs.join('\n').includes(RAW_MARK),'로그에 원문이 없다');
+  // 섞여 있으면 백필이 아닌 메시지만 AI 재료가 된다.
+  h=harness({openai:[()=>respond(openaiOk([{title:'장소 확인',summary:'장소를 물었다.',refs:['m1'],organization:'',project:''}]))]});
+  const mixed=tgBody();mixed.messages=mixed.messages.map((m,i)=>i===0?back(m):m);
+  r=await h.send('telegram',mixed);
+  assert.equal(r.status,200);assert.equal(h.calls.openai.length,1);
+  const material=h.calls.openai[0].input[1].content;
+  assert.doesNotMatch(material,new RegExp(RAW_MARK),'백필 메시지 글은 AI에 가지 않는다');
+  assert.match(material,/장소는 그대로인가요/);
+  assert.ok(!h.db.app_feed_items.some((row)=>String(row.raw_text||'').includes(RAW_MARK)),'백필 메시지는 소식 원문에도 없다');
+  // false는 평소와 같고, 불(boolean)이 아니면 거절한다.
+  h=harness();
+  r=await h.send('telegram',tgBody({messages:tgBody().messages.map((m)=>({...m,backfill:false}))}));
+  assert.equal(r.status,200);assert.equal(h.calls.openai.length,1);
+  for(const bad of ['true',1,null,{}]){
+    h=harness();r=await h.send('telegram',tgBody({messages:[{...tgBody().messages[0],backfill:bad}]}));
+    assert.equal(r.status,400,JSON.stringify(bad));assert.equal(h.calls.openai.length,0);
+  }
+});
+
+test('TGBACK ①: 가족 방 묶음(family_tg)도 같은 검사 함수라 백필 메시지를 뺀다',async()=>{
+  const {parseFamilyTgBody,parseTelegramBody}=await import('../../supabase/functions/collector-feed/handler.ts');
+  const body={day:TODAY,room_key:'room-fake-2',total:2,messages:[
+    {ref:'1',at:'2026-10-24T00:10:00Z',sender:'A',text:'가상 옛 메시지',backfill:true},
+    {ref:'2',at:'2026-10-24T00:11:00Z',sender:'B',text:'가상 새 메시지'},
+  ]};
+  const fam=parseFamilyTgBody(body,TODAY);
+  assert.deepEqual(fam.messages.map((m)=>m.ref),['2']);
+  const tg=parseTelegramBody({...body,room_label:'가상 업무방'},TODAY);
+  assert.deepEqual(tg.messages.map((m)=>m.ref),['2']);assert.equal(tg.backfillDropped,1);
+});
+
+test('TGBACK ①: 원장 후보·원장 자동 기록은 텔레그램 소식·수집함을 읽지 않는다(통화 소식만, source=eq.call 고정)',()=>{
+  const src=readFileSync(new URL('../../supabase/functions/ai-assist/handler.ts',import.meta.url),'utf8');
+  const from=src.indexOf('async function readLedgerRuns('),to=src.indexOf('async function runLedgerFix(');
+  assert.ok(from>0&&to>from,'원장 후보·자동 기록 구간을 찾는다');
+  const code=src.slice(from,to).replace(/^\s*\/\/.*$/gm,'');
+  assert.doesNotMatch(code,/telegram|app_tg_|tg_archive/i,'원장 재료 구간 코드에 텔레그램 출처가 없다');
+  const feedReads=[...code.matchAll(/app_feed_items\?[^`]*/g)].map((m)=>m[0]);
+  assert.ok(feedReads.length>=1);
+  for(const q of feedReads)assert.match(q,/&source=eq\.call&/,'소식 표는 통화 출처만 읽는다: '+q.slice(0,60));
+});
