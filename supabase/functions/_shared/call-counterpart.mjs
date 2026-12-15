@@ -71,6 +71,7 @@ export function personPart(text) {
 }
 
 // 연락처 이름 나누기. 번호면 {phone:true}. 사람 이름은 마지막 쪽 한글 2~4자 낱말(직책 낱말·소속 낱말은 빼고), 그 앞은 소속 글.
+/** @param {string|null|undefined} raw @param {any[]} [orgs] */
 export function parseContact(raw, orgs = []) {
   const text = clean(raw, 100);
   if (isPhoneLike(text)) return { phone: true, name: "", role: "", orgText: "", org: null };
@@ -91,6 +92,7 @@ export function parseContact(raw, orgs = []) {
 }
 
 // 일정 재료: [{start, end, title, people:[이름]}] 중 통화 시각 ±1시간에 걸친 것만. start·end는 ISO 또는 ms. 시각이 없는 줄은 버린다.
+/** @param {any[]} events @param {number} atMs @returns {any[]} */
 export function calendarNear(events, atMs) {
   if (!Array.isArray(events) || !Number.isFinite(atMs)) return [];
   const lo = atMs - CALENDAR_WINDOW_MS, hi = atMs + CALENDAR_WINDOW_MS;
@@ -118,6 +120,9 @@ const titleHas = (events, name) => events.some((e) => typeof e.title === "string
 
 // analysis: {name, role, unsure} — 분석 본문이 본 상대(unsure = '주체 확인필요: 예' 등). 없으면 null.
 // 돌려주는 값: {name, role, orgText, org, basis, confidence: 'high'|'low'|'none', conflict}
+/**
+ * @param {{contact?: string|null, analysis?: {name?: string, role?: string, unsure?: boolean}|null, calendar?: any[], telegram?: string[], orgs?: any[], atMs?: number}} [input]
+ */
 export function resolveCallCounterpart({ contact = null, analysis = null, calendar = [], telegram = [], orgs = [], atMs = NaN } = {}) {
   const c = parseContact(contact, orgs);
   const a = analysis && typeof analysis === "object" ? { ...personPart(analysis.name), unsure: !!analysis.unsure, role0: clean(analysis.role, 30) } : null;
