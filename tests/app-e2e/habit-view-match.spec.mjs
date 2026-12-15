@@ -76,6 +76,8 @@ for (const [width, mobile] of [[412, true], [884, true], [1280, false]]) for (co
     const all = [], shots = `test-results/habit-view-match/${width}-${theme}`;
     mkdirSync(shots, { recursive: true });
     const one = async (name, anchors) => {
+      // 사용자 결정(12/15)으로 앱에서 뺀 시안 머리 [+ 습관]은 시안 화면에서도 걷어 내고 잰다(건너뛰기만 하면 머리 줄 높이·빈칸 폭이 시안 쪽만 달라진다).
+      if (name === 'cards') await mp.evaluate(() => document.querySelector('#sheet .sheet-head .row-act')?.remove());
       const m = await mp.evaluate(collect, { root: '#sheet', anchor: anchors[0], mock: true });
       const a = await page.evaluate(collect, { root: '[data-repeat-sheet]', anchor: anchors[1], mock: false });
       expect(m.length, `${name}: 비교한 요소 수`).toBeGreaterThan(name === 'cards' ? 400 : name.startsWith('edit') ? 12 : 60); // 빈 비교로 통과하지 않게
