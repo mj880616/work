@@ -35,6 +35,7 @@ import {reportKindOf, reportKindLabel, DEFAULT_KIND} from './report-kinds.mjs';
 import {callAiAssist} from './basket-ai-summary.js';
 import {word} from './brand/brand.mjs';
 import {dayLines, applyDayLines} from './day-lines-model.mjs';
+import {eventsPath, CALENDAR_STATUS_PATH, tasksPath, HOME_TASK_DAYS} from './home-first-reads.mjs';
 
 export const WORK_LINE_MAX = 300;
 export const WORK_LINES_PER_DAY = 50;
@@ -177,7 +178,8 @@ export async function readWeekCalls(start, rt = window.KPTURuntime) {
 // Google Calendar events from the first day (Korea time) up to, not including, the end day — the same google-calendar read
 // as the calendar screen (owner's selected calendars). One read per range.
 async function readEventsBetween(first, end, rt) {
-  const data = await rt.api(`/functions/v1/google-calendar?action=events&timeMin=${encode(dayStartIso(checkDay(first)))}&timeMax=${encode(dayStartIso(checkDay(end)))}`);
+  // SPEED117: 주소는 home-first-reads.mjs 한 곳(앱 시작이 미리 보낸 읽기와 같은 주소여야 받아 쓴다).
+  const data = await rt.api(eventsPath(checkDay(first), checkDay(end)));
   const events = Array.isArray(data?.events) ? data.events : null;
   if (!events || data?.connected === false || data?.needs_reconnect || data?.authorized === false || (data?.warning && !events.length)) throw new Error('calendar');
   return events;
@@ -195,7 +197,7 @@ export const scheduleDays = start => Array.from({length:SCHEDULE_WEEKS * 7}, (_,
 // calendarName, and the list keeps every calendar name (calendarNames) so the screen can tell "no such calendar" from "no event".
 // The list is read with the events; when it cannot be read the whole read fails, so another calendar never slips in.
 const readCalendarStatus = async rt => {
-  const data = await rt.api('/functions/v1/google-calendar?action=status');
+  const data = await rt.api(CALENDAR_STATUS_PATH);
   if (!Array.isArray(data?.calendars) || data?.connected === false || data?.warning) throw new Error('calendar');
   return data;
 };
@@ -218,11 +220,11 @@ export async function readScheduleEvents(start, rt = window.KPTURuntime) {
 // 1..8, capped by the server). An older Edge ignores the field and answers the last 3 days without echoing it, so the days
 // actually covered are the echoed number or, without an echo, DONE_TASK_DAYS (3).
 export const DONE_TASK_DAYS = 3;
-export const DONE_TASK_DAYS_MAX = 8;
+export const DONE_TASK_DAYS_MAX = HOME_TASK_DAYS;
 // The same answer also holds the pending tasks in the server's default range (overdue, and due up to 6 days ahead in Korea
 // time — google-tasks pendingDueWindow; undated ones are not sent): 할 일 예정 uses them, so one read feeds both groups.
 export async function readDoneTasksWindow(rt = window.KPTURuntime, ask = DONE_TASK_DAYS_MAX) {
-  const data = await rt.api(`/functions/v1/google-tasks?action=tasks&completed_days=${ask}`);
+  const data = await rt.api(tasksPath(ask));
   if (!Array.isArray(data?.tasks) || data?.needs_reconnect || data?.error) throw new Error('tasks');
   const echoed = Number(data.completed_days);
   const days = Number.isInteger(echoed) && echoed >= 1 && echoed <= DONE_TASK_DAYS_MAX ? echoed : DONE_TASK_DAYS;
