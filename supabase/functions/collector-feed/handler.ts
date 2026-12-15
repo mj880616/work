@@ -18,6 +18,11 @@
 //   CALL-업무기본: 분석이 '애매'(status 애매)로 본 통화만 서버가 다시 가른다(새 AI 호출 없음). ① 명진이 한 번 고른 상대(app_call_contact_choice, 열쇠 = 작업공간별 SHA-256, 번호·이름 원문 저장 없음)
 //   → 고른 대로 ② 전사 파일 이름의 연락처에 담당조직 이름·약칭이나 업무 꼬리표가 들어 있으면 업무. 둘 다 아니면 '확인할 통화'로 남는다. 개인 판정·개인 번호 목록 통화는 그대로 개인.
 //   저장한 통화마다 열쇠만 별도 표(app_call_contact_ref)에 한 줄 남긴다(옮길 때 선택을 기억하는 재료, 통화 표는 그대로). 연락처 이름·번호는 저장·로그에 쓰지 않는다. DB(migration 20261104200000) 적용 뒤에 배포한다.
+//   CALLNAME(요청 #4503, _shared/call-counterpart.mjs): 상대 이름은 ① 전사 파일 이름의 연락처 이름(사람 이름이 있으면 확정) → ② 몸통 선택 칸 calendar
+//   (통화 ±1시간 일정, 앱 스크립트가 보낼 때)이 한 사람을 가리킬 때 → ③ 분석 이름이 최근 7일 텔레그램 보낸 이 이름 하나와 맞을 때(읽기 전용 DB 함수
+//   app_call_tg_names_near) → ④ 분석 본문 순으로 정한다. 근거 낱말은 넣은 뒤 DB 함수 app_call_counterpart_set으로 남긴다(표 권한 추가 없음, 함수가 없으면 로그만).
+// - POST ?action=call_recheck(CALLNAME): 앱 스크립트 1회용 callFeed_recheckNames가 이미 들어온 통화의 분석 파일만 보낸다. 확신 높은 근거(①~③)가 나올 때만
+//   app_call_counterpart_set으로 근거가 빈 줄 하나를 고친다. 응답은 결과 낱말(updated·kept·absent·skipped)뿐, 하루 상한 RECHECK_DAILY(인스턴스 메모리).
 // - POST ?action=call_skip: 옛 보내기 스크립트가 개인 번호·연락처 목록으로 거른 수(개수만). 새 스크립트는 목록 통화도 ?action=call로 보낸다. 옛 스크립트 호환용으로 남긴다.
 // - POST ?action=telegram: 방 하나·하루치 묶음마다 AI 한 번(공용 모듈 _shared/openai-responses.ts). 실패·형식 틀림이면 아무것도 저장하지 않음.
 //   선택 칸 `senders`(TG-발언자이름 2단계): 라벨별 [{label, key?, name?, self?}] 40명 이하. 형식 검사 뒤 DB 함수 app_tg_senders_upsert(service_role 전용)에 넘겨
@@ -85,7 +90,8 @@ import { aiConfigFrom, callOpenAi, estimateKrw, isIncomplete, outputText, tokenC
 import { FUNCTION_FEATURES, recordAiUsageEvent } from "../_shared/ai-features.mjs";
 import { organizationOptions, projectOptions } from "../ai-assist/library-fill.ts";
 import {
-  CALL_LIMITS, type CallResolve, cleanLine, contactDigest, contactIsWork, contactNorm, contactRaw, kstDay, type OrgRow, parseCall, sourceTxtNameOf,
+  CALL_LIMITS, type CalendarClue, type CallClues, callAtMs, type CallResolve, cleanLine, cluesWanted, contactDigest, contactIsWork, contactNorm, contactRaw,
+  type CounterpartBasis, kstDay, type OrgRow, parseCall, recheckCounterpart, sourceTxtNameOf,
 } from "./call-analysis.ts";
 import { buildContext, CONTEXT_LIMITS, CONTEXT_PEOPLE_FN, CONTEXT_PEOPLE_ROWS } from "./context.ts";
 import {
@@ -161,6 +167,8 @@ const SENDER_NAME_REJECT = /^@|^\+?[\d\s().-]{7,}$/;
 export const SENDERS_FN = "app_tg_senders_upsert";
 // 소급 보내기(action=telegram_senders) 하루 상한. telegram 묶음 상한(DAILY_LIMITS.telegram)과 따로 센다(인스턴스 메모리, context와 같은 방식).
 export const SENDERS_BACKFILL_DAILY = 500;
+// CALLNAME 다시 확정(action=call_recheck) 하루 상한(인스턴스 메모리, 통화 92일치를 한 번 훑을 만큼).
+export const RECHECK_DAILY = 2000;
 export const NAMES_FN = "app_tg_sender_names_for_day";
 // TG-방날짜묶기: 방 정보·하루 요약 DB 함수(migration 20261027010000, service_role 전용).
 export const ROOM_TOUCH_FN = "app_feed_room_touch";
@@ -251,9 +259,28 @@ async function sha256Hex(value: string) {
 
 // ---- 몸통 검사 ------------------------------------------------------------------------------------------------------
 
-type CallInput = { ref: string; analysis_md: string; transcript: string; drive_url: string | null; family: boolean };
+// CALLNAME 선택 칸 calendar: 앱 스크립트가 통화 시각 ±1시간 일정을 보낼 때 [{start, end, title, people:[이름]}] 20개까지.
+// 상대 이름 맞추기에만 쓰고 저장·로그·응답에 남기지 않는다. 틀린 줄은 버리고(통화 저장 우선), 칸 모양 자체가 틀리면 칸을 통째로 버린다.
+export const CALENDAR_CLUES = Object.freeze({ items: 20, title: 200, people: 30, person: 60 });
+export function parseCalendarClues(value: unknown): CalendarClue[] {
+  if (!Array.isArray(value)) return [];
+  const out: CalendarClue[] = [];
+  const iso = (v: unknown) => typeof v === "string" && v.length <= 40 && Number.isFinite(Date.parse(v));
+  for (const e of value.slice(0, CALENDAR_CLUES.items)) {
+    if (!e || typeof e !== "object" || Array.isArray(e)) continue;
+    const r = e as Record<string, unknown>;
+    if (!iso(r.start) || !(r.end === undefined || iso(r.end))) continue;
+    const title = typeof r.title === "string" ? [...r.title].slice(0, CALENDAR_CLUES.title).join("") : "";
+    const people = Array.isArray(r.people)
+      ? r.people.filter((p): p is string => typeof p === "string" && p.length <= CALENDAR_CLUES.person).slice(0, CALENDAR_CLUES.people) : [];
+    out.push({ start: r.start as string, end: (r.end ?? r.start) as string, title, people });
+  }
+  return out;
+}
+
+type CallInput = { ref: string; analysis_md: string; transcript: string; drive_url: string | null; family: boolean; calendar: CalendarClue[] };
 export function parseCallBody(b: Record<string, unknown>): CallInput {
-  if (!exactKeys(b, ["ref", "analysis_md", "transcript"], ["drive_url", "family"])) throw new Fail(400, "INVALID_BODY");
+  if (!exactKeys(b, ["ref", "analysis_md", "transcript"], ["drive_url", "family", "calendar"])) throw new Fail(400, "INVALID_BODY");
   // FAMILY-잊지말기: family는 true만 받는다(없으면 지금과 같음).
   if (b.family !== undefined && b.family !== true) throw new Fail(400, "INVALID_BODY");
   if (typeof b.ref !== "string" || !DRIVE_ID.test(b.ref)) throw new Fail(400, "INVALID_BODY");
@@ -262,7 +289,16 @@ export function parseCallBody(b: Record<string, unknown>): CallInput {
   if (bytes(b.analysis_md) + bytes(b.transcript) > CALL_LIMITS.totalBytes) throw new Fail(413, "BODY_TOO_LARGE");
   const url = b.drive_url ?? null;
   if (url !== null && (typeof url !== "string" || url.length > 500 || !DRIVE_URL.test(url))) throw new Fail(400, "INVALID_BODY");
-  return { ref: b.ref, analysis_md: b.analysis_md, transcript: b.transcript, drive_url: url as string | null, family: b.family === true };
+  return { ref: b.ref, analysis_md: b.analysis_md, transcript: b.transcript, drive_url: url as string | null, family: b.family === true, calendar: parseCalendarClues(b.calendar) };
+}
+
+// CALLNAME ?action=call_recheck: 이미 들어온 통화 한 건의 상대를 다시 확정. 몸통 {ref, analysis_md, calendar?} — 전사본은 받지 않는다.
+type RecheckInput = { ref: string; analysis_md: string; calendar: CalendarClue[] };
+export function parseRecheckBody(b: Record<string, unknown>): RecheckInput {
+  if (!exactKeys(b, ["ref", "analysis_md"], ["calendar"])) throw new Fail(400, "INVALID_BODY");
+  if (typeof b.ref !== "string" || !DRIVE_ID.test(b.ref)) throw new Fail(400, "INVALID_BODY");
+  if (typeof b.analysis_md !== "string" || !b.analysis_md.trim() || bytes(b.analysis_md) > CALL_LIMITS.analysisBytes) throw new Fail(400, "INVALID_BODY");
+  return { ref: b.ref, analysis_md: b.analysis_md, calendar: parseCalendarClues(b.calendar) };
 }
 
 type SkipInput = { day: string; personal: number; short: number };
@@ -424,7 +460,7 @@ type Db = {
   // 쓰기 DB 함수 호출(결과가 jsonb 한 개). 던지지 않고 단계 코드만 돌려준다: 이름·키가 든 오류 본문은 코드 글자(TG_SENDER_*·TGDG_*)만 뽑고 버린다.
   rpcObject: (fn: string, args: Record<string, unknown>) => Promise<{ ok: true; value: Record<string, unknown> } | { ok: false; code: string }>;
   // 값 하나를 돌려주는 읽기 DB 함수. 함수가 없으면(404) "missing", 그 밖의 실패는 503.
-  rpcScalar: (fn: string, args: Record<string, unknown>) => Promise<unknown>;
+  rpcScalar: (fn: string, args: Record<string, unknown>, maxBytes?: number) => Promise<unknown>;
   // TG-수집함찾기 ③: 여러 줄 넣기(겹침 건너뜀). returning이 있으면 새로 들어간 줄 수(그 칸만 돌려받음), 없으면 0. 실패는 503.
   insertIgnore: (table: string, conflict: string, rows: Record<string, unknown>[], returning: string | null) => Promise<number>;
 };
@@ -473,11 +509,11 @@ function makeDb(sb: string, key: string, doFetch: typeof fetch): Db {
       if (!Array.isArray(rows)) throw new Fail(503, "DB_READ_FAILED");
       return { rows: rows as Record<string, unknown>[] };
     },
-    async rpcScalar(fn, args) {
+    async rpcScalar(fn, args, maxBytes = 4096) {
       const r = await send(`rpc/${fn}`, { method: "POST", headers: { ...headers, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(args) });
       if (r.status === 404) { try { await r.body?.cancel(); } catch { /* ignore */ } return "missing"; }
       if (!r.ok) { try { await r.body?.cancel(); } catch { /* ignore */ } throw new Fail(503, "DB_READ_FAILED"); }
-      try { return await readBoundedJson(r, { maxBytes: 4096 }); } catch { throw new Fail(503, "DB_READ_FAILED"); }
+      try { return await readBoundedJson(r, { maxBytes }); } catch { throw new Fail(503, "DB_READ_FAILED"); }
     },
     async insertIgnore(table, conflict, rows, returning) {
       const qs = `on_conflict=${encodeURIComponent(conflict)}${returning ? `&select=${encodeURIComponent(returning)}` : ""}`;
@@ -592,7 +628,34 @@ async function rememberContact(db: Db, ws: string, ref: string, key: string | nu
   } catch { /* 기억만 빠진다 */ }
 }
 
-async function runCall(db: Db, ws: string, input: CallInput, nowMs: number, family: FamilyDeps) {
+// CALLNAME: 일정·텔레그램 재료 모으기. 연락처 이름에 사람 이름이 있으면 읽지 않는다. 텔레그램 이름은 읽기 전용 DB 함수에서만(대화 글 없음).
+// 함수가 아직 없거나(DB 적용 전) 실패하면 빈 목록으로 계속한다(통화 저장 우선). 이름은 로그에 남기지 않는다.
+export const TG_NAMES_FN = "app_call_tg_names_near";
+export const COUNTERPART_SET_FN = "app_call_counterpart_set";
+async function callClues(db: Db, ws: string, analysisMd: string, calendar: CalendarClue[], log: Log): Promise<CallClues> {
+  const want = cluesWanted(analysisMd);
+  const clues: CallClues = { calendar: want.calendar ? calendar : [], telegram: [] };
+  const at = callAtMs(analysisMd);
+  if (!want.telegram || at === null) return clues;
+  try {
+    const res = await db.rpcScalar(TG_NAMES_FN, { p_workspace: ws, p_day: kstDay(at) }, 32 * 1024);
+    if (res === "missing") log("call_tg_people_failed", { stage: "FN_MISSING" });
+    else if (Array.isArray(res)) clues.telegram = res.filter((v): v is string => typeof v === "string" && v.length <= 80).slice(0, 300);
+  } catch { log("call_tg_people_failed", { stage: "READ" }); }
+  return clues;
+}
+// 넣은 줄의 상대 글·근거를 DB 함수로 한 번 채운다(근거 칸은 표 권한이 아니라 이 함수로만 쓴다). 실패해도 줄은 이미 저장됐다.
+async function setCounterpart(db: Db, ws: string, ref: string, counterpart: string | null, basis: CounterpartBasis | null, log: Log) {
+  if (!counterpart || !basis) return null;
+  try {
+    const res = await db.rpcScalar(COUNTERPART_SET_FN, { p_workspace: ws, p_ref: ref, p_counterpart: counterpart, p_basis: basis });
+    if (res === "missing") { log("call_counterpart_set_failed", { stage: "FN_MISSING" }); return null; }
+    return typeof res === "string" ? res : null;
+  } catch { log("call_counterpart_set_failed", { stage: "WRITE" }); return null; }
+}
+
+async function runCall(db: Db, ws: string, input: CallInput & { clues?: CallClues }, nowMs: number, family: FamilyDeps) {
+  const log = family.log;
   const today = kstDay(nowMs);
   await claimBatch(db, ws, today, "call", nowMs);
   // 같은 원본은 업무·개인 두 통화함을 통틀어 한 번만(DB 트리거도 막는다).
@@ -617,6 +680,8 @@ async function runCall(db: Db, ws: string, input: CallInput, nowMs: number, fami
     else if (saved[0]?.choice === "personal") resolve = "personal";
   }
   if (!resolve && contactIsWork(contact, orgs)) resolve = "business";
+  // CALLNAME: 상대 이름 확정 재료(연락처 이름에 사람 이름이 없을 때만): 앱 스크립트가 보낸 일정 + 최근 7일 텔레그램 보낸 이 이름.
+  input = { ...input, clues: await callClues(db, ws, input.analysis_md, input.calendar, log) };
   let parsed = parseCall(input, orgs, nowMs, resolve);
   const inRange = !!parsed.day && parsed.day <= today && parsed.day >= addDays(today, -MAX_PAST_DAYS);
   // 규칙으로 업무가 된 통화의 녹음 날짜가 받는 범위 밖이면 판정 실패로 세지 않고 원래대로 애매로 둔다.
@@ -638,6 +703,7 @@ async function runCall(db: Db, ws: string, input: CallInput, nowMs: number, fami
         source_ref: input.ref, drive_url: input.drive_url, model: box.model, judged_at: box.judged_at,
       });
       if (result === "conflict") return callResult({ duplicate: true });
+      await setCounterpart(db, ws, input.ref, box.counterpart, box.counterpart_basis, log);
       await rememberContact(db, ws, input.ref, contactKey);
       await addDay(db, ws, box.day, "call", { total_count: 1 }, nowMs);
       return callResult({ ...flag, boxed: 1 });
@@ -658,9 +724,22 @@ async function runCall(db: Db, ws: string, input: CallInput, nowMs: number, fami
     model: parsed.model, judged_at: parsed.judged_at,
   });
   if (result === "conflict") return callResult({ duplicate: true });
+  await setCounterpart(db, ws, input.ref, parsed.counterpart, parsed.counterpart_basis, log);
   await rememberContact(db, ws, input.ref, contactKey);
   await addDay(db, ws, day, "call", { total_count: 1, kept_count: 1 }, nowMs);
   return callResult({ kept: 1 });
+}
+
+// CALLNAME ?action=call_recheck: 이미 들어온 통화 한 건. 확신 높은 근거가 있을 때만 DB 함수로 근거가 빈 줄을 한 번 채운다.
+// 응답은 결과 낱말 하나(updated·kept·absent·skipped)뿐, 이름·글은 응답·로그에 없다.
+async function runCallRecheck(db: Db, ws: string, input: RecheckInput, log: Log) {
+  const orgs = await readOrgs(db, ws);
+  const clues = await callClues(db, ws, input.analysis_md, input.calendar, log);
+  const fixed = recheckCounterpart(input.analysis_md, clues, orgs);
+  if (!fixed) return { ok: true, result: "skipped" };
+  const res = await setCounterpart(db, ws, input.ref, fixed.text, fixed.basis, log);
+  if (res === null) throw new Fail(503, "DB_WRITE_FAILED");
+  return { ok: true, result: res === "updated" || res === "kept" || res === "absent" ? res : "kept" };
 }
 
 async function runCallSkip(db: Db, ws: string, input: SkipInput, nowMs: number) {
@@ -1341,6 +1420,7 @@ export function createCollectorFeedHandler(deps: CollectorFeedDeps) {
   const scrapUse = { day: "", n: 0 };
   const familyUse = { day: "", n: 0 };
   const archiveUse = { day: "", n: 0 };
+  const recheckUse = { day: "", n: 0 };
   return async (req: Request): Promise<Response> => {
     if (req.method === "OPTIONS") return new Response(null, { status: 204 });
     if (req.method !== "POST") return json({ ok: false, error: "METHOD_NOT_ALLOWED" }, 405);
@@ -1352,7 +1432,7 @@ export function createCollectorFeedHandler(deps: CollectorFeedDeps) {
       if (!/^https:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(sb) || !key) throw new Fail(500, "SERVER_CONFIG_MISSING");
       let action: string | null = null;
       try { action = new URL(req.url).searchParams.get("action"); } catch { /* ignore */ }
-      if (action !== "call" && action !== "call_skip" && action !== "telegram" && action !== "telegram_senders" && action !== "context" && action !== "scrap" && action !== "family_tg" && action !== "archive") throw new Fail(400, "UNKNOWN_ACTION");
+      if (action !== "call" && action !== "call_skip" && action !== "telegram" && action !== "telegram_senders" && action !== "context" && action !== "scrap" && action !== "family_tg" && action !== "archive" && action !== "call_recheck") throw new Fail(400, "UNKNOWN_ACTION");
       const length = Number(req.headers.get("content-length") || 0);
       if (length > MAX_BODY_BYTES) throw new Fail(413, "BODY_TOO_LARGE");
       let body: unknown;
@@ -1407,6 +1487,16 @@ export function createCollectorFeedHandler(deps: CollectorFeedDeps) {
         if (await isFamilyRoom(adb, aws, ain.room_key, log)) throw new Fail(400, "FAMILY_ROOM");
         const out = await runArchive(adb, aws, ain);
         log("archive_saved", { received: out.received, added: out.added, existing: out.existing, dropped: out.dropped, docs: out.docs });
+        return json(out);
+      }
+      if (action === "call_recheck") {
+        const rin = parseRecheckBody(b);   // 몸통을 먼저 다 검사한 뒤에 센다·DB에 간다
+        if (recheckUse.day !== today) { recheckUse.day = today; recheckUse.n = 0; }
+        if (recheckUse.n >= RECHECK_DAILY) throw new Fail(429, "DAILY_LIMIT");
+        recheckUse.n++;
+        const rdb = makeDb(sb, key, doFetch);
+        const out = await runCallRecheck(rdb, await workspaceId(rdb, "calls"), rin, log);
+        log("call_recheck", { result: out.result });
         return json(out);
       }
       const familyDeps: FamilyDeps = { doFetch, sleep, log, env: deps.env, use: familyUse };
