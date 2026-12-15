@@ -21,6 +21,7 @@ import { bindEdgeBack } from './edge-back-swipe.js';
 import { MORE_LABEL, chevHtml } from './fold-chevron.mjs';
 import { bindFolderPinch } from './folder-pinch.js';
 import { formatSeoulTime, seoulDateKey } from './meeting-time.js';
+import { dateShortLabel } from './date-field.js';
 // MEMO-노트: the [노트] side of the basket tab. Notes are app_notes rows with kind=note (20261017052234), read and
 // written through the existing owner-RLS REST paths in basket-data.js; there is no new save path.
 // This module owns everything drawn into its host: list (search, newest change first) → read → edit. NQ1(2026-12-09 사용자 결정 요청 3950,
@@ -1711,7 +1712,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const fixed = isRecordLineNote(note);
     const main = fixed || !key
       ? `<time class="note-meta-day-text" datetime="${esc(at)}">노트 날짜 ${esc(dayOnly(at))}</time>`
-      : `<span class="note-meta-day-field"><span aria-hidden="true">노트 날짜</span><input type="date" data-note-day value="${esc(key)}" aria-label="노트 날짜"></span>`;
+      : `<span class="note-meta-day-field"><span class="note-meta-day-name" aria-hidden="true">노트 날짜</span><input type="date" data-note-day value="${esc(key)}" aria-label="노트 날짜" style="--date-short-em:${dateShortLabel(key).length * 0.5}em"></span>`;
     return `<span class="note-meta-days" data-note-meta-days>${main}<span class="note-meta-made" data-note-meta-made>만든 날 ${esc(dayOnly(note.created_at))} · 수정한 날 ${esc(dayOnly(note.updated_at))}</span></span>`;
   };
   let daySaving = false;
