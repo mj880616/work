@@ -1174,7 +1174,7 @@ export function scrapAt(value: unknown, nowMs: number): string | null {
 export const TITLE_PEEK_MAX = 5;
 export const TITLE_PEEK_BUDGET_MS = 15000;
 const PEEK_GAP_MS = 2000;
-const PEEK_UA = readerUserAgent("Web2NewsFeed", "1.0", "https://github.com/mj880616/work/blob/main/docs/design/news-clipping.md");
+const PEEK_UA = readerUserAgent("Web2NewsFeed", "1.0", "https://github.com/workonplus/work/blob/main/docs/design/news-clipping.md");
 type PeekRow = { article_id: string | null; url: string; url_key: string };
 type Peeker = (db: Db, ws: string, rows: PeekRow[]) => Promise<void>;
 function makePeeker(doFetch: typeof fetch, sleep: (ms: number) => Promise<void>, log: Log, now: () => number): Peeker {

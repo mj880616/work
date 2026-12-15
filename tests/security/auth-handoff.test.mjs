@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { harness, issue, json, sealedFixture, SUBJECT, OTHER } from './helpers/auth-handoff.mjs';
 
-test('handoff restricts OPTIONS and actual POST to seven exact origins (ORGMOVE1: + workonplus.github.io)', async () => {
-  for (const origin of ['https://desk.bokdoong.com', 'https://work.bokdoong.com', 'https://mj880616.github.io', 'https://workonplus.github.io', 'https://bokdoong.com', 'https://nojoplus.com', 'https://workonplus.com']) {
+test('handoff restricts OPTIONS and actual POST to six exact origins (ORGMOVE2: Pages is workonplus.github.io only)', async () => {
+  for (const origin of ['https://desk.bokdoong.com', 'https://work.bokdoong.com', 'https://workonplus.github.io', 'https://bokdoong.com', 'https://nojoplus.com', 'https://workonplus.com']) {
     const h = harness();
     for (const method of ['OPTIONS', 'POST']) {
       const r = await h.send({ action: 'seal', refresh_token: 'synthetic-refresh' }, { origin, method, auth: true });

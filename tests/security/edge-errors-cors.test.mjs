@@ -33,8 +33,8 @@ test('safeErrorLog records only name, short code and numeric status', () => {
   assert.equal(JSON.stringify(safeErrorLog(Object.assign(new Error('token-abc'), { code: 'x' }))).includes('token-abc'), false);
 });
 
-test('web CORS echoes only the seven owned origins (ORGMOVE1: + workonplus.github.io) and never sends a wildcard', async () => {
-  assert.deepEqual([...WEB2_ORIGINS].sort(), ['https://bokdoong.com', 'https://desk.bokdoong.com', 'https://mj880616.github.io', 'https://nojoplus.com', 'https://work.bokdoong.com', 'https://workonplus.com', 'https://workonplus.github.io']);
+test('web CORS echoes only the six owned origins (ORGMOVE2: Pages is workonplus.github.io only) and never sends a wildcard', async () => {
+  assert.deepEqual([...WEB2_ORIGINS].sort(), ['https://bokdoong.com', 'https://desk.bokdoong.com', 'https://nojoplus.com', 'https://work.bokdoong.com', 'https://workonplus.com', 'https://workonplus.github.io']);
   const h = withWebCors(async req => new Response(req.method === 'OPTIONS' ? 'ok' : '{}', { status: req.method === 'OPTIONS' ? 200 : 401, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization', Vary: 'Accept-Encoding' } }));
   for (const origin of WEB2_ORIGINS) {
     for (const method of ['OPTIONS', 'POST']) {

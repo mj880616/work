@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   prune:
-    if: contains(fromJSON('["mj880616/work","workonplus/work"]'), github.repository) && (github.event_name == 'workflow_dispatch' || vars.LIBRARY_PREV_PRUNE_ENABLED == 'true')
+    if: github.repository == 'workonplus/work' && (github.event_name == 'workflow_dispatch' || vars.LIBRARY_PREV_PRUNE_ENABLED == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

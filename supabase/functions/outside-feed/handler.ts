@@ -48,7 +48,7 @@ export const SECRET_NAME = "OUTSIDE_FEED_CRON_SECRET";
 export const SECRET_MIN_CHARS = 32;
 const FOREIGN_SECRET_HEADERS = ["x-drive-summary-cron-secret", "x-collector-feed-secret", "x-collector-heartbeat-secret"];
 // S68-49: 브라우저 호환 꼴(위장 없음 — _shared/reader-headers.ts). 이름(Web2OutsideFeed)은 robots 이름과 같다.
-export const USER_AGENT = readerUserAgent("Web2OutsideFeed", "1.0", "https://github.com/mj880616/work/blob/main/docs/design/outside-statements.md");
+export const USER_AGENT = readerUserAgent("Web2OutsideFeed", "1.0", "https://github.com/workonplus/work/blob/main/docs/design/outside-statements.md");
 export const ROBOTS_AGENT = "Web2OutsideFeed";
 export const FETCH_MAX_BYTES = 2 * 1024 * 1024;
 export const FETCH_TIMEOUT_MS = 10000;
