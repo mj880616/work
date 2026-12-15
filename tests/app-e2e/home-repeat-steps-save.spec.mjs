@@ -65,8 +65,8 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     await expect.poll(() => stepsOn(f.state, YESTERDAY)?.num).toBe(9100);
     expect(stepsOn(f.state, TODAY).num).toBe(7000);
     await page.locator(`#journalRoot [data-journal-date="${TODAY}"]`).click();
-    await chip(page, '걷기').click();
-    await expect(num).toHaveValue('7000');
+    await expect(num).toHaveValue('7000'); // 열린 칸은 날을 바꾸면 그 날의 값으로 다시 그려진다
+    await expect(field).not.toContainText('10월');
 
     // 같은 부품을 쓰는 다른 숫자 칸(명상 분)도 같다: 오늘 칸에 어제 20분이 따라오지 않는다.
     await chip(page, '명상').click();
