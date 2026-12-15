@@ -54,7 +54,7 @@ test('412: 시트 머리에 [칸 끄기] 없음 — 홈 칸 끄기·켜기는 �
   await line(page).locator('[data-repeat-open]').click();
   const sheet = sheetBox(page);
   await expect(sheet.locator('.hv-sheet-head b')).toHaveText('습관');
-  await expect(sheet.locator('[data-repeat-new]')).toHaveText('+ 습관');
+  await expect(sheet.locator('[data-repeat-new]')).toHaveCount(0); // 사용자 결정(12/15): 카드 목록 머리에 [+ 습관] 없음
   await expect(sheet.locator('[data-repeat-off]')).toHaveCount(0);
   await expect(sheet.getByText('칸 끄기')).toHaveCount(0);
   await page.keyboard.press('Escape');

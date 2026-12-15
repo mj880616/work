@@ -427,7 +427,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     paintSheet();
     const target = !focus ? null : sheet.panel.querySelector(`[data-repeat-card-item="${CSS.escape(focus)}"]`);
     if (target) target.scrollIntoView({block: 'nearest'});
-    (sheet.panel.querySelector('[data-repeat-name]') || target?.querySelector('button') || sheet.panel.querySelector('[data-repeat-new]'))?.focus({preventScroll: true});
+    (sheet.panel.querySelector('[data-repeat-name]') || target?.querySelector('button'))?.focus({preventScroll: true});
   }
   function onSheetInput(e) {
     const d = sheet?.form?.draft; if (!d) return;
@@ -461,7 +461,6 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     if (b.matches('[data-hv-drink]')) { void cycleDrink(b.dataset.repeatTrack, b.dataset.hvDrink); return; }
     if (b.matches('[data-hv-paint]')) { void paintDay(b.dataset.repeatTrack, b.dataset.hvPaint); return; }
     if (b.matches('[data-repeat-month]')) { sheet.month = shiftMonth(sheet.month, +b.dataset.repeatMonth); if (sheet.month < S.from.slice(0, 7)) void load(`${sheet.month}-01`); paintSheet(); return; }
-    if (b.matches('[data-repeat-new]')) { sheet.form = {mode: 'new'}; paintSheet(); sheet.panel.querySelector('[data-repeat-name]')?.focus(); return; }
     if (b.matches('[data-repeat-edit]')) { const t = S.tracks.find(x => x.id === b.dataset.repeatEdit); if (!t) return; sheet.form = {mode: 'edit', id: t.id, draft: editDraft(t)}; sheet.pick = null; paintSheet(); sheet.panel.querySelector('[data-hv-ed-cancel]')?.focus({preventScroll: true}); return; }
     if (b.matches('[data-hv-ed-cancel]')) { const id = sheet.form?.id; sheet.form = null; paintSheet(); sheet.panel.querySelector(`[data-repeat-edit="${CSS.escape(id || '')}"]`)?.focus({preventScroll: true}); return; }
     if (b.matches('[data-hv-ed-save]')) { void saveEdit(); return; }

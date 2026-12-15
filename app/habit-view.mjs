@@ -203,7 +203,7 @@ export function cardHtml(track, H, today) {
   return `<li class="hv-card" data-shape="${sh}" data-repeat-card-item="${esc(track.id)}">${head(track)}<div class="hv-c-body">${v.verdict ? `<div class="hv-verdict">${v.verdict}</div>` : ''}${v.full}</div></li>`;
 }
 // 카드 목록 화면(머리 '습관' + [+ 습관] + 카드들).
-export const listHeadHtml = () => '<div class="hv-sheet-head"><b>습관</b><span class="hv-sp"></span><button type="button" class="hv-row-act" data-repeat-new>+ 습관</button></div>';
+export const listHeadHtml = () => '<div class="hv-sheet-head"><b>습관</b><span class="hv-sp"></span></div>';
 export const cardsHtml = cards => `<ul class="hv-cards">${cards.join('')}</ul>`;
 
 const CAL_TAP = {drink: 'drink', sets: 'paint', read: 'paint'};
