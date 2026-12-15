@@ -9,3 +9,7 @@
 - 종류 색: 달리기=노트, 근력=할 일, 음주=일기, 식사=보관함, 걷기·그 밖=기록(`--ds-kind-*-ink`). 아이콘은 `app/habit-icons.mjs` 한 곳.
 
 앞·뒤 사진: `habit-chip/before-*.png`, `habit-chip/after-*.png`(가짜 자료, 폭 412·1280).
+
+## 덧붙임 — 지금 열린 칩 표시·글자 크기 (HABITCHIPB, 요청 #4527 뒤 폰 412 지적)
+- 칩 글자 = 열린 칸 글자(`--ds-text-meta`). 한 줄 유지가 우선이라 칩은 그대로 두고 열린 칸의 단추를 칩 단계로 맞췄다.
+- 열린 칩은 글자 진하게 + 아래 짧은 줄 + `aria-expanded=true`(`data-open`). 아이콘 색(오늘 했음)과 겹치지 않는다. 다시 누르면 꺼진다. 시험: `tests/app-e2e/habit-chip-open-mark.spec.mjs`.
