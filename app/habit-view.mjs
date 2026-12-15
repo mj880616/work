@@ -231,7 +231,7 @@ export function calHtml(track, H, month, today, picked = '') {
   }
   return x + '</div>';
 }
-const HINT = {drink: '날짜를 누르면 조금 → 적당히 → 많이 → 안 마심', sets: '날짜를 누르면 칠하기 ↔ 지우기', read: '날짜를 누르면 칠하기 ↔ 지우기'};
+const HINT = {drink: '날짜를 누르면 조금 → 적당히 → 많이 → 안 마심', sets: '날짜를 누르면 칠하기 ↔ 지우기', read: '날짜를 누르면 칠하기 ↔ 지우기'}; // ui-words-ok 사용자 확정 시안 글자 그대로('칠하기 ↔ 지우기' 한 짝, docs/design/ui-words.md 습관 시트 행)
 // 세부 화면(한 겹 묶음 data-repeat-item, 모양 없음 display:contents): 머리(‹ 습관 · 이름 · [수정]) + 판단 줄 + 그림(달력만 쓰는 모양은 빼고) + 달 넘기기 + 달력 + 그날 기록 칸(pickHtml).
 export function detailHtml(track, H, {month, today, monthLabel, canNext, picked = '', pickHtml = ''}) {
   const v = habitView(track, H, today), sh = H.kind, calOnly = sh === 'drink' || sh === 'sets' || sh === 'read';

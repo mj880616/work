@@ -601,7 +601,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
       saveFail(`'${t.name}'`, () => void paintDay(id, day));
       return;
     }
-    if (kept) notify(`${+day.slice(5, 7)}/${+day.slice(8)} '${t.name}' 칠한 날을 지웠어요. 적어 둔 기록은 그대로예요.`, {label: `'${t.name}' 지우기`, undo: async () => {
+    if (kept) notify(`${+day.slice(5, 7)}/${+day.slice(8)} '${t.name}' 칠한 날을 뺐어요. 적어 둔 기록은 그대로예요.`, {label: `'${t.name}' 칠한 날 빼기`, undo: async () => {
       const row = await addCheck(id, day, {}, rt); putCheck({...was, ...row, track_id: id, day}); draw(); paintSheet();
       return {silent: true};
     }});
