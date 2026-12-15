@@ -47,7 +47,7 @@ test('412 홈: 칩 글자 크기 = 열린 칸 글자 크기, 칩 5개 한 줄 �
     await chip(page, name).click();
     const field = line(page).locator('[data-repeat-field]');
     await expect(field).toBeVisible();
-    const sizes = await field.evaluate(box => [...box.querySelectorAll('button:not(.icon-btn)')].filter(e => e.offsetParent && (e.textContent.trim() || e.tagName === 'INPUT')).map(e => parseFloat(getComputedStyle(e).fontSize)));
+    const sizes = await field.evaluate(box => [...box.querySelectorAll('button:not(.icon-btn,.ds-seg-btn), input, select')].filter(e => e.offsetParent && (e.textContent.trim() || e.tagName === 'INPUT')).map(e => parseFloat(getComputedStyle(e).fontSize)));
     expect(sizes.length).toBeGreaterThan(0);
     for (const s of sizes) expect(s, `${name} 열린 칸 글자 = 칩 글자`).toBe(chipFs);
     const m = await page.evaluate(() => { const box = document.querySelector('[data-repeat-chips]'), cs = [...box.children]; return { fits: box.scrollWidth <= box.clientWidth, ys: new Set(cs.map(c => Math.round(c.getBoundingClientRect().top))).size, n: cs.length }; });

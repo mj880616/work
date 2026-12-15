@@ -11,5 +11,5 @@
 앞·뒤 사진: `habit-chip/before-*.png`, `habit-chip/after-*.png`(가짜 자료, 폭 412·1280).
 
 ## 덧붙임 — 지금 열린 칩 표시·글자 크기 (HABITCHIPB, 요청 #4527 뒤 폰 412 지적)
-- 칩 글자 = 열린 칸 단추 글자(`--ds-text-button` 13px). 아침·점심은 공용 부품이라 칩을 올렸고, 폰 412에서 5개 한 줄 유지를 시험으로 지킨다.
+- 칩 글자 12px = 열린 칸 입력·`+ 항목`. 13px 칩은 5개 한 줄이 넘쳐 되돌림. 아침·점심(공용 부품 13px)과의 차이는 결정 대기.
 - 열린 칩은 글자 진하게 + 아래 짧은 줄 + `aria-expanded=true`(`data-open`). 아이콘 색(오늘 했음)과 겹치지 않는다. 다시 누르면 꺼진다. 시험: `tests/app-e2e/habit-chip-open-mark.spec.mjs`.
