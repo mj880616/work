@@ -429,3 +429,22 @@ test('요청 4007: 내 말 건수 확인 SQL은 SELECT 한 문장, 숫자만 내
   for(const r of rows) assert.match(r,/^\(select count\(\*\) from /,r);
   assert.equal((code.match(/union all select/g)||[]).length,6);
 });
+
+test('TGBACK ①: 메시지 파일의 backfill 표시는 몸통에 그대로 실리고, 서버 parseTelegramBody가 그 메시지를 뺀다',()=>{
+  const ms=[
+    msg(11,{utc:'2026-10-24T00:30:00Z',sender:'1',extra:{backfill:true}}),
+    msg(12,{utc:'2026-10-24T00:31:00Z',sender:'2'}),
+    msg(13,{utc:'2026-10-24T00:32:00Z',sender:'1',extra:{backfill:'true'}}),
+  ].map((o)=>G.tgFeedParseMessage(o));
+  assert.equal(ms[0].backfill,true);assert.equal(ms[1].backfill,false);assert.equal(ms[2].backfill,false,'불(true)만 백필로 본다');
+  const g=G.tgFeedGroupDay(ms,'2026-10-24');
+  const labeled=G.tgFeedAssignSenders(g.messages);
+  const body=plain(G.tgFeedBuildBody({day:'2026-10-24',roomKey:'-100123',roomLabel:'가상 업무방',total:3,part:1,attempt:1,messages:labeled}));
+  assert.equal(body.messages.find((m)=>m.ref==='11').backfill,true);
+  assert.ok(!('backfill' in body.messages.find((m)=>m.ref==='12')),'백필이 아니면 칸을 넣지 않는다');
+  const input=parseTelegramBody(body,TODAY);
+  assert.deepEqual(input.messages.map((m)=>m.ref),['12','13']);assert.equal(input.backfillDropped,1);
+  // 가족 방 몸통도 메시지를 그대로 넘기므로 서버에서 같은 검사를 받는다.
+  const fam=plain(G.tgFeedFamilyBody(body,[]));
+  assert.equal(fam.messages.find((m)=>m.ref==='11').backfill,true);
+});

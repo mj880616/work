@@ -1931,6 +1931,7 @@ function tgFeedParseMessage(obj, jsonId) {
     id: id, day: callFeedKstDay(ms), at: new Date(ms).toISOString(),
     text: Array.from(text).slice(0, TG_FEED_MAX_CHARS).join(''), hasText: !service && text.length > 0, service: service,
     senderId: sender, senderName: senderName, senderSelf: senderSelf, chatKind: chatKind, replyTo: replyTo, forwarded: !!obj.forwarded,
+    backfill: obj.backfill === true,   // TGBACK ①: 수집기가 과거 구간을 거슬러 채운 메시지. 소식 몸통에 그대로 실어 서버가 뺀다(서버 한 곳에서 판정)
     fileName: file.name, fileKind: file.kind, groupedId: grouped, jsonId: typeof jsonId === 'string' && /^[A-Za-z0-9_-]{10,200}$/.test(jsonId) ? jsonId : '',
   };
 }
@@ -2027,7 +2028,9 @@ function tgFeedAssignSenders(messages) {
   return messages.map(function (m) {
     var key = m.senderId || '?';
     if (!map.hasOwnProperty(key)) map[key] = tgFeedSenderName(n++);
-    return { ref: m.id, at: m.at, sender: map[key], text: m.text, reply_to: m.replyTo, forwarded: m.forwarded };
+    var o = { ref: m.id, at: m.at, sender: map[key], text: m.text, reply_to: m.replyTo, forwarded: m.forwarded };
+    if (m.backfill) o.backfill = true;
+    return o;
   });
 }
 
@@ -2191,12 +2194,13 @@ function tgFeedSplit(messages) {
   return parts;
 }
 
-/** 서버 POST ?action=telegram 몸통(handler.ts parseTelegramBody와 같은 칸). reply_to·forwarded는 값이 있을 때만 넣는다. */
+/** 서버 POST ?action=telegram 몸통(handler.ts parseTelegramBody와 같은 칸). reply_to·forwarded·backfill은 값이 있을 때만 넣는다. */
 function tgFeedBuildBody(input) {
   var msgs = input.messages.map(function (m) {
     var o = { ref: m.ref, at: m.at, sender: m.sender, text: m.text };
     if (m.reply_to) o.reply_to = m.reply_to;
     if (m.forwarded) o.forwarded = true;
+    if (m.backfill) o.backfill = true;   // TGBACK ①: 서버(parseTelegramBody)가 이 메시지를 소식·후보 재료에서 뺀다
     return o;
   });
   var body = { day: input.day, room_key: input.roomKey, room_label: input.roomLabel, total: Math.max(input.total, msgs.length), messages: msgs };
