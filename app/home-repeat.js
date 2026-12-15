@@ -23,6 +23,7 @@ import {SHAPES, CADENCES, WEEKDAY_NAMES, FIELD_KEYS, FIELD_NAMES, NAME_MAX, MEMO
 import {readRepeat, readEntries, createTrack, updateTrack, reshapeTrack, trashTrack, REPEAT_TRASH_KIND, addCheck, removeCheck, setCheckValues} from './repeat-data.js';
 import {createExercise, EXERCISE_SHAPES} from './repeat-exercise.js'; // HAB-운동: 세트·거리 빠른 입력 칸과 시트 추이
 import {createMealDrink, MD_SHAPES} from './repeat-meal.js'; // HAB-식사음주: 식사(사진 AI·음식 찾기)·음주(+1) 칸과 시트 주간 합
+import {habitIconKey, habitIconSvg} from './habit-icons.mjs'; // HABITCHIP A안: 칩 앞 아이콘
 import {openBottomSheet, sheetWide} from './bottom-sheet.js';
 import {placeAnchored, clearAnchored} from './anchored-popup.js';
 import {bindLineHold} from './event-open.js';
@@ -145,8 +146,8 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     const lv = !done ? 0 : drink ? drinkLevelOf(c) : paint ? 3 : 0;
     const press = drink ? '' : ` aria-pressed="${done}"`, exp = t.shape === 'meal' ? ` aria-expanded="${S.field === t.id}"` : '';
     const label = drink ? `${t.name} ${lv ? DRINK_LEVELS[lv] : '안 마심'}` : `${t.name}${done ? ' 했음' : ''}`;
-    const lead = done && !drink ? '<span aria-hidden="true">✓</span>' : '', tail = drink && lv ? ` ${DRINK_LEVELS[lv]}` : '';
-    return `<button type="button" class="ds-chip hrp-chip" data-repeat-chip="${esc(t.id)}" data-shape="${esc(t.shape)}"${lv ? ` data-lv="${lv}"` : ''}${press}${exp} aria-label="${esc(label)}">${lead}${esc(t.name)}${esc(tail)}</button>`;
+    const ik = habitIconKey(t);
+    return `<button type="button" class="ds-chip hrp-chip" data-repeat-chip="${esc(t.id)}" data-shape="${esc(t.shape)}" data-ic="${ik}" data-rec="${done}"${lv ? ` data-lv="${lv}"` : ''}${press}${exp} aria-label="${esc(label)}">${habitIconSvg(ik)}${esc(t.name)}</button>`;
   }
   const hasPanel = t => EXERCISE_SHAPES.has(t.shape) || MD_SHAPES.has(t.shape) || Object.keys(t.fields || {}).length > 0;
   // 기록 칸 글(홈 줄 아래 칸·시트의 날짜 고르기 칸 같은 부품). pickDay가 있으면 시트 칸 — 누름·입력은 그 날짜로 간다.

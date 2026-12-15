@@ -102,6 +102,8 @@
   --ds-weekly-name-bar:var(--kptu-muted);--ds-weekly-name-bar-width:3px;--ds-weekly-name-gap:8px;
   /* PILL-B(요청 #4390·사용자 결정 '습관 구분 왼쪽 막대'): 습관 하나하나 왼쪽 세로 막대(굵기·색·막대와 글 사이)와 식사 창 사진 아래 간격. */
   --ds-habit-bar-width:3px;--ds-habit-bar-color:var(--ds-kind-journal-ink);--ds-habit-bar-gap:var(--ds-gap-pane);--ds-meal-pic-gap:var(--ds-gap-pane);
+  /* HABITCHIP A안(요청 #4484): 홈 습관 줄 칩 앞 아이콘 크기·선 굵기(안 한 칩 = 가는 선, 한 칩 = 굵은 선). */
+  --ds-habit-icon-size:14px;--ds-habit-icon-stroke:1.7;--ds-habit-icon-stroke-on:2;
   --ds-weight-regular:400;--ds-weight-medium:500;
   --ds-line-width:0.5px;--ds-line:var(--kptu-border-strong);
   --ds-radius-box:12px;--ds-radius-control:8px;
