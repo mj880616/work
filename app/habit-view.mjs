@@ -149,14 +149,14 @@ function weekBars(C, {vals, hits, fmtv, cnt}) {
 }
 function dayBars(C, {days, val, goal, unit}) {
   const vals = days.map(val), top = Math.max(goal || 0, ...vals.map(v => v || 0)), cols = `grid-template-columns:repeat(${days.length},minmax(0,1fr))`;
-  return `<div class="hv-bars" style="${cols}">${goal ? `<i class="hv-goal" style="bottom:${goal / top * 100}%"><span>목표 ${k1(goal)}</span></i>` : ''}${days.map((d, i) => { const v = vals[i];
+  return `<div class="hv-bars" style="${cols}">${goal ? `<i class="hv-goal" style="bottom:${goal / top * 100}%" role="img" aria-label="목표 ${k1(goal)}"></i>` : ''}${days.map((d, i) => { const v = vals[i];
     return `<span class="hv-bar${v != null && goal && v >= goal ? ' hv-hit' : ''}${v == null ? ' hv-none' : ''}${d === C.TODAY ? ' hv-today' : ''}" style="height:${v == null ? 0 : v / top * 100}%" title="${md(d)} ${v == null ? '안 적음' : fmt(v) + esc(unit)}"><b>${v == null ? '' : k1(v)}</b></span>`; }).join('')}</div>`
     + `<div class="hv-axis" style="${cols}">${days.map(d => `<span class="${d === C.TODAY ? 'hv-today' : ''}">${WD[wd(d)]}<br>${+d.slice(8)}</span>`).join('')}</div>`;
 }
 function stepWeeks(H, C, goal, unit) { // 최근 5주: 주마다 하루 평균(오늘은 진행 중이라 뺌)
   const ws = C.W8.slice(3), vals = ws.map(w => { const ds = range(w, 7).filter(d => d < C.TODAY && H.STEPS[d] != null); return ds.length ? ds.reduce((a, d) => a + H.STEPS[d], 0) / ds.length : null; });
   const top = Math.max(goal, ...vals.map(v => v || 0)), cols = `grid-template-columns:repeat(${ws.length},minmax(0,1fr))`, L = ws.length - 1;
-  return `<div class="hv-bars" style="${cols}"><i class="hv-goal" style="bottom:${goal / top * 100}%"><span>목표 ${k1(goal)}</span></i>${vals.map((v, i) => `<span class="hv-bar${v != null && v >= goal ? ' hv-hit' : ''}${v == null ? ' hv-none' : ''}${i === L ? ' hv-today' : ''}" style="height:${v == null ? 0 : v / top * 100}%" title="${md(ws[i])}~ 하루 평균 ${v == null ? '기록 없음' : fmt(v) + esc(unit)}"><b>${v == null ? '' : k1(v)}</b></span>`).join('')}</div>`
+  return `<div class="hv-bars" style="${cols}"><i class="hv-goal" style="bottom:${goal / top * 100}%" role="img" aria-label="목표 ${k1(goal)}"></i>${vals.map((v, i) => `<span class="hv-bar${v != null && v >= goal ? ' hv-hit' : ''}${v == null ? ' hv-none' : ''}${i === L ? ' hv-today' : ''}" style="height:${v == null ? 0 : v / top * 100}%" title="${md(ws[i])}~ 하루 평균 ${v == null ? '기록 없음' : fmt(v) + esc(unit)}"><b>${v == null ? '' : k1(v)}</b></span>`).join('')}</div>`
     + `<div class="hv-axis" style="${cols}">${ws.map((w, i) => `<span class="${i === L ? 'hv-today' : ''}">${i === L ? '이번 주' : md(w) + '~'}</span>`).join('')}</div>`;
 }
 function gauge(label, v, g, txt) {

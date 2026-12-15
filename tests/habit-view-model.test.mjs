@@ -82,7 +82,9 @@ test('걸음(숫자 목표): 지난 7일 하루 평균 막대 눈금, 7일 막�
   const v = habitView(t, habitData(t, data({done: Object.keys(checks), checks})), TODAY);
   assert.match(v.verdict, /하루 1만보/); // 12/8~12/14 기록 2날 평균 10,000(오늘 뺌)
   assert.match(v.verdict, /hv-gg-v hv-ok/);
-  assert.equal(count(v.full, /<span>목표 1만<\/span>/g), 2);
+  assert.equal(count(v.full, /class="hv-goal"/g), 2); // 목표 점선은 7일·5주 막대에 하나씩
+  assert.doesNotMatch(v.full, /<span>목표/); // 눈에 보이는 '목표' 글자는 없다(막대 위 숫자와 겹침) — 값은 aria-label로만
+  assert.equal(count(v.full, /aria-label="목표 1만"/g), 2);
   assert.equal(count(v.full, /class="hv-bar[ "]/g), 12); // 7일 + 5주
 });
 
