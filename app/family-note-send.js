@@ -115,13 +115,7 @@ async function dropOne(rt, ws, noteId, line) {
 }
 
 // ── FAMILY-기억알림(시안 docs/design/mockups/family-note-remind.html): 홈 '가족 · 기억할 것' 칸과 [과거 기록으로] ──
-// 기준 노트: 가장 최근에 고친 '잊지 말기' 노트 하나(홈 [노트 열기 ›]·openListNote와 같은 노트, kind 'work'면 업무 노트). 줄과 본 기록(metadata.remind)을 함께 읽는다.
-export async function readRemindNote(rt, kind = 'family') {
-  const ws = wsOf(rt);
-  if (!ws) return null;
-  const rows = await rt.api(`/rest/v1/app_notes?workspace_id=eq.${enc(ws)}&kind=eq.note&metadata->>${listSpec(kind).listKey}=eq.true&select=id,title,doc,raw_text,updated_at,ai_export_allowed,metadata&order=updated_at.desc&limit=1`, {singleFlight: false});
-  return Array.isArray(rows) && rows[0]?.id ? rows[0] : null;
-}
+// 기준 노트 읽기(readRemindNote)는 그 칸을 그리는 family-remind.js에 있다 — 잊지 말기 첫 그림이 이 파일 사슬(노트 폴더·나무 등)을 기다리지 않게(STAB113c).
 // 줄 모으는 노트 하나를 읽고 change(doc) → {doc, ...} | null 로 고쳐 저장한다. 읽은 판(updated_at)일 때만.
 // family: AI 제외 노트에만(saveNoteDoc aiExcluded). work: 일반 노트 그대로(AI 설정을 건드리지 않음).
 // 그사이 바뀌었으면 한 번 다시 읽어 다시 한다. 반환은 change의 결과(null이면 아무것도 안 씀).
