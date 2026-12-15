@@ -10,11 +10,8 @@
 # 칸막이 frame(고유 origin)으로 편집기 부품을 미리 받는데(app/hwp-warm.js), 이 머리글이 없으면 시험에서만 CORS로 막혀 콘솔 오류가 난다.
 #
 # 사용: python3 tests/app-e2e/helpers/static-server.py 8123   (저장소 루트에서 실행, 127.0.0.1에만 연다)
-#       python3 tests/app-e2e/helpers/static-server.py 8125 --speed   (속도 재기용 — 아래 SpeedHandler)
 import functools
-import gzip
 import http.server
-import os
 import sys
 
 
@@ -24,43 +21,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
 
-# SPEED117(요청 #4488): 속도 재기(tests/app-e2e/speed-nav-benchmark.mjs)용 '운영처럼' 모드 — `--speed`를 줄 때만 쓴다(화면 시험은 그대로).
-# 운영(Cloudflare)처럼 글 파일을 gzip으로 줄여 보내고, HTML이 아닌 파일은 브라우저가 다시 묻지 않게(immutable) 한다
-# (운영은 ?v= 번호가 붙은 파일만 1년 immutable — 시험 서버는 번호가 없으니 HTML만 늘 다시 묻는다).
-class SpeedHandler(Handler):
-    def do_GET(self):
-        path = self.translate_path(self.path)
-        if os.path.isdir(path):
-            path = os.path.join(path, 'index.html')
-        if not os.path.isfile(path) or 'gzip' not in (self.headers.get('Accept-Encoding') or ''):
-            return super().do_GET()
-        with open(path, 'rb') as f:
-            body = f.read()
-        ctype = self.guess_type(path)
-        if ctype.startswith('text/') or ctype in ('application/javascript', 'application/json', 'image/svg+xml'):
-            body = gzip.compress(body, 6)
-            encoded = True
-        else:
-            encoded = False
-        self.send_response(200)
-        self.send_header('Content-Type', ctype)
-        self.send_header('Content-Length', str(len(body)))
-        if encoded:
-            self.send_header('Content-Encoding', 'gzip')
-        self.send_header('Cache-Control', 'no-cache' if path.endswith('.html') else 'public, max-age=31536000, immutable')
-        self.end_headers()
-        self.wfile.write(body)
-
-
 class Server(http.server.ThreadingHTTPServer):
     request_queue_size = 256
     daemon_threads = True
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith('--')]
-    port = int(args[0]) if args else 8123
-    handler = functools.partial(SpeedHandler if '--speed' in sys.argv else Handler, directory='.')
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8123
+    handler = functools.partial(Handler, directory='.')
     with Server(('127.0.0.1', port), handler) as httpd:
         httpd.serve_forever()
 

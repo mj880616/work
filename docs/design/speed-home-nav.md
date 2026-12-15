@@ -7,13 +7,13 @@
 - `tests/app-e2e/speed-nav-benchmark.mjs`: 운영 서버에 가지 않는다. 가짜 서버(`helpers/speed-server.mjs`)가 Supabase 주소로 가는 요청을
   시험 안에서 받아 실제와 비슷한 지연 뒤 답한다 — 구글 일정 읽기 1200ms·일정 상태 800ms·구글 할 일 1000ms(구글 600~1500ms 구간),
   다른 서버 함수 300ms, REST·RPC 250ms. 가로채기는 CDP Fetch로 한다(Playwright `page.route`는 브라우저 파일 캐시를 꺼서 '평소 다시 켜기'를 잴 수 없다).
-- 정적 서버는 '운영처럼' 모드(`helpers/static-server.py 8125 --speed`): gzip, HTML이 아닌 파일은 immutable(운영 Cloudflare와 같은 효과).
+- 정적 서버는 '운영처럼' 모드(`helpers/speed-static-server.py 8125`): gzip, HTML이 아닌 파일은 immutable(운영 Cloudflare와 같은 효과).
 - 장면은 '평소 다시 켜기': 앱을 한 번 열어 모든 메뉴를 한 번씩 눌러 둔 뒤(파일 캐시가 참) 앱을 다시 연다(메모리는 빔). 그 뒤
   ① 홈 → 오늘 일정·할 일 줄 보임 ② 아래 메뉴(폰)·왼쪽 메뉴(PC) 각각 처음 누름 / 두 번째 누름 → 그 화면이 보이고 '불러오는 중'(`<kptu-wait>`)이 없을 때까지.
 - 폰 412px은 느린 4G(왕복 150ms, 1.6Mbps)·CPU 4배 느리게, PC 1280px은 그대로.
 - 재는 값: 시간(3회 중앙값), 그 사이 보낸 요청 수(구글·서버 함수·REST), 직렬 단계 수(앞 요청이 끝나야 시작한 요청 줄의 최대 길이 — 서버 요청과 JS 모듈을 따로).
   요청 수·직렬 단계는 기계 빠르기와 상관없이 같은 값이라 시험 판정에 쓴다. 홈 줄은 재는 동안 뒤에서 도는 다른 읽기(데우기 끝 무렵 것)도 함께 센다.
-- 실행: `python3 tests/app-e2e/helpers/static-server.py 8125 --speed &` 뒤 `node tests/app-e2e/speed-nav-benchmark.mjs --runs=3`.
+- 실행: `python3 tests/app-e2e/helpers/speed-static-server.py 8125 &` 뒤 `node tests/app-e2e/speed-nav-benchmark.mjs --runs=3`.
 
 ## 2. 고치기 전 (main a7c506e, 3회 중앙값)
 
