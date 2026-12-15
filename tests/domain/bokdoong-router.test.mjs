@@ -302,7 +302,7 @@ test('workonplus.com keeps authenticated app assets; desk still sends public pag
 test('upstream directory redirects keep the requested hostname', async () => {
   const upstream = new Response(null, {
     status: 301,
-    headers: { Location: 'https://mj880616.github.io/work/about/' }
+    headers: { Location: 'https://workonplus.github.io/work/about/' }
   });
   const { response } = await request('https://work.bokdoong.com/work/about', { upstream });
   assert.equal(response.status, 301);
@@ -454,7 +454,7 @@ test('the freshness value never leaks into redirects shown to the visitor', asyn
   const start = 1_800_000_000_000;
   const upstream = new Response(null, {
     status: 301,
-    headers: { Location: `https://mj880616.github.io/work/app/login/?__fresh=${start / 15000}` }
+    headers: { Location: `https://workonplus.github.io/work/app/login/?__fresh=${start / 15000}` }
   });
   const { response, calls } = await atTime(start, 'https://workonplus.com/work/app/index.html', { upstream });
   assert.match(calls[0].url, /__fresh=/);
@@ -744,7 +744,7 @@ test('Web2 upstream redirects stay on the visited host without the freshness val
   const start = 1_800_000_000_000;
   const upstream = new Response(null, {
     status: 301,
-    headers: { Location: `https://mj880616.github.io/work/app/login/?__fresh=${start / 15000}` }
+    headers: { Location: `https://workonplus.github.io/work/app/login/?__fresh=${start / 15000}` }
   });
   const { response } = await atTime(start, 'https://workonplus.com/work/app/index.html', { upstream });
   assert.equal(response.headers.get('Location'), 'https://workonplus.com/work/app/login/');
@@ -1092,7 +1092,7 @@ test('nojoplus.com favicon, short share address and about pages', async () => {
     assert.equal(calls[0].url, `https://workonplus.github.io${path}`, path);
   }
   const noSlash = await request('https://nojoplus.com/work/about', {
-    upstream: new Response(null, { status: 301, headers: { Location: 'https://mj880616.github.io/work/about/' } })
+    upstream: new Response(null, { status: 301, headers: { Location: 'https://workonplus.github.io/work/about/' } })
   });
   assert.equal(noSlash.response.headers.get('Location'), 'https://nojoplus.com/work/about/');
 });
@@ -1188,7 +1188,7 @@ test('workonplus.com favicon, short share address and about pages', async () => 
     assert.equal(calls[0].url, `https://workonplus.github.io${path}`, path);
   }
   const noSlash = await request('https://workonplus.com/work/about', {
-    upstream: new Response(null, { status: 301, headers: { Location: 'https://mj880616.github.io/work/about/' } })
+    upstream: new Response(null, { status: 301, headers: { Location: 'https://workonplus.github.io/work/about/' } })
   });
   assert.equal(noSlash.response.headers.get('Location'), 'https://workonplus.com/work/about/');
 });
