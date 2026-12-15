@@ -118,15 +118,4 @@ test('412: 달리기 — 거리·시간 두 칸이 맞으면 저장, 페이스�
   expect(f.errors).toEqual([]);
 });
 
-test('412: 시트 — 웨이트 종목별 추이(최고 무게·최고 볼륨)·이번 주 합, 달리기 이번 주 거리·평균 페이스', async ({ page }) => {
-  const f = await boot(page, 412, 915);
-  await line(page).locator('[data-repeat-open]').click();
-  const sheet = page.locator('#repeatSheet[open]');
-  await gotoRepeatDetail(sheet, 'w');
-  await expect(sheet.locator('[data-repeat-item="w"] [data-ex-trend="스쿼트"]')).toContainText('최고 60kg · 최고 볼륨 1,440kg');
-  await expect(sheet.locator('[data-repeat-item="w"] [data-ex-trend="스쿼트"] .hrp-spark i')).toHaveCount(2);
-  await expect(sheet.locator('[data-repeat-item="w"] [data-ex-week]')).toHaveText('이번 주 아직 없음'); // 지난 기록은 지난주(10-01)라 이번 주(10-05~) 합은 없음 — 합 계산은 단위 시험
-  await gotoRepeatDetail(sheet, 'r');
-  await expect(sheet.locator('[data-repeat-item="r"] [data-ex-week]')).toHaveText(`달리기 1회 · 4.00km · 23:10 · 평균 5'48"/km · 가장 긴 4.00km`);
-  expect(f.errors).toEqual([]);
-});
+// HABITAPPLY(확정 시안, 12/15): 세부의 웨이트 종목별 추이·달리기 이번 주 합 줄은 시안 세부(판단 줄 + 그림 + 달력)로 바뀌어 시트에 없다 — 시트 그림은 home-repeat-cards·habit-view-match가 본다.

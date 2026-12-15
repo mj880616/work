@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { repeatServer, repeatTrack as T, repeatEntry as E, gotoRepeatDetail } from './helpers/repeat-server.mjs';
-// 요청 #4314(HABITCARD): 습관 시트 = 습관마다 카드(이번 주·지난주·30일 숫자 + 최근 14일 막대 + 볼 숫자 고르기), 카드를 누르면 세부(달력·지난 날짜 기록).
-// 숫자 목표가 있는 습관은 목표 대비 얼마나 넘었는지·부족한지(%). 계산 자체는 tests/repeat-stats-model.test.mjs. 가짜 서버·가짜 이름만.
+// 요청 #4314(HABITCARD) → HABITAPPLY(확정 시안 가안, 12/15): 습관 시트 = 습관마다 모양에 맞는 카드(식사 표·음주/근력 달력·달리기 막대·체크 칸), 카드를 누르면 세부(달력·지난 날짜 기록).
+// 글 계산은 tests/habit-view-model.test.mjs, 시안과 똑같은지는 habit-view-match.spec.mjs. 가짜 서버·가짜 이름만.
 // 시계 2026-10-06(화) 10:00 KST: 이번 주 10-05~, 지난주 09-28~10-04, 30일 09-07~10-06.
 const line = page => page.locator('#journalRoot [data-journal-repeat]');
 const sheetBox = page => page.locator('#repeatSheet[open], #repeatPanel');
@@ -36,94 +36,85 @@ async function boot(page, width, height, opts = {}) {
 }
 const openSheet = async page => { await line(page).locator('[data-repeat-open]').click(); const s = sheetBox(page); await expect(s).toHaveCount(1); await page.waitForTimeout(250); return s; };
 const card = (sheet, id) => sheet.locator(`[data-repeat-card-item="${id}"]`);
-const period = (sheet, id, p) => card(sheet, id).locator(`[data-repeat-period="${p}"]`);
-const metric = (sheet, id, m) => card(sheet, id).locator(`[data-repeat-metric="${m}"]`);
 const noOverflow = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 const stack = page => page.evaluate(() => Object.keys(history.state || {}).filter(k => /^kptu(BottomSheet|RepeatDetail|RepeatField)$/.test(k)));
 
 for (const [width, height] of [[412, 915], [884, 915], [1280, 900]]) {
-  test(`${width}: 습관마다 카드 — 이번 주·지난주·30일 숫자, 14일 막대, 볼 숫자 칩, 달력은 없음, 쓰기 요청 없음`, async ({ page }) => {
+  test(`${width}: 습관마다 모양에 맞는 카드(확정 시안 가안) — 띠 색은 모양별, 볼 숫자 칩·14일 막대 없음, 쓰기 요청 없음`, async ({ page }) => {
     const f = await boot(page, width, height);
     const sheet = await openSheet(page);
     await expect(sheet.locator('[data-repeat-card-item]')).toHaveCount(6);
     await expect(sheet.locator('[data-repeat-item]')).toHaveCount(0);
-    await expect(sheet.locator('.hrp-cal')).toHaveCount(0); // 달력은 카드에 늘 펼치지 않는다
-    for (const id of ['m', 'r', 'w', 'd', 'b', 'c']) {
-      await expect(card(sheet, id).locator('.hrp-num')).toHaveCount(3);
-      await expect(card(sheet, id).locator('.hrp-bar')).toHaveCount(14);
-      await expect(card(sheet, id).locator('.hrp-bar.is-today')).toHaveCount(1);
-    }
-    // 식사: 하루 평균 열량 + 목표 대비(+0%·−50%·−17%) + 목표 점선
-    await expect(period(sheet, 'm', 'this').locator('.hrp-num-v')).toHaveText('2,000kcal');
-    await expect(period(sheet, 'm', 'this').locator('[data-repeat-gap]')).toHaveText('목표 ±0%');
-    await expect(period(sheet, 'm', 'last').locator('.hrp-num-v')).toHaveText('1,000kcal');
-    await expect(period(sheet, 'm', 'last').locator('[data-repeat-gap]')).toHaveText('목표 −50%');
-    await expect(period(sheet, 'm', 'd30').locator('.hrp-num-v')).toHaveText('1,667kcal');
-    await expect(period(sheet, 'm', 'd30').locator('[data-repeat-gap]')).toHaveText('목표 −17%');
-    await expect(card(sheet, 'm').locator('.hrp-goal')).toHaveCount(1);
-    await expect(card(sheet, 'm').locator('.hrp-goal-note')).toContainText('2,000kcal');
-    // 달리기: 거리 합 / 웨이트: 볼륨 합 / 음주: 잔 수 합 / 체크(숫자 칸): 합
-    await expect(period(sheet, 'r', 'this').locator('.hrp-num-v')).toHaveText('5km');
-    await expect(period(sheet, 'r', 'last').locator('.hrp-num-v')).toHaveText('10km');
-    await expect(period(sheet, 'r', 'd30').locator('.hrp-num-v')).toHaveText('15km');
-    await expect(period(sheet, 'r', 'this').locator('[data-repeat-gap]')).toHaveCount(0); // 목표 없는 습관은 대비 없음
-    await expect(period(sheet, 'w', 'this').locator('.hrp-num-v')).toHaveText('1,000kg');
-    await expect(period(sheet, 'd', 'last').locator('.hrp-num-v')).toHaveText('2잔');
-    await expect(period(sheet, 'd', 'this').locator('.hrp-num-v')).toHaveText('–'); // 기록 없는 기간은 0이 아니라 –
-    await expect(metric(sheet, 'b', 'days')).toHaveAttribute('aria-pressed', 'true');
-    await expect(period(sheet, 'b', 'this').locator('.hrp-num-v')).toHaveText('2일');
-    // 볼 숫자 칩: 모양마다 지표 수, 칩이 하나뿐인 단순 체크는 칩 줄 없음
-    await expect(card(sheet, 'm').locator('[data-repeat-metric]')).toHaveCount(4);
-    await expect(card(sheet, 'r').locator('[data-repeat-metric]')).toHaveCount(3);
-    await expect(card(sheet, 'w').locator('[data-repeat-metric]')).toHaveCount(4);
-    await expect(card(sheet, 'd').locator('[data-repeat-metric]')).toHaveCount(2);
-    await expect(card(sheet, 'b').locator('[data-repeat-metric]')).toHaveCount(2);
-    await expect(card(sheet, 'c').locator('[data-repeat-metric]')).toHaveCount(0);
-    // 폭 안에 들어가고 카드 밖으로 넘치지 않는다
+    await expect(sheet.locator('[data-repeat-metric], .hrp-num, .hrp-bar')).toHaveCount(0); // 옛 카드(숫자 셋·14일 막대·볼 숫자 칩)는 없다
+    await expect(sheet.locator('.hv-sheet-head b')).toHaveText('습관');
+    // 모양별 그림: 식사 = 오늘 4칸 + 7일 표, 음주·근력 = 5주 달력(누르는 칸), 달리기 = 이번 주·지난주 + 8주 막대, 숫자 칸(목표 없음)·체크 = 4주 칸
+    await expect(card(sheet, 'm').locator('.hv-td-i')).toHaveCount(4);
+    await expect(card(sheet, 'm').locator('.hv-td-v').first()).toHaveText('1,800/2,000');
+    await expect(card(sheet, 'm').locator('.hv-mt .hv-rl')).toHaveText(['열량', '단백질']); // 목표가 있는 줄만
+    await expect(card(sheet, 'd').locator('.hv-dcal [data-hv-drink]')).toHaveCount(30);
+    await expect(card(sheet, 'd').locator('[data-hv-drink="2026-10-04"]')).toHaveAttribute('aria-label', '10/4 적당히'); // 단계 없는 옛 기록 = 적당히
+    await expect(card(sheet, 'w').locator('.hv-dcal.hv-wc [data-hv-paint]')).toHaveCount(30);
+    await expect(card(sheet, 'w').locator('.hv-wn')).toHaveText(['0회', '0회', '0회', '0회', '1회']);
+    await expect(card(sheet, 'r').locator('.hv-cmp-v')).toHaveText(['5km', '10km']);
+    await expect(card(sheet, 'r').locator('.hv-bar')).toHaveCount(8);
+    await expect(card(sheet, 'b').locator('.hv-wg .hv-sum')).toHaveCount(4);
+    await expect(card(sheet, 'c').locator('.hv-cmp-v').first()).toHaveText('연속 1일');
+    // 띠 색: 모양마다 다르다(식사·음주·달리기·근력·체크)
+    const bars = await sheet.locator('.hv-card[data-repeat-card-item]').evaluateAll(els => els.map(e => getComputedStyle(e).borderLeftColor));
+    expect(new Set(bars.slice(0, 5)).size).toBe(5);
     expect(await noOverflow(page)).toBe(true);
     const box = await sheet.boundingBox();
     for (const id of ['m', 'r', 'w', 'd', 'b', 'c']) { const b = await card(sheet, id).boundingBox(); expect(b.x).toBeGreaterThanOrEqual(box.x - 1); expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 1); }
+    // 폰 412는 한 줄, 폴드·PC는 두 줄
+    const xs = new Set(await sheet.locator('.hv-card[data-repeat-card-item]').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().x))));
+    expect(xs.size).toBe(width === 412 ? 1 : 2);
     expect(writes(f.state)).toEqual([]);
     expect(f.errors).toEqual([]);
   });
 }
 
-test('412: 볼 숫자 고르기 — 숫자·막대가 바뀌고 쓰기 요청 없음, 초점은 같은 칩에 남음, 시트를 닫았다 열면 처음 숫자', async ({ page }) => {
+test('412: 음주 달력 칸 = 조금 → 적당히 → 많이 → 안 마심(서버 했음 줄 num), 안 마심은 알림 [되돌리기], 옛 잔 수 기록 줄은 그대로', async ({ page }) => {
   const f = await boot(page, 412, 915);
   const sheet = await openSheet(page);
-  const bars = id => card(sheet, id).locator('.hrp-bar').evaluateAll(els => els.map(e => e.style.height));
-  const kcalBars = await bars('m');
-  await metric(sheet, 'm', 'protein_g').click();
-  await expect(metric(sheet, 'm', 'protein_g')).toHaveAttribute('aria-pressed', 'true');
-  await expect(metric(sheet, 'm', 'kcal')).toHaveAttribute('aria-pressed', 'false');
-  await expect(metric(sheet, 'm', 'protein_g')).toBeFocused();
-  await expect(period(sheet, 'm', 'this').locator('.hrp-num-v')).toHaveText('80g');
-  await expect(period(sheet, 'm', 'this').locator('[data-repeat-gap]')).toHaveText('목표 −20%'); // 단백질 하루 목표 100g, 하루 평균 80g
-  await expect(card(sheet, 'm').locator('.hrp-goal-note')).toContainText('100g');
-  expect(await bars('m')).not.toEqual(kcalBars);
-  await metric(sheet, 'm', 'carb_g').click(); // 탄수화물은 목표가 없다 — 숫자만, 목표 점선·대비 없음
-  await expect(period(sheet, 'm', 'this').locator('.hrp-num-v')).toHaveText('200g');
-  await expect(card(sheet, 'm').locator('[data-repeat-gap]')).toHaveCount(0);
-  await expect(card(sheet, 'm').locator('.hrp-goal')).toHaveCount(0);
-  // 달리기: 거리 → 시간 → 횟수
-  await metric(sheet, 'r', 'seconds').click();
-  await expect(period(sheet, 'r', 'this').locator('.hrp-num-v')).toHaveText('25분');
-  await expect(period(sheet, 'r', 'last').locator('.hrp-num-v')).toHaveText('50분');
-  await metric(sheet, 'r', 'count').click();
-  await expect(period(sheet, 'r', 'd30').locator('.hrp-num-v')).toHaveText('2번');
-  // 웨이트: 볼륨 → 최고 무게 → 세트
-  await metric(sheet, 'w', 'maxKg').click();
-  await expect(period(sheet, 'w', 'this').locator('.hrp-num-v')).toHaveText('80kg');
-  await metric(sheet, 'w', 'sets').click();
-  await expect(period(sheet, 'w', 'this').locator('.hrp-num-v')).toHaveText('2세트');
-  // 체크(숫자 칸): 한 날 → 숫자 합
-  await metric(sheet, 'b', 'num').click();
-  await expect(period(sheet, 'b', 'this').locator('.hrp-num-v')).toHaveText('10잔');
-  expect(writes(f.state)).toEqual([]); // 고르기는 서버에 아무것도 쓰지 않는다(화면 메모리뿐)
-  await page.evaluate(() => history.back());
-  await expect(sheetBox(page)).toHaveCount(0);
-  await line(page).locator('[data-repeat-open]').click();
-  await expect(metric(sheetBox(page), 'm', 'kcal')).toHaveAttribute('aria-pressed', 'true');
+  const cell = d => card(sheet, 'd').locator(`[data-hv-drink="${d}"]`);
+  await cell('2026-10-05').click();
+  await expect(cell('2026-10-05')).toHaveAttribute('aria-label', '10/5 조금');
+  await expect(cell('2026-10-05')).toBeFocused();
+  await expect.poll(() => f.state.checks.find(c => c.track_id === 'd' && c.day === '2026-10-05')?.num).toBe(1);
+  await cell('2026-10-05').click();
+  await expect(cell('2026-10-05')).toHaveAttribute('aria-label', '10/5 적당히');
+  await expect.poll(() => f.state.checks.find(c => c.track_id === 'd' && c.day === '2026-10-05')?.num).toBe(2);
+  // 단계 없는 옛 날(10/4, 잔 수 기록 줄 있음) = 적당히 → 많이 → 안 마심
+  await cell('2026-10-04').click();
+  await expect(cell('2026-10-04')).toHaveAttribute('aria-label', '10/4 많이');
+  await cell('2026-10-04').click();
+  await expect(cell('2026-10-04')).toHaveAttribute('aria-label', '10/4 안 마심');
+  await expect.poll(() => f.state.checks.some(c => c.track_id === 'd' && c.day === '2026-10-04')).toBe(false);
+  expect(f.state.entries.filter(e => e.track_id === 'd')).toHaveLength(1); // 옛 기록 줄은 지우지도 바꾸지도 않는다
+  expect(writes(f.state).filter(c => c.path.endsWith('/app_repeat_entries'))).toEqual([]);
+  await page.locator('.kptu-undo-notice [data-undo-action], .kptu-notice-undo').first().click();
+  await expect(cell('2026-10-04')).toHaveAttribute('aria-label', '10/4 많이');
+  await expect.poll(() => f.state.checks.find(c => c.track_id === 'd' && c.day === '2026-10-04')?.num).toBe(3);
+  await expect(card(sheet, 'd').locator('[data-hv-drink="2026-10-07"]')).toHaveCount(0); // 앞날은 누르는 칸이 아니다
+  expect(f.errors).toEqual([]);
+});
+
+test('412: 근력 달력 칸 = 한 날 칠하기 ↔ 지우기(했음 줄), 그 주 횟수·주 n회 채운 주 강조, 무게·횟수 기록 줄은 그대로', async ({ page }) => {
+  const f = await boot(page, 412, 915);
+  const sheet = await openSheet(page);
+  const cell = d => card(sheet, 'w').locator(`[data-hv-paint="${d}"]`);
+  await cell('2026-10-06').click();
+  await expect(cell('2026-10-06')).toHaveAttribute('aria-label', '10/6 함');
+  await cell('2026-10-01').click(); await cell('2026-10-02').click(); await cell('2026-10-03').click();
+  await expect(card(sheet, 'w').locator('.hv-wn').nth(3)).toHaveText('3회');
+  await expect(card(sheet, 'w').locator('.hv-wn').nth(3)).toHaveClass(/hv-hit/);
+  await expect.poll(() => f.state.checks.filter(c => c.track_id === 'w').length).toBe(5);
+  // 무게 기록이 있는 날(10/5)을 지우면 기록 줄은 그대로, 알림 [되돌리기]
+  await cell('2026-10-05').click();
+  await expect(cell('2026-10-05')).toHaveAttribute('aria-label', '10/5 안 함');
+  expect(f.state.entries.filter(e => e.track_id === 'w')).toHaveLength(1);
+  await page.locator('.kptu-undo-notice [data-undo-action], .kptu-notice-undo').first().click();
+  await expect(cell('2026-10-05')).toHaveAttribute('aria-label', '10/5 함');
   expect(f.errors).toEqual([]);
 });
 
@@ -131,10 +122,10 @@ test('412: 카드 → 세부(달력) → 뒤로가기는 카드 목록, 한 번 
   const f = await boot(page, 412, 915);
   const sheet = await openSheet(page);
   expect(await stack(page)).toEqual(['kptuBottomSheet']);
-  await card(sheet, 'm').locator('.hrp-card-open').click();
-  await expect(sheet.locator('[data-repeat-item="m"] .hrp-cal')).toBeVisible();
+  await card(sheet, 'm').locator('[data-repeat-card]').click();
+  await expect(sheet.locator('[data-repeat-item="m"] .hv-cal')).toBeVisible();
   await expect(sheet.locator('[data-repeat-card-item]')).toHaveCount(0);
-  await expect(sheet.locator('.hrp-sh-name')).toHaveText('식사');
+  await expect(sheet.locator('.hv-detail-head .hv-c-name')).toHaveText('식사');
   await expect(sheet.locator('[data-repeat-new]')).toHaveCount(0); // [+ 습관]은 카드 목록에만
   await expect(sheet.locator('[data-repeat-trash]')).toHaveCount(0);
   expect(await stack(page)).toEqual(expect.arrayContaining(['kptuBottomSheet', 'kptuRepeatDetail']));
@@ -148,11 +139,11 @@ test('412: 카드 → 세부(달력) → 뒤로가기는 카드 목록, 한 번 
   await expect(sheetBox(page)).toHaveCount(1);
   expect(await stack(page)).toEqual(['kptuBottomSheet']);
   // 세부의 [‹ 습관] 단추도 같다(브라우저 기록 한 칸을 같이 걷음).
-  await card(sheet, 'r').locator('.hrp-card-open').click();
+  await card(sheet, 'r').locator('[data-repeat-card]').click();
   await expect(sheet.locator('[data-repeat-item="r"]')).toBeVisible();
   await sheet.locator('[data-repeat-detail-back]').click();
   await expect(sheet.locator('[data-repeat-card-item]')).toHaveCount(6);
-  await expect(card(sheet, 'r').locator('.hrp-card-open')).toBeFocused();
+  await expect(card(sheet, 'r').locator('[data-repeat-card]')).toBeFocused();
   await expect.poll(() => stack(page)).toEqual(['kptuBottomSheet']);
   // 한 번 더 뒤로가기 = 시트 닫힘.
   await page.evaluate(() => history.back());
@@ -180,7 +171,7 @@ test('1280: PC 떠 있는 창도 카드 목록 → 세부 → [‹ 습관], 창�
   const sheet = await openSheet(page);
   await expect(sheet.locator('[data-repeat-card-item]')).toHaveCount(6);
   await gotoRepeatDetail(sheet, 'r');
-  await expect(sheet.locator('[data-repeat-item="r"] .hrp-cal')).toBeVisible();
+  await expect(sheet.locator('[data-repeat-item="r"] .hv-cal')).toBeVisible();
   await sheet.locator('[data-repeat-detail-back]').click();
   await expect(sheet.locator('[data-repeat-card-item]')).toHaveCount(6);
   await gotoRepeatDetail(sheet, 'r');
@@ -190,12 +181,13 @@ test('1280: PC 떠 있는 창도 카드 목록 → 세부 → [‹ 습관], 창�
   expect(f.errors).toEqual([]);
 });
 
-test('412: 기록이 없는 습관 카드는 숫자 자리에 – 만, 막대는 비어 있음, 넘침 없음', async ({ page }) => {
-  const f = await boot(page, 412, 915, { tracks: [T('a', '가상 걷기', { shape: 'distance', cadence: 'weekly_n', per_week: 3 }), T('c', '책 읽기', { sort: 1 })], entries: [], checks: [] });
+test('412: 기록이 없는 습관 카드는 제목 줄 + 아직 기록 없음 한 줄(빈 막대·– 칸 없음), 음주·근력은 기록이 없어도 달력(적는 칸), 넘침 없음', async ({ page }) => {
+  const f = await boot(page, 412, 915, { tracks: [T('a', '가상 걷기', { shape: 'distance', cadence: 'weekly_n', per_week: 3 }), T('c', '책 읽기', { sort: 1 }), T('d', '음주', { shape: 'drink', cadence: 'log', sort: 2 })], entries: [], checks: [] });
   const sheet = await openSheet(page);
-  await expect(card(sheet, 'a').locator('.hrp-num-v')).toHaveText(['–', '–', '–']);
-  await expect(card(sheet, 'a').locator('.hrp-bar:not(.is-empty)')).toHaveCount(0);
-  await expect(card(sheet, 'c').locator('.hrp-num-v')).toHaveText(['–', '–', '–']);
+  await expect(card(sheet, 'a').locator('.hv-empty-line')).toHaveText('아직 기록 없음');
+  await expect(card(sheet, 'a').locator('.hv-bar, .hv-cmp')).toHaveCount(0);
+  await expect(card(sheet, 'c').locator('.hv-empty-line')).toHaveText('아직 기록 없음');
+  await expect(card(sheet, 'd').locator('[data-hv-drink]')).toHaveCount(30);
   expect(await noOverflow(page)).toBe(true);
   expect(f.errors).toEqual([]);
 });
@@ -207,5 +199,49 @@ test('412: 습관이 없으면 카드도 없고 [+ 습관]만 — 만들기 창�
   const sheet = sheetBox(page);
   await expect(sheet.locator('[data-repeat-form]')).toBeVisible();
   await expect(sheet.locator('[data-repeat-card-item]')).toHaveCount(0);
+  expect(f.errors).toEqual([]);
+});
+
+// HABITAPPLY(확정 시안 설정 화면): [수정] = 습관별 설정(이름·주 n회 − +·자주·하루 목표) → [저장]은 표 고치기 한 번(모양 그대로), [취소]·‹ 는 세부로.
+test('412: 설정 — 근력 주 n회 − +, 독서 매일 ↔ 주 몇 번, 걸음 하루 목표, 취소는 아무것도 안 바뀜', async ({ page }) => {
+  const f = await boot(page, 412, 915, { tracks: [...TRACKS, T('s', '가상 걸음', { fields: { number_unit: '보', goal: { num: 8000 } }, sort: 6 })] });
+  const sheet = await openSheet(page);
+  const patches = () => f.state.calls.filter(c => c.method === 'PATCH' && c.path.endsWith('/app_repeat_tracks'));
+  const edit = async id => { await gotoRepeatDetail(sheet, id); await sheet.locator(`[data-repeat-edit="${id}"]`).click(); return sheet.locator(`[data-repeat-edit-box="${id}"]`); };
+  // 근력(웨이트) 주 3회 → − 한 번 → 2회 저장
+  let box = await edit('w');
+  await expect(box.locator('.hv-ed-step b')).toHaveText('3');
+  await box.locator('[data-hv-step="-1"]').click();
+  await expect(box.locator('.hv-ed-step b')).toHaveText('2');
+  await expect(box.locator('[data-hv-step="-1"]')).toBeFocused();
+  await box.locator('[data-hv-ed-save]').click();
+  await expect.poll(() => patches().length).toBe(1);
+  expect(patches()[0].body).toMatchObject({ name: '웨이트', cadence: 'weekly_n', per_week: 2 });
+  await expect(sheet.locator('[data-repeat-item="w"] .hv-detail-head .hv-c-name')).toHaveText('웨이트'); // 저장하면 세부로
+  // 독서(책 읽기, 주 3회) → 매일
+  box = await edit('c');
+  await expect(box.locator('[data-hv-cad="weekly_n"]')).toHaveAttribute('aria-pressed', 'true');
+  await box.locator('[data-hv-cad="daily"]').click();
+  await expect(box.locator('.hv-ed-step')).toHaveCount(0);
+  await box.locator('[data-hv-ed-save]').click();
+  await expect.poll(() => patches().length).toBe(2);
+  expect(patches()[1].body).toMatchObject({ cadence: 'daily', per_week: null });
+  // 걸음 하루 목표 8000 → 10000
+  box = await edit('s');
+  await expect(box.locator('[data-hv-f="goal"]')).toHaveValue('8000');
+  await box.locator('[data-hv-f="goal"]').fill('10000');
+  await box.locator('[data-hv-ed-save]').click();
+  await expect.poll(() => patches().length).toBe(3);
+  expect(patches()[2].body.fields).toEqual({ number_unit: '보', goal: { num: 10000 } });
+  // 취소: 아무것도 안 바뀜
+  box = await edit('r');
+  await box.locator('[data-hv-step="1"]').click();
+  await box.locator('[data-hv-f="name"]').fill('가상 이름');
+  await box.locator('.hv-ed-foot [data-hv-ed-cancel]').click();
+  await expect(sheet.locator('[data-repeat-edit-box]')).toHaveCount(0);
+  await expect(sheet.locator('[data-repeat-item="r"] .hv-detail-head .hv-c-name')).toHaveText('달리기');
+  expect(patches()).toHaveLength(3);
+  expect(f.state.calls.filter(c => c.path.endsWith('/rpc/app_repeat_track_reshape'))).toEqual([]);
+  expect(await noOverflow(page)).toBe(true);
   expect(f.errors).toEqual([]);
 });
