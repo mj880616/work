@@ -100,6 +100,9 @@ export function takeNoteMark(noteId){const v=noteMark;if(!v||v.note!==noteId)ret
 // UI-PC메모노트: the PC sidebar's [업데이트]·[노트] under [바구니] open that side of the basket.
 export const requestBasketKind=(kind,rt=window.KPTURuntime)=>put('kind',kind,rt);
 export const takeBasketKindRequest=(rt=window.KPTURuntime)=>take('kind',rt);
+// STAB113c: 정리함 화면이 처음 불릴 때, 다른 화면이 노트 쪽(노트 열기·[노트] 쪽)을 부탁해 두었는지 본다(꺼내지 않음 — 꺼내기는 화면 진입 때 take*).
+const live=(value,rt)=>!!value&&value.scope===scopeOf(rt)&&Date.now()-value.at<REQUEST_MS;
+export const hasNoteSideRequest=(rt=window.KPTURuntime)=>live(requests.notedoc,rt)||(live(requests.kind,rt)&&requests.kind.id==='note');
 export const requestTaskOpen=(id,rt=window.KPTURuntime)=>put('task',id,rt);
 export const takeTaskOpenRequest=(rt=window.KPTURuntime)=>take('task',rt);
 export const basketNoteHref=id=>`./?view=basket&note=${encodeURIComponent(id)}`;

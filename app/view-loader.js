@@ -291,7 +291,10 @@ const warmModules={
   photos:/*static-chain*/['./photos.js'],
   outside:/*static-chain*/['./outside-statements.js','./news-clipping.js'],
   files:/*static-chain*/['./files.js'],
-  reading:/*static-chain*/['./reading.js']
+  reading:/*static-chain*/['./reading.js'],
+  // STAB113c: 정리함의 노트 쪽 묶음(약 140개 파일)은 basket.js가 노트 쪽을 처음 볼 때 불러온다(import()). 메뉴 화면들 뒤, 맨 끝에 받아 둔다.
+  // 이 이름은 화면이 아니라서 '이미 연 화면 건너뛰기'에 걸리지 않는다 — 정리함으로 바로 들어와도 쉬는 틈에 받아 둔다.
+  basketNotes:/*static-chain*/['./basket-notes.js']
 };
 const warmed=new Set();
 function hint(rel,path,as){
