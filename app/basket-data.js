@@ -351,6 +351,10 @@ export async function saveNoteDoc(id, {title, raw_text, markdown, doc, version, 
   if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
   return saved[0];
 }
+// NTB3(요청 4475): 노트 제목만 고친다(본문·태그·판은 그대로 — 편집 중인 노트의 하위 노트 줄에서 그 자리에 고칠 때). 제목의 주인은 그 노트 한 곳.
+export async function renameNoteTitle(id, title, rt = window.KPTURuntime) {
+  return patchKind(id, 'note', {title:validateNoteTitle(String(title ?? '').trim())}, rt);
+}
 // NTR3 기록 노트(조직 노트 — 날짜 줄이 있는 노트): 본문은 서버 함수 하나(app_record_note_save)로 저장한다. 같은 거래에서 조직 기록도
 // 고친다(날짜 줄 글·날짜 칩·상세, 새 줄, 칩을 지운 줄은 휴지통). 제목·자리는 기록을 따르므로 보내지 않는다. 읽은 판(updated_at)이 아니면 서버가 거절(STALE).
 // 태그는 그 뒤 같은 판에서만 고친다(보통 노트와 같은 PATCH). 돌아오는 값은 노트 한 줄(읽기와 같은 칸).

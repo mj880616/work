@@ -591,3 +591,11 @@
 .ed-doc .ed-subnote-mark{flex:0 0 auto;width:1.15em;height:1.15em;background:var(--kptu-muted);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h7'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h7'/%3E%3C/svg%3E") center/contain no-repeat}
 .ed-doc .ed-subnote-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline;text-decoration-color:var(--kptu-border-strong);text-underline-offset:.2em}
 .ed-input .ed-subnote{cursor:default}
+/* NTB3(요청 4475): 편집 중 하위 노트 줄 — 제목 칸(그 자리에서 고침)과 [열기]. 줄 높이·글자는 읽기 줄과 같다. */
+.ed-input .ed-subnote-input{flex:1 1 auto;min-width:0;width:100%;box-sizing:border-box;margin:0;padding:.05em .25em;border:var(--ds-line-width,1px) solid transparent;border-radius:var(--ds-radius-control,8px);background:transparent;color:inherit;font:inherit;line-height:inherit;text-decoration:underline;text-decoration-color:var(--kptu-border-strong);text-underline-offset:.2em;text-overflow:ellipsis}
+.ed-input .ed-subnote-input:hover{border-color:var(--kptu-border-strong)}
+.ed-input .ed-subnote-input:focus{outline:none;border-color:var(--kptu-primary);background:var(--kptu-surface);text-decoration:none}
+.ed-input .ed-subnote-go{cursor:pointer}
+.ed-input .ed-subnote-open{flex:0 0 auto;margin:0;padding:.1em .6em;min-height:var(--ds-field-height);border:var(--ds-line-width,1px) solid var(--kptu-border-strong);border-radius:var(--ds-radius-control,8px);background:transparent;color:var(--kptu-ink);font:inherit;font-size:.85em;cursor:pointer}
+.ed-input .ed-subnote-open:hover,.ed-input .ed-subnote-open:focus-visible{background:var(--kptu-surface-subtle)}
+@media (pointer:coarse){.ed-input .ed-subnote-input,.ed-input .ed-subnote-open{min-height:var(--kptu-touch-target)}}
