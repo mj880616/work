@@ -190,11 +190,15 @@ export function dragByTitle(panel,selector,{edge=8,mouseOnly=false}={}){
 // next frame; when the anchor is gone (removed, hidden, or scrolled fully out of the window) lost() is called instead, and
 // the caller closes the popup. A popup the user dragged (data-anchor-moved) no longer follows the anchor: a scroll leaves it
 // where it is and a resize only keeps it inside the window. Returns stop(), to call when the popup closes.
-export function followAnchor(panel,anchor,{place,lost}){
+// NOTECOLS(요청 #4527): anchor는 함수여도 된다 — 메뉴가 열린 채 화면이 다시 그려져 여는 단추가 새 단추로 바뀌는 곳(노트 '보일 칸'처럼 누를 때마다
+// 목록을 다시 그리는 체크 메뉴)은 지금 단추를 돌려주는 함수를 준다. 옛 단추를 붙들면 다음 스크롤·화면 크기 바뀜에 '기준 사라짐'으로 메뉴가 닫혀,
+// 그다음 누름이 메뉴 대신 그 아래 목록에 떨어졌다.
+export function followAnchor(panel,anchorOf,{place,lost}){
   let frame=0;
   const check=()=>{
     frame=0;
     if(panel.dataset.anchorMoved){place();return;}
+    const anchor=typeof anchorOf==='function'?anchorOf():anchorOf;
     if(!anchorable(anchor)||('isConnected' in anchor&&!anchor.isConnected)){lost();return;}
     const r=anchor.getBoundingClientRect();
     if(!r.width&&!r.height||r.bottom<0||r.top>window.innerHeight||r.right<0||r.left>document.documentElement.clientWidth){lost();return;}

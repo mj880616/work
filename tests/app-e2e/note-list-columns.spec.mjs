@@ -738,7 +738,7 @@ test('PC 1280: 제목 칸 금을 끌면 그만큼 넓어지고 줄·다른 칸·
   expect(Math.abs((await widthOf(page, 'title')) - (t0 + 60))).toBeLessThan(3);
   // 줄의 제목 칸도 같은 폭(머리와 줄이 같은 칸), 폴더 칸은 그대로 읽을 수 있는 폭(최소 48px 이상)
   expect(Math.abs((await rowsBox(page).locator('[data-nx-note="n1"] .basket-title').boundingBox()).width - (t0 + 60))).toBeLessThan(3);
-  expect(await widthOf(page, 'folder')).toBeGreaterThanOrEqual(47);
+  expect(await widthOf(page, 'folder')).toBeGreaterThanOrEqual(39); // NOTECOLS: 글 칸 최소 폭 = 칸 끌기 최소 폭(40)
   expect(await widthOf(page, 'folder')).toBeLessThanOrEqual(f0 + 1);
   await expect.poll(() => Math.abs((stored()?.title ?? 0) - (t0 + 60))).toBeLessThan(3);
   const saved = stored().title;
@@ -759,7 +759,7 @@ test('PC 1280: 제목 칸은 상한(오른쪽 칸 최소 폭을 남긴 곳)에�
   // 가로로 넘치지 않는다(마지막 칸이 머리 줄 안) · 오른쪽 칸 글자가 남는다
   expect(lastRight.x + lastRight.width).toBeLessThanOrEqual(headBox.x + headBox.width + 1);
   expect(wide).toBeGreaterThan(box.width * 0.35);
-  expect(await widthOf(page, 'folder')).toBeGreaterThanOrEqual(47);
+  expect(await widthOf(page, 'folder')).toBeGreaterThanOrEqual(39); // NOTECOLS: 글 칸 최소 폭 = 칸 끌기 최소 폭(40)
   await expect(rowsBox(page).locator('[data-nx-note="n1"] .nl-day')).toBeVisible();
   // 다시 좁히기: 화면 폭의 35%보다 좁게도 정한 대로(하한 40px)
   const narrow = Math.round(box.width * 0.2);
@@ -769,3 +769,56 @@ test('PC 1280: 제목 칸은 상한(오른쪽 칸 최소 폭을 남긴 곳)에�
   expect(g).not.toBeNull();
   expect(s.errors).toEqual([]);
 });
+
+// ---------- NOTECOLS(요청 #4527): 보일 칸 해제가 안 되거나 저절로 다시 켜짐 · 제목 칸이 '일정 구간'에서 멈춤 ----------
+// 원인: 칸을 켜고 끌 때마다 목록(머리 줄의 눈 단추 포함)을 다시 그리는데, 열린 메뉴는 옛 눈 단추를 기준으로 붙들고 있어서
+// 다음 스크롤·폰 주소창 움직임(창 크기 바뀜)에 '기준 사라짐'으로 메뉴가 닫혔다 — 그다음 누름은 메뉴 대신 아래 목록에 떨어졌다.
+const nudge = page => page.evaluate(() => { window.dispatchEvent(new Event('scroll')); window.dispatchEvent(new Event('resize')); window.visualViewport?.dispatchEvent(new Event('resize')); });
+for (const [width, view] of [[412, 'list'], [884, 'list'], [884, 'folder'], [1280, 'folder'], [1280, 'list']]) {
+  test(`${width} [${view === 'list' ? '목록' : '폴더'}]: 선택 칸을 하나씩 모두 끄면 메뉴가 열린 채 모두 꺼지고, 새로 열어도 다시 켜지지 않음`, async ({ page }) => {
+    test.setTimeout(90000);
+    const s = await fixture(page, width, { view });
+    const opener = page.locator('#basketView [data-nl-cols-menu], #basketView [data-nl-ph-cols]').filter({ visible: true });
+    await expect(opener).toHaveCount(1);
+    await opener.click();
+    await expect(colsMenu(page)).toHaveAttribute('aria-label', '보일 칸');
+    for (const key of ['folder', 'tags', 'day', 'clip']) {
+      const item = colsMenu(page).locator(`[data-nl-col-toggle="${key}"]`);
+      await expect(item).toHaveAttribute('aria-checked', 'true');
+      await item.click();
+      await expect(item).toHaveAttribute('aria-checked', 'false');
+      // 폰 주소창·스크롤로 화면이 움직여도 메뉴는 열린 채(다음 칸을 이어서 끌 수 있다), 지금 보이는 눈 단추가 '열림'.
+      await nudge(page); await settle(page); await settle(page);
+      await expect(colsMenu(page)).toBeVisible();
+      await expect(page.locator('#basketView [data-nl-cols-menu], #basketView [data-nl-ph-cols]').filter({ visible: true })).toHaveAttribute('aria-expanded', 'true');
+      await expect(rowsBox(page).locator(`[data-nl-cell="${key}"]`)).toHaveCount(0);
+    }
+    await expect.poll(() => s.server.value?.note_cols ?? null).toEqual([]);
+    await page.keyboard.press('Escape');
+    await page.reload(); await s.show();
+    await expect(rowsBox(page).locator('[data-nx-note="n1"] [data-nl-cell]')).toHaveCount(0);
+    await page.locator('#basketView [data-nl-cols-menu], #basketView [data-nl-ph-cols]').filter({ visible: true }).click();
+    await expect(colsMenu(page).locator('[data-nl-col-toggle][aria-checked="true"]')).toHaveCount(0);
+    expect(s.errors).toEqual([]);
+  });
+}
+for (const [width, view] of [[884, 'folder'], [884, 'list'], [1280, 'list']]) {
+  test(`${width} [${view === 'list' ? '목록' : '폴더'}]: 제목 칸은 다른 칸이 최소 폭(글 칸 40)만 남을 때까지 넓어진다`, async ({ page }) => {
+    const s = await fixture(page, width, { view });
+    const g = await head(page).locator('[data-col-grip="title"]').boundingBox(), y = g.y + g.height / 2;
+    await page.mouse.move(g.x + g.width / 2, y); await page.mouse.down();
+    for (let i = 1; i <= 25; i++) await page.mouse.move(g.x + g.width / 2 + i * 40, y);
+    await page.mouse.up(); await settle(page);
+    const m = await head(page).evaluate(h => { const cs = getComputedStyle(h), w = k => h.querySelector(`[data-nl-col="${k}"]`).getBoundingClientRect().width;
+      return { inner: h.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), gap: parseFloat(cs.columnGap), title: w('title'), folder: w('folder'), tags: w('tags'), day: w('day'), clip: w('clip') }; });
+    expect(Math.round(m.folder)).toBe(40);
+    expect(Math.round(m.tags)).toBe(40);
+    // 제목 = 머리 줄 안쪽 폭 - 다른 칸 최소 폭 - 칸 틈(끝까지 넓힘).
+    expect(Math.abs(m.title - (m.inner - m.folder - m.tags - m.day - m.clip - 4 * m.gap))).toBeLessThan(2);
+    // 줄 제목 칸도 같은 폭(머리와 줄이 같은 그리드).
+    expect(Math.abs((await rowsBox(page).locator('[data-nx-note="n1"] .basket-title').boundingBox()).width - m.title)).toBeLessThan(2);
+    await expect.poll(() => s.server.value?.col_widths?.notes ?? null).not.toBeNull();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    expect(s.errors).toEqual([]);
+  });
+}
