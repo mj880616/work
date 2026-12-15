@@ -72,6 +72,21 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
   });
 }
 
+test('412: 칩 5개가 칩 줄 안에 잘림 없이 한 줄로 다 들어온다(맨 끝 걷기 오른쪽 끝이 줄 안, 글자·높이 유지)', async ({ page }) => {
+  const f = await boot(page, 412, 915);
+  const m = await page.evaluate(() => {
+    const box = document.querySelector('[data-repeat-chips]'), br = box.getBoundingClientRect();
+    const cs = [...box.querySelectorAll('[data-repeat-chip]')].map(c => { const r = c.getBoundingClientRect(); return { right: r.right, h: r.height, fs: getComputedStyle(c).fontSize }; });
+    return { boxRight: br.right, boxW: br.width, scroll: box.scrollWidth, client: box.clientWidth, cs };
+  });
+  console.info('HABITCHIPA 412 칩 줄 폭', m.boxW, '내용', m.scroll, '맨 끝 오른쪽', m.cs[4].right, '줄 오른쪽', m.boxRight);
+  expect(m.cs[4].right, '걷기 칩 오른쪽 끝이 칩 줄 안').toBeLessThanOrEqual(m.boxRight + 0.5);
+  expect(m.scroll, '밀리지 않고 다 들어옴').toBeLessThanOrEqual(m.client);
+  expect(m.cs.every(c => c.h >= 26), '터치 영역(칩 높이) 유지').toBe(true);
+  expect(new Set(m.cs.map(c => c.fs)).size).toBe(1);
+  expect(f.errors).toEqual([]);
+});
+
 test('412: 칩 줄 좌우 밀기 유지 — 좁은 폭에서 넘치면 가로로 밀림(칩 위에서도)', async ({ page }) => {
   const f = await boot(page, 320, 700);
   const m = await page.evaluate(() => { const b = document.querySelector('[data-repeat-chips]'); return { ox: getComputedStyle(b).overflowX, scroll: b.scrollWidth > b.clientWidth }; });
