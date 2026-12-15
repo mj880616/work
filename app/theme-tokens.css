@@ -105,7 +105,7 @@
   /* HABITCHIP A안(요청 #4484): 홈 습관 줄 칩 앞 아이콘 크기·선 굵기(안 한 칩 = 가는 선, 한 칩 = 굵은 선). */
   --ds-habit-icon-size:12px;--ds-habit-icon-stroke:1.7;--ds-habit-icon-stroke-on:2;
   /* HABITCHIPA 고침: 폰 412에서 칩 5개가 한 줄에 들어오도록 아이콘 붙어 넓어진 폭을 되찾는다(글자 크기·칩 높이·터치 영역 유지). */
-  --ds-habit-chip-pad-x:6px;--ds-habit-chip-gap:3px;--ds-habit-chips-gap:2px;
+  --ds-habit-chip-pad-x:5px;--ds-habit-chip-gap:2px;--ds-habit-chips-gap:2px;
   --ds-weight-regular:400;--ds-weight-medium:500;
   --ds-line-width:0.5px;--ds-line:var(--kptu-border-strong);
   --ds-radius-box:12px;--ds-radius-control:8px;

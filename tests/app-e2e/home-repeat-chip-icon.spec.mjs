@@ -80,7 +80,7 @@ test('412: 칩 5개가 칩 줄 안에 잘림 없이 한 줄로 다 들어온다(
     return { boxRight: br.right, boxW: br.width, scroll: box.scrollWidth, client: box.clientWidth, cs };
   });
   console.info('HABITCHIPA 412 칩 줄 폭', m.boxW, '내용', m.scroll, '맨 끝 오른쪽', m.cs[4].right, '줄 오른쪽', m.boxRight);
-  expect(m.cs[4].right, '걷기 칩 오른쪽 끝이 칩 줄 안').toBeLessThanOrEqual(m.boxRight + 0.5);
+  expect(m.cs[4].right, '걷기 칩 오른쪽 끝이 칩 줄 안').toBeLessThanOrEqual(m.boxRight - 6); // 글꼴이 조금 넓은 기기에서도 잘리지 않을 여유 6px 이상
   expect(m.scroll, '밀리지 않고 다 들어옴').toBeLessThanOrEqual(m.client);
   expect(m.cs.every(c => c.h >= 26), '터치 영역(칩 높이) 유지').toBe(true);
   expect(new Set(m.cs.map(c => c.fs)).size).toBe(1);
