@@ -105,6 +105,14 @@
 - 웹 브라우저(앱이 아닌 곳)는 시스템 제스처를 막을 수 없다. 웹 쪽은 `KPTUAndroid` 사용자 에이전트가 있을 때만 알린다(`app/app-gesture.js`).
 - 권한·네트워크·저장 변경 없음.
 
+## 저장소를 옮겨도 앱 새 판 계속 받기 (0.5.55, ORGMOVE1B — 사용자 결정 2026-12-15 '옮기자')
+
+- 저장소가 `mj880616/work` → `workonplus/work`로 옮겨진다. 옮기기 **전에** 이 판을 내놓아, 옮긴 뒤에도 앱이 스스로 새 판을 받게 한다.
+- 새 판 확인(`UpdateCheck`): 새 주인 목록(`UpdateRules.RELEASES_URL_NEW`)을 먼저 묻고, 답이 **404일 때만** 옛 주인 목록을 한 번 더 묻는다(`UpdateRules.releasesNext`). 넘김은 따라가지 않는다(`instanceFollowRedirects = false`). 옮기기 전엔 새 주소 404 → 옛 주소, 옮긴 뒤엔 새 주소에서 바로 끝난다. 403·500 같은 다른 실패는 옛 주소로 가지 않는다.
+- 받기 신뢰 검사(`ShellRules.isTrustedApk`): 정확히 두 접두어(`github.com/workonplus/work/releases/download/phone-app-v`, `github.com/mj880616/work/releases/download/phone-app-v`)만. 비슷한 이름·다른 주인·다른 저장소는 거절(JVM 시험 `ShellRulesTest`·`UpdateRulesTest`).
+- 앱 안 주소(`INTERNAL_HOSTS`)에 `workonplus.github.io`를 `mj880616.github.io`와 같은 짝으로 더했다(웹 쪽 허용 출처와 같음).
+- 권한·저장 변경 없음.
+
 ## 잠깐 다른 앱에 다녀와도 앱 새 판 설치로 닫히지 않기 (0.5.54, UPDKEEP — 사용자 결정 2026-12-15)
 
 - 받아 둔 앱 새 판(APK)은 앱이 뒤에 **30분**(전에는 10분) 머문 뒤에야 설치한다(`UpdateRules.BACKGROUND_DELAY_MIN`, JVM 시험 `UpdateRulesTest`). 웹 화면이 새 판으로 저절로 바뀌는 기준(`app/version-notice.js` `AWAY_SWAP_MS`, 30분 이상 떠났다 돌아왔을 때만)과 같다. [지금 업데이트]는 그대로 바로 설치.

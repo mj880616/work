@@ -220,4 +220,56 @@ class UpdateRulesTest {
         assertEquals("market://details?id=com.workonplus.app", UpdateRules.storeUri("com.workonplus.app"))
         assertEquals("https://play.google.com/store/apps/details?id=com.workonplus.app", UpdateRules.storeWebUrl("com.workonplus.app"))
     }
+
+    // ── ORGMOVE1B: 저장소 옮기기 전·뒤 모두 새 판 찾기(사용자 결정 2026-12-15) ──
+
+    @Test fun 릴리스_목록은_새_주인_먼저_옛_주인은_404_뒤_한_번만() {
+        assertEquals(
+            listOf(
+                "https://api.github.com/repos/workonplus/work/releases?per_page=50",
+                "https://api.github.com/repos/mj880616/work/releases?per_page=50",
+            ),
+            UpdateRules.RELEASES_URLS,
+        )
+        // 옮기기 전: 새 주소 404 → 옛 주소 한 번.
+        assertEquals(1, UpdateRules.releasesNext(0, 404))
+        // 옛 주소도 404면 더 묻지 않는다(한 번만).
+        assertNull(UpdateRules.releasesNext(1, 404))
+        // 404가 아닌 실패·넘김은 옛 주소로 가지 않는다(넘김은 따라가지 않음).
+        for (status in listOf(200, 301, 302, 307, 403, 429, 500, 503)) assertNull("$status", UpdateRules.releasesNext(0, status))
+        assertNull(UpdateRules.releasesNext(2, 404))
+    }
+
+    @Test fun 릴리스_고르기_두_주인_자산을_받고_다른_주인은_거절() {
+        val newBase = "https://github.com/workonplus/work/releases/download/phone-app-v"
+        val json = "[" + listOf(
+            releaseJson("phone-app-v0.5.55", newBase + "0.5.55/web2-phone-0.5.55.apk"),
+            releaseJson("phone-app-v0.6.0", "https://github.com/workonplus2/work/releases/download/phone-app-v0.6.0/web2-phone-0.6.0.apk"),
+            releaseJson("phone-app-v0.7.0", "https://github.com/someone/work/releases/download/phone-app-v0.7.0/web2-phone-0.7.0.apk"),
+        ).joinToString(",") + "]"
+        val picked = UpdateRules.pick(json, "0.5.54")
+        assertNotNull(picked)
+        assertEquals("0.5.55", picked!!.version)
+        assertEquals(newBase + "0.5.55/web2-phone-0.5.55.apk", picked.url)
+        // 옛 주인 자산도 그대로 받는다(옮기기 전).
+        val old = UpdateRules.pick("[" + releaseJson("phone-app-v0.5.55", base + "0.5.55/web2-phone-0.5.55.apk") + "]", "0.5.54")
+        assertEquals(base + "0.5.55/web2-phone-0.5.55.apk", old?.url)
+    }
+
+    @Test fun 새_주인_자산의_넘김도_파일_저장소와_같은_주소만() {
+        val r = Release("0.5.55", "https://github.com/workonplus/work/releases/download/phone-app-v0.5.55/web2-phone-0.5.55.apk", 100, null)
+        assertTrue(UpdateRules.firstHopOk(r))
+        val cdn = "https://release-assets.githubusercontent.com/x?sig=1"
+        assertEquals(cdn, UpdateRules.nextHop(r.url, cdn, r))
+        assertNull(UpdateRules.nextHop(r.url, "https://github.com/mj880616/work/releases/download/phone-app-v0.5.55/web2-phone-0.5.55.apk", r))
+        assertNull(UpdateRules.nextHop(r.url, "https://evil.example/a.apk", r))
+    }
+
+    @Test fun 릴리스_목록_확인은_넘김을_따라가지_않고_정해진_두_주소만() {
+        val src = File("src/main/java/kr/or/kptu/work/UpdateCheck.kt").readText()
+        assertTrue(src.contains("instanceFollowRedirects = false"))
+        assertTrue(src.contains("UpdateRules.RELEASES_URLS[index]"))
+        assertTrue(src.contains("UpdateRules.releasesNext(index, status)"))
+        assertFalse(src.contains("RELEASES_URL_OLD"))
+    }
 }

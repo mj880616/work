@@ -167,7 +167,6 @@ button{font:inherit;color:inherit;white-space:nowrap}
 .bar.today{outline:1px dashed var(--hc-ink);outline-offset:1px}
 .bar b{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:9.5px;font-weight:400;color:var(--kptu-muted);white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.3}
 .goal{position:absolute;left:0;right:0;border-top:1px dashed var(--kptu-muted);pointer-events:none}
-.goal span{position:absolute;right:0;top:-13px;font-size:9.5px;color:var(--kptu-muted);background:var(--kptu-surface);padding:0 2px}
 .axis{display:grid;gap:3px;font-size:var(--ds-tab-text);color:var(--kptu-faint);text-align:center;font-variant-numeric:tabular-nums;line-height:1.25}
 .axis .today{color:var(--kptu-ink);font-weight:var(--ds-weight-strong)}
 .axis.cnt{color:var(--kptu-muted);margin-top:2px}
@@ -427,7 +426,7 @@ function weekBars({vals, hits, unit, fmtv, cur, cnt}) {
 function dayBars({days, val, goal}) {
   const vals = days.map(val), top = Math.max(goal || 0, ...vals.map(v => v || 0));
   const cols = `grid-template-columns:repeat(${days.length},minmax(0,1fr))`;
-  return `<div class="bars" style="${cols}">${goal ? `<i class="goal" style="bottom:${goal/top*100}%"><span>목표 ${k1(goal)}</span></i>` : ''}${days.map((d,i) => { const v = vals[i];
+  return `<div class="bars" style="${cols}">${goal ? `<i class="goal" style="bottom:${goal/top*100}%" role="img" aria-label="목표 ${k1(goal)}"></i>` : ''}${days.map((d,i) => { const v = vals[i];
     return `<span class="bar${v!=null&&goal&&v>=goal?' hit':''}${v==null?' none':''}${d===TODAY?' today':''}" style="height:${v==null?0:v/top*100}%" title="${md(d)} ${v==null?'안 적음':fmt(v)+'보'}"><b>${v==null?'':k1(v)}</b></span>`; }).join('')}</div>`
    + `<div class="axis" style="${cols}">${days.map(d => `<span class="${d===TODAY?'today':''}">${WD[wd(d)]}<br>${+d.slice(8)}</span>`).join('')}</div>`;
 }
@@ -435,7 +434,7 @@ const dots = (n, per) => `<span class="dots" aria-label="${n}/${per}">${Array.fr
 function stepWeeks(goal) { // 최근 5주: 주마다 하루 평균 걸음(오늘은 진행 중이라 뺌)
   const ws = W8.slice(3), vals = ws.map(w => { const ds = range(w,7).filter(d => d < TODAY && STEPS[d] != null); return ds.length ? ds.reduce((a,d)=>a+STEPS[d],0)/ds.length : null; });
   const top = Math.max(goal, ...vals.map(v => v || 0)), cols = `grid-template-columns:repeat(${ws.length},minmax(0,1fr))`, L = ws.length - 1;
-  return `<div class="bars" style="${cols}"><i class="goal" style="bottom:${goal/top*100}%"><span>목표 ${k1(goal)}</span></i>${vals.map((v,i) => `<span class="bar${v!=null&&v>=goal?' hit':''}${v==null?' none':''}${i===L?' today':''}" style="height:${v==null?0:v/top*100}%" title="${md(ws[i])}~ 하루 평균 ${v==null?'기록 없음':fmt(v)+'보'}"><b>${v==null?'':k1(v)}</b></span>`).join('')}</div>`
+  return `<div class="bars" style="${cols}"><i class="goal" style="bottom:${goal/top*100}%" role="img" aria-label="목표 ${k1(goal)}"></i>${vals.map((v,i) => `<span class="bar${v!=null&&v>=goal?' hit':''}${v==null?' none':''}${i===L?' today':''}" style="height:${v==null?0:v/top*100}%" title="${md(ws[i])}~ 하루 평균 ${v==null?'기록 없음':fmt(v)+'보'}"><b>${v==null?'':k1(v)}</b></span>`).join('')}</div>`
    + `<div class="axis" style="${cols}">${ws.map((w,i) => `<span class="${i===L?'today':''}">${i===L?'이번 주':md(w)+'~'}</span>`).join('')}</div>`;
 }
 function streak(set) { let d = set.has(TODAY) ? TODAY : add(TODAY,-1), n = 0; while (set.has(d)) { n++; d = add(d,-1); } return n; }
