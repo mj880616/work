@@ -8,8 +8,7 @@ const ANON = Deno.env.get('SUPABASE_ANON_KEY') || '';
 const ORIGINS = new Set([
   'https://desk.bokdoong.com',
   'https://work.bokdoong.com',
-  'https://mj880616.github.io',
-  // ORGMOVE1: 저장소 단체 이전 뒤 Pages 주소(정확한 출처 하나). 옛 주소는 정리 PR(ORGMOVE2)까지 둔다.
+  // Pages 주소(저장소 단체 이전 뒤, 정확한 출처 하나).
   'https://workonplus.github.io',
   'https://bokdoong.com',
   // DOMAIN-nojoplus 1단계: 새 Web2 주소. 정확한 출처 하나만 더한다(www·하위 주소 없음).

@@ -5,13 +5,8 @@
 // 사용자 화면은 이 함수를 부르지 않는다(읽기는 DB 함수 app_release_notes_read가 운영자만). verify_jwt=false(GitHub 토큰은 Supabase JWT가 아님).
 export const ISSUER = 'https://token.actions.githubusercontent.com';
 export const AUDIENCE = 'web2-release-notes-sync';
-export const REPOSITORY = 'mj880616/work';
-export const WORKFLOW_REF = 'mj880616/work/.github/workflows/pages-deploy.yml@refs/heads/main';
-// ORGMOVE1: 저장소를 단체 계정으로 옮기는 동안 정확히 이 두 저장소만 받는다. 저장소와 workflow 파일은 짝으로 맞아야 한다
-// (한 저장소의 토큰이 다른 저장소의 workflow 이름을 대지 못함). 옛 값은 정리 PR(ORGMOVE2)에서 뺀다.
-export const REPOSITORY_NEW = 'workonplus/work';
-export const WORKFLOW_REF_NEW = 'workonplus/work/.github/workflows/pages-deploy.yml@refs/heads/main';
-export const ALLOWED_WORKFLOWS = Object.freeze({[REPOSITORY]: WORKFLOW_REF, [REPOSITORY_NEW]: WORKFLOW_REF_NEW});
+export const REPOSITORY = 'workonplus/work';
+export const WORKFLOW_REF = 'workonplus/work/.github/workflows/pages-deploy.yml@refs/heads/main';
 export const BODY_MAX = 8_000_000;
 const JWKS_URL = `${ISSUER}/.well-known/jwks`;
 
@@ -30,10 +25,9 @@ export function claimProblem(claims, now = Date.now() / 1000) {
   if (!aud.includes(AUDIENCE)) return 'aud';
   if (typeof claims.exp !== 'number' || claims.exp < now - 30) return 'exp';
   if (typeof claims.nbf === 'number' && claims.nbf > now + 60) return 'nbf';
-  if (typeof claims.repository !== 'string' || !Object.hasOwn(ALLOWED_WORKFLOWS, claims.repository)) return 'repository';
+  if (claims.repository !== REPOSITORY) return 'repository';
   if (claims.ref !== 'refs/heads/main') return 'ref';
-  const workflowRef = ALLOWED_WORKFLOWS[claims.repository];
-  if (claims.job_workflow_ref !== workflowRef && claims.workflow_ref !== workflowRef) return 'workflow';
+  if (claims.job_workflow_ref !== WORKFLOW_REF && claims.workflow_ref !== WORKFLOW_REF) return 'workflow';
   if (!['push', 'workflow_dispatch'].includes(claims.event_name)) return 'event';
   if (typeof claims.sha !== 'string' || !/^[0-9a-f]{40}$/.test(claims.sha)) return 'sha';
   return '';

@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   schema-authz:
-    if: contains(fromJSON('["mj880616/work","workonplus/work"]'), github.repository) && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/security/task12a-sole-owner-db' || github.ref == 'refs/heads/chore/task13-remove-web2-public-sharing')
+    if: github.repository == 'workonplus/work' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/security/task12a-sole-owner-db' || github.ref == 'refs/heads/chore/task13-remove-web2-public-sharing')
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     environment: web2-schema-verification

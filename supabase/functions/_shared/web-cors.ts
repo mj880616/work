@@ -8,8 +8,7 @@ export const WEB2_ORIGINS: ReadonlySet<string> = new Set([
   "https://bokdoong.com",
   "https://desk.bokdoong.com",
   "https://work.bokdoong.com",
-  "https://mj880616.github.io",
-  // ORGMOVE1: 저장소 단체 이전 뒤 Pages 주소(정확히 이 한 출처). 옛 주소는 정리 PR(ORGMOVE2)까지 둔다.
+  // Pages 주소(저장소 단체 이전 뒤, 정확히 이 한 출처).
   "https://workonplus.github.io",
   // DOMAIN-nojoplus 1단계: 새 Web2 주소(정확히 이 한 출처. www는 Worker가 이 주소로 넘기므로 넣지 않는다).
   "https://nojoplus.com",

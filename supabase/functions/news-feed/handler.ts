@@ -67,7 +67,7 @@ export const CRON_HEADER = "x-news-feed-cron-secret";
 export const SECRET_NAME = "NEWS_FEED_CRON_SECRET";
 const FOREIGN_SECRET_HEADERS = ["x-drive-summary-cron-secret", "x-collector-feed-secret", "x-collector-heartbeat-secret", "x-outside-feed-cron-secret"];
 // S68-49: 브라우저 호환 꼴(위장 없음 — _shared/reader-headers.ts).
-export const USER_AGENT = readerUserAgent("Web2NewsFeed", "1.0", "https://github.com/mj880616/work/blob/main/docs/design/news-clipping.md");
+export const USER_AGENT = readerUserAgent("Web2NewsFeed", "1.0", "https://github.com/workonplus/work/blob/main/docs/design/news-clipping.md");
 export const ROBOTS_AGENT = "Web2NewsFeed";
 export const GAP_MS = 2000;
 // 켠 매체 피드 하나에서 한 번에 받는 글 수(NEWS-다받기, 11/09). 매체 피드는 그 피드가 싣는 최근 글 수(연합 섹션 120·조선 100·매경·동아·노컷 50 등,

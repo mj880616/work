@@ -31,7 +31,7 @@ concurrency:
 jobs:
   record:
     # 다시 돌린 시도(run_attempt>1)만, 같은 저장소의 실행만.
-    if: contains(fromJSON('["mj880616/work","workonplus/work"]'), github.repository) && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.run_attempt > 1 && github.event.workflow_run.head_repository.full_name == github.repository))
+    if: github.repository == 'workonplus/work' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.run_attempt > 1 && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

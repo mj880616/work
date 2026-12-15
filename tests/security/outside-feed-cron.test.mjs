@@ -67,5 +67,5 @@ test('manual workflow (정해진 시각은 DB 예약 20261106070000): dispatch o
   for (const use of workflow.matchAll(/uses:\s*(\S+)/g)) assert.match(use[1], /@[0-9a-f]{40}$/, use[1]);
   assert.match(workflow, /persist-credentials: false/);
   assert.match(workflow, /concurrency:\n  group: outside-feed\n  cancel-in-progress: false/);
-  assert.match(workflow, /if: contains\(fromJSON\('\[\"mj880616\/work\",\"workonplus\/work\"\]'\), github\.repository\)/);
+  assert.match(workflow, /if: github\.repository == 'workonplus\/work'/);
 });

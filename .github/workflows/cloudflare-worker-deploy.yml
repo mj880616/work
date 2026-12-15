@@ -43,7 +43,7 @@ jobs:
               actual="$(curl --silent --fail --location --compressed \
                 --connect-timeout 5 --max-time 10 \
                 --header 'Cache-Control: no-cache' \
-                "https://mj880616.github.io/work/personal/portal/$icon?deploy=$GITHUB_SHA" \
+                "https://workonplus.github.io/work/personal/portal/$icon?deploy=$GITHUB_SHA" \
                 | sha256sum | cut -d ' ' -f1 || true)"
               if [[ "$actual" == "$expected" ]]; then
                 ready=true
@@ -111,7 +111,7 @@ jobs:
 
           for attempt in {1..60}; do
             for file in "${files[@]}"; do
-              live[$file]="$(curl --silent --fail --location --compressed --connect-timeout 5 --max-time 10 --header 'Cache-Control: no-cache' "https://mj880616.github.io/work/$file?deploy=$GITHUB_SHA&attempt=$attempt" | sha256sum | cut -d ' ' -f1 || true)"
+              live[$file]="$(curl --silent --fail --location --compressed --connect-timeout 5 --max-time 10 --header 'Cache-Control: no-cache' "https://workonplus.github.io/work/$file?deploy=$GITHUB_SHA&attempt=$attempt" | sha256sum | cut -d ' ' -f1 || true)"
             done
             # Every file must match the build output; a partial match is still waiting.
             if (( $(count_matches "$RUNNER_TEMP/pages-out") == ${#files[@]} )); then
@@ -540,8 +540,8 @@ jobs:
           done
 
           for url in \
-            https://mj880616.github.io/work/app/ \
-            https://mj880616.github.io/work/personal/arsenal-match-archive/
+            https://workonplus.github.io/work/app/ \
+            https://workonplus.github.io/work/personal/arsenal-match-archive/
           do
             check_200 "$url" "text/html"
           done

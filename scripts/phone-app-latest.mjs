@@ -13,7 +13,7 @@
 import {readFileSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
-export const PHONE_REPO = 'mj880616/work';
+export const PHONE_REPO = 'workonplus/work';
 export const APK_MAX_BYTES = 64 * 1024 * 1024;
 const TAG = /^phone-app-v(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/;
 
