@@ -72,6 +72,7 @@ on:
       - 'tests/chip-rows.test.mjs'
       - 'tests/wait-state.test.mjs'
       - 'tests/loader-preload.test.mjs'
+      - 'tests/basket-first-load.test.mjs'
       - 'tests/part-styles.test.mjs'
       - 'tests/time-input.test.mjs'
       - 'tests/schedule-line-split.test.mjs'
@@ -485,6 +486,7 @@ on:
       - 'tests/chip-rows.test.mjs'
       - 'tests/wait-state.test.mjs'
       - 'tests/loader-preload.test.mjs'
+      - 'tests/basket-first-load.test.mjs'
       - 'tests/part-styles.test.mjs'
       - 'tests/time-input.test.mjs'
       - 'tests/schedule-line-split.test.mjs'
@@ -981,6 +983,9 @@ jobs:
 
       - name: Check loader preload lists (PERF-첫로딩 P3)
         run: node --test tests/loader-preload.test.mjs
+
+      - name: 잊지 말기 첫 사슬에 노트 쪽 묶음 없음(STAB113c)
+        run: node --test tests/basket-first-load.test.mjs
 
       - name: 공용 부품이 자기 모양 파일을 스스로 붙임(S67-41 part-styles.js 표)
         run: node --test tests/part-styles.test.mjs

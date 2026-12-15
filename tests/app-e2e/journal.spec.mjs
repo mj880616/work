@@ -216,7 +216,10 @@ async function fixture(page,{width=390,height=900,fail={},oneLine=false,doneServ
   if(unlinked.tasks==='none')return r.fulfill({status:400,json:{error:'Google 계정이 연결되지 않았습니다.'}});
   if(unlinked.tasks==='reconnect')return r.fulfill({json:{tasks:[],needs_reconnect:true,warning:'다시 연결해 주세요.'}});
   if(!sources.tasks)return r.fulfill({status:500,json:{error:'QA failure'}});
-  const asked=new URL(r.request().url()).searchParams.get('completed_days');taskCalls.push(asked);
+  // STAB115b: taskCalls는 업무일지의 끝낸 할 일 읽기만 센다. 홈 숫자(home-summary.js → forget-upcoming.js)의 '다가오는 것' 할 일 읽기
+  // (pending_scope=all)는 앱 시작 때 따로 한 번 나가는데 openHome이 그 끝을 기다리지 않아, 이 가로채기가 붙은 뒤에 도착하면 null로 섞였다
+  // (main에서도 바쁠 때 재현). 업무일지 읽기에는 pending_scope가 없으므로, 업무일지가 기간 없이 읽거나 두 번 읽으면 여전히 잡힌다.
+  const sp=new URL(r.request().url()).searchParams,asked=sp.get('completed_days');if(!sp.has('pending_scope'))taskCalls.push(asked);
   const base=[
    {id:'t-done',title:'보도자료 배포',status:'completed',completed:'2026-10-06T00:10:00Z',taskListId:'@default'},
    {id:'t-open',title:'남은 할 일',status:'needsAction',due:'2026-10-07',taskListId:'@default'},
