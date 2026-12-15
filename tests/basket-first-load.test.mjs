@@ -33,3 +33,12 @@ test('노트 쪽은 loadNotes 한 곳에서만 불러와 붙인다', () => {
   // 붙이기 전에 노트 쪽으로 바꾸면 붙인 뒤 한 번에 바꾼다(목록이 먼저 보였다 바뀌지 않게).
   assert.match(basket, /if\(next==='note'&&!notesPart\)\{/);
 });
+
+test('맨 위 기억할 것 칸은 첫 읽기에 노트 쪽 사슬을 기다리지 않는다', () => {
+  // 칸 줄을 읽으려고 family-note-send.js(노트 폴더·나무 사슬)를 import()하면, 노트 쪽을 첫 사슬에서 뺀 뒤로 줄이 목록보다 늦게 채워져 목록이 밀린다.
+  const remind = read('family-remind.js');
+  assert.ok(chain.has('family-remind.js'));
+  assert.match(remind, /export async function readRemindNote\(rt, kind = 'family'\)/);
+  assert.match(remind, /async function refresh\(\) \{[\s\S]*?try \{ row = await readRemindNote\(rt, spec\.kind\); \}/);
+  assert.doesNotMatch(read('family-note-send.js'), /export async function readRemindNote/);
+});

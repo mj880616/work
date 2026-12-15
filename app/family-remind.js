@@ -21,6 +21,16 @@ import {openRemindMenu, remindMenuFollower} from './family-remind-menu.js';
 import {keepMenus} from './anchored-menu.js';
 import {listSpec, listLine, listDocOf, REMIND_CHANGED} from './family-note-send.mjs';
 
+// 기준 노트: 가장 최근에 고친 '잊지 말기' 노트 하나(홈 [노트 열기 ›]·openListNote와 같은 노트, kind 'work'면 업무 노트). 줄과 본 기록(metadata.remind)을 함께 읽는다.
+// STAB113c: 칸을 그리는 이 부품이 직접 읽는다 — 예전에는 family-note-send.js(노트 폴더·나무 등 사슬)를 import()한 뒤 읽어, 그 사슬을 받는 동안
+// 칸이 비어 있다가 목록이 그려진 뒤에 줄이 채워져 목록이 밀렸다. 더하기·옮기기(쓰기)는 그대로 family-note-send.js.
+export async function readRemindNote(rt, kind = 'family') {
+  const ws = rt.context?.read?.()?.workspace?.id || '';
+  if (!ws) return null;
+  const rows = await rt.api(`/rest/v1/app_notes?workspace_id=eq.${encodeURIComponent(ws)}&kind=eq.note&metadata->>${listSpec(kind).listKey}=eq.true&select=id,title,doc,raw_text,updated_at,ai_export_allowed,metadata&order=updated_at.desc&limit=1`, {singleFlight: false});
+  return Array.isArray(rows) && rows[0]?.id ? rows[0] : null;
+}
+
 export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, kind = 'family'} = {}) {
   if (!host) return null;
   const spec = listSpec(kind), head = esc(spec.head), work = spec.kind === 'work';
@@ -74,7 +84,7 @@ export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, 
     const mine = ++run, owner = ws();
     if (!owner) { note = null; picks = []; loaded = false; paint(); return; }
     let row = null, ok = true;
-    try { const {readRemindNote} = await import('./family-note-send.js'); row = await readRemindNote(rt, spec.kind); } catch { row = null; ok = false; }
+    try { row = await readRemindNote(rt, spec.kind); } catch { row = null; ok = false; }
     if (mine !== run || owner !== ws()) return;
     // 다시 읽기를 못 했으면 이미 읽은 노트를 그대로 둔다(입력칸이 사라지거나 줄이 지워지지 않게).
     if (!ok && loaded) return;
