@@ -1006,6 +1006,9 @@
 #appView #homeView .hrp-line > .wait-fail{ margin:0; font-size:var(--ds-text-meta); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field{ display:flex; align-items:center; flex-wrap:wrap; gap:var(--ds-chip-row-gap) var(--ds-button-gap); padding:2px 0 4px; border-top:var(--ds-line-width) solid var(--ds-line); font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field-name{ color:var(--kptu-ink); }
+/* WALKSAVE(요청 4506): 지난 날 칸의 날짜 글자, [저장] 옆 '저장됨' 자리(글자 폭을 미리 잡아 나타나도 줄이 움직이지 않음). */
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field-day{ color:var(--kptu-muted); }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field .hrp-saved{ display:inline-block; min-width:3.5em; color:var(--kptu-muted); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field .hrp-f{ display:inline-flex; flex-direction:row; align-items:center; flex:none; gap:4px; margin:0; white-space:nowrap; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field input{ box-sizing:border-box; height:var(--ds-field-height); min-height:0; margin:0; padding:0 6px; font-size:var(--ds-text-meta); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field input[type="number"]{ flex:none; width:5.5em; min-width:var(--ds-habit-num-w); }

@@ -87,3 +87,16 @@ test('근거 낱말 표는 DB 허용 값과 같다',()=>{
   assert.deepEqual([...COUNTERPART_BASES],['contact','calendar','telegram','analysis']);
   for(const b of COUNTERPART_BASES)assert.ok(COUNTERPART_BASIS_LABEL[b]);
 });
+
+test('화면 근거 글: 서버 근거 낱말 → "근거: …", 사용자가 고친 상대·상대 없음·모르는 낱말은 빈 글. 낱말 표는 서버와 같다',async()=>{
+  const {counterpartBasisText,COUNTERPART_BASIS_LABEL:APP}=await import('../app/feed-model.mjs');
+  assert.deepEqual({...APP},{...COUNTERPART_BASIS_LABEL});
+  assert.equal(counterpartBasisText({counterpart:'홍길동',counterpart_basis:'contact'}),'근거: 연락처 이름');
+  assert.equal(counterpartBasisText({counterpart:'홍길동',counterpart_basis:'calendar'}),'근거: 일정');
+  assert.equal(counterpartBasisText({counterpart:'홍길동',counterpart_basis:'telegram'}),'근거: 텔레그램 대화');
+  assert.equal(counterpartBasisText({counterpart:'홍길동',counterpart_basis:'analysis'}),'근거: 분석 본문');
+  assert.equal(counterpartBasisText({counterpart:'홍길동',counterpart_basis:'contact',edited:{counterpart:true}}),'');
+  assert.equal(counterpartBasisText({counterpart:null,counterpart_basis:'contact'}),'');
+  assert.equal(counterpartBasisText({counterpart:'홍길동',counterpart_basis:'guess'}),'');
+  assert.equal(counterpartBasisText({counterpart:'홍길동'}),'');
+});

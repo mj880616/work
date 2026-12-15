@@ -25,6 +25,8 @@
 //   app_call_counterpart_set으로 근거가 빈 줄 하나를 고친다. 응답은 결과 낱말(updated·kept·absent·skipped)뿐, 하루 상한 RECHECK_DAILY(인스턴스 메모리).
 // - POST ?action=call_skip: 옛 보내기 스크립트가 개인 번호·연락처 목록으로 거른 수(개수만). 새 스크립트는 목록 통화도 ?action=call로 보낸다. 옛 스크립트 호환용으로 남긴다.
 // - POST ?action=telegram: 방 하나·하루치 묶음마다 AI 한 번(공용 모듈 _shared/openai-responses.ts). 실패·형식 틀림이면 아무것도 저장하지 않음.
+//   메시지 선택 칸 `backfill`(TGBACK ①, 요청 #4524): true인 메시지(수집기가 과거 구간을 거슬러 채운 것)는 parseTelegramBody에서 빼고 개수만 로그에 남긴다.
+//   소식·AI 요약·할 일·잊지 말기 후보·그날 기록 재료 어디로도 가지 않는다(가족 방 family_tg도 같은 함수). 과거 메시지는 ?action=archive로만.
 //   선택 칸 `senders`(TG-발언자이름 2단계): 라벨별 [{label, key?, name?, self?}] 40명 이하. 형식 검사 뒤 DB 함수 app_tg_senders_upsert(service_role 전용)에 넘겨
 //   이름표·방/날짜 연결을 남긴다. key는 앱 스크립트가 HMAC으로 바꾼 값(번호 원문은 오지 않음). 이름·키·self는 AI 재료·raw_text·응답·로그에 넣지 않는다.
 //   칸이 없으면 지금과 똑같이 동작한다. 칸이 틀렸거나 DB 함수가 실패해도 소식 저장은 계속하고 로그에 단계 코드만 남긴다.
@@ -313,6 +315,7 @@ type TelegramInput = {
   day: string; room_key: string; room_label: string; total: number; part: number; attempt: number; cont: boolean; messages: TgMessage[];
   senders: TgSender[]; sendersInvalid: boolean; sendersSkipped: number; oddDropped: number;
   chat_kind: string | null; chat_username: string | null; open_ref: string | null; roomInfoDropped: number;
+  backfillDropped: number;   // TGBACK ①: backfill 표시라 뺀 메시지 수(숫자만 로그에)
 };
 // 방 번호(room_key, 수집기 방 폴더 이름 앞 번호) 모양 → 방 종류(TODO-내일만 3). 텔레그램 표시 번호 규칙:
 // 양수 = 1:1 대화(user), -100으로 시작 = 채널 또는 슈퍼그룹(둘을 가를 수 없어 null), 그 밖의 음수 = 기본 단체방(group).
@@ -392,10 +395,11 @@ export function parseTelegramBody(b: Record<string, unknown>, today: string): Te
   if (!isInt(b.total, b.messages.length, 5000)) throw new Fail(400, "INVALID_BODY");
   const seen = new Set<string>();
   const messages: TgMessage[] = [];
+  let backfillDropped = 0;
   for (const raw of b.messages as unknown[]) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Fail(400, "INVALID_BODY");
     const m = raw as Record<string, unknown>;
-    if (!exactKeys(m, ["ref", "at", "sender", "text"], ["reply_to", "forwarded"])) throw new Fail(400, "INVALID_BODY");
+    if (!exactKeys(m, ["ref", "at", "sender", "text"], ["reply_to", "forwarded", "backfill"])) throw new Fail(400, "INVALID_BODY");
     if (typeof m.ref !== "string" || !MESSAGE_REF.test(m.ref) || seen.has(m.ref)) throw new Fail(400, "INVALID_BODY");
     if (typeof m.sender !== "string" || !SENDER.test(m.sender)) throw new Fail(400, "INVALID_BODY");
     if (typeof m.text !== "string" || !m.text.trim() || [...m.text].length > TG_LIMITS.messageChars) throw new Fail(400, "INVALID_BODY");
@@ -405,7 +409,13 @@ export function parseTelegramBody(b: Record<string, unknown>, today: string): Te
     if (reply !== null && (typeof reply !== "string" || !MESSAGE_REF.test(reply))) throw new Fail(400, "INVALID_BODY");
     const fwd = m.forwarded ?? false;
     if (typeof fwd !== "boolean") throw new Fail(400, "INVALID_BODY");
+    const back = m.backfill === undefined ? false : m.backfill;
+    if (typeof back !== "boolean") throw new Fail(400, "INVALID_BODY");
     seen.add(m.ref);
+    // TGBACK ①(요청 #4524): 수집기가 과거 구간을 거슬러 읽어 채운 메시지(backfill 표시)는 소식·AI 요약·할 일 후보·잊지 말기 후보·
+    // 그날 기록 재료(app_feed_items 뒤 흐름 전부)로 보내지 않는다. 검사는 이 한 곳(가족 방 family_tg도 이 함수를 쓴다).
+    // 개수에만 남긴다(backfillDropped). 과거 메시지는 수집함 보관(?action=archive, AI 없음)으로만 들어간다.
+    if (back) { backfillDropped++; continue; }
     messages.push({ ref: m.ref, at, sender: m.sender, text: m.text.normalize("NFC"), reply_to: reply as string | null, forwarded: fwd });
   }
   messages.sort((x, y) => x.at - y.at || (x.ref < y.ref ? -1 : x.ref > y.ref ? 1 : 0));
@@ -416,7 +426,7 @@ export function parseTelegramBody(b: Record<string, unknown>, today: string): Te
   return {
     day: b.day, room_key: b.room_key, room_label: label, total: b.total, part, attempt, cont, messages,
     senders: sp.senders, sendersInvalid: sp.invalid, sendersSkipped: sp.skipped, oddDropped: sp.oddDropped,
-    chat_kind: chatKind, chat_username: room.chat_username, open_ref: room.open_ref, roomInfoDropped: room.dropped,
+    chat_kind: chatKind, chat_username: room.chat_username, open_ref: room.open_ref, roomInfoDropped: room.dropped, backfillDropped,
   };
 }
 
@@ -919,6 +929,7 @@ async function earlierItems(db: Db, ws: string, input: TelegramInput, log: Log):
 async function runTelegram(db: Db, ws: string, input: TelegramInput, nowMs: number, deps: AiDeps) {
   const today = kstDay(nowMs);
   if (await isFamilyRoom(db, ws, input.room_key, deps.log)) throw new Fail(400, "FAMILY_ROOM");
+  if (input.backfillDropped) deps.log("telegram_backfill_dropped", { count: input.backfillDropped });
   const msgRefs = input.messages.map((m) => m.ref).sort().join(",");
   const batch = (await sha256Hex(`${input.room_key}|${input.day}|${msgRefs}`)).slice(0, 32);
   const prefix = `tg:${batch}:`;

@@ -17,7 +17,7 @@ import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
 import {mountSplitResize} from './split-resize.js';
 import {followPane} from './follow-pane.js';
 import {createFeedHold} from './feed-hold.js';
-import {groupByDay, hhmm, dayLabel, readPoints, speakerLines, missingTable, splitPersonal, moveToPersonalWarning, moveErrorText, moveDoneText, callWho, callTopic, callTag, REFILL_PENDING, REFILL_DONE, REFILL_SKIPPED, refillFailedText,
+import {groupByDay, hhmm, dayLabel, readPoints, speakerLines, missingTable, splitPersonal, moveToPersonalWarning, moveErrorText, moveDoneText, callWho, callTopic, callTag, counterpartBasisText, REFILL_PENDING, REFILL_DONE, REFILL_SKIPPED, refillFailedText,
   applyCallEdit, cleanEditVals, isEdited, splitPerson, joinPerson, cleanTitleInput, cleanPointLines, samePoints, undoPatch, patchKeys, editErrorText, EDIT_DONE, EDIT_NOOP, EDIT_LEDGER_NOTE, EDIT_NAME_MAX, EDIT_ROLE_MAX, EDIT_TITLE_MAX, EDIT_POINT_MAX, EDIT_POINTS_MAX} from './feed-model.mjs';
 import {readFeed, readDays, readRaw, readOrganizations, setPinned, setHidden, scopeOf, readPersonal, readPersonalRaw, setPersonalHidden, moveCall, readLedgerSeen, refillCall, readCallEdits, editCall} from './feed-data.js';
 // FEED-최신화즉시수집(S52-46): 머리 줄 작은 [최신화](S53-11: 개인 통화함 머리 줄에도 — 같은 통화 수집기·같은 부품) — 누르면 서버가 수집기를 한 번 깨우고, 이 화면의 load()로 1~3분 새 줄을 다시 읽는다(feed-pull.js).
@@ -233,7 +233,9 @@ function paintDetailNow() {
   const more = `<button type="button" class="feed-more" data-cf-more data-ctx="area" aria-haspopup="true" aria-expanded="false" aria-label="통화 메뉴"${state.busy ? ' disabled' : ''}>${MORE}</button>`;
   // 조직·이름 표(날짜·시간 뒤의 상대)를 누르면 그 자리에서 고친다. 고친 값이 있으면 작게 '고침'을 붙인다.
   const whoBtn = who ? (state.editMissing ? esc(who) : `<button type="button" class="feed-whoname" data-cf-who-open aria-label="조직·이름 바꾸기">${esc(who)}</button>`) : '';
-  const tail = `${r.pinned_at ? ' · 고정' : ''}${unsure ? ' · 애매' : personal ? ' · 개인' : ''}${r.edited?.counterpart || r.edited?.organization_id ? ' · 수정됨' : ''}`;
+  // CALLNAME: 상대를 무엇으로 확인했는지(연락처 이름·일정·텔레그램 대화·분석 본문). 고친 상대는 '수정됨'만.
+  const basis = who ? counterpartBasisText(r) : '';
+  const tail = `${r.pinned_at ? ' · 고정' : ''}${unsure ? ' · 애매' : personal ? ' · 개인' : ''}${r.edited?.counterpart || r.edited?.organization_id ? ' · 수정됨' : ''}${basis ? ` · ${basis}` : ''}`;
   const metaHtml = `${esc([dayLabel(r.day), hhmm(r.occurred_at)].filter(Boolean).join(' · '))}${whoBtn ? ' · ' + whoBtn : ''}${esc(tail)}`;
   const titleHtml = state.edit?.id === r.id && state.edit.where === 'detail' ? titleInputHtml('feed-title-input feed-detail-title-input') : `<h3 class="feed-detail-title" data-cf-title>${esc(topicOf(r))}</h3>`;
   const first = pc.matches
