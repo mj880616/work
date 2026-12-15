@@ -553,6 +553,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // FIX-노트폴드목록: 칸 정의는 여기 한 곳(머리 줄·노트 줄이 같은 --nl-grid). 제목 칸은 최소 --ds-col-title-min을 늘 갖고 남는 폭을 받는다.
   // 글이 잘려도 되는 칸(폴더·태그)은 좁은 목록 칸(폴드 펼침 두 칸)에서 저장한 폭·기본 폭보다 LIST_COL_SHRINK까지 줄어든다(그리드가 제목 최소 폭부터 채움).
   // 숫자 칸(수정일·첨부 등)은 머리 글자가 들어가는 제 폭 그대로. 칸 합이 그래도 넓으면 줄이 넘칠 뿐 제목이 0으로 사라지지 않는다.
+  // 48px = 글 4자(화면 폭 검사 width-audit의 '좁은 칸' 기준 — 12px 글 4자). 제목 칸 상한은 이 최소 폭과 숫자 칸 제 폭을 남긴 곳(NOTECOLS 시험이 지킴).
   const LIST_COL_SHRINK = {folder:48, tags:48};
   // NTP-표: 속성 칸 기본 폭은 종류마다 정한 폭(propColWidth — PLT-틀: 나이 표시 날짜는 조금 넓게). 칸 경계를 끌면 그 폴더의 table_view.widths에 화면 종류별로 저장(설계 3-1) — 변수 --nl-w-<속성 id>.
   const propColVar = k => `--nl-w-${propColId(k)}`;
@@ -948,7 +949,9 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // 만드는 중 건수는 목록을 처음 그리기 전에 알아 둔다(다른 값들과 함께 기다림) — 줄이 늦게 나타나 아래를 밀지 않게. 못 알아도 목록은 그린다.
   const summaryModule = import('./summary-ai-start.js').catch(() => null); // 화면을 열 때 곧바로 불러 노트 읽기와 나란히 간다(읽은 뒤에 불러 첫 그림이 늦어지지 않게)
   const summaryMakingKnown = () => summaryModule.then(m => m?.resumeSummaryJobs(rt)).catch(() => {});
-  function renderList() {
+  // 목록 그리기 한 곳: 다 그린 뒤 열린 메뉴의 기준 단추를 새 단추로 옮긴다(NOTECOLS).
+  function renderList() { renderListNow(); keepMenuTrigger(); }
+  function renderListNow() {
     if (view !== 'folder') at = null;
     if (at && at !== OUTSIDE && !isPaneAt(at) && !folderById(at)) at = null;
     placeDetail();
@@ -1119,12 +1122,21 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (cols.includes('tags')) { fitListTags(rowsBox); watchListTags(rowsBox); } else tagFit?.disconnect();
   }
   // NTP-표: 고른 폴더의 표 설정 한 칸을 서버에 저장(주인 판정 함수). 화면은 먼저 바꿔 그리고, 실패하면 앞 값으로 되돌려 다시 그린다.
+  // NOTECOLS(요청 4527번): 빨리 여러 번 바꾸면(칸 켜기·끄기를 잇달아) 앞 저장의 늦은 답이 뒤에 바꾼 화면 값을 덮어 끈 칸이 저절로 다시 켜졌다.
+  // 폴더마다 저장을 한 줄로 세운다: 앞 저장이 끝난 뒤 그때 가장 새 값 하나만 보내고(서버도 차례대로 받는다), 화면은 마지막으로 바꾼 값 그대로 둔다.
+  // 실패하면 서버가 마지막으로 받은 값으로 되돌린다(그 사이 더 새로 바꾼 것이 없을 때만).
+  const tableSaves = new Map(); // 폴더 id → {seq, good: 서버가 받은 마지막 값, chain}
   async function saveListTable(patch) {
     const fid = listFolderNow(); if (!fid) return;
     const before = folderById(fid)?.table_view ?? null, next = patchTableView(before, patch);
+    const slot = tableSaves.get(fid) || {seq:0, good:before, chain:Promise.resolve()}, seq = ++slot.seq; tableSaves.set(fid, slot);
     folders = folders.map(f => f.id === fid ? {...f, table_view:next} : f); renderList();
-    try { const saved = await setNoteFolderTableView(fid, next, rt); folders = folders.map(f => f.id === fid ? {...f, table_view:saved} : f); }
-    catch (error) { folders = folders.map(f => f.id === fid ? {...f, table_view:before} : f); renderList(); showToast(error?.message || '표 설정을 저장하지 못했어요.'); }
+    const run = slot.chain.then(async () => {
+      if (slot.seq !== seq) return; // 더 새로 바꾼 값이 뒤에 줄 서 있다 — 그것만 보낸다
+      try { slot.good = await setNoteFolderTableView(fid, next, rt); if (slot.seq === seq) folders = folders.map(f => f.id === fid ? {...f, table_view:slot.good} : f); }
+      catch (error) { if (slot.seq !== seq) return; folders = folders.map(f => f.id === fid ? {...f, table_view:slot.good} : f); renderList(); showToast(error?.message || '표 설정을 저장하지 못했어요.'); }
+    });
+    slot.chain = run; await run;
   }
   // NTP-표 칸 안 고치기(설계 3-1, PC·펼친 폴드 600~): 속성 칸을 한 번 누르면 그 값만 고치는 작은 떠 있는 칸(노트 열기 속성 줄과 같은 부품 paintNoteProps —
   // 고르기·상태는 고르기 칸, 날짜는 날짜 칸, 체크는 네모, 숫자·글은 한 줄 칸: Enter 저장·Esc 되돌림). 줄 나머지를 누르면 지금처럼 노트 열기.
@@ -1627,6 +1639,15 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   const pickOrder = () => { const out = [], walk = (parent, depth) => { for (const f of folderSiblings(folders, {free:true, parentId:parent})) { out.push(f); if (depth < 40) walk(f.id, depth + 1); } }; walk(null, 0); return out; };
   const listFolderMenuHtml = open => pickTreeHtml({folders:pickOrder(), open, current:listFolderNow(), allName:'전체', pickAttr:'data-nl-folder-set', twistAttr:'data-nl-folder-twist', label:'폴더 거르기',
     lead:on => `<span class="nl-check" aria-hidden="true">${on ? '✓' : ''}</span>`});
+  // NOTECOLS(요청 4527번): 열린 메뉴를 연 단추를 다시 찾는 열쇠 = 그 단추의 data-* 속성(이름·값). '보일 칸'·거르기처럼 메뉴를 연 채로 고르면 목록(머리 줄의 눈 단추 포함)을
+  // 다시 그리는데, 옛 단추를 기준으로 붙들고 있으면 다음 스크롤·폰 주소창 움직임에 메뉴가 '기준 사라짐'으로 닫혀 다음 누름이 아래 목록에 떨어졌다(해제 안 됨·엉뚱한 칸 다시 켜짐).
+  const triggerKey = el => { const attrs = el?.attributes ? [...el.attributes].filter(a => a.name.startsWith('data-')) : []; return attrs.length ? attrs.map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('') : ''; };
+  function keepMenuTrigger() {
+    const m = menu; if (!m || m.trigger.isConnected || !m.key) return;
+    const next = [...host.querySelectorAll(m.key)].find(b => b.getClientRects().length);
+    if (!next) return; // 같은 단추가 없으면 그대로 — 다음 확인에서 닫힌다(followAnchor lost)
+    m.trigger = next; next.setAttribute('aria-expanded', 'true'); m.place();
+  }
   function openMenu(trigger, note, from, fileId = null, folderId = null) {
     if (!note && !['folder', 'head', 'picked', 'board', 'cols', 'sort', 'listfolder', 'calkey', 'filteradd', 'filterval'].includes(from)) return;
     if (note && pinLock.noteHidden(note)) { pinLock.askNotes(); return; }
@@ -1637,11 +1658,14 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     el.innerHTML = (from === 'file' ? menuItemsHtml(noteFile(note, fileId)) + (canInsertAttached(note, fileId) ? menuButtonsHtml([['data-note-file-insert', '본문에 넣기']]) : '') : '') + ((from === 'board' || (from === 'head' && view === 'board')) && boards.isNamed() ? menuButtonsHtml([['data-nbb-bg-open', '배경색']]) : '') + (from === 'listfolder' ? listFolderMenuHtml(pickOpen) : menuButtonsHtml(menuItems(note, from, folderId, {goto: from === 'list' && view === 'folder' && !!trigger.closest?.('[data-nx-recent-row]')})));
     el.hidden = false;
     // UI-메뉴잘림: 높이를 묶지 않는다(창 높이까지 다 보임, 정말 길 때만 스크롤 + 아래 흐림 — anchored-popup.js).
-    const place = () => placeAnchored(el, trigger, {maxWidth: 220, maxHeight: window.innerHeight});
-    place();
-    menu = {noteId: note?.id ?? null, from, fileId, folderId, trigger, place, open: pickOpen, stop: followAnchor(el, trigger, {place, lost: () => closeMenu()})};
+    // NOTECOLS(요청 4527번): 메뉴의 기준 단추는 entry.trigger 한 곳 — 열린 채 목록을 다시 그려 단추가 새로 생기면 keepMenuTrigger가 새 단추로 옮긴다.
+    const entry = {noteId: note?.id ?? null, from, fileId, folderId, trigger, key: triggerKey(trigger), open: pickOpen};
+    entry.place = () => placeAnchored(el, entry.trigger, {maxWidth: 220, maxHeight: window.innerHeight});
+    entry.place();
+    entry.stop = followAnchor(el, () => entry.trigger, {place: entry.place, lost: () => closeMenu()});
+    menu = entry;
     // 보드 빈 곳 우클릭 메뉴(from 'board')는 판(box) 자체가 주인 — 판 안 누름도 바깥이다(닫기만, 새 상자·고르기 없음).
-    menu.release = holdMenu(el, {close: reason => closeMenu({focus: reason === 'esc'}), keep: t => from !== 'board' && !!t && trigger.contains(t), back: 'note-doc-menu'});
+    menu.release = holdMenu(el, {close: reason => closeMenu({focus: reason === 'esc'}), keep: t => from !== 'board' && !!t && entry.trigger.contains(t), back: 'note-doc-menu'});
     trigger.setAttribute('aria-expanded', 'true');
     (from === 'listfolder' && el.querySelector('.ft-current > .ft-main') || el.querySelector('button'))?.focus({preventScroll: true}); // 폴더 나무는 고른 줄에서 시작
   }

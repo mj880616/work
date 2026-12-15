@@ -330,3 +330,27 @@ for (const [width, touch] of [[1280, false], [412, true]]) test.describe(`거르
     expect(f.errors).toEqual([]);
   });
 });
+
+// NOTECOLS(요청 #4527): 속성 칸을 잇달아 끄면, 앞 저장의 늦은 답이 뒤에 끈 칸을 다시 켜던 것. 폴더마다 저장을 한 줄로 세워 마지막 값만 남는다.
+test('보일 칸: 속성 칸을 잇달아 끄면(앞 저장 답이 늦어도) 다시 켜지지 않고, 서버에도 마지막 값만 남음', async ({ page }) => {
+  test.setTimeout(60000);
+  const f = await fixture(page, 1280);
+  await pickFolder(page, '갑 폴더');
+  await expect(head(page).locator('[data-nl-col^="p:"]')).toHaveText(['회의일', '금액', '상태']);
+  // 첫 저장 답을 늦춘다(뒤 것은 바로).
+  let first = true;
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/rpc/app_note_folder_set_table_view', async r => { if (first) { first = false; await new Promise(res => setTimeout(res, 1200)); } return r.fallback(); });
+  await head(page).locator('[data-nl-cols-menu]').click();
+  await page.locator(`#noteDocMenu [data-nl-prop-toggle="${STATE}"]`).click();
+  await page.locator(`#noteDocMenu [data-nl-prop-toggle="${MONEY}"]`).click();
+  await page.locator(`#noteDocMenu [data-nl-prop-toggle="${DAY}"]`).click();
+  for (const id of [STATE, MONEY, DAY]) await expect(page.locator(`#noteDocMenu [data-nl-prop-toggle="${id}"]`)).toHaveAttribute('aria-checked', 'false');
+  await expect.poll(() => f.views.at(-1)?.p_view?.cols ?? null, { timeout: 8000 }).toEqual([]);
+  await page.waitForTimeout(1500); // 늦은 첫 답이 온 뒤에도
+  await expect(head(page).locator('[data-nl-col^="p:"]')).toHaveCount(0);
+  await expect(f.folders[0].table_view.cols).toEqual([]);
+  await page.keyboard.press('Escape');
+  await head(page).locator('[data-nl-cols-menu]').click();
+  for (const id of [STATE, MONEY, DAY]) await expect(page.locator(`#noteDocMenu [data-nl-prop-toggle="${id}"]`)).toHaveAttribute('aria-checked', 'false');
+  expect(f.errors).toEqual([]);
+});

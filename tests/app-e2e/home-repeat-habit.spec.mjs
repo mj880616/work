@@ -24,7 +24,8 @@ test('412: 홈 줄 = 습관 이름표 + 이름·✓ 칩만 — 분수·값 글�
   await expect(line(page).locator('[data-repeat-count]')).toHaveCount(0);
   await expect(line(page).locator('[data-repeat-chip]')).toHaveCount(4);
   await expect(line(page).locator('.hrp-chip-v')).toHaveCount(0);
-  await expect(chip(page, '독서')).toHaveText('✓독서');
+  await expect(chip(page, '독서')).toHaveText('독서')
+  await expect(chip(page, '독서').locator('svg.hrp-ic')).toHaveCount(1) // HABITCHIP A안: ✓ 대신 아이콘;
   await expect(chip(page, '식사')).toHaveText('식사');
   await expect(line(page)).not.toContainText(/\d\/\d|kcal|km|꾸준히/);
   const m = await page.evaluate(() => {
