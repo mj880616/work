@@ -70,14 +70,14 @@ for (const [width, height] of WIDTHS) {
     await page.setViewportSize({ width, height });
     await page.goto(`${appOrigin}/tests/app-e2e/suborganization-filters-canonical-fixture.html`);
     await page.evaluate(() => window.__KPTU_SUBORGANIZATIONS_READY__);
-    const legend = page.locator('#soLegend details.ui-legend');
+    const legend = page.locator('#soOrganizationList details.ui-legend');
     await expect(legend).toBeVisible();
     await expect(legend.locator('summary')).toHaveText('점 색 뜻');
     await legend.locator('summary').click();
     await expect(legend.locator('.ui-legend-item')).toHaveText(['7일 안 기록', '8~20일 전 기록', '21일 넘음·기록 없음']);
     await expect(legend.locator('.ui-color-dot')).toHaveCount(3);
     // 목록을 다시 그려도(찾기) 범례는 한 번만, 연 채로 남는다.
-    await expect(page.locator('#soLegend details.ui-legend')).toHaveCount(1);
+    await expect(page.locator('#soOrganizationList details.ui-legend')).toHaveCount(1);
     await expect(legend).toHaveAttribute('open', '');
   });
 }

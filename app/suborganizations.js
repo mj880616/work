@@ -48,7 +48,7 @@ let soQuery='',soFindText='';
 registerScreenFind('team',{label:word('조직 관리에서 찾기'),active:()=>{const v=document.querySelector('#teamView');return !!v&&!v.classList.contains('hidden')&&!!document.querySelector('#soTeamSection')},value:()=>soQuery?soFindText:'',
   marks:'#soOrganizationList [data-so-org]',
   apply:(raw,{again}={})=>{soFindText=String(raw??'');const next=norm(soFindText);if(next===soQuery&&!again)return;soQuery=next;renderTeam()}});
-function installTeam(){const team=document.querySelector('#teamView');if(!team)return false;let section=document.querySelector('#soTeamSection');if(!section){section=document.createElement('section');section.id='soTeamSection';section.className='so-team-section';section.innerHTML='<div id="soOrganizationList" class="so-list"></div>';team.appendChild(section)}installTeamHead(section);if(!section.querySelector('#soLegend'))section.querySelector('#soOrganizationList')?.insertAdjacentHTML('beforebegin',`<div id="soLegend" class="so-legend" hidden>${colorLegendHtml({id:'org-recency',label:word('점 색 뜻'),items:RECENCY_LEGEND})}</div>`);if(!document.querySelector('#wdDetailPane'))section.insertAdjacentHTML('beforeend',word('<aside id="wdDetailPane" class="so-pane" aria-label="담당조직 상세"></aside>'));return true}
+function installTeam(){const team=document.querySelector('#teamView');if(!team)return false;let section=document.querySelector('#soTeamSection');if(!section){section=document.createElement('section');section.id='soTeamSection';section.className='so-team-section';section.innerHTML='<div id="soOrganizationList" class="so-list"></div>';team.appendChild(section)}installTeamHead(section);if(!document.querySelector('#wdDetailPane'))section.insertAdjacentHTML('beforeend',word('<aside id="wdDetailPane" class="so-pane" aria-label="담당조직 상세"></aside>'));return true}
 // ORG-PC좌우: on a PC the organization shown on the right (workplace-detail.js, kptu:workplace-selection) is marked in the list.
 let soSelected=null;
 function paintSelection(){document.querySelectorAll('#soOrganizationList [data-so-org]').forEach(row=>{const on=!!soSelected&&row.dataset.soOrg===soSelected;row.classList.toggle('is-selected',on);if(on)row.setAttribute('aria-current','true');else row.removeAttribute('aria-current')})}
@@ -59,6 +59,10 @@ function installModals(){if(document.querySelector('#soEditModal'))return;docume
 const ordered=(list,item,headings=false)=>(headings=headings&&window.KPTUOrganizationOrder.hasGroups?.()!==false,window.KPTUOrganizationOrder.groups(list)).map(g=>`<div class="so-org-group">${headings?`<div class="so-group-card"><div class="so-group-heading"><span>${esc(window.KPTUOrganizationOrder.groupName(g[0]))}</span><span class="so-group-count">${g.length}곳</span></div>`:''}${g.map(item).join('')}${headings?'</div>':''}</div>`).join('');
 // One renderer for the list. The list is read twice on the way in (module start, then entering team); the same rows are not rebuilt,
 // so a row someone is about to tap (or has focus on) is not swapped out under them. Selection, stage tags and dots repaint on top as before.
+// UI-색범례(요청 4514): 점 색 뜻 한 줄 — 목록 맨 아래(위에 두면 폰에서 머리 줄 바로 아래 목록 자리를 밀고, 격자 칸도 한 칸 더 차지함). 목록과 같은 곳에서 그리므로 그리는 주인은 renderTeam 하나. 펼침은 화면 메모리.
+let soLegendOpen=false;
+document.addEventListener('toggle',e=>{const d=e.target;if(d?.matches?.('details.ui-legend[data-legend="org-recency"]'))soLegendOpen=d.open},true);
+const legendHtml=()=>`<div class="so-legend">${colorLegendHtml({id:'org-recency',label:word('점 색 뜻'),items:RECENCY_LEGEND,open:soLegendOpen})}</div>`;
 let soRecency=null,soTeamHtml=null,soTeamBox=null,soGroupsMod=null,soGroupEditing=null;
 // HELP-처음안내삭제(2026-12-11 사용자 요청 "이런 안내 흔적 다 없애기로 하지 않았나"): 서버에서 읽은 내 담당조직이 하나도 없으면 목록 자리에 설명·단계·예시 없이
 // 만드는 단추 하나만 그린다(읽기 전은 기존 '없음' 빈 줄). 단추는 ⋯ '새 담당조직'과 같은 창을 연다. 조직이 생기면 목록이 대신 그려진다(숨김이 아니라 그리는 조건).
@@ -93,11 +97,11 @@ function renderTeam(){const box=document.querySelector('#soOrganizationList');if
  const archOpen=soArchivedOpen||(!!soQuery&&excluded.length>0);
  const excludedHtml=excluded.length?`<div class="so-org-group so-excluded-group"><details class="so-group-card so-archived" data-so-archived${archOpen?' open':''}><summary class="so-group-heading"><span>${word('보관한 조직')}</span><span class="so-group-count">${excluded.length}곳</span></summary>${excluded.map(row).join('')}</details></div>`:'';
  // 묶음 이름 줄이 없는 목록(묶음을 정하지 않은 사람)은 PC에서 맨 위 줄(+ 담당조직·⋯)을 목록 위 따로 한 줄로(첫 조직 줄을 덮지 않게).
- const sec=document.querySelector('#soTeamSection');sec?.classList.toggle('so-none',!mine.length);const legend=document.querySelector('#soLegend');if(legend)legend.hidden=!mine.length||pk;
+ const sec=document.querySelector('#soTeamSection');sec?.classList.toggle('so-none',!mine.length);
  // MULTI-다른담당자맞춤 ②: 묶음이 있거나(값) 빈 묶음을 만들었으면 묶음 칸·손잡이·묶음 ⋯(org-groups-drag.js), 아니면 지금처럼 가나다순 한 목록.
  const grouped=!!soGroupsMod&&(window.KPTUOrganizationOrder.hasGroups?.()||soGroupsMod.hasPending());
  box.classList.toggle('so-picking',pk);
- const html=(pk?pickBarHtml():'')+(mine.length?(grouped?soGroupsMod.sectionsHtml(shown,row):ordered(shown,row,true))+excludedHtml:all.length?emptyHtml(word('맞는 담당조직 없음')):soEmptyHtml());if(html!==soTeamHtml||box!==soTeamBox||!box.firstElementChild){/* STAB109: 줄을 통째로 다시 그려도 열려 있던 밀기 칸·밀던 손가락은 공용 keep(row-swipe.js)이 같은 줄에 다시 이어 붙인다 */(box===soSwipeBox&&soSwipe?soSwipe.keep:paint=>paint())(()=>{box.innerHTML=html});soTeamHtml=html;soTeamBox=box}placeQuiet(box,pk);bindSwipe(box);paintSelection();paintStageTags();repaintRecency();window.dispatchEvent(new CustomEvent('kptu:suborganizations-rendered',{detail:{count:mine.length}}));
+ const html=(pk?pickBarHtml():'')+(mine.length?(grouped?soGroupsMod.sectionsHtml(shown,row):ordered(shown,row,true))+excludedHtml+(pk?'':legendHtml()):all.length?emptyHtml(word('맞는 담당조직 없음')):soEmptyHtml());if(html!==soTeamHtml||box!==soTeamBox||!box.firstElementChild){/* STAB109: 줄을 통째로 다시 그려도 열려 있던 밀기 칸·밀던 손가락은 공용 keep(row-swipe.js)이 같은 줄에 다시 이어 붙인다 */(box===soSwipeBox&&soSwipe?soSwipe.keep:paint=>paint())(()=>{box.innerHTML=html});soTeamHtml=html;soTeamBox=box}placeQuiet(box,pk);bindSwipe(box);paintSelection();paintStageTags();repaintRecency();window.dispatchEvent(new CustomEvent('kptu:suborganizations-rendered',{detail:{count:mine.length}}));
  // DESK-전체현황표: 담당조직 맨 위 소탭 [목록|전체 표]. 전체 표(org-overview.js)는 같은 내 담당조직 목록을 받아 묶음별 표로 그린다.
  if(mine.length||document.querySelector('#soTeamTabs'))import('./org-overview.js').then(m=>m.syncOverview({orgs:mine,workspaceId:soWorkspace,rt})).catch(err=>console.error('org overview',err))}
 // ORG-쟁의단계: 목록 줄 꼬리표(모든 조직의 지금 단계, 색 = 투쟁 중·끝남·평시 — ORG-단계꼬리표전부)와 ⋯ 메뉴 [쟁의 단계 관리]. 판정은 org-dispute-stage-model.mjs 한 곳, 읽기·쓰기는 org-dispute-stage.js.

@@ -72,7 +72,7 @@ for(const width of [412,1280]){
     const cands=[cand(1),cand(2,{status:'dismissed',decided_at:'2026-10-06T05:00:00Z'})];
     await fixture(page,{width,cands,notes:[note(4),note(6),note(5,{archived_at:'2026-10-06T06:00:00Z'})]});
     await expect.poll(async()=>(await mark(page)).attr).toBe('2');
-    expect((await mark(page)).content).toBe(width<=760?'""':'"2"');
+    expect((await mark(page)).content).toBe(width<=760?'""':width<1024?'"2"':'"잊지 말기 2"'); // UI-색범례(요청 4514): 펼친 PC 메뉴는 숫자 옆에 뜻
     await openList(page);
     await expect(rows(page)).toHaveCount(2);
     expect(await rows(page).count()).toBe(Number((await mark(page)).attr));
