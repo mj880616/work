@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>노트 인용 칸 옮기기 + 원래 글로 가기 — 눌러 보는 시안 (QUOTEJUMP)</title>
+<style>
+/* 앱 공용 토큰 값 본뜸(theme-tokens.css): 기본 색 기준. 외부 주소 불러오기 없음. 가짜 글만. */
+:root{--bg:#f5f6f7;--surface:#fff;--soft:#f8f9fa;--ink:#1f2933;--muted:#66727f;--faint:#8a949e;--line:#dfe4e8;--line2:#c9d1d8;--pri:#263f5f;--pri-ink:#355f86;--pri-soft:#eef4f8;--on-pri:#fff;--danger:#b42318;--hl:#ecd27a;--hl-soft:#f6e9b4;--bar:#2b2f36;--bar-ink:#fff;
+ --r-ctl:8px;--t-read:15px;--t-row:13px;--t-meta:12px;--btn-h:26px}
+[data-theme=dark]{--bg:#16171a;--surface:#1f1f1b;--soft:#26272a;--ink:#ebe9e1;--muted:#b1aea2;--faint:#8c8a80;--line:#34332d;--line2:#4a4940;--pri:#a6c6ea;--pri-ink:#a6c6ea;--pri-soft:#2a3340;--on-pri:#16171a;--danger:#ff9b93;--hl:#7a6a2c;--hl-soft:#4d4420}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#16171a;--surface:#1f1f1b;--soft:#26272a;--ink:#ebe9e1;--muted:#b1aea2;--faint:#8c8a80;--line:#34332d;--line2:#4a4940;--pri:#a6c6ea;--pri-ink:#a6c6ea;--pri-soft:#2a3340;--on-pri:#16171a;--danger:#ff9b93;--hl:#7a6a2c;--hl-soft:#4d4420}}
+@media (pointer:coarse){:root{--btn-h:34px}}
+*{box-sizing:border-box}
+html{scroll-behavior:auto}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--t-row)/1.5 system-ui,"Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--pri-ink);outline-offset:1px;border-radius:var(--r-ctl)}
+button:focus:not(:focus-visible){outline:none}
+/* 안 고르기(시안 도구 — 앱에는 없음) */
+.lab{position:sticky;top:0;z-index:30;background:var(--bar);color:var(--bar-ink);font-size:var(--t-meta)}
+.lab summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;cursor:pointer}
+.lab summary::-webkit-details-marker{display:none}
+.lab summary b{font-weight:600}.lab summary .cur{opacity:.8;margin-left:auto;white-space:nowrap}
+.lab .pane{padding:4px 12px 12px;display:grid;gap:8px;border-top:1px solid rgba(255,255,255,.2)}
+.lab .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lab .row>span{opacity:.75;min-width:76px}
+.seg{display:inline-flex;border:1px solid rgba(255,255,255,.35);border-radius:var(--r-ctl);overflow:hidden}
+.seg button{padding:0 10px;height:var(--btn-h);color:var(--bar-ink);white-space:nowrap}
+.seg button[aria-pressed=true]{background:rgba(255,255,255,.88);color:#1f2933}
+.lab .tool{height:var(--btn-h);padding:0 10px;border:1px solid rgba(255,255,255,.35);border-radius:var(--r-ctl);color:var(--bar-ink);white-space:nowrap}
+.lab .steps{margin:0;padding-left:16px;opacity:.9}.lab .steps li{margin:1px 0}
+.lab .next{opacity:.7}
+/* 노트 창 */
+.page{max-width:760px;margin:0 auto;padding:12px 14px 120px}
+.nhead{display:flex;align-items:baseline;gap:8px;padding:6px 0 8px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.nhead h1{font-size:18px;margin:0}.nhead small{color:var(--muted);font-size:var(--t-meta)}
+#body{position:relative;font-size:var(--t-read);line-height:1.7}
+.blk{margin:0 0 .7em;outline:none;border-radius:4px;overflow-wrap:anywhere}
+.blk:empty::before{content:attr(data-ph);color:var(--faint)}
+h2.blk{font-size:17px;margin:1.1em 0 .4em;line-height:1.4}
+.blk::selection,.blk *::selection{background:var(--hl-soft)}
+/* 인용됨 표시(원래 글): 옅은 점선 — 형광 깜박임은 이동했을 때만 */
+mark.src{background:transparent;color:inherit;border-bottom:1.5px dotted var(--pri-ink);border-radius:2px}
+mark.src.flash{animation:blink 2.6s ease-in-out 1}
+@keyframes blink{0%,100%{background:transparent}12%,38%,64%,90%{background:var(--hl)}25%,51%,77%{background:transparent}}
+.chip{display:none;vertical-align:baseline;margin-left:3px;height:20px;padding:0 6px;border-radius:999px;background:var(--pri-soft);color:var(--pri-ink);font-size:var(--t-meta);line-height:20px;user-select:none;-webkit-user-select:none}
+.mode-B .chip{display:inline-block}
+@media (pointer:coarse){.chip{height:26px;line-height:26px;padding:0 9px}}
+/* 인용 칸 — 지금 앱의 .ed-quote 모양(왼쪽 세로 줄 + 옅은 바탕) */
+.qbox{display:flex;align-items:flex-start;gap:6px;margin:.4em 0 .8em;padding:4px 6px 4px 4px;border-left:3px solid var(--line2);border-radius:0 var(--r-ctl) var(--r-ctl) 0;background:var(--soft);font-size:14px;line-height:1.6;position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none;transition:background .2s}
+.qbox.flash-q{animation:blinkq 1.6s ease-in-out 1}
+@keyframes blinkq{0%,100%{background:var(--soft)}20%,60%{background:var(--hl)}40%,80%{background:var(--soft)}}
+.qbox.lifted{box-shadow:0 6px 18px rgba(0,0,0,.25);opacity:.92;position:fixed;z-index:50;margin:0;pointer-events:none;background:var(--surface)}
+.qbox.ghosted{opacity:.35}
+.grip{flex:none;width:18px;height:28px;color:var(--faint);letter-spacing:-2px;font-size:14px;line-height:28px;cursor:grab;touch-action:none}
+.noPCgrip .grip{display:none}
+@media (pointer:coarse) and (max-width:760px){.grip{display:none}}
+.qtext{flex:1;min-width:0;padding:2px 0}
+.qtext p{margin:0}
+.qmeta{display:block;margin-top:2px;font-size:var(--t-meta);color:var(--muted)}
+.qside{flex:none;display:flex;align-items:center;gap:2px}
+.jump{height:var(--btn-h);padding:0 8px;border-radius:var(--r-ctl);color:var(--pri-ink);white-space:nowrap;font-size:var(--t-row)}
+.jump:hover{background:var(--pri-soft)}
+.more{width:var(--btn-h);height:var(--btn-h);border-radius:var(--r-ctl);color:var(--muted);font-size:16px;line-height:1}
+.more:hover{background:var(--pri-soft)}
+.qbox .jump{display:none}
+.mode-two .qbox .jump{display:inline-block}
+.mode-one .qbox.live{cursor:pointer}
+.mode-one .qbox.live:hover{background:var(--pri-soft)}
+.qbox.gone .qmeta{color:var(--muted)}
+.qbox.gone .jump{display:none!important}
+/* 놓을 자리 */
+#dropline{position:absolute;left:0;right:0;height:3px;border-radius:2px;background:var(--pri-ink);pointer-events:none;display:none;z-index:5}
+.slot{display:block;width:100%;height:22px;margin:-4px 0 -4px;position:relative;color:var(--pri-ink);font-size:var(--t-meta);text-align:center}
+.slot::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px dashed var(--pri-ink);opacity:.6}
+.slot span{position:relative;background:var(--bg);padding:0 8px}
+.slot:hover::before{opacity:1}
+/* 고른 글 아래 작은 메뉴 [인용] */
+#qmenu{position:absolute;z-index:40;display:none;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-ctl);box-shadow:0 4px 14px rgba(0,0,0,.18);padding:2px}
+#qmenu button{height:var(--btn-h);padding:0 12px;border-radius:6px;color:var(--ink)}
+#qmenu button:hover{background:var(--pri-soft)}
+/* ⋯ 메뉴: 테두리 상자 없는 글자 목록 */
+#more{position:absolute;z-index:45;display:none;min-width:136px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-ctl);box-shadow:0 4px 14px rgba(0,0,0,.18);padding:3px}
+#more button{display:block;width:100%;text-align:left;height:30px;padding:0 10px;border-radius:6px;white-space:nowrap}
+#more button:hover{background:var(--pri-soft)}
+#more .del{color:var(--danger)}#more hr{border:0;border-top:1px solid var(--line);margin:3px 0}
+/* 돌아오기 (A) 아래 잠깐 뜨는 줄 / 안내 알림 — 하단바 위(RC4-01) */
+.tabs{display:none}
+@media (max-width:760px){.tabs{display:flex;position:fixed;left:0;right:0;bottom:0;height:52px;z-index:20;background:var(--bar);color:var(--bar-ink);justify-content:space-around;align-items:center;font-size:11px;padding-bottom:env(safe-area-inset-bottom)}.page{padding-bottom:150px}}
+.dock{position:fixed;left:0;right:0;bottom:12px;z-index:35;display:flex;justify-content:center;pointer-events:none}
+@media (max-width:760px){.dock{bottom:calc(60px + env(safe-area-inset-bottom))}}
+.dock>*{pointer-events:auto}
+#ret{display:none;align-items:center;gap:8px;height:38px;padding:0 6px 0 14px;background:var(--bar);color:var(--bar-ink);border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#ret.on{display:flex}
+#ret button{height:30px;padding:0 10px;border-radius:999px;background:rgba(255,255,255,.18);color:var(--bar-ink);white-space:nowrap}
+#ret .x{width:30px;padding:0;background:none;opacity:.8}
+#toast{display:none;max-width:min(92vw,420px);padding:8px 14px;background:var(--bar);color:var(--bar-ink);border-radius:var(--r-ctl);box-shadow:0 4px 14px rgba(0,0,0,.3);font-size:var(--t-row)}
+#toast.on{display:block}
+#movebar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:36;background:var(--bar);color:var(--bar-ink);padding:8px 14px calc(8px + env(safe-area-inset-bottom));gap:10px;align-items:center;justify-content:space-between}
+@media (max-width:760px){#movebar{bottom:52px}}
+#movebar.on{display:flex}
+#movebar button{height:var(--btn-h);padding:0 12px;border-radius:var(--r-ctl);background:rgba(255,255,255,.18);color:var(--bar-ink)}
+.nb{margin-top:18px;color:var(--faint);font-size:var(--t-meta)}
+@media (prefers-reduced-motion:reduce){mark.src.flash{animation:none;background:var(--hl)}.qbox.flash-q{animation:none;background:var(--hl)}}
+</style>
+</head>
+<body class="mode-two mode-A">
+<details class="lab" id="lab" open>
+  <summary><b>시안 도구</b> (앱에는 없음) <span class="cur" id="cur"></span></summary>
+  <div class="pane">
+    <div class="row"><span>① 이동하는 법</span>
+      <span class="seg" id="segJump"><button data-v="one" aria-pressed="false">(가) 인용 칸 전체를 누름</button><button data-v="two" aria-pressed="true">(나) '↑ 원래 글' 단추만</button></span></div>
+    <div class="row"><span>② 돌아오는 길</span>
+      <span class="seg" id="segBack"><button data-v="A" aria-pressed="true">(A) 아래 잠깐 뜨는 줄</button><button data-v="B" aria-pressed="false">(B) 원래 글 옆 작은 표시</button></span>
+      <span class="next">· 두 안 모두 뒤로 가기도 같은 길</span></div>
+    <div class="row"><span>시험</span>
+      <button class="tool" id="bSel">문장 하나 자동으로 고르기</button>
+      <button class="tool" id="bDel">마지막 인용의 원래 글 지우기</button>
+      <button class="tool" id="bReset">처음으로</button>
+      <button class="tool" id="bTheme">밝게/어둡게</button></div>
+    <ol class="steps">
+      <li>글을 끌어(폰은 길게 눌러) 고르면 아래에 <b>[인용]</b> → 인용 칸이 생깁니다.</li>
+      <li>칸을 <b>끌어서</b>(PC는 ⋮⋮ 손잡이, 폰은 칸을 길게 눌러 끌기) 또는 <b>⋯ → 옮기기</b>로 아래쪽에 두고 그 밑에 글을 이어 씁니다.</li>
+      <li>인용 칸에서 원래 글로 올라갔다가 돌아와 보세요. 원래 글을 직접 고치거나 지워도 됩니다.</li>
+    </ol>
+    <div class="next">다른 노트의 글 인용은 2단계(이번 시안엔 없음).</div>
+  </div>
+</details>
+<main class="page">
+  <div class="nhead"><h1>가상 모임 기록 (예시)</h1><small>가짜 글입니다</small></div>
+  <div id="body"><div id="dropline"></div></div>
+  <div class="nb">이 시안의 글은 모두 지어낸 것입니다.</div>
+</main>
+<div id="qmenu" role="menu"><button role="menuitem" id="qbtn">인용</button></div>
+<div id="more" role="menu"><button role="menuitem" data-a="move">옮기기</button><button role="menuitem" data-a="jump">원래 글 보기</button><hr><button role="menuitem" class="del" data-a="del">인용 지우기</button></div>
+<div class="dock"><div id="ret"><span>인용으로 돌아가기</span><button id="retGo">↩ 돌아가기</button><button class="x" id="retX" aria-label="닫기">✕</button></div><div id="toast" role="status"></div></div>
+<div id="movebar"><span>옮길 자리의 <b>‘여기로’</b> 줄을 누르세요</span><button id="moveCancel">취소</button></div>
+<nav class="tabs" aria-hidden="true"><span>홈</span><span>노트</span><span>일정</span><span>메뉴</span></nav>
+<script>
+(function(){
+'use strict';
+const $=s=>document.querySelector(s), body=$('#body'), RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const SEED=[
+['h','1. 지난 모임 정리'],
+['p','가상 모임은 매달 첫째 주 목요일에 열립니다. 이번 달에는 새로 들어온 참가자가 세 명이어서 인사를 먼저 나누었습니다.'],
+['p','첫 안건은 도서관 책 반납함 위치였습니다. 입구 쪽에 두자는 의견과 안내 데스크 옆에 두자는 의견이 갈렸고, 다음 모임까지 이용 시간대별 인원을 세어 보기로 했습니다.'],
+['p','두 번째 안건은 행사 날짜였습니다. 봄 행사는 토요일 오전이 좋다는 쪽이 많았고, 비가 올 때를 대비한 실내 자리도 함께 알아보기로 했습니다.'],
+['p','세 번째로 간식 준비 이야기가 나왔습니다. 알레르기 표시를 꼭 붙이자는 말이 있었고, 포장 간식 위주로 사자는 데 모두 동의했습니다.'],
+['h','2. 해야 할 일'],
+['p','반납함 위치는 이번 주부터 두 주 동안 시간대별로 지나가는 사람 수를 적어 모읍니다. 표는 공유 문서에 만들어 두겠습니다.'],
+['p','행사 장소 후보는 세 곳입니다. 강당, 마당, 작은 전시실이고 각각 사용 가능한 날과 비용을 알아보기로 했습니다.'],
+['p','안내문 초안은 다음 주 수요일까지 만듭니다. 글자는 크게, 문장은 짧게 쓰자는 의견이 있었습니다.'],
+['h','3. 이야기 나온 것들'],
+['p','모임 시간을 한 시간 앞당기면 어떨까 하는 이야기가 있었습니다. 저녁 시간대에 오기 어려운 사람이 있다는 이유였고, 다음 모임에서 다시 묻기로 했습니다.'],
+['p','자료 보관 방식도 이야기했습니다. 종이로 받은 자료는 사진으로 찍어 한 폴더에 모으고, 이름은 날짜로 통일하기로 했습니다.'],
+['p','새 참가자를 위한 안내 쪽지를 만들자는 말도 나왔습니다. 모임 장소 가는 길, 주차, 첫 모임에서 하는 일을 한 장에 담는 것이 좋겠다고 했습니다.'],
+['p','회계 이야기는 짧게 지나갔습니다. 이번 달 쓴 돈은 간식과 복사비가 전부였고, 영수증은 모두 모아 두었습니다.'],
+['p','작은 의견이지만, 회의 끝에 오늘 정한 것을 세 줄로 읽어 주면 좋겠다는 말이 있었습니다. 다음 모임부터 해 보기로 했습니다.'],
+['h','4. 다음 모임'],
+['p','다음 모임은 다음 달 첫째 주 목요일입니다. 반납함 숫자 세기 결과와 행사 장소 후보 비용을 가져오면 바로 정할 수 있습니다.'],
+['p','맡은 사람이 없는 일은 두 가지입니다. 안내 쪽지 디자인과 행사 날 음악 준비인데, 하고 싶은 사람은 다음 모임 전에 말해 주세요.'],
+['p','마지막으로 모임 이름을 바꾸자는 이야기가 잠깐 있었지만 결론은 나지 않았습니다. 좋은 이름 후보가 있으면 적어 오기로 했습니다.'],
+['h','5. 덧붙임'],
+['p','이 아래는 개인 메모를 이어 쓰는 자리입니다. 위에서 인용한 글에 대한 생각을 여기에 적습니다.'],
+['p','']
+];
+try{history.scrollRestoration='manual'}catch(e){}
+let seq=0, quotes={}, pushed=false, lastJump=null;
+function mk(tag,cls,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e}
+function blk(kind,text){const e=kind==='h'?mk('h2','blk'):mk('p','blk');e.contentEditable='true';e.textContent=text;e.dataset.ph='여기에 글을 이어 씁니다';if(kind==='h')e.dataset.k='h';return e}
+function render(){
+  body.querySelectorAll('.blk,.qbox,.slot').forEach(n=>n.remove());quotes={};seq=0;
+  SEED.forEach(([k,t])=>body.append(blk(k,t)));
+  // 읽는 사람 장면: 2번째 문단의 한 문장을 이미 인용해 한참 아래에 둔 상태로 시작
+  const p=body.querySelectorAll('p.blk')[1],full=p.textContent,s='다음 모임까지 이용 시간대별 인원을 세어 보기로 했습니다.',i=full.indexOf(s);
+  if(i>=0){const r=document.createRange(),tn=p.firstChild;r.setStart(tn,i);r.setEnd(tn,i+s.length);makeQuote(r,{after:body.querySelectorAll('.blk')[body.querySelectorAll('.blk').length-2],noEmpty:true})}
+  hideRet();
+}
+function makeQuote(range,opt){
+  const id='q'+(++seq);let text=range.toString().replace(/\s+/g,' ').trim();
+  const startBlk=(range.startContainer.nodeType===1?range.startContainer:range.startContainer.parentElement).closest('.blk');
+  if(!startBlk||!text)return;
+  if(!startBlk.contains(range.endContainer)){range.setEnd(startBlk,startBlk.childNodes.length);text=range.toString().replace(/\s+/g,' ').trim()}
+  const m=mk('mark','src');m.dataset.q=id;
+  try{range.surroundContents(m)}catch(e){const f=range.extractContents();m.append(f);range.insertNode(m)}
+  const chip=mk('button','chip','↩ 인용');chip.type='button';chip.contentEditable='false';chip.dataset.q=id;chip.setAttribute('aria-label','인용 칸으로 돌아가기');m.after(chip);
+  const box=mk('div','qbox live');box.dataset.q=id;
+  box.innerHTML='<button class="grip" type="button" aria-label="인용 칸 옮기기(Alt+↑ ↓로도)">⋮⋮</button><div class="qtext"><p></p><span class="qmeta"></span></div><div class="qside"><button class="jump" type="button">↑ 원래 글</button><button class="more" type="button" aria-label="더 보기" aria-haspopup="menu">⋯</button></div>';
+  box.querySelector('p').textContent=text;
+  quotes[id]={box};
+  const anchor=opt&&opt.after||startBlk;anchor.after(box);
+  if(!(opt&&opt.noEmpty)){const e=blk('p','');box.after(e);setTimeout(()=>{e.focus();},0)}
+  refresh();return box;
+}
+function srcOf(id){const m=body.querySelector('mark.src[data-q="'+id+'"]');return m&&m.textContent.trim()?m:null}
+function refresh(){
+  for(const id in quotes){const q=quotes[id];if(!q.box.isConnected){delete quotes[id];continue}
+    const ok=!!srcOf(id),box=q.box;box.classList.toggle('gone',!ok);box.classList.toggle('live',ok);
+    box.querySelector('.qmeta').textContent=ok?'':'원래 글 없음 · 인용한 글은 그대로 남아 있어요';
+    const ch=body.querySelector('.chip[data-q="'+id+'"]');if(!ok&&ch)ch.remove();
+    if(!ok){const m=body.querySelector('mark.src[data-q="'+id+'"]');if(m&&!m.textContent.trim())m.remove()}}
+}
+new MutationObserver(()=>{requestAnimationFrame(refresh)}).observe(body,{childList:true,subtree:true,characterData:true});
+/* ── 고른 글 → [인용] ── */
+const qmenu=$('#qmenu');let selRange=null,selT=0;
+function hideQ(){qmenu.style.display='none';selRange=null}
+document.addEventListener('selectionchange',()=>{clearTimeout(selT);selT=setTimeout(()=>{
+  const s=getSelection();if(!s.rangeCount||s.isCollapsed){hideQ();return}
+  const r=s.getRangeAt(0),a=r.startContainer.nodeType===1?r.startContainer:r.startContainer.parentElement;
+  if(!a||!a.closest||!a.closest('.blk')||a.closest('.qbox')||!/\S/.test(r.toString())){hideQ();return}
+  selRange=r.cloneRange();const rc=r.getBoundingClientRect();
+  qmenu.style.display='block';qmenu.style.top=(scrollY+rc.bottom+6)+'px';
+  const w=qmenu.offsetWidth;qmenu.style.left=Math.max(8,Math.min(scrollX+rc.left,innerWidth-w-8))+'px';
+},120)});
+qmenu.addEventListener('pointerdown',e=>e.preventDefault());
+$('#qbtn').addEventListener('click',()=>{if(!selRange)return;const r=selRange;getSelection().removeAllRanges();hideQ();makeQuote(r)});
+$('#bSel').onclick=()=>{const p=[...body.querySelectorAll('p.blk')].find(p=>!p.querySelector('mark')&&p.textContent.length>40&&!p.closest('.qbox'));if(!p)return;
+  const tn=[...p.childNodes].find(n=>n.nodeType===3),t=tn.textContent,e=t.indexOf('다. ')>0?t.indexOf('다. ')+1:t.length,r=document.createRange();r.setStart(tn,0);r.setEnd(tn,e);const s=getSelection();s.removeAllRanges();s.addRange(r);p.scrollIntoView({block:'center'})};
+/* ── 이동(누르기) ── */
+function stable(cb){let last=-1,n=0,t0=performance.now();(function f(){if(scrollY===last)n++;else{n=0;last=scrollY}if(n>=3||performance.now()-t0>1600)cb();else requestAnimationFrame(f)})()}
+function flash(el,cls){el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls);setTimeout(()=>el.classList.remove(cls),cls==='flash'?2700:1700)}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),3200)}
+function jump(id){const q=quotes[id];if(!q)return;const m=srcOf(id);
+  if(!m){toast('원래 글이 지워져 갈 곳이 없어요. 인용한 글은 그대로 남아 있어요.');return}
+  lastJump=id;
+  if(!pushed){try{history.pushState({qj:id},'');pushed=true}catch(e){}}
+  m.scrollIntoView({behavior:RM?'auto':'smooth',block:'center'});
+  stable(()=>{flash(m,'flash');if(document.body.classList.contains('mode-A'))showRet()});
+}
+function goBack(){if(pushed){try{history.back();return}catch(e){}}doReturn()}
+function doReturn(){pushed=false;hideRet();const q=quotes[lastJump];if(!q||!q.box.isConnected)return;q.box.scrollIntoView({behavior:RM?'auto':'smooth',block:'center'});stable(()=>flash(q.box,'flash-q'))}
+addEventListener('popstate',()=>{if(pushed)setTimeout(doReturn,30)});
+let retT=0;function showRet(){$('#ret').classList.add('on');clearTimeout(retT);retT=setTimeout(hideRet,9000)}
+function hideRet(){$('#ret').classList.remove('on');clearTimeout(retT)}
+$('#retGo').onclick=goBack;$('#retX').onclick=hideRet;
+body.addEventListener('click',e=>{
+  const chip=e.target.closest('.chip');if(chip){e.preventDefault();lastJump=chip.dataset.q;goBack();return}
+  const box=e.target.closest('.qbox');if(!box||box.classList.contains('lifted'))return;
+  const id=box.dataset.q;
+  if(e.target.closest('.more')){openMore(box,e.target.closest('.more'));return}
+  if(e.target.closest('.grip'))return;
+  if(e.target.closest('.jump')){jump(id);return}
+  if(document.body.classList.contains('mode-one')){jump(id)}
+});
+/* ── ⋯ 메뉴 ── */
+const more=$('#more');let moreFor=null;
+function openMore(box,btn){moreFor=box;const r=btn.getBoundingClientRect();more.style.display='block';more.style.top=(scrollY+r.bottom+4)+'px';more.style.left=Math.max(8,Math.min(scrollX+r.right-more.offsetWidth,innerWidth-more.offsetWidth-8))+'px';more.querySelector('[data-a=jump]').hidden=box.classList.contains('gone')}
+function closeMore(){more.style.display='none'}
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#more')&&!e.target.closest('.more'))closeMore()});
+addEventListener('keydown',e=>{if(e.key==='Escape'){closeMore();cancelMove()}});
+more.addEventListener('click',e=>{const a=e.target.closest('button');if(!a||!moreFor)return;const box=moreFor;closeMore();
+  if(a.dataset.a==='jump')jump(box.dataset.q);
+  else if(a.dataset.a==='move')startMove(box);
+  else if(a.dataset.a==='del'){const id=box.dataset.q,m=body.querySelector('mark.src[data-q="'+id+'"]');if(m)m.replaceWith(...m.childNodes);const ch=body.querySelector('.chip[data-q="'+id+'"]');if(ch)ch.remove();body.normalize();box.remove();refresh()}});
+/* ── 옮기기: ⋯ → 놓을 자리 고르기 ── */
+let moving=null;
+function startMove(box){cancelMove();moving=box;box.classList.add('ghosted');
+  const kids=[...body.children].filter(c=>c.classList.contains('blk')||c.classList.contains('qbox'));
+  const mkSlot=()=>{const s=mk('button','slot','<span>여기로</span>');s.type='button';s.onclick=()=>{s.replaceWith(box);cancelMove();box.scrollIntoView({block:'nearest'});flash(box,'flash-q');box.querySelector('.more').focus()};return s};
+  kids.forEach(k=>{if(k===box||k.previousElementSibling===box)return;k.before(mkSlot())});
+  const last=kids[kids.length-1];if(last!==box)last.after(mkSlot());
+  $('#movebar').classList.add('on');
+  const first=body.querySelector('.slot');
+}
+function cancelMove(){body.querySelectorAll('.slot').forEach(s=>s.remove());if(moving)moving.classList.remove('ghosted');moving=null;$('#movebar').classList.remove('on')}
+$('#moveCancel').onclick=cancelMove;
+/* ── 옮기기: 끌기(PC 마우스 손잡이 / 폰 길게 눌러 끌기) ── */
+const drop=$('#dropline');let drag=null,edge=0,raf=0,hold=0,holdPt=null;
+function kidsFor(){return [...body.children].filter(c=>(c.classList.contains('blk')||c.classList.contains('qbox'))&&c!==drag.box)}
+function aim(y){const ks=kidsFor();let at=null;for(const k of ks){const r=k.getBoundingClientRect();if(y<r.top+r.height/2){at=k;break}}
+  drag.at=at;const bt=body.getBoundingClientRect().top+scrollY;let top;
+  if(at)top=at.getBoundingClientRect().top+scrollY-bt-2;else{const l=ks[ks.length-1],r=l.getBoundingClientRect();top=r.bottom+scrollY-bt+2}
+  drop.style.top=top+'px';drop.style.display='block'}
+function beginDrag(box,x,y,touch){cancelMove();closeMore();const r=box.getBoundingClientRect();
+  drag={box,dx:x-r.left,dy:y-r.top,w:r.width,x,y,at:null,touch};
+  const ph=mk('div');ph.style.height=r.height+'px';ph.style.margin='.4em 0 .8em';ph.className='qph';box.after(ph);drag.ph=ph;
+  box.classList.add('lifted');box.style.width=r.width+'px';place();tick()}
+function place(){const b=drag.box;b.style.left=(drag.x-drag.dx)+'px';b.style.top=(drag.y-drag.dy)+'px'}
+function tick(){if(!drag)return;const h=innerHeight,y=drag.y,z=Math.min(80,h*.18);edge=y<z+36?-Math.ceil((z+36-y)/4):(y>h-z-52?Math.ceil((y-(h-z-52))/4):0);
+  if(edge)scrollBy(0,Math.max(-22,Math.min(22,edge)));aim(drag.y);raf=requestAnimationFrame(tick)}
+function moveDrag(x,y){if(!drag)return;drag.x=x;drag.y=y;place()}
+function endDrag(commit){if(!drag)return;cancelAnimationFrame(raf);const d=drag;drag=null;drop.style.display='none';
+  d.box.classList.remove('lifted');d.box.style.cssText='';d.ph.remove();
+  if(commit){if(d.at)d.at.before(d.box);else body.append(d.box);flash(d.box,'flash-q')}}
+body.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button===0){const g=e.target.closest('.grip');if(!g)return;e.preventDefault();
+  const box=g.closest('.qbox');beginDrag(box,e.clientX,e.clientY,false);
+  const mv=ev=>moveDrag(ev.clientX,ev.clientY),up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',cc);endDrag(true)},cc=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',cc);endDrag(false)};
+  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',cc)}});
+// 손가락: 칸(단추 제외)을 0.4초 누르고 있으면 들리고, 그대로 끌어 놓는다. 움직이면 그냥 스크롤.
+body.addEventListener('touchstart',e=>{const box=e.target.closest('.qbox');if(!box||e.target.closest('button')||e.touches.length!==1)return;const t=e.touches[0];holdPt={x:t.clientX,y:t.clientY};
+  clearTimeout(hold);hold=setTimeout(()=>{if(!holdPt)return;navigator.vibrate&&navigator.vibrate(12);beginDrag(box,holdPt.x,holdPt.y,true);holdPt=null},400)},{passive:true});
+body.addEventListener('touchmove',e=>{const t=e.touches[0];if(drag&&drag.touch){e.preventDefault();moveDrag(t.clientX,t.clientY);return}if(holdPt&&Math.hypot(t.clientX-holdPt.x,t.clientY-holdPt.y)>8){clearTimeout(hold);holdPt=null}},{passive:false});
+['touchend','touchcancel'].forEach(n=>body.addEventListener(n,e=>{clearTimeout(hold);holdPt=null;if(drag&&drag.touch){e.preventDefault&&e.cancelable&&e.preventDefault();endDrag(n==='touchend')}},{passive:false}));
+body.addEventListener('contextmenu',e=>{if(e.target.closest('.qbox')&&matchMedia('(pointer:coarse)').matches)e.preventDefault()});
+// 키보드: 손잡이에 초점 + Alt+↑ ↓ = 한 칸씩 (기준표 D6)
+body.addEventListener('keydown',e=>{const g=e.target.closest&&e.target.closest('.grip');if(!g||!e.altKey||!/^Arrow(Up|Down)$/.test(e.key))return;e.preventDefault();const box=g.closest('.qbox');
+  const sib=e.key==='ArrowUp'?box.previousElementSibling:box.nextElementSibling;if(!sib||sib.id==='dropline')return;e.key==='ArrowUp'?sib.before(box):sib.after(box);box.scrollIntoView({block:'nearest'});g.focus()});
+/* ── 안 고르기·시험 도구 ── */
+function setMode(){const o=$('#segJump .on,#segJump [aria-pressed=true]').dataset.v,b=$('#segBack [aria-pressed=true]').dataset.v;
+  document.body.classList.toggle('mode-one',o==='one');document.body.classList.toggle('mode-two',o==='two');document.body.classList.toggle('mode-A',b==='A');document.body.classList.toggle('mode-B',b==='B');
+  $('#cur').textContent=(o==='one'?'가':'나')+' · '+b;hideRet()}
+['#segJump','#segBack'].forEach(s=>$(s).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$(s).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));setMode()}));
+$('#bDel').onclick=()=>{const ids=Object.keys(quotes).filter(i=>srcOf(i));const id=ids[ids.length-1];if(!id){toast('지울 원래 글이 없어요');return}const m=srcOf(id);m.remove();refresh();toast('원래 글을 지웠어요. 인용 칸은 남고 연결만 끊어집니다.')};
+$('#bReset').onclick=()=>{try{if(pushed){pushed=false}}catch(e){}render()};
+$('#bTheme').onclick=()=>{const d=document.documentElement,cur=d.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');d.dataset.theme=cur==='dark'?'light':'dark'};
+const fold=()=>{};
+render();setMode();
+addEventListener('scroll',()=>{if(qmenu.style.display==='block'&&!selRange)hideQ()},{passive:true});
+window.__qj={jump,quotes:()=>quotes,doReturn};
+})();
+</script>
+</body>
+</html>
