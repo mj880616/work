@@ -1136,7 +1136,7 @@
 .hv .hv-bar.hv-hit{background:var(--hc-ink)}
 .hv .hv-bar.hv-none{background:none;border-bottom:1px dotted var(--kptu-faint);height:0!important}
 .hv .hv-bar.hv-today{outline:1px dashed var(--hc-ink);outline-offset:1px}
-.hv .hv-bar b{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:var(--ds-habit-tick-text);font-weight:400;color:var(--kptu-muted);white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.3}
+.hv .hv-bar b{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:var(--ds-habit-tick-text);font-weight:400;color:var(--kptu-muted);white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.3;background:var(--kptu-surface);z-index:1}
 .hv .hv-goal{position:absolute;left:0;right:0;border-top:1px dashed var(--kptu-muted);pointer-events:none}
 .hv .hv-axis{display:grid;gap:3px;font-size:var(--ds-tab-text);color:var(--kptu-faint);text-align:center;font-variant-numeric:tabular-nums;line-height:1.25}
 .hv .hv-axis .hv-today{color:var(--kptu-ink);font-weight:var(--ds-weight-strong)}
