@@ -28,7 +28,7 @@ import { formatSeoulTime, seoulDateKey } from './meeting-time.js';
 // [+ 새 노트](data-note-new, 폰은 아래 전환 줄 끝 네모 작은 +)가 처음부터 큰 쓰기 창(note-window.js, ED③ 노트)을 연다.
 // basket.js owns the [메모 | 노트] switch and decides when this host is shown.
 import './enter-save.js'; // UI-엔터저장: shared Enter-to-save rule for the data-enter-save roots below
-import { noteParentReady, createNoteDoc, readNoteDocs, readNoteDoc, detachNoteFile, saveNoteDoc, saveNoteTags, saveNoteDay, saveNoteProps, moveToBasket, noteState, validateNoteTitle, validateNoteBody, sortNotes, notePinnedAt, setNotePinned, setNoteFolderRef, setNoteParent, setNoteOrder, noteBlockEdit, setNoteBlockEdit, recordLinesOf, isOrgNote, isRecordLineNote } from './basket-data.js';
+import { noteParentReady, createNoteDoc, readNoteDocs, readNoteDoc, detachNoteFile, saveNoteDoc, renameNoteTitle, saveNoteTags, saveNoteDay, saveNoteProps, moveToBasket, noteState, validateNoteTitle, validateNoteBody, sortNotes, notePinnedAt, setNotePinned, setNoteFolderRef, setNoteParent, setNoteOrder, noteBlockEdit, setNoteBlockEdit, recordLinesOf, isOrgNote, isRecordLineNote } from './basket-data.js';
 // NOTE-탐색기(2026-10-28 09:24·10:34·11:01): 폴더 안 폴더(app_note_folders, 100단), 한 줄 노트, 끌어 옮기기·선택 모드·되돌리기.
 import { readNoteFolders, createNoteFolder, updateNoteFolder, deleteNoteFolder, setNoteFolderColor, setNoteFolderSort, setNoteFolderProps, setNoteFolderTableView, trashWorkFolder } from './note-folders-data.js';
 import { isWorkFolder, isWorkRoot, isWorkChild, workRootOf, workMoveBlock, canMoveWork, workErrorKind, WORK_TAG, WORK_OPEN_LABEL } from './note-work-mirror.mjs'; // WORKNOTE PR-2: 업무 자료 거울 폴더(서버 표시) 알아보기·옮길 곳 규칙·말
@@ -2048,13 +2048,13 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     return close({force:true});
   }
   function pushSubLayer(from, childId) {
-    const entry = {from, h:null};
+    const entry = {from, h:null, resume:resumeParent && resumeParent.from === from ? resumeParent : null};
     entry.h = window.KPTURouter?.layer?.open(`basket-notesub-${subLayers.length + 1}`, {
       close: () => {
         if (busy) return false;
         const text = closeText().replace('목록으로', '상위 노트로'); if (text && !confirmLeave(text)) return false;
         const at = subLayers.indexOf(entry); if (at >= 0) subLayers.splice(at);
-        if (notes.some(n => n.id === from)) open(from); else close({focus:false, force:true, fromBack:true});
+        if (notes.some(n => n.id === from)) { open(from); void resumeEdit(entry.resume); } else close({focus:false, force:true, fromBack:true});
         return true;
       },
       reopen: () => open(childId),
@@ -2077,7 +2077,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (text && (!(await askConfirm(anchor, {text, ok:textDirty() ? '저장 안 함' : '삭제', danger:true})) || busy || selected?.id !== id)) return false;
     const at = subLayers.indexOf(top); if (at < 0) return false;
     subLayers.splice(at); await top.h.close();
-    if (!busy && notes.some(n => n.id === top.from)) open(top.from);
+    if (!busy && notes.some(n => n.id === top.from)) { open(top.from); void resumeEdit(top.resume); }
     return true;
   }
   // 뒤로가기(겹 닫기)는 라우터가 그 자리에서 답을 받아야 해서 브라우저 기본 확인창을 그대로 쓴다(S48-28 예외).
@@ -2149,8 +2149,10 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // S48-21 [파일]: the same upload for a file card in the text (filesFor).
   // S69-98 NOTE-에버노트 ⑧: '[[' 노트 연결 목록의 재료 — 읽어 둔 노트(잠긴 노트 제외), 이 앱 주소를 바탕으로 한 노트 주소.
   // NTB2 locked: 서버가 만든 회차 노트(사업 보고 묶음의 하위)의 블록은 편집기에서 지우지 않는다(지킴이가 그 노트의 상위 칸을 서버만 바꾸게 하는 것과 같은 규칙).
-  const linksFor = id => ({notes:() => notes, self:() => id, hidden:note => pinLock.noteHidden(note), titleOf:noteLineTitle, base:() => location.href, subnote:noteParentReady() && canAddSubnote(notes, id) ? () => makeSubnote(id) : null,
-    locked:sid => { const row = findNote(sid); return !!row && isReportNote(row) && parentIdOf(row) === String(id).toLowerCase(); }}); // NT3: 세 단계째 노트에는 [하위 노트] 없음
+  const linksFor = (id, {big = false} = {}) => ({notes:() => notes, self:() => id, hidden:note => pinLock.noteHidden(note), titleOf:noteLineTitle, base:() => location.href, subnote:noteParentReady() && canAddSubnote(notes, id) ? () => makeSubnote(id) : null,
+    locked:sid => { const row = findNote(sid); return !!row && isReportNote(row) && parentIdOf(row) === String(id).toLowerCase(); }, // NT3: 세 단계째 노트에는 [하위 노트] 없음
+    // NTB3(요청 4475): 편집 중 하위 노트 줄에서 제목을 그 자리에 고치고(renameSub) 줄을 눌러 그 노트를 바로 편집으로 연다(openSub — 큰 창에서는 없음).
+    canRename:sid => canRenameSub(sid, id), renameSub:renameSubnote, openSub:big ? null : sid => openSubnoteEdit(id, sid)});
   // NOTE-하위노트: '/' › 하위 노트 — 상위 노트 칸을 채운 새 노트를 서버에 바로 만들고({id, title}) 편집기가 그 노트로 가는 제목 줄을 넣는다.
   // 새 노트는 상위 노트와 같은 폴더. 만든 뒤 상위 글을 저장하지 않고 닫아도 하위 노트는 남고(아래 '하위 노트' 목록에 보임) 줄만 없다.
   async function makeSubnote(parentId) {
@@ -2163,6 +2165,41 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       showToast('하위 노트를 만들었어요.');
       return {id:row.id, title:row.title};
     } catch (e) { showToast(subnoteErrorText(e)); return null; }
+  }
+  // NTB3(요청 4475): 편집 중 하위 노트 줄. 제목의 주인은 그 하위 노트 한 곳(본문 블록에는 id만 있다) — 줄에서 고치면 그 노트의 제목만 서버에 쓰고(renameNoteTitle)
+  // 노트 목록 자료 한 곳을 바꿔 목록·폴더 나무·찾기가 같은 판을 읽는다. 서버가 만든 회차 노트·기록 노트(제목이 기록을 따름)·잠긴 노트는 줄에서 고치지 않는다.
+  const canRenameSub = (sid, parentId) => { const row = findNote(sid); return !!row && !pinLock.noteHidden(row) && parentIdOf(row) === String(parentId).toLowerCase() && !isReportNote(row) && !isRecordLineNote(row); };
+  async function renameSubnote(sid, text) {
+    const row = findNote(sid), owner = scope();
+    if (!row) return {ok:false, message:'하위 노트를 찾지 못했어요. 삭제됐을 수 있어요.'};
+    try {
+      const saved = await renameNoteTitle(row.id, text, rt);
+      if (owner !== scope()) return {ok:false, message:''};
+      notes = notes.map(n => n.id === row.id ? {...n, title:saved.title, updated_at:saved.updated_at} : n);
+      renderList();
+      return {ok:true, title:saved.title};
+    } catch (e) { return {ok:false, message:e?.message || '제목을 고치지 못했어요. 다시 해 주세요.'}; }
+  }
+  // 편집 중 하위 노트 줄을 누르면: 상위 노트를 먼저 저장하고(저장 실패면 열지 않고 알림) 그 하위 노트를 바로 편집 상태로 연다.
+  // 뒤로 가기(Esc 포함)는 상위 노트를 다시 편집 상태로, 열기 전 스크롤 자리 그대로(pushSubLayer의 resume).
+  let resumeParent = null;
+  async function openSubnoteEdit(parentId, childId) {
+    if (!selected || selected.id !== parentId || !editing || busy || !field) return;
+    const row = findNote(childId);
+    if (!row || pinLock.noteHidden(row)) { showToast(row ? '잠긴 노트예요.' : '하위 노트를 찾지 못했어요. 삭제됐을 수 있어요.'); return; }
+    const y = window.scrollY;
+    const result = await save({stay:true});
+    if (!result?.ok) { showToast(result?.message || '저장하지 못해 하위 노트를 열지 못했어요.'); return; }
+    if (!selected || selected.id !== parentId || !editing || busy) return;
+    finishEdit({force:true});
+    resumeParent = {from:parentId, y};
+    try { open(childId, {focus:false}); } finally { resumeParent = null; }
+    if (selected?.id === childId) await startEdit();
+  }
+  async function resumeEdit(r) {
+    if (!r || busy || selected?.id !== r.from || editing) return;
+    await startEdit();
+    if (selected?.id === r.from) window.scrollTo({top:r.y, behavior:'instant'});
   }
   // NTB2: 저장한 본문에서 블록을 지운 하위 노트들을 휴지통으로(basket-record-delete.js trashSubnotes — 알림 한 줄 '하위 노트 n개를 휴지통으로 옮겼어요 · 되돌리기').
   async function sendSubsToTrash(parentId, ids, owner) {
@@ -2326,7 +2363,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     // NOTE-노션편집 ①(나): the window starts with the edit field's 블록 편집 state; its [블록] changes both (and is kept as on the field).
     const keep = blocksFor(id);
     const blocks = {on:!!field.editor?.blocksOn?.(), onToggle:on => { field?.editor?.setBlocks?.(on); keep.onToggle(on); }};
-    bigWriter = openNoteEditWindow({value:field.getValue(), photos:photosFor(id), files:filesFor(id), title:fields().title.value, folder, blocks, noteLinks:linksFor(id), tasks:noteTaskProvider(id, {rt}),
+    bigWriter = openNoteEditWindow({value:field.getValue(), photos:photosFor(id), files:filesFor(id), title:fields().title.value, folder, blocks, noteLinks:linksFor(id, {big:true}), tasks:noteTaskProvider(id, {rt}),
       attach:{getBatch:() => bigFiles, isBusy:() => busy, going:job => fileQueue.has(id, job.file)},
       save: async (value, text, extra) => {
         if (!same()) return {ok:false, message:'수정 화면이 바뀌어 저장하지 못했어요.'};

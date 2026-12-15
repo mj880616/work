@@ -1352,7 +1352,9 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           if (!made?.id || !view.dom.isConnected) return;
           SUBNOTE_TITLES.set(String(made.id).toLowerCase(), String(made.title || '하위 노트'));
           insertBlock(N.subnote.create({id: String(made.id).toLowerCase()}));
-          view.focus();
+          // NTB3: 새 하위 노트는 제목 칸에 바로 커서(이름을 바로 쓴다 — 칸이 없는 줄이면 본문 커서).
+          const nameBox = [...view.dom.querySelectorAll('.ed-subnote-input')].find(el => el.closest('.ed-subnote')?.dataset.subnote === String(made.id).toLowerCase());
+          if (nameBox) { nameBox.focus(); nameBox.select(); } else view.focus();
         } : null,
         // 블록 메뉴에 편집기가 더하는 항목(어느 항목이 어느 종류에 나오는지는 ed-block-menu-model.mjs의 표가 정한다):
         // 사진 = 자르기·정렬·원래 크기·따로 놓기/옆 사진과 나란히, 표 = 줄·칸 넣기/빼기·머리줄. 그 블록에 쓸 수 있는 것만 준다.
@@ -2410,20 +2412,59 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (noteLinks.hidden?.(row)) return '잠긴 노트';
     return String(noteLinks.titleOf?.(row) || row.title || '제목 없음');
   }
+  // NTB3(요청 4475): 편집 중 줄은 제목을 그 자리에서 고친다(제목 칸 — Enter·바깥 누르기 = 저장, Esc = 취소). 제목의 주인은 그 하위 노트 한 곳이라 본문(id만 저장)은 바뀌지 않는다.
+  // 노트 그림·[열기]를 누르면 여는 곳(noteLinks.openSub)이 상위 노트를 저장하고 그 하위 노트를 바로 편집으로 연다. 고칠 수 없는 줄(서버가 만든 회차·잠긴 노트)은 예전 모양 그대로.
   function subnoteView(node) {
     const dom = document.createElement('div');
     dom.className = 'ed-subnote'; dom.contentEditable = 'false';
+    const own = e => !!e.target?.closest?.('.ed-subnote-input, .ed-subnote-open, .ed-subnote-go');
     const paint = n => {
       const id = String(n.attrs.id || '').toLowerCase(), title = subnoteTitle(id);
       if (title !== '잠긴 노트') SUBNOTE_TITLES.set(id, title);
       dom.dataset.subnote = id;
       const mark = document.createElement('span'); mark.className = 'ed-subnote-mark'; mark.setAttribute('aria-hidden', 'true');
-      const name = document.createElement('span'); name.className = 'ed-subnote-name'; name.textContent = title;
-      dom.replaceChildren(mark, name);
+      const rename = !!noteLinks?.renameSub && !!noteLinks.canRename?.(id), open = !!noteLinks?.openSub && title !== '잠긴 노트';
+      const parts = [mark];
+      if (open) { mark.classList.add('ed-subnote-go'); mark.addEventListener('click', e => { e.preventDefault(); void noteLinks.openSub(id); }); }
+      if (rename) {
+        const input = document.createElement('input');
+        input.type = 'text'; input.className = 'ed-subnote-name ed-subnote-input'; input.value = title; input.maxLength = 200;
+        input.setAttribute('aria-label', '하위 노트 제목'); input.setAttribute('enterkeyhint', 'done'); input.autocomplete = 'off';
+        let skip = false, going = false;
+        // 제목 칸 안에서 글자를 고르는 마우스 끌기가 블록 끌기로 읽히지 않게, 칸에 있는 동안만 줄의 끌기를 끈다.
+        input.addEventListener('focus', () => { dom.draggable = false; });
+        input.addEventListener('blur', async () => {
+          dom.draggable = true;
+          if (skip) { skip = false; input.value = subnoteTitle(id); return; }
+          const next = input.value.trim(), now = subnoteTitle(id);
+          if (!next || next === now) { input.value = now; return; }
+          if (going) return; going = true;
+          const done = await noteLinks.renameSub(id, next).catch(() => ({ok:false}));
+          going = false;
+          if (done?.ok) { SUBNOTE_TITLES.set(id, done.title || next); input.value = done.title || next; }
+          else { input.value = subnoteTitle(id); showNote(done?.message || '제목을 고치지 못했어요.'); }
+        });
+        input.addEventListener('keydown', e => {
+          if (e.isComposing) return;
+          if (e.key === 'Enter') { e.preventDefault(); input.blur(); view.focus(); }
+          else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); skip = true; input.blur(); view.focus(); }
+        });
+        parts.push(input);
+      } else {
+        const name = document.createElement('span'); name.className = 'ed-subnote-name'; name.textContent = title; parts.push(name);
+      }
+      if (open) {
+        const go = document.createElement('button'); go.type = 'button'; go.className = 'ed-subnote-open'; go.textContent = '열기';
+        go.setAttribute('aria-label', `${title} 열기`);
+        go.addEventListener('mousedown', e => e.preventDefault());
+        go.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); void noteLinks.openSub(id); });
+        parts.push(go);
+      }
+      dom.replaceChildren(...parts);
       dom.classList.toggle('is-locked', !!noteLinks?.locked?.(id));
     };
     paint(node);
-    return {dom, ignoreMutation: () => true,
+    return {dom, ignoreMutation: () => true, stopEvent: own,
       update(n) { if (n.type !== node.type) return false; if (n.attrs.id !== node.attrs.id) paint(n); node = n; return true; }};
   }
   // Puts a block in at the given document position (a drop), else at the cursor.
