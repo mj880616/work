@@ -280,11 +280,16 @@
     flight.catch(drop);
     return true;
   }
+  // SPEED117: 받아 간 뒤 1초 동안은 같은 주소 묻기가 그 결과를 함께 쓴다(한 화면이 같은 읽기를 연달아 부를 때 — 원래라면 응답 중인 읽기 하나에 붙었을 것).
+  const SHARE_AFTER_TAKE_MS=1000;
   function takeHeld(key){
     const entry=key?held.get(key):null;
     if(!entry)return null;
     clearTimeout(entry.timer);held.delete(key);
-    return entry.flight;
+    const flight=entry.flight;
+    if(!getFlights.has(key)){getFlights.set(key,flight);setTimeout(()=>{if(getFlights.get(key)===flight)getFlights.delete(key)},SHARE_AFTER_TAKE_MS)}
+    flight.catch(()=>{if(getFlights.get(key)===flight)getFlights.delete(key)});
+    return flight;
   }
   async function api(path,options={}){
     // Validate before sharing a flight: a stale caller must not join a current one.
