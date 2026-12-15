@@ -54,13 +54,13 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
   });
 }
 
-test('412: 기록 칸 있는 것 — 했음과 함께 줄 아래 칸이 열리고 지난번 값이 채워짐, 칸을 떠나면 저장', async ({ page }) => {
+test('412: 기록 칸 있는 것 — 했음과 함께 줄 아래 칸이 열리고(어제 값은 따라오지 않음, 요청 4506), 칸을 떠나면 저장', async ({ page }) => {
   const f = await boot(page, 412, 915, { tracks: TRACKS, checks: [{ track_id: 'a', day: '2026-10-05', minutes: 25 }] });
   await chip(page, '걷기').click();
   const field = line(page).locator('[data-repeat-field="a"]');
   await expect(field).toBeVisible();
   const input = field.locator('[data-repeat-input="minutes"]');
-  await expect(input).toHaveValue('25');
+  await expect(input).toHaveValue(''); // 그 날짜의 값만(어제 25분을 미리 채우지 않음 — WALKSAVE)
   await input.fill('30');
   await input.press('Enter');
   await expect.poll(() => f.state.checks.find(c => c.track_id === 'a' && c.day === TODAY)?.minutes).toBe(30);
