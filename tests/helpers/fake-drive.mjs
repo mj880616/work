@@ -120,6 +120,7 @@ export function fakeFolderStore(initial = {}) {
   let n = 0;
   return {
     saved, locks, log,
+    async root(ws) { log.push(['root']); return saved[`${ws}:root_folder_id`] ?? null; },
     async get(ws, column) { log.push(['get', column]); return saved[`${ws}:${column}`] ?? null; },
     async save(ws, column, id) { log.push(['save', column]); saved[`${ws}:${column}`] = id; },
     async lock(ws, key) { const k = `${ws}:${key}`; if (locks.has(k)) return null; const t = `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`; locks.set(k, t); log.push(['lock', key]); return t; },

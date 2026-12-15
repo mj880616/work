@@ -28,6 +28,13 @@ export function restFolderStore({ fetcher = fetch, url, key }) {
       const v = rows[0]?.[column];
       return typeof v === 'string' && v ? v : null;
     },
+    // 맨 위 앱 폴더 id(root_folder_id, 읽기만 — 이 파일은 그 칸을 쓰지 않는다). 없거나 모양이 틀리면 null.
+    async root(ws) {
+      check(ws);
+      const rows = await send(`app_drive_settings?workspace_id=eq.${ws}&select=root_folder_id&limit=1`, { headers: headers() });
+      const v = Array.isArray(rows) ? rows[0]?.root_folder_id : null;
+      return isDriveId(v) ? v : null;
+    },
     // 그 칸 하나만 고친다(행이 없으면 만든다). 다른 칸(root·library 등)은 보내지 않아 그대로.
     async save(ws, column, id) {
       check(ws, column);

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 
 import * as core from '../../supabase/functions/drive-summary/core.mjs';
+import { fakeFolderStore } from '../helpers/fake-drive.mjs';
 import * as ledger from '../../supabase/functions/drive-summary/ledger-export.mjs';
 
 const now = new Date('2026-10-25T23:30:00Z'); // 2026-10-26 08:30 KST
@@ -73,10 +74,12 @@ function harness(options = {}) {
     if (url.hostname !== 'www.googleapis.com') throw new Error(`Unexpected request ${url}`);
     if (url.searchParams.has('q')) {
       const q = url.searchParams.get('q');
+      // DRVFIX: 표식이 안 보일 때의 같은 제목 찾기(표식 조건 없음) — 이름·부모가 맞는 파일만.
+      if (!/value='/.test(q)) { const name = /name = '([^']+)'/.exec(q)?.[1], parent = /'([^']+)' in parents/.exec(q)?.[1]; return reply({ files: [...files.values()].filter(f => !f.trashed && f.name === name && (f.parents || []).includes(parent)) }); }
       const kind = /value='([a-z_]+)' }/.exec(q)[1];
       // S69-22: 맨 위 사본 폴더('folder')는 자리 조건 없이 표식만으로 찾는다(맨 위 앱 폴더 아래로 옮겨도 같은 폴더).
       const parent = /'([^']+)' in parents/.exec(q)?.[1] ?? null;
-      if (kind === 'folder') assert.doesNotMatch(q, /in parents/);
+      if (kind === 'folder') assert.match(q, /\(\(\(appProperties has \{ key='kptu_summary' and value='folder' \} or properties has/, 'DRVFIX: 표식 부분은 자리 조건 없이');
       assert.match(q, /trashed = false/);
       assert.match(q, /kptu_workspace/);
       return reply({ files: [...files.values()].filter(f => !f.trashed && f.appProperties?.kptu_summary === kind && (parent === null || (f.parents || []).includes(parent))).map(f => ({ id: f.id, appProperties: f.appProperties })) });
@@ -111,7 +114,8 @@ function harness(options = {}) {
     throw new Error(`Unhandled ${method} ${url}`);
   };
   const env = { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'test-service', SUPABASE_ANON_KEY: options.noAnon ? undefined : 'test-anon', DRIVE_SUMMARY_CRON_SECRET: 'right-secret' };
-  const handler = core.createHandler({ env, fetcher, now: () => now });
+  const folderStore = fakeFolderStore(options.savedFolders || {});
+  const handler = core.createHandler({ env, fetcher, now: () => now, folderStore });
   const exportRequest = (headers = {}) => handler(new Request('https://edge.test/drive-summary?action=ledger_export', { method: 'POST', headers }));
   const statusRequest = (headers = {}) => handler(new Request('https://edge.test/drive-summary?action=ledger_status', { method: 'GET', headers }));
   return { calls, uploads, patches, files, dbAuth, exportRequest, statusRequest };
@@ -191,7 +195,10 @@ test('export: status is written with only the ledger keys; copy and heartbeat ke
   const h = harness({ folderProps: { collector_telegram_at: '2026-10-25T22:00:00.000Z', collector_telegram_count: '5', collector_telegram_reported_at: '2026-10-25T23:00:00.000Z' } });
   await h.exportRequest(owner);
   const folderPatches = h.patches.filter(p => p.id === 'folder');
-  assert.deepEqual(folderPatches.map(p => p.patch), [{ appProperties: { ledger_last_success_at: now.toISOString() } }]);
+  // DRVFIX: 상태 값은 공개 속성(properties)에도 같은 값으로. 맨 위 사본 폴더를 처음 채택할 때 표식만 공개 속성에 더하는 덤 쓰기 하나.
+  const marks = folderPatches.filter(p => Object.keys(p.patch).join() === 'properties');
+  assert.deepEqual(marks.map(p => p.patch), [{ properties: { kptu_summary: 'folder', kptu_workspace: 'kptu-work' } }]);
+  assert.deepEqual(folderPatches.filter(p => !marks.includes(p)).map(p => p.patch), [{ appProperties: { ledger_last_success_at: now.toISOString() }, properties: { ledger_last_success_at: now.toISOString() } }]);
   assert.equal(h.files.get('folder').appProperties.last_success_at, '2026-10-25T21:17:00.000Z');
   assert.equal(h.files.get('folder').appProperties.collector_telegram_count, '5');
   assert.equal(h.files.get('folder').appProperties.collector_telegram_reported_at, '2026-10-25T23:00:00.000Z');

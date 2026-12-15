@@ -259,7 +259,8 @@ export async function resolveAppFolder({ drive, store, workspaceId, kind, marks,
       if (!Array.isArray(data?.files) || data.incompleteSearch === true) throw new AppFolderError('APP_FOLDER_LOOKUP_FAILED');
       files.push(...data.files); pageToken = data.nextPageToken || '';
     } while (pageToken && files.length < 200);
-    const mine = files.filter(f => typeof f?.id === 'string' && SAFE_ID.test(f.id) && f.mimeType === FOLDER_MIME && f.trashed === false && f.ownedByMe !== false);
+    // 쿼리가 이미 '내 폴더·휴지통 아님'으로 좁힌다. 답에 그 칸이 있으면 한 번 더 본다.
+    const mine = files.filter(f => typeof f?.id === 'string' && SAFE_ID.test(f.id) && (f.mimeType ?? FOLDER_MIME) === FOLDER_MIME && f.trashed !== true && f.ownedByMe !== false);
     const marked = mine.filter(f => hasMarks(f, marks));
     const pool = marked.length ? marked : mine.filter(f => names.includes(f.name));
     if (pool.length > 1) throw new AppFolderError('APP_FOLDER_AMBIGUOUS');
@@ -269,7 +270,7 @@ export async function resolveAppFolder({ drive, store, workspaceId, kind, marks,
 
   const saved = await readSaved();
   if (saved) {
-    if (!isDriveId(saved)) throw new AppFolderError('APP_FOLDER_GONE');
+    if (!SAFE_ID.test(saved)) throw new AppFolderError('APP_FOLDER_GONE');
     const f = await bySaved(saved);
     await markIfMissing(f);
     return { folder: f, source: 'saved' };
@@ -283,7 +284,7 @@ export async function resolveAppFolder({ drive, store, workspaceId, kind, marks,
     // 잠금을 기다리는 사이 다른 실행이 저장했으면 그것.
     const again = await readSaved();
     if (again) {
-      if (!isDriveId(again)) throw new AppFolderError('APP_FOLDER_GONE');
+      if (!SAFE_ID.test(again)) throw new AppFolderError('APP_FOLDER_GONE');
       return { folder: await bySaved(again), source: 'saved' };
     }
     const found = await search();
@@ -294,10 +295,10 @@ export async function resolveAppFolder({ drive, store, workspaceId, kind, marks,
     }
     if (typeof create !== 'function') return null;
     const plan = await create();
-    if (!plan || typeof plan.name !== 'string' || !plan.name || !(plan.parent === 'root' || isDriveId(plan.parent))) throw new AppFolderError('APP_FOLDER_CREATE_FAILED');
+    if (!plan || typeof plan.name !== 'string' || !plan.name || !(plan.parent === 'root' || SAFE_ID.test(plan.parent))) throw new AppFolderError('APP_FOLDER_CREATE_FAILED');
     const body = JSON.stringify({ name: plan.name, mimeType: FOLDER_MIME, parents: [plan.parent], ...markBody(plan.props || Object.fromEntries(marks.map(m => [m.key, m.value]))) });
     const made = await json(await call(`${DRIVE_FILES}?fields=${FOLDER_FIELDS}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }, 'APP_FOLDER_CREATE_FAILED'), 'APP_FOLDER_CREATE_FAILED');
-    if (!isDriveId(made?.id)) throw new AppFolderError('APP_FOLDER_CREATE_FAILED');
+    if (typeof made?.id !== 'string' || !SAFE_ID.test(made.id)) throw new AppFolderError('APP_FOLDER_CREATE_FAILED');
     await save(made.id);
     return { folder: made, source: 'created' };
   } finally {
