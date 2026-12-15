@@ -50,7 +50,8 @@ for(const width of [900,1280])test(`${width}px: a faint number beside the menu h
   await expect.poll(async()=>(await mark(page)).attr).toBe('2');
   await page.evaluate(()=>window.KPTURouter.go('calendar'));
   const m=await mark(page);
-  expect(m).toMatchObject({attr:'2',content:'"2"',redBadge:0,overflow:false});
+  // UI-색범례(요청 4514): 펼친 PC 메뉴는 숫자 옆에 뜻('잊지 말기 2'), 그림만 보이는 좁은 칸(1023px 이하)은 숫자만 — 뜻은 읽어 주는 이름·말풍선(legend-and-titles.spec.mjs).
+  expect(m).toMatchObject({attr:'2',content:width<1024?'"2"':'"잊지 말기 2"',redBadge:0,overflow:false});
   expect(m.color).toBe(await warning(page));
   const box=await page.locator('#appView>.app-nav .sidebar-brand').boundingBox();
   expect(box.width).toBeLessThanOrEqual(width<1024?72:160); // UI-폴드메뉴이름: 좁은 칸 72px
