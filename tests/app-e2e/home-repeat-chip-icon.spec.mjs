@@ -72,16 +72,20 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
   });
 }
 
-test('412: 칩 5개가 칩 줄 안에 잘림 없이 한 줄로 다 들어온다(맨 끝 걷기 오른쪽 끝이 줄 안, 글자·높이 유지)', async ({ page }) => {
+// HABITCHIPC(사용자 결정 '칩은 크고 아침·점심·저녁은 작게, 넘치면 가로로 밀어 본다'): 칩 13px라 폰 412에서 5개가 다 안 들어올 수 있다 —
+// 한 줄·높이·글자 같음은 그대로 지키고, 넘치면 줄이 옆으로 밀리고 마지막 칩이 일부 보여 밀 수 있음을 알린다(옛 '5개 모두 줄 안'은 이 결정으로 바뀜).
+test('412: 칩 5개는 한 줄(높이·글자 유지), 줄 안에 다 안 들어오면 옆으로 밀리고 마지막 칩이 일부 보인다', async ({ page }) => {
   const f = await boot(page, 412, 915);
   const m = await page.evaluate(() => {
     const box = document.querySelector('[data-repeat-chips]'), br = box.getBoundingClientRect();
-    const cs = [...box.querySelectorAll('[data-repeat-chip]')].map(c => { const r = c.getBoundingClientRect(); return { right: r.right, h: r.height, fs: getComputedStyle(c).fontSize }; });
-    return { boxRight: br.right, boxW: br.width, scroll: box.scrollWidth, client: box.clientWidth, cs };
+    const cs = [...box.querySelectorAll('[data-repeat-chip]')].map(c => { const r = c.getBoundingClientRect(); return { left: r.left, right: r.right, top: Math.round(r.top), h: r.height, fs: getComputedStyle(c).fontSize }; });
+    return { boxRight: br.right, boxW: br.width, scroll: box.scrollWidth, client: box.clientWidth, ox: getComputedStyle(box).overflowX, cs };
   });
-  console.info('HABITCHIPA 412 칩 줄 폭', m.boxW, '내용', m.scroll, '맨 끝 오른쪽', m.cs[4].right, '줄 오른쪽', m.boxRight);
-  expect(m.cs[4].right, '걷기 칩 오른쪽 끝이 칩 줄 안').toBeLessThanOrEqual(m.boxRight - 6); // 글꼴이 조금 넓은 기기에서도 잘리지 않을 여유 6px 이상
-  expect(m.scroll, '밀리지 않고 다 들어옴').toBeLessThanOrEqual(m.client);
+  console.info('HABITCHIPC 412 칩 줄 폭', m.boxW, '내용', m.scroll, '맨 끝 오른쪽', m.cs[4].right, '줄 오른쪽', m.boxRight);
+  expect(m.cs.length).toBe(5);
+  expect(new Set(m.cs.map(c => c.top)).size, '한 줄').toBe(1);
+  expect(m.ox).toBe('auto');
+  if (m.scroll > m.client) expect(m.cs[4].left, '넘쳐도 마지막 칩이 일부는 보여 밀 수 있음을 알림').toBeLessThan(m.boxRight - 1);
   expect(m.cs.every(c => c.h >= 26), '터치 영역(칩 높이) 유지').toBe(true);
   expect(new Set(m.cs.map(c => c.fs)).size).toBe(1);
   expect(f.errors).toEqual([]);
