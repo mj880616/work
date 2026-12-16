@@ -11,6 +11,7 @@ import { test, expect } from '@playwright/test';
 import { signInWithSession } from './helpers/session-login.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co/**';
+const SHOTS = 'docs/design/screens/tg-send';
 const user = {id: 'tgs-user', email: 'tgs@example.org'}, workspace = {id: 'tgs-workspace', name: 'QA', slug: 'qa'};
 const PHONE = '+82 10 0000 0000', CODE = '24680', PASSWORD = 'synthetic-pass-9';
 const JOBS = [{id: '11111111-1111-4111-8111-111111111111', created_at: '2026-12-16T01:00:00Z', text: '내일 모임 시간 안내드립니다. 가상 회의실 3층', status: 'done', recipient_count: 2}];
@@ -82,6 +83,7 @@ for (const width of [412, 1280]) test(`연결하기: 번호 → 코드 → 2단�
   await enter(page);
   const p = panel(page);
   await expect(p.locator('[data-tgs-state]')).toHaveText('연결 안 됨');
+  await page.locator('#profileView [data-ps-page="tgsend"]').screenshot({path: `${SHOTS}/off-${width}.png`});
   await p.locator('#tgsPhone').fill(PHONE);
   await p.locator('[data-tgs-start]').click();
   const code = p.locator('#tgsCode');
@@ -102,6 +104,7 @@ for (const width of [412, 1280]) test(`연결하기: 번호 → 코드 → 2단�
   await p.locator('[data-tgs-password]').click();
   await expect(p.locator('[data-tgs-state]')).toHaveText('연결됨 · 가상 계정');
   await expect(p.locator('[data-tgs-disconnect]')).toBeVisible();
+  await page.locator('#profileView [data-ps-page="tgsend"]').screenshot({path: `${SHOTS}/connected-${width}.png`});
   expect(state.calls.map(c => c.action)).toEqual(['status', 'login-start', 'login-code', 'login-code', 'login-password']);
   expect(state.calls[1].body).toEqual({phone: '+821000000000'});
   expect(state.calls[4].body).toEqual({password: PASSWORD});
