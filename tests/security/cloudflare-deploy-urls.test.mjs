@@ -210,7 +210,7 @@ test('workflow checks the Web1 closed notice on work and keeps the share and abo
     "check_200 'https://work.bokdoong.com/work/favicon.svg'",
     'https://work.bokdoong.com/work/share/share.css \\']) assert.ok(workflow.includes(kept), kept);
   // Web1 files are not used as deploy probes any more (they are removed in C1-b).
-  assert.doesNotMatch(workflow, /work\/assets\/|mj880616\.github\.io\/work\/ \\/);
+  assert.doesNotMatch(workflow, /work\/assets\/|github\.io\/work\/ \\/);
 });
 
 // S68-01: bokdoong.com shows its own moved notice; the old phone app sign-in return page stays, return pages go on.

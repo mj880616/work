@@ -69,18 +69,19 @@ for (const [width, height] of [[412, 915], [884, 1104], [1280, 900]]) {
     await expect(page.locator('#homeView .journal-forget-line')).toHaveCount(1);
     await expect(page.locator('#homeView [data-home-forget]')).toHaveCount(0);
     expect(await page.evaluate(() => [...document.querySelectorAll('#homeView *')].filter(e => getComputedStyle(e).position === 'fixed' && e.getClientRects().length).map(e => e.className))).toEqual([]);
-    // 자리: 일정 머리 줄 아래, 일정 칸과 같은 x·폭(폴드 두 단·PC는 왼쪽 칸), 줄은 한 줄(누르는 높이 44px 안팎), 가로 넘침 없음.
+    // 자리: 폰·PC는 일정 머리 줄 아래, 일정 칸과 같은 x(PC는 왼쪽 칸), 줄은 한 줄(누르는 높이 44px 안팎), 가로 넘침 없음.
     const m = await page.evaluate(() => {
       const r = s => { const b = document.querySelector('#journalRoot ' + s).getBoundingClientRect(); return { x: b.x, y: b.y, right: b.right, bottom: b.bottom, h: b.height }; };
       return { head: r('[data-journal-schedule] .journal-schedule-head'), sheet: r('[data-today-sheet]'), tasks: r('[data-journal-tasks]'), done: r('[data-journal-done-day]'),
         sum: r('[data-sheet-row="remind"] > summary'), vw: innerWidth, docW: document.documentElement.scrollWidth };
     });
     expect(m.docW).toBeLessThanOrEqual(m.vw);
-    expect(m.sheet.y).toBeGreaterThanOrEqual(m.head.bottom - 1);
-    expect(Math.abs(m.sheet.x - m.head.x)).toBeLessThanOrEqual(1);
+    // 폴드 두 단(600~1199)은 칸 목록 짝짓기(home-cells.mjs, HOME-줄마다두칸): 첫 줄 [일정 | 오늘 한 장] — 오늘 한 장은 일정 칸 오른쪽, 위끝이 같다.
+    if (width < 600 || width >= 1200) { expect(m.sheet.y).toBeGreaterThanOrEqual(m.head.bottom - 1); expect(Math.abs(m.sheet.x - m.head.x)).toBeLessThanOrEqual(1); }
+    else { expect(m.sheet.x).toBeGreaterThanOrEqual(m.head.right - 1); expect(Math.abs(m.sheet.y - m.head.y)).toBeLessThanOrEqual(2); }
     expect(m.sum.h).toBeGreaterThanOrEqual(43); expect(m.sum.h).toBeLessThanOrEqual(48);
     if (width < 600) expect(m.tasks.y).toBeGreaterThanOrEqual(m.sheet.bottom - 1); // 폰: 한 단, 할 일은 그 아래
-    else if (width < 1200) { expect(m.tasks.y).toBeGreaterThanOrEqual(m.sheet.bottom - 1); expect(m.sheet.right).toBeLessThanOrEqual(m.done.x + 1); } // 폴드: 왼쪽 칸
+    else if (width < 1200) { expect(m.tasks.y).toBeGreaterThanOrEqual(m.sheet.bottom - 1); expect(Math.abs(m.tasks.x - m.head.x)).toBeLessThanOrEqual(1); } // 폴드: 다음 줄 [할 일 | 오늘 한 일]
     else expect(m.sheet.right).toBeLessThanOrEqual(m.tasks.x + 1); // PC: 왼쪽 칸, 할 일은 오른쪽
     expect(errors).toEqual([]);
   });

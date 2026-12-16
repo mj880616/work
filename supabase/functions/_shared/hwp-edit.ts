@@ -6,9 +6,13 @@
 // still holds the revision the editor opened, after a verified copy of that
 // revision is kept in the "노조+ 편집 백업" folder (새 사용자는 "WORK ON+ 편집 백업", 옛 이름 "Web2 편집 백업"). Backups are never removed here,
 // and nothing is ever permanently deleted or retried after an unknown result.
-import { FOLDER_NAMES, NOJO_WORDS_FEATURE, driveQuoted, folderNameFor, keepOldFromFeatureWorkspace } from "./brand-folders.mjs";
-// S69-22: 편집 백업 폴더는 표식(kptu_app_folder=edit_backup)으로 찾고, 맨 위 또는 맨 위 앱 폴더 바로 아래 어디에 있어도 같은 폴더.
-import { APP_FOLDER_MARK, createParentFor, isDriveId, renameIfOld, topParentsClause } from "./app-folders.mjs";
+import { FOLDER_NAMES, NOJO_WORDS_FEATURE, folderNameFor, keepOldFromFeatureWorkspace } from "./brand-folders.mjs";
+// S69-22: 편집 백업 폴더는 맨 위 또는 맨 위 앱 폴더 바로 아래 어디에 있어도 같은 폴더.
+// DRVFIX(12/15): 저장한 id(app_drive_settings.edit_backup_folder_id)로 찾는다. 없으면 표식(어느 창구든)·알려진 이름 하나를 채택해 저장하고,
+// 둘 이상이거나 저장한 폴더가 없어졌으면 새로 만들지 않고 덮어쓰기를 멈춘다(원본 그대로). 처음 쓰는 사람만 새로 만든다(app-folders.mjs resolveAppFolder).
+// 편집 백업 폴더 store(서버 키 REST)는 document-actions가 이 모듈에서 함께 가져간다(부르는 곳 한 줄).
+export { restFolderStore } from "./app-folder-store.mjs";
+import { APP_FOLDER_MARK, AppFolderError, createParentFor, isDriveId, renameIfOld, resolveAppFolder, topParents } from "./app-folders.mjs";
 type DbRequest = (path: string) => Promise<unknown>;
 type Deps = {
   db: DbRequest;
@@ -19,6 +23,13 @@ type Deps = {
   // S68-02: 이 작업공간이 지금 이름('노조+ …', 운영자 기능 nojo_words)을 쓰나. 모르면 null(→ 지금 이름).
   // 없으면 db(서버 키)로 서버 허용 표 함수 app_operator_feature_workspace('nojo_words')를 GET으로 읽는다(stable 함수, 기존 service_role 권한).
   keepOldNames?: (workspaceId: string) => Promise<boolean | null>;
+  // DRVFIX: 앱 폴더 id 저장·잠금(_shared/app-folder-store.mjs restFolderStore, 서버 키). 없으면 편집 백업을 못 해 덮어쓰지 않는다.
+  folderStore?: {
+    get: (ws: string, column: string) => Promise<string | null>;
+    save: (ws: string, column: string, id: string) => Promise<void>;
+    lock: (ws: string, key: string, seconds: number) => Promise<string | null>;
+    unlock: (ws: string, key: string, ticket: string) => Promise<boolean>;
+  };
 };
 type Source = {
   kind: "library" | "basket";
@@ -373,61 +384,41 @@ export function createHwpEdit(deps: Deps) {
       return null;
     }
   }
-  async function backupFolder(token: string, workspaceId: string) {
+  async function backupFolder(token: string, workspaceId: string): Promise<{ id: string; name: string | null } | { problem: string } | null> {
     const order = [...new Set([BACKUP_FOLDER, WORKON_BACKUP_FOLDER, OLD_BACKUP_FOLDER, ...FOLDER_NAMES.edit_backup.olds])];
+    if (!deps.folderStore) return null;
     const appRoot = await appRootOf(workspaceId);
-    const mark = `appProperties has { key='${APP_FOLDER_MARK}' and value='edit_backup' }`;
-    const params = new URLSearchParams({
-      q: `(${mark} or ${order.map((name) => `name = '${driveQuoted(name)}'`).join(" or ")}) and mimeType = 'application/vnd.google-apps.folder' and ${topParentsClause(appRoot)} and 'me' in owners and trashed = false`,
-      fields: "incompleteSearch,files(id,name,parents,ownedByMe,trashed,appProperties)",
-      orderBy: "createdTime",
-      pageSize: "10",
-    });
-    const listed = await drive(`${DRIVE}?${params}`, { headers: auth(token) });
-    const found = listed?.ok ? await listed.json().catch(() => null) : null;
-    if (!found || !Array.isArray(found.files) || found.incompleteSearch) {
-      return null;
-    }
-    const usable = found.files.filter((f: DriveFile) =>
-      DRIVE_ID.test(String(f?.id ?? "")) && f.ownedByMe === true &&
-      f.trashed === false
-    );
-    const marked = (f: DriveFile) => (f as { appProperties?: Record<string, string> }).appProperties?.[APP_FOLDER_MARK] === "edit_backup";
-    // 표식이 붙은 폴더가 먼저(옮겨도·이름을 바꿔도 같은 폴더). 없으면 옛 이름 차례(노조+ → WORK ON+ → Web2).
-    const pool = usable.some(marked) ? usable.filter(marked) : usable;
-    const existing = order.map((name) => pool.find((f: DriveFile) => f.name === name)).find(Boolean) ?? pool[0];
+    const authed = (url: string, init: RequestInit = {}) => drive(url, { ...init, headers: { ...(init.headers as Record<string, string> || {}), ...auth(token) } });
     let ownName: string | null = null;
     const nameForMe = async () => ownName ?? (ownName = folderNameFor("edit_backup", await keepOldNames(workspaceId).catch(() => null)));
-    if (existing) {
-      const id = existing.id as string;
-      const needsMark = !marked(existing);
-      const mark = needsMark ? { [APP_FOLDER_MARK]: "edit_backup" } : null;
-      // S69-42: 옛 이름('노조+ 편집 백업'·'Web2 편집 백업')이면 쓸 때 새 이름으로(같은 자리에 새 이름 폴더가 있으면 그대로). 덤이라 실패해도 백업은 그 폴더에 한다.
-      const authed = (url: string, init: RequestInit = {}) => drive(url, { ...init, headers: { ...(init.headers as Record<string, string> || {}), ...auth(token) } });
-      const renamed = await renameIfOld({ drive: authed, kind: "edit_backup", file: { id, name: existing.name, parents: (existing as { parents?: string[] }).parents }, mark });
-      if (renamed === "renamed") return { id, name: FOLDER_NAMES.edit_backup.now as string };
-      if (needsMark) {
-        // 표식이 없던 옛 폴더는 표식을 적어 둔다(다음부터는 표식으로 찾음). 실패해도 백업은 그 폴더에 그대로 한다.
-        await drive(`${DRIVE}/${encodeURIComponent(id)}?fields=id`, {
-          method: "PATCH",
-          headers: { ...auth(token), "Content-Type": "application/json" },
-          body: JSON.stringify({ appProperties: mark }),
-        }).catch(() => null);
-      }
-      return { id, name: typeof existing.name === "string" ? existing.name : null };
+    let found: { folder: DriveFile & { appProperties?: Record<string, string>; parents?: string[] }; source: string } | null;
+    try {
+      found = await resolveAppFolder({
+        drive: authed, store: deps.folderStore, workspaceId, kind: "edit_backup",
+        marks: [{ key: APP_FOLDER_MARK, value: "edit_backup" }], names: order, parents: topParents(appRoot),
+        create: async () => ({ name: await nameForMe(), parent: createParentFor(appRoot), props: { [APP_FOLDER_MARK]: "edit_backup" } }),
+      });
+    } catch (e) {
+      if (e instanceof AppFolderError && (e.code === "APP_FOLDER_GONE" || e.code === "APP_FOLDER_AMBIGUOUS")) return { problem: e.code };
+      return null;
     }
-    const created = await drive(`${DRIVE}?fields=id`, {
-      method: "POST",
-      headers: { ...auth(token), "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: await nameForMe(),
-        mimeType: "application/vnd.google-apps.folder",
-        parents: [createParentFor(appRoot)],
-        appProperties: { [APP_FOLDER_MARK]: "edit_backup" },
-      }),
-    });
-    const folder = created?.ok ? await created.json().catch(() => null) : null;
-    return DRIVE_ID.test(String(folder?.id ?? "")) ? { id: folder.id as string, name: await nameForMe() } : null;
+    if (!found || !DRIVE_ID.test(String(found.folder?.id ?? ""))) return null;
+    const existing = found.folder, id = existing.id as string;
+    if (found.source === "created") return { id, name: typeof existing.name === "string" ? existing.name : await nameForMe() };
+    // 이 창구 표식(appProperties)이 없던 폴더는 표식을 적어 둔다(앱 폴더 모으기·이름 맞추기가 읽음). 실패해도 백업은 그 폴더에 한다.
+    const needsMark = existing.appProperties?.[APP_FOLDER_MARK] !== "edit_backup";
+    const mark = needsMark ? { [APP_FOLDER_MARK]: "edit_backup" } : null;
+    // S69-42: 옛 이름('노조+ 편집 백업'·'Web2 편집 백업')이면 쓸 때 새 이름으로(같은 자리에 새 이름 폴더가 있으면 그대로). 덤이라 실패해도 백업은 그 폴더에 한다.
+    const renamed = await renameIfOld({ drive: authed, kind: "edit_backup", file: { id, name: existing.name, parents: existing.parents }, mark });
+    if (renamed === "renamed") return { id, name: FOLDER_NAMES.edit_backup.now as string };
+    if (needsMark) {
+      await drive(`${DRIVE}/${encodeURIComponent(id)}?fields=id`, {
+        method: "PATCH",
+        headers: { ...auth(token), "Content-Type": "application/json" },
+        body: JSON.stringify({ appProperties: mark }),
+      }).catch(() => null);
+    }
+    return { id, name: typeof existing.name === "string" ? existing.name : null };
   }
 
   async function overwrite(userId: string, form: FormData) {
@@ -482,6 +473,14 @@ export function createHwpEdit(deps: Deps) {
         "원본 사본을 편집 백업 폴더에 보관하지 못해 덮어쓰지 않았습니다. 원본은 그대로입니다.",
       );
     const folder = await backupFolder(token, src.workspaceId);
+    if (folder && "problem" in folder) {
+      throw refuse(
+        "BACKUP_FOLDER_PROBLEM",
+        folder.problem === "APP_FOLDER_AMBIGUOUS"
+          ? "편집 백업 폴더가 둘이라 덮어쓰지 않았습니다. 드라이브에서 하나만 남겨 주세요. 원본은 그대로입니다."
+          : "편집 백업 폴더를 찾지 못해 덮어쓰지 않았습니다. 폴더를 휴지통에 넣었다면 되살려 주세요. 원본은 그대로입니다.",
+      );
+    }
     if (!folder) throw backupFailed();
     const name = backupName(src.fileName, now());
     const copied = await drive(

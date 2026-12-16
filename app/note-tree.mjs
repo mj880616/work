@@ -8,6 +8,7 @@ import {folderSiblings, folderSubtree, folderDepth} from './library-tree.js';
 import {plainInline} from './note-preview.mjs';
 import {shortListDate} from './short-date.mjs';
 import {colorOf} from './folder-look-model.mjs';
+import {workErrorText} from './note-work-mirror.mjs';
 
 const plain = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -173,6 +174,8 @@ export function canMoveFolder(folders, id, to, limit) {
 // DB 거절(23514 + NOTE_FOLDER_*)을 일상어로.
 export function noteFolderErrorText(e) {
   const m = String(e?.message || '');
+  const work = workErrorText(e); // WORKNOTE PR-2: 업무 자료 거울 폴더 거절(다른 곳에서 바뀜·서버 몫)
+  if (work) return work;
   if (/NOTE_FOLDER_DEPTH/.test(m)) { const n = /limited to (\d+) levels/.exec(m)?.[1]; return `폴더는 ${n || 100}단까지만 만들 수 있어요.`; }
   if (/NOTE_FOLDER_CYCLE/.test(m)) return '폴더를 자기 안으로 옮길 수 없어요.';
   if (/name_check|23514/.test(m)) return '폴더 이름은 1~40자로 써 주세요.';

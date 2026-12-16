@@ -4,6 +4,8 @@ import {clickView} from './helpers/shell-navigation.mjs';
 // ORG-쟁의단계 화면(2026-10-24 명진 결정): 조직 상세 '쟁의 단계' 한 줄(선택·달력 날짜·저장)과 접힌 단계 이력, 목록 꼬리표(모든 조직의 지금 단계 — 투쟁 중 주황·끝남 초록·평시 회색, ORG-단계꼬리표전부),
 // 담당조직 화면 ⋯ › 쟁의 단계 관리(추가·이름 바꾸기·투쟁 중 켬/끔·순서·지우기 → 기본 단계로 이동). 서버는 가짜(저장 흐름만 확인). 이름은 모두 합성 값.
 // 시계는 2026-10-06(화)로 고정 → 이번 주는 10.5~10.11.
+// MNU2(요청 #3791 ⑤): 쟁의 단계 관리는 조직 관리 ⋯ [설정…] 창의 한 줄이다.
+const openStageManager=async page=>{await page.locator('#soTeamMenu [data-so-settings]').click();await page.locator('#soSetSheet [data-so-set="stage"]').click();};
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co',stamp='2026-09-15T01:00:00Z',owner='home-test';
 const orgs=[
  {id:'oa',workspace_id:'w',name:'합성 가 지부',active:true,created_by:owner,updated_at:stamp},
@@ -107,7 +109,7 @@ for(const width of [390,1280])test(`쟁의 단계 관리: 추가·이름·투쟁
  const {db,errors}=await fixture(page,{width});
  await clickView(page,'team');
  await page.locator('#soTeamMore').click();
- await page.locator('#soTeamMenu [data-so-stage-manage]').click();
+ await openStageManager(page);
  const dlg=page.locator('#soStageModal');await expect(dlg).toBeVisible();
  await expect(rows(dlg)).toHaveCount(11);await expect(dlg.locator('[data-le-count]')).toHaveText('11개');
  await expect(rows(dlg).first()).toContainText('교섭 시작 전');await expect(rows(dlg).first().locator('.le-tag')).toHaveText('기본');
@@ -145,7 +147,7 @@ for(const width of [390,1280])test(`쟁의 단계 관리: 추가·이름·투쟁
  // 조직 하나를 이 단계에 두고 지우기: 한 번 묻기(조직 이름과 옮겨 갈 기본 단계) → 기본 단계로 이동
  db.history.push({id:'hx',organization_id:'oa',stage_id:db.stages.find(s=>s.name==='합성 바뀐 단계').id,stage_name:'합성 바뀐 단계',stage_date:'2026-10-04',created_at:'2026-10-04T00:00:00Z'});
  await dlg.locator('button[aria-label="닫기"]').click();
- await page.locator('#soTeamMore').click();await page.locator('#soTeamMenu [data-so-stage-manage]').click();
+ await page.locator('#soTeamMore').click();await openStageManager(page);
  const again=page.locator('#soStageModal .le-row',{hasText:'합성 바뀐 단계'});await expect(again).toBeVisible();
  await act(page,again,'삭제');
  const ask=page.locator('.kptu-ask');await expect(ask).toContainText('합성 가 지부 1곳이 이 단계예요.');await expect(ask).toContainText('교섭 시작 전');await expect(ask.locator('.danger')).toHaveCount(0);
@@ -160,7 +162,7 @@ for(const width of [390,1280])test(`쟁의 단계 관리: 추가·이름·투쟁
 
 test('조직이 없는 단계를 삭제할 때는 알림 없이 한 번 확인 뒤 지움(기본 단계 삭제 불가)',async({page})=>{
  const {db}=await fixture(page,{width:390});
- await clickView(page,'team');await page.locator('#soTeamMore').click();await page.locator('#soTeamMenu [data-so-stage-manage]').click();
+ await clickView(page,'team');await page.locator('#soTeamMore').click();await openStageManager(page);
  const dlg=page.locator('#soStageModal'),second=rows(dlg).nth(1),ask=page.locator('.kptu-ask');
  await act(page,second,'삭제');
  await expect(ask).toContainText('‘교섭 중’ 단계를 삭제할까요?');
@@ -172,7 +174,7 @@ test('조직이 없는 단계를 삭제할 때는 알림 없이 한 번 확인 �
 for(const width of [390,1280])test(`표가 아직 없을 때는 '준비 중' 한 줄이고 화면은 그대로 ${width}px`,async({page})=>{
  const {errors}=await fixture(page,{width,tables:false});
  await clickView(page,'team');
- await page.locator('#soTeamMore').click();await page.locator('#soTeamMenu [data-so-stage-manage]').click();
+ await page.locator('#soTeamMore').click();await openStageManager(page);
  await expect(page.locator('#soStageBody [data-stage-preparing]')).toBeVisible();
  await page.locator('#soStageModal button[aria-label="닫기"]').click();await expect(page.locator('#soStageModal')).toBeHidden();
  await openOrg(page,'oa',width);
@@ -201,7 +203,7 @@ for(const width of [390,1280])test(`기본 단계가 아직 없을 때: 보기�
 test('기본 단계가 없을 때 관리 창을 처음 열면 기본 5개를 채운다(S67-51)',async({page})=>{
  const {db}=await fixture(page,{width:390,seeded:false});
  await clickView(page,'team');expect(db.stages).toEqual([]);
- await page.locator('#soTeamMore').click();await page.locator('#soTeamMenu [data-so-stage-manage]').click();
+ await page.locator('#soTeamMore').click();await openStageManager(page);
  await expect(page.locator('#soStageModal .le-list > .le-row')).toHaveCount(5);expect(db.stages[0]).toMatchObject({name:'시작 전',is_default:true});
 });
 
@@ -339,7 +341,7 @@ for(const width of [390,412,690,884,900,1280])test(`조직 관리 ⋯ 자리(폰
  // 칩 · › 는 줄 안, 이름은 '…'로 줄어도 칩은 남는다.
  for(const r of await page.locator('#soOrganizationList .so-row').evaluateAll(rows=>rows.map(row=>{const t=row.querySelector('.so-stage-tag').getBoundingClientRect(),c=row.querySelector('.kptu-list-chevron').getBoundingClientRect(),b=row.getBoundingClientRect();return {w:t.width,in:t.left>=b.left&&c.right<=b.right}})))expect(r.w).toBeGreaterThan(20),expect(r.in).toBe(true);
  if(S70_53)await page.screenshot({path:`${S70_53}/org-head-${width}.png`});
- await more.click();await expect(page.locator('#soTeamMenu [data-so-stage-manage]')).toBeVisible();
+ await more.click();await expect(page.locator('#soTeamMenu [data-so-settings]')).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
  expect(errors).toEqual([]);
 });
@@ -361,7 +363,7 @@ test('조직 관리 빈 곳 우클릭은 화면 ⋯ 메뉴를 연다 1280px',asy
  await fixture(page,{width:1280});await clickView(page,'team');await expect(page.locator('#teamView [data-screen-tools="line"] #soTeamMore')).toBeVisible();
  const pane=await page.locator('#soOrganizationList').boundingBox();
  await page.mouse.click(pane.x+pane.width/2,pane.y+pane.height+40,{button:'right'});
- await expect(page.locator('#soTeamMenu [data-so-stage-manage]')).toBeVisible();
+ await expect(page.locator('#soTeamMenu [data-so-settings]')).toBeVisible();
 });
 
 // UI-PC손맛묶음 ⑦(2026-11-11 명진 결정 B안): PC에서 고르지 않은 조직 줄 우클릭 = [열기] ─ 그 조직 일(MULTI-다른담당자맞춤 ①: 이름 바꾸기·담당 조직에서 제외 ─ 삭제) ─ [쟁의 단계 관리].
@@ -397,7 +399,7 @@ test('C9 조직 줄 우클릭: 고르지 않은 줄은 [열기]·[쟁의 단계 
  // ⋯ 그냥 누르기는 [열기] 없이
  await page.keyboard.press('Escape');await expect(menu).toBeHidden();
  await page.locator('#soTeamMore').click();
- await expect(menu).toBeVisible();expect(await menuLabels(page)).toEqual(['새 담당조직','목록 구분 만들기','쟁의 단계 관리','첨부 파일 저장 폴더…','여러 개 선택','휴지통 0']); // 쓰는 법 줄 없음(HELP-쓰는법삭제). S71-35: 맨 위 '새 담당조직' ─ 부서·노조 묶음 만들기 ─ 그다음 원래 항목([묶음 만들기]부터)
+ await expect(menu).toBeVisible();expect(await menuLabels(page)).toEqual(['새 담당조직','목록 구분 만들기','설정…','여러 개 선택','휴지통 0']); // 쓰는 법 줄 없음(HELP-쓰는법삭제). S71-35: 맨 위 '새 담당조직' ─ 부서·노조 묶음 만들기 ─ 그다음 원래 항목([묶음 만들기]부터)
  await page.keyboard.press('Escape');
  // 우클릭 메뉴의 [쟁의 단계 관리]도 그대로 열린다
  await row(page,other).click({button:'right'});

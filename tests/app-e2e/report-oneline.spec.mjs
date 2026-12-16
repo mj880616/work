@@ -30,20 +30,30 @@ async function open(page,s,width){
 const chip=(page,name)=>page.locator('#reportKindSelect option').filter({hasText:new RegExp(`^${name}$`)});
 const noSideScroll=page=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
 
-for(const width of [412,884,1440])test(`${width}: [전체] [+] 맨 위 한 줄 업데이트 → 사업영역·날짜·한 줄·다음 할 일 저장 → 목록에 문장, [한 줄] 칩의 [+]도 고르기 창`,async({page})=>{
+// ONELINE-OFF(12/15 사용자 '한 줄 업데이트 없애줘'): [+] 고르기 창 맨 위 [한 줄 업데이트] 줄은 없다. 첫 줄은 보고 종류 첫 칸, 종류를 누르면 쓰기 창이 열린다.
+for(const width of [412,1440])test(`${width}: [전체] [+] 고르기 창에 한 줄 업데이트 줄 없음 → 첫 줄은 보고 종류 → 쓰기 창`,async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const s=state();await open(page,s,width);
-  // [한 줄] 칩은 한 줄 업데이트가 생기기 전에는 없다.
-  await expect(chip(page,'한 줄')).toHaveCount(0);
   await pickReportKind(page,'전체');
   await page.locator('#newMeetingBtn').click();await page.locator('#bizAddMenu [data-report-new]').click();
   const sheet=page.locator('#reportKindSheet');await expect(sheet).toBeVisible();
-  const first=sheet.locator('[data-sheet-content] > button').first();
-  await expect(first).toHaveAttribute('data-report-oneline','');await expect(first).toContainText('한 줄 업데이트');
-  // 여덟 칸 고르기는 그대로(한 줄 줄은 칸 값이 아니다).
+  await expect(sheet.locator('[data-report-oneline]')).toHaveCount(0);
+  await expect(sheet).not.toContainText('한 줄 업데이트');
+  const rows=sheet.locator('[data-sheet-content] > button');
+  await expect(rows).toHaveCount(8);await expect(rows.first()).toHaveAttribute('data-sheet-value',/.+/);
   await expect(sheet.locator('[data-sheet-value]')).toHaveCount(8);
-  await first.click();
-  await expect(sheet).toBeHidden();
+  if(width<=884)expect(await noSideScroll(page)).toBe(true);
+  await rows.first().click();
+  await expect(sheet).toBeHidden();await expect(page.locator('#meetingModal')).toBeVisible();
+  await expect(page.locator('#reportOnelineDialog')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+// 쓰기 창(report-oneline.js) 자체: 화면에 입구가 없어졌으니 모듈을 직접 불러 열어 저장 경로(본문·사업영역 연결)를 계속 지킨다.
+for(const width of [412,1440])test(`${width}: 한 줄 업데이트 쓰기 창 → 사업영역·날짜·한 줄·다음 할 일 저장 본문과 사업영역 연결`,async({page})=>{
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const s=state();await open(page,s,width);
+  await page.evaluate(async()=>{const m=await import('./report-oneline.js');m.openOneline(document.querySelector('#newMeetingBtn'),{})});
   const dialog=page.locator('#reportOnelineDialog');await expect(dialog).toBeVisible();
   await expect(dialog.locator('[data-ol-day]')).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
   await expect(dialog.locator('[data-ol-plan]')).toBeHidden();
@@ -74,18 +84,7 @@ for(const width of [412,884,1440])test(`${width}: [전체] [+] 맨 위 한 줄 �
   expect(s.linkCalls).toHaveLength(1);
   expect(s.linkCalls[0].p_meeting_id).toBe('new-meeting');
   expect(JSON.stringify(s.linkCalls[0].p_targets)).toContain('top-a');
-  // 목록에 그 문장, [한 줄] 칩이 생긴다.
-  await expect(page.locator('#meetingList').getByText(LINE).first()).toBeVisible();
-  await expect(chip(page,'한 줄')).toHaveCount(1);
-  if(width<=884)expect(await noSideScroll(page)).toBe(true);
-  // [한 줄] 칩: 그 칸만. MTG-더하기늘고르기(11/14 명진): [+]는 거르기와 상관없이 늘 고르기 창 — 맨 위 [한 줄 업데이트]로 한 줄 창. Esc로 닫힌다.
-  await pickReportKind(page,'한 줄');
-  await page.locator('#newMeetingBtn').click();await page.locator('#bizAddMenu [data-report-new]').click();
-  await expect(sheet).toBeVisible();await sheet.locator('[data-report-oneline]').click();
-  await expect(dialog).toBeVisible();await expect(sheet).toBeHidden();
-  await expect(dialog.locator('[data-ol-text]')).toHaveValue('');
-  await page.keyboard.press('Escape');await expect(dialog).toBeHidden();
-  expect(s.meetingWrites).toHaveLength(1);
+  await page.keyboard.press('Escape');
   expect(errors).toEqual([]);
 });
 
@@ -97,7 +96,7 @@ test('412: 칸 칩([회의])에서도 [+]는 고르기 창([회의] 줄 표시) 
   const sheet=page.locator('#reportKindSheet');await expect(sheet).toBeVisible();
   await expect(sheet.locator('[data-sheet-value="meeting"]')).toHaveAttribute('aria-pressed','true');
   await expect(sheet.locator('[data-sheet-value="meeting"]')).toBeFocused();
-  await expect(sheet.locator('[data-report-oneline]')).toHaveCount(1);
+  await expect(sheet.locator('[data-report-oneline]')).toHaveCount(0);
   await sheet.locator('[data-sheet-value="meeting"]').click();
   await expect(page.locator('#meetingModal')).toBeVisible();
   await expect(page.locator('#reportOnelineDialog')).toHaveCount(0);

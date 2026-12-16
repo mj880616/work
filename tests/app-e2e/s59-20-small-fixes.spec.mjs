@@ -114,7 +114,7 @@ for (const width of WIDTHS) test(`${width}: ①② 후보만 있고 할 일은 �
 // ---------- ② 잊지 말기 ----------
 const SB_PATH = (u, p) => u.origin === SB && u.pathname === p;
 const noteBase = {workspace_id: 'w', kind: 'basket', title: null, created_at: '2026-10-06T00:00:00Z', updated_at: '2026-10-06T00:00:00Z', archived_at: null, ai_export_allowed: true, metadata: {}, attachments: []};
-for (const width of WIDTHS) test(`${width}: ② 잊지 말기 — 텔레그램 요청·챙길 것·업데이트 줄에서(가족 줄은 같은 공용 줄 부품·단위 시험) ** 표시가 글자로 보이지 않는다`, async ({page}) => {
+for (const width of WIDTHS) test(`${width}: ② 잊지 말기 — 업데이트 줄에서(가족 줄은 같은 공용 줄 부품·단위 시험) ** 표시가 글자로 보이지 않는다`, async ({page}) => {
   const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.setViewportSize({width, height: 900});
   const cands = [
@@ -143,10 +143,9 @@ for (const width of WIDTHS) test(`${width}: ② 잊지 말기 — 텔레그램 �
   await page.evaluate(() => window.KPTURouter.go('basket'));
   const list = page.locator('#basketView [data-forget-section] .nbx-list');
   await expect(list).toBeVisible();
-  await expect(list.locator('[data-nbx-row]')).toHaveCount(3);
+  // FORGETWORK(2026-12-14 사용자 결정, 요청 4411): 텔레그램 요청·챙길 것(후보) 줄은 목록에 없다 — 남는 업데이트 줄로 본다.
+  await expect(list.locator('[data-nbx-row]')).toHaveCount(1);
   // 별표만 걷고 글은 그대로.
-  await expect(list).toContainText('가짜 요청 하나');
-  await expect(list).toContainText('지어낸 챙길 것 둘');
   await expect(list).toContainText('지어낸 업데이트 하나');
   expect(await list.evaluate(el => el.textContent)).not.toContain('**');
   await expect(list.locator('[aria-label*="**"]')).toHaveCount(0);

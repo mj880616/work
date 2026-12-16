@@ -118,7 +118,7 @@ test('PC 1280: 노트 [폴더] 나무·[보드] 왼쪽 목록 폴더 줄 = [파�
   const tn = await treeNote.evaluate(el => ({ h: Math.round(el.getBoundingClientRect().height), font: getComputedStyle(el.querySelector('.basket-title')).fontSize }));
   expect(tn.h, '노트 줄 높이 같음').toBe(bn.h);
   expect(tn.font, '노트 줄 글자 같음').toBe(bn.font);
-  expect(bn.indent, '하위 줄 들여쓰기 = 공용 단(22px)').toBe(22);
+  expect(bn.indent, '하위 줄 들여쓰기 = 공용 단(12px)').toBe(12);
   expect(errors).toEqual([]);
 });
 

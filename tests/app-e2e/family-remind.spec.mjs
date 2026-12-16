@@ -117,7 +117,7 @@ for(const width of [412,1280])test(`줄 ⋯ [과거 기록으로]: 같은 가족
   await expect(box(page).locator('.nbx-head')).toContainText('/5');
 });
 
-test('이미 있는 같은 폴더 과거 기록 노트에는 끝에 더한다(새로 만들지 않음). 다른 폴더의 과거 기록 노트는 쓰지 않는다',async({page})=>{
+test('이미 있는 같은 폴더 과거 기록 노트에는 맨 위에 더한다(새로 만들지 않음). 다른 폴더의 과거 기록 노트는 쓰지 않는다',async({page})=>{
   const other=note(7,{title:'과거 기록',raw_text:'',doc:DOC('예전 다른 폴더 줄'),updated_at:'2026-10-05T03:00:00Z',ai_export_allowed:false,metadata:{family_past:true,folder_id:WORK,folder:'01. 업무메모'}});
   const past=note(8,{title:'과거 기록',raw_text:'',doc:DOC('9/1 · 예전 옮긴 줄'),updated_at:'2026-10-03T00:00:00Z',ai_export_allowed:false,metadata:{family_past:true,folder_id:FAM,folder:'가족'}});
   const f=await fixture(page,{rows:[WORKNOTE(),LIST(),other,past]});
@@ -127,7 +127,7 @@ test('이미 있는 같은 폴더 과거 기록 노트에는 끝에 더한다(�
   expect(f.posts).toEqual([]);
   const toPast=f.docPatches.find(p=>p.query.id===`eq.${N(8)}`);
   expect(toPast.query.ai_export_allowed).toBe('is.false');
-  expect(textOf(toPast.body)).toEqual(['9/1 · 예전 옮긴 줄',`10/6 · ${LINES[0]}`]);
+  expect(textOf(toPast.body)).toEqual([`10/6 · ${LINES[0]}`,'9/1 · 예전 옮긴 줄']);
   expect(f.docPatches.some(p=>p.query.id===`eq.${N(7)}`)).toBe(false);
 });
 

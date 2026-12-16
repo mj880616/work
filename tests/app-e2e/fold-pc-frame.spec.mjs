@@ -42,8 +42,8 @@ const MENU=[
   ['하루 기록','.nav-sub-btn[data-view="diary"]','diary',false,true],
   ['노트','.nav-btn[data-basket-kind-nav="note"]','basket',true],
   // NAV-파일·읽기합침(2026-11-29): [파일] 아래 하위 줄 [업무 자료], [읽기] 아래 [읽을 거리]·[저장한 글]·[아스날], 통화·텔레그램 소식은 계정 메뉴 안(아래).
-  ['파일','.nav-btn[data-menu-id="files"]','files'],
-  ['업무 자료','.nav-sub-btn[data-view="library"]','library',false,true],
+  ['파일','.nav-btn[data-menu-id="files"]','library'], // FILETAB: [파일]을 누르면 첫 탭 [업무 자료](첫 하위 줄은 머리와 같은 화면이라 좁은 메뉴에서 보이지 않음 — 머리가 그 길)
+  ['드라이브','.nav-sub-btn:is([data-view="files"],[data-goto="files"])','files',false,true],
   ['조직·사업','.nav-btn[data-view="team"]','team'], // NAV-조직사업합침: 조직 관리·사업 관리 한 메뉴(맨 앞 [조직 관리] 탭)
   ['사진','.nav-btn[data-view="photos"]','photos'],
   ['읽기','.nav-btn[data-menu-id="read"]','outside'],
@@ -172,7 +172,7 @@ for(const width of [761,884,900,1023])test(`${width}px: 좁은 칸 메뉴 이름
     });
   });
   const names=rows.map(r=>r.name);
-  for(const want of ['일정','할 일','하루 기록','업무 자료','저장한 글'])expect(names,want).toContain(want); // NAV-파일·읽기합침: 통화·텔레그램은 계정 메뉴
+  for(const want of ['일정','할 일','하루 기록','드라이브','저장한 글'])expect(names,want).toContain(want); // NAV-파일·읽기합침: 통화·텔레그램은 계정 메뉴
   expect(names,'V93-FT1: 자료 요약 줄 없음').not.toContain('자료 요약');
   const bad=rows.filter(r=>!r.has||r.w<8||!r.below||!r.inside||r.clipped||r.lines>2);
   expect(bad,JSON.stringify(bad)).toEqual([]);

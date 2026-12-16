@@ -60,7 +60,7 @@ import {visibleRoom} from './anchored-popup.js';
 import {noteLinkHref} from './note-link-model.mjs';
 import {TEXT_STYLES, DEFAULT_BODY, BODY_STYLES, TEXT_COLORS, HIGHLIGHTS, LIMITS, PHOTO_ROW_MAX, PHOTO_TILE_MIN, PHOTO_TILE_MAX, PHOTO_STACK_LINES, leadShape, stackLines, fitRowWidths, fileSizeText, cleanDoc, emptyDoc, safeHref, nextCircled, CHECK_MARKER,
   circled, PHOTO_W_MIN, PHOTO_W_MAX, PHOTO_WHOLE_MIN, PHOTO_WHOLE_MAX, widthsOfRow, tableLayout, scaleWidths, stepWidths, evenWidths, BULLET_MARKERS, ORDER_MARKERS, autoMarker, bulletGlyph, orderedLabel, COLS_SPLIT_MIN, COLS_SPLIT_MAX, COLS_SPLIT_DEFAULT,
-  RECORD_NODES, recordNodesOf, keepRecordNodes, TOGGLE_DEPTH_MAX} from './ed-schema.mjs';
+  RECORD_NODES, recordNodesOf, keepRecordNodes, TOGGLE_DEPTH_MAX, QUOTE_ID} from './ed-schema.mjs';
 import {renderDoc} from './ed-render.mjs';
 import {seoulToday, newRecordId, addLineIndex, datePlace} from './record-line-model.mjs';
 import {looksLikeMarkdown} from './note-markdown.mjs';
@@ -102,6 +102,8 @@ const COLOR_KEYS = TEXT_COLORS.map(([v]) => v), HIGHLIGHT_KEYS = HIGHLIGHTS.map(
 const colsSplitOf = val => { if (!Number.isFinite(val)) return null; const r = Math.round(Math.min(COLS_SPLIT_MAX, Math.max(COLS_SPLIT_MIN, val))); return r === COLS_SPLIT_DEFAULT ? null : r; };
 const nameFrom = (el, prefix, list) => { const m = new RegExp(`\\b${prefix}-([a-z]+)\\b`).exec(el.className || ''); return m && list.includes(m[1]) ? m[1] : null; };
 
+// QUOTEJUMP: 새 원래 글 표시 id(q + 영문 소문자·숫자 12자, ed-schema.mjs QUOTE_ID). 한 노트 안에서만 쓰이는 이름이라 겹칠 일이 사실상 없다.
+const newQuoteId = () => { const b = new Uint8Array(12); crypto.getRandomValues(b); return 'q' + [...b].map(x => (x % 36).toString(36)).join(''); };
 // NTB2: 하위 노트 블록 복사 글자(toDOM)가 쓸 제목 — 그린 블록(subnoteView)이 적어 둔다.
 const SUBNOTE_TITLES = new Map();
 function buildSchema(pm) {
@@ -121,7 +123,10 @@ function buildSchema(pm) {
       heading: {group: 'block', content: 'inline*', defining: true, attrs: {level: {default: 2}, align: {default: null}, indent: {default: 0}},
         parseDOM: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map(tag => ({tag, getAttrs: el => ({level: headingLevel(el), align: alignOf(el), indent: indentOf(el)})})),
         toDOM: n => [`h${n.attrs.level + 1}`, {class: blockClass(`ed-h ed-h${n.attrs.level}`, n.attrs)}, 0]},
-      blockquote: {group: 'block', content: 'block+', defining: true, parseDOM: [{tag: 'blockquote'}], toDOM: () => ['blockquote', {class: 'ed-quote'}, 0]},
+      // QUOTEJUMP(요청 4474): src = 이 인용이 기억하는 원래 글 표시(quote_src) id. 잘라 붙여도 따라가게 DOM에도 싣는다(복사본도 같은 원래 글을 가리킨다).
+      blockquote: {group: 'block', content: 'block+', defining: true, attrs: {src: {default: null}},
+        parseDOM: [{tag: 'blockquote', getAttrs: el => { const src = el.getAttribute('data-quote-src'); return {src: src && QUOTE_ID.test(src) ? src : null}; }}],
+        toDOM: n => ['blockquote', n.attrs.src ? {class: 'ed-quote ed-quote-link', 'data-quote-src': n.attrs.src} : {class: 'ed-quote'}, 0]},
       // ED-서식줄펼침: `marker` is a shape name (ed-schema.mjs BULLET_MARKERS·ORDER_MARKERS) or null = automatic by nesting depth.
       bullet_list: {group: 'block', content: 'list_item+', attrs: {marker: {default: null}},
         parseDOM: [{tag: 'ul', getAttrs: el => ({marker: nameFrom(el, 'ed-ul', [...BULLET_MARKERS, CHECK_MARKER])})}],
@@ -209,6 +214,9 @@ function buildSchema(pm) {
         toDOM: m => ['span', {class: `ed-c ed-c-${m.attrs.color}`}, 0]},
       highlight: {attrs: {color: {}}, parseDOM: [{tag: 'mark', getAttrs: el => ({color: nameFrom(el, 'ed-hl', HIGHLIGHT_KEYS) || 'yellow'})}],
         toDOM: m => ['mark', {class: `ed-hl ed-hl-${m.attrs.color}`}, 0]},
+      // QUOTEJUMP: 인용한 원래 글 표시(옅은 점선 밑줄). [인용]만 입힌다 — 붙여넣기로는 만들지 않는다(parseDOM 없음: 원래 글을 복사해 다른 곳에 붙여도
+      // 같은 id가 둘이 되지 않는다). 글자를 지우면 표시도 함께 사라져 인용 칸은 '원래 글 없음'이 된다.
+      quote_src: {attrs: {id: {}}, inclusive: false, toDOM: m => ['span', {class: 'ed-qsrc', 'data-qsrc': m.attrs.id}, 0]},
     },
   });
 }
@@ -1111,7 +1119,35 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (!empty || ($from.parent.type !== N.record_line && $from.parent.type !== N.date_line) || $from.parentOffset !== 0 || $from.depth !== 1) return false;
     unchipAt(v, $from.before(1)); return true;
   }}});
-  const plugins = [recordGuard, subnoteGuard, recordKeys, noteLinkKeys, blockKeys, resizePlugin, pm.columnResizing({handleWidth: 6, cellMinWidth: 32, defaultCellMinWidth: 48, View: TableView}),
+  // 흔들림 이슈 3905·4127·4255(원인 — 사실): ProseMirror는 편집기에 처음 초점이 올 때 20ms 뒤 '브라우저 선택이 편집기가 아는 선택과 다르면 편집기 쪽으로
+  // 되돌리기'를 한다(크롬이 초점 때 선택을 엉뚱한 곳에 두는 것을 바로잡는 장치). 그 20ms 안에 키(Home·Shift+화살표)로 선택을 옮기면, 편집기가 그 선택을
+  // 읽기 전(selectionchange·키를 뗄 때 읽음)에 되돌리기가 먼저 와서 커서가 누른 자리로 돌아가고 고른 글이 없어졌다(서식 창이 뜨지 않음 — 키를 누르고 떼는
+  // 사이에 20ms가 지나면 매번 재현). 같은 장치를 여기서 하되, 초점 뒤 키를 누른 적이 있으면 되돌리지 않는다(사람이 키로 옮긴 선택이 맞다).
+  // 여기서 focused를 켜 두므로 뒤따르는 PM 기본 focus 처리(마지막 초점 시각 기록)는 자기 되돌리기를 다시 걸지 않는다.
+  // 흔들림 이슈 4419(원인 — 사실): 초점이 누름(마우스·손가락)으로 왔을 때도 같은 일이 났다. 누름의 차례는 mousedown → 초점 → mouseup이고 브라우저는
+  // 누른 자리에 커서를 둔다. 편집기가 그 커서를 읽기(selectionchange) 전에 20ms가 지나면 되돌리기가 커서를 편집기가 알던 자리(글 맨 앞 줄)로 옮겨,
+  // 둘째 줄을 누르고 [구글 할 일로]를 눌렀는데 첫 줄이 할 일로 바뀌었다(폰 손가락 누름은 touchend 뒤 mousedown·초점·mouseup이 한꺼번에 와 이 틈에 잘 걸림).
+  // 누름으로 온 초점은 누른 자리가 맞으므로 되돌리지 않는다(누르는 동안 = 편집기 안 mousedown부터 mouseup까지).
+  let keysSinceFocus = 0, pressing = false;
+  const pressEnd = () => { pressing = false; };
+  const focusSettle = new pm.Plugin({
+    view: () => {
+      window.addEventListener('mouseup', pressEnd, true); window.addEventListener('dragend', pressEnd, true);
+      return {destroy() { window.removeEventListener('mouseup', pressEnd, true); window.removeEventListener('dragend', pressEnd, true); }};
+    },
+    props: {handleDOMEvents: {
+      mousedown: () => { pressing = true; return false; },
+      keydown: () => { keysSinceFocus++; return false; },
+      focus: v => {
+        if (v.focused) return false;
+        v.domObserver.stop(); v.dom.classList.add('ProseMirror-focused'); v.domObserver.start(); v.focused = true;
+        const mark = keysSinceFocus, byPress = pressing;
+        setTimeout(() => { if (v.docView && v.hasFocus() && !byPress && keysSinceFocus === mark && !v.domObserver.currentSelection.eq(v.domSelectionRange())) v.focus(); }, 20);
+        return false;
+      },
+    }},
+  });
+  const plugins = [focusSettle, recordGuard, subnoteGuard, recordKeys, noteLinkKeys, blockKeys, resizePlugin, pm.columnResizing({handleWidth: 6, cellMinWidth: 32, defaultCellMinWidth: 48, View: TableView}),
     pm.history(), ...(shortcuts ? [pm.inputRules({rules: shortcutRules}), pm.keymap(shortcutKeys)] : []),
     pm.keymap(keys), pm.keymap(pm.baseKeymap), pm.gapCursor(), pm.tableEditing(), pastePlugin, endLinePlugin, foldLimit, rowsPlugin, gtaskDedupe(pm, N)];
   // 문서가 그림으로 시작하면 ProseMirror의 첫 선택이 그 그림(블록 선택)이 된다. 아직 아무도 누르지 않았는데 선택돼 있으면
@@ -1336,7 +1372,9 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           if (!made?.id || !view.dom.isConnected) return;
           SUBNOTE_TITLES.set(String(made.id).toLowerCase(), String(made.title || '하위 노트'));
           insertBlock(N.subnote.create({id: String(made.id).toLowerCase()}));
-          view.focus();
+          // NTB3: 새 하위 노트는 제목 칸에 바로 커서(이름을 바로 쓴다 — 칸이 없는 줄이면 본문 커서).
+          const nameBox = [...view.dom.querySelectorAll('.ed-subnote-input')].find(el => el.closest('.ed-subnote')?.dataset.subnote === String(made.id).toLowerCase());
+          if (nameBox) { nameBox.focus(); nameBox.select(); } else view.focus();
         } : null,
         // 블록 메뉴에 편집기가 더하는 항목(어느 항목이 어느 종류에 나오는지는 ed-block-menu-model.mjs의 표가 정한다):
         // 사진 = 자르기·정렬·원래 크기·따로 놓기/옆 사진과 나란히, 표 = 줄·칸 넣기/빼기·머리줄. 그 블록에 쓸 수 있는 것만 준다.
@@ -1571,12 +1609,31 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   }
   // [인용]: the text stays as it is; right under the top-level block that holds the chosen letters (a table or code block: under it)
   // go a quote (the chosen letters, one line each, letters only) and an empty line, and the cursor moves to that line. One undo step.
+  // QUOTEJUMP(요청 4474): 고른 글에 원래 글 표시(quote_src)를 입히고 인용 칸이 그 id를 기억한다(src). 고른 글이 이미 한 표시로 통째 덮여 있으면
+  // 그 id를 다시 쓴다(같은 글을 두 번 인용해도 앞 인용의 연결이 끊기지 않는다). 기록 블록(조직 기록 날짜 줄·상세·결과)과 표시를 못 받는 칸(코드)은 건너뛴다.
+  function quoteSource(st, from, to) {
+    const spans = [], ids = new Set();
+    let whole = true;
+    st.doc.nodesBetween(from, to, (node, pos, parent) => {
+      if (RECORD_NODES.includes(node.type.name)) return false;
+      if (!node.isText || !parent?.type.allowsMarkType(M.quote_src)) return true;
+      const a = Math.max(from, pos), b = Math.min(to, pos + node.nodeSize);
+      if (b <= a) return true;
+      spans.push([a, b]);
+      const had = M.quote_src.isInSet(node.marks);
+      if (had) ids.add(had.attrs.id); else whole = false;
+      return true;
+    });
+    if (!spans.length) return null;
+    return {spans, id: whole && ids.size === 1 ? [...ids][0] : newQuoteId()};
+  }
   function quoteSelection() {
     const st = view.state, sel = st.selection;
     if (!canQuote(st)) return false;
     const lines = st.doc.textBetween(sel.from, sel.to, '\n', '').split('\n').map(l => l.replace(/\s+$/, '')).filter(l => /\S/.test(l));
     const para = text => N.paragraph.create({style: DEFAULT_BODY}, text ? schema.text(text) : null);
-    const quote = N.blockquote.create(null, lines.map(para));
+    const source = quoteSource(st, sel.from, sel.to);
+    const quote = N.blockquote.create(source ? {src: source.id} : null, lines.map(para));
     // A drag over a whole line ends at the start of the next one: that next line holds no chosen letter.
     const $from = sel.$from, $to = sel.$to;
     let last = $to.index(0);
@@ -1585,6 +1642,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     for (let i = 0; i <= last; i++) at += st.doc.child(i).nodeSize;
     const tr = st.tr;
     if (pm.closeHistory) pm.closeHistory(tr);
+    // 표시 입히기는 글자 수를 바꾸지 않으므로 아래 at·커서 자리는 그대로다.
+    if (source) for (const [a, b] of source.spans) tr.addMark(a, b, M.quote_src.create({id: source.id}));
     tr.insert(at, [quote, para('')]);
     tr.setSelection(pm.TextSelection.create(tr.doc, at + quote.nodeSize + 1)).scrollIntoView();
     view.dispatch(tr);
@@ -2337,7 +2396,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         },
         update(n) {
           if (n.type !== node.type) return false;
-          if (n.attrs.src !== node.attrs.src && (broken || !(info.done && typeof n.attrs.src === 'string' && n.attrs.src.indexOf('blob:') !== 0))) return false;
+          // 올라간 직후 같은 사진의 서버 주소(info.src)로 바뀔 때만 그림을 그대로 둔다. 그 밖의 새 주소(예: 자르기로 바뀐 새 사진)는 다시 그린다(NOTE-사진자르기 편집 화면 반영).
+          if (n.attrs.src !== node.attrs.src && (broken || !(info.done && typeof n.attrs.src === 'string' && n.attrs.src === info.src))) return false;
           node = n; applyWidth(); applyAlign(); applyCap(); return true;
         },
         stopEvent: e => handle.contains(e.target) || !!e.target.closest?.('.ed-photo-fail, .ed-photo-retry, .up-x, .ed-photo-cap-add, .ed-photo-cap-input')};
@@ -2393,20 +2453,59 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (noteLinks.hidden?.(row)) return '잠긴 노트';
     return String(noteLinks.titleOf?.(row) || row.title || '제목 없음');
   }
+  // NTB3(요청 4475): 편집 중 줄은 제목을 그 자리에서 고친다(제목 칸 — Enter·바깥 누르기 = 저장, Esc = 취소). 제목의 주인은 그 하위 노트 한 곳이라 본문(id만 저장)은 바뀌지 않는다.
+  // 노트 그림·[열기]를 누르면 여는 곳(noteLinks.openSub)이 상위 노트를 저장하고 그 하위 노트를 바로 편집으로 연다. 고칠 수 없는 줄(서버가 만든 회차·잠긴 노트)은 예전 모양 그대로.
   function subnoteView(node) {
     const dom = document.createElement('div');
     dom.className = 'ed-subnote'; dom.contentEditable = 'false';
+    const own = e => !!e.target?.closest?.('.ed-subnote-input, .ed-subnote-open, .ed-subnote-go');
     const paint = n => {
       const id = String(n.attrs.id || '').toLowerCase(), title = subnoteTitle(id);
       if (title !== '잠긴 노트') SUBNOTE_TITLES.set(id, title);
       dom.dataset.subnote = id;
       const mark = document.createElement('span'); mark.className = 'ed-subnote-mark'; mark.setAttribute('aria-hidden', 'true');
-      const name = document.createElement('span'); name.className = 'ed-subnote-name'; name.textContent = title;
-      dom.replaceChildren(mark, name);
+      const rename = !!noteLinks?.renameSub && !!noteLinks.canRename?.(id), open = !!noteLinks?.openSub && title !== '잠긴 노트';
+      const parts = [mark];
+      if (open) { mark.classList.add('ed-subnote-go'); mark.addEventListener('click', e => { e.preventDefault(); void noteLinks.openSub(id); }); }
+      if (rename) {
+        const input = document.createElement('input');
+        input.type = 'text'; input.className = 'ed-subnote-name ed-subnote-input'; input.value = title; input.maxLength = 200;
+        input.setAttribute('aria-label', '하위 노트 제목'); input.setAttribute('enterkeyhint', 'done'); input.autocomplete = 'off';
+        let skip = false, going = false;
+        // 제목 칸 안에서 글자를 고르는 마우스 끌기가 블록 끌기로 읽히지 않게, 칸에 있는 동안만 줄의 끌기를 끈다.
+        input.addEventListener('focus', () => { dom.draggable = false; });
+        input.addEventListener('blur', async () => {
+          dom.draggable = true;
+          if (skip) { skip = false; input.value = subnoteTitle(id); return; }
+          const next = input.value.trim(), now = subnoteTitle(id);
+          if (!next || next === now) { input.value = now; return; }
+          if (going) return; going = true;
+          const done = await noteLinks.renameSub(id, next).catch(() => ({ok:false}));
+          going = false;
+          if (done?.ok) { SUBNOTE_TITLES.set(id, done.title || next); input.value = done.title || next; }
+          else { input.value = subnoteTitle(id); showNote(done?.message || '제목을 수정하지 못했어요.'); }
+        });
+        input.addEventListener('keydown', e => {
+          if (e.isComposing) return;
+          if (e.key === 'Enter') { e.preventDefault(); input.blur(); view.focus(); }
+          else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); skip = true; input.blur(); view.focus(); }
+        });
+        parts.push(input);
+      } else {
+        const name = document.createElement('span'); name.className = 'ed-subnote-name'; name.textContent = title; parts.push(name);
+      }
+      if (open) {
+        const go = document.createElement('button'); go.type = 'button'; go.className = 'ed-subnote-open'; go.textContent = '열기';
+        go.setAttribute('aria-label', `${title} 열기`);
+        go.addEventListener('mousedown', e => e.preventDefault());
+        go.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); void noteLinks.openSub(id); });
+        parts.push(go);
+      }
+      dom.replaceChildren(...parts);
       dom.classList.toggle('is-locked', !!noteLinks?.locked?.(id));
     };
     paint(node);
-    return {dom, ignoreMutation: () => true,
+    return {dom, ignoreMutation: () => true, stopEvent: own,
       update(n) { if (n.type !== node.type) return false; if (n.attrs.id !== node.attrs.id) paint(n); node = n; return true; }};
   }
   // Puts a block in at the given document position (a drop), else at the cursor.

@@ -32,6 +32,7 @@ export const AI_ASSIST_KIND_FEATURES = Object.freeze({
   work_scope: 'journal',
   call_refill: 'call_judge',      // 업무로 옮긴 통화 다시 채우기
   org_people_brief: 'org',        // 조직 사람 요약·사업영역 추천
+  org_now: 'org',                // 조직 상세 '지금' 문단(ORGNOW ③)
   area_suggest: 'org',
   report_group: 'meeting',        // NTK1 사업 보고 묶어 보기 종류(규칙으로 못 정한 것만)
   ask_web2: 'ask',                // Web2에 묻기
@@ -43,6 +44,7 @@ export const AI_ASSIST_KIND_FEATURES = Object.freeze({
   find_expand: 'other',           // 찾기 풀이(검색 글 → 기간·비슷한 말)
   share_draft: 'other',           // 공유 페이지 초안
   home_day_picks: 'other',        // 홈 하루 채우기
+  meal_photo: 'other',            // 꾸준히 식사 사진 → 음식 줄(HAB-식사음주)
 });
 
 // ai-assist 밖에서 AI를 부르는 곳 → 기능 키. 시험이 각 파일의 실제 호출과 대조한다.

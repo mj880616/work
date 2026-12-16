@@ -9,17 +9,15 @@ await import('../app/home-summary.js');
 const read = rel => readFileSync(new URL('../app/' + rel, import.meta.url), 'utf8');
 
 test('HOME-점잊지말기만: 홈 숫자 = 잊지 말기 목록 처리 전 줄 수(공용 forgetOpenCount 한 곳); 모르면 숨김', () => {
-  const c = (n, status = 'open') => ({id: `c${n}`, status, summary: `가짜 요청 ${n}`});
-  assert.equal(forgetOpenCount({updates: 4, candidates: [c(1), c(2)]}), 6);
-  assert.equal(forgetOpenCount({updates: 0, candidates: [c(1), c(2, 'dismissed'), c(3, 'tasked')], family: [{}, {}]}), 3);
-  // 처리 전 소식(새 기준 줄만, 상대 약속 제외)도 센다. 기능이 없으면(null) 0.
-  const news = [{status: 'suggested', kind: 'ask'}, {status: 'suggested', kind: 'promise'}, {status: 'kept', kind: 'ask'}];
-  assert.equal(forgetOpenCount({updates: 1, candidates: [c(1)], family: [{}], news}), 4);
-  assert.equal(forgetOpenCount({updates: 1, candidates: [c(1)], news: null}), 2);
-  // 이미 할 일로 만든 제목은 뺀다(목록과 같은 거르기).
-  assert.equal(forgetOpenCount({updates: 0, candidates: [c(1)], taskTitles: ['가짜 요청 1']}), 0);
-  assert.equal(forgetOpenCount({updates: null, candidates: [c(1)]}), null);
+  // FORGETWORK(2026-12-14 사용자 결정, 요청 4411): 업무 제안(챙길 것 후보·소식)은 세지 않는다 — 미분류 업데이트 + 가족 제안만.
+  assert.equal(forgetOpenCount({updates: 4}), 4);
+  assert.equal(forgetOpenCount({updates: 0, family: [{}, {}]}), 2);
+  assert.equal(forgetOpenCount({updates: 1, family: null}), 1);
+  assert.equal(forgetOpenCount({updates: 1, candidates: [{status: 'open'}], news: [{status: 'suggested', kind: 'ask'}]}), 1, '옛 재료를 넘겨도 세지 않는다');
+  assert.equal(forgetOpenCount({updates: null}), null);
   assert.equal(forgetOpenCount({}), null);
+  // 홈은 소식 고르기(AI)를 부르지 않는다.
+  assert.doesNotMatch(read('home-summary.js').replace(/\/\/.*$/gm, ''), /forget-news-data|readNewsForCount|journal_memorable/);
   // 홈과 목록이 같은 함수를 쓴다(옛 forgetCount·readInboxCount 따로 세기 없음).
   assert.match(read('home-summary.js'), /readForgetCount\(rt,/);
   assert.match(read('forget-list.js'), /openCount: count => forgetOpenCount\(/);

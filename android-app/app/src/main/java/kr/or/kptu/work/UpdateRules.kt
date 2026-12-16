@@ -10,13 +10,24 @@ import java.net.URI
  * 토큰·로그인은 쓰지 않는다.
  */
 object UpdateRules {
-    const val RELEASES_URL = "https://api.github.com/repos/mj880616/work/releases?per_page=50"
+    /**
+     * ORGMOVE1B(사용자 결정 2026-12-15 '옮기자'): 릴리스 목록은 새 주인(workonplus/work)을 먼저 묻고,
+     * 그 답이 404(옮기기 전: 아직 없음)일 때만 옛 주인(mj880616/work)을 한 번 더 묻는다(releasesNext).
+     * 넘김(301 등)은 따라가지 않는다 — 옮긴 뒤엔 새 주소가 바로 200이라 첫 요청에서 끝난다.
+     */
+    const val RELEASES_URL_NEW = "https://api.github.com/repos/workonplus/work/releases?per_page=50"
+    const val RELEASES_URL_OLD = "https://api.github.com/repos/mj880616/work/releases?per_page=50"
+    val RELEASES_URLS: List<String> = listOf(RELEASES_URL_NEW, RELEASES_URL_OLD)
     const val PACKAGE = "kr.or.kptu.work"
     /** 받을 APK 크기 상한. PHOTO-찾는말 ② PV2부터 사진 뜻 모델(약 178MB)이 앱에 들어 약 250MB(사용자 결정 2026-12-08 '모델 앱에 넣기'). */
     const val MAX_APK_BYTES = 512L * 1024 * 1024
     const val MAX_REDIRECTS = 5
-    /** 앱이 뒤로 간 뒤 이만큼(분) 다시 열지 않으면 그때 설치한다. */
-    const val BACKGROUND_DELAY_MIN = 10L
+    /**
+     * 앱이 뒤로 간 뒤 이만큼(분) 다시 열지 않으면 그때 설치한다.
+     * UPDKEEP(0.5.54, 사용자 결정 2026-12-15 '오래 떠났을 때만 바꾸기'): 10분 → 30분. 웹 화면 새 판 바꾸기(app/version-notice.js AWAY_SWAP_MS)와 같은 30분이다.
+     * 잠깐(30분 안) 다른 앱에 다녀오면 설치로 앱이 닫혀 보던 화면이 사라지지 않게 한다.
+     */
+    const val BACKGROUND_DELAY_MIN = 30L
     /** S68-15: 앱이 다시 앞에 나올 때(onResume) 새 판을 다시 묻는 최소 간격(분). GitHub 공개 조회 횟수 제한을 생각해 둔다. */
     const val RECHECK_INTERVAL_MIN = 10L
 
@@ -71,6 +82,12 @@ object UpdateRules {
      */
     fun sameRelease(heldVersion: String?, phase: Phase, foundVersion: String): Boolean =
         heldVersion == foundVersion && phase != Phase.IDLE
+
+    /**
+     * 릴리스 목록 묻기: index번째 주소(RELEASES_URLS)의 답 status를 보고 다음에 물을 주소 번호. 더 묻지 않으면 null.
+     * 첫 주소(새 주인)가 404일 때만 옛 주인을 한 번 묻는다. 그 밖(200·넘김·403·500 등)이나 두 번째 답 뒤에는 묻지 않는다.
+     */
+    fun releasesNext(index: Int, status: Int): Int? = if (index == 0 && status == 404) 1 else null
 
     fun sizeAllowed(size: Long): Boolean = size in 1..MAX_APK_BYTES
 

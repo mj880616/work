@@ -9,6 +9,10 @@
 // PC·폰 브라우저에는 다리가 없고, 옛 앱은 up:hello에 답하지 않으며, 위젯 로그인이 없는 앱은 on:false로 답한다 → 모두 지금 길.
 // 넘기는 것은 파일 바이트·대상 id·사진 칸(제목·종류·날짜)뿐이다. 로그인 정보·토큰은 이 모듈이 읽지도 넘기지도 않는다.
 // 바이트는 이 화면 메모리에만, 기기 저장소에 두지 않는다. 파일 이름·내용은 로그에 쓰지 않는다.
+// APP-뒤에서받기 ①(요청 4226): 같은 다리로 [파일] 클라우드 → 이 폰 받기도 앱에 맡긴다(kinds에 'down'인 앱).
+//   up:down:{"mode","whole","confirm":true,"items":[{"source","id","size","dir","name"}…]} → up:ack(step down, id) / up:dseen:<묶음>
+//   / (앱 → 웹) up:djob:{"id","mode","total","done","failed","left","state","reason","first","kept","got","size","dirs"} · up:state의 downs:[…]
+//   넘기는 것은 클라우드 id·이름·크기·받을 폰 폴더뿐(바이트·토큰 없음). 받기는 앱이 위젯 세션으로 서버에서 직접 한다.
 import {word} from './brand/brand.mjs';
 const BRIDGE = 'KPTUAppShell';
 export const UP_HELLO_MS = 1500, UP_LOGIN_MS = 30000, UP_STEP_MS = 30000, UP_PART = 384 * 1024, UP_MAX = 20, UP_FILE_MAX = 100 * 1024 * 1024;
@@ -16,6 +20,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BATCH = /^[A-Za-z0-9_-]{16,64}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const STATES = ['run', 'done', 'stopped'];
+const DOWN_MAX = 500;
 
 function base64Of(bytes) {
   let bin = '';
@@ -35,6 +40,19 @@ function readJob(v) {
   };
 }
 
+// 앱이 알려 준 받기 묶음 하나(모르는 값은 버린다). 개수·바이트·폴더 경로만 있다.
+function readDown(v) {
+  if (!v || typeof v !== 'object' || !BATCH.test(String(v.id || '')) || !STATES.includes(v.state)) return null;
+  const n = (x, max) => (Number.isInteger(x) && x >= 0 && x <= max ? x : 0);
+  const big = x => (Number.isSafeInteger(x) && x >= 0 ? x : 0);
+  const total = n(v.total, DOWN_MAX);
+  return {
+    id: v.id, mode: v.mode === 'move' ? 'move' : 'copy', total, done: n(v.done, total), failed: n(v.failed, total), left: n(v.left, total),
+    state: v.state, reason: typeof v.reason === 'string' ? v.reason.slice(0, 20) : '', first: typeof v.first === 'string' ? v.first.slice(0, 20) : '',
+    kept: n(v.kept, total), got: big(v.got), size: big(v.size), dirs: Array.isArray(v.dirs) ? v.dirs.filter(d => typeof d === 'string').slice(0, 20) : [],
+  };
+}
+
 // 사진 칸: 웹 photoUploadFields가 만든 것({title, category, document_date}) 그대로 받는다.
 function beginText(file, fields) {
   const o = {name: String(file.name || '').slice(0, 255), mime: String(file.type || ''), size: file.size};
@@ -50,11 +68,16 @@ export function createAppUpload(win = globalThis.window, {helloMs = UP_HELLO_MS,
   const bridge = win?.[BRIDGE];
   const usable = ua && !!bridge && typeof bridge.postMessage === 'function' && typeof bridge.addEventListener === 'function';
   let known = false, on = false, login = false, kinds = [], hello = null, wait = null, busy = false, watching = false, signing = null;
-  const jobs = new Map(), listeners = new Set();
+  const jobs = new Map(), listeners = new Set(), downs = new Map(), downListeners = new Set();
   const send = t => { try { bridge.postMessage(t); return true; } catch { return false; } };
   const parse = (d, head) => { try { return JSON.parse(d.slice(head.length)); } catch { return null; } };
   const tell = job => { for (const fn of [...listeners]) { try { fn(job); } catch {} } };
   const keep = raw => { const job = readJob(raw); if (!job) return; jobs.set(job.id, job); tell(job); };
+  const keepDown = raw => {
+    const job = readDown(raw); if (!job) return;
+    downs.set(job.id, job);
+    for (const fn of [...downListeners]) { try { fn(job); } catch {} }
+  };
   if (usable) {
     bridge.addEventListener('message', event => {
       const d = typeof event?.data === 'string' ? event.data : '';
@@ -66,10 +89,12 @@ export function createAppUpload(win = globalThis.window, {helloMs = UP_HELLO_MS,
         kinds = known && Array.isArray(v?.kinds) ? v.kinds.filter(k => typeof k === 'string').slice(0, 20) : [];
         // 앱이 아는 묶음이 곧 전부다(화면이 닫혀 있던 동안 끝난 것 포함). 앱에 없는 것은 지운다.
         if (known && Array.isArray(v?.jobs)) { jobs.clear(); v.jobs.slice(0, 50).forEach(keep); }
+        if (known && Array.isArray(v?.downs)) { downs.clear(); v.downs.slice(0, 50).forEach(keepDown); }
         const h = hello; hello = null; h?.ok(known && on);
         // 앱이 로그인이 없어 멈춰 둔 묶음이 있으면 앱 로그인으로 다시 잇게 한다(되면 앱이 그 묶음을 다시 건다). 기다리지 않는다.
         if (known && !on && login && [...jobs.values()].some(j => j.state === 'stopped' && j.reason === 'signed_out')) void api.login();
       } else if (d.startsWith('up:job:')) keep(parse(d, 'up:job:'));
+      else if (d.startsWith('up:djob:')) keepDown(parse(d, 'up:djob:'));
       else if (d.startsWith('up:ack:')) {
         const v = parse(d, 'up:ack:');
         const r = {ok: v?.ok === true, step: String(v?.step || ''), error: typeof v?.error === 'string' ? v.error.slice(0, 20) : 'failed', id: BATCH.test(String(v?.id || '')) ? v.id : ''};
@@ -130,6 +155,26 @@ export function createAppUpload(win = globalThis.window, {helloMs = UP_HELLO_MS,
     onJob(fn) { if (typeof fn !== 'function') return () => {}; listeners.add(fn); return () => listeners.delete(fn); },
     // 끝난 묶음을 화면이 반영했으면(목록 새로 읽음) 앱의 기록을 지운다.
     seen(id) { if (!usable || !BATCH.test(String(id || ''))) return false; jobs.delete(id); return send(`up:seen:${id}`); },
+    // APP-뒤에서받기 ①: 클라우드 → 폰 받기를 앱에 맡길 수 있다(위젯 로그인 있음 + 'down'을 아는 앱).
+    canDown: () => api.can('down'),
+    // 앱이 알려 준 받기 묶음들(받는 중·끝남·멈춤).
+    downs: () => [...downs.values()],
+    onDown(fn) { if (typeof fn !== 'function') return () => {}; downListeners.add(fn); return () => downListeners.delete(fn); },
+    downSeen(id) { if (!usable || !BATCH.test(String(id || ''))) return false; downs.delete(id); return send(`up:dseen:${id}`); },
+    // items: [{source:'od'|'gd', id, size, dir, name}] (500개까지). 답: {ok:true, id} 또는 {ok:false, error}
+    //   error: 'off'(맡길 수 없음) · 'none' · 'too_many' · 'busy' · 'permission'(파일 접근 허용 꺼짐) · 'bad'(앱이 모양을 받지 않음) · 'failed' · 'timeout'
+    //   ok:false면 앱에 남는 것이 없다. 부른 곳은 지금 길(화면 안 받기)로 받으면 된다.
+    async down({mode, whole = false, items}) {
+      if (!api.canDown() || (mode !== 'copy' && mode !== 'move')) return {ok: false, error: 'off'};
+      if (!Array.isArray(items) || !items.length) return {ok: false, error: 'none'};
+      if (items.length > DOWN_MAX) return {ok: false, error: 'too_many'};
+      if (busy || signing) return {ok: false, error: 'busy'};
+      busy = true;
+      try {
+        const r = await step(`up:down:${JSON.stringify({mode, whole: !!whole, confirm: true, items})}`, 'down');
+        return r.ok && r.id ? {ok: true, id: r.id} : {ok: false, error: r.error || 'failed'};
+      } finally { busy = false; }
+    },
     // target: {kind:'meeting', meeting:<사업 보고 id>, project:<사업영역 id 또는 ''>}
     // entries: [{file: File|Blob(name 있음), fields: {title, category, document_date}(사진만, 없어도 됨)}] (20개까지, 한 개 100MB까지)
     // 돌려주는 값: {ok:true, id, count}(앱이 받아 뒤에서 올리기 시작) 또는 {ok:false, error}.

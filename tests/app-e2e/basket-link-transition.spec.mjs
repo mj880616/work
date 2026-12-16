@@ -8,6 +8,8 @@ const host=kind=>kind==='organization'?'#wdUpdates':'#ps3-progress [data-ps3-rec
 const title=kind=>kind==='organization'?'#wdTitle':'#ps3Title';
 const modal=kind=>kind==='organization'?'#wdModal':'#ps3DetailModal';
 async function ready(page,kind,width=390,history=false){
+ // ORGNOW ④: 조직 상세가 열리며 저절로 부탁하는 org_now는 이 시험이 보려는 것이 아니다 — 실제 주소로 나가지 않게 막는다.
+ await page.route('https://fixture.invalid/functions/v1/ai-assist',route=>route.fulfill({status:200,json:{ok:false,error:'unavailable'}}));
  await page.setViewportSize({width,height:900});await page.goto(fixture+(history?'?history=1':''));await expect.poll(()=>page.evaluate(()=>window.__detailReady)).toBe(true);
  await page.evaluate(kind=>{const s=window.__detailState;if(kind==='project')for(const row of s.links){row.project_id=s.ids.project;row.organization_id=null;}return kind==='organization'?KPTUWorkplace.open(s.ids.org):KPTUProjects.open(s.ids.project);},kind);
  await page.evaluate(kind=>{

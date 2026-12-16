@@ -147,7 +147,7 @@ test('PC 1280 한 칸: 고르는 중 ✓ 줄·폴더 줄을 다시 누르면 풀
   await page.locator(folderRow('f:f1')).click();
   await expect(page.locator(docRow('o1'))).toBeVisible(); // 그대로 맨 위
   expect(await nodeState(page,'f:f1')).toBe('✓');
-  await expect(count(page)).toHaveText('2개 선택됨 — 접힌 2개 포함');
+  await expect(count(page)).toHaveText('폴더 1 · 파일 2 선택됨 — 접힌 2개 포함'); // FOLDMOVE112: 폴더 줄 고르기 = 폴더째 + 안 자료
   await page.locator(folderRow('f:f1')).click();
   expect(await nodeState(page,'f:f1')).toBe('');
   await expect(count(page)).toHaveText('1개 선택됨 — 접힌 1개 포함');
@@ -158,7 +158,7 @@ test('PC 1280 한 칸: 고르는 중 ✓ 줄·폴더 줄을 다시 누르면 풀
   // 아무것도 없을 때 폴더 칸 누르기 = 모두 고름(✓), 다시 = 모두 풀림.
   await page.locator('#documentList [data-lu-pick-node="f:f0"]').click();
   expect(await nodeState(page,'f:f0')).toBe('✓');
-  await expect(count(page)).toHaveText('2개 선택됨 — 접힌 2개 포함');
+  await expect(count(page)).toHaveText('폴더 1 · 파일 2 선택됨 — 접힌 2개 포함'); // FOLDMOVE112: 폴더 줄 고르기 = 폴더째 + 안 자료
   await page.locator(folderRow('f:f0')).click();
   expect(await nodeState(page,'f:f0')).toBe('');
   await expect(count(page)).toHaveText('0개 선택됨');

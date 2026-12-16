@@ -98,10 +98,9 @@
   #appView #teamView #soTeamSection.so-has-tabs.so-view-table>#soOverview{grid-column:1 / -1;grid-row:1}
 }
 /* UI-PC손맛묶음 ⑦: 조직 줄 우클릭 메뉴 [열기] ─ [쟁의 단계 관리] 사이 줄(자료실·원장 메뉴 구분선과 같은 모양) */
-.so-team-menu .so-menu-label{padding:4px 10px 2px;color:var(--kptu-muted);font-size:var(--ds-text-meta)}
-.so-team-menu .so-quiet-seg{margin:2px 8px 8px}
-/* 기준 칸(다섯 칸, 공용 .ds-seg 모양 그대로)이 있는 화면 메뉴만 넓힌다. 메뉴 자리는 그려진 폭으로 다시 잡는다(anchored-menu.js). */
-.so-team-menu:has(.so-quiet-seg){min-width:252px}
+/* MNU2: '연락 없는 조직' 기준 다섯 칸(공용 .ds-seg 모양 그대로)은 화면 ⋯가 아니라 [설정…] 고르기 창 안에 둔다. */
+#soSetSheet .so-menu-label{padding:4px 10px 2px;color:var(--kptu-muted);font-size:var(--ds-text-meta)}
+#soSetSheet .so-quiet-seg{margin:2px 8px 8px}
 .so-team-menu .so-menu-sep{height:0;margin:4px 6px;border:0;border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border))}
 /* TRASH-조직기록 ②: 화면 ⋯ '휴지통 0'은 흐린 글자(숨기지 않음 — 빈 휴지통도 열어 본다, trash-standard 3-1). */
 .so-team-menu button.so-menu-dim{color:var(--kptu-muted)}

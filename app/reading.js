@@ -14,11 +14,13 @@
 //   키가 없거나 답을 모르면 News 쪽 길은 부르지 않는다(연결된 줄도 이 화면 보기로 열고, 삭제는 읽을 거리 지우기).
 // - S68-33 READ-글자크기(명진 11/23 02:30 "+ - 버튼 텍스트 크기"): 글 보기 머리 단추줄 끝 [−][+] — 공용 text-size.js(News 글 상세와 같은 다섯 단계·서버 값 news_font).
 import {DEFAULT_FILTER, keepFilter, filterEntries, filterOptions, entriesOf, linkOf, emptyText, lineOf, stateLine, canRetry, requestLine, paragraphs, sourceOf, readingUrl, isId, refetchBatches, stopsAuto, readingNote} from './reading-model.mjs';
-import {CHANGED, listItems, getItem, addItem, removeItem, setRead, setArea, setTitle, linkedTitleFixes, saveLinkedTitles, fetchBody, fetching, folderColumn, readFolders, createFolder, renameFolder, deleteFolder, moveFolder, moveItems} from './reading-data.js';
+import {CHANGED, listItems, getItem, addItem, setRead, setArea, setTitle, linkedTitleFixes, saveLinkedTitles, fetchBody, fetching, folderColumn, readFolders, createFolder, renameFolder, deleteFolder, moveFolder, moveItems} from './reading-data.js';
 import {OUTSIDE, OUTSIDE_NAME, ALL, NAME_MAX, FOLDER_DEPTH_LIMIT, keepFolder, folderOfRow, inFolder, folderTreeRows, sortFolders, nextSort, folderName, nameTaken, parentOf, childrenOf, moveBlocked, canMakeIn} from './reading-folders-model.mjs';
 import {folderRowItems} from './folder-row-menu.mjs'; // V91-MU1 ③ 폴더 줄 ⋯ 한 표
 import {ftExplorePress, ftHoverExpander, ftKeepPlace, ftBindTreeArrows} from './folder-tree-press.mjs';
-import {ftBoxHtml, ftFolderRowHtml} from './folder-tree-ui.mjs';
+import {ftBoxHtml, ftFolderRowHtml, ftTrashRowHtml} from './folder-tree-ui.mjs';
+import {readTrashKind} from './trash-rpc.js'; // TRASH-저장한글(이슈 3636): '휴지통 N' 건수만 여기서 읽는다(휴지통 창·지우기 길 reading-trash.js는 누를 때 부른다)
+import {READING_TRASH_KIND, READING_TRASH_KEY, TRASH_STATE} from './project-trash-model.mjs';
 import {setDragGhostImage} from './drag-ghost.js';
 import {loadHighlights, highlightsNow, sourceHighlights, sourceMarks, highlightById, onHighlights, paintMarks, bindMarks, noteFromSelection, noteWithNotice, revealMark, openMarkMenu, markActions} from './text-highlights.js';
 import {highlightRowHtml} from './now-highlights.js';
@@ -34,7 +36,7 @@ import {renderFilterChips} from './filter-chips.js';
 import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
 import {openAreaOrgPicker, usedKeysNow, catalogAreas, areaTree, areaChipText} from './area-org-picker.js';
 import {waitHtml, failHtml, emptyEl} from './wait-state.js';
-import {notify, askConfirm, askText} from './small-notice.js';
+import {notify, askText} from './small-notice.js';
 import {word, APP_NAME} from './brand/brand.mjs';
 import {myFeaturesOrNull} from './my-features.js';
 import {bindRowSwipe, PICK, EDIT} from './row-swipe.js';
@@ -155,6 +157,8 @@ async function load() {
   const news = myFeaturesOrNull().catch(() => null).then(features => { if (scope !== state.scope) return; state.newsOn = Array.isArray(features) && features.includes('outside'); state.marksNewsOn = marksNewsOn(features); });
   // S70-83: 폴더 표(app_reading_folders)는 목록과 함께 읽는다. 표나 글의 폴더 칸이 없는 서버(DB 적용 전)면 폴더 없이 지금처럼.
   const folders = readFolders().catch(() => ({ready: false, folders: []}));
+  // TRASH-저장한글: 폴더 나무 맨 아래 '휴지통 N'은 목록과 함께 읽는다(처음 그릴 때부터 그 줄이 있게 — 나중에 끼어들지 않음).
+  const trashN = loadTrashCount();
   // V91-TT2(저장한 글 첫 열기 깜박임): 줄은 사본 제목 맞춤(matchTitles)까지 마친 뒤 한 번에 state에 넣는다 — 영어 제목이 먼저 그려졌다가 한국어로 바뀌지 않게.
   // UI-바로반영(이슈 3885): 읽기부터 제목 맞춤까지를 freshRead 한 번으로 — 그 사이 [읽음]을 누르거나 글을 열면(열면 읽음) 다시 읽어, 옛 줄이 방금 바꾼 표시를 덮지 않게.
   let listed = null;
@@ -162,6 +166,7 @@ async function load() {
   const got = await folders;
   if (scope === state.scope) { state.folders = sortFolders(got.folders); state.foldersReady = !!got.ready && folderColumn() === true; }
   await news;
+  await trashN;
   if (listed) { state.rows = listed; state.failed = false; state.loaded = true; }
   else state.failed = true;
   void loadHighlights().then(() => draw()).catch(() => {});
@@ -353,10 +358,14 @@ function folderBoxEl(entries) {
     mainAttrs: {'data-rd-folder': r.key},
     toggle: tog ? {attrs: {'data-rd-ftog': r.key}, label: `${r.name} ${r.open ? '접기' : '펼치기'}`} : null,
     more: r.folder ? {attrs: {'data-rd-folder-more': r.key}, label: `${r.name} 폴더 메뉴`} : null})).join('');
+  // TRASH-저장한글(trash-standard 3-1 — 나무가 있는 화면은 나무 맨 아래 '휴지통 N'): 누르면 공용 휴지통 창. 서버가 이 종류를 모르면(DB 적용 전) 줄 없음.
+  const tn = trashCount;
+  const trashRow = tn === null ? '' : ftTrashRowHtml({label: '휴지통', count: tn === '' ? '' : tn, countLabel: tn === '' ? '' : `휴지통 글 ${tn}개`, tree: true, emptyKey: READING_TRASH_KEY,
+    attrs: {'data-rd-trash': '1', 'aria-haspopup': 'dialog'}});
   const add = ready ? `<button type="button" class="icon-btn ft-box-add rd-folder-add" data-rd-folder-add="1" data-ctx-screen-item="새 폴더" aria-label="새 폴더" title="새 폴더">＋</button>` : '';
   // 폴더 이름은 ftFolderRowHtml이 이스케이프한다(공용 부품). 상자는 통째로 다시 그린다(스크롤·초점은 redraw의 ftKeepPlace가 지킨다).
   const boxHtml = ftBoxHtml({head: '폴더', collapsible: true, caret: true, open: state.boxOpen, toggleAttrs: {'data-rd-fbox': '1'}, tail: add,
-    body: `<div role="tree" aria-label="저장한 글 폴더" data-rd-ftree>${body}</div>`, attrs: {'data-rd-fbox-wrap': ''}, label: '저장한 글 폴더'});
+    body: `<div role="tree" aria-label="저장한 글 폴더" data-rd-ftree>${body}${trashRow}</div>`, attrs: {'data-rd-fbox-wrap': ''}, label: '저장한 글 폴더'});
   folderHost.replaceChildren();
   folderHost.insertAdjacentHTML('beforeend', boxHtml);
   return folderHost;
@@ -926,17 +935,26 @@ async function marksToNote(id) {
   if (!marks.length) { notify('밑줄이 없어요', {record: false}); return; }
   await noteWithNotice([...marks].reverse());
 }
-async function remove(id, anchor) {
-  const row = rowOf(id);
-  if (!row) return;
-  const marks = sourceHighlights('reading', id).length;
-  if (!(await askConfirm(anchor, {text: '이 글을 삭제할까요?', note: marks ? `밑줄 ${marks}개는 노트 › 밑줄에 남아요` : '', ok: '삭제'}))) return;
-  try { await removeItem(id); }
-  catch { notify('삭제하지 못했어요 · 잠시 뒤 다시', {error: true, record: false}); return; }
-  state.rows = state.rows.filter(r => r.id !== id);
-  if (state.open === id) closeDetail();
-  notify('삭제했어요', {record: false});
-  draw();
+// TRASH-저장한글(이슈 3636) + UI-바로반영(이슈 3885): 직접 넣은 글 [삭제]는 묻지 않고 휴지통으로 — 줄은 누르는 순간 빠지고 서버는 뒤에서,
+// '글을 휴지통으로 옮겼어요 · 되돌리기'. 서버가 거절하면 줄이 다시 보이고 '저장하지 못했어요 [다시 시도]'. 밑줄·메모는 그대로 남는다.
+// '휴지통 N' 건수(서버 답, 화면 메모리만). null = 서버가 이 종류를 모름(DB 적용 전 — 줄 없음), '' = 못 읽음(건수 없이 줄만).
+let trashCount = null;
+async function loadTrashCount() {
+  const r = await readTrashKind(READING_TRASH_KIND).catch(() => ({state: TRASH_STATE.FAILED, rows: []}));
+  trashCount = r.state === TRASH_STATE.READY ? r.rows.length : r.state === TRASH_STATE.MISSING ? null : '';
+}
+let trashReady = false; // 휴지통 창 모듈을 불러 C15 길이 붙었는지
+const trashMod = () => import('./reading-trash.js').then(m => { if (!trashReady) { trashReady = true; m.setReadingTrashClosed(trashClosed); } return m; });
+const trashClosed = () => { void loadTrashCount().then(() => { if (window.KPTURouter?.current === 'reading' && state.loaded) redraw(); }); };
+async function openTrash(trigger) { try { const m = await trashMod(); await m.openReadingTrash({trigger, onClosed: trashClosed}); } catch { notify('휴지통을 불러오지 못했어요.', {error: true, record: false}); } }
+let hidden = []; // 바로 뺀 줄(서버가 거절하면 그대로 되돌린다) — 화면 메모리만
+const hideRows = ids => { const gone = new Set(ids); const was = state.rows.filter(r => gone.has(r.id)); if (!was.length) return; hidden.push(...was.filter(r => !hidden.some(h => h.id === r.id))); state.rows = state.rows.filter(r => !gone.has(r.id)); if (state.open && gone.has(state.open)) closeDetail(); draw(); };
+const showRows = ids => { const back = new Set(ids); const rows = hidden.filter(r => back.has(r.id) && !state.rows.some(x => x.id === r.id)); hidden = hidden.filter(r => !back.has(r.id)); if (!rows.length) return; state.rows = [...state.rows, ...rows].sort((a, b) => String(b.saved_at || '').localeCompare(String(a.saved_at || ''))); draw(); };
+const reloadAfterTrash = async () => { await load(); hidden = []; if (here()) draw(); };
+function remove(id, anchor) {
+  if (!rowOf(id)) return;
+  void trashMod().then(m => m.trashReadingRow(id, {anchor, hide: () => hideRows([id]), show: () => showRows([id]), afterChange: reloadAfterTrash}))
+    .catch(() => notify('삭제하지 못했어요 · 잠시 뒤 다시', {error: true, record: false}));
 }
 
 // News에서 보낸 줄 열기: 라우터 openFrom(화면을 다 불러온 뒤 기록 1칸, News 상세가 같은 칸을 씀) → 뒤로가기 한 번 = 읽을 거리. 새 보기 없이 News 지금 글 보기 그대로.
@@ -966,29 +984,20 @@ async function releaseSaved(id) {
     await dropSaved(link, {saved: true, text: DEL_TEXT, label: DEL_LABEL, changed: linkChanged(id)});
   } catch { notify('삭제하지 못했어요 · 잠시 뒤 다시', {error: true, record: false}); }
 }
-// 한 줄 [삭제] — ⋯가 부른다. News에서 보낸 줄(키가 있을 때)은 되돌릴 수 있는 dropSaved, 그 밖은 묻고 지우기(기존 길).
+// 한 줄 [삭제] — ⋯가 부른다. News에서 보낸 줄(키가 있을 때)은 되돌릴 수 있는 dropSaved, 그 밖은 휴지통으로(되돌리기 알림).
 const removeAny = (id, anchor) => (newsLinkOf(id) ? releaseSaved(id) : remove(id, anchor));
 // 고른 줄 [삭제]: 직접 넣은 줄이 있으면 한 번만 묻고 지운다(되돌리기 없음, 한 줄 삭제와 같음). News에서 보낸 줄은 한 번에 빼고 알림 하나 'n개 삭제했어요 [되돌리기]'.
 async function removeMany(ids) {
   const linked = ids.filter(id => newsLinkOf(id)), plain = ids.filter(id => !newsLinkOf(id) && rowOf(id));
-  if (plain.length) {
-    const anchor = document.querySelector('[data-row-pick-act="delete"]');
-    const marks = plain.reduce((n, id) => n + sourceHighlights('reading', id).length, 0);
-    if (!(await askConfirm(anchor, {text: `선택한 글 ${ids.length}개를 삭제할까요?`, note: marks ? `밑줄 ${marks}개는 노트 › 밑줄에 남아요` : '', ok: '삭제'}))) return;
-    let gone = 0;
-    for (const id of plain) {
-      try { await removeItem(id); gone += 1; state.rows = state.rows.filter(r => r.id !== id); if (state.open === id) closeDetail(); }
-      catch { notify('삭제하지 못했어요 · 잠시 뒤 다시', {error: true, record: false}); break; }
-    }
-    if (gone) notify(`${gone}개 삭제했어요`, {record: false});
-    draw();
-  }
+  // 직접 넣은 줄: 묻지 않고 한 번에 휴지통으로(알림 하나 'n개를 휴지통으로 옮겼어요 · 되돌리기' — 누르면 모두 되살림).
+  if (plain.length) void trashMod().then(m => m.trashReadingRows(plain, {hide: list => hideRows(list), show: list => showRows(list), afterChange: reloadAfterTrash}))
+    .catch(() => notify('삭제하지 못했어요 · 잠시 뒤 다시', {error: true, record: false}));
   if (!linked.length) return;
   try {
     const {dropSavedMany} = await import('./now-row-acts.js');
     const items = linked.map(id => ({id, link: newsLinkOf(id)})).filter(x => x.link);
     const idOf = it => items.find(x => x.link.type === it.type && x.link.id === it.id)?.id;
-    // 되돌리기는 News에서 보낸 줄만 되살리므로 그 개수만 센다(직접 넣은 줄은 위에서 묻고 지웠다).
+    // 되돌리기는 News에서 보낸 줄만 되살리므로 그 개수만 센다(직접 넣은 줄은 위에서 휴지통으로 — 따로 알림).
     await dropSavedMany(items.map(x => x.link), {label: DEL_LABEL, text: n => `${n}개 삭제했어요`, changed: (it, kind, on) => { const id = idOf(it); if (id) linkChanged(id)(it, kind, on); }});
   } catch { notify('삭제하지 못했어요 · 잠시 뒤 다시', {error: true, record: false}); }
 }
@@ -1118,6 +1127,8 @@ function bind() {
     if (t.closest?.('[data-rd-fbox]')) { state.boxOpen = !state.boxOpen; drawList(); view()?.querySelector('[data-rd-fbox]')?.focus({preventScroll: true}); return; }
     const ftog = t.closest?.('[data-rd-ftog]');
     if (ftog) { const key = ftog.dataset.rdFtog; toggleFolderOpen(key); view()?.querySelector(`[data-rd-ftog="${CSS.escape(key)}"]`)?.focus({preventScroll: true}); return; }
+    const ftrash = t.closest?.('[data-rd-trash]');
+    if (ftrash) { void openTrash(ftrash); return; } // TRASH-저장한글: 나무 맨 아래 '휴지통 N' = 공용 휴지통 창
     const fpick = t.closest?.('[data-rd-folder]');
     if (fpick) { const key = fpick.dataset.rdFolder; if (phone()) phonePress(key); else ftExplorePress(fpick, () => pickFolder(key)); return; }
     if (t.closest?.('[data-rd-add-close]')) { state.adding = false; state.addError = ''; drawList(); return; }
@@ -1159,8 +1170,15 @@ function bind() {
   // 노트 폴더 잠금이 풀리거나 잠기면 [밑줄] 탭의 노트 밑줄이 바뀐다(노트 › 밑줄과 같게).
   window.addEventListener('kptu:feature-lock-changed', () => { if (window.KPTURouter?.current === 'reading') drawList(); });
   // 원문 받는 중·끝(폰 공유로 넣은 줄 포함)은 이 화면에 있을 때 다시 그린다. 다른 화면에서 넣은 줄은 이 화면에 들어올 때 다시 읽는다(refresh).
+  // TRASH-저장한글: 나무 '휴지통' 줄 우클릭 [휴지통 비우기](C15)는 휴지통 창 모듈이 받는다 — 아직 부르지 않았으면 불러서 같은 요청을 다시 보낸다.
+  document.addEventListener('kptu:trash-empty', e => {
+    if (e.detail?.key !== READING_TRASH_KEY || trashReady) return;
+    void trashMod().then(m => { trashReady = true; m.setReadingTrashClosed(trashClosed); document.dispatchEvent(new CustomEvent('kptu:trash-empty', {detail: e.detail})); })
+      .catch(() => notify('휴지통을 불러오지 못했어요.', {error: true, record: false}));
+  });
   window.addEventListener(CHANGED, e => {
     const k = e.detail?.kind;
+    if (k === 'trash' && window.KPTURouter?.current === 'reading') { void load().then(() => { if (here()) draw(); }); return; }
     if ((k === 'fetching' || k === 'fetched') && window.KPTURouter?.current === 'reading') draw();
   });
   // 글 화면 모양(‹ 단추·두 칸·좁은 칸 따라가기)은 폭으로만 정해진다 → 폭이 바뀔 때만 다시 그린다.

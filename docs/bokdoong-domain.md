@@ -2,7 +2,7 @@
 
 ## 확인한 현재 구조
 
-- `work` 저장소의 GitHub Pages 설정은 `main` 브랜치의 `/`(root)에서 배포함. 현재 주소는 `https://mj880616.github.io/work/`이며 GitHub Pages custom domain은 비어 있음. 배포는 GitHub의 `pages build and deployment` 작업이 수행함. 저장소 안에는 별도 Pages 배포 workflow나 `CNAME` 파일이 없음.
+- `work` 저장소의 GitHub Pages 설정은 `main` 브랜치의 `/`(root)에서 배포함. 현재 주소는 `https://workonplus.github.io/work/`(2026-12-15 저장소 단체 이전 뒤, 그 전 `mj880616.github.io`)이며 GitHub Pages custom domain은 비어 있음. 배포는 GitHub의 `pages build and deployment` 작업이 수행함. 저장소 안에는 별도 Pages 배포 workflow나 `CNAME` 파일이 없음.
 - 루트 `index.html`(Web1 진입점)은 2026-11-10 WEB1-페이지삭제 C1-b로 지웠음. 루트에는 `404.html`(운영 종료 한 줄)만 둠. Web2 진입점은 `app/index.html`임.
 - 읽생기는 별도 `mj880616/read-think-write` 저장소에서 `https://mj880616.github.io/read-think-write/`로 배포함. 코드의 `APP_BASE`도 `/read-think-write/`임.
 - 아스날 아카이브는 `personal/arsenal-match-archive/`에 있고 현재 Pages 주소에서 정상 응답함.

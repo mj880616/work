@@ -163,6 +163,20 @@ select to_regclass('private.ops_tx_probe_<run_id>') is null as rolled_back;
 
 표가 남으면 동일한 `drop table if exists`로 정리 후 실패한다. 요청·확인 실패로 표 존재 여부가 불명확해도 같은 시험 표의 정리를 1회 시도한다. HTTP 요청 재시도는 없다. 정리 요청의 실패·응답 유실은 `수동 정리 필요`와 표 이름만 표시한다. GitHub 강제 취소·runner 종료로 정리 코드가 실행되지 않을 수도 있으므로 실행을 중도 취소했다면 같은 표를 커맨드센터에서 확인·정리한다. 위 조건부 정리 SQL도 승인 전 plan summary에 모두 표시한다.
 
+## 참고 자료 넣기 모드 (FOODLOAD, 2026-12-14 사용자 결정 "가가")
+
+음식 영양 참고 표 `public.app_food_ref`에 공개 자료(식약처 표준데이터, 음식·원재료성만)를 크게 넣는 모드. 설계: `docs/design/food-ref-load.md` 4절.
+
+- 입력: mode `ref-check`(시험 적용까지, 실제 넣기 없음) 또는 `ref-load`(실제 넣기). **version 칸은 비운다.** 자료 목록은 main의 `supabase/ref-data/food-ref.manifest.json` 하나로 고정(입력으로 바꿀 수 없음).
+- 저장소에는 자료 원본·변환 결과가 없다. 자료 목록 파일에 내려받기 주소(https, `www.data.go.kr`·`data.go.kr`·`various.foodsafetykorea.go.kr`만)·SHA-256·기대 줄 수 범위·칸 대응만 둔다.
+- plan(비밀값 없음): 파일 받기 → 지문 비교(다르면 멈춤) → 칸 대응·범위 거르기·표 제약과 같은 검사(어긋난 줄은 빼고 이유별로 셈) → 줄 수 범위 확인. summary에는 개수·지문·칸 이름만.
+  - 주소가 비어 있으면 받지 않고 멈춤. 지문이 비어 있으면 받은 파일의 SHA-256·줄 수·구분별 줄 수를 보여 주고 멈춤(그 값을 자료 목록 파일에 넣는 PR 뒤 다시 실행).
+  - 받은 것이 웹 페이지(로그인·세션 필요)면 멈춤 → 사용자 결정 3번 질문.
+- run(`production-edge` 승인 뒤): 다시 받아 지문 확인 → 사전 확인(읽기 전용: 표 있음·RLS·정책 1개 읽기만·anon/service_role 권한 없음·authenticated select만) → 줄 수 → 첫 묶음 시험 적용(begin…rollback)·줄 수 그대로 확인 → (`ref-load`만) 2천 줄 묶음마다 `insert … on conflict (code) do update`(begin…commit)와 값 확인 → 사후 확인. 하나라도 실패하면 멈추고 자동으로 되돌리지 않는다. 같은 자료를 다시 넣어도 결과가 같다(멱등).
+- DDL·GRANT·정책·함수·지우기 없음, 새 비밀값 없음. snapshot artifact는 만들지 않는다(표 모양 변경이 없고 자료는 공개 저장소 artifact에 남기지 않음).
+- 되돌리기: `docs/food-ref-load.rollback.sql`(SQL Editor 전용, `source = 'mfds'` 줄 지우기 — 표는 남음).
+- 시험: `tests/security/food-ref-load.test.mjs`.
+
 ## 판정 기준과 출력 제한
 
 - **취소 보장: 예** — 요청1이 성공하고 요청2가 정확히 boolean `true` 1행을 반환.
@@ -178,8 +192,8 @@ select to_regclass('private.ops_tx_probe_<run_id>') is null as rolled_back;
 
 run 화면 요약(`$GITHUB_STEP_SUMMARY`)은 REST API로 못 읽고 job 로그 다운로드는 클라우드 세션에서 막힐 수 있다. 그래서 `db-workflow.mjs`는 끝날 때(성공·멈춤·오류, plan 거절 포함) 판정 핵심을 job 주석 1개로도 낸다. 성공은 `notice`, 그 밖은 `error`.
 
-1. `GET /repos/mj880616/work/actions/runs/{run_id}/jobs` → 이름이 `run`(plan 거절이면 `plan`)인 job의 `id`. job id가 곧 check-run id다.
-2. `GET /repos/mj880616/work/check-runs/{id}/annotations` → `title`이 `DB <모드> <version> ok|stopped`인 항목의 `message`.
+1. `GET /repos/workonplus/work/actions/runs/{run_id}/jobs` → 이름이 `run`(plan 거절이면 `plan`)인 job의 `id`. job id가 곧 check-run id다.
+2. `GET /repos/workonplus/work/check-runs/{id}/annotations` → `title`이 `DB <모드> <version> ok|stopped`인 항목의 `message`.
 3. `message` 줄: 모드·version·결과(성공/멈춤/오류) · 단계 · 이유 · 오류(비밀값 없는 요약, 실행기 자체 검사 실패면 "원인 분류") · `아니오(사전|사후): 항목 · 값 · 기대` · 쓰기·적용 요청 전송 여부. 4000바이트를 넘으면 뒤 줄은 잘리고 요약에서 본다.
 
 주석은 요약과 같은 거르기(safeLabel·display·escapeSummary·queryErrorSummary)를 거친 글만 담고, 마지막에 토큰·프로젝트 값이 들어 있으면 글 전체를 고정 문구로 바꾼다. 요약과 같이 공개 저장소 범위로 공개된다고 본다. SQL·행 값·자료 제목·프로필 글은 없다.

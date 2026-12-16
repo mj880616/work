@@ -118,7 +118,8 @@ const SPLIT_SHUT='20261202020000_profile_view_prefs_split_shut'; // UI-칸접기
 const PHOTO_BURST='20261205030000_profile_view_prefs_photo_burst'; // PHOTO-연속묶기
 const FORGET_SHUT='20261208160000_profile_view_prefs_forget_shut'; // FORGET-두묶음
 const ORG_EMPTY='20261211110000_profile_view_prefs_org_empty_group'; // NRI2 C-1
-const PHONE_NEW='20261212145000_profile_view_prefs_phone_folders_new'; // PHOTO-빈폰폴더 — 이 migration이 그 뒤로 줄 섬
+const PHONE_NEW='20261212145000_profile_view_prefs_phone_folders_new'; // PHOTO-빈폰폴더
+const RESURFACE='20261212170000_profile_view_prefs_resurface'; // READ-밑줄다시보기 — 이 migration이 그 뒤로 줄 섬
 
 test('view prefs voice: plan, dry-run, apply, own-row writes, CHECK and guarded rollback',{timeout:200000},async t=>{
  const directory=await mkdtemp(join(tmpdir(),'view-prefs-voice-pg-')),sock=createServer();await new Promise(r=>sock.listen(0,'127.0.0.1',r));const port=sock.address().port;await new Promise(r=>sock.close(r));
@@ -160,7 +161,8 @@ test('view prefs voice: plan, dry-run, apply, own-row writes, CHECK and guarded 
   ALL_OLD.photo_view={filter:'star',cols:4,sort:'name_asc',burst:false};
   ALL_OLD.forget_shut=['family'];
   ALL_OLD.phone_folders_new=['DCIM/여름/'];
-  await t.test('guard: stops without changes when the phone folders new step is not recorded',async()=>{
+  ALL_OLD.resurface={seen:{'2026-12-12':['ab12cd34']},skip:['cd34ef56']};
+  await t.test('guard: stops without changes when the resurface step is not recorded',async()=>{
    await guardFails(/PROFILE_VIEW_PREFS_VOICE_PREREQUISITE_CHANGED/);
    await pool.query(await read('supabase/migrations/'+NEWS_PREFS+'.sql'));
    await pool.query(await read('supabase/migrations/'+FILES_LOOK+'.sql'));
@@ -228,6 +230,8 @@ test('view prefs voice: plan, dry-run, apply, own-row writes, CHECK and guarded 
    await pool.query(await read('supabase/migrations/'+ORG_EMPTY+'.sql'));
    await guardFails(/PROFILE_VIEW_PREFS_VOICE_PREREQUISITE_CHANGED/);
    await pool.query(await read('supabase/migrations/'+PHONE_NEW+'.sql'));
+   await guardFails(/PROFILE_VIEW_PREFS_VOICE_PREREQUISITE_CHANGED/);
+   await pool.query(await read('supabase/migrations/'+RESURFACE+'.sql'));
   });
   const prevDef=await checkDef();
   const before=(await pool.query(snapshot)).rows,beforeCheck=(await pool.query(precheck)).rows;
@@ -240,12 +244,13 @@ test('view prefs voice: plan, dry-run, apply, own-row writes, CHECK and guarded 
   await t.test('before apply the CHECK refuses the voice keys, and accepts the old keys',async()=>{
    const v=Object.fromEntries(beforeCheck.map(r=>[r.item,r.value]));
    assert.equal(v['prerequisite recorded'],'예');assert.equal(v['new migration absent'],'예');
-   assert.equal(v['view prefs check with phone folders new and no voice keys'],'예');assert.equal(v['saved voice values'],'0');
+   assert.equal(v['view prefs check with resurface and no voice keys'],'예');assert.equal(v['saved voice values'],'0');
    await assert.rejects(write(OWNER,OWNER,{voice_dest:'note'}),{code:'23514'});
    await assert.rejects(write(OWNER,OWNER,{voice_auto:true}),{code:'23514'});
    assert.equal((await write(OWNER,OWNER,{org_order:{groups:[{name:'빈',orgs:[]}],hidden:[]}})).rowCount,1,'the earlier step (org empty group) is in place');
-   assert.equal((await write(OWNER,OWNER,{phone_folders_new:['Pictures/여행/']})).rowCount,1,'the previous step (phone folders new) is in place');
-   assert.equal(Object.keys(ALL_OLD).length,74,'all keys of the phone folders new check');
+   assert.equal((await write(OWNER,OWNER,{phone_folders_new:['Pictures/여행/']})).rowCount,1,'the earlier step (phone folders new) is in place');
+   assert.equal((await write(OWNER,OWNER,{resurface:{skip:['ab12cd34']}})).rowCount,1,'the previous step (resurface) is in place');
+   assert.equal(Object.keys(ALL_OLD).length,75,'all keys of the resurface check');
    assert.equal((await write(OWNER,OWNER,ALL_OLD)).rowCount,1,'every previous key is accepted before');
    await write(OWNER,OWNER,null);
   });

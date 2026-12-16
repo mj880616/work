@@ -138,8 +138,10 @@ async function calOpen(page, state) {
       return ok([row]);
     }
     if (path === '/rest/v1/app_meetings' && req.method() === 'GET') {
-      const id = url.searchParams.get('id') || '';
+      const id = url.searchParams.get('id') || '', hold = state.hold;
       if (!id || id.startsWith('in.(')) return ok(state.meetings);
+      // 우클릭 뒤 그 보고 한 줄 읽기를 붙잡아 둔다(읽는 사이 달력 다시 그리기 시험). 한 번만.
+      if (hold && !hold.seen && id === 'eq.' + hold.id) { hold.seen = true; await hold.gate; await ok(state.meetings.filter(m => 'eq.' + m.id === id)); hold.done = true; return; }
       return ok(state.meetings.filter(m => 'eq.' + m.id === id));
     }
     if (path === '/rest/v1/app_profiles') return ok([{ user_id: state.user.id, display_name: '관리자' }]);
@@ -192,6 +194,40 @@ test('창 밖 보고 메뉴 1280(달력 칸 제목 우클릭): 연 채 달력을
   await page.evaluate(() => window.__KPTU_RELOAD_MEETINGS__());
   await expect(other()).toHaveCount(0);
   await expect(more).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+// STAB113b(main 깨짐 #4458): 우클릭 → 그 보고 한 줄을 읽는 사이 달력이 다시 그려지면(앞 [종류 바꾸기] 저장 뒤 다시 그리기 등) 누른 칸이 새 칸으로 바뀐다.
+// 전에는 메뉴를 열지 않고 조용히 끝났다(바쁜 기기에서 간헐). 열린 메뉴와 같은 길(keepMenus)로 같은 보고의 새 칸에 열고, 그 보고가 없어졌으면 열지 않는다.
+test('창 밖 보고 메뉴 1280(달력 칸 제목 우클릭): 그 보고를 읽는 사이 달력이 다시 그려져도 같은 보고의 새 칸에 열림 · 그 보고가 없어졌으면 열지 않음', async ({ page }) => {
+  const errors = errorsOf(page);
+  const state = calState(), cal = await calOpen(page, state), more = page.locator('#mrdMoreMenu');
+  const cell = n => cal.locator(`[data-rv-cell="${state.key(FOUR)}"] [data-mrd-meeting="${ID(n)}"]`);
+  const holdRead = n => { let open; state.hold = { id: ID(n), seen: false, done: false, gate: new Promise(r => { open = r; }) }; return () => open(); };
+  let release = holdRead(822);
+  await cell(822).click({ button: 'right' });
+  await expect.poll(() => state.hold.seen).toBe(true);
+  await redraw(cell(822), reload(page));
+  release();
+  await expect(more).toBeVisible();
+  await expect(cell(822)).toHaveAttribute('aria-expanded', 'true');
+  await expect(more.locator('button')).toHaveText(['수정', '종류 바꾸기', '삭제']);
+  await pickKind(page, more);
+  await expect.poll(() => state.patches.length).toBe(1);
+  expect(state.patches[0]).toMatchObject({ id: ID(822), body: { activity_kind: 'education' } });
+  await expect(more).toBeHidden();
+  // 읽는 사이 그 보고가 지워져 다시 그린 달력에 칸이 없으면: 메뉴도 오류 알림도 없다.
+  release = holdRead(824);
+  await cell(824).click({ button: 'right' });
+  await expect.poll(() => state.hold.seen).toBe(true);
+  state.meetings = state.meetings.filter(m => m.id !== ID(824));
+  await page.evaluate(() => window.__KPTU_RELOAD_MEETINGS__());
+  await expect(cell(824)).toHaveCount(0);
+  release();
+  await expect.poll(() => state.hold.done).toBe(true);
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await expect(more).toBeHidden();
+  await expect(page.locator('.kptu-notice').filter({ hasText: '찾을 수 없어요' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

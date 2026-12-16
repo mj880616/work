@@ -12,7 +12,8 @@ const uid=n=>`10000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const cand=(n,over={})=>({id:cid(n),kind:'request',summary:`가짜 요청 ${n}`,due:null,source_kind:'telegram',source_id:`a0000000-0000-4000-8000-${String(n).padStart(12,'0')}`,source_day:'2026-10-06',evidence:'근거',project_id:null,organization_id:null,status:'open',task_id:null,task_due:null,created_at:`2026-10-06T0${n}:00:00Z`,decided_at:null,...over});
 const base={workspace_id:'w',kind:'basket',title:null,created_at:'2026-10-06T00:00:00Z',updated_at:'2026-10-06T00:00:00Z',archived_at:null,ai_export_allowed:true,metadata:{},attachments:[]};
 const note=(n,over={})=>({...base,id:uid(n),raw_text:`지어낸 메모 ${n}`,occurred_at:`2026-10-06T0${n}:30:00Z`,...over});
-const two=()=>({cands:[cand(1),cand(2,{status:'dismissed',decided_at:'2026-10-06T05:00:00Z'})],notes:[note(4)]});
+// FORGETWORK(2026-12-14 사용자 결정, 요청 4411): 처리 전 후보는 세지 않는다 — 잊지 말기 2 = 미분류 업데이트 둘(후보 줄이 있어도 0으로 셈).
+const two=()=>({cands:[cand(1),cand(2,{status:'dismissed',decided_at:'2026-10-06T05:00:00Z'})],notes:[note(4),note(5)]});
 const none=()=>({cands:[cand(1,{status:'tasked',decided_at:'2026-10-06T05:00:00Z'})],notes:[note(1,{archived_at:'2026-10-06T06:00:00Z'})]});
 
 async function fixture(page,{width,cands,notes,query='',menuLayout}){
