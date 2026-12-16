@@ -31,7 +31,7 @@ import {placeAnchored, clearAnchored} from './anchored-popup.js';
 import {bindLineHold} from './event-open.js';
 import {notify, askConfirm} from './small-notice.js';
 import {failHtml} from './wait-state.js';
-import {noteDraft} from './repeat-day-model.mjs'; // HAB-보기 C①(요청 #4184): 그날 기록 → 새 노트 글
+import {noteDraft} from './repeat-day-model.mjs'; // HAB-보기 C①(요청 4184): 그날 기록 → 새 노트 글
 import {createAnchoredMenu} from './anchored-menu.js';
 import {habitData, cardHtml, cardsHtml, listHeadHtml, detailHtml, drinkLevelOf, nextDrinkLevel, DRINK_LEVELS, editDraft, editHtml, editValue} from './habit-view.mjs'; // HABITAPPLY: 확정 시안 그대로의 카드·세부 글
 
@@ -370,7 +370,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
   host.addEventListener('paste', fieldPaste);
   bindLineHold(host, {selector: '[data-repeat-chip]', onHold: chip => openSheet({trigger: host.querySelector('[data-repeat-open]') || chip, focus: chip.dataset.repeatChip})});
 
-  // ---- HAB-보기 C① [노트로](요청 #4184, 고른 안 docs/design/approved/repeat-carry.md): 그날 기록 하나 → 새 노트 한 장 ----
+  // ---- HAB-보기 C① [노트로](요청 4184, 고른 안 docs/design/approved/repeat-carry.md): 그날 기록 하나 → 새 노트 한 장 ----
   // 글은 repeat-day-model.mjs noteDraft 한 곳(제목 '걷기 12.12', 노트 날짜 = 그날, 연결 없음). 습관 기록 원본은 그대로 둔다.
   // 길: 날짜 고르기 칸 머리 [노트로] + 시트 달력 날짜 칸 꾹 누르기·우클릭·Shift+F10 = 같은 메뉴 [노트로](RC1-01).
   const dayEntriesOf = (id, day) => S.entries.filter(e => e && !e.deleted_at && e.track_id === id && e.day === day);

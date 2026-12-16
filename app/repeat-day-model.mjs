@@ -1,4 +1,4 @@
-// HAB-보기(요청 #4184, 고른 안 docs/design/approved/repeat-carry.md A①·C①, 설계 docs/design/repeat-tracks.md 4-1 가·4-3): 그날 습관 기록을
+// HAB-보기(요청 4184, 고른 안 docs/design/approved/repeat-carry.md A①·C①, 설계 docs/design/repeat-tracks.md 4-1 가·4-3): 그날 습관 기록을
 // 다른 화면에 잇는 글 한 곳. DOM 없음(Node 시험이 돌림). 저장하지 않는다 — 원본은 습관 기록(했음 줄 app_repeat_checks·기록 줄 app_repeat_entries) 하나.
 //   dayValue(track, check, dayEntries)        — 그날 값 짧은 글('3,200보'·'5.20km'·'2세트'·'1,850kcal'·'맥주 2잔'·'조금'·'함'). 기록이 없으면 ''.
 //   steadyItems(tracks, checks, entries, day, today) — 그날 보일 습관 [{id, name, text, missed}]. 한 것은 값과 함께, 매일 습관을 지난날에 안 했으면 missed.
