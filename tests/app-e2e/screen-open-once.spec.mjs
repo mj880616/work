@@ -120,7 +120,7 @@ async function orgNow(page, width) {
   const st = makeState();
   await orgNowFixture(page, width, st);
   return {
-    view: '#wdModal',
+    view: '#wdModal[data-org-id]', // 폰 창은 읽는 동안 로딩 모양이라, 조직 내용이 한 번에 그려진 뒤(data-org-id)부터 본다
     head: '#wdNow .wd-now-head > *, #wdNow [data-now-state], #wdNow [data-now-more] > summary',
     open: () => openOrg(page),
     settled: () => expect(page.locator('#wdNow [data-now-state]')).toBeVisible(),

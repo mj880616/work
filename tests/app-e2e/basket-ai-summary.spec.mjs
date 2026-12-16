@@ -46,6 +46,8 @@ async function fixture(page,{note:over={}}={}){
   const kind=route.request().postDataJSON()?.kind;
   // WEEKLY-메뉴짝짓기 P4: 조직에 확정 연결하면 그 업데이트를 주별 조직보고 제안 줄로 보낸다(이 시험의 [AI 요약]과 별개라 세지 않음).
   if(kind==='org_week_lines')return route.fulfill({status:200,json:{ok:true,kind:'org_week_lines',results:[]}});
+  // ORGNOW ④: 조직 상세가 열리면 맨 위 '지금' 문단이 저절로 부탁하는 org_now도 이 시험의 [AI 요약]이 아니라 세지 않는다(기본 가짜 서버로 넘김).
+  if(kind==='org_now')return route.fallback();
   // STAB(S57-19): 홈이 배경으로 보내는 AI 부탁(읽을 만한 글은 홈을 연 2초 뒤)이 이 가로채기를 깐 뒤에 늦게 올 수 있다.
   // 이 시험의 [AI 요약]이 아니므로 세지도 답하지도 않고 openHome이 깐 기본 가짜 서버로 넘긴다. 그 밖의 종류는 전처럼 센다(뜻밖의 부탁은 시험이 잡는다).
   if(HOME_BACKGROUND_ASKS.includes(kind))return route.fallback();
