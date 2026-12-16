@@ -163,18 +163,23 @@ async function readCapped(req: Request, max: number): Promise<string | null> {
 // ---- 세션 암호문(AES-256-GCM). 덧붙임 자료는 용도(세션/로그인 중)만: 화면 길은 작업공간 id를 모르고(DB가 주지 않음),
 //      Claude 길은 사용자 id를 모르므로 둘이 함께 아는 값이 용도뿐이다(설계 4.1 차이, PR 본문에 적음). 열쇠는 DB 밖(Edge 비밀값).
 const b64u = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const unb64u = (text: string) => {
+const unb64u = (text: string): Uint8Array<ArrayBuffer> => {
   const b64 = text.replace(/-/g, "+").replace(/_/g, "/");
   const bin = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
-  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  const out = new Uint8Array(new ArrayBuffer(bin.length));
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
 };
 type Purpose = "session" | "pending";
 const aad = (purpose: Purpose) => new TextEncoder().encode(`workonplus:tg-send:${purpose}:v1`);
 
 export async function sessionKeyOf(raw: string): Promise<CryptoKey | null> {
   const text = String(raw || "").trim();
-  let bytes: Uint8Array | null = null;
-  if (/^[0-9a-fA-F]{64}$/.test(text)) bytes = Uint8Array.from(text.match(/../g)!.map((h) => parseInt(h, 16)));
+  let bytes: Uint8Array<ArrayBuffer> | null = null;
+  if (/^[0-9a-fA-F]{64}$/.test(text)) {
+    bytes = new Uint8Array(new ArrayBuffer(32));
+    for (let i = 0; i < 32; i++) bytes[i] = parseInt(text.slice(i * 2, i * 2 + 2), 16);
+  }
   else if (/^[A-Za-z0-9+/_-]{43}={0,1}$/.test(text)) {
     try { bytes = unb64u(text.replace(/=+$/, "")); } catch { bytes = null; }
   }

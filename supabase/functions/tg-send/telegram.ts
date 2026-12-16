@@ -2,6 +2,8 @@
 // handler.ts의 TgClient 모양만 맞춘다. 판단(누구에게·언제·몇 명)은 handler.ts와 DB가 한다.
 // 기록: 라이브러리 기록은 끈다(세션·번호가 기록에 남지 않게). 텔레그램 '너무 빠름'은 기다리지 않고 바로 오류로 받는다(floodSleepThreshold 0).
 import { Api, password as tgPassword, sessions, TelegramClient } from "npm:telegram@2.26.21";
+import { Logger } from "npm:telegram@2.26.21/extensions/index.js";
+import { LogLevel } from "npm:telegram@2.26.21/extensions/Logger.js";
 import bigInt from "npm:big-integer@1.6.52";
 import type { TgClient, TgConnect, TgUser } from "./handler.ts";
 
@@ -53,6 +55,7 @@ export const connectGramjs: TgConnect = async (session, creds) => {
     appVersion: "1.0",
     langCode: "ko",
     systemLangCode: "ko",
+    baseLogger: new Logger(LogLevel.NONE), // 만들 때 찍는 판 안내까지 끈다
   });
   try { (client as Any).setLogLevel("none"); } catch { /* 옛 판 */ }
   await client.connect();
