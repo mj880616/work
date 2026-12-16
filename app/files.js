@@ -2,7 +2,7 @@ import {waitHtml, barHtml, failHtml, emptyHtml} from './wait-state.js';
 import {sendUpload} from './upload-send.mjs';
 import {appUpload} from './app-upload.js'; // APP-뒤에서받기 ①(요청 4226): 클라우드 → 이 폰 받기를 폰 앱 뒤에서 받기에 맡김
 import {downItems, downChunks, downStrip, downDoneText, downReasonText} from './back-down-model.mjs';
-import {putItems, putChunks, putHandAll, putMerge, putStrip, putDoneText, putReasonText, PUT_HAND_TOTAL} from './back-put-model.mjs';
+import {putItems, putChunks, putHandAll, putMerge, putStrip, putDoneText, putReasonText, PUT_MAX, PUT_HAND_TOTAL} from './back-put-model.mjs';
 import {trackUpload, mountUploadRows, announceDock} from './upload-progress.js'; // UI-올리기진행표시 ②: 기기 → 클라우드 올리기의 막대·%
 import {requestLibraryDocument} from './basket-library-send.js';
 import {slotBox, slotImg, slotFailed} from './img-slot.js';
@@ -4095,7 +4095,8 @@ async function putHand(files, dest, mode) {
   }
   if (!putChunks(files, dest)) return false;
   const scope = state.scope;
-  const pick = await upChoose(files.map(r => ({name: r.name, size: Number(r.size_bytes), type: r.mime || '', row: r})), dest);
+  // 묻기는 고른 것 전부를(수 상한 = 나눠 맡기는 전체 상한 하나 — FIX4561b: 화면 안 올리기 상한 200에서 먼저 잘리면 나머지가 조용히 빠졌다).
+  const pick = await upChoose(files.map(r => ({name: r.name, size: Number(r.size_bytes), type: r.mime || '', row: r})), dest, {max: PUT_HAND_TOTAL});
   if (state.scope !== scope || !pick) return true;
   if (!pick.go.length) { if (pick.skipped) notify(`${pick.skipped}개 건너뜀`, {record: false}); return true; }
   const chunks = putChunks(pick.go.map(f => f.row), dest);
@@ -4121,11 +4122,10 @@ async function putHand(files, dest, mode) {
   notify(`클라우드로 ${r.handed}개 ${verb} 시작 · 앱을 나가도 이어 올려요`, {note: pick.skipped ? `${pick.skipped}개 건너뜀` : '', record: false});
   return true;
 }
-const PUT_HAND_MAX = 200;
 // 폴더째(treeUp): 만든 클라우드 하위 폴더(parentOf(r._at))로 안의 폰 파일을 한 묶음으로 맡긴다. 답 = 맡겼나(false면 부른 곳이 지금 길로).
 //   200개를 넘거나 앱이 못 맡으면 지금 길(나누면 옮기기의 '하나라도 못 하면 원본 그대로'가 묶음마다 갈라진다).
 async function putTree(mode, rows, dest, parentOf) {
-  if (!appUp.usable || rows.length > PUT_HAND_MAX) return false;
+  if (!appUp.usable || rows.length > PUT_MAX) return false;
   let on = await appUp.ready();
   if (!on && appUp.canLogin()) on = await appUp.login();
   if (!on || !appUp.canPut()) return false;
@@ -4432,8 +4432,9 @@ async function uploadFiles(files, dest, {devMove = null} = {}) {
 }
 // 올릴 파일 고르기(고르기·끌어 놓기·이 폰에서 올리기 공용): 못 올리는 것은 알리고, 받을 폴더에 같은 이름·200MB 넘는 것은 묻는다.
 //   files = File 또는 {name, size, type} 칸(APP-뒤에서올리기 ② — 바이트 없이 묻기만). 답 = {go, skipped} 또는 null(고를 것 없음·창을 닫음·화면이 바뀜).
-async function upChoose(files, dest) {
-  const plan = uploadPlan(files, n => checkFileBase(n).ok);
+//   max = 수 상한(uploadPlan, 기본 화면 안 올리기 200). skipped = 못 올리는 것(이름·2GB·수 상한) + 사람이 건너뛴 것 — 시작 알림이 덮어도 빠진 수가 남게(FIX4561b).
+async function upChoose(files, dest, {max} = {}) {
+  const plan = uploadPlan(files, n => checkFileBase(n).ok, max ? {max} : {});
   if (!plan.ok.length) { if (plan.blocked.length) notify(plan.reason, {error: true, record: false}); return null; }
   if (plan.blocked.length) notify(plan.blocked[0].reason, {error: true, record: false});
   const scope = state.scope;
@@ -4441,7 +4442,7 @@ async function upChoose(files, dest) {
   try { const v = await rpc('app_cloud_list', {p_source: dest.source, p_parent_id: dest.parent}); destRows = Array.isArray(v) ? v : []; } catch { /* 모르면 묻지 않고 서버가 번호를 붙인다 */ }
   const same = new Set(upSameName(plan.ok, destRows));
   const go = [];
-  let sameAll = null, bigAll = null, skipped = 0;
+  let sameAll = null, bigAll = null, skipped = plan.blocked.length;
   for (const f of plan.ok) {
     if (same.has(f)) {
       let c = sameAll;
