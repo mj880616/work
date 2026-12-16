@@ -297,7 +297,7 @@ async function ciRemoveCopy(eventId,calendarId,epoch=null){
 // UI-우클릭전수: the calendar's right-click menu (calendar-context-menu.js) runs the edit window's own buttons: the window opens the way a click
 // opens it, and once it is ready the same function behind [담당조직] / [결과 남기기] runs. [삭제] asks beside the event without the window (ciDeleteAt).
 function ciFocusOrgs(){const box=document.querySelector('#soGoogleEditOrganizations');if(!box)return;box.scrollIntoView?.({block:'nearest'});(box.querySelector('input:not(:disabled)')||box.querySelector('button:not(:disabled)'))?.focus?.({preventScroll:true})}
-// 주간 점검 12/13 4번(#4386 D): 메뉴 [삭제]·목록 밀기 [삭제]는 수정 창을 열지 않고, 누른 일정 자리 옆에서 한 번 묻고 지운다(창 안 [삭제]와 같은 서버 길·같은 뒤처리).
+// 주간 점검 12/13 4번(요청 4386 D): 메뉴 [삭제]·목록 밀기 [삭제]는 수정 창을 열지 않고, 누른 일정 자리 옆에서 한 번 묻고 지운다(창 안 [삭제]와 같은 서버 길·같은 뒤처리).
 // anchor = 메뉴를 연 일정(막대·줄). 그날 창 안 줄이면 그날 창은 그대로 두고 그 자리에서 묻는다.
 async function ciDeleteAt(eventId,calendarId,anchor){
   const at=anchor?.isConnected&&anchor.getClientRects().length?anchor:document.activeElement;
