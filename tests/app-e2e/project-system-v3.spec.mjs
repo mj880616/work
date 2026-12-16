@@ -1595,6 +1595,8 @@ test('PRJ linked record lines fit 390px and 1280px with 44px targets',async({pag
 test('PRJ background refresh keeps text typed in a linked summary edit',async({page})=>{
   const state=linkedState(),item=await openRecords(page,state),record=item.locator('[data-basket-link="l-a"]');
   const input=await editSummary(page,record);await input.fill('쓰던 요약');
+  // RECATT-C: 숨긴 [최신 요약 확인] 단추는 사업 영역 수정 칸에서도 숨긴 채(조직 기록 수정 칸과 같은 규칙).
+  await expect(record.locator('[data-link-summary-form] [data-link-summary-current]')).toBeHidden();
   await page.evaluate(()=>{window.dispatchEvent(new CustomEvent('kptu:tasks-changed'));window.dispatchEvent(new CustomEvent('kptu:meetings-changed'))});
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await expect(input).toHaveValue('쓰던 요약');
