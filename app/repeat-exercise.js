@@ -27,7 +27,7 @@ export function createExercise(ctx) {
   }
   function runRow({id = '', sport, dist = '', time = '', meters = 0, seconds = 0}) {
     const pace = paceText(sport, meters, seconds);
-    const seg = `<span class="ds-seg ds-seg-sm" role="group" aria-label="종류">${SPORTS.map(s => `<button type="button" class="ds-seg-btn" data-ex-sport="${s.id}" aria-pressed="${sport === s.id}">${s.name}</button>`).join('')}</span>`;
+    const seg = `<span class="ds-seg ds-seg-sm ds-seg-meta" role="group" aria-label="종류">${SPORTS.map(s => `<button type="button" class="ds-seg-btn" data-ex-sport="${s.id}" aria-pressed="${sport === s.id}">${s.name}</button>`).join('')}</span>`;
     return `<div class="hrp-run" ${id ? `data-ex-run="${esc(id)}"` : 'data-ex-run-draft'}>${seg}`
       + `<label class="hrp-f"><input type="number" inputmode="decimal" step="any" min="0" data-ex-dist value="${esc(dist)}" aria-label="거리(${sport === 'swim' ? 'm' : 'km'})"><span>${sport === 'swim' ? 'm' : 'km'}</span></label>`
       + `<label class="hrp-f"><input type="text" inputmode="numeric" class="hrp-time" data-ex-time value="${esc(time)}" placeholder="분:초" aria-label="시간(분:초)"></label>`

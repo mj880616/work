@@ -149,7 +149,9 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
   function chipHtml(t, day) {
     const c = checkOf(t.id, day), done = !!c, drink = t.shape === 'drink', paint = t.shape === 'sets';
     const lv = !done ? 0 : drink ? drinkLevelOf(c) : paint ? 3 : 0;
-    const press = drink ? '' : ` aria-pressed="${done}"`, exp = t.shape === 'meal' ? ` aria-expanded="${S.field === t.id}"` : '';
+    // HABITCHIPB: '지금 열림'(아래 기록 칸이 이 칩 것)은 '오늘 했음'(data-rec)과 따로 보인다. 칸이 있는 종류는 모두 aria-expanded + data-open(칩 그리는 곳 한 곳).
+    const open = S.field === t.id && hasPanel(t) && (MD_SHAPES.has(t.shape) || done);
+    const press = drink ? '' : ` aria-pressed="${done}"`, exp = hasPanel(t) ? ` aria-expanded="${open}"${open ? ' data-open="true"' : ''}` : '';
     const label = drink ? `${t.name} ${lv ? DRINK_LEVELS[lv] : '안 마심'}` : `${t.name}${done ? ' 했음' : ''}`;
     const ik = habitIconKey(t);
     return `<button type="button" class="ds-chip hrp-chip" data-repeat-chip="${esc(t.id)}" data-shape="${esc(t.shape)}" data-ic="${ik}" data-rec="${done}"${lv ? ` data-lv="${lv}"` : ''}${press}${exp} aria-label="${esc(label)}">${habitIconSvg(ik)}${esc(t.name)}</button>`;
