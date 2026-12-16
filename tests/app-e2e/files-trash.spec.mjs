@@ -155,7 +155,7 @@ test('C15 [파일] 구글 드라이브 휴지통 줄 우클릭 = [휴지통 비�
   const menu = page.locator('#rowMenu'), ask = page.locator('.kptu-ask');
   await trashRow.click({ button: 'right' });
   await expect(menu).toBeVisible();
-  expect(await menu.locator('[data-row-item]').allInnerTexts()).toEqual(['휴지통 비우기']);
+  await expect(menu.locator('[data-row-item]')).toHaveText(['휴지통 비우기']); // 메뉴는 공용 줄 메뉴를 받은 뒤 열린다(상태로 기다림)
   await menu.locator('[data-row-item="trash-empty"]').click();
   await expect(ask).toContainText('구글 드라이브 휴지통 3개를 모두 비울까요?');
   await expect(ask).toContainText('되돌릴 수 없어요');
@@ -190,7 +190,7 @@ test('C15 [파일] 원드라이브 휴지통 줄 우클릭 [휴지통 비우기]
   await expect(trashRow).toBeVisible();
   await trashRow.click({ button: 'right' });
   const menu = page.locator('#rowMenu'), ask = page.locator('.kptu-ask');
-  expect(await menu.locator('[data-row-item]').allInnerTexts()).toEqual(['휴지통 비우기']);
+  await expect(menu.locator('[data-row-item]')).toHaveText(['휴지통 비우기']); // 메뉴는 공용 줄 메뉴를 받은 뒤 열린다(상태로 기다림)
   await menu.locator('[data-row-item="trash-empty"]').click();
   await expect(ask).toContainText('원드라이브 휴지통은 원드라이브 웹에서 비워요.');
   await page.context().route('https://onedrive.live.com/**', route => route.fulfill({ status: 200, contentType: 'text/html', body: '<p>가짜 휴지통</p>' }));
