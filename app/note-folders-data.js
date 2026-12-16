@@ -10,7 +10,7 @@ const FIELDS_BASE = 'id,parent_id,name,sort_order,created_at';
 // WORKNOTE PR-2: 서버가 붙이는 거울 표시(record_role·record_ref, migration 20261210100000·20261214090000). 없는 DB(적용 전)면 이 두 칸부터 빼고 다시 읽는다.
 const FIELDS_MIRROR = FIELDS_BASE + ',record_role,record_ref';
 // NTP 노트 속성(migration 20261211080000): props_def(칸 세트)·table_view(표 설정). 적용 전이면 이 두 칸부터 빼고 다시 읽는다.
-// X2-2 노트 기록(migration 20261216184200): timeline_def(폴더 기록 켜기·아이콘 묶음). 적용 전이면 이 칸부터 빼고 다시 읽는다.
+// X2-2 노트 기록(migration 20261217030000): timeline_def(폴더 기록 켜기·아이콘 묶음). 적용 전이면 이 칸부터 빼고 다시 읽는다.
 const FIELDS_TRIES = [FIELDS_MIRROR + ',color,note_sort,props_def,table_view,timeline_def', FIELDS_MIRROR + ',color,note_sort,props_def,table_view', FIELDS_BASE + ',color,note_sort,props_def,table_view', FIELDS_BASE + ',color,note_sort', FIELDS_BASE + ',color', FIELDS_BASE];
 const missingColumn = error => /(^|\D)400(\D|$)|42703|color|note_sort|props_def|table_view|timeline_def|record_role|record_ref/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`);
 export async function readNoteFolders(rt = window.KPTURuntime) {

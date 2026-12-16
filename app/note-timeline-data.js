@@ -1,4 +1,4 @@
-// X2-2 노트 기록 읽기·쓰기(요청 4187번, migration 20261216184200). 기존 owner-RLS REST 길(rt.api)만 쓴다 — 새 권한 없음.
+// X2-2 노트 기록 읽기·쓰기(요청 4187번, migration 20261217030000). 기존 owner-RLS REST 길(rt.api)만 쓴다 — 새 권한 없음.
 // 작업공간은 서버가 노트에서 채우고(보내지 않음), 고치기는 읽은 판(version)이 그대로일 때만, 지우기는 휴지통(deleted_at)만.
 // 표가 아직 없으면(DB 적용 전) 읽기가 404/42P01로 실패하고 화면은 기록 탭을 그리지 않는다(listNoteTimeline → null). 기기 저장 없음.
 const FIELDS = 'id,note_id,day,marks,nums,memo,photo_files,source,version,created_at,updated_at,deleted_at';

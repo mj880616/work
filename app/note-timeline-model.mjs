@@ -1,5 +1,5 @@
 // X2-2 노트 기록(공용 타임라인) 계산 한 곳(요청 4187번, 설계 docs/design/note-timeline.md 1·3·4절, 식물 docs/design/plants.md 8-1·8-2절,
-// 사용자 결정 2026-12-16 C① '날짜 머리 + 사진 크게'). 저장은 public.app_note_timeline(migration 20261216184200, 주인만 RLS),
+// 사용자 결정 2026-12-16 C① '날짜 머리 + 사진 크게'). 저장은 public.app_note_timeline(migration 20261217030000, 주인만 RLS),
 // 폴더 아이콘 묶음은 app_note_folders.timeline_def. 검사 규칙은 서버 표 검사·폴더 함수와 같다(서버가 최종 판정).
 // 화면 글자는 '기록'(새 낱말 '타임라인'은 화면에 쓰지 않음). 기기 저장 없음.
 
