@@ -39,5 +39,5 @@ test('범위 글자: 화면 찾기 칸에 글자가 있을 때만 칸 오른쪽 
   assert.match(gs, /const where = scope \? scopeWhere\(scope\.label\) : '';/);
   assert.match(gs, /function scopeWhere\(label\) \{[^\n]*replace\(\/ 찾기\$\/, ''\)/);
   assert.match(css, /\.gs-scope-tag\{display:none;position:absolute;[^}]*pointer-events:none\}/);
-  assert.match(css, /\.gs-field\.gs-has-text \.gs-scope-tag:not\(:empty\)\{display:block\}/);
+  assert.match(css, /@media \(min-width:761px\)\{\n  \.gs-field\.gs-has-text \.gs-scope-tag:not\(:empty\)\{display:block\}/, '폰 틀 머리 줄 칸(폭이 글자를 따라감)은 범위 글자 없음 — 치기 전후 칸 크기 그대로(Q3)');
 });

@@ -27,12 +27,14 @@ for (const width of [1280, 412]) test(`${width}: 주간 보고도 같은 자리 
   // 칠한 곳은 모두 친 글자(화면이 그 뒤 다시 그려 떨어져 나간 빈 구간은 세지 않는다)
   const got = (await marked(page)).filter(Boolean); expect(got.length).toBeGreaterThan(0); expect(got.filter(t => t !== '월')).toEqual([]);
   await expect(page.locator('#journalRoot [data-journal-weekly-title]')).toHaveText(before);
+  // 범위 글자: PC 틀 맨 위 칸(폭이 정해진 칸)만. 폰 틀 머리 줄 칸은 폭이 글자를 따라가 안내글·돋보기 이름이 범위를 말한다(칸 크기 그대로 — Q3).
   const tag = find.locator('xpath=..').locator('.gs-scope-tag');
-  await expect(tag).toBeVisible();
-  await expect(tag).toHaveText('주간 보고에서');
-  // 범위 글자와 친 글자가 겹치지 않는다(입력 오른쪽 여백 안)
-  const [t, i] = await Promise.all([tag.boundingBox(), find.boundingBox()]);
-  expect(t.x + t.width).toBeLessThanOrEqual(i.x + i.width);
+  if (width > 760) {
+    await expect(tag).toBeVisible();
+    await expect(tag).toHaveText('주간 보고에서');
+    const [t, i] = await Promise.all([tag.boundingBox(), find.boundingBox()]);
+    expect(t.x + t.width).toBeLessThanOrEqual(i.x + i.width); // 칸 안
+  } else await expect(tag).toBeHidden();
   await find.press('Enter'); // 다음 곳(오류 없이)
   await find.fill('');
   await expect.poll(() => marks(page)).toBe(0);

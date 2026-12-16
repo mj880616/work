@@ -6,8 +6,12 @@
 .gs-input::placeholder{color:var(--kptu-muted)}
 /* 요청 4512번: 화면 찾기 칸에 글자가 있으면 오른쪽 끝(지우기 ✕ 앞)에 작은 회색 범위 글자('노트에서'). 글자 수만큼 입력 오른쪽 여백을 비운다(칸 크기는 그대로). */
 .gs-scope-tag{display:none;position:absolute;right:2.4em;max-width:45%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:var(--kptu-text-meta,12px);color:var(--kptu-muted);pointer-events:none}
-.gs-field.gs-has-text .gs-scope-tag:not(:empty){display:block}
-.gs-field.gs-has-text:has(.gs-scope-tag:not(:empty)) .gs-input{padding-right:calc(var(--gs-tag-ch,0) * 1em + 2.8em)}
+/* PC 틀(761px~) 맨 위 줄 칸만: 폭이 정해진 칸이라 여백을 바꿔도 칸이 그대로다. 폰 틀(~760px) 머리 줄 칸은 폭이 글자 폭을 따라가
+   여백을 바꾸면 칸이 커지므로(누르고 쳐도 같은 크기 Q3) 쓰지 않는다 — 폴드 펼침은 칸 옆에 화면 이름이 늘 보이고, 폰은 안내글·돋보기 이름이 범위를 말한다. */
+@media (min-width:761px){
+  .gs-field.gs-has-text .gs-scope-tag:not(:empty){display:block}
+  .gs-field.gs-has-text:has(.gs-scope-tag:not(:empty)) .gs-input{padding-right:calc(var(--gs-tag-ch,0) * 1em + 2.8em)}
+}
 .gs-input:focus-visible{outline:2px solid var(--kptu-primary-ink);outline-offset:-1px}
 .gs-input::-webkit-search-cancel-button{cursor:pointer}
 /* 상단 줄 칸 자리(761px~): 가운데 칸 하나, 너무 넓어지지 않게. */
