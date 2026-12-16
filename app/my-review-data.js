@@ -51,7 +51,7 @@ async function readWeekForget(week, rt) {
 // 한 주 재료(짧은 칸만). 읽기 하나가 실패해도 나머지로 만든다.
 export async function readWeekMaterials(week, rt = window.KPTURuntime, {today = seoulDateKey(new Date())} = {}) {
   const start = week.from;
-  // DAY-합치기(#4287): 옛 '오늘 한 일'(업무일지 줄)은 이제 그날 하루 기록 글의 줄이라 따로 읽지 않는다(하루 기록 줄로 들어감).
+  // DAY-합치기(요청 4273): 옛 '오늘 한 일'(업무일지 줄)은 이제 그날 하루 기록 글의 줄이라 따로 읽지 않는다(하루 기록 줄로 들어감).
   const [events, meetings, orgs, projects, diary, forget, photos] = await Promise.all([
     quiet(() => readWeekEvents(start, rt), []),
     quiet(() => readWeekMeetings(start, rt), []),
