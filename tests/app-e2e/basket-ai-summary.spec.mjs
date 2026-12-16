@@ -160,7 +160,7 @@ async function detailReady(page,note={}){
  await page.goto(detailFixture);await expect.poll(()=>page.evaluate(()=>window.__detailReady===true)).toBe(true);
  await page.evaluate(over=>Object.assign(window.__detailState.notes[0],{kind:'basket',archived_at:null,ai_export_allowed:true,raw_text:'합성 원문 한 줄'},over),note);
  const ai=[],queue=[];
- await page.route(FN,route=>{ai.push(route.request().postDataJSON());const next=queue.shift()||{status:200,json:{ok:true,kind:'link_summary',summary:AI_TEXT}};return next==='abort'?route.abort('failed'):route.fulfill({status:next.status,json:next.json});});
+ await page.route(FN,route=>{if(route.request().postDataJSON()?.kind==='org_now')return route.fulfill({status:200,json:{ok:false,error:'unavailable'}});ai.push(route.request().postDataJSON());const next=queue.shift()||{status:200,json:{ok:true,kind:'link_summary',summary:AI_TEXT}};return next==='abort'?route.abort('failed'):route.fulfill({status:next.status,json:next.json});});
  await page.evaluate(()=>window.KPTUWorkplace.open(window.__detailState.ids.org));
  return {ai,queue};
 }
