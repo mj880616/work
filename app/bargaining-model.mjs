@@ -1,4 +1,4 @@
-// BARGAIN(요청 #4399): 교섭 건 계산의 유일한 정의(DOM·네트워크 없음). docs/design/bargaining-cases.md 3절.
+// BARGAIN(요청 4399번): 교섭 건 계산의 유일한 정의(DOM·네트워크 없음). docs/design/bargaining-cases.md 3절.
 // 화면(조직 상세 '교섭' 칸·한 건 창)·뒤 단계(만료 표시·보고 표·Claude 읽기 도구)가 모두 이 모듈 하나로 계산한다.
 // 값 목록은 DB 검사(supabase/migrations/20261214100000_bargaining_cases.sql)와 같아야 한다 — tests/bargaining-model.test.mjs가 대조한다.
 
@@ -143,3 +143,25 @@ export function countsProblem(r) {
   if (y !== null && v !== null && y > v) return '찬성수가 투표수보다 많아요.';
   return '';
 }
+
+// ───── 파일 칸(③ PR, 요청 4399번) ─────
+export const fileKindName = key => label(FILE_KINDS, key);
+export const FILE_LIMIT_PER_CASE = 200;
+// 같은 종류 안 차례: 순서 값 → 붙인 때 → id.
+export const sortFiles = sortMandates;
+// 접힌 머리 요지: '3개 · 요구안, 합의서' | '없음'.
+export function filesGist(files) {
+  const list = files ?? [];
+  if (!list.length) return '없음';
+  const kinds = FILE_KINDS.filter(([k]) => list.some(f => f.file_kind === k)).map(([, n]) => n);
+  return `${list.length}개 · ${kinds.join(', ')}`;
+}
+// 교섭 건 하위 폴더 이름(업무 자료 폴더 이름 규칙: 1~40자, 앞뒤 빈칸·제어 문자 없음). 제목이 비면 기본 제목.
+export const FOLDER_NAME_LIMIT = 40;
+export function caseFolderName(c) {
+  const clean = v => String(v ?? '').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim();
+  const base = clean(c?.title) || defaultTitle(c?.year ?? '', c?.kind);
+  return clean([...base].slice(0, FOLDER_NAME_LIMIT).join('')) || '교섭';
+}
+// 이미 이 건에 붙은 자료인지(교섭 건 하나에 자료 하나는 한 종류 — DB unique(case_id, document_id)).
+export const linkedDocIds = files => new Set((files ?? []).map(f => f.document_id));
