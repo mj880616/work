@@ -6,7 +6,7 @@
 //   주소·토큰·파일 이름은 보관하지 않는다. 그 밖의 것(별표·설정·일기)은 계속 서버에만 둔다.
 import './od-thumb-cache.js';
 import {reportLink} from './link-state.js';
-import {ownerScope, diaryPhotos, todayKey} from './diary-data.js';
+import {ownerScope, diaryPhotos, todayKey, photoElement} from './diary-data.js';
 import {seoulDateKey} from './meeting-time.js';
 import {placeOf} from './time-photos-model.mjs'; // S48-58: 찍은 곳(lat·lon)은 모양이 맞을 때만 받는다(메모리에서만 씀)
 import {createThumbLoader, retryDelay, ThumbError, VISIBLE, NEAR, IDLE, GATHER_MS} from './od-thumb-loader.js';
@@ -777,6 +777,12 @@ function previewSmall(box, item, rt) {
 // (↻는 기억해 둔 주소·'한 장씩' 표시를 지우고 새 주소부터 받는다). 못 받은 까닭은 data-img-why에만 남긴다(진단용, 화면에 안 보임).
 // eager: 화면 관찰 없이 바로 받는다(크게 보기의 앞뒤 칸). prio: eager일 때의 순서.
 // retry:false: 더 큰 누르기 칸의 바탕(달력 날짜 칸·목록 줄)이라 ↻는 표시만(누르면 바깥 칸이 열림, img-slot.js passive).
+// DAYTHUMB: diaryCover()가 고른 대표 사진을 그린다(달력 칸·목록 줄 공용) — 사진 칸·글 속 사진이면 일기 사진, 아니면 원드라이브 사진.
+export function coverElement(cover, day, opts = {}) {
+  if (cover.kind === 'row') return photoElement(cover.row, cover.file, 'small', {label:'', link:false, retry:false, ...opts});
+  const it = cover.item;
+  return odPhotoElement({kind:'od', source:'onedrive', key:it.id, id:it.id, day, name:it.name, taken_at:it.taken_at, approx:it.approx}, 'small', {label:'', retry:false, ...opts});
+}
 export function odPhotoElement(item, size, {label = '', rt = window.KPTURuntime, eager = false, prio: firstPrio = VISIBLE, retry = true} = {}) {
   let prio = firstPrio;
   const box = document.createElement('span');

@@ -48,7 +48,7 @@ test('PC 1280 한 칸 탐색기: 왼쪽·오른쪽 모두 "07. 사업 · 폴더 
   await expect(page.locator('#documentList details[data-lu-node="f:s1"]')).not.toHaveAttribute('open','');
   // 왼쪽 나무로 들어가기도 그대로: 오른쪽에 '2026 사업' 한 줄.
   await treeEnter(page.locator('#libraryFolderNav [data-lu-nav="s1"]'));
-  await expect(page.locator('#libraryPath')).toContainText('07. 사업');
+  await expect(page.locator('#libraryFolderNav .ft-current')).toContainText('07. 사업'); // UI-중복제목: 지금 폴더는 왼쪽 나무 강조
   await plainRow(page,'f:s2','2026 사업','폴더 3');
   await noChainLeft(page);
   expect(errors).toEqual([]);

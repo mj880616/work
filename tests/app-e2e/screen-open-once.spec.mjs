@@ -4,6 +4,7 @@ import { enterLogin } from './helpers/login-entry.mjs';
 import { signInWithSession } from './helpers/session-login.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { start as startFiles } from './helpers/files-server.mjs';
+import { makeState, fixture as orgNowFixture, openOrg } from '../org-now-e2e-fixture.mjs';
 
 // RULE-한번에그리기(AGENTS.md 4절 '화면은 열 때 한 번에 최종 모양으로 그린다', docs/design/standard-interactions.md U1,
 // 조사 docs/design/screen-open-once-audit.md): 메뉴로 화면을 열면, 화면이 처음 보인 순간의 머리 줄(메뉴·고르기 상자·단추·칸)
@@ -113,7 +114,20 @@ async function calendar(page, width) {
   };
 }
 
+// ORGNOW ④(요청 4511): 조직 상세 맨 위 '지금' 문단. 저장된 문단이 있는 조직을 열면 머리(지금·정리한 날·정리 중 자리)·문장·펼침 줄이
+// 자료(재료 읽기)가 다 온 뒤에도 처음 그린 그대로다. 저장된 것이 없는 모양(회색 줄→기록 없음/글)은 org-now.spec.mjs가 높이로 지킨다.
+async function orgNow(page, width) {
+  const st = makeState();
+  await orgNowFixture(page, width, st);
+  return {
+    view: '#wdModal[data-org-id]', // 폰 창은 읽는 동안 로딩 모양이라, 조직 내용이 한 번에 그려진 뒤(data-org-id)부터 본다
+    head: '#wdNow .wd-now-head > *, #wdNow [data-now-state], #wdNow [data-now-more] > summary',
+    open: () => openOrg(page),
+    settled: () => expect(page.locator('#wdNow [data-now-state]')).toBeVisible(),
+  };
+}
 const SCREENS = [
+  ['조직 상세 지금 문단', orgNow, [1280, 412]],
   ['사업 관리', meetings, [1280, 390]],
   ['파일', files, [1280, 884]],
   ['일정(구글 연결 상태가 늦게 옴)', calendar, [1280, 390]],

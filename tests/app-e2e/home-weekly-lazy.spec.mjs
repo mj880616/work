@@ -108,7 +108,8 @@ test('하루 화면은 [주간 정리] 전용 자료를 읽지 않고, [주간 �
   page.on('request', request => {
     const url = decodeURIComponent(request.url());
     if (request.method() === 'GET' && WEEK_ONLY.some(re => re.test(url))) weekOnly.push(url);
-    if (/google-calendar\?action=events/.test(url)) events.push(url);
+    // FW111-4a: 홈 숫자(다가오는 것)가 오늘부터 이틀 창을 한 번 읽는다 — 이 시험이 지키는 '주 단위 일정 읽기'가 아니므로 센 것에서 뺀다.
+    if (/google-calendar\?action=events/.test(url)) { const q = new URL(url).searchParams; if (Date.parse(q.get('timeMax')) - Date.parse(q.get('timeMin')) !== 2 * 86400000) events.push(url); }
   });
   const kit = page.waitForRequest(KIT);
   await openHome(page);
@@ -165,10 +166,10 @@ test('[주간 정리] 줄을 받는 중에 [하루]로 갔다 다시 와도 방�
   await openHome(page);
   await expect(page.locator('#journalRoot [data-journal-day]')).toBeVisible();
   await page.waitForFunction(() => window.KPTUJournal);
-  // 이제부터 그 주 업무일지 줄 읽기는 시험이 놓아 줄 때까지 답하지 않는다.
+  // 이제부터 그 주 오늘 한 일 줄(DAY-합치기: 하루 기록) 읽기는 시험이 놓아 줄 때까지 답하지 않는다.
   let release; const held = new Promise(r => { release = r; });
   let heldReads = 0;
-  await page.route(u => u.pathname === '/rest/v1/app_notes' && u.searchParams.get('kind') === 'eq.work' && u.searchParams.has('journal_day'), async route => {
+  await page.route(u => u.pathname === '/rest/v1/app_notes' && u.searchParams.get('kind') === 'eq.diary' && String(u.searchParams.get('journal_day') || '').startsWith('gte.'), async route => {
     if (route.request().method() !== 'GET') return route.fallback();
     heldReads++; await held; return route.fallback();
   });

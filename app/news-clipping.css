@@ -46,7 +46,7 @@
 #appView #nowPanelNews .nc-star::after{ content:""; position:absolute; inset:-13px -10px; }
 #appView #nowPanelNews .nc-star[aria-pressed="true"]{ color:var(--ds-kind-other-ink); }
 #appView #nowPanelNews .nc-star:focus-visible,#appView #nowPanelNews .nc-folder:focus-visible{ outline:2px solid var(--kptu-primary-ink,var(--kptu-primary)); outline-offset:1px; }
-#appView #nowPanelNews .nc-folder-row{ display:flex; align-items:center; gap:4px; min-height:32px; padding-left:calc(var(--nc-indent,0) * 14px); border-bottom:var(--ds-line-width,.5px) solid var(--ds-line); }
+#appView #nowPanelNews .nc-folder-row{ display:flex; align-items:center; gap:4px; min-height:32px; padding-left:calc(var(--nc-indent,0) * var(--ft-indent,12px)); border-bottom:var(--ds-line-width,.5px) solid var(--ds-line); }
 #appView #nowPanelNews .nc-folder{ display:inline-flex; align-items:center; gap:6px; flex:1 1 auto; min-width:0; min-height:32px; margin:0; padding:0 2px; font:inherit; font-size:var(--ds-text-row,14px);
   color:var(--kptu-ink); background:transparent; border:0; box-shadow:none; cursor:pointer; text-align:left; }
 #appView #nowPanelNews .nc-folder-name{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -55,7 +55,7 @@
 #appView #nowPanelNews .nc-tree-head{ display:flex; align-items:center; gap:8px; }
 #appView #nowPanelNews .nc-tree-head .nc-new-folder{ align-self:flex-start; margin:4px 0; }
 #appView #nowPanelNews .nc-caret{ flex:none; width:16px; font-size:15px; } /* S51-25: 세모 대신 폴더 그림 */
-#appView #nowPanelNews .nc-tree-item{ padding-left:calc(var(--nc-indent,0) * 14px); }
+#appView #nowPanelNews .nc-tree-item{ padding-left:calc(var(--nc-indent,0) * var(--ft-indent,12px)); }
 
 /* S51-8 별표 폴더 칸 줄: 공용 줄(news-row.mjs) 오른쪽에 [폴더]·☆ 작은 단추. */
 #appView #nowPanelNews .nc-tree-acts{ display:inline-flex; align-items:center; gap:6px; align-self:center; font-size:var(--ds-text-meta,12px); }

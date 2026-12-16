@@ -53,7 +53,7 @@ export type NoteImportDeps = {
 };
 
 // 정직한 머리말: 'Mozilla/5.0 (compatible; …)'는 특정 브라우저를 흉내 내지 않고 '브라우저처럼 읽는 도구'임을 밝히는 관례 모양이다.
-export const USER_AGENT = "Mozilla/5.0 (compatible; WorkOnPlusReader/1.0; +https://github.com/mj880616/work/blob/main/docs/design/note-import-by-url.md)";
+export const USER_AGENT = "Mozilla/5.0 (compatible; WorkOnPlusReader/1.0; +https://github.com/workonplus/work/blob/main/docs/design/note-import-by-url.md)";
 export const ROBOTS_AGENT = "WorkOnPlusReader"; // 공용 읽기 모양상 필요한 이름(이 함수는 robots.txt를 읽지 않는다)
 export const SKIP_ROBOTS = true;       // 사람이 직접 한 쪽 저장(S68-23). 공용 읽기에 이 함수만 넘긴다.
 export const GAP_MS = 1000;            // 같은 사이트에 잇달아 보내는 요청 사이(리다이렉트 단계)

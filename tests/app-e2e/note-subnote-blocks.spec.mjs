@@ -74,6 +74,10 @@ async function fixture(page) {
 const read = page => page.locator('[data-note-detail] [data-note-read]');
 const readBlocks = page => read(page).locator('.ed-subnote .ed-subnote-name');
 const editBlocks = page => noteField(page).locator('.ed-subnote');
+// NTB3: 편집 중 줄의 이름은 제목 칸(입력)이거나(고칠 수 있는 줄) 글자(고칠 수 없는 줄)다.
+const editNames = page => editBlocks(page).locator('.ed-subnote-name').evaluateAll(els => els.map(e => ('value' in e ? e.value : e.textContent)));
+// NTB3: 줄 가운데를 누르면 제목 칸에 커서가 가므로, 블록 자체를 고르는 누르기는 줄의 왼쪽 가장자리(그림 앞 여백)에서 한다.
+
 const lastDoc = (f, nid) => f.patches.filter(x => x.id === nid && x.body.doc).at(-1)?.body.doc.doc.content;
 const kinds = list => list.map(n => n.type === 'subnote' ? `sub:${n.attrs.id.slice(-2)}` : n.type === 'paragraph' ? `p:${n.content?.[0]?.text || ''}` : n.type);
 const sub = n => `sub:${n.slice(-2)}`;
@@ -102,6 +106,11 @@ for (const [name, size] of [['폰 412', {width: 412, height: 860}], ['폴드 884
   const touch = size.width < 761;
   test.use({viewport: size, hasTouch: touch, isMobile: touch});
   const press = l => (touch ? l.tap() : l.click());
+  // NTB3: 줄 가운데는 제목 칸이라 누르기로는 블록이 골라지지 않는다 — 머리 글 끝에서 오른쪽 화살표로 그 뒤 첫 블록을 고른다(편집기 기본 동작).
+  const pickFirstBlock = async page => {
+    await noteField(page).focus(); await page.keyboard.press('Control+Home');
+    for (let n = 0; n < 6 && !(await noteField(page).locator('.ProseMirror-selectednode').count()); n++) { await page.keyboard.press('End'); await page.keyboard.press('ArrowRight'); }
+  };
   const openRow = async (page, nid) => press(page.locator(`[data-note-row="${nid}"]`).first());
   async function edit(page) {
     await noteMenuAction(page, 'data-note-edit', {width: size.width});
@@ -139,12 +148,12 @@ for (const [name, size] of [['폰 412', {width: 412, height: 860}], ['폴드 884
     await openRow(page, P); await expect(readBlocks(page)).toHaveCount(2);
     await edit(page);
     await expect(editBlocks(page)).toHaveCount(2);
-    await expect(editBlocks(page).locator('.ed-subnote-name')).toHaveText(['첫째 하위 노트', '둘째 하위 노트']);
+    await expect.poll(() => editNames(page)).toEqual(['첫째 하위 노트', '둘째 하위 노트']);
     // 둘째 블록을 맨 위(머리 글 앞)로 끌기 — PC·폴드는 손잡이(⋮⋮), 폰은 꾹 눌러 잡기(P6).
     const second = editBlocks(page).nth(1), top = (await noteField(page).locator('p').first().boundingBox()).y + 2;
     if (touch) {
       const r = await second.boundingBox();
-      await holdDrag(page, {x: r.x + r.width - 6, y: r.y + r.height / 2}, top);
+      await holdDrag(page, {x: r.x + 3, y: r.y + r.height / 2}, top); // NTB3: 오른쪽 끝은 [열기] 단추라 왼쪽 가장자리를 꾹 누른다
     } else {
       await second.hover();
       const grip = page.locator('[data-note-body-field] .ed-grip');
@@ -154,7 +163,7 @@ for (const [name, size] of [['폰 412', {width: 412, height: 860}], ['폴드 884
       await page.mouse.move(g.x + g.width / 2, g.y - 8, {steps: 3});
       await page.mouse.move(g.x + g.width / 2, top, {steps: 8}); await page.mouse.up();
     }
-    await expect(editBlocks(page).first().locator('.ed-subnote-name')).toHaveText('둘째 하위 노트');
+    await expect.poll(async () => (await editNames(page))[0]).toBe('둘째 하위 노트');
     await save(page);
     await expect(readBlocks(page)).toHaveText(['둘째 하위 노트', '첫째 하위 노트']);
     expect(kinds(lastDoc(f, P)).filter(k => k !== 'p:')).toEqual([sub(B), 'p:머리 글', sub(A)]);
@@ -170,7 +179,7 @@ for (const [name, size] of [['폰 412', {width: 412, height: 860}], ['폴드 884
     const f = await fixture(page);
     await openRow(page, P); await expect(readBlocks(page)).toHaveCount(2);
     await edit(page);
-    await press(editBlocks(page).first());
+    await pickFirstBlock(page);
     await page.keyboard.press('Delete');
     await expect(editBlocks(page)).toHaveCount(1);
     await save(page);
@@ -186,7 +195,7 @@ for (const [name, size] of [['폰 412', {width: 412, height: 860}], ['폴드 884
     await expect(readBlocks(page)).toHaveText(['둘째 하위 노트', '첫째 하위 노트']);
     // 둘 다 지우면 저장 전에 한 번 묻고, [취소]하면 아무것도 지우지 않는다.
     await edit(page);
-    for (let i = 0; i < 2; i++) { await press(editBlocks(page).first()); await page.keyboard.press('Delete'); }
+    for (let i = 0; i < 2; i++) { await pickFirstBlock(page); await page.keyboard.press('Delete'); await expect(editBlocks(page)).toHaveCount(1 - i); }
     await expect(editBlocks(page)).toHaveCount(0);
     await save(page);
     expect(await answerAsk(page, false)).toContain('삭제한 하위 노트 2개도 휴지통으로 옮길까요?');

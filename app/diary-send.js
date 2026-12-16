@@ -74,7 +74,7 @@ async function photoFile(noteId, file, rt, fetcher) {
 
 // 그날 일기에 글·사진을 더한다(없으면 만든다). 돌려주는 값: {row, done, failed?, message?}.
 // origins: files와 같은 순서의 원본 식별값('onedrive:<id>'·'phone:<key>', 없으면 빈 값). 붙은 사진마다 일기 행 metadata.photo_origins에 적는다.
-async function addToDiary(day, text, files, {rt, isCurrent = () => true, onProgress = () => {}, origins = []} = {}) {
+async function addToDiary(day, text, files, {rt, isCurrent = () => true, onProgress = () => {}, origins = [], ownEnd = false, shrink = null, parallel = 1, onAdded = () => {}} = {}) {
   validateDiaryText(text);
   let row = await readDiaryDay(day, rt), created = false;
   if (!row) {
@@ -86,7 +86,7 @@ async function addToDiary(day, text, files, {rt, isCurrent = () => true, onProgr
     row = await saveDiaryText(row, joined, rt, {doc:joinDiaryDocs(diaryStartDoc(row), plainToDocKeep(text.trim())), strict:true});
   }
   let result = {done:0, attachments:row.attachments || []};
-  if (files.length) result = await uploadDiaryPhotos(row, files, {rt, isCurrent, onProgress});
+  if (files.length) result = await uploadDiaryPhotos(row, files, {rt, isCurrent, onProgress, ownEnd, parallel, onAdded, ...(shrink ? {shrink} : {})});
   let fresh = await readDiaryDay(day, rt);
   const added = {};
   for (const [index, id] of Object.entries(result.addedIds || {})) if (origins[index]) added[id] = origins[index];
@@ -130,15 +130,18 @@ export async function sendRecordToDiary(id, {rt = window.KPTURuntime, day = '', 
 
 // 사진 화면 [일기에 넣기]: 오늘 일기에 사진을 붙인다(사진 원본·사진 화면은 그대로). 돌려주는 값: {ok, count, day, message?}.
 // origins: files와 같은 순서의 원본 식별값(DIARY-넣은사진원본, diary-list-model.mjs originKey). 원본 칸에 '일기' 띠를 붙이는 데 쓴다.
-export async function putPhotosInDiary(files, {rt = window.KPTURuntime, day = todayKey(), isCurrent = () => true, origins = []} = {}) {
+// PHOTOSPEED(요청 4379 ③): shrink(미리 줄여 둔 사본을 쓰게), parallel(함께 보낼 장수, 기본 1), onAdded(한 장 올라갈 때마다)는 식사 사진이 쓴다.
+export async function putPhotosInDiary(files, {rt = window.KPTURuntime, day = todayKey(), isCurrent = () => true, origins = [], ownEnd = false, shrink = null, parallel = 1, onAdded = () => {}} = {}) {
   const kept = (files || []).map((file, i) => ({file, origin:origins[i] || ''})).filter(entry => entry.file);
   const list = kept.map(entry => entry.file);
   if (!list.length) return {ok:false, code:'none'};
   const have = (await readDiaryDay(day, rt))?.attachments?.length || 0;
   if (have + list.length > DIARY_MAX_PHOTOS) return {ok:false, day, message:`하루 기록 사진은 ${DIARY_MAX_PHOTOS}장까지예요. 오늘 하루 기록에 ${have}장이 있어요.`};
-  const result = await addToDiary(day, '', list, {rt, isCurrent, origins:kept.map(entry => entry.origin)});
-  if (result.failed) return {ok:false, day, count:result.done, message:result.message};
-  return {ok:true, day, count:result.done};
+  const result = await addToDiary(day, '', list, {rt, isCurrent, origins:kept.map(entry => entry.origin), ownEnd, shrink, parallel, onAdded});
+  // MEALPHOTO(요청 4344): 붙은 사진을 가리킬 수 있게 그날 하루 기록 행 id와 고른 순서별 첨부 파일 id도 돌려준다(note·added = {순서: drive_file_id}).
+  const ids = {note:result.row?.id || null, added:result.addedIds || {}};
+  if (result.failed) return {ok:false, day, count:result.done, message:result.message, ...ids};
+  return {ok:true, day, count:result.done, ...ids};
 }
 
 // 노트 ⋯·업데이트 ⋯ [일기로 보내기] 한 곳: 날짜를 묻고(기본 = 그 기록을 쓴 날, 달력) 보낸다. 결과 알림까지 여기서 한다.

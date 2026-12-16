@@ -70,7 +70,7 @@ async function fixture(page,{rows=[]}={}){
  await expect(page.locator('#diaryView')).toBeVisible();
  return {rows,uploads,writes,prunes,noteDeletes,errors,srv};
 }
-// 줄이지 않고 그대로 보내는 JPEG(긴 변 2048 이하): 보낸 양이 충분히 커서 느린 서버에서 몇 초 걸린다.
+// 1600px JPEG(긴 변 1280px로 줄여 보낸다, PHOTOSPEED #4379 ③): 보낸 양이 충분히 커서 느린 서버에서 몇 초 걸린다.
 async function photos(page,count){
  const list=[];
  for(let i=1;i<=count;i++){
@@ -94,7 +94,7 @@ test('새 하루 기록: 사진 2장을 고르자마자 막대·%가 차오르�
  await expect(over.locator('.up-pc')).toHaveText(/\d+%|마무리 중…/);
  // 그 날 일기를 먼저 만들어(글 없이) 거기에 올린다.
  await expect.poll(()=>f.writes.filter(w=>w.method==='POST').length).toBe(1);
- expect(f.writes[0].body).toMatchObject({kind:'diary',ai_export_allowed:false});
+ expect(f.writes[0].body).toMatchObject({kind:'diary',ai_export_allowed:true}); // DAY-합치기: 하루 기록도 AI 재료
  await typeInto(page,field(ed),'오늘 쓴 합성 하루 기록');
  // 글을 쓰는 동안 사진 두 장이 다 올라간다(점선이 빠짐).
  await expect.poll(()=>f.uploads.length,{timeout:30000}).toBe(2);

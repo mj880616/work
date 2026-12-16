@@ -5,7 +5,7 @@
 import {isPhoneApp} from './phone-push-model.mjs';
 import {word} from './brand/brand.mjs';
 
-export const PHONE_REPO = 'mj880616/work';
+export const PHONE_REPO = 'workonplus/work';
 export const RELEASES_PAGE = `https://github.com/${PHONE_REPO}/releases?q=phone-app-v&expanded=true`;
 const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
 export const INSTALL_HINT = "받은 뒤 '알 수 없는 앱 설치 허용'을 한 번 켜야 해요";

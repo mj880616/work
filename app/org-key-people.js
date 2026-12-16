@@ -128,8 +128,8 @@ function paint() {
     host.innerHTML = `<div class="okp-zero">${emptyHtml('주요 인물 없음')}${canEdit ? addHtml('okp-link') : ''}</div>`;
     return;
   }
-  const chips = [`<button type="button" class="okp-chip" data-okp-pick="" aria-pressed="${!ui.pick}">모두</button>`]
-    .concat(people.map(p => `<button type="button" class="okp-chip" data-okp-pick="${esc(p.id)}" data-okp-person="${esc(p.id)}" aria-pressed="${ui.pick === p.id}" title="${esc((p.match_names || []).join(', '))}">${esc(p.name)}</button>`));
+  const chips = [`<button type="button" class="ds-chip okp-chip" data-okp-pick="" aria-pressed="${!ui.pick}">모두</button>`]
+    .concat(people.map(p => `<button type="button" class="ds-chip okp-chip" data-okp-pick="${esc(p.id)}" data-okp-person="${esc(p.id)}" aria-pressed="${ui.pick === p.id}" title="${esc((p.match_names || []).join(', '))}">${esc(p.name)}</button>`));
   if (canEdit && people.length < PEOPLE_MAX) chips.push(addHtml('okp-add'));
   let html = `<div class="okp-chips" role="group" aria-label="주요 인물 거르기">${chips.join('')}</div>`;
   if (ui.menu && canEdit) {

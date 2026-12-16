@@ -7,12 +7,18 @@
 // 창은 상단 [+ 추가]와 같은 것(topbar-actions.js의 KPTUQuickWrite)이고 저장 길도 그대로다. 앱은 토큰·글을 보지 않는다.
 // WIDGET-여러개 ②: 이번 주 위젯 줄은 달력의 그 날(?view=calendar&day=YYYY-MM-DD 또는 다리 'day:open:YYYY-MM-DD').
 //   달력 화면의 기존 '그 날로 옮기기'(calendar-view.js showDay, 업무일지 [달력 ›]와 같은 길)를 쓴다.
+// REC-말로남기기(요청 4213): 폰 받아쓰기 창이 돌려준 글('voice:text:<JSON>'·'voice:miss'·'voice:none', 위젯 [말]·아이콘 꾹 바로가기·홈 [말])도
+//   같은 다리로 온다. 작업공간이 준비되면 '말로 남기기' 창(voice-write.js receiveVoice)에 넘긴다. 글은 메모리에만(주소·기기 저장 없음).
 // APP-위젯다시: 텔레그램 위젯은 지웠다(그 방 열기 길 tg_room·tg:open도 함께 지움).
 const BRIDGE = 'KPTUAppShell';
 const KINDS = ['task', 'note'];
 const OPEN = /^write:open:([a-z]{1,16})$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_OPEN = /^day:open:(\d{4}-\d{2}-\d{2})$/;
+const VOICE = /^voice:(?:text:|miss$|none$)/;
+
+/** 받아쓰기 다리 글인지(모양만 본다 — 내용 검사는 voice-model.mjs bridgeVoice). */
+export const isVoiceMessage = data => typeof data === 'string' && VOICE.test(data);
 
 /** 허용된 종류만 돌려준다. */
 export function writeKind(value) {
@@ -54,6 +60,14 @@ export function startWidgetWrite(win = window, {wait = sleep, tries = 100} = {})
     } catch { /* 창을 열지 못하면 [+ 추가]의 안내 줄이 알린다. */ }
     finally { busy = false; }
   }
+  async function openVoice(data) {
+    try {
+      for (let i = 0; i < tries && win.__KPTU_TEAM_READY_STATE__ !== 'workspace'; i++) await wait(100);
+      if (win.__KPTU_TEAM_READY_STATE__ !== 'workspace') return;
+      const m = await import('./voice-write.js');
+      await m.receiveVoice(data);
+    } catch { /* 창을 못 열면 받은 글은 버린다(기기에 남기지 않음). */ }
+  }
   async function openDay(day) {
     try {
       for (let i = 0; i < tries && win.__KPTU_TEAM_READY_STATE__ !== 'workspace'; i++) await wait(100);
@@ -82,6 +96,7 @@ export function startWidgetWrite(win = window, {wait = sleep, tries = 100} = {})
   const bridge = win[BRIDGE];
   if (bridge && typeof bridge.postMessage === 'function' && typeof bridge.addEventListener === 'function') {
     bridge.addEventListener('message', event => {
+      if (isVoiceMessage(event?.data)) { void openVoice(event.data); return; }
       const kind = bridgeKind(event?.data); if (kind) { void open(kind); return; }
       const day = bridgeDay(event?.data); if (day) void openDay(day);
     });

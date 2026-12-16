@@ -1,10 +1,12 @@
 // JOURNAL-일기 1차: diary rows are app_notes with kind=diary, one per day (journal_day, unique per workspace),
-// read and written through the existing owner-RLS REST paths. ai_export_allowed=false is always sent (the database
-// requires it, app_notes_diary_private_check). Photos go through the existing basket-files upload with note_id, one at a
+// read and written through the existing owner-RLS REST paths. DAY-합치기(2026-12-12 사용자 결정 "하루 기록도 AI 재료로 써도 된다"):
+// a new diary is AI material like any record (ai_export_allowed=true; the 'AI에 보내지 않음' check was removed by migration
+// 20261213010000_diary_ai_open). It is also the one source of the home's '오늘 한 일' lines (journal-data.js). Photos go through the existing basket-files upload with note_id, one at a
 // time, and are shown through its owner-only photo view (GET ?action=photo). No browser storage, no new save path.
 import {seoulDateKey} from './meeting-time.js';
 import {asPicture} from './picture-file.mjs';
 import {uploadBasketFile, driveFileUrl} from './basket-upload.js';
+import {trackUpload} from './upload-progress.js';
 import {holdPhotoMaker, forgetPhotoBlob, localImageBlob} from './photo-share.js';
 import {slotBox, slotLoading, slotShown, slotFailed, slotPreview, slotTiming} from './img-slot.js';
 import {diaryDocToStore, diaryDocError, docPhotoIds} from './diary-doc.mjs';
@@ -12,7 +14,10 @@ import {withMark, withOrigins} from './diary-list-model.mjs';
 
 export const DIARY_MAX_PHOTOS = 20;
 export const DIARY_TEXT_MAX = 20000;
-export const DIARY_PHOTO_EDGE = 2048;
+// PHOTOSPEED(요청 4379 ③): 하루 기록 사진은 긴 변 1280px·JPEG 품질 0.82로 줄여 올린다(전에는 2048px·0.86 — 올리는 바이트가 약 1/3).
+// 서버 축소 그림(basket-files photo, 작은 그림·큰 그림 1600px)보다 작거나 같은 크기라 화면에 보이는 그림은 거의 같다.
+export const DIARY_PHOTO_EDGE = 1280;
+export const DIARY_PHOTO_QUALITY = 0.82;
 export const DIARY_COMMENT_MAX = 200;
 // app_notes_raw_text_check needs text or an attachment. A photo-only day is created with this one space, and the
 // space is cleared again as soon as its first photo is attached (or the empty row is removed if none could be).
@@ -41,6 +46,15 @@ export const bodyPhotoIds = row => {
 };
 export const diaryPhotos = row => { const body = bodyPhotoIds(row); return imageFiles(row).filter(file => !body.has(file.drive_file_id)); };
 export const diaryBodyPhotos = row => { const body = bodyPhotoIds(row); return imageFiles(row).filter(file => body.has(file.drive_file_id)); };
+// DAYTHUMB(요청 4376): 하루를 사진 하나로 보이는 곳(달력 칸·목록 줄·그날 미리보기)의 대표 사진은 이 한 곳에서 고른다.
+// 사진 칸 첫 장 → 없으면 글 속 사진 첫 장 → 없으면 그날 원드라이브 첫 장(odItems: 달 단위로 이미 읽은 그날 목록, 새 호출 없음).
+// 돌려주는 key는 칸 다시 그리기 서명·사진 칸 옮겨 쓰기에 쓴다.
+export const diaryCover = (row, odItems = []) => {
+  const file = diaryPhotos(row)[0] || diaryBodyPhotos(row)[0];
+  if (file) return {kind:'row', row, file, key:`${row.id}:${file.drive_file_id}`};
+  const od = Array.isArray(odItems) ? odItems[0] : null;
+  return od ? {kind:'od', item:od, key:`od:${od.id}`} : null;
+};
 // metadata with body_photos set to the text photos of doc that are on the row (other keys kept; removed when none).
 function withBody(metadata, doc, attachments) {
   const on = new Set((attachments || []).map(file => file?.drive_file_id).filter(Boolean));
@@ -178,7 +192,7 @@ export async function createDiary({day, text = '', doc = null}, rt = window.KPTU
   const bad = diaryDocError(form); if (bad) throw new Error(bad);
   const workspace_id = workspace(rt);
   try {
-    return one(await rt.api('/rest/v1/app_notes', {method:'POST', prefer:'return=representation', body:{workspace_id, kind:'diary', journal_day:checkDay(day), raw_text:text.trim() ? text : HOLD_TEXT, ...(form ? {doc:form} : {}), ai_export_allowed:false}}));
+    return one(await rt.api('/rest/v1/app_notes', {method:'POST', prefer:'return=representation', body:{workspace_id, kind:'diary', journal_day:checkDay(day), raw_text:text.trim() ? text : HOLD_TEXT, ...(form ? {doc:form} : {}), ai_export_allowed:true}}));
   } catch (error) {
     if (error?.status === 409) throw Object.assign(new Error('이 날 하루 기록이 이미 있어요. 수정으로 열게요.'), {code:'diary_exists'});
     throw error;
@@ -262,9 +276,9 @@ export async function dropEmptyDiary(row, rt = window.KPTURuntime) {
   await rt.api(`${base(rt)}&id=eq.${encode(row.id)}&attachments=eq.%5B%5D`, {method:'DELETE', prefer:'return=representation'});
 }
 
-// J3: shrink to a 2048px long edge JPEG on the phone before upload. A JPEG already within the edge is sent as is.
+// J3: shrink to a DIARY_PHOTO_EDGE (1280px) long edge JPEG on the phone before upload. A JPEG already within the edge is sent as is.
 // redraw: always draw again, even a small JPEG (share photos: the new JPEG carries no EXIF, so no location goes out).
-export async function shrinkPhoto(file, {edge = DIARY_PHOTO_EDGE, quality = 0.86, redraw = false} = {}) {
+export async function shrinkPhoto(file, {edge = DIARY_PHOTO_EDGE, quality = DIARY_PHOTO_QUALITY, redraw = false} = {}) {
   const name0 = file?.name;
   if (!file?.size) throw new Error('빈 파일은 올릴 수 없어요.');
   file = await asPicture(file);
@@ -296,35 +310,55 @@ const uploadText = error => {
 // One photo onto the day's row. photo: the shrunk photo (or a promise of it — the next photos are shrunk while one is being sent).
 // source: the picked photo (the upload display's key). job: a display made before (S52-21: shown from the moment its turn starts,
 // shrinking included). Returns the row's attachments after the save and the new one.
-// basket-files saves a note's attachments only while they are still what it read (compare-and-swap), so photos of one day go up one
-// request at a time: two at once would make the later one fail (note_changed) after its bytes were sent.
-export async function uploadDiaryPhoto(row, photo, {rt = window.KPTURuntime, isCurrent = () => true, source = null, job = null, request = uploadBasketFile} = {}) {
+// basket-files saves a note's attachments compare-and-swap; since 요청 3669 it re-reads and appends again when another upload of the
+// same note saved first, and answers `added` (this request's file ids). The new one is taken from `added` (several at once stay right),
+// and only an old answer without it falls back to comparing the lists.
+// ownEnd(MEALFIX4): 부른 곳이 끝·실패를 스스로 알린다 — 하단 한 줄에 'n개 올림'을 더하지 않는다(올리는 중 표시는 그대로). 원인: job 없이 부르면 basket-files 올리기가 끝 알림 개수(dock.done)를 올렸다.
+export async function uploadDiaryPhoto(row, photo, {rt = window.KPTURuntime, isCurrent = () => true, source = null, job = null, request = uploadBasketFile, ownEnd = false} = {}) {
   const file = await photo;
+  if (ownEnd && !job) job = trackUpload({file: source || file, name: (source || file)?.name, size: file?.size, ownEnd: true});
   const fd = new FormData(); fd.append('file', file); fd.append('note_id', row.id);
+  // TODAYPHOTO(요청 4377): 원본의 찍은 때(EXIF·파일 시각, 모르면 안 보냄)를 첨부 칸 taken_at으로 남긴다 — 홈 '오늘 사진'이 옛 사진을 빼는 근거.
+  const taken = await import('./photo-taken-model.mjs').then(m => m.fileTakenAt(source || file)).catch(() => null);
+  if (taken) fd.append('taken_at', taken);
   const result = await request(fd, file, rt, null, isCurrent, {source: source || file, job});
   if (!result?.ok || result.note_id !== row.id || !Array.isArray(result.attachments)) throw Object.assign(new Error(), {code:'note_save_result_unknown'});
+  const mine = Array.isArray(result.added) ? result.added.find(id => typeof id === 'string' && id) : '';
+  if (mine) return {attachments:result.attachments, added:result.attachments.find(item => item?.drive_file_id === mine) || null};
   const had = new Set((row.attachments || []).map(item => item.drive_file_id));
   return {attachments:result.attachments, added:result.attachments.find(item => !had.has(item.drive_file_id)) || null};
 }
 export const diaryUploadText = error => error instanceof Error && error.message && !error.code && !error.status ? error.message : uploadText(error);
-// Photos one at a time onto the day's row (note → diary send). A failure stops the rest; photos already up stay on the row.
+// Photos onto the day's row (note → diary send). A failure stops the rest; photos already up stay on the row.
 // UI-올리기진행표시: 사진마다 올리는 중 표시(upload-progress.js)가 고른 사진(file)을 열쇠로 막대 + %를 그린다(보내는 것은 줄인 사진).
 // ✕로 취소한 사진은 건너뛰고 다음 사진을 이어서 올린다. uploaded = 올라간 사진의 고른 순서 번호(댓글을 그 사진에 붙이는 데 씀).
-export async function uploadDiaryPhotos(row, files, {rt = window.KPTURuntime, isCurrent = () => true, onProgress = () => {}, shrink = shrinkPhoto, request = uploadBasketFile} = {}) {
-  let attachments = row.attachments || [], done = 0;
+// PHOTOSPEED(요청 4379 ③): parallel(1~3, 기본 1 = 예전처럼 한 장씩) 장을 함께 보낸다(서버가 같은 노트 동시 저장을 다시 붙여 받는다, 요청 3669).
+// 결과(uploaded·addedIds)는 늘 고른 순서 번호로 돌려준다. 함께 보내면 하루 기록 안 첨부 차례는 끝난 차례가 된다(부르는 곳이 정한다).
+// onAdded(고른 순서 번호, 첨부 파일 id, 하루 기록 행 id): 한 장이 올라갈 때마다(사진 칸을 한 장씩 채우는 데 씀).
+export const DIARY_PARALLEL_MAX = 3;
+export async function uploadDiaryPhotos(row, files, {rt = window.KPTURuntime, isCurrent = () => true, onProgress = () => {}, shrink = shrinkPhoto, request = uploadBasketFile, ownEnd = false, parallel = 1, onAdded = () => {}} = {}) {
+  let attachments = row.attachments || [], done = 0, next = 0, stop = null;
   const uploaded = [], addedIds = {};
   if (attachments.length + files.length > DIARY_MAX_PHOTOS) throw new Error(`하루 기록 사진은 ${DIARY_MAX_PHOTOS}장까지예요.`);
-  for (const [index, file] of files.entries()) {
-    if (!isCurrent()) break;
-    onProgress({done, total:files.length, attachments});
-    try {
-      const sent = await uploadDiaryPhoto({...row, attachments}, shrink(file), {rt, isCurrent, source:file, request});
-      attachments = sent.attachments; done++; uploaded.push(index); if (sent.added) addedIds[index] = sent.added.drive_file_id;
-    } catch (error) {
-      if (error?.code === 'upload_cancelled') continue;
-      return {done, attachments, uploaded, addedIds, failed:file.name || `${done + 1}번째 사진`, message:diaryUploadText(error)};
+  const lanes = Math.max(1, Math.min(DIARY_PARALLEL_MAX, Number.isInteger(parallel) ? parallel : 1, files.length || 1));
+  const lane = async () => {
+    while (!stop && next < files.length && isCurrent()) {
+      const index = next++, file = files[index];
+      onProgress({done, total:files.length, attachments});
+      try {
+        const sent = await uploadDiaryPhoto({...row, attachments}, shrink(file), {rt, isCurrent, source:file, request, ownEnd});
+        if (lanes === 1 || sent.attachments.length >= attachments.length) attachments = sent.attachments; // 함께 보내면 늦게 온 답이 더 짧은 목록일 수 있다
+        done++; uploaded.push(index);
+        if (sent.added) { addedIds[index] = sent.added.drive_file_id; try { onAdded(index, sent.added.drive_file_id, row.id); } catch { /* 알림 쪽 실패가 올리기를 막지 않게 */ } }
+      } catch (error) {
+        if (error?.code === 'upload_cancelled') continue;
+        if (!stop || index < stop.index) stop = {index, failed:file.name || `${index + 1}번째 사진`, message:diaryUploadText(error)};
+      }
     }
-  }
+  };
+  await Promise.all(Array.from({length:lanes}, lane));
+  uploaded.sort((a, b) => a - b);
+  if (stop) return {done, attachments, uploaded, addedIds, failed:stop.failed, message:stop.message};
   onProgress({done, total:files.length, attachments});
   return {done, attachments, uploaded, addedIds};
 }
@@ -424,11 +458,11 @@ export function takeRequestedWrite(day, rt = window.KPTURuntime) { const value =
 export async function diaryDayPreview(day, {rt = window.KPTURuntime} = {}) {
   const row = await readDiaryDay(day, rt);
   if (!row) return null;
-  const photos = diaryPhotos(row), text = diaryText(row);
+  const photos = diaryPhotos(row), text = diaryText(row), cover = diaryCover(row);
   const button = document.createElement('button');
   button.type = 'button'; button.className = 'diary-day-preview'; button.dataset.diaryPreview = day;
   button.setAttribute('aria-label', `이 날 하루 기록 보기${photos.length ? `, 사진 ${photos.length}장` : ''}`);
-  if (photos[0]) button.append(photoElement(row, photos[0], 'small', {label:'하루 기록 첫 사진', rt, link:false, retry:false}));
+  if (cover) button.append(photoElement(row, cover.file, 'small', {label:'하루 기록 첫 사진', rt, link:false, retry:false}));
   const body = document.createElement('span'); body.className = 'diary-day-preview-text';
   const title = document.createElement('b'); title.textContent = '하루 기록';
   const line = document.createElement('span'); line.textContent = text ? [...text.replace(/\s+/g, ' ').trim()].slice(0, 60).join('') : `사진 ${photos.length}장`;

@@ -94,3 +94,24 @@ test('project: an open summary draft asks before closing, and disconnect waits f
  await row.getByRole('button',{name:'기록 메뉴',exact:true}).click();await menu.getByRole('button',{name:'삭제',exact:true}).click();
  expect((await writes(page)).filter(w=>w.table==='app_record_links')).toEqual([]);await expect(row).toHaveCount(1);
 });
+
+// ORGDATE(요청 #4395): 연결 기록 [수정]에 날짜 칸 — 바꿔 저장하면 원문 노트 날짜 칸 하나만 고치고, 다시 열어도 바뀐 날짜이며 목록 순서가 따라 바뀐다.
+for(const kind of ['organization','project'])for(const width of [412,1280])test(`${kind} ${width}: 수정에서 날짜를 바꿔 저장하면 다시 열어도 그 날짜이고 순서가 바뀐다`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ const {errors,host,ids,menu}=await ready(page,kind),row=host.locator(`[data-basket-link="${ids.link}"]`);
+ const input=await openEditor(page,row,menu,width),day=row.locator('[data-link-summary-day]');
+ await expect(day).toHaveValue('2026-10-11');
+ await day.fill('2026-12-14');await input.press('Control+Enter');
+ await expect(row.locator('[data-link-summary-form]')).toHaveCount(0);
+ await expect(host.locator(`[data-basket-link="${ids.link}"] time`)).toContainText('12.14');
+ const w=await writes(page);
+ expect(w.map(x=>x.table)).toEqual(['app_notes','app_basket_update_link_summary']);
+ expect(w[0].body).toEqual({occurred_at:'2026-12-14T03:00:00.000Z'});
+ // 순서: 가장 새 날짜가 맨 위.
+ expect(await host.locator('[data-basket-link]').first().getAttribute('data-basket-link')).toBe(ids.link);
+ // 다시 열어도 바뀐 날짜.
+ const again=await openEditor(page,host.locator(`[data-basket-link="${ids.link}"]`),menu,width);void again;
+ await expect(host.locator(`[data-basket-link="${ids.link}"] [data-link-summary-day]`)).toHaveValue('2026-12-14');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0);
+ expect(errors).toEqual([]);
+});

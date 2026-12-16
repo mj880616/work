@@ -14,7 +14,7 @@ test('폴더 그림: 닫힌/열린 그림 하나, 색을 고른 폴더만 data-f
   assert.doesNotMatch(ftIconHtml(), /[▸▾›]|\u{1F4C1}|\u{1F4C2}/u);
 });
 
-test('폴더 줄: 맨 위 단계 ft-top·하위 ft-sub, 들여쓰기 4단까지, 이름 + 회색 개수 + ⋯, 빈 폴더는 늘 닫힌 그림, 꺼 둔 폴더는 끔', () => {
+test('폴더 줄: 맨 위 단계 ft-top·하위 ft-sub, 들여쓰기는 깊이만큼(자르지 않음), 이름 + 회색 개수 + ⋯, 빈 폴더는 늘 닫힌 그림, 꺼 둔 폴더는 끔', () => {
   const top = ftFolderRowHtml({name: '<가>', count: 8, countLabel: '노트 8개', depth: 0, open: true, rowAttrs: {'data-x': 'a'}, mainAttrs: {'data-open': 'a'}, more: {attrs: {'data-more': 'a'}, label: '가 메뉴'}});
   assert.match(top, /class="ft-row ft-folder ft-top ft-open"/);
   assert.match(top, /style="--ft-depth:0"/);
@@ -23,7 +23,7 @@ test('폴더 줄: 맨 위 단계 ft-top·하위 ft-sub, 들여쓰기 4단까지,
   assert.match(top, /aria-expanded="true"/);
   assert.match(top, /<button type="button" class="ft-btn ft-dots" data-more="a" aria-label="가 메뉴" aria-haspopup="true" aria-expanded="false"><span class="more-dots"/);
   const sub = ftFolderRowHtml({name: '나', depth: 9, open: true, hasContent: false});
-  assert.match(sub, /ft-sub/); assert.match(sub, /--ft-depth:4/);
+  assert.match(sub, /ft-sub/); assert.match(sub, /--ft-depth:9/);
   assert.match(sub, /data-ft-shape="closed"/, '안이 빈 폴더는 펼쳐도 닫힌 그림');
   assert.doesNotMatch(sub, /aria-expanded/);
   assert.doesNotMatch(sub, /ft-dots/, '메뉴를 주지 않으면 ⋯ 없음');

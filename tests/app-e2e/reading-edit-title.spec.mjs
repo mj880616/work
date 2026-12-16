@@ -3,6 +3,7 @@ import { openRowMenuOn } from './helpers/finger.mjs'; // PCM5: 넓은 화면·�
 import { openHome } from './helpers/home-entry.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { openParts } from './helpers/now-detail-parts.mjs';
 // S69 READ-제목하나·READ-첨부본문·저장한 글 [수정](명진 11/24 "제목이 점점 힘들어지는.. 이건데 목록에서 이상한 제목이 보임" ·
 // "그리고 목록에서 ... 안에 수정 버튼도 있어야"):
 // ① 제목의 주인 하나: News에서 온 줄의 기사를 사람이 고쳤으면(손으로 넣은 기사) 목록도 그 제목 — 사본을 서버에서 맞춘다(글 보기와 같은 제목).
@@ -201,6 +202,8 @@ for (const width of [412, 1280]) {
     await form.locator('[data-nd-hand-cancel]').click();
     await expect(form).toHaveCount(0);
     // 짧은 손 본문: 요약을 만들지 않고 한 줄, 시사점 칸 없음. 원문 칸은 '본문을 못 가져왔어요 · [원문 다시 가져오기] · 원래 사이트'.
+    // A29: 요약 칩을 눌러야 묻고, 짧은 손 본문이면 칩 줄이 사라지고 한 줄이 보인다.
+    await openParts(nd(page), 'summary');
     await expect(nd(page).locator('[data-nd-short-sum]')).toHaveText('본문이 짧아 요약하지 않았어요');
     await expect(nd(page).locator('[data-nd-implications]')).toBeHidden();
     const why = nd(page).locator('[data-nd-short]');
@@ -210,6 +213,7 @@ for (const width of [412, 1280]) {
     await expect.poll(() => s.opens.some(o => o.id === N1 && o.again === true)).toBe(true);
     await expect(nd(page).locator('[data-nd-prose]')).toContainText('청년층 고용률이 하락하고');
     await expect(nd(page).locator('[data-nd-short]')).toHaveCount(0);
+    await openParts(nd(page), 'summary'); // A29: 본문이 생기면 칩이 다시 그려진다 — 눌러야 요약
     await expect(nd(page).locator('[data-nd-summary]')).toContainText('다시 가져온 본문으로 만든 가짜 요약.');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(errors).toEqual([]);
