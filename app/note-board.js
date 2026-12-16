@@ -381,6 +381,12 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     needFit = !w || !h; // 아직 화면에 안 보이면(크기 0) 보일 때 맞춘다
     setView(fitView(rects, w, h, 24, 1, FIT_MIN));
   }
+  // [맞추기]: 상자 목록을 아직 읽는 중이면(보드를 연 직후) 카드만 보고 맞추게 되어 늦게 온 상자가 판 밖(폰은 머리 줄 밑)에 남는다 —
+  // 지금 맞추고, 다 읽은 뒤 한 번 더 맞춘다(넣기 단추의 afterLoad와 같은 기다림, FIXE-4566).
+  function fitWhenLoaded() {
+    fitBoard();
+    if (!mapReady()) void afterLoad(mapReady).then(go => { if (go) fitBoard(); });
+  }
   // 비율 글자(가운데) → 80~120% 목록. 고르면 화면 가운데를 그대로 둔 채 그 배율.
   const zoomTo = z => { const {w, h} = size(); setView(zoomAt(view, z, w / 2, h / 2)); };
   const pct = bindZoomPct(box.querySelector('[data-nb-zoom-pct]'), {levels:BOARD_ZOOMS, now:() => view.z * 100, choose:v => zoomTo(v / 100), label:'보드 비율'});
@@ -2280,7 +2286,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   box.addEventListener('click', e => {
     if (afterClick) { const run = afterClick.run; afterClick = null; run(); return; }
     const z = e.target.closest?.('[data-nb-zoom]'); if (z && !z.disabled) { zoomBy(Number(z.dataset.nbZoom)); return; }
-    if (e.target.closest?.('[data-nb-fit]')) { fitBoard(); return; }
+    if (e.target.closest?.('[data-nb-fit]')) { fitWhenLoaded(); return; }
     if (e.target.closest?.('[data-nb-full]')) { if (full) exitFull(); else enterFull(); return; }
     if (e.target.closest?.('[data-nb-side-toggle]')) { toggleSide(); return; }
     if (e.target.closest?.('[data-nb-sel-copy]')) { copyByButton(); return; }
