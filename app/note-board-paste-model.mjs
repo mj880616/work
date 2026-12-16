@@ -66,7 +66,7 @@ export function copyBoxes({ids = [], cards = [], links = [], lineIds = [], tree,
     const t = byId.get(id); index.set(id, items.length);
     const r = p === null ? rectOf(id) : null;
     items.push({p, ...(pc === null ? {} : {pc}), body:t.body, ...pick(t, CLIP_KEYS), ...(p === null ? {x:at(r?.x ?? t.x), y:at(r?.y ?? t.y), side:null, ord:0, pinned:false} : {x:at(t.x), y:at(t.y)})});
-    lines.push(t.body);
+    if (t.body) lines.push(t.body); // 빈 상자는 보통 글자 복사에서 뺀다
     for (const k of childrenOf(tree, id)) if (ok(k.id) && !index.has(k.id) && items.length < TEXT_LIMIT) add(k.id, index.get(id));
   };
   for (const c of cardList) lines.push(cardTitle(c.id) || '');
@@ -113,7 +113,7 @@ export function readClip(raw) {
     const pc = row.pc === null || row.pc === undefined ? null : row.pc;
     if (pc !== null && !(p === null && Number.isInteger(pc) && pc >= 0 && pc < cards.length)) return null; // 카드 부모는 뿌리만, 실린 카드 번호만
     let body;
-    if (row.kind === 'shape' && row.body === '') body = '';
+    if (row.body === '') body = ''; // 빈 상자(도형·자리 잡기 상자)도 그대로 복사
     else { try { body = validateText(row.body); } catch { return null; } if (!body) return null; }
     const n = nodeShape({id:`c${i}`, board_id:'c', body, x:at(row.x), y:at(row.y)}, {...row, parent_id:p === null ? null : `c${p}`, parent_note:null, parent_card:false});
     items.push({p, ...(pc === null ? {} : {pc}), body, x:n.x, y:n.y, ...pick(n, CLIP_KEYS)});
