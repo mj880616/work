@@ -293,12 +293,12 @@ body.kptu-mobile-keyboard #basketView .basket-approval-footer { position:static;
 /* BOARD-세로막대(요청 #3642 머리줄 B 나안, 승인 시안 docs/design/approved/board-tools-vertical.md): 넣기 단추(상자·글자·도형·선·사진·파일·노트)는
    판 왼쪽 위에 떠 있는 얇은 세로 막대(.nb-rail), 보기 단추(크기·맞추기·전체 화면)는 오른쪽 위 한 줄(.nb-view). 둘 다 화면 기준 제자리, 카드보다 위.
    세로 막대 단추는 정사각(--ds-compact-height-sm), 누르는 자리는 막대 바깥 좌우로만 넓힌다(위아래 이웃 단추와 겹치지 않게). */
-#appView #basketView .nb-tools.nb-rail { left:8px; right:auto; top:8px; flex-direction:column; height:auto; padding:1px 0; }
-#appView #basketView .nb-rail button { display:inline-flex; align-items:center; justify-content:center; width:var(--ds-compact-height-sm,28px); min-width:0; height:var(--ds-compact-height-sm,28px); padding:0; }
+#appView #basketView .nb-tools.nb-rail { left:8px; right:auto; top:8px; flex-direction:column; width:calc(var(--ds-compact-height-sm,28px) + 2 * var(--ds-line-width,1px)); height:auto; padding:1px 0; }
+#appView #basketView .nb-rail button { display:inline-flex; align-items:center; justify-content:center; flex:0 0 var(--ds-compact-height-sm,28px); width:var(--ds-compact-height-sm,28px); min-width:0; padding:0; } /* 세로 줄이라 높이는 flex 기준 길이로 */
 #appView #basketView .nb-rail button + button { border-left:0; border-top:var(--ds-line-width,1px) solid var(--kptu-border); }
-#appView #basketView .nb-rail button::after { inset:0 -8px; width:auto; height:auto; min-height:0; min-width:0; transform:none; }
+#appView #basketView .nb-rail button::after { inset:0 -8px; width:auto; max-height:100%; min-width:0; transform:none; } /* 공용 누르는 높이 44px를 단추 높이로 줄임 */
 #appView #basketView .nb-rail button:first-child::after, #appView #basketView .nb-rail button:last-child::after { left:-8px; right:-8px; }
-#appView #basketView .nb-rail [data-nb-insert-open][aria-expanded="true"] { background:var(--ds-select-bg); color:var(--ds-select-ink); }
+#appView #basketView .nb-rail [data-nb-insert-open][aria-expanded="true"] { color:var(--kptu-primary); } /* 펼친 줄이 열린 단추 */
 #appView #basketView .nbw.nbw-full.nbw-side-open .nb-rail { left:calc(min(260px, 42vw) + 16px); }
 /* 고른 카드 줄(여러 장 고른 동안만, 판 왼쪽 위 — 도구 줄과 겹치지 않게). */
 .nb-selbar { position:relative; display:inline-flex; align-items:center; height:var(--ds-compact-height,32px); box-sizing:border-box; padding:0 0 0 10px; border:var(--ds-line-width,1px) solid var(--ds-select-line,var(--kptu-border)); border-radius:var(--ds-radius-control,8px); background:var(--kptu-surface); box-shadow:var(--kptu-shadow-float,none); font-size:var(--ds-text-meta,12px); color:var(--kptu-ink); }

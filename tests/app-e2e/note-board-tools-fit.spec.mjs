@@ -41,7 +41,10 @@ const measure = (page, sel) => page.evaluate(sel => {
     const range = document.createRange(); range.selectNodeContents(btn);
     const text = range.getBoundingClientRect(), own = rect(btn), after = getComputedStyle(btn, '::after');
     const cx = (own.l + own.r) / 2, cy = (own.t + own.b) / 2;
-    return { label: btn.getAttribute('aria-label') || btn.textContent.trim(), own, text: { l: text.left, r: text.right, t: text.top, b: text.bottom },
+    // 위·아래 끝 1px 안쪽과 바깥 오른쪽 6px(누르는 자리)를 누르면 이 단추가 받는가 — 누르는 자리가 이웃 단추를 덮지 않는지 실제 자리로 본다.
+    const at = (x, y) => document.elementFromPoint(x, y)?.closest('button') === btn;
+    const edges = { top: at(cx, own.t + 1), bottom: at(cx, own.b - 1), outR: at(own.r + 6, cy) }; // 왼쪽 바깥은 판 가장자리(PC는 옆 칸 크기 손잡이)라 오른쪽만
+    return { label: btn.getAttribute('aria-label') || btn.textContent.trim(), own, edges, text: { l: text.left, r: text.right, t: text.top, b: text.bottom },
       hit: { l: own.l + parseFloat(after.left), r: own.r - parseFloat(after.right), h: parseFloat(after.height) }, top: document.elementFromPoint(cx, cy)?.closest('button') === btn,
       wraps: text.height > own.h };
   });
@@ -82,7 +85,7 @@ for (const width of [390, 412, 884, 1280]) {
         // 세로: 아래 단추와 사각형 교차 0, 누르는 자리는 막대 바깥 좌우로 넓어 44px 이상, 위아래로는 넓히지 않는다(이웃과 안 겹침).
         expect(b.own.b).toBeLessThanOrEqual(next.own.t + 0.5);
         expect(b.hit.r - b.hit.l).toBeGreaterThanOrEqual(44);
-        expect(b.hit.h).toBeLessThanOrEqual(b.own.h + 0.5);
+        expect(b.edges, `${b.label} 위·아래 끝은 이 단추, 막대 바깥 오른쪽도 이 단추`).toEqual({ top: true, bottom: true, outR: true });
         expect(Math.abs(b.own.w - b.own.h)).toBeLessThanOrEqual(1); // 정사각
       } else {
         expect(b.own.r).toBeLessThanOrEqual(next.own.l + 0.5);
