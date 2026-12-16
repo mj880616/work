@@ -6,6 +6,7 @@
 // - 보낸 글: app_tg_sends·app_tg_send_items를 주인 읽기 정책으로 읽기만(최근 20건). 보내기는 Claude 대화에서만 한다.
 // - 상태를 받은 뒤 한 번에 그린다(RC5-01). 다시 그리기가 입력 중인 칸 값·초점을 빼앗지 않게 입력칸은 단계가 바뀔 때만 새로 그린다.
 import {tgState, summaryText, phoneValue, codeValue, errorText, sendLine} from './tg-send-model.mjs';
+import {myFeatures} from './my-features.js';
 import {formatSeoulTime} from './meeting-time.js';
 import {waitHtml, failHtml} from './wait-state.js';
 import {askConfirm} from './small-notice.js';
@@ -172,7 +173,9 @@ export function mountTgSendSettings(host, {rt = window.KPTURuntime, onSummary} =
     if (loading) return loading;
     loading = (async () => {
       try {
-        const check = await rt.api(CHECK, {method: 'POST', body: {}, singleFlight: false});
+        // 서버 허용 표에 tg_send가 없는 계정은 아무것도 묻지 않는다. 있으면 화면 확인(읽기 전용 함수라 GET)을 받은 뒤에만 상태를 묻는다.
+        const list = await myFeatures(rt).catch(() => []);
+        const check = list.includes('tg_send') ? await rt.api(CHECK, {singleFlight: false}) : null;
         state = check && check.allowed === true ? tgState(await call('status')) : null;
       } catch { state = null; } // 허용 안 됨·함수 배포 전·읽기 실패 → 첫 화면 줄 없음
       loaded = true;

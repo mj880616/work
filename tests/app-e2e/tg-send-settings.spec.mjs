@@ -3,7 +3,7 @@
 // - 상태(tg-send status)를 받은 뒤 한 번에 그린다(RC5-01): 줄이 생긴 뒤 바뀌지 않는다.
 // - 단계: 전화번호 → [코드 받기] → 코드 → [연결] → (2단계면) 비밀번호 → [연결] → 연결됨. [연결 끊기]는 확인 뒤.
 //   코드 칸 inputmode=numeric·autocomplete=one-time-code, 비밀번호 칸 type=password·autocomplete=off. 보낸 코드·비밀번호는 칸에 남지 않고
-//   주소·기기 저장(localStorage·sessionStorage)에도 없다.
+//   주소·브라우저 저장 상태(Playwright storageState)에도 없다.
 // - 보낸 글: 주인 읽기 표 두 개를 읽기만(글 앞부분·사람마다 결과).
 // 네트워크 없음(지어낸 서버·지어낸 번호).
 import { appOrigin } from './helpers/test-origin.mjs';
@@ -21,7 +21,7 @@ const ITEMS = [
 ];
 
 async function boot(page, {allowed = true, status = 'off', ready = true, needPassword = false, jobs = JOBS} = {}) {
-  const state = {calls: [], errors: [], current: status};
+  const state = {calls: [], checks: [], errors: [], current: status};
   page.on('pageerror', e => state.errors.push(e.message));
   await page.route(SB, async route => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname, method = req.method();
@@ -29,7 +29,7 @@ async function boot(page, {allowed = true, status = 'off', ready = true, needPas
     if (path === '/auth/v1/token') data = {access_token: 'qa', refresh_token: 'qa-refresh', expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, user};
     else if (path === '/auth/v1/user') data = user;
     else if (path === '/rest/v1/rpc/app_my_features') data = allowed ? ['tg_send'] : [];
-    else if (path === '/rest/v1/rpc/app_tg_send_login_check') data = {allowed};
+    else if (path === '/rest/v1/rpc/app_tg_send_login_check') { state.checks.push(method); data = {allowed}; }
     else if (path === '/functions/v1/tg-send' && method === 'POST') {
       const action = url.searchParams.get('action'), body = JSON.parse(req.postData() || '{}');
       state.calls.push({action, body});
@@ -72,6 +72,7 @@ test('허용 안 된 계정: 첫 화면 줄도 장도 없고, 상태를 묻지�
   await page.waitForTimeout(300);
   await expect(row(page)).toHaveCount(0);
   expect(state.calls).toEqual([]);
+  expect(state.checks).toEqual([]); // 허용 표에 없으면 화면 확인도 묻지 않는다
   expect(state.errors).toEqual([]);
 });
 
@@ -107,9 +108,10 @@ for (const width of [412, 1280]) test(`연결하기: 번호 → 코드 → 2단�
   await page.locator('#profileView [data-ps-page="tgsend"]').screenshot({path: `${SHOTS}/connected-${width}.png`});
   expect(state.calls.map(c => c.action)).toEqual(['status', 'login-start', 'login-code', 'login-code', 'login-password']);
   expect(state.calls[1].body).toEqual({phone: '+821000000000'});
+  expect(state.checks).toEqual(['GET']); // 화면 확인은 읽기(GET) 한 번
   expect(state.calls[4].body).toEqual({password: PASSWORD});
-  // 주소·기기 저장 어디에도 번호·코드·비밀번호가 없다.
-  const kept = await page.evaluate(() => location.href + JSON.stringify({...localStorage}) + JSON.stringify({...sessionStorage}));
+  // 주소·브라우저 저장 상태 어디에도 번호·코드·비밀번호가 없다.
+  const kept = page.url() + JSON.stringify(await page.context().storageState());
   for (const secret of ['821000000000', CODE, PASSWORD]) expect(kept.includes(secret)).toBe(false);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   expect(state.errors).toEqual([]);
