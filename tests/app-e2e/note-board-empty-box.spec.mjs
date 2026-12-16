@@ -24,6 +24,9 @@ test('PC: 빈 새 상자 → 칸 밖 누름 = 빈 글로 저장·점선으로 �
   // 저장 답이 오면 임시 칸이 저장된 칸으로 바뀌어 다시 그려진다 — 다 그려진 칸에서 잰다.
   await expect.poll(() => empty.evaluate(el => (el.isConnected ? getComputedStyle(el).borderTopStyle : ''))).toBe('dashed');
   await expect(empty.locator('.nb-tx')).toHaveAttribute('aria-label', '빈 상자');
+  // 저장 답으로 임시 칸(nb-pending)이 서버 id 칸으로 바뀐 뒤에 초점을 준다 — 그 전에 주면 바뀌어 다시 그려질 때 초점이 사라져 F2가 헛돈다(merge 줄 1/20 실패).
+  await expect(empty).toHaveAttribute('data-nb-text', /^T\d+$/);
+  await expect(empty).not.toHaveClass(/nb-pending/);
   // 빈 상자에 글 쓰기(F2) → 글로 저장, 점선 사라짐
   await empty.locator('.nb-tx').focus();
   await page.keyboard.press('F2');
