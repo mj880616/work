@@ -60,6 +60,14 @@ fun interface WidgetHttp {
      */
     @Throws(IOException::class)
     fun download(request: WidgetRequest, max: Long): WidgetBytes = throw IOException("download")
+
+    /**
+     * APP-뒤에서올리기 ②(요청 #4226 ②, BackPut.kt): 클라우드 이어 올리기 주소에 파일 [start, end) 구간 한 조각을 PUT(Content-Range).
+     * 로그인 머리글·apikey는 싣지 않는다(토큰 없이 조각을 받는 주소). 주소 규칙은 부른 곳이 BackPutRules.isUploadUrl로 먼저 본다.
+     * 기본은 막힘(위젯 읽기·시험의 가짜 도구는 올리기를 하지 않는다). OkHttpWidgetHttp가 채운다.
+     */
+    @Throws(IOException::class)
+    fun put(url: String, file: File, start: Long, end: Long, total: Long): WidgetResponse = throw IOException("put")
 }
 
 /**
@@ -128,6 +136,44 @@ class OkHttpWidgetHttp(
         }
     }
 
+    override fun put(url: String, file: File, start: Long, end: Long, total: Long): WidgetResponse {
+        if (start < 0 || end <= start || end > total || !url.startsWith("https://")) throw IOException("range")
+        val len = end - start
+        val body = object : RequestBody() {
+            override fun contentType() = OCTET
+            override fun contentLength() = len
+            // 보내기 시작한 뒤의 연결 오류에서 OkHttp가 같은 조각을 저절로 다시 보내지 않는다(다시 보낼지는 BackPutRules가 정함).
+            override fun isOneShot() = true
+            override fun writeTo(sink: BufferedSink) {
+                java.io.RandomAccessFile(file, "r").use { raf ->
+                    raf.seek(start)
+                    val buf = ByteArray(64 * 1024)
+                    var left = len
+                    while (left > 0) {
+                        val n = raf.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
+                        if (n < 0) throw IOException("short")
+                        sink.write(buf, 0, n)
+                        left -= n
+                    }
+                }
+            }
+        }
+        val req = Request.Builder().url(url).header("Content-Range", "bytes $start-${end - 1}/$total").put(body).build()
+        putClient.newCall(req).execute().use { res ->
+            val text = res.body?.string() ?: ""
+            return WidgetResponse(res.code, if (text.length > MAX_BODY) text.substring(0, MAX_BODY) else text)
+        }
+    }
+
+    /** 올리기 조각(5MB): 느린 폰 회선에서도 한 조각이 끝나게 넉넉히. 쿠키·캐시 없음, 넘김 따라가지 않음(client 설정 그대로). */
+    private val putClient: OkHttpClient by lazy {
+        client.newBuilder()
+            .writeTimeout(90, TimeUnit.SECONDS)
+            .readTimeout(90, TimeUnit.SECONDS)
+            .callTimeout(5, TimeUnit.MINUTES)
+            .build()
+    }
+
     /** 받기(조각 4MB): 서버가 클라우드에서 끌어오는 시간까지 넉넉히. 한 조각이 2분을 넘으면 끊고 그 자리부터 다시. */
     private val downClient: OkHttpClient by lazy {
         client.newBuilder()
@@ -176,6 +222,7 @@ class OkHttpWidgetHttp(
 
     private companion object {
         val JSON = "application/json".toMediaType()
+        val OCTET = "application/octet-stream".toMediaType()
         const val MAX_BODY = 2_000_000
     }
 }

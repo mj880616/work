@@ -13,6 +13,11 @@
 //   up:down:{"mode","whole","confirm":true,"items":[{"source","id","size","dir","name"}…]} → up:ack(step down, id) / up:dseen:<묶음>
 //   / (앱 → 웹) up:djob:{"id","mode","total","done","failed","left","state","reason","first","kept","got","size","dirs"} · up:state의 downs:[…]
 //   넘기는 것은 클라우드 id·이름·크기·받을 폰 폴더뿐(바이트·토큰 없음). 받기는 앱이 위젯 세션으로 서버에서 직접 한다.
+// APP-뒤에서올리기 ②(요청 4226 ②): 같은 다리로 [파일] 이 폰 → 클라우드 올리기도 앱에 맡긴다(kinds에 'put'인 앱).
+//   up:put:{"mode","confirm":true,"items":[{"path","size","source","to","big"?}…]} → up:ack(step put, id) / up:pseen:<묶음>
+//   / (앱 → 웹) up:pjob:{"id","mode","total","done","failed","left","state","reason","first","sent","size","sids","moved","dirs"} · up:state의 puts:[…]
+//   넘기는 것은 이 폰 파일 경로·크기·받을 클라우드 폴더 id뿐(바이트·토큰·이어 올리기 주소 없음). 올리기는 앱이 위젯 세션으로 서버 입구(cloud-files)를 부르고 클라우드에 직접 보낸다.
+//   sids = 앱이 올리는 중인 서버 작업표 줄 id(화면이 '이 탭이 쥐지 않은 멈춘 줄'로 보고 끝내지 않게), moved = 옮기기에서 다 올린 폰 원본 경로(화면이 휴지통으로).
 import {word} from './brand/brand.mjs';
 const BRIDGE = 'KPTUAppShell';
 export const UP_HELLO_MS = 1500, UP_LOGIN_MS = 30000, UP_STEP_MS = 30000, UP_PART = 384 * 1024, UP_MAX = 20, UP_FILE_MAX = 100 * 1024 * 1024;
@@ -21,6 +26,8 @@ const BATCH = /^[A-Za-z0-9_-]{16,64}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const STATES = ['run', 'done', 'stopped'];
 const DOWN_MAX = 500;
+const PUT_MAX = 200;
+const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function base64Of(bytes) {
   let bin = '';
@@ -53,6 +60,20 @@ function readDown(v) {
   };
 }
 
+// 앱이 알려 준 올리기(이 폰 → 클라우드) 묶음 하나(모르는 값은 버린다). 개수·바이트·서버 줄 id·폰 경로만 있다.
+function readPut(v) {
+  if (!v || typeof v !== 'object' || !BATCH.test(String(v.id || '')) || !STATES.includes(v.state)) return null;
+  const n = (x, max) => (Number.isInteger(x) && x >= 0 && x <= max ? x : 0);
+  const big = x => (Number.isSafeInteger(x) && x >= 0 ? x : 0);
+  const strs = (a, max) => (Array.isArray(a) ? a.filter(d => typeof d === 'string').slice(0, max) : []);
+  const total = n(v.total, PUT_MAX);
+  return {
+    id: v.id, mode: v.mode === 'move' ? 'move' : 'copy', total, done: n(v.done, total), failed: n(v.failed, total), left: n(v.left, total),
+    state: v.state, reason: typeof v.reason === 'string' ? v.reason.slice(0, 20) : '', first: typeof v.first === 'string' ? v.first.slice(0, 20) : '',
+    sent: big(v.sent), size: big(v.size), sids: strs(v.sids, PUT_MAX).filter(x => JOB_ID.test(x)), moved: strs(v.moved, PUT_MAX), dirs: strs(v.dirs, 20),
+  };
+}
+
 // 사진 칸: 웹 photoUploadFields가 만든 것({title, category, document_date}) 그대로 받는다.
 function beginText(file, fields) {
   const o = {name: String(file.name || '').slice(0, 255), mime: String(file.type || ''), size: file.size};
@@ -68,7 +89,7 @@ export function createAppUpload(win = globalThis.window, {helloMs = UP_HELLO_MS,
   const bridge = win?.[BRIDGE];
   const usable = ua && !!bridge && typeof bridge.postMessage === 'function' && typeof bridge.addEventListener === 'function';
   let known = false, on = false, login = false, kinds = [], hello = null, wait = null, busy = false, watching = false, signing = null;
-  const jobs = new Map(), listeners = new Set(), downs = new Map(), downListeners = new Set();
+  const jobs = new Map(), listeners = new Set(), downs = new Map(), downListeners = new Set(), puts = new Map(), putListeners = new Set();
   const send = t => { try { bridge.postMessage(t); return true; } catch { return false; } };
   const parse = (d, head) => { try { return JSON.parse(d.slice(head.length)); } catch { return null; } };
   const tell = job => { for (const fn of [...listeners]) { try { fn(job); } catch {} } };
@@ -77,6 +98,11 @@ export function createAppUpload(win = globalThis.window, {helloMs = UP_HELLO_MS,
     const job = readDown(raw); if (!job) return;
     downs.set(job.id, job);
     for (const fn of [...downListeners]) { try { fn(job); } catch {} }
+  };
+  const keepPut = raw => {
+    const job = readPut(raw); if (!job) return;
+    puts.set(job.id, job);
+    for (const fn of [...putListeners]) { try { fn(job); } catch {} }
   };
   if (usable) {
     bridge.addEventListener('message', event => {
@@ -90,11 +116,13 @@ export function createAppUpload(win = globalThis.window, {helloMs = UP_HELLO_MS,
         // 앱이 아는 묶음이 곧 전부다(화면이 닫혀 있던 동안 끝난 것 포함). 앱에 없는 것은 지운다.
         if (known && Array.isArray(v?.jobs)) { jobs.clear(); v.jobs.slice(0, 50).forEach(keep); }
         if (known && Array.isArray(v?.downs)) { downs.clear(); v.downs.slice(0, 50).forEach(keepDown); }
+        if (known && Array.isArray(v?.puts)) { puts.clear(); v.puts.slice(0, 50).forEach(keepPut); }
         const h = hello; hello = null; h?.ok(known && on);
         // 앱이 로그인이 없어 멈춰 둔 묶음이 있으면 앱 로그인으로 다시 잇게 한다(되면 앱이 그 묶음을 다시 건다). 기다리지 않는다.
         if (known && !on && login && [...jobs.values()].some(j => j.state === 'stopped' && j.reason === 'signed_out')) void api.login();
       } else if (d.startsWith('up:job:')) keep(parse(d, 'up:job:'));
       else if (d.startsWith('up:djob:')) keepDown(parse(d, 'up:djob:'));
+      else if (d.startsWith('up:pjob:')) keepPut(parse(d, 'up:pjob:'));
       else if (d.startsWith('up:ack:')) {
         const v = parse(d, 'up:ack:');
         const r = {ok: v?.ok === true, step: String(v?.step || ''), error: typeof v?.error === 'string' ? v.error.slice(0, 20) : 'failed', id: BATCH.test(String(v?.id || '')) ? v.id : ''};
@@ -172,6 +200,27 @@ export function createAppUpload(win = globalThis.window, {helloMs = UP_HELLO_MS,
       busy = true;
       try {
         const r = await step(`up:down:${JSON.stringify({mode, whole: !!whole, confirm: true, items})}`, 'down');
+        return r.ok && r.id ? {ok: true, id: r.id} : {ok: false, error: r.error || 'failed'};
+      } finally { busy = false; }
+    },
+    // APP-뒤에서올리기 ②: 이 폰 → 클라우드 올리기를 앱에 맡길 수 있다(위젯 로그인 있음 + 'put'을 아는 앱).
+    canPut: () => api.can('put'),
+    // 앱이 알려 준 올리기 묶음들(올리는 중·끝남·멈춤).
+    puts: () => [...puts.values()],
+    // 앱이 지금 올리는 서버 작업표 줄 id(끝나지 않은 묶음 것만).
+    putJobIds: () => new Set([...puts.values()].filter(j => j.state !== 'done').flatMap(j => j.sids)),
+    onPut(fn) { if (typeof fn !== 'function') return () => {}; putListeners.add(fn); return () => putListeners.delete(fn); },
+    putSeen(id) { if (!usable || !BATCH.test(String(id || ''))) return false; puts.delete(id); return send(`up:pseen:${id}`); },
+    // items: [{path, size, source:'od'|'gd', to(클라우드 폴더 id, 맨 위는 ''), big?}] (200개까지). 답: {ok:true, id} 또는 {ok:false, error}
+    //   error: 'off' · 'none' · 'too_many' · 'busy' · 'permission' · 'bad' · 'failed' · 'timeout'. ok:false면 앱에 남는 것이 없다(부른 곳은 지금 길로).
+    async put({mode, items}) {
+      if (!api.canPut() || (mode !== 'copy' && mode !== 'move')) return {ok: false, error: 'off'};
+      if (!Array.isArray(items) || !items.length) return {ok: false, error: 'none'};
+      if (items.length > PUT_MAX) return {ok: false, error: 'too_many'};
+      if (busy || signing) return {ok: false, error: 'busy'};
+      busy = true;
+      try {
+        const r = await step(`up:put:${JSON.stringify({mode, confirm: true, items})}`, 'put');
         return r.ok && r.id ? {ok: true, id: r.id} : {ok: false, error: r.error || 'failed'};
       } finally { busy = false; }
     },

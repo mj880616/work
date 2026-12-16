@@ -2,6 +2,7 @@ import {waitHtml, barHtml, failHtml, emptyHtml} from './wait-state.js';
 import {sendUpload} from './upload-send.mjs';
 import {appUpload} from './app-upload.js'; // APP-뒤에서받기 ①(요청 4226): 클라우드 → 이 폰 받기를 폰 앱 뒤에서 받기에 맡김
 import {downItems, downChunks, downStrip, downDoneText, downReasonText} from './back-down-model.mjs';
+import {putItems, putStrip, putDoneText, putReasonText} from './back-put-model.mjs';
 import {trackUpload, mountUploadRows, announceDock} from './upload-progress.js'; // UI-올리기진행표시 ②: 기기 → 클라우드 올리기의 막대·%
 import {requestLibraryDocument} from './basket-library-send.js';
 import {slotBox, slotImg, slotFailed} from './img-slot.js';
@@ -202,6 +203,8 @@ const phone = createPhoneFiles(window);
 //   앱을 나가도·화면을 꺼도 이어 받고, 앱으로 돌아오면 전송 줄이 그 상태를 잇는다. 다리가 없으면(PC·폰 브라우저·옛 앱·위젯 로그인 없음) 지금 길(화면 안 받기).
 const appUp = appUpload(window);
 const downDone = new Set();
+// APP-뒤에서올리기 ②(요청 4226 ②): 이 폰 → 클라우드 올리기도 앱에 맡긴다(appUp.puts — 이 화면이 따로 저장하지 않음). 끝난 묶음은 한 번만 알린다.
+const putDone = new Set();
 let phoneOff = false;
 // '내 PC' 다리(윈도우 PC 브라우저에서만). 문에는 지금 Web2 로그인 토큰을 매 요청 싣는다(문이 같은 계정인지 본다). pcOff = 이번 접속에서 [내 PC]를 끔.
 const pc = createPcFiles(window, {enabled: pcDeviceOk({ua: navigator.userAgent || '', kind: DEVICE}), token: async () => {
@@ -3658,12 +3661,12 @@ async function groupGone(g) {
 function paintXfer() {
   const box = $('[data-fx-xfer]');
   if (!box) return;
-  const r = state.run, dn = r ? null : downStrip(appUp.downs()), s = r || dn ? null : jobStrip(state.jobs, state.jobsBatch);
+  const r = state.run, dn = r ? null : downStrip(appUp.downs()) || putStrip(appUp.puts()), s = r || dn ? null : jobStrip(state.jobs, state.jobsBatch);
   const on = !!(r || dn || s) && !state.jobsOpen;
   box.hidden = !on;
   root.classList.toggle('fx-xfer-on', on);
   if (!on) { box.innerHTML = ''; return; }
-  // 폰 앱이 뒤에서 받는 중(APP-뒤에서받기 ①): 앱이 알려 준 개수·바이트 그대로 한 줄.
+  // 폰 앱이 뒤에서 받는 중(APP-뒤에서받기 ①)·올리는 중(②): 앱이 알려 준 개수·바이트 그대로 한 줄.
   if (dn) { box.innerHTML = `<span class="fx-xfer-bar" style="width:${dn.percent}%"></span><span aria-hidden="true">↗</span><b>${esc(dn.text)}</b><span class="fx-xfer-nm">${esc(dn.note)}</span>`; return; }
   if (r) { box.innerHTML = `<span class="fx-xfer-bar" style="width:${xferPercent(r.done + r.failed, r.total)}%"></span><span aria-hidden="true">↗</span><b>${esc(xferLine(r.at, r.total))}</b><span class="fx-xfer-nm">${esc(r.name)}</span>`; return; }
   box.innerHTML = `<span class="fx-xfer-bar" style="width:${s.percent}%"></span><button type="button" class="fx-xfer-go" data-fx-jobs-open aria-haspopup="dialog">`
@@ -3692,8 +3695,13 @@ function setJobs(full) {
   // FILES-기기멈춤줄없앰: 기기 줄(올리기)은 이 탭이 올리는 것만 목록에 둔다. 이 탭이 쥐지 않은 멈춤·실패 줄은 서버에서 끝내고(devDrop) 빼고,
   //   기다림·보내는 중 줄(다른 탭일 수 있음)은 끝내지 않고 보이지만 않는다(deviceStalled).
   const drop = [];
+  // APP-뒤에서올리기 ②: 폰 앱이 뒤에서 올리는 줄은 앱 묶음 줄(전송 줄 위 '클라우드로 올리는 중')로 보이므로 목록에서 빼고, 끝내지도 않는다.
+  //   앱이 아직 답하지 않았으면(어느 줄이 앱 것인지 모름) 멈춘 기기 줄을 끝내지 않고 보이지만 않는다(앱이 이어 올릴 줄을 끝내지 않게).
+  const appPut = appUp.usable ? appUp.putJobIds() : new Set(), appUnknown = appUp.usable && !appUp.known();
   const list = full.filter(j => {
+    if (appPut.has(j?.id)) return false;
     const how = deviceStalled(j, upOurs(j?.id));
+    if (how === 'drop' && appUnknown) return false;
     if (how === 'drop' && !devDropping.has(j.id)) drop.push(j);
     return !how;
   });
@@ -4045,6 +4053,7 @@ const PHONE_UP_MAX = 20;
 async function phoneToCloud(rows, dest, mode = 'copy') {
   const files = rows.filter(r => !r.is_folder);
   if (!files.length) return;
+  if (await putHand(files, dest, mode)) return;
   if (files.length > PHONE_UP_MAX) notify(`폰 파일은 한 번에 ${PHONE_UP_MAX}개까지 보내요. 앞 ${PHONE_UP_MAX}개만 보냅니다.`, {record: false});
   const scope = state.scope, out = [], from = new Map();
   state.busy = '폰 파일 가져오는 중'; paintBar();
@@ -4060,6 +4069,52 @@ async function phoneToCloud(rows, dest, mode = 'copy') {
   } finally { if (state.scope === scope) { state.busy = ''; paintBar(); } }
   if (out.length) await uploadFiles(out, dest, {devMove: mode === 'move' ? from : null});
 }
+// APP-뒤에서올리기 ②(요청 4226 ②): 이 폰 파일을 폰 앱 뒤에서 올리기에 맡긴다. 답 = 맡겼거나 사람이 그만둠(true) / 앱이 못 맡음(false → 부른 곳이 지금 길로).
+//   물을 것(같은 이름·200MB 넘음)은 지금 길과 같은 창(upChoose)으로, 파일 대신 이름·크기만 든 칸으로 묻는다. 한 번에 200개까지(지금 길 20개).
+//   옮기기: 앱이 다 올린 뒤 이 화면이 보일 때 원본을 폰 휴지통으로(putChanged — 지금 길과 같은 trashOriginals).
+async function putHand(files, dest, mode) {
+  if (!appUp.usable || !dest?.source || !SOURCES.includes(dest.source) || state.ask || state.busy) return false;
+  let on = await appUp.ready();
+  if (!on && appUp.canLogin()) on = await appUp.login();
+  if (!on || !appUp.canPut()) return false;
+  if (!putItems(files.slice(0, PUT_HAND_MAX), dest)) return false;
+  const scope = state.scope;
+  const pick = await upChoose(files.map(r => ({name: r.name, size: Number(r.size_bytes), type: r.mime || '', row: r})), dest);
+  if (state.scope !== scope || !pick) return true;
+  if (!pick.go.length) { if (pick.skipped) notify(`${pick.skipped}개 건너뜀`, {record: false}); return true; }
+  const items = putItems(pick.go.map(f => f.row), dest);
+  const r = items ? await appUp.put({mode, items}) : {ok: false, error: 'bad'};
+  if (state.scope !== scope) return true;
+  if (!r.ok) {
+    notify(`폰 앱에 맡기지 못했어요(${putReasonText(r.error === 'permission' ? 'permission' : 'internal')})`, {error: true, note: '다시 해 주세요', record: false});
+    return true;
+  }
+  paintXfer();
+  notify(`클라우드로 ${items.length}개 ${mode === 'move' ? '옮기기' : '업로드'} 시작 · 앱을 나가도 이어 올려요`, {note: pick.skipped ? `${pick.skipped}개 건너뜀` : '', record: false});
+  return true;
+}
+const PUT_HAND_MAX = 200;
+// 앱이 올리기 묶음 상태를 알릴 때마다(올리는 중·끝남·멈춤) 전송 줄을 다시 그리고, 끝난 묶음은 한 번만 알린 뒤 클라우드 목록을 맞춘다.
+//   옮기기는 다 끝난 묶음의 올린 폰 원본(moved)을 이 화면이 휴지통으로 보낸 뒤(사진·동영상은 안드로이드 확인 창) 앱 기록을 지운다.
+//   이 화면이 보일 때만 끝을 반영한다(다른 화면이면 앱에 남겨 두었다가 [파일]로 돌아왔을 때 — 앱이 끝난 묶음을 다시 알려 준다).
+async function putChanged(job) {
+  if (!root) return;
+  paintXfer();
+  if (job.state === 'run' || !visible()) return;
+  const key = `${job.id}:${job.state}:${job.left}`;
+  if (putDone.has(key)) return;
+  putDone.add(key);
+  let kept = 0;
+  if (job.state === 'done' && job.mode === 'move' && job.moved.length) {
+    try { kept = await trashOriginals(PH, job.moved.map(path => ({item_id: path}))); } catch { kept = job.moved.length; }
+    await phoneRefresh(job.dirs, {gone: job.moved.map(path => rowKey({source: PH, item_id: path}))});
+  }
+  const t = putDoneText(job, {kept});
+  notify(t.text, {error: t.error, note: t.note, record: false});
+  if (job.state === 'done') appUp.putSeen(job.id);
+  if (job.done > 0) sync({reason: 'put'});
+}
+appUp.onPut(putChanged);
 // ---------- 내 PC ↔ 클라우드(S52-41 FILES-내PC클라우드옮기기) ----------
 // 옮기기로 올리는 기기 파일(내 PC·이 폰): 작업표 줄 id → {source, path}(이 탭 메모리만). 서버가 올린 파일을 맞춘 뒤(upload_done)에만
 //   원본을 그 기기 휴지통으로(내 PC = 윈도우 휴지통, 이 폰 = 안드로이드 휴지통 — 폰 앱이 파일만 받음).
@@ -4312,8 +4367,21 @@ async function uploadNewFiles(files, dest) {
 async function uploadFiles(files, dest, {devMove = null} = {}) {
   if (!dest?.source || !SOURCES.includes(dest.source)) return;
   if (state.ask || state.busy) { notify('다른 일을 묻는 중이에요. 끝난 뒤 다시 해 주세요.', {record: false}); return; }
+  const scope = state.scope;
+  const pick = await upChoose(files, dest);
+  if (!pick || state.scope !== scope) return;
+  const {go, skipped} = pick;
+  if (!go.length) { if (skipped) notify(`${skipped}개 건너뜀`, {record: false}); return; }
+  const opened = await openUploads(go, dest, {devMove});
+  if (!opened || state.scope !== scope) return;
+  notify(upStartText(opened), {note: skipped ? `${skipped}개 건너뜀` : '', record: false});
+  upPump();
+}
+// 올릴 파일 고르기(고르기·끌어 놓기·이 폰에서 올리기 공용): 못 올리는 것은 알리고, 받을 폴더에 같은 이름·200MB 넘는 것은 묻는다.
+//   files = File 또는 {name, size, type} 칸(APP-뒤에서올리기 ② — 바이트 없이 묻기만). 답 = {go, skipped} 또는 null(고를 것 없음·창을 닫음·화면이 바뀜).
+async function upChoose(files, dest) {
   const plan = uploadPlan(files, n => checkFileBase(n).ok);
-  if (!plan.ok.length) { if (plan.blocked.length) notify(plan.reason, {error: true, record: false}); return; }
+  if (!plan.ok.length) { if (plan.blocked.length) notify(plan.reason, {error: true, record: false}); return null; }
   if (plan.blocked.length) notify(plan.blocked[0].reason, {error: true, record: false});
   const scope = state.scope;
   let destRows = [];
@@ -4326,7 +4394,7 @@ async function uploadFiles(files, dest, {devMove = null} = {}) {
       let c = sameAll;
       if (!c) {
         const res = await ask({name: f.name, text: sameNameAsk('up'), go: '그래도 하기', many: plan.ok.filter(y => same.has(y)).length > 1});
-        if (res.closed) return;
+        if (res.closed) return null;
         c = res.choice; if (res.all) sameAll = c;
       }
       if (c === 'skip') { skipped++; continue; }
@@ -4335,19 +4403,15 @@ async function uploadFiles(files, dest, {devMove = null} = {}) {
       let c = bigAll;
       if (!c) {
         const res = await ask({name: f.name, text: bigAsk({size_bytes: f.size}, 'up'), note: UPLOAD_BIG_HOW, go: '그래도 업로드', many: plan.ok.filter(upBig).length > 1});
-        if (res.closed) return;
+        if (res.closed) return null;
         c = res.choice; if (res.all) bigAll = c;
       }
       if (c !== 'go') { skipped++; continue; }
     }
     go.push(f);
   }
-  if (state.scope !== scope) return;
-  if (!go.length) { if (skipped) notify(`${skipped}개 건너뜀`, {record: false}); return; }
-  const opened = await openUploads(go, dest, {devMove});
-  if (!opened || state.scope !== scope) return;
-  notify(upStartText(opened), {note: skipped ? `${skipped}개 건너뜀` : '', record: false});
-  upPump();
+  if (state.scope !== scope) return null;
+  return {go, skipped};
 }
 // 줄을 모두 먼저 연다(전송 목록에 한 줄씩 '기다림'으로 보이게) → 부른 곳이 upPump로 차례로 보낸다. 답 = 연 줄 수.
 //   group·rows(S53-8 폴더째 옮기기): 연 줄을 묶음에 넣고(rows[i] = go[i]의 원본 줄), 하나라도 못 열면 묶음은 원본을 지우지 않는다.
