@@ -1,6 +1,6 @@
 // OPS-수집점검: 홈 "마지막 수집 시각" 작은 칸. 조용히 멈춘 수집을 알아채려고 출처별 마지막 시각만 보여 준다.
 // - Claude용 Drive 사본(Drive "Web2 읽기용 사본" 폴더): drive-summary GET ?action=status(소유자 JWT 전용, 시각·단계 코드만, 쓰기 없음).
-// - 챙길 것 찾기(AI 후보): app_todo_radar_state.last_success_at(owner RLS 표, 화면 토큰으로 읽기만).
+// - 옛 '잊지 말기 찾기'(AI 후보, app_todo_radar_state) 줄은 RADAR-AI없앰(2026-12-12 사용자 결정)으로 없앴다 — 찾기를 더 부르지 않아 시각이 멈춘 채 '주의'가 되지 않게.
 // - 텔레그램 수집·통화 전사: 바깥 프로그램이 만든 Drive 파일이라 Web2 권한(drive.file)으로 직접 못 읽는다(권한을 넓히지 않음).
 //   대신 통화 전사용 Google 앱 스크립트가 1시간마다 시각·건수만 drive-summary POST ?action=heartbeat로 보내고(2단계),
 //   같은 상태 읽기 응답의 collectors로 받는다. 옛 함수(collectors 없음)면 지금처럼 "확인 불가".
@@ -16,7 +16,7 @@ const HOUR = 3600000;
 // 파일 시각은 마지막 메시지 시각이라 밤·주말에는 메시지가 없을 뿐이다. 그래서 '조용함' 기준은 하루+여유 26시간을 그대로 둔다. call: 전사 폴더 최근 파일 시각(통화가 없는 주말을 넘기도록 72시간).
 // 수집기 두 줄(telegram·call)은 이 시간을 넘게 새 파일이 없어도 경고하지 않고 '조용함'으로만 표시한다(메시지·통화가 없는 날이 있음, 2026-10-22 사용자 결정). 경고는 신호(silent)만.
 // silent: 앱 스크립트가 1시간마다 보내는 신호 자체가 3시간 넘게 없으면 스크립트·트리거 문제로 본다.
-export const STALE_HOURS = Object.freeze({copy:24, radar:48, telegram:26, call:72});
+export const STALE_HOURS = Object.freeze({copy:24, telegram:26, call:72});
 // OPS-수집멈춤알림: 경고로 올리는 기준. 위 STALE_HOURS(조용함)보다 훨씬 길어서, 메시지·통화가 없는 주말·연휴는 넘긴다.
 // telegram·call: 회사 PC 수집기가 이 시간 넘게 새 원문 파일을 안 올림. telegramSend·callSend: 보내기 스크립트가 이 시간 넘게 결과를 안 알림
 // (텔레그램: 매시 트리거, 한국 0~7시는 쉬어 알림도 없음 → 가장 긴 정상 간격은 23시대 실행부터 7시대 실행까지 약 9시간 + 여유 1시간 = 10시간,
@@ -32,7 +32,6 @@ export const SOURCES = Object.freeze([
   {key:'telegramSend', label:'텔레그램 보내기', collector:'telegram_send', send:true},
   {key:'callSend', label:'통화 보내기', collector:'call_send', send:true},
   {key:'copy', label:'Claude용 Drive 사본'},
-  {key:'radar', label:'잊지 말기 찾기'},
 ]);
 // 건수 칸을 채우는 줄(통화 전사·텔레그램). 값은 점검 신호의 최근 24시간 새 파일 수이고, 신호에 건수가 없으면 칸을 비운다.
 const COUNT_KEYS = new Set(['call', 'telegram']);
@@ -104,13 +103,6 @@ export function judgeSend(key, raw, now = Date.now(), collectorRaw = null) {
   }
   return {state:'ok', at};
 }
-export function radarFromRows(rows) {
-  if (!Array.isArray(rows)) return null;
-  // No state row yet (never run) hides the line like a missing table; the first home open of the day runs it.
-  if (!rows.length || !rows[0]?.last_success_at) return null;
-  return {at:rows[0].last_success_at, failedAt:null};
-}
-
 // MULTI-다른담당자맞춤 ④: 작업공간 이름 대신 '내 작업공간 owner'(화면 편의)와 서버 운영자 기능 목록(app_my_features)으로 정한다.
 // 수집 상태·글자 읽기·AI 사용량 줄은 통화·텔레그램 수집이 허용된 작업공간(서버 허용 표)에서만 그린다. 화면 숨김은 보안이 아님:
 // drive-summary 서버가 그 작업공간 owner가 아니면 403으로 막는다.
@@ -140,14 +132,8 @@ export function readDriveStatus(rt, {fresh = false} = {}) {
 
 // Each read failing (not deployed, 404, network) → null, never thrown.
 export async function readStatus(rt) {
-  const workspace = rt.context.read()?.workspace?.id;
-  const [status, radar] = await Promise.all([
-    readDriveStatus(rt),
-    workspace
-      ? rt.api(`/rest/v1/app_todo_radar_state?workspace_id=eq.${encodeURIComponent(workspace)}&select=last_success_at&limit=1`, {singleFlight:false}).then(radarFromRows, () => null)
-      : Promise.resolve(null),
-  ]);
-  return {copy:copyFromStatus(status), radar, collectors:collectorsFromStatus(status)};
+  const status = await readDriveStatus(rt);
+  return {copy:copyFromStatus(status), collectors:collectorsFromStatus(status)};
 }
 
 const STATE_TEXT = {ok:'', stale:'주의 · 오래됨', failed:'주의 · 최근 실패', never:'기록 없음'};
@@ -158,12 +144,12 @@ const ATTENTION = new Set(['stale', 'failed', 'silent', 'stalled', 'stopped', 'b
 const timeText = at => formatSeoulTime(at, {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'});
 function judgeAll(raw, now) {
   const collectors = raw?.collectors || null;
-  const judged = {copy:judge('copy', raw?.copy, now), radar:judge('radar', raw?.radar, now)};
+  const judged = {copy:judge('copy', raw?.copy, now)};
   if (collectors) for (const {key, collector, send} of SOURCES) {
     if (!collector) continue;
     judged[key] = send ? judgeSend(key, collectors[collector], now, collectors.telegram) : judgeCollector(key, collectors[collector], now);
   }
-  return {collectors, judged, empty:!judged.copy && !judged.radar && !collectors};
+  return {collectors, judged, empty:!judged.copy && !collectors};
 }
 // HOME-수집경보: 폰 홈이 쓰는 요약. attention = 주의 줄(오래됨·최근 실패·점검 신호 끊김), ok = 정상으로 확인된 줄이 있는지.
 export function summarize(raw, now = Date.now()) {
@@ -172,8 +158,8 @@ export function summarize(raw, now = Date.now()) {
   const attention = SOURCES.filter(({key}) => ATTENTION.has(judged[key]?.state)).map(({key, label}) => ({key, label, ...judged[key]}));
   return {empty:false, attention, ok:SOURCES.some(({key}) => ['ok', 'quiet'].includes(judged[key]?.state))};
 }
-// 받침이 있는 이름은 '이', 없으면 '가'(텔레그램 수집이 · 통화 녹음 전사가 · Claude용 Drive 사본이 · 잊지 말기 찾기(AI)가).
-const SUBJECT = {telegram:'이', call:'가', telegramSend:'가', callSend:'가', copy:'이', radar:'가'};
+// 받침이 있는 이름은 '이', 없으면 '가'(텔레그램 수집이 · 통화 녹음 전사가 · Claude용 Drive 사본이).
+const SUBJECT = {telegram:'이', call:'가', telegramSend:'가', callSend:'가', copy:'이'};
 const SEND_ALERT = {
   stopped:label => `${label}가 멈췄어요`, broken:label => `${label}에 오류가 났어요`, failing:label => `${label} 실패가 이어져요`,
   limit_ai:label => `${label}가 이번 달 AI 상한에 걸렸어요`, gap:label => `${label}: 받은 글이 안 보내지고 있어요`,
@@ -207,7 +193,7 @@ export function renderRows(raw, now = Date.now()) {
 
 let cache = null; // {scope, at, raw} — memory only, this tab.
 // STAB-E2E(10/30): a second refresh() while the first read is still on its way (the profile view hook firing right after the
-// card mounted and started its own read) used to send a second radar read. Calls in the same scope share the one read in flight.
+// card mounted and started its own read) used to send a second status read. Calls in the same scope share the one read in flight.
 let pending = null; // {scope, promise}
 function readShared(rt, scope, now) {
   if (pending && pending.scope === scope) return pending.promise;

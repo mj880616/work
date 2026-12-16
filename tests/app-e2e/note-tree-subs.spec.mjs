@@ -187,4 +187,29 @@ for (const [name, width] of [['폰 412', 412], ['폴드 884', 884]]) test.descri
     await expect(tog(box, P)).toHaveAttribute('aria-expanded', 'true');
     expect(f.errors).toEqual([]);
   });
+
+  // 재발 방지 점검표 RC2-14(docs/design/regression-checklist.md, 요청 #4207, D3): 막힌 곳(세 단계를 넘는 셋째 노트 가운데)에 놓았을 때
+  // 안내가 뜬다면 막힌 까닭(단계)과 맞는 글이어야 한다 — 다른 까닭('수정한 날 순…순서는 바꿀 수 없어요')을 말하지 않는다. 서버에는 보내지 않는다.
+  // 끄는 동안·놓은 뒤 새로 붙는 글을 모두 모아 본다(끄는 조각 글자 포함 — 그 글자는 까닭 글이 아니라 걸리지 않는다).
+  test('RC2-14 세 단계를 넘는 곳에 놓으면 안내 글이 막힌 까닭과 맞다', async ({page}) => {
+    const f = await fixture(page, width, {grand: true});
+    if (width >= 600) await tree(page).locator(`[data-nx-folder="${F}"] .ft-main`).tap();
+    else await rowsBox(page).locator(`[data-nx-folder="${F}"] .ft-main`).tap();
+    const box = rowsBox(page);
+    await tog(box, P).tap();
+    await tog(box, C).tap();
+    await expect(noteIn(box, G)).toBeVisible();
+    await page.evaluate(() => {
+      window.__rc214 = [];
+      new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) { const t = (n.textContent || '').trim(); if (t && t.length < 120 && !window.__rc214.includes(t)) window.__rc214.push(t); } })
+        .observe(document.body, {subtree: true, childList: true, characterData: true});
+    });
+    const before = await page.evaluate(() => [...document.querySelectorAll('[role=status],[role=alert],[aria-live]')].map(e => e.textContent.trim()));
+    await touchDrag(page, noteIn(box, D).locator('[data-note-row]'), noteIn(box, G).locator('[data-note-row]'));
+    await page.waitForTimeout(600);
+    const said = (await page.evaluate(() => window.__rc214)).filter(t => !before.includes(t));
+    for (const t of said) expect(t, '막힌 까닭과 다른 안내').not.toMatch(/수정한 날|순서는 바꿀 수 없/);
+    expect(f.patches).toEqual([]);
+    expect(f.errors).toEqual([]);
+  });
 });

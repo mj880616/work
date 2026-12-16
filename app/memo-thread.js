@@ -18,7 +18,7 @@ import {noteLineDate} from './note-tree.mjs';
 import {notify} from './small-notice.js';
 import {waitInlineHtml} from './wait-state.js';
 import {fitAll} from './auto-grow.js';
-import {urlLinksHtml} from './now-model.mjs'; // READ-메모링크: 메모 글 속 http·https 주소만 링크(새 탭), 나머지는 글자 그대로
+import {memoBodyHtml} from './memo-body.mjs'; // 요청 4324: 줄바꿈·목록·굵게 그대로 + READ-메모링크(http·https 주소만 링크, 나머지는 글자 그대로)
 import {openRowMenu, bindRowMenuInput} from './row-menu.js'; // MTL1: 메모 줄 메뉴(⋯·우클릭·꾹 누르기 같은 메뉴)
 import {rowDotsShown} from './input-kind.mjs'; // MTL1: 줄 ⋯는 좁은 터치 화면만(C11 판정 한 곳)
 import {copyText} from './copy-text.js';
@@ -45,7 +45,7 @@ export function createMemoThread({onChange = () => {}} = {}) {
     const flash = m.id === flashId && Date.now() < flashUntil ? ' memo-th-flash' : '';
     // MTL1: 꼬리(날짜 · 폰 ⋯)는 글 단락 안 맨 끝 — 오른쪽으로 띄워(memo-thread.css .memo-th-tail) 마지막 줄 끝에 붙고, 자리가 없으면 그 아래 오른쪽.
     const more = dots ? `<button type="button" class="icon-btn memo-th-more" data-cm-more="${esc(m.id)}" aria-label="메모 메뉴" aria-haspopup="true"><span class="more-dots" aria-hidden="true">⋯</span></button>` : '';
-    return `<li class="memo-th-row${flash}" data-cm-row="${esc(m.id)}" tabindex="0"><div class="memo-th-text">${m.quote ? `<q class="memo-th-quote">${esc(m.quote)}</q>` : ''}<p><span class="memo-th-body">${urlLinksHtml(m.body, esc, 'memo-th-link')}</span><span class="memo-th-tail"><time datetime="${esc(m.created_at || '')}">${esc(noteLineDate(m.created_at))}${edited ? ' · 수정됨' : ''}</time>${more}</span></p></div></li>`;
+    return `<li class="memo-th-row${flash}" data-cm-row="${esc(m.id)}" tabindex="0"><div class="memo-th-text">${m.quote ? `<q class="memo-th-quote">${esc(m.quote)}</q>` : ''}${memoBodyHtml(m.body, esc, {tail: `<span class="memo-th-tail"><time datetime="${esc(m.created_at || '')}">${esc(noteLineDate(m.created_at))}${edited ? ' · 수정됨' : ''}</time>${more}</span>`})}</div></li>`;
   }
   let dots = false; // 이번에 그리는 줄에 ⋯를 그리나(paint마다 한 번 묻는다 — 그려진 줄은 그대로, U 화면 한 번에 그리기)
   // MTL1 줄 메뉴: ⋯·우클릭·Shift+F10·꾹 누르기가 모두 이것 하나(같은 항목·같은 순서). 옛 메모(legacy)는 고칠 수 없어 [메모 수정]이 없다.

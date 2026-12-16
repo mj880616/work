@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { srcPick, openSrcMenu, openHeadMenu, sizeBtn } from './helpers/photo-head.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { holdCell } from './helpers/photo-hold.mjs';
 // PHOTO-사진메뉴(docs/design/photo-menu.md): '사진' 메뉴 = 원드라이브 사진·동영상 최신순 격자(서버 library 쪽 읽기)·날짜 머리줄·[달력](days)·[휴지통](trash-*)·
 // 거르기(전체·★·동영상·스크린샷, view_prefs.photo_view)·크게 보기(일기와 같은 부품)·길게 눌러 여러 장 고르기·설정 창(일기와 같은 부품, 이 화면 안에서).
 // 지어낸 Supabase: onedrive-photos(Edge)·app_diary_stars·프로필 view_prefs. 시계는 2026-10-06 KST.
@@ -217,7 +218,7 @@ test('사진 메뉴: 길게 눌러 여러 장 선택 → [☆ 별표]·[🗑 삭
   const f = await fixture(page, { width: 390 });
   await openPhotos(page, 390);
   await expect(items(page)).toHaveCount(7);
-  const hold = async locator => { const b = await locator.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up(); };
+  const hold = locator => holdCell(page, locator);
   await hold(items(page).nth(0));
   await expect(root(page).locator('[data-photos-sel]')).toBeVisible();
   await expect(root(page).locator('[data-photos-sel-count]')).toHaveText('1개 선택됨');

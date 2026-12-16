@@ -7,6 +7,9 @@ import {test, expect} from '@playwright/test';
 import {openRealNoteEditor, edBar} from './helpers/real-note-editor.mjs';
 
 const wrapIn = page => page.locator('[data-note-detail] .ed-input .ed-table-wrap');
+// 저장 뒤 읽기 화면의 표. 편집기 본문도 .ed-doc(class="ed-doc ed-input")라, .ed-input이 아닌 것만 고른다 — 예전에는 저장 답 전 아직 남은
+// 편집기 표를 잡았다가 그 표가 읽기 화면으로 바뀌는 사이 값을 읽어 margin이 빈 값(NaN)이 됐다(흔들림 이슈 4004).
+const readTable = (page, n) => page.locator(`[data-note-detail] .ed-doc:not(.ed-input) .ed-table-wrap.ed-indent-${n}`);
 const menu = page => page.locator('[data-note-detail] .ed-block-menu');
 // 표 왼쪽 끝이 본문 글자 왼쪽 끝에서 얼마나 들어갔는지(편집기는 표 손잡이 여백 10px를 빼 준다).
 const shiftOf = page => page.evaluate(() => {
@@ -92,8 +95,9 @@ for (const s of [{name: 'PC 1280', w: 1280, phone: false}, {name: '폰 412', w: 
       await expect.poll(() => level(page)).toBe(2);
       const saved = await saveAndCapture(page);
       expect(saved.attrs, '저장 값').toEqual({indent: 2});
-      const read = page.locator('[data-note-detail] .ed-doc .ed-table-wrap.ed-indent-2');
+      const read = readTable(page, 2);
       await expect(read).toBeVisible();
+      await expect(wrapIn(page)).toHaveCount(0); // 편집기는 닫혔다
       const left = await read.evaluate(el => parseFloat(getComputedStyle(el).marginLeft));
       expect(left, '읽기 화면 4em').toBeGreaterThan(40);
     });
@@ -143,6 +147,6 @@ test.describe('PC 1280 키보드', () => {
     await expect.poll(() => level(page)).toBe(3);
     const saved = await saveAndCapture(page);
     expect(saved.attrs).toEqual({indent: 3});
-    await page.locator('[data-note-detail] .ed-doc .ed-table-wrap.ed-indent-3').waitFor();
+    await expect(readTable(page, 3)).toBeVisible();
   });
 });

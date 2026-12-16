@@ -28,8 +28,6 @@ button.row-act.fb-act{ margin:0; padding:var(--kptu-space-2,6px) 10px; text-alig
   border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-control); box-shadow:none; box-sizing:border-box; }
 button.row-act.fb-send,button.row-act.fb-close{ min-width:var(--kptu-touch-target,44px); margin:0; padding:var(--kptu-space-2,6px) 10px; font-size:var(--ds-text-button); color:var(--kptu-primary-ink); }
 .fb-input:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:-2px; }
-.bottom-sheet.fb-sheet{ touch-action:pan-y; }
-.fb-sheet .bottom-sheet-handle{ box-sizing:content-box; height:4px; padding:8px 0; margin:-6px auto 0; background-clip:content-box; touch-action:none; }
 .fb-sheet .fb-host{ padding:0 4px 4px; }
 /* 머리 줄 '의견 n': 숫자 자리 폭을 미리 잡아 둔다(받기 전 0 → n 깜박임 없음). */
 button.row-act.fb-open{ display:inline-flex; align-items:center; gap:3px; margin:0; padding:var(--kptu-space-2,6px) 8px; font-size:var(--ds-compact-text); color:var(--kptu-ink); }

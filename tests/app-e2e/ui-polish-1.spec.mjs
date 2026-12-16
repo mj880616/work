@@ -193,11 +193,11 @@ for(const width of [1280])test(`빠른 추가 [업데이트] 쓰기 창(ED③ �
 for(const [width,dark] of [[390,false],[390,true],[1280,false]])test(`메모 읽기·수정: "‹ 잊지 말기", 이 메모의 [⋯] 메뉴, 큰 버튼 둘, 연결·날짜 한 줄 ${width}${dark?' 어두운 화면':''}`,async({page})=>{
  const {errors,state}=await boot(page,width,{dark});
  await view(page,'basket');
- const listMore=page.locator('[data-sf-tools="forget"] [data-inbox-find]');await expect(listMore).toBeVisible();await expect(page.locator('[data-basket-more]')).toHaveCount(0);
+ // RADAR-AI없앰(2026-12-12): 목록 맨 위 줄 ↻(다시 찾기)는 없다.
+ await expect(page.locator('[data-sf-tools="forget"],[data-inbox-find]')).toHaveCount(0);await expect(page.locator('[data-basket-more]')).toHaveCount(0);
  await openBasketNote(page,N1);
  const detail=page.locator('[data-basket-detail]');await expect(detail.locator('[data-basket-read-text]')).toBeVisible();
- // The list's top line ([다시 찾기]) is the list's only; the note has its own [⋯].
- await expect(listMore).toBeHidden();
+ // The note has its own [⋯].
  const back=detail.locator('.basket-back');await expect(back).toHaveText('‹ 잊지 말기');await expect(back).toHaveAccessibleName('잊지 말기 목록으로');
  if(width<761){
   // UI-머리줄겹침: 빈 위 머리줄은 접히고 '‹ 잊지 말기' 줄이 화면 첫 줄(음수 여백 없이 제자리).
@@ -240,7 +240,7 @@ for(const [width,dark] of [[390,false],[390,true],[1280,false]])test(`메모 읽
  await more.click();await menu.locator('[data-basket-archive]').click();
  await expect.poll(()=>state.patches.length).toBe(1);expect(Object.keys(state.patches[0]).sort()).toEqual(['archived_at','updated_at']);
  // "‹ 바구니" returns to the list with its own [⋯].
- await back.click();await expect(page.locator('[data-basket-list]')).toBeVisible();await expect(listMore).toBeVisible();
+ await back.click();await expect(page.locator('[data-basket-list]')).toBeVisible();
  expect(errors).toEqual([]);
 });
 

@@ -80,3 +80,21 @@ for (const where of ['blog', 'share']) for (const width of [412, 1280]) for (con
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
 }
+
+// 재발 방지 점검표 RC11-06(docs/design/regression-checklist.md, 요청 #4207): 옆으로 미는 사진 줄은 스크롤 막대를 숨기고, 끝까지 밀면
+// 마지막 사진이 줄 칸 가장자리에서 잘리지 않는다(마지막 사진 오른쪽 끝 ≤ 줄 칸 오른쪽 끝). 블로그 글·공유 페이지, 폰 412·PC 1280.
+for (const where of ['blog', 'share']) for (const width of [412, 1280]) test(`RC11-06 ${where === 'blog' ? '블로그 글' : '공유 페이지'} ${width}px: 한 줄 사진 줄 끝까지 밀면 마지막 사진이 잘리지 않고 스크롤 막대가 없다`, async ({page}) => {
+  const {note} = makeNote(2);
+  const doc = await open(page, width, where, published(note));
+  const row = doc.locator('.ed-photo-row').first();
+  await expect(row.locator('img.ed-photo-img')).toHaveCount(3);
+  await row.scrollIntoViewIfNeeded();
+  const m = await row.evaluate(el => {
+    el.scrollLeft = el.scrollWidth;
+    const r = el.getBoundingClientRect(), figs = [...el.querySelectorAll('figure.ed-photo')], last = figs.at(-1).getBoundingClientRect(), first = figs[0];
+    const cs = getComputedStyle(el), bar = el.offsetHeight - el.clientHeight - parseFloat(cs.borderTopWidth) - parseFloat(cs.borderBottomWidth);
+    return {rowRight: r.right, lastRight: last.right, lastLeft: last.left, rowLeft: r.left, bar, scrolls: el.scrollWidth > el.clientWidth, sbw: cs.scrollbarWidth};
+  });
+  expect(m.lastRight, '마지막 사진 오른쪽 끝 ≤ 줄 칸 오른쪽 끝').toBeLessThanOrEqual(m.rowRight + 1);
+  expect(m.bar, '스크롤 막대 높이 0').toBeLessThanOrEqual(0);
+});

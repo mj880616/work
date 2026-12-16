@@ -26,7 +26,11 @@ export const CHECK_MARKER = 'check';
 // S69-97: 구글 할 일 id 모양(google-tasks pick과 같음).
 export const GTASK_ID = /^[A-Za-z0-9_-]{1,200}$/;
 export const ORDER_MARKERS = ['decimal', 'paren', 'parens', 'circled', 'hangul'];
-export const MARKS = ['strong', 'em', 'underline', 'strike', 'link', 'color', 'highlight'];
+export const MARKS = ['strong', 'em', 'underline', 'strike', 'link', 'color', 'highlight', 'quote_src'];
+// QUOTEJUMP(요청 4474, docs/design/quotejump.md): 인용한 원래 글에 입히는 글자 표시 quote_src {id}와, 인용 칸(blockquote)의 src(같은 id).
+// 본문 JSON 안 속성뿐이라 새 DB 칸이 없다. 원래 글이 지워져 표시가 사라지면 인용 칸은 그대로 남고 읽는 화면이 '원래 글 없음'으로 그린다.
+// id 모양: q + 영문 소문자·숫자 6–24자(편집기 newQuoteId). 모양이 다르면 버린다(글자는 남는다).
+export const QUOTE_ID = /^q[0-9a-z]{6,24}$/;
 // 글자색·형광펜: a short fixed list of names (never a raw color), drawn by ed-doc.css from theme tokens so dark mode and the
 // Web1 reader follow the theme. [value, label].
 export const TEXT_COLORS = [['red', '빨강'], ['orange', '주황'], ['green', '초록'], ['blue', '파랑'], ['purple', '보라'], ['gray', '회색']];
@@ -175,6 +179,10 @@ function cleanMarks(marks) {
       var name = m.attrs && m.attrs.color;
       if (typeof name !== 'string' || !(m.type === 'color' ? COLOR_NAMES : HIGHLIGHT_NAMES).hasOwnProperty(name)) continue;
       out.push({type:m.type, attrs:{color:name}});
+    } else if (m.type === 'quote_src') {
+      var qid = m.attrs && m.attrs.id;
+      if (typeof qid !== 'string' || !QUOTE_ID.test(qid)) continue;
+      out.push({type:'quote_src', attrs:{id:qid}});
     } else out.push({type:m.type});
     seen[m.type] = 1;
   }
@@ -253,6 +261,8 @@ function attrsOf(type, a) {
     return li.checked || li.gtask ? li : null;
   }
   if (type === 'toggle') return a.open === false ? {open:false} : null;
+  // QUOTEJUMP: 인용 칸이 기억하는 원래 글 표시 id(없으면 예전 인용 — 연결 없음).
+  if (type === 'blockquote') return typeof a.src === 'string' && QUOTE_ID.test(a.src) ? {src:a.src} : null;
   if (type === 'columns') {
     // 범위 밖 숫자는 끝값(끌다 넘긴 값), 숫자가 아니면 반반.
     var sp = typeof a.split === 'number' && isFinite(a.split) ? Math.round(Math.min(COLS_SPLIT_MAX, Math.max(COLS_SPLIT_MIN, a.split))) : COLS_SPLIT_DEFAULT;
@@ -345,7 +355,14 @@ function cleanInline(list, budget, allowMarks) {
   for (var i = 0; i < list.length; i++) {
     var n = list[i];
     if (!isObject(n) || budget.nodes >= LIMITS.nodes) continue;
-    if (n.type === 'hard_break') { budget.nodes++; out.push({type:'hard_break'}); continue; }
+    if (n.type === 'hard_break') {
+      // EDMARK111: a line break keeps the marks it carries (the editor puts the surrounding highlight·color on it), so a mark that
+      // runs over several lines through Shift+Enter is the same after saving and opening again.
+      budget.nodes++;
+      var brMarks = allowMarks ? cleanMarks(n.marks) : [], br = {type:'hard_break'};
+      if (brMarks.length) br.marks = brMarks;
+      out.push(br); continue;
+    }
     var text = n.type === 'text' ? cleanString(n.text) : textOfAny(n, 0);
     if (!text || budget.text + text.length > LIMITS.text) continue;
     budget.nodes++; budget.text += text.length;
@@ -554,6 +571,22 @@ export function evenWidths(widths, min) {
 // Size of the saved form as JSON text (bytes), for the opener's own limits.
 export function docBytes(value) {
   try { return new TextEncoder().encode(JSON.stringify(value)).length; } catch (e) { return Infinity; }
+}
+// QUOTEJUMP: 문서(정리한 doc의 content) 안에 원래 글 표시(quote_src)가 남아 있는 id들 — {id:true}. 글자가 하나라도 남아 있어야 든다.
+// 읽는 화면(ed-render.mjs)은 이 안에 없는 src를 가진 인용 칸을 '원래 글 없음'으로 그린다.
+export function quoteSourceIds(list) {
+  var out = {};
+  (function walk(nodes) {
+    for (var i = 0; i < (nodes || []).length; i++) {
+      var n = nodes[i];
+      if (!isObject(n)) continue;
+      if (n.type === 'text' && n.text && Array.isArray(n.marks)) {
+        for (var j = 0; j < n.marks.length; j++) if (n.marks[j] && n.marks[j].type === 'quote_src' && n.marks[j].attrs) out[n.marks[j].attrs.id] = true;
+      }
+      if (Array.isArray(n.content)) walk(n.content);
+    }
+  })(list);
+  return out;
 }
 // True when the document has no letters, photos, rules or tables.
 export function isEmptyDoc(value) {

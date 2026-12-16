@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "source": "mfds",
+  "license": "공공데이터포털 표준데이터(식품의약품안전처) — 이용허락범위 문구는 CC가 주소를 채울 때 페이지에서 다시 확인해 적는다",
+  "checkedOn": "2026-12-14",
+  "rows": { "min": 2000, "max": 60000 },
+  "columns": {
+    "code": "식품코드",
+    "name": "식품명",
+    "base": "영양성분함량 기준량",
+    "serving": "1인(회)분량 참고량",
+    "kcal": "에너지(kcal)",
+    "carb": "탄수화물(g)",
+    "protein": "단백질(g)",
+    "fat": "지방(g)",
+    "kind": "데이터구분명"
+  },
+  "files": [
+    {
+      "id": "food",
+      "label": "전국통합식품영양성분정보(음식) 표준데이터",
+      "page": "https://www.data.go.kr/data/15100070/standard.do",
+      "url": "",
+      "sha256": "",
+      "format": "csv",
+      "encoding": "auto",
+      "kinds": ["음식"]
+    },
+    {
+      "id": "raw",
+      "label": "전국통합식품영양성분정보(원재료성식품) 표준데이터",
+      "page": "https://www.data.go.kr/data/15100065/standard.do",
+      "url": "",
+      "sha256": "",
+      "format": "csv",
+      "encoding": "auto",
+      "kinds": ["원재료성", "원재료성식품"]
+    }
+  ]
+}

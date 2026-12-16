@@ -14,16 +14,18 @@ const openReport=async(page,meetingId)=>{await page.evaluate(m=>window.KPTUMeeti
 // S61-5 REC-전사삭제(명진 11/13): 자료 녹음 ⋯ [녹음 글로 옮기고 요약하기]는 지금은 없다(⋯에 없음을 확인).
 // KPTU_SHOTS=1이면 docs/design/screens/s59-22/에 PC 1280·폰 412 사진을 남긴다(가짜 자료만).
 const shot22=async(page,name)=>{if(SHOTS){await page.waitForTimeout(250);await page.screenshot({path:`docs/design/screens/s59-22/${name}.png`})}};
-for(const [width,label] of [[1280,'pc-1280'],[412,'phone-412']])test(`⑦ ${label}: AI 단추 이름 — 보고 창 [할 일 후보 찾기], 자료 녹음 ⋯에 전사 항목 없음`,async({page})=>{
+for(const [width,label] of [[1280,'pc-1280'],[412,'phone-412']])test(`⑦ ${label}: 보고 창 [할 일 후보 찾기] 없음(RADAR-AI없앰), 자료 녹음 ⋯에 전사 항목 없음`,async({page})=>{
   test.setTimeout(120000);
   const s=makeState();
   await signIn(page,s,{width});
   await known(page);
   await openReport(page,M1);
   const dlg=page.locator('#meetingRoundDetailModal');
+  // RADAR-AI없앰(2026-12-12 사용자 결정): [+]로 연 입력 줄에 [할 일 후보 찾기](서버 잊지 말기 찾기)는 없다 — 빈 자리도 남지 않는다.
   await dlg.locator('#mrdAddTask').click();
-  await expect(dlg.locator('#mrdMakeTodos')).toBeVisible();
-  await expect(dlg.locator('#mrdMakeTodos')).toHaveText('할 일 후보 찾기');
+  await expect(dlg.locator('#mrdTaskForm')).toBeVisible();
+  await expect(dlg.locator('#mrdMakeTodos, #mrdTodoLine')).toHaveCount(0);
+  await expect(dlg.getByText('할 일 후보 찾기')).toHaveCount(0);
   await shot22(page,`${label}-todo-candidates-button`);
   await dlg.locator('#mrdAddTask').click();
   await dlg.locator('#mrdMaterials summary[aria-label^="파일 메뉴"]').first().click();

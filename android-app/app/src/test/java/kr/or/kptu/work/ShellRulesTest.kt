@@ -16,7 +16,7 @@ class ShellRulesTest {
         assertTrue("https://workonplus.com" in ShellRules.ALLOWED_ORIGINS)
         assertTrue("https://bokdoong.com" in ShellRules.ALLOWED_ORIGINS)
         assertEquals(
-            setOf("https://workonplus.com", "https://bokdoong.com", "https://nojoplus.com", "https://desk.bokdoong.com", "https://work.bokdoong.com", "https://mj880616.github.io"),
+            setOf("https://workonplus.com", "https://bokdoong.com", "https://nojoplus.com", "https://desk.bokdoong.com", "https://work.bokdoong.com", "https://mj880616.github.io", "https://workonplus.github.io"),
             ShellRules.ALLOWED_ORIGINS,
         )
     }
@@ -97,6 +97,11 @@ class ShellRulesTest {
         assertTrue(ShellRules.isInternalApp("https://desk.bokdoong.com/"))
         assertTrue(ShellRules.isInternalApp("https://work.bokdoong.com/work/app/"))
         assertTrue(ShellRules.isInternalApp("https://mj880616.github.io/work/app/"))
+        // ORGMOVE1B: 저장소를 workonplus로 옮긴 뒤의 github.io도 같은 짝으로(비슷한 이름은 바깥).
+        assertTrue(ShellRules.isInternalApp("https://workonplus.github.io/work/app/"))
+        assertFalse(ShellRules.isInternalApp("https://workonplus.github.io/"))
+        assertFalse(ShellRules.isInternalApp("https://workonplus2.github.io/work/app/"))
+        assertFalse(ShellRules.isInternalApp("https://evil.workonplus.github.io/work/app/"))
         assertTrue(ShellRules.isInternalApp("https://DESK.bokdoong.com/work/app"))
     }
 
@@ -202,6 +207,30 @@ class ShellRulesTest {
         assertFalse(ShellRules.isTrustedApk(base + "web2-phone-0.3.0.apk", "0.3.1"))
         assertFalse(ShellRules.isTrustedApk("https://github.com/other/work/releases/download/phone-app-v0.3.0/a.apk", "0.3.0"))
         assertFalse(ShellRules.isTrustedApk(null, "0.3.0"))
+    }
+
+    // ORGMOVE1B(사용자 결정 2026-12-15): 저장소를 workonplus/work로 옮기기 전·뒤 모두 받도록 두 주인만 믿는다.
+    @Test
+    fun trustedApkFromBothOwnersOnly() {
+        val file = "phone-app-v0.5.55/web2-phone-0.5.55.apk"
+        assertTrue(ShellRules.isTrustedApk("https://github.com/mj880616/work/releases/download/$file", "0.5.55"))
+        assertTrue(ShellRules.isTrustedApk("https://github.com/workonplus/work/releases/download/$file", "0.5.55"))
+        for (bad in listOf(
+            "https://github.com/workonplus/other/releases/download/$file",
+            "https://github.com/workonplus2/work/releases/download/$file",
+            "https://github.com/xworkonplus/work/releases/download/$file",
+            "https://github.com/WorkOnPlus/work/releases/download/$file",
+            "https://github.com/someone/work/releases/download/$file",
+            "https://github.com/workonplus/work/releases/download/phone-app-v0.5.56/web2-phone-0.5.55.apk",
+            "https://github.com/workonplus/work/releases/download/$file/../x.apk",
+            "https://evil.example/workonplus/work/releases/download/$file",
+            "http://github.com/workonplus/work/releases/download/$file",
+            "https://github.com.evil.example/workonplus/work/releases/download/$file",
+        )) assertFalse(bad, ShellRules.isTrustedApk(bad, "0.5.55"))
+        assertEquals(
+            listOf("https://github.com/workonplus/work/releases/download/phone-app-v", "https://github.com/mj880616/work/releases/download/phone-app-v"),
+            ShellRules.RELEASE_DOWNLOAD_PREFIXES,
+        )
     }
 
     private val shareId = "AbCdEfGhIjKlMnOpQrStUv"

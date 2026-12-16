@@ -1,10 +1,11 @@
 import './enter-save.js'; // UI-엔터저장: shared Enter-to-save rule for the data-enter-save roots below
-import {formatSeoulTime} from './meeting-time.js';
+import {formatSeoulTime,seoulDateKey} from './meeting-time.js';
 import {disconnectWithUndo} from './basket-record-delete.js';
 import {createAnchoredMenu} from './anchored-menu.js';
 import {aiSummaryAllowed,aiSummaryMarkup,newAiState,placeAiSummary,requestLinkSummary} from './basket-ai-summary.js';
 import {previewText,markdownSource,writtenText} from './note-preview.mjs';
 import {attachmentsLabel} from './record-file-line.mjs';
+import {attachmentName} from './attachment-name.mjs';
 import {dayCell} from './org-record-rows.mjs'; // UI-기록카드하나로: 글 기록 줄과 같은 날짜 칸 글
 
 const PAGE_SIZE=100;
@@ -17,6 +18,20 @@ const onlyWhitespace=/^[\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028
 // BASKET-연결요약선택: a blank summary on connect is allowed; the database keeps NULL and screens show the note's opening text.
 export const isBlankLinkSummary=value=>value===undefined||value===null||(typeof value==='string'&&onlyWhitespace.test(value));
 export const EXCERPT_LENGTH=120;
+// ORGDATE(요청 4395번): 연결 기록의 날짜는 원문 노트의 날짜 칸(app_notes.occurred_at)이다(연결 표에는 날짜 칸이 없다). 수정 칸의 날짜는 그 칸 하나만
+// 같은 owner RLS 길로 고친다(서울 그날 정오 — 노트 날짜 고치기와 같은 값, 어느 시간대에서 읽어도 같은 날). 서버·권한 변경 없음.
+export function linkDayValue(day){
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day||''));if(!m)return null;
+  const at=new Date(`${m[1]}-${m[2]}-${m[3]}T12:00:00+09:00`);
+  return Number.isNaN(at.getTime())||at.toISOString().slice(0,10)!==`${m[1]}-${m[2]}-${m[3]}`?null:at.toISOString();
+}
+export async function updateLinkDay(noteId,day,rt=window.KPTURuntime){
+  const at=linkDayValue(day),workspaceId=contextFor(rt)?.workspace?.id;
+  if(!at||!noteId||!workspaceId)throw Object.assign(new Error('날짜를 확인해 주세요.'),{code:'day_invalid'});
+  const rows=await rt.api(`/rest/v1/app_notes?id=eq.${encodeURIComponent(noteId)}&workspace_id=eq.${encodeURIComponent(workspaceId)}&select=id,occurred_at`,{method:'PATCH',prefer:'return=representation',singleFlight:false,body:{occurred_at:at}});
+  if(!Array.isArray(rows)||rows.length!==1)throw Object.assign(new Error('날짜를 저장하지 못했어요. 다시 불러온 뒤 시도해 주세요.'),{code:'day_failed'});
+  return rows[0];
+}
 export const noteExcerpt=text=>previewText(text,EXCERPT_LENGTH);
 export function validateLinkSummary(value){
   if(typeof value!=='string'||onlyWhitespace.test(value))throw Error('기록 요약을 입력해 주세요.');
@@ -172,7 +187,12 @@ export const linkMenuFollower={get active(){return linkMenu?.active||null},follo
 // on the exact previous summary. [AI 요약] never saves and never replaces typed text without [이걸로 바꾸기]; any automatic
 // filler must send expected NULL, so a summary a person saved (non-NULL) makes it fail with SUMMARY_CHANGED instead of overwriting.
 const LINK_KINDS=['basket','note'];
-export function mountLinkSummaryEditor(host,{getRecord,getName=()=>'',isCurrent=()=>true,onUpdated=()=>{},onRemoved=()=>{},onBig=null,openRecordSheet=null},rt=window.KPTURuntime){
+// RECATT-B(요청 4422번 ①): 수정 칸의 첨부(붙은 파일 보기·빼기·더하기)에 쓰는 부품은 수정 칸을 쓰는 화면이 열릴 때 미리 받아 둔다(칸을 열 때 늦게 끼어들지 않게).
+let fileMods=null,fileModsRun=null;
+const loadFileMods=()=>fileModsRun||(fileModsRun=Promise.all([import('./basket-upload.js'),import('./diary-data.js'),import('./basket-data.js')]).then(([upload,diary,data])=>(fileMods={upload,diary,data})).catch(()=>{fileModsRun=null;return null}));
+const FILE_ID=/^[A-Za-z0-9_-]{1,255}$/;
+export function mountLinkSummaryEditor(host,{getRecord,getName=()=>'',isCurrent=()=>true,onUpdated=()=>{},onRemoved=()=>{},onBig=null,openRecordSheet=null,addFiles=null},rt=window.KPTURuntime){
+  void loadFileMods();
   const states=new Map();let epoch=0;
   const valid=(state,run,owner)=>run===epoch&&states.get(state.id)===state&&owner===scope(rt)&&isCurrent()&&host.isConnected;
   function clear(){epoch++;states.clear();host.querySelectorAll('[data-link-summary-form]').forEach(form=>form.remove());host.querySelectorAll('.basket-link-record [data-basket-link-menu]').forEach(button=>button.disabled=false);host.querySelectorAll('[data-link-action-status]').forEach(status=>{status.textContent='';status.hidden=true;});}
@@ -182,9 +202,32 @@ export function mountLinkSummaryEditor(host,{getRecord,getName=()=>'',isCurrent=
     const existing=formFor(id);if(existing){existing.querySelector('textarea')?.focus();return;}
     const row=[...host.querySelectorAll('[data-basket-link]')].find(row=>row.dataset.basketLink===id);if(!row)return;
     const state={id,expected:record.summary??null,busy:false,needsReview:false,latest:null,ai:newAiState(),aiTarget:null};states.set(id,state);
-    row.insertAdjacentHTML('beforeend',`<form data-enter-save data-link-summary-form="${escape(id)}"><label>내용<textarea data-autogrow data-link-summary-input rows="3"></textarea></label><p data-link-summary-status role="status" aria-live="polite"></p><div data-link-summary-latest hidden></div><button type="button" class="secondary" data-link-summary-current hidden>최신 요약 확인</button><div class="basket-link-actions">${onBig?'<button type="button" class="secondary" data-link-summary-big aria-haspopup="dialog" aria-label="크게" title="큰 창에서 수정"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>':''}<button type="button" class="ghost" data-link-summary-cancel>취소</button><button type="submit" class="primary" data-link-summary-save aria-keyshortcuts="Control+Enter" title="Ctrl+Enter로 저장">저장</button></div></form>`);
-    const form=formFor(id),input=form.querySelector('textarea');input.value=String(recordSourceText(record)??'');input.focus(); // 기록에 보이는 글 그대로에서 고친다(저장은 이 연결 줄 글만 — 원문은 그대로)
+    row.insertAdjacentHTML('beforeend',`<form data-enter-save data-link-summary-form="${escape(id)}"><label class="basket-link-day-field">날짜<input type="date" data-link-summary-day aria-label="기록 날짜"></label><label>내용<textarea data-autogrow data-link-summary-input rows="3"></textarea></label><p data-link-summary-status role="status" aria-live="polite"></p><div data-link-summary-latest hidden></div><button type="button" class="secondary" data-link-summary-current hidden>최신 요약 확인</button><div class="basket-link-actions">${onBig?'<button type="button" class="secondary" data-link-summary-big aria-haspopup="dialog" aria-label="크게" title="큰 창에서 수정"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>':''}<button type="button" class="ghost" data-link-summary-cancel>취소</button><button type="submit" class="primary" data-link-summary-save aria-keyshortcuts="Control+Enter" title="Ctrl+Enter로 저장">저장</button></div></form>`);
+    const form=formFor(id),input=form.querySelector('textarea');input.value=String(recordSourceText(record)??'');const dayInput=form.querySelector('[data-link-summary-day]');state.day=Number.isFinite(Date.parse(record.occurred_at))?seoulDateKey(record.occurred_at):'';state.noteId=record.note_id;state.noteKind=record.note_kind==='note'?'note':'basket';state.place=record.organization_id?{kind:'organization',id:record.organization_id}:record.project_id?{kind:'project',id:record.project_id}:null;state.text0=input.value;dayInput.value=state.day;input.focus(); // 기록에 보이는 글 그대로에서 고친다(저장은 이 연결 줄 글만 — 원문은 그대로)
     void aiGate(state,form,record);
+    void mountFiles(state,form,record);
+  }
+  // RECATT-B(요청 4422번 ①): 기록에 붙은 첨부를 수정 칸에서 보고(작은 그림·이름 한 줄씩) 빼고 더한다. 바꾸기 = 빼기 + 더하기.
+  // 빼기는 이 기록의 원본(업데이트·노트)의 첨부에서 떼어 낼 뿐 Drive 원본 파일과 조직·사업 자료에 넣어 둔 사본은 그대로 둔다(basket-data.js detachNoteFile — 노트 [빼기]와 같은 길).
+  // [저장]을 눌러야 한 번에 반영되고 [취소]면 아무것도 바뀌지 않는다. 더한 파일은 저장 뒤 기록 입력칸과 같은 뒤 올리기(update-places.js addFilesToRecord)로 올라간다.
+  async function mountFiles(state,form,record){
+    const files=Array.isArray(record.attachments)?record.attachments.filter(file=>file&&FILE_ID.test(String(file.drive_file_id||''))):null;
+    if(!files||!record.note_id||record.locked)return;
+    const mods=fileMods||await loadFileMods();
+    if(!mods||states.get(state.id)!==state||!form.isConnected)return;
+    state.files=files;state.removed=new Set();state.batch=mods.upload.createUploadBatch(record.note_id,[...record.attachments]);
+    const section=document.createElement('div');section.className='basket-link-files';section.dataset.linkFiles='';
+    // addFiles(화면이 줄 뒤 올리기 길, update-places.js addFilesToRecord)를 받은 화면만 [📎 첨부]를 둔다(이 부품이 update-places를 부르면 불러오기 고리가 생긴다).
+    section.innerHTML=`<ul class="basket-link-files-list" data-link-files-list></ul>${addFiles?'<div data-link-files-new></div><div class="basket-link-files-add" data-link-files-picker></div>':''}`;
+    form.querySelector('[data-link-summary-status]').before(section);
+    if(addFiles)state.picker=mods.upload.mountBasketPicker(section.querySelector('[data-link-files-picker]'),{id:`blf-${state.id}`,filesHost:section.querySelector('[data-link-files-new]'),dropTarget:form,pasteTarget:form.querySelector('textarea'),getBatch:()=>state.batch,isBusy:()=>state.busy,isActive:()=>isCurrent()&&states.get(state.id)===state,onError:message=>{const status=form.querySelector('[data-link-summary-status]');if(status)status.textContent=message;},onChange:()=>{},iconOnly:true});
+    state.picker?.render();paintFiles(state,form);
+  }
+  function paintFiles(state,form){
+    const list=form.querySelector('[data-link-files-list]');if(!list)return;
+    list.innerHTML=state.files.map(file=>{const id=escape(file.drive_file_id),name=escape(attachmentName(file)),gone=state.removed.has(file.drive_file_id);return `<li class="basket-link-file" data-link-file="${id}"${gone?' data-removed':''}><span class="basket-link-file-thumb" data-link-file-thumb aria-hidden="true"></span><span class="basket-link-file-name">${name}</span><button type="button" class="row-act" data-link-file-remove="${id}" aria-label="${name} ${gone?'빼기 취소':'빼기'}">${gone?'되돌리기':'빼기'}</button></li>`;}).join('');
+    const mods=fileMods;if(!mods)return;
+    list.querySelectorAll('[data-link-file]').forEach(item=>{const file=state.files.find(f=>f.drive_file_id===item.dataset.linkFile);if(file&&/^image\//i.test(String(file.mime_type||'')))item.querySelector('[data-link-file-thumb]').append(mods.diary.photoElement({id:state.noteId},file,'small',{label:'',link:false,rt,retry:false}));});
   }
   // AI-서버연동 S4: [AI 요약] appears only for a note the server would summarize (not archived, not AI-excluded, not a diary).
   async function aiGate(state,form,record){
@@ -232,27 +275,49 @@ export function mountLinkSummaryEditor(host,{getRecord,getName=()=>'',isCurrent=
     const state=states.get(form.dataset.linkSummaryForm);if(!state||state.busy||!isCurrent())return;
     const run=epoch,owner=scope(rt),input=form.querySelector('textarea'),status=form.querySelector('[data-link-summary-status]');
     if(state.needsReview){await latest(state,form,run,owner);return;}
-    if(isBlankLinkSummary(input.value)){status.textContent=SUMMARY_BLANK_TEXT;input.focus();return;}
-    let summary;try{summary=validateLinkSummary(input.value);}catch(error){status.textContent=error.message;input.focus();return;}
+    // RECATT-B: 첨부만 바꾸고 글은 그대로면 요약(글)은 다시 저장하지 않는다(글을 건드리지 않으므로 요약 없던 기록에 글 사본이 생기지 않음).
+    const removing=[...(state.removed||[])],adding=(state.batch?.entries||[]).filter(entry=>entry.kind!=='success'),filesChanged=removing.length>0||adding.length>0,keepText=filesChanged&&input.value===state.text0;
+    let summary=null;
+    if(!keepText){
+      if(isBlankLinkSummary(input.value)){status.textContent=SUMMARY_BLANK_TEXT;input.focus();return;}
+      try{summary=validateLinkSummary(input.value);}catch(error){status.textContent=error.message;input.focus();return;}
+    }
     const invalidate=()=>{if(owner===scope(rt))window.dispatchEvent(new Event('kptu:basket-links-changed'));};
     let acknowledged=false;
-    state.busy=true;form.querySelectorAll('button,textarea').forEach(el=>el.disabled=true);status.textContent='저장 중…';
+    state.busy=true;form.querySelectorAll('button,textarea,input').forEach(el=>el.disabled=true);status.textContent='저장 중…';
     try{
-      const result=await updateLinkSummary(state.id,state.expected,summary,rt);acknowledged=result.ok===true;if(!valid(state,run,owner)){if(acknowledged||result.error==='RESULT_UNKNOWN')invalidate();return;}
+      // 첨부 빼기 먼저(한 번에 하나의 판 확인 PATCH): 실패하면 아무것도 저장하지 않고 칸을 그대로 둔다.
+      if(removing.length&&fileMods){
+        try{const {row}=await fileMods.data.detachNoteFile(state.noteId,removing,rt,new Date(),{kind:state.noteKind});acknowledged=true;
+          if(!valid(state,run,owner)){invalidate();return;}
+          const kept=Array.isArray(row?.attachments)?row.attachments:state.batch.attachments.filter(file=>!removing.includes(file.drive_file_id));
+          state.batch.attachments=kept;state.files=state.files.filter(file=>!removing.includes(file.drive_file_id));state.removed.clear();paintFiles(state,form);}
+        catch(error){if(valid(state,run,owner))status.textContent=error?.code==='note_changed'||error?.code==='note_missing'?error.message:'첨부를 빼지 못했어요. 아무것도 저장하지 않았어요. 다시 시도해 주세요.';return;}
+      }
+      const dayValue=form.querySelector('[data-link-summary-day]')?.value||'';
+      if(dayValue&&dayValue!==state.day){
+        if(!linkDayValue(dayValue)){status.textContent='날짜를 확인해 주세요.';return;}
+        try{await updateLinkDay(state.noteId,dayValue,rt);state.day=dayValue;acknowledged=true;}
+        catch(error){if(valid(state,run,owner))status.textContent=error?.message||'날짜를 저장하지 못했어요.';return;}
+        if(!valid(state,run,owner)){invalidate();return;}
+      }
+      const result=keepText?{ok:true}:await updateLinkSummary(state.id,state.expected,summary,rt);acknowledged=acknowledged||result.ok===true;if(!valid(state,run,owner)){if(acknowledged||result.error==='RESULT_UNKNOWN')invalidate();return;}
       if(!result.ok){status.textContent=SUMMARY_ERROR_TEXT[result.error]||SUMMARY_ERROR_TEXT.RESULT_UNKNOWN;
         if(['SUMMARY_CHANGED','RESULT_UNKNOWN'].includes(result.error)){state.needsReview=true;await latest(state,form,run,owner);}
         if(result.error==='RESULT_UNKNOWN')invalidate();
         return;
       }
-      const fresh=(await readLinkRecords({linkId:state.id,noteKinds:LINK_KINDS},rt))[0];if(!valid(state,run,owner)){invalidate();return;}
+      const fresh=(await readLinkRecords({linkId:state.id,noteKinds:LINK_KINDS,withFiles:true},rt))[0];if(!valid(state,run,owner)){invalidate();return;}
       if(!fresh){status.textContent=SUMMARY_ERROR_TEXT.NOT_FOUND;state.needsReview=true;invalidate();return;}
+      // 더한 파일은 저장 뒤 뒤에서 올린다(기록 입력칸과 같은 뒤 올리기 길). 끝나면 목록이 저절로 다시 읽힌다.
+      if(adding.length&&addFiles){try{await addFiles({noteId:state.noteId,places:state.place?[state.place]:[],batch:state.batch,where:`${getName()||'기록'} 기록`});}catch(error){status.textContent=error?.message||'파일을 올리지 못했어요.';await onUpdated(fresh);invalidate();return;}}
       await onUpdated(fresh);if(!valid(state,run,owner)){invalidate();return;}
       states.delete(state.id);form.remove();window.dispatchEvent(new Event('kptu:basket-links-changed'));
     }catch{
       if(!valid(state,run,owner)){if(acknowledged)invalidate();return;}
       if(valid(state,run,owner)){status.textContent=SUMMARY_ERROR_TEXT.RESULT_UNKNOWN;state.needsReview=true;await latest(state,form,run,owner);invalidate();}
     }finally{
-      if(valid(state,run,owner)){state.busy=false;form.querySelectorAll('button,textarea').forEach(el=>el.disabled=false);paintAi(state,form);}
+      if(valid(state,run,owner)){state.busy=false;form.querySelectorAll('button,textarea,input').forEach(el=>el.disabled=false);paintAi(state,form);}
     }
   }
   // RECORD-기록하나로: 기록 [삭제] = 이 연결 줄 하나만 지운다(되돌리기 알림, basket-record-delete.js disconnectWithUndo). 원문 노트·업데이트는
@@ -294,6 +359,7 @@ export function mountLinkSummaryEditor(host,{getRecord,getName=()=>'',isCurrent=
     const button=event.target.closest?.('button');if(!button||!host.contains(button))return;
     if(button.dataset.basketLinkMenu){if(!button.disabled)recordMenu(host).open(button);return;}
     const form=button.closest('[data-link-summary-form]'),state=form&&states.get(form.dataset.linkSummaryForm);if(!state||state.busy)return;
+    if(button.hasAttribute('data-link-file-remove')){const id=button.dataset.linkFileRemove;if(state.removed?.has(id))state.removed.delete(id);else state.removed?.add(id);paintFiles(state,form);return;}
     if(button.hasAttribute('data-link-summary-big')){onBig?.(form.querySelector('textarea'));return;}
     if(button.hasAttribute('data-link-summary-ai-run')){void runAi(state,form);return;}
     if(button.hasAttribute('data-link-summary-ai-apply')||button.hasAttribute('data-link-summary-ai-dismiss')){applyAi(state,form,button.hasAttribute('data-link-summary-ai-apply'));return;}

@@ -20,13 +20,16 @@ jobs:
     name: Deploy and verify bokdoong-router
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # 현황판(/cc-board)이 GitHub 공개 자료를 읽을 때 쓰는 읽기 전용 토큰이 저장소 비밀값에 있는지(값은 쓰지 않음).
+      HAS_CC_BOARD_READ_TOKEN: ${{ secrets.CC_BOARD_READ_TOKEN != '' }}
 
     steps:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Run router regression tests
-        run: node --test tests/domain/bokdoong-router.test.mjs tests/web2-csp.test.mjs
+        run: node --test tests/domain/bokdoong-router.test.mjs tests/domain/orgmove-pages-origin.test.mjs tests/web2-csp.test.mjs tests/domain/cc-board.test.mjs
 
       - name: Wait for portal icons on GitHub Pages
         shell: bash
@@ -40,7 +43,7 @@ jobs:
               actual="$(curl --silent --fail --location --compressed \
                 --connect-timeout 5 --max-time 10 \
                 --header 'Cache-Control: no-cache' \
-                "https://mj880616.github.io/work/personal/portal/$icon?deploy=$GITHUB_SHA" \
+                "https://workonplus.github.io/work/personal/portal/$icon?deploy=$GITHUB_SHA" \
                 | sha256sum | cut -d ' ' -f1 || true)"
               if [[ "$actual" == "$expected" ]]; then
                 ready=true
@@ -108,7 +111,7 @@ jobs:
 
           for attempt in {1..60}; do
             for file in "${files[@]}"; do
-              live[$file]="$(curl --silent --fail --location --compressed --connect-timeout 5 --max-time 10 --header 'Cache-Control: no-cache' "https://mj880616.github.io/work/$file?deploy=$GITHUB_SHA&attempt=$attempt" | sha256sum | cut -d ' ' -f1 || true)"
+              live[$file]="$(curl --silent --fail --location --compressed --connect-timeout 5 --max-time 10 --header 'Cache-Control: no-cache' "https://workonplus.github.io/work/$file?deploy=$GITHUB_SHA&attempt=$attempt" | sha256sum | cut -d ' ' -f1 || true)"
             done
             # Every file must match the build output; a partial match is still waiting.
             if (( $(count_matches "$RUNNER_TEMP/pages-out") == ${#files[@]} )); then
@@ -121,6 +124,20 @@ jobs:
           done
           echo "FAIL  GitHub Pages did not match this commit's Actions build output"
           exit 1
+
+      - name: Set CC board read token (optional)
+        if: env.HAS_CC_BOARD_READ_TOKEN == 'true'
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
+        env:
+          GITHUB_READ_TOKEN: ${{ secrets.CC_BOARD_READ_TOKEN }}
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # 비밀값 올리기(wrangler secret bulk)는 --config를 받지 않으므로 wrangler.toml이 있는 폴더에서 돈다.
+          workingDirectory: cloudflare
+          secrets: |
+            GITHUB_READ_TOKEN
+          command: secret list --config wrangler.toml
 
       - name: Deploy Worker
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
@@ -443,6 +460,15 @@ jobs:
           check_200 'https://workonplus.com/work/app/' 'text/html'
           check_200 'https://workonplus.com/work/about/' 'text/html'
           check_200 'https://work.bokdoong.com/work/favicon.svg'
+          # CC-현황판주소(요청 #4218): 현황판은 검색 제외·CSP를 늘 붙인다. GitHub 한도로 503(불러오지 못했어요)이어도 배포 실패로 보지 않는다.
+          board_headers="$(curl --silent --show-error --max-time 30 --dump-header - --output /dev/null 'https://work.bokdoong.com/cc-board' || true)"
+          if ! grep -qiE '^HTTP/[0-9.]+ (200|503)' <<< "$board_headers" \
+            || ! grep -qi '^x-robots-tag: noindex' <<< "$board_headers" \
+            || ! grep -qi "^content-security-policy: default-src 'none'" <<< "$board_headers"; then
+            echo "FAIL  https://work.bokdoong.com/cc-board headers"
+            exit 1
+          fi
+          echo "OK  https://work.bokdoong.com/cc-board (noindex, CSP)"
           check_icon 'https://bokdoong.com/favicon.png' 'image/png'
           check_icon 'https://bokdoong.com/favicon.ico' 'image/x-icon'
 
@@ -514,8 +540,8 @@ jobs:
           done
 
           for url in \
-            https://mj880616.github.io/work/app/ \
-            https://mj880616.github.io/work/personal/arsenal-match-archive/
+            https://workonplus.github.io/work/app/ \
+            https://workonplus.github.io/work/personal/arsenal-match-archive/
           do
             check_200 "$url" "text/html"
           done

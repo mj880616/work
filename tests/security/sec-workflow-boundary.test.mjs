@@ -305,6 +305,10 @@ test('S54-14 CI diet: nightly E2E skips unchanged commits without wider permissi
   assert.ok(planAt > 0 && planAt < runAt && runAt < verifyAt, 'plan → run → verify 순서');
   assert.match(shard, /npx playwright test \$E2E_SPECS --browser=chromium --list --reporter=json > \/tmp\/e2e-list\.json/);
   assert.match(shard, /E2E_SPECS: \$\{\{ needs\.changes\.outputs\.specs \}\}/);
+  // STAB108b: 실제 시험 실행은 npx가 아니라 설치된 실행 파일을 바로 부른다(npx의 `sh -c` 한 줄 문자열이 131072바이트를 넘으면 시작 전에 죽음).
+  const runStep = shard.slice(shard.indexOf('- name: Run browser regression suite (complete or related specs)'), shard.indexOf('node scripts/ci/e2e-shard.mjs verify'));
+  assert.match(runStep, /\.\/node_modules\/\.bin\/playwright test \$E2E_SPECS/);
+  assert.doesNotMatch(runStep.replace(/^\s*#.*$/gm, ''), /npx playwright/);
   assert.match(shard, /PLAYWRIGHT_JSON_OUTPUT_FILE: \/tmp\/e2e-result\.json/);
   assert.doesNotMatch(shard, /--shard=|--grep-invert|continue-on-error/);
   assert.doesNotMatch(e2e, /--last-failed|--repeat-each|test\.skip|--grep-invert|--pass-with-no-tests/);
@@ -329,4 +333,15 @@ test('S54-14 CI diet: nightly E2E skips unchanged commits without wider permissi
   for (const step of steps) assert.match(step, /^        if: steps\.scope\.outputs\.needed == 'true'/m, step.split('\n')[0]);
   // personal-data scan in loader-cache-check must stay unconditional even for docs-only PRs
   assert.doesNotMatch(workflow('loader-cache-check.yml'), /steps\.scope|^        if:/m);
+});
+
+// STAB-authhandoff-시간: 실제 PostgreSQL 시험 묶음이 한 작업 5분 제한을 넘어 여러 PR에서 취소됐다.
+// 제한 시간을 늘리거나 재시도로 넘기지 않고, 같은 파일 목록(package.json test)을 3묶음으로 나눠 돈다.
+test('auth-handoff PostgreSQL suite runs in three shards under the unchanged 5-minute limit', () => {
+  const job = jobBlocks(workflow('authz-security-check.yml'))['auth-handoff-postgres'];
+  assert.match(job, /^    timeout-minutes: 5$/m, 'time limit stays 5 minutes');
+  assert.match(job, /^      fail-fast: false$/m);
+  assert.match(job, /^        shard: \[1, 2, 3\]$/m);
+  assert.match(job, /working-directory: tests\/auth-handoff\n        env:\n          NODE_OPTIONS: --test-shard=\$\{\{ matrix\.shard \}\}\/3\n        run: npm test$/m);
+  assert.doesNotMatch(job, /--retries|continue-on-error|--test-skip-pattern/);
 });

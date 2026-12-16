@@ -39,7 +39,7 @@ test('④ 화면 칸 전체의 버튼 기본 모양(#화면 button)이 글 편�
   // S69-82: 노트 보드 생각 지도 상자 안·선택한 상자 막대(.nb-node-bar·.nb-text)도 뺀다(모양은 공용 icon-btn·ds-chip·ui-swatch).
   // S71-59 UI-화면메뉴안으로: PC 틀 보기 탭 줄 끝 화면 단추 자리(.screen-line-slot)의 ⋯도 뺀다(맨 위 줄에 있을 때와 같은 공용 icon-btn).
   // RT1(UI-원문막대A안): 노트 읽기 머리 공용 아이콘 단추(.ds-doc-icon)도 뺀다(모양은 ui-standard.css .ds-doc-icon 한 곳).
-  assert.match(read('basket.css'), /#basketView button:not\(\.ed-editor \*(?:, \.ft-btn)?(?:, \.nbx \*)?(?:, \.nb-node-bar \*, \.nb-text \*(?:, \.nbb-bg \*)?(?:, \.nb-vx \*)?)?(?:, \.up-rows \*)?(?:, \.ds-seg-btn)?(?:, \.ds-doc-icon)?(?:, \.screen-line-slot \*)?(?:, \.ed-video \*)?(?:, \.rv-cal-head \*, \.rv-table \*)?(?:, \.nxt-q)?(?:, \.hs-btn)?(?:, \.fr-edit)?(?:, \.fr-acts \*)?(?:, \.row-swipe-acts \*)?\) \{/);
+  assert.match(read('basket.css'), /#basketView button:not\(\.ed-editor \*(?:, \.ft-btn)?(?:, \.nbx \*)?(?:, \.nb-node-bar \*, \.nb-text \*(?:, \.nbb-bg \*)?(?:, \.nb-vx \*)?)?(?:, \.up-rows \*)?(?:, \.ds-seg-btn)?(?:, \.ds-doc-icon)?(?:, \.screen-line-slot \*)?(?:, \.ed-video \*)?(?:, \.rv-cal-head \*, \.rv-table \*)?(?:, \.nxt-q)?(?:, \.hs-btn)?(?:, \.fr-edit)?(?:, \.fr-acts \*)?(?:, \.row-swipe-acts \*)?(?:, \.ds-chip, \.ds-pick)?(?:, \.split-fold-btn)?\) \{/ /* PILL-A: 공용 칩·▾ 상자도 뺀다(모양은 UI-버튼6가지 한 곳). MAINFIX110: 공용 칸 접기 단추(split-resize.js 32px)도 */);
 });
 
 test('④ 편집 도구줄은 폰·PC 같은 [· ▾] 한 칸(따로 떨어진 [·][▾] 두 칸 없음)', () => {
@@ -94,14 +94,14 @@ test('① 위쪽 빈 띠: 노트 수정·통화·텔레그램 상세, 폰 노트
   assert.match(read('journal.js'), /function syncDayTitle\(\) \{\s*const box = \$\('\[data-journal-day\]'\); if \(!box\) return;\s*box\.querySelector\('\[data-journal-day-title\]'\)\?\.remove\(\);/);
 });
 
-test('③ 사업 보고 후속 할 일: 머리의 추가 단추는 [+] 하나, [할 일 후보 찾기]는 그 입력 줄 안', () => {
+test('③ 사업 보고 후속 할 일: 머리의 추가 단추는 [+] 하나, [할 일 후보 찾기]는 없음(RADAR-AI없앰)', () => {
   const t = read('meeting-round-detail.js');
   const head = /<div class="mtg-group-head"><h3 id="mrdTasksHead">후속 할 일<\/h3>([\s\S]*?)<\/div>/.exec(t);
   assert.ok(head);
   assert.equal((head[1].match(/<button/g) || []).length, 1);
   assert.match(head[1], /id="mrdAddTask"/);
   const form = /<div id="mrdTaskForm"[\s\S]*?<div id="mrdTaskStatus"/.exec(t);
-  assert.match(form[0], /id="mrdMakeTodos"[^>]*>할 일 후보 찾기</);
+  assert.ok(form);assert.doesNotMatch(t, /id="mrdMakeTodos"|>할 일 후보 찾기</);
   assert.doesNotMatch(t, /후속 할 일 만들기<\/button>/);
 });
 

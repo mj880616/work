@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 // OPS-수집점검: "마지막 수집 시각" card (app/collection-status.js). HOME-업무일지홈: 옛 홈 칸에서 내 프로필 '수집·사용량' 칸
 // (#psStatusPanel [data-ps-collect], profile-status.js)으로 옮겼고 폭과 상관없이 같은 칸 하나다(옛 폰 홈 경고 줄·메뉴 판 칸은 없앴다). drive-summary GET ?action=status and
-// app_todo_radar_state are mocked; nothing here calls a real server. Clock: 2026-10-06 10:00 KST (openHome).
+// app_todo_radar_state(옛 찾기 상태 — RADAR-AI없앰 뒤에는 읽지 않음을 본다) are mocked; nothing here calls a real server. Clock: 2026-10-06 10:00 KST (openHome).
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const status=copy=>({ok:true,checked_at:'2026-10-06T01:00:00.000Z',copy:{state:'found',last_failure_at:null,last_failure_code:null,...copy}});
 
@@ -48,13 +48,12 @@ for(const width of [1280,390])test(`shows each source, 확인 불가 for outside
   await expect(card.locator('[data-collect="copy"]')).toHaveAttribute('data-collect-state','ok');
   await expect(card.locator('[data-collect="copy"]')).toContainText('06:17');
   await expect(card.locator('[data-collect="copy"] .collect-label')).toHaveText('Claude용 Drive 사본');
-  await expect(card.locator('[data-collect="radar"]')).toHaveAttribute('data-collect-state','ok');
-  await expect(card.locator('[data-collect="radar"] .collect-label')).toHaveText('잊지 말기 찾기');
+  // RADAR-AI없앰(2026-12-12 사용자 결정): 옛 '잊지 말기 찾기' 줄은 없고, 그 상태 표도 읽지 않는다.
+  await expect(card.locator('[data-collect="radar"]')).toHaveCount(0);await expect(card).not.toContainText('잊지 말기 찾기');
   await expect(card.locator('.collect-warn')).toHaveCount(0);
   const fn=calls.filter(c=>!c.table);
   expect(fn).toEqual([{method:'GET',action:'status',body:null}]);
-  expect(calls.filter(c=>c.table)).toHaveLength(1);
-  expect(calls.filter(c=>c.table)[0].query).toContain('select=last_success_at');
+  expect(calls.filter(c=>c.table)).toHaveLength(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
@@ -62,17 +61,12 @@ test('stale copy and a failure newer than success are marked 주의',async({page
   const {card}=await fixture(page,{copy:status({last_success_at:'2026-10-04T21:17:00.000Z'}),state:[{last_success_at:'2026-10-03T00:00:00Z'}]});
   await expect(card.locator('[data-collect="copy"]')).toHaveAttribute('data-collect-state','stale');
   await expect(card.locator('[data-collect="copy"] .collect-warn')).toHaveText('주의 · 오래됨');
-  await expect(card.locator('[data-collect="radar"]')).toHaveAttribute('data-collect-state','stale');
+  await expect(card.locator('[data-collect="radar"]')).toHaveCount(0);
 });
 test('a failed last copy attempt is 주의 · 최근 실패 without showing the code',async({page})=>{
   const {card}=await fixture(page,{copy:status({last_success_at:'2026-10-05T21:17:00.000Z',last_failure_at:'2026-10-06T00:17:00.000Z',last_failure_code:'DRIVE_UPLOAD_FAILED'})});
   await expect(card.locator('[data-collect="copy"] .collect-warn')).toHaveText('주의 · 최근 실패');
   await expect(card).not.toContainText('DRIVE_UPLOAD_FAILED');
-});
-test('missing radar table hides only that line',async({page})=>{
-  const f=await fixture(page,{state:'missing'});
-  await expect(f.card.locator('[data-collect="copy"]')).toBeVisible();
-  await expect(f.card.locator('[data-collect="radar"]')).toHaveCount(0);
 });
 for(const copy of ['missing','abort'])test(`function not deployed (${copy}) and table missing hide the whole card`,async({page})=>{
   const f=await fixture(page,{copy,state:'missing'});
@@ -139,7 +133,7 @@ test('old files with a healthy signal show 조용함 only, no warning (390)',asy
   await expect(card.locator('.collect-warn')).toHaveCount(0);
 });
 
-// HOME-수집시각정렬: 네 줄의 시각이 같은 세로선(오른쪽 끝)에 서고, 건수는 시각 앞 별도 칸(없는 줄은 빈칸). 배치만 본다.
+// HOME-수집시각정렬(RADAR-AI없앰 뒤 세 줄): 줄의 시각이 같은 세로선(오른쪽 끝)에 서고, 건수는 시각 앞 별도 칸(없는 줄은 빈칸). 배치만 본다.
 const rightEdges=(scope)=>scope.locator('[data-collect] .collect-value').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect(),row=el.closest('[data-collect]').getBoundingClientRect();return {key:el.closest('[data-collect]').dataset.collect,right:r.right,rowRight:row.right,w:r.width};}));
 const alignCases={
   'count on call only (ok)':withCollectors({
@@ -148,12 +142,12 @@ const alignCases={
   }),
   'warnings and quiet notes':staleTelegram,
 };
-for(const width of [1280,390])for(const [name,copy] of Object.entries(alignCases))test(`four times share one right edge, count cell apart from time (${name}, ${width})`,async({page})=>{
+for(const width of [1280,390])for(const [name,copy] of Object.entries(alignCases))test(`three times share one right edge, count cell apart from time (${name}, ${width})`,async({page})=>{
   const {card}=await fixture(page,{width,copy});
   await expect(card).toBeVisible();
-  await expect(card.locator('[data-collect]')).toHaveCount(4);
+  await expect(card.locator('[data-collect]')).toHaveCount(3);
   const edges=await rightEdges(card);
-  expect(edges.map(e=>e.key)).toEqual(['telegram','call','copy','radar']);
+  expect(edges.map(e=>e.key)).toEqual(['telegram','call','copy']);
   for(const e of edges){expect(Math.abs(e.right-edges[0].right)).toBeLessThanOrEqual(1);expect(Math.abs(e.right-e.rowRight)).toBeLessThanOrEqual(1);expect(e.w).toBeGreaterThan(0);}
   // 건수 칸: 통화 줄만 채워지고 나머지는 비어 있으며, 건수는 시각의 왼쪽에 겹치지 않게 선다.
   const counts=await card.locator('[data-collect]').evaluateAll(els=>els.map(el=>{const c=el.querySelector('.collect-count'),v=el.querySelector('.collect-value');return {key:el.dataset.collect,text:c.textContent,cRight:c.getBoundingClientRect().right,vLeft:v.getBoundingClientRect().left};}));

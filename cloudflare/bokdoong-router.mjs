@@ -1,6 +1,8 @@
+import { ccBoardResponse, ccBoardRoute } from './cc-board.mjs';
 import { WEB2_CSP, WEB2_REFERRER_POLICY, WEB2_REPORTING_ENDPOINTS, WEB2_SECURITY_HEADERS, web2CspPage } from './web2-csp.mjs';
 
-const PAGES_ORIGIN = 'https://mj880616.github.io';
+// ORGMOVE2: the repository lives in the workonplus organization; Pages answers only on this one address.
+const PAGES_ORIGIN = 'https://workonplus.github.io';
 const SERVICES = Object.freeze({
   'work.bokdoong.com': { root: '/work/', prefix: '/work/' },
   // Redirect-only since DOMAIN-주소이전 ①-D1: movesToWeb2() sends / and /work/app/** to bokdoong.com first.
@@ -532,8 +534,8 @@ async function sharePreviewImage(request, incoming) {
     'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' } });
 }
 
-async function sharePreview(upstreamRequest, ask) {
-  const [upstream, info] = await Promise.all([fetch(upstreamRequest), shareInfo(ask)]);
+async function sharePreview(originUrl, init, ask) {
+  const [upstream, info] = await Promise.all([fetch(new Request(originUrl, init)), shareInfo(ask)]);
   const headers = new Headers(upstream.headers);
   headers.set('Cache-Control', 'no-store');
   headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
@@ -601,6 +603,9 @@ export default {
       incoming.protocol = 'https:';
       return Response.redirect(incoming.href, 301);
     }
+    // CC-현황판주소(요청 #4218): work.bokdoong.com/cc-board — GitHub 공개 자료로 그리는 개발 현황판(cc-board.mjs, Pages로 가지 않음).
+    const ccBoard = ccBoardRoute(host, incoming.pathname);
+    if (ccBoard) return ccBoardResponse(request, ccBoard, env, context);
     if (incoming.pathname === '/favicon.ico' && host === ARSENAL_HOST) {
       const icon = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#a5232a"/><text x="16" y="23" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="22" font-weight="700">A</text></svg>';
       return new Response(request.method === 'HEAD' ? null : icon, {
@@ -633,7 +638,7 @@ export default {
       const slug = shortSlugOf(incoming.pathname);
       if (!slug || incoming.search) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } });
       if (request.method === 'GET' && previewBot(request)) {
-        return sharePreview(new Request(new URL(SHARE_PAGE, PAGES_ORIGIN), { method: 'GET', headers: { Accept: 'text/html' }, redirect: 'manual', cache: 'no-store' }), { slug });
+        return sharePreview(new URL(SHARE_PAGE, PAGES_ORIGIN), { method: 'GET', headers: { Accept: 'text/html' }, redirect: 'manual', cache: 'no-store' }, { slug });
       }
       return new Response(null, { status: 302, headers: {
         Location: `https://work.bokdoong.com${SHARE_PAGE}?s=${slug}`,
@@ -687,7 +692,7 @@ export default {
     if (shareAsk && request.method === 'GET' && previewBot(request)) {
       // The bot gets the full page every time: no conditional or partial answers to rewrite.
       for (const name of ['If-None-Match', 'If-Modified-Since', 'Range']) headers.delete(name);
-      return sharePreview(new Request(originUrl, { method: 'GET', headers, redirect: 'manual', cache: 'no-store' }), shareAsk);
+      return sharePreview(originUrl, { method: 'GET', headers, redirect: 'manual', cache: 'no-store' }, shareAsk);
     }
     const upstream = await fetch(new Request(originUrl, {
       method: request.method,
@@ -720,6 +725,7 @@ export default {
     const location = responseHeaders.get('Location');
     if (location) {
       const target = new URL(location, originUrl);
+      // Only the Pages address is rewritten to this host; any other origin is passed as is (unchanged).
       if (target.origin === PAGES_ORIGIN && allowedPath(host, target.pathname)) {
         target.hostname = host;
         if (freshDocument) withoutFreshness(target);
