@@ -127,6 +127,28 @@ export function fileIntoOrgFolder({docIds, org, rt = window.KPTURuntime, ask = t
   });
 }
 
+// BARGAIN ③(요청 #4399, 사용자 결정 ④ '조직 폴더 안에 교섭 건마다 하위 폴더'): 이 조직의 폴더(없으면 만들고 짝짓기)를 묻지 않고 찾는다.
+// 반환 {status:'ok', folder:{id,name,project_id}, folders(내 작업공간 폴더 목록)} | {status:'off'}(모으는 폴더를 아직 안 정함·서버 준비 전·남의 조직) | {status:'error'}.
+// 'off'면 부른 쪽은 fileIntoOrgFolder(처음 한 번 묻기)로 넘긴다. 위 올리기와 같은 줄(queued)에 서서 같은 조직 폴더를 두 번 만들지 않는다.
+export function orgFolderFor({org, rt = window.KPTURuntime} = {}) {
+  if (!isFolderId(org?.id)) return Promise.resolve({status: 'off'});
+  const owner = ctxOf(rt).user;
+  return queued(async () => {
+    try {
+      if (ctxOf(rt).user !== owner) return {status: 'off'};
+      const st = await loadState(rt); if (!st || st.off) return {status: 'off'};
+      const [mine] = await myOrgs(rt, st.ws, [org.id]);
+      if (!mine) return {status: 'off'};
+      const parent = liveParent(st.parentId, st.folders);
+      const linked = planOrgFolder({folders: st.folders, links: st.links, parent: null, org: mine});
+      if (!parent && !linked) return {status: 'off'};
+      const folder = linked?.folder || await ensureOrgFolder(st, parent, mine);
+      if (!folder?.id) return {status: 'error'};
+      return {status: 'ok', folder: {id: folder.id, name: String(folder.name || ''), project_id: folder.project_id || null}, folders: st.folders};
+    } catch (error) { console.warn('org folder for', error?.status || '', error?.message || ''); return {status: 'error'}; }
+  });
+}
+
 // 조직 관리 ⋯ [첨부 파일 저장 폴더…](ORGM1 전 '조직 기록 자료 모으는 폴더'): 지금 값을 보이고 바꾼다. 창 제목·알림 글자는 menu-words.mjs.
 export async function chooseOrgFilesParent(anchor, rt = window.KPTURuntime) {
   const st = await loadState(rt).catch(() => null);
