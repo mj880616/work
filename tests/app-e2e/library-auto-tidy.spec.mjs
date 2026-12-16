@@ -5,6 +5,7 @@
 // candidate, so documents meant to be "done" here mark both links as the person's.
 import {openLibraryCategoryEditor} from './helpers/library-categories.mjs';
 import { appOrigin } from './helpers/test-origin.mjs';
+import { isStartupRead } from './helpers/startup-reads.mjs';
 import { test, expect } from '@playwright/test';
 import { enterLogin } from './helpers/login-entry.mjs';
 import { signInWithSession } from './helpers/session-login.mjs';
@@ -71,7 +72,7 @@ async function mockApp(page,state){
     // UI-앱안알림 4·5: 맨 위 알림 줄이 시작 때 묻는 phone-push notices(POST로 묻는 읽기)는 쓰기로 세지 않는다.
     if(path==='/functions/v1/phone-push'&&['notices','recent'].includes(url.searchParams.get('action')))return ok({ok:true,items:[]});
     // 원드라이브 연결 상태 묻기({action:'status'}, 일정 화면이 읽기만 함)는 쓰기가 아니다. 화면이 빨리 뜨면 이 시험 안에 들어온다(S51-28에서 드러남).
-    if(path.startsWith('/functions/v1/')){if(method!=='GET'&&method!=='OPTIONS'&&!(path==='/functions/v1/onedrive-photos'&&/^\{"action":"status"\}$/.test(req.postData()||''))&&!(path==='/functions/v1/workspace-drive'&&url.searchParams.get('action')==='drive-mirror')&&!(path==='/functions/v1/library-files'&&/^\{"action":"drive-auto"\}$/.test(req.postData()||'')))state.otherWrites.push(path);return ok({})} // S70-73: 자료실을 열 때 드라이브 자동 등록 부탁도 이 시험의 쓰기가 아님 // S69-20: 드라이브 폴더 '앞으로 같게' 부탁은 이 시험의 쓰기가 아님
+    if(path.startsWith('/functions/v1/')){if(method!=='GET'&&method!=='OPTIONS'&&!isStartupRead(req.url())&&!(path==='/functions/v1/onedrive-photos'&&/^\{"action":"status"\}$/.test(req.postData()||''))&&!(path==='/functions/v1/workspace-drive'&&url.searchParams.get('action')==='drive-mirror')&&!(path==='/functions/v1/library-files'&&/^\{"action":"drive-auto"\}$/.test(req.postData()||'')))state.otherWrites.push(path);return ok({})} // STAB110a(#4274): 앱이 시작 2.5초 뒤 스스로 묻는 잇기 줄 읽기(join_list) 등은 공용 판정(helpers/startup-reads.mjs)으로 뺀다 — 느린 실행에서만 끼어들어 흔들렸다 // S70-73: 자료실을 열 때 드라이브 자동 등록 부탁도 이 시험의 쓰기가 아님 // S69-20: 드라이브 폴더 '앞으로 같게' 부탁은 이 시험의 쓰기가 아님
     if(path==='/rest/v1/app_library_classify_attempts'){
       if(state.attemptsMode==='missing')return route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({code:'PGRST205'})});
       return ok([...state.tried].map(id=>({document_id:id,with_text:true})));
@@ -246,4 +247,14 @@ test('already tidied old documents without a summary row are sent once for the s
   await page.waitForTimeout(400);
   expect(state.aiCalls.length).toBe(1);
   expect(state.patches).toEqual([]);expect(state.otherWrites).toEqual([]);
+});
+
+// STAB110a(#4274): 앱은 연 뒤 2.5초 뒤 스스로 잇기 줄을 한 번 묻는다(meeting-transcribe join_list, POST지만 읽기). 위 시험들이 2.5초를 넘길 만큼
+// 느린 실행에서만 그 읽기가 '다른 쓰기'로 잡혀 흔들렸다. 그 읽기가 실제로 온 뒤에도 다른 쓰기가 없는지 본다(고치기 전 실패).
+test('the read the app sends by itself after start (join_list) is not taken for a write',async({page})=>{
+  const state=baseState(makeDocs(3));
+  const joined=page.waitForResponse(r=>r.url().includes('/functions/v1/meeting-transcribe')&&r.url().includes('action=join_list'),{timeout:15000});
+  await boot(page,state);
+  await joined;
+  expect(state.otherWrites).toEqual([]);
 });

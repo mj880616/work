@@ -81,7 +81,7 @@ for(const width of [1280,390])test(`LIB-목록간격: 자료 줄 여백 절반·
   for(const key of ['p:top-a','p:none','p:child-a1','f:f1','f:f2','f:f3']){await expect(head(key)).toBeVisible();expect(await px(head(key),'fontSize')).toBe(ftFont)}
   for(const key of ['p:top-a','p:top-b','p:none'])expect(Number(await css(head(key),'fontWeight'))).toBeGreaterThanOrEqual(700);
   for(const key of ['p:child-a1','f:f1','f:f2','f:f3'])expect(Number(await css(head(key),'fontWeight'))).toBe(400);
-  const step=22;
+  const step=12; // UI-나무들여쓰기12: 한 단계 12px
   expect(await px(head('p:top-a'),'paddingLeft')).toBe(12);expect(await px(head('p:child-a1'),'paddingLeft')).toBe(12+step);
   expect(await px(head('f:f1'),'paddingLeft')).toBe(12+step);expect(await px(head('f:f2'),'paddingLeft')).toBe(12+step*2);
   expect(Math.round((await head('f:f1').boundingBox()).height)).toBe(width>=761?32:40);expect(Math.round((await head('p:top-a').boundingBox()).height)).toBe(width>=761?36:44);

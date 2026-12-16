@@ -1,0 +1,15 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>row-more solo fixture</title>
+<link rel="stylesheet" href="../../app/theme-tokens.css"><link rel="stylesheet" href="../../app/base-ui.css"><link rel="stylesheet" href="../../app/ui-standard.css"><link rel="stylesheet" href="../../app/journal.css">
+<style>body{margin:0;padding:12px}.box{max-width:420px;margin:0 auto}</style></head><body>
+<!-- MNU2(요청 #3791, RC1-08·MN3): 공용 rowMore(row-more.js)는 solo: true를 준 ⋯의 항목이 1개면 ⋯ 대신 그 항목을 줄 끝 글자 단추로 그린다. 가짜 이름만 쓴다. -->
+<div id="appView" class="kptu-ui-ready"><div class="box"><ul id="host" style="list-style:none;padding:0;margin:0"></ul></div></div>
+<script type="module">
+import {rowMore} from '../../app/row-more.js';
+const host=document.querySelector('#host');window.__clicks=[];
+const line=(id,text,items,solo=false)=>{const li=document.createElement('li');li.id=id;li.append(text,' ',rowMore(document,{label:`${text} 메뉴`,data:{fixtureMore:id},items,solo}));host.append(li)};
+line('one-danger','가상 줄 하나',[{text:'삭제',data:{fixtureDelete:'a'},aria:'기억 삭제: 가상 줄 하나',danger:true}],true);
+line('one-plain','가상 줄 둘',[{text:'풀기',data:{fixtureRelease:'b'},onClick:()=>window.__clicks.push('release')}],true);
+line('one-off','가상 줄 셋',[{text:'빼기',data:{fixtureHide:'c'},disabled:true,danger:true}],true);
+line('one-menu','가상 줄 다섯(solo 아님)',[{text:'빼기',data:{fixtureHide:'e'},danger:true}]);
+line('two','가상 줄 넷',[{text:'수정',data:{fixtureEdit:'d'}},{text:'삭제',data:{fixtureDelete:'d'},danger:true}]);
+</script></body></html>

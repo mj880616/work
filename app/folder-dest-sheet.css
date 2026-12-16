@@ -12,9 +12,9 @@
 .fx-dest-sub { padding:0 12px 6px; font-size:12px; color:var(--kptu-muted); }
 .fx-dest-note { margin:0; padding:0 12px 6px; font-size:12px; color:var(--kptu-muted); }
 .fx-dest-recent { display:flex; gap:6px; flex-wrap:wrap; padding:0 12px 8px; }
-.fx-dest-chip { display:inline-flex; align-items:center; gap:4px; height:26px; max-width:100%; padding:0 10px; border:.5px solid var(--kptu-border); border-radius:999px; background:none; color:var(--kptu-muted); font:inherit; font-size:12px; cursor:pointer; white-space:nowrap; overflow:hidden; }
+/* PILL-A: 최근 보낸 곳 칩은 공용 ④ button.ds-chip(칩모양 가, 고른 곳 aria-pressed) — 여기는 폭 줄임만. */
+.fx-dest-chip { max-width:100%; overflow:hidden; }
 .fx-dest-chip span { overflow:hidden; text-overflow:ellipsis; }
-.fx-dest-chip.on { background:var(--kptu-primary-soft); border-color:var(--kptu-border-strong); color:var(--kptu-primary-text); }
 .fx-dest-chip .fd-chip-ico svg { width:13px; height:13px; }
 .fx-dest-tree { flex:1 1 auto; min-height:120px; overflow:auto; border-top:.5px solid var(--kptu-border); padding:4px 4px 4px 0; }
 .fx-dest-tree.nx-tree:not([hidden]) { position:static; align-self:stretch; border-right:0; padding-right:4px; }

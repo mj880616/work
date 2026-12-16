@@ -92,7 +92,7 @@ function args(argv) {
 
 function main() {
   const opt = args(process.argv.slice(2));
-  const repo = opt.repo || 'mj880616/work';
+  const repo = opt.repo || 'workonplus/work';
   const now = opt.now ? new Date(opt.now).toISOString() : new Date().toISOString();
   const kstDay = new Date(Date.parse(now) + 9 * 3600000).toISOString().slice(0, 10);
   const since = opt.since ? Date.parse(opt.since) : Date.parse(`${kstDay}T00:00:00+09:00`);

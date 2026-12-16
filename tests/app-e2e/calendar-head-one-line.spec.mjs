@@ -69,7 +69,7 @@ for (const [name, size] of [['폰', {width: 390, height: 844}], ['폴드', {widt
     // 연결 계정 메일은 첫 줄에 없다.
     expect(await line.innerText()).not.toContain(MAIL);
     // 상자 안에 예전 '구글 캘린더' 접기 줄(summary)이 없다 — 숨김이 아니라 없음. 상자는 ‹ 11월 › 줄부터 보인다.
-    await expect(page.locator('#calendarView summary, #calendarView details#googleCalendarPanel')).toHaveCount(0);
+    await expect(page.locator('#calendarView summary:not(.ui-legend-head), #calendarView details#googleCalendarPanel')).toHaveCount(0);
     await expect(panel).toBeHidden();
     await expect(btn).toHaveAttribute('aria-expanded', 'false');
     const card = await page.locator('#calendarCard').boundingBox(), bar = await page.locator('#calendarCard .calendar-toolbar').boundingBox();

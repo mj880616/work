@@ -30,7 +30,21 @@ type Attachment = {
   file_name: string;
   mime_type: string;
   size_bytes: number;
+  taken_at?: string;
 };
+// TODAYPHOTO(요청 #4377): 사진을 찍은 때(앱이 원본 EXIF·파일 시각에서 꺼낸 ISO 시각). 파일마다 한 값(같은 순서, 개수가 다르면 모두 버림).
+// 틀린 값·1990년 전·내일 뒤 시각은 저장하지 않고 올리기는 그대로 한다(찍은 때는 '오늘 사진' 고르기에만 쓰는 보조 값).
+const TAKEN_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
+export function takenTimes(values: unknown[], count: number, now = Date.now()): (string | null)[] {
+  const out: (string | null)[] = Array.from({ length: count }, () => null);
+  if (values.length !== count) return out;
+  values.forEach((v, i) => {
+    if (typeof v !== "string" || v.length > 40 || !TAKEN_ISO.test(v)) return;
+    const ms = Date.parse(v);
+    if (Number.isFinite(ms) && ms >= Date.UTC(1990, 0, 1) && ms <= now + 86400000) out[i] = new Date(ms).toISOString();
+  });
+  return out;
+}
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // NOTE-파일붙이기: files attached to a note (kind=note) go into this folder inside the private "Web2 바구니" root, not into
 // 자료실 (the library list reads app_documents only, so these files never show there). The folder is chosen here from the
@@ -131,6 +145,7 @@ export function createBasketHandler(
         throw new UploadError(400, "invalid_request", stage);
       }
       const files = validateFiles(form.getAll("file"));
+      const taken = takenTimes(form.getAll("taken_at"), files.length);
       const noteId = form.get("note_id");
       if (
         noteId !== null && (typeof noteId !== "string" || !uuid.test(noteId))
@@ -207,7 +222,7 @@ export function createBasketHandler(
       // (top app folder not known yet, gone, or not private) it stays in "노트 첨부" as before.
       const folder = await attachmentFolder(drive, member.workspace_id, token, noteKind, place as string | null);
       let attachments = [...previous];
-      for (const file of files) {
+      for (const [index, file] of files.entries()) {
         stage = "drive_upload";
         const fileId = await drive.upload(file, folder, token);
         // Never delete a pre-existing ID, even if an unexpected Drive response repeats it.
@@ -221,6 +236,7 @@ export function createBasketHandler(
           file_name: file.name,
           mime_type: file.type || "application/octet-stream",
           size_bytes: file.size,
+          ...(taken[index] ? { taken_at: taken[index]! } : {}),
         });
       }
       stage = "note_save";

@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 LOCK = ROOT / 'android-app' / 'app' / 'src' / 'github' / 'assets' / 'photo-clip' / 'lock.json'
 DICT = ROOT / 'app' / 'photo-labels' / 'ko-dict.tsv'
 OUT = ROOT / 'android-app' / 'photo-clip-assets' / 'photo-clip'
-REPO = 'mj880616/work'
+REPO = 'workonplus/work'
 HEX = re.compile(r'^[0-9a-f]{64}$')
 NAME = re.compile(r'^[a-z0-9][a-z0-9.-]{0,60}$')
 

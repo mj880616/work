@@ -12,7 +12,8 @@ export const libDoc=(id,project_id,extra={})=>({id,workspace_id:'workspace-1',pr
 export const libFolder=(id,project_id,extra={})=>({id,project_id,parent_id:null,name:'폴더 '+id,sort_order:1024,...extra});
 let seq=0;
 // state: 다른 기기(새 브라우저)로 같은 서버 상태를 다시 열 때 앞서 쓴 s를 넘긴다. init: 서버 상태에 덧씌울 값(libraryView, libraryViewNoFolder=LIB-폴더묶기기억 적용 전).
-export async function bootLibrary(page,width,{folders=[],items=[],docs=null,dbFree=true,group=null,scheme='light',state=null,init={}}={}){
+// before(page,s): 로그인 전에 더 붙일 가짜 서버 길(뒤에 붙인 길이 먼저 받는다 — 필요 없는 요청은 route.fallback()으로 위 길에 넘긴다).
+export async function bootLibrary(page,width,{folders=[],items=[],docs=null,dbFree=true,group=null,scheme='light',state=null,init={},before=null}={}){
   await page.setViewportSize({width,height:900});
   await fingerIfPhone(page,width); // S73-137: 폰 폭 = 손가락 기기(줄 ⋯는 손가락 기기에만)
   await page.emulateMedia({colorScheme:scheme});
@@ -91,6 +92,18 @@ export async function bootLibrary(page,width,{folders=[],items=[],docs=null,dbFr
     const f=byId(body.p_id);if(!f||(body.p_color!==null&&!(Number.isInteger(body.p_color)&&body.p_color>=1&&body.p_color<=8)))return route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({code:'42501',message:'LIBRARY_FOLDER_COLOR_FORBIDDEN'})});
     f.color=body.p_color;return route.fulfill({json:{ok:true,id:f.id,color:f.color}});
   });
+  // FOLDSORT2: 폴더 '정한 순서' 표시 + 그 폴더 안 파일 순서 값(서버 함수 app_library_folder_order). 내 작업공간 폴더만, 지금 그 폴더에 든 줄만 바뀐다(서버와 같은 규칙).
+  // s.orderCalls에 쌓는다. s.orderMissing이면 함수가 아직 없음(404).
+  await page.route(`${SB}/rest/v1/rpc/app_library_folder_order`,route=>{
+    const body=route.request().postDataJSON()||{};(s.orderCalls||(s.orderCalls=[])).push(body);
+    if(s.orderMissing)return route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({code:'PGRST202',message:'function not found'})});
+    const f=byId(body.p_id);if(!f||(f.workspace_id||'workspace-1')!=='workspace-1')return route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({code:'42501',message:'LIBRARY_FOLDER_ORDER_FORBIDDEN'})});
+    f.item_sort=body.p_manual?'manual':null;let updated=0;
+    for(const x of body.p_items||[]){const it=s.items.find(i=>i.document_id===x.document_id&&i.folder_id===f.id&&(i.workspace_id||'workspace-1')==='workspace-1');if(it&&(it.sort_order??null)!==x.sort_order){it.sort_order=x.sort_order;updated++}}
+    return route.fulfill({json:{ok:true,id:f.id,item_sort:f.item_sort,updated}});
+  });
+  // FOLDSORT2: 연결 줄의 폴더가 바뀌면 순서 값을 비운다(서버 트리거 app_library_folder_items_order_reset 흉내).
+  const moved=(it,body)=>body&&'folder_id'in body&&body.folder_id!==it.folder_id?{...body,sort_order:null}:body;
   const docOf=id=>s.docs.find(d=>d.id===id);
   await page.route(`${SB}/rest/v1/app_library_folder_items*`,route=>{
     const req=route.request(),url=new URL(req.url()),m=req.method(),body=bodyOf(req);
@@ -101,7 +114,7 @@ export async function bootLibrary(page,width,{folders=[],items=[],docs=null,dbFr
     if(m==='PATCH'&&/^in\./.test(url.searchParams.get('document_id')||'')){
       const ids=String(url.searchParams.get('document_id')).replace(/^in\.\(|\)$/g,'').split(','),fid=eq(url,'folder_id');
       if(!byId(body.folder_id))return route.fulfill(rls);
-      const hit=s.items.filter(x=>ids.includes(x.document_id)&&(!fid||x.folder_id===fid));hit.forEach(x=>Object.assign(x,body));
+      const hit=s.items.filter(x=>ids.includes(x.document_id)&&(!fid||x.folder_id===fid));hit.forEach(x=>Object.assign(x,moved(x,body)));
       return route.fulfill({status:200,json:hit.map(x=>({document_id:x.document_id}))});
     }
     const frameOk=(docId,folderId)=>s.dbFree||(docOf(docId)?.project_id||null)===(byId(folderId)?.project_id||null);
@@ -116,7 +129,7 @@ export async function bootLibrary(page,width,{folders=[],items=[],docs=null,dbFr
       s.items=s.items.filter(x=>!(ids.includes(x.document_id)&&(!fid||x.folder_id===fid)));return route.fulfill({status:204,body:''});
     }
     const it=s.items.find(x=>x.document_id===eq(url,'document_id'));
-    if(m==='PATCH'){if(!it||!byId(body.folder_id)||!frameOk(it.document_id,body.folder_id))return route.fulfill(rls);Object.assign(it,body);return route.fulfill({status:204,body:''})}
+    if(m==='PATCH'){if(!it||!byId(body.folder_id)||!frameOk(it.document_id,body.folder_id))return route.fulfill(rls);Object.assign(it,moved(it,body));return route.fulfill({status:204,body:''})}
     if(m==='DELETE'){s.items=s.items.filter(x=>x!==it);return route.fulfill({status:204,body:''})}
   });
   // S69-12 옮긴 기록(app_library_move_log): s.moveLog에 쌓는다. s.moveLogMissing이면 표가 아직 없음(404). 쓰기는 s.writes가 아닌 s.moveLogWrites에.
@@ -130,6 +143,7 @@ export async function bootLibrary(page,width,{folders=[],items=[],docs=null,dbFr
     if(m==='DELETE'){const b=eq(url,'batch_id'),lt=(url.searchParams.get('created_at')||'').replace(/^lt\./,'');s.moveLog=s.moveLog.filter(r=>!(b?r.batch_id===b:(lt&&String(r.created_at)<lt)));return route.fulfill({status:204,body:''})}
     return route.fulfill({status:405,body:''});
   });
+  if(before)await before(page,s);
   await signIn(page,`${appOrigin}/app/?view=library`);
   await page.waitForFunction(()=>window.KPTUViewLoader?.isLoaded('library'));
   await expect(page.locator('#documentList details[data-lu-node]').first()).toBeAttached();

@@ -6,6 +6,7 @@ import { openSignedIn } from './helpers/session-login.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { server as planServer, installServer as installPlanServer } from './helpers/report-plan-marks-server.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { readingTrashRoutes, toTrash } from './helpers/reading-trash-server.mjs';
 // UI-줄밀기 Raindrop식 2/2(S68-26b, 명진 11/22 21:31 "좌우 스와이프. 이것도 곳곳에 따라해"): 줄 밀기가 없던 목록에 공용 줄 밀기(row-swipe.js)를 붙였다.
 // 목록마다: 왼쪽으로 조금 밀면 오른쪽 끝 칸(그 목록의 기존 함수만), 오른쪽으로 밀면 [선택] → 여러 개 선택, 줄 위 밀기는 다른 좌우 밀기(칩 넘김)를 하지 않는다,
 // PC(761px~)는 밀기 없음. 휴지통 줄은 project-system-v3.spec.mjs(같은 서버 흉내)에 있다. 글·주소·이름은 모두 가짜.
@@ -76,9 +77,11 @@ async function readingServer(page) {
     const id = (u.searchParams.get('id') || '').replace(/^eq\./, '');
     const pick = r => { const { workspace_id, body, ...rest } = r; return rest; };
     if (method === 'PATCH') { const body = req.postDataJSON(); s.patches.push({ id, body }); const r = s.rows.find(x => x.id === id); if (r) Object.assign(r, body); return ok(r ? [pick(r)] : []); }
-    if (method === 'DELETE') { s.deletes.push(id); return route.fulfill({ status: 204 }); }
+    if (method === 'DELETE' && s.deleteHold) await s.deleteHold; // 요청 3885: 느린 서버 흉내
+    if (method === 'DELETE') { s.deletes.push(id); toTrash(s, id); return route.fulfill({ status: 204 }); } // 서버 가로채기 흉내: 휴지통으로(TRASH-저장한글)
     return ok((id ? s.rows.filter(x => x.id === id) : s.rows).map(pick));
   });
+  await readingTrashRoutes(page, s);
   return s;
 }
 async function openReading(page, width) {
@@ -129,25 +132,20 @@ test('저장한 글 390: 왼쪽 밀기 [수정][삭제] 두 칸, 끝까지 밀�
   expect(errors).toEqual([]);
 });
 
-test('읽을 거리 412: 왼쪽 밀기 [삭제] — ⋯ 삭제와 같이 묻고, 취소하면 그대로, 삭제하면 그 줄만 지운다', async ({ page }) => {
+test('읽을 거리 412: 왼쪽 밀기 [삭제] — ⋯ 삭제와 같이 묻지 않고 그 줄만 휴지통으로, [되돌리기]면 다시 그 자리(TRASH-저장한글)', async ({ page }) => {
   test.setTimeout(90000);
   const { s, errors, list } = await openReading(page, 412);
   await swipe(rdRow(list, RA), -60);
   await touchTap(cell(list, 'delete'));
-  const ask = page.locator('.kptu-ask');
-  await expect(ask).toContainText('이 글을 삭제할까요?');
-  await ask.locator('.kptu-ask-actions .secondary').click();
-  await expect(ask).toHaveCount(0);
-  await expect(list.locator('.rd-row[data-rd-open]')).toHaveCount(3);
-  expect(s.deletes).toEqual([]);
-  await tick(page);
-  await swipe(rdRow(list, RA), -60);
-  await touchTap(cell(list, 'delete'));
-  await expect(ask).toContainText('이 글을 삭제할까요?');
-  await ask.locator('.kptu-ask-actions .primary').click();
-  await expect.poll(() => s.deletes).toEqual([RA]);
+  await expect(page.locator('.kptu-ask')).toHaveCount(0);
   await expect(list.locator('.rd-row[data-rd-open]')).toHaveCount(2);
-  await expect(page.locator('#kptuNotice .kptu-notice-text')).toHaveText('삭제했어요');
+  await expect(page.locator('[data-undo-notice] [data-undo-text]')).toHaveText('글을 휴지통으로 옮겼어요.');
+  await expect.poll(() => s.deletes).toEqual([RA]);
+  await expect.poll(() => s.trash.map(r => r.id)).toEqual([RA]);
+  await page.locator('[data-undo-notice]').getByRole('button', { name: '되돌리기' }).click();
+  await expect.poll(() => s.trash.length).toBe(0);
+  await expect(rdRow(list, RA)).toBeVisible();
+  await expect(list.locator('.rd-row[data-rd-open]')).toHaveCount(3);
   expect(errors).toEqual([]);
 });
 
@@ -178,7 +176,7 @@ test('저장한 글 412: 오른쪽 밀기 [선택] 칸 누르기 → 막대는 [
   expect(errors).toEqual([]);
 });
 
-test('읽을 거리 412: 고른 줄 [삭제] — 한 번만 묻고, 취소하면 그대로, 삭제하면 고른 줄만 지운다', async ({ page }) => {
+test('읽을 거리 412: 고른 줄 [삭제] — 묻지 않고 고른 줄만 한 번에 휴지통으로, 알림 하나(TRASH-저장한글)', async ({ page }) => {
   test.setTimeout(90000);
   const { s, errors, list } = await openReading(page, 412);
   await swipePick(page, rdRow(list, RA));
@@ -186,23 +184,17 @@ test('읽을 거리 412: 고른 줄 [삭제] — 한 번만 묻고, 취소하면
   await expect(bar).toBeVisible();
   await rdRow(list, RB).click();
   await expect(bar.locator('.row-swipe-pick-count')).toHaveText('2개 선택됨');
+  // 요청 3885(UI-바로반영): 느린 서버에서도 고른 줄이 곧바로 빠지고 알림이 먼저 뜬다(서버는 뒤에서).
+  let release; s.deleteHold = new Promise(r => { release = r; });
   await bar.locator('[data-row-pick-act="delete"]').click();
-  const ask = page.locator('.kptu-ask');
-  await expect(ask).toContainText('선택한 글 2개를 삭제할까요?');
-  await ask.locator('.kptu-ask-actions .secondary').click();
-  await expect(ask).toHaveCount(0);
-  await expect(list.locator('.rd-row[data-rd-open]')).toHaveCount(3);
-  expect(s.deletes).toEqual([]);
-  await tick(page);
-  await swipePick(page, rdRow(list, RA));
-  await expect(bar).toBeVisible();
-  await rdRow(list, RB).click();
-  await bar.locator('[data-row-pick-act="delete"]').click();
-  await ask.locator('.kptu-ask-actions .primary').click();
-  await expect.poll(() => [...s.deletes].sort()).toEqual([RA, RB].sort());
-  await expect(list.locator('.rd-row[data-rd-open]')).toHaveCount(1);
+  await expect(page.locator('.kptu-ask')).toHaveCount(0);
+  await expect(list.locator('.rd-row[data-rd-open]')).toHaveCount(1, { timeout: 1500 });
   await expect(rdRow(list, RC)).toBeVisible();
-  await expect(page.locator('#kptuNotice .kptu-notice-text')).toHaveText('2개 삭제했어요');
+  await expect(page.locator('[data-undo-notice] [data-undo-text]')).toHaveText('2개를 휴지통으로 옮겼어요.');
+  expect(s.trash).toEqual([]);
+  release(); s.deleteHold = null;
+  await expect.poll(() => [...s.deletes].sort()).toEqual([RA, RB].sort());
+  await expect.poll(() => s.trash.map(r => r.id).sort()).toEqual([RA, RB].sort());
   expect(errors).toEqual([]);
 });
 

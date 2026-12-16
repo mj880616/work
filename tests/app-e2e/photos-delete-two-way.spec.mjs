@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { srcPick, pickSource } from './helpers/photo-head.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { holdCell } from './helpers/photo-hold.mjs';
 // S48-17 PHOTO-지우기두갈래(요청함 11/01 00:27, 시안 확정): 고른 사진 [지우기] → 작은 고르기 창 두 줄.
 // - 폰 앱 412(앱 다리 흉내, 0.4.11 = 상태에 restore), 원드라이브 칩 끔(평소 쓰임):
 //   ① [폰 공간만 비우기 · 1장]: 원드라이브에 원본이 있는 폰 사진만(서버 copy-check) → 폰 휴지통 → 비운 기록(keep·원래 폴더·찍은 시각) → 목록 원래 자리에 원드라이브 칸 + 아이콘.
@@ -104,10 +105,7 @@ async function openPhotos(page, width) {
 const root = page => page.locator('#photosRoot');
 const ids = page => root(page).locator('[data-photos-list] [data-photos-open]').evaluateAll(els => els.map(e => e.dataset.photosId));
 const cellOf = (page, id) => root(page).locator(`[data-photos-list] [data-photos-id="${id}"]`);
-async function hold(page, locator) {
-  const b = await locator.boundingBox();
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
-}
+const hold = (page, locator) => holdCell(page, locator);
 const choice = page => page.locator('.kptu-ask.kptu-ask-choice');
 // 요청 4249: 화면이 짝을 모르는 칸(원드라이브 칩을 끈 폰 사진 보기)은 고르는 동안 미리 짝 찾기·서버 사본 확인을 하고, [삭제] 창은 그 답으로 바로 그린다.
 // 창의 장수를 확인하는 시험은 미리 확인(copy-check 답)이 온 뒤 [삭제]를 누른다.

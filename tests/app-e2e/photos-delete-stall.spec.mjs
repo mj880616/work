@@ -3,6 +3,7 @@ import { srcPick, pickSource } from './helpers/photo-head.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { askGap } from './helpers/small-notice.mjs';
+import { holdCell } from './helpers/photo-hold.mjs';
 // S48-52 PHOTO-지우기멈춤(요청함 11/03 07:41 ★급★): 폰 앱에서 고른 사진 [지우기]가 반응 없거나 '확인하는 중…'에서 멈추던 것.
 // - 폰 사진 5000장 + 원드라이브 5000장, 원드라이브 응답은 한 번에 0.8초(느림 흉내) — 예전처럼 전체를 다시 읽으면 25번 × 0.8초 = 20초.
 //   고른 사진의 찍은 시각 근처만 읽는다.
@@ -107,10 +108,7 @@ const root = page => page.locator('#photosRoot');
 const cellOf = (page, id) => root(page).locator(`[data-photos-list] [data-photos-id="${id}"]`);
 const choice = page => page.locator('.kptu-ask.kptu-ask-choice');
 const notice = page => page.locator('#kptuNotice');
-async function hold(page, locator) {
-  const b = await locator.boundingBox();
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
-}
+const hold = (page, locator) => holdCell(page, locator);
 // 원드라이브 칩을 끈 폰 사진 보기에서 폰 사진 1번을 고른다(짝 = 원드라이브 O1, 읽어야 찾음).
 async function pickPhoneOne(page) {
   // S68-37: 저장된 메뉴 순서가 없는 계정은 [사진]이 기본 하단바 칸, 순서를 저장한 계정은 [메뉴] 창 칸이다.
