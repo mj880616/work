@@ -80,7 +80,9 @@ async function boot(page, {app = false, prefs = null, devices = [], features = [
   });
   // S71-36 PROFILE-설정화면: 내 프로필 '알림 설정' 장(?view=profile&pane=push)으로 바로.
   await openSignedIn(page, appOrigin + '/app/?view=profile&pane=push', user.email);
-  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
+  // 앱 첫 준비 대기는 공용 도우미(home-entry.mjs·files-server.mjs)와 같은 기준(20초). 이 파일만 기본 5초여서 20번 반복 검사(2병렬)에서
+  // 첫 화면 준비가 늦은 한 번이 '준비 안 됨'으로 떨어졌다(#4547 spec-repeat, 칩 개수와 무관한 앱 시작 단계).
+  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, {timeout: 20000});
   await expect(page.locator('#profileView [data-ps-page="push"]')).toBeVisible({timeout: 15000});
   await expect(page.locator('#psPushPanel [data-ps-push-kind]')).toHaveCount(chips, {timeout: 15000});
   return state;
