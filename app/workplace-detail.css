@@ -48,6 +48,8 @@
 /* UI-버튼통일(2026-10-28): 담당조직 창의 연결·수정 줄 버튼은 작은 버튼(32px), 누르는 범위 44px은 ::after. */
 #wdUpdates .basket-link-actions :is(button,a),#wdUpdates [data-link-summary-current],#wdUpdates [data-wd-link-retry]{position:relative;min-height:var(--ds-compact-height,32px);display:inline-flex;align-items:center;padding:0 10px;box-sizing:border-box}
 #wdUpdates .basket-link-actions :is(button,a)::after,#wdUpdates [data-link-summary-current]::after,#wdUpdates [data-wd-link-retry]::after{content:"";position:absolute;left:0;right:0;top:calc(50% - var(--kptu-touch-target,44px) / 2);height:var(--kptu-touch-target,44px)}
+/* RECATT-C(VF112b 범위 밖 발견): 위 display가 hidden을 이겨 숨긴 [최신 요약 확인] 단추가 보이던 것 — 숨긴 단추는 숨긴 채로(사업 영역 수정 칸도 같은 규칙, project-system-v3.css). */
+#wdUpdates .basket-link-actions :is(button,a)[hidden],#wdUpdates [data-link-summary-current][hidden],#wdUpdates [data-wd-link-retry][hidden]{display:none}
 #wdUpdates [data-link-summary-form]{margin-top:10px;padding-top:10px;border-top:1px solid var(--kptu-border)}
 #wdUpdates [data-link-summary-input]{display:block;width:100%;max-width:100%;box-sizing:border-box;white-space:pre-wrap;resize:none}
 #wdUpdates :is(button,a,textarea):focus-visible{outline:2px solid var(--kptu-primary);outline-offset:2px}
