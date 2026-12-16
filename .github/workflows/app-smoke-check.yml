@@ -1501,6 +1501,8 @@ jobs:
 
       - name: Check photo menu (PHOTO-사진메뉴 1차, newest-first list·day heads·calendar cover·multi star·delete undo·shared viewer, synthetic)
         run: node --test tests/photos-model.test.mjs
+      - name: Check old screenshot cleanup line (PHOTO-더하기 P1 요청 #4180 — 30일 지난 스크린샷, ★·앨범 빼기, synthetic)
+        run: node --test tests/photos-old-shots.test.mjs
       - name: Check photo zoom levels (PHOTO-연월보기, day→month→year steps·group months·representative photos, synthetic)
         run: node --test tests/photo-zoom-model.test.mjs
       - name: "Photo folder switches (PHOTO-폴더스위치: 폴더 줄 스위치·원드라이브 전체 보기·같은 이름 위치, synthetic)"
