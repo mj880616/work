@@ -16,9 +16,11 @@
 // 휴지통으로 보내는 것은 앱이 만든 것만: 날짜 폴더는 표식(kptu_backup=day)·내 소유로 찾고, 그 안에 사람이 넣은 파일이 있으면 폴더는 두고 앱이 만든 파일(kptu_backup=file)만 보낸다.
 // 로그·응답: 코드와 숫자만. 기록 내용·제목·파일 ID를 로그에 싣지 않는다.
 import { isDelegatedToken } from "../_shared/delegated-token-guard.mjs";
-import { FOLDER_NAMES, appNameFor, folderNameFor, keepOldFromMyFeatures } from "../_shared/brand-folders.mjs";
-// S69-22: 백업 맨 위 폴더는 내 드라이브 맨 위 또는 맨 위 앱 폴더 바로 아래 어디에 있어도 같은 폴더(표식 kptu_backup=root).
-import { createParentFor, isDriveId, renameIfOld, topParentsClause } from "../_shared/app-folders.mjs";
+import { FOLDER_NAMES, appNameFor, folderNameFor, keepOldFromMyFeatures, knownFolderNames } from "../_shared/brand-folders.mjs";
+// S69-22: 백업 맨 위 폴더는 내 드라이브 맨 위 또는 맨 위 앱 폴더 바로 아래 어디에 있어도 같은 폴더.
+// DRVFIX(12/15): 맨 위 폴더는 저장한 id(app_drive_settings.backup_folder_id)로 찾는다. 없으면 표식(어느 창구든)·같은 이름 하나를 채택해 저장,
+// 못 찾거나 둘이면 새로 만들지 않고 실패(화면이 알림 줄). 처음 쓰는 사람만 새로 만든다. 백업 실행은 작업공간마다 한 번에 하나(DB 잠금).
+import { AppFolderError, anyMarkClause, createParentFor, isDriveId, markBody, mergedProps, renameIfOld, resolveAppFolder, topParents } from "../_shared/app-folders.mjs";
 import { DOC_BYTES, KEEP_WEEKS, ROWS_PER_TABLE, availableCategories, cleanRow, foldersToTrash, kstDate, trashPlan, parseKinds, readableHtml, tableQuery, toCsv } from "./model.mjs";
 
 export type Env = (name: string) => string | undefined;
@@ -28,11 +30,30 @@ export type BackupDeps = {
   driveToken: (workspaceId: string) => Promise<string>; // 연결 없음: Error code 'drive_not_connected' / 만료 'drive_auth_expired'
   // S69-22: 맨 위 앱 폴더 id(app_drive_settings.root_folder_id, 서버 키). 없거나 못 읽으면 null(→ 내 드라이브 맨 위만).
   appRootId?: (workspaceId: string) => Promise<string | null>;
+  // DRVFIX: 앱 폴더 id 저장·잠금(_shared/app-folder-store.mjs restFolderStore, 서버 키). 없으면 드라이브 폴더 일은 SERVER_CONFIG_MISSING.
+  folderStore?: FolderStore;
   fetch?: typeof fetch;
   now?: () => number;
   log?: (code: string) => void;
 };
 type Row = Record<string, unknown>;
+export type FolderStore = {
+  get: (ws: string, column: string) => Promise<string | null>;
+  save: (ws: string, column: string, id: string) => Promise<void>;
+  lock: (ws: string, key: string, seconds: number) => Promise<string | null>;
+  unlock: (ws: string, key: string, ticket: string) => Promise<boolean>;
+};
+// 폴더 고르기 실패 → 화면이 아는 코드(app/record-backup.js ERRORS). 새로 만들지 않고 멈춘 것들은 409.
+const FOLDER_FAIL: Record<string, [number, string]> = {
+  APP_FOLDER_GONE: [409, "BACKUP_FOLDER_GONE"],
+  APP_FOLDER_AMBIGUOUS: [409, "BACKUP_FOLDER_AMBIGUOUS"],
+  APP_FOLDER_BUSY: [409, "BACKUP_BUSY"],
+  APP_FOLDER_LOOKUP_FAILED: [502, "DRIVE_LIST_FAILED"],
+  APP_FOLDER_SAVE_FAILED: [502, "BACKUP_FOLDER_SAVE_FAILED"],
+  APP_FOLDER_CREATE_FAILED: [502, "DRIVE_FOLDER_CREATE_FAILED"],
+};
+const FOLDER_PROBLEMS = new Set(["BACKUP_FOLDER_GONE", "BACKUP_FOLDER_AMBIGUOUS"]);
+const RUN_LOCK = "record_backup", RUN_LOCK_SECONDS = 300;
 type Table = { name: string; label: string; by: string; alias?: string; parent?: string; fk?: string; filter?: Record<string, string> };
 type Category = { key: string; label: string; note?: string; defaultOn?: boolean; feature?: string; tables: Table[] };
 
@@ -126,18 +147,17 @@ export function createRecordBackupHandler(deps: BackupDeps) {
   async function list(t: string, query: string): Promise<Row[]> {
     const files: Row[] = []; let pageToken = "";
     do {
-      const p = new URLSearchParams({ q: query, spaces: "drive", pageSize: "100", fields: "files(id,name,parents,appProperties),nextPageToken,incompleteSearch" });
+      const p = new URLSearchParams({ q: query, spaces: "drive", pageSize: "100", fields: "files(id,name,parents,appProperties,properties),nextPageToken,incompleteSearch" });
       if (pageToken) p.set("pageToken", pageToken);
       const data = await okJson(await call(`${DRIVE}?${p}`, { headers: auth(t) }, "DRIVE_LIST_FAILED"), "DRIVE_LIST_FAILED");
       if (data.incompleteSearch || !Array.isArray(data.files)) throw new Fail(502, "DRIVE_LIST_FAILED");
-      files.push(...data.files); pageToken = data.nextPageToken || "";
+      // DRVFIX: 표식은 이 창구 것(appProperties)과 공개 속성(properties)을 합쳐 본다(model.mjs는 appProperties 하나만 읽음).
+      files.push(...data.files.map((f: Row) => ({ ...f, appProperties: mergedProps(f) }))); pageToken = data.nextPageToken || "";
     } while (pageToken);
     return files;
   }
   const mine = (kind: string, parent: string) =>
-    `trashed = false and 'me' in owners and mimeType = '${FOLDER_MIME}' and appProperties has { key='kptu_backup' and value='${kind}' } and '${q(parent)}' in parents`;
-  const mineAtTop = (appRoot: string | null) =>
-    `trashed = false and 'me' in owners and mimeType = '${FOLDER_MIME}' and appProperties has { key='kptu_backup' and value='root' } and ${topParentsClause(appRoot)}`;
+    `trashed = false and 'me' in owners and mimeType = '${FOLDER_MIME}' and ${anyMarkClause({ key: "kptu_backup", value: kind })} and '${q(parent)}' in parents`;
   async function appRootOf(workspaceId: string): Promise<string | null> {
     if (!deps.appRootId) return null;
     try { const id = await deps.appRootId(workspaceId); return isDriveId(id) ? id : null; } catch { return null; }
@@ -154,15 +174,31 @@ export function createRecordBackupHandler(deps: BackupDeps) {
       return Array.isArray(list) ? list.filter((f: unknown) => typeof f === "string") : null;
     } catch { return null; }
   }
+  const driveWith = (t: string) => (url: string, init: RequestInit = {}) =>
+    doFetch(url, { ...init, headers: auth(t, (init.headers || {}) as Record<string, string>), signal: AbortSignal.timeout(30000) });
+  function store(): FolderStore {
+    if (!deps.folderStore) throw new Fail(500, "SERVER_CONFIG_MISSING");
+    return deps.folderStore;
+  }
+  // create=false(상태 보기): 찾기만(잠금·저장·만들기 없음). create=true(백업): 저장 id → 채택·저장 → 처음 쓰는 사람만 만들기.
   async function rootFolder(t: string, workspaceId: string, create: boolean, keepOld: boolean | null = null): Promise<Row | null> {
+    const folderStore = store();
     const appRoot = await appRootOf(workspaceId);
-    const found = await list(t, mineAtTop(appRoot));
-    if (found.length > 1) throw new Fail(409, "DRIVE_DUPLICATE_FOLDERS");
-    if (found[0] || !create) return found[0] || null;
-    return await makeFolder(t, folderNameFor("record_backup", keepOld), createParentFor(appRoot), { kptu_backup: "root" });
+    try {
+      const r = await resolveAppFolder({
+        drive: driveWith(t), store: folderStore, workspaceId, kind: "record_backup",
+        marks: [{ key: "kptu_backup", value: "root" }], names: [...knownFolderNames("record_backup")], parents: topParents(appRoot),
+        readOnly: !create,
+        create: create ? async () => ({ name: folderNameFor("record_backup", keepOld), parent: createParentFor(appRoot), props: { kptu_backup: "root" } }) : null,
+      });
+      return r ? { ...r.folder, appProperties: mergedProps(r.folder) } as Row : null;
+    } catch (e) {
+      if (e instanceof AppFolderError) { const [status, code] = FOLDER_FAIL[e.code] || [502, "DRIVE_LIST_FAILED"]; throw new Fail(status, code); }
+      throw e;
+    }
   }
   async function makeFolder(t: string, name: string, parent: string, props: Record<string, string>): Promise<Row> {
-    const body = JSON.stringify({ name, mimeType: FOLDER_MIME, parents: [parent], appProperties: props });
+    const body = JSON.stringify({ name, mimeType: FOLDER_MIME, parents: [parent], ...markBody(props) });
     const f = await okJson(await call(`${DRIVE}?fields=id,name,appProperties`, { method: "POST", headers: auth(t, { "Content-Type": "application/json" }), body }, "DRIVE_FOLDER_CREATE_FAILED"), "DRIVE_FOLDER_CREATE_FAILED");
     if (!f?.id) throw new Fail(502, "DRIVE_FOLDER_CREATE_FAILED");
     return f;
@@ -195,13 +231,13 @@ export function createRecordBackupHandler(deps: BackupDeps) {
   }
   async function upload(t: string, parent: string, name: string, mime: string, contentType: string, text: string) {
     const boundary = `backup_${crypto.randomUUID()}`;
-    const meta = { name, mimeType: mime, parents: [parent], appProperties: { kptu_backup: "file" } };
+    const meta = { name, mimeType: mime, parents: [parent], ...markBody({ kptu_backup: "file" }) };
     const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\nContent-Type: ${contentType}; charset=UTF-8\r\n\r\n${text}\r\n--${boundary}--\r\n`;
     const f = await okJson(await call(`${UPLOAD}?uploadType=multipart&fields=id`, { method: "POST", headers: auth(t, { "Content-Type": `multipart/related; boundary=${boundary}` }), body }, "DRIVE_UPLOAD_FAILED", 60000), "DRIVE_UPLOAD_FAILED");
     if (!f?.id) throw new Fail(502, "DRIVE_UPLOAD_FAILED");
   }
   async function setStatus(t: string, id: string, props: Record<string, string>) {
-    await okJson(await call(`${DRIVE}/${encodeURIComponent(id)}?fields=id`, { method: "PATCH", headers: auth(t, { "Content-Type": "application/json" }), body: JSON.stringify({ appProperties: props }) }, "DRIVE_STATUS_WRITE_FAILED"), "DRIVE_STATUS_WRITE_FAILED");
+    await okJson(await call(`${DRIVE}/${encodeURIComponent(id)}?fields=id`, { method: "PATCH", headers: auth(t, { "Content-Type": "application/json" }), body: JSON.stringify(markBody(props)) }, "DRIVE_STATUS_WRITE_FAILED"), "DRIVE_STATUS_WRITE_FAILED");
   }
   const folderUrl = (id: string) => `https://drive.google.com/drive/folders/${encodeURIComponent(id)}`;
 
@@ -215,16 +251,19 @@ export function createRecordBackupHandler(deps: BackupDeps) {
       for (const table of c.tables) count += await countTable(table, w);
       kinds.push({ key: c.key, label: c.label, note: c.note || null, count, default: c.defaultOn !== false });
     }
-    let last_at = null, last_count = null, folder_url = null, folder_name = null;
+    let last_at = null, last_count = null, folder_url = null, folder_name = null, folder_error: string | null = null;
     if (t) {
-      const root = await rootFolder(t, w.workspaceId, false);
+      // DRVFIX: 폴더를 못 찾았거나(저장한 폴더가 없어짐) 같은 이름이 둘이면 상태는 그대로 주고 folder_error로 알린다(화면이 알림 줄, 자동 백업 안 함).
+      let root: Row | null = null;
+      try { root = await rootFolder(t, w.workspaceId, false); }
+      catch (e) { if (e instanceof Fail && FOLDER_PROBLEMS.has(e.code)) folder_error = e.code; else throw e; }
       const props = (root?.appProperties || {}) as Record<string, string>;
       if (root) folder_url = folderUrl(String(root.id));
       if (root && typeof root.name === "string") folder_name = root.name;
       if (typeof props.kptu_backup_last_at === "string" && !Number.isNaN(Date.parse(props.kptu_backup_last_at))) last_at = props.kptu_backup_last_at;
       if (/^\d{1,9}$/.test(props.kptu_backup_last_count || "")) last_count = Number(props.kptu_backup_last_count);
     }
-    return json({ ok: true, connected: !!t, last_at, last_count, folder_url, folder_name, keep_weeks: KEEP_WEEKS, kinds });
+    return json({ ok: true, connected: !!t, last_at, last_count, folder_url, folder_name, folder_error, keep_weeks: KEEP_WEEKS, kinds });
   }
 
   async function run(req: Request) {
@@ -240,6 +279,16 @@ export function createRecordBackupHandler(deps: BackupDeps) {
     if (!kinds) throw new Fail(400, "BAD_KINDS");
     const t = await token(w.workspaceId);
     if (!t) throw new Fail(409, "DRIVE_NOT_CONNECTED");
+    // DRVFIX: 작업공간마다 백업은 한 번에 하나. 이미 도는 중이면 바로 끝낸다(BACKUP_BUSY). 잠금은 5분이 지나면 저절로 풀린다.
+    const folderStore = store();
+    let ticket: string | null;
+    try { ticket = await folderStore.lock(w.workspaceId, RUN_LOCK, RUN_LOCK_SECONDS); } catch { throw new Fail(502, "BACKUP_LOCK_FAILED"); }
+    if (!ticket) throw new Fail(409, "BACKUP_BUSY");
+    try { return await runLocked(w, t, allowed, kinds, features); }
+    finally { await folderStore.unlock(w.workspaceId, RUN_LOCK, ticket).catch(() => false); }
+  }
+
+  async function runLocked(w: { userId: string; workspaceId: string; auth: string }, t: string, allowed: Category[], kinds: string[], features: string[] | null) {
     // 먼저 전부 읽는다: 읽기가 실패하면 드라이브에 반쪽 백업을 만들지 않는다.
     const picked = allowed.filter(c => kinds.includes(c.key));
     const read: { category: Category; tables: { table: Table; rows: Row[] }[] }[] = [];
@@ -260,7 +309,7 @@ export function createRecordBackupHandler(deps: BackupDeps) {
     await assertPrivate(t, String(root.id));
     // S69-42: 맨 위 백업 폴더가 옛 이름('노조+ 백업')이면 쓸 때 새 이름으로(같은 자리에 새 이름 폴더가 있으면 그대로). 이름만 — id·안 파일은 그대로, 실패해도 백업은 한다.
     const renamed = await renameIfOld({
-      drive: (url: string, init: RequestInit = {}) => doFetch(url, { ...init, headers: auth(t, (init.headers || {}) as Record<string, string>), signal: AbortSignal.timeout(15000) }),
+      drive: driveWith(t),
       kind: "record_backup", file: { id: String(root.id), name: root.name, parents: root.parents },
     });
     if (renamed === "renamed") root.name = FOLDER_NAMES.record_backup.now;

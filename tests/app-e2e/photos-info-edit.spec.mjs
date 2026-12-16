@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { holdCell } from './helpers/photo-hold.mjs';
 // S48-60 PHOTO-정보고치기(요청함 11/03 00:29, 명진 결정 E1·E2): 폰 앱 412(앱 다리 흉내 0.4.15 = 상태에 meta).
 // 완료 기준: 사진 12장을 골라 [정보수정] → '모두 −8시간' → 앞→뒤 표 → [저장] = 앱에 시각만 한 번(photos:meta:write) →
 // 목록을 새로 읽어 순서가 바뀜 + 서버에 되돌리기 기록 12줄 → 알림 [되돌리기] = 앞 시각으로 다시 고치고 undone_at.
@@ -84,10 +85,7 @@ async function fixture(page) {
 const root = page => page.locator('#photosRoot');
 const ids = page => root(page).locator('[data-photos-list] [data-photos-open]').evaluateAll(els => els.map(e => e.dataset.photosId));
 const cellOf = (page, id) => root(page).locator(`[data-photos-list] [data-photos-id="${id}"]`);
-async function hold(page, locator) {
-  const b = await locator.boundingBox();
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
-}
+const hold = (page, locator) => holdCell(page, locator);
 const sentOf = (page, re) => page.evaluate(src => window.__photoSent.filter(m => new RegExp(src).test(m)), re.source);
 const SONY = Array.from({ length: 12 }, (_, i) => `ph:${12 - i}`);
 

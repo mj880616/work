@@ -4,6 +4,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {pickSections, tailLines, folderNameOf} from '../app/note-pick.mjs';
+import {isTopNote, addPlaceWords, addedWords} from '../app/family-note-send.mjs';
 import {appendDoc} from '../app/family-note-send.mjs';
 
 const src = p => readFileSync(new URL(`../app/${p}`, import.meta.url), 'utf8');
@@ -34,8 +35,8 @@ test('가족 줄: AI가 읽지 않는 노트(ai_export_allowed=false)만 보인�
 });
 
 test('마지막 두 줄(앞에 더 있으면 more), 비밀 모양 노트도 가리지 않는다(NOTE-AI제외정리)', () => {
-  assert.deepEqual(tailLines(note(1)), {lines: ['둘째 줄', '셋째 줄 1'], more: true});
-  assert.deepEqual(tailLines({raw_text: '한 줄'}), {lines: ['한 줄'], more: false});
+  assert.deepEqual(tailLines(note(1)), {lines: ['둘째 줄', '셋째 줄 1'], more: true, top: false});
+  assert.deepEqual(tailLines({raw_text: '한 줄'}), {lines: ['한 줄'], more: false, top: false});
   assert.deepEqual(tailLines({raw_text: 'password: abcdefgh1234\n다음'}).lines, ['password: abcdefgh1234', '다음']);
   assert.equal(folderNameOf(notes[0], folders), '01. 업무메모');
   assert.equal(folderNameOf(notes[2], folders), '');
@@ -69,13 +70,7 @@ test('가족 노트 경계: 저장 함수가 읽은 행을 다시 보고, PATCH�
   assert.doesNotMatch(fam, /familyNoteSend|data-fs-/);
 });
 
-test('업무 줄 기본값: 새 노트 · 폴더 01. 업무메모(없으면 폴더 없음), 기존 노트는 미리 고르지 않는다', () => {
-  const list = src('forget-list.js');
-  assert.match(list, /export const WORK_NOTE_FOLDER = '01\. 업무메모';/);
-  assert.match(list, /createNoteFolderPick\(\{rt, initial: WORK_NOTE_FOLDER/);
-  assert.match(list, /target: createNoteTarget\(\{rt\}\)/);
-});
-
+// FORGETWORK(2026-12-14): 업무 제안 줄의 [노트] 길(새 노트 · 폴더 01. 업무메모)은 그 줄과 함께 없앴다.
 test('노트 보드 왼쪽 목록·노트 고르기와 잊지 말기 노트 고르기가 같은 줄 부품(note-tree-row.js → 공용 ft 줄)을 쓴다', () => {
   // S70-82 NOTE-폴더디자인통일: 보드 왼쪽 '노트 목록'도 같은 부품, 줄 부품은 [파일]·노트 [폴더] 나무와 같은 folder-tree-ui.mjs 줄이다.
   assert.match(src('note-boards.js'), /noteTreeRowHtml\(r, \{folderAttr:'nbb-pf', noteAttr:'nbb-pn'/);
@@ -83,4 +78,27 @@ test('노트 보드 왼쪽 목록·노트 고르기와 잊지 말기 노트 고�
   assert.match(src('note-tree-row.js'), /import \{ftFolderRowHtml, ftItemRowHtml\} from '\.\/folder-tree-ui\.mjs';/);
   assert.doesNotMatch(src('note-tree-row.js') + src('note-boards.js'), /class="nbb-(folder|note)|nbb-caret|nbb-check|lk-open/);
   assert.match(src('note-pick.js'), /noteTreeRowHtml\(r, \{folderAttr: 'np-folder', noteAttr: 'np-note'/);
+});
+
+test('LISTTOP: 노트 저장 길은 줄 모으는 노트(잊지 말기·업무 노트·과거 기록)만 맨 위, 보통 노트는 끝에 더한다', () => {
+  const append = readFileSync(new URL('../app/note-append.js', import.meta.url), 'utf8');
+  assert.match(append, /addTopDoc\(base, doc\)/);
+  assert.match(append, /const top = isTopNote\(row\)/); // LISTTOP2: 자리 판정은 공용 모델 isTopNote 한 곳(안내 글·미리보기와 같다)
+  assert.match(append, /appendDoc\(base, doc \|\| addTopLines\(null, lines\)\)/);
+  assert.match(append, /select=[^`]*metadata`/);
+});
+
+// LISTTOP2: 줄 모으는 노트는 새 줄이 맨 위에 쌓이므로 미리보기도 맨 위(제목 줄 다음) 두 줄, 안내 글도 '맨 위에 더함'. 보통 노트는 지금처럼 끝.
+test('줄 모으는 노트 미리보기는 맨 위 두 줄(제목 줄 제외), 보통 노트는 마지막 두 줄', () => {
+  for (const key of ['family_list', 'work_list', 'family_past', 'work_past']) {
+    const top = {title: '잊지 말기', raw_text: '잊지 말기\n☐ 새 줄\n☐ 가운데 줄\n☐ 옛 줄', metadata: {[key]: true}};
+    assert.deepEqual(tailLines(top), {lines: ['☐ 새 줄', '☐ 가운데 줄'], more: true, top: true}, key);
+    assert.equal(addPlaceWords(isTopNote(top)), '맨 위에 더함');
+    assert.equal(addedWords(isTopNote(top)), '맨 위에 더했어요');
+  }
+  assert.deepEqual(tailLines({title: '잊지 말기', raw_text: '☐ 한 줄', metadata: {family_list: true}}), {lines: ['☐ 한 줄'], more: false, top: true});
+  const plain = {title: '보통', raw_text: '가\n나\n다', metadata: {}};
+  assert.deepEqual(tailLines(plain), {lines: ['나', '다'], more: true, top: false});
+  assert.equal(addPlaceWords(isTopNote(plain)), '끝에 더함');
+  assert.equal(addedWords(isTopNote(plain)), '끝에 더했어요');
 });

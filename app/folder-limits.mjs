@@ -5,9 +5,8 @@
 
 // 폴더 안 폴더는 100단까지(사실상 무한). 서버 트리거가 강제하고, 화면은 그 이상을 만들지 않는다.
 export const FOLDER_DEPTH_LIMIT=100;
-// 폰 화면이 깨지지 않게 들여쓰기는 4단까지만 늘리고, 그보다 깊은 폴더는 더 밀지 않는다.
-export const FOLDER_INDENT_MAX=4;
-export function folderIndent(depth){const d=Math.floor(Number(depth)||0);return d<0?0:Math.min(d,FOLDER_INDENT_MAX)}
+// UI-나무들여쓰기12(사용자 결정 2026-12-15 '안내선 없이 12'): 들여쓰기는 깊이를 자르지 않고 끝까지 한 단계씩 늘린다(한 단계 폭은 folder-tree.css --ft-indent 하나).
+export function folderIndent(depth){const d=Math.floor(Number(depth)||0);return d<0?0:d}
 // 서버 거절 글('LIB_FOLDER_DEPTH: folders are limited to N levels')의 N. 서버 규칙이 아직 3단(DB 적용 전)이면 3을 돌려준다.
 // 숫자가 없으면 화면의 한도를 쓴다.
 export function folderDepthLimitFrom(message){const m=/limited to (\d+) levels/.exec(String(message||''));const n=m?Number(m[1]):NaN;return Number.isInteger(n)&&n>0?n:FOLDER_DEPTH_LIMIT}

@@ -52,7 +52,8 @@ test('read functions match the mcp-read tools by name and arguments', () => {
   if (existsSync(core)) {
     const text = readFileSync(core, 'utf8');
     for (const [tool, [fn, args]] of Object.entries(TOOLS)) {
-      assert.match(text, new RegExp(`name: '${tool}', rpc: '${fn}'`), tool);
+      // DB·호출 기록 이름은 옛 이름(dbName) 그대로, Claude에 보이는 이름은 접두사 없음(MCPNAME). 원장 도구는 처음부터 접두사 없음.
+      assert.match(text, new RegExp(`(?:name|dbName): '${tool}', rpc: '${fn}'`), tool);
       for (const a of args) assert.match(text, new RegExp(`\\b${a}(:| *[,}])`), `${tool}.${a}`);
     }
   }
@@ -116,6 +117,15 @@ test('excluded forever: no function names diary, basket, work journal, call, tra
     // MCX 가림풀기(20261212180000_mcp_tg_unmask_family_on, 사용자 결정 2026-12-12 17:04 "풀어 / 켜 그냥"): 텔레그램 가림 도우미를 같은 서명·같은 권한으로
     // '받은 글 그대로'로 다시 만들고 가족 기능 작업공간의 기존 설정 행 가족 방 스위치를 켬(시험은 tests/auth-handoff/tg-archive-db.test.mjs MCX unmask 절). 새 app_mcp_ 함수는 만들지 않는다.
     && f !== '20261212180000_mcp_tg_unmask_family_on.sql'
+    // WORKNOTE PR-5(20261214150000_mcp_note_folder_id, 요청 #4393): 같은 쓰기 함수를 같은 서명·같은 권한으로 다시 만들어 노트 폴더를 id로도 받고
+    // 노트 읽기에 folder_id만 더함(시험은 tests/security/mcp-note-folder-id-migration.test.mjs·tests/auth-handoff/mcp-claude-write-db.test.mjs WN-5 절). 새 app_mcp_ 함수는 만들지 않는다.
+    && f !== '20261214150000_mcp_note_folder_id.sql'
+    // TGSEND PR2(20261215030000_tg_send_db, 요청 #4380, 설계 docs/design/tg-send.md 7절): 묶음 도구 목록·묶음 갈래·도구 목록 함수를 같은 서명·같은 권한으로 다시 만들고
+    // 텔레그램 보내기 묶음 도구 셋(app_mcp_w_tg_*)을 더함(시험은 tests/auth-handoff/tg-send-db.test.mjs). 요청 전 함수(L1) 목록은 바꾸지 않는다.
+    && f !== '20261215030000_tg_send_db.sql'
+    // ORGNOW ⑤(20261216090000_org_now_mcp_read, 요청 #4511): 조직 현황 읽기 함수(app_mcp_org_status)를 같은 서명·같은 권한으로 다시 만들어
+    // 조직 summary가 내 작업공간 조직의 '지금' 문단을 먼저 읽게 함(시험은 tests/security/org-now-mcp-read-migration.test.mjs·tests/auth-handoff/org-now-mcp-read-db.test.mjs). 새 app_mcp_ 함수는 만들지 않는다.
+    && f !== '20261216090000_org_now_mcp_read.sql'
     && /function (public|private)\.app_mcp_/.test(readFileSync(`supabase/migrations/${f}`, 'utf8')));
   assert.deepEqual(others, []);
 });

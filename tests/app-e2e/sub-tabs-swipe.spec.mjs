@@ -78,34 +78,34 @@ test('P1 [읽기] 읽을 거리·저장한 글 폰 412(RSW1·RTB2): 아래 막�
 
 test('P1 하위 탭 밀기: 가로 스크롤 칸·입력 칸·글 쓰는 칸·끈 칸 안에서 시작한 밀기는 넘기지 않는다', async ({ page }) => {
   // RSW1: [읽기]는 밀기 자체가 없어 밀기가 남은 [파일] 하위 탭 줄에서 본다.
-  await open(page, '?view=files');
+  await open(page, '?view=library'); // FILETAB: [파일] 하위 탭 순서 [업무 자료 | 드라이브] — 업무 자료가 첫 탭
   await page.evaluate(() => {
-    const host = document.querySelector('#filesView');
+    const host = document.querySelector('#libraryView');
     const box = (id, html, style = '') => { const d = document.createElement('div'); d.id = id; d.style.cssText = `position:fixed;left:0;width:412px;height:40px;z-index:99999;background:#eee;${style}`; d.innerHTML = html; host.appendChild(d); return d; };
     box('swScroll', '<div style="width:1200px;height:40px">가로로 긴 표</div>', 'top:560px;overflow-x:auto');
     box('swInput', '<textarea style="width:100%;height:36px"></textarea>', 'top:620px');
     box('swEdit', '<div contenteditable="true" style="height:36px">편집기</div>', 'top:680px');
     box('swOff', '<div style="height:36px">끈 칸</div>', 'top:740px').setAttribute('data-no-tab-swipe', '');
   });
-  for (const y of [580, 640, 700, 760]) { await swipe(page, 'files', -140, { at: { x: 206, y } }); await expectStays(page, 'files'); }
-  await swipe(page, 'files', -140, { at: { x: 206, y: 500 } }); // 그 밖에서는 넘어간다(대조)
-  await expect.poll(() => view(page)).toBe('library');
+  for (const y of [580, 640, 700, 760]) { await swipe(page, 'library', -140, { at: { x: 206, y } }); await expectStays(page, 'library'); }
+  await swipe(page, 'library', -140, { at: { x: 206, y: 500 } }); // 그 밖에서는 넘어간다(대조)
+  await expect.poll(() => view(page)).toBe('files');
 });
 
-test('P1 [파일] 하위 탭 폰 412: 회귀 없음 — 왼쪽으로 업무 자료, 맨 끝·맨 앞에서 그대로(V93-FT1: 자료 요약 없음), 뒤로가기', async ({ page }) => {
+test('P1 [파일] 하위 탭 폰 412: 회귀 없음 — 왼쪽으로 드라이브, 맨 끝·맨 앞에서 그대로(FILETAB: [업무 자료 | 드라이브]), 뒤로가기', async ({ page }) => {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
-  await open(page, '?view=files');
-  await swipe(page, 'files', -140);
-  await expect.poll(() => view(page)).toBe('library');
-  await swipe(page, 'library', -140); // V93-FT1: [자료 요약] 줄은 없앴다 — 맨 끝
-  await expectStays(page, 'library');
-  await page.goBack();
+  await open(page, '?view=library');
+  await swipe(page, 'library', -140);
   await expect.poll(() => view(page)).toBe('files');
-  await page.goForward();
-  await expect.poll(() => view(page)).toBe('library');
-  await swipe(page, 'library', 140);
-  await expect.poll(() => view(page)).toBe('files');
-  await swipe(page, 'files', 140); // 맨 앞
+  await swipe(page, 'files', -140); // 맨 끝(드라이브)
   await expectStays(page, 'files');
+  await page.goBack();
+  await expect.poll(() => view(page)).toBe('library');
+  await page.goForward();
+  await expect.poll(() => view(page)).toBe('files');
+  await swipe(page, 'files', 140);
+  await expect.poll(() => view(page)).toBe('library');
+  await swipe(page, 'library', 140); // 맨 앞(업무 자료)
+  await expectStays(page, 'library');
   expect(errors).toEqual([]);
 });

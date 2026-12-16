@@ -78,7 +78,7 @@ test('AI 요약 실패 문구 검사 목록: 재료 없음 안내 문장은 잡�
 });
 
 // 새 AI 지시문이 생기면 아래 목록에 '적용' 또는 '제외(이유)'로 올려야 한다. 말투를 빠뜨린 채 새 요약이 생기는 일을 막는다.
-const APPLIED = new Set(['document-actions/brief.ts', 'library-files/record-line.ts', 'library-files/photo-brief.ts', 'collector-feed/telegram.ts', 'collector-feed/family.ts', 'ai-assist/org-people-brief.ts', 'ai-assist/ledger-auto.ts', 'ai-assist/ledger-candidates.ts', 'ai-assist/ledger-fix.ts', 'ai-assist/journal-draft.ts', 'ai-assist/journal-memorable.ts', 'ai-assist/home-day-picks.ts', 'ai-assist/web2-ask.ts', 'meeting-ai-draft/index.ts', 'outside-feed/handler.ts', '_shared/now-detail-build.ts']);
+const APPLIED = new Set(['document-actions/brief.ts', 'library-files/record-line.ts', 'library-files/photo-brief.ts', 'collector-feed/telegram.ts', 'collector-feed/family.ts', 'ai-assist/org-people-brief.ts', 'ai-assist/org-now.ts', 'ai-assist/ledger-auto.ts', 'ai-assist/ledger-candidates.ts', 'ai-assist/ledger-fix.ts', 'ai-assist/journal-draft.ts', 'ai-assist/journal-memorable.ts', 'ai-assist/home-day-picks.ts', 'ai-assist/web2-ask.ts', 'meeting-ai-draft/index.ts', 'outside-feed/handler.ts', '_shared/now-detail-build.ts']);
 const EXCLUDED = new Map([
   ['ai-assist/now-detail.ts', '관심 주제 후보 지시만 남음(30자 쟁점 이름과 근거 한 줄, 요약 문장 아님). 글 상세 요약·시사점 지시는 _shared/now-detail-build.ts(적용, NEWS-전면개편 P3b)'],
   ['ai-assist/read-recs-learn.ts', '관심 주제 후보 지시(now-detail.ts)에 덧붙이는 재료 설명 두 줄(좋아요·별로예요·의견 글을 읽는 법, 30자 쟁점 이름 후보 — 요약 문장 아님, READ-추천 ④)'],
@@ -88,6 +88,7 @@ const EXCLUDED = new Map([
   ['ai-assist/org-summary.ts', '주간보고 산하 조직 현황 요약 칸의 재료(주간보고 문체)'],
   ['ai-assist/library-fill.ts', '자료 한두 줄 요약은 주간보고 줄의 재료(주간보고 문체), 나머지 칸은 제목·값'],
   ['ai-assist/schedule-titles.ts', '주간보고 일정 제목(제목, 문장 아님)'],
+  ['ai-assist/meal-photo.ts', '식사 사진 → 음식 이름·양 글자·숫자 칸(HAB-식사음주, 요약 문장 아님)'],
   ['ai-assist/todo-radar.ts', '챙길 것 한 줄은 할 일 이름(명사형)이고 요약이 아님'],
   ['ai-assist/todo-rules.ts', '챙길 것 거르기 규칙 후보 한 줄(명사형 규칙 목록, 문장 요약 아님 — TODO-이미함·환류)'],
   ['ai-assist/overlap.ts', '두 기록이 같은 활동인지 가리는 판정 이유 한 문장(요약이 아님)'],

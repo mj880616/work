@@ -73,28 +73,23 @@ const of=(calls,action)=>calls.filter(c=>c.action===action);
 const SAVED={id:'meeting-rec-1',workspace_id:'rec-ws',project_id:null,title:'가상 준비 모임',series_name:'가상 준비 모임',round_no:1,
   meeting_at:'2026-11-11T05:00:00Z',notes:FULL,decisions:'',location:'',attendee_count:null,
   transcript_text:'결정\n- 안내문은 다음 주 월요일에 내보내기로 함\n\n공유\n- 인쇄비는 지난번과 같고 간식비만 늘림',created_by:'rec-user',activity_kind:'meeting'};
+// MTGFULL111(2026-12-14 사용자 결정 '회의록 전문 접기 칸 없애, 내가 txt로 첨부할게'): 저장된 회의록 전문(데이터)은 지우지 않지만 상세 창에는 그 칸을 그리지 않는다.
 for(const [name,width,height] of [['폰 412',412,900],['PC 1280',1280,900]]){
-  test(`${name}: 저장된 회의의 회의록 전문을 펼치면 '화자n:' 줄과 구간 머리 줄이 줄마다 보인다`,async({page})=>{
+  test(`${name}: 저장된 회의의 상세에 '회의록 전문' 칸(접기·글자 수·본문)이 없고, 결과(요약)는 그대로 보인다`,async({page})=>{
     test.setTimeout(60000);
     await page.setViewportSize({width,height});
     await signIn(page,{meetings:[SAVED]});
     await openMeetingResult(page,SAVED.id);
-    const fold=page.locator('#mrdSpecialFold');
-    await expect(fold).toBeVisible();
-    // 전문은 길어서 접어 두고 글자 수만 보인다 → 펼친다.
-    await expect(page.locator('#mrdSpecialSize')).toHaveText(`${FULL.length.toLocaleString('ko-KR')}자`);
-    if(!(await fold.evaluate(el=>el.open)))await fold.locator('summary').click();
-    const special=page.locator('#mrdSpecial');
-    await expect(special).toBeVisible();
-    // 보이는 글(줄바꿈 그대로)에 화자 줄 6개·머리 줄 1개가 각각 한 줄로 있다.
-    const seen=(await special.innerText()).split('\n').map(l=>l.trim()).filter(Boolean);
-    expect(seen.filter(l=>/^화자[123]: /.test(l))).toEqual([...SEG1.split('\n'),...SEG2.split('\n')]);
-    expect(seen.filter(l=>/^―/.test(l))).toEqual(['― 29분부터 ―']);
+    const modal=page.locator('#meetingRoundDetailModal');
+    await expect(modal.locator('#mrdResult')).toContainText('안내문은 다음 주 월요일에 내보내기로 함');
+    await expect(modal.locator('#mrdSpecialSection')).toBeHidden();
+    await expect(modal.locator('#mrdSpecialSize')).toHaveCount(0);
+    await expect(modal.locator('#mrdSpecial')).toHaveText('');
+    expect(await modal.innerText()).not.toMatch(/회의록 전문|화자[123]: /);
     // 결과(요약) 칸에는 화자 번호가 없다.
     expect(await page.locator('#mrdResult').innerText()).not.toMatch(/화자\s*\d/);
     // 가로로 넘치지 않는다.
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
-    await special.scrollIntoViewIfNeeded();
-    await shot(page,`after-result-notes-${width}`);
+    await shot(page,`after-result-no-fulltext-${width}`);
   });
 }

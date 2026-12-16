@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-// BASKET-정리함이름: "정리 안 된 것" = 업데이트 미분류 + 챙길 것 처리 전. Synthetic data only.
+// BASKET-정리함이름 → FORGETWORK: "정리 안 된 것" = 업데이트 미분류(+ 가족 제안). Synthetic data only.
 const count = await import('../app/inbox-count.js');
 const radar = await import('../app/todo-radar-data.js');
 const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -17,37 +17,28 @@ test('update count: unclassified only (classified and 보류 are not counted)', 
   assert.equal(count.unsortedUpdates(), 0);
 });
 
-test('처리 전 제안 줄: open only, and what is already a task by title is left out', () => {
-  const rows = [cand(1), cand(2, {status: 'tasked'}), cand(3, {status: 'dismissed'}), cand(4, {summary: '이미 있는 할 일'})];
-  assert.equal(count.openCandidates(rows).length, 2);
-  assert.equal(count.openCandidates(rows, ['이미  있는 할 일!']).length, 1);
-});
-
-test('readForgetCount reads both and treats a missing table as 0, a failed read as null', async () => {
-  assert.equal(count.forgetOpenCount({updates: count.unsortedUpdates([note(1)], []), candidates: [cand(1), cand(2)]}), 3);
-  const rtWith = api => ({context: {read: () => ({user: {id: 'u'}, workspace: {id: 'w'}})}, session: {ensure: async () => true, read: () => ({access_token: 't'}), epoch: () => 1}, api: async (path, opts) => api(path, opts)});
-  const ok = rtWith(async path => path.includes('app_todo_candidates') ? [cand(1)] : []);
-  assert.equal(await count.readForgetCount(ok), 1);
-  const gone = rtWith(async path => { if (path.includes('app_todo_candidates')) throw Object.assign(new Error('x'), {status: 404}); return []; });
-  assert.equal(await count.readForgetCount(gone), 0);
-  const down = rtWith(async path => { if (path.includes('app_todo_candidates')) throw Object.assign(new Error('x'), {status: 500}); return []; });
-  assert.equal(await count.readForgetCount(down), null);
-  // 가족·소식 줄도 같은 함수로(목록과 같은 기준).
-  assert.equal(await count.readForgetCount(ok, {family: [{}], news: {rows: [{status: 'suggested', kind: 'ask'}], picks: true}}), 3);
-});
-
-test('PERF 요청 합치기(S48-59): 미리 시작한 읽기(parts)로 세면 다시 읽지 않고, 할 일 제목은 나중에 빼도 된다', async () => {
+// FORGETWORK(2026-12-14 사용자 결정, 요청 4411): 업무 쪽 잊지 말기 제안(챙길 것 후보·소식)은 세지 않는다 — 후보 표를 읽지도 않는다.
+test('readForgetCount: 미분류 업데이트 + 가족 제안만 센다(후보 표는 읽지 않음), 읽기 실패는 null', async () => {
+  assert.equal(count.forgetOpenCount({updates: count.unsortedUpdates([note(1)], [])}), 1);
   const calls = [];
-  const rt = {context: {read: () => ({user: {id: 'u'}, workspace: {id: 'w'}})}, api: async path => { calls.push(path); return path.includes('app_todo_candidates') ? [cand(1), cand(2, {summary: '이미 있는 할 일'})] : []; }};
+  const rtWith = api => ({context: {read: () => ({user: {id: 'u'}, workspace: {id: 'w'}})}, session: {ensure: async () => true, read: () => ({access_token: 't'}), epoch: () => 1}, api: async (path, opts) => { calls.push(path); return api(path, opts); }});
+  const ok = rtWith(async path => path.includes('app_todo_candidates') ? [cand(1), cand(2)] : []);
+  assert.equal(await count.readForgetCount(ok), 0, '후보 줄이 있어도 세지 않는다');
+  assert.equal(await count.readForgetCount(ok, {family: [{}]}), 1, '가족 제안은 센다');
+  assert.ok(!calls.some(p => /app_todo_candidates|app_journal_memorable/.test(p)), calls.join('\n'));
+  const down = rtWith(async () => { throw Object.assign(new Error('x'), {status: 500}); });
+  assert.equal(await count.readForgetCount(down), null);
+});
+
+test('PERF 요청 합치기(S48-59): 미리 시작한 읽기(parts)로 세면 다시 읽지 않는다', async () => {
+  const calls = [];
+  const rt = {context: {read: () => ({user: {id: 'u'}, workspace: {id: 'w'}})}, api: async path => { calls.push(path); return []; }};
   const parts = count.readInboxParts(rt);
   assert.ok(calls.length > 0, '부르는 즉시 읽기를 시작한다');
   await parts;
   const read = calls.length;
-  assert.equal(await count.readForgetCount(rt, {taskTitles: ['이미 있는 할 일'], parts}), 1);
+  assert.equal(await count.readForgetCount(rt, {parts}), 0);
   assert.equal(calls.length, read, 'parts를 넘기면 readForgetCount가 따로 읽지 않는다');
-  const again = calls.length;
-  await count.readForgetCount(rt, {parts});
-  assert.equal(calls.length, again, '같은 parts는 다시 읽지 않는다');
   const failed = Promise.reject(new Error('x')); failed.catch(() => {});
   assert.equal(await count.readForgetCount(rt, {parts: failed}), null);
 });

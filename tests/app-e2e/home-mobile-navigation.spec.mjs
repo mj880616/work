@@ -45,8 +45,8 @@ for(const width of [390,760,761,1024,1440])test(`home and navigation at ${width}
     expect(await page.locator('.mobile-tabs > button:not(#mobileMenuTab)').evaluateAll(ns=>ns.map(n=>n.dataset.menuId||n.dataset.view||n.dataset.basketKindNav))).toEqual(['home','note','calendar','files','photos','read','team']);
     const box=await page.locator('.mobile-tabs').boundingBox();expect(box.y+box.height).toBe(844);expect(box.height).toBe(48); // S48-6 하단바 44px → S49-8 UI-하단바위여백: 아이콘 위 4px 더해 48px
     for(const view of tabs){
-      const tab=page.locator(`.mobile-tabs [data-view="${view}"]`),r=await tab.boundingBox();expect(r.width).toBeGreaterThanOrEqual(44);expect(r.height).toBeGreaterThanOrEqual(44);
-      await tab.click();await expect(page.locator('#'+view+'View')).toBeVisible();await expect(tab).toHaveAttribute('aria-current','page');
+      const tab=page.locator(`.mobile-tabs :is([data-view="${view}"],[data-menu-id="${view}"])`),r=await tab.boundingBox();expect(r.width).toBeGreaterThanOrEqual(44);expect(r.height).toBeGreaterThanOrEqual(44);
+      await tab.click();await expect(page.locator('#'+(view==='files'?'library':view)+'View')).toBeVisible();await expect(tab).toHaveAttribute('aria-current','page'); // FILETAB: [파일] 탭은 첫 탭 [업무 자료](libraryView)를 연다
     }
     const note=page.locator('.mobile-tabs [data-basket-kind-nav="note"]');
     await note.click();await expect(page.locator('#basketView')).toBeVisible();await expect(note).toHaveAttribute('aria-current','page');
@@ -179,17 +179,18 @@ test('horizontal swipes never change the tab; the bottom tabs do',async({page})=
   // UI-밀기탭이동삭제: 어느 탭에서 어느 쪽으로 밀어도 하단 탭은 그대로다.
   // [파일]만 하위 탭 줄(파일·업무 자료·자료 요약)이 있어 왼쪽 밀기 = 옆 하위 탭 [업무 자료](결정 장부 P1·V89-SW1), 오른쪽 밀기 = 다시 [파일].
   // 옮긴 화면이 열려 보일 때까지 기다린 뒤 다음 손짓을 한다 — 시간만 기다리면 열기가 늦을 때 앞 화면 칸(곧 숨을 칸)을 밀게 된다(#3925).
-  const afterLeft={files:'library'};
+  const afterLeft={library:'files'}, firstView={files:'library'}; // FILETAB: [파일] 탭은 첫 탭 [업무 자료](library)를 열고, 왼쪽 밀기 = 둘째 탭 [드라이브](files)
   const settled=async view=>{
     await expect.poll(()=>page.evaluate(()=>KPTURouter.current)).toBe(view);
     await expect(page.locator('#'+view+'View')).toBeVisible();
   };
   for(const view of tabs){
-    await page.locator('.mobile-tabs [data-view="'+view+'"]').first().click();
-    await expect(page.locator('#'+view+'View')).toBeVisible();
-    await swipe('left');await settled(afterLeft[view]||view);
-    await swipe('right');await settled(view);
-    await expect(page.locator('.mobile-tabs [data-view="'+view+'"]').first()).toHaveAttribute('aria-current','page');
+    const tab=page.locator(`.mobile-tabs :is([data-view="${view}"],[data-menu-id="${view}"])`).first(), start=firstView[view]||view;
+    await tab.click();
+    await expect(page.locator('#'+start+'View')).toBeVisible();
+    await swipe('left');await settled(afterLeft[start]||start);
+    await swipe('right');await settled(start);
+    await expect(tab).toHaveAttribute('aria-current','page');
   }
 });
 

@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>서로 연결 — 눌러 보는 가상 사이트 (요청 #4325, 3판: 확정안 · 두 글자 꼬리표)</title>
+<style>
+/* 앱 공용 토큰 값 복사(app/theme-tokens.css 기본 테마·--ds-*). 가짜 자료만 쓴다. */
+:root{
+ --kptu-bg:#f5f6f7;--kptu-surface:#fff;--kptu-surface-subtle:#f8f9fa;--kptu-ink:#1f2933;--kptu-muted:#66727f;
+ --kptu-border:#dfe4e8;--kptu-border-strong:#c9d1d8;--kptu-primary:#263f5f;--kptu-primary-ink:#355f86;--kptu-primary-soft:#eef4f8;--kptu-on-primary:#fff;
+ --ds-text-head:15px;--ds-text-title:18px;--ds-text-row:13px;--ds-text-meta:12px;--ds-text-button:13px;--ds-text-read:15px;--ds-tab-text:11px;
+ --ds-compact-height:32px;--ds-compact-height-sm:28px;--ds-bar-touch:36px;--ds-menu-row-height:28px;--ds-radius-box:12px;--ds-radius-control:8px;
+ --ds-chip-row-height:26px;--ds-line-width:.5px;--ds-weight-medium:500;--ds-weight-strong:600;
+ --k-g-soft:#d8ecdc;--k-g-ink:#1f5a2c;--k-a-soft:#f7e2cc;--k-a-ink:#7a3d06;--k-f-soft:#e6e8ec;--k-f-ink:#3d4752;--k-c-soft:#ece6f5;--k-c-ink:#4d3a7a;
+ --k-m-soft:#f5e1e6;--k-m-ink:#7a2e43;--k-h-soft:#f6edc3;--k-h-ink:#6b5a10;--k-n-soft:#e5eefa;--k-n-ink:#1d5291;--k-o-soft:#e3f1e6;--k-o-ink:#2a6537;--k-r-soft:#fdeedb;--k-r-ink:#8f4708;
+ --tab-h:52px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}body{margin:0;display:flex;flex-direction:column;height:100dvh;background:#e9ecef;font-family:system-ui,"Noto Sans KR",sans-serif;font-size:var(--ds-text-row);color:var(--kptu-ink)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.var{flex:none;width:412px;max-width:100%;margin:0 auto;padding:6px 8px;font-size:11.5px;color:var(--kptu-muted);display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.var b{color:var(--kptu-ink);font-weight:var(--ds-weight-strong)}
+.var label{white-space:nowrap}
+.var select{font:inherit;font-size:11.5px;padding:1px 2px;border:var(--ds-line-width) solid var(--kptu-border-strong);border-radius:4px;background:#fff}
+.var .rs{margin-left:auto;color:var(--kptu-primary-ink);text-decoration:underline}
+.app{position:relative;width:412px;max-width:100%;flex:1;min-height:0;max-height:780px;margin:0 auto 8px;background:var(--kptu-surface);display:flex;flex-direction:column;overflow:hidden;border-radius:14px;box-shadow:0 1px 5px #0003}
+@media(max-width:430px){.app{border-radius:0;max-height:none;margin-bottom:0}}
+.hd{flex:none;display:flex;align-items:center;gap:6px;height:42px;padding:0 10px;border-bottom:var(--ds-line-width) solid var(--kptu-border-strong);font-size:var(--ds-text-head);font-weight:var(--ds-weight-strong)}
+.hd .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd .bk{width:var(--ds-bar-touch);height:var(--ds-bar-touch);margin-left:-8px;font-size:20px;color:var(--kptu-muted)}
+.chipbtn{height:var(--ds-chip-row-height);padding:0 9px;border-radius:999px;background:var(--kptu-primary-soft);color:var(--kptu-primary-ink);font-size:var(--ds-text-meta);font-weight:var(--ds-weight-medium)}
+.sc{flex:1;min-height:0;overflow-y:auto;padding:10px 14px 18px}
+.tabs{flex:none;height:var(--tab-h);display:flex;border-top:var(--ds-line-width) solid var(--kptu-border-strong);background:var(--kptu-surface)}
+.tabs button{flex:1;font-size:var(--ds-tab-text);color:var(--kptu-muted)}
+.tabs button.on{color:var(--kptu-primary);font-weight:var(--ds-weight-strong)}
+h2{font-size:var(--ds-text-title);margin:2px 0 4px;line-height:1.35}
+.meta{font-size:var(--ds-text-meta);color:var(--kptu-muted);margin-bottom:10px}
+p.rd{font-size:var(--ds-text-read);line-height:1.75;margin:0 0 12px}
+.memo{font-size:var(--ds-text-meta);color:var(--kptu-muted);margin:-6px 0 12px;padding-left:8px;border-left:2px solid #e3c94e}
+mark.hl{background:#f6e27a;color:inherit;border-radius:2px;padding:0 1px;cursor:pointer}
+mark.hl:focus-visible{outline:2px solid var(--kptu-primary);outline-offset:1px}
+mark.hl.gone{background:none;cursor:default}
+mark.hl.fl{animation:fl 1.6s ease-out}
+@keyframes fl{0%,35%{background:#ffb300;box-shadow:0 0 0 3px #ffb30088}100%{background:#f6e27a;box-shadow:0 0 0 0 #ffb30000}}
+.bd{font-size:10px;color:var(--kptu-primary-ink);margin-left:1px;vertical-align:super;font-weight:var(--ds-weight-strong);cursor:pointer}
+/* 기록 줄·종류 꼬리표 */
+.k{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:20px;border-radius:5px;font-size:11px;font-weight:var(--ds-weight-strong);white-space:nowrap;letter-spacing:-.2px}
+.k-h{background:var(--k-h-soft);color:var(--k-h-ink)}.k-n{background:var(--k-n-soft);color:var(--k-n-ink)}.k-m{background:var(--k-m-soft);color:var(--k-m-ink)}
+.row{display:flex;align-items:center;gap:8px;min-height:var(--ds-bar-touch);padding:2px 0;border-top:var(--ds-line-width) solid var(--kptu-border);cursor:pointer;width:100%;text-align:left}
+.row .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .s{flex:none;font-size:var(--ds-text-meta);color:var(--kptu-muted);max-width:42%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.gone{cursor:default;color:var(--kptu-muted)}
+.row .x{flex:none;width:var(--ds-bar-touch);height:var(--ds-bar-touch);margin-right:-8px;color:var(--kptu-muted);font-size:14px}
+.row .why{flex:none;font-size:10.5px;padding:1px 6px;border-radius:999px;background:var(--k-h-soft);color:var(--k-h-ink)}
+.newbtn{display:block;margin:0 0 6px;color:var(--kptu-primary-ink);font-size:var(--ds-text-button);min-height:var(--ds-compact-height)}
+/* 연결 줄 */
+.ties{margin-top:16px;border-top:1px solid var(--kptu-border-strong)}
+.ties .th{display:flex;align-items:center;flex-wrap:wrap;gap:2px 12px;min-height:var(--ds-bar-touch)}
+.ties .th b{font-size:var(--ds-text-row);font-weight:var(--ds-weight-strong)}
+.ties .th .a{font-size:var(--ds-text-meta);color:var(--kptu-primary-ink);min-height:var(--ds-compact-height)}
+.ties .th .a:first-of-type{margin-left:auto}
+.sug{background:var(--kptu-primary-soft);border-radius:var(--ds-radius-control);padding:6px 10px;margin:2px 0 6px}
+.sug .h{font-size:var(--ds-text-meta);color:var(--kptu-primary-ink);font-weight:var(--ds-weight-strong);padding:2px 0}
+.sug .it{display:flex;align-items:center;gap:6px;min-height:var(--ds-bar-touch)}
+.sug .it .t{flex:1;min-width:0}.sug .it .t div:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sug .it .t div+div{font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+.sug button{flex:none;height:var(--ds-compact-height-sm);padding:0 10px;border-radius:var(--ds-radius-control);font-size:var(--ds-text-meta)}
+.sug .ok{background:var(--kptu-primary);color:var(--kptu-on-primary)}.sug .no{color:var(--kptu-muted)}
+.sug .none{font-size:var(--ds-text-meta);color:var(--kptu-muted);padding:4px 0}
+textarea,input[type=text]{font:inherit;width:100%;border:var(--ds-line-width) solid var(--kptu-border-strong);border-radius:var(--ds-radius-control);padding:8px;background:#fff;color:inherit}
+textarea{min-height:120px;resize:vertical;font-size:var(--ds-text-read);line-height:1.6}
+.sv{display:flex;gap:14px;margin:6px 0 0}
+.sv button{font-size:var(--ds-text-button);color:var(--kptu-primary-ink);min-height:var(--ds-compact-height)}
+.sv .dl{margin-left:auto;color:#a33a2a}
+/* 팝업·시트 */
+.pop{position:absolute;z-index:6;min-width:168px;background:#fff;border-radius:var(--ds-radius-control);box-shadow:0 2px 12px #0004;padding:4px 0}
+.pop button{display:block;width:100%;text-align:left;height:var(--ds-menu-row-height);padding:0 12px;font-size:var(--ds-text-row)}
+.pop button:hover,.pop button:focus-visible{background:var(--kptu-primary-soft)}
+.pop .em{font-weight:var(--ds-weight-strong);color:var(--kptu-primary-ink)}.pop .dg{color:#a33a2a}
+.pop hr{border:0;border-top:var(--ds-line-width) solid var(--kptu-border-strong);margin:3px 0}
+.scrim{position:absolute;inset:0 0 var(--tab-h) 0;background:#0003;z-index:4}
+.sheet{position:absolute;left:0;right:0;bottom:var(--tab-h);z-index:5;background:#fff;border-radius:12px 12px 0 0;box-shadow:0 -2px 10px #0003;max-height:74%;display:flex;flex-direction:column}
+.sheet .sh{display:flex;align-items:center;min-height:42px;padding:0 6px 0 14px;font-weight:var(--ds-weight-strong);font-size:var(--ds-text-head)}
+.sheet .sh span{flex:1}.sheet .sh button{width:var(--ds-bar-touch);height:var(--ds-bar-touch);color:var(--kptu-muted);font-size:16px}
+.sheet .sb{flex:1;min-height:0;overflow-y:auto;padding:0 14px 8px}
+.sheet .ft{flex:none;padding:8px 14px;border-top:var(--ds-line-width) solid var(--kptu-border-strong)}
+.pbtn{width:100%;height:var(--ds-control-h,40px);border-radius:var(--ds-radius-control);background:var(--kptu-primary);color:var(--kptu-on-primary);font-size:var(--ds-text-button)}
+.pbtn[disabled]{opacity:.4}
+.chips{display:flex;gap:4px;margin:6px 0;flex-wrap:wrap}
+.chips button{height:var(--ds-chip-row-height);padding:0 9px;border-radius:999px;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+.chips button.on{background:var(--kptu-primary-soft);color:var(--kptu-primary-ink);font-weight:var(--ds-weight-medium)}
+.ck{flex:none;width:18px;height:18px;border:1.5px solid var(--kptu-border-strong);border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;color:#fff}
+.row.sel .ck{background:var(--kptu-primary);border-color:var(--kptu-primary)}
+.row.dis{opacity:.45;cursor:default}
+.toast{position:absolute;left:10px;right:10px;bottom:calc(var(--tab-h) + 8px);z-index:8;background:#2b3138;color:#fff;border-radius:var(--ds-radius-control);padding:0 6px 0 12px;min-height:38px;display:flex;align-items:center;gap:8px;font-size:var(--ds-text-meta)}
+.toast span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toast button{flex:none;color:#9fd0ff;min-height:36px;padding:0 6px;font-size:var(--ds-text-meta)}
+/* 모아 보기 */
+.gh{font-size:var(--ds-text-meta);color:var(--kptu-muted);padding:12px 0 2px;font-weight:var(--ds-weight-medium)}
+.row .sn{display:block;font-size:var(--ds-text-meta);color:var(--kptu-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .tt{flex:1;min-width:0}.row .tt>div:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 지도 */
+.map{display:block;width:100%;height:auto;background:var(--kptu-surface-subtle);border-radius:var(--ds-radius-box)}
+.map .nd{cursor:pointer}.map .nd:focus-visible rect{stroke:var(--kptu-primary);stroke-width:2}
+.map text{font-size:10.5px;fill:var(--kptu-ink);pointer-events:none}.map .kl{font-weight:600;font-size:10px}
+.legend{display:flex;gap:10px;font-size:var(--ds-text-meta);color:var(--kptu-muted);margin:6px 0 2px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.seg{display:inline-flex;margin-left:auto;border:var(--ds-line-width) solid var(--kptu-border-strong);border-radius:var(--ds-radius-control);overflow:hidden}
+.seg button{height:var(--ds-compact-height-sm);min-width:44px;padding:0 12px;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+.seg button.on{background:var(--kptu-primary-soft);color:var(--kptu-primary-ink);font-weight:var(--ds-weight-strong)}
+.mrow{display:flex;align-items:center;gap:6px;min-height:var(--ds-bar-touch);margin:0 0 4px}
+.mrow .mt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hint{font-size:var(--ds-text-meta);color:var(--kptu-muted);margin:2px 0 8px}
+.k-g{background:var(--k-g-soft);color:var(--k-g-ink)}.k-a{background:var(--k-a-soft);color:var(--k-a-ink)}.k-f{background:var(--k-f-soft);color:var(--k-f-ink)}.k-c{background:var(--k-c-soft);color:var(--k-c-ink)}
+/* 2판: 놓인 곳 줄(노트 → 조직·사업, 기존 연결 표) · 화면 안 묶음 머리 · 파일 메모 한 줄 */
+.place{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:0 0 8px;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+.place .pc{display:inline-flex;align-items:center;gap:4px;height:var(--ds-chip-row-height);padding:0 8px 0 3px;border-radius:999px;background:var(--kptu-surface-subtle);border:var(--ds-line-width) solid var(--kptu-border-strong);color:var(--kptu-ink);font-size:var(--ds-text-meta)}
+.place .pc .k{width:28px;height:18px;font-size:10px}
+.place .add{color:var(--kptu-primary-ink);font-size:var(--ds-text-meta);min-height:var(--ds-compact-height-sm)}
+.sec{margin-top:12px}
+.sec .sh2{display:flex;align-items:center;gap:8px;min-height:var(--ds-bar-touch);font-weight:var(--ds-weight-strong)}
+.sec .sh2 .n{font-weight:400;color:var(--kptu-muted);font-size:var(--ds-text-meta)}
+.fmemo{display:flex;align-items:center;gap:8px;min-height:var(--ds-bar-touch);font-size:var(--ds-text-row);border-top:var(--ds-line-width) solid var(--kptu-border);border-bottom:var(--ds-line-width) solid var(--kptu-border);margin:4px 0}
+.fmemo .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fmemo .t.empty{color:var(--kptu-muted)}
+.fmemo button{flex:none;color:var(--kptu-primary-ink);font-size:var(--ds-text-meta);min-height:var(--ds-compact-height)}
+.note-src{font-size:var(--ds-text-meta);color:var(--kptu-muted);margin:2px 0 8px}
+</style></head><body>
+<div class="var" id="var">
+ <b>확정안 (2026-12-13)</b><span>연결 줄 = 기록 맨 아래 접는 줄 · 비슷한 것 = [비슷한 것 찾기]를 누를 때만 · 지도 = 화면 안 [둘레 | 전체]</span>
+ <button class="rs" id="reset">처음으로</button>
+</div>
+<div class="app" id="app"></div>
+<script>
+'use strict';
+/* 2판(12/13): 노트 ↔ 조직·사업(여럿, 기존 연결 표 app_record_links 모양 = PLACES) · 업무 자료 파일(메모 한 줄 + 연결) · 일정(Google 일정 id만) 더함.
+   저장 자리 두 곳을 흉내 낸다: PLACES = 노트가 놓인 곳(노트 → 조직·사업·사업 보고·업무 자료), TIES = 그 밖의 서로 연결(새 표). 화면은 둘을 한 '연결' 줄로 보여 준다.
+   가짜 자료만(A노조·가상지부·나무지부·가상일보). 기기 저장 없음. */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* 종류 꼬리표 = 두 글자 낱말(t) 하나. 조직 기록은 '조직' 꼬리표(색도 조직과 같음)·사업 보고는 '사업' 꼬리표이고, 구분은 오른쪽 작은 글자(sm: 기록·보고)와 묶음 머리 이름(n)으로. */
+const KIND={h:{n:'밑줄',t:'밑줄',c:'h',sm:''},m:{n:'메모',t:'메모',c:'m',sm:''},n:{n:'노트',t:'노트',c:'n',sm:''},g:{n:'조직',t:'조직',c:'g',sm:''},o:{n:'조직 기록',t:'조직',c:'g',sm:'기록'},a:{n:'사업',t:'사업',c:'a',sm:''},r:{n:'사업 보고',t:'사업',c:'a',sm:'보고'},f:{n:'파일',t:'파일',c:'f',sm:''},c:{n:'일정',t:'일정',c:'c',sm:''}};
+const ORDER=['h','m','n','g','o','a','r','f','c'];
+const VOCAB=['초안','교섭','요구안','임금','체계','직급','간담회','지부','현장','의견','기록','공유','정리','연말','소식','조합원','설문','일정','준비','양식'];
+const initRecs=()=>({
+ h1:{k:'h',quote:'교섭 요구안은 현장 의견을 모아 다시 정리해야 한다',memo:'요구안 정리 순서부터 다시 보기'},
+ h2:{k:'h',quote:'임금 체계 개편은 직급별 영향부터 따져야 한다',memo:''},
+ h3:{k:'h',quote:'지부별 간담회에서 나온 건의는 기록으로 남겨 공유한다',memo:'간담회 기록과 같이 보기'},
+ n1:{k:'n',title:'교섭 요구안 생각',body:'요구안은 설문 결과부터 다시 읽고, 항목별 우선순위를 정한다.\n임금 체계는 직급별 영향표를 따로 만든다.'},
+ n2:{k:'n',title:'지부 순회 간담회 준비 메모',body:'간담회 일정은 12월 둘째 주. 기록 양식을 먼저 정해 공유한다.'},
+ n3:{k:'n',title:'연말 행사 준비 진행',body:'장소 예약 끝. 안내 종이 초안, 의자 수 확인 중.'},
+ g1:{k:'g',title:'가상지부',meta:'담당조직'},
+ g2:{k:'g',title:'나무지부',meta:'담당조직'},
+ a1:{k:'a',title:'임금 교섭',meta:'사업 영역'},
+ a2:{k:'a',title:'연말 행사',meta:'사업 영역'},
+ o1:{k:'o',org:'g1',title:'가상지부 · 12/3 간담회 기록',body:'참석 12명. 현장 의견을 모아 기록으로 남기고 공유하기로 함.',meta:'가상지부 · 12월 3일'},
+ o2:{k:'o',org:'g1',title:'가상지부 · 12/10 소식 공유',body:'조합원 소식 공유 일정 정리. 연말 일정 안내.',meta:'가상지부 · 12월 10일'},
+ o3:{k:'o',org:'g2',title:'나무지부 · 12/5 현장 순회',body:'현장 의견 셋. 간담회 일정 조율.',meta:'나무지부 · 12월 5일'},
+ r1:{k:'r',area:'a1',title:'A노조 사업 보고 · 4차 교섭 준비',body:'교섭 요구안 정리 상황과 임금 체계 쟁점 점검.',meta:'사업 보고 · 12월 8일'},
+ r2:{k:'r',area:'a2',title:'가상 사업 보고 · 연말 정리',body:'연말 일정과 기록 정리, 공유 계획.',meta:'사업 보고 · 12월 12일'},
+ f1:{k:'f',area:'a1',title:'4차 교섭 요구안 초안.hwp',meta:'한글 · 12월 8일 올림'},
+ f2:{k:'f',area:'a1',title:'설문 결과 정리.xlsx',meta:'엑셀 · 12월 1일 올림'},
+ f3:{k:'f',org:'g1',title:'간담회 기록 양식.docx',meta:'워드 · 11월 28일 올림'},
+ m1:{k:'m',on:'f1',body:'12/8 교섭 준비 회의 뒤 고친 초안'},
+ m2:{k:'m',on:'f2',body:'설문 1,200여 명 응답 묶음'},
+ m3:{k:'m',on:'n2',body:'간담회 날짜는 지부 답을 받고 확정'},
+ c1:{k:'c',title:'4차 교섭',meta:'12월 15일(화) 14:00 · Google 캘린더'},
+ c2:{k:'c',title:'가상지부 간담회',meta:'12월 3일(목) 19:00 · Google 캘린더'},
+ c3:{k:'c',title:'연말 행사',meta:'12월 20일(일) 15:00 · Google 캘린더'},
+});
+/* 노트가 놓인 곳(기존 app_record_links: 노트 → 조직·사업·사업 보고·업무 자료, 한 줄에 한 곳 — 줄을 여럿 두면 여러 곳) */
+const initPlaces=()=>[{n:'n1',t:'a1'},{n:'n1',t:'r1'},{n:'n1',t:'f1'},{n:'n2',t:'g1'},{n:'n2',t:'g2'},{n:'n2',t:'a2'},{n:'n2',t:'f3'},{n:'n3',t:'a2'},{n:'n3',t:'g1'}];
+/* 그 밖의 서로 연결(새 표 app_record_ties) */
+const initTies=()=>[{a:'h1',b:'n1',o:'continue'},{a:'h3',b:'o1',o:'manual'},{a:'f1',b:'f2',o:'manual'},{a:'f1',b:'c1',o:'manual'},{a:'f3',b:'c2',o:'manual'},{a:'n2',b:'c2',o:'manual'},{a:'n3',b:'c3',o:'manual'},{a:'m1',b:'n1',o:'manual'},{a:'m3',b:'o1',o:'manual'}];
+const ART=[
+ ['A노조는 4차 교섭을 앞두고 현장 설문을 마무리했다. 응답자 다수가 ','h1','는 데 공감했다. 또 ','h2','는 의견도 이어졌다.'],
+ ['설문에는 조합원 1,200여 명이 참여했으며, 지부별 응답률은 고르게 나타났다.'],
+ ['교섭위원단은 이번 주 안에 요구안 초안을 공유하고, 다음 주 회의에서 항목별 순서를 정할 계획이라고 밝혔다.'],
+ ['가상지부는 설문 뒤 간담회를 열었고, ','h3','는 원칙을 정했다.'],
+ ['노조는 연말까지 소식지를 통해 진행 상황을 알리겠다고 했다.'],
+];
+let R,TIES,PLACES,DIS,S;
+function reset(){R=initRecs();TIES=initTies();PLACES=initPlaces();DIS=new Set();S={stack:[{v:'article'}],sheet:null,toast:null,pop:null,sugg:{},ser:1,reveal:null,memoEdit:null,mapMode:'ring'}}
+const live=id=>R[id]&&!R[id].trash;
+const title=id=>{const r=R[id];return r.k==='h'?r.quote:r.k==='m'?r.body:r.title};
+const memoOf=f=>Object.keys(R).filter(i=>R[i].k==='m'&&R[i].on===f).pop();
+const pairKey=(a,b)=>[a,b].sort().join('|');
+/* 저장 자리 고르기 — 노트 → 조직·사업·사업 보고·업무 자료는 놓인 곳(기존 표), 나머지는 서로 연결(새 표). 같은 두 기록은 어느 쪽이든 한 줄. */
+function placeOf(a,b){const A=R[a].k,B=R[b].k;if(A==='n'&&['g','a','r','f'].includes(B))return {n:a,t:b};if(B==='n'&&['g','a','r','f'].includes(A))return {n:b,t:a};return null}
+const linked=(a,b)=>TIES.some(t=>pairKey(t.a,t.b)===pairKey(a,b))||PLACES.some(p=>pairKey(p.n,p.t)===pairKey(a,b));
+/* 한 기록의 모든 연결(두 저장 자리를 합쳐 한 목록). 조직·사업 화면의 '이어진 노트'·조직 기록·업무 자료도 여기서 읽는다. */
+function linksOf(id){
+ const out=[];TIES.forEach((t,i)=>{if(t.a===id||t.b===id)out.push({o:t.a===id?t.b:t.a,src:'tie',i,t})});
+ PLACES.forEach((p,i)=>{if(p.n===id||p.t===id)out.push({o:p.n===id?p.t:p.n,src:'place',i,t:p})});
+ return out.filter(x=>live(x.o))}
+const tiesOf=id=>linksOf(id).filter(x=>!(R[id].k==='n'&&['g','a'].includes(R[x.o].k))); // 노트의 조직·사업은 머리 '놓인 곳' 줄에
+const cnt=id=>tiesOf(id).length;
+const kwOf=id=>{const r=R[id];const s=(r.title||'')+' '+(r.body||'')+' '+(r.quote||'')+' '+(r.memo||'');return VOCAB.filter(w=>s.includes(w))};
+function suggest(id){const have=new Set(linksOf(id).map(x=>x.o)),mine=kwOf(id);
+ return Object.keys(R).filter(o=>o!==id&&live(o)&&!['g','a','c'].includes(R[o].k)&&!have.has(o)&&!DIS.has(pairKey(id,o))).map(o=>({o,sh:kwOf(o).filter(w=>mine.includes(w))})).filter(x=>x.sh.length).sort((p,q)=>q.sh.length-p.sh.length).slice(0,3)}
+function addLink(a,b,o){if(a===b||linked(a,b))return false;const p=placeOf(a,b);if(p)PLACES.push(p);else if(['g','a'].includes(R[a].k)||['g','a'].includes(R[b].k))return false;else TIES.push({a,b,o});return true}
+function cut(x){if(x.src==='tie'){const i=TIES.indexOf(x.t);TIES.splice(i,1);return()=>TIES.splice(i,0,x.t)}const i=PLACES.indexOf(x.t);PLACES.splice(i,1);return()=>PLACES.splice(i,0,x.t)}
+function toast(msg,undo){clearTimeout(S.tt);S.toast={msg,undo};S.tt=setTimeout(()=>{S.toast=null;draw()},5000)}
+const cur=()=>S.stack[S.stack.length-1];
+const VIEW={h:'article',m:'memo',n:'note',o:'rec',r:'rec',g:'group',a:'group',f:'file',c:'event'};
+function go(v,id,reveal){S.pop=null;S.sheet=null;S.memoEdit=null;S.stack.push({v,id});S.reveal=reveal||null;draw(true)}
+function openRec(id){const r=R[id];go(VIEW[r.k],id,r.k==='h'?id:null)}
+/* ---- 조각 ---- */
+const kbadge=k=>`<span class="k k-${KIND[k].c}">${KIND[k].t}</span>`;
+let LINKS=[];
+function tieLine(x){const id=x.o,r=R[id],idx=LINKS.push(x)-1;
+ if(r.k==='h'&&r.gone)return `<div class="row gone">${kbadge('h')}<span class="t">${esc(r.quote)}</span><span class="s">지워진 밑줄</span><button class="x" aria-label="연결 끊기" data-act="cut:${idx}">✕</button></div>`;
+ const why=x.src==='tie'&&x.t.o==='continue'&&r.k==='h'?'<span class="why">이어 쓴 계기</span>':'';
+ return `<div class="row" role="link" tabindex="0" data-act="open:${id}">${kbadge(r.k)}<span class="t">${esc(title(id))}</span>${why}<span class="s">${KIND[r.k].sm}</span><button class="x" aria-label="연결 끊기" data-act="cut:${idx}">✕</button></div>`}
+function suggBlock(id){const st=S.sugg[id];if(!st)return '';
+ if(st==='load')return `<div class="sug"><div class="none">비슷한 기록을 찾는 중…</div></div>`;
+ const l=suggest(id);if(!l.length)return `<div class="sug"><div class="none">비슷한 기록이 없어요 <button class="no" data-act="sugx:${id}" style="font-size:12px">닫기</button></div></div>`;
+ return `<div class="sug"><div class="h">비슷한 기록 ${l.length}개 · 연결할까요?</div>${l.map(x=>`<div class="it">${kbadge(R[x.o].k)}<div class="t"><div>${esc(title(x.o))}</div><div>‘${x.sh.slice(0,2).join('’·‘')}’이(가) 겹쳐요</div></div><button class="ok" data-act="acc:${id}:${x.o}">연결</button><button class="no" data-act="rej:${id}:${x.o}">아니요</button></div>`).join('')}</div>`}
+function tiesBlock(id){const l=tiesOf(id);
+ return `<section class="ties" aria-label="연결"><div class="th"><b>연결 ${l.length}</b><button class="a" data-act="linkto:${id}">+ 연결하기</button>${!['c'].includes(R[id].k)?`<button class="a" data-act="suggest:${id}">비슷한 것 찾기</button>`:''}${l.length?`<button class="a" data-act="gather:${id}">모아 보기</button><button class="a" data-act="map:${id}">지도</button>`:''}</div>${suggBlock(id)}${l.map(tieLine).join('')}</section>`}
+/* 노트 머리 '놓인 곳' 줄: 조직·사업 여럿, 누르면 그 화면 */
+function placeLine(id){const l=linksOf(id).filter(x=>['g','a'].includes(R[x.o].k));
+ return `<div class="place"><span>놓인 곳</span>${l.map(x=>`<button class="pc" data-act="open:${x.o}">${kbadge(R[x.o].k)}${esc(title(x.o))}</button>`).join('')}<button class="add" data-act="placeto:${id}">+ 조직·사업</button></div>`}
+/* ---- 화면 ---- */
+function hdr(t){const back=S.stack.length>1;
+ return `<div class="hd">${back?'<button class="bk" data-act="back" aria-label="뒤로">‹</button>':''}<span class="t">${esc(t)}</span></div>`}
+function vArticle(){let out='<h2>가상 기사 · A노조 4차 교섭 앞두고 현장 의견 수렴</h2><div class="meta">가상일보 · 12월 9일</div>';
+ ART.forEach(p=>{let memo='';out+='<p class="rd">'+p.map(x=>{if(!R[x])return esc(x);const r=R[x];if(r.gone)return `<mark class="hl gone">${esc(r.quote)}</mark>`;
+  if(r.memo)memo+=`<div class="memo">${esc(r.memo)}</div>`;const n=cnt(x);
+  return `<mark class="hl" id="m-${x}" data-act="mark:${x}" tabindex="0" role="button">${esc(r.quote)}</mark>${n?`<sup class="bd" data-act="mark:${x}" title="연결 ${n}">↔${n}</sup>`:''}`}).join('')+'</p>'+memo});
+ return hdr('읽기')+`<div class="sc" id="sc">${out}</div>`}
+function vNote(id){const r=R[id];
+ return hdr('노트')+`<div class="sc"><input type="text" id="ntitle" value="${esc(r.title)}" aria-label="제목" style="font-size:var(--ds-text-head);font-weight:600;margin-bottom:6px">${placeLine(id)}<textarea id="nbody" aria-label="내용">${esc(r.body)}</textarea><div class="sv"><button data-act="nsave:${id}">저장</button><button class="dl" data-act="ndel:${id}">삭제</button></div>${tiesBlock(id)}</div>`}
+function vRec(id){const r=R[id],home=r.org||r.area;
+ return hdr(KIND[r.k].n)+`<div class="sc"><h2>${esc(r.title)}</h2><div class="meta">${home?`<button data-act="open:${home}" style="color:var(--kptu-primary-ink)">${esc(title(home))}</button> · `:''}${esc(r.meta||'')}</div><p class="rd">${esc(r.body)}</p>${tiesBlock(id)}</div>`}
+function rowsOf(ids,empty){return ids.length?ids.map(i=>`<div class="row" role="link" tabindex="0" data-act="open:${i}">${kbadge(R[i].k)}<span class="t">${esc(title(i))}</span><span class="s">${R[i].k==='n'?placeNames(i,cur().id):cnt(i)?'연결 '+cnt(i):''}</span></div>`).join(''):`<div class="hint">${empty}</div>`}
+const placeNames=(n,except)=>linksOf(n).filter(x=>['g','a'].includes(R[x.o].k)&&x.o!==except).map(x=>title(x.o)).join(' · ');
+/* 조직·사업 화면: 이어진 노트(놓인 곳) → 누르면 노트 → 그 노트의 다른 조직·사업 */
+function vGroup(id){const r=R[id],isOrg=r.k==='g';
+ const notes=linksOf(id).filter(x=>R[x.o].k==='n').map(x=>x.o);
+ const recs=Object.keys(R).filter(i=>live(i)&&(isOrg?R[i].k==='o'&&R[i].org===id:R[i].k==='r'&&R[i].area===id));
+ const files=Object.keys(R).filter(i=>live(i)&&R[i].k==='f'&&(R[i].org===id||R[i].area===id));
+ return hdr(KIND[r.k].n)+`<div class="sc"><h2>${esc(r.title)}</h2><div class="meta">${esc(r.meta)}</div>
+  <div class="sec"><div class="sh2">이어진 노트 <span class="n">${notes.length}</span><span style="flex:1"></span><button class="a" style="font-weight:400;font-size:12px;color:var(--kptu-primary-ink)" data-act="placefrom:${id}">+ 노트 잇기</button></div>${rowsOf(notes,'이어진 노트 없음')}</div>
+  <div class="sec"><div class="sh2">${isOrg?'조직 기록':'사업 보고'} <span class="n">${recs.length}</span></div>${rowsOf(recs,'기록 없음')}</div>
+  <div class="sec"><div class="sh2">파일 <span class="n">${files.length}</span></div>${rowsOf(files,'파일 없음')}</div></div>`}
+/* 업무 자료 파일: 메모 한 줄(기존 기록 메모 app_memos 'document') + 연결(노트·파일·일정) */
+function vFile(id){const r=R[id],home=r.org||r.area,mid=memoOf(id),mt=mid?R[mid].body:'';
+ const memo=S.memoEdit===id?`<div class="fmemo"><input type="text" id="fmemo" value="${esc(mt)}" maxlength="120" aria-label="메모" style="flex:1;min-width:0;padding:4px 8px"><button data-act="fmsave:${id}">저장</button></div>`
+  :`<div class="fmemo"><span class="t${mt?'':' empty'}">${mt?'<b style="font-weight:600">메모</b> '+esc(mt):'메모 없음'}</span><button data-act="fmedit:${id}">${mt?'고치기':'+ 메모'}</button></div>`;
+ return hdr('파일')+`<div class="sc"><h2 style="font-size:var(--ds-text-head)">${esc(r.title)}</h2><div class="meta">${esc(r.meta)}${home?` · 놓인 곳 <button data-act="open:${home}" style="color:var(--kptu-primary-ink)">${esc(title(home))}</button>`:''} · <button data-act="toast:Drive에서 열어요 (시안)" style="color:var(--kptu-primary-ink)">열기</button></div>${memo}${tiesBlock(id)}</div>`}
+/* 일정: 원본은 Google 캘린더 — 여기에는 일정 id만, 제목·시각은 열 때 Google에서 읽음 */
+function vMemo(id){const r=R[id],on=R[r.on];
+ return hdr('메모')+`<div class="sc"><div class="meta" style="margin:0 0 6px">달린 곳 <button data-act="open:${r.on}" style="color:var(--kptu-primary-ink)">${on?kbadge(on.k)+' '+esc(title(r.on)):'—'}</button></div><p class="rd">${esc(r.body)}</p>${tiesBlock(id)}</div>`}
+function vEvent(id){const r=R[id];
+ return hdr('일정')+`<div class="sc"><h2 style="font-size:var(--ds-text-head)">${esc(r.title)}</h2><div class="meta">${esc(r.meta)} · <button data-act="toast:Google 캘린더에서 열어요 (시안)" style="color:var(--kptu-primary-ink)">캘린더에서 열기</button></div><div class="note-src">일정 내용은 Google 캘린더가 원본이에요. 여기는 이어 둔 것만 보여요.</div>${tiesBlock(id)}</div>`}
+function vList(k){const ids=Object.keys(R).filter(i=>R[i].k===k&&live(i));
+ const sub=i=>k==='n'?placeNames(i):k==='g'||k==='a'?`노트 ${linksOf(i).filter(x=>R[x.o].k==='n').length}`:cnt(i)?'연결 '+cnt(i):'';
+ return hdr(KIND[k].n+' 목록')+`<div class="sc">${k==='n'?'<button class="newbtn" data-act="newnote">＋ 새 노트</button>':''}${ids.map(i=>`<div class="row" role="link" tabindex="0" data-act="open:${i}">${kbadge(k)}<span class="t">${esc(title(i))}</span><span class="s">${esc(sub(i))}</span></div>`).join('')}</div>`}
+function vGather(id){const l=linksOf(id),g={};l.forEach(x=>(g[R[x.o].k]??=[]).push(x));
+ const snip=i=>{const r=R[i];return r.k==='h'?(r.memo?'메모 · '+r.memo:''):r.k==='m'?'달린 곳 · '+title(r.on):r.k==='f'?(memoOf(i)?R[memoOf(i)].body:''):(r.body||r.meta||'').split('\n')[0]};
+ const sec=ORDER.filter(k=>g[k]).map(k=>`<div class="gh">${KIND[k].n} ${g[k].length}</div>`+g[k].map(x=>`<div class="row" role="link" tabindex="0" data-act="open:${x.o}">${kbadge(k)}<span class="tt"><div>${esc(title(x.o))}</div><span class="sn">${esc(snip(x.o))}</span></span></div>`).join('')).join('');
+ const first=new Set([id,...l.map(x=>x.o)]),sec2=[];l.forEach(x=>linksOf(x.o).forEach(y=>{if(!first.has(y.o)&&!sec2.includes(y.o))sec2.push(y.o)}));
+ return hdr('연결 모아 보기')+`<div class="sc"><div class="meta" style="margin:0">${kbadge(R[id].k)} ${esc(title(id))}</div>${sec||'<div class="hint">아직 연결이 없어요</div>'}${sec2.length?`<div class="gh">한 다리 건너 ${sec2.length}</div>`+sec2.map(i=>`<div class="row" role="link" tabindex="0" data-act="open:${i}">${kbadge(R[i].k)}<span class="t">${esc(title(i))}</span></div>`).join(''):''}</div>`}
+const short=(s,n)=>{s=[...s];return s.length>n?s.slice(0,n).join('')+'…':s.join('')};
+const COL={h:['#f6edc3','#6b5a10'],m:['#f5e1e6','#7a2e43'],n:['#e5eefa','#1d5291'],g:['#d8ecdc','#1f5a2c'],a:['#f7e2cc','#7a3d06'],f:['#e6e8ec','#3d4752'],c:['#ece6f5','#4d3a7a']};
+const colOf=k=>COL[KIND[k].c];
+const CAP=8; // 전체 보기: 칸마다 이만큼까지, 넘으면 '+N'
+const mapLabel=i=>{const r=R[i];return short(r.k==='h'?r.quote:r.k==='m'?r.body:title(i).replace(/^.*· /,''),6)};
+function vMap(id){const W=372;let nodes=[],edges=[],H=440,mode=S.mapMode,bw,bh,more=[];
+ if(mode==='ring'){bw=98;bh=28;const d1=linksOf(id).map(x=>x.o).slice(0,8),seen=new Set([id,...d1]),d2=[];d1.forEach(a=>linksOf(a).forEach(x=>{if(!seen.has(x.o)&&d2.length<8){seen.add(x.o);d2.push({o:x.o,p:a})}}));
+  const cx=W/2,cy=H/2;nodes.push({id,x:cx,y:cy,c:1});
+  d1.forEach((o,i)=>{const th=-Math.PI/2+i*2*Math.PI/d1.length;nodes.push({id:o,x:cx+84*Math.cos(th),y:cy+112*Math.sin(th),th});edges.push([id,o])});
+  const used={};d2.forEach(n=>{const p=nodes.find(z=>z.id===n.p),k=(used[n.p]=(used[n.p]||0)+1)-1;const th=(p.th??0)+(k%2?1:-1)*(0.38*Math.ceil(k/2+.01));nodes.push({id:n.o,x:cx+124*Math.cos(th),y:cy+196*Math.sin(th)});edges.push([n.p,n.o])});
+ }else{bw=70;bh=38;const cols=[['h','m'],['n'],['g','o'],['a','r'],['f','c']],xs=[37,112,187,262,337],near=new Set(linksOf(id).map(x=>x.o));let rows=0;
+  cols.forEach((ks,ci)=>{const ids=Object.keys(R).filter(i=>live(i)&&ks.includes(R[i].k)&&(i===id||linksOf(i).length)).sort((p,q)=>(q===id)-(p===id)||near.has(q)-near.has(p)||linksOf(q).length-linksOf(p).length);
+   const shown=ids.slice(0,ids.length>CAP?CAP-1:CAP);shown.forEach((i,j)=>{nodes.push({id:i,x:xs[ci],y:28+j*46,c:i===id})});
+   if(ids.length>CAP){more.push({x:xs[ci],y:28+shown.length*46,n:ids.length-shown.length})}rows=Math.max(rows,shown.length+(ids.length>CAP?1:0))});H=Math.max(180,rows*46+16);
+  TIES.filter(t=>live(t.a)&&live(t.b)).forEach(t=>edges.push([t.a,t.b]));PLACES.filter(p=>live(p.n)&&live(p.t)).forEach(p=>edges.push([p.n,p.t]))}
+ const P=i=>nodes.find(n=>n.id===i);
+ const ed=edges.map(([a,b])=>{const A=P(a),B=P(b);if(!A||!B)return '';const hot=a===id||b===id;return mode==='all'?`<path d="M${A.x} ${A.y}C${(A.x+B.x)/2} ${A.y},${(A.x+B.x)/2} ${B.y},${B.x} ${B.y}" fill="none" stroke="${hot?'#355f86':'#b9c3cc'}" stroke-width="${hot?2:1}"/>`:`<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="${hot?'#355f86':'#b9c3cc'}" stroke-width="${hot?2:1}"/>`}).join('');
+ const nd=nodes.map(n=>{const r=R[n.id],[bg,ink]=colOf(r.k),lab=esc(mapLabel(n.id)),t=KIND[r.k].t;
+  const body=mode==='ring'?`<text class="kl" x="${n.x-bw/2+7}" y="${n.y+4}" style="fill:${ink}">${t}</text><text x="${n.x-bw/2+33}" y="${n.y+4}">${lab}</text>`:`<text class="kl" x="${n.x}" y="${n.y-4}" text-anchor="middle" style="fill:${ink}">${t}</text><text x="${n.x}" y="${n.y+12}" text-anchor="middle">${lab}</text>`;
+  return `<g class="nd" tabindex="0" role="link" data-act="mapopen:${n.id}" aria-label="${esc(KIND[r.k].n+' '+title(n.id))}"><title>${esc(title(n.id))}</title><rect x="${n.x-bw/2}" y="${n.y-bh/2}" width="${bw}" height="${bh}" rx="8" fill="${bg}" stroke="${n.c?'#263f5f':'none'}" stroke-width="2"/>${body}</g>`}).join('');
+ const mo=more.map(m=>`<g class="nd" tabindex="0" role="link" data-act="gather:${id}" aria-label="더 있는 기록 ${m.n}개, 모아 보기로"><rect x="${m.x-bw/2}" y="${m.y-14}" width="${bw}" height="28" rx="8" fill="#fff" stroke="#c9d1d8"/><text class="kl" x="${m.x}" y="${m.y+4}" text-anchor="middle" style="fill:#355f86">+${m.n}</text></g>`).join('');
+ const seg=`<span class="seg" role="group" aria-label="지도 보기"><button class="${mode==='ring'?'on':''}" aria-pressed="${mode==='ring'}" data-act="mapmode:ring">둘레</button><button class="${mode==='all'?'on':''}" aria-pressed="${mode==='all'}" data-act="mapmode:all">전체</button></span>`;
+ return hdr('연결 지도')+`<div class="sc"><div class="mrow"><span class="mt">${kbadge(R[id].k)} ${esc(short(title(id),mode==='all'?10:12))}</span>${seg}</div><svg class="map" viewBox="0 0 ${W} ${H}" role="group" aria-label="연결 지도">${ed}${nd}${mo}</svg><div class="legend">${['h','m','n','g','a','f','c'].map(k=>`<span><i style="background:${COL[k][0]};border:1px solid ${COL[k][1]}55"></i>${KIND[k].t}</span>`).join('')}</div><div class="hint">${mode==='ring'?'가운데 = 이 기록 · 안쪽 = 바로 이어진 것 · 바깥 = 한 다리 건너':`연결 있는 기록만 · 굵은 선 = 이 기록에 이어진 것 · 칸마다 ${CAP}개까지, 넘으면 +N`} · 조직·사업은 기록·보고 포함</div><button class="newbtn" data-act="gather:${id}">목록으로 보기</button></div>`}
+/* 고르기 창: 무엇에서 여느냐에 따라 고를 종류가 다름 */
+function pickKinds(sh){const k=R[sh.id].k;
+ if(sh.mode==='place')return['g','a'];            // 노트 → 조직·사업(여럿)
+ if(sh.mode==='placefrom')return['n'];           // 조직·사업 → 노트
+ return ORDER.filter(x=>!['g','a'].includes(x)&&!(x==='c'&&k==='c')&&!(x==='m'&&k==='m'))}
+function sheetHtml(){const sh=S.sheet;if(!sh)return '';
+ const head=sh.mode==='place'?'놓을 조직·사업 고르기':sh.mode==='placefrom'?'이을 노트 고르기':'연결할 기록 고르기';
+ return `<div class="scrim" data-act="shclose"></div><div class="sheet" role="dialog" aria-label="${head}" style="height:74%"><div class="sh"><span>${head}</span><button data-act="shclose" aria-label="닫기">✕</button></div><div class="sb"><input type="text" id="pq" placeholder="찾기" value="${esc(sh.q)}" aria-label="찾기"><div class="chips" id="pch"></div><div id="plist"></div></div><div class="ft"><button class="pbtn" id="pgo" data-act="pgo"></button></div></div>`}
+function pickInner(){const sh=S.sheet;if(!sh||sh.t!=='pick')return;const kinds=pickKinds(sh);
+ $('#pch').innerHTML=(kinds.length>1?[['','전체'],...kinds.map(k=>[k,KIND[k].n])]:[]).map(([k,n])=>`<button class="${sh.kind===k?'on':''}" data-act="pk:${k}">${n}</button>`).join('');
+ const q=sh.q.trim(),ids=Object.keys(R).filter(i=>i!==sh.id&&live(i)&&kinds.includes(R[i].k)&&!(R[i].k==='h'&&R[i].gone)&&(!sh.kind||R[i].k===sh.kind)&&(!q||(title(i)+(R[i].body||'')).includes(q)));
+ const newBtn=(sh.mode==='link'&&(sh.kind===''||sh.kind==='n'))?`<button class="newbtn" data-act="pnew" style="margin-top:2px">＋ 새 노트 만들어 잇기</button>`:'';
+ const calNote=sh.mode==='link'&&(sh.kind==='c')?'<div class="hint" style="margin-top:4px">Google 캘린더 일정(앞뒤 두 달)에서 골라요. 일정 id만 이어 둬요.</div>':'';
+ $('#plist').innerHTML=newBtn+calNote+(ids.length?ids.map(i=>{const d=linked(sh.id,i),on=sh.sel.includes(i);return `<div class="row ${on?'sel':''} ${d?'dis':''}" ${d?'':`role="checkbox" aria-checked="${on}" tabindex="0" data-act="ptog:${i}"`}><span class="ck">${on||d?'✓':''}</span>${kbadge(R[i].k)}<span class="t">${esc(title(i))}</span>${d?'<span class="s">연결됨</span>':R[i].k==='c'?`<span class="s">${esc(R[i].meta.split(' · ')[0])}</span>`:''}</div>`}).join(''):'<div class="hint" style="padding:10px 0">맞는 기록이 없어요</div>');
+ const g=$('#pgo');g.textContent=sh.sel.length?`${sh.sel.length}개 ${sh.mode==='link'?'연결하기':'잇기'}`:'골라 주세요';g.disabled=!sh.sel.length}
+function draw(top){const c=cur(),sc=$('.sc'),keep=!top&&sc?sc.scrollTop:0;LINKS=[];
+ let h;switch(c.v){case 'article':h=vArticle();break;case 'note':h=vNote(c.id);break;case 'rec':h=vRec(c.id);break;case 'group':h=vGroup(c.id);break;case 'file':h=vFile(c.id);break;case 'event':h=vEvent(c.id);break;case 'memo':h=vMemo(c.id);break;
+  case 'noteList':h=vList('n');break;case 'orgList':h=vList('g');break;case 'areaList':h=vList('a');break;case 'fileList':h=vList('f');break;case 'gather':h=vGather(c.id);break;case 'map':h=vMap(c.id);break}
+ const tabOn=S.stack[0].v;
+ const tab=(v,n)=>`<button class="${tabOn===v?'on':''}" data-act="tab:${v}">${n}</button>`;
+ $('#app').innerHTML=h+sheetHtml()+(S.toast?`<div class="toast" role="status"><span>${esc(S.toast.msg)}</span>${S.toast.undo?'<button data-act="undo">되돌리기</button>':''}</div>`:'')+(S.pop||'')+`<nav class="tabs">${tab('article','읽기')}${tab('noteList','노트')}${tab('orgList','조직')}${tab('areaList','사업')}${tab('fileList','파일')}</nav>`;
+ pickInner();const s2=$('.sc');if(s2)s2.scrollTop=keep;
+ if(S.memoEdit){const m=$('#fmemo');m&&m.focus()}
+ if(S.reveal){const m=$('#m-'+S.reveal);S.reveal=null;if(m){requestAnimationFrame(()=>{m.scrollIntoView({block:'center'});m.classList.add('fl');m.addEventListener('animationend',()=>m.classList.remove('fl'),{once:true})})}}}
+/* ---- 동작 ---- */
+function popFor(id,el){const a=$('#app').getBoundingClientRect(),m=el.getBoundingClientRect(),n=cnt(id);
+ const items=[`<button data-act="cont:${id}" class="em">노트로 이어 쓰기</button>`,`<button data-act="linkto:${id}">연결하기</button>`,n?`<button data-act="gather:${id}">연결 ${n}개 보기</button>`:'','<hr>',`<button data-act="toast:메모 칸이 열려요 (시안)">메모 수정</button>`,`<button data-act="toast:복사했어요">복사</button>`,`<button class="dg" data-act="hdel:${id}">삭제</button>`].join('');
+ const top=m.bottom-a.top+4,left=Math.max(8,Math.min(a.width-176,m.left-a.left));
+ const above=top+190>a.height-60;S.pop=`<div class="pop" role="menu" style="left:${left}px;${above?`bottom:${a.bottom-m.top+4}px`:`top:${top}px`}">${items}</div><div style="position:absolute;inset:0;z-index:5" data-act="popx"></div>`}
+const newNote=(t,b)=>{const id='n'+(++S.ser)+'x';R[id]={k:'n',title:t,body:b};return id};
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const [a,x,y]=el.dataset.act.split(':');
+ if(a==='popx'){S.pop=null;return draw()}
+ if(a==='mark'){popFor(x,el);return draw()}
+ S.pop=null;
+ switch(a){
+ case 'tab':S.stack=[{v:x}];S.sheet=null;S.memoEdit=null;break;
+ case 'back':S.stack.pop();S.sheet=null;S.memoEdit=null;break;
+ case 'open':case 'mapopen':openRec(x);return;
+ case 'cont':{const r=R[x],id=newNote((r.quote.length>16?r.quote.slice(0,16)+'…':r.quote)+' — 이어 쓰기','“'+r.quote+'”\n\n');addLink(x,id,'continue');S.toast={msg:'노트를 만들었어요 · 밑줄과 이어 두었어요'};clearTimeout(S.tt);S.tt=setTimeout(()=>{S.toast=null;draw()},5000);S.stack.push({v:'note',id});break}
+ case 'linkto':S.sheet={t:'pick',mode:'link',id:x,q:'',kind:'',sel:[]};break;
+ case 'placeto':S.sheet={t:'pick',mode:'place',id:x,q:'',kind:'',sel:[]};break;
+ case 'placefrom':S.sheet={t:'pick',mode:'placefrom',id:x,q:'',kind:'',sel:[]};break;
+ case 'pk':S.sheet.kind=x;break;case 'ptog':{const s=S.sheet.sel,i=s.indexOf(x);i<0?s.push(x):s.splice(i,1);break}
+ case 'pnew':{const id=newNote('새 노트','');addLink(S.sheet.id,id,'manual');S.sheet=null;S.stack.push({v:'note',id});toast('새 노트를 만들어 이었어요');break}
+ case 'pgo':{const id=S.sheet.id,n=S.sheet.sel.filter(o=>addLink(id,o,'manual')).length,m=S.sheet.mode;S.sheet=null;toast(m==='link'?`연결 ${n}개를 넣었어요`:`${n}곳에 이었어요`);break}
+ case 'shclose':S.sheet=null;break;
+ case 'gather':S.sheet=null;S.stack.push({v:'gather',id:x});S.reveal=null;draw(true);return;
+ case 'mapmode':S.mapMode=x;break;
+ case 'map':S.sheet=null;S.stack.push({v:'map',id:x});draw(true);return;
+ case 'cut':{const u=cut(LINKS[+x]);toast('연결을 끊었어요',u);break}
+ case 'undo':{const u=S.toast&&S.toast.undo;S.toast=null;u&&u();break}
+ case 'suggest':S.sugg[x]='load';draw();setTimeout(()=>{S.sugg[x]='done';draw()},700);return;
+ case 'sugx':delete S.sugg[x];break;
+ case 'acc':addLink(x,y,'ai');toast('연결했어요');break;
+ case 'rej':DIS.add(pairKey(x,y));toast('다시 제안하지 않아요');break;
+ case 'nsave':{const r=R[x];r.title=$('#ntitle').value||'제목 없음';r.body=$('#nbody').value;toast('저장했어요');break}
+ case 'ndel':{R[x].trash=true;S.stack.pop();toast('노트를 지웠어요 · 이어진 곳의 연결 줄도 함께 숨겨져요',()=>{R[x].trash=false});break}
+ case 'newnote':{const id=newNote('새 노트','');S.stack.push({v:'note',id});break}
+ case 'hdel':{const r=R[x];r.gone=true;toast('밑줄을 지웠어요 · 연결한 곳에는 ‘지워진 밑줄’로 남아요',()=>{r.gone=false});break}
+ case 'fmedit':S.memoEdit=x;break;
+ case 'fmsave':{const v=$('#fmemo').value.trim(),mid=memoOf(x);if(mid){if(v)R[mid].body=v}else if(v)R['m'+(++S.ser)+'x']={k:'m',on:x,body:v};S.memoEdit=null;toast('메모를 저장했어요');break}
+ case 'toast':toast(x);break;
+ }draw(['tab','back','newnote'].includes(a))});
+document.addEventListener('keydown',e=>{if(e.target.id==='fmemo'&&e.key==='Enter'){e.preventDefault();$('[data-act^="fmsave"]').click();return}
+ if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=link],[role=checkbox],mark.hl,.nd')){e.preventDefault();e.target.click()}if(e.key==='Escape'){if(S.pop||S.sheet||S.memoEdit){S.pop=null;S.sheet=null;S.memoEdit=null;draw()}}});
+document.addEventListener('input',e=>{if(e.target.id==='pq'){S.sheet.q=e.target.value;pickInner()}});
+$('#reset').onclick=()=>{reset();draw(true)};
+reset();draw(true);
+</script></body></html>

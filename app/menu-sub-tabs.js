@@ -95,6 +95,28 @@ function lift(panel) {
   slot.toggleAttribute('data-sub-tabs-empty', !shown);
 }
 
+// STAB112: 화면 머리 줄 단추를 앱 머리 줄로 올리면 들어가는가 — 진짜 단추는 그대로 두고 사본을 앱 머리 줄에 잠깐 붙여 잰다(같은 일 안에서 떼므로 그려지지 않는다).
+// 'plain' = 그대로 들어감, 'tight' = 좁힌 여백(data-sub-tabs-tight)이면 들어감, null = 안 들어감(올릴 단추가 없어도 null).
+function liftFit(panel) {
+  const slot = panel.querySelector('[data-sub-tabs-slot]'), host = headSlot();
+  const els = slot ? [...slot.querySelectorAll(':scope > [data-sub-tabs-line]')] : [];
+  if (!host || !els.length) return null;
+  const copies = els.map(el => {
+    const copy = el.cloneNode(true); copy.inert = true; copy.setAttribute('aria-hidden', 'true');
+    // 고른 값은 복사되지 않으므로 옮겨 준다(고르기 상자 폭이 고른 글자를 따라간다 — field-sizing).
+    const from = [el, ...el.querySelectorAll('select,input')].filter(x => x.matches('select,input')), to = [copy, ...copy.querySelectorAll('select,input')].filter(x => x.matches('select,input'));
+    from.forEach((x, i) => { if (to[i]) to[i].value = x.value; });
+    host.append(copy); return copy;
+  });
+  const tight = host.hasAttribute('data-sub-tabs-tight');
+  host.removeAttribute('data-sub-tabs-tight');
+  let fit = headFits() ? 'plain' : null;
+  if (!fit) { host.setAttribute('data-sub-tabs-tight', ''); fit = headFits() ? 'tight' : null; }
+  copies.forEach(copy => copy.remove());
+  host.toggleAttribute('data-sub-tabs-tight', tight);
+  return fit;
+}
+
 // 앱 머리 줄의 보이는 부품이 모두 제 폭 그대로 들어가는가: 이름 글자가 눌리지 않았고, 줄의 칸마다 안의 보이는 단추가 그 칸 안에 있고(찾기·⋯ 칸이 눌리면 단추가 칸 밖으로 나간다),
 // 줄 끝을 넘지 않는다. 보이는 상자로만 잰다(단추마다 붙은 44px 누르는 범위 ::after는 세지 않는다 — fits와 같은 까닭). 머리 줄이 안 보이면(그리기 전) 따지지 않는다.
 const SF_BUTTON = 36, HEAD_SLACK = 6;
@@ -147,13 +169,22 @@ function place(view = window.KPTURouter?.current) {
     // 앱 머리 줄 찾기 칸을 펼친 동안(.sf-open — 제목·이 자리가 찾기 칸에 비켜 준다)은 단추를 화면 머리 줄에 둔다(찾는 동안에도 [분류 ▾] 등을 쓸 수 있게).
     // 찾기 칸이 열리고 닫힐 때 제목이 숨었다 나타나므로 아래 머리 줄 칸 크기 알림(headSize)이 다시 부른다.
     if (headSlot()?.closest('.mobile-shell-header')?.classList.contains('sf-open')) { lower(); return; }
-    lift(panel);
     // 앱 머리 줄에 다 들어가지 않으면(좁은 폭 — 이름이 눌리거나 찾기·⋯가 밀림) 올리지 않고 화면 머리 줄에 그대로 둔다(글자를 자르지 않음, FILES-머리한줄과 같은 '다음 줄로').
     // 같은 일 안의 계산이라 깜박임이 없다. 단추 크기가 바뀌면(분류 글자 등) 아래 lineSize가 다시 잰다.
     // 단계: ① 그대로 ② 앱 머리 줄 자리에 data-sub-tabs-tight(단추 사이·안쪽 여백만 좁게, 글자·단추 높이 그대로 — CSS) ③ 그래도 안 되면 내려놓는다.
+    // STAB112: 진짜 단추는 자리가 바뀔 때만 옮긴다. 화면 머리 줄에 있는 단추가 앱 머리 줄에 들어가는지는 사본으로 잰다(liftFit) — 전에는 다시 잴 때마다
+    // 진짜 단추를 올렸다가(lift) 안 들어가면 도로 내려(lower), 누르는 사이(찾기 칸 포커스가 빠지는 등으로 다시 잼) 단추가 문서에서 빠졌다 붙어
+    // 브라우저가 click을 그 단추에 보내지 않았다(첫 누름 헛돎, library-tree-view.spec.mjs 간헐 실패).
     const host = headSlot();
-    host?.removeAttribute('data-sub-tabs-tight');
-    if (!headFits()) { host?.setAttribute('data-sub-tabs-tight', ''); if (!headFits()) lower(); }
+    if ([...lifted.values()].some(home => home.slot.closest('.view-panel') === panel)) {
+      lift(panel); // 이미 올라가 있으면 옮기지 않고 화면 머리 줄 표시(빈 줄 접기)만 다시 맞춘다. 새로 생긴 단추만 올린다.
+      host?.removeAttribute('data-sub-tabs-tight');
+      if (!headFits()) { host?.setAttribute('data-sub-tabs-tight', ''); if (!headFits()) lower(); }
+    } else {
+      const fit = liftFit(panel);
+      if (fit) lift(panel);
+      host?.toggleAttribute('data-sub-tabs-tight', fit === 'tight');
+    }
     panel.querySelector('[data-sub-tabs-slot]')?.querySelectorAll(':scope > [data-sub-tabs-line]').forEach(el => lineSize?.observe(el));
     for (const el of lifted.keys()) lineSize?.observe(el);
     return;

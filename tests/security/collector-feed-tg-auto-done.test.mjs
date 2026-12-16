@@ -5,7 +5,10 @@ import assert from 'node:assert/strict';
 // 텔레그램 '나한테 온 요청' 뒤 내가 답장(reply_to)했거나, 1:1 방에서 6시간 안에 내 메시지를 보냈으면 '이미 함(저절로, 답장함)'.
 // 판정 규칙(replied.ts) 단위 시험 + 지어낸 Supabase·OpenAI로 실제 handler를 돌린다. 네트워크 없음. 이름·글은 지어낸 것이다.
 const {askReplied,askDirect,messagedAfter,ASK_REPLY_WINDOW_MS,REPLY_LOOKBACK_MS,AUTO_DONE_REPLIED}=await import('../../supabase/functions/collector-feed/replied.ts');
-const {createCollectorFeedHandler,ASK_CANDIDATE_FN,ASK_CANDIDATE_AT_FN,ASK_CANDIDATE_DIRECT_FN,OPEN_ASKS_FN,OPEN_ASKS_PEER_FN,AUTO_DONE_FN,NAMES_FN,ROOM_DAY_CONTEXT_FN}=await import('../../supabase/functions/collector-feed/handler.ts');
+// FORGETWORK(2026-12-14 사용자 결정, 요청 4411): 새 요청을 챙길 것 후보로 넣는 길은 없앴다(후보 함수 셋은 부르지 않음).
+// 앞서 쌓인 처리 전 요청을 내가 답하면 '이미 함(저절로)'으로 옮기는 길(다음 묶음·다른 방 답)은 그대로라 그 시험은 남긴다.
+const OLD_CANDIDATE_FNS=['app_todo_candidate_from_telegram','app_todo_candidate_from_telegram_at','app_todo_candidate_from_telegram_ask'];
+const {createCollectorFeedHandler,OPEN_ASKS_FN,OPEN_ASKS_PEER_FN,AUTO_DONE_FN,NAMES_FN,ROOM_DAY_CONTEXT_FN}=await import('../../supabase/functions/collector-feed/handler.ts');
 
 const T0=Date.parse('2026-10-24T00:10:00Z'),H=3600_000;
 const ask={ref:'1001',at:T0};
@@ -48,8 +51,7 @@ const item=(ask_me,refs=['m1','m2'])=>({title:'가상 자료 요청',summary:'�
 const askOn=(quote='m1')=>({ask:true,to:'me',request:'가상 자료 금요일까지 보내기',quote,due:''});
 const NO={ask:false,to:'me',request:'',quote:'',due:''};
 
-// direct: '직접 부름' 판(20261125160000)이 있는가. 기본은 적용 전(404) — 이 파일의 앞 시험은 20261125120000 모양을 본다.
-function harness({items=[item(askOn())],open=[],fromRows=null,selfLabel='B',selfName='',atMissing=false,direct=false}={}){
+function harness({items=[item(askOn())],open=[],fromRows=null,selfLabel='B',selfName=''}={}){
   const calls={rpc:[],logs:[]};
   const doFetch=async(input,init={})=>{
     const url=new URL(String(input)),method=init.method||'GET';
@@ -59,10 +61,8 @@ function harness({items=[item(askOn())],open=[],fromRows=null,selfLabel='B',self
     if(path.startsWith('rpc/')){
       const fn=path.slice(4),args=JSON.parse(init.body);calls.rpc.push({fn,args});
       if(fn===NAMES_FN)return respond(selfLabel?[{label:selfLabel,name:selfName,is_self:true}]:[]);
-      if(fn===ASK_CANDIDATE_DIRECT_FN)return direct?respond({result:'added'}):respond({code:'PGRST202'},404);
+      assert.ok(!OLD_CANDIDATE_FNS.includes(fn),'FORGETWORK: 후보 함수는 부르지 않는다: '+fn);
       if(fn===ROOM_DAY_CONTEXT_FN)return respond([]);
-      if(fn===ASK_CANDIDATE_AT_FN)return atMissing?respond({code:'PGRST202'},404):respond({result:'added'});
-      if(fn===ASK_CANDIDATE_FN)return respond({result:'added'});
       if(fn===OPEN_ASKS_FN)return respond({rows:open});
       if(fn===OPEN_ASKS_PEER_FN)return fromRows?respond({rows:fromRows}):respond({code:'PGRST202'},404);
       if(fn===AUTO_DONE_FN)return respond({done:args.p_ids.length});
@@ -85,28 +85,17 @@ function harness({items=[item(askOn())],open=[],fromRows=null,selfLabel='B',self
 const body=(msgs,o={})=>({day:'2026-10-24',room_key:'12345',room_label:'가상 방',total:msgs.length,messages:msgs,...o});
 const A1={ref:'1001',at:'2026-10-24T00:10:00Z',sender:'A',text:'가상 자료 금요일까지 보내 주세요'};
 
-test('같은 묶음: 요청에 내가 답장하면 후보를 이미 함(저절로)으로 넣는다(요청 시각·번호 함께)',async()=>{
-  const h=harness();
-  const r=await h.send(body([A1,{ref:'1002',at:'2026-10-24T00:15:00Z',sender:'B',text:'네 보낼게요',reply_to:'1001'}],{room_key:'-12345'}));
-  assert.equal(r.status,200);
-  const [c]=h.of(ASK_CANDIDATE_AT_FN);
-  assert.equal(c.args.p_auto_done,'replied');assert.equal(c.args.p_ask_ref,'1001');assert.equal(c.args.p_ask_at,'2026-10-24T00:10:00.000Z');
-  assert.equal(h.of(ASK_CANDIDATE_FN).length,0,'새 함수가 있으면 옛 함수는 안 부름');
-  assert.match(h.calls.logs.join('\n'),/telegram_ask_saved.*"added":1.*"auto":1/);
-});
-test('같은 묶음: 1:1 방 요청 뒤 6시간 안 내 메시지 → 이미 함, 남이 답한 것·내 메시지 없음 → 처리 전',async()=>{
-  const mine=harness();
-  await mine.send(body([A1,{ref:'1002',at:'2026-10-24T01:00:00Z',sender:'B',text:'확인했어요'}]));
-  assert.equal(mine.of(ASK_CANDIDATE_AT_FN)[0].args.p_auto_done,'replied');
+test('FORGETWORK: 같은 묶음의 요청은 내가 답했든 안 했든 후보로 넣지 않는다(후보 함수 셋 모두 안 부름, 수만 로그)',async()=>{
+  for(const [msgs,room] of [[[A1,{ref:'1002',at:'2026-10-24T00:15:00Z',sender:'B',text:'네 보낼게요',reply_to:'1001'}],'-12345'],[[A1],'12345']]){
+    const h=harness();
+    const r=await h.send(body(msgs,{room_key:room}));
+    assert.equal(r.status,200);
+    assert.equal(h.calls.rpc.filter(c=>OLD_CANDIDATE_FNS.includes(c.fn)).length,0);
+    assert.match(h.calls.logs.join('\n'),/telegram_ask_not_saved.*"count":1/);
+  }
   const other=harness({selfLabel:'Z'});
   await other.send(body([A1,{ref:'1002',at:'2026-10-24T00:15:00Z',sender:'B',text:'제가 할게요',reply_to:'1001'}]));
-  assert.equal(other.of(ASK_CANDIDATE_AT_FN)[0].args.p_auto_done,null,'남이 답장');
   assert.equal(other.of(OPEN_ASKS_FN).length,0,'내 메시지가 없으면 앞 요청을 읽지도 않음');
-});
-test('같은 묶음: 단체방에서 답장 표시 없는 내 메시지는 처리 전 그대로',async()=>{
-  const h=harness();
-  await h.send(body([A1,{ref:'1002',at:'2026-10-24T00:15:00Z',sender:'B',text:'다른 이야기'}],{room_key:'-12345'}));
-  assert.equal(h.of(ASK_CANDIDATE_AT_FN)[0].args.p_auto_done,null);
 });
 test('다음 묶음: 앞서 올린 이 방 처리 전 요청 중 내가 답한 것만 이미 함(저절로)으로 옮긴다',async()=>{
   const h=harness({items:[item(NO,['m1'])],open:[
@@ -122,13 +111,6 @@ test('다음 묶음: 1:1 방은 6시간 안이면 옮기고 6시간 밖이면 �
   const h=harness({items:[item(NO,['m1'])],open:[{id:CID,ask_at:'2026-10-23T23:00:00Z',ask_ref:'0990'},{id:CID2,ask_at:'2026-10-23T18:00:00Z',ask_ref:'0991'}]});
   await h.send(body([{ref:'1003',at:'2026-10-24T02:00:00Z',sender:'B',text:'네'}]));
   assert.deepEqual(h.of(AUTO_DONE_FN)[0].args.p_ids,[CID]);
-});
-test('DB 단계 적용 전(새 함수 404): 옛 함수로 처리 전 넣기, 앞 요청 옮기기는 조용히 건너뜀',async()=>{
-  const h=harness({atMissing:true});
-  const r=await h.send(body([A1,{ref:'1002',at:'2026-10-24T00:15:00Z',sender:'B',text:'네',reply_to:'1001'}]));
-  assert.equal(r.status,200);
-  assert.equal(h.of(ASK_CANDIDATE_FN).length,1);
-  assert.deepEqual(Object.keys(h.of(ASK_CANDIDATE_FN)[0].args).sort(),['p_due','p_evidence','p_source_ref','p_summary','p_workspace']);
 });
 test('로그에는 수와 단계 코드만(요청 글·근거·방 번호 없음)',async()=>{
   const h=harness();
@@ -148,44 +130,13 @@ test('규칙: 직접 부름 = 1:1 방 / 내 메시지에 단 답장 / 내 이름
   assert.equal(askDirect(q({text:'가 님 부탁'}),[me],false,['가']),false,'한 글자 이름은 쓰지 않음');
   assert.equal(askDirect(q(),[me],false,['가나다']),false,'단체방 전체 부탁');
 });
-test('넣기: 직접 부름 판이 있으면 그 판 하나로 p_direct와 함께 넣는다(옛 두 판은 안 부름)',async()=>{
-  const h=harness({direct:true});
-  await h.send(body([A1]));
-  const [c]=h.of(ASK_CANDIDATE_DIRECT_FN);
-  assert.equal(c.args.p_direct,true,'1:1 방');assert.equal(c.args.p_ask_ref,'1001');assert.equal(c.args.p_auto_done,null);
-  assert.equal(h.of(ASK_CANDIDATE_AT_FN).length+h.of(ASK_CANDIDATE_FN).length,0);
-  const g=harness({direct:true});
-  await g.send(body([A1],{room_key:'-12345'}));
-  assert.equal(g.of(ASK_CANDIDATE_DIRECT_FN)[0].args.p_direct,false,'단체방·이름 없음');
-  const n=harness({direct:true,selfName:'가나다'});
-  await n.send(body([{...A1,text:'가나다 님 자료 금요일까지 보내 주세요'}],{room_key:'-12345'}));
-  assert.equal(n.of(ASK_CANDIDATE_DIRECT_FN)[0].args.p_direct,true,'단체방이라도 내 이름을 부름');
-  assert.ok(!n.calls.logs.join('\n').includes('가나다'),'이름은 로그에 없음');
-});
-test('넣기: 직접 부름 판이 아직 없으면(404) 요청 시각 판으로 한 번만 물러난다',async()=>{
-  const h=harness({items:[item(askOn()),item(askOn(),['m1'])]});
-  await h.send(body([A1]));
-  assert.equal(h.of(ASK_CANDIDATE_DIRECT_FN).length,1,'한 번 없으면 다시 묻지 않음');
-  assert.equal(h.of(ASK_CANDIDATE_AT_FN).length,2);
-  assert.ok(!('p_direct' in h.of(ASK_CANDIDATE_AT_FN)[0].args));
-});
-
 // ── ② 흔적 넓히기(다른 방 답): 단체방에서 그 사람이 한 요청 뒤 그 사람과의 1:1 방에 내 메시지 → 이미 함(답장함) ──
-const KA='a1b2c3d4e5f60718',KB='0f1e2d3c4b5a6978'; // 지어낸 이름표 열쇠(해시 모양)
 test('규칙: 요청 뒤 3일 안 내 메시지(전달 아님)면 다른 방 답',()=>{
   assert.equal(messagedAfter(T0,[m('2',T0+H,{self:true})]),true);
   assert.equal(messagedAfter(T0,[m('2',T0-H,{self:true})]),false,'요청보다 앞');
   assert.equal(messagedAfter(T0,[m('2',T0+H,{self:true,forwarded:true})]),false,'전달');
   assert.equal(messagedAfter(T0,[m('2',T0+H)]),false,'상대 메시지');
   assert.equal(messagedAfter(T0,[m('2',T0+REPLY_LOOKBACK_MS+1,{self:true})]),false,'3일 밖');
-});
-test('넣기: 부탁한 사람의 이름표 열쇠를 p_from으로(내 요청·열쇠 없는 사람은 null)',async()=>{
-  const h=harness({direct:true});
-  await h.send(body([A1],{room_key:'-12345',senders:[{label:'A',key:KA},{label:'B',key:KB,self:true}]}));
-  assert.equal(h.of(ASK_CANDIDATE_DIRECT_FN)[0].args.p_from,KA);
-  const n=harness({direct:true});
-  await n.send(body([A1],{room_key:'-12345'}));
-  assert.equal(n.of(ASK_CANDIDATE_DIRECT_FN)[0].args.p_from,null);
 });
 test('1:1 방에 내 메시지: 그 상대가 다른 방에서 한 요청 중 내 메시지보다 앞선 것만 이미 함, 로그에 열쇠·글 없음',async()=>{
   const h=harness({items:[item(NO,['m1'])],fromRows:[{id:CID,ask_at:'2026-10-24T00:10:00Z'},{id:CID2,ask_at:'2026-10-24T03:00:00Z'},{id:'bad',ask_at:'x'}]});

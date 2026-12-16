@@ -12,7 +12,12 @@ const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const at='2026-10-22T01:00:00Z';
 const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
 const MB=1048576;
-const bigJpeg=(mb=12)=>Buffer.concat([Buffer.from([0xff,0xd8,0xff,0xe0]),Buffer.alloc(mb*MB,7),Buffer.from([0xff,0xd9])]);
+// 큰 시험 사진 = 이 기기가 그릴 수 있는 작은 JPEG(64×48) 뒤에 덧붙인 바이트(사진 끝 표시 뒤의 덧붙임 — 폰 카메라 사진에도 흔하다).
+// 그림은 진짜로 그려지고(그래서 '고르는 즉시 보인다'를 일시 상태가 아니라 그대로 남는 모습으로 확인한다), 긴 변이 노트 기준(2560px) 안이라
+// 다시 그리지 않고 그대로 보내므로 보낸 양은 mb만큼 크다. STAB112b(#4443): 예전 합성 바이트는 그림으로 못 읽어, 그려진 <img>가 약 30ms 뒤
+// 읽기 실패로 '사진' 자리 표시로 바뀌었다 — 그 짧은 틈에 <img>를 세던 첫 확인이 러너 속도에 따라 간헐로 실패했다.
+const SMALL_JPEG=Buffer.from('/9j/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAwAEADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAP/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAT/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCwCpKAAAAAAAAAAAAAAAAAAAAAA//Z','base64');
+const bigJpeg=(mb=12)=>Buffer.concat([SMALL_JPEG,Buffer.alloc(mb*MB,7)]);
 test.setTimeout(90000);
 
 // 느린 서버: 조각마다 pauseMs 쉬며 읽는다. cutAt 바이트에서 연결을 끊는 실패(한 번), holdMs = 다 받은 뒤 답까지(마무리 중…).
@@ -102,7 +107,9 @@ test.describe('폰 412',()=>{
   const f=await noteFixture(page);f.srv.state.holdMs=1500;
   await insertVia(page,f.box,'photo',[{name:'현장.jpg',mimeType:'image/jpeg',buffer:bigJpeg()}]);
   // PHOTO-넣기빠르게: 사진은 고르는 즉시 자리에 보이고(기기 안 사본), 올리는 막대·%는 그 사진 위에 그려진다.
-  await expect(f.field.locator('figure.ed-photo img.ed-photo-img')).toHaveCount(1);
+  const shown=f.field.locator('figure.ed-photo img.ed-photo-img');
+  await expect(shown).toHaveCount(1);
+  await expect.poll(()=>shown.evaluate(img=>img.src.startsWith('blob:')&&img.naturalWidth>0)).toBe(true); // 서버에서 받지 않은 기기 안 사본이 진짜로 그려졌다
   const tile=f.field.locator('figure.ed-photo .up-tile-over');
   await expect(tile).toBeAttached({timeout:20000});
   const seen=await percents(tile.locator('.up-pc'),3000);
@@ -114,7 +121,8 @@ test.describe('폰 412',()=>{
   await expect(tile.locator('.up-pc')).toHaveText('마무리 중…',{timeout:30000});
   await expect.poll(()=>f.uploads.map(u=>[u.noteId,u.name]),{timeout:20000}).toEqual([['n-edit','현장.jpg']]);
   await expect(f.field.locator('figure.ed-photo .up-tile-over')).toHaveCount(0,{timeout:5000}); // '✓ 완료' 1초 뒤 막대가 빠진다
-  await expect(f.field.locator('figure.ed-photo')).toHaveCount(1); // (시험 사진은 그림으로 못 읽는 합성 바이트 — 칸만 센다)
+  await expect(f.field.locator('figure.ed-photo')).toHaveCount(1);
+  await expect(shown).toHaveCount(1); // 올라간 뒤에도 같은 그림이 그대로(깜박이거나 자리 표시로 바뀌지 않음)
   expect(f.errors).toEqual([]);
  });
 
@@ -155,7 +163,6 @@ test.describe('폰 412',()=>{
   const f=await noteFixture(page);f.srv.state.pauseMs=90;
   await insertVia(page,f.box,'photo',[{name:'이동.jpg',mimeType:'image/jpeg',buffer:bigJpeg()}]);
   await expect(f.field.locator('figure.ed-photo .up-tile-over')).toBeAttached({timeout:20000});
-  // (시험 사진은 그림으로 못 읽어 막대가 보이지 않으므로, 올리는 화면에서도 하단 한 줄이 먼저 보일 수 있다)
   await page.evaluate(()=>window.KPTURouter.go('home'));
   const dock=page.locator('#uploadDock');
   await expect(dock).toBeVisible();
@@ -197,13 +204,13 @@ test.describe('PC 1440',()=>{
    return r.fulfill({status:500,json:{}});
   });
   await page.route(u=>u.origin===SB&&u.pathname==='/functions/v1/basket-files',r=>r.fulfill({status:200,contentType:'image/png',body:PNG}));
-  // 줄이지 않고 그대로 보내는 큰 JPEG(가로세로가 작아 다시 그리지 않음): 보낸 양이 충분히 크다.
+  // 줄이지 않고 그대로 보내는 큰 JPEG(긴 변 1280px 이하라 다시 그리지 않음 — PHOTOSPEED #4379 ③ 하루 기록 기준 1280px): 보낸 양이 충분히 크다.
   await page.evaluate(()=>window.KPTURouter.go('diary'));
   await expect(page.locator('#diaryView')).toBeVisible();
   await page.locator('#diaryRoot #newDiaryBtn').click();
   const ed=page.locator('#diaryRoot [data-diary-editor]');
-  const jpeg=Buffer.from((await page.evaluate(async()=>{const k=document.createElement('canvas');k.width=2000;k.height=1500;const x=k.getContext('2d');const img=x.createImageData(2000,1500);let s=7;for(let i=0;i<img.data.length;i++){s=(s*1103515245+12345)>>>0;img.data[i]=i%4===3?255:s>>>24;}x.putImageData(img,0,0);return k.toDataURL('image/jpeg',1);})).split(',')[1],'base64');
-  expect(jpeg.length).toBeGreaterThan(5*MB);
+  const jpeg=Buffer.from((await page.evaluate(async()=>{const k=document.createElement('canvas');k.width=1280;k.height=1280;const x=k.getContext('2d');const img=x.createImageData(1280,1280);let s=7;for(let i=0;i<img.data.length;i++){s=(s*1103515245+12345)>>>0;img.data[i]=i%4===3?255:s>>>24;}x.putImageData(img,0,0);return k.toDataURL('image/jpeg',1);})).split(',')[1],'base64');
+  expect(jpeg.length).toBeGreaterThan(2*MB);
   await ed.locator('[data-diary-input]').setInputFiles([{name:'하루 기록.jpg',mimeType:'image/jpeg',buffer:jpeg}]);
   await expect(ed.locator('.diary-thumb.pending')).toHaveCount(1);
   // 고르자마자 올라간다: [저장] 전에 칸 위 막대·%와 합계 줄이 실제 보낸 양으로 오른다.

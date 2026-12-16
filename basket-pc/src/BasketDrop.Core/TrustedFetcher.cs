@@ -4,7 +4,10 @@ namespace BasketDrop;
 
 public sealed class UpdateFetchException : Exception
 {
-    public UpdateFetchException(string message) : base(message) { }
+    public UpdateFetchException(string message, int? status = null) : base(message) { Status = status; }
+
+    /// <summary>The HTTP status of a refused answer (not a redirect), when there was one.</summary>
+    public int? Status { get; }
 }
 
 /// <summary>
@@ -50,7 +53,7 @@ public sealed class TrustedFetcher : IDisposable
             {
                 var code = (int)response.StatusCode;
                 response.Dispose();
-                throw new UpdateFetchException("status " + code);
+                throw new UpdateFetchException("status " + code, code);
             }
             return response;
         }
@@ -65,6 +68,28 @@ public sealed class TrustedFetcher : IDisposable
         using var buffer = new MemoryStream();
         await CopyLimitedAsync(stream, buffer, maxBytes, null, response.Content.Headers.ContentLength, ct).ConfigureAwait(false);
         return buffer.ToArray();
+    }
+
+    /// <summary>
+    /// The release list (only before a release is chosen): the new owner's first, the old owner's once more only when the
+    /// new one answers 404 (<see cref="UpdatePolicy.NextReleaseList"/>). Returns the list and the owner that answered.
+    /// </summary>
+    public async Task<(byte[] Bytes, string Owner)> GetReleaseListAsync(long maxBytes, CancellationToken ct)
+    {
+        if (_tag != null) throw new UpdateFetchException("address not allowed");
+        var index = 0;
+        while (true)
+        {
+            try
+            {
+                var bytes = await GetBytesAsync(UpdatePolicy.ReleaseListUris[index], maxBytes, ct).ConfigureAwait(false);
+                return (bytes, UpdatePolicy.Owners[index]);
+            }
+            catch (UpdateFetchException e) when (e.Status is int status && UpdatePolicy.NextReleaseList(index, status) is int next)
+            {
+                index = next;
+            }
+        }
     }
 
     public async Task DownloadFileAsync(Uri url, string targetFile, long maxBytes, Action<int>? progress, CancellationToken ct)

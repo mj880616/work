@@ -24,9 +24,12 @@ const WORKLIST=()=>note(3,{title:'업무 노트',raw_text:WL.join('\n'),doc:DOC(
 const FAMLIST=()=>note(2,{title:'잊지 말기',raw_text:FL.join('\n'),doc:DOC(...FL),updated_at:'2026-10-04T00:00:00Z',ai_export_allowed:false,metadata:{family_list:true,folder_id:FAM,folder:'가족'}});
 const FOLDERS=()=>[{id:WORK,parent_id:null,name:'01. 업무메모',sort_order:0,created_at:'2026-10-01T00:00:00Z'},{id:FAM,parent_id:null,name:'가족',sort_order:1,created_at:'2026-10-01T00:00:00Z'}];
 const cand=(n,over={})=>({id:cid(n),kind:'request',summary:`가짜 요청 ${n}`,due:null,source_kind:'telegram',source_id:fid(n),source_day:'2026-10-06',evidence:'근거',project_id:null,organization_id:null,status:'open',task_id:null,task_due:null,created_at:`2026-10-06T0${n}:00:00Z`,decided_at:null,...over});
+// FORGETWORK(2026-12-14 사용자 결정, 요청 4411): 업무 묶음 줄은 업무 제안(후보) 대신 미분류 업데이트(app_notes kind basket) — 후보 줄은 표에 있어도 그리지 않는다.
+const uid=n=>`10000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+const UPD=n=>({id:uid(n),workspace_id:'w',kind:'basket',title:null,raw_text:`지어낸 업데이트 ${n}`,occurred_at:`2026-10-06T0${n}:00:00Z`,created_at:'2026-10-06T00:00:00Z',updated_at:'2026-10-06T00:00:00Z',archived_at:null,ai_export_allowed:true,metadata:{},attachments:[]});
 const family=()=>[{id:famId,kind:'plan',body:'지어낸 약속 한 줄',said_when:null,firmness:'planned',origin:'telegram',origin_day:'2026-10-05',status:'new',created_at:'2026-10-06T02:30:00Z'}];
 const eqv=v=>v?.replace(/^eq\./,'');
-async function fixture(page,{width,features=['telegram','family'],rows=[WORKLIST(),FAMLIST()],scheme='light'}={}){
+async function fixture(page,{width,features=['telegram','family'],rows=[WORKLIST(),FAMLIST(),UPD(1),UPD(3)],scheme='light'}={}){
   await page.setViewportSize({width,height:900});
   await page.emulateMedia({colorScheme:scheme});
   if(width<=760)await finger(page); // 폰 412 = 손가락 기기(마우스로 412px 창을 열면 '좁은 PC 창')
@@ -79,8 +82,8 @@ for(const width of [412,1280])test(`네 덩어리 순서: 업무 기억할 것 �
     expect(Math.abs(tops[i].right-tops[0].right),`${i}번째 덩어리 오른쪽 맞춤`).toBeLessThanOrEqual(1);
   }
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  // 줄 그림은 한 렌더러(묶음 안 줄 수·순서 그대로): 업무 제안 2줄(새 것이 위), 가족 제안 1줄.
-  expect(await grp(page,'work').locator('[data-nbx-row]').evaluateAll(ls=>ls.map(l=>l.dataset.nbxRow))).toEqual([`c:${cid(3)}`,`c:${cid(1)}`]);
+  // 줄 그림은 한 렌더러(묶음 안 줄 수·순서 그대로): 업무 묶음 2줄(미분류 업데이트, 새 것이 위), 가족 제안 1줄.
+  expect(await grp(page,'work').locator('[data-nbx-row]').evaluateAll(ls=>ls.map(l=>l.dataset.nbxRow))).toEqual([`u:${uid(3)}`,`u:${uid(1)}`]);
   await expect(grp(page,'family').locator('[data-nbx-row]')).toHaveCount(1);
 });
 
@@ -112,16 +115,15 @@ for(const scheme of ['light','dark'])for(const width of [412,1280])test(`업무�
   // 머리 줄 글자색도 같은 쪽끼리 같다(머리 줄 ↔ 기억할 것 상자 머리).
   expect(await fg(remind(page,'work').locator('.nbx-head'))).toBe(await fg(head(page,'work')));
   expect(await fg(remind(page,'family').locator('.nbx-head'))).toBe(await fg(head(page,'family')));
-  // 출처 표시(텔레그램·AI 제안·가족) 바탕도 같은 쪽 색 쌍.
-  const wSrc=grp(page,'work').locator('.nbx-src').first(),fSrc=grp(page,'family').locator('.nbx-src').first();
-  await expect(wSrc).toBeVisible();await expect(fSrc).toBeVisible();
-  expect(await bg(wSrc),'업무 출처 표시 = 업무 바탕').toBe(wHead);
+  // 출처 표시(가족) 바탕도 같은 쪽 색. FORGETWORK: 업무 묶음 줄(미분류 업데이트)은 출처 꼬리표가 없다(업무 제안 꼬리표 텔레그램·AI 제안은 줄과 함께 없앰).
+  await expect(grp(page,'work').locator('.nbx-src')).toHaveCount(0);
+  const fSrc=grp(page,'family').locator('.nbx-src').first();
+  await expect(fSrc).toBeVisible();
   expect(await bg(fSrc),'가족 출처 표시 = 가족 바탕').toBe(fHead);
-  expect(await bg(wSrc)).not.toBe(await bg(fSrc));
 });
 
 for(const width of [412,1280])test(`가족 기능이 없으면 업무만 — 가족 상자·묶음 없음, 업무 기억할 것이 목록 위 ${width}`,async({page})=>{
-  await fixture(page,{width,features:['telegram'],rows:[WORKLIST()]});
+  await fixture(page,{width,features:['telegram'],rows:[WORKLIST(),UPD(1),UPD(3)]});
   await expect(remind(page,'work')).toBeVisible();
   await expect(list(page).locator('[data-nbx-row]')).toHaveCount(2);
   await expect(list(page).locator('[data-nbx-kind]')).toHaveCount(0);

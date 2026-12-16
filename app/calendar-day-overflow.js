@@ -84,12 +84,7 @@ import {planMarkOf,planMarkEl,planMarkSuffix} from './report-plan-mark.js';
       if(!preview||seq!==openSeq||owner!==window.KPTURuntime?.session?.read?.()?.user?.id)return;
       const section=document.createElement('section');section.id='calendarDayDiary';section.append(preview);list.prepend(section);
     }).catch(()=>{});
-    // JOURNAL-오늘한일업무개인: 그날 '오늘 한 일' 줄(홈에서 넣은 같은 자료, 읽기만) — 일기가 없는 날도. 목록 맨 아래.
-    import('./work-day-lines.js').then(async done=>{
-      const day=seoulDateKey(date),lines=await done.readDayDone(day);
-      if(seq!==openSeq||owner!==window.KPTURuntime?.session?.read?.()?.user?.id)return;
-      const section=done.dayDoneSection(day,lines,{heading:'h3',id:'calendarDayDone'});if(section)list.append(section);
-    }).catch(()=>{});
+    // DAY-합치기(요청 4273): 그날 '오늘 한 일'은 위 하루 기록 미리보기 글 그대로다(따로 읽어 붙이던 칸은 없앴다).
     reveal();
   }
   function apply(){return true}
@@ -118,8 +113,7 @@ import {planMarkOf,planMarkEl,planMarkSuffix} from './report-plan-mark.js';
     const old=[...list.querySelectorAll(':scope > [data-day-items]')],hadFocus=old.some(n=>n.contains(document.activeElement));
     const rows=dayRows(itemsFor(at.date)||[],true);
     old.forEach(n=>n.remove());
-    const before=list.querySelector(':scope > #calendarDayDone');
-    rows.forEach(n=>list.insertBefore(n,before));
+    list.append(...rows);
     if(hadFocus)list.querySelector('.cal-event, button')?.focus({preventScroll:true});
     return true;
   }

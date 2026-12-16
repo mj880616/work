@@ -30,24 +30,24 @@ test('plan: expanded rules accept the file; 22 functions; every grant is to auth
 });
 
 test('edge ext tools = db ext tools: names, argument keys, log check and gate list', () => {
-  assert.deepEqual(ext.map((t) => t.name).sort(), ['web2_call_edit', 'web2_family_line_set', 'web2_ledger_add', 'web2_ledger_supersede']);
+  assert.deepEqual(ext.map((t) => t.dbName).sort(), ['web2_call_edit', 'web2_family_line_set', 'web2_ledger_add', 'web2_ledger_supersede']);
   const list = /array\[([^\]]*)\]::text\[\]/.exec(fnBody('private.app_mcp_write_ext_tools'))[1].match(/'([a-z0-9_]+)'/g).map((s) => s.slice(1, -1)).sort();
-  assert.deepEqual(list, ext.map((t) => t.name).sort());
+  assert.deepEqual(list, ext.map((t) => t.dbName).sort());
   const fnOf = { web2_ledger_add: 'private.app_mcp_w_ledger_add', web2_ledger_supersede: 'private.app_mcp_w_ledger_supersede', web2_call_edit: 'private.app_mcp_w_call_edit', web2_family_line_set: 'private.app_mcp_w_family_line_set' };
   for (const t of ext) {
-    const body = fnBody(fnOf[t.name]);
+    const body = fnBody(fnOf[t.dbName]);
     const keys = /app_mcp_w_keys\(p_args, array\[([^\]]*)\]/.exec(body)[1].match(/'([a-z_]+)'/g).map((s) => s.slice(1, -1)).sort();
     assert.deepEqual(keys, Object.keys(t.inputSchema.properties).sort(), t.name);
     // 칸 검사 → 문지기가 맨 앞(값 읽기 전).
     assert.match(body, /perform private\.app_mcp_w_keys\([^;]*;\s*v_ws := private\.app_mcp_write_gate\('web2_[a-z_]+'\);/, t.name);
     assert.match(body, /security invoker\s+set search_path = ''/, t.name);
   }
-  const record = WRITE_TOOLS.find((t) => t.name === 'web2_record_get');
+  const record = WRITE_TOOLS.find((t) => t.dbName === 'web2_record_get');
   assert.deepEqual(record.inputSchema.properties.kind.enum, ['note', 'update', 'work', 'org_record', 'business_record', 'ledger', 'call', 'family_line']);
   assert.match(fnBody('public.app_mcp_write'), /when 'web2_record_get' then array\['kind', 'id', 'day', 'page', 'ledger_id'\]/);
   const inList = (text) => [...text.matchAll(/'(web2_[a-z_]+)'/g)].map((m) => m[1]);
   const logCheck = /app_mcp_write_log_tool_check check \(tool in \(([^)]*)\)\)/.exec(code)[1];
-  for (const t of WRITE_TOOLS) assert.ok(inList(logCheck).includes(t.name), t.name);
+  for (const t of WRITE_TOOLS) assert.ok(inList(logCheck).includes(t.dbName), t.name);
   assert.match(fnBody('private.app_mcp_write_gate'), /p_tool = any \(private\.app_mcp_write_ext_tools\(\)\)/);
   // 원장 ID 모양은 입구·DB가 같다.
   assert.equal(TOOLS.find((t) => t.name === 'ledger_get').inputSchema.properties.ledger_id.pattern, '^[A-Z]{2,6}-\\d{1,6}$');

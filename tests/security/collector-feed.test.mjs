@@ -42,7 +42,7 @@ const COUNTERS=['total_count','kept_count','room_count','personal_count','unsure
 // 명진의 통화 분석 v3.2(분석 앱 스크립트 analysisRenderMarkdown_)가 만드는 모양을 따른 지어낸 분석 파일.
 // work: is_work_related 값('true'|'false'|null=칸 없음). counterpart: 옛 모양 `## 상대 이름·직책` 절(null이면 절 없음).
 function analysis({version='3.2',work='true',status='검토대기',title='가상노조 위원장 · 3차 교섭 일정 변경',when='2026-10-24 09:30:00',ref='SRCFAKE0001aa',
-  counterpart=null,txt='통화 홍길동_261024_093000.txt',head='- 상대 이름: 홍길동\n- 상대 직책: 위원장\n- 주체 확인필요: 아니오',related='["가상노동조합"]',extraFront='',
+  counterpart=null,txt='통화 010-0000-0000_261024_093000.txt',head='- 상대 이름: 홍길동\n- 상대 직책: 위원장\n- 주체 확인필요: 아니오',related='["가상노동조합"]',extraFront='',
   summary='- 3차 교섭을 10. 28.(화) 14:00로 미루기로 함.\n- 사측 안은 서면으로 받기로 함.'}={}){
   return ['---',`analysis_version: "${version}"`,`status: "${status}"`,'source_type: "통화녹음"',`source_txt_id: "${ref}"`,`source_txt_name: "${txt}"`,
     `recording_datetime: "${when}"`,'analysis_model: "gemini-fake"','analysis_at: "2026-10-24 09:45:00"','has_candidates: true',
@@ -57,7 +57,7 @@ function analysis({version='3.2',work='true',status='검토대기',title='가상
 const openaiOk=(items)=>({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({items})}]}],usage:{input_tokens:5000,output_tokens:600}});
 const respond=(body,status=200)=>new Response(typeof body==='string'?body:JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
 
-function harness({env={},openai=[()=>respond(openaiOk([{title:'교섭 일정 변경',summary:'가상지부 교섭이 다음 주 화요일로 미뤄졌다.',refs:['m1','m2'],organization:'o1',project:'p1'}]))],days=[],items=[],personal=[],choices=[],dbFail=null,featureWs=undefined}={}){
+function harness({env={},openai=[()=>respond(openaiOk([{title:'교섭 일정 변경',summary:'가상지부 교섭이 다음 주 화요일로 미뤄졌다.',refs:['m1','m2'],organization:'o1',project:'p1'}]))],days=[],items=[],personal=[],choices=[],dbFail=null,featureWs=undefined,tgNames=[]}={}){
   const calls={openai:[],rest:[],logs:[]};
   const db={
     app_workspaces:[{id:WS,slug:'kptu-work'},{id:OTHER_WS,slug:'other-work'}],
@@ -83,6 +83,16 @@ function harness({env={},openai=[()=>respond(openaiOk([{title:'교섭 일정 변
     // TG-방날짜묶기 DB 함수(service_role 전용 rpc). 자세한 시험은 collector-feed-tg-roomday.test.mjs.
     // MULTI 단계 ①: 작업공간은 허용 표 함수로 정한다(기능별). 부른 기능을 센다.
     if(url.pathname==='/rest/v1/rpc/app_operator_feature_workspace'){calls.features=[...(calls.features||[]),JSON.parse(init.body).p_feature];return respond(JSON.stringify(featureWs===undefined?WS:featureWs),featureWs==='missing'?404:200);}
+    // CALLNAME: 최근 7일 텔레그램 보낸 이 이름(읽기 전용 함수)·상대 글과 근거 채우기(근거가 빈 줄만 한 번) 흉내.
+    if(url.pathname==='/rest/v1/rpc/app_call_tg_names_near'){calls.tgNames=[...(calls.tgNames||[]),JSON.parse(init.body)];return respond(JSON.stringify(tgNames));}
+    if(url.pathname==='/rest/v1/rpc/app_call_counterpart_set'){
+      const a=JSON.parse(init.body);calls.sets=[...(calls.sets||[]),a];
+      assert.ok(['contact','calendar','telegram','analysis'].includes(a.p_basis));assert.ok([...a.p_counterpart].length<=100);
+      const rows=[...db.app_feed_items.filter(r=>r.source==='call'),...db.app_call_personal].filter(r=>r.workspace_id===a.p_workspace&&r.source_ref===a.p_ref);
+      const open=rows.find(r=>r.counterpart_basis==null);
+      if(open){open.counterpart=a.p_counterpart;open.counterpart_basis=a.p_basis;return respond(JSON.stringify('updated'));}
+      return respond(JSON.stringify(rows.length?'kept':'absent'));
+    }
     if(url.pathname.startsWith('/rest/v1/rpc/'))return respond({ok:true});
     const table=url.pathname.replace('/rest/v1/','');const g=GRANTS[table];assert.ok(g,'table without grant: '+table);
     const body=init.body?JSON.parse(init.body):null;calls.rest.push({method,table,url:String(input),body});
@@ -383,7 +393,11 @@ test('v3.2 업무(S67-47 ORG-근거만): 제목은 call_title, 조직 연결은 
   assert.equal(p({related:'[깨짐',title:'교섭 일정',head:''}).organization_id,null);
   // 상대 머리 줄이 없으면 call_title에서(사람 글만, 조직은 근거가 있을 때만)
   assert.equal(p({head:''}).counterpart,'위원장');
-  assert.equal(p({head:'',txt:'통화 가상노조 홍길동_261024_093000.txt'}).counterpart,'가상노동조합 위원장');
+  // CALLNAME: 연락처 이름에 사람 이름이 있으면 그 사람으로 확정한다(제목 앞 조각의 직책 추정보다 이긴다).
+  assert.equal(p({head:'',txt:'통화 가상노조 홍길동_261024_093000.txt'}).counterpart,'가상노동조합 홍길동');
+  assert.equal(p({head:'',txt:'통화 가상노조 홍길동_261024_093000.txt'}).counterpart_basis,'contact');
+  assert.equal(base.counterpart_basis,'analysis','번호 연락처는 분석 본문 이름(근거: 분석 본문)');
+  assert.equal(ok.counterpart_basis,'contact');
   assert.equal(p({head:'',title:'교섭 일정 정리'}).counterpart,null,'조직 · 사람 · 주제 모양이 아니면 비운다');
   assert.equal(p({head:'',title:'모르는노조 위원장 · 교섭'}).counterpart,null,'담당조직과 맞지 않으면 비운다');
   assert.equal(p({head:'',title:'가상노조 · 교섭'}).counterpart,null,'사람 글이 없으면 비운다');
@@ -827,4 +841,120 @@ test('CALL-업무기본: 열쇠 표 쓰기가 실패해도 통화 저장은 성�
   const h=harness({dbFail:(m,t)=>m==='POST'&&t==='app_call_contact_ref'});
   const r=await sendUnsure(h,'통화 가상노조 김가상_261024_093000.txt');
   assert.equal(r.kept,1);assert.equal(h.db.app_feed_items.length,1);assert.equal(h.db.app_call_contact_ref.length,0);
+});
+
+// ---- CALLNAME(요청 #4503): 상대 이름 확정 ---------------------------------------------------------------------------
+
+test('CALLNAME: 연락처 이름이 사람 이름이면 분석 본문과 달라도 그 사람으로 확정하고 근거(연락처 이름)를 DB 함수로 남긴다',async()=>{
+  const h=harness();
+  const r=await h.send('call',callBody({txt:'통화 가상노조 김가상_261024_093000.txt',head:'- 상대 이름: 홍길동\n- 상대 직책: 위원장\n- 주체 확인필요: 아니오',
+    extraFront:'speaker_labels: {"화자1": "나", "화자2": "가상노조 홍길동 위원장"}',body:{transcript:'화자1: 여보세요\n화자2: 네 말씀하세요'}}));
+  assert.equal(r.status,200);
+  const row=h.db.app_feed_items[0];
+  assert.equal(row.counterpart,'가상노동조합 김가상');assert.equal(row.counterpart_basis,'contact');assert.equal(row.organization_id,ORG);
+  assert.equal(row.raw_text,'나: 여보세요\n가상노동조합 김가상: 네 말씀하세요','두 사람 통화면 화자 이름표의 상대도 확정한 이름으로');
+  assert.deepEqual(h.calls.sets,[{p_workspace:WS,p_ref:'SRCFAKE0001aa',p_counterpart:'가상노동조합 김가상',p_basis:'contact'}]);
+  assert.equal(h.calls.tgNames,undefined,'연락처에 이름이 있으면 텔레그램 이름을 읽지 않는다');
+  assert.ok(!h.calls.logs.some(l=>/김가상|홍길동/.test(l)),'이름은 로그에 없다');
+});
+
+test('CALLNAME: 번호 연락처 + 통화 무렵 일정 참석자 한 사람 → 그 사람(근거 일정). 일정 칸은 저장하지 않고, 틀린 일정 줄은 버린다',async()=>{
+  const h=harness();
+  const cal=[{start:'2026-10-24T09:00:00+09:00',end:'2026-10-24T10:00:00+09:00',title:'교섭 일정 협의',people:['박가상']},'깨진줄',{start:'아님'}];
+  const r=await h.send('call',callBody({head:'- 상대 이름: 확인필요\n- 주체 확인필요: 예',body:{calendar:cal}}));
+  assert.equal(r.status,200);
+  const row=h.db.app_feed_items[0];
+  assert.equal(row.counterpart,'박가상');assert.equal(row.counterpart_basis,'calendar');
+  assert.ok(!JSON.stringify(h.calls.rest).includes('교섭 일정 협의'),'일정 제목은 어디에도 저장하지 않는다');
+  // 일정 칸 모양이 틀려도(배열 아님) 통화는 저장한다
+  const h2=harness();assert.equal((await h2.send('call',callBody({body:{calendar:'x'}}))).status,200);assert.equal(h2.db.app_feed_items.length,1);
+});
+
+test('CALLNAME: 번호 연락처 + 분석 이름이 최근 7일 텔레그램 보낸 이 하나와 맞으면 확정(근거 텔레그램 대화), 안 맞고 확인필요면 비움',async()=>{
+  const h=harness({tgNames:['한가상 지부장','오가상']});
+  await h.send('call',callBody({head:'- 상대 이름: 한가상\n- 주체 확인필요: 예'}));
+  assert.equal(h.db.app_feed_items[0].counterpart,'한가상');assert.equal(h.db.app_feed_items[0].counterpart_basis,'telegram');
+  assert.deepEqual(h.calls.tgNames,[{p_workspace:WS,p_day:'2026-10-24'}]);
+  const h2=harness({tgNames:['오가상']});
+  await h2.send('call',callBody({head:'- 상대 이름: 한가상\n- 주체 확인필요: 예',title:'3차 교섭 일정 변경'}));
+  assert.equal(h2.db.app_feed_items[0].counterpart,null);assert.equal(h2.db.app_feed_items[0].counterpart_basis,undefined);
+  assert.equal(h2.calls.sets,undefined,'상대가 없으면 근거도 쓰지 않는다');
+});
+
+test('CALLNAME: 개인 통화함도 연락처 이름을 상대로(조직 맞추기 없음)',async()=>{
+  const h=harness();
+  await h.send('call',callBody({work:'false',status:'개인',txt:'통화 김가상_261024_093000.txt',head:'- 상대 이름: 이가상'}));
+  assert.equal(h.db.app_call_personal.length,1);
+  assert.equal(h.db.app_call_personal[0].counterpart,'김가상');assert.equal(h.db.app_call_personal[0].counterpart_basis,'contact');
+});
+
+test('CALLNAME call_recheck: 이미 들어온 통화를 연락처 이름으로 한 번 다시 확정, 확신 없으면 그대로(skipped), 이름은 응답·로그에 없다',async()=>{
+  const items=[{workspace_id:WS,source:'call',source_ref:'SRCFAKE0001aa',counterpart:null,counterpart_basis:null},{workspace_id:WS,source:'call',source_ref:'SRCFAKE0002bb',counterpart:'예전값',counterpart_basis:'contact'}];
+  const h=harness({items});
+  const md=analysis({txt:'통화 예시지부 김가상_261024_093000.txt'});
+  let r=await h.send('call_recheck',{ref:'SRCFAKE0001aa',analysis_md:md});
+  assert.equal(r.status,200);assert.deepEqual(await r.json(),{ok:true,result:'updated'});
+  assert.equal(h.db.app_feed_items[0].counterpart,'예시지부 김가상');assert.equal(h.db.app_feed_items[0].counterpart_basis,'contact');
+  r=await h.send('call_recheck',{ref:'SRCFAKE0002bb',analysis_md:md});assert.deepEqual(await r.json(),{ok:true,result:'kept'},'근거가 이미 있으면 바꾸지 않는다');
+  assert.equal(h.db.app_feed_items[1].counterpart,'예전값');
+  r=await h.send('call_recheck',{ref:'SRCFAKE0003cc',analysis_md:md});assert.deepEqual(await r.json(),{ok:true,result:'absent'});
+  r=await h.send('call_recheck',{ref:'SRCFAKE0001aa',analysis_md:analysis()});assert.deepEqual(await r.json(),{ok:true,result:'skipped'},'번호 연락처·분석 이름뿐이면 다시 확정하지 않는다');
+  assert.equal((await h.send('call_recheck',{ref:'SRCFAKE0001aa',analysis_md:md,transcript:'x'})).status,400,'정해진 칸만');
+  assert.ok(!h.calls.logs.some(l=>/김가상/.test(l)));
+  assert.ok(!h.calls.rest.some(c=>c.method!=='GET'),'표에 직접 쓰지 않는다(DB 함수만)');
+});
+
+// ---- TGBACK ①(요청 #4524): 과거 백필 메시지는 소식·AI·후보 재료로 가지 않는다 ---------------------------------------------
+
+test('TGBACK ①: backfill 표시 메시지는 서버가 빼서 AI·소식·후보로 가지 않고, 개수만 로그에 남긴다',async()=>{
+  const back=(m)=>({...m,backfill:true});
+  // 전부 백필이면 AI를 부르지 않고 소식 줄도 만들지 않는다(글 없는 묶음과 같은 길).
+  let h=harness();
+  const all=tgBody({messages:tgBody().messages.map(back)});
+  let r=await h.send('telegram',all);
+  assert.equal(r.status,200);
+  assert.equal(h.calls.openai.length,0,'백필 메시지로 AI를 부르지 않는다');
+  assert.equal(h.db.app_feed_items.length,0,'소식 줄이 생기지 않는다');
+  assert.ok(h.calls.logs.some((l)=>JSON.parse(l).code==='telegram_backfill_dropped'&&JSON.parse(l).count===3),'뺀 개수만 로그에 남긴다');
+  assert.ok(!h.calls.logs.join('\n').includes(RAW_MARK),'로그에 원문이 없다');
+  // 섞여 있으면 백필이 아닌 메시지만 AI 재료가 된다.
+  h=harness({openai:[()=>respond(openaiOk([{title:'장소 확인',summary:'장소를 물었다.',refs:['m1'],organization:'',project:''}]))]});
+  const mixed=tgBody();mixed.messages=mixed.messages.map((m,i)=>i===0?back(m):m);
+  r=await h.send('telegram',mixed);
+  assert.equal(r.status,200);assert.equal(h.calls.openai.length,1);
+  const material=h.calls.openai[0].input[1].content;
+  assert.doesNotMatch(material,new RegExp(RAW_MARK),'백필 메시지 글은 AI에 가지 않는다');
+  assert.match(material,/장소는 그대로인가요/);
+  assert.ok(!h.db.app_feed_items.some((row)=>String(row.raw_text||'').includes(RAW_MARK)),'백필 메시지는 소식 원문에도 없다');
+  // false는 평소와 같고, 불(boolean)이 아니면 거절한다.
+  h=harness();
+  r=await h.send('telegram',tgBody({messages:tgBody().messages.map((m)=>({...m,backfill:false}))}));
+  assert.equal(r.status,200);assert.equal(h.calls.openai.length,1);
+  for(const bad of ['true',1,null,{}]){
+    h=harness();r=await h.send('telegram',tgBody({messages:[{...tgBody().messages[0],backfill:bad}]}));
+    assert.equal(r.status,400,JSON.stringify(bad));assert.equal(h.calls.openai.length,0);
+  }
+});
+
+test('TGBACK ①: 가족 방 묶음(family_tg)도 같은 검사 함수라 백필 메시지를 뺀다',async()=>{
+  const {parseFamilyTgBody,parseTelegramBody}=await import('../../supabase/functions/collector-feed/handler.ts');
+  const body={day:TODAY,room_key:'room-fake-2',total:2,messages:[
+    {ref:'1',at:'2026-10-24T00:10:00Z',sender:'A',text:'가상 옛 메시지',backfill:true},
+    {ref:'2',at:'2026-10-24T00:11:00Z',sender:'B',text:'가상 새 메시지'},
+  ]};
+  const fam=parseFamilyTgBody(body,TODAY);
+  assert.deepEqual(fam.messages.map((m)=>m.ref),['2']);
+  const tg=parseTelegramBody({...body,room_label:'가상 업무방'},TODAY);
+  assert.deepEqual(tg.messages.map((m)=>m.ref),['2']);assert.equal(tg.backfillDropped,1);
+});
+
+test('TGBACK ①: 원장 후보·원장 자동 기록은 텔레그램 소식·수집함을 읽지 않는다(통화 소식만, source=eq.call 고정)',()=>{
+  const src=readFileSync(new URL('../../supabase/functions/ai-assist/handler.ts',import.meta.url),'utf8');
+  const from=src.indexOf('async function readLedgerRuns('),to=src.indexOf('async function runLedgerFix(');
+  assert.ok(from>0&&to>from,'원장 후보·자동 기록 구간을 찾는다');
+  const code=src.slice(from,to).replace(/^\s*\/\/.*$/gm,'');
+  assert.doesNotMatch(code,/telegram|app_tg_|tg_archive/i,'원장 재료 구간 코드에 텔레그램 출처가 없다');
+  const feedReads=[...code.matchAll(/app_feed_items\?[^`]*/g)].map((m)=>m[0]);
+  assert.ok(feedReads.length>=1);
+  for(const q of feedReads)assert.match(q,/&source=eq\.call&/,'소식 표는 통화 출처만 읽는다: '+q.slice(0,60));
 });

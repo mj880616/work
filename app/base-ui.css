@@ -343,6 +343,10 @@ button.back-text:focus-visible{outline:2px solid var(--kptu-info);outline-offset
    바탕은 옅은 강조색(--kptu-primary-soft, 불투명 — 위에 붙어도 뒤 글이 비치지 않고 흰 띠도 아님). 모든 색은 테마 변수. 막대의 자리(위 붙기 sticky 등)는 화면 CSS가 맡는다. */
 .kptu-selbar{position:relative;display:flex;flex-wrap:nowrap;align-items:center;gap:2px;box-sizing:border-box;min-width:0;height:var(--kptu-selbar-h,36px);min-height:0;margin:0 0 2px;padding:0 4px 0 2px;overflow:hidden;border:0;border-bottom:var(--ds-line-width,1px) solid var(--kptu-border);border-radius:0;background:var(--kptu-primary-soft);color:var(--kptu-ink);font-size:var(--ds-compact-text,13px);line-height:1.2}
 .kptu-selbar[hidden]{display:none}
+/* SELBAR112(2026-12-15 사용자 "꾹 눌러 선택 됐을 때 저 맨 위 메뉴가 틀고정되어야할듯"): 고르기 상태인 동안 막대는 화면 위에 붙어 목록을 끝까지 내려도 보이고 눌린다.
+   붙는 자리는 공용 값 --kptu-stick-top(PC = 맨 위 줄 아래, 폰 = 0; desktop-ui.css) — 앱 머리 줄 밑. 막대는 목록 흐름 안에 있어(position:sticky) 첫 줄을 가리지 않고, 하단바와는 위·아래로 갈려 겹치지 않는다.
+   화면마다 따로 쓰지 않는다(예외: 파일 두 칸 화면은 맨 위 줄 높이만큼 더 아래 = files.css, 아래쪽 휴지통 창 막대 .tr-bar). 막대의 바로 윗 상자가 막대 하나만 품으면 붙을 곳이 없으니 그 상자는 display:contents(자료실 .lu-select-row). */
+:where(#appView) .kptu-selbar:not([hidden],.tr-bar){position:sticky;top:var(--kptu-stick-top,0px);z-index:3}
 .kptu-selbar .kptu-sb-count{flex:0 1 auto;min-width:0;margin:0 auto 0 2px;padding:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--kptu-primary-text);font-size:var(--ds-compact-text,13px);font-weight:600}
 .kptu-selbar.kptu-sb-measure .kptu-sb-count{flex-shrink:0;max-width:55%}
 /* S70-64b(명진 11/26 07:46 "그만은 필요없어"): 고르기 막대는 [✕]·'n개 선택됨' 글자 없이 단추만(전체 선택 맨 왼쪽 … 삭제 맨 끝).
@@ -542,7 +546,10 @@ mark.hl-mark:focus-visible{outline:2px solid currentColor;outline-offset:1px}
 mark.hl-mark.hl-pen{background:var(--hl-c)}
 /* V89-HL2 결정 G: 고른 글에 단 메모는 그 문단 아래 한 줄(길면 …, 누르면 펼침). 글자는 data-memo를 ::before로만 그려 글 칸 글자(밑줄 자리 계산)에 섞이지 않는다. */
 .hl-memo-line{display:block;margin:2px 0 6px 10px;-webkit-tap-highlight-color:transparent;padding-left:8px;border-left:2px solid var(--hl-line,var(--kptu-hl-yellow));color:var(--kptu-muted);font-size:var(--ds-text-meta,12px);line-height:1.5;text-indent:0;cursor:pointer;-webkit-user-select:none;user-select:none}
-.hl-memo-line::before{content:attr(data-memo);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hl-memo-line::before{content:attr(data-memo-head);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 요청 #4324: 누르면 그 자리에서 전체 펼침(줄 안 shadow 칸에 서식대로), 다시 누르면 접힘. 펼친 글은 골라 복사할 수 있다. */
+.hl-memo-line.is-open{-webkit-user-select:text;user-select:text}
+.hl-memo-line.is-open::before{display:none}
 .hl-memo-line:focus-visible{outline:2px solid var(--kptu-link);outline-offset:1px}
 .hl-dots,.hl-menu-dots{display:inline-flex;flex-wrap:nowrap;align-items:center}
 .hl-menu-dots{padding:2px 6px}
@@ -600,8 +607,8 @@ textarea[data-autogrow][data-enter-field]{line-height:1.4}
 /* S73-06(명진 11/27 정정): 막대는 창 오른쪽 끝에 붙인 채, 평소엔 가늘고 톤다운 · 마우스를 막대 위에 올리면 굵어지고 진해진다.
    막대 칸(--ds-scrollbar-size)은 늘 같아 글이 흔들리지 않는다. 손잡이 칸 전체가 잡히는 범위이고, 보이는 굵기만 투명 테두리(안쪽 쪽만, 끝쪽 틈 없음)로 바꾼다. */
 :where(html, body, *)::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--kptu-muted) 28%,transparent);background-clip:padding-box;border:0 solid transparent;border-radius:var(--ds-scrollbar-radius,999px)}
-:where(html, body, *)::-webkit-scrollbar-thumb:vertical{border-left-width:var(--ds-scrollbar-inset-rest,0px)}
-:where(html, body, *)::-webkit-scrollbar-thumb:horizontal{border-top-width:var(--ds-scrollbar-inset-rest,0px)}
+:where(html, body, *)::-webkit-scrollbar-thumb:vertical{border-left-width:var(--ds-scrollbar-inset-rest,0px);min-height:var(--ds-scrollbar-thumb-min,0px)}
+:where(html, body, *)::-webkit-scrollbar-thumb:horizontal{border-top-width:var(--ds-scrollbar-inset-rest,0px);min-width:var(--ds-scrollbar-thumb-min,0px)}
 :where(*):hover::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--kptu-muted) 40%,transparent);background-clip:padding-box}
 :where(html, body, *)::-webkit-scrollbar-thumb:hover,:where(html, body, *)::-webkit-scrollbar-thumb:active{background:color-mix(in srgb,var(--kptu-muted) 72%,transparent);background-clip:padding-box}
 :where(html, body, *)::-webkit-scrollbar-thumb:vertical:hover,:where(html, body, *)::-webkit-scrollbar-thumb:vertical:active{border-left-width:var(--ds-scrollbar-inset-hover,0px)}
