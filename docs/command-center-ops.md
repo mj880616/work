@@ -149,7 +149,7 @@
 
 2026-12-15 사용자 결정 #4489(저장소를 단체 계정으로 옮김, Team 동시 실행 60칸). 켜기·끄기는 CC가 저장소 규칙(ruleset)으로 한다. 켤 규칙 JSON·되돌리기는 이 절을 더한 PR 본문(MQUEUE)에 있다. 아래는 켠 뒤의 흐름이다. 켜기 전에는 2절대로 CC가 직접 merge한다.
 
-- **무엇이 달라지나**: main 필수 검사(`browser-e2e`)는 그대로다. PR에서 녹색이 된 뒤 CC가 줄에 넣으면, GitHub가 '최신 main + 줄에서 앞선 PR + 이 PR'을 합친 임시 커밋(`gh-readonly-queue/main/...`)으로 `merge_group` 사건을 내고, `App browser E2E check`가 그 커밋에서 **늘 전체(16갈래, 사진 시험 포함)**를 돈다. 통과하면 GitHub가 squash로 main에 넣는다. 그래서 '앞 PR이 들어간 뒤 뒤 PR이 main에서 깨지는' 일이 줄에서 걸러지고, 2절 3번(update-branch 다시 맞추기)이 필요 없어진다.
+- **무엇이 달라지나**: main 필수 검사(`browser-e2e`)는 그대로다. PR에서 녹색이 된 뒤 CC가 줄에 넣으면, GitHub가 '최신 main + 줄에서 앞선 PR + 이 PR'을 합친 임시 커밋(`gh-readonly-queue/main/...`)으로 `merge_group` 사건을 내고, `App browser E2E check`가 그 커밋에서 **늘 전체(20갈래, 사진 시험 포함)**를 돈다. 통과하면 GitHub가 squash로 main에 넣는다. 그래서 '앞 PR이 들어간 뒤 뒤 PR이 main에서 깨지는' 일이 줄에서 걸러지고, 2절 3번(update-branch 다시 맞추기)이 필요 없어진다.
 - **CC가 하는 일은 같다 — 검토 기준은 2절 그대로**(검증 판정 칸, 시험 고르기 확인, `.github/` diff 직접 보기, `node scripts/cc/merge-check.mjs <PR>`). 필수 검사가 아닌 다른 검사(빠른 검사·보안·`public-words-check` 등)는 줄이 기다려 주지 않으므로, **CC는 PR의 모든 검사가 녹색인 것을 본 뒤에만** 줄에 넣는다.
 - **줄에 넣기**(GraphQL을 못 쓰므로 REST 하나): `env -u GH_TOKEN gh api -X PUT repos/workonplus/work/pulls/<번호>/ccr/auto_merge -f merge_method=squash`. PR이 준비됨(초안 아님)이고 필수 검사가 녹색이면 곧바로 줄에 들어가고, 아직 돌고 있으면 녹색이 되는 순간 들어간다. 방식은 줄 규칙(squash)이 정한다. 켜면 직접 merge(`PUT .../pulls/<번호>/merge`)는 GitHub가 거절한다 — 줄로만 들어간다.
   - 켠 직후 첫 PR 하나로 위 명령이 줄에 넣는지 확인하고, 거절되면(예: 이미 깨끗한 PR이라 자동 merge를 켤 수 없다는 답) 다른 길을 만들지 말고 결과 원문을 현황판에 적은 뒤 아래 '긴급 끄기'로 되돌려 2절 직접 merge로 돌아간다.

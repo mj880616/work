@@ -39,14 +39,16 @@ import {fileURLToPath} from 'node:url';
 import {loadUsage} from './e2e-usage.mjs';
 
 export const SPEC_DIR = 'tests/app-e2e';
-// 전체 실행의 갈래 수. 동시 실행 한도(추정 20)보다 작게 둬서 전체 실행이 두 번째 대기 줄을 만들지 않고,
-// 작은 검사(수십 초짜리)가 들어갈 자리도 남긴다(OPS-CI속도 V88-C1: 24갈래는 한도를 넘어 4~11갈래가 한 갈래 길이만큼 기다렸다).
+// 전체 실행의 갈래 수. 동시 실행 한도 안에서 전체 실행이 두 번째 대기 줄을 만들지 않게 둔다.
+// OPS-CI속도 V88-C1(개인 계정, 한도 추정 20): 24갈래는 한도를 넘어 4~11갈래가 한 갈래 길이만큼 기다려 16으로 줄였다.
+// 요청 #3691(2026-12-16): 단체 계정(Team, 동시 실행 60칸)으로 옮긴 뒤 칸 기다림 90%가 640초 → 3초로 사라졌다(docs/ops-ci-timing.md 6절).
+// 한꺼번에 도는 전체 실행은 많아야 셋(PR 준비됨·merge 줄·main push)이라 3 × 20 = 60칸에 맞춰 20으로 올린다.
 // .github/workflows/app-e2e-check.yml 의 FULL_SHARDS 와 같아야 한다(tests/ci-e2e-select.test.mjs 가 맞춰 본다).
-export const MAX_SHARDS = 16;
+export const MAX_SHARDS = 20;
 // 시험 시간 기록이 있을 때 일부 실행의 갈래 하나가 맡을 시험 시간 합(초). 기록은 시험마다 걸린 시간의 합이고 갈래는 workers 2로 도니
 // 실제 걸리는 시간은 약 절반(600 → 약 300초). 갈래마다 준비 약 45초가 따로 들므로 너무 작게 쪼개지 않는다.
 export const TARGET_SHARD_SECONDS = 600;
-// 시험 파일 몇 개를 갈래 하나에 맡길지(전체가 아니면 갈래 수 = 올림(파일 수 / 이 값), 1~24).
+// 시험 파일 몇 개를 갈래 하나에 맡길지(전체가 아니면 갈래 수 = 올림(파일 수 / 이 값), 1~MAX_SHARDS).
 export const SPECS_PER_SHARD = 6;
 // 이보다 많은 앱 파일이 (첫 화면 사슬·공용 부품을 빼고) 바로 부르는 파일은 공용 부품으로 보고 전체를 돌린다.
 export const SHARED_FAN_IN = 12;
