@@ -115,6 +115,50 @@ for (const [width, height] of [[412, 915], [884, 1104], [1280, 900]]) {
   });
 }
 
+// MEALPASTE2: 폰 키보드 클립보드(삼성 키보드 등)는 paste 사건 없이 글을 바로 넣는다 — 찾기 칸이 한 줄·20자 칸이면 줄바꿈이 지워지고 잘려 표가 사라졌다.
+// keyboard.insertText = 사건 없이 글자 넣기(브라우저가 칸 규칙대로 받음). 붙여 넣는 길이 무엇이든 표 글 전체가 한 곳(parseMealPaste)으로 가야 한다.
+for (const [width, height] of [[412, 915], [1280, 900]]) {
+  test(`${width}: 식사 붙여 넣기(MEALPASTE2) — paste 사건 없는 키보드식 넣기도 설명 글 + 마크다운 표·탭 표를 줄마다 채움, 짧은 글은 찾기`, async ({ page }) => {
+    const f = await boot(page, width, height);
+    await chip(page, '식사').click();
+    await meal(page).locator('[data-meal-slot="lunch"]').click();
+    const q = meal(page).locator('[data-meal-q]');
+    await q.focus();
+    await page.keyboard.insertText(MD_TABLE);
+    await expect(meal(page).locator('[data-meal-item]')).toHaveCount(3);
+    await expect(q).toHaveValue('');
+    await expect(meal(page).locator('[data-meal-item="1"] [data-meal-k="name"]')).toHaveValue('가상 김치찌개');
+    await expect(meal(page).locator('[data-meal-own]')).toHaveCount(0); // '직접 넣기' 후보가 뜨지 않는다
+    await expect.poll(() => f.state.entries.find(e => e.day === TODAY && e.kind === 'meal')?.data).toEqual({ slot: 'lunch', items: PASTED });
+    // 탭 표(화면 표 복사)도 키보드식으로.
+    await meal(page).locator('[data-meal-slot="dinner"]').click();
+    await q.focus();
+    await page.keyboard.insertText(['메뉴\t섭취 분량\t열량\t탄수화물\t단백질\t지방', '가상 국수\t1그릇\t480\t90\t15\t5', '가상 만두\t3개\t300\t30\t10\t8'].join('\n'));
+    await expect(meal(page).locator('[data-meal-item]')).toHaveCount(2);
+    await expect(meal(page).locator('[data-meal-item="1"] [data-meal-k="kcal"]')).toHaveValue('300');
+    await expect(q).toHaveValue('');
+    // 표가 아닌 짧은 글은 지금처럼 찾기 칸에 글로.
+    await q.focus();
+    await page.keyboard.insertText('가상 볶음');
+    await expect(q).toHaveValue('가상 볶음');
+    await expect(meal(page).locator('[data-meal-item]')).toHaveCount(2);
+    // 표가 아닌 여러 줄 글은 첫 줄 앞 20자만 찾기 글로.
+    await q.fill('');
+    await q.focus();
+    await page.keyboard.insertText('가상볶음밥한그릇먹었어요오늘점심에맛있게먹음\n둘째 줄');
+    await expect(q).toHaveValue('가상볶음밥한그릇먹었어요오늘점심에맛있게');
+    expect(f.state.aiCalls).toEqual([]); // 붙여 넣은 표는 AI 없이
+    // 폰 키보드 줄바꿈 키(keydown Enter 없이 줄바꿈 넣기) = Enter: 줄바꿈은 안 들어가고 직접 넣기 한 줄.
+    await q.fill('가상 샐러드');
+    await q.evaluate(el => el.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertLineBreak', bubbles: true, cancelable: true })));
+    await expect(meal(page).locator('[data-meal-item]')).toHaveCount(3);
+    await expect(meal(page).locator('[data-meal-item="2"] [data-meal-k="name"]')).toHaveValue('가상 샐러드');
+    await expect(q).toHaveValue('');
+    expect(await noOverflow(page)).toBe(true);
+    expect(f.errors).toEqual([]);
+  });
+}
+
 test('412: 식사 붙여 넣기 — 탭 표도 같은 줄, 못 읽은 줄만 "숫자 확인", 합계가 10% 넘게 다르면 끼니 합계 옆에 작게, 표가 아니면 글 그대로', async ({ page }) => {
   const f = await boot(page, 412, 915);
   await chip(page, '식사').click();

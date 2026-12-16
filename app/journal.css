@@ -1288,7 +1288,7 @@
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-e-foot{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-est{ padding:0 .4em; border-radius:var(--kptu-radius-sm,4px); background:var(--ds-kind-journal-soft); color:var(--kptu-muted); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-find{ display:flex; flex-direction:column; gap:2px; border-top:var(--ds-line-width) solid var(--ds-line); padding-top:2px; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-q{ box-sizing:border-box; width:100%; height:var(--ds-field-height); min-height:0; margin:0; padding:0 .5em; font-size:var(--ds-text-meta); }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-q{ box-sizing:border-box; width:100%; height:var(--ds-field-height); min-height:0; margin:0; padding:0 .5em; font-size:var(--ds-text-meta); line-height:calc(var(--ds-field-height) - 2 * var(--ds-line-width)); resize:none; overflow:hidden; white-space:pre; } /* MEALPASTE2: 여러 줄을 받는 칸(textarea)을 한 줄 칸 모양으로 */
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-res{ display:flex; flex-wrap:wrap; gap:2px var(--ds-button-gap); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-res:empty{ display:none; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-hit small{ margin-left:.35em; }
