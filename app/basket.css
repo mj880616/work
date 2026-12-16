@@ -1050,3 +1050,53 @@ html #appView #basketView .note-source-line .note-source-chip { max-width:100%; 
 #basketView .nx-rg-also { margin-left:var(--ds-button-gap); color:var(--kptu-muted); font-size:var(--ds-text-meta); font-weight:normal; white-space:nowrap; }
 #noteDocMenu .nx-rk-head { padding:var(--ds-row-pad-y) var(--ds-row-pad-x); color:var(--kptu-muted); font-size:var(--ds-text-meta); }
 #noteDocMenu .nx-rk-why { padding:var(--ds-row-pad-y) var(--ds-row-pad-x); border-top:1px solid var(--kptu-border); color:var(--kptu-muted); font-size:var(--ds-text-meta); line-height:1.45; }
+/* X2-2 노트 기록(요청 4187번, 설계 docs/design/note-timeline.md 3·3-1, 사용자 결정 C① 날짜 머리 + 사진 크게): 본문 위 탭 머리 [본문] [기록 n] + 한 문장 요약.
+   본문/기록은 읽기 칸의 data-tl-view 하나가 정한다 — 기록 탭이면 본문 칸들(글·하위 노트·HTML 첨부·사진만 칸)을 접는다(다른 그리기 주인의 hidden은 그대로). 크기는 --ds-* 기준값만. */
+#basketView .note-tl[hidden] { display:none; }
+#basketView .note-tl-head { display:flex; align-items:center; gap:8px; margin:0 0 6px; min-height:var(--ds-compact-height); }
+#basketView .note-tl-tabs { flex:none; }
+.note-tl-ic { width:1.15em; height:1.15em; margin-right:3px; vertical-align:-0.2em; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.note-tl-ic-text { margin-right:3px; }
+.note-tl-chip.is-warn { color:var(--kptu-danger); }
+#basketView .note-tl-n { display:inline-block; min-width:2ch; margin-left:3px; font-size:var(--ds-text-meta); color:var(--kptu-muted); font-variant-numeric:tabular-nums; text-align:left; }
+#basketView .note-tl-sum { flex:1 1 auto; min-width:0; font-size:var(--ds-text-meta); color:var(--kptu-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:right; }
+#basketView .note-tl-head .note-tl-add { flex:none; }
+#basketView .note-read[data-tl-view="log"] > [data-basket-read-text],
+#basketView .note-read[data-tl-view="log"] > [data-note-subs],
+#basketView .note-read[data-tl-view="log"] > [data-basket-html-views],
+#basketView .note-read[data-tl-view="log"] > [data-note-photos] { display:none; }
+#basketView .note-tl-list { display:flex; flex-direction:column; gap:10px; margin:0 0 10px; }
+#basketView .note-tl-day-head { margin:0 0 4px; font-size:var(--ds-text-meta); font-weight:500; color:var(--kptu-muted); }
+#basketView .note-tl-item { padding:6px 8px; margin:0 0 6px; border:1px solid var(--kptu-border); border-radius:var(--ds-radius-box); background:var(--kptu-surface); }
+#basketView .note-tl-item:focus-visible { outline:2px solid var(--ds-focus-ring, var(--kptu-primary)); outline-offset:1px; }
+#basketView .note-tl-top { display:flex; align-items:center; gap:6px; min-height:var(--ds-compact-height-sm); }
+#basketView .note-tl-marks { display:flex; flex-wrap:wrap; gap:4px 8px; flex:1 1 auto; min-width:0; font-size:var(--ds-text-row); }
+#basketView .note-tl-mark { display:inline-flex; align-items:center; }
+#basketView .note-tl-mark b { font-weight:500; margin-left:3px; }
+#basketView .note-tl-mark.is-warn { color:var(--kptu-danger); }
+#basketView .note-tl-by { font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+#basketView .note-tl-memo { margin:2px 0 0; font-size:var(--ds-text-row); white-space:pre-wrap; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+#basketView .note-tl-memo:focus-within, #basketView .note-tl-item:focus .note-tl-memo { -webkit-line-clamp:unset; }
+#basketView .note-tl-photos { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4px; margin-top:6px; }
+/* 사진 칸 모양은 노트 사진 칸(.note-photo-open, ui-standard.css)과 같다 — 여기는 두 칸(PC 세 칸) 자리만. */
+#appView #basketView .note-tl-photo .diary-photo { background:var(--kptu-surface-subtle); }
+#basketView .note-tl-gone, #basketView .note-tl-wait { font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+#basketView .note-tl-empty { padding:12px 0; }
+@media (min-width:761px) { #basketView .note-tl-photos { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
+/* [+ 기록]·고치기 판(아래 판은 body 아래에 붙음). */
+.note-tl-form { display:flex; flex-direction:column; gap:8px; font-size:var(--ds-text-row); }
+.note-tl-form-title { margin:0; font-size:var(--ds-text-section); font-weight:500; }
+.note-tl-field { display:flex; flex-direction:column; gap:2px; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+.note-tl-field input, .note-tl-field textarea { font-size:var(--ds-text-row); color:var(--kptu-ink); }
+.note-tl-chips { display:flex; flex-wrap:wrap; gap:6px; }
+#noteTlSheet .note-tl-num { display:flex; flex-direction:row; align-items:center; justify-content:flex-start; gap:6px; font-size:var(--ds-text-row); font-weight:400; text-align:left; }
+#noteTlSheet .note-tl-num[hidden] { display:none; }
+#noteTlSheet .note-tl-num input { width:10ch; margin:0; }
+.note-tl-pick-photos { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:4px; }
+.note-tl-pick-photo { position:relative; aspect-ratio:1; min-height:0; height:auto; padding:0; border:2px solid transparent; border-radius:var(--ds-radius-control); overflow:hidden; background:var(--kptu-surface-subtle); cursor:pointer; }
+.note-tl-pick-photo[aria-pressed="true"] { border-color:var(--ds-select-line); }
+.note-tl-pick-photo[aria-pressed="true"]::after { content:'✓'; position:absolute; top:2px; right:4px; font-size:var(--ds-text-meta); color:var(--ds-select-ink); background:var(--ds-select-bg); border-radius:var(--ds-radius-control); padding:0 4px; }
+.note-tl-pick-photo .diary-photo, .note-tl-pick-photo img { display:block; width:100%; height:100%; object-fit:cover; }
+.note-tl-hint, .note-tl-err { margin:0; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+.note-tl-err { color:var(--kptu-danger); }
+.note-tl-err[hidden] { display:none; }

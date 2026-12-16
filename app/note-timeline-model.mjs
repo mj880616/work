@@ -1,0 +1,151 @@
+// X2-2 노트 기록(공용 타임라인) 계산 한 곳(요청 4187번, 설계 docs/design/note-timeline.md 1·3·4절, 식물 docs/design/plants.md 8-1·8-2절,
+// 사용자 결정 2026-12-16 C① '날짜 머리 + 사진 크게'). 저장은 public.app_note_timeline(migration 20261216184200, 주인만 RLS),
+// 폴더 아이콘 묶음은 app_note_folders.timeline_def. 검사 규칙은 서버 표 검사·폴더 함수와 같다(서버가 최종 판정).
+// 화면 글자는 '기록'(새 낱말 '타임라인'은 화면에 쓰지 않음). 기기 저장 없음.
+
+export const MARK_RE = /^[a-z][a-z0-9_]{0,23}$/;
+export const MARKS_MAX = 8, NUMS_MAX = 3, PHOTOS_MAX = 20, MEMO_MAX = 1000, LABEL_MAX = 20, ICON_MAX = 8, UNIT_MAX = 8, DEF_MARKS_MAX = 20;
+const PHOTO_ID_RE = /^[A-Za-z0-9_-]{1,255}$/;
+const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const CTRL_RE = /[\u0001-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+
+// 틀이 정하는 아이콘 묶음(설계 note-timeline.md 0절). 낱말은 틀 쪽에만 둔다. icon은 note-timeline-icons.mjs 이름(그림 문자 아님).
+export const TIMELINE_TEMPLATES = Object.freeze({
+  plant: Object.freeze({on: true, marks: [
+    {key: 'water', icon: 'drop', label: '물'},
+    {key: 'feed', icon: 'sprout', label: '비료'},
+    {key: 'repot', icon: 'pot', label: '분갈이'},
+    {key: 'measure', icon: 'ruler', label: '키', unit: 'cm', num: true},
+    {key: 'issue', icon: 'warn', label: '문제', warn: true},
+  ], summary: {start: '심은 때'}}),
+});
+export const timelineTemplate = key => (TIMELINE_TEMPLATES[key] ? structuredClone(TIMELINE_TEMPLATES[key]) : null);
+// 아이콘 없이 [기록 켜기]만 한 폴더(설계 3절 끝: 날짜 + 사진 + 코멘트만).
+export const PLAIN_TIMELINE = Object.freeze({on: true, marks: []});
+
+// 폴더 기록 설정 모양 검사(서버 app_note_folder_set_timeline_def와 같은 규칙). 틀리면 throw.
+export function validateTimelineDef(def) {
+  if (def === null) return null;
+  const bad = () => { throw new Error('기록 설정을 확인해 주세요.'); };
+  if (!def || typeof def !== 'object' || Array.isArray(def)) bad();
+  if (Object.keys(def).some(k => !['on', 'marks', 'summary'].includes(k)) || typeof def.on !== 'boolean' || !Array.isArray(def.marks) || def.marks.length > DEF_MARKS_MAX) bad();
+  const keys = new Set(); let nums = 0;
+  for (const m of def.marks) {
+    if (!m || typeof m !== 'object' || Object.keys(m).some(k => !['key', 'icon', 'label', 'unit', 'num', 'warn', 'hidden'].includes(k))) bad();
+    if (typeof m.key !== 'string' || !MARK_RE.test(m.key) || keys.has(m.key)) bad();
+    if (typeof m.icon !== 'string' || [...m.icon.trim()].length < 1 || [...m.icon.trim()].length > ICON_MAX) bad();
+    if (typeof m.label !== 'string' || [...m.label.trim()].length < 1 || [...m.label.trim()].length > LABEL_MAX) bad();
+    if ('unit' in m && (typeof m.unit !== 'string' || [...m.unit.trim()].length < 1 || [...m.unit.trim()].length > UNIT_MAX || m.num !== true)) bad();
+    for (const k of ['num', 'warn', 'hidden']) if (k in m && m[k] !== true) bad();
+    if (CTRL_RE.test(m.icon + m.label + (m.unit || ''))) bad();
+    keys.add(m.key); if (m.num && !m.hidden) nums++;
+  }
+  if (nums > NUMS_MAX) bad();
+  if ('summary' in def && (!def.summary || typeof def.summary !== 'object' || Object.keys(def.summary).some(k => k !== 'start')
+    || typeof def.summary.start !== 'string' || [...def.summary.start.trim()].length < 1 || [...def.summary.start.trim()].length > LABEL_MAX)) bad();
+  return def;
+}
+
+// 노트가 든 폴더(없으면 그 위 폴더)의 기록 설정. 가장 가까운 설정이 꺼짐이면 null(아래 폴더가 위 폴더 기록을 끌 수 있음).
+// folders: [{id, parent_id, timeline_def}]. 노트 폴더 칸 세트 물려받기(note-props-model effectiveProps)와 같은 방향.
+export function timelineDefOf(folderId, folders) {
+  const byId = new Map((folders || []).map(f => [f.id, f]));
+  const seen = new Set();
+  for (let f = byId.get(folderId); f && !seen.has(f.id); f = byId.get(f.parent_id)) {
+    seen.add(f.id);
+    const d = f.timeline_def;
+    if (d && typeof d === 'object') return d.on === true ? d : null;
+  }
+  return null;
+}
+// 그 폴더 자신의 설정(물려받기 없음) — 폴더 ⋯ [기록 켜기]/[기록 끄기] 판단.
+export const ownTimelineOn = folder => folder?.timeline_def?.on === true;
+// 고를 수 있는 아이콘(숨긴 것 뺌). 옛 기록 줄의 숨긴 열쇠는 markOf로 그대로 보인다.
+export const liveMarks = def => (def?.marks || []).filter(m => !m.hidden);
+export function markOf(def, key) {
+  return (def?.marks || []).find(m => m.key === key) || {key, icon: '·', label: key};
+}
+
+// 오늘(서울) YYYY-MM-DD.
+export const seoulDay = (now = new Date()) => new Date(now.getTime() + 9 * 3600000).toISOString().slice(0, 10);
+// 날짜 머리 '2026. 12. 14. (월)'(가상 사이트 C①과 같은 모양 + 요일).
+export function dayHead(day) {
+  const m = DAY_RE.exec(String(day || '')); if (!m) return '';
+  const w = WEEK[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()];
+  return `${m[1]}. ${+m[2]}. ${+m[3]}. (${w})`;
+}
+// 'n일 전'·'오늘'·'어제'(한 문장 요약용).
+export function daysAgo(day, today) {
+  const a = DAY_RE.exec(String(day || '')), b = DAY_RE.exec(String(today || ''));
+  if (!a || !b) return '';
+  const n = Math.round((Date.UTC(+b[1], +b[2] - 1, +b[3]) - Date.UTC(+a[1], +a[2] - 1, +a[3])) / 86400000);
+  return n <= 0 ? '오늘' : n === 1 ? '어제' : `${n}일 전`;
+}
+
+// 휴지통 줄을 빼고 날짜 묶음(최신 날짜 위, 같은 날은 나중에 쓴 것 위).
+export function groupByDay(rows) {
+  const live = (rows || []).filter(r => r && !r.deleted_at && DAY_RE.test(String(r.day || '')));
+  live.sort((x, y) => (x.day === y.day ? String(y.created_at || '').localeCompare(String(x.created_at || '')) : y.day.localeCompare(x.day)));
+  const out = [];
+  for (const r of live) { const last = out.at(-1); if (last && last.day === r.day) last.rows.push(r); else out.push({day: r.day, rows: [r]}); }
+  return out;
+}
+// 한 문장 요약(늘 보임): '기록 n개 · 마지막 3일 전'. 기록이 없으면 '기록 없음'.
+export function timelineSummary(rows, today) {
+  const groups = groupByDay(rows), n = groups.reduce((s, g) => s + g.rows.length, 0);
+  return n ? `기록 ${n}개 · 마지막 ${daysAgo(groups[0].day, today)}` : '기록 없음';
+}
+// 그 노트 첨부 중 사진(기록 사진은 이 첨부만 가리킴 — 서버 트리거와 같은 규칙).
+export const notePhotoFiles = note => (Array.isArray(note?.attachments) ? note.attachments : [])
+  .filter(f => f && PHOTO_ID_RE.test(String(f.drive_file_id || '')) && /^image\//i.test(String(f.mime_type || '')));
+
+// 숫자 칸 글자 → 숫자('64.5', '1,200' 받음). 빈 칸 = null, 틀리면 NaN.
+export function parseNum(text) {
+  const t = String(text ?? '').replace(/,/g, '').trim();
+  if (!t) return null;
+  return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+}
+
+// [+ 기록]·고치기 시트 값 → 서버로 보낼 몸통. 틀리면 throw(화면 한 줄 안내 글).
+// input: {day, marks: [key], nums: {key: 글자 또는 숫자}, memo, photos: [drive_file_id]}
+// ctx: {today, def(폴더 기록 설정), photoIds(그 노트 첨부 사진 id 목록)}
+export function entryBody(input, {today, def = null, photoIds = []} = {}) {
+  const day = String(input?.day || '');
+  if (!DAY_RE.test(day) || !isRealDay(day)) throw new Error('날짜를 선택해 주세요.');
+  if (day < '2000-01-01') throw new Error('날짜를 확인해 주세요.');
+  if (today && day > today) throw new Error('오늘 뒤 날짜는 선택할 수 없어요.');
+  const marks = [...new Set((input?.marks || []).map(String))];
+  if (marks.length > MARKS_MAX || marks.some(k => !MARK_RE.test(k))) throw new Error(`아이콘은 ${MARKS_MAX}개까지예요.`);
+  const numKeys = new Set((def?.marks || []).filter(m => m.num).map(m => m.key)), nums = {};
+  for (const [k, v] of Object.entries(input?.nums || {})) {
+    if (!marks.includes(k) || !numKeys.has(k)) continue; // 켜지 않은 아이콘 숫자는 버림
+    const n = typeof v === 'number' ? v : parseNum(v);
+    if (n === null) continue;
+    if (!Number.isFinite(n) || Math.abs(n) > 1e9) throw new Error(`${markOf(def, k).label} 숫자를 확인해 주세요.`);
+    nums[k] = n;
+  }
+  if (Object.keys(nums).length > NUMS_MAX) throw new Error(`숫자는 ${NUMS_MAX}개까지예요.`);
+  const memoText = String(input?.memo ?? '').replace(/\r\n?/g, '\n').trim();
+  if ([...memoText].length > MEMO_MAX) throw new Error(`코멘트는 ${MEMO_MAX.toLocaleString('ko-KR')}자까지예요.`);
+  if (CTRL_RE.test(memoText)) throw new Error('코멘트에 쓸 수 없는 글자가 있어요.');
+  const allowed = new Set(photoIds), photos = [...new Set((input?.photos || []).map(String))];
+  if (photos.length > PHOTOS_MAX) throw new Error(`사진은 ${PHOTOS_MAX}장까지예요.`);
+  if (photos.some(id => !PHOTO_ID_RE.test(id) || !allowed.has(id))) throw new Error('이 노트에 붙은 사진만 선택할 수 있어요.');
+  if (!marks.length && !memoText && !photos.length) throw new Error('아이콘·코멘트·사진 중 하나는 넣어 주세요.');
+  return {day, marks, nums, memo: memoText || null, photo_files: photos};
+}
+function isRealDay(day) {
+  const m = DAY_RE.exec(day); const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.toISOString().slice(0, 10) === day;
+}
+// 기록 덩어리 한 줄 글자(읽기 프로그램·메뉴 머리): '물 · 키 64cm · 코멘트 앞부분'.
+export function entryLine(row, def) {
+  const parts = (row?.marks || []).map(k => {
+    const m = markOf(def, k), n = row?.nums?.[k];
+    return `${m.label}${typeof n === 'number' ? ` ${n.toLocaleString('ko-KR', {maximumFractionDigits: 10})}${m.unit || ''}` : ''}`;
+  });
+  if (row?.memo) parts.push([...String(row.memo).split('\n')[0]].slice(0, 30).join(''));
+  if (!parts.length && row?.photo_files?.length) parts.push(`사진 ${row.photo_files.length}장`);
+  return parts.join(' · ');
+}

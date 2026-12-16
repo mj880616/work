@@ -124,7 +124,8 @@ let editor = null;
 export const propsEditorOpen = () => !!editor;
 export function closePropsEditor() { editor?.close(); }
 // folder: 지금 폴더 줄(props_def 포함), folders(): 지금 폴더 목록(물려받는 칸 계산), save(def) → Promise(저장한 칸 세트), onError(message).
-export function openPropsEditor({folder, folders, trigger = null, save, onError = () => {}}) {
+// onTemplate(key): [틀로 시작 ▾]으로 칸 세트 저장이 끝난 뒤 한 번(X2-2 — 그 틀의 기록 아이콘 묶음을 켜는 일은 부르는 쪽 몫).
+export function openPropsEditor({folder, folders, trigger = null, save, onError = () => {}, onTemplate = () => {}}) {
   closePropsEditor();
   let def = Array.isArray(folder.props_def) ? folder.props_def : [], busy = false, focusKey = null;
   const current = () => ({...folder, props_def:def});
@@ -171,7 +172,7 @@ export function openPropsEditor({folder, folders, trigger = null, save, onError 
     if (d.npEdUnit) { const next = step(() => setUnit(def, d.npEdUnit, el.value)); if (next) void apply(next); return; }
     if (d.npEdPrefix) { const next = step(() => setPrefix(def, d.npEdPrefix, el.value)); if (next) void apply(next); return; }
     if (d.npEdAge) { void apply(setAge(def, d.npEdAge, el.checked), `[data-np-ed-age="${d.npEdAge}"]`); return; }
-    if ('npEdTpl' in d) { const key = el.value; el.value = ''; if (!key) return; const next = step(() => templateDef(def, key)); if (next) void apply(next, '[data-np-ed-name]'); return; }
+    if ('npEdTpl' in d) { const key = el.value; el.value = ''; if (!key) return; const next = step(() => templateDef(def, key)); if (next) void apply(next, '[data-np-ed-name]').then(ok => { if (ok) void onTemplate(key); }); return; }
     if (d.npEdOptName) { const [id, oid] = d.npEdOptName.split(':'); const next = step(() => renameOption(def, id, oid, el.value)); if (next) void apply(next); return; }
     if (d.npEdGroup) { const [id, oid] = d.npEdGroup.split(':'); void apply(groupOption(def, id, oid, el.value)); }
   };

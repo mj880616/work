@@ -49,6 +49,12 @@ async function fixture(page, width, { defs = {}, props = {}, list = false } = {}
     const x = folders.find(f => f.id === body.p_id); if (!x) return r.fulfill({ status: 403, json: { message: 'NOTE_FOLDER_PROPS_FORBIDDEN' } });
     x.props_def = body.p_def; return r.fulfill({ json: { ok: true, id: body.p_id, props_def: body.p_def } });
   });
+  // X2-2: 틀로 시작하면 그 틀의 기록 아이콘 묶음도 켠다(폴더 기록 설정이 없을 때만, 서버 함수 하나).
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/rpc/app_note_folder_set_timeline_def', async r => {
+    const body = r.request().postDataJSON(); rpc.push({ timeline: body });
+    const x = folders.find(f => f.id === body.p_id); if (!x) return r.fulfill({ status: 403, json: { message: 'NOTE_FOLDER_TIMELINE_FORBIDDEN' } });
+    x.timeline_def = body.p_def; return r.fulfill({ json: { ok: true, id: body.p_id, timeline_def: body.p_def } });
+  });
   await page.route(SB + '/rest/v1/app_record_links?**', r => r.fulfill({ json: [] }));
   await page.route(SB + '/rest/v1/rpc/app_search_records', r => r.fulfill({ json: { words: [], groups: [] } }));
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
@@ -75,8 +81,11 @@ for (const width of [412, 1280]) {
     await expect(tpl).toBeVisible();
     await expect(tpl.locator('option')).toHaveText(['틀로 시작', '식물']);
     await tpl.selectOption('plant');
-    await expect.poll(() => f.rpc.length).toBe(1);
+    await expect.poll(() => f.rpc.length).toBe(2);
     const def = f.rpc[0].p_def;
+    // 칸 세트 저장 뒤 기록도 켜짐(식물 아이콘 물·비료·분갈이·키·문제).
+    expect(f.rpc[1].timeline.p_id).toBe(U(2));
+    expect(f.rpc[1].timeline.p_def.marks.map(m => m.icon)).toEqual(['drop', 'sprout', 'pot', 'ruler', 'warn']);
     expect(def.map(p => [p.name, p.type])).toEqual([['번호', 'autonum'], ['종류', 'text'], ['심은 때', 'date'], ['장소', 'select'], ['상태', 'status'], ['문제', 'text']]);
     expect(def[0]).toMatchObject({ prefix: 'P-', digits: 3 });
     expect(def[2].age).toBe(true);
@@ -88,8 +97,8 @@ for (const width of [412, 1280]) {
     await expect(editor(page).locator(`[data-np-ed-age="${def[2].id}"]`)).toBeChecked();
     // [나이] 끄기 → 서버 저장(age 키 빠짐)
     await editor(page).locator(`[data-np-ed-age="${def[2].id}"]`).click();
-    await expect.poll(() => f.rpc.length).toBe(2);
-    expect('age' in f.rpc[1].p_def[2]).toBe(false);
+    await expect.poll(() => f.rpc.length).toBe(3);
+    expect('age' in f.rpc[2].p_def[2]).toBe(false);
     await noOverflow(page);
     expect(f.errors).toEqual([]);
   });

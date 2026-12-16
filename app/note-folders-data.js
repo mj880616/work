@@ -10,8 +10,9 @@ const FIELDS_BASE = 'id,parent_id,name,sort_order,created_at';
 // WORKNOTE PR-2: 서버가 붙이는 거울 표시(record_role·record_ref, migration 20261210100000·20261214090000). 없는 DB(적용 전)면 이 두 칸부터 빼고 다시 읽는다.
 const FIELDS_MIRROR = FIELDS_BASE + ',record_role,record_ref';
 // NTP 노트 속성(migration 20261211080000): props_def(칸 세트)·table_view(표 설정). 적용 전이면 이 두 칸부터 빼고 다시 읽는다.
-const FIELDS_TRIES = [FIELDS_MIRROR + ',color,note_sort,props_def,table_view', FIELDS_BASE + ',color,note_sort,props_def,table_view', FIELDS_BASE + ',color,note_sort', FIELDS_BASE + ',color', FIELDS_BASE];
-const missingColumn = error => /(^|\D)400(\D|$)|42703|color|note_sort|props_def|table_view|record_role|record_ref/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`);
+// X2-2 노트 기록(migration 20261216184200): timeline_def(폴더 기록 켜기·아이콘 묶음). 적용 전이면 이 칸부터 빼고 다시 읽는다.
+const FIELDS_TRIES = [FIELDS_MIRROR + ',color,note_sort,props_def,table_view,timeline_def', FIELDS_MIRROR + ',color,note_sort,props_def,table_view', FIELDS_BASE + ',color,note_sort,props_def,table_view', FIELDS_BASE + ',color,note_sort', FIELDS_BASE + ',color', FIELDS_BASE];
+const missingColumn = error => /(^|\D)400(\D|$)|42703|color|note_sort|props_def|table_view|timeline_def|record_role|record_ref/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`);
 export async function readNoteFolders(rt = window.KPTURuntime) {
   try {
     let rows;
@@ -95,6 +96,12 @@ export async function setNoteFolderProps(id, def, rt = window.KPTURuntime) {
   const result = await rt.api('/rest/v1/rpc/app_note_folder_set_props_def', {method: 'POST', body: {p_id: id, p_def: def}, singleFlight: false});
   if (!result || result.ok !== true) throw new Error('속성 칸을 저장하지 못했어요.');
   return result.props_def ?? null;
+}
+// X2-2 노트 기록(요청 4187번, 설계 docs/design/note-timeline.md 4-2): 폴더 기록 켜기·아이콘 묶음(timeline_def, 객체 또는 null). 같은 주인 판정 서버 함수 하나로만 쓴다.
+export async function setNoteFolderTimeline(id, def, rt = window.KPTURuntime) {
+  const result = await rt.api('/rest/v1/rpc/app_note_folder_set_timeline_def', {method: 'POST', body: {p_id: id, p_def: def}, singleFlight: false});
+  if (!result || result.ok !== true) throw new Error('기록 설정을 저장하지 못했어요.');
+  return result.timeline_def ?? null;
 }
 // NTP-표(요청 3640번 ③, 설계 docs/design/note-properties.md 3-1): 폴더마다 [목록] 표 설정(table_view — 보일 속성 칸 cols·정렬 sort). 같은 주인 판정 서버 함수 하나로만 쓴다.
 export async function setNoteFolderTableView(id, view, rt = window.KPTURuntime) {
