@@ -1,4 +1,4 @@
-// ORGNOW ④ (요청 #4511): 조직 상세 맨 위 '지금' 문단 #wdNow의 유일한 renderer(한 칸 한 renderer, AGENTS.md 5절).
+// ORGNOW ④ (요청 4511): 조직 상세 맨 위 '지금' 문단 #wdNow의 유일한 renderer(한 칸 한 renderer, AGENTS.md 5절).
 // 설계 docs/design/org-now-summary.md 2-3~2-5절, 고른 안 docs/design/approved/org-now.md, 눌러 본 시안 docs/design/mockups/org-now/.
 // 순서(열 때 한 번에 최종 모양): 조직 상세가 읽는 값과 함께 저장된 문단 행을 읽어 와(readNowRow) 첫 그리기에 바로 그린다 →
 //   그 뒤 재료 지문을 계산해 저장된 것과 다르고 오늘 6번 안쪽이면 서버 AI(org_now)에 부탁 → 답이 오면 같은 자리에서 글만 바꾼다(머리 오른쪽 '정리 중' 자리는 늘 잡혀 있음).
@@ -15,7 +15,7 @@ import {
 const BRIEFS = '/rest/v1/app_org_key_people_briefs';
 const NOW_COLS = 'organization_id,now_text,now_parts,now_evidence,now_key,now_at,now_day,now_count';
 const enc = encodeURIComponent;
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;'}[c]));
 
 const WHY = {
   daily_limit: '오늘 정리할 수 있는 횟수를 다 썼어요. 저장된 문단은 그대로예요.',
