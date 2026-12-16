@@ -72,6 +72,7 @@ on:
       - 'tests/ui-audit-1030.test.mjs'
       - 'tests/chip-rows.test.mjs'
       - 'tests/wait-state.test.mjs'
+      - 'tests/screen-page-find.test.mjs'
       - 'tests/loader-preload.test.mjs'
       - 'tests/basket-first-load.test.mjs'
       - 'tests/part-styles.test.mjs'
@@ -489,6 +490,7 @@ on:
       - 'tests/ui-audit-1030.test.mjs'
       - 'tests/chip-rows.test.mjs'
       - 'tests/wait-state.test.mjs'
+      - 'tests/screen-page-find.test.mjs'
       - 'tests/loader-preload.test.mjs'
       - 'tests/basket-first-load.test.mjs'
       - 'tests/part-styles.test.mjs'
@@ -980,6 +982,8 @@ jobs:
         run: node --test tests/line-width-model.test.mjs
       - name: Check one shared loading/failed/empty part (UI-기다림표시통일)
         run: node --test tests/wait-state.test.mjs
+      - name: Check every menu screen keeps the top find box and the scope stays visible (요청 4512번)
+        run: node --test tests/screen-page-find.test.mjs
       - name: Check one shared upload time budget (UPLOAD-올리기안됨)
         run: node --test tests/upload-budget.test.mjs
       - name: Check picture recognition without a file type (UPLOAD-올리기안됨)
@@ -1161,6 +1165,9 @@ jobs:
       - name: Check forget upcoming group (FW111-4a 다가오는 것 · 업무 달력만 · 하루 전 아침 · 준비됨 표)
         run: node --test tests/forget-upcoming.test.mjs
 
+      - name: FORGETWORK ①-c 기다리는 것 순수 계산 (요청 4411)
+        run: node --test tests/forget-waiting-model.test.mjs
+
       - name: Check today-done work/personal split for the weekly report (drop personal lines, re-ask when lines change)
         run: node --test tests/work-scope-model.test.mjs
 
@@ -1175,6 +1182,9 @@ jobs:
 
       - name: Check home fold cell pairing (HOME-줄마다두칸 요청 3949 — two cells per row, odd last is full width)
         run: node --test tests/home-cells.test.mjs
+
+      - name: 날짜 타임라인 '그날 줄' 목록 모델 시험 (DAY-타임라인 요청 #4520 — 서버 줄 + Google 줄 시각순·칩 묶음·한 줄 요약)
+        run: node --test tests/day-timeline-model.test.mjs
 
       - name: Check repeat tracks model (HAB-홈 요청 4184 — due today n/m, streak, week counts, month grid, create form rules)
         run: node --test tests/repeat-model.test.mjs
@@ -1498,6 +1508,8 @@ jobs:
 
       - name: Check photo menu (PHOTO-사진메뉴 1차, newest-first list·day heads·calendar cover·multi star·delete undo·shared viewer, synthetic)
         run: node --test tests/photos-model.test.mjs
+      - name: Check old screenshot cleanup line (PHOTO-더하기 P1 요청 #4180 — 30일 지난 스크린샷, ★·앨범 빼기, synthetic)
+        run: node --test tests/photos-old-shots.test.mjs
       - name: Check photo zoom levels (PHOTO-연월보기, day→month→year steps·group months·representative photos, synthetic)
         run: node --test tests/photo-zoom-model.test.mjs
       - name: "Photo folder switches (PHOTO-폴더스위치: 폴더 줄 스위치·원드라이브 전체 보기·같은 이름 위치, synthetic)"

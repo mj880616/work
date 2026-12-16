@@ -149,6 +149,22 @@ export function parsePhotoView(v) {
 export const photoViewValue = ({filter = 'all', cols = null, sort = DEFAULT_SORT, burst = true} = {}) =>
   ({filter: validFilter(filter), ...(Number.isInteger(cols) ? {cols} : {}), ...(validSort(sort) !== DEFAULT_SORT ? {sort: validSort(sort)} : {}), ...(burst === false ? {burst: false} : {})});
 
+// PHOTO-더하기 P1 스크린샷 정리(요청 #4180, 고른 안 docs/design/approved/photo-more.md D①): 거르기 '스크린샷'일 때 격자 위 한 줄
+// '30일 지난 스크린샷 n장 [휴지통으로]'의 계산 한 곳. 찍은 날(item.day, 서울 날짜)이 오늘 − 30일보다 앞인 화면 캡처만.
+// ★ 표시·앨범에 든 사진은 세지도 옮기지도 않는다(keep(item) = true면 뺌, photo-more-features.md 3절 ②). 0장이면 줄 없음.
+export const OLD_SHOT_DAYS = 30;
+const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
+export function oldShotCutoff(today, days = OLD_SHOT_DAYS) {
+  if (!DAY_KEY.test(String(today || ''))) return '';
+  return new Date(Date.parse(`${today}T00:00:00Z`) - days * 86400000).toISOString().slice(0, 10);
+}
+export function oldShots(items, {today, keep = () => false, days = OLD_SHOT_DAYS} = {}) {
+  const cutoff = oldShotCutoff(today, days);
+  if (!cutoff) return [];
+  return (items || []).filter(it => it && it.screenshot === true && !it.video && DAY_KEY.test(String(it.day || '')) && it.day < cutoff && !keep(it));
+}
+export const oldShotsText = (count, days = OLD_SHOT_DAYS) => (count > 0 ? `${days}일 지난 스크린샷 ${count}장` : '');
+
 // PHOTO-연속묶기(요청 2026-11-26): 짧은 시간에 연달아 찍은 사진을 [사진] 목록에서 한 장 모양(대표 + 장수)으로 묶어 보는 계산 — 묶음은 이 한 곳에서만 계산한다(그리기는 photos.js paintBursts 하나).
 // 보기만 묶는다: 목록(items)·원본·색인·설명은 그대로이고, 크게 보기에서는 묶음 안 사진이 이어서 넘어간다.
 export const BURST_GAP_MS = 2 * 60 * 1000; // 바로 앞 사진과 이 시간(2분) 이내로 이어지면 같은 묶음(이어 달리기: 첫 장과 끝 장 사이가 더 길어도 된다)

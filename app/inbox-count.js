@@ -10,18 +10,20 @@ import {readBasket, visibleNotes} from './basket-data.js';
 export const unsortedUpdates = (notes, links, docs = []) => visibleNotes(notes || [], links || [], 'unclassified', docs || []).length;
 // 순수: 목록 재료 → 처리 전 줄 수. 업데이트를 모르면 null(표시를 내린다). family는 기능이 없거나 못 읽으면 null(0으로 셈).
 // FW111-4a: upcoming = '다가오는 것' 줄 수(forget-upcoming-model.mjs upcomingCount, 모르면 null → 0으로 셈).
-export function forgetOpenCount({family = null, updates, upcoming = null} = {}) {
+// FORGETWORK ①-c: waiting = '기다리는 것' 중 기다림이 끝난(지난) 줄 수(forget-waiting-model.mjs waitingLateCount, 모르면 null → 0으로 셈). 아직인 줄은 세지 않는다.
+export function forgetOpenCount({family = null, updates, upcoming = null, waiting = null} = {}) {
   if (!Number.isInteger(updates) || updates < 0) return null;
-  return (Array.isArray(family) ? family.length : 0) + updates + (Number.isInteger(upcoming) && upcoming > 0 ? upcoming : 0);
+  const n = v => (Number.isInteger(v) && v > 0 ? v : 0);
+  return (Array.isArray(family) ? family.length : 0) + updates + n(upcoming) + n(waiting);
 }
 // 홈이 세는 재료 중 잊지 말기 업데이트 줄 읽기. PERF-첫로딩 요청 합치기(S48-59): 홈이 업무일지의 같은 읽기와 함께 시작하므로
 // runtime single flight가 같은 주소를 한 번만 보낸다.
 export const readInboxParts = (rt = window.KPTURuntime) => readBasket(rt);
 // 업데이트 읽기(parts) + 가족 줄로 forgetOpenCount. 읽기가 실패하면 null.
 // parts: readInboxParts로 미리 시작한 읽기.
-export async function readForgetCount(rt = window.KPTURuntime, {parts = null, family = null, upcoming = null} = {}) {
+export async function readForgetCount(rt = window.KPTURuntime, {parts = null, family = null, upcoming = null, waiting = null} = {}) {
   try {
     const basket = await (parts || readInboxParts(rt));
-    return forgetOpenCount({family, updates: unsortedUpdates(basket.notes, basket.links, basket.docs), upcoming});
+    return forgetOpenCount({family, updates: unsortedUpdates(basket.notes, basket.links, basket.docs), upcoming, waiting});
   } catch { return null; }
 }
