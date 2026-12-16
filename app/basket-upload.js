@@ -365,8 +365,10 @@ export const fileTitle = name => [...String(name || '').replace(/[\r\n]+/g, ' ')
 // UPD-그림붙여넣기: pasteTarget (the input where the cursor is, or the box around it) takes Ctrl+V pictures into the same add() as the clip and the drop.
 // existing: true = 같은 자료 안내에 [있는 자료 붙이기]를 둔다(DUP1 — 글을 먼저 저장하고 그 id로 첨부를 보내는 노트 쓰기 창만). 고르면 그 줄은 '있는 자료'로 남고
 //   저장 때 다시 올리지 않고 붙는다(uploadBatch → attachExisting).
-export function mountBasketPicker(host, {id, filesHost, dropTarget, pasteTarget = null, getBatch, isBusy, isActive = () => true, onChange = () => {}, onError, existing = false}) {
+export function mountBasketPicker(host, {id, filesHost, dropTarget, pasteTarget = null, getBatch, isBusy, isActive = () => true, onChange = () => {}, onError, existing = false, iconOnly = false}) {
   host.classList.add('basket-clip-picker');
+  // 아이콘만(글자 '첨부' 없이 44px 칸 안 📎 + 숫자 배지): 입력 줄·수정 칸처럼 칸 옆에 놓는 곳. 글자를 숨기는 규칙은 basket-picker.css 한 곳.
+  if (iconOnly) host.dataset.iconOnly = '';
   host.innerHTML = `<input id="${id}" class="library-file-input" type="file" multiple tabindex="-1" aria-hidden="true"><button type="button" class="basket-clip" data-basket-clip aria-label="파일 첨부" aria-controls="${id}"><svg class="basket-clip-icon" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" focusable="false"><path d="M13.2 7.6 8.1 12.7a3.3 3.3 0 0 1-4.7-4.7l5.4-5.4a2.2 2.2 0 0 1 3.1 3.1L6.6 11a1.1 1.1 0 0 1-1.6-1.6l4.8-4.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="basket-clip-label">첨부</span><span class="basket-clip-count" data-basket-count aria-hidden="true" hidden></span></button>`;
   filesHost.classList.add('basket-file-selection');
   filesHost.innerHTML = `<small class="basket-file-hint" data-basket-hint hidden>파일당 100MiB까지</small><div data-basket-progress hidden></div><div class="library-selected-files" data-basket-files aria-live="polite"></div>`;

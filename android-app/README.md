@@ -98,6 +98,34 @@
 - 앱 안 녹음(사업 보고 [녹음], 녹음 앞쪽 서비스·알림줄, 홈 위젯 [녹음] 칸, 웹과의 `rec:` 다리·`__rec` 가로채기, 마이크·앞쪽 서비스(마이크) 권한)은 0.5.41에서 없앴다. 녹음은 앱 밖(폰 녹음 앱 등)에서만 한다.
 - 이미 서버에 올라간 녹음·받아쓴 글·회의 기록은 그대로다(서버 쪽은 바꾸지 않음). 옛 판이 앱 전용 공간(`noBackupFilesDir/rec/`)에 남긴 못 올린 조각은 지우지 않고 그대로 두며(앱을 지우면 함께 사라짐), 옛 '녹음' 알림 종류만 폰 설정에서 지운다.
 
+## 줄 손잡이 자리를 뒤로가기 제스처에서 빼기 (0.5.52, EDGRIP2 — 요청 #4326)
+
+- 노트 편집기 줄 손잡이(폰 화면 양쪽 끝)를 누르려다 안드로이드 뒤로가기 제스처(가장자리 밀기)가 먼저 걸리지 않게, 웹2 화면이 알려 주는 손잡이 사각형을 `View.setSystemGestureExclusionRects`(API 29)로 시스템 제스처에서 뺀다(`GestureRules`, 다리 `gesture:l,t,r,b;…`·`gesture:clear`, CSS px).
+- 앱이 한 번 더 거른다: 사각형 24개까지, 화면 양쪽 끝 80dp 안쪽에 닿는 것만, 폭 64dp까지, 한쪽 가장자리 세로 합 200dp까지(시스템 한도 — 넘으면 시스템이 무시하므로 위쪽부터 채운다). 새 화면을 열 때(`onPageStarted`) 비운다.
+- 웹 브라우저(앱이 아닌 곳)는 시스템 제스처를 막을 수 없다. 웹 쪽은 `KPTUAndroid` 사용자 에이전트가 있을 때만 알린다(`app/app-gesture.js`).
+- 권한·네트워크·저장 변경 없음.
+
+## 저장소를 옮겨도 앱 새 판 계속 받기 (0.5.55, ORGMOVE1B — 사용자 결정 2026-12-15 '옮기자')
+
+- 저장소가 `mj880616/work` → `workonplus/work`로 옮겨진다. 옮기기 **전에** 이 판을 내놓아, 옮긴 뒤에도 앱이 스스로 새 판을 받게 한다.
+- 새 판 확인(`UpdateCheck`): 새 주인 목록(`UpdateRules.RELEASES_URL_NEW`)을 먼저 묻고, 답이 **404일 때만** 옛 주인 목록을 한 번 더 묻는다(`UpdateRules.releasesNext`). 넘김은 따라가지 않는다(`instanceFollowRedirects = false`). 옮기기 전엔 새 주소 404 → 옛 주소, 옮긴 뒤엔 새 주소에서 바로 끝난다. 403·500 같은 다른 실패는 옛 주소로 가지 않는다.
+- 받기 신뢰 검사(`ShellRules.isTrustedApk`): 정확히 두 접두어(`github.com/workonplus/work/releases/download/phone-app-v`, `github.com/mj880616/work/releases/download/phone-app-v`)만. 비슷한 이름·다른 주인·다른 저장소는 거절(JVM 시험 `ShellRulesTest`·`UpdateRulesTest`).
+- 앱 안 주소(`INTERNAL_HOSTS`)에 `workonplus.github.io`를 `mj880616.github.io`와 같은 짝으로 더했다(웹 쪽 허용 출처와 같음).
+- 권한·저장 변경 없음.
+
+## 잠깐 다른 앱에 다녀와도 앱 새 판 설치로 닫히지 않기 (0.5.54, UPDKEEP — 사용자 결정 2026-12-15)
+
+- 받아 둔 앱 새 판(APK)은 앱이 뒤에 **30분**(전에는 10분) 머문 뒤에야 설치한다(`UpdateRules.BACKGROUND_DELAY_MIN`, JVM 시험 `UpdateRulesTest`). 웹 화면이 새 판으로 저절로 바뀌는 기준(`app/version-notice.js` `AWAY_SWAP_MS`, 30분 이상 떠났다 돌아왔을 때만)과 같다. [지금 업데이트]는 그대로 바로 설치.
+- 권한·네트워크·저장 변경 없음.
+
+## 사진 선택기로 고르고 폰 사진 번호만 돌려주기 (0.5.53, PHOTOPICK — 요청 #4379 ②)
+
+- 웹 파일 고르기(`input file`)로 받은 사진은 웹이 폰 사진첩 최근 사진을 이름·크기로 훑어 같은 사진을 찾아야 했다(옛 사진은 못 찾아 서버에 다시 올림). 이제 웹이 `photos:pick:{"max":n,"video":bool}`(max 1~30)을 보내면 앱이 안드로이드 사진 선택기(`ActivityResultContracts.PickMultipleVisualMedia`)를 열고, 고른 사진을 사진첩(사진 메뉴 '폰 사진'과 같은 목록)에서 찾아 `photos:picked:{"ok","items":[사진 메뉴 목록 한 장과 같은 모양],"missing":n,"cancel"?,"error"}`로 돌려준다.
+- `items[].id`는 사진 메뉴 `page`의 번호와 같은 체계(MediaStore 번호)라 웹은 기존 폰 사진 칸(`__phone` 가로채기)으로 미리보기를 그린다. 사진 바이트는 웹·서버로 보내지 않는다. 사진첩에서 못 찾은 사진(접근 허용이 '고른 사진만'인데 그 밖, 클라우드 사진)은 `missing` 개수로만 알린다. 고르지 않고 닫으면 `cancel:true`.
+- 찾는 순서(`PhotoPickRules.match`, JVM 시험 `PhotoPickTest`): 선택기 주소의 번호(이름·크기가 맞을 때) → 이름·크기 → 이름 + 찍은 시각 → 크기 + 찍은 시각. 주소로는 이름·크기·찍은 시각만 읽는다.
+- `error`: `none`(사진 접근 허용 없음 — 웹은 예전 파일 고르기 길로) · `busy`(이미 고르는 중) · `bad`(요청 모양) · `failed`. 상태 글에 `"pick":true`를 더해 웹이 이 기능을 아는 앱인지 안다(0.5.52 이하는 없음 → 웹은 예전 길).
+- 새 권한 없음(선택기는 고른 사진만 잠깐 읽게 해 준다). 플레이 판은 '폰 사진'이 없어 이 기능도 없다(`off`).
+
 ## 뒤에서 올리기 (APP-뒤에서올리기 1단계, 다음 판)
 
 - 웹 화면이 고른 사진·파일을 앱에 넘기면 앱이 뒤에서 끝까지 올린다(다른 앱으로 가도·앱을 닫아도·인터넷이 잠깐 끊겨도). 1단계 대상은 사업 보고 사진·회의자료(`kinds`의 `meeting`). 설계·보안 근거는 `docs/design/phone-widget-auth.md` 16절.
@@ -138,6 +166,7 @@
 | `app/src/main/java/kr/or/kptu/work/ActionWidgets.kt` | 빠른 쓰기·한 칸 위젯 그리기, 한 칸 기능 고르기 창, [사진] 고르기·카메라 |
 | `app/src/main/java/kr/or/kptu/work/MiniJson.kt` | 응답 JSON 읽기(JVM 시험용, org.json 대신) |
 | `app/src/main/java/kr/or/kptu/work/PhoneMediaRules.kt`, `PhoneMedia.kt` | 사진 메뉴 폰 사진(주소·열쇠·권한·정렬·쪽·JSON 규칙은 JVM 시험 대상, MediaStore 읽기·그림·폰 휴지통) |
+| `app/src/main/java/kr/or/kptu/work/PhotoPickRules.kt` | 사진 선택기로 고른 사진 → 사진첩 번호 찾기·다리 답 모양(JVM 시험 `PhotoPickTest`, 0.5.53) |
 | `app/src/test/…/ShellRulesTest.kt` | 규칙 단위 시험 |
 | `app/src/test/…/UpdateRulesTest.kt` | 앱 스스로 업데이트 단위 시험(허용 주소·넘김·크기·서명 비교·실패 시 브라우저 길·토큰 없음) |
 | `app/src/test/…/Widget*Test.kt`, `MiniJsonTest.kt` | 위젯 단위 시험(Origin 전송, 표시·저장 순서·실패 종류·주소 목록·로그 없음) |

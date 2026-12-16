@@ -42,35 +42,18 @@
 #appView #homeView .journal-day h3:focus{ outline:none; }
 #appView #homeView .journal-line{ display:flex; flex-direction:column; gap:4px; margin:0; }
 #appView #homeView .journal-line label{ color:var(--kptu-muted); font-size:var(--ds-text-meta); }
-#appView #homeView .journal-line-row{ display:flex; align-items:flex-end; gap:8px; }
 #appView #homeView .journal-line textarea{ flex:1; box-sizing:border-box; min-width:0; min-height:var(--ds-control-height); margin:0; resize:none; font-size:var(--ds-text-read); line-height:1.5; color:var(--kptu-ink); }
 #appView #homeView .journal-line textarea[aria-invalid="true"]{ border-color:var(--kptu-danger); }
-#appView #homeView .journal-line-row button{ flex:0 0 auto; min-height:var(--ds-control-height); }
-#appView #homeView .journal-line-meta{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; }
-#appView #homeView .journal-line-meta small{ color:var(--kptu-muted); font-size:var(--ds-text-meta); font-variant-numeric:tabular-nums; }
-#appView #homeView .journal-line-meta small.over{ color:var(--kptu-danger); }
+/* HOMEFOLD3(요청 #4346): 입력칸 아래 끝은 옆 [저장] 바탕 끝과 같은 선으로 보여야 한다. 배율이 소수(PC 125%·140%)이면 1px 테두리(1.25·1.4 화면점)가
+   줄 높이 위치에 따라 화면 두 줄에 걸쳐 흐리게 그려지고, 같은 배치인데도 칸 아래 선이 단추 끝보다 0.2점쯤 달라 보이는 자리가 생긴다(홈 줄이 내려앉은 위치에 따라).
+   아래 테두리만 2px(화면점 2 이상)로 해 어느 위치에서도 온전히 칠해진 줄이 하나 있게 한다. 칸·단추 높이·위치는 그대로(칸은 border-box). */
+#appView #homeView .journal-line textarea{ border-bottom-width:2px; }
 #appView #homeView .journal-line-status{ margin:0; font-size:var(--ds-text-row); }
 #appView #homeView .journal-line-status:empty{ display:none; }
 /* JOURNAL-오늘한줄초안: 저장 전 AI 초안은 흐린 글씨(고치기 시작하면 보통 글씨). 안내는 글자 수 옆 작은 한 줄. */
 #appView #homeView textarea.is-ai-draft{ color:var(--kptu-muted); font-style:italic; }
-#appView #homeView .journal-line-meta small.journal-ai-note[hidden]{ display:none; }
-/* JOURNAL-오늘한줄목록: 저장한 줄은 입력칸 바로 아래 목록(저장한 순서, 오래된 것 위). 줄을 누르면 그 자리에서 고치기 칸 + [저장][취소][삭제]. */
-#appView #homeView .journal-lines{ display:flex; flex-direction:column; gap:4px; margin:0; padding:0; list-style:none; }
-#appView #homeView .journal-line-item{ margin:0; }
-#appView #homeView .journal-line-text{ box-sizing:border-box; display:block; width:100%; min-height:var(--kptu-touch-target,44px); margin:0; padding:10px 12px;
-  text-align:left; white-space:normal; overflow-wrap:anywhere; font:inherit; font-size:var(--ds-text-read); line-height:1.5; color:var(--kptu-ink);
-  background:var(--ds-kind-journal-soft); border:var(--ds-line-width) solid transparent; border-left:3px solid var(--ds-kind-journal-ink); border-radius:var(--ds-radius-control); box-shadow:none; cursor:pointer; }
-#appView #homeView .journal-line-text:disabled{ cursor:default; opacity:1; }
-#appView #homeView .journal-line-text:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:2px; }
-@media(hover:hover){ #appView #homeView .journal-line-text:not(:disabled):hover{ border-color:var(--ds-kind-journal-ink); } }
-#appView #homeView .journal-line-item[data-editing]{ display:flex; flex-direction:column; gap:6px; padding:8px; border:var(--ds-line-width) solid var(--ds-kind-journal-ink); border-radius:var(--ds-radius-control); }
-#appView #homeView .journal-line-item textarea{ box-sizing:border-box; width:100%; min-height:var(--ds-control-height); margin:0; resize:none; font-size:var(--ds-text-read); line-height:1.5; color:var(--kptu-ink); }
-#appView #homeView .journal-line-item textarea[aria-invalid="true"]{ border-color:var(--kptu-danger); }
-#appView #homeView .journal-edit-meta{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; }
-#appView #homeView .journal-edit-meta small{ color:var(--kptu-muted); font-size:var(--ds-text-meta); font-variant-numeric:tabular-nums; }
-#appView #homeView .journal-edit-meta small.over{ color:var(--kptu-danger); }
+#appView #homeView .ds-iline-left small.journal-ai-note[hidden]{ display:none; }
 #appView #homeView .journal-edit-actions{ gap:6px; margin-top:0; }
-#appView #homeView .journal-edit-actions .journal-delete{ color:var(--kptu-danger); border-color:var(--kptu-danger); background:var(--kptu-surface); }
 #appView #homeView .journal-materials{ display:flex; flex-direction:column; gap:10px; }
 #appView #homeView .journal-group{ display:flex; flex-direction:column; gap:4px; padding-top:10px; border-top:var(--ds-line-width) solid var(--ds-line); }
 #appView #homeView .journal-group h4{ margin:0; font-size:var(--ds-text-row); font-weight:var(--ds-weight-medium); }
@@ -86,29 +69,16 @@
 /* JOURNAL-하루개편: 재료 칸은 위에서부터 주간보고 재료(한 상자) → 그 밖의 기록(접힘). 예전 2칸 격자는 할 일/한 일과 주간보고 재료 안쪽으로 옮겼다. */
 /* JOURNAL-주간보고허브 1단계: 빈 묶음은 상자 대신 맨 아래 한 줄("기록 없는 묶음: …"). 2칸 줄에서는 두 칸을 다 쓴다. */
 #appView #homeView .journal-empty{ grid-column:1/-1; padding-top:8px; border-top:var(--ds-line-width) solid var(--ds-line); }
-/* WEEKLY-화면정돈 ⑤(명진 11/28): 줄마다 [수정][삭제]는 줄 끝 ⋯ 하나(공용 row-more) 안 — 폰·PC 같은 자리, 늘 보인다. 줄을 눌러도 고친다. */
-#appView #homeView .journal-line-item > .row-more{ flex:0 0 auto; margin-left:auto; }
 /* JOURNAL-일지카드정리(시안 확정, UI-일지폰정리로 폰도 같게): 제목 5개('오늘 한 줄'·일정·끝낸 할 일·조직 소식·회의·행사 결과 등)는
    같은 크기(15px) 굵게, 내용은 모두 14px. 저장한 한 줄은 초록 바탕·왼쪽 막대 없는 점 목록. 줄을 누르거나 줄 끝 ⋯ [수정]으로 고친다.
    아래 4칸 2열은 761px부터(위). */
 #appView #homeView .journal-line label.journal-heading,
-#appView #homeView :is(.journal-group,.journal-done-day) > h4.journal-heading,#appView #homeView .journal-group h4.journal-heading{ margin:0; font-size:var(--ds-text-read); font-weight:700; line-height:1.4; color:var(--kptu-ink); }
+#appView #homeView :is(.journal-group,.journal-done-day) > h4.journal-heading,#appView #homeView :is(.journal-group,.journal-done-day) h4.journal-heading{ margin:0; font-size:var(--ds-text-read); font-weight:700; line-height:1.4; color:var(--kptu-ink); }
 #appView #homeView .journal-line textarea,
-#appView #homeView .journal-line-item textarea,
 #appView #homeView .journal-group ul,
 #appView #homeView .journal-org-name,
 #appView #homeView .journal-muted,
 #appView #homeView .journal-line-status{ font-size:var(--kptu-text-body); }
-#appView #homeView .journal-lines{ gap:2px; }
-#appView #homeView .journal-line-item:not([data-editing]){ display:flex; align-items:center; gap:8px; min-height:32px; }
-#appView #homeView .journal-line-item:not([data-editing])::before{ content:"•"; flex:0 0 auto; width:10px; color:var(--kptu-ink); }
-#appView #homeView .journal-line-text{ flex:1 1 auto; width:auto; min-height:0; padding:4px 0; font-size:var(--kptu-text-body);
-  background:transparent; border:0; border-radius:0; }
-@media(hover:hover){ #appView #homeView .journal-line-text:not(:disabled):hover{ text-decoration:underline; } }
-@media(min-width:761px){
-  #appView #homeView .journal-line-text{ flex:0 1 auto; padding:2px 0; }
-}
-@media(min-width:761px) and (hover:hover){ #appView #homeView .journal-line-text:not(:disabled):hover{ border-color:transparent; text-decoration:underline; } }
 /* 폰: 전환 줄(아래 탭 위 한 줄)에 마지막 재료가 가리지 않게 아래 여백. [+]는 없다. */
 @media(max-width:760px){
   #appView #homeView.view-panel{ padding-bottom:calc(var(--kptu-switch-dock,0px) + 22px + env(safe-area-inset-bottom))!important; }
@@ -359,7 +329,7 @@
 #appView #homeView .journal-exec-table thead th:nth-child(3){ width:var(--wk-w-exec-who,24%); }
 #appView #homeView .journal-exec-table thead th:nth-child(4){ width:76px; }
 #appView #homeView .journal-exec-tools{ text-align:right; }
-#appView #homeView .journal-exec-carried{ display:inline-block; margin-left:2px; padding:0 5px; border-radius:var(--ds-chip-radius); background:var(--kptu-surface-subtle); color:var(--kptu-muted); font-size:var(--ds-text-meta); line-height:1.6; white-space:nowrap; vertical-align:baseline; }
+#appView #homeView .journal-exec-carried{ display:inline-block; margin-left:2px; padding:0 5px; border-radius:var(--ds-mark-radius); background:var(--kptu-surface-subtle); color:var(--kptu-muted); font-size:var(--ds-text-meta); line-height:1.6; white-space:nowrap; vertical-align:baseline; }
 #appView #homeView .journal-exec-form{ display:flex; flex-wrap:wrap; gap:6px 8px; align-items:flex-end; }
 #appView #homeView .journal-exec-field{ display:flex; flex-direction:column; gap:2px; min-width:0; flex:1 1 140px; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #appView #homeView .journal-exec-field :is(input, textarea){ box-sizing:border-box; width:100%; min-height:var(--ds-compact-height); font-size:var(--ds-text-row); color:var(--kptu-ink); }
@@ -434,7 +404,7 @@
   #appView #homeView .journal-weekly-table th,
   #appView #homeView .journal-weekly-table td{ border:0; padding:2px 0; }
   #appView #homeView .journal-weekly-area{ font-size:var(--ds-text-row); }
-  #appView #homeView .journal-weekly-table .journal-weekend-day{ display:table; padding:0 6px; border-radius:var(--ds-chip-radius); }
+  #appView #homeView .journal-weekly-table .journal-weekend-day{ display:table; padding:0 6px; border-radius:var(--ds-mark-radius); }
   #appView #homeView .journal-weekly-task{ font-weight:var(--ds-weight-medium); color:var(--kptu-muted); }
   #appView #homeView .journal-weekly-day{ min-width:0; }
   #appView #homeView .journal-exec-tools{ text-align:left; }
@@ -520,7 +490,7 @@
 #appView #homeView .journal-org-raw > summary::-webkit-details-marker{ display:none; }
 /* WEEKLY-자료요약 화면 ①: [주간 정리] 자료 줄 — 작은 '자료' 꼬리표(요청 표 '지난주에서'와 같은 모양), 누르면 자료실이 열리는 글(글자 버튼, 테두리 없음),
    작은 표시('비슷한 기록 있음'·'같은 파일 N번'). 접힘은 조직 '원문' 접힘(.journal-org-raw)을 그대로 쓴다. 새 크기 값 없음(UI-버튼기준, 토큰만). */
-#appView #homeView .journal-file-tag{ display:inline-block; padding:0 5px; border-radius:var(--ds-chip-radius); background:var(--kptu-surface-subtle); color:var(--kptu-muted); font-size:var(--ds-text-meta); line-height:1.6; white-space:nowrap; vertical-align:baseline; }
+#appView #homeView .journal-file-tag{ display:inline-block; padding:0 5px; border-radius:var(--ds-mark-radius); background:var(--kptu-surface-subtle); color:var(--kptu-muted); font-size:var(--ds-text-meta); line-height:1.6; white-space:nowrap; vertical-align:baseline; }
 #appView #homeView .journal-file-open{ display:inline; margin:0; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; overflow-wrap:anywhere; }
 #appView #homeView .journal-file-open:hover{ text-decoration:underline; }
 #appView #homeView .journal-file-open:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:2px; }
@@ -597,6 +567,14 @@
   #appView #homeView .journal-head .journal-find svg{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
   #appView #homeView .journal-head .journal-find:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:-2px; }
 }
+/* REC-말로남기기(요청 4213, 사용자 2026-12-12 "wo+ 홈화면에도"): 머리 줄 [말] 작은 마이크 단추 — 찾기 돋보기와 같은 흐린 아이콘, 큰 단추 아님.
+   받아쓰기가 되는 곳에만 단추가 있다(journal.js가 처음 그릴 때 정함). 폰 틀은 돋보기 바로 앞, PC 틀은 머리 줄 끝. 주간 보고 쪽에서는 그리지 않는다. */
+#appView #homeView .journal-head .journal-voice{ position:relative; display:inline-flex; align-items:center; justify-content:center; flex:none; width:var(--ds-compact-height); height:var(--ds-compact-height); min-height:var(--ds-compact-height); padding:0; border:0; border-radius:var(--kptu-radius-sm); background:transparent; color:var(--kptu-muted); cursor:pointer; }
+#appView #homeView .journal-head .journal-voice::after{ content:""; position:absolute; inset:-6px; }
+#appView #homeView .journal-head .journal-voice svg{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+#appView #homeView .journal-head .journal-voice:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:-2px; }
+#appView #homeView .journal[data-journal-mode="week"] .journal-head .journal-voice{ display:none; }
+@media(max-width:760px){ #appView #homeView .journal-head .journal-voice{ order:-1; } }
 /* [그날 일정 | 할 일] 두 칸(PC 좌우, 폰 위아래) → 오늘 한 일(오늘 한 줄 + 끝낸 할 일) → 주간보고 재료·그 밖의 기록. */
 #appView #homeView .journal-top-cols{ display:grid; grid-template-columns:minmax(0,1fr); gap:12px 16px; }
 @media(min-width:761px){ #appView #homeView .journal-top-cols{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
@@ -612,7 +590,6 @@
 #appView #homeView .journal-head-name{ display:inline-flex; align-items:baseline; gap:4px; min-width:0; }
 #appView #homeView .journal-head-count{ font-weight:var(--ds-weight-regular,400); color:var(--kptu-muted); }
 #appView #homeView .journal-done-day{ display:flex; flex-direction:column; gap:6px; padding-top:10px; border-top:var(--ds-line-width) solid var(--ds-line); }
-#appView #homeView .journal-done-day > h4{ margin:0; }
 #appView #homeView .journal-done-col:empty{ display:none; }
 /* D-day 주요 일정(그날 일정 칸 맨 위, 오늘만): 작은 테두리 칩 한 줄, 3일 안은 진한 테두리. */
 #appView #homeView .journal-dday{ display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin:6px 0 2px; }
@@ -863,30 +840,30 @@
    PC는 1200~)에서 [하루] 카드를 5:5 두 단으로 — 왼쪽 [그날 일정 · 할 일], 오른쪽 [오늘 한 일 · 읽을 글·사진 · 소식], '다가오는 일' 줄은 두 단 폭 전체 한 줄.
    두 단은 같이 내린다(스크롤 칸 하나). 입력 줄(home-quick)은 카드 밖이라 그대로 날짜 줄 아래 전체 폭. 폰(600 미만)·PC(1200~)는 아래 묶음 두 개가 없는 것과 같아 그대로다.
    .journal-top-cols·.journal-schedule은 display:contents로 접어 날짜 줄·일정 묶음·할 일·오른쪽 묶음이 .journal-day 격자의 칸이 된다(DOM 순서는 그대로 → 키보드 순서 그대로).
-   행 셋: ① 다가오는 일(없으면 0) ② 일정 ③ 할 일(1fr) — 오른쪽 '오늘 한 일'이 ②~③ 두 행에 걸치고, 남는 높이는 ③이 받아 왼쪽 칸 사이가 벌어지지 않는다.
-   (FHM1: ④ 사진·읽을 글 | 재료, ⑤ 잊지 말기 — 아래 규칙.) */
+   (HOME-줄마다두칸, 요청 #3949 재발: 칸마다 자리를 정하던 옛 규칙은 '오늘 사진'·'읽을 만한 글'이 더해지며 왼쪽만 길어지고 오른쪽이 크게 비었다.)
+   지금 규칙: 보이는 칸(home-cells.mjs HOME_CELLS)을 읽는 순서대로 두 칸씩 한 줄에 짝짓고(data-cell-col 1·2), 짝 없는 마지막 칸은 두 칸 폭 한 줄(solo).
+   줄 높이는 두 칸 중 높은 쪽에 맞추고(stretch), 가운데 세로줄은 오른쪽 칸 왼쪽 선이다. 칸이 더해지거나 빠져도 이 CSS는 그대로다.
+   '다가오는 일'(맨 위)·'다시 볼 밑줄'·'잊지 말기'(맨 아래)는 두 칸 폭 전체 한 줄. */
 #appView #homeView .journal-schedule-body,
 #appView #homeView .journal-day-right{ display:contents; }
 @media (min-width:600px) and (max-width:1199px){
-  #appView #homeView .journal-day{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto auto 1fr auto auto auto; gap:0; align-items:start; }
+  #appView #homeView .journal-day{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:auto; gap:var(--kptu-space-3) 0; align-items:stretch; }
   #appView #homeView .journal-top-cols,
-  #appView #homeView .journal-schedule{ display:contents; }
-  #appView #homeView .journal-schedule > .journal-dday{ grid-column:1 / -1; grid-row:1; margin:0 0 12px; }
-  #appView #homeView .journal-schedule-body{ display:flex; flex-direction:column; gap:2px; grid-column:1; grid-row:2; min-width:0; padding-right:16px; }
-  #appView #homeView .journal-top-cols > .journal-tasks{ grid-column:1; grid-row:3; min-width:0; margin-top:12px; padding:0 16px 0 0; border-left:0; }
+  #appView #homeView .journal-schedule,
+  #appView #homeView .journal-day-right,
+  #appView #homeView .journal-day-right > .journal-fill:not([hidden]){ display:contents; }
+  #appView #homeView .journal-schedule > .journal-dday{ grid-column:1 / -1; grid-row:1; margin:0; }
+  /* 칸 자리: 짝(1·2) 또는 solo. 보이지 않는 칸은 자리를 만들지 않는다(data-cell-col 없음 → 아래 규칙 밖, 자기도 안 보임). */
+  #appView #homeView .journal-day [data-cell-col]{ min-width:0; margin:0; border-top:0; align-self:stretch; }
+  #appView #homeView .journal-day [data-cell-col="1"]{ grid-column:1; padding:0 var(--kptu-space-4) 0 0; border-left:0; }
+  #appView #homeView .journal-day [data-cell-col="2"]{ grid-column:2; padding:0 0 0 var(--kptu-space-4); border-left:var(--ds-line-width) solid var(--ds-line); }
+  #appView #homeView .journal-day [data-cell-col="solo"]{ grid-column:1 / -1; padding:0; border-left:0; }
+  #appView #homeView .journal-schedule-body[data-cell-col]{ display:flex; flex-direction:column; gap:2px; }
   #appView #homeView .journal-top-cols > .journal-tasks > .journal-task-col{ border-top:0; padding-top:0; }
-  /* FHM1(요청 #3949, 시안 docs/design/mockups/home-fold-forget-place.html 'B'): 오른쪽 묶음도 접고(display:contents) 칸마다 자리를 정한다 —
-     ②~③ [일정·할 일 | 오늘 한 일], ④ [그날 사진·읽을 글 | 주간 보고 재료], ⑤ 잊지 말기 두 칸 폭 한 줄. 줄마다 높이를 맞춰 한쪽만 길게 비지 않는다.
-     DOM 순서(일정 → 할 일 → 오늘 한 일 → 사진·읽을 글 → 재료 → 잊지 말기) = 보이는 순서 = 키보드 순서.
-     칸 자리는 내용 유무와 상관없이 고정(늦게 오는 칸이 자리를 바꾸는 깜박임 없음). */
-  #appView #homeView .journal-day-right > .journal-done-day{ grid-column:2; grid-row:2 / 4; align-self:stretch; min-width:0; padding:0 0 0 var(--kptu-space-4); border-top:0; border-left:var(--ds-line-width) solid var(--ds-line); }
-  #appView #homeView .journal-day-right > .journal-fill{ grid-column:1; grid-row:4; min-width:0; margin-top:var(--kptu-space-3); padding-right:var(--kptu-space-4); }
-  #appView #homeView .journal-day-right > .journal-materials{ grid-column:2; grid-row:4; align-self:stretch; min-width:0; margin-top:var(--kptu-space-3); padding-left:var(--kptu-space-4); border-left:var(--ds-line-width) solid var(--ds-line); }
   #appView #homeView .journal-day-right > .journal-materials:empty{ display:none; }
-  /* 잊지 말기 입구(NAV-잊지말기홈맨아래 '홈 내용 맨 아래'): 자리를 정하지 않으면 빈 첫 줄(다가오는 일이 없는 날)로 들어가 카드 맨 위 왼쪽 반쪽에 빈 띠·가로선과 함께 떴다. */
-  #appView #homeView .journal-forget-end-slot{ grid-column:1 / -1; grid-row:6; }
-  /* READ-밑줄다시보기: '다시 볼 밑줄'은 잊지 말기 입구 바로 위 두 칸 폭 한 줄(잊지 말기 입구는 홈 맨 아래 그대로 — NAV-잊지말기홈맨아래). */
-  #appView #homeView .journal-resurface{ grid-column:1 / -1; grid-row:5; }
+  /* 두 칸 폭 한 줄: 다시 볼 밑줄 → 잊지 말기(홈 내용 맨 아래, NAV-잊지말기홈맨아래). 자리를 정하지 않으면 빈 첫 줄로 올라가 맨 위에 빈 띠가 생겼다(FHM1). */
+  #appView #homeView .journal-resurface,
+  #appView #homeView .journal-forget-end-slot{ grid-column:1 / -1; }
 }
 /* WEEKLY-주간정리다듬기 ④: ⋯ [배운 것 보기]로 여는 맨 아래 '배운 것'(주간보고 기억·규칙·환류) — 머리 줄 = 제목 + 작은 [닫기]. */
 #appView #homeView .journal-weekly-learned-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin:12px 0 4px; }
@@ -1008,26 +985,50 @@
   #appView #homeView .journal[data-journal-mode="week"] .journal-head [data-journal-today]{ order:4; flex:none; height:var(--ds-compact-height-sm); min-height:0; margin-left:var(--kptu-space-1); padding:0 calc(var(--ds-seg-inset) * 2); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); }
 }
 
-/* HAB-홈(요청 4184, 시안 docs/design/mockups/repeat-tracks.html ①②④): [하루] 카드 위 '꾸준히' 한 줄(home-repeat.js).
+/* HAB-홈(요청 4184, 시안 docs/design/mockups/repeat-tracks.html ①②④): [하루] 카드 위 '습관' 한 줄(home-repeat.js).
    줄 높이는 [하루]를 그릴 때부터 고정(--ds-compact-height) — 목록이 늦게 와도 아래 카드가 밀리지 않는다. 칩은 공용 칩(button.ds-chip), 넘치면 가로 밀기.
    했음 칩은 공용 선택 표시 색(aria-pressed). 큰 단추·카드 없음, 글자는 --ds-text-meta. */
 #appView #homeView .journal-repeat{ margin:0 0 var(--ds-gap-pane); padding:2px var(--ds-row-pad-x,10px); background:var(--kptu-surface); border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-box); }
 #appView #homeView .journal-repeat[hidden]{ display:none; }
 #appView #homeView .hrp-line{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); min-height:var(--ds-compact-height); min-width:0; }
 #appView #homeView .hrp-head{ flex:none; font-size:var(--ds-text-meta); font-weight:var(--ds-weight-medium); color:var(--ds-kind-journal-ink,var(--kptu-primary-ink)); }
-#appView #homeView .hrp-count{ flex:none; margin-right:2px; font-size:var(--ds-text-meta); color:var(--kptu-muted); font-variant-numeric:tabular-nums; }
-#appView #homeView .hrp-chips{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); flex:1 1 auto; min-width:0; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; }
+#appView #homeView .hrp-chips{ display:flex; align-items:center; gap:var(--ds-habit-chips-gap); flex:1 1 auto; min-width:0; flex-wrap:nowrap; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; }
 #appView #homeView .hrp-chips::-webkit-scrollbar{ display:none; }
-#appView #homeView .hrp-chip{ -webkit-touch-callout:none; user-select:none; }
-#appView #homeView .hrp-chip-v{ font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); color:inherit; opacity:.8; }
+#appView #homeView .hrp-chip{ -webkit-touch-callout:none; user-select:none; padding:0 var(--ds-habit-chip-pad-x); gap:var(--ds-habit-chip-gap); font-size:var(--ds-text-row); }
+/* HABITCHIPC(명진 결정 12/16 '칩은 크고 아침 점심 저녁은 작게'): ① 칩 글자 = --ds-text-row(13px). 폰 412에서 5개가 한 줄을 넘으면 칩 줄을 가로로 밀어 본다(마지막 칩이 잘려 보여 밀 수 있음을 알림, 줄 높이·간격 그대로).
+   열린 칸 안(입력·+ 항목·끼니 단추)은 모두 --ds-text-meta(12px) 한 단계 — 끼니 단추는 공용 보기 탭의 작은 글자 판(.ds-seg-meta)으로, 화면 CSS가 덮어쓰지 않는다.
+   ② 지금 열린 칩 = 진한 글자 + 아래 짧은 줄(굵기는 안 바꿔 폭이 흔들리지 않음). '오늘 했음'은 아이콘 색, '지금 열림'은 글자 색·아래 줄 — 서로 다른 표시. */
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field .row-act{ font-size:var(--ds-text-meta); }
+/* HABITCHIP A안(요청 #4484, 시안 docs/design/approved/habit-chip.md): 모든 칩 앞에 테두리 없는 작은 아이콘. 안 한 칩 = 흐린 아이콘, 한 칩 = 아이콘만 종류 색으로 진하게(✓·밑줄·굵은 글자 없음).
+   음주는 단계(조금·적당히·많이)를 아이콘 색 진하기로 보인다(시트 달력 칸과 같은 단계). 칩 모양(선·바탕·모서리·높이)은 공용 칩 그대로. 아이콘 그림은 habit-icons.mjs 한 곳. */
+#appView #homeView .hrp-chip{ --hc:var(--ds-kind-journal-ink); }
+#appView #homeView .hrp-chip[data-ic=run]{ --hc:var(--ds-kind-note-ink); }
+#appView #homeView .hrp-chip[data-ic=str]{ --hc:var(--ds-kind-task-ink); }
+#appView #homeView .hrp-chip[data-ic=drink]{ --hc:var(--ds-kind-diary-ink); }
+#appView #homeView .hrp-chip[data-ic=meal]{ --hc:var(--ds-kind-basket-ink); }
+#appView #homeView .hrp-chip .hrp-ic{ flex:none; width:var(--ds-habit-icon-size); height:var(--ds-habit-icon-size); fill:none; stroke:currentColor; stroke-width:var(--ds-habit-icon-stroke); stroke-linecap:round; stroke-linejoin:round; color:var(--kptu-faint); }
+#appView #homeView .hrp-chip[data-rec="true"]{ color:var(--kptu-ink); font-weight:var(--ds-weight-medium); }
+#appView #homeView .hrp-chip[data-rec="true"]::before{ content:none; }
+#appView #homeView .hrp-chip[data-rec="true"] .hrp-ic{ color:var(--hc); stroke-width:var(--ds-habit-icon-stroke-on); }
+#appView #homeView .hrp-chip[data-open="true"]{ color:var(--kptu-ink); }
+#appView #homeView .hrp-chip[data-open="true"]::before{ content:""; position:absolute; left:var(--ds-habit-chip-pad-x); right:var(--ds-habit-chip-pad-x); bottom:var(--ds-chip-mark-gap); height:var(--ds-chip-mark-h); background:var(--ds-select-line); pointer-events:none; }
+#appView #homeView .hrp-chip[data-lv="1"] .hrp-ic{ color:color-mix(in srgb,var(--hc) 55%,var(--kptu-faint)); }
+#appView #homeView .hrp-chip[data-lv="2"] .hrp-ic{ color:color-mix(in srgb,var(--hc) 80%,var(--kptu-faint)); }
 #appView #homeView .hrp-more{ flex:none; margin-left:auto; }
 #appView #homeView .hrp-add{ margin-left:2px; }
 #appView #homeView .hrp-line > .wait-fail{ margin:0; font-size:var(--ds-text-meta); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field{ display:flex; align-items:center; flex-wrap:wrap; gap:var(--ds-chip-row-gap) var(--ds-button-gap); padding:2px 0 4px; border-top:var(--ds-line-width) solid var(--ds-line); font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field-name{ color:var(--kptu-ink); }
+/* WALKSAVE(요청 4506): 지난 날 칸의 날짜 글자, [저장] 옆 '저장됨' 자리(글자 폭을 미리 잡아 나타나도 줄이 움직이지 않음). */
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field-day{ color:var(--kptu-muted); }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field .hrp-saved{ display:inline-block; min-width:3.5em; color:var(--kptu-muted); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field .hrp-f{ display:inline-flex; flex-direction:row; align-items:center; flex:none; gap:4px; margin:0; white-space:nowrap; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field input{ box-sizing:border-box; height:var(--ds-field-height); min-height:0; margin:0; padding:0 6px; font-size:var(--ds-text-meta); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field input[type="number"]{ flex:none; width:5.5em; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field input[type="number"]{ flex:none; width:5.5em; min-width:var(--ds-habit-num-w); }
+/* HABFIX(요청 4424): 습관 숫자 칸 위아래 화살표(PC)가 칸 안쪽 폭을 먹어 '7.5'가 '7.!'로 잘리던 것 — 화살표를 없앤다(숫자판·직접 입력은 그대로). */
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) :is(.hrp-meal-it,.hrp-set,.hrp-run,.hrp-field,.hrp-stp) input[type="number"]{ -moz-appearance:textfield; appearance:textfield; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) :is(.hrp-meal-it,.hrp-set,.hrp-run,.hrp-field,.hrp-stp) input[type="number"]::-webkit-inner-spin-button,
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) :is(.hrp-meal-it,.hrp-set,.hrp-run,.hrp-field,.hrp-stp) input[type="number"]::-webkit-outer-spin-button{ -webkit-appearance:none; margin:0; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-memo{ flex:1 1 8em; min-width:6em; }
 /* READ-밑줄다시보기(요청 4214, 설계 docs/design/highlight-resurface.md 5-1, 사용자 결정 매일·무작위 3줄·그 자리 펼침):
    홈 맨 아래 흐린 작은 한 줄 '다시 볼 밑줄 3 ›'(줄 전체가 단추, 굵은 글자 없음 — 잊지 말기 입구와 같은 결). 숫자 칸은 처음부터 폭을 잡아 숫자가 와도 줄이 흔들리지 않는다.
@@ -1050,39 +1051,178 @@
 #appView #homeView .hrs-q,#appView #homeView .hrs-meta,#appView #homeView .hrs-memo{ display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #appView #homeView .hrs-meta,#appView #homeView .hrs-memo{ font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #appView #homeView .hrs-foot{ display:flex; justify-content:flex-end; border-top:var(--ds-line-width) solid var(--ds-line); }
+/* 다른 것: 맨 아래 줄과 살짝 띄우고 테두리 없는 아이콘만, 글자보다 조금 크게(요청 #4303, 12/13). */
+#appView #homeView .hrs-foot{ padding-top:var(--ds-chip-row-gap); }
+#appView #homeView .hrs-other{ border:0; background:transparent; font-size:var(--ds-text-title); line-height:1; color:var(--kptu-muted); }
 
 /* 시트(폰·폴드 = 아래 판 .bottom-sheet.hrp-bsheet, PC = 떠 있는 창 .hrp-panel — 둘 다 body 아래라 #homeView 밖). */
-.hrp-panel{ position:fixed; z-index:60; box-sizing:border-box; width:min(360px, calc(100vw - 16px)); max-height:calc(100vh - 16px); margin:0; padding:8px 12px 10px; overflow:auto; background:var(--kptu-surface); color:var(--kptu-ink); border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-box); box-shadow:var(--kptu-shadow-float); }
-.bottom-sheet.hrp-bsheet{ touch-action:pan-y; } /* 공용 .bottom-sheet의 touch-action:none은 손가락 세로 밀기를 막는다 — 꾸준히 시트는 길어 밀려야 한다(요청 4310). 끌어 닫기는 맨 위 손잡이에서 */
-.hrp-bsheet .bottom-sheet-handle{ box-sizing:content-box; height:4px; padding:8px 0; margin:-6px auto 0; background-clip:content-box; touch-action:none; }
+.hrp-panel{ position:fixed; z-index:60; box-sizing:border-box; width:min(720px, calc(100vw - 16px)); max-height:min(900px, calc(100vh - 16px)); margin:0; padding:0; overflow:auto; background:var(--kptu-surface); color:var(--kptu-ink); border:1px solid var(--kptu-border-strong); border-radius:var(--ds-radius-box); box-shadow:var(--ds-habit-panel-shadow); }
 .hrp-sheet{ display:flex; flex-direction:column; gap:2px; font-size:var(--ds-text-meta); }
-.hrp-sh{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); min-height:var(--ds-compact-height); }
-.hrp-sh-name{ font-size:var(--ds-text-row); font-weight:var(--ds-weight-medium); }
-.hrp-sh-month{ display:inline-flex; align-items:center; gap:2px; color:var(--kptu-muted); font-variant-numeric:tabular-nums; }
-.hrp-sh-acts{ display:inline-flex; align-items:center; gap:2px; margin-left:auto; }
+/* HABITAPPLY(확정 시안 docs/design/approved/habit-view.html, 사용자 결정 12/15 '이 화면 그대로'): 습관 시트 카드·세부·설정.
+   시안 CSS를 그대로 옮기고 클래스 이름 앞에 hv-만 붙였다(앱 공용 이름과 부딪히지 않게). 시안의 px 글자 크기는 theme-tokens.css --ds-*·--ds-habit-*·--ds-goal-*로.
+   똑같은지는 tests/app-e2e/habit-view-match.spec.mjs(시안 파일과 요소별 글자 크기·굵기·줄 높이·색·바탕·줄 수·폭 비교). */
+.bottom-sheet.hrp-bsheet{ width:100%; padding:0 0 env(safe-area-inset-bottom); border-radius:14px 14px 0 0; border-top:1px solid var(--kptu-border); }
+.hrp-sheet.hv{ display:block; gap:0; font:var(--ds-text-row)/1.45 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; color:var(--kptu-ink); }
+.hv :where(button[class^="hv-"],.hv-ed-step button,.hv-ed-seg button){ font:inherit; color:inherit; white-space:nowrap; margin:0; }
+.hv .hv-pad{ padding:0 12px; }
+.hv .hv-top{ display:contents; }
+.hv .hv-sheet-head{ display:flex; align-items:center; gap:8px; padding:4px 12px 8px; }
+.hv .hv-sheet-head b{ font-size:var(--ds-text-head); font-weight:var(--ds-weight-strong); }
+.hv .hv-sheet-head .hv-sp{ flex:1; }
+.hv .hv-row-act{border:0;background:none;color:var(--kptu-muted);padding:2px 4px;cursor:pointer}
+.hv .hv-row-act:disabled{opacity:.4;cursor:default}
+.hv .hv-cards{list-style:none;margin:0;padding:0 12px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ds-gap-pane)}
+@media (min-width:600px){ .hv .hv-cards{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start} }
+.hv .hv-card{--hc-ink:var(--ds-kind-journal-ink);--hc-soft:var(--ds-kind-journal-soft);border-left:var(--ds-habit-bar-width) solid var(--hc-ink);background:var(--kptu-surface);border-radius:0 var(--ds-habit-card-radius) var(--ds-habit-card-radius) 0;min-width:0}
+.hv .hv-card[data-shape=meal]{--hc-ink:var(--ds-kind-basket-ink);--hc-soft:var(--ds-kind-basket-soft)}
+.hv .hv-card[data-shape=drink]{--hc-ink:var(--ds-kind-diary-ink);--hc-soft:var(--ds-kind-diary-soft)}
+.hv .hv-card[data-shape=distance]{--hc-ink:var(--ds-kind-note-ink);--hc-soft:var(--ds-kind-note-soft)}
+.hv .hv-card[data-shape=sets]{--hc-ink:var(--ds-kind-task-ink);--hc-soft:var(--ds-kind-task-soft)}
+.hv .hv-card[data-shape=check]{--hc-ink:var(--ds-kind-journal-ink);--hc-soft:var(--ds-kind-journal-soft)}
+.hv .hv-card[data-shape=read]{--hc-ink:var(--ds-kind-other-ink);--hc-soft:var(--ds-kind-other-soft)}
+.hv .hv-c-head{display:flex;align-items:baseline;gap:6px;width:100%;border:0;background:var(--hc-soft);padding:5px 8px;text-align:left;cursor:pointer;border-radius:0 6px 0 0}
+.hv .hv-c-head:focus-visible{outline:1px solid var(--kptu-primary-ink);outline-offset:-1px}
+.hv .hv-c-name{font-weight:var(--ds-weight-strong);color:var(--hc-ink);font-size:var(--ds-text-row)}
+.hv .hv-c-sp{flex:1}
+.hv .hv-c-go{color:var(--kptu-muted)}
+.hv .hv-c-body{padding:5px 8px 7px;display:flex;flex-direction:column;gap:5px;border:1px solid var(--kptu-border);border-left:0;border-top:0;border-radius:0 0 6px 0}
+.hv .hv-verdict{font-size:var(--ds-text-row);display:grid;gap:4px}
+.hv .hv-cmp{display:grid;grid-template-columns:4.6em auto minmax(0,1fr);gap:8px;align-items:center;font-size:var(--ds-text-meta)}
+.hv .hv-cmp-l,.hv .hv-gg-l{color:var(--kptu-muted)}
+.hv .hv-cmp-v{font-variant-numeric:tabular-nums}
+.hv .hv-gg{display:grid;grid-template-columns:4.6em minmax(0,1fr) minmax(4.6em,auto);gap:8px;align-items:center;font-size:var(--ds-text-meta)}
+.hv .hv-gg-t{position:relative;height:8px;border-radius:4px;background:var(--kptu-surface-subtle);border:1px solid var(--kptu-border)}
+.hv .hv-gg-t.hv-off{visibility:hidden}
+.hv .hv-gg-band{position:absolute;top:-1px;bottom:-1px;background:var(--ds-goal-ok-bg);border-left:1px solid var(--ds-goal-ok-ink);border-right:1px solid var(--ds-goal-ok-ink)}
+.hv .hv-gg-m{position:absolute;top:50%;width:11px;height:11px;border-radius:50%;transform:translate(-50%,-50%);background:var(--kptu-muted);border:2px solid var(--kptu-surface)}
+.hv .hv-gg-m.hv-under{background:var(--ds-goal-under-ink)}.hv .hv-gg-m.hv-ok{background:var(--ds-goal-ok-ink)}.hv .hv-gg-m.hv-over{background:var(--ds-goal-over-ink)}
+.hv .hv-gg-v{text-align:right;font-variant-numeric:tabular-nums}
+.hv .hv-gg-v.hv-under{color:var(--ds-goal-under-ink)}.hv .hv-gg-v.hv-ok{color:var(--ds-goal-ok-ink)}.hv .hv-gg-v.hv-over{color:var(--ds-goal-over-ink)}
+.hv .hv-verdict b{font-weight:var(--ds-weight-medium)}
+.hv .hv-td{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.hv .hv-td-i{display:grid;gap:2px;min-width:0}
+.hv .hv-td-l{font-size:var(--ds-tab-text);color:var(--kptu-muted)}
+.hv .hv-td-v{font-size:var(--ds-text-meta);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+.hv .hv-td-v b{font-weight:var(--ds-weight-strong)}
+.hv .hv-td-v i{font-style:normal;color:var(--kptu-faint)}
+.hv .hv-td-v.hv-ok b{color:var(--ds-goal-ok-ink)}.hv .hv-td-v.hv-over b{color:var(--ds-goal-over-ink)}
+.hv .hv-td-b{height:4px;border-radius:2px;background:var(--kptu-border);overflow:hidden}
+.hv .hv-td-b i{display:block;height:100%;background:var(--kptu-muted)}
+.hv .hv-td-b i.hv-ok{background:var(--ds-goal-ok-ink)}.hv .hv-td-b i.hv-over{background:var(--ds-goal-over-ink)}
+.hv .hv-meta{font-size:var(--ds-tab-text);color:var(--kptu-faint)}
+.hv .wait-empty[data-hv-empty]{margin:0;font-size:var(--ds-text-meta);color:var(--kptu-muted);padding:4px 8px 6px;border:1px solid var(--kptu-border);border-left:0;border-top:0;border-radius:0 0 6px 0}
+.hv .hv-mt{display:grid;grid-template-columns:3.9em repeat(7,minmax(0,1fr)) 2.8em;gap:3px 2px;align-items:center;font-size:var(--ds-tab-text)}
+.hv .hv-mt .hv-h{color:var(--kptu-faint);text-align:center;line-height:1.2}
+.hv .hv-mt .hv-h.hv-today{color:var(--kptu-ink);font-weight:var(--ds-weight-strong)}
+.hv .hv-mt .hv-rl{color:var(--kptu-muted)}
+.hv .hv-tb{position:relative;height:22px;border-bottom:1px solid var(--kptu-border)}
+.hv .hv-tb i{position:absolute;left:2px;right:2px;bottom:0;border-radius:2px 2px 0 0;background:var(--kptu-border-strong)}
+.hv .hv-tb.hv-ok i{background:color-mix(in srgb,var(--ds-goal-ok-ink) 55%,var(--ds-goal-ok-bg))}
+.hv .hv-tb.hv-over i{background:color-mix(in srgb,var(--ds-goal-over-ink) 55%,var(--ds-goal-over-bg))}
+.hv .hv-tb.hv-under i{background:color-mix(in srgb,var(--ds-goal-under-ink) 55%,var(--ds-goal-under-bg))}
+.hv .hv-tb.hv-today i{background:none;border:1px dashed var(--kptu-border-strong);border-bottom:0}
+.hv .hv-tb s{position:absolute;left:0;right:0;border-top:1px dashed var(--kptu-muted);opacity:.7}
+.hv .hv-mt .hv-cnt{text-align:right;font-variant-numeric:tabular-nums;color:var(--kptu-muted)}
+/* 하루 한 칸 격자(지키기) */
+.hv .hv-wg{display:grid;grid-template-columns:3.9em repeat(7,minmax(0,1fr)) 4.6em;gap:2px;font-size:var(--ds-tab-text)}
+.hv .hv-wg .hv-h{color:var(--kptu-faint);text-align:center}
+.hv .hv-wg .hv-rl{color:var(--kptu-faint);align-self:center;font-variant-numeric:tabular-nums}
+.hv .hv-wg .hv-sum{align-self:center;text-align:right;color:var(--kptu-muted);font-variant-numeric:tabular-nums}
+.hv .hv-dc{height:20px;border-radius:3px;background:var(--kptu-surface-subtle);display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;font-size:var(--ds-tab-text);border:1px solid transparent}
+.hv .hv-dc.hv-on{background:var(--hc-soft);color:var(--hc-ink);font-weight:var(--ds-weight-medium)}
+.hv .hv-dc.hv-lv2{background:color-mix(in srgb,var(--hc-ink) 30%,var(--hc-soft))}
+.hv .hv-dc.hv-lv3{background:color-mix(in srgb,var(--hc-ink) 55%,var(--hc-soft));color:var(--kptu-surface)}
+.hv .hv-dc.hv-due{border-color:var(--kptu-border-strong)}
+.hv .hv-dc.hv-today{outline:1px solid var(--kptu-ink);outline-offset:-1px}
+.hv .hv-dc.hv-future{background:none;border:1px dashed var(--kptu-border)}
+.hv .hv-dcal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;font-size:var(--ds-tab-text)}
+.hv .hv-dcal .hv-h{color:var(--kptu-faint);text-align:center}
+.hv .hv-dcal .hv-dc{height:28px;padding:0;cursor:pointer;color:var(--kptu-faint);font-variant-numeric:tabular-nums}
+.hv .hv-dcal .hv-dc.hv-future{cursor:default}
+.hv .hv-dcal .hv-dc.hv-on{color:var(--hc-ink)}
+.hv .hv-dcal .hv-dc.hv-lv3{color:var(--kptu-surface)}
+.hv .hv-dcal.hv-wc{grid-template-columns:repeat(7,minmax(0,1fr)) 2.6em}
+.hv .hv-dcal .hv-wn{align-self:center;text-align:right;color:var(--kptu-muted);font-variant-numeric:tabular-nums}
+.hv .hv-dcal .hv-wn.hv-hit{color:var(--hc-ink);font-weight:var(--ds-weight-strong)}
+.hv .hv-cal .hv-cd.hv-dc.hv-lv2{background:color-mix(in srgb,var(--hc-ink) 30%,var(--hc-soft))}
+.hv .hv-cal .hv-cd.hv-dc.hv-lv3{background:color-mix(in srgb,var(--hc-ink) 55%,var(--hc-soft));color:var(--kptu-surface)}
+/* 막대(하루·주) */
+.hv .hv-bars{display:grid;gap:3px;align-items:end;position:relative;height:58px;border-bottom:1px solid var(--ds-line);margin-top:12px}
+.hv .hv-bar{position:relative;background:var(--hc-soft);border-radius:2px 2px 0 0;min-height:0}
+.hv .hv-bar.hv-hit{background:var(--hc-ink)}
+.hv .hv-bar.hv-none{background:none;border-bottom:1px dotted var(--kptu-faint);height:0!important}
+.hv .hv-bar.hv-today{outline:1px dashed var(--hc-ink);outline-offset:1px}
+.hv .hv-bar b{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:var(--ds-habit-tick-text);font-weight:400;color:var(--kptu-muted);white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.3;background:var(--kptu-surface);z-index:1}
+.hv .hv-goal{position:absolute;left:0;right:0;border-top:1px dashed var(--kptu-muted);pointer-events:none}
+.hv .hv-axis{display:grid;gap:3px;font-size:var(--ds-tab-text);color:var(--kptu-faint);text-align:center;font-variant-numeric:tabular-nums;line-height:1.25}
+.hv .hv-axis .hv-today{color:var(--kptu-ink);font-weight:var(--ds-weight-strong)}
+.hv .hv-axis.hv-cnt{color:var(--kptu-muted);margin-top:2px}
+.hv .hv-axis.hv-cnt b{color:var(--hc-ink);font-weight:var(--ds-weight-strong)}
+.hv .hv-dots{display:inline-flex;gap:3px;vertical-align:-1px;margin:0 2px}
+.hv .hv-dots i{width:10px;height:10px;border-radius:50%;border:1px solid var(--hc-ink)}
+.hv .hv-dots i.hv-f{background:var(--hc-ink)}
+/* 세부 */
+.hv .hv-detail-head{display:flex;align-items:center;gap:6px;padding:4px 12px 8px}
+.hv .hv-detail-head b{font-size:var(--ds-text-head)}
+.hv .hv-detail-body{padding:0 12px 16px;display:flex;flex-direction:column;gap:10px}
+.hv .hv-cal-head{display:flex;align-items:center;gap:6px}
+.hv .hv-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;font-size:var(--ds-tab-text)}
+.hv .hv-cal .hv-wd{text-align:center;color:var(--kptu-faint)}
+.hv .hv-cal .hv-cd{min-height:38px;border-radius:4px;background:var(--kptu-surface-subtle);padding:2px 3px;display:flex;flex-direction:column;gap:1px;font-variant-numeric:tabular-nums}
+.hv .hv-cal button.hv-cd{cursor:pointer;font:inherit;text-align:left}
+.hv .hv-cal button.hv-cd:not(.hv-dc){border:0}
+.hv .hv-cal button.hv-cd[aria-expanded="true"]{box-shadow:inset 0 0 0 1px var(--hc-ink)}
+.hv .hv-cal .hv-cd.hv-out{opacity:.35}.hv .hv-cal .hv-cd.hv-fut{background:none;border:1px dashed var(--kptu-border)}
+.hv .hv-cal .hv-cd.hv-on{background:var(--hc-soft)}
+.hv .hv-cal .hv-cd.hv-today{outline:1px solid var(--kptu-ink);outline-offset:-1px}
+/* 시안의 칠하기 체크(독서) 달력 칸은 누르지 않는 칸(span)이라 '한 날'이 중간 굵기·고정폭 숫자다 — 앱은 눌러 칠하므로 단추지만 굵기·숫자 폭은 시안 그대로. */
+.hv .hv-card[data-shape=read] .hv-cal button.hv-cd{font-variant-numeric:tabular-nums}
+.hv .hv-card[data-shape=read] .hv-cal button.hv-cd.hv-on{font-weight:var(--ds-weight-medium)}
+.hv .hv-cal .hv-cd span{color:var(--kptu-faint)}
+.hv .hv-cal .hv-cd b{font-weight:var(--ds-weight-medium);color:var(--hc-ink);font-size:var(--ds-habit-cal-text)}
+.hv .hrp-pick{ margin-top:0; }
+/* 설정(수정) 화면 */
+.hv .hv-ed{padding:2px 12px 16px;display:flex;flex-direction:column}
+.hv .hv-ed-row{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--kptu-border);align-items:start}
+.hv .hv-ed-l{color:var(--kptu-muted);font-size:var(--ds-text-meta);padding-top:4px}
+.hv .hv-ed-v{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.hv .hv-ed-n{flex-basis:100%;font-size:var(--ds-tab-text);color:var(--kptu-faint)}
+.hv .hv-ed-in{box-sizing:border-box;height:auto;min-height:0;margin:0;font:inherit;font-size:var(--ds-habit-input-text);line-height:inherit;color:var(--kptu-ink);background:var(--kptu-surface-subtle);border:1px solid var(--kptu-border);border-radius:6px;padding:3px 6px;min-width:0;width:100%;box-shadow:none}
+.hv .hv-ed-in.hv-num{width:5.2em;text-align:right;font-variant-numeric:tabular-nums}
+.hv .hv-ed-goals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;width:100%}
+.hv .hv-ed-g{display:grid;grid-template-columns:3.2em auto minmax(0,1fr);gap:4px;align-items:center;font-size:var(--ds-text-meta);margin:0;font-weight:inherit;color:inherit}
+.hv .hv-ed-g i,.hv .hv-ed-u{font-style:normal;color:var(--kptu-faint);font-size:var(--ds-tab-text)}
+.hv .hv-ed-step{display:inline-flex;align-items:center;gap:2px}
+.hv .hv-ed-step button{border:0;background:var(--kptu-surface-subtle);border-radius:6px;width:var(--ds-habit-step-w);height:var(--ds-habit-step-h);min-height:0;padding:0;cursor:pointer;color:var(--kptu-muted)}
+.hv .hv-ed-step b{min-width:1.6em;text-align:center;font-weight:var(--ds-weight-strong);color:var(--hc-ink)}
+.hv .hv-ed-seg{display:inline-flex;gap:2px}
+.hv .hv-ed-seg button{border:0;background:none;border-radius:6px;padding:3px 10px;cursor:pointer;color:var(--kptu-muted)}
+.hv .hv-ed-seg button[aria-pressed=true]{background:var(--hc-soft);color:var(--hc-ink);font-weight:var(--ds-weight-strong)}
+.hv .hv-ed-lv{display:inline-flex;gap:3px}
+.hv .hv-ed-lv .hv-dc{padding:0 8px}
+.hv .hv-ed-foot{display:flex;align-items:center;gap:4px;padding-top:10px}
+.hv .hv-ed-btn{border:0;background:none;border-radius:6px;padding:5px 10px;cursor:pointer;color:var(--kptu-muted)}
+.hv .hv-ed-btn.hv-pri{color:var(--hc-ink);font-weight:var(--ds-weight-strong);background:var(--hc-soft)}
+.hv .hv-ed-del{border:0;background:none;color:var(--ds-goal-over-ink);padding:4px 0;cursor:pointer;font-size:var(--ds-text-meta);white-space:normal;text-align:left}
+.hv .hv-ed-err{margin:6px 0 0;font-size:var(--ds-text-meta);color:var(--kptu-danger)}
 .hrp-list,.hrp-old-list{ margin:0; padding:0; list-style:none; }
-.hrp-it{ padding:6px 0; border-top:var(--ds-line-width) solid var(--ds-line); }
-.hrp-it-head{ display:flex; align-items:baseline; flex-wrap:wrap; gap:2px var(--ds-button-gap); }
-.hrp-it-name{ font-size:var(--ds-text-row); font-weight:var(--ds-weight-medium); }
 .hrp-mini{ color:var(--kptu-muted); }
-.hrp-stat{ margin-left:auto; color:var(--kptu-muted); }
-.hrp-big{ color:var(--ds-kind-journal-ink,var(--kptu-primary-ink)); font-weight:var(--ds-weight-medium); }
-.hrp-cal{ display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:1px 2px; margin-top:2px; text-align:center; }
-.hrp-w{ font-size:var(--ds-text-meta); line-height:1.4; color:var(--kptu-faint,var(--kptu-muted)); }
-.hrp-c{ display:flex; align-items:center; justify-content:center; min-width:0; height:var(--ds-chip-row-height); border-radius:var(--kptu-radius-sm,4px); }
-.hrp-c[data-done]{ background:var(--ds-kind-journal-soft); }
-.hrp-c-out{ visibility:hidden; }
-.hrp-c[data-picked]{ outline:var(--ds-line-width) solid var(--kptu-primary-ink); outline-offset:calc(var(--ds-line-width) * -1); }
 .hrp-pick{ display:flex; flex-direction:column; gap:2px; margin-top:4px; padding-top:4px; border-top:var(--ds-line-width) solid var(--ds-line); min-width:0; }
 .hrp-pick-head{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); }
 .hrp-pick-day{ font-size:var(--ds-text-row); font-weight:var(--ds-weight-medium); }
-.hrp-c .hrp-d{ box-sizing:border-box; min-width:var(--ds-chip-row-height); height:var(--ds-chip-row-height); min-height:0; padding:0 4px; font-size:var(--ds-text-meta); line-height:1; font-variant-numeric:tabular-nums; }
 .hrp-form{ display:flex; flex-direction:column; gap:6px; margin:4px 0; padding:6px 0; border-top:var(--ds-line-width) solid var(--ds-line); }
 .hrp-sheet .hrp-form-row{ display:flex; flex-direction:row; align-items:center; gap:var(--ds-button-gap); margin:0; min-width:0; }
+.hrp-sheet .hrp-form-desc{ color:var(--kptu-muted); font-size:var(--ds-text-meta); padding-left:calc(4.5em + var(--ds-button-gap)); }
 .hrp-form-k{ flex:none; width:4.5em; color:var(--kptu-muted); }
 .hrp-form-row > input[type="text"]{ flex:1 1 auto; min-width:0; box-sizing:border-box; height:var(--ds-compact-height); font-size:var(--ds-text-row); }
 .hrp-form-chips{ display:flex; flex-wrap:wrap; align-items:center; gap:var(--ds-chip-row-gap); min-width:0; }
 .hrp-unit{ width:5em; box-sizing:border-box; height:var(--ds-compact-height-sm); font-size:var(--ds-text-meta); }
+/* MEALPHOTO(요청 4344): 식사 습관 '하루 목표' 칸 — 기록 칸 단위 칸과 같은 높이·글자 */
+.hrp-goal-in{ flex:none; width:6em; box-sizing:border-box; height:var(--ds-compact-height-sm); font-size:var(--ds-text-meta); }
+/* FIX112: 걸음 같은 숫자 하루 목표(최대 7자리 + PC 위아래 화살표)는 칸이 더 넓게 — 5자리(10000)가 잘리던 것 */
+.hrp-goal-in[data-repeat-goal="num"]{ width:9em; }
+/* MEALFIX4: 목표 칸은 이름표(탄·단·지)·칸·단위(kcal·g)를 한 줄·같은 순서로 나란히(네 자리 숫자가 다 보이는 폭). 다른 습관 시트 숫자 칸(.hrp-unit·.hrp-field)은 이미 한 줄 규칙이라 그대로. */
+.hrp-form .hrp-f{ display:inline-flex; flex-direction:row; align-items:center; gap:4px; margin:0; white-space:nowrap; }
 .hrp-form-err{ margin:0; min-height:0; color:var(--kptu-danger); }
 .hrp-form-err:empty{ display:none; }
 .hrp-form-acts{ display:flex; align-items:center; gap:var(--ds-button-gap); }
@@ -1097,7 +1237,7 @@
 .hrp-trash-act:empty{ display:none; }
 #appView .hrp-trash button.row-act.nxt-empty{ color:var(--kptu-danger); }
 
-/* HAB-운동(요청 4184, 시안 ⑤⑥): 꾸준히 줄 아래 웨이트·달리기·수영 빠른 입력 칸(repeat-exercise.js)과 시트의 추이 줄. 값은 --ds-*만, 단추는 공용 6가지. */
+/* HAB-운동(요청 4184, 시안 ⑤⑥): 습관 줄 아래 웨이트·달리기·수영 빠른 입력 칸(repeat-exercise.js)과 시트의 추이 줄. 값은 --ds-*만, 단추는 공용 6가지. */
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field-ex{ display:block; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-ex-row{ display:flex; align-items:center; gap:var(--ds-button-gap); min-width:0; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-ex-row > .hrp-ex-chips{ flex:1 1 auto; }
@@ -1109,12 +1249,12 @@
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-set{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); border-top:var(--ds-line-width) solid var(--ds-line); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-set-k{ width:1.5em; text-align:right; color:var(--kptu-muted); font-variant-numeric:tabular-nums; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-stp{ display:inline-flex; align-items:center; gap:2px; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-stp input{ width:4.2em; text-align:center; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-stp input{ width:var(--ds-habit-num-w); text-align:center; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-set-x{ margin-left:auto; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-ex-foot{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-run{ display:flex; align-items:center; flex-wrap:wrap; gap:var(--ds-chip-row-gap) var(--ds-button-gap); min-height:var(--ds-compact-height); border-top:var(--ds-line-width) solid var(--ds-line); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-run .hrp-f{ display:inline-flex; flex-direction:row; align-items:center; gap:4px; margin:0; white-space:nowrap; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-run input{ box-sizing:border-box; width:5em; height:var(--ds-field-height); min-height:0; margin:0; padding:0 6px; font-size:var(--ds-text-meta); }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-run input{ box-sizing:border-box; width:var(--ds-habit-num-w); min-width:5em; height:var(--ds-field-height); min-height:0; margin:0; padding:0 6px; font-size:var(--ds-text-meta); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-pace{ color:var(--ds-kind-journal-ink,var(--kptu-primary-ink)); font-variant-numeric:tabular-nums; }
 .hrp-ex-sum{ margin-top:2px; }
 .hrp-ex-sum .hrp-mini{ margin:0; }
@@ -1135,25 +1275,44 @@
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-l2{ display:flex; align-items:center; min-width:0; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-hint{ display:flex; align-items:center; flex-wrap:wrap; gap:2px var(--ds-button-gap); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-it input,#appView #homeView .hrp-meal-it select{ box-sizing:border-box; height:var(--ds-field-height); min-height:0; margin:0; padding:0 .4em; font-size:var(--ds-text-meta); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-name{ flex:1 1 4em; min-width:0; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-amt{ flex:none; width:6.2em; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-name{ flex:1 1 0; min-width:2em; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-amt{ flex:none; width:var(--ds-habit-select-w); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-it .hrp-f{ display:inline-flex; flex-direction:row; align-items:center; gap:.25em; margin:0; white-space:nowrap; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-it input.hrp-meal-kcal[type="number"]{ width:4.4em; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-mac{ display:inline-flex; align-items:center; gap:var(--ds-button-gap); flex:1 1 auto; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-mac input[type="number"]{ width:3.4em; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-it input.hrp-meal-kcal[type="number"]{ width:var(--ds-habit-num-w); }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-mac{ display:inline-flex; align-items:center; flex-wrap:wrap; gap:2px var(--ds-button-gap); flex:1 1 auto; min-width:0; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-mac input[type="number"]{ width:var(--ds-habit-num-w); }
 /* 줄 빼기 ✕ 공용(식사 줄·운동 세트 줄): 테두리 없는 작은 아이콘 — 글자는 --ds-text-meta(기본 20px보다 작게), 칸은 세트 줄 다른 단추와 같은 폭, 누르는 범위 44px는 공용 icon-btn ::after. 자리는 줄 오른쪽 끝(각 줄 규칙). */
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-x{ flex:none; width:var(--ds-compact-height); min-width:0; height:var(--ds-compact-height); min-height:0; padding:0; font-size:var(--ds-text-meta); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-x{ margin-left:auto; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-e{ padding-bottom:var(--ds-meal-pic-gap); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-e-foot{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-est{ padding:0 .4em; border-radius:var(--kptu-radius-sm,4px); background:var(--ds-kind-journal-soft); color:var(--kptu-muted); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-wait{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:calc(var(--ds-compact-height) * 1.5); border-top:var(--ds-line-width) solid var(--ds-line); color:var(--kptu-muted); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-thumb{ flex:none; width:calc(var(--ds-compact-height) * 1.3); height:calc(var(--ds-compact-height) * 1.3); object-fit:cover; border-radius:var(--kptu-radius-sm,4px); background:var(--ds-kind-journal-soft); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-find{ display:flex; flex-direction:column; gap:2px; border-top:var(--ds-line-width) solid var(--ds-line); padding-top:2px; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-q{ box-sizing:border-box; width:100%; height:var(--ds-field-height); min-height:0; margin:0; padding:0 .5em; font-size:var(--ds-text-meta); }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-q{ box-sizing:border-box; width:100%; height:var(--ds-field-height); min-height:0; margin:0; padding:calc((var(--ds-field-height) - 1.25em) / 2 - 2 * var(--ds-line-width)) .5em; font-size:var(--ds-text-meta); line-height:1.25; resize:none; overflow:hidden; white-space:pre; } /* MEALPASTE2: 여러 줄을 받는 칸(textarea, 공용 늘어나는 칸 1줄)을 한 줄 칸 모양으로 */
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-res{ display:flex; flex-wrap:wrap; gap:2px var(--ds-button-gap); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-res:empty{ display:none; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-hit small{ margin-left:.35em; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-total{ margin:0; min-height:var(--ds-compact-height-sm); display:flex; align-items:center; color:var(--ds-kind-journal-ink,var(--kptu-primary-ink)); font-variant-numeric:tabular-nums; }
+/* MEALPHOTO: 기록 줄 사진 칸(공용 .act-photo-thumb를 작게) · '오늘' 목표 대비 줄(칸마다 얇은 막대, 넘김 = 톤다운 경고색) */
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic-cell{ display:inline-flex; align-items:stretch; flex:none; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic-x{ flex:none; align-self:stretch; min-width:0; width:calc(var(--ds-chip-row-height) * .7); min-height:0; height:auto; padding:0; line-height:1; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pics{ display:inline-flex; align-items:center; gap:var(--ds-button-gap); flex:none; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic{ position:relative; width:calc(var(--ds-compact-height) * 1.1); height:calc(var(--ds-compact-height) * 1.1); padding:0; overflow:hidden; border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--kptu-radius-sm,3px); background:var(--kptu-surface-subtle); }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic .diary-photo{ position:absolute; inset:0; display:block; }
+/* PHOTOSPEED(요청 4379 ①): 고르자마자 그린 기기 안 미리보기 칸 — 남기는 중은 흐리게(진행 표시는 이것만, 작게), 못 남긴 칸은 더 흐리게 + 톤다운 경고색 테두리 + [다시] */
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic .diary-photo img{ width:100%; height:100%; object-fit:cover; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic[data-pic-state="wait"]{ cursor:progress; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic[data-pic-state="wait"] img{ opacity:.5; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic[data-pic-state="fail"]{ border-color:var(--kptu-warning); }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic[data-pic-state="fail"] img{ opacity:.35; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic-retry{ flex:none; align-self:center; margin-left:var(--ds-button-gap); }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-goal{ flex-wrap:wrap; column-gap:.3em; row-gap:2px; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-goal-k{ display:inline-flex; flex-direction:column; white-space:nowrap; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-goal-bar{ display:block; height:.18em; border-radius:var(--kptu-radius-sm,3px); background:linear-gradient(to right, currentColor var(--hrp-goal, 0%), var(--ds-line) var(--hrp-goal, 0%)); opacity:.7; }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-goal-k[data-over]{ color:var(--kptu-warning); }
+.basket-photo-view .hrp-meal-pic-away{ display:grid; place-items:center; padding:1em; color:var(--kptu-muted); font-size:var(--ds-text-meta); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-drink-name{ min-width:3.5em; color:var(--kptu-ink); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-drink-n{ min-width:1.5em; text-align:center; font-weight:var(--ds-weight-medium); font-variant-numeric:tabular-nums; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-drink-week{ margin:0; }
+/* HOMEFOLD(명진 "홈에서는 접혀있는 걸 기본으로" · "사진은 이모티콘으로 / 저장 맨 우측"): 홈 오늘 한 일 줄 글은 처음부터 한 줄 높이(말줄임), 누르면 그 자리에서 펼침.
+   접힘 모양은 공용 .kptu-clamp(base-ui.css)를 한 줄로 쓴다. 입력칸 오른쪽 단추 차례 = [📷 아이콘(테두리 없음)] [저장](맨 오른쪽), 크기는 공용 작은 단추 기준값. */

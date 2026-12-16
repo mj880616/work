@@ -8,7 +8,7 @@
 // under its line (video-embed.mjs: a thumbnail, and the youtube-nocookie player only after ▶ is pressed).
 // The Web1 reader imports this file, so it keeps to syntax older Samsung Internet parses: no ?. ?? replaceChildren
 // structuredClone .at( (BUG-공유페이지삼성). Class and id names never contain "share".
-import {cleanDoc, safeHref, widthsOfRow, tableLayout, pagePhotoId, fileHref, fileSizeText, PHOTO_STACK_LINES, leadShape} from './ed-schema.mjs';
+import {cleanDoc, safeHref, widthsOfRow, tableLayout, pagePhotoId, fileHref, fileSizeText, PHOTO_STACK_LINES, leadShape, quoteSourceIds} from './ed-schema.mjs';
 import {addVideoBoxes} from './video-embed.mjs';
 
 function make(tag, className, text) {
@@ -69,6 +69,8 @@ function inline(parent, list) {
         wrap.href = href; wrap.target = '_blank'; wrap.rel = 'noopener noreferrer';
       } else if (mark.type === 'color') wrap = make('span', 'ed-c ed-c-' + mark.attrs.color);
       else if (mark.type === 'highlight') wrap = make('mark', 'ed-hl ed-hl-' + mark.attrs.color);
+      // QUOTEJUMP: 인용한 원래 글(옅은 점선 밑줄). 인용 칸을 누르면 여기로 온다(quote-jump.js).
+      else if (mark.type === 'quote_src') { wrap = make('span', 'ed-qsrc'); wrap.setAttribute('data-qsrc', mark.attrs.id); }
       else if (MARK_TAG[mark.type]) wrap = make(MARK_TAG[mark.type]);
       else continue;
       wrap.appendChild(node);
@@ -93,7 +95,16 @@ function block(n) {
   switch (n.type) {
     case 'paragraph': return withAlign(textBlock(make('p', 'ed-p ed-' + (a.style || 'body2')), n.content), a);
     case 'heading': return withAlign(textBlock(make('h' + (a.level + 1), 'ed-h ed-h' + a.level), n.content), a);
-    case 'blockquote': return blocks(make('blockquote', 'ed-quote'), n.content);
+    case 'blockquote': {
+      var bq = blocks(make('blockquote', 'ed-quote'), n.content);
+      // QUOTEJUMP: 원래 글을 기억하는 인용. 원래 글 표시가 문서에 남아 있으면 연결(ed-quote-link), 없으면 '원래 글 없음'(인용한 글은 그대로).
+      if (a.src) {
+        bq.setAttribute('data-quote-src', a.src);
+        if (QSRC && QSRC[a.src]) bq.classList.add('ed-quote-link');
+        else { bq.classList.add('ed-quote-gone'); bq.appendChild(make('span', 'ed-quote-meta', '원래 글 없음')); }
+      }
+      return bq;
+    }
     case 'bullet_list': return blocks(make('ul', 'ed-ul ed-ul-' + (a.marker || 'auto')), n.content);
     case 'ordered_list': {
       var ol = blocks(make('ol', 'ed-ol ed-ol-' + (a.marker || 'auto')), n.content);
@@ -319,14 +330,15 @@ function blocks(parent, list) {
 // media: {photo id: https address} for the photos of this page, or nothing.
 // options.videos: true draws the YouTube video boxes (NOTE-유튜브보기). Off by default (the Web1 reader passes only media).
 // options.subnote: NTB2 — a function (note id → title, or null to leave the block out). Without it no subnote block is drawn.
-var TASKS = false, SUBNOTE = null;
+var TASKS = false, SUBNOTE = null, QSRC = null;
 export function renderDoc(value, media, options) {
   var box = make('div', 'ed-doc');
   var clean = cleanDoc(value);
   MEDIA = media && typeof media === 'object' ? media : null;
   TASKS = !!(options && options.tasks === true);
+  QSRC = clean ? quoteSourceIds(clean.doc.content) : null;
   SUBNOTE = options && typeof options.subnote === 'function' ? options.subnote : null;
-  try { if (clean) blocks(box, clean.doc.content); } finally { MEDIA = null; TASKS = false; SUBNOTE = null; }
+  try { if (clean) blocks(box, clean.doc.content); } finally { MEDIA = null; TASKS = false; SUBNOTE = null; QSRC = null; }
   if (options && options.videos === true) addVideoBoxes(box);
   return box;
 }

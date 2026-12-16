@@ -88,8 +88,9 @@ test('요청이 없으면 [나한테 온 요청] 칸도 노란 줄도 없다, �
  expect(f.errors).toEqual([]);
 });
 
-// HOME-업무일지홈 → S52-20 HOME-잊지말기한목록: 홈 [하루] 맨 위 '잊지 말기' 한 줄의 숫자에 요청도 든다(정리함 숫자와 같은 읽기), '새 소식'은 없다.
-test('홈 잊지 말기 한 줄 숫자에 요청이 들고(정리함 숫자와 같은 읽기), 누르면 정리함 한 목록에 그 요청 줄',async({page})=>{
+// HOME-업무일지홈 → S52-20 → FORGETWORK(2026-12-14 사용자 결정, 요청 4411): 텔레그램 요청(후보 표)은 홈 숫자에도 잊지 말기 목록에도 들지 않는다
+// (텔레그램 화면의 요청 표시는 위 시험대로 그대로). '새 소식'은 없다.
+test('홈 숫자·잊지 말기 목록에 텔레그램 요청 줄이 들지 않는다(텔레그램 화면 표시는 그대로)',async({page})=>{
  await page.setViewportSize({width:412,height:900});
  await openHome(page,{beforeLoad:async()=>{
   await page.route('**/rest/v1/app_feed_days**',r=>r.fulfill({json:[{day:'2026-10-06',source:'telegram',total_count:30,kept_count:12,room_count:4,failed_count:0}]}));
@@ -97,11 +98,14 @@ test('홈 잊지 말기 한 줄 숫자에 요청이 들고(정리함 숫자와 �
   await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/rpc/app_my_features',r=>r.fulfill({json:['telegram']}));
  }});
  // QUICK-입력정리(2026-11-28): 홈 칩은 없다 — 숫자는 메뉴 '홈' 표시(같은 읽기)로 보고, 잊지 말기는 메뉴로 연다.
- await expect(page.locator('#appView')).toHaveAttribute('data-home-asks',/^\d+$/);
+ await expect(page.locator('#homeView [data-journal-day]')).toBeVisible();
+ await page.waitForLoadState('networkidle');
+ await expect(page.locator('#appView')).not.toHaveAttribute('data-home-asks',/.*/);
  await expect(page.locator('#homeView')).not.toContainText('새 소식');
  await openForget(page);
- await expect(page.locator('#basketView')).toBeVisible();
- await expect(page.locator('#basketView [data-forget-section] [data-forget-src="telegram"]')).toHaveCount(1);
+ await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();
+ await expect(page.locator('#basketView [data-forget-section] [data-forget-src="telegram"]')).toHaveCount(0);
+ await expect(page.locator('#basketView [data-forget-section]')).not.toContainText('자료집 초안 공유');
 });
 
 // TG-안본것 3/3: 안 연 방·날은 이름 옆 작은 점, 연 것은 흐림, [안 본 것 n]. '봤음'은 서버 줄(seen_at)이라 다른 기기에서 연 것도 흐리게 보인다.

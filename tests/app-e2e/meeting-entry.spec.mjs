@@ -10,6 +10,7 @@ import { openSignedIn } from './helpers/session-login.mjs';
 import {openMeetingResult,mrdMenu,closeMeetingResult} from './helpers/meeting-open.mjs';
 import {showAllReportWeeks} from './helpers/report-week.mjs';
 import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
+import {isStartupRead} from './helpers/startup-reads.mjs';
 import {reportFilterSelect,reportFilterPicked,reportFilterLabels,pickReportFilter} from './helpers/report-filter.mjs';
 import { SHEET, chosenKeys, openPicker, offeredKeys, toggleKeys, removeKey } from './helpers/area-org-picker.mjs';
 
@@ -359,7 +360,7 @@ const tokenPalette=dark=>{const css=read('app/theme-tokens.css'),at=css.indexOf(
 const palette=()=>tokenPalette(false);
 // STAB-E2E간헐1104: 앱을 막 연 뒤 한동안 도는 시작 작업(원드라이브 사진 미리 데우기, 녹음 서버 작업 목록 읽기 — 작업공간이 준비될 때까지 1초 간격으로 다시 시도)의 요청은
 // 회의 입력과 무관하다. 느린 실행에서는 이것이 '요청 0건' 세는 구간에 늦게 걸렸다. 세기에서 이 두 가지만 뺀다(회의 자료·회의 기록 요청은 그대로 센다).
-const startupRequest=url=>/\/functions\/v1\/(onedrive-photos|meeting-transcribe\?action=(job_list|join_list))|\/rest\/v1\/app_diary_stars\?/.test(url); // STAB(main 깨짐 #4301): [+] 창의 '그 시각 사진' 줄이 그달 별표를 읽는 것도 같은 '시작 뒤 늦게 오는 읽기' — 원드라이브 상태가 늦게 준비되면 회의 입력 구간에 걸려, 요청 세는 시험 둘이 같은 한 곳(이 함수)에서 뺀다. 같은 읽기를 시험마다 따로 빼면 한 곳이 빠져 흔들린다. // REC-한회의로잇기 PR-3: 시작 뒤 잇기 줄 확인(join_list)도 녹음 정리 확인과 같은 때
+const startupRequest=isStartupRead; // STAB110a: 판정은 공용 helpers/startup-reads.mjs 한 곳.// STAB(main 깨짐 #4301): [+] 창의 '그 시각 사진' 줄이 그달 별표를 읽는 것도 같은 '시작 뒤 늦게 오는 읽기' — 원드라이브 상태가 늦게 준비되면 회의 입력 구간에 걸려, 요청 세는 시험 둘이 같은 한 곳(이 함수)에서 뺀다. 같은 읽기를 시험마다 따로 빼면 한 곳이 빠져 흔들린다. // REC-한회의로잇기 PR-3: 시작 뒤 잇기 줄 확인(join_list)도 녹음 정리 확인과 같은 때
 async function showMeetings(page,rows,docs=[]){
   await page.route(`${SB}/rest/v1/app_meetings**`,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(rows)}));
   await page.route(`${SB}/rest/v1/app_documents**`,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(docs)}));
@@ -684,19 +685,22 @@ test('meeting edit preserves legacy name fields when the user does not rename th
   });
   await openMeetingResult(page,'meeting-1');
   await expect(page.locator('#mrdResult')).toHaveText('원문 첫 줄\n원문 둘째 줄');
-  await expect(page.locator('#mrdSpecialSection')).toBeVisible();
+  // MTGFULL111: [회의] 칸의 notes(회의록 전문)는 상세·수정 창에 없다.
+  await expect(page.locator('#mrdSpecialSection')).toBeHidden();
   await mrdMenu(page,'edit');
+  await expect(page.locator('#mrdEditNotesRow')).toBeHidden();
   await expect(page.locator('#mrdEditSeries')).toHaveCount(0);
   await expect(page.locator('#mrdEditTitle')).toHaveValue('궤도협의회');
   await expect(page.locator('#mrdEditAt')).toHaveValue('2026-09-17T19:00');
   await expect(page.locator('#mrdEditProject option[value="child"]')).toContainText('↳');
   const raw='  수정 원문 첫 줄\n둘째 줄\n마지막 줄  ';
   await fillRecordText(page.locator('#mrdEditTranscript'),raw);
-  await fillRecordText(page.locator('#mrdEditNotes'),'수정 특이사항\n둘째 줄');
   await page.locator('#mrdSaveEdit').click();
   await expect.poll(()=>saved).not.toBeNull();
   expect(saved.transcript_text).toBe(raw);
-  expect(saved.notes).toBe('수정 특이사항\n둘째 줄');
+  // 서버에 있는 회의록 전문(notes·notes_doc)은 저장 요청 몸통에 실리지 않아 그대로 남는다.
+  expect(saved).not.toHaveProperty('notes');
+  expect(saved).not.toHaveProperty('notes_doc');
   expect(saved.meeting_at).toBe('2026-09-17T10:00:00.000Z');
   expect(saved).not.toHaveProperty('title');
   expect(saved).not.toHaveProperty('series_name');
@@ -770,7 +774,7 @@ test('meeting edit does not report success when RLS updates zero rows',async({pa
   await expect(page.locator('#mrdEditStatus')).toContainText('저장 결과를 확인하지 못했어요.');
   await expect(page.locator('#mrdEditStatus')).not.toHaveClass(/ok/);
   await expect(page.locator('#mrdEditStatus').getByRole('button',{name:'저장 결과 확인',exact:true})).toBeVisible();
-  await expect(page.locator('#mrdEditNotes')).toHaveValue(meeting.notes);
+  await expect(page.locator('#mrdEditNotesRow')).toBeHidden();
   await expect(page.locator('#mrdEditTranscript')).toHaveValue(meeting.transcript_text);
   await expect(page.locator('#mrdEditor')).toBeVisible();
 });

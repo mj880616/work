@@ -305,6 +305,10 @@ test('S54-14 CI diet: nightly E2E skips unchanged commits without wider permissi
   assert.ok(planAt > 0 && planAt < runAt && runAt < verifyAt, 'plan → run → verify 순서');
   assert.match(shard, /npx playwright test \$E2E_SPECS --browser=chromium --list --reporter=json > \/tmp\/e2e-list\.json/);
   assert.match(shard, /E2E_SPECS: \$\{\{ needs\.changes\.outputs\.specs \}\}/);
+  // STAB108b: 실제 시험 실행은 npx가 아니라 설치된 실행 파일을 바로 부른다(npx의 `sh -c` 한 줄 문자열이 131072바이트를 넘으면 시작 전에 죽음).
+  const runStep = shard.slice(shard.indexOf('- name: Run browser regression suite (complete or related specs)'), shard.indexOf('node scripts/ci/e2e-shard.mjs verify'));
+  assert.match(runStep, /\.\/node_modules\/\.bin\/playwright test \$E2E_SPECS/);
+  assert.doesNotMatch(runStep.replace(/^\s*#.*$/gm, ''), /npx playwright/);
   assert.match(shard, /PLAYWRIGHT_JSON_OUTPUT_FILE: \/tmp\/e2e-result\.json/);
   assert.doesNotMatch(shard, /--shard=|--grep-invert|continue-on-error/);
   assert.doesNotMatch(e2e, /--last-failed|--repeat-each|test\.skip|--grep-invert|--pass-with-no-tests/);

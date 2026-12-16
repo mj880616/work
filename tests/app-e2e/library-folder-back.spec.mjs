@@ -76,28 +76,29 @@ test('PC 1440 한 칸(나무 | 목록): 위치 줄 링크 · Backspace 한 단�
   await page.locator('#libraryOneBtn').click(); // S69-28 LIB-보기두칸: 붙은 [한 칸 | 두 칸]
   await expect(page.locator('#libraryFolderNav')).toBeVisible();
   const path=page.locator('#libraryPath');
+  // UI-중복제목(요청 #4515): 넓은 한 칸 탐색기는 지금 폴더를 왼쪽 나무 강조(ft-current)가 알리고, 위치 줄은 그 위 단계까지만(끝에 같은 이름을 또 그리지 않음).
+  const curIs=async name=>{await expect(path.locator('.fp-here')).toHaveCount(0);await expect(page.locator('#libraryFolderNav .ft-current')).toContainText(name)};
   const head=key=>page.locator(`#documentList details[data-lu-node="${key}"] > summary`);
   await openFolderMenu(page,'f:fa');await folderMenuItem(page,'이 폴더로 들어가기').click();
-  await expect(path.locator('.fp-here')).toHaveText('가상 A');
+  await curIs('가상 A');
   // S69-68(명진 11/24 20:09): 오른쪽 폴더 줄은 두 번 눌러도 들어가지 않는다(그 자리 펼치기). 들어가기는 왼쪽 나무.
   // #2994(왼쪽 나무: 누르면 바로 펼치기·접기 + 오른쪽은 늘 그 폴더): 이미 펼쳐 둔 폴더를 다시 누르면 접힐 수 있어, 들어간 뒤 접혀 있으면 그림으로 펼친다(다음 단계 줄이 보이게).
-  const navGo=async id=>{await treeEnter(page.locator(`#libraryFolderNav [data-lu-nav="${id}"]`));await expect(path.locator('.fp-here')).toHaveText(new RegExp(`^가상 ${id.slice(1).toUpperCase()}$`));const t=page.locator(`#libraryFolderNav [data-lu-nav-tog="${id}"]`);if(await t.count()&&(await t.getAttribute('aria-expanded'))==='false')await t.click()};
+  const navGo=async id=>{await treeEnter(page.locator(`#libraryFolderNav [data-lu-nav="${id}"]`));await curIs(`가상 ${id.slice(1).toUpperCase()}`);const t=page.locator(`#libraryFolderNav [data-lu-nav-tog="${id}"]`);if(await t.count()&&(await t.getAttribute('aria-expanded'))==='false')await t.click()};
   await head('f:fb').dblclick();
-  await expect(path.locator('.fp-here')).toHaveText('가상 A');
+  await curIs('가상 A');
   await navGo('fb');
-  await expect(path.locator('.fp-here')).toHaveText('가상 B');
+  await curIs('가상 B');
   await page.locator('#documentList [data-lu-document]').first().focus();
   await page.keyboard.press('Backspace');
-  await expect(path.locator('.fp-here')).toHaveText('가상 A');
+  await curIs('가상 A');
   // S69-76: 들어가기는 ⋯ 첫 줄 [이 폴더로 들어가기]로(왼쪽 나무에서 이미 펼친 폴더를 다시 누르면 접히므로 — #2994).
   const enterMenu=async key=>{await openFolderMenu(page,key);await folderMenuItem(page,'이 폴더로 들어가기').click()};
   await enterMenu('f:fb');await enterMenu('f:fc');await enterMenu('f:fd');
-  await expect(path.locator('.fp-here')).toHaveText('가상 D');
-  expect(await shown(path.locator('> *:not(.fp-sep)'))).toEqual(['‹','업무 자료','…','가상 C','가상 D']);
+  await curIs('가상 D');
+  expect(await shown(path.locator('> *:not(.fp-sep)'))).toEqual(['‹','업무 자료','가상 A','가상 B','가상 C']); // 지금 폴더(D)는 빼고 위 단계만 — 4단계까지는 줄이지 않는다
   await page.screenshot({path:'test-results/s69-19-pc-one-deep.png'});
-  await path.locator('[data-fp-more]').click();
-  await page.locator('#fpMoreMenu').getByRole('button',{name:'가상 B'}).click();
-  await expect(path.locator('.fp-here')).toHaveText('가상 B');
+  await path.getByRole('button',{name:'가상 B'}).click();
+  await curIs('가상 B');
   await path.locator('[data-lu-path=""]').click();
   await expect(path).toHaveCount(0);
   expect(errors).toEqual([]);

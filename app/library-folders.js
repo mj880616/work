@@ -6,7 +6,7 @@ import {emptyHtml} from './wait-state.js';
 // 폴더·자료 연결만 바꾼다. 자료(app_documents)·프로젝트·Drive 파일은 건드리지 않는다.
 import {createAnchoredMenu} from './anchored-menu.js';
 import {FOLDER_DEPTH,OUTSIDE_KEY,canAddChild,cleanFolderName,folderSubtreeIds,folderTrashCounts,folderDepth,folderErrorText,folderMoveTargets,folderSiblings,nextSortOrder,SORT_GAP} from './library-tree.js';
-import {folderMoveOk} from './library-pick-folders.mjs';
+import {folderMoveOk,looseDocs} from './library-pick-folders.mjs';
 import {pickerRows,FRAME_REASON,MIXED_REASON} from './library-move.mjs';
 import {folderIndent} from './folder-limits.mjs';
 import {openFolderSheet,closeFolderSheet,folderSheetOpen,folderSheetContains} from './folder-dest-sheet.js'; // S69-62 폴더 고르기 = [파일] '옮길 곳' 창 하나
@@ -14,13 +14,14 @@ import {sheetTitle} from './folder-dest-sheet.mjs';
 import {colorChoiceHtml,colorFromButton} from './folder-look.js';
 import {folderRowItems,FOLDER_ROW_LABEL} from './folder-row-menu.mjs'; // V91-MU1 ③ 폴더 줄 ⋯ 한 표
 import {colorOf,dropZone,folderDropPlan,placeAt,isSamePlace} from './folder-look-model.mjs';
-import {setLibraryFolderColor,createLibraryFolder,putDocumentInFolder} from './library-folder-data.js';
+import {setLibraryFolderColor,createLibraryFolder,putDocumentInFolder,setFolderItemOrder} from './library-folder-data.js';
 import {paneDropAt} from './library-drop.js';
 import {writeMoves,undoMoves} from './library-move-write.mjs';
 import {createEdgeScroll,installDragEdgeScroll,followTouch} from './drag-edge-scroll.js';
 import {createDragGhost,setDragGhostImage} from './drag-ghost.js'; // S69-29 끄는 동안 따라오는 반투명 조각(노트 폴더 보기와 같은 공용 부품)
 import {openFolderAt,blankRootAt,lineOrBlank} from './drop-open-folder.mjs';
 import {ftHoverExpander} from './folder-tree-press.mjs';
+import {nameSortPlan,itemNameSortPlan} from './folder-name-sort.mjs'; // FOLDSORT112·FOLDSORT2 [이름 순으로 정리]
 import {askConfirm} from './small-notice.js';
 import {FOLDER_SET_MENU,FOLDER_SET_TITLE,folderSetItems} from './library-receive.js';
 import {createChoiceSheet} from './choice-sheet.js';
@@ -30,10 +31,11 @@ import {word} from './brand/brand.mjs';
 const T_FOLDERS='/rest/v1/app_library_folders',T_ITEMS='/rest/v1/app_library_folder_items';
 const enc=encodeURIComponent;
 
-export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,reveal=()=>{},notify=null,toggleNode=()=>{},selected=()=>[],pickedFolders=()=>[],onPickedMoved=()=>{},touchOk=()=>false,recent={get:()=>[],push:()=>{}},onMoveProgress=()=>{},onMoved=()=>{},categoryOf=null,changeCategory=null,photoSetDocs=()=>[],twinDocs=()=>null,enter=null,selectNode=null,receive=null,weekly=null,tidy=null,onDragState=()=>{},onHold=()=>false,navOpen=()=>{}}){
+export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,reveal=()=>{},notify=null,toggleNode=()=>{},selected=()=>[],pickedFolders=()=>[],onPickedMoved=()=>{},touchOk=()=>false,recent={get:()=>[],push:()=>{}},onMoveProgress=()=>{},onMoved=()=>{},categoryOf=null,changeCategory=null,photoSetDocs=()=>[],twinDocs=()=>null,enter=null,selectNode=null,receive=null,weekly=null,tidy=null,onDragState=()=>{},onHold=()=>false,navOpen=()=>{},notes=null}){
   // render(): 서버를 읽지 않고 지금 상태로 목록만 다시 그린다(요청 3885 바로 반영 — 휴지통에 넣는 폴더를 서버 답 전에 빼고 그릴 때).
   // state(): {workspace, folders, items, docs, projectName(id), free(폴더 보기: 프로젝트 틀을 보지 않음), isOpen(key)}
   // notify(text,{error,undo}): '… · 되돌리기' 한 줄(없으면 status). toggleNode(key): 토글 접기·펼치기.
+  // notes: 업무 메모 노트 줄(library-notes.js createLibraryNotes) — 노트 줄 끌기의 놓을 곳 판정(canMoveTo)·저장(moveTo, 노트 화면과 같은 setNoteFolderRef 길)을 맡는다(LIBDRAG112).
   // selected(): 지금 고른 자료 id들(여러 개 끌기). touchOk(): 폰 길게 눌러 끌기를 켤 화면인지. onHold(el): 폰에서 줄을 꾹 눌렀다 움직이지 않고 뗌(고르기).
   // recent: 최근 넣은 폴더 기억(get()=id 목록, push(id)=맨 앞에 두고 서버에 기억). state().treeView: 지금 묶기가 폴더 토글이 보이는 화면(프로젝트·폴더)인지.
   // receive(LIB-받는폴더 S59-11): {ready()=서버 칸이 있어 켜고 끌 수 있나, get()=지금 받는 폴더 id|null, set(id|null)=서버에 저장(성공 true), outside()='폴더 밖' 자료, sortCount()·sort(trigger)=받는 폴더 나누기(S60-18)}.
@@ -56,7 +58,9 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
   async function run(work,done){
     if(busy)return false;busy=true;status('');lastError='';
     try{await work();await reload();if(done)status(done);return true}
-    catch(e){lastError=folderErrorText(e);status(lastError,true);try{await reload()}catch{}return false}
+    // STAB111: 실패해도 목록을 다시 읽은 뒤에 알린다(성공 알림과 같은 차례). 전에는 알림을 먼저 띄우고 다시 읽는 동안(busy) 사람이 바로 한
+    // 다음 옮기기를 아무 말 없이 버렸다 — 알림이 보이는 때 = 다음 일을 받을 수 있는 때로 맞춘다.
+    catch(e){lastError=folderErrorText(e);try{await reload()}catch{}status(lastError,true);return false}
     finally{busy=false}
   }
   const where=id=>`?id=eq.${enc(id)}&workspace_id=eq.${enc(s().workspace)}`;
@@ -101,14 +105,19 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
   async function trashFolder(f,trigger=null){
     if(busy)return false;busy=true;status('');
     try{
-      const {deleteToTrash}=await import('./trash-actions.js');
+      // WORKNOTE PR-3(사용자 결정 2026-12-14 질문 1): 이 폴더(와 아래 폴더)의 업무 메모 노트가 있으면 먼저 묻는다 — [함께 삭제](노트 휴지통)·[노트는 남기기](한 단 위로).
+      // 둘 다 폴더를 되살리면 노트도 돌아온다(서버). 노트가 0개이거나 서버 함수가 아직 없으면(적용 전) 묻지 않고 지금 길(폴더 DELETE, 서버는 남기기로 봄).
+      const [{deleteToTrash},notes]=await Promise.all([import('./trash-actions.js'),import('./library-notes.js')]);
+      const pick=await notes.askFolderNotes(api,f.id,trigger);
+      if(pick.cancel)return false;
       const r=await deleteToTrash({kind:'library_folder',id:f.id,name:f.name,detail:folderTrashCounts(s().folders,s().items,f.id),
-        remove:()=>api(T_FOLDERS+where(f.id),{method:'DELETE',prefer:'return=minimal'}),afterChange:reloadAfterTrash,notify:text=>status(text,true),
+        remove:pick.mode?()=>notes.folderTrashRpc(api,f.id,pick.mode):()=>api(T_FOLDERS+where(f.id),{method:'DELETE',prefer:'return=minimal'}),afterChange:reloadAfterTrash,notify:text=>status(text,true),
+        ...(pick.mode?{ask:()=>Promise.resolve(true)}:{}), // 노트 질문이 곧 지우기 확인(두 번 묻지 않음)
         hide:()=>hideFolders([f.id]),show:()=>showFolders([f.id]),
         ...(trigger?.isConnected?{anchor:trigger}:{})}); // S69-13: 확인창은 메뉴를 연 ⋯ 단추 옆(없으면 공용 부품이 방금 누른 자리)
       if(r.status==='failed')status(folderErrorText(r.error),true);
       return r.status==='moved';
-    }catch(e){status(folderErrorText(e),true);try{await reload()}catch{}return false}
+    }catch(e){try{await reload()}catch{}status(folderErrorText(e),true);return false} // STAB111: 다시 읽은 뒤 알림(run과 같은 차례)
     finally{busy=false}
   }
   // 자료를 폴더로: 연결이 있으면 folder_id만 고치고(어긋난 연결도 고쳐 씀), 없으면 새로 넣는다. 폴더 밖으로 = 연결 지우기.
@@ -182,10 +191,10 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
       // S69-28 LIB-한칸탐색기: 탐색기(한 칸 폴더 보기)의 폴더 줄은 펼치지 않고 들어가므로 [펼치기·접기] 줄이 없다(왼쪽 나무는 줄 앞 폴더 그림).
       const extra=(s().explorer?'':`<button type="button" data-lu-folder-action="toggle">${s().isOpen?.(key)?'접기':'펼치기'}</button>`)
         +setLine(f)+sortLine(f)+(tidy&&s().free?'<button type="button" class="row-act lu-menu-tidy" data-lu-folder-action="tidy">정돈 제안</button>':'');
-      const items=folderRowItems({open:!!(enter&&s().free),newFolder:canAddChild(s().folders,f.id),rename:true,move:folderMoveTargets(s().folders,f.id,!!s().free).length>0,color:true,side:extra?[{key:'extra',label:'-'}]:[],delete:true});
+      const items=folderRowItems({open:!!(enter&&s().free),newFolder:canAddChild(s().folders,f.id),rename:true,move:folderMoveTargets(s().folders,f.id,!!s().free).length>0,color:true,nameSort:canNameSort(f),side:extra?[{key:'extra',label:'-'}]:[],delete:true});
       const B={open:`<button type="button" data-lu-folder-action="enter">${FOLDER_ROW_LABEL.open}</button>`,newFolder:`<button type="button" data-lu-folder-action="create">${FOLDER_ROW_LABEL.newFolder}</button>`,
         rename:`<button type="button" data-lu-folder-action="rename" aria-keyshortcuts="F2">${FOLDER_ROW_LABEL.rename}<span class="lu-menu-key" aria-hidden="true">F2</span></button>`,
-        move:`<button type="button" data-lu-folder-action="move">${FOLDER_ROW_LABEL.move}</button>`,color:`<button type="button" data-lu-folder-action="paint">${FOLDER_ROW_LABEL.color}</button>`,
+        move:`<button type="button" data-lu-folder-action="move">${FOLDER_ROW_LABEL.move}</button>`,color:`<button type="button" data-lu-folder-action="paint">${FOLDER_ROW_LABEL.color}</button>`,nameSort:`<button type="button" class="row-act lu-menu-namesort" data-lu-folder-action="namesort">${FOLDER_ROW_LABEL.nameSort}</button>`,
         extra,delete:`<button type="button" class="lu-menu-danger" data-lu-folder-action="delete">${FOLDER_ROW_LABEL.delete}</button>`};
       return items.map(it=>(it.sep?sep:'')+B[it.key]).join('');
     },
@@ -199,6 +208,7 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
     else if(action==='toggle')toggleNode('f:'+id);
     else if(action==='move')moveFolderSheet(f,trigger);
     else if(action==='paint'){colorFor='f:'+id;colorReopen=true;queueMicrotask(()=>{colorReopen=false;if(trigger?.isConnected)menu.open(trigger)})}
+    else if(action==='namesort')void nameSortFolder(id);
     else if(action==='settings')void openSettings(f,trigger);
     else if(action==='sort')void receive?.sort?.(trigger);
     else if(action==='tidy')void tidy?.open?.(trigger,id);
@@ -329,7 +339,8 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
   // S69-69 LIB-사각형폴더: folders(고른 폴더 id들, 위 폴더를 함께 고른 아래 폴더는 부르는 쪽이 뺐다)가 있으면 폴더째 함께 옮긴다.
   // 옮길 수 있는 곳은 고른 폴더·그 아래가 아니고 폴더 단 제한 안(folderMoveOk). [새 폴더]는 자료만 고른 때만.
   function openMove(docs,anchor,{closeOuter=null,trigger=anchor,onClosed=null,all=false,folders=[],done=null}={}){
-    const list=(docs||[]).filter(Boolean),fids=(folders||[]).filter(id=>folder(id));if((!list.length&&!fids.length)||!anchor)return false;
+    // FOLDMOVE112: 폴더째 고른 폴더 안 자료는 폴더에 딸려 간다(따로 옮기면 받는 곳으로 빠져나와 폴더 밖에 남았다) — 개수·틀 판정에서도 뺀다.
+    const fids=(folders||[]).filter(id=>folder(id)),list=pickedLoose((docs||[]).filter(Boolean),fids);if((!list.length&&!fids.length)||!anchor)return false;
     const fin=ok=>{try{done?.(ok)}catch{}return ok}; // 폴더째 옮긴 뒤 부른 쪽이 선택을 끝낸다
     const fm=fids.length?folderMoveOk(s().folders,fids,{maxDepth:FOLDER_DEPTH,free:!!s().free}):null;
     const free=!!s().free,frames=new Set([...list.map(d=>d.project_id||null),...fids.map(id=>folder(id)?.project_id||null)]),frame=frames.size===1?[...frames][0]:undefined;
@@ -355,7 +366,11 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
     return {ok,moved,prev:prev.filter(p=>moved.includes(p.id))};
   }
   // 폴더째 + 자료를 함께 옮긴다. 알림은 한 줄 '옮겼어요 폴더 n개 · 자료 m개 → 곳 · 되돌리기'(되돌리기 = 둘 다, 그 사이 또 옮겨진 폴더는 그대로).
+  // 폴더째 고른 폴더 아래(하위 폴더 안 포함)에 든 자료는 빼고 남은 자료(FOLDMOVE112). 자리는 저장된 연결 줄(rawItem) 그대로 본다.
+  const pickedLoose=(docs,folderIds)=>looseDocs(s().folders,folderIds,docs,d=>rawItem(d)?.folder_id||null);
   async function movePicked(docs,folderIds,target){
+    // 메뉴 [폴더로 옮기기]·끌어 놓기(kind 'many') 모두 여기로 — 폴더째 고른 폴더 안 자료는 폴더를 따라가므로 따로 옮기지 않는다.
+    docs=pickedLoose(docs,folderIds);
     const r=await moveFoldersTo(folderIds,target);
     const where_=target?`${folder(target)?.name||''} 폴더`:'맨 위';
     const undoFolders=async()=>{const back=r.prev.filter(p=>(folder(p.id)?.parent_id||null)===(target||null));if(!back.length)return true;return run(async()=>{for(const p of back)await api(T_FOLDERS+where(p.id),{method:'PATCH',prefer:'return=minimal',body:{parent_id:p.parent_id,sort_order:p.sort_order}})},'되돌렸어요.')};
@@ -376,7 +391,7 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
         hide:ids=>hideFolders(ids),show:ids=>showFolders(ids)});
       if(r.error)status(folderErrorText(r.error),true);
       return r;
-    }catch(e){status(folderErrorText(e),true);try{await reload()}catch{}return {status:'failed',moved:[]}}
+    }catch(e){try{await reload()}catch{}status(folderErrorText(e),true);return {status:'failed',moved:[]}} // STAB111: 다시 읽은 뒤 알림
     finally{busy=false}
   }
   // ---- 끌어 놓기(LIB-토글트리 ④ + LIB-폴더탐색기, 설계 6·12절) ----
@@ -389,7 +404,7 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
   // 여기는 안에서 시작한 끌기(drag)만 보므로 서로 부딪치지 않는다.
   let drag=null,moving=0,dragTick=0;
   // LIB-끄는중막대: 끌기 시작·끝, 옮기기 시작·끝마다 부른다. 끌기 시작 중에 화면을 바꾸면 브라우저가 끌기를 취소하므로 한 박자 뒤에, 그때의 상태로 한 번만 알린다.
-  function pokeDrag(){if(dragTick)return;dragTick=setTimeout(()=>{dragTick=0;const v=moving?{count:moving,moving:true}:drag?.kind==='file'?{count:drag.docs.length}:drag?.kind==='many'?{count:drag.folders.length+drag.docs.length}:null;try{onDragState(v)}catch{}},0)}
+  function pokeDrag(){if(dragTick)return;dragTick=setTimeout(()=>{dragTick=0;const v=moving?{count:moving,moving:true}:drag?.kind==='file'?{count:drag.docs.length}:drag?.kind==='note'?{count:1}:drag?.kind==='many'?{count:drag.folders.length+drag.docs.length}:null;try{onDragState(v)}catch{}},0)}
   const frameKeyOf=key=>key==='p:none'?null:key.slice(2);
   const docById=id=>s().docs.find(d=>d.id===id);
   const rowOf=id=>[...document.querySelectorAll('#documentList .lu-row')].find(x=>x.dataset.luDocument===id);
@@ -411,10 +426,13 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
     // S69-84: 손가락 끌기는 왼쪽 나무·두 칸 칸의 폴더 줄(.ft-row)째 잡는다(draggable은 마우스 HTML 끌기 표시라 보지 않음).
     const nav=touch?(el?.matches?.('.ft-row')?el.querySelector('[data-lu-nav]'):null):el?.closest?.('#libraryListCard [data-lu-nav][draggable="true"]');
     if(nav){const f=folder(nav.dataset.luNav);return f?withPicked({kind:'folder',id:f.id,frame:f.project_id||null,els:[nav.closest('.ft-row')||nav]}):null}
-    const head=el.closest?.(touch?'summary.lu-node-head':'summary.lu-node-head[draggable="true"]'),row=el.closest?.(touch?'.lu-row[data-lu-document],.lu-row[data-lu-photoset]':'.lu-row[draggable="true"]');
+    const head=el.closest?.(touch?'summary.lu-node-head':'summary.lu-node-head[draggable="true"]'),row=el.closest?.(touch?'.lu-row[data-lu-document],.lu-row[data-lu-photoset],.lu-row[data-lu-note]':'.lu-row[draggable="true"]');
     if(head){const key=head.parentElement?.dataset.luNode||'';if(!key.startsWith('f:'))return null;const f=folder(key.slice(2));if(!f)return null;return withPicked({kind:'folder',id:f.id,frame:f.project_id||null,els:[head.parentElement]})}
     // LIB-정리보충 ②: 사진 묶음 줄은 폴더 보기에서만 끈다. 묶음 안 실제 사진 자료 모두가 함께 옮겨지고(set=true), 일부만 옮겨진 채로 끝나지 않는다(moveDocs all).
     if(row?.dataset.luPhotoset){if(!s().free)return null;const docs=photoSetDocs(row.dataset.luPhotoset);if(!docs.length)return null;return {kind:'file',id:'photoset:'+row.dataset.luPhotoset,docs,els:[row],set:true}}
+    // LIBDRAG112(사용자 "업무자료에서 노트를 끌어서 이동이 안되네 / 노트에서는 됨"): 원인(사실) — 노트 줄(.lu-row-note)에는 draggable 표시가 없고
+    //  여기·폰 길게 누르기(ROW)가 자료(data-lu-document)·사진 묶음 줄만 잡아 끌기가 시작되지 않았다. 노트 줄은 폴더 보기에서 하나씩 끈다(노트는 고르기 대상이 아님).
+    if(row?.dataset.luNote){const id=row.dataset.luNote;if(!notes?.has?.(id)||!s().free)return null;return {kind:'note',id,docs:[],els:[row]}}
     if(row){
       const doc=docById(row.dataset.luDocument);if(!doc)return null;
       const picked=selected(),many=picked.length>1&&picked.includes(doc.id),docs=(many?picked.map(docById).filter(Boolean):(twinDocs(doc.id)||[doc]));
@@ -448,11 +466,14 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
     return drag.folders.some(id=>(folder(id)?.parent_id||null)!==targetId)||drag.docs.some(x=>docFolder(x)?.id!==targetId);
   }
   // S69-29 LIB-끄는모습: 끄는 동안 따라오는 조각 글자 — 폴더면 폴더 이름, 자료 여럿이면 '자료 n개', 하나면 그 제목.
-  const ghostLabel=d=>!d?'':d.kind==='many'?manyText(d.folders.length,d.docs.length):d.kind==='folder'?String(folder(d.id)?.name||'폴더'):d.docs.length>1?`자료 ${d.docs.length}개`:String(d.docs[0]?.title||d.docs[0]?.file_name||'자료');
+  const ghostLabel=d=>!d?'':d.kind==='note'?(notes?.title?.(d.id)||'노트'):d.kind==='many'?manyText(d.folders.length,d.docs.length):d.kind==='folder'?String(folder(d.id)?.name||'폴더'):d.docs.length>1?`자료 ${d.docs.length}개`:String(d.docs[0]?.title||d.docs[0]?.file_name||'자료');
   const manyText=(f,n)=>n?`폴더 ${f}개 · 자료 ${n}개`:`폴더 ${f}개`;
   const touchGhost=createDragGhost();
   function dropFor(e){
     if(!drag)return null;
+    if(drag.kind==='note'&&!s().free)return null; // 노트 줄은 폴더 보기에서만 보이고 끈다
+    // 노트를 폴더(null = 맨 위 '업무 메모')에 놓을 수 있나 — 그 폴더 짝 노트 폴더가 있고 지금 자리와 다를 때(library-notes.js canMoveTo 한 곳).
+    const noteOk=fid=>!!notes?.canMoveTo?.(drag.id,fid||null);
     // S55-08 ⓐ·ⓓ: 왼쪽 나무 줄에 놓기. '자료실 전체'는 오른쪽 '폴더 밖' 머리와 같은 맨 위(폴더 밖으로), 폴더 줄은 그 안으로.
     // 원인(사실): 끌기·놓기 이벤트를 오른쪽 목록(#documentList)에만 걸어 두어 나무 줄 위에서는 놓기를 받는 곳이 없었다(브라우저가 놓기를 거절).
     let nav=navAt(e.target);const spot=!nav&&paneAt(e.target);
@@ -467,11 +488,13 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
       if(!id||id===OUTSIDE_KEY){
         if(drag.kind==='many')return {head,nav:true,ok:manyOk(null),kind:'top'};
         if(drag.kind==='file')return {head,nav:true,ok:drag.docs.some(d=>docFolder(d)),kind:'top'};
+        if(drag.kind==='note')return {head,nav:true,ok:noteOk(null),kind:'top'};
         return {head,nav:true,ok:!!folder(drag.id)?.parent_id,kind:'top'};
       }
       const target=folder(id);if(!target)return {head,nav:true,ok:false};
       if(drag.kind==='many')return {head,nav:true,group,ok:manyOk(target.id),kind:'into',target:target.id};
       if(drag.kind==='file')return {head,nav:true,group,ok:drag.docs.some(d=>docFolder(d)?.id!==target.id),kind:'into',target:target.id};
+      if(drag.kind==='note')return {head,nav:true,group,ok:noteOk(target.id),kind:'into',target:target.id};
       // LIB-폴더끌어순서(S61-14): 나무·칸의 폴더 줄도 위 끝 = 그 앞, 아래 끝 = 그 뒤, 가운데 = 안으로(노트 나무와 같은 공용 판정). 칸의 빈 자리·자료 줄은 안으로만.
       const p=folderPlace(drag.id,target,nav?dropZone(head.getBoundingClientRect(),e.clientY):'inside');
       if(!p)return {head,nav:true,ok:false};
@@ -496,12 +519,14 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
       if(!free&&!sameFrame(frameKeyOf(key)))return {head,ok:false};
       if(drag.kind==='many')return {head,ok:manyOk(null),kind:'top'};
       if(drag.kind==='file')return {head,ok:drag.docs.some(d=>docFolder(d)),kind:'top'};
+      if(drag.kind==='note')return {head,ok:noteOk(null),kind:'top'};
       return {head,ok:!!folder(drag.id)?.parent_id,kind:'top'};
     }
     const target=folder(key.slice(2));if(!target)return {head,ok:false};
     if(!free&&!sameFrame(target.project_id||null))return {head,ok:false};
     if(drag.kind==='many')return {head,ok:manyOk(target.id),kind:'into',target:target.id};
     if(drag.kind==='file')return {head,ok:drag.docs.some(d=>docFolder(d)?.id!==target.id),kind:'into',target:target.id};
+    if(drag.kind==='note')return {head,ok:noteOk(target.id),kind:'into',target:target.id};
     // LIB-폴더끌어순서(S61-14): 같은 단·다른 단 모두 위 끝 = 그 앞, 아래 끝 = 그 뒤(다른 단이면 그 단으로 옮기며 그 자리에), 가운데 = 안으로. 열린 폴더 안 자료 줄 위는 안으로만.
     const p=folderPlace(drag.id,target,viaRow?'inside':dropZone(r,e.clientY));
     if(!p)return {head,ok:false};
@@ -565,7 +590,7 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
     // UI-펼친폴더안놓기전체(S60-13): 두 칸 칸 안 펼친 폴더 묶음이면 그 폴더 줄 + 안의 자료 묶음 전체를 옅은 바탕으로(한 칸 목록과 같은 표시).
     if(t.nav){paneGroup(t);return} // 나무 줄·칸 상자는 그 줄만 표시(묶음 강조 없음).
     // 놓일 묶음 전체(머리줄 + 안의 줄)를 연한 강조색으로: 분류 바꾸기, 그리고 자료를 폴더(또는 폴더 밖)에 넣을 때.
-    t.head.parentElement?.classList.toggle('lu-drop-group',t.ok&&(t.kind==='category'||((drag?.kind==='file'||drag?.kind==='many'||fileDrag)&&(t.kind==='into'||t.kind==='top'))));
+    t.head.parentElement?.classList.toggle('lu-drop-group',t.ok&&(t.kind==='category'||((drag?.kind==='file'||drag?.kind==='note'||drag?.kind==='many'||fileDrag)&&(t.kind==='into'||t.kind==='top'))));
   }
   function paneGroup(t){for(const el of t?.ok!==false&&t?.kind!=='before'&&t?.kind!=='after'?t?.group||[]:[])el.classList.add('lu-drop-group')}
   const markDragging=d=>{for(const el of d?.els||[])el.classList.add('lu-dragging')};
@@ -607,6 +632,47 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
     say(`옮겼어요 ${what} → ${where_}${failed.length?` · ${failed.length}개는 옮기지 못했어요(선택한 채로 남김) — ${why}`:''} ·`,{error:failed.length>0,undo:also?async()=>{await undoDocs();return also.undo()}:undoDocs});
     return true;
   }
+  // FOLDSORT112 [이름 순으로 정리]: 누른 폴더 바로 안의 하위 폴더(그 아래 아래는 그대로)를 이름 순(자연 정렬)으로 다시 늘어놓고, 순서 칸(sort_order, 끌어서 바꾸기와 같은 저장 길)에 남긴다.
+  // FOLDSORT2(2026-12-15 사용자 결정): 바로 안 파일·노트도 같은 자연 정렬로 순서 값을 저장하고 폴더를 '정한 순서'(item_sort='manual')로 —
+  // 파일 = 연결 줄 sort_order(서버 함수 app_library_folder_order 한 번), 노트 = 노트 metadata.order(노트 화면 '내가 정한 순서'와 같은 칸·같은 길).
+  // 폴더 먼저·파일과 노트는 그 아래 한 줄로 섞임(지금 화면 규칙 그대로). 서버에 칸이 없으면(적용 전, 폴더 줄에 item_sort 칸 없음) 하위 폴더만.
+  // 되돌리기 = 바뀐 줄의 이전 값으로(그 사이 또 바뀌었으면 되돌리지 않음).
+  const itemOrderReady=f=>!!f&&Object.hasOwn(f,'item_sort');
+  function folderEntries(id){
+    const docs=new Map(s().docs.map(d=>[d.id,d]));
+    const files=s().items.filter(x=>x.folder_id===id&&docs.has(x.document_id)).map(x=>{const d=docs.get(x.document_id);return {kind:'file',id:d.id,name:String(d.title||d.file_name||''),order:x.sort_order==null?null:Number(x.sort_order)}});
+    const noteRows=(notes?.inFolder?.(id)||[]).map(n=>({kind:'note',id:n.id,name:String(n.title||''),order:n.order??null}));
+    return [...files,...noteRows];
+  }
+  const canNameSort=f=>sibs(f.project_id||null,f.id).length>1||(itemOrderReady(f)&&folderEntries(f.id).length>1);
+  async function writeItemOrder(id,manual,files,noteOrders){
+    await setFolderItemOrder(api,id,manual,files);
+    for(const n of noteOrders)await notes.setOrder(n.id,n.order);
+  }
+  async function nameSortFolder(id){
+    const f=folder(id);if(!f)return false;
+    const plan=nameSortPlan(sibs(f.project_id||null,id));
+    const wasManual=f.item_sort==='manual',entries=itemOrderReady(f)?folderEntries(id):[];
+    const items=entries.length?itemNameSortPlan(entries,{manual:wasManual}):{save:false,files:[],notes:[]};
+    if(!plan.length&&!items.save){say('이미 이름 순이에요.');return false}
+    const prev=plan.map(p=>({id:p.id,sort_order:folder(p.id).sort_order}));
+    const was=new Map(entries.map(e=>[e.kind+':'+e.id,e.order]));
+    const prevFiles=items.files.map(x=>({document_id:x.document_id,sort_order:was.get('file:'+x.document_id)??null}));
+    const prevNotes=items.notes.map(x=>({id:x.id,order:was.get('note:'+x.id)??null}));
+    const ok=await run(async()=>{
+      for(const p of plan)await api(T_FOLDERS+where(p.id),{method:'PATCH',prefer:'return=minimal',body:{sort_order:p.sort_order}});
+      if(items.save)await writeItemOrder(id,true,items.files,items.notes);
+    });if(!ok)return false;
+    say('이름 순으로 정리했어요 ·',{undo:()=>{
+      const now=new Map(folderEntries(id).map(e=>[e.kind+':'+e.id,e.order]));
+      if(plan.some(p=>Number(folder(p.id)?.sort_order)!==p.sort_order)||items.files.some(x=>now.has('file:'+x.document_id)&&now.get('file:'+x.document_id)!==x.sort_order)
+        ||items.notes.some(x=>now.has('note:'+x.id)&&now.get('note:'+x.id)!==x.order)){say('그 사이 순서가 또 바뀌어 되돌리지 않았어요.');return Promise.resolve(false)}
+      return run(async()=>{
+        for(const p of prev)await api(T_FOLDERS+where(p.id),{method:'PATCH',prefer:'return=minimal',body:{sort_order:p.sort_order}});
+        if(items.save)await writeItemOrder(id,wasManual,prevFiles,prevNotes);
+      },'되돌렸어요.')}});
+    return true;
+  }
   async function dragMoveFolder(id,parentId){
     const f=folder(id);if(!f)return false;const before={parent_id:f.parent_id||null,sort_order:f.sort_order};
     const ok=await moveFolder(id,parentId,'');if(!ok)return false;
@@ -637,6 +703,8 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
     if(!d||!t?.ok)return;
     // S70-08: 고른 것 모두 — 메뉴 [폴더로 옮기기]와 같은 movePicked(폴더째 + 자료, 알림 한 줄 '옮겼어요 폴더 n개 · 자료 m개 → 곳 · 되돌리기', 되돌리기 = 모두).
     if(d.kind==='many'){const docs=d.docs.map(x=>docById(x.id)).filter(Boolean),fids=d.folders.filter(id=>folder(id));if(!fids.length)return;void movePicked(docs,fids,t.kind==='top'?null:t.target).then(ok=>{if(ok)try{onPickedMoved()}catch{}});return}
+    // LIBDRAG112: 노트는 메뉴 [폴더로 옮기기]와 같은 저장(library-notes.js moveTo — 짝 노트 폴더로 setNoteFolderRef, '노트를 옮겼어요 · 되돌리기', 실패 알림).
+    if(d.kind==='note'){if(t.kind==='top'||t.kind==='into')void notes?.moveTo?.(d.id,t.kind==='top'?null:t.target);return}
     if(d.kind==='file'){const docs=d.docs.map(x=>docById(x.id)).filter(Boolean);if(!docs.length)return;if(t.kind==='category'){void changeCategory(docs.filter(x=>categoryOf(x.category)!==t.value),t.value);return}void moveDocs(docs,t.kind==='top'?null:t.target,{all:!!d.set});return}
     if(t.kind==='top')void dragMoveFolder(d.id,null);else if(t.kind==='into')void dragMoveFolder(d.id,t.target);else void placeBeside(d.id,t.target,t.kind==='after');
   }
@@ -718,7 +786,7 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
     const area=list.closest?.('#libraryListCard')||list;
     const cancel=()=>{if(touch?.timer)clearTimeout(touch.timer);touch?.unbind?.();touch=null};
     const finish=()=>{clearMarks();stopScroll();touchGhost.hide();drag=null;cancel()};
-    const ROW='.lu-row[data-lu-document],.lu-row[data-lu-photoset],summary.lu-node-head,'+NAV_ROW;
+    const ROW='.lu-row[data-lu-document],.lu-row[data-lu-photoset],.lu-row[data-lu-note],summary.lu-node-head,'+NAV_ROW;
     area.addEventListener('pointerdown',e=>{
       if(e.pointerType!=='touch'||!e.isPrimary)return;
       const t=e.target;if(!(t instanceof Element))return;

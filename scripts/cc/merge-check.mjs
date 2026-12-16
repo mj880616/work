@@ -17,7 +17,7 @@ import {fileURLToPath} from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_ROOT = resolve(here, '..', '..');
-export const DEFAULT_REPO = 'mj880616/work';
+export const DEFAULT_REPO = 'workonplus/work';
 
 // ---------------------------------------------------------------- 경로 패턴
 export function globToRegExp(glob) {

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시안 — 오늘 한 일 입력줄 카메라 위치 (가짜 자료)</title>
+<style>
+/* 공용 토큰 값을 본뜸(theme-tokens.css 기본 테마). 외부 주소 없음, 가짜 자료만. */
+:root{
+  --bg:#f3f1ea;--surface:#fffefa;--surface-subtle:#f7f5ee;--ink:#2a2a23;--muted:#6e6c60;--faint:#8f8c7f;
+  --border:#e2ddd0;--border-strong:#cfc8b6;--primary:#22262b;--primary-hover:#343a42;--on-primary:#f3f1ea;--primary-soft:#e7e5df;
+  --danger:#b42318;--t-meta:12px;--t-row:13px;--t-read:15px;--t-body:14px;--control:46px;--r:6px;
+  font-family:system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#e6e3d9;color:var(--ink);font-size:var(--t-body)}
+.bar{position:sticky;top:0;z-index:5;background:#2b2f36;color:#fff;padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:13px}
+.bar b{font-weight:600;color:#cfd3d8;margin-right:4px}
+.bar .grp{display:flex;gap:2px;align-items:center;flex-wrap:wrap}
+.bar button{background:transparent;border:0;color:#d5d8dc;font:inherit;padding:6px 9px;border-radius:5px;cursor:pointer}
+.bar button[aria-pressed=true]{background:rgba(255,255,255,.22);color:#fff;font-weight:600}
+.bar label{display:flex;gap:5px;align-items:center;cursor:pointer}
+.note{max-width:900px;margin:10px auto;padding:0 12px;color:var(--muted);font-size:12px;line-height:1.5}
+.stage{display:flex;justify-content:center;padding:6px 8px 40px}
+.frame{background:var(--bg);width:412px;max-width:100%;border:1px solid var(--border-strong);padding:12px;box-shadow:0 1px 6px rgba(0,0,0,.08)}
+.frame[data-w="884"]{width:884px}.frame[data-w="1280"]{width:1280px}
+.head{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 6px}
+.head h4{margin:0;font-size:var(--t-row);font-weight:700}
+.head a{font-size:var(--t-meta);color:var(--muted);text-decoration:none;cursor:default}
+.wrap{max-width:520px}
+.frame[data-w="1280"] .wrap{max-width:560px}
+/* 입력칸 */
+textarea{display:block;width:100%;margin:0;resize:none;font:inherit;font-size:var(--t-read);line-height:1.5;color:var(--ink);background:var(--surface);
+  border:1px solid var(--border-strong);border-bottom-width:2px;border-radius:var(--r);padding:8px 10px;min-height:var(--control);outline:none}
+textarea:focus{border-color:var(--primary)}
+textarea::placeholder{color:var(--faint)}
+.over{color:var(--danger)!important}
+/* 아이콘 단추: 테두리 없음, 연한 글자색, 누를 때만 연한 바탕 */
+.ib{display:inline-grid;place-items:center;width:32px;height:32px;border:0;background:transparent;color:var(--muted);border-radius:var(--r);cursor:pointer;padding:0;position:relative}
+.ib:hover,.ib:active{background:rgba(0,0,0,.07);color:var(--ink)}
+.ib::after{content:"";position:absolute;inset:-6px}
+.ib svg{width:18px;height:18px}
+/* 글자 단추: 테두리 없는 글자 */
+.tx{border:0;background:transparent;font:inherit;font-size:var(--t-row);font-weight:600;color:var(--primary);padding:4px 6px;border-radius:var(--r);cursor:pointer;position:relative;min-height:28px}
+.tx::after{content:"";position:absolute;inset:-8px -4px}
+.tx:hover,.tx:active{background:rgba(0,0,0,.07)}
+.tx:disabled{color:var(--faint);font-weight:500;cursor:default;background:transparent}
+.meta{display:flex;align-items:center;gap:8px;margin-top:2px;min-height:30px}
+.meta small{color:var(--muted);font-size:var(--t-meta);font-variant-numeric:tabular-nums}
+.sp{flex:1}
+/* 현재 */
+.cur{display:flex;align-items:flex-end;gap:8px}
+.cur textarea{flex:1;min-width:0}
+.cur .big{flex:0 0 auto;min-height:var(--control);padding:0 18px;border:0;border-radius:8px;background:var(--primary);color:var(--on-primary);font:inherit;font-weight:600;font-size:var(--t-body);cursor:pointer}
+.cur .big:disabled{opacity:.5}
+/* 칸 안 */
+.box{position:relative}
+.box .corner{position:absolute;right:4px;bottom:6px;display:flex;align-items:center;gap:0}
+.box textarea.pad{padding-right:42px}
+.box textarea.pad2{padding-right:96px}
+.box textarea.padb{padding-bottom:30px}
+/* 다 */
+.one textarea{min-height:40px;padding-top:8px;padding-bottom:7px}
+.one .corner{bottom:4px}
+.one .tx.slot{visibility:hidden}
+.one .tx.slot.on{visibility:visible}
+/* 사진 줄·목록 */
+.thumbs{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.thumbs:empty{display:none}
+.th{position:relative;width:44px;height:44px;border-radius:var(--r);background:linear-gradient(135deg,#d9d4c3,#bdb8a5);display:grid;place-items:center;font-size:11px;color:#5c594b}
+.th button{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;border:0;background:#2b2f36;color:#fff;font-size:11px;line-height:18px;padding:0;cursor:pointer}
+.status{font-size:var(--t-row);color:var(--muted);margin:4px 0 0;min-height:0}
+.status:empty{display:none}
+.list{margin:12px 0 0;padding:0;list-style:none;border-top:1px solid var(--border)}
+.list li{display:flex;gap:8px;padding:7px 2px;border-bottom:1px solid var(--border);font-size:var(--t-row);align-items:baseline}
+.list time{color:var(--muted);font-variant-numeric:tabular-nums;font-size:var(--t-meta);flex:0 0 auto}
+.list .ph{color:var(--muted);font-size:var(--t-meta);margin-left:auto;flex:0 0 auto}
+.list .empty{color:var(--faint);border:0}
+.v-desc{max-width:900px;margin:8px auto 0;padding:0 12px;font-size:13px;line-height:1.55;color:#3d3b32}
+.v-desc b{font-weight:700}
+</style>
+</head>
+<body>
+<div class="bar" role="toolbar" aria-label="시안 스위치">
+  <span class="grp"><b>안</b>
+    <button data-v="cur" aria-pressed="false">지금</button>
+    <button data-v="a" aria-pressed="true">(가)</button>
+    <button data-v="b" aria-pressed="false">(나)</button>
+    <button data-v="c" aria-pressed="false">(다)</button>
+    <button data-v="d" aria-pressed="false">(라)</button>
+  </span>
+  <span class="grp"><b>폭</b>
+    <button data-w="412" aria-pressed="true">폰 412</button>
+    <button data-w="884" aria-pressed="false">폴드 884</button>
+    <button data-w="1280" aria-pressed="false">PC 1280</button>
+  </span>
+  <label><input type="checkbox" id="prefill"> 글 미리 채우기</label>
+</div>
+<p class="note">가짜 자료로 만든 눌러 보는 시안입니다. 실제로 쓰고 카메라·[저장]을 눌러 보세요(저장하면 아래 목록에 한 줄 생기고, 새로 고치면 사라집니다 — 아무것도 서버에 보내지 않습니다). 사진은 회색 네모로 대신합니다.</p>
+<div class="stage"><div class="frame" id="frame" data-w="412">
+  <div class="wrap">
+    <div class="head"><h4>오늘 한 일</h4><a>오늘 하루 기록 ›</a></div>
+    <div id="mount"></div>
+    <ul class="list" id="list"><li class="empty">아직 한 일이 없어요.</li></ul>
+  </div>
+</div></div>
+<p class="v-desc" id="desc"></p>
+
+<script>
+const CAM='<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.2c0-.7.5-1.2 1.2-1.2h1.5l.8-1.2h3l.8 1.2h1.5c.7 0 1.2.5 1.2 1.2v6.1c0 .7-.5 1.2-1.2 1.2H3.2C2.5 12.5 2 12 2 11.3z"/><circle cx="8" cy="8.2" r="2.3"/></svg>';
+const MAX=300;
+const DESC={
+ cur:'<b>지금 모양</b> — 두 줄 높이 입력칸 오른쪽에 카메라가 따로 떠 있고, 그 옆에 크고 진한 [저장]. 입력칸이 좁아지고 세 개가 한 줄에 몰립니다.',
+ a:'<b>(가)</b> 카메라는 입력칸 안 오른쪽 아래 모서리 아이콘. [저장]은 입력칸 아래 줄 오른쪽 글자 단추(왼쪽은 글자 수). 입력칸이 전체 폭을 쓰고, 칸 안에 도구, 칸 밖에 확정 단추로 역할이 갈립니다. 글이 비면 [저장]은 흐려집니다.',
+ b:'<b>(나)</b> 입력칸은 전체 폭. 아래 한 줄에 왼쪽 카메라·글자 수, 오른쪽 [저장]. 칸 안은 비어 깔끔하고 도구가 한 줄에 모입니다. 대신 칸과 카메라가 떨어져 보입니다.',
+ c:'<b>(다)</b> 한 줄 입력칸(쓰면 늘어남). 카메라는 칸 안 오른쪽, 쓰기 시작하면 [저장]이 카메라 왼쪽에 나타납니다(자리는 미리 잡아 두어 흔들리지 않음). 가장 낮고 콤팩트, 대신 처음엔 [저장]이 안 보입니다.',
+ d:'<b>(라, 제안)</b> 입력칸은 두 줄 높이, 안 오른쪽 아래에 [카메라][저장]이 나란히. 글 수는 칸 아래 왼쪽. 눈이 칸 하나만 보면 되고 아래 줄이 사라집니다. 대신 긴 글이 칸 안 단추 뒤로 가지 않게 아래 여백을 둡니다.'
+};
+let st={v:'a',w:'412',text:'',photos:0};
+const $=s=>document.querySelector(s);
+function grow(t,max){t.style.height='auto';t.style.height=Math.min(t.scrollHeight+2,max)+'px'}
+function render(){
+  const m=$('#mount'),v=st.v,rows=v==='c'?1:2;
+  const tx=(cls)=>`<textarea id="ta" class="${cls||''}" rows="${rows}" placeholder="오늘 한 일을 한 줄로 남겨 보세요" aria-label="오늘 한 줄"></textarea>`;
+  const cam=`<button type="button" class="ib" id="cam" aria-label="사진" title="사진">${CAM}</button>`;
+  const save=(c)=>`<button type="button" class="${c}" id="save" ${st.text.trim()?'':'disabled'}>저장</button>`;
+  const cnt=`<small id="cnt"></small>`;
+  let h='';
+  if(v==='cur') h=`<div class="cur">${tx()}${cam}<button type="button" class="big" id="save">저장</button></div><div class="meta">${cnt}</div>`;
+  if(v==='a') h=`<div class="box">${tx('pad padb')}<span class="corner">${cam}</span></div><div class="meta">${cnt}<span class="sp"></span>${save('tx')}</div>`;
+  if(v==='b') h=`${tx()}<div class="meta">${cam}${cnt}<span class="sp"></span>${save('tx')}</div>`;
+  if(v==='c') h=`<div class="box one">${tx('pad2')}<span class="corner"><button type="button" class="tx slot" id="save">저장</button>${cam}</span></div><div class="meta">${cnt}</div>`;
+  if(v==='d') h=`<div class="box">${tx('padb')}<span class="corner">${cam}${save('tx')}</span></div><div class="meta">${cnt}</div>`;
+  m.innerHTML=h+`<div class="thumbs" id="thumbs"></div><p class="status" id="status" role="status" aria-live="polite"></p><input type="file" id="file" accept="image/*" multiple hidden>`;
+  const ta=$('#ta');ta.value=st.text;
+  if(v==='cur'){}
+  const sync=()=>{
+    st.text=ta.value;const n=[...ta.value].length;
+    const c=$('#cnt');c.textContent=n+'/'+MAX+'자';c.classList.toggle('over',n>MAX);
+    const s=$('#save');
+    if(v==='cur'){s.disabled=!st.text.trim()}
+    else if(v==='c'){s.classList.toggle('on',!!st.text.trim());s.disabled=!st.text.trim()}
+    else s.disabled=!st.text.trim();
+    if(v==='c')grow(ta,40+21*4);
+    if(v!=='c'){ta.style.height='auto';}
+  };
+  ta.addEventListener('input',sync);
+  $('#cam').onclick=()=>{if(st.photos>=5){say('사진은 5장까지예요.');return}st.photos++;drawThumbs()};
+  $('#save').onclick=doSave;
+  ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();doSave()}});
+  sync();drawThumbs();
+  $('#desc').innerHTML=DESC[v];
+}
+function drawThumbs(){
+  const t=$('#thumbs');t.innerHTML='';
+  for(let i=0;i<st.photos;i++){const d=document.createElement('div');d.className='th';d.textContent='사진';const b=document.createElement('button');b.type='button';b.textContent='×';b.setAttribute('aria-label','사진 빼기');b.onclick=()=>{st.photos--;drawThumbs()};d.appendChild(b);t.appendChild(d)}
+}
+function say(s){const e=$('#status');e.textContent=s;clearTimeout(say.t);say.t=setTimeout(()=>{e.textContent=''},2500)}
+function doSave(){
+  const text=st.text.trim();
+  if(!text&&!st.photos){say('한 줄을 써 주세요.');return}
+  if([...text].length>MAX){say('300자까지 쓸 수 있어요.');return}
+  const l=$('#list');l.querySelector('.empty')?.remove();
+  const li=document.createElement('li');const d=new Date();
+  li.innerHTML=`<time>${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</time><span></span>`;
+  li.querySelector('span').textContent=text||'(사진만)';
+  if(st.photos){const p=document.createElement('span');p.className='ph';p.textContent='사진 '+st.photos;li.appendChild(p)}
+  l.prepend(li);
+  st.text='';st.photos=0;render();say('저장했어요.');
+}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b));st.v=b.dataset.v;render()});
+document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-w]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#frame').dataset.w=b.dataset.w});
+$('#prefill').onchange=e=>{st.text=e.target.checked?'오후 회의 자료를 정리하고 내일 일정을 확인했다':'';render()};
+render();
+</script>
+</body>
+</html>

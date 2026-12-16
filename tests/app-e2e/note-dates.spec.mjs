@@ -65,6 +65,22 @@ for(const width of [412,1280]){
     expect(f.errors).toEqual([]);
   });
 
+  test(`노트 날짜 줄(요청 #4495): 이름표 한 줄·날짜는 테두리 없는 작은 글자 단추 (${width})`,async({page})=>{
+    await fixture(page,width);
+    await page.locator('[data-note-row="d-one"]').click();
+    const field=page.locator('[data-note-detail] [data-note-meta] .note-meta-day-field');
+    await expect(field.locator('.date-field')).toBeVisible();
+    const name=field.locator('.note-meta-day-name');
+    const lh=await name.evaluate(el=>parseFloat(getComputedStyle(el).lineHeight)||parseFloat(getComputedStyle(el).fontSize)*1.4);
+    const h=(await name.boundingBox()).height;
+    expect(h).toBeLessThanOrEqual(lh*1.3); // 한 줄
+    const border=await field.locator('.date-field').evaluate(el=>getComputedStyle(el,'::before').borderTopWidth);
+    expect(parseFloat(border)).toBe(0);
+    const inputBorder=await field.locator('input').evaluate(el=>getComputedStyle(el).borderTopWidth);
+    expect(parseFloat(inputBorder)).toBe(0);
+    await expect(field.locator('.date-field')).toHaveAttribute('data-date-text',/\d+\.\d+ \(.\)/);
+  });
+
   test(`노트 날짜: 다른 곳에서 바뀐 노트는 저장 거절 → 원래 날짜로 되돌림 (${width})`,async({page})=>{
     const f=await fixture(page,width);
     await page.locator('[data-note-row="d-one"]').click();

@@ -87,7 +87,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/pages-out/cc-board"
-          if ! timeout 300 node scripts/cc-board-history.mjs "$RUNNER_TEMP/pages-out/cc-board/history.json" 'https://mj880616.github.io/work/cc-board/history.json'; then
+          if ! timeout 300 node scripts/cc-board-history.mjs "$RUNNER_TEMP/pages-out/cc-board/history.json" 'https://workonplus.github.io/work/cc-board/history.json'; then
             rm -rf "$RUNNER_TEMP/pages-out/cc-board"
             echo "개발 기록 만들기 실패: 파일 없이 배포"
           fi

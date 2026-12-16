@@ -118,6 +118,24 @@ test('폰 390 줄 밀기: 왼쪽 [보관][이름 바꾸기][삭제](밀기만으
  expect(errors).toEqual([]);
 });
 
+test('STAB109 열어 둔 밀기 칸은 목록이 모양을 바꿔 통째로 다시 그려져도 같은 줄에 그대로 남는다(목록 다시 그리기는 공용 keep 한 길)',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.setViewportSize({width:390,height:860});await page.goto(base+'?orgs=order');
+ const row=rowById(page,SECOND).locator('[data-so-org]'),ends=page.locator('#soOrganizationList [data-row-swipe-act="end"]');
+ await expect(row).toBeVisible();
+ await expect(async()=>{await swipe(row,-430);await expect(ends.first()).toBeVisible({timeout:1000})}).toPass({timeout:10000});
+ const before=await page.evaluate(()=>document.querySelector('#soOrganizationList').innerHTML);
+ // 목록 글(html)이 달라지는 다시 그리기: 보관 칸 펼침(사람이 펼친 값) + 조직 관리 화면 들어옴 신호(목록을 서버에서 다시 읽어 그림)
+ await page.evaluate(()=>{document.querySelector('#soOrganizationList details.so-archived').open=true});
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent('kptu:view-changed',{detail:{view:'team'}})));
+ await expect.poll(()=>page.evaluate(()=>/so-archived[^>]*\sopen/.test(document.querySelector('#soOrganizationList').innerHTML))).toBe(true);
+ expect(await page.evaluate(()=>document.querySelector('#soOrganizationList').innerHTML)).not.toBe(before);
+ // 새로 그려진 같은 줄 뒤에 칸이 그대로 열려 있다(옛 줄과 함께 사라지지 않음)
+ await expect(row.locator('+ .row-swipe-acts [data-row-swipe-key="archive"]')).toBeVisible();
+ await expect.poll(() => ends.evaluateAll(els => els.filter(e => !e.classList.contains('row-swipe-half')).map(e => e.getAttribute('aria-label')))).toEqual(['보관','이름 바꾸기','삭제']);
+ expect(errors).toEqual([]);
+});
+
 test('밀기 [삭제]는 지금 [삭제]와 같은 길(휴지통 + 확인 그대로)',async({page})=>{
  await page.setViewportSize({width:390,height:860});await page.goto(base+'?orgs=order');
  const row=rowById(page,FIRST).locator('[data-so-org]'),ends=page.locator('#soOrganizationList [data-row-swipe-act="end"]');

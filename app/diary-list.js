@@ -9,14 +9,13 @@ import {waitHtml, failHtml, emptyHtml} from './wait-state.js';
 //   [수정] = 그날 하루 기록 창 열기(⋯ [열기]와 같은 길 — 하루 기록은 그 창에서 고친다).
 // - 찾기: 불러온 일기 글 안에서 찾는다. 전체 검색(app_search_records)은 일기를 일부러 빼 두었으므로(search_records 결정) 그 길을 넓히지 않는다.
 //   S70-57 UI-검색창하나로: 옛 목록 위 찾기 줄([data-diary-lv-q])은 없앴고, 맨 위 칸 '하루 기록에서 찾기'(diary.js 등록)가 setQuery로 같은 걸러 내기를 쓴다.
-// - JOURNAL-오늘한일달력 (S50-29): 일기를 안 쓴 날도 홈에서 넣은 '오늘 한 일'이 있으면 그 날짜 줄이 나온다(work-day-lines.js로 읽기만,
-//   못 읽으면 일기만). 그런 줄은 📌·★·밀기가 없고(일기 한 편 단위 표시), 누르면 그날 창이 열린다.
+// - DAY-합치기(요청 4273): '오늘 한 일'은 하루 기록 글 그 자체다(따로 읽어 붙이던 '한 일만 있는 날' 줄은 없앴다).
 // - 기기 저장 없음: 펼친 달·찾기 글자·밀어 둔 줄은 메모리만, 고정·별표는 서버(일기 행 metadata).
-import {readDiaryList, setDiaryMark, diaryPhotos, photoElement, ownerScope} from './diary-data.js';
+import {readDiaryList, setDiaryMark, diaryPhotos, diaryCover, photoElement, ownerScope} from './diary-data.js';
 import {findFor} from './screen-find.js'; // S70-67 SEARCH-비슷한것찾기: 공용 판정
-import {buildDiaryList, withDoneDays, rowText, dayLabel, diaryPinnedAt, diaryStarredAt, MARK_KEYS, withMark} from './diary-list-model.mjs';
+import {buildDiaryList, rowText, dayLabel, diaryPinnedAt, diaryStarredAt, MARK_KEYS, withMark} from './diary-list-model.mjs';
 import {quickAct, freshRead} from './quick-act.js'; // UI-바로반영(이슈 3885)
-import {odPhotos, odPhotoElement, odTakeWarmMonth} from './diary-onedrive.js';
+import {odPhotos, coverElement, odTakeWarmMonth} from './diary-onedrive.js';
 import {bindRowSwipe, PICK, EDIT} from './row-swipe.js';
 import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
 import { chevHtml } from './fold-chevron.mjs';
@@ -25,7 +24,7 @@ import {iconHtml} from './tree-icons.js';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 export function createDiaryList({host, rt = window.KPTURuntime, odReady = async () => false, onOpen = () => {}, onMarked = () => {}}) {
-  const state = {owner:'', loaded:false, loading:null, error:'', rows:[], done:null, truncated:false, filter:'all', query:'', opened:{}, busy:new Set(), note:'', epoch:0};
+  const state = {owner:'', loaded:false, loading:null, error:'', rows:[], truncated:false, filter:'all', query:'', opened:{}, busy:new Set(), note:'', epoch:0};
   const odCache = new Map(); // 'YYYY-MM' → Promise<odMonth|null>
   let observer = null;
   host.innerHTML = '<p class="diary-lv-note" data-diary-lv-note role="status"></p><div class="diary-lv-body" data-diary-lv-body></div>';
@@ -39,10 +38,9 @@ export function createDiaryList({host, rt = window.KPTURuntime, odReady = async 
     if (state.loading && !force) return state.loading;
     const run = ++state.epoch, owner = scopeNow();
     state.error = ''; if (!state.loaded) { note.textContent = ''; body.innerHTML = waitHtml({rows:6}); }
-    const done = import('./work-day-lines.js').then(m => m.readDoneRecent(rt)).catch(() => null);
-    state.loading = Promise.all([freshRead(() => readDiaryList(rt)), done]).then(([{rows, truncated}, doneDays]) => {
+    state.loading = freshRead(() => readDiaryList(rt)).then(({rows, truncated}) => {
       if (run !== state.epoch || owner !== scopeNow()) return;
-      Object.assign(state, {owner, loaded:true, rows, done:doneDays, truncated, error:''});
+      Object.assign(state, {owner, loaded:true, rows, truncated, error:''});
     }, () => {
       if (run !== state.epoch || owner !== scopeNow()) return;
       state.error = '하루 기록 목록을 불러오지 못했어요.';
@@ -51,19 +49,14 @@ export function createDiaryList({host, rt = window.KPTURuntime, odReady = async 
   }
   function reset() {
     state.epoch++; observer?.disconnect(); odCache.clear();
-    Object.assign(state, {owner:scopeNow(), loaded:false, loading:null, error:'', rows:[], done:null, truncated:false, opened:{}, busy:new Set(), note:''});
+    Object.assign(state, {owner:scopeNow(), loaded:false, loading:null, error:'', rows:[], truncated:false, opened:{}, busy:new Set(), note:''});
   }
 
   const markButtons = row => {
     const day = esc(row.journal_day), star = !!diaryStarredAt(row), busy = state.busy.has(row.journal_day) ? ' disabled' : '';
     return `<button type="button" class="diary-lv-star" data-diary-lv-star="${day}" aria-pressed="${star}" aria-label="${star ? '별표 풀기' : '별표'}"${busy}>${star ? '★' : '☆'}</button><button type="button" class="diary-lv-more" data-diary-lv-more="${day}" aria-haspopup="true" aria-expanded="false" aria-controls="diaryListMenu" aria-label="${esc(dayLabel(row.journal_day))} 메뉴"><span class="more-dots" aria-hidden="true">⋯</span></button>`;
   };
-  function doneRowHtml(row) {
-    const day = row.journal_day, {line} = rowText(row);
-    return `<div class="diary-lv-swipe" data-diary-lv-swipe="${esc(day)}" data-diary-lv-done><div class="diary-lv-row"><button type="button" class="diary-lv-open" data-diary-lv-open="${esc(day)}" aria-label="${esc(`${dayLabel(day)}, 하루 기록 없음, ${line}`)}"><span class="diary-lv-thumb" data-diary-lv-thumb="${esc(day)}" aria-hidden="true"></span><span class="diary-lv-text"><span class="diary-lv-top"><b>${esc(dayLabel(day))}</b></span><span class="diary-lv-line is-done">${esc(line)}</span></span></button></div></div>`;
-  }
   function rowHtml(row) {
-    if (row.done_only) return doneRowHtml(row);
     const day = row.journal_day, photos = diaryPhotos(row), {title, line} = rowText(row, photos.length), pinned = !!diaryPinnedAt(row), star = !!diaryStarredAt(row);
     const label = `${dayLabel(day)}${title ? ' ' + title : ''}${pinned ? ', 고정' : ''}${star ? ', 별표' : ''}`;
     return `<div class="diary-lv-swipe" data-diary-lv-swipe="${esc(day)}">`
@@ -77,7 +70,7 @@ export function createDiaryList({host, rt = window.KPTURuntime, odReady = async 
     observer?.disconnect();
     if (state.error) { note.textContent = ''; body.innerHTML = failHtml({retry: 'data-diary-lv-retry'}); return; }
     if (!state.loaded) { note.textContent = ''; body.innerHTML = waitHtml({rows:6}); return; }
-    const list = buildDiaryList(withDoneDays(state.rows, state.done), {filter:state.filter, query:state.query, opened:state.opened, find:state.query.trim() ? findFor('diary', state.query) : null});
+    const list = buildDiaryList(state.rows, {filter:state.filter, query:state.query, opened:state.opened, find:state.query.trim() ? findFor('diary', state.query) : null});
     const empty = !list.total ? (state.query ? '맞는 하루 기록 없음' : state.filter === 'star' ? '별표 하루 기록 없음' : '없음') : '';
     note.textContent = state.note || (state.truncated ? '최근 하루 기록 1,000편만 보여요.' : '');
     const parts = [];
@@ -108,13 +101,14 @@ export function createDiaryList({host, rt = window.KPTURuntime, odReady = async 
   async function fillThumb(box) {
     if (box.dataset.filled) return; box.dataset.filled = '1';
     const day = box.dataset.diaryLvThumb, row = rowOf(day), owner = state.owner;
-    const photo = row ? diaryPhotos(row)[0] : null; // 일기 없이 한 일만 있는 날은 원드라이브 사진만
-    if (photo) { box.append(photoElement(row, photo, 'small', {label:'', link:false, rt, retry:false})); box.classList.add('has-photo'); return; }
-    const month = await odMonthOf(day.slice(0, 7));
-    const first = month?.days?.[day]?.[0];
-    if (!first || owner !== state.owner || !box.isConnected) return;
-    box.append(odPhotoElement({kind:'od', source:'onedrive', key:first.id, id:first.id, day, name:first.name, taken_at:first.taken_at, approx:first.approx}, 'small', {label:'', rt, retry:false}));
-    box.classList.add('has-photo');
+    let cover = row ? diaryCover(row) : null; // 사진 칸 → 글 속 사진 → (없으면) 그날 원드라이브 첫 장 — 달력 칸과 같은 diaryCover
+    if (!cover) {
+      const month = await odMonthOf(day.slice(0, 7));
+      if (owner !== state.owner || !box.isConnected) return;
+      cover = diaryCover(row, month?.days?.[day]);
+    }
+    if (!cover) return;
+    box.append(coverElement(cover, day, {rt})); box.classList.add('has-photo');
   }
 
   // 📌·★ 바꾸기. UI-바로반영(이슈 3885): 누르는 즉시 목록에 보이고(고정은 맨 위로) 서버 쓰기는 quick-act.js 줄로 뒤에서 — 같은 날은 차례대로·마지막 뜻만,
@@ -143,11 +137,11 @@ export function createDiaryList({host, rt = window.KPTURuntime, odReady = async 
 
   // 줄 밀기(폰, 터치만): 공용 row-swipe.js. 한 일만 있는 날(일기 없음)은 고정·별표가 없어 밀지 않는다.
   const swipe = bindRowSwipe(body, {row:'[data-diary-lv-swipe]', enabled:() => !host.hidden && state.loaded,
-    actions:el => { const row = el.hasAttribute('data-diary-lv-done') ? null : rowOf(el.dataset.diaryLvSwipe); if (!row || state.busy.has(row.journal_day)) return null;
+    actions:el => { const row = rowOf(el.dataset.diaryLvSwipe); if (!row || state.busy.has(row.journal_day)) return null;
       return {start:PICK, end:[{key:'pin', label:diaryPinnedAt(row) ? '고정 풀기' : '고정', tone:'muted'}, {key:'star', label:diaryStarredAt(row) ? '별표 풀기' : '별표', tone:'warning'}, {...EDIT, tone:'info'}]}; },
     run:(key, el) => { const day = el.dataset.diaryLvSwipe; if (!rowOf(day)) return; if (key === 'edit') onOpen(day); else if (key === 'pin' || key === 'star') toggleMark(day, key); },
     select:{attr:'data-diary-lv-swipe', label:'선택한 하루 기록', acts:() => [{key:'star', label:'별표'}, {key:'pin', label:'고정'}],
-      run:async (key, ids) => { for (const day of ids) { const row = rowOf(day); if (!row || row.done_only) continue; const on = key === 'pin' ? diaryPinnedAt(row) : diaryStarredAt(row); if (!on) await toggleMark(day, key); } }}});
+      run:async (key, ids) => { for (const day of ids) { const row = rowOf(day); if (!row) continue; const on = key === 'pin' ? diaryPinnedAt(row) : diaryStarredAt(row); if (!on) await toggleMark(day, key); } }}});
 
   host.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.disabled || !host.contains(b)) return;

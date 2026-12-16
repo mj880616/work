@@ -745,6 +745,18 @@ function recordCounts(p, scope) {
   counts.set(countKey(scope, where.source, where.parent), {folders: rows.filter(r => r.is_folder).length, files: rows.filter(r => !r.is_folder).length});
 }
 const countOf = (source, id) => folderCountText(counts.get(countKey(state.scope, source, id)));
+// STAB110a(이슈 4130): 바로 읽기가 끝나기 전에 그 폴더를 떠났으면(위 폴더로 가기 등) 그 폴더를 보는 칸이 없어 위에서 개수를 적지 못했고,
+// 그 폴더 줄의 '폴더 n · 파일 n'은 다시 들어가기 전까지 비어 있었다(읽기는 끝났는데 개수가 안 나옴). 그때는 색인에서 그 폴더 줄을 읽어
+// 같은 셈(recordCounts)으로 적고, 보이는 칸·나무를 다시 그린다(바뀐 곳만 — patchHtml). 개수는 '읽은 뒤에만' 그대로다.
+async function countLeftFolder(where, scope) {
+  try {
+    const rows = await indexList(where.source, where.parent);
+    if (state.scope !== scope || counts.has(countKey(scope, where.source, where.parent))) return;
+    recordCounts({where, rows: Array.isArray(rows) ? rows : []}, scope);
+    for (const q of panesOn()) if (q.loaded) paintPane(q);
+    paintTree();
+  } catch { /* 이번엔 개수 없이 둔다. 그 폴더를 다시 읽을 때 적는다 */ }
+}
 async function directRead(p, where, scope) {
   const key = scope + '|' + folderKey(where.source, where.parent);
   if (directDone.has(key) || !connected().includes(where.source)) return;
@@ -759,11 +771,14 @@ async function directRead(p, where, scope) {
     directBusy.delete(key);
     if (state.scope !== scope) return;
     // 두 칸이 같은 폴더를 보고 있으면 둘 다 고친다.
+    let shown = false;
     for (const q of panesOn()) {
       if (q.where?.source !== where.source || (q.where.parent || null) !== (where.parent || null) || q.where.shelf) continue;
+      shown = true;
       if (d?.added > 0 || d?.reload) await loadList(q, {quiet: true});
       else { recordCounts(q, scope); paintPane(q); }
     }
+    if (!shown) await countLeftFolder(where, scope);
     for (const q of panesOn()) if (here(q) && !directPending(q)) q.fresh = false;
     paintTree();
     paintTop();
@@ -961,11 +976,11 @@ const visible = () => window.KPTURouter?.current === 'files' && document.visibil
 // S52-44 ④: 찾기 거르기(이 폴더/전체 · 종류 · 날짜 · 크기)는 받은 줄 안에서 화면이 거른다(files-find-model.mjs). 고르기·키·미리보기 ←→도 이 줄을 쓴다.
 const findBase = p => { const w = p.where; return w && !w.shelf && SOURCES.includes(w.source) ? {source: w.source, path: baseOf(trailNames(w.source, p.trail))} : null; };
 const foundShown = p => findFilter((p.found || []).filter(r => !isLockedItem(r)), {...p.ff, scope: findBase(p) ? p.ff.scope : 'all'}, {base: findBase(p)});
-// 찾기 거르기 줄: [이 폴더|전체](폴더를 연 칸에서만) + 종류·날짜·크기 칩(누르면 작은 메뉴).
+// 찾기 거르기 줄: [이 폴더|전체](폴더를 연 칸에서만) + 종류·날짜·크기 ▾ 거르기 상자(공용 .ds-pick, 고른 값이면 .is-set — PILL-A, 누르면 작은 메뉴).
 function findBarHtml(p) {
   const base = findBase(p), f = p.ff;
   const seg = base ? `<div class="ds-seg fx-find-scope" role="radiogroup" aria-label="찾을 곳">${FIND_SCOPES.map(o => `<button type="button" class="ds-seg-btn" role="radio" aria-checked="${f.scope === o.value}" data-fx-fscope="${o.value}">${esc(o.value === 'here' && base.path ? base.path.split(' › ').at(-1) : o.value === 'here' ? SOURCE_NAME[base.source] : o.label)}</button>`).join('')}</div>` : '';
-  const chips = Object.keys(FIND_DIMS).map(d => `<button type="button" class="ds-chip" data-fx-fdim="${d}" aria-pressed="${f[d] !== 'all'}" aria-haspopup="true" aria-label="${esc(FIND_DIM_NAME[d])} 거르기: ${esc(dimLabel(f, d))}">${esc(dimLabel(f, d))}<span class="fx-psrc-caret" aria-hidden="true"></span></button>`).join('');
+  const chips = Object.keys(FIND_DIMS).map(d => `<button type="button" class="ds-pick${f[d] !== 'all' ? ' is-set' : ''}" data-fx-fdim="${d}" aria-haspopup="true" aria-label="${esc(FIND_DIM_NAME[d])} 거르기: ${esc(dimLabel(f, d))}"><span class="ds-pick-v">${esc(dimLabel(f, d))}</span></button>`).join('');
   return `<div class="fx-find-bar" data-fx-find-bar>${seg}${chips}</div>`;
 }
 function findDimMenu(b) {
@@ -1159,7 +1174,8 @@ function paintTop() {
   // 두 칸이면 위치 줄·정렬은 칸 위 줄에 있다(위 줄에는 새 폴더·출처·[두 칸], 찾기는 맨 위 칸).
   const twoNow = two(), p = P();
   const crumbNow = twoNow ? '' : crumbHtml(p);
-  if (crumb) { crumb.hidden = !crumbNow; crumb.innerHTML = crumbNow; }
+  // STAB108: 같은 위치 줄을 다시 그릴 때(폴더를 읽은 뒤 등) 단추를 통째로 갈아 끼우지 않는다 — 바뀐 곳만 고친다(patchHtml). 갈아 끼우면 누르던 단추가 떨어져 나간다.
+  if (crumb) { crumb.hidden = !crumbNow; patchHtml(crumb, crumbNow); }
   const sort = $('.fx-top [data-fx-sort]');
   if (sort) { sort.hidden = twoNow; syncSortSelect(sort, p); }
   refreshScreenFind(); // S70-57: 맨 위 칸 글자는 지금 칸의 찾기(두 칸에서 칸을 옮기면 그 칸 글자)

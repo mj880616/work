@@ -54,7 +54,7 @@ test('노트 폰 412: 폴더 안 노트·n개 더 보기는 부모 폴더 이름
   ], '노트 폰');
   const iconTop = await left(page.locator(`#noteRows [data-nx-folder="${U(2)}"] .ft-ico`), false);
   const iconSub = await left(page.locator(`#noteRows [data-nx-folder="${U(3)}"] .ft-ico`), false);
-  expect(iconSub - iconTop).toBeGreaterThan(15); // 하위 폴더 = 한 단계(폴더 그림 기준)
+  expect(Math.abs(iconSub - iconTop - 12)).toBeLessThan(1); // 하위 폴더 = 한 단계 12px(폴더 그림 기준, UI-나무들여쓰기12)
 });
 
 test('노트 PC 1280: 왼쪽 나무 안 노트 줄도 부모 폴더 이름과 같은 x', async ({ page }) => {

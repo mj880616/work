@@ -32,6 +32,7 @@ export const AI_ASSIST_KIND_FEATURES = Object.freeze({
   work_scope: 'journal',
   call_refill: 'call_judge',      // 업무로 옮긴 통화 다시 채우기
   org_people_brief: 'org',        // 조직 사람 요약·사업영역 추천
+  org_now: 'org',                // 조직 상세 '지금' 문단(ORGNOW ③)
   area_suggest: 'org',
   report_group: 'meeting',        // NTK1 사업 보고 묶어 보기 종류(규칙으로 못 정한 것만)
   ask_web2: 'ask',                // Web2에 묻기

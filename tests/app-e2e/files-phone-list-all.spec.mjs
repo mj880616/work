@@ -8,7 +8,7 @@ import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 //       폴더째 삭제가 안 받은 줄까지 휴지통으로 보냄(앱 다리 기록), 옛 앱은 '3000+'와 새 앱 안내 한 줄. 파일 이름은 모두 가짜.
 const KEY = 'abcdefghijklmnopqrstuvwxyzABCDEF';
 const UA = v => `Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 Chrome/141.0 Mobile Safari/537.36 KPTUAndroid/${v}`;
-const APK = v => `https://github.com/mj880616/work/releases/download/phone-app-v${v}/web2-phone-${v}.apk`;
+const APK = v => `https://github.com/workonplus/work/releases/download/phone-app-v${v}/web2-phone-${v}.apk`;
 const root = page => page.locator('#filesRoot');
 const tree = page => root(page).locator('[data-fx-tree]');
 const at = Date.parse('2026-10-05T00:00:00Z');

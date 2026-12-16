@@ -277,6 +277,8 @@ object PhoneMediaRules {
         sb.append(",\"restore\":true")
         // S48-60 PHOTO-정보고치기(0.4.15): meta = 찍은 시각·위치 읽기·고치기(photos:meta:read·write)를 안다.
         sb.append(",\"meta\":true")
+        // PHOTOPICK(0.5.53, 요청 #4379 ②): pick = 사진 선택기로 고르고 폰 사진 번호만 돌려주기(photos:pick → photos:picked, PhotoPickRules)를 안다.
+        sb.append(",\"pick\":true")
         return sb.append('}').toString()
     }
 

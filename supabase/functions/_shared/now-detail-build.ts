@@ -25,7 +25,7 @@ export const NOW_RELATED_MAX = 8;
 export const NOW_RELATED_DAYS = 90;
 export const NOW_OUTSIDE_AGENT = "Web2OutsideFeed"; // outside-feed와 같은 robots.txt 이름
 // S68-49: outside-feed와 같은 브라우저 호환 꼴(위장 없음 — reader-headers.ts).
-export const NOW_OUTSIDE_UA = readerUserAgent("Web2OutsideFeed", "1.0", "https://github.com/mj880616/work/blob/main/docs/design/outside-statements.md");
+export const NOW_OUTSIDE_UA = readerUserAgent("Web2OutsideFeed", "1.0", "https://github.com/workonplus/work/blob/main/docs/design/outside-statements.md");
 export const NOW_BASIC_OUT = 900, NOW_CONTEXT_OUT = 700;
 // 상세 재료로 쓰는 본문 블록 상태(앞부분만인 lead 포함). image_only·failed는 글자가 없거나 첨부 이름뿐이라 예전 방식으로.
 export const NOW_FEED_STATES = Object.freeze(["ok", "lead"]);

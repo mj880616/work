@@ -50,7 +50,7 @@ async function choose(page, l, touch) {
       const sv = await nbBox(page.locator('[data-nb-scroll]')), b = await nbBox(l);
       await page.mouse.move(sv.x + sv.width / 2, sv.y + sv.height / 2);
       await page.mouse.wheel(b.x + b.width / 2 - (sv.x + sv.width / 2), b.y + b.height / 2 - (sv.y + sv.height / 2));
-      await expect.poll(seen).not.toBeNull(); pt = await seen();
+      await expect.poll(async () => (pt = await seen())).not.toBeNull(); // 찾은 그 자리를 바로 누른다(두 번 재면 그사이 알림 줄 등이 덮을 수 있다)
     }
     await page.mouse.click(pt.x, pt.y);
   }

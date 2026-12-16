@@ -6,7 +6,7 @@ import vm from 'node:vm';
 
 const root = resolve(import.meta.dirname, '../..');
 
-for (const origin of ['https://mj880616.github.io', 'https://desk.bokdoong.com']) {
+for (const origin of ['https://workonplus.github.io', 'https://desk.bokdoong.com']) {
   test(`login API is Google-only (no password sign-in, no account creation) on ${origin}`, async () => {
     const source = readFileSync(resolve(root, 'app/auth-service.js'), 'utf8');
     const calls = [];

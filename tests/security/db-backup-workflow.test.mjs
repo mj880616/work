@@ -200,7 +200,7 @@ for (const [name, source] of [['db-backup-daily.yml', daily], ['db-restore-test.
     assert.match(source, /^permissions:\n  contents: read\n\n/m);
     assert.equal([...source.matchAll(/permissions:/g)].length, 1, '작업별 권한 추가 없음');
     assert.doesNotMatch(source, /: write\b/);
-    assert.match(source, /^    if: github\.repository == 'mj880616\/work' && github\.ref == 'refs\/heads\/main'$/m);
+    assert.match(source, /^    if: github\.repository == 'workonplus\/work' && github\.ref == 'refs\/heads\/main'$/m);
     assert.match(source, /^    needs: config\n    if: needs\.config\.outputs\.ready == 'true'$/m);
     assert.match(source, /^concurrency:\n  group: db-[a-z-]+\n  cancel-in-progress: false$/m);
     for (const use of source.matchAll(/uses:\s*(\S+)/g)) assert.match(use[1], /@[0-9a-f]{40}$/, use[1]);

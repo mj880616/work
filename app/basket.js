@@ -7,12 +7,11 @@ import {effectiveOcrText} from './basket-ocr-text.mjs';
 import { readBasket, updateNote, saveUpdateDoc, readBasketNote, noteState, visibleNotes, filedProjects, filedOrganizations, moveToNote, suggestNoteTitle, noteClassified, canKeepInJournal } from './basket-data.js';
 import { noteJournalAt, setNoteJournal } from './update-journal.js';
 import { noteRequests, requestTagsHtml } from './update-requests.js';
-import { mountNotes } from './basket-notes.js';
+// basket-notes.js(노트 쪽)는 정적 import하지 않는다 — 아래 loadNotes(STAB113c)
 import { mountForgetList, openForgetSend } from './forget-list.js';
 import { mountFamilyRemind } from './family-remind.js'; // FORGET-업무메모입력: 업무 칸(머리 줄 + 입력칸)이 화면을 열 때부터 자리에 있게 정적으로 붙인다
 import { plainText, forgetMenu, menuHtml, NB_SEND_ACT } from './notice-box.mjs';
-import { openSource as openTodoSource } from './todo-radar.js';
-import { noteTasks, requestTaskOpen, takeBasketNoteRequest, takeNoteDocRequest, takeBasketKindRequest, basketNoteOrigin, basketBackHtml } from './basket-note-tasks.js';
+import { noteTasks, requestTaskOpen, takeBasketNoteRequest, takeNoteDocRequest, takeBasketKindRequest, peekNoteSide, basketNoteOrigin, basketBackHtml } from './basket-note-tasks.js';
 import { deleteNoteOriginal, disconnectWithUndo, disconnectLabel, offerUndoNotice } from './basket-record-delete.js';
 import { mountManualLink } from './basket-manual-link.js';
 import { sendAttachmentToLibrary, requestLibraryDocument, libraryHref } from './basket-library-send.js';
@@ -399,7 +398,20 @@ function memoTitle(note){
 // The place is keyed by screen, so the update's and the note's titles are told apart by the side that is open (only one detail is open at a time).
 const sendMemoWhere=name=>window.dispatchEvent(new CustomEvent('kptu:where-item',{detail:{view:'basket',name,kind:'memo'}}));
 function paintListChrome(){const open=(!!selected&&!isSplit())||noteDocs.isOpen();listHead.hidden=open;refreshScreenFind();}
-const noteDocs=mountNotes(noteHost,{esc,rt,onOpenChange:()=>paintListChrome(),onMovedToBasket:()=>void refresh()});
+// STAB113c: 노트 쪽(basket-notes.js — 노트 폴더·보드·읽기·밑줄·공유 등 app 파일 약 140개)은 이 화면 첫 그림에 기다리지 않는다.
+// 잊지 말기 목록·업데이트 바로 열기(?view=basket&note=)는 그 사슬 없이 그리고, 노트 쪽은 처음 그 쪽을 열 때(또는 첫 그림 뒤 쉬는 틈에) 붙인다.
+// 노트 쪽 주소·요청으로 이 화면에 들어오면 이 모듈이 끝나기 전에 붙여(맨 아래 notesFirst) 처음부터 노트 쪽으로 한 번에 그린다.
+// 붙이기 전 noteDocs는 '열린 것 없음'(닫기·비우기·다시 읽기는 할 일이 없음) — 노트 쪽 상태는 붙인 뒤에만 생긴다.
+let notesPart=null,notesLoading=null;
+function loadNotes(){
+  notesLoading||=import('./basket-notes.js').then(({mountNotes})=>notesPart||=mountNotes(noteHost,{esc,rt,onOpenChange:()=>paintListChrome(),onMovedToBasket:()=>void refresh()}))
+    .catch(err=>{notesLoading=null;throw err;});
+  return notesLoading;
+}
+const noteDocs={
+  isOpen:()=>!!notesPart?.isOpen(),isBusy:()=>!!notesPart?.isBusy(),hasDraft:()=>!!notesPart?.hasDraft(),isUploading:()=>!!notesPart?.isUploading(),
+  close:options=>notesPart?.close(options),reset:()=>notesPart?.reset(),reload:()=>notesPart?.reload(),show:options=>notesPart?.show(options),
+};
 // The menu marks ([정리함] / [노트] in the sidebar, tabs and menu sheet) follow the side shown: the router reads #basketView[data-kind].
 function paintNavKind(){
   const on=window.KPTURouter?.current==='basket';
@@ -410,7 +422,7 @@ window.addEventListener('kptu:view-changed',paintNavKind);
 // The list holds only 처리 전 updates (미분류: not held, gone nowhere yet).
 forget=mountForgetList(root.querySelector('[data-basket-rows]'),{rt,statusEl:root.querySelector('[data-forget-status]'),
   updates:()=>({loading:!!loadingRun&&!notes.length,items:updateItems()}),
-  onUpdateAct:(id,act,button)=>void updateAct(id,act,button),openSource:openTodoSource,
+  onUpdateAct:(id,act,button)=>void updateAct(id,act,button),
   updateCount:()=>loadingRun&&!notes.length?null:visibleNotes(notes,links,'unclassified',docs).length});
 void forget.refresh();
 // S70-57 UI-메뉴별검색(명진 11/26 "메뉴별 검색창은 '<메뉴>에서 찾기'로 통일"): [잊지 말기] 목록이 보일 때 맨 위 칸 = '잊지 말기에서 찾기'.
@@ -444,7 +456,19 @@ window.addEventListener('kptu:sub-changed',e=>{
 });
 // address: how the side reaches the address — 'replace' corrects it to the side shown (entering the screen), 'push' is a step of its
 // own (an update moved to the notes), false leaves it (a back/forward step already wrote it, or the screen is being left).
+let kindAsk=0;
 function showKind(next,{openId=null,folder=null,address='replace'}={}){
+  const ask=++kindAsk;
+  // STAB113c: 노트 쪽을 아직 안 붙였으면 붙인 뒤 한 번에 바꾼다. 기다리는 동안 잊지 말기 목록은 내려 두어(먼저 보였다 바뀌지 않게) 자리만 비운다.
+  // 그 사이 다른 쪽·다른 화면으로 가면(kindAsk가 바뀜) 바꾸지 않는다. 못 붙이면 목록을 되살리고 알린다.
+  if(next==='note'&&!notesPart){
+    closeRowMenu();list.hidden=true;root.setAttribute('aria-busy','true');
+    void loadNotes().then(()=>{if(ask!==kindAsk)return;root.removeAttribute('aria-busy');if(window.KPTURouter?.current==='basket')showKind(next,{openId,folder,address});},err=>{
+      console.error('basket notes load',err);if(ask!==kindAsk)return;root.removeAttribute('aria-busy');showKind('memo',{address:window.KPTURouter?.current==='basket'?'replace':false});showToast('노트를 열지 못했어요. 다시 시도해 주세요.');
+    });
+    return;
+  }
+  root.removeAttribute('aria-busy');
   closeRowMenu();kind=next;root.dataset.kind=kind;refreshScreenFind();
   basketTitle.textContent=kind==='note'?'노트':'잊지 말기';
   const memo=kind==='memo';
@@ -1377,10 +1401,13 @@ window.KPTURouter.on('basket', detail => {
   if (busy || noteDocs.isBusy() || noteDocs.hasDraft()) { window.KPTURouter.setSub('basket', paneSub(), {replace:true}); return; }
   const noteSide = detail?.sub === 'note' || wantedKind === 'note' || !!wantedDoc;
   noteDocs.close({focus:false,force:true}); showKind('memo',{address:false});
+  // SPEED117(요청 4488): 첫 열기(모듈이 불러올 때 막 읽음) 바로 뒤의 이 들어오기는 잊지 말기·알림 읽기를 다시 보내지 않는다(KPTUViewLoader.justLoaded).
+  const fresh = !!window.KPTUViewLoader?.justLoaded?.('basket');
   // FORGET-원문열기·뒤로가기: coming back by Back (from a source opened on another screen) — the router gives the scroll position back.
-  void forget.refresh(); void refreshFamRemind();
+  if (!fresh) { void forget.refresh(); void refreshFamRemind(); }
   // Keep the same editor and its unsaved text when returning from another view.
   if (dirty() || manualDraft()) { openNoteLayer({adoptOnly:true}); return; }
+  // 목록 읽기는 첫 들어오기에도 다시 건다: 위 닫기(closeDetail)가 모듈이 막 건 읽기의 차례(epoch)를 넘겨 그 결과를 버리기 때문이다(같은 주소라 응답 중인 읽기에 붙어 한 번만 간다).
   closeDetail({focus:false}); if (wanted) requestedNote = wanted; renderList(); void refresh();
   // BASKET-정리함한화면: the old '챙길 것' address opens the one screen at that box (the address drops the old side).
   if (detail?.sub === 'todo' && !noteSide) { window.KPTURouter.setSub('basket', null, {replace:true}); requestAnimationFrame(showTodoBox); }
@@ -1400,4 +1427,11 @@ window.addEventListener('kptu:update-files-sent',e=>{
   if(selected?.id===id){selected.attachments=list;if(upload.note_id===id)upload.attachments=list;}
   if(row||selected?.id===id){renderList();if(selected?.id===id){paintAttachments();pickerFiles?.render();}}
 });
-renderList(); void refresh();
+renderList(); const firstRead=refresh();
+// STAB113c: 노트 쪽으로 들어오는 첫 열기(주소 ?view=basket&pane=note·옛 ?view=pages, 다른 화면이 넣어 둔 노트 열기·[노트] 쪽 요청)는 노트 쪽을 붙인 뒤
+// 이 모듈을 끝낸다 — 화면 불러오기(view-loader.js)가 이 모듈을 기다리므로 처음부터 노트 쪽으로 한 번에 그린다. 그 밖에는 첫 목록·업데이트를 다 그린 뒤
+// 쉬는 틈에 붙여 둔다(노트 쪽을 눌렀을 때 기다림 없게). 첫 읽기를 기다리는 사이에 붙이면 그 실행(모듈 약 140개)이 첫 그림을 막는다.
+const notesFirst=(()=>{const view=initialUrl.searchParams.get('view');return (view==='basket'&&initialUrl.searchParams.get('pane')==='note')||view==='pages'||peekNoteSide(rt);})();
+const notesLater=()=>void loadNotes().catch(err=>console.error('basket notes load',err));
+if(notesFirst)await loadNotes().catch(err=>console.error('basket notes load',err));
+else void Promise.resolve(firstRead).catch(()=>{}).then(()=>requestAnimationFrame(()=>window.requestIdleCallback?window.requestIdleCallback(notesLater,{timeout:3000}):setTimeout(notesLater,300)));

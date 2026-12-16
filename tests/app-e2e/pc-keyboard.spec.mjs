@@ -42,7 +42,7 @@ test('⑤ PC 1280: 왼쪽 메뉴 줄은 화면 주소 링크 — 그냥 누르�
  await expect(page.locator('#libraryView')).toBeVisible();await expect(page).toHaveURL(/view=library/);
  // 가운데 누르기도 새 탭.
  const [tab2]=await Promise.all([context.waitForEvent('page'),nav(page).getByRole('link',{name:'파일',exact:true}).click({button:'middle'})]);
- await expect.poll(()=>tab2.url(),{timeout:15000}).toMatch(/view=files/);
+ await expect.poll(()=>tab2.url(),{timeout:15000}).toMatch(/view=library/); // FILETAB: [파일] 링크는 첫 탭 [업무 자료] 주소
  await tab2.close();
  await expect(page.locator('#libraryView')).toBeVisible();
  expect(await page.evaluate(()=>window.__samePage)).toBe(1);

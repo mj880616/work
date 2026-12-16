@@ -40,6 +40,8 @@ const ALLOWED=new Set([
  'tests/app-e2e/forget-work-note.spec.mjs',
  // FORGET-두묶음(V89-HM2): 잊지 말기 업무·가족 두 묶음 화면 시험(지어낸 가족 줄 하나를 흉내 낸 서버로만 돌려줌).
  'tests/app-e2e/forget-two-groups.spec.mjs',
+ // FORGETWORK(요청 4411): 업무 제안 줄이 없어져 줄 단추·줄 메뉴 화면 시험은 지어낸 가족 줄(흉내 낸 서버)로 본다.
+ 'tests/app-e2e/forget-btn-slim.spec.mjs','tests/app-e2e/helpers/row-menu-screens.mjs',
  'tests/app-e2e/forget-color-groups.spec.mjs', // V90-HM5(#3783): 가짜 서버 응답 흉내(시험 파일)
  // S62-12 NEWS-모두에게열기 ① DB: 뉴스방 함수 둘(DEFINER)이 가족 방을 거절하려고 방 표(source_ref 앞머리)가 있는지만 본다(내용 칸은 읽지 않음). DB 시험 하나.
  'supabase/migrations/20261115100000_news_for_all.sql','tests/auth-handoff/news-for-all-db.test.mjs',

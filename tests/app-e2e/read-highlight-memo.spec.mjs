@@ -279,11 +279,15 @@ test.describe('폰 412 손가락', () => {
     await expect(p1).toHaveText(QUOTE_LINE);
     // 한 줄(…). HLM1: 누르면 펼침 대신 고치는 칸 — 긴 메모 전체가 칸에 들어 있다. 그대로 닫으면 저장 요청 없음.
     if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/hl-memo-412.png` });
+    // 요청 #4324: 누르면 수정 창이 아니라 그 자리에서 메모 전체가 펼쳐지고, 다시 누르면 접힌다. 글 칸 글자는 그대로.
     await memoLine.tap();
-    await expect(field).toBeVisible();
-    await expect(field).toHaveValue(LONG_MEMO);
-    await page.locator('.kptu-ask-actions').getByRole('button', { name: '취소' }).tap();
-    await expect(field).toBeHidden();
+    await expect(field).toHaveCount(0);
+    await expect(memoLine).toHaveClass(/is-open/);
+    await expect(memoLine).toHaveAttribute('aria-expanded', 'true');
+    await expect(memoLine.locator('.b')).toHaveText(LONG_MEMO);
+    expect(await p1.evaluate(p => p.textContent)).toBe(QUOTE_LINE); // 펼친 글은 글 칸 글자(textContent)에 안 섞인다
+    await memoLine.tap();
+    await expect(memoLine).not.toHaveClass(/is-open/);
     expect(s.memoPatches).toEqual([]);
 
     await reload(page, 412);
@@ -363,8 +367,13 @@ test.describe('폰 412 손가락', () => {
     await leaveMemo(page, s, '처음 메모');
     const line = () => prose(page).locator('p').first().locator('.hl-memo-line');
     await expect(line()).toHaveAttribute('data-memo', '처음 메모');
-    // ① 누르기 = 고치는 칸(지금 메모가 들어 있음) → 저장하면 서버 메모 줄을 고치고 그 줄 글자가 바뀐다.
+    // ① 누르기 = 그 자리 펼침(요청 #4324 — 수정 창 아님). 수정은 펼친 메모의 ⋯ → [메모 수정] → 고치는 칸(지금 메모가 들어 있음) → 저장하면 서버 메모 줄을 고치고 그 줄 글자가 바뀐다.
     await line().tap();
+    await expect(page.locator('#kptuAskField')).toHaveCount(0);
+    await expect(line()).toHaveClass(/is-open/);
+    await line().locator('[data-hl-memo-more]').tap();
+    await expect(page.locator('#rowMenu')).toBeVisible();
+    await page.locator('#rowMenu').getByRole('button', { name: '메모 수정' }).tap();
     const field = page.locator('#kptuAskField');
     await expect(field).toHaveValue('처음 메모');
     await expect(page.locator('#kptuAskText')).toHaveText('메모 수정');
@@ -516,14 +525,71 @@ test('HLM1 PC 1280: 메모 줄 우클릭 → [메모 수정]·[메모 삭제]만
   const field = page.locator('#kptuAskField');
   await expect(field).toHaveValue('피시 메모');
   await field.fill('피시 메모 고침');
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('Control+Enter'); // 여러 줄 칸: Enter는 줄바꿈, Ctrl+Enter(또는 [저장])로 저장
   await expect.poll(() => s.memoPatches.length).toBe(1);
   await expect(line).toHaveAttribute('data-memo', '피시 메모 고침');
-  // 누르기 = 고치는 칸(펼침 아님), Esc = 그대로.
+  // 누르기 = 그 자리 펼침(수정 창 아님 — 요청 #4324), 다시 누르면 접힘. Enter도 같다.
   await line.click();
-  await expect(field).toHaveValue('피시 메모 고침');
-  await page.keyboard.press('Escape');
-  await expect(field).toBeHidden();
+  await expect(field).toHaveCount(0);
+  await expect(line).toHaveClass(/is-open/);
+  await expect(line.locator('.b')).toHaveText('피시 메모 고침');
+  await line.click();
+  await expect(line).not.toHaveClass(/is-open/);
+  await line.focus();
+  await page.keyboard.press('Enter');
+  await expect(line).toHaveClass(/is-open/);
   expect(s.memoPatches.length).toBe(1);
   expect(errors).toEqual([]);
 });
+
+// 요청 #4324 MEMO2: 붙여 넣은 여러 줄 글(빈 줄·목록·굵게·태그 글자)은 저장도 그대로, 접으면 첫 줄만, 펼치면 서식대로(글자는 글자로만), 다시 불러와도 그대로.
+const PASTED = '결론부터 말씀드리면\n\n- 첫째 항목\n- 둘째 **굵게** 항목\n\n1. 하나\n2. 둘\n<script>window.__memoXss=1</script><b>태그</b>';
+for (const width of [412, 1280]) {
+  test.describe(`여러 줄 ${width}`, () => {
+  test.use({ hasTouch: width < 761, isMobile: width < 761 });
+  test(`여러 줄 글 붙여 넣기 → 저장 그대로 → 첫 줄 미리보기·펼치면 서식·스크립트는 글자 → 다시 불러와도 그대로 → ⋯ [메모 수정]은 여러 줄 (${width})`, async ({ page }) => {
+    test.setTimeout(150000);
+    const { errors, s } = await start(page, width);
+    if (width < 761) {
+      await leaveMemo(page, s, PASTED);
+      expect(s.memoPosts[0].body).toBe(PASTED); // 줄바꿈·빈 줄이 저장 단계에서 지워지지 않는다
+    } else {
+      // PC: 서버에 있는 여러 줄 메모(저장 길은 폰 412 시험이 지킨다)를 다시 불러와 본다.
+      s.memos.push({ id: 'c4000000-0000-4000-8000-000000000099', workspace_id: 'w', target_type: 'outside', target_id: KO, target_title: '가상 글 2', body: PASTED, quote: QUOTE, kind: null, created_at: '2026-12-13T01:00:00Z', updated_at: '2026-12-13T01:00:00Z' });
+      await reload(page, width);
+    }
+    const line = () => prose(page).locator('p').first().locator('.hl-memo-line');
+    await expect(line()).toHaveAttribute('data-memo', PASTED);
+    await expect(line()).toHaveAttribute('data-memo-head', '결론부터 말씀드리면 …');
+    await expect(page.locator('#kptuAskField')).toHaveCount(0);
+    for (const round of [0, 1]) {
+      if (round) await reload(page, width);
+      await line().click();
+      await expect(line()).toHaveClass(/is-open/);
+      const b = line().locator('.b');
+      await expect(b.locator('p')).toHaveCount(2);
+      await expect(b.locator('ul > li')).toHaveText(['첫째 항목', '둘째 굵게 항목']);
+      await expect(b.locator('ol > li')).toHaveCount(2);
+      await expect(b.locator('strong')).toHaveText('굵게');
+      await expect(b.locator('p').first()).toHaveText('결론부터 말씀드리면');
+      await expect(b.locator('script')).toHaveCount(0);
+      await expect(b.locator('b')).toHaveCount(0);
+      await expect(b.locator('p').nth(1)).toContainText('<script>window.__memoXss=1</script><b>태그</b>');
+      expect(await page.evaluate(() => window.__memoXss)).toBeUndefined();
+      expect(await prose(page).locator('p').first().evaluate(p => p.textContent)).toBe(QUOTE_LINE); // 글 칸 글자(textContent)에 안 섞임
+    }
+    // 수정: 펼친 메모 ⋯ → [메모 수정] → 여러 줄 칸에 원문 그대로 → 줄을 더해 저장.
+    await line().locator('[data-hl-memo-more]').click();
+    await page.locator('#rowMenu').getByRole('button', { name: '메모 수정' }).click();
+    const field = page.locator('#kptuAskField');
+    await expect(field).toHaveValue(PASTED);
+    await field.fill(PASTED + '\n\n마지막 줄');
+    await page.locator('.kptu-ask-actions').getByRole('button', { name: '저장' }).click();
+    await expect.poll(() => s.memoPatches.length).toBe(1);
+    expect(s.memoPatches[0].body).toBe(PASTED + '\n\n마지막 줄');
+    await expect(line()).toHaveClass(/is-open/); // 고쳐 다시 그려도 펼친 채
+    await expect(line().locator('.b p').last()).toHaveText('마지막 줄');
+    expect(errors).toEqual([]);
+  });
+  });
+}

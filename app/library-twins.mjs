@@ -21,7 +21,7 @@ export function twinKey(d){
 export function findTwins(files){
   const groups=new Map();
   for(const d of Array.isArray(files)?files:[]){
-    if(!d?.id||d.photoset)continue;
+    if(!d?.id||d.photoset||d.note)continue; // WORKNOTE PR-3: 업무 메모 노트 줄은 묶지 않는다
     const key=twinKey(d);if(!key)continue;
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key).push(d);
