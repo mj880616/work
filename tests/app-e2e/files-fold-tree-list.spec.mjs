@@ -5,6 +5,7 @@ import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { treeEnter } from './helpers/tree-enter.mjs';
 import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
+import { enterNoteFolder } from './helpers/note-row-menu.mjs';
 // FILES-폴드나무목록(S51-18, 요청함 11/06 01:13 · 명진 01:14 'ㅇ', 시안 docs/design/mockups/files-fold-tree-list.html):
 // 펼친 갤럭시 Z 폴드는 CSS 폭이 약 673~884px(폰 앱 WebView·삼성 인터넷 기본 배율). 옛 판정(760px 이하 = 폰)은 이 폭을 폰으로 잡아
 // 나무만 화면 가득 → 폴더를 누르면 목록만 나왔다. 공용 판정(app/screen-width.mjs, 600px~)으로 고친 뒤:
@@ -120,7 +121,7 @@ for (const width of [700, 884]) test(`노트 폴드 ${width}: 왼쪽 폴더 나�
   await expect(tree).toBeVisible();
   // UI-폴더누르기한규칙(S57-5): 나무 폴더 누르기 = 펼침만(오른쪽 노트 그대로), 들어가기 = ⋯ [이 폴더로 들어가기].
   // OPS-빠진일2차 1(S59-17): 하위 폴더가 없는 폴더는 한 번 누르면 그 폴더를 연다(펼칠 것이 없으므로).
-  const enterNote = async id => { await tree.locator(`[data-nx-folder-more="${id}"]`).click(); await page.locator('#noteDocMenu [data-nx-enter]').click(); };
+  const enterNote = async id => { await enterNoteFolder(page, id, { root: '[data-nx-tree]' }); };
   // S69-27: 나무에 폴더 바로 아래 노트 줄도 보이므로 노트가 든 폴더는 누르면 그 자리에서 펼친다(폰 나무와 같은 규칙). 오른쪽은 ⋯ [이 폴더로 들어가기].
   // TREE-탐색기꺾쇠(T10): 넓은 화면 나무 이름 = 오른쪽 그 폴더, 나무 펼치기는 꺾쇠(treeEnter = 이름 + 꺾쇠).
   await treeEnter(tree.locator(`[data-nx-folder="${U(1)}"] .ft-main`));

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { folderSheet } from './helpers/folder-sheet.mjs';
+import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
 // S52-27 UI-창스크롤(요청함 11/07 21:08·21:13·21:24): 노트 [폴더로 옮기기] 창. S69-62부터 이 창은 [파일] '옮길 곳' 창과 같은 창
 // (app/folder-dest-sheet.js, 자료실·노트·사진·News 공용) — 나무(.fx-dest-tree)가 밀리고, 줄 누르기 = 고르기, [여기에 옮기기]로 옮긴다.
 // 원인: 창이 바깥 화면 scroll을 받아 자리를 다시 맞추는 처리(keep)가 창 안 목록 scroll까지 받아, 폰 시트의 높이 한도를 지웠다 다시 써서
@@ -35,8 +36,7 @@ const picker = page => folderSheet(page);
 const tree = page => picker(page).locator('.fx-dest-tree');
 const rowNamed = (page, name) => tree(page).locator(`[data-fx-dest-pick][data-fx-dest-name="${name}"]`);
 async function openPicker(page, phone) {
-  const more = page.locator('[data-note-row-more="n1"]').first();
-  if (phone) await more.tap(); else await more.click();
+  await openNoteRowMenu(page, 'n1', { width: phone ? 390 : 1280 });
   const move = page.locator('#noteDocMenu [data-note-folder-move]');
   if (phone) await move.tap(); else await move.click();
   await expect(picker(page)).toBeVisible();

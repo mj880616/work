@@ -31,8 +31,7 @@
 .md-body .md-mermaid-error { margin:0 0 6px; font-size:0.9em; color:var(--kptu-muted); }
 /* MD-표시보완: 이미지 칩(누를 때만 불러옴), GitHub식 강조 상자, ChatGPT 공유 링크 카드. 색은 테마 토큰만 쓴다. */
 .md-body .md-image-group { display:inline-flex; flex-direction:column; align-items:flex-start; gap:8px; max-width:100%; }
-.md-body .md-image-chip { display:inline-flex; align-items:center; min-height:var(--kptu-touch-target, 44px); padding:0 14px; color:var(--kptu-ink); background:transparent; border:1px solid var(--kptu-border-strong); border-radius:999px; font:inherit; cursor:pointer; }
-.md-body .md-image-chip[aria-expanded="true"] { background:var(--kptu-primary-soft); border-color:var(--kptu-primary); }
+/* PILL-A: [이미지 n개] 펼침은 공용 ④ 펼침 칩(button.ds-chip.ds-chip-toggle) — 화면 모양 규칙 없음. */
 .md-body .md-image-list { display:flex; flex-wrap:wrap; gap:8px; max-width:100%; }
 .md-body .md-image-list[hidden] { display:none; }
 .md-body .md-image-list a { display:inline-flex; flex-direction:column; gap:4px; max-width:100%; font-size:0.9em; }
@@ -55,7 +54,7 @@
 .md-share-card { display:flex; flex-direction:column; gap:2px; min-height:var(--kptu-touch-target, 44px); padding:10px 14px; color:var(--kptu-ink); text-decoration:none; background:var(--kptu-surface); border:1px solid var(--kptu-border-strong); border-left:4px solid var(--kptu-primary); border-radius:8px; }
 .md-share-card b::after { content:" ↗"; }
 .md-share-card small { color:var(--kptu-muted); overflow-wrap:anywhere; }
-.md-share-card:focus-visible, .md-body .md-image-chip:focus-visible { outline:2px solid var(--kptu-primary); outline-offset:2px; }
+.md-share-card:focus-visible { outline:2px solid var(--kptu-primary); outline-offset:2px; }
 /* MD-표시보완: .html 첨부 칸막이(html-frame.js). [크게 보기]는 화면 전체를 덮는다. */
 .html-frame { display:flex; flex-direction:column; gap:8px; margin:0 0 12px; padding:10px; background:var(--kptu-surface); border:1px solid var(--kptu-border-strong); border-radius:8px; }
 .html-frame-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }

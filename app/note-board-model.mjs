@@ -9,9 +9,12 @@
 //   처음 한 장을 옮기는 순간 아직 저장 안 된 노트들도 지금 보이는 자리로 함께 저장한다(다른 칸이 튀지 않게, basket-notes.js).
 // - S69-88(명진 11/25 02:46~02:48 "크기 조절 … 높이 폭 모두", "노트 내용, 링크는 유지하더라도 텍스트는 다르게"): 카드 자리 값에 손으로 정한 크기(w·h, 비면 CARD_W×CARD_H)와
 //   그 보드에서만 보일 글자(label, 비면 노트 제목)를 함께 둔다 — {x, y, r, z, w?, h?, label?}. 노트 제목·내용·연결은 그대로(누르면 그 노트가 열림).
+// - BOARD-사진붙이기(요청 3673): 사진 카드 자리 값에 묶음 표시 stack('s' + 6~12자)과 자른 자리 crop({x, y, w, h} 0~1)을 함께 둔다 — {…, stack?, crop?}.
+//   계산은 note-board-stack-model.mjs·note-image-crop-model.mjs. 원본 사진 파일은 그대로(보드는 그 부분만 보인다).
 // - 칸 기본 크기는 모두 같다(CARD_W×CARD_H). 색은 폴더마다 다른 연한 색(tone 0~7, 노랑 없음 — 색 값은 basket.css), 폴더 없음은 'none'.
 import { clampCoord, okCoord, COORD_LIMIT } from './note-board-coord.mjs';
 import { cardLook } from './note-board-decor-model.mjs';
+import { cropOk } from './note-image-crop-model.mjs';
 export const CARD_W = 210, CARD_H = 40, DOUBLE_TAP_MS = 450, GAP = 22, SLOT_W = CARD_W + GAP, SLOT_H = CARD_H + GAP, PAD = 24;
 export const BOARD_MAX = 20000, Z_MAX = 1e9, TILT_MAX = 6; // S71-52: BOARD_MAX는 자리 없는 새 노트를 처음 늘어놓는 범위만(판 끝이 아님 — 판 범위는 note-board-coord.mjs)
 export const MIN_W = 1200, MIN_H = 900, ROOM = 360; // 보드는 화면보다 넓게: 놓인 칸 바깥으로 ROOM만큼 더 둔다
@@ -20,6 +23,7 @@ export const ZOOM_MIN = 0.04, ZOOM_MAX = 2.5, ZOOM_STEP = 1.25; // S71-52 ②: �
 export const CLUSTER_WRAP = 1500; // 처음 배치에서 폴더 묶음을 한 줄에 늘어놓는 너비
 
 export const CARD_W_MIN = 60, CARD_W_MAX = 600, CARD_H_MIN = 30, CARD_H_MAX = 1200, CARD_LABEL_MAX = 100;
+const STACK_MARK = /^s[0-9a-z]{6,12}$/; // 사진 묶음 표시 모양(note-board-stack-model.mjs STACK_RE와 같음 — 서로 부르지 않게 여기 한 번 더)
 const hash = value => { let h = 2166136261; for (const ch of String(value)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 const num = v => typeof v === 'number' && Number.isFinite(v);
 const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -38,6 +42,8 @@ export function placeShape(b) {
   if (Number.isInteger(b.w) && b.w >= CARD_W_MIN && b.w <= CARD_W_MAX) out.w = b.w;
   if (Number.isInteger(b.h) && b.h >= CARD_H_MIN && b.h <= CARD_H_MAX) out.h = b.h;
   const label = cardLabelOf(b.label); if (label) out.label = label;
+  if (typeof b.stack === 'string' && STACK_MARK.test(b.stack)) out.stack = b.stack; // BOARD-사진붙이기: 사진 묶음 표시(note-board-stack-model.mjs)
+  if (cropOk(b.crop)) out.crop = {x:b.crop.x, y:b.crop.y, w:b.crop.w, h:b.crop.h}; // ③ 사진 자른 자리(사진 크기에 대한 비율, note-image-crop-model.mjs)
   return {...out, ...cardLook(b)}; // BOARD-칸한종류: 카드 꾸미기(색·테두리·글자·모양·글자 크기)도 글 상자와 같은 칸
 }
 // 보드에 보일 글자(별명) 모양 검사: 한 줄·앞뒤 빈칸 없음·CARD_LABEL_MAX자까지. 틀리면 null(= 노트 제목).
@@ -61,6 +67,8 @@ export function placeFields(p) {
   if (p.w != null) out.w = p.w;
   if (p.h != null) out.h = p.h;
   if (p.label) out.label = p.label;
+  if (typeof p.stack === 'string' && STACK_MARK.test(p.stack)) out.stack = p.stack;
+  if (cropOk(p.crop)) out.crop = {x:p.crop.x, y:p.crop.y, w:p.crop.w, h:p.crop.h};
   return {...out, ...cardLook(p)};
 }
 // 저장된 자리(모양이 틀리면 null = 자리 없음으로 보고 다시 놓는다). [전체] 보드.

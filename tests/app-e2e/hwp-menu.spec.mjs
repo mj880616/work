@@ -96,9 +96,10 @@ for(const width of [390,1280])test(`menu entry opens a device HWP and hands the 
     expect(editor.w).toBeGreaterThanOrEqual(width-1);
     expect(editor.y).toBeLessThanOrEqual(90);
     expect(editor.y+editor.h).toBeGreaterThanOrEqual(844-1);
-    // [파일 ▾]: 파일 선택·노조 양식으로 새 문서·노조 서식으로 만들기. [저장 ▾]: 내 기기에 저장·자료실에 올리기(파일을 열기 전에는 꺼짐).
+    // [파일 ▾]: 파일 선택·노조 양식으로 새 문서(옛 [노조 서식으로 만들기]는 2026-12-12 사용자 결정으로 지움). [저장 ▾]: 내 기기에 저장·자료실에 올리기(파일을 열기 전에는 꺼짐).
     await openHwpMenu(page,'hwpLabPick');
-    await expect(page.locator('#hwpBarMenu button')).toHaveText(['파일 선택','노조 양식으로 새 문서','노조 서식으로 만들기']);
+    await expect(page.locator('#hwpBarMenu button')).toHaveText(['파일 선택','노조 양식으로 새 문서']);
+    await expect(page.locator('#hwpLabConvert')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(page.locator('#hwpBarMenu')).toBeHidden();
     await openHwpMenu(page,'hwpLabSave');

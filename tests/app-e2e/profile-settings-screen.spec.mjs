@@ -68,7 +68,7 @@ async function boot(page, {app = false, features = ['calls', 'telegram'], mcp = 
     else if (path === '/functions/v1/record-backup') {
       if (url.searchParams.get('action') === 'run') { state.backups.push(body()); data = {ok: true, date: '2026-11-26', count: 240, folder_url: FOLDER, root_url: FOLDER, root_name: 'WORK ON+ 백업'}; }
       else data = {ok: true, connected: true, last_at: '2026-11-20T03:00:00Z', folder_url: FOLDER, folder_name: 'WORK ON+ 백업', keep_weeks: 4,
-        kinds: [{key: 'notes', label: '노트', count: 240}, {key: 'reports', label: '조직 보고 · 사업 보고', count: 258}]};
+        kinds: [{key: 'notes', label: '노트', count: 240}, {key: 'reports', label: '조직 보고 · 사업 보고', count: 258}, {key: 'family', label: '가족 기록', count: 3, default: false}]};
     }
     else if (path === '/functions/v1/workspace-drive' && url.searchParams.get('action') === 'gather-folders') data = {ok: true, root_name: 'WORK ON+', root_url: FOLDER};
     else if (path === '/rest/v1/app_mcp_settings' && method === 'PATCH') { const b = body(); state.mcpPatches.push(b); Object.assign(state.mcp, b); data = [state.mcp]; }
@@ -100,7 +100,7 @@ for (const width of [390, 1280]) test(`첫 화면은 묶음별 한 줄 메뉴만
   const state = await boot(page);
   const r = root(page);
   await expect(r.locator('.sl-group-title')).toHaveText(['앱', '자료', '소식']); // NAV-프로필안수집: 통화·텔레그램 기능이 있는 사람은 '소식' 묶음(profile-holds-feeds.spec.mjs)
-  await expect(r.locator('[data-ps-open]')).toHaveText([/이름\s*처음 이름/, /홈 칸.*켜짐/, /알림 설정.*폰 없음 · 조용한 시간 22–07/, /내 기록 백업.*마지막 11\/20/, /구글 드라이브.*WORK ON\+ 폴더/, /Claude 연결.*꺼짐/, /계정/, /사용 현황/]);
+  await expect(r.locator('[data-ps-open]')).toHaveText([/이름\s*처음 이름/, /홈 칸.*켜짐/, /글쓰기 손잡이.*양쪽/, /알림 설정.*폰 없음 · 조용한 시간 22–07/, /내 기록 백업.*마지막 11\/20/, /구글 드라이브.*WORK ON\+ 폴더/, /Claude 연결.*꺼짐/, /계정/, /사용 현황/]);
   // 첫 화면에 입력칸·스위치·큰 단추가 없다(한 줄 메뉴만).
   await expect(page.locator('#profileView :is(input, button.primary, .save-row):visible')).toHaveCount(0);
   await expect(page.locator('#psSave, #profileView .save-row')).toHaveCount(0);
@@ -203,11 +203,18 @@ test('내 기록 백업: 자동 백업 스위치는 서버 저장(다시 열어�
   await expect(p.locator('.sl-note')).toHaveText('일정·할 일은 구글에, 업무 자료 파일은 내 드라이브에 이미 있어요');
   await p.locator('label:has([data-rb-auto])').click();
   await expect.poll(() => state.viewPrefs?.record_backup?.auto).toBe(true);
+  // 요청 #3648 B2: 서버가 기본 꺼짐(default:false)이라 한 종류(가족 기록)는 처음 꺼진 채로 보이고, 켜야만 들어간다.
+  await expect(p.locator('[data-rb-kind="family"]')).not.toBeChecked();
+  await expect(p.locator('[data-rb-kind="notes"]')).toBeChecked();
   await p.locator('label:has([data-rb-kind="reports"])').click();
   await expect(p.locator('[data-rb-kind="reports"]')).not.toBeChecked();
   await p.locator('[data-rb-run]').click();
   await expect(p.locator('.rb-done')).toContainText('240건');
   expect(state.backups).toEqual([{kinds: ['notes']}]);
+  await p.locator('label:has([data-rb-kind="family"])').click();
+  await p.locator('[data-rb-run]').click();
+  await expect.poll(() => state.backups.length).toBe(2);
+  expect(state.backups[1]).toEqual({kinds: ['notes', 'family']});
   await page.reload();
   await expect(pageOf(page, 'backup')).toBeVisible({timeout: 15000});
   await expect(p.locator('[data-rb-auto]')).toBeChecked();

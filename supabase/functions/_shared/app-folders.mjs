@@ -173,3 +173,135 @@ export async function renameIfOld({ drive, kind, file, mark = null, dryRun = fal
     return 'failed';
   }
 }
+
+// ---- DRVFIX: 앱 폴더는 저장한 id로 찾는다(사용자 12/15 요청) ------------------------------------------------------------
+// 왜: 구글 드라이브 appProperties는 그것을 붙인 OAuth 클라이언트(구글 클라우드 프로젝트)에서만 보인다. 구글 창구가 둘('review'·'full',
+// google-oauth-clients.mjs)이 된 뒤 새 창구 토큰이 옛 창구가 붙인 표식을 못 봐서 '표식 0건 → 새로 만듦'으로 같은 폴더가 둘 생겼다(12/11).
+// 규칙(이 함수 하나가 기준 — 백업·읽기용 사본·원장 백업·편집 백업이 함께 쓴다):
+//  1) 저장한 id(app_drive_settings의 FOLDER_ID_COLUMN 칸)가 있으면 그 폴더만 쓴다(내 소유·폴더·휴지통 아님 확인). 없어졌거나 휴지통이면
+//     새로 만들지 않고 APP_FOLDER_GONE(부르는 쪽이 실패 + 사용자 알림).
+//  2) 저장한 id가 없으면(이 기능이 아직 id를 저장한 적 없음) 잠금 아래에서 찾는다: 표식(appProperties 또는 properties — 어느 창구가
+//     붙였든 보이는 쪽)이 맞는 폴더가 정확히 하나면 그것, 없으면 정해진 자리의 같은 이름 폴더가 정확히 하나면 그것을 채택하고 id를 저장한다.
+//     둘 이상이면 고르지 않고 APP_FOLDER_AMBIGUOUS(만들지 않음).
+//  3) 하나도 없을 때만(그리고 부르는 쪽이 만들기를 허락할 때만) 새로 만들고 id를 저장한다. 처음 쓰는 사람만 여기에 온다
+//     (한 번 저장한 뒤에는 1)에서 끝남 — 표식 검색 0건으로 다시 만드는 일이 없다).
+//  4) 찾기·채택·만들기는 작업공간·종류마다 DB 잠금 하나 아래에서만(동시에 두 번 불러도 폴더 하나). 잠금을 못 잡으면 APP_FOLDER_BUSY.
+// 앞으로 붙이는 표식은 appProperties와 같은 값을 properties(창구와 상관없이 보이는 공개 속성)에도 적는다. 표식 값은 앱 이름표뿐(내용 없음).
+export const FOLDER_ID_COLUMN = Object.freeze({
+  record_backup: 'backup_folder_id',
+  copy: 'read_copy_folder_id',
+  ledger_backup: 'ledger_backup_folder_id',
+  edit_backup: 'edit_backup_folder_id',
+});
+export const APP_FOLDER_ERRORS = Object.freeze(['APP_FOLDER_GONE', 'APP_FOLDER_AMBIGUOUS', 'APP_FOLDER_BUSY', 'APP_FOLDER_LOOKUP_FAILED', 'APP_FOLDER_SAVE_FAILED', 'APP_FOLDER_CREATE_FAILED']);
+export class AppFolderError extends Error {
+  constructor(code) { super(code); this.code = code; this.name = 'AppFolderError'; }
+}
+const FOLDER_FIELDS = 'id,name,mimeType,trashed,ownedByMe,parents,appProperties,properties';
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+/** 표식 조건 하나: 어느 창구가 붙였든(appProperties) 또는 공개 속성(properties)이든. */
+export const anyMarkClause = m => `(appProperties has { key='${quoted(m.key)}' and value='${quoted(m.value)}' } or properties has { key='${quoted(m.key)}' and value='${quoted(m.value)}' })`;
+/** 파일의 두 속성을 하나로(이 창구 속성 위에 공개 속성 — 앞으로는 둘에 같은 값을 쓰므로, 어긋나면 어느 창구나 같이 보는 공개 속성이 최신). 읽기 전용 보기. */
+export const mergedProps = f => ({ ...(isObj(f?.appProperties) ? f.appProperties : {}), ...(isObj(f?.properties) ? f.properties : {}) });
+export const hasMarks = (f, marks) => { const p = mergedProps(f); return marks.every(m => p[m.key] === m.value); };
+/** 새로 만들거나 고쳐 쓸 때 보낼 표식 몸통(두 속성 모두). */
+export const markBody = props => ({ appProperties: { ...props }, properties: { ...props } });
+
+/** 찾기 쿼리: 내 폴더 중 (표식 모두 또는 알려진 이름) + 자리(parents가 null이면 표식만 어디서든, 이름은 parents 안에서만). */
+export function appFolderSearchQuery({ marks, names = [], parents = null, markAnywhere = false }) {
+  const where = Array.isArray(parents) && parents.length ? '(' + parents.filter(id => id === 'root' || SAFE_ID.test(id)).map(id => `'${id}' in parents`).join(' or ') + ')' : null;
+  const markPart = marks.map(anyMarkClause).join(' and ');
+  const namePart = names.length ? '(' + names.map(n => `name = '${quoted(n)}'`).join(' or ') + ')' : null;
+  const marked = markAnywhere || !where ? `(${markPart})` : `((${markPart}) and ${where})`;
+  const named = namePart && where ? `(${namePart} and ${where})` : null;
+  return `'me' in owners and trashed = false and mimeType = '${FOLDER_MIME}' and (${named ? `${marked} or ${named}` : marked})`;
+}
+
+/** 저장한 id 폴더가 쓸 수 있나(내 소유·폴더·휴지통 아님·id 같음). */
+export const usableFolder = (f, id) => !!f && f.id === id && f.mimeType === FOLDER_MIME && f.trashed === false && f.ownedByMe === true;
+
+/**
+ * 앱 폴더 하나를 고른다(위 규칙). drive(url, init) → Response(인증 머리말은 부르는 쪽이 붙인다).
+ * store: {get(ws, column) → id|null, save(ws, column, id), lock(ws, key, seconds) → 잠금표|null, unlock(ws, key, 잠금표)} — 서버 키(app-folder-store.mjs).
+ * kind: FOLDER_ID_COLUMN 열쇠. marks: [{key, value}] 모두 맞아야 표식 폴더. names: 표식이 안 보일 때 채택할 이름(정해진 자리 안에서만).
+ * parents: 찾을 자리(부모 id 목록, 'root' 가능). markAnywhere: 표식 폴더는 자리 상관없이(읽기용 사본처럼 옛 동작이 그랬던 것).
+ * create: null(만들지 않음 → 없으면 null) 또는 async () => ({name, parent, props}).
+ * readOnly: true면 잠금·저장·만들기 없이 찾기만(상태 보기용). 답: {folder, source: 'saved'|'adopted'|'created'} 또는 null.
+ */
+export async function resolveAppFolder({ drive, store, workspaceId, kind, marks, names = [], parents = null, markAnywhere = false, create = null, readOnly = false, lockSeconds = 120 }) {
+  const column = FOLDER_ID_COLUMN[kind];
+  if (!column || !Array.isArray(marks) || !marks.length) throw new AppFolderError('APP_FOLDER_LOOKUP_FAILED');
+  const json = async (res, code) => {
+    if (!res?.ok) throw new AppFolderError(code);
+    try { return await res.json(); } catch { throw new AppFolderError(code); }
+  };
+  const call = async (url, init, code) => { try { return await drive(url, init); } catch { throw new AppFolderError(code); } };
+  const readSaved = async () => { try { return await store.get(workspaceId, column); } catch { throw new AppFolderError('APP_FOLDER_LOOKUP_FAILED'); } };
+  async function bySaved(id) {
+    const res = await call(`${DRIVE_FILES}/${encodeURIComponent(id)}?fields=${FOLDER_FIELDS}`, {}, 'APP_FOLDER_LOOKUP_FAILED');
+    if (res?.status === 404) throw new AppFolderError('APP_FOLDER_GONE');
+    const f = await json(res, 'APP_FOLDER_LOOKUP_FAILED');
+    if (!usableFolder(f, id)) throw new AppFolderError('APP_FOLDER_GONE');
+    return f;
+  }
+  async function markIfMissing(f) {
+    // 덤: 옛 창구가 붙인 표식만 있는 폴더에 공개 속성 표식을 더한다. 실패해도 그 폴더를 그대로 쓴다.
+    if (readOnly || marks.every(m => isObj(f.properties) && f.properties[m.key] === m.value)) return;
+    const props = Object.fromEntries(marks.map(m => [m.key, m.value]));
+    try { await drive(`${DRIVE_FILES}/${encodeURIComponent(f.id)}?fields=id`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ properties: props }) }); } catch { /* 다음에 다시 */ }
+  }
+  async function search() {
+    const files = []; let pageToken = '';
+    do {
+      const p = new URLSearchParams({ q: appFolderSearchQuery({ marks, names, parents, markAnywhere }), spaces: 'drive', pageSize: '50', fields: `incompleteSearch,nextPageToken,files(${FOLDER_FIELDS})` });
+      if (pageToken) p.set('pageToken', pageToken);
+      const data = await json(await call(`${DRIVE_FILES}?${p}`, {}, 'APP_FOLDER_LOOKUP_FAILED'), 'APP_FOLDER_LOOKUP_FAILED');
+      if (!Array.isArray(data?.files) || data.incompleteSearch === true) throw new AppFolderError('APP_FOLDER_LOOKUP_FAILED');
+      files.push(...data.files); pageToken = data.nextPageToken || '';
+    } while (pageToken && files.length < 200);
+    // 쿼리가 이미 '내 폴더·휴지통 아님'으로 좁힌다. 답에 그 칸이 있으면 한 번 더 본다.
+    const mine = files.filter(f => typeof f?.id === 'string' && SAFE_ID.test(f.id) && (f.mimeType ?? FOLDER_MIME) === FOLDER_MIME && f.trashed !== true && f.ownedByMe !== false);
+    const marked = mine.filter(f => hasMarks(f, marks));
+    const pool = marked.length ? marked : mine.filter(f => names.includes(f.name));
+    if (pool.length > 1) throw new AppFolderError('APP_FOLDER_AMBIGUOUS');
+    return pool[0] || null;
+  }
+  const save = async id => { try { await store.save(workspaceId, column, id); } catch { throw new AppFolderError('APP_FOLDER_SAVE_FAILED'); } };
+
+  const saved = await readSaved();
+  if (saved) {
+    if (!SAFE_ID.test(saved)) throw new AppFolderError('APP_FOLDER_GONE');
+    const f = await bySaved(saved);
+    await markIfMissing(f);
+    return { folder: f, source: 'saved' };
+  }
+  if (readOnly) { const f = await search(); return f ? { folder: f, source: 'found' } : null; }
+  const key = `folder:${kind}`;
+  let ticket;
+  try { ticket = await store.lock(workspaceId, key, lockSeconds); } catch { throw new AppFolderError('APP_FOLDER_LOOKUP_FAILED'); }
+  if (!ticket) throw new AppFolderError('APP_FOLDER_BUSY');
+  try {
+    // 잠금을 기다리는 사이 다른 실행이 저장했으면 그것.
+    const again = await readSaved();
+    if (again) {
+      if (!SAFE_ID.test(again)) throw new AppFolderError('APP_FOLDER_GONE');
+      return { folder: await bySaved(again), source: 'saved' };
+    }
+    const found = await search();
+    if (found) {
+      await save(found.id);
+      await markIfMissing(found);
+      return { folder: found, source: 'adopted' };
+    }
+    if (typeof create !== 'function') return null;
+    const plan = await create();
+    if (!plan || typeof plan.name !== 'string' || !plan.name || !(plan.parent === 'root' || SAFE_ID.test(plan.parent))) throw new AppFolderError('APP_FOLDER_CREATE_FAILED');
+    const body = JSON.stringify({ name: plan.name, mimeType: FOLDER_MIME, parents: [plan.parent], ...markBody(plan.props || Object.fromEntries(marks.map(m => [m.key, m.value]))) });
+    const made = await json(await call(`${DRIVE_FILES}?fields=${FOLDER_FIELDS}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }, 'APP_FOLDER_CREATE_FAILED'), 'APP_FOLDER_CREATE_FAILED');
+    if (typeof made?.id !== 'string' || !SAFE_ID.test(made.id)) throw new AppFolderError('APP_FOLDER_CREATE_FAILED');
+    await save(made.id);
+    return { folder: made, source: 'created' };
+  } finally {
+    try { await store.unlock(workspaceId, key, ticket); } catch { /* 잠금은 시간이 지나면 풀린다 */ }
+  }
+}

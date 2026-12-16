@@ -10,6 +10,7 @@ import {openHome} from './helpers/home-entry.mjs';
 import {chooseBasketKind} from './helpers/basket-kind.mjs';
 import {askBox,dragAsk,askTextSpot} from './helpers/confirm-drag.mjs';
 import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
+import { openNoteFolderMenu } from './helpers/note-row-menu.mjs';
 
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const eq=(url,k)=>String(url.searchParams.get(k)||'').replace(/^eq\./,'');
@@ -102,8 +103,7 @@ test.describe('확인 창 끌어 옮기기 PC 1280',()=>{
     await page.route(SB+'/rest/v1/app_record_links?**',r=>new URL(r.request().url()).searchParams.has('note_id')?r.fulfill({json:[]}):r.fallback());
     await page.evaluate(()=>window.KPTURouter.go('basket'));
     await chooseBasketKind(page,'note');
-    const more=page.locator(`#noteRows [data-nx-folder-more="${folders[0].id}"], [data-nx-tree] [data-nx-folder-more="${folders[0].id}"]`).first();
-    await expect(more).toBeVisible();await more.click();
+    await openNoteFolderMenu(page,folders[0].id,{root:'#noteRows, [data-nx-tree]'});
     await page.locator('#noteDocMenu [data-nx-delete-folder]').click();
     const ask=page.locator('.kptu-ask');await expect(ask).toBeVisible();await expect(ask).toContainText('폴더를 삭제할까요?');
     const start=await box(ask);

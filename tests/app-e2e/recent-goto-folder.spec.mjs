@@ -3,6 +3,7 @@ import {bootLibrary,libFolder,libDoc} from './helpers/library-folder-server.mjs'
 import {start,openFiles} from './helpers/files-server.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
 import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
+import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
 // LIB-최근폴더로가기(S61-12, 요청함 V28 11/13 04:40 명진 ㅇ): 자료실 '최근 올린 파일' 줄 우클릭(폰은 꾹 누르기) 메뉴 맨 위 [폴더로 가기]
 // → 그 파일이 든 폴더 안(그 폴더만)으로 들어가 그 줄을 잠깐 강조, 뒤로 = 앞 화면. 폴더 밖 파일은 '폴더 밖'으로. 줄 그냥 누르기는 그대로(나무에서 그 자리).
 // 요청함 방 추천(커맨드센터 채택): 검색 결과·'자료실 전체' 자료 줄 메뉴에도 같은 항목, 이미 그 폴더 안이면 없음. 이름은 모두 지어낸 것.
@@ -39,7 +40,7 @@ for(const {width,two,name} of CASES)test(`자료실 ${name}: 최근 줄 메뉴 �
   const shown=id=>page.locator(`${scope}.lu-row[data-lu-document="${id}"]`);
   // 지금 보이는 곳: 두 칸 = 오른쪽 칸 위치 이름. 한 칸: 폴더 안 = 위치 줄의 지금 폴더 이름(S69-28 탐색기 칸 — 그 폴더 줄 머리가 없음),
   // 폴더 밖만 = 'x:out'(위치 줄 없음·폴더 줄 없음), 맨 위 = 맨 위 묶음 열쇠들.
-  const here=async()=>{if(two)return page.locator(`${P1}.lu-pane-here`).textContent();const cur=page.locator('#libraryPath [aria-current="location"]');if(await cur.count())return (await cur.textContent()).trim();const t=await tops(page);return t.length?t.join(','):'x:out'};
+  const here=async()=>{if(two)return page.locator(`${P1}.lu-pane-here`).textContent();const cur=page.locator('#libraryPath [aria-current="location"]');if(await cur.count())return (await cur.textContent()).trim();const nav=page.locator('#libraryFolderNav .ft-current .ft-name');if((await page.locator('#libraryPath').count())&&await nav.count())return (await nav.first().textContent()).trim();const t=await tops(page);return t.length?t.join(','):'x:out'};
   const IN_FC='가상 임금',IN_FN='가상 성명';
   await expect(page.locator(recentRow('agree'))).toBeVisible();
   const before=await here();
@@ -141,7 +142,7 @@ for(const width of [412,1280])test(`노트 ${width}: '최근' 줄 메뉴 맨 위
   await chooseBasketKind(page,'note');
   const recent=width<761?page.locator('[data-nx-recent] [data-nx-recent-row]'):page.locator('#noteRows [data-nx-recent-row]');
   await expect(recent.first()).toBeVisible();
-  const open=async id=>{const more=page.locator(`${width<761?'[data-nx-recent]':'#noteRows'} [data-note-row-more="${id}"]`);await more.click();await expect(page.locator('#noteDocMenu')).toBeVisible()};
+  const open=id=>openNoteRowMenu(page,id,{root:width<761?'[data-nx-recent]':'#noteRows'});
   // 가장 최근(가상 노트 5) = 가상 성명 폴더.
   await open('n5');
   await expect(page.locator('#noteDocMenu button').first()).toHaveText('폴더로 가기');
@@ -152,7 +153,7 @@ for(const width of [412,1280])test(`노트 ${width}: '최근' 줄 메뉴 맨 위
   await expect(page.locator('#noteRows [data-nx-note="n0"]')).toHaveCount(0);
   await shot(page,`notes-goto-${width}`);
   // 그 폴더 안 줄 메뉴에는 없다('최근' 줄이 아님).
-  await page.locator('#noteRows [data-note-row-more="n5"]').click();
+  await openNoteRowMenu(page, 'n5', { root: '#noteRows' });
   await expect(page.locator('#noteDocMenu')).toBeVisible();
   await expect(page.locator('#noteDocMenu').getByRole('button',{name:'폴더로 가기'})).toHaveCount(0);
   await page.keyboard.press('Escape');

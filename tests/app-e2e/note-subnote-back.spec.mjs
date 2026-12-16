@@ -24,7 +24,7 @@ async function fixture(page){
 }
 const text=page=>page.locator('[data-note-detail] [data-basket-read-text]');
 const openRow=async(page,id)=>{await page.locator(`[data-note-row="${id}"]`).click();};
-const goSub=async(page,title)=>{await page.locator('[data-note-subs] .note-sub-row',{hasText:title}).click();};
+const goSub=async(page,title)=>{await page.locator('[data-note-read] .ed-subnote',{hasText:title}).click();};
 const layers=page=>page.evaluate(()=>history.state?.kptuLayers?.length||0);
 
 for(const [platform,size] of [['browser',{width:390,height:844}],['android',{width:390,height:844}],['pc',{width:1280,height:800}]])test.describe(`하위 노트 뒤로가기 (${platform})`,()=>{

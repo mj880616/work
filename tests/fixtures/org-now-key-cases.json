@@ -1,0 +1,193 @@
+{
+ "about": "ORGNOW ③ 재료 지문(now_key) 규칙 시험 자료. 서버 supabase/functions/ai-assist/org-now.ts orgNowKey와 화면(④ app/org-now-model.mjs)이 같은 입력에서 같은 값을 내야 한다. 가짜 id·가짜 글만.",
+ "cases": [
+  {
+   "name": "재료 없음",
+   "input": {
+    "updates": [],
+    "links": [],
+    "promises": [],
+    "dispute": null,
+    "passed": 0
+   },
+   "key": "v1.u0-ztntfp.l0-ztntfp.c0-ztntfp.d0.p0"
+  },
+  {
+   "name": "조직 기록 하나",
+   "input": {
+    "updates": [
+     {
+      "id": "c0000000-0000-4000-8000-000000000001",
+      "updated_at": "2026-12-10T01:00:00Z",
+      "created_at": "2026-12-10T01:00:00Z",
+      "occurred_at": "2026-12-10T01:00:00Z",
+      "raw_text": "임금교섭 3차 진행"
+     }
+    ],
+    "links": [],
+    "promises": [],
+    "dispute": null,
+    "passed": 0
+   },
+   "key": "v1.u1-26lif2.l0-ztntfp.c0-ztntfp.d0.p0"
+  },
+  {
+   "name": "같은 시각을 다른 꼴(+00:00, 밀리초)로 써도 같은 값",
+   "input": {
+    "updates": [
+     {
+      "id": "C0000000-0000-4000-8000-000000000001",
+      "updated_at": "2026-12-10T01:00:00.000+00:00",
+      "created_at": "2026-12-10T01:00:00Z",
+      "occurred_at": "2026-12-10T01:00:00Z",
+      "raw_text": "임금교섭 3차 진행"
+     }
+    ],
+    "links": [],
+    "promises": [],
+    "dispute": null,
+    "passed": 0
+   },
+   "key": "v1.u1-26lif2.l0-ztntfp.c0-ztntfp.d0.p0"
+  },
+  {
+   "name": "조직 기록 둘",
+   "input": {
+    "updates": [
+     {
+      "id": "c0000000-0000-4000-8000-000000000001",
+      "updated_at": "2026-12-10T01:00:00Z",
+      "created_at": "2026-12-10T01:00:00Z",
+      "occurred_at": "2026-12-10T01:00:00Z",
+      "raw_text": "임금교섭 3차 진행"
+     },
+     {
+      "id": "c0000000-0000-4000-8000-000000000002",
+      "updated_at": "2026-12-11T01:00:00Z",
+      "created_at": "2026-12-11T01:00:00Z",
+      "occurred_at": "2026-12-18T00:00:00Z",
+      "raw_text": "4차 예정"
+     }
+    ],
+    "links": [],
+    "promises": [],
+    "dispute": null,
+    "passed": 0
+   },
+   "key": "v1.u2-g7017j.l0-ztntfp.c0-ztntfp.d0.p0"
+  },
+  {
+   "name": "순서가 달라도 같은 값",
+   "input": {
+    "updates": [
+     {
+      "id": "c0000000-0000-4000-8000-000000000002",
+      "updated_at": "2026-12-11T01:00:00Z",
+      "created_at": "2026-12-11T01:00:00Z",
+      "occurred_at": "2026-12-18T00:00:00Z",
+      "raw_text": "4차 예정"
+     },
+     {
+      "id": "c0000000-0000-4000-8000-000000000001",
+      "updated_at": "2026-12-10T01:00:00Z",
+      "created_at": "2026-12-10T01:00:00Z",
+      "occurred_at": "2026-12-10T01:00:00Z",
+      "raw_text": "임금교섭 3차 진행"
+     }
+    ],
+    "links": [],
+    "promises": [],
+    "dispute": null,
+    "passed": 0
+   },
+   "key": "v1.u2-g7017j.l0-ztntfp.c0-ztntfp.d0.p0"
+  },
+  {
+   "name": "글을 고치면(글자 수) 다른 값",
+   "input": {
+    "updates": [
+     {
+      "id": "c0000000-0000-4000-8000-000000000001",
+      "updated_at": "2026-12-10T01:00:00Z",
+      "created_at": "2026-12-10T01:00:00Z",
+      "occurred_at": "2026-12-10T01:00:00Z",
+      "raw_text": "임금교섭 3차 진행, 고침"
+     },
+     {
+      "id": "c0000000-0000-4000-8000-000000000002",
+      "updated_at": "2026-12-11T01:00:00Z",
+      "created_at": "2026-12-11T01:00:00Z",
+      "occurred_at": "2026-12-18T00:00:00Z",
+      "raw_text": "4차 예정"
+     }
+    ],
+    "links": [],
+    "promises": [],
+    "dispute": null,
+    "passed": 0
+   },
+   "key": "v1.u2-1uyewwj.l0-ztntfp.c0-ztntfp.d0.p0"
+  },
+  {
+   "name": "고친 시각이 없으면 만든 시각",
+   "input": {
+    "updates": [
+     {
+      "id": "c0000000-0000-4000-8000-000000000001",
+      "created_at": "2026-12-10T01:00:00Z",
+      "occurred_at": "2026-12-09T00:00:00Z",
+      "raw_text": "임금교섭 3차 진행"
+     }
+    ],
+    "links": [],
+    "promises": [],
+    "dispute": null,
+    "passed": 0
+   },
+   "key": "v1.u1-26lif2.l0-ztntfp.c0-ztntfp.d0.p0"
+  },
+  {
+   "name": "연결 기록은 연결 시각과 노트 고친 시각 중 늦은 것",
+   "input": {
+    "updates": [],
+    "links": [
+     {
+      "id": "f0000000-0000-4000-8000-000000000001",
+      "created_at": "2026-12-13T00:00:00Z",
+      "note_updated_at": "2026-12-14T00:00:00Z"
+     }
+    ],
+    "promises": [],
+    "dispute": null,
+    "passed": 0
+   },
+   "key": "v1.u0-ztntfp.l1-10y3zl1.c0-ztntfp.d0.p0"
+  },
+  {
+   "name": "약속·쟁의 단계·지난 일정 2개",
+   "input": {
+    "updates": [
+     {
+      "id": "c0000000-0000-4000-8000-000000000001",
+      "updated_at": "2026-12-10T01:00:00Z",
+      "created_at": "2026-12-10T01:00:00Z",
+      "occurred_at": "2026-12-10T01:00:00Z",
+      "raw_text": "임금교섭 3차 진행"
+     }
+    ],
+    "links": [],
+    "promises": [
+     {
+      "id": "e2000000-0000-4000-8000-000000000001",
+      "updated_at": "2026-12-09T00:00:00Z"
+     }
+    ],
+    "dispute": {
+     "id": "e3000000-0000-4000-8000-000000000001"
+    },
+    "passed": 2
+   },
+   "key": "v1.u1-26lif2.l0-ztntfp.c1-1it26uz.d1odlfdy.p2"
+  }
+ ]
+}

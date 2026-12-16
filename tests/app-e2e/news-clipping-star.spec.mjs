@@ -22,7 +22,7 @@ const extra = { id: UID, lane: 'channel', url: 'https://example.org/u', title: '
 // S51-8 NEWS P4b: 목록 줄에는 별표 단추가 없다(★ 표시만). 별표는 상세 [☆ 별표]·줄 밀기, 폴더 정리는 ⋯ [별표 폴더] 칸(옛 [별표] 칩의 트리).
 async function openFolders(page) {
   await page.locator('.sf-tools [data-os-more]').click();
-  await page.locator('#osMenu').getByRole('button', { name: '별표 폴더' }).click();
+  await page.locator('#osMenu').getByRole('button', { name: '수집 설정…' }).click(); await page.locator('#osSetSheet').getByRole('button', { name: '별표 폴더', exact: true }).click(); // MU2-5: 수집 설정 줄은 [수집 설정…] 하위 창 안
   await expect(root(page).locator('.nc-panel-head')).toContainText('별표 폴더');
 }
 for (const width of [412, 884, 1440]) {

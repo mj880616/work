@@ -165,10 +165,15 @@ class PhotoWordsWorker(context: Context, params: WorkerParameters) : Worker(cont
         var p = PhotoWordsRules.begin(ids, PhotoWords.progress(ctx), lock.scanVersion)
         PhotoWords.saveProgress(ctx, p)
         val todo = PhotoWordsRules.plan(ids, p)
-        if (todo.isEmpty()) return PhotoWordsRules.End.Finished
+        // PHO5 ⑤: 찾는 말을 다 만들었어도 생김새 숫자 묶음(닮은 사진)이 남았으면 모델을 연다.
+        if (todo.isEmpty() && !PhotoLooks.pending(ctx, ids, PhotoLooksRules.modelVer(lock.scanVersion))) return PhotoWordsRules.End.Finished
         val session = WidgetGuard.get { WidgetHub.session(ctx) } ?: return PhotoWordsRules.End.SignedOut
         // 모델은 앱에 묶여 있다(인식에 네트워크를 쓰지 않음). 못 열면(모양 틀림·메모리) 아무것도 하지 않는다.
         val clip = PhotoClip.open(ctx) ?: return PhotoWordsRules.End.ModelFailed
+        // PHO3 ④: 내가 단 찾는 말(사진 속 글자에 들어 있으면 붙임). 못 읽으면 맞추기 없이 지금처럼.
+        val mine = WidgetGuard.get { session.myPhotoWords() }.orEmpty()
+        // PHO5 ⑤: 찾는 말을 만들며 나온 사진 숫자 묶음(같은 실행 안에서만, 메모리) — 닮은 사진 찾기가 다시 계산하지 않게.
+        val looks = HashMap<Long, FloatArray>()
         clip.use {
             val until = SystemClock.elapsedRealtime() + PhotoWordsRules.RUN_MS
             for (chunk in todo.chunked(PhotoWordsRules.CHUNK)) {
@@ -177,7 +182,7 @@ class PhotoWordsWorker(context: Context, params: WorkerParameters) : Worker(cont
                 for (id in chunk) {
                     if (isStopped || SystemClock.elapsedRealtime() > until) break
                     val m = byId[id] ?: continue
-                    val words = scanOrNull(ctx, clip, m)
+                    val words = scanOrNull(ctx, clip, m, mine) { looks[id] = it }
                     // 읽지 못한 사진(지워짐·깨짐)도 본 것으로 친다(다음에 막히지 않게). 다시 보내도 겹침 무시.
                     if (words != null) rows += PhotoWordsRules.rows(id, PhotoWordsRules.day(m.takenMs), words)
                     done += id
@@ -196,7 +201,10 @@ class PhotoWordsWorker(context: Context, params: WorkerParameters) : Worker(cont
                 }
                 if (done.size < chunk.size) break
             }
-            return PhotoWordsRules.endOf(null, ids, p)
+            val wordsEnd = PhotoWordsRules.endOf(null, ids, p)
+            // PHO5 ⑤: 남은 시간에 생김새 숫자 묶음·닮은 사진(같은 모델·같은 로그인). 실패는 다음에 다시(찾는 말 진행은 이미 저장됨).
+            val looksEnd = PhotoLooks.pass(ctx, clip, session, list, looks, until) { isStopped }
+            return PhotoLooksRules.combine(wordsEnd, looksEnd)
         }
     }
 
@@ -204,13 +212,14 @@ class PhotoWordsWorker(context: Context, params: WorkerParameters) : Worker(cont
      * 사진 한 장 보기. 읽지 못하면(지워짐·깨짐) null — 그 사진만 건너뛴다.
      * 메모리 부족(OutOfMemoryError) 같은 Error는 건너뛰지 않고 이번 실행을 끝내 다시 시도한다(doWork가 Crashed로 받음) — 잠깐 모자란 메모리 때문에 사진을 '본 것'으로 치지 않게.
      */
-    private fun scanOrNull(ctx: Context, clip: PhotoClip, m: PhoneMediaRules.Media): List<PhotoWordsRules.Word>? = WidgetGuard.get { scan(ctx, clip, m) }
+    private fun scanOrNull(ctx: Context, clip: PhotoClip, m: PhoneMediaRules.Media, mine: List<String>, seen: (FloatArray) -> Unit): List<PhotoWordsRules.Word>? =
+        WidgetGuard.get { scan(ctx, clip, m, mine, seen) }
 
-    private fun scan(ctx: Context, clip: PhotoClip, m: PhoneMediaRules.Media): List<PhotoWordsRules.Word> {
+    private fun scan(ctx: Context, clip: PhotoClip, m: PhoneMediaRules.Media, mine: List<String>, seen: (FloatArray) -> Unit): List<PhotoWordsRules.Word> {
         val side = PhotoWordsRules.THUMB
         val bitmap = ctx.contentResolver.loadThumbnail(PhoneMedia.uriOf(m), Size(side, side), null)
         try {
-            return clip.scan(bitmap)
+            return clip.scan(bitmap, mine, seen)
         } finally {
             bitmap.recycle()
         }

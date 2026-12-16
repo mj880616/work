@@ -1,7 +1,7 @@
 import { isDelegatedToken } from "../_shared/delegated-token-guard.mjs";
 import { inspectBasketOriginal } from '../_shared/basket-file-origin.ts';
 import { readBoundedJson } from '../_shared/bounded-json.mjs';
-import { createHwpEdit, HwpEditError } from '../_shared/hwp-edit.ts';
+import { createHwpEdit, HwpEditError, restFolderStore } from '../_shared/hwp-edit.ts';
 import { createDocumentText } from '../_shared/document-text.ts';
 import { renameFile } from './file-rename.ts';
 import { trashFile, restoreFile } from './file-trash.ts';
@@ -435,7 +435,17 @@ async function linkEventPhoto(userId: string, body: Record<string, unknown>) {
 // editor and overwrite an HWP original (../_shared/hwp-edit.ts). Saving as a new
 // file goes through the existing library-files / basket-files uploads.
 // MULTI ②-2: Drive 토큰이 부른 사람의 작업공간 연결이어야 하므로 요청마다 만든다.
-const hwpEditFor = (userId: string) => createHwpEdit({ db: path => db(path), driveToken: driveTokenFor(userId), assertOwner: assertDeleteAccess, fetch });
+// DRVFIX: 편집 백업 폴더 id 저장·잠금(서버 키 REST, 작업공간은 hwp-edit가 서버에서 읽은 자료 행의 것만).
+// 처음 쓸 때 만든다(편집 백업이 필요할 때만).
+let folderRest: ReturnType<typeof restFolderStore> | null = null;
+const rest = () => folderRest ?? (folderRest = restFolderStore({ url: SB, key: SERVICE }));
+const folderStore = {
+  get: (ws: string, column: string) => rest().get(ws, column),
+  save: (ws: string, column: string, id: string) => rest().save(ws, column, id),
+  lock: (ws: string, key: string, seconds: number) => rest().lock(ws, key, seconds),
+  unlock: (ws: string, key: string, ticket: string) => rest().unlock(ws, key, ticket),
+};
+const hwpEditFor = (userId: string) => createHwpEdit({ db: path => db(path), driveToken: driveTokenFor(userId), assertOwner: assertDeleteAccess, fetch, folderStore });
 function hwpFailure(e: unknown) {
   const known = e instanceof HwpEditError;
   const backup = (e as { backup?: unknown })?.backup;

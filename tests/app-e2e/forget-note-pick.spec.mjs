@@ -75,84 +75,7 @@ const win=page=>page.locator('#edWindow');
 const pick=page=>page.locator('[data-note-pick]');
 const textOf=row=>(row?.doc?.doc?.content||[]).map(p=>p.content?.[0]?.text??'');
 
-for(const width of [390,884,1440])test(`업무 줄 [노트]: [새 노트 ▾][01. 업무메모 ▾] 제목 칸 순서로 열리고, [저장]이면 그 폴더 새 노트 ${width}`,async({page})=>{
-  const f=await fixture(page,{width});
-  await pressRowAct(page,box(page).locator(`[data-nbx-row="c:${cid(1)}"]`),'note');
-  await page.locator("[data-nq-big]").click(); // FORGET-노트작은창: 작은 창에서 [크게 수정 ↗]로 큰 창
-  await expect(win(page)).toBeVisible();
-  const row=win(page).locator('.edw-title-row');
-  await expect(row.locator('[data-edw-target]')).toHaveText('새 노트 ▾');
-  await expect(row.locator('[data-edw-folder]')).toHaveText('01. 업무메모 ▾');
-  await expect(row.locator('[data-edw-title]')).toBeVisible();
-  await expect(row.locator('[data-edw-target-info]')).toBeHidden();
-  await expect(win(page).locator('[data-edw-target-tail]')).toBeHidden();
-  await expect(win(page).locator('[data-edw-attach]')).toBeVisible();
-  // 위치는 그려진 뒤 한 번: 한 줄에 [새 노트 ▾] → [폴더 ▾] → 제목 칸, 창 밖으로 넘치지 않음.
-  const at=await row.evaluate(el=>{const r=s=>el.querySelector(s).getBoundingClientRect();const a=r('[data-edw-target]'),b=r('[data-edw-folder]'),c=r('[data-edw-title]');return {a:[a.left,a.right,a.top+a.height/2],b:[b.left,b.right,b.top+b.height/2],c:[c.left,c.top+c.height/2],w:innerWidth,sw:document.documentElement.scrollWidth};});
-  expect(at.a[1]).toBeLessThanOrEqual(at.b[0]);expect(at.b[1]).toBeLessThanOrEqual(at.c[0]+1);
-  expect(Math.abs(at.a[2]-at.b[2])).toBeLessThanOrEqual(2);expect(Math.abs(at.a[2]-at.c[1])).toBeLessThanOrEqual(2);
-  expect(at.sw).toBeLessThanOrEqual(at.w);
-  await win(page).locator('[data-edw-save]').click();
-  await expect(win(page)).toHaveCount(0);
-  await expect.poll(()=>f.notePosts.length).toBe(1);
-  expect(f.notePosts[0]).toMatchObject({kind:'note',raw_text:expect.stringContaining('가짜 요청 하나')});
-  expect(f.notePosts[0].ai_export_allowed).toBeUndefined();
-  await expect.poll(()=>f.rows.find(r=>r.id===N(90))?.metadata?.folder_id).toBe(WORK);
-  await expect.poll(()=>f.candPatches.length).toBe(1);
-  expect(f.candPatches[0].body).toMatchObject({status:'done'});
-  await expect(page.locator('#basketView [data-forget-status]')).toContainText('노트로 저장했어요');
-});
-
-for(const width of [390,1440])test(`업무 줄 [새 노트 ▾] → 버튼 아래 작은 창 → 기존 노트를 고르면 그 노트 끝에 한 줄로 더함 ${width}`,async({page})=>{
-  const f=await fixture(page,{width});
-  await pressRowAct(page,box(page).locator(`[data-nbx-row="c:${cid(1)}"]`),'note');
-  await page.locator("[data-nq-big]").click(); // FORGET-노트작은창: 작은 창에서 [크게 수정 ↗]로 큰 창
-  const target=win(page).locator('[data-edw-target]');
-  await target.click();
-  await expect(pick(page)).toBeVisible();
-  await expect(pick(page).locator('[data-np-new]')).toHaveText('＋ 새 노트로');
-  await expect(pick(page).locator('[data-np-new]')).toHaveAttribute('aria-pressed','true');
-  await expect(pick(page).locator('[data-np-list]')).toHaveCount(0);
-  await expect(pick(page).locator('[data-np-find]')).toHaveAttribute('placeholder','노트 이름 찾기');
-  await expect(pick(page).locator('.note-pick-sec').first()).toHaveText('최근 노트');
-  await expect(pick(page).locator('[data-np-note]').first()).toBeVisible();
-  // 업무 줄은 서버 읽기에 가족 조건이 없다(기존 규칙: 업무 글은 어느 노트에든 더할 수 있음).
-  expect(f.noteLists.at(-1).ai_export_allowed).toBeUndefined();
-  const place=await page.evaluate(()=>{const b=document.querySelector('#edWindow [data-edw-target]').getBoundingClientRect(),p=document.querySelector('[data-note-pick]').getBoundingClientRect();return {bb:b.bottom,bl:b.left,pt:p.top,pl:p.left,pr:p.right,w:innerWidth};});
-  expect(place.pt).toBeGreaterThanOrEqual(place.bb);expect(place.pt-place.bb).toBeLessThanOrEqual(8);expect(place.pr).toBeLessThanOrEqual(place.w);
-  // 폴더를 펴서 노트 고르기(노트 보드 노트 고르기와 같은 줄).
-  await pick(page).locator(`[data-np-folder="${WORK}"]`).click();
-  await pick(page).locator(`.nbb-pick-list [data-np-note="${N(1)}"]`).last().click();
-  await expect(pick(page)).toHaveCount(0);
-  await expect(target).toHaveText('가짜 회의 정리 ▾');
-  await expect(win(page).locator('[data-edw-target-info]')).toHaveText('01. 업무메모 · 끝에 더함');
-  await expect(win(page).locator('[data-edw-target-tail] > div')).toHaveText(['… 예전 둘째 줄','예전 마지막 줄']);
-  await expect(win(page).locator('[data-edw-title]')).toBeHidden();
-  await expect(win(page).locator('[data-edw-folder]')).toBeHidden();
-  await expect(win(page).locator('[data-edw-attach]')).toBeHidden();
-  await win(page).locator('[data-edw-save]').click();
-  await expect(win(page)).toHaveCount(0);
-  await expect.poll(()=>f.notePatches.length).toBe(1);
-  expect(f.notePosts).toEqual([]);
-  expect(f.notePatches[0].query).toMatchObject({id:`eq.${N(1)}`,kind:'eq.note',updated_at:'eq.2026-10-05T00:00:00Z'});
-  expect(f.notePatches[0].query.ai_export_allowed).toBeUndefined();
-  expect(textOf(f.notePatches[0].body)).toEqual(['예전 첫 줄','예전 둘째 줄','예전 마지막 줄','가짜 요청 하나','텔레그램 · 10/6']);
-  expect(f.notePatches[0].body.title).toBe('가짜 회의 정리');
-  await expect.poll(()=>f.candPatches.length).toBe(1);
-  await expect(page.locator('#basketView [data-forget-status]')).toContainText('노트로 저장했어요');
-});
-
-test('업무 줄: 01. 업무메모 폴더가 없으면 폴더 없음, Esc는 작은 창만 닫는다',async({page})=>{
-  await fixture(page,{folders:[{id:FAM,parent_id:null,name:'가족',sort_order:1,created_at:'2026-10-01T00:00:00Z'}]});
-  await pressRowAct(page,box(page).locator(`[data-nbx-row="c:${cid(1)}"]`),'note');
-  await page.locator("[data-nq-big]").click(); // FORGET-노트작은창: 작은 창에서 [크게 수정 ↗]로 큰 창
-  await expect(win(page).locator('[data-edw-folder]')).toHaveText('폴더 없음 ▾');
-  await win(page).locator('[data-edw-target]').click();
-  await expect(pick(page)).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(pick(page)).toHaveCount(0);
-  await expect(win(page)).toBeVisible();
-});
+// FORGETWORK(2026-12-14 사용자 결정, 요청 4411): 업무 제안(후보) 줄은 잊지 말기 목록에서 없앴다 — 그 줄의 [노트] 창(새 노트 · 01. 업무메모 폴더 · 기존 노트 고르기 · 새 폴더) 시험은 줄과 함께 없앴다. 가족 줄 [노트]는 아래 그대로.
 
 for(const width of [390,884,1440])test(`가족 줄 [노트]: 같은 창, '잊지 말기 ▾' '가족 ▾'가 골라진 채 [저장] 한 번으로 가족 노트 끝에 더함 ${width}`,async({page})=>{
   const f=await fixture(page,{width});
@@ -161,7 +84,7 @@ for(const width of [390,884,1440])test(`가족 줄 [노트]: 같은 창, '잊지
   await expect(win(page)).toBeVisible();
   await expect(win(page).locator('[data-edw-target]')).toHaveText('잊지 말기 ▾');
   await expect(win(page).locator('[data-edw-folder]')).toHaveText('가족 ▾');
-  await expect(win(page).locator('[data-edw-target-info]')).toHaveText('끝에 더함');
+  await expect(win(page).locator('[data-edw-target-info]')).toHaveText('맨 위에 더함'); // LISTTOP2: 잊지 말기는 줄이 맨 위에 쌓인다(보통 노트는 아래 '가족 · 끝에 더함')
   await expect(win(page).locator('[data-edw-target-tail] > div')).toHaveText(['☐ 지어낸 예전 줄 (통화 10/1)']);
   await expect(win(page).locator('[data-edw-title]')).toBeHidden();
   await expect(win(page).locator('[data-edw-attach]')).toHaveCount(0);
@@ -170,7 +93,7 @@ for(const width of [390,884,1440])test(`가족 줄 [노트]: 같은 창, '잊지
   await expect.poll(()=>f.notePatches.length).toBe(1);
   expect(f.notePosts).toEqual([]);
   expect(f.notePatches[0].query).toMatchObject({id:`eq.${N(2)}`,ai_export_allowed:'is.false',updated_at:'eq.2026-10-04T00:00:00Z'});
-  expect(textOf(f.notePatches[0].body)).toEqual(['☐ 지어낸 예전 줄 (통화 10/1)','☐ 지어낸 약속 한 줄 (텔레그램 10/5)']);
+  expect(textOf(f.notePatches[0].body)).toEqual(['☐ 지어낸 약속 한 줄 (텔레그램 10/5)','☐ 지어낸 예전 줄 (통화 10/1)']);
   await expect.poll(()=>f.famPatches.length).toBe(1);
   expect(f.famPatches[0].body).toMatchObject({status:'kept'});
   await expect(page.locator('#basketView [data-forget-status]')).toContainText("'가족' 폴더 노트에 넣었어요");
@@ -207,30 +130,3 @@ test('가족 줄: 고르기 창은 가족 노트만(서버 조건), 새 노트�
   await expect.poll(()=>f.famPatches.length).toBe(1);
 });
 
-// S61-46 UI-새폴더넣기안됨: 노트 화면 밖 쓰기 창(업무 줄 [노트]·PC 위 [새 노트]가 같은 note-folder-pick.js)의 [폴더 ▾]에서도
-// [새 폴더]가 동작한다 — 이름을 받아 맨 위에 새 폴더(노트 폴더 표 POST 한 번)를 만들고 고른 상태로, [저장]이면 그 폴더에.
-for(const width of [390,1440])test(`쓰기 창 [폴더 ▾] → [새 폴더] → 새 폴더에 저장 ${width}`,async({page})=>{
-  const f=await fixture(page,{width});
-  await pressRowAct(page,box(page).locator(`[data-nbx-row="c:${cid(1)}"]`),'note');
-  await page.locator("[data-nq-big]").click();
-  const folderBtn=win(page).locator('[data-edw-folder]');
-  await expect(folderBtn).toHaveText('01. 업무메모 ▾');
-  await folderBtn.click();
-  // S69-62: [파일] '옮길 곳' 창과 같은 창. [새 폴더]는 고른 곳 안에 만든다 — 맨 위에 만들려고 맨 위 줄 '노트'를 고른 뒤 [새 폴더],
-  // 만든 폴더가 골라지고 [이 폴더로 정하기]로 정한다.
-  await pickInSheet(page,['노트'],{go:false});
-  const make=folderSheet(page).locator('[data-fx-dest-mkdir]');
-  await expect(make).toHaveText('새 폴더');
-  await expect(make).toBeEnabled();
-  await make.click();
-  await page.locator('.kptu-ask-field').fill('새 업무 폴더');
-  await page.locator('.kptu-ask-actions .primary').click();
-  await expect(sheetRow(page,'새 업무 폴더')).toHaveAttribute('aria-current','true');
-  await sheetGo(page).click();
-  await expect(folderSheet(page)).toHaveCount(0);
-  await expect(folderBtn).toHaveText('새 업무 폴더 ▾');
-  expect(f.folders.at(-1)).toMatchObject({name:'새 업무 폴더',parent_id:null});
-  await win(page).locator('[data-edw-save]').click();
-  await expect(win(page)).toHaveCount(0);
-  await expect.poll(()=>f.rows.find(r=>r.id===N(90))?.metadata?.folder_id).toBe('a0000000-0000-4000-8000-000000000009');
-});

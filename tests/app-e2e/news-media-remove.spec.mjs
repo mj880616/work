@@ -85,7 +85,7 @@ for (const width of [412, 1280]) {
 
     // ④ 다시 받기: ⋯ → 언론 매체 켜고 끄기 → 켬
     await page.locator('.sf-tools [data-os-more]').click();
-    await page.locator('#osMenu').getByRole('button', { name: '언론 매체 켜고 끄기' }).click();
+    await page.locator('#osMenu').getByRole('button', { name: '수집 설정…' }).click(); await page.locator('#osSetSheet').getByRole('button', { name: '언론 매체 켜고 끄기', exact: true }).click(); // MU2-5: 수집 설정 줄은 [수집 설정…] 하위 창 안
     const sw = page.locator('#newsRoot [data-nc-source="news-fake-a"]');
     await expect(sw).toHaveAttribute('aria-checked', 'false');
     await sw.click();

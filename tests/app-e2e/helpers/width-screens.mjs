@@ -10,6 +10,7 @@ import { installViewPrefsServer } from './view-prefs-server.mjs';
 import { start as startFiles, openFiles, treeGo } from './files-server.mjs';
 import { start as startNews, openNews } from './news-server.mjs';
 import { bootLibrary, libFolder, libDoc } from './library-folder-server.mjs';
+import { openNoteFolderMenu } from './note-row-menu.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const U = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -58,8 +59,7 @@ async function notes(page) {
 }
 const noteFolderRow = page => page.locator(`[data-nx-tree] [data-nx-folder="${U(1)}"] .ft-main, #noteRows [data-nx-folder="${U(1)}"] .ft-main, [data-nx-tree] .ft-row:has-text("가상 회의") .ft-main`).first();
 async function enterNoteFolder(page) {
-  const more = page.locator(`[data-nx-folder-more="${U(1)}"]:visible`).first();
-  await more.click();
+  await openNoteFolderMenu(page, U(1)); // 요청 3979: ⋯가 없는 넓은 화면은 줄 우클릭(C11)
   await page.locator('#noteDocMenu [data-nx-enter]').click();
   await page.waitForTimeout(400);
 }
@@ -132,7 +132,7 @@ export const SCREENS = [
   { name: '노트', open: notes, acts: {
     '폴더 누르기': async page => { await noteFolderRow(page).click(); await page.waitForTimeout(400); },
     '폴더 들어가기': enterNoteFolder,
-    '폴더 메뉴 열기': rowMenu(`[data-nx-folder-more="${U(1)}"]:visible`),
+    '폴더 메뉴 열기': async page => { await openNoteFolderMenu(page, U(1), { menu: false }); await page.waitForTimeout(300); },
     '줄 밀기 왼쪽': async page => { await enterNoteFolder(page); await swipeRow(page, noteRow(page), -180); },
     '줄 밀기 오른쪽': async page => { await enterNoteFolder(page); await swipeRow(page, noteRow(page), 180); },
   }, only: { '줄 밀기 왼쪽': PHONE_FRAME, '줄 밀기 오른쪽': PHONE_FRAME } },

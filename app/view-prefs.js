@@ -19,6 +19,7 @@
 // 빠진 색(terracotta·sand·mugwort·rose·mustard) 이름이 서버에 남아 있으면 parsePrefs가 그 칸만 버려 기본(ink, 먹)으로 보이고, 다른 칸을 저장할 때 다시 쓰지 않는다.
 import {PICK_TONE_IDS} from './pick-tone-model.mjs';
 import {noteOpenOk} from './note-open-model.mjs';
+import {gripsOffOk} from './ed-grips-model.mjs';
 // THEME-흙빛·탭색(사용자 2026-11-30): 고르는 창 차례 그대로. 뺀 이름(lavender·sky·mint·coral·lemon·red)은 parsePrefs가 버려 기본(먹)으로 보이고 다음 저장 때 서버 값이 바뀐다.
 export const THEMES = Object.freeze(['olive', 'khaki', 'army', 'beige', 'sage', 'mocha', 'navy', 'ink', 'teal']);
 export const DEFAULT_THEME = 'ink'; // S67-64: 기본 색은 먹(명진 2026-11-21)
@@ -179,6 +180,9 @@ export const NOTE_ZOOMS = Object.freeze([80, 90, 100, 110, 125, 150]);
 // S48-31 새 폰 폴더는 꺼진 채: phone_folders_known = 이미 본(보이는) 폰 폴더 경로의 지문(소문자 16진수 8자) 배열, 120개까지. 경로 원문은 담지 않는다.
 // migration 20261102213000. 뜻·계산은 phone-folders-model.mjs(phoneFolderKey·reconcilePhoneFolders). 적용 전에는 쓰기가 400이라 rejectable로 보내 그 칸만 되돌린다(알림 없음, 새 폴더는 지금처럼 켜진 채).
 export const PHONE_FOLDERS_KNOWN_MAX = 120;
+// PHOTO-빈폰폴더(요청 4195): phone_folders_new = 사진 화면에서 만든, 사진을 아직 넣지 않은 폰 폴더 경로('Pictures/여행/') 배열 1~20개 — 'DCIM/'·'Pictures/' 아래, 끝 '/', 제어문자 없음.
+// migration 20261212145000. 뜻·계산은 phone-folders-model.mjs(parsePhoneNew·phoneNewPrune). 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 기억한다(알림 없음).
+export const PHONE_FOLDERS_NEW_MAX = 20;
 // S49-4 FILES-칸폭: col_widths = 표 칸 폭(px) {화면: {칸: 40~800 숫자}}. 지금은 files(path·day·size·kind)뿐이고, 화면 이름·칸 이름은 소문자 영문·숫자·_ 1~20자.
 // split_ratio.files = [파일] 왼쪽 폴더 나무 | 오른쪽 목록 칸 비율. migration 20261103160000_profile_view_prefs_files_cols. 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 기억한다(알림 없음).
 export const COL_NAME_RE = /^[a-z][a-z0-9_]{0,19}$/;
@@ -188,7 +192,8 @@ const NOTE_BOARD_ID_RE = /^b[0-9a-z]{6,12}$/;
 // 보드 바탕색 이름(note-boards-model.mjs BOARD_BGS와 같음 — tests/note-board-bg.test.mjs가 둘과 DB 검사를 맞춘다).
 export const NOTE_BOARD_BGS = Object.freeze(['sand', 'sage', 'sky', 'lilac', 'peach', 'mint', 'rose', 'gray']);
 const noteBoardName = v => typeof v === 'string' && v.length > 0 && [...v].length <= 20 && !/[\p{Cc}]/u.test(v);
-export const KEYS = Object.freeze(['theme', 'nav_collapsed', 'calendar_view', 'home_quick_mode', 'note_folder', 'split_ratio', 'collect_hidden_on', 'report_view', 'menu_layout', 'home_cards', 'photo_cols', 'photo_cols_wide', 'diary_view', 'diary_onedrive', 'photo_view', 'quiet_weeks', 'note_view', 'note_boards', 'note_board', 'photo_hint', 'photo_sources', 'org_tab', 'tg_view', 'phone_folders_off', 'album_view', 'link_hidden_on', 'ed_more', 'phone_folders_known', 'now_tab', 'photo_sources_phone', 'photo_sources_pc', 'photo_level', 'col_widths', 'report_period', 'files_sources', 'files_dest_recent', 'files_two', 'note_sort', 'photo_zoom', 'org_order', 'report_calendar', 'news_tab', 'news_font', 'files_look', 'recent_folded', 'files_panes', 'box_shut', 'files_tree', 'files_pins', 'files_last', 'category_roles', 'org_row_order', 'library_two', 'biz_week_open', 'note_zoom', 'record_backup', 'home_off', 'drive_import_folder', 'files_sort', 'note_blocks', 'row_size', 'note_list_sort', 'note_cols', 'files_prev_shut', 'brief_sort', 'note_board_bg', 'share_folder', 'pick_tone', 'note_open', 'split_shut', 'rec_size', 'forget_shut']);
+export const KEYS = Object.freeze(['theme', 'nav_collapsed', 'calendar_view', 'home_quick_mode', 'note_folder', 'split_ratio', 'collect_hidden_on', 'report_view', 'menu_layout', 'home_cards', 'photo_cols', 'photo_cols_wide', 'diary_view', 'diary_onedrive', 'photo_view', 'quiet_weeks', 'note_view', 'note_boards', 'note_board', 'photo_hint', 'photo_sources', 'org_tab', 'tg_view', 'phone_folders_off', 'album_view', 'link_hidden_on', 'ed_more', 'phone_folders_known', 'now_tab', 'photo_sources_phone', 'photo_sources_pc', 'photo_level', 'col_widths', 'report_period', 'files_sources', 'files_dest_recent', 'files_two', 'note_sort', 'photo_zoom', 'org_order', 'report_calendar', 'news_tab', 'news_font', 'files_look', 'recent_folded', 'files_panes', 'box_shut', 'files_tree', 'files_pins', 'files_last', 'category_roles', 'org_row_order', 'library_two', 'biz_week_open', 'note_zoom', 'record_backup', 'home_off', 'drive_import_folder', 'files_sort', 'note_blocks', 'row_size', 'note_list_sort', 'note_cols', 'files_prev_shut', 'brief_sort', 'note_board_bg', 'share_folder', 'pick_tone', 'note_open', 'split_shut', 'rec_size', 'forget_shut', 'phone_folders_new', 'resurface', 'voice_dest', 'voice_auto', 'ed_grips_off', 'upcoming_done']);
+export const VOICE_DESTS_SAVED = Object.freeze(['note', 'work']); // voice_dest 서버 값(기본 하루 기록 'diary'는 저장하지 않는다, DB 검사와 같음)
 export const ID_RE = /^[a-z][a-z0-9_-]{0,29}$/;
 // S51-22 '최근' 상자 접기: recent_folded = 접은 화면 이름 배열(4개까지, 값은 아래 셋). migration 20261106233000. 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 접힌다(알림 없음).
 export const FORGET_GROUPS = Object.freeze(['work', 'family']); // 잊지 말기 두 묶음 이름(forget-list.js)
@@ -198,6 +203,16 @@ const idList = (value, max) => Array.isArray(value) && value.length <= max && va
 const FOLDER_RE = /^(all|none|f:[^\p{Cc}]{1,20})$/u;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DRIVE_FOLDER_RE = /^[A-Za-z0-9_-]{10,200}$/;
+const RESURFACE_KEY_RE = /^[0-9a-z]{8}$/;
+const resurfaceKeys = v => Array.isArray(v) && v.length >= 1 && v.length <= 30 && v.every(k => typeof k === 'string' && RESURFACE_KEY_RE.test(k));
+const resurfaceOk = v => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length >= 1 && Object.keys(v).every(k => k === 'seen' || k === 'skip')
+  && (!('skip' in v) || resurfaceKeys(v.skip))
+  && (!('seen' in v) || (!!v.seen && typeof v.seen === 'object' && !Array.isArray(v.seen) && Object.keys(v.seen).length >= 1 && Object.keys(v.seen).length <= 15
+    && Object.entries(v.seen).every(([day, keys]) => DATE_RE.test(day) && resurfaceKeys(keys))));
+// FW112(요청 4411 ④-a 뒤처리): 잊지 말기 '다가오는 것' [준비됨]·[알림 끄기] 표시 열쇠 '<d|o>:<일정 id 해시 8자>:<날짜>'(forget-upcoming-model.mjs, DB 검사와 같음).
+export const UPCOMING_DONE_MAX = 20;
+const UPCOMING_DONE_RE = /^[do]:[0-9a-z]{8}:\d{4}-\d{2}-\d{2}$/;
+const upcomingDoneOk = v => Array.isArray(v) && v.length >= 1 && v.length <= UPCOMING_DONE_MAX && v.every(k => typeof k === 'string' && UPCOMING_DONE_RE.test(k));
 const ratioOk = v => typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 1;
 
 // 칸 하나의 값이 맞는 모양인가(DB 검사와 같은 규칙).
@@ -266,6 +281,19 @@ export function validValue(key, value) {
     // 접어도 split_ratio(끌어 놓은 폭)는 그대로라 펼치면 그 폭으로 돌아온다. migration 20261202020000. 뜻은 split-resize.js 칸 접기.
     // V89-HM2 FORGET-두묶음: forget_shut = 잊지 말기 목록에서 접어 둔 묶음 이름 배열('work'·'family' 중, 겹침 없이 1~2개). 모든 기기 같음. migration 20261208160000.
     case 'forget_shut': return Array.isArray(value) && value.length >= 1 && value.length <= FORGET_GROUPS.length && new Set(value).size === value.length && value.every(v => FORGET_GROUPS.includes(v));
+    // READ-밑줄다시보기(요청 4214): resurface = 홈 '다시 볼 밑줄' 본 기록 {seen?: {날짜: [열쇠 8자 1~30개]}(날짜 1~15개), skip?: [열쇠 8자 1~30개]}(resurface-model.mjs).
+    // 열쇠는 밑줄·메모 id의 짧은 해시(글 내용 없음). 비면 칸을 지운다(null). migration 20261212170000. 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 기억한다.
+    case 'resurface': return resurfaceOk(value);
+    // REC-말로남기기(요청 4213): voice_dest = '말로 남기기' 창의 지난번 넣을 곳('note'|'work', 기본 하루 기록은 칸을 지움), voice_auto = '말하고 바로 넣기'(켜면 true, 끄면 칸을 지움).
+    // migration 20261212190000. 적용 전에는 쓰기가 400이라 rejectable로 이 칸만 되돌린다(이번 접속만 기억, 알림 없음).
+    case 'voice_dest': return VOICE_DESTS_SAVED.includes(value);
+    case 'voice_auto': return typeof value === 'boolean';
+    // EDGRIP2(요청 4326): ed_grips_off = 폰 노트 편집기 줄 손잡이를 끈 쪽 배열('left'·'right' 중 겹침 없이 1~2개, 없으면 양쪽 켬, ed-grips-model.mjs). 모든 기기 같음.
+    // migration 20261213110000. 둘 다 켬이면 칸을 지운다(null). 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 기억한다(ed-grips.js).
+    case 'ed_grips_off': return gripsOffOk(value);
+    // FW112(요청 4411 ④-a 뒤처리): upcoming_done = 잊지 말기 '다가오는 것'에서 [준비됨](d)·[알림 끄기](o)를 누른 일정 열쇠 배열(일정 id 해시 8자·날짜, 제목 없음, 1~20개).
+    // 지난 날짜는 화면이 새로 표시할 때 지우고, 비면 칸을 지운다(null). migration 20261214180000. 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 기억한다(forget-upcoming.js).
+    case 'upcoming_done': return upcomingDoneOk(value);
     case 'split_shut': return Array.isArray(value) && value.length >= 1 && value.length <= SPLIT_SCREENS.length && new Set(value).size === value.length && value.every(v => SPLIT_SCREENS.includes(v));
     case 'diary_onedrive':
     case 'ed_more': return typeof value === 'boolean';
@@ -289,6 +317,8 @@ export function validValue(key, value) {
     case 'photo_hint': return Number.isInteger(value) && value >= 0 && value <= 9;
     case 'phone_folders_off': return Array.isArray(value) && value.length <= PHONE_FOLDERS_OFF_MAX
       && value.every(v => typeof v === 'string' && v.length <= 255 && !/[\p{Cc}]/u.test(v));
+    case 'phone_folders_new': return Array.isArray(value) && value.length >= 1 && value.length <= PHONE_FOLDERS_NEW_MAX && new Set(value).size === value.length
+      && value.every(v => typeof v === 'string' && /^(DCIM|Pictures)\/[^\p{Cc}]{1,240}\/$/u.test(v));
     case 'phone_folders_known': return Array.isArray(value) && value.length <= PHONE_FOLDERS_KNOWN_MAX && value.every(v => typeof v === 'string' && /^[0-9a-f]{8}$/.test(v));
     case 'photo_level': return PHOTO_LEVELS.includes(value);
     case 'report_period': return !!value && typeof value === 'object' && !Array.isArray(value)
@@ -599,6 +629,8 @@ export function createViewPrefs({ runtime = () => globalThis.window?.KPTURuntime
     // S73-123 UI-칸접기: 적용 전에는 쓰기가 400이라 rejectable로 이번 접속만 접힌다(기기 저장 없음). 펼침은 그 이름을 빼고, 다 빠지면 칸을 지운다.
     getForgetShut: name => Array.isArray(prefs.forget_shut) && prefs.forget_shut.includes(name),
     setForgetShut: (name, on) => { const now = Array.isArray(prefs.forget_shut) ? prefs.forget_shut.filter(v => v !== name) : []; if (on) now.push(name); return set('forget_shut', now.length ? now : null, {rejectable: true}); },
+    getResurface: () => prefs.resurface ?? null,
+    setResurface: value => set('resurface', value || null, {rejectable: true}),
     getSplitShut: name => Array.isArray(prefs.split_shut) && prefs.split_shut.includes(name),
     setSplitShut: (name, on) => { const now = Array.isArray(prefs.split_shut) ? prefs.split_shut.filter(v => v !== name) : []; if (on) now.push(name); return set('split_shut', now.length ? now : null, {rejectable: true}); },
     getFilesPrevShut: () => prefs.files_prev_shut === true,

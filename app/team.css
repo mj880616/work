@@ -3,7 +3,6 @@
 body.kptu-workspace-shell .topbar{display:none!important}
 @media(max-width:760px){
   body.kptu-workspace-shell main{padding-top:8px}
-  #appView>.app-nav #sidebarLogoutBtn{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:40px;border:0;background:transparent;color:var(--kptu-muted);padding:9px 10px;border-radius:var(--kptu-radius-md);font-size:12.5px;font-weight:700;white-space:nowrap}
 }
 .app-nav::-webkit-scrollbar{display:none}
 .nav-btn{border:0;background:transparent;color:var(--kptu-muted);font-weight:700;padding:9px 12px;border-radius:var(--kptu-radius-md);white-space:nowrap}

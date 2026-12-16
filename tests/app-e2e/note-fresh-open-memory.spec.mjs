@@ -3,6 +3,7 @@ import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { treeEnter } from './helpers/tree-enter.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { openNoteFolderMenu } from './helpers/note-row-menu.mjs';
 
 // NOTE-바로보이기·펼침기억(2026-11-30 사용자 신고): 노트 [폴더] 보기
 // ① "새로고침 안 해도 방금 추가한 노트가 보였으면 함" — 오른쪽 칸에서 펼친 하위 폴더에 새 노트를 만들면 새로고침 없이 그 펼친 폴더 안에 새 줄,
@@ -62,7 +63,7 @@ test('PC 1280: 오른쪽 칸에서 펼친 하위 폴더에 새 노트를 만들�
   await subRow.locator('[data-nx-open]').first().click();
   await expect(pane(page).locator('[data-nx-note="n1"]')).toBeVisible();
   // 그 하위 폴더 ⋯ [새 노트] → 큰 창 저장.
-  await pane(page).locator(`[data-nx-folder-more="${B}"]`).first().click();
+  await openNoteFolderMenu(page, B, { root: '#noteRows' });
   await page.locator('#noteDocMenu [data-nx-new-note]').click();
   const win = page.locator('#edWindow');
   await expect(win).toBeVisible();

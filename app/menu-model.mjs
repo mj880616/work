@@ -71,12 +71,12 @@ export const ITEMS = Object.freeze([
   // V93-FT1(2026-12-09 사용자 결정 "자료요약 탭은 파일 메뉴 안에서 삭제", 요청 3879): 옛 [자료 요약] 하위 줄(노트 '자료 요약' 폴더로 가던 링크, 옛 브리핑 룸)은 없다.
   //   옛 주소 ?view=brief는 [파일] 화면(라우터 별칭). 노트의 '자료 요약' 폴더·요약 노트·서버 자료는 그대로다(노트 화면 폴더 목록·자료 ⋯ [요약 ›]로 들어간다).
   // V93-FT1 보강(2026-12-09 13:58 사용자 결정 "큰 메뉴랑 이름이 같아서 … '파일'은 '드라이브'로 바꿔서 넣어 / 파일 / * 드라이브 / * 업무자료"): [파일] 하위 줄은
-  //   [드라이브](라우터 files — 드라이브 파일 탐색 화면, 옛 하위 이름 '파일') · [업무 자료](library) 둘. 큰 메뉴 이름 '파일'은 그대로. firstSub라 칸을 누르면 첫 줄 [드라이브]
+  //   [드라이브](라우터 files — 드라이브 파일 탐색 화면, 옛 하위 이름 '파일') · [업무 자료](library) 둘. 큰 메뉴 이름 '파일'은 그대로. firstSub라 칸을 누르면 첫 줄 [업무 자료](FILETAB 순서 바꿈)
   //   (PC 왼쪽 메뉴는 [읽기]·[조직·사업]처럼 하위 줄에 머리와 같은 화면 줄, 폰 하단바 위 탭 줄도 이 두 줄 그대로). 사람이 고치는 이름 칸이 없는 글자라 서버 설정은 손대지 않는다.
   // subDock: 폰·폴드(~760px)에서 이 칸 하위 탭 줄의 자리 — 'bottom'이면 하단바 바로 위 가운데 전환 줄(menu-sub-tabs.js, V93-FT1 — [조직·사업] 큰 탭 V90-TB1과 같은 자리),
   //   그 화면 머리 줄의 같은 줄 단추([data-sub-tabs-line])는 앱 머리 줄 제목 오른쪽(V90-TB1 [목록|전체 표]와 같은 자리)으로 올라간다. 없으면 지금처럼 칸 맨 위(화면 머리 줄 맨 앞).
   {id: 'files', label: '파일', view: 'files', firstSub: true, group: ['files', 'library'], subDock: 'bottom', icon: ICON.files,
-    sub: Object.freeze([sub('files', '드라이브'), sub('library', '업무 자료')])}, // V93-FT1: 짧은 이름 '업무'는 없앴다(하단바 위 줄은 폭이 넉넉해 늘 긴 이름)
+    sub: Object.freeze([sub('library', '업무 자료'), sub('files', '드라이브')])}, // V93-FT1: 짧은 이름 '업무'는 없앴다(하단바 위 줄은 폭이 넉넉해 늘 긴 이름)
   // NOTE-게시 ③(명진 11/24 21:41 "별도 메뉴에서 공유 페이지 삭제"): [공유 페이지] 메뉴·화면은 없다. 공유는 노트 ⋯ [공유 링크 만들기]로 하고,
   // 옛 주소 ?view=pages는 라우터 별칭으로 노트를 연다. 저장된 메뉴 순서의 'pages'는 모르는 이름이라 버려진다. 표·데이터·받는 화면(share/)은 그대로.
   // NAV-조직사업합침(2026-11-28 사용자 결정 10:22~10:55): 옛 [조직 관리](team)·[사업 관리](meetings) 두 메뉴를 [조직·사업] 하나로 합쳤다.
@@ -90,7 +90,7 @@ export const ITEMS = Object.freeze([
   {id: 'team', label: '조직·사업', view: 'team', firstSub: true, ownTabs: true, group: ['team', 'meetings', 'projects', 'weekly'], icon: ICON.team,
     sub: Object.freeze([sub('team', '조직 관리', null, '조직', 'tab'), sub('meetings', '사업 관리', null, '사업', 'tab'), sub('weekly', '주간 보고', null, null, 'tab')])},
   // S71-61 HWP-노트안으로(2026-11-26 사용자 결정 "노트 안에서만 열게 하자"): [HWP 편집]은 메뉴 항목이 아니다(PC 왼쪽 메뉴·폰 하단바·[메뉴] 창·메뉴 수정 어디에도 없음).
-  // 노트 화면 ⋯ [HWP 편집]·노트 ⋯ [이 노트를 HWP로]와 업무 자료·파일의 한글 [편집]으로만 연다. 화면·주소 ?view=hwp는 그대로다.
+  // 노트 화면 ⋯ [HWP 편집]과 업무 자료·파일의 한글 [편집]으로만 연다. 화면·주소 ?view=hwp는 그대로다.
   // 저장된 메뉴 순서의 'hwp'는 모르는 이름이라 버려진다(normalizeLayout — 저장값은 손대지 않음).
   // MULTI-처음쓰는사람 ④·LEDGER-화면에서빼기(2026-11-25): [원장] 메뉴·화면은 없다(옛 주소는 홈). 저장된 메뉴 순서의 'ledger'는 모르는 이름이라 버려진다.
   {id: 'photos', label: '사진', view: 'photos', icon: 'M3 6h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9.5h.01'}
@@ -348,16 +348,14 @@ export function pcMoveFor(layout, id, slot) {
 }
 // 폰 하단바에서 이 화면이 어느 칸의 것인가. 칸 이름은 항목 id. 하단바에 없는 화면은 null([메뉴] 칸이 지금 화면).
 export const barItemForView = (layout, view, noteMode = false) => barItemIn(normalizeLayout(layout).bar, view, noteMode);
-// FBB1 펼친폴드하단바(요청 3951번): 펼친 폴드(screen-width.mjs WIDE_BAR_QUERY)의 폰 하단바는 저장된 하단바 칸 + 그 다음 WIDE_BAR_EXTRA개다.
-// '그 다음'은 메뉴 수정의 사용자 순서(위 메뉴 → 아래 붙는 메뉴, 숨긴 메뉴 제외) 그대로이고, 저장 칸은 새로 만들지 않는다(bar·BAR_MAX 그대로).
-// 하단바로 올라간 칸은 [메뉴] 창 목록에서 빠진다(같은 메뉴가 두 번 보이지 않게). layout은 화면에 그리는 순서(withFeatures 결과)를 그대로 받는다.
-// fromRest·fromTail: 위 메뉴·아래 칸 맨 앞에서 하단바로 올라간 개수([메뉴] 창 끌기의 자리 번호를 저장 순서 자리로 바꿀 때 쓴다).
-export const WIDE_BAR_EXTRA = 2;
-export function phoneSplit(layout, wide = false) {
+// MENU-폰막대(요청 4123번, 2026-12-11 사용자 "폰화면 메뉴를 폴드 펼침 처럼 바꿔줘 파일 읽기도 저기 아래 넣어주고"): 폰 하단바(접은 폰·펼친 폴드, ~760px)는
+// 숨긴 메뉴를 뺀 모든 메뉴다 — 순서는 메뉴 수정의 사용자 순서(하단바 칸 → 위 메뉴 → 아래 붙는 메뉴, PC 왼쪽 메뉴와 같은 순서) 그대로.
+// 옛 FBB1(펼친 폴드만 +2칸)을 이 규칙이 대신한다. 저장 칸은 새로 만들지 않는다(bar·BAR_MAX 그대로 — 서버 검사 bar ≤ 6을 건드리지 않음).
+// 그래서 [메뉴] 창에는 메뉴 줄이 없다(계정 줄만, FBB2가 빈 묶음을 DOM에서 뺀다). wide는 옛 호출과 맞추려 받기만 한다(폭에 따라 달라지지 않음).
+// fromRest·fromTail: 위 메뉴·아래 칸에서 하단바로 올라간 개수(전부).
+export function phoneSplit(layout, wide = false) { // eslint-disable-line no-unused-vars
   const bar = [...(layout?.bar || [])], rest = [...(layout?.rest || [])], tail = [...(layout?.tail || [])];
-  if (!wide) return {bar, rest, tail, fromRest: 0, fromTail: 0};
-  const fromRest = Math.min(WIDE_BAR_EXTRA, rest.length), fromTail = Math.min(WIDE_BAR_EXTRA - fromRest, tail.length);
-  return {bar: [...bar, ...rest.slice(0, fromRest), ...tail.slice(0, fromTail)], rest: rest.slice(fromRest), tail: tail.slice(fromTail), fromRest, fromTail};
+  return {bar: [...bar, ...rest, ...tail], rest: [], tail: [], fromRest: rest.length, fromTail: tail.length};
 }
 // 하단바 칸 목록(그려진 그대로, 펼친 폴드면 +2 포함)에서 이 화면이 어느 칸의 것인가.
 export function barItemIn(bar, view, noteMode = false) {

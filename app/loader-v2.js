@@ -144,6 +144,20 @@
   // S67-62: 같은 때 서버 기능 목록(app_my_features, GET 읽기)도 한 번 읽는다 — 바탕 낱말 묶음(운영자 허용 표 'nojo_words' 등,
   // app/brand/custom-words-model.mjs)을 첫 그리기 전에 알기 위해. 둘은 따로 실패한다(못 읽으면 그쪽만 없음). 값: {custom_words, features}.
   // 이 답은 my-features.js가 같은 사람의 첫 물음에 그대로 쓴다(window.__KPTU_BOOT_FEATURES__, 같은 주소를 두 번 묻지 않음).
+  // SPEED117(요청 4488): 소속이 확인되면(위 소속 확인 — 소속 없는 사람에게는 아무것도 더 묻지 않는다) 잠금 설정 읽기(내 것만 — 잠금 화면이 떠 있어도
+  // 허락된 읽기)를 바로 시작한다. 아래 첫 화면 잠금 확인이 이 결과를 쓴다. 홈 오늘 [하루]로 시작하고 앱 전체가 잠기지 않았으면 구글 일정·할 일 읽기를
+  // 바로 보내 둔다(home-first-reads.mjs 한 곳의 주소). 전에는 홈 프로그램을 받고 실행한 뒤에야 물어, 구글 지연(약 1초)이 화면이 보인 뒤에 그대로 더해졌다.
+  // 업무일지가 같은 주소를 처음 물을 때 이 결과를 받아 쓰고(KPTURuntime.prefetch — 메모리만), 그리는 것은 지금처럼 작업공간·잠금 확인 뒤 업무일지가 한다.
+  // 앱 전체 잠금이 켜져 있거나 잠금 설정을 못 읽었으면 보내지 않는다(잠긴 동안 자료를 받지 않는다 — app-lock-whole 시험). 기다리지 않는다.
+  const earlyLock=Promise.resolve(window.__KPTU_BOOT_MEMBERSHIP_PROMISE__).then(member=>member?.ok&&Array.isArray(member.rows)&&member.rows.length===1
+    ?import('./feature-lock.js').then(m=>{void m.ready();return m}):null).catch(()=>null);
+  Promise.all([earlyLock,import('./home-first-reads.mjs')]).then(async([lock,reads])=>{
+    const paths=reads.homeFirstReadPaths(location.search);
+    if(!lock||!paths.length)return;
+    await lock.ready();
+    if(lock.appLocked())return;
+    for(const path of paths)window.KPTURuntime.prefetch?.(path);
+  }).catch(err=>console.warn('home first reads',err?.name||'Error'));
   const BOOT_WORDS_MS=15000; // 소속 확인과 같은 기다림(runtime-client.js 기본 15초)
   window.__KPTU_CUSTOM_WORDS__=bootUserId&&window.__KPTU_BOOT_MEMBERSHIP_PROMISE__?Promise.race([
     window.__KPTU_BOOT_MEMBERSHIP_PROMISE__.then(member=>member?.ok&&Array.isArray(member.rows)&&member.rows.length===1&&member.rows[0]?.role==='owner'
@@ -204,7 +218,8 @@
     // ORG-사본자동갱신: 저장 뒤 Drive 읽기용 사본 자동 갱신(화면 표시 없음).
     import('./drive-summary.js').catch(err=>console.warn('drive summary refresh load failed',err?.name||'Error')),
     // S69-08: 잠금 설정 읽기를 보기 설정과 함께 시작한다(아래 앱 잠금 확인이 기다리는 시간을 줄임). 기다리지는 않는다.
-    import('./feature-lock.js').then(m=>{void m.refresh()})
+    // SPEED117: 위에서 소속 확인 직후 시작한 잠금 설정 읽기를 그대로 쓴다(다 읽었으면 다시 읽지 않음, 못 읽었으면 다시 읽음).
+    earlyLock.then(m=>m||import('./feature-lock.js')).then(m=>{void m.ready()})
   ]);
   const savedTheme=viewPrefs?.get('theme');
   if(savedTheme){document.documentElement.setAttribute('data-theme',savedTheme);window.dispatchEvent(new CustomEvent('kptu:theme-applied'))}
@@ -338,7 +353,6 @@
   // PERF-첫로딩 ③(S61-32): 원장 사본 갱신·자동 기록·겹침 알림은 화면 없는 뒤 기능이라 첫 화면을 드러낸 뒤에 부른다(전에는 첫 화면 프로그램보다
   // 먼저 받기 시작해 느린 폰에서 첫 화면 파일과 같은 연결을 다퉜다). 하는 일·서로의 순서는 그대로다.
   // 원장 Drive 사본 자동 갱신(원장이 바뀌면 10분 묶어 한 번, 열 때 하루 넘었으면 한 번, LEDGER-자동기록). 기다리지 않는다.
-  import('./ledger-export.js').catch(err=>console.warn('ledger export load failed',err?.name||'Error'));
   // LEDGER-자동기록 3단계: 저장 뒤 원장 자동 기록 호출(몇 분 묶어 한 번, 화면 표시 없음). 기다리지 않는다.
   import('./ledger-auto.js').catch(err=>console.warn('ledger auto load failed',err?.name||'Error'));
   // S70-76 LIB-드라이브늘같게: 앱 어디서든 자료실 폴더·자료 연결을 바꾸면 그 자리에서 서버에 '드라이브도 같게'(workspace-drive drive-mirror auto). 기다리지 않는다.

@@ -84,7 +84,7 @@ test('folder path: trail from the top, loops and broken parents stop', () => {
 
 test('the library and the note screen draw the path with the shared part and one style', () => {
   const lib = readFileSync('app/library-upload.js', 'utf8'), notes = readFileSync('app/basket-notes.js', 'utf8');
-  assert.match(lib, /folderPathHtml\(\{rootLabel:'업무 자료',trail:folderTrail\(luFolders_,luInFolder\),attr:'data-lu-path'/);
+  assert.match(lib, /folderPathHtml\(\{rootLabel:'업무 자료',trail:[^\n]*?(?:trail\.slice\(0,-1\):trail|folderTrail\(luFolders_,luInFolder\)),(?:linkAll:[^,]*,)?attr:'data-lu-path'/);
   assert.match(notes, /folderPathHtml\(\{rootLabel:'노트', trail:path, attr:'data-nx-at'/);
   assert.match(readFileSync('app/base-ui.css', 'utf8'), /\.fp-path\{display:flex/);
   assert.doesNotMatch(readFileSync('app/library-upload.css', 'utf8'), /\.lu-path/);

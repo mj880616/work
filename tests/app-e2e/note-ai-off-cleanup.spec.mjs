@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
+import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
 
 // NOTE-AI제외정리(11/10 17:41 명진 결정 A): 노트 ⋯에 [AI에 보내지 않기]·[AI 제외 풀기]가 없고, 비밀번호·키 모양 글이 든 노트도
 // 목록 제목·앞 줄이 원래 글 그대로 보인다('비밀 메모' 가림 없음). 옛 표시(metadata.ai_off)가 있는 노트도 같다. 가림은 서버가 AI로 보낼 때만.
@@ -42,10 +43,7 @@ for (const width of [412, 1280]) {
     await expect(list.filter({ hasText: '서버 접속 메모' })).toHaveCount(1);
     await expect(page.locator('[data-note-row]', { hasText: '비밀 메모' })).toHaveCount(0);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/note-list-${width}.png` });
-    const more = page.locator('[data-note-row-more="n-old"]');
-    if (width >= 761) await page.locator('[data-note-row="n-old"]').hover();
-    await expect(more).toBeVisible();
-    if (width < 761) await more.tap(); else await more.click();
+    await openNoteRowMenu(page, 'n-old', { width });
     const menu = page.locator('#noteDocMenu');
     await expect(menu).toBeVisible();
     await expect(menu.locator('button')).not.toContainText(['AI에 보내지 않기']);

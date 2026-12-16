@@ -138,7 +138,7 @@ CLI로 설정할 경우, **별도 승인 뒤에만** 저장소 루트에서 `gh 
 | `authz-security-check.yml` | PR, push *, 수동 | `supabase/**`, `tests/security/**`, `tests/auth-handoff/**`, 자신 |
 | `browser-storage-audit.yml` | PR, push main, 수동 | `**/*.html`, `**/*.js`, `**/*.mjs`, `**/*.ts`, `**/*.tsx`, `**/*.jsx`, 자신 |
 | `build-android-app.yml` | PR, push *, 수동 | `android-app/**`, `app/app-icon.svg`, 자신 |
-| `build-windows-app.yml` | 수동 | 없음 |
+| `build-windows-app.yml` | (지움(12/11, 공개 저장소 청소)) | 없음 |
 | `bump-rail-1007-controls-v2.yml` | push *, 수동 | 자신 |
 | `bump-rail-1007-controls-v3.yml` | push *, 수동 | 자신 |
 | `cloudflare-worker-deploy.yml` | push main, 수동 | `cloudflare/**`, 자신 |

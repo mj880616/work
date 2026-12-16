@@ -1,8 +1,8 @@
 # 주요 화면 기준 사진 (DESIGN-검증하네스 ③)
 
-화면 시험 대부분은 동작만 확인해서, 한 화면(공용 CSS·공용 부품)을 고칠 때 다른 화면이 틀어져도 잡지 못했다. 이 시험은 주요 화면 20개를 PC 1280px·폰 412px에서 사진으로 찍고, 저장소에 넣어 둔 기준 사진과 한 점씩 비교한다.
+화면 시험 대부분은 동작만 확인해서, 한 화면(공용 CSS·공용 부품)을 고칠 때 다른 화면이 틀어져도 잡지 못했다. 이 시험은 주요 화면 21개를 PC 1280px·폰 412px에서 사진으로 찍고, 저장소에 넣어 둔 기준 사진과 한 점씩 비교한다.
 
-- 시험: `tests/app-e2e/visual-baseline.spec.mjs` (화면 20개 × 2폭 = 40개)
+- 시험: `tests/app-e2e/visual-baseline.spec.mjs` (화면 21개 × 2폭 = 42개)
 - 기준 사진: `tests/app-e2e/visual-baseline.spec.mjs-snapshots/<화면>-<pc|phone>-chromium-linux.png`
 - 갱신 도우미(`scripts/ops/visual-baseline-update.mjs`)는 폴드 펼침 폭 사진 이름 `<화면>-fold`(712px, 갱신 이름 `<화면>:fold`)도 받는다. 폴드 폭 화면은 도우미가 main에 들어간 뒤 따로 더한다(workflow가 main의 도우미로 이름을 검사하기 때문).
 - 도는 곳: `App browser E2E check`(app-e2e-check.yml). 전체 시험(main push·매일·공용 부품 PR)에는 늘 들어가고, PR에서는 화면 CSS(`app/*.css`)나 기준 사진·이 시험을 고쳤을 때 함께 고른다(`scripts/ci/e2e-select.mjs`).
@@ -43,8 +43,10 @@
 | calls | 통화 | 운영자 메뉴(서버 허용) 화면 틀 |
 | telegram | 텔레그램 소식 | 14건, 날짜 칩 줄 |
 | arsenal | 아스날 | 긴 목록·경기 카드 글자 밀도 |
-| profile | 내 프로필(설정) | 21건, 설정 줄 모양 |
+| profile | 내 프로필 | 21건, 설정 줄 모양 |
+| settings | 설정(전체 화면 줄 목록) | UIU3(요청 3638 ① B): 계정 메뉴에서 옮긴 설정 줄 — 화면 색·메뉴 수정·업데이트 소식·의견 보내기·앱 정보 |
 | menu-edit | 메뉴 수정 창 | 메뉴 관련 80건, 하단바·위 메뉴 한 목록 |
+| habit | 홈 › 습관 시트 카드 목록 | HABITAPPLY(12/15 확정 시안 '이 화면 그대로'): 모양별 카드 6개(식사 표·음주/근력 달력·달리기 막대·걸음·독서). 시안과 같은 가짜 자료, 시계 2026-12-15 |
 
 ## 기준 사진 갱신 (의도한 디자인 변경)
 
@@ -55,7 +57,7 @@
    - 입력 `pr`: PR 번호(필수). `names`: 갱신할 사진 이름 목록(예: `home:phone,note:phone,library:pc`). 비우면 그 PR에서 기준과 다른 사진(과 없던 사진)만 갱신한다.
    - 하는 일: 같은 저장소의 열린 PR인지·기본 브랜치가 아닌지 확인 → PR head SHA를 고정해 CI와 같은 러너·같은 설치 action(`setup-playwright`, Playwright 1.55.0)으로 찍기(`--update-snapshots=changed`) → 바뀐 파일이 기준 사진 PNG뿐인지 확인 → `기준 사진 갱신: <이름들> (workflow 실행 #번호)`로 PR 브랜치에 커밋(github-actions noreply, 강제 push 없음, 찍는 사이 PR에 새 커밋이 오면 멈춤) → 실행 요약에 바뀐 사진과 크기 차이 표.
    - 이 커밋은 GitHub 규칙상 PR 검사를 저절로 다시 시작하지 않는다. workflow가 그 브랜치에서 `App browser E2E check`를 다시 시작하고, 나머지 PR 검사는 다음 push나 초안 전환 때 돈다.
-   - 예비 방법(workflow를 못 쓸 때, 실패 실행의 artifact를 받을 수 있는 PC에서만): `rm -rf /tmp/vd && gh run download <run-id> -R mj880616/work -p 'visual-diff-*' -D /tmp/vd && cp /tmp/vd/*/visual-update/*.png tests/app-e2e/visual-baseline.spec.mjs-snapshots/` 뒤 같은 PR에 커밋.
+   - 예비 방법(workflow를 못 쓸 때, 실패 실행의 artifact를 받을 수 있는 PC에서만): `rm -rf /tmp/vd && gh run download <run-id> -R workonplus/work -p 'visual-diff-*' -D /tmp/vd && cp /tmp/vd/*/visual-update/*.png tests/app-e2e/visual-baseline.spec.mjs-snapshots/` 뒤 같은 PR에 커밋.
 
 3. 검증 세션이 PR 본문 판정 칸에 전후 사진(`expected`·`actual`)을 붙인다.
 

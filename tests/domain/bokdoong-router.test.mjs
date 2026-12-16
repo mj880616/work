@@ -55,7 +55,7 @@ test('portal favicon requests serve the correct PNG and ICO assets with image MI
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('Content-Type'), type);
     assert.equal(calls.length, 1);
-    assert.equal(calls[0].url, `https://mj880616.github.io/work/personal/portal${path}?v=20260920`);
+    assert.equal(calls[0].url, `https://workonplus.github.io/work/personal/portal${path}?v=20260920`);
   }
 });
 
@@ -80,9 +80,9 @@ test('service roots stay on their vanity hosts and retain deployed base paths', 
 
 test('only the selected GitHub Pages trees are proxied', async () => {
   const cases = [
-    ['https://share.workonplus.com/work/share/share.css?v=1', 'https://mj880616.github.io/work/share/share.css?v=1'],
-    ['https://workonplus.com/work/app/sw.js?v=2', 'https://mj880616.github.io/work/app/sw.js?v=2'],
-    ['https://work.bokdoong.com/work/about/index.html', 'https://mj880616.github.io/work/about/index.html']
+    ['https://share.workonplus.com/work/share/share.css?v=1', 'https://workonplus.github.io/work/share/share.css?v=1'],
+    ['https://workonplus.com/work/app/sw.js?v=2', 'https://workonplus.github.io/work/app/sw.js?v=2'],
+    ['https://work.bokdoong.com/work/about/index.html', 'https://workonplus.github.io/work/about/index.html']
   ];
   for (const [vanity, origin] of cases) {
     const { response, calls } = await request(vanity);
@@ -114,7 +114,7 @@ test('unversioned proxied pages and assets bypass Cloudflare cache and revalidat
 });
 
 
-const MANIFEST = 'https://mj880616.github.io/work/app/asset-manifest.json';
+const MANIFEST = 'https://workonplus.github.io/work/app/asset-manifest.json';
 const sha256 = text => createHash('sha256').update(text).digest('hex');
 
 // Router with a synthetic GitHub Pages (asset bytes + manifest) and a synthetic edge cache.
@@ -287,7 +287,7 @@ test('conditional and range requests retain HTTP semantics while revalidating', 
 test('workonplus.com keeps authenticated app assets; desk still sends public pages to work origin', async () => {
   const app = await request('https://workonplus.com/work/app/auth-service.js');
   assert.equal(app.response.status, 200);
-  assert.equal(app.calls[0].url, 'https://mj880616.github.io/work/app/auth-service.js');
+  assert.equal(app.calls[0].url, 'https://workonplus.github.io/work/app/auth-service.js');
 
   const appWithoutSlash = await request('https://workonplus.com/work/app');
   assert.equal(appWithoutSlash.response.headers.get('Location'), 'https://workonplus.com/work/app/');
@@ -302,7 +302,7 @@ test('workonplus.com keeps authenticated app assets; desk still sends public pag
 test('upstream directory redirects keep the requested hostname', async () => {
   const upstream = new Response(null, {
     status: 301,
-    headers: { Location: 'https://mj880616.github.io/work/about/' }
+    headers: { Location: 'https://workonplus.github.io/work/about/' }
   });
   const { response } = await request('https://work.bokdoong.com/work/about', { upstream });
   assert.equal(response.status, 301);
@@ -402,11 +402,11 @@ test('desk HTML and the version check skip the GitHub Pages copy with a 15-secon
   const start = 1_800_000_000_000; // a multiple of 15 seconds
   const bucket = start / 15000;
   for (const [url, origin] of [
-    ['https://workonplus.com/work/app/', `https://mj880616.github.io/work/app/?__fresh=${bucket}`],
+    ['https://workonplus.com/work/app/', `https://workonplus.github.io/work/app/?__fresh=${bucket}`],
     // app/version-notice.js fetches ./index.html next to app.js.
-    ['https://workonplus.com/work/app/index.html', `https://mj880616.github.io/work/app/index.html?__fresh=${bucket}`],
-    ['https://workonplus.com/work/app/login/', `https://mj880616.github.io/work/app/login/?__fresh=${bucket}`],
-    ['https://workonplus.com/work/app/?route=calendar', `https://mj880616.github.io/work/app/?route=calendar&__fresh=${bucket}`]
+    ['https://workonplus.com/work/app/index.html', `https://workonplus.github.io/work/app/index.html?__fresh=${bucket}`],
+    ['https://workonplus.com/work/app/login/', `https://workonplus.github.io/work/app/login/?__fresh=${bucket}`],
+    ['https://workonplus.com/work/app/?route=calendar', `https://workonplus.github.io/work/app/?route=calendar&__fresh=${bucket}`]
   ]) {
     const { response, calls } = await atTime(start, url, { upstream: deskPage() });
     assert.equal(calls.length, 1, url);
@@ -419,21 +419,21 @@ test('desk HTML and the version check skip the GitHub Pages copy with a 15-secon
 
   const url = 'https://workonplus.com/work/app/index.html';
   const sameWindow = await atTime(start + 14999, url, { upstream: deskPage() });
-  assert.equal(sameWindow.calls[0].url, `https://mj880616.github.io/work/app/index.html?__fresh=${bucket}`);
+  assert.equal(sameWindow.calls[0].url, `https://workonplus.github.io/work/app/index.html?__fresh=${bucket}`);
   const nextWindow = await atTime(start + 15000, url, { upstream: deskPage() });
-  assert.equal(nextWindow.calls[0].url, `https://mj880616.github.io/work/app/index.html?__fresh=${bucket + 1}`);
+  assert.equal(nextWindow.calls[0].url, `https://workonplus.github.io/work/app/index.html?__fresh=${bucket + 1}`);
 });
 
 test('assets, share/about pages and the favicon are forwarded without the freshness value', async () => {
   for (const [url, origin] of [
-    ['https://workonplus.com/work/app/app.js?v=abc', 'https://mj880616.github.io/work/app/app.js?v=abc'],
-    ['https://workonplus.com/work/app/project-system-v3.css?v=29', 'https://mj880616.github.io/work/app/project-system-v3.css?v=29'],
-    ['https://workonplus.com/work/app/sw.js', 'https://mj880616.github.io/work/app/sw.js'],
-    ['https://workonplus.com/work/app/auth-service.js', 'https://mj880616.github.io/work/app/auth-service.js'],
-    ['https://workonplus.com/work/app/?v=58', 'https://mj880616.github.io/work/app/?v=58'],
-    ['https://share.workonplus.com/work/share/', 'https://mj880616.github.io/work/share/'],
-    ['https://work.bokdoong.com/work/about/index.html', 'https://mj880616.github.io/work/about/index.html'],
-    ['https://bokdoong.com/favicon.png', 'https://mj880616.github.io/work/personal/portal/favicon.png']
+    ['https://workonplus.com/work/app/app.js?v=abc', 'https://workonplus.github.io/work/app/app.js?v=abc'],
+    ['https://workonplus.com/work/app/project-system-v3.css?v=29', 'https://workonplus.github.io/work/app/project-system-v3.css?v=29'],
+    ['https://workonplus.com/work/app/sw.js', 'https://workonplus.github.io/work/app/sw.js'],
+    ['https://workonplus.com/work/app/auth-service.js', 'https://workonplus.github.io/work/app/auth-service.js'],
+    ['https://workonplus.com/work/app/?v=58', 'https://workonplus.github.io/work/app/?v=58'],
+    ['https://share.workonplus.com/work/share/', 'https://workonplus.github.io/work/share/'],
+    ['https://work.bokdoong.com/work/about/index.html', 'https://workonplus.github.io/work/about/index.html'],
+    ['https://bokdoong.com/favicon.png', 'https://workonplus.github.io/work/personal/portal/favicon.png']
   ]) {
     const { calls } = await request(url);
     assert.equal(calls[0].url, origin, url);
@@ -454,7 +454,7 @@ test('the freshness value never leaks into redirects shown to the visitor', asyn
   const start = 1_800_000_000_000;
   const upstream = new Response(null, {
     status: 301,
-    headers: { Location: `https://mj880616.github.io/work/app/login/?__fresh=${start / 15000}` }
+    headers: { Location: `https://workonplus.github.io/work/app/login/?__fresh=${start / 15000}` }
   });
   const { response, calls } = await atTime(start, 'https://workonplus.com/work/app/index.html', { upstream });
   assert.match(calls[0].url, /__fresh=/);
@@ -539,7 +539,7 @@ test('a preview bot opening a valid ?t= share link gets the page title only, esc
   assert.deepEqual(JSON.parse(reads[0].body), { token: SHARE_TOKEN, preview: true });
   assert.deepEqual(reads[0].headers.sort(), ['content-type', 'x-region']);
   assert.equal(pages.length, 1);
-  assert.equal(pages[0].url, 'https://mj880616.github.io/work/share/');
+  assert.equal(pages[0].url, 'https://workonplus.github.io/work/share/');
   assert.equal(pages[0].headers.get('Cookie'), null);
   assert.deepEqual(logged, []);
 });
@@ -597,7 +597,7 @@ test('people opening a share link get the static page without any lookup, and th
     assert.equal(response.status, 200);
     assert.equal(text, SHARE_HTML);
     assert.equal(reads.length, 0);
-    assert.equal(pages[0].url, 'https://mj880616.github.io/work/share/');
+    assert.equal(pages[0].url, 'https://workonplus.github.io/work/share/');
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
   }
   // Old #t= links: the browser sends no token at all; unchanged behaviour and caching.
@@ -619,7 +619,7 @@ test('bots get the shared card without a lookup for malformed values, other path
   ]) {
     const { reads, pages } = await shareRequest(url);
     assert.equal(reads.length, 0, url);
-    if (new URL(url).pathname === '/work/share/') assert.equal(pages[0].url, 'https://mj880616.github.io/work/share/', url);
+    if (new URL(url).pathname === '/work/share/') assert.equal(pages[0].url, 'https://workonplus.github.io/work/share/', url);
   }
   const head = await shareRequest(`https://share.workonplus.com/work/share/?t=${SHARE_TOKEN}`, { method: 'HEAD' });
   assert.equal(head.reads.length, 0);
@@ -650,8 +650,8 @@ test('Workers Logs are off so request URLs carrying link values are not stored',
 // DOMAIN-주소이전 ①-E5·D1, S68-01: the Web2 serving rules (now checked on workonplus.com, the address in use).
 test('workonplus.com serves Web2 under /work/app/ without forwarding credentials', async () => {
   for (const [url, origin] of [
-    ['https://workonplus.com/work/app/auth-service.js', 'https://mj880616.github.io/work/app/auth-service.js'],
-    ['https://workonplus.com/work/app/sw.js', 'https://mj880616.github.io/work/app/sw.js'],
+    ['https://workonplus.com/work/app/auth-service.js', 'https://workonplus.github.io/work/app/auth-service.js'],
+    ['https://workonplus.com/work/app/sw.js', 'https://workonplus.github.io/work/app/sw.js'],
     ['https://workonplus.com/work/app/onedrive-return.html', null],
     ['https://workonplus.com/work/app/login/confirmed.html', null]
   ]) {
@@ -659,7 +659,7 @@ test('workonplus.com serves Web2 under /work/app/ without forwarding credentials
     assert.equal(response.status, 200, url);
     assert.equal(calls.length, 1, url);
     if (origin) assert.equal(calls[0].url, origin, url);
-    assert.ok(calls[0].url.startsWith('https://mj880616.github.io/work/app/'), url);
+    assert.ok(calls[0].url.startsWith('https://workonplus.github.io/work/app/'), url);
     assert.equal(calls[0].headers.get('Cookie'), null, url);
     assert.equal(calls[0].headers.get('Authorization'), null, url);
   }
@@ -683,9 +683,9 @@ test('Web2 HTML gets the 15-second freshness value and keeps no-cache', async ()
   const start = 1_800_000_000_000;
   const bucket = start / 15000;
   for (const [url, origin] of [
-    ['https://workonplus.com/work/app/', `https://mj880616.github.io/work/app/?__fresh=${bucket}`],
-    ['https://workonplus.com/work/app/index.html', `https://mj880616.github.io/work/app/index.html?__fresh=${bucket}`],
-    ['https://workonplus.com/work/app/?view=calendar', `https://mj880616.github.io/work/app/?view=calendar&__fresh=${bucket}`]
+    ['https://workonplus.com/work/app/', `https://workonplus.github.io/work/app/?__fresh=${bucket}`],
+    ['https://workonplus.com/work/app/index.html', `https://workonplus.github.io/work/app/index.html?__fresh=${bucket}`],
+    ['https://workonplus.com/work/app/?view=calendar', `https://workonplus.github.io/work/app/?view=calendar&__fresh=${bucket}`]
   ]) {
     const { response, calls } = await atTime(start, url, { upstream: deskPage() });
     assert.equal(calls[0].url, origin, url);
@@ -694,7 +694,7 @@ test('Web2 HTML gets the 15-second freshness value and keeps no-cache', async ()
   }
   // The favicon is not Web2 HTML: no freshness value.
   const icon = await atTime(start, 'https://bokdoong.com/favicon.ico', { upstream: deskPage() });
-  assert.equal(icon.calls[0].url, 'https://mj880616.github.io/work/personal/portal/favicon.ico');
+  assert.equal(icon.calls[0].url, 'https://workonplus.github.io/work/personal/portal/favicon.ico');
 });
 
 test('Web2 versioned assets are immutable only when bytes match the manifest', async () => {
@@ -744,7 +744,7 @@ test('Web2 upstream redirects stay on the visited host without the freshness val
   const start = 1_800_000_000_000;
   const upstream = new Response(null, {
     status: 301,
-    headers: { Location: `https://mj880616.github.io/work/app/login/?__fresh=${start / 15000}` }
+    headers: { Location: `https://workonplus.github.io/work/app/login/?__fresh=${start / 15000}` }
   });
   const { response } = await atTime(start, 'https://workonplus.com/work/app/index.html', { upstream });
   assert.equal(response.headers.get('Location'), 'https://workonplus.com/work/app/login/');
@@ -810,7 +810,7 @@ test('work /work/app/** goes to bokdoong.com; Web1 is closed and the share page 
   assert.equal(workRoot.response.headers.get('Location'), 'https://work.bokdoong.com/work/');
   const share = await request('https://share.workonplus.com/work/share/');
   assert.equal(share.response.status, 200);
-  assert.equal(share.calls[0].url, 'https://mj880616.github.io/work/share/');
+  assert.equal(share.calls[0].url, 'https://workonplus.github.io/work/share/');
 });
 
 // WEB1-페이지삭제 D1 (docs/design/web1-removal-plan.md 0절 4번): Web1 on work.bokdoong.com shows one line, 410, no-index,
@@ -853,7 +853,7 @@ test('the kept work paths still reach GitHub Pages after Web1 is closed', async 
     const { response, calls } = await request(`https://work.bokdoong.com${path}`);
     assert.equal(response.status, 200, path);
     assert.equal(calls.length, 1, path);
-    assert.equal(calls[0].url, `https://mj880616.github.io${path}`, path);
+    assert.equal(calls[0].url, `https://workonplus.github.io${path}`, path);
   }
   // BLOG 주소 ②: the share page itself moved to share.workonplus.com (301, nothing fetched on the old host).
   for (const path of ['/work/share/', '/work/share/share.css', '/work/share/frame.html']) {
@@ -925,7 +925,7 @@ test('arsenal keeps http→https, the method rule and the favicon; the Web2 logi
   assert.ok((await menu.response.text()).includes('href="https://workonplus.com/work/app/?view=arsenal"'));
   const app = await request('https://workonplus.com/work/app/?view=arsenal');
   assert.equal(app.calls.length, 1);
-  assert.match(app.calls[0].url, /^https:\/\/mj880616\.github\.io\/work\/app\/\?view=arsenal&__fresh=\d+$/);
+  assert.match(app.calls[0].url, /^https:\/\/workonplus\.github\.io\/work\/app\/\?view=arsenal&__fresh=\d+$/);
 });
 
 // SHARE-보관함·HTML공유: bokdoong.com/s/<name>-<8 letters>.
@@ -945,14 +945,14 @@ test('a preview bot on bokdoong.com/s/ gets the shared card with the page title 
   assert.equal(ogTitle(text), '민자철도 &lt;현황&gt;');
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
   assert.deepEqual(JSON.parse(reads[0].body), { slug: SLUG, preview: true });
-  assert.equal(pages[0].url, 'https://mj880616.github.io/work/share/');
+  assert.equal(pages[0].url, 'https://workonplus.github.io/work/share/');
   assert.ok(!text.includes(SLUG));
 });
 test('a preview bot on work /work/share/?s= also gets the title; malformed short addresses are 404 or the plain card', async () => {
   const work = await shareRequest(`https://share.workonplus.com/work/share/?s=${SLUG}`, { read: () => Response.json({ ok: true, page: { title: '제목' } }) });
   assert.equal(ogTitle(work.text), '제목');
   assert.deepEqual(JSON.parse(work.reads[0].body), { slug: SLUG, preview: true });
-  assert.equal(work.pages[0].url, 'https://mj880616.github.io/work/share/');
+  assert.equal(work.pages[0].url, 'https://workonplus.github.io/work/share/');
   for (const bad of ['minja-rail', 'minja-rail-k7q2', 'MINJA-rail-k7q2m9xa', 'minja-rail-k7q2m9x0', 'a-k7q2m9xa', 'x--y-k7q2m9xa', `${SLUG}/x`]) {
     const r = await shareRequest(`https://bokdoong.com/s/${bad}`);
     assert.equal(r.response.status, 404, bad); assert.equal(r.reads.length, 0, bad);
@@ -1084,7 +1084,7 @@ test('www.nojoplus.com still goes to nojoplus.com first (then the notice), and w
 
 test('nojoplus.com favicon, short share address and about pages', async () => {
   const icon = await request('https://nojoplus.com/favicon.png', { upstream: new Response('png') });
-  assert.equal(icon.calls[0].url, 'https://mj880616.github.io/work/personal/portal/favicon.png');
+  assert.equal(icon.calls[0].url, 'https://workonplus.github.io/work/personal/portal/favicon.png');
   assert.equal(icon.response.headers.get('Content-Type'), 'image/png');
 
   const slug = 'meeting-notes-abcdefgh';
@@ -1096,10 +1096,10 @@ test('nojoplus.com favicon, short share address and about pages', async () => {
   for (const path of ['/work/about/', '/work/about/privacy/', '/work/about/about.css']) {
     const { response, calls } = await request(`https://nojoplus.com${path}`);
     assert.equal(response.status, 200, path);
-    assert.equal(calls[0].url, `https://mj880616.github.io${path}`, path);
+    assert.equal(calls[0].url, `https://workonplus.github.io${path}`, path);
   }
   const noSlash = await request('https://nojoplus.com/work/about', {
-    upstream: new Response(null, { status: 301, headers: { Location: 'https://mj880616.github.io/work/about/' } })
+    upstream: new Response(null, { status: 301, headers: { Location: 'https://workonplus.github.io/work/about/' } })
   });
   assert.equal(noSlash.response.headers.get('Location'), 'https://nojoplus.com/work/about/');
 });
@@ -1170,7 +1170,7 @@ test('workonplus.com serves Web2 from the same Pages tree without credentials, w
   });
   assert.equal(response.status, 200);
   assert.equal(calls.length, 1);
-  assert.ok(calls[0].url.startsWith('https://mj880616.github.io/work/app/?view=calendar&__fresh='));
+  assert.ok(calls[0].url.startsWith('https://workonplus.github.io/work/app/?view=calendar&__fresh='));
   assert.equal(calls[0].headers.get('Cookie'), null);
   assert.equal(calls[0].headers.get('Authorization'), null);
   assert.equal(response.headers.get('Cache-Control'), 'no-cache, must-revalidate');
@@ -1181,7 +1181,7 @@ test('workonplus.com serves Web2 from the same Pages tree without credentials, w
 
 test('workonplus.com favicon, short share address and about pages', async () => {
   const icon = await request('https://workonplus.com/favicon.png', { upstream: new Response('png') });
-  assert.equal(icon.calls[0].url, 'https://mj880616.github.io/work/personal/portal/favicon.png');
+  assert.equal(icon.calls[0].url, 'https://workonplus.github.io/work/personal/portal/favicon.png');
   const slug = 'meeting-notes-abcdefgh';
   const short = await request(`https://workonplus.com/s/${slug}`);
   assert.equal(short.response.status, 302);
@@ -1192,10 +1192,10 @@ test('workonplus.com favicon, short share address and about pages', async () => 
   for (const path of ['/work/about/', '/work/about/privacy/', '/work/about/terms/']) {
     const { response, calls } = await request(`https://workonplus.com${path}`);
     assert.equal(response.status, 200, path);
-    assert.equal(calls[0].url, `https://mj880616.github.io${path}`, path);
+    assert.equal(calls[0].url, `https://workonplus.github.io${path}`, path);
   }
   const noSlash = await request('https://workonplus.com/work/about', {
-    upstream: new Response(null, { status: 301, headers: { Location: 'https://mj880616.github.io/work/about/' } })
+    upstream: new Response(null, { status: 301, headers: { Location: 'https://workonplus.github.io/work/about/' } })
   });
   assert.equal(noSlash.response.headers.get('Location'), 'https://workonplus.com/work/about/');
 });
@@ -1296,11 +1296,11 @@ test('the notice link never carries a sealed sign-in value and cannot leave work
 
 test('bokdoong.com keeps the old phone app sign-in return page, its two scripts and the app icons', async () => {
   for (const [path, origin] of [
-    ['/work/app/native-callback.html?native=android', 'https://mj880616.github.io/work/app/native-callback.html?native=android'],
-    ['/work/app/native-callback.html?native=android-play', 'https://mj880616.github.io/work/app/native-callback.html?native=android-play'],
-    ['/work/app/origin-redirect.js?v=abc', 'https://mj880616.github.io/work/app/origin-redirect.js?v=abc'],
-    ['/work/app/native-auth-bridge.js?v=abc', 'https://mj880616.github.io/work/app/native-auth-bridge.js?v=abc'],
-    ['/work/app/icons/app-icon-512.png', 'https://mj880616.github.io/work/app/icons/app-icon-512.png']
+    ['/work/app/native-callback.html?native=android', 'https://workonplus.github.io/work/app/native-callback.html?native=android'],
+    ['/work/app/native-callback.html?native=android-play', 'https://workonplus.github.io/work/app/native-callback.html?native=android-play'],
+    ['/work/app/origin-redirect.js?v=abc', 'https://workonplus.github.io/work/app/origin-redirect.js?v=abc'],
+    ['/work/app/native-auth-bridge.js?v=abc', 'https://workonplus.github.io/work/app/native-auth-bridge.js?v=abc'],
+    ['/work/app/icons/app-icon-512.png', 'https://workonplus.github.io/work/app/icons/app-icon-512.png']
   ]) {
     const { response, calls } = await request(`https://bokdoong.com${path}`, { upstream: HTML_PAGE() });
     assert.equal(response.status, 200, path);
@@ -1356,7 +1356,7 @@ test('bokdoong.com keeps /s/ short addresses, the favicon and the Web1 move to w
   assert.equal(short.response.status, 302);
   assert.equal(short.response.headers.get('Location'), `https://share.workonplus.com/work/share/?s=${SLUG}`);
   const icon = await request('https://bokdoong.com/favicon.png');
-  assert.equal(icon.calls[0].url, 'https://mj880616.github.io/work/personal/portal/favicon.png');
+  assert.equal(icon.calls[0].url, 'https://workonplus.github.io/work/personal/portal/favicon.png');
   const about = await request('https://bokdoong.com/work/about/');
   assert.equal(about.response.headers.get('Location'), 'https://work.bokdoong.com/work/about/');
   for (const url of ['https://share.workonplus.com/work/share/', 'https://work.bokdoong.com/work/about/', 'https://workonplus.com/work/app/']) {
@@ -1373,7 +1373,7 @@ test('blog: /, /board/<key> and /post/<key> answer the one static blog page with
       const { response, calls } = await request(`https://bokdoong.com${path}`, { method, upstream: BLOG_HTML() });
       assert.equal(response.status, 200, path);
       assert.equal(calls.length, 1, path);
-      assert.equal(calls[0].url, 'https://mj880616.github.io/work/blog/index.html', path);
+      assert.equal(calls[0].url, 'https://workonplus.github.io/work/blog/index.html', path);
       assert.equal(response.headers.get('Cache-Control'), 'no-store', path);
       assert.equal(response.headers.get('X-Robots-Tag'), 'noindex, nofollow, noarchive', path);
       assert.equal(response.headers.get('Referrer-Policy'), 'no-referrer', path);
@@ -1407,7 +1407,7 @@ test('blog: its own files are served on bokdoong.com only, with the same hardeni
   for (const path of ['/work/blog/blog.js', '/work/blog/blog.css', '/work/app/sr-render.mjs', '/work/app/ed-doc.css']) {
     const { response, calls } = await request(`https://bokdoong.com${path}?v=abcdef`, { upstream: new Response('x', { headers: { 'Content-Type': 'text/javascript', 'Set-Cookie': 'a=b' } }) });
     assert.equal(response.status, 200, path);
-    assert.equal(calls[0].url, `https://mj880616.github.io${path}?v=abcdef`, path);
+    assert.equal(calls[0].url, `https://workonplus.github.io${path}?v=abcdef`, path);
     assert.equal(response.headers.get('Cache-Control'), 'no-cache, must-revalidate', path);
     assert.equal(response.headers.get('X-Robots-Tag'), 'noindex, nofollow, noarchive', path);
     assert.equal(response.headers.get('Set-Cookie'), null, path);
@@ -1606,7 +1606,7 @@ test('blog preview: a bot on /post/<key> gets title, description and first photo
     assert.ok(text.includes(`<meta property="og:image" content="https://bokdoong.com/post/${BLOG_KEY}/preview-image">`));
     assert.ok(text.includes('summary_large_image'));
     assert.deepEqual(reads, [{ blog: 'post', post: BLOG_KEY, preview: true }]);
-    assert.deepEqual(pages, ['https://mj880616.github.io/work/blog/index.html']);
+    assert.deepEqual(pages, ['https://workonplus.github.io/work/blog/index.html']);
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
     assert.match(response.headers.get('X-Robots-Tag'), /noindex/);
     assert.equal(response.headers.get('Content-Length'), null);
@@ -1676,11 +1676,11 @@ test('every share-page-read lookup from the Worker pins the function to the data
 // from the app on workonplus.com). work.bokdoong.com keeps answering the same page until the 301 step.
 test('share.workonplus.com serves the share page, its app files and favicon.svg from Pages without credentials', async () => {
   for (const [url, pagesUrl] of [
-    ['https://share.workonplus.com/work/share/', 'https://mj880616.github.io/work/share/'],
-    ['https://share.workonplus.com/work/share/share.css', 'https://mj880616.github.io/work/share/share.css'],
-    ['https://share.workonplus.com/work/share/frame.html', 'https://mj880616.github.io/work/share/frame.html'],
-    ['https://share.workonplus.com/work/favicon.svg', 'https://mj880616.github.io/work/favicon.svg'],
-    ...['/work/app/theme-tokens.css', '/work/app/ed-render.mjs', '/work/app/share-pages-model.mjs'].map(path => [`https://share.workonplus.com${path}`, `https://mj880616.github.io${path}`])
+    ['https://share.workonplus.com/work/share/', 'https://workonplus.github.io/work/share/'],
+    ['https://share.workonplus.com/work/share/share.css', 'https://workonplus.github.io/work/share/share.css'],
+    ['https://share.workonplus.com/work/share/frame.html', 'https://workonplus.github.io/work/share/frame.html'],
+    ['https://share.workonplus.com/work/favicon.svg', 'https://workonplus.github.io/work/favicon.svg'],
+    ...['/work/app/theme-tokens.css', '/work/app/ed-render.mjs', '/work/app/share-pages-model.mjs'].map(path => [`https://share.workonplus.com${path}`, `https://workonplus.github.io${path}`])
   ]) {
     const { response, calls, fetchInits } = await request(url);
     assert.equal(response.status, 200, url);

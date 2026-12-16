@@ -50,8 +50,7 @@ async function webFixture(page, width) {
 }
 async function openWebPhotos(page, width) {
   if (width <= 760) {
-    if (await page.locator('.mobile-tabs [data-view="photos"]').isVisible()) await page.locator('.mobile-tabs [data-view="photos"]').click();
-    else { await page.locator('#mobileMenuTab').click(); await page.locator('#mobileMenu nav').getByRole('button', { name: '사진', exact: true }).click(); }
+    await page.locator('.mobile-tabs [data-view="photos"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '사진', exact: true }).click();
   await expect(page.locator('#photosView')).toBeVisible();
   await expect(srcPick(page)).toBeVisible();
@@ -200,3 +199,35 @@ test.describe('폰 앱 412 · 가져올 곳 세 곳 · ⋯ 크기 · 정리 없�
     expect(state.errors).toEqual([]);
   });
 });
+
+// AUTH-다시연결입구(사용자 12/11 "다시 연결은 어디서 해?"): 구글 드라이브가 문제없이 연결돼 있어도 다시 연결할 입구 하나.
+// [가져올 곳] 맨 아래 [구글 드라이브 연결 설정] → 작은 메뉴(연결됨 한 줄 + [구글 드라이브 다시 연결]) → 기존 drive-start 한 번(가짜 서버).
+for (const width of [412, 1280]) {
+  test(`${width}px: 구글 드라이브가 정상이어도 가져올 곳 맨 아래 [구글 드라이브 연결 설정] → [구글 드라이브 다시 연결] = drive-start 한 번`, async ({ page }) => {
+    const f = await webFixture(page, width);
+    const starts = [];
+    await page.route(u => u.origin === SB && u.pathname === '/functions/v1/public-policy-drive', r => { starts.push(r.request().postDataJSON()?.action); return r.fulfill({ status: 500, json: { error: 'test' } }); });
+    await openWebPhotos(page, width);
+    await openSrcMenu(page);
+    await expect(srcRow(page, 'gdrive')).not.toHaveAttribute('data-problem', /.+/);
+    const row = page.locator('#photosSrcMenu [data-photos-src-gd]');
+    await expect(row).toHaveText('구글 드라이브 연결 설정');
+    // 원드라이브 연결 설정 바로 아래(같은 자리 묶음).
+    await expect(page.locator('#photosSrcMenu [data-photos-src-od] + [data-photos-src-gd]')).toHaveCount(1);
+    await row.click();
+    const menu = page.locator('#photosGdMenu');
+    await expect(menu).toBeVisible();
+    await expect(menu.locator('.photos-gd-state')).toHaveText('연결됨');
+    const btn = menu.getByRole('button', { name: '구글 드라이브 다시 연결', exact: true });
+    await expect(btn).toBeVisible();
+    // 메뉴가 화면 밖으로 나가지 않는다.
+    const box = await menu.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+    await btn.click();
+    await expect.poll(() => starts).toEqual(['drive-start']);
+    await page.waitForTimeout(300);
+    expect(starts).toEqual(['drive-start']);
+    expect(f.errors).toEqual([]);
+  });
+}

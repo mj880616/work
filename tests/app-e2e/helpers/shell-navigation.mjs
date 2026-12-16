@@ -9,6 +9,25 @@ export function navigationButton(page,view){
 export function accountButton(page){
   return page.locator('#appView>.app-topline [data-account-open]:visible,#mobileMenuOpen:visible,#mobileMenuTab:visible');
 }
+// UIU3(요청 3638 ① B, 2026-12-10 사용자 결정): 화면 색·메뉴 수정·의견 보내기·앱 정보·가입자 현황·받은 의견은 계정 메뉴가 아니라
+// 설정 화면(?view=settings)의 줄이다. MENU-폰막대②(2026-12-11 사용자 가안): PC(761px~)는 오른쪽 위 [계정 ▾] 메뉴의 '설정' 줄([⚙ 설정] 단추 없음),
+// 폰은 [메뉴] 창 '설정' 줄 — 사람이 누르는 길 그대로 연다. 설정 화면(locator)을 돌려준다.
+export async function openSettings(page){
+  const view=page.locator('#settingsView');
+  if(await view.isVisible())return view;
+  const pc=page.locator('#appView>.app-topline [data-account-open]:visible');
+  if(await pc.count()){
+    if(!await page.locator('#sidebarAccountPanel:visible').count())await pc.click();
+    await page.locator('#sidebarAccountPanel [data-settings-open]').click();
+  }else{
+    if(!await page.locator('#mobileMenu:not([hidden])').count())await page.locator('#mobileMenuTab').click();
+    await page.locator('#mobileMenu [data-settings-open]').click();
+  }
+  await view.waitFor({state:'visible'});
+  return view;
+}
+/** 설정 화면을 열고 그 줄(선택자)을 누른다. */
+export async function clickSettingsRow(page,selector){const view=await openSettings(page);const row=view.locator(selector);await row.click();return row}
 export async function clickView(page,view){
   // HOME-업무일지홈: 업무일지는 홈이다(메뉴 [홈]).
   if(view==='journal')view='home';
@@ -53,10 +72,11 @@ export async function clickView(page,view){
     await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden'),view);
     return;
   }
+  // FILETAB: [드라이브](files)는 폰에서 하단바 [파일] 칸이 첫 탭 [업무 자료]를 열기 때문에 하위 탭 줄로 간다(files:'files').
   // NAV-파일·읽기합침: [업무 자료](library)는 [파일] 아래, [읽을 거리]·[저장한 글]·[아스날]은 [읽기] 아래 하위 줄이다. PC는 왼쪽 메뉴 하위 줄(아래 direct),
   // 폰은 사람처럼 메뉴 칸([파일]·[읽기])을 누른 뒤 그 화면 맨 위 하위 탭 줄을 누른다(이미 그 묶음 화면이면 탭 줄만).
   // NAV-파일안브리핑(2026-11-29): [브리핑 룸](brief)도 [파일] 아래 하위 줄 셋째. 옛 판 화면([메뉴] 창에 브리핑 룸 칸이 있는 main 기준 페이지)은 아래 [메뉴] 창 길 그대로.
-  const SUB_GROUP={library:'files',brief:'files',outside:'read',recs:'read',reading:'read',arsenal:'read'};
+  const SUB_GROUP={files:'files',library:'files',brief:'files',outside:'read',recs:'read',reading:'read',arsenal:'read'};
   // RLN1(2026-12-10): PC 왼쪽 메뉴 [읽기] 아래 줄은 아래 막대와 같은 [읽을 거리·저장한 글·밑줄·메모] — 추천·아스날은 '읽을 거리' 줄 뒤 제목 고르기.
   // 사람처럼 그 줄(좁은 PC 틀에서 숨은 '읽을 거리' 줄이면 머리 [읽기])을 누르고, 아직 그 화면이 아니면 제목 고르기(openReadPlace).
   const readHead=page.locator('#appView>.app-nav .nav-btn[data-menu-id="read"]:visible');
@@ -152,7 +172,14 @@ export async function clickSheetSub(page,view){
   const group={library:'files',files:'files',outside:'read',recs:'read',reading:'read',arsenal:'read'}[view];
   // 칸이 여는 화면은 그 칸의 data-view(menu-layout.js가 viewOf로 적음)다. 그 화면이 열릴 때까지 기다린다 — '묶음 안 어느 화면'만 기다리면
   // 이미 그 묶음의 다른 화면(예: 저장한 글)에 있을 때 이동이 끝나기 전에 통과해, 사라지는 앞 화면의 하위 탭을 누르려다 멈췄다.
-  const cell=page.locator(`#mobileMenu nav button[data-menu-id="${group}"]:visible`);
+  // MENU-폰막대(요청 4123번, 2026-12-11): 폰 메뉴 칸은 모두 하단바라 [메뉴] 창에 칸이 없다. 창이 열려 있으면 사람처럼 닫고 하단바 칸을 누른다
+  // (옛 판 화면처럼 창에 칸이 있으면 그 칸).
+  const inSheet=page.locator(`#mobileMenu nav button[data-menu-id="${group}"]:visible`);
+  let cell=inSheet;
+  if(!await inSheet.count()){
+    if(await page.locator('#mobileMenu:not([hidden])').count()){await page.keyboard.press('Escape');await page.locator('#mobileMenu').waitFor({state:'hidden'});}
+    cell=page.locator(`#appView .mobile-tabs [data-menu-id="${group}"]:visible`);
+  }
   const first=await cell.getAttribute('data-view');
   await cell.click();
   await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden')&&document.querySelector('#mobileMenu')?.hidden!==false,first);

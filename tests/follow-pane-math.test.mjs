@@ -68,3 +68,19 @@ test('PC 붙은 칸: 높이 = 창 끝까지(최소 높이도 --follow-max), 윗�
   assert.match(css, /\.kptu-follow-pane\[data-follow-under\]:not\(\.kptu-follow-narrow\)\{margin-top:var\(--follow-offset,0px\)\}/);
   assert.match(js, /--follow-offset/);
 });
+
+// NSP1 두칸스크롤따로(요청 #4117): 붙은 칸은 끝에 닿아도 문서로 넘기지 않고(CSS), 굴릴 것이 없는 방향의 세로 손짓·휠은 칸이 막는다(JS).
+test('NSP1: 붙은 칸 CSS는 overscroll-behavior:contain(PC·폴드 펼침 둘 다)', () => {
+  assert.match(rule, /overscroll-behavior:contain/);
+  assert.match(css, /\.kptu-follow-pane\.kptu-follow-narrow\{[^}]*overscroll-behavior:contain/);
+});
+test('NSP1 canRoll: 그 방향으로 더 굴러갈 수 있을 때만 참', async () => {
+  const {canRoll} = await import('../app/follow-pane.js');
+  assert.equal(canRoll({scrollTop: 0, scrollHeight: 300, clientHeight: 300, dy: 10}), false, '짧은 칸 아래');
+  assert.equal(canRoll({scrollTop: 0, scrollHeight: 300, clientHeight: 300, dy: -10}), false, '짧은 칸 위');
+  assert.equal(canRoll({scrollTop: 0, scrollHeight: 900, clientHeight: 300, dy: 10}), true, '긴 칸 맨 위에서 아래');
+  assert.equal(canRoll({scrollTop: 0, scrollHeight: 900, clientHeight: 300, dy: -10}), false, '긴 칸 맨 위에서 위');
+  assert.equal(canRoll({scrollTop: 600, scrollHeight: 900, clientHeight: 300, dy: 10}), false, '긴 칸 끝에서 아래');
+  assert.equal(canRoll({scrollTop: 600, scrollHeight: 900, clientHeight: 300, dy: -10}), true, '긴 칸 끝에서 위');
+  assert.equal(canRoll({scrollTop: 10, scrollHeight: 900, clientHeight: 300, dy: 0}), false, '움직임 없음');
+});

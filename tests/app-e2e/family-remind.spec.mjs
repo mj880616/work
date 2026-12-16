@@ -22,13 +22,13 @@ const SHOTS='docs/design/screens/s60-19';
 
 async function fixture(page,{width=412,rows=[WORKNOTE(),LIST()],lockFeatures=null,lockedFolders=[]}={}){
   await page.setViewportSize({width,height:860});
-  const f={rows,remind:[],docPatches:[],posts:[]};
+  const f={rows,remind:[],docPatches:[],posts:[],ai:[]};
   await openHome(page,{beforeLoad:async()=>{
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/rpc/app_my_features',r=>r.fulfill({json:[]}));
     if(lockFeatures){await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/rpc/app_lock_read',r=>r.fulfill({json:{has_pin:true,features:lockFeatures,relock:'5m',left:5,blocked_until:null}}));await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/rpc/app_lock_check',r=>r.fulfill({json:{ok:r.request().postDataJSON()?.p_pin==='1234',left:5,blocked_until:null}}));}
     if(lockedFolders.length)await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/rpc/app_lock_note_folders',r=>r.fulfill({json:{folders:lockedFolders,covered:lockedFolders,top_names:['가족']}}));
     await page.route(u=>u.origin===SB&&['/rest/v1/app_todo_candidates','/rest/v1/app_feed_items','/rest/v1/app_journal_memorable','/rest/v1/app_record_links','/rest/v1/app_note_comments'].includes(u.pathname),r=>r.fulfill({json:[]}));
-    await page.route(u=>u.origin===SB&&u.pathname==='/functions/v1/ai-assist',r=>r.fulfill({json:{ok:true,skipped:'fresh'}}));
+    await page.route(u=>u.origin===SB&&u.pathname==='/functions/v1/ai-assist',r=>{if(r.request().method()==='POST')f.ai.push(r.request().postDataJSON()?.kind);return r.fulfill({json:{ok:true,skipped:'fresh'}});});
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_note_folders',r=>r.fulfill({json:FOLDERS()}));
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_notes',async r=>{
       const req=r.request(),q=new URL(req.url()).searchParams;
@@ -72,6 +72,10 @@ for(const width of [412,1280])test(`'가족 · 기억할 것' 3줄이 맨 위에
   expect(Object.values(first.body.metadata.remind.seen)).toEqual(['2026-10-06','2026-10-06','2026-10-06']);
   expect(JSON.stringify(first.body.metadata.remind)).not.toContain('예시'); // 글은 저장하지 않고 열쇠만
   await shot(page,`home-${width}`);
+  // RADAR-AI없앰(2026-12-12 사용자 결정): 홈을 열고 잊지 말기로 와도 업무 쪽 '잊지 말기 찾기'(ai-assist todo_radar)는 한 번도 부르지 않는다.
+  // 가족 칸(위)은 그대로 보인다.
+  await page.waitForTimeout(300);
+  expect(f.ai.filter(k=>k==='todo_radar')).toEqual([]);
   // 다시 들어와도 같은 날에는 같은 3줄(새로 쓰지 않음).
   await page.evaluate(()=>window.KPTURouter.go('home'));await page.evaluate(()=>window.KPTURouter.go('basket'));
   await expect(box(page).locator('.fam-remind-text').first()).toHaveText(LINES[0]);
@@ -113,7 +117,7 @@ for(const width of [412,1280])test(`줄 ⋯ [과거 기록으로]: 같은 가족
   await expect(box(page).locator('.nbx-head')).toContainText('/5');
 });
 
-test('이미 있는 같은 폴더 과거 기록 노트에는 끝에 더한다(새로 만들지 않음). 다른 폴더의 과거 기록 노트는 쓰지 않는다',async({page})=>{
+test('이미 있는 같은 폴더 과거 기록 노트에는 맨 위에 더한다(새로 만들지 않음). 다른 폴더의 과거 기록 노트는 쓰지 않는다',async({page})=>{
   const other=note(7,{title:'과거 기록',raw_text:'',doc:DOC('예전 다른 폴더 줄'),updated_at:'2026-10-05T03:00:00Z',ai_export_allowed:false,metadata:{family_past:true,folder_id:WORK,folder:'01. 업무메모'}});
   const past=note(8,{title:'과거 기록',raw_text:'',doc:DOC('9/1 · 예전 옮긴 줄'),updated_at:'2026-10-03T00:00:00Z',ai_export_allowed:false,metadata:{family_past:true,folder_id:FAM,folder:'가족'}});
   const f=await fixture(page,{rows:[WORKNOTE(),LIST(),other,past]});
@@ -123,7 +127,7 @@ test('이미 있는 같은 폴더 과거 기록 노트에는 끝에 더한다(�
   expect(f.posts).toEqual([]);
   const toPast=f.docPatches.find(p=>p.query.id===`eq.${N(8)}`);
   expect(toPast.query.ai_export_allowed).toBe('is.false');
-  expect(textOf(toPast.body)).toEqual(['9/1 · 예전 옮긴 줄',`10/6 · ${LINES[0]}`]);
+  expect(textOf(toPast.body)).toEqual([`10/6 · ${LINES[0]}`,'9/1 · 예전 옮긴 줄']);
   expect(f.docPatches.some(p=>p.query.id===`eq.${N(7)}`)).toBe(false);
 });
 

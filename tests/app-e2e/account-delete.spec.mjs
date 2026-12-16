@@ -9,7 +9,7 @@ const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const user={id:'account-delete-user',email:'account-delete@example.org',user_metadata:{display_name:'Delete QA'}};
 const workspace={id:'account-delete-workspace',slug:'account-delete',name:'웹2'};
 
-async function mockApp(page,{check={ok:true},checkStatus=200,del={ok:true,files_left:0},delStatus=200}={}){
+async function mockApp(page,{check={ok:true},checkStatus=200,del={ok:true,files_left:0,google_revoke:'done'},delStatus=200}={}){
   const calls={check:[],del:[],logout:0};
   await page.route(`${SB}/**`,async route=>{
     const req=route.request(),path=new URL(req.url()).pathname;
@@ -75,6 +75,9 @@ for(const [name,width] of [['PC',1280],['phone',390]]){
     expect(calls.del).toEqual([]);
     await go.click();
     await expect(dialog.locator('[data-acd-status]')).toContainText('삭제했어요');
+    // 요청 #3648 L2: 서버가 구글 연결도 끊었다는 한 줄. L1: 창 안에 백업 권하기 없음.
+    await expect(dialog.locator('[data-acd-status]')).toContainText('구글 연결도 끊었어요');
+    await expect(dialog.locator('[data-record-backup], [data-rb-run]')).toHaveCount(0);
     expect(calls.del).toEqual([{action:'delete',confirm:'삭제'}]);
     // 로그아웃 → 로그인 화면.
     await expect(page.locator('#googleLoginBtn')).toBeVisible({timeout:15000});
@@ -119,4 +122,17 @@ test('계정 삭제: 삭제 요청이 실패하면 창에 남고 다시 할 수 
   await expect(dialog.locator('[data-acd-go]')).toBeEnabled();
   expect(calls.logout).toBe(0);
   await expect(page.locator('#profileView')).toBeVisible();
+});
+
+test('계정 삭제: 구글 연결을 못 끊었으면 직접 끊는 곳을 한 줄로 알리고 로그아웃 (요청 #3648 L2)',async({page})=>{
+  test.setTimeout(60000);
+  await mockApp(page,{del:{ok:true,files_left:0,google_revoke:'failed'}});
+  await openProfile(page,390);
+  await page.locator('[data-account-delete]').click();
+  const dialog=page.locator('#accountDeleteDialog');
+  await expect(dialog.locator('[data-acd-word]')).toBeEnabled();
+  await dialog.locator('[data-acd-word]').fill('삭제');
+  await dialog.locator('[data-acd-go]').click();
+  await expect(dialog.locator('[data-acd-status]')).toContainText("구글 계정 '타사 연결'에서 직접 끊을 수 있어요");
+  await expect(page.locator('#googleLoginBtn')).toBeVisible({timeout:15000});
 });

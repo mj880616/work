@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
+import { openNoteFolderMenu, enterNoteFolder } from './helpers/note-row-menu.mjs';
 
 // NOTE-목록에파일놓기(S61-16 ①, 요청함 11/12 14:31): PC 파일을 노트 화면 오른쪽 목록(노트 줄 위·빈 자리)에 끌어 오면 목록 칸에
 // '여기 놓으면 새 노트', 놓으면 새 노트 창([+ 새 노트]와 같은 창)이 그 파일을 붙인 채 뜬다 — 제목 = 파일 이름(확장자 뺌), 초점은 본문,
@@ -56,8 +57,7 @@ async function fixture(page) {
   await chooseBasketKind(page, 'note');
   await expect(page.locator('[data-nx-count]')).toHaveText(`노트 · ${rows.length}`);
   // 왼쪽 나무에서 '01. 업무 메모'로 들어간다(⋯ → 들어가기, UI-폴더누르기한규칙).
-  await page.locator(`[data-nx-tree] [data-nx-folder-more="${U(1)}"]`).click();
-  await page.locator('#noteDocMenu [data-nx-enter]').click();
+  await enterNoteFolder(page, U(1), { root: '[data-nx-tree]' });
   await expect(page.locator('.nx-pane [data-note-row="n1"]')).toBeVisible();
   return {rows, writes, uploads, errors};
 }

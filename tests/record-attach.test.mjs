@@ -20,19 +20,6 @@ test('the fallback line counts pictures and files and names the first',()=>{
   assert.equal(line.fallbackFileLine([pic('a.png'),pic('b.png'),doc()]),'그림 2장 · 파일 1개 · a.png 외 2');
   assert.equal(line.fallbackFileLine([odd()]),'파일 1개 · 묶음.zip');
   assert.equal(line.fallbackFileLine([]),'');
-  assert.equal(line.recordFileLine('합성 공문 사진 · 교섭 일정 안내임.',[pic()]),'합성 공문 사진 · 교섭 일정 안내임.');
-  assert.equal(line.recordFileLine('합성 요약임.',[pic(),doc()]),'합성 요약임. (그림 1장 · 파일 1개)');
-  assert.equal(line.recordFileLine('',[pic()]),'그림 1장 · 붙여넣은 그림 11-05 16:18.png');
-});
-
-test('only a picture or document the server can read (25MB at most) goes to the AI',()=>{
-  assert.equal(line.lineSource([odd(),doc()]).name,'합성 안내문.pdf');
-  assert.equal(line.lineSource([odd()]),null);
-  assert.equal(line.lineSource([{name:'큰 그림.png',type:'image/png',size:26*1024*1024}]),null);
-  assert.equal(server.recordLineKind('a.png','image/png',10),'image');
-  assert.equal(server.recordLineKind('a.heic','image/heic',10),null);
-  assert.equal(server.recordLineKind('a.hwp','',10),'hwp');
-  assert.equal(server.recordLineKind('a.pdf','application/pdf',0),null);
 });
 
 test('the server instruction treats the file as material and keeps the line short; the answer is checked again',()=>{
@@ -75,31 +62,6 @@ test('library-files record_line logs only a reason code and numbers, and a faile
   assert.match(fn,/RECORD_LINE_INSTRUCTIONS/);
 });
 
-test('a picture is made small (1600px long edge, the shared shrinkPhoto) before it goes to the AI; anything else goes as it is',async()=>{
-  assert.equal(attach.LINE_PHOTO_EDGE,1600);
-  const big=pic('합성 공문.png',6*1024*1024);
-  const calls=[];
-  const small=new File([new Uint8Array(300*1024)],'합성 공문.jpg',{type:'image/jpeg'});
-  assert.equal(await attach.lineFile(big,{shrink:async(f,o)=>{calls.push(o.edge);return small}}),small);
-  assert.deepEqual(calls,[1600]);
-  assert.equal(await attach.lineFile(big,{shrink:async()=>{throw new Error('no canvas')}}),big,'cannot shrink: the original');
-  const d=doc();
-  assert.equal(await attach.lineFile(d,{shrink:async()=>{throw new Error('must not be called')}}),d);
-  const src=read('app/record-attach.js');
-  assert.match(src,/import\('\.\/diary-data\.js'\)\)\.shrinkPhoto/);
-});
-
-test('a big picture still gets its line: the small copy is sent (fake AI), the shrinking counts in the time limit',async()=>{
-  const rt={config:{url:'https://example.invalid',key:'anon'},session:{ensure:async()=>true,read:()=>({access_token:'t'})}};
-  const big=pic('합성 공문.png',6*1024*1024),small=new File([new Uint8Array(300*1024)],'합성 공문.jpg',{type:'image/jpeg'});
-  const sent=[];
-  const line=await attach.askFileLine(big,rt,{shrink:async()=>small,fetcher:async(url,init)=>{const f=init.body.get('file');sent.push({name:f.name,size:f.size,type:f.type});return {ok:true,json:async()=>({ok:true,line:'합성 공문 사진 · 결의대회 안내임.'})}}});
-  assert.equal(line,'합성 공문 사진 · 결의대회 안내임.');
-  assert.deepEqual(sent,[{name:'합성 공문.jpg',size:300*1024,type:'image/jpeg'}]);
-  assert.equal(await attach.askFileLine(big,rt,{shrink:()=>new Promise(()=>{}),timeoutMs:20,fetcher:async()=>{throw new Error('not reached')}}),'');
-  assert.equal(await attach.recordLineFor([big],rt,{ask:async()=>''}),'그림 1장 · 합성 공문.png','AI fails: the file name line as before');
-});
-
 test('library-files record_line mode answers one line, stores nothing and records AI usage once',()=>{
   const src=read('supabase/functions/library-files/index.ts');
   const start=src.indexOf("if(String(form.get('mode')||'')==='record_line'){"),end=src.indexOf('return json({ok:true,line});',start);
@@ -129,29 +91,19 @@ function fakeRt({confirm=()=>({ok:true,created:1,existing:0})}={}){
 const withUploadFetch=async run=>{const old=globalThis.fetch;globalThis.fetch=async()=>({ok:true,text:async()=>JSON.stringify({ok:true,note_id:'n1',attachments:[{drive_file_id:'d1',file_name:'붙여넣은 그림.png',mime_type:'image/png'}]})});try{return await run()}finally{globalThis.fetch=old}};
 const batchOf=files=>({note_id:null,attachments:[],entries:files.map(file=>({file,kind:'pending',label:'대기'})),blocked:null});
 
-test('files without letters in an organization record: linked with the AI line as summary, and the file into its 자료',async()=>{
-  const {rt,calls}=fakeRt();const seen=[];
-  const result=await withUploadFetch(()=>places.saveUpdateWithFiles({places:[{kind:'organization',id:'o1'}],text:'',batch:batchOf([pic()]),fileLine:async files=>{seen.push(files.map(f=>f.name));return '합성 공문 사진 한 줄임.'}},rt));
-  assert.deepEqual(seen,[['붙여넣은 그림 11-05 16:18.png']]);
+test('files without letters in an organization record: linked with the file-name line as summary (no AI), and the file into its 자료',async()=>{
+  const {rt,calls}=fakeRt();
+  const result=await withUploadFetch(()=>places.saveUpdateWithFiles({places:[{kind:'organization',id:'o1'}],text:'',batch:batchOf([pic()]),fileRecord:true},rt));
+  assert.ok(!calls.some(c=>String(c.path).includes('library-files')),'RECATT-A: saving never asks the AI');
   const confirm=calls.find(c=>c.path==='/rest/v1/rpc/app_basket_confirm_links');
-  assert.deepEqual(confirm.body.p_targets,[{kind:'organization',target_id:'o1',reason:'직접 연결',origin:'record_input',summary:'합성 공문 사진 한 줄임.'}]);
+  assert.deepEqual(confirm.body.p_targets,[{kind:'organization',target_id:'o1',reason:'직접 연결',origin:'record_input',summary:'그림 1장 · 붙여넣은 그림 11-05 16:18.png'}]);
   assert.equal(result.linkError,'');assert.equal(result.filed.ok,true);
   assert.ok(calls.some(c=>c.method==='PATCH'&&c.path.startsWith('/rest/v1/app_documents?')&&c.body.organization_id==='o1'));
 });
 
-test('an AI that fails or answers nothing still saves, with the file-name line',async()=>{
-  for(const fileLine of [async()=>{throw new Error('ai down')},async()=>'']){
-    const {rt,calls}=fakeRt();
-    await withUploadFetch(()=>places.saveUpdateWithFiles({places:[{kind:'organization',id:'o1'}],text:'',batch:batchOf([pic()]),fileLine},rt));
-    const confirm=calls.find(c=>c.path==='/rest/v1/rpc/app_basket_confirm_links');
-    assert.equal(confirm.body.p_targets[0].summary,'그림 1장 · 붙여넣은 그림 11-05 16:18.png');
-  }
-});
-
-test('letters written: the letters are the record (no summary, no AI); without fileLine (home, 정리함) files alone make no record',async()=>{
-  {const {rt,calls}=fakeRt();let asked=0;
-    await withUploadFetch(()=>places.saveUpdateWithFiles({places:[{kind:'organization',id:'o1'}],text:'교섭 메모',batch:batchOf([pic()]),fileLine:async()=>{asked++;return 'x'}},rt));
-    assert.equal(asked,0);
+test('letters written: the letters are the record (no summary, no AI); without fileRecord (home, 정리함) files alone make no record',async()=>{
+  {const {rt,calls}=fakeRt();
+    await withUploadFetch(()=>places.saveUpdateWithFiles({places:[{kind:'organization',id:'o1'}],text:'교섭 메모',batch:batchOf([pic()]),fileRecord:true},rt));
     assert.deepEqual(calls.find(c=>c.path==='/rest/v1/rpc/app_basket_confirm_links').body.p_targets,[{kind:'organization',target_id:'o1',reason:'직접 연결',origin:'record_input'}]);}
   {const {rt,calls}=fakeRt();
     await withUploadFetch(()=>places.saveUpdateWithFiles({places:[{kind:'organization',id:'o1'}],text:'',batch:batchOf([pic()])},rt));
@@ -193,39 +145,28 @@ test('save first: a failed letters save throws and sends no file (the window and
     assert.deepEqual(up.sent,[]);assert.equal(batch.note_id,null);assert.equal(batch.entries[0].kind,'pending');
   });
 });
-test('save first: files without letters wait for nothing; the first file makes the update behind, then the AI line links the record',async()=>{
+test('save first: files without letters wait for nothing; the first file makes the update behind, then the file-name line links the record',async()=>{
   const {rt,calls}=fakeRt(),up=gatedUpload(),batch=batchOf([doc()]);
   await withFetch(up.fetcher,async()=>{
-    const result=await places.saveUpdateFilesBehind({places:[{kind:'organization',id:'o1'}],text:'',batch,fileLine:async()=>'합성 공문 한 줄임.'},rt);
+    const result=await places.saveUpdateFilesBehind({places:[{kind:'organization',id:'o1'}],text:'',batch,fileRecord:true},rt);
     assert.equal(result.note,null);assert.ok(!calls.some(c=>c.path==='/rest/v1/app_notes'));
     up.open();
     for(let i=0;i<50&&!calls.some(c=>c.path==='/rest/v1/rpc/app_basket_confirm_links');i++)await new Promise(r=>setTimeout(r,10));
     await updateFileLine.settled('n1');
     assert.deepEqual(up.sent,[{note_id:null,raw_text:null,name:'합성 안내문.pdf'}]);
-    assert.deepEqual(calls.find(c=>c.path==='/rest/v1/rpc/app_basket_confirm_links').body.p_targets,[{kind:'organization',target_id:'o1',reason:'직접 연결',origin:'record_input',summary:'합성 공문 한 줄임.'}]);
+    assert.deepEqual(calls.find(c=>c.path==='/rest/v1/rpc/app_basket_confirm_links').body.p_targets,[{kind:'organization',target_id:'o1',reason:'직접 연결',origin:'record_input',summary:'파일 1개 · 합성 안내문.pdf'}]);
   });
-});
-
-test('askFileLine sends one multipart request in record_line mode and gives "" on any failure',async()=>{
-  const rt={config:{url:'https://example.invalid',key:'anon'},session:{ensure:async()=>true,read:()=>({access_token:'t'})}};
-  const sent=[];
-  const ok=await attach.askFileLine(pic(),rt,{fetcher:async(url,init)=>{sent.push({url,mode:init.body.get('mode'),file:init.body.get('file').name});return {ok:true,json:async()=>({ok:true,line:'합성 한 줄임.'})}}});
-  assert.equal(ok,'합성 한 줄임.');
-  assert.deepEqual(sent,[{url:'https://example.invalid/functions/v1/library-files',mode:'record_line',file:'붙여넣은 그림 11-05 16:18.png'}]);
-  assert.equal(await attach.askFileLine(pic(),rt,{fetcher:async()=>({ok:false,json:async()=>({})})}),'');
-  assert.equal(await attach.askFileLine(pic(),rt,{fetcher:async()=>{throw new Error('net')}}),'');
-  assert.equal(await attach.askFileLine(pic(),rt,{fetcher:()=>new Promise(()=>{}),timeoutMs:20}),'');
-  assert.equal(await attach.recordLineFor([odd()],rt,{ask:async()=>{throw new Error('not asked')}}),'파일 1개 · 묶음.zip');
 });
 
 test('wiring: the organization record input uses the shared picker and the update-with-files save; the list shows the strip',()=>{
   const wd=read('app/workplace-detail.js');
   assert.match(wd,/id="wdInboxClip"/);assert.match(wd,/id="wdInboxFiles"/);
   assert.match(wd,/saveUpdateFilesBehind\(\{places:\[\{kind:'organization',id:orgId\}\],text,batch/);
-  assert.match(wd,/fileLine:list=>recordLineFor\(list,wdRt\)/);
+  assert.match(wd,/fileRecord:true/);assert.doesNotMatch(wd,/recordLineFor|fileLine:/);
+  assert.doesNotMatch(read('app/record-attach.js'),/askFileLine|recordLineFor|LINE_TIMEOUT_MS/);
   assert.match(wd,/withFiles:true/);assert.match(wd,/linkRecordHtml\(x,\{extra:recordFilesHtml\(x\)\}\)/);
   const ra=read('app/record-attach.js');assert.match(ra,/mountBasketPicker\(pickerHost, \{id, filesHost, dropTarget:box, pasteTarget:box/);
   const ps=read('app/project-system-v3.js');assert.match(ps,/withFiles:true/);assert.match(ps,/\$\{recordFilesHtml\(b,\{open\}\)\}<\/div>`\}/);
-  // The home and 정리함 saves do not pass fileLine (their rule is unchanged).
-  for(const f of ['app/home-quick.js','app/basket.js'])assert.doesNotMatch(read(f),/fileLine/);
+  // The home and 정리함 saves do not pass fileRecord (their rule is unchanged).
+  for(const f of ['app/home-quick.js','app/basket.js'])assert.doesNotMatch(read(f),/fileRecord/);
 });

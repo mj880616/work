@@ -19,12 +19,13 @@ function coloredServer(){
   for(const ev of state.events)if(COLORS[ev.id])ev.color=COLORS[ev.id];
   return state;
 }
-async function open(page,{width,view='month',target='calendar',dark=false}){
+async function open(page,{width,view='month',target='calendar',dark=false,hold=null}){
   await page.setViewportSize({width,height:width<=760?900:844});
   if(dark)await page.emulateMedia({colorScheme:'dark'});
   await page.clock.setFixedTime(new Date('2026-11-10T00:00:00Z'));
   await installViewPrefsServer(page,{calendar_view:view});
   await installServer(page,coloredServer(),{base:BASE});
+  await hold?.(page); // 가짜 서버 뒤에 등록해야 먼저 받는다(나중 등록이 우선)
   await openSignedIn(page, BASE+'/app/?view='+target, 'qa@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
 }
@@ -63,6 +64,36 @@ test('하루 목록 창: 일정 줄도 꽉 찬 색',async({page})=>{
   await expect(page.locator('#calendarDayModal')).toBeVisible();
   await expectSolid(page,'#calendarDayList','done1',COLORS.done1);
   await expectSolid(page,'#calendarDayList','todo2',COLORS.todo2);
+});
+
+// STAB-main간헐(#4112): 화면 준비 뒤 구글 일정 대답이 늦으면, 그 사이 연 하루 목록 창이 끝까지 비어 있었다(main 시험 간헐 실패의 원인).
+// 대답 전에 연 창은 일정이 온 뒤 첫 그리기에서 같은 줄로 채워진다.
+test('하루 목록 창: 일정이 오기 전에 열어도 일정이 오면 꽉 찬 색 줄로 채워진다',async({page})=>{
+  let release;const gate=new Promise(r=>{release=r});
+  await open(page,{width:412,hold:p=>p.route(u=>u.pathname==='/functions/v1/google-calendar'&&u.searchParams.get('action')==='events',async r=>{await gate;return r.fallback()})});
+  await expect(page.locator('#calendarGrid [data-google-event]')).toHaveCount(0);
+  await page.locator('.cal-cell[data-date="2026-11-10"] .cal-day').first().click();
+  await expect(page.locator('#calendarDayModal')).toBeVisible();
+  await expect(page.locator('#calendarDayList [data-wait]')).toBeVisible();
+  release();
+  await expectSolid(page,'#calendarDayList','done1',COLORS.done1);
+  await expectSolid(page,'#calendarDayList','todo2',COLORS.todo2);
+  await expect(page.locator('#calendarDayList [data-wait]')).toHaveCount(0);
+});
+
+// #4197(main 간헐): 일정이 막 반영된 뒤(그날을 '안다'가 된 뒤) 새 일정으로 그리기 전에, 월 보기가 지난번에 그린 값(일정 0개)으로 한 번 더
+// 그리는 길이 있다 — 달력 위 줄 높이 변화(ResizeObserver → forceRerender), 할 일 도착(setTasks), 펼치기 등. 그 그리기가 대답 전에 연 창을
+// '일정 없음'으로 확정해 버려, 뒤에 온 새 그리기로도 다시 채워지지 않았다. 같은 순서를 확정적으로 만든다: 일정을 넘겨받는 순간 할 일이 도착한다.
+test('하루 목록 창: 일정 반영 직후 달력이 지난 값으로 먼저 다시 그려도 창은 새 일정으로 채워진다',async({page})=>{
+  let release;const gate=new Promise(r=>{release=r});
+  await open(page,{width:412,hold:p=>p.route(u=>u.pathname==='/functions/v1/google-calendar'&&u.searchParams.get('action')==='events',async r=>{await gate;return r.fallback()})});
+  await page.locator('.cal-cell[data-date="2026-11-10"] .cal-day').first().click();
+  await expect(page.locator('#calendarDayList [data-wait]')).toBeVisible();
+  await page.evaluate(()=>{const sync=window.__KPTU_SYNC_GOOGLE_EVENTS__;window.__KPTU_SYNC_GOOGLE_EVENTS__=next=>{const out=sync(next);window.KPTUCalendarMonthView.setTasks([{id:'late-task',title:'가짜 늦은 할 일',date:'2026-11-12'}]);return out}});
+  release();
+  await expect(page.locator('#calendarGrid [data-google-event="done1"]').first()).toBeVisible();
+  await expectSolid(page,'#calendarDayList','done1',COLORS.done1);
+  await expect(page.locator('#calendarDayList [data-wait]')).toHaveCount(0);
 });
 
 test('목록 보기: 색 띠는 같은 톤 낮춘 색',async({page})=>{

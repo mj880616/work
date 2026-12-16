@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PICK_FOLDER, isFolderPick, folderPick, splitPicks, topPicked, pickCountLabel, folderMoveOk} from '../app/library-pick-folders.mjs';
+import {PICK_FOLDER, isFolderPick, folderPick, splitPicks, topPicked, pickCountLabel, folderMoveOk, looseDocs} from '../app/library-pick-folders.mjs';
 // S69-69 LIB-사각형폴더: 자료실 사각형 고르기가 폴더 줄을 폴더째 고를 때 쓰는 순수 함수. 이름은 지어낸 것.
 
 const F = (id, parent_id = null, project_id = null) => ({id, parent_id, project_id, name: '가상 ' + id});
@@ -53,4 +53,18 @@ test('사업영역 묶기(free=false)는 같은 틀 안으로만', () => {
   assert.equal(m.ok('p2'), true);
   assert.equal(m.ok('q'), false);
   assert.equal(folderMoveOk(list, ['p', 'q'], {free: false}).ok('p2'), false); // 틀이 섞이면 아무 곳도
+});
+
+// FOLDMOVE112: 폴더째 고른 폴더 아래(하위 폴더 안 포함)에 든 자료는 폴더에 딸려 간다 — 따로 옮기거나 지우지 않는다.
+test('폴더째 고른 폴더 안 자료는 빼고 폴더 밖 자료만 남긴다', () => {
+  const at = {d1: 'a', d2: 'a11', d3: 'b', d4: null, d5: 'gone'};
+  const docs = Object.keys(at).map(id => ({id}));
+  const of = d => at[d.id];
+  assert.deepEqual(looseDocs(FOLDERS, ['a'], docs, of).map(d => d.id), ['d3', 'd4', 'd5']);
+  assert.deepEqual(looseDocs(FOLDERS, ['a1', 'b'], docs, of).map(d => d.id), ['d1', 'd4', 'd5']);
+  // 고른 폴더가 없으면(또는 없는 폴더뿐이면) 그대로.
+  assert.deepEqual(looseDocs(FOLDERS, [], docs, of).map(d => d.id), ['d1', 'd2', 'd3', 'd4', 'd5']);
+  assert.deepEqual(looseDocs(FOLDERS, ['zz'], docs, of).map(d => d.id), ['d1', 'd2', 'd3', 'd4', 'd5']);
+  // id 문자열 목록에도 쓴다(삭제 길).
+  assert.deepEqual(looseDocs(FOLDERS, ['a'], ['d1', 'd3'], id => at[id]), ['d3']);
 });

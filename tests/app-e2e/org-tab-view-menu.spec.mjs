@@ -15,10 +15,7 @@ async function openTeam(page, width) {
   await page.setViewportSize({ width, height: width > 760 ? 900 : 860 });
   await openHome(page, { menuLayout: null });
   if (width > 760) await page.locator('#appView > .app-nav .nav-btn[data-view="team"]').click();
-  else {
-    await page.locator('#mobileMenuTab').click();
-    await page.locator('#mobileMenu .mobile-menu-panel nav[aria-label="더 보기"] button[data-view="team"]').click();
-  }
+  else await page.locator('#appView .mobile-tabs button[data-view="team"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 폰 하단바
   await expect(page.locator('#teamView')).toBeVisible();
   await expect(page.locator('#soOrganizationList [data-so-org]').first()).toBeVisible();
 }

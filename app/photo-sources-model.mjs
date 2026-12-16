@@ -192,6 +192,21 @@ export function pairUp(lower, upper) {
 export const PLACE_ORDER = Object.freeze(['onedrive', 'gdrive', 'phone']);
 const placeName = s => SOURCE_TEXT[s] || SOURCE_TEXT.onedrive;
 export const copiesOf = (item, copies) => (item && copies?.get?.(item.id)) || [];
+// 짝(pairUp 답 Map(아래 칸 → 위 칸)들) → copies(Map(위 칸 id → 숨은 아래 칸들)). mergeSources·일기 하루 사진이 같이 쓴다.
+export function twinCopies(...pairMaps) {
+  const copies = new Map();
+  for (const pairs of pairMaps) for (const [low, up] of pairs || []) { const l = copies.get(up.id); if (l) l.push(low); else copies.set(up.id, [low]); }
+  return copies;
+}
+// 요청 4246 사용자 결정 "로컬 사진 영상은 무조건 로컬 우선": 같은 사진이 폰과 클라우드(원드라이브·구글 드라이브)에 다 있으면
+// 보기(크게 보기 그림)·재생·확대 원본은 늘 폰 것부터 쓴다. 목록에 보이는 칸(별표·지우기·찾는 말 대상)은 그대로 두고 '어느 원본을 읽나'만 여기서 정한다.
+// 답 = 읽을 차례(앞부터 시도, 앞 것을 못 읽을 때만 다음): [폰 사본…, 보이는 칸]. phone:false(폰 사진을 지금 읽을 수 없음)면 폰 사본을 건너뛴다.
+export function localFirst(item, copies, {phone = true} = {}) {
+  if (!item) return [];
+  if (item.kind === 'phone') return [item];
+  const ph = phone ? copiesOf(item, copies).filter(c => c?.kind === 'phone' && !!c.video === !!item.video) : [];
+  return [...ph, item];
+}
 export function placesOf(item, copies) {
   if (!item) return [];
   const has = new Set([PLACE_ORDER.includes(item.source) ? item.source : 'onedrive', ...copiesOf(item, copies).map(c => c.source)]);
@@ -231,8 +246,7 @@ export function mergeSources(streams, sort, {dropDup = true, floor = null} = {})
   const gdKept = gd.filter(it => !gdUp.has(it));
   const phOd = dropDup ? pairUp(ph, od) : new Map();
   const phGd = dropDup ? pairUp(ph.filter(it => !phOd.has(it)), gdKept) : new Map();
-  const copies = new Map();
-  for (const pairs of [gdUp, phOd, phGd]) for (const [low, up] of pairs) { const l = copies.get(up.id); if (l) l.push(low); else copies.set(up.id, [low]); }
+  const copies = twinCopies(gdUp, phOd, phGd);
   const all = [];
   for (const s of streams) for (const it of s.items) {
     if (it.source === 'gdrive' && gdUp.has(it)) continue;

@@ -72,7 +72,7 @@ async function expectDock(page, v, width) {
   expect(g.barTop - g.strip.bottom, `${v} 하단바 바로 위`).toBeLessThanOrEqual(8);
   expect(g.slotTabs, `${v} 화면 머리 줄에 탭 없음`).toBe(0);
   expect(g.overflow, `${v} 가로 넘침 없음`).toBeLessThanOrEqual(0);
-  await expect.poll(() => tabNames(strip(page, v))).toEqual(['드라이브', '업무 자료']); // V93-FT1 보강: 하위 이름 '파일' → '드라이브'
+  await expect.poll(() => tabNames(strip(page, v))).toEqual(['업무 자료', '드라이브']); // FILETAB(요청): [업무 자료 | 드라이브] 순서
   await expect(strip(page, v)).toHaveClass(/ds-seg/);
   await expect(strip(page, v).locator(`[data-view="${v}"]`)).toHaveAttribute('aria-pressed', 'true');
   return g;
@@ -95,7 +95,7 @@ async function swipe(page, dx) {
 test.describe('폰 412', () => {
   test.use({ viewport: { width: 412, height: 860 }, hasTouch: true, isMobile: true });
 
-  test('[파일]: 탭 [드라이브|업무 자료]는 하단바 바로 위 가운데, 출처 그림·보기 단추는 앱 머리 줄 제목 오른쪽, 화면 머리 줄 없음, 열 때 한 번에 최종 모양', async ({ page }) => {
+  test('[파일]: 탭 [업무 자료|드라이브]는 하단바 바로 위 가운데, 출처 그림·보기 단추는 앱 머리 줄 제목 오른쪽, 화면 머리 줄 없음, 열 때 한 번에 최종 모양', async ({ page }) => {
     const { errors } = await start(page, 412);
     await recordFrames(page, 'files');
     await openFiles(page, 412);
@@ -171,16 +171,17 @@ test.describe('폰 412', () => {
     await expect.poll(() => view(page)).toBe('files');
     expect((await geo(page, 'files')).parts).toEqual(['srcs', 'view']);
     // 좌우 밀기: 왼쪽 = 다음 탭(업무 자료), 오른쪽 = 앞 탭, 맨 앞·맨 끝에서는 그대로.
+    // FILETAB: 탭 순서 [업무 자료 | 드라이브] — 드라이브가 맨 끝, 업무 자료가 맨 앞.
     await swipe(page, -140);
+    await page.waitForTimeout(400);
+    expect(await view(page), '맨 끝(드라이브)').toBe('files');
+    await swipe(page, 140);
     await expect.poll(() => view(page)).toBe('library');
+    await swipe(page, 140);
+    await page.waitForTimeout(400);
+    expect(await view(page), '맨 앞(업무 자료)').toBe('library');
     await swipe(page, -140);
-    await page.waitForTimeout(400);
-    expect(await view(page), '맨 끝(자료 요약 없음)').toBe('library');
-    await swipe(page, 140);
     await expect.poll(() => view(page)).toBe('files');
-    await swipe(page, 140);
-    await page.waitForTimeout(400);
-    expect(await view(page), '맨 앞').toBe('files');
     // 다른 메뉴로 가면 머리 줄 단추는 화면 안 원래 자리로 돌아가 숨는다.
     await page.locator('.mobile-tabs [data-view="home"]:visible').tap();
     await expect.poll(() => view(page)).toBe('home');
@@ -230,11 +231,11 @@ test('폴드 펼침 700: 탭은 하단바 위 가운데, [파일] 단추는 앱 
   expect(g.parts).toEqual(['srcs', 'view']);
 });
 
-test('PC 1280: 왼쪽 메뉴 [파일] 아래 [드라이브|업무 자료](자료 요약 없음), 화면 안 첫 줄 단추 그대로, 아래 탭 줄 없음', async ({ page }) => {
+test('PC 1280: 왼쪽 메뉴 [파일] 아래 [업무 자료|드라이브](자료 요약 없음), 화면 안 첫 줄 단추 그대로, 아래 탭 줄 없음', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openHome(page, { menuLayout: null, query: '?view=files' });
   await expect.poll(() => view(page)).toBe('files');
-  await expect(page.locator('#appView > .app-nav [data-nav-sub="files"] .nav-sub-btn')).toHaveText(['드라이브', '업무 자료']);
+  await expect(page.locator('#appView > .app-nav [data-nav-sub="files"] .nav-sub-btn')).toHaveText(['업무 자료', '드라이브']);
   await expect(page.locator('#appView > .app-nav')).not.toContainText('자료 요약');
   await expect(page.locator('#appView [data-menu-sub-tabs]')).toHaveCount(0);
   await expect(page.locator('#filesRoot .fx-top [data-fx-srcs]')).toHaveCount(1);

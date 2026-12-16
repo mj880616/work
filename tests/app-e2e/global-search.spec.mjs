@@ -436,3 +436,30 @@ test('PC 1280: 자료실 결과 [폴더로 옮기기…] → [+ 새 폴더 만�
   await expect(page.locator('#kptuNotice')).toContainText('옮겼어요 1개 → 교섭 새 폴더 폴더');
   expect(errors).toEqual([]);
 });
+
+// 요청 #4189(2026-12-12 사용자 결정 "쓰지도 않고 있어 지워"): 찾기 창의 AI 묻기 줄·답 상자·'최근 물어본 것'은 지웠다.
+// 질문처럼 쳐도 결과 맨 위·맨 아래에 묻기 자리가 없고, Enter는 아무것도 부르지 않으며, AI(ai-assist)·옛 답 표를 부르지 않는다.
+for(const width of [1280,412]){
+ test(`요청 4189 ${width}: 질문처럼 쳐도 AI 묻기 줄·답 상자·최근 물어본 것이 없고 AI를 부르지 않는다`,async({page})=>{
+  await page.setViewportSize({width,height:860});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const calls=[],ai=[],recent=[];
+  await openHome(page,{beforeLoad:async()=>{
+    await routeSearch(page,calls);
+    await page.route(SB+'/functions/v1/ai-assist',route=>{const b=route.request().postDataJSON?.();ai.push(b?.kind);return route.fulfill({status:500,contentType:'application/json',body:'{}'});});
+    await page.route(SB+'/rest/v1/app_ask_answers**',route=>{recent.push(route.request().url());return route.fulfill({status:200,contentType:'application/json',body:'[]'});});
+  }});
+  const input=width>760?top(page):null;
+  if(input){await input.click();await input.fill('교섭 결과 뭐였지?');}
+  else{await page.goto(page.url().replace(/[?#].*$/,'')+'?view=search&q='+encodeURIComponent('교섭 결과 뭐였지?'));}
+  const host=width>760?panel(page):page.locator('#searchView');
+  await expect(host.locator('.gs-band').first()).toBeVisible();
+  await expect(host.locator('[data-gs-ask], [data-gs-ask-more], [data-gs-ask-again], [data-gs-recent], .gs-recent')).toHaveCount(0);
+  await expect(host).not.toContainText('물어보기');
+  await expect(host).not.toContainText('최근 물어본 것');
+  if(input){await input.press('Enter');}
+  expect(ai.filter(k=>k==='ask_web2')).toEqual([]);
+  expect(recent).toEqual([]);
+  expect(errors).toEqual([]);
+ });
+}

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { srcPick, openSrcMenu, openHeadMenu, sizeBtn } from './helpers/photo-head.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { holdCell } from './helpers/photo-hold.mjs';
 // PHOTO-사진메뉴(docs/design/photo-menu.md): '사진' 메뉴 = 원드라이브 사진·동영상 최신순 격자(서버 library 쪽 읽기)·날짜 머리줄·[달력](days)·[휴지통](trash-*)·
 // 거르기(전체·★·동영상·스크린샷, view_prefs.photo_view)·크게 보기(일기와 같은 부품)·길게 눌러 여러 장 고르기·설정 창(일기와 같은 부품, 이 화면 안에서).
 // 지어낸 Supabase: onedrive-photos(Edge)·app_diary_stars·프로필 view_prefs. 시계는 2026-10-06 KST.
@@ -93,8 +94,7 @@ async function fixture(page, { width = 390, status = { configured: true, connect
 async function openPhotos(page, width) {
   if (width <= 760) {
     // S68-37: 저장된 메뉴 순서가 없는 계정은 [사진]이 기본 하단바 칸, 순서를 저장한 계정은 [메뉴] 창 칸이다.
-    if (await page.locator('.mobile-tabs [data-view="photos"]').isVisible()) await page.locator('.mobile-tabs [data-view="photos"]').click();
-    else { await page.locator('#mobileMenuTab').click(); await page.locator('#mobileMenu nav').getByRole('button', { name: '사진', exact: true }).click(); }
+    await page.locator('.mobile-tabs [data-view="photos"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '사진', exact: true }).click();
   await expect(page.locator('#photosView')).toBeVisible();
 }
@@ -218,7 +218,7 @@ test('사진 메뉴: 길게 눌러 여러 장 선택 → [☆ 별표]·[🗑 삭
   const f = await fixture(page, { width: 390 });
   await openPhotos(page, 390);
   await expect(items(page)).toHaveCount(7);
-  const hold = async locator => { const b = await locator.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up(); };
+  const hold = locator => holdCell(page, locator);
   await hold(items(page).nth(0));
   await expect(root(page).locator('[data-photos-sel]')).toBeVisible();
   await expect(root(page).locator('[data-photos-sel-count]')).toHaveText('1개 선택됨');

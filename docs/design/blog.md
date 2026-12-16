@@ -258,7 +258,7 @@ Expand → Deploy → Verify(`docs/web2-expand-deploy-verify-contract.md`): 주�
 
 - 링크 게시는 노트를 고치면 바로 바뀐다. 블로그를 [다시 게시]로 정하면 두 출구의 원칙이 달라진다 — 링크도 맞출지 별도 결정.
 - `ai-assist`의 공유 페이지 AI 초안(kind `share_draft`)은 부르는 화면이 없다(`note-publish.md` 4절에 이미 적힘, 그대로).
-- 공유 화면(`share/`)과 블로그 화면(`blog/`)은 GitHub Pages 원 주소(`mj880616.github.io/work/…`)에서도 열린다. 지금 공유 화면과 같은 수준(로그인 정보 없음, 읽기 함수 허용 출처 밖이라 글은 안 나옴) — 그대로 두고 적어만 둔다.
+- 공유 화면(`share/`)과 블로그 화면(`blog/`)은 GitHub Pages 원 주소(`workonplus.github.io/work/…`)에서도 열린다. 지금 공유 화면과 같은 수준(로그인 정보 없음, 읽기 함수 허용 출처 밖이라 글은 안 나옴) — 그대로 두고 적어만 둔다.
 - `nojoplus.com`의 그 밖 `/work/**` 넘김은 `work.bokdoong.com`을 거쳐 한 번 더 넘어간다. 노조+ 앱 때 정리.
 
 ## 14. 구현 상태 (2026-12-05 BLOG ②-b·③ 착수)

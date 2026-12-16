@@ -5,6 +5,7 @@ import { expectNoteTitle } from './helpers/note-title.mjs';
 import { noteTrash } from './helpers/note-trash.mjs';
 import { closeNote } from './helpers/note-close.mjs';
 import { answerAsk } from './helpers/small-notice.mjs';
+import { expectChoiceAtButton } from './helpers/choice-anchor.mjs';
 
 // UI-업데이트목록메뉴: every update row has [복사] and [⋯] at its top right (same look and behavior as the note rows, UI-노트메뉴정리).
 // The ⋯ holds 수정 · 연결하기 · 할 일로 · 노트로 · 삭제 (삭제 last, danger color) and opens right under the pressed ⋯.
@@ -52,10 +53,16 @@ const press = async (page, l, width) => { await expect(l).toBeVisible(); if (wid
 const menu = page => page.locator('#basketRowMenu');
 const rowMore = (page, id) => page.locator(`[data-basket-row-more="${id}"]`);
 const detail = page => page.locator('[data-basket-detail]');
+// MU2-2 FORGET-보낼곳: 보낼 곳 갈래(노트 갈래·일정으로·노트로·하루 기록으로·사업 보고로 옮기기)는 ⋯ [보낼 곳…] 하위 창(공용 고르기 창) 안.
+const SEND = new Set(['업무 노트에', '가족 노트에', '일정으로', '노트로', '하루 기록으로', '사업 보고로 옮기기']);
+const sendSheet = page => page.locator('#forgetSendSheet');
 async function choose(page, id, label, width) {
   await press(page, rowMore(page, id), width);
   await expect(menu(page)).toBeVisible();
-  await press(page, menu(page).getByRole('button', { name: label, exact: true }), width);
+  if (!SEND.has(label)) { await press(page, menu(page).getByRole('button', { name: label, exact: true }), width); return; }
+  await press(page, menu(page).getByRole('button', { name: '보낼 곳…', exact: true }), width);
+  await expect(sendSheet(page)).toBeVisible();
+  await press(page, sendSheet(page).getByRole('button', { name: label, exact: true }), width);
 }
 
 for (const width of [390, 1280]) {
@@ -77,8 +84,9 @@ for (const width of [390, 1280]) {
     { await press(page, rowMore(page, C), width); await expect(menu(page).getByRole('button', { name: '복사', exact: true })).toHaveCount(0); await expect(menu(page).locator('button').nth(2)).toHaveText('수정'); await page.keyboard.press('Escape'); await expect(menu(page)).toBeHidden(); }
     await press(page, more, width);
     await expect(menu(page)).toBeVisible(); await expect(more).toHaveAttribute('aria-expanded', 'true');
-    // FORGET-줄단추정리: 잊지 말기 줄 ⋯는 맨 위 [할 일로] 노트 갈래 · 가는 줄 · 나머지, [참고함]·[보류로]는 줄 단추([참고함][무시])라 없음.
-    await expect(menu(page).locator('button')).toHaveText(['할 일로', '업무 노트에', '복사', '수정', '연결하기', '일정으로', '노트로', '하루 기록으로', '사업 보고로 옮기기', '업무일지에 남기기', '삭제']);
+    // MU2-2 FORGET-보낼곳: 잊지 말기 줄 ⋯ = [할 일로][보낼 곳…] · 가는 줄 · 나머지(13 → 7), [참고함]·[보류로]는 줄 단추([참고함][무시])라 없음.
+    await expect(menu(page).locator('button')).toHaveText(['할 일로', '보낼 곳…', '복사', '수정', '연결하기', '업무일지에 남기기', '삭제']);
+    await expect(menu(page).getByRole('button', { name: '보낼 곳…', exact: true })).toHaveAttribute('aria-haspopup', 'dialog');
     await expect(menu(page).locator('hr.nbx-menu-sep')).toHaveCount(1);
     await expect(menu(page).locator('button').last()).toHaveClass(/basket-menu-danger/);
     for (const b of await menu(page).locator('button').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);
@@ -184,6 +192,41 @@ for (const width of [390, 1280]) {
     expect(f.errors).toEqual([]);
   });
 }
+
+// MU2-2 FORGET-보낼곳(2026-12-08 사용자 결정 "'할 일로'는 맨 위에 두고 나머지 보낼 곳을 하위 창으로"): 업데이트 줄 ⋯ [보낼 곳…] → 공용 고르기 창.
+// 창 안 차례 [업무 노트에][일정으로][노트로][하루 기록으로][사업 보고로 옮기기](가족 기능 없는 계정 — [가족 노트에] 없음), ⋯ 바로 아래·화면 안·하단바 위.
+// Esc·뒤로가기는 창만 닫고(아무것도 쓰지 않음, 초점은 ⋯), 창 안 항목은 메뉴에 있던 때와 같은 길([노트로]는 같은 질문·같은 PATCH).
+for (const width of [390, 1280]) test(`update row ⋯ [보낼 곳…]: sub sheet items and order, Esc·Back close it, an item takes the same path ${width}`, async ({ page }) => {
+  const f = await fixture(page, width);
+  const more = rowMore(page, B);
+  await press(page, more, width);
+  await press(page, menu(page).getByRole('button', { name: '보낼 곳…', exact: true }), width);
+  await expect(menu(page)).toBeHidden();
+  await expect(sendSheet(page)).toBeVisible();
+  await expect(sendSheet(page).locator('h2')).toHaveText('보낼 곳');
+  await expect(sendSheet(page).locator('[data-nbx-send]')).toHaveText(['업무 노트에', '일정으로', '노트로', '하루 기록으로', '사업 보고로 옮기기']);
+  await expect(sendSheet(page).locator('[data-nbx-send]').first()).toBeFocused();
+  await expectChoiceAtButton(page, sendSheet(page), more); // 공용 고르기 창 기준: ⋯ 바로 아래(위)·화면 안·하단바 위·첫 줄 보임
+  for (const b of await sendSheet(page).locator('[data-nbx-send]').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(36);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // Esc: 창만 닫힘, 초점은 ⋯, 쓰기 없음.
+  await page.keyboard.press('Escape');
+  await expect(sendSheet(page)).toBeHidden(); await expect(more).toBeFocused(); await expect(detail(page)).toBeHidden();
+  // 뒤로가기: 창만 닫고 잊지 말기 화면에 그대로.
+  await press(page, more, width); await press(page, menu(page).getByRole('button', { name: '보낼 곳…', exact: true }), width);
+  await expect(sendSheet(page)).toBeVisible();
+  await page.goBack();
+  await expect(sendSheet(page)).toBeHidden(); await expect(more).toBeVisible();
+  await expect(page.locator('#basketView')).toBeVisible();
+  expect(f.writes).toEqual([]);
+  // [노트로]: 메뉴에 있던 때와 같은 질문 → 같은 서버 쓰기(kind 'note' PATCH 하나).
+  await choose(page, B, '노트로', width);
+  expect(await answerAsk(page, true)).toBe('‘합성 둘째 업데이트’을(를) 노트로 옮길까요?');
+  await expect(page.locator('#toast')).toHaveText('노트로 옮겼어요.');
+  expect(f.writes).toHaveLength(1);
+  expect(f.writes[0].query).toMatchObject({ id: 'eq.' + B, kind: 'eq.basket' }); expect(f.writes[0].body).toMatchObject({ kind: 'note', title: '합성 둘째 업데이트' });
+  expect(f.posts).toEqual([]); expect(f.errors).toEqual([]);
+});
 
 // STAB-E2E(10/30): the list's own re-read finishing while a row's ⋯ menu is open used to redraw the list and close the menu, so the
 // item under the finger vanished (main 74705ccf, 390). The redraw keeps the menu open on the same update's new ⋯, items still work.

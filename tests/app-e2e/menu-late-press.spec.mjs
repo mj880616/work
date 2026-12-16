@@ -22,7 +22,7 @@ async function noteServer(page) {
   });
 }
 
-test('폰 390: [메뉴] › [노트]의 뒤로가기가 늦게 와도, 그 사이 연 노트는 닫히지 않는다', async ({ page }) => {
+test('폰 390: [메뉴] › [내 프로필]의 뒤로가기가 늦게 와도, 그 사이 연 노트는 닫히지 않는다', async ({ page }) => {
   test.setTimeout(90000);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -47,8 +47,9 @@ test('폰 390: [메뉴] › [노트]의 뒤로가기가 늦게 와도, 그 사�
   });
   const menuTab = page.locator('#mobileMenuTab:visible').first();
   await menuTab.click();
-  const sheetNote = page.locator('#mobileMenu:not([hidden]) [data-basket-kind-nav="note"]');
-  await sheetNote.click();
+  // MENU-폰막대(요청 4123번): [메뉴] 창에는 메뉴 줄이 없어(모두 하단바) 창의 줄 [내 프로필]로 본다 — 같은 '창 닫고 나서 누르기' 길(topbar-actions.js).
+  const sheetRow = page.locator('#mobileMenu:not([hidden]) [data-profile-open]');
+  await sheetRow.click();
   await expect(page.locator('#mobileMenu')).toBeHidden();
   // 늦은 할 일이 돌기 전에 노트 하나를 연다.
   await row.click();
@@ -57,5 +58,6 @@ test('폰 390: [메뉴] › [노트]의 뒤로가기가 늦게 와도, 그 사�
   // 늦은 할 일이 돈 뒤에도 연 노트 그대로.
   await page.waitForTimeout(2000);
   await expect(read).toContainText('둘째 문단');
+  await expect(page.locator('#profileView')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

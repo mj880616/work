@@ -3,7 +3,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
-import {MENU_WORDS, MENU_RULES, subLabel, menuRuleIssues} from '../app/menu-words.mjs';
+import {MENU_WORDS, MENU_RULES, subLabel, menuRuleIssues, ORG_MENU_WORDS, ORG_SETTINGS_ITEM, ORG_FILES_FOLDER_ITEM} from '../app/menu-words.mjs';
 import {rowMenuHtml} from '../app/row-menu.js';
 import {treeMenuItems, TREE_MENU_LABEL} from '../app/files-tree-menu.mjs';
 import {PHOTO_ACT_TEXT, PHOTO_BAR_TEXT} from '../app/photo-menu-items.mjs';
@@ -103,4 +103,73 @@ test('MN4 전수: 메뉴 단추 글자 끝 꺾쇠가 화면 코드에 없다', (
     for (const m of src.matchAll(/(?:옮기기|바꾸기|요약|넣기|색|선택|정렬|내보내기|공유)\s?\u203A<\/button>/g)) hits.push(`${f}: ${m[0]}`);
   }
   assert.deepEqual(hits, []);
+});
+
+// MU2-5(가-5, 2026-12-08 사용자 결정 5번): 설정성 항목 → 하위 창 하나. 읽을 거리 머리 ⋯ = [지금 채우기][수집 설정…][숨긴 글],
+// 수집 설정 줄은 창 안(관심 주제 후보가 있으면 한 줄 더). 자료실 폴더 ⋯ 설정 줄 3 → [폴더 설정…] 1(창 안 켜고 끄는 줄).
+test('MU2-5 읽을 거리 머리 ⋯ 3줄 · [수집 설정…] 하위 창 — MN1~MN4', async () => {
+  const {OS_HEAD_MENU, OS_SET_ACT, osSetItems} = await import('../app/outside-statements-model.mjs');
+  assert.deepEqual(OS_HEAD_MENU.map(it => it.label), ['지금 채우기', '수집 설정…', '숨긴 글']);
+  assert.deepEqual(menuRuleIssues(OS_HEAD_MENU), []);
+  assert.equal(OS_HEAD_MENU.find(it => it.popup)?.act, OS_SET_ACT);
+  assert.deepEqual(osSetItems(0).map(it => it.label), ['단체 켜고 끄기', '언론 매체 켜고 끄기', '키워드 수정', '별표 폴더', '관심 주제']);
+  assert.deepEqual(osSetItems(2).map(it => it.label).at(-1), '관심 주제 후보 2');
+  assert.equal(osSetItems(2).at(-1).act, 'interests');
+  for (const n of [0, 3]) assert.deepEqual(menuRuleIssues(osSetItems(n)), []);
+});
+test('MU2-5 자료실 폴더 ⋯ 설정 줄 → [폴더 설정…] 하위 창', async () => {
+  const {FOLDER_SET_MENU, folderSetItems, RECEIVE_MENU} = await import('../app/library-receive.js');
+  assert.equal(FOLDER_SET_MENU, '폴더 설정…');
+  assert.deepEqual(menuRuleIssues([{label: FOLDER_SET_MENU, popup: true}, {label: '삭제'}]), []);
+  assert.deepEqual(folderSetItems({}), []);
+  const all = folderSetItems({receive: {on: true}, weekly: [{kind: 'personal', on: false, label: '내 주간 보고 저장 폴더'}, {kind: 'confirmed', on: true, label: '팀 보고 취합 저장 폴더'}]});
+  assert.deepEqual(all.map(it => [it.act, it.label, it.on]), [['receive', RECEIVE_MENU, true], ['weekly-personal', '내 주간 보고 저장 폴더', false], ['weekly-confirmed', '팀 보고 취합 저장 폴더', true]]);
+  // 폴더 메뉴 코드에는 설정 줄을 직접 그리지 않는다(창 하나).
+  const src = read('app/library-folders.js');
+  assert.ok(!/data-lu-folder-action="\$\{action\}"|data-lu-folder-action="receive"|toggleLine\(/.test(src));
+  assert.ok(src.includes('data-lu-folder-action="settings"'));
+});
+
+// 재발 방지 점검표 RC1-08(docs/design/regression-checklist.md, 요청 #4207): 도움말 메뉴([쓰는 법]·사용법·도움말)는 숨기지 않고
+// 경로·본문까지 지웠다(HELP-쓰는법삭제 2026-12-08). 화면 코드(주석 뺀 글자)에 그 메뉴 글자가 다시 생기면 실패.
+test('RC1-08 [쓰는 법]·도움말 메뉴 글자가 화면 코드에 없다', () => {
+  const stripComments = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
+  const walk = dir => readdirSync(dir, {withFileTypes: true}).flatMap(d => {
+    const p = `${dir}/${d.name}`;
+    if (d.isDirectory()) return /^(hwp-lab|release-notes|vendor)$/.test(d.name) || /-\d+\.\d+/.test(d.name) ? [] : walk(p);
+    return /\.(m?js|html)$/.test(d.name) ? [p] : [];
+  });
+  const hits = [];
+  for (const f of walk('app')) {
+    const src = stripComments(read(f));
+    for (const m of src.matchAll(/쓰는\s?법|도움말|사용법/g)) hits.push(`${f}: ${src.slice(Math.max(0, m.index - 20), m.index + 10).replace(/\s+/g, ' ')}`);
+  }
+  assert.deepEqual(hits, []);
+});
+
+// MNU2(요청 #3791 ⑤): 조직 관리 화면 ⋯의 설정성 세 줄은 [설정…] 하위 창 한 줄로 묶었다(MN2·MN4). 창 안 줄은 공용 고르기 창이 그린다.
+test('MNU2 조직 관리 ⋯: [설정…] 한 줄(MN4 \'…\')이고 설정성 줄이 메뉴에 따로 없다', () => {
+  assert.equal(ORG_SETTINGS_ITEM, '설정…');
+  assert.equal(ORG_MENU_WORDS.settings, '설정');
+  assert.equal(ORG_FILES_FOLDER_ITEM, '첨부 파일 저장 폴더…');
+  const src = read('app/suborganizations.js');
+  const screenMenu = src.slice(src.indexOf('function screenMenuHtml()'), src.indexOf('// S71-35: \'담당 조직에서 제외\''));
+  assert.match(screenMenu, /data-so-settings/);
+  for (const gone of ['data-so-stage-manage', 'data-so-files-parent', 'quietItems', 'data-so-quiet']) assert.ok(!screenMenu.includes(gone), `${gone}는 화면 ⋯에 없다`);
+  const items = [{label: '새 담당조직'}, {label: '목록 구분 만들기'}, {label: ORG_SETTINGS_ITEM, popup: true}, {label: ORG_MENU_WORDS.pick}, {label: ORG_MENU_WORDS.trash}];
+  assert.deepEqual(menuRuleIssues(items), []);
+  // 설정 창 안 줄은 공용 고르기 창(choice-sheet.js)으로 — 읽을 거리 [수집 설정…]·자료실 [폴더 설정…]과 같은 부품.
+  assert.match(src, /import\('\.\/choice-sheet\.js'\)/);
+});
+
+// MNU2(요청 #3791, RC1-08·MN3): 항목 1개짜리 ⋯는 두지 않는다 — 공용 rowMore가 한 곳에서 글자 단추로 바꾼다. 홈 조직 소식 줄 ⋯ [원래 글 보기]는 없앴다.
+test('MNU2 항목 1개짜리 ⋯: rowMore 한 곳이 solo 줄을 글자 단추로 그리고, 홈 조직 소식 줄에 ⋯가 없다', () => {
+  const rm = read('app/row-more.js');
+  assert.match(rm, /if \(solo && items\.length === 1\) return soloAct\(/);
+  for (const [file, text] of [['app/journal-weekly.js', '기억 메뉴'], ['app/journal-weekly.js', '${b.label} 메뉴'], ['app/journal.js', '내 양식 다른 모양 선택']]) assert.match(read(file).split('\n').filter(l => l.includes(text)).join('\n'), /solo:true/, `${text}는 solo`);
+  assert.match(rm, /row-act row-more-solo/);
+  assert.match(read('app/ui-standard.css'), /button\.row-act\.row-more-solo\.row-more-danger\{ color:var\(--kptu-danger\); \}/);
+  const journal = read('app/journal.js');
+  assert.ok(!journal.includes('원래 글 보기') || /\/\/[^\n]*원래 글 보기/.test(journal.split('\n').filter(l => l.includes('원래 글 보기')).join('\n')), '코드에 [원래 글 보기] 메뉴 글자가 없다');
+  assert.ok(!journal.includes('journalOriginal') && !journal.includes('data-journal-original'));
 });

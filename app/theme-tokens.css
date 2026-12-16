@@ -83,11 +83,13 @@
 :root{
   /* S67-64 UI-윗줄한줄(명진 2026-11-21 시안 D2 제목 글씨): 폰 화면 윗줄의 화면 이름(앱 머리줄·사업 관리 첫 줄·홈 날짜)은 15px·500. */
   /* S73-06 UI-스크롤막대잡기(명진 11/27): 막대는 창 끝에 붙이고, 평소엔 가늘게·마우스를 올리면 굵게. 막대 칸 = --ds-scrollbar-size(늘 같음, 글 안 흔들림),
-     보이는 굵기 = size - inset. 폰·터치는 예전 그대로(6px·안쪽 비움 0). 마우스가 있는 화면(PC)만 칸 14px · 평소 4px(inset 10) · 올리면 10px(inset 4). 모양 규칙은 base-ui.css 한 곳. */
-  --ds-scrollbar-size:6px;--ds-scrollbar-inset-rest:0px;--ds-scrollbar-inset-hover:0px;--ds-scrollbar-radius:999px;
+     보이는 굵기 = size - inset. 폰·터치는 예전 그대로(6px·안쪽 비움 0). 마우스가 있는 화면(PC)만 칸 16px · 평소 6px(inset 10) · 올리면 12px(inset 4) · 손잡이 최소 길이 48px(12/14 명진 "작아서 잡기 힘듦"). 모양 규칙은 base-ui.css 한 곳. */
+  --ds-scrollbar-size:6px;--ds-scrollbar-inset-rest:0px;--ds-scrollbar-inset-hover:0px;--ds-scrollbar-thumb-min:0px;--ds-scrollbar-radius:999px;
   --ds-text-head:15px;
   --ds-text-title:18px;--ds-text-row:13px;--ds-text-meta:12px;--ds-text-section:13px;
   --ds-text-button:13px;--ds-text-read:15px;
+  /* MENU-폰막대(요청 4123번): 폰 하단바는 숨긴 메뉴 뺀 모든 메뉴(+[메뉴], 기본 8칸)라 412px에서 칸 폭 약 51px — 칸 이름 11px·그림 둘레 가로 8px로 '조직·사업'도 한 줄. */
+  --ds-tab-text:11px;--ds-tab-icon-pad-x:8px;
   /* S87-09 보드 노트·파일 카드(A안, docs/design/approved/board-card-A.md): 제목 14px · 아이콘 18px · 노트 아이콘 남색 선 · 고른 카드 연한 남색 바탕. 카드 기본 폭·높이(210×40)는 note-board-model.mjs CARD_W×CARD_H와 같다. */
   --ds-text-board-card:14px;--ds-board-icon:18px;--ds-board-card-w:210px;--ds-board-card-h:40px;--ds-board-card-ink:#4a5a78;--ds-board-card-sel:rgba(74,90,120,.08);
   /* WEEKLY-제목서식(2026-11-28 사용자 결정 시안 A, docs/design/approved/weekly-tidy.md ③): 주간 보고 화면 제목 세 단계는 노조 한글 양식
@@ -98,6 +100,12 @@
   --ds-weekly-indent:8px;
   /* WEEKLY-조직이름막대(weekly-tidy.md ⑧): 주간 보고 이름 줄(3. 사업장·4. 조직 이름) 왼쪽 회색 막대. 색은 테마 따라 흐린 글자색 — 진한 테두리색(--kptu-border-strong)은 바탕과 대비 1.5:1이라 3:1을 못 넘는다. */
   --ds-weekly-name-bar:var(--kptu-muted);--ds-weekly-name-bar-width:3px;--ds-weekly-name-gap:8px;
+  /* PILL-B(요청 #4390·사용자 결정 '습관 구분 왼쪽 막대'): 습관 하나하나 왼쪽 세로 막대(굵기·색·막대와 글 사이)와 식사 창 사진 아래 간격. */
+  --ds-habit-bar-width:3px;--ds-habit-bar-color:var(--ds-kind-journal-ink);--ds-habit-bar-gap:var(--ds-gap-pane);--ds-meal-pic-gap:var(--ds-gap-pane);
+  /* HABITCHIP A안(요청 #4484): 홈 습관 줄 칩 앞 아이콘 크기·선 굵기(안 한 칩 = 가는 선, 한 칩 = 굵은 선). */
+  --ds-habit-icon-size:12px;--ds-habit-icon-stroke:1.7;--ds-habit-icon-stroke-on:2;
+  /* HABITCHIPA 고침: 폰 412에서 칩 5개가 한 줄에 들어오도록 아이콘 붙어 넓어진 폭을 되찾는다(글자 크기·칩 높이·터치 영역 유지). */
+  --ds-habit-chip-pad-x:5px;--ds-habit-chip-gap:2px;--ds-habit-chips-gap:2px;
   --ds-weight-regular:400;--ds-weight-medium:500;
   --ds-line-width:0.5px;--ds-line:var(--kptu-border-strong);
   --ds-radius-box:12px;--ds-radius-control:8px;
@@ -109,6 +117,8 @@
   --ds-control-height:46px;--ds-control-pad-x:14px;
   /* MTG-보고창칸정리(명진 2026-10-27): 창 안 한 줄 입력·고르기 칸 높이 하나(전에는 46px). 큰 버튼(--ds-control-height)과 별개다. */
   --ds-field-height:28px;
+  /* HABFIX(요청 4424): 습관 칸의 숫자 칸·양 고르기 칸 최소 폭(소수 한 자리 '7.5'·'작은 접시'가 잘리지 않게). 글자 크기 기준 em이라 PC·폰 같다. */
+  --ds-habit-num-w:4.6em;--ds-habit-select-w:9.4em;
   /* NOTE-입력줄높이(S71-67, 2026-11-26 사용자 결정 B): 빠른 입력 줄(입력칸·폴더 아이콘·[추가]) 세 칸이 같은 높이 하나. 누르는 범위는 44px. */
   --ds-quick-row-height:40px;
   /* UI-버튼크기(2026-10-17 사용자 결정): 큰 버튼(--ds-control-height)은 그 화면의 주 동작만. 전환(세그먼트)·필터(알약 칩)·보조 버튼은
@@ -123,9 +133,14 @@
   --ds-col-title-min:max(120px, 35%);
   /* MTG-3칸폭끌기(2026-10-26): 3단 화면(사업 보고)의 칸 폭 — 왼쪽 두 칸의 최소 폭과 기본 비율 1 : 1 : 4(= 1/6 : 1/6 : 2/3). split-resize.js가 끌어서 바꾼 값을 fr로 덮어쓴다. */
   --ds-split-col-min:150px;--ds-split-col-b-min:112px;--ds-split-col-a:1.3fr;--ds-split-col-b:.8fr;--ds-split-col-c:5.9fr; /* S52-34 UI-전체정리(사업 보고): 회의 이름·차수 날짜가 "가상 회…"·"1…"로 잘리지 않게 기본 폭·최소 폭을 넓힘(결과 칸은 여전히 왼쪽 두 칸의 2.6배 이상). S56-36: 차수 칸 최소 112px = '46차 11.10'이 한 줄로 다 보이는 폭(1280에서 기본 비율이면 100px라 '4.. 11...'로 잘렸다, 줄 오른쪽 여백 8px과 함께). 1024~1279px은 meeting-ui.css에서 96px(줄임표) 그대로 */
-  --ds-compact-height:32px;--ds-compact-pad-x:12px;--ds-compact-text:13px;--ds-chip-radius:999px;
+  --ds-compact-height:32px;--ds-compact-pad-x:12px;--ds-compact-text:13px;
+  /* PILL-A(요청 #4390 묶음 A, 2026-12-14 사용자 결정 '칩모양 가'): 칩(고르기 칩·작은 동작 단추)은 둥근 알약이 아니라 선·바탕 없는 글자 —
+     모서리는 누르는 순간 연한 바탕이 보일 때만 쓰는 4px. 고른 칩은 진한 굵은 글자 + 아래 짧은 줄(--ds-chip-mark-h, 바닥에서 --ds-chip-mark-gap).
+     --ds-mark-radius: 꼬리표·숫자 배지·폰 아래 탭 고른 칸(다음 묶음 C·D에서 바꿀 값, 그때까지 예전 그대로). --ds-grip-radius: 창 손잡이 막대(장식). */
+  --ds-chip-radius:4px;--ds-chip-mark-h:2px;--ds-chip-mark-gap:2px;--ds-mark-radius:999px;--ds-grip-radius:999px;
   /* UI-버튼작게(2026-10-18 사용자 결정): 쓰기 창 서식 도구줄 버튼은 한 단계 더 작게 28px(누르는 범위는 그대로 44px). */
   --ds-compact-height-sm:28px;
+  --ds-line-grip-w:36px; --ds-line-grip-h:44px; --ds-line-grip-edge:4px; /* EDGRIP2 폰 줄 손잡이 누르는 칸(가로·세로)·화면 끝에서 안쪽 */
   /* V91-NM3: 켜고 끄는 스위치(알약 바탕 + 동그란 손잡이) 크기 — 설정 목록 스위치(.sl-switch)와 같은 34×20. 새 스위치는 이 값만 쓴다. */
   --ds-switch-width:34px;--ds-switch-height:20px;--ds-switch-knob:16px;--ds-switch-inset:2px;
   /* V88-E1(2026-12-06 시안 A): 편집기 위 줄 단추의 누르는 칸 높이(보이는 높이 --ds-compact-height-sm와 별개). */
@@ -150,6 +165,8 @@
   --ds-chip-row-above:6px;
   /* S70-24 READ-저장한글기본전체(명진 11/25 "메뉴랑 밑에 줄이랑 여백 없어서 답답함"): 보기 탭이 든 머리줄과 그 아래 목록 첫 줄 사이 간격. 위 칩 줄 간격과 같은 값. */
   --ds-view-tabs-below:var(--ds-chip-row-above);
+  /* NTP 노트 속성 줄(PC): 이름 칸 폭 하나 — 칸마다 값이 같은 x에서 시작하게(요청 3640번). */
+  --ds-prop-name-width:96px;
   --ds-color-dot:12px; /* UI-색점(S52-18): 이름 옆 색 표시 점 하나의 크기(.ui-color-dot) */
   --ds-row-pad-y:9px;--ds-row-pad-x:12px;
   /* UI-간격기준(S70-25): 붙음만 막는 최소 간격. 두 칸(나무 | 목록, 목록 | 상세) 경계선과 옆 칸 내용 사이(노트·사진이 쓰던 10px), 머리·탭·도구 줄 밑선 둘레. */
@@ -162,6 +179,10 @@
   --ds-kind-diary-soft:#eee8f8;--ds-kind-diary-ink:#5a3d8f;
   --ds-kind-task-soft:#e1f5ee;--ds-kind-task-ink:#0f6e56;
   --ds-kind-other-soft:#efede6;--ds-kind-other-ink:#55534a;
+  /* HABITAPPLY(확정 시안 docs/design/approved/habit-view.html): 습관 카드의 목표 대비 세 상태(덜함 파랑 · 알맞음 초록 · 넘침·모자람 노랑)와 습관 시트 작은 글자·칸.
+     눈금 글자 9.5px·달력 칸 값 10px·설정 입력 16px(폰 확대 막기)·설정 −/+ 단추 32×28은 시안 값 그대로. */
+  --ds-goal-under-bg:#e6edf4;--ds-goal-under-ink:#3d5a78;--ds-goal-ok-bg:#e3f1e6;--ds-goal-ok-ink:#2a6537;--ds-goal-over-bg:#f6ead2;--ds-goal-over-ink:#7a5410;
+  --ds-habit-tick-text:9.5px;--ds-habit-cal-text:10px;--ds-habit-input-text:16px;--ds-habit-step-w:32px;--ds-habit-step-h:28px;--ds-habit-card-radius:6px;--ds-habit-panel-shadow:0 6px 24px rgb(0 0 0 / 20%);
   /* UI-선택표시톤다운(명진 2026-10-28, docs/design-decisions.md '선택 표시 규칙'): 고른 메뉴·탭·전환·필터 = 연한 바탕 + 얇은 선(세로 메뉴·목록 줄은 왼쪽 --kptu-shadow-select, 가로 전환은 아래 2px 선(ui-standard.css ::before), 알약 칩은 테두리) + 보통 글자.
      꽉 칠한 주 색(--kptu-primary)은 [저장] 같은 누르는 주 버튼에만. 오늘 날짜는 칸 둘레 네모 선(--ds-today-line), 숫자는 강조 글자색(--ds-today-ink).
      선 색은 글자로 쓰는 강조색(--kptu-primary-text)이라 열 가지 색·밝은/어두운 화면 모두 연한 바탕 위에서 3:1 이상(tests/theme-contrast.test.mjs). */
@@ -325,6 +346,7 @@
     --ds-kind-diary-soft:#2b2440;--ds-kind-diary-ink:#c8b5ee;
     --ds-kind-task-soft:#16332b;--ds-kind-task-ink:#8ad6bd;
     --ds-kind-other-soft:#2d2c27;--ds-kind-other-ink:#cbc8bd;
+    --ds-goal-under-bg:#1d2a37;--ds-goal-under-ink:#9dbbd8;--ds-goal-ok-bg:#1c3022;--ds-goal-ok-ink:#9fd2a9;--ds-goal-over-bg:#372c17;--ds-goal-over-ink:#e2b866;
     /* S51-8 News 매체 색·꼬리표 어두운 값: 같은 색 계열, 어두운 바탕에서 읽히게 밝게. */
     --ds-news-labor-1:#e59a8a;--ds-news-labor-2:#e8909a;--ds-news-labor-3:#e6a07e;--ds-news-labor-4:#d19a8c;
     --ds-news-party-1:#72c6c2;--ds-news-party-2:#80d0c8;--ds-news-party-3:#86b8c8;--ds-news-party-4:#7cbca9;
@@ -442,7 +464,7 @@
     --kptu-primary:#c8b49a;--kptu-primary-hover:#d3c2ab;--kptu-primary-ink:#d2c0a8;--kptu-primary-soft:#2d2822;--kptu-link:#d2c0a8;
   }
 }
-@media (hover:hover) and (pointer:fine){:root{--ds-scrollbar-size:14px;--ds-scrollbar-inset-rest:10px;--ds-scrollbar-inset-hover:4px}}
+@media (hover:hover) and (pointer:fine){:root{--ds-scrollbar-size:16px;--ds-scrollbar-inset-rest:10px;--ds-scrollbar-inset-hover:4px;--ds-scrollbar-thumb-min:48px}}
 /* NOTE-밑줄탭 ④(2026-11-30): 보기 바꾸기(⑤ .ds-seg-btn) 칸 안 좌우 여백. 기본은 작은 버튼과 같은 값, 좁은 폭(접은 폴드 344px 등)에서는 여백만 줄여
    노트 보기 7칸(폴더·목록·보드·태그·메모·밑줄·달력)이 한 줄에 든다(글자 크기·높이·누르는 칸 44px는 그대로 — 기본 여백이면 약 350px라 376px 아래에서 넘쳤다). */
 :root{--ds-seg-pad-x:var(--ds-compact-pad-x)}

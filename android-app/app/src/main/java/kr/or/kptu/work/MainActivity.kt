@@ -36,6 +36,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.inputmethod.InputConnectionCompat
+import androidx.core.view.inputmethod.InputContentInfoCompat
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.ServiceWorkerClientCompat
 import androidx.webkit.ServiceWorkerControllerCompat
@@ -99,30 +101,30 @@ class MainActivity : ComponentActivity() {
     /** FILES-통합 3단계(S49-51): [파일] '이 폰'(app/phone-files.js)이 'pfiles:hello'로 연 다리. 설정에서 '모든 파일 접근'을 바꾸고 돌아오면 다시 알린다. */
     private var filesReply: JavaScriptReplyProxy? = null
     /**
-     * FILES-통합 3-③: '이 폰' 휴지통(시스템 확인 창) 결과. S53-7(0.5.4): 사진·동영상·음악은 확인 창, 허락하면 그다음 문서·PDF를 직접 휴지통에.
-     * 확인 창에서 그만두면 문서도 넣지 않는다(사람이 그만둔 것 전체).
+     * FILES-통합 3-③: '이 폰' 휴지통(시스템 확인 창) 결과. 사진·동영상·음악은 확인 창, 허락하면 그다음 나머지(문서·PDF·한글·색인에 없는 파일)를
+     * 앱 휴지통에(PF2, 0.5.50 — 0.5.49까지는 색인 줄 IS_TRASHED). 확인 창에서 그만두면 나머지도 넣지 않는다(사람이 그만둔 것 전체).
      */
     private var filesTrashPlan: PhoneFilesWrite.TrashPlan? = null
     private val filesTrash = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         val plan = filesTrashPlan ?: return@registerForActivityResult
         filesTrashPlan = null
         if (result.resultCode != android.app.Activity.RESULT_OK) {
-            postFiles(PhoneFilesRules.trashDone(0, refused = true, missing = plan.missing, direct = 0))
+            postFiles(PhoneFilesRules.trashDone(0, refused = true, missing = plan.missing))
             return@registerForActivityResult
         }
         filesTrashRest(plan, plan.media.size)
     }
 
-    /** 확인 창 뒤(또는 사진·동영상이 없을 때 바로): 문서·PDF를 직접 휴지통에 넣고 한 번에 답한다. */
+    /** 확인 창 뒤(또는 사진·동영상이 없을 때 바로): 나머지를 앱 휴지통에 넣고 한 번에 답한다(넣은 칸 id = 화면 [되돌리기]). */
     private fun filesTrashRest(plan: PhoneFilesWrite.TrashPlan, mediaDone: Int) {
         val app = applicationContext
         PhoneFilesWrite.worker.execute {
             val text = try {
-                val n = PhoneFilesWrite.trashDirect(app, plan.direct)
-                PhoneFilesRules.trashDone(mediaDone + n, refused = false, missing = plan.missing, direct = plan.direct.size - n)
+                val (ids, why) = PhoneFilesWrite.trashApp(app, plan.app)
+                PhoneFilesRules.trashDone(mediaDone + ids.size, refused = false, missing = plan.missing, failed = why, ids = ids)
             } catch (e: Exception) {
-                PhoneFilesWrite.log("trash-direct", e)
-                PhoneFilesRules.trashDone(mediaDone, refused = false, missing = plan.missing, direct = plan.direct.size)
+                PhoneFilesWrite.log("trash-app", e)
+                PhoneFilesRules.trashDone(mediaDone, refused = false, missing = plan.missing, failed = if (e is PhoneFilesWrite.Failed) e.code else if (e is SecurityException) "permission" else "write")
             }
             ui.post { if (alive) postFiles(text) }
         }
@@ -130,6 +132,25 @@ class MainActivity : ComponentActivity() {
     private val photoPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
         PhoneMedia.forget()
         postPhotos(PhoneMedia.stateMessage(this))
+    }
+    /**
+     * PHOTOPICK(0.5.53, 요청 #4379 ②): 웹이 'photos:pick'으로 연 사진 선택기. 고른 사진은 사진첩 번호로만 웹에 돌려준다(바이트 안 보냄).
+     * 고르는 중이면 그 요청(장수·동영상), 아니면 null.
+     */
+    private var pickWant: PhotoPickRules.Pick? = null
+    private val photoPick = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(PhotoPickRules.PICK_MAX)) { uris ->
+        val want = pickWant ?: return@registerForActivityResult
+        pickWant = null
+        if (uris.isNullOrEmpty()) {
+            postPhotos(PhotoPickRules.pickedMessage(true, cancel = true))
+            return@registerForActivityResult
+        }
+        val app = applicationContext
+        val list = uris.toList()
+        Thread {
+            val text = PhoneMedia.pickAnswer(app, list, want.max)
+            ui.post { if (alive) postPhotos(text) }
+        }.start()
     }
     /** 폰 휴지통으로 보내기: 시스템 확인 창 결과. */
     private var trashCount = 0
@@ -229,13 +250,52 @@ class MainActivity : ComponentActivity() {
     /** 뒤에서 올리던 묶음이 바뀌면(Worker 스레드) 화면에 그 묶음 상태를 알린다. 묶음 이름·자료 id·까닭 코드만 싣는다. */
     private val upListener: (String) -> Unit = { batch ->
         val message = WidgetGuard.get { BackUploadRules.jobMessage(BackUpload.store(applicationContext), batch) }
+            ?: WidgetGuard.get { BackDownRules.jobMessage(BackUpload.downStore(applicationContext), batch) }
         if (message != null) ui.post { if (alive) postUp(message) }
     }
+
+    /** 요청 #4304: 카메라로 찍은 사진을 담을 임시 파일(앱 캐시 capture/). 찍기를 취소하면 지운다. */
+    private var captureFile: java.io.File? = null
 
     private val fileChooser = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val callback = fileCallback ?: return@registerForActivityResult
         fileCallback = null
-        callback.onReceiveValue(pickedUris(result.resultCode, result.data))
+        val shot = captureFile
+        captureFile = null
+        val data = result.data
+        // 카메라로 찍으면 결과 data가 비어 있고(찍은 곳은 우리가 준 임시 파일), 고르기에서 고르면 data에 주소가 온다.
+        val picked = pickedUris(result.resultCode, data)
+        if (picked != null) {
+            shot?.delete()
+            callback.onReceiveValue(picked)
+        } else if (shot != null && result.resultCode == android.app.Activity.RESULT_OK && shot.length() > 0) {
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.shareout", shot)
+            callback.onReceiveValue(arrayOf(uri))
+        } else {
+            shot?.delete()
+            callback.onReceiveValue(null)
+        }
+    }
+
+    /** 요청 #4304: 사진 칸이면 [카메라 촬영] + [사진·파일 고르기]를 한 창에. 사진이 아닌 칸은 지금 그대로. 카메라 권한 선언이 없어(ACTION_IMAGE_CAPTURE만) 권한 요청도 없다. */
+    private fun buildChooserIntent(params: WebChromeClient.FileChooserParams): Intent {
+        val pick = params.createIntent().addCategory(Intent.CATEGORY_OPENABLE)
+        if (!FileChooserRules.isImageRequest(params.acceptTypes)) return pick
+        val camera: Intent = (try {
+            val dir = java.io.File(cacheDir, "share-out/capture").apply { mkdirs() }
+            // 오래 남은 임시 사진은 새로 찍기 전에 치운다.
+            dir.listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > 60 * 60 * 1000L) it.delete() }
+            val file = java.io.File(dir, FileChooserRules.captureFileName(System.currentTimeMillis()))
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.shareout", file)
+            val shoot = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (shoot.resolveActivity(packageManager) == null) null else { captureFile = file; shoot }
+        } catch (_: Exception) { null }) ?: return pick
+        val first = FileChooserRules.cameraFirst(params.isCaptureEnabled)
+        val main = if (first) camera else pick
+        val other = if (first) pick else camera
+        return Intent.createChooser(main, null).putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(other))
     }
 
     /**
@@ -275,7 +335,7 @@ class MainActivity : ComponentActivity() {
 
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         buildUpdateBar()
-        webView = WebView(this)
+        webView = AppWebView(this).also { it.onKeyboardImage = ::takeKeyboardImage } // 요청 3639 ①: 키보드 클립보드 사진 받기
         root.addView(updateBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         refresher = PullRefreshLayout(this)
         refresher.addView(webView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -305,6 +365,36 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) loadFromIntent(intent)
         ReopenBook.log.expect(reopenKind, System.currentTimeMillis())
         if (savedInstanceState == null) checkForUpdate(force = true)
+    }
+
+    // 요청 3639 ①: 키보드가 보낸 그림(삼성·구글 키보드 클립보드 사진, 그림 키보드)을 웹 화면 지금 글 칸에 붙여넣기(파일 하나)로 넘긴다 —
+    // 웹 편집기가 붙여넣은 사진을 받는 원래 길(글 안 사진, 올리기도 웹의 원래 길). 앱 안 화면일 때만, 크기 상한(KeyboardImageRules.MAX_BYTES) 안에서만.
+    // 읽기 허락은 키보드가 준 그 그림 하나에만, 다 읽으면 바로 돌려준다. 그림을 따로 저장하거나 밖으로 보내지 않는다.
+    private fun takeKeyboardImage(info: InputContentInfoCompat, flags: Int): Boolean {
+        if (!ShellRules.isInternalApp(webView.url)) return false
+        val desc = info.description
+        val mime = KeyboardImageRules.pick((0 until desc.mimeTypeCount).map { desc.getMimeType(it) }) ?: return false
+        var asked = false
+        if ((flags and InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION) != 0) {
+            try { info.requestPermission(); asked = true } catch (_: Exception) { return false }
+        }
+        val uri = info.contentUri
+        Thread {
+            val bytes = try {
+                contentResolver.openInputStream(uri)?.use { KeyboardImageRules.readCapped(it) }
+            } catch (_: Exception) {
+                null
+            } finally {
+                if (asked) try { info.releasePermission() } catch (_: Exception) { }
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (bytes == null) { Toast.makeText(this, "사진을 붙이지 못했어요.", Toast.LENGTH_SHORT).show(); return@runOnUiThread }
+                if (!ShellRules.isInternalApp(webView.url)) return@runOnUiThread
+                webView.evaluateJavascript(KeyboardImageRules.script(bytes, mime, KeyboardImageRules.fileName(mime, System.currentTimeMillis())), null)
+            }
+        }.start()
+        return true
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -344,6 +434,8 @@ class MainActivity : ComponentActivity() {
                 else if (data.startsWith("reopen:")) onReopenMessage(data, reply)
                 else if (data.startsWith("update:")) onUpdateMessage(data, reply)
                 else if (data.startsWith("words:")) onPhotoWordsMessage(data, reply)
+                else if (data.startsWith("face:")) onFaceProbeMessage(data, reply)
+                else if (data.startsWith(GestureRules.PREFIX)) onGestureMessage(data)
             }
         }
 
@@ -364,11 +456,12 @@ class MainActivity : ComponentActivity() {
                 fileCallback?.onReceiveValue(null)
                 fileCallback = callback
                 return try {
-                    val chooser = params.createIntent().addCategory(Intent.CATEGORY_OPENABLE)
-                    fileChooser.launch(chooser)
+                    fileChooser.launch(buildChooserIntent(params))
                     true
                 } catch (_: Exception) {
                     fileCallback = null
+                    captureFile?.delete()
+                    captureFile = null
                     callback.onReceiveValue(null)
                     true
                 }
@@ -389,11 +482,17 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun onHideCustomView() = leaveFullScreen()
+
+            // 요청 #4221: 영상 첫 장면이 오기 전 WebView가 그리는 기본 그림(회색 원 안 재생 삼각형)을 투명으로.
+            // 화면이 주는 poster(사진 칸 미리보기)가 그대로 보이고, 못 받으면 화면이 실패 알림을 띄운다(app/photo-strip.js).
+            override fun getDefaultVideoPoster(): android.graphics.Bitmap? =
+                android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
         }
 
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                 super.onPageStarted(view, url, favicon)
+                if (view.systemGestureExclusionRects.isNotEmpty()) view.systemGestureExclusionRects = emptyList() // EDGRIP2: 앞 화면의 손잡이 자리를 남기지 않는다
                 // APP-다시열림: 웹2 화면을 통째로 다시 열기 시작함 → 까닭 한 줄(종류·시각만).
                 if (ShellRules.isInternalApp(url)) ReopenBook.log.started(System.currentTimeMillis(), ShellRules.isLoginPage(url))
                 // 새 화면을 열기 시작하면 앞 화면의 '로그인됨'·쓰기 창 다리는 더 쓰지 않는다.
@@ -754,6 +853,36 @@ class MainActivity : ComponentActivity() {
         }.apply { isDaemon = true }.start()
     }
 
+    /**
+     * EDGRIP2(요청 #4326): 노트 편집기 줄 손잡이 자리(화면 양쪽 끝)를 시스템 뒤로가기 제스처에서 뺀다(View.setSystemGestureExclusionRects, API 29).
+     * 웹2 화면이 'gesture:l,t,r,b;…'(CSS px)나 'gesture:clear'를 보낸다. 거르기·시스템 한도(가장자리마다 세로 합 200dp)는 GestureRules.
+     */
+    private fun onGestureMessage(data: String) {
+        val boxes = GestureRules.parse(data, resources.displayMetrics.density, webView.width, webView.height) ?: return
+        webView.systemGestureExclusionRects = boxes.map { android.graphics.Rect(it.left, it.top, it.right, it.bottom) }
+    }
+
+    /**
+     * PHOTO-사람 ① 시험판: 내 프로필 '얼굴 묶기 시험' 줄(app/phone-face-probe-line.js)과 주고받는다. 허용 Origin 최상위 화면만 이 다리를 본다.
+     * face:state → 상태 글, face:run → 시험 한 번(뒤 스레드, 진행·끝 글을 같은 다리로). 글에는 숫자 요약만 있다(사진·얼굴·숫자값 없음).
+     */
+    private fun onFaceProbeMessage(data: String, reply: JavaScriptReplyProxy) {
+        if (data != "face:state" && data != "face:run") return
+        val app = applicationContext
+        val tell: (String) -> Unit = { text ->
+            runOnUiThread {
+                if (alive) try {
+                    reply.postMessage(text)
+                } catch (_: Exception) {
+                }
+            }
+        }
+        Thread {
+            if (data == "face:run" && PhotoFaceProbe.available) PhotoFaceProbe.run(app, tell)
+            else tell(WidgetGuard.get { PhotoFaceProbe.stateMessage(app) } ?: PhotoFaceRules.NONE_MESSAGE)
+        }.apply { isDaemon = true }.start()
+    }
+
     private fun notifyWidgetStatus() {
         val reply = widgetReply ?: return
         val on = WidgetHub.session(this).signedIn()
@@ -923,6 +1052,12 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        val pick = PhotoPickRules.message(data)
+        if (pick != null) {
+            photoReply = reply
+            startPick(pick)
+            return
+        }
         val m = PhoneMediaRules.message(data) ?: return
         photoReply = reply
         when (m) {
@@ -959,6 +1094,30 @@ class MainActivity : ComponentActivity() {
                     postPhotos(PhoneMediaRules.trashedMessage(false, 0, "failed"))
                 }
             }
+        }
+    }
+
+    /** PHOTOPICK: 사진 선택기 열기. 접근 허용이 없으면 none(웹은 예전 파일 고르기 길로), 고르는 중이면 busy. */
+    private fun startPick(m: PhotoPickRules.Message) {
+        if (m !is PhotoPickRules.Message.Start) {
+            postPhotos(PhotoPickRules.pickedMessage(false, error = "bad"))
+            return
+        }
+        if (pickWant != null) {
+            postPhotos(PhotoPickRules.pickedMessage(false, error = "busy"))
+            return
+        }
+        if (PhoneMedia.access(this) == PhoneMediaRules.Access.NONE) {
+            postPhotos(PhotoPickRules.pickedMessage(false, error = "none"))
+            return
+        }
+        val type = if (m.pick.video) ActivityResultContracts.PickVisualMedia.ImageAndVideo else ActivityResultContracts.PickVisualMedia.ImageOnly
+        try {
+            pickWant = m.pick
+            photoPick.launch(androidx.activity.result.PickVisualMediaRequest.Builder().setMediaType(type).build())
+        } catch (_: Exception) {
+            pickWant = null
+            postPhotos(PhotoPickRules.pickedMessage(false, error = "failed"))
         }
     }
 
@@ -1313,7 +1472,7 @@ class MainActivity : ComponentActivity() {
                 // 3일 지난 묶음·받다 만 묶음을 치우고, 멈춰 있던 묶음은 다시 건다(위젯 로그인이 있을 때만).
                 WidgetGuard.run { store?.sweep(upIntake?.batch) }
                 if (on) WidgetGuard.run { BackUpload.resume(app) }
-                answer(BackUploadRules.stateMessage(on, store))
+                answer(BackUploadRules.stateMessage(on, store, down = WidgetGuard.get { BackUpload.downStore(app) }))
             }
             is BackUploadRules.Message.Start -> saveWorker.execute {
                 dropIntake()
@@ -1370,6 +1529,18 @@ class MainActivity : ComponentActivity() {
             BackUploadRules.Message.Login -> startUploadLogin()
             BackUploadRules.Message.Cancel -> saveWorker.execute { dropIntake() }
             is BackUploadRules.Message.Seen -> saveWorker.execute { WidgetGuard.run { BackUpload.store(app).seen(m.batch) } }
+            // APP-뒤에서받기 ①(요청 #4226): 클라우드 → 폰 받기 묶음을 적고 같은 Worker에 맡긴다. 파일 접근 허용·위젯 로그인이 없으면 거절(웹이 지금 길로).
+            is BackUploadRules.Message.Down -> saveWorker.execute {
+                val on = BackUpload.signedIn(app)
+                val id = if (!on || !PhoneFiles.granted()) null else WidgetGuard.get {
+                    val store = BackUpload.downStore(app)
+                    store.sweep().let { gone -> BackDownFiles.dropTemps(gone) }
+                    store.create(m.job).also { BackUpload.start(app, it, BackDownRules.KIND) }
+                }
+                answer(BackUploadRules.ackMessage(id != null, "down", if (id != null) "" else if (!on) "off" else if (!PhoneFiles.granted()) "permission" else "failed", id))
+                if (id != null) WidgetGuard.get { BackDownRules.jobMessage(BackUpload.downStore(app), id) }?.let(::answer)
+            }
+            is BackUploadRules.Message.DownSeen -> saveWorker.execute { WidgetGuard.run { BackUpload.downStore(app).seen(m.batch) } }
         }
     }
 
@@ -1490,7 +1661,7 @@ class MainActivity : ComponentActivity() {
                 is PhoneFilesRules.Write.Trash -> try {
                     if (Build.VERSION.SDK_INT < 30) throw PhoneFilesWrite.Failed("unsupported")
                     val plan = PhoneFilesWrite.trashPlan(app, w)
-                    if (plan.media.isEmpty() && plan.direct.isEmpty()) throw PhoneFilesWrite.Failed("missing")
+                    if (plan.media.isEmpty() && plan.app.isEmpty()) throw PhoneFilesWrite.Failed("not_found")
                     ui.post {
                         if (plan.media.isEmpty()) {
                             filesTrashRest(plan, 0)

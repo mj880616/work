@@ -57,7 +57,7 @@ export function mountAreaFields(host,{onMessage=()=>{},material=null}={}){
     if(!r.ok){sugs.textContent=SUGGEST_NOTE[r.code]||'추천을 만들지 못했어요.';return}
     const list=(Array.isArray(r.data?.suggestions)?r.data.suggestions:[]).filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string').slice(0,3);
     if(!list.length){sugs.textContent=SUGGEST_NOTE[r.data?.skipped]||word('맞는 사업영역을 찾지 못했어요.');return}
-    sugs.replaceChildren(...list.map(x=>Object.assign(document.createElement('button'),{type:'button',className:'mini secondary biz-area-chip',textContent:x.name,title:word('이 사업영역으로 선택'),onclick:()=>{clearSugs();pickArea(x.id)}})));
+    sugs.replaceChildren(...list.map(x=>Object.assign(document.createElement('button'),{type:'button',className:'ds-chip biz-area-chip',textContent:x.name,title:word('이 사업영역으로 선택'),onclick:()=>{clearSugs();pickArea(x.id)}})));
   });
   const api={
     // 창을 열 때: meeting(고치기) 또는 areaId(새로 쓰기 미리 고름).

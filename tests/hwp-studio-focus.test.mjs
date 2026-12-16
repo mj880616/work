@@ -9,8 +9,8 @@ const source=readFileSync('app/hwp-lab/studio-focus.js','utf8');
 test('the editor frame loads the focus rule with the other Web2 frame scripts, before the editor bundle',()=>{
   const editor=readFileSync('app/hwp-lab/rhwp-0.8.7/studio/index.html','utf8');
   const scripts=[...editor.matchAll(/<script\b[^>]*src="([^"]+)"/g)].map(match=>match[1]);
-  assert.deepEqual(scripts.slice(0,5),['../../studio-guard.js','../../studio-styles.js','../../studio-convert.js','../../studio-fit.js','../../studio-focus.js']);
-  assert.ok(scripts.findIndex(src=>/assets\/index-.*\.js$/.test(src))>4);
+  assert.deepEqual(scripts.slice(0,4),['../../studio-guard.js','../../studio-styles.js','../../studio-fit.js','../../studio-focus.js']);
+  assert.ok(scripts.findIndex(src=>/assets\/index-.*\.js$/.test(src))>3);
   assert.match(readFileSync('scripts/hwp-lab/finalize-rhwp-studio.mjs','utf8'),/studio-fit\.js"><\/script>\\n\s+<script src="\.\.\/\.\.\/studio-focus\.js">/);
   assert.doesNotMatch(source,/\bfetch\(|XMLHttpRequest|WebSocket|postMessage|eval\(|new Function|cookie|Storage\b|DB\b/);
 });

@@ -26,7 +26,11 @@ export const CHECK_MARKER = 'check';
 // S69-97: 구글 할 일 id 모양(google-tasks pick과 같음).
 export const GTASK_ID = /^[A-Za-z0-9_-]{1,200}$/;
 export const ORDER_MARKERS = ['decimal', 'paren', 'parens', 'circled', 'hangul'];
-export const MARKS = ['strong', 'em', 'underline', 'strike', 'link', 'color', 'highlight'];
+export const MARKS = ['strong', 'em', 'underline', 'strike', 'link', 'color', 'highlight', 'quote_src'];
+// QUOTEJUMP(요청 4474, docs/design/quotejump.md): 인용한 원래 글에 입히는 글자 표시 quote_src {id}와, 인용 칸(blockquote)의 src(같은 id).
+// 본문 JSON 안 속성뿐이라 새 DB 칸이 없다. 원래 글이 지워져 표시가 사라지면 인용 칸은 그대로 남고 읽는 화면이 '원래 글 없음'으로 그린다.
+// id 모양: q + 영문 소문자·숫자 6–24자(편집기 newQuoteId). 모양이 다르면 버린다(글자는 남는다).
+export const QUOTE_ID = /^q[0-9a-z]{6,24}$/;
 // 글자색·형광펜: a short fixed list of names (never a raw color), drawn by ed-doc.css from theme tokens so dark mode and the
 // Web1 reader follow the theme. [value, label].
 export const TEXT_COLORS = [['red', '빨강'], ['orange', '주황'], ['green', '초록'], ['blue', '파랑'], ['purple', '보라'], ['gray', '회색']];
@@ -59,6 +63,15 @@ export const PUBLISH_PHOTO_MAX = 500;
 // 줄 번호가 하나도 없는 묶음은 옛 '한 줄 묶음' 그대로. 줄은 '이어진 같은 번호'로 읽어 0부터 빈틈없이 다시 매긴다(stackLines).
 // 세로로 PHOTO_STACK_LINES줄 넘게 쌓이면 처음 그 줄까지만 보이고 나머지는 '+N장 더보기'로 접는다(편집기·읽기·공유 페이지 같음).
 export const PHOTO_TILE_MIN = 72, PHOTO_TILE_MAX = 480, PHOTO_STACK_LINES = 4;
+// 대표 1장 + 작은 사진 격자(요청 3713): 묶음(photo_row.look = 'lead')의 첫 사진이 왼쪽 큰 칸, 나머지는 오른쪽 작은 칸 격자(2×2).
+// 작은 칸은 PHOTO_LEAD_SMALL장까지 보이고, 더 있으면 마지막 칸에 '+N'(N = 안 보이는 장수)을 겹쳐 보인다(편집기·읽기·공유 페이지 같음).
+// 대표 묶음은 줄 번호(위아래 붙임)·칸 크기(tile)를 갖지 않는다 — 두 모양은 함께 쓰지 않는다.
+export const PHOTO_LEAD_SMALL = 4;
+// count = 묶음 사진 수. k = 보이는 작은 칸 수, more = 접혀 안 보이는 장수('+N').
+export function leadShape(count) {
+  var small = Math.max(0, count - 1), shown = Math.min(small, PHOTO_LEAD_SMALL);
+  return {k:shown, more:small - shown};
+}
 // rows = 사진 차례대로의 줄 값(정수, 없으면 null). 반환 = 같은 길이의 0부터 이어진 줄 번호. 값이 바뀌는 곳마다 새 줄이다.
 export function stackLines(rows) {
   var out = [], line = -1, prev;
@@ -166,6 +179,10 @@ function cleanMarks(marks) {
       var name = m.attrs && m.attrs.color;
       if (typeof name !== 'string' || !(m.type === 'color' ? COLOR_NAMES : HIGHLIGHT_NAMES).hasOwnProperty(name)) continue;
       out.push({type:m.type, attrs:{color:name}});
+    } else if (m.type === 'quote_src') {
+      var qid = m.attrs && m.attrs.id;
+      if (typeof qid !== 'string' || !QUOTE_ID.test(qid)) continue;
+      out.push({type:'quote_src', attrs:{id:qid}});
     } else out.push({type:m.type});
     seen[m.type] = 1;
   }
@@ -179,8 +196,17 @@ const HOLDS = {
   bullet_list:'list_item', ordered_list:'list_item', table:'table_row', table_row:'cell',
   horizontal_rule:'none', vertical_rule:'none', image:'none', file:'none', photo_row:'image',
   columns:'column', column:'block',
-  record_line:'inline', record_detail:'block', record_body:'block',
+  record_line:'inline', record_detail:'block', record_body:'block', date_line:'inline',
+  subnote:'none',
 };
+// NTB2 하위 노트 블록(docs/design/note-child-blocks.md 3절): 본문 속 한 줄 = 하위 노트 하나. id(소문자 uuid)만 든다 — 제목은 그릴 때마다
+// 노트 목록에서 읽는다. 관계의 진실은 노트의 상위 노트 칸(parent_note_id)이고 이 블록은 '어디에 보일지' 자리뿐이다. 맨 위 단과 접기 안에만 놓인다
+// (다른 칸·목록·인용 안에 온 것은 빠지고, 그 하위 노트는 본문 끝에 다시 보인다 — note-subnote-model.mjs placeSubnotes).
+export const SUBNOTE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+function subnoteOf(n) {
+  var id = isObject(n.attrs) && typeof n.attrs.id === 'string' ? n.attrs.id.toLowerCase() : '';
+  return SUBNOTE_ID.test(id) ? {type:'subnote', attrs:{id:id}} : null;
+}
 // NTR2 기록 노트(docs/design/note-records-stage2.md): 조직 노트의 날짜 줄(record_line: 날짜 칩 + 한 줄), 그 기록의 상세(record_detail),
 // 사업 보고 노트의 결과(record_body). 서버가 조직 기록·사업 보고와 같은 거래에서 만들고 맞추는 블록이라 문서 맨 위 단에만 있고,
 // 편집기는 읽기 전용으로 보이며(지우기·고치기 거절), 저장할 때는 읽은 그대로 돌려준다(keepRecordNodes — 서버 지킴이가 글자 그대로 비교).
@@ -190,6 +216,12 @@ const RECORD_TOP = {record_line:1, record_detail:1, record_body:1};
 const RECORD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RECORD_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const RECORD_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
+// NRI2 A-2(요청 4088, docs/design/note-record-input.md 2-2): 모양만 같은 날짜 줄(date_line: 날짜 칩 + 한 줄, 기록 id 없음).
+// 조직 노트 밖(보통 노트 등)에서 쓰는 줄이라 조직 기록에 들어가지 않는다. 날짜(YYYY-MM-DD)가 있어야 받고, 맨 위 단에만 놓인다
+// (다른 칸·목록 안에 온 것은 글만 문단으로). 조직 노트에 들어가면 편집기가 등록 줄(record_line)로 바꾼다.
+export function isDateLine(n) {
+  return isObject(n) && n.type === 'date_line' && isObject(n.attrs) && typeof n.attrs.date === 'string' && RECORD_DATE.test(n.attrs.date);
+}
 export function isRecordNode(n) {
   return isObject(n) && RECORD_TOP.hasOwnProperty(n.type) && isObject(n.attrs) && typeof n.attrs.rid === 'string' && RECORD_ID.test(n.attrs.rid);
 }
@@ -229,6 +261,8 @@ function attrsOf(type, a) {
     return li.checked || li.gtask ? li : null;
   }
   if (type === 'toggle') return a.open === false ? {open:false} : null;
+  // QUOTEJUMP: 인용 칸이 기억하는 원래 글 표시 id(없으면 예전 인용 — 연결 없음).
+  if (type === 'blockquote') return typeof a.src === 'string' && QUOTE_ID.test(a.src) ? {src:a.src} : null;
   if (type === 'columns') {
     // 범위 밖 숫자는 끝값(끌다 넘긴 값), 숫자가 아니면 반반.
     var sp = typeof a.split === 'number' && isFinite(a.split) ? Math.round(Math.min(COLS_SPLIT_MAX, Math.max(COLS_SPLIT_MIN, a.split))) : COLS_SPLIT_DEFAULT;
@@ -241,6 +275,7 @@ function attrsOf(type, a) {
     return rl;
   }
   if (type === 'record_detail' || type === 'record_body') return {rid:a.rid};
+  if (type === 'date_line') return {date:a.date};
   if (type === 'image') {
     var img = {src:typeof a.src === 'string' && PHOTO_SRC.test(a.src) ? a.src : null, alt:cleanString(a.alt).slice(0, LIMITS.alt)};
     // 크기·정렬·글 옆·묶음 줄·글 폭 넘게·보이는 부분·전체 보이기: 위 photoLook 하나가 거른다.
@@ -248,12 +283,15 @@ function attrsOf(type, a) {
     for (var lk in look) img[lk] = look[lk];
     // 올리는 중 표(S87-05): 사진 주소가 아직 없는 자리에만 남는다(주소가 생기면 버린다).
     if (!img.src && typeof a.wait === 'string' && WAIT_ID.test(a.wait)) img.wait = a.wait;
+    // 공유 미리보기 사진(요청 3666): 노트 주인이 고른 한 장. 주소가 있는 사진에만 true로 남는다(한 장만 두는 것은 편집기가, 서버는 첫 표시를 쓴다).
+    if (img.src && a.cover === true) img.cover = true;
     return img;
   }
   if (type === 'photo_row') {
     var pr = intIn(a.tile, PHOTO_TILE_MIN, PHOTO_TILE_MAX, 0) ? {tile:a.tile} : {};
     if (a.wide === true) pr.wide = true;
-    return pr.tile || pr.wide ? pr : null;
+    if (a.look === 'lead') { pr.look = 'lead'; delete pr.tile; }
+    return pr.tile || pr.wide || pr.look ? pr : null;
   }
   // 표: 글 폭 넘게 보기(켜면 본문 칸 폭에 맞춤).
   if (type === 'table') {
@@ -317,7 +355,14 @@ function cleanInline(list, budget, allowMarks) {
   for (var i = 0; i < list.length; i++) {
     var n = list[i];
     if (!isObject(n) || budget.nodes >= LIMITS.nodes) continue;
-    if (n.type === 'hard_break') { budget.nodes++; out.push({type:'hard_break'}); continue; }
+    if (n.type === 'hard_break') {
+      // EDMARK111: a line break keeps the marks it carries (the editor puts the surrounding highlight·color on it), so a mark that
+      // runs over several lines through Shift+Enter is the same after saving and opening again.
+      budget.nodes++;
+      var brMarks = allowMarks ? cleanMarks(n.marks) : [], br = {type:'hard_break'};
+      if (brMarks.length) br.marks = brMarks;
+      out.push(br); continue;
+    }
     var text = n.type === 'text' ? cleanString(n.text) : textOfAny(n, 0);
     if (!text || budget.text + text.length > LIMITS.text) continue;
     budget.nodes++; budget.text += text.length;
@@ -336,8 +381,9 @@ function soloPhoto(im) {
 }
 // 묶음 정리: 줄 번호가 하나라도 있으면 위아래 묶음이다 — 줄 번호를 이어서 빈틈없이 다시 매기고, 없으면 칸 크기도 버린다(옛 한 줄 묶음).
 function tidyPhotoRow(content, attrs) {
-  var any = false, i;
-  for (i = 0; i < content.length; i++) if (content[i].attrs && content[i].attrs.row != null) any = true;
+  var any = false, i, lead = !!(attrs && attrs.look === 'lead');
+  // 대표 묶음(요청 3713)은 줄 번호를 갖지 않는다.
+  if (!lead) for (i = 0; i < content.length; i++) if (content[i].attrs && content[i].attrs.row != null) any = true;
   var out = [];
   var lines = stackLines(content.map(function (c) { return c.attrs && typeof c.attrs.row === 'number' ? c.attrs.row : null; }));
   for (i = 0; i < content.length; i++) {
@@ -350,6 +396,7 @@ function tidyPhotoRow(content, attrs) {
   var keep = {}, has = false;
   if (any && attrs && attrs.tile) { keep.tile = attrs.tile; has = true; }
   if (attrs && attrs.wide) { keep.wide = true; has = true; }
+  if (lead) { keep.look = 'lead'; has = true; }
   return {content:out, attrs:has ? keep : null};
 }
 
@@ -363,6 +410,11 @@ function cleanChildren(parentType, list, depth, budget, folds) {
     var n = list[i];
     if (!isObject(n)) continue;
     if (holds === 'block') {
+      if (n.type === 'subnote') {
+        var sn = (parentType === 'doc' || parentType === 'toggle') ? subnoteOf(n) : null;
+        if (sn) { budget.nodes++; out.push(sn); }
+        continue;
+      }
       // TGN1: 상한보다 깊은 접기는 펼쳐 그 자리에(머리 줄 + 안쪽 블록).
       if (n.type === 'toggle' && folds >= TOGGLE_DEPTH_MAX) {
         out.push.apply(out, cleanChildren(parentType, n.content, depth + 1, budget, folds));
@@ -374,7 +426,7 @@ function cleanChildren(parentType, list, depth, budget, folds) {
         for (var c = 0; c < cols.length; c++) if (isObject(cols[c])) out.push.apply(out, cleanChildren(parentType, cols[c].content, depth + 1, budget, folds));
         continue;
       }
-      if (TOP_BLOCKS[n.type] || (n.type === 'columns' && parentType === 'doc') || (parentType === 'doc' && isRecordNode(n))) {
+      if (TOP_BLOCKS[n.type] || (n.type === 'columns' && parentType === 'doc') || (parentType === 'doc' && (isRecordNode(n) || isDateLine(n)))) {
         var b = cleanNode(n, depth, budget, folds);
         // A photo row keeps 2..PHOTO_ROW_MAX photos; one photo is that photo again, and photos past the limit start the next row.
         if (b && b.type === 'photo_row') {
@@ -519,6 +571,22 @@ export function evenWidths(widths, min) {
 // Size of the saved form as JSON text (bytes), for the opener's own limits.
 export function docBytes(value) {
   try { return new TextEncoder().encode(JSON.stringify(value)).length; } catch (e) { return Infinity; }
+}
+// QUOTEJUMP: 문서(정리한 doc의 content) 안에 원래 글 표시(quote_src)가 남아 있는 id들 — {id:true}. 글자가 하나라도 남아 있어야 든다.
+// 읽는 화면(ed-render.mjs)은 이 안에 없는 src를 가진 인용 칸을 '원래 글 없음'으로 그린다.
+export function quoteSourceIds(list) {
+  var out = {};
+  (function walk(nodes) {
+    for (var i = 0; i < (nodes || []).length; i++) {
+      var n = nodes[i];
+      if (!isObject(n)) continue;
+      if (n.type === 'text' && n.text && Array.isArray(n.marks)) {
+        for (var j = 0; j < n.marks.length; j++) if (n.marks[j] && n.marks[j].type === 'quote_src' && n.marks[j].attrs) out[n.marks[j].attrs.id] = true;
+      }
+      if (Array.isArray(n.content)) walk(n.content);
+    }
+  })(list);
+  return out;
 }
 // True when the document has no letters, photos, rules or tables.
 export function isEmptyDoc(value) {

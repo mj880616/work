@@ -178,7 +178,7 @@ for(const viewport of [{width:390,height:844},{width:1280,height:900}])test.desc
     await listEvent(page,'gone').click();
     await expect(page.locator('#ciGoogleDelete')).toBeEnabled();
     state.hold=true;
-    await page.locator('#ciGoogleMore').click();await page.locator('#ciGoogleDelete').click();
+    await page.locator('#ciGoogleDelete').click();
     await answerAsk(page,true);
     await expect.poll(()=>state.deleted).toEqual(['gone']);
     await expect.poll(()=>copiedIds(page)).toEqual(['keep']);
@@ -187,17 +187,17 @@ for(const viewport of [{width:390,height:844},{width:1280,height:900}])test.desc
   });
 
   // S47-18: 일정 창 ⋯ 메뉴가 열린 채 뒤로가기 = 메뉴만 닫힘, [일정 삭제]로 창이 닫힌 뒤 뒤로가기는 달력에서 한 칸만(건너뛰지 않음).
-  test('back with the event ⋯ menu open closes only the menu; delete leaves no extra entry',async({page})=>{
+  // 요청 3791 MU2-7: 일정 창 머리 ⋯(하나짜리 [일정 삭제])는 없앴다 — 창 아래 [삭제]. 지우고 나서 기록이 남지 않는지는 그대로 본다.
+  test('the event window has no ⋯; [삭제] at the bottom leaves no extra entry',async({page})=>{
     const state=newState();await mock(page,state);
     await signIn(page,'calendar');
     const start=await page.evaluate(()=>navigation.currentEntry.index);
     await listEvent(page,'gone').click();
-    const modal=page.locator('#ciGoogleModal'),menu=page.locator('#ciGoogleMenu');
+    const modal=page.locator('#ciGoogleModal');
     await expect(modal).toBeVisible();
-    await page.locator('#ciGoogleMore').click();await expect(menu).toBeVisible();
-    await page.evaluate(()=>window.KPTURouter.back());
-    await expect(menu).toBeHidden();await expect(modal).toBeVisible();
-    await page.locator('#ciGoogleMore').click();await page.locator('#ciGoogleDelete').click();
+    await expect(modal.locator('.modal-head .more-dots')).toHaveCount(0);
+    await expect(page.locator('.ci-actions #ciGoogleDelete')).toHaveText('삭제');
+    await page.locator('#ciGoogleDelete').click();
     await answerAsk(page,true);
     await expect(modal).toBeHidden();
     await expect.poll(()=>state.deleted).toEqual(['gone']);

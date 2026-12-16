@@ -50,7 +50,7 @@ test('every file the share page loads is answered on share.workonplus.com itself
     const { response, calls } = await fetchPath(`https://share.workonplus.com/work/${file}?v=0123456789`);
     assert.equal(response.status, 200, `${file} → ${response.status} ${response.headers.get('Location') || ''}`);
     assert.equal(response.headers.get('Location'), null, file);
-    assert.match(calls[0], /^https:\/\/mj880616\.github\.io\/work\//, file);
+    assert.match(calls[0], /^https:\/\/workonplus\.github\.io\/work\//, file);
   }
 });
 
@@ -86,7 +86,7 @@ test('share addresses all reach the share page file (the link value never goes t
   for (const url of [`${page}?t=${TOKEN}`, page, `${page}#t=${TOKEN}`]) {
     const { response, calls } = await fetchPath(url, () => new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html' } }));
     assert.equal(response.status, 200, url);
-    assert.equal(calls[0], 'https://mj880616.github.io/work/share/', url);
+    assert.equal(calls[0], 'https://workonplus.github.io/work/share/', url);
   }
   const noSlash = await fetchPath(`https://share.workonplus.com/work/share?t=${TOKEN}`);
   assert.equal(noSlash.response.status, 301);

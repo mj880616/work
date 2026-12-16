@@ -259,13 +259,13 @@ for (const width of [390, 1280]) {
     expect(f.errors).toEqual([]);
   });
 
-  test(`deleting a note moves it to the trash and keeps its files in Drive: owner-RLS delete only, the confirmation says so ${width}`, async ({page}) => {
+  test(`deleting a note moves it to the trash and keeps its files in Drive: owner-RLS delete only, no question (undo instead) ${width}`, async ({page}) => {
     const f = await fixture(page, width);
     await press(page, page.locator('[data-note-row="n-files"]'), width);
     await noteMenuAction(page, 'data-note-delete', {width});
-    const asked = await answerAsk(page, true);
+    // K1 한 규칙(LIST-DRAG 요청 3658 ⑤): ⋯ [삭제]도 Delete 키와 같은 길 — 묻지 않고 휴지통 + [되돌리기]. Drive 파일은 건드리지 않는다(아래 functions 없음).
+    await expect(page.locator('.kptu-ask-text')).toHaveCount(0);
     await expect(page.locator('[data-note-row="n-files"]')).toHaveCount(0);
-    expect(asked).toBe('노트를 휴지통으로 옮길까요?\n첨부 파일 2개는 Drive에 그대로 남습니다.\n휴지통에서 되돌릴 수 있습니다.');
     await expect(page.locator('[data-undo-notice]')).toContainText('노트를 휴지통으로 옮겼어요.');
     expect(f.writes).toEqual([{method: 'DELETE', query: {id: 'eq.n-files', workspace_id: 'eq.w', select: 'id'}}]);
     expect(f.functions).toEqual([]);

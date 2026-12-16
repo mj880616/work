@@ -19,7 +19,19 @@ for(const width of [390,1280])test.describe(`자료실 맨 위 ⋯ · 같은 글
     await press(page,page.locator('#libraryTopMenuBtn'),width);
     // S69-28 LIB-한칸탐색기: 넓은 화면 폴더 보기 한 칸(탐색기)은 펼칠 묶음이 없어 [모두 펴기]가 없다.
     const wide=width>=600;
-    await expect(page.locator('#luTopMenu button')).toHaveText(['새 폴더',...(width<761?[]:['폴더째 업로드']),'정돈 제안','여러 개 선택',...(wide?[]:['모두 펴기'])]); // 쓰는 법 줄 없음(HELP-쓰는법삭제). S69-23: [폴더 업로드]는 PC만
+    // 요청 3791 MU2-6: 맨 위 ⋯ = 빈 자리 우클릭과 같은 메뉴 한 벌 — [파일 업로드]·(한 칸 탐색기에 자료가 있으면) [모두 선택]도 있다.
+    await expect(page.locator('#luTopMenu button')).toHaveText(['새 폴더','파일 업로드',...(width<761?[]:['폴더째 업로드']),'정돈 제안',...(wide?['모두 선택']:[]),'여러 개 선택',...(wide?[]:['모두 펴기'])]); // 쓰는 법 줄 없음(HELP-쓰는법삭제). S69-23: [폴더 업로드]는 PC만
+    // PC: 목록 빈 바탕 우클릭은 같은 항목·같은 차례.
+    if(width>=761){
+      const top=await page.locator('#luTopMenu button').allTextContents();
+      await page.keyboard.press('Escape');await expect(page.locator('#luTopMenu')).toBeHidden();
+      const card=page.locator('#libraryListCard');const box=await card.boundingBox();
+      await page.mouse.click(box.x+box.width-12,box.y+box.height-8,{button:'right'});
+      await expect(page.locator('#luAreaMenu')).toBeVisible();
+      expect(await page.locator('#luAreaMenu button').allTextContents()).toEqual(top);
+      await page.keyboard.press('Escape');await expect(page.locator('#luAreaMenu')).toBeHidden();
+      await press(page,page.locator('#libraryTopMenuBtn'),width);
+    }
     await page.keyboard.press('Escape');await expect(page.locator('#luTopMenu')).toBeHidden();
     // 모두 펴기 ↔ 모두 접기.
     if(!wide){await libraryTopMenu(page,'expand',{tap:width<761});await expect(page.locator('#documentList details[data-lu-node]:not([open])')).toHaveCount(0);

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { basketKindButton, openKindMenu } from './helpers/basket-kind.mjs';
-// NTM1(요청 #3965, 사용자 2026-12-09 결정 "아래로 통일"): 노트 보기에서 정보 줄(폴더·#태그·+ 태그·상태·수정한 날)은
+// NTM1(요청 #3965, 사용자 2026-12-09 결정 "아래로 통일"): 노트 보기에서 정보 줄(폴더·#태그·+ 태그·상태·노트 날짜 — NOTE-날짜3가지)은
 // 노트 종류와 상관없이 늘 본문 내용(글·사진) 아래에 온다. 차례: 본문 → 정보 줄 → 관련 → 메모 → 첨부.
 // 앞에는 사진만 있는 노트에서 정보 줄이 사진 위에 먼저 나왔다(읽기 칸 틀에서 사진 칸이 정보 줄 뒤에 있었음).
 // 자료는 모두 가짜(네트워크 없음).
@@ -61,7 +61,7 @@ for(const width of [412,1280])for(const k of KINDS){
    await expect(d).toBeVisible();
    const meta=d.locator('[data-note-meta]');
    await expect(meta).toBeVisible();
-   await expect(meta).toContainText('수정한 날');
+   await expect(meta).toContainText('노트 날짜');
    await expect(meta.locator('[data-note-meta-tags]')).toContainText('가상태그');
    if(k.body==='[data-note-photos]')await expect(d.locator('[data-note-photos] .diary-photo').first()).toHaveAttribute('data-state','shown');
    const box=async sel=>{const b=await d.locator(sel).boundingBox();expect(b,`${k.id} ${sel}`).not.toBeNull();return b;};

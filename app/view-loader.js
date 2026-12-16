@@ -1,7 +1,7 @@
 (()=>{
 'use strict';
 if(window.KPTUViewLoader)return;
-const flights=new Map(),loaded=new Set(),styleFlights=new Map();
+const flights=new Map(),loaded=new Set(),styleFlights=new Map(),justLoaded=new Set();
 const background=promise=>Promise.resolve(promise).catch(err=>console.warn('background feature load',err));
 
 // 모양 파일 불러오기는 여기 하나다. 화면 목록(아래 routeStyles)과 공용 부품 표(part-styles.js PART_STYLES, S67-41)가 같이 쓴다.
@@ -33,10 +33,12 @@ const routeStyles={
   diary:['./diary.css','./od-link.css','./row-swipe.css','./ed-doc.css','./folder-look.css','./basket-picker.css','./folder-tree.css','./ui-standard.css'],
   projects:['./project-system-v3.css','./record-sheet.css','./markdown-view.css','./google-tasks.css','./area-org-picker.css','./basket-picker.css','./choice-sheet.css','./folder-look.css','./folder-tree.css','./row-swipe.css','./od-link.css','./ui-standard.css'],
   library:['./filter-chips.css','./choice-sheet.css','./library-upload.css','./folder-tree.css','./compact-list.css','./markdown-view.css','./folder-look.css','./list-edit.css','./area-org-picker.css','./row-swipe.css','./marquee-select.css','./od-link.css','./folder-dest-sheet.css','./record-sheet.css','./ui-standard.css'],
-  meetings:['./first-use.css','./filter-chips.css','./weekly-org-lines.css','./biz-summary.css','./choice-sheet.css','./od-link.css','./month-cal.css','./meeting-ui.css','./markdown-view.css','./ed-doc.css','./google-tasks.css','./area-org-picker.css','./todo-radar.css','./basket-picker.css','./folder-look.css','./folder-tree.css','./row-swipe.css','./memo-thread.css','./ui-standard.css'],
-  team:['./first-use.css','./suborganizations.css','./weekly-org-lines.css','./workplace-detail.css','./library-upload.css','./basket-picker.css','./markdown-view.css','./ed-doc.css','./record-sheet.css','./google-tasks.css','./area-org-picker.css','./list-edit.css','./ui-standard.css'],
+  meetings:['./filter-chips.css','./weekly-org-lines.css','./biz-summary.css','./choice-sheet.css','./od-link.css','./month-cal.css','./meeting-ui.css','./markdown-view.css','./ed-doc.css','./google-tasks.css','./area-org-picker.css','./todo-radar.css','./basket-picker.css','./folder-look.css','./folder-tree.css','./row-swipe.css','./memo-thread.css','./ui-standard.css'],
+  team:['./suborganizations.css','./weekly-org-lines.css','./workplace-detail.css','./bargaining-cases.css','./library-upload.css','./basket-picker.css','./markdown-view.css','./ed-doc.css','./record-sheet.css','./google-tasks.css','./area-org-picker.css','./list-edit.css','./ui-standard.css'],
   hwp:['./hwp-lab.css','./ui-standard.css'],
   profile:['./profile-settings.css','./home-quick.css','./ui-standard.css'],
+  // UIU3(요청 3638 ① B): 설정 화면(?view=settings) — 내 프로필과 같은 설정 줄 부품(ui-standard.css UI-설정줄).
+  settings:['./settings-view.css','./ui-standard.css'],
   search:['./filter-chips.css','./global-search.css','./folder-look.css','./folder-tree.css','./ui-standard.css'],
   calls:['./choice-sheet.css','./feed.css','./area-org-picker.css','./ui-standard.css'],
   telegram:['./choice-sheet.css','./feed.css','./row-swipe.css','./od-link.css','./area-org-picker.css','./folder-look.css','./folder-tree.css','./news-mark-rows.css','./memo-thread.css','./ui-standard.css'],
@@ -156,10 +158,13 @@ async function projects(){
   await module('./project-system-v3.js','__KPTU_PROJECT_V3_READY__');
   return {ok:true}
 }
+// SPEED117(요청 4488): 업무 자료 첫 열기는 프로젝트 목록 읽기(team 'library')와 자료실 프로그램·자료 읽기를 나란히 한다 — 전에는 목록을 다 받은 뒤에야
+// 자료실 프로그램을 불러 자료·폴더 읽기가 한 단 늦게 떠났다(직렬 단계 3 → 2, docs/design/speed-home-nav.md). 화면은 둘 다 끝난 뒤 보인다(그대로).
 async function library(){
-  await team('library');
-  await module('./project-catalog.js');
-  await module('./library-upload.js','__KPTU_LIBRARY_UPLOAD_READY__');
+  await Promise.all([
+    team('library'),
+    module('./project-catalog.js').then(()=>module('./library-upload.js','__KPTU_LIBRARY_UPLOAD_READY__'))
+  ]);
   return {ok:true}
 }
 async function meetings(){
@@ -184,7 +189,7 @@ async function home(){ await module('./journal.js'); return {ok:true} }
 // NAV-조직사업합침: [조직·사업] › [주간 보고](weekly)는 업무일지 칸의 주간 쪽이라 같은 프로그램(journal.js)·같은 모양을 쓴다.
 const weekly=home;
 async function basket(){ await module('./basket.js'); return {ok:true} }
-// HWP-편집기(S71-61부터 노트 화면 ⋯ [HWP 편집]·노트 ⋯ [이 노트를 HWP로]·자료실 [편집], ?view=hwp): loadAll에 넣지 않아 이 화면을 열 때만 편집기(약 20MB)를 내려받는다.
+// HWP-편집기(S71-61부터 노트 화면 ⋯ [HWP 편집]·자료실 [편집], ?view=hwp): loadAll에 넣지 않아 이 화면을 열 때만 편집기(약 20MB)를 내려받는다.
 async function diary(){ await module('./diary.js'); return {ok:true} }
 async function hwpLab(){ await module('./hwp-lab.js','__KPTU_HWP_LAB_READY__'); return {ok:true} }
 // UI-프로필입구: [계정 ▾] → [내 프로필]. Like hwp, it stays out of loadAll; the module installs #profileView and loads its data on first open.
@@ -231,7 +236,9 @@ async function blog(){ await module('./blog-view.js'); return {ok:true} }
 async function reading(){ await screen('./reading.js','__KPTU_READING_READY__'); return {ok:true} }
 // SEC-기능PIN잠금 ②: [잠금](?view=lock, 계정 메뉴) — 잠긴 기능을 열 때도 문지기(feature-lock.js)가 이 화면으로 보낸다. 열 때만 불러온다(모듈이 #lockView를 만든다).
 async function lock(){ await module('./lock-ui.js'); return {ok:true} }
-const loaders={home,weekly,basket,calendar,tasks,diary,projects,library,meetings,team:organizations,hwp:hwpLab,profile,search,photos,calls,telegram,arsenal,recs,outside,files,updates,whatsnew,feedback,signups,blog,reading,lock};
+// UIU3(요청 3638 ① B, 2026-12-10 사용자 결정): [⚙ 설정](?view=settings, 오른쪽 위·폰 [메뉴] 창). 열 때만 불러온다(모듈이 #settingsView를 만들고, 운영자 줄 판정을 받은 뒤 한 번에 그린다 — 첫 그림 약속 __KPTU_SETTINGS_READY__).
+async function settings(){ await screen('./settings-view.js','__KPTU_SETTINGS_READY__'); return {ok:true} }
+const loaders={home,weekly,basket,calendar,tasks,diary,projects,library,meetings,team:organizations,hwp:hwpLab,profile,search,photos,calls,telegram,arsenal,recs,outside,files,updates,whatsnew,feedback,signups,blog,reading,lock,settings};
 // Retired addresses that open another view (옛 시험판 ?view=hwp-lab → hwp, 새 주소 ?view=reports → meetings 화면, 옛 ?view=media(성명·보도자료) → 자료실). The router uses the same map.
 // NOTE-게시 ③: 옛 [공유 페이지] 화면(?view=pages)은 없앴다 — 노트(정리함 노트 쪽, 라우터 ALIAS_SUB)를 연다.
 // UPDATE-기록숨김(2026-11-28 사용자 결정): 업데이트 기록 화면은 입구를 뺐다 — ?view=updates는 홈(라우터 VIEW_ALIAS와 같은 값, 처음 여는 주소도 화면 모듈을 받지 않음).
@@ -251,6 +258,10 @@ function load(view){
     // 막힌 화면(ok:false, 예: 기능 키 없는 News)은 불러온 것으로 치지 않는다 — 다음에 다시 판정.
     if(result&&result.ok===false)return {...result,view:key};
     loaded.add(key);
+    // SPEED117(요청 4488): 방금 불러옴 — 이 불러오기 바로 뒤에 이어지는 화면 들어오기(같은 차례의 라우터 go, 약속 줄 안)만 '첫 들어오기'로 본다.
+    // 화면 모듈이 불러올 때 막 읽은 자료를 들어오기 새로 고침이 같은 읽기로 한 번 더 보내지 않게 묻는다(justLoaded). 다음 틱이면 지운다 —
+    // 미리 불러 둔 화면을 나중에 열 때는 늘 새로 읽는다.
+    justLoaded.add(key);setTimeout(()=>justLoaded.delete(key),0);
     window.dispatchEvent(new CustomEvent('kptu:view-loader-ready',{detail:{view:key}}));
     return {...(result||{ok:true}),view:key}
   }).finally(()=>{flights.delete(key);resumeWarm()});
@@ -331,7 +342,7 @@ function warm(){
 // 부르는 쪽은 /*static-chain*/ 목록(뿌리만, 빌드가 사슬을 채움)을 넘긴다. 받기만 하고 실행은 부르는 쪽 import() 그대로.
 function preload(paths){for(const path of paths||[])hint('modulepreload',path)}
 // loading(view): 그 화면 프로그램을 지금 불러오는 중인지(V93-PF1 — 화면 모듈이 '이번 들어오기에 방금 읽었음'을 알아 같은 읽기를 두 번 하지 않게).
-window.KPTUViewLoader={load,loadAll,prepare,normalize,warm,preload,style,isLoaded:view=>loaded.has(normalize(view)),loading:view=>flights.has(normalize(view))};
+window.KPTUViewLoader={load,loadAll,prepare,normalize,warm,preload,style,isLoaded:view=>loaded.has(normalize(view)),loading:view=>flights.has(normalize(view)),justLoaded:view=>justLoaded.has(normalize(view))};
 // S67-41: 공용 부품(part-styles.js)이 이 도구를 기다리고 있으면 알려 준다.
 window.dispatchEvent(new Event('kptu:view-loader-installed'));
 })();

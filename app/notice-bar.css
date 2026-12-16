@@ -35,5 +35,5 @@ body.kptu-notice-bar-open{padding-top:var(--kptu-notice-bar-height,33px)}
 }
 @media (min-width:761px){
   /* 폴드 펼침·PC: 왼쪽 메뉴 맨 위 '홈' 줄 옆 옅은 숫자(글자, 배지 아님). */
-  #appView[data-home-asks]>.app-nav .sidebar-brand::after{content:var(--kptu-home-asks,"");margin-left:auto;padding-left:6px;color:var(--kptu-warning);font-size:11px;font-weight:400;font-variant-numeric:tabular-nums}
+  #appView[data-home-asks]>.app-nav .sidebar-brand::after{content:var(--kptu-home-asks-text,var(--kptu-home-asks,""));margin-left:auto;padding-left:6px;color:var(--kptu-warning);font-size:11px;font-weight:400;font-variant-numeric:tabular-nums}
 }

@@ -11,7 +11,7 @@
 // - 고친 이름은 창 안에서만 들고 있다가 [완료](창 닫기) 한 번에 함께 저장한다(따로 [저장] 없음). 저장 길·값 모양은 그대로(custom-words-store.js, 서버 custom_words).
 // - 고친 이름은 시작할 때 한 번 읽어 모든 화면이 쓰는 구조(app/brand/custom-words.mjs)라, 저장했으면 창이 닫힌 뒤 앱을 한 번 다시 열어 새 이름으로 그린다.
 import {mountReorder} from './reorder-drag.js';
-import {BAR_MAX, WIDE_BAR_EXTRA, FIXED_ID, itemOf, normalizeLayout, hideItem, showItem} from './menu-model.mjs';
+import {BAR_MAX, FIXED_ID, itemOf, normalizeLayout, hideItem, showItem} from './menu-model.mjs';
 import {BASE_FACE as FACE} from './brand/brand.mjs';
 import {SLOTS, NAME_MAX, cleanName, defaultName, slotOfMenu} from './brand/custom-words-model.mjs';
 import {readCustomWords, saveCustomWords} from './custom-words-store.js';
@@ -76,9 +76,9 @@ function paint(focusId = '') {
   const list = (name, label) => `<ol class="me-list" data-reorder-list="${name}" aria-label="${esc(label)}">${layout[name].map(id => rowHtml(id, name)).join('')}</ol>`;
   body.innerHTML = `<div class="me-one">`
     + list('bar', '폰 하단바')
-    // FBB1 펼친폴드하단바: 펼친 폴드는 이 줄 아래(위 메뉴 → 아래 붙는 메뉴 순서) 2개가 하단바에 더 들어간다(menu-model.mjs WIDE_BAR_EXTRA).
-    // 줄은 하나 그대로 두고 같은 줄 글에 덧붙인다(어느 폭에서 고쳐도 같은 글 — 펼친 폴드 하단바를 미리 알 수 있게).
-    + `<div class="me-bar-line" role="separator" aria-label="여기까지 폰 하단바, 펼친 폴드는 아래 ${WIDE_BAR_EXTRA}개 더"><span>여기까지 폰 하단바 · 펼친 폴드 +${WIDE_BAR_EXTRA}</span><small>${layout.bar.length}/${BAR_MAX}칸</small></div>`
+    // MENU-폰막대(요청 4123번): 폰 하단바는 숨긴 메뉴를 뺀 모든 메뉴가 이 창의 순서대로다(menu-model.mjs phoneSplit). 이 줄은 저장되는 앞 칸(n/5칸)과
+    // 나머지의 경계일 뿐이고, 폰 하단바·PC 왼쪽 메뉴 모두 이 줄 위 → 아래 순서로 이어진다(어느 폭에서 고쳐도 같은 글).
+    + `<div class="me-bar-line" role="separator" aria-label="폰 하단바는 숨긴 메뉴를 뺀 모든 메뉴, 이 순서"><span>폰 하단바 · 숨긴 메뉴 빼고 모두 이 순서</span><small>${layout.bar.length}/${BAR_MAX}칸</small></div>`
     + list('rest', '위 메뉴')
     + `<p class="me-sub" aria-hidden="true">아래 붙는 메뉴</p>` + list('tail', '아래 붙는 메뉴')
     + `<p class="me-sub" aria-hidden="true">숨긴 메뉴 ${layout.hidden.length ? `${layout.hidden.length}개` : ''}</p>` + list('hidden', '숨긴 메뉴')

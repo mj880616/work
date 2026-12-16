@@ -26,14 +26,14 @@ const looks=loc=>loc.evaluate(b=>{const c=getComputedStyle(b);return {size:c.fon
 
 for(const width of [1280,412])test.describe(`폴더 메뉴 [폴더로 나누기] 모양 ${width}`,()=>{
   test.use(width<761?{hasTouch:true,isMobile:true}:{hasTouch:false});
-  test(`[폴더로 나누기]가 [✓ 폴더 안 정한 자료 받기] 바로 아래, 같은 크기·색, 누르면 창 ${width}`,async({page},info)=>{
+  test(`[폴더로 나누기]가 [폴더 설정…](MU2-5 — 받기 줄은 그 하위 창 안) 바로 아래, 같은 크기·색, 누르면 창 ${width}`,async({page},info)=>{
     const {errors}=await bootLibrary(page,width,{folders:FOLDERS,items:ITEMS,docs:DOCS,group:'폴더',init:{viewPrefs:{library_two:false},receiveFolder:RECV}});
     await page.route('**/functions/v1/ai-assist',route=>route.request().method()==='OPTIONS'?route.fulfill({status:204,body:''}):route.fulfill({json:{ok:true,kind:'library_sort',items:[]}}));
     await press(page,menuButton(page,'f:'+RECV),width);
     const menu=page.locator('#luFolderMenu');
-    const sort=menu.locator('[data-lu-folder-action="sort"]'),recv=menu.locator('[data-lu-folder-action="receive"]');
+    const sort=menu.locator('[data-lu-folder-action="sort"]'),recv=menu.locator('[data-lu-folder-action="settings"]');
     await expect(sort).toHaveText('폴더로 나누기');
-    // 자리: 받기 줄 바로 다음.
+    // 자리: [폴더 설정…] 바로 다음.
     expect(await recv.evaluate(b=>b.nextElementSibling?.dataset.luFolderAction)).toBe('sort');
     const a=await looks(sort),b=await looks(recv);
     expect(a).toEqual(b);

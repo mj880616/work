@@ -59,6 +59,12 @@ object WidgetRules {
     const val LIBRARY_FILES = "$SUPABASE/functions/v1/library-files"
 
     /**
+     * APP-뒤에서받기 ①(요청 #4226, BackDown.kt): [파일] 클라우드 → 이 폰 받기. 물음표 없는 정확한 주소에 JSON 두 모양만 보낸다(BackDownRules.allowedBody):
+     * media(원본 읽기, Range) 하나, 또는 trash(옮기기 원본 휴지통, confirm) 하나. 웹 화면이 쓰는 같은 서버 요청이다. 그 밖의 action·multipart는 보내지 않는다.
+     */
+    const val CLOUD_FILES = "$SUPABASE/functions/v1/cloud-files"
+
+    /**
      * multipart 모양 검사: 본문 글 없이 POST로, 주소마다 정해진 칸만.
      * - basket-files: 'file' 파일 칸 정확히 하나 + 선택 'note_id'(uuid) 하나.
      * - library-files: BackUploadRules.allowedParts(파일 하나 + meeting_id + 정해진 선택 칸).
@@ -67,6 +73,9 @@ object WidgetRules {
     fun allowedParts(method: String, url: String, body: String?, parts: List<WidgetPart>?): Boolean {
         // S73-132: 사진 찾는 말 넣기는 정해진 줄 모양(폰 사진 자동 말)만(PhotoWordsRules.allowedBody).
         if (url == PhotoWordsRules.URL) return parts == null && method == "POST" && PhotoWordsRules.allowedBody(body)
+        // PHO5 ⑤: 사진 생김새 숫자 묶음·닮은 사진은 정해진 줄 모양·주소만(PhotoLooksRules.allowedBody).
+        PhotoLooksRules.allowedBody(method, url, body)?.let { return parts == null && it }
+        if (url == CLOUD_FILES) return parts == null && method == "POST" && BackDownRules.allowedBody(body)
         if (parts == null) return url != BASKET_FILES && url != LIBRARY_FILES
         if (method != "POST" || body != null) return false
         if (url == LIBRARY_FILES) return BackUploadRules.allowedParts(parts)
@@ -107,10 +116,10 @@ object WidgetRules {
     }
 
     /** 위젯이 보내도 되는 요청인지. 이 밖의 주소·방식은 보내지 않는다. */
-    fun allowed(method: String, url: String): Boolean = when (method) {
+    fun allowed(method: String, url: String): Boolean = PhotoLooksRules.allowed(method, url) || when (method) {
         "POST" -> url == HANDOFF || url == TOKEN || url == LOGOUT || url == NOTES || url == TASK_CREATE || url == BASKET_FILES || url == LIBRARY_FILES ||
-            url == PhotoWordsRules.URL
-        "GET" -> url == TASKS || url == FEATURES || isCalendarUrl(url) || isWorkspaceUrl(url)
+            url == PhotoWordsRules.URL || url == CLOUD_FILES
+        "GET" -> url == TASKS || url == FEATURES || isCalendarUrl(url) || isWorkspaceUrl(url) || PhotoWordsRules.isMineUrl(url)
         else -> false
     }
 
@@ -419,6 +428,31 @@ class WidgetSession(
     // ── 사진 찾는 말(S73-132 PHOTO-찾는말 ④) ──
 
     /**
+     * PHO3 ④(요청 #4092): 내가 단 찾는 말 목록(사진 속 글자 맞추기용). 못 읽으면 null(맞추기 없이 지금처럼).
+     * 401이면 접근 토큰을 버리고 한 번만 다시. 작업공간은 위젯 세션 사용자의 것만(소유자 RLS가 다시 확인).
+     */
+    fun myPhotoWords(): List<String>? = synchronized(lock) {
+        myPhotoWordsOnce() ?: run {
+            access = null
+            accessUntil = 0L
+            myPhotoWordsOnce()
+        }
+    }
+
+    private fun myPhotoWordsOnce(): List<String>? {
+        val token = (tokenLocked() as? Outcome.Ok)?.value ?: return null
+        val user = stored()?.first ?: return null
+        val headers = mapOf("Authorization" to "Bearer $token", "apikey" to WidgetRules.PUBLIC_KEY)
+        return try {
+            val ws = (workspaceLocked(user, headers) as? Ws.Id)?.id ?: return null
+            val r = send(WidgetRequest("GET", PhotoWordsRules.mineUrl(ws), headers))
+            if (r.status != 200) null else PhotoWordsRules.mineWords(r.body)
+        } catch (_: IOException) {
+            null
+        }
+    }
+
+    /**
      * 폰 안에서 만든 자동 찾는 말을 내 작업공간 표(app_photo_words)에 겹침 무시로 넣는다(BATCH줄씩).
      * 이미 있는 줄(사람이 지운 자동 말 = 숨긴 줄 포함)은 서버가 건드리지 않는다. 작업공간은 위젯 세션 사용자의 것만(소유자 RLS가 다시 확인).
      * 401이면 접근 토큰을 버리고 처음부터 한 번만 다시(이미 들어간 줄은 겹침 무시).
@@ -459,6 +493,106 @@ class WidgetSession(
             return PhotoWordsRules.Sent.Ok
         } catch (_: IOException) {
             return PhotoWordsRules.Sent.Failed("network")
+        }
+    }
+
+    // ── PHO5 ⑤: 사진 생김새 숫자 묶음·닮은 사진(PhotoLooksRules, DB 20261211230000_photo_looks) ──
+
+    /** 숫자 묶음 한 쪽 받아 오기(앱을 다시 깔았을 때 다시 계산하지 않게). 결과와 답 글(받았을 때만). */
+    fun readPhotoLooks(ver: String, offset: Int): Pair<PhotoWordsRules.Sent, String?> {
+        var out: String? = null
+        val sent = photoCall { ws, h ->
+            val r = send(WidgetRequest("GET", PhotoLooksRules.readUrl(ws, ver, offset), h))
+            when (r.status) {
+                401 -> null
+                200 -> { out = r.body; PhotoWordsRules.Sent.Ok }
+                else -> PhotoWordsRules.Sent.Failed("http_" + r.status)
+            }
+        }
+        return sent to out
+    }
+
+    /** 숫자 묶음 넣기(겹침 무시, BATCH장씩). */
+    fun sendPhotoLooks(ver: String, rows: List<PhotoLooksRules.Look>): PhotoWordsRules.Sent {
+        if (rows.isEmpty()) return PhotoWordsRules.Sent.Ok
+        return photoCall { ws, h ->
+            for (chunk in rows.chunked(PhotoLooksRules.BATCH)) {
+                val r = send(WidgetRequest("POST", PhotoLooksRules.LOOKS_URL, json(h, PhotoLooksRules.PREFER_IGNORE), PhotoLooksRules.looksBody(ws, ver, chunk)))
+                photoStatus(r.status)?.let { return@photoCall it }
+            }
+            PhotoWordsRules.Sent.Ok
+        }
+    }
+
+    /** 닮은 사진 다시 적기: 사진들(BATCH장까지)의 옛 줄을 지우고, 닮은 사진이 있는 것만 넣는다. */
+    fun sendPhotoAlikes(ver: String, rows: Map<Long, List<PhotoLooksRules.Alike>>): PhotoWordsRules.Sent {
+        if (rows.isEmpty()) return PhotoWordsRules.Sent.Ok
+        return photoCall { ws, h ->
+            for (chunk in rows.keys.toList().chunked(PhotoLooksRules.BATCH)) {
+                val d = send(WidgetRequest("DELETE", PhotoLooksRules.clearUrl(ws, chunk), json(h, PhotoLooksRules.PREFER_MINIMAL)))
+                photoStatus(d.status)?.let { return@photoCall it }
+                val part = chunk.associateWith { rows[it].orEmpty() }.filterValues { it.isNotEmpty() }
+                if (part.isEmpty()) continue
+                val r = send(WidgetRequest("POST", PhotoLooksRules.ALIKES_URL, json(h, PhotoLooksRules.PREFER_MINIMAL), PhotoLooksRules.alikesBody(ws, ver, part)))
+                photoStatus(r.status)?.let { return@photoCall it }
+            }
+            PhotoWordsRules.Sent.Ok
+        }
+    }
+
+    /** 모델 판이 바뀌었을 때 옛 판 숫자 묶음 지우기(내 작업공간·폰 사진만). */
+    fun prunePhotoLooks(ver: String): PhotoWordsRules.Sent = photoCall { ws, h ->
+        val r = send(WidgetRequest("DELETE", PhotoLooksRules.pruneUrl(ws, ver), json(h, PhotoLooksRules.PREFER_MINIMAL)))
+        photoStatus(r.status) ?: PhotoWordsRules.Sent.Ok
+    }
+
+    private fun json(headers: Map<String, String>, prefer: String): Map<String, String> =
+        HashMap(headers).apply {
+            put("Content-Type", "application/json")
+            put("Prefer", prefer)
+        }
+
+    /** 답 → 멈출 까닭(null = 계속). 401은 photoCall이 토큰을 버리고 한 번 다시 하도록 PhotoUnauthorized로 알린다. */
+    private fun photoStatus(status: Int): PhotoWordsRules.Sent? = when {
+        status == 401 -> throw PhotoUnauthorized()
+        status == 400 -> PhotoWordsRules.Sent.Rejected
+        status !in 200..299 -> PhotoWordsRules.Sent.Failed("http_" + status)
+        else -> null
+    }
+
+    private class PhotoUnauthorized : RuntimeException()
+
+    /**
+     * 위젯 세션으로 사진 생김새 요청 하기(sendPhotoWords와 같은 틀): 작업공간은 위젯 세션 사용자의 것만(소유자 RLS가 다시 확인),
+     * 401이면 접근 토큰을 버리고 처음부터 한 번만 다시(넣기는 겹침 무시·지우기는 같은 결과라 다시 해도 해가 없다).
+     */
+    private fun photoCall(block: (String, Map<String, String>) -> PhotoWordsRules.Sent?): PhotoWordsRules.Sent = synchronized(lock) {
+        photoOnce(block) ?: run {
+            access = null
+            accessUntil = 0L
+            photoOnce(block) ?: PhotoWordsRules.Sent.SignedOut
+        }
+    }
+
+    private fun photoOnce(block: (String, Map<String, String>) -> PhotoWordsRules.Sent?): PhotoWordsRules.Sent? {
+        val token = when (val t = tokenLocked()) {
+            is Outcome.Ok -> t.value
+            is Outcome.SignedOut -> return PhotoWordsRules.Sent.SignedOut
+            is Outcome.Failed -> return PhotoWordsRules.Sent.Failed(t.reason)
+        }
+        val user = stored()?.first ?: return PhotoWordsRules.Sent.SignedOut
+        val headers = mapOf("Authorization" to "Bearer $token", "apikey" to WidgetRules.PUBLIC_KEY)
+        return try {
+            val ws = when (val w = workspaceLocked(user, headers)) {
+                is Ws.Id -> w.id
+                Ws.Unauthorized -> return null
+                Ws.Missing -> return PhotoWordsRules.Sent.Failed("workspace")
+            }
+            block(ws, headers)
+        } catch (_: PhotoUnauthorized) {
+            null
+        } catch (_: IOException) {
+            PhotoWordsRules.Sent.Failed("network")
         }
     }
 
@@ -546,6 +680,79 @@ class WidgetSession(
             return BackUploadRules.result(res.status, MiniJson.parse(res.body))
         }
         return BackUploadRules.One.SignedOut
+    }
+
+    // ── 뒤에서 받기(APP-뒤에서받기 ①, 요청 #4226, BackDown.kt) ──
+
+    /**
+     * 클라우드 파일의 [start, end] 바이트(cloud-files media, Range). 앱 메모리에만 잠깐(한 조각 4MB). 401이면 토큰을 버리고 한 번만 다시.
+     * 읽기라 다시 보내도 겹치지 않는다. 작업공간·색인 확인은 서버가 로그인 사용자로 한다(요청에 작업공간 id 없음).
+     */
+    fun cloudPiece(source: String, id: String, start: Long, end: Long): BackDownRules.Piece {
+        require(start in 0..end && end - start < BackDownRules.PIECE)
+        val body = BackDownRules.mediaBody(source, id)
+        for (attempt in 0..1) {
+            val token = when (val t = accessToken()) {
+                is Outcome.Ok -> t.value
+                is Outcome.SignedOut -> return BackDownRules.Piece.SignedOut
+                is Outcome.Failed -> return BackDownRules.Piece.Failed(if (t.reason == "network") BackDownRules.NETWORK else BackDownRules.SERVER, true)
+            }
+            val headers = mapOf("Authorization" to "Bearer $token", "apikey" to WidgetRules.PUBLIC_KEY, "Content-Type" to "application/json",
+                "Range" to "bytes=$start-$end")
+            val req = WidgetRequest("POST", WidgetRules.CLOUD_FILES, headers, body)
+            if (!WidgetRules.allowed(req.method, req.url) || !WidgetRules.allowedParts(req.method, req.url, req.body, req.parts)) {
+                return BackDownRules.Piece.Failed(BackDownRules.INTERNAL, false)
+            }
+            val res = try {
+                http.download(req, end - start + 1)
+            } catch (_: IOException) {
+                return BackDownRules.Piece.Failed(BackDownRules.NETWORK, true)
+            }
+            if (res.status == 401) {
+                synchronized(lock) {
+                    if (access == token) {
+                        access = null
+                        accessUntil = 0L
+                    }
+                }
+                if (attempt == 0) continue
+                return BackDownRules.Piece.SignedOut
+            }
+            if (res.status != 200 && res.status != 206) return BackDownRules.pieceFailed(res.status)
+            return BackDownRules.Piece.Got(res.bytes, if (res.status == 206) BackDownRules.rangeTotal(res.contentRange) else null)
+        }
+        return BackDownRules.Piece.SignedOut
+    }
+
+    /** 옮기기: 다 받은 원본을 그 클라우드 휴지통으로(cloud-files trash, 화면과 같은 요청). 이미 없는 것(404)은 간 것으로 센다. */
+    fun cloudTrash(source: String, ids: List<String>): BackDownRules.Trashed {
+        val body = BackDownRules.trashBody(source, ids)
+        for (attempt in 0..1) {
+            val token = when (val t = accessToken()) {
+                is Outcome.Ok -> t.value
+                is Outcome.SignedOut -> return BackDownRules.Trashed.SignedOut
+                is Outcome.Failed -> return BackDownRules.Trashed.Failed(if (t.reason == "network") BackDownRules.NETWORK else BackDownRules.SERVER, true)
+            }
+            val headers = mapOf("Authorization" to "Bearer $token", "apikey" to WidgetRules.PUBLIC_KEY, "Content-Type" to "application/json")
+            val res = try {
+                send(WidgetRequest("POST", WidgetRules.CLOUD_FILES, headers, body))
+            } catch (_: IOException) {
+                // 휴지통은 다시 보내도 겹치지 않는다(이미 간 것은 404로 센다).
+                return BackDownRules.Trashed.Failed(BackDownRules.NETWORK, true)
+            }
+            if (res.status == 401) {
+                synchronized(lock) {
+                    if (access == token) {
+                        access = null
+                        accessUntil = 0L
+                    }
+                }
+                if (attempt == 0) continue
+                return BackDownRules.Trashed.SignedOut
+            }
+            return BackDownRules.trashResult(res.status, MiniJson.parse(res.body), ids.size)
+        }
+        return BackDownRules.Trashed.SignedOut
     }
 
     // ── 위젯 로그아웃(설계 5절 폐기 1) ──

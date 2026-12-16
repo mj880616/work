@@ -2,7 +2,7 @@ import {waitHtml, waitInlineHtml, failHtml, emptyHtml} from './wait-state.js';
 import {createAnchoredMenu, anyMenuOpen, whenMenusClosed} from './anchored-menu.js';
 import {createOutsideSearch} from './outside-search.js';
 import {createMovePicker} from './library-move-picker.js';
-import {GROUPS, PAGE_SIZE, normalizeCatalog, enabledKeys, ownSourceRows, groupPosts, postView, sourceState, feedWhen, intlSplitOn, splitIntl, INTL_LABEL} from './outside-statements-model.mjs';
+import {GROUPS, PAGE_SIZE, normalizeCatalog, enabledKeys, ownSourceRows, groupPosts, postView, sourceState, feedWhen, intlSplitOn, splitIntl, INTL_LABEL, OS_HEAD_MENU, OS_SET_ACT, OS_SET_TITLE, osSetItems} from './outside-statements-model.mjs';
 import {viewPrefs} from './view-prefs.js';
 import {mountSplitResize} from './split-resize.js';
 import {paintReadWidth} from './reading-width.js'; // READ-본문폭
@@ -975,14 +975,29 @@ function setQuery(raw, {submit = false} = {}) {
 }
 
 // ---------- 누르기 ----------
-// 관심 주제 후보가 있을 때만 ⋯ 메뉴에 '관심 주제 후보 n' 한 줄(누르면 관심 주제 칸 — 옛 목록 위 [보기]와 같은 일).
-const candidatesItem = () => { const n = interests.candidates(); return n ? `<button type="button" data-os-act="interests" data-os-cand>관심 주제 후보 ${n}</button>` : ''; };
+// MU2-5 READ-수집설정: 머리 ⋯ = [지금 채우기] · [수집 설정…] · [숨긴 글](OS_HEAD_MENU 한 표). [수집 설정…]은 공용 고르기 창(choice-sheet.js — 폰은 누른 ⋯ 아래 작은 창·
+// 자리가 없으면 아래에서 올라오는 판, PC는 ⋯ 옆 작은 창, Esc·뒤로가기·바깥 누름으로 닫힘) 하나에 '무엇을 모을지' 줄(osSetItems — 관심 주제 후보가 있으면 '관심 주제 후보 n' 한 줄 더).
+// 창 줄을 누르면 창이 닫힌 뒤(뒤로가기 기록 정리·초점 복귀 뒤) 예전 머리 ⋯ 줄과 같은 길(runAct)로 그 칸을 연다.
+function runAct(a) {
+  if (a === 'sources') openSources(); else if (a === 'fill') fillNow(); else if (a === 'interests') openInterests(); else if (a === 'hidden') openHidden();
+  else if (a === 'news-sources') newsPanel('sources'); else if (a === 'keywords' || a === 'folders') newsPanel(a);
+}
+const SET_ACTS = new Set(osSetItems(1).map(it => it.act));
+// 창 부품은 처음 [수집 설정…]을 누를 때 불러온다(읽을 거리 첫 화면 사슬에 넣지 않음 — 모양 파일은 부품이 스스로 붙임, part-styles.js).
+let setSheet = null;
+async function openSettings(trigger) {
+  const {createChoiceSheet} = await import('./choice-sheet.js');
+  setSheet ||= createChoiceSheet({id: 'osSetSheet', titleId: 'osSetSheetTitle', historyKey: 'kptuOutsideSettings', canOpen: () => !!root?.isConnected, choices: async () => {},
+    render: () => ({title: OS_SET_TITLE, html: osSetItems(interests.candidates()).map(it => `<button type="button" class="home-choice-row" style="--home-choice-depth:0" data-depth="0" data-sheet-value="${esc(it.act)}" data-os-set="${esc(it.act)}"${it.cand ? ' data-os-cand' : ''}><span class="home-choice-name">${esc(it.label)}</span></button>`).join('')}),
+    onSelect: (kind, act) => { if (SET_ACTS.has(act)) queueMicrotask(() => setSheet.close().then(() => runAct(act))); }});
+  return setSheet.open('settings', trigger);
+}
 const menu = createAnchoredMenu({id: 'osMenu', className: 'topline-add-menu os-menu', label: '읽을 거리 메뉴', historyKey: 'kptuOutsideMenu', key: () => 'head',
-  render: () => `<button type="button" data-os-act="fill"${filling ? ' disabled' : ''}>지금 채우기</button><button type="button" data-os-act="sources">단체 켜고 끄기</button><button type="button" data-os-act="news-sources">언론 매체 켜고 끄기</button><button type="button" data-os-act="keywords">키워드 수정</button><button type="button" data-os-act="folders">별표 폴더</button><button type="button" data-os-act="interests">관심 주제</button>${candidatesItem()}<button type="button" data-os-act="hidden">숨긴 글</button>`,
-  onAction: button => {
+  render: () => OS_HEAD_MENU.map(it => `<button type="button" data-os-act="${it.act}"${it.popup ? ' aria-haspopup="dialog"' : ''}${it.act === 'fill' && filling ? ' disabled' : ''}>${esc(it.label)}</button>`).join(''),
+  onAction: (button, active) => {
     const a = button.dataset.osAct;
-    if (a === 'sources') openSources(); else if (a === 'fill') fillNow(); else if (a === 'interests') openInterests(); else if (a === 'hidden') openHidden();
-    else if (a === 'news-sources') newsPanel('sources'); else if (a === 'keywords' || a === 'folders') newsPanel(a);
+    if (a === OS_SET_ACT) { void openSettings(active?.trigger?.isConnected ? active.trigger : tools.querySelector('[data-os-more]') || root.querySelector('[data-os-more]')); return; }
+    runAct(a);
   }});
 
 function onClick(event) {

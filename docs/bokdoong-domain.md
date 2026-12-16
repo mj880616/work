@@ -2,7 +2,7 @@
 
 ## 확인한 현재 구조
 
-- `work` 저장소의 GitHub Pages 설정은 `main` 브랜치의 `/`(root)에서 배포함. 현재 주소는 `https://mj880616.github.io/work/`이며 GitHub Pages custom domain은 비어 있음. 배포는 GitHub의 `pages build and deployment` 작업이 수행함. 저장소 안에는 별도 Pages 배포 workflow나 `CNAME` 파일이 없음.
+- `work` 저장소의 GitHub Pages 설정은 `main` 브랜치의 `/`(root)에서 배포함. 현재 주소는 `https://workonplus.github.io/work/`(2026-12-15 저장소 단체 이전 뒤, 그 전 `mj880616.github.io`)이며 GitHub Pages custom domain은 비어 있음. 배포는 GitHub의 `pages build and deployment` 작업이 수행함. 저장소 안에는 별도 Pages 배포 workflow나 `CNAME` 파일이 없음.
 - 루트 `index.html`(Web1 진입점)은 2026-11-10 WEB1-페이지삭제 C1-b로 지웠음. 루트에는 `404.html`(운영 종료 한 줄)만 둠. Web2 진입점은 `app/index.html`임.
 - 읽생기는 별도 `mj880616/read-think-write` 저장소에서 `https://mj880616.github.io/read-think-write/`로 배포함. 코드의 `APP_BASE`도 `/read-think-write/`임.
 - 아스날 아카이브는 `personal/arsenal-match-archive/`에 있고 현재 Pages 주소에서 정상 응답함.
@@ -81,3 +81,13 @@ Edge 허용 출처에는 `https://workonplus.com` 정확히 하나만 더한다.
 그대로인 호스트: `desk.bokdoong.com`·`work.bokdoong.com/work/app/**`·`arsenal.bokdoong.com`은 지금처럼 `bokdoong.com`으로 302(그다음 위 규칙), `work.bokdoong.com` 공유 화면·about·Web1 410, `read.bokdoong.com`(읽생기, 이 Worker 밖). 폰 앱 0.5.17부터는 `bokdoong.com`·desk·work의 앱 주소를 같은 경로의 `workonplus.com`으로 바꿔 연다(`ShellRules.movedToHome`, 앱 판 올리기는 다음 릴리스).
 
 되돌리기: 이전 Worker 커밋을 다시 배포(`cloudflare-worker-deploy.yml`, `bokdoong.com`이 앱을 다시 내줌).
+
+## CC 현황판 (CC-현황판주소, 요청 #4218)
+
+| `work.bokdoong.com` 주소 | 응답 |
+| --- | --- |
+| `/cc-board` | 개발 커맨드센터 현황판. Worker가 GitHub 공개 REST로 그림(5분 캐시, 검색 제외·CSP, GET·HEAD만). Pages로 가지 않음 |
+| `/cc-board/` | `/cc-board`로 301 |
+| `/cc-board/history.json` | 개발 기록 자료(Pages 배포물 `cc-board/history.json`, 1시간 캐시) |
+
+설계·#3460 본문 구조·되돌리기: [`design/cc-board-worker.md`](design/cc-board-worker.md).

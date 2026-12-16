@@ -12,9 +12,10 @@ import { openHome } from './home-entry.mjs';
 import { chooseBasketKind } from './basket-kind.mjs';
 import { clickView } from './shell-navigation.mjs';
 import { start as startFiles, openFiles } from './files-server.mjs';
+import { appOrigin } from './test-origin.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
-export const MENUS = '#rowMenu, #luMorePanel, #luFolderMenu, #noteDocMenu, #forgetRowMenu, #rdRowMenu, #photosFolderMenu, #photosPhoneFolderMenu, #photosGdFolderMenu, [role="menu"]';
+export const MENUS = '#rowMenu, #luMorePanel, #luFolderMenu, #noteDocMenu, #forgetRowMenu, #rdRowMenu, #photosFolderMenu, #photosPhoneFolderMenu, #photosGdFolderMenu, #soTeamMenu, [role="menu"]';
 const U = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
 
@@ -63,7 +64,28 @@ async function notes(page, width) {
   await page.route(SB + '/rest/v1/app_record_links?**', r => { const q = new URL(r.request().url()).searchParams; return q.has('note_id') ? r.fulfill({ json: [] }) : r.fallback(); });
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  return { errors, root: '#basketView', pick: '[data-nx-folder-more]' };
+  // 요청 3979(PCM5 노트 폴더 줄, C11): 넓은 화면은 폴더 줄 ⋯ 없이 줄 우클릭·Shift+F10, 손가락은 꾹 눌러 고른 뒤 막대 [메뉴].
+  // '폴더 없음' 줄은 고를 수 없어 손가락 넓은 화면에서 ⋯ 그대로(C11 touchPath 없음)라 셈에서 뺀다.
+  const real = '.ft-row[data-nx-folder]';
+  return { errors, root: '#basketView', pick: `${real} [data-nx-folder-more]`, row: real, focus: `${real} [data-nx-open]`, dots: '[data-nx-folder-more]', rowOnly: true };
+}
+// LIST-DRAG(요청 3658 ④): 노트 목록의 노트 줄 — 마우스 기기·넓은 화면은 ⋯ 없이 줄 우클릭·Shift+F10, 꾹 눌러 고른 뒤 막대 [메뉴](C11).
+async function notesNoteRows(page, width) {
+  await page.setViewportSize({ width, height: 900 });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await openHome(page);
+  await installViewPrefsServer(page);
+  const note = (id, title, d) => ({ id, workspace_id: 'w', kind: 'note', title, raw_text: title + ' 본문', occurred_at: '2026-10-10T01:00:00Z', created_at: '2026-10-10T01:00:00Z', updated_at: `2026-10-1${d}T01:00:00Z`, archived_at: null, ai_export_allowed: true, attachments: [], metadata: {} });
+  const rows = [note('n1', '가상 가 노트', 1), note('n2', '가상 나 노트', 2)];
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes', r => r.request().method() === 'GET' ? r.fulfill({ json: structuredClone(rows) }) : r.fulfill({ status: 500, json: {} }));
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_folders', r => r.request().method() === 'GET' ? r.fulfill({ json: [] }) : r.fulfill({ status: 500, json: {} }));
+  await page.route(SB + '/rest/v1/app_record_links?**', r => { const q = new URL(r.request().url()).searchParams; return q.has('note_id') ? r.fulfill({ json: [] }) : r.fallback(); });
+  await page.evaluate(() => window.KPTURouter.go('basket'));
+  await chooseBasketKind(page, 'note');
+  if (width >= 600) await treeEnter(page.locator('[data-nx-tree] [data-nx-open]').first()); // 왼쪽 나무 '폴더 없음' = 오른쪽에 노트 줄
+  await expect(page.locator('#noteRows [data-nx-note]').filter({ visible: true })).toHaveCount(2);
+  return { errors, root: '#noteRows', pick: '[data-note-row-more]', row: '[data-nx-note]', focus: '[data-nx-note] [data-note-row]', dots: '[data-note-row-more]', rowOnly: true };
 }
 // 사진 [폴더]: 폴더 줄 ⋯(PCM5 — 넓은 화면은 ⋯ 없이 줄 우클릭·꾹 눌러 고른 뒤 사진 폴더 막대 [메뉴]). 폴드 펼침(761~1199px)의 맨 위 단계는
 // 표지 카드(카드 ⋯는 그대로 — C11 범위 밖)라 첫 카드를 펼쳐 그 안 하위 폴더 줄을 쓴다.
@@ -113,21 +135,23 @@ async function reading(page, width) {
   return { errors, root: '#readingView [data-rd-list]', pick: '.rd-row [data-rd-more]', row: '.rd-row[data-rd-pick]', focus: '.rd-row[data-rd-pick]', dots: '[data-rd-more]', rowOnly: true, menus: '#rdRowMenu' };
 }
 // 잊지 말기: 홈 맨 아래 입구 → 줄마다 [이미 함][참고함][무시] ⋯(그 줄 메뉴).
+// FORGETWORK(2026-12-14 사용자 결정, 요청 4411): 업무 제안(후보) 줄은 목록에 없다 — 같은 줄 메뉴(#forgetRowMenu)를 쓰는 가족 제안 줄로 본다(가족 기능 작업공간).
 async function forget(page, width) {
   await page.setViewportSize({ width, height: 900 });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  const cid = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`, fid = n => `a0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-  const cands = [1, 2].map(n => ({ id: cid(n), kind: 'request', summary: `가상 요청 ${n}`, due: null, source_kind: 'basket', source_id: fid(n), source_day: '2026-10-06', evidence: '근거',
-    project_id: null, organization_id: null, status: 'open', task_id: null, task_due: null, created_at: `2026-10-06T0${n}:00:00Z`, decided_at: null }));
+  const fid = n => `f0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const fam = [1, 2].map(n => ({ id: fid(n), kind: 'plan', body: `가상 가족 약속 ${n}`, said_when: null, firmness: 'planned', origin: 'telegram', origin_day: '2026-10-05', status: 'new', created_at: `2026-10-06T0${n}:00:00Z` }));
   await openHome(page, { beforeLoad: async () => {
-    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_todo_candidates', r => r.fulfill({ json: new URL(r.request().url()).searchParams.get('status') === 'eq.open' ? cands : [] }));
-    for (const t of ['app_todo_feedback', 'app_feed_items', 'app_notes', 'app_record_links', 'app_journal_memorable']) await page.route(u => u.origin === SB && u.pathname === `/rest/v1/${t}`, r => r.fulfill({ json: [] }));
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/rpc/app_my_features', r => r.fulfill({ json: ['family'] }));
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_family_notes', r => r.fulfill({ json: r.request().method() === 'GET' ? fam : [] }));
+    for (const t of ['app_todo_candidates', 'app_todo_feedback', 'app_feed_items', 'app_notes', 'app_record_links', 'app_journal_memorable']) await page.route(u => u.origin === SB && u.pathname === `/rest/v1/${t}`, r => r.fulfill({ json: [] }));
   } });
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();
+  await expect(page.locator('#basketView [data-forget-section] [data-nbx-row^="f:"]')).toHaveCount(2);
   // PCM2: 넓은 화면은 줄 ⋯ 없이 줄 우클릭·Shift+F10·손가락 꾹 누르기(holdMenu — 꾹 누르기가 다른 일에 쓰이지 않는 줄).
-  return { errors, root: '#basketView [data-forget-section]', pick: '.nbx-more', row: '[data-nbx-row^="c:"]', focus: '[data-nbx-row^="c:"] [data-nbx-act]', dots: '.nbx-more', rowOnly: true, holdMenu: true };
+  return { errors, root: '#basketView [data-forget-section]', pick: '.nbx-more', row: '[data-nbx-row^="f:"]', focus: '[data-nbx-row^="f:"] [data-nbx-act]', dots: '.nbx-more', rowOnly: true, holdMenu: true };
 }
 
 export const SCREENS = [
@@ -136,8 +160,23 @@ export const SCREENS = [
   ['업무 자료 폴더 · 자료 줄', libFolderDoc, { rowOnly: true }],
   ['업무 자료 폴더 · 폴더 줄', libFolderNav, { rowOnly: true }],
   ['파일', files, { rowOnly: true }],
-  ['노트', notes],
+  ['노트', notes, { rowOnly: true }],
+  ['노트 · 노트 줄', notesNoteRows, { rowOnly: true }],
   ['사진', photos, { rowOnly: true }],
   ['저장한 글', reading, { rowOnly: true }],
   ['잊지 말기', forget, { rowOnly: true, holdMenu: true }],
+];
+
+// MNU2(요청 #3791): 줄이 아니라 화면 머리 ⋯가 여는 메뉴 표. menu-no-scroll·menu-look-all이 SCREENS와 함께 돌고(줄 메뉴 전용 시험은 SCREENS만),
+// maxLines = 그 메뉴가 구분선 빼고 넘지 않을 줄 수(RC1-04 8줄 안쪽). 새 화면 머리 ⋯는 여기 한 줄 더한다.
+async function orgManageHead(page, width) {
+  await page.setViewportSize({ width, height: 900 });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(`${appOrigin}/tests/app-e2e/suborganization-filters-canonical-fixture.html?orgs=order&collab`);
+  await expect(page.locator('#soTeamMore')).toBeVisible();
+  return { errors, root: 'body', pick: '#soTeamMore', row: '#soTeamMore', focus: '#soTeamMore', dots: '#soTeamMore' };
+}
+export const SCREEN_MENUS = [
+  ['조직 관리 · 화면 머리 ⋯', orgManageHead, { maxLines: 8 }],
 ];

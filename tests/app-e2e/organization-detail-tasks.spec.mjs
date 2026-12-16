@@ -155,7 +155,9 @@ for(const extra of [0,100])test(`담당조직 ${14+extra}개도 Google·기록 �
   // ORG-PC좌우: the detail opened on the right reads its own records (one organization, with text); the list reads stay batched.
   const isDetailRead=c=>c.query.organization_id===`in.(${RAIL})`&&/raw_text,kind,title/.test(c.query.select||'');
   expect(calls.filter(c=>c.action==='record-links'&&c.query.note_id==='not.is.null'&&isDetailRead(c)).length).toBeLessThanOrEqual(1);
-  const noteReads=calls.filter(c=>c.action==='record-links'&&c.query.note_id==='not.is.null'&&!isDetailRead(c));
+  // ORGNOW ④: 조직 상세 맨 위 '지금' 문단이 그 조직(RAIL)의 연결 기록을 한 번 따로 읽는다(재료 지문용, 한 조직·created_at 순).
+  const isNowRead=c=>c.query.organization_id===`eq.${RAIL}`&&/created_at,note:app_notes!inner\(id,workspace_id,kind,occurred_at,updated_at/.test(c.query.select||'');
+  const noteReads=calls.filter(c=>c.action==='record-links'&&c.query.note_id==='not.is.null'&&!isDetailRead(c)&&!isNowRead(c));
   const taskReads=calls.filter(c=>c.action==='record-links'&&c.query.note_id!=='not.is.null');
   expect(taskReads.length).toBeLessThanOrEqual(3);
   const ids=[...orgs.map(o=>o.id),...Array.from({length:extra},(_,i)=>'extra-'+i)];

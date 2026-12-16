@@ -418,7 +418,7 @@ test('a readable article: title, site, author, date, language and text blocks; o
   assert.ok(!JSON.stringify(c.headers).includes(JWT)&&!JSON.stringify(c.headers).includes(SERVICE));
  }
  // 정직한 머리말(S68-23): 브라우저처럼 읽는 도구임을 밝히고(compatible; 앱 이름 Reader; 설명 주소), 특정 브라우저 이름을 대지 않는다.
- assert.match(H.USER_AGENT,/^Mozilla\/5\.0 \(compatible; WorkOnPlusReader\/1\.0; \+https:\/\/github\.com\/mj880616\/work\//);
+ assert.match(H.USER_AGENT,/^Mozilla\/5\.0 \(compatible; WorkOnPlusReader\/1\.0; \+https:\/\/github\.com\/workonplus\/work\//);
  assert.doesNotMatch(H.USER_AGENT,/Chrome|Safari|Firefox|Edg\/|Gecko|AppleWebKit|Windows NT|Android|iPhone/);
  for(const c of w.outbound())assert.match(c.headers['Accept-Language'],/^ko\b/);
 });

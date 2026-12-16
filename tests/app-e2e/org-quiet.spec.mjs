@@ -133,10 +133,12 @@ for (const [width, phone] of [[412, true], [884, false], [1440, false]]) {
 
 // MULTI-다른담당자맞춤 ⑥: 기준은 조직 관리 ⋯에서 선택(내 프로필에는 없음). 값은 그대로 서버 화면 기억 quiet_weeks.
 const SBQ = 'https://xmlkxfjeagycwttklxjw.supabase.co';
+// MNU2(요청 #3791 ⑤): '연락 없는 조직' 기준은 조직 관리 ⋯ [설정…] 고르기 창 안에 있다(창이 열린 뒤의 창을 돌려준다).
 async function teamMenu(page) {
   await openTeam(page);
   await page.locator('#soTeamMore').click();
-  return page.locator('#soTeamMenu');
+  await page.locator('#soTeamMenu [data-so-settings]').click();
+  return page.locator('#soSetSheet');
 }
 test('기준 주 수는 조직 관리 ⋯에서 선택하고 서버에 저장한다(끄기면 줄 없음)', async ({page}) => {
   await page.setViewportSize({width: 412, height: 900});
@@ -167,6 +169,7 @@ test('통화·텔레그램 수집이 없는 작업공간은 조직 관리 ⋯에
   await openHome(page, {beforeLoad: async () => { await routes(page); await page.route(u => u.origin === SBQ && u.pathname === '/rest/v1/rpc/app_my_features', r => r.fulfill({json: []})); }});
   const menu = await teamMenu(page);
   await expect(menu.getByRole('button', {name: '쟁의 단계 관리'})).toBeVisible();
+  await expect(menu.getByRole('button', {name: '첨부 파일 저장 폴더…'})).toBeVisible();
   await expect(menu.locator('.so-quiet-seg, .so-menu-label')).toHaveCount(0);
 });
 

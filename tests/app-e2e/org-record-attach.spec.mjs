@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {clickView} from './helpers/shell-navigation.mjs';
 // ORG-기록첨부(S50-22): 담당조직 기록 칸에 그림·파일(📎·끌어 놓기·Ctrl+V) → 업데이트 첨부와 같은 길로 저장(이 조직 연결 + 조직 자료).
-// 글 없이 파일만이면 서버 AI 한 줄(library-files mode=record_line)이 연결 요약이 되고, AI가 안 되면 파일 이름 줄. 글이 있으면 글이 기록.
+// 글 없이 파일만이면 파일 이름 줄('그림 1장 · 이름')이 연결 요약이 된다 — RECATT-A(요청 #4422): 저장 때 서버 AI 한 줄은 부르지 않는다(AI는 [요약 만들기]를 누를 때만). 글이 있으면 글이 기록.
 // 기록 목록에는 연결 줄 아래 그림(작게)·파일(이름)이 보인다.
 // BIZ-저장먼저닫기 2차(S59-10): [저장]은 글 저장·연결만 기다린다(글이 있으면 그 글이 먼저 업데이트로). 입력칸은 바로 비고, 그림·파일은 뒤에서
 // 그 업데이트로 올라간 뒤(글이 없으면 첫 파일이 글를 만든 뒤) AI 한 줄로 기록이 이어지고 조직 자료로 들어간다.
@@ -35,7 +35,7 @@ if(r.request().method()!=='POST')return r.fallback();const body=r.request().post
 }
 
 for(const width of [412,1440]){
- test(`그림만 붙여 넣고 저장: AI 한 줄이 기록 줄, 그림은 조직 자료로, 목록에 작은 그림 ${width}`,async({page})=>{
+ test(`그림만 붙여 넣고 저장: 파일 이름 줄이 기록 줄(AI 부르지 않음), 그림은 조직 자료로, 목록에 작은 그림 ${width}`,async({page})=>{
   const f=await fixture(page,width);
   expect(await pasteInto(page.locator('#wdInboxText'),[{name:'image.png',type:'image/png'}])).toBe(true);
   await expect(page.locator('#wdInboxFiles [data-basket-file]')).toHaveCount(1);
@@ -44,11 +44,12 @@ for(const width of [412,1440]){
   await expect(page.locator('#wdInboxState')).toHaveText(''); // UX-알림하나로: 진행은 하단바 위 한 줄 하나
   await expect(page.locator('#wdInboxFiles [data-basket-file]')).toHaveCount(0);
   await expect.poll(()=>f.s.docPatches.map(p=>p.organization_id)).toEqual(['o']);
-  expect(f.s.uploads).toBe(1);expect(f.s.lines).toEqual([true]);expect(f.s.notePosts||0).toBe(0);
-  expect(f.s.confirms[0].p_targets).toEqual([{kind:'organization',target_id:'o',reason:'직접 연결',origin:'record_input',summary:'합성 공문 사진 · 교섭 일정 안내임.'}]);
+  expect(f.s.uploads).toBe(1);expect(f.s.lines).toEqual([]);expect(f.s.notePosts||0).toBe(0);
+  expect(f.s.confirms[0].p_targets).toEqual([{kind:'organization',target_id:'o',reason:'직접 연결',origin:'record_input',summary:f.s.confirms[0].p_targets[0].summary}]);
+  expect(f.s.confirms[0].p_targets[0].summary).toMatch(/^그림 1장 · /);
   expect(f.s.orgPosts).toEqual([]);
   const row=page.locator('#wdUpdates [data-basket-link="l1"]');
-  await expect(row.locator('[data-link-summary-text]')).toHaveText('합성 공문 사진 · 교섭 일정 안내임.');
+  await expect(row.locator('[data-link-summary-text]')).toHaveText(/^그림 1장 · /);
   // UI-기록카드하나로(S70-42): 사진은 접는 줄 없이 작은 그림으로 바로 보인다.
   await expect(row.locator('[data-record-photo="drv1"]')).toBeVisible();
   await expect(page.locator('#wdInboxFiles [data-basket-file]')).toHaveCount(0);
@@ -90,8 +91,8 @@ test('PC 1440 ⑥: 기록 표에 파일 놓기 → 먼저 묻고, 남기기면 �
  expect(f.s.uploads).toBe(0); // 묻는 동안은 아무것도 올리지 않는다
  await ask.getByRole('button',{name:'기록 남기기'}).click();
  await expect.poll(()=>f.s.confirms.length).toBe(2);
- expect(f.s.uploads).toBe(2);expect(f.s.lines).toEqual([true,true]);
- for(const c of f.s.confirms)expect(c.p_targets).toEqual([{kind:'organization',target_id:'o',reason:'직접 연결',origin:'record_input',summary:'합성 공문 사진 · 교섭 일정 안내임.'}]);
+ expect(f.s.uploads).toBe(2);expect(f.s.lines).toEqual([]);
+ for(const c of f.s.confirms){expect(c.p_targets.length).toBe(1);expect(c.p_targets[0].summary).toMatch(/^파일 1개 · (공문|회의록)\.pdf$/);expect({...c.p_targets[0],summary:''}).toEqual({kind:'organization',target_id:'o',reason:'직접 연결',origin:'record_input',summary:''})}
  // 조직 연결(자료 PATCH)은 기록 줄 저장 뒤에 따로 가서, 둘째 파일 것은 조금 늦게 올 수 있다 — 다 올 때까지 기다려 비교한다(같은 값 그대로).
  await expect.poll(()=>f.s.docPatches.map(p=>p.organization_id)).toEqual(['o','o']);expect(f.s.orgPosts).toEqual([]);
  await expect(page.locator('#kptuNotice .kptu-notice-text')).toContainText('파일 2개를 기록으로 남겼어요');

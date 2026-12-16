@@ -252,7 +252,7 @@ object PhoneMedia {
 
     /**
      * PHOTO-폰사진선명빨리(S73-139): 원본 파일 바이트를 그대로 흘려 보낸다(줄이기·다시 압축 없음). 크게 보기·확대·동영상 재생이 쓴다.
-     * 범위 요청(Range)은 한 구간만(PhoneMediaRules.range). 사진첩 번호로만 찾으므로 허락 밖 파일·다른 경로는 읽지 않는다.
+     * 범위 요청(Range)은 한 구간만(PhoneMediaRules.range). 시작 위치 건너뛰기는 WebView가 한다(PhoneMediaRules.forWebView, 요청 #4221). 사진첩 번호로만 찾으므로 허락 밖 파일·다른 경로는 읽지 않는다.
      */
     private fun original(context: Context, id: Long, rangeHeader: String?): WebResourceResponse {
         val m = find(context, id) ?: return fail(PhoneMediaRules.Fail.NOT_FOUND, "", "original")
@@ -261,7 +261,7 @@ object PhoneMedia {
         val head = PhoneMediaRules.mediaHeaders(m.size, r)
         if (r is PhoneMediaRules.Range.Unsatisfiable) return WebResourceResponse("application/json", "utf-8", status, PhoneMediaRules.reasonOf(status), head, ByteArrayInputStream(ByteArray(0)))
         val raw = context.contentResolver.openInputStream(uriOf(m)) ?: return fail(PhoneMediaRules.Fail.NOT_FOUND, "", "original")
-        val stream = if (r is PhoneMediaRules.Range.Part) PhoneMediaRules.slice(raw, r.start, r.length) else raw
+        val stream = PhoneMediaRules.forWebView(raw, r)
         return WebResourceResponse(PhoneMediaRules.safeMime(m.mime), null, status, PhoneMediaRules.reasonOf(status), head, stream)
     }
 
@@ -407,4 +407,41 @@ object PhoneMedia {
     }
 
     fun logEdit(stage: String, e: Exception) = log(PhoneMediaRules.Fail.DECODE, PhoneMediaRules.detailOf(e), stage)
+
+    /**
+     * PHOTOPICK(0.5.53): 사진 선택기가 돌려준 주소들 → 사진첩 속 같은 사진을 찾아 'photos:picked:' 답 글.
+     * 주소로는 이름·크기·찍은 시각만 읽는다(바이트를 열지 않음). 사진 이름은 로그에 쓰지 않는다.
+     */
+    fun pickAnswer(context: Context, uris: List<Uri>, max: Int): String {
+        if (access(context) == PhoneMediaRules.Access.NONE) return PhotoPickRules.pickedMessage(false, missing = uris.size, error = "none")
+        return try {
+            val picked = uris.take(max.coerceIn(1, PhotoPickRules.PICK_MAX)).map { pickedOf(context, it) }
+            PhotoPickRules.answer(all(context, fresh = true), picked, max)
+        } catch (e: Exception) {
+            log(PhoneMediaRules.classify(e, PhoneMediaRules.Stage.LIST), PhoneMediaRules.detailOf(e), "pick")
+            PhotoPickRules.pickedMessage(false, error = "failed")
+        }
+    }
+
+    private fun pickedOf(context: Context, uri: Uri): PhotoPickRules.Picked {
+        var name = ""
+        var size = -1L
+        var taken = 0L
+        try {
+            // 선택기 주소가 아는 열만 나오므로 열 이름을 정하지 않고 묻고, 있는 열만 읽는다.
+            context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val iName = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                    val iSize = c.getColumnIndex(android.provider.OpenableColumns.SIZE)
+                    val iTaken = c.getColumnIndex(MediaStore.MediaColumns.DATE_TAKEN)
+                    if (iName >= 0 && !c.isNull(iName)) name = c.getString(iName) ?: ""
+                    if (iSize >= 0 && !c.isNull(iSize)) size = c.getLong(iSize)
+                    if (iTaken >= 0 && !c.isNull(iTaken)) taken = c.getLong(iTaken)
+                }
+            }
+        } catch (e: Exception) {
+            log(PhoneMediaRules.classify(e, PhoneMediaRules.Stage.LIST), PhoneMediaRules.detailOf(e), "pick-read")
+        }
+        return PhotoPickRules.Picked(uri.toString(), name, size, taken)
+    }
 }

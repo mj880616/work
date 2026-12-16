@@ -274,7 +274,7 @@ function harness({sources=[],posts=[],sentences=[],members=[{user_id:USER,worksp
       const out=(ai??defaultAi)(name,b.input[1].content);if(out instanceof Response)return out;
       return respond({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(out)}]}],usage:{input_tokens:100,output_tokens:50}});}
     // 바깥 사이트: GET만, User-Agent 필수, 리다이렉트는 직접 따라감.
-    assert.equal(init.method,'GET');assert.equal(init.redirect,'manual');assert.match(init.headers['User-Agent'],/^Mozilla\/5\.0 \(compatible; Web2OutsideFeed\/1\.0; \+https:\/\/github\.com\/mj880616\/work\//);
+    assert.equal(init.method,'GET');assert.equal(init.redirect,'manual');assert.match(init.headers['User-Agent'],/^Mozilla\/5\.0 \(compatible; Web2OutsideFeed\/1\.0; \+https:\/\/github\.com\/workonplus\/work\//);
     assert.doesNotMatch(init.headers['User-Agent'],/Chrome|Safari|Firefox|Edg\/|Gecko|AppleWebKit|Windows NT|Android|iPhone/,'브라우저 제품 이름으로 위장하지 않음(S68-49)');
     assert.match(init.headers['Accept-Language'],/^ko-KR,ko;/);assert.equal(init.headers['Accept-Encoding'],undefined,'압축은 실행 환경이 알림');
     assert.equal(init.headers.Cookie,undefined);

@@ -54,3 +54,13 @@ export function folderMoveOk(folders, ids, {maxDepth = 100, free = true} = {}) {
     top: (free || frames.size === 1) && picked.some(id => by.get(id).parent_id),
   };
 }
+
+// FOLDMOVE112(2026-12-15 사용자 "폴더를 옮기면 안에 파일이 따라가야 하는데 … 폴더 밖으로 튕겨나옴"): 폴더째 고른 폴더 아래(하위 폴더 안 포함)에 든 자료는
+// 폴더에 딸려 가는 것 — 옮기기·삭제에서 따로 다루지 않는다(따로 옮기면 폴더 밖 받는 곳으로 빠져나오고, 따로 지우면 폴더 휴지통과 갈라진다).
+// folderOf(doc) → 그 자료가 든 폴더 id(없으면 null). 반환: 폴더째 고른 폴더 밖의 자료만(차례 그대로).
+export function looseDocs(folders, folderIds, docs, folderOf) {
+  const by = new Map((folders || []).map(f => [f.id, f])), picked = new Set((folderIds || []).filter(id => by.has(id)));
+  if (!picked.size) return [...(docs || [])];
+  const under = id => { for (let f = by.get(id), g = 0; f && g < 200; f = f.parent_id ? by.get(f.parent_id) : null, g++) if (picked.has(f.id)) return true; return false; };
+  return (docs || []).filter(d => { const fid = folderOf(d); return !(fid && under(fid)); });
+}

@@ -1,4 +1,5 @@
 // Local-only D-1 screenshots. Requires a static server rooted at this checkout.
+// 결과는 test-results/design-audit/(커밋하지 않음)에 쓴다. 옛 docs/design-audit/shots는 지움(12/11, 공개 저장소 청소).
 import {createRequire} from 'node:module';
 import {writeFile,mkdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -6,7 +7,7 @@ const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.DESIGN_AUDIT_PLAYWRIGHT||'playwright');
 const origin=process.env.APP_E2E_ORIGIN||'http://127.0.0.1:8123';
 if(!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))throw Error('Use a local loopback HTTP origin');
-const sb='https://xmlkxfjeagycwttklxjw.supabase.co', out=resolve('docs/design-audit/shots');
+const sb='https://xmlkxfjeagycwttklxjw.supabase.co', out=resolve('test-results/design-audit/shots');
 const widths=[360,412,720,759,760,761,884,1280,1440], results=[];
 const user={id:'audit-user',email:'audit@example.invalid',user_metadata:{display_name:'검사'}};
 const project={id:'p1',workspace_id:'audit-ws',owner_id:user.id,name:'교섭 준비',status:'active',sort_order:1,metadata:{project_system:'v2'}};
@@ -75,4 +76,4 @@ try{for(const width of widths){
   await shot('calendar-new-org',async()=>{await view('calendar');await page.locator('#newEventBtn').click();await page.locator('#eventModal:not(.hidden)').waitFor();await page.locator('#soEventOrgChecks .so-org-check').first().waitFor({timeout:5000});await page.locator('#eventModal .modal-card').evaluate(e=>e.scrollTop=e.scrollHeight);});if(await page.locator('#eventModal:not(.hidden)').count())await page.locator('#eventModal [data-close]').click();
   await shot('library',()=>view('library'));await shot('navigation',()=>view('calendar'));
   await context.close();console.log(`${width}: ${results.filter(r=>r.width===width&&r.file).length} shots`);
-}}finally{await browser.close();await writeFile(resolve('docs/design-audit/measurements.json'),JSON.stringify({origin,widths,results},null,2));}
+}}finally{await browser.close();await writeFile(resolve('test-results/design-audit/measurements.json'),JSON.stringify({origin,widths,results},null,2));}
