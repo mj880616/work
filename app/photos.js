@@ -2787,6 +2787,8 @@ function makePhoneFolder(parent, raw) {
   const list = pNewList();
   if (list.length >= PHONE_NEW_MAX) throw new Error(`사진을 넣지 않은 새 폴더는 ${PHONE_NEW_MAX}개까지예요. 먼저 사진을 옮겨 넣어 주세요.`);
   if (!savePhoneNew([...list, path])) throw new Error('폴더를 만들지 못했어요.');
+  // 요청 4195: 만든 빈 폴더는 만든 곳(어느 창이든)과 상관없이 [폴더] 나무에서 바로 보이게 — 접혀 있던 위 폴더들을 연다.
+  for (let up = phoneParent(path); up; up = phoneParent(up)) { const k = fxKey('p', up); fxOpen.add(k); fxGroupShut.delete(k); }
   return {id:path, name};
 }
 const phoneFolderOf = id => phoneFolderList().find(f => f.id === id) || null;
