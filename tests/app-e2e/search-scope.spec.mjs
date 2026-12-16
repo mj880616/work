@@ -1,0 +1,56 @@
+import { test, expect } from '@playwright/test';
+import { openHome } from './helpers/home-entry.mjs';
+import { openWeeklyTab } from './helpers/weekly-tab.mjs';
+import { screenFind, screenFindLocator } from './helpers/screen-find.mjs';
+
+// 요청 4512번(2026-12-16 사용자 "홈 검색창은 전체 검색인데 조직·노트·사진에서는 그 화면 안에서만 찾고, 주간 보고에서는 검색창이 사라진다 /
+// 어디서든 범위를 예측할 수 있게. 화면 안 검색이면 범위를 검색창에 분명히"):
+//  ① 메뉴 화면인데 자기 걸러 내기가 없는 주간 보고도 같은 자리 칸이 사라지지 않는다 = '주간 보고에서 찾기'(화면 안 글자 찾기: 맞은 곳 칠하기·첫 곳으로)
+//  ② 화면 찾기 칸에 글자를 치면 안내글이 사라져도 칸 오른쪽 끝에 범위('주간 보고에서')가 남는다. 홈 전체 검색 칸에는 범위 글자가 없다.
+//  ③ 메뉴 밖 화면(내 프로필)은 지금처럼 칸이 없다(S70-57 규칙 3).
+// 서버는 흉내(home-entry), 이름은 지어낸 것.
+const marks = page => page.evaluate(() => (window.CSS?.highlights?.get('kptu-find')?.size) ?? -1);
+const marked = page => page.evaluate(() => [...(window.CSS?.highlights?.get('kptu-find') || [])].map(r => r.toString()));
+
+for (const width of [1280, 412]) test(`${width}: 주간 보고도 같은 자리 칸 = '주간 보고에서 찾기', 치면 맞은 곳을 칠하고 범위 글자가 남는다`, async ({ page }) => {
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.setViewportSize({ width, height: 900 });
+  await openHome(page);
+  await openWeeklyTab(page);
+  const find = await screenFind(page);
+  await expect(find).toHaveAttribute('placeholder', '주간 보고에서 찾기');
+  await expect(find).toHaveAttribute('data-screen-find', 'page:weekly');
+  // 주간 보고에 보이는 글자 중 하나(주 제목의 '월')로 찾는다 — 화면 글은 바뀌지 않고 칠하기만.
+  const before = await page.locator('#journalRoot [data-journal-weekly-title]').innerText();
+  await find.fill('월');
+  await expect.poll(() => marks(page)).toBeGreaterThan(0);
+  // 칠한 곳은 모두 친 글자(화면이 그 뒤 다시 그려 떨어져 나간 빈 구간은 세지 않는다)
+  const got = (await marked(page)).filter(Boolean); expect(got.length).toBeGreaterThan(0); expect(got.filter(t => t !== '월')).toEqual([]);
+  await expect(page.locator('#journalRoot [data-journal-weekly-title]')).toHaveText(before);
+  const tag = find.locator('xpath=..').locator('.gs-scope-tag');
+  await expect(tag).toBeVisible();
+  await expect(tag).toHaveText('주간 보고에서');
+  // 범위 글자와 친 글자가 겹치지 않는다(입력 오른쪽 여백 안)
+  const [t, i] = await Promise.all([tag.boundingBox(), find.boundingBox()]);
+  expect(t.x + t.width).toBeLessThanOrEqual(i.x + i.width);
+  await find.press('Enter'); // 다음 곳(오류 없이)
+  await find.fill('');
+  await expect.poll(() => marks(page)).toBe(0);
+  await expect(tag).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  expect(errors).toEqual([]);
+});
+
+test('홈 전체 검색 칸에는 범위 글자가 없고, 메뉴 밖 화면(내 프로필)은 칸이 없다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openHome(page);
+  const top = page.locator('#gsTopInput');
+  await expect(top).toHaveAttribute('placeholder', '전체 검색');
+  await top.fill('회의');
+  await expect(top.locator('xpath=..').locator('.gs-scope-tag')).toBeHidden();
+  await top.fill('');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.KPTURouter.go('profile', { source: 'delegated' }));
+  await expect(page.locator('#profileView')).toBeVisible();
+  await expect(screenFindLocator(page)).toBeHidden();
+});

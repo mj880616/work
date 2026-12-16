@@ -4,6 +4,10 @@
 .gs-field-icon{position:absolute;left:10px;width:16px;height:16px;fill:none;stroke:var(--kptu-muted);stroke-width:1.8;stroke-linecap:round;pointer-events:none}
 .gs-input{box-sizing:border-box;width:100%;min-width:0;height:var(--ds-compact-height,32px);padding:0 10px 0 32px;border:var(--ds-line-width,.5px) solid var(--ds-line);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface);color:var(--kptu-ink);font:inherit;font-size:var(--ds-compact-text,13px)}
 .gs-input::placeholder{color:var(--kptu-muted)}
+/* 요청 4512번: 화면 찾기 칸에 글자가 있으면 오른쪽 끝(지우기 ✕ 앞)에 작은 회색 범위 글자('노트에서'). 글자 수만큼 입력 오른쪽 여백을 비운다(칸 크기는 그대로). */
+.gs-scope-tag{display:none;position:absolute;right:2.4em;max-width:45%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:var(--kptu-text-meta,12px);color:var(--kptu-muted);pointer-events:none}
+.gs-field.gs-has-text .gs-scope-tag:not(:empty){display:block}
+.gs-field.gs-has-text:has(.gs-scope-tag:not(:empty)) .gs-input{padding-right:calc(var(--gs-tag-ch,0) * 1em + 2.8em)}
 .gs-input:focus-visible{outline:2px solid var(--kptu-primary-ink);outline-offset:-1px}
 .gs-input::-webkit-search-cancel-button{cursor:pointer}
 /* 상단 줄 칸 자리(761px~): 가운데 칸 하나, 너무 넓어지지 않게. */
