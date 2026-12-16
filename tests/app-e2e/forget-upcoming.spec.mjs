@@ -1,6 +1,7 @@
 // FW111-4a FORGETWORK ④-a(요청 #4411, 사용자 결정 2026-12-14): 잊지 말기 '다가오는 것' 묶음 — 일정 준비(하루 전 아침부터) + 곧 기한 할 일, 홈 숫자.
 // - 업무 달력만, 반복 회의·하루 종일 일정은 뺀다. [준비됨]을 누르면 줄이 사라지고 화면을 나갔다 들어와도·새로 고쳐도·다른 기기에서도 그대로.
 // - FW112: 표시는 서버 화면 기억 view_prefs.upcoming_done(일정 id 해시·날짜만, 제목 없음)에 둔다. DB 적용 전(쓰기 400)에는 이번 접속만 기억.
+// - FGUPC(2026-12-16 사용자 보고): 서버가 표시를 받지 않으면 조용히 넘기지 않고 상태 줄로 알린다. 할 일 줄 [했음]·[기한 바꾸기]도 누르면 그 줄이 빠진다.
 //   서버·글은 모두 지어낸 것, AI 호출 없음.
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
@@ -19,7 +20,15 @@ async function open(page,{width,now=NOW,saved=null,refuse=false,extra=[]}={}){
     const server=await installViewPrefsServer(page,saved);if(refuse)server.denyKeys=['upcoming_done'];
     await page.addInitScript(()=>{window.__upRejected=[];addEventListener('kptu:view-prefs-rejected',e=>window.__upRejected.push(...(e.detail?.paths||[])));});
     await page.route(u=>u.origin===SB&&u.pathname==='/functions/v1/google-calendar',r=>{const a=new URL(r.request().url()).searchParams.get('action');return r.fulfill({json:a==='events'?{events:events(extra)}:{connected:true,selected:['work','own'],calendars:[{id:'work',summary:OPERATOR_REPORT_CALENDAR},{id:'own',summary:'개인'}],colors:{}}})});
-    await page.route(u=>u.origin===SB&&u.pathname==='/functions/v1/google-tasks'&&new URL(u).searchParams.get('action')==='tasks',r=>r.fulfill({json:{tasks:[oldTask,newTask],pending_scope:'all'}}));
+    const tasks=[{...oldTask},{...newTask}]; // 시험마다 새 복사([했음]·[기한 바꾸기]가 바꾼다)
+    await page.route(u=>u.origin===SB&&u.pathname==='/functions/v1/google-tasks',r=>{
+      const a=new URL(r.request().url()).searchParams.get('action');
+      if(a==='tasks')return r.fulfill({json:{tasks:tasks.filter(t=>t.status!=='completed'),pending_scope:'all'}});
+      if(a==='toggle'){const b=r.request().postDataJSON(),t=tasks.find(x=>x.id===b.task_id);if(t)t.status=b.completed?'completed':'needsAction';return r.fulfill({json:{task:t}});}
+      if(a==='update'){const b=r.request().postDataJSON(),t=tasks.find(x=>x.id===b.task_id);if(t)Object.assign(t,{title:b.title,notes:b.notes,due:b.due?b.due+'T00:00:00.000Z':null,updated:NOW});return r.fulfill({json:{ok:true,task:t}});}
+      if(a==='links')return r.fulfill({json:{links:[],meeting_links:[]}});
+      return r.fallback();
+    });
   }});
   return h;
 }
@@ -84,11 +93,13 @@ test('다른 기기(같은 서버 값)에서도 준비됨 일정은 없다, 지�
   await expect.poll(()=>h.prefs.value?.upcoming_done).toEqual([mark,expect.stringMatching(/^o:[0-9a-z]{8}:2026-12-15$/)]); // 12/01 열쇠는 빠짐
   await other.close();
 });
-test('DB 적용 전(서버가 칸을 거절)에도 오류 없이 이번 접속 동안은 사라진 채, 새로 고치면 다시 보인다',async({page})=>{
-  const h=await open(page,{width:1280,refuse:true});await goBasket(page);
+// FGUPC: 서버가 받지 않으면 이번 접속 동안은 사라진 채 두되, 조용히 넘기지 않고 상태 줄로 알린다(새로 고치면 다시 보인다는 것까지).
+for(const width of [412,1280])test(`${width}px: 서버가 칸을 거절하면 이번 접속 동안은 사라진 채, 저장하지 못했다고 알리고, 새로 고치면 다시 보인다`,async({page})=>{
+  const h=await open(page,{width,refuse:true});await goBasket(page);
   await rows(page).nth(1).getByRole('button',{name:'준비됨'}).click();
   await expect(rows(page)).toHaveCount(1);
   await expect.poll(()=>page.evaluate(()=>window.__upRejected)).toContain('upcoming_done'); // 저장 시도가 거절된 뒤에도 그대로인지 본다
+  await expect(page.locator('#basketView [data-forget-status]')).toHaveText('표시를 저장하지 못했어요. 다시 열면 이 줄이 또 보여요');
   await expect(rows(page)).toHaveCount(1);
   await expect(group(page).locator('> details > summary')).toHaveText('다가오는 것 1');
   expect(h.prefs.value?.upcoming_done).toBeUndefined();
@@ -100,4 +111,23 @@ test('[알림 끄기]도 그 일정 줄을 뺀다',async({page})=>{
   await open(page,{width:1280});await goBasket(page);
   await rows(page).nth(1).getByRole('button',{name:'알림 끄기'}).click();
   await expect(rows(page)).toHaveCount(1);
+});
+for(const width of [412,1280])test(`${width}px: 할 일 줄 [했음]을 누르면 그 줄이 빠지고 홈 숫자도 준다`,async({page})=>{
+  await open(page,{width});await goBasket(page);
+  await rows(page).nth(0).getByRole('button',{name:'했음'}).click();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(group(page)).not.toContainText('가상 비교표 정리');
+  await expect(page.locator('#appView')).toHaveAttribute('data-home-asks','1');
+});
+// FGUPC 같은 종류: [기한 바꾸기]로 기한을 옮기면(할 일 창 저장) 화면을 다시 열지 않아도 그 줄이 빠진다(전에는 다시 들어올 때까지 남았다).
+for(const width of [412,1280])test(`${width}px: 할 일 줄 [기한 바꾸기]로 기한을 옮기면 그 줄이 바로 빠진다`,async({page})=>{
+  await open(page,{width});await goBasket(page);
+  await rows(page).nth(0).getByRole('button',{name:'기한 바꾸기'}).click();
+  await expect(page.locator('#gtTaskHeading')).toHaveText('Google 할 일 수정');
+  await expect(page.locator('#gtSaveBtn')).toBeEnabled();
+  await page.locator('#gtEditDue').fill('2026-12-24');
+  await page.locator('#gtSaveBtn').click();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(group(page)).not.toContainText('가상 비교표 정리');
+  await expect(group(page).locator('> details > summary')).toHaveText('다가오는 것 1');
 });
