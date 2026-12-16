@@ -118,7 +118,7 @@ function paintStageTags(){
  if(expiryMap&&expiryText)document.querySelectorAll('#soOrganizationList [data-so-org]').forEach(row=>{const e=expiryMap.get(row.dataset.soOrg),main=row.querySelector('.kptu-list-row-main');if(!e||e.kind!=='soon'||!main)return;
   const span=document.createElement('span');span.className='so-expiry-tag';span.dataset.soExpiry=e.day;span.textContent=expiryText(e);main.querySelector('.kptu-list-chevron')?.before(span);main.classList.add('has-expiry')});
 }
-async function refreshStages(){if(!soWorkspace)return;const ws=soWorkspace;try{await stageModules();const [,exp]=await Promise.all([stageMod.loadDisputeState({rt,workspaceId:ws}),import('./bargaining-cases.js').then(m=>m.readExpiries({rt,workspaceId:ws}).then(r=>{expiryText=m.expiryText;return r})).catch(()=>null)]);if(ws!==soWorkspace)return;expiryMap=exp?.map||null;bargainOn=!!exp?.on;paintStageTags()}catch(err){console.error('dispute stages',err)}}
+async function refreshStages(){if(!soWorkspace)return;const ws=soWorkspace;try{await stageModules();const [,exp]=await Promise.all([stageMod.loadDisputeState({rt,workspaceId:ws}),import('./bargaining-cases.js').then(m=>m.readExpiries({rt,workspaceId:ws}).then(r=>{expiryText=m.expiryText;return r})).catch(()=>null)]);if(ws!==soWorkspace)return;expiryMap=exp?.map||null;paintStageTags()}catch(err){console.error('dispute stages',err)}}
 // UI-PC손맛묶음 ⑦(2026-11-11 명진 결정 B안): PC에서 선택하지 않은 조직 줄을 우클릭하면 같은 화면 메뉴 맨 위에 [열기] 한 줄이 더 붙는다
 // ([열기] ─ [쟁의 단계 관리]). [열기] = 그 줄을 왼쪽 누름과 같은 길로 눌러 오른쪽 상세를 그 조직으로. 메뉴를 띄우는 길은 공용 우클릭(context-menu.js openAt)
 // 그대로이고, 어느 줄에서 열었는지만 이 화면이 기억한다(⋯를 그냥 누르면 [열기] 없이 지금 메뉴).
@@ -177,7 +177,9 @@ async function openOrgSettings(trigger){
    else if(value==='files')queueMicrotask(()=>setSheet.close().then(()=>import('./org-files-folder.js').then(m=>m.chooseOrgFilesParent(at,rt)).catch(()=>notify('자료를 확인하지 못했어요. 다시 시도해 주세요.',{error:true}))))}});
  return setSheet.open('settings',trigger);
 }
-async function quietReady(){try{const [{myFeatures},m]=await Promise.all([import('./my-features.js'),import('./org-quiet-model.mjs')]);quietMod=m;const f=await myFeatures(rt);quietShown=f.includes('calls')||f.includes('telegram')}catch{quietShown=false}}
+// FIXD(RC5): 화면 ⋯의 기능 줄('연락 없는 조직' 기준·[교섭 현황 표])은 기능 목록(app_my_features — 시작 때 이미 받는 값) 하나로 메뉴를 열기 전에 정한다.
+// 교섭 표 읽기(단협 만료, refreshStages)가 늦어도 메뉴 구성은 처음부터 같다.
+async function quietReady(){try{const [{myFeatures},m,{BARGAIN_FEATURE}]=await Promise.all([import('./my-features.js'),import('./org-quiet-model.mjs'),import('./bargaining-cases.js')]);quietMod=m;const f=await myFeatures(rt);quietShown=f.includes('calls')||f.includes('telegram');bargainOn=f.includes(BARGAIN_FEATURE)}catch{quietShown=false;bargainOn=false}}
 function setQuiet(w){const prefs=window.KPTUViewPrefs;if(!prefs?.set||!quietMod)return;prefs.set('quiet_weeks',w,{rejectable:true});void prefs.flush?.();window.dispatchEvent(new CustomEvent('kptu:quiet-weeks-changed'));toast(w?word`'연락 없는 조직' 기준을 ${w}주로 바꿨어요.`:word("'연락 없는 조직' 줄을 껐어요."))}
 window.addEventListener('kptu:view-prefs-rejected',e=>{if(!e.detail?.paths?.includes('quiet_weeks'))return;notify('서버가 아직 이 기준을 받지 못해 이전 값으로 되돌렸어요.',{error:true});window.dispatchEvent(new CustomEvent('kptu:quiet-weeks-changed'))});
 // TRASH-조직기록 ②(이슈 3636번): 화면 ⋯ 맨 아래 '휴지통 N'(지운 조직 기록·메모·타임라인, trash-standard 3-1). 건수는 메뉴를 열 때마다 서버에서 한 번 읽어
