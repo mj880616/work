@@ -181,3 +181,29 @@ test.describe('폰 412 [폴더] 보기', () => {
     expect(state.errors).toEqual([]);
   });
 });
+
+// 요청 #4195 추가(검증 판정 '남은 문제'): 사진이 있는 폴더(Camera) 아래 만든 빈 폴더(바다)는 [폴더] 나무에서 바로 보여야 한다.
+// 전: 폰·폴드 나무는 Camera가 접힌 채라 바다가 0줄(Camera를 눌러야 보임). 후: 만들 때 위 폴더들을 열어 바로 보임. 폰 412·폴드 펼침 884.
+for (const width of [412, 884]) {
+  test.describe(`${width} 사진 있는 폴더 아래 만든 빈 폴더`, () => {
+    test.use({ viewport: { width, height: 915 }, userAgent: ANDROID, hasTouch: true, isMobile: true });
+    test('옮길 곳 창에서 Camera 아래 만든 바다는, 옮기지 않고 닫아도 [폴더] 나무에서 바로 보인다', async ({ page }) => {
+      const { state } = await fixture(page);
+      await openPhotos(page, width);
+      await expect(page.locator('#photosRoot [data-photos-id="ph:1"]')).toBeVisible();
+      await openMoveSheet(page);
+      await sheetRow(page, 'DCIM').click();
+      await sheetRow(page, 'Camera').click();
+      await sheetMkdir(page, '바다');
+      await expect(sheetRow(page, '바다')).toHaveAttribute('aria-current', 'true');
+      await page.keyboard.press('Escape');
+      await expect(folderSheet(page)).toBeHidden();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('[data-diary-viewer]')).toBeHidden();
+      await folderView(page);
+      await expect(phoneRow(page, CAM)).toBeVisible();
+      await expect(phoneRow(page, 'DCIM/Camera/바다/')).toBeVisible();
+      expect(state.errors).toEqual([]);
+    });
+  });
+}

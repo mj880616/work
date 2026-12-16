@@ -304,8 +304,13 @@ details.okp-brief>summary{display:flex;gap:6px;align-items:baseline;cursor:point
 .wd-now-more>summary::-webkit-details-marker{display:none}
 .wd-now-more>summary .kptu-chev{margin-left:.25em}
 .wd-now-sub{margin:.4em 0 0;font-size:var(--ds-text-meta);font-weight:var(--ds-weight-medium);color:var(--kptu-muted)}
-.wd-now-rows{margin:.1em 0 0;padding:0;list-style:none}
-.wd-now-rows li{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:var(--ds-gap-bar);padding:.15em 0;font-size:var(--ds-text-meta);line-height:1.45;overflow-wrap:anywhere}
+.wd-now-rows{margin:.1em 0 0;padding:0;list-style:none;font-size:var(--ds-text-meta);line-height:1.45}
+/* 날짜 칸은 좁게(3.2em) 두되 기간 글('12.21.~12.23.')이면 그 폭까지 넓힌다. 한 목록 안 날짜 칸 폭은 subgrid로 같게 맞춰 글 시작선을 맞춘다(FIX4542). */
+.wd-now-rows li{display:grid;grid-template-columns:minmax(3.2em,max-content) minmax(0,1fr);column-gap:var(--ds-gap-bar);padding:.15em 0;overflow-wrap:anywhere}
+@supports (grid-template-columns:subgrid){
+  .wd-now-rows{display:grid;grid-template-columns:minmax(3.2em,max-content) minmax(0,1fr);column-gap:var(--ds-gap-bar)}
+  .wd-now-rows li{grid-column:1/-1;grid-template-columns:subgrid}
+}
 .wd-now-d{color:var(--kptu-muted);white-space:nowrap}
 .wd-now-past{color:var(--kptu-faint)}
 .wd-now-ref{position:relative;display:inline-block;margin:0 .1em;padding:0 .1em;font-size:var(--ds-text-meta);line-height:1;color:var(--ds-kind-note-ink);vertical-align:super;cursor:pointer}
