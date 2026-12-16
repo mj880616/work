@@ -19,7 +19,7 @@ export const GROUPS = Object.freeze([
   {id: 'ledger', name: '원장'}, {id: 'record', name: '기록'}, {id: 'call', name: '통화'}, {id: 'telegram', name: '메시지'}, {id: 'note', name: '노트'},
 ].map(Object.freeze));
 const ORDER = new Map(GROUPS.map((g, i) => [g.id, i]));
-// 서버 종류 → 칩 묶음. org·report·business는 모두 '기록'(조직 기록·사업 보고·사업 기록 줄), note·update는 '노트'.
+// 서버 종류 → 칩 묶음. org·report·business는 모두 '기록'(조직 기록·사업 보고·사업 기록 줄), note·update(잊지 말기)는 '노트'.
 const GROUP_OF = {diary: 'diary', photo: 'photo', ledger: 'ledger', org: 'record', report: 'record', business: 'record', call: 'call', telegram: 'telegram', note: 'note', update: 'note'};
 const LEDGER_LABEL = {event: '사건', decision: '결정', commitment: '약속'};
 
@@ -35,7 +35,7 @@ function labelOf(line) {
     case 'call': return '통화';
     case 'telegram': return line.sub === 'mark' ? '중요' : '메시지';
     case 'note': return '노트';
-    case 'update': return '업데이트';
+    case 'update': return '잊지 말기';
     default: return '';
   }
 }
