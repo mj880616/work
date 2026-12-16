@@ -183,6 +183,7 @@ public.app_collab_write(p_share uuid, p_op text, p_payload jsonb)  -- 종류별 
 
 - 대상 표 목록(조직: `app_suborganizations`·`app_suborganization_updates` 등, 사업: `app_spaces`·`app_meetings`·`app_business_records`·`app_business_now` 등)과 허용 칸은 4단계 첫 작업에서 운영 정의(구조만)를 확인해 고정한다. 일부 기본 표는 정의가 저장소에 없다(`multi-user-audit.md` 0절).
 - 담당자·핵심 인물·연락처처럼 사람 정보가 들어간 칸은 기본 제외(결정 ⑫).
+- **교섭 건은 담당조직 공유를 따라간다**(2026-12-14 사용자 결정 ⑤, 요청 #4399, `docs/design/bargaining-cases.md` 1-5절): `org` 공유의 대상 표 목록에 `app_bargaining_cases`·`_mandates`·`_ratifications`·`_case_files`를 함께 넣고, 권한은 그 공유의 보기만/쓰기까지 그대로다. 교섭 건 표의 주인만 정책은 넓히지 않고 공유 함수 안에서만 열며, 받는 쪽 작업공간도 `bargaining` 기능이 켜져 있어야 보인다.
 - 화면 이름: 메뉴는 #2697(11/16) 뒤 이름인 '조직 관리'·'사업 관리'를 따른다(공유 창·알림 문구·ui-words 모두). 기록 종류를 뜻할 때만 '조직 보고 기록'·'사업 보고'를 쓴다.
 - 멤버 화면: 조직 보고·사업 보고에 '공유받은 것' 묶음(공유한 사람 이름 표시)을 내 것과 섞지 않고 따로 보인다. 내 담당조직 목록(`app_suborganizations`)에 남의 조직을 복사해 넣지 않는다.
 

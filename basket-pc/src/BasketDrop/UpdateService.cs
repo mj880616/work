@@ -33,15 +33,18 @@ internal sealed class UpdateService
         try
         {
             string? tag;
+            string owner;
             using (var listFetcher = new TrustedFetcher(null))
             {
-                var bytes = await listFetcher.GetBytesAsync(UpdatePolicy.ReleaseListUri, ListMaxBytes, ct).ConfigureAwait(false);
+                // ORGMOVE1B: new owner first, the old owner only after a 404 (see UpdatePolicy.NextReleaseList).
+                var (bytes, listOwner) = await listFetcher.GetReleaseListAsync(ListMaxBytes, ct).ConfigureAwait(false);
                 tag = UpdatePolicy.PickTag(Encoding.UTF8.GetString(bytes));
+                owner = listOwner;
             }
             if (tag == null) return UpdateOutcome.UpToDate;
 
             using var fetcher = new TrustedFetcher(tag);
-            var source = new SimpleWebSource(UpdatePolicy.ReleaseBase(tag), new TrustedDownloader(fetcher, PackageMaxBytes));
+            var source = new SimpleWebSource(UpdatePolicy.ReleaseBase(tag, owner), new TrustedDownloader(fetcher, PackageMaxBytes));
             var manager = new UpdateManager(source, new UpdateOptions { AllowVersionDowngrade = false });
             var info = await manager.CheckForUpdatesAsync().ConfigureAwait(false);
             if (info == null) return UpdateOutcome.UpToDate;

@@ -35,7 +35,7 @@ export type ArsenalPhotoDeps = {
 };
 
 export const FEATURE = "arsenal";
-export const USER_AGENT = "Mozilla/5.0 (compatible; WorkOnPlusReader/1.0; +https://github.com/mj880616/work/blob/main/docs/design/note-import-by-url.md)";
+export const USER_AGENT = "Mozilla/5.0 (compatible; WorkOnPlusReader/1.0; +https://github.com/workonplus/work/blob/main/docs/design/note-import-by-url.md)";
 export const ROBOTS_AGENT = "WorkOnPlusReader";
 export const ACCEPT_PHOTO = "image/jpeg,image/png,image/webp,image/avif,image/gif;q=0.9,*/*;q=0.1";
 export const IMAGE_MAX_BYTES = 8 * 1024 * 1024;

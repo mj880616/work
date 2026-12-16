@@ -40,6 +40,7 @@ var CALL_FEED_STATE_KEY = 'CALL_FEED_STATE';          // 어디까지 보냈는�
 var CALL_FEED_RESEND_KEY = 'CALL_FEED_RESEND_STATE';  // 개인 통화 다시 보내기(1회용)의 진행 위치. CALL_FEED_STATE와 따로 둔다
 var CALL_FEED_TRANSCRIPT_FOLDER = '전사';             // 기존 전사·분석 스크립트와 같은 이름
 var CALL_FEED_ANALYSIS_FOLDERS = ['검토대기', '검토완료'];
+var CALL_FEED_RECHECK_KEY = 'CALL_FEED_RECHECK_STATE'; // 상대 이름 다시 확정(1회용 callFeed_recheckNames)의 진행 위치. 다른 진행 위치와 따로 둔다
 var CALL_FEED_RESEND_MAX = 20;                        // 다시 보내기 한 번에 서버로 보낼 수(CALL_FEED_MAX_PER_RUN과 같은 크기)
 var CALL_FEED_MAX_PER_RUN = 20;                       // 서버 하루 상한(통화 요청 200건, 업무·개인 합산) 안에서 한 번에 보낼 수
 var CALL_FEED_TIME_LIMIT_MS = 4.5 * 60 * 1000;        // 앱 스크립트 6분 제한 전에 멈춘다
@@ -239,6 +240,62 @@ function callFeed_loadResend_() {
 function callFeed_saveResend_(cursorMs) {
   var prev = callFeed_loadResend_().from;
   PropertiesService.getScriptProperties().setProperty(CALL_FEED_RESEND_KEY, JSON.stringify({ from: Math.max(prev, cursorMs) }));
+}
+
+/**
+ * CALLNAME(요청 #4503) 1회용: 이미 들어온 통화(최근 92일)의 상대 이름을 전사 파일 이름의 연락처 이름으로 다시 확정한다.
+ * - 통화마다 분석 파일만 서버 ?action=call_recheck로 보낸다(전사본은 보내지 않음). 서버는 연락처 이름·최근 텔레그램 이름으로
+ *   확신 높은 상대가 나올 때만, 아직 근거가 비어 있는 줄 하나를 고친다. 사용자가 직접 고친 상대는 따로 저장돼 그대로 보인다.
+ * - 연락처가 번호뿐인 통화도 보낸다(텔레그램 이름으로 확정될 수 있음). 결과는 개수만 로그에 남는다(이름 없음).
+ * - 시간 제한에 걸리면 멈추고, 다시 [실행]하면 이어서 한다. '끝까지 봄'이 나오면 끝이다. 시험 모드(기본 켬)에서는 보낼 개수만 센다.
+ */
+function callFeed_recheckNames() {
+  var started = Date.now();
+  var props = PropertiesService.getScriptProperties();
+  var test = callFeed_testMode_();
+  var secret = props.getProperty(CALL_FEED_SECRET_KEY) || '';
+  if (!test && secret.length < 32) throw new Error('스크립트 속성에 ' + CALL_FEED_SECRET_KEY + '가 없습니다. 안내 2단계를 먼저 하세요.');
+  var folders = callFeed_folders_();
+  var nowMs = Date.now();
+  var saved = Number(props.getProperty(CALL_FEED_RECHECK_KEY) || 0);
+  var from = Math.max(isFinite(saved) ? saved : 0, nowMs - CALL_FEED_MAX_PAST_DAYS * 86400000);
+  var tally = { looked: 0, sent: 0, updated: 0, kept: 0, absent: 0, skipped: 0, noAnalysis: 0, dropped: 0 };
+  var stop = '', cursor = from;
+  var files = callFeed_newTranscripts_(folders.transcript, from);
+  for (var i = 0; i < files.length; i++) {
+    if (Date.now() - started > CALL_FEED_TIME_LIMIT_MS) { stop = '시간 제한'; break; }
+    var file = files[i].file, created = files[i].created;
+    tally.looked++;
+    var analysis = callFeed_findAnalysis_(folders.analysis, file.getName(), file.getId());
+    if (!analysis) { tally.noAnalysis++; cursor = created; continue; }
+    var body = callFeedRecheckBody(file.getId(), analysis.getBlob().getDataAsString('UTF-8'));
+    if (!body) { tally.dropped++; cursor = created; continue; }
+    if (test) { tally.sent++; cursor = created; continue; }
+    var res = callFeed_post_('call_recheck', body, secret);
+    var verdict = callFeedVerdict(res.code);
+    if (verdict === 'ok') {
+      var r = (res.json && res.json.result) || '';
+      tally.sent++;
+      if (tally.hasOwnProperty(r)) tally[r]++;
+      cursor = created;
+    } else if (verdict === 'auth') {
+      props.setProperty(CALL_FEED_RECHECK_KEY, String(cursor));
+      throw new Error('비밀값 불일치(401) — 스크립트 속성 값과 Supabase COLLECTOR_FEED_SECRET이 같은지 확인하세요.');
+    } else if (verdict === 'limit') {
+      stop = '서버 하루 상한(429) — 내일 다시 실행하면 이어서 함'; break;
+    } else if (verdict === 'drop') {
+      tally.dropped++; cursor = created;
+    } else {
+      stop = '서버·연결 실패(HTTP ' + res.code + ') — 다시 실행하면 같은 통화부터 이어서 함'; break;
+    }
+  }
+  if (!test) props.setProperty(CALL_FEED_RECHECK_KEY, String(cursor));
+  Logger.log([
+    (test ? '[시험 모드 — 보내지 않음] ' : '') + '통화 상대 이름 다시 확정: 전사 ' + tally.looked + '건 확인',
+    (test ? '보낼 것: ' : '보냄: ') + tally.sent + (test ? '' : ' (고침 ' + tally.updated + ' · 이미 근거 있음 ' + tally.kept + ' · 확신 없음 ' + tally.skipped + ' · 서버에 없음 ' + tally.absent + ')'),
+    '보내지 않음: 분석 없음 ' + tally.noAnalysis + (tally.dropped ? ' · 넘김 ' + tally.dropped : ''),
+    stop ? '멈춘 이유: ' + stop + (test ? '' : ' (다시 [실행]하면 이어서 합니다)') : '끝까지 봄',
+  ].join('\n'));
 }
 
 // ── 1시간 트리거가 부르는 함수 ─────────────────────────────────────────
@@ -796,6 +853,13 @@ function callFeedBuildCallBody(input) {
   return body;
 }
 
+/** CALLNAME 다시 확정 몸통 {ref, analysis_md}(handler.ts parseRecheckBody와 같은 칸만). 분석 파일이 비었거나 너무 크면 null. */
+function callFeedRecheckBody(ref, analysisMd) {
+  var md = callFeedNfc(analysisMd);
+  if (!ref || !md.trim() || callFeedBytes(md) > CALL_FEED_ANALYSIS_MAX_BYTES) return null;
+  return { ref: String(ref), analysis_md: md };
+}
+
 /**
  * 분석 파일 본문에 핵심요약 절이 있고 "없음"류가 아닌 줄이 하나라도 있나(서버 call-analysis.ts의 sections·bullets와 같은 기준의 간단판).
  * 서버는 요약 없는 개인 기록을 개인 통화함에 저장하지 않고 날짜별 개수만 올리므로, 다시 보내기는 요약이 있는 것만 보낸다.
@@ -998,6 +1062,7 @@ function tgFeed_check() {
     '가족 방(잊지 말기): ' + tgFeedFamilyText(found.family),
     '비밀값: ' + (secretLength >= 32 ? '있음' : '없음 또는 너무 짧음 — 안내 2단계'),
     '시험 모드: ' + (tgFeed_testMode_() ? '켬(보내지 않음)' : '끔(실제로 보냄)'),
+    tgFeedSelfText(/^[1-9]\d{0,19}$/.test(props.getProperty(TG_FEED_SELF_ID_KEY) || ''), tgFeedOneToOneRooms(found.rooms).length),
     '시작 날짜: ' + (state.startDay || '없음 — tgFeed_setup을 먼저 실행'),
     '자동 실행 트리거: ' + feedTriggerSummary_(['tgFeed_run', 'tgFeed_continue'], '매시(tgFeed_run)가 없습니다 — tgFeed_installHourlyTrigger를 실행하세요'),
     tgFeedProgressText(tgFeedProgress(state, found.rooms.map(function (r) { return r.key; }), nowDay), nowDay),
@@ -1120,6 +1185,54 @@ function tgFeed_backfillSenders() {
       '읽은 파일 ' + run.tally.files + '개 · 오늘 소급 URL 호출 ' + bs.fetch.n + ' / ' + run.budget + ' · 소요 ' + Math.round((Date.now() - started) / 1000) + '초',
       stop ? '멈춘 이유: ' + stop + (test ? '' : ' — 다시 실행하면 이어서 합니다') : (test ? '끝까지 셈. 시험 모드를 끄고 다시 실행하면 보냅니다' : '끝'),
     ].join('\n'));
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * 요청 #4007: 손으로 [실행] 한 번. 내 텔레그램 번호를 아직 모를 때 허용 목록의 1:1 방(가족 방 포함) 최근 14일 파일을 읽어 찾아
+ * 스크립트 속성 TG_FEED_SELF_ID에 적는다. 매시 보내기는 새 메시지가 온 방만 읽어서, 1:1 방에 새 글이 없으면 번호를 영영 못 찾던 빈틈을 메운다.
+ * 서버로 아무것도 보내지 않고 Drive를 고치지 않는다. 번호는 로그에 남기지 않는다. 이미 알면 아무것도 하지 않는다.
+ * 찾은 뒤 tgFeed_backfillSendersReset → tgFeed_backfillSenders를 돌리면 지난 날 이름표에도 '나'가 붙는다(선택 — 서버는 사람 한 줄이라 다음 매시 보내기에서도 붙는다).
+ */
+function tgFeed_findSelf() {
+  var started = Date.now();
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) { Logger.log('다른 텔레그램 보내기가 돌고 있어 이번에는 건너뜁니다. 잠시 뒤 다시 실행하세요.'); return; }
+  try {
+    var props = PropertiesService.getScriptProperties();
+    if (/^[1-9]\d{0,19}$/.test(props.getProperty(TG_FEED_SELF_ID_KEY) || '')) { Logger.log("내 번호를 이미 압니다(값은 남기지 않음). 할 일 없음."); return; }
+    var wanted = tgFeedParseRooms(props.getProperty(TG_FEED_ROOMS_KEY) || '');
+    if (!wanted.length) throw new Error('허용 방 목록(' + TG_FEED_ROOMS_KEY + ')이 비어 있습니다.');
+    var candidates = tgFeedOneToOneRooms(tgFeed_rooms_(wanted).rooms);
+    if (!candidates.length) { Logger.log(tgFeedSelfText(false, 0)); return; }
+    var today = callFeedKstDay(Date.now());
+    var days = [];
+    for (var d = tgFeedAddDays(today, -14); d <= today; d = tgFeedAddDays(d, 1)) days.push(d);
+    var run = {
+      state: { fetch: { d: today, n: 0 } }, test: true, started: started, today: today,
+      tally: { listed: 0, files: 0, unread: 0 },
+      readLimit: started + TG_FEED_TIME_LIMIT_MS, budget: 1000,
+      statFiles: 0, statMs: 0, token: '', dirs: null, dirsDirty: false,
+    };
+    var id = '', looked = 0, stop = '';
+    for (var i = 0; i < candidates.length && !id; i++) {
+      if (Date.now() - started > TG_FEED_TIME_LIMIT_MS) { stop = '시간 제한'; break; }
+      var rd = tgFeed_readDays_(run, { room: candidates[i], n: i + 1 }, days, looked === 0, false, false, Date.now());
+      looked++;
+      if (rd.status === 'quota') { stop = 'URL 호출 한도'; break; }
+      if (rd.status !== 'ok') continue;
+      id = tgFeedSelfFromDays(candidates[i].key, rd.parsed);
+    }
+    tgFeed_saveDirs_(run);
+    if (id) {
+      props.setProperty(TG_FEED_SELF_ID_KEY, id);
+      Logger.log("내 번호를 1:1 방에서 찾아 적었습니다(값은 남기지 않음). 이제 내가 쓴 말은 '나'로 보냅니다. 살펴본 1:1 방 " + looked + '개');
+    } else {
+      Logger.log("내 번호를 찾지 못했습니다. 살펴본 1:1 방 " + looked + '/' + candidates.length + '개' + (stop ? ' (멈춘 이유: ' + stop + ' — 다시 실행하면 처음부터 봅니다)' : '') +
+        '. 최근 14일 안에 나와 상대가 모두 말한 1:1 방이 있어야 합니다. 아니면 스크립트 속성 ' + TG_FEED_SELF_ID_KEY + '에 내 번호를 직접 적으세요.');
+    }
   } finally {
     lock.releaseLock();
   }
@@ -1818,6 +1931,9 @@ function tgFeedParseMessage(obj, jsonId) {
     id: id, day: callFeedKstDay(ms), at: new Date(ms).toISOString(),
     text: Array.from(text).slice(0, TG_FEED_MAX_CHARS).join(''), hasText: !service && text.length > 0, service: service,
     senderId: sender, senderName: senderName, senderSelf: senderSelf, chatKind: chatKind, replyTo: replyTo, forwarded: !!obj.forwarded,
+    // TGBACK ①: 과거 백필 스크립트(scripts/tg-backfill)가 거슬러 채운 메시지(backfill true + backfill_kind 'history'). 소식 몸통에 실어 서버가 뺀다.
+    // 수집기가 원래 쓰던 backfill 칸만 있는 메시지는 뜻(늦게 따라잡은 최근 메시지일 수 있음)이 확인되지 않아 지금처럼 보낸다.
+    backfill: obj.backfill === true && obj.backfill_kind === 'history',
     fileName: file.name, fileKind: file.kind, groupedId: grouped, jsonId: typeof jsonId === 'string' && /^[A-Za-z0-9_-]{10,200}$/.test(jsonId) ? jsonId : '',
   };
 }
@@ -1914,7 +2030,9 @@ function tgFeedAssignSenders(messages) {
   return messages.map(function (m) {
     var key = m.senderId || '?';
     if (!map.hasOwnProperty(key)) map[key] = tgFeedSenderName(n++);
-    return { ref: m.id, at: m.at, sender: map[key], text: m.text, reply_to: m.replyTo, forwarded: m.forwarded };
+    var o = { ref: m.id, at: m.at, sender: map[key], text: m.text, reply_to: m.replyTo, forwarded: m.forwarded };
+    if (m.backfill) o.backfill = true;
+    return o;
   });
 }
 
@@ -2001,6 +2119,32 @@ function tgFeed_markSelf_(roomKey, messages) {
   return id ? tgFeedMarkSelf(messages, id) : 0;
 }
 
+/**
+ * 요청 #4007: 1:1 방(방 번호 양수)의 여러 날 메시지에서 내 번호를 찾는다. 가장 최근 날부터 하루씩 tgFeedSelfIdFromRoom 규칙을 그대로 쓴다
+ * (하루에 보낸 이가 정확히 둘이고 하나가 방 번호일 때만). 못 찾으면 ''.
+ */
+function tgFeedSelfFromDays(roomKey, parsedList) {
+  var byDay = tgFeedByDay(parsedList);
+  var days = Object.keys(byDay).sort().reverse();
+  for (var i = 0; i < days.length; i++) {
+    var id = tgFeedSelfIdFromRoom(roomKey, byDay[days[i]]);
+    if (id) return id;
+  }
+  return '';
+}
+
+/** 1:1 방(방 번호 양수)만 고른다. 가족 방도 1:1이면 포함. 단체방(음수)·번호 아닌 것은 뺀다. */
+function tgFeedOneToOneRooms(rooms) {
+  return (rooms || []).filter(function (r) { return r && /^[1-9]\d{0,19}$/.test(String(r.key)); });
+}
+
+/** tgFeed_check 한 줄: 내 번호를 아는지(값은 쓰지 않음), 모르면 무엇을 하면 되는지. */
+function tgFeedSelfText(known, oneToOneCount) {
+  if (known) return "내 번호('나' 표시): 앎 — 내가 쓴 말은 '나'로 보냅니다";
+  if (oneToOneCount > 0) return "내 번호('나' 표시): 모름 — tgFeed_findSelf를 한 번 [실행]하세요(허용 목록의 1:1 방 " + oneToOneCount + '개에서 찾음)';
+  return "내 번호('나' 표시): 모름 — 허용 목록에 1:1 방이 없습니다. 1:1 방 하나를 허용 목록에 더하거나 스크립트 속성 " + TG_FEED_SELF_ID_KEY + '에 내 번호를 직접 적으세요';
+}
+
 /** 소급 보내기 날짜 범위: 오늘(한국)에서 backDays일 전 ~ 어제. backDays는 1~60 정수(아니면 14). 오늘(아직 안 끝난 날)은 매시 보내기가 맡는다. */
 function tgFeedSendersBackRange(today, backDays) {
   var n = Number(backDays);
@@ -2052,12 +2196,13 @@ function tgFeedSplit(messages) {
   return parts;
 }
 
-/** 서버 POST ?action=telegram 몸통(handler.ts parseTelegramBody와 같은 칸). reply_to·forwarded는 값이 있을 때만 넣는다. */
+/** 서버 POST ?action=telegram 몸통(handler.ts parseTelegramBody와 같은 칸). reply_to·forwarded·backfill은 값이 있을 때만 넣는다. */
 function tgFeedBuildBody(input) {
   var msgs = input.messages.map(function (m) {
     var o = { ref: m.ref, at: m.at, sender: m.sender, text: m.text };
     if (m.reply_to) o.reply_to = m.reply_to;
     if (m.forwarded) o.forwarded = true;
+    if (m.backfill) o.backfill = true;   // TGBACK ①: 서버(parseTelegramBody)가 이 메시지를 소식·후보 재료에서 뺀다
     return o;
   });
   var body = { day: input.day, room_key: input.roomKey, room_label: input.roomLabel, total: Math.max(input.total, msgs.length), messages: msgs };
@@ -3217,13 +3362,14 @@ function feedPull_check() {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     tgFeedSelfIdFromRoom: tgFeedSelfIdFromRoom, tgFeedMarkSelf: tgFeedMarkSelf,
+    tgFeedSelfFromDays: tgFeedSelfFromDays, tgFeedOneToOneRooms: tgFeedOneToOneRooms, tgFeedSelfText: tgFeedSelfText,
     tgFeedStatePlan: tgFeedStatePlan, tgFeedJoinStateParts: tgFeedJoinStateParts,
     callFeedNormalizeNumber: callFeedNormalizeNumber, callFeedNormalizeName: callFeedNormalizeName, callFeedParseList: callFeedParseList,
     callFeedTranscriptName: callFeedTranscriptName, callFeedIsPersonal: callFeedIsPersonal, callFeedKstDay: callFeedKstDay,
     callFeedDayInRange: callFeedDayInRange, callFeedTooOld: callFeedTooOld, callFeedRecentStartMs: callFeedRecentStartMs, callFeedShiftSpeakers: callFeedShiftSpeakers, callFeedHasSpeakerZero: callFeedHasSpeakerZero, callFeedBytes: callFeedBytes, callFeedCapBytes: callFeedCapBytes,
     callFeedAnalysisName: callFeedAnalysisName, callFeedMinimalAnalysis: callFeedMinimalAnalysis,
     callFeedFrontmatter: callFeedFrontmatter, callFeedClass: callFeedClass, callFeedForcePersonal: callFeedForcePersonal,
-    callFeedBuildCallBody: callFeedBuildCallBody, callFeedVerdict: callFeedVerdict,
+    callFeedBuildCallBody: callFeedBuildCallBody, callFeedRecheckBody: callFeedRecheckBody, callFeedVerdict: callFeedVerdict,
     callFeedHasSummary: callFeedHasSummary, callFeedResendWanted: callFeedResendWanted,
     callFeedPendingClean: callFeedPendingClean, callFeedPendingTrim: callFeedPendingTrim, callFeedPendingDecision: callFeedPendingDecision,
     tgFeedAddDays: tgFeedAddDays, tgFeedParseRooms: tgFeedParseRooms, tgFeedRoomMatch: tgFeedRoomMatch, tgFeedRoomPick: tgFeedRoomPick, tgFeedRoomInfo: tgFeedRoomInfo,

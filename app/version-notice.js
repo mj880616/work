@@ -4,6 +4,8 @@ import {myFeaturesOrNull} from './my-features.js';
 import {putNotice,removeNotice} from './notice-bar.js';
 import {askConfirm} from './small-notice.js';
 // S69-34: 계정 메뉴 '앱 정보'(app-info.js)가 같은 판 정보·같은 확인·같은 다시 읽기를 쓴다(따로 만들지 않음). 확인은 누를 때만(60초 간격 없음).
+// UPDKEEP: 이만큼 이상 화면을 떠났다 돌아왔을 때만 저절로 새 판으로 바꾼다(30분, 사용자 결정 2026-12-15). 값은 여기 한 곳.
+export const AWAY_SWAP_MS=30*60*1000;
 export const appVersionNow={current:null,check:async()=>null,reload:async()=>false};
 // Open tabs compare the deployed entry point with the app script they actually loaded.
 // Any deployed ?v= other than the running one is new (the Pages build makes it a content hash;
@@ -104,12 +106,15 @@ export function startVersionNotice(scriptUrl){
     void askDiscard(null).then(yes=>{if(!yes)return;try{window.KPTUAppShell?.postMessage?.('reopen:mark:pull')}catch{}location.reload()});
     return false;
   }};
-  // UPD1(요청 이슈 3724, docs/design/update-auto-swap.md 추천안 A): 새 판을 알고 있고 쓰던 내용이 하나도 없으면, 화면을 떠날 때(다른 앱·창·탭으로 갈 때)
-  // 또는 떠났다가 돌아왔을 때 저절로 새 판으로 바꾼다. 보고 있는 동안에는 바꾸지 않는다(읽던 화면이 갑자기 깜박이지 않게 — 그동안은 위 한 줄만).
+  // UPD1(요청 이슈 3724, docs/design/update-auto-swap.md 추천안 A): 새 판을 알고 있고 쓰던 내용이 하나도 없으면, 떠났다가 돌아왔을 때
+  // 저절로 새 판으로 바꾼다(UPDKEEP부터: 오래 — AWAY_SWAP_MS 이상 — 떠났을 때만, 떠나는 순간에는 바꾸지 않음. 아래 UPDKEEP). 보고 있는 동안에는 바꾸지 않는다(읽던 화면이 갑자기 깜박이지 않게 — 그동안은 위 한 줄만).
   // 쓰던 내용이 있으면 바꾸지 않고 줄을 그대로 두며, 저장(또는 비우기)한 뒤 다음에 떠나거나 돌아올 때 바꾼다. 묻는 창은 띄우지 않는다(quiet).
   // UPD2(2026-12-09 사용자 결정 A안 확정): 운영자뿐 아니라 모든 로그인 이용자에게 한다. 이용자에게는 줄 없이 조용히 바꾸기만 한다
   // (2026-11-15 결정 '이용자는 줄 없음' 유지 — 줄을 새로 보일지는 이번 결정에 없다).
-  let wasHidden=false,returning=false;
+  // UPDKEEP(2026-12-15 08:20 사용자 결정 '오래 떠났을 때만 바꾸기'): 잠깐(AWAY_SWAP_MS 안) 다른 앱에 다녀오면 보던 화면 그대로 둔다.
+  // 떠날 때(hidden)는 바꾸지 않고 숨은 시각만 이 화면 메모리에 기억한다(저장하지 않는 일시 값). 돌아왔을 때 그만큼 이상 숨어 있었으면
+  // 위와 같이 조용히 바꾸고(쓰던 내용이 있으면 안 바꿈), 그보다 짧으면 바꾸지 않는다. 앱을 새로 열면 늘 가장 새 판이다. 웹·폰 앱 같은 규칙.
+  let wasHidden=false,returning=false,hiddenAt=0;
   const typing=()=>{
     const el=document.activeElement;
     if(!el||el===document.body||!el.matches?.(fields)||el.matches('[type="checkbox"],[type="radio"],[role="radiogroup"]'))return false;
@@ -121,9 +126,10 @@ export function startVersionNotice(scriptUrl){
     location.reload();return true;
   }
   function onVisibility(){
-    if(document.visibilityState==='hidden'){wasHidden=true;swapQuietly();return}
+    if(document.visibilityState==='hidden'){if(!wasHidden)hiddenAt=Date.now();wasHidden=true;return}
     if(!wasHidden)return void check();
     wasHidden=false;
+    if(Date.now()-hiddenAt<AWAY_SWAP_MS)return void check(); // 잠깐 다녀옴: 확인만(운영자는 줄), 바꾸지 않음
     if(swapQuietly())return;
     returning=true;
     const flight=check();

@@ -5,10 +5,116 @@ export const REPEAT_TODAY = '2026-10-06';
 export const repeatTrack = (id, name, extra = {}) => ({ id, name, shape: 'check', cadence: 'daily', per_week: null, weekdays: null, fields: {}, remind_at: null, in_review: false, sort: 0, archived_at: null, created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z', ...extra });
 export const repeatEntry = (id, trackId, day, kind, data, extra = {}) => ({ id, track_id: trackId, day, kind, data, estimated: false, source: 'app', memo: null, sort: 0, deleted_at: null, created_at: `${day}T01:00:00Z`, updated_at: `${day}T01:00:00Z`, ...extra });
 
-export function repeatServer(page, { tracks = [], checks = [], entries = [], hold = null, missing = false } = {}) {
-  const state = { tracks: tracks.map(t => ({ ...t })), checks: checks.map(c => ({ num: null, minutes: null, memo: null, ...c })), entries: entries.map(e => ({ ...e })), calls: [] };
+// HAB-식사음주: foods = 영양 참고 표(app_food_ref) 가짜 줄, ai = 식사 사진 AI 가짜 답(body → {status, body} 또는 Promise) — 주면 ai-assist meal_photo만 받는다.
+// HAB-지우기: trash = 서버가 휴지통 종류 'repeat_track'을 아는가(false면 DB 적용 전 — app_trash_list가 TRASH_KIND_UNKNOWN).
+// trashed = 처음부터 휴지통에 든 항목(repeatTrack 모양 + deleted_at). trashFail = 휴지통 보내기가 서버 오류(500).
+// MEALPHOTO(요청 #4344): 식사 사진은 폰 앱 밖이면 하루 기록 사진 길(app_notes kind=diary + basket-files 업로드)로 남긴다.
+// 그 길을 흉내 낸다(diaries = 날짜별 하루 기록 가짜 행, uploads = 받은 업로드 수, photoReads = 사진 그림 읽기). photoFail = 서버가 사진 가리키기를 거절(DB 적용 전).
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
+export const DIARY_NOTE = '00000000-0000-4000-8000-00000000d1a7';
+// PHOTOSPEED(요청 #4379): upload(n) = n번째 사진 올리기 흉내 조절({ms: 늦추기, fail: 거절}). uploadBodies = 받은 몸통(작은 사본 크기 확인),
+// uploadPeak = 한꺼번에 받던 가장 많은 수(함께 올리기 확인). 답에는 서버와 같이 이번 요청이 붙인 첨부 id(added)를 넣는다(요청 3669).
+export function repeatServer(page, { tracks = [], checks = [], entries = [], hold = null, missing = false, foods = [], ai = null, trash = true, trashed = [], trashFail = false, photoFail = false, upload = null } = {}) {
+  const state = { tracks: [...tracks, ...trashed].map(t => ({ deleted_at: null, ...t })), checks: checks.map(c => ({ num: null, minutes: null, memo: null, ...c })), entries: entries.map(e => ({ photo: null, ...e })), calls: [], aiCalls: [], trashReads: 0, entryFail: false,
+    diaries: [], uploads: 0, photoReads: [], uploadBodies: [], uploadNow: 0, uploadPeak: 0, uploadTries: 0 };
   let seq = 0;
-  const install = () => page.route(SB + '/rest/v1/app_repeat_**', async route => {
+  const install = async () => {
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes' && (u.searchParams.get('kind') === 'eq.diary'), async route => {
+    const req = route.request(), u = new URL(req.url()), m = req.method(), ok = (d, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(d) });
+    const eq = k => (u.searchParams.get(k) || '').replace(/^eq\./, '');
+    if (m === 'GET') return ok(state.diaries.filter(r => !eq('journal_day') || r.journal_day === eq('journal_day')).slice(0, 1));
+    if (m === 'PATCH') { const row = state.diaries.find(r => r.id === eq('id')); if (!row) return ok([]); Object.assign(row, req.postDataJSON?.() || {}); return ok([row]); }
+    if (m === 'DELETE') { state.diaries = state.diaries.filter(r => r.id !== eq('id')); return ok([]); }
+    return route.fallback();
+  });
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes', async route => {
+    const req = route.request();
+    const body = req.method() === 'POST' ? req.postDataJSON?.() : null;
+    if (body?.kind !== 'diary') return route.fallback();
+    const row = { id: DIARY_NOTE, journal_day: body.journal_day, raw_text: body.raw_text, doc: null, attachments: [], metadata: {}, updated_at: '2026-10-06T01:00:00.000Z' };
+    state.diaries.push(row);
+    return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify([row]) });
+  });
+  await page.route(u => u.origin === SB && u.pathname === '/functions/v1/basket-files', async route => {
+    const req = route.request(), u = new URL(req.url());
+    if (req.method() === 'GET' && u.searchParams.get('action') === 'photo') { state.photoReads.push(`${u.searchParams.get('note_id')}:${u.searchParams.get('file_id')}:${u.searchParams.get('size')}`); return route.fulfill({ status: 200, contentType: 'image/png', body: PNG }); }
+    if (req.method() !== 'POST' || u.searchParams.get('action')) return route.fallback();
+    const row = state.diaries[0];
+    if (!row) return route.fulfill({ status: 400, contentType: 'application/json', body: '{"error":"no note"}' });
+    const n = ++state.uploadTries, how = (await upload?.(n, req)) || {};
+    state.uploadNow++; state.uploadPeak = Math.max(state.uploadPeak, state.uploadNow);
+    if (how.ms) await new Promise(r => setTimeout(r, how.ms));
+    state.uploadNow--;
+    if (how.fail) return route.fulfill({ status: 400, contentType: 'application/json', body: '{"code":"drive_upload_failed"}' });
+    state.uploads++;
+    state.uploadBodies.push(req.postDataBuffer());
+    const id = `drv_${state.uploads}`;
+    row.attachments = [...row.attachments, { drive_file_id: id, file_name: `meal-${state.uploads}.jpg`, mime_type: 'image/jpeg', size: 10 }];
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, note_id: row.id, attachments: row.attachments, added: [id] }) });
+  });
+  if (ai) await page.route(SB + '/functions/v1/ai-assist', async route => {
+    const body = route.request().postDataJSON?.() ?? null;
+    if (body?.kind !== 'meal_photo') return route.fallback();
+    state.aiCalls.push(body);
+    const r = await ai(body);
+    return route.fulfill({ status: r.status ?? 200, contentType: 'application/json', body: JSON.stringify(r.body) });
+  });
+  await page.route(SB + '/rest/v1/app_food_ref**', route => {
+    const u = new URL(route.request().url()), q = decodeURIComponent((u.searchParams.get('name') || '').replace(/^ilike\./, '')).replace(/\*/g, '');
+    state.calls.push({ path: u.pathname, method: route.request().method(), query: u.search, body: null });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(foods.filter(f => f.name.includes(q)).slice(0, 8)) });
+  });
+  // HAB-모양바꾸기(요청 #4270): 서버 함수 app_repeat_track_reshape 흉내(migration 20261212213000과 같은 규칙).
+  // 판(updated_at) 다르면 stale, 다른 모양 살아 있는 줄 n개를 trash로 확인 안 했으면 confirm(안 바뀜), 확인하면 휴지통 + 바꿈, restore_at이면 되살림.
+  await page.route(SB + '/rest/v1/rpc/app_repeat_track_reshape', async route => {
+    const b = route.request().postDataJSON?.() ?? {};
+    state.calls.push({ path: '/rest/v1/rpc/app_repeat_track_reshape', method: 'POST', query: '', body: b });
+    const ok = data => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) });
+    const row = state.tracks.find(t => t.id === b.p_track_id);
+    if (!row) return route.fulfill({ status: 403, contentType: 'application/json', body: '{"code":"42501","message":"REPEAT_TRACK_NOT_FOUND"}' });
+    if (row.updated_at !== b.p_updated_at) return ok({ status: 'stale' });
+    const other = state.entries.filter(e => e.track_id === row.id && !e.deleted_at && e.kind !== b.p_shape);
+    if (other.length && b.p_trash !== other.length) return ok({ status: 'confirm', count: other.length });
+    const at = new Date(Date.parse(row.updated_at) + 60000).toISOString();
+    for (const e of other) e.deleted_at = at;
+    Object.assign(row, { shape: b.p_shape, name: b.p_name, cadence: b.p_cadence, per_week: b.p_per_week, weekdays: b.p_weekdays, fields: b.p_fields || {}, updated_at: at });
+    let restored = 0;
+    if (b.p_restore_at) for (const e of state.entries) if (e.track_id === row.id && e.deleted_at === b.p_restore_at && e.kind === b.p_shape) { e.deleted_at = null; restored++; }
+    return ok({ status: 'ok', track: { ...row }, trashed: other.length, trashed_at: other.length ? at : null, restored });
+  });
+  // HAB-지우기(요청 #4285): 서버 함수 app_repeat_track_trash와 공용 휴지통 길(app_trash_list/restore/purge, 종류 repeat_track) 흉내
+  // (migration 20261213030000과 같은 규칙: 살아 있는 항목만 휴지통으로, 휴지통 항목은 그 '했음'·기록 줄과 함께 숨음, 영구 삭제는 딸린 줄까지).
+  const unknownKind = route => route.fulfill({ status: 400, contentType: 'application/json', body: '{"code":"22023","message":"TRASH_KIND_UNKNOWN"}' });
+  const notFound = route => route.fulfill({ status: 404, contentType: 'application/json', body: '{"code":"P0002","message":"TRASH_NOT_FOUND"}' });
+  await page.route(SB + '/rest/v1/rpc/app_repeat_track_trash', async route => {
+    const b = route.request().postDataJSON?.() ?? {};
+    state.calls.push({ path: '/rest/v1/rpc/app_repeat_track_trash', method: 'POST', query: '', body: b });
+    if (!trash) return route.fulfill({ status: 404, contentType: 'application/json', body: '{"code":"PGRST202","message":"Could not find the function"}' });
+    if (trashFail) return route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"synthetic failure"}' });
+    const row = state.tracks.find(t => t.id === b.p_track_id && !t.deleted_at);
+    if (!row) return notFound(route);
+    row.deleted_at = '2026-10-06T01:30:00.000Z';
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, kind: 'repeat_track', id: row.id, deleted_at: row.deleted_at }) });
+  });
+  for (const op of ['list', 'restore', 'purge']) await page.route(SB + `/rest/v1/rpc/app_trash_${op}`, async route => {
+    const b = route.request().postDataJSON?.() ?? {};
+    if (b.p_kind !== 'repeat_track') return route.fallback();
+    // 목록 읽기는 쓰기가 아니라 따로 센다(다른 시험의 '쓰기 없음' 확인이 POST 읽기에 걸리지 않게).
+    if (op === 'list') state.trashReads++; else state.calls.push({ path: `/rest/v1/rpc/app_trash_${op}`, method: 'POST', query: '', body: b });
+    if (!trash) return unknownKind(route);
+    const ok = data => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) });
+    if (op === 'list') return ok(state.tracks.filter(t => t.deleted_at).map(t => ({ kind: 'repeat_track', id: t.id, workspace_id: 'ws', name: t.name, shape: t.shape, deleted_at: t.deleted_at,
+      child_count: state.checks.filter(c => c.track_id === t.id).length })));
+    const row = state.tracks.find(t => t.id === b.p_id && t.deleted_at);
+    if (!row) return notFound(route);
+    if (op === 'restore') { row.deleted_at = null; return ok({ ok: true, kind: 'repeat_track', id: row.id, restored: 1 }); }
+    state.tracks = state.tracks.filter(t => t !== row);
+    state.checks = state.checks.filter(c => c.track_id !== row.id);
+    state.entries = state.entries.filter(e => e.track_id !== row.id);
+    return ok({ ok: true, kind: 'repeat_track', id: row.id });
+  });
+  const live = id => state.tracks.some(t => t.id === id && !t.deleted_at);
+  return page.route(SB + '/rest/v1/app_repeat_**', async route => {
     const req = route.request(), u = new URL(req.url()), p = u.pathname, m = req.method();
     const body = req.postDataJSON?.() ?? null;
     state.calls.push({ path: p, method: m, query: u.search, body });
@@ -17,27 +123,44 @@ export function repeatServer(page, { tracks = [], checks = [], entries = [], hol
     if (hold) await hold;
     const eq = k => (u.searchParams.getAll(k).find(v => v.startsWith('eq.')) || '').slice(3);
     if (p.endsWith('/app_repeat_tracks')) {
-      if (m === 'GET') return ok(state.tracks);
+      if (m === 'GET') return ok(state.tracks.filter(t => !t.deleted_at).map(({ deleted_at, ...t }) => t));
       if (m === 'POST') { const row = repeatTrack('t' + (state.tracks.length + 1), body.name, { ...body }); delete row.workspace_id; state.tracks.push(row); return ok([row], 201); }
       if (m === 'PATCH') { const row = state.tracks.find(t => t.id === eq('id')); Object.assign(row, body); return ok([row]); }
     }
     if (p.endsWith('/app_repeat_checks')) {
-      if (m === 'GET') return ok(state.checks);
+      if (m === 'GET') return ok(state.checks.filter(c => live(c.track_id)));
       if (m === 'POST') { const row = { track_id: body.track_id, day: body.day, num: body.num ?? null, minutes: body.minutes ?? null, memo: body.memo ?? null }; state.checks.push(row); return ok([row], 201); }
       if (m === 'DELETE') { state.checks = state.checks.filter(c => !(c.track_id === eq('track_id') && c.day === eq('day'))); return ok(null, 204); }
       if (m === 'PATCH') { const row = state.checks.find(c => c.track_id === eq('track_id') && c.day === eq('day')); Object.assign(row, body); return ok([row]); }
     }
     if (p.endsWith('/app_repeat_entries')) {
-      if (m === 'GET') return ok(state.entries.filter(e => !e.deleted_at));
+      if (state.entryFail && m !== 'GET') return route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"fail"}' }); // 시험이 켜는 저장 실패(요청 #4323)
+      if (m === 'GET') return ok(state.entries.filter(e => !e.deleted_at && live(e.track_id)));
       if (m === 'POST') {
-        const row = repeatEntry('e' + (++seq), body.track_id, body.day, body.kind, body.data);
+        const row = repeatEntry('e' + (++seq), body.track_id, body.day, body.kind, body.data, { estimated: body.estimated ?? false, photo: body.photo ?? null });
         state.entries.push(row);
         if (!state.checks.some(c => c.track_id === body.track_id && c.day === body.day)) state.checks.push({ track_id: body.track_id, day: body.day, num: null, minutes: null, memo: null }); // 서버 트리거
         return ok([row], 201);
       }
-      if (m === 'PATCH') { const row = state.entries.find(e => e.id === eq('id')); Object.assign(row, body, { updated_at: new Date().toISOString() }); return ok([row]); }
+      if (m === 'PATCH') {
+        if (photoFail && body && 'photo' in body) return route.fulfill({ status: 400, contentType: 'application/json', body: '{"code":"23514","message":"new row violates check constraint"}' });
+        const row = state.entries.find(e => e.id === eq('id')); Object.assign(row, body, { updated_at: new Date().toISOString() }); return ok([row]);
+      }
     }
     return ok([]);
   });
+  };
   return { state, install };
+}
+
+// HABITCARD(요청 #4314): 시트 첫 화면은 습관 카드 목록이고, 달력·날짜 기록·[수정]은 카드를 눌러 들어가는 '세부'에 있다.
+// 그 습관의 세부(`[data-repeat-item]`)를 연다 — 이미 열려 있으면 그대로, 다른 습관 세부가 열려 있으면 '‹ 습관'으로 목록에 돌아간 뒤 그 카드를 누른다.
+export async function gotoRepeatDetail(sheet, id) {
+  const item = sheet.locator(`[data-repeat-item="${id}"]`);
+  if (await item.count()) return item;
+  const back = sheet.locator('[data-repeat-detail-back]');
+  if (await back.count()) await back.click();
+  await sheet.locator(`[data-repeat-card="${id}"]`).click();
+  await item.waitFor();
+  return item;
 }

@@ -224,13 +224,17 @@ export async function readBasketNote(id, rt = window.KPTURuntime) {
 // The same owner-RLS PATCH as the other note writes: the row is read again and the PATCH only applies while it is still the
 // version read (updated_at — every attachment writer, basket-files included, moves it), so a file added meanwhile is never
 // dropped. Only attachments and updated_at are written; the other columns (metadata: pin, folder, …) are left as they are.
-export async function detachNoteFile(id, fileId, rt = window.KPTURuntime, now = new Date()) {
-  const base = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.note`;
+// RECATT-B(요청 4422번): 기록 수정 칸의 첨부 [빼기]도 이 길 하나를 쓴다(새 저장 길 없음) — fileId는 하나 또는 여러 개, kind는 노트('note') 또는
+// 업데이트('basket', 조직·사업 기록이 가리키는 원본). 소유자 RLS PATCH와 판 확인은 그대로이고 attachments·updated_at만 쓴다.
+export async function detachNoteFile(id, fileId, rt = window.KPTURuntime, now = new Date(), {kind = 'note'} = {}) {
+  if (kind !== 'note' && kind !== 'basket') throw Object.assign(new Error('노트를 찾지 못했어요.'), {code:'note_missing'});
+  const base = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.${kind}`;
   const rows = await rt.api(`${base}&select=id,updated_at,attachments`, {singleFlight:false});
   if (!Array.isArray(rows) || rows.length !== 1 || !rows[0]?.updated_at) throw Object.assign(new Error('노트를 찾지 못했어요.'), {code:'note_missing'});
   const fresh = rows[0], files = Array.isArray(fresh.attachments) ? fresh.attachments : [];
-  const kept = files.filter(file => file?.drive_file_id !== fileId);
-  if (kept.length === files.length) return {row:await readNoteDoc(id, rt), already:true};
+  const drop = new Set([].concat(fileId));
+  const kept = files.filter(file => !drop.has(file?.drive_file_id));
+  if (kept.length === files.length) return {row:kind === 'note' ? await readNoteDoc(id, rt) : {id, attachments:files}, already:true};
   const saved = await rt.api(`${base}&updated_at=eq.${encodeURIComponent(fresh.updated_at)}&select=${noteFields()}`, {method:'PATCH', prefer:'return=representation', body:{attachments:kept, updated_at:now.toISOString()}});
   if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 빼 주세요.'), {code:'note_changed'});
   return {row:saved[0], already:false};
@@ -346,6 +350,10 @@ export async function saveNoteDoc(id, {title, raw_text, markdown, doc, version, 
   const saved = await rt.api(`${base}&${guard}`, {method:'PATCH', prefer:'return=representation', body:{...body, metadata:{...old, markdown}, updated_at:new Date().toISOString()}});
   if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
   return saved[0];
+}
+// NTB3(요청 4475): 노트 제목만 고친다(본문·태그·판은 그대로 — 편집 중인 노트의 하위 노트 줄에서 그 자리에 고칠 때). 제목의 주인은 그 노트 한 곳.
+export async function renameNoteTitle(id, title, rt = window.KPTURuntime) {
+  return patchKind(id, 'note', {title:validateNoteTitle(String(title ?? '').trim())}, rt);
 }
 // NTR3 기록 노트(조직 노트 — 날짜 줄이 있는 노트): 본문은 서버 함수 하나(app_record_note_save)로 저장한다. 같은 거래에서 조직 기록도
 // 고친다(날짜 줄 글·날짜 칩·상세, 새 줄, 칩을 지운 줄은 휴지통). 제목·자리는 기록을 따르므로 보내지 않는다. 읽은 판(updated_at)이 아니면 서버가 거절(STALE).

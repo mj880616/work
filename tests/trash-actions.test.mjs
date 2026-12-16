@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 // TRASH-화면2: 담당조직·사업 보고 [삭제]의 공용 동작(trash-actions.js). 서버는 가짜 runtime으로 흉내 낸다. 이름은 모두 가짜다.
-import {deleteToTrash, readTrashKind} from '../app/trash-actions.js';
+import {deleteToTrash, deleteManyToTrash, readTrashKind} from '../app/trash-actions.js';
 
 function fakeRuntime({oldFunction = false, landed = true, listFails = false} = {}) {
   const calls = [];
@@ -160,3 +160,45 @@ test('준비 확인은 지울 때마다 한다 — 중간에 휴지통이 없어
   assert.equal(result.status, 'blocked');
   assert.equal(deletes(rt).length, before);
 });
+
+// TRASH-저장한글 + 요청 3885(UI-바로반영): 여럿 지우기도 서버를 기다리지 않고 곧바로 빼고, 휴지통에 들어가지 못한 줄만 다시 보인다.
+function manyRuntime({refuse = []} = {}) {
+  const calls = [], rows = [];
+  return {calls, rows, api: async (path, options = {}) => {
+    calls.push({path, method: options.method || 'GET'});
+    if (path.endsWith('app_trash_list')) return rows.map((id) => ({kind: options.body.p_kind, id, title: '합성', deleted_at: '2026-12-12T00:00:00Z'}));
+    if (options.method === 'DELETE') { const id = path.match(/id=eq\.([^&]+)/)[1]; if (refuse.includes(id)) throw Object.assign(new Error('denied'), {status: 403}); rows.push(id); return null; }
+    return {ok: true};
+  }};
+}
+test('여럿 바로 반영: 지우기 요청이 끝나기 전에 고른 줄이 모두 빠지고, 서버 확인 뒤 들어간 줄 목록이 돌아온다', async () => {
+  const rt = manyRuntime();
+  let release; const gate = new Promise((r) => { release = r; });
+  const seen = []; let reloads = 0;
+  const result = await deleteManyToTrash({kind: 'reading', ids: ['r1', 'r2'], rt, hide: (ids) => seen.push(['hide', ...ids]), show: (ids) => seen.push(['show', ...ids]),
+    afterChange: async () => { reloads++; }, remove: async (id) => { await gate; return rt.api(`/rest/v1/app_reading_items?id=eq.${id}`, {method: 'DELETE'}); }});
+  assert.equal(result.status, 'moved');
+  assert.deepEqual(seen, [['hide', 'r1', 'r2']]);
+  assert.equal(deletes(rt).length, 0, '아직 서버 답을 기다리지 않았다');
+  release();
+  assert.deepEqual(await result.sent, ['r1', 'r2']);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(deletes(rt).length, 2);
+  assert.deepEqual(seen, [['hide', 'r1', 'r2']]);
+  assert.equal(reloads, 1);
+});
+test('여럿 바로 반영: 일부만 거절되면 그 줄만 다시 보이고 알린다, 모두 거절이면 전부 다시 보인다', async () => {
+  const rt = manyRuntime({refuse: ['r2']});
+  const seen = [], said = [];
+  const result = await deleteManyToTrash({kind: 'reading', ids: ['r1', 'r2'], rt, notify: (m) => said.push(m), hide: (ids) => seen.push(['hide', ...ids]), show: (ids) => seen.push(['show', ...ids]),
+    remove: (id) => rt.api(`/rest/v1/app_reading_items?id=eq.${id}`, {method: 'DELETE'})});
+  assert.deepEqual(await result.sent, ['r1']);
+  assert.deepEqual(seen, [['hide', 'r1', 'r2'], ['show', 'r2']]);
+  assert.equal(said.length, 1);
+  const rt2 = manyRuntime({refuse: ['r1']}), seen2 = [];
+  const all = await deleteManyToTrash({kind: 'reading', ids: ['r1'], rt: rt2, hide: (ids) => seen2.push(['hide', ...ids]), show: (ids) => seen2.push(['show', ...ids]),
+    remove: (id) => rt2.api(`/rest/v1/app_reading_items?id=eq.${id}`, {method: 'DELETE'})});
+  assert.deepEqual(await all.sent, []);
+  assert.deepEqual(seen2, [['hide', 'r1'], ['show', 'r1']]);
+});
+

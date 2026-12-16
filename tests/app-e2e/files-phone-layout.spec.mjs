@@ -35,8 +35,36 @@ for (const width of [390, 900, 1440]) {
     expect(await text('가짜 2026')).not.toMatch(/\d+개/);
     await root(page).locator('[data-fx-go]:visible').first().click();
     await expect(list.getByText('가짜 문서함')).toBeVisible();
-    expect(await text('가짜 문서함')).toContain('폴더 1 · 파일 3');
+    // 개수는 그 폴더를 클라우드에서 바로 읽은 뒤에 나온다(읽기가 위로 나온 뒤에 끝날 수 있다 — 아래 STAB110a 시험).
+    await expect(row('가짜 문서함')).toContainText('폴더 1 · 파일 3');
     expect(await root(page).evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
   });
 }
+
+// STAB110a(#4130): 폴더를 클라우드에서 바로 읽기가 끝나기 전에 위 폴더로 나와도, 읽기가 끝나면 그 폴더 줄에 개수가 나온다.
+// 전에는 읽기가 끝날 때 그 폴더를 보는 칸이 없으면 개수를 적지 않아, 다시 들어가기 전까지 비어 있었다(느린 실행에서 위 시험이 흔들림).
+test('[파일] 1280폭: 폴더를 다 읽기 전에 위로 나와도 읽기가 끝나면 그 폴더 줄에 개수가 나온다', async ({ page }) => {
+  const { errors } = await start(page, 1280);
+  let release = null, held = 0;
+  const gate = new Promise(r => { release = r; });
+  await page.route(u => u.pathname === '/functions/v1/cloud-files', async route => {
+    let b = null; try { b = route.request().postDataJSON(); } catch { b = null; }
+    if (b?.action === 'folder' && b.id === 'OD!1') { held++; await gate; }
+    return route.fallback();
+  });
+  await openFiles(page, 1280);
+  await treeGo(page, 'od');
+  const list = root(page).locator('[data-fx-list]');
+  const row = name => list.locator('[data-fx-row]', { hasText: name });
+  await expect(row('가짜 문서함')).toBeVisible();
+  await enterRow(page, row('가짜 문서함'));
+  await expect(list.getByText('가짜 안내문.pdf')).toBeVisible();
+  await expect.poll(() => held).toBe(1);
+  await root(page).locator('[data-fx-go]:visible').first().click();
+  await expect(row('가짜 문서함')).toBeVisible();
+  await expect(row('가짜 문서함')).not.toContainText(/폴더 \d|파일 \d/); // 아직 읽는 중: 개수 없음
+  release();
+  await expect(row('가짜 문서함')).toContainText('폴더 1 · 파일 3');
+  expect(errors).toEqual([]);
+});

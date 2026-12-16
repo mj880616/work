@@ -177,11 +177,11 @@
 }
 
 /* LIB-토글트리 ②(docs/design/library-tree.md 5.2): 토글 안 토글. 토글 머리는 32px 얇은 줄(누르는 범위 44px),
-   이름 · 자료 수 · 종류 색 점. 단마다 들여쓰기(폰 12px, PC 16px, 6단까지). 파일 줄은 기존 .lu-row 그대로. */
+   이름 · 자료 수 · 종류 색 점. 단마다 들여쓰기(공용 --ft-indent 12px, 깊이 제한 없음). 파일 줄은 기존 .lu-row 그대로. */
 #appView #libraryView #documentList .lu-node{margin:0;border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border))}
 #appView #libraryView #documentList > .lu-node:first-child{border-top:0}
 #appView #libraryView #documentList .lu-node .lu-node{border-top:0}
-#appView #libraryView .lu-node-head{position:relative;display:flex;align-items:center;gap:6px;min-width:0;min-height:var(--ds-compact-height,32px);padding:6px 2px 6px calc(var(--lu-depth,0) * 16px);list-style:none;cursor:pointer;font-size:var(--ds-compact-text,13px);color:var(--kptu-ink);-webkit-tap-highlight-color:transparent}
+#appView #libraryView .lu-node-head{position:relative;display:flex;align-items:center;gap:6px;min-width:0;min-height:var(--ds-compact-height,32px);padding:6px 2px 6px calc(var(--lu-depth,0) * var(--ft-indent,12px));list-style:none;cursor:pointer;font-size:var(--ds-compact-text,13px);color:var(--kptu-ink);-webkit-tap-highlight-color:transparent}
 #appView #libraryView .lu-node-head::-webkit-details-marker{display:none}
 /* S51-25 FOLDER-세모0: 묶음 머리의 세모(::before)는 없다 — 모든 묶음이 열린/닫힌 폴더 그림(library-tree.js). */
 #appView #libraryView .lu-node-head::after{content:"";position:absolute;left:0;right:0;top:calc(50% - var(--kptu-touch-target,44px) / 2);height:var(--kptu-touch-target,44px)}
@@ -193,20 +193,26 @@
 /* UI-폴더줄크기(S69-99, 명진 2026-11-25 08:23 "자료실 파일 폴더크기 위아래 간격 등 다름 파일 기준으로"): 자료실 목록 폴더 묶음 머리(summary)도 [파일] 폴더 줄과 같은 값 —
    높이·글자·폴더 그림·간격·들여쓰기는 folder-tree.css의 줄 크기 값(--ft-*, 두 손가락 단계와 함께 바뀜) 그대로, 맨 위 단만 굵게, ⋯는 [파일] ⋯(36×32, 오른쪽 끝 2px),
    개수는 작은 흐린 글씨(높이를 바꾸지 않음). 이 결정이 앞 확정 LIB-목록간격 ②(2026-10-23, 글자 = 자료 줄·간격 36px)·LIB-토글트리 ③(⋯ 28px)을 대신한다. */
-#appView #libraryView #documentList .lu-node > summary.lu-node-head{gap:var(--ft-gap,9px);min-height:var(--ft-sub-h,40px);padding:0 0 0 calc(12px + var(--lu-depth,0) * var(--ft-indent,22px));font-size:var(--ft-font,14px);font-weight:var(--ds-weight-regular,400)}
+#appView #libraryView #documentList .lu-node > summary.lu-node-head{gap:var(--ft-gap,9px);min-height:var(--ft-sub-h,40px);padding:0 0 0 calc(12px + var(--lu-depth,0) * var(--ft-indent,12px));font-size:var(--ft-font,14px);font-weight:var(--ds-weight-regular,400)}
 #appView #libraryView #documentList .lu-node > summary.lu-node-head[data-lu-top]{min-height:var(--ft-row-h,44px);font-weight:700}
 #appView #libraryView #documentList .lu-node-head .lu-folder-shape{margin:0}
 #appView #libraryView #documentList .lu-node-head .lu-node-count{font-weight:var(--ds-weight-regular,400)}
 #appView #libraryView #documentList .lu-node-head > .lu-node-more{width:28px;height:32px;margin:0 2px 0 auto;border-radius:var(--kptu-radius-sm,6px);font-size:inherit;font-weight:400}
 #appView #libraryView #documentList .lu-node-head > .lu-node-more::after{inset:calc((32px - var(--kptu-touch-target,44px)) / 2) -8px}
-#appView #libraryView #documentList .lu-node-body > .lu-row{padding-left:calc(12px + (var(--lu-depth,0) + 1) * var(--ft-indent,22px) + var(--ft-item-shift,0px))}
-#appView #libraryView #documentList .lu-node-body > .ft-more-row{padding-left:calc(12px + (var(--lu-depth,0) + 1) * var(--ft-indent,22px) + var(--ft-item-shift,0px))}
-#appView #libraryView #documentList .lu-node-body > .lu-node-empty{padding-left:calc(12px + (var(--lu-depth,0) + 1) * var(--ft-indent,22px) + var(--ft-item-shift,0px))}
+/* UI-나무들여쓰기12 + 줄 틀 하나: 토글 안 모든 줄(파일 줄·사진 묶음 줄·'사진 n' 머리 줄·작은 그림 칸·빈 폴더·더 보기)의 왼쪽 시작 = 이 값 하나(그 폴더 이름 글자 자리, 깊이 × 한 단계 폭). 줄 종류마다 따로 맞추지 않는다. */
+#appView #libraryView #documentList .lu-node-body{--lu-row-x:calc(12px + (var(--lu-depth,0) + 1) * var(--ft-indent,12px) + var(--ft-item-shift,0px))}
+#appView #libraryView #documentList .lu-node-body > :is(.lu-row,.ft-more-row,.lu-node-empty){padding-left:var(--lu-row-x)}
+#appView #libraryView #documentList{--lu-row-x:2px}
+#appView #libraryView #documentList .lu-photo-fold{padding-left:0;padding-right:0}
+#appView #libraryView #documentList .lu-photo-fold > .photo-fold-toggle{margin-left:var(--lu-row-x)}
+#appView #libraryView #documentList .lu-photo-fold .photo-fold-tiles{padding-left:var(--lu-row-x)}
+#appView #libraryView #documentList .lu-photo-sets > .lu-row{padding-left:var(--lu-row-x)}
 /* 폰: 목록 상자 안쪽 여백도 [파일] 상자처럼 없다(줄이 상자 테두리까지, 구분선이 상자 끝까지). 상자 안 다른 줄(안내·고르기 줄)은 [파일] 줄과 같은 12px 안쪽. */
 @media(max-width:760px){
-  #appView #libraryView #libraryListCard{padding:0;overflow:hidden}
+  #appView #libraryView #libraryListCard{padding:0;overflow:hidden;overflow:clip}/* SELBAR112: clip = 넘침만 자르고 스크롤 상자는 아님 → 안의 고르기 막대가 위에 붙을 수 있다(hidden은 붙기를 막음) */
   #appView #libraryView #libraryListCard > :not(#documentList):not(.add-list-head){margin-left:12px;margin-right:12px}
-  #appView #libraryView #documentList > .lu-row{padding-left:12px;padding-right:0}
+  #appView #libraryView #documentList{--lu-row-x:12px}
+  #appView #libraryView #documentList > .lu-row{padding-left:var(--lu-row-x);padding-right:0}
   /* 목록이 빈 때·실패 안내 한 줄도 [파일] 상자 안 안내처럼 12px 안쪽(상자 여백을 없앤 뒤 글자가 테두리에 붙지 않게). */
   #appView #libraryView #documentList > :is(.wait-empty,.wait-fail){margin:0;padding:8px 12px}
 }
@@ -222,14 +228,11 @@
 #appView #libraryView .lu-more-files::after{content:"";position:absolute;left:0;right:0;top:calc(50% - var(--kptu-touch-target,44px) / 2);height:var(--kptu-touch-target,44px)}
 #appView #libraryView .lu-more-files:hover{background:var(--kptu-surface-subtle)}
 #appView #libraryView .lu-more-files:focus-visible{outline:2px solid var(--kptu-primary-ink);outline-offset:1px}
-#appView #libraryView .lu-more-files{margin-left:calc((var(--lu-depth,0) + 1) * 16px)}
+#appView #libraryView .lu-more-files{margin-left:calc((var(--lu-depth,0) + 1) * var(--ft-indent,12px))}
 #appView #libraryView .library-filter-toolbar #documentProject[hidden]{display:none}
 /* 첫 토글 머리의 누르는 범위(44px)가 위 [+](자료 등록)의 누르는 범위를 덮지 않게 머리 줄을 위에 둔다. */
 #appView #libraryView #libraryListCard > .add-list-head{position:relative;z-index:2}
 /* LIB-맨위메뉴하나(빠짐9): 자료실 위 줄 오른쪽 끝 ⋯ 하나(새 폴더·여러 개 고르기·모두 펴기/접기). 모양은 아래 'LIB-위쪽한줄' 절(⑥ 아이콘). */
-@media(max-width:760px){
-  #appView #libraryView .lu-more-files{margin-left:calc((var(--lu-depth,0) + 1) * 12px)}
-}
 /* (세모 ::before 없음 — S51-25) */
 
 /* LIB-토글트리 ③: 토글 머리 끝 ⋯(폴더 만들기·관리). 보이는 크기 28px, 누르는 범위 44px(UI-버튼기준 작은 버튼). */
@@ -282,11 +285,13 @@
 /* UI-고르기막대(S69-85): 선택 막대 모양(한 줄·✕ N개·아이콘 단추·⋯·빨간 글자 삭제)은 공용 부품(base-ui.css .kptu-selbar, app/select-bar.js) 하나. 여기서는 자리만. */
 .lu-head-actions > [hidden]{display:none}
 .lu-select-bar{flex:1 1 auto}
-:is(.lu-bulk-menu) button{padding-left:calc(var(--kptu-space-3,12px) + var(--lu-depth,0) * 12px)}
+:is(.lu-bulk-menu) button{padding-left:calc(var(--kptu-space-3,12px) + var(--lu-depth,0) * var(--ft-indent,12px))}
 :is(.lu-bulk-menu) button[aria-current="true"] .lu-menu-key{display:inline;color:var(--kptu-primary-ink);font-weight:700}
 :is(.lu-bulk-menu) button:disabled{opacity:.55;cursor:default}
 .lu-select-bar[hidden]{display:none}
-.lu-select-row{display:flex;align-items:center;min-width:0;margin:0 0 4px}
+/* SELBAR112: 막대 하나만 품은 상자라 붙을 곳이 없다 → 상자는 없는 셈(display:contents), 막대가 카드 안에서 공용 규칙(base-ui.css)으로 위에 붙는다. */
+.lu-select-row{display:contents}
+.lu-select-bar:not([hidden]){margin:0 0 4px}
 /* 빠짐9: 평소에는 선택 줄이 비어 있으니(⋯ 메뉴로 합침) 자리를 차지하지 않는다. */
 #libraryListCard:not(.lu-selecting) .lu-select-row{display:none}
 /* UI-자료실파일모양(S69-85 ②, 명진 11/25 "파일 인터페이스로 자료실도 바꿔", 버릴 것: 큰 체크칸): 파일 목록처럼 네모 칸 없이 고른 줄은
@@ -324,10 +329,10 @@
   #appView #libraryView #documentList .lu-row-photo .lu-thumb{grid-area:thumb;align-self:center}
 }
 
-/* ACT-사진 4단계: 사업 보고 사진 묶음 줄(한 줄). 작은 그림 3장은 공용 .report-photo-strip(ui-standard.css). 폰은 오른쪽 칸(⋯ 자리)에 그림을 둔다. */
+/* ACT-사진 4단계: 사업 보고 사진 묶음 줄(한 줄). 작은 그림 3장은 공용 .report-photo-strip(ui-standard.css). 폰은 오른쪽 끝 ⋯ 칸 바로 앞에 그림을 둔다(⋯는 파일 줄과 같은 오른쪽 끝 칸). */
 .lu-row-set .report-photo-strip{flex:none}
 @media(max-width:760px){
-  #appView #libraryView #documentList .lu-row.lu-row-set{grid-template-columns:auto auto auto minmax(0,1fr) auto;grid-template-areas:"title title title title strip" "kind tag date . strip"}
+  #appView #libraryView #documentList .lu-row.lu-row-set{grid-template-columns:auto auto auto minmax(0,1fr) auto auto;grid-template-areas:"title title title title strip menu" "kind tag date . strip menu"}
   #appView #libraryView #documentList .lu-row-set .report-photo-strip{grid-area:strip;align-self:center;justify-self:end}
 }
 
@@ -375,7 +380,7 @@
 .lu-move-list{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
 .lu-move-sec{margin:6px 8px 2px;font-size:var(--ds-text-meta,12px);color:var(--kptu-muted)}
 .lu-move-picker button:not(.lu-move-ok,.lu-move-cancel,:where(.lu-move-done.danger)){display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-height:32px;margin:0;border:0;border-radius:var(--kptu-radius-md);background:transparent;color:var(--kptu-ink);font:inherit;font-size:var(--ds-compact-text,13px);font-weight:var(--ds-weight-regular,400);text-align:left;cursor:pointer}
-.lu-move-item{padding:0 8px 0 calc(8px + var(--lu-depth,0) * 14px)}
+.lu-move-item{padding:0 8px 0 calc(8px + var(--lu-depth,0) * var(--ft-indent,12px))}
 .lu-move-picker button:is(:hover,:focus-visible):not([aria-disabled="true"],.lu-move-ok,.lu-move-cancel,:where(.lu-move-done.danger)){background:var(--kptu-primary-soft)}
 .lu-move-picker button:focus-visible{outline:2px solid var(--kptu-primary-ink);outline-offset:-2px}
 .lu-move-picker button[aria-disabled="true"]{opacity:.5;cursor:default}
@@ -438,7 +443,7 @@
 .lu-drop-panel[hidden]{display:none}
 .lu-drop-title{margin:0 0 4px;padding:0 4px;font-size:var(--ds-text-meta,12px);color:var(--kptu-muted)}
 .lu-drop-list{flex:1 1 auto;min-height:0;overflow:auto}
-.lu-drop-item{display:block;box-sizing:border-box;min-height:28px;padding:5px 8px 5px calc(8px + var(--lu-depth,0) * 14px);border-radius:var(--kptu-radius-md);font-size:var(--ds-compact-text,13px);line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lu-drop-item{display:block;box-sizing:border-box;min-height:28px;padding:5px 8px 5px calc(8px + var(--lu-depth,0) * var(--ft-indent,12px));border-radius:var(--kptu-radius-md);font-size:var(--ds-compact-text,13px);line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lu-drop-item[data-lu-drop-out]{margin-top:4px;border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));border-radius:0 0 var(--kptu-radius-md) var(--kptu-radius-md);color:var(--kptu-muted)}
 .lu-drop-item[aria-disabled="true"]{opacity:.5;cursor:no-drop}
 .lu-drop-item.lu-drop-over:not([aria-disabled="true"]){outline:2px dashed var(--kptu-primary-ink);outline-offset:-2px;background:var(--kptu-primary-soft)}
@@ -451,7 +456,6 @@
 #appView #libraryView .lu-folder-shape .lu-fe-open,#appView #libraryView .lu-node[open] > .lu-node-head .lu-folder-shape .lu-fe-closed:not(.lu-fe-only){display:none}
 #appView #libraryView .lu-node[open] > .lu-node-head .lu-folder-shape .lu-fe-open{display:inline-flex}
 /* UI-폴더이름펼치기(11/24): 펼친 빈 폴더 안 '빈 폴더' 한 줄 — 안 줄과 같은 들여쓰기. */
-#appView #libraryView .lu-node-body > .lu-node-empty{padding:2px 0 2px calc((var(--lu-depth,0) + 1) * 16px + 8px)}
 #appView #libraryView .lu-node-empty > .wait-empty{margin:0}
 #appView #libraryView .lu-node-out .lu-node-name{color:var(--kptu-muted)}
 
@@ -595,9 +599,9 @@
 /* UI-두칸높이(2026-11-26 사용자 결정, S71-60): 칸 목록 높이를 '창 높이 - 150px' 같은 고정 숫자로 묶지 않는다. 두 칸 틀(.lu-two)이 공용 follow-pane으로
    창 남은 높이를 차지하고(library-two-pane.js), 칸 목록은 그 안 남은 자리를 다 쓰며 길면 그 안에서만 굴러간다. */
 #documentList .lu-pane-list{flex:1 1 auto;min-height:0;overflow:auto;padding:2px 4px 60px}
-/* LIB-두칸폴더펼치기(S56-40): 칸 안에서 펼친 폴더의 자료는 그 폴더의 하위 줄과 같은 단만큼 들여 보인다(공용 나무 들여쓰기 22px 한 단). */
-#documentList .lu-pane-sub{padding-left:calc(var(--ft-depth,0) * var(--ft-indent,22px))}
-#documentList .lu-pane-empty{padding-left:calc(var(--ft-depth,0) * var(--ft-indent,22px) + 8px)} /* UI-폴더이름펼치기: 펼친 빈 폴더 안 '빈 폴더' 한 줄 */
+/* LIB-두칸폴더펼치기(S56-40): 칸 안에서 펼친 폴더의 자료는 그 폴더의 하위 줄과 같은 단만큼 들여 보인다(공용 나무 들여쓰기 한 단 = --ft-indent). */
+#documentList .lu-pane-sub{--lu-row-x:0px;padding-left:calc(var(--ft-depth,0) * var(--ft-indent,12px))} /* 칸 안 파일 줄은 그 폴더 단 자리에서 바로 시작 — 사진 묶음 줄·'사진 n' 머리 줄도 같은 자리 */
+#documentList .lu-pane-empty{padding-left:calc(var(--ft-depth,0) * var(--ft-indent,12px) + 8px)} /* UI-폴더이름펼치기: 펼친 빈 폴더 안 '빈 폴더' 한 줄 */
 #documentList .lu-pane-empty > .wait-empty{margin:2px 0}
 #documentList .lu-pane.lu-drop-into{border-color:var(--kptu-primary);background:var(--kptu-primary-soft)}
 #documentList .lu-pane.lu-drop-no{border-style:dashed}
@@ -675,3 +679,19 @@
 #libraryPath .lu-focus-here{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--kptu-ink);font-weight:700}
 /* S69-69 LIB-사각형폴더: 사각형으로 폴더째 고른 폴더 줄(탐색기 칸 하위 폴더 줄·두 칸 칸 폴더 줄). */
 #appView #libraryView #documentList .lu-folder-picked{background:var(--kptu-primary-soft);box-shadow:var(--kptu-shadow-select)}
+
+/* 요청 4420 LIBNOTE: 업무 자료 오른쪽 칸의 노트 읽기. 글자·간격은 공용 기준값(--ds-*)만 — 새 px 직접값 없음. 본문 모양은 노트 화면 읽기와 같은 부품이 그린다. */
+.lu-note-read{display:block;min-width:0;padding:var(--ds-gap-pane,8px);outline:none}
+.lu-nr-head{display:flex;align-items:center;gap:var(--ds-button-gap,6px);min-width:0}
+.lu-nr-back{flex:none}
+.lu-nr-crumb{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ds-button-gap,6px);flex:1 1 auto;min-width:0;font-size:var(--ds-text-meta,12px);color:var(--kptu-muted)}
+.lu-nr-crumb-i{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lu-nr-crumb-i:last-child{color:var(--kptu-ink);font-weight:700}
+.lu-nr-edit{flex:none;margin-inline-start:auto}
+.lu-nr-title{margin:var(--ds-gap-pane,8px) 0 0;font-size:var(--ds-text-title,18px);line-height:1.35;overflow-wrap:anywhere}
+.lu-nr-when{margin:0;font-size:var(--ds-text-meta,12px);color:var(--kptu-muted)}
+.lu-note-read .lu-nr-text{box-sizing:border-box;margin:var(--ds-gap-pane,8px) 0;padding:0;font-size:var(--ds-text-read,15px);line-height:1.6;overflow-wrap:anywhere;color:var(--kptu-ink)}
+.lu-note-read .lu-nr-text:not(.md-body){white-space:pre-wrap}
+.lu-note-read .lu-nr-text[hidden],.lu-note-read [hidden]{display:none}
+.lu-nr-files-head{margin:0;font-size:var(--ds-text-meta,12px);color:var(--kptu-muted)}
+#libraryPath[hidden]{display:none} /* FIX111: 노트를 읽는 동안 폴더 길 줄은 읽기 머리의 길 한 줄로 합쳐진다(두 겹 없음) */

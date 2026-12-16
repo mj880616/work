@@ -21,8 +21,10 @@ async function boot(page,width,{folders=[],items=[],trashMode='ready'}={}){
   const depth=id=>{let n=0,f=s.folders.find(x=>x.id===id);while(f){n++;f=f.parent_id?s.folders.find(x=>x.id===f.parent_id):null}return n};
   const height=id=>1+Math.max(0,...s.folders.filter(f=>f.parent_id===id).map(f=>height(f.id)));
   const reject=msg=>({status:400,contentType:'application/json',body:JSON.stringify({code:'23514',message:msg})});
-  await page.route(`${SB}/rest/v1/app_library_folders*`,route=>{
+  await page.route(`${SB}/rest/v1/app_library_folders*`,async route=>{
     const req=route.request(),url=new URL(req.url()),m=req.method(),body=(()=>{try{return req.postDataJSON()}catch{return null}})();
+    if(m==='DELETE'&&s.deleteHold)await s.deleteHold; // 요청 3885: 느린 서버 흉내
+    if(m==='DELETE'&&s.deleteFail)return route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({code:'42501',message:'permission denied'})});
     if(m!=='GET')s.writes.push({table:'folders',method:m,id:eq(url,'id')||null,body});
     if(m==='GET')return route.fulfill({json:s.folders});
     if(m==='POST'){if(body.parent_id&&depth(body.parent_id)>=100)return route.fulfill(reject('LIB_FOLDER_DEPTH: folders are limited to 100 levels'));const made={...body,id:'new-'+(++seq),created_at:new Date().toISOString()};s.folders.push(made);return route.fulfill(/return=representation/.test(req.headers()['prefer']||'')?{status:201,json:[made]}:{status:201,body:''})}
@@ -69,7 +71,7 @@ const noScroll=page=>page.evaluate(()=>document.documentElement.scrollWidth<=inn
 
 for(const width of [390,1280])test.describe(`폴더 수정 ${width}`,()=>{
   test.use({hasTouch:width<761});
-  test(`만들기·안에 만들기(4단 넘어서도, 들여쓰기는 4단까지)·이름 바꾸기·위로/아래로, 프로젝트 토글은 ⋯=폴더 만들기만 ${width}`,async({page},info)=>{
+  test(`만들기·안에 만들기(4단 넘어서도, 들여쓰기는 깊이만큼)·이름 바꾸기·위로/아래로, 프로젝트 토글은 ⋯=폴더 만들기만 ${width}`,async({page},info)=>{
     const {s,errors}=await boot(page,width);
     // ⋯는 [파일] 폴더 줄 ⋯와 같은 작은 버튼(36×32, 누르는 범위 44px — UI-폴더줄크기 S69-99). 누르면 토글은 여닫히지 않고 메뉴만.
     const more=menuOf(page,'p:top-a');
@@ -108,11 +110,11 @@ for(const width of [390,1280])test.describe(`폴더 수정 ${width}`,()=>{
     await expect(page.locator('#libraryFolderStatusLine')).toContainText('이름을 바꿨어요');
     await page.locator('#libraryFolderStatusLine .lu-undo').click();await expect(libraryNodeHead(page,'f:'+f1).locator('.lu-node-name')).toHaveText('가상 회의록');
     expect(s.writes.at(-1)).toEqual({table:'folders',method:'PATCH',id:f1,body:{name:'가상 회의록'}});
-    // LIB-폴더100단: 안에 새 폴더 → 3단을 넘어 5단까지 만든다. 5단 폴더 메뉴에도 '안에 새 폴더'가 있고, 들여쓰기는 4단에서 멈춘다.
+    // LIB-폴더100단: 안에 새 폴더 → 3단을 넘어 5단까지 만든다. 5단 폴더 메뉴에도 '안에 새 폴더'가 있고, 들여쓰기는 깊이만큼 계속 늘어난다(UI-나무들여쓰기12).
     let parent=f1;
     for(const name of ['2단','3단','4단','5단']){await press(page,menuOf(page,'f:'+parent),width);await press(page,action(page,'새 폴더'),width);await page.locator('#libraryFolderName').fill(name);await page.keyboard.press('Enter');await expect(page.locator('#libraryFolderModal')).toBeHidden();parent=s.folders.at(-1).id;expect(s.folders.at(-1).parent_id).not.toBeNull()}
     await libraryTopMenu(page,'expand');
-    await expect(libraryNode(page,'f:'+parent)).toHaveAttribute('style',/--lu-depth:4(;|$)/);
+    await expect(libraryNode(page,'f:'+parent)).toHaveAttribute('style',/--lu-depth:5(;|$)/);
     await expect(libraryNode(page,'f:'+s.folders.at(-2).id)).toHaveAttribute('style',/--lu-depth:4(;|$)/);
     await press(page,menuOf(page,'f:'+parent),width);await expect(action(page,'새 폴더')).toHaveCount(1);await page.keyboard.press('Escape');await expect(page.locator('#luFolderMenu')).toBeHidden();
     // '프로젝트 없음' 안에도 폴더를 만든다. 보관·확인 불가 토글에는 ⋯가 없다.
@@ -201,6 +203,30 @@ for(const width of [390,1280])test.describe(`폴더 수정 ${width}`,()=>{
     expect(s.patches).toEqual([]);
     expect(await noScroll(page)).toBe(true);expect(errors).toEqual([]);
   });
+  // 요청 3885(UI-바로반영): [삭제] 확인 뒤 폴더(아래 폴더·안의 자료 포함)는 서버 답을 기다리지 않고 곧바로 빠지고 '…휴지통으로 옮겼습니다 · 되돌리기'가 먼저 뜬다.
+  // 서버가 거절하면 폴더가 다시 보이고 '저장하지 못했어요'(공용 바로 반영 부품 quick-act.js).
+  test(`바로 반영: 느린 서버에서도 폴더가 곧바로 빠지고, 거절하면 다시 보인다 ${width}`,async({page})=>{
+    const {s,errors}=await boot(page,width,{folders:[{id:'fa',project_id:'top-a',name:'가상 A',sort_order:1024},{id:'fc',project_id:'top-a',name:'가상 C',sort_order:2048,parent_id:'fa'},{id:'fd',project_id:'top-a',name:'가상 D',sort_order:3072}],items:[{document_id:'a-1',folder_id:'fc'}]});
+    await libraryTopMenu(page,'expand');if((await libraryExpandItem(page)).text!=='모두 접기')await libraryTopMenu(page,'expand');
+    await expect(page.locator('#documentList [data-lu-document="a-1"]')).toBeAttached();
+    let release;s.deleteHold=new Promise(r=>{release=r});
+    await press(page,menuOf(page,'f:fa'),width);await press(page,action(page,'삭제'),width);await answerAsk(page,true);
+    await expect(libraryNode(page,'f:fa')).toHaveCount(0,{timeout:1500});
+    await expect(libraryNode(page,'f:fc')).toHaveCount(0);await expect(page.locator('#documentList [data-lu-document="a-1"]')).toHaveCount(0);
+    await expect(page.locator('[data-undo-notice]')).toContainText('폴더를 휴지통으로 옮겼습니다.');
+    expect(s.trash).toEqual([]); // 서버는 아직
+    release();s.deleteHold=null;
+    await expect.poll(()=>s.trash.map(t=>t.root)).toEqual(['fa']);
+    await expect(libraryNode(page,'f:fa')).toHaveCount(0);
+    // 거절: 폴더가 다시 나타나고 알림.
+    s.deleteFail=true;
+    await press(page,menuOf(page,'f:fd'),width);await press(page,action(page,'삭제'),width);await answerAsk(page,true);
+    await expect(page.getByText('저장하지 못했어요')).toBeVisible();
+    await expect(libraryNode(page,'f:fd')).toHaveCount(1);
+    expect(s.trash.map(t=>t.root)).toEqual(['fa']);
+    expect(errors).toEqual([]);
+  });
+
   test(`휴지통이 아직 준비 중이면(DB 적용 전) 폴더 삭제는 '준비 중'만 알리고 확인 창도 삭제 요청도 없다 ${width}`,async({page})=>{
     const {s,errors}=await boot(page,width,{folders:[{id:'fa',project_id:'top-a',name:'가상 A',sort_order:1024}],items:[{document_id:'a-1',folder_id:'fa'}],trashMode:'missing'});
     let asked=0;page.on('dialog',d=>{asked++;d.dismiss()});await libraryTopMenu(page,'expand');

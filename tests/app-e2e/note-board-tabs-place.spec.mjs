@@ -58,6 +58,16 @@ async function checkPlace(page, { side }) {
   expect(bar.x - scroll.x, '판과 같은 왼쪽 끝').toBeLessThanOrEqual(1);
   expect(bar.y + bar.height, '보드 고르기 줄 아래 끝 ≤ 판 위 끝').toBeLessThanOrEqual(scroll.y + 0.5);
   expect(scroll.y - (bar.y + bar.height), '판 바로 위(빈 줄 없음)').toBeLessThanOrEqual(12);
+  // MAINFIX110(#4417): 보드 칸 줄은 작은 단추 한 줄(--ds-compact-height). ≡(칸 접기)·⋯가 넓은 화면 단추 규칙(44px)에 덮여 줄이 커지면
+  // ≡가 보이고 숨는 데 따라 줄 높이가 흔들려 위 '판 바로 위' 간격이 실행마다 달라진다. 줄과 그 안 단추 높이를 바로 본다.
+  const compact = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ds-compact-height')) || 32);
+  // 전체 화면 줄은 위아래 안쪽 여백이 있으므로 여백·선을 뺀 안쪽 높이를 본다.
+  const inner = await page.locator('[data-nbb]').evaluate(el => { const c = getComputedStyle(el); return el.getBoundingClientRect().height - ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((s, k) => s + (parseFloat(c[k]) || 0), 0); });
+  expect(inner, '보드 칸 줄 안쪽 높이 = 작은 단추 한 줄').toBeLessThanOrEqual(compact + 0.5);
+  for (const b of await page.locator('[data-nbb] :is([data-split-fold],[data-nbb-drawer],[data-nbb-cur-more])').all()) {
+    if (!(await b.isVisible())) continue;
+    expect((await box(b)).height, '보드 칸 줄 단추 높이 = 작은 단추').toBeLessThanOrEqual(compact + 0.5);
+  }
   expect(overlap(bar, tools), '도구 막대와 겹침 0').toBe(0);
   for (const c of await page.locator('[data-nbb] button').all()) { if (!(await c.isVisible())) continue; expect(overlap(await box(c), tools)).toBe(0); }
   if (side) {

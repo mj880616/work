@@ -15,7 +15,7 @@ test('short share links follow the Web2 address they were made on', () => {
 });
 
 test('any other or missing origin keeps bokdoong.com (old hosts, github.io, lookalikes)', () => {
-  for (const origin of [undefined, 'null', 'https://desk.bokdoong.com', 'https://mj880616.github.io', 'https://www.nojoplus.com',
+  for (const origin of [undefined, 'null', 'https://desk.bokdoong.com', 'https://workonplus.github.io', 'https://www.nojoplus.com',
     'http://nojoplus.com', 'https://nojoplus.com.evil.example', 'https://nojoplus.com:8443',
     'https://www.workonplus.com', 'http://workonplus.com', 'https://workonplus.com.evil.example', 'https://workonplus.com:8443']) {
     assert.equal(shortBase(origin), SHORT_BASE, String(origin));

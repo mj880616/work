@@ -13,6 +13,8 @@
 // - S48-17 [폰으로 되돌리기](앱 0.4.11+, 상태에 restore): 같은 save 길의 begin에 dir(원래 폰 폴더)·taken(원래 찍은 시각 ms)을 붙인다(동영상도).
 // - S48-60 PHOTO-정보고치기(앱 0.4.15+, 상태에 meta): 'photos:meta:read:[번호]' → 'photos:meta:{ok,items,error}'(찍은 시각·위치·카메라·렌즈),
 //   'photos:meta:write:{items:[{id,taken?,loc?}]}' → 수정 허락 창 한 번 → 'photos:metadone:{ok,count,failed,error}'(파일 EXIF + 사진첩 DATE_TAKEN).
+// - PHOTOPICK(요청 4379번 ②, 앱 0.5.53+, 상태에 pick): 'photos:pick:{max,video}' = 폰 앱 사진 선택기 → 'photos:picked:{ok,items,missing,cancel,error}'.
+//   items는 사진 메뉴 목록과 같은 한 장 모양(번호 = phoneId). 사진 바이트는 오지 않는다(미리보기는 element 길). 옛 앱·브라우저는 pickPhotos가 null.
 import {phoneToItem, phoneFailure} from './photo-sources-model.mjs';
 import {slotImg, slotBox, slotLoading} from './img-slot.js';
 import {holdPhotoMaker} from './photo-share.js';
@@ -22,6 +24,8 @@ import {createOriginalCache, canShowOriginal, originalKey, ORIGINAL_IDLE} from '
 const BRIDGE = 'KPTUAppShell';
 // LOAD-끝있는불러오기(S51-29): 앱이 __phone 읽기에 답하지 않으면 끝없이 기다렸다(회색 빈 줄만 남음). 목록·그림 읽기 한 번은 이 시간 안에 끝낸다.
 export const PHONE_READ_MS = 25000;
+// PHOTOPICK: 선택기에 머무는 시간(넉넉히 30분), 한 번에 고를 장수(앱 PhotoPickRules.PICK_MAX와 같게).
+export const PICK_MS = 30 * 60 * 1000, PICK_MAX = 30;
 const HELLO_MS = 1500, TRASH_MS = 120000, OP_MS = 180000, HIDE_MAX = 80, META_READ_MS = 30000, META_WRITE_MS = 180000, META_MAX = 200;
 // 편집기에 머무는 시간(넉넉히 2시간), 받기 한 걸음 대기, 한 조각 바이트(base64로 512KB — 앱 한도 안), 받는 사진 한도(앱과 같게).
 const EDIT_MS = 2 * 60 * 60 * 1000, SAVE_STEP_MS = 30000, SAVE_PART = 384 * 1024, SAVE_MAX = 60 * 1024 * 1024;
@@ -33,8 +37,8 @@ export function createPhonePhotos(win = globalThis.window) {
   const ua = /KPTUAndroid/i.test(win?.navigator?.userAgent || '');
   const bridge = win?.[BRIDGE];
   const usable = ua && !!bridge && typeof bridge.postMessage === 'function' && typeof bridge.addEventListener === 'function';
-  let state = {known:false, access:'none', key:'', trash:false, hide:false, ops:false, manage:false, edit:false, restore:false, meta:false};
-  let helloWait = null, trashWait = null, opWait = null, editWait = null, saveWait = null, metaWait = null, metaDoneWait = null;
+  let state = {known:false, access:'none', key:'', trash:false, hide:false, ops:false, manage:false, edit:false, restore:false, meta:false, pick:false};
+  let helloWait = null, trashWait = null, opWait = null, editWait = null, saveWait = null, metaWait = null, metaDoneWait = null, pickWait = null;
   const listeners = new Set();
   const send = t => { try { bridge.postMessage(t); return true; } catch { return false; } };
   if (usable) {
@@ -48,8 +52,8 @@ export function createPhonePhotos(win = globalThis.window) {
         // S70-45: 플레이 판 앱은 사진 권한이 없어 off:true로 답한다 → '폰 사진' 아이콘·메뉴를 그리지 않는다(available false, 열쇠·기능 모두 꺼짐).
         const off = v?.off === true;
         state = off
-          ? {known:true, off:true, access:'none', key:'', trash:false, hide:false, ops:false, manage:false, edit:false, restore:false, meta:false}
-          : {known:true, access:key ? access : 'none', key, trash:v?.trash === true, hide:v?.hide === true, ops:v?.hide === true && v?.ops === true, manage:v?.manage === true, edit:v?.edit === true, restore:v?.restore === true, meta:v?.meta === true};
+          ? {known:true, off:true, access:'none', key:'', trash:false, hide:false, ops:false, manage:false, edit:false, restore:false, meta:false, pick:false}
+          : {known:true, access:key ? access : 'none', key, trash:v?.trash === true, hide:v?.hide === true, ops:v?.hide === true && v?.ops === true, manage:v?.manage === true, edit:v?.edit === true, restore:v?.restore === true, meta:v?.meta === true, pick:v?.pick === true};
         helloWait?.(state); helloWait = null;
         if (changed) listeners.forEach(fn => { try { fn(state); } catch { /* 한 곳 실패가 다른 곳을 막지 않게 */ } });
       } else if (d.startsWith('photos:trashed:')) {
@@ -74,6 +78,10 @@ export function createPhonePhotos(win = globalThis.window) {
         const w = metaDoneWait; metaDoneWait = null;
         w?.({ok:v?.ok === true, count:Number.isInteger(v?.count) ? v.count : 0, failed:(Array.isArray(v?.failed) ? v.failed : []).map(String).filter(x => /^\d{1,18}$/.test(x)).slice(0, META_MAX),
           error:typeof v?.error === 'string' ? v.error.slice(0, 20) : ''});
+      } else if (d.startsWith('photos:picked:')) {
+        let v = null; try { v = JSON.parse(d.slice('photos:picked:'.length)); } catch { v = null; }
+        const w = pickWait; pickWait = null;
+        w?.(pickedOf(v));
       } else if (d.startsWith('photos:done:')) {
         let v = null; try { v = JSON.parse(d.slice('photos:done:'.length)); } catch { v = null; }
         const w = opWait; opWait = null;
@@ -290,6 +298,18 @@ export function createPhonePhotos(win = globalThis.window) {
       const t = Date.parse(taken || '');
       return saveBytes(blob, {name:String(name || '').slice(0, 255), mime:type, size:blob.size, dir:String(dir || '').slice(0, 255), ...(Number.isFinite(t) && t > 0 ? {taken:t} : {})});
     },
+    // PHOTOPICK(앱 0.5.53+): 폰 앱 사진 선택기로 고를 수 있나. 사진 접근 허용이 있어야 번호를 찾으므로 접근 none이면 false(예전 파일 고르기 길).
+    canPick: () => usable && state.known && !state.off && state.pick && state.access !== 'none',
+    // 사진 선택기 열기 → {ok, items:[phoneToItem 모양 — phoneId·name·taken_at·mime·size_bytes…], missing(사진첩에 없어 못 찾은 장수), cancel, error}.
+    // 고를 수 없는 곳(브라우저·옛 앱·접근 없음)은 null을 돌려준다 — 부르는 쪽은 예전 input file 길로 간다.
+    // 사진 바이트는 받지 않는다. 미리보기는 api.element(item), 서버에는 폰 사진 번호(ms:<phoneId>)만.
+    pickPhotos({max = PICK_MAX, video = false} = {}) {
+      if (!api.canPick()) return null;
+      const n = Number.isInteger(max) ? Math.min(PICK_MAX, Math.max(1, max)) : PICK_MAX;
+      const fail = {ok:false, items:[], missing:0, cancel:false, error:'failed'}, busy = {...fail, error:'busy'};
+      return waitOne(() => pickWait, f => { pickWait = f; }, 'photos:pick:' + JSON.stringify({max:n, video:video === true}), PICK_MS, fail, busy)
+        .then(r => (r.items.length > n ? {...r, items:r.items.slice(0, n)} : r));
+    },
     // S48-60: 이 앱이 [정보 고치기]를 안다(0.4.15+). PC·브라우저·옛 앱은 false.
     canMeta: () => usable && state.known && state.meta,
     // 찍은 시각·위치·카메라·렌즈 읽기(200장까지) → {ok, items:[{id, taken, lat, lon, make, model, lens, can}], error}.
@@ -374,6 +394,14 @@ export function createPhonePhotos(win = globalThis.window) {
     return box;
   }
   return api;
+}
+// PHOTOPICK: 앱 'photos:picked:' 답 모양 맞추기. 한 장은 사진 메뉴 목록과 같은 모양이라 phoneToItem으로 거른다(번호·시각이 이상하면 버림, 같은 번호 한 번).
+export function pickedOf(v) {
+  const seen = new Set();
+  const items = (Array.isArray(v?.items) ? v.items : []).slice(0, PICK_MAX).map(phoneToItem)
+    .filter(x => x && !seen.has(x.phoneId) && seen.add(x.phoneId));
+  return {ok:v?.ok === true, items, missing:Number.isInteger(v?.missing) && v.missing >= 0 ? Math.min(v.missing, PICK_MAX) : 0, cancel:v?.cancel === true,
+    error:typeof v?.error === 'string' && /^[a-z]{0,20}$/.test(v.error) ? v.error : 'failed'};
 }
 // S48-60: 앱 정보 답 한 장씩 모양 맞추기(번호·시각 없거나 이상하면 버림, 글은 80자).
 const metaText = v => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').slice(0, 80) : '');

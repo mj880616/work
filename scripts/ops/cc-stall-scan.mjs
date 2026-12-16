@@ -6,7 +6,7 @@
 // gh CLI(REST)만 쓴다. 출력은 사람이 읽는 줄. 하나라도 나오면 종료 코드 1.
 import { execFileSync } from 'node:child_process';
 
-const REPO = process.env.CC_REPO || 'mj880616/work';
+const REPO = process.env.CC_REPO || 'workonplus/work';
 const HOURS = Number(process.argv[2] || 2);
 const now = Date.now();
 const old = (t) => (now - Date.parse(t)) / 3.6e6 > HOURS;

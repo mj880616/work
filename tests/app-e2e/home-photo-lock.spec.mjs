@@ -56,6 +56,13 @@ test('하루 기록만 잠금 → 오늘 사진은 보이고(잠김 아님) 하�
   await expect(box(page).locator('[data-journal-photos-count]')).toHaveText('4'); // 원드라이브 3 + 하루 기록에 넣은 사진 1
   await expect(box(page).locator('[data-journal-photos-locked]')).toHaveCount(0);
   await expect.poll(() => seen.diaryReads).toBeGreaterThan(0);
+  // DAY-합치기(요청 4273)·HOMEFOLD2: 홈에는 하루 기록 줄 목록이 없다 — 잠겨 있어도 '오늘 하루 기록 ›' 링크 하나만(누르면 하루 기록 화면의 잠금 풀기), 글은 읽지 않음(아래).
+  // HOMEFOLD(명진 "입력칸은 안잠궈"): 잠금은 보기만 막는다 — 입력·[📷]·[저장]은 켜져 있다.
+  await expect(page.locator('#journalRoot [data-journal-diary-open]')).toHaveText('오늘 하루 기록 ›');
+  await expect(page.locator('#journalRoot [data-journal-lines]')).toHaveCount(0);
+  await expect(page.locator('#journalRoot [data-journal-input]')).toBeEnabled();
+  await expect(page.locator('#journalRoot [data-journal-add-photo]')).toBeEnabled();
+  await expect(page.locator('#journalRoot [data-journal-save]')).toBeEnabled();
   // S67-69: 그때도 하루 기록 글은 읽지 않는다 — 사진 정보 칸만 고른다(글·제목·doc·metadata 통째 없음, select 없는 읽기 없음).
   for (const select of seen.diarySelects) {
     expect(select).toBe('id,journal_day,attachments,body_photos:metadata->body_photos');

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { start, openNews } from './helpers/news-server.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
+import { openParts } from './helpers/now-detail-parts.mjs';
 import { openPane, pickMedia, leftNames, rightNames } from './helpers/media-picker.mjs';
 // NEWS-클리핑 C1(docs/design/news-clipping.md) → S51-8 NEWS-전면개편 P4b: News [언론] 탭(?view=outside).
 // 제목 중심 줄(색 띠·매체 이름·국제 꼬리표·시각, 요약·접기·번역은 상세로) · 위 찾기 칸 서버 찾기(S63-11) · [매체 ▾] 거르기
@@ -260,6 +261,8 @@ for (const width of [412, 1440]) {
     page.on('request', r => { if (/news-feed\?action=open/.test(r.url()) && r.postDataJSON()?.id === 'w1') order.push('open'); });
     await openNews(page, width);
     await item(page, 'w1').locator('[data-nc-open="w1"]').click();
+    // A29: 먼저 읽기(open)는 열 때 하고, 요약(now_detail)은 칩을 누른 뒤에 부른다 — 순서는 그대로 open → detail.
+    await openParts(page.locator('#nowDetail .nd, [data-now-detail] .nd').first(), 'summary');
     await expect(page.locator('[data-nd-summary]')).toContainText('가짜 기사 한 줄 요약입니다.');
     expect(order.slice(0, 2)).toEqual(['open', 'detail']);
     // S69-02: 넓은 화면은 첫 글(c1 — 피드 소개만 있고 원문 줄 없음)을 저절로 열며 그 글도 한 번 읽는다. 여기서는 누른 w1의 읽기만 본다.

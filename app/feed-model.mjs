@@ -161,6 +161,15 @@ export function orgShort(org) {
   const alias = (Array.isArray(org?.aliases) ? org.aliases : []).map(squash).filter(a => [...a].length >= 2).sort((a, b) => a.length - b.length)[0];
   return alias && alias.length < name.length ? alias : name;
 }
+// CALLNAME(요청 #4503): 통화 상대를 무엇으로 확인했는지(서버가 남긴 근거 낱말) → 상세 날짜 줄 끝의 작은 글자.
+// 사용자가 상대를 직접 고쳤으면 근거를 보이지 않는다(고친 값이 이긴다). 낱말 표는 supabase/functions/_shared/call-counterpart.mjs와 같다(시험으로 지킴).
+export const COUNTERPART_BASIS_LABEL = Object.freeze({contact:'연락처 이름', calendar:'일정', telegram:'텔레그램 대화', analysis:'분석 본문'});
+export function counterpartBasisText(r) {
+  if (!r || !r.counterpart || r.edited?.counterpart) return '';
+  const label = COUNTERPART_BASIS_LABEL[r.counterpart_basis];
+  return label ? `근거: ${label}` : '';
+}
+
 // 오른쪽 상대 표: {org, person, text}. 공공운수노조(우리 쪽)는 조직 없이 이름·직함만, 조직을 모르면 이름만.
 // 상대 글이 '연결 조직 이름 + 사람'이거나 첫 낱말이 조직 꼴(…노조·…지부·…공사 등)이면 그 앞부분이 조직이다. 개인 통화는 조직이 없다(organization 비움, orgText 불가).
 // CALL-상대표시정리: name은 목록 꼬리표에 쓰는 이름만(직함 빼고, 조직 꼴 낱말 건너뜀). title을 주면 연결 조직·상대 글에 조직이 없을 때
