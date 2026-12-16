@@ -77,8 +77,9 @@ export const endFields = (side, kind, id) => (kind === 'text' ? {[`${side}_note`
 export function parseText(row) {
   if (!row || typeof row !== 'object') return null;
   const {id, board_id, body} = row;
-  // S69-91: 도형(kind shape)만 빈 글을 받는다(글 없는 도형 — 서버 check와 같음).
-  if (typeof id !== 'string' || !id || typeof board_id !== 'string' || !BOARD_RE.test(board_id) || typeof body !== 'string' || (!body.trim() && !(row.kind === 'shape' && body === ''))) return null;
+  // S69-91·BOARD-빈상자(2026-12-11 사용자 결정 "빈 새 상자도 서버에 저장해 그 자리에 남김"): 빈 글('')은 모든 상자가 받는다(글 없는 도형·자리 잡기 상자 — 서버 check와 같음,
+  // migration 20261212010000). 띄어쓰기·줄바꿈만 있는 글은 그대로 안 받는다.
+  if (typeof id !== 'string' || !id || typeof board_id !== 'string' || !BOARD_RE.test(board_id) || typeof body !== 'string' || (!body.trim() && body !== '')) return null;
   const at = clampCoord;
   return {id, board_id, body:[...body].slice(0, TEXT_MAX).join(''), x:at(row.x), y:at(row.y)};
 }
