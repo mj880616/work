@@ -1,0 +1,2 @@
+# TGBACK ②: 회사 PC에서 더블클릭하는 실행 파일은 Windows 줄바꿈으로 둔다
+scripts/tg-backfill/*.bat text eol=crlf
