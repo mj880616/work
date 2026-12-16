@@ -23,6 +23,7 @@ import {iconSvg} from './tree-icons.js';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
 export const MD_SHAPES = new Set(['meal']); // HABITCHIP: 음주는 칩·시트 달력 칸(home-repeat.js cycleDrink)으로 — 잔 수 칸 없음
 const FIND_MS = 250;
+const Q_MAX = 20; // 음식 찾기 글 길이(표 글은 자르기 전에 통째로 읽는다 — MEALPASTE2)
 const MEAL_BLANK_NAME = '새 음식';
 
 // PHOTOSPEED(요청 4379 ③): 고른 사진마다 작은 사본 하나(하루 기록 길과 같은 1280px JPEG, diary-data.js shrinkPhoto)를 한 번만 만들어
@@ -193,7 +194,7 @@ export function createMealDrink(ctx) {
   function mealHtml(t, day) {
     const s = st(t.id), today = of(t.id, day), mine = today.filter(e => e.data?.slot === s.slot);
     const seg = `<span class="ds-seg ds-seg-sm ds-seg-meta" role="group" aria-label="끼니">${SLOTS.map(x => `<button type="button" class="ds-seg-btn" data-meal-slot="${x.id}" aria-pressed="${s.slot === x.id}">${x.name}${today.some(e => e.data?.slot === x.id && e.data.items?.length) ? '<span class="hrp-dot" aria-label="기록 있음"></span>' : ''}</button>`).join('')}</span>`;
-    const find = `<div class="hrp-meal-find"><input type="search" class="hrp-meal-q" data-meal-q enterkeyhint="done" maxlength="20" value="${esc(s.q)}" placeholder="음식 찾기·표 붙여 넣기" aria-label="음식 찾기" autocomplete="off"><div class="hrp-meal-res" data-meal-results>${resultsHtml(s)}</div></div>`;
+    const find = `<div class="hrp-meal-find"><textarea class="hrp-meal-q" data-meal-q rows="1" data-autogrow="1" data-keep-breaks wrap="off" enterkeyhint="done" placeholder="음식 찾기·표 붙여 넣기" aria-label="음식 찾기" autocomplete="off" spellcheck="false">${esc(s.q)}</textarea><div class="hrp-meal-res" data-meal-results>${resultsHtml(s)}</div></div>`;
     return `<div class="hrp-ex-row">${seg}<button type="button" class="icon-btn" data-meal-photo aria-label="사진" title="사진">${iconSvg('camera', {size: 16})}</button><input type="file" accept="image/*" multiple hidden data-meal-file></div>`
       + mine.map(mealEntryHtml).join('')
       + `<div class="hrp-meal-e-foot"><button type="button" class="row-act" data-meal-add>+ 항목</button></div>` + find
@@ -438,6 +439,8 @@ export function createMealDrink(ctx) {
     const srcs = items.map(it => ({url: phone.thumbUrl(it, 'small'), ref: {src: 'ph', id: it.phoneId}, copy: Promise.resolve(null)}));
     runPhotos(t, day, srcs, Promise.resolve([]));
   }
+  // 찾기 글: 첫 글줄(탭은 빈칸), 앞 20자. 표가 아닌 여러 줄 글이 들어와도 찾기 칸은 한 줄.
+  const qText = v => (String(v).split(/\r\n?|\n/).find(l => l.trim()) || '').replace(/\t/g, ' ').slice(0, Q_MAX);
   function find(t, q) {
     const s = st(t.id), my = ++s.findSeq;
     s.q = q; clearTimeout(findTimer);
@@ -528,23 +531,35 @@ export function createMealDrink(ctx) {
     sel.replaceWith(inp); inp.focus(); inp.select();
     inp.addEventListener('blur', () => { if (inp.isConnected) inp.replaceWith(sel); });
   }
-  // MEALPASTE(요청 4483): 식사 칸 안 어디에 붙여 넣어도(음식 찾기·이름 칸) 표면 줄로 채운다. 표가 아니면 false — 지금처럼 글로 들어간다.
-  function onPaste(event, t, day) {
-    const text = event.clipboardData?.getData('text/plain') || '';
+  // MEALPASTE(요청 4483)·MEALPASTE2: 붙여 넣은 글 → 표면 줄로 채우는 곳 한 곳. 표가 아니면 false.
+  // 들어오는 길 두 가지가 모두 여기로 온다: ① paste 사건(PC Ctrl+V·폰 길게 눌러 붙여넣기 — 음식 찾기·이름 칸)
+  // ② 사건 없이 글이 바로 들어온 찾기 칸(폰 키보드 클립보드 패널 등 — onInput). 그래서 찾기 칸은 줄바꿈·길이를 지우지 않는 칸(textarea)이고,
+  // 20자 제한은 표가 아닐 때 찾기 글에만 적용한다(qText).
+  function takeTable(text, t, day, q) {
     const parsed = parseMealPaste(text);
     if (!parsed) return false;
-    event.preventDefault();
-    const q = event.target?.closest?.('[data-meal-q]'); if (q) q.value = '';
+    if (q) q.value = '';
     pasteTable(t, day, parsed);
     return true;
   }
-  function onInput(el, t) {
-    if (el.matches('[data-meal-q]')) { find(t, el.value); return true; }
-    return false;
+  function onPaste(event, t, day) {
+    if (!takeTable(event.clipboardData?.getData('text/plain') || '', t, day, event.target?.closest?.('[data-meal-q]'))) return false;
+    event.preventDefault();
+    return true;
+  }
+  // composing: 한글 조합 중에는 칸 글을 고쳐 쓰지 않는다(조합이 깨짐) — 찾기에는 다듬은 글만 쓴다.
+  function onInput(el, t, day, composing = false) {
+    if (!el.matches('[data-meal-q]')) return false;
+    const v = el.value;
+    if (/[\r\n\t]/.test(v) && takeTable(v, t, day, el)) return true;
+    const q = qText(v);
+    if (q !== v && !composing) el.value = q;
+    find(t, q);
+    return true;
   }
   function onEnter(el, t, day) {
     if (!el.matches('[data-meal-q]')) return false;
-    const s = st(t.id), name = foodName(el.value);
+    const s = st(t.id), name = foodName(qText(el.value));
     if (!name) return true;
     const hit = (s.results || []).find(r => foodName(r.name).toLowerCase() === name.toLowerCase());
     if (hit) addMealItem(t, day, itemFromRef(hit)); else ownAdd(t, day, name);
