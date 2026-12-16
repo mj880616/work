@@ -388,7 +388,7 @@ function luStartUploadForMeeting(meeting,files=[]){if(!normalizeUploadMeeting(me
 // ACT-사진 3단계: 사진은 AI에 보내지 않는다. 제목(파일 이름)·종류(사업 보고 칸을 따라감)·날짜(사업 보고 날짜)를 요청에 실어 AI 채우기를 건너뛴다. 서버(library-files)는 이미 이 값을 받는다.
 // opts(BIZ-저장먼저닫기): 뒤 줄 한 묶음이 미리 만든 올리는 중 표시(job)와 계정 바뀜 확인(gone)을 그대로 넘긴다. 없으면 예전과 같다.
 async function luUploadFileForMeeting(meeting,file,opts=null){const target=normalizeUploadMeeting(meeting);if(!target)throw new Error(word('사업 보고를 확인하지 못했어요.'));const fd=new FormData();try{fd.append('file',await window.KPTURuntime.copyUploadFile(file));fd.append('meeting_id',target.id);if(target.projectId)fd.append('project_id',target.projectId);const photo=isPhotoFile(file);if(photo)for(const [key,value] of Object.entries(photoUploadFields(file,target,documentCategories())))fd.append(key,value);const d=await luUploadRequest(fd,file,{job:opts?.job||null,gone:opts?.gone||null,why:luMeetingFailure});if(d?.error||!d?.document)throw new Error(d?.error||'자료 업로드 응답을 확인하지 못했어요.');if(!photo)luAiFill(d.document.id,fd,file.name);return d.document}finally{fd.delete('file')}}
-// BARGAIN ③(요청 #4399): 창 없이 담당조직 자료로 올리기(교섭 건 파일 칸) = 끌어 놓기와 같은 길(luUploadDropped: library-files 요청 + 조직 연결 + AI 채우기). 결과 {doc,linked}, 실패하면 던진다.
+// BARGAIN ③(요청 4399번): 창 없이 담당조직 자료로 올리기(교섭 건 파일 칸) = 끌어 놓기와 같은 길(luUploadDropped: library-files 요청 + 조직 연결 + AI 채우기). 결과 {doc,linked}, 실패하면 던진다.
 // 담당조직 상세의 자료 [+]·끌어다 놓기: 프로젝트 상세의 [+]처럼 이 올리기 창을 열고, 올라온 자료를 그 조직에 붙인다. 파일이 있으면 미리 골라 둔다.
 function luStartUploadForOrganization(org,files=[]){if(!normalizeUploadOrganization(org)||!luOpenUploadWindow())return false;luSetUploadOrg(org);const list=Array.from(files||[]);if(list.length)luSetSelectedFiles(list);return true}
 // 프로젝트 상세의 자료 [+]: 같은 올리기 창을 열고 그 사업영역을 미리 고른다.

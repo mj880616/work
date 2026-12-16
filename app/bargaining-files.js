@@ -1,4 +1,4 @@
-// BARGAIN ③(요청 #4399, 설계 docs/design/bargaining-cases.md 1-3·4절, 사용자 결정 ④): 교섭 건 한 건 창의 '파일' 묶음.
+// BARGAIN ③(요청 4399번, 설계 docs/design/bargaining-cases.md 1-3·4절, 사용자 결정 ④): 교섭 건 한 건 창의 '파일' 묶음.
 // - 종류 7줄(요구안 … 합의서, bargaining-model.mjs FILE_KINDS). 줄마다 붙은 파일 이름(누르면 열기) · [끊기] · 작은 [+]. PC는 그 줄에 끌어 놓기.
 // - [+] = 사업 보고·조직 자료와 같은 작은 메뉴 [기기에서 올리기]·[자료실에서 선택](report-library-pick.js).
 // - 올리기 = 업무 자료 올리기 그대로(library-upload.js uploadFileForOrganization: library-files 요청 + 담당조직 연결 + AI 채우기) →
@@ -8,6 +8,7 @@
 // - [끊기]는 연결 줄만 지운다(자료·드라이브 원본은 업무 자료에 남음, 되돌리기 있음). 자료 지우기는 업무 자료 휴지통 길로만.
 // - 저장은 모두 서버(owner RLS + 기능 'bargaining' restrictive 정책). 기기 저장 없음. 남의 작업공간 자료는 서버가 거절한다.
 import {notify} from './small-notice.js';
+import {word} from './brand/brand.mjs';
 import {emptyHtml} from './wait-state.js';
 import {fileAttrs, httpUrl} from './file-actions.js';
 import {bindDropTarget} from './meeting-compact.js';
@@ -67,13 +68,13 @@ async function makeCaseFolder({rt, workspaceId, orgId}, c) {
   const {orgFolderFor} = await import('./org-files-folder.js');
   const got = await orgFolderFor({org: {id: orgId}, rt});
   if (got.status === 'off') return null;
-  if (got.status !== 'ok') throw new Error('조직 폴더를 확인하지 못했어요.');
+  if (got.status !== 'ok') throw new Error(word('조직 폴더를 확인하지 못했어요.'));
   const name = caseFolderName(c), parentId = got.folder.id, folders = got.folders || [];
   let folder = folders.find(f => (f.parent_id || null) === parentId && !f.deleted_at && String(f.name) === name) || null;
   if (!folder) {
     folder = await createLibraryFolder((p, o) => rt.api(p, o), {workspace: workspaceId, project_id: got.folder.project_id || null, parent_id: parentId, name,
       sort_order: nextSortOrder(folderSiblings(folders, {free: true, parentId}))});
-    if (!folder?.id) throw new Error('교섭 건 폴더를 만들지 못했어요.');
+    if (!folder?.id) throw new Error(word('교섭 건 폴더를 만들지 못했어요.'));
     folders.push(folder);
   }
   await rt.api(`/rest/v1/app_bargaining_cases?id=eq.${enc(c.id)}`, {method: 'PATCH', body: {folder_id: folder.id, updated_at: new Date().toISOString()}});
@@ -132,7 +133,7 @@ export async function uploadFiles(ctx, c, kind, files) {
   if (!folder && !folderFailed && made.length) void import('./org-files-folder.js').then(m => m.fileIntoOrgFolder({docIds: made, org: {id: ctx.orgId}, rt: ctx.rt})).catch(() => {});
   if (put) announce(ctx, folder?.id || '');
   if (failed) ctx.setMsg(`${failed}개를 업로드하지 못했어요.${put ? ` ${put}개는 업로드했어요.` : ''}`, true);
-  else if (folderFailed) ctx.setMsg(`${fileKindName(kind)}에 ${put}개를 붙였어요. 교섭 건 폴더에는 넣지 못했어요.`, true);
+  else if (folderFailed) ctx.setMsg(word`${fileKindName(kind)}에 ${put}개를 붙였어요. 교섭 건 폴더에는 넣지 못했어요.`, true);
   else if (put) ctx.setMsg(''); // 올린 결과 한 줄은 업무 자료 올리기 표시(upload-progress)가 이미 알린다 — 겹쳐 알리지 않는다.
 }
 
@@ -174,7 +175,7 @@ export async function unlinkFile(ctx, c, linkId) {
       const row = await linkRow(ctx, c, f.file_kind, f.document_id);
       c.files = sortFiles([...(c.files || []).filter(x => x.document_id !== f.document_id), {...f, id: row.id}]);
       if (ctx.live()) ctx.changed();
-    }, label: '교섭 건 파일 연결 끊기'});
+    }, label: word('교섭 건 파일 연결 끊기')});
   } catch (e) {
     c.files = keep; ctx.changed();
     ctx.setMsg('연결을 끊지 못했어요. ' + errText(e), true);

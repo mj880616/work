@@ -1,4 +1,4 @@
-// BARGAIN(요청 #4399): 교섭 건 계산의 유일한 정의(DOM·네트워크 없음). docs/design/bargaining-cases.md 3절.
+// BARGAIN(요청 4399번): 교섭 건 계산의 유일한 정의(DOM·네트워크 없음). docs/design/bargaining-cases.md 3절.
 // 화면(조직 상세 '교섭' 칸·한 건 창)·뒤 단계(만료 표시·보고 표·Claude 읽기 도구)가 모두 이 모듈 하나로 계산한다.
 // 값 목록은 DB 검사(supabase/migrations/20261214100000_bargaining_cases.sql)와 같아야 한다 — tests/bargaining-model.test.mjs가 대조한다.
 
@@ -144,7 +144,7 @@ export function countsProblem(r) {
   return '';
 }
 
-// ───── 파일 칸(③ PR, 요청 #4399) ─────
+// ───── 파일 칸(③ PR, 요청 4399번) ─────
 export const fileKindName = key => label(FILE_KINDS, key);
 export const FILE_LIMIT_PER_CASE = 200;
 // 같은 종류 안 차례: 순서 값 → 붙인 때 → id.
