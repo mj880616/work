@@ -8,6 +8,7 @@
 //   summaryText(lines)                     — 날짜 옆 한 줄 '일정 2 · 통화 2 · 사진 · 원장 3'(사진은 숫자 없이). 줄이 없으면 ''.
 //   visibleLines(lines, off)               — 끈 묶음(Set·배열)을 뺀 줄.
 import {reportKindLabel} from './report-kinds.mjs';
+import {word} from './brand/brand.mjs'; // 기록+ 얼굴에서 노조 색 낱말을 바꾼다(check-girok-words)
 
 const SEOUL_MS = 9 * 60 * 60 * 1000;
 const hhmm = ms => new Date(ms + SEOUL_MS).toISOString().slice(11, 16);
@@ -29,7 +30,7 @@ function labelOf(line) {
     case 'diary': return '하루';
     case 'photo': return '사진';
     case 'ledger': return LEDGER_LABEL[line.sub] || '원장';
-    case 'org': return '조직';
+    case 'org': return word('조직');
     case 'report': return reportKindLabel(line.sub || 'meeting');
     case 'business': return '사업';
     case 'call': return '통화';
