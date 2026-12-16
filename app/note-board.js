@@ -888,7 +888,10 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     top = Math.min(top, sr.height - bh - 4);
     // 판 위에 떠 있는 줄(고른 카드·이 가지만 보는 중·찾은 주제 목록·도구 줄·미니맵)을 가리면 비껴 선다(S71-52 ② 검증 판정 2): 상자 위·아래 → 그 줄 아래·위 → 그 줄 오른쪽·왼쪽 순으로 안 겹치는 첫 자리(폰은 막대 폭이 판을 거의 다 써서 줄 아래·위로 비킨다).
     const hit = (x, y, o) => x < o.r && x + bw > o.l && y < o.b && y + bh > o.t;
-    const floats = [...box.querySelectorAll('.nb-stack > :not([hidden]), .nb-tools, .nb-mini')].map(f => f.getBoundingClientRect()).filter(f => f.width && f.height)
+    // BOARD-세로막대: 왼쪽 세로 막대 옆에 막대가 들어갈 폭이 없으면(폰) 세로 막대는 비킬 대상에서 뺀다 — 비키려다 막대가 카드 아래로 내려가
+    // 다른 카드를 덮지 않게(고른 동안만 세로 막대 일부를 덮고, 막대가 위 z-index 4).
+    const railFits = el => !el.classList.contains('nb-rail') || sr.right - el.getBoundingClientRect().right - 8 >= bw;
+    const floats = [...box.querySelectorAll('.nb-stack > :not([hidden]), .nb-tools, .nb-mini')].filter(railFits).map(f => f.getBoundingClientRect()).filter(f => f.width && f.height)
       .map(f => ({l:f.left - sr.left - 4, t:f.top - sr.top - 4, r:f.right - sr.left + 4, b:f.bottom - sr.top + 4}));
     if (floats.some(o => hit(left, top, o))) {
       const alt = r.bottom - sr.top + 4, ys = [...new Set([top, r.top - sr.top - bh - 4, alt, ...floats.flatMap(o => [o.b, o.t - bh])].map(y => Math.round(Math.max(4, Math.min(sr.height - bh - 4, y)))))];
