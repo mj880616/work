@@ -1,0 +1,690 @@
+// TGSEND PR3 (요청 #4380, 설계 docs/design/tg-send.md 2·4·5·6·8절) — 텔레그램 보내기 Edge 함수의 판단 부분.
+// 텔레그램 라이브러리(GramJS)는 telegram.ts에만 있고, 여기서는 주입받은 TgConnect만 쓴다(시험은 가짜 클라이언트로).
+//
+// 길(action, 그 밖은 404):
+//   위임 열쇠(Claude 연결)만: mcp-find(받는 사람 찾기), mcp-send(1:1 보내기)
+//   일반 로그인 열쇠(WORK ON+ 화면)만: status, login-start, login-code, login-password, disconnect
+// 순서(바꾸지 않는다):
+//   ① 열쇠 모양 → Auth 확인(위임: /auth/v1/oauth/userinfo sub 일치 / 일반: /auth/v1/user + 위임 열쇠 401)
+//   ② 같은 열쇠로 DB 확인(위임: app_mcp_write 문지기 + 받는 사람 확인·상한·줄 세우기 / 일반: app_tg_send_login_check)
+//   ③ 그 뒤에만 서버 키 함수(app_tg_send_*)와 텔레그램 연결. ①②가 거절하면 서버 키 요청·텔레그램 연결은 0건(시험으로 지킴).
+// 작업공간·사용자 값은 요청에서 받지 않는다(사용자 = Auth가 확인한 id, 작업공간 = DB가 찾기 기록·일·사용자에서 고름).
+// 세션 문자열·로그인 중 값은 AES-256-GCM 암호문으로만 DB에 둔다(열쇠 TG_SEND_SESSION_KEY는 Edge 비밀값).
+// 인증 코드·2단계 비밀번호·전화번호·세션은 응답·기록(console)·DB 기록 칸 어디에도 쓰지 않는다. 텔레그램 오류는 이름만 코드로 바꾼다.
+import { isDelegatedToken } from "../_shared/delegated-token-guard.mjs";
+
+export type TgUser = {
+  id: string;
+  accessHash: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  username?: string | null;
+  bot?: boolean;
+  deleted?: boolean;
+  self?: boolean;
+  contact?: boolean;
+};
+export interface TgClient {
+  save(): string;
+  sendCode(phone: string): Promise<string>;
+  signIn(phone: string, phoneCodeHash: string, code: string): Promise<TgUser>;
+  checkPassword(password: string): Promise<TgUser>;
+  me(): Promise<TgUser>;
+  logOut(): Promise<void>;
+  contacts(): Promise<TgUser[]>;
+  search(query: string, limit: number): Promise<TgUser[]>;
+  lastChats(users: TgUser[]): Promise<Record<string, number>>;
+  getUser(id: string, accessHash: string | null): Promise<TgUser | null>;
+  send(user: TgUser, text: string, randomId: bigint): Promise<number>;
+  close(): Promise<void>;
+}
+export type TgConnect = (session: string, creds: { apiId: number; apiHash: string }) => Promise<TgClient>;
+export type TgSendEnv = {
+  supabaseUrl: string;
+  anonKey: string;
+  serviceKey: string;
+  apiId: string;
+  apiHash: string;
+  sessionKey: string;
+};
+export type TgSendDeps = {
+  env: TgSendEnv;
+  connect: TgConnect;
+  fetch?: typeof fetch;
+  waitUntil?: (p: Promise<unknown>) => void;
+  sleep?: (ms: number) => Promise<void>;
+  random?: () => number;
+  log?: (code: string) => void;
+};
+
+// 상한(설계 5절). 하루 50통·한 번 20명·중복·바쁨은 DB가 지키고, 여기서는 간격·응답 대기·몸통만.
+export const TG_SEND_LIMITS = Object.freeze({
+  gapMs: 3000, // 사람 사이 3초 + 0~1초 흔들기
+  jitterMs: 1000,
+  answerMs: 6000, // 접수 뒤 이만큼만 기다려 끝난 사람 결과를 싣고 답한다(나머지는 뒤에서)
+  bodyBytes: 16 * 1024,
+  textChars: 4096,
+  recipients: 20,
+  candidates: 10,
+});
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TG_ID = /^[1-9][0-9]{0,15}$/;
+const USERNAME = /^[A-Za-z0-9_]{4,32}$/;
+const BEARER = /^Bearer ([A-Za-z0-9._~+/=-]{20,4096})$/;
+const HIDDEN = /[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g;
+const MCP_ACTIONS = new Set(["mcp-find", "mcp-send"]);
+const SCREEN_ACTIONS = new Set(["status", "login-start", "login-code", "login-password", "disconnect"]);
+// DB 거절 문구 → 코드(DB 오류 원문은 내지 않는다).
+const DB_CODES = [
+  "RATE_LIMITED", "DISCONNECTED", "WRITE_OFF", "TG_NOT_CONNECTED", "NOT_CONFIRMED", "DAILY_LIMIT", "BUSY", "DUPLICATE",
+  "LOGIN_LIMIT", "LOGIN_EXPIRED", "ALREADY_CONNECTED", "NOT_FOUND", "BAD_INPUT", "NOT_ALLOWED",
+];
+const STATUS_OF: Record<string, number> = {
+  RATE_LIMITED: 429, TG_NOT_CONNECTED: 409, DAILY_LIMIT: 429, LOGIN_LIMIT: 429, TG_BLOCKED: 429, BUSY: 409, DUPLICATE: 409, ALREADY_CONNECTED: 409,
+  LOGIN_EXPIRED: 409, NOT_FOUND: 404, BAD_INPUT: 400, BAD_PHONE: 400, BAD_CODE: 400, CODE_EXPIRED: 409, BAD_PASSWORD: 400,
+  UPSTREAM_UNAVAILABLE: 503, TG_NOT_READY: 503, TG_ERROR: 502,
+};
+
+// 텔레그램 오류 이름 묶음(설계 5·6절).
+const SESSION_DEAD = /^(AUTH_KEY_UNREGISTERED|AUTH_KEY_INVALID|AUTH_KEY_DUPLICATED|SESSION_REVOKED|SESSION_EXPIRED|USER_DEACTIVATED|USER_DEACTIVATED_BAN)$/;
+const FLOOD = /^(FLOOD_WAIT(_\d+)?|FLOOD_PREMIUM_WAIT(_\d+)?|PEER_FLOOD|SLOWMODE_WAIT(_\d+)?)$/;
+const PRIVACY = /^(USER_PRIVACY_RESTRICTED|USER_IS_BLOCKED|YOU_BLOCKED_USER|PRIVACY_PREMIUM_REQUIRED|USER_RESTRICTED)$/;
+const GONE = /^(INPUT_USER_DEACTIVATED|PEER_ID_INVALID|USER_ID_INVALID|USER_INVALID)$/;
+
+class Refusal extends Error {
+  status: number;
+  code: string;
+  extra: Record<string, unknown>;
+  constructor(status: number, code: string, extra: Record<string, unknown> = {}) {
+    super(code);
+    this.status = status;
+    this.code = code;
+    this.extra = extra;
+  }
+}
+
+// 텔레그램 오류에서 이름(대문자·숫자·밑줄)만 꺼낸다. 다른 글(번호·세션 등)은 버린다.
+export function tgErrorName(error: unknown): string {
+  const e = error as { errorMessage?: unknown; message?: unknown } | null;
+  const raw = String((e && (e.errorMessage ?? e.message)) || "").trim().toUpperCase();
+  const first = raw.split(/[\s:(]/)[0] || "";
+  return /^[A-Z][A-Z0-9_]{0,63}$/.test(first) ? first : "ERROR";
+}
+function waitSeconds(error: unknown, name: string): number | null {
+  const s = Number((error as { seconds?: unknown } | null)?.seconds);
+  if (Number.isFinite(s) && s >= 0) return Math.min(Math.round(s), 86400);
+  const m = /_(\d{1,6})$/.exec(name);
+  return m ? Number(m[1]) : null;
+}
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+  });
+// error 칸은 화면 공용 요청기(runtime-client serverCode)가 읽는 자리, retry_after는 기다릴 초(있을 때만).
+const refuse = (r: Refusal) =>
+  json({ ok: false, code: r.code, error: r.code, ...r.extra, ...(typeof r.extra.wait_seconds === "number" ? { retry_after: r.extra.wait_seconds } : {}) }, r.status);
+
+function claimsOf(token: string): Record<string, unknown> | null {
+  try {
+    const part = token.split(".")[1] || "";
+    const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
+    const bin = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
+    const value = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+    return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+async function readCapped(req: Request, max: number): Promise<string | null> {
+  const length = Number(req.headers.get("Content-Length") || 0);
+  if (length > max) return null;
+  const reader = req.body?.getReader();
+  if (!reader) return "";
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const chunk = await reader.read();
+    if (chunk.done) break;
+    size += chunk.value.length;
+    if (size > max) {
+      try { await reader.cancel(); } catch { /* 이미 끊김 */ }
+      return null;
+    }
+    parts.push(chunk.value);
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) { all.set(p, at); at += p.length; }
+  return new TextDecoder().decode(all);
+}
+
+// ---- 세션 암호문(AES-256-GCM). 덧붙임 자료는 용도(세션/로그인 중)만: 화면 길은 작업공간 id를 모르고(DB가 주지 않음),
+//      Claude 길은 사용자 id를 모르므로 둘이 함께 아는 값이 용도뿐이다(설계 4.1 차이, PR 본문에 적음). 열쇠는 DB 밖(Edge 비밀값).
+const b64u = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = (text: string): Uint8Array<ArrayBuffer> => {
+  const b64 = text.replace(/-/g, "+").replace(/_/g, "/");
+  const bin = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
+  const out = new Uint8Array(new ArrayBuffer(bin.length));
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+};
+type Purpose = "session" | "pending";
+const aad = (purpose: Purpose) => new TextEncoder().encode(`workonplus:tg-send:${purpose}:v1`);
+
+export async function sessionKeyOf(raw: string): Promise<CryptoKey | null> {
+  const text = String(raw || "").trim();
+  let bytes: Uint8Array<ArrayBuffer> | null = null;
+  if (/^[0-9a-fA-F]{64}$/.test(text)) {
+    bytes = new Uint8Array(new ArrayBuffer(32));
+    for (let i = 0; i < 32; i++) bytes[i] = parseInt(text.slice(i * 2, i * 2 + 2), 16);
+  }
+  else if (/^[A-Za-z0-9+/_-]{43}={0,1}$/.test(text)) {
+    try { bytes = unb64u(text.replace(/=+$/, "")); } catch { bytes = null; }
+  }
+  if (!bytes || bytes.length !== 32) return null;
+  return await crypto.subtle.importKey("raw", bytes, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+export async function seal(key: CryptoKey, purpose: Purpose, plain: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad(purpose) }, key, new TextEncoder().encode(plain)));
+  return `v1.${b64u(iv)}.${b64u(ct)}`;
+}
+export async function unseal(key: CryptoKey, purpose: Purpose, text: unknown): Promise<string | null> {
+  const m = /^v1\.([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{22,})$/.exec(String(text || ""));
+  if (!m) return null;
+  try {
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64u(m[1]), additionalData: aad(purpose) }, key, unb64u(m[2]));
+    return new TextDecoder().decode(plain);
+  } catch {
+    return null;
+  }
+}
+
+// ---- 사람 칸 다듬기(텔레그램 사용자가 정한 글: 보이지 않는 글자 지움, DB 검사 모양에 맞춤).
+const clean = (v: unknown, max: number) => (typeof v === "string" ? [...v.replace(HIDDEN, "").replace(/\s+/g, " ").trim()].slice(0, max).join("") : "");
+export function personName(u: TgUser): string {
+  const name = clean([u.firstName, u.lastName].filter(Boolean).join(" "), 128);
+  if (name) return name;
+  const un = usernameOf(u);
+  return un ? `@${un}` : "(이름 없음)";
+}
+const usernameOf = (u: TgUser) => (typeof u.username === "string" && USERNAME.test(u.username) ? u.username : null);
+const seoulDay = (unix: number) => new Date(unix * 1000 + 9 * 3600 * 1000).toISOString().slice(0, 10);
+
+// 찾기: 연락처(글자 포함) + 개인 찾기 결과(my_results — 전체 공개 찾기 결과는 어댑터가 이미 버림)에서 사람만, 연락처 먼저, 10명까지.
+export function pickCandidates(query: string, contacts: TgUser[], found: TgUser[]): TgUser[] {
+  const q = query.toLowerCase().replace(/^@/, "");
+  const hit = (u: TgUser) =>
+    personName(u).toLowerCase().includes(q) || (usernameOf(u) || "").toLowerCase().includes(q);
+  const out: TgUser[] = [];
+  const seen = new Set<string>();
+  for (const u of [...contacts.filter(hit), ...found]) {
+    if (!u || !TG_ID.test(String(u.id)) || u.bot || u.deleted || seen.has(u.id)) continue;
+    seen.add(u.id);
+    out.push(u);
+    if (out.length >= TG_SEND_LIMITS.candidates) break;
+  }
+  return out;
+}
+
+export function createTgSendHandler(deps: TgSendDeps) {
+  const env = deps.env;
+  const request = deps.fetch ?? globalThis.fetch;
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const random = deps.random ?? Math.random;
+  const log = deps.log ?? ((code: string) => console.error(code));
+  const waitUntil = deps.waitUntil ?? ((p: Promise<unknown>) => { p.catch(() => {}); });
+  const creds = () => ({ apiId: Number(env.apiId), apiHash: String(env.apiHash || "") });
+  const ready = () =>
+    Boolean(env.serviceKey && /^[1-9][0-9]{0,11}$/.test(String(env.apiId || "")) && /^[0-9a-f]{32}$/i.test(String(env.apiHash || "")) && env.sessionKey);
+
+  // 같은 열쇠(사용자)로 DB 함수 하나.
+  async function userRpc(token: string, fn: string, args: unknown) {
+    let res: Response;
+    try {
+      res = await request(`${env.supabaseUrl}/rest/v1/rpc/${fn}`, {
+        method: "POST", redirect: "error",
+        headers: { apikey: env.anonKey, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(args),
+      });
+    } catch {
+      throw new Refusal(503, "UPSTREAM_UNAVAILABLE");
+    }
+    const body = await res.json().catch(() => null);
+    if (!res.ok) throw dbRefusal(res.status, body);
+    return body;
+  }
+  // 서버 키 함수 하나(①② 뒤에만 부른다).
+  async function svc(fn: string, args: Record<string, unknown>) {
+    let res: Response;
+    try {
+      res = await request(`${env.supabaseUrl}/rest/v1/rpc/${fn}`, {
+        method: "POST", redirect: "error",
+        headers: { apikey: env.serviceKey, Authorization: `Bearer ${env.serviceKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify(args),
+      });
+    } catch {
+      throw new Refusal(503, "UPSTREAM_UNAVAILABLE");
+    }
+    const body = await res.json().catch(() => null);
+    if (!res.ok) throw dbRefusal(res.status, body);
+    return body;
+  }
+  function dbRefusal(status: number, body: unknown): Refusal {
+    const message = String((body as { message?: unknown } | null)?.message || "");
+    const code = DB_CODES.find((c) => message.includes(c)) ||
+      (status === 401 || status === 403 ? "NOT_ALLOWED" : "UPSTREAM_UNAVAILABLE");
+    return new Refusal(STATUS_OF[code] ?? 403, code);
+  }
+
+  async function verifyDelegated(token: string): Promise<string> {
+    if (!isDelegatedToken(token)) throw new Refusal(401, "NOT_ALLOWED");
+    const claims = claimsOf(token);
+    const sub = claims && typeof claims.sub === "string" && UUID.test(claims.sub) ? claims.sub : "";
+    if (!sub) throw new Refusal(401, "NOT_ALLOWED");
+    let info: { sub?: unknown } | null = null;
+    try {
+      const res = await request(`${env.supabaseUrl}/auth/v1/oauth/userinfo`, {
+        headers: { apikey: env.anonKey, Authorization: `Bearer ${token}` }, redirect: "error",
+      });
+      if (res.status >= 500) throw new Refusal(503, "UPSTREAM_UNAVAILABLE");
+      info = res.ok ? await res.json().catch(() => null) : null;
+    } catch (e) {
+      if (e instanceof Refusal) throw e;
+      throw new Refusal(503, "UPSTREAM_UNAVAILABLE");
+    }
+    if (!info || info.sub !== sub) throw new Refusal(401, "NOT_ALLOWED");
+    return sub;
+  }
+
+  async function verifyLogin(token: string): Promise<string> {
+    let user: { id?: unknown } | null = null;
+    try {
+      const res = await request(`${env.supabaseUrl}/auth/v1/user`, {
+        headers: { apikey: env.anonKey, Authorization: `Bearer ${token}` }, redirect: "error",
+      });
+      if (res.status >= 500) throw new Refusal(503, "UPSTREAM_UNAVAILABLE");
+      user = res.ok ? await res.json().catch(() => null) : null;
+    } catch (e) {
+      if (e instanceof Refusal) throw e;
+      throw new Refusal(503, "UPSTREAM_UNAVAILABLE");
+    }
+    if (!user || typeof user.id !== "string" || !UUID.test(user.id)) throw new Refusal(401, "NOT_ALLOWED");
+    // 위임 열쇠(Claude)는 화면 길을 쓰지 못한다(설계 8절, 공통 L3 검사).
+    if (isDelegatedToken(token)) throw new Refusal(401, "NOT_ALLOWED");
+    const check = await userRpc(token, "app_tg_send_login_check", {});
+    if (!check || check.allowed !== true) throw new Refusal(403, "NOT_ALLOWED");
+    return user.id;
+  }
+
+  async function keyOrFail() {
+    const key = await sessionKeyOf(env.sessionKey);
+    if (!key) throw new Refusal(503, "TG_NOT_READY");
+    return key;
+  }
+  async function connectWith(session: string) {
+    try {
+      return await deps.connect(session, creds());
+    } catch (e) {
+      const name = tgErrorName(e);
+      log(`tg_connect_${name}`);
+      throw new Refusal(502, "TG_ERROR", { detail: name });
+    }
+  }
+  const tgRefusal = (e: unknown) => {
+    if (e instanceof Refusal) return e;
+    const name = tgErrorName(e);
+    if (FLOOD.test(name)) return new Refusal(429, "TG_BLOCKED", { wait_seconds: waitSeconds(e, name) });
+    if (SESSION_DEAD.test(name)) return new Refusal(409, "TG_NOT_CONNECTED");
+    return new Refusal(502, "TG_ERROR", { detail: name });
+  };
+  const close = async (client: TgClient | null) => {
+    if (!client) return;
+    try { await client.close(); } catch { /* 이미 끊김 */ }
+  };
+
+  // ---------------------------------------------------------------- Claude 길: 받는 사람 찾기 ----
+  async function mcpFind(token: string, args: Record<string, unknown>) {
+    const keys = Object.keys(args);
+    const query = clean(args.query, 64);
+    if (keys.length !== 1 || keys[0] !== "query" || typeof args.query !== "string" || !query || /[\u0000-\u001f\u007f]/.test(args.query)) {
+      throw new Refusal(400, "BAD_INPUT");
+    }
+    if (!ready()) throw new Refusal(503, "TG_NOT_READY");
+    const db = await userRpc(token, "app_mcp_write", { p_tool: "web2_tg_recipients_find", p_args: { query } });
+    const findId = String(db?.result?.find_id || "");
+    if (!UUID.test(findId)) throw new Refusal(503, "UPSTREAM_UNAVAILABLE");
+    // 여기서부터 서버 키·텔레그램.
+    const opened = await svc("app_tg_send_find_open", { p_find_id: findId });
+    const ws = String(opened?.workspace_id || "");
+    const key = await keyOrFail();
+    const session = await unseal(key, "session", opened?.session_ct);
+    if (!UUID.test(ws)) throw new Refusal(503, "UPSTREAM_UNAVAILABLE");
+    if (!session) {
+      await svc("app_tg_send_session_lost", { p_workspace: ws }).catch(() => null);
+      throw new Refusal(409, "TG_NOT_CONNECTED");
+    }
+    let client: TgClient | null = null;
+    try {
+      client = await connectWith(session);
+      let people: TgUser[];
+      if (query === "나") {
+        const me = await client.me();
+        people = me && TG_ID.test(String(me.id)) ? [{ ...me, self: true }] : [];
+      } else {
+        const [contacts, found] = await Promise.all([client.contacts(), client.search(query, TG_SEND_LIMITS.candidates)]);
+        people = pickCandidates(query, contacts, found);
+      }
+      const last = people.length ? await client.lastChats(people).catch(() => ({} as Record<string, number>)) : {};
+      const rows = people.map((u) => ({
+        user_id: String(u.id),
+        access_hash: u.accessHash && /^-?[0-9]{1,19}$/.test(u.accessHash) ? u.accessHash : null,
+        name: personName(u),
+        username: usernameOf(u),
+        last_chat_on: Number.isFinite(last[u.id]) && last[u.id] > 0 ? seoulDay(last[u.id]) : null,
+        is_contact: Boolean(u.contact),
+      }));
+      await svc("app_tg_send_candidates_put", { p_find_id: findId, p_rows: rows });
+      return {
+        ok: true, kind: "tg_send", action: "find",
+        candidates: rows.map((r, i) => ({
+          user_id: r.user_id, name: r.name, username: r.username, last_chat_on: r.last_chat_on, is_contact: r.is_contact,
+          ...(people[i].self ? { self: true } : {}),
+        })),
+      };
+    } catch (e) {
+      const r = tgRefusal(e);
+      if (r.code === "TG_NOT_CONNECTED") await svc("app_tg_send_session_lost", { p_workspace: ws }).catch(() => null);
+      throw r;
+    } finally {
+      await close(client);
+    }
+  }
+
+  // ---------------------------------------------------------------- Claude 길: 보내기 ----
+  type Item = { item_id: string; user_id: string; name: string; access_hash: string | null };
+  type Shown = { user_id: string; name: string; username: string | null; status: string; reason: string | null };
+
+  async function mcpSend(token: string, args: Record<string, unknown>) {
+    const keys = Object.keys(args).sort();
+    const text = args.text, list = args.recipients;
+    if (keys.join(",") !== "recipients,text" || typeof text !== "string" || !text.trim() || [...text].length > TG_SEND_LIMITS.textChars ||
+        /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text) || !Array.isArray(list) || list.length < 1 ||
+        list.length > TG_SEND_LIMITS.recipients || list.some((v) => typeof v !== "string" || !TG_ID.test(v)) || new Set(list).size !== list.length) {
+      throw new Refusal(400, "BAD_INPUT");
+    }
+    if (!ready()) throw new Refusal(503, "TG_NOT_READY");
+    // ② 받는 사람 확인(찾은 지 60분 안의 후보만)·상한·중복·줄 세우기는 DB가 한 번에.
+    const db = await userRpc(token, "app_mcp_write", { p_tool: "web2_tg_send", p_args: { text, recipients: list } });
+    const job = String(db?.result?.job_id || "");
+    const queued = Array.isArray(db?.result?.recipients) ? db.result.recipients : [];
+    if (!UUID.test(job)) throw new Refusal(503, "UPSTREAM_UNAVAILABLE");
+    const shown: Shown[] = queued.map((r: Record<string, unknown>) => ({
+      user_id: String(r.user_id), name: String(r.name || ""), username: typeof r.username === "string" ? r.username : null,
+      status: String(r.status || "sending"), reason: typeof r.reason === "string" ? r.reason : null,
+    }));
+    // ③ 서버 키로 일을 잡는다(2분 안·줄 선 것만). 허용·연결이 없으면 DB가 멈춘 일로 끝낸다.
+    const claim = await svc("app_tg_send_claim", { p_job: job });
+    if (!claim || claim.ok !== true) {
+      for (const s of shown) if (s.status === "sending") { s.status = "skipped"; s.reason = "TG_NOT_CONNECTED"; }
+      throw new Refusal(409, String(claim?.reason) === "NOT_ALLOWED" ? "NOT_ALLOWED" : "TG_NOT_CONNECTED");
+    }
+    const items: Item[] = Array.isArray(claim.items) ? claim.items : [];
+    let finished = false;
+    const run = sendJob(job, String(claim.workspace_id || ""), String(claim.text || ""), claim.session_ct, items, shown)
+      .catch(() => log("tg_send_job_failed"))
+      .finally(() => { finished = true; });
+    waitUntil(run);
+    await Promise.race([run, sleep(TG_SEND_LIMITS.answerMs)]);
+    return { ok: true, kind: "tg_send", action: "send", job_id: job, done: finished, recipients: shown.map((s) => ({ ...s })) };
+  }
+
+  async function sendJob(job: string, ws: string, text: string, sessionCt: unknown, items: Item[], shown: Shown[]) {
+    const mark = (userId: string, status: string, reason: string | null) => {
+      const s = shown.find((x) => x.user_id === userId);
+      if (s) { s.status = status; s.reason = reason; }
+    };
+    const stop = async (reason: string) => {
+      await svc("app_tg_send_finish", { p_job: job, p_status: "stopped", p_reason: reason }).catch(() => log("tg_send_finish_failed"));
+      const left = reason === "TG_NOT_CONNECTED" || reason === "INTERRUPTED" ? reason : "STOPPED";
+      for (const s of shown) if (s.status === "sending") { s.status = "skipped"; s.reason = left; }
+    };
+    const key = await sessionKeyOf(env.sessionKey);
+    const session = key ? await unseal(key, "session", sessionCt) : null;
+    if (!session) {
+      if (key) await svc("app_tg_send_session_lost", { p_workspace: ws }).catch(() => null);
+      await stop("TG_NOT_CONNECTED");
+      return;
+    }
+    let client: TgClient | null = null;
+    try {
+      try {
+        client = await deps.connect(session, creds());
+      } catch (e) {
+        const name = tgErrorName(e);
+        log(`tg_connect_${name}`);
+        if (SESSION_DEAD.test(name)) {
+          await svc("app_tg_send_session_lost", { p_workspace: ws }).catch(() => null);
+          await stop("TG_NOT_CONNECTED");
+        } else await stop("ERROR");
+        return;
+      }
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        if (i > 0) await sleep(TG_SEND_LIMITS.gapMs + Math.floor(random() * TG_SEND_LIMITS.jitterMs));
+        let status = "failed", reason: string | null = null, detail: string | null = null, messageId: number | null = null;
+        try {
+          // 보내기 직전 텔레그램에서 다시 확인: 같은 id·지운 계정 아님·봇 아님.
+          const user = await client.getUser(item.user_id, item.access_hash);
+          if (!user || user.deleted) reason = "GONE";
+          else if (String(user.id) !== item.user_id) reason = "CHANGED";
+          else if (user.bot) { reason = "ERROR"; detail = "USER_IS_BOT"; }
+          else {
+            messageId = await client.send(user, text, randomId());
+            status = "sent";
+          }
+        } catch (e) {
+          const name = tgErrorName(e);
+          if (SESSION_DEAD.test(name)) {
+            await svc("app_tg_send_session_lost", { p_workspace: ws }).catch(() => null);
+            await stop("TG_NOT_CONNECTED");
+            return;
+          }
+          if (FLOOD.test(name)) {
+            await svc("app_tg_send_item_done", { p_item: item.item_id, p_status: "failed", p_reason: "TG_BLOCKED", p_detail: name, p_message_id: null });
+            mark(item.user_id, "failed", "TG_BLOCKED");
+            await stop("TG_BLOCKED");
+            return;
+          }
+          reason = PRIVACY.test(name) ? "PRIVACY" : GONE.test(name) ? "GONE" : "ERROR";
+          detail = name;
+        }
+        await svc("app_tg_send_item_done", {
+          p_item: item.item_id, p_status: status, p_reason: status === "sent" ? null : reason,
+          p_detail: status === "sent" ? null : detail, p_message_id: status === "sent" ? Math.max(0, Number(messageId) || 0) : null,
+        });
+        mark(item.user_id, status, status === "sent" ? null : reason);
+      }
+      await svc("app_tg_send_finish", { p_job: job, p_status: "done", p_reason: null });
+    } catch {
+      // 기록 실패 등: 남은 사람은 보내지 않고 멈춘다(자동 다시 보내기 없음).
+      log("tg_send_record_failed");
+      await stop("ERROR");
+    } finally {
+      await close(client);
+    }
+  }
+  const randomId = () => {
+    const b = crypto.getRandomValues(new Uint8Array(8));
+    let v = 0n;
+    for (const x of b) v = (v << 8n) | BigInt(x);
+    return BigInt.asIntN(64, v);
+  };
+
+  // ---------------------------------------------------------------- 화면 길: 연결·끊기 ----
+  async function status(userId: string) {
+    const s = await svc("app_tg_send_session_get", { p_user: userId });
+    if (!s || s.allowed !== true) throw new Refusal(403, "NOT_ALLOWED");
+    return {
+      ok: true, status: String(s.status || "off"), display_name: typeof s.display_name === "string" ? s.display_name : null,
+      connected_at: typeof s.connected_at === "string" ? s.connected_at : null, ready: ready(),
+    };
+  }
+  async function finishConnect(userId: string, client: TgClient, me: TgUser, key: CryptoKey) {
+    if (!me || !TG_ID.test(String(me.id))) throw new Refusal(502, "TG_ERROR", { detail: "NO_USER" });
+    const ct = await seal(key, "session", client.save());
+    const name = personName(me);
+    const saved = await svc("app_tg_send_connect", { p_user: userId, p_session_ct: ct, p_tg_user_id: String(me.id), p_display_name: name });
+    return { ok: true, status: "connected", display_name: name, connected_at: saved?.connected_at ?? null };
+  }
+  async function loginStart(userId: string, args: Record<string, unknown>) {
+    const raw = typeof args.phone === "string" ? args.phone.replace(/[\s()-]/g, "") : "";
+    if (Object.keys(args).join(",") !== "phone" || !/^\+?[1-9][0-9]{6,14}$/.test(raw)) throw new Refusal(400, "BAD_PHONE");
+    const phone = raw.startsWith("+") ? raw : `+${raw}`;
+    if (!ready()) throw new Refusal(503, "TG_NOT_READY");
+    const key = await keyOrFail();
+    await svc("app_tg_send_login_start", { p_user: userId });
+    let client: TgClient | null = null;
+    try {
+      client = await connectWith("");
+      const hash = await client.sendCode(phone);
+      const pending = await seal(key, "pending", JSON.stringify({ s: client.save(), p: phone, h: String(hash || "") }));
+      await svc("app_tg_send_login_pending", { p_user: userId, p_status: "pending_code", p_pending_ct: pending });
+      return { ok: true, status: "pending_code" };
+    } catch (e) {
+      throw loginRefusal(e);
+    } finally {
+      await close(client);
+    }
+  }
+  async function pendingOf(userId: string, want: string, key: CryptoKey) {
+    const s = await svc("app_tg_send_session_get", { p_user: userId });
+    if (!s || s.allowed !== true) throw new Refusal(403, "NOT_ALLOWED");
+    if (s.status !== want) throw new Refusal(409, "LOGIN_EXPIRED");
+    const plain = await unseal(key, "pending", s.pending_ct);
+    let p: { s?: unknown; p?: unknown; h?: unknown } | null = null;
+    try { p = plain ? JSON.parse(plain) : null; } catch { p = null; }
+    if (!p || typeof p.s !== "string" || typeof p.p !== "string" || typeof p.h !== "string") throw new Refusal(409, "LOGIN_EXPIRED");
+    return { session: p.s, phone: p.p, hash: p.h };
+  }
+  async function loginCode(userId: string, args: Record<string, unknown>) {
+    const code = typeof args.code === "string" ? args.code.replace(/\s/g, "") : "";
+    if (Object.keys(args).join(",") !== "code" || !/^[0-9]{4,8}$/.test(code)) throw new Refusal(400, "BAD_CODE");
+    if (!ready()) throw new Refusal(503, "TG_NOT_READY");
+    const key = await keyOrFail();
+    const p = await pendingOf(userId, "pending_code", key);
+    let client: TgClient | null = null;
+    try {
+      client = await connectWith(p.session);
+      try {
+        const me = await client.signIn(p.phone, p.hash, code);
+        return await finishConnect(userId, client, me, key);
+      } catch (e) {
+        if (tgErrorName(e) !== "SESSION_PASSWORD_NEEDED") throw e;
+        const pending = await seal(key, "pending", JSON.stringify({ s: client.save(), p: p.phone, h: p.hash }));
+        await svc("app_tg_send_login_pending", { p_user: userId, p_status: "pending_password", p_pending_ct: pending });
+        return { ok: true, status: "pending_password" };
+      }
+    } catch (e) {
+      throw loginRefusal(e);
+    } finally {
+      await close(client);
+    }
+  }
+  async function loginPassword(userId: string, args: Record<string, unknown>) {
+    const password = args.password;
+    if (Object.keys(args).join(",") !== "password" || typeof password !== "string" || !password || password.length > 256) {
+      throw new Refusal(400, "BAD_PASSWORD");
+    }
+    if (!ready()) throw new Refusal(503, "TG_NOT_READY");
+    const key = await keyOrFail();
+    const p = await pendingOf(userId, "pending_password", key);
+    let client: TgClient | null = null;
+    try {
+      client = await connectWith(p.session);
+      const me = await client.checkPassword(password);
+      return await finishConnect(userId, client, me, key);
+    } catch (e) {
+      throw loginRefusal(e);
+    } finally {
+      await close(client);
+    }
+  }
+  async function disconnect(userId: string) {
+    const s = await svc("app_tg_send_session_get", { p_user: userId });
+    if (!s || s.allowed !== true) throw new Refusal(403, "NOT_ALLOWED");
+    // 텔레그램 쪽 세션도 끊는다('기기' 목록에서 'WORK ON+ 서버'가 사라짐). 실패해도 우리 쪽은 끊는다.
+    if (s.status === "connected" && ready()) {
+      const key = await sessionKeyOf(env.sessionKey);
+      const session = key ? await unseal(key, "session", s.session_ct) : null;
+      if (session) {
+        let client: TgClient | null = null;
+        try {
+          client = await deps.connect(session, creds());
+          await client.logOut();
+        } catch (e) {
+          log(`tg_logout_${tgErrorName(e)}`);
+        } finally {
+          await close(client);
+        }
+      }
+    }
+    await svc("app_tg_send_disconnect", { p_user: userId });
+    return { ok: true, status: "off" };
+  }
+  function loginRefusal(e: unknown): Refusal {
+    if (e instanceof Refusal) return e;
+    const name = tgErrorName(e);
+    if (FLOOD.test(name)) return new Refusal(429, "TG_BLOCKED", { wait_seconds: waitSeconds(e, name) });
+    if (/^PHONE_NUMBER_(INVALID|UNOCCUPIED)$/.test(name)) return new Refusal(400, "BAD_PHONE");
+    if (/^PHONE_CODE_(INVALID|EMPTY)$/.test(name)) return new Refusal(400, "BAD_CODE");
+    if (name === "PHONE_CODE_EXPIRED") return new Refusal(409, "CODE_EXPIRED");
+    if (name === "PASSWORD_HASH_INVALID") return new Refusal(400, "BAD_PASSWORD");
+    log(`tg_login_${name}`);
+    return new Refusal(502, "TG_ERROR", { detail: name });
+  }
+
+  return async (req: Request): Promise<Response> => {
+    if (req.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: { "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info" },
+      });
+    }
+    const action = new URL(req.url).searchParams.get("action") || "";
+    const mcp = MCP_ACTIONS.has(action);
+    if (!mcp && !SCREEN_ACTIONS.has(action)) return json({ ok: false, code: "NOT_FOUND" }, 404);
+    if (req.method !== "POST") return json({ ok: false, code: "BAD_INPUT" }, 405);
+    try {
+      if (!env.supabaseUrl || !env.anonKey) throw new Refusal(503, "UPSTREAM_UNAVAILABLE");
+      const match = BEARER.exec(req.headers.get("Authorization") || "");
+      if (!match) throw new Refusal(401, "NOT_ALLOWED");
+      const token = match[1];
+      // ① 열쇠 확인(몸통은 그 뒤에만 읽는다).
+      const userId = mcp ? await verifyDelegated(token) : await verifyLogin(token);
+      const text = await readCapped(req, TG_SEND_LIMITS.bodyBytes).catch(() => null);
+      if (text === null) throw new Refusal(413, "BAD_INPUT");
+      let args: unknown = {};
+      if (text.trim()) {
+        try { args = JSON.parse(text); } catch { throw new Refusal(400, "BAD_INPUT"); }
+      }
+      if (!args || typeof args !== "object" || Array.isArray(args)) throw new Refusal(400, "BAD_INPUT");
+      const a = args as Record<string, unknown>;
+      if (action === "mcp-find") return json({ ok: true, result: await mcpFind(token, a) });
+      if (action === "mcp-send") return json({ ok: true, result: await mcpSend(token, a) });
+      if (action === "status") return json(await status(userId));
+      if (action === "login-start") return json(await loginStart(userId, a));
+      if (action === "login-code") return json(await loginCode(userId, a));
+      if (action === "login-password") return json(await loginPassword(userId, a));
+      return json(await disconnect(userId));
+    } catch (e) {
+      const r = e instanceof Refusal ? e : new Refusal(500, "UPSTREAM_UNAVAILABLE");
+      if (!(e instanceof Refusal)) log("tg_send_internal");
+      return refuse(r);
+    }
+  };
+}
