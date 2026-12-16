@@ -105,7 +105,7 @@ function renderTeam(){const box=document.querySelector('#soOrganizationList');if
  // DESK-전체현황표: 담당조직 맨 위 소탭 [목록|전체 표]. 전체 표(org-overview.js)는 같은 내 담당조직 목록을 받아 묶음별 표로 그린다.
  if(mine.length||document.querySelector('#soTeamTabs'))import('./org-overview.js').then(m=>m.syncOverview({orgs:mine,workspaceId:soWorkspace,rt})).catch(err=>console.error('org overview',err))}
 // ORG-쟁의단계: 목록 줄 꼬리표(모든 조직의 지금 단계, 색 = 투쟁 중·끝남·평시 — ORG-단계꼬리표전부)와 ⋯ 메뉴 [쟁의 단계 관리]. 판정은 org-dispute-stage-model.mjs 한 곳, 읽기·쓰기는 org-dispute-stage.js.
-let stageMod=null,stageMenu=null,expiryMap=null,expiryText=null; // BARGAIN ④: 단협 만료 꼬리표(기능 bargaining 켠 작업공간만) — 쟁의 단계 꼬리표와 같은 때 같은 그리기로
+let stageMod=null,stageMenu=null,expiryMap=null,expiryText=null,bargainOn=false; // BARGAIN ④: 단협 만료 꼬리표(기능 bargaining 켠 작업공간만) — 쟁의 단계 꼬리표와 같은 때 같은 그리기로
 async function stageModules(){if(!stageMod){const [data,model,ui]=await Promise.all([import('./org-dispute-stage.js'),import('./org-dispute-stage-model.mjs'),import('./org-dispute-stage-ui.js')]);stageMod={...data,...model,...ui}}return stageMod}
 function paintStageTags(){
  document.querySelectorAll('#soOrganizationList :is(.so-stage-tag,.so-expiry-tag)').forEach(el=>el.remove());document.querySelectorAll('#soOrganizationList :is(.has-stage,.has-expiry)').forEach(el=>el.classList.remove('has-stage','has-expiry'));
@@ -118,7 +118,7 @@ function paintStageTags(){
  if(expiryMap&&expiryText)document.querySelectorAll('#soOrganizationList [data-so-org]').forEach(row=>{const e=expiryMap.get(row.dataset.soOrg),main=row.querySelector('.kptu-list-row-main');if(!e||e.kind!=='soon'||!main)return;
   const span=document.createElement('span');span.className='so-expiry-tag';span.dataset.soExpiry=e.day;span.textContent=expiryText(e);main.querySelector('.kptu-list-chevron')?.before(span);main.classList.add('has-expiry')});
 }
-async function refreshStages(){if(!soWorkspace)return;const ws=soWorkspace;try{await stageModules();const [,exp]=await Promise.all([stageMod.loadDisputeState({rt,workspaceId:ws}),import('./bargaining-cases.js').then(m=>m.readExpiries({rt,workspaceId:ws}).then(map=>{expiryText=m.expiryText;return map})).catch(()=>null)]);if(ws!==soWorkspace)return;expiryMap=exp;paintStageTags()}catch(err){console.error('dispute stages',err)}}
+async function refreshStages(){if(!soWorkspace)return;const ws=soWorkspace;try{await stageModules();const [,exp]=await Promise.all([stageMod.loadDisputeState({rt,workspaceId:ws}),import('./bargaining-cases.js').then(m=>m.readExpiries({rt,workspaceId:ws}).then(r=>{expiryText=m.expiryText;return r})).catch(()=>null)]);if(ws!==soWorkspace)return;expiryMap=exp?.map||null;bargainOn=!!exp?.on;paintStageTags()}catch(err){console.error('dispute stages',err)}}
 // UI-PC손맛묶음 ⑦(2026-11-11 명진 결정 B안): PC에서 선택하지 않은 조직 줄을 우클릭하면 같은 화면 메뉴 맨 위에 [열기] 한 줄이 더 붙는다
 // ([열기] ─ [쟁의 단계 관리]). [열기] = 그 줄을 왼쪽 누름과 같은 길로 눌러 오른쪽 상세를 그 조직으로. 메뉴를 띄우는 길은 공용 우클릭(context-menu.js openAt)
 // 그대로이고, 어느 줄에서 열었는지만 이 화면이 기억한다(⋯를 그냥 누르면 [열기] 없이 지금 메뉴).
@@ -137,7 +137,7 @@ const SEP='<hr class="so-menu-sep" role="separator">';
 const joinParts=parts=>parts.filter(Boolean).join(SEP);
 function screenMenuHtml(){return joinParts([
  (isAdmin()?soMenuItem('data-so-add-org',word('새 담당조직')):'')+soMenuItem('data-so-add-group',OW.newSection),
- soMenuItem('data-so-settings aria-haspopup="dialog"',ORG_SETTINGS_ITEM),
+ soMenuItem('data-so-settings aria-haspopup="dialog"',ORG_SETTINGS_ITEM)+(bargainOn?soMenuItem('data-so-bargain-report aria-haspopup="dialog"',word('교섭 현황 표')):''), // BARGAIN ⑥: 기능 bargaining 켠 작업공간만 — 메뉴 줄 자체가 없다
  (!isAdmin()||!pickableIds().length?'':soMenuItem('data-so-pick-start',OW.pick))+trashItem()])}
 // S71-35: '담당 조직에서 제외'/'담당 조직으로 추가'는 이름을 [보관]/[꺼내기]로 맞췄다(용어 기준표 '보관', 같은 값 org_order.hidden·같은 함수).
 const isArchived=o=>!!o&&!!window.KPTUOrganizationOrder?.PICKER_EXCLUDED?.includes(o.name);
@@ -196,6 +196,9 @@ async function installStageMenu(trigger,org=null,from=org?'ctx':'screen'){
    if(button.matches('[data-so-pick-start]')){void startPick().catch(err=>console.error('org pick',err));return}
    if(button.matches('[data-so-trash]')){const at=active.trigger;import('./org-record-trash.js').then(m=>m.openOrgRecordTrash({trigger:at,rt})).catch(()=>notify('휴지통을 불러오지 못했어요.',{error:true}));return}
    if(button.matches('[data-so-settings]')){void openOrgSettings(active.trigger);return}
+   if(button.matches('[data-so-bargain-report]')){const at=active.trigger,ids=[...document.querySelectorAll('#soOrganizationList [data-so-org]')].map(r=>r.dataset.soOrg),names=new Map(soOrganizations.map(o=>[o.id,o.name]));
+    const orgs=[...new Set(ids)].filter(id=>names.has(id)).map(id=>({id,name:names.get(id)})).concat(soOrganizations.filter(o=>!ids.includes(o.id)).map(o=>({id:o.id,name:o.name})).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ko')));
+    import('./bargaining-report.js').then(m=>m.openReport({rt,workspaceId:soWorkspace,orgs,trigger:at})).catch(()=>notify(word('교섭 현황 표를 불러오지 못했어요.'),{error:true}));return}
    if(button.matches('[data-so-add-group]')){openGroupEdit(null,active.trigger);return}
    if(button.matches('[data-so-add-org]')){openEdit(null,{trigger:active.trigger});return}
    // ORG-기록자료폴더(명진 11/24): 모으는 폴더 바꾸기 — org-files-folder.js([설정…] 창 줄). 지난 자료 모으기는 처음 정할 때 저절로(S70-29, 메뉴 줄 지움).

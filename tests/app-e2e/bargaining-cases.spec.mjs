@@ -328,3 +328,55 @@ test('기능이 꺼지면 만료 표를 읽지 않고 목록 줄에 글씨가 �
  expect(db.reads).toBe(0);
  expect(errors).toEqual([]);
 });
+
+// BARGAIN ⑥(요청 4399번 '반기 교섭현황 보고 표', 설계 6절): 조직 관리 ⋯ [교섭 현황 표](기능 켠 작업공간만) → 오늘이 든 반기 표 → [표 복사]·[엑셀 받기].
+for(const width of [412,1280])test(`교섭 현황 표: ⋯ 메뉴 → 이번 반기 표·앞 해 넘기기·표 복사·엑셀 받기 ${width}px`,async({page,context})=>{
+ await context.grantPermissions(['clipboard-read','clipboard-write']);
+ const {db,errors}=await fixture(page,{width});
+ db.cases.push({id:'cz',workspace_id:'w',organization_id:'ob',year:2026,kind:'collective',title:'2026 단체교섭',counterpart:'가상 나 공사',status:'tentative',demand_sent_on:'2026-02-01',
+  first_session_on:null,broke_off_on:null,strike_right_on:null,tentative_on:'2026-05-30',signed_on:null,valid_from:null,valid_to:null,demand_summary:'단협 갱신',employer_summary:null,agreed_summary:'잠정 합의',
+  folder_id:null,deleted_at:null,created_at:'2026-02-01T00:00:00Z',app_bargaining_mandates:[],app_bargaining_ratifications:[]});
+ await clickView(page,'team');
+ await expect(row(page,'oa')).toBeVisible();
+ await expect.poll(()=>db.expiryReads||0).toBe(1); // 기능 확인·만료 읽기가 끝난 뒤(메뉴 줄은 그때부터)
+ await page.waitForTimeout(100);
+ await page.locator('#soTeamMore').click();
+ await expect(page.locator('#soTeamMenu [data-so-bargain-report]')).toBeVisible();
+ await page.locator('#soTeamMenu [data-so-bargain-report]').click();
+ const win=page.locator('#bgReportModal');
+ await expect(win).toBeVisible();
+ await expect(win.locator('[data-bgr-mode="2"]')).toHaveAttribute('aria-pressed','true'); // 시계 2026-10-06 → 하반기
+ await expect(win.locator('[data-bgr-period]')).toHaveText('2026-07-01 ~ 2026-12-31');
+ await expect(win.locator('[data-bgr-row]')).toHaveCount(1); // 2026 임금교섭(4.2 시작, 진행 중) — 상반기에 끝난 잠정 단협·개시일 없는 2025 단협은 없음
+ await expect(win.locator('[data-bgr-row="c1"] td').first()).toHaveText('가상 가 지부');
+ await win.locator('[data-bgr-mode="1"]').click();
+ await expect(win.locator('[data-bgr-row]')).toHaveCount(2);
+ await expect(win.locator('[data-bgr-row="cz"] td').nth(8)).toHaveText('2026.5.30(잠정)');
+ await win.locator('[data-bgr-year="-1"]').click();
+ await expect(win.locator('[data-bgr-period]')).toHaveText('2025-01-01 ~ 2025-06-30');
+ await expect(win.locator('[data-bgr-row]')).toHaveCount(0);
+ await win.locator('[data-bgr-year="1"]').click();
+ await win.locator('[data-bgr-copy]').click();
+ await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toContain('조직명\t교섭 구분');
+ expect(await page.evaluate(()=>navigator.clipboard.readText())).toContain('가상 나 지부\t단협\t가상 나 공사');
+ const dl=page.waitForEvent('download');
+ await win.locator('[data-bgr-xlsx]').click();
+ const file=await dl;
+ expect(file.suggestedFilename()).toBe('교섭 현황 2026 상반기.xlsx'); // (로컬 Playwright 1.63 Chromium은 한글 받기 이름을 'download'로 줌 — CI 판에서 확인)
+ const bytes=await (await import('node:fs/promises')).readFile(await file.path());
+ expect([...bytes.subarray(0,2)]).toEqual([0x50,0x4b]);
+ await noOverflow(page);
+ await win.locator('[data-bgr-close]').click();
+ await expect(win).toBeHidden();
+ expect(errors).toEqual([]);
+});
+test('기능이 꺼진 작업공간은 조직 관리 ⋯에 [교섭 현황 표]가 없다',async({page})=>{
+ const {db,errors}=await fixture(page,{width:1280,features:[]});
+ await clickView(page,'team');
+ await expect(row(page,'oa')).toBeVisible();await page.waitForTimeout(300);
+ await page.locator('#soTeamMore').click();
+ await expect(page.locator('#soTeamMenu')).toBeVisible();
+ await expect(page.locator('#soTeamMenu [data-so-bargain-report]')).toHaveCount(0);
+ expect(db.reads).toBe(0);
+ expect(errors).toEqual([]);
+});
