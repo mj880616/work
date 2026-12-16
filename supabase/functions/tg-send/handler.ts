@@ -123,7 +123,9 @@ const json = (body: unknown, status = 200) =>
     status,
     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
   });
-const refuse = (r: Refusal) => json({ ok: false, code: r.code, ...r.extra }, r.status);
+// error 칸은 화면 공용 요청기(runtime-client serverCode)가 읽는 자리, retry_after는 기다릴 초(있을 때만).
+const refuse = (r: Refusal) =>
+  json({ ok: false, code: r.code, error: r.code, ...r.extra, ...(typeof r.extra.wait_seconds === "number" ? { retry_after: r.extra.wait_seconds } : {}) }, r.status);
 
 function claimsOf(token: string): Record<string, unknown> | null {
   try {
