@@ -1008,6 +1008,9 @@ jobs:
       - name: Check organization key people tab (ORG-주요인물)
         run: node --test tests/org-key-people.test.mjs
 
+      - name: Check organization top 'now' paragraph rules (ORGNOW ④)
+        run: node --test tests/org-now-model.test.mjs tests/org-now-guard.test.mjs
+
       - name: Check organization status table sub-tab (DESK-현황표)
         run: node --test tests/org-status-model.test.mjs
 
