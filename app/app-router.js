@@ -122,7 +122,7 @@
     if(!keys||api.current!==view)return false;
     // A layer is closing (its history.back() has not arrived yet): the place is written on the entry the screen ends on, after it.
     if(releasing){pendingPlace={view,values:{...(pendingPlace?.view===view?pendingPlace.values:{}),...values}};return true}
-    // 주간 점검 12/13 1번(#4386 A): a phone window (mobile-modal-history.js) is closing — its own entry is still the current one and its
+    // 주간 점검 12/13 1번(요청 4386 A): a phone window (mobile-modal-history.js) is closing — its own entry is still the current one and its
     // history.back() comes right after. The place is written on the entry the screen ends on once that back arrives (a write now would only
     // change the window's entry, and the screen's entry would keep the old place, so a reload reopened the closed window).
     const overlay=history.state?.kptuOverlay,overlayEl=typeof overlay==='string'?document.getElementById(overlay):null;
