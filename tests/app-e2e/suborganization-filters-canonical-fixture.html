@@ -109,7 +109,12 @@ window.KPTURuntime={context:{read:()=>({user:{id:fixtureUser},workspace:{id:'ws-
  if(path.startsWith('/rest/v1/app_workspace_members?user_id='))return [{workspace_id:'ws-1',role:fixtureRole}];
  if(path.startsWith('/rest/v1/app_workspace_members?workspace_id='))return [{user_id:'user-me',role:'owner'},{user_id:'user-other',role:'editor'},{user_id:'user-viewer',role:'viewer'}];
  if(path==='/rest/v1/app_profiles?select=user_id,display_name')return [{user_id:'user-me',display_name:'김명진'},{user_id:'user-other',display_name:'한소영'},{user_id:'user-viewer',display_name:'열람자'}];
- if(path.startsWith('/rest/v1/app_suborganizations?workspace_id=eq.ws-1&active=eq.true'))return orgs;
+ // 요청 #4513: ?orgshold = 조직 목록 읽기를 window.__releaseOrgs() 전까지 붙든다(불러오는 중 모양 보기). ?orgsfail = 첫 읽기 한 번 실패.
+ if(path.startsWith('/rest/v1/app_suborganizations?workspace_id=eq.ws-1&active=eq.true')){
+   if(fixtureParams.has('orgshold'))await (window.__orgsGate||=new Promise(r=>{window.__releaseOrgs=r}));
+   if(fixtureParams.has('orgsfail')&&!window.__orgsFailed){window.__orgsFailed=true;throw new Error('fixture read failed')}
+   return orgs;
+ }
  if(path.startsWith('/rest/v1/app_suborganizations?id=eq.')&&opt.method!=='PATCH'){
    const id=decodeURIComponent(path.match(/id=eq\.([^&]+)/)?.[1]||'');
    return orgs.filter(x=>x.id===id);

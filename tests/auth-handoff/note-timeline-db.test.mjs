@@ -1,5 +1,5 @@
 // Fresh local PostgreSQL only. No Supabase or production credentials. All data synthetic.
-// X2-1 식물 성장 기록 = 공용 노트 기록 표(요청 #4187, 20261216184200_note_timeline, 설계 docs/design/note-timeline.md 4절):
+// X2-1 식물 성장 기록 = 공용 노트 기록 표(요청 #4187, 20261217030000_note_timeline, 설계 docs/design/note-timeline.md 4절):
 // - 승인형 workflow의 plan·dry-run·apply가 통과하고, dry-run은 아무것도 남기지 않는다.
 // - 주인만: 남의 노트·남의 작업공간·anon은 읽기·넣기 모두 0. 작업공간은 서버가 노트에서 채운다(클라이언트가 못 보냄).
 // - 휴지통 노트 거절, 오늘(서울) 뒤 날짜 거절, 노트 첨부에 없는 사진 거절, 아이콘·숫자·사진 모양 검사, 지우기 권한 없음(휴지통만),
@@ -18,7 +18,7 @@ import {trackPool,closePool} from './pg-close.mjs';
 import {fixture,OWNER,STRANGER,WS_A,WS_B} from './basket4-fixture.mjs';
 import {prepareMigration,toDryRun} from '../../scripts/ops/db-migration-plan.mjs';
 import {runMigrationPlan} from '../../scripts/ops/db-migration-run.mjs';
-const version='20261216184200',name='note_timeline',stem=version+'_'+name;
+const version='20261217030000',name='note_timeline',stem=version+'_'+name;
 const read=path=>readFile(new URL('../../'+path,import.meta.url),'utf8');
 const root=new URL('../../',import.meta.url).pathname;
 const F1='36000000-0000-4000-8000-000000000001',F_OTHER='36000000-0000-4000-8000-000000000002';

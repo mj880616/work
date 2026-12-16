@@ -77,6 +77,21 @@ const clip = (v, n) => [...String(v ?? '')].slice(0, n).join('');
 const evList = v => (Array.isArray(v) ? v : []).filter(e => e && typeof e === 'object' && ['org_update', 'note', 'ledger', 'dispute'].includes(e.kind) && isUuid(e.id)).slice(0, 10).map(e => ({kind: e.kind, id: lid(e.id)}));
 const evNums = (v, n) => [...new Set((Array.isArray(v) ? v : []).filter(i => Number.isInteger(i) && i >= 0 && i < n))];
 
+// 같은 글·같은 근거로 날짜가 하루씩 이어지는 '다음 일정' 줄은 한 줄(시작~끝 기간)로 묶는다(ORGNOWDAYS). 묶음 판단은 여기 한 곳.
+// 줄: {day, end, text, ev}. end는 끝 날짜(하루짜리는 day와 같음). 이어지지 않은 날짜·다른 글·다른 근거는 따로 둔다.
+const nextDay = d => new Date(Date.parse(d + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10);
+export function groupNext(rows) {
+  const sorted = rows.map((r, i) => ({r, i})).sort((a, b) => (a.r.day < b.r.day ? -1 : a.r.day > b.r.day ? 1 : a.i - b.i));
+  const out = [];
+  for (const {r, i} of sorted) {
+    const prev = out.find(o => o.text === r.text && o.ev.join(',') === r.ev.join(',') && (o.end === r.day || nextDay(o.end) === r.day));
+    if (prev) { prev.end = r.day; prev.i = Math.min(prev.i, i); }
+    else out.push({day: r.day, end: r.day, text: r.text, ev: r.ev, i});
+  }
+  // 줄 순서는 저장된 순서(묶음은 가장 앞 줄 자리)를 그대로 따른다.
+  return out.sort((a, b) => a.i - b.i).map(({i, ...row}) => row);
+}
+
 // 저장 행(now_*) → 그릴 문단. 글이 없으면 null.
 export function readSaved(row) {
   if (!row || typeof row.now_text !== 'string' || !row.now_text.trim()) return null;
@@ -85,8 +100,8 @@ export function readSaved(row) {
   const st = p?.state && typeof p.state === 'object' ? p.state : null;
   const stateText = clip(st?.text ?? String(row.now_text).split('\n')[0], 200).trim();
   if (!stateText) return null;
-  const next = (Array.isArray(p?.next) ? p.next : []).filter(n => n && typeof n === 'object' && validDay(n.day) && typeof n.text === 'string' && n.text.trim())
-    .slice(0, 3).map(n => ({day: n.day, text: clip(n.text, 120), ev: evNums(n.ev, evidence.length)}));
+  const next = groupNext((Array.isArray(p?.next) ? p.next : []).filter(n => n && typeof n === 'object' && validDay(n.day) && typeof n.text === 'string' && n.text.trim())
+    .slice(0, 3).map(n => ({day: n.day, text: clip(n.text, 120), ev: evNums(n.ev, evidence.length)})));
   const promises = (Array.isArray(p?.promises) ? p.promises : []).filter(n => n && typeof n === 'object' && typeof n.text === 'string' && n.text.trim())
     .slice(0, 3).map(n => ({text: clip(n.text, 120), due: validDay(n.due) ? n.due : '', ev: evNums(n.ev, evidence.length)}));
   return {text: row.now_text, parts: p, state: {text: stateText, ev: evNums(st?.ev, evidence.length)}, next, promises, evidence, key: typeof row.now_key === 'string' ? row.now_key : '', at: typeof row.now_at === 'string' ? row.now_at : ''};
@@ -107,9 +122,11 @@ export function askPlan({saved, key, complete, materials, today, row}) {
 // 다음 일정 줄 흐리게: 날짜가 오늘보다 앞이면 지난 일정.
 export const isPast = (day, today) => validDay(day) && day < today;
 
-// 날짜 글 '12.18'
-export const md = day => validDay(day) ? `${Number(day.slice(5, 7))}.${Number(day.slice(8, 10))}` : '';
-// 만든 날짜 '12.15 정리'(KST 날짜는 부르는 쪽이 넘긴다)
+// 날짜 글 '12.18.'(조직 상세 기록 목록과 같이 끝에 점)
+export const md = day => validDay(day) ? `${Number(day.slice(5, 7))}.${Number(day.slice(8, 10))}.` : '';
+// 기간 글 '12.21.~12.23.'(하루짜리는 '12.21.')
+export const mdRange = (day, end) => !validDay(end) || end === day ? md(day) : `${md(day)}~${md(end)}`;
+// 만든 날짜 '12.15. 정리'(KST 날짜는 부르는 쪽이 넘긴다)
 export const madeLabel = day => md(day) ? `${md(day)} 정리` : '';
 
 // 근거 번호 ①②… 안내용(그 문단 안에서 처음 나온 순서로 번호, 같은 근거는 같은 번호)
