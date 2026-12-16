@@ -7,7 +7,7 @@
 //    [새 폴더] 이름 묻기(small-notice askText)는 열린 dialog 안에 붙어 그 위에 보인다.
 //  - 닫기: ✕·Esc·바깥(어둡게 한 곳) 누르기·폰 뒤로가기(공용 router layer 한 칸). 닫으면 부른 단추로 초점을 돌려준다.
 // 기기 저장 없음. 펼친 상태는 기억하지 않는다(열 때마다 맨 위 + 지금 폴더까지 펼침).
-import {destSheetHtml, folderSheetRows, folderSheetPath, folderChain, ROOT} from './folder-dest-sheet.mjs';
+import {destSheetHtml, folderSheetRows, folderSheetPath, folderChain, newFolderProblem, ROOT} from './folder-dest-sheet.mjs';
 import {ftFolderRowHtml, ftIconHtml} from './folder-tree-ui.mjs';
 import {ftKeepPlace} from './folder-tree-press.mjs';
 import {askText, notify} from './small-notice.js';
@@ -98,10 +98,13 @@ async function mkdir(anchor) {
   if (!s || s.pick === undefined || typeof s.mkdir !== 'function' || s.busy) return;
   const v = await askText(anchor, {text: `새 폴더 이름 (${s.nameMax || 40}자까지)`, value: '', ok: '만들기', max: s.nameMax || 40});
   if (v === null || state !== s) return;
+  // 빈 이름·같은 이름은 저장소에 보내기 전에 여기서 막는다(모든 '옮길 곳' 창 공통, 요청 4195). 쓸 수 없는 글자는 부른 쪽 mkdir가 막는다.
+  const why = newFolderProblem(list(), s.pick, v);
+  if (why) { notify(why, {error: true}); return; }
   const parent = s.pick === ROOT ? null : s.pick;
   s.busy = true; paint();
   let made = null;
-  try { made = await s.mkdir(parent, String(v)); } catch (error) { notify(error?.message || '폴더를 만들지 못했어요.', {error: true}); }
+  try { made = await s.mkdir(parent, String(v).trim()); } catch (error) { notify(error?.message || '폴더를 만들지 못했어요.', {error: true}); }
   finally { s.busy = false; }
   if (state !== s) return;
   if (made?.id) {

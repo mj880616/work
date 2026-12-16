@@ -3,6 +3,7 @@ import { openNoteBlankMenu } from './helpers/note-blank-menu.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
 // S70-35 NOTE-목록표머리 ①(설계 docs/design/note-list-columns.md, 명진 11/25 10:54 "노트 목록화면 제목줄을 만들어주고 … 드래그해서 열 간격 조절" ·
 // "스크롤할 때 제목줄은 틀고정"): 노트 [목록] 보기 머리 줄(제목 | 폴더 | 태그 | 수정일 | 첨부), 칸 자리 맞춤, 틀 고정, 칸 너비 끌기(서버 저장), 폰은 아래 작은 줄.
 // 이름·내용은 모두 가짜. 서버는 흉내 낸다(기기 저장 없음).
@@ -95,7 +96,7 @@ for (const width of [880, 1280]) test(`${width}: 머리 줄 고정 — 목록을
 
 test('PC 1280: 고르기 막대와 머리 줄이 겹치지 않음', async ({ page }) => {
   const s = await fixture(page, 1280);
-  await rowsBox(page).locator('[data-note-row-more="n3"]').click();
+  await openNoteRowMenu(page, 'n3');
   await page.locator('#noteDocMenu [data-nx-select]').click();
   const bar = page.locator('#basketView [data-nx-select-bar]');
   await expect(bar).toBeVisible();
@@ -305,7 +306,7 @@ for (const width of [412, 411]) {
     await page.keyboard.press('Escape');
     // 칸: PC 머리 줄 칸 고르기와 같은 메뉴·같은 서버 값(note_cols).
     await ph(page).locator('[data-nl-ph-cols]').click();
-    await expect(phMenu(page).locator('[data-nl-col-toggle]')).toHaveText(['✓폴더', '✓태그', '✓수정일', '작성일', '✓첨부', '메모', '글자 수', '공유']);
+    await expect(phMenu(page).locator('[data-nl-col-toggle]')).toHaveText(['✓폴더', '✓태그', '✓수정일', '노트 날짜', '✓첨부', '메모', '글자 수', '공유']);
     await phMenu(page).locator('[data-nl-col-toggle="made"]').click();
     await expect.poll(() => s.server.value?.note_cols ?? null).toContain('made');
     await page.keyboard.press('Escape');
@@ -439,6 +440,9 @@ test('PC 1280: 폰 머리 줄은 없다(표 머리 줄만)', async ({ page }) =>
 });
 
 // UI-줄점세로(사용자 시안 '나'): 줄 끝 ⋯는 네모 테두리·배경 없는 회색 세로 점. 칸 폭은 좁고(제목이 더 길게), 누르는 범위는 손가락 크기(44px) 그대로.
+// LIST-DRAG(요청 3658 ④, C11): 줄 ⋯는 손가락 기기에만 그린다 — 손가락 폰으로 본다.
+test.describe('폰 손가락', () => {
+  test.use({ hasTouch: true, isMobile: true });
 test('폰 412: 노트 줄 ⋯ = 테두리·배경 없는 세로 점, 폭 32, 누르는 범위 44', async ({ page }) => {
   const s = await fixture(page, 412);
   const more = rowsBox(page).locator('[data-note-row-more]').first();
@@ -460,8 +464,12 @@ test('폰 412: 노트 줄 ⋯ = 테두리·배경 없는 세로 점, 폭 32, 누
   const gap = await rowsBox(page).locator('.nl-cols').first().evaluate(row => row.getBoundingClientRect().right - parseFloat(getComputedStyle(row.querySelector('.basket-row')).paddingRight) - row.querySelector('.basket-title').getBoundingClientRect().left > 0);
   expect(gap).toBe(true);
   expect(s.errors).toEqual([]);
-});
+});});
 
+
+// 요청 3979(C11): 폴더 줄 ⋯는 좁은 화면 손가락 기기에만 있다(마우스 기기·넓은 화면은 ⋯ 없이 우클릭) — 손가락 폰으로 본다.
+test.describe('폰 412 손가락', () => {
+  test.use({ hasTouch: true, isMobile: true });
 test('폰 412: 폴더 줄 ⋯(공용 .ft-dots)도 세로 점이고 머리·도구 줄 ⋯는 가로 점 그대로', async ({ page }) => {
   const s = await fixture(page, 412);
   await page.locator('#basketView [data-note-view="folder"]').click(); await settle(page);
@@ -472,6 +480,7 @@ test('폰 412: 폴더 줄 ⋯(공용 .ft-dots)도 세로 점이고 머리·도�
   // V91-NM1: 맨 위 줄 단추 상자의 화면 ⋯는 없다.
   await expect(page.locator('[data-note-folder-more]')).toHaveCount(0);
   expect(s.errors).toEqual([]);
+});
 });
 
 // ---------- ② 보일 칸(결정 ⑦가 메뉴 이름 '보일 칸', ⑤가 칸 차례 고정). 서버 view_prefs.note_cols ----------
@@ -485,10 +494,10 @@ test('PC 1280: 칸을 켜면 머리·줄에 칸이 생기고 끄면 사라짐, �
   const saved = () => s.server.value?.note_cols ?? null;
   expect(await headNames(page)).toEqual(['title', 'folder', 'tags', 'day', 'clip']);
   await openCols(page);
-  await expect(colsMenu(page).locator('[data-nl-col-toggle]')).toHaveText(['✓폴더', '✓태그', '✓수정일', '작성일', '✓첨부', '메모', '글자 수', '공유']);
+  await expect(colsMenu(page).locator('[data-nl-col-toggle]')).toHaveText(['✓폴더', '✓태그', '✓수정일', '노트 날짜', '✓첨부', '메모', '글자 수', '공유']);
   // 제목은 끌 수 없다(목록에 없음).
   await expect(colsMenu(page).locator('[data-nl-col-toggle="title"]')).toHaveCount(0);
-  // 작성일·글자 수 켜기(메뉴는 열린 채) → 칸 차례는 고정(제목 | 폴더 | 태그 | 수정일 | 작성일 | 첨부 | 글자 수).
+  // 노트 날짜·글자 수 켜기(메뉴는 열린 채) → 칸 차례는 고정(제목 | 폴더 | 태그 | 수정일 | 노트 날짜 | 첨부 | 글자 수).
   await colsMenu(page).locator('[data-nl-col-toggle="made"]').click();
   await expect(colsMenu(page)).toBeVisible();
   await expect(colsMenu(page).locator('[data-nl-col-toggle="made"]')).toHaveAttribute('aria-checked', 'true');
@@ -513,7 +522,7 @@ test('PC 1280: 칸을 켜면 머리·줄에 칸이 생기고 끄면 사라짐, �
   await colsMenu(page).locator('[data-nl-cols-reset]').click();
   await expect.poll(saved).toBeNull();
   expect(await headNames(page)).toEqual(['title', 'folder', 'tags', 'day', 'clip']);
-  // 작성일 칸 머리를 누르면 작성일 정렬(①-2와 같은 정렬 값).
+  // 노트 날짜 칸 머리를 누르면 노트 날짜 정렬(①-2와 같은 정렬 값).
   await openCols(page); await colsMenu(page).locator('[data-nl-col-toggle="made"]').click(); await page.keyboard.press('Escape');
   await sortBtn(page, 'created').click();
   await expect(sortCell(page, 'created')).toHaveAttribute('aria-sort', 'descending');
@@ -760,3 +769,57 @@ test('PC 1280: 제목 칸은 상한(오른쪽 칸 최소 폭을 남긴 곳)에�
   expect(g).not.toBeNull();
   expect(s.errors).toEqual([]);
 });
+
+// ---------- NOTECOLS(요청 #4527): 보일 칸 해제가 안 되거나 저절로 다시 켜짐 · 제목 칸이 '일정 구간'에서 멈춤 ----------
+// 원인: 칸을 켜고 끌 때마다 목록(머리 줄의 눈 단추 포함)을 다시 그리는데, 열린 메뉴는 옛 눈 단추를 기준으로 붙들고 있어서
+// 다음 보이는 화면 움직임(폰 주소창·확대)에 '기준 사라짐'으로 메뉴가 닫혔다 — 그다음 누름은 메뉴 대신 아래 목록에 떨어졌다.
+// 폰 주소창이 나오고 들어가거나 화면 확대가 바뀌면 보이는 화면(visualViewport)만 움직인다 — 창 스크롤·창 크기 바뀜(바깥 닫기 규칙 C8 ③)과 다르다.
+const nudge = page => page.evaluate(() => { window.visualViewport.dispatchEvent(new Event('resize')); window.visualViewport.dispatchEvent(new Event('scroll')); });
+for (const [width, view] of [[412, 'list'], [884, 'list'], [884, 'folder'], [1280, 'folder'], [1280, 'list']]) {
+  test(`${width} [${view === 'list' ? '목록' : '폴더'}]: 선택 칸을 하나씩 모두 끄면 메뉴가 열린 채 모두 꺼지고, 새로 열어도 다시 켜지지 않음`, async ({ page }) => {
+    test.setTimeout(90000);
+    const s = await fixture(page, width, { view });
+    const opener = page.locator('#basketView [data-nl-cols-menu], #basketView [data-nl-ph-cols]').filter({ visible: true });
+    await expect(opener).toHaveCount(1);
+    await opener.click();
+    await expect(colsMenu(page)).toHaveAttribute('aria-label', '보일 칸');
+    for (const key of ['folder', 'tags', 'day', 'clip']) {
+      const item = colsMenu(page).locator(`[data-nl-col-toggle="${key}"]`);
+      await expect(item).toHaveAttribute('aria-checked', 'true');
+      await item.click();
+      await expect(item).toHaveAttribute('aria-checked', 'false');
+      // 보이는 화면이 움직여도(폰 주소창·확대) 메뉴는 열린 채(다음 칸을 이어서 끌 수 있다), 지금 보이는 눈 단추가 '열림'.
+      await nudge(page); await settle(page); await settle(page);
+      await expect(colsMenu(page)).toBeVisible();
+      await expect(page.locator('#basketView [data-nl-cols-menu], #basketView [data-nl-ph-cols]').filter({ visible: true })).toHaveAttribute('aria-expanded', 'true');
+      await expect(rowsBox(page).locator(`[data-nl-cell="${key}"]`)).toHaveCount(0);
+    }
+    await expect.poll(() => s.server.value?.note_cols ?? null).toEqual([]);
+    await page.keyboard.press('Escape');
+    await page.reload(); await s.show();
+    await expect(rowsBox(page).locator('[data-nx-note="n1"] [data-nl-cell]')).toHaveCount(0);
+    await page.locator('#basketView [data-nl-cols-menu], #basketView [data-nl-ph-cols]').filter({ visible: true }).click();
+    await expect(colsMenu(page).locator('[data-nl-col-toggle][aria-checked="true"]')).toHaveCount(0);
+    expect(s.errors).toEqual([]);
+  });
+}
+for (const [width, view] of [[884, 'folder'], [884, 'list'], [1280, 'list']]) {
+  test(`${width} [${view === 'list' ? '목록' : '폴더'}]: 제목 칸은 다른 칸이 최소 폭(글 칸 48 = 글 4자)만 남을 때까지 넓어진다`, async ({ page }) => {
+    const s = await fixture(page, width, { view });
+    const g = await head(page).locator('[data-col-grip="title"]').boundingBox(), y = g.y + g.height / 2;
+    await page.mouse.move(g.x + g.width / 2, y); await page.mouse.down();
+    for (let i = 1; i <= 25; i++) await page.mouse.move(g.x + g.width / 2 + i * 40, y);
+    await page.mouse.up(); await settle(page);
+    const m = await head(page).evaluate(h => { const cs = getComputedStyle(h), w = k => h.querySelector(`[data-nl-col="${k}"]`).getBoundingClientRect().width;
+      return { inner: h.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), gap: parseFloat(cs.columnGap), title: w('title'), folder: w('folder'), tags: w('tags'), day: w('day'), clip: w('clip') }; });
+    expect(Math.round(m.folder)).toBe(48);
+    expect(Math.round(m.tags)).toBe(48);
+    // 제목 = 머리 줄 안쪽 폭 - 다른 칸 최소 폭 - 칸 틈(끝까지 넓힘).
+    expect(Math.abs(m.title - (m.inner - m.folder - m.tags - m.day - m.clip - 4 * m.gap))).toBeLessThan(2);
+    // 줄 제목 칸도 같은 폭(머리와 줄이 같은 그리드).
+    expect(Math.abs((await rowsBox(page).locator('[data-nx-note="n1"] .basket-title').boundingBox()).width - m.title)).toBeLessThan(2);
+    await expect.poll(() => s.server.value?.col_widths?.notes ?? null).not.toBeNull();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    expect(s.errors).toEqual([]);
+  });
+}

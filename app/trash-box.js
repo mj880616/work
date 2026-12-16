@@ -12,6 +12,7 @@ import {trashRowHtml, trashListOpen, trashPickHeadHtml, trashPickBarHtml, bindTr
 
 export const TRASH_EMPTY_TEXT = '휴지통 비어 있음';
 export const TRASH_EMPTY_LABEL = '휴지통 비우기';
+export const trashAutoHtml = () => `<p class="tr-auto" data-tr-auto>${TRASH_TEXT.AUTO_PURGE}</p>`;
 export const deletedDay = value => { const d = new Date(value || ''); return Number.isNaN(d.getTime()) ? '' : formatSeoulTime(d, {year:'numeric', month:'numeric', day:'numeric'}); };
 
 // box: 줄이 들어 있는 상자(여러 번 다시 그려도 상자는 그대로). kind: 서버 휴지통 종류. pickRows(rows): 이 칸에 보일 줄만(가장 최근이 위).
@@ -34,13 +35,18 @@ export function createTrashBox({box, kind, pickRows = rows => rows, unit, listLa
   const rowHtml = r => { const hint = restoreHint(r); return trashRowHtml({id:r.id, name:rowName(r), whenText:hint || rowWhen(r), whenIso:r.deleted_at || '', busy, picking:picking(), picked:!!pick?.select.has(r.id), restoreHint:hint}); };
   // '휴지통 비우기': 이 칸에 보이는 줄 전부를 영구 삭제(머리줄 오른쪽 작은 빨간 글자). 서버 길은 줄마다 쓰는 app_trash_purge 그대로.
   const emptyBtnHtml = (cls = '') => `<button type="button" class="row-act nxt-q nxt-empty ${cls}" data-nxt-empty-all${busy || picking() ? ' disabled' : ''}>${TRASH_EMPTY_LABEL}</button>`;
-  function listHtml({bar = false} = {}) {
+  // TRH1(이슈 4206번): [휴지통 비우기]는 늘 머리 줄('휴지통 N') 오른쪽 끝에 둔다 — 따로 한 줄을 쓰지 않는다. 모든 휴지통 칸(노트 PC·폰, 조직 기록 창)이
+  // 이 한 곳으로 머리 단추를 받는다. 비울 줄이 없거나(못 읽음·0개) 고르는 중이면 없음(고르기 머리 [모두 고르기]·[취소]가 그 자리).
+  const headActHtml = (cls = '') => (rows && rows.length && !picking() ? emptyBtnHtml(`tr-empty-head ${cls}`.trim()) : '');
+  // 머리 아래 작은 회색 한 줄 '30일 지나면 저절로 삭제돼요'(trash-standard 3-2절) — 모든 앱 서버 휴지통 칸이 이 한 곳에서 그린다.
+  // 기다리는 동안에도 같은 자리에 두어 목록이 온 뒤 자리가 밀리지 않게 한다. 서버에 휴지통이 없거나(준비 중) 못 읽었으면 없음.
+  function listHtml() {
     if (state === TRASH_STATE.FAILED) return failHtml({retry:'data-nxt-retry', text:TRASH_TEXT.LOAD_FAILED});
     if (state === TRASH_STATE.MISSING) return emptyHtml(TRASH_TEXT.PREPARING);
-    if (!rows) return waitHtml({rows:3, h:36});
-    if (!rows.length) return emptyHtml(TRASH_EMPTY_TEXT, {attrs:'data-nxt-empty'});
+    if (!rows) return `${trashAutoHtml()}${waitHtml({rows:3, h:36})}`;
+    if (!rows.length) return `${trashAutoHtml()}${emptyHtml(TRASH_EMPTY_TEXT, {attrs:'data-nxt-empty'})}`;
     const on = picking(), n = pick.select.size;
-    return `${bar && !on ? `<div class="nxt-bar">${emptyBtnHtml()}</div>` : ''}${on ? trashPickHeadHtml({total:rows.length, picked:n}) : ''}${trashListOpen(listLabel, on)}${rows.map(rowHtml).join('')}</div>${on ? trashPickBarHtml({picked:n, busy}) : ''}`;
+    return `${trashAutoHtml()}${on ? trashPickHeadHtml({total:rows.length, picked:n}) : ''}${trashListOpen(listLabel, on)}${rows.map(rowHtml).join('')}</div>${on ? trashPickBarHtml({picked:n, busy}) : ''}`;
   }
   // 다시 그리기 전에 고르기를 지금 줄에 맞춘다(사라진 줄은 빼고, 남은 게 없으면 고르기 끝).
   function prunePick() { if (pick?.select.active) { pick.select.prune(new Set((rows || []).map(r => r.id))); if (!pick.select.size) pick.select.stop(); } }
@@ -144,6 +150,6 @@ export function createTrashBox({box, kind, pickRows = rows => rows, unit, listLa
     if (b.matches('[data-tr-restore]')) { void restore(b.dataset.trRestore, b); return; }
     if (b.matches('[data-tr-purge]')) { void purge(b.dataset.trPurge, b); }
   });
-  return {load, count, listHtml, emptyBtnHtml, prunePick, picking, state:() => state, rows:() => rows, isBusy:() => busy,
+  return {load, count, listHtml, emptyBtnHtml, headActHtml, prunePick, picking, state:() => state, rows:() => rows, isBusy:() => busy,
     reset() { seq++; pick?.select.stop(); state = TRASH_STATE.UNKNOWN; rows = null; busy = false; }};
 }

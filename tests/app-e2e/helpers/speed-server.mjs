@@ -1,0 +1,63 @@
+// SPEED117(요청 #4488): 속도 재기용 가짜 서버. Supabase 주소로 가는 요청을 시험 안에서 받아, 실제와 비슷한 지연 뒤 답한다.
+// 운영 서버에 가지 않는다. 자료는 모두 가짜(오늘 일정 3개·오늘 할 일 4개, 나머지 목록은 비어 있음).
+// 지연(ms): 구글 일정 읽기 1200·일정 상태 800·구글 할 일 1000(구글 600~1500 구간), 다른 서버 함수 300, REST·RPC 250, 로그인 100.
+export const SPEED_SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
+export const SPEED_USER = {id: 'speed-user', email: 'qa@example.org', user_metadata: {display_name: '속도'}};
+export const SPEED_WS = {id: 'speed-ws', slug: 'speed', name: '웹2'};
+export const SPEED_DELAYS = {calendarEvents: 1200, calendarStatus: 800, tasks: 1000, edge: 300, rest: 250, auth: 100};
+const DAY = 86400000;
+export const kstDay = (offset = 0) => new Date(Date.now() + 9 * 3600000 + offset * DAY).toISOString().slice(0, 10);
+const at = (offset, hour) => new Date(Date.parse(kstDay(offset) + 'T00:00:00+09:00') + hour * 3600000).toISOString();
+export const SPEED_EVENTS = [['e1', '아침 회의', 9], ['e2', '점심 약속', 12], ['e3', '오후 협의', 15]]
+  .map(([id, title, hour]) => ({id, title, start: at(0, hour), end: at(0, hour + 1), allDay: false, calendarId: 'primary', source: 'google', location: '', recurring: false, organizationIds: []}));
+export const SPEED_TASKS = [['t1', '자료 보내기'], ['t2', '전화 돌리기'], ['t3', '보고서 고치기'], ['t4', '사진 정리']]
+  .map(([id, title]) => ({id, title, taskListId: 'l1', taskListTitle: '업무', due: kstDay(0) + 'T00:00:00.000Z', notes: '', status: 'needsAction', source: 'google-task'}));
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+// 가로채기는 Playwright page.route가 아니라 CDP Fetch로 한다: page.route를 하나라도 걸면 Playwright가 브라우저 파일 캐시를 끈다.
+// 그러면 '평소 다시 켜기'(앱 파일이 캐시에 있음)를 잴 수 없다. Fetch는 Supabase 주소만 잡고 앱 파일 캐시는 그대로 둔다.
+export async function installSpeedServer(page, {delays = SPEED_DELAYS, features = ['outside']} = {}) {
+  const state = {counts: {}};
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Fetch.enable', {patterns: [{urlPattern: `${SPEED_SB}/*`, requestStage: 'Request'}]});
+  const CORS = [{name: 'access-control-allow-origin', value: '*'}, {name: 'access-control-allow-headers', value: '*'}, {name: 'access-control-allow-methods', value: 'GET,POST,PATCH,DELETE,OPTIONS'}];
+  const reply = (requestId, data, status = 200) => cdp.send('Fetch.fulfillRequest', {requestId, responseCode: status,
+    responseHeaders: [{name: 'content-type', value: 'application/json'}, ...CORS], body: Buffer.from(JSON.stringify(data ?? null)).toString('base64')}).catch(() => {});
+  cdp.on('Fetch.requestPaused', async ({requestId, request}) => {
+    const url = new URL(request.url), path = url.pathname, method = request.method;
+    const action = url.searchParams.get('action') || '';
+    if (method === 'OPTIONS') return cdp.send('Fetch.fulfillRequest', {requestId, responseCode: 204, responseHeaders: CORS}).catch(() => {});
+    const ok = data => reply(requestId, data);
+    state.counts[path] = (state.counts[path] || 0) + 1;
+    if (path.startsWith('/auth/v1/')) {
+      await wait(delays.auth);
+      if (path === '/auth/v1/token') return ok({access_token: 'speed-access', refresh_token: 'speed-refresh', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, token_type: 'bearer', user: SPEED_USER});
+      if (path === '/auth/v1/user') return ok(SPEED_USER);
+      return ok({});
+    }
+    if (path === '/functions/v1/google-calendar') {
+      if (action === 'events') {
+        await wait(delays.calendarEvents);
+        const min = Date.parse(url.searchParams.get('timeMin')), max = Date.parse(url.searchParams.get('timeMax'));
+        return ok({connected: true, events: SPEED_EVENTS.filter(e => Date.parse(e.start) < max && Date.parse(e.end) > min), eventColors: {}});
+      }
+      await wait(delays.calendarStatus);
+      return ok({connected: true, enabled: true, selected: ['primary'], colors: {}, eventColors: {}, calendars: [{id: 'primary', summary: '내 캘린더', primary: true, backgroundColor: '#4285f4', accessRole: 'owner'}]});
+    }
+    if (path === '/functions/v1/google-tasks') {
+      await wait(delays.tasks);
+      if (action === 'links') return ok({links: [], meeting_links: []});
+      return ok({connected: true, authorized: true, needs_reconnect: false, pending_scope: 'all', completed_days: 8, tasks: SPEED_TASKS, lists: [{id: 'l1', title: '업무'}]});
+    }
+    if (path.startsWith('/functions/v1/')) { await wait(delays.edge); return ok({}); }
+    await wait(delays.rest);
+    if (path === '/rest/v1/app_workspace_members') return ok([{workspace_id: SPEED_WS.id, user_id: SPEED_USER.id, role: 'owner', workspace: SPEED_WS}]);
+    if (path === '/rest/v1/app_workspaces') return ok([SPEED_WS]);
+    if (path === '/rest/v1/app_profiles') return ok([{user_id: SPEED_USER.id, display_name: '속도'}]);
+    if (path === '/rest/v1/rpc/app_my_features') return ok(features);
+    if (path.startsWith('/rest/v1/rpc/')) return ok(null);
+    if (path.startsWith('/rest/v1/')) return ok([]);
+    return ok({});
+  });
+  return state;
+}

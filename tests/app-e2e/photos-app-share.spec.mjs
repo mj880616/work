@@ -87,8 +87,7 @@ async function fixture(page, { app = false, edit = true, out = true } = {}) {
 async function openPhotos(page, width) {
   if (width <= 760) {
     // S68-37: 저장된 메뉴 순서가 없는 계정은 [사진]이 기본 하단바 칸, 순서를 저장한 계정은 [메뉴] 창 칸이다.
-    if (await page.locator('.mobile-tabs [data-view="photos"]').isVisible()) await page.locator('.mobile-tabs [data-view="photos"]').click();
-    else { await page.locator('#mobileMenuTab').click(); await page.locator('#mobileMenu nav').getByRole('button', { name: '사진', exact: true }).click(); }
+    await page.locator('.mobile-tabs [data-view="photos"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '사진', exact: true }).click();
   await expect(page.locator('#photosView')).toBeVisible();
 }
@@ -107,6 +106,11 @@ test.describe('폰 앱 412', () => {
     await expect.poll(() => ids(page)).toEqual(['ph:1', 'O1']);
     await page.locator('#photosRoot [data-photos-id="ph:1"]').click();
     await expect(viewer(page)).toBeVisible();
+    // MAINFIX110(#4417): 크게 보기 칸은 원본(media)부터 받고, 이 지어낸 앱은 원본을 404로 답하므로 큰 그림(thumb s=large)으로 넘어가 그린다.
+    // 이 '보여 주기' 읽기는 [공유]와 상관없다. 칸이 다 그려질 때(shown)까지 기다린 뒤 읽기 수를 재야, [공유]가 바이트를 읽는지만 본다.
+    // (전에는 창이 보이자마자 재서, 바쁜 러너에서 원본 실패 → 큰 그림 읽기가 잰 뒤에 와 [공유] 탓으로 잘못 셌다.)
+    await expect(viewer(page).locator('[data-diary-photo="ph:1"]').first()).toHaveAttribute('data-img-state', 'shown');
+    await expect.poll(() => state.phoneReads.filter(p => p.includes('/thumb/1') && p.includes('s=large')).length).toBeGreaterThanOrEqual(1);
     const thumbs = state.phoneReads.length;
     await shareMenuItem(page, '다른 앱으로 공유…');
     await expect.poll(() => outSent(page)).toEqual(['out:start:{"count":1}', 'out:phone:1', 'out:go']);

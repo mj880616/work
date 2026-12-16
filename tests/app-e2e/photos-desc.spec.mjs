@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { screenFind } from './helpers/screen-find.mjs';
+import { holdCell } from './helpers/photo-hold.mjs';
 // S71-62 PHOTO-찾기넓히기·설명(docs/design/standard-interactions.md Q6·E1). 지어낸 서버: gdrive-photos·app_my_features, 네트워크 없음, 그림 1×1.
 // - Q6: 기능 키가 없는 사람도 '사진에서 찾기'가 drive-find(드라이브 글자 찾기)로 이름에 없는 낱말까지 찾는다. 걸린 칸에 작은 '설명' 표시.
 // - E1: 크게 보기 [수정 ▾] '설명' → 아래 작은 칸(지금 설명 채워짐) + 자주 쓴 낱말 칩 → [저장](desc-set set) → 그림 밑 한 줄 + 바로 찾기에 걸림.
@@ -63,8 +64,7 @@ async function fixture(page, { drive = {}, words = ['가상바다', '가상산']
 }
 async function openPhotos(page, width) {
   if (width <= 760) {
-    if (await page.locator('.mobile-tabs [data-view="photos"]').isVisible()) await page.locator('.mobile-tabs [data-view="photos"]').click();
-    else { await page.locator('#mobileMenuTab').click(); await page.locator('#mobileMenu nav').getByRole('button', { name: '사진', exact: true }).click(); }
+    await page.locator('.mobile-tabs [data-view="photos"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '사진', exact: true }).click();
   await expect(page.locator('#photosView')).toBeVisible();
 }
@@ -73,10 +73,7 @@ const ids = page => root(page).locator('[data-photos-list] [data-photos-open]').
 const cell = (page, id) => root(page).locator(`[data-photos-list] [data-photos-id="${id}"]`);
 const viewer = page => page.locator('#photosRoot [data-diary-viewer], body > [data-diary-viewer]').first();
 const sheet = page => page.locator('#photoDescDialog');
-async function hold(page, locator) {
-  const b = await locator.boundingBox();
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
-}
+const hold = (page, locator) => holdCell(page, locator);
 const sets = state => state.gd.filter(b => b.action === 'desc-set');
 
 for (const [label, width, height] of [['폰 390', 390, 844], ['PC 1280', 1280, 800]]) {

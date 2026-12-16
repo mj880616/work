@@ -20,13 +20,13 @@ import {rankDayPhotos, stripFit, eventWindows, CELL_PX, GAP_PX} from './home-day
 import {emptyHtml, failHtml} from './wait-state.js';
 import {cleanReads, openSuggests, suggestTime, readAtLabel, pickedNote, limitNote, READS_OPEN, READS_DONE_NOTE, newsIdOf, visibleReads} from './home-day-picks-model.mjs';
 import {readReadMarks} from './home-day-picks-data.js';
-import {homeOffMoreHtml, openHomeOffMenu} from './home-off.js'; // S67-52 HOME-칸끄기: 칸 머리 ⋯ [이 칸 끄기](공용 부품)
-import {openRowMenu} from './row-menu.js'; // HOME-읽을만한글넓힘: ② 칸 머리 ⋯ [관심 주제]
+import {homeOffMoreHtml, hideHomeCard} from './home-off.js'; // S67-52 HOME-칸끄기 → 요청 3791 MU2-7: 칸 머리 [칸 끄기] 단추(공용 부품)
 import {bindNowRows, hoverActsHtml} from './now-row-acts.js'; // HOME-읽을글밀기: News 글 줄과 같은 줄 밀기·마우스 단추·우클릭(공용 부품 그대로)
 import {primeRatings} from './read-ratings.js'; // HOME-읽을거리평가: 줄 밀기 [좋아요]·[별로예요] 값(서버)을 처리 표시와 같은 때 읽어 둔다
 
 const PHOTO_FRESH_MS = 10 * 60 * 1000;
-const READS_MORE_HTML = '<button type="button" class="journal-more-btn icon-btn" data-journal-reads-menu data-ctx="off" aria-label="읽을 만한 글 칸 메뉴" aria-haspopup="true" aria-expanded="false"><span class="more-dots" aria-hidden="true">⋯</span></button>';
+// 요청 3791 MU2-7(메뉴 규칙 MN3 '항목 1개짜리 ⋯ 없음'): 옛 칸 머리 ⋯([관심 주제] 하나)를 머리 오른쪽 글자 단추 하나로.
+const READS_MORE_HTML = '<button type="button" class="row-act journal-head-act" data-journal-reads-topics aria-haspopup="dialog">관심 주제</button>';
 // SEC-기능PIN잠금 ②: 사진을 잠갔고 아직 안 풀었으면 '오늘 사진' 칸은 사진을 읽지도 그리지도 않고 '잠김' 한 줄(누르면 그 자리 PIN 창, S67-25).
 // S67-59(2026-11-21 명진 "사진은 잠그지 않았는데 홈 화면에 사진이 잠겨있었음"): 칸 잠김은 '사진' 잠금만 따른다.
 // 2026-11-21 08:32 명진 "홈 하루기록에 넣은 사진도 홈에서 잠글 이유 없어 … 사진을 안잠그면 홈에서 사진 보여주는거": 하루 기록만 잠갔어도
@@ -43,8 +43,8 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&l
 // 그날 사진 목록 읽기(일기 화면과 같은 함수들). 무거운 모듈은 처음 필요할 때 부른다(홈 첫 화면을 늦추지 않게).
 let kitFlight = null;
 const kit = () => (kitFlight ||= Promise.all([import('./diary-onedrive.js'), import('./diary-data.js'), import('./phone-photos.js'),
-  import('./time-photos-model.mjs'), import('./photo-sources-device.js'), import('./phone-folders-sync.js')])
-  .then(([od, diary, phone, time, sources, folders]) => ({od, diary, phone, time, sources, folders}))
+  import('./time-photos-model.mjs'), import('./photo-sources-device.js'), import('./phone-folders-sync.js'), import('./photo-taken-model.mjs')])
+  .then(([od, diary, phone, time, sources, folders, taken]) => ({od, diary, phone, time, sources, folders, taken}))
   .catch(error => { kitFlight = null; throw error; }));
 
 // HOME-오늘사진빨리 ①(2026-11-10 명진 요청): 예전에는 앱을 켠 직후 홈에 2초 머문 뒤에야 읽기 시작했다. 이제 홈을 그릴 때 바로 읽고,
@@ -100,13 +100,15 @@ async function odMonth(k, rt, year, month, alive) {
   return {data:await kept(`${k.diary.ownerScope(rt)}:${year}-${month}`, () => k.od.odPhotos(rt, year, month))};
 }
 // → {items, starred:Set<'source:key'>, odPending} 또는 null(홈을 떠나 멈춤). 한 출처를 못 읽어도 나머지는 보인다.
+// TODAYPHOTO(요청 4377): '오늘 사진' = 그날 찍은 사진. 하루 기록에 넣은 사진 중 찍은 때(첨부 칸 taken_at)가 다른 날인 것은 뺀다
+// (식사 기록·하루 기록에 옛 사진을 넣어도 그날 사진으로 세지 않음). 찍은 때를 모르는 첨부(옛 첨부)는 지금처럼 보인다. 판정은 photo-taken-model.mjs 한 곳.
 // HOME-오늘사진빨리 ③: 받는 대로 그린다 — 일기 사진·폰 사진·별표가 원드라이브보다 먼저 오면 onPart로 먼저 넘긴다.
 export async function readDayPhotos(day, rt, {alive = onHome, onPart = () => {}, diary = true} = {}) {
   if (!alive()) return null;
   const k = await kit();
   if (!alive()) return null;
   const year = Number(day.slice(0, 4)), month = Number(day.slice(5, 7)) - 1;
-  const build = (row, phone, stars, od) => ({items:k.od.dayItems(day, row, od).concat(k.time.phoneDayItems(phone, day, od?.days?.[day] || [])),
+  const build = (row, phone, stars, od) => ({items:k.od.dayItems(day, k.taken.rowTakenOn(row, day), od).concat(k.time.phoneDayItems(phone, day, od?.days?.[day] || [])),
     starred:new Set(stars.map(s => k.od.starKey(s.source, s.item_key)))});
   let odDone = false;
   const local = Promise.all([
@@ -130,7 +132,7 @@ function thumbOf(k, item, rt) {
 // host: 세 칸이 들어갈 자리. onOpenDay(day, key): [사진] 화면의 그날(key가 있으면 그 사진 크게 보기). onWrite(day, text, id): 일기 쓰기 열기.
 // HOME-읽을만한글넓힘(사용자 2026-11-28): ② 줄은 '왜'(why)·'요지'(what) 두 줄. 줄을 누르면 부르는 화면이 그 글의 글 보기(News 글 상세)를 연다(onOpenRead).
 //    칸 머리 ⋯ → [관심 주제](onReadTopics — 서버 표 app_now_interests를 고치는 창). 원문 ›·줄 밀기 단추는 그대로.
-export function mountDayFill(host, {rt = window.KPTURuntime, owner = () => '', onOpenDay = () => {}, onWrite = () => {}, onDrop = () => {}, onOpenRead = () => {}, onReadTopics = () => {}, readPhotos = readDayPhotos, readMarks = readReadMarks, primeRates = primeRatings} = {}) {
+export function mountDayFill(host, {rt = window.KPTURuntime, owner = () => '', onOpenDay = () => {}, onWrite = () => {}, onDrop = () => {}, onOpenRead = () => {}, onReadTopics = () => {}, onLayout = () => {}, readPhotos = readDayPhotos, readMarks = readReadMarks, primeRates = primeRatings} = {}) {
   // HOME-오늘사진빨리 ③: '오늘 사진' 칸은 [하루]를 그릴 때 처음부터 자리(제목 + 사진 한 줄 높이)를 차지하고, 사진은 받는 대로 그 자리에 채운다.
   host.innerHTML = '<section class="journal-group journal-photos" data-journal-photos>'
     + '<div class="journal-schedule-head"><span class="journal-head-name"><h4 class="journal-heading"></h4><small class="journal-head-count" data-journal-photos-count></small></span><button type="button" class="row-act" data-journal-photos-open>사진 보기 ›</button></div>'
@@ -284,7 +286,7 @@ export function mountDayFill(host, {rt = window.KPTURuntime, owner = () => '', o
     const waiting = known.length < all.length;
     const list = visibleReads(known, m.handled);
     const done = !waiting && all.length > 0 && !list.length; // 다 처리함 → '다 읽었어요' 한 줄
-    if (!list.length && !done && !limit) { readsHost.hidden = true; readsHost.replaceChildren(); painted.delete(readsHost); return; }
+    if (!list.length && !done && !limit) { readsHost.hidden = true; readsHost.replaceChildren(); painted.delete(readsHost); onLayout(); return; }
     readsHost.hidden = false;
     const note = limit || (done ? READS_DONE_NOTE : pickedNote(reads?.picked_at, today));
     const row = item => `<li class="journal-read" data-journal-read="${esc(item.id)}"><b class="journal-read-title">${esc(item.title)}</b>`
@@ -294,6 +296,7 @@ export function mountDayFill(host, {rt = window.KPTURuntime, owner = () => '', o
     paint(readsHost, `<div class="journal-schedule-head"><span class="journal-head-name"><h4 class="journal-heading">읽을 만한 글</h4>${list.length ? `<small class="journal-head-count">${list.length}</small>` : ''}</span>${note ? `<small class="journal-fill-note"${limit ? ' data-journal-fill-limit' : done ? ' data-journal-reads-done' : ''}>${esc(note)}</small>` : ''}${READS_MORE_HTML}</div>`
       + (open.length ? `<ul class="journal-reads-list">${open.map(row).join('')}</ul>` : '')
       + (rest.length ? `<details class="journal-fill-more" data-journal-reads-more><summary>${rest.length}개 더</summary><ul class="journal-reads-list">${rest.map(row).join('')}</ul></details>` : ''));
+    onLayout();
   }
   // 줄 밀기·마우스 단추·우클릭(News 글 줄과 같은 부품). 처리하면 그 글을 처리한 글로 두고 다시 그린다(되돌리면 다시 보임).
   bindNowRows(readsHost, {row:'[data-journal-read]', rate:true,
@@ -308,31 +311,29 @@ export function mountDayFill(host, {rt = window.KPTURuntime, owner = () => '', o
       m.rev++; drawReads();
     }});
   // ② 칸 머리 ⋯: [관심 주제](공용 줄 메뉴). 이 칸은 끄기 목록(home-off)에 없다.
-  function openReadsMenu(trigger) {
-    return openRowMenu(trigger, {key: 'home-reads-more', label: '읽을 만한 글', items: [{id: 'topics', label: '관심 주제'}],
-      run: item => { if (item === 'topics') onReadTopics(trigger); }});
-  }
   function drawSuggests() {
     const {day, today, hour, suggests, suggestsOff} = last, list = !suggestsOff && suggestTime({day, today, hour}) ? openSuggests(suggests?.items, suggests?.done) : [];
-    if (!list.length) { suggestHost.hidden = true; suggestHost.replaceChildren(); painted.delete(suggestHost); return; }
+    if (!list.length) { suggestHost.hidden = true; suggestHost.replaceChildren(); painted.delete(suggestHost); onLayout(); return; }
     suggestHost.hidden = false;
     paint(suggestHost, `<div class="journal-schedule-head"><span class="journal-head-name"><h4 class="journal-heading">이런 기록은 어때요?</h4></span>${homeOffMoreHtml('suggests')}</div>`
       + `<ul class="journal-suggest-list">${list.map(item => `<li class="journal-suggest" data-journal-suggest="${esc(item.id)}"><span class="journal-suggest-text"><span>${esc(item.text)}</span>${item.basis ? `<small class="journal-suggest-basis">${esc(item.basis)}</small>` : ''}</span>`
         + `<span class="journal-suggest-acts"><button type="button" class="secondary" data-journal-suggest-write="${esc(item.id)}">하루 기록 쓰기</button><button type="button" class="row-act" data-journal-suggest-drop="${esc(item.id)}" aria-label="이 제안 빼기">빼기</button></span></li>`).join('')}</ul>`);
+    onLayout();
   }
   function draw() {
     if (!last) return;
     if (last.hidden) { host.hidden = true; return; }
     host.hidden = false; // '오늘 사진' 자리는 [하루]에 늘 있다(HOME-오늘사진빨리 ③). 읽을 만한 글·기록 제안은 결과가 있을 때만.
     drawPhotos(); drawReads(); drawSuggests();
+    onLayout();
   }
   host.addEventListener('click', event => {
     if (!last) return;
     if (event.target.closest('[data-journal-photos-retry]')) { ensurePhotos(last.day, {force:true}); return; }
     const photoBtn = event.target.closest('[data-journal-photos-open],[data-journal-photo],[data-journal-photo-more]');
     if (photoBtn) { onOpenDay(last.day, photoBtn.matches('[data-journal-photo]') ? photoBtn.dataset.journalPhotoKey || '' : ''); return; } // 썸네일 = 그 사진 크게 보기, +n·[사진 보기] = 그날 목록
-    const readsMore = event.target.closest('[data-journal-reads-menu]');
-    if (readsMore) { openReadsMenu(readsMore); return; }
+    const readsTopics = event.target.closest('[data-journal-reads-topics]');
+    if (readsTopics) { onReadTopics(readsTopics); return; }
     // ② 글 줄 누르기 = 그 글 보기. 원문 ›(새 창)·줄 단추·밀어 연 칸은 각자 일을 한다.
     const readRow = event.target.closest('[data-journal-read]');
     if (readRow && !event.target.closest('a,button,[data-now-act],[data-row-swipe-act]')) {
@@ -340,8 +341,8 @@ export function mountDayFill(host, {rt = window.KPTURuntime, owner = () => '', o
       if (id) onOpenRead(id);
       return;
     }
-    const offMore = event.target.closest('[data-home-off-more]');
-    if (offMore) { openHomeOffMenu(offMore, offMore.dataset.homeOffMore); return; }
+    const offBtn = event.target.closest('[data-home-off-hide]');
+    if (offBtn) { hideHomeCard(offBtn.dataset.homeOffHide); return; }
     const drop = event.target.closest('[data-journal-suggest-drop]');
     if (drop) {
       const item = openSuggests(last.suggests?.items, last.suggests?.done).find(x => x.id === drop.dataset.journalSuggestDrop);
@@ -387,5 +388,7 @@ export function mountDayFill(host, {rt = window.KPTURuntime, owner = () => '', o
       draw();
     },
     forget() { photoReads.clear(); },
+    // DAY-합치기 ④: 홈 '오늘 한 일' [사진]으로 그날 하루 기록에 사진을 넣은 뒤 그날 사진을 다시 읽는다.
+    refreshPhotos(day) { if (last && !last.hidden && last.day === day) ensurePhotos(day, {force:true}); },
   };
 }

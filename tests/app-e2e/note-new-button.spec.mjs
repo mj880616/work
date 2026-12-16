@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
+import { openNoteFolderMenu, enterNoteFolder } from './helpers/note-row-menu.mjs';
 
 // NQ1(2026-12-09 사용자 결정 요청 3950 '노트 빠른 입력창 안씀 폰 폴드 pc에서 없애줘. 그 대신 노트 입력 창이 필요함. 처음부터 큰 화면으로. + 정도가 적당할 듯',
 // 시안 docs/design/mockups/note-new-button.html 안 A): 노트 목록의 빠른 입력 줄(클립·입력칸·⤢·[폴더]·[추가])은 화면에 없고,
@@ -64,7 +65,7 @@ for (const width of [1280, 884, 412]) test(`[+ 새 노트] → 처음부터 큰 
   const f = await fixture(page, width);
   // 폴더 '개발'에 들어가 본다(PC 나무 줄 누르기 / 폰 폴더 줄 ⋯ [이 폴더로 들어가기]).
   if (width >= 761) await page.locator(`[data-nx-open="${U(2)}"]`).first().click();
-  else { await press(page, page.locator(`[data-nx-folder-more="${U(2)}"]`).first(), width); await press(page, page.locator('#noteDocMenu [data-nx-enter]'), width); }
+  else { await enterNoteFolder(page, U(2), { tap: width < 761 }); }
   await press(page, newBtn(page), width);
   await expect(win(page)).toBeVisible();
   // 큰 창: 폰은 화면 전체, PC는 메뉴 옆 본문 자리 전체(높이 거의 화면 전체).

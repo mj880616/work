@@ -1,12 +1,7 @@
-// UI-기다림표시통일 2차: 찾는 동안의 상태 값(정리함 맨 위 줄이 글자 없는 회색 칸으로 그린다).
-const RADAR_WAIT = '\u0000wait';
-// JOURNAL-챙길것 1단계 + AI-서버연동 S5 → HOME-업무일지홈: '챙길 것'을 찾는 길(서버 ai-assist kind=todo_radar)과 정리함이 같이 쓰는 부품.
-// - 찾기는 서버가 한다: 그날 이 탭에서 처음 홈을 열 때 한 번(autoFindToday, 서버도 그날 이미 찾았으면 건너뜀)과 정리함 [다시 찾기].
-// - 후보 줄을 그리는 곳은 정리함 [챙길 것](inbox-todos.js) 하나다. 옛 홈·업무일지 상자(mountRadar)는 화면째 없앴다.
-// - 브라우저 기기 저장 없음.
+// JOURNAL-챙길것 → RADAR-AI없앰(2026-12-12 사용자 결정 "업무 쪽 잊지 말기 찾기 AI는 쓸모가 없어 없앤다"):
+// 서버 찾기(ai-assist 챙길 것 찾기)를 부르던 길 — 홈 첫 열기 자동 찾기·잊지 말기 ↻(다시 찾기)·찾기 상태 — 은 없앴다.
+// 남은 것은 이미 쌓인 후보 줄의 출처 열기(openSource) 하나와 그 줄 ⋯ 메뉴 모양(todo-radar.css). 브라우저 기기 저장 없음.
 import {holdToast as kptuHoldToast} from './small-notice.js'; // UI-작은알림자리: #toast도 위쪽·2초·올려 두면 멈춤(시계 하나)
-import {findTodos, radarScope} from './todo-radar-data.js';
-import {formatSeoulTime, seoulDateKey} from './meeting-time.js';
 import {requestBasketNote, requestNoteDocOpen} from './basket-note-tasks.js';
 import {openTelegramSource} from './source-open.js';
 import {partStyles} from './part-styles.js';
@@ -14,43 +9,7 @@ import {partStyles} from './part-styles.js';
 await partStyles('todo-radar');
 
 const rt = window.KPTURuntime;
-const clock = value => formatSeoulTime(value, {hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
-const CHANGED = 'kptu:todo-radar-changed';
-
-// Shared by every host in this tab, for the signed-in owner only.
-const shared = {scope:'', autoDay:'', fnMissing:false, finding:null, promises:[], status:'', checkedAt:null, partial:false};
-function sameScope() {
-  const scope = radarScope(rt);
-  if (shared.scope !== scope) Object.assign(shared, {scope, autoDay:'', fnMissing:false, finding:null, promises:[], status:'', checkedAt:null, partial:false});
-  return scope;
-}
-// reload:true when candidates changed (other hosts read again); false when only the shared status line changed.
-const notify = (reload = true) => window.dispatchEvent(new CustomEvent(CHANGED, {detail:{reload}}));
 const toast = message => { const box = document.querySelector('#toast'); if (!box) return; box.textContent = message; kptuHoldToast(box); };
-
-async function find(mode) {
-  const scope = sameScope();
-  if (shared.finding) return shared.finding;
-  shared.status = RADAR_WAIT; notify(false);
-  shared.finding = findTodos(mode).then(result => {
-    if (scope !== radarScope(rt)) return result;
-    if (!result.ok && result.code === 'not_ready') shared.fnMissing = true;
-    if (result.ok) { shared.checkedAt = result.checkedAt; shared.partial = result.partial; }
-    if (result.ok && !result.skipped) shared.promises = result.promises;
-    shared.status = result.ok ? (result.skipped ? '' : result.added ? `새로 ${result.added}개 찾았어요.` : '새로 찾은 것은 없어요.') : result.message;
-    return result;
-  }).then(result => { shared.finding = null; if (scope === radarScope(rt)) notify(result.ok && !result.skipped); return result; },
-    error => { shared.finding = null; if (scope === radarScope(rt)) notify(false); throw error; });
-  return shared.finding;
-}
-
-// 정리함 [챙길 것] shows the same promises (INBOX-상대약속): read-only view of what the last finding in this tab returned.
-// Same scope guard as the radar itself; nothing is stored, so after a reload they are gone until the next finding.
-export function radarPromises() { sameScope(); return shared.promises; }
-// BASKET-정리함한화면: the 정리함 top line shows the same last-find time and has the same [다시 찾기] (one finder for every place).
-export function radarFindState() { sameScope(); return {checkedAt: shared.checkedAt, finding: !!shared.finding, status: shared.status, missing: shared.fnMissing}; }
-export const radarFindAgain = () => find('again');
-export const radarClock = value => clock(value);
 
 export function openSource(c) {
   const go = view => window.KPTURouter?.go?.(view, {source:'delegated'});
@@ -74,14 +33,4 @@ export function openSource(c) {
     }
   };
   open().catch(() => toast('출처를 열지 못했어요. 다시 시도해 주세요.'));
-}
-
-// HOME-업무일지홈: 홈·업무일지의 '챙길 것' 상자(mountRadar)는 화면째 없앴다(홈 요약 줄 '챙길 것 n'이 정리함으로 간다).
-// D7: 그 상자가 하던 '이 탭에서 그날 처음 열 때 서버에 한 번 찾기'는 홈 요약 줄(home-summary.js)이 부른다. 서버도 그날 이미 찾았으면 건너뛴다.
-export async function autoFindToday() {
-  sameScope();
-  const today = seoulDateKey();
-  if (shared.fnMissing || shared.autoDay === today) return null;
-  shared.autoDay = today;
-  return find('auto').catch(() => null);
 }

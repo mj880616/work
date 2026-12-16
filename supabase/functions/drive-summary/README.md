@@ -14,7 +14,7 @@
 
 - 기간은 호출 시점 한국 날짜의 자정에서 28일을 뺀 시점부터 호출 시점까지다. 조직 `occurred_at`, 회의 `meeting_at`은 양 끝 포함, 진행 기록의 날짜 `effective_on`은 시작 날짜부터 오늘까지다. 주요 일정은 시작 경계 이후의 지난 일정과 모든 다가오는 일정이며 날짜 미정 일정은 제외한다. D-day는 한국 날짜 차이다.
 - DB는 GET만 사용하고 `kptu-work`를 기준으로 범위를 제한한다. 작업공간 열이 없는 조직 기록·프로젝트 세부 표는 FK 명시 `!inner` 관계와 연결된 작업공간 조건으로 제한한다. 페이지별 안정된 정렬로 전체 행을 읽고 상한 초과는 실패한다.
-- 조직은 앱의 13개 정의 및 미등록 이름 가나다순과 일치하는 테스트를 둔다. 현재 요약은 `recent_month_summary`다. `year_summary`·연혁·메모는 읽지 않는다.
+- 조직은 앱의 13개 정의 및 미등록 이름 가나다순과 일치하는 테스트를 둔다. 현재 요약은 조직 '지금' 문단(`app_org_key_people_briefs.now_text`, 만든 지 30일 안)을 먼저, 없거나 오래되면 옛 `recent_month_summary`, 그것도 없으면 오래된 '지금' 문단(만든 날짜 함께)이다(ORGNOW ⑤, 규칙 한 곳 `core.mjs` `orgSummaryOf` — Claude 연결 `app_mcp_org_status`와 같은 규칙). 문단은 이 작업공간 행의 글·만든 시각만 읽는다. `year_summary`·연혁·메모는 읽지 않는다.
 - ORG-담당13기준: 조직 사본은 바구니 담당조직 목록과 같은 "내 담당 조직"(활성 + 소유자 담당 연결, 담당 0개·조회 실패면 활성 전체, 화면 원본 `app/my-organizations.js`)만 조직별 절로 싣는다. 다른 조직(담당 밖·비활성)의 최근 4주 기록은 버리지 않고 맨 끝 "그 외" 절 한 곳에 `시각 · 조직 이름 · 기록`으로 싣는다. 그 외 기록이 없으면 절도 없다.
 - 프로젝트는 `app/project-catalog.js`와 같은 v2/management_version=2 및 하위 프로젝트 규칙으로 분류한다. 메타데이터는 분류용 두 scalar 키만 조회한다. 진행 기록은 summary/status_label/next_step, 단계는 workstream의 phase다. 미완료 할 일 수는 Google에 재조회하지 않은 `app_record_links`의 confirmed/미완료 상태 사본 기준이다. 자료는 개수만 제공한다.
 - 회의는 이름·일시·회차·연결 프로젝트 이름만 포함한다. transcript_text·notes·decisions는 조회하지 않는다. 할 일 본문·자료 원문·메모·연혁도 조회하지 않는다.
@@ -108,8 +108,8 @@
 - 경로 순서: POST는 heartbeat → (수집 비밀값 헤더면 401) → `ledger_export` → 사본 재생성. 수집 비밀값으로는 원장 내보내기도 401.
 - 응답: `{ok, exported_at, counts, keep, trim_failed, documents:{ledger}}`. 실패는 단계 코드만.
 - `GET ?action=ledger_status`: 소유자 JWT **또는** 예약 비밀값. 폴더 속성의 세 값만(`{ok, checked_at, ledger:{state, last_success_at, last_failure_at, last_failure_code}}`). 만들기·쓰기·원장 읽기 없음.
-- 부르는 쪽: `app/ledger-export.js`(Web2를 열고 2분 뒤 7일 지났으면 자동 + [원장] 화면 [지금 Drive로 내보내기]), `.github/workflows/ledger-export-check.yml`(월 07:43 KST, `scripts/ops/ledger-export-check.mjs`로 상태만 점검, 8일 넘거나 최근 실패면 workflow 실패).
-- 시험: `node --test tests/security/drive-summary-ledger-export.test.mjs tests/security/ledger-export-check.test.mjs tests/ledger-export-model.test.mjs`, 화면 `tests/app-e2e/ledger-export.spec.mjs`.
+- 부르는 쪽: **없음**(2026-12-12 사용자 결정으로 Claude용 원장 Drive 사본을 없앴다. 옛 `app/ledger-export.js`와 매주 점검 `.github/workflows/ledger-export-check.yml`·`scripts/ops/ledger-export-check.mjs`를 지웠다 — Claude 연결 `mcp-read`가 원장을 직접 읽고, 원장 표 전부는 `record-backup`의 'ledger' 묶음에 들어 있다). 이 함수의 `ledger_export`·`ledger_status` 동작 정리(삭제)는 CC가 따로 한다.
+- 시험: `node --test tests/security/drive-summary-ledger-export.test.mjs`(서버 동작이 남아 있는 동안).
 - 배포: 같은 함수 재배포(verify_jwt=false 유지). 새 비밀값 없음(`SUPABASE_ANON_KEY`는 Edge 기본 제공). 되돌리기: 이전 운영 소스(main `9c0bbf9`, v14)로 재배포.
 
 ## LIB-글자채우기야간 — 지움 (S70-29, 2026-11-25)

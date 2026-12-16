@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {enterLogin} from './helpers/login-entry.mjs';
 import {signInWithSession} from './helpers/session-login.mjs';
 import {testOrigin} from './helpers/test-origin.mjs';
-import {accountButton} from './helpers/shell-navigation.mjs';
+import {accountButton,clickSettingsRow} from './helpers/shell-navigation.mjs';
 
 // APP-기록+이름바꾸기(S67-44): 내가 고친 이름(서버 custom_words) — 시작 때 읽어 첫 그리기부터 내 이름, DB 적용 전 안내.
 // S71-32: 고치는 곳은 메뉴 수정 창 하나(내 프로필 '이름 바꾸기' 상자 없앰, menu-rename.spec.mjs). 시작 때 읽기가 늦어도 기본 이름으로 굳지 않는다.
@@ -107,8 +107,7 @@ test('바꾼 이름이 없으면 글자 그대로, 서버에 칸이 아직 없�
   await page.goto(testOrigin+'/app/?view=calendar');
   await signIn(page);
   await expect(page.locator('#areaWindowTitle')).toHaveText('사업영역 관리');
-  await accountButton(page).click();
-  await page.locator('#mobileMenu [data-menu-edit-open]').click();
+  await clickSettingsRow(page,'[data-menu-edit-open]'); // UIU3(요청 3638 ① B): 메뉴 수정은 설정 화면 줄
   const modal=page.locator('#menuEditModal');
   await expect(modal).toBeVisible();
   await expect(modal.locator('[data-reorder-id="team"] .me-name')).toHaveText('조직·사업');

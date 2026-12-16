@@ -6,11 +6,13 @@
 // 기준 사진: tests/app-e2e/visual-baseline.spec.mjs-snapshots/ (CI 리눅스에서 만든 것). 갱신 방법은 docs/visual-baseline.md.
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
-import {clickView,accountButton} from './helpers/shell-navigation.mjs';
+import {clickView,accountButton,openSettings,clickSettingsRow} from './helpers/shell-navigation.mjs';
 import {chooseBasketKind} from './helpers/basket-kind.mjs';
 import {testOrigin} from './helpers/test-origin.mjs';
 import {SB,libDoc,libFolder} from './helpers/library-folder-server.mjs';
 import {fingerIfPhone} from './helpers/finger.mjs';
+import {repeatServer} from './helpers/repeat-server.mjs';
+import {habitViewFixture,HV_NOW,farSession} from './helpers/habit-view-fixture.mjs';
 
 test.use({timezoneId:'Asia/Seoul',locale:'ko-KR'});
 
@@ -71,12 +73,9 @@ async function openDiary(page){
 }
 const panel=sel=>page=>expect(page.locator(sel)).toBeVisible({timeout:20000});
 const go=view=>async page=>{await clickView(page,view)};
+// UIU3(요청 3638 ① B): 메뉴 수정은 설정 화면(?view=settings) 줄이다(PC 오른쪽 위 [⚙ 설정], 폰 [메뉴] 창 '설정').
 async function openMenuEdit(page){
-  const phone=(page.viewportSize()?.width||0)<=760;
-  await accountButton(page).click();
-  const box=page.locator(phone?'#mobileMenu':'#sidebarAccountPanel');
-  await expect(box).toBeVisible();
-  await box.locator('[data-menu-edit-open]').click();
+  await clickSettingsRow(page,'[data-menu-edit-open]');
 }
 async function openProfile(page){
   const phone=(page.viewportSize()?.width||0)<=760;
@@ -106,7 +105,11 @@ export const SCREENS=[
   {name:'telegram',open:go('telegram'),ready:'#telegramView'},
   {name:'arsenal',open:go('arsenal'),ready:'#arsenalView',data:arsenalData},
   {name:'profile',open:openProfile,ready:'#profileView'},
+  {name:'settings',open:page=>openSettings(page),ready:'#settingsView'}, // UIU3(요청 3638 ① B): 설정 화면(전체 화면 줄 목록)
   {name:'menu-edit',open:openMenuEdit,ready:'#menuEditModal'},
+  // HABITAPPLY(확정 시안 docs/design/approved/habit-view.html): 홈 › 습관 시트 카드 목록(시안과 같은 가짜 자료, 시계 2026-12-15). 시안과 요소별 비교는 habit-view-match.spec.mjs.
+  {name:'habit',home:{repeatLine:true,now:HV_NOW},data:async page=>{await repeatServer(page,habitViewFixture()).install();await farSession(page);},
+    open:async page=>{await page.locator('#journalRoot [data-journal-repeat] [data-repeat-open]').click();},ready:'[data-repeat-sheet] .hv-cards'},
 ];
 const WIDTHS=[{tag:'pc',width:1280,height:800},{tag:'phone',width:412,height:915}];
 
@@ -118,7 +121,7 @@ for(const {tag,width,height} of WIDTHS){
       // S73-137(C11): 폰 사진은 실제 폰처럼 손가락 기기로 찍는다 — 마우스로 연 412px 창은 '좁은 PC 창'이라 줄 ⋯가 없다(로컬 비교: 손가락으로 바꿔도 다른 폰 사진 19장은 그대로, 업무 자료만 ⋯가 돌아옴).
       await fingerIfPhone(page,width);
       await freeze(page);
-      await openHome(page,{beforeLoad:screen.data?()=>screen.data(page):null});
+      await openHome(page,{...(screen.home||{}),beforeLoad:screen.data?()=>screen.data(page):null});
       await screen.open(page);
       await panel(screen.ready)(page);
       await page.evaluate(()=>document.fonts.ready);

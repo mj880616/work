@@ -27,17 +27,15 @@ test('WORK ON+ PC 1280: 메뉴 이름·상단 줄·탭 제목이 그대로다',a
   expect(errors).toEqual([]);
 });
 
-test('WORK ON+ 폰 412: 하단바·[메뉴] 창·머리줄 이름이 그대로다',async({page})=>{
+test('WORK ON+ 폰 412: 하단바·머리줄 이름이 그대로다([메뉴] 창에 메뉴 칸 없음)',async({page})=>{
   await page.setViewportSize({width:412,height:900});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await openHome(page,{menuLayout:null});await settle(page);
-  expect(await texts(page,'#appView .mobile-tabs button[data-view] span, #appView .mobile-tabs button[data-basket-kind-nav] span')).toEqual(['홈','노트','일정','파일','사진']); // S68-37: 새 계정 하단바(NAV-파일·읽기합침: 자료실 자리는 [파일])
-  const sheet=await texts(page,'#mobileMenu nav[aria-label="더 보기"] button span');
-  expect(sheet).toEqual(expect.arrayContaining(['조직·사업','읽기']));
-  expect(sheet).not.toContain('잊지 말기'); // NAV-잊지말기메뉴뺌: 메뉴 칸 아님(홈 줄로만)
-  expect(sheet).not.toContain('자료 요약'); // NAV-파일안브리핑: [파일] 안 탭
-  expect(sheet).not.toContain('사업 관리');
-  expect(sheet).not.toContain('HWP 편집'); // S71-61: 노트 안 화면
+  // MENU-폰막대(요청 4123번): 폰 하단바는 숨긴 메뉴 뺀 모든 메뉴, [메뉴] 창에는 메뉴 칸이 없다.
+  const bar=await texts(page,'#appView .mobile-tabs button[data-view] span, #appView .mobile-tabs button[data-basket-kind-nav] span');
+  expect(bar).toEqual(['홈','노트','일정','파일','사진','읽기','조직·사업']);
+  for(const gone of ['잊지 말기','자료 요약','사업 관리','HWP 편집'])expect(bar).not.toContain(gone); // 메뉴 칸 아님(홈 줄·[파일] 안·[조직·사업] 안·노트 안)
+  await expect(page.locator('#mobileMenu nav')).toHaveCount(0);
   for(const [view,name] of [['team','조직·사업'],['meetings','조직·사업']]){
     await page.evaluate(v=>window.KPTURouter.go(v),view);
     await expect(page.locator('[data-mobile-view-name]')).toHaveText(name);

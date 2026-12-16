@@ -5,6 +5,7 @@ import { noteTrash } from './helpers/note-trash.mjs';
 import { touchDrag } from './helpers/touch-drag.mjs';
 import { treeEnter } from './helpers/tree-enter.mjs';
 import { answerAsk as askText } from './helpers/small-notice.mjs';
+import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
 
 // S69-27 (명진 11/24): 노트 [폴더] 보기
 // ① "폴더 밑에 바로 들어가있는 메모도 목록으로 보여야해 / 왼쪽은 목록 오른쪽에는 노트 내용" — PC·펼친 폴드 왼쪽 나무에 폴더 바로 아래 노트 줄(하위 폴더 먼저),
@@ -111,9 +112,9 @@ for (const width of [1280, 390]) test(`노트 삭제 → '휴지통 1' → 지�
   await expect(trashRow.locator('.ft-num')).toHaveText('0');
   // 폴더를 펼치고 노트 ⋯ [삭제].
   await treeEnter(page.locator(`${width < 761 ? '#noteRows' : '[data-nx-tree]'} [data-nx-folder="${F}"] .ft-main`), { tap: width < 761 }); // T10: 넓은 화면은 이름 + 꺾쇠
-  await press(page.locator(`[data-note-row-more="n2"]`).first());
+  await openNoteRowMenu(page, 'n2', { width });
   await press(page.locator('#noteDocMenu').getByRole('button', { name: '삭제', exact: true }));
-  await answerAsk(page, true);
+  await expect(page.locator('.kptu-ask-text')).toHaveCount(0); // K1: 묻지 않고 휴지통 + [되돌리기](LIST-DRAG 요청 3658 ⑤)
   await expect(page.locator('[data-nx-note="n2"]')).toHaveCount(0);
   await expect(trashRow.locator('.ft-num')).toHaveText('1');
   await press(trashRow);
@@ -122,6 +123,7 @@ for (const width of [1280, 390]) test(`노트 삭제 → '휴지통 1' → 지�
   const line = box.locator('[data-tr-row="n2"]');
   await expect(line).toContainText('나 노트');
   await expect(line.locator('time')).toContainText('2026');
+  await expect(box.locator('[data-tr-auto]')).toHaveText('30일 지나면 저절로 삭제돼요'); // TRASH-30일자동비우기: 머리 아래 한 줄(PC·폰 같은 공용 부품)
   // 시안 '마': 글자 단추·네모 ⋯ 칸 없이 그림 단추 둘(이름은 aria-label).
   await expect(line.locator('summary')).toHaveCount(0);
   await expect(line.locator('[data-tr-purge]')).toHaveAttribute('aria-label', /영구 삭제/);
@@ -204,6 +206,37 @@ for (const width of [1280, 390]) test(`휴지통 줄은 얇고 단추에 테두�
   expect(f.trash.purged.sort()).toEqual(['t1', 't2', 't3']);
   expect(f.trash.restored).toEqual([]);
   await expect(box.locator('[data-nxt-empty-all]')).toHaveCount(0);
+  expect(f.errors).toEqual([]);
+});
+
+// TRH1(이슈 4206번 "휴지통 비우기를 그 윗줄로 올리면 딱 좋겠네"): [휴지통 비우기]는 머리 줄('‹ 휴지통 N' — 폰 .ft-focus-head, PC .nxt-head)
+// 오른쪽 끝에 있고, 따로 한 줄을 차지하지 않는다. 제목·개수와 겹치지 않고 상자 안에 있다. 고르는 중이면 머리 단추는 없다.
+for (const width of [412, 1280]) test(`TRH1 [휴지통 비우기]는 머리 줄 오른쪽 끝 — 따로 한 줄 없음 (${width})`, async ({ page }) => {
+  const f = await fixture(page, width, { trashed: ['t1', 't2'] });
+  await (width < 761 ? page.locator('#noteRows [data-nx-trash-item]').tap() : page.locator('[data-nx-tree] [data-nx-trash-item]').click());
+  const box = page.locator('[data-nx-trash]');
+  await expect(box.locator('[data-tr-row]')).toHaveCount(2);
+  const head = box.locator(width < 761 ? '.ft-focus-head' : '.nxt-head');
+  const btn = box.locator('[data-nxt-empty-all]');
+  await expect(btn).toHaveCount(1);
+  await expect(head.locator('[data-nxt-empty-all]')).toHaveCount(1);
+  await expect(box.locator('.nxt-bar')).toHaveCount(0);
+  const g = await box.evaluate((el, narrow) => {
+    const r = e => e.getBoundingClientRect();
+    const h = el.querySelector(narrow ? '.ft-focus-head' : '.nxt-head'), b = el.querySelector('[data-nxt-empty-all]');
+    const name = el.querySelector(narrow ? '.ft-focus-name' : '.nxt-head b'), num = el.querySelector(narrow ? '.ft-focus-head .ft-num' : '.nxt-n');
+    const hb = r(h), bb = r(b), nb = r(name), cb = r(num), xb = r(el);
+    return { inHead: bb.top >= hb.top - 1 && bb.bottom <= hb.bottom + 1, right: Math.round(hb.right - bb.right), afterName: bb.left >= nb.right, afterNum: bb.left >= cb.right,
+      inBox: bb.right <= xb.right + 0.5 };
+  }, width < 761);
+  expect(g.inHead).toBe(true);
+  expect(g.right).toBeLessThanOrEqual(16);
+  expect(g.afterName).toBe(true);
+  expect(g.afterNum).toBe(true);
+  expect(g.inBox).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  // 머리 줄 다음 첫 줄은 '30일 지나면 저절로 삭제돼요' 안내(비우기 단추 줄이 끼지 않는다).
+  await expect(box.locator('[data-tr-auto] + [data-nxt-empty-all], [data-tr-auto] + div > [data-nxt-empty-all]')).toHaveCount(0);
   expect(f.errors).toEqual([]);
 });
 

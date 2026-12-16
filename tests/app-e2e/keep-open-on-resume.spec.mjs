@@ -71,6 +71,9 @@ test('A1 폰 390 사업 보고: 창 안에서 내려 본 자리도 그대로',as
   await page.locator('#toplineAddMenu [data-topline-add="report"]').evaluate(b=>b.click());
   const sheet=page.locator('#reportKindSheet');await expect(sheet).toBeVisible();await sheet.locator('[data-sheet-value="meeting"]').click();
   const modal=page.locator('#meetingModal');await expect(modal).toBeVisible();
+  // 글 칸 편집기(결과 원문·특이사항)가 다 뜬 뒤의 모양에서 시작한다 — 늦게 뜨는 편집기가 창 높이를 바꿔 '내려 볼 수 있는 칸' 목록이 달라지는 것을 막는다(STAB108).
+  await expect(page.locator('#meetingTranscriptDoc[data-record-doc-ready]')).toBeVisible();
+  await expect(page.locator('#meetingNotesDoc[data-record-doc-ready]')).toBeVisible();
   await fillRecordText(page.locator('#meetingTranscript'),'합성 결과 원문');
   // 창 안에서 스크롤되는 칸(창 자신 또는 카드)을 끝까지 내린다.
   const place=()=>page.evaluate(()=>{const m=document.querySelector('#meetingModal');const els=[m,...m.querySelectorAll('*')].filter(el=>el.scrollHeight>el.clientHeight+20&&['auto','scroll'].includes(getComputedStyle(el).overflowY));return els.map(el=>el.scrollTop)});

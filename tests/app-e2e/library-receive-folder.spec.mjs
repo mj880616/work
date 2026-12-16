@@ -15,7 +15,10 @@ const SHOTS=process.env.RECEIVE_SHOTS||'';
 const shot=async(page,name,info)=>{if(SHOTS){mkdirSync(SHOTS,{recursive:true});await page.screenshot({path:`${SHOTS}/${name}`})}await page.screenshot({path:info.outputPath(name)})};
 const head=(page,id)=>page.locator(`#documentList details[data-lu-node="f:${id}"] > summary`);
 const outside=page=>page.locator('#documentList details[data-lu-node="x:out"]');
-const receiveItem=page=>page.locator('#luFolderMenu [data-lu-folder-action="receive"]');
+// MU2-5 LIB-폴더설정: 설정 줄은 폴더 ⋯ [폴더 설정…] 하위 창(공용 고르기 창 #luFolderSetSheet) 안 켜고 끄는 줄(켜면 aria-pressed=true·✓ 네모).
+const receiveItem=page=>page.locator('#luFolderSetSheet [data-lu-folder-set="receive"]');
+const setItem=page=>page.locator('#luFolderMenu [data-lu-folder-action="settings"]');
+async function openSet(page){await setItem(page).click();await expect(page.locator('#luFolderSetSheet')).toBeVisible()}
 const folderLabel=page=>page.locator('#documentModal #libraryUploadFolder');
 const itemWrites=s=>s.writes.filter(w=>w.table==='items');
 async function upload(page,name){
@@ -34,14 +37,18 @@ test.describe('PC 1280 한 칸(왼쪽 나무 | 목록)',()=>{
     const {s,errors}=await bootLibrary(page,1280,{folders:FOLDERS,items:ITEMS,group:'폴더',init:{viewPrefs:{library_two:false},receiveFolder:null}});
     await expect(outside(page)).toBeVisible();
     await expect(page.locator('.lu-receive-mark,.ft-tag')).toHaveCount(0);
-    // 메뉴 한 줄(꺼짐): 색 선택 아래, 폴더 삭제 위.
+    // 메뉴 한 줄 [폴더 설정…]: 색 선택 아래, 폴더 삭제 위. 설정 줄은 메뉴에 늘어놓지 않는다 → 하위 창 안 한 줄(꺼짐).
     await openFolderMenu(page,RECV,1280);
+    const names=await page.locator('#luFolderMenu button').allTextContents();
+    expect(names.indexOf('폴더 설정…')).toBe(names.indexOf('색 선택…')+1);
+    expect(names).not.toContain('폴더 안 정한 자료 받기');
+    expect(names.at(-1)).toBe('삭제');
+    await openSet(page);
+    await expect(page.locator('#luFolderSetSheet h2')).toHaveText('폴더 설정');
     await expect(receiveItem(page)).toHaveText('폴더 안 정한 자료 받기');
     await expect(receiveItem(page)).toHaveAttribute('aria-pressed','false');
-    const names=await page.locator('#luFolderMenu button').allTextContents();
-    expect(names.indexOf('폴더 안 정한 자료 받기')).toBe(names.indexOf('색 선택…')+1);
-    expect(names.at(-1)).toBe('삭제');
     await receiveItem(page).click();
+    await expect(page.locator('#luFolderSetSheet')).toBeHidden();
     const asked=await answerAsk(page,true);
     expect(asked).toBe('폴더 밖 자료 3개도 ‘잡동사니’ 폴더로 옮길까요?');
     expect(s.receivePatches).toEqual([RECV]);
@@ -62,11 +69,12 @@ test.describe('PC 1280 한 칸(왼쪽 나무 | 목록)',()=>{
     expect(s.items.map(x=>x.document_id)).toEqual(['a-1']);
     expect(s.receiveFolder).toBe(RECV);
     // 켠 폴더의 메뉴: ✓.
-    await openFolderMenu(page,RECV,1280);
-    await expect(receiveItem(page)).toHaveText('✓ 폴더 안 정한 자료 받기');
+    await openFolderMenu(page,RECV,1280);await openSet(page);
+    await expect(receiveItem(page)).toHaveText('폴더 안 정한 자료 받기');
     await expect(receiveItem(page)).toHaveAttribute('aria-pressed','true');
     await shot(page,'pc-1280-menu.png',info);
     await page.keyboard.press('Escape');
+    await expect(page.locator('#luFolderSetSheet')).toBeHidden();
     // 폴더를 열지 않고 [자료 등록]: 창에 '‘잡동사니’ 폴더에 넣어요', 올린 자료는 서버가 받는 폴더에 넣고 화면은 따로 쓰지 않는다.
     await page.locator('#newDocumentBtn').click();
     await expect(folderLabel(page)).toHaveText('‘잡동사니’ 폴더에 넣어요');
@@ -87,7 +95,7 @@ test.describe('PC 1280 한 칸(왼쪽 나무 | 목록)',()=>{
     // 다른 폴더에서 켜면 그쪽으로(하나뿐). 물음에 [그대로 두기] → 설정만 바뀌고 폴더 밖 자료는 그대로.
     await page.locator('#libraryFolderNav [data-lu-nav=""]').click();
     await expect(outside(page)).toBeVisible();
-    await openFolderMenu(page,FA,1280);
+    await openFolderMenu(page,FA,1280);await openSet(page);
     await expect(receiveItem(page)).toHaveAttribute('aria-pressed','false');
     const writes=itemWrites(s).length;
     await receiveItem(page).click();
@@ -97,7 +105,7 @@ test.describe('PC 1280 한 칸(왼쪽 나무 | 목록)',()=>{
     expect(s.receiveFolder).toBe(FA);expect(itemWrites(s).length).toBe(writes);
     await expect(page.locator('#libraryFolderStatusLine')).toContainText('이제 폴더를 정하지 않은 자료는 ‘가상 A’ 폴더로 들어가요');
     // 끄기: 같은 줄을 다시 누르면 꺼지고 표시가 없어진다. 창에도 줄이 없다(지금처럼 폴더 밖).
-    await openFolderMenu(page,FA,1280);
+    await openFolderMenu(page,FA,1280);await openSet(page);
     await receiveItem(page).click();
     await expect(page.locator('.lu-receive-mark,#libraryFolderNav .ft-tag')).toHaveCount(0);
     expect(s.receiveFolder).toBe(null);expect(s.receivePatches).toEqual([RECV,FA,null]);
@@ -123,7 +131,7 @@ test.describe('PC 1280 한 칸(왼쪽 나무 | 목록)',()=>{
     expect(s.items.some(x=>x.document_id==='upload-1')).toBe(false);
     // 저장 실패: 메뉴로 켜려다 서버가 실패하면 알리고 설정·자료는 그대로.
     s.receiveFolderFail=true;
-    await openFolderMenu(page,FA,1280);
+    await openFolderMenu(page,FA,1280);await openSet(page);
     await receiveItem(page).click();
     await expect(page.locator('#libraryFolderStatusLine')).toHaveText('받는 폴더를 켜지 못했어요. 잠시 뒤 다시 해 주세요.');
     await expect(page.locator('.kptu-ask')).toHaveCount(0);
@@ -146,7 +154,7 @@ test.describe('PC 1280 한 칸(왼쪽 나무 | 목록)',()=>{
     const {s,errors}=await bootLibrary(page,1280,{folders:FOLDERS,items:ITEMS,group:'폴더',init:{viewPrefs:{library_two:false},receiveFolderMissing:true}});
     await openFolderMenu(page,RECV,1280);
     await expect(folderMenuItem(page,'색 선택…')).toBeVisible();
-    await expect(receiveItem(page)).toHaveCount(0);
+    await expect(setItem(page)).toHaveCount(0); // 설정 줄이 하나도 없으면 [폴더 설정…]도 없다
     await page.keyboard.press('Escape');
     await page.locator('#newDocumentBtn').click();
     await expect(page.locator('#documentModal')).toBeVisible();
@@ -163,6 +171,7 @@ test.describe('PC 1280 두 칸',()=>{
     await expect(page.locator('#documentList [data-lu-two]')).toBeVisible();
     const row=page.locator(`#documentList [data-lu-pane-i="0"] [data-lu-nav="${RECV}"]`);
     await row.click({button:'right'});
+    await openSet(page);
     await expect(receiveItem(page)).toHaveText('폴더 안 정한 자료 받기');
     await receiveItem(page).click();
     await answerAsk(page,true);
@@ -195,6 +204,7 @@ test.describe('폰 412',()=>{
   test('⋯ 메뉴 한 줄로 켜고 옮기기, 표시, 등록 창 한 줄, 가로로 넘치지 않음',async({page},info)=>{
     const {s,errors}=await bootLibrary(page,412,{folders:FOLDERS,items:ITEMS,group:'폴더',init:{receiveFolder:null}});
     await openFolderMenu(page,RECV,412);
+    await setItem(page).tap();
     await expect(receiveItem(page)).toBeVisible();
     await shot(page,'phone-412-menu.png',info);
     await receiveItem(page).tap();

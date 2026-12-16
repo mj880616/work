@@ -103,7 +103,16 @@ for(const width of [390,1280]){
   await noteMenuAction(page,'data-note-edit');await expect(noteField(page)).toBeVisible();
   // 반복 실행(spec-repeat 10번 중 1번)에서 긴 주소 줄 앞부분만 들어온 순간에 Ctrl+End를 눌러 덧붙인 줄이 주소 가운데에 끼었다 — 마지막 줄 전체가 들어온 것을 보고 친다.
   await expect(noteField(page)).toContainText(store().find(r=>r.id==='n-plain').raw_text.split('\n').at(-1));
-  await noteField(page).click();await page.keyboard.press('Control+End');await page.keyboard.press('Shift+Enter');await page.keyboard.insertText('덧붙인 줄');
+  // STAB108: Ctrl+End를 누른 뒤 캐럿이 정말 글 맨 끝(캐럿 뒤에 남은 글자가 없음)에 놓인 것을 보고 친다. CI에서 한 번 '덧붙인 줄'이 긴 주소 한가운데에 들어갔다(캐럿이
+  // 아직 클릭한 자리에 있었음). 끝에 놓일 때까지 Ctrl+End를 다시 누르며 기다린다 — 대기 시간을 늘리는 것이 아니라 '캐럿이 끝에 있다'는 상태를 기다린다.
+  await noteField(page).click();
+  await expect(async()=>{
+   await page.keyboard.press('Control+End');
+   expect(await page.evaluate(()=>{const pm=document.querySelector('[data-note-detail] [data-note-body-field] .ProseMirror'),sel=getSelection();
+    if(!pm||!sel.rangeCount||!pm.contains(sel.focusNode)||!sel.isCollapsed)return 'no caret';
+    const rest=document.createRange();rest.selectNodeContents(pm);rest.setStart(sel.focusNode,sel.focusOffset);return rest.toString();}),'캐럿 뒤에 남은 글자').toBe('');
+  }).toPass({timeout:5000});
+  await page.keyboard.press('Shift+Enter');await page.keyboard.insertText('덧붙인 줄');
   await expect(noteField(page)).toContainText('덧붙인 줄');
   await detail.locator('[data-note-save]').click();
   await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');

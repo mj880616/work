@@ -73,6 +73,10 @@ for(const width of [1280,720,412])test(`${width}: 조직 창 탭 — 네 탭 첫
  await expect(modal2.locator('#wdPeople .okp-chips [data-okp-add]')).toHaveText('+ 인물');
  const p=await firstLine(modal2,'people');expect(p.gap).toBe(12);expect(p.left).toBe(0);
  // 이 칸의 빈 글·작은 머리·'요즘' 줄은 작은 글(12px) — 창 공용 글자 규칙(h4 16px·p 14px)에 덮이지 않는다.
+ // 사람이 있으면 칸은 두 번 그린다(칩·'요즘'·'기록을 모으는 중…' → 기록이 모이면 '열린 것'·'지난 기록' 머리와 빈 글, org-key-people.js load).
+ // 한 번 읽기는 기록이 늦게 모인 실행에서 첫 그림('요즘' 1개)을 재므로, 마지막 그림(머리 2개·모으는 중 글 없음)을 기다린 뒤 잰다(STAB-2015).
+ await expect(modal2.locator('#wdPeople .okp-h')).toHaveCount(2);
+ await expect(modal2.locator('#wdPeople p[role="status"]')).toHaveCount(0);
  expect(await modal2.evaluate(m=>[...m.querySelectorAll('#wdPeople :is(.wait-empty,.okp-h,.okp-brief)')].map(e=>getComputedStyle(e).fontSize))).toEqual(Array(5).fill('12px'));
  await shot(page,modal2,`${width}-people-2`);
  expect(errors).toEqual([]);

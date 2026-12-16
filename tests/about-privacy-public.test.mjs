@@ -41,7 +41,7 @@ test('처리방침 주소는 410·404에 걸리지 않고 Pages에서 가져온�
     try {
       const response = await router.fetch(new Request(`https://${host}/work/about/privacy/`));
       assert.equal(response.status, 200, host);
-      assert.equal(calls[0].url, 'https://mj880616.github.io/work/about/privacy/', host);
+      assert.equal(calls[0].url, 'https://workonplus.github.io/work/about/privacy/', host);
     } finally {
       globalThis.fetch = originalFetch;
     }

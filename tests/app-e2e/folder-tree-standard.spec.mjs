@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { pinch } from './helpers/pinch.mjs';
+import { openNoteFolderMenu, enterNoteFolder } from './helpers/note-row-menu.mjs';
 // FOLDER-나무새기준(S51-12, 요청함 11/06 01:31·명진 01:39 'ㅇㅋ'): 노트·자료실 폴더 나무가 같은 공용 줄·상자(folder-tree-ui.mjs, folder-tree.css ft-).
 // 폰(412×915): '최근' 상자 + 폴더 상자, 폴더를 누르면 그 자리에서 하위 폴더·노트까지 펼침(폴더 그림 열린/닫힌 모양, 세모·꺽쇠 없음),
 // 노트가 많으면 처음 5개 + 'n개 더 보기', 펼친 폴더 위 두 손가락 벌리기 = 그 폴더만([‹] 위치 줄), 오므리기·[‹]·뒤로 키 = 펼친 자리 그대로 나무.
@@ -82,7 +83,7 @@ test('노트 폰 412: 최근 상자 + 폴더 상자, 그 자리 펼치기 · n�
   expect(await sub.evaluate(e => getComputedStyle(e).borderTopWidth)).toBe('0px');
   expect(await sub.locator('.ft-name').evaluate(e => getComputedStyle(e).fontWeight)).toBe('400');
   const [topX, subX] = await Promise.all([folderRow(page, U(2)).locator('.ft-ico').boundingBox(), sub.locator('.ft-ico').boundingBox()]);
-  expect(subX.x - topX.x).toBeGreaterThan(15);
+  expect(Math.abs(subX.x - topX.x - 12)).toBeLessThan(1); // 한 단계 12px(UI-나무들여쓰기12)
   await noDots(page, '[data-note-list]');
   await page.screenshot({ path: 'test-results/ft-notes-phone-tree.png' });
   // ④ 펼친 '업무 메모' ⋯ [이 폴더로 들어가기] → 그 폴더만([‹] 노트 › 업무 메모 · 8), 폴더 상자·최근 상자 없음.
@@ -94,7 +95,7 @@ test('노트 폰 412: 최근 상자 + 폴더 상자, 그 자리 펼치기 · n�
   await pinch(page, page.locator(`#noteRows [data-nx-note="w2"]`), 'in');
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.rowSize)).toBe('m');
   await page.locator('#noteRows [data-nx-note="w2"]').evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  const enterNotes = async id => { await folderRow(page, id).locator('[data-nx-folder-more]').first().tap(); await page.locator('#noteDocMenu [data-nx-enter]').click(); };
+  const enterNotes = async id => { await enterNoteFolder(page, id, { tap: true }); };
   await folderRow(page, U(1)).evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
   const y0 = await page.evaluate(() => window.scrollY);
   await enterNotes(U(1));
@@ -135,7 +136,7 @@ for (const [width, height, name] of [[884, 1000, '폴드 펼침'], [1280, 900, '
   await expect(work).toHaveClass(/ft-top/);
   expect(await work.locator('.ft-name').evaluate(e => getComputedStyle(e).fontWeight)).toBe('700');
   await expect(work.locator('.ft-num')).toHaveText('8');
-  await work.locator('[data-nx-folder-more]').click(); // UI-폴더누르기한규칙(S57-5): 나무 누르기 = 펼침만, 들어가기 = ⋯ [이 폴더로 들어가기]
+  await openNoteFolderMenu(page, await work.getAttribute('data-nx-folder'), { menu: false }); // UI-폴더누르기한규칙(S57-5): 나무 누르기 = 펼침만, 들어가기 = ⋯(넓은 화면은 우클릭) [이 폴더로 들어가기]
   await page.locator('#noteDocMenu [data-nx-enter]').click();
   await expect(page.locator('[data-nx-here]')).toHaveText('업무 메모 · 8');
   await expect(page.locator('#noteRows [data-note-row]')).toHaveCount(8);
@@ -210,6 +211,39 @@ test('파일 폰 412: [‹]로 나무에 돌아온 바로 그때 ⋯를 눌러�
   await expect(tree).toBeHidden();
   await page.goBack();
   await expect(tree).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+// STAB-파일나무메뉴(#4247·#3383): 위처럼 ⋯ 메뉴가 늦은 뒤로가기를 기다리는 동안 나무가 다시 그려져도(늦게 온 서버 보기 설정 → 나무 다시 그리기)
+// 메뉴가 열린다 — 전에는 누른 ⋯가 문서에서 떨어져 아무 말 없이 열리지 않았다(main 시험이 [이 폴더로 들어가기]를 30초 기다리다 끝남).
+// 기다린 뒤에는 같은 표시의 새 ⋯에 연다(공용 anchored-menu.js liveTrigger).
+test('파일 폰 412: ⋯ 메뉴가 열리기를 기다리는 동안 나무가 다시 그려져도 메뉴가 열린다', async ({ page }) => {
+  const { start, openFiles, phoneFolder } = await import('./helpers/files-server.mjs');
+  const { errors } = await start(page, 412);
+  await openFiles(page, 412);
+  const tree = page.locator('#filesRoot [data-fx-tree]');
+  await expect(tree.locator('[data-fx-box="od"] [data-fx-fold="od:OD!2"]')).toBeVisible();
+  await phoneFolder(page, 'od', 'OD!2');
+  await expect(tree).toBeHidden();
+  const seen = await page.evaluate(() => {
+    const sel = '#filesRoot [data-fx-tree] [data-fx-fold="od:OD!1"] [data-fx-tmenu]';
+    document.querySelector('#filesRoot [data-fx-list] [data-fx-up]').click();
+    const pressed = document.querySelector(sel), waiting = !!window.KPTURouter?.layer?.settling?.();
+    pressed.click();
+    window.dispatchEvent(new Event('kptu:view-prefs-ready')); // 앱이 스스로 하는 다시 그리기(files.js: 설정이 오면 나무를 다시 그림)
+    return {waiting, kept: document.querySelector(sel) === pressed && pressed.isConnected};
+  });
+  // 이 시험이 보려는 순간(메뉴가 기다리는 중 + 그 사이 나무 다시 그리기)이 실제로 만들어졌는지 먼저 본다.
+  // FILES-기억목록(요청 4266): 공용 dom-patch.mjs 뒤로 바뀌지 않은 줄은 다시 그려도 같은 노드라, 누른 ⋯는 문서에서 떨어지지 않는다.
+  expect(seen).toEqual({waiting: true, kept: true});
+  const enter = page.locator('#rowMenu').getByRole('button', { name: '이 폴더로 들어가기' });
+  await expect(enter).toBeVisible();
+  await page.waitForFunction(() => !window.KPTURouter?.layer?.settling?.());
+  await expect(enter).toBeVisible();
+  await expect(tree.locator('[data-fx-fold="od:OD!1"] [data-fx-tmenu]')).toHaveAttribute('aria-expanded', 'true');
+  await enter.click();
+  await expect(tree).toBeHidden();
+  await expect(page.locator('#filesRoot [data-fx-list] [data-fx-row]').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 

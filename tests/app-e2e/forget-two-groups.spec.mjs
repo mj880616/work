@@ -11,6 +11,9 @@ const cid=n=>`c0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const fid=n=>`a0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const famId='f0000000-0000-4000-8000-000000000001';
 const cand=(n,over={})=>({id:cid(n),kind:'request',summary:`가짜 요청 ${n}`,due:null,source_kind:'telegram',source_id:fid(n),source_day:'2026-10-06',evidence:'근거',project_id:null,organization_id:null,status:'open',task_id:null,task_due:null,created_at:`2026-10-06T0${n}:00:00Z`,decided_at:null,...over});
+// FORGETWORK(2026-12-14 사용자 결정, 요청 4411): 업무 묶음 줄은 업무 제안(후보) 대신 미분류 업데이트 — 후보 줄은 표에 있어도 그리지 않는다.
+const uid=n=>`10000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+const note=n=>({id:uid(n),workspace_id:'w',kind:'basket',title:null,raw_text:`지어낸 업데이트 ${n}`,occurred_at:`2026-10-06T0${n}:00:00Z`,created_at:'2026-10-06T00:00:00Z',updated_at:'2026-10-06T00:00:00Z',archived_at:null,ai_export_allowed:true,metadata:{},attachments:[]});
 const family=()=>[{id:famId,kind:'plan',body:'지어낸 약속 한 줄',said_when:null,firmness:'planned',origin:'telegram',origin_day:'2026-10-05',status:'new',created_at:'2026-10-06T02:30:00Z'}];
 async function fixture(page,{width,features=['telegram','family'],prefs=null}={}){
   await page.setViewportSize({width,height:900});
@@ -21,7 +24,8 @@ async function fixture(page,{width,features=['telegram','family'],prefs=null}={}
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_todo_candidates',r=>{const q=new URL(r.request().url()).searchParams;let out=cands;const st=q.get('status');if(st==='eq.open')out=out.filter(c=>c.status==='open');else if(st?.startsWith('in.'))out=out.filter(c=>c.status!=='open');if(q.get('source_kind')==='eq.telegram')out=out.filter(c=>c.source_kind==='telegram');return r.fulfill({json:out});});
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_feed_items',r=>r.fulfill({json:[{id:fid(1),room_key:'room-a',room_label:'가상 지부방'}]}));
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_family_notes',r=>r.fulfill({json:family()}));
-    await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_notes',r=>r.fulfill({json:[]}));
+    const notes=[note(1),note(3)];
+    await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_notes',r=>{const q=new URL(r.request().url()).searchParams;if(r.request().method()!=='GET'||q.get('metadata')||(q.get('kind')&&q.get('kind')!=='eq.basket'))return r.fulfill({json:[]});return r.fulfill({json:notes});});
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_record_links',r=>r.fulfill({json:[]}));
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_journal_memorable',r=>r.fulfill({json:[]}));
     await page.route(u=>u.origin===SB&&u.pathname==='/functions/v1/ai-assist',r=>{let b=null;try{b=r.request().postDataJSON();}catch{b=null;}return b?.kind==='journal_memorable'?r.fulfill({json:{ok:true,kind:'journal_memorable',day:b.day,skipped:'fresh'}}):r.fallback();});
@@ -43,8 +47,8 @@ for(const width of [412,1280])test(`가족 기능이 있으면 '업무 n'·'가�
   await expect(list(page).locator('[data-nbx-kind]')).toHaveCount(2);
   await expect(head(page,'work')).toHaveText('업무 · 잊지 말기 제안 2');
   await expect(head(page,'family')).toHaveText('가족 · 잊지 말기 제안 1');
-  // 업무 묶음 = 챙길 것(03:00) → 텔레그램(01:00), 가족 묶음 = 가족 줄. 업무가 위.
-  expect(await grp(page,'work').locator('[data-nbx-row]').evaluateAll(ls=>ls.map(l=>l.dataset.nbxRow))).toEqual([`c:${cid(3)}`,`c:${cid(1)}`]);
+  // 업무 묶음 = 미분류 업데이트(03:00 → 01:00, 후보 줄은 없음), 가족 묶음 = 가족 줄. 업무가 위.
+  expect(await grp(page,'work').locator('[data-nbx-row]').evaluateAll(ls=>ls.map(l=>l.dataset.nbxRow))).toEqual([`u:${uid(3)}`,`u:${uid(1)}`]);
   expect(await grp(page,'family').locator('[data-nbx-row]').evaluateAll(ls=>ls.map(l=>l.dataset.nbxRow))).toEqual([`f:${famId}`]);
   expect(await list(page).locator('> li').evaluateAll(ls=>ls.map(l=>l.dataset.nbxKind))).toEqual(['work','family']);
   // 색만으로 가르지 않는다: 두 머리 줄의 글자('업무'·'가족')가 다르다. 앞 표시(■·●)는 없다. (머리 줄 보이는 높이·누르는 범위는 아래 별도 시험)

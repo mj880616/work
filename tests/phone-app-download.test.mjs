@@ -25,7 +25,7 @@ test('폰 앱 고르기: phone-app-v*의 web2-phone-<같은 판>.apk 중 판 번
   ];
   const got = pickPhoneApp(list);
   assert.deepEqual(got, {version: '0.5.10', url: apkUrl('0.5.10'), size: 9_000_000}, '0.5.10 > 0.5.9 > 0.5.8(숫자 비교), 초안·미리보기·다른 이름·크기 0·64MB 초과·이상한 태그 제외');
-  assert.equal(got.url, 'https://github.com/mj880616/work/releases/download/phone-app-v0.5.10/web2-phone-0.5.10.apk', '주소는 받은 값이 아니라 저장소·태그·파일 이름으로 만든다');
+  assert.equal(got.url, 'https://github.com/workonplus/work/releases/download/phone-app-v0.5.10/web2-phone-0.5.10.apk', '주소는 받은 값이 아니라 저장소·태그·파일 이름으로 만든다');
   for (const bad of [null, {}, 'x', [], [rel('basket-pc-v0.5.1', [{name: 'web2-phone-0.5.1.apk', size: 5}])]]) assert.equal(pickPhoneApp(bad), null);
 });
 
@@ -79,7 +79,7 @@ test('PC 프로그램 고르기: basket-pc-v*의 BasketDropApp-win-Setup.exe 중
   ];
   const got = pickPcApp(list);
   assert.deepEqual(got, {version: '0.5.10', url: setupUrl('0.5.10'), size: 90_000_000});
-  assert.equal(got.url, 'https://github.com/mj880616/work/releases/download/basket-pc-v0.5.10/BasketDropApp-win-Setup.exe', '주소는 저장소·태그·파일 이름으로 만든다');
+  assert.equal(got.url, 'https://github.com/workonplus/work/releases/download/basket-pc-v0.5.10/BasketDropApp-win-Setup.exe', '주소는 저장소·태그·파일 이름으로 만든다');
   for (const bad of [null, {}, 'x', [], [rel('phone-app-v0.5.1', [setup()])]]) assert.equal(pickPcApp(bad), null);
   assert.equal(pickPhoneApp(list).version, '9.9.9', '폰 앱 고르기는 PC 릴리스를 보지 않는다');
 });
@@ -108,7 +108,7 @@ test('PC 도우미 이름·안내: 보조 프로그램임이 드러나고 WORK O
   // 내려받기 글자에는 '도우미'가 없다(같은 종류 전수: 로그인 단추·계정 메뉴·앱 정보 줄).
   assert.doesNotMatch(readFileSync(new URL('../app/login/index.html', import.meta.url), 'utf8'), /도우미 내려받기/);
   assert.doesNotMatch(readFileSync(new URL('../app/topbar-actions.js', import.meta.url), 'utf8'), /도우미 내려받기/);
-  assert.match(readFileSync(new URL('../app/topbar-actions.js', import.meta.url), 'utf8'), /\$\{PC_BUTTON\}<\/span>/);
+  assert.match(readFileSync(new URL('../app/app-download-guide.js', import.meta.url), 'utf8'), /'adg-sub', PC_BUTTON\)/); // 요청 4140: 계정 메뉴 줄 대신 안내 창 안 작은 링크
   assert.doesNotMatch(readFileSync(new URL('../app/app-info.js', import.meta.url), 'utf8'), /PC_HELPER_NAME\} 도우미/);
   for (const file of ['../app/login/index.html', '../app/login/app-download.js', '../app/topbar-actions.js', '../app/app-download.mjs', '../app/pc-files-model.mjs', '../app/files.js'])
     assert.doesNotMatch(readFileSync(new URL(file, import.meta.url), 'utf8'), /윈도우 PC 프로그램 내려받기|노조\+ 업로드 프로그램/, file);

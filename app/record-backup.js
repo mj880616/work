@@ -7,6 +7,8 @@
 // S68-02: 새 사용자가 처음 만드는 맨 위 폴더는 'WORK ON+ 백업'(이미 있는 폴더는 이름 그대로, 서버 _shared/brand-folders.mjs).
 //   화면은 서버가 알려 준 실제 폴더 이름(status folder_name·run root_name)을 쓰고, 모를 때만 기본 이름 'WORK ON+ 백업'.
 // S69-42: 서버가 백업할 때 옛 이름('노조+ 백업')을 새 이름으로 바꾸므로 기본 이름도 누구나 새 이름(명진 화면 포함).
+// 종류 목록은 서버가 정한다(요청 3648 B2): 텔레그램·통화는 서버 허용 표에 그 기능이 있는 작업공간에만 오고, default:false인 종류(가족 기록·텔레그램·통화)는
+//   처음에 꺼진 채로 보이며 매주 자동 백업에는 넣지 않는다(defaultKinds 한 곳).
 // 자동 백업: 서버 예약은 기록을 읽을 로그인이 없어(기록은 본인 토큰으로만 읽음) 앱을 연 뒤 2분에 마지막 백업이 7일 넘었으면 한 번 한다(원장 사본과 같은 방식).
 import {viewPrefs} from './view-prefs.js';
 import {putNotice, removeNotice} from './notice-bar.js';
@@ -15,7 +17,9 @@ import {waitHtml, failHtml} from './wait-state.js';
 import {groupHtml, switchRow, actionRow, navRow, linkRow, noteHtml} from './settings-list.mjs';
 
 const ENDPOINT = '/functions/v1/record-backup';
-const AUTO_EVERY_DAYS = 7, START_DELAY_MS = 120000, INTRO_KEY = 'record-backup-intro', DONE_KEY = 'record-backup-done';
+const AUTO_EVERY_DAYS = 7, START_DELAY_MS = 120000, INTRO_KEY = 'record-backup-intro', DONE_KEY = 'record-backup-done', FOLDER_KEY = 'record-backup-folder';
+// 폴더 문제(새로 만들지 않고 멈춘 것): 알림 줄로 알리고 자동 백업을 하지 않는다.
+export const FOLDER_PROBLEMS = Object.freeze(['BACKUP_FOLDER_GONE', 'BACKUP_FOLDER_AMBIGUOUS']);
 const SAFE_URL = /^https:\/\/drive\.google\.com\/drive\/folders\/[A-Za-z0-9_-]{10,200}$/;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 // 맨 위 폴더 이름: 서버가 알려 준 실제 이름(짧은 글자만), 없으면 기본 이름.
@@ -26,6 +30,10 @@ const ERRORS = {
   DRIVE_AUTH_EXPIRED: '구글 드라이브 연결이 끝났어요. 업무 자료에서 다시 연결해 주세요.',
   DRIVE_PUBLIC_SHARING_FOUND: "'WORK ON+ 백업' 폴더가 공유돼 있어 백업하지 않았어요. 드라이브에서 공유를 끈 뒤 다시 해 주세요.",
   RECORD_READ_LIMIT: '기록이 너무 많아 한 번에 받지 못했어요. 종류를 나눠 백업해 주세요.',
+  // DRVFIX(12/15): 서버는 백업 폴더를 못 찾거나 같은 이름이 둘이면 새로 만들지 않고 멈춘다 — 화면 맨 위 알림 줄로도 알린다(folderLine).
+  BACKUP_FOLDER_GONE: '백업 폴더를 찾지 못해 이번 백업을 하지 않았어요. 폴더를 휴지통에 넣었다면 되살려 주세요.',
+  BACKUP_FOLDER_AMBIGUOUS: '백업 폴더가 둘이라 이번 백업을 하지 않았어요. 드라이브에서 하나만 남겨 주세요.',
+  BACKUP_BUSY: '백업이 이미 진행 중이에요. 잠시 뒤 다시 해 주세요.',
 };
 export const errorText = (code, folder) => code === 'DRIVE_PUBLIC_SHARING_FOUND' && folderName(folder) !== DEFAULT_FOLDER
   ? `'${folderName(folder)}' 폴더가 공유돼 있어 백업하지 않았어요. 드라이브에서 공유를 끈 뒤 다시 해 주세요.`
@@ -42,6 +50,9 @@ export function justJoined(createdAt, now) {
   const at = Date.parse(createdAt || '');
   return Number.isFinite(at) && now - at >= 0 && now - at < JOINED_DAYS * 86400000;
 }
+// 처음 켜 둘 종류 = 매주 자동 백업이 받는 종류: 서버가 기본 꺼짐(default:false)이라 한 종류와 옛 'personal' 빈 종류는 뺀다.
+export const shownKinds = kinds => (Array.isArray(kinds) ? kinds : []).filter(k => k && (k.key !== 'personal' || k.count > 0));
+export const defaultKinds = kinds => shownKinds(kinds).filter(k => k.default !== false).map(k => k.key);
 export const doneText = r => `내 드라이브 › ${folderName(r.root_name)} › ${r.date} 에 ${Number(r.count).toLocaleString('ko-KR')}건을 받았어요.`;
 const when = at => formatSeoulTime(at, {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'});
 
@@ -67,6 +78,14 @@ function doneLine(r) {
   putNotice(DONE_KEY, {priority: 70, element: el});
 }
 
+function folderLine(code) {
+  const el = document.createElement('aside');
+  el.className = 'kptu-notice-line'; el.dataset.notice = FOLDER_KEY; el.setAttribute('aria-label', '백업 폴더 알림');
+  el.innerHTML = `<span role="alert">${esc(errorText(code))}</span><button type="button" class="kptu-notice-line-close icon-btn" aria-label="닫기">✕</button>`;
+  el.querySelector('button').onclick = () => removeNotice(FOLDER_KEY);
+  putNotice(FOLDER_KEY, {priority: 75, element: el});
+}
+
 /** ① 내 프로필 '내 기록 백업' 장. host 안을 이 함수만 그린다(공용 설정 줄).
  *  매주 자동 백업 스위치(서버 화면 기억) / '백업할 것' 종류마다 개수 + 스위치(고른 것은 이 화면 메모리 — 저장 칸은 DB 검사가 auto·intro만 받아 없음) /
  *  지금 백업(마지막 시각) / 백업 폴더 열기 ↗ / 이미 있는 것 한 줄. 첫 화면 요약은 마지막 백업 날짜(onSummary). */
@@ -82,8 +101,8 @@ export function mountRecordBackup(host, {rt = window.KPTURuntime, onSummary} = {
     const p = prefs();
     if (!status) { host.innerHTML = failed ? failHtml({retry: 'data-rb-retry'}) : waitHtml({rows: 4}); return; }
     summary();
-    const kinds = status.kinds.filter(k => k.key !== 'personal' || k.count > 0);
-    picked ??= new Set(kinds.map(k => k.key));
+    const kinds = shownKinds(status.kinds);
+    picked ??= new Set(defaultKinds(status.kinds));
     const weeks = status.keep_weeks || 4;
     const auto = groupHtml([switchRow({label: '매주 자동 백업', desc: `앱을 열 때 · 최근 ${weeks}주만 남겨요`, checked: p.auto, attrs: {'data-rb-auto': true}, ariaLabel: '매주 자동 백업'})]);
     const list = groupHtml(kinds.map(k => switchRow({label: k.label, desc: k.note ? k.note : Number(k.count).toLocaleString('ko-KR'), checked: picked.has(k.key), disabled: busy, attrs: {'data-rb-kind': k.key}})), {title: '백업할 것'});
@@ -94,7 +113,8 @@ export function mountRecordBackup(host, {rt = window.KPTURuntime, onSummary} = {
       : navRow({label: '드라이브 연결', desc: '구글 드라이브를 먼저 연결해 주세요', attrs: {'data-rb-connect': true}});
     const open = status.connected && SAFE_URL.test(folderUrl || '') ? linkRow({label: '백업 폴더 열기', desc: `내 드라이브 › ${folderName(status.folder_name)}`, href: folderUrl, attrs: {'data-rb-folder': true}}) : '';
     const done = result ? `<p class="sl-status rb-done" role="status">${esc(doneText(result))}</p>` : '';
-    host.innerHTML = `${auto}${list}${done}${error ? `<p class="sl-status sl-error rb-error" role="alert">${esc(error)}</p>` : ''}${groupHtml([run, open])}${noteHtml('일정·할 일은 구글에, 업무 자료 파일은 내 드라이브에 이미 있어요')}`;
+    const shown = error || (FOLDER_PROBLEMS.includes(status.folder_error) ? errorText(status.folder_error) : '');
+    host.innerHTML = `${auto}${list}${done}${shown ? `<p class="sl-status sl-error rb-error" role="alert">${esc(shown)}</p>` : ''}${groupHtml([run, open])}${noteHtml('일정·할 일은 구글에, 업무 자료 파일은 내 드라이브에 이미 있어요')}`;
   }
   host.addEventListener('change', e => {
     const kind = e.target.closest?.('[data-rb-kind]');
@@ -108,8 +128,9 @@ export function mountRecordBackup(host, {rt = window.KPTURuntime, onSummary} = {
     busy = true; error = ''; result = null; render();
     try {
       result = await runBackup(rt, [...picked]);
-      status = {...status, last_at: new Date().toISOString(), last_count: result.count, folder_name: result.root_name || status.folder_name};
-    } catch (err) { error = errorText(err?.message, status?.folder_name); } // 서버 오류 코드가 runtime 오류 message로 온다(runtime-client.js responseMessage)
+      status = {...status, last_at: new Date().toISOString(), last_count: result.count, folder_name: result.root_name || status.folder_name, folder_error: null};
+      removeNotice(FOLDER_KEY);
+    } catch (err) { error = errorText(err?.message, status?.folder_name); if (FOLDER_PROBLEMS.includes(err?.message)) folderLine(err.message); } // 서버 오류 코드가 runtime 오류 message로 온다(runtime-client.js responseMessage)
     busy = false; render();
   });
   window.addEventListener('kptu:view-prefs-rejected', () => render());
@@ -138,10 +159,15 @@ export function startRecordBackup({rt = window.KPTURuntime, now = () => Date.now
     if (!prefs().auto || running) return;
     try {
       const s = await call(rt, 'status');
-      if (!s?.connected || !autoDue(prefs().auto, s.last_at, now())) return;
-      const kinds = s.kinds.filter(k => k.key !== 'personal' || k.count > 0).map(k => k.key);
+      if (!s?.connected) return;
+      if (FOLDER_PROBLEMS.includes(s.folder_error)) { folderLine(s.folder_error); return; } // 폴더 문제면 자동 백업을 하지 않고 알린다
+      if (!autoDue(prefs().auto, s.last_at, now())) return;
+      const kinds = defaultKinds(s.kinds);
+      if (!kinds.length) return;
       doneLine(await runBackup(rt, kinds));
-    } catch { /* 조용히: 다음에 앱을 열 때 다시 */ }
+    } catch (err) {
+      if (FOLDER_PROBLEMS.includes(err?.message)) folderLine(err.message); // 폴더 문제는 알린다. 그 밖은 조용히: 다음에 앱을 열 때 다시
+    }
   }
   if (viewPrefs.status?.() === 'ok') intro(); else window.addEventListener('kptu:view-prefs-ready', intro, {once: true});
   setTimeout(() => { void auto(); }, delay);

@@ -10,7 +10,7 @@ import {menuRuleIssues} from '../app/menu-words.mjs';
 const read = p => readFileSync(p, 'utf8');
 
 test('표: 열기 · 새 폴더 · 이름 바꾸기 · 폴더로 옮기기… · 색 선택… — 곁 항목 — 삭제, 있는 칸만', () => {
-  assert.deepEqual(FOLDER_ROW_ORDER, ['open', 'top', 'newFolder', 'rename', 'move', 'color', 'side', 'delete']);
+  assert.deepEqual(FOLDER_ROW_ORDER, ['open', 'top', 'newFolder', 'rename', 'move', 'color', 'nameSort', 'side', 'delete']);
   const all = folderRowItems({open: true, top: [{key: 'select', label: '선택'}], newFolder: true, rename: true, move: true, color: true, side: [{key: 'up', label: '위로'}], delete: true});
   assert.deepEqual(all.map(x => x.label), [FOLDER_ENTER_LABEL, '선택', '새 폴더', '이름 바꾸기', '폴더로 옮기기…', '색 선택…', '위로', '삭제']);
   assert.deepEqual(all.filter(x => x.sep).map(x => x.key), ['up', 'delete']);
@@ -19,7 +19,7 @@ test('표: 열기 · 새 폴더 · 이름 바꾸기 · 폴더로 옮기기… ·
   assert.deepEqual(folderRowItems({delete: true, rename: true}).map(x => x.label), ['이름 바꾸기', '삭제']);
   assert.deepEqual(menuRuleIssues(all), []);
   assert.equal(PRESS_ENTER, FOLDER_ENTER_LABEL, '들어가기 글자는 한 곳');
-  assert.deepEqual(Object.values(FOLDER_ROW_LABEL).slice(1), ['새 폴더', '이름 바꾸기', '폴더로 옮기기…', '색 선택…', '삭제']);
+  assert.deepEqual(Object.values(FOLDER_ROW_LABEL).slice(1), ['새 폴더', '이름 바꾸기', '폴더로 옮기기…', '색 선택…', '이름 순으로 정리', '삭제']);
 });
 
 test('[파일] 폴더 줄 ⋯는 표 순서(곁 항목은 색 선택… 다음, 삭제는 맨 아래)', () => {

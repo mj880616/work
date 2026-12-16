@@ -231,7 +231,8 @@ test('연결: 크게 보기가 확대를 붙이고, 화면 전체 확대 대신 
   assert.match(css, /\.diary-viewer\[data-strip-zoom\] \.diary-viewer-strip\{[^}]*overflow-x:hidden; touch-action:none/);
   assert.match(photos, /hires:hiresOf/);
   assert.match(photos, /phone\.mediaUrl\(item\)[\s\S]*gdMediaBlob\(rt, item\.gdId\)[\s\S]*odMediaUrl\(rt, item\.id, 'download'\)/);
-  assert.match(diary, /hires:item => \(item\.kind === 'od'/);
+  // 요청 4246: 일기 확대 원본도 폰 사본부터(viewSrc = localFirst 첫 칸) 고른 뒤 같은 길.
+  assert.match(diary, /hires:shown => \{ const item = viewSrc\(shown\); return item\.kind === 'od'/);
   // 기기 저장 없음.
   for (const src of [strip, gesture, readZ('app/photo-viewer-model.mjs')]) assert.doesNotMatch(src, new RegExp(['local' + 'Storage', 'session' + 'Storage', 'indexed' + 'DB'].join('|')));
 });

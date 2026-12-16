@@ -2,7 +2,8 @@
 // - 창을 열면 서버(account-delete, action check)가 같은 삭제를 끝까지 해 본 뒤 되돌려 '지울 수 있는지'만 알려 준다(아무것도 안 지워짐).
 // - 무엇이 삭제되는지·무엇이 남는지·되돌릴 수 없음을 한 줄로 늘 보이고, 자세한 목록은 접어 둔다.
 // - 확인 글자 '삭제'를 넣어야 [계정 삭제]가 눌린다(서버도 같은 글자를 다시 본다). 누가·어느 작업공간인지는 서버가 로그인으로만 정한다.
-// - 끝나면 서버가 모든 로그인을 끊고, 이 화면은 평소 로그아웃 길(KPTUTeamAuth.logout)로 로그인 화면에 간다.
+// - 끝나면 서버가 구글 연결(드라이브·캘린더 권한)을 끊고(google_revoke, 요청 3648 L2) 모든 로그인을 끊는다. 이 화면은 결과 한 줄을 보인 뒤
+//   평소 로그아웃 길(KPTUTeamAuth.logout)로 로그인 화면에 간다. 탈퇴 전 백업은 권하지 않는다(L1, 2026-12-11 사용자 결정).
 // 기기 저장 없음. 창은 뒤로가기로 닫힌다(KPTURouter.layer).
 import {waitInlineHtml} from './wait-state.js';
 import {groupHtml, actionRow} from './settings-list.mjs';
@@ -17,6 +18,10 @@ export const REFUSAL_TEXT = {
   ACCOUNT_DELEGATED_REFUSED: '이 로그인으로는 삭제할 수 없어요. 앱에서 직접 로그인한 뒤 해 주세요.',
   NOT_READY: '아직 준비 중이에요. 잠시 뒤 다시 해 주세요.',
 };
+// 삭제가 끝난 뒤 한 줄: 서버가 구글 연결을 끊었는지(google_revoke). 못 끊었으면 직접 끊는 곳을 알려 준다.
+export const doneText = revoke => revoke === 'failed'
+  ? "삭제했어요. 구글 연결은 끊지 못했어요 — 구글 계정 '타사 연결'에서 직접 끊을 수 있어요. 로그아웃해요."
+  : revoke === 'done' ? '삭제했어요. 구글 연결도 끊었어요. 로그아웃해요.' : '삭제했어요. 로그아웃해요.';
 export const refusalText = code => REFUSAL_TEXT[code] || '삭제할 수 있는지 확인하지 못했어요. 잠시 뒤 다시 해 주세요.';
 // 서버 답의 거절 이름(알려진 것만) → 없으면 함수가 아직 없음(404·503)을 '준비 중'으로.
 const errCode = e => (REFUSAL_TEXT[e?.serverCode] ? e.serverCode : '') || (e?.status === 404 || e?.status === 503 ? 'NOT_READY' : '');
@@ -27,7 +32,7 @@ const DIALOG_HTML = `<header class="acd-head"><h2 id="accountDeleteTitle">계정
 <details class="acd-more"><summary>삭제되는 것 · 남는 것</summary>
 <p class="acd-sub">삭제되는 것</p>
 <ul><li>내 작업공간의 기록 전부: 노트·메모·하루 기록·보고와 회의 기록·원장·업무 자료 목록·저장한 글·공유 페이지와 사진·일정과 할 일 연결·화면 설정</li>
-<li>프로필, 구글 드라이브·캘린더 연결 정보, 폰 알림 등록, 잠금 PIN, 보낸 의견</li>
+<li>프로필, 구글 드라이브·캘린더 연결 정보(구글 계정의 앱 연결도 함께 끊어요), 폰 알림 등록, 잠금 PIN, 보낸 의견</li>
 <li>내 묶음 자리(나 혼자인 묶음은 묶음째). 다른 사람의 기록은 그대로예요.</li></ul>
 <p class="acd-sub">남는 것</p>
 <ul><li>구글 드라이브 파일, 구글 캘린더 일정, 구글 할 일 — 내 구글 계정에 그대로 있어요. 필요 없으면 구글에서 직접 삭제해요.</li>
@@ -100,14 +105,14 @@ async function run() {
   try {
     const r = await state.rt.api(ENDPOINT, {method: 'POST', body: {action: 'delete', confirm: CONFIRM_WORD}, singleFlight: false, refreshSession: false, timeoutMs: 120000});
     if (r?.ok !== true) throw new Error('ACCOUNT_DELETE_BAD_ANSWER');
-    say('삭제했어요. 로그아웃해요.');
+    say(doneText(r.google_revoke));
     state.done = true;
     // 서버가 이미 모든 로그인을 끊었다. 이 기기의 로그인 정보는 평소 로그아웃 길로 비운다(로그인 화면으로 감).
     setTimeout(() => {
       const logout = window.KPTUTeamAuth?.logout;
       if (typeof logout === 'function') { void logout(); return; }
       state?.rt?.session?.write?.(null); location.reload();
-    }, 1200);
+    }, r.google_revoke === 'failed' ? 4000 : 1200); // 못 끊었다는 안내는 읽을 시간을 둔다
   } catch (e) {
     if (!state) return;
     state.busy = false; paint();

@@ -186,7 +186,7 @@ test('basket row button [업무 노트에] also waits while that update\'s attac
  await page.locator('#detailBasketFiles').setInputFiles(uploadFiles(['one.txt']));await page.locator('[data-basket-upload]').click();
  await expect.poll(()=>u.calls.length).toBe(1);
  await page.locator('[data-basket-cancel]').click();await page.locator('[data-basket-close]').click();
- await page.locator('[data-nbx-row="u:n"] .nbx-more').click();await page.locator('#basketRowMenu [data-basket-row-act="note-work"]').click(); // FORGET-줄단추정리: ⋯ 맨 위
+ await page.locator('[data-nbx-row="u:n"] .nbx-more').click();await page.locator('#basketRowMenu [data-basket-row-act="send"]').click();await page.locator('#forgetSendSheet [data-nbx-send="note-work"]').click(); // MU2-2: ⋯ [보낼 곳…] 하위 창
  await expect(page.locator('[data-basket-list-status]')).toContainText('첨부를 올리는 중이에요');
  await expect(page.locator('.kptu-ask')).toHaveCount(0);await expect(page.locator('[data-basket-row="n"]')).toBeVisible();
  open();

@@ -138,11 +138,12 @@ test.describe('폰 390 길게 누르기',()=>{
     await expect.poll(()=>s.items.find(x=>x.document_id==='a-2')?.folder_id).toBe('fa');
     await expect(line(page)).toContainText('옮겼어요');
     // 2) S69 LONGPRESS-선택(명진 11/24): 폴더 머리를 길게 눌렀다가 그대로 떼면 메뉴가 아니라 선택 모드 + 그 폴더 안 자료 모두 선택.
+    //    FOLDMOVE112: 폴더 머리는 폴더째 고른다(+ 안 자료 표시) — [폴더로 옮기기]가 폴더를 옮기고 안 파일이 따라간다.
     await expandLibraryTree(page);
     from=await centerView(page,head('f:fa')+' .lu-node-name');
     await touch(cdp,'touchStart',[from]);await page.waitForTimeout(700);await touch(cdp,'touchEnd',[]);
     await expect(page.locator('#librarySelectBar')).toBeVisible();
-    await expect(page.locator('#librarySelectCount')).toHaveText(/[1-9]\d*개 선택됨/);
+    await expect(page.locator('#librarySelectCount')).toHaveText(/^폴더 1 · 파일 [1-9]\d* 선택됨/);
     await expect(page.locator('#luFolderMenu')).toBeHidden();
     await expect(page.locator(head('f:fa')+' [data-lu-pick-node]')).toBeChecked();
     // 3) 선택 모드에서 자료 줄을 길게 눌렀다가 그대로 떼면 그 줄을 더한다(메뉴 없음, 자료는 열리지 않는다). 다시 길게 눌러도 풀리지 않는다.

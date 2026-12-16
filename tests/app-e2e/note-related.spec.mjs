@@ -60,3 +60,93 @@ for(const width of [390,1280]){
   expect(f.errors).toEqual([]);
  });
 }
+
+// NOTE-관련숨기기(요청 #3639 ③ 가안, 사용자 결정 2026-12-11, 시안 docs/design/approved/note-related-dismiss.html): 줄마다 ✕ → 이 노트의 관련 칸에서만 빠지고,
+// 기록은 서버 표(app_note_related_hidden)에 남아 다시 열어도(다른 기기) 빠져 있으며, '추천에서 뺐어요 [되돌리기]'로 되돌린다. 폰 412·PC 1280.
+// 새로 불러온 뒤 노트 화면으로: 주소가 노트 화면이면 바로 목록이 보이고, 아니면 메뉴로 들어간다.
+async function openNotes(page){
+ await page.waitForFunction(()=>typeof window.KPTURouter?.go==='function');
+ const row=page.locator('[data-note-row="n-me"]');
+ try{await row.waitFor({state:'visible',timeout:5000});return;}catch{}
+ await page.evaluate(()=>window.KPTURouter.go('basket'));
+ await openKindMenu(page,'note');const kind=basketKindButton(page,'note');await expect(kind).toBeVisible();await kind.click();
+ await expect(row).toBeVisible();
+}
+for(const width of [412,1280])test.describe(`관련 줄 ✕ ${width}`,()=>{
+ test.use({hasTouch:width<1000}); // PC는 마우스(올리면 진하게), 폰은 손가락(늘 흐린 회색)
+ test(`관련 줄 ✕: 이 노트에서만 빼고 서버에 남김, 다음 자료가 올라옴, 되돌리기 (${width})`,async({page})=>{
+  const f=await fixture(page,width);
+  const store=[],writes=[];let hold=null;
+  await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_note_related_hidden',async r=>{
+   const req=r.request(),q=new URL(req.url()).searchParams;
+   if(req.method()==='GET'){await hold;expect(q.get('workspace_id')).toBe('eq.w');return r.fulfill({json:store.map(x=>({...x}))});}
+   if(req.method()==='POST'){const b=req.postDataJSON();writes.push(['add',b]);store.push({note_id:b.note_id,target_kind:b.target_kind,target_id:b.target_id});return r.fulfill({status:201,body:''});}
+   if(req.method()==='DELETE'){const id=v=>(q.get(v)||'').replace(/^eq\./,'');writes.push(['del',id('note_id'),id('target_kind'),id('target_id')]);
+    const i=store.findIndex(x=>x.note_id===id('note_id')&&x.target_kind===id('target_kind')&&x.target_id===id('target_id'));if(i>=0)store.splice(i,1);return r.fulfill({status:204,body:''});}
+   return r.fulfill({status:405,json:{}});
+  });
+  // 자료 검색: 받은 칸 수(p_per_kind)만큼 차례로 돌려준다 — 뺀 자료가 있으면 그만큼 더 받아 다음 자료로 채우는지 본다.
+  const docs=[['d-1','교섭 자료집'],['d-2','교섭 안내문'],['d-3','교섭 일지']];
+  await page.route(SB+'/rest/v1/rpc/app_search_records',r=>{const b=r.request().postDataJSON();f.rpc.push(b);return r.fulfill({json:{words:[b.p_query],groups:[{kind:'document',total:3,items:docs.slice(0,b.p_per_kind).map(([id,title])=>({kind:'document',source:'document',id,title,matched_in:'title'}))}]}});});
+  await page.locator('[data-note-row="n-me"]').click();
+  const box=page.locator('[data-note-detail] [data-note-related]');
+  await expect(box.locator('[data-note-rel]')).toHaveCount(4);
+  const x=(k,id)=>box.locator(`[data-note-rel-hide="${k}"][data-note-rel-hide-id="${id}"]`);
+  await expect(box.locator('[data-note-rel-hide]')).toHaveCount(4);
+  await expect(x('note','n-tag')).toHaveAttribute('aria-label','추천에서 빼기: 지난 회의');
+  if(width>=1280){
+   // PC: ✕는 평소 흐리게 자리만, 줄에 마우스를 올리면 진하게(줄 폭은 그대로).
+   const op=()=>x('note','n-word').evaluate(e=>Number(getComputedStyle(e).opacity));
+   const w0=await box.locator('[data-note-rel-id="n-word"]').evaluate(e=>e.getBoundingClientRect().width);
+   expect(await page.evaluate(()=>matchMedia('(hover:hover) and (pointer:fine)').matches)).toBe(true);
+   expect(await op()).toBeLessThan(0.5);
+   await box.locator('[data-note-rel-id="n-word"]').hover();
+   await expect.poll(op).toBe(1);
+   expect(await box.locator('[data-note-rel-id="n-word"]').evaluate(e=>e.getBoundingClientRect().width)).toBe(w0);
+  }
+  // 노트 줄 ✕: 그 줄만 빠지고 숫자가 줄며, 서버에 한 줄. 노트는 열리지 않는다(✕ 자리만 따로).
+  await x('note','n-tag').click();
+  await expect(box.locator('[data-note-rel-id="n-tag"]')).toHaveCount(0);
+  await expect(box.locator('.note-rel-count')).toHaveText('3');
+  await expect(page.locator('.kptu-notice')).toContainText('추천에서 뺐어요');
+  await expect(page.locator('[data-note-detail] [data-basket-read-text]')).toContainText('사측 제안 검토');
+  await expect.poll(()=>writes.length).toBe(1);
+  expect(writes[0]).toEqual(['add',{workspace_id:'w',note_id:'n-me',target_kind:'note',target_id:'n-tag'}]);
+  // 자료 줄 ✕: 그 자료가 빠지고 검색을 하나 더 받아 다음 자료가 올라온다.
+  await x('document','d-1').click();
+  await expect(box.locator('[data-note-rel-id="d-1"]')).toHaveCount(0);
+  await expect(box.locator('[data-note-rel-id="d-3"]')).toBeVisible();
+  await expect(box.locator('[data-note-rel="document"]')).toHaveCount(2);
+  expect(f.rpc.at(-1)).toMatchObject({p_kind:'document',p_per_kind:3});
+  await expect.poll(()=>writes.length).toBe(2);
+  // 되돌리기: 서버 줄을 지우고 그 자료가 다시 보인다.
+  await page.locator('.kptu-notice .kptu-notice-undo').click();
+  await expect(box.locator('[data-note-rel-id="d-1"]')).toBeVisible();
+  await expect.poll(()=>writes.length).toBe(3);
+  expect(writes[2]).toEqual(['del','n-me','document','d-1']);
+  expect(store).toEqual([{note_id:'n-me',target_kind:'note',target_id:'n-tag'}]);
+  // 다른 노트의 관련 칸이 그대로인지(이 노트에서만 숨김)는 단위 시험(tests/note-related-model.test.mjs)이 본다.
+  // 다시 열기(새로 불러옴 = 다른 기기와 같음): 서버 기록을 받기 전에는 칸을 그리지 않아 뺀 줄이 잠깐도 보이지 않고, 받은 뒤 빠진 채로 그린다.
+  let release;hold=new Promise(r=>{release=r;});
+  await page.reload();await openNotes(page);
+  await page.locator('[data-note-row="n-me"]').click();
+  await expect(page.locator('[data-note-detail] [data-basket-read-text]')).toContainText('사측 제안 검토');
+  await expect(box).toBeHidden();
+  await expect(box.locator('[data-note-rel-id="n-tag"]')).toHaveCount(0);
+  release();
+  await expect(box.locator('[data-note-rel-id="n-word"]')).toBeVisible();
+  await expect(box.locator('[data-note-rel-id="n-tag"]')).toHaveCount(0);
+  await expect(box.locator('[data-note-rel-id="d-1"]')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(f.errors).toEqual([]);
+ });
+});
+test('관련 줄 ✕: 숨김 표가 없는 서버(적용 전)는 지금처럼 그리고 ✕만 없다',async({page})=>{
+ const f=await fixture(page,412);
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_note_related_hidden',r=>r.fulfill({status:404,json:{code:'PGRST205',message:'Could not find the table'}}));
+ await page.locator('[data-note-row="n-me"]').click();
+ const box=page.locator('[data-note-detail] [data-note-related]');
+ await expect(box.locator('[data-note-rel]')).toHaveCount(3);
+ await expect(box.locator('[data-note-rel-hide]')).toHaveCount(0);
+ expect(f.errors).toEqual([]);
+});

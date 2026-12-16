@@ -8,7 +8,7 @@
 // under its line (video-embed.mjs: a thumbnail, and the youtube-nocookie player only after ▶ is pressed).
 // The Web1 reader imports this file, so it keeps to syntax older Samsung Internet parses: no ?. ?? replaceChildren
 // structuredClone .at( (BUG-공유페이지삼성). Class and id names never contain "share".
-import {cleanDoc, safeHref, widthsOfRow, tableLayout, pagePhotoId, fileHref, fileSizeText, PHOTO_STACK_LINES} from './ed-schema.mjs';
+import {cleanDoc, safeHref, widthsOfRow, tableLayout, pagePhotoId, fileHref, fileSizeText, PHOTO_STACK_LINES, leadShape, quoteSourceIds} from './ed-schema.mjs';
 import {addVideoBoxes} from './video-embed.mjs';
 
 function make(tag, className, text) {
@@ -69,6 +69,8 @@ function inline(parent, list) {
         wrap.href = href; wrap.target = '_blank'; wrap.rel = 'noopener noreferrer';
       } else if (mark.type === 'color') wrap = make('span', 'ed-c ed-c-' + mark.attrs.color);
       else if (mark.type === 'highlight') wrap = make('mark', 'ed-hl ed-hl-' + mark.attrs.color);
+      // QUOTEJUMP: 인용한 원래 글(옅은 점선 밑줄). 인용 칸을 누르면 여기로 온다(quote-jump.js).
+      else if (mark.type === 'quote_src') { wrap = make('span', 'ed-qsrc'); wrap.setAttribute('data-qsrc', mark.attrs.id); }
       else if (MARK_TAG[mark.type]) wrap = make(MARK_TAG[mark.type]);
       else continue;
       wrap.appendChild(node);
@@ -93,7 +95,16 @@ function block(n) {
   switch (n.type) {
     case 'paragraph': return withAlign(textBlock(make('p', 'ed-p ed-' + (a.style || 'body2')), n.content), a);
     case 'heading': return withAlign(textBlock(make('h' + (a.level + 1), 'ed-h ed-h' + a.level), n.content), a);
-    case 'blockquote': return blocks(make('blockquote', 'ed-quote'), n.content);
+    case 'blockquote': {
+      var bq = blocks(make('blockquote', 'ed-quote'), n.content);
+      // QUOTEJUMP: 원래 글을 기억하는 인용. 원래 글 표시가 문서에 남아 있으면 연결(ed-quote-link), 없으면 '원래 글 없음'(인용한 글은 그대로).
+      if (a.src) {
+        bq.setAttribute('data-quote-src', a.src);
+        if (QSRC && QSRC[a.src]) bq.classList.add('ed-quote-link');
+        else { bq.classList.add('ed-quote-gone'); bq.appendChild(make('span', 'ed-quote-meta', '원래 글 없음')); }
+      }
+      return bq;
+    }
     case 'bullet_list': return blocks(make('ul', 'ed-ul ed-ul-' + (a.marker || 'auto')), n.content);
     case 'ordered_list': {
       var ol = blocks(make('ol', 'ed-ol ed-ol-' + (a.marker || 'auto')), n.content);
@@ -135,11 +146,23 @@ function block(n) {
     case 'record_line': {
       var rec = make('div', 'ed-rec-line');
       rec.setAttribute('data-rid', a.rid);
-      if (a.date) rec.appendChild(make('span', 'ed-rec-date', a.date.replace(/-/g, '.')));
+      // NRI2: 날짜 칩 = 조직 기록에 등록된 날짜(채운 칩 + ✓는 ed-doc.css). 읽기 이름도 같은 뜻으로.
+      if (a.date) { var recDay = make('span', 'ed-rec-date', a.date.replace(/-/g, '.')); recDay.setAttribute('title', '기록에 등록된 날짜'); rec.appendChild(recDay); }
       var recText = make('span', 'ed-rec-text');
       inline(recText, n.content);
       rec.appendChild(recText);
       return rec;
+    }
+    // NRI2 A-2: 모양만 같은 날짜 줄(조직 노트 밖) — 테두리만 있는 칩, ✓ 없음. 읽기 이름 '날짜(등록 안 됨)'.
+    case 'date_line': {
+      var dl = make('div', 'ed-rec-line ed-date-line');
+      var dlDay = make('span', 'ed-rec-date', a.date.replace(/-/g, '.'));
+      dlDay.setAttribute('title', '날짜(등록 안 됨)');
+      dl.appendChild(dlDay);
+      var dlText = make('span', 'ed-rec-text');
+      inline(dlText, n.content);
+      dl.appendChild(dlText);
+      return dl;
     }
     case 'record_detail': case 'record_body': {
       var recBox = blocks(make('div', 'ed-rec-block ed-' + n.type.replace('_', '-')), n.content);
@@ -186,10 +209,25 @@ function block(n) {
       var line = make('div', 'ed-photo-row');
       line.setAttribute('data-count', String((n.content || []).length));
       blocks(line, n.content);
+      if (a.look === 'lead') return leadPhotos(line);
       return stackPhotos(line, n);
     }
     // S48-21 [파일]: a small card (name · size). A note's own file opens its Drive page (the owner's Drive login decides who sees it);
     // any other src stays a card with no link.
+    // NTB2 하위 노트 블록: 노트 그림 + 제목 한 줄(그 노트로 가는 링크). Web2 노트 읽기 화면만 options.subnote(id → {title, href}, 못 보이면 null)를 준다 —
+    // 그 밖(공유 페이지·Web1·다른 읽기)은 그리지 않는다(비공개 노트 제목이 새지 않게, docs/design/note-child-blocks.md 5절).
+    case 'subnote': {
+      var got = SUBNOTE ? SUBNOTE(a.id) : null;
+      if (!got || !got.title) return null;
+      var title = got.title, link = safeHref(got.href || '');
+      var row = make('a', 'ed-subnote');
+      if (link) row.setAttribute('href', link);
+      row.setAttribute('data-subnote', a.id);
+      var mark = make('span', 'ed-subnote-mark'); mark.setAttribute('aria-hidden', 'true');
+      row.appendChild(mark);
+      row.appendChild(make('span', 'ed-subnote-name', title));
+      return row;
+    }
     case 'file': {
       var href = fileHref(a.src), card = make(href ? 'a' : 'div', 'ed-file');
       if (href) { card.setAttribute('href', href); card.setAttribute('target', '_blank'); card.setAttribute('rel', 'noopener noreferrer'); }
@@ -265,6 +303,19 @@ function stackPhotos(line, n) {
   box.appendChild(line); solo.appendChild(box);
   return solo;
 }
+// 대표 1장 + 작은 사진 격자(요청 3713): 첫 사진이 큰 칸, 나머지는 작은 칸 PHOTO_LEAD_SMALL장까지. 더 있으면 마지막 작은 칸에 '+N'을 겹친다
+// (안 보이는 사진도 문서에 남아 크게 보기에서 넘겨 본다 — '+N' 칸을 누르면 그 사진부터 크게 보기). 칸 배치·'+N'은 ed-doc.css .ed-lead 한 곳
+// (편집기와 같은 규칙: data-lead-k = 보이는 작은 칸 수, --ed-more = '+N' 글자, is-folded = 접힘).
+function leadPhotos(line) {
+  var shape = leadShape(line.children.length);
+  line.classList.add('ed-lead');
+  line.setAttribute('data-lead-k', String(shape.k));
+  if (shape.more > 0) {
+    line.classList.add('is-folded');
+    line.style.setProperty('--ed-more', '"+' + shape.more + '"');
+  }
+  return line;
+}
 function blocks(parent, list) {
   for (var i = 0; i < (list || []).length; i++) {
     var node = block(list[i]);
@@ -278,13 +329,16 @@ function blocks(parent, list) {
 // The document as one <div class="ed-doc">. A value that is not a document draws an empty box.
 // media: {photo id: https address} for the photos of this page, or nothing.
 // options.videos: true draws the YouTube video boxes (NOTE-유튜브보기). Off by default (the Web1 reader passes only media).
-var TASKS = false;
+// options.subnote: NTB2 — a function (note id → title, or null to leave the block out). Without it no subnote block is drawn.
+var TASKS = false, SUBNOTE = null, QSRC = null;
 export function renderDoc(value, media, options) {
   var box = make('div', 'ed-doc');
   var clean = cleanDoc(value);
   MEDIA = media && typeof media === 'object' ? media : null;
   TASKS = !!(options && options.tasks === true);
-  try { if (clean) blocks(box, clean.doc.content); } finally { MEDIA = null; TASKS = false; }
+  QSRC = clean ? quoteSourceIds(clean.doc.content) : null;
+  SUBNOTE = options && typeof options.subnote === 'function' ? options.subnote : null;
+  try { if (clean) blocks(box, clean.doc.content); } finally { MEDIA = null; TASKS = false; SUBNOTE = null; QSRC = null; }
   if (options && options.videos === true) addVideoBoxes(box);
   return box;
 }

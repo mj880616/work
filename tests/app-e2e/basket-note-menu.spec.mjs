@@ -6,6 +6,7 @@ import { expectNoteTitle } from './helpers/note-title.mjs';
 import { noteTrash } from './helpers/note-trash.mjs';
 import { closeNote } from './helpers/note-close.mjs';
 import { answerAsk } from './helpers/small-notice.mjs';
+import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
 
 // UI-노트메뉴정리: every note row has [복사] and [⋯] on its right; the ⋯ (list row and open note alike) holds 고정/고정 풀기 · 수정 ·
 // (연결하기 · 바구니로 돌리기, open note only) · 삭제, and opens right under the pressed ⋯ (anchored-popup.js). The open note's head
@@ -52,10 +53,12 @@ async function fixture(page, width, { more = [] } = {}) {
 const press = async (page, l, width) => { await expect(l).toBeVisible(); if (width < 761) await l.tap(); else await l.click(); };
 const menu = page => page.locator('#noteDocMenu');
 const rowMore = (page, id) => page.locator(`[data-note-row-more="${id}"]`);
+// LIST-DRAG(요청 3658 ④, C11): 넓은 화면(PC 1280)은 줄 ⋯ 없이 줄 우클릭 — 같은 메뉴. ⋯ 자리·모양 시험은 ⋯가 있는 폰(390)에서만.
+const openRow = (page, id, width) => openNoteRowMenu(page, id, { width });
 const copied = page => page.evaluate(() => window.__copied.at(-1));
 // Copies a list row's note: 17:45 ③ the row has no [복사] icon on any width — [복사] is in its ⋯ menu (after [선택]).
 async function copyRow(page, id, width) {
-  await press(page, rowMore(page, id), width);
+  await openRow(page, id, width);
   // NOTE-탐색기 (11:01 결정): [선택] is the first item, then 복사.
   await expect(menu(page).locator('button').nth(1)).toHaveText('복사');
   await press(page, menu(page).getByRole('button', { name: '복사', exact: true }), width);
@@ -73,7 +76,7 @@ test('preview helpers: plain letters, no repeated title, file-name copy', () => 
 });
 
 for (const width of [390, 1280]) {
-  test(`list row ⋯: items and order, opens under the pressed ⋯, Esc and outside press close ${width}`, async ({ page }, info) => {
+  if (width < 761) test(`list row ⋯: items and order, opens under the pressed ⋯, Esc and outside press close ${width}`, async ({ page }, info) => {
     const f = await fixture(page, width);
     const more = rowMore(page, 'n-plain');
     const mb = await more.boundingBox();
@@ -85,7 +88,7 @@ for (const width of [390, 1280]) {
     await expect(page.locator('[data-note-row-copy]')).toHaveCount(0);
     await press(page, more, width);
     await expect(menu(page)).toBeVisible(); await expect(more).toHaveAttribute('aria-expanded', 'true');
-    await expect(menu(page).locator('button')).toHaveText(['선택', '복사', '고정', '폴더로 옮기기', '수정', '공유…', '알림 걸기…', '서식으로 저장', '이 노트를 HWP로', '하루 기록으로 보내기', '삭제']);
+    await expect(menu(page).locator('button')).toHaveText(['선택', '복사', '고정', '폴더로 옮기기', '수정', '공유…', '알림 걸기…', '서식으로 저장', '하루 기록으로 보내기', '삭제']);
     const m = await menu(page).boundingBox();
     expect(m.y).toBeGreaterThanOrEqual(mb.y + mb.height - 1); expect(m.y - (mb.y + mb.height)).toBeLessThanOrEqual(12);
     expect(m.x).toBeGreaterThanOrEqual(0); expect(m.x + m.width).toBeLessThanOrEqual(width);
@@ -107,33 +110,29 @@ for (const width of [390, 1280]) {
     expect(f.writes).toEqual([]); expect(f.errors).toEqual([]);
   });
 
-  test(`list row ⋯: pin and unpin, edit opens the edit view, delete asks first and removes the row ${width}`, async ({ page }) => {
+  test(`list row ⋯: pin and unpin, edit opens the edit view, delete goes to the trash at once with undo ${width}`, async ({ page }) => {
     const f = await fixture(page, width);
     // 고정 → on top; the menu then says 고정 풀기.
-    await press(page, rowMore(page, 'n-plain'), width); await press(page, menu(page).getByRole('button', { name: '고정', exact: true }), width);
+    await openRow(page, 'n-plain', width); await press(page, menu(page).getByRole('button', { name: '고정', exact: true }), width);
     await expect(page.locator('#toast')).toHaveText('노트를 맨 위에 고정했어요.');
     await expect.poll(() => f.writes.length).toBe(1); // UI-바로반영(이슈 3885): 화면이 먼저, 서버 쓰기는 뒤에서
     expect(Object.keys(f.writes[0].body)).toEqual(['metadata']);
     expect(await page.locator('[data-note-row] .basket-title-text').first().textContent()).toBe('평범한 노트');
     await expect(page.locator('[data-note-row="n-plain"] [data-note-pinned]')).toBeVisible();
     await expect(page.locator('[data-note-detail]')).toBeHidden();
-    await press(page, rowMore(page, 'n-plain'), width);
+    await openRow(page, 'n-plain', width);
     await expect(menu(page).locator('button').nth(2)).toHaveText('고정 풀기');
     await press(page, menu(page).getByRole('button', { name: '고정 풀기', exact: true }), width);
     await expect(page.locator('#toast')).toHaveText('고정을 풀었어요.');
     await expect.poll(() => f.writes.length).toBe(2);
     expect(f.writes[1].body.metadata).toEqual({});
     // 수정 → that note's edit view.
-    await press(page, rowMore(page, 'n-md'), width); await press(page, menu(page).getByRole('button', { name: '수정', exact: true }), width);
+    await openRow(page, 'n-md', width); await press(page, menu(page).getByRole('button', { name: '수정', exact: true }), width);
     await expect(page.locator('[data-note-editor]')).toBeVisible(); await expect(page.locator('[data-note-title-input]')).toHaveValue('정리 노트');
     await press(page, page.locator('[data-note-cancel]'), width); await closeNote(page);
-    // 삭제 → a confirmation naming what goes with it; cancel keeps the note, accept removes it.
-    await press(page, rowMore(page, 'n-plain'), width); await press(page, menu(page).getByRole('button', { name: '삭제', exact: true }), width);
-    await answerAsk(page, false);
-    await expect(page.locator('[data-note-row="n-plain"]')).toBeVisible(); expect(f.deletes).toEqual([]);
-    await expect(rowMore(page, 'n-plain')).toBeFocused();
-    await press(page, rowMore(page, 'n-plain'), width); await press(page, menu(page).getByRole('button', { name: '삭제', exact: true }), width);
-    expect(await answerAsk(page, true)).toContain('노트를 휴지통으로 옮길까요?');
+    // 삭제 → K1 한 규칙(LIST-DRAG 요청 3658 ⑤): Delete 키와 같은 길 — 묻지 않고 휴지통, 알림에 [되돌리기].
+    await openRow(page, 'n-plain', width); await press(page, menu(page).getByRole('button', { name: '삭제', exact: true }), width);
+    await expect(page.locator('.kptu-ask-text')).toHaveCount(0);
     await expect(page.locator('[data-note-row="n-plain"]')).toHaveCount(0);
     expect(f.deletes).toHaveLength(1); expect(f.deletes[0]).toMatchObject({ id: 'eq.n-plain' });
     await expect(page.locator('[data-undo-notice]')).toContainText('노트를 휴지통으로 옮겼어요.');
@@ -160,7 +159,7 @@ for (const width of [390, 1280]) {
     await expect(detail.locator('[data-note-meta]')).toContainText('연결 없음');
     await press(page, detail.locator('[data-note-more]'), width);
     // NOTE-링크원문: 이 노트 본문에는 https 링크가 있어 [원문 가져오기]도 보인다(링크 없는 노트에는 없음 — note-link-import.spec.mjs).
-    await expect(menu(page).locator('button')).toHaveText(['고정', '폴더로 옮기기', '수정', '원문 가져오기', '연결하기', '잊지 말기로 돌리기', '공유…', '알림 걸기…', '서식으로 저장', '이 노트를 HWP로', '하루 기록으로 보내기', '삭제']);
+    await expect(menu(page).locator('button')).toHaveText(['고정', '폴더로 옮기기', '수정', '원문 가져오기', '연결하기', '잊지 말기로 돌리기', '공유…', '알림 걸기…', '서식으로 저장', '하루 기록으로 보내기', '삭제']);
     const mm = await menu(page).boundingBox();
     expect(mm.y).toBeGreaterThanOrEqual(more.y + more.height - 1); expect(mm.x + mm.width).toBeLessThanOrEqual(width);
     await page.screenshot({ path: info.outputPath(`note-detail-menu-${width}.png`) });
@@ -174,10 +173,14 @@ for (const width of [390, 1280]) {
     // 수정 in the ⋯ opens the edit view and the head's copy/⋯ give way to the edit buttons.
     await press(page, detail.locator('[data-note-more]'), width); await press(page, menu(page).getByRole('button', { name: '수정', exact: true }), width);
     await expect(detail.locator('[data-note-editor]')).toBeVisible(); await expect(detail.locator('[data-note-more]')).toBeHidden();
+    // [취소][저장] 줄은 편집기(서식 줄·본문)가 다 선 뒤에 한 번 보인다 — 늦게 선 편집기가 줄을 아래로 밀어 [취소]를 누른 손이 본문에 닿던 흔들림(1/200).
+    await expect(detail.locator('[data-note-cancel]')).toBeVisible();
+    expect(await detail.locator('[data-note-editor] [role="toolbar"]').count()).toBeGreaterThan(0);
     await press(page, detail.locator('[data-note-cancel]'), width); await expect(detail.locator('[data-note-more]')).toBeVisible();
-    // 삭제 from the open note goes back to the list.
+    // 삭제 from the open note goes back to the list — 묻지 않고 휴지통 + [되돌리기](K1, LIST-DRAG 요청 3658 ⑤).
     await press(page, detail.locator('[data-note-more]'), width); await press(page, menu(page).getByRole('button', { name: '삭제', exact: true }), width);
-    await answerAsk(page, true);
+    await expect(page.locator('.kptu-ask-text')).toHaveCount(0);
+    await expect(page.locator('[data-undo-notice]')).toContainText('휴지통');
     await expect(detail).toBeHidden(); await expect(page.locator('[data-note-row="n-md"]')).toHaveCount(0);
     expect(f.deletes).toHaveLength(1);
     expect(f.errors).toEqual([]);
@@ -194,9 +197,8 @@ for (const width of [390, 1280]) {
     await copyRow(page, 'n-file', width);
     await expect(page.locator('#toast')).toHaveText('첨부 이름을 복사했습니다');
     expect(await copied(page)).toBe('회의록.hwp\n표.xlsx');
-    await expect(rowMore(page, 'n-empty')).toBeVisible();
     // A note with nothing to copy has no 복사 item on a phone either; the ⋯ keeps the other items.
-    await press(page, rowMore(page, 'n-empty'), width);
+    await openRow(page, 'n-empty', width);
     await expect(menu(page).getByRole('button', { name: '복사', exact: true })).toHaveCount(0);
     await expect(menu(page).locator('button').nth(1)).toHaveText('고정');
     await page.keyboard.press('Escape'); await expect(menu(page)).toBeHidden();
@@ -207,8 +209,7 @@ for (const width of [390, 1280]) {
     // A copy from the phone menu opens nothing and writes nothing.
     await expect(page.locator('[data-note-detail]')).toBeHidden();
     // The row's right side never covers the title text: row text keeps clear of the icons.
-    const t = await page.locator('[data-note-row="n-plain"] .basket-title-text').boundingBox(), mo = await rowMore(page, 'n-plain').boundingBox();
-    expect(t.x + t.width).toBeLessThanOrEqual(mo.x + 1);
+    if (width < 761) { const t = await page.locator('[data-note-row="n-plain"] .basket-title-text').boundingBox(), mo = await rowMore(page, 'n-plain').boundingBox(); expect(t.x + t.width).toBeLessThanOrEqual(mo.x + 1); }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(f.writes).toEqual([]); expect(f.errors).toEqual([]);
   });
@@ -216,7 +217,7 @@ for (const width of [390, 1280]) {
 
 // UI-모바일노트복사메뉴 measurement: on the phone the title runs to the ⋯ (the old [복사] place is used), the preview/date/state stay left of the
 // ⋯ column (nothing under the ⋯), and the menu's 복사 is the same copy; on PC the title still stops before [복사] and the button is visible.
-for (const width of [390, 1280]) {
+for (const width of [390]) { // ⋯가 있는 폰만(PC 1280은 C11 — ⋯ 없음, 줄 우클릭 메뉴 [복사]는 위 copyRow가 본다)
   test(`list row: title width, no [복사] icon, 복사 in the ⋯ after 선택 ${width}`, async ({ page }) => {
     const f = await fixture(page, width);
     const id = 'n-md', row = page.locator(`[data-note-row="${id}"]`), more = rowMore(page, id), copy = page.locator(`[data-note-row-copy="${id}"]`);
@@ -246,13 +247,13 @@ for (const width of [390, 1280]) {
   });
 }
 
-test('PC: the row menu opens above the ⋯ when there is no room below, and follows scrolling', async ({ page }) => {
+test('PC: the row menu (right-click, C11 — no ⋯) stays inside the window when there is no room below', async ({ page }) => {
   // S70-05: 이 시험의 전제는 '⋯ 아래에는 자리가 없고 위에는 메뉴가 다 들어감'이다. 노트 4개만으로는 위쪽 입력칸 높이(화면 위 여백)에 따라
   // 마지막 줄 ⋯ 위 자리가 메뉴보다 몇 px 모자랄 수 있어(그때는 공용 placeAnchored가 의도대로 줄 위에 조금 겹쳐 띄움), 줄을 더 두고
   // 맨 아래까지 넘겨 마지막 줄 ⋯가 창 아래쪽에 오게 한 뒤 연다(더한 줄은 n-empty와 같은 빈 노트 — 메뉴 높이가 같다).
   const f = await fixture(page, 1280, { more: [['n-old1', '2026-09-03T01:00:00Z'], ['n-old2', '2026-09-02T01:00:00Z'], ['n-old3', '2026-09-01T01:00:00Z']] });
   await page.setViewportSize({ width: 1280, height: 420 });
-  const more = rowMore(page, 'n-old3');
+  const more = page.locator('[data-note-row="n-old3"]');
   // TEST-옮기기창굴리기안정화: 창 높이를 900→420으로 바꾼 직후에는 손짓 칸(gesture-fill.js, 이 시험은 hasTouch라 켜짐)이 아직 900 기준
   // 높이(min-height)라 문서가 잠깐 길다(350px 남짓). 칸은 resize 다음 그림 차례(rAF)에 다시 재므로, 그 사이에 맨 아래로 넘기면 옛 긴 문서의
   // 맨 아래로 가서 마지막 줄 ⋯가 화면 위쪽(CI에서 아래 361px 남음)에 놓여 전제가 깨졌다. 전제(⋯ 아래 자리 없음)가 설 때까지 '맨 아래로 넘기기 →
@@ -262,11 +263,12 @@ test('PC: the row menu opens above the ⋯ when there is no room below, and foll
     const pre = await more.boundingBox();
     return pre && pre.y >= 0 ? 420 - (pre.y + pre.height) : 999;
   }, { message: '아래에는 메뉴가 들어갈 자리가 없다(전제)' }).toBeLessThan(200);
-  await more.click();
+  await expect(rowMore(page, 'n-old3')).toHaveCount(0);
+  const mb = await more.boundingBox();
+  await more.click({ button: 'right', position: { x: 8, y: 8 } });
   await expect(menu(page)).toBeVisible();
-  const mb = await more.boundingBox(), m = await menu(page).boundingBox();
-  expect(m.y + m.height).toBeLessThanOrEqual(mb.y + 1); // 위쪽에 열림
+  const m = await menu(page).boundingBox();
+  expect(m.y).toBeLessThan(mb.y + 8); // 누른 자리 아래로는 자리가 없어 위쪽으로 열림
   expect(m.y + m.height).toBeLessThanOrEqual(420); expect(m.y).toBeGreaterThanOrEqual(0);
-  expect(m.y >= mb.y + mb.height - 1 || m.y + m.height <= mb.y + 1 || m.x >= mb.x + mb.width - 1 || m.x + m.width <= mb.x + 1).toBe(true);
   expect(f.errors).toEqual([]);
 });

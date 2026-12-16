@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>홈 습관 줄 칩 — 눌러 보는 시안 (HABITCHIPUI)</title>
+<style>
+/* 앱 공용 토큰 값 본뜸(theme-tokens.css --ds-*, --kptu-*): 기본 색 기준. 외부 주소 불러오기 없음. 가짜 자료만. */
+:root{--bg:#f5f6f7;--surface:#fff;--soft:#f8f9fa;--ink:#1f2933;--muted:#66727f;--faint:#8a949e;--line:#c9d1d8;--pri:#263f5f;--pri-ink:#355f86;--pri-soft:#eef4f8;--on-pri:#fff;--danger:#b42318;
+ --journal-ink:#2a6537;--journal-soft:#e3f1e6;--note-ink:#1d5291;--note-soft:#e5eefa;--basket-ink:#8f4708;--basket-soft:#fdeedb;--diary-ink:#5a3d8f;--diary-soft:#eee8f8;--task-ink:#0f6e56;--task-soft:#e1f5ee;
+ --bar:#2f3a46;--bar-ink:#f1f3f5;
+ --r-box:12px;--r-ctl:8px;--r-chip:4px;--t-meta:12px;--t-row:13px;--h-sm:28px;--h:32px;--chip-pad:8px;--chip-gap:4px;--gap-pane:10px;--w-med:500;--w-strong:600;--line-w:.5px;--touch:44px}
+[data-theme=dark]{--bg:#161613;--surface:#1f1f1b;--soft:#292924;--ink:#ebe9e1;--muted:#b1aea2;--faint:#938f84;--line:#3d3c35;--pri:#a6c6ea;--pri-ink:#a6c6ea;--pri-soft:#2e3035;--on-pri:#161613;--danger:#f08c80;
+ --journal-ink:#9fd2a9;--journal-soft:#1c3022;--note-ink:#9fc4f0;--note-soft:#1b2a3d;--basket-ink:#f3b77e;--basket-soft:#3a2816;--diary-ink:#c8b5ee;--diary-soft:#2b2440;--task-ink:#8ad6bd;--task-soft:#16332b;--bar:#0e0e0c;}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#161613;--surface:#1f1f1b;--soft:#292924;--ink:#ebe9e1;--muted:#b1aea2;--faint:#938f84;--line:#3d3c35;--pri:#a6c6ea;--pri-ink:#a6c6ea;--pri-soft:#2e3035;--on-pri:#161613;--danger:#f08c80;
+ --journal-ink:#9fd2a9;--journal-soft:#1c3022;--note-ink:#9fc4f0;--note-soft:#1b2a3d;--basket-ink:#f3b77e;--basket-soft:#3a2816;--diary-ink:#c8b5ee;--diary-soft:#2b2440;--task-ink:#8ad6bd;--task-soft:#16332b;--bar:#0e0e0c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--t-row)/1.5 system-ui,"Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--pri-ink);outline-offset:1px;border-radius:var(--r-ctl)}
+/* 안 고르기(시안 도구 — 앱에는 없음) */
+.lab{position:sticky;top:0;z-index:30;background:var(--bar);color:var(--bar-ink);font-size:var(--t-meta)}
+.lab summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;cursor:pointer}
+.lab summary::-webkit-details-marker{display:none}
+.lab summary b{font-weight:600}.lab summary .cur{opacity:.8;margin-left:auto;white-space:nowrap}
+.lab .pane{padding:4px 12px 12px;display:grid;gap:8px;border-top:1px solid rgba(255,255,255,.2)}
+.lab .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lab .row>span{opacity:.75;min-width:56px}
+.seg{display:inline-flex;border:1px solid rgba(255,255,255,.35);border-radius:var(--r-ctl);overflow:hidden}
+.seg button{padding:0 10px;height:30px;color:var(--bar-ink);white-space:nowrap}
+.seg button[aria-pressed=true]{background:rgba(255,255,255,.9);color:#1f2933;font-weight:600}
+.lab .tool{height:30px;padding:0 10px;border:1px solid rgba(255,255,255,.35);border-radius:var(--r-ctl);color:var(--bar-ink)}
+.lab .steps{margin:0;padding-left:16px;opacity:.9}.lab .steps li{margin:1px 0}
+.lab .desc{opacity:.85}
+/* 가짜 폰 폭 틀 */
+.stage{padding:14px 10px 80px}
+.frame{margin:0 auto;max-width:var(--fw,412px);width:100%}
+/* 가짜 홈 */
+.fake-in{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 var(--gap-pane);margin:0 0 var(--gap-pane);background:var(--surface);border:var(--line-w) solid var(--line);border-radius:var(--r-box);color:var(--faint)}
+.fake-card{padding:8px var(--gap-pane);margin:var(--gap-pane) 0 0;background:var(--surface);border:var(--line-w) solid var(--line);border-radius:var(--r-box);color:var(--muted)}
+.fake-card b{display:block;color:var(--ink);font-weight:var(--w-med);margin-bottom:2px}
+/* ── 습관 줄 (journal.css .journal-repeat / .hrp-* 본뜸) ── */
+.journal-repeat{margin:0;padding:2px var(--gap-pane);background:var(--surface);border:var(--line-w) solid var(--line);border-radius:var(--r-box)}
+.hrp-line{display:flex;align-items:center;gap:var(--chip-gap);min-height:var(--h);min-width:0}
+.hrp-head{flex:none;font-size:var(--t-meta);font-weight:var(--w-med);color:var(--journal-ink)}
+.hrp-chips{display:flex;align-items:center;gap:var(--chip-gap);flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+.hrp-chips::-webkit-scrollbar{display:none}
+.hrp-more{flex:none;margin-left:auto;width:var(--h);height:var(--h);color:var(--muted);font-size:16px;border-radius:var(--r-ctl)}
+.hrp-more:hover{background:var(--soft)}
+/* 공용 칩 button.ds-chip 본뜸 — 선·바탕 없는 글자, 눌리는 순간만 연한 바탕, 누르는 범위 44px */
+.chip{position:relative;display:inline-flex;align-items:center;gap:var(--chip-gap);flex:none;height:var(--h-sm);padding:0 var(--chip-pad);border-radius:var(--r-chip);color:var(--muted);font-size:var(--t-meta);font-weight:var(--w-med);line-height:1;white-space:nowrap;user-select:none;-webkit-touch-callout:none}
+.chip::after{content:"";position:absolute;left:0;right:0;top:50%;height:var(--touch);transform:translateY(-50%)}
+.chip:active{background:var(--soft)}
+.chip[aria-expanded=true]{background:var(--soft)}
+.chip .ic{display:none;width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.chip .val,.chip .plus{display:none}
+.chip[data-k=run]{--hc:var(--note-ink)}.chip[data-k=str]{--hc:var(--task-ink)}.chip[data-k=drink]{--hc:var(--diary-ink)}.chip[data-k=meal]{--hc:var(--basket-ink)}.chip[data-k=walk]{--hc:var(--journal-ink)}
+/* 지금(현재 앱): 했음이면 ✓ + 진한 굵은 글자 + 아래 짧은 줄 */
+[data-v=now] .chip .tick{display:none}
+[data-v=now] .chip[data-done=true]{color:var(--ink);font-weight:var(--w-strong)}
+[data-v=now] .chip[data-done=true] .tick{display:inline}
+[data-v=now] .chip[data-done=true]::before{content:"";position:absolute;left:var(--chip-pad);right:var(--chip-pad);bottom:2px;height:2px;background:var(--pri-ink)}
+@media (hover:hover){[data-v=now] .chip:hover,[data-v=a] .chip:hover,[data-v=b] .chip:hover,[data-v=c] .chip:hover{background:var(--soft)}}
+/* A·B·C 공통: 테두리 없는 아이콘 + 글자. 기록 있으면 아이콘이 종류색으로 진해짐(체크·밑줄 없음) */
+[data-v=a] .tick,[data-v=b] .tick,[data-v=c] .tick{display:none}
+[data-v=a] .chip .ic,[data-v=b] .chip .ic,[data-v=c] .chip .ic{display:block;color:var(--faint);opacity:.85}
+[data-v=a] .chip[data-done=true] .ic,[data-v=b] .chip[data-done=true] .ic,[data-v=c] .chip[data-done=true] .ic{color:var(--hc);opacity:1;stroke-width:2}
+[data-v=a] .chip[data-done=true],[data-v=b] .chip[data-done=true],[data-v=c] .chip[data-done=true]{color:var(--ink)}
+/* B: 끝에 오늘 값 작게 */
+[data-v=b] .chip[data-done=true] .val{display:inline;font-size:11px;font-weight:var(--w-med);color:var(--hc)}
+/* C: 기록 없는 칩에 작은 ＋ (아이콘 뒤). 기록 있으면 ＋ 대신 값 */
+[data-v=c] .chip[data-done=false] .plus{display:inline;font-size:13px;font-weight:var(--w-med);color:var(--faint);margin-left:-1px}
+[data-v=c] .chip[data-done=true] .val{display:inline;font-size:11px;color:var(--hc)}
+/* ── 입력창 흉내(홈 줄 아래 칸 .hrp-field 본뜸) ── */
+.field{margin:2px calc(var(--gap-pane) * -1) 0;padding:8px var(--gap-pane) 10px;border-top:var(--line-w) solid var(--line);display:grid;gap:8px}
+.field .r{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.field .k{color:var(--muted);font-size:var(--t-meta);min-width:36px}
+.f{display:inline-flex;align-items:center;gap:4px;color:var(--muted);font-size:var(--t-meta)}
+.f input{width:84px;height:var(--h);padding:0 8px;background:var(--surface);color:var(--ink);border:var(--line-w) solid var(--line);border-radius:var(--r-ctl);font-size:16px}
+.opt{height:var(--h-sm);padding:0 var(--chip-pad);border-radius:var(--r-chip);color:var(--muted);font-size:var(--t-meta);font-weight:var(--w-med)}
+.opt[aria-pressed=true]{color:var(--ink);font-weight:var(--w-strong);box-shadow:inset 0 -2px 0 var(--pri-ink)}
+.opt:active{background:var(--soft)}
+.go{height:var(--h-sm);padding:0 12px;border-radius:var(--r-ctl);background:var(--pri);color:var(--on-pri);font-size:var(--t-meta);font-weight:var(--w-med)}
+.del{height:var(--h-sm);padding:0 var(--chip-pad);color:var(--danger);font-size:var(--t-meta)}
+.field .sp{margin-left:auto}
+.toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--bar);color:var(--bar-ink);padding:6px 12px;border-radius:var(--r-ctl);font-size:var(--t-meta);opacity:0;pointer-events:none;transition:opacity .15s}
+.toast.on{opacity:.95}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-run" viewBox="0 0 24 24"><circle cx="14" cy="4.5" r="1.6"/><path d="M4 21l4.5-5.5 3.5 2.5 2-6-3.5-2.5-3 3.5-3.5-1M12 10l3.5-1 3 3.5 3 .5"/></symbol>
+ <symbol id="i-str" viewBox="0 0 24 24"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></symbol>
+ <symbol id="i-drink" viewBox="0 0 24 24"><path d="M6.5 4h11l-1.2 16H7.7L6.5 4zM7.2 10h9.6"/></symbol>
+ <symbol id="i-meal" viewBox="0 0 24 24"><path d="M7 3v7M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M7 10.5V21M17.5 21V3c-2.2 1.6-3 4.5-3 8h3"/></symbol>
+ <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="1.6"/><path d="M12 8.5l-2 5 3 2.5 1 5M12 8.5l3 3 3 .5M10 13.5l-2.5 6"/></symbol>
+</svg>
+
+<details class="lab" id="lab" open>
+ <summary><b>시안 도구</b> <span>(앱에는 없음)</span><span class="cur" id="cur"></span></summary>
+ <div class="pane">
+  <div class="row"><span>모양</span><div class="seg" id="segV">
+    <button type="button" data-v="now" aria-pressed="false">지금</button>
+    <button type="button" data-v="a" aria-pressed="false">A 아이콘+글자</button>
+    <button type="button" data-v="b" aria-pressed="false">B 오늘 값</button>
+    <button type="button" data-v="c" aria-pressed="false">C 작은 ＋</button></div></div>
+  <div class="row"><span>화면 폭</span><div class="seg" id="segW">
+    <button type="button" data-w="412" aria-pressed="false">폰 412</button>
+    <button type="button" data-w="700" aria-pressed="false">폴드 펼침</button>
+    <button type="button" data-w="1280" aria-pressed="false">PC 1280</button></div>
+    <span style="min-width:0">색</span><div class="seg" id="segT">
+    <button type="button" data-t="light" aria-pressed="false">밝게</button>
+    <button type="button" data-t="dark" aria-pressed="false">어둡게</button></div>
+    <button type="button" class="tool" id="reset">처음 기록으로</button></div>
+  <div class="desc" id="desc"></div>
+  <ol class="steps">
+   <li>칩을 눌러 입력창이 뜨는지, 누를 수 있어 보이는지 봅니다(칩을 다시 누르면 닫힘).</li>
+   <li>값을 넣고 [저장]하면 칩이 바뀝니다. 기록 없는 칩과 있는 칩이 한눈에 구분되는지 봅니다.</li>
+   <li>폰 412에서 칩 줄을 좌우로 밀어 봅니다. 모양을 바꿔 가며 비교합니다.</li>
+  </ol>
+ </div>
+</details>
+
+<div class="stage"><div class="frame" id="frame">
+ <div class="fake-in">+ 빠른 입력</div>
+ <div class="journal-repeat" id="host"></div>
+ <div class="fake-card"><b>오늘 일정</b>10:00 주간 점검 · 14:00 가짜 회의</div>
+ <div class="fake-card"><b>하루 기록</b>가짜 기록 한 줄입니다.</div>
+</div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const HABITS=[
+ {id:'run',k:'run',name:'달리기',unit:'km',ph:'5.2'},
+ {id:'str',k:'str',name:'근력 운동',kind:'sets'},
+ {id:'drink',k:'drink',name:'음주',kind:'drink'},
+ {id:'meal',k:'meal',name:'식사',unit:'kcal',ph:'822'},
+ {id:'walk',k:'walk',name:'걷기',unit:'보',ph:'6200'}];
+const INIT=()=>({meal:{n:822},walk:{n:6200}});
+let S=INIT(), open='', V='b', W=412, T='';
+const $=s=>document.querySelector(s), host=$('#host');
+const DESC={
+ now:'지금 앱: 안 한 칩은 흐린 글자뿐이고, 한 칩만 ✓ + 굵은 글자 + 밑줄. 누르는 단추로 보이는 단서가 없습니다.',
+ a:'A: 모든 칩 앞에 작은 아이콘(테두리 없음). 기록이 있으면 아이콘이 종류 색으로 진해지고, 없으면 흐린 아이콘. ✓·밑줄 없음.',
+ b:'B: A + 기록이 있는 칩 끝에 오늘 값(822kcal·6,200보)을 작게. 값은 눌러 열어 보지 않아도 보입니다.',
+ c:'C: A + 기록이 없는 칩 끝에 작은 ＋(누르면 적는다는 표시). 기록이 있으면 ＋ 대신 값.'};
+const fmt=n=>Number(n).toLocaleString('ko-KR');
+function valOf(h){const c=S[h.id]; if(!c) return '';
+ if(h.id==='meal') return fmt(c.n)+'kcal'; if(h.id==='walk') return fmt(c.n)+'보'; if(h.id==='run') return c.n+'km';
+ if(h.id==='drink') return c.lv; return '';}
+function chip(h){const c=S[h.id], done=!!c, v=valOf(h);
+ return `<button type="button" class="chip" data-k="${h.k}" data-id="${h.id}" data-done="${done}" aria-expanded="${open===h.id}" aria-haspopup="true" aria-label="${h.name}${done?(v?' '+v:' 했음'):' 기록하기'}"><span class="tick" aria-hidden="true">✓</span><svg class="ic" aria-hidden="true"><use href="#i-${h.k}"/></svg>${h.name}<span class="val">${v}</span><span class="plus" aria-hidden="true">＋</span></button>`;}
+function panel(h){const c=S[h.id]||{}; let body='';
+ if(h.id==='drink') body=`<div class="r"><span class="k">정도</span>${['조금','적당히','많이'].map(l=>`<button type="button" class="opt" data-lv="${l}" aria-pressed="${c.lv===l}">${l}</button>`).join('')}</div>`;
+ else if(h.id==='str') body=`<div class="r"><span class="k">부위</span>${['가슴','등','하체','어깨'].map(l=>`<button type="button" class="opt" data-pick aria-pressed="${(c.parts||[]).includes(l)}">${l}</button>`).join('')}</div>`;
+ else body=`<div class="r"><label class="f"><input type="number" inputmode="decimal" min="0" step="any" data-in value="${c.n??''}" placeholder="${h.ph}" aria-label="${h.name} ${h.unit}"><span>${h.unit}</span></label>${h.id==='meal'?['아침','점심','저녁'].map(l=>`<button type="button" class="opt" data-pick aria-pressed="false">${l}</button>`).join(''):''}</div>`;
+ return `<div class="field" data-field="${h.id}">${body}<div class="r"><button type="button" class="go" data-save>저장</button>${S[h.id]?'<button type="button" class="del sp" data-clear>기록 없애기</button>':''}</div></div>`;}
+function draw(){const keep=host.querySelector('.hrp-chips')?.scrollLeft||0, f=document.activeElement?.closest?.('[data-id]')?.dataset.id;
+ const h=HABITS.find(x=>x.id===open);
+ host.innerHTML=`<div class="hrp-line" role="group" aria-label="습관"><span class="hrp-head">습관</span><div class="hrp-chips">${HABITS.map(chip).join('')}</div><button type="button" class="hrp-more" aria-label="습관 모두 보기">›</button></div>${h?panel(h):''}`;
+ const c=host.querySelector('.hrp-chips'); c.scrollLeft=keep;
+ if(f) host.querySelector(`[data-id="${f}"]`)?.focus({preventScroll:true});}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),1400);}
+host.addEventListener('click',e=>{
+ const ch=e.target.closest('[data-id]'); if(ch){open=open===ch.dataset.id?'':ch.dataset.id;draw();return;}
+ const hb=HABITS.find(x=>x.id===open);
+ const lv=e.target.closest('[data-lv]'); if(lv&&hb){S[hb.id]={lv:lv.dataset.lv};open='';draw();toast(hb.name+' 기록했어요(가짜)');return;}
+ const pk=e.target.closest('[data-pick]'); if(pk){const on=pk.getAttribute('aria-pressed')==='true';
+  if(hb.id==='meal'&&!on) host.querySelectorAll('[data-pick]').forEach(b=>b.setAttribute('aria-pressed','false'));
+  pk.setAttribute('aria-pressed',String(!on));return;}
+ if(e.target.closest('[data-save]')&&hb){
+  if(hb.id==='str'){const parts=[...host.querySelectorAll('[data-pick][aria-pressed=true]')].map(b=>b.textContent);S.str={parts};}
+  else {const n=host.querySelector('[data-in]').value; if(n===''||+n<=0){toast('값을 넣어 주세요');return;} S[hb.id]={n:+n};}
+  open='';draw();toast(hb.name+' 저장했어요(가짜)');return;}
+ if(e.target.closest('[data-clear]')&&hb){delete S[hb.id];open='';draw();toast(hb.name+' 기록을 없앴어요(가짜)');}
+});
+function apply(){
+ $('#frame').dataset.v=V; $('#frame').style.setProperty('--fw',W+'px');
+ if(T) document.documentElement.dataset.theme=T; else delete document.documentElement.dataset.theme;
+ document.querySelectorAll('#segV button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===V)));
+ document.querySelectorAll('#segW button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.w===W)));
+ document.querySelectorAll('#segT button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===(T||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')))));
+ $('#desc').textContent=DESC[V]; $('#cur').textContent={now:'지금',a:'A',b:'B',c:'C'}[V]+' · '+(W===700?'폴드 펼침':W===1280?'PC 1280':'폰 412');}
+$('#segV').onclick=e=>{const b=e.target.closest('button');if(b){V=b.dataset.v;apply();}};
+$('#segW').onclick=e=>{const b=e.target.closest('button');if(b){W=+b.dataset.w;apply();}};
+$('#segT').onclick=e=>{const b=e.target.closest('button');if(b){T=b.dataset.t;apply();}};
+$('#reset').onclick=()=>{S=INIT();open='';draw();};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&open){open='';draw();}});
+const q=new URLSearchParams(location.search); if(['now','a','b','c'].includes(q.get('v'))) V=q.get('v'); if(['412','700','1280'].includes(q.get('w'))) W=+q.get('w'); if(['light','dark'].includes(q.get('t'))) T=q.get('t');
+apply(); draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+name: Telegram send probe
+
+# TGSEND PR1(요청 #4380): 텔레그램 사용자 계정(MTProto) 라이브러리가 Deno와 Supabase Edge 런타임(docker)에서
+# 가져오기·서버 연결·암호 열쇠 만들기·암호화된 요청 한 번까지 도는지, 걸리는 시간·CPU·메모리·모듈 크기를 잰다.
+# 로그인은 하지 않는다(일부러 틀린 앱 번호 → 서버가 API_ID_INVALID로 답하면 왕복 성공). 비밀값·Supabase·운영 DB를 쓰지 않는다.
+# 필수 검사가 아니다(바깥 서버 사정으로 흔들릴 수 있다). 결과는 Job summary 표로만 남긴다.
+on:
+  pull_request:
+    paths:
+      - "scripts/tg-send-probe/**"
+      - ".github/workflows/tg-send-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tg-send-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    if: github.repository == 'workonplus/work'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Restore Deno executable cache
+        id: deno-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.tool_cache }}/deno
+          key: deno-bin-${{ runner.os }}-${{ runner.arch }}-v2.9.6
+
+      - name: Install Deno
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.6
+
+      - name: Probe with plain Deno (one process per case)
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/tg-probe"
+          # 저장소 맨 위 package.json 때문에 Deno가 npm 꾸러미를 node_modules에서만 찾는다 — 시험 파일을 밖으로 옮겨 설정 없이 돈다.
+          cp -r scripts/tg-send-probe "$RUNNER_TEMP/probe-src"
+          for c in gramjs-tcp gramjs-wss mtcute-tcp mtcute-web; do
+            export DENO_DIR="$RUNNER_TEMP/deno-$c"
+            timeout 120 deno run --no-config --no-prompt --allow-net --allow-read --allow-env --allow-sys --allow-ffi \
+              "$RUNNER_TEMP/probe-src/probe.ts" "$c" > "$RUNNER_TEMP/tg-probe/deno-$c.json" 2> "$RUNNER_TEMP/tg-probe/deno-$c.err" || true
+            du -sm "$DENO_DIR" 2>/dev/null | cut -f1 > "$RUNNER_TEMP/tg-probe/deno-$c.cache" || true
+            echo "== $c"; tail -c 1500 "$RUNNER_TEMP/tg-probe/deno-$c.json"; echo; tail -n 15 "$RUNNER_TEMP/tg-probe/deno-$c.err" | cut -c1-300
+          done
+
+      - name: Bundle size (what a deployed function would carry)
+        continue-on-error: true
+        run: |
+          cd "$RUNNER_TEMP/probe-src"
+          for c in gramjs mtcute; do
+            if timeout 180 deno bundle --no-config --platform=deno -o "$RUNNER_TEMP/bundle-$c.js" "edge/$c/index.ts" > /dev/null 2> "$RUNNER_TEMP/bundle-$c.err"; then
+              raw=$(stat -c %s "$RUNNER_TEMP/bundle-$c.js"); gz=$(gzip -9 -c "$RUNNER_TEMP/bundle-$c.js" | wc -c)
+              echo "- 묶음 크기 $c: $((raw / 1024)) KB (gzip $((gz / 1024)) KB)" >> "$RUNNER_TEMP/tg-probe/bundle.md"
+            else
+              echo "- 묶음 크기 $c: 묶기 실패 — $(tail -n 3 "$RUNNER_TEMP/bundle-$c.err" | tr '\n' ' ' | cut -c1-200)" >> "$RUNNER_TEMP/tg-probe/bundle.md"
+            fi
+          done
+          cat "$RUNNER_TEMP/tg-probe/bundle.md"
+
+      - name: Probe inside Supabase Edge runtime (docker, 256 MB / CPU 2 s limits)
+        continue-on-error: true
+        run: |
+          TAG=$(curl -fsS 'https://hub.docker.com/v2/repositories/supabase/edge-runtime/tags?page_size=100' \
+            | jq -r '.results[].name' | grep -E '^v1\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          echo "edge-runtime tag: ${TAG:-없음}"
+          test -n "$TAG"
+          docker run -d --name er -p 9000:9000 \
+            -v "$GITHUB_WORKSPACE/scripts/tg-send-probe:/home/deno/probe:ro" \
+            "supabase/edge-runtime:$TAG" start --main-service /home/deno/probe/edge/main
+          for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:9000/ && break; sleep 2; done
+          for c in "gramjs?transport=tcp:edge-gramjs-tcp" "gramjs?transport=wss:edge-gramjs-wss" "mtcute:edge-mtcute-web"; do
+            path="${c%%:*}"; name="${c##*:}"
+            curl -sS --max-time 170 "http://127.0.0.1:9000/$path" > "$RUNNER_TEMP/tg-probe/$name.json" || echo '{"worker_error":"curl 실패"}' > "$RUNNER_TEMP/tg-probe/$name.json"
+            echo "== $name"; tail -c 1500 "$RUNNER_TEMP/tg-probe/$name.json"; echo
+          done
+          echo "== edge-runtime log (tail)"
+          docker logs er 2>&1 | grep -v "^\s*$" | tail -n 80 | cut -c1-300
+          echo "$TAG" > "$RUNNER_TEMP/tg-probe/edge-runtime-tag.txt"
+
+      - name: Write summary
+        if: always()
+        run: |
+          node scripts/tg-send-probe/summary.mjs "$RUNNER_TEMP/tg-probe" >> "$GITHUB_STEP_SUMMARY" || echo "결과 없음" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "$RUNNER_TEMP/tg-probe/bundle.md" ]; then cat "$RUNNER_TEMP/tg-probe/bundle.md" >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ -f "$RUNNER_TEMP/tg-probe/edge-runtime-tag.txt" ]; then echo "- Edge 런타임 판: $(cat "$RUNNER_TEMP/tg-probe/edge-runtime-tag.txt")" >> "$GITHUB_STEP_SUMMARY"; fi
+          cat "$GITHUB_STEP_SUMMARY"

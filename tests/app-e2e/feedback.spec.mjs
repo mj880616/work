@@ -5,6 +5,7 @@ import { appOrigin } from './helpers/test-origin.mjs';
 import { test, expect } from '@playwright/test';
 import {serveBuiltShell} from './helpers/built-shell.mjs';
 import { openSignedIn } from './helpers/session-login.mjs';
+import {openSettings} from './helpers/shell-navigation.mjs';
 
 const origin=appOrigin;
 const SHOTS=process.env.S62_19_SHOTS?'docs/design/screens/s62-19/':'test-results/';
@@ -42,29 +43,23 @@ async function boot(page,{operator=false,view='calendar'}={}){
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
   return calls;
 }
-const phoneLike=width=>width<=760;
-async function openAccount(page,width){
-  await page.locator('#appView>.app-topline [data-account-open]:visible,#mobileMenuTab:visible').click();
-  const panel=page.locator(phoneLike(width)?'#mobileMenu':'#sidebarAccountPanel');
-  await expect(panel).toBeVisible();
-  return panel;
-}
+// UIU3(요청 3638 ① B): 의견 보내기·받은 의견 줄은 계정 메뉴가 아니라 설정 화면(?view=settings) 줄이다(PC 오른쪽 위 [⚙ 설정], 폰 [메뉴] 창 '설정').
+const openAccount=page=>openSettings(page);
 
-for(const width of [412,880,1280])test(`이용자: 메뉴 맨 아래 의견 보내기 → 글·사진·자동 정보 → 서버로, 받은 의견 줄 없음 (${width}px)`,async({page})=>{
+for(const width of [412,880,1280])test(`이용자: 설정 [의견 보내기] → 글·사진·자동 정보 → 서버로, 받은 의견 줄 없음 (${width}px)`,async({page})=>{
   test.setTimeout(60000);
   await page.setViewportSize({width,height:860});
   const calls=await boot(page);
-  const panel=await openAccount(page,width);
-  await expect(panel.locator('[data-feedback-inbox]')).toBeHidden();
+  const panel=await openAccount(page);
+  // 이용자 설정 화면에는 운영자 묶음(받은 의견)이 없다(숨김이 아니라 목록에 없음).
+  await expect(page.locator('[data-feedback-inbox]')).toHaveCount(0);
   const entry=panel.locator('[data-feedback-open]');
   await expect(entry).toBeVisible();
-  // 설정 줄 맨 끝(S68-36): 이용자에게는 의견 보내기 다음에 보이는 줄이 로그아웃뿐(운영 줄은 운영자만).
-  expect(await entry.evaluate(b=>{const rows=[...b.closest('.account-panel,#mobileAccountGroup').querySelectorAll('.account-action')].filter(el=>el.getClientRects().length);return rows.slice(rows.indexOf(b)+1).map(el=>el.textContent.trim());})).toEqual(['로그아웃']);
   await entry.click();
   const modal=page.locator('#feedbackModal');
   await expect(modal).toBeVisible();
   await expect(modal).toContainText('운영팀만 봐요');
-  await expect(modal.locator('.fb-auto')).toContainText(`함께 보내는 정보: 일정 · ${width<=760?'폰':width<=1100?'폴드':'PC'} · 브라우저 · 판 300`);
+  await expect(modal.locator('.fb-auto')).toContainText(`함께 보내는 정보: 설정 · ${width<=760?'폰':width<=1100?'폴드':'PC'} · 브라우저 · 판 300`);
   await modal.getByRole('button',{name:'보내기',exact:true}).click();
   await expect(modal.locator('[data-sfm-status]')).toHaveText('보낼 글을 써 주세요');
   await modal.getByLabel('의견').fill('  사진 화면에서 별표가 안 눌려요  ');
@@ -77,7 +72,7 @@ for(const width of [412,880,1280])test(`이용자: 메뉴 맨 아래 의견 보�
   await expect(page.getByText('보냈어요, 고맙습니다')).toBeVisible();
   const send=calls.find(c=>c.path.endsWith('app_feedback_send'));
   expect(send.body.p_body).toBe('사진 화면에서 별표가 안 눌려요');
-  expect(send.body.p_context).toEqual({screen:'일정',device:width<=760?'phone':width<=1100?'fold':'pc',client:'browser',version:'300'});
+  expect(send.body.p_context).toEqual({screen:'설정',device:width<=760?'phone':width<=1100?'fold':'pc',client:'browser',version:'300'});
   expect(send.body.p_photos).toHaveLength(1);
   expect(send.body.p_photos[0].mime).toBe('image/jpeg');
   expect(Object.keys(send.body).sort()).toEqual(['p_body','p_context','p_photos']);
@@ -92,7 +87,7 @@ test('이용자: 받은 의견 주소로 열어도 운영자만 한 줄',async({
 test('이용자: 하루 상한이면 한 줄 안내, 창은 열린 채',async({page})=>{
   await boot(page);
   await page.route('https://xmlkxfjeagycwttklxjw.supabase.co/rest/v1/rpc/app_feedback_send',route=>route.fulfill({status:400,contentType:'application/json',body:JSON.stringify({code:'54000',message:'FEEDBACK_DAILY_LIMIT'})}));
-  const panel=await openAccount(page,1280);
+  const panel=await openAccount(page);
   await panel.locator('[data-feedback-open]').click();
   const modal=page.locator('#feedbackModal');
   await modal.getByLabel('의견').fill('한 줄');
@@ -105,7 +100,7 @@ for(const width of [412,880,1280])test(`운영자: 받은 의견 n → 목록·�
   test.setTimeout(60000);
   await page.setViewportSize({width,height:860});
   const calls=await boot(page,{operator:true});
-  const panel=await openAccount(page,width);
+  const panel=await openAccount(page);
   const inbox=panel.locator('[data-feedback-inbox]');
   await expect(inbox).toBeVisible();
   await expect(inbox.locator('[data-feedback-count]')).toHaveText('2');

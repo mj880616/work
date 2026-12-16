@@ -282,14 +282,14 @@ test('연도 막대: 글자끼리 최소 간격, 몰린 해는 생략, 막대 �
 
 
 // PHOTO-연속묶기: 묶음 계산(한 곳)·photo_view.burst 읽기·쓰기·검사
-import {burstGroups, BURST_GAP_MS, BURST_MIN, photoViewValue} from '../app/photos-model.mjs';
+import {burstGroups, burstCellIds, burstSpan, BURST_GAP_MS, BURST_MIN, photoViewValue} from '../app/photos-model.mjs';
 const shot = (id, at, extra = {}) => ({id, day: at.slice(0, 10), taken_at: at, source: 'onedrive', video: false, screenshot: false, approx: false, ...extra});
 test('연속 사진 묶음: 2분 이내로 이어진 3장 이상만 묶고 대표는 화면 순서 첫 장', () => {
   assert.equal(BURST_GAP_MS, 120000); assert.equal(BURST_MIN, 3);
   const list = [shot('d', '2026-11-26T05:03:30Z'), shot('c', '2026-11-26T05:02:00Z'), shot('b', '2026-11-26T05:01:10Z'), shot('a', '2026-11-26T05:00:00Z'), shot('z', '2026-11-26T01:00:00Z')];
   const g = burstGroups(list);
   assert.deepEqual([...g.keys()], ['d', 'c', 'b', 'a']); // 이어 달리기: 첫 장과 끝 장 사이 3분 30초여도 한 묶음
-  for (const id of ['d', 'c', 'b', 'a']) assert.deepEqual(g.get(id), {leader: 'd', size: 4});
+  for (const id of ['d', 'c', 'b', 'a']) assert.deepEqual(g.get(id), {leader: 'd', size: 4, ids: ['d', 'c', 'b', 'a']});
   assert.equal(g.has('z'), false);
 });
 test('연속 사진 묶음: 2장·간격 초과·동영상·화면 캡처·짐작한 시각·다른 날·다른 출처는 묶지 않고, 묶음이 끊긴다', () => {
@@ -304,6 +304,16 @@ test('연속 사진 묶음: 2장·간격 초과·동영상·화면 캡처·짐�
   assert.equal(burstGroups([shot('a', '2026-11-26T14:59:30Z'), shot('b', '2026-11-26T15:00:10Z', {day: '2026-11-27'}), shot('c', '2026-11-26T15:00:40Z', {day: '2026-11-27'})]).size, 0);
   assert.equal(burstGroups([shot('a', t(0)), shot('b', t(1)), shot('c', t(2)), shot('d', t(10)), shot('e', t(11)), shot('f', t(12))]).get('f').leader, 'd');
   assert.equal(burstGroups(null).size, 0); assert.equal(burstGroups([{id: 'x'}]).size, 0);
+});
+test('요청 #4179: 묶어 보는 중 칸 고르기 — 대표 칸은 묶음 사진 모두, 범위 끝이 대표면 묶음까지', () => {
+  const list = [shot('s', '2026-11-26T08:00:00Z'), shot('d', '2026-11-26T05:03:00Z'), shot('c', '2026-11-26T05:02:00Z'), shot('b', '2026-11-26T05:01:00Z'), shot('z', '2026-11-26T01:00:00Z')];
+  const g = burstGroups(list), order = list.map(x => x.id);
+  assert.deepEqual(burstCellIds(g, 'd'), ['d', 'c', 'b']);
+  assert.deepEqual(burstCellIds(g, 'c'), ['c']); // 숨은 칸(대표 아님)은 그 한 장
+  assert.deepEqual(burstCellIds(g, 's'), ['s']); assert.deepEqual(burstCellIds(null, 'd'), ['d']);
+  assert.deepEqual(burstSpan(order, 's', 'd', g), ['s', 'd', 'c', 'b']);
+  assert.deepEqual(burstSpan(order, 'z', 'd', g).sort(), ['b', 'c', 'd', 'z']);
+  assert.deepEqual(burstSpan(order, 's', 'x', g), []);
 });
 test('photo_view.burst: 기본 켜짐 · 끈 것만 저장 · 검사', () => {
   assert.equal(parsePhotoView({}).burst, true); assert.equal(parsePhotoView({burst: false}).burst, false); assert.equal(parsePhotoView({burst: 'x'}).burst, true);

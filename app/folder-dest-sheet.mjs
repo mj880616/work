@@ -15,7 +15,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;'
 //  extra: [새 폴더] 옆 단추 하나의 글(자료실 나누기 창의 '새 폴더 제안'처럼 창을 닫고 부른 쪽이 따로 하는 일, 없으면 없음).
 export function destSheetHtml({title, titleId = 'fxDestTitle', chips = [], chipsLabel = '최근 보낸 곳', tree = '', wait = '', slot = '', at = '', canMk = false, mk = true, canGo = false, goLabel = '여기에 옮기기', note = '', treeLabel = '받을 곳 폴더', extra = ''}) {
   const recent = chips.length ? `<div class="fx-dest-sub">${esc(chipsLabel)}</div><div class="fx-dest-recent">${chips.map(c =>
-    `<button type="button" class="fx-dest-chip${c.on ? ' on' : ''}" data-fx-dest-pick="${esc(c.key)}" data-fx-dest-name="${esc(c.name)}">${c.icon || ''}<span>${esc(c.name)}</span></button>`).join('')}</div>` : '';
+    `<button type="button" class="ds-chip fx-dest-chip${c.on ? ' on' : ''}" data-fx-dest-pick="${esc(c.key)}" data-fx-dest-name="${esc(c.name)}" aria-pressed="${!!c.on}">${c.icon || ''}<span>${esc(c.name)}</span></button>`).join('')}</div>` : '';
   return `<div class="fx-dest-h"><span id="${esc(titleId)}">${esc(title)}</span><button type="button" class="mini" data-fx-dest-close aria-label="닫기">✕</button></div>`
     + recent + (note ? `<p class="fx-dest-note">${esc(note)}</p>` : '')
     + `<nav class="fx-dest-tree nx-tree" aria-label="${esc(treeLabel)}">${tree || wait}</nav>`
@@ -96,4 +96,17 @@ export function folderAndBelow(folders, id) {
     for (const f of folders || []) if (f?.parent_id && out.has(f.parent_id) && !out.has(f.id)) { out.add(f.id); grew = true; }
   }
   return out;
+}
+
+// [새 폴더] 이름 검사 한 곳(요청 4195 — 모든 '옮길 곳' 창 공통): 빈 이름(공백만 포함)·고른 폴더 바로 안 같은 이름(대소문자·조합형 차이 무시)을 막는다.
+// 쓸 수 없는 글자는 저장소마다 다르므로 부른 쪽 mkdir가 막는다(던진 오류 글이 알림이 된다). 돌려줌: 까닭 글(빈 글 = 만들어도 됨).
+// 맨 위 판단은 folderSheetRows와 같다(parent_id가 목록에 없는 폴더 = 맨 위 바로 안).
+const nameKey = s => String(s ?? '').trim().normalize('NFC').toLowerCase();
+export function newFolderProblem(folders, parentKey, name) {
+  const n = nameKey(name);
+  if (!n) return '폴더 이름을 입력해 주세요.';
+  const list = (Array.isArray(folders) ? folders : []).filter(f => f && typeof f.id === 'string' && f.id);
+  const pid = parentKey === ROOT || parentKey === null || parentKey === undefined ? null : parentKey;
+  const parentOf = f => (f.parent_id && list.some(x => x.id === f.parent_id) ? f.parent_id : null);
+  return list.some(f => parentOf(f) === pid && nameKey(f.name) === n) ? '같은 이름 폴더가 있어요.' : '';
 }

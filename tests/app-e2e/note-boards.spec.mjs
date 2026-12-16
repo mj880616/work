@@ -423,3 +423,72 @@ test('PC: 노트 목록 줄 끌기 = 줄 이름 칩 하나(화면 안·톤다운
   expect(after[1].top).toBeGreaterThanOrEqual(0);
   expect(errors).toEqual([]);
 });
+
+// BOARD-그자리새노트(#3642 결정 D, 2026-12-01 사용자 승인 시안): 빈 판 우클릭 [새 노트 쓰기] → 큰 쓰기 창이 아니라 우클릭한 그 자리에
+// 노트 아이콘 + 제목 입력칸. Enter = 제목만 있는 새 노트가 그 보드 그 자리에(서버 노트 만들기 + 보드 자리 저장). Esc·빈 채로 벗어나면 안 만듦.
+for (const width of [1280, 412]) test(`PC 마우스: 빈 판 우클릭 [새 노트 쓰기] = 그 자리 제목 입력칸, Enter 저장·Esc·빈 채 벗어나기 = 안 만듦, [새 상자] (${width})`, async ({ page }) => {
+  const id = 'b1a2b3c4';
+  const { rows, writes, errors } = await fixture(page, width, { note_view: 'board', note_boards: [{ id, name: '교섭' }], note_board: id });
+  const posts = [];
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes', async r => {
+    const req = r.request(); if (req.method() !== 'POST') return r.fallback();
+    const body = req.postDataJSON(); posts.push(body);
+    const row = { id: crypto.randomUUID(), created_at: '2026-10-20T01:00:00Z', updated_at: '2026-10-20T01:00:00Z', occurred_at: '2026-10-20T01:00:00Z', archived_at: null, ai_export_allowed: true, attachments: [], metadata: {}, ...body };
+    delete row.workspace_id; rows.push(row);
+    return r.fulfill({ status: 201, json: [structuredClone(row)] });
+  });
+  const boardBox = page.locator('[data-note-board]'), input = page.locator('[data-nb-newnote-input]'), menu = page.locator('#noteDocMenu');
+  // 판이 다 그려진 뒤(보드 목록·판 읽기가 끝나 판 칸이 보일 때) 누른다 — 그 전에는 판 칸 크기가 없다.
+  await expect(boardBox.locator('[data-nb-scroll]')).toBeVisible();
+  const open = async () => {
+    await expect(boardBox).toBeVisible();
+    const b = await boardBox.boundingBox(), at = { x: b.x + Math.min(260, b.width / 2), y: b.y + Math.min(320, b.height / 2) };
+    await page.mouse.click(at.x, at.y, { button: 'right' });
+    await expect(menu.locator('[data-nbb-newnote]')).toBeVisible();
+    await menu.locator('[data-nbb-newnote]').click();
+    await expect(input).toBeFocused();
+    return at;
+  };
+  // ① Enter = 저장, 그 자리
+  const at = await open();
+  await expect(page.locator('.note-window, [data-note-window]')).toHaveCount(0); // 큰 쓰기 창이 아니다
+  const ib = await input.boundingBox();
+  expect(Math.abs(ib.x - at.x)).toBeLessThan(60); expect(Math.abs(ib.y - at.y)).toBeLessThan(40);
+  expect(ib.x + ib.width).toBeLessThanOrEqual(width);
+  await page.keyboard.type('그 자리 생각');
+  await page.keyboard.press('Enter');
+  await expect(input).toHaveCount(0);
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0]).toMatchObject({ kind: 'note', title: '그 자리 생각' });
+  const card = page.locator('[data-nb-card]', { hasText: '그 자리 생각' });
+  await expect(card).toHaveCount(1);
+  await expect.poll(() => writes.some(w => w.body?.metadata?.boards?.[id])).toBe(true);
+  const cb = await card.boundingBox();
+  expect(Math.abs(cb.x - at.x)).toBeLessThan(60); expect(Math.abs(cb.y - at.y)).toBeLessThan(60);
+  // ② Esc = 안 만듦
+  await open();
+  await page.keyboard.type('지울 생각');
+  await page.keyboard.press('Escape');
+  await expect(input).toHaveCount(0);
+  // ③ 빈 채로 바깥 누름 = 안 만듦
+  await open();
+  const b = await boardBox.boundingBox();
+  await page.mouse.click(b.x + b.width - 30, b.y + b.height - 30);
+  await expect(input).toHaveCount(0);
+  await page.waitForTimeout(300);
+  expect(posts.length).toBe(1);
+  // ④ 머리줄 시안 B: 빈 판 우클릭 메뉴 [새 상자] = 그 자리 새 상자 입력칸(메뉴 순서: 새 상자 · 새 노트 쓰기 · 내보내기)
+  const b2 = await boardBox.boundingBox(), at2 = { x: b2.x + Math.min(240, b2.width / 2), y: b2.y + Math.min(300, b2.height / 2) };
+  await page.mouse.click(at2.x, at2.y, { button: 'right' });
+  const names = (await menu.locator('button').allInnerTexts()).map(t => t.trim());
+  expect(names.indexOf('새 상자')).toBeGreaterThanOrEqual(0);
+  expect(names.indexOf('새 상자')).toBeLessThan(names.indexOf('새 노트 쓰기'));
+  await menu.locator('[data-nbb-newbox]').click();
+  const draft = page.locator('[data-nb-texts] [data-nb-text="__draft"]');
+  await expect(draft).toHaveCount(1);
+  await expect(page.locator('[data-nb-text-edit]')).toBeFocused();
+  const db = await draft.boundingBox();
+  expect(Math.abs(db.x - at2.x)).toBeLessThan(200); expect(Math.abs(db.y - at2.y)).toBeLessThan(60);
+  await page.keyboard.press('Escape');
+  expect(errors).toEqual([]);
+});

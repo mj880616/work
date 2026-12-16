@@ -7,7 +7,8 @@ import { screenFind, screenFindLocator } from './helpers/screen-find.mjs';
 // 원드라이브 목록(처음 쪽에는 없는 옛 사진 OLD1 — 고른 id 받기 star_ids로만 나옴). 시험 자료는 가짜 낱말·가짜 열쇠만.
 // 지킬 것: ① 찾는 말로 찾으면 받아 두지 않은 사진이 바로 보이고, 다음 쪽 받기·[더 찾기]·'받은 N장'이 없다(밑 줄 '찾은 사진 N장', 칸에 '찾는 말').
 // ② 정보 수정 '찾는 말' 칩: 더하기·수정·삭제가 누르는 즉시 서버로 가고, 창을 새로 열어도 그대로. 삭제한 자동 말은 폰이 다시 넣어도 안 보인다.
-// ③ S73-140 크게 보기 [정보] 칸 '찾는 말' 줄: 자동(점선+'자동')·직접(색) 칩, 말이 없으면 줄 없음, 정보 수정에서 더하면 보임, 칩 누르면 그 낱말로 사진 찾기.
+// ③ S73-140 크게 보기 [정보] 칸 '찾는 말' 줄: 자동(점선+'자동')·직접(색) 칩, 정보 수정에서 더하면 보임, 칩 누르면 그 낱말로 사진 찾기.
+//   PHO3(요청 4092번 ①, 2026-12-11 사용자 결정): 말이 없어도 줄은 늘 보이고 끝 [+]로 그 자리에서 더한다(예전 '없으면 줄 없음'을 바꿈).
 // 남의 작업공간 거절은 서버(RLS·INVOKER) 몫이라 tests/security 정적·PostgreSQL 시험이 지킨다.
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const CDN = 'https://od-thumb.example.test';
@@ -34,7 +35,7 @@ function wordsServer() {
 }
 
 async function fixture(page, { many = false } = {}) {
-  const state = { errors: [], lib: [], picks: [], posts: [], patches: [], deletes: [], finds: [], failPost: false };
+  const state = { errors: [], lib: [], picks: [], posts: [], patches: [], deletes: [], finds: [], learns: [], skips: [], skipPosts: [], alikes: [], alikeGets: [], alikesMissing: false, failPost: false };
   const first = many ? [PAGE[0], ...MANY, PAGE[1]] : PAGE;
   const words = wordsServer();
   words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'OLD1', word: '가짜말', origin: 'me' });
@@ -63,6 +64,27 @@ async function fixture(page, { many = false } = {}) {
       const items = [...keys.values()].filter(x => x.set.size === b.p_words.length).map(x => ({ s: x.s, k: x.k, d: ALL.find(p => p.id === x.k)?.day || null, w: 'word' }));
       return r.fulfill({ json: { items, more: false } });
     });
+    // PHO3 ③: 거절한 추천 표(app_photo_word_skips) — 주인 한 작업공간, 메모리 줄.
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_photo_word_skips', r => {
+      const req = r.request(), u = new URL(req.url()), eq = name => (u.searchParams.get(name) || '').replace(/^eq\./, '');
+      if (req.method() === 'GET') return r.fulfill({ json: state.skips.filter(x => x.workspace_id === eq('workspace_id') && x.source === eq('source') && x.item_key === eq('item_key')).map(x => ({ word: x.word })) });
+      if (req.method() === 'POST') { const b = req.postDataJSON(); state.skipPosts.push(b); if (!state.skips.some(x => x.item_key === b.item_key && x.word === b.word)) state.skips.push(b); return r.fulfill({ status: 201, body: '' }); }
+      return r.fulfill({ status: 405, body: '' });
+    });
+    // PHO5 ⑤: 닮은 사진 표(app_photo_alikes, 폰 앱이 적음) — 주인 한 작업공간, 이 사진이 어느 쪽에 있든(or). alikesMissing = 적용 전(404).
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_photo_alikes', r => {
+      const req = r.request(), u = new URL(req.url());
+      if (req.method() !== 'GET') return r.fulfill({ status: 405, body: '' });
+      state.alikeGets.push(u.search);
+      if (state.alikesMissing) return r.fulfill({ status: 404, json: { code: '42P01', message: 'relation does not exist' } });
+      const ws = (u.searchParams.get('workspace_id') || '').replace(/^eq\./, ''), or = u.searchParams.get('or') || '';
+      const m = or.match(/^\(and\(source\.eq\.(\w+),item_key\.eq\."((?:[^"\\]|\\.)*)"\),and\(other_source\.eq\.\1,other_key\.eq\."\2"\)\)$/);
+      if (!m) return r.fulfill({ status: 400, json: { message: 'bad or' } });
+      const [, src, key] = m;
+      return r.fulfill({ json: state.alikes.filter(x => x.workspace_id === ws && ((x.source === src && x.item_key === key) || (x.other_source === src && x.other_key === key))) });
+    });
+    // PHO3 ②: 자동 말을 고치면 짝 기록 함수(app_photo_word_learn) 한 번.
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/rpc/app_photo_word_learn', r => { state.learns.push(r.request().postDataJSON()); return state.failLearn ? r.fulfill({ status: 404, json: { code: 'PGRST202', message: 'not found' } }) : r.fulfill({ status: 204, body: '' }); });
     await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_photo_words', async r => {
       const req = r.request(), u = new URL(req.url()), m = req.method();
       const eq = name => (u.searchParams.get(name) || '').replace(/^eq\./, '');
@@ -70,8 +92,8 @@ async function fixture(page, { many = false } = {}) {
         const keyQ = u.searchParams.get('item_key') || '';
         // item_key=in.("a","b") — 여러 장 공통 말 읽기.
         const keys = keyQ.startsWith('in.(') ? [...keyQ.slice(4, -1).matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(x => x[1].replace(/\\(.)/g, '$1')) : [eq('item_key')];
-        const live = u.searchParams.get('hidden_at') === 'is.null';
-        return r.fulfill({ json: words.rows.filter(x => x.workspace_id === eq('workspace_id') && x.source === eq('source') && keys.includes(x.item_key) && (!live || !x.hidden_at)) });
+        const live = u.searchParams.get('hidden_at') === 'is.null', origin = u.searchParams.get('origin') ? eq('origin') : null;
+        return r.fulfill({ json: words.rows.filter(x => x.workspace_id === eq('workspace_id') && x.source === eq('source') && keys.includes(x.item_key) && (!live || !x.hidden_at) && (!origin || x.origin === origin)) });
       }
       if (m === 'POST') {
         if (state.failPost) return r.fulfill({ status: 403, json: { code: '42501', message: 'permission denied' } });
@@ -119,8 +141,7 @@ async function fixture(page, { many = false } = {}) {
 async function openPhotos(page) {
   const wide = (page.viewportSize()?.width || 1280) > 760;
   if (wide) await page.locator('#appView>.app-nav').getByRole('link', { name: '사진', exact: true }).click();
-  else if (await page.locator('.mobile-tabs [data-view="photos"]').isVisible()) await page.locator('.mobile-tabs [data-view="photos"]').click();
-  else { await page.locator('#mobileMenuTab').click(); await page.locator('#mobileMenu nav').getByRole('button', { name: '사진', exact: true }).click(); }
+  else await page.locator('.mobile-tabs [data-view="photos"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
   await expect(page.locator('#photosView')).toBeVisible();
 }
 const cells = page => page.locator('#photosRoot [data-photos-list] [data-photos-open]');
@@ -198,6 +219,20 @@ async function openViewerInfo(page, id) {
 }
 const infoNames = page => infoPanel(page).evaluate(dl => [...dl.querySelectorAll('dt')].map(dt => dt.textContent));
 const infoChips = page => infoPanel(page).locator('dd[data-strip-words] .pi-chip');
+// PHO3-fix(UI-버튼기준): 누르는 칸 세로 범위 — 단추 가운데 세로줄에서 위아래 --kptu-touch-target/2-1 지점까지 그 단추가 눌리는지(::after 범위 포함).
+// STAB-main간헐(#4134): 정보 칸은 사진이 다 받아지면(불러오기 시간 줄)·위치가 오면 통째로 다시 그려 칩 요소가 바뀐다(photo-strip.js paintInfo).
+// locator.evaluate는 요소를 찾은 뒤 따로 재므로, 그 사이에 다시 그려지면 떨어져 나간 옛 요소(크기 0, 0,0 자리)를 재어 '누르는 범위' 단언이 깨졌다(CI에서만).
+// 화면에 붙어 있는 요소를 잰 값이 나올 때까지 다시 찾아 재고, 단언은 그 값에 그대로 한다(기준은 낮추지 않음).
+const tapSpan = async loc => {
+  let s = null;
+  await expect.poll(async () => (s = await loc.evaluate(el => {
+    const t = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kptu-touch-target'));
+    const r = el.getBoundingClientRect(), x = r.left + r.width / 2, cy = r.top + r.height / 2, half = t / 2 - 1;
+    const hit = y => el.contains(document.elementFromPoint(x, y));
+    return { attached: el.isConnected, target: t, visible: Math.round(r.height), ok: hit(cy - half) && hit(cy + half) && hit(cy) };
+  })).attached).toBe(true);
+  return s;
+};
 
 for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 }, true], ['PC 1280', { width: 1280, height: 860 }, false]]) {
   test.describe(name, () => {
@@ -267,6 +302,7 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       await expect.poll(() => chipTexts(dlg)).toEqual(['가짜한강×', '가짜바다×']);
       await expect(page.locator('.kptu-notice')).toContainText('찾는 말을 삭제했어요');
       expect(state.words.rows.find(r => r.word === '가짜개')?.hidden_at).toBeTruthy();
+      expect(state.learns).toEqual([]); // PHO3 ②: 지우기만은 짝이 아니다(지운 수는 서버 트리거가 센다)
       // 내 말 삭제 = 줄 삭제.
       await words.getByRole('button', { name: '찾는 말 가짜바다, 삭제' }).click();
       await expect.poll(() => state.deletes.length).toBe(1);
@@ -370,7 +406,7 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       state.failPost = true;
       let release;
       const held = new Promise(r => { release = r; });
-      await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_photo_words', async r => { if (r.request().method() === 'POST') await held; return r.fallback(); });
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_photo_words', async r => { if (r.request().method() === 'POST') await held; return r.fallback(); });
       await dlg.locator('[data-pi-words]').getByRole('button', { name: '+ 추가' }).click();
       await typeKorean(dlg.locator('[data-pi-word-input="new"]'), '가짜실패');
       await save.click();
@@ -421,7 +457,7 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       await expect.poll(() => chipTexts(dlg)).toEqual(['자동가짜개×', '가짜강×', '가짜숲×']);
       expect(state.errors).toEqual([]);
     });
-    test('S73-140 크게 보기 정보 칸 찾는 말 줄: 자동·직접 칩 구분 · 위치 자리 다음 · 없는 사진은 줄 없음 · 칩 누르면 그 말로 사진 찾기', async ({ page }) => {
+    test('S73-140 크게 보기 정보 칸 찾는 말 줄: 자동·직접 칩 구분 · 위치 자리 다음 · 없는 사진도 빈 줄 + [+] · 칩 누르면 그 말로 사진 찾기', async ({ page }) => {
       const state = await fixture(page);
       await openPhotos(page);
       await expect(cells(page).first()).toBeVisible();
@@ -454,13 +490,16 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       // 칩 높이는 정보 수정 창 칩과 같은 기준값(--ds-chip-row-height).
       const h = await me.evaluate(n => [n.getBoundingClientRect().height, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ds-chip-row-height')) || 0]);
       if (h[1]) expect(Math.abs(h[0] - h[1])).toBeLessThan(1.5);
-      // 찾는 말이 없는 사진(O2)으로 넘기면 줄 자체가 없다(빈 안내 없음).
+      // PHO3 ①: 찾는 말이 없는 사진(O2)도 같은 자리에 줄이 있고 칩 없이 [+] 하나(빈 안내 글 없음).
       await viewer(page).locator('[data-diary-viewer-close]').click();
       await expect(viewer(page)).toBeHidden();
       await openViewerInfo(page, 'O2');
       await expect(infoPanel(page).locator('dt', { hasText: '파일' })).toBeVisible();
-      expect(await infoNames(page)).not.toContain('찾는 말');
-      await expect(infoPanel(page).locator('[data-strip-words]')).toHaveCount(0);
+      const names2 = await infoNames(page);
+      expect(names2.indexOf('찾는 말')).toBe(names2.indexOf('출처') + (names2.includes('위치') ? 2 : 1));
+      await expect(infoPanel(page).locator('[data-strip-words]')).toHaveCount(1);
+      await expect(infoChips(page)).toHaveCount(0);
+      await expect(infoPanel(page).locator('[data-strip-words] [data-strip-word-add]')).toHaveCount(1);
       await viewer(page).locator('[data-diary-viewer-close]').click();
       // 칩 누르기 = 크게 보기를 닫고 그 낱말로 사진 찾기(맨 위 '사진에서 찾기' 칸에 그 말, 서버 찾기 한 번).
       await openViewerInfo(page, 'O1');
@@ -531,6 +570,8 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       await expect(infoChips(page)).toHaveCount(2);
       await expect(infoChips(page).filter({ hasText: '가짜고양이' })).toHaveClass(/\bme\b/);
       expect(state.words.rows.find(r => r.word === '가짜개').hidden_at).toBeTruthy(); // 줄은 남아 다시 안 붙음
+      // PHO3 ②: 자동 말을 고치면 (자동 말 → 고친 말) 짝을 내 작업공간에 기록(다음 자동 달기에서 서버가 바꿔 단다).
+      await expect.poll(() => state.learns).toEqual([{ p_workspace: 'w', p_from: '가짜개', p_to: '가짜고양이' }]);
       // 줄 끝 [+] = 입력 → Enter 저장.
       await infoPanel(page).locator('[data-strip-word-add]').click();
       const add = infoPanel(page).locator('[data-strip-word-input="new"]');
@@ -556,6 +597,125 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       expect(state.errors).toEqual([]);
     });
 
+    test('PHO3 ② 정보 수정에서 자동 말 고치기 = 짝 기록 · 짝 기록이 실패해도(적용 전) 고친 말은 저장되고 실패 알림 없음', async ({ page }) => {
+      const state = await fixture(page);
+      state.failLearn = true;
+      await openPhotos(page);
+      await expect(cells(page).first()).toBeVisible();
+      const dlg = await openInfo(page, 'O1');
+      await expect.poll(() => chipTexts(dlg)).toEqual(['자동가짜개×', '가짜산책×']);
+      await dlg.locator('[data-pi-words]').getByRole('button', { name: '자동 찾는 말 가짜개, 수정' }).click();
+      const edit = dlg.locator('[data-pi-word-input]');
+      await edit.fill('가짜고양이');
+      await edit.press('Enter');
+      await expect.poll(() => state.learns).toEqual([{ p_workspace: 'w', p_from: '가짜개', p_to: '가짜고양이' }]);
+      await expect.poll(() => chipTexts(dlg)).toEqual(['가짜산책×', '가짜고양이×']);
+      expect(state.posts.some(p => p.word === '가짜고양이' && p.origin === 'me')).toBe(true);
+      await expect(page.locator('.kptu-notice:not([hidden])', { hasText: '찾는 말을 저장하지 못했어요' })).toHaveCount(0);
+      expect(state.errors).toEqual([]);
+    });
+
+    test('PHO3 ③ 같은 날 30분 안 사진의 내 말 = 추천(점선·추천) · 누르면 내 말로 저장 · ×는 서버에 거절 기록, 다시 열어도 안 보임 · 먼 사진엔 추천 없음', async ({ page }) => {
+      const state = await fixture(page, { many: true });
+      // M01 01:00, M02 01:05, M03 01:10 … 5분 간격. M02·M03에 내 말, M03에는 자동 말(추천 안 됨).
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M02', word: '가짜소풍', origin: 'me' });
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M03', word: '가짜소풍', origin: 'me' });
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M03', word: '가짜공원', origin: 'me' });
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M03', word: '가짜나무', origin: 'auto', label: 'clip:1:food-0001' });
+      await openPhotos(page);
+      await expect(cells(page).first()).toBeVisible();
+      await openViewerInfo(page, 'M01');
+      const sug = infoPanel(page).locator('dd[data-strip-words] .pi-chip.sug');
+      await expect(sug).toHaveText(['추천가짜소풍×', '추천가짜공원×']); // 많이 붙은 순, 자동 말은 추천 안 함
+      // 모양 구분: 추천 = 짧은 점선(dotted), 자동 = 긴 점선(dashed).
+      // 정보 칸은 앞뒤 사진 찾는 말이 오면 다시 그려(칩 요소가 바뀜) 한 번 읽은 요소가 떨어져 나갈 수 있다 — 다시 찾아 재는 단언으로.
+      await expect(sug.first()).toHaveCSS('border-top-style', 'dotted');
+      // 누르면 그 사진의 내 말로 저장(POST origin me) → 추천에서 빠지고 내 말 칩.
+      await sug.first().locator('[data-strip-sug-add]').click();
+      await expect.poll(() => state.posts.some(p => p.item_key === 'M01' && p.word === '가짜소풍' && p.origin === 'me' && p.workspace_id === 'w')).toBe(true);
+      await expect(infoPanel(page).locator('.pi-chip.me')).toHaveText(['가짜소풍']);
+      await expect(sug).toHaveText(['추천가짜공원×']);
+      // × = 이 사진에 다시 추천 안 함(서버 기록 한 줄, 작은 글자).
+      await sug.first().locator('[data-strip-sug-x]').click();
+      await expect(sug).toHaveCount(0);
+      await expect.poll(() => state.skipPosts).toEqual([{ workspace_id: 'w', source: 'onedrive', item_key: 'M01', word: '가짜공원' }]);
+      await viewer(page).locator('[data-diary-viewer-close]').click();
+      await expect(viewer(page)).toBeHidden();
+      await openViewerInfo(page, 'M01');
+      await expect(infoPanel(page).locator('.pi-chip.me')).toHaveText(['가짜소풍']);
+      await expect(sug).toHaveCount(0);
+      await viewer(page).locator('[data-diary-viewer-close]').click();
+      await expect(viewer(page)).toBeHidden();
+      // 먼 사진(M27, 2시간 넘게 뒤)에는 추천이 없다.
+      await openViewerInfo(page, 'M27');
+      await expect(infoPanel(page).locator('dd[data-strip-words] [data-strip-word-add]')).toHaveCount(1);
+      await expect(sug).toHaveCount(0);
+      expect(state.errors).toEqual([]);
+    });
+
+    test('PHO5 ⑤ 생김새가 닮은 사진(폰 앱이 적은 줄, 어느 쪽에 적혀도)의 내 말도 추천 · 누르면 저장 · 닮은 표가 없으면(적용 전) 가까운 사진 추천만', async ({ page }) => {
+      const state = await fixture(page, { many: true });
+      // M27은 다른 사진과 시각이 멀어 가까운 사진 추천이 없다. M02와 생김새가 닮았다는 줄(M02 쪽에 적힘)만 있다.
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M02', word: '가짜소풍', origin: 'me' });
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M02', word: '가짜나무', origin: 'auto', label: 'clip:1:food-0001' });
+      state.alikes.push({ workspace_id: 'w', source: 'onedrive', item_key: 'M02', kind: 'look', other_source: 'onedrive', other_key: 'M27', score: 0.93 });
+      state.alikes.push({ workspace_id: 'x', source: 'onedrive', item_key: 'M27', kind: 'look', other_source: 'onedrive', other_key: 'OLD1', score: 0.99 }); // 남의 작업공간 줄은 오지 않음
+      await openPhotos(page);
+      await expect(cells(page).first()).toBeVisible();
+      await openViewerInfo(page, 'M27');
+      const sug = infoPanel(page).locator('dd[data-strip-words] .pi-chip.sug');
+      await expect(sug).toHaveText(['추천가짜소풍×']); // 자동 말은 추천 안 함(③과 같은 규칙)
+      await expect(sug.first()).toHaveCSS('border-top-style', 'dotted');
+      expect(state.alikeGets.some(q => q.includes('workspace_id=eq.w') && decodeURIComponent(q).includes('other_key.eq."M27"'))).toBe(true);
+      await sug.first().locator('[data-strip-sug-add]').click();
+      await expect.poll(() => state.posts.some(p => p.item_key === 'M27' && p.word === '가짜소풍' && p.origin === 'me' && p.workspace_id === 'w')).toBe(true);
+      await expect(infoPanel(page).locator('.pi-chip.me')).toHaveText(['가짜소풍']);
+      await expect(sug).toHaveCount(0);
+      await viewer(page).locator('[data-diary-viewer-close]').click();
+      await expect(viewer(page)).toBeHidden();
+      // 닮은 사진 표가 아직 없으면(404) 오류 없이 가까운 사진 추천만 그대로(M01 ← 5분 뒤 M02의 내 말).
+      state.alikesMissing = true;
+      await openViewerInfo(page, 'M01');
+      await expect(sug).toHaveText(['추천가짜소풍×']);
+      expect(state.errors).toEqual([]);
+    });
+
+    test('PHO3-fix 찾는 말 칩 안 누르는 칸: 보이는 칩은 낮게 그대로, 누르는 범위는 기준 높이(--kptu-touch-target) — 추천 칩 [붙이기]·[×], 내 말 칩, [+], 고치는 상태 칩·×, 정보 수정 창 칩', async ({ page }) => {
+      const state = await fixture(page, { many: true });
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M02', word: '가짜소풍', origin: 'me' });
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M01', word: '가짜바다', origin: 'me' });
+      await openPhotos(page);
+      await expect(cells(page).first()).toBeVisible();
+      await openViewerInfo(page, 'M01');
+      const sug = infoPanel(page).locator('dd[data-strip-words] .pi-chip.sug');
+      await expect(sug).toHaveText(['추천가짜소풍×']);
+      const check = async (loc, name) => {
+        const s = await tapSpan(loc);
+        expect(s.visible, `${name} 보이는 높이는 칩 높이 그대로`).toBeLessThan(s.target);
+        expect(s.ok, `${name} 누르는 범위 ≥ ${s.target}px`).toBe(true);
+      };
+      await check(sug.first().locator('[data-strip-sug-add]'), '추천 [붙이기]');
+      await check(sug.first().locator('[data-strip-sug-x]'), '추천 [×]');
+      await check(infoPanel(page).locator('dd[data-strip-words] .pi-chip.me'), '내 말 칩');
+      await check(infoPanel(page).locator('dd[data-strip-words] [data-strip-word-add]'), '[+]');
+      // 꾹 누르기 = 고치는 상태: 칩 안 [수정]·[×]도 같은 기준.
+      const at = await infoPanel(page).locator('dd[data-strip-words] .pi-chip.me').boundingBox();
+      await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+      await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+      await expect(infoPanel(page).locator('dd[data-strip-words]')).toHaveAttribute('data-editing', 'all');
+      await check(infoPanel(page).locator('[data-strip-word-x]').first(), '고치는 상태 [×]');
+      await page.keyboard.press('Escape');
+      await viewer(page).locator('[data-diary-viewer-close]').click().catch(() => {});
+      await expect(viewer(page)).toBeHidden();
+      // 정보 수정 창(같은 칩 부품): 칩 [수정]·[×]·[+ 추가].
+      const dlg = await openInfo(page, 'M01');
+      await expect(dlg.locator('[data-pi-chips] .pi-chip')).toHaveCount(1);
+      await check(dlg.locator('[data-pi-word-edit]').first(), '정보 수정 창 칩');
+      await check(dlg.locator('[data-pi-word-del]').first(), '정보 수정 창 [×]');
+      await check(dlg.locator('[data-pi-word-add]'), '정보 수정 창 [+ 추가]');
+      expect(state.errors).toEqual([]);
+    });
+
     test('V3 움직임 줄이기 설정이면 흔들림 없음', async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await fixture(page);
@@ -569,13 +729,37 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       expect(await infoPanel(page).locator('.pi-chip:not([data-strip-editing])').first().evaluate(n => getComputedStyle(n).animationName)).toBe('none');
     });
 
+    test('PHO3 ① 찾는 말 없는 사진: 정보 칸 빈 줄 끝 [+] → 그 자리 입력 → 서버 저장 · 칩 보임 · 다시 열어도 그대로 · 내 작업공간 줄만', async ({ page }) => {
+      const state = await fixture(page);
+      await openPhotos(page);
+      await expect(cells(page).first()).toBeVisible();
+      await openViewerInfo(page, 'O2');
+      await expect(infoChips(page)).toHaveCount(0);
+      await infoPanel(page).locator('[data-strip-words] [data-strip-word-add]').click();
+      const add = infoPanel(page).locator('[data-strip-word-input="new"]');
+      await expect(add).toBeFocused();
+      await add.fill('가짜바다 가짜노을');
+      await add.press('Enter');
+      await expect.poll(() => state.posts.filter(p => p.item_key === 'O2').length).toBe(2);
+      expect(state.posts.filter(p => p.item_key === 'O2').every(p => p.workspace_id === 'w' && p.source === 'onedrive' && p.origin === 'me')).toBe(true);
+      await expect(infoChips(page)).toHaveCount(2);
+      await expect(infoChips(page).nth(0)).toHaveText('가짜바다');
+      await expect(infoChips(page).nth(0)).toHaveClass(/\bme\b/);
+      // 다시 열면 서버에서 읽은 그대로.
+      await viewer(page).locator('[data-diary-viewer-close]').click();
+      await expect(viewer(page)).toBeHidden();
+      await openViewerInfo(page, 'O2');
+      await expect(infoChips(page)).toHaveText(['가짜바다', '가짜노을']);
+      expect(state.errors).toEqual([]);
+    });
+
     test('S73-140 정보 수정에서 찾는 말을 더한 뒤 닫으면 크게 보기 정보 칸에 보임', async ({ page }) => {
       const state = await fixture(page);
       await openPhotos(page);
       await expect(cells(page).first()).toBeVisible();
       await openViewerInfo(page, 'O2');
       await expect(infoPanel(page).locator('dt', { hasText: '파일' })).toBeVisible();
-      await expect(infoPanel(page).locator('[data-strip-words]')).toHaveCount(0);
+      await expect(infoChips(page)).toHaveCount(0);
       await viewer(page).locator('[data-diary-viewer-close]').click();
       await expect(viewer(page)).toBeHidden();
       const dlg = await openInfo(page, 'O2');

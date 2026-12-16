@@ -17,14 +17,13 @@ import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
 import {mountSplitResize} from './split-resize.js';
 import {followPane} from './follow-pane.js';
 import {createFeedHold} from './feed-hold.js';
-import {groupByDay, hhmm, dayLabel, readPoints, speakerLines, missingTable, splitPersonal, moveToPersonalWarning, moveErrorText, moveDoneText, callWho, callTopic, callTag, REFILL_PENDING, REFILL_DONE, REFILL_SKIPPED, refillFailedText,
+import {groupByDay, hhmm, dayLabel, readPoints, speakerLines, missingTable, splitPersonal, moveToPersonalWarning, moveErrorText, moveDoneText, callWho, callTopic, callTag, counterpartBasisText, REFILL_PENDING, REFILL_DONE, REFILL_SKIPPED, refillFailedText,
   applyCallEdit, cleanEditVals, isEdited, splitPerson, joinPerson, cleanTitleInput, cleanPointLines, samePoints, undoPatch, patchKeys, editErrorText, EDIT_DONE, EDIT_NOOP, EDIT_LEDGER_NOTE, EDIT_NAME_MAX, EDIT_ROLE_MAX, EDIT_TITLE_MAX, EDIT_POINT_MAX, EDIT_POINTS_MAX} from './feed-model.mjs';
 import {readFeed, readDays, readRaw, readOrganizations, setPinned, setHidden, scopeOf, readPersonal, readPersonalRaw, setPersonalHidden, moveCall, readLedgerSeen, refillCall, readCallEdits, editCall} from './feed-data.js';
 // FEED-최신화즉시수집(S52-46): 머리 줄 작은 [최신화](S53-11: 개인 통화함 머리 줄에도 — 같은 통화 수집기·같은 부품) — 누르면 서버가 수집기를 한 번 깨우고, 이 화면의 load()로 1~3분 새 줄을 다시 읽는다(feed-pull.js).
 import {createFeedPull} from './feed-pull.js';
 import {callCopyText} from './summary-copy-model.mjs';
 import {copyButtonHtml, copySummary} from './summary-copy.js';
-import {callLedgerRecords, retireCallRecords} from './call-ledger.js';
 import {esc, newLinkBox, linkBoxHtml, openOrgPicker, saveLinkBox, orgName} from './feed-link.js';
 import {askConfirm} from './small-notice.js';
 import { chevHtml } from './fold-chevron.mjs';
@@ -37,7 +36,7 @@ const pc = window.matchMedia('(min-width:761px)');
 const phone = window.matchMedia('(max-width:760px)');
 const MORE = '<span class="more-dots" aria-hidden="true">⋯</span>';
 
-let state = fresh(), run = 0, layer = null, boxLayer = null, undo = null, ledgerAsk = null, loadP = null, followed = null;
+let state = fresh(), run = 0, layer = null, boxLayer = null, undo = null, loadP = null, followed = null;
 function fresh() { return {edits:new Map(), editMissing:false, editFail:false, edit:null, who:null, sum:null, owner:'', loaded:false, loading:false, missing:false, error:'', rows:[], prows:[], pmissing:false, pfail:false, days:[], orgs:[], mine:new Set(), box:'work', selected:null, raw:new Map(), rawOpen:false, link:null, confirm:null, status:'', busy:false}; }
 
 function install() {
@@ -156,7 +155,7 @@ function focusEdit() {
 // 맨 위 오른쪽 작은 '개인 통화함 n ›'. 개인 표가 없으면(DB 미적용) 보이지 않는다.
 function boxChip() {
   if (state.pmissing) return '';
-  return `<button type="button" class="feed-chip" data-cf-box="personal">개인 통화함${state.pfail ? '' : ` ${personalRows().length}`} <span aria-hidden="true">›</span></button>`;
+  return `<button type="button" class="ds-chip feed-chip" data-cf-box="personal">개인 통화함${state.pfail ? '' : ` ${personalRows().length}`} <span aria-hidden="true">›</span></button>`;
 }
 const titleInputHtml = (cls = 'feed-title-input') => `<textarea rows="1" class="${cls}" data-cf-title-input data-autogrow data-enter-field="off" maxlength="${EDIT_TITLE_MAX}" autocomplete="off" aria-label="통화 제목 바꾸기">${esc(state.edit?.value ?? '')}</textarea>`;
 // 업무 · 개인: 작은 글자 버튼 둘(CALL-손고치기 3). 누르는 범위 44px은 .feed-text-btn의 ::after.
@@ -194,8 +193,7 @@ function paintListNow() {
   const askHtml = ask.length ? `<div class="feed-ask-head" data-cf-ask-head>확인할 통화 ${ask.length} <span class="feed-faint">· 정하기 전에는 업무 기록에 쓰이지 않아요</span></div><div class="feed-rows feed-ask-rows">${ask.map(r => rowHtml(r, {ask:true})).join('')}</div>` : '';
   box.innerHTML = head + editFail + askHtml + `<div class="feed-rows">${listHtml(state.rows, emptyHtml('없음', {attrs: 'data-cf-empty="none"'}))}</div>${status}`;
 }
-const statusHtml = () => esc(state.status) + (undo ? `${undo.type === 'edit' ? ' ·' : ''} <button type="button" class="feed-text-btn" data-cf-undo>되돌리기</button>` : '')
-  + (ledgerAsk?.total ? ` <span class="feed-faint">이 통화에서 원장에 들어간 기록 ${ledgerAsk.total}개는 남아요${ledgerAsk.ledgerIds.length ? ' ·' : ''}</span>${ledgerAsk.ledgerIds.length ? ' <button type="button" class="feed-text-btn" data-cf-ledger-retire>원장에서도 틀림으로</button>' : ''}` : '');
+const statusHtml = () => esc(state.status) + (undo ? `${undo.type === 'edit' ? ' ·' : ''} <button type="button" class="feed-text-btn" data-cf-undo>되돌리기</button>` : '');
 // 전문 칸(펼치기). 전문이 늦게 도착하면 이 칸만 새로 그린다(loadRaw → paintRaw): 상세 전체를 다시 그리면 열린 ⋯ 메뉴의 버튼이
 // 바뀌어 메뉴에서 고른 항목(조직 연결 등)이 버려진다(anchored-menu.js는 사라진 버튼의 메뉴 항목을 실행하지 않는다).
 function fullHtml(r) {
@@ -235,7 +233,9 @@ function paintDetailNow() {
   const more = `<button type="button" class="feed-more" data-cf-more data-ctx="area" aria-haspopup="true" aria-expanded="false" aria-label="통화 메뉴"${state.busy ? ' disabled' : ''}>${MORE}</button>`;
   // 조직·이름 표(날짜·시간 뒤의 상대)를 누르면 그 자리에서 고친다. 고친 값이 있으면 작게 '고침'을 붙인다.
   const whoBtn = who ? (state.editMissing ? esc(who) : `<button type="button" class="feed-whoname" data-cf-who-open aria-label="조직·이름 바꾸기">${esc(who)}</button>`) : '';
-  const tail = `${r.pinned_at ? ' · 고정' : ''}${unsure ? ' · 애매' : personal ? ' · 개인' : ''}${r.edited?.counterpart || r.edited?.organization_id ? ' · 수정됨' : ''}`;
+  // CALLNAME: 상대를 무엇으로 확인했는지(연락처 이름·일정·텔레그램 대화·분석 본문). 고친 상대는 '수정됨'만.
+  const basis = who ? counterpartBasisText(r) : '';
+  const tail = `${r.pinned_at ? ' · 고정' : ''}${unsure ? ' · 애매' : personal ? ' · 개인' : ''}${r.edited?.counterpart || r.edited?.organization_id ? ' · 수정됨' : ''}${basis ? ` · ${basis}` : ''}`;
   const metaHtml = `${esc([dayLabel(r.day), hhmm(r.occurred_at)].filter(Boolean).join(' · '))}${whoBtn ? ' · ' + whoBtn : ''}${esc(tail)}`;
   const titleHtml = state.edit?.id === r.id && state.edit.where === 'detail' ? titleInputHtml('feed-title-input feed-detail-title-input') : `<h3 class="feed-detail-title" data-cf-title>${esc(topicOf(r))}</h3>`;
   const first = pc.matches
@@ -279,7 +279,7 @@ function openLayer(id) {
 function select(id, {picked = false} = {}) {
   if (!dropBoxes(() => select(id, {picked}))) return;
   const shown = !!state.selected;
-  state.selected = id; state.rawOpen = false; state.status = ''; undo = null; state.confirm = null; ledgerAsk = null;
+  state.selected = id; state.rawOpen = false; state.status = ''; undo = null; state.confirm = null;
   openLayer(id); paint(); void loadRaw(id);
   // NAV-PC뒤로직전: on PC a call the person picked is a back step of its own (router pick); the phone keeps its layer (openLayer).
   if (picked && pc.matches) window.KPTURouter?.pick?.record?.('calls', {box:state.box === 'personal' ? 'personal' : null, call:id}, {fromNone:!shown});
@@ -355,28 +355,15 @@ const dropFromList = r => { if (isPersonal(r)) state.prows = state.prows.filter(
 function hide(r) {
   return guarded(async current => {
     try {
-      // 원장에 이미 들어간 기록 수(읽기만, 업무 통화만). 못 읽어도 지우기는 그대로 한다. 개인 통화는 원장 재료가 아니다.
-      const found = isPersonal(r) ? null : await callLedgerRecords(r.id, rt).catch(() => null);
-      if (!current()) return;
+      // 원장 기록은 손대지 않고 그대로 둔다. 지울 때 따로 알리지 않는다(2026-12-12 사용자 결정 "굳이 알려줄 필요 없어").
       const saved = await (isPersonal(r) ? setPersonalHidden(r.id, true, rt) : setHidden(r.id, true, rt)); if (!current()) return; if (!saved) return void await gone();
       dropFromList(r); if (state.selected === r.id) closeDetail({quiet:true});
       undo = {type:'hide', id:r.id, row:{...r, hidden_at:null}}; state.status = '목록에서 삭제했어요. 원본은 Drive에 있어요.';
-      ledgerAsk = found && found.total ? {...found} : null;
     } catch { if (current()) state.status = '삭제하지 못했어요. 다시 시도해 주세요.'; }
   }).then(() => $('#cfList [data-cf-undo]')?.focus({preventScroll:true}));
 }
-function retireLedger() {
-  const ask = ledgerAsk; if (!ask?.ledgerIds.length) return; ledgerAsk = null;
-  return guarded(async current => {
-    try {
-      const n = await retireCallRecords(ask.ledgerIds, rt); if (!current()) return;
-      const kept = ask.total - n;
-      state.status = `원장에서 ${n}개를 틀린 기록으로 표시했어요.${kept > 0 ? ` 다른 근거가 있는 ${kept}개는 그대로 뒀어요.` : ''} 되돌리기는 원장의 수정 요청에서 해요.`;
-    } catch { if (current()) { ledgerAsk = ask; state.status = '원장에서 표시하지 못했어요. 다시 시도해 주세요.'; } }
-  });
-}
 function restore() {
-  const u = undo; if (!u) return; undo = null; ledgerAsk = null;
+  const u = undo; if (!u) return; undo = null;
   return guarded(async current => {
     if (u.type === 'edit') {
       const res = await editCall(u.id, undoPatch(u.prev, u.keys), rt); if (!current()) return;
@@ -579,7 +566,6 @@ function bind() {
     else if (b.hasAttribute('data-cf-retry')) void load();
     else if (b.hasAttribute('data-cf-pull')) void pull.start();
     else if (b.hasAttribute('data-cf-undo')) void restore();
-    else if (b.hasAttribute('data-cf-ledger-retire')) void retireLedger();
     else if (b.hasAttribute('data-cf-more')) menu.open(b);
     else if (b.hasAttribute('data-cf-link-pick')) { const box = state.link; if (box) void openOrgPicker(b, {orgs:state.orgs, mine:state.mine, selected:box.orgId, onPick:id => { box.orgId = id; paintDetail(); $('#cfDetail [data-cf-link-pick]')?.focus({preventScroll:true}); }}); }
     else if (b.hasAttribute('data-cf-link-cancel')) { state.link = null; paintDetail(); $('#cfDetail [data-cf-more]')?.focus({preventScroll:true}); }
@@ -640,7 +626,7 @@ window.addEventListener('kptu:view-changed', e => {
   layer = null; boxLayer = null; state.link = null; state.who = null; state.sum = null; state.edit = null; state.confirm = null; state.box = 'work'; menu.close?.(null, true);
   window.dispatchEvent(new CustomEvent('kptu:where-item', {detail:{view:'calls', name:null}}));
 });
-window.addEventListener('kptu:session-changed', () => { run++; layer = null; boxLayer = null; undo = null; ledgerAsk = null; state = fresh(); if (view()) paint(); });
+window.addEventListener('kptu:session-changed', () => { run++; layer = null; boxLayer = null; undo = null; state = fresh(); if (view()) paint(); });
 pc.addEventListener?.('change', () => { if (view() && !view().classList.contains('hidden')) { if (pc.matches) for (const l of [layer, boxLayer]) l?.close(); if (pc.matches) { layer = null; boxLayer = null; } paint(); } });
 paint();
 // 원장 근거 ‹원문›이 부른다: 목록을 읽은 뒤 그 통화를 연다. 지워졌거나 목록에 없으면 열지 않는다.

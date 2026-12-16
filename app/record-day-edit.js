@@ -59,9 +59,10 @@ export function dayChipText(d, today) {
   if (d?.day && d.day === today) return '오늘';
   return M.lineDay({day: d?.day}) || '날짜';
 }
+// PILL-A: [오늘 ▾]는 공용 ▾ 거르기 상자(.ds-pick — 꺾쇠는 CSS가 그림).
 export function dayChipHtml(d, {prefix = 'rw', open = false, today = '', busy = false} = {}) {
   const text = dayChipText(d, today);
-  return `<button type="button" class="ds-chip rde-chip" data-${prefix}-day-chip aria-expanded="${open}" aria-label="기록 날짜: ${esc(text)}"${busy ? ' disabled' : ''}>${esc(text)} <span aria-hidden="true">▾</span></button>`;
+  return `<button type="button" class="ds-pick rde-chip" data-${prefix}-day-chip aria-expanded="${open}" aria-label="기록 날짜: ${esc(text)}"${busy ? ' disabled' : ''}><span class="ds-pick-v">${esc(text)}</span></button>`;
 }
 // chip·panel = 칩과 칸을 그릴 자리(화면이 둔 빈 요소 둘). noneOn() = 서버에 day_none 칸이 있는지. onChange(d) = 바뀔 때마다.
 // 돌려주는 것: value()(지금 값), reset()(오늘·닫힘), showInvalid(field)(칸을 열고 그 칸에 표시·초점), paint().

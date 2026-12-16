@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { basketKindButton, openKindMenu } from './helpers/basket-kind.mjs';
 import { expectNoteTitle } from './helpers/note-title.mjs';
+import { openNoteRowMenu } from './helpers/note-row-menu.mjs'; // C11: ⋯ 없는 기기는 줄 우클릭
 
 // UI-바구니상세개편: an update's detail is one card — text (with a small 원문 toggle and [복사] beside it), state·time,
 // attachments (photo previews through the owner-only basket-files photo view, a kind mark for other files, small text links
@@ -117,7 +118,7 @@ for (const width of [390, 1280]) {
       // UI-모바일노트복사메뉴 · UI-화면정리 C4(S48-46): 폰·PC 모두 줄의 [복사]는 ⋯ 메뉴 맨 위(줄에 복사 아이콘 없음).
       await expect(rowCopy).toHaveCount(0);
       await press(page, page.locator(`[data-basket-row-more="${U}"]`), width);
-      await expect(page.locator('#basketRowMenu button').nth(2)).toHaveText('복사'); // FORGET-줄단추정리: 맨 위는 [할 일로][업무 노트에]
+      await expect(page.locator('#basketRowMenu button').nth(2)).toHaveText('복사'); // MU2-2: 맨 위는 [할 일로][보낼 곳…]
       await press(page, page.locator('#basketRowMenu').getByRole('button', { name: '복사', exact: true }), width);
     }
     await expect(toast(page)).toHaveText('복사했습니다'); await expect(toast(page)).not.toHaveClass(/hidden/);
@@ -142,7 +143,7 @@ for (const width of [390, 1280]) {
     await openKindMenu(page,'note');await press(page, basketKindButton(page,'note'), width);
     // 17:45 ③: no [복사] icon on note rows (any width); [복사] is in the row's ⋯.
     await expect(page.locator('[data-note-row-copy="n-titled"]')).toHaveCount(0);
-    await press(page, page.locator('[data-note-row-more="n-titled"]'), width);
+    await openNoteRowMenu(page, 'n-titled', { width: width });
     await press(page, page.locator('#noteDocMenu').getByRole('button', { name: '복사', exact: true }), width);
     await expect(toast(page)).toHaveText('복사했습니다'); expect(await copied(page)).toBe('정리 노트\n\n쟁점\n\n• 기본급');
     await press(page, page.locator('[data-note-row="n-titled"]'), width);

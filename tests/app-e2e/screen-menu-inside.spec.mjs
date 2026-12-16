@@ -18,10 +18,8 @@ const orgs = [
 // 화면 × 그 화면 전용 단추(⋯ 또는 만들기) × 화면 안 첫 줄(없으면 null — 화면 맨 위 한 줄).
 const SCREENS = [
   // V91-NM1(2026-12-08 사용자 "이 ... 은 거의 쓰질 않아 아예 없애줘"): 노트 화면은 전용 ⋯ 단추가 없다(빈 곳 우클릭·꾹 누르기 메뉴) — 아래 NOTE_NONE 시험.
-  // 잊지 말기(S71-29 둘째 줄 없앰)는 노트와 같은 화면 칸(#basketView)이라 첫 줄 자리를 같이 쓴다 — 지금 보이는 쪽의 첫 줄(.basket-head)로 간다.
-  // S71-58 FORGET-처리전만: [처리 전 ▾] 걸러 보기 단추는 없앴다 — 남은 단추는 ↻(gone: 어디에도 없어야 하는 것).
-  // V91-HM6(2026-12-08 사용자 "잊지말기 탭에 저 새로고침 버튼은 맨윗줄에 합쳐도되잖아"): ↻ 하나만 있는 잊지 말기는 저장한 글처럼 맨 위 줄 찾기 칸 오른쪽(top).
-  { key: '잊지 말기', view: 'basket', kind: 'memo', tool: '[data-inbox-find]', top: true, gone: ['[data-forget-view-open]'] },
+  // 잊지 말기: 남았던 단추 ↻(다시 찾기)는 RADAR-AI없앰(2026-12-12 사용자 결정)으로 없앴다 — 화면 전용 단추가 없어 이 표에 없다
+  // (단추가 없는 한 줄 모양은 forget-head-one-line.spec.mjs).
   { key: '조직 관리', view: 'team', tool: '#soTeamMore', line: '#teamView [data-orgbiz-tabs] [data-view="team"]' }, // ORG-탭안보기메뉴: PC 첫 줄 = [조직·사업] 큰 탭 줄
   { key: '자료실', view: 'library', tool: '#libraryTopMenuBtn', line: '#libraryView .lu-search-row', also: ['#newDocumentBtn'] },
   { key: '읽을 거리', view: 'outside', tool: '[data-os-more]', line: null, also: ['[data-nw-media]'] }, // RTB2: 화면 안 탭 줄을 없앴다 — 화면 맨 위 자기 줄
@@ -113,18 +111,16 @@ test('폰 390: 화면 단추는 지금 그대로 앱 머리 줄 한 줄(화면 �
 test('PC ↔ 폰 폭을 바꾸면 단추가 맞는 자리로 옮겨 가고, 다른 화면으로 가면 남지 않는다', async ({ page }) => {
   test.setTimeout(90000);
   await boot(page, 1280);
-  const forget = SCREENS.find(s => s.key === '잊지 말기');
-  // 잊지 말기 ↻는 맨 위 줄 자리(V91-HM6) — 화면 안 첫 줄 상자는 없다.
+  const forget = { key: '잊지 말기', view: 'basket', kind: 'memo' };
+  // 잊지 말기: ↻(다시 찾기)는 RADAR-AI없앰(2026-12-12)으로 없앴다 — 맨 위 줄에도 화면 안 첫 줄에도 이 화면 단추 상자가 없다.
   await go(page, forget);
-  await expect(page.locator(`#appView>.app-topline [data-screen-tools="top"] ${forget.tool}`)).toBeVisible();
+  await expect(page.locator('[data-sf-tools="forget"], [data-inbox-find]')).toHaveCount(0);
   await expect(page.locator(`#basketView [data-screen-tools="line"]:visible`)).toHaveCount(0);
-  // 같은 화면 칸의 잊지 말기 → 노트: 잊지 말기 단추는 남지 않고, 노트에는 전용 단추 상자가 없다(V91-NM1).
+  // 같은 화면 칸의 잊지 말기 → 노트: 노트에는 전용 단추 상자가 없다(V91-NM1).
   await go(page, NOTE);
-  await expect(page.locator(`${forget.tool}:visible`)).toHaveCount(0);
   await expect(page.locator('[data-note-folder-more]')).toHaveCount(0);
   await page.evaluate(() => window.KPTURouter.go('library', { source: 'delegated' }));
   await expect(page.locator('#libraryView')).toBeVisible();
-  await expect(page.locator(`${forget.tool}:visible`)).toHaveCount(0);
   await expect(page.locator('#libraryView .lu-search-row [data-screen-tools="line"] #libraryTopMenuBtn')).toBeVisible();
 });
 

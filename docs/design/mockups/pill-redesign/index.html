@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>눌러 보는 시안 — 둥근 알약 모양 바꾸기 · 습관 구분</title>
+<meta name="claude:search" content="업무 앱의 화면 모양 시안. 둥근 알약 모양 칩과 단추를 글자형·붙은 칸·색 글자 안으로 바꿔 보고, 습관 카드 구분을 세 가지로 바꿔 보는 눌러 보는 가상 사이트. 폰 폭과 PC 폭, 두 색 테마를 고를 수 있고 가짜 자료만 쓴다. UI 디자인 비교 프로토타입.">
+
+<!-- PILLAUDIT(요청 #4390): 가짜 자료만. 외부 주소 없음. 기기 저장 없음(화면 안 변수만).
+     값은 app/theme-tokens.css 기본 테마(먹)·올리브, app/ui-standard.css(button.ds-chip·.filter-chips·.ds-seg), app/journal.css(.hrp-card)를 본뜸.
+     조사 표: docs/design/pill-audit.md -->
+<style>
+:root,[data-theme="ink"]{
+  --kptu-bg:#f3f1ea;--kptu-surface:#fffefa;--kptu-surface-subtle:#f7f5ee;--kptu-ink:#2a2a23;--kptu-muted:#6e6c60;--kptu-faint:#8f8c7f;
+  --kptu-border:#e2ddd0;--kptu-border-strong:#cfc8b6;--kptu-primary:#22262b;--kptu-primary-ink:#22262b;--kptu-primary-soft:#e7e5df;--kptu-on-primary:#f3f1ea;
+}
+[data-theme="olive"]{--kptu-primary:#5c6a35;--kptu-primary-ink:#47532a;--kptu-primary-soft:#eef0e1;--kptu-on-primary:#fff}
+:root{
+  --kptu-danger:#b42318;--kptu-danger-soft:#fdecea;
+  --ds-text-head:15px;--ds-text-row:13px;--ds-text-meta:12px;--ds-tab-text:11px;
+  --ds-weight-medium:500;--ds-weight-strong:600;--ds-line-width:.5px;--ds-line:var(--kptu-border-strong);
+  --ds-radius-control:8px;--ds-compact-height:32px;--ds-compact-height-sm:28px;--ds-chip-row-height:26px;--ds-chip-row-pad-x:8px;--ds-chip-row-gap:4px;
+  --ds-button-gap:8px;--ds-row-pad-x:12px;
+  --ds-select-bg:var(--kptu-primary-soft);--ds-select-ink:var(--kptu-ink);--ds-select-line:var(--kptu-primary);
+  --ds-kind-journal-soft:#e3f1e6;--ds-kind-journal-ink:#2a6537;
+  --ds-kind-basket-soft:#e8edf5;--ds-kind-basket-ink:#34507a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#d9d5c9;font:var(--ds-text-row)/1.45 system-ui,-apple-system,"Noto Sans KR","Apple SD Gothic Neo",sans-serif;color:var(--kptu-ink);-webkit-text-size-adjust:100%}
+button,select,input{font:inherit;color:inherit}
+/* ───── 시안 조작 막대(앱 아님) ───── */
+.mk{position:sticky;top:0;z-index:50;padding:6px 8px 4px;background:#2b2f36;color:#fff;font-size:12px}
+.mk-row{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;overflow-x:auto;padding:2px 0;scrollbar-width:none}
+.mk-row::-webkit-scrollbar{display:none}
+.mk b{flex:none;min-width:52px;font-weight:600;color:#c9ccd1}
+.mk button{flex:none;border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:5px;padding:4px 8px;cursor:pointer;white-space:nowrap}
+.mk button[aria-pressed="true"]{background:#fff;color:#2b2f36;font-weight:600}
+.mk .sep{flex:none;width:1px;height:16px;background:rgba(255,255,255,.25);margin:0 4px}
+.mk-more{display:none}
+.mk[data-more="1"] .mk-more{display:flex}
+.mk-tip{margin:0 auto;max-width:640px;padding:6px 10px;background:#2b2f36;color:#c9ccd1;font-size:11.5px;line-height:1.5}
+.mk-tip b{min-width:0;color:#fff}
+.stage{display:flex;justify-content:center;padding:10px 0 40px}
+.fit{transform-origin:top center}
+/* ───── 앱 틀 ───── */
+.dev{position:relative;background:var(--kptu-bg);overflow:hidden;border-radius:12px;box-shadow:0 1px 6px #0003;display:flex}
+.dev[data-w="phone"]{flex-direction:column;width:412px;min-height:780px}
+.dev[data-w="pc"]{flex-direction:row;width:1280px;min-height:760px}
+.side{display:none}
+.dev[data-w="pc"] .side{display:flex;flex-direction:column;gap:1px;flex:none;width:168px;padding:10px 6px;background:var(--kptu-surface);border-right:var(--ds-line-width) solid var(--ds-line)}
+.side .brand{display:flex;align-items:center;gap:6px;padding:4px 8px 10px;font-weight:600}
+.side button{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border:0;background:none;border-radius:6px;text-align:left;cursor:pointer;color:var(--kptu-ink)}
+.side button[aria-current="page"]{background:var(--ds-select-bg);box-shadow:inset 2px 0 0 var(--ds-select-line)}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{display:flex;align-items:center;gap:8px;height:48px;padding:0 var(--ds-row-pad-x);flex:none}
+.top h1{margin:0;font-size:var(--ds-text-head);font-weight:var(--ds-weight-medium)}
+.top .logo{width:20px;height:20px;border-radius:5px;background:var(--kptu-primary);color:var(--kptu-on-primary);display:grid;place-items:center;font-size:11px;font-weight:700}
+.top .sp{margin-left:auto}
+.icon{display:inline-grid;place-items:center;width:32px;height:32px;border:0;background:none;color:var(--kptu-muted);border-radius:6px;cursor:pointer}
+.body{flex:1;padding:0 var(--ds-row-pad-x) 72px;overflow:hidden}
+.dev[data-w="pc"] .body{padding:0 24px 24px;max-width:980px}
+.dev[data-w="pc"] .dev-pcwrap{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
+.muted{color:var(--kptu-muted)}.faint{color:var(--kptu-faint)}.meta{font-size:var(--ds-text-meta)}
+.row{display:flex;align-items:center;gap:var(--ds-button-gap);min-height:36px;padding:6px 0;border-top:var(--ds-line-width) solid var(--kptu-border)}
+.row:first-child{border-top:0}
+.row .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sec{margin:12px 0 4px;font-size:var(--ds-text-meta);color:var(--kptu-muted);font-weight:var(--ds-weight-medium)}
+.note{margin:10px 0;padding:8px 10px;background:#fffbe6;border:1px dashed #d8c77a;border-radius:6px;font-size:11.5px;color:#5c5221}
+.note b{color:#3d3714}
+/* 하단 탭(폰) */
+.tabs{position:absolute;left:0;right:0;bottom:0;display:flex;height:56px;background:var(--kptu-surface);border-top:var(--ds-line-width) solid var(--ds-line)}
+.dev[data-w="pc"] .tabs{display:none}
+.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border:0;background:none;padding:0;color:var(--kptu-muted);font-size:var(--ds-tab-text);cursor:pointer;position:relative;min-width:0}
+.tabs svg{box-sizing:content-box;width:20px;height:20px;padding:3px 8px}
+.tabs button[aria-current="page"]{color:var(--kptu-ink)}
+/* ── 하단 탭 고른 칸: 지금 = 아이콘 뒤 알약 바탕 ── */
+[data-tab="now"] .tabs button[aria-current="page"] svg{background:var(--ds-select-bg);border-radius:999px}
+[data-tab="ga"] .tabs button[aria-current="page"]{font-weight:var(--ds-weight-strong)}
+[data-tab="ga"] .tabs button[aria-current="page"]::before{content:"";position:absolute;top:0;left:30%;right:30%;height:2px;background:var(--ds-select-line)}
+[data-tab="na"] .tabs button[aria-current="page"] svg{background:var(--ds-select-bg);border-radius:6px}
+
+/* ───── ① 고르기 칩(.c, 묶음 .cg) — 안마다 모양 ───── */
+.cg{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-chip-row-gap)}
+.c{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);margin:0;border:0;background:none;font-size:var(--ds-text-meta);font-weight:var(--ds-weight-medium);line-height:1;white-space:nowrap;cursor:pointer;color:var(--kptu-ink);-webkit-tap-highlight-color:transparent}
+.c::after{content:"";position:absolute;left:-2px;right:-2px;top:-8px;bottom:-8px} /* 누르는 범위 44px */
+/* 지금 */
+[data-chip="now"] .c{border:var(--ds-line-width) solid var(--ds-line);border-radius:999px;background:var(--kptu-surface)}
+[data-chip="now"] .c[aria-pressed="true"]{background:var(--ds-select-bg);border-color:var(--ds-select-line)}
+/* (가) 글자만 · 고른 것은 굵게 + 아래 짧은 줄 */
+[data-chip="ga"] .cg{gap:0 2px}
+[data-chip="ga"] .c{color:var(--kptu-muted);border-radius:4px;padding:0 7px}
+[data-chip="ga"] .c:active{background:var(--kptu-primary-soft)}
+[data-chip="ga"] .c[aria-pressed="true"]{color:var(--kptu-ink);font-weight:var(--ds-weight-strong)}
+[data-chip="ga"] .c[aria-pressed="true"]::before{content:"";position:absolute;left:7px;right:7px;bottom:2px;height:2px;background:var(--ds-select-line)}
+/* (나) 모서리 4px 붙은 칸 한 줄(세그먼트) */
+[data-chip="na"] .cg{gap:0}
+[data-chip="na"] .c{border:var(--ds-line-width) solid var(--ds-line);border-radius:0;margin-left:calc(var(--ds-line-width) * -1);background:var(--kptu-surface);color:var(--kptu-muted)}
+[data-chip="na"] .cg>.c:first-child,[data-chip="na"] .cg>.lab+.c{border-radius:4px 0 0 4px;margin-left:0}
+[data-chip="na"] .cg>.c:last-child,[data-chip="na"] .cg>.c.end{border-radius:0 4px 4px 0}
+[data-chip="na"] .cg>.c:only-child{border-radius:4px}
+[data-chip="na"] .c[aria-pressed="true"]{background:var(--ds-select-bg);color:var(--kptu-ink);font-weight:var(--ds-weight-strong);z-index:1}
+/* (다) 글자만 · 고른 것은 색 글자(먹 테마는 진한 글자) */
+[data-chip="da"] .cg{gap:0 2px}
+[data-chip="da"] .c{color:var(--kptu-faint);border-radius:4px;padding:0 7px}
+[data-chip="da"] .c:active{background:var(--kptu-primary-soft)}
+[data-chip="da"] .c[aria-pressed="true"]{color:var(--kptu-primary-ink);font-weight:var(--ds-weight-strong)}
+[data-theme="ink"][data-chip="da"] .c[aria-pressed="true"]{color:var(--kptu-ink)}
+.cg .lab{flex:none;min-width:52px;color:var(--kptu-muted);font-size:var(--ds-text-meta);margin-right:4px}
+
+/* ───── ② 거르기 칩(▾, 메뉴를 여는 것) .f — 지금은 알약, 바꾸면 공용 ▾ 상자(.ds-pick)와 같음 ───── */
+.f{display:inline-flex;align-items:center;gap:4px;height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:0;background:none;font-size:var(--ds-text-meta);font-weight:var(--ds-weight-medium);color:var(--kptu-ink);cursor:pointer;white-space:nowrap}
+.f .k{color:var(--kptu-muted);font-weight:400}
+.f::after{content:"";width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:4px solid var(--kptu-muted);margin-left:2px}
+[data-chip="now"] .f{border:var(--ds-line-width) solid var(--ds-line);border-radius:999px;background:var(--kptu-surface)}
+[data-chip="now"] .f[aria-pressed="true"]{background:var(--ds-select-bg);border-color:var(--ds-select-line)}
+[data-chip="ga"] .f,[data-chip="da"] .f{background:var(--kptu-surface-subtle);border-radius:6px}
+[data-chip="ga"] .f[aria-pressed="true"],[data-chip="da"] .f[aria-pressed="true"]{background:var(--ds-select-bg);font-weight:var(--ds-weight-strong)}
+[data-chip="na"] .f{border:var(--ds-line-width) solid var(--ds-line);border-radius:4px;background:var(--kptu-surface)}
+[data-chip="na"] .f[aria-pressed="true"]{background:var(--ds-select-bg);font-weight:var(--ds-weight-strong)}
+
+/* ───── ③ 작은 동작 단추 .a ───── */
+.a{position:relative;display:inline-flex;align-items:center;gap:4px;height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:0;background:none;font-size:var(--ds-text-meta);font-weight:var(--ds-weight-medium);color:var(--kptu-ink);cursor:pointer;white-space:nowrap}
+[data-act="now"] .a{border:var(--ds-line-width) solid var(--ds-line);border-radius:999px;background:var(--kptu-surface)}
+[data-act="ga"] .a{color:var(--kptu-muted);border-radius:4px}
+[data-act="ga"] .a:hover,[data-act="ga"] .a:active{background:var(--kptu-primary-soft);color:var(--kptu-ink)}
+[data-act="na"] .a{background:var(--kptu-surface-subtle);border-radius:4px}
+[data-act="na"] .a:active{background:var(--kptu-primary-soft)}
+
+/* ───── ④ 태그·상태 표시(누르지 않는 꼬리표) .t ───── */
+.t{display:inline-flex;align-items:center;gap:4px;font-size:var(--ds-text-meta);line-height:1.5;white-space:nowrap;color:var(--kptu-muted);flex:none}
+.t.k-basket{--tk:var(--ds-kind-basket-ink);--tks:var(--ds-kind-basket-soft)}
+.t.k-journal{--tk:var(--ds-kind-journal-ink);--tks:var(--ds-kind-journal-soft)}
+.t.k-warn{--tk:#8a5a12;--tks:#f6ecd9}
+[data-tag="now"] .t{padding:0 7px;border-radius:999px;background:var(--tks,var(--kptu-surface-subtle));color:var(--tk,var(--kptu-muted))}
+[data-tag="ga"] .t::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--tk,var(--kptu-faint));flex:none}
+[data-tag="ga"] .t{color:var(--tk,var(--kptu-muted))}
+[data-tag="na"] .t{padding:0 5px;border-radius:3px;background:var(--tks,var(--kptu-surface-subtle));color:var(--tk,var(--kptu-muted))}
+[data-tag="da"] .t{color:var(--tk,var(--kptu-muted))}
+[data-tag="da"] .t::before{content:"·";color:var(--kptu-faint);margin-right:-1px}
+/* 숫자 배지 .b */
+.b{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;font-size:10.5px;font-weight:600;color:#fff;background:var(--kptu-danger)}
+[data-tag="now"] .b{border-radius:999px}
+[data-tag="ga"] .b,[data-tag="na"] .b{border-radius:3px}
+[data-tag="da"] .b{background:none;color:var(--kptu-danger);padding:0 2px}
+
+/* ───── ⑤ 켜고 끄기 스위치 .sw ───── */
+.sw{position:relative;flex:none;width:34px;height:20px;border:0;padding:0;cursor:pointer;background:var(--kptu-border-strong);-webkit-tap-highlight-color:transparent}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;background:#fff;transition:left .12s}
+.sw[aria-checked="true"]{background:var(--kptu-primary)}
+.sw[aria-checked="true"]::after{left:16px}
+[data-sw="now"] .sw{border-radius:999px}[data-sw="now"] .sw::after{border-radius:50%}
+[data-sw="ga"] .sw{border-radius:4px}[data-sw="ga"] .sw::after{border-radius:3px}
+[data-sw="na"] .sw{width:18px;height:18px;border-radius:3px;background:var(--kptu-surface);border:1px solid var(--kptu-border-strong)}
+[data-sw="na"] .sw::after{display:none}
+[data-sw="na"] .sw[aria-checked="true"]{background:var(--kptu-primary);border-color:var(--kptu-primary)}
+[data-sw="na"] .sw[aria-checked="true"]::before{content:"";position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid var(--kptu-on-primary);border-width:0 2px 2px 0;transform:rotate(45deg)}
+
+/* ───── 붙은 칸 보기 바꾸기(.seg, 지금 공용 — 이미 네모, 그대로) ───── */
+.seg{display:inline-flex;border:var(--ds-line-width) solid var(--ds-line);border-radius:6px;overflow:hidden;background:var(--kptu-surface)}
+.seg button{height:30px;padding:0 12px;border:0;background:none;color:var(--kptu-muted);font-size:var(--ds-text-meta);cursor:pointer}
+.seg button+button{border-left:var(--ds-line-width) solid var(--ds-line)}
+.seg button[aria-pressed="true"]{background:var(--ds-select-bg);color:var(--kptu-ink);font-weight:var(--ds-weight-strong)}
+
+/* ───── 습관 카드 ───── */
+.sheet{background:var(--kptu-surface);margin:0 calc(var(--ds-row-pad-x) * -1);padding:0 var(--ds-row-pad-x) 8px;border-radius:14px 14px 0 0;min-height:100%}
+.dev[data-w="pc"] .sheet{margin:0;border-radius:10px;border:var(--ds-line-width) solid var(--ds-line)}
+.grip{width:36px;height:4px;margin:0 auto;border-radius:2px;background:var(--kptu-border-strong)}
+.sheet-h{display:flex;align-items:center;height:40px}
+.sheet-h b{font-weight:var(--ds-weight-medium)}
+.hcards{list-style:none;margin:0;padding:0}
+.dev[data-w="pc"] .hcards{display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
+.hc{display:flex;flex-direction:column;gap:4px}
+.hc-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 8px;cursor:pointer}
+.hc-head b{font-weight:var(--ds-weight-medium)}
+.hc-head .st{margin-left:auto;color:var(--kptu-muted);font-size:var(--ds-text-meta)}
+.hc-head .st em{font-style:normal;color:var(--ds-kind-journal-ink);font-weight:var(--ds-weight-medium)}
+.hc-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:var(--ds-text-meta)}
+.hc-nums span{display:flex;flex-direction:column}
+.hc-nums span>i{font-style:normal;color:var(--kptu-muted)}
+.hc-nums b{font-size:var(--ds-text-row);font-weight:var(--ds-weight-medium);font-variant-numeric:tabular-nums}
+.hc-nums small{color:var(--kptu-muted);min-height:1.3em}
+.bars{position:relative;display:flex;align-items:flex-end;gap:4px;height:39px;border-bottom:var(--ds-line-width) solid var(--ds-line)}
+.bars i{flex:1;background:var(--kptu-border);border-radius:.5px .5px 0 0}
+.bars i.td{background:var(--ds-kind-journal-ink)}
+.bars i.ov{background:var(--ds-kind-journal-soft)}
+.bars .goal{position:absolute;left:0;right:0;border-top:var(--ds-line-width) dashed var(--kptu-muted);height:0;background:none}
+.axis{display:flex;justify-content:space-between;color:var(--kptu-faint);font-size:var(--ds-text-meta)}
+/* 지금: 얇은 선뿐 */
+[data-hab="now"] .hc{padding:4px 0;border-top:var(--ds-line-width) solid var(--ds-line)}
+/* 1. 습관 사이 굵은 바탕 띠(앱 바탕색 8px) — 선 없음 */
+[data-hab="1"] .sheet{padding-bottom:0}
+[data-hab="1"] .hc{padding:8px 0 10px;position:relative}
+[data-hab="1"] .hc+.hc{border-top:8px solid var(--kptu-bg);margin:0 calc(var(--ds-row-pad-x) * -1);padding-left:var(--ds-row-pad-x);padding-right:var(--ds-row-pad-x)}
+.dev[data-w="pc"][data-hab="1"] .hc+.hc{margin:0;padding-left:0;padding-right:0}
+.dev[data-w="pc"][data-hab="1"] .hc:nth-child(2){border-top:0}
+/* 2. 습관 이름 줄에 연한 바탕 머리 + 습관 사이 여백 */
+[data-hab="2"] .hc{padding:0 0 6px;margin-top:12px}
+[data-hab="2"] .hc:first-child{margin-top:4px}
+[data-hab="2"] .hc-head{margin:0 calc(var(--ds-row-pad-x) * -1) 2px;padding:6px var(--ds-row-pad-x);background:var(--kptu-surface-subtle);border-top:var(--ds-line-width) solid var(--kptu-border);border-bottom:var(--ds-line-width) solid var(--kptu-border)}
+.dev[data-w="pc"][data-hab="2"] .hc-head{margin:0 0 2px;padding:6px 8px;border-radius:4px;border:0}
+/* 3. 왼쪽 얇은 색 막대(습관 한 덩어리 전체) + 습관 사이 여백 */
+[data-hab="3"] .hc{position:relative;padding:2px 0 4px 12px;margin-top:14px}
+[data-hab="3"] .hc:first-child{margin-top:4px}
+[data-hab="3"] .hc::before{content:"";position:absolute;left:0;top:2px;bottom:2px;width:3px;border-radius:0;background:var(--hk,var(--kptu-border-strong))}
+
+/* 사진 정보 창 흉내 */
+.ph-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
+.dev[data-w="pc"] .ph-grid{grid-template-columns:repeat(8,1fr)}
+.ph-grid i{aspect-ratio:1;background:linear-gradient(135deg,#d8d2c2,#c4ccbd)}
+.ph-grid i:nth-child(3n){background:linear-gradient(135deg,#cfd6dd,#e2d9c8)}
+.info{margin-top:10px;padding:10px;background:var(--kptu-surface);border:var(--ds-line-width) solid var(--ds-line);border-radius:10px}
+.info dl{display:grid;grid-template-columns:56px 1fr;gap:6px 8px;margin:0;align-items:center}
+.info dt{color:var(--kptu-muted);font-size:var(--ds-text-meta)}
+.info dd{margin:0}
+.x{border:0;background:none;padding:0 0 0 2px;color:var(--kptu-faint);cursor:pointer;font-size:13px;line-height:1}
+.panel{display:none}.panel.on{display:block}
+.toprow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 6px}
+.toprow .sp{margin-left:auto}
+.list{background:var(--kptu-surface);border:var(--ds-line-width) solid var(--kptu-border);border-radius:8px;padding:0 10px}
+.cal-dot{width:8px;height:8px;border-radius:2px;flex:none}
+</style></head>
+<body data-chip="now" data-hab="now" data-tag="now" data-act="now" data-sw="now" data-tab="now" data-theme="ink">
+<div class="mk" id="mk">
+  <div class="mk-row" role="group" aria-label="칩 안"><b>칩</b>
+    <button data-set="chip=now" aria-pressed="true">지금(알약)</button><button data-set="chip=ga">(가) 글자+밑줄</button><button data-set="chip=na">(나) 붙은 칸</button><button data-set="chip=da">(다) 색 글자</button></div>
+  <div class="mk-row" role="group" aria-label="습관 구분 안"><b>습관 구분</b>
+    <button data-set="hab=now" aria-pressed="true">지금(선)</button><button data-set="hab=1">1 바탕 띠</button><button data-set="hab=2">2 이름 줄 머리</button><button data-set="hab=3">3 왼쪽 막대</button></div>
+  <div class="mk-row"><b>보기</b>
+    <button data-set="w=phone" aria-pressed="true">폰 폭</button><button data-set="w=pc">PC 폭</button><span class="sep"></span>
+    <button data-set="theme=ink" aria-pressed="true">먹</button><button data-set="theme=olive">올리브</button><span class="sep"></span>
+    <button id="allNew">추천안 한 번에</button><button id="allNow">모두 지금</button><button id="moreBtn" aria-pressed="false">그 밖의 역할 ▾</button></div>
+  <div class="mk-row mk-more" role="group"><b>꼬리표</b>
+    <button data-set="tag=now" aria-pressed="true">지금</button><button data-set="tag=ga">(가) 앞에 점</button><button data-set="tag=na">(나) 모서리 3px 바탕</button><button data-set="tag=da">(다) 글자만</button></div>
+  <div class="mk-row mk-more" role="group"><b>작은 단추</b>
+    <button data-set="act=now" aria-pressed="true">지금</button><button data-set="act=ga">(가) 글자 단추</button><button data-set="act=na">(나) 4px 연한 바탕</button></div>
+  <div class="mk-row mk-more" role="group"><b>스위치</b>
+    <button data-set="sw=now" aria-pressed="true">지금</button><button data-set="sw=ga">(가) 네모 스위치</button><button data-set="sw=na">(나) 체크 칸</button></div>
+  <div class="mk-row mk-more" role="group"><b>아래 탭</b>
+    <button data-set="tab=now" aria-pressed="true">지금</button><button data-set="tab=ga">(가) 위 짧은 줄</button><button data-set="tab=na">(나) 6px 바탕</button></div>
+  <div class="mk-row" role="tablist" aria-label="화면" id="scr"></div>
+</div>
+<div class="mk-tip" id="tip"></div>
+<div class="stage"><div class="fit" id="fit">
+<div class="dev" id="dev" data-w="phone">
+  <nav class="side" id="side"><div class="brand"><span class="logo" style="width:20px;height:20px;border-radius:5px;background:var(--kptu-primary);color:var(--kptu-on-primary);display:grid;place-items:center;font-size:11px">W</span>WORK ON+</div></nav>
+  <div class="main">
+    <div class="top"><span class="logo">W</span><h1 id="ttl">습관</h1><span class="sp"></span><button class="icon" aria-label="찾기">⌕</button></div>
+    <div class="body" id="body"></div>
+  </div>
+  <nav class="tabs" id="tabs"></nav>
+</div></div></div>
+<p style="max-width:640px;margin:0 auto 30px;padding:0 10px;font-size:11.5px;color:#4a4a40">가짜 자료만 쓴 시안입니다. 칩·스위치·탭은 실제로 눌립니다. 고른 안은 CC에 "칩 (가), 습관 2"처럼 말해 주세요. 조사 표: docs/design/pill-audit.md</p>
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const st={chip:'now',hab:'now',tag:'now',act:'now',sw:'now',tab:'now',w:'phone',theme:'ink',scr:'habit'};
+const REC={chip:'ga',hab:'2',tag:'ga',act:'ga',sw:'ga',tab:'ga'};
+const TIPS={
+  chip:{now:'지금: 둥근 알약 + 얇은 선, 고른 것만 연한 바탕.',ga:'(가) 선·바탕 없는 글자. 안 고른 것은 흐린 글자, 고른 것은 진한 굵은 글자 + 아래 짧은 줄(보기 탭과 같은 표시). 누르는 순간만 연한 바탕.',na:'(나) 모서리 4px 칸이 한 줄로 붙음(보기 바꾸기와 같은 모양). 고른 칸만 연한 바탕 + 굵게.',da:'(다) 선·바탕·줄 없는 글자. 안 고른 것은 아주 흐리게, 고른 것은 주 색(먹 테마는 진한 글자) + 굵게.'},
+  hab:{now:'지금: 습관 사이 얇은 선 한 줄.','1':'1: 습관 사이에 앱 바탕색 굵은 띠(8px). 선 없음. 상자를 두르지 않음.','2':'2: 습관 이름 줄에 연한 바탕 머리 + 습관 사이 여백. 어디서 시작하는지가 먼저 보임.','3':'3: 습관 덩어리 왼쪽에 얇은 막대(습관 종류 색) + 습관 사이 여백.'}
+};
+const ICON={home:'<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>',note:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',cal:'<rect x="4" y="5" width="16" height="15" rx="1"/><path d="M8 3v4M16 3v4M4 10h16"/>',team:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M21 20c0-2-1-4-3-5"/>',file:'<path d="M3 6h7l2 2h9v11H3z"/>',photo:'<rect x="3" y="5" width="18" height="14"/><path d="m3 16 5-5 5 5 3-3 5 5"/>',read:'<path d="M6 3h12v18l-6-4-6 4z"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>'};
+const TABS=[['home','홈','home'],['note','노트','note'],['cal','일정','cal'],['team','조직·사업','team'],['file','파일','files'],['photo','사진','photos'],['read','읽기','read'],['menu','메뉴','settings']];
+const SCREENS=[['habit','습관 시트','home'],['home','홈','home'],['note','노트','note'],['library','자료실','files'],['files','파일','files'],['cal','일정·할 일','cal'],['photos','사진 정보','photos'],['team','조직·사업','team'],['tg','텔레그램','read'],['news','뉴스·읽기','read'],['settings','설정','settings']];
+const C=(t,p,extra='')=>`<button type="button" class="c${extra}" aria-pressed="${!!p}">${t}</button>`;
+const CG=(items,sel,{multi=false,lab='',name=''}={})=>`<div class="cg" role="group" ${multi?'data-multi':''} aria-label="${esc(name||lab)}">${lab?`<span class="lab">${lab}</span>`:''}${items.map((t,i)=>C(t,Array.isArray(sel)?sel.includes(i):i===sel)).join('')}</div>`;
+const F=(k,v,p)=>`<button type="button" class="f" aria-pressed="${!!p}">${k?`<span class="k">${k}</span>`:''}${v}</button>`;
+const A=t=>`<button type="button" class="a">${t}</button>`;
+const T=(t,k='')=>`<span class="t ${k}">${t}</span>`;
+const SW=(t,on,sub='')=>`<div class="row"><span class="grow">${t}${sub?`<div class="meta muted">${sub}</div>`:''}</span><button type="button" class="sw" role="switch" aria-checked="${on}" aria-label="${esc(t)}"></button></div>`;
+const bars=(arr,goal)=>`<div class="bars">${goal!=null?`<i class="goal" style="bottom:${goal}%"></i>`:''}${arr.map((h,i)=>`<i class="${i===arr.length-1&&h?'td':''}${h>goal&&goal!=null&&i!==arr.length-1?' ov':''}" style="height:${h}%"></i>`).join('')}</div>`;
+const HABITS=[
+  {name:'식사',mini:'정하지 않음 · 먹은 음식',st:'이번 주 <em>2일</em> · 최근 30일 2일',hk:'#b0703a',n:[['이번 주','2,000kcal','목표 ±0%'],['지난주','–',''],['30일','2,000kcal','목표 ±0%']],b:[0,0,0,0,0,0,0,0,0,0,0,0,70,62],goal:66,goalNote:'점선 = 하루 목표 2,000kcal',m:['열량','탄수화물','단백질','지방']},
+  {name:'달리기',mini:'주 3회 · 거리·시간',st:'이번 주 <em>1/3</em> · 최근 30일 2번',hk:'#4a6c8a',n:[['이번 주','5km',''],['지난주','10km',''],['30일','15km','']],b:[0,0,0,0,0,0,0,0,0,0,100,0,0,50],m:['거리','시간','횟수']},
+  {name:'웨이트',mini:'주 3회 · 무게·횟수',st:'이번 주 <em>1/3</em> · 최근 30일 1번',hk:'#6b5b45',n:[['이번 주','1,000kg',''],['지난주','–',''],['30일','1,000kg','']],b:[0,0,0,0,0,0,0,0,0,0,0,0,100,0],m:['볼륨','세트','최고 무게','운동한 날']},
+  {name:'음주',mini:'정하지 않음 · 마신 술',st:'이번 주 <em>0일</em> · 최근 30일 1일',hk:'#8a4a5a',n:[['이번 주','–',''],['지난주','2잔',''],['30일','2잔','']],b:[0,0,0,0,0,0,0,0,0,0,0,100,0,0],m:['잔 수','마신 날']},
+  {name:'물 마시기',mini:'매일 · 잔',st:'연속 <em>2일</em> · 최근 30일 2번',hk:'#3d7a78',n:[['이번 주','2일',''],['지난주','–',''],['30일','2일','']],b:[0,0,0,0,0,0,0,0,0,0,0,0,100,70],m:['잔 수','마신 날']},
+];
+const habitCard=h=>`<li class="hc" style="--hk:${h.hk}"><div class="hc-head"><b>${h.name}</b><span class="meta muted">${h.mini}</span><span class="st">${h.st} ›</span></div>
+ <div class="hc-nums">${h.n.map(([k,v,g])=>`<span><i>${k}</i><b>${v}</b><small>${g}</small></span>`).join('')}</div>
+ ${bars(h.b,h.goal)}<div class="axis"><span>9/23</span>${h.goalNote?`<span>${h.goalNote}</span>`:''}<span>오늘</span></div>
+ ${CG(h.m,0,{name:h.name+' 볼 숫자'})}</li>`;
+const NEWFORM=`<div class="sec">새 습관(+ 습관을 누르면 나오는 칸)</div><div style="display:flex;flex-direction:column;gap:6px">
+ ${CG(['체크','숫자','거리','운동','식사','음주'],0,{lab:'본보기'})}${CG(['매일','주 몇 번','요일','정하지 않음'],1,{lab:'주기'})}
+ ${CG(['1','2','3','4','5','6','7'],2,{lab:'주'})}${CG(['월','화','수','목','금','토','일'],[0,2,4],{lab:'요일',multi:true})}</div>`;
+const R={
+ habit:()=>`<div class="sheet"><div style="padding-top:6px"><div class="grip"></div></div><div class="sheet-h"><b>습관</b><span style="margin-left:auto"></span>${A('+ 습관')}</div><ul class="hcards">${HABITS.map(habitCard).join('')}</ul>${NEWFORM}
+  <div class="sec">기록 넣기 칸 안(운동·음주 고르기)</div>${CG(['가상 스쿼트','가상 벤치','가상 데드','+ 운동'],[0],{multi:true,name:'운동'})}<div style="height:6px"></div>${CG(['맥주','소주','와인','막걸리'],[0],{multi:true,name:'술 종류'})}</div>`,
+ home:()=>`<div class="toprow"><b style="font-size:15px">12월 14일 (월)</b><span class="sp"></span>${A('어제')}${A('오늘')}</div>
+  <div class="sec">습관(누르면 오늘 했음)</div>${CG(['✓ 식사','달리기','웨이트','음주','물 마시기'],[0],{multi:true,name:'오늘 습관'})}
+  <div class="sec">다가오는 일정</div><div class="toprow">${T('D-1 가상 행사','k-warn')}${T('D-5 가상 회의')}</div>
+  <div class="sec">업무 일지</div><div class="list">
+   <div class="row"><span class="grow">가상 자료 정리 ${T('넘어옴')}</span><span class="meta muted">09:30</span></div>
+   <div class="row"><span class="grow">가상 회의 준비 ${T('파일 2','k-basket')}</span><span class="meta muted">11:00</span></div>
+   <div class="row"><span class="grow">가상 보고서 초안 ${T('요청','k-journal')}</span><span class="meta muted">14:00</span></div></div>
+  <div class="sec">주간 보고 표의 주말 표시</div><div class="toprow">${T('토')}${T('일')}</div>`,
+ note:()=>`<div class="toprow"><div class="seg"><button aria-pressed="true">목록</button><button aria-pressed="false">폴더</button><button aria-pressed="false">보드</button></div><span class="sp"></span></div>
+  <div class="cg" style="margin-bottom:6px">${F('폴더','전체',false)}${F('태그','가상',true)}${F('','+ 거르기',false)}</div>
+  <div class="list">${['가상 회의 메모','가상 기획 초안','가상 읽은 글 정리','가상 아이디어'].map((t,i)=>`<div class="row"><span class="grow">${t}<div class="meta muted" style="display:flex;gap:6px;align-items:center;margin-top:2px">${T(['가상 폴더 › 회의','가상 폴더','읽을 거리','가상 폴더 › 생각'][i],i%2?'':'k-basket')} 12/${10+i}</div></span></div>`).join('')}</div>
+  <div class="sec">노트 안 태그 칸</div><div class="cg">${T('#가상태그','k-basket')}<button class="x" aria-label="빼기">×</button>${T('#회의')}<button class="x" aria-label="빼기">×</button>${A('+ 태그')}</div>
+  <div class="sec">태그 고르기 펼침(많이 쓴 순)</div>${CG(['#가상태그','#회의','#기획','#읽기','새 태그 #가상'],[0],{multi:true,name:'태그'})}
+  <div class="sec">메모 모아 보기</div>${CG(['전체','메모','밑줄','책갈피'],0,{name:'모아 보기'})}
+  <div class="sec">보드 칸 고른 뒤 단추</div><div class="cg">${A('앞으로')}${A('뒤로')}${A('복제')}</div>`,
+ library:()=>`<div class="toprow"><b>자료실</b><span class="sp"></span>${F('폴더','전체',false)}</div>
+  ${CG(['전체','정책자료','회의자료','성명·보도자료','기타'],0,{name:'분류'})}
+  <div class="list" style="margin-top:8px">${[['가상 정책 검토안','정책자료','k-basket'],['가상 회의 자료','회의자료','k-journal'],['가상 설명 자료','기타',''],['가상 보도자료','성명·보도자료','k-warn'],['가상 통계표','정책자료','k-basket']].map(([t,c,k])=>`<div class="row"><span class="grow">${t}</span>${T(c,k)}<span class="meta faint">10/0${t.length%9}</span></div>`).join('')}</div>
+  <div class="sec">정리 창(분류 못 찾음·섞임 표시)</div><div class="toprow">${T('분류 없음','k-warn')}${T('섞임')}</div>
+  <div class="sec">사진 펼침 단추</div><div class="cg">${A('사진 3 ▾')}${A('+2')}</div>`,
+ files:()=>`<div class="toprow"><b>파일</b><span class="sp"></span><select class="f" style="appearance:none;-webkit-appearance:none" aria-label="정렬"><option>이름 ▲</option><option>바뀐 날 ▼</option></select></div>
+  <div class="cg" style="margin-bottom:6px">${F('종류','전체',false)}${F('날짜','이번 달',true)}${F('크기','전체',false)}</div>
+  <div class="list">${['가상 계획서.hwp','가상 표.xlsx','가상 발표.pdf','가상 사진 묶음.zip'].map(t=>`<div class="row"><span class="grow">${t}</span><span class="meta faint">12/1</span></div>`).join('')}</div>
+  <div class="sec">옮길 곳 고르기 창</div>${CG(['가상 폴더 1','가상 폴더 2','가상 폴더 3','최근'],1,{name:'옮길 곳'})}`,
+ cal:()=>`<div class="toprow"><div class="seg"><button aria-pressed="true">달력</button><button aria-pressed="false">할 일</button><button aria-pressed="false">하루 기록</button></div></div>
+  <div class="sec">할 일 빠른 기한</div>${CG(['오늘','내일','이번 주','날짜…'],0,{name:'기한'})}<div style="height:6px"></div><div class="cg">${F('','가상 프로젝트',false)}${F('기한','12/16',true)}</div>
+  <div class="sec">보일 캘린더</div>${CG(['● 업무','● 개인','● 가족','● 가상 공유'],[0,1],{multi:true,name:'캘린더'})}
+  <div class="sec">사업 보고 기간 빠른 고르기</div>${CG(['이번 주','지난주','이번 달','지난달','직접'],0,{name:'기간'})}
+  <div class="list" style="margin-top:8px">${['10:00 가상 회의','14:00 가상 외근','16:30 가상 교육'].map(t=>`<div class="row"><span class="grow">${t}</span>${T('업무','k-basket')}</div>`).join('')}</div>`,
+ photos:()=>`<div class="toprow"><b>사진</b><span class="sp"></span>${F('','12월',false)}<span class="b">3</span></div><div class="ph-grid">${'<i></i>'.repeat(12)}</div>
+  <div class="info"><b>사진 정보</b><dl style="margin-top:8px"><dt>장소</dt><dd class="cg">${T('가상 공원','k-journal')}<button class="x">×</button>${A('+ 장소')}</dd>
+  <dt>사람</dt><dd class="cg">${T('가상 A')}<button class="x">×</button>${T('가상 B')}<button class="x">×</button>${A('+ 사람')}</dd>
+  <dt>설명 낱말</dt><dd class="cg">${T('나무')}${T('하늘')}${T('산책')}</dd></dl></div>
+  <div class="sec">사진 자르기 비율</div>${CG(['자유','1:1','4:3','16:9'],0,{name:'비율'})}<div style="height:6px"></div><div class="cg">${A('처음으로')}${A('−')}${A('+')}</div>`,
+ team:()=>`<div class="toprow"><b>조직·사업</b><span class="sp"></span>${F('','오늘',false)}</div>
+  <div class="toprow">${C('전체 고르기',false)}<span class="meta muted">3곳</span></div>
+  <div class="list">${[['가상지부 가','교섭 시작 전'],['가상지부 나','교섭 중'],['가상지부 다','타결']].map(([n,s],i)=>`<div class="row"><span class="grow">${n}</span>${T(s,['','k-warn','k-journal'][i])}</div>`).join('')}</div>
+  <div class="sec">사업 영역 제안(누르면 붙임)</div>${CG(['가상 영역 1','가상 영역 2','가상 영역 3'],[],{multi:true,name:'영역'})}
+  <div class="sec">분류 안 된 기록</div><div class="row" style="border:0"><span class="grow muted">분류 안 됨 2건</span>${A('분류하기')}</div>
+  <div class="sec">기록 세부 [요약]·[시사점] 펼침</div><div class="cg">${C('요약',true)}${C('시사점',false)}${A('수정')}</div>`,
+ tg:()=>`<div class="toprow"><span class="meta muted">오늘 받은 소식 3</span><span class="sp"></span><span class="meta muted">최신화</span></div>
+  <div class="toprow"><div class="seg"><button aria-pressed="true">날짜별</button><button aria-pressed="false">방별</button></div>${CG(['전체','가상 폴더','+ 폴더'],0,{name:'폴더'})}<span class="sp"></span>${A('보관함 0')}</div>
+  <div class="list">${['가상 방 1','가상 방 2','가상 방 3'].map((t,i)=>`<div class="row"><span class="grow">${t} <span class="meta muted">가상 소식 한 줄…</span></span>${i?'':'<span class="b">2</span>'}</div>`).join('')}</div>`,
+ news:()=>`<div class="toprow"><b>뉴스</b><span class="sp"></span><span class="meta muted">자동 모으기</span><button type="button" class="sw" role="switch" aria-checked="true" aria-label="자동 모으기"></button></div>
+  ${CG(['전체','가상 주제 1','가상 주제 2','가상 주제 3'],0,{name:'주제'})}
+  <div class="list" style="margin-top:8px">${['가상 기사 제목 하나','가상 기사 제목 둘','가상 기사 제목 셋'].map((t,i)=>`<div class="row"><span class="grow">${t}</span>${T(['저장','읽음',''][i]||'새 글',i?'':'k-journal')}</div>`).join('')}</div>
+  <div class="sec">읽을 거리 소식 표시 종류</div>${CG(['전체','밑줄','메모','책갈피'],0,{name:'표시 종류'})}
+  <div class="sec">찾기 결과 상태</div><div class="toprow">${T('휴지통')}${T('보관')}</div>`,
+ settings:()=>`<div class="list">${SW('업데이트 소식 받기',true)}${SW('하루 기록 자동 저장',true,'가상 설명 한 줄')}${SW('노트 공유',false)}${SW('뉴스 자동 모으기',true)}${SW('잠금',false)}</div>
+  <div class="note"><b>스위치</b>는 '그 밖의 역할 ▾ → 스위치'에서 바꿔 봅니다.</div>`
+};
+function paint(){
+  const b=document.body; for(const k of ['chip','hab','tag','act','sw','tab','theme'])b.dataset[k]=st[k];
+  $('#dev').dataset.w=st.w; for(const k of ['chip','hab','tag','act','sw','tab'])$('#dev').dataset[k]=st[k]; $('#dev').dataset.theme=st.theme;
+  document.querySelectorAll('[data-set]').forEach(x=>{const [k,v]=x.dataset.set.split('=');x.setAttribute('aria-pressed',String(st[k]===v))});
+  $('#scr').innerHTML='<b>화면</b>'+SCREENS.map(([id,n])=>`<button role="tab" data-scr="${id}" aria-pressed="${st.scr===id}">${n}</button>`).join('');
+  const cur=SCREENS.find(s=>s[0]===st.scr);
+  $('#ttl').textContent=cur[1];
+  $('#body').innerHTML=R[st.scr]();
+  $('#tabs').innerHTML=TABS.map(([ic,n,link])=>`<button data-scr="${link==='files'?'files':link==='photos'?'photos':link==='settings'?'settings':link==='cal'?'cal':link==='team'?'team':link==='read'?'news':link==='note'?'note':'home'}" aria-current="${cur[2]===link?'page':'false'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">${ICON[ic]}</svg>${n}</button>`).join('');
+  $('#side').querySelectorAll('button').forEach(x=>x.remove());
+  $('#side').insertAdjacentHTML('beforeend',SCREENS.map(([id,n])=>`<button data-scr="${id}" aria-current="${st.scr===id?'page':'false'}">${n}</button>`).join(''));
+  $('#tip').innerHTML=`<b>칩</b> ${TIPS.chip[st.chip]}<br><b>습관</b> ${TIPS.hab[st.hab]}`;
+  fit();
+}
+function fit(){
+  const d=$('#dev'), f=$('#fit'), W=st.w==='pc'?1280:412, avail=document.documentElement.clientWidth-(innerWidth<=440?0:16);
+  if(st.w==='phone'&&avail<412){d.style.width=avail+'px';f.style.transform='none';f.style.height='';d.style.borderRadius='0';return}
+  d.style.width='';d.style.borderRadius='';
+  const s=Math.min(1,avail/W); f.style.transform=s<1?`scale(${s})`:'none'; f.style.height=s<1?(d.offsetHeight*s)+'px':'';
+}
+document.addEventListener('click',e=>{
+  const set=e.target.closest('[data-set]'); if(set){const [k,v]=set.dataset.set.split('=');st[k]=v;paint();return}
+  const sc=e.target.closest('[data-scr]'); if(sc){st.scr=sc.dataset.scr;paint();scrollTo(0,0);return}
+  if(e.target.closest('#moreBtn')){const m=$('#mk');m.dataset.more=m.dataset.more==='1'?'0':'1';$('#moreBtn').setAttribute('aria-pressed',m.dataset.more==='1');return}
+  if(e.target.closest('#allNew')){Object.assign(st,REC);$('#mk').dataset.more='1';$('#moreBtn').setAttribute('aria-pressed','true');paint();return}
+  if(e.target.closest('#allNow')){for(const k in REC)st[k]='now';paint();return}
+  const c=e.target.closest('.c'); if(c){const g=c.closest('.cg');
+    if(g&&g.hasAttribute('data-multi'))c.setAttribute('aria-pressed',String(c.getAttribute('aria-pressed')!=='true'));
+    else if(g){g.querySelectorAll('.c').forEach(x=>x.setAttribute('aria-pressed',String(x===c)))}
+    else c.setAttribute('aria-pressed',String(c.getAttribute('aria-pressed')!=='true'));return}
+  const f=e.target.closest('button.f'); if(f){f.setAttribute('aria-pressed',String(f.getAttribute('aria-pressed')!=='true'));return}
+  const sw=e.target.closest('.sw'); if(sw){sw.setAttribute('aria-checked',String(sw.getAttribute('aria-checked')!=='true'));return}
+  const sg=e.target.closest('.seg button'); if(sg){sg.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===sg)));return}
+});
+addEventListener('resize',fit);
+paint();
+</script>
+</body></html>

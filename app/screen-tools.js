@@ -27,9 +27,8 @@ const slot = view => (window.matchMedia(PC).matches ? lineSlot(view) : head());
 const LINES = {
   // 노트·잊지 말기는 한 화면 칸(#basketView)을 같이 쓴다. line이 여럿이면 지금 보이는 첫 줄(없으면 맨 앞 것):
   //   노트 = 보기 탭 줄(폴더·목록·보드·태그·메모·달력), 잊지 말기 = 화면 머리 줄(.basket-head — ↻ 등, S71-29 둘째 줄 없앤 뒤 첫 줄. [처리 전 ▾]는 S71-58에서 없앰).
-  // V91-HM6(2026-12-08 사용자 "잊지말기 탭에 저 새로고침 버튼은 맨윗줄에 합쳐도되잖아"): 잊지 말기 쪽 ↻(찾기 상자 'forget')는 화면 안에 그 단추 하나뿐이라
-  // 따로 한 줄이 되었다 → PC도 맨 위 줄 찾기 칸 오른쪽(topKeys — 그 상자만. 노트 쪽 상자는 보기 탭 줄 끝 그대로).
-  basket: {line: ['[data-note-list] > .note-list-head', ':scope > .basket-head'], topKeys: ['forget']},
+  // V91-HM6의 잊지 말기 쪽 ↻(찾기 상자 'forget', 맨 위 줄 topKeys)는 RADAR-AI없앰(2026-12-12 사용자 결정)으로 상자째 없앴다.
+  basket: {line: ['[data-note-list] > .note-list-head', ':scope > .basket-head']},
   library: {line: '.library-filter-toolbar > .lu-search-row'}, // 자료실: 고르기 줄(폴더·분류)
   // 예외 — 찾기 칸 옆 ＋ 하나만 있고 사용자가 그 자리를 정한 화면은 맨 위 줄 찾기 칸 오른쪽 그대로(⋯ 메뉴는 없음):
   reading: {top: true}, // 저장한 글 ＋(S71-26 SAVED-머리한줄 "+ 를 돋보기 우측으로", 2026-11-26 사용자 PC 화면 확인 '위치 좋음')

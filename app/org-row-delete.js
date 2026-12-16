@@ -12,10 +12,11 @@ export const orgRowDeletePath = (table, id, orgId) => `/rest/v1/${table}?id=eq.$
 
 // kind: 'update' | 'memo' | 'timeline'. afterChange(): 화면 다시 읽기(옮긴 뒤·되돌린 뒤). notify(text): 막혔을 때 한 줄.
 // 반환은 deleteToTrash 그대로: status 'moved' | 'blocked' | 'unconfirmed' | 'failed'.
-export function deleteOrgRowToTrash({kind = 'update', id, orgId, rt = globalThis.window?.KPTURuntime, afterChange = async () => {}, notify = () => {}, closeBefore = () => {}, anchor} = {}) {
+// hide·show(요청 3885): 주면 줄을 곧바로 빼고 서버 일은 뒤에서(trash-actions.js deleteToTrash 바로 반영 길).
+export function deleteOrgRowToTrash({kind = 'update', id, orgId, rt = globalThis.window?.KPTURuntime, afterChange = async () => {}, notify = () => {}, closeBefore = () => {}, hide = null, show = null, anchor} = {}) {
   const table = ORG_ROW_TABLE[kind];
   if (!table || !id || !orgId) return Promise.resolve({status: 'failed', error: new Error('삭제할 줄을 찾지 못했어요.')});
-  return deleteToTrash({kind: 'org_record', id, detail: {table: kind}, rt, notify, closeBefore, anchor,
+  return deleteToTrash({kind: 'org_record', id, detail: {table: kind}, rt, notify, closeBefore, hide, show, anchor,
     ask: async () => true,
     remove: () => rt.api(orgRowDeletePath(table, id, orgId), {method: 'DELETE', prefer: 'return=minimal', singleFlight: false}),
     afterChange: async () => { await afterChange(); window.dispatchEvent(new Event('kptu:org-records-changed')); }});

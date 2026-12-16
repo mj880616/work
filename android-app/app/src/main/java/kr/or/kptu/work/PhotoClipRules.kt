@@ -252,6 +252,29 @@ object PhotoClipRules {
     private val SPLIT = Regex("[^0-9A-Za-z\\uAC00-\\uD7A3]+")
     private val LETTER = Regex("[A-Za-z\\uAC00-\\uD7A3]")
     private val LONG_DIGITS = Regex("\\d{5,}")
+    private val BLANKS = Regex("\\s+")
+    /** PHO3 ④: 사진 속 글자에서 찾은 '내가 예전에 단 말'은 사진마다 이만큼까지. */
+    const val MINE_MAX = 5
+
+    /**
+     * PHO3 ④(요청 #4092): 사진 속 글자 인식 결과에 내가 예전에 단 찾는 말(mine)이 들어 있으면 그 말을 그대로 돌려준다.
+     * 띄어쓰기·큰작은 글자는 무시하고 맞춘다('가짜 공원' 글자 = '가짜공원' 말). 2자 이상·글자(한글·영문) 하나 이상·숫자 5자리 이상 아님만.
+     * 긴 말 먼저, 같은 말(띄어쓰기·글자 크기만 다름)은 한 번, 최대 max개. 글은 폰 밖으로 나가지 않고 맞은 내 말만 서버로 간다.
+     */
+    fun mineHits(text: String, mine: List<String>, max: Int = MINE_MAX): List<String> {
+        if (max <= 0 || mine.isEmpty() || text.isBlank()) return emptyList()
+        val flat = BLANKS.replace(text, "").lowercase(java.util.Locale.ROOT)
+        val out = ArrayList<String>()
+        val seen = HashSet<String>()
+        for (w in mine.sortedByDescending { BLANKS.replace(it, "").length }) {
+            val key = BLANKS.replace(w, "").lowercase(java.util.Locale.ROOT)
+            if (key.length < 2 || !LETTER.containsMatchIn(key) || LONG_DIGITS.containsMatchIn(key) || !seen.add(key)) continue
+            if (PhotoWordsRules.tidyWord(w) == null || !flat.contains(key)) continue
+            out += PhotoWordsRules.tidyWord(w)!!
+            if (out.size >= max) break
+        }
+        return out
+    }
 
     /**
      * 글자 인식 결과 글 → 찾는 말(설계 5절): 메일·주소(URL)·전화번호 모양은 통째로 먼저 지우고, 한글·영문·숫자 조각으로 나눈 뒤
@@ -291,7 +314,7 @@ object PhotoClipRules {
         return out.values.toList()
     }
 
-    /** 사진 하나 훑기(모델 실행만 바깥에서 넣음 — 시험은 가짜 모델로 돈다). encode = 모델 입력 → 사진 숫자 묶음, text = 글자 인식(필요할 때만 부름). */
+    /** 사진 하나 훑기(모델 실행만 바깥에서 넣음 — 시험은 가짜 모델로 돈다). encode = 모델 입력 → 사진 숫자 묶음, text = 글자 인식(필요할 때만 부름), seen = 사진 숫자 묶음을 받을 곳(닮은 사진 찾기, PHO5). */
     fun scan(
         input: FloatArray,
         encode: (FloatArray) -> FloatArray,
@@ -300,10 +323,17 @@ object PhotoClipRules {
         dict: List<Entry>,
         lock: Lock,
         m: Manifest,
+        mine: List<String> = emptyList(),
+        seen: ((FloatArray) -> Unit)? = null,
     ): List<PhotoWordsRules.Word> {
-        val s = scores(encode(input), words, m.dim, m)
+        val image = encode(input)
+        // PHO5 ⑤: 같은 사진 숫자 묶음을 '닮은 사진' 찾기에도 쓴다(다시 계산하지 않게 넘겨줌). 폰 밖으로는 PhotoLooks가 길이 1 float16으로만 보낸다.
+        seen?.invoke(image)
+        val s = scores(image, words, m.dim, m)
         val picked = pick(s, words, m.dim, lock.pick)
-        val ocr = if (lock.ocrMax > 0 && needsText(s, dict, lock.pick.textTop)) ocrWords(text().orEmpty(), lock.ocrMax) else emptyList()
+        // PHO3 ④: 글자를 읽은 사진은 그 글에 든 '내가 단 말'을 먼저(글자 낱말 상한과 따로) 더한다.
+        val raw = if (lock.ocrMax > 0 && needsText(s, dict, lock.pick.textTop)) text().orEmpty() else null
+        val ocr = if (raw == null) emptyList() else mineHits(raw, mine) + ocrWords(raw, lock.ocrMax)
         return words(picked, dict, ocr, lock.scanVersion)
     }
 }

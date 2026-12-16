@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>노트 속성·표·달력 시안</title>
+<!-- NTP1 노트 속성·표 보기·달력 보기 시안. 실데이터 없음(지어낸 노트·폴더·팀 이름만). 앱 코드 아님. 설계: docs/design/note-properties.md -->
+<style>
+:root{--bg:#f3f1ea;--surface:#fffefa;--subtle:#f7f5ee;--border:#e2ddd0;--border-strong:#cfc8b6;--ink:#22262b;--muted:#77736a;--faint:#a19c90;--primary:#5c6a35;--primary-soft:#eef0e1;
+--o1:#ece6d6;--o1t:#6b5d3a;--o2:#dfe8d6;--o2t:#4c5e35;--o3:#e4e2ea;--o3t:#5a5670;--o4:#dbe4ec;--o4t:#3f5566;--o5:#eee0dc;--o5t:#6e4c42;--o6:#e0ebe6;--o6t:#40594f;
+--sel:#e9ecdc;--today:#5c6a35}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Noto Sans KR","Apple SD Gothic Neo",sans-serif}
+header.pg{padding:14px 16px 4px;max-width:1320px;margin:0 auto}
+h1{font-size:16px;margin:0 0 4px}
+h2{font-size:15px;margin:26px 0 4px;border-top:.5px solid var(--border-strong);padding-top:14px}
+h3{font-size:13px;margin:16px 0 4px}
+h3 .rec{color:var(--primary);font-weight:600}
+.lead,.why{color:var(--muted);font-size:12px;margin:0 0 6px}
+.why b{color:var(--ink);font-weight:600}
+main{padding:0 16px 48px;max-width:1320px;margin:0 auto}
+.pair{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.slot{flex:0 1 auto;min-width:0}
+.slot.ph{width:412px;max-width:100%}
+.slot.pc{flex:1 1 560px}
+.cap{font-size:11px;color:var(--muted);margin:0 0 3px}
+.fit{position:relative;overflow:hidden}
+.fit>.dev{transform-origin:0 0;position:absolute;left:0;top:0}
+.dev{background:var(--surface);border:.5px solid var(--border-strong);border-radius:10px;overflow:hidden}
+.dev.p{width:412px}.dev.w{width:1280px}
+/* 앱 틀 */
+.top{display:flex;align-items:center;gap:8px;height:40px;padding:0 10px;border-bottom:.5px solid var(--border);font-size:13px}
+.top .ttl{font-weight:600}.top .sp{flex:1}
+.ib{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:6px;color:var(--muted);font-size:14px}
+.sec{display:inline-flex;align-items:center;height:26px;padding:0 9px;border:.5px solid var(--border-strong);border-radius:6px;font-size:12px;color:var(--ink);background:var(--surface)}
+.seg{display:flex;border:.5px solid var(--border);border-radius:6px;overflow:hidden}
+.seg span{padding:3px 8px;font-size:12px;color:var(--muted);white-space:nowrap}
+.seg span.on{background:var(--primary-soft);color:var(--ink)}
+.side{width:200px;border-right:.5px solid var(--border);padding:8px 0;font-size:12px;color:var(--muted);flex:none}
+.side div{padding:4px 14px}.side .on{color:var(--ink);background:var(--primary-soft)}
+.body{display:flex;min-height:100%}
+.main{flex:1;min-width:0}
+.tag{display:inline-block;padding:0 6px;border-radius:4px;font-size:12px;line-height:18px;white-space:nowrap}
+.o1{background:var(--o1);color:var(--o1t)}.o2{background:var(--o2);color:var(--o2t)}.o3{background:var(--o3);color:var(--o3t)}
+.o4{background:var(--o4);color:var(--o4t)}.o5{background:var(--o5);color:var(--o5t)}.o6{background:var(--o6);color:var(--o6t)}
+.ck{display:inline-block;width:13px;height:13px;border:1px solid var(--border-strong);border-radius:3px;vertical-align:-2px;position:relative;background:var(--surface)}
+.ck.on{background:var(--primary);border-color:var(--primary)}
+.ck.on::after{content:"";position:absolute;left:3.5px;top:0.5px;width:4px;height:8px;border:solid #fff;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
+.mut{color:var(--muted)}.faint{color:var(--faint)}.num{text-align:right;font-variant-numeric:tabular-nums}
+/* 노트 열기 */
+.note{padding:12px 16px}
+.note .t{font-size:17px;font-weight:600;margin:0 0 4px}
+.info{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.dchip{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 6px;border:.5px solid var(--border-strong);border-radius:5px;color:var(--ink);font-size:12px}
+.props{border-top:.5px solid var(--border);border-bottom:.5px solid var(--border);padding:4px 0;margin:4px 0 10px}
+.props.grid2{display:grid;grid-template-columns:96px 1fr;column-gap:10px;row-gap:0}
+.props.grid2>.k{font-size:12px;color:var(--muted);height:26px;display:flex;align-items:center;gap:4px}
+.props.grid2>.v{height:26px;display:flex;align-items:center;font-size:13px}
+.props.grid2>.v.ro{color:var(--muted)}
+.props.flow{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:12px;padding:6px 0}
+.props.flow span.k{color:var(--muted);margin-right:4px}
+.more{font-size:12px;color:var(--muted);padding:2px 0}
+.ty{font-size:10px;color:var(--faint);width:14px;text-align:center}
+.text p{margin:0 0 6px;color:#3a3d42}
+.lock{font-size:11px;color:var(--faint)}
+/* 창 */
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-top:.5px solid var(--border-strong);border-radius:12px 12px 0 0;box-shadow:0 -4px 16px rgba(40,38,30,.10);padding:8px 12px 14px}
+.sheet .hd{display:flex;align-items:center;gap:6px;height:30px;font-weight:600;font-size:13px}
+.pop{position:absolute;background:var(--surface);border:.5px solid var(--border-strong);border-radius:8px;box-shadow:0 6px 20px rgba(40,38,30,.12);padding:6px;font-size:12px;z-index:5}
+.row{display:flex;align-items:center;gap:8px;height:30px;padding:0 6px;border-radius:5px}
+.row.on{background:var(--sel)}
+.grip{color:var(--faint);font-size:12px;width:12px}
+.dim{position:absolute;inset:0;background:rgba(40,38,30,.18)}
+/* 목록·표 */
+.fbar{display:flex;gap:6px;align-items:center;padding:6px 10px;border-bottom:.5px solid var(--border);flex-wrap:wrap}
+.fchip{display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 8px;border-radius:12px;background:var(--subtle);border:.5px solid var(--border);font-size:12px;color:var(--ink);white-space:nowrap}
+.fchip.on{background:var(--primary-soft);border-color:#c9cfae}
+.fchip.add{color:var(--muted);background:none;border-style:dashed}
+.tbl{display:grid;font-size:13px}
+.tbl>div{height:32px;display:flex;align-items:center;padding:0 8px;border-bottom:.5px solid var(--border);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tbl>div.h{height:28px;font-size:12px;color:var(--muted);background:var(--bg);border-bottom:.5px solid var(--border-strong);position:relative}
+.tbl>div.h:not(:last-child)::after{content:"";position:absolute;right:0;top:7px;bottom:7px;width:1px;background:var(--border)}
+.tbl>div.t{font-weight:600}
+.tbl>div.edit{outline:1.5px solid var(--primary);outline-offset:-2px;border-radius:3px;background:var(--surface)}
+.tbl>div.sum{color:var(--muted);font-size:12px;border-bottom:none}
+.tbl>div.ar{justify-content:flex-end}
+.phrow{padding:7px 12px;border-bottom:.5px solid var(--border)}
+.phrow .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phrow .s{font-size:11px;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:1px}
+.phrow .s .tag{font-size:11px;line-height:16px;padding:0 4px}
+.mini{display:flex;align-items:center;gap:6px;height:28px;padding:0 12px;font-size:12px;color:var(--muted);border-bottom:.5px solid var(--border)}
+.mini .sp{flex:1}
+.bottom{display:flex;justify-content:space-around;height:46px;align-items:center;border-top:.5px solid var(--border);font-size:11px;color:var(--muted)}
+.bottom .on{color:var(--ink);font-weight:600}
+/* 달력 */
+.cal{padding:8px 10px}
+.calh{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.calh strong{font-size:14px;min-width:84px;text-align:center}
+.calh .sp{flex:1}
+table.mc{width:100%;border-collapse:collapse;table-layout:fixed}
+table.mc th{font-size:11px;color:var(--muted);font-weight:500;height:22px}
+table.mc th.sun,table.mc td.sun .d{color:#a0584a}table.mc th.sat,table.mc td.sat .d{color:#4f6a84}
+table.mc td{border:.5px solid var(--border);vertical-align:top;padding:2px 3px;height:46px;font-size:11px}
+table.mc td.out .d{color:var(--faint)}
+table.mc .d{font-size:11px;display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;border-radius:9px}
+table.mc td.sel .d{background:var(--primary);color:#fff}
+table.mc td.tod .d{outline:1px solid var(--today);border-radius:3px}
+table.mc .n{float:right;font-size:10px;color:var(--muted);margin-top:2px}
+table.mc .it{display:block;font-size:11px;line-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:3px;padding:0 3px;margin-top:1px}
+table.mc .it.drag{outline:1px dashed var(--primary);opacity:.55}
+table.mc td.drop{background:var(--primary-soft)}
+.daylist .dh{font-size:12px;color:var(--muted);padding:6px 12px 2px}
+.week .wd{display:flex;border-bottom:.5px solid var(--border);min-height:34px}
+.week .wd .k{width:64px;flex:none;font-size:12px;color:var(--muted);padding:7px 10px}
+.week .wd .k.tod{color:var(--primary);font-weight:600}
+.week .wd .v{flex:1;padding:5px 8px;display:flex;flex-direction:column;gap:2px;font-size:12px}
+.note-bad{font-size:11px;color:#8a5a44;background:#f6ece6;border-radius:5px;padding:4px 8px;margin:6px 10px}
+.kinds{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;background:var(--surface);border:.5px solid var(--border);border-radius:8px;padding:8px 12px}
+.kinds .ty{display:inline-block;width:auto;margin-right:4px}
+.badge{font-size:11px;color:var(--primary);border:.5px solid #c9cfae;border-radius:4px;padding:0 4px;margin-left:4px}
+</style>
+</head>
+<body>
+<header class="pg">
+<h1>노트 속성 · 표 보기 · 달력 보기 시안 (NTP1)</h1>
+<p class="lead">지어낸 자료입니다(폴더 '가상 사업 회의', A팀·B팀, B조직). 묶음마다 2~3안, ★가 추천. 왼쪽 = 폰 412, 오른쪽 = PC 1280(화면 폭에 맞춰 줄여 보임). 설계 글: docs/design/note-properties.md</p>
+</header>
+<main id="m"></main>
+<script>
+// ---------- 가짜 자료 ----------
+const OPT = {
+  st:{'준비':'o1','진행':'o2','끝':'o3'},
+  team:{'A팀':'o4','B팀':'o5','C팀':'o6'}
+};
+const NOTES = [
+  {t:'1월 정기 회의 준비', day:'12.10', mt:'2027-01-08', st:'준비', team:'A팀', bud:300000, sent:false, place:'가상 회의실', mod:'12.10'},
+  {t:'연말 행사 정리', day:'12.09', mt:'2026-12-18', st:'진행', team:'B팀', bud:1200000, sent:true, place:'B조직 강당', mod:'12.10'},
+  {t:'교육 일정 협의', day:'12.07', mt:'2026-12-15', st:'진행', team:'A팀', bud:0, sent:true, place:'온라인', mod:'12.09'},
+  {t:'홍보물 시안 검토', day:'12.05', mt:'2026-12-22', st:'준비', team:'B팀', bud:800000, sent:false, place:'', mod:'12.08'},
+  {t:'11월 결과 보고', day:'11.27', mt:'2026-11-27', st:'끝', team:'C팀', bud:450000, sent:true, place:'가상 회의실', mod:'11.30'},
+  {t:'현장 방문 메모', day:'12.02', mt:'', st:'준비', team:'C팀', bud:null, sent:false, place:'', mod:'12.03'},
+];
+const won = n => n == null ? '' : n.toLocaleString('ko-KR') + '원';
+const md = s => { if (!s) return ''; const [, m, d] = s.split('-'); const w = '일월화수목금토'[new Date(s + 'T00:00:00').getDay()]; return `${+m}.${+d} (${w})`; };
+const tag = (v, map) => v ? `<span class="tag ${map[v]}">${v}</span>` : '';
+const ck = on => `<span class="ck${on ? ' on' : ''}"></span>`;
+
+// ---------- 공용 틀 ----------
+const phone = (inner, {title = '노트', bottom = true, h = 640} = {}) => `<div class="dev p" style="height:${h}px;position:relative;display:flex;flex-direction:column">
+  <div class="top"><span class="ib">‹</span><span class="ttl">${title}</span><span class="sp"></span><span class="ib">⌕</span><span class="ib">⋯</span></div>
+  <div style="flex:1;position:relative;overflow:hidden">${inner}</div>
+  ${bottom ? '<div class="bottom"><span>홈</span><span>일정</span><span class="on">노트</span><span>파일</span><span>더 보기</span></div>' : ''}</div>`;
+const pc = (inner, {h = 560, tabs = 'list'} = {}) => `<div class="dev w" style="height:${h}px;display:flex;flex-direction:column">
+  <div class="top"><span class="ttl">WORK ON+</span><span class="sp"></span><span class="sec">⌕ 노트에서 찾기</span><span class="ib">⋯</span></div>
+  <div class="body" style="flex:1;min-height:0"><div class="side"><div>홈</div><div>일정</div><div class="on">노트</div><div>파일</div><div>사업 관리</div></div>
+  <div class="main" style="position:relative;overflow:hidden">${inner}</div></div></div>`;
+const viewTabs = (on, extra = []) => { const all = ['폴더', '목록', '보드', '태그', '메모', '달력', ...extra]; return `<div class="seg">${all.map(v => `<span class="${v === on ? 'on' : ''}">${v}</span>`).join('')}</div>`; };
+const slot = (cls, cap, dev) => `<div class="slot ${cls}"><p class="cap">${cap}</p><div class="fit">${dev}</div></div>`;
+const pair = (ph, w) => `<div class="pair">${slot('ph', '폰 412', ph)}${slot('pc', 'PC 1280', w)}</div>`;
+
+// ---------- ① 속성 ----------
+const kinds = `<div class="kinds">
+  <span><span class="ty">📅</span>날짜 <span class="mut">12.18 (금)</span></span>
+  <span><span class="ty">◉</span>고르기 ${tag('A팀', OPT.team)} ${tag('B팀', OPT.team)}</span>
+  <span><span class="ty">◑</span>상태 ${tag('준비', OPT.st)} ${tag('진행', OPT.st)} ${tag('끝', OPT.st)}</span>
+  <span><span class="ty">☑</span>체크 ${ck(true)} ${ck(false)}</span>
+  <span><span class="ty">#</span>숫자 <span class="num">1,200,000원</span></span>
+  <span><span class="ty">Aa</span>글 <span class="mut">B조직 강당</span></span>
+  <span class="faint">안 만듦: 사람(→고르기) · 여러 고르기(→태그) · 링크(→연결)</span></div>`;
+
+const n = NOTES[1];
+const propRows = (limit) => {
+  const r = [
+    ['📅', '회의일', md(n.mt)], ['◑', '상태', tag(n.st, OPT.st)], ['◉', '담당', tag(n.team, OPT.team)],
+    ['#', '예산', `<span class="num">${won(n.bud)}</span>`], ['☑', '자료 보냄', ck(n.sent)], ['Aa', '장소', n.place], ['📅', '마감', '12.16 (수)']];
+  const shown = limit ? r.slice(0, limit) : r;
+  return shown.map(([ty, k, v]) => `<div class="k"><span class="ty">${ty}</span>${k}</div><div class="v">${v}</div>`).join('') + (limit && r.length > limit ? `<div class="k"></div><div class="v more">속성 ${r.length - limit}개 더 ▾</div>` : '');
+};
+const noteHead = (wide) => `<div class="t">${n.t}</div>
+  <div class="info"><span>가상 사업 회의</span>·<span>노트 날짜</span><span class="dchip">12.09 (수) ▾</span><span class="faint">만든 날 2026. 12. 9. · 수정한 날 2026. 12. 10.</span></div>`;
+const noteText = `<div class="text"><p>행사 순서와 준비물을 정리한다.</p><p>· 자리 배치 확인<br>· 안내문 초안 돌려 보기</p></div>`;
+
+const propA_ph = phone(`<div class="note">${noteHead()}
+  <div class="props flow">
+    <span><span class="k">회의일</span>${md(n.mt)}</span><span><span class="k">상태</span>${tag(n.st, OPT.st)}</span><span><span class="k">담당</span>${tag(n.team, OPT.team)}</span>
+    <span><span class="k">예산</span>${won(n.bud)}</span><span><span class="k">자료 보냄</span>${ck(n.sent)}</span><span><span class="k">장소</span>${n.place}</span></div>${noteText}</div>
+  <div class="dim"></div>
+  <div class="sheet"><div class="hd">상태<span class="sp" style="flex:1"></span><span class="ib">×</span></div>
+    <div class="row">${tag('준비', OPT.st)}</div><div class="row on">${tag('진행', OPT.st)}<span style="flex:1"></span>✓</div><div class="row">${tag('끝', OPT.st)}</div>
+    <div class="row mut">+ 항목 더하기</div></div>`, {h: 640});
+const propA_pc = pc(`<div class="note" style="max-width:820px">${noteHead(true)}<div class="props grid2">${propRows(5)}</div>${noteText}</div>
+  <div class="pop" style="left:560px;top:48px;width:340px">
+    <div class="row" style="font-weight:600">'가상 사업 회의' 속성 칸<span style="flex:1"></span><span class="faint">하위 폴더에도</span></div>
+    ${[['📅', '회의일', '날짜'], ['◑', '상태', '상태 · 3'], ['◉', '담당', '고르기 · 3'], ['#', '예산', '숫자 · 원'], ['☑', '자료 보냄', '체크'], ['Aa', '장소', '글'], ['📅', '마감', '날짜']]
+      .map(([ty, k, d], i) => `<div class="row${i === 1 ? ' on' : ''}"><span class="grip">⠿</span><span class="ty">${ty}</span>${k}<span style="flex:1"></span><span class="mut">${d}</span><span class="ib" style="height:20px">⋯</span></div>`).join('')}
+    <div class="row mut">+ 속성</div><div class="row faint">지운 칸 1 · 되살리기</div></div>`);
+
+const propB_ph = phone(`<div class="note">${noteHead()}
+  <div class="props flow"><span><span class="k">회의일</span>${md(n.mt)}</span><span><span class="k">진행</span>${tag('진행', OPT.st)}</span><span class="mut">+ 속성</span></div>${noteText}
+  <div class="note-bad">옆 노트는 '날짜'·'상태'·'금액'처럼 이름·종류가 제각각 → 표로 모으면 빈칸이 많음</div></div>`);
+const propB_pc = pc(`<div class="fbar"><span class="fchip on">가상 사업 회의 ▾</span></div>
+  <div class="tbl" style="grid-template-columns:1fr 100px 90px 90px 90px 100px 90px">
+  ${['제목', '회의일', '진행', '상태', '날짜', '금액', '예산'].map(h => `<div class="h">${h}</div>`).join('')}
+  <div class="t">연말 행사 정리</div><div>12.18</div><div>${tag('진행', OPT.st)}</div><div></div><div></div><div></div><div class="ar">1,200,000원</div>
+  <div class="t">교육 일정 협의</div><div></div><div></div><div>${tag('진행', OPT.st)}</div><div>12.15</div><div class="ar">0원</div><div></div>
+  <div class="t">1월 정기 회의 준비</div><div>1.8</div><div></div><div></div><div></div><div></div><div></div>
+  </div><div class="note-bad">노트마다 자유 칸(나): 같은 뜻의 칸이 여러 개로 갈라져 표가 들쭉날쭉</div>`, {h: 300});
+
+const propC_ph = phone(`<div class="note"><div class="t">설정 › 노트 속성</div><div class="info">모든 노트가 같은 칸</div>
+  <div class="props grid2">${[['📅', '회의일'], ['◑', '상태'], ['◉', '담당'], ['#', '예산'], ['☑', '다 읽음'], ['◉', '책 분류'], ['Aa', '저자']].map(([ty, k]) => `<div class="k"><span class="ty">${ty}</span>${k}</div><div class="v mut">전체 노트</div>`).join('')}</div>
+  <div class="note-bad">회의 노트에 '다 읽음·저자', 독서 노트에 '예산·담당'까지 다 붙음</div></div>`);
+const propC_pc = pc(`<div class="note" style="max-width:820px"><div class="t">연말 행사 정리</div><div class="info">작업공간 하나의 칸 세트(다)</div>
+  <div class="props grid2">${propRows(0)}<div class="k"><span class="ty">☑</span>다 읽음</div><div class="v">${ck(false)}</div><div class="k"><span class="ty">◉</span>책 분류</div><div class="v faint">—</div><div class="k"><span class="ty">Aa</span>저자</div><div class="v faint">—</div></div>
+  <div class="note-bad">쓰지 않는 칸이 늘 보임 — 콤팩트 취향과 어긋남</div></div>`, {h: 420});
+
+// ---------- ② 표 ----------
+const COLS = [['제목', '1fr'], ['노트 날짜', '74px'], ['회의일', '92px'], ['상태', '70px'], ['담당', '62px'], ['예산', '108px'], ['자료', '46px'], ['장소', '120px']];
+const cell = (x, k) => ({
+  '제목': `<div class="t">${x.t}</div>`, '노트 날짜': `<div class="mut">${x.day}</div>`, '회의일': `<div>${md(x.mt)}</div>`,
+  '상태': `<div>${tag(x.st, OPT.st)}</div>`, '담당': `<div>${tag(x.team, OPT.team)}</div>`, '예산': `<div class="ar num">${won(x.bud)}</div>`,
+  '자료': `<div>${ck(x.sent)}</div>`, '장소': `<div class="mut">${x.place}</div>`}[k]);
+const shownA = NOTES.filter(x => x.st !== '끝').sort((a, b) => (a.mt || '9') < (b.mt || '9') ? -1 : 1);
+const tableA_pc = pc(`<div class="fbar">${viewTabs('목록')}<span style="flex:1"></span></div>
+  <div class="fbar"><span class="fchip on">폴더: 가상 사업 회의 ▾</span><span class="fchip on">상태: 준비 · 진행 ▾</span><span class="fchip add">+ 거르기</span><span style="flex:1"></span><span class="mut" style="font-size:12px">노트 ${shownA.length}</span><span class="ib" title="보일 칸">👁</span></div>
+  <div class="tbl" style="grid-template-columns:${COLS.map(c => c[1]).join(' ')}">
+  ${COLS.map(([k]) => `<div class="h">${k}${k === '회의일' ? ' ▲' : ''}</div>`).join('')}
+  ${shownA.map((x, i) => COLS.map(([k]) => { let c = cell(x, k); if (i === 1 && k === '상태') c = c.replace('<div>', '<div class="edit">'); return c; }).join('')).join('')}
+  <div class="sum"></div><div class="sum"></div><div class="sum"></div><div class="sum"></div><div class="sum"></div><div class="sum ar">합 ${won(shownA.reduce((s, x) => s + (x.bud || 0), 0))}</div><div class="sum"></div><div class="sum"></div>
+  </div>
+  <div class="pop" style="left:calc(100% - 1080px + 760px);top:150px;width:150px;left:742px">
+    <div class="row">${tag('준비', OPT.st)}</div><div class="row on">${tag('진행', OPT.st)}<span style="flex:1"></span>✓</div><div class="row">${tag('끝', OPT.st)}</div></div>
+  <p class="faint" style="font-size:11px;padding:6px 10px">칸 안(상태 값)을 누르면 그 값만 고침 · 줄 나머지를 누르면 노트 열기 · 머리 칸 눌러 정렬 · 칸 경계 끌어 너비 · 합계 줄은 결정 ⑥</p>`, {h: 430});
+const tableA_ph = phone(`<div class="fbar" style="padding:6px 12px"><span class="fchip on">가상 사업 회의 ▾</span><span class="fchip on">준비 · 진행 ▾</span><span class="fchip add">+ 거르기</span></div>
+  <div class="mini"><span>노트 ${shownA.length}</span><span class="sp"></span><span>회의일 순 ▾</span><span>칸</span></div>
+  ${shownA.map(x => `<div class="phrow"><div class="t">${x.t}</div><div class="s">${tag(x.st, OPT.st)}<span>${x.mt ? md(x.mt) : '회의일 없음'}</span>${x.bud ? `<span>${won(x.bud)}</span>` : ''}${ck(x.sent)}</div></div>`).join('')}
+  <div style="position:absolute;left:0;right:0;bottom:0;background:var(--subtle);border-top:.5px solid var(--border);display:flex;justify-content:space-around;height:34px;align-items:center;font-size:12px;color:var(--muted)">${['폴더', '<b style="color:var(--ink)">목록</b>', '보드', '태그', '달력'].join('<span>·</span>')}</div>`, {h: 560});
+
+const tableB_ph = phone(`<div class="fbar" style="padding:6px 8px;flex-wrap:nowrap;overflow:hidden">${viewTabs('표', ['표'])}</div>
+  <div class="note-bad">보기 탭 7개 — 폰 폭을 넘어 가로로 밀어야 보임</div>
+  <div class="mini"><span>가상 사업 회의</span><span class="sp"></span><span>+ 새 노트</span></div>
+  ${NOTES.slice(0, 4).map(x => `<div class="phrow"><div class="t">${x.t}</div><div class="s">${tag(x.st, OPT.st)}<span>${md(x.mt)}</span></div></div>`).join('')}
+  <div class="note-bad">[목록]과 같은 줄을 다른 코드로 한 번 더 그림(중복)</div>`, {h: 520});
+const tableB_pc = pc(`<div class="fbar">${viewTabs('표', ['표'])}<span style="flex:1"></span><span class="fchip on">가상 사업 회의 ▾</span></div>
+  <div class="tbl" style="grid-template-columns:${COLS.map(c => c[1]).join(' ')}">
+  ${COLS.map(([k]) => `<div class="h">${k}</div>`).join('')}
+  ${NOTES.map(x => COLS.map(([k]) => cell(x, k)).join('')).join('')}
+  <div class="mut">+ 새 노트</div><div></div><div></div><div></div><div></div><div class="ar sum">합 ${won(NOTES.reduce((s, x) => s + (x.bud || 0), 0))}</div><div></div><div></div></div>
+  <div class="note-bad">엑셀과 가장 비슷하지만, 머리 줄·정렬·너비·보일 칸을 [목록]과 두 벌로 두게 됨</div>`, {h: 400});
+
+const tableC_ph = phone(`<div style="padding:10px 12px"><div class="mini" style="padding:0">폴더</div>
+  ${['가상 사업 회의', '읽을 책', '정리 노트'].map(f => `<div class="phrow" style="padding-left:0">📁 ${f}</div>`).join('')}
+  <div class="note-bad">폰은 한 칸 화면이라 오른쪽 표 칸이 없음 — 폴더를 누르면 지금처럼 노트 줄만</div></div>`, {h: 360});
+const tableC_pc = pc(`<div class="body"><div style="width:220px;border-right:.5px solid var(--border);padding:8px 0;font-size:12px">
+  <div class="phrow on" style="background:var(--sel)">📁 가상 사업 회의</div><div class="phrow">📁 읽을 책</div><div class="phrow">📁 정리 노트</div></div>
+  <div style="flex:1;min-width:0"><div class="tbl" style="grid-template-columns:1fr 92px 70px 62px 108px 46px">
+  ${['제목', '회의일', '상태', '담당', '예산', '자료'].map(h => `<div class="h">${h}</div>`).join('')}
+  ${NOTES.map(x => ['제목', '회의일', '상태', '담당', '예산', '자료'].map(k => cell(x, k)).join('')).join('')}</div>
+  <div class="note-bad">노트를 열면 오른쪽 칸이 노트로 바뀌어 표가 사라짐</div></div></div>`, {h: 360});
+
+// ---------- ③ 달력 ----------
+// 2026년 12월: 1일 = 화요일
+const monthCells = () => { const out = []; const lead = 2; for (let i = 0; i < 35; i++) { const d = i - lead + 1; out.push(d); } return out; };
+const byMt = {}; NOTES.forEach(x => { if (x.mt && x.mt.startsWith('2026-12')) { const d = +x.mt.slice(8); (byMt[d] = byMt[d] || []).push(x); } });
+const byDay = {}; NOTES.forEach(x => { const [m, d] = x.day.split('.').map(Number); if (m === 12) (byDay[d] = byDay[d] || []).push(x); });
+const calTable = ({map, titles, sel = 18, drag, drop}) => `<table class="mc"><thead><tr>${'일월화수목금토'.split('').map((w, i) => `<th class="${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</th>`).join('')}</tr></thead><tbody>
+  ${[0, 1, 2, 3, 4].map(r => `<tr>${[0, 1, 2, 3, 4, 5, 6].map(c => { const d = monthCells()[r * 7 + c]; const inM = d >= 1 && d <= 31; const show = inM ? d : (d < 1 ? 30 + d : d - 31);
+    const list = inM ? (map[d] || []) : [];
+    const cls = [c === 0 ? 'sun' : c === 6 ? 'sat' : '', inM ? '' : 'out', inM && d === sel ? 'sel' : '', inM && d === 10 ? 'tod' : '', inM && d === drop ? 'drop' : ''].join(' ');
+    const body = titles ? list.slice(0, 3).map(x => `<span class="it ${OPT.st[x.st]}${drag && x.t === drag ? ' drag' : ''}">${x.t}</span>`).join('') + (list.length > 3 ? `<span class="it mut">+${list.length - 3}</span>` : '') : (list.length ? `<span class="n">${list.length}</span>` : '');
+    return `<td class="${cls}"><span class="d">${show}</span>${body}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
+const calHead = (basis, open) => `<div class="calh"><span class="ib">‹</span><strong>2026년 12월</strong><span class="ib">›</span><span class="sec">오늘</span><span class="sp"></span><span class="fchip on">기준: ${basis} ▾</span></div>`;
+const basisPop = (left, top) => `<div class="pop" style="left:${left}px;top:${top}px;width:190px"><div class="row">노트 날짜</div><div class="row on">회의일 <span class="faint">(가상 사업 회의)</span><span style="flex:1"></span>✓</div><div class="row">마감 <span class="faint">(가상 사업 회의)</span></div></div>`;
+const dayList = d => `<div class="daylist"><div class="dh">12월 ${d}일 · 회의일</div>${(byMt[d] || []).map(x => `<div class="phrow"><div class="t">${x.t}</div><div class="s">${tag(x.st, OPT.st)}${tag(x.team, OPT.team)}</div></div>`).join('')}<div class="dh faint">회의일 없음 1 ›</div></div>`;
+
+const calA_ph = phone(`<div class="fbar" style="padding:6px 12px"><span class="fchip on">가상 사업 회의 ▾</span></div><div class="cal">${calHead('회의일')}${calTable({map: byMt, sel: 18})}</div>${dayList(18)}`, {h: 700});
+const calA_pc = pc(`<div class="fbar">${viewTabs('달력')}<span style="flex:1"></span><span class="fchip on">폴더: 가상 사업 회의 ▾</span></div>
+  <div style="display:flex"><div class="cal" style="flex:1">${calHead('회의일')}${calTable({map: byMt, sel: 18})}</div>
+  <div style="width:320px;border-left:.5px solid var(--border)">${dayList(18)}</div></div>${basisPop(690, 92)}`, {h: 470});
+
+const calB_ph = phone(`<div class="cal">${calHead('회의일')}${calTable({map: byMt, sel: 18})}</div><div class="dh mut" style="font-size:12px;padding:6px 12px">폰은 (가)와 같음 — 칸에 수, 누르면 아래 줄</div>`, {h: 460});
+const calB_pc = pc(`<div class="fbar">${viewTabs('달력')}<span style="flex:1"></span><span class="fchip on">폴더: 가상 사업 회의 ▾</span></div>
+  <div class="cal">${calHead('회의일')}<div style="--h:1">${calTable({map: byMt, titles: true, sel: 0, drag: '홍보물 시안 검토', drop: 23}).replace(/height:46px/g, '')}</div></div>
+  <p class="faint" style="font-size:11px;padding:0 10px">칸 안에 제목 3줄까지, 노트를 다른 날로 끌면 회의일이 바뀜(점선 = 끄는 중, 초록 칸 = 놓을 곳). 기록 노트·잠긴 노트는 끌 수 없음</p>`, {h: 520});
+
+const week = (wide) => `<div class="calh" style="padding:8px 12px"><span class="ib">‹</span><strong style="min-width:140px">12월 14일 ~ 20일</strong><span class="ib">›</span><span class="sp"></span><span class="fchip on">기준: 회의일 ▾</span></div>
+  <div class="week">${[[14, '월'], [15, '화'], [16, '수'], [17, '목'], [18, '금'], [19, '토'], [20, '일']].map(([d, w]) => `<div class="wd"><div class="k">${d} ${w}</div><div class="v">${(byMt[d] || []).map(x => `<span>${tag(x.st, OPT.st)} ${x.t}</span>`).join('')}</div></div>`).join('')}</div>`;
+const calC_ph = phone(week(false) + `<div class="note-bad">[달력]과 따로 그리는 화면이 하나 더 · 홈 날짜 줄과 하는 일이 비슷</div>`, {h: 460});
+const calC_pc = pc(`<div class="fbar">${viewTabs('달력')}</div>${week(true)}`, {h: 380});
+
+// ---------- 그리기 ----------
+const S = [];
+S.push(`<h2>① 속성 칸</h2><p class="why">종류 1단계(추천): 아래 다섯 가지 + 상태(고르기의 한 꼴). 값은 항목 id로 저장 → 이름·색을 바꿔도 노트는 그대로.</p>${kinds}`);
+S.push(`<h3><span class="rec">가 ★</span> 폴더마다 칸 세트 (하위 폴더·하위 노트가 물려받음)</h3><p class="why"><b>근거</b>: 같은 폴더 = 같은 칸이라 표·달력이 바로 맞는다. 폴더가 이미 '모음'이라 새 개념이 없다. 폰: 노트 안 속성 줄은 이름·값 짝을 이어 붙여 2~3줄, 누르면 그 값만 고르는 아래 창. PC: 이름|값 두 칸, 6개 넘으면 접기. 폴더 ⋯ [속성 칸…] 창에서 칸 만들기·차례·지우기·되살리기.</p>${pair(propA_ph, propA_pc)}`);
+S.push(`<h3>나 · 노트마다 자유 칸</h3><p class="why">한 노트만 특별히 쓰기 쉽지만, 노트마다 이름·종류가 달라 표로 모으면 빈칸 투성이.</p>${pair(propB_ph, propB_pc)}`);
+S.push(`<h3>다 · 작업공간 하나의 칸 세트</h3><p class="why">가장 단순하지만 폴더마다 쓰임이 달라 쓰지 않는 칸이 늘 보인다.</p>${pair(propC_ph, propC_pc)}`);
+S.push(`<h2>② 표 보기</h2>`);
+S.push(`<h3><span class="rec">가 ★</span> 지금 [목록] 보기를 넓힘 — 폴더를 고르면 그 폴더 속성이 칸으로</h3><p class="why"><b>근거</b>: 머리 줄·칸 너비 끌기·머리 눌러 정렬·보일 칸·틀 고정·폰 머리 줄이 <b>이미 있다</b>. 보기 탭이 늘지 않고 같은 일을 두 번 만들지 않는다. 거르기 줄은 [태그] 보기 칩 줄과 같은 모양. 설정(보일 칸·정렬·거르기·너비)은 폴더마다 서버에.</p>${pair(tableA_ph, tableA_pc)}`);
+S.push(`<h3>나 · 새 [표] 보기 탭</h3><p class="why">노션과 가장 비슷하지만 [목록]과 두 벌이 되고, 폰 보기 탭이 넘친다.</p>${pair(tableB_ph, tableB_pc)}`);
+S.push(`<h3>다 · [폴더] 보기 오른쪽 칸을 표로</h3><p class="why">PC에서는 한 화면이지만 폰에서 쓸 길이 없고, 노트를 열면 표가 사라진다.</p>${pair(tableC_ph, tableC_pc)}`);
+S.push(`<h2>③ 달력 보기</h2>`);
+S.push(`<h3><span class="rec">가 ★</span> 지금 [달력] + '기준 날짜' 고르기 (노트 날짜 / 그 폴더의 날짜 속성)</h3><p class="why"><b>근거</b>: 달력 부품·노트 날짜가 이미 있어 고르기 하나만 더한다. 날짜가 없는 노트는 아래 '회의일 없음 n'. PC는 오른쪽에 고른 날 노트 줄(사업 관리 달력과 같은 모양). 기준 날짜는 화면을 열기 전에 정해 한 번에 그린다.</p>${pair(calA_ph, calA_pc)}`);
+S.push(`<h3>나 · 가 + PC 칸 안 제목 · 끌어 날짜 바꾸기 <span class="badge">추천: 가 다음 2단계</span></h3><p class="why">한눈에 일정처럼 보인다. 끌기는 표준 동작 시험이 필요하고, 기록 노트는 끌기를 막아야 해서 가 뒤에 따로.</p>${pair(calB_ph, calB_pc)}`);
+S.push(`<h3>다 · 주 줄 보기</h3><p class="why">폰에서 촘촘히 읽기 좋지만 달력과 따로 그리는 화면이 하나 더 생긴다 — 만들지 않음 추천.</p>${pair(calC_ph, calC_pc)}`);
+document.getElementById('m').innerHTML = S.join('');
+
+// 화면 폭에 맞춰 줄이기(폰 412·PC 1280 원래 크기를 유지한 채 보여 주기만)
+function fit() {
+  document.querySelectorAll('.fit').forEach(box => {
+    const dev = box.firstElementChild; const w = dev.offsetWidth, h = dev.offsetHeight;
+    const s = Math.min(1, box.clientWidth / w); dev.style.transform = `scale(${s})`; box.style.height = (h * s) + 'px';
+  });
+}
+addEventListener('resize', fit); fit();
+</script>
+</body>
+</html>

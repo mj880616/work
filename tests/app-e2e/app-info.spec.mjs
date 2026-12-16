@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {appOrigin} from './helpers/test-origin.mjs';
 import {serveBuiltShell,shellVersion} from './helpers/built-shell.mjs';
+import {openSettings} from './helpers/shell-navigation.mjs';
 // S69-34 APP-업데이트확인(명진 요청 "앱에 업데이트 확인 버튼 추가 현재 버전 몇인지도 알려주고"):
 // 계정 메뉴 '앱 정보' → 작은 창(지금 쓰는 판 모두 + [업데이트 확인]).
 // - 화면: Pages 빌드가 app.js에 붙인 판(여기서는 built-shell의 고정 판)과 build-info.json의 배포 시각. [업데이트 확인]은 배포된 index.html의 app.js 판과 비교.
@@ -27,15 +28,10 @@ async function fakePhone(page,answer){
     };
   },answer);
 }
+// UIU3(요청 3638 ① B): '앱 정보' 줄은 설정 화면(?view=settings)의 [도움] 묶음 줄이다(PC 오른쪽 위 [⚙ 설정], 폰 [메뉴] 창 '설정').
 async function openInfo(page,phone){
-  if(phone){
-    await page.locator('#mobileMenuTab').click();
-    const row=page.locator('#mobileAccountGroup [data-app-info-open]');
-    await expect(row).toBeVisible();
-    return row;
-  }
-  await page.locator('#appView>.app-topline [data-account-open]:visible').click();
-  const row=page.locator('.account-panel:not([hidden]) [data-app-info-open]');
+  const view=await openSettings(page);
+  const row=view.locator('[data-app-info-open]');
   await expect(row).toBeVisible();
   return row;
 }
@@ -47,7 +43,7 @@ test.describe('PC 브라우저',()=>{
     await builtShell(page);
     await openHome(page);
     const row=await openInfo(page,false);
-    await expect(row.locator('.account-action-name')).toHaveText('앱 정보');
+    await expect(row.locator('.sl-label')).toHaveText('앱 정보');
     await row.click();
     const modal=page.locator('#appInfoModal');
     await expect(modal).toBeVisible();

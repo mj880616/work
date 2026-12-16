@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시안 — 노트에서 기록 더하기</title>
+<style>
+:root{--ink:#26302d;--muted:#6f7a76;--line:#dbe3e0;--surface:#fbfcfc;--bg:#f1f4f3;--acc:#3f7464;--acc-soft:#e3efe9;--warn:#b5615a;--hl:#f4efd9}
+*{box-sizing:border-box}
+body{margin:0;padding:12px 16px;font:13px/1.45 system-ui,-apple-system,"Noto Sans KR",sans-serif;color:var(--ink);background:#f6f7f7}
+h1{font-size:15px;margin:0 0 2px}p.s{margin:0 0 8px;color:var(--muted);font-size:12px}
+h2{font-size:13px;margin:18px 0 4px}h2 small{color:var(--muted);font-weight:400}
+.note-s{color:var(--muted);font-size:12px;margin:2px 0 8px;max-width:860px}
+.wrap{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}
+.phone{width:412px;max-width:100%;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.cap{font-size:11px;color:var(--muted);padding:4px 10px;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:6px;height:38px;padding:0 10px;border-bottom:1px solid var(--line)}
+.bar .t{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .crumb{color:var(--muted);font-size:11px;white-space:nowrap}
+.bar .sp{flex:1}
+.tbtn{border:0;background:none;color:var(--acc);font:inherit;font-size:12px;padding:3px 6px;border-radius:6px}
+.tbtn:hover{background:var(--acc-soft)}
+.dots{color:var(--muted);padding:0 4px}
+.body{padding:6px 12px 10px}
+.blank{height:22px;border-bottom:1px dashed #e6ebe9;color:#b4bdb9;font-size:12px;padding-top:2px}
+.rl{display:flex;align-items:flex-start;gap:6px;padding:3px 0;min-height:26px}
+.rl .tx{flex:1;padding-top:1px}
+.rl.new .tx{color:#a7b0ad}
+.rl.hl{background:var(--hl);border-radius:4px;transition:background .6s}
+.det{margin:0 0 4px 74px;color:var(--muted);font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 6px;border-radius:5px;font-size:11.5px;white-space:nowrap;flex:none;font-variant-numeric:tabular-nums}
+.chip.reg{background:var(--acc-soft);color:var(--acc)}
+.chip.reg::after{content:"✓";font-size:10px}
+.chip.unreg{border:1px solid #c7d0cc;color:var(--muted)}
+.chip .x{color:#9aa4a0;font-size:10px;margin-left:2px}
+.hint{color:var(--muted);font-size:11px}
+.cal{margin:2px 0 6px 0;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff;width:230px;font-size:11px}
+.cal .g{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;text-align:center;margin-top:4px}
+.cal .g span{padding:2px 0;border-radius:4px}
+.cal .g .on{background:var(--acc);color:#fff}
+.cal .g .td{outline:1px solid var(--acc)}
+.cal .f{margin-top:4px;color:var(--muted)}
+.toast{margin:8px 10px;padding:6px 10px;border-radius:8px;background:#2f3633;color:#eef3f1;display:flex;gap:10px;font-size:12px;align-items:center}
+.toast b{color:#a8dcc6;font-weight:500;margin-left:auto}
+.cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:860px}
+.opt{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:8px 10px}
+.opt h3{margin:0 0 4px;font-size:12px}
+.opt.rec{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.opt h3 .r{color:var(--acc);font-weight:500}
+.opt p{margin:4px 0 0;color:var(--muted);font-size:11.5px}
+.vbar .rl{padding-left:6px;border-left:2px solid var(--acc)}
+.vbar .rl.o{border-left-color:transparent}
+.tag{color:var(--muted);font-size:11px;margin-left:auto;white-space:nowrap}
+/* 목록 */
+.row{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px 0 calc(10px + var(--d,0)*14px);white-space:nowrap;border-bottom:1px solid #f0f3f2}
+.row .i{width:16px;text-align:center;color:var(--muted);flex:none;font-size:12px}
+.row .n{overflow:hidden;text-overflow:ellipsis}
+.row .k{margin-left:auto;color:var(--muted);font-size:11.5px}
+.row.drop{background:var(--acc-soft);outline:1.5px dashed var(--acc);outline-offset:-2px}
+.row.sel{background:#e9f1ee}
+.gh{display:flex;align-items:center;gap:6px;height:30px;padding:0 10px 0 calc(10px + var(--d,0)*14px);color:var(--muted);font-size:12px;border-bottom:1px solid var(--line);background:var(--surface)}
+.gh .cv{width:12px;text-align:center;font-size:10px}
+.gh .c{margin-left:auto}
+.gh.drop{background:var(--acc-soft);color:var(--acc)}
+.gl{display:flex;align-items:center;gap:6px;margin:8px 10px 2px;color:var(--muted);font-size:11px}
+.gl::after{content:"";flex:1;border-top:1px solid var(--line)}
+.newrow{display:flex;align-items:center;gap:6px;height:34px;padding:0 10px;border-bottom:1px solid var(--line);background:#fff}
+.newrow input{flex:1;height:24px;border:1px solid var(--acc);border-radius:5px;padding:0 6px;font:inherit;font-size:12.5px}
+.menu{position:relative;margin:-2px 10px 4px auto;width:190px;border:1px solid var(--line);border-radius:8px;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.08);font-size:12.5px;padding:3px 0}
+.menu div{padding:5px 12px}.menu .sep{height:0;border-top:1px solid var(--line);padding:0;margin:3px 0}
+.menu .on{background:var(--acc-soft)}
+.mini{font-size:12px}.mini .row{height:28px}.mini .gh{height:26px}
+/* 틀 */
+.form{border:1px solid var(--line);border-radius:8px;margin:4px 0 8px;background:#fff}
+.form .fh{display:flex;align-items:center;gap:6px;padding:4px 8px;border-bottom:1px solid var(--line);font-size:11.5px;color:var(--muted)}
+.form .fg{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.form .fc{display:flex;gap:6px;align-items:center;padding:4px 8px;border-bottom:1px solid #f0f3f2;min-height:28px;font-size:12px}
+.form .fc .l{width:52px;color:var(--muted);flex:none;font-size:11.5px}
+.form .fc .l.req::after{content:" ●";color:var(--acc);font-size:7px;vertical-align:middle}
+.form .fc .v.auto{color:var(--muted)}
+.form .fc .v.empty{color:#b4bdb9}
+.form .fc.miss{box-shadow:inset 0 0 0 1px #e4b9b4}
+.form .warn{padding:3px 8px;color:var(--warn);font-size:11px}
+.subl{border-top:1px solid var(--line);margin-top:8px;padding-top:4px}
+.subl .hd{display:flex;align-items:center;color:var(--muted);font-size:11.5px;height:26px}
+.subl .hd .tbtn{margin-left:auto}
+/* PC */
+.pcbox{max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.pc{width:1280px;height:520px;display:flex;background:var(--surface)}
+.pc .side{width:260px;border-right:1px solid var(--line);overflow:hidden;background:#f8faf9}
+.pc .list{width:380px;border-right:1px solid var(--line);overflow:hidden}
+.pc .ed{flex:1;overflow:hidden}
+.pc .ed .body{padding:10px 24px;max-width:760px}
+.slash{border:1px solid var(--line);border-radius:8px;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.08);width:220px;font-size:12.5px;padding:3px 0;margin:2px 0 6px}
+.slash .g{color:var(--muted);font-size:11px;padding:4px 10px 2px}
+.slash div.it{padding:4px 10px;display:flex}.slash .it span{margin-left:auto;color:#a7b0ad;font-size:11px}
+.slash .it.on{background:var(--acc-soft)}
+@media (max-width:700px){.cmp{grid-template-columns:1fr}body{padding:10px 16px}}
+</style></head><body>
+<h1>시안 — 노트에서 기록 쉽게 더하기</h1>
+<p class="s">설계: docs/design/note-record-input.md · 요청 #4088 · 이름은 모두 가짜 · 초록 테두리 = 추천안</p>
+
+<!-- ============ A ============ -->
+<h2>A. 조직 노트 [+ 기록] <small>· 폰 412</small></h2>
+<p class="note-s">제목 줄 끝 [+ 기록] → 맨 위 빈 손글 줄(NTB3) 바로 아래에 오늘 칩 + 빈 줄. 과거 날짜를 고르면 그 순간 날짜 순서 자리로 옮기고 잠깐 옅게 칠한다. 빈 채로 나가면 저장하지 않는다.</p>
+<div class="wrap">
+  <div class="phone">
+    <div class="cap">① [+ 기록]을 누른 직후</div>
+    <div class="bar"><span class="crumb">조직 기록 › 미정 ›</span><span class="t">A 조직</span><span class="sp"></span><button class="tbtn">+ 기록</button><span class="dots">⋯</span></div>
+    <div class="body">
+      <div class="blank">눌러서 쓰기</div>
+      <div class="rl new"><span class="chip reg">12.11<span class="x">✕</span></span><span class="tx">│ 한 줄 기록</span></div>
+      <div class="rl"><span class="chip reg">12.09</span><span class="tx">상반기 일정 협의, 다음 주 다시 연락</span></div>
+      <div class="det">사진 2 · 상세 글 3줄</div>
+      <div class="rl"><span class="chip reg">12.02</span><span class="tx">대표 교체 소식 들음</span></div>
+      <div class="rl"><span class="chip reg">11.27</span><span class="tx">가상지부 총회 참석</span></div>
+    </div>
+  </div>
+  <div class="phone">
+    <div class="cap">② 칩 → 달력에서 11.30을 고름</div>
+    <div class="bar"><span class="crumb">조직 기록 › 미정 ›</span><span class="t">A 조직</span><span class="sp"></span><button class="tbtn">+ 기록</button><span class="dots">⋯</span></div>
+    <div class="body">
+      <div class="blank">눌러서 쓰기</div>
+      <div class="rl"><span class="chip reg">12.11</span><span class="tx">상반기 일정 회신 받음</span></div>
+      <div class="cal"><b>2026년 11월</b><div class="g"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>23</span><span>24</span><span>25</span><span>26</span><span>27</span><span>28</span><span>29</span><span class="on">30</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div><div class="f">고르면 그 날짜 자리로 옮겨요</div></div>
+      <div class="rl"><span class="chip reg">12.09</span><span class="tx">상반기 일정 협의, 다음 주 다시 연락</span></div>
+      <div class="rl"><span class="chip reg">12.02</span><span class="tx">대표 교체 소식 들음</span></div>
+    </div>
+  </div>
+  <div class="phone">
+    <div class="cap">③ 고른 순간 — 12.02와 11.27 사이로, 옅게 칠함</div>
+    <div class="bar"><span class="crumb">조직 기록 › 미정 ›</span><span class="t">A 조직</span><span class="sp"></span><button class="tbtn">+ 기록</button><span class="dots">⋯</span></div>
+    <div class="body">
+      <div class="blank">눌러서 쓰기</div>
+      <div class="rl"><span class="chip reg">12.09</span><span class="tx">상반기 일정 협의, 다음 주 다시 연락</span></div>
+      <div class="rl"><span class="chip reg">12.02</span><span class="tx">대표 교체 소식 들음</span></div>
+      <div class="rl hl"><span class="chip reg">11.30</span><span class="tx">상반기 일정 회신 받음</span></div>
+      <div class="rl"><span class="chip reg">11.27</span><span class="tx">가상지부 총회 참석</span></div>
+    </div>
+    <div class="toast">조직 기록에 넣었어요 · 11.30<b>되돌리기</b></div>
+  </div>
+</div>
+
+<h2>A. 등록된 줄과 모양만 같은 줄 — 어떻게 가를까</h2>
+<p class="note-s">조직 기록 폴더의 그 조직 노트 안에서 넣은 줄만 조직 탭에 보인다. 다른 노트(보통 노트·보고 노트·하위 노트)의 날짜 줄은 모양만 같다.</p>
+<div class="cmp">
+  <div class="opt rec"><h3>가. 칩 채움 + ✓ <span class="r">추천</span></h3>
+    <div class="rl"><span class="chip reg">12.09</span><span class="tx">조직 노트 안 줄</span></div>
+    <div class="rl"><span class="chip unreg">12.09</span><span class="tx">다른 노트의 날짜 줄</span></div>
+    <p>칩 하나로 끝나 줄 폭을 안 씀. ✓는 색을 못 봐도 보임.</p></div>
+  <div class="opt vbar"><h3>나. 줄 왼쪽 세로 막대</h3>
+    <div class="rl"><span class="chip unreg">12.09</span><span class="tx">조직 노트 안 줄</span></div>
+    <div class="rl o"><span class="chip unreg">12.09</span><span class="tx">다른 노트의 날짜 줄</span></div>
+    <p>상세까지 막대를 이어야 하고 블록 손잡이와 겹침.</p></div>
+  <div class="opt"><h3>다. 줄 끝 꼬리표</h3>
+    <div class="rl"><span class="chip unreg">12.09</span><span class="tx">조직 노트 안 줄</span><span class="tag">조직 기록</span></div>
+    <div class="rl"><span class="chip unreg">12.09</span><span class="tx">다른 노트의 날짜 줄</span></div>
+    <p>폰에서 한 줄이 짧아지고 같은 글자가 반복됨.</p></div>
+</div>
+<div class="wrap" style="margin-top:10px">
+  <div class="phone">
+    <div class="cap">다른 노트에서 / → 날짜 줄 (등록 안 됨)</div>
+    <div class="bar"><span class="crumb">회의 정리 ›</span><span class="t">이번 주 메모</span><span class="sp"></span><span class="dots">⋯</span></div>
+    <div class="body">
+      <div class="rl"><span class="chip unreg">12.11</span><span class="tx">A 조직 통화 — 여기는 메모용</span></div>
+      <div class="cal" style="width:260px"><b>2026년 12월</b><div class="g"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>7</span><span>8</span><span>9</span><span>10</span><span class="on td">11</span><span>12</span><span>13</span></div><div class="f">이 노트의 날짜 줄은 조직 기록에 안 들어가요</div></div>
+      <div class="rl"><span class="chip unreg">12.10</span><span class="tx">B 조직 회신 대기</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ B + C ============ -->
+<h2>B·C. 조직 기록 폴더 — 목록 구분 묶음 · [+ 새 조직] <small>· 폰 412</small></h2>
+<p class="note-s">조직 탭과 같은 목록 구분 순서. '미정'(어느 구분에도 안 든 조직)은 맨 아래, 보관한 조직은 그 아래 접힘. 묶음 안에서 [+ 새 조직] = 그 구분으로. 노트 ⋯ [구분 바꾸기…] 또는 다른 묶음 머리로 끌어 놓기 = 조직 탭도 같이 바뀜.</p>
+<div class="wrap">
+  <div class="phone">
+    <div class="cap">① 폴더를 연 모습(가안 — 묶음 머리 줄)</div>
+    <div class="bar"><span class="t">조직 기록</span><span class="crumb">· 14</span><span class="sp"></span><button class="tbtn">+ 새 조직</button><span class="dots">⋯</span></div>
+    <div class="gh"><span class="cv">⌄</span>가상 본부<span class="c">3곳</span><span class="dots">⋯</span></div>
+    <div class="row"><span class="i">📄</span><span class="n">A 조직</span><span class="k">12.09</span></div>
+    <div class="row"><span class="i">📄</span><span class="n">가상지부</span><span class="k">12.05</span></div>
+    <div class="row"><span class="i">📄</span><span class="n">C 조직</span><span class="k">11.20</span></div>
+    <div class="gh"><span class="cv">⌄</span>지역 묶음<span class="c">2곳</span><span class="dots">⋯</span></div>
+    <div class="row"><span class="i">📄</span><span class="n">B 노조</span><span class="k">12.10</span></div>
+    <div class="row"><span class="i">📄</span><span class="n">D 조직</span><span class="k">10.31</span></div>
+    <div class="gh"><span class="cv">›</span>협의회<span class="c">5곳</span><span class="dots">⋯</span></div>
+    <div class="gh"><span class="cv">⌄</span>미정<span class="c">2곳</span></div>
+    <div class="row"><span class="i">📄</span><span class="n">새 조직 가</span><span class="k">12.11</span></div>
+    <div class="row"><span class="i">📄</span><span class="n">E 조직</span><span class="k">09.14</span></div>
+    <div class="gh"><span class="cv">›</span>보관한 조직<span class="c">2곳</span></div>
+  </div>
+  <div class="phone">
+    <div class="cap">② '지역 묶음' 머리 ⋯ → 이 구분에 새 조직</div>
+    <div class="bar"><span class="t">조직 기록</span><span class="crumb">· 14</span><span class="sp"></span><button class="tbtn">+ 새 조직</button><span class="dots">⋯</span></div>
+    <div class="gh"><span class="cv">›</span>가상 본부<span class="c">3곳</span><span class="dots">⋯</span></div>
+    <div class="gh"><span class="cv">⌄</span>지역 묶음<span class="c">2곳</span><span class="dots">⋯</span></div>
+    <div class="newrow"><span class="i">📄</span><input value="F 조직" aria-label="새 조직 이름"><button class="tbtn">만들기</button></div>
+    <div class="row"><span class="i">📄</span><span class="n">B 노조</span><span class="k">12.10</span></div>
+    <div class="row"><span class="i">📄</span><span class="n">D 조직</span><span class="k">10.31</span></div>
+    <div class="gh"><span class="cv">›</span>협의회<span class="c">5곳</span><span class="dots">⋯</span></div>
+    <div class="gh"><span class="cv">⌄</span>미정<span class="c">2곳</span></div>
+    <div class="row"><span class="i">📄</span><span class="n">새 조직 가</span><span class="k">12.11</span></div>
+    <div class="toast">조직을 만들었어요 · 지역 묶음<b>되돌리기</b></div>
+  </div>
+  <div class="phone">
+    <div class="cap">③ 노트 ⋯ [구분 바꾸기…] · 끌어 놓기</div>
+    <div class="bar"><span class="t">조직 기록</span><span class="crumb">· 14</span><span class="sp"></span><button class="tbtn">+ 새 조직</button><span class="dots">⋯</span></div>
+    <div class="gh drop"><span class="cv">⌄</span>가상 본부<span class="c">3곳</span><span class="dots">⋯</span></div>
+    <div class="row"><span class="i">📄</span><span class="n">A 조직</span><span class="k">12.09</span></div>
+    <div class="row"><span class="i">📄</span><span class="n">가상지부</span><span class="k">12.05</span></div>
+    <div class="row"><span class="i">📄</span><span class="n">C 조직</span><span class="k">11.20</span></div>
+    <div class="gh"><span class="cv">⌄</span>미정<span class="c">2곳</span></div>
+    <div class="row sel"><span class="i">📄</span><span class="n">새 조직 가</span><span class="k">12.11</span><span class="dots">⋯</span></div>
+    <div class="menu"><div>열기</div><div class="sep"></div><div class="on">구분 바꾸기…</div><div>폴더로 옮기기…</div><div class="sep"></div><div>휴지통</div></div>
+    <p class="note-s" style="margin:4px 10px">끌어서 '가상 본부' 머리에 놓아도 같다(머리가 칠해짐). 조직 기록 폴더 밖으로는 놓을 표시가 켜지지 않는다.</p>
+  </div>
+</div>
+
+<h2>C. 묶어 보기 모양 비교 — #4081 사업 보고 종류 묶음과 같은 부품</h2>
+<div class="cmp">
+  <div class="opt rec mini"><h3>가. 묶음 머리 줄 <span class="r">추천</span></h3>
+    <div class="gh"><span class="cv">⌄</span>가상 본부<span class="c">3곳</span><span class="dots">⋯</span></div>
+    <div class="row"><span class="i">📄</span><span class="n">A 조직</span><span class="k">12.09</span></div>
+    <div class="row"><span class="i">📄</span><span class="n">가상지부</span><span class="k">12.05</span></div>
+    <div class="gh"><span class="cv">›</span>협의회<span class="c">5곳</span><span class="dots">⋯</span></div>
+    <p>조직 탭 머리·NTK1 시안과 같은 모양. 접기·개수·⋯·끌어 놓을 자리가 머리에 다 있음.</p></div>
+  <div class="opt mini"><h3>나. 얇은 구분선 + 이름</h3>
+    <div class="gl">가상 본부</div>
+    <div class="row"><span class="i">📄</span><span class="n">A 조직</span><span class="k">12.09</span></div>
+    <div class="row"><span class="i">📄</span><span class="n">가상지부</span><span class="k">12.05</span></div>
+    <div class="gl">협의회</div>
+    <p>가장 촘촘하지만 접힘·개수·⋯ 자리가 없고 폰에서 누를 곳이 작음.</p></div>
+  <div class="opt mini"><h3>다. 하위 폴더처럼</h3>
+    <div class="row"><span class="i">📁</span><span class="n">가상 본부</span><span class="k">3</span></div>
+    <div class="row" style="--d:1"><span class="i">📄</span><span class="n">A 조직</span><span class="k">12.09</span></div>
+    <div class="row" style="--d:1"><span class="i">📄</span><span class="n">가상지부</span><span class="k">12.05</span></div>
+    <div class="row"><span class="i">📁</span><span class="n">협의회</span><span class="k">5</span></div>
+    <p>진짜 폴더와 구별이 안 됨(색·공유·잠금을 기대), 나무가 한 단 깊어짐.</p></div>
+</div>
+
+<!-- ============ D ============ -->
+<h2>D. 사업 보고 틀 <small>· 폰 412</small></h2>
+<p class="note-s">어디서나 / → 사업 보고 틀. 날짜·회의 이름(●)만 필수. 영역·차수·종류는 놓인 자리와 서버가 정해 회색으로 보이기만. 틀 아래 글 = 결과. 사업 보고 폴더(영역 폴더·묶음 노트 아래 포함)로 옮기는 순간 등록.</p>
+<div class="wrap">
+  <div class="phone">
+    <div class="cap">① 폴더 밖 노트에 틀을 넣고 씀 — 아직 등록 전</div>
+    <div class="bar"><span class="crumb">회의 정리 ›</span><span class="t">운영회의 메모</span><span class="sp"></span><span class="dots">⋯</span></div>
+    <div class="body">
+      <div class="form">
+        <div class="fh"><span class="chip unreg">사업 보고 틀</span>사업 보고 폴더로 옮기면 등록돼요</div>
+        <div class="fg">
+          <div class="fc"><span class="l req">날짜</span><span class="v">12.11 (목)</span></div>
+          <div class="fc"><span class="l req">회의 이름</span><span class="v">정기 운영회의</span></div>
+          <div class="fc"><span class="l">영역</span><span class="v auto">놓인 폴더</span></div>
+          <div class="fc"><span class="l">차수</span><span class="v auto">자동</span></div>
+          <div class="fc"><span class="l">종류</span><span class="v auto">자동</span></div>
+          <div class="fc"><span class="l">장소</span><span class="v empty">비워도 돼요</span></div>
+          <div class="fc" style="grid-column:1/3"><span class="l">참석</span><span class="v">A 조직 2명, 가상지부 1명</span></div>
+        </div>
+      </div>
+      <div>상반기 일정 확정. 다음 회의 전까지 안건 정리.</div>
+      <div class="hint" style="margin-top:4px">(틀 아래 글 = 결과)</div>
+    </div>
+  </div>
+  <div class="phone">
+    <div class="cap">② 노트 ⋯ [폴더로 옮기기] → 사업 보고 › 가상 사업</div>
+    <div class="bar"><span class="t">가상 사업</span><span class="crumb">· 사업 보고</span><span class="sp"></span><button class="tbtn">+ 새 노트</button><span class="dots">⋯</span></div>
+    <div class="gh"><span class="cv">⌄</span>정기 회의<span class="c">2</span></div>
+    <div class="row"><span class="i">›</span><span class="n">정기 운영회의</span><span class="k">3회 · 12.11</span></div>
+    <div class="row sel" style="--d:1"><span class="i">📄</span><span class="n">261211_제3차_정기 운영회의</span><span class="k">12.11</span></div>
+    <div class="row" style="--d:1"><span class="i">📄</span><span class="n">261127_제2차_정기 운영회의</span><span class="k">11.27</span></div>
+    <div class="row"><span class="i">›</span><span class="n">가상 협의 모임</span><span class="k">2회 · 12.03</span></div>
+    <div class="gh"><span class="cv">⌄</span>교섭·협의<span class="c">1</span></div>
+    <div class="row"><span class="i">📄</span><span class="n">261204_B 노조 면담</span><span class="k">12.04</span></div>
+    <div class="toast">사업 보고로 등록했어요 · 제3차 · 가상 사업<b>되돌리기</b></div>
+  </div>
+  <div class="phone">
+    <div class="cap">③ 등록 뒤 노트 — 틀은 '등록됨 ✓'</div>
+    <div class="bar"><span class="crumb">가상 사업 › 정기 운영회의 ›</span><span class="t">261211_제3차</span><span class="sp"></span><span class="dots">⋯</span></div>
+    <div class="body">
+      <div class="form">
+        <div class="fh"><span class="chip reg">사업 보고</span>등록됨</div>
+        <div class="fg">
+          <div class="fc"><span class="l req">날짜</span><span class="v">12.11 (목)</span></div>
+          <div class="fc"><span class="l req">회의 이름</span><span class="v">정기 운영회의</span></div>
+          <div class="fc"><span class="l">영역</span><span class="v auto">가상 사업</span></div>
+          <div class="fc"><span class="l">차수</span><span class="v">3</span></div>
+          <div class="fc"><span class="l">종류</span><span class="v auto">정기 회의 · 자동</span></div>
+          <div class="fc"><span class="l">장소</span><span class="v empty">—</span></div>
+          <div class="fc" style="grid-column:1/3"><span class="l">참석</span><span class="v">A 조직 2명, 가상지부 1명</span></div>
+        </div>
+      </div>
+      <div>상반기 일정 확정. 다음 회의 전까지 안건 정리.</div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap" style="margin-top:12px">
+  <div class="phone">
+    <div class="cap">④ 필수 칸이 빈 채로 넣으면 — 옮겨지기만, 등록은 채울 때</div>
+    <div class="bar"><span class="crumb">가상 사업 ›</span><span class="t">제목 없는 노트</span><span class="sp"></span><span class="dots">⋯</span></div>
+    <div class="body">
+      <div class="form">
+        <div class="fh"><span class="chip unreg">사업 보고 틀</span>사업 보고 폴더 안 · 등록 전</div>
+        <div class="fg">
+          <div class="fc"><span class="l req">날짜</span><span class="v">12.11 (목)</span></div>
+          <div class="fc miss"><span class="l req">회의 이름</span><span class="v empty">입력</span></div>
+        </div>
+        <div class="warn">날짜·회의 이름을 채우면 등록돼요</div>
+      </div>
+    </div>
+  </div>
+  <div class="phone">
+    <div class="cap">⑤ 밖으로 옮기면(추천 가) — 보고만 휴지통, 노트 그대로</div>
+    <div class="bar"><span class="crumb">회의 정리 ›</span><span class="t">261211_제3차_정기 운영회의</span><span class="sp"></span><span class="dots">⋯</span></div>
+    <div class="body">
+      <div class="form">
+        <div class="fh"><span class="chip unreg">사업 보고 틀</span>사업 보고 폴더로 옮기면 등록돼요</div>
+        <div class="fg">
+          <div class="fc"><span class="l req">날짜</span><span class="v">12.11 (목)</span></div>
+          <div class="fc"><span class="l req">회의 이름</span><span class="v">정기 운영회의</span></div>
+        </div>
+      </div>
+      <div>상반기 일정 확정. 다음 회의 전까지 안건 정리.</div>
+    </div>
+    <div class="toast">사업 보고에서 뺐어요 · 보고는 휴지통<b>되돌리기</b></div>
+  </div>
+  <div class="phone">
+    <div class="cap">⑥ 묶음 노트 안 [+ 새 노트] = 같은 틀, 다음 차수</div>
+    <div class="bar"><span class="crumb">사업 보고 › 가상 사업 ›</span><span class="t">정기 운영회의</span><span class="sp"></span><span class="dots">⋯</span></div>
+    <div class="body">
+      <div class="blank">눌러서 쓰기</div>
+      <div class="subl">
+        <div class="hd">하위 노트 3<button class="tbtn">+ 새 노트</button></div>
+        <div class="row" style="padding-left:2px"><span class="i">📄</span><span class="n">261211_제3차_정기 운영회의</span><span class="k">12.11</span></div>
+        <div class="row" style="padding-left:2px"><span class="i">📄</span><span class="n">261127_제2차_정기 운영회의</span><span class="k">11.27</span></div>
+        <div class="row" style="padding-left:2px"><span class="i">📄</span><span class="n">261113_제1차_정기 운영회의</span><span class="k">11.13</span></div>
+      </div>
+      <div class="hint" style="margin-top:6px">[+ 새 노트] → 틀: 회의 이름 '정기 운영회의' · 날짜 오늘 · 차수 4. 처음 저장할 때 등록, 빈 채로 닫으면 안 생김.</div>
+    </div>
+  </div>
+</div>
+
+<h2>D. 밖으로 옮기기 비교</h2>
+<div class="cmp">
+  <div class="opt rec"><h3>가. 보고만 휴지통 + [되돌리기] <span class="r">추천</span></h3><p>노트·글은 그대로(보통 노트, 틀은 '등록 전'). 다시 넣으면 다시 등록. 주간보고·한글 파일에서는 빠짐.</p></div>
+  <div class="opt"><h3>나. 막기</h3><p>보고 노트는 밖으로 못 옮김, ⋯ [사업 보고에서 빼기]만. 넣기는 되는데 빼기는 안 되는 비대칭.</p></div>
+  <div class="opt"><h3>다. 보고는 남기고 노트만 분리</h3><p>보고 행과 노트가 따로 놀아 원본이 둘이 됨('원본은 노트 하나' 결정과 어긋남).</p></div>
+</div>
+
+<!-- ============ PC ============ -->
+<h2>PC 1280 — 나무 · 목록 · 편집기 <small>(가로로 밀어 보기)</small></h2>
+<div class="pcbox"><div class="pc">
+  <div class="side">
+    <div class="bar"><span class="t">노트</span></div>
+    <div class="row"><span class="i">›</span><span class="n">회의 정리</span><span class="k">6</span></div>
+    <div class="row"><span class="i">⌄</span><span class="n">조직 기록</span><span class="k">14</span></div>
+    <div class="gh" style="--d:1"><span class="cv">⌄</span>가상 본부<span class="c">3</span></div>
+    <div class="row" style="--d:2"><span class="i">📄</span><span class="n">A 조직</span></div>
+    <div class="row" style="--d:2"><span class="i">📄</span><span class="n">가상지부</span></div>
+    <div class="row" style="--d:2"><span class="i">📄</span><span class="n">C 조직</span></div>
+    <div class="gh" style="--d:1"><span class="cv">›</span>지역 묶음<span class="c">2</span></div>
+    <div class="gh" style="--d:1"><span class="cv">›</span>협의회<span class="c">5</span></div>
+    <div class="gh" style="--d:1"><span class="cv">›</span>미정<span class="c">2</span></div>
+    <div class="row"><span class="i">⌄</span><span class="n">사업 보고</span><span class="k">38</span></div>
+    <div class="row sel" style="--d:1"><span class="i">›</span><span class="n">가상 사업</span><span class="k">12</span></div>
+    <div class="row" style="--d:1"><span class="i">›</span><span class="n">가상 교육 사업</span><span class="k">7</span></div>
+  </div>
+  <div class="list">
+    <div class="bar"><span class="t">가상 사업</span><span class="crumb">· 12</span><span class="sp"></span><button class="tbtn">+ 새 노트</button><span class="dots">⋯</span></div>
+    <div class="gh"><span class="cv">⌄</span>정기 회의<span class="c">2</span></div>
+    <div class="row"><span class="i">›</span><span class="n">정기 운영회의</span><span class="k">3회 · 12.11</span></div>
+    <div class="row"><span class="i">›</span><span class="n">가상 협의 모임</span><span class="k">2회 · 12.03</span></div>
+    <div class="gh"><span class="cv">⌄</span>산하조직<span class="c">3</span></div>
+    <div class="row"><span class="i">📄</span><span class="n">261208_가상지부 간담회</span><span class="k">12.08</span></div>
+    <div class="row"><span class="i">📄</span><span class="n">261120_B 노조 총회</span><span class="k">11.20</span></div>
+    <div class="row"><span class="i">📄</span><span class="n">261030_가상지부 교육</span><span class="k">10.30</span></div>
+    <div class="gh"><span class="cv">⌄</span>교섭·협의<span class="c">1</span></div>
+    <div class="row"><span class="i">📄</span><span class="n">261204_B 노조 면담</span><span class="k">12.04</span></div>
+    <div class="gh"><span class="cv">›</span>기타<span class="c">4</span></div>
+  </div>
+  <div class="ed">
+    <div class="bar"><span class="crumb">회의 정리 ›</span><span class="t">운영회의 메모</span><span class="sp"></span><span class="dots">⋯</span></div>
+    <div class="body">
+      <div>/사업</div>
+      <div class="slash"><div class="g">넣기</div><div class="it">구분선<span>---</span></div><div class="it">표</div><div class="it">하위 노트</div><div class="it">날짜 줄</div><div class="it on">사업 보고 틀</div></div>
+      <div class="form">
+        <div class="fh"><span class="chip unreg">사업 보고 틀</span>사업 보고 폴더로 옮기면 등록돼요 — 왼쪽 나무의 영역 폴더로 끌어 놓아도 돼요</div>
+        <div class="fg">
+          <div class="fc"><span class="l req">날짜</span><span class="v">12.11 (목)</span></div>
+          <div class="fc"><span class="l req">회의 이름</span><span class="v">정기 운영회의</span></div>
+          <div class="fc"><span class="l">영역</span><span class="v auto">놓인 폴더</span></div>
+          <div class="fc"><span class="l">차수</span><span class="v auto">자동</span></div>
+          <div class="fc"><span class="l">종류</span><span class="v auto">자동</span></div>
+          <div class="fc"><span class="l">장소</span><span class="v empty">비워도 돼요</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></div>
+<p class="note-s" style="margin-top:10px">글자 크기·줄 높이는 지금 노트 목록·편집기 기준값(--ds-*)을 쓴다. 이 시안의 px는 그림용이다.</p>
+</body></html>

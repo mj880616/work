@@ -40,6 +40,12 @@ export async function applyWordOp(rt, item, op) {
   if (op.op === 'rename') return one(await rt.api(`${byId(op.id)}&select=${COLS}`, {method: 'PATCH', prefer: 'return=representation', body: {word: op.word, updated_at: now}}));
   if (op.op === 'hide') { await rt.api(byId(op.id), {method: 'PATCH', prefer: 'return=minimal', body: {hidden_at: now, updated_at: now}}); return null; }
   if (op.op === 'delete') { await rt.api(byId(op.id), {method: 'DELETE', prefer: 'return=minimal'}); return null; }
+  // PHO3 ②: 고친 짝 기록(DB 20261211081000 app_photo_word_learn, 작업공간 주인만). 짝 기록은 덤이라 실패해도(적용 전 등) 고치기를 되돌리지 않는다.
+  if (op.op === 'learn') {
+    try { await rt.api('/rest/v1/rpc/app_photo_word_learn', {method: 'POST', body: {p_workspace: ws, p_from: op.from, p_to: op.to}, singleFlight: false}); }
+    catch { /* 짝 기록 못 함 — 찾는 말 고치기는 이미 저장됨 */ }
+    return null;
+  }
   return null;
 }
 
@@ -88,4 +94,54 @@ export async function readCommonWords(rt, items) {
     hits.get(k).on.add(`${r.source}|${r.item_key}`);
   }
   return [...hits.values()].filter(h => h.on.size === targets.length).map(h => h.word);
+}
+
+// ---- PHO3 ③: 가까운 사진 추천(계산은 photo-words-model.mjs nearbyOf·suggestWords) ----
+// 가까운 사진들의 내 말(숨김 아닌 것) 줄. 출처별로 열쇠를 묶어 몇 번만 읽는다(내 작업공간만 — RLS가 다시 본다).
+export async function readNearWords(rt, items) {
+  const ws = workspace(rt), bySource = new Map(), seen = new Set();
+  for (const it of items) {
+    const t = wordTarget(it);
+    if (!t || seen.has(`${t.source}|${t.key}`)) continue;
+    seen.add(`${t.source}|${t.key}`);
+    bySource.set(t.source, [...(bySource.get(t.source) || []), t.key]);
+  }
+  const rows = [];
+  for (const [source, keys] of bySource) {
+    for (let i = 0; i < keys.length; i += KEYS_STEP) {
+      const part = await rt.api(`${TABLE}?workspace_id=eq.${enc(ws)}&source=eq.${source}&item_key=in.${enc(inList(keys.slice(i, i + KEYS_STEP)))}&origin=eq.me&hidden_at=is.null&select=source,item_key,word,origin,hidden_at&limit=2000`);
+      if (Array.isArray(part)) rows.push(...part);
+    }
+  }
+  return rows;
+}
+// PHO5 ⑤: 이 사진과 생김새가 닮은 사진 줄(DB 20261211230000 app_photo_alikes, 주인만 — 폰 앱이 적음). 이 사진이 어느 쪽에 있든 읽는다.
+// 표가 아직 없거나(적용 전) 못 읽으면 빈 목록(가까운 사진 추천만). 열쇠 고르기는 photo-words-model.mjs alikeTargets.
+const ALIKES = '/rest/v1/app_photo_alikes';
+const pgValue = v => `"${String(v).replace(/["\\]/g, c => `\\${c}`)}"`;
+export async function readAlikes(rt, item) {
+  const t = wordTarget(item);
+  if (!t) return [];
+  const k = pgValue(t.key);
+  const or = `(and(source.eq.${t.source},item_key.eq.${k}),and(other_source.eq.${t.source},other_key.eq.${k}))`;
+  try {
+    const rows = await rt.api(`${ALIKES}?workspace_id=eq.${enc(workspace(rt))}&or=${enc(or)}&select=source,item_key,other_source,other_key,score&order=score.desc&limit=40`);
+    return Array.isArray(rows) ? rows : [];
+  } catch { return []; }
+}
+// 이 사진에서 거절(✕)한 추천 말(DB 20261211082000 app_photo_word_skips, 주인만). 표가 아직 없으면(적용 전) 빈 목록.
+const SKIPS = '/rest/v1/app_photo_word_skips';
+export async function readWordSkips(rt, item) {
+  const t = wordTarget(item);
+  if (!t) return [];
+  try {
+    const rows = await rt.api(`${SKIPS}?workspace_id=eq.${enc(workspace(rt))}&source=eq.${t.source}&item_key=eq.${enc(t.key)}&select=word&limit=200`);
+    return Array.isArray(rows) ? rows.map(r => r.word).filter(w => typeof w === 'string') : [];
+  } catch { return []; }
+}
+export async function addWordSkip(rt, item, word) {
+  const t = wordTarget(item), w = String(word ?? '').trim().toLowerCase();
+  if (!t || !w) return;
+  await rt.api(`${SKIPS}?on_conflict=workspace_id,source,item_key,word`, {method: 'POST', prefer: 'resolution=ignore-duplicates,return=minimal',
+    body: {workspace_id: workspace(rt), source: t.source, item_key: t.key, word: w}});
 }

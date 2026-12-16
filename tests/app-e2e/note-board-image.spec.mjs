@@ -132,7 +132,8 @@ test('PC: 위치 정보가 든 JPEG를 끌어 놓기 → 정보 지우고 사진
   const card = photoCards(page);
   await card.locator('.nb-open').focus();
   await expect(card).toHaveClass(/nb-sel/);
-  await expect(card.locator('[data-nb-resize]:visible')).toHaveCount(8);
+  // B22(요청 3673 ②): 사진 카드는 네 모서리 손잡이만(옆 손잡이 없음 — 비율 유지).
+  await expect(card.locator('[data-nb-resize]:visible')).toHaveCount(4);
   const se = await center(card.locator('[data-nb-resize="se"]'));
   await drag(page, se, { x: se.x + 60, y: se.y + 45 }, 6);
   await expect.poll(() => placeOf(rows, id)?.w).toBeGreaterThan(260);

@@ -56,7 +56,7 @@ for (const [width, height] of WIDTHS) {
 
     // C5 폰 하단바: 하단바에 칸이 없는 화면(조직·사업 — NAV-파일안브리핑부터 브리핑 룸은 하단바 [파일] 칸 화면, 공유 페이지 메뉴는 NOTE-게시 ③에서 없앰)에서는 아무 칸도 칠하지 않는다.
     if (width <= 760) {
-      await go(page, 'team');
+      await page.evaluate(() => window.KPTURouter.go('profile')); await expect(page.locator('#profileView')).toBeVisible(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바라 칸이 없는 화면은 [메뉴] 창 계정 줄 화면(내 프로필)
       out.tabCurrent = await page.locator('.mobile-tabs button[aria-current="page"]').count();
       expect(out.tabCurrent).toBe(0);
     }
@@ -65,15 +65,14 @@ for (const [width, height] of WIDTHS) {
     if (width <= 760) {
       await page.locator('#mobileMenuTab').click();
       await expect(page.locator('#mobileMenu')).toBeVisible();
+      // MENU-폰막대: 창에는 메뉴 줄이 없고 계정 줄만(줄마다 그은 선 없음).
       const m = await page.evaluate(() => {
-        const btns = [...document.querySelectorAll('#mobileMenu .mobile-menu-panel nav button')].filter(b => b.getClientRects().length);
-        const lines = btns.filter(b => parseFloat(getComputedStyle(b).borderTopWidth) > 0).length;
-        const nav = document.querySelector('#mobileMenu .mobile-menu-panel nav').getBoundingClientRect(), acc = document.querySelector('#mobileAccountGroup');
-        return {lines, accountAbove: acc.getBoundingClientRect().bottom <= nav.top + 1};
+        const btns = [...document.querySelectorAll('#mobileMenu #mobileAccountGroup .account-action')].filter(b => b.getClientRects().length);
+        return {lines: btns.filter(b => parseFloat(getComputedStyle(b).borderTopWidth) > 0).length, nav: document.querySelectorAll('#mobileMenu nav').length};
       });
-      out.menuRowLines = m.lines; out.menuAccountAbove = m.accountAbove;
-      expect(m.lines, '메뉴 줄마다 그은 선').toBe(0);
-      expect(m.accountAbove, '계정은 메뉴 줄 위').toBe(true);
+      out.menuRowLines = m.lines;
+      expect(m.lines, '줄마다 그은 선').toBe(0);
+      expect(m.nav, '메뉴 줄 묶음 없음').toBe(0);
       await page.screenshot({path: `${DIR}/c-menu-${width}.png`});
       await page.keyboard.press('Escape');
     }

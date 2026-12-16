@@ -131,7 +131,9 @@ export function createChoiceSheet({id,titleId,historyKey,canOpen,choices,render,
   sheet.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();void close();return;}if(e.key!=='Tab')return;e.stopPropagation();const buttons=[...sheet.querySelectorAll('button,input')].filter(el=>el.getClientRects().length),i=buttons.indexOf(document.activeElement);if(e.shiftKey&&i===0){e.preventDefault();buttons.at(-1).focus();}else if(!e.shiftKey&&i===buttons.length-1){e.preventDefault();buttons[0].focus();}});
   // A wide↔phone switch while open moves the sheet between the two forms.
   window.matchMedia(WIDE_QUERY).addEventListener?.('change',place);window.matchMedia(SPLIT_QUERY).addEventListener?.('change',place);
-  window.addEventListener('popstate',e=>{if(active&&e.state?.[historyKey]!==active.id)void close(true);});
+  // 뒤로가기로 이 창의 기록 칸을 떠났을 때만 닫는다. 앞 겹(줄 메뉴 등)이 닫히며 부른 뒤로가기의 알림이 이 창을 연 뒤에 늦게 도착하면
+  // 지금 기록 칸은 이 창의 칸이므로 닫지 않는다(공용 줄 메뉴 anchored-menu.js와 같은 규칙, STAB-흔들림 3654 — MU2-2 [보낼 곳…]에서 드러남).
+  window.addEventListener('popstate',e=>{if(active&&e.state?.[historyKey]!==active.id&&history.state?.[historyKey]!==active.id)void close(true);});
   // closed(): settles once a close under way has given focus back (at once when none is).
   return {open,close,dismiss,render:paint,sync,closed:()=>closing||Promise.resolve()};
 }

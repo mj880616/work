@@ -6,6 +6,7 @@ import { appOrigin } from './helpers/test-origin.mjs';
 import { test, expect } from '@playwright/test';
 import {serveBuiltShell} from './helpers/built-shell.mjs';
 import { openSignedIn } from './helpers/session-login.mjs';
+import {openSettings} from './helpers/shell-navigation.mjs';
 
 const origin=appOrigin;
 const SHOTS=process.env.S62_29_SHOTS?'docs/design/screens/s62-29/':'test-results/';
@@ -55,21 +56,17 @@ async function boot(page,{operator=false,view='calendar',notices=[]}={}){
   return calls;
 }
 const phoneLike=width=>width<=760;
-async function openAccount(page,width){
-  await page.locator('#appView>.app-topline [data-account-open]:visible,#mobileMenuTab:visible').click();
-  const panel=page.locator(phoneLike(width)?'#mobileMenu':'#sidebarAccountPanel');
-  await expect(panel).toBeVisible();
-  return panel;
-}
+// UIU3(요청 3638 ① B): 이 줄은 계정 메뉴가 아니라 설정 화면(?view=settings) 줄이다(PC 오른쪽 위 [⚙ 설정], 폰 [메뉴] 창 '설정').
+const openAccount=page=>openSettings(page);
 
-for(const width of [412,880,1280])test(`운영자: 계정 메뉴 가입자 현황 → 숫자 한 줄·칸 셋 (${width}px)`,async({page})=>{
+for(const width of [412,880,1280])test(`운영자: 설정 › 가입자 현황 → 숫자 한 줄·칸 셋 (${width}px)`,async({page})=>{
   test.setTimeout(60000);
   await page.setViewportSize({width,height:860});
   const calls=await boot(page,{operator:true});
   const panel=await openAccount(page,width);
   const entry=panel.locator('[data-signups-open]');
   await expect(entry).toBeVisible();
-  await expect(entry).toHaveText('가입자 현황');
+  await expect(entry.locator('.sl-label')).toHaveText('가입자 현황');
   await entry.click();
   await expect(page).toHaveURL(/view=signups/);
   const view=page.locator('#signupsView');

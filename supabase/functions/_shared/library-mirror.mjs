@@ -8,7 +8,12 @@
 //   지금 '자료실' 나무(자료실 폴더와 짝 폴더들) 안에 있는 파일만 옮긴다. 회의자료·바구니처럼 다른 곳에 있는 파일은 건드리지 않는다.
 //   S71-05: 단, 드라이브에서 사람이 옮긴 자료(자료실 열 때 따라가기 drive-auto가 자료실을 고칠 것)는 덮지 않는다 — 판정은 followTarget 한 곳.
 //   앱이 옮긴 지 FOLLOW_QUIET_MS 안(앱이 이김)·폴더 밖·맨 위·짝 없는 곳·옮긴 시각 모름은 지금처럼 앱 자리로 민다. 숫자 drive_wins.
-// - 휴지통에 간 앱 폴더(화면에서 안 보이는 폴더)와 그 안 자료는 드라이브에서 그대로 둔다(되살리면 다시 맞춘다). 드라이브의 폴더·파일은 절대 지우지 않는다.
+// - LIBX2(요청 #4000, 사용자 원칙 12/10 "드라이브 폴더 = DB = 화면, 셋이 늘 같아야"): 앱에서 휴지통에 간 폴더의 짝 드라이브 폴더도 드라이브 휴지통으로
+//   보낸다(안의 내 파일도 드라이브가 함께 휴지통으로). 영구 삭제는 하지 않는다 — 드라이브 휴지통은 되돌릴 수 있고, 앱에서 되살리면 짝 폴더를
+//   드라이브 휴지통에서 꺼낸다(새로 만들지 않음). 보내기 전에, 그 폴더 안에 있지만 앱에서는 보이는 자리(다른 폴더·폴더 밖)의 자료 파일을 먼저 제자리로
+//   옮기고, 못 옮긴 것(남의 파일 등)이 남아 있으면 그 폴더는 이번에 보내지 않는다(keep). 휴지통 폴더 목록은 서버 함수(db.trashedFolders, 주인만·id만).
+// - LIBX2: 한 작업공간의 맞추기는 한 번에 하나(서버 잠금 db.lock — 겹쳐 돌면 같은 이름 새 폴더가 두 번 생겼다). 잠금을 못 잡으면 잠깐 기다렸다
+//   다시 잡고, 그래도 못 잡으면 아무것도 하지 않고 busy·more로 돌려준다(화면이 이어서 다시 부름).
 // - S70-76 LIB-드라이브늘같게(명진 11/24·11/26 "자료실은 그냥 드라이브를 항상 반영하는걸로"): 갈래는 'auto' 하나다. 화면은 자료를 옮기거나
 //   폴더를 만들거나 이름을 바꾸거나 옮길 때마다 그 자리에서 부르고(app/drive-follow.mjs), 자료실에 들어올 때도 한 번 부른다.
 //   [드라이브 폴더 맞추기]('align')·[드라이브와 맞는지 보기]는 일회용이 되어 지웠다(AGENTS.md 4절). 맞춤 표시(appProperties won_mirror=1)가
@@ -175,9 +180,36 @@ export function topDown(folders) {
  *  drive.createFolder(name, parent, appProperties?) — S69-52 새 짝 폴더에 처음부터 표식.
  *  now() → ms(시간 한도), clock() → ms(S71-05 옮긴 시각과 견주는 실제 시각)
  */
-export async function mirrorLibrary({ libraryId, db, drive, now = Date.now, clock = Date.now, budgetMs = MIRROR_BUDGET_MS }) {
+export const LOCK_TRIES = 15;
+export const LOCK_WAIT_MS = 1000;
+const pause = ms => new Promise(r => setTimeout(r, ms));
+/**
+ * LIBX2: 작업공간 하나의 맞추기는 한 번에 하나. db.lock?() → {take():Promise<true|false|null>, drop():Promise} (서버 잠금, 시간이 지나면 저절로 풀림).
+ * take: true 잡음 · false 다른 맞추기가 도는 중 · null 잠금 함수가 아직 없음(DB 적용 전 — 지금까지처럼 잠금 없이 돈다).
+ * 잠금이 없으면(부르는 쪽이 안 넣으면) 그대로 돈다. 못 잡으면 tries번 기다렸다 다시 잡고, 그래도 못 잡으면 busy.
+ */
+export async function mirrorLibrary(args) {
+  const { libraryId, db, sleep = pause, lockTries = LOCK_TRIES, lockWaitMs = LOCK_WAIT_MS } = args;
+  const lock = typeof db?.lock === 'function' && typeof libraryId === 'string' && DRIVE_ID.test(libraryId) ? db.lock() : null;
+  if (!lock) return mirrorOnce(args);
+  let held = false;
+  for (let i = 0; i < Math.max(1, lockTries); i++) {
+    let got;
+    try { got = await lock.take(); } catch { got = false; }
+    if (got === null) return mirrorOnce(args); // 서버 잠금 함수가 아직 없음(DB 적용 전) — 지금까지처럼 잠금 없이
+    held = got === true;
+    if (held) break;
+    if (i + 1 < lockTries) await sleep(lockWaitMs);
+  }
+  if (!held) return { ...emptyOut(), busy: true, more: true, stage: 'lock' };
+  try { return await mirrorOnce(args); }
+  finally { try { await lock.drop(); } catch { /* 시간이 지나면 저절로 풀림 */ } }
+}
+const emptyOut = () => ({ ok: true, state: 'not_aligned', folders_made: 0, folders_fixed: 0, files_moved: 0, cant: 0, pending: 0, left: 0, more: false, stopped: false, stage: null, app_renamed: 0, app_moved: 0, conflicts: 0, stamped: 0, drive_wins: 0, not_owned: 0, folders_trashed: 0, folders_restored: 0, trash_kept: 0 });
+
+async function mirrorOnce({ libraryId, db, drive, now = Date.now, clock = Date.now, budgetMs = MIRROR_BUDGET_MS }) {
   const started = now();
-  const out = { ok: true, state: 'not_aligned', folders_made: 0, folders_fixed: 0, files_moved: 0, cant: 0, pending: 0, left: 0, more: false, stopped: false, stage: null, app_renamed: 0, app_moved: 0, conflicts: 0, stamped: 0, drive_wins: 0, not_owned: 0 };
+  const out = emptyOut();
   if (typeof libraryId !== 'string' || !DRIVE_ID.test(libraryId)) return { ...out, state: 'none' };
   let lib;
   try { lib = await drive.get(libraryId); } catch (e) { return { ...out, ok: false, code: 'drive_unavailable', stage: 'library', pending: 1 }; }
@@ -230,7 +262,12 @@ export async function mirrorLibrary({ libraryId, db, drive, now = Date.now, cloc
         let id = isDriveId(f.drive_folder_id) ? f.drive_folder_id : null;
         let meta = id ? childrenOf(parent).find(c => c.id === id) || null : null;
         if (id && !meta) meta = await drive.get(id); // 다른 곳으로 옮겨졌거나 지워짐
-        if (meta && (meta.trashed === true || (meta.mimeType && meta.mimeType !== FOLDER_MIME))) meta = null;
+        if (meta && meta.mimeType && meta.mimeType !== FOLDER_MIME) meta = null;
+        // LIBX2: 앱에서 되살린 폴더 — 짝 드라이브 폴더를 드라이브 휴지통에서 꺼낸다(새로 만들지 않음, 안의 파일도 함께 돌아온다).
+        if (meta && meta.trashed === true) {
+          try { await drive.patch(id, { trashed: false }); meta = { ...meta, trashed: false }; out.folders_restored++; kids.delete(id); }
+          catch (e) { if (cantFail(e)) meta = null; else throw e; }
+        }
         if (!meta) {
           const reuse = childrenOf(parent).find(c => c.mimeType === FOLDER_MIME && c.name === f.name && !used.has(c.id));
           const made = reuse ? reuse.id : await drive.createFolder(f.name, parent, { [SYNC_NAME]: nameSig(f.name), [SYNC_PARENT]: parent });
@@ -277,14 +314,21 @@ export async function mirrorLibrary({ libraryId, db, drive, now = Date.now, cloc
   if (!out.stopped && !out.more) {
     const visible = new Set(folders.map(f => f.id));
     const managed = [libraryId, ...pair.values()];
-    try { await listMany(managed); } catch (e) { failed(e, 'list'); }
+    // LIBX2: 휴지통 폴더의 짝 드라이브 폴더(아직 드라이브 휴지통이 아닌 것도 목록에는 나온다). 안에 든 '보이는 자료' 파일을 먼저 제자리로.
+    let gone = [];
+    if (typeof db.trashedFolders === 'function') {
+      try { gone = [...new Set((await db.trashedFolders()).map(f => f?.drive_folder_id).filter(d => isDriveId(d) && d !== libraryId && !used.has(d)))]; }
+      catch (e) { failed(e, 'trash'); gone = null; }
+    }
+    try { await listMany([...managed, ...(gone || [])]); } catch (e) { failed(e, 'list'); }
     if (!out.stopped) {
       const where = new Map(), parentsOf = new Map(), notOwned = new Set();
-      for (const folderId of managed) for (const c of childrenOf(folderId)) if (c.mimeType !== FOLDER_MIME) { where.set(c.id, folderId); parentsOf.set(c.id, Array.isArray(c.parents) && c.parents.length ? c.parents : [folderId]); if (c.ownedByMe === false) notOwned.add(c.id); }
+      for (const folderId of [...managed, ...(gone || [])]) for (const c of childrenOf(folderId)) if (c.mimeType !== FOLDER_MIME) { where.set(c.id, folderId); parentsOf.set(c.id, Array.isArray(c.parents) && c.parents.length ? c.parents : [folderId]); if (c.ownedByMe === false) notOwned.add(c.id); }
       const itemOf = new Map((await db.items()).map(i => [i.document_id, i]));
       const followNow = clock(); // 옮긴 시각과 견주는 실제 시각(now는 시간 한도용 — 시험이 작은 수로 돌림)
       const todo = [];
-      for (const doc of await db.documents()) {
+      const docs = await db.documents();
+      for (const doc of docs) {
         const file = doc.file_id, cur = where.get(file);
         if (!file || !cur) continue; // 자료실 나무 밖 파일(회의자료·바구니 등)은 그대로
         const item = itemOf.get(doc.id) || null, folderId = item?.folder_id || null;
@@ -305,6 +349,23 @@ export async function mirrorLibrary({ libraryId, db, drive, now = Date.now, cloc
         if (late()) { out.more = true; break; }
         try { await drive.patch(file, { addParents: target, removeParents: cur }); out.files_moved++; out.left--; where.set(file, target); }
         catch (e) { if (cantFail(e)) { out.cant++; out.left--; } else failed(e, 'files'); }
+      }
+      // LIBX2: 휴지통 폴더의 짝을 드라이브 휴지통으로. 보이는 자료 파일이 아직 남은 폴더(옮기기 실패·남의 파일)는 이번에 보내지 않는다(keep).
+      if (gone && !out.more && !out.stopped) {
+        const liveDocs = new Set(), inTree = new Set();
+        for (const list of kids.values()) for (const c of list) inTree.add(c.id);
+        for (const doc of docs) {
+          const it = itemOf.get(doc.id) || null;
+          if (doc.file_id && (!it?.folder_id || visible.has(it.folder_id))) liveDocs.add(doc.file_id);
+        }
+        for (const d of gone) {
+          if (late()) { out.more = true; break; }
+          // 자료실 나무 목록(드라이브 휴지통 제외)에 보이는 것만 — 이미 드라이브 휴지통이거나(위 폴더째 포함) 나무 밖이면 그대로(부를 때마다 따로 묻지 않음).
+          if (!kids.has(d) || !inTree.has(d)) continue;
+          if (childrenOf(d).some(c => c.mimeType !== FOLDER_MIME && where.get(c.id) === d && liveDocs.has(c.id))) { out.trash_kept++; continue; }
+          try { await drive.patch(d, { trashed: true }); out.folders_trashed++; for (const c of childrenOf(d)) inTree.delete(c.id); }
+          catch (e) { if (!cantFail(e)) failed(e, 'trash'); }
+        }
       }
     }
   }

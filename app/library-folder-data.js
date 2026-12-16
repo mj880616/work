@@ -4,10 +4,21 @@
 const BASE = 'id,project_id,parent_id,name,sort_order,created_at';
 const enc = encodeURIComponent;
 const columnMissing = error => /(^|\D)400(\D|$)|42703|color/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`);
+// FOLDSORT2: item_sort('정한 순서' 표시, migration 20261215010000)도 같은 읽기에. 적용 전 서버는 400 → item_sort 없이(줄에 칸이 없으면 화면은 하위 폴더만 이름 순 정리).
+const orderMissing = error => /(^|\D)400(\D|$)|42703|item_sort|sort_order/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`);
 export async function readLibraryFolders(api, workspaceId) {
   const path = select => `/rest/v1/app_library_folders?workspace_id=eq.${enc(workspaceId)}&select=${select}&order=sort_order.asc,created_at.asc`;
+  try { return await api(path(BASE + ',color,item_sort')); }
+  catch (error) { if (!orderMissing(error)) throw error; }
   try { return await api(path(BASE + ',color')); }
   catch (error) { if (!columnMissing(error)) throw error; return api(path(BASE)); }
+}
+// FOLDSORT2 [이름 순으로 정리]: 폴더 하나의 '정한 순서' 표시(manual)와 그 폴더 안 파일 순서 값(sort_order, null = 값 없음)을 서버 함수 하나로 함께 쓴다
+// (app_library_folder_order — 내 작업공간 폴더만, 지금 그 폴더에 든 연결 줄만 바뀜). 노트 순서는 노트 행 metadata.order(노트 화면과 같은 칸)로 따로.
+export async function setFolderItemOrder(api, id, manual, items) {
+  const result = await api('/rest/v1/rpc/app_library_folder_order', {method: 'POST', body: {p_id: id, p_manual: !!manual, p_items: (items || []).map(x => ({document_id: x.document_id, sort_order: x.sort_order ?? null}))}, singleFlight: false});
+  if (!result || result.ok !== true) throw new Error('순서를 저장하지 못했어요.');
+  return result;
 }
 export async function setLibraryFolderColor(api, id, color) {
   if (color !== null && !(Number.isInteger(color) && color >= 1 && color <= 8)) throw new Error('폴더 색을 확인하지 못했어요.');
@@ -25,8 +36,12 @@ export async function createLibraryFolder(api, {workspace, project_id = null, pa
 export const LIB_ITEM_PAGE = 1000;
 export async function readLibraryFolderItems(api, workspaceId, {page = LIB_ITEM_PAGE, max = 200000} = {}) {
   const out = [];
+  let order = true;
   for (let from = 0; from < max; from += page) {
-    const rows = await api(`/rest/v1/app_library_folder_items?workspace_id=eq.${enc(workspaceId)}&select=document_id,folder_id&order=document_id.asc&limit=${page}&offset=${from}`);
+    // FOLDSORT2: 파일 순서 값(sort_order, migration 20261215010000)도 함께. 적용 전 서버(400)는 칸 없이 처음부터 다시 읽는다.
+    let rows;
+    try { rows = await api(`/rest/v1/app_library_folder_items?workspace_id=eq.${enc(workspaceId)}&select=${order ? 'document_id,folder_id,sort_order' : 'document_id,folder_id'}&order=document_id.asc&limit=${page}&offset=${from}`); }
+    catch (error) { if (!order || !orderMissing(error)) throw error; order = false; out.length = 0; from = -page; continue; }
     const list = Array.isArray(rows) ? rows : [];
     out.push(...list);
     if (list.length < page) break;

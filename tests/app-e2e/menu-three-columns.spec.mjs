@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {openHome, OPERATOR_MENU_FEATURES} from './helpers/home-entry.mjs';
-import {accountButton} from './helpers/shell-navigation.mjs';
+import {accountButton,clickSettingsRow} from './helpers/shell-navigation.mjs';
 // MENU-세칸(2026-10-30 요청): 메뉴 편집 창은 세 칸(폰 하단바 / 위 메뉴 / 아래 붙는 메뉴)이고, 어떤 메뉴든 칸 사이를 끌어 옮긴다.
 // S71-32: 하단바·위 메뉴는 목록 하나('여기까지 폰 하단바' 줄로 나뉨), 아래 칸·숨긴 메뉴는 작은 머리 글자로 이어진다.
 // 아래 붙는 메뉴 칸은 PC 왼쪽 맨 아래 묶음과 폰 [메뉴] 창 맨 아래(선 아래)를 함께 정한다. 저장은 서버(view_prefs.menu_layout, 흉내 낸 서버)뿐.
@@ -8,15 +8,13 @@ const modal=page=>page.locator('#menuEditModal');
 const list=(page,name)=>modal(page).locator(`[data-reorder-list="${name}"]`);
 const ids=(page,name)=>list(page,name).locator('[data-reorder-id]').evaluateAll(rows=>rows.map(row=>row.dataset.reorderId));
 async function openEdit(page,width){
-  await accountButton(page).click();
-  const panel=page.locator(width<=760?'#mobileMenu':'#sidebarAccountPanel');
-  await expect(panel).toBeVisible();
-  await panel.locator('[data-menu-edit-open]').click();
+  await clickSettingsRow(page,'[data-menu-edit-open]'); // UIU3(요청 3638 ① B): 메뉴 수정은 설정 화면 줄
   await expect(modal(page)).toBeVisible();
 }
-// 폰 [메뉴] 창 안 순서(선은 LINE)와 PC 왼쪽 메뉴의 위 줄·맨 아래 묶음. 화면 폭과 관계없이 둘 다 같은 저장값으로 그려진다.
-const sheetOrder=page=>page.evaluate(()=>[...document.querySelector('#mobileMenu nav[aria-label="더 보기"]').children]
-  .map(el=>el.matches('[data-menu-tail-line]')?'LINE':el.dataset.menuId||el.dataset.view||el.dataset.basketKindNav||''));
+// 폰 하단바 순서(MENU-폰막대, 요청 4123번: 숨긴 메뉴 뺀 모든 메뉴, [메뉴] 창에는 메뉴 줄 없음)와 PC 왼쪽 메뉴의 위 줄·맨 아래 묶음.
+// 화면 폭과 관계없이 둘 다 같은 저장값으로 그려진다. 하단바에서는 아래 칸도 끝에 이어진다(선 없음).
+const sheetOrder=page=>page.evaluate(()=>[...document.querySelectorAll('#appView .mobile-tabs > button:not(#mobileMenuTab)')]
+  .map(el=>el.dataset.menuId||el.dataset.view||el.dataset.basketKindNav||'').filter(id=>!['home','note','calendar','files','photos'].includes(id)));
 const pcSide=page=>page.evaluate(()=>{
   const nav=document.querySelector('#appNav'),spacer=nav.querySelector('.sidebar-spacer');
   const below=id=>!!(spacer.compareDocumentPosition(nav.querySelector(`.nav-btn[data-menu-id="${id}"],.nav-btn[data-view="${id}"]`))&Node.DOCUMENT_POSITION_FOLLOWING);
@@ -33,10 +31,10 @@ for(const width of [1440,884,412]){
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     // MULTI-하단바기본노트: 저장값 없는 새 계정으로 연다(처음대로가 새 기본 구성으로 돌아가는지까지 본다).
     const {prefs}=await openHome(page,{features:OPERATOR_MENU_FEATURES,menuLayout:null});
-    // 처음 모양: 폰 [메뉴] 창에 선이 없다(아래 칸이 비었다).
+    // 처음 모양: 폰 하단바 끝이 읽기·조직·사업(기본 하단바 칸 다음).
     expect(await sheetOrder(page)).toEqual(['read','team']);
     await openEdit(page,width);
-    await expect(modal(page).locator('.me-bar-line')).toContainText('여기까지 폰 하단바');await expect(modal(page).locator('.me-one > .me-sub')).toHaveText([/^아래 붙는 메뉴/,/^숨긴 메뉴/]);
+    await expect(modal(page).locator('.me-bar-line')).toContainText('폰 하단바 · 숨긴 메뉴 빼고 모두') /* MENU-폰막대 */;await expect(modal(page).locator('.me-one > .me-sub')).toHaveText([/^아래 붙는 메뉴/,/^숨긴 메뉴/]);
     expect(await ids(page,'tail')).toEqual([]);
     await expect(modal(page).locator('[data-menu-edit-preview]')).toHaveCount(0); // S71-32: PC 왼쪽 메뉴 미리보기 상자 없음(같은 순서라 겹쳤다)
 
@@ -64,7 +62,7 @@ for(const width of [1440,884,412]){
     await expect(modal(page)).toBeHidden();
 
     const check=async()=>{
-      await expect.poll(()=>sheetOrder(page)).toEqual(['team','LINE','read']);
+      await expect.poll(()=>sheetOrder(page)).toEqual(['team','read']);
       await expect.poll(()=>pcSide(page)).toEqual({moved:true,team:false,feed:['read'],first:'read'});
     };
     await check();

@@ -1,0 +1,98 @@
+// MEALPASTE(요청 #4483·#4323): 붙여 넣은 영양 표 읽기(app/repeat-meal-paste.mjs) 단위 시험. 지어낸 메뉴·값만.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseMealPaste, pasteNumber, pasteTotalDiff, userValues} from '../app/repeat-meal-paste.mjs';
+
+const TAB = [
+  '메뉴\t섭취 분량\t칼로리 (kcal)\t탄수화물 (g)\t단백질 (g)\t지방 (g)',
+  '가상 잡곡밥\t1/2개 (약 105g)\t~152\t~33.3\t~3.0\t~0.9',
+  '가상 김치찌개\t약 85~90%\t~480\t~15.8\t~28.0\t~33.3',
+  '가상 나물\t1접시\t~190\t~20\t~6.2\t~9.8',
+  '합계\t\t~822\t~69.1\t~37.2\t~44.0',
+].join('\n');
+const MD = [
+  '사진 속 식사를 보고 대략 계산해 봤어요.',
+  '',
+  '| 메뉴 | 섭취 분량 | 칼로리 (kcal) | 탄수화물 (g) | 단백질 (g) | 지방 (g) |',
+  '|---|---|---|---|---|---|',
+  '| 가상 잡곡밥 | 1/2개 (약 105g) | ~152 | ~33.3 | ~3.0 | ~0.9 |',
+  '| 가상 김치찌개 | 약 85~90% | ~480 | ~15.8 | ~28.0 | ~33.3 |',
+  '| 가상 나물 | 1접시 | ~190 | ~20 | ~6.2 | ~9.8 |',
+  '| **합계** |  | ~822 | ~69.1 | ~37.2 | ~44.0 |',
+  '',
+  '참고로 국물을 남기면 열량이 줄어요.',
+].join('\n');
+const WANT = [
+  {name: '가상 잡곡밥', amount: '1/2개 (약 105g)', kcal: 152, carb_g: 33.3, protein_g: 3, fat_g: 0.9},
+  {name: '가상 김치찌개', amount: '약 85~90%', kcal: 480, carb_g: 15.8, protein_g: 28, fat_g: 33.3},
+  {name: '가상 나물', amount: '1접시', kcal: 190, carb_g: 20, protein_g: 6.2, fat_g: 9.8},
+];
+
+test('① 탭 표: 머리줄로 칸을 찾고 ~·약을 떼고 숫자만, 합계 줄은 줄로 넣지 않고 따로', () => {
+  const r = parseMealPaste(TAB);
+  assert.deepEqual(r.rows.map(x => x.item), WANT);
+  assert.ok(r.rows.every(x => !x.bad));
+  assert.deepEqual(r.total, {kcal: 822, carb_g: 69.1, protein_g: 37.2, fat_g: 44});
+  assert.equal(r.over, 0);
+});
+
+test('② 설명 글 + 마크다운 표: 표 앞뒤 글은 버리고, 구분 줄(|---|)은 건너뛰고, 굵은 합계(**합계**)도 합계로', () => {
+  const r = parseMealPaste(MD);
+  assert.deepEqual(r.rows.map(x => x.item), WANT);
+  assert.deepEqual(r.total, {kcal: 822, carb_g: 69.1, protein_g: 37.2, fat_g: 44});
+  assert.deepEqual(parseMealPaste(MD), r, '같은 입력 → 같은 결과');
+});
+
+test('머리줄 변형: 열량·kcal 괄호 없음·칸 순서 바뀜·양 칸 없음도 머리줄 이름으로 칸을 찾는다', () => {
+  const r = parseMealPaste(['| 지방(g) | 음식 | 열량 | 단백질 | 탄수화물 |', '|:--|:--:|--:|---|---|', '| 2 | 가상 떡 | 1,234 | 4.5 | 50 |'].join('\n'));
+  assert.deepEqual(r.rows[0].item, {name: '가상 떡', kcal: 1234, carb_g: 50, protein_g: 4.5, fat_g: 2});
+  const t = parseMealPaste('품목\t칼로리\t탄수화물\t단백질\t지방\t포화지방\n가상 빵\t300 kcal\t40g\t8g\t12g\t5g');
+  assert.deepEqual(t.rows[0].item, {name: '가상 빵', kcal: 300, carb_g: 40, protein_g: 8, fat_g: 12}, '포화지방 칸은 지방으로 고르지 않는다');
+});
+
+test('범위는 가운데 값, 숫자 읽기 규칙', () => {
+  assert.equal(pasteNumber('480~520'), 500);
+  assert.equal(pasteNumber('약 480-520kcal'), 500);
+  assert.equal(pasteNumber('~1,050'), 1050);
+  assert.equal(pasteNumber('≈ 20.5 g'), 20.5);
+  assert.equal(pasteNumber(''), null);
+  assert.equal(pasteNumber('-'), null);
+  assert.ok(Number.isNaN(pasteNumber('많음')));
+  const r = parseMealPaste('| 메뉴 | 칼로리 | 탄수화물 | 단백질 | 지방 |\n|---|---|---|---|---|\n| 가상 면 | 480~520 | 60~70 | 10 | 5~6 |');
+  assert.deepEqual(r.rows[0].item, {name: '가상 면', kcal: 500, carb_g: 65, protein_g: 10, fat_g: 5.5});
+});
+
+test('못 읽는 줄: 읽은 숫자만 채우고 그 줄만 bad 표시, 다른 줄은 그대로', () => {
+  const r = parseMealPaste(['| 메뉴 | 칼로리 | 탄수화물 | 단백질 | 지방 |', '|---|---|---|---|---|', '| 가상 죽 | 많음 | 30 | 5 | 2 |', '| 가상 과일 | 80 |  | 1 | 0 |', '| 가상 차 | 5 | 1 | 0 | 0 |'].join('\n'));
+  assert.deepEqual(r.rows.map(x => x.bad), [true, true, false]);
+  assert.deepEqual(r.rows[0].item, {name: '가상 죽', kcal: 0, carb_g: 30, protein_g: 5, fat_g: 2});
+  assert.deepEqual(r.rows[1].item, {name: '가상 과일', kcal: 80, carb_g: 0, protein_g: 1, fat_g: 0});
+  assert.equal(parseMealPaste('| 메뉴 | 칼로리 |\n|---|---|\n| 가상 술 | 99999 |').rows[0].bad, true, '범위 밖 숫자도 못 읽은 줄');
+});
+
+test('표가 아니면 null(지금처럼 글로 들어감)', () => {
+  assert.equal(parseMealPaste('가상 볶음밥'), null);
+  assert.equal(parseMealPaste('점심에 가상 국수 먹음\n맛있었다'), null);
+  assert.equal(parseMealPaste('a\tb\tc\n1\t2\t3'), null, '머리줄에 메뉴·숫자 칸이 없으면 표가 아님');
+  assert.equal(parseMealPaste('| 메뉴 | 칼로리 |\n|---|---|'), null, '줄이 없으면 표가 아님');
+  assert.equal(parseMealPaste(''), null);
+});
+
+test('15줄 넘으면 앞 15줄만, 넘친 수를 알려 준다', () => {
+  const body = Array.from({length: 17}, (_, i) => `가상 음식${i}\t${i + 1}`).join('\n');
+  const r = parseMealPaste(`메뉴\t칼로리\n${body}`);
+  assert.equal(r.rows.length, 15);
+  assert.equal(r.over, 2);
+});
+
+test('합계 비교: 붙여 넣은 합계와 10% 넘게 다른 칸만', () => {
+  assert.deepEqual(pasteTotalDiff(WANT, {kcal: 822, carb_g: 69.1, protein_g: 37.2, fat_g: 44}), []);
+  assert.deepEqual(pasteTotalDiff(WANT, {kcal: 1000, carb_g: 69.1, protein_g: 0, fat_g: 44}), [{key: 'kcal', pasted: 1000, sum: 822}]);
+  assert.deepEqual(pasteTotalDiff(WANT, null), []);
+});
+
+test('사람이 준 값인 칸: 참고 표 코드 없이 숫자가 있는 칸만(이름·양을 바꿔도 추정으로 덮지 않음)', () => {
+  assert.equal(userValues(WANT[0]), true);
+  assert.equal(userValues({name: '가', kcal: 0, carb_g: 0, protein_g: 0, fat_g: 0}), false, '숫자가 없으면 추측해서 채움');
+  assert.equal(userValues({name: '가', kcal: 540, ref: 'D001'}), false, '참고 표 줄은 이름을 바꾸면 다시 찾음');
+});

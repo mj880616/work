@@ -77,7 +77,7 @@
 | `app/share-pages-model.mjs` `SHARE_ORIGIN` | work | 바꾸지 않음(질문 Q3) |
 | `app/web1-board.js` `WORK_ORIGIN` | work | ④에서 화면째 정리 |
 | `basket-pc/src/BasketDrop/AppPaths.cs` | desk | C1(다음 판, 그 전에도 넘김으로 동작) |
-| `android-app/…/MainActivity.java`, `windows-app/MainForm.cs` | github.io | 바꾸지 않음(github.io 주소는 계속 됨). 새 주소로 옮길지는 뒤에 따로 |
+| `android-app/…/MainActivity.java`, `windows-app/MainForm.cs`(지움(12/11, 공개 저장소 청소)) | github.io | 바꾸지 않음(github.io 주소는 계속 됨). 새 주소로 옮길지는 뒤에 따로 |
 | `AGENTS.md` 1절 폰 진단 | desk | C1 |
 | Google 연결(드라이브·일정·할 일) 돌아올 주소 | Supabase 함수 주소(`…/functions/v1/public-policy-drive/callback`) | **Google 화면은 바꿀 것 없음**(돌아올 주소가 우리 주소가 아님). 마지막에 돌아갈 화면만 D1에서 바뀜 |
 | 원드라이브 돌아올 주소 | 비밀값 `ONEDRIVE_REDIRECT_URI` + Azure 등록, 둘 다 desk | E4·D3·C1 |
@@ -190,7 +190,7 @@ D1 PR은 이 표를 다시 `grep`(`bokdoong.com`, `github.io`)으로 전수 확�
 | `app/` 전체 | Web2 |
 | `share/`, 루트 `favicon.svg` | 공유 페이지(바깥에 보낸 공유 링크). 주소 `work.bokdoong.com/work/share/` 그대로 — Web2와 다른 주소라 공유 페이지 화면이 Web2 로그인 정보에 닿지 않음 |
 | `supabase/`(migrations·functions), `cloudflare/`, `scripts/` 중 Web2·공유·빌드용, `tests/` 중 Web2용, `docs/` | 운영·기록 |
-| `android-app/`, `windows-app/`, `basket-pc/` | Web2 앱 |
+| `android-app/`, `windows-app/`(지움(12/11, 공개 저장소 청소)), `basket-pc/` | Web2 앱 |
 | `about/`(웹2 소개·개인정보 처리방침·이용 약관·로고) | 구글 로그인 동의 화면 브랜딩(홈페이지·처리방침 주소)이 가리키는 공개 페이지(AUTH-구글화면이름). 주소 `work.bokdoong.com/work/about/`를 바꾸거나 지우면 구글 브랜드 인증이 풀릴 수 있으므로, 옮길 때는 콘솔 값을 먼저 바꾼다 |
 | DB의 Web1 표·`app_public_post` 등 | **데이터는 지우지 않음**(DB 변경 없음). 정리는 뒤에 따로 결정 |
 | `analysis/` | Web1 화면이 아니라 자료 분석 기록 — 보존 추천(질문 Q8) |

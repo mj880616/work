@@ -30,3 +30,12 @@ test('옮길 곳 목록에 경로 중간 폴더도 들어간다', () => {
   const ids = phonePickRows([{id:'Pictures/A/B/'}]).map(r => r.id);
   assert.deepEqual(ids, ['DCIM/', 'Pictures/', 'Pictures/A/', 'Pictures/A/B/']);
 });
+// PHOTO-폴더장수합계(요청 4223번): 폴더 줄 장수 = 그 폴더 + 하위 폴더 전체(묶음 줄도 합계, 0으로 보이지 않게).
+test('줄마다 total = 그 폴더 + 하위 합계(묶음 포함), 옛 앱 id는 그 폴더 장수 그대로', () => {
+  const t = phoneFolderTree([{id:'Pictures/A/B/', name:'B', count:3}, {id:'Pictures/A/', name:'A', count:4}, {id:'Pictures/A/B/C/', name:'C', count:2}, {id:'DCIM/Camera/', name:'Camera', count:9}]);
+  const total = id => t.folders.find(f => f.id === id).total;
+  assert.equal(total('Pictures/'), 9); assert.equal(total('Pictures/A/'), 9); assert.equal(total('Pictures/A/B/'), 5); assert.equal(total('Pictures/A/B/C/'), 2);
+  assert.equal(total('DCIM/'), 9); assert.equal(total('DCIM/Camera/'), 9);
+  const old = phoneFolderTree([{id:'Camera', name:'Camera', count:2}, {id:'Camera2', name:'Camera2', count:5}, {id:'X', name:'X'}]);
+  assert.deepEqual(old.folders.map(f => f.total), [2, 5, null]);
+});

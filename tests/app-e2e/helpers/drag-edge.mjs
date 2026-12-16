@@ -17,6 +17,19 @@ const boxState = (page, box) => (box || page.locator(':root')).evaluate((el, who
 }, !box);
 // 끝에 닿았나(1px 여유).
 const atEnd = (s, dir) => dir === 'down' ? s.pos >= s.max - 1 : s.pos <= 0;
+// 놓을 곳 줄 자리와 화면 스크롤이 화면 그림 SETTLE_FRAMES장 연속 그대로인가(칸·화면이 굴러가는 동안, 따라오는 칸이 자리·높이를 다시 잡는 동안은 매 장 바뀐다 —
+// 칸 안 스크롤·칸 자리 변화는 모두 줄 자리로 드러난다). 끝내 멈추지 않으면 false.
+const SETTLE_FRAMES = 5, SETTLE_MAX_FRAMES = 1200;
+const settled = to => to.evaluate((el, { need, cap }) => new Promise(done => {
+  const s = document.scrollingElement;
+  let last = '', same = 0, n = 0;
+  const step = () => {
+    const r = el.getBoundingClientRect(), k = [r.top, r.bottom, r.left, s.scrollTop].join();
+    same = k === last ? same + 1 : 0; last = k;
+    if (same >= need) done(true); else if (++n > cap) done(false); else requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}), { need: SETTLE_FRAMES, cap: SETTLE_MAX_FRAMES });
 
 export async function dragPastEdge(page, { mode, from, to, box = null, dir = 'down', dy = 0, hold = 650, timeout = 10000 }) {
   // 잡을 줄은 칸 가운데로(폰 아래에 떠 있는 막대에 가리지 않게).
@@ -46,7 +59,12 @@ export async function dragPastEdge(page, { mode, from, to, box = null, dir = 'do
   }
   // 3) 손을 멈춘 채 칸이 끝까지 구른다.
   await expect.poll(async () => atEnd(await boxState(page, box), dir), { timeout, message: '끝에 대고 있으면 칸이 저절로 굴러 끝에 닿는다' }).toBe(true);
-  // 4) 이제 보이는 놓을 곳으로(칸은 끝이라 더 구르지 않는다).
+  // 3-2) 칸이 끝에 닿아도 다 멈춘 것이 아니다: 손이 아직 바깥 칸(화면)의 가장자리 안이면 바깥 칸이 이어서 구르고(app/drag-edge-scroll.js — 안 칸이 끝이면 바깥 칸으로),
+  //   화면에 붙어 따라오는 칸(PC 노트 폴더 나무 .kptu-follow-pane)은 그동안 자리·높이를 다시 잡는다(app/follow-pane.js). 그래서 칸이 끝에 닿은 순간 잰 놓을 곳 자리는
+  //   뒤에 한 줄쯤 밀릴 수 있었다(STAB-D3: 나무 위끝 82→56px·높이 680→732px·칸 끝 1009→957로 줄이 25px 내려감 → 맨 아래 폴더 대신 바로 위 폴더에 놓임).
+  //   놓을 곳·칸·화면의 자리가 화면 그림 여러 장(SETTLE_FRAMES) 동안 그대로일 때까지 기다린 뒤 잰다(시간이 아니라 화면 상태 기준, 늦은 기기에서도 같다).
+  expect(await settled(to), '칸이 끝에 닿은 뒤 놓을 곳 자리가 멈춘다').toBe(true);
+  // 4) 이제 보이는 놓을 곳으로(칸·화면이 끝이라 더 구르지 않는다).
   const end = await boxState(page, box), b = await center(to);
   expect(b.top >= end.top - 1 && b.bottom <= end.bottom + 1, '놓을 곳이 칸 안에 보인다').toBe(true);
   const p = { x: Math.round(b.x), y: Math.round(b.y + dy) };

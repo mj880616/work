@@ -107,7 +107,7 @@ test('PC 1280: [통화]·[텔레그램 소식]은 왼쪽 메뉴·계정 메뉴�
  await page.keyboard.press('Escape');
  // 하단 탭은 늘지 않는다.
  await page.setViewportSize({width:390,height:860});
- await expect(page.locator('.mobile-tabs > button')).toHaveText(['홈','노트','일정','조직·사업','메뉴']); // NAV-잊지말기메뉴뺌: 저장값의 하단바 잊지 말기 자리에는 다른 기본 칸(노트)이 선다; // NAV-조직사업합침: 저장된 두 칸은 한 칸으로
+ await expect(page.locator('.mobile-tabs > button')).toHaveText(['홈','노트','일정','조직·사업','파일','사진','읽기','메뉴']); // MENU-폰막대: 하단바는 숨긴 메뉴 뺀 모든 메뉴(통화·텔레그램은 없음); // NAV-잊지말기메뉴뺌: 저장값의 하단바 잊지 말기 자리에는 다른 기본 칸(노트)이 선다; // NAV-조직사업합침: 저장된 두 칸은 한 칸으로
  expect(f.errors).toEqual([]);
 });
 
@@ -191,36 +191,27 @@ for(const width of [390,1280])test(`통화 ${width}: 날짜별 목록 → 상세
  expect(f.errors).toEqual([]);
 });
 
-// CALL-원장재료 L-3: 지우기 뒤 "원장에 들어간 기록 N개는 남아요 · [원장에서도 틀림으로]" → 그 통화만 근거인 기록만 수정 요청 retire.
-test('통화 1280: 삭제한 통화에서 원장에 들어간 기록 안내와 [원장에서도 틀림으로](그 통화만 근거인 기록만)',async({page})=>{
- const f=await fixture(page,{width:1280});
- const S1='80000000-0000-4000-8000-000000000001',R1='81000000-0000-4000-8000-000000000001',R2='81000000-0000-4000-8000-000000000002',R3='81000000-0000-4000-8000-000000000003',S2='80000000-0000-4000-8000-000000000002';
- const reads=[],fixes=[];
- await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_ledger_sources',r=>{reads.push(decodeURIComponent(new URL(r.request().url()).searchParams.get('location')||'').replace(/^eq\./,''));return r.fulfill({json:[{id:S1}]});});
- await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_ledger_record_sources',r=>{
-  const q=new URL(r.request().url()).searchParams;
-  if(q.get('source_id'))return r.fulfill({json:[{record_id:R1,source_id:S1},{record_id:R2,source_id:S1},{record_id:R3,source_id:S1}]});
-  return r.fulfill({json:[{record_id:R1,source_id:S1},{record_id:R2,source_id:S1},{record_id:R2,source_id:S2},{record_id:R3,source_id:S1}]});
- });
- await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_ledger_records',r=>r.fulfill({json:[
-  {id:R1,ledger_id:'COM-0951',validity:'needs_check'},{id:R2,ledger_id:'EVT-0952',validity:'current'},{id:R3,ledger_id:'DEC-0953',validity:'retired'}]}));
- await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/rpc/app_apply_ledger_fix',r=>{fixes.push(r.request().postDataJSON());return r.fulfill({json:{fix_request_id:'82000000-0000-4000-8000-000000000001',applied:1}});});
- await openMenu(page,1280,'통화');
- await page.locator(`#callsView [data-cf-row="${C1}"]`).click();
- await page.locator('#cfDetail [data-cf-more]').click();
- await page.locator('#cfMenu').getByRole('button',{name:/^삭제/}).click();
+// 2026-12-12 사용자 결정("굳이 알려줄 필요 없어"): 통화를 지울 때 "이 통화에서 원장에 들어간 기록은 남아요" 안내와
+// [원장에서도 틀림으로]를 없앴다. 지우기 동작과 원장 기록 보존은 그대로이고, 지울 때 원장 표를 읽거나 고치지 않는다.
+for(const width of [1280,412])test(`통화 ${width}: 삭제할 때 원장 안내·원장 읽기 없음, 상태 줄은 삭제 안내와 되돌리기만`,async({page})=>{
+ const f=await fixture(page,{width});
+ const ledgerCalls=[];
+ await page.route(u=>u.origin===SB&&(/^\/rest\/v1\/app_ledger_/.test(u.pathname)||u.pathname==='/rest/v1/rpc/app_apply_ledger_fix'),r=>{ledgerCalls.push(new URL(r.request().url()).pathname);return r.fulfill({json:[]});});
+ await openMenu(page,width,'통화');
+ await tap(page,page.locator(`#callsView [data-cf-row="${C1}"]`),width);
+ await tap(page,page.locator('#cfDetail [data-cf-more]'),width);
+ await tap(page,page.locator('#cfMenu').getByRole('button',{name:/^삭제/}),width);
  const status=page.locator('#callsView [data-cf-status]');
  await expect(status).toContainText('목록에서 삭제했어요');
- await expect(status).toContainText('원장에 들어간 기록 2개는 남아요');
- expect(reads).toEqual([`web2:call:${C1}`]);
- await status.locator('[data-cf-ledger-retire]').click();
- await expect.poll(()=>fixes.length).toBe(1);
- expect(fixes[0].p_dry_run).toBe(false);
- expect(fixes[0].p_request.received_from).toBe('user');
- expect(fixes[0].p_request.items.map(i=>[i.target,i.do])).toEqual([['COM-0951','retire']]);
- await expect(status).toContainText('원장에서 1개를 틀린 기록으로 표시했어요');
- await expect(status).toContainText('다른 근거가 있는 1개는 그대로 뒀어요');
- await expect(status.locator('[data-cf-ledger-retire]')).toHaveCount(0);
+ await expect.poll(()=>f.writes.filter(w=>w.id===C1&&w.body.hidden_at).length).toBe(1);
+ await expect(status).not.toContainText('원장');
+ await expect(page.locator('#callsView [data-cf-ledger-retire]')).toHaveCount(0);
+ await expect(status.locator('[data-cf-undo]')).toHaveCount(1);
+ expect(ledgerCalls).toEqual([]);
+ // 상태 줄은 한 줄(안내 글 + 되돌리기)뿐이다: 빈 자리·덧붙은 줄이 남지 않는다.
+ const box=await status.evaluate(el=>({h:el.getBoundingClientRect().height,lh:parseFloat(getComputedStyle(el).lineHeight)||0,text:el.textContent.trim()}));
+ expect(box.text).toMatch(/^목록에서 삭제했어요\. 원본은 Drive에 있어요\.\s*되돌리기$/);
+ if(box.lh)expect(box.h).toBeLessThan(box.lh*2+12);
  expect(f.errors).toEqual([]);
 });
 

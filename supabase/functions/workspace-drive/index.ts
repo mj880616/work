@@ -90,8 +90,8 @@ function mirrorDrive(token:string){
     list:async(parents:string[])=>{const ok=parents.filter(p=>/^[A-Za-z0-9_-]{10,200}$/.test(p));if(!ok.length)return [];const out:any[]=[];let page='';for(let i=0;i<20;i++){const q=new URLSearchParams({q:`(${ok.map(p=>`'${p}' in parents`).join(' or ')}) and trashed=false`,fields:'nextPageToken,files(id,name,mimeType,parents,appProperties,ownedByMe)',pageSize:'1000',supportsAllDrives:'true',includeItemsFromAllDrives:'true'});if(page)q.set('pageToken',page);const d=await call(`${GD}?${q}`);for(const f of Array.isArray(d.files)?d.files:[])out.push(f);page=d.nextPageToken||'';if(!page)break}return out},
     // S69-52: 새 짝 폴더에 처음부터 '마지막으로 맞춘 모양' 표식(appProperties)을 붙인다.
     createFolder:async(name:string,parent:string,appProperties?:Record<string,string|null>)=>{const body:Record<string,unknown>={name,mimeType:'application/vnd.google-apps.folder',parents:[parent]};if(appProperties)body.appProperties=appProperties;const d=await call(`${GD}?fields=id&supportsAllDrives=true`,{method:'POST',body:JSON.stringify(body)});if(typeof d.id!=='string')throw new DriveFail(0);return d.id},
-    // S69-52: 표식 칸 null = 그 칸 지우기(드라이브 규칙). S70-76: 휴지통 보내기(되돌리기용)는 지웠다 — 드라이브 파일·폴더는 지우지 않는다.
-    patch:async(id:string,p:{name?:string,addParents?:string,removeParents?:string,appProperties?:Record<string,string|null>,})=>{const q=new URLSearchParams({fields:'id',supportsAllDrives:'true'});if(p.addParents)q.set('addParents',p.addParents);if(p.removeParents)q.set('removeParents',p.removeParents);const body:Record<string,unknown>={};if(p.name)body.name=p.name;if(p.appProperties)body.appProperties=p.appProperties;await call(`${GD}/${encodeURIComponent(id)}?${q}`,{method:'PATCH',body:JSON.stringify(body)})},
+    // S69-52: 표식 칸 null = 그 칸 지우기(드라이브 규칙). LIBX2: trashed = 드라이브 휴지통 보내기·꺼내기(앱 자료실 폴더 휴지통과 같게, 영구 삭제는 없음).
+    patch:async(id:string,p:{name?:string,addParents?:string,removeParents?:string,appProperties?:Record<string,string|null>,trashed?:boolean})=>{const q=new URLSearchParams({fields:'id',supportsAllDrives:'true'});if(p.addParents)q.set('addParents',p.addParents);if(p.removeParents)q.set('removeParents',p.removeParents);const body:Record<string,unknown>={};if(p.name)body.name=p.name;if(typeof p.trashed==='boolean')body.trashed=p.trashed;if(p.appProperties)body.appProperties=p.appProperties;await call(`${GD}/${encodeURIComponent(id)}?${q}`,{method:'PATCH',body:JSON.stringify(body)})},
   };
 }
 // 앱 표 읽기·쓰기 — 모두 로그인한 본인 토큰(owner RLS·칸 권한·나무 검사·휴지통 트리거 그대로). service_role은 쓰지 않는다.
@@ -109,6 +109,10 @@ function libraryDb(auth:string,own:string){
     documents:()=>restPages(auth,`app_documents?${w}&file_id=not.is.null&select=id,file_id&order=id.asc`),
     setDrive:(id:string,drive:string|null,expect:string|null)=>userRest(auth,'rpc/app_library_folder_set_drive',{method:'POST',body:JSON.stringify({p_id:id,p_drive:drive,p_expect:expect})}),
     renameFolder:async(id:string,name:string)=>changed(await userRest(auth,`${one(id)}&select=id`,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({name})})),
+    // LIBX2: 휴지통 폴더의 짝 드라이브 id(주인만·id만, 서버 함수). 함수가 아직 없으면(DB 적용 전) 빈 목록 — 지금까지처럼 그대로 둔다.
+    trashedFolders:async()=>{try{const r=await userRest(auth,'rpc/app_library_trashed_drive_folders',{method:'POST',body:JSON.stringify({p_workspace:own})});return Array.isArray(r)?r:[]}catch(e){if((e as any)?.status===404)return [];throw e}},
+    // LIBX2: 작업공간 하나의 맞추기는 한 번에 하나(서버 잠금, 120초 지나면 저절로 풀림). 함수가 아직 없으면 take()=null(잠금 없이).
+    lock:()=>{const holder=crypto.randomUUID();const call=(release:boolean)=>userRest(auth,'rpc/app_library_mirror_lock',{method:'POST',body:JSON.stringify({p_workspace:own,p_holder:holder,p_release:release})});return {take:async()=>{try{return (await call(false))===true}catch(e){if((e as any)?.status===404)return null;throw e}},drop:async()=>{await call(true)}}},
     moveFolder:async(id:string,parent:string|null)=>{if(parent!==null&&!UUID_RE.test(parent))throw Object.assign(new Error('bad parent'),{status:400});return changed(await userRest(auth,`${one(id)}&select=id`,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({parent_id:parent})}))},
   };
 }
