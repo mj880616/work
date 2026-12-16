@@ -97,6 +97,8 @@ A 위원장 · 임단협 요구안 초안 보내 주기              기한 12/1
 
 ### 2-6. 개인정보·공개 저장소
 
+- **①-a DB 초안(요청 #4411)**: migration `20261216200000_waiting_items` — 표 `app_waiting_items`(누가 = 이름표 열쇠 `who_key` + 표시 이름 40자, 무엇 100자, 기한 `due_day`, 말한 날 `said_day`, 출처 `origin`·`feed_item_id`·`source_ref`, 상태 waiting·received·dropped, 저절로 닫힘 `auto_closed`, 다시 알림 `remind_at`). 소유자 읽기·상태 고치기 + 출처별 운영자 기능 restrictive, service_role은 넣기·읽기 열 칸·상태 칸 고치기, 지우기 없음, 기능 없는 작업공간은 트리거가 거절.
+
 - 저장: 새 표 `app_waiting_items`(주인만 RLS, 운영자 기능 calls·telegram restrictive 정책 — `app_journal_memorable`과 같은 모양). 칸 = 누가(이름표 열쇠 + 표시 이름), 무엇(한 줄, 100자), 기한, 출처(소식 id), 상태(waiting·received·dropped·snoozed), 다시 알림 시각.
 - 원문은 저장하지 않고 출처 소식으로 연다. 로그에는 개수·단계 코드만.
 - 원장으로 옮길 때 사람 이름은 원장 쓰기 규칙대로(원장은 사용자 본인 기록이라 이름 허용 — 공개 저장소에는 쓰지 않음).
