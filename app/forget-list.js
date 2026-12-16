@@ -31,7 +31,7 @@
 //   (업무 묶음은 처리 전 업데이트가 있을 때만). '업무 · 기억할 것'·'가족 · 기억할 것' 칸(family-remind.js)은 그대로다.
 // - FW111-4a FORGETWORK ④-a(요청 4411, 사용자 결정 2026-12-14, 설계 docs/design/forget-work-repurpose.md 4절): 목록 맨 위 '다가오는 것 n' 묶음 —
 //   업무 달력의 내일 일정(하루 전 아침부터 '준비할 것') + 기한이 내일인 할 일('곧 기한'), 시각 순. 반복 회의·하루 종일 일정은 뺀다. AI 호출 없음.
-//   줄 = 같은 공용 부품 rowHtml(acts로 버튼만 [준비됨][알림 끄기] / [했음][기한 바꾸기]). 읽기·상태는 forget-upcoming.js, 표시 상태는 이번 접속 메모리(서버 칸은 DB 변경이 필요해 제안으로 남김).
+//   줄 = 같은 공용 부품 rowHtml(acts로 버튼만 [준비됨][알림 끄기] / [했음][기한 바꾸기]). 읽기·상태는 forget-upcoming.js, 표시 상태는 서버 화면 기억 view_prefs.upcoming_done(FW112, 서버가 받지 않으면 상태 줄로 알림 — FGUPC).
 //   재료(일정·할 일)를 다 읽은 뒤 한 번에 그린다(묶음이 늦게 끼어드는 깜박임 없음). 숫자는 홈 숫자와 같은 함수(inbox-count.js forgetOpenCount) 한 곳.
 // 이 파일이 이 목록 자리의 유일한 renderer다. 기기 저장 없음.
 import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
@@ -51,6 +51,7 @@ import {decide as decideFamily, hasFamily, readNotes} from './family-notes-data.
 import {createUpcoming} from './forget-upcoming.js';
 import {upcomingLine} from './forget-upcoming-model.mjs';
 
+export const UPC_REFUSED = '표시를 저장하지 못했어요. 다시 열면 이 줄이 또 보여요';
 // 줄 앞 흐린 출처 꼬리표(거르기가 아니라 어디서 왔는지 보이기만). FORGETWORK: 업무 제안 출처(텔레그램·소식·AI 제안·상대 약속)는 목록에 없다.
 export const SOURCE_TAG = Object.freeze({family: '가족', update: ''});
 
@@ -79,7 +80,8 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
   let notes = [], fOn = false, fWs = '', status = '', scope = radarScope(rt);
   let query = ''; // S70-57 UI-메뉴별검색: '잊지 말기에서 찾기' 글자(맨 위 칸, basket.js가 setQuery로 넘김). 메모리만, 거르기는 아래 items() 한 곳.
   const busy = new Set();
-  const upcoming = createUpcoming({rt, win, onChange: () => paint()});
+  // FGUPC: [준비됨]·[알림 끄기] 표시를 서버가 받지 않으면 상태 줄로 알린다(이 기기·이번 접속에서만 빠져 있고, 새로 고치면 다시 보인다).
+  const upcoming = createUpcoming({rt, win, onChange: () => paint(), onRefused: () => say(UPC_REFUSED)});
   let fKnown = false; // 가족 기능 판정이 끝났나 — 끝나기 전에는 목록을 그리지 않는다(한 목록이었다가 두 묶음으로 바뀌는 깜박임 방지)
   const shutMem = new Map(); // 묶음 접힘: 서버 view_prefs.forget_shut이 기준, 서버가 거절하면 이번 접속만 이 메모리(기기 저장 없음)
   const groupShut = name => shutMem.has(name) ? shutMem.get(name) : !!viewPrefs.getForgetShut?.(name);
@@ -244,7 +246,7 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     if (!item) return;
     if (act === 'upc-ready') upcoming.mark('d', item);
     else if (act === 'upc-off') upcoming.mark('o', item);
-    else if (act === 'upc-task-due') upcoming.editTask(item);
+    else if (act === 'upc-task-due') void upcoming.editTask(item).then(ok => { if (!ok) say('할 일 창을 열지 못했어요'); });
     else if (act === 'upc-task-done') void upcoming.taskDone(item).then(ok => { if (!ok) say('할 일을 끝내지 못했어요. 다시 눌러 주세요'); });
   }
   // 줄 버튼과 ⋯ 메뉴 항목이 함께 쓰는 한 길(UI-잊지말기줄단추). anchor = 누른 줄 버튼 또는 그 줄의 ⋯(작은 창·고르기 창이 그 옆에 뜬다).
