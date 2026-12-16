@@ -10,7 +10,6 @@ import {clickView,accountButton,openSettings,clickSettingsRow} from './helpers/s
 import {chooseBasketKind} from './helpers/basket-kind.mjs';
 import {testOrigin} from './helpers/test-origin.mjs';
 import {SB,libDoc,libFolder} from './helpers/library-folder-server.mjs';
-import {fingerIfPhone} from './helpers/finger.mjs';
 import {repeatServer} from './helpers/repeat-server.mjs';
 import {habitViewFixture,HV_NOW,farSession} from './helpers/habit-view-fixture.mjs';
 import {finger,fingerIfPhone} from './helpers/finger.mjs';
