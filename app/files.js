@@ -504,9 +504,11 @@ async function loadStatus() {
     state.statusFailed = codeOf(e); state.statusWhy = failReason(e);
   }
 }
-function setWhere(p, where, {keepPreview = false, down = false} = {}) {
+// keepDrop: 빈 칸의 첫 자리 열기(들어올 때·두 칸이 될 때 오른쪽 칸)는 그 칸 ▾ 나무 창을 닫지 않는다 — 왼쪽 칸 목록을 받는 사이 사람이 연 창이
+// 오른쪽 칸 첫 자리가 열리며 저절로 닫혔다(STAB122b, 폰 두 칸). 나무 창에서 폴더를 골라 여는 것은 그대로 창을 닫는다.
+function setWhere(p, where, {keepPreview = false, down = false, keepDrop = false} = {}) {
   const fromShelf = !!p.where?.shelf || !p.where;
-  p.where = where; p.rows = []; p.loaded = false; p.failed = ''; p.trail = []; p.drop = false; p.xopen = new Set(); p.inline = new Map();
+  p.where = where; p.rows = []; p.loaded = false; p.failed = ''; p.trail = []; if (!keepDrop) p.drop = false; p.xopen = new Set(); p.inline = new Map();
   // FILES-기억목록(요청 4266): 이 폴더를 전에 읽었으면(서버 색인 목록·이 폰·내 PC 목록을 이 탭이 받아 둔 것) 그 줄로 바로 그리고, 새로 읽은 뒤 바뀐 줄만 고친다.
   const mem = rememberedRows(where);
   p.stale = '';
@@ -4583,7 +4585,7 @@ function layoutChanged() {
   if (!state.status) return;
   if (b.where) { loadList(b, {quiet: true}); return; }
   const start = paneStart(1, viewPrefs.getFilesPanes?.(DEVICE), onSources(), state.panes[0].where);
-  if (start) setWhere(b, startAt(b, start), {keepPreview: true});
+  if (start) setWhere(b, startAt(b, start), {keepPreview: true, keepDrop: true});
 }
 function setTwo(on) {
   viewPrefs.setFilesTwo?.(DEVICE, twoValue(viewPrefs.getFilesTwo?.(DEVICE), twoLayout(WIDE.matches, PHONE.matches), on));
@@ -5203,7 +5205,7 @@ async function enter(force = false) {
     if (two()) {
       const b = state.panes[1];
       if (b.where) await loadList(b, {quiet: true});
-      else { const start = paneStart(1, viewPrefs.getFilesPanes?.(DEVICE), first, a.where); if (start) await setWhere(b, startAt(b, start), {keepPreview: true}); }
+      else { const start = paneStart(1, viewPrefs.getFilesPanes?.(DEVICE), first, a.where); if (start) await setWhere(b, startAt(b, start), {keepPreview: true, keepDrop: true}); }
     }
     paint();
     fillRoots(first);

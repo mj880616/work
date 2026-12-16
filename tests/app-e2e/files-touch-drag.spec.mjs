@@ -81,6 +81,32 @@ test('폰 412 두 칸: 위 칸 파일을 꾹 눌러 아래 칸으로 끌어 놓�
   expect(errors).toEqual([]);
 });
 
+// STAB122b(merge 줄 12/16 files-touch-drag:79 시간 초과): 왼쪽 칸 첫 목록을 받는 사이 오른쪽 칸 ▾를 눌러 연 나무 창이, 곧이어 오른쪽 칸
+// 첫 자리가 열리며 저절로 닫혔다(setWhere가 늘 창을 닫음). 첫 자리 열기는 창을 두고, 나무에서 폴더를 고르면 그대로 닫힌다.
+test('폰 412 두 칸: 첫 목록을 받는 사이 연 오른쪽 칸 ▾ 나무 창은 오른쪽 칸 첫 자리가 열려도 그대로', async ({ page }) => {
+  test.setTimeout(60000);
+  const { errors, server } = await start(page, 412);
+  await installViewPrefsServer(page, { files_two: { phone: { narrow: true } } });
+  server.listHold = true;
+  await page.reload();
+  await openFiles(page, 412);
+  await expect(root(page)).toHaveAttribute('data-fx-two', 'phone');
+  const ptree = pane(page, 1).locator('[data-fx-ptree]');
+  await pane(page, 1).locator('[data-fx-pdrop]').click();
+  await expect(ptree).toBeVisible();
+  await expect(pane(page, 1).locator('[data-fx-list] [data-fx-row]')).toHaveCount(0);
+  server.listHold = false;
+  // 오른쪽 칸 첫 자리(왼쪽과 다른 저장소 맨 위)가 열려 그 칸 목록 줄이 생긴 뒤에도 창은 열려 있다.
+  await expect(pane(page, 1).locator('[data-fx-list] [data-fx-row]').first()).toBeAttached();
+  await expect(pane(page, 1).locator('[data-fx-pdrop]')).toHaveAttribute('aria-expanded', 'true');
+  await expect(ptree).toBeVisible();
+  // 나무에서 고르면 그 폴더가 열리고 창은 닫힌다(그대로).
+  await ptree.locator('[data-fx-go="od"][data-fx-id=""]').click();
+  await expect(ptree).toBeHidden();
+  await expect(prow(page, 1, 'od:OD!1')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('폴드 884 한 칸(손가락 기기): 격자에서 꾹 눌러 폴더 칸으로 끌어 놓기 → [옮기기]', async ({ browser }) => {
   test.setTimeout(90000);
   const context = await browser.newContext({ hasTouch: true, isMobile: false, viewport: { width: 884, height: 900 } });

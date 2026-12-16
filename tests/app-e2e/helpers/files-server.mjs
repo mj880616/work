@@ -44,7 +44,7 @@ export function fakePdf() {
 
 export async function filesServer(page, { connected = { od: true, gd: true }, prefs = [], prefsFail = false, prefsMissing = false } = {}) {
   // findFail: {status, message} — 찾기·묶음 읽기를 그 오류로 실패시킨다(서버 시간 초과 흉내 등).
-  const server = { items: ITEMS(), calls: [], pendingSync: null, directItems: [], findFail: null, jobs: [], jobSeq: 0, jobsHold: false, jobFail: '',
+  const server = { items: ITEMS(), calls: [], pendingSync: null, directItems: [], findFail: null, jobs: [], jobSeq: 0, jobsHold: false, jobFail: '', listHold: false,
     slots: {}, upChunk: 4, slotHold: false, puts: [], prefs: prefs.map(x => ({ ...x })), prefCalls: [], prefReads: 0 };
   // 흉내 클라우드 이어 올리기 자리(브라우저가 조각을 직접 보냄, CORS 머리 포함). slotHold면 조각 응답을 붙잡아 둔다(멈춤·숨김 시험).
   await page.route(UPLOAD_HOST + '/**', async route => {
@@ -270,6 +270,8 @@ export async function filesServer(page, { connected = { od: true, gd: true }, pr
     server.calls.push({ what: name, body, auth: req.headers().authorization || '' });
     const live = server.items.filter(i => !i.trashed);
     if (name === 'app_cloud_list') {
+      // STAB122b: listHold면 폴더 목록 응답을 붙잡아 둔다(첫 목록을 받는 사이의 화면 시험).
+      while (server.listHold) await new Promise(r => setTimeout(r, 50));
       return ok(live.filter(i => i.source === body.p_source && (i.parent_id ?? null) === (body.p_parent_id ?? null))
         .map(i => ({ ...view(i), child_count: i.is_folder ? live.filter(c => c.source === i.source && c.parent_id === i.item_id && !c.is_folder).length : null })));
     }
