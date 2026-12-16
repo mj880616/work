@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { holdTouch } from './helpers/finger.mjs';
 import { repeatServer, repeatTrack as T, repeatEntry as E, gotoRepeatDetail } from './helpers/repeat-server.mjs';
 // HAB-보기 C①(요청 #4184, 고른 안 docs/design/approved/repeat-carry.md): 습관 기록 → [노트로] 새 노트 한 장.
 // 날짜 고르기 칸 머리 [노트로](기록 있는 날만) + 달력 날짜 칸 우클릭·꾹 누르기 = 같은 [노트로]. 노트 날짜 = 그 기록 날짜, 습관 기록은 그대로.
@@ -13,6 +14,23 @@ const TRACKS = [
 ];
 const CHECKS = [{ track_id: 'w', day: '2026-10-05', num: 3200, minutes: null, memo: '공원 한 바퀴' }];
 const ENTRIES = [E('r1', 'r', '2026-10-04', 'distance', { sport: 'run', meters: 5200, seconds: 1800 })];
+
+// FIXD-4585(VF121h): 홈에서 연 날짜 칸 메뉴도 공용 메뉴 상자 모양(.basket-link-menu, base-ui.css)이어야 한다 — 전에는 모양 CSS가
+// 다른 화면 CSS(workplace-detail.css)에만 있어 홈에서는 브라우저 기본 팝오버 모양(검은 굵은 테두리·누른 자리와 먼 곳)으로 떴다.
+async function expectSharedMenuLook(page, menu, cell) {
+  const look = await menu.evaluate(el => { const c = getComputedStyle(el), r = el.getBoundingClientRect(); return { position: c.position, border: c.borderTopWidth, radius: c.borderTopLeftRadius, shadow: c.boxShadow, rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom }, vw: innerWidth, vh: innerHeight }; });
+  expect(look.position).toBe('fixed');
+  expect(look.border, '공용 가는 테두리(1px)').toBe('1px');
+  expect(look.radius).not.toBe('0px');
+  expect(look.shadow).not.toBe('none');
+  expect(look.rect.left).toBeGreaterThanOrEqual(0);
+  expect(look.rect.top).toBeGreaterThanOrEqual(0);
+  expect(look.rect.right).toBeLessThanOrEqual(look.vw);
+  expect(look.rect.bottom).toBeLessThanOrEqual(look.vh);
+  const c = await cell.boundingBox();
+  const gap = Math.max(look.rect.left - (c.x + c.width), c.x - look.rect.right, look.rect.top - (c.y + c.height), c.y - look.rect.bottom, 0);
+  expect(gap, '메뉴는 누른 칸 바로 옆').toBeLessThan(60);
+}
 
 async function boot(page, width, height) {
   await page.setViewportSize({ width, height });
@@ -67,13 +85,27 @@ test('1280: 달력 날짜 칸 우클릭 = [노트로] 메뉴(기록 있는 날�
   const item = await gotoRepeatDetail(f.sheet, 'r');
   await item.locator('[data-repeat-day="2026-10-03"]').click({ button: 'right' });
   await expect(page.locator('#hrpCellMenu:not([hidden])'), '기록 없는 날은 메뉴 없음').toHaveCount(0);
-  await item.locator('[data-repeat-day="2026-10-04"]').click({ button: 'right' });
+  const cell = item.locator('[data-repeat-day="2026-10-04"]');
+  await cell.click({ button: 'right' });
   const menu = page.locator('#hrpCellMenu');
   await expect(menu).toBeVisible();
+  await expectSharedMenuLook(page, menu, cell);
   await menu.locator('[data-repeat-menu-note]').click();
   await expect.poll(() => f.notes.length).toBe(1);
   expect(f.notes[0].title).toBe('가상 달리기 10.4');
   expect(f.notes[0].raw_text.split('\n')[0]).toBe('2026-10-04 가상 달리기 5.20km');
   expect(f.notes[0].occurred_at).toBe('2026-10-04T03:00:00.000Z');
+  expect(f.errors).toEqual([]);
+});
+
+test('412: 날짜 칸 꾹 누르기 메뉴도 홈에서 공용 메뉴 모양·화면 안·누른 칸 옆', async ({ page }) => {
+  const f = await boot(page, 412, 915);
+  const item = await gotoRepeatDetail(f.sheet, 'w');
+  const cell = item.locator('[data-repeat-day="2026-10-05"]');
+  await holdTouch(cell); // 폰 꾹 누르기(CDP 손가락)
+  const menu = page.locator('#hrpCellMenu');
+  await expect(menu).toBeVisible();
+  await expectSharedMenuLook(page, menu, cell);
+  await expect(menu.locator('[data-repeat-menu-note]')).toBeVisible();
   expect(f.errors).toEqual([]);
 });
