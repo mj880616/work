@@ -504,7 +504,7 @@ async function loadStatus() {
     state.statusFailed = codeOf(e); state.statusWhy = failReason(e);
   }
 }
-// keepDrop: 빈 칸의 첫 자리 열기(들어올 때·두 칸이 될 때 오른쪽 칸)는 그 칸 ▾ 나무 창을 닫지 않는다 — 왼쪽 칸 목록을 받는 사이 사람이 연 창이
+// keepDrop: 빈 칸의 첫 자리 열기(들어올 때·두 칸이 될 때 오른쪽 칸·goHome)는 그 칸 ▾ 나무 창을 닫지 않는다 — 왼쪽 칸 목록을 받는 사이 사람이 연 창이
 // 오른쪽 칸 첫 자리가 열리며 저절로 닫혔다(STAB122b, 폰 두 칸). 나무 창에서 폴더를 골라 여는 것은 그대로 창을 닫는다.
 function setWhere(p, where, {keepPreview = false, down = false, keepDrop = false} = {}) {
   const fromShelf = !!p.where?.shelf || !p.where;
@@ -1361,7 +1361,8 @@ function goHome(p) {
   // S52-07: 두 칸이면 그 칸에 기억한 출처(켜져 있을 때)의 맨 위, 아니면 켜진 첫 출처.
   const start = two() ? paneStart(idxOf(p), viewPrefs.getFilesPanes?.(DEVICE), onSources(), otherOf(p)?.where) : null;
   const first = start?.source || onSources()[0];
-  if (first) { state.open.add(folderKey(first, null)); return setWhere(p, startAt(p, {source: first, parent: null})); }
+  // STAB122b: 빈 칸의 첫 자리 열기(연결 상태가 바뀌어 다시 맞출 때 포함)는 그 칸 ▾ 나무 창을 닫지 않는다(setWhere keepDrop). 보던 출처가 꺼져 옮길 때는 닫는다.
+  if (first) { state.open.add(folderKey(first, null)); return setWhere(p, startAt(p, {source: first, parent: null}), {keepDrop: !p.where}); }
   p.where = null; paint();
 }
 // ---------- S51-25 FOLDER-PC나무: 왼쪽 나무(PC·펼친 폴드 한 칸) · 두 칸의 칸 위 ▾ 나무가 같은 모양 ----------
