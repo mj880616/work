@@ -36,7 +36,7 @@ export async function fixture(page,width,st){
       if(r.request().method()==='POST'){const b=r.request().postDataJSON();st.updates.unshift(upd('c0000000-0000-4000-8000-0000000000'+String(40+st.updates.length),'2026-10-06',b.raw_text));st.updates[0].updated_at='2026-10-06T01:00:00Z';return r.fulfill({status:201,json:[]})}
       const id=q(r).get('organization_id');return r.fulfill({json:id==='eq.'+ORG?st.updates:[]});
     });
-    await route('app_record_links',r=>r.fulfill({json:q(r).get('organization_id')==='eq.'+ORG?st.links:[]}));
+    await route('app_record_links',r=>r.fulfill({json:(q(r).get('organization_id')==='eq.'+ORG||q(r).has('or'))?st.links:[]}));
     await route('app_org_key_people_briefs',r=>r.fulfill({json:q(r).get('organization_id')==='eq.'+ORG&&st.saved?[savedRow(st)]:[]}));
     await route('app_suborganization_dispute_stages',async r=>{
       if(q(r).get('select')==='id,organization_id,stage_name,stage_date,created_at'&&q(r).get('limit')==='1'){st.factReads++;if(st.gateFacts)await st.gateFacts}
