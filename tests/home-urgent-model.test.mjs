@@ -96,7 +96,7 @@ test('D① 원장 숫자 읽기: 원장 안 지킨 약속과 같은 조건, id�
   assert.deepEqual(await readUrgentPromises({rt, workspaceId: '', today: TODAY}), {status: 'failed'});
 });
 
-test('모델은 순수: DOM·localStorage를 쓰지 않는다', () => {
+test('모델은 순수: DOM·기기 저장을 쓰지 않는다', () => {
   const src = readFileSync(new URL('../app/home-urgent-model.mjs', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
-  assert.doesNotMatch(src, /document\.|window\.|localStorage|sessionStorage/);
+  assert.doesNotMatch(src, /document\.|window\.|Storage\b/);
 });
