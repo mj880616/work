@@ -76,7 +76,7 @@ import {planMarkOf,planMarkEl,planMarkSuffix} from './report-plan-mark.js';
     list.append(...dayRows(events,known));
     // STAB-main간헐: 구글 일정이 그날을 아직 대답하지 않았을 때 연 창은 자료가 온 뒤 첫 그리기에서 한 번 다시 채운다(refresh).
     // 대답을 받은 뒤 연 창은 지금처럼 그대로 둔다(창 안 할 일 완료·되돌리기·고치기는 calendar-tasks.js가 줄을 직접 고친다).
-    waiting=known?null:{seq,date,owner};
+    waiting=known?null:{seq,date,owner};current={seq,date,owner};
     // JOURNAL-일기: that day's diary first photo, small, on top of the list (opens [일기] on that day).
     // SEC-기능PIN잠금 ②: 하루 기록을 잠갔고 아직 안 풀었으면(잠금 설정을 모르면 그것도) 그날 사진을 읽지도 그리지도 않는다.
     const diaryLock=window.KPTUFeatureLock;
@@ -105,22 +105,40 @@ import {planMarkOf,planMarkEl,planMarkSuffix} from './report-plan-mark.js';
   // 달력이 다시 그릴 때마다 부른다(itemsFor(date) = 그 화면이 그날 창에 넘기는 줄). 대답 전에 연 창만, 그날을 알게 된 첫 번에 한 번 다시 채운다.
   // 일기·오늘 한 일 줄(늦게 붙는 칸)은 그대로 두고 그 사이 자리에 넣는다. 초점이 바뀐 줄 안에 있었으면 새 첫 줄로 옮긴다.
   function refresh(itemsFor){
-    const at=waiting,modal=document.querySelector('#calendarDayModal'),list=document.querySelector('#calendarDayList');
-    if(!at||!modal||!list)return false;
-    if(at.seq!==openSeq||modal.classList.contains('hidden')||at.owner!==window.KPTURuntime?.session?.read?.()?.user?.id){waiting=null;return false}
+    lastItems=itemsFor;
+    const at=waiting;
+    if(!at||!stillOpen(at)){waiting=null;return false}
     if(!knownDay(at.date))return false;
     waiting=null;
+    refill(at,itemsFor,true);
+    return true;
+  }
+  // 지금 열린 일정 달력 그날 창(show()로 연 다른 화면 창이 아님)이 같은 사람의 그 창인지.
+  function stillOpen(at){
+    const modal=document.querySelector('#calendarDayModal');
+    return !!modal&&at.seq===openSeq&&!modal.classList.contains('hidden')&&at.owner===window.KPTURuntime?.session?.read?.()?.user?.id;
+  }
+  // 일정·할 일 줄만 새 줄로 바꾼다(일기 미리보기 칸은 그대로). 초점이 바뀐 줄 안에 있었으면 새 첫 줄로 옮긴다.
+  function refill(at,itemsFor,known){
+    const list=document.querySelector('#calendarDayList');if(!list)return;
     const old=[...list.querySelectorAll(':scope > [data-day-items]')],hadFocus=old.some(n=>n.contains(document.activeElement));
-    const rows=dayRows(itemsFor(at.date)||[],true);
+    const rows=dayRows(itemsFor(at.date)||[],known);
     old.forEach(n=>n.remove());
     list.append(...rows);
     if(hadFocus)list.querySelector('.cal-event, button')?.focus({preventScroll:true});
+  }
+  // FIXB(VF121e): 열린 그날 창 안에서 일정을 바꾼 쪽(메뉴 [삭제] 등)이 일정을 다시 읽은 뒤 부른다 — 달력이 방금 그린 그날 줄로 창 목록을 한 번 다시 채운다.
+  // 그날 창 줄을 그리는 곳은 여기 하나(dayRows)이고, 줄 내용은 달력 그리기가 refresh로 넘긴 마지막 itemsFor다.
+  function renew(){
+    const at=current;
+    if(!at||!lastItems||!stillOpen(at))return false;
+    refill(at,lastItems,knownDay(at.date));
     return true;
   }
-  let waiting=null;
+  let waiting=null,current=null,lastItems=null;
 
   ensureModal();
-  window.KPTUCalendarDayOverflow={apply,open,refresh};
+  window.KPTUCalendarDayOverflow={apply,open,refresh,renew};
   window.KPTUCalendarDayOverflow.show=show; // BIZ-달력그날창: 다른 화면(사업 보고 달력 '+n')이 같은 창을 여는 길. 일정 달력이 쓰는 {apply,open}은 그대로다.
   document.addEventListener('click',event=>{
     const preview=event.target.closest?.('#calendarDayList [data-diary-preview]');

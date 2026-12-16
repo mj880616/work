@@ -306,7 +306,7 @@ async function ciDeleteAt(eventId,calendarId,anchor){
     await ciGoogleCall('',{method:'POST',body:{action:'delete-event',calendar_id:calendarId,event_id:eventId}});
     window.KPTUCalendarPersistence?.forget?.(eventId,calendarId);void dropEventPlan(eventId).catch(()=>{});
     if(ciGoogleCurrent?.id===eventId){ciGoogleOpenSeq++;ciGoogleCurrent=null;ciClose('#ciGoogleModal')}
-    await window.__KPTU_RELOAD_GOOGLE_EVENTS__?.();ciToast('Google 일정을 삭제했습니다.');return true;
+    await window.__KPTU_RELOAD_GOOGLE_EVENTS__?.();window.KPTUCalendarDayOverflow?.renew?.();ciToast('Google 일정을 삭제했습니다.');return true;
   }catch(e){ciToast(e?.message||String(e));return false}
 }
 async function ciActOn(eventId,calendarId,what,{anchor=null}={}){
