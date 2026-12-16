@@ -345,6 +345,31 @@ class BackPutTest {
     }
 
     @Test
+    fun wholeFolderMoveKeepsAllOriginalsWhenOneFails() {
+        val ok = """{"mode":"move","whole":true,"confirm":true,"items":[{"path":"D/a.bin","size":10,"source":"od","to":"SUB!1"},{"path":"D/sub/b.bin","size":5,"source":"od","to":"SUB!2"}]}"""
+        val job = BackPutRules.parse(ok)!!
+        assertTrue(job.whole)
+        assertEquals(listOf("SUB!1", "SUB!2"), job.items.map { it.to }) // 파일마다 받을 하위 폴더가 다르다
+        assertNull(BackPutRules.parse(ok.replace("\"whole\":true", "\"whole\":1")))
+        val s = store()
+        phoneFile("D/a.bin", 10)
+        val batch = s.create(job)
+        assertEquals(job, s.job(batch)) // 기록에 whole이 남는다
+        val r = run(s, batch, Cloud()) as BackPutRules.Run.Done
+        assertEquals(1, r.failed) // D/sub/b.bin 없음
+        val json = BackPutRules.jobJson(s, batch)!!
+        assertTrue(json, json.contains("\"whole\":true"))
+        assertTrue(json, json.contains("\"moved\":[]")) // 하나라도 못 올렸으면 원본 모두 둔다
+        assertTrue(BackPutRules.doneText(r).contains("모두 그대로"))
+        // 다 올렸으면 경로를 싣는다.
+        val s2 = store()
+        phoneFile("D/sub/b.bin", 5)
+        val b2 = s2.create(job)
+        run(s2, b2, Cloud())
+        assertTrue(BackPutRules.jobJson(s2, b2)!!.contains("\"moved\":[\"D/a.bin\",\"D/sub/b.bin\"]"))
+    }
+
+    @Test
     fun cancelledElsewhereIsNotUploadedAgain() {
         val s = store()
         phoneFile("D/a.bin", chunk * 2)

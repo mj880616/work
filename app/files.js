@@ -3627,6 +3627,13 @@ async function treeUp(mode, folders, dest) {
     const group = mode === 'move' && !drop ? {source: f.source, left: new Set(), rows: [], failed: false, sealed: false, warned: false, trashed: false} : null;
     const groups = new Map();
     for (const r of send) { const at = map.get(r._at); if (!at) { skipped++; if (group) group.failed = true; continue; } if (!groups.has(at)) groups.set(at, []); groups.get(at).push(r); }
+    // APP-뒤에서올리기 ②: 이 폰 폴더는 폴더를 만든 뒤 안의 파일을 폰 앱 뒤에서 올리기에 한 묶음으로 맡긴다(앱을 나가도 이어 올림).
+    //   옮기기는 하나라도 못 올리면 원본 모두 둔다(whole — 지금 길 groupGone과 같은 뜻). 못 맡으면 아래 지금 길로.
+    if (f.source === PH && send.length) {
+      const handed = await putTree(mode, send, dest, at => map.get(at));
+      if (state.scope !== scope) return;
+      if (handed) { doneFiles += send.length; continue; }
+    }
     for (const [parent, rows] of groups) {
       const n = await openUploads(rows.map(upStub), {source: dest.source, parent}, {group, rows});
       if (state.scope !== scope) return;
@@ -4094,6 +4101,19 @@ async function putHand(files, dest, mode) {
   return true;
 }
 const PUT_HAND_MAX = 200;
+// 폴더째(treeUp): 만든 클라우드 하위 폴더(parentOf(r._at))로 안의 폰 파일을 한 묶음으로 맡긴다. 답 = 맡겼나(false면 부른 곳이 지금 길로).
+//   200개를 넘거나 앱이 못 맡으면 지금 길(나누면 옮기기의 '하나라도 못 하면 원본 그대로'가 묶음마다 갈라진다).
+async function putTree(mode, rows, dest, parentOf) {
+  if (!appUp.usable || rows.length > PUT_HAND_MAX) return false;
+  let on = await appUp.ready();
+  if (!on && appUp.canLogin()) on = await appUp.login();
+  if (!on || !appUp.canPut()) return false;
+  const items = putItems(rows, dest, r => parentOf(r._at));
+  if (!items) return false;
+  const r = await appUp.put({mode, whole: mode === 'move', items});
+  if (r.ok) paintXfer();
+  return r.ok;
+}
 // 앱이 올리기 묶음 상태를 알릴 때마다(올리는 중·끝남·멈춤) 전송 줄을 다시 그리고, 끝난 묶음은 한 번만 알린 뒤 클라우드 목록을 맞춘다.
 //   옮기기는 다 끝난 묶음의 올린 폰 원본(moved)을 이 화면이 휴지통으로 보낸 뒤(사진·동영상은 안드로이드 확인 창) 앱 기록을 지운다.
 //   이 화면이 보일 때만 끝을 반영한다(다른 화면이면 앱에 남겨 두었다가 [파일]로 돌아왔을 때 — 앱이 끝난 묶음을 다시 알려 준다).

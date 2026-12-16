@@ -25,6 +25,10 @@ test('putItems: 폰 파일 줄 → 앱에 넘길 칸(경로·크기·받을 클�
     assert.equal(putItems([row(0), bad], {source: 'od'}), null);
   }
   assert.equal(putItems([row(1)], {source: 'ph'}), null);
+  // 폴더째: 파일마다 화면이 먼저 만든 클라우드 하위 폴더로. 받을 폴더를 모르면 null.
+  const at = {'DCIM/Camera/가짜1.jpg': 'SUB!1', 'DCIM/Camera/가짜2.jpg': 'SUB!2'};
+  assert.deepEqual(putItems([row(1), row(2)], {source: 'od', parent: 'TOP'}, r => at[r.item_id]).map(x => x.to), ['SUB!1', 'SUB!2']);
+  assert.equal(putItems([row(1), row(3)], {source: 'od'}, r => at[r.item_id]), null);
   assert.equal(putItems([], {source: 'od'}), null);
   assert.equal(putItems(Array.from({length: PUT_MAX + 1}, (_, i) => row(i)), {source: 'od'}), null);
 });
@@ -50,6 +54,10 @@ test('putDoneText: 끝·일부 실패·옮기기 원본 못 보냄·멈춤 — �
   assert.equal(stop.text, '클라우드로 업로드가 멈췄어요(2개 남음)');
   assert.match(stop.note, /^인터넷이 끊겨 있어요 · 앱을 다시 열면/);
   assert.doesNotMatch(putReasonText('server'), /인터넷/);
+  // 폴더째 옮기기는 하나라도 못 올리면 원본 모두 그대로.
+  const whole = putDoneText(job({state: 'done', mode: 'move', whole: true, done: 3, failed: 1, left: 0, first: 'missing'}));
+  assert.equal(whole.text, '클라우드로 파일 4개 중 1개를 올리지 못했어요');
+  assert.equal(whole.note, '폰에서 파일을 찾지 못했어요 · 폰 원본은 모두 그대로 두었어요');
 });
 
 // 지어낸 앱 다리: 'put'을 아는 앱(kinds), 위젯 로그인(on).
@@ -77,7 +85,9 @@ test('다리: 올리기는 사람이 누른 것(confirm)·경로·크기·폴더
   const items = putItems([row(1)], {source: 'od', parent: 'OD!F'});
   assert.deepEqual(await app.up.put({mode: 'move', items}), {ok: true, id: BATCH});
   const msg = app.sent.find(m => m.startsWith('up:put:'));
-  assert.deepEqual(JSON.parse(msg.slice('up:put:'.length)), {mode: 'move', confirm: true, items});
+  assert.deepEqual(JSON.parse(msg.slice('up:put:'.length)), {mode: 'move', whole: false, confirm: true, items});
+  await app.up.put({mode: 'move', whole: true, items});
+  assert.equal(JSON.parse(app.sent.filter(m => m.startsWith('up:put:')).at(-1).slice('up:put:'.length)).whole, true);
   assert.doesNotMatch(msg, /token|Bearer|access|https?:/i);
   const seen = [];
   app.up.onPut(j => seen.push(j.state));
@@ -126,5 +136,8 @@ test('[파일] 이 폰 → 클라우드는 먼저 폰 앱에 맡기고, 앱이 �
   assert.match(src, /putStrip\(appUp\.puts\(\)\)/);
   // 옮기기 원본은 다 올린 뒤 화면이 지금 길(trashOriginals)로.
   assert.match(src, /async function putChanged[\s\S]*?trashOriginals\(PH, job\.moved/);
+  // 폴더째(treeUp)도 이 폰 폴더면 폴더를 만든 뒤 한 묶음으로 맡기고, 옮기기는 whole.
+  assert.match(src, /if \(f\.source === PH && send\.length\) \{\s*const handed = await putTree\(mode, send, dest, at => map\.get\(at\)\);/);
+  assert.match(src, /appUp\.put\(\{mode, whole: mode === 'move', items\}\)/);
   assert.doesNotMatch(src, new RegExp(['local', 'session'].map(w => w + 'Stor' + 'age').join('|')));
 });

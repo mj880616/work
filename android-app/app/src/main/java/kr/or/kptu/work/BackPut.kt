@@ -19,9 +19,10 @@ import java.security.SecureRandom
  * 안드로이드 API를 쓰지 않아 JVM 시험 대상이다(BackPutTest). 안드로이드 부분은 BackUpload.kt(Worker·알림)·WidgetAuth(요청)·MainActivity(다리).
  *
  * 다리(KPTUAppShell, 허용 Origin 최상위 화면만, 'up:' 앞머리를 같이 쓴다):
- * - up:put:{"mode":"copy|move","confirm":true,"items":[{"path","size","source":"od|gd","to","big"?}…]} → up:ack:{"ok","step":"put","error","id"}
+ * - up:put:{"mode":"copy|move","whole":false,"confirm":true,"items":[{"path","size","source":"od|gd","to","big"?}…]} → up:ack:{"ok","step":"put","error","id"}
+ *   whole = 폴더째 옮기기(하나라도 못 올리면 폰 원본을 모두 둔다 — moved를 비운다). 파일마다 to가 다를 수 있다(화면이 먼저 만든 클라우드 하위 폴더).
  * - up:pseen:<묶음>                                       끝난 묶음 기록 지움(옮기기면 원본 휴지통을 화면이 끝낸 뒤)
- * - (앱 → 웹) up:pjob:{"id","mode","total","done","failed","left","state","reason","first","sent","size","sids":[…],"moved":[…],"dirs":[…]}
+ * - (앱 → 웹) up:pjob:{"id","mode","whole","total","done","failed","left","state","reason","first","sent","size","sids":[…],"moved":[…],"dirs":[…]}
  * - up:hello 답(up:state)의 kinds에 "put", puts:[pjob…]
  * 넘기는 것은 이 폰 파일 경로·크기·받을 클라우드 폴더 id뿐이다. 로그인 정보·토큰·이어 올리기 주소는 웹↔앱 어느 쪽으로도 넘기지 않는다.
  * 이어 올리기 주소에는 로그인 머리글을 싣지 않는다(서버 safeUploadUrl과 같은 주소 규칙만 따라감, isUploadUrl).
@@ -52,7 +53,8 @@ object BackPutRules {
         val dir: String get() = if (path.contains('/')) path.substringBeforeLast('/') else ""
     }
 
-    data class Job(val mode: String, val items: List<Item>)
+    /** whole = 폴더째 옮기기(하나라도 못 올리면 폰 원본을 모두 둔다). */
+    data class Job(val mode: String, val items: List<Item>, val whole: Boolean = false)
 
     fun isJobId(value: String?): Boolean = value != null && UUID.matches(value)
 
@@ -62,6 +64,11 @@ object BackPutRules {
         val o = try { MiniJson.obj(MiniJson.parse(raw)) } catch (_: Exception) { null } ?: return null
         if (o["confirm"] != true) return null
         val mode = MiniJson.str(o["mode"])?.takeIf { it == "copy" || it == "move" } ?: return null
+        val whole = when (val w = o["whole"]) {
+            null -> false
+            is Boolean -> w
+            else -> return null
+        }
         val list = MiniJson.list(o["items"]) ?: return null
         if (list.isEmpty() || list.size > MAX_ITEMS) return null
         val seen = HashSet<String>()
@@ -86,7 +93,7 @@ object BackPutRules {
             if (size > BIG && !big) return null
             items.add(Item(i, path, size, source, to, big))
         }
-        return Job(mode, items)
+        return Job(mode, items, whole)
     }
 
     // ── 서버 요청 모양(WidgetRules가 cloud-files에 이 네 모양만 더 보낸다 — 웹 화면 openUploads·upPump·upSendPieces와 같은 칸) ──
@@ -218,7 +225,7 @@ object BackPutRules {
     // ── 묶음 한 번 돌리기 ──
 
     sealed class Run {
-        data class Done(val done: Int, val failed: Int, val total: Int, val first: String?, val mode: String) : Run()
+        data class Done(val done: Int, val failed: Int, val total: Int, val first: String?, val mode: String, val whole: Boolean = false) : Run()
         data class Stopped(val reason: String, val retry: Boolean, val left: Int, val total: Int) : Run()
     }
 
@@ -256,7 +263,7 @@ object BackPutRules {
         val results = store.results(batch)
         val failed = results.count { it.error != null }
         store.stop(batch, null)
-        return Run.Done(total - failed, failed, total, results.firstOrNull { it.error != null }?.error, job.mode)
+        return Run.Done(total - failed, failed, total, results.firstOrNull { it.error != null }?.error, job.mode, job.whole)
     }
 
     private fun asOne(r: Reply): One = when (r) {
@@ -362,11 +369,12 @@ object BackPutRules {
         val sent = job.items.filter { it.index in doneIdx }.sumOf { it.size } + store.partial(batch).filterKeys { it !in doneIdx }.values.sum()
         val ok = results.filter { it.error == null }.map { it.index }.toSet()
         val sids = store.serverJobs(batch).filterKeys { it !in doneIdx }.values.take(MAX_ITEMS)
-        // 옮기기: 다 끝난 묶음만 올린 파일 경로를 싣는다(화면이 원본을 휴지통으로 보낸 뒤 up:pseen).
-        val moved = if (job.mode == "move" && state == "done") job.items.filter { it.index in ok }.map { it.path } else emptyList()
+        // 옮기기: 다 끝난 묶음만 올린 파일 경로를 싣는다(화면이 원본을 휴지통으로 보낸 뒤 up:pseen). 폴더째(whole)는 하나라도 못 올렸으면 모두 둔다.
+        val keepAll = job.whole && failed > 0
+        val moved = if (job.mode == "move" && state == "done" && !keepAll) job.items.filter { it.index in ok }.map { it.path } else emptyList()
         val dirs = job.items.map { it.dir }.distinct().take(20)
         fun arr(l: List<String>) = l.joinToString(",", "[", "]") { q(it) }
-        return "{\"id\":" + q(batch) + ",\"mode\":\"${job.mode}\",\"total\":$total,\"done\":${results.size - failed}" +
+        return "{\"id\":" + q(batch) + ",\"mode\":\"${job.mode}\",\"whole\":${job.whole},\"total\":$total,\"done\":${results.size - failed}" +
             ",\"failed\":$failed,\"left\":$left,\"state\":\"$state\",\"reason\":" + q(if (state == "stopped") stop ?: "" else "") +
             ",\"first\":" + q(results.firstOrNull { it.error != null }?.error ?: "") +
             ",\"sent\":${sent.coerceAtMost(size)},\"size\":$size,\"sids\":" + arr(sids) + ",\"moved\":" + arr(moved) + ",\"dirs\":" + arr(dirs) + "}"
@@ -426,7 +434,11 @@ object BackPutRules {
             run.done <= 0 -> "클라우드로 파일 ${run.total}개를 올리지 못했어요 · " + reasonText(run.first)
             else -> "클라우드로 파일 ${run.total}개 중 ${run.failed}개를 올리지 못했어요 · " + reasonText(run.first)
         }
-        return if (run.mode == "move" && run.done > 0) "$head · 폰 원본은 [파일]을 열면 휴지통으로 보내요" else head
+        return when {
+            run.mode != "move" || run.done <= 0 -> head
+            run.whole && run.failed > 0 -> "$head · 폰 원본은 모두 그대로 두었어요"
+            else -> "$head · 폰 원본은 [파일]을 열면 휴지통으로 보내요"
+        }
     }
 
     fun stoppedText(run: Run.Stopped): String {
@@ -458,7 +470,7 @@ class BackPutStore(private val root: File, private val now: () -> Long = System:
         val id = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
         val d = dir(id)
         if (!d.mkdirs()) throw IOException("mkdir")
-        val sb = StringBuilder("v1\n").append(job.mode).append('\t').append(now()).append('\n')
+        val sb = StringBuilder("v1\n").append(job.mode).append('\t').append(if (job.whole) 1 else 0).append('\t').append(now()).append('\n')
         for (x in job.items) {
             require(PhoneFilesRules.segments(x.path) != null && x.source in BackPutRules.SOURCES && (x.to.isEmpty() || BackDownRules.isId(x.source, x.to)))
             sb.append(x.index).append('\t').append(x.size).append('\t').append(x.source).append('\t').append(x.to)
@@ -480,7 +492,7 @@ class BackPutStore(private val root: File, private val now: () -> Long = System:
         val l = lines(File(dir(batch), JOB))
         if (l.size < 3 || l[0] != "v1") return null
         val h = l[1].split('\t')
-        if (h.size != 2 || (h[0] != "copy" && h[0] != "move")) return null
+        if (h.size != 3 || (h[0] != "copy" && h[0] != "move")) return null
         val items = l.drop(2).mapIndexed { i, line ->
             val p = line.split('\t', limit = 6)
             if (p.size != 6 || p[0].toIntOrNull() != i) return null
@@ -489,10 +501,10 @@ class BackPutStore(private val root: File, private val now: () -> Long = System:
                 PhoneFilesRules.segments(p[5]) == null) return null
             BackPutRules.Item(i, p[5], size, p[2], p[3], p[4] == "1")
         }
-        return if (items.isEmpty()) null else BackPutRules.Job(h[0], items)
+        return if (items.isEmpty()) null else BackPutRules.Job(h[0], items, h[1] == "1")
     }
 
-    private fun createdAt(batch: String): Long? = lines(File(dir(batch), JOB)).getOrNull(1)?.split('\t')?.getOrNull(1)?.toLongOrNull()
+    private fun createdAt(batch: String): Long? = lines(File(dir(batch), JOB)).getOrNull(1)?.split('\t')?.getOrNull(2)?.toLongOrNull()
 
     fun results(batch: String): List<Result> =
         lines(File(dir(batch), DONE)).mapNotNull { line ->

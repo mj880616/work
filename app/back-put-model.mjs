@@ -12,11 +12,14 @@ export const PUT_BIG_MAX = 2 * 1024 * 1024 * 1024;
 const SOURCES = new Set(['od', 'gd']);
 
 // 고른 폰 파일 줄 → 앱에 넘길 칸. dest = {source, parent}(받을 클라우드 폴더, 맨 위는 parent 없음). 모양이 틀린 줄이 있으면 null(부른 곳이 지금 길로).
-export function putItems(rows, dest) {
+//   toOf(row) = 그 파일을 받을 클라우드 폴더 id(폴더째 — 화면이 먼저 만든 하위 폴더). 없으면 dest.parent.
+export function putItems(rows, dest, toOf = null) {
   if (!dest || !SOURCES.has(dest.source)) return null;
-  const to = typeof dest.parent === 'string' ? dest.parent : '';
   const out = [];
   for (const r of rows || []) {
+    const at = toOf ? toOf(r) : dest.parent;
+    const to = typeof at === 'string' ? at : '';
+    if (toOf && !to) return null;
     const size = Number(r?.size_bytes);
     if (!r || r.is_folder || r.size_bytes == null || r.size_bytes === '' || typeof r.item_id !== 'string' || !r.item_id
       || !Number.isSafeInteger(size) || size < 0 || size > PUT_BIG_MAX) return null;
@@ -62,6 +65,9 @@ export function putReasonText(code) {
 
 // 끝난(또는 멈춘) 묶음 한 줄 알림: {text, note, error}. kept = 옮기기에서 휴지통으로 못 보낸 폰 원본 수(화면이 센 것).
 export function putDoneText(j, {kept = 0} = {}) {
+  if (j.state === 'done' && j.mode === 'move' && j.whole && j.failed > 0) {
+    return {text: `클라우드로 파일 ${j.total}개 중 ${j.failed}개를 올리지 못했어요`, note: `${putReasonText(j.first)} · 폰 원본은 모두 그대로 두었어요`, error: true};
+  }
   if (j.state === 'stopped') {
     const tail = j.reason === 'signed_out' ? '앱 로그인을 확인하면 이어 올려요' : '앱을 다시 열면 남은 것부터 이어 올려요';
     return {text: `클라우드로 업로드가 멈췄어요(${j.left}개 남음)`, note: `${putReasonText(j.reason)} · ${tail}`, error: true};

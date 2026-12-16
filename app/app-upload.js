@@ -14,7 +14,7 @@
 //   / (앱 → 웹) up:djob:{"id","mode","total","done","failed","left","state","reason","first","kept","got","size","dirs"} · up:state의 downs:[…]
 //   넘기는 것은 클라우드 id·이름·크기·받을 폰 폴더뿐(바이트·토큰 없음). 받기는 앱이 위젯 세션으로 서버에서 직접 한다.
 // APP-뒤에서올리기 ②(요청 4226 ②): 같은 다리로 [파일] 이 폰 → 클라우드 올리기도 앱에 맡긴다(kinds에 'put'인 앱).
-//   up:put:{"mode","confirm":true,"items":[{"path","size","source","to","big"?}…]} → up:ack(step put, id) / up:pseen:<묶음>
+//   up:put:{"mode","whole","confirm":true,"items":[{"path","size","source","to","big"?}…]}(whole = 폴더째 옮기기: 하나라도 못 올리면 원본 모두 둠) → up:ack(step put, id) / up:pseen:<묶음>
 //   / (앱 → 웹) up:pjob:{"id","mode","total","done","failed","left","state","reason","first","sent","size","sids","moved","dirs"} · up:state의 puts:[…]
 //   넘기는 것은 이 폰 파일 경로·크기·받을 클라우드 폴더 id뿐(바이트·토큰·이어 올리기 주소 없음). 올리기는 앱이 위젯 세션으로 서버 입구(cloud-files)를 부르고 클라우드에 직접 보낸다.
 //   sids = 앱이 올리는 중인 서버 작업표 줄 id(화면이 '이 탭이 쥐지 않은 멈춘 줄'로 보고 끝내지 않게), moved = 옮기기에서 다 올린 폰 원본 경로(화면이 휴지통으로).
@@ -68,7 +68,7 @@ function readPut(v) {
   const strs = (a, max) => (Array.isArray(a) ? a.filter(d => typeof d === 'string').slice(0, max) : []);
   const total = n(v.total, PUT_MAX);
   return {
-    id: v.id, mode: v.mode === 'move' ? 'move' : 'copy', total, done: n(v.done, total), failed: n(v.failed, total), left: n(v.left, total),
+    id: v.id, mode: v.mode === 'move' ? 'move' : 'copy', whole: v.whole === true, total, done: n(v.done, total), failed: n(v.failed, total), left: n(v.left, total),
     state: v.state, reason: typeof v.reason === 'string' ? v.reason.slice(0, 20) : '', first: typeof v.first === 'string' ? v.first.slice(0, 20) : '',
     sent: big(v.sent), size: big(v.size), sids: strs(v.sids, PUT_MAX).filter(x => JOB_ID.test(x)), moved: strs(v.moved, PUT_MAX), dirs: strs(v.dirs, 20),
   };
@@ -213,14 +213,14 @@ export function createAppUpload(win = globalThis.window, {helloMs = UP_HELLO_MS,
     putSeen(id) { if (!usable || !BATCH.test(String(id || ''))) return false; puts.delete(id); return send(`up:pseen:${id}`); },
     // items: [{path, size, source:'od'|'gd', to(클라우드 폴더 id, 맨 위는 ''), big?}] (200개까지). 답: {ok:true, id} 또는 {ok:false, error}
     //   error: 'off' · 'none' · 'too_many' · 'busy' · 'permission' · 'bad' · 'failed' · 'timeout'. ok:false면 앱에 남는 것이 없다(부른 곳은 지금 길로).
-    async put({mode, items}) {
+    async put({mode, whole = false, items}) {
       if (!api.canPut() || (mode !== 'copy' && mode !== 'move')) return {ok: false, error: 'off'};
       if (!Array.isArray(items) || !items.length) return {ok: false, error: 'none'};
       if (items.length > PUT_MAX) return {ok: false, error: 'too_many'};
       if (busy || signing) return {ok: false, error: 'busy'};
       busy = true;
       try {
-        const r = await step(`up:put:${JSON.stringify({mode, confirm: true, items})}`, 'put');
+        const r = await step(`up:put:${JSON.stringify({mode, whole: !!whole, confirm: true, items})}`, 'put');
         return r.ok && r.id ? {ok: true, id: r.id} : {ok: false, error: r.error || 'failed'};
       } finally { busy = false; }
     },

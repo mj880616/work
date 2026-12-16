@@ -104,6 +104,7 @@
 - 같은 '뒤에서 올리기' 작업(`BackUploadWorker`, WorkManager 앞쪽 작업 dataSync, 같은 알림 자리 '파일 3/12 클라우드로 올리는 중')이 위젯 세션으로 서버 입구 `cloud-files`의 `upload_open`·`upload_resume`·`upload_progress`·`upload_done`(웹 화면이 쓰는 그대로, 네 모양만 `WidgetRules.allowedParts`)을 부르고, 서버가 열어 준 그 클라우드의 이어 올리기 주소에 서버가 정한 조각(5MB)씩 직접 보낸다(`WidgetHttp.put`).
 - 이어 올리기 주소는 서버 `safeUploadUrl`과 같은 주소 규칙만 따라가고(`BackPutRules.isUploadUrl`), 로그인 머리글·apikey를 싣지 않는다. 다시 걸리면 같은 서버 줄로 `upload_resume`이 '클라우드가 받은 곳'부터 잇는다. 서버가 클라우드에 물어 맞춘 뒤(`upload_done`)에만 '올림'.
 - 폰 원본은 앱이 지우지 않는다. 옮기기는 다 끝난 묶음 상태(`up:pjob`의 `moved`)를 [파일] 화면이 보일 때 지금 길(폰 휴지통, 사진·동영상은 안드로이드 확인 창)로 보내고 `up:pseen`으로 기록을 지운다.
+- 폴더째(이 폰 폴더 → 클라우드): 화면이 클라우드 폴더·하위 폴더를 먼저 만든 뒤 안의 파일을 파일마다 받을 하위 폴더 id(`to`)와 함께 한 묶음으로 넘긴다(200개까지, 넘으면 지금 길). 옮기기는 `whole` — 하나라도 못 올리면 `moved`를 비워 폰 원본을 모두 둔다.
 - 묶음 기록은 앱 전용·백업 제외 폴더 `back-put/`(바이트 없음, 경로·크기·서버 줄 id만), 3일 뒤 지운다. 한 번에 200개, 한 파일 2GB(200MB 넘으면 화면에서 [그래도 업로드]를 고른 것만). 권한·서버·DB·Edge 변경 없음. JVM 시험 `BackPutTest`.
 
 ## 줄 손잡이 자리를 뒤로가기 제스처에서 빼기 (0.5.52, EDGRIP2 — 요청 #4326)
