@@ -1,13 +1,13 @@
 -- SELECT only. Works after apply (record + tables) and after rollback/dry-run (no record + no tables). Aggregates only; no row values.
 -- 적용 뒤 기대: migration recorded 예 / tables and helpers 예 / RLS on both 예 / one owner policy each 예 / anon service_role or public privilege 아니오 /
 --   authenticated insert or update whole table 아니오 / authenticated update of id workspace_id created_at 아니오 / helpers immutable invoker 예 /
---   svg check sample 예 / triggers 0 / rows 0 0.
+--   folder view function accepts wardrobe 예 / triggers 0 / rows 0 0.
 -- expect: anon service_role or public privilege = 아니오
 -- expect: authenticated insert or update whole table = 아니오
 -- expect: authenticated update of id workspace_id created_at = 아니오
 -- expect: triggers = 0
 -- expect: rows = 기록
--- 되돌린 뒤 기대: migration recorded 아니오 / tables and helpers 아니오(나머지 줄은 '해당 없음').
+-- 되돌린 뒤 기대: migration recorded 아니오 / tables and helpers 아니오 / folder view function accepts wardrobe 아니오(나머지 줄은 '해당 없음').
 with m as (select to_regclass('public.app_body_measures') as oid), s as (select to_regclass('public.app_body_shapes') as oid),
  f as (select to_regprocedure('private.app_drawing_svg_ok(text)') as a, to_regprocedure('private.app_body_json_ok(text,jsonb)') as b)
 select 'migration recorded' as item,case when exists(select 1 from supabase_migrations.schema_migrations where version='20261216223000' and name='wardrobe_body') then '예' else '아니오' end as value
@@ -31,6 +31,10 @@ union all select 'authenticated update of id workspace_id created_at',case when 
 union all select 'helpers immutable invoker',case when (select a from f) is null then '해당 없음'
   when (select count(*) from pg_proc where oid in ((select a from f),(select b from f)) and not prosecdef and provolatile='i' and proconfig=array['search_path=""'])=2
    and not has_function_privilege('anon',(select a from f),'execute') and not has_function_privilege('anon',(select b from f),'execute') then '예' else '아니오' end
+union all select 'folder view function accepts wardrobe',case when (select count(*) from pg_proc where oid=to_regprocedure('public.app_note_folder_set_table_view(uuid,jsonb)')
+  and prosecdef and proconfig=array['search_path=""'] and md5(prosrc)='2682a526b97e87b2a78a275d062605bd')=1
+  and has_function_privilege('authenticated',to_regprocedure('public.app_note_folder_set_table_view(uuid,jsonb)'),'execute')
+  and not has_function_privilege('anon',to_regprocedure('public.app_note_folder_set_table_view(uuid,jsonb)'),'execute') then '예' else '아니오' end
 union all select 'triggers',case when (select oid from m) is null then '해당 없음' else (select count(*) from pg_trigger where tgrelid in ((select oid from m),(select oid from s)) and not tgisinternal)::text end
 union all select 'rows',case when (select oid from m) is null then '해당 없음' else
   (select reltuples::bigint::text from pg_class where oid=(select oid from m))||' '||(select reltuples::bigint::text from pg_class where oid=(select oid from s)) end;

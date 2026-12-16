@@ -24,7 +24,16 @@ const prerequisites=`
   create role supabase_read_only_user login bypassrls;
   grant pg_read_all_data to supabase_read_only_user;
   grant authenticated to postgres;
-  grant service_role to postgres;`;
+  grant service_role to postgres;
+  create table public.app_note_folders(id uuid primary key, workspace_id uuid not null references public.app_workspaces(id), name text not null, table_view jsonb);
+  alter table public.app_note_folders enable row level security;
+  grant select on public.app_note_folders to authenticated;
+  create policy test_owner_all on public.app_note_folders for all to authenticated using (private.app_is_workspace_owner(workspace_id)) with check (private.app_is_workspace_owner(workspace_id));`;
+const FOLDER_A='24000000-0000-4000-8000-0000000000a1',FOLDER_B='24000000-0000-4000-8000-0000000000b1';
+// The folder view function as 20261211080000_note_properties made it (cut from that file, so the hash check sees the production body).
+const noteProps=await readFile(new URL('../../supabase/migrations/20261211080000_note_properties.sql',import.meta.url),'utf8');
+const tableViewFn=noteProps.slice(noteProps.indexOf('create function public.app_note_folder_set_table_view'),noteProps.indexOf('$$;',noteProps.indexOf('create function public.app_note_folder_set_table_view'))+3)
+ +'\nrevoke all on function public.app_note_folder_set_table_view(uuid, jsonb) from public, anon, authenticated, service_role;\ngrant execute on function public.app_note_folder_set_table_view(uuid, jsonb) to authenticated;';
 const GOOD='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 500"><defs><linearGradient id="g1"><stop offset="0" stop-color="#ccc"/></linearGradient></defs><ellipse cx="100" cy="30" rx="18" ry="22" fill="url(#g1)" stroke="#333" stroke-width="1.4"/><path d="M80 60 C90 70 110 70 120 60" fill="none" stroke="#333"/><use href="#g1"/></svg>';
 
 test('wardrobe body db: plan, dry-run, apply, owner only, day key, trash, shapes, svg check, rollback',{timeout:240000},async t=>{
@@ -33,7 +42,8 @@ test('wardrobe body db: plan, dry-run, apply, owner only, day key, trash, shapes
  let pool;
  try{
   await cluster.initialise();await cluster.start();pool=trackPool(new pg.Pool({host:'127.0.0.1',port,user:'postgres',password,database:'postgres',ssl:false}));
-  await pool.query(fixture);await pool.query(prerequisites);
+  await pool.query(fixture);await pool.query(prerequisites);await pool.query(tableViewFn);
+  await pool.query('insert into public.app_note_folders values ($1,$2,$3,null),($4,$5,$6,null)',[FOLDER_A,WS_A,'가상 옷장',FOLDER_B,WS_B,'남의 폴더']);
   const migration=await read('supabase/migrations/'+stem+'.sql');
   const [precheck,postcheck,snapshot,rollbackSQL]=await Promise.all(['precheck','postcheck','snapshot','rollback'].map(k=>read('docs/'+stem+'.'+k+'.sql')));
   const readOnly=async sql=>{const c=await pool.connect();try{await c.query('begin read only');await c.query('set local role supabase_read_only_user');const r=await c.query(sql);await c.query('commit');return r.rows;}catch(e){await c.query('rollback');throw e;}finally{c.release();}};
@@ -45,10 +55,10 @@ test('wardrobe body db: plan, dry-run, apply, owner only, day key, trash, shapes
   const measure=(c,ws,day,cols={kg:70.2})=>{const k=Object.keys(cols);return c.query(`insert into public.app_body_measures(workspace_id,day,${k.join(',')}) values ($1,$2,${k.map((_,i)=>'$'+(i+3)).join(',')}) returning id`,[ws,day,...k.map(x=>cols[x])]).then(r=>r.rows[0].id);};
   const shape=(c,ws,cols)=>{const k=Object.keys(cols);return c.query(`insert into public.app_body_shapes(workspace_id,${k.join(',')}) values ($1,${k.map((_,i)=>'$'+(i+2)).join(',')}) returning id`,[ws,...k.map(x=>cols[x])]).then(r=>r.rows[0].id);};
 
-  await t.test('approval plan: expanded rules, full flow, no definer function, dry-run ends in rollback',()=>{
+  await t.test('approval plan: expanded rules, full flow, only the folder view function is definer, dry-run ends in rollback',()=>{
    const plan=prepareMigration({mode:'apply',version,runId:'1',root});
    assert.equal(plan.flow,'full');
-   assert.deepEqual(plan.review?.definer||[],[]);
+   assert.deepEqual(plan.review?.definer||[],['public.app_note_folder_set_table_view']);
    assert.match(toDryRun(migration),/rollback;\s*$/);
   });
   await t.test('precheck: all yes before apply',()=>{
@@ -61,7 +71,7 @@ test('wardrobe body db: plan, dry-run, apply, owner only, day key, trash, shapes
   await t.test('apply passes postcheck; second apply refused',async()=>{
    const apply=await run('apply','9952');assert.equal(apply.ok,true,apply.summary);
    const want={'migration recorded':'예','tables and helpers':'예','RLS on both':'예','one owner policy each':'예','anon service_role or public privilege':'아니오',
-    'authenticated insert or update whole table':'아니오','authenticated update of id workspace_id created_at':'아니오','helpers immutable invoker':'예','triggers':'0'};
+    'authenticated insert or update whole table':'아니오','authenticated update of id workspace_id created_at':'아니오','helpers immutable invoker':'예','folder view function accepts wardrobe':'예','triggers':'0'};
    for(const r of await readOnly(postcheck))if(r.item in want)assert.equal(r.value,want[r.item],r.item);
    assert.equal((await run('apply','9953')).ok,false);
   });
@@ -108,6 +118,19 @@ test('wardrobe body db: plan, dry-run, apply, owner only, day key, trash, shapes
    assert.equal((await stranger(c=>c.query('select id from public.app_body_shapes where id=$1',[s]))).rows.length,0);
    await assert.rejects(anon(c=>c.query('select private.app_drawing_svg_ok($1)',[GOOD])),{code:'42501'});
    assert.equal((await owner(c=>c.query('select private.app_drawing_svg_ok($1) ok',[GOOD]))).rows[0].ok,true);
+  });
+  await t.test('folder view: wardrobe settings accepted for my folder only, shapes checked, other keys as before',async()=>{
+   const setView=(c,id,v)=>c.query('select public.app_note_folder_set_table_view($1,$2) r',[id,v===null?null:JSON.stringify(v)]).then(r=>r.rows[0].r);
+   const v={cols:['p_abcdefgh'],wardrobe:{on:true,region:'서울 › 가상구',fit:true,goal_kg:68.5,goal_fat:18,height:172,ref:'m30',more:{day:'2026-12-16',n:1}}};
+   assert.deepEqual((await owner(c=>setView(c,FOLDER_A,v))).table_view,v);
+   assert.deepEqual((await pool.query('select table_view from public.app_note_folders where id=$1',[FOLDER_A])).rows[0].table_view,v);
+   await assert.rejects(owner(c=>setView(c,FOLDER_B,{wardrobe:{on:true}})),{code:'42501'});
+   for(const wardrobe of [{},{on:'yes'},{on:true,x:1},{on:true,region:'a'.repeat(41)},{on:true,region:'a\nb'},{on:true,goal_kg:10},{on:true,goal_fat:90},
+     {on:true,height:20},{on:true,ref:'Bad Ref'},{on:true,fit:1},{on:true,more:{day:'12-16',n:1}},{on:true,more:{day:'2026-12-16',n:1.5}},{on:true,more:{day:'2026-12-16',n:1,x:2}},[]])
+    await assert.rejects(owner(c=>setView(c,FOLDER_A,{wardrobe})),{code:'22023'},JSON.stringify(wardrobe));
+   await assert.rejects(owner(c=>setView(c,FOLDER_A,{look:'x'})),{code:'22023'});
+   assert.equal((await owner(c=>setView(c,FOLDER_A,{cols:[],cal_key:null}))).ok,true);
+   await assert.rejects(anon(c=>setView(c,FOLDER_A,{cols:[]})),{code:'42501'});
   });
   await t.test('rollback stops while rows exist, then returns to the snapshot',async()=>{
    await assert.rejects(pool.query(rollbackSQL),/WARDROBE_BODY_ROLLBACK_BLOCKED: rows exist/);

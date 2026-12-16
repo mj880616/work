@@ -50,7 +50,9 @@ test('권한: anon·PUBLIC·service_role 없음, authenticated는 읽기·지우
     assert.ok(updCols.includes('deleted_at') && updCols.includes('updated_at'), t + ' 휴지통·판');
   }
   assert.doesNotMatch(body, /\bto (anon|public|service_role)\b/);
-  assert.doesNotMatch(body, /security definer/);
+  // DEFINER는 원문 해시를 확인하고 교체하는 폴더 보기 설정 함수 하나뿐(새 DEFINER 없음).
+  assert.equal((body.match(/security definer/g) || []).length, 1);
+  assert.match(body, /create or replace function public\.app_note_folder_set_table_view\(p_id uuid, p_view jsonb\) returns jsonb language plpgsql volatile security definer set search_path = ''/);
 });
 
 test('정책: 표마다 주인 하나(authenticated만), 공유 함수·트리거 없음', () => {
@@ -82,6 +84,19 @@ test('몸 칸 범위·하루 한 줄·jsonb 모양 검사', () => {
   assert.match(body, /create unique index app_body_measures_day_key on public\.app_body_measures \(workspace_id, day\) where deleted_at is null;/);
   for (const k of ['segments', 'ranges', 'anchors', 'measures', 'photo']) assert.match(body, new RegExp(`private\\.app_body_json_ok\\('${k}', ${k}\\)`));
   assert.match(body, /p->>'src' in \('gd', 'od'\)/);
+});
+
+test('폴더 보기 설정 함수: 앞 판 원문 해시 확인 뒤 wardrobe 칸만 더함, 되돌리기는 앞 판 원문', () => {
+  const old = readFileSync('supabase/migrations/20261211080000_note_properties.sql', 'utf8');
+  const i = old.indexOf('create function public.app_note_folder_set_table_view'), a = old.indexOf('$$', i) + 2, oldSrc = old.slice(a, old.indexOf('$$', a));
+  const j = sql.indexOf('create or replace function public.app_note_folder_set_table_view'), b = sql.indexOf('$$', j) + 2, newSrc = sql.slice(b, sql.indexOf('$$', b));
+  assert.match(sql, /md5\(prosrc\) = '0f7a4f3b5a64886e7fa0b205b1734f7b'/);
+  // 새 원문 = 앞 판 원문 + 키 목록에 'wardrobe' + wardrobe 모양 검사만(주인 확인·쓰는 칸은 그대로).
+  assert.equal(newSrc.replace(/, 'wardrobe'\)\)/, '))').replace(/\n       -- X1 옷장[\s\S]*?\)\)\)\)\)\) then/, ')) then'), oldSrc);
+  assert.match(newSrc, /k not in \('on', 'region', 'fit', 'goal_kg', 'goal_fat', 'height', 'ref', 'more'\)/);
+  const r = rollback.indexOf('create or replace function public.app_note_folder_set_table_view'), c = rollback.indexOf('$$', r) + 2;
+  assert.equal(rollback.slice(c, rollback.indexOf('$$', c)), oldSrc);
+  assert.match(flat(rollback), /grant execute on function public\.app_note_folder_set_table_view\(uuid, jsonb\) to authenticated;/);
 });
 
 test('기록 한 줄·사후 확인·되돌리기(줄이 있으면 멈춤, 표·함수·기록만)', () => {

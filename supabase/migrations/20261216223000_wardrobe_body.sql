@@ -13,8 +13,9 @@ begin;
 --   4) public.app_body_shapes: 체형 그림(SVG)·기준점·치수 어림·키·그린 때 체중·전신 사진 가리키기(Drive/OneDrive id만, 바이트 없음).
 --   두 표 모두 RLS 켬, 정책 1개(authenticated만, 작업공간 주인 — private.app_is_workspace_owner), anon·PUBLIC·service_role 권한 없음.
 --   칸 단위 권한: id·workspace_id는 넣을 때만(고칠 수 없음), created_at은 서버만. 지우기는 휴지통(deleted_at), 휴지통 비우기용 delete는 주인만.
+--   5) public.app_note_folder_set_table_view: 노트 폴더 보기 설정에 'wardrobe' 칸(옷장으로 보기·옷장 보기 설정)을 받게 원문 해시 확인 뒤 교체.
 --   공유 없음: app_collab_* 함수가 이 표를 읽지 않는다(공유 4종 밖). 운영자 화면·원장 자동 기록도 읽지 않는다.
--- 안 하는 것: 기존 표·칸·정책·권한·함수·행 변경, 트리거·확장 추가, anon·PUBLIC 권한, rtw_* 객체.
+-- 안 하는 것: 기존 표·칸·정책·권한·행 변경, 위 5) 밖 기존 함수 변경, 트리거·확장 추가, anon·PUBLIC 권한, rtw_* 객체.
 -- 짝: docs/20261216223000_wardrobe_body.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
@@ -27,7 +28,9 @@ begin
      or to_regclass('public.app_body_shapes') is not null
      or to_regprocedure('private.app_drawing_svg_ok(text)') is not null
      or to_regprocedure('private.app_body_json_ok(text,jsonb)') is not null
-     or not exists (select 1 from pg_proc where oid = to_regprocedure('private.app_is_workspace_owner(uuid)') and prosecdef) then
+     or not exists (select 1 from pg_proc where oid = to_regprocedure('private.app_is_workspace_owner(uuid)') and prosecdef)
+     or (select count(*) from pg_proc where oid = to_regprocedure('public.app_note_folder_set_table_view(uuid,jsonb)')
+         and prosecdef and proconfig = array['search_path=""'] and md5(prosrc) = '0f7a4f3b5a64886e7fa0b205b1734f7b') <> 1 then
     raise exception 'WARDROBE_BODY_PREREQUISITE_CHANGED; stop';
   end if;
 end
@@ -259,6 +262,61 @@ create policy app_body_shapes_owner_all on public.app_body_shapes for all to aut
   using (private.app_is_workspace_owner(workspace_id))
   with check (private.app_is_workspace_owner(workspace_id));
 
+-- 5) 노트 폴더 보기 설정 함수에 'wardrobe' 칸 하나를 더한다(같은 이름·서명·DEFINER·빈 search_path·실행 authenticated만 그대로, 원문 해시 확인 뒤 교체).
+--    폴더 ⋯ [옷장으로 보기] = table_view.wardrobe.on, 옷장 보기 설정(날씨 지역·[핏] 켬·몸 목표·키·기준표·[다른 것 보기] 쪽수)도 이 폴더 설정에 둔다
+--    (한 사람 = 작업공간 하나라 사람별 설정과 같음, view_prefs 큰 검사를 건드리지 않음). 다른 칸의 검사·주인 확인·쓰는 칸은 그대로.
+create or replace function public.app_note_folder_set_table_view(p_id uuid, p_view jsonb)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  ws uuid;
+begin
+  if p_id is null or (p_view is not null and (pg_catalog.jsonb_typeof(p_view) <> 'object'
+       or pg_catalog.octet_length(p_view::text) > 8192
+       or exists (select 1 from pg_catalog.jsonb_object_keys(p_view) k where k not in ('cols', 'sort', 'filters', 'widths', 'cal_key', 'wardrobe'))
+       or (p_view ? 'cols' and pg_catalog.jsonb_typeof(p_view -> 'cols') <> 'array')
+       or (p_view ? 'sort' and pg_catalog.jsonb_typeof(p_view -> 'sort') not in ('object', 'null'))
+       or (p_view ? 'filters' and pg_catalog.jsonb_typeof(p_view -> 'filters') <> 'array')
+       or (p_view ? 'widths' and pg_catalog.jsonb_typeof(p_view -> 'widths') <> 'object')
+       or (p_view ? 'cal_key' and pg_catalog.jsonb_typeof(p_view -> 'cal_key') not in ('string', 'null'))
+       -- X1 옷장: 폴더 보기 '옷장'과 그 보기 설정(지역·핏 켬·목표·키·기준표·다른 것 보기 쪽수). 사람 정보·기록 내용 없음.
+       or (p_view ? 'wardrobe' and (pg_catalog.jsonb_typeof(p_view -> 'wardrobe') <> 'object'
+         or exists (select 1 from pg_catalog.jsonb_object_keys(p_view -> 'wardrobe') k
+                     where k not in ('on', 'region', 'fit', 'goal_kg', 'goal_fat', 'height', 'ref', 'more'))
+         or pg_catalog.jsonb_typeof(p_view -> 'wardrobe' -> 'on') is distinct from 'boolean'
+         or (p_view -> 'wardrobe' ? 'fit' and pg_catalog.jsonb_typeof(p_view -> 'wardrobe' -> 'fit') <> 'boolean')
+         or (p_view -> 'wardrobe' ? 'region' and (pg_catalog.jsonb_typeof(p_view -> 'wardrobe' -> 'region') <> 'string'
+               or pg_catalog.char_length(p_view -> 'wardrobe' ->> 'region') > 40 or (p_view -> 'wardrobe' ->> 'region') ~ '[[:cntrl:]]'))
+         or (p_view -> 'wardrobe' ? 'ref' and (pg_catalog.jsonb_typeof(p_view -> 'wardrobe' -> 'ref') <> 'string'
+               or (p_view -> 'wardrobe' ->> 'ref') !~ '^[a-z0-9_]{1,20}$'))
+         or (p_view -> 'wardrobe' ? 'goal_kg' and (pg_catalog.jsonb_typeof(p_view -> 'wardrobe' -> 'goal_kg') <> 'number'
+               or (p_view -> 'wardrobe' ->> 'goal_kg')::numeric not between 20 and 300))
+         or (p_view -> 'wardrobe' ? 'goal_fat' and (pg_catalog.jsonb_typeof(p_view -> 'wardrobe' -> 'goal_fat') <> 'number'
+               or (p_view -> 'wardrobe' ->> 'goal_fat')::numeric not between 3 and 60))
+         or (p_view -> 'wardrobe' ? 'height' and (pg_catalog.jsonb_typeof(p_view -> 'wardrobe' -> 'height') <> 'number'
+               or (p_view -> 'wardrobe' ->> 'height')::numeric not between 80 and 250))
+         or (p_view -> 'wardrobe' ? 'more' and (pg_catalog.jsonb_typeof(p_view -> 'wardrobe' -> 'more') <> 'object'
+               or exists (select 1 from pg_catalog.jsonb_object_keys(p_view -> 'wardrobe' -> 'more') k where k not in ('day', 'n'))
+               or (p_view -> 'wardrobe' -> 'more' ->> 'day') !~ '^\d{4}-\d{2}-\d{2}$'
+               or pg_catalog.jsonb_typeof(p_view -> 'wardrobe' -> 'more' -> 'n') <> 'number'
+               or (p_view -> 'wardrobe' -> 'more' ->> 'n') !~ '^\d{1,2}$')))))) then
+    raise exception using errcode = '22023', message = 'NOTE_FOLDER_PROPS_ARGS';
+  end if;
+  select f.workspace_id into ws from public.app_note_folders f where f.id = p_id;
+  if ws is null or not private.app_is_workspace_owner(ws) then
+    raise exception using errcode = '42501', message = 'NOTE_FOLDER_PROPS_FORBIDDEN';
+  end if;
+  update public.app_note_folders f set table_view = p_view where f.id = p_id and f.workspace_id = ws;
+  return pg_catalog.jsonb_build_object('ok', true, 'id', p_id, 'table_view', p_view);
+end
+$$;
+revoke all on function public.app_note_folder_set_table_view(uuid, jsonb) from public, anon, authenticated, service_role;
+grant execute on function public.app_note_folder_set_table_view(uuid, jsonb) to authenticated;
+
 -- 사후 확인: 어긋나면 전체 취소.
 do $$
 declare
@@ -291,12 +349,17 @@ begin
   if (select count(*) from pg_proc where oid in (to_regprocedure('private.app_drawing_svg_ok(text)'), to_regprocedure('private.app_body_json_ok(text,jsonb)'))
         and not prosecdef and provolatile = 'i' and proconfig = array['search_path=""']) <> 2
      or has_function_privilege('anon', to_regprocedure('private.app_drawing_svg_ok(text)'), 'execute')
-     or has_function_privilege('anon', to_regprocedure('private.app_body_json_ok(text,jsonb)'), 'execute') then
+     or has_function_privilege('anon', to_regprocedure('private.app_body_json_ok(text,jsonb)'), 'execute')
+     or (select count(*) from pg_proc where oid = to_regprocedure('public.app_note_folder_set_table_view(uuid,jsonb)')
+         and prosecdef and proconfig = array['search_path=""'] and md5(prosrc) = '2682a526b97e87b2a78a275d062605bd') <> 1
+     or not has_function_privilege('authenticated', to_regprocedure('public.app_note_folder_set_table_view(uuid,jsonb)'), 'execute')
+     or has_function_privilege('anon', to_regprocedure('public.app_note_folder_set_table_view(uuid,jsonb)'), 'execute')
+     or has_function_privilege('service_role', to_regprocedure('public.app_note_folder_set_table_view(uuid,jsonb)'), 'execute') then
     raise exception 'WARDROBE_BODY_POSTCHECK_FAILED; stop';
   end if;
 end
 $$;
 
 insert into supabase_migrations.schema_migrations (version, name, statements)
-values ('20261216223000', 'wardrobe_body', array['X1-1 wardrobe: new owner-only tables app_body_measures (daily weight and body composition, one live row per day, trash by deleted_at) and app_body_shapes (body outline SVG, anchors, rough measures, photo pointer only); one permissive owner policy each (authenticated, private.app_is_workspace_owner); authenticated select/delete + column insert/update (no update of id/workspace_id/created_at); new immutable invoker helpers private.app_drawing_svg_ok(text) (allow-list SVG check, rejects script/image/foreignObject/style/on*/outside addresses) and private.app_body_json_ok(text,jsonb) (jsonb shape check), execute for authenticated only; clothes, outfits and worn days stay in notes (no table); no anon/PUBLIC/service_role, no trigger, no change to existing tables, policies, grants, functions or rows']);
+values ('20261216223000', 'wardrobe_body', array['X1-1 wardrobe: new owner-only tables app_body_measures (daily weight and body composition, one live row per day, trash by deleted_at) and app_body_shapes (body outline SVG, anchors, rough measures, photo pointer only); one permissive owner policy each (authenticated, private.app_is_workspace_owner); authenticated select/delete + column insert/update (no update of id/workspace_id/created_at); new immutable invoker helpers private.app_drawing_svg_ok(text) (allow-list SVG check, rejects script/image/foreignObject/style/on*/outside addresses) and private.app_body_json_ok(text,jsonb) (jsonb shape check), execute for authenticated only; public.app_note_folder_set_table_view replaced in place (same signature, definer, empty search_path, authenticated only) to accept one more key wardrobe (folder wardrobe view settings, shape-checked); clothes, outfits and worn days stay in notes (no table); no anon/PUBLIC/service_role, no trigger, no change to existing tables, policies, grants, functions or rows']);
 commit;
