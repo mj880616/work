@@ -106,6 +106,8 @@ import {planMarkOf,planMarkEl,planMarkSuffix} from './report-plan-mark.js';
   // 일기·오늘 한 일 줄(늦게 붙는 칸)은 그대로 두고 그 사이 자리에 넣는다. 초점이 바뀐 줄 안에 있었으면 새 첫 줄로 옮긴다.
   function refresh(itemsFor){
     lastItems=itemsFor;
+    // renew를 부른 뒤 달력이 새 일정으로 다시 그리는 첫 번(그리기는 다음 그림 틀로 미뤄질 수 있다): 그 줄로 한 번 더 채운다.
+    if(renewing){const r=renewing;renewing=null;if(stillOpen(r))refill(r,itemsFor,knownDay(r.date))}
     const at=waiting;
     if(!at||!stillOpen(at)){waiting=null;return false}
     if(!knownDay(at.date))return false;
@@ -129,13 +131,15 @@ import {planMarkOf,planMarkEl,planMarkSuffix} from './report-plan-mark.js';
   }
   // FIXB(VF121e): 열린 그날 창 안에서 일정을 바꾼 쪽(메뉴 [삭제] 등)이 일정을 다시 읽은 뒤 부른다 — 달력이 방금 그린 그날 줄로 창 목록을 한 번 다시 채운다.
   // 그날 창 줄을 그리는 곳은 여기 하나(dayRows)이고, 줄 내용은 달력 그리기가 refresh로 넘긴 마지막 itemsFor다.
+  // 달력 다시 그리기가 renew보다 늦게 오면(requestAnimationFrame으로 합쳐 그림) 지금의 lastItems는 옛 줄이다 — 다음 refresh에서 새 줄로 다시 채운다(renewing).
   function renew(){
     const at=current;
-    if(!at||!lastItems||!stillOpen(at))return false;
-    refill(at,lastItems,knownDay(at.date));
+    if(!at||!stillOpen(at))return false;
+    renewing=at;
+    if(lastItems)refill(at,lastItems,knownDay(at.date));
     return true;
   }
-  let waiting=null,current=null,lastItems=null;
+  let waiting=null,current=null,lastItems=null,renewing=null;
 
   ensureModal();
   window.KPTUCalendarDayOverflow={apply,open,refresh,renew};
