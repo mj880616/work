@@ -132,7 +132,7 @@ for (const width of [1280, 412]) {
     const find = await screenFind(page);
     await find.fill('가지');
     await expect(page.locator('[data-nb-finds]')).toBeVisible();
-    for (const [a, b] of [['[data-nb-focusbar]', '.nb-tools'], ['[data-nb-finds]', '.nb-tools'], ['[data-nb-focusbar]', '[data-nb-finds]']]) expect(await overlap(page, a, b), `${a} × ${b}`).toBe(false);
+    for (const [a, b] of [['[data-nb-focusbar]', '.nb-rail'], ['[data-nb-finds]', '.nb-rail'], ['[data-nb-focusbar]', '.nb-view'], ['[data-nb-finds]', '.nb-view'], ['[data-nb-focusbar]', '[data-nb-finds]']]) expect(await overlap(page, a, b), `${a} × ${b}`).toBe(false);
     expect(errors).toEqual([]);
   });
 
@@ -146,7 +146,8 @@ for (const width of [1280, 412]) {
     await expect(page.locator('[data-nb-finds]')).toBeVisible();
     await expect(page.locator('[data-nb-bar]')).toBeVisible();
     expect(await overlap(page, '[data-nb-bar]', '[data-nb-finds]')).toBe(false);
-    expect(await overlap(page, '[data-nb-bar]', '.nb-tools')).toBe(false);
+    expect(await overlap(page, '[data-nb-bar]', '.nb-rail')).toBe(false);
+    expect(await overlap(page, '[data-nb-bar]', '.nb-view')).toBe(false);
     // 찾기를 끝내면 막대는 고른 상자 곁으로 돌아온다(목록이 없으니 비킬 곳도 없음).
     await find.fill('');
     await expect(page.locator('[data-nb-finds]')).toBeHidden();
