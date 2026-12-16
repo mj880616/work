@@ -23,13 +23,13 @@ begin;
 -- 권한: 새 표 RLS 켬, authenticated 정책 하나(작업공간 주인 private.app_is_workspace_owner), 칸 단위 넣기·고치기. anon·PUBLIC·service_role 없음.
 --   공유(app_collab_*)·운영자 화면으로 열리지 않는다.
 -- 안 하는 것: 기존 표 줄·정책·표 권한·트리거·함수 변경, rtw_* 객체, 확장.
--- 짝: docs/20261216184200_note_timeline.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
+-- 짝: docs/20261217030000_note_timeline.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 
 do $$
 begin
-  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261216184200')
+  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261217030000')
      or (select count(*) from supabase_migrations.schema_migrations where version = '20261211080000' and name = 'note_properties') <> 1
      or to_regclass('public.app_notes') is null
      or to_regclass('public.app_note_folders') is null
@@ -288,5 +288,5 @@ end
 $$;
 
 insert into supabase_migrations.schema_migrations (version, name, statements)
-values ('20261216184200', 'note_timeline', array['X2-1 note timeline (plants growth records, request 4187): new table app_note_timeline (owner RLS, column grants, workspace filled from the note by an invoker before trigger, note must be visible and not in trash, day not after Seoul today, photos must be attachments of that note, 3000 rows per note, version bump on update, no delete = trash via deleted_at, source server default) + private.app_note_timeline_shape_ok (invoker shape check) + app_note_folders.timeline_def jsonb (object, 8KB) written only by SECURITY DEFINER app_note_folder_set_timeline_def(uuid,jsonb) (empty search_path, authenticated only, folder owner only). No anon/PUBLIC/service_role.']);
+values ('20261217030000', 'note_timeline', array['X2-1 note timeline (plants growth records, request 4187): new table app_note_timeline (owner RLS, column grants, workspace filled from the note by an invoker before trigger, note must be visible and not in trash, day not after Seoul today, photos must be attachments of that note, 3000 rows per note, version bump on update, no delete = trash via deleted_at, source server default) + private.app_note_timeline_shape_ok (invoker shape check) + app_note_folders.timeline_def jsonb (object, 8KB) written only by SECURITY DEFINER app_note_folder_set_timeline_def(uuid,jsonb) (empty search_path, authenticated only, folder owner only). No anon/PUBLIC/service_role.']);
 commit;

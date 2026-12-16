@@ -10,5 +10,5 @@ union all select 'trigger',tgrelid::regclass::text||'.'||tgname,tgenabled::text 
   where tgrelid in (to_regclass('public.app_note_folders')) and not tgisinternal or tgname='app_note_timeline_before'
 union all select 'constraint',conrelid::regclass::text||'.'||conname,md5(pg_get_constraintdef(oid)) from pg_constraint
   where conrelid=to_regclass('public.app_note_folders')
-union all select 'history',version,name from supabase_migrations.schema_migrations where version='20261216184200'
+union all select 'history',version,name from supabase_migrations.schema_migrations where version='20261217030000'
 order by 1,2,3;

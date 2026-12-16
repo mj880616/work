@@ -50,3 +50,23 @@ test('서버: 영구 삭제(purge)는 구글만, confirm:true, 100개까지, 줄
   assert.match(h, /export const PURGE_MAX = 100;/);
   assert.match(h, /PURGE_PICK_FIELDS = "id,trashed,ownedByMe,driveId,capabilities\(canDelete\)"/);
 });
+
+// C15(이슈 3636번, 사용자 결정 2026-12-13): 휴지통 줄 우클릭 [휴지통 비우기]. 구글은 목록(trash_list)을 읽어 개수를 보인 뒤 '되돌릴 수 없어요' 확인을 거쳐서만
+// 같은 purge(confirm:true, 100개씩)로 지운다. 통째 비우기 API는 쓰지 않는다. 원드라이브는 서버 삭제 없이 웹 휴지통 열기(확인 뒤).
+test('휴지통 줄 우클릭 [휴지통 비우기]: 확인 뒤에만 목록에 보인 구글 파일을 purge, 원드라이브는 웹 열기만', () => {
+  const src = read('app/files-trash.js'), files = read('app/files.js');
+  const code = src.split('\n').filter(l => !l.trim().startsWith('//')).join('\n');
+  const body = code.slice(code.indexOf('export async function emptyCloudTrashAll('), code.indexOf('export function openCloudTrash('));
+  assert.ok(body.length > 200);
+  assert.ok(body.indexOf("call('trash_list'") < body.indexOf('askConfirm(anchor, {text: `${NAME.gd}'), '목록을 먼저 읽어 개수를 보인다');
+  assert.ok(body.indexOf('askConfirm(anchor, {text: `${NAME.gd}') < body.indexOf("call('purge'"), '확인 뒤에만 서버 삭제');
+  assert.match(body, /if \(!ok\) return;/);
+  assert.match(body, /call\('purge', \{source: 'gd', ids: part, confirm: true\}\)/);
+  assert.match(body, /ok: EMPTY_LABEL, danger: true/);
+  const od = body.slice(body.indexOf("if (source === 'od')"), body.indexOf('const ids = [];'));
+  assert.doesNotMatch(od, /call\('purge'/, '원드라이브는 서버 삭제 없음');
+  assert.match(od, /window\.open\(web, '_blank', 'noopener,noreferrer'\)/);
+  assert.match(od, /d\.web\.startsWith\('https:\/\/onedrive\.live\.com\/'\)/);
+  assert.match(files, /ftTrashRowHtml\(\{attrs: \{'data-fx-cloud-trash': source, 'aria-haspopup': 'dialog'\}, label: '휴지통', emptyKey: `cloud-trash-\$\{source\}`\}\)/);
+  assert.match(files, /const source = \/\^cloud-trash-\(gd\|od\)\$\/\.exec\(e\.detail\?\.key \|\| ''\)\?\.\[1\];/);
+});

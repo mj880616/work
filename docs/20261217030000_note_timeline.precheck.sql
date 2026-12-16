@@ -7,7 +7,7 @@
 -- expect: notes attachments and trash columns present = 예
 -- expect: owner check function present = 예
 -- expect: notes and folders RLS on = 예
-select 'new migration absent' as item,case when not exists(select 1 from supabase_migrations.schema_migrations where version='20261216184200') then '예' else '아니오' end as value
+select 'new migration absent' as item,case when not exists(select 1 from supabase_migrations.schema_migrations where version='20261217030000') then '예' else '아니오' end as value
 union all select 'note properties applied',case when (select count(*) from supabase_migrations.schema_migrations where version='20261211080000' and name='note_properties')=1 then '예' else '아니오' end
 union all select 'new table absent',case when to_regclass('public.app_note_timeline') is null then '예' else '아니오' end
 union all select 'new functions absent',case when to_regprocedure('public.app_note_folder_set_timeline_def(uuid,jsonb)') is null and to_regprocedure('private.app_note_timeline_shape_ok(text[],jsonb,jsonb)') is null and to_regprocedure('private.app_note_timeline_before()') is null then '예' else '아니오' end

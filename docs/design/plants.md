@@ -486,7 +486,7 @@
 
 | 순서 | PR | 내용 | DB |
 | --- | --- | --- | --- |
-| X2-1 | 설계 확정 + DB | 공용 기록 표 `app_note_timeline`(note-timeline.md 4-1) + 폴더 아이콘 묶음 칸 `app_note_folders.timeline_def`와 주인 함수 `app_note_folder_set_timeline_def` | `20261216184200_note_timeline`(짝 파일 5개, CC 승인형) |
+| X2-1 | 설계 확정 + DB | 공용 기록 표 `app_note_timeline`(note-timeline.md 4-1) + 폴더 아이콘 묶음 칸 `app_note_folders.timeline_def`와 주인 함수 `app_note_folder_set_timeline_def` | `20261217030000_note_timeline`(짝 파일 5개, CC 승인형) |
 | X2-2 | 화면: 목록·개체·기록 | 표 목록(A①)·개체 보기·넣기·고치기·휴지통·[본문\|기록] 탭 기록(C①) | 없음(X2-1 표) |
 | X2-3 | 화면: 장소 그림 | 장소별 보드 점(B①)·끌어서 옮기기 | 0~1건 |
 

@@ -116,11 +116,21 @@
     for(const key of keys){const value=params.get(key);if(value&&PLACE_VALUE.test(value))out[key]=value;}
     return out;
   }
+  let overlayPlace=null;
   function setPlace(view,values={}){
     const keys=PLACE_PARAMS[view];
     if(!keys||api.current!==view)return false;
     // A layer is closing (its history.back() has not arrived yet): the place is written on the entry the screen ends on, after it.
     if(releasing){pendingPlace={view,values:{...(pendingPlace?.view===view?pendingPlace.values:{}),...values}};return true}
+    // 주간 점검 12/13 1번(요청 4386 A): a phone window (mobile-modal-history.js) is closing — its own entry is still the current one and its
+    // history.back() comes right after. The place is written on the entry the screen ends on once that back arrives (a write now would only
+    // change the window's entry, and the screen's entry would keep the old place, so a reload reopened the closed window).
+    const overlay=history.state?.kptuOverlay,overlayEl=typeof overlay==='string'?document.getElementById(overlay):null;
+    if(overlayEl?.dataset.kptuHistoryOpen==='1'&&overlayEl.classList.contains('hidden')){
+      if(!overlayPlace)window.addEventListener('popstate',()=>queueMicrotask(()=>{const p=overlayPlace;overlayPlace=null;if(p)setPlace(p.view,p.values)}),{once:true});
+      overlayPlace={view,values:{...(overlayPlace?.view===view?overlayPlace.values:{}),...values}};
+      return true;
+    }
     if(viewFromUrl()!==view||!authenticatedShellReady())return false;
     const u=new URL(location.href);
     for(const [key,value] of Object.entries(values)){
