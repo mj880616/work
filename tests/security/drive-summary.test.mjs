@@ -914,3 +914,22 @@ test('휴지통에 든 진행상황·진행 기록은 살아 있는 사업 것�
     }
   }
 });
+test('ORGNOW 5: reads only this workspace now paragraph (text and time) and prints it first; a failed read keeps the old summary', async () => {
+  const h = harness({ data: { app_org_key_people_briefs: [{ organization_id: 'org', now_text: '가상 지금 문단임.', now_at: '2026-10-02T01:00:00Z', brief: 'FORBIDDEN_BRIEF', detail: 'FORBIDDEN_DETAIL' }] } });
+  const response = await h.request({ Authorization: 'Bearer valid-owner' });
+  assert.equal(response.status, 200);
+  const reads = h.calls.filter(c => c.url.pathname.endsWith('/app_org_key_people_briefs'));
+  assert.ok(reads.length >= 1);
+  for (const c of reads) {
+    assert.equal(c.url.searchParams.get('select'), 'organization_id,now_text,now_at');
+    assert.equal(c.url.searchParams.get('workspace_id'), 'eq.ws');
+    assert.equal(c.url.searchParams.get('order'), 'organization_id.asc');
+    assert.equal(c.method, 'GET');
+  }
+  const org = h.uploads.map(u => u.body).join('');
+  assert.match(org, /<p>현재 요약: 가상 지금 문단임\. \(2026-10-02 정리\)<\/p>/);
+  assert.doesNotMatch(org, /FORBIDDEN_BRIEF|FORBIDDEN_DETAIL/);
+  const failed = harness({ failTable: 'app_org_key_people_briefs', data: { app_org_key_people_briefs: [{ organization_id: 'org', now_text: '가상 지금 문단임.', now_at: '2026-10-02T01:00:00Z' }] } });
+  assert.equal((await failed.request({ Authorization: 'Bearer valid-owner' })).status, 200);
+  assert.match(failed.uploads.map(u => u.body).join(''), /<p>현재 요약: 현재 요약<\/p>/);
+});
