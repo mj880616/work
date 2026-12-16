@@ -1253,9 +1253,9 @@
 .hrp-spark{ display:inline-flex; align-items:flex-end; gap:2px; height:var(--ds-chip-row-height); margin-left:auto; padding:2px 0; box-sizing:border-box; }
 .hrp-spark i{ display:block; width:5px; background:var(--kptu-border); border-radius:1px; }
 .hrp-spark i.hrp-spark-now{ background:var(--ds-kind-journal-ink,var(--kptu-primary-ink)); }
-/* HOME-오늘한장 TODAY-1(요청 #4215, 설계 docs/design/today-sheet.md B안, 사용자 결정 2026-12-12): '그날 일정' 칸 아래 한 줄씩 — 꾸준히 · 기억할 것 · 못 한 것 · 요일 줄 · 잊지 말기.
+/* HOME-오늘한장 TODAY-1(요청 #4215, 설계 docs/design/today-sheet.md B안, 사용자 결정 2026-12-12): '그날 일정' 칸 아래 한 줄씩 — 습관 · 기억할 것 · 못 한 것 · 요일 줄 · 잊지 말기.
    줄마다 가는 위 선 하나(카드 겹침 없음), 흐린 작은 글자(--ds-text-meta), 누르는 높이 --kptu-touch-target. 접힌 줄은 한 줄 말줄임, 펼치면 그 자리 아래에 내용(한 번에 하나).
-   꾸준히 줄은 home-repeat.js 그대로 — 이 칸 안에서는 따로 테두리 상자를 두지 않고 같은 줄 모양. */
+   습관 줄은 home-repeat.js 그대로 — 이 칸 안에서는 따로 테두리 상자를 두지 않고 같은 줄 모양. */
 #appView #homeView .journal-sheet{ display:flex; flex-direction:column; min-width:0; margin-top:var(--ds-gap-bar); }
 #appView #homeView .journal-sheet > *{ min-width:0; border-top:var(--ds-line-width) solid var(--ds-line); }
 #appView #homeView .journal-sheet > .journal-repeat{ margin:0; padding:0 2px; background:transparent; border-width:var(--ds-line-width) 0 0; border-radius:0; }
