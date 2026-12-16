@@ -7,7 +7,8 @@
 //    서버가 줄마다 구글에 휴지통에 있는 내 파일인지·지울 수 있는지 다시 묻고 그것만 지운다. 못 지운 것은 개수로 알린다.
 //  - 원드라이브: 개인 계정 휴지통 목록을 주는 Graph API가 없어 목록 대신 [원드라이브 휴지통 열기](원드라이브 웹, 새 창) 한 줄.
 //    사진에서 지운 사진은 원드라이브 '.WORK ON+ 휴지통' 폴더에 있으므로 그 폴더가 보이면 [그 폴더 열기].
-//  - 휴지통 비우기(통째로)와 원드라이브 영구 삭제는 없다(서버 함수에 그 길이 없음 — 시험이 문자열로 막음). 기기 저장 없음.
+//  - 원드라이브 영구 삭제는 없다(서버 함수에 그 길이 없음 — 시험이 문자열로 막음). 휴지통 줄 우클릭 [휴지통 비우기](C15)는 아래 emptyCloudTrashAll —
+//    구글은 목록에 보인 내 파일을 확인 뒤 같은 purge 길로, 원드라이브는 웹 휴지통 열기. 기기 저장 없음.
 //  - 이 폰(PHONE-폴더휴지통, 사용자 결정 2026-11-30 시안 ②③, 폰 앱 0.5.35+): 이 폰 상자 맨 아래 '휴지통 n' → 같은 아래 시트에 앱 휴지통 목록.
 //    줄 = 폴더 이름 + 흐린 둘째 줄 '원래 자리 · n개 · n일 남음' + [복구] + ⋯([원래 자리로 복구]·[영구 삭제] 확인 한 번), 머리 [모두 비우기](확인 한 번).
 //    목록·복구·영구 삭제는 폰 앱 다리(phone-files.js)만 — 서버로 나가지 않는다. 앱이 30일 지난 칸을 비운 뒤 목록을 준다.
@@ -250,6 +251,56 @@ function onClick(e) {
   if (b.matches('[data-tr-purge]')) { void purge([b.dataset.trPurge], b); return; }
   if (b.matches('[data-tr-bulk-purge]')) { void purge(pick.ids(), b); return; }
   if (b.matches('[data-fx-trash-odfolder]')) { const s = st; close({keepFocus: true}); s.openFolder?.(s.odPhotoTrash); }
+}
+
+// ---------- 휴지통 줄 우클릭 [휴지통 비우기](C15, 이슈 3636번 · 사용자 결정 2026-12-13 "[파일] 클라우드 휴지통 줄도 우클릭 [휴지통 비우기] 한 줄,
+// 누르면 확인 뒤 그 클라우드 쪽 휴지통 영구 삭제") ----------
+// 구글 드라이브: 서버 휴지통 목록(trash_list — 내 드라이브에서 내가 직접 지운 것)을 끝까지(최대 EMPTY_PAGES쪽) 읽어 개수를 보이고,
+//   '되돌릴 수 없어요' 확인 뒤에만 기존 영구 삭제 길(purge, confirm:true, 100개씩)로 지운다 — 서버가 줄마다 휴지통·내 것·지울 수 있는지 다시 본다.
+//   통째 비우기 API는 쓰지 않는다(목록에 보인 내 파일만). 휴지통 창이 열려 있으면 목록을 다시 읽는다.
+// 원드라이브: 개인 계정 휴지통을 비우는 Graph API가 없다 → 확인 창에 그 사실을 한 줄로 말하고 [원드라이브 휴지통 열기](원드라이브 웹 새 창).
+export const EMPTY_PAGES = 20;
+export const EMPTY_LABEL = '휴지통 비우기';
+export const OD_EMPTY_TEXT = '원드라이브 휴지통은 원드라이브 웹에서 비워요.';
+let emptying = false;
+export async function emptyCloudTrashAll({source, anchor = null, errorText = null, onDone = null}) {
+  if (emptying || (source !== 'gd' && source !== 'od')) return;
+  emptying = true;
+  try {
+    if (source === 'od') {
+      let web = 'https://onedrive.live.com/?v=recyclebin';
+      try { const d = await call('trash_list', {source: 'od'}); if (typeof d?.web === 'string' && d.web.startsWith('https://onedrive.live.com/')) web = d.web; } catch { /* 기본 주소 */ }
+      if (await askConfirm(anchor, {text: OD_EMPTY_TEXT, note: OD_TRASH_NOTE, ok: '원드라이브 휴지통 열기'})) window.open(web, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const ids = [];
+    let page = null, more = false;
+    try {
+      for (let i = 0; i < EMPTY_PAGES; i++) {
+        const d = await call('trash_list', {source: 'gd', ...(page ? {page} : {})});
+        for (const x of Array.isArray(d?.items) ? d.items : []) if (x && typeof x.id === 'string' && !ids.includes(x.id)) ids.push(x.id);
+        page = typeof d?.next === 'string' ? d.next : null;
+        if (!page) break;
+        if (i === EMPTY_PAGES - 1) more = true;
+      }
+    } catch (e) { notify(`휴지통을 읽지 못했어요: ${errorText?.(e) || '잠시 뒤 다시 해 주세요'}`, {error: true, record: false}); return; }
+    if (!ids.length) { notify('휴지통 비어 있음', {record: false}); return; }
+    const ok = await askConfirm(anchor, {text: `${NAME.gd} 휴지통 ${ids.length}개${more ? '(먼저 읽은 것)' : ''}를 모두 비울까요?`, note: `${GD_TRASH_NOTE} 폴더 안 파일도 함께 삭제돼요. ${PURGE_NOTE}`, ok: EMPTY_LABEL, danger: true});
+    if (!ok) return;
+    let gone = 0, bad = 0, error = '';
+    for (let i = 0; i < ids.length; i += PURGE_CHUNK) {
+      const part = ids.slice(i, i + PURGE_CHUNK);
+      try {
+        const d = await call('purge', {source: 'gd', ids: part, confirm: true});
+        const got = new Set((Array.isArray(d?.removed) ? d.removed : []).map(x => x?.id).filter(id => typeof id === 'string'));
+        gone += part.filter(id => got.has(id)).length; bad += part.filter(id => !got.has(id)).length;
+      } catch (e) { bad += part.length; error ||= errorText?.(e) || '잠시 뒤 다시 해 주세요'; }
+    }
+    if (gone) notify(`휴지통에서 ${gone}개를 영구 삭제했어요${bad ? ` · ${bad}개는 못 했어요` : ''}`, {error: !!bad, record: false});
+    else notify(`휴지통을 비우지 못했어요: ${error || '이미 비었거나 삭제할 수 없는 항목이에요'}`, {error: true, record: false});
+    if (st?.source === 'gd') void load();
+    try { await onDone?.(); } catch { /* 다음 읽기가 맞춘다 */ }
+  } finally { emptying = false; }
 }
 
 // 창 열기. source: 'gd' | 'od', anchor: 누른 줄(닫을 때 초점), onRestored(d): 되살린 뒤 [파일] 목록을 다시 그리기, errorText(error): 오류 글,
