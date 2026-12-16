@@ -298,7 +298,7 @@ body.kptu-mobile-keyboard #basketView .basket-approval-footer { position:static;
 #appView #basketView .nb-rail button + button { border-left:0; border-top:var(--ds-line-width,1px) solid var(--kptu-border); }
 #appView #basketView .nb-rail button::after { inset:0 -8px; width:auto; max-height:100%; min-width:0; transform:none; } /* 공용 누르는 높이 44px를 단추 높이로 줄임 */
 #appView #basketView .nb-rail button:first-child::after, #appView #basketView .nb-rail button:last-child::after { left:-8px; right:-8px; }
-#appView #basketView .nb-rail [data-nb-insert-open][aria-expanded="true"] { color:var(--kptu-primary); } /* 펼친 줄이 열린 단추 */
+#appView #basketView .nb-rail [data-nb-insert-open][aria-expanded="true"] { color:var(--kptu-primary-text); } /* 펼친 줄이 열린 단추 */
 #appView #basketView .nbw.nbw-full.nbw-side-open .nb-rail { left:calc(min(260px, 42vw) + 16px); }
 /* 고른 카드 줄(여러 장 고른 동안만, 판 왼쪽 위 — 도구 줄과 겹치지 않게). */
 .nb-selbar { position:relative; display:inline-flex; align-items:center; height:var(--ds-compact-height,32px); box-sizing:border-box; padding:0 0 0 10px; border:var(--ds-line-width,1px) solid var(--ds-select-line,var(--kptu-border)); border-radius:var(--ds-radius-control,8px); background:var(--kptu-surface); box-shadow:var(--kptu-shadow-float,none); font-size:var(--ds-text-meta,12px); color:var(--kptu-ink); }
