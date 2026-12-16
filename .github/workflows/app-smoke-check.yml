@@ -1176,6 +1176,9 @@ jobs:
       - name: Check home fold cell pairing (HOME-줄마다두칸 요청 3949 — two cells per row, odd last is full width)
         run: node --test tests/home-cells.test.mjs
 
+      - name: 날짜 타임라인 '그날 줄' 목록 모델 시험 (DAY-타임라인 요청 #4520 — 서버 줄 + Google 줄 시각순·칩 묶음·한 줄 요약)
+        run: node --test tests/day-timeline-model.test.mjs
+
       - name: Check repeat tracks model (HAB-홈 요청 4184 — due today n/m, streak, week counts, month grid, create form rules)
         run: node --test tests/repeat-model.test.mjs
 
