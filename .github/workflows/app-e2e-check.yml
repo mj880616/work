@@ -102,7 +102,7 @@ jobs:
             usage=true; [ "$EVENT_NAME" = "merge_group" ] && usage=false
             echo "event $EVENT_NAME: complete browser E2E"
             {
-              echo "e2e=true"; echo "full=true"; echo "deferred=false"; echo "shards=[$(seq -s, 1 20)]"; echo "specs=tests/app-e2e"; echo "usage=$usage"
+              echo "e2e=true"; echo "full=true"; echo "deferred=false"; echo "shards=[$(seq -s, 1 16)]"; echo "specs=tests/app-e2e"; echo "usage=$usage"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -117,7 +117,7 @@ jobs:
           #   초안이면 미룸(deferred=true, 결과 칸 browser-e2e는 '대기'로 실패 — 통과로 보이지 않게).
           node scripts/ci/e2e-select.mjs --plan /tmp/e2e-select.json "$PR_DRAFT" "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # 갈래 수: 전체면 20(동시 실행 60칸 ÷ 한꺼번에 도는 전체 실행 셋 — scripts/ci/e2e-select.mjs MAX_SHARDS와 같아야 함, 시험이 맞춰 봄), 관련 시험만이면 시험 시간 기록 기준(없으면 시험 파일 6개당 1갈래, 1~20). 갈래 안 나누기는 그대로 e2e-shard.mjs.
+  # 갈래 수: 전체면 16(동시 실행 한도 추정 20 아래 — scripts/ci/e2e-select.mjs MAX_SHARDS와 같아야 함, 시험이 맞춰 봄), 관련 시험만이면 시험 시간 기록 기준(없으면 시험 파일 6개당 1갈래, 1~16). 갈래 안 나누기는 그대로 e2e-shard.mjs.
   browser-e2e-shard:
     name: browser-e2e-shard (${{ matrix.shardIndex }}/${{ strategy.job-total }})
     needs: changes
@@ -296,7 +296,7 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
         run: |
           mkdir -p /tmp/e2e-usage-map
-          node scripts/ci/e2e-usage.mjs merge /tmp/e2e-usage-in 20 "$HEAD_SHA" /tmp/e2e-usage-map/e2e-usage-map.json | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/ci/e2e-usage.mjs merge /tmp/e2e-usage-in 16 "$HEAD_SHA" /tmp/e2e-usage-map/e2e-usage-map.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Save usage map for PR selection
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

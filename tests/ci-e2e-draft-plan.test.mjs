@@ -20,7 +20,7 @@ test('초안 + 전체 → 미룸(시험 칸 없음, deferred)', () => {
   assert.equal(prPlan(full({visual: false, fullSpecs: ['tests/app-e2e/a.spec.mjs']}), {draft: true}).deferred, 'true');
 });
 
-test('준비됨 + 전체 → 전체(MAX_SHARDS갈래), 화면 파일이 없으면 사진 시험 뺀 목록', () => {
+test('준비됨 + 전체 → 전체(16갈래), 화면 파일이 없으면 사진 시험 뺀 목록', () => {
   const p = prPlan(full(), {draft: false});
   assert.deepEqual([p.e2e, p.full, p.deferred, p.specs], ['true', 'true', 'false', 'tests/app-e2e']);
   assert.deepEqual(JSON.parse(p.shards), Array.from({length: MAX_SHARDS}, (_, i) => i + 1));

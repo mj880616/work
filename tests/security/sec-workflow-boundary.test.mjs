@@ -154,7 +154,7 @@ test('browser-e2e reports on every main PR and decides from the change scope', (
   assert.match(decide, /git diff --no-renames --name-only -z "\$BASE_SHA\.\.\.\$HEAD_SHA"/);
   // PR은 고친 파일 → 관련 시험(scripts/ci/e2e-select.mjs 한 곳). PR 밖(merge_group·push·schedule·수동)은 늘 전체.
   assert.match(decide, /node scripts\/ci\/e2e-select\.mjs \/tmp\/e2e-changed-files \/tmp\/e2e-select\.json/);
-  assert.match(decide, /event \$EVENT_NAME: complete browser E2E"\n\s+\{\n\s+echo "e2e=true"; echo "full=true"; echo "deferred=false"; echo "shards=\[\$\(seq -s, 1 20\)\]"; echo "specs=tests\/app-e2e"/);
+  assert.match(decide, /event \$EVENT_NAME: complete browser E2E"\n\s+\{\n\s+echo "e2e=true"; echo "full=true"; echo "deferred=false"; echo "shards=\[\$\(seq -s, 1 16\)\]"; echo "specs=tests\/app-e2e"/);
   assert.match(decide, /node scripts\/ci\/e2e-select\.mjs --plan \/tmp\/e2e-select\.json "\$PR_DRAFT" "\$GITHUB_OUTPUT"/);
   for (const use of decide.matchAll(/uses: (\S+)/g)) assert.match(use[1], /@[0-9a-f]{40}$/);
   // 판정 job은 checkout·setup-node와, PR에서 main이 남긴 사용 지도를 읽는 캐시 받기(restore만, 저장 없음)뿐(CI-사용지도).

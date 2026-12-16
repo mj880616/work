@@ -313,16 +313,15 @@ test('실제 저장소: 고르기 기본 출력은 목록 없이 돈다(app-e2e-
   assert.equal(sel.repeat, undefined);
 });
 
-// OPS-CI속도(V88-C1)·요청 #3691: 전체 갈래 수는 workflow와 계산 한 곳이 같아야 하고, 한꺼번에 도는 전체 실행 셋(PR·merge 줄·main)이
-// 단체 계정 동시 실행 한도(60칸)를 넘지 않아야 한다.
-test('전체 갈래 수: workflow의 seq와 MAX_SHARDS가 같고 전체 실행 셋이 동시 실행 한도(60) 안', async () => {
+// OPS-CI속도(V88-C1): 전체 갈래 수는 workflow와 계산 한 곳이 같아야 하고, 한도(추정 20)를 넘지 않아야 한다.
+test('전체 갈래 수: workflow의 seq와 MAX_SHARDS가 같고 동시 실행 한도 추정(20) 아래', async () => {
   const {readFileSync} = await import('node:fs');
   const wf = readFileSync('.github/workflows/app-e2e-check.yml', 'utf8');
   const seqs = [...wf.matchAll(/seq -s, 1 (\d+)/g)].map(m => Number(m[1]));
   // PR 전체는 prPlan(MAX_SHARDS)이 정하고, PR 밖(push·밤 정기·수동·merge_group) 전체만 workflow의 seq로 남는다(CI-초안관련만).
   assert.ok(seqs.length >= 1);
   for (const n of seqs) assert.equal(n, MAX_SHARDS);
-  assert.ok(MAX_SHARDS * 3 <= 60);
+  assert.ok(MAX_SHARDS < 20);
 });
 
 test('갈래 수: 시간 기록이 있으면 걸린 시간 기준, 하나라도 없으면 파일 수 기준, 언제나 1~MAX', () => {
