@@ -5,12 +5,13 @@
 import {myFeaturesOrNull} from './my-features.js';
 import {createAnchoredMenu} from './anchored-menu.js';
 import {askConfirm, notify} from './small-notice.js';
-import {seoulParts} from './meeting-time.js';
+import {seoulParts, seoulDateKey} from './meeting-time.js';
+import {word} from './brand/brand.mjs';
 import {emptyHtml} from './wait-state.js';
 import {chevHtml, moreLabel} from './fold-chevron.mjs';
 import {KINDS, STATUSES, METHODS, RESULTS, MANDATE_KINDS, SCOPES, DATE_FIELDS, SUMMARY_FIELDS, TITLE_LIMIT, COUNTERPART_LIMIT, SUMMARY_LIMIT, SERIAL_LIMIT, RECIPIENT_LIMIT, SCOPE_NOTE_LIMIT,
   statusName, defaultTitle, sortCases, sortRounds, sortMandates, nextRoundNo, approvalRate, turnout, warnings, misorderedDates,
-  basicGist, datesGist, roundsGist, mandatesGist, validGist, filesGist, fieldProblem, periodProblem, countsProblem, ROUND_LIMIT} from './bargaining-model.mjs';
+  basicGist, datesGist, roundsGist, mandatesGist, validGist, filesGist, expiryOf, expiriesByOrg, fieldProblem, periodProblem, countsProblem, ROUND_LIMIT} from './bargaining-model.mjs';
 import {FILE_SELECT, shapeFiles, filesInnerHtml, bindFileDrops, uploadFiles, pickFromLibrary, unlinkFile} from './bargaining-files.js';
 
 export const BARGAIN_FEATURE = 'bargaining';
@@ -38,6 +39,21 @@ export async function readBargainCases({rt, workspaceId, orgId}) {
   }
 }
 
+// ───────────── 단협 만료 표시(④) ─────────────
+// 조직 목록 줄 꼬리표용: 기능이 꺼졌거나 기능 목록을 못 읽으면 null(아무것도 그리지 않음, 표도 읽지 않음). 켰으면 Map(조직 id → {kind, day}).
+// 읽는 칸은 계산에 쓰는 다섯 칸뿐(체결된 단협·만료일 있는 줄만). 읽기 실패도 null(표시 없이 그림).
+export async function readExpiries({rt, workspaceId}) {
+  const features = await myFeaturesOrNull(rt).catch(() => null);
+  if (!Array.isArray(features) || !features.includes(BARGAIN_FEATURE) || !workspaceId) return null;
+  try {
+    const rows = await rt.api(`/rest/v1/app_bargaining_cases?workspace_id=eq.${enc(workspaceId)}&deleted_at=is.null&kind=eq.collective&status=eq.concluded&valid_to=not.is.null&select=organization_id,kind,status,valid_to,deleted_at&limit=5000`);
+    return expiriesByOrg(Array.isArray(rows) ? rows : [], seoulDateKey());
+  } catch (e) { console.warn('bargaining expiry read failed', e); return null; }
+}
+const shortMd = d => `${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))}`;
+// 화면 글자(목록 꼬리표·상세 머리 공통): 6개월 안 = '단협 만료 5.31', 지남 = '단협 만료됨'.
+export const expiryText = e => (!e ? '' : e.kind === 'soon' ? word`단협 만료 ${shortMd(e.day)}` : word('단협 만료됨'));
+
 // ───────────── ① 조직 상세 '교섭' 칸 ─────────────
 let sec = null; // {host, orgId, workspaceId, canEdit, rt, state, retry}
 export function paintBargainSection({host, orgId, workspaceId, canEdit, rt, state, retry}) {
@@ -55,7 +71,9 @@ function paintSection() {
   const rows = state.error
     ? '<div class="status error" role="status">교섭 건을 불러오지 못했어요. <button type="button" class="row-act" data-bg-retry>다시</button></div>'
     : list.length ? list.map(c => caseRowHtml(c, canEdit)).join('') : emptyHtml('교섭 건 없음');
-  host.innerHTML = `<div class="wd-head"><div><h3>교섭 <span class="wd-count"${list.length ? '' : ' hidden'}>${list.length}</span></h3></div>`
+  const exp = state.error ? null : expiryOf(list, seoulDateKey());
+  host.innerHTML = `<div class="wd-head"><div><h3>교섭 <span class="wd-count"${list.length ? '' : ' hidden'}>${list.length}</span></h3>`
+    + (exp ? `<span class="bg-expiry${exp.kind === 'expired' ? ' is-expired' : ''}" data-bg-expiry="${exp.kind}">${esc(expiryText(exp))}</span>` : '') + '</div>'
     + `<div class="wd-task-actions">${canEdit ? '<button type="button" class="icon-btn wd-add-plus" data-bg-add aria-label="교섭 건 추가">+</button>' : ''}</div></div>`
     + `<div class="bg-list" data-bg-list>${rows}</div>`;
 }

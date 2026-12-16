@@ -27,7 +27,7 @@ async function fixture(page,{width,features=['bargaining'],failPatch=false}={}){
  const idOf=url=>(url.searchParams.get('id')||'').slice(3);
  await page.route(/\/rest\/v1\/app_bargaining_cases(\?|$)/,async route=>{
   const req=route.request(),url=new URL(req.url());
-  if(req.method()==='GET'){db.reads++;const org=(url.searchParams.get('organization_id')||'').slice(3);return json(route,db.cases.filter(c=>c.organization_id===org&&!c.deleted_at))}
+  if(req.method()==='GET'){db.reads++;const org=(url.searchParams.get('organization_id')||'').slice(3);if(!org)db.expiryReads=(db.expiryReads||0)+1;return json(route,db.cases.filter(c=>(!org||c.organization_id===org)&&!c.deleted_at))}
   if(req.method()==='POST'){const b=req.postDataJSON();db.posts.push({table:'cases',...b});const row={id:'cn'+(++db.seq),folder_id:null,deleted_at:null,created_at:'2026-10-06T00:00:0'+db.seq+'Z',counterpart:null,app_bargaining_mandates:[],app_bargaining_ratifications:[],...b};db.cases.push(row);return json(route,[row],201)}
   if(req.method()==='PATCH'){const b=req.postDataJSON();db.patches.push({table:'cases',id:idOf(url),...b});if(failPatch)return json(route,{message:'가짜 실패'},500);Object.assign(db.cases.find(c=>c.id===idOf(url))||{},b);return json(route,[])}
   return route.continue();
@@ -290,5 +290,41 @@ for(const width of [412,1280])test(`교섭 건 파일 칸: 종류 7줄·기기�
  await expect(win.locator('[data-bg-fk="demand"] [data-wait-empty]')).toHaveText('없음');
  expect(db.fileDeletes).toEqual(['cfn1']);
  expect(db.deletes).toEqual([]);
+ expect(errors).toEqual([]);
+});
+
+// BARGAIN ④(요청 4399번 '단협 만료 6개월 안이면 조직 화면 표시', 설계 3절 경고 ②): 체결된 단협 만료가 오늘~6개월 안이면 조직 목록 줄 끝 작은 글씨와
+// 조직 상세 '교섭' 머리 옆 같은 글씨. 쟁의 단계 꼬리표와 같은 그리기에서 그린다(따로 늦게 끼우지 않음). 기능이 꺼지면 표를 읽지 않고 아무것도 없다. 시계 2026-10-06.
+for(const width of [412,1280])test(`단협 만료 6개월 안: 조직 목록 줄·상세 '교섭' 머리에 작은 글씨, 먼 만료·다른 구분은 없음 ${width}px`,async({page})=>{
+ const {db,errors}=await fixture(page,{width});
+ db.cases.push({id:'cx',workspace_id:'w',organization_id:'ob',year:2025,kind:'collective',title:'2025 단체교섭',counterpart:'가상공사',status:'concluded',demand_sent_on:null,first_session_on:null,
+  broke_off_on:null,strike_right_on:null,tentative_on:'2025-03-10',signed_on:'2025-03-20',valid_from:'2025-04-01',valid_to:'2027-03-31',demand_summary:null,employer_summary:null,agreed_summary:null,
+  folder_id:null,deleted_at:null,created_at:'2025-03-01T00:00:00Z',app_bargaining_mandates:[],app_bargaining_ratifications:[]},
+  {id:'cy',workspace_id:'w',organization_id:'oa',year:2026,kind:'wage',title:'2026 임금 체결',counterpart:'가상공사',status:'concluded',valid_to:'2026-12-31',deleted_at:null,created_at:'2026-01-01T00:00:00Z',app_bargaining_mandates:[],app_bargaining_ratifications:[]});
+ await clickView(page,'team');
+ await expect(row(page,'ob').locator('.so-expiry-tag')).toHaveText('단협 만료 3.31');
+ await expect(row(page,'oa').locator('.so-expiry-tag')).toHaveCount(0); // 단협은 2027.9.30(6개월 밖), 임협 만료는 보지 않음
+ expect(db.expiryReads).toBe(1);
+ // 쟁의 단계 꼬리표가 보일 때 만료 글씨도 이미 있다(같은 그리기).
+ expect(await row(page,'ob').evaluate(r=>!!r.querySelector('.so-stage-tag')===!!r.querySelector('.so-expiry-tag')||!r.querySelector('.so-stage-tag'))).toBe(true);
+ await noOverflow(page);
+ await row(page,'ob').click();
+ await expect(page.locator('#wdBargain [data-bg-expiry="soon"]')).toHaveText('단협 만료 3.31');
+ expect(errors).toEqual([]);
+});
+test('단협 만료가 지났으면 상세 머리에 만료됨, 목록 줄에는 없음',async({page})=>{
+ const {db,errors}=await fixture(page,{width:412});
+ db.cases.find(c=>c.id==='c0').valid_to='2026-09-30';
+ await openOrg(page,'oa');
+ await expect(page.locator('#wdBargain [data-bg-expiry="expired"]')).toHaveText('단협 만료됨');
+ await expect(row(page,'oa').locator('.so-expiry-tag')).toHaveCount(0);
+ expect(errors).toEqual([]);
+});
+test('기능이 꺼지면 만료 표를 읽지 않고 목록 줄에 글씨가 없다',async({page})=>{
+ const {db,errors}=await fixture(page,{width:1280,features:[]});
+ await clickView(page,'team');
+ await expect(row(page,'ob')).toBeVisible();await page.waitForTimeout(300);
+ await expect(page.locator('#soOrganizationList .so-expiry-tag')).toHaveCount(0);
+ expect(db.reads).toBe(0);
  expect(errors).toEqual([]);
 });

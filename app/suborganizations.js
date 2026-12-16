@@ -105,17 +105,20 @@ function renderTeam(){const box=document.querySelector('#soOrganizationList');if
  // DESK-전체현황표: 담당조직 맨 위 소탭 [목록|전체 표]. 전체 표(org-overview.js)는 같은 내 담당조직 목록을 받아 묶음별 표로 그린다.
  if(mine.length||document.querySelector('#soTeamTabs'))import('./org-overview.js').then(m=>m.syncOverview({orgs:mine,workspaceId:soWorkspace,rt})).catch(err=>console.error('org overview',err))}
 // ORG-쟁의단계: 목록 줄 꼬리표(모든 조직의 지금 단계, 색 = 투쟁 중·끝남·평시 — ORG-단계꼬리표전부)와 ⋯ 메뉴 [쟁의 단계 관리]. 판정은 org-dispute-stage-model.mjs 한 곳, 읽기·쓰기는 org-dispute-stage.js.
-let stageMod=null,stageMenu=null;
+let stageMod=null,stageMenu=null,expiryMap=null,expiryText=null; // BARGAIN ④: 단협 만료 꼬리표(기능 bargaining 켠 작업공간만) — 쟁의 단계 꼬리표와 같은 때 같은 그리기로
 async function stageModules(){if(!stageMod){const [data,model,ui]=await Promise.all([import('./org-dispute-stage.js'),import('./org-dispute-stage-model.mjs'),import('./org-dispute-stage-ui.js')]);stageMod={...data,...model,...ui}}return stageMod}
 function paintStageTags(){
- document.querySelectorAll('#soOrganizationList .so-stage-tag').forEach(el=>el.remove());document.querySelectorAll('#soOrganizationList .has-stage').forEach(el=>el.classList.remove('has-stage'));
+ document.querySelectorAll('#soOrganizationList :is(.so-stage-tag,.so-expiry-tag)').forEach(el=>el.remove());document.querySelectorAll('#soOrganizationList :is(.has-stage,.has-expiry)').forEach(el=>el.classList.remove('has-stage','has-expiry'));
  const state=stageMod?.peekDisputeState();if(!state||state.status!=='ready')return;
  // ORG-머리줄한줄(S70-53, 2026-11-25 명진 폴드 사진 '칩이 안 보임'): 꼬리표는 모든 폭에서 그린다. 좁으면 조직 이름이 먼저 '…'로 줄고 칩은 남는다
  // (예전 ORG-담당조직버튼자리폴드 ② '폴드 펼침 600~1023px에서는 그리지 않음'은 이 요청으로 거둠).
  document.querySelectorAll('#soOrganizationList [data-so-org]').forEach(row=>{const tag=stageMod.listTag(stageMod.stageOfOrg(row.dataset.soOrg,state.histories,state.stages)),main=row.querySelector('.kptu-list-row-main');if(!tag||!main)return;
   const span=document.createElement('span');span.className='so-stage-tag'+(tag.kind==='ended'?' is-end':tag.kind==='quiet'?' is-quiet':'');span.dataset.soStage=tag.kind;span.textContent=tag.text;main.querySelector('.kptu-list-chevron')?.before(span);main.classList.add('has-stage')});
+ // BARGAIN ④(요청 4399번): 체결된 단협 만료가 6개월 안이면 단계 꼬리표 옆 작은 글씨(목록 읽기와 함께 받아 단계 꼬리표와 같은 그리기에서 — 늦게 따로 끼우지 않음).
+ if(expiryMap&&expiryText)document.querySelectorAll('#soOrganizationList [data-so-org]').forEach(row=>{const e=expiryMap.get(row.dataset.soOrg),main=row.querySelector('.kptu-list-row-main');if(!e||e.kind!=='soon'||!main)return;
+  const span=document.createElement('span');span.className='so-expiry-tag';span.dataset.soExpiry=e.day;span.textContent=expiryText(e);main.querySelector('.kptu-list-chevron')?.before(span);main.classList.add('has-expiry')});
 }
-async function refreshStages(){if(!soWorkspace)return;try{await stageModules();await stageMod.loadDisputeState({rt,workspaceId:soWorkspace});paintStageTags()}catch(err){console.error('dispute stages',err)}}
+async function refreshStages(){if(!soWorkspace)return;const ws=soWorkspace;try{await stageModules();const [,exp]=await Promise.all([stageMod.loadDisputeState({rt,workspaceId:ws}),import('./bargaining-cases.js').then(m=>m.readExpiries({rt,workspaceId:ws}).then(map=>{expiryText=m.expiryText;return map})).catch(()=>null)]);if(ws!==soWorkspace)return;expiryMap=exp;paintStageTags()}catch(err){console.error('dispute stages',err)}}
 // UI-PC손맛묶음 ⑦(2026-11-11 명진 결정 B안): PC에서 선택하지 않은 조직 줄을 우클릭하면 같은 화면 메뉴 맨 위에 [열기] 한 줄이 더 붙는다
 // ([열기] ─ [쟁의 단계 관리]). [열기] = 그 줄을 왼쪽 누름과 같은 길로 눌러 오른쪽 상세를 그 조직으로. 메뉴를 띄우는 길은 공용 우클릭(context-menu.js openAt)
 // 그대로이고, 어느 줄에서 열었는지만 이 화면이 기억한다(⋯를 그냥 누르면 [열기] 없이 지금 메뉴).
