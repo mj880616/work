@@ -105,7 +105,7 @@ async function ciSaveGoogle(){
   if(!ciGoogleCurrent||ciGoogleSavePending||ciGoogleReadySeq!==ciGoogleOpenSeq)return;
   const current=ciGoogleCurrent,areaRows=ciGoogleAreaRows,areas=areaRows?window.__KPTU_SELECTED_GOOGLE_EDIT_AREAS__?.()??null:null,r={current,seq:ciGoogleOpenSeq,owner:ciRuntime().session.read()?.user?.id,epoch:ciRuntime().session.epoch(),draft:ciDraft(),selected:document.querySelector('#ciGoogleCalendar').value};
   const title=document.querySelector('#ciGoogleTitle').value.trim(),allDay=document.querySelector('#ciGoogleAllDay').checked,startDate=document.querySelector('#ciGoogleStartDate').value,endDate=document.querySelector('#ciGoogleEndDate').value;
-  if(!title)return ciStatus('#ciGoogleStatus','제목을 입력해 주세요.',true);
+  if(!title){document.querySelector('#ciGoogleTitle')?.focus();return ciStatus('#ciGoogleStatus','제목을 입력해 주세요.',true)} // 요청 4386 E(11번과 같은 종류): 커서를 제목 칸으로
   if(!startDate||!endDate)return ciStatus('#ciGoogleStatus','시작 날짜와 종료 날짜를 입력해 주세요.',true);
   const body={action:'update-event',calendar_id:current.calendarId,event_id:current.id,title,memo:document.querySelector('#ciGoogleMemo').value,location:document.querySelector('#ciGoogleLocation').value,all_day:allDay,start_date:startDate,end_date:endDate},color=window.KPTUCalendarColors?.value?.('#ciGoogleColor');
   if(!current.recurring&&r.selected&&r.selected!==current.calendarId)body.target_calendar_id=r.selected;
