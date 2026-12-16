@@ -6,7 +6,9 @@
 //   0.4초 안에 끝나면 아무것도 보이지 않는다(.wait·맨 위 막대 모두 0.4초 늦은 표시).
 // - 글줄 안 작은 자리(waitInlineHtml: 건수·상태 줄)는 움직이는 표시 없이 '…' 한 글자(움직이는 표시는 맨 위만).
 // - 실패: 빨간 작은 글자 '불러오지 못했습니다'(+ 이유가 있으면 ' · 이유') + 작은 [다시].
-// - 없음: 회색 작은 '없음'(필요하면 'n 없음' 같은 짧은 글자).
+// - 없음: 회색 작은 '없음'(필요하면 'n 없음' 같은 짧은 글자). 다음에 할 일이 있으면 같은 줄에 ' · 안내'(hint) 또는 작은 단추 하나(emptyActionHtml).
+// - 요청 4513번(2026-12-16 사용자 '회색 뼈대가 먼저 떠 빈 화면으로 오해'): 회색 빈 줄 위로 옅은 빛이 천천히 지나가 '불러오는 중'으로 읽힌다
+//   (막대가 아니라 빈 줄 자체가 움직임 — UI-로딩맨위의 '칸 안 막대 없음'은 그대로). 움직임 줄이기 설정이면 멈춘다.
 // 민트(.notice) 상자는 '완료' 알림에만 쓴다. 기다림·빈 화면·안내에 색 상자를 쓰지 않는다.
 // 회색 빈 줄 색은 그림 칸(img-slot.js의 받는 중 회색 칸)과 같은 색이다.
 // 화면 읽기 프로그램에는 role="status" + aria-label='불러오는 중'으로 알린다(보이는 글자는 없음).
@@ -42,9 +44,21 @@ export function failHtml({retry = '', text = FAIL_TEXT, reason = '', label = '�
 // 없음. text: 기본 '없음'(같은 화면에 빈 칸이 여럿이라 구분이 필요하면 '일정 없음'처럼 짧게).
 // attrs: 그 화면이 찾는 표시(예 'data-journal-events-empty', 'data-cf-empty="none" hidden'). data-*·hidden·id 만 받는다.
 const EMPTY_ATTRS = /^(?:\s*(?:data-[a-z0-9-]+(?:="[\w\- ]*")?|hidden|id="[\w-]+"))*\s*$/;
-export function emptyHtml(text = EMPTY_TEXT, {attrs = ''} = {}) {
+// hint(요청 4513번 '빈 칸에는 무엇을 하면 되는지 한 줄 안내'): 다음에 할 일 짧은 글. 있으면 '없음 · 안내'로 같은 회색 작은 한 줄에 붙인다(80자까지).
+export const HINT_MAX = 80;
+const hintHtml = hint => { const t = String(hint ?? '').trim().slice(0, HINT_MAX); return t ? `<span class="wait-hint" data-wait-hint> · ${esc(t)}</span>` : ''; };
+export function emptyHtml(text = EMPTY_TEXT, {attrs = '', hint = ''} = {}) {
   const extra = attrs && EMPTY_ATTRS.test(attrs) ? ` ${attrs.trim()}` : '';
-  return `<p class="wait-empty" data-wait-empty${extra}>${esc(text || EMPTY_TEXT)}</p>`;
+  return `<p class="wait-empty" data-wait-empty${extra}>${esc(text || EMPTY_TEXT)}${hintHtml(hint)}</p>`;
+}
+// 없음 + 다음 할 일 단추 한 줄(요청 4513번): '담당조직 없음 [새 담당조직]'. 단추는 작은 단추(secondary) 하나.
+// action: 단추에 붙일 속성 하나(그 화면의 기존 누름 처리기가 받는다, 예 'data-empty-create-action="team"'). attrs는 emptyHtml과 같다.
+const ACTION_ATTR = /^data-[a-z0-9-]+(?:="[\w-]*")?$/;
+export function emptyActionHtml(text, {label = '', action = '', attrs = ''} = {}) {
+  const extra = attrs && EMPTY_ATTRS.test(attrs) ? ` ${attrs.trim()}` : '';
+  const act = ACTION_ATTR.test(action) ? ` ${action}` : '';
+  const button = label ? `<button type="button" class="secondary wait-act"${act}>${esc(label)}</button>` : '';
+  return `<p class="wait-empty wait-empty-act" data-wait-empty${extra}><span class="wait-empty-text">${esc(text || EMPTY_TEXT)}</span>${button}</p>`;
 }
 
 const fromHtml = html => { const t = document.createElement('template'); t.innerHTML = html; return t.content.firstElementChild; };
@@ -111,5 +125,5 @@ if (typeof customElements !== 'undefined' && !customElements.get('kptu-wait')) {
 
 // 모듈을 쓰지 않는 옛 화면 파일(즉시 실행 함수)도 같은 부품을 쓰게 창에 둔다.
 if (typeof window !== 'undefined') {
-  window.KPTUWait = Object.freeze({waitHtml, waitInlineHtml, failHtml, emptyHtml, barHtml, waitEl, waitInlineEl, failEl, emptyEl, showWait, showFail, showEmpty, WAIT_LABEL, FAIL_TEXT, EMPTY_TEXT});
+  window.KPTUWait = Object.freeze({waitHtml, waitInlineHtml, failHtml, emptyHtml, emptyActionHtml, barHtml, waitEl, waitInlineEl, failEl, emptyEl, showWait, showFail, showEmpty, WAIT_LABEL, FAIL_TEXT, EMPTY_TEXT});
 }
