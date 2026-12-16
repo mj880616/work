@@ -316,6 +316,14 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       await expect.poll(() => chipTexts(dlg)).toEqual(['가짜한강×']);
       // 지운 자동 말은 찾기에도 안 걸린다.
       await dlg.locator('[data-pi-close]').click();
+      // 요청 #4203 뒤(폰): 고르는 중에는 머리 줄이 숨는다(고르기 막대가 맨 위) — 고르기를 끝내면 머리 줄이 그대로 다시 보여야 한다
+      // (꾹 눌러 고를 때 막대가 끼며 옮겨진 스크롤은 '아래로 민 것'이 아니다). 찾기는 머리 줄 돋보기로.
+      const selOff = page.locator('#photosRoot [data-photos-sel-off]');
+      if (await selOff.isVisible()) {
+        await selOff.click();
+        await expect(page.locator('#photosRoot.is-selecting')).toHaveCount(0);
+        await expect(page.locator('#appView')).not.toHaveAttribute('data-rh-off', '');
+      }
       const box = await screenFind(page);
       await box.fill('가짜개');
       await expect(foot(page)).toHaveText('맞는 사진이 없어요.');

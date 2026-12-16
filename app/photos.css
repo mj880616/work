@@ -365,3 +365,5 @@
 #appView #photosView .has-src .photos-burst-mark{ right:20px; }
 #appView #photosView .diary-grid-item[data-photos-burst]{ box-shadow:2px 2px 0 -1px var(--ds-photo-scrim); }
 .photos-head-menu .photos-sort-ck{ display:inline-block; width:1.2em; color:var(--ds-kind-other-ink,currentColor); }
+/* 요청 4203: 달·날로 건너뛰면(jumpTo의 scrollIntoView) 그 날 머리 글자가 위에 붙은 머리 줄 아래에 오게 — 머리 줄은 건너뛰어도 보인 채라([최신으로]) 가리지 않게. */
+#appView #photosView [data-photos-day]{ scroll-margin-top:calc(var(--kptu-stick-top,0px) + var(--rh-head-h,0px)); }

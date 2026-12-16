@@ -1214,7 +1214,7 @@ function keepAnchor(fn) {
   if (!a) return;
   const el = body.querySelector(`[data-photos-id="${CSS.escape(a.id)}"]`);
   const d = el ? el.getBoundingClientRect().top - a.top : 0;
-  if (Math.abs(d) >= 1) window.scrollBy(0, d);
+  if (Math.abs(d) >= 1) { window.scrollBy(0, d); headReveal.rebase(); } // 코드가 옮긴 스크롤(요청 4203) — 머리 줄 보임/숨김 그대로
 }
 // 머리 줄 [↑ 최신으로]: 달·날로 건너뛰어 보는 동안만(맨 위 최신 사진부터 다시).
 function paintNewest() { const b = h$('[data-photos-newest]'); if (b) b.hidden = !(from && tab === 'all' && level === 'day'); }
@@ -1728,6 +1728,7 @@ rail.addEventListener('keydown', e => {
   railAt(k);
 });
 // 그 달(또는 그날)로: 이미 받은 목록에 있으면 거기로 스크롤, 없으면 그 자리부터 다시 받는다(위 줄 [최신으로]).
+// 요청 4203: 건너뛰기는 손으로 민 것이 아니다 — 머리 줄 보임/숨김 그대로(rebase). 전에는 큰 이동으로 세어 머리 줄이 숨어, 건너뛴 뒤에만 생기는 [최신으로]가 안 보였다.
 function jumpTo(prefix, cursor, label) {
   const find = () => body.querySelector(`[data-photos-day^="${CSS.escape(prefix)}"]`);
   const r = run;
@@ -1738,10 +1739,10 @@ function jumpTo(prefix, cursor, label) {
     const p = loadMore();
     return Promise.resolve(p).then(() => {
       if (!current(r) || tab !== 'all') return;
-      requestAnimationFrame(() => { (find() || body).scrollIntoView({block:'start'}); if (up === mine) { mine.ready = true; watchTop(); } });
+      requestAnimationFrame(() => { (find() || body).scrollIntoView({block:'start'}); headReveal.rebase(); if (up === mine) { mine.ready = true; watchTop(); } });
     });
   }
-  requestAnimationFrame(() => find()?.scrollIntoView({block:'start'}));
+  requestAnimationFrame(() => { find()?.scrollIntoView({block:'start'}); headReveal.rebase(); });
   return Promise.resolve();
 }
 // HOME-오늘사진은사진으로(S73-07): 홈 '오늘 사진'에서 온 요청 — [사진] 전체 목록의 그날로 가고, 눌렀던 사진이 있으면 크게 보기로 바로 연다.
@@ -3049,7 +3050,7 @@ function fxToTree() {
   const back = fxBack; fxBack = null; fxWalk = [];
   select.stop(); pAt = null; gdAt = null; fxTopFocus = false; if (tree) at = tree.top.id;
   renderFolders();
-  if (back) requestAnimationFrame(() => { settleGestureAreas(); window.scrollTo({top:back.y, behavior:'instant'}); body.querySelector(`[data-ft-key="${CSS.escape(back.key)}"] .ft-main`)?.focus({preventScroll:true}); });
+  if (back) requestAnimationFrame(() => { settleGestureAreas(); window.scrollTo({top:back.y, behavior:'instant'}); headReveal.rebase(); body.querySelector(`[data-ft-key="${CSS.escape(back.key)}"] .ft-main`)?.focus({preventScroll:true}); });
 }
 const fxBackBtn = () => (treeWide() ? '' : '<button type="button" class="icon-btn fp-up" data-photos-fx-back aria-label="폴더 나무로">‹</button>');
 // S51-24 FOLDER-그폴더만같은모양(시안 folder-focus-continuity.html ②): 폰·폴드 '그 폴더만' = 나무와 같은 둥근 상자(공용 folder-tree.css ft-focus).
