@@ -40,18 +40,31 @@ for (const name of ['식사', '걷기', '달리기']) {
   });
 }
 
-test('412 홈: 칩 글자 크기 = 열린 칸 글자 크기, 칩 5개 한 줄 유지', async ({ page }) => {
+test('412 홈: 칩 글자 13px, 열린 칸 안(입력·+ 항목·끼니 단추) 12px, 5개가 넘치면 칩 줄을 밀어 보고 마지막 칩이 잘려 보임', async ({ page }) => {
   await boot(page);
-  const chipFs = await fs(chip(page, '식사'));
+  expect(await fs(chip(page, '식사')), '칩 글자 13').toBe(13);
+  const m = await page.evaluate(() => { const box = document.querySelector('[data-repeat-chips]'), cs = [...box.children], r = box.getBoundingClientRect(), last = cs[cs.length - 1].getBoundingClientRect(); return { n: cs.length, ys: new Set(cs.map(c => Math.round(c.getBoundingClientRect().top))).size, over: box.scrollWidth > box.clientWidth, lastLeftInside: last.left < r.right - 1, lastCut: last.right > r.right + 1, ox: getComputedStyle(box).overflowX }; });
+  expect(m.n).toBe(5); expect(m.ys, '줄 하나(높이 그대로)').toBe(1);
+  if (m.over) { expect(m.ox).toBe('auto'); expect(m.lastLeftInside, '마지막 칩이 일부는 보임').toBe(true); expect(m.lastCut, '마지막 칩이 잘려 밀 수 있음을 알림').toBe(true); }
   for (const name of ['식사', '걷기', '달리기']) {
     await chip(page, name).click();
     const field = line(page).locator('[data-repeat-field]');
     await expect(field).toBeVisible();
-    const sizes = await field.evaluate(box => [...box.querySelectorAll('button:not(.icon-btn,.ds-seg-btn), input, select')].filter(e => e.offsetParent && (e.textContent.trim() || e.tagName === 'INPUT')).map(e => parseFloat(getComputedStyle(e).fontSize)));
+    const sizes = await field.evaluate(box => [...box.querySelectorAll('button:not(.icon-btn), input, select')].filter(e => e.offsetParent && (e.textContent.trim() || e.tagName === 'INPUT')).map(e => parseFloat(getComputedStyle(e).fontSize)));
     expect(sizes.length).toBeGreaterThan(0);
-    for (const s of sizes) expect(s, `${name} 열린 칸 글자 = 칩 글자`).toBe(chipFs);
-    const m = await page.evaluate(() => { const box = document.querySelector('[data-repeat-chips]'), cs = [...box.children]; return { fits: box.scrollWidth <= box.clientWidth, ys: new Set(cs.map(c => Math.round(c.getBoundingClientRect().top))).size, n: cs.length }; });
-    expect(m.n).toBe(5); expect(m.ys, '한 줄').toBe(1); expect(m.fits, '넘치지 않음').toBe(true);
+    for (const sz of sizes) expect(sz, `${name} 열린 칸 안 글자 12`).toBe(12);
     await chip(page, name).click();
   }
+});
+
+test('412 홈: 식사 끼니 단추는 작은 글자 판(12px), 다른 화면 보기 탭은 13px 그대로', async ({ page }) => {
+  await boot(page);
+  await chip(page, '식사').click();
+  const slot = line(page).locator('[data-meal-slot]').first();
+  await expect(slot).toBeVisible();
+  expect(await fs(slot)).toBe(12);
+  expect(await slot.evaluate(el => el.closest('.ds-seg').classList.contains('ds-seg-meta'))).toBe(true);
+  // 기본 보기 탭(작은 글자 판 아님)은 13px — 같은 쪽에 임시로 하나 달아 공용 규칙이 안 바뀐 것을 본다.
+  const base = await page.evaluate(() => { const w = document.createElement('span'); w.className = 'ds-seg'; w.innerHTML = '<button type="button" class="ds-seg-btn">가</button>'; document.querySelector('#appView').appendChild(w); const v = parseFloat(getComputedStyle(w.firstChild).fontSize); w.remove(); return v; });
+  expect(base).toBe(13);
 });
