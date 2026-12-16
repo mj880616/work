@@ -93,6 +93,9 @@ test('폰 412 두 칸: 첫 목록을 받는 사이 연 오른쪽 칸 ▾ 나무 
   await expect(root(page)).toHaveAttribute('data-fx-two', 'phone');
   const ptree = pane(page, 1).locator('[data-fx-ptree]');
   await pane(page, 1).locator('[data-fx-pdrop]').click();
+  // 누름이 칸 상태에 닿았나(단추 표시)·그리는 중 화면 오류가 없나를 먼저 본다 — 창이 안 열리면 어느 쪽인지 바로 보이게.
+  await expect(pane(page, 1).locator('[data-fx-pdrop]')).toHaveAttribute('aria-expanded', 'true');
+  expect(errors, '▾ 나무 창을 그리는 중 화면 오류 없음').toEqual([]);
   await expect(ptree).toBeVisible();
   await expect(pane(page, 1).locator('[data-fx-list] [data-fx-row]')).toHaveCount(0);
   server.listHold = false;
