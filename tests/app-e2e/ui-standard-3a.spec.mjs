@@ -84,15 +84,17 @@ async function sameButtons(page,region){
   if(await control.evaluate(el=>el.matches('.lu-expand-all,.lu-more-files,.lu-select-btn,.lu-select-act'))){expect(s.height,label).toBe(28);expect(s.borderWidth,label).toBe('0px');expect(await control.evaluate(el=>parseFloat(getComputedStyle(el,'::after').height)),label).toBe(44);expect(s.shadow,label).toBe('none');continue}
   // LIB-맨위다듬기(S53-18): 자료실 분류 줄 끝 [✎ 분류 수정]은 공용 ③ 글자 버튼(row-act) — 선 없음, 칩과 같은 12px, 누르는 범위 44px.
   if(await control.evaluate(el=>el.matches('#manageLibraryBtn'))){expect(s.borderWidth,label).toBe('0px');expect(s.fontSize,label).toBe('12px');expect(s.shadow,label).toBe('none');expect(await control.evaluate(el=>parseFloat(getComputedStyle(el,'::after').height)),label).toBe(44);continue}
-  // LIB-사진숨김(S60-10): 묶음 끝 [사진 n]은 공용 ④ 칩(button.ds-chip, UI-버튼통일 기준표) — 알약, --ds-compact-height-sm, 12px, 누르는 범위 44px.
-  if(await control.evaluate(el=>el.matches('button.ds-chip:not(.filter-chips button)'))){expect(s.height,label).toBe(28);expect(s.radius,label).toBe('999px');expect(s.fontSize,label).toBe('12px');expect(s.shadow,label).toBe('none');expect(await control.evaluate(el=>parseFloat(getComputedStyle(el,'::after').height)),label).toBeGreaterThanOrEqual(44);continue}
+  // LIB-사진숨김(S60-10): 묶음 끝 [사진 n]은 공용 ④ 칩(button.ds-chip, UI-버튼통일 기준표) — PILL-A(2026-12-14 '칩모양 가'): 선 없는 글자(모서리 4px는 누를 때 바탕만), --ds-compact-height-sm, 12px, 누르는 범위 44px.
+  if(await control.evaluate(el=>el.matches('button.ds-chip:not(.filter-chips button)'))){expect(s.height,label).toBe(28);expect(s.radius,label).toBe('4px');expect(s.borderWidth,label).toBe('0px');expect(s.fontSize,label).toBe('12px');expect(s.shadow,label).toBe('none');expect(await control.evaluate(el=>parseFloat(getComputedStyle(el,'::after').height)),label).toBeGreaterThanOrEqual(44);continue}
   const kind=await control.evaluate(el=>el.matches('.filter-chips button')?'chip':'button');
   // UI-PC버튼36: PC(≥1024) 목록 머리 추가 버튼은 입력칸 높이(36px), 누르는 범위 44px.
   // UI-버튼전수조사(2026-10-24): 채운 버튼(주 동작·목록 머리 추가)은 36px, 나머지 버튼은 작은 버튼 32px. 둘 다 누르는 범위 44px.
   if(kind==='button'){const pcAdd=await control.evaluate(el=>innerWidth>=761&&el.matches('#newDocumentBtn,#newMeetingBtn,#newProjectBtn'));const want=await control.evaluate(el=>el.matches('.primary')&&!(innerWidth>=761&&el.matches('#newMeetingBtn'))?36:32);/* BIZ-버튼줄정리: [+ 사업 보고]는 32px */expect(s.height,label).toBe(want);expect(s.radius,label).toBe('8px');if(pcAdd)expect(await control.evaluate(el=>parseFloat(getComputedStyle(el,'::after').minHeight)),label).toBe(44);}
-  // UI-칩줄두줄(10/31): 칩 줄의 칩은 26px·12px, 두 줄이라 누르는 범위는 칩 둘레 2px(30px).
-  else{expect(s.height,label).toBe(kind==='chip'?26:32);expect(s.radius,label).toBe(kind==='chip'?'999px':'8px');expect(await control.evaluate(el=>parseFloat(getComputedStyle(el,'::after').height)),label).toBe(kind==='chip'?30:44);}
-  expect(s.fontSize,label).toBe(kind==='chip'?'12px':'13px');expect(s.fontWeight,label).toBe('500');expect(s.shadow,label).toBe('none');
+  // UI-칩줄두줄(10/31): 칩 줄의 칩은 26px·12px, 두 줄이라 누르는 범위는 칩 둘레 2px(30px). PILL-A: 칩은 알약이 아니라 선 없는 글자(모서리 4px).
+  else{expect(s.height,label).toBe(kind==='chip'?26:32);expect(s.radius,label).toBe(kind==='chip'?'4px':'8px');if(kind==='chip')expect(s.borderWidth,label).toBe('0px');expect(await control.evaluate(el=>parseFloat(getComputedStyle(el,'::after').height)),label).toBe(kind==='chip'?30:44);}
+  // PILL-A: 고른 칩은 진한 굵은 글자(--ds-weight-strong), 안 고른 칩·버튼은 500.
+  const picked=kind==='chip'&&await control.evaluate(el=>el.matches('[aria-pressed="true"],[aria-checked="true"]'));
+  expect(s.fontSize,label).toBe(kind==='chip'?'12px':'13px');expect(s.fontWeight,label).toBe(picked?await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--ds-weight-strong').trim()):'500');expect(s.shadow,label).toBe('none');
   // UI-테마선택색: 고른 전환·필터 쪽은 일부러 주 버튼 색이라 채운 버튼 수에서 뺀다.
   if(s.bg===primary&&!await control.evaluate(el=>el.matches('[aria-pressed="true"],[aria-checked="true"],.active')))filled.push(label);
  }

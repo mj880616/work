@@ -50,12 +50,12 @@ function placeRow() {
 
 // text: the input's letters (kept as written), or doc: a saved form kept in this tab's memory from an earlier unsaved close.
 // place: null (basket), {kind, id} or a list.
-// fileLine (ORG-기록첨부): given only by an organization's record input — files without letters still make that record (update-places.js).
+// fileRecord (ORG-기록첨부): true only for an organization's record input — files without letters still make that record (update-places.js).
 // own: {place, name} the opener's own record, kept chosen. upload: {getBatch(), isBusy(), onChange(), reset()} the opener's file batch.
 // onSaved({kind:'update', place, places, name}) after a save.
 // onClose(text, {saved, places, value}) when it closes: text/value = what was written (letters / saved form), saved = it was saved.
 export function openUpdateWindow({text = '', doc = null, title = '쓰기', draft = true, place = null, rt = window.KPTURuntime,
-  own = null, upload = null, fileLine = null, onSaved = () => {}, onClose = () => {}} = {}) {
+  own = null, upload = null, fileRecord = false, onSaved = () => {}, onClose = () => {}} = {}) {
   const owner = rt.session.read()?.user?.id;
   let handle = null, saved = null, flight = null, closed = false, busy = false, ownBatch = upload ? null : createUploadBatch();
   const batch = () => upload ? upload.getBatch() : ownBatch;
@@ -99,7 +99,7 @@ export function openUpdateWindow({text = '', doc = null, title = '쓰기', draft
   async function saveOwn(letters, target, doc1, label) {
     const list = batch();
     if (!list.entries.length) return saveUpdate({places:target, text:letters, owner, doc:doc1}, rt);
-    const result = await saveUpdateFilesBehind({places:target, text:letters, batch:list, doc:doc1, where:target.length ? `${label || '선택한 곳'} 기록` : '잊지 말기', ...(fileLine ? {fileLine} : {})}, rt);
+    const result = await saveUpdateFilesBehind({places:target, text:letters, batch:list, doc:doc1, where:target.length ? `${label || '선택한 곳'} 기록` : '잊지 말기', ...(fileRecord ? {fileRecord} : {})}, rt);
     if (upload) upload.reset?.(); else ownBatch = createUploadBatch();
     return {...result, sending:true};
   }

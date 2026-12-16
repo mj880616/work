@@ -5,8 +5,8 @@
 // 사용자 화면은 이 함수를 부르지 않는다(읽기는 DB 함수 app_release_notes_read가 운영자만). verify_jwt=false(GitHub 토큰은 Supabase JWT가 아님).
 export const ISSUER = 'https://token.actions.githubusercontent.com';
 export const AUDIENCE = 'web2-release-notes-sync';
-export const REPOSITORY = 'mj880616/work';
-export const WORKFLOW_REF = 'mj880616/work/.github/workflows/pages-deploy.yml@refs/heads/main';
+export const REPOSITORY = 'workonplus/work';
+export const WORKFLOW_REF = 'workonplus/work/.github/workflows/pages-deploy.yml@refs/heads/main';
 export const BODY_MAX = 8_000_000;
 const JWKS_URL = `${ISSUER}/.well-known/jwks`;
 

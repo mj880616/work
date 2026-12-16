@@ -84,7 +84,8 @@ test("잊지 말기 목록: 업데이트 줄은 출처 꼬리표가 없고(빈 �
   assert.ok(m, 'SOURCE_TAG를 찾지 못함');
   const tag = Function(`return ${m[1]}`)();
   assert.equal(tag.update, '');
-  assert.deepEqual({telegram: tag.telegram, news: tag.news, family: tag.family, todo: tag.todo}, {telegram: '텔레그램', news: '소식', family: '가족', todo: 'AI 제안'});
+  // FORGETWORK(2026-12-14): 업무 제안 출처(텔레그램·소식·AI 제안·상대 약속)는 목록에서 뺐다 — 남는 꼬리표는 가족뿐.
+  assert.deepEqual(tag, {family: '가족', update: ''});
   // 출처 거르기 목록은 없앴다(S71-58 FORGET-처리전만) — '업데이트' 거르기 글자도 없다.
   assert.ok(!jsStrings(src).some(s => s.text.includes('업데이트')));
 });

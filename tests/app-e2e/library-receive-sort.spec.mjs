@@ -32,7 +32,7 @@ async function mockAi(page,s,answer){
   });
 }
 const NEW_ANSWER=ids=>ids.flatMap(id=>id===R2||id===R3?[{id,folder_id:null,new:{name:'산별전환',parent_id:GYO},why:'산별 토론 자료'}]:[]);
-async function enterReceive(page){await treeEnter(page.locator(`#libraryFolderNav [data-lu-nav="${RECV}"]`));await expect(page.locator('#libraryPath')).toContainText('잡동사니')}
+async function enterReceive(page){await treeEnter(page.locator(`#libraryFolderNav [data-lu-nav="${RECV}"]`));await expect(page.locator('#libraryFolderNav .ft-current')).toContainText('잡동사니')}
 
 test.describe('PC 1280 한 칸',()=>{
   test.use({hasTouch:false});

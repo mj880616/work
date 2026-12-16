@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'check/tx-probe or approved migration dry-run/apply/rollback'
+        description: 'check/tx-probe, approved migration dry-run/apply/rollback, or food reference data ref-check/ref-load (fixed manifest, version blank)'
         required: true
         type: choice
         default: check
-        options: [check, tx-probe, dry-run, apply, rollback]
+        options: [check, tx-probe, dry-run, apply, rollback, ref-check, ref-load]
       version:
-        description: 'migration file name (<version>_<name>.sql) or 14-digit version; leave blank for check/tx-probe'
+        description: 'migration file name (<version>_<name>.sql) or 14-digit version; leave blank for check/tx-probe/ref-check/ref-load'
         required: false
         type: string
         default: ''
@@ -25,7 +25,7 @@ concurrency:
 jobs:
   plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     outputs:
       source_sha: ${{ steps.source.outputs.source_sha }}
     env:
@@ -37,6 +37,8 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+      # ref-check/ref-load: downloads the public file named in supabase/ref-data/food-ref.manifest.json
+      # (allowed hosts only), checks its SHA-256 and shows counts only (no data, no SQL text).
       - name: Validate inputs and show full SQL before approval
         run: node scripts/ops/db-workflow.mjs plan
       - name: Record approved main source
@@ -51,7 +53,7 @@ jobs:
   run:
     needs: plan
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     environment: production-edge
     env:
       DB_MODE: ${{ inputs.mode }}

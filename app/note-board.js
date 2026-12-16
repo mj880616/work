@@ -277,6 +277,10 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   // BOARD-공통동작(요청 3642 ③): 카드와 상자 한 순서 — 가장 위 z는 둘을 함께 센다(새 칸·끈 카드가 맨 위).
   const topAllZ = () => texts.reduce((m, t) => Math.max(m, t.z || 0), topZ(places));
   let texts = [], textById = new Map(), tdrag = null, textSel = null, editing = null, bend = null, lastTap = null, afterClick = null, bendEnded = false;
+  // 고르기·쓰기 차례 번호: 상자·카드를 고르거나 다른 칸 쓰기를 시작할 때마다 하나 늘어난다. 저장 답이 늦게 와도 그사이 사람이 다른 것을 골랐으면
+  // (번호가 바뀜) 새 칸으로 초점·고르기·판 자리를 빼앗지 않는다(흔들림 이슈 3827·3842·3868·4076: 늦은 답이 마우스로 고른 칸에서 초점을 가져가 판이 움직이고
+  // 다음 누름·Tab이 엉뚱한 칸으로 갔다 — STAB-3654는 키보드 초점만 봤다).
+  let picks = 0;
   let tree = buildTree([]), lay = {rects:new Map(), hidden:new Set()}, draft = null, barOpen = null; // 생각 지도: 나무·자동 배치·새로 쓰는 상자·막대에서 펼친 줄
   let rz = null, nudge = null, lend = null, lmove = null, ddrag = null; // S70-03: 새로 쓰는 칸 둘레 끌기 // S69-91: 선 끝 끌기·양 끝이 점인 선 통째로 옮기기 // 크기 손잡이 끌기·화살표로 옮기는 중(0.5초 멈추면 저장)
   let drag = null, pan = null, pinch = null, wire = null, selected = null, lineSel = null, menu = null, suppressUntil = 0, linesQuietUntil = 0, keyTimer = null, opts = {};
@@ -297,7 +301,15 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     box.querySelectorAll('[data-nb-insert]').forEach(r => { r.hidden = r.dataset.nbInsert !== insertOpen; });
     box.querySelectorAll('[data-nb-insert-open]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.nbInsertOpen === insertOpen)));
   }
-  const toggleInsert = k => { if (insertOpen !== k && !(k === 'line' ? canLines() : mapReady() && decorReady() ? true : canDecor())) return; insertOpen = insertOpen === k ? null : k; paintInsert(); box.querySelector(`[data-nb-insert="${k}"] button`)?.focus({preventScroll:true}); };
+  // [도형▾]·[선▾] 줄 열기: 연 직후(목록을 읽는 중)면 다 읽은 뒤 연다(afterLoad — 버리지 않음), 다 읽고도 못 쓰면 '준비 중' 한 줄.
+  async function toggleInsert(k) {
+    if (insertOpen !== k) {
+      if (!(await afterLoad(k === 'line' ? linesReady : decorNow))) return;
+      if (!(k === 'line' ? canLines() : mapReady() && decorReady() ? true : canDecor())) return;
+      if (insertOpen === k) return;
+    }
+    insertOpen = insertOpen === k ? null : k; paintInsert(); box.querySelector(`[data-nb-insert="${k}"] button`)?.focus({preventScroll:true});
+  }
   const closeInsert = () => { if (insertOpen) { insertOpen = null; paintInsert(); } };
   // [글자]·[도형▾]·[선▾]은 [+ 상자]처럼 늘 보인다(읽기 답이 늦게 와도 도구 줄 모양이 바뀌지 않게). 꾸미기·선 칸이 아직 없는 서버면 누를 때 '준비 중' 한 줄.
   function paintTools() { if (opts.pickActive) closeInsert(); }
@@ -617,7 +629,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     // 그린 모양이 그대로인 상자는 그 요소를 그대로 둔다(저장 답이 와도 초점·마우스 올림·끄는 손이 끊기지 않게). 바뀐 상자만 새로 만든다.
     const want = new Map(list.filter(t => !hidden.has(t.id)).map(t => [t.id, nodeHtml(t)]));
     wantHtml = want; textOn = new Set(want.keys()); wantNode = new Map(list.map(t => [t.id, t]));
-    for (const [id, el] of textEls) if (editing?.el !== el && want.get(id) !== htmlOf.get(id)) { el.remove(); textEls.delete(id); htmlOf.delete(id); }
+    for (const [id, el] of textEls) if (editing?.el !== el && !tdrag?.ids.has(id) && want.get(id) !== htmlOf.get(id)) { el.remove(); textEls.delete(id); htmlOf.delete(id); } // 끄는 상자는 놓은 뒤 다시 그림
     // S71-52: 크기를 아직 모르는(새로 생겼거나 모양이 바뀐) 상자만 잠깐 붙여 잰다 — 한꺼번에 붙이고 한 번에 잰 뒤, 화면 밖은 relayout이 뗀다.
     // 가벼운 모양(손잡이 없음)을 잠깐 한 칸에 넣어 한 번에 재고 바로 뺀다. 화면에 보일 상자는 relayout(syncTexts)이 제 모양으로 붙인다.
     const fresh = [...want].filter(([id, html]) => !textEls.has(id) && textSize.get(id)?.html !== html);
@@ -710,7 +722,9 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   // 끌기가 끊기지 않게. 곡선은 움직일 때마다 지금 목록(links)·카드 자리로 다시 계산하므로(followBend) 새 목록으로 이어 가도 된다.
   // 끌던 선이 없어졌거나 아직 저장 중(pending)이면 지금처럼 그만둔다.
   function relink({links:list = [], texts:textList = []}) {
-    if (tdrag) cancelTextDrag();
+    // 끄는 상자(가지째)가 새 목록에 그대로(저장된 채) 있으면 끌기를 이어 간다 — 다른 칸·선의 저장 답이 끄는 도중에 와도 끊기지 않게
+    // (흔들림 이슈 3907·4075: 새 칸에 이은 선의 저장 답이 끌기를 취소해 놓은 자리가 저장되지 않았다). 없어졌거나 저장 중이면 그만둔다.
+    if (tdrag) { const now = new Map(textList.map(t => [t.id, t])); if (![...tdrag.ids].every(id => id === DRAFT || (now.has(id) && !now.get(id).pending))) cancelTextDrag(); }
     if (rz?.kind === 'text' && !textList.some(t => t.id === rz.id)) cancelResize();
     if (bend && !list.some(l => l.id === bend.id && !l.pending)) cancelBend();
     if (lend && !list.some(l => l.id === lend.id && !l.pending)) cancelLineEnd();
@@ -751,7 +765,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (textSel === id) return;
     textEls.get(textSel)?.classList.remove('nb-sel');
     if (textSel !== id) barOpen = null;
-    textSel = id; if (id) { select(null, {keepText:true}); (textOn.has(id) ? attachText(id) : null)?.classList.add('nb-sel'); }
+    picks++; textSel = id; if (id) { select(null, {keepText:true}); (textOn.has(id) ? attachText(id) : null)?.classList.add('nb-sel'); }
     placeBar();
   }
   const focusNode = id => { const el = (textOn.has(id) ? attachText(id) : null)?.querySelector('.nb-tx'); if (el) { el.focus({preventScroll:true}); keepNodeVisible(id); } else selectText(id); }; // S71-52: 화면 밖 상자면 붙인 뒤
@@ -1008,7 +1022,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   function select(id, {keepText = false} = {}) {
     if (!keepText && textSel) selectText(null);
     if (selected === id) return;
-    oneSel = null; // BOARD-사진붙이기(B24): 다른 카드를 고르면 다시 '묶음 전체'부터
+    picks++; oneSel = null; // BOARD-사진붙이기(B24): 다른 카드를 고르면 다시 '묶음 전체'부터
     const old = selected && cardEls.get(selected); old?.classList.remove('nb-sel');
     selected = id; barOpen = null;
     if (id) { if (!cardEls.has(id)) addCard(id); cardEls.get(id)?.classList.add('nb-sel'); }
@@ -1607,6 +1621,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     const isNew = id === DRAFT, t = isNew ? null : textById.get(id);
     if (!isNew && (!t || t.pending)) return;
     const el = textEls.get(id) || (textOn.has(id) ? attachText(id) : null); if (!el) return; // S71-52: 화면 밖 상자면 붙인 뒤
+    picks++;
     if (!isNew) selectText(id);
     el.classList.add('nb-editing', 'nb-sel');
     const mirror = el.querySelector('.nb-tx'), area = document.createElement('textarea');
@@ -1621,7 +1636,9 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
       if (e.isComposing || e.keyCode === 229) return; // 한글 조합 중 Enter는 글자 확정
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); void endEdit(false, true); }
       else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); void endEdit(true, true); }
-      else if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); void endEdit(true, true).then(saved => { if (saved) addChild(saved.id); }); }
+      else if (e.key === 'Tab' && !e.shiftKey) { // 저장 답 뒤 그 칸의 하위 — 그사이 다른 것을 골랐으면 하지 않는다(초점이 그 칸에 돌아온 경우만)
+        e.preventDefault(); e.stopPropagation(); void endEdit(true, true).then(saved => { if (saved && textSel === saved.id && !editing) addChild(saved.id); });
+      }
     });
     area.addEventListener('blur', () => { if (editing?.area === area && !(rz && rz.el === el) && !(tdrag && tdrag.el === el) && !ddrag) void endEdit(true); }); // 크기·자리를 바꾸는 손 = 쓰기 그대로
     grow(); area.focus({preventScroll:true}); area.setSelectionRange(area.value.length, area.value.length);
@@ -1644,6 +1661,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
       const held = holdCreate(d.linkFrom ? '새 상자 잇기' : '상자 만들기');
       const asked = onTextAdd({board_id:key, body, ...place, ...map});
       renderTexts();
+      const mark = picks;
       const saved = await asked;
       if (!saved) { held?.drop(); return null; }
       if (d.linkFrom && textById.has(saved.id)) {
@@ -1654,8 +1672,9 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
       } else held?.done({texts:[saved.id], links:[], cards:[]});
       // 서버 답이 늦게 와도 그동안 사람이 다른 상자·칸으로 옮긴 초점은 빼앗지 않는다(STAB-흔들림 3654: 다른 가지를 고르고 화살표·Alt+화살표를
       // 누르는 중에 늦은 답이 새 상자로 초점을 가져갔다). 쓰던 칸을 닫아 초점이 바탕에 있을 때만 새 상자로 돌려준다.
+      // 그사이 다른 상자·카드를 고르거나 다른 칸을 쓰기 시작했으면(picks가 바뀜 — 마우스로 고르면 초점이 바탕에 남기도 한다) 그대로 둔다.
       const idle = !document.activeElement || document.activeElement === document.body;
-      if (refocus && !editing && idle && textOn.has(saved.id)) focusNode(saved.id);
+      if (refocus && !editing && idle && picks === mark && textOn.has(saved.id)) focusNode(saved.id);
       return saved;
     }
     const t = textById.get(ed.id);
@@ -1669,12 +1688,22 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (refocus) focusNode(ed.id);
     return t;
   }
+  // 보드를 연 직후 상자·선 목록을 아직 읽는 중이면(서버 칸을 모름) 누른 것을 버리지 않고 다 읽을 때까지 기다린다 — 다 읽고도 못 쓰면 부르는 쪽이
+  // 그때 '준비 중' 한 줄을 알린다(흔들림 이슈 4385: 열자마자 누른 [글자]가 '불러오지 못했어요'와 함께 사라졌다 — [+ 상자]만 기다리고 있었다).
+  // need(): 지금 쓸 수 있나(알림 없이). false = 기다리는 사이 다른 보드로 갔거나 보드가 닫힘(아무것도 하지 않는다).
+  async function afterLoad(need) {
+    if (need()) return true;
+    const k = key;
+    try { await textsLoaded(); } catch { /* 불러오기 실패는 부르는 쪽의 canDecor()·canLines() 알림이 알린다 */ }
+    return key === k && box.isConnected;
+  }
+  const decorNow = () => mapReady() && decorReady();
   // 새 상자 쓰기 시작: spec = {parent_id, ord, side} 또는 판 자리 {x, y}(혼자 선 상자), linkFrom = 다 쓰면 그 끝에서 선 긋기.
   function startDraft(spec) {
     if (opts.pickActive) return;
     // 보드를 연 직후 상자 목록을 아직 읽는 중이면(서버 칸을 모름) 버리지 않고 다 읽은 뒤 한 번 더 — 예전에는 '불러오지 못했어요'로 [+ 상자]가 사라졌다
-    // (CI 흔들림 이슈 4076: 열자마자 누른 [+ 상자]에 입력칸이 안 생김). 붙여넣기(textsReadyNow)와 같은 기다림.
-    if (!spec.waited && !mapReady()) { const k = key; void Promise.resolve(textsLoaded()).catch(() => {}).then(() => { if (key === k && box.isConnected) startDraft({...spec, waited:true}); }); return; }
+    // (CI 흔들림 이슈 4076: 열자마자 누른 [+ 상자]에 입력칸이 안 생김). 넣기 단추 모두 같은 기다림(afterLoad).
+    if (!spec.waited && !mapReady()) { void afterLoad(mapReady).then(go => { if (go) startDraft({...spec, waited:true}); }); return; }
     if (texts.length >= TEXT_LIMIT) { toast(`상자는 한 보드에 ${TEXT_LIMIT}개까지 만들 수 있어요.`); return; }
     if (!canText()) return;
     if (editing) void endEdit(true);
@@ -1714,28 +1743,33 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     const {w, h} = seenSize(), a = visibleArea(view, w, h, 0);
     if (r.x < a.x + 8 / view.z || r.y < a.y + 48 / view.z || r.x + r.w > a.x + a.w - 8 / view.z || r.y + r.h > a.y + a.h - 8 / view.z) setView(centerOn(view, r, w, h));
   }
-  function newLabel(at) {
-    if (!mapReady() || !decorReady()) { canDecor(); return; }
+  async function newLabel(at) {
+    if (!(await afterLoad(decorNow))) return;
+    if (!decorNow()) { canDecor(); return; }
     const p = freeSpot({x:at.x - 50, y:at.y - 14}, 100, 28); // 넣는 것은 모두 카드·상자와 겹치지 않는 자리에서 시작(카드 밑에 깔려 못 잡는 일 없게)
     showRect({x:p.x, y:p.y, w:168, h:28});
     startDraft({x:clampCoord(p.x), y:clampCoord(p.y), font:FONT_DEFAULT, kind:'label', z:Math.min(100000, topTextZ() + 1)});
   }
   async function newShape(shape, at) {
+    if (!(await afterLoad(decorNow))) return;
     if (!canText() || !canDecor()) return;
     if (texts.length >= TEXT_LIMIT) { toast(`상자는 한 보드에 ${TEXT_LIMIT}개까지 만들 수 있어요.`); return; }
     if (editing) void endEdit(true);
     const p = freeSpot({x:at.x - 60, y:at.y - 40}, 120, 80); showRect({x:p.x, y:p.y, w:120, h:80});
-    const saved = await onTextAdd(newShapeSpec(key, shape, {x:p.x + 60, y:p.y + 40}, Math.min(100000, topTextZ() + 1)));
-    if (saved && textOn.has(saved.id)) { clearMulti(); select(null); selectText(saved.id); }
+    const asked = onTextAdd(newShapeSpec(key, shape, {x:p.x + 60, y:p.y + 40}, Math.min(100000, topTextZ() + 1))), mark = picks;
+    const saved = await asked;
+    if (saved && textOn.has(saved.id) && picks === mark) { clearMulti(); select(null); selectText(saved.id); } // 답 전에 다른 것을 골랐으면 그대로
   }
-  function newLine(kind, at) {
+  async function newLine(kind, at) {
+    if (!(await afterLoad(linesReady))) return;
     if (!canLines()) return;
     if (links.length >= LINK_LIMIT) { toast(`연결선은 한 보드에 ${LINK_LIMIT}개까지 그을 수 있어요.`); return; }
     if (editing) void endEdit(true);
     clearMulti(); select(null); selectText(null); // 고른 상자 막대가 새 선을 가리지 않게
     const p = freeSpot({x:at.x - 80, y:at.y - 12}, 160, kind === 'elbow' ? 84 : 24); showRect({x:p.x, y:p.y, w:160, h:kind === 'elbow' ? 84 : 24});
-    void Promise.resolve(onLinkAdd(newLineSpec(key, kind, {x:p.x + 80, y:p.y + 12}))).then(saved => { // 넣은 선을 바로 고른다(양 끝 동그라미·선 메뉴)
-      if (!saved || !links.some(l => l.id === saved.id)) return;
+    const mark = picks;
+    void Promise.resolve(onLinkAdd(newLineSpec(key, kind, {x:p.x + 80, y:p.y + 12}))).then(saved => { // 넣은 선을 바로 고른다(양 끝 동그라미·선 메뉴) — 답 전에 다른 것을 골랐으면 그대로
+      if (!saved || !links.some(l => l.id === saved.id) || picks !== mark || editing) return;
       const g = geometry(saved), sr = scroll.getBoundingClientRect();
       openLineMenu(saved.id, sr.left + g.mid.x * view.z + view.x, sr.top + g.mid.y * view.z + view.y);
     });
@@ -2230,14 +2264,14 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (e.target.closest?.('[data-nb-sel-remove]')) { if (onRemoveItems) void removeItems({cards:multiCards()}); else removeMulti(); return; } // [보드에서 빼기] = 고른 카드만
     if (e.target.closest?.('[data-nb-sel-clear]')) { clearMulti(); select(null); return; }
     if (e.target.closest?.('[data-nb-add-text]')) { closeInsert(); const {w, h} = size(); newText(freeSpot(toBoard(view, w / 2 - 60, h / 2 - 18))); return; }
-    if (e.target.closest?.('[data-nb-add-label]')) { closeInsert(); newLabel(viewCenter()); return; }
+    if (e.target.closest?.('[data-nb-add-label]')) { closeInsert(); void newLabel(viewCenter()); return; }
     if (e.target.closest?.('[data-nb-add-image]')) { closeInsert(); box.querySelector('[data-nb-image-input]')?.click(); return; }
     // BOARD-파일바로 [파일]: 고르기 창(있는 파일 · 맨 아래 [기기에서 업로드])은 부른 쪽(basket-notes.js)이 연다. 넣을 자리 = 보이는 판 가운데.
     const filePick = e.target.closest?.('[data-nb-add-file]'); if (filePick && onFilePick) { closeInsert(); onFilePick(filePick, viewCenter()); return; }
     const notePick = e.target.closest?.('[data-nb-add-note]'); if (notePick && onNotePick) { closeInsert(); onNotePick(notePick); return; }
-    const ins = e.target.closest?.('[data-nb-insert-open]'); if (ins) { toggleInsert(ins.dataset.nbInsertOpen); return; }
+    const ins = e.target.closest?.('[data-nb-insert-open]'); if (ins) { void toggleInsert(ins.dataset.nbInsertOpen); return; }
     const addShape = e.target.closest?.('[data-nb-add-shape]'); if (addShape) { closeInsert(); void newShape(addShape.dataset.nbAddShape, viewCenter()); return; }
-    const addLine = e.target.closest?.('[data-nb-add-line]'); if (addLine) { closeInsert(); newLine(addLine.dataset.nbAddLine, viewCenter()); return; }
+    const addLine = e.target.closest?.('[data-nb-add-line]'); if (addLine) { closeInsert(); void newLine(addLine.dataset.nbAddLine, viewCenter()); return; }
     const barBtn = e.target.closest?.('.nb-node-bar button'); if (barBtn) { barAction(barBtn); return; }
     const fold = e.target.closest?.('[data-nb-fold]');
     if (fold) { const id = fold.closest('[data-nb-text]')?.dataset.nbText, t = textById.get(id); if (t && !t.pending && canMap()) onTextChange(id, {collapsed:!t.collapsed}); return; }
@@ -2355,9 +2389,10 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (!canText()) return;
     if (texts.length >= TEXT_LIMIT) { toast(`상자는 한 보드에 ${TEXT_LIMIT}개까지 만들 수 있어요.`); return; }
     const held = onRemoveItems ? holdCreate('글자 붙여넣기') : null; // BOARD-다시실행: 화면에 놓이기 전에 기록부터
+    const mark = picks;
     const saved = await onTextAdd({board_id:key, body:got.body, x:clampCoord(at.x), y:clampCoord(at.y), parent_id:null, ord:0, side:null, font:FONT_DEFAULT, kind:'label', shape:'plain', z:Math.min(100000, topTextZ() + 1)});
     if (!saved) { held?.drop(); return; }
-    if (textOn.has(saved.id)) { clearMulti(); select(null); selectText(saved.id); }
+    if (textOn.has(saved.id) && picks === mark) { clearMulti(); select(null); selectText(saved.id); } // 답 전에 다른 것을 골랐으면 그대로
     const said = got.cut ? `글자를 붙였어요. 한 칸에 ${TEXT_MAX}자까지라 앞부분만 넣었어요.` : '글자를 붙였어요';
     if (held) { held.done({texts:[saved.id], links:[], cards:[]}); notify(said, {label:'글자 붙여넣기', entry:held.entry}); return; }
     notify(said, {label:'글자 붙여넣기', undo:async () => { onTextRemove(saved.id); return true; }});
@@ -2434,7 +2469,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     return viewCenter();
   }
   // 보드 자료(상자·선·서버 칸 확인)를 아직 불러오는 중이면 끝날 때까지 기다린다 — 연 직후 붙여넣기를 버리지 않게(그래도 칸이 없으면 '준비 중' 알림).
-  const textsReadyNow = async () => { if (!mapReady() || !decorReady()) { try { await textsLoaded(); } catch { /* 불러오기 실패는 아래 canDecor()가 알린다 */ } } return mapReady() && decorReady(); };
+  const textsReadyNow = async () => (await afterLoad(decorNow)) && decorNow();
   async function pasteBoxes(clip, {at = null, dup = false} = {}) {
     if (clip.items.length) {
       if (!(await textsReadyNow())) { canDecor(); return; }
@@ -2893,7 +2928,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   paintMiniOpen();
   return {
     pendingFile, pickDeviceFiles, newNoteAt,
-    newTextAt: (clientX, clientY) => { if (!canText() || opts.pickActive) return; select(null); clearMulti(); closeLineMenu(); newText(pointOf({clientX, clientY})); },
+    newTextAt: async (clientX, clientY) => { if (opts.pickActive || !(await afterLoad(mapReady)) || opts.pickActive || !canText()) return; select(null); clearMulti(); closeLineMenu(); newText(pointOf({clientX, clientY})); },
     paint(args) { const id = menu?.id; paint(args); keepMenu(id); },
     setBg: bg => applyBg(bg),
     relink(args) { const id = menu?.id; relink(args); keepMenu(id); },

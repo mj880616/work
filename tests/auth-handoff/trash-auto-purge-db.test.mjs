@@ -10,7 +10,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,readFile} from 'node:fs/promises';
-import {readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomBytes} from 'node:crypto';
@@ -18,72 +17,18 @@ import {createServer} from 'node:net';
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
 import {trackPool,closePool} from './pg-close.mjs';
-import {fixture,OWNER,STRANGER,WS_A,WS_B,ORG_A,ORG_B} from './basket4-fixture.mjs';
-import {prerequisites,UPD_A} from './record-one-fixture.mjs';
-import {orgShapes,readerShapes,previousFunctions,tid} from './org-record-trash-fixture.mjs';
-import {projectTables,readerShapes as projectReaderShapes,pid} from './project-record-trash-fixture.mjs';
+import {OWNER,STRANGER,WS_A,WS_B,ORG_A,ORG_B} from './basket4-fixture.mjs';
+import {UPD_A} from './record-one-fixture.mjs';
+import {tid} from './org-record-trash-fixture.mjs';
+import {pid} from './project-record-trash-fixture.mjs';
+import {trashAutoPurgeBase} from './trash-auto-purge-fixture.mjs';
 import {PROJECT_A,PROJECT_B} from './basket4-fixture.mjs';
 import {prepareMigration,toDryRun} from '../../scripts/ops/db-migration-plan.mjs';
 import {runMigrationPlan} from '../../scripts/ops/db-migration-run.mjs';
 const version='20261212100000',name='trash_auto_purge',stem=version+'_'+name;
 const read=path=>readFile(new URL('../../'+path,import.meta.url),'utf8');
-const readSync=path=>readFileSync(new URL('../../'+path,import.meta.url),'utf8');
 const root=new URL('../../',import.meta.url).pathname;
 for(const key of Object.keys(process.env))if(key.startsWith('PG'))delete process.env[key];
-const cronSetup=`
-  create schema cron;
-  create table cron.job(jobid bigserial primary key, schedule text not null, command text not null, nodename text default 'localhost', nodeport int default 5432,
-    database text default current_database(), username text default current_user, active boolean default true, jobname text unique);
-  create table cron.job_run_details(jobid bigint, runid bigserial primary key, job_pid int, database text, username text, command text,
-    status text, return_message text, start_time timestamptz, end_time timestamptz);
-  create function cron.schedule(job_name text, schedule text, command text) returns bigint language sql as
-    $f$ insert into cron.job(jobname,schedule,command) values(job_name,schedule,command)
-        on conflict (jobname) do update set schedule=excluded.schedule, command=excluded.command returning jobid $f$;
-  create function cron.unschedule(job_name text) returns boolean language plpgsql as
-    $f$ begin delete from cron.job where jobname=job_name; if not found then raise exception 'could not find valid entry for job %', job_name; end if; return true; end $f$;
-  select cron.schedule('web2_feed_tick','* * * * *','select 1');
-  select cron.schedule('web2_cron_history_trim','43 18 * * *',$c$delete from cron.job_run_details where end_time < now() - interval '3 days'$c$);`;
-
-// 저장소 migration에서 함수 하나(create [or replace] function … 부터 그 함수의 revoke 줄까지)를 그대로 자른다.
-function fn(file,qualified){
- const sql=readSync('supabase/migrations/'+file+'.sql');
- let start=sql.indexOf(`create or replace function ${qualified}(`);
- if(start<0)start=sql.indexOf(`create function ${qualified}(`);
- if(start<0)throw new Error(`${qualified} not in ${file}`);
- const revoke=sql.indexOf(`revoke all on function ${qualified}(`,start);
- return sql.slice(start,sql.indexOf('\n',revoke)+1);
-}
-const trig=(table,name,fname,when='before delete')=>`create trigger ${name} ${when} on public.${table} for each row execute function ${fname}();\n`;
-// 휴지통 종류 여섯(조직 기록은 진짜 migration 20261208200000이 만든다)의 운영 모양. 이름·글은 모두 가짜.
-const trashShapes=()=>`
-  alter table public.app_spaces add constraint synthetic_spaces_parent foreign key (parent_id) references public.app_spaces(id) on delete cascade;
-  ${fn('20261024193000_trash_projects_db','private.app_trash_space_before_delete')}
-  ${trig('app_spaces','app_spaces_a_trash_before_delete','private.app_trash_space_before_delete')}
-  alter table public.app_meetings add column deleted_at timestamptz;
-  ${fn('20261025100000_trash_org_report_db','private.app_trash_org_before_delete')}
-  ${fn('20261025100000_trash_org_report_db','private.app_trash_report_before_delete')}
-  ${trig('app_suborganizations','app_suborganizations_a_trash_before_delete','private.app_trash_org_before_delete')}
-  ${trig('app_meetings','app_meetings_a_trash_before_delete','private.app_trash_report_before_delete')}
-  alter table public.app_library_folders add constraint synthetic_folders_parent foreign key (parent_id) references public.app_library_folders(id) on delete cascade;
-  create table public.app_library_folder_items(id uuid primary key, workspace_id uuid not null, folder_id uuid not null references public.app_library_folders(id) on delete cascade,
-    document_id uuid not null);
-  alter table public.app_library_folder_items enable row level security;
-  ${fn('20261028113000_library_folder_depth_100','private.app_library_folder_tree_guard')}
-  ${fn('20261026170000_library_folders_free','private.app_library_folder_lift')}
-  ${fn('20261028113000_library_folder_depth_100','private.app_trash_library_folder_before_delete')}
-  ${trig('app_library_folders','app_library_folders_tree_guard','private.app_library_folder_tree_guard','before insert or update of parent_id')}
-  ${trig('app_library_folders','app_library_folders_lift_on_delete','private.app_library_folder_lift')}
-  ${trig('app_library_folders','app_library_folders_a_trash_before_delete','private.app_trash_library_folder_before_delete')}
-  alter table public.app_notes add column kind text not null default 'note', add column deleted_at timestamptz,
-    add column parent_note_id uuid references public.app_notes(id) on delete set null;
-  ${fn('20261026100000_trash_notes_db','private.app_trash_note_before_delete')}
-  ${trig('app_notes','app_notes_a_trash_before_delete','private.app_trash_note_before_delete')}
-  create table public.app_share_pages(id uuid primary key, workspace_id uuid not null, status text not null default 'published', deleted_at timestamptz, deleted_status text);
-  create table public.app_share_page_media(id uuid primary key, page_id uuid not null references public.app_share_pages(id) on delete cascade);
-  alter table public.app_share_pages enable row level security;
-  alter table public.app_share_page_media enable row level security;
-  ${fn('20261027050000_trash_share_pages_db','private.app_trash_share_page_before_delete')}
-  ${trig('app_share_pages','app_share_pages_a_trash_before_delete','private.app_trash_share_page_before_delete')}`;
 const id=(p,n)=>`${p}000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const B=n=>id('4b',n),P=n=>id('3a',n),O=n=>id('3b',n),M=n=>id('3c',n),F=n=>id('3d',n),N=n=>id('3e',n),S=n=>id('3f',n);
 
@@ -94,19 +39,7 @@ test('trash auto purge: plan, guards, dry-run, apply, cron job, 30-day rows only
  try{
   await cluster.initialise();await cluster.start();
   pool=trackPool(new pg.Pool({host:'127.0.0.1',port,user:'postgres',password,database:'postgres',ssl:false,options:'-c cron.timezone=GMT'}));
-  await pool.query(cronSetup);
-  await pool.query(fixture);await pool.query(prerequisites);
-  await pool.query('grant service_role to postgres');
-  await pool.query(await read('supabase/migrations/20261109100000_record_one_org.sql'));
-  await pool.query(await read('supabase/migrations/20261109110000_record_one_biz.sql'));
-  await pool.query(orgShapes);await pool.query(readerShapes);await pool.query(previousFunctions());
-  await pool.query(projectTables);await pool.query(projectReaderShapes);
-  await pool.query(await read('supabase/migrations/20261208100000_org_record_trash_cols.sql'));
-  await pool.query(await read('supabase/migrations/20261208200000_org_record_trash_db.sql'));
-  // 사업 기록 휴지통 ①②(진짜 migration) — 자동 비우기의 열두째 표들과 가로채기 트리거.
-  await pool.query(await read('supabase/migrations/20261210300000_project_record_trash_cols.sql'));
-  await pool.query(await read('supabase/migrations/20261212003000_project_record_trash_db.sql'));
-  await pool.query(trashShapes());
+  for(const sql of trashAutoPurgeBase())await pool.query(sql);
   const q=(sql,p)=>pool.query(sql,p);
   const migration=await read('supabase/migrations/'+stem+'.sql');
   const [precheck,postcheck,snapshot,rollbackSQL]=await Promise.all(['precheck','postcheck','snapshot','rollback'].map(k=>read('docs/'+stem+'.'+k+'.sql')));

@@ -4,7 +4,7 @@
 // ([삭제] 경고색 전수는 지금 main에서 여러 메뉴가 어겨 이슈 #4207 고침 줄에 올렸다 — 고친 PR이 이 파일에 더한다.) 기준: standard-interactions.md 19절 MN, design-decisions 'UI-메뉴창정리'.
 // 화면 표는 helpers/row-menu-screens.mjs SCREENS(가짜 서버만, menu-no-scroll.spec.mjs와 같은 열기).
 import { test, expect } from '@playwright/test';
-import { SCREENS, MENUS } from './helpers/row-menu-screens.mjs';
+import { SCREENS, SCREEN_MENUS, MENUS } from './helpers/row-menu-screens.mjs';
 
 // 떠 있는 메뉴 판 하나를 읽는다: 보이는 자식 차례(단추/구분선)와 구분선 모양.
 const look = page => page.locator(MENUS).filter({ visible: true }).first().evaluate(box => {
@@ -24,7 +24,7 @@ const look = page => page.locator(MENUS).filter({ visible: true }).first().evalu
   return { order, seps, labels };
 });
 
-for (const [name, open, opt] of SCREENS) {
+for (const [name, open, opt] of [...SCREENS, ...SCREEN_MENUS]) {
   for (const [label, width, touch] of [['PC 1280', 1280, false], ['폰 412', 412, true]]) {
     test.describe(`${name} ${label}`, () => {
       test.use({ hasTouch: touch, isMobile: touch });

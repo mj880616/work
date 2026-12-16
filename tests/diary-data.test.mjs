@@ -34,11 +34,12 @@ test('S67-69 day photos read: only photo columns (no raw_text/doc/title/comments
   await assert.rejects(m.readDiaryDayPhotos('2026-02-30', rt), /날짜/);
 });
 
-test('create sends kind diary, the day and ai_export_allowed=false; a photo-only day holds one space; 409 means the day exists', async () => {
+// DAY-합치기(2026-12-12 사용자 결정): 하루 기록도 AI 재료(ai_export_allowed=true).
+test('create sends kind diary, the day and ai_export_allowed=true; a photo-only day holds one space; 409 means the day exists', async () => {
   const m = await mod;
   let rt = runtime((path, o) => [{id:'d1', ...o.body}]);
   await m.createDiary({day:'2026-10-06', text:'오늘'}, rt);
-  assert.deepEqual(rt.calls[0].body, {workspace_id:'w', kind:'diary', journal_day:'2026-10-06', raw_text:'오늘', ai_export_allowed:false});
+  assert.deepEqual(rt.calls[0].body, {workspace_id:'w', kind:'diary', journal_day:'2026-10-06', raw_text:'오늘', ai_export_allowed:true});
   await m.createDiary({day:'2026-10-07'}, rt);
   assert.equal(rt.calls[1].body.raw_text, ' ');
   rt = runtime(() => { throw Object.assign(new Error('dup'), {status:409}); });
@@ -229,4 +230,17 @@ test('S67-20: text photos (doc drive:<id> or metadata.body_photos) are not day p
   const rt4 = runtime((path, o) => [{...r, ...o.body}]);
   await m.removeDiaryPhotos(row({attachments:[photo('a'), photo('b')], metadata:{body_photos:['b']}}), ['b'], rt4);
   assert.deepEqual(rt4.calls[0].body.metadata, {});
+});
+
+// DAYTHUMB(요청 4376): 대표 사진은 diaryCover 한 곳 — 사진 칸 → 글 속 사진 → 원드라이브.
+test('diaryCover picks the day photo, then a text photo, then the first OneDrive photo', async () => {
+  const m = await mod, od = [{id:'O1'}, {id:'O2'}];
+  const withBoth = row({attachments:[photo('a'), photo('b')], metadata:{body_photos:['a']}});
+  assert.equal(m.diaryCover(withBoth, od).key, 'd1:b'); // 사진 칸 사진이 글 속 사진·원드라이브보다 먼저
+  const bodyOnly = row({attachments:[photo('a')], metadata:{body_photos:['a']}});
+  assert.equal(m.diaryCover(bodyOnly, od).key, 'd1:a'); // 글 속 사진이 원드라이브보다 먼저
+  assert.equal(m.diaryCover(row(), od).key, 'od:O1');
+  assert.equal(m.diaryCover(null, od).key, 'od:O1'); // 일기 없이 원드라이브만 있는 날
+  assert.equal(m.diaryCover(row(), []), null);
+  assert.equal(m.diaryCover(null), null);
 });

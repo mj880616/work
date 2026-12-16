@@ -19,7 +19,7 @@ export const workspaceOf = rt => { const id = ctx(rt)?.workspace?.id; if (!id) t
 export const scopeOf = rt => { const c = ctx(rt); return `${c?.user?.id || ''}:${c?.workspace?.id || ''}`; };
 
 // raw_text is read only for the one row shown (it may be up to 200 KB).
-export const ITEM_FIELDS = 'id,workspace_id,source,day,occurred_at,room_key,room_label,title,summary,points,counterpart,speaker_split,raw_count,organization_id,project_id,drive_url,pinned_at,hidden_at,created_at,updated_at';
+export const ITEM_FIELDS = 'id,workspace_id,source,day,occurred_at,room_key,room_label,title,summary,points,counterpart,counterpart_basis,speaker_split,raw_count,organization_id,project_id,drive_url,pinned_at,hidden_at,created_at,updated_at';
 // The list keeps the last 120 days (and at most 600 rows); older ones stay in the table and in Drive.
 export const LIST_DAYS = 120;
 export const LIST_MAX = 600;
@@ -268,7 +268,7 @@ export async function linkOrganization(row, organizationId, summary, rt = window
 }
 
 // ---------- CALL-개인통화함 3단계: 개인 통화함(app_call_personal). 업무 읽기(위)와 섞이지 않게 이 아래에만 둔다.
-export const PERSONAL_FIELDS = 'id,workspace_id,kind,day,occurred_at,title,summary,points,counterpart,speaker_split,drive_url,hidden_at,moved_at,updated_at';
+export const PERSONAL_FIELDS = 'id,workspace_id,kind,day,occurred_at,title,summary,points,counterpart,counterpart_basis,speaker_split,drive_url,hidden_at,moved_at,updated_at';
 // personal (개인 통화) and unsure (애매, 정하기 전) rows of the last LIST_DAYS days, newest first; raw_text is not in the list.
 export async function readPersonal(rt = window.KPTURuntime, today = kstDay()) {
   const ws = workspaceOf(rt), from = addDays(today, -LIST_DAYS);

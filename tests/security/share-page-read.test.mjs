@@ -87,7 +87,7 @@ test('CORS allows only the Web1 origin; other origins are refused before any loo
  const pre=await handler(new Request(URL_,{method:'OPTIONS',headers:{Origin:ORIGIN,'Access-Control-Request-Method':'POST'}}));
  assert.equal(pre.status,204);assert.equal(pre.headers.get('Access-Control-Allow-Origin'),ORIGIN);
  assert.match(pre.headers.get('Access-Control-Allow-Methods'),/POST/);
- for(const origin of ['https://desk.bokdoong.com','https://mj880616.github.io','https://evil.example']){
+ for(const origin of ['https://desk.bokdoong.com','https://workonplus.github.io','https://evil.example']){
   const o=await handler(new Request(URL_,{method:'OPTIONS',headers:{Origin:origin}}));
   assert.equal(o.status,204);assert.equal(o.headers.get('Access-Control-Allow-Origin'),null,origin);
   const r=await post(handler,{token:T.valid},{origin});

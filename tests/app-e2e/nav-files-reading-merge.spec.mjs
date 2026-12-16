@@ -50,7 +50,7 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
   expect(names.filter(t => t === '읽기')).toHaveLength(1);
   for (const gone of GONE) expect(names, `메뉴 칸에 '${gone}' 없음`).not.toContain(gone);
   if (width > 760) {
-    await expect(pcSubs(page, 'files')).toHaveText(['드라이브', '업무 자료']); // NAV-파일안브리핑 → V93-FT1: 자료 요약 없음
+    await expect(pcSubs(page, 'files')).toHaveText(['업무 자료', '드라이브']); // NAV-파일안브리핑 → V93-FT1: 자료 요약 없음
     await expect(pcSubs(page, 'read')).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']); // RLN1(2026-12-10 사용자 결정, 요청 4014): 아래 막대와 같은 줄
     // 하위 줄 모양은 [일정] 아래 줄과 같은 부품(.nav-sub-btn).
     await expect(page.locator('#appView > .app-nav [data-nav-sub="read"]')).toHaveClass(/nav-sub/);
@@ -58,29 +58,29 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
     // MENU-폰막대(요청 4123번): 폰 하단바는 어느 폭이든 숨긴 메뉴 뺀 모든 메뉴.
     await expect(page.locator('#appView .mobile-tabs > button')).toHaveText(['홈', '노트', '일정', '파일', '사진', '읽기', '조직·사업', '메뉴']);
   }
-  // [파일] → 파일 화면, 하위 [업무 자료] → 업무 자료 화면(옛 자료실).
+  // [파일] → 첫 탭 [업무 자료](옛 자료실) 화면(FILETAB 순서 바꿈), 하위 [드라이브] → 드라이브 파일 화면.
   await openMenuItem(page, width, 'files');
-  await expectView(page, 'files');
-  await expect(page).toHaveURL(/[?&]view=files(?:&|$)/);
-  if (width > 760) {
-    await expect(pcHead(page, 'files')).toHaveClass(/active/);
-    await pcSubs(page, 'files').filter({ hasText: '업무 자료' }).click();
-  } else {
-    await expect.poll(() => tabNames(strip(page, 'files'))).toEqual(['드라이브', '업무 자료']); // NAV-파일안브리핑 → V93-FT1: 자료 요약 없음
-    await expect(strip(page, 'files').locator('button').first()).toHaveAttribute('aria-pressed', 'true');
-    await strip(page, 'files').locator('[data-view="library"]').click();
-  }
   await expectView(page, 'library');
   await expect(page).toHaveURL(/[?&]view=library(?:&|$)/);
   if (width > 760) {
     await expect(pcHead(page, 'files')).toHaveClass(/active/);
-    await expect(pcSubs(page, 'files').filter({ hasText: '업무 자료' })).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('[data-topline-where]')).toHaveText(/파일\s*업무 자료/);
+    await pcSubs(page, 'files').filter({ hasText: '드라이브' }).click();
   } else {
-    await expect.poll(() => tabNames(strip(page, 'library'))).toEqual(['드라이브', '업무 자료']);
-    await expect(strip(page, 'library').locator('[data-view="library"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => tabNames(strip(page, 'library'))).toEqual(['업무 자료', '드라이브']); // FILETAB: 업무 자료가 첫 탭
+    await expect(strip(page, 'library').locator('button').first()).toHaveAttribute('aria-pressed', 'true');
+    await strip(page, 'library').locator('[data-view="files"]').click();
+  }
+  await expectView(page, 'files');
+  await expect(page).toHaveURL(/[?&]view=files(?:&|$)/);
+  if (width > 760) {
+    await expect(pcHead(page, 'files')).toHaveClass(/active/);
+    await expect(pcSubs(page, 'files').filter({ hasText: '드라이브' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('[data-topline-where]')).toHaveText(/파일\s*드라이브/);
+  } else {
+    await expect.poll(() => tabNames(strip(page, 'files'))).toEqual(['업무 자료', '드라이브']);
+    await expect(strip(page, 'files').locator('[data-view="files"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#appView .mobile-tabs > button[data-menu-id="files"]')).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('#appView > .mobile-shell-header [data-mobile-view-name]')).toHaveText('업무 자료'); // 머리줄은 그 화면 이름(찾기 칸 '업무 자료에서 찾기'와 같게)
+    await expect(page.locator('#appView > .mobile-shell-header [data-mobile-view-name]')).toHaveText('드라이브'); // 머리줄은 그 화면 이름(찾기 칸 '업무 자료에서 찾기'와 같게)
   }
   // [읽기] → 첫 하위 [읽을 거리], 그 다음 [저장한 글]·[아스날].
   await openMenuItem(page, width, 'read');
@@ -119,7 +119,7 @@ for (const width of [412, 1280]) test(`${width}: 운영자 기능이 없는 계�
   for (const gone of GONE) expect(names).not.toContain(gone);
   if (width > 760) {
     await expect(pcSubs(page, 'read')).toHaveText(['저장한 글', '밑줄', '메모']); // RLN1: 아래 막대와 같은 줄, 읽을 거리 줄만 빠짐
-    await expect(pcSubs(page, 'files')).toHaveText(['드라이브', '업무 자료']);
+    await expect(pcSubs(page, 'files')).toHaveText(['업무 자료', '드라이브']);
   }
   await openMenuItem(page, width, 'read');
   await expectView(page, 'reading');

@@ -25,6 +25,9 @@
 
 #wdUpdates .basket-link-record{min-width:0;max-width:100%;box-sizing:border-box;padding:9px;margin-top:7px;border:1px solid var(--kptu-border);border-radius:var(--kptu-radius-md);background:var(--kptu-surface-subtle)}
 #wdUpdates .basket-link-record small{color:var(--kptu-muted)}
+/* RECATT-A: 올리는 중 줄 — 실제 기록 줄과 같은 틀, 아래에 작은 상태 줄(막대·%는 공용 .up-inline) */
+#wdUpdates .wd-pend-state{display:flex;align-items:center;gap:6px;margin-top:2px;min-height:var(--ds-compact-height-sm);color:var(--kptu-muted);font-size:var(--ds-text-meta)}
+#wdUpdates .wd-pend[data-state="failed"] .wd-pend-state{color:var(--kptu-danger,var(--kptu-muted))}
 #wdUpdates .basket-link-record p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;margin:0}
 #wdUpdates .basket-link-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 /* BUG-바구니연결해제: the line opens the note; ⋯ (44px) holds the record's actions. */
@@ -197,10 +200,7 @@ button.wd-doc-main:hover{background:var(--kptu-surface-subtle)}
 /* 창 공용 글자 규칙(workspace-ui.css D-6b: 창 안 h4 16px·p 14px)이 아이디 무게로 이 칸의 작은 글 규칙을 덮던 것 — 이 칸 작은 머리·'요즘' 줄은 원래대로 작은 글. */
 #wdModal #wdPeople :is(.okp-h,.okp-brief,.okp-faint){font-size:var(--ds-text-meta)}
 /* LIB-맨위다듬기(S53-18) 같은 종류 전수: 주요 인물 칩도 공용 거르기 칩 모양(26px·옅은 선, 고른 칩만 공용 선택 색, 굵게 하지 않음). */
-.okp-chip,.okp-add{position:relative;height:var(--ds-chip-row-height,26px);min-height:0;padding:0 var(--ds-chip-row-pad-x,8px);border:var(--ds-line-width,1px) solid var(--ds-line);border-radius:var(--kptu-radius-pill);background:var(--kptu-surface);color:var(--kptu-ink);font-size:var(--ds-text-meta);-webkit-touch-callout:none;user-select:none}
-.okp-chip::after,.okp-add::after{content:"";position:absolute;inset:-8px -2px}
-.okp-chip[aria-pressed="true"]{background:var(--ds-select-bg);border-color:var(--ds-select-line);color:var(--ds-select-ink)}
-.okp-add{border-style:dashed;color:var(--kptu-muted)}
+/* PILL-A: 주요 인물 거르기 칩은 공용 ④ button.ds-chip(칩모양 가) — 화면 모양 규칙 없음. */
 .okp-menu{display:flex;align-items:center;gap:8px;padding:4px 8px;border:1px solid var(--kptu-border);border-radius:var(--kptu-radius-md);background:var(--kptu-surface-subtle);font-size:var(--ds-text-meta)}
 .okp-menu>span{color:var(--kptu-muted)}
 .okp-link{position:relative;min-height:0;height:auto;padding:0;border:0;background:none;color:var(--kptu-link);font-size:var(--ds-text-meta)}
@@ -280,3 +280,39 @@ details.okp-brief>summary{display:flex;gap:6px;align-items:baseline;cursor:point
 #wdUpdates .kptu-rec-fold:not([data-rec-open]) .record-files:has(.fr-box) :is(.record-photos,.record-photo-thumbs){flex:1 1 100%;min-width:0;max-width:100%;flex-wrap:wrap}
 #wdUpdates .kptu-rec-fold:not([data-rec-open]) .record-photos{flex:none}
 #wdUpdates .wd-up-editor .wd-up-day{margin:0 0 6px}
+/* RECATT-B: 기록 수정 칸의 첨부(붙은 파일 한 줄씩·[빼기]·[📎 첨부]) */
+#wdUpdates [data-link-summary-form] .basket-link-files{display:grid;gap:6px;margin:6px 0;min-width:0}
+#wdUpdates [data-link-summary-form] .basket-link-files-list{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+#wdUpdates [data-link-summary-form] .basket-link-file{display:flex;align-items:center;gap:8px;min-width:0}
+#wdUpdates [data-link-summary-form] .basket-link-file-thumb{flex:none;display:inline-flex;overflow:hidden;width:var(--ds-compact-height);height:var(--ds-compact-height);border-radius:var(--kptu-radius-md);background:var(--kptu-surface-subtle)}
+#wdUpdates [data-link-summary-form] .basket-link-file-thumb img{width:100%;height:100%;object-fit:cover}
+#wdUpdates [data-link-summary-form] .basket-link-file-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--ds-text-meta)}
+#wdUpdates [data-link-summary-form] .basket-link-file[data-removed] .basket-link-file-name{text-decoration:line-through;color:var(--kptu-muted)}
+
+/* ORGNOW ④(요청 4511): 맨 위 '지금' 문단. 테두리·굵은 카드 없이 톤다운 바탕 한 줄, 글자·간격은 --ds-*만(px 직접값 없음).
+   머리 오른쪽 '정리 중' 자리(.wd-now-busy)는 늘 잡혀 있어 글이 바뀌어도 높이가 바뀌지 않고, 저장된 것이 없을 때(회색 줄·기록 없음·실패)는 같은 최소 높이를 쓴다. */
+.wd-now{margin:0 0 var(--ds-gap-pane);padding:var(--ds-gap-bar) var(--ds-row-pad-x);border-radius:var(--kptu-radius-md);background:var(--kptu-surface-subtle);font-size:var(--ds-text-row);color:var(--kptu-ink)}
+.wd-now[hidden]{display:none}
+.wd-now-head{display:flex;align-items:center;gap:var(--ds-gap-bar);min-height:1.5em;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+.wd-now-k{font-weight:var(--ds-weight-strong);color:var(--kptu-ink)}
+.wd-now-busy{margin-left:auto;min-width:5em;min-height:1.5em;text-align:right;color:var(--kptu-faint)}
+.wd-now-err{color:var(--kptu-muted);text-decoration:underline;cursor:pointer}
+.wd-now-state{margin:0;line-height:1.55;overflow-wrap:anywhere}
+.wd-now-why,.wd-now-empty{margin:0;font-size:var(--ds-text-meta);color:var(--kptu-muted);line-height:1.5}
+.wd-now-more{margin-top:.15em}
+.wd-now-more>summary{list-style:none;cursor:pointer;padding:.15em 0;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+.wd-now-more>summary::-webkit-details-marker{display:none}
+.wd-now-more>summary .kptu-chev{margin-left:.25em}
+.wd-now-sub{margin:.4em 0 0;font-size:var(--ds-text-meta);font-weight:var(--ds-weight-medium);color:var(--kptu-muted)}
+.wd-now-rows{margin:.1em 0 0;padding:0;list-style:none}
+.wd-now-rows li{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:var(--ds-gap-bar);padding:.15em 0;font-size:var(--ds-text-meta);line-height:1.45;overflow-wrap:anywhere}
+.wd-now-d{color:var(--kptu-muted);white-space:nowrap}
+.wd-now-past{color:var(--kptu-faint)}
+.wd-now-ref{position:relative;display:inline-block;margin:0 .1em;padding:0 .1em;font-size:var(--ds-text-meta);line-height:1;color:var(--ds-kind-note-ink);vertical-align:super;cursor:pointer}
+.wd-now-ref::after{content:"";position:absolute;inset:-.6em -.4em}
+.wd-now-ref:focus-visible{outline:.15em solid var(--ds-kind-note-ink);outline-offset:.1em;border-radius:var(--kptu-radius-sm)}
+.wd-now-ledger{margin-left:.2em;font-size:var(--ds-text-meta);color:var(--kptu-faint);vertical-align:super}
+.wd-now-fixed{min-height:3.1em}
+.wd-now-skel{display:flex;flex-direction:column;justify-content:center;gap:.5em}
+.wd-now-skel>i{display:block;height:.8em;border-radius:var(--kptu-radius-sm);background:var(--kptu-border)}
+.wd-now-skel>i+i{width:60%}

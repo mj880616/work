@@ -225,7 +225,7 @@ function arg(name, fallback) {
 }
 
 async function main() {
-  const repo = arg('--repo', process.env.GITHUB_REPOSITORY || 'mj880616/work');
+  const repo = arg('--repo', process.env.GITHUB_REPOSITORY || 'workonplus/work');
   const cachePath = arg('--cache', null);
   const maxLogs = Number(arg('--max-logs', '350'));
   const minAgeDays = Number(arg('--min-age-days', '1'));

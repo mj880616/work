@@ -26,7 +26,8 @@ function returnOrigin(state?: string | null) {
   return parts.includes('nojo') ? NEW_APP_ORIGIN : null;
 }
 const ALLOWED_ORIGINS = new Set([
-  'https://mj880616.github.io',
+  // Pages 주소(저장소 단체 이전 뒤, 정확한 출처 하나).
+  'https://workonplus.github.io',
   'https://work.bokdoong.com',
   'https://desk.bokdoong.com',
   'https://bokdoong.com',
@@ -38,7 +39,7 @@ const ALLOWED_ORIGINS = new Set([
 
 function corsHeaders(req: Request) {
   const origin = req.headers.get('Origin') || '';
-  const allowOrigin = ALLOWED_ORIGINS.has(origin) ? origin : 'https://mj880616.github.io';
+  const allowOrigin = ALLOWED_ORIGINS.has(origin) ? origin : 'https://workonplus.github.io';
   return {
     'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',

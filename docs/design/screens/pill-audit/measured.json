@@ -1,0 +1,160 @@
+{
+ "areas": {
+  "412": {
+   "svg": 1
+  },
+  "884": {},
+  "1280": {}
+ },
+ "calendar": {
+  "412": {
+   "svg": 1
+  },
+  "884": {},
+  "1280": {}
+ },
+ "diary": {
+  "412": {
+   "svg": 1
+  },
+  "884": {},
+  "1280": {}
+ },
+ "files": {
+  "412": {
+   "svg": 1
+  },
+  "884": {
+   "fx-sort": 1
+  },
+  "1280": {
+   "fx-sort": 1
+  }
+ },
+ "forget": {
+  "412": {},
+  "884": {},
+  "1280": {}
+ },
+ "habit": {
+  "412": {
+   "svg": 1,
+   "ds-chip.hrp-chip": 5,
+   "journal-dday-chip.is-soon": 1,
+   "bottom-sheet-handle": 1,
+   "ds-chip": 14
+  },
+  "884": {
+   "ds-chip.hrp-chip": 5,
+   "journal-dday-chip.is-soon": 1,
+   "bottom-sheet-handle": 1,
+   "ds-chip": 14
+  },
+  "1280": {
+   "ds-chip.hrp-chip": 5,
+   "journal-dday-chip.is-soon": 1,
+   "ds-chip": 14
+  }
+ },
+ "home": {
+  "412": {
+   "svg": 1,
+   "journal-dday-chip.is-soon": 1
+  },
+  "884": {
+   "journal-dday-chip.is-soon": 1
+  },
+  "1280": {
+   "journal-dday-chip.is-soon": 1
+  }
+ },
+ "library": {
+  "412": {
+   "svg": 1
+  },
+  "884": {
+   "doc-category-tag": 5
+  },
+  "1280": {
+   "doc-category-tag": 5
+  }
+ },
+ "news": {
+  "412": {
+   "svg": 1
+  },
+  "884": {},
+  "1280": {}
+ },
+ "note": {
+  "412": {
+   "svg": 1
+  },
+  "884": {},
+  "1280": {}
+ },
+ "photos": {
+  "412": {
+   "svg": 1
+  },
+  "884": {},
+  "1280": {}
+ },
+ "reading": {
+  "412": {
+   "svg": 1
+  },
+  "884": {},
+  "1280": {}
+ },
+ "reports": {
+  "412": {
+   "svg": 1
+  },
+  "884": {},
+  "1280": {}
+ },
+ "settings": {
+  "412": {},
+  "884": {},
+  "1280": {}
+ },
+ "tasks": {
+  "412": {
+   "svg": 1
+  },
+  "884": {},
+  "1280": {}
+ },
+ "team": {
+  "412": {
+   "svg": 1,
+   "so-stage-tag.is-quiet": 1
+  },
+  "884": {
+   "so-stage-tag.is-quiet": 1,
+   "ds-chip.rde-chip": 1
+  },
+  "1280": {
+   "so-stage-tag.is-quiet": 1,
+   "ds-chip.rde-chip": 1
+  }
+ },
+ "telegram": {
+  "412": {
+   "feed-chip": 1,
+   "feed-chip.is-add": 1,
+   "feed-chip.is-box": 1
+  },
+  "884": {
+   "feed-chip": 1,
+   "feed-chip.is-add": 1,
+   "feed-chip.is-box": 1
+  },
+  "1280": {
+   "feed-chip": 1,
+   "feed-chip.is-add": 1,
+   "feed-chip.is-box": 1
+  }
+ }
+}

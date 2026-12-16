@@ -46,7 +46,7 @@ export function calendarHtml(ctx) {
   // 고를 날: 보고가 없어도 보고할 일정이 있는 날은 '있는 날'로 친다(이 달에 그런 날뿐이면 그날이 목록에 보이게).
   const dayKeys = new Map(byDay); for (const key of planByDay.keys()) if (!dayKeys.has(key)) dayKeys.set(key, []);
   const selected = pickDay(dayKeys, month, ctx.selectedDay, todayKey);
-  const head = `<div class="rv-cal-head"><button type="button" class="rv-nav" data-rv-nav="prev" aria-label="이전 달">‹</button><strong class="rv-cal-title" aria-live="polite">${esc(monthTitle(month))}</strong><button type="button" class="rv-nav" data-rv-nav="next" aria-label="다음 달">›</button><button type="button" class="rv-nav rv-today" data-rv-nav="today">오늘</button></div>`;
+  const head = `<div class="rv-cal-head"><button type="button" class="ds-chip rv-nav" data-rv-nav="prev" aria-label="이전 달">‹</button><strong class="rv-cal-title" aria-live="polite">${esc(monthTitle(month))}</strong><button type="button" class="ds-chip rv-nav" data-rv-nav="next" aria-label="다음 달">›</button><button type="button" class="ds-chip rv-nav rv-today" data-rv-nav="today">오늘</button></div>`;
   const weekdays = `<thead><tr>${WEEKDAYS.map((w, i) => `<th scope="col"${i === 0 ? ' class="rv-sun"' : i === 6 ? ' class="rv-sat"' : ''}>${w}</th>`).join('')}</tr></thead>`;
   const colorOfEntry = e => (e.type === ENTRY_PLAN ? planColorOf(e.item) : colorOf(e.report));
   const body = monthWeeks(month).map(week => `<tr>${week.map(c => {

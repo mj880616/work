@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { srcPick, pickSource } from './helpers/photo-head.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { holdCell } from './helpers/photo-hold.mjs';
 // 요청 4249(사용자 결정 "일단 반응 빠릿 후 백그라운드 처리"): 사진 [삭제]
 // - '폰 공간만 비우기 / 완전히 삭제' 고르기 창은 서버·폰 답을 기다리지 않고 바로 뜬다(원드라이브 짝 확인 읽기를 붙잡아 둔 가짜 서버로 확인).
 // - [완전히 삭제]를 누르면 그 사진은 바로 목록(크게 보기)에서 빠지고 한 줄 알림, 실제 삭제(폰 휴지통·원드라이브 휴지통)는 뒤에서.
@@ -102,10 +103,7 @@ const cellOf = (page, id) => root(page).locator(`[data-photos-list] [data-photos
 const choice = page => page.locator('.kptu-ask.kptu-ask-choice');
 const notice = page => page.locator('#kptuNotice');
 const sentTrash = page => page.evaluate(() => window.__photoSent.filter(m => m.startsWith('photos:trash:')));
-async function hold(page, locator) {
-  const b = await locator.boundingBox();
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
-}
+const hold = (page, locator) => holdCell(page, locator);
 
 test.describe('폰 앱 412', () => {
   test.use({ viewport: { width: 412, height: 915 }, userAgent: ANDROID, hasTouch: true, isMobile: true });

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 // Jekyll 동등성 확인(CI-버전자동화 1단계): compares an actions/jekyll-build-pages output with
 // another folder, or with what GitHub Pages serves now. Read-only; nothing is deployed.
 //   node scripts/compare-pages.mjs <폴더 A> <폴더 B>
-//   node scripts/compare-pages.mjs --live <폴더> [--base https://mj880616.github.io/work/]
+//   node scripts/compare-pages.mjs --live <폴더> [--base https://workonplus.github.io/work/]
 const sha = data => createHash('sha256').update(data).digest('hex');
 
 function listFiles(root, prefix = '') {
@@ -69,7 +69,7 @@ async function main() {
   let differs;
   if (rest[0] === '--live') {
     const dir = rest[1];
-    const base = rest[2] === '--base' ? rest[3] : 'https://mj880616.github.io/work/';
+    const base = rest[2] === '--base' ? rest[3] : 'https://workonplus.github.io/work/';
     if (!dir || (rest.length !== 2 && rest.length !== 4) || !/^https:\/\/[^/]+\/.*\/$/.test(base)) throw new Error('사용법: node scripts/compare-pages.mjs --live <폴더> [--base https://…/]');
     const result = await compareLive(hashTree(resolve(dir)), base);
     report(`${dir} ↔ ${base}`, [['같음', result.same], ['운영에 없음·오류', result.missing], ['내용 다름', result.changed]]);
