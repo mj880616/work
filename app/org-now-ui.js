@@ -89,7 +89,7 @@ function headHtml() {
   const made = ui.saved ? madeLabel(dayOfIso(ui.saved.at)) : '';
   let busy = '<span class="wd-now-busy" data-now-busy role="status"></span>';
   if (ui.phase === 'asking') busy = '<span class="wd-now-busy" data-now-busy role="status">정리 중</span>';
-  else if (ui.phase === 'failed' && ui.saved) busy = `<button type="button" class="wd-now-busy wd-now-err" data-now-busy data-now-why aria-expanded="${ui.showWhy}">다시 정리 못 함</button>`;
+  else if (ui.phase === 'failed' && ui.saved) busy = `<span role="button" tabindex="0" class="wd-now-busy wd-now-err" data-now-busy data-now-why aria-expanded="${ui.showWhy}">다시 정리 못 함</span>`;
   return `<div class="wd-now-head"><span class="wd-now-k">지금</span>${made ? `<span class="wd-now-at">${esc(made)}</span>` : ''}${busy}</div>`;
 }
 
@@ -103,7 +103,7 @@ function refsHtml(evIdx, num) {
     if (e.kind === 'dispute' || !ui.canOpen?.(e.kind, e.id)) continue;
     numbered = true;
     const n = num(i);
-    out.push(`<button type="button" class="wd-now-ref" data-now-ref="${i}" aria-label="근거 ${n} 기록 열기">${n}</button>`);
+    out.push(`<span role="button" tabindex="0" class="wd-now-ref" data-now-ref="${i}" aria-label="근거 ${n} 기록 열기">${n}</span>`);
   }
   if (ledger && !numbered) out.push('<span class="wd-now-ledger">원장</span>');
   return out.join('');
@@ -207,6 +207,10 @@ function bind(host) {
       return;
     }
     if (e.target.closest?.('[data-now-why]')) { ui.showWhy = !ui.showWhy; paint(); host.querySelector('[data-now-why]')?.focus({preventScroll: true}); }
+  });
+  // 글자 단추(번호·'다시 정리 못 함')는 줄 안 작은 글자라 단추 6가지 모양을 쓰지 않고 role=button 글자로 둔다 — Enter·Space로도 눌린다.
+  host.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target?.matches?.('[role="button"][data-now-ref], [role="button"][data-now-why]')) { e.preventDefault(); e.target.click(); }
   });
   host.addEventListener('toggle', e => {
     if (ui && e.target?.matches?.('[data-now-more]')) ui.open = e.target.open;
