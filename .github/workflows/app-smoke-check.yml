@@ -1165,6 +1165,9 @@ jobs:
       - name: Check forget upcoming group (FW111-4a 다가오는 것 · 업무 달력만 · 하루 전 아침 · 준비됨 표)
         run: node --test tests/forget-upcoming.test.mjs
 
+      - name: FORGETWORK ①-c 기다리는 것 순수 계산 (요청 4411)
+        run: node --test tests/forget-waiting-model.test.mjs
+
       - name: Check today-done work/personal split for the weekly report (drop personal lines, re-ask when lines change)
         run: node --test tests/work-scope-model.test.mjs
 
