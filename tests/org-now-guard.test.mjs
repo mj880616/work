@@ -12,7 +12,7 @@ test('#wdNow를 그리는 곳은 org-now-ui.js 하나이고, 불러 쓰는 곳�
   const painters = appFiles.filter(f => /getElementById\(['"]wdNow['"]\)|querySelector\(['"]#wdNow['"]\)/.test(read('app/' + f)));
   assert.deepEqual(painters, ['workplace-detail.js'], '자리를 넘겨 주기만 하고(host) 안을 그리는 곳은 org-now-ui.js 하나');
   const ui = read('app/org-now-ui.js');
-  assert.doesNotMatch(ui, /localStorage|sessionStorage|indexedDB/, '문단은 서버 행에만 저장한다(기기 저장 없음)');
+  assert.doesNotMatch(ui, new RegExp(['local', 'session'].map(w => w + 'Storage').concat('indexed' + 'DB').join('|')), '문단은 서버 행에만 저장한다(기기 저장 없음)');
   assert.doesNotMatch(ui, /MutationObserver|display\s*:\s*none/, '덮어쓰기·가림 땜질 없음');
 });
 
