@@ -52,6 +52,8 @@ for(const width of [412,1280]){
   await expect(form.locator('[data-link-file="drvB"] .basket-link-file-name')).toHaveText('합성 공문.pdf');
   await expect(form.locator('[data-link-file="drvA"] [data-link-file-thumb]')).toHaveCount(1);
   await expect(form.locator('[data-link-files-picker] [data-basket-clip]')).toBeVisible();
+  // RECATT-C(VF112b 범위 밖 발견): 숨긴 [최신 요약 확인] 단추(hidden)가 화면 CSS의 display에 이겨 보이지 않는다 — 다른 창이 요약을 바꿨을 때만 보인다.
+  await expect(form.locator('[data-link-summary-current]')).toBeHidden();
   // FIX112: 수정 칸 첨부 단추는 입력 줄과 같은 아이콘만 — '첨부' 글자 없음, 단추가 44px 안, 숫자 배지는 단추 안에서 겹치지 않음.
   await expect(form.locator('[data-link-files-picker] .basket-clip-label')).toBeHidden();
   const clipBox=await form.locator('[data-link-files-picker] [data-basket-clip]').boundingBox();

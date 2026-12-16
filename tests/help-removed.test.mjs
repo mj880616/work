@@ -76,8 +76,9 @@ test("앱 화면 글자 어디에도 '○○하는 곳이에요'·'처음 시작
 
 test('조직·사업 관리 빈 화면은 설명 없이 만드는 단추 하나(작은 단추, 지금 글자 그대로)', () => {
   const so = read('app/suborganizations.js'), team = read('app/team.js');
-  assert.match(so, /data-empty-create="team"><button type="button" class="secondary" data-empty-create-action="team">\$\{esc\(word\('새 담당조직'\)\)\}<\/button><\/p>/);
-  assert.match(team, /data-empty-create="meetings"><button type="button" class="secondary" data-empty-create-action="meetings">\$\{esc\(word\('\+ 사업 만들기'\)\)\}<\/button><\/p>/);
+  // 요청 4513번(2026-12-16): 단추 앞 '○○ 없음' 짧은 글 한 줄은 공용 emptyActionHtml(작은 단추 하나)로 — 단계 안내는 여전히 없다.
+  assert.match(so, /emptyActionHtml\(word\('담당조직 없음'\),\{label:word\('새 담당조직'\),action:'data-empty-create-action="team"',attrs:'data-empty-create="team"'\}\)/);
+  assert.match(team, /emptyActionHtml\(word\('사업 없음'\),\{label:word\('\+ 사업 만들기'\),action:'data-empty-create-action="meetings"',attrs:'data-empty-create="meetings"'\}\)/);
   assert.match(so, /closest\('\[data-empty-create-action="team"\]'\)\)\{openEdit\(null/);
   assert.match(team, /closest\?\.\('\[data-empty-create-action="meetings"\]'\)/);
 });
