@@ -642,7 +642,22 @@ async function connectGoogle(){if(googleState.connected){setGooglePanelOpen(true
 async function disconnectGoogle(){await googleCall('',{method:'POST',body:{action:'disconnect'}});window.KPTUCalendarPersistence?.disconnected?.();googleState={connected:false,enabled:false,selected:[],calendars:[],events:[],email:null};renderCalendar();toast('Google Calendar 연결을 해제했습니다.')}
 function switchView(view){if(window.KPTURouter?.go){window.KPTURouter.go(view,{source:'team'});return}$('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('.view-panel').forEach(v=>v.classList.add('hidden'));$('#'+view+'View')?.classList.remove('hidden')}
 // FAMILY-잊지말기: preset({title, memo, onCreated})이 오면 제목·메모를 채우고, 그 창에서 새 일정이 만들어지면 한 번 알린다. 캘린더는 창에서 고른다.
-function openEventModal(preset){const p=preset&&typeof preset==='object'&&!(typeof Event!=='undefined'&&preset instanceof Event)?preset:{};['eventTitle','eventLocation','eventDescription'].forEach(id=>{if($('#'+id))$('#'+id).value=''});if(p.title&&$('#eventTitle'))$('#eventTitle').value=String(p.title);if(p.memo&&$('#eventDescription'))$('#eventDescription').value=String(p.memo);const now=new Date(),finish=new Date(now.getTime()+3600000),date=seoulDateKey,time=seoulClock;if($('#eventAllDay'))$('#eventAllDay').checked=false;if($('#eventStartDate'))$('#eventStartDate').value=date(now);if($('#eventEndDate'))$('#eventEndDate').value=date(finish);if($('#eventStartTime'))$('#eventStartTime').value=time(now);if($('#eventEndTime'))$('#eventEndTime').value=time(finish);document.querySelectorAll('.event-time-row').forEach(x=>x.classList.remove('hidden'));setStatus($('#eventStatus'),'');openModal('eventModal',{initialFocus:'#eventTitle'});void prepareEventModal(typeof p.onCreated==='function'?p.onCreated:null)}
+// 주간 점검 12/13 9번(요청 4386 B, 사용자 결정 12/14 (가)): 일정·할 일 등록 창에 글을 쓴 채 Esc를 누르면 묻지 않고 닫혀 글이 사라졌다 →
+// 쓴 글(제목·장소·메모가 창을 연 때와 다름)이 있으면 '닫을까요?' 한 번 묻는다([계속 쓰기][닫기], 사업 보고 창과 같은 작은 확인창). 글이 없으면 지금처럼 바로 닫힌다.
+// × 단추·폰 뒤로가기는 그대로(결정 범위는 Esc), 바깥 누르기는 공용 규칙대로 쓴 창을 지킨다(mobile-modal-history.js).
+const EVENT_TEXT_IDS=['eventTitle','eventLocation','eventDescription'];
+let eventEntryBase='',eventAsking=false;
+const eventEntrySnapshot=()=>JSON.stringify(EVENT_TEXT_IDS.map(id=>$('#'+id)?.value??''));
+async function requestEventEscClose(){
+  const m=$('#eventModal');if(!m||m.classList.contains('hidden')||eventAsking)return;
+  if(eventEntrySnapshot()!==eventEntryBase&&EVENT_TEXT_IDS.some(id=>String($('#'+id)?.value??'').trim())){
+    eventAsking=true;let yes=false;
+    try{yes=await askConfirm($('#eventModal [data-close="eventModal"]')||$('#eventTitle'),{text:'쓰던 내용을 저장하지 않고 닫을까요?',ok:'닫기',cancel:'계속 쓰기',danger:true})}finally{eventAsking=false}
+    if(!yes||m.classList.contains('hidden'))return;
+  }
+  closeModal('eventModal');
+}
+function openEventModal(preset){const p=preset&&typeof preset==='object'&&!(typeof Event!=='undefined'&&preset instanceof Event)?preset:{};['eventTitle','eventLocation','eventDescription'].forEach(id=>{if($('#'+id))$('#'+id).value=''});if(p.title&&$('#eventTitle'))$('#eventTitle').value=String(p.title);if(p.memo&&$('#eventDescription'))$('#eventDescription').value=String(p.memo);const now=new Date(),finish=new Date(now.getTime()+3600000),date=seoulDateKey,time=seoulClock;if($('#eventAllDay'))$('#eventAllDay').checked=false;if($('#eventStartDate'))$('#eventStartDate').value=date(now);if($('#eventEndDate'))$('#eventEndDate').value=date(finish);if($('#eventStartTime'))$('#eventStartTime').value=time(now);if($('#eventEndTime'))$('#eventEndTime').value=time(finish);document.querySelectorAll('.event-time-row').forEach(x=>x.classList.remove('hidden'));setStatus($('#eventStatus'),'');eventEntryBase=eventEntrySnapshot();openModal('eventModal',{initialFocus:'#eventTitle',onRequestClose:()=>void requestEventEscClose()});void prepareEventModal(typeof p.onCreated==='function'?p.onCreated:null)}
 // CAL-다른화면일정등록: 창의 Google 세부 캘린더·색·종일 칸·[저장]은 달력 묶음(calendar-plus.js)이 맡는다. 달력을 아직 안 연 화면(잊지 말기·정리함·
 // 홈 업데이트 등 KPTUEventCreate.open)에서 열면 이 한 곳에서 화면 불러오기 길(KPTUViewLoader.load('calendar') — 홈 빠른 입력·[+ 추가]·event-open.js와 같은 길)로
 // 먼저 불러온 뒤 창을 채운다. 그동안 종일·[저장]·[일정|할 일]은 잠그고 상태 줄에 기다림, 못 불러오면 창 안에 한 줄 + [다시]. 창을 닫거나 다시 열면 앞 준비는 버린다.
