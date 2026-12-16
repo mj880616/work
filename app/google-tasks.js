@@ -104,7 +104,7 @@ function paintNewFiles(task){if(!newFiles)return;newFiles.show(false);if(task)re
 let escAsking=false;
 async function requestEscClose(){
   const m=document.querySelector('#gtTaskModal');if(!m||m.classList.contains('hidden')||escAsking)return;
-  if(!editing&&editorDirty()&&[document.querySelector('#gtEditTitle')?.value,document.querySelector('#gtEditNotes')?.value].some(v=>String(v||'').trim())){
+  if(!editing&&!editorSaving&&editorDirty()&&[document.querySelector('#gtEditTitle')?.value,document.querySelector('#gtEditNotes')?.value].some(v=>String(v||'').trim())){
     escAsking=true;let yes=false;const seq=editorSeq;
     try{yes=await askConfirm(m.querySelector('[data-gt-close]')||document.querySelector('#gtEditTitle'),{text:'쓰던 내용을 저장하지 않고 닫을까요?',ok:'닫기',cancel:'계속 쓰기',danger:true})}finally{escAsking=false}
     if(!yes||seq!==editorSeq||m.classList.contains('hidden'))return;

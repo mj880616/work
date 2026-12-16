@@ -650,7 +650,8 @@ let eventEntryBase='',eventAsking=false;
 const eventEntrySnapshot=()=>JSON.stringify(EVENT_TEXT_IDS.map(id=>$('#'+id)?.value??''));
 async function requestEventEscClose(){
   const m=$('#eventModal');if(!m||m.classList.contains('hidden')||eventAsking)return;
-  if(eventEntrySnapshot()!==eventEntryBase&&EVENT_TEXT_IDS.some(id=>String($('#'+id)?.value??'').trim())){
+  // 저장 중(저장 단추 aria-busy)이면 지금처럼 바로 닫는다 — 저장은 끝까지 간다(사업 보고 창과 같은 규칙).
+  if($('#saveEventBtn')?.getAttribute('aria-busy')!=='true'&&eventEntrySnapshot()!==eventEntryBase&&EVENT_TEXT_IDS.some(id=>String($('#'+id)?.value??'').trim())){
     eventAsking=true;let yes=false;
     try{yes=await askConfirm($('#eventModal [data-close="eventModal"]')||$('#eventTitle'),{text:'쓰던 내용을 저장하지 않고 닫을까요?',ok:'닫기',cancel:'계속 쓰기',danger:true})}finally{eventAsking=false}
     if(!yes||m.classList.contains('hidden'))return;
