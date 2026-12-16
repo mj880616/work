@@ -40,7 +40,7 @@ for(const {width,two,name} of CASES)test(`자료실 ${name}: 최근 줄 메뉴 �
   const shown=id=>page.locator(`${scope}.lu-row[data-lu-document="${id}"]`);
   // 지금 보이는 곳: 두 칸 = 오른쪽 칸 위치 이름. 한 칸: 폴더 안 = 위치 줄의 지금 폴더 이름(S69-28 탐색기 칸 — 그 폴더 줄 머리가 없음),
   // 폴더 밖만 = 'x:out'(위치 줄 없음·폴더 줄 없음), 맨 위 = 맨 위 묶음 열쇠들.
-  const here=async()=>{if(two)return page.locator(`${P1}.lu-pane-here`).textContent();const cur=page.locator('#libraryPath [aria-current="location"]');if(await cur.count())return (await cur.textContent()).trim();const t=await tops(page);return t.length?t.join(','):'x:out'};
+  const here=async()=>{if(two)return page.locator(`${P1}.lu-pane-here`).textContent();const cur=page.locator('#libraryPath [aria-current="location"]');if(await cur.count())return (await cur.textContent()).trim();const nav=page.locator('#libraryFolderNav .ft-current .ft-name');if((await page.locator('#libraryPath').count())&&await nav.count())return (await nav.first().textContent()).trim();const t=await tops(page);return t.length?t.join(','):'x:out'};
   const IN_FC='가상 임금',IN_FN='가상 성명';
   await expect(page.locator(recentRow('agree'))).toBeVisible();
   const before=await here();

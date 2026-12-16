@@ -118,7 +118,7 @@ root.innerHTML = `<div class="journal-head">${HEAD_MARK_HTML}<b class="journal-d
 <div class="journal-day-right" data-journal-day-right>
 <section class="journal-done-day" data-journal-done-day aria-labelledby="journalDoneTitle"><div class="journal-schedule-head"><span class="journal-head-name"><h4 class="journal-heading" id="journalDoneTitle" data-journal-done-title>오늘 한 일</h4></span><button type="button" class="journal-schedule-cal" data-journal-diary-open>오늘 하루 기록 ›</button></div>
 <form class="journal-line" data-journal-line data-enter-save novalidate><label class="a11y-only" for="journalLineInput">오늘 한 줄</label>${inputLineHtml({
-  input: '<textarea id="journalLineInput" rows="2" data-journal-input data-autogrow data-keep-breaks data-enter-field="single" placeholder="오늘 한 일을 한 줄로 남겨 보세요" aria-describedby="journalLineCount journalLineStatus"></textarea>',
+  input: '<textarea id="journalLineInput" rows="2" data-journal-input data-autogrow data-keep-breaks data-enter-field="single" placeholder="한 줄로 남겨 보세요" aria-describedby="journalLineCount journalLineStatus"></textarea>',
   tools: cameraButtonHtml({attrs: 'data-journal-add-photo'}) + '<input type="file" accept="image/*" multiple hidden data-journal-add-photo-file>',
   left: '<small id="journalLineCount" data-journal-count></small><small class="journal-ai-note" data-journal-ai-note hidden>AI 초안 · 수정해서 [저장]하면 확정</small>',
   save: inputLineSaveHtml({attrs: 'data-journal-save', type: 'submit'}),

@@ -2390,3 +2390,12 @@ button.row-act.is-danger{ color:var(--kptu-danger); }
 .sl-group :is(button,a).sl-row.ds-ops-only:not(#sl-none):not(:hover,:focus-visible){ background:var(--ds-ops-row-bg); }
 /* RTB1(2026-12-10): 탭 줄(.ds-seg)에는 운영자 바탕을 깔지 않는다 — 한 줄 안 탭은 모두 같은 모양(menu-sub-tabs.js가 표시를 붙이지 않음). */
 
+
+/* UI-색범례(요청 4514): 색 점·색 막대의 뜻을 알리는 작은 한 줄 범례(공용 부품 color-legend.mjs). 글자·간격은 기준값만 쓴다. */
+.ui-legend{ margin:0; color:var(--kptu-muted); font-size:var(--ds-text-meta); }
+.ui-legend > .ui-legend-head{ display:inline-flex; align-items:center; gap:var(--ds-chip-row-gap); min-height:var(--ds-chip-row-height); padding:0 var(--ds-chip-row-pad-x); cursor:pointer; list-style:none; }
+.ui-legend > .ui-legend-head::-webkit-details-marker{ display:none; }
+.ui-legend > .ui-legend-head::after{ content:"›"; display:inline-block; transition:transform .12s; }
+.ui-legend[open] > .ui-legend-head::after{ transform:rotate(90deg); }
+.ui-legend-list{ display:flex; flex-wrap:wrap; gap:var(--ds-chip-row-gap) var(--ds-button-gap); margin:0; padding:0 var(--ds-chip-row-pad-x) var(--ds-chip-row-above); list-style:none; }
+.ui-legend-item{ display:inline-flex; align-items:center; gap:var(--ds-chip-row-gap); }

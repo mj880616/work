@@ -277,8 +277,8 @@ for(const width of [390,1280])test.describe(`폴더 들어가기 ${width}`,()=>{
     // S69-28 LIB-한칸탐색기: 들어간 폴더는 탐색기 칸 — 그 폴더 바로 안 폴더 줄(0단) + 자료 줄. 지금 폴더 줄(제목)은 없고 위치 줄 끝이 지금 폴더(폰도 굵게 한 번).
     await expect.poll(()=>tops(page)).toEqual(['f:fc']);expect(await rowsHere(page)).toEqual(['n-1']);
     await expect(libraryNode(page,'f:fc')).toHaveAttribute('style',/--lu-depth:\s*0/);
-    const here=(...n)=>['‹업무 자료',...n].join('›');
-    await expect(path).toBeVisible();await expect(path).toHaveText(here('가상 A'));await expect(path.locator('[aria-current="location"]')).toHaveText('가상 A');
+    const here=(...n)=>['‹업무 자료',...(width>=761?n.slice(0,-1):n)].join('›'); // UI-중복제목(요청 4515): 넓은 탐색기 위치 줄은 지금 폴더(왼쪽 나무 강조)를 빼고 위 단계까지만
+    await expect(path).toBeVisible();await expect(path).toHaveText(here('가상 A'));if(width>=761){await expect(path.locator('[aria-current="location"]')).toHaveCount(0);await expect(page.locator('#libraryFolderNav .ft-current')).toContainText('가상 A')}else await expect(path.locator('[aria-current="location"]')).toHaveText('가상 A');
     // S69-68: 안의 폴더 줄 누르기 = 그 자리 펼치기(위치 줄 그대로). 한 단계 더는 ⋯ [이 폴더로 들어가기].
     await press(page,libraryNodeHead(page,'f:fc'),width);
     await expect(libraryNode(page,'f:fc')).toHaveAttribute('open','');
@@ -303,7 +303,7 @@ for(const width of [390,1280])test.describe(`폴더 들어가기 ${width}`,()=>{
     await pickGroup(page,'폴더');
     const path=page.locator('#libraryPath');
     await press(page,menuButton(page,'f:fa'),width);await press(page,folderMenuItem(page,'이 폴더로 들어가기'),width);
-    const here=(...n)=>['‹업무 자료',...n].join('›');
+    const here=(...n)=>['‹업무 자료',...(width>=761?n.slice(0,-1):n)].join('›'); // UI-중복제목(요청 4515): 넓은 탐색기 위치 줄은 지금 폴더(왼쪽 나무 강조)를 빼고 위 단계까지만
     await expect(path).toHaveText(here('가상 A'));
     await press(page,menuButton(page,'f:fc'),width);await press(page,folderMenuItem(page,'이 폴더로 들어가기'),width);
     await expect(path).toHaveText(here('가상 A','가상 C'));
