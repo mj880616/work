@@ -12,7 +12,7 @@ export function stopList(){unwatch();armedStart=null}
 // KPTUCalendarEvents.setPlan, 서버 저장·다시 누르면 되돌아감, 끝까지 밀어도 칸만 — S70-60). 서버에서 읽어 둔 값이 없으면 칸이 없다(메뉴와 같은 규칙).
 // 오른쪽으로 밀면 [선택] → 'n개 선택됨 · [보고할 일정]'(하나씩 차례로 같은 길). 다른 캘린더로 옮기기는 수정 창에서만 한다.
 // S68-31(명진 11/23 02:24 "삭제가 필요 가능한 경우 왼쪽으로 밀 때 삭제도"): 꾹 누르기·우클릭 메뉴에 [삭제]가 있는 일정(쓰기 권한 있는 캘린더, 메뉴와 같은 canDrag)은
-// 왼쪽 밀기 맨 끝에 [삭제] — 메뉴 [삭제]와 같은 KPTUCalendarEvents.act(…,'delete')(수정 창을 열고 '이 Google 일정을 삭제할까요?' 한 번 묻기). 끝까지 밀어도 칸만 열린다.
+// 왼쪽 밀기 맨 끝에 [삭제] — 메뉴 [삭제]와 같은 KPTUCalendarEvents.act(…,'delete')(수정 창 없이 그 줄 옆에서 '이 Google 일정을 삭제할까요?' 한 번 묻기, #4386 D). 끝까지 밀어도 칸만 열린다.
 // 일정은 여러 개 삭제 길이 없어 [선택] 묶음에는 [삭제]를 두지 않는다. 같은 일정이 여러 날에 보이면 함께 골라진다(같은 일정).
 // S70-65 UI-밀기메뉴통일(명진 11/26 08:16 가안): [보고할 일정][수정][삭제]. [수정] = 메뉴 [수정]과 같은 수정 창(KPTUCalendarEvents.act(…,'edit')),
 // [삭제]와 같이 쓰기 권한 있는 캘린더 일정에만(읽기만 되는 일정은 메뉴도 '열기'라 칸을 두지 않음).
@@ -27,7 +27,7 @@ function bindSwipe(box){
     actions:el=>{const api=window.KPTUCalendarEvents,plan=api?.setPlan?planOf(el):null,del=canDelete(el);if(!plan&&!del)return null;
       return {start:plan?PICK:null,end:[plan?(plan.on?{key:'plan-off',label:'표시 끄기',tone:'muted',icon:'undo'}:{key:'plan-on',label:'보고할 일정',tone:'info'}):null,del?EDIT:null,del?DELETE:null]}},
     run:(key,el)=>{const id=el.dataset.googleEvent,cal=el.dataset.googleCalendar||'primary';
-      if(key==='delete'||key==='edit'){if(canDelete(el))void window.KPTUCalendarEvents.act(id,cal,key);return}
+      if(key==='delete'||key==='edit'){if(canDelete(el))void window.KPTUCalendarEvents.act(id,cal,key,{anchor:el});return}
       const plan=planOf(el);if(!plan)return;void window.KPTUCalendarEvents?.setPlan?.(id,cal,key==='plan-on')},
     select:{attr:'data-clv-pick',label:'선택한 일정',acts:()=>[{key:'plan-on',label:'보고할 일정'}],
       run:async(key,ids)=>{if(key!=='plan-on')return;for(const id of ids){const [calendarId,eventId]=id.split(' ');const plan=window.KPTUCalendarEvents?.planOf?.(eventId,calendarId);if(plan&&!plan.on)await window.KPTUCalendarEvents.setPlan(eventId,calendarId,true)}}}});

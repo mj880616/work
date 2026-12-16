@@ -295,16 +295,28 @@ async function ciRemoveCopy(eventId,calendarId,epoch=null){
 }
 // SEARCH-전체검색: a Google event found by search opens in the same edit window as a click on it in the calendar.
 // UI-우클릭전수: the calendar's right-click menu (calendar-context-menu.js) runs the edit window's own buttons: the window opens the way a click
-// opens it, and once it is ready the same function behind [담당조직] / [결과 남기기] / [일정 삭제] runs. A cancelled delete closes the window again.
+// opens it, and once it is ready the same function behind [담당조직] / [결과 남기기] runs. [삭제] asks beside the event without the window (ciDeleteAt).
 function ciFocusOrgs(){const box=document.querySelector('#soGoogleEditOrganizations');if(!box)return;box.scrollIntoView?.({block:'nearest'});(box.querySelector('input:not(:disabled)')||box.querySelector('button:not(:disabled)'))?.focus?.({preventScroll:true})}
-async function ciActOn(eventId,calendarId,what){
+// 주간 점검 12/13 4번(#4386 D): 메뉴 [삭제]·목록 밀기 [삭제]는 수정 창을 열지 않고, 누른 일정 자리 옆에서 한 번 묻고 지운다(창 안 [삭제]와 같은 서버 길·같은 뒤처리).
+// anchor = 메뉴를 연 일정(막대·줄). 그날 창 안 줄이면 그날 창은 그대로 두고 그 자리에서 묻는다.
+async function ciDeleteAt(eventId,calendarId,anchor){
+  const at=anchor?.isConnected&&anchor.getClientRects().length?anchor:document.activeElement;
+  if(!(await askConfirm(at,{text:'이 Google 일정을 삭제할까요?',ok:'삭제',danger:true})))return false;
+  try{
+    await ciGoogleCall('',{method:'POST',body:{action:'delete-event',calendar_id:calendarId,event_id:eventId}});
+    window.KPTUCalendarPersistence?.forget?.(eventId,calendarId);void dropEventPlan(eventId).catch(()=>{});
+    if(ciGoogleCurrent?.id===eventId){ciGoogleOpenSeq++;ciGoogleCurrent=null;ciClose('#ciGoogleModal')}
+    await window.__KPTU_RELOAD_GOOGLE_EVENTS__?.();ciToast('Google 일정을 삭제했습니다.');return true;
+  }catch(e){ciToast(e?.message||String(e));return false}
+}
+async function ciActOn(eventId,calendarId,what,{anchor=null}={}){
   if(!eventId)return;
+  if(what==='delete')return ciDeleteAt(String(eventId),calendarId||'primary',anchor);
   await new Promise(resolve=>ciCloseDay(resolve));
   const ready=await ciOpenGoogle(String(eventId),calendarId||'primary');
   if(what==='edit'||!ready||ciGoogleReadySeq!==ready.seq)return;
   if(what==='orgs')ciFocusOrgs();
   else if(what==='report')await ciLeaveReport();
-  else if(what==='delete'&&(await ciDeleteGoogle())===false&&ciGoogleOpenSeq===ready.seq){ciGoogleOpenSeq++;ciGoogleCurrent=null;ciClose('#ciGoogleModal')}
 }
 window.KPTUCalendarEvents={open:(eventId,calendarId)=>{if(eventId)ciCloseDay(()=>ciOpenGoogle(String(eventId),calendarId||'primary'))},act:ciActOn,saveMove:ciSaveMoved,saveCopy:ciSaveCopy,removeCopy:ciRemoveCopy,toast:ciToast,createSlot:ciCreateSlot,slotFor:ciSlotFor,planOf:ciPlanOf,setPlan:ciSetPlan};
 // BIZ-보고할일정: 메뉴가 누른 자리에서 바로 열리도록 '보고할 일정' 줄을 미리 읽어 둔다(표가 없는 서버면 없음으로 끝난다).
