@@ -197,7 +197,7 @@ export function ageText(day, today) {
 // 오늘(서울) YYYY-MM-DD — 나이 계산 기준.
 export const seoulToday = (now = new Date()) => new Date(now.getTime() + 9 * 3600000).toISOString().slice(0, 10);
 
-// PLT-틀 칸 세트 틀(설계 1-1·2-1): 폴더 [속성 칸…] 창에서 칸이 없을 때 [틀로 시작 ▾]. 옷장 틀은 옷장 PR이 여기에 한 줄 더한다.
+// PLT-틀 칸 세트 틀(설계 1-1·2-1): 폴더 [속성 칸…] 창에서 칸이 없을 때 [틀로 시작 ▾]. 옷장 틀은 폴더 ⋯ [옷장으로 보기]가 칸이 없을 때 함께 쓴다.
 // 고르기 항목 이름·색은 일반 낱말만(실제 장소 이름은 사람이 앱에서 더함). 상태 묶음: 떠나보냄 = 끝(done, 기본 거르기에서 빠짐), 쉼 = 할 일 묶음.
 export const PROP_TEMPLATES = [
   {key:'plant', name:'식물', props:[
@@ -207,6 +207,24 @@ export const PROP_TEMPLATES = [
     {name:'장소', type:'select', options:[]},
     {name:'상태', type:'status', options:[['좋음', 3, 'doing'], ['보통', 8, 'doing'], ['나쁨', 2, 'doing'], ['쉼', 5, 'todo'], ['떠나보냄', 7, 'done']]},
     {name:'문제', type:'text'},
+  ]},
+  // X1-2a 옷장 틀(설계 docs/design/wardrobe.md 2-1·4-4(4) 결정 28): 칸 15개. 실측 숫자 칸(결정 15)은 핏 셈과 함께 [내 몸] PR(X1-2c)이 더한다.
+  {key:'wardrobe', name:'옷장', props:[
+    {name:'브랜드', type:'text'},
+    {name:'사이즈', type:'text'},
+    {name:'가격', type:'number', unit:'원'},
+    {name:'산 날', type:'date'},
+    {name:'색', type:'select', options:[['흰색', 8], ['검정', 8], ['회색', 8], ['남색', 1], ['파랑', 1], ['하늘', 1], ['초록', 2], ['카키', 2], ['베이지', 6], ['갈색', 6], ['빨강', 4], ['분홍', 4]]},
+    {name:'재질', type:'text'},
+    {name:'봄', type:'check'},
+    {name:'여름', type:'check'},
+    {name:'가을', type:'check'},
+    {name:'겨울', type:'check'},
+    {name:'두께', type:'select', options:[['얇음', 1], ['중간', 2], ['두꺼움', 3], ['아주 두꺼움', 4]]},
+    {name:'방수', type:'check'},
+    {name:'상태', type:'status', options:[['입음', 2, 'doing'], ['보관', 8, 'todo'], ['정리 예정', 7, 'done']]},
+    {name:'관리법', type:'text'},
+    {name:'마지막 입은 날', type:'date'},
   ]},
 ];
 // 틀 하나로 새 칸 세트(지금 칸 세트 뒤에 이어 붙임 — 지운 칸은 그대로, id는 새로). 모르는 틀이면 throw.
@@ -218,6 +236,7 @@ export function templateDef(def, key, rand) {
     const p = {id:newPropId(list, rand), name:src.name, type:src.type};
     if (src.prefix) p.prefix = src.prefix;
     if (src.digits) p.digits = src.digits;
+    if (src.unit) p.unit = src.unit;
     if (src.age) p.age = true;
     if (src.options) p.options = src.options.reduce((opts, [name, color, group]) => [...opts, {id:newOptionId(opts, rand), name, color, ...(src.type === 'status' ? {group} : {})}], []);
     list = [...list, p];
@@ -284,7 +303,8 @@ function tableWidthsRaw(view) { return Object.fromEntries(Object.entries(tableWi
 export function patchTableView(view, patch) {
   const base = view && typeof view === 'object' && !Array.isArray(view) ? view : {};
   const out = {};
-  for (const k of ['cols', 'sort', 'filters', 'widths', 'cal_key']) if (k in base) out[k] = base[k];
+  // X1-2a: wardrobe = 옷장 보기 설정(note-wardrobe-model.mjs) — 표 설정을 고쳐도 지우지 않는다.
+  for (const k of ['cols', 'sort', 'filters', 'widths', 'cal_key', 'wardrobe']) if (k in base) out[k] = base[k];
   for (const [k, v] of Object.entries(patch)) { if (v === null || v === undefined) delete out[k]; else out[k] = v; }
   return Object.keys(out).length ? out : null;
 }
