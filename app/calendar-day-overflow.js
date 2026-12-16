@@ -105,7 +105,8 @@ import {planMarkOf,planMarkEl,planMarkSuffix} from './report-plan-mark.js';
   // 달력이 다시 그릴 때마다 부른다(itemsFor(date) = 그 화면이 그날 창에 넘기는 줄). 대답 전에 연 창만, 그날을 알게 된 첫 번에 한 번 다시 채운다.
   // 일기·오늘 한 일 줄(늦게 붙는 칸)은 그대로 두고 그 사이 자리에 넣는다. 초점이 바뀐 줄 안에 있었으면 새 첫 줄로 옮긴다.
   function refresh(itemsFor){
-    lastItems=itemsFor;
+    const marked=stale;stale=null;
+    if(marked&&stillOpen(marked))refill(marked,itemsFor,knownDay(marked.date));
     const at=waiting;
     if(!at||!stillOpen(at)){waiting=null;return false}
     if(!knownDay(at.date))return false;
@@ -127,15 +128,13 @@ import {planMarkOf,planMarkEl,planMarkSuffix} from './report-plan-mark.js';
     list.append(...rows);
     if(hadFocus)list.querySelector('.cal-event, button')?.focus({preventScroll:true});
   }
-  // FIXB(VF121e): 열린 그날 창 안에서 일정을 바꾼 쪽(메뉴 [삭제] 등)이 일정을 다시 읽은 뒤 부른다 — 달력이 방금 그린 그날 줄로 창 목록을 한 번 다시 채운다.
-  // 그날 창 줄을 그리는 곳은 여기 하나(dayRows)이고, 줄 내용은 달력 그리기가 refresh로 넘긴 마지막 itemsFor다.
+  // FIXB(VF121e): 열린 그날 창 안에서 일정을 바꾼 쪽(메뉴 [삭제] 등)이 바뀐 값을 달력 자료에 넣은 직후 부른다 — 다음 달력 그리기(refresh)가
+  // 그 그리기의 그날 줄로 창 목록을 한 번 다시 채운다. 그날 창 줄을 그리는 곳은 여기 하나(dayRows)이고, 줄 내용은 늘 달력 그리기가 넘긴 값이다.
   function renew(){
-    const at=current;
-    if(!at||!lastItems||!stillOpen(at))return false;
-    refill(at,lastItems,knownDay(at.date));
-    return true;
+    if(!current||!stillOpen(current))return false;
+    stale=current;return true;
   }
-  let waiting=null,current=null,lastItems=null;
+  let waiting=null,current=null,stale=null;
 
   ensureModal();
   window.KPTUCalendarDayOverflow={apply,open,refresh,renew};
