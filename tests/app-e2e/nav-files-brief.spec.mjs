@@ -13,7 +13,7 @@ const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const F = 'c2000000-0000-4000-8000-000000000001';
 const SHEET = '#mobileMenu .mobile-menu-panel nav[aria-label="더 보기"]';
 const PANEL = { files: '#filesView', library: '#libraryView' };
-const TABS = ['드라이브', '업무 자료'];
+const TABS = ['업무 자료', '드라이브']; // FILETAB(요청): [업무 자료]가 첫 탭 — [파일]을 누르면 업무 자료가 먼저 열린다
 const view = page => page.evaluate(() => window.KPTURouter?.current);
 const texts = async loc => (await loc.allTextContents()).map(t => t.trim());
 const pcHead = page => page.locator('#appView > .app-nav .nav-btn[data-menu-id="files"]');
@@ -41,31 +41,31 @@ for (const width of [412, 1280]) test(`${width}: 메뉴·[파일] 하위 줄 어
   expect(names.filter(t => t === '파일')).toHaveLength(1);
   if (width > 760) await pcHead(page).click();
   else await page.locator('#appView .mobile-tabs > button[data-menu-id="files"]').click();
-  await expect.poll(() => view(page)).toBe('files');
+  await expect.poll(() => view(page), '[파일]을 누르면 첫 탭 [업무 자료]').toBe('library');
   if (width > 760) {
     await expect(pcSubs(page)).toHaveText(TABS);
-    const [drive, lib] = [pcSubs(page).nth(0), pcSubs(page).nth(1)];
-    await expect(drive, '[파일]을 누르면 [드라이브] 줄이 지금 화면').toHaveAttribute('aria-current', /.+/);
-    await expect(lib).not.toHaveAttribute('aria-current', /.+/);
-    await lib.click();
-    await expect.poll(() => view(page)).toBe('library');
-    await expect(lib).toHaveAttribute('aria-current', 'page');
+    const [lib, drive] = [pcSubs(page).nth(0), pcSubs(page).nth(1)];
+    await expect(lib, '[파일]을 누르면 [업무 자료] 줄이 지금 화면').toHaveAttribute('aria-current', /.+/);
     await expect(drive).not.toHaveAttribute('aria-current', /.+/);
     await drive.click();
     await expect.poll(() => view(page)).toBe('files');
     await expect(page.locator('#filesView')).toBeVisible();
-    await expect(drive).toHaveAttribute('aria-current', /.+/);
+    await expect(drive).toHaveAttribute('aria-current', 'page');
     await expect(lib).not.toHaveAttribute('aria-current', /.+/);
     await expect(pcHead(page), '큰 메뉴 이름은 그대로').toHaveText('파일');
     await lib.click();
+    await expect.poll(() => view(page)).toBe('library');
+    await expect(lib).toHaveAttribute('aria-current', /.+/);
+    await expect(drive).not.toHaveAttribute('aria-current', /.+/);
+    await drive.click();
   } else {
-    await expect.poll(() => tabNames(strip(page, 'files'))).toEqual(TABS);
-    await strip(page, 'files').locator('[data-view="library"]').click();
+    await expect.poll(() => tabNames(strip(page, 'library'))).toEqual(TABS);
+    await strip(page, 'library').locator('[data-view="files"]').click();
   }
-  await expect.poll(() => view(page)).toBe('library');
+  await expect.poll(() => view(page)).toBe('files');
   await expect(page.locator('#appView [data-view="brief"], #appView a[href*="view=brief"]')).toHaveCount(0);
   await page.goBack();
-  await expect.poll(() => view(page)).toBe('files');
+  await expect.poll(() => view(page)).toBe('library');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });

@@ -119,7 +119,7 @@ export function createNoteBoards({esc, rt, links = null, wide, bar, side, notes,
 
   // ---- 목록 그리기(PC·폴드: 왼쪽 칸 '보드' 상자 / 폰: ≡ 서랍. 같은 줄 부품) ----
   const BOARD_HEAD = '보드';
-  const bfooterHtml = () => `<div class="nbb-bfoot"><button type="button" class="nbb-new" data-nbb-new>+ 새 보드</button><button type="button" class="nbb-new" data-nbb-new-folder>+ 새 폴더</button></div>`;
+  const bfooterHtml = () => `<div class="nbb-bfoot"><button type="button" class="ds-chip nbb-new" data-nbb-new>+ 새 보드</button><button type="button" class="ds-chip nbb-new" data-nbb-new-folder>+ 새 폴더</button></div>`;
   function boardRowsHtml() {
     return boardRows({folders:bfolders, boards, open:boardOpen}).map(r => r.type === 'folder'
       ? ftFolderRowHtml({name:r.name, count:r.count, countLabel:`보드 ${r.count}개`, depth:r.depth, open:r.open, hasContent:r.hasContent, className:'nbb-bfolder',
@@ -142,7 +142,7 @@ export function createNoteBoards({esc, rt, links = null, wide, bar, side, notes,
       bar.innerHTML = '<span class="nbb-lead" data-nbb-lead><button type="button" class="icon-btn nbb-drawer-btn" data-nbb-drawer aria-label="보드 목록 열기" title="보드 목록" aria-haspopup="dialog">≡</button></span>'
         + '<span class="nbb-cur" data-nbb-cur></span>'
         + '<button type="button" class="ft-btn ft-dots nbb-cur-more" data-nbb-cur-more aria-label="보드 메뉴" aria-haspopup="true" aria-expanded="false"><span class="more-dots" aria-hidden="true">⋯</span></button>'
-        + '<button type="button" class="nbb-new" data-nbb-new>+ 새 보드</button>';
+        + '<button type="button" class="ds-chip nbb-new" data-nbb-new>+ 새 보드</button>';
     }
     const cur = bar.querySelector('[data-nbb-cur]'), more = bar.querySelector('[data-nbb-cur-more]'), add = bar.querySelector('[data-nbb-new]');
     cur.textContent = !loaded ? '' : named() ? boardName(current) : '';

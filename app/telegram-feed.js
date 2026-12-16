@@ -301,7 +301,7 @@ const statusHtml = () => state.status === TG_WAIT ? waitInlineHtml() : esc(state
 const undoHtml = () => (undo ? `<div class="feed-undo" role="status" data-tg-undobar><span>${esc(undo.text)}</span><span aria-hidden="true">·</span><button type="button" class="feed-undo-btn" data-tg-undo>되돌리기</button></div>` : '');
 function chipsHtml() {
   const archived = archivedRooms(state.rooms, state.lines).length;
-  const chip = (attr, on, text, cls = '') => `<button type="button" class="feed-chip${cls}" ${attr} aria-pressed="${on}">${esc(text)}</button>`;
+  const chip = (attr, on, text, cls = '') => `<button type="button" class="ds-chip feed-chip${cls}" ${attr} aria-pressed="${on}">${esc(text)}</button>`;
   const folders = state.folders.map(f => chip(`data-tg-folder="${esc(f.id)}"`, !state.filter && state.folder === f.id, f.name)).join('');
   const asks = state.asks ? askCount(liveLines(state.lines), state.asks.byLine) : 0;
   const ask = asks || state.filter === 'ask' ? chip('data-tg-filter="ask"', state.filter === 'ask', `나한테 온 요청 ${asks}`, ' is-ask') : '';
@@ -310,7 +310,7 @@ function chipsHtml() {
   // BIZ-버튼줄정리 4번(위쪽 줄 ⋯는 줄 오른쪽 끝): 고른 폴더의 ⋯는 [보관함] 뒤 맨 끝.
   const fm = state.folder ? `<button type="button" class="feed-more feed-folder-more" data-ctx="off" data-tg-folder-more aria-haspopup="true" aria-expanded="false" aria-label="폴더 메뉴">${MORE}</button>` : '';
   const by = byNow(), sw = `<span class="feed-vsw ds-seg" role="group" aria-label="보기" data-tg-bysw><button type="button" class="ds-seg-btn" data-tg-by="day" aria-pressed="${by === 'day'}">날짜별</button><button type="button" class="ds-seg-btn" data-tg-by="room" aria-pressed="${by === 'room'}">방별</button></span>`;
-  return `<div class="feed-chiprow" role="group" aria-label="폴더">${sw}${chip('data-tg-folder=""', !state.folder && !state.filter, '전체')}${ask}${news}${folders}<button type="button" class="feed-chip is-add" data-tg-folder-add>+ 폴더</button><button type="button" class="feed-chip is-box" data-tg-shelf="archive">보관함 ${archived}</button>${fm}</div>`;
+  return `<div class="feed-chiprow" role="group" aria-label="폴더">${sw}${chip('data-tg-folder=""', !state.folder && !state.filter, '전체')}${ask}${news}${folders}<button type="button" class="ds-chip feed-chip is-add" data-tg-folder-add>+ 폴더</button><button type="button" class="ds-chip feed-chip is-box" data-tg-shelf="archive">보관함 ${archived}</button>${fm}</div>`;
 }
 // 폴더 만들기·이름 바꾸기·지우기 상자(칸 줄 바로 아래). create 때 room이 있으면 만든 폴더에 그 방을 넣는다.
 function feditHtml() {
@@ -652,7 +652,7 @@ const paintEdit = () => { if (state.sedit?.kind === 'person') paintList(); else 
 function sboxHtml() {
   const e = state.sedit; if (!e) return '';
   const chips = chipsOf(peopleList(), e.excludeId);
-  const chipHtml = chips.length ? `<div class="feed-chips" role="group" aria-label="이미 있는 사람">${chips.map(c => `<button type="button" class="feed-chip" data-tg-sbox-chip="${esc(c.id)}" aria-pressed="${c.id === e.chipId}"${e.busy ? ' disabled' : ''}>${esc(c.text)}</button>`).join('')}</div>` : '';
+  const chipHtml = chips.length ? `<div class="feed-chips" role="group" aria-label="이미 있는 사람">${chips.map(c => `<button type="button" class="ds-chip feed-chip" data-tg-sbox-chip="${esc(c.id)}" aria-pressed="${c.id === e.chipId}"${e.busy ? ' disabled' : ''}>${esc(c.text)}</button>`).join('')}</div>` : '';
   const scope = e.keyed ? '<span class="feed-scope">같은 사람의 다른 소식에도 보입니다</span>' : '<span class="feed-scope is-one">이 방 이 날 소식에만 적용돼요</span>';
   return `<div class="feed-sbox" data-tg-sbox data-enter-save="[data-tg-sbox-save]"><p class="feed-sbox-title">${esc(e.title)}</p>${scope}
 <input type="text" class="feed-edit-input" data-tg-sbox-input value="${esc(e.value)}" placeholder="${e.allowEmpty ? '비우면 직접 붙인 이름을 삭제해요' : '이름 (40자까지)'}" aria-label="이름" autocomplete="off"${e.busy ? ' disabled' : ''}>${chipHtml}

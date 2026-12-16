@@ -319,6 +319,10 @@ export async function openFiles(page, width, { two = false } = {}) {
       await page.locator('#mobileMenu nav button:visible', { hasText: '파일' }).click();
     }
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '파일', exact: true }).click();
+  // FILETAB(요청): [파일]을 누르면 첫 탭 [업무 자료]가 먼저 열린다 — 드라이브 화면은 둘째 탭이라 한 번 더 누른다.
+  await expect.poll(() => page.evaluate(() => window.KPTURouter?.current)).toBe('library');
+  if (width <= 760) await page.locator('#libraryView [data-menu-sub-tabs] [data-view="files"]').click();
+  else await page.locator('#appView>.app-nav [data-nav-sub="files"] .nav-sub-btn', { hasText: '드라이브' }).click();
   await expect(page.locator('#filesView')).toBeVisible();
   await expect.poll(() => new URL(page.url()).searchParams.get('view')).toBe('files');
   if (width >= 600 && width < 1200 && !two) {

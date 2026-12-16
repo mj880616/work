@@ -83,7 +83,7 @@ test('노트 폰 412: 최근 상자 + 폴더 상자, 그 자리 펼치기 · n�
   expect(await sub.evaluate(e => getComputedStyle(e).borderTopWidth)).toBe('0px');
   expect(await sub.locator('.ft-name').evaluate(e => getComputedStyle(e).fontWeight)).toBe('400');
   const [topX, subX] = await Promise.all([folderRow(page, U(2)).locator('.ft-ico').boundingBox(), sub.locator('.ft-ico').boundingBox()]);
-  expect(subX.x - topX.x).toBeGreaterThan(15);
+  expect(Math.abs(subX.x - topX.x - 12)).toBeLessThan(1); // 한 단계 12px(UI-나무들여쓰기12)
   await noDots(page, '[data-note-list]');
   await page.screenshot({ path: 'test-results/ft-notes-phone-tree.png' });
   // ④ 펼친 '업무 메모' ⋯ [이 폴더로 들어가기] → 그 폴더만([‹] 노트 › 업무 메모 · 8), 폴더 상자·최근 상자 없음.
@@ -231,10 +231,11 @@ test('파일 폰 412: ⋯ 메뉴가 열리기를 기다리는 동안 나무가 �
     const pressed = document.querySelector(sel), waiting = !!window.KPTURouter?.layer?.settling?.();
     pressed.click();
     window.dispatchEvent(new Event('kptu:view-prefs-ready')); // 앱이 스스로 하는 다시 그리기(files.js: 설정이 오면 나무를 다시 그림)
-    return {waiting, redrawn: document.querySelector(sel) !== pressed && !pressed.isConnected};
+    return {waiting, kept: document.querySelector(sel) === pressed && pressed.isConnected};
   });
-  // 이 시험이 보려는 순간(메뉴가 기다리는 중 + 누른 ⋯가 새 칸으로 바뀜)이 실제로 만들어졌는지 먼저 본다.
-  expect(seen).toEqual({waiting: true, redrawn: true});
+  // 이 시험이 보려는 순간(메뉴가 기다리는 중 + 그 사이 나무 다시 그리기)이 실제로 만들어졌는지 먼저 본다.
+  // FILES-기억목록(요청 4266): 공용 dom-patch.mjs 뒤로 바뀌지 않은 줄은 다시 그려도 같은 노드라, 누른 ⋯는 문서에서 떨어지지 않는다.
+  expect(seen).toEqual({waiting: true, kept: true});
   const enter = page.locator('#rowMenu').getByRole('button', { name: '이 폴더로 들어가기' });
   await expect(enter).toBeVisible();
   await page.waitForFunction(() => !window.KPTURouter?.layer?.settling?.());

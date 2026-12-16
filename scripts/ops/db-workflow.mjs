@@ -5,6 +5,7 @@ import { createQueryClient, DbQueryError, queryErrorSummary } from './db-query.m
 import { prepareMigration, migrationSummary, sqlBlock } from './db-migration-plan.mjs';
 import { ExpandedRejection, REJECT_REASONS } from './db-migration-expanded.mjs';
 import { runMigrationPlan, buildBackup } from './db-migration-run.mjs';
+import { REF_MODES, REF_REASONS, RefLoadError, makeRefPlan, refPlanSummary, runRefPlan } from './food-ref-load.mjs';
 
 export function makePlan(mode, runId, ref, version = '', root = process.cwd()) {
   if (!['check', 'tx-probe', 'dry-run', 'apply', 'rollback'].includes(mode) || ref !== 'refs/heads/main'
@@ -210,6 +211,7 @@ async function main() {
   const phase = process.argv[2];
   const summaryFile = process.env.GITHUB_STEP_SUMMARY;
   if (!summaryFile) throw new Error('Missing summary destination');
+  if (REF_MODES.includes(process.env.DB_MODE)) return refMain(phase, summaryFile);
   let plan;
   try {
     plan = makePlan(process.env.DB_MODE, process.env.GITHUB_RUN_ID, process.env.GITHUB_REF, process.env.DB_VERSION ?? '');
@@ -244,6 +246,51 @@ async function main() {
   } else {
     throw new Error('Invalid phase');
   }
+}
+
+// 음식 영양 참고 표 넣기(FOODLOAD, docs/design/food-ref-load.md 4절). 입력 version은 비워야 하고 자료 목록 파일이 고정이다.
+export function checkRefInputs(mode, runId, ref, version) {
+  if (!REF_MODES.includes(mode) || ref !== 'refs/heads/main' || typeof runId !== 'string'
+      || !/^[1-9][0-9]{0,19}$/.test(runId) || version !== '') throw new Error('Invalid ref-load inputs');
+}
+
+async function refMain(phase, summaryFile) {
+  const mode = process.env.DB_MODE;
+  try {
+    checkRefInputs(mode, process.env.GITHUB_RUN_ID, process.env.GITHUB_REF, process.env.DB_VERSION ?? '');
+  } catch (error) {
+    appendFileSync(summaryFile, '## 참고 자료 넣기 거절\n\n사유: 입력 위반(main에서만, version 칸은 비워야 함)\n\n아무 DB 요청도 보내지 않았습니다.\n');
+    annotate({ mode, exitCode: 1, report: { phase: 'plan 거절', reason: '입력 위반', writes: 'DB 요청 전송: 아니오' } });
+    throw error;
+  }
+  let plan;
+  try {
+    plan = await makeRefPlan({ mode });
+  } catch (error) {
+    const reason = error instanceof RefLoadError ? REF_REASONS[error.reason] : '자료 목록 파일·내려받기 처리 실패';
+    appendFileSync(summaryFile, `## 참고 자료 넣기 멈춤\n\n사유: ${reason}\n\n아무 DB 요청도 보내지 않았습니다.\n`);
+    annotate({ mode, exitCode: 1, report: { phase: phase === 'run' ? 'run 준비' : 'plan', reason, writes: 'DB 요청 전송: 아니오' } });
+    process.exitCode = 1;
+    return;
+  }
+  if (phase === 'plan') {
+    appendFileSync(summaryFile, refPlanSummary(plan));
+    process.exitCode = plan.status === 'ready' ? 0 : 1;
+    annotate({ mode, ok: plan.status === 'ready', exitCode: process.exitCode, report: plan.status === 'ready'
+      ? { phase: 'plan', reason: `넣을 줄 ${plan.rows.length}`, writes: 'DB 요청 전송: 아니오' }
+      : { phase: 'plan', reason: REF_REASONS[plan.failure?.reason] ?? '준비 안 됨', writes: 'DB 요청 전송: 아니오' } });
+    return;
+  }
+  if (phase !== 'run') throw new Error('Invalid phase');
+  const token = process.env.SUPABASE_ACCESS_TOKEN ?? '';
+  const projectRef = process.env.SUPABASE_PROJECT_REF ?? '';
+  if (token) process.stdout.write(maskValue(token) + '\n');
+  if (projectRef) process.stdout.write(maskValue(projectRef) + '\n');
+  const query = createQueryClient({ token, projectRef });
+  const result = await runRefPlan(plan, query);
+  appendFileSync(summaryFile, result.summary);
+  process.exitCode = result.ok ? 0 : 1;
+  annotate({ mode, ok: result.ok, exitCode: process.exitCode, report: result.report ?? {} }, [token, projectRef]);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

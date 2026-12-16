@@ -495,6 +495,7 @@ test.describe('DIARY-넣은사진원본', () => {
     await openDiary(page, 390);
     await cell(page, '2026-10-12').click();
     const grid = page.locator('#diaryRoot [data-diary-detail] [data-diary-grid] .diary-grid-item');
+    await page.locator('#diaryRoot [data-diary-detail] [data-diary-more]').click(); // DAYPICS: 처음엔 두 줄(7장+더 보기), 한 번 눌러 모두 보이게
     await expect(grid).toHaveCount(3 + 6 + 2);
     // 직접 올린 3장(U1~U3) 뒤에 원드라이브 6장(A1~A6), 폰 2장(P5·P6)
     const marked = await grid.evaluateAll(els => els.map(el => el.querySelectorAll('.diary-in-mark').length));
@@ -514,6 +515,7 @@ test.describe('DIARY-넣은사진원본', () => {
     await openDiary(page, 390);
     await cell(page, '2026-10-12').click();
     const grid = page.locator('#diaryRoot [data-diary-detail] [data-diary-grid] .diary-grid-item');
+    await page.locator('#diaryRoot [data-diary-detail] [data-diary-more]').click(); // DAYPICS: 처음엔 두 줄(7장+더 보기), 한 번 눌러 모두 보이게
     await expect(grid).toHaveCount(2 + 6 + 2);
     expect(await grid.evaluateAll(els => els.map(el => el.querySelectorAll('.diary-in-mark').length))).toEqual([1, 1, 1, 0, 0, 0, 0, 0, 0, 0]);
     expect(state.errors).toEqual([]);

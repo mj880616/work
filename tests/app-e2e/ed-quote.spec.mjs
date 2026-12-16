@@ -13,8 +13,11 @@ const open = async (page, doc) => {
   return page.getByRole('textbox', {name: '본문'});
 };
 const value = page => page.evaluate(() => window.ed.getValue());
+// 블록 모양과 글자만 본다. QUOTEJUMP(요청 4474): 인용한 원래 글에는 표시(quote_src)가 붙어 글자 조각이 나뉘므로 이웃한 글자 조각은 이어 본다
+// (표시 자체는 아래 'Q1 끌어 고르기' 시험이 따로 본다).
 const shape = page => page.evaluate(() => {
-  const walk = n => n.type === 'text' ? n.text : n.type === 'hard_break' ? '\n' : {[n.type]: (n.content || []).map(walk)};
+  const join = list => list.reduce((out, x) => { if (typeof x === 'string' && x !== '\n' && typeof out[out.length - 1] === 'string' && out[out.length - 1] !== '\n') out[out.length - 1] += x; else out.push(x); return out; }, []);
+  const walk = n => n.type === 'text' ? n.text : n.type === 'hard_break' ? '\n' : {[n.type]: join((n.content || []).map(walk))};
   return window.ed.getValue().doc.content.map(walk);
 });
 const menu = page => page.locator('.ed-qmenu');
@@ -60,6 +63,10 @@ test.describe('PC 1280', () => {
     expect(await shape(page)).toEqual([{paragraph: ['첫 문단 그대로']}, {paragraph: ['이 문장에 대한 생각을 씁니다']},
       {blockquote: [{paragraph: [chosen]}]}, {paragraph: []}, {paragraph: ['마지막 문단']}]);
     await expect(box.locator('blockquote.ed-quote')).toHaveText(chosen);
+    // QUOTEJUMP: 원래 글(고른 글)에 표시가 붙고 인용 칸이 같은 id를 기억한다. 원래 글자는 그대로.
+    const made = (await value(page)).doc.content, id = made[2].attrs?.src;
+    expect(id).toMatch(/^q[0-9a-z]{6,24}$/);
+    expect(made[1].content.filter(t => t.marks?.some(m => m.type === 'quote_src' && m.attrs.id === id)).map(t => t.text).join('')).toBe(chosen);
     // 글쓰기 자리는 인용 아래 빈 줄: 바로 쓰면 그 줄에 들어간다.
     await page.keyboard.type('코멘트');
     await expect.poll(async () => (await shape(page))[3]).toEqual({paragraph: ['코멘트']});

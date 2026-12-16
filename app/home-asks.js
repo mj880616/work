@@ -5,6 +5,7 @@
 // 숫자는 새로 읽지 않는다: 홈(home-summary.js)과 잊지 말기 목록(forget-list.js)이 같은 셈 함수로 센 값을 알려 준다.
 // 화면에는 #appView의 data-home-asks·--kptu-home-asks 두 값만 둔다. 메뉴 버튼은 그 주인(index.html·menu-layout.js)이 그리고, 모양은 CSS(notice-bar.css)가 이 값을 읽어 그린다.
 // 기기 저장 없음(이 탭 메모리). 로그인한 사람이 바뀌면 지운다.
+import {homeAsksWord} from './color-legend.mjs';
 export const HOME_ASKS_EVENT = 'kptu:home-asks-changed';
 let count = 0;
 let known = false; // 이 사람의 숫자를 한 번이라도 받았는지(홈 줄은 받은 뒤에 한 번에 그린다 — 깜박임 없음)
@@ -14,9 +15,17 @@ function paint() {
   if (count > 0) {
     app.dataset.homeAsks = String(count);
     app.style.setProperty('--kptu-home-asks', `"${count > 99 ? '99+' : count}"`);
+    // UI-색범례(요청 4514): 숫자·점이 무엇을 세는지 — PC 메뉴는 '잊지 말기 n' 글자로 옆에, 폰 점·좁은 칸은 읽어 주는 이름과 길게 누르기 말풍선(title)으로.
+    app.style.setProperty('--kptu-home-asks-text', `"잊지 말기 ${count > 99 ? '99+' : count}"`);
   } else {
     delete app.dataset.homeAsks;
     app.style.removeProperty('--kptu-home-asks');
+    app.style.removeProperty('--kptu-home-asks-text');
+  }
+  for (const el of document.querySelectorAll('#appView > .app-nav .sidebar-brand, #appView > .mobile-tabs > button[data-view="home"]')) {
+    const base = el.dataset.homeName || (el.dataset.homeName = el.getAttribute('aria-label') || '홈');
+    el.setAttribute('aria-label', count > 0 ? `${base}, ${homeAsksWord(count)}` : base);
+    if (count > 0) el.setAttribute('title', homeAsksWord(count) + ' 처리 전'); else el.removeAttribute('title');
   }
 }
 // n: 0 이상 정수 = 지금 센 값(받음), 그 밖 = 아직 모름(표시를 내리고, 홈 줄은 숫자를 받을 때까지 기다린다).

@@ -74,9 +74,9 @@
 .mtg-task-line>.status:empty{display:none}
 .modal .mtg-task-line :is(.mtg-line-add,.mtg-line-cancel){position:relative;box-sizing:border-box;width:auto;min-width:0;height:var(--ds-compact-height,32px);min-height:var(--ds-compact-height,32px);margin:0;padding:0 var(--ds-compact-pad-x,12px);font-size:var(--ds-compact-text,13px);line-height:1;white-space:nowrap}
 .modal .mtg-task-line :is(.mtg-line-add,.mtg-line-cancel)::after{content:"";position:absolute;left:0;right:0;top:calc(50% - var(--kptu-touch-target,44px) / 2);height:var(--kptu-touch-target,44px)}
-/* [기한 ▾]: 보이는 것은 알약 칩, 누르면 기기 날짜 고르기(FORM-시간입력: 날짜는 기기 고르기 유지). */
-.due-chip{position:relative;box-sizing:border-box;display:inline-flex;align-items:center;height:var(--ds-compact-height,32px);padding:0 var(--ds-compact-pad-x,12px);border:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border-strong));border-radius:999px;background:var(--kptu-surface);color:var(--kptu-muted);font-size:var(--ds-compact-text,13px);font-weight:var(--ds-weight-medium,500);line-height:1;white-space:nowrap}
-.due-chip.has-value{color:var(--kptu-ink)}
+/* [기한 ▾]: 보이는 것은 공용 ▾ 거르기 상자(.ds-pick)와 같은 선 없는 연한 바탕 상자(PILL-A — 숨은 날짜 칸을 품은 label이라 같은 토큰 값으로), 누르면 기기 날짜 고르기(FORM-시간입력: 날짜는 기기 고르기 유지). */
+.due-chip{position:relative;box-sizing:border-box;display:inline-flex;align-items:center;height:var(--ds-compact-height,32px);padding:0 var(--ds-compact-pad-x,12px);border:0;border-radius:var(--kptu-radius-sm);background:var(--ds-pick-bg);color:var(--ds-pick-ink);font-size:var(--ds-compact-text,13px);font-weight:var(--ds-weight-medium,500);line-height:1;white-space:nowrap}
+.due-chip.has-value{font-weight:var(--ds-weight-strong)}
 .due-chip:focus-within{outline:2px solid var(--kptu-info);outline-offset:2px}
 .modal .due-chip>input.due-chip-input{position:absolute;left:0;right:0;top:calc(50% - var(--kptu-touch-target,44px) / 2);box-sizing:border-box;width:100%;height:var(--kptu-touch-target,44px);min-height:0;margin:0;padding:0;border:0;opacity:0;cursor:pointer;font-size:16px}
 .modal .due-chip>input.due-chip-input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;margin:0;opacity:0;cursor:pointer}
@@ -447,7 +447,7 @@
 .biz-area-fields{display:grid;gap:var(--kptu-space-2)}
 .biz-area-suggest{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px;color:var(--kptu-muted)}
 .biz-area-sugs{display:inline-flex;flex-wrap:wrap;gap:4px;min-width:0}
-.biz-area-sugs .biz-area-chip{border-radius:999px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.biz-area-sugs .biz-area-chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} /* PILL-A: 제안 칩은 공용 ④ button.ds-chip */
 .biz-next-plan>summary{cursor:pointer;font-size:13px;color:var(--kptu-muted);padding:2px 0}
 .biz-next-plan textarea{width:100%;box-sizing:border-box;margin-top:var(--kptu-space-2);font-size:13px}
 .mrd-area-view{margin:var(--kptu-space-2) 0;font-size:13px}
@@ -523,8 +523,6 @@
 #meetingsView #reportWeekFilter button.icon-btn::after{content:"";position:absolute}
 #meetingsView #reportWeekFilter button:is(.mini,.icon-btn)::after{inset:auto;left:0;right:0;min-width:0;top:calc(50% - var(--kptu-touch-target,44px) / 2);height:var(--kptu-touch-target,44px);min-height:0}
 /* MTG-한줄업데이트: [+] 메뉴 맨 위 [✎ 한 줄 업데이트] 줄과 작은 창(사업영역 · 날짜 · 한 줄 · + 다음 할 일 · 저장). 콤팩트·톤다운. */
-.home-choice-oneline{border-bottom:1px solid var(--kptu-border);margin-bottom:2px}
-.home-choice-oneline .home-choice-check{color:var(--kptu-muted)}
 .oneline-dialog{width:min(520px,calc(100vw - 16px));padding:0;border:1px solid var(--kptu-border);border-radius:var(--kptu-radius-md);background:var(--kptu-surface-subtle);color:var(--kptu-ink)}
 .oneline-dialog::backdrop{background:color-mix(in srgb,var(--kptu-ink) 46%,transparent)}
 .oneline-head,.oneline-foot{display:flex;align-items:center;gap:var(--kptu-space-2);padding:6px var(--kptu-space-3)}
@@ -546,8 +544,7 @@
 .area-untagged[hidden]{display:none}
 .area-untagged-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .area-untagged-text b{font-weight:600;color:var(--kptu-ink)}
-#appView #meetingsView .area-untagged .area-untagged-btn{position:relative;flex:none;box-sizing:border-box;height:24px;min-height:24px;min-width:0;margin-left:auto;padding:0 10px;border:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));border-radius:999px;background:var(--kptu-surface);color:var(--kptu-ink);font-size:var(--ds-text-meta,12px);font-weight:400;box-shadow:none}
-#appView #meetingsView .area-untagged .area-untagged-btn::after{content:"";position:absolute;left:-4px;right:-4px;top:calc(50% - var(--kptu-touch-target,44px) / 2);height:var(--kptu-touch-target,44px)}
+#appView #meetingsView .area-untagged .area-untagged-btn{margin-left:auto} /* PILL-A: [분류하기]는 공용 ④ button.ds-chip(글자 단추) — 여기는 자리만 */
 #reportAreaTagSheet .area-tag-list{display:flex;flex-direction:column}
 #reportAreaTagSheet .area-tag-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;min-height:36px;padding:2px 0;border-bottom:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));font-size:var(--ds-text-meta,13px)}
 #reportAreaTagSheet .area-tag-day{color:var(--kptu-muted);font-variant-numeric:tabular-nums;min-width:34px}
@@ -579,7 +576,9 @@ button.record-big-write,:is(#meetingModal,#meetingRoundDetailModal) .record-big-
    서식 줄(노트와 같은 단추·묶음, 테두리 없는 단추, 줄 높이는 누르는 칸 --ds-bar-touch만큼) + 글. 글 모양은 큰 창·보기 화면과 같은 ed-doc 그대로.
    편집기가 뜨기 전에도 같은 높이를 잡아 둔다(열 때 한 번에 최종 모양). 창 안 스크롤에서 서식 줄은 창 제목 줄 바로 아래에 붙는다(붙는 자리는 ed-doc.css .ed-stick 한 곳, V91-BR3). */
 :is(#meetingModal,#meetingRoundDetailModal) .record-doc{display:block;min-width:0;box-sizing:border-box;border:var(--ds-line-width,1px) solid var(--kptu-border-strong);border-radius:var(--kptu-radius-md);background:var(--kptu-surface)}
-:is(#meetingModal,#meetingRoundDetailModal) .record-doc:not([data-record-doc-ready]){min-height:calc(var(--ds-bar-touch,36px) + 7em)}
+:is(#meetingModal,#meetingRoundDetailModal) .record-doc:not([data-record-doc-ready])::before{content:"";display:block;height:var(--ds-bar-touch,36px);border-bottom:var(--ds-line-width,1px) solid transparent}
+:is(#meetingModal,#meetingRoundDetailModal) .record-doc:not([data-record-doc-ready])::after{content:"";display:block;height:calc(6 * var(--ds-text-read,15px))}
+/* STAB108: 위 두 줄은 편집기가 뜬 뒤의 높이와 같다 — 서식 줄(누르는 칸 높이 + 줄 밑 테두리, 실제 줄과 같은 변수라 화면 배율이 달라도 같이 반올림됨) + 글 칸 최소 6em(.ed-input min-height, 글 크기 기준). 옛 7em은 9px 모자라 편집기가 늦게 뜨면 창 높이가 바뀌었다. */
 :is(#meetingModal,#meetingRoundDetailModal) .record-doc .ed-tools{min-height:var(--ds-bar-touch,36px);padding:0 var(--kptu-space-1,4px)}
 :is(#meetingModal,#meetingRoundDetailModal) .record-doc .ed-input{min-height:6em;padding:var(--kptu-space-2,8px) var(--kptu-space-3,12px)}
 .mrd-text.record-doc-view{white-space:normal}
@@ -590,11 +589,10 @@ button.record-big-write,:is(#meetingModal,#meetingRoundDetailModal) .record-big-
 .mrd-text a.record-bookmark:hover{border-color:var(--kptu-border-strong)}
 .mrd-text .record-bookmark-host{flex:none;font-size:var(--ds-text-meta,12px);font-weight:600;color:var(--kptu-ink)}
 .mrd-text .record-bookmark-url{flex:1 1 12em;min-width:0;font-size:var(--ds-text-meta,12px);color:var(--kptu-muted);overflow-wrap:anywhere}
-/* S48-64: '회의록 전문'([회의] 칸)·특이사항 접기. 머리줄 한 줄 = 이름 · 글자 수. 펼침 표시는 이름 앞 작은 ▸/▾. */
+/* 특이사항 접기(MTGFULL111: [회의] 칸의 회의록 전문 칸은 없앴다). 펼침 표시는 이름 앞 작은 ▸/▾. */
 .mrd-special-fold>summary{cursor:pointer;list-style:none}
 .mrd-special-fold>summary::-webkit-details-marker{display:none}
 .mrd-special-fold:not([open])>summary{margin-bottom:0}
-.mrd-special-size{margin-right:auto;margin-left:var(--kptu-space-2,8px);color:var(--kptu-muted);font-size:12px}
 /* BIZ-주간칸밀림(11/09): 표가 그려지기 전 자리(biz-week-skeleton.mjs) — 진짜 표와 같은 머리글·칸 폭, 줄 높이는 진짜 표 한 줄(29px — WEEKLY-화면정돈 ② 뒤 칸마다 [쓰기] 단추가 없어 글 한 줄 + 위아래 여백)과 같고 칸은 흐린 회색(0.4초 안에 끝나면 보이지 않음). */
 .biz-skel tbody td,.biz-skel tbody th{height:29px;background:color-mix(in srgb,var(--kptu-border) 35%,transparent);animation:wait-show 0s linear .4s both}
 .biz-skel-line{margin:4px 0;height:18px}

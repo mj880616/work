@@ -42,14 +42,20 @@ export function isViewableImage(name,mime){
 const byKey=(a,b)=>a.key===b.key?a.i-b.i:!a.key?1:!b.key?-1:a.key<b.key?1:-1;
 // 파일 순서(결정 D6): 날짜 최신순(자료 날짜 → 올린 날), 같으면 받은 순서.
 export function sortFiles(files,sortKey){return files.map((d,i)=>({d,i,key:sortKey(d)})).sort(byKey).map(x=>x.d)}
+// FOLDSORT2: '정한 순서' 폴더(item_sort='manual', [이름 순으로 정리]가 켬)의 바로 안 파일·노트 순서. orderOf(d) = 저장한 순서 값(작을수록 위, 없으면 null).
+// 값이 없는 줄(정리한 뒤 새로 들어온 것)은 맨 위에 날짜 최신순, 그 아래 값 순. 같은 값이면 날짜 순서 그대로.
+export function sortManualFiles(files,sortKey,orderOf){
+  const ord=d=>{const v=orderOf(d);return typeof v==='number'&&Number.isFinite(v)?v:null};
+  return sortFiles(files,sortKey).map((d,i)=>({d,i,o:ord(d)})).sort((a,b)=>a.o===null||b.o===null?(a.o===null)===(b.o===null)?a.i-b.i:a.o===null?-1:1:a.o-b.o||a.i-b.i).map(x=>x.d);
+}
 const folderOrder=(a,b)=>(Number(a.sort_order)||0)-(Number(b.sort_order)||0)||String(a.created_at||'').localeCompare(String(b.created_at||''))||String(a.id).localeCompare(String(b.id));
 
 function node(kind,key,label,extra={}){return {kind,key,label,source:'library',depth:0,files:[],children:[],count:0,...extra}}
 // 아래에서 위로 자료 수를 모은다(거른 뒤의 수, 결정 D9). 폴더 옆 종류 점(파랑=한글·빨강=PDF 등)은 S51-12에서 화면에서 뺐고 S51-28에서 계산도 뺐다.
-function finish(n,sortKey,depth=0){
-  n.depth=depth;n.files=sortFiles(n.files,sortKey);
+function finish(n,sortKey,depth=0,orderOf=null){
+  n.depth=depth;n.files=n.manual&&orderOf?sortManualFiles(n.files,sortKey,orderOf):sortFiles(n.files,sortKey);
   let count=n.files.length;
-  for(const c of n.children){finish(c,sortKey,depth+1);count+=c.count}
+  for(const c of n.children){finish(c,sortKey,depth+1,orderOf);count+=c.count}
   n.count=count;
   return n;
 }
@@ -63,7 +69,7 @@ function folderForest(folders,frame){return forestOf(folders.filter(f=>(f.projec
 // 폴더 보기(LIB-폴더탐색기)는 프로젝트 틀을 보지 않고 parent_id만 따라 한 나무로 잇는다. 상위가 없으면 맨 위.
 function forestOf(list){
   const mine=[...list].sort(folderOrder),ids=new Set(mine.map(f=>f.id)),made=new Map();
-  for(const f of mine)made.set(f.id,node('folder','f:'+f.id,String(f.name||'이름 없는 폴더'),{id:f.id,projectId:f.project_id||null,parentId:f.parent_id||null,fc:Number.isInteger(f.color)&&f.color>=1&&f.color<=8?f.color:null}));
+  for(const f of mine)made.set(f.id,node('folder','f:'+f.id,String(f.name||'이름 없는 폴더'),{id:f.id,projectId:f.project_id||null,parentId:f.parent_id||null,fc:Number.isInteger(f.color)&&f.color>=1&&f.color<=8?f.color:null,manual:f.item_sort==='manual'}));
   const roots=[];
   for(const f of mine){const n=made.get(f.id),parent=f.parent_id&&ids.has(f.parent_id)&&f.parent_id!==f.id?made.get(f.parent_id):null;(parent?parent.children:roots).push(n)}
   // 순환 고리 안의 폴더는 roots에 닿지 않는다: 닿지 않은 폴더를 맨 위로 올린다.
@@ -95,7 +101,7 @@ function byProject(o){
   // 하위 프로젝트 토글보다 폴더가 뒤에 오도록(2·3단 → 폴더 → 파일).
   const order=n=>{n.children.sort((a,b)=>(a.kind==='folder')-(b.kind==='folder'));n.children.forEach(order)};
   const list=[...top,...stale,none];list.forEach(order);
-  list.forEach(n=>finish(n,o.sortKey));
+  list.forEach(n=>finish(n,o.sortKey,0,o.orderOf));
   if(filtering)return prune(list,()=>false);
   // 1단 프로젝트와 '프로젝트 없음'은 늘 보인다. 빈 하위 프로젝트는 숨기고(폴더가 있으면 남김), 폴더는 비어도 보인다.
   return prune(list,n=>n.kind==='folder'||hasFolder(n)||(n.kind==='group'&&!n.stale&&n.projectDepth===0));
@@ -111,14 +117,14 @@ function byFolder(o){
   const folderOf=d=>{if(!d?.photoset)return where.get(d.id);const ids=(d.photos||[]).map(p=>where.get(p.id));return ids.length&&ids.every(x=>x&&x===ids[0])?ids[0]:undefined};
   for(const d of docs){const fid=folderOf(d),f=fid?byId.get(fid):null;(f||outside).files.push(d)}
   const list=[outside,...roots];
-  list.forEach(n=>finish(n,o.sortKey));
+  list.forEach(n=>finish(n,o.sortKey,0,o.orderOf));
   if(filtering)return prune(list,()=>false);
   // LIB-정리보충(10:34 '폴더 밖은 비우고 싶음'): '폴더 밖'이 비면(0개) 그 줄을 없앤다. 폴더가 하나도 없을 때만 첫 폴더를 만들 자리로 남긴다.
   // 맨 위 새 폴더는 맨 위 폴더 메뉴의 [맨 위에 새 폴더], 폴더 밖으로 빼기는 [폴더로 옮기기 ›]의 [폴더 밖으로]·끄는 동안 왼쪽 팝업이 맡는다.
   return prune(list,n=>n.kind==='folder'||(n.key===OUTSIDE_KEY&&(n.count>0||!roots.length)));
 }
 
-function flat(list,o){list.forEach(n=>finish(n,o.sortKey));return list.filter(n=>n.count>0)}
+function flat(list,o){list.forEach(n=>finish(n,o.sortKey,0,o.orderOf));return list.filter(n=>n.count>0)}
 function byOrganization(o){
   const {docs,organizations=[]}=o,known=new Map(organizations.map(x=>[x.id,x])),groups=new Map(),unknown=[];
   for(const x of organizations)groups.set(x.id,node('group','o:'+x.id,String(x.name||brandWord('이름 없는 조직')),{organizationId:x.id}));
@@ -246,6 +252,8 @@ export function folderReorderPlan(folders,id,dir,free=false){
 // TRASH-다른삭제 3단계: 휴지통으로 가는 묶음(그 폴더 + 아래 폴더 전부)의 아래 폴더 수와 그 안 자료 수. 화면 확인 창 글에만 쓴다.
 export function folderTrashCounts(folders,items,id){const ids=new Set([id]);let grew=true;while(grew){grew=false;for(const f of folders)if(f.parent_id&&ids.has(f.parent_id)&&!ids.has(f.id)){ids.add(f.id);grew=true}}return {folders:ids.size-1,files:items.filter(x=>ids.has(x.folder_id)).length}}
 // 자료실 목록에서 함께 숨길 자료: 연결된 폴더가 지금 보이는 폴더 목록에 없는 자료(그 폴더가 휴지통에 있다). 폴더 목록을 읽지 못했으면 아무것도 숨기지 않는다.
+// 요청 3885(UI-바로반영): 휴지통에 넣을 폴더들과 그 아래 폴더 전부의 id(서버 삭제 가로채기가 같은 묶음을 함께 넣는다 — 화면은 서버 답 전에 같은 모양을 먼저 그린다).
+export function folderSubtreeIds(folders,ids){const out=new Set(ids||[]);let grew=true;while(grew){grew=false;for(const f of folders)if(f.parent_id&&out.has(f.parent_id)&&!out.has(f.id)){out.add(f.id);grew=true}}return out}
 export function documentsInTrashedFolders(folders,items,ready=true){if(!ready)return new Set();const seen=new Set(folders.map(f=>f.id));return new Set(items.filter(x=>x.folder_id&&!seen.has(x.folder_id)).map(x=>x.document_id))}
 // 폴더 이름 검사(DB 검사와 같음: 1~40자, 앞뒤 공백·제어문자 없음). 앞뒤 공백은 잘라서 쓴다.
 export function cleanFolderName(raw){const name=String(raw??'').replace(/[\u0000-\u001f\u007f]/g,'').trim();return name.length>=1&&[...name].length<=40?name:null}

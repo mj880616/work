@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   scan:
-    if: github.repository == 'mj880616/work'
+    if: github.repository == 'workonplus/work'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

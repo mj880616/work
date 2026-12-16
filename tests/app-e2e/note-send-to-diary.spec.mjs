@@ -70,7 +70,7 @@ for (const width of [390, 1280]) {
     await expect(ask.locator('input[type="date"]')).toHaveValue('2026-10-12');
     expect(await answerAsk(page, true)).toContain('어느 날 하루 기록으로 보낼까요?');
     await expect.poll(() => posts.length).toBe(1);
-    expect(posts[0]).toMatchObject({ kind: 'diary', journal_day: '2026-10-12', raw_text: '평범한 노트\n둘째 줄 글', ai_export_allowed: false });
+    expect(posts[0]).toMatchObject({ kind: 'diary', journal_day: '2026-10-12', raw_text: '평범한 노트\n둘째 줄 글', ai_export_allowed: true }); // DAY-합치기: 하루 기록도 AI 재료
     await expect(page.locator('[data-note-row="n-plain"]')).toHaveCount(0);
     expect(f.deletes).toHaveLength(1); expect(f.deletes[0]).toMatchObject({ id: 'eq.n-plain' });
     await expect(page.locator('[data-undo-notice]')).toContainText('10월 12일 하루 기록으로 보냈어요');

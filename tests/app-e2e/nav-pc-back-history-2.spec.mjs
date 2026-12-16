@@ -114,7 +114,8 @@ const LIB_ITEMS=[{document_id:'a-1',folder_id:'fc'},{document_id:'n-1',folder_id
 const libTops=page=>page.locator('#documentList > details').evaluateAll(xs=>xs.map(x=>x.dataset.luNode));
 const libNav=page=>page.locator('#libraryFolderNav');
 // S69-28 LIB-한칸탐색기: 들어간 폴더는 탐색기 칸(그 폴더 줄 머리 없음) — 지금 자리는 위치 줄의 지금 폴더 이름, 맨 위면 ''.
-const libHere=async page=>{const c=page.locator('#libraryPath [aria-current="location"]');return await c.count()?(await c.textContent()).trim():''};
+// UI-중복제목(요청 4515): 넓은 탐색기는 위치 줄 끝에 지금 폴더를 또 그리지 않고, 왼쪽 나무 강조(.ft-current)가 알린다 — 위치 줄이 있을 때(폴더 안)만 읽는다.
+const libHere=async page=>{const c=page.locator('#libraryPath [aria-current="location"]');if(await c.count())return (await c.textContent()).trim();const t=page.locator('#libraryFolderNav .ft-current .ft-name');return (await page.locator('#libraryPath').count())&&await t.count()?(await t.first().textContent()).trim():''};
 
 test('PC 1280 자료실 폴더: C → N 에서 ‹ = C, ‹ = 자료실(맨 위), › = C → N (폴더 밖으로 한 번에 나가지 않는다)',async({page})=>{
  test.setTimeout(90000);

@@ -10,9 +10,9 @@ export const CC_BOARD_PATH = '/cc-board';
 export const CC_BOARD_HISTORY_PATH = '/cc-board/history.json';
 export const BOARD_ISSUE = 3460;
 export const REQUEST_LABEL = '요청';
-const REPO = 'mj880616/work';
+const REPO = 'workonplus/work';
 const API = `https://api.github.com/repos/${REPO}`;
-export const HISTORY_SOURCE = 'https://mj880616.github.io/work/cc-board/history.json';
+export const HISTORY_SOURCE = 'https://workonplus.github.io/work/cc-board/history.json';
 const CACHE_BASE = `https://${CC_BOARD_HOST}/cc-board/__cache/`;
 export const FRESH_SECONDS = 300;
 const STALE_SECONDS = 86400;
@@ -248,7 +248,7 @@ function rowTable(head, rows) {
 }
 
 function safeUrl(url, fallback) {
-  return /^https:\/\/github\.com\/mj880616\/work\/(?:issues|pull)\/\d+$/.test(String(url ?? '')) ? url : fallback;
+  return /^https:\/\/github\.com\/workonplus\/work\/(?:issues|pull)\/\d+$/.test(String(url ?? '')) ? url : fallback;
 }
 
 // data: fetchBoardData() 결과(캐시된 모양). nowMs: 지금 시각. stale: 새 자료를 못 받아 옛 자료로 그릴 때 true.

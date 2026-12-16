@@ -1,0 +1,102 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+// CALLNAME(요청 #4503): 통화 상대 이름 확정 규칙. 사람·조직 이름은 모두 지어낸 것이다.
+const {resolveCallCounterpart,parseContact,personPart,counterpartText,calendarNear,isPersonName,COUNTERPART_BASES,COUNTERPART_BASIS_LABEL}=
+  await import('../supabase/functions/_shared/call-counterpart.mjs');
+
+const ORG={id:'d0000000-0000-4000-8000-000000000001',name:'가상노동조합',aliases:['가상노조']};
+const ORG2={id:'d0000000-0000-4000-8000-000000000002',name:'예시지부',aliases:[]};
+const ORGS=[ORG,ORG2];
+const AT=Date.parse('2026-12-15T05:00:00Z');
+const iso=ms=>new Date(ms).toISOString();
+
+test('연락처 이름이 사람 이름이면 확정(확신 높음, 근거 연락처 이름)',()=>{
+  const r=resolveCallCounterpart({contact:'홍길동',analysis:null,orgs:ORGS,atMs:AT});
+  assert.equal(r.name,'홍길동');assert.equal(r.basis,'contact');assert.equal(r.confidence,'high');assert.equal(r.conflict,false);
+  assert.equal(counterpartText(r),'홍길동');
+});
+
+test('소속 접두사: 가상노조 홍길동 → 소속 가상노조(담당조직 정식 이름)·이름 홍길동',()=>{
+  const c=parseContact('가상노조 홍길동',ORGS);
+  assert.equal(c.name,'홍길동');assert.equal(c.orgText,'가상노조');assert.equal(c.org?.id,ORG.id);
+  const r=resolveCallCounterpart({contact:'가상노조 홍길동 위원장',orgs:ORGS,atMs:AT});
+  assert.equal(r.name,'홍길동');assert.equal(r.role,'위원장');assert.equal(r.org?.id,ORG.id);
+  assert.equal(counterpartText(r),'가상노동조합 홍길동 위원장');
+  // 담당조직 목록에 없는 소속은 사용자가 붙인 글 그대로(조직 연결은 없음).
+  const r2=resolveCallCounterpart({contact:'가상상사 김가상',orgs:ORGS,atMs:AT});
+  assert.equal(r2.org,null);assert.equal(counterpartText(r2),'가상상사 김가상');
+  // 직책이 붙어 있는 연락처
+  assert.deepEqual(personPart('이가상위원장'),{name:'이가상',role:'위원장'});
+});
+
+test('번호만 + 통화 시각 ±1시간 일정이 한 사람을 가리키면 확정(근거 일정)',()=>{
+  const cal=[{start:iso(AT-30*60000),end:iso(AT+30*60000),title:'교섭 일정 협의',people:['박가상']}];
+  const r=resolveCallCounterpart({contact:'010-0000-0000',analysis:{name:'',role:'',unsure:true},calendar:cal,orgs:ORGS,atMs:AT});
+  assert.equal(r.name,'박가상');assert.equal(r.basis,'calendar');assert.equal(r.confidence,'high');
+  // 분석 본문 이름이 일정 제목에 나오면 그 사람(참석자가 여럿이어도)
+  const many=[{start:iso(AT),end:iso(AT+3600000),title:'최가상 면담',people:['박가상','정가상']}];
+  const r2=resolveCallCounterpart({contact:'01000000000',analysis:{name:'최가상',role:'국장',unsure:true},calendar:many,orgs:ORGS,atMs:AT});
+  assert.equal(r2.name,'최가상');assert.equal(r2.role,'국장');assert.equal(r2.basis,'calendar');
+  // 참석자가 둘이고 분석 이름이 없으면 확정하지 않는다
+  const r3=resolveCallCounterpart({contact:'01000000000',analysis:null,calendar:many,orgs:ORGS,atMs:AT});
+  assert.equal(r3.basis,null);assert.equal(counterpartText(r3),null);
+  // ±1시간 밖 일정은 쓰지 않는다
+  const far=[{start:iso(AT+3*3600000),end:iso(AT+4*3600000),title:'x',people:['박가상']}];
+  assert.equal(calendarNear(far,AT).length,0);
+  assert.equal(resolveCallCounterpart({contact:'01000000000',calendar:far,atMs:AT}).basis,null);
+  // 메일 주소·번호 모양 참석자는 버린다
+  assert.equal(resolveCallCounterpart({contact:'01000000000',calendar:[{start:AT,end:AT,people:['a@example.test','010-1111-2222']}],atMs:AT}).basis,null);
+});
+
+test('번호만 + 분석 이름이 최근 텔레그램 보낸 이 하나와 맞으면 확정(근거 텔레그램 대화)',()=>{
+  const r=resolveCallCounterpart({contact:'01000000000',analysis:{name:'한가상',role:'',unsure:true},telegram:['한가상 지부장','오가상'],orgs:ORGS,atMs:AT});
+  assert.equal(r.name,'한가상');assert.equal(r.basis,'telegram');
+  // 맞는 사람이 없으면, 분석이 확인필요라 모름
+  const r2=resolveCallCounterpart({contact:'01000000000',analysis:{name:'한가상',unsure:true},telegram:['오가상'],atMs:AT});
+  assert.equal(r2.basis,null);assert.equal(r2.confidence,'none');
+});
+
+test('분석 본문과 어긋나면 연락처 이름이 이기고 어긋남 표시',()=>{
+  const r=resolveCallCounterpart({contact:'예시지부 홍길동',analysis:{name:'홍길순',role:'부장',unsure:false},orgs:ORGS,atMs:AT});
+  assert.equal(r.name,'홍길동');assert.equal(r.basis,'contact');assert.equal(r.conflict,true);
+  assert.equal(r.role,'','분석의 직책은 다른 사람 것이라 붙이지 않는다');
+  assert.equal(counterpartText(r),'예시지부 홍길동');
+  // 같은 사람이면 분석의 직책을 붙인다
+  const same=resolveCallCounterpart({contact:'홍길동',analysis:{name:'홍길동',role:'부장'},atMs:AT});
+  assert.equal(counterpartText(same),'홍길동 부장');assert.equal(same.conflict,false);
+});
+
+test('모름: 번호만, 일정·텔레그램 없음, 분석 확인필요 → 확인필요(null). 분석만 있으면 근거 분석 본문(확신 낮음)',()=>{
+  const r=resolveCallCounterpart({contact:'01000000000',analysis:{name:'',unsure:true},atMs:AT});
+  assert.equal(r.basis,null);assert.equal(counterpartText(r),null);
+  const none=resolveCallCounterpart({});
+  assert.equal(none.basis,null);
+  const a=resolveCallCounterpart({contact:'01000000000',analysis:{name:'서가상',role:'기자',unsure:false},atMs:AT});
+  assert.equal(a.basis,'analysis');assert.equal(a.confidence,'low');assert.equal(counterpartText(a),'서가상 기자');
+});
+
+test('호칭·관계·소속만 있는 연락처는 사람 이름으로 확정하지 않는다',()=>{
+  for(const w of ['엄마','친구','가상의원실','고객센터'])assert.equal(parseContact(w,ORGS).name,'',w);
+  assert.equal(isPersonName('위원장'),false);
+  const r=resolveCallCounterpart({contact:'가상의원실',analysis:{name:'윤가상',role:'보좌관'},atMs:AT});
+  assert.equal(r.basis,'analysis');assert.equal(counterpartText(r),'가상의원실 윤가상 보좌관');
+});
+
+test('근거 낱말 표는 DB 허용 값과 같다',()=>{
+  assert.deepEqual([...COUNTERPART_BASES],['contact','calendar','telegram','analysis']);
+  for(const b of COUNTERPART_BASES)assert.ok(COUNTERPART_BASIS_LABEL[b]);
+});
+
+test('화면 근거 글: 서버 근거 낱말 → "근거: …", 사용자가 고친 상대·상대 없음·모르는 낱말은 빈 글. 낱말 표는 서버와 같다',async()=>{
+  const {counterpartBasisText,COUNTERPART_BASIS_LABEL:APP}=await import('../app/feed-model.mjs');
+  assert.deepEqual({...APP},{...COUNTERPART_BASIS_LABEL});
+  assert.equal(counterpartBasisText({counterpart:'홍길동',counterpart_basis:'contact'}),'근거: 연락처 이름');
+  assert.equal(counterpartBasisText({counterpart:'홍길동',counterpart_basis:'calendar'}),'근거: 일정');
+  assert.equal(counterpartBasisText({counterpart:'홍길동',counterpart_basis:'telegram'}),'근거: 텔레그램 대화');
+  assert.equal(counterpartBasisText({counterpart:'홍길동',counterpart_basis:'analysis'}),'근거: 분석 본문');
+  assert.equal(counterpartBasisText({counterpart:'홍길동',counterpart_basis:'contact',edited:{counterpart:true}}),'');
+  assert.equal(counterpartBasisText({counterpart:null,counterpart_basis:'contact'}),'');
+  assert.equal(counterpartBasisText({counterpart:'홍길동',counterpart_basis:'guess'}),'');
+  assert.equal(counterpartBasisText({counterpart:'홍길동'}),'');
+});

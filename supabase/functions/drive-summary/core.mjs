@@ -1,6 +1,10 @@
 import { isDelegatedToken } from '../_shared/delegated-token-guard.mjs';
 import { clientFor, fullDriveClient, refreshAccessToken } from '../_shared/google-oauth-clients.mjs';
-import { FOLDER_NAMES, renameTo } from '../_shared/brand-folders.mjs'; // S69-41: 읽기용 사본 폴더 이름
+import { FOLDER_NAMES, knownFolderNames, renameTo } from '../_shared/brand-folders.mjs'; // S69-41: 읽기용 사본 폴더 이름
+// DRVFIX(12/15): 사본 폴더·원장 백업 폴더는 저장한 id(app_drive_settings.read_copy_folder_id·ledger_backup_folder_id)로 찾는다.
+// 표식(appProperties)은 붙인 구글 창구에서만 보여, 창구가 바뀌면 '표식 0건 → 새로 만듦'으로 폴더가 둘 생겼다(12/11). 규칙은 app-folders.mjs resolveAppFolder 한 곳.
+import { AppFolderError, anyMarkClause, createParentFor, markBody, mergedProps, resolveAppFolder, topParents } from '../_shared/app-folders.mjs';
+import { restFolderStore } from '../_shared/app-folder-store.mjs';
 import {select} from './project-catalog-model.mjs';
 // Pure rendering + injectable HTTP boundary. Node 24 tests exercise this same code.
 import {createBasketReader} from './basket-read.mjs';
@@ -58,6 +62,23 @@ function kstText(value) {
 export function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])).replace(/\r?\n/g, '<br>');
 }
+// ORGNOW ⑤(요청 #4511, 설계 docs/design/org-now-summary.md 2-6절, 사용자 결정 Q5): 조직 '현재 요약' 한 줄을 고르는 규칙 한 곳.
+// Claude 연결 org_status(DB public.app_mcp_org_status, 20261216090000_org_now_mcp_read)와 같은 규칙이다 — 바꾸면 둘을 함께 바꾼다.
+//   1) '지금' 문단(app_org_key_people_briefs.now_text)이 있고 만든 지 30일 안쪽이면 그 문단
+//   2) 아니면 옛 '최근 1달 요약'(app_suborganizations.recent_month_summary)
+//   3) 옛 요약도 비면 30일 넘은 '지금' 문단(만든 날짜를 함께 보임). 둘 다 없으면 빈 글
+// brief는 이 작업공간 조직의 행만 들어온다(readData가 workspace_id로 거름 — 공유로 본 남의 조직 문단은 읽지 않음).
+export const ORG_NOW_FRESH_DAYS = 30;
+export function orgSummaryOf(org, brief, now) {
+  const nowText = String(brief?.now_text ?? '').trim(), old = String(org?.recent_month_summary ?? '').trim();
+  const at = Date.parse(brief?.now_at ?? '');
+  const day = Number.isFinite(at) ? new Date(at + KST).toISOString().slice(0, 10) : null;
+  if (nowText && Number.isFinite(at) && at >= now.getTime() - ORG_NOW_FRESH_DAYS * DAY) return { text: nowText, from: 'now', day };
+  if (old) return { text: old, from: 'old', day: null };
+  if (nowText) return { text: nowText, from: 'now', day };
+  return { text: '', from: null, day: null };
+}
+const summaryLine = s => `현재 요약: ${s.text || '없음'}${s.from === 'now' && s.day ? ` (${s.day} 정리)` : ''}`;
 const paragraph = text => `<p>${escapeHtml(text)}</p>`;
 const heading = text => `<h2>${escapeHtml(text)}</h2>`;
 const byProject = (rows, id) => rows.filter(row => row.project_id === id);
@@ -75,8 +96,9 @@ function prepareDocuments(data, now) {
   const selected = selectBasketOrganizations(data.organizations, data.organizationAssignees || []);
   const mine = new Set(selected.organizations.map(row => row.id));
   const org = [];
+  const briefs = new Map((data.orgBriefs || []).map(b => [b.organization_id, b]));
   for (const row of selected.organizations.slice().sort(compareOrganizations)) {
-    org.push(heading(row.name), paragraph(`현재 요약: ${row.recent_month_summary || '없음'}`));
+    org.push(heading(row.name), paragraph(summaryLine(orgSummaryOf(row, briefs.get(row.id), now))));
     const updates = data.organizationUpdates.filter(u => u.organization_id === row.id).sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));
     org.push(...updates.map(u => paragraph(`${kstText(u.occurred_at)} (KST) · ${u.raw_text || ''}`)));
     if (!updates.length) org.push(paragraph('최근 4주 기록 없음'));
@@ -236,7 +258,15 @@ export function collectorStatus(appProperties) {
 }
 
 /** @param {{ env: Record<string, string | undefined>, fetcher?: typeof fetch, now?: () => Date, driveTrash?: { inspect: (request: typeof fetch, id: string, folder: string, token: string) => Promise<string>, trash: (request: typeof fetch, id: string, folder: string, token: string) => Promise<string> } | null }} deps */
-export function createHandler({ env, fetcher = fetch, now = () => new Date(), driveTrash = null }) {
+export function createHandler({ env, fetcher = fetch, now = () => new Date(), driveTrash = null, folderStore = null }) {
+  // DRVFIX: 앱 폴더 id 저장·잠금(서버 키 REST). 작업공간은 authorize()가 정한 'kptu-work' 하나만 넘긴다.
+  const store = () => folderStore || (folderStore = restFolderStore({ fetcher, url: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_ROLE_KEY }));
+  const COPY_MARKS = Object.freeze([{ key: 'kptu_summary', value: 'folder' }, { key: 'kptu_workspace', value: WORKSPACE }]);
+  const LEDGER_BACKUP_MARKS = Object.freeze([{ key: 'kptu_summary', value: 'ledger_backup' }, { key: 'kptu_workspace', value: WORKSPACE }]);
+  const FOLDER_FAIL = { APP_FOLDER_GONE: ['COPY_FOLDER_GONE', 409], APP_FOLDER_AMBIGUOUS: ['DRIVE_DUPLICATE_MARKERS', 502], APP_FOLDER_BUSY: ['COPY_FOLDER_BUSY', 409],
+    APP_FOLDER_LOOKUP_FAILED: ['DRIVE_DISCOVERY_FAILED', 502], APP_FOLDER_SAVE_FAILED: ['DB_WRITE_FAILED', 502], APP_FOLDER_CREATE_FAILED: ['DRIVE_FOLDER_CREATE_FAILED', 502] };
+  const folderFail = e => { if (!(e instanceof AppFolderError)) return e; const [code, status] = FOLDER_FAIL[e.code] || ['DRIVE_DISCOVERY_FAILED', 502]; return new SummaryError(code, status); };
+  const tokenDrive = token => (url, init = {}) => fetcher(url, { ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30000) });
   // No global cached tokens, database state, or caller-selected workspace/Drive IDs.
   async function checked(url, init, code) {
     let response;
@@ -328,7 +358,13 @@ export function createHandler({ env, fetcher = fetch, now = () => new Date(), dr
         order: 'organization_id.asc', user_id: `eq.${ownerId}`, 'organization.workspace_id': `eq.${workspaceId}`, 'organization.deleted_at': 'is.null',
       });
     } catch { /* A failed/partial assignment read uses the full active guidance list. */ }
-    return { organizationAssignees, organizations, organizationUpdates, projects, workstreams, progress, milestones, taskLinks, documents, meetings };
+    let orgBriefs = [];
+    try {
+      // ORGNOW ⑤: 조직 '지금' 문단(글·만든 시각만). 이 작업공간 행만(서버 키는 RLS를 건너뛰므로 workspace_id로 직접 거름).
+      // 못 읽으면 지금처럼 옛 요약만 쓴다(사본 갱신은 멈추지 않음).
+      orgBriefs = await dbRows('app_org_key_people_briefs', { select: 'organization_id,now_text,now_at', order: 'organization_id.asc', ...scope, now_text: 'not.is.null' });
+    } catch { orgBriefs = []; }
+    return { organizationAssignees, orgBriefs, organizations, organizationUpdates, projects, workstreams, progress, milestones, taskLinks, documents, meetings };
   }
   async function accessToken() {
     // S71-01: id=1의 갱신 열쇠는 운영자 Drive 연결을 옮겨 적은 것. 그 연결이 운영자 전용 창구(full)로 받은 것이면 그 창구 앱 값으로 새로 받는다.
@@ -356,22 +392,49 @@ export function createHandler({ env, fetcher = fetch, now = () => new Date(), dr
   async function listFiles(token, kind, parent) {
     // S69-22: 맨 위 사본 폴더('folder')는 표식만으로 찾는다(자리 조건 없음) — [앱 폴더 한곳에 모으기]로 맨 위 앱 폴더 아래로 옮겨도 같은 폴더.
     // 표식이 둘 이상이면 아래 findFile이 그대로 실패한다(자동 선택 없음). 안의 문서·백업은 지금처럼 그 폴더 바로 아래로 좁힌다.
+    // DRVFIX: 표식은 이 창구 것(appProperties)이든 공개 속성(properties)이든 — 창구가 바뀌어도 앞으로 붙인 표식은 보인다.
     const where = parent ? ` and '${driveQuote(parent)}' in parents` : kind === 'folder' ? '' : ` and 'root' in parents`;
-    const q = `trashed = false and 'me' in owners and mimeType = '${mimeOf(kind)}' and appProperties has { key='kptu_summary' and value='${kind}' } and appProperties has { key='kptu_workspace' and value='${WORKSPACE}' }${where}`;
+    const q = `trashed = false and 'me' in owners and mimeType = '${mimeOf(kind)}' and ${anyMarkClause({ key: 'kptu_summary', value: kind })} and ${anyMarkClause({ key: 'kptu_workspace', value: WORKSPACE })}${where}`;
+    return await listQuery(token, q);
+  }
+  async function listQuery(token, q) {
     const files = []; let pageToken = '';
     do {
-      const params = new URLSearchParams({ q, spaces: 'drive', pageSize: '100', fields: 'files(id,name,appProperties),nextPageToken,incompleteSearch' });
+      const params = new URLSearchParams({ q, spaces: 'drive', pageSize: '100', fields: 'files(id,name,appProperties,properties),nextPageToken,incompleteSearch' });
       if (pageToken) params.set('pageToken', pageToken);
       const data = await checked(`${DRIVE}?${params}`, { headers: { Authorization: `Bearer ${token}` } }, 'DRIVE_DISCOVERY_FAILED');
       if (data.incompleteSearch || !Array.isArray(data.files)) throw new SummaryError('DRIVE_DISCOVERY_FAILED');
-      files.push(...data.files); pageToken = data.nextPageToken || '';
+      files.push(...data.files.map(f => ({ ...f, appProperties: mergedProps(f) }))); pageToken = data.nextPageToken || '';
     } while (pageToken);
     return files;
   }
+  // 사본 폴더 안 읽기용 문서(org·project·ledger): 표식으로, 표식이 안 보이면(다른 창구가 붙임) 그 폴더 바로 아래 같은 제목 하나를 채택한다.
+  // 둘 이상이면 고르지 않고 실패(DRIVE_DUPLICATE_MARKERS) — 새 문서를 또 만들지 않는다.
   async function findFile(token, kind, parent) {
     const files = await listFiles(token, kind, parent);
     if (files.length > 1) throw new SummaryError('DRIVE_DUPLICATE_MARKERS');
-    return files[0] || null;
+    if (files[0] || !parent || !TITLES[kind]) return files[0] || null;
+    const named = await listQuery(token, `trashed = false and 'me' in owners and mimeType = '${DOC_MIME}' and name = '${driveQuote(TITLES[kind])}' and '${driveQuote(parent)}' in parents`);
+    if (named.length > 1) throw new SummaryError('DRIVE_DUPLICATE_MARKERS');
+    return named[0] || null;
+  }
+  // 맨 위 사본 폴더. readOnly(상태·수집 신호): 찾기만. 아니면 저장 id → 채택·저장 → 처음일 때만 만들기(맨 위 앱 폴더 아래).
+  async function copyFolder(token, workspaceId, readOnly) {
+    let appRoot = null;
+    try { appRoot = await store().root(workspaceId); } catch { appRoot = null; }
+    try {
+      const r = await resolveAppFolder({
+        drive: tokenDrive(token), store: store(), workspaceId, kind: 'copy', marks: COPY_MARKS, names: [...knownFolderNames('copy')],
+        parents: topParents(appRoot), markAnywhere: true, readOnly,
+        create: readOnly ? null : async () => ({ name: COPY_FOLDER, parent: createParentFor(appRoot), props: { kptu_summary: 'folder', kptu_workspace: WORKSPACE } }),
+      });
+      return r ? { ...r.folder, appProperties: mergedProps(r.folder) } : null;
+    } catch (e) { throw folderFail(e); }
+  }
+  async function copyWorkspaceId() {
+    const workspaces = await dbRows('app_workspaces', { select: 'id', slug: `eq.${WORKSPACE}` });
+    if (workspaces.length !== 1) throw new SummaryError('WORKSPACE_UNAVAILABLE');
+    return workspaces[0].id;
   }
   async function assertPrivate(token, id) {
     let pageToken = '';
@@ -384,9 +447,9 @@ export function createHandler({ env, fetcher = fetch, now = () => new Date(), dr
       pageToken = data.nextPageToken || '';
     } while (pageToken);
   }
-  async function folderFor(token) {
-    const found = await findFile(token, 'folder');
-    if (found) {
+  async function folderFor(token, workspaceId) {
+    const found = await copyFolder(token, workspaceId, false);
+    if (found && typeof found.name === 'string') {
       if (typeof found.name === 'string' && renameTo('copy', found.name)) {
         // 이름 바꾸기는 덤이다. 실패해도 사본 갱신은 그대로 한다.
         try {
@@ -395,20 +458,14 @@ export function createHandler({ env, fetcher = fetch, now = () => new Date(), dr
           });
         } catch { /* 이름은 다음 갱신 때 다시 바꾼다 */ }
       }
-      return found;
     }
-    const folder = await checked(`${DRIVE}?fields=id,appProperties`, {
-      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: COPY_FOLDER, mimeType: FOLDER_MIME, appProperties: { kptu_summary: 'folder', kptu_workspace: WORKSPACE } }),
-    }, 'DRIVE_FOLDER_CREATE_FAILED');
-    if (!folder.id) throw new SummaryError('DRIVE_FOLDER_CREATE_FAILED');
-    return folder;
+    return found;
   }
   async function replaceDocument(token, folder, kind, html) {
     const found = await findFile(token, kind, folder.id);
     if (found) await assertPrivate(token, found.id);
     const boundary = `summary_${crypto.randomUUID()}`;
-    const metadata = { name: TITLES[kind], mimeType: DOC_MIME, appProperties: { kptu_summary: kind, kptu_workspace: WORKSPACE }, ...(!found ? { parents: [folder.id] } : {}) };
+    const metadata = { name: TITLES[kind], mimeType: DOC_MIME, ...markBody({ kptu_summary: kind, kptu_workspace: WORKSPACE }), ...(!found ? { parents: [folder.id] } : {}) };
     const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n${html}\r\n--${boundary}--\r\n`;
     const file = await checked(`https://www.googleapis.com/upload/drive/v3/files${found ? `/${encodeURIComponent(found.id)}` : ''}?uploadType=multipart&fields=id`, {
       method: found ? 'PATCH' : 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': `multipart/related; boundary=${boundary}` }, body,
@@ -423,19 +480,19 @@ export function createHandler({ env, fetcher = fetch, now = () => new Date(), dr
   async function recordStatus(token, folder, patch) {
     await checked(`${DRIVE}/${encodeURIComponent(folder.id)}?fields=id`, {
       method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ appProperties: patch }),
+      body: JSON.stringify(markBody(patch)),
     }, 'DRIVE_STATUS_WRITE_FAILED');
   }
   const recordLedger = recordStatus;
-  async function backupFolderFor(token, folder) {
-    const found = await findFile(token, 'ledger_backup', folder.id);
-    if (found) return found;
-    const created = await checked(`${DRIVE}?fields=id,appProperties`, {
-      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: LEDGER_BACKUP_FOLDER, mimeType: FOLDER_MIME, parents: [folder.id], appProperties: { kptu_summary: 'ledger_backup', kptu_workspace: WORKSPACE } }),
-    }, 'DRIVE_FOLDER_CREATE_FAILED');
-    if (!created.id) throw new SummaryError('DRIVE_FOLDER_CREATE_FAILED');
-    return created;
+  async function backupFolderFor(token, folder, workspaceId) {
+    try {
+      const r = await resolveAppFolder({
+        drive: tokenDrive(token), store: store(), workspaceId, kind: 'ledger_backup', marks: LEDGER_BACKUP_MARKS, names: [LEDGER_BACKUP_FOLDER], parents: [folder.id],
+        create: async () => ({ name: LEDGER_BACKUP_FOLDER, parent: folder.id, props: { kptu_summary: 'ledger_backup', kptu_workspace: WORKSPACE } }),
+      });
+      if (!r) throw new SummaryError('DRIVE_FOLDER_CREATE_FAILED');
+      return { ...r.folder, appProperties: mergedProps(r.folder) };
+    } catch (e) { throw folderFail(e); }
   }
   // One JSON per KST date: the same date replaces the same file ID. Duplicate markers for one date fail closed.
   async function uploadBackup(token, backup, files, date, text) {
@@ -444,7 +501,7 @@ export function createHandler({ env, fetcher = fetch, now = () => new Date(), dr
     const found = same[0] || null;
     if (found) await assertPrivate(token, found.id);
     const boundary = `ledger_${crypto.randomUUID()}`;
-    const metadata = { name: backupName(date), mimeType: 'application/json', appProperties: { kptu_summary: 'ledger_json', kptu_workspace: WORKSPACE, kptu_export_date: date }, ...(!found ? { parents: [backup.id] } : {}) };
+    const metadata = { name: backupName(date), mimeType: 'application/json', ...markBody({ kptu_summary: 'ledger_json', kptu_workspace: WORKSPACE, kptu_export_date: date }), ...(!found ? { parents: [backup.id] } : {}) };
     const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${text}\r\n--${boundary}--\r\n`;
     const file = await checked(`https://www.googleapis.com/upload/drive/v3/files${found ? `/${encodeURIComponent(found.id)}` : ''}?uploadType=multipart&fields=id`, {
       method: found ? 'PATCH' : 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': `multipart/related; boundary=${boundary}` }, body,
@@ -475,12 +532,12 @@ export function createHandler({ env, fetcher = fetch, now = () => new Date(), dr
       const { workspaceId, ownerId } = await authorize(req);
       if (!ownerId) throw new SummaryError('UNAUTHORIZED', 401);
       token = await accessToken();
-      folder = await folderFor(token);
+      folder = await folderFor(token, workspaceId);
       await assertPrivate(token, folder.id);
       const at = now();
       const tables = await readLedger({ fetcher, baseUrl: env.SUPABASE_URL, anonKey: env.SUPABASE_ANON_KEY, userAuthorization: req.headers.get('Authorization'), workspaceId });
       const backupFile = await buildBackup(tables, at), doc = renderLedgerDocument(tables, at);
-      const backup = await backupFolderFor(token, folder);
+      const backup = await backupFolderFor(token, folder, workspaceId);
       await assertPrivate(token, backup.id);
       // Backup first: an oversized reading copy must not block the restore file.
       await uploadBackup(token, backup, await listFiles(token, 'ledger_json', backup.id), kstDate(at), backupFile.text);
@@ -511,9 +568,9 @@ export function createHandler({ env, fetcher = fetch, now = () => new Date(), dr
       if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) throw new SummaryError('SERVER_CONFIG_MISSING');
       // The collector heartbeat secret is never a credential here, even next to a JWT or the cron secret.
       if (req.headers.get('x-collector-heartbeat-secret') !== null) throw new SummaryError('UNAUTHORIZED', 401);
-      await authorize(req);
+      const { workspaceId } = await authorize(req);
       const token = await accessToken();
-      const folder = await findFile(token, 'folder');
+      const folder = await copyFolder(token, workspaceId, true);
       if (!folder) return json({ ok: true, checked_at: checkedAt(), ledger: ledgerStatus({}, false) });
       await assertPrivate(token, folder.id);
       return json({ ok: true, checked_at: checkedAt(), ledger: ledgerStatus(folder.appProperties) });
@@ -538,7 +595,7 @@ export function createHandler({ env, fetcher = fetch, now = () => new Date(), dr
       // are missing or a read fails). It never makes the status answer fail.
       const aiUsagePromise = aiUsageSummary(req, workspaceId).catch(() => null);
       const token = await accessToken();
-      const folder = await findFile(token, 'folder');
+      const folder = await copyFolder(token, workspaceId, true);
       if (!folder) return json({ ok: true, checked_at: checkedAt(), copy: { state: 'none', last_success_at: null, last_failure_at: null, last_failure_code: null }, collectors: collectorStatus(null), ai_usage: await aiUsagePromise });
       await assertPrivate(token, folder.id);
       return json({ ok: true, checked_at: checkedAt(), copy: folderStatus(folder.appProperties), collectors: collectorStatus(folder.appProperties), ai_usage: await aiUsagePromise });
@@ -560,13 +617,13 @@ export function createHandler({ env, fetcher = fetch, now = () => new Date(), dr
       const at = now(), beat = parseHeartbeat(await req.text().catch(() => ''), at);
       if (!beat) throw new SummaryError('INVALID_BODY', 400);
       const token = await accessToken();
-      const folder = await findFile(token, 'folder');
+      const folder = await copyFolder(token, await copyWorkspaceId(), true);
       if (!folder) throw new SummaryError('COPY_FOLDER_MISSING', 409);
       await assertPrivate(token, folder.id);
       // Drive merges appProperties on update: send only this source's keys so copy status is never rewritten here.
       await checked(`${DRIVE}/${encodeURIComponent(folder.id)}?fields=id`, {
         method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ appProperties: heartbeatProperties(beat, at) }),
+        body: JSON.stringify(markBody(heartbeatProperties(beat, at))),
       }, 'DRIVE_STATUS_WRITE_FAILED');
       return json({ ok: true, source: beat.source, recorded_at: at.toISOString() });
     } catch (error) {
@@ -697,7 +754,7 @@ export function createHandler({ env, fetcher = fetch, now = () => new Date(), dr
       if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) throw new SummaryError('SERVER_CONFIG_MISSING');
       const { workspaceId, ownerId } = await authorize(req);
       token = await accessToken();
-      folder = await folderFor(token);
+      folder = await folderFor(token, workspaceId);
       await assertPrivate(token, folder.id);
       const at = now(), data = await readData(workspaceId, at, ownerId);
       const reader=createBasketReader({fetcher,baseUrl:env.SUPABASE_URL,headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:`Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`},workspaceId,at});

@@ -11,10 +11,17 @@ const SHOTS = process.env.MENU_FOLLOW_SHOTS || '';
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 
 // 지금 그 칸에 표시를 달고 화면을 다시 그리게 한 뒤, 표시 없는 새 칸이 그려질 때까지 기다린다(정말 다시 그려졌는지).
-async function redraw(page, trigger, fire) {
+// kept: 바뀌지 않은 줄은 같은 노드로 두는 화면(공용 dom-patch.mjs, FILES-기억목록 요청 4266 — [파일] 나무·목록)은 다시 그려도 그 칸이 그대로 남는다.
+// 그때는 다시 그리기 신호 뒤 두 화면 틀이 지나도록 기다리고, 칸이 같은 노드로 붙어 있는지 본다.
+async function redraw(page, trigger, fire, { kept = false } = {}) {
   await trigger.evaluate(el => { el.dataset.oldDraw = '1'; });
   await fire();
   await expect(trigger).toBeVisible();
+  if (kept) {
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await expect(trigger).toHaveAttribute('data-old-draw', '1');
+    return;
+  }
   await expect(trigger).not.toHaveAttribute('data-old-draw', '1');
 }
 // 메뉴 상자가 그 칸 바로 옆(위·아래 24px 안)에 있는지.
@@ -85,7 +92,7 @@ for (const width of [412, 1280]) test.describe(`다시 그려도 메뉴 자리 $
     await file().hover();
     await more().click();
     await expect(panel).toBeVisible();
-    await redraw(page, more(), prefsReady(page));
+    await redraw(page, more(), prefsReady(page), { kept: true });
     await expect(panel).toBeVisible();
     await expect(more()).toHaveAttribute('aria-expanded', 'true');
     await expect(file()).toHaveClass(/row-menu-owner/); // 연보라 표시도 새 줄로
@@ -105,7 +112,7 @@ for (const width of [412, 1280]) test.describe(`다시 그려도 메뉴 자리 $
     await row().click({ button: 'right' });
     await expect(panel).toBeVisible();
     const before = await panel.boundingBox();
-    await redraw(page, row(), prefsReady(page));
+    await redraw(page, row(), prefsReady(page), { kept: true });
     await expect(panel).toBeVisible();
     await expect(row()).toHaveClass(/row-menu-owner/);
     await page.evaluate(() => window.dispatchEvent(new Event('resize')));
