@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {orgNowKey, passedCount, countToday, readSaved, fromServer, askPlan, hasOldSummary, numberer, recordsSig, isPast, md, madeLabel, keyInput, keepUpdates, keepLinks, keepDispute} from '../app/org-now-model.mjs';
+import {orgNowKey, passedCount, countToday, readSaved, fromServer, askPlan, hasOldSummary, numberer, recordsSig, isPast, md, mdRange, groupNext, madeLabel, keyInput, keepUpdates, keepLinks, keepDispute} from '../app/org-now-model.mjs';
 
 const cases = JSON.parse(readFileSync(new URL('./fixtures/org-now-key-cases.json', import.meta.url), 'utf8'));
 for (const c of cases.cases) test(`지문(서버와 같은 자료): ${c.name}`, () => assert.equal(orgNowKey(c.input), c.key));
@@ -19,7 +19,7 @@ const row = (over = {}) => ({
 test('저장된 문단 읽기: 모양이 맞으면 문장·다음 일정·약속·근거', () => {
   const s = readSaved(row());
   assert.equal(s.state.text, '가상 조정 단계임');
-  assert.deepEqual(s.next, [{day: '2026-12-19', text: '조정 회의', ev: [0, 1]}]);
+  assert.deepEqual(s.next, [{day: '2026-12-19', end: '2026-12-19', text: '조정 회의', ev: [0, 1]}]);
   assert.deepEqual(s.promises, [{text: '자료 보내기', due: '2026-12-17', ev: [2]}]);
   assert.equal(s.evidence.length, 3);
 });
@@ -93,8 +93,8 @@ test('기록 서명: 고침·새 기록·지움이면 달라지고 같으면 같
   assert.notEqual(recordsSig(a, l), recordsSig([{...a[0], updated_at: 't2'}], l));
   assert.notEqual(recordsSig(a, l), recordsSig([...a, {id: 'b'}], l));
   assert.notEqual(recordsSig(a, l), recordsSig([], l));
-  assert.equal(md('2026-12-05'), '12.5');
-  assert.equal(madeLabel('2026-12-15'), '12.15 정리');
+  assert.equal(md('2026-12-05'), '12.5.');
+  assert.equal(madeLabel('2026-12-15'), '12.15. 정리');
   assert.equal(madeLabel(''), '');
 });
 
@@ -102,4 +102,19 @@ test('저장된 문단을 읽어도 원래 parts가 남아 지난 일정 수가 
   const s = readSaved(row());
   assert.equal(passedCount(s.parts, '2026-12-20'), 1);
   assert.equal(keyInput({updates: [], links: [], promises: [], dispute: null, saved: {now_parts: s.parts}, today: '2026-12-20'}).passed, 1);
+});
+
+test('다음 일정 기간 묶기(ORGNOWDAYS)', () => {
+  const r = (day, text = '가 투표 진행', ev = [0]) => ({day, text, ev});
+  const g = groupNext([r('2026-12-21'), r('2026-12-22'), r('2026-12-23')]);
+  assert.equal(g.length, 1);
+  assert.deepEqual([g[0].day, g[0].end], ['2026-12-21', '2026-12-23']);
+  assert.equal(mdRange(g[0].day, g[0].end), '12.21.~12.23.');
+  assert.equal(groupNext([r('2026-12-21'), r('2026-12-23')]).length, 2);              // 끊긴 날짜
+  assert.equal(groupNext([r('2026-12-21'), r('2026-12-22', '다른 글')]).length, 2);   // 글 다름
+  assert.equal(groupNext([r('2026-12-21'), r('2026-12-22', '가 투표 진행', [1])]).length, 2); // 근거 다름
+  assert.equal(groupNext([r('2026-12-31'), r('2027-01-01')]).length, 1);              // 해 넘김
+  assert.equal(mdRange('2026-12-21', '2026-12-21'), '12.21.');
+  const saved = readSaved({now_text: 'x', now_parts: {state: {text: 's'}, next: [r('2026-12-23'), r('2026-12-21'), r('2026-12-22')]}, now_evidence: [{kind: 'ledger', id: '11111111-1111-4111-8111-111111111111'}]});
+  assert.equal(saved.next.length, 1);
 });
