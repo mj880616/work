@@ -2,7 +2,7 @@ import {waitHtml, barHtml, failHtml, emptyHtml} from './wait-state.js';
 import {sendUpload} from './upload-send.mjs';
 import {appUpload} from './app-upload.js'; // APP-뒤에서받기 ①(요청 4226): 클라우드 → 이 폰 받기를 폰 앱 뒤에서 받기에 맡김
 import {downItems, downChunks, downStrip, downDoneText, downReasonText} from './back-down-model.mjs';
-import {putItems, putStrip, putDoneText, putReasonText} from './back-put-model.mjs';
+import {putItems, putChunks, putHandAll, putMerge, putStrip, putDoneText, putReasonText, PUT_HAND_TOTAL} from './back-put-model.mjs';
 import {trackUpload, mountUploadRows, announceDock} from './upload-progress.js'; // UI-올리기진행표시 ②: 기기 → 클라우드 올리기의 막대·%
 import {requestLibraryDocument} from './basket-library-send.js';
 import {slotBox, slotImg, slotFailed} from './img-slot.js';
@@ -205,6 +205,9 @@ const appUp = appUpload(window);
 const downDone = new Set();
 // APP-뒤에서올리기 ②(요청 4226 ②): 이 폰 → 클라우드 올리기도 앱에 맡긴다(appUp.puts — 이 화면이 따로 저장하지 않음). 끝난 묶음은 한 번만 알린다.
 const putDone = new Set();
+// FIX4561: 한 번에 나눠 맡긴 묶음들(한 무리): 묶음 id → {ids:Set, handing}(이 탭 메모리만). 전송 줄은 전체 수로, 끝 알림·옮기기 원본은 무리가 다 끝난 뒤 한 번.
+const putGroups = new Map();
+const putLinked = id => putGroups.get(id)?.ids || null;
 let phoneOff = false;
 // '내 PC' 다리(윈도우 PC 브라우저에서만). 문에는 지금 Web2 로그인 토큰을 매 요청 싣는다(문이 같은 계정인지 본다). pcOff = 이번 접속에서 [내 PC]를 끔.
 const pc = createPcFiles(window, {enabled: pcDeviceOk({ua: navigator.userAgent || '', kind: DEVICE}), token: async () => {
@@ -3668,7 +3671,7 @@ async function groupGone(g) {
 function paintXfer() {
   const box = $('[data-fx-xfer]');
   if (!box) return;
-  const r = state.run, dn = r ? null : downStrip(appUp.downs()) || putStrip(appUp.puts()), s = r || dn ? null : jobStrip(state.jobs, state.jobsBatch);
+  const r = state.run, dn = r ? null : downStrip(appUp.downs()) || putStrip(appUp.puts(), putLinked), s = r || dn ? null : jobStrip(state.jobs, state.jobsBatch);
   const on = !!(r || dn || s) && !state.jobsOpen;
   box.hidden = !on;
   root.classList.toggle('fx-xfer-on', on);
@@ -4077,27 +4080,45 @@ async function phoneToCloud(rows, dest, mode = 'copy') {
   if (out.length) await uploadFiles(out, dest, {devMove: mode === 'move' ? from : null});
 }
 // APP-뒤에서올리기 ②(요청 4226 ②): 이 폰 파일을 폰 앱 뒤에서 올리기에 맡긴다. 답 = 맡겼거나 사람이 그만둠(true) / 앱이 못 맡음(false → 부른 곳이 지금 길로).
-//   물을 것(같은 이름·200MB 넘음)은 지금 길과 같은 창(upChoose)으로, 파일 대신 이름·크기만 든 칸으로 묻는다. 한 번에 200개까지(지금 길 20개).
+//   물을 것(같은 이름·200MB 넘음)은 지금 길과 같은 창(upChoose)으로, 파일 대신 이름·크기만 든 칸으로 묻는다.
+//   한 묶음은 200개까지 — 더 고르면 200개씩 나눠 차례로 맡기고(FIX4561, 한 번에 PUT_HAND_TOTAL개까지), 전송 줄·끝 알림은 한 무리로(putGroups).
 //   옮기기: 앱이 다 올린 뒤 이 화면이 보일 때 원본을 폰 휴지통으로(putChanged — 지금 길과 같은 trashOriginals).
 async function putHand(files, dest, mode) {
   if (!appUp.usable || !dest?.source || !SOURCES.includes(dest.source) || state.ask || state.busy) return false;
   let on = await appUp.ready();
   if (!on && appUp.canLogin()) on = await appUp.login();
   if (!on || !appUp.canPut()) return false;
-  if (!putItems(files.slice(0, PUT_HAND_MAX), dest)) return false;
+  if (files.length > PUT_HAND_TOTAL) {
+    // 지금 길은 앞 20개만 보내므로 넘기지 않고, 고른 것을 그대로 두고 알린다(아무것도 빠뜨리지 않음).
+    notify(`폰 파일은 한 번에 ${PUT_HAND_TOTAL}개까지 올려요. 나눠서 선택해 주세요`, {error: true, record: false});
+    return true;
+  }
+  if (!putChunks(files, dest)) return false;
   const scope = state.scope;
   const pick = await upChoose(files.map(r => ({name: r.name, size: Number(r.size_bytes), type: r.mime || '', row: r})), dest);
   if (state.scope !== scope || !pick) return true;
   if (!pick.go.length) { if (pick.skipped) notify(`${pick.skipped}개 건너뜀`, {record: false}); return true; }
-  const items = putItems(pick.go.map(f => f.row), dest);
-  const r = items ? await appUp.put({mode, items}) : {ok: false, error: 'bad'};
-  if (state.scope !== scope) return true;
-  if (!r.ok) {
-    notify(`폰 앱에 맡기지 못했어요(${putReasonText(r.error === 'permission' ? 'permission' : 'internal')})`, {error: true, note: '다시 해 주세요', record: false});
+  const chunks = putChunks(pick.go.map(f => f.row), dest);
+  const group = {ids: new Set(), handing: true};
+  const r = chunks ? await putHandAll(p => appUp.put(p), {mode, chunks, onId: id => { group.ids.add(id); putGroups.set(id, group); }})
+    : {ids: [], handed: 0, left: pick.go.length, error: 'bad'};
+  group.handing = false;
+  const why = putReasonText(r.error === 'permission' ? 'permission' : 'internal');
+  const verb = mode === 'move' ? '옮기기' : '업로드';
+  if (!r.handed) {
+    if (state.scope === scope) notify(`폰 앱에 맡기지 못했어요(${why})`, {error: true, note: '다시 해 주세요', record: false});
     return true;
   }
+  // 맡기는 사이 먼저 끝난 묶음이 있으면 이제 무리로 한 번 알린다.
+  const ended = appUp.puts().find(j => group.ids.has(j.id) && j.state !== 'run');
+  if (ended) putChanged(ended).catch(() => {});
+  if (state.scope !== scope) return true;
   paintXfer();
-  notify(`클라우드로 ${items.length}개 ${mode === 'move' ? '옮기기' : '업로드'} 시작 · 앱을 나가도 이어 올려요`, {note: pick.skipped ? `${pick.skipped}개 건너뜀` : '', record: false});
+  if (r.left) {
+    notify(`클라우드로 ${r.handed}개 ${verb} 시작 · 남은 ${r.left}개는 폰 앱에 맡기지 못했어요`, {error: true, note: `${why} · 남은 것은 다시 선택해 주세요`, record: false});
+    return true;
+  }
+  notify(`클라우드로 ${r.handed}개 ${verb} 시작 · 앱을 나가도 이어 올려요`, {note: pick.skipped ? `${pick.skipped}개 건너뜀` : '', record: false});
   return true;
 }
 const PUT_HAND_MAX = 200;
@@ -4121,18 +4142,30 @@ async function putChanged(job) {
   if (!root) return;
   paintXfer();
   if (job.state === 'run' || !visible()) return;
-  const key = `${job.id}:${job.state}:${job.left}`;
+  // 나눠 맡긴 무리는 모두 끝나야(또는 멈춰야) 한 번 알린다(FIX4561). 아직 맡기는 중·앱이 알리지 않은 묶음이 있으면 기다린다.
+  const group = putGroups.get(job.id);
+  const members = group ? appUp.puts().filter(j => group.ids.has(j.id)) : [job];
+  if (group && (group.handing || members.length < group.ids.size || members.some(j => j.state === 'run'))) return;
+  const all = putMerge(members);
+  const key = `${members.map(j => j.id).join(',')}:${all.state}:${all.left}`;
   if (putDone.has(key)) return;
   putDone.add(key);
+  // 옮기기 원본: 다 끝난 묶음 것만(무리 안 다른 묶음이 멈췄어도 — 아래에서 그 묶음 기록을 지우므로 지금 보낸다).
   let kept = 0;
-  if (job.state === 'done' && job.mode === 'move' && job.moved.length) {
-    try { kept = await trashOriginals(PH, job.moved.map(path => ({item_id: path}))); } catch { kept = job.moved.length; }
-    await phoneRefresh(job.dirs, {gone: job.moved.map(path => rowKey({source: PH, item_id: path}))});
+  const moved = members.filter(j => j.state === 'done' && j.mode === 'move').flatMap(j => j.moved);
+  if (moved.length) {
+    try { kept = await trashOriginals(PH, moved.map(path => ({item_id: path}))); } catch { kept = moved.length; }
+    await phoneRefresh(all.dirs, {gone: moved.map(path => rowKey({source: PH, item_id: path}))});
   }
-  const t = putDoneText(job, {kept});
+  const t = putDoneText(all, {kept});
   notify(t.text, {error: t.error, note: t.note, record: false});
-  if (job.state === 'done') appUp.putSeen(job.id);
-  if (job.done > 0) sync({reason: 'put'});
+  // 끝난 묶음만 앱 기록을 지우고 무리에서 뺀다(멈춘 묶음은 앱이 이어 올린 뒤 다시 알린다).
+  for (const j of members) {
+    if (j.state !== 'done') continue;
+    appUp.putSeen(j.id);
+    group?.ids.delete(j.id); putGroups.delete(j.id);
+  }
+  if (all.done > 0) sync({reason: 'put'});
 }
 appUp.onPut(putChanged);
 // ---------- 내 PC ↔ 클라우드(S52-41 FILES-내PC클라우드옮기기) ----------

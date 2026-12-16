@@ -31,11 +31,64 @@ export function putItems(rows, dest, toOf = null) {
   return out.length && out.length <= PUT_MAX ? out : null;
 }
 
+// FIX4561: 이 폰에서 고른 파일이 한 묶음(PUT_MAX)보다 많으면 PUT_MAX개씩 나눠 차례로 맡긴다. 한 번에 맡기는 전체는 이만큼까지
+//   (앱이 묶음 상태를 알려 주는 수 BackUploadRules.JOBS_MAX 20 안에서 다른 묶음 몫을 남긴 10묶음).
+export const PUT_HAND_TOTAL = PUT_MAX * 10;
+
+// 고른 폰 파일 줄 → PUT_MAX개씩 나눈 칸 묶음들. 줄 하나라도 모양이 틀리거나 PUT_HAND_TOTAL을 넘으면 null(부른 곳이 정한다).
+export function putChunks(rows, dest, toOf = null) {
+  const list = rows || [];
+  if (!list.length || list.length > PUT_HAND_TOTAL) return null;
+  const out = [];
+  for (let i = 0; i < list.length; i += PUT_MAX) {
+    const items = putItems(list.slice(i, i + PUT_MAX), dest, toOf);
+    if (!items) return null;
+    out.push(items);
+  }
+  return out;
+}
+
+// 나눈 묶음을 차례로 앱에 맡긴다(put = appUp.put). onId(id) = 맡긴 묶음 id마다(화면이 한 무리로 묶음).
+//   답: {ids, handed(맡긴 파일 수), left(못 맡긴 수), error(처음 거절 까닭, 다 맡겼으면 '')}. 거절되면 거기서 멈춘다(남은 것은 사람이 다시 고름).
+export async function putHandAll(put, {mode, whole = false, chunks, onId = () => {}, alive = () => true}) {
+  const ids = [];
+  const total = (chunks || []).reduce((n, c) => n + c.length, 0);
+  let handed = 0;
+  for (const items of chunks || []) {
+    if (!alive()) break;
+    const r = await put({mode, whole, items});
+    if (!r?.ok) return {ids, handed, left: total - handed, error: r?.error || 'failed'};
+    ids.push(r.id); handed += items.length;
+    try { onId(r.id); } catch {}
+  }
+  return {ids, handed, left: total - handed, error: ''};
+}
+
 const live = j => j && j.state !== 'done' && j.state !== 'stopped';
 
+// 한 번에 나눠 맡긴 묶음들(한 무리)을 한 묶음처럼 합친다 — 끝 알림 한 번·옮기기 원본 한 번에.
+//   하나라도 멈췄으면 멈춤(남은 수는 모두 더함), 아니면 끝.
+export function putMerge(jobs) {
+  const list = (jobs || []).filter(Boolean);
+  if (!list.length) return null;
+  if (list.length === 1) return list[0];
+  const sum = k => list.reduce((n, j) => n + (Number(j[k]) || 0), 0);
+  const stopped = list.find(j => j.state === 'stopped');
+  const failed = list.find(j => j.failed > 0 && j.first);
+  return {
+    id: list[0].id, mode: list.every(j => j.mode === 'move') ? 'move' : 'copy', whole: list.some(j => j.whole),
+    total: sum('total'), done: sum('done'), failed: sum('failed'), left: sum('left'),
+    state: stopped ? 'stopped' : list.some(live) ? 'run' : 'done', reason: stopped ? stopped.reason : '', first: failed ? failed.first : '',
+    sent: sum('sent'), size: sum('size'),
+    sids: list.flatMap(j => j.sids || []), moved: list.flatMap(j => j.moved || []), dirs: [...new Set(list.flatMap(j => j.dirs || []))],
+  };
+}
+
 // 전송 줄 한 줄(돌고 있는 묶음을 모두 더해): '파일 3/12 클라우드로 올리는 중'(옮기기면 '옮기는 중'), 막대 % = 보낸 바이트/전체. 도는 것이 없으면 null.
-export function putStrip(jobs) {
-  const run = (jobs || []).filter(live);
+//   linked(id) = 그 묶음과 함께 맡긴 묶음 id들(없으면 null). 같은 무리에 도는 묶음이 있으면 먼저 끝난 묶음도 더한다(전체 수 기준).
+export function putStrip(jobs, linked = null) {
+  const all = jobs || [], liveIds = new Set(all.filter(live).map(j => j.id));
+  const run = all.filter(j => live(j) || (linked && [...(linked(j.id) || [])].some(id => liveIds.has(id))));
   if (!run.length) return null;
   const total = run.reduce((n, j) => n + j.total, 0), ended = run.reduce((n, j) => n + j.done + j.failed, 0);
   const size = run.reduce((n, j) => n + j.size, 0), sent = run.reduce((n, j) => n + Math.min(j.sent, j.size), 0);

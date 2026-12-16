@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {putItems, putStrip, putDoneText, putReasonText, PUT_MAX, PUT_BIG, PUT_BIG_MAX} from '../app/back-put-model.mjs';
+import {putItems, putChunks, putHandAll, putMerge, putStrip, putDoneText, putReasonText, PUT_MAX, PUT_BIG, PUT_BIG_MAX, PUT_HAND_TOTAL} from '../app/back-put-model.mjs';
 import {createAppUpload} from '../app/app-upload.js';
 
 const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
@@ -61,14 +61,21 @@ test('putDoneText: 끝·일부 실패·옮기기 원본 못 보냄·멈춤 — �
 });
 
 // 지어낸 앱 다리: 'put'을 아는 앱(kinds), 위젯 로그인(on).
-function fakeApp({on = true, kinds = ['meeting', 'down', 'put'], puts = [], fail = ''} = {}) {
+function fakeApp({on = true, kinds = ['meeting', 'down', 'put'], puts = [], fail = '', failAt = 0} = {}) {
   const sent = [], listeners = [];
+  let n = 0;
   const say = data => setTimeout(() => listeners.forEach(fn => fn({data})), 0);
   const bridge = {
     postMessage(m) {
       m = String(m); sent.push(m);
       if (m === 'up:hello') return say(`up:state:${JSON.stringify({v: 2, on, login: true, kinds, jobs: [], downs: [], puts})}`);
-      if (m.startsWith('up:put:')) return say(fail ? `up:ack:{"ok":false,"step":"put","error":"${fail}"}` : `up:ack:{"ok":true,"step":"put","error":"","id":"${BATCH}"}`);
+      if (m.startsWith('up:put:')) {
+        n++;
+        const no = fail && (!failAt || n >= failAt);
+        // 묶음 id는 맡길 때마다 다르게(앞 18자 + 번호 6자리 — 24자 묶음 이름 모양).
+        const id = n === 1 ? BATCH : BATCH.slice(0, 18) + String(n).padStart(6, '0');
+        return say(no ? `up:ack:{"ok":false,"step":"put","error":"${fail}"}` : `up:ack:{"ok":true,"step":"put","error":"","id":"${id}"}`);
+      }
     },
     addEventListener(type, fn) { if (type === 'message') listeners.push(fn); },
   };
@@ -133,11 +140,89 @@ test('[파일] 이 폰 → 클라우드는 먼저 폰 앱에 맡기고, 앱이 �
   assert.match(src, /async function uploadFiles[\s\S]*?await upChoose\(files, dest\)/);
   assert.match(src, /if \(appPut\.has\(j\?\.id\)\) return false;/);
   assert.match(src, /if \(how === 'drop' && appUnknown\) return false;/);
-  assert.match(src, /putStrip\(appUp\.puts\(\)\)/);
+  assert.match(src, /putStrip\(appUp\.puts\(\), putLinked\)/);
   // 옮기기 원본은 다 올린 뒤 화면이 지금 길(trashOriginals)로.
-  assert.match(src, /async function putChanged[\s\S]*?trashOriginals\(PH, job\.moved/);
+  assert.match(src, /async function putChanged[\s\S]*?const moved = members\.filter\(j => j\.state === 'done' && j\.mode === 'move'\)[\s\S]*?trashOriginals\(PH, moved/);
   // 폴더째(treeUp)도 이 폰 폴더면 폴더를 만든 뒤 한 묶음으로 맡기고, 옮기기는 whole.
   assert.match(src, /if \(f\.source === PH && send\.length\) \{\s*const handed = await putTree\(mode, send, dest, at => map\.get\(at\)\);/);
   assert.match(src, /appUp\.put\(\{mode, whole: mode === 'move', items\}\)/);
   assert.doesNotMatch(src, new RegExp(['local', 'session'].map(w => w + 'Stor' + 'age').join('|')));
+});
+
+// FIX4561: 이 폰에서 200개를 넘게 고르면 200개씩 나눠 차례로 맡겨 빠짐없이 올리고, 전송 줄·끝 알림은 전체 수로.
+const handIn = async (app, count, mode = 'copy') => {
+  const chunks = putChunks(Array.from({length: count}, (_, i) => row(i)), {source: 'od', parent: 'OD!F'});
+  const got = await putHandAll(p => app.up.put(p), {mode, chunks});
+  const sentItems = app.sent.filter(m => m.startsWith('up:put:')).map(m => JSON.parse(m.slice('up:put:'.length)).items);
+  return {chunks, got, sentItems};
+};
+
+test('putChunks: 200개씩 나눔 · 200개는 한 묶음 그대로 · 한도·모양이 틀리면 null', () => {
+  const dest = {source: 'od', parent: 'OD!F'};
+  const rows = n => Array.from({length: n}, (_, i) => row(i));
+  assert.deepEqual(putChunks(rows(200), dest), [putItems(rows(200), dest)]);
+  assert.deepEqual(putChunks(rows(201), dest).map(c => c.length), [200, 1]);
+  assert.deepEqual(putChunks(rows(450), dest).map(c => c.length), [200, 200, 50]);
+  assert.equal(putChunks(rows(PUT_HAND_TOTAL + 1), dest), null);
+  assert.equal(putChunks([...rows(300), row(1, {is_folder: true})], dest), null);
+  assert.equal(putChunks([], dest), null);
+});
+
+for (const count of [200, 201, 450]) {
+  test(`가짜 폰 앱: ${count}개 고르기 → 모두 맡김(빠짐·겹침 없음)`, async () => {
+    const app = fakeApp();
+    assert.equal(await app.up.ready(), true);
+    const {got, sentItems} = await handIn(app, count);
+    assert.equal(got.error, '');
+    assert.equal(got.handed, count);
+    assert.equal(got.left, 0);
+    assert.equal(got.ids.length, Math.ceil(count / PUT_MAX));
+    assert.equal(new Set(got.ids).size, got.ids.length);
+    assert.equal(sentItems.length, Math.ceil(count / PUT_MAX));
+    assert.ok(sentItems.every(items => items.length <= PUT_MAX));
+    const paths = sentItems.flat().map(x => x.path);
+    assert.equal(paths.length, count);
+    assert.equal(new Set(paths).size, count);
+    assert.deepEqual(paths, Array.from({length: count}, (_, i) => `DCIM/Camera/가짜${i}.jpg`));
+  });
+}
+
+test('가짜 폰 앱: 둘째 묶음이 거절되면 맡긴 수·남은 수·까닭을 그대로 돌려준다(한 줄 안내용)', async () => {
+  const app = fakeApp({fail: 'busy', failAt: 2});
+  await app.up.ready();
+  const {got} = await handIn(app, 450);
+  assert.deepEqual({handed: got.handed, left: got.left, error: got.error, ids: got.ids.length}, {handed: 200, left: 250, error: 'busy', ids: 1});
+  const none = fakeApp({fail: 'permission'});
+  await none.up.ready();
+  assert.equal((await handIn(none, 201)).got.handed, 0);
+});
+
+test('putStrip·putMerge: 나눠 맡긴 무리는 전체 수 기준 · 끝 알림은 한 번에', () => {
+  const ids = ['A', 'B', 'C'];
+  const linked = () => new Set(ids);
+  const a = job({id: 'A', total: 200, done: 200, left: 0, state: 'done', sent: 200, size: 200});
+  const b = job({id: 'B', total: 200, done: 50, left: 150, sent: 50, size: 200});
+  const c = job({id: 'C', total: 50, done: 0, left: 50, sent: 0, size: 50});
+  // 먼저 끝난 A도 더해 '파일 251/450'(묶음 없이 보면 51/250).
+  assert.equal(putStrip([a, b, c], linked).text, '파일 251/450 클라우드로 올리는 중');
+  assert.equal(putStrip([a, b, c]).text, '파일 51/250 클라우드로 올리는 중');
+  const all = putMerge([a, {...b, done: 200, left: 0, state: 'done'}, {...c, done: 49, failed: 1, left: 0, state: 'done', first: 'missing'}]);
+  assert.deepEqual({total: all.total, done: all.done, failed: all.failed, state: all.state}, {total: 450, done: 449, failed: 1, state: 'done'});
+  assert.equal(putDoneText(all).text, '클라우드로 파일 450개 중 1개를 올리지 못했어요');
+  assert.equal(putDoneText(putMerge([a, {...b, done: 200, left: 0, state: 'done'}, {...c, done: 50, left: 0, state: 'done'}])).text, '클라우드로 파일 450개를 올렸어요');
+  const stop = putMerge([a, {...b, state: 'stopped', reason: 'network'}, c]);
+  assert.equal(stop.state, 'stopped');
+  assert.equal(putDoneText(stop).text, '클라우드로 업로드가 멈췄어요(200개 남음)');
+  assert.equal(putMerge([a]), a);
+});
+
+test('[파일] putHand: 200개를 넘으면 나눠 맡기고(putHandAll), 한도 넘음·일부 거절은 한 줄 안내', () => {
+  const src = read('app/files.js');
+  const hand = src.slice(src.indexOf('async function putHand('), src.indexOf('const PUT_HAND_MAX'));
+  assert.doesNotMatch(hand, /files\.slice\(0, PUT_HAND_MAX\)/);
+  assert.match(hand, /putChunks\(pick\.go\.map\(f => f\.row\), dest\)/);
+  assert.match(hand, /await putHandAll\(/);
+  assert.match(hand, /폰 파일은 한 번에 \$\{PUT_HAND_TOTAL\}개까지 올려요/);
+  assert.match(hand, /남은 \$\{r\.left\}개는 폰 앱에 맡기지 못했어요/);
+  assert.match(src, /async function putChanged[\s\S]*?group\.handing \|\| members\.length < group\.ids\.size/);
 });
