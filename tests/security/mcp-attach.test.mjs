@@ -31,11 +31,11 @@ function entry(calls, { attach = { status: 200, body: { ok: true, result: { ok: 
     return new Response(JSON.stringify({ records: [] }), { status: 200 });
   };
 }
-const callFile = (args, id = 1) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'web2_attach_file', arguments: args } });
+const callFile = (args, id = 1) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'attach_file', arguments: args } });
 const fileArgs = (extra = {}) => ({ kind: 'note', id: NOTE, base_version: VERSION, file_name: '회의 자료.pdf', mime_type: 'application/pdf', content_base64: Buffer.from('hello').toString('base64'), ...extra });
 
 test('mcp-read: 첨부 도구 2개는 쓰기 규칙·고정 입력, 허용되면 목록 32개', async () => {
-  assert.deepEqual(ATTACH_TOOLS.map((t) => t.name), ['web2_attach_file', 'web2_attach_drive_file']);
+  assert.deepEqual(ATTACH_TOOLS.map((t) => t.name), ['attach_file', 'attach_drive_file']);
   for (const t of ATTACH_TOOLS) {
     assert.ok(t.description.includes(WRITE_RULE));
     assert.equal(t.inputSchema.additionalProperties, false);
@@ -44,11 +44,11 @@ test('mcp-read: 첨부 도구 2개는 쓰기 규칙·고정 입력, 허용되면
   }
   const list = await (await createHandler({ env, fetchImpl: entry([]) })(post({ jsonrpc: '2.0', id: 1, method: 'tools/list' }))).json();
   assert.equal(list.result.tools.length, 36); // 읽기 19 + 쓰기 15(MCX 열기 4 포함) + 첨부 2
-  assert.ok(list.result.tools.some((t) => t.name === 'web2_attach_drive_file'));
+  assert.ok(list.result.tools.some((t) => t.name === 'attach_drive_file'));
 });
 
 test('mcp-read: 첨부 호출은 같은 열쇠를 basket-files 첨부 길 하나에만 넘기고, 결과는 서버 칸만', async () => {
-  for (const [name, args] of [['web2_attach_file', fileArgs()], ['web2_attach_drive_file', { kind: 'update', id: NOTE, base_version: VERSION, drive_file_id: '1AbCdEfGhIjKlMnOp_-' }]]) {
+  for (const [name, args] of [['attach_file', fileArgs()], ['attach_drive_file', { kind: 'update', id: NOTE, base_version: VERSION, drive_file_id: '1AbCdEfGhIjKlMnOp_-' }]]) {
     const calls = [];
     const res = await createHandler({ env, fetchImpl: entry(calls) })(post({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name, arguments: args } }));
     const { result } = await res.json();
@@ -59,7 +59,7 @@ test('mcp-read: 첨부 호출은 같은 열쇠를 basket-files 첨부 길 하나
     assert.equal(rest[0].url, `${SB}/functions/v1/basket-files?action=mcp-attach`);
     assert.equal(rest[0].init.headers.Authorization, `Bearer ${DELEGATED}`);
     assert.equal(rest[0].init.headers.apikey, 'public-anon');
-    assert.deepEqual(JSON.parse(rest[0].init.body), { tool: name, arguments: args });
+    assert.deepEqual(JSON.parse(rest[0].init.body), { tool: `web2_${name}`, arguments: args }); // basket-files에는 속 이름(dbName)
   }
 });
 
@@ -80,7 +80,7 @@ test('mcp-read: 몸통 64 KB 넘으면 파일 직접 올리기만 받고(12 MB�
   const ok = await createHandler({ env, fetchImpl: entry(calls) })(post(callFile(fileArgs({ content_base64: big }))));
   assert.equal(ok.status, 200);
   assert.equal(calls.filter((c) => c.url.includes('basket-files')).length, 1);
-  const other = await createHandler({ env, fetchImpl: entry([]) })(post({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'web2_update_create', arguments: { body: 'a'.repeat(70 * 1024) } } }));
+  const other = await createHandler({ env, fetchImpl: entry([]) })(post({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'update_create', arguments: { body: 'a'.repeat(70 * 1024) } } }));
   assert.equal(other.status, 413); // 노트 두 도구(768 KB)는 tests/security/mcp-note-body-limit.test.mjs
   const list = await createHandler({ env, fetchImpl: entry([]) })(post({ jsonrpc: '2.0', id: 4, method: 'tools/list', params: { pad: 'a'.repeat(70 * 1024) } }));
   assert.equal(list.status, 413);

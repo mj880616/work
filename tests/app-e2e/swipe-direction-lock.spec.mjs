@@ -123,16 +123,16 @@ test('저장한 글 폰 412: 비스듬한 위아래 밀기도 확실한 좌우 �
   expect(page.url()).toBe(url);
 });
 
-test('파일 폰 412: 밀기가 남은 하위 탭 줄도 같은 방향 잠금 — 비스듬한 위아래 밀기는 그대로, 확실한 좌우 밀기는 옆 탭(업무 자료)', async ({ page }) => {
+test('파일 폰 412: 밀기가 남은 하위 탭 줄도 같은 방향 잠금 — 비스듬한 위아래 밀기는 그대로, 확실한 좌우 밀기는 옆 탭(드라이브)', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 860 });
-  await openHome(page, { menuLayout: null, query: '?view=files' });
-  await expect.poll(() => view(page)).toBe('files');
-  await page.evaluate(() => { const f = document.createElement('div'); f.style.height = '3000px'; document.getElementById('filesView').append(f); });
+  await openHome(page, { menuLayout: null, query: '?view=library' }); // FILETAB: [파일] 첫 탭은 [업무 자료]
+  await expect.poll(() => view(page)).toBe('library');
+  await page.evaluate(() => { const f = document.createElement('div'); f.style.height = '3000px'; document.getElementById('libraryView').append(f); });
   await finger(page, line(320, 700, 190, 640)); // 가로 130·세로 60
   await finger(page, line(300, 700, 180, 460)); // 비스듬한 위로
   await page.waitForTimeout(400);
   await settle(page);
-  expect(await view(page)).toBe('files');
+  expect(await view(page)).toBe('library');
   await finger(page, line(320, 500, 180, 500));
-  await expect.poll(() => view(page)).toBe('library');
+  await expect.poll(() => view(page)).toBe('files');
 });

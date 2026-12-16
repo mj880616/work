@@ -12,7 +12,7 @@
 //   되돌리기(undoDone)는 그 노트에서 그 줄 하나만 뺀다(읽은 판일 때만). 할 일·일정은 만들지 않는다.
 // - 저장이 끝나야 onSent가 불린다(부른 쪽이 그 제안의 상태를 바꿈). 닫으면 아무것도 쓰지 않는다. 기기 저장 없음.
 // - FORGET-업무노트(2026-11-28 사용자 결정): 같은 길을 업무 노트(family-note-send.mjs LISTS.work, 일반 노트)에도 쓴다. kind = 'family' | 'work'.
-//   [가족 노트에]·[업무 노트에](addLineHere): 고르기 창 없이 그 노트 맨 아래 한 줄. 업무 노트가 아직 없을 때만 폴더를 한 번 고른다.
+//   [가족 노트에]·[업무 노트에](addLineHere): 고르기 창 없이 그 노트 맨 위 한 줄. 업무 노트가 아직 없을 때만 폴더를 한 번 고른다.
 //   가족 쪽 확인(AI 제외 노트에만 쓰기)은 family일 때만이고, 업무 노트는 AI 설정을 바꾸지 않는다.
 // 이 파일은 잊지 말기 표를 부르지 않는다(tests/security/family-notes-isolation.test.mjs).
 import {readNoteFolders, createNoteFolder} from './note-folders-data.js';
@@ -21,10 +21,8 @@ import {createNoteDoc, saveNoteDoc} from './basket-data.js';
 import {appendToNote} from './note-append.js';
 export {appendToNote};
 import {toPlain} from './ed-text.mjs';
-import {cleanDoc} from './ed-schema.mjs';
-import {plainToDocKeep} from './ed-markdown.mjs';
 import {pastLine, putLine, takeLine} from './family-remind-model.mjs';
-import {FAMILY_FOLDER, LIST_TITLE, REMIND_CHANGED, appendDoc, appendLines, defaultFolder, dropLine, folderIdOf, listLine, listNoteIn, listSpec, newNoteTitle, nextTopOrder} from './family-note-send.mjs';
+import {FAMILY_FOLDER, LIST_TITLE, listDocOf, REMIND_CHANGED, addTopDoc, addTopLines, defaultFolder, dropLine, folderIdOf, listLine, listNoteIn, listSpec, newNoteTitle, nextTopOrder} from './family-note-send.mjs';
 export {listLine};
 
 const enc = encodeURIComponent;
@@ -61,14 +59,14 @@ export async function sendLine(rt, {line, doc = null, title = '', body, where, f
     const list = listNoteIn(lists, target?.id || null, target && !folders.some(f => f.id === target.id) ? [...folders, target] : folders, spec.kind);
     if (list) { await appendToNote(rt, list.id, {...(doc ? {doc} : {lines: [line]}), familyOnly: family}); return {noteId: list.id, folderName: target?.name || ''}; }
   }
-  const made = doc ? appendDoc(null, doc) : appendLines(null, [line]);
+  const made = doc ? addTopDoc(null, doc) : addTopLines(null, [line]);
   if (!made) throw new Error('더할 내용을 써 주세요.');
   const saved = await createNoteDoc({title: where === 'list' ? spec.title : String(title || '').trim() || newNoteTitle(body), raw_text: toPlain(made), doc: made, ...(family ? {ai_export_allowed: false} : {}),
     folder: folderRef, ...(family ? {family_list: where === 'list'} : {work_list: where === 'list'})}, rt);
   return {noteId: saved?.id || '', folderName: target?.name || ''};
 }
 
-// 창 없이 줄 모으는 노트(kind) 맨 아래에 줄 하나. 반환 {noteId, folderName, line}, 폴더 고르기를 닫으면 null(아무것도 안 씀).
+// 창 없이 줄 모으는 노트(kind) 맨 위에 줄 하나(LISTTOP). 반환 {noteId, folderName, line}, 폴더 고르기를 닫으면 null(아무것도 안 씀).
 // 실패하면 던진다(부른 쪽은 상태를 바꾸지 않음). pick(folders) → 폴더 | null(폴더 밖) | undefined(닫음): 업무 노트가 아직 없을 때 한 번만 부른다.
 export async function addLine(rt, {kind = 'family', line, body = '', pick = null}) {
   if (!line) throw new Error('더할 내용을 써 주세요.');
@@ -105,7 +103,7 @@ async function dropOne(rt, ws, noteId, line) {
     const rows = await rt.api(`/rest/v1/app_notes?id=eq.${enc(noteId)}&workspace_id=eq.${enc(ws)}&kind=eq.note&select=id,title,doc,raw_text,updated_at`, {singleFlight: false});
     const row = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
     if (!row?.updated_at) return;
-    const doc = dropLine(cleanDoc(row.doc) || plainToDocKeep(row.raw_text || ''), line);
+    const doc = dropLine(listDocOf(row), line);
     if (!doc) return;
     try {
       await saveNoteDoc(noteId, {title: String(row.title || '').trim() || LIST_TITLE, raw_text: toPlain(doc), doc, version: row.updated_at}, rt);
@@ -117,13 +115,7 @@ async function dropOne(rt, ws, noteId, line) {
 }
 
 // ── FAMILY-기억알림(시안 docs/design/mockups/family-note-remind.html): 홈 '가족 · 기억할 것' 칸과 [과거 기록으로] ──
-// 기준 노트: 가장 최근에 고친 '잊지 말기' 노트 하나(홈 [노트 열기 ›]·openListNote와 같은 노트, kind 'work'면 업무 노트). 줄과 본 기록(metadata.remind)을 함께 읽는다.
-export async function readRemindNote(rt, kind = 'family') {
-  const ws = wsOf(rt);
-  if (!ws) return null;
-  const rows = await rt.api(`/rest/v1/app_notes?workspace_id=eq.${enc(ws)}&kind=eq.note&metadata->>${listSpec(kind).listKey}=eq.true&select=id,title,doc,raw_text,updated_at,ai_export_allowed,metadata&order=updated_at.desc&limit=1`, {singleFlight: false});
-  return Array.isArray(rows) && rows[0]?.id ? rows[0] : null;
-}
+// 기준 노트 읽기(readRemindNote)는 그 칸을 그리는 family-remind.js에 있다 — 잊지 말기 첫 그림이 이 파일 사슬(노트 폴더·나무 등)을 기다리지 않게(STAB113c).
 // 줄 모으는 노트 하나를 읽고 change(doc) → {doc, ...} | null 로 고쳐 저장한다. 읽은 판(updated_at)일 때만.
 // family: AI 제외 노트에만(saveNoteDoc aiExcluded). work: 일반 노트 그대로(AI 설정을 건드리지 않음).
 // 그사이 바뀌었으면 한 번 다시 읽어 다시 한다. 반환은 change의 결과(null이면 아무것도 안 씀).
@@ -136,7 +128,7 @@ async function rewriteListNote(rt, noteId, change, kind = 'family') {
     const row = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
     if (!row?.updated_at) throw new Error('노트를 찾지 못했어요.');
     if (family && row.ai_export_allowed !== false) throw Object.assign(new Error('가족 노트가 아니에요.'), {code: 'not_family_note'});
-    const out = change(cleanDoc(row.doc) || plainToDocKeep(row.raw_text || ''));
+    const out = change(listDocOf(row));
     if (!out?.doc) return null;
     try {
       await saveNoteDoc(noteId, {title: String(row.title || '').trim() || listSpec(kind).title, raw_text: toPlain(out.doc), doc: out.doc, version: row.updated_at, aiExcluded: family}, rt);
@@ -169,7 +161,7 @@ export async function moveToPast(rt, {noteId, text, today, kind = 'family'}) {
   try {
     if (past) await appendToNote(rt, past.id, {lines: [line], familyOnly: family});
     else {
-      const made = appendLines(null, [line]);
+      const made = addTopLines(null, [line]);
       const saved = await createNoteDoc({title: spec.pastTitle, raw_text: toPlain(made), doc: made, ...(family ? {ai_export_allowed: false, family_past: true} : {work_past: true}),
         folder: folder ? {id: folder.id, name: folder.name} : undefined}, rt);
       pastId = saved?.id || '';

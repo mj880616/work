@@ -12,7 +12,8 @@ export const BROWSER_ACCEPT_HTML = "text/html,application/xhtml+xml,application/
 export const BROWSER_ACCEPT_FEED = "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5";
 
 const NAME = /^[A-Za-z][A-Za-z0-9]{1,39}$/;
-const DOC = /^https:\/\/github\.com\/mj880616\/work\/[A-Za-z0-9._\/-]{1,200}$/;
+// 이 저장소(workonplus/work)의 설명 문서 주소만.
+const DOC = /^https:\/\/github\.com\/workonplus\/work\/[A-Za-z0-9._\/-]{1,200}$/;
 // 정직한 브라우저 호환 User-Agent. 이름·주소 모양이 틀리면 던진다(시작할 때 상수로만 부른다).
 export function readerUserAgent(name: string, version: string, doc: string): string {
   if (!NAME.test(name) || !/^\d{1,3}\.\d{1,3}$/.test(version) || !DOC.test(doc)) throw new Error("reader_user_agent_shape");

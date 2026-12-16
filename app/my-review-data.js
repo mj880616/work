@@ -3,7 +3,7 @@
 // 재료는 지금 화면들이 쓰는 읽기를 그대로 부른다(journal-data.js 주간 읽기 — 일요일을 주 첫날로 넘기면 일~토 7일, 하루 기록, 홈 '오늘 사진'과 같은 사진 읽기).
 // 통화·텔레그램·가족 기록·원장은 읽지 않는다(설계 8절 결정 6·7). 잠근 하루 기록은 글을 옮기지 않고, 잠근 사진은 세지 않는다.
 import {readNoteFolders, createNoteFolder} from './note-folders-data.js';
-import {readWeekEvents, readWeekMeetings, readOrgUpdates, readProjectUpdates, readWorkBetween, workLines, meetingName, firstLine} from './journal-data.js';
+import {readWeekEvents, readWeekMeetings, readOrgUpdates, readProjectUpdates, meetingName, firstLine} from './journal-data.js';
 import {readDiaryMonth, diaryText} from './diary-data.js';
 import {toPlain} from './ed-text.mjs';
 import {NOTE_TEXT_MAX} from './note-doc.mjs';
@@ -51,12 +51,12 @@ async function readWeekForget(week, rt) {
 // 한 주 재료(짧은 칸만). 읽기 하나가 실패해도 나머지로 만든다.
 export async function readWeekMaterials(week, rt = window.KPTURuntime, {today = seoulDateKey(new Date())} = {}) {
   const start = week.from;
-  const [events, meetings, orgs, projects, work, diary, forget, photos] = await Promise.all([
+  // DAY-합치기(#4287): 옛 '오늘 한 일'(업무일지 줄)은 이제 그날 하루 기록 글의 줄이라 따로 읽지 않는다(하루 기록 줄로 들어감).
+  const [events, meetings, orgs, projects, diary, forget, photos] = await Promise.all([
     quiet(() => readWeekEvents(start, rt), []),
     quiet(() => readWeekMeetings(start, rt), []),
     quiet(() => readOrgUpdates(start, rt), []),
     quiet(() => readProjectUpdates(start, rt), []),
-    quiet(() => readWorkBetween(week.from, week.to, rt), []),
     quiet(() => readWeekDiary(week, rt), []),
     quiet(() => readWeekForget(week, rt), 0),
     quiet(() => readWeekPhotos(week, rt, today), {}),
@@ -66,7 +66,6 @@ export async function readWeekMaterials(week, rt = window.KPTURuntime, {today = 
     meetings:meetings.map(m => ({id:m.id, name:meetingName(m), at:m.meeting_at})),
     orgs:orgs.map(o => ({id:o.id, org:o.organization?.name || '', at:o.occurred_at, text:firstLine(o.raw_text)})),
     projects:projects.map(p => ({id:p.id, project:p.project?.name || '', day:p.effective_on, text:firstLine(p.summary)})),
-    work:work.map(w => ({day:w.journal_day, lines:workLines(w)})),
     diary, forget, photos,
   };
 }

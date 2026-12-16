@@ -67,7 +67,7 @@ test('workonplus.com에서 삭제 안내·처리방침 주소가 Pages의 about/
       globalThis.fetch = async input => { calls.push(input); return new Response('ok'); };
       const response = await router.fetch(new Request(`https://workonplus.com${path}`));
       assert.equal(response.status, 200, path);
-      assert.equal(calls[0].url, `https://mj880616.github.io${path}`, path);
+      assert.equal(calls[0].url, `https://workonplus.github.io${path}`, path);
     }
   } finally {
     globalThis.fetch = originalFetch;

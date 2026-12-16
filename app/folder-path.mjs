@@ -9,14 +9,15 @@ export function folderTrail(folders, id, limit = 200) {
   for (let f = list.find(x => x.id === id); f && !seen.has(f.id) && out.length < limit; f = f.parent_id ? list.find(x => x.id === f.parent_id) : null) { seen.add(f.id); out.unshift(f); }
   return out;
 }
+// linkAll: 끝 칸도 지금 자리 표시(fp-here) 없이 누르는 링크로(지금 폴더를 다른 곳이 이미 알릴 때 — 넓은 탐색기 위치 줄).
 // 위치 줄 안쪽 HTML. rootLabel: 맨 앞 칸 이름('자료실'·'노트'), 누르면 attr="" (맨 위). trail: folderTrail 결과.
-export function folderPathHtml({rootLabel, trail, attr, esc}) {
+export function folderPathHtml({rootLabel, trail, attr, esc, linkAll = false}) {
   const step = (id, name) => `<button type="button" class="fp-step" ${attr}="${esc(id)}">${esc(name)}</button>`;
   const sep = '<span class="fp-sep" aria-hidden="true">›</span>';
   const all = [{id: '', name: rootLabel}, ...(trail || []).map(f => ({id: f.id, name: f.name}))];
   const {head, hidden, tail} = collapseSteps(all);
   const last = all.length - 1;
-  const one = (s, i) => (i === last && i > 0 ? `<span class="fp-here" aria-current="location">${esc(s.name)}</span>` : step(s.id, s.name));
+  const one = (s, i) => (i === last && i > 0 && !linkAll ? `<span class="fp-here" aria-current="location">${esc(s.name)}</span>` : step(s.id, s.name));
   // 짧으면 예전과 같은 글자 그대로(가운데 줄이기 없음).
   const shown = hidden.length ? [...head.map((s, i) => one(s, i)), moreStepHtml(hidden, {cls: 'fp-step', attr, esc, sep: ''}), ...tail.map((s, k) => one(s, last - tail.length + 1 + k))] : all.map(one);
   return shown.join(sep);

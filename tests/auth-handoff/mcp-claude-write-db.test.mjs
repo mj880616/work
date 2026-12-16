@@ -945,6 +945,94 @@ test('mcp claude write db: plan, dry-run, apply, allow table, write switch, scop
    await pool.query('alter table public.app_notes drop constraint app_notes_raw_text_check');
   });
 
+  // ---- WORKNOTE PR-5 폴더 id(20261214150000_mcp_note_folder_id, 요청 #4393, 설계 docs/design/work-notes-library.md 사실 8·7절 PR-5) ----
+  // 지키는 것: folder에 이 작업공간 폴더 id를 주면 정확히 그 폴더(이름 겹침이어도 성공, 업무 메모 거울 work_root도), 남의 폴더 id는 NOT_FOUND·자료 그대로,
+  // 잠긴 폴더 id는 LOCKED, 이름 겹침+이름은 여전히 AMBIGUOUS, 노트 한 건 읽기에 folder_id, 되돌린 뒤 카탈로그 같음.
+  await t.test('WN-5 folder id: plan, dry-run, apply, move by id, twin names by id, other workspace id refused, locked id refused, ambiguous name still refused, rollback',async()=>{
+   const xStem='20261212130000_mcp_claude_open_all',fStem='20261214150000_mcp_note_folder_id',fVersion='20261214150000';
+   const [mRollback,gRollback,xRollback,fMig]=await Promise.all([read('docs/20261210150000_mcp_note_body_100k.rollback.sql'),read('docs/20261210180000_mcp_record_get_attachments.rollback.sql'),read('docs/'+xStem+'.rollback.sql'),read('supabase/migrations/'+fStem+'.sql')]);
+   const [fPre,fPost,fSnap,fRollback,fSummary]=await Promise.all(['precheck.sql','postcheck.sql','snapshot.sql','rollback.sql','summary.md'].map(k=>read('docs/'+fStem+'.'+k)));
+   const fRun=(mode,id)=>runMigrationPlan(prepareMigration({mode,version:fVersion,runId:id,root}),query,{saveSnapshot:async()=>{}});
+   for(const sql of [fPre,fPost,fSnap])assert.equal(checkSQL(sql).baselineNull,false);
+   for(const mode of ['apply','dry-run']){const plan=prepareMigration({mode,version:fVersion,runId:'1',root});assert.equal(plan.rules,'expanded',JSON.stringify(plan.reason||''));assert.equal(plan.functions.length,1);}
+   assert.equal(fSummary.trim().split('\n').length,3);
+   const fCode=fMig.replace(/--.*$/gm,'');
+   for(const g of [...fCode.matchAll(/^grant [^;]*;/gim)].map(m=>m[0].replace(/\s+/g,' ')))assert.match(g,/ to authenticated;$/,g);
+   assert.doesNotMatch(fCode,/\bto (anon|public|service_role)\b|create policy|drop policy|disable row level|alter role|security definer|rtw_|storage\.|app_collab_|app_tg_/i);
+   assert.equal([...fCode.matchAll(/create or replace function/g)].length,1);
+   // 앞 판 넷을 다시 적용해 둔다(앞 시험들이 되돌렸으므로 — 운영 순서와 같게).
+   await pool.query(`alter table public.app_notes add constraint app_notes_raw_text_check check (case kind when 'note' then length(raw_text) <= 100000 when 'work' then true else length(raw_text) <= 20000 end) not valid`);
+   for(const [v,id] of [['20261128120000','9960'],['20261210150000','9961'],['20261210180000','9962'],['20261212130000','9963']]){const ap=await runMigrationPlan(prepareMigration({mode:'apply',version:v,runId:id,root}),query,{saveSnapshot:async()=>{}});assert.equal(ap.ok,true,v+' '+ap.summary);}
+   // 업무 메모 거울(운영 모양의 칸 둘) + 남의 작업공간 폴더.
+   const F_ROOT='32000000-0000-4000-8000-000000000021',F_MIRROR='32000000-0000-4000-8000-000000000022',F_OTHER='32000000-0000-4000-8000-000000000023';
+   await pool.query(`alter table public.app_note_folders add column record_role text, add column record_ref uuid;
+     insert into public.app_note_folders(id,workspace_id,parent_id,name,sort_order,record_role,record_ref) values
+      ('${F_ROOT}','${WS_A}',null,'업무 메모',9,'work_root',null),('${F_MIRROR}','${WS_A}','${F_ROOT}','가상 폴더',1,'work','${F_OPEN}'),
+      ('${F_OTHER}','${WS_B}',null,'남의 폴더',1,null,null);`);
+   await age();
+   // 적용 전: id는 이름으로만 보여 NOT_FOUND.
+   await refuse(w(delegated(),'web2_note_create',{title:'id 전',folder:F_TWIN2}),'NOT_FOUND');
+   await age();
+   const fBefore=(await pool.query(fSnap)).rows,fBeforeCheck=await readOnly(fPre);
+   assert.deepEqual(fBeforeCheck.filter(r=>r.value==='아니오').map(r=>r.item),[]);
+   {const dr=await fRun('dry-run','9964');assert.equal(dr.ok,true,dr.summary);}
+   assert.deepEqual((await pool.query(fSnap)).rows,fBefore);
+   const ap=await fRun('apply','9965');assert.equal(ap.ok,true,ap.summary);
+   const fAfter=await readOnly(fPost);
+   assert.deepEqual(fAfter.filter(r=>r.value==='아니오').map(r=>r.item),[]);
+   assert.equal(fAfter.find(r=>r.item==='write function grants').value,fBeforeCheck.find(r=>r.item==='write function grants').value);
+   assert.equal((await fRun('apply','9966')).ok,false);
+
+   // 만들기: 이름 겹침 폴더도 id면 정확히 그 폴더(대문자 id도), 거울 맨 위·거울 폴더 id도 받는다.
+   const c1=(await w(delegated(),'web2_note_create',{title:'id로 만든 노트',body:'가상 본문',folder:F_TWIN2})).result;
+   assert.deepEqual((await note(c1.id)).metadata,{markdown:true,folder_id:F_TWIN2,folder:'겹친 이름'});
+   const c2=(await w(delegated(),'web2_note_create',{title:'거울 맨 위',folder:F_ROOT.toUpperCase()})).result;
+   assert.deepEqual([(await note(c2.id)).metadata.folder_id,(await note(c2.id)).metadata.folder],[F_ROOT,'업무 메모']);
+   await age();
+   // 이름 겹침+이름은 여전히 AMBIGUOUS(거울 '가상 폴더'와 옛 '가상 폴더'도 겹침), 남의 폴더 id·없는 id는 NOT_FOUND, 잠긴 폴더 id는 LOCKED.
+   await refuse(w(delegated(),'web2_note_create',{title:'x',folder:'겹친 이름'}),'AMBIGUOUS');
+   await refuse(w(delegated(),'web2_note_create',{title:'x',folder:'가상 폴더'}),'AMBIGUOUS');
+   await refuse(w(delegated(),'web2_note_create',{title:'x',folder:F_OTHER}),'NOT_FOUND');
+   await refuse(w(delegated(),'web2_note_create',{title:'x',folder:'32000000-0000-4000-8000-0000000000ff'}),'NOT_FOUND');
+   await refuse(w(delegated(),'web2_note_create',{title:'x',folder:F_LOCK}),'LOCKED');
+   await age();
+   assert.equal((await pool.query(`select count(*)::int n from public.app_notes where metadata->>'folder_id'='${F_OTHER}'`)).rows[0].n,0); // 남의 폴더에 들어간 노트 없음
+
+   // 고치기(옮기기): 읽기에 folder_id가 나오고, id로 거울 폴더에 옮긴다. 남의 폴더 id는 NOT_FOUND·노트 그대로, 잠긴 폴더 id는 LOCKED.
+   const g1=(await w(delegated(),'web2_record_get',{kind:'note',id:c1.id})).records[0];
+   assert.deepEqual([g1.folder,g1.folder_id],['겹친 이름',F_TWIN2]);
+   assert.equal((await w(delegated(),'web2_record_get',{kind:'note',id:NOTE})).records[0].folder_id,null);
+   await refuse(w(delegated(),'web2_note_edit',{note_id:c1.id,base_version:g1.version,folder:F_OTHER}),'NOT_FOUND');
+   await refuse(w(delegated(),'web2_note_edit',{note_id:c1.id,base_version:g1.version,folder:F_LOCK}),'LOCKED');
+   await refuse(w(delegated(),'web2_note_edit',{note_id:c1.id,base_version:g1.version,folder:'가상 폴더'}),'AMBIGUOUS');
+   assert.equal((await note(c1.id)).metadata.folder_id,F_TWIN2);
+   await age();
+   const e1=(await w(delegated(),'web2_note_edit',{note_id:c1.id,base_version:g1.version,folder:F_MIRROR})).result;
+   assert.equal(e1.action,'edit');
+   assert.deepEqual((await note(c1.id)).metadata,{markdown:true,folder_id:F_MIRROR,folder:'가상 폴더'});
+   assert.equal((await note(c1.id)).raw_text,'가상 본문');
+   // 남의 작업공간 사람은 내 폴더 id로도 못 쓴다(허용 표 밖 NOT_ALLOWED), 남의 노트를 id로 옮기기도 NOT_FOUND.
+   await refuse(w(delegated(STRANGER),'web2_note_create',{title:'x',folder:F_OPEN}),'NOT_ALLOWED');
+   await refuse(w(delegated(),'web2_note_edit',{note_id:NOTE_B,base_version:'2000-01-01T00:00:00Z',folder:F_OPEN}),'NOT_FOUND');
+   // 되돌리기(화면): 옛 폴더로 돌아간다.
+   await undo(normal(),(await logRows()).filter(r=>r.tool==='web2_note_edit'&&r.target_id===c1.id).at(-1).id);
+   assert.equal((await note(c1.id)).metadata.folder_id,F_TWIN2);
+   await age();
+
+   // 되돌리기: 카탈로그가 적용 전과 같고, id는 다시 이름으로만 보인다. 만든 노트는 자료로 남는다.
+   await pool.query(fRollback);
+   assert.deepEqual((await pool.query(fSnap)).rows,fBefore);
+   assert.deepEqual(await readOnly(fPre),fBeforeCheck);
+   await refuse(w(delegated(),'web2_note_create',{title:'id 뒤',folder:F_TWIN2}),'NOT_FOUND');
+   assert.ok(await note(c2.id));
+   await age();
+   // 지우면 아래 폴더를 위로 올리는 트리거가 있어 한 줄씩(아래 거울 먼저).
+   for(const id of [F_MIRROR,F_ROOT,F_OTHER])await pool.query('delete from public.app_note_folders where id=$1',[id]);
+   await pool.query('alter table public.app_note_folders drop column record_role, drop column record_ref');
+   await pool.query(xRollback);await pool.query(gRollback);await pool.query(mRollback);await pool.query(await read('docs/20261128120000_mcp_claude_attach.rollback.sql'));
+   await pool.query('alter table public.app_notes drop constraint app_notes_raw_text_check');
+  });
+
   await t.test('L1 widening (SQL Editor file): delegated tokens reach app_mcp_write and app_mcp_write_tools, never the undo function; rollback returns to 17',async()=>{
    const [pre]=(await pool.query(guardPre)).rows;
    for(const [k,v] of Object.entries(pre))if(k.startsWith('ok_'))assert.equal(v,true,k);

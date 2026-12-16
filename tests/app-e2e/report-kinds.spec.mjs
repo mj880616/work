@@ -240,10 +240,13 @@ for(const width of [390,1280])test(`${width}: 상세 창 - 정리함 담기·안
   // [수정]: 차수 줄은 회의 칸이라 있고, 원문이 비어도 저장된다.
   await mrdMenu(page,'edit');
   await expect(modal.locator('#mrdEditRound')).toHaveValue('3');await expect(modal.locator('#mrdEditTranscript')).toHaveValue('');
-  await fillRecordText(modal.locator('#mrdEditNotes'),'합성 특이사항');
+  // MTGFULL111: [회의] 칸에는 회의록 전문(notes) 칸이 없고, 저장 요청에도 그 열이 실리지 않아 서버 값이 그대로 남는다.
+  await expect(modal.locator('#mrdEditNotesRow')).toBeHidden();
   await modal.locator('#mrdSaveEdit').click();
-  await expect.poll(()=>s.meetingWrites.at(-1)?.notes).toBe('합성 특이사항');
+  await expect.poll(()=>s.meetingWrites.length).toBeGreaterThan(0);
   expect(s.meetingWrites.at(-1)).toMatchObject({transcript_text:'',round_no:3});
+  expect(s.meetingWrites.at(-1)).not.toHaveProperty('notes');
+  expect(s.meetingWrites.at(-1)).not.toHaveProperty('notes_doc');
   await expect(modal.locator('#mrdEditor')).toBeHidden();await expect(modal.locator('#mrdResultSection')).toBeHidden();
   expect(errors).toEqual([]);
 });

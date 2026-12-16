@@ -16,6 +16,7 @@ export const MENU_WORDS = Object.freeze({
   newFolder: '새 폴더', // 새 하위 폴더·안에 새 폴더·맨 위에 새 폴더 아님 — 자리는 누른 곳이 정한다(라-6)
   moveToFolder: '폴더로 옮기기…', // 옮기기·옮기기…·폴더로 옮기기 ›·폴더로 아님 — 늘 '옮길 곳' 창 하나(라-7)
   color: '색 선택…',
+  nameSort: '이름 순으로 정리', // 그 폴더 바로 안의 하위 폴더·파일·노트를 이름 순(숫자는 크기대로)으로 다시 늘어놓고 저장(FOLDSORT112·FOLDSORT2)
   toNote: '노트로', // 노트로 만들기·노트로 보내기·노트로 옮기기 아님(라-8)
   toDay: '하루 기록으로', // 하루 기록으로 보내기·하루 기록에 넣기 아님(라-8)
   link: '연결하기', // 기록을 다른 기록에 이어 붙임(라-9)
@@ -29,7 +30,8 @@ export const MENU_WORDS = Object.freeze({
 });
 
 // 조직 관리 화면 ⋯ 항목과 '목록 구분'(내 조직 목록을 칸으로 나누는 것, 값은 org_order 그대로) 글자 한 곳(ORGM1, 2026-12-09 사용자 결정 — 요청 3940번).
-// 차례·구분선: [새 담당조직 · 목록 구분 만들기] ─ [쟁의 단계 관리 · 첨부 파일 저장 폴더… · '연락 없는 조직' 기준] ─ [여러 개 선택 · 휴지통]
+// 차례·구분선: [새 담당조직 · 목록 구분 만들기] ─ [설정…] ─ [여러 개 선택 · 휴지통]
+// MNU2(요청 3791번 ⑤): 설정성 세 줄(쟁의 단계 관리 · 첨부 파일 저장 폴더… · '연락 없는 조직' 기준)은 [설정…] 하위 창(공용 고르기 창) 하나에 모았다.
 // (그리는 곳 suborganizations.js screenMenuHtml). 부서·노조 묶음 만들기·'내 묶음' 칸은 화면에서 내렸다(서버 app_collab_*는 그대로).
 // '새 담당조직'·'쟁의 단계 관리'·''연락 없는 조직' 기준'은 노조 색 낱말이라 부르는 곳(suborganizations.js)에 word('…') 글자 그대로 둔다
 // (기록+ 금지어 검사 scripts/check-girok-words.mjs는 word() 안의 글자만 통과시키고, 사람마다 고친 이름도 그릴 때 읽어야 한다).
@@ -39,6 +41,7 @@ export const ORG_MENU_WORDS = Object.freeze({
   ungroupSection: '목록 구분 풀기',
   section: '목록 구분', // 목록 머리·알림·창 칸 이름에 쓰는 이름(옛 '묶음')
   filesFolderTitle: '첨부 파일 저장 폴더', // 창 제목(하위 창을 여는 메뉴 줄은 끝에 '…' — 아래 ORG_FILES_FOLDER_ITEM)
+  settings: '설정', // 창 제목(메뉴 줄은 끝에 '…' — 아래 ORG_SETTINGS_ITEM)
   pick: '여러 개 선택', // 고른 뒤 고르기 막대에서 [삭제](옛 '여러 개 선택해 삭제')
   trash: '휴지통',
 });
@@ -76,3 +79,4 @@ export function menuRuleIssues(items, {group = null, single = false} = {}) {
 
 // ORGM1: 조직 관리 ⋯ [첨부 파일 저장 폴더…](하위 창을 여는 줄이라 MN4 '…').
 export const ORG_FILES_FOLDER_ITEM = subLabel(ORG_MENU_WORDS.filesFolderTitle);
+export const ORG_SETTINGS_ITEM = subLabel(ORG_MENU_WORDS.settings);

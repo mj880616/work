@@ -23,7 +23,9 @@ const lookalikes = [
   'https://nojoplus.com',
   'https://www.nojoplus.com',
   'https://workonplus.com',
-  'https://www.workonplus.com'
+  'https://www.workonplus.com',
+  // ORGMOVE1: 단체 이전 뒤 Pages 주소도 옛 Web1 함수에는 넣지 않는다(위와 같은 이유).
+  'https://workonplus.github.io'
 ];
 
 function handlerFor(name) {

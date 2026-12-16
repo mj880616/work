@@ -201,7 +201,8 @@ public class SourceRulesTests
             if (name != "UpdateService.cs") Assert.DoesNotContain("SimpleWebSource", text);
         }
         var service = File.ReadAllText(Path.Combine(Root(), "src", "BasketDrop", "UpdateService.cs"));
-        Assert.Contains("UpdatePolicy.ReleaseBase(tag)", service);
+        Assert.Contains("UpdatePolicy.ReleaseBase(tag, owner)", service);
+        Assert.Contains("listFetcher.GetReleaseListAsync(", service);
         Assert.Contains("new TrustedDownloader(", service);
         Assert.Contains("AllowVersionDowngrade = false", service);
     }

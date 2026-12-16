@@ -38,7 +38,7 @@ test('② 업데이트 줄(내용 버튼 open.label)·업데이트 제목 함수
 
 test('② 잊지 말기·후보 줄이 쓰는 모든 글 길은 plainText를 거친다(할 일 창 미리 채움 제목 포함)', () => {
   const forget = read('app/forget-list.js'), inbox = read('app/inbox-todos.js');
-  assert.match(forget, /import \{[^}]*\bplainText\b[^}]*\} from '\.\/notice-box\.mjs'/);
+  // FORGETWORK(2026-12-14): 잊지 말기 목록에는 후보 줄(c.summary)이 없다 — 아래 검사는 남은 후보 길(inbox-todos.js)에 그대로 걸린다.
   assert.match(inbox, /import \{plainText\} from '\.\/notice-box\.mjs'/);
   // 새 마크다운 해석기를 따로 만들지 않고 이미 있는 telegramInline 하나를 쓴다.
   assert.match(read('app/notice-box.mjs'), /import \{telegramInline\} from '\.\/md-telegram\.mjs'/);

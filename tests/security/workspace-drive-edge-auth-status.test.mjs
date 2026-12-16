@@ -127,9 +127,9 @@ test('workspace-drive: the download link without a token keeps 400 and CORS pref
   const h = harness();
   const dl = await send(h, { method: 'GET', action: 'download' });
   assert.equal(dl.status, 400);
-  const pre = await h.handler(new Request('https://sb.example/functions/v1/workspace-drive', { method: 'OPTIONS', headers: { Origin: 'https://mj880616.github.io' } }));
+  const pre = await h.handler(new Request('https://sb.example/functions/v1/workspace-drive', { method: 'OPTIONS', headers: { Origin: 'https://workonplus.github.io' } }));
   assert.equal(pre.status, 200);
-  assert.equal(pre.headers.get('Access-Control-Allow-Origin'), 'https://mj880616.github.io');
+  assert.equal(pre.headers.get('Access-Control-Allow-Origin'), 'https://workonplus.github.io');
   const foreign = await h.handler(new Request('https://sb.example/functions/v1/workspace-drive', { method: 'OPTIONS', headers: { Origin: 'https://bokdoong.com.evil.example' } }));
   assert.equal(foreign.status, 200);
   assert.equal(foreign.headers.get('Access-Control-Allow-Origin'), null);
