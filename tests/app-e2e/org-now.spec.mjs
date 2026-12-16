@@ -47,6 +47,22 @@ for(const width of [412,1280]){
     expect(errors).toEqual([]);
   });
 
+  test(`${width}: 기간 글은 날짜 칸을 넘치지 않고, 한 목록 안 글 시작선은 같다(FIX4542)`,async({page})=>{
+    const parts={v:1,state:{text:'합성 가 지부는 투표를 기다림.',ev:[0]},next:[{day:'2026-12-21',text:'합성 투표 진행',ev:[0]},{day:'2026-12-22',text:'합성 투표 진행',ev:[0]},{day:'2026-12-28',text:'합성 결과 알림 아주 긴 글이 이어져 줄이 꺾이는지 보는 합성 문장',ev:[0]}],promises:[]};
+    const st=makeState({parts});const {errors}=await fixture(page,width,st);
+    await openOrg(page);
+    await nowBox(page).locator('[data-now-more] summary').click();
+    const rows=nowBox(page).locator('[data-now-next] li');
+    await expect(rows).toHaveCount(2);
+    const box=await rows.evaluateAll(lis=>lis.map(li=>{const d=li.querySelector('.wd-now-d'),t=d.nextElementSibling;const dr=d.getBoundingClientRect(),tr=t.getBoundingClientRect();return {dRight:dr.right,tLeft:tr.left,sw:d.scrollWidth,cw:d.clientWidth}}));
+    for(const b of box){
+      expect(b.sw).toBeLessThanOrEqual(b.cw);          // 날짜 글이 칸 안에 다 들어감
+      expect(b.dRight).toBeLessThanOrEqual(b.tLeft);   // 날짜 칸 오른쪽 끝 ≤ 일정 글 왼쪽 시작
+    }
+    expect(Math.abs(box[0].tLeft-box[1].tLeft)).toBeLessThan(1);   // 글 시작선 같음
+    expect(errors).toEqual([]);
+  });
+
   test(`${width}: 펼침은 키보드·터치로 열리고 다음 일정·약속 줄이 나온다(지난 일정은 흐리게, 원장 약속은 '원장')`,async({page})=>{
     const st=makeState();const {errors}=await fixture(page,width,st);
     await openOrg(page);
