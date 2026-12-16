@@ -608,4 +608,10 @@
 .ed-doc .ed-quote.ed-quote-jump:hover{background:var(--kptu-primary-soft)}
 .ed-doc .ed-quote.ed-quote-jump:focus-visible{outline:2px solid var(--kptu-primary);outline-offset:.15em}
 .ed-doc .ed-quote-meta{display:block;margin-top:.15em;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
-@media (prefers-reduced-motion:reduce){.ed-qsrc.is-flash{animation:none;background:var(--ds-project-yellow-soft)}}
+/* QUOTEJUMP PR2: 원래 글로 왔을 때만 그 글 뒤에 붙는 작은 '↩ 인용' 단추(누르거나 뒤로 가기 = 인용 칸으로), 돌아온 인용 칸 깜박임. */
+.ed-qback{display:inline-block;vertical-align:baseline;margin-left:.25em;padding:0 .5em;border:0;border-radius:var(--ds-chip-radius);background:var(--kptu-primary-soft);color:var(--kptu-primary-ink);font:inherit;font-size:var(--ds-text-meta);line-height:1.7;white-space:nowrap;cursor:pointer;user-select:none;-webkit-user-select:none}
+.ed-qback:hover{text-decoration:underline}
+.ed-qback:focus-visible{outline:2px solid var(--kptu-primary);outline-offset:.1em}
+@media (pointer:coarse){.ed-qback{line-height:2.2;padding:0 .75em}}
+.ed-doc .ed-quote.is-flash{animation:ed-qsrc-flash 2.6s ease-in-out 1}
+@media (prefers-reduced-motion:reduce){.ed-qsrc.is-flash,.ed-doc .ed-quote.is-flash{animation:none;background:var(--ds-project-yellow-soft)}}
