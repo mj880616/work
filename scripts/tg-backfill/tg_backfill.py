@@ -14,7 +14,12 @@
   - 이미 있는 메시지 파일·첨부는 건드리지 않는다(방 + 메시지 번호가 같은 파일이 있으면 건너뜀 = 중복 방지).
   - 방마다 '어디까지 거슬러 읽었는지'(가장 오래 읽은 메시지 번호)를 상태 파일에 적는다. 멈췄다 다시 돌리면 거기서 이어 한다.
   - 텔레그램이 기다리라고 하면(FLOOD_WAIT) 그만큼 기다렸다가 같은 자리에서 다시 한다. 몇 번·몇 초 기다렸는지 센다.
-  - 방 폴더는 수집기가 이미 만든 폴더(이름이 '<방 번호>_'로 시작)를 찾아 쓴다. 없으면 멈춘다(설정의 folder로 직접 지정 가능).
+  - 방 폴더는 수집기가 이미 만든 폴더(이름이 '<방 번호>_'로 시작)를 찾아 쓴다. 없으면 그 방은 건너뛴다(설정의 folder로 직접 지정 가능).
+  - (TGBACK ②) 시작할 때 대화 목록을 한 번 읽어 방 찾기 캐시를 채운다(새 로그인 세션은 단체방·채널을 번호만으로 못 찾음).
+    그래도 못 찾는 방은 건너뛰고 순번으로만 적는다.
+  - (TGBACK ②) 방 여러 곳 × 해 여러 개: 설정 from~to를 해마다 나눠 최근 해부터 돈다. 해마다 상태·결과 한 줄(로그 파일)을 남긴다.
+  - (TGBACK ②) 시간 창(기본 한국 0~6시) 밖이면 시작하지 않고, 도는 중에 창이 닫히면 상태를 저장하고 멈춘다(다음에 이어 함).
+  - 드라이브 폴더(수집 원문 폴더)에만 쓴다. 앱·서버로는 아무것도 보내지 않는다(사용자 결정 12/16). 원장 후보 생성에도 넣지 않는다.
   - 결과 기록(측정 파일)에는 개수·용량·시간만 적는다. 방 이름·방 번호·글·사람은 적지 않는다(방은 설정 순번으로만).
   - 방 이름·계정·폴더 경로·api 값은 저장소에 쓰지 않는다. 설정 파일은 사용자 PC에만 둔다(*.local.json은 git이 무시).
 
@@ -22,9 +27,11 @@
   python tg_backfill.py --config backfill.local.json --measure   # 쓰지 않고 세기만(메시지 수·문서 수·문서 용량·시간)
   python tg_backfill.py --config backfill.local.json             # 실제로 저장
   python tg_backfill.py --config backfill.local.json --status    # 상태 파일만 보기(숫자)
+  python tg_backfill.py --config backfill.local.json --ignore-window   # 이번 한 번만 시간 창 무시
 
-  텔레그램 앱 값(api_id·api_hash)은 환경 변수 TG_API_ID·TG_API_HASH로만 받는다(파일·명령 인자에 쓰지 않음).
-  필요한 라이브러리: pip install telethon  (선택: pip install cryptg — 첨부 받기가 빨라짐)
+  텔레그램 앱 값(api_id·api_hash)은 환경 변수 TG_API_ID·TG_API_HASH 또는 Windows 자격 증명(설정 credential, keyring)으로만 받는다
+  (파일·명령 인자에 쓰지 않음).
+  필요한 라이브러리: pip install telethon  (선택: pip install cryptg — 첨부 받기가 빨라짐, pip install keyring — 자격 증명 읽기)
 """
 from __future__ import annotations
 
@@ -162,9 +169,48 @@ def plan_attachment(m: dict, doc_ext=DOC_EXT, max_bytes: int = MAX_FILE_BYTES) -
     return None
 
 
-def room_state_key(room_index: int, day_from: str, day_to: str) -> str:
-    """상태 열쇠: 설정 순번 + 구간. 구간을 바꾸면 새로 시작한다(옛 구간 기록은 남김)."""
-    return f"{room_index}:{day_from}:{day_to}"
+def room_state_key(room_id: int, day_from: str, day_to: str) -> str:
+    """상태 열쇠: 방 번호 + 구간(한 해). 설정의 방 순서를 바꿔도 이어 한다. 상태 파일은 사용자 PC에만 있다(*.local.json)."""
+    return f"{room_id}:{day_from}:{day_to}"
+
+
+def year_segments(day_from: str, day_to: str) -> list[tuple[str, str]]:
+    """구간 [from, to]를 해마다 나눈다(최근 해부터 옛 해로). 해마다 따로 상태·결과 한 줄을 남겨, 끊겨도 해 단위로 이어 한다."""
+    a, b = parse_day(day_from), parse_day(day_to)
+    if a > b:
+        raise ValueError("시작 날짜가 끝 날짜보다 늦다")
+    out = []
+    for y in range(b.year, a.year - 1, -1):
+        f = max(a, date(y, 1, 1))
+        t = min(b, date(y, 12, 31))
+        out.append((f.isoformat(), t.isoformat()))
+    return out
+
+
+DEFAULT_WINDOW = (0, 6)   # 한국 시각 0시 ≤ 지금 < 6시에만 돈다(수집기 7~23시 매시와 겹치지 않게). 설정 window로 바꾸거나 null로 끈다.
+
+
+def parse_window(value=DEFAULT_WINDOW):
+    """설정 window → (시작 시, 끝 시) 또는 None(시간 제한 없음). {"start":0,"end":6} 또는 [0,6]. 끝 시는 포함하지 않는다. 시작 > 끝이면 자정을 넘는 창(예: 22~6)."""
+    if value is None or value is False:
+        return None
+    if isinstance(value, dict):
+        value = (value.get("start"), value.get("end"))
+    if not isinstance(value, (list, tuple)) or len(value) != 2:
+        raise ValueError("window는 {\"start\": 시, \"end\": 시} 또는 null")
+    a, b = value
+    if not all(isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= 24 for x in (a, b)) or a == b:
+        raise ValueError("window 시각은 0~24 숫자, 시작과 끝이 달라야 함")
+    return (a, b)
+
+
+def in_window(now: datetime, window) -> bool:
+    """지금(어느 시간대든) 한국 시각이 시간 창 안인가. window None이면 늘 참."""
+    if window is None:
+        return True
+    a, b = window
+    h = now.astimezone(KST).hour
+    return a <= h < b if a < b else (h >= a or h < b)
 
 
 def next_offset(state: dict | None) -> int:
@@ -196,7 +242,8 @@ def add_stats(total: dict, part: dict) -> dict:
 
 
 def load_config(text: str) -> dict:
-    """설정 검사. rooms: [{id(방 번호, 숫자), from, to, folder?}] 1~20개. 그 밖의 칸은 out_root·state_path·session·month_tz·max_file_mb·pause."""
+    """설정 검사. rooms: [{id(방 번호, 숫자), from, to, folder?}] 1~20개(from~to가 여러 해면 해마다 나눠 돈다).
+    그 밖의 칸은 out_root·state_path·session·month_tz·max_file_mb·pause·window(기본 0~6시, null이면 시간 제한 없음)."""
     cfg = json.loads(text)
     if not isinstance(cfg, dict):
         raise ValueError("설정은 객체")
@@ -213,6 +260,7 @@ def load_config(text: str) -> dict:
         raise ValueError("out_root(원문 폴더 경로)가 필요")
     if cfg.get("month_tz", "kst") not in ("kst", "utc"):
         raise ValueError("month_tz는 kst 또는 utc")
+    cfg["window"] = parse_window(cfg["window"]) if "window" in cfg else DEFAULT_WINDOW
     return cfg
 
 
@@ -267,17 +315,16 @@ def normalize_message(msg) -> dict:  # pragma: no cover - Telethon 객체가 필
 
 # ── 디스크 ────────────────────────────────────────────────────────────────────────────────
 
-def find_room_folder(out_root: str, room: dict) -> str:
+def find_room_folder(out_root: str, room: dict) -> str | None:
+    """방 폴더(수집기가 만든 '<방 번호>_…' 폴더 또는 설정 folder). 하나로 찾지 못하면 None(그 방은 건너뜀)."""
     if room.get("folder"):
         p = os.path.join(out_root, room["folder"])
-        if not os.path.isdir(p):
-            raise SystemExit("설정의 folder가 원문 폴더 안에 없습니다(방 순번만 확인하세요).")
-        return p
+        return p if os.path.isdir(p) else None
+    if not os.path.isdir(out_root):
+        return None
     prefix = f"{room['id']}_"
     hits = [n for n in os.listdir(out_root) if n.startswith(prefix) and os.path.isdir(os.path.join(out_root, n))]
-    if len(hits) != 1:
-        raise SystemExit("방 폴더를 하나로 찾지 못했습니다(없거나 둘 이상). 설정에 folder를 직접 적어 주세요.")
-    return os.path.join(out_root, hits[0])
+    return os.path.join(out_root, hits[0]) if len(hits) == 1 else None
 
 
 def write_json_new(path: str, obj: dict) -> int:
@@ -321,55 +368,115 @@ def save_state(path: str, st: dict) -> None:
 
 
 # ── 실행 ─────────────────────────────────────────────────────────────────────────────────
+# 텔레그램 클라이언트는 아래 메서드만 쓴다(시험은 같은 이름의 가짜 클라이언트로 돈다):
+#   get_dialogs(limit=None) · get_entity(id) · get_messages(entity, limit=, offset_id=, offset_date=) · download_media(msg, file=)
+# 텔레그램·디스크에 지우기·보내기는 없다. 앱·서버로도 보내지 않는다(드라이브 폴더에만 쓴다, 사용자 결정 12/16).
 
-async def with_flood(fn, stats: dict, log):  # pragma: no cover - 텔레그램 필요
-    from telethon.errors import FloodWaitError
+class WindowClosed(Exception):
+    """시간 창이 닫혀 멈춤(상태는 저장됨, 다음에 같은 명령으로 이어 함)."""
+
+
+def _flood_error_class():
+    try:
+        from telethon.errors import FloodWaitError  # type: ignore
+        return FloodWaitError
+    except ImportError:   # 시험(텔레그램 라이브러리 없음)
+        class _NoFlood(Exception):
+            seconds = 0
+        return _NoFlood
+
+
+async def with_flood(fn, stats: dict, log, sleep=asyncio.sleep):
+    flood = _flood_error_class()
     while True:
         try:
             return await fn()
-        except FloodWaitError as e:
+        except flood as e:
             wait = int(getattr(e, "seconds", 0) or 0) + 1
             stats["flood_waits"] += 1
             stats["flood_wait_seconds"] += wait
             log(f"  텔레그램이 {wait}초 기다리라고 함(FLOOD_WAIT {stats['flood_waits']}번째). 기다렸다 같은 자리에서 이어 함.")
             if wait > 6 * 3600:
                 raise SystemExit("기다림이 6시간을 넘어 멈춥니다. 다음 날 다시 실행하면 이어서 합니다.")
-            await asyncio.sleep(wait)
+            await sleep(wait)
 
 
-async def run_room(client, cfg, idx, room, state, state_path, measure, log):  # pragma: no cover - 텔레그램 필요
-    start_utc, end_utc = range_bounds(room["from"], room["to"])
-    key = room_state_key(idx, room["from"], room["to"])
-    rs = state.setdefault("rooms", {}).setdefault(key, {"oldest_id": 0, "done": False})
-    if rs.get("done") and not measure:
-        log(f"방 {idx}: 이미 끝난 구간 — 건너뜀")
-        return blank_stats()
-    month_tz = cfg.get("month_tz", "kst")
-    max_bytes = int(cfg.get("max_file_mb", MAX_FILE_BYTES // (1024 * 1024))) * 1024 * 1024
-    pause = float(cfg.get("pause", DEFAULT_PAUSE))
-    room_dir = None if measure else find_room_folder(cfg["out_root"], room)
-    stats = blank_stats()
-    t0 = time.monotonic()
-    entity = await with_flood(lambda: client.get_entity(room["id"]), stats, log)
+def _peer_key(value) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+async def warm_dialogs(client, stats: dict, log) -> dict:
+    """
+    대화 목록을 한 번 읽는다. 새 로그인 세션은 대화 캐시가 비어 있어 단체방·채널을 번호만으로 못 찾는다(get_entity 실패).
+    목록을 읽으면 Telethon이 세션에 방 정보를 채우고, 여기서도 '방 번호 → 방' 표를 만들어 둔다(표준 번호·내부 번호 둘 다).
+    """
+    dialogs = await with_flood(lambda: client.get_dialogs(limit=None), stats, log)
+    table = {}
+    for d in dialogs or []:
+        ent = getattr(d, "entity", None)
+        if ent is None:
+            continue
+        for k in (_peer_key(getattr(d, "id", None)), _peer_key(getattr(ent, "id", None))):
+            if k is not None:
+                table.setdefault(k, ent)
+    log(f"대화 목록 {len(dialogs or [])}개를 읽었습니다(방 찾기 준비).")
+    return table
+
+
+async def resolve_entity(client, room_id: int, table: dict, stats: dict, log):
+    """방 번호 → 방. 대화 목록 표 → get_entity 순서. 그래도 못 찾으면 None(그 방은 건너뜀)."""
+    if room_id in table:
+        return table[room_id]
+    try:
+        return await with_flood(lambda: client.get_entity(room_id), stats, log)
+    except (ValueError, TypeError, KeyError):
+        return None
+
+
+def chat_info(room_id: int, entity) -> dict:
     # 앱 스크립트 tgFeedChatKindOf와 같은 값: 1:1 = user, 채널·슈퍼그룹(Channel) = channel, 옛 작은 그룹(Chat) = group
     cls = entity.__class__.__name__
     kind = "user" if cls == "User" else ("channel" if cls == "Channel" else "group")
-    chat = {"peer_id": room["id"], "entity_id": getattr(entity, "id", None), "kind": kind,
+    return {"peer_id": room_id, "entity_id": getattr(entity, "id", None), "kind": kind,
             "name": getattr(entity, "title", None) or " ".join(x for x in (getattr(entity, "first_name", None), getattr(entity, "last_name", None)) if x)}
+
+
+async def run_segment(client, cfg, entity, chat, room_dir, seg_from, seg_to, rs, state, state_path, measure, log,
+                      now=None, sleep=asyncio.sleep) -> dict:
+    """방 하나·구간 하나(보통 한 해). 쪽마다 시간 창을 보고, 닫히면 상태를 저장하고 WindowClosed를 던진다."""
+    now = now or (lambda: datetime.now(timezone.utc))
+    start_utc, end_utc = range_bounds(seg_from, seg_to)
+    month_tz = cfg.get("month_tz", "kst")
+    max_bytes = int(cfg.get("max_file_mb", MAX_FILE_BYTES // (1024 * 1024))) * 1024 * 1024
+    pause = float(cfg.get("pause", DEFAULT_PAUSE))
+    window = cfg.get("window", DEFAULT_WINDOW)
+    stats = blank_stats()
+    t0 = time.monotonic()
     offset_id = 0 if measure else next_offset(rs)
     since_save = 0
+
+    def finish():
+        stats["seconds"] = round(time.monotonic() - t0, 1)
+        return stats
+
     while True:
+        if not in_window(now(), window):
+            if not measure:
+                rs["oldest_id"] = offset_id
+                save_state(state_path, state)
+            finish()
+            raise WindowClosed(stats)
         page = await with_flood(lambda: client.get_messages(entity, limit=PAGE_SIZE, offset_id=offset_id,
-                                                            offset_date=None if offset_id else end_utc), stats, log)
+                                                            offset_date=None if offset_id else end_utc), stats, log, sleep)
         stats["pages"] += 1
         if not page:
             break
         reached_start = False
         for msg in page:
-            offset_id = msg.id
             if msg.date < start_utc:
                 reached_start = True
                 break
+            offset_id = msg.id
             if msg.date >= end_utc:
                 continue
             m = normalize_message(msg)
@@ -409,7 +516,7 @@ async def run_room(client, cfg, idx, room, state, state_path, measure, log):  # 
                     os.makedirs(files_dir, exist_ok=True)
                     tmp_dir = tempfile.mkdtemp(prefix=".tgbf-")
                     tmp_path = os.path.join(tmp_dir, fname)
-                    got = await with_flood(lambda: client.download_media(msg, file=tmp_path), stats, log)
+                    got = await with_flood(lambda: client.download_media(msg, file=tmp_path), stats, log, sleep)
                     if got and os.path.exists(tmp_path):
                         stats["docs_downloaded"] += 1
                         stats["doc_bytes"] += os.path.getsize(tmp_path)
@@ -430,43 +537,141 @@ async def run_room(client, cfg, idx, room, state, state_path, measure, log):  # 
             save_state(state_path, state)
         if reached_start or len(page) < PAGE_SIZE:
             break
-        await asyncio.sleep(pause)
+        await sleep(pause)
     if not measure:
         rs["done"] = True
         save_state(state_path, state)
-    stats["seconds"] = round(time.monotonic() - t0, 1)
-    return stats
+    return finish()
+
+
+def segment_line(idx: int, seg_from: str, seg_to: str, st: dict) -> str:
+    """방·해마다 결과 한 줄(숫자만: 시간·메시지·문서·용량·기다림). 방 이름·번호는 쓰지 않는다."""
+    span = seg_from[:4] + "년" if seg_from[5:] == "01-01" and seg_to[5:] == "12-31" and seg_from[:4] == seg_to[:4] else f"{seg_from}~{seg_to}"
+    mb = st.get("doc_bytes", 0) / (1024 * 1024)
+    return (f"방 {idx} · {span}: {st.get('seconds', 0)}초 · 메시지 {st.get('messages_seen', 0)}개"
+            f"(새로 씀 {st.get('messages_written', 0)}, 이미 있음 {st.get('skipped_existing', 0)}) · 문서 {st.get('docs', 0)}개"
+            f" · 문서 용량 {mb:.1f}MB · 기다림 {st.get('flood_waits', 0)}번")
+
+
+async def run_all(client, cfg, state, state_path, measure, log, now=None, sleep=asyncio.sleep) -> dict:
+    """
+    설정의 방을 차례로, 방마다 해를 최근부터 옛 해로 돈다.
+      - 시작할 때 대화 목록을 한 번 읽어 방 찾기 캐시를 채운다.
+      - 못 찾는 방·폴더 없는 방은 건너뛰고 순번으로만 적는다.
+      - 이미 끝난 해(상태 파일 done)는 건너뛴다. 멈췄던 해는 읽던 자리부터 이어 한다. 이미 있는 메시지 파일은 건너뛴다.
+      - 시간 창(기본 한국 0~6시)이 닫히면 상태를 저장하고 멈춘다.
+    돌려주는 것: {"segments": [...], "skipped_rooms": [...], "stopped": None|"window", "total": {...}} (숫자·순번만).
+    """
+    now = now or (lambda: datetime.now(timezone.utc))
+    window = cfg.get("window", DEFAULT_WINDOW)
+    total = blank_stats()
+    out = {"segments": [], "skipped_rooms": [], "stopped": None, "total": total}
+    if not in_window(now(), window):
+        out["stopped"] = "window"
+        log(f"지금은 시간 창({window[0]}~{window[1]}시) 밖이라 시작하지 않습니다.")
+        return out
+    table = await warm_dialogs(client, total, log)
+    rooms_state = state.setdefault("rooms", {})
+    for idx, room in enumerate(cfg["rooms"], 1):
+        entity = await resolve_entity(client, room["id"], table, total, log)
+        if entity is None:
+            out["skipped_rooms"].append({"room": idx, "reason": "not_found"})
+            log(f"방 {idx}: 텔레그램에서 찾지 못함 — 건너뜀(대화 목록에 그 방이 있는지 확인)")
+            continue
+        room_dir = None
+        if not measure:
+            room_dir = find_room_folder(cfg["out_root"], room)
+            if room_dir is None:
+                out["skipped_rooms"].append({"room": idx, "reason": "folder"})
+                log(f"방 {idx}: 원문 폴더 안에서 방 폴더를 하나로 찾지 못함 — 건너뜀(설정에 folder를 직접 적기)")
+                continue
+        chat = chat_info(room["id"], entity)
+        for seg_from, seg_to in year_segments(room["from"], room["to"]):
+            key = room_state_key(room["id"], seg_from, seg_to)
+            rs = rooms_state.setdefault(key, {"oldest_id": 0, "done": False}) if not measure else {"oldest_id": 0, "done": False}
+            if rs.get("done"):
+                log(f"방 {idx} · {seg_from[:4]}년: 이미 끝남 — 건너뜀")
+                continue
+            log(f"방 {idx} · {seg_from}~{seg_to} 시작{' — 세기만' if measure else ''}")
+            try:
+                st = await run_segment(client, cfg, entity, chat, room_dir, seg_from, seg_to, rs, state, state_path, measure, log, now, sleep)
+            except WindowClosed as e:
+                st = e.args[0]
+                out["segments"].append({"room": idx, "from": seg_from, "to": seg_to, "done": False, **st})
+                add_stats(total, st)
+                log(segment_line(idx, seg_from, seg_to, st) + " — 시간 창이 닫혀 멈춤(다음에 같은 명령으로 이어 함)")
+                out["stopped"] = "window"
+                return out
+            out["segments"].append({"room": idx, "from": seg_from, "to": seg_to, "done": True, **st})
+            add_stats(total, st)
+            log(segment_line(idx, seg_from, seg_to, st))
+    return out
+
+
+def append_lines(path: str, lines: list[str]) -> None:
+    with open(path, "a", encoding="utf-8") as fh:
+        for ln in lines:
+            fh.write(ln + "\n")
+
+
+def api_values(cfg: dict, env=None, keyring_get=None) -> tuple[str, str]:
+    """
+    텔레그램 앱 값(api_id·api_hash). 1) 환경 변수 TG_API_ID·TG_API_HASH 2) 없으면 설정 credential
+    {"service": 자격 증명 이름, "id_user": …, "hash_user": …}로 Windows 자격 증명 관리자에서 읽는다(keyring, 더블클릭 실행용).
+    값은 이 프로세스 안에서만 쓰고 화면·파일에 쓰지 않는다.
+    """
+    env = os.environ if env is None else env
+    a, h = env.get("TG_API_ID", ""), env.get("TG_API_HASH", "")
+    if a and h:
+        return a, h
+    cred = cfg.get("credential")
+    if not isinstance(cred, dict) or not all(isinstance(cred.get(k), str) and cred.get(k) for k in ("service", "id_user", "hash_user")):
+        return a, h
+    if keyring_get is None:
+        try:
+            import keyring  # type: ignore
+        except ImportError:
+            return a, h
+        keyring_get = keyring.get_password
+    return (keyring_get(cred["service"], cred["id_user"]) or "").strip(), (keyring_get(cred["service"], cred["hash_user"]) or "").strip()
 
 
 async def main_async(args) -> int:  # pragma: no cover - 텔레그램 필요
     with open(args.config, "r", encoding="utf-8") as fh:
         cfg = load_config(fh.read())
-    state_path = cfg.get("state_path") or os.path.join(os.path.dirname(os.path.abspath(args.config)), "tg_backfill_state.local.json")
+    if args.ignore_window:
+        cfg["window"] = None
+    base = os.path.dirname(os.path.abspath(args.config))
+    state_path = cfg.get("state_path") or os.path.join(base, "tg_backfill_state.local.json")
     state = load_state(state_path)
     if args.status:
         rooms = state.get("rooms", {})
         print(json.dumps({"구간": len(rooms), "끝남": sum(1 for v in rooms.values() if v.get("done"))}, ensure_ascii=False))
         return 0
-    api_id, api_hash = os.environ.get("TG_API_ID", ""), os.environ.get("TG_API_HASH", "")
+    api_id, api_hash = api_values(cfg)
     if not api_id.isdigit() or not api_hash:
-        print("환경 변수 TG_API_ID·TG_API_HASH가 필요합니다(값은 화면·파일에 쓰지 마세요).")
+        print("텔레그램 앱 값이 없습니다: 환경 변수 TG_API_ID·TG_API_HASH 또는 설정 credential(Windows 자격 증명 이름)이 필요합니다(값은 화면·파일에 쓰지 마세요).")
         return 2
     from telethon import TelegramClient
-    session = cfg.get("session") or os.path.join(os.path.dirname(os.path.abspath(args.config)), "tg_backfill.session")
+    session = cfg.get("session") or os.path.join(base, "tg_backfill.session")
     client = TelegramClient(session, int(api_id), api_hash)
     client.flood_sleep_threshold = 0   # FLOOD_WAIT을 직접 받아 센다(with_flood)
-    log = print
-    total = blank_stats()
-    per_room = []
+    log_path = args.log or os.path.join(base, "tg_backfill_log.local.txt")
+    stamp = datetime.now(KST).strftime("%Y-%m-%d %H:%M")
+
+    def log(line: str) -> None:
+        print(line, flush=True)
+        append_lines(log_path, [f"[{datetime.now(KST).strftime('%m-%d %H:%M')}] {line}"])
+
+    log(f"── {stamp} 시작({'세기만' if args.measure else '저장'}) ──")
     async with client:
-        for idx, room in enumerate(cfg["rooms"], 1):
-            log(f"방 {idx} 시작({room['from']} ~ {room['to']}){' — 세기만' if args.measure else ''}")
-            st = await run_room(client, cfg, idx, room, state, state_path, args.measure, log)
-            per_room.append({"room": idx, "from": room["from"], "to": room["to"], **st})
-            add_stats(total, {k: v for k, v in st.items()})
-            log(f"방 {idx} 끝: 메시지 {st['messages_seen']}개 · 문서 {st['docs']}개 · 문서 용량 {st['doc_bytes']}B · {st['seconds']}초 · 기다림 {st['flood_waits']}번")
-    report = {"at": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "mode": "measure" if args.measure else "write", "rooms": per_room, "total": total}
-    out = args.report or os.path.join(os.path.dirname(os.path.abspath(args.config)), "tg_backfill_report.local.json")
+        result = await run_all(client, cfg, state, state_path, args.measure, log)
+    t = result["total"]
+    log(f"모두: 메시지 {t['messages_seen']}개 · 문서 {t['docs']}개 · 문서 용량 {t['doc_bytes'] / (1024 * 1024):.1f}MB"
+        f" · 기다림 {t['flood_waits']}번 · 건너뛴 방 {len(result['skipped_rooms'])}곳"
+        + (" · 시간 창 밖이라 멈춤" if result["stopped"] else ""))
+    report = {"at": stamp, "mode": "measure" if args.measure else "write", **result}
+    out = args.report or os.path.join(base, "tg_backfill_report.local.json")
     prev = []
     try:
         with open(out, "r", encoding="utf-8") as fh:
@@ -486,7 +691,9 @@ def main() -> int:
     p.add_argument("--config", required=True)
     p.add_argument("--measure", action="store_true", help="쓰지 않고 세기만")
     p.add_argument("--status", action="store_true", help="상태 파일 숫자만 보기")
+    p.add_argument("--ignore-window", action="store_true", help="시간 창(기본 0~6시)을 이번 한 번만 무시")
     p.add_argument("--report", help="측정 기록 파일 경로(기본: 설정 옆 tg_backfill_report.local.json)")
+    p.add_argument("--log", help="결과 줄 기록 파일(기본: 설정 옆 tg_backfill_log.local.txt)")
     args = p.parse_args()
     return asyncio.run(main_async(args))
 
