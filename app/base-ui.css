@@ -484,6 +484,8 @@ html .img-slot[data-img-preview="shown"]:not([data-img-state="shown"]){backgroun
 [role="group"][data-dense]>button{min-height:var(--ds-field-height,28px)}
 [data-scroll-below]{-webkit-mask-image:linear-gradient(to bottom,currentColor calc(100% - 28px),transparent);mask-image:linear-gradient(to bottom,currentColor calc(100% - 28px),transparent)}
 [role="group"]>button:is(.basket-menu-danger,.feed-menu-danger,.gt-menu-danger,.lu-menu-danger,.rb-menu-danger,.diary-menu-danger,.ql-menu-danger,.task-inline-danger,.ps3-record-danger,.od-link-danger,.basket-link-danger):last-child:not(:first-child){box-shadow:inset 0 var(--ds-line-width,1px) 0 var(--ds-line,var(--kptu-border))}
+/* RC1-06(요청 #4207): 지우기 항목([삭제]·[휴지통으로])은 모든 줄 메뉴에서 경고색. 위 클래스들이 가는 선만 받고 글자색이 없어 일반 잉크로 보였다. */
+[role="group"]>button:is(.basket-menu-danger,.feed-menu-danger,.gt-menu-danger,.lu-menu-danger,.rb-menu-danger,.diary-menu-danger,.ql-menu-danger,.task-inline-danger,.ps3-record-danger,.od-link-danger,.basket-link-danger){color:var(--kptu-danger)}
 /* APP-공유노트할일: 폰 공유 '웹2 노트'·'웹2 할 일' 작은 창(share-target.js). 한 줄 업데이트 창과 같은 모양(위쪽에 뜸, 하단바에 안 가림), 기한은 낮은 칩 한 줄. */
 .share-target-dialog{width:min(520px,calc(100vw - 16px));padding:0;border:1px solid var(--kptu-border);border-radius:var(--kptu-radius-md);background:var(--kptu-surface-subtle);color:var(--kptu-ink)}
 .share-target-dialog::backdrop{background:color-mix(in srgb,var(--kptu-ink) 46%,transparent)}

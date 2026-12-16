@@ -67,6 +67,8 @@
 #appView #basketView .basket-more-menu :is(button:where(:not(.ui-swatch,.ft-btn)),a){ display:flex; align-items:center; width:100%; min-height:var(--kptu-touch-target,44px); margin:0; padding:0 12px; border:0; border-radius:var(--ds-radius-control); background:transparent; color:var(--kptu-ink); font-size:var(--ds-text-button); font-weight:var(--ds-weight-regular); justify-content:flex-start; text-align:left; white-space:nowrap; text-decoration:none; }
 #appView #basketView .basket-more-menu :is(button:where(:not(.ui-swatch,.ft-btn)),a):hover,#appView #basketView .basket-more-menu :is(button:where(:not(.ui-swatch,.ft-btn)),a):focus-visible{ background:var(--kptu-surface-subtle); }
 #appView #basketView .basket-more-menu button:focus-visible{ outline-offset:-2px; }
+/* RC1-06(요청 #4207): 위 줄이 메뉴 단추 글자를 일반 잉크로 정해 [삭제]의 공용 경고색(base-ui.css)을 덮었다 — 같은 자리에서 경고색으로. */
+#appView #basketView .basket-more-menu :is(.basket-menu-danger,.basket-link-danger){ color:var(--kptu-danger); }
 /* 필터 [미분류]의 메모 수는 폰에서만 보인다. */
 #appView #basketView .basket-filter-count{ display:none; }
 
