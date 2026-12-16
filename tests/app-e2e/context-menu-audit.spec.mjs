@@ -281,7 +281,7 @@ test('S70-28 전수 1280: 파일 화면', async ({ page }, testInfo) => {
   const r = await expectSpot(page, { name: '파일 목록 폴더 줄', sel: '#filesRoot [data-fx-list] [data-fx-row="od:OD!1"]', want: 'app' });
   expect(r.labels[0]).toBe('이 폴더로 들어가기');
   await expectSpot(page, { name: '파일 목록 빈 곳', sel: '#filesRoot .fx-cols', want: 'app', gap: 'N6 [파일] 빈 곳', at: 600 });
-  await expectSpot(page, { name: '파일 나무 [휴지통] 줄', sel: '#filesRoot .ft-row.ft-trash', want: 'app', gap: 'S70-28 ⋯ 없음 줄(파일 나무 별표·휴지통)' });
+  await expectSpot(page, { name: '파일 나무 [휴지통] 줄', sel: '#filesRoot .ft-row.ft-trash', want: 'app', labels: ['휴지통 비우기'] }); // C15(이슈 3636번, 2026-12-16): 클라우드 휴지통 줄 우클릭 = 앱 메뉴 [휴지통 비우기] 한 줄(files-trash.spec 'C15')
   // S70-57: 화면 안 찾기 칸은 없고 맨 위 칸이 '파일에서 찾기'를 겸한다(글 칸이라 브라우저 메뉴 그대로).
   await expectSpot(page, { name: '파일 찾기 칸(맨 위 칸)', sel: '#gsTopInput[data-screen-find="files"]', want: 'browser' });
   const k = await keyboardMenu(page, '#filesRoot [data-fx-list] [data-fx-row="od:OD!1"]');
