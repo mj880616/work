@@ -97,6 +97,9 @@ A 위원장 · 임단협 요구안 초안 보내 주기              기한 12/1
 
 ### 2-6. 개인정보·공개 저장소
 
+- **①-a DB 초안(요청 #4411)**: migration `20261216200000_waiting_items` — 표 `app_waiting_items`(누가 = 이름표 열쇠 `who_key` + 표시 이름 40자, 무엇 100자, 기한 `due_day`, 말한 날 `said_day`, 출처 `origin`·`feed_item_id`·`source_ref`, 상태 waiting·received·dropped, 저절로 닫힘 `auto_closed`, 다시 알림 `remind_at`). 소유자 읽기·상태 고치기 + 출처별 운영자 기능 restrictive, service_role은 넣기·읽기 열 칸·상태 칸 고치기, 지우기 없음, 기능 없는 작업공간은 트리거가 거절.
+- **①-b 수집(요청 #4411)**: `collector-feed` 텔레그램 AI 답에 `promise_to_me`(promise·what·quote·due) 칸을 **더함**(같은 호출, 추가 호출 0 — `ask_me`는 개수 로그용으로 남김). 상대가 보낸 메시지(quote가 '나'가 아님)만, 저장된 소식마다 한 줄 `app_waiting_items`(누가 = 이름표 열쇠 + 표시 이름, source_ref `wait:<소식 source_ref>`). 표가 없으면 개수만 로그. **저절로 닫힘·통화 쪽은 다음 PR**.
+
 - 저장: 새 표 `app_waiting_items`(주인만 RLS, 운영자 기능 calls·telegram restrictive 정책 — `app_journal_memorable`과 같은 모양). 칸 = 누가(이름표 열쇠 + 표시 이름), 무엇(한 줄, 100자), 기한, 출처(소식 id), 상태(waiting·received·dropped·snoozed), 다시 알림 시각.
 - 원문은 저장하지 않고 출처 소식으로 연다. 로그에는 개수·단계 코드만.
 - 원장으로 옮길 때 사람 이름은 원장 쓰기 규칙대로(원장은 사용자 본인 기록이라 이름 허용 — 공개 저장소에는 쓰지 않음).
@@ -185,6 +188,7 @@ A 위원장 · 임단협 요구안 초안 보내 주기              기한 12/1
 - 잊지 말기 화면: **'다가오는 것 n'** 묶음(업무 색). 일정 준비 · 곧 기한 섞어서 시각 순.
 - 홈: '잊지 말기 n ›' 숫자에 셈.
 - 폰 알림: 아침 묶음(제목만). 종류별 끄기.
+- **④-b 구현됨(FW-4b, 요청 #4411)**: `phone-push` 아침 예약(slot=morning, 08:03 서울)이 기기가 있는 작업공간의 단독 owner마다 **그 사람 자기 Google 연결**(`_shared/google-calendar-token.ts`, service_role 읽기·행에 다시 쓰지 않음)로 내일 업무 달력 일정(반복·하루 종일·취소·[준비됨]/[알림 끄기] 표시 뺌)과 곧 기한 할 일(기본 목록)을 읽어 한 통 보낸다. 제목 = '내일 10:00 <첫 일정 제목> 외 n · 곧 기한 할 일 n'(할 일만 있으면 '내일 기한 할 일 n'). 종류는 기존 `morning`(아침 묶음, DB 검사·설정 칩·폰 앱 종류 목록에 이미 있음 → DB·폰 앱 변경 없음), 끄기 `kinds.morning=false`, 칩은 이제 모두에게 보인다. 하루 한 번(열쇠 `up:<날짜>`), 기록·응답·로그에는 제목·개수 없음. 규칙은 `phone-push/upcoming.ts`(화면 `forget-upcoming-model.mjs`와 같은 판정을 시험으로 대조).
 
 ### 4-4. 비용
 

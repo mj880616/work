@@ -79,9 +79,9 @@ async function writeAndEnter(page, text) { await expect(editor(page)).toBeFocuse
 
 test('B6 PC: [+ 주제] 없음 · [+ 상자] 한 번에 새 상자 · 도형 ▾ 네모·글자에서 Tab = 같은 모양 하위 칸(가지 선) (1280)', async ({ page }) => {
   const { errors, textRows } = await fixture(page, 1280, { slow: ['글자 아래'], seed: [{ id: 'lab', board_id: BID, body: '글자 뿌리', x: 520, y: 160, kind: 'label', shape: 'plain', z: 1 }] });
-  const tools = page.locator('.nb-tools');
+  const tools = page.locator('.nb-rail');
   await expect(tools.getByRole('button', { name: '+ 주제' })).toHaveCount(0);
-  await expect(page.locator('[data-nb-add-text]')).toHaveText('+ 상자');
+  await expect(page.locator('[data-nb-add-text]')).toHaveAttribute('aria-label', '상자 더하기'); // BOARD-세로막대: 세로 막대 그림 단추(이름은 aria-label)
   await expect(page.locator('[data-note-board]')).not.toContainText('주제');
   // [+ 상자] 한 번 = 바로 글쓰기 → Enter = 저장(kind topic 그대로).
   await page.locator('[data-nb-add-text]').click();

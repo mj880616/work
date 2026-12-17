@@ -80,7 +80,9 @@ async function boot(page, {app = false, prefs = null, devices = [], features = [
   });
   // S71-36 PROFILE-설정화면: 내 프로필 '알림 설정' 장(?view=profile&pane=push)으로 바로.
   await openSignedIn(page, appOrigin + '/app/?view=profile&pane=push', user.email);
-  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
+  // 앱 첫 준비 대기는 공용 도우미(home-entry.mjs·files-server.mjs)와 같은 기준(20초). 이 파일만 기본 5초여서 20번 반복 검사(2병렬)에서
+  // 첫 화면 준비가 늦은 한 번이 '준비 안 됨'으로 떨어졌다(#4547 spec-repeat, 칩 개수와 무관한 앱 시작 단계).
+  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, {timeout: 20000});
   await expect(page.locator('#profileView [data-ps-page="push"]')).toBeVisible({timeout: 15000});
   await expect(page.locator('#psPushPanel [data-ps-push-kind]')).toHaveCount(chips, {timeout: 15000});
   return state;
@@ -178,14 +180,15 @@ test.describe('폰 앱', () => {
   });
 });
 
-// MULTI-처음쓰는사람 ⑤(docs/design/new-user-start.md 2-5): 통화·텔레그램 수집이 없는 새 계정은 '수집 멈춤·아침 묶음·저녁 묶음' 칩이 없다.
+// MULTI-처음쓰는사람 ⑤(docs/design/new-user-start.md 2-5): 통화·텔레그램 수집이 없는 새 계정은 '수집 멈춤·저녁 묶음' 칩이 없다.
+// FORGETWORK ④-b(요청 4411): '아침 묶음'은 내일 일정 준비·곧 기한 할 일 알림이라 새 계정에도 보인다.
 // '사용 현황' 칸은 MULTI-다른담당자맞춤 ⑥(#2566)이 정한 그대로: 새 계정은 한도에 닿기 전에는 칸이 없다.
 // S62-27(PUSH-원장약속알림빼기·JOURNAL-다음주준비삭제): '원장 약속'·'다음 주 준비'는 누구에게도 없다 → 새 계정은 '할 일 기한·회의 요약' 둘.
 // 저장된 설정에 옛 키(next_week·commitment)가 남아 있어도 오류 없이 무시하고, 다음 저장에서 빠진다.
-for (const width of [1280, 880, 760, 412]) test(`새 계정: 폰 알림 칩 셋(할 일 기한·회의 요약·노트 알림), 사용 현황 칸 없음, 옛 키는 무시 (${width}px)`, async ({page}) => {
+for (const width of [1280, 880, 760, 412]) test(`새 계정: 폰 알림 칩 넷(할 일 기한·회의 요약·아침 묶음·노트 알림), 사용 현황 칸 없음, 옛 키는 무시 (${width}px)`, async ({page}) => {
   await page.setViewportSize({width, height: 900});
-  const state = await boot(page, {features: [], chips: 3, prefs: {kinds: {next_week: false, commitment: false, task_due: true}}, aiMonth: {ok: true, exempt: false, used_krw: 420, cap_krw: 3000, capped: false}});
-  await expect(panel(page).locator('label:has([data-ps-push-kind]) .sl-label')).toHaveText(['할 일 기한', '회의 요약', '노트 알림']);
+  const state = await boot(page, {features: [], chips: 4, prefs: {kinds: {next_week: false, commitment: false, task_due: true}}, aiMonth: {ok: true, exempt: false, used_krw: 420, cap_krw: 3000, capped: false}});
+  await expect(panel(page).locator('label:has([data-ps-push-kind]) .sl-label')).toHaveText(['할 일 기한', '회의 요약', '아침 묶음', '노트 알림']);
   await expect(page.locator('#psRoot [data-ps-open="status"]')).toHaveCount(0);
   await page.locator('#profileView').screenshot({path: `docs/design/screens/s62-27/profile-new-${width}.png`});
   // 칩을 눌러도 저장 모양은 그대로(숨긴 종류의 값은 건드리지 않음), 옛 키는 빠진다.

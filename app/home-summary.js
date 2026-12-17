@@ -11,6 +11,7 @@ import {readForgetCount, readInboxParts} from './inbox-count.js';
 import {setHomeAsks} from './home-asks.js';
 import {hasFamily, readNotes} from './family-notes-data.js';
 import {readUpcomingCount} from './forget-upcoming.js';
+import {readWaitingCount} from './forget-waiting.js'; // FORGETWORK ①-c: 기다리는 것(지난 것만)
 
 export function mountHomeSummary({root, rt = window.KPTURuntime}) {
   if (!root) return null;
@@ -31,10 +32,10 @@ export function mountHomeSummary({root, rt = window.KPTURuntime}) {
     const parts = early?.parts || readInboxParts(rt); // 가족 줄 읽기와 함께 시작한다(실패는 readForgetCount가 받는다)
     parts.catch(() => {});
     // FW111-4a: 다가오는 것 줄 수(일정·할 일 읽기는 잊지 말기 묶음과 같은 재료·같은 읽기 한 번, 못 읽으면 0). 가족 줄 읽기와 함께 시작한다.
-    const upcomingRead = readUpcomingCount(rt).catch(() => 0);
+    const upcomingRead = readUpcomingCount(rt).catch(() => 0), waitingRead = readWaitingCount(rt).catch(() => 0);
     const family = await familyRows();
-    const upcoming = await upcomingRead;
-    const count = await readForgetCount(rt, {parts, family, upcoming});
+    const upcoming = await upcomingRead, waiting = await waitingRead;
+    const count = await readForgetCount(rt, {parts, family, upcoming, waiting});
     if (mine !== run || owner !== scope()) return;
     // HOME-잊지말기한줄: 셈이 실패해도 '받음(0)'으로 둔다 — 틀린 숫자 대신 줄 없음, 홈 할 일 칸이 숫자를 끝없이 기다리지 않게.
     paint(Number.isInteger(count) ? count : 0);
