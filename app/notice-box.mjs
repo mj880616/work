@@ -58,8 +58,9 @@ export const NB_NOTE_ACTS = Object.freeze({work: ['note-work', '업무 노트에
 export const NB_NOTE_OTHER = '다른 노트에';
 // MU2-2 FORGET-보낼곳(2026-12-08 사용자 결정 16:50 '모두 ㅇ' 결정 2 "'할 일로'는 맨 위에 두고 나머지 보낼 곳을 하위 창으로", 조사 docs/qa/menu-audit-20261208.md 가-2):
 // 잊지 말기 줄 ⋯ 항목 표 한 곳 — AI 제안·소식·가족 줄(forget-list.js)과 업데이트 줄(basket.js)이 같이 쓴다(옛 두 정의 menuActs·rowMenuItems를 합침).
-//   ⋯ = [할 일로] [보낼 곳…] ─ (업데이트 줄) [복사][수정][연결하기][업무일지에 남기기][삭제] / (챙길 것 줄) [내 일 아님]
-//   [보낼 곳…] 하위 창(공용 고르기 창 choice-sheet.js) = 노트 갈래([업무 노트에][가족 노트에], 줄마다 되는 것만) · [일정으로] · [다른 노트에](업데이트 줄은 [노트로]) ·
+//   FORGET-보낼곳순서(2026-12-18 사용자 결정 "가족노트 업무노트 일정 할일 이 순서대로였음"): 보낼 곳 창 순서 = [가족 노트에][업무 노트에][일정으로][할 일로] · 그 밖. [할 일로]는 창 안으로 옮겨 ⋯ 맨 위에서 뺐다.
+//   ⋯ = [보낼 곳…] ─ (업데이트 줄) [복사][수정][연결하기][업무일지에 남기기][삭제] / (챙길 것 줄) [내 일 아님]
+//   [보낼 곳…] 하위 창(공용 고르기 창 choice-sheet.js) = 노트 갈래([가족 노트에][업무 노트에], 줄마다 되는 것만) · [일정으로] · [할 일로] · [다른 노트에](업데이트 줄은 [노트로]) ·
 //   (업데이트 줄) [하루 기록으로][사업 보고로 옮기기 — 사람마다 고친 이름, 부르는 쪽 word()]. 메뉴 규칙 MN1~MN4(standard-interactions.md 19절)는 menuRuleIssues가 시험에서 지킨다.
 // notes: 그 줄의 노트 갈래(NB_NOTE_ACTS 값 목록, forget-list.js noteActsFor). update: 업데이트 줄이면 {copy, link, journal:'journal'|'unjournal'|'', report:글자}.
 // notMine: 챙길 것(할 일 후보) 줄만의 [내 일 아님].
@@ -67,10 +68,10 @@ export const NB_SEND_ACT = 'send';
 export const NB_SEND_LABEL = subLabel('보낼 곳');
 export function forgetMenu({notes = null, update = null, notMine = false} = {}) {
   const split = Array.isArray(notes) && notes.length;
-  const send = [...(split ? notes : []), ['event', NB_LABEL.event],
+  const send = [...(split ? notes : []), ['event', NB_LABEL.event], ['task', NB_LABEL.task],
     ...(update ? [['to-note', MENU_WORDS.toNote], ['to-diary', MENU_WORDS.toDay], ['to-report', update.report]] : [['note', split ? NB_NOTE_OTHER : NB_LABEL.note]])]
     .map(([act, label]) => ({act, label}));
-  const items = [{act: 'task', label: NB_LABEL.task}, {act: NB_SEND_ACT, label: NB_SEND_LABEL, popup: true}];
+  const items = [{act: NB_SEND_ACT, label: NB_SEND_LABEL, popup: true}];
   if (update) {
     const rest = [update.copy && {act: 'copy', label: '복사'}, {act: 'edit', label: '수정'}, update.link && {act: 'link', label: MENU_WORDS.link},
       update.journal && {act: update.journal, label: update.journal === 'unjournal' ? '업무일지에서 빼기' : '업무일지에 남기기'}, {act: 'delete', label: MENU_WORDS.delete, danger: true}].filter(Boolean);

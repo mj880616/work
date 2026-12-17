@@ -89,9 +89,8 @@ for(const width of [412,1280])test(`가족 기능 계정: 가족 줄은 [가족 
   await expect(fam.locator('.nbx-acts > button:visible')).toHaveText(rowActs4(width));
   const menu=page.locator('#forgetRowMenu [data-nbx-menu-act]'),send=sendSheet(page).locator('[data-nbx-send]');
   await openRowMenuOn(fam,'.nbx-more');
-  await expect(menu).toHaveText(['할 일로','보낼 곳…']);
-  await page.locator('#forgetRowMenu [data-nbx-menu-act="send"]').click();
-  await expect(send).toHaveText(['가족 노트에','일정으로','다른 노트에']);
+  // FORGET-보낼곳순서: 가족 줄 ⋯는 [보낼 곳…] 하나뿐이라 보낼 곳 창이 곧바로 열린다.
+  await expect(send).toHaveText(['가족 노트에','일정으로','할 일로','다른 노트에']);
   await shot(page,`menu-${width}`);
   await page.keyboard.press('Escape');await expect(sendSheet(page)).toBeHidden();
   await shot(page,`rows-${width}`);
