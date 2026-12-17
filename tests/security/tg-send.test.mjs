@@ -403,11 +403,11 @@ function entry(calls, { tools = { allowed: true, tg_send: true }, edge = { statu
 test('mcp-read: 텔레그램 보내기 도구 셋은 tg_send 칸이 참일 때만 목록에(쓰기 허용만으로는 안 보임)', async () => {
   const list = async (tools) => (await (await createHandler({ env: mcpEnv, fetchImpl: entry([], { tools }) })(post({ jsonrpc: '2.0', id: 1, method: 'tools/list' }))).json()).result.tools.map((t) => t.name);
   const on = await list({ allowed: true, tg_send: true });
-  assert.equal(on.length, 39);
+  assert.equal(on.length, 41);
   assert.deepEqual(on.slice(-3), ['tg_recipients_find', 'tg_send', 'tg_sends_list']);
-  assert.equal((await list({ allowed: true, tg_send: false })).length, 36);
-  assert.equal((await list({ allowed: true })).length, 36);
-  assert.equal((await list({ allowed: false, tg_send: true })).length, 19);
+  assert.equal((await list({ allowed: true, tg_send: false })).length, 38);
+  assert.equal((await list({ allowed: true })).length, 38);
+  assert.equal((await list({ allowed: false, tg_send: true })).length, 21);
 });
 
 test('mcp-read: 도구 설명에 사용자 결정 문장 그대로, 보내기에는 확인·되돌릴 수 없음, 속 이름은 web2_*', () => {
