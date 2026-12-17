@@ -111,6 +111,12 @@ export function tgErrorName(error: unknown): string {
   const first = raw.split(/[\s:(]/)[0] || "";
   return /^[A-Z][A-Z0-9_]{0,63}$/.test(first) ? first : "ERROR";
 }
+// 연결 실패의 짧은 원인(어댑터가 diag에 담음)을 기록용 글자로 줄인다: 영문자·밑줄·=;: 와 빈칸만, 숫자(주소·번호)는 버림, 120자까지.
+export function tgConnectDiag(error: unknown): string {
+  const d = (error as { diag?: unknown } | null)?.diag;
+  if (typeof d !== "string") return "";
+  return d.replace(/[^A-Za-z_=;: ]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+}
 function waitSeconds(error: unknown, name: string): number | null {
   const s = Number((error as { seconds?: unknown } | null)?.seconds);
   if (Number.isFinite(s) && s >= 0) return Math.min(Math.round(s), 86400);
@@ -331,7 +337,8 @@ export function createTgSendHandler(deps: TgSendDeps) {
       return await deps.connect(session, creds());
     } catch (e) {
       const name = tgErrorName(e);
-      log(`tg_connect_${name}`);
+      const diag = tgConnectDiag(e);
+      log(`tg_connect_${name}${diag ? ` ${diag}` : ""}`);
       throw new Refusal(502, "TG_ERROR", { detail: name });
     }
   }
@@ -466,7 +473,8 @@ export function createTgSendHandler(deps: TgSendDeps) {
         client = await deps.connect(session, creds());
       } catch (e) {
         const name = tgErrorName(e);
-        log(`tg_connect_${name}`);
+        const diag = tgConnectDiag(e);
+        log(`tg_connect_${name}${diag ? ` ${diag}` : ""}`);
         if (SESSION_DEAD.test(name)) {
           await svc("app_tg_send_session_lost", { p_workspace: ws }).catch(() => null);
           await stop("TG_NOT_CONNECTED");

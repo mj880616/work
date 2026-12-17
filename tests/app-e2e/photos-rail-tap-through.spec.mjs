@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { wheelLanded } from './helpers/scroll-still.mjs';
 // S73-128 PHOTO-막대누르기통과: 빠른 이동 막대는 손잡이만 누르기를 받는다(표준 J4). 도우미는 photos-rail-grab.spec.mjs와 같다.
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
@@ -270,7 +271,8 @@ test.describe('사진 오른쪽 줄 누르기는 사진으로 PC 1280', () => {
     await page.goBack();
     await expect(viewer(page)).toHaveCount(0);
     // 손잡이 위 짧은 클릭도 그 아래 사진을 연다(사용자 결정 11/30 23:28).
-    await page.mouse.move(640, 500); await page.mouse.wheel(0, 1);
+    // STAB122b: 1px 넘기기가 내려앉은 뒤에 손잡이·자리(y0)를 잰다 — 잰 뒤에 내려앉으면 '열기 전후 자리'가 1px 어긋났다(photos-thumb-tap-sizes와 같은 원인).
+    await page.mouse.move(640, 500); await wheelLanded(page, 1, '손잡이 위 누르기 전 작은 넘기기');
     await expect(rail).toHaveClass(/is-awake/);
     const tm = await thumbMid(page), tx = (await rightCell(page, { near: tm })).x; // 손잡이 높이, 오른쪽 줄 사진 칸 오른쪽 끝 근처(막대 64px 안)
     await page.mouse.move(tx, tm);
