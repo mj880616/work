@@ -103,7 +103,7 @@ export function mountTimePhotos(host, {at, onPick, busy = () => false, allowed =
   host.classList.add('tp');
   if (suggest) host.classList.add('tp-suggest');
   host.hidden = true;
-  host.innerHTML = `<div class="tp-line"><span class="tp-head" data-tp-head>그 시각 사진</span><button type="button" class="mini tp-open" data-tp-open aria-expanded="false">선택해 붙이기</button><button type="button" class="mini tp-x" data-tp-x aria-label="이번 창에서 접기" hidden>✕</button></div>
+  host.innerHTML = `<div class="tp-line"><span class="tp-head" data-tp-head>그 시각 사진</span><button type="button" class="mini tp-open" data-tp-open aria-expanded="false">선택해 붙이기</button><button type="button" class="icon-btn tp-x" data-tp-x aria-label="이번 창에서 접기" hidden>✕</button></div>
 <div class="tp-pick" data-tp-pick hidden><div class="tp-strip" data-tp-strip role="group" aria-label="그 시각 사진 선택"></div><div class="tp-foot"><span class="tp-note" data-tp-note role="status" aria-live="polite"></span><button type="button" class="mini" data-tp-close>닫기</button><button type="button" class="mini tp-attach" data-tp-attach disabled>붙이기</button></div></div>`;
   const $ = s => host.querySelector(s);
   if (suggest) { $('[data-tp-open]').textContent = '보기'; $('[data-tp-x]').hidden = false; $('[data-tp-head]').textContent = ''; }
