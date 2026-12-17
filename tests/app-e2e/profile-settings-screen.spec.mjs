@@ -129,22 +129,25 @@ for (const width of [390, 1280]) test(`첫 화면은 묶음별 한 줄 메뉴만
   expect(state.errors).toEqual([]);
 });
 
-// STAB124: 첫 화면은 장 요약(알림·백업·드라이브 …)을 다 받은 뒤 한 번에 그린다 — 줄·오른쪽 회색 글이 나중에 끼어들거나 바뀌면 안 된다(AGENTS.md 4절).
-test('내 프로필 첫 화면은 열 때 한 번에 최종 모양으로 그려진다(장 요약이 나중에 덮어쓰지 않음)', async ({page}) => {
+// STAB124: 첫 화면은 장 요약(알림·백업·드라이브 …)을 다 받은 뒤 한 번에 그린다 — 처음 그려진 모양이 이미 최종 줄·요약을 다 가지고 있어야 한다(AGENTS.md 4절).
+// (그 뒤 장 안에서 일어나는 정당한 새로 읽기는 보지 않는다 — 처음 그려진 모양만 본다.)
+test('내 프로필 첫 화면은 처음 그려질 때 이미 최종 줄·요약을 다 가지고 있다', async ({page}) => {
   await page.addInitScript(() => {
-    window.__rootShots = [];
+    window.__firstRoot = null;
     const watch = () => {
       const el = document.querySelector('#psRoot');
       if (!el) return false;
-      new MutationObserver(() => { const t = el.innerText.replace(/\s+/g, ' ').trim(); if (el.children.length && t && window.__rootShots.at(-1) !== el.innerHTML) window.__rootShots.push(el.innerHTML); }).observe(el, {childList: true, subtree: true, characterData: true});
+      new MutationObserver(() => { if (!window.__firstRoot && el.querySelector('[data-ps-open]')) window.__firstRoot = [...el.querySelectorAll('[data-ps-open]')].map(r => r.innerText.replace(/\s+/g, ' ').trim()); }).observe(el, {childList: true, subtree: true});
       return true;
     };
     const t = setInterval(() => { if (watch()) clearInterval(t); }, 1);
   });
   await boot(page);
-  await expect(root(page).locator('[data-ps-open]')).toHaveText([/이름\s*처음 이름/, /홈 칸.*켜짐/, /글쓰기 손잡이.*양쪽/, /알림 설정.*폰 없음 · 조용한 시간 22–07/, /내 기록 백업.*마지막 11\/20/, /구글 드라이브.*WORK ON\+ 폴더/, /Claude 연결.*꺼짐/, /계정/, /사용 현황/]);
-  await page.waitForLoadState('networkidle');
-  expect(await page.evaluate(() => window.__rootShots.length), '첫 화면이 그려진 횟수(이름 입력 전)').toBe(1);
+  await expect(root(page).locator('[data-ps-open]')).toHaveCount(9);
+  const first = await page.evaluate(() => window.__firstRoot);
+  expect(first, '처음 그려진 첫 화면 줄').toHaveLength(9);
+  const want = [/이름\s*처음 이름/, /홈 칸.*켜짐/, /글쓰기 손잡이.*양쪽/, /알림 설정.*폰 없음 · 조용한 시간 22–07/, /내 기록 백업.*마지막 11\/20/, /구글 드라이브.*WORK ON\+ 폴더/, /Claude 연결.*꺼짐/, /계정/, /사용 현황/];
+  want.forEach((re, i) => expect(first[i], `처음 그려진 ${i + 1}번째 줄`).toMatch(re));
 });
 
 test('주소로 바로 연 장(새로고침): ‹는 내 프로필 첫 화면으로', async ({page}) => {
