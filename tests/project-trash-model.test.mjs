@@ -330,5 +330,5 @@ test('TRASH-교섭 건(요청 #4399): 종류 bargaining_case — 줄 이름·종
   assert.equal(restoredText('bargaining_case'), '교섭 건을 되살렸어요.');
   const text = purgeConfirmText(rows[0]);
   assert.match(text, /“합성 임금교섭” 교섭 건을 영구 삭제할까요\?/);
-  assert.match(text, /자료실의 자료 파일은 남아요/);
+  assert.match(text, /업무 자료의 파일은 남아요/);
 });

@@ -251,7 +251,7 @@ export function purgeConfirmText(row) {
   }
   if (row.kind === 'bargaining_case') {
     // TRASH-교섭 건(요청 #4399): 교섭 건 한 건. 위임장·인준투표 차수·자료 연결 줄이 함께 지고, 자료실 자료 파일은 남는다.
-    return brandWord`“${row.name}” 교섭 건을 영구 삭제할까요?\n위임장·인준투표 기록과 자료 연결이 함께 삭제되며 되돌릴 수 없어요. 자료실의 자료 파일은 남아요.`;
+    return brandWord`“${row.name}” 교섭 건을 영구 삭제할까요?\n위임장·인준투표 기록과 자료 연결이 함께 삭제되며 되돌릴 수 없어요. 업무 자료의 파일은 남아요.`;
   }
   if (row.kind === READING_TRASH_KIND) {
     return `“${row.name}” 글을 영구 삭제할까요?\n그은 밑줄·메모는 노트에 남고, 글은 되돌릴 수 없어요.`;
