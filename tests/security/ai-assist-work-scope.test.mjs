@@ -17,7 +17,7 @@ const OWNER='b0000000-0000-4000-8000-000000000001',STRANGER='b0000000-0000-4000-
 const MON='2026-10-26',NOW=Date.parse('2026-10-30T09:30:00Z');
 const respond=(body,status=200)=>new Response(typeof body==='string'?body:JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
 const answer=items=>({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({items})}]}],usage:{input_tokens:300,output_tokens:60}});
-const note=(id,day,raw_text,extra={})=>({id,workspace_id:WS,kind:'work',journal_day:day,raw_text,title:null,metadata:{},archived_at:null,ai_export_allowed:true,...extra});
+const note=(id,day,raw_text,extra={})=>({id,workspace_id:WS,kind:'diary',journal_day:day,raw_text,title:null,metadata:{},archived_at:null,ai_export_allowed:true,...extra});
 const WORK=[
   note('n1','2026-10-26','가상지부 3차 교섭 준비회의\n미술 학원 다녀 옴'),
   note('n2','2026-10-28','성명 초안 정리'),

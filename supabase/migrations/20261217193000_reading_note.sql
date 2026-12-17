@@ -17,8 +17,8 @@ begin;
 --   기존 표 권한·정책·트리거·RLS 그대로. 새 함수 실행권은 authenticated만, anon·PUBLIC·service_role 없음. 공유(app_collab_*)·운영자 허용 표 대상 아님.
 -- 휴지통: 노트 줄도 원래 글 연결이 없으므로 기존 가로채기(20261213100000)가 [삭제]를 휴지통으로 보낸다. 같은 주소 다시 넣기 트리거는 url이 비면 아무것도 안 함.
 -- 안 하는 것: 기존 줄 변경, 노트 표 변경, 찾기 함수 변경(직접 쓴 글은 노트 찾기로 찾힌다), rtw_* 객체.
--- 되돌리기: docs/20261217130000_reading_note.rollback.sql(SQL Editor 전용 — 노트 줄이 하나도 없을 때만).
--- 짝: docs/20261217130000_reading_note.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
+-- 되돌리기: docs/20261217193000_reading_note.rollback.sql(SQL Editor 전용 — 노트 줄이 하나도 없을 때만).
+-- 짝: docs/20261217193000_reading_note.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 -- 확인과 바꾸기 사이에 다른 저장이 끼어들지 않게 쓰기만 잠근다(읽기는 그대로).
@@ -27,7 +27,7 @@ lock table public.app_reading_items in share row exclusive mode;
 -- 사전 조건이 다르면 아무것도 바꾸지 않고 멈춘다.
 do $$
 begin
-  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261217130000')
+  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261217193000')
      or (select count(*) from supabase_migrations.schema_migrations where version = '20261213100000' and name = 'reading_trash') <> 1
      or to_regclass('public.app_reading_items') is null
      or to_regclass('public.app_notes') is null
@@ -117,5 +117,5 @@ grant execute on function public.app_reading_add_note(uuid) to authenticated;
 
 -- 사후 확인은 짝 postcheck(읽기 전용)로 한다.
 insert into supabase_migrations.schema_migrations (version, name, statements)
-values ('20261217130000', 'reading_note', array['SAVEDWRITE 1 saved posts written by me: app_reading_items adds note_id (FK to app_notes on delete cascade, one row per note), url may be empty only for note rows (shape check), origin check adds note; new definer public.app_reading_add_note(uuid) for authenticated only checks the note is a live note in a workspace the caller owns; no column grant, no policy, trigger or existing row change']);
+values ('20261217193000', 'reading_note', array['SAVEDWRITE 1 saved posts written by me: app_reading_items adds note_id (FK to app_notes on delete cascade, one row per note), url may be empty only for note rows (shape check), origin check adds note; new definer public.app_reading_add_note(uuid) for authenticated only checks the note is a live note in a workspace the caller owns; no column grant, no policy, trigger or existing row change']);
 commit;

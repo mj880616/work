@@ -1,5 +1,5 @@
 // Fresh local PostgreSQL only. No Supabase or production credentials. All data synthetic (no real names, addresses or article text).
-// SAVEDWRITE ①(20261217130000_reading_note, 요청 #4607, 설계 docs/design/saved-write.md E1): 저장한 글 줄이 내 노트 한 장을 가리킨다.
+// SAVEDWRITE ①(20261217193000_reading_note, 요청 #4607, 설계 docs/design/saved-write.md E1): 저장한 글 줄이 내 노트 한 장을 가리킨다.
 // - plan(확장 규칙)·사전 확인 모두 예·사전 조건 멈춤·dry-run·apply·사후 확인(표 권한·정책·트리거 그대로)·두 번째 apply 거절.
 // - 적용 전에는 주소 없는 줄을 넣을 수 없고 노트 넣기 함수도 없다(고치기 전 실패).
 // - 주인: 내 노트 → 줄 하나(같은 작업공간, 읽음, origin note, 주소 없음). 같은 노트 다시 = 같은 줄(새 줄 없음), 휴지통이면 되살림.
@@ -22,7 +22,7 @@ import {OWNER,STRANGER,WS_A,WS_B} from './basket4-fixture.mjs';
 import {trashAutoPurgeBase} from './trash-auto-purge-fixture.mjs';
 import {prepareMigration,toDryRun} from '../../scripts/ops/db-migration-plan.mjs';
 import {runMigrationPlan} from '../../scripts/ops/db-migration-run.mjs';
-const version='20261217130000',name='reading_note',stem=version+'_'+name;
+const version='20261217193000',name='reading_note',stem=version+'_'+name;
 const read=path=>readFile(new URL('../../'+path,import.meta.url),'utf8');
 const root=new URL('../../',import.meta.url).pathname;
 for(const key of Object.keys(process.env))if(key.startsWith('PG'))delete process.env[key];
