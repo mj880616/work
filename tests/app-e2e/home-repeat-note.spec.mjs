@@ -27,6 +27,12 @@ async function expectSharedMenuLook(page, menu, cell) {
   expect(look.rect.top).toBeGreaterThanOrEqual(0);
   expect(look.rect.right).toBeLessThanOrEqual(look.vw);
   expect(look.rect.bottom).toBeLessThanOrEqual(look.vh);
+  // FIXF-4585: 메뉴 줄 단추가 공용 메뉴 줄 모양(높이 = 누르는 칸 기준값)을 그대로 받는다 — `row-act`가 28px로 덮으면 '창보다 긴 메뉴'로 잘못 판정돼 아래 흐림 가림이 상자를 흐리게 한다.
+  const row = await menu.evaluate(el => { const b = el.querySelector('button'), t = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kptu-touch-target')) || 44; return { h: b.getBoundingClientRect().height, token: t, below: el.hasAttribute('data-scroll-below'), dense: el.hasAttribute('data-dense'), mask: getComputedStyle(el).maskImage || getComputedStyle(el).webkitMaskImage || 'none' }; });
+  expect(row.h, '메뉴 줄 높이 = 공용 줄 높이').toBeCloseTo(row.token, 0);
+  expect(row.below, '짧은 메뉴에 아래 흐림 없음').toBe(false);
+  expect(row.dense).toBe(false);
+  expect(row.mask).toBe('none');
   const c = await cell.boundingBox();
   const gap = Math.max(look.rect.left - (c.x + c.width), c.x - look.rect.right, look.rect.top - (c.y + c.height), c.y - look.rect.bottom, 0);
   expect(gap, '메뉴는 누른 칸 바로 옆').toBeLessThan(60);
