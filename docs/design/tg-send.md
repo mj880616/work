@@ -64,7 +64,7 @@ Web2 설정 화면(일반 로그인) ─▶ tg-send?action=status | login-start 
 
 | 경우 | 판정 | 가져오기 | 연결(새 열쇠 DH 포함) | 요청 한 번 | 메모리 | 기타 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Deno · GramJS 2.26.21 · TCP | 됨 | 362 ms(CPU 239) | 1,721 ms(CPU 135) | 97 ms(CPU 3) | rss 163 MB(프로세스 전체)·heap 20 | 모듈 캐시 37 MB |
+| Deno · GramJS 2.26.22(아래 고침 참고) · TCP | 됨 | 362 ms(CPU 239) | 1,721 ms(CPU 135) | 97 ms(CPU 3) | rss 163 MB(프로세스 전체)·heap 20 | 모듈 캐시 37 MB |
 | Deno · GramJS · WSS | 됨 | 341 ms(CPU 244) | 1,711 ms(CPU 113) | 132 ms(CPU 3) | 165 / 24 | |
 | Deno · mtcute 0.32.9(deno 판) · TCP | 됨 | 513 ms(CPU 554) | 57 ms(CPU 13) | 1,518 ms(CPU 85, 열쇠 만들기가 여기서) | 163 / 18 | 모듈 캐시 46 MB |
 | Deno · mtcute(web 판) · WSS | 됨 | 374 ms(CPU 450) | 52 ms(CPU 14) | 1,738 ms(CPU 88) | 158 / 15 | |
@@ -89,7 +89,8 @@ Web2 설정 화면(일반 로그인) ─▶ tg-send?action=status | login-start 
 | 벽시계 | 150초(무료)·400초(유료) | 20명 × (3초 + 보내기) ≈ 70~90초 → 150초 안 |
 | 응답 | Claude 도구 응답 10초(읽기 설계 4.4) | 보내기는 접수 뒤 바로 답하고 뒤에서 보냄(`EdgeRuntime.waitUntil`, 사실: `document-actions`가 이미 씀) |
 
-- **판정: Edge(가) — `npm:telegram`(GramJS) 판 고정 `2.26.21`, TCP 연결(안 되면 같은 라이브러리 WSS로 바꿈)**. 이유: Edge 런타임 안에서 TCP·WSS 둘 다 됨, 가져오기 CPU가 mtcute의 절반(약 240 ms 대 450~550 ms), 묶음이 더 작음(1.6 MB 대 2.5 MB), 가장 널리 쓰여 오류 이름·로그인 흐름(`auth.sendCode`·`signIn`·`checkPassword`) 예가 많음. mtcute는 deno 판이 Edge에서 안 뜨고 web 판(WSS)만 되므로 대안으로 둔다.
+- **판정: Edge(가) — `npm:telegram`(GramJS) 판 고정 `2.26.22`(처음에 `2.26.21`로 잘못 적음 — 아래 고침), TCP 연결(안 되면 같은 라이브러리 WSS로 바꿈)**. 이유: Edge 런타임 안에서 TCP·WSS 둘 다 됨, 가져오기 CPU가 mtcute의 절반(약 240 ms 대 450~550 ms), 묶음이 더 작음(1.6 MB 대 2.5 MB), 가장 널리 쓰여 오류 이름·로그인 흐름(`auth.sendCode`·`signIn`·`checkPassword`) 예가 많음. mtcute는 deno 판이 Edge에서 안 뜨고 web 판(WSS)만 되므로 대안으로 둔다.
+- **판 번호 고침(TGSEND-CONN, 2026-12-17)**: 가능성 시험은 `npm:telegram@2`로 가져왔고 그때 받은 판은 npm 'latest'인 **2.26.22**(Node 판)였다. 그 판이 스스로 알리는 판 번호(`version`)가 2.26.21이라 3.2 표와 운영 코드에 2.26.21로 적었는데, npm의 2.26.21은 'browser' 꼬리표가 붙은 **브라우저 판**이라 TCP 소켓(`PromisedNetSockets`)이 빈 껍데기다. GramJS는 Deno를 Node로 판정해(`isNode`) 그 빈 소켓을 고르므로 443(useWSS)·80 두 길 모두 1초쯤 만에 `InvalidBufferError`(빈 답)로 끝나고, `connect()`는 오류를 삼켜 던지지 않았다(운영 기록 `tg_connect_CONNECT_FAILED wss=not_connected;tcp=not_connected`). 로컬 Deno 2.9에서 2.26.21은 같은 증상, 2.26.22는 실제 소켓 연결을 시도함을 확인했다. 운영 코드는 2.26.22로 고정하고, 시험(`tests/edge-isolation/tg-send.test.mjs`)이 묶음 그래프의 GramJS 판을 지킨다. 연결 오류는 GramJS `onError` 고리로 모아 기록에 남긴다(`tgTryConnect`).
 - 새 서버·별도 VM은 필요 없다(아래 대안 C~F로 가지 않음).
 - 처음 로그인(DH 새 열쇠 + 2단계 비밀번호 SRP 계산)은 CPU가 가장 많이 드는 단계다. 시험은 DH까지만 잰다. SRP(2048비트 거듭제곱 몇 번)는 추정 수십~수백 ms. 넘으면 로그인 단계를 요청 셋(코드 받기·코드 넣기·비밀번호 넣기)으로 이미 나눠 두었으므로 한 요청에 몰리지 않는다.
 - 안 되면(Edge 런타임 안에서 둘 다 실패·CPU 초과) 아래 대안 표를 PR 댓글에 올리고 멈춘다(지시서). — 이번 결과는 '됨'이라 멈추지 않는다.
