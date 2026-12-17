@@ -346,7 +346,7 @@ Deno.serve(async (req) => {
       // S71-01: 이 연결을 내준 창구를 적는다(갱신 때 같은 창구로). 행이 없으면 심사용 창구로 본다.
       await saveConnectionClient(workspaceId, clientKind, now);
       // Expand(②-2): 운영자 작업공간이면 옛 자리(id=1)도 같이 갱신한다. 운영자 전용 함수(drive-summary)가 아직 id=1을 읽는다.
-      // 다른 작업공간은 id=1을 절대 쓰지 않는다(명진 Drive 연결을 덮어쓰지 못함).
+      // 다른 작업공간은 id=1을 절대 쓰지 않는다(사용자 Drive 연결을 덮어쓰지 못함).
       if (isOperator) {
         await servicePatch('public_policy_drive_config?id=eq.1', {
           google_refresh_token: tokens.refresh_token,

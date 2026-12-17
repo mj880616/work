@@ -96,7 +96,7 @@ test('title prefixes decide the kind; notices/press-call posts are dropped', () 
   assert.equal(prefixOf('제목만'),'');
   assert.equal(sourceByKey('kctu').kindOf('[취재요청] x',''),null);
   assert.equal(sourceByKey('leftall').kindOf('[공지] 토론회',''),null);
-  // 노동자연대(명진 결정 11/01 22:30): 기사도 받는다 — 성명 머리말은 statement, 나머지는 article(종류 칸 비움), 공지류 머리말은 뺀다.
+  // 노동자연대(사용자 결정 11/01 22:30): 기사도 받는다 — 성명 머리말은 statement, 나머지는 article(종류 칸 비움), 공지류 머리말은 뺀다.
   assert.equal(sourceByKey('ws').kindOf('그냥 기사',''),'article');
   assert.equal(sourceByKey('ws').kindOf('[긴 글] 가상 긴 글',''),'article');
   assert.equal(sourceByKey('ws').kindOf('[노동자연대 성명] x',''),'statement');
@@ -703,7 +703,7 @@ test('로봇 확인 쪽이 오면 풀지 않고 bot_check로 남긴다(사회주
   assert.deepEqual(h.calls.site,['https://t.me/robots.txt','https://t.me/s/ksocialist'],'the gate is not solved or retried with other requests');
 });
 
-// 사회주의자(명진 결정 11/01 21:13): 사이트는 로봇 확인 화면이라 읽지 않고, 공개 텔레그램 채널 웹 미리보기를 읽는다.
+// 사회주의자(사용자 결정 11/01 21:13): 사이트는 로봇 확인 화면이라 읽지 않고, 공개 텔레그램 채널 웹 미리보기를 읽는다.
 test('사회주의자: 텔레그램 공개 채널 글 — 새 글부터, 본문 안 사이트 글 주소를 원문으로(없으면 채널 글 주소), 사진뿐·다른 채널·공지 글은 뺀다', () => {
   const s=sourceByKey('socialist');
   assert.equal(s.mode,'telegram');assert.deepEqual(s.lists,['https://t.me/s/ksocialist']);assert.equal(H.robotsExempt(s),false,'robots 예외 아님');
@@ -798,7 +798,7 @@ test('노동자연대: 기사가 하루 수십 건이어도 한 번에 MAX_NEW_P
   assert.equal(postView({kind:'statement'}).kind,'성명');assert.equal(postView({kind:'article'}).kind,'');
 });
 
-// 공공운수노조 robots 예외(명진 결정 11/01 16:49): 소속 노조의 공개 성명 게시판 한 곳만. 일반 robots 검사는 약하게 하지 않는다.
+// 공공운수노조 robots 예외(사용자 결정 11/01 16:49): 소속 노조의 공개 성명 게시판 한 곳만. 일반 robots 검사는 약하게 하지 않는다.
 const KPTU_ROBOTS='User-agent: *\nDisallow: /\n\nUser-agent: Yeti\nDisallow: /adm\nDisallow: /member\n';
 test('robots 예외: 예외 목록은 kptu·laborparty 두 곳뿐, 카탈로그 robotsException도 두 곳뿐(명진 결정 주석)', () => {
   assert.deepEqual([...H.ROBOTS_EXEMPT_KEYS],['kptu','laborparty']);
@@ -843,7 +843,7 @@ test('공공운수노조: 바로 읽기는 하지 않는다(하루 3번 예약 �
   assert.deepEqual(r,{ok:true,source:'kptu',status:'scheduled_only',inserted:0});assert.equal(h.calls.site.length,0);
 });
 
-// 노동당 robots 예외(명진 결정 11/01 21:08): 공공운수노조 예외와 같은 조건.
+// 노동당 robots 예외(사용자 결정 11/01 21:08): 공공운수노조 예외와 같은 조건.
 test('노동당: robots.txt를 거절(403)해도 목록 한 쪽 + 새 글만 읽는다 — robots.txt는 묻지 않고, 요청 머리 그대로, 바로 읽기 없음', async () => {
   const sites={'https://laborparty.kr/?page_id=13642':FX('laborparty.html'),
     'https://laborparty.kr/?mod=document&page_id=13642&uid=5001':FX('article-ko.html'),
@@ -1440,7 +1440,7 @@ test('E3 translate 거절: 차단 명단 사람·owner 아닌 사람·없는 id�
   assert.equal(h.db.app_outside_posts[0].body_ko,null,'남의 옛 글은 그대로');
 });
 
-// NEWS-운영자만(S63-03, 명진 11/16): [사회운동] 수집·화면 입구도 운영자 기능 키 'outside' 작업공간만. 화면 숨김만으로 끝내지 않는다.
+// NEWS-운영자만(S63-03, 사용자 11/16): [사회운동] 수집·화면 입구도 운영자 기능 키 'outside' 작업공간만. 화면 숨김만으로 끝내지 않는다.
 test("NEWS-운영자만: 'outside' 키가 없는 작업공간의 화면 입구는 읽기·AI·저장 없이 403, 키가 아무 곳에도 없으면 예약 수집도 하지 않음", async () => {
   for(const newsWs of [WS2,null]){
     const h=harness({newsWs,sources:[{workspace_id:WS,source_key:'kctu'}],sites:kctuSites()});

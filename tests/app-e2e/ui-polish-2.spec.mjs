@@ -48,7 +48,7 @@ test('PC 1280: 사업 보고 칸·고른 보고가 주소에 적히고 새로고
   await where.getByRole('button',{name:'언론',exact:true}).click();
   // S52-22 → ORG-탭안보기메뉴 ②(사용자 "B안"): PC는 [종류 ▾] 상자가 거르기 단추 창 안이라 그 단추에 초점.
   await expect(page.locator('#reportFilterChip')).toBeFocused();
-  // [회의]로 가면 주소의 칸이 회의로 바뀐다. MTG-기본종류전체(11/15 명진): 기본은 [종류 전체]라 그때만 주소에서 빠진다.
+  // [회의]로 가면 주소의 칸이 회의로 바뀐다. MTG-기본종류전체(11/15 사용자): 기본은 [종류 전체]라 그때만 주소에서 빠진다.
   await pickReportKind(page,'회의');
   await expect(page).toHaveURL(/[?&]chip=meeting(?:&|$)/);
   await pickReportKind(page,'전체');

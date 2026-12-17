@@ -59,7 +59,7 @@ const accounts=accountSlots.map(slot=>{
   slot.replaceWith(host);host.append(trigger);panel.append(...settingsRows(row),...opsRows({updates}));document.body.append(panel);
   return {host,trigger,panel,updates,nativePopover,...row};
 });
-// S68-36 메뉴 창 정리(명진 11/23 확정) → UIU3(요청 3638 ① B) → MENU-폰막대②(2026-12-11 사용자 가안): 계정 줄은 내 프로필 · 설정 · 업데이트 · 잠금 ·
+// S68-36 메뉴 창 정리(사용자 11/23 확정) → UIU3(요청 3638 ① B) → MENU-폰막대②(2026-12-11 사용자 가안): 계정 줄은 내 프로필 · 설정 · 업데이트 · 잠금 ·
 // (앱 내려받기 — 브라우저일 때만, 요청 4140), 다음에 운영자 줄(업데이트 기록 — 꺼 둠). 폰 [메뉴] 창·PC 계정 메뉴 모두 같은 순서, 로그아웃 없음.
 function settingsRows(a){return [a.profile,a.settingsRow,a.newsRow,a.lockRow,a.appDl].filter(Boolean)}
 // 운영자 줄 묶음(보이는 조건은 위 서버 기능 확인 그대로). 요청 4021: 음영 표시는 붙이지 않는다(다른 줄과 같은 모양).
@@ -93,7 +93,7 @@ const mobileAccount=accounts[0];
 const mobileTab=document.querySelector('#mobileMenuTab');
 const menuButton=()=>mobileTab;
 let mobileOpen=false,mobileClosing=false,mobileOpener=null;
-// S68-36 메뉴 창 정리(명진 11/23 확정, S48-6b 순서를 바꿈): 위에서부터 손잡이 → 설정 링크 묶음 → 운영 줄(+ 로그아웃) → 선 → 전체 검색 → 메뉴 칸.
+// S68-36 메뉴 창 정리(사용자 11/23 확정, S48-6b 순서를 바꿈): 위에서부터 손잡이 → 설정 링크 묶음 → 운영 줄(+ 로그아웃) → 선 → 전체 검색 → 메뉴 칸.
 // 메뉴 칸이 맨 아래(하단바 바로 위, 엄지 닿는 곳). 판 높이는 내용만큼이고, 화면보다 길면 아래 끝에 맞춰 열려 메뉴 칸이 먼저 보인다(판 안 스크롤).
 const sheetToBottom=()=>{if(mobilePanel)mobilePanel.scrollTop=mobilePanel.scrollHeight};
 

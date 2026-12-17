@@ -1,4 +1,4 @@
-// PRIVACY-백업안내(S66-01, 시안 docs/design/mockups/backup-export.html, #2677 명진 확정): '내 기록 백업'의 순수 부분.
+// PRIVACY-백업안내(S66-01, 시안 docs/design/mockups/backup-export.html, #2677 사용자 확정): '내 기록 백업'의 순수 부분.
 // 무엇을 담는지(종류·표·읽는 조건), 표를 CSV·읽기용 글로 바꾸는 일, 오래된 백업 고르기. 네트워크·Drive·인증은 handler.ts가 한다.
 // 이 파일은 Deno(Edge)와 Node 시험이 같이 읽는다.
 //

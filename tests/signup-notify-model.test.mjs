@@ -36,7 +36,7 @@ test('알림 줄: signup만 서버 글(text)을 쓰고(한 줄·100자), 다른 
 test('가입자 화면: 서버 함수 하나(app_signup_list)만 읽고, 기기 저장·HTML 끼워 넣기 없음. 입구 줄은 운영자 확인 뒤에만 설정 화면 목록에 있음', () => {
   const view = read('app/signups-view.js');
   assert.deepEqual([...view.matchAll(/\/rest\/v1\/[^'"`]+/g)].map(m => m[0]), ['/rest/v1/rpc/app_signup_list']);
-  // OPS-가입자현황(S62-29, 명진 11/15 23:17 확정): 이메일은 운영자에게 보이는 칸이 됐다(칸 목록은 tests/signup-status-model.test.mjs가 본다). 기기 저장 금지는 CI audit가 본다
+  // OPS-가입자현황(S62-29, 사용자 11/15 23:17 확정): 이메일은 운영자에게 보이는 칸이 됐다(칸 목록은 tests/signup-status-model.test.mjs가 본다). 기기 저장 금지는 CI audit가 본다
   for (const m of view.matchAll(/root\.innerHTML=([^;]+)/g)) assert.match(m[1], /^(waitHtml|failHtml|emptyHtml|\/42501)/, '화면 글은 정해진 부품으로만');
   // UIU3(요청 3638 ① B): 입구 줄은 설정 화면 [운영자] 묶음(settings-view.js) — 운영자 판정(dev_inbox)을 받은 뒤에만 목록에 넣는다(숨김이 아니라 빼기).
   const settings = read('app/settings-view.js');
