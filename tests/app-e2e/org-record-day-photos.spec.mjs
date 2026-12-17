@@ -41,6 +41,8 @@ if(r.request().method()!=='POST')return r.fallback();const body=r.request().post
   if(b.action==='photo-urls')return ok({urls:Object.fromEntries(b.ids.map(id=>[id,`${CDN}/${b.size}/${id}.png`])),failed:{}});
   if(b.action==='media-url')return ok({url:`${CDN}/orig/${b.id}.png`,kind:'photo',name:b.id,expires_in:3000});
   return r.fulfill({status:400,contentType:'application/json',body:JSON.stringify({error:'action_invalid'})})});
+ // 창을 열 때 서버에 묻지 않는다(quiet): 홈이 받아 둔 원드라이브 연결 상태가 있을 때만 줄을 센다 — 받아 둔 상태를 흉내낸다.
+ await page.evaluate(async()=>{const m=await import('/app/diary-onedrive.js');await m.odStatusCached(window.KPTURuntime)});
  await clickView(page,'team');await page.locator('[data-so-org="o"]').first().click();
  await expect(page.locator('#wdModal')).toBeVisible();
  await expect(page.locator('#wdInboxClip [data-basket-clip]')).toBeVisible();
