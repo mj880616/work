@@ -61,6 +61,7 @@ import {mountHomeResurface} from './home-resurface.js'; // READ-밑줄다시보�
 import {applyHomeCells} from './home-cells.mjs'; // HOME-줄마다두칸(요청 3949): 폴드 펼침 [하루] 칸을 줄마다 두 칸씩 짝짓는 자리 계산 한 곳
 import {mountDayFill} from './home-day-fill.js'; // HOME-하루채우기: 오늘 사진·읽을 만한 글·이런 기록은 어때요?(세 칸의 renderer)
 import {readDayPicks, askDayPicks, markSuggestDone, setSuggestDone} from './home-day-picks-data.js'; // HOME-하루채우기 ②·③ 서버 결과(ai-assist·owner 표)
+import {urgentLine, readUrgentPromises} from './home-urgent-model.mjs'; // HOME-급한것(요청 #4510): 홈 맨 위 '급한 것' 한 줄 계산은 이 모델 하나
 import {homeCardOff, hideHomeCard, HOME_OFF_EVENT} from './home-off.js'; // S67-52 HOME-칸끄기: 끈 칸은 그리지도 AI에 묻지도 않는다(서버 화면 기억 view_prefs.home_off)
 import {myFeaturesOrNull} from './my-features.js';
 import {notify} from './small-notice.js';
@@ -113,6 +114,7 @@ const length = text => [...String(text ?? '')].length;
 root.innerHTML = `<div class="journal-head">${HEAD_MARK_HTML}<b class="journal-day-title" data-journal-title aria-live="polite"></b><div class="journal-week-nav"><button type="button" class="icon-btn" data-journal-prev aria-label="이전 주">‹</button><div class="journal-days" data-journal-days role="group" aria-label="이번 주 날짜"></div><button type="button" class="icon-btn" data-journal-next aria-label="다음 주">›</button><button type="button" class="secondary" data-journal-today>이번 주</button></div><button type="button" class="journal-find" data-journal-find aria-label="전체 검색"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg></button></div>
 <p class="journal-status" data-journal-status role="status" aria-live="polite"></p>
 <div class="journal-repeat" data-journal-repeat hidden></div>
+<div class="journal-urgent" data-journal-urgent hidden></div>
 <section class="journal-day" data-journal-day>
 <div class="journal-top-cols" data-journal-top-cols><section class="journal-group journal-schedule" data-journal-schedule aria-label="그날 일정"></section><section class="journal-tasks" data-journal-tasks aria-label="할 일"></section></div>
 <div class="journal-day-right" data-journal-day-right>
@@ -567,6 +569,67 @@ window.addEventListener('kptu:calendar-changed', () => {
   if (!$('[data-journal-schedule]')) return;
   for (const key of ['events', 'upcoming', 'milestones']) if (materials[key]?.status === 'ok') void loadGroup(key, undefined, undefined, true);
 });
+// HOME-급한것(요청 #4510, 고른 안 docs/design/approved/home-urgent.md A①·B①·C①·D①): 홈(오늘) 맨 위 한 줄 `지남 n · 오늘 마감 n · 약속 지남 n · 다음 HH:MM 제목 ▾`.
+// 누르면 그 자리에서 항목이 펼쳐지고, 항목 줄은 아래 할 일 칸과 같은 줄(○ 끝냄·글 = 열기·⋯ 메뉴, taskRow)이다. 새 카드 없음.
+// 처음 그리기: 할 일·일정·원장 숫자를 다 받을 때까지는 같은 높이의 빈 줄만 두고, 다 받은 뒤 한 번에 그린다(숫자가 0→2로 바뀌는 깜박임 없음).
+// 할 일을 못 받았으면 '급한 것 없음'이라고 말하지 않고 확인 못 함 한 줄. 일정을 못 받았으면 다음 일정 글만 뺀다. 약속 숫자를 못 받으면 그 칸만 뺀다.
+// 펼침 여부는 이 화면 메모리(urgentOpen) — 항목을 열었다 뒤로 오면 그대로. (서버 저장은 view_prefs 칸 추가 = DB 변경이라 이 PR 범위 밖.)
+let urgentOpen = false, urgentPromises = {key:'', status:'loading', count:0, at:0};
+function ensureUrgentPromises() {
+  const today = todayKey(), key = `${ownerScope(rt)}:${today}`;
+  if (urgentPromises.key === key && (urgentPromises.status === 'loading' || Date.now() - urgentPromises.at < 60000)) return;
+  // 같은 날 다시 읽을 때는 옛 숫자를 그대로 두고(깜박임 없음) 뒤에서 새로 읽는다.
+  urgentPromises = urgentPromises.key === key ? {...urgentPromises, at:Date.now()} : {key, status:'loading', count:0, at:Date.now()};
+  const workspaceId = rt.context.read()?.workspace?.id;
+  void readUrgentPromises({rt, workspaceId, today}).then(got => {
+    if (urgentPromises.key !== key) return;
+    const changed = got.status !== urgentPromises.status || got.count !== urgentPromises.count;
+    urgentPromises = {key, ...got, at:Date.now()};
+    if (changed && $('[data-journal-urgent]')) renderUrgent(currentCard());
+  });
+}
+function urgentEvents() {
+  const read = materials.events, today = todayKey();
+  if (!read || read.status === 'loading') return {loading:true, items:[]};
+  if (read.status !== 'ok') return {loading:false, failed:true, items:[]};
+  return {loading:false, items:read.items.filter(e => e?.start && seoulDateKey(e.start) === today)};
+}
+function renderUrgent(card) {
+  const host = $('[data-journal-urgent]'); if (!host) return;
+  const show = mode === 'day' && selected === todayKey();
+  host.hidden = !show;
+  if (!show) return;
+  ensureUrgentPromises();
+  const line = urgentLine({tasks:card.tasks, events:urgentEvents(), promises:urgentPromises, today:todayKey(), now:Date.now()});
+  if (!line.ready) { host.setAttribute('aria-busy', 'true'); host.innerHTML = '<div class="journal-urgent-line is-wait" data-journal-urgent-wait aria-hidden="true"></div>'; return; }
+  host.removeAttribute('aria-busy');
+  const eventsFailed = !!urgentEvents().failed;
+  const wrap = document.createElement('div'); wrap.className = 'journal-urgent-box';
+  const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'journal-urgent-line'; toggle.dataset.journalUrgentToggle = '';
+  toggle.setAttribute('aria-controls', 'journalUrgentList');
+  const tasksFailed = !!card.tasks.failed;
+  const bits = [];
+  if (tasksFailed) bits.push('<span class="journal-urgent-part">급한 것을 확인하지 못했어요</span>');
+  else if (line.calm) bits.push('<span class="journal-urgent-part">급한 것 없음</span>');
+  else for (const part of line.parts) bits.push(`<span class="journal-urgent-part${part.late ? ' is-late' : ''}" data-journal-urgent-part="${part.key}">${esc(part.label)} ${esc(part.text)}</span>`);
+  const next = eventsFailed ? '' : `<span class="journal-urgent-next" data-journal-urgent-next>${esc(line.nextText)}</span>`;
+  toggle.innerHTML = `<span class="journal-urgent-parts">${bits.join('<span class="journal-urgent-dot" aria-hidden="true"> · </span>')}</span>${next ? `<span class="journal-urgent-dot" aria-hidden="true"> · </span>${next}` : ''}<span class="journal-urgent-caret" aria-hidden="true"></span>`;
+  const list = document.createElement('div'); list.id = 'journalUrgentList'; list.className = 'journal-urgent-list'; list.dataset.journalUrgentList = '';
+  const ul = document.createElement('ul'); ul.className = 'journal-items';
+  for (const item of line.items) {
+    if (item.key === 'event') { const li = eventRow({time:item.time, title:item.text + (item.now ? ' (지금)' : ''), text:item.text, open:item.open, color:''}); li.dataset.journalUrgentItem = 'event'; ul.append(li); continue; }
+    if (item.key === 'promise') { const li = document.createElement('li'); li.className = 'journal-item journal-urgent-promise'; li.dataset.journalUrgentItem = 'promise'; li.innerHTML = `<div class="journal-item-body"><span class="journal-item-open">${esc(item.text)}</span></div>`; ul.append(li); continue; }
+    const li = taskRow({id:item.id, text:item.text, task:item.task, open:item.open}, {pending:true}); li.dataset.journalUrgentItem = item.key;
+    if (item.dayText && item.key === 'over') li.querySelector('.journal-item-body')?.insertAdjacentHTML('beforeend', `<small class="journal-urgent-late" data-journal-urgent-late>${esc(item.dayText)}</small>`);
+    ul.append(li);
+  }
+  list.append(ul);
+  setUrgentOpen(toggle, list, urgentOpen && line.items.length > 0);
+  toggle.disabled = line.items.length === 0;
+  wrap.append(toggle, list);
+  host.replaceChildren(wrap);
+}
+function setUrgentOpen(toggle, list, open) { toggle.setAttribute('aria-expanded', open ? 'true' : 'false'); list.hidden = !open; toggle.classList.toggle('is-open', open); }
 function renderDay() {
   opens = new Map(); openSeq = 0;
   const card = currentCard();
@@ -574,6 +637,7 @@ function renderDay() {
   resurfaceLine.render(selected, {hidden:mode === 'week'});
   renderSchedule(card);
   renderTasks(card);
+  renderUrgent(card); // 항목 줄이 opens 열쇠를 받아야 하므로 위 칸들이 그려진 같은 차례 안에서
   const host = $('[data-journal-materials]');
   // ORG/BIZ-기록하나로 O-4 ②(JOURNAL-이번주보고표 결정 11/09): 전환 주(RECORD_ONE_FROM)부터는 [하루]에 ④ 주간보고 재료를 그리지 않는다
   // (보고는 [주간 정리]·담당조직 전체 표·사업 보고에서). 그 앞 주(옛 보고)는 예전 주간보고 재료 그대로.
@@ -1080,6 +1144,7 @@ function renderMode() {
   root.dataset.journalMode = mode;
   days.hidden = mode === 'week';
   $('[data-journal-day]').hidden = mode === 'week';
+  if (mode === 'week') { const u = $('[data-journal-urgent]'); if (u) u.hidden = true; }
   if (mode === 'week') { repeatLine.render(selected, {hidden:true}); resurfaceLine.render(selected, {hidden:true}); }
   $('[data-journal-weekly-root]').hidden = mode !== 'week';
 }
@@ -1892,6 +1957,7 @@ root.addEventListener('click', event => {
   // 브라우저는 한 번 받기에 실패한 모듈을 같은 페이지에서 다시 받지 않는다 → 앱의 다른 화면 받기 실패와 같이 다시 연다(주소에 [주간 정리]가 남아 그 화면으로).
   if (button.matches('[data-journal-kit-retry]')) { location.reload(); return; }
   if (button.matches('[data-journal-open]')) { const target = opens.get(button.dataset.journalOpen); if (target) void openOriginal(target, button); return; }
+  if (button.matches('[data-journal-urgent-toggle]')) { urgentOpen = button.getAttribute('aria-expanded') !== 'true'; setUrgentOpen(button, $('[data-journal-urgent-list]'), urgentOpen); return; }
   if (button.matches('[data-journal-complete]')) return void taskLine.complete(button.dataset.journalComplete, button);
   if (button.matches('[data-journal-task-menu]')) return taskLine.openMenu(button);
   if (button.matches('[data-journal-diary-open]')) { void openDiaryDay(selected); return; }
