@@ -2,6 +2,8 @@
 
 📱 폰 가능 — 이 문서는 설계만 한다. 앱 코드·DB·Edge·Supabase Auth 설정·비밀값 변경 없음.
 
+> 2026-12-17 이어짐(PHOTOTAG-P1): 허용 클라이언트 한 값(`app_mcp_settings.allowed_client_id`)은 **AI마다 한 줄인 연결 표 `app_mcp_clients`**로 바뀌었다(Claude 줄은 옛 설정을 복사, 문지기는 열쇠 `client_id`의 연결 줄을 보고 상한은 연결마다 따로). Muse 등 다른 AI 연결·사진 전용 연결은 [photo-tags-muse.md](photo-tags-muse.md) 3절이 기준이다. 이 문서의 '설정 행·허용 클라이언트' 설명은 그 표의 Claude 줄로 읽는다.
+
 - 3판: 2026-11-27, Claude Code 웹. 사용자 결정 D5(2026-11-27)로 읽기 범위를 넓힘 — 15절. 기준 main `ea2da85`(#3248).
 - 2판: 2026-11-13, Claude Code 웹(작업 세션 S61-25). 기준 main `b8ce04a`(#2518). 1판: 2026-10-21 #913.
 - 원장 행: `docs/roadmap.md`의 MCP-Claude읽기(재개). 사용자 11/13 지시: "claude.ai 어느 대화에서든 Claude가 사용자의 Web2 기록을 읽기 전용으로 언제든 읽게."

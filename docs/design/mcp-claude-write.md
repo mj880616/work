@@ -2,6 +2,8 @@
 
 📱 폰 가능 — 설계 + 코드. 적용(DB·요청 전 함수·Edge 배포)은 커맨드센터가 한다(AGENTS.md 6~8절).
 
+> 2026-12-17 이어짐(PHOTOTAG-P1): 허용 클라이언트 한 값(`app_mcp_settings.allowed_client_id`)은 **AI마다 한 줄인 연결 표 `app_mcp_clients`**로 바뀌었다(Claude 줄은 옛 설정을 복사, 문지기는 열쇠 `client_id`의 연결 줄을 보고 상한은 연결마다 따로). Muse 등 다른 AI 연결·사진 전용 연결은 [photo-tags-muse.md](photo-tags-muse.md) 3절이 기준이다. 이 문서의 '설정 행·허용 클라이언트' 설명은 그 표의 Claude 줄로 읽는다.
+
 - 1판: 2026-11-28, Claude Code 웹. 기준 main `5e6bffc`(#3289).
 - 2판: 2026-11-28, Claude Code 웹(예약 작업 세션). #3293 head `e22d27b` 위. 11절(③ 파일 첨부) 더함.
 - 4판: 2026-12-12, 13절(금지 목록 풀기 — 사용자 결정 "모든 곳 / 다 열어") 더함. 3.2 표의 원장·가족·AI 제외·통화 줄과 12.3은 13절이 대신한다.
