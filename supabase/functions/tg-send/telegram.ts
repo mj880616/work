@@ -59,28 +59,30 @@ const makeClient = (session: string, creds: { apiId: number; apiHash: string }, 
     baseLogger: new Logger(LogLevel.NONE), // 만들 때 찍는 판 안내까지 끈다
   });
 
-// 연결 실패 원인을 운영 기록에 남긴다(오류 종류·짧은 글만, 번호·세션·열쇠는 오류 글에 없음 — 숫자는 지워 둔다).
+// 연결 실패 원인은 여기서 찍지 않는다(어댑터는 기록하지 않음). 오류 종류·짧은 글을 diag에 담아 던지고,
+// 기록은 판단 부분(handler)의 log 한 곳이 글자만 남겨 쓴다(tgConnectDiag).
 const why = (e: unknown) => {
   const x = e as Any;
-  const kind = String(x?.constructor?.name || typeof e).slice(0, 40);
-  const msg = String(x?.errorMessage || x?.message || x || "").replace(/\d+/g, "#").replace(/\s+/g, " ").slice(0, 160);
+  const kind = String(x?.constructor?.name || typeof e);
+  const msg = String(x?.errorMessage || x?.message || x || "");
   return `${kind}:${msg}`;
 };
 
-const tryConnect = async (client: TelegramClient, way: string): Promise<boolean> => {
+const tryConnect = async (client: TelegramClient, way: string, notes: string[]): Promise<boolean> => {
   try { (client as Any).setLogLevel("none"); } catch { /* 옛 판 */ }
-  try { await client.connect(); } catch (e) { console.log(`tg_try_${way}_fail ${why(e)}`); }
+  try { await client.connect(); } catch (e) { notes.push(`${way}=${why(e)}`); }
   if (client.connected) return true;
-  console.log(`tg_try_${way}_not_connected`);
+  if (!notes.some((n) => n.startsWith(`${way}=`))) notes.push(`${way}=not_connected`);
   try { await client.destroy(); } catch { /* 이미 끊김 */ }
   return false;
 };
 
 export const connectGramjs: TgConnect = async (session, creds) => {
+  const notes: string[] = [];
   let client = makeClient(session, creds, true);
-  if (!(await tryConnect(client, "wss"))) {
+  if (!(await tryConnect(client, "wss", notes))) {
     client = makeClient(session, creds, false);
-    if (!(await tryConnect(client, "tcp"))) throw { errorMessage: "CONNECT_FAILED" };
+    if (!(await tryConnect(client, "tcp", notes))) throw { errorMessage: "CONNECT_FAILED", diag: notes.join(";") };
   }
   const api: TgClient = {
     save: () => String((client.session as Any).save() || ""),
