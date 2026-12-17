@@ -1,4 +1,4 @@
-// LIFE-L1(요청 #4634, docs/design/life-tab.md 6절): 하단바 [생활] 칸의 화면 틀. #habitsView·#wardrobeView·#plantsView의 유일한 만든 주인.
+// LIFE-L1(요청 4634번, docs/design/life-tab.md 6절): 하단바 [생활] 칸의 화면 틀. #habitsView·#wardrobeView·#plantsView의 유일한 만든 주인.
 // - 습관: 홈 습관 시트와 같은 renderer(home-repeat.js)를 화면 안 자리에 그린다(openPage) — 카드·칠하기·세부·새 습관이 한 벌의 코드.
 //   홈 줄은 그대로 홈에 있다(결정 4). 이 화면은 자기 상태 하나(홈 줄과 따로 읽음)이고, 떠날 때 'kptu:repeat-stale'로 홈 줄이 다시 읽게 한다.
 // - 옷장·식물: L2·L3에서 채운다. 지금은 노트 속 옷장·식물로 가는 한 줄 자리만(자료는 지금처럼 노트·기록에 있음, 결정 5).

@@ -19,19 +19,19 @@ test('MENU-폰막대: 폰 하단바 = 숨긴 메뉴 뺀 모든 메뉴(사용자 
   const layout = withFeatures(USER, null);
   for (const wide of [false, true]) {
     const p = phoneSplit(layout, wide);
-    assert.deepEqual(p.bar, ['home', 'note', 'calendar', 'team', 'photos', 'read', 'files'], String(wide));
+    assert.deepEqual(p.bar, ['home', 'note', 'calendar', 'team', 'photos', 'read', 'files', 'life'], String(wide)); // LIFE-L1: 저장값에 없던 [생활]은 위 메뉴 끝
     assert.deepEqual([p.rest, p.tail], [[], []]);
-    assert.deepEqual([p.fromRest, p.fromTail], [2, 0]);
+    assert.deepEqual([p.fromRest, p.fromTail], [3, 0]);
   }
   assert.equal(normalizeLayout(USER).bar.length, BAR_MAX);
-  assert.deepEqual(phoneSplit(withFeatures(defaultLayout(), null)).bar, ['home', 'note', 'calendar', 'files', 'photos', 'read', 'team']);
+  assert.deepEqual(phoneSplit(withFeatures(defaultLayout(), null)).bar, ['home', 'note', 'calendar', 'life', 'files', 'photos', 'read', 'team']);
 });
 
 test('MENU-폰막대: 아래 붙는 메뉴도 하단바 끝에, 숨긴 메뉴는 올라오지 않음', () => {
   const layout = withFeatures({bar: ['home', 'note'], rest: ['read', 'bottom', 'files', 'team', 'hidden', 'photos', 'calendar']}, null);
   const p = phoneSplit(layout);
-  assert.deepEqual(p.bar, ['home', 'note', 'read', 'files', 'team']);
-  assert.deepEqual([p.fromRest, p.fromTail], [1, 2]);
+  assert.deepEqual(p.bar, ['home', 'note', 'read', 'life', 'files', 'team']); // [생활]은 위 메뉴(아래 칸 앞)
+  assert.deepEqual([p.fromRest, p.fromTail], [2, 2]);
   assert.ok(!p.bar.includes('photos') && !p.bar.includes('calendar'));
 });
 

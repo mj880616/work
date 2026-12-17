@@ -149,7 +149,7 @@ test('메뉴: [저장한 글](옛 이름 읽을 거리, S68-34)은 [읽기] 칸 
   const sub = item.sub.find(s => s.view === 'reading');
   assert.equal(sub.label, '저장한 글');
   assert.equal(sub.feature, undefined);
-  assert.equal(DEFAULT_REST[0], 'read', 'NAV-잊지말기메뉴뺌: 그 앞 잊지 말기 칸은 없다');
+  assert.equal(DEFAULT_REST[1], 'read', 'NAV-잊지말기메뉴뺌: 그 앞 잊지 말기 칸은 없다(LIFE-L1: 앞은 [사진] 하나)');
   const none = withFeatures(defaultLayout(), []);
   assert.ok(none.rest.includes('read') && none.subs.read.includes('reading'), '운영자 기능이 없어도 보인다');
   assert.equal(none.views.read, 'reading', '운영자 기능이 없으면 [읽기]는 저장한 글을 연다');
