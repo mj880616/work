@@ -426,3 +426,32 @@ test('기능이 꺼진 작업공간은 조직 관리 ⋯에 [교섭 현황 표]�
  expect(db.reads).toBe(0);
  expect(errors).toEqual([]);
 });
+// 요청 #4399(남은 지적): 교섭 건 ⋯ 메뉴(조직 상세 줄 ⋯·교섭 건 창 ⋯)의 글자·줄 높이가 공용 ⋯ 메뉴 기준(.basket-link-menu = --kptu-text-meta·--kptu-touch-target)과 같다.
+// 창(.modal) 안에서 공용 줄 글자 버튼(button.row-act 11px·높이 자동 ≈15px)에 덮여 작아지던 것을 막는다.
+const menuLook=(page,sel)=>page.evaluate(s=>{
+ const cs=getComputedStyle(document.documentElement);
+ const probe=document.createElement('div');probe.style.cssText='position:absolute;visibility:hidden';document.body.appendChild(probe);
+ probe.style.height=cs.getPropertyValue('--kptu-touch-target').trim()||'44px';probe.style.fontSize=cs.getPropertyValue('--kptu-text-meta').trim();
+ const want={h:probe.getBoundingClientRect().height,f:getComputedStyle(probe).fontSize};probe.remove();
+ return {want,got:[...document.querySelectorAll(s+' [data-bg-act]')].map(b=>({f:getComputedStyle(b).fontSize,h:Math.round(b.getBoundingClientRect().height)}))};
+},sel);
+for(const width of [412,1280])test(`교섭 건 ⋯ 메뉴 글자·줄 높이가 공용 ⋯ 메뉴와 같다(줄 ⋯·창 ⋯) ${width}px`,async({page})=>{
+ const {errors}=await fixture(page,{width});
+ await openOrg(page,'oa');
+ const sec=page.locator('#wdBargain');
+ await expect(sec.locator('[data-bg-case="c1"]')).toBeVisible();
+ await sec.locator('[data-bg-case="c1"] [data-bg-menu]').click();
+ await expect(page.locator('#bgRowMenu')).toBeVisible();
+ let look=await menuLook(page,'#bgRowMenu');
+ expect(look.got).toHaveLength(2);
+ for(const g of look.got){expect(g.f).toBe(look.want.f);expect(g.h).toBe(Math.round(look.want.h))}
+ await page.keyboard.press('Escape');await expect(page.locator('#bgRowMenu')).toBeHidden();
+ await sec.locator('[data-bg-case="c1"]').click();
+ await expect(page.locator('#bgModal')).toBeVisible();
+ await page.locator('#bgModal [data-bg-win-menu]').click();
+ await expect(page.locator('#bgRowMenu')).toBeVisible();
+ look=await menuLook(page,'#bgRowMenu');
+ expect(look.got).toHaveLength(2);
+ for(const g of look.got){expect(g.f).toBe(look.want.f);expect(g.h).toBe(Math.round(look.want.h))}
+ expect(errors).toEqual([]);
+});
