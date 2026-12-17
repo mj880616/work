@@ -31,7 +31,7 @@
 //   (업무 묶음은 처리 전 업데이트가 있을 때만). '업무 · 기억할 것'·'가족 · 기억할 것' 칸(family-remind.js)은 그대로다.
 // - FW111-4a FORGETWORK ④-a(요청 4411, 사용자 결정 2026-12-14, 설계 docs/design/forget-work-repurpose.md 4절): 목록 맨 위 '다가오는 것 n' 묶음 —
 //   업무 달력의 내일 일정(하루 전 아침부터 '준비할 것') + 기한이 내일인 할 일('곧 기한'), 시각 순. 반복 회의·하루 종일 일정은 뺀다. AI 호출 없음.
-//   줄 = 같은 공용 부품 rowHtml(acts로 버튼만 [준비됨][알림 끄기] / [했음][기한 바꾸기]). 읽기·상태는 forget-upcoming.js, 표시 상태는 이번 접속 메모리(서버 칸은 DB 변경이 필요해 제안으로 남김).
+//   줄 = 같은 공용 부품 rowHtml(acts로 버튼만 [준비됨][알림 끄기] / [했음][기한 바꾸기]). 읽기·상태는 forget-upcoming.js, 표시 상태는 서버 화면 기억 view_prefs.upcoming_done(FW112, 서버가 받지 않으면 상태 줄로 알림 — FGUPC).
 //   재료(일정·할 일)를 다 읽은 뒤 한 번에 그린다(묶음이 늦게 끼어드는 깜박임 없음). 숫자는 홈 숫자와 같은 함수(inbox-count.js forgetOpenCount) 한 곳.
 // 이 파일이 이 목록 자리의 유일한 renderer다. 기기 저장 없음.
 import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
@@ -50,7 +50,11 @@ import {FIRM_LABEL, draftOf, metaLine, noteLine} from './family-notes-model.mjs'
 import {decide as decideFamily, hasFamily, readNotes} from './family-notes-data.js';
 import {createUpcoming} from './forget-upcoming.js';
 import {upcomingLine} from './forget-upcoming-model.mjs';
+import {readWaiting, setWaiting} from './forget-waiting.js';
+import {waitingGroups, waitingLine, waitingLateCount, remindChoices} from './forget-waiting-model.mjs';
+import {askChoice} from './small-notice.js';
 
+export const UPC_REFUSED = '표시를 저장하지 못했어요. 다시 열면 이 줄이 또 보여요';
 // 줄 앞 흐린 출처 꼬리표(거르기가 아니라 어디서 왔는지 보이기만). FORGETWORK: 업무 제안 출처(텔레그램·소식·AI 제안·상대 약속)는 목록에 없다.
 export const SOURCE_TAG = Object.freeze({family: '가족', update: ''});
 
@@ -79,7 +83,10 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
   let notes = [], fOn = false, fWs = '', status = '', scope = radarScope(rt);
   let query = ''; // S70-57 UI-메뉴별검색: '잊지 말기에서 찾기' 글자(맨 위 칸, basket.js가 setQuery로 넘김). 메모리만, 거르기는 아래 items() 한 곳.
   const busy = new Set();
-  const upcoming = createUpcoming({rt, win, onChange: () => paint()});
+  // FGUPC: [준비됨]·[알림 끄기] 표시를 서버가 받지 않으면 상태 줄로 알린다(이 기기·이번 접속에서만 빠져 있고, 새로 고치면 다시 보인다).
+  const upcoming = createUpcoming({rt, win, onChange: () => paint(), onRefused: () => say(UPC_REFUSED)});
+  // FORGETWORK ①-c(요청 4411): '기다리는 것' — 상대가 나에게 한 약속(app_waiting_items). 읽기가 끝나기 전에는 목록을 그리지 않는다(묶음이 끼어드는 깜박임 방지).
+  let waiting = [], wLoaded = false, wWs = '';
   let fKnown = false; // 가족 기능 판정이 끝났나 — 끝나기 전에는 목록을 그리지 않는다(한 목록이었다가 두 묶음으로 바뀌는 깜박임 방지)
   const shutMem = new Map(); // 묶음 접힘: 서버 view_prefs.forget_shut이 기준, 서버가 거절하면 이번 접속만 이 메모리(기기 저장 없음)
   const groupShut = name => shutMem.has(name) ? shutMem.get(name) : !!viewPrefs.getForgetShut?.(name);
@@ -120,13 +127,20 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     const upc = upcoming.items().filter(it => hit(it.title)).map(it => rowHtml({id: `p:${it.kind[0]}:${it.id}`, ...upcomingLine(it), busy: upcoming.isBusy(it), dots: false, src: '',
       acts: it.kind === 'task' ? [['upc-task-done', '했음'], ['upc-task-due', '기한 바꾸기']] : [['upc-ready', '준비됨'], ['upc-off', '알림 끄기']], attrs: `data-forget-src="upcoming" data-upc-day="${esc(it.day)}"`}));
     const upcGroup = upc.length ? {html: groupHtml({key: 'upcoming', kind: 'upcoming', label: '다가오는 것', count: upc.length, rows: upc, open: !shutMem.get('upcoming')})} : null;
-    if (!fOn && !upcGroup) return sorted;
-    if (!fOn) return [upcGroup, sorted.length && {html: groupHtml({key: 'work', kind: 'work', label: '업무 · 잊지 말기 제안', count: sorted.length, rows: sorted.map(x => x.html), open: !groupShut('work')})}].filter(Boolean);
+    // FORGETWORK ①-c: 기다리는 것 — 지난 것은 [받음][됐어][다시 알림], 아직인 것은 흐리게(버튼 [받음][됐어]만). 머리 숫자 = 지난 것만(홈과 같은 셈).
+    const wg = waitingGroups(waiting.filter(w => hit(w.who, w.what)));
+    const wRow = (w, late) => rowHtml({id: `w:${w.id}`, ...waitingLine(w), busy: busy.has(`w:${w.id}`), dots: false, src: '',
+      acts: late ? [['wait-received', '받음'], ['wait-dropped', '됐어'], ['wait-remind', '다시 알림']] : [['wait-received', '받음'], ['wait-dropped', '됐어']],
+      attrs: `data-forget-src="waiting"${late ? '' : ' data-wait-pending'}`});
+    const wRows = [...wg.late.map(w => wRow(w, true)), ...wg.wait.map(w => wRow(w, false))];
+    const waitGroup = wRows.length ? {html: groupHtml({key: 'waiting', kind: 'waiting', label: '기다리는 것', count: wg.late.length, rows: wRows, open: !shutMem.get('waiting')})} : null;
+    if (!fOn && !upcGroup && !waitGroup) return sorted;
+    if (!fOn) return [upcGroup, waitGroup, sorted.length && {html: groupHtml({key: 'work', kind: 'work', label: '업무 · 잊지 말기 제안', count: sorted.length, rows: sorted.map(x => x.html), open: !groupShut('work')})}].filter(Boolean);
     // V90-HM5 FORGET-색으로묶기(2026-12-08 사용자 결정 이슈 3776, 시안 docs/design/approved/home-forget-color-groups.html): 머리 줄 글자는 기억할 것 상자 머리와 같은 꼴
     // '업무 · 잊지 말기 제안 n'·'가족 · 잊지 말기 제안 n'(앞 표시 ■·● 없음). 업무·가족은 바탕색으로 가른다. 위·아래 기억할 것 상자와의 순서·색은 CSS 한 곳(ui-standard.css)이 정한다.
     // FORGETWORK: 업무 제안이 없어져 묶음은 줄이 있는 것만 그린다(업무 묶음 = 처리 전 업데이트가 있을 때만).
     const fam = newestFirst(famOut), shown = (kind, label, rowsIn) => ({html: groupHtml({key: kind, kind, label: `${label} · 잊지 말기 제안`, count: rowsIn.length, rows: rowsIn.map(x => x.html), open: !groupShut(kind)})});
-    return [upcGroup, sorted.length && shown('work', '업무', sorted), fam.length && shown('family', '가족', fam)].filter(Boolean);
+    return [upcGroup, waitGroup, sorted.length && shown('work', '업무', sorted), fam.length && shown('family', '가족', fam)].filter(Boolean);
   }
   // FILES-다시그리기메뉴자리: 메뉴가 열린 채 다시 그려도(재조회·다른 화면 알림) 열린 ⋯ 메뉴는 같은 줄의 새 칸에 붙는다(공용 keepMenus).
   function paint() { return keepMenus([more], {attrs:['data-forget-more']}, paintNow); }
@@ -136,10 +150,10 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     const list = items(), u = updates();
     const focus = host.contains(document.activeElement) ? {row: document.activeElement.closest('[data-nbx-row]')?.dataset.nbxRow, act: document.activeElement.dataset.nbxAct || ''} : null;
     // 화면을 열 때 한 번에 최종 모양: 업데이트 줄 읽기가 끝나기 전에는 묶음을 그리지 않는다(가족 묶음만 먼저 그렸다가 업무 묶음이 끼어드는 깜박임 방지).
-    if (list.length && fKnown && upcoming.loaded && !u.loading) host.innerHTML = list.map(x => x.html).join('');
+    if (list.length && fKnown && upcoming.loaded && wLoaded && !u.loading) host.innerHTML = list.map(x => x.html).join('');
     // 업데이트를 읽는 동안의 기다림은 정리함의 상태 줄(basket.js)이 보인다. 여기서는 가족 기능 판정만 기다릴 때 그린다(기다림 표시 하나).
-    else if (u.loading && fKnown && upcoming.loaded) host.innerHTML = '';
-    else if (!fKnown || !upcoming.loaded) host.innerHTML = `<li>${waitHtml({rows: 2})}</li>`;
+    else if (u.loading && fKnown && upcoming.loaded && wLoaded) host.innerHTML = '';
+    else if (!fKnown || !upcoming.loaded || !wLoaded) host.innerHTML = `<li>${waitHtml({rows: 2})}</li>`;
     else host.innerHTML = `<li>${emptyHtml('없음', {attrs: 'data-forget-empty'})}</li>`;
     if (statusEl) statusEl.textContent = status;
     if (focus?.row) host.querySelector(`[data-nbx-row="${CSS.escape(focus.row)}"] ${focus.act ? `[data-nbx-act="${CSS.escape(focus.act)}"]` : 'button'}`)?.focus({preventScroll: true});
@@ -153,7 +167,14 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     try { const got = await readNotes(rt, workspace); if (workspace === ws()) { notes = got; fKnown = true; paint(); } }
     catch { notes = []; fKnown = true; paint(); } // 못 읽으면 가족 줄만 빠진다(업무 화면에 오류 줄을 남기지 않음)
   }
-  const refresh = () => Promise.all([loadFamily(), upcoming.refresh()]);
+  async function loadWaiting() {
+    const workspace = ws();
+    if (wWs !== workspace) { wWs = workspace; wLoaded = false; }
+    const got = workspace ? await readWaiting(rt) : [];
+    if (workspace !== ws()) return;
+    waiting = got; wLoaded = true; paint();
+  }
+  const refresh = () => Promise.all([loadFamily(), upcoming.refresh(), loadWaiting()]);
 
   // ── FORGET-업무노트 [가족 노트에]: 고르기 창 없이 그 노트 맨 위 한 줄 → 그 줄을 처리한 것으로(되돌리기는 노트의 그 줄까지 뺀다) ──
   // 넣은 줄은 {kind: 'line', noteId, line}. (업데이트 줄의 [업무 노트에]·[가족 노트에]는 basket.js updateAct가 한다.)
@@ -175,7 +196,7 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
   // 묶음 접힘(V89-HM2): 업무·가족 묶음의 접힘은 서버(view_prefs.forget_shut)에 기억한다. 그릴 때 생기는 toggle은 값이 같아 저장하지 않는다.
   host.addEventListener('toggle', e => {
     const b = e.target?.closest?.('[data-nbx-group]'), kind = b?.dataset.nbxKind;
-    if (kind === 'upcoming') { shutMem.set(kind, !e.target.open); return; } // 다가오는 것: 이번 접속만 접힘(서버 접힘 칸은 업무·가족 둘뿐)
+    if (kind === 'upcoming' || kind === 'waiting') { shutMem.set(kind, !e.target.open); return; } // 다가오는 것·기다리는 것: 이번 접속만 접힘(서버 접힘 칸은 업무·가족 둘뿐)
     if (kind && FORGET_GROUPS.includes(kind) && groupShut(kind) === !!e.target.open) { shutMem.set(kind, !e.target.open); void viewPrefs.setForgetShut?.(kind, !e.target.open); }
   }, true);
 
@@ -244,13 +265,40 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     if (!item) return;
     if (act === 'upc-ready') upcoming.mark('d', item);
     else if (act === 'upc-off') upcoming.mark('o', item);
-    else if (act === 'upc-task-due') upcoming.editTask(item);
+    else if (act === 'upc-task-due') void upcoming.editTask(item).then(ok => { if (!ok) say('할 일 창을 열지 못했어요'); });
     else if (act === 'upc-task-done') void upcoming.taskDone(item).then(ok => { if (!ok) say('할 일을 끝내지 못했어요. 다시 눌러 주세요'); });
+  }
+  // FORGETWORK ①-c 기다리는 것 줄 버튼(id = 줄 id): [받음] = 상대가 해 줌, [됐어] = 더 기다리지 않음 → 줄이 빠지고 '…[되돌리기]'.
+  // [다시 알림] = 내일 · 3일 뒤 · 다음 주 월요일 중 고르면 그때까지 흐린 쪽(숫자에 안 셈). 남에게 보내는 동작은 없다(외부 행동 자동 연결 금지).
+  async function waitingAct(id, act, anchor) {
+    const w = waiting.find(x => x.id === id), key = `w:${id}`;
+    if (!w || busy.has(key)) return;
+    let remindAt = null;
+    if (act === 'wait-remind') {
+      const choices = remindChoices();
+      const pick = await askChoice(anchor, {text: '언제 다시 알릴까요?', choices: choices.map(([value, label]) => ({value, label}))}).catch(() => null);
+      remindAt = choices.find(([value]) => value === pick)?.[2] || null;
+      if (!remindAt) return;
+    }
+    const to = act === 'wait-received' ? 'received' : act === 'wait-dropped' ? 'dropped' : 'remind';
+    busy.add(key); paint();
+    try {
+      await setWaiting(rt, id, to, remindAt);
+      if (to === 'remind') w.remindAt = remindAt; else waiting = waiting.filter(x => x.id !== id);
+      busy.delete(key); paint();
+      // 가족 줄과 같은 공용 되돌리기 알림 하나(offerUndoNotice).
+      if (to !== 'remind') offerUndoNotice({text: to === 'received' ? '받음으로 옮겼어요.' : '기다리지 않기로 했어요.', onUndo: async () => {
+        try { await setWaiting(rt, id, 'waiting'); } catch { return {status: 'failed', message: '되돌리지 못했어요. 다시 시도해 주세요.'}; }
+        waiting = [...waiting.filter(x => x.id !== id), {...w, remindAt: null}]; paint();
+        return {status: 'done', message: '되돌렸어요.'};
+      }});
+    } catch { busy.delete(key); say('바꾸지 못했어요. 다시 눌러 주세요'); }
   }
   // 줄 버튼과 ⋯ 메뉴 항목이 함께 쓰는 한 길(UI-잊지말기줄단추). anchor = 누른 줄 버튼 또는 그 줄의 ⋯(작은 창·고르기 창이 그 옆에 뜬다).
   function rowAct(row, act, anchor) {
     const [kind, id] = [row.slice(0, 1), row.slice(2)];
     if (kind === 'p') { upcomingAct(id, act); return; }
+    if (kind === 'w') { void waitingAct(id, act, anchor); return; }
     if (kind === 'u') { onUpdateAct(id, act, anchor); return; }
     if (kind === 'f') { const n = notes.find(x => x.id === id); if (n) void familyAct(n, act, anchor); }
   }
@@ -277,7 +325,7 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     // S70-57: 맨 위 칸 '잊지 말기에서 찾기'(basket.js registerScreenFind)가 부른다. 같은 글자면 다시 그리지 않는다.
     query: () => query, setQuery: (raw, {again} = {}) => { const next = String(raw ?? ''); if (next === query && !again) return; query = next; paint(); },
     // 처리 전 줄 수(HOME-점잊지말기만): 홈 점·PC 숫자와 같은 공용 forgetOpenCount(inbox-count.js) — 이 목록이 그리는 처리 전 줄의 출처만. 모르면 null.
-    openCount: count => forgetOpenCount({family: fOn ? notes : null, updates: count, upcoming: upcoming.loaded ? upcoming.items().length : null})};
+    openCount: count => forgetOpenCount({family: fOn ? notes : null, updates: count, upcoming: upcoming.loaded ? upcoming.items().length : null, waiting: wLoaded ? waitingLateCount(waiting) : null})};
   paint();
   return api;
 }

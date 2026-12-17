@@ -123,6 +123,12 @@ test('excluded forever: no function names diary, basket, work journal, call, tra
     // TGSEND PR2(20261215030000_tg_send_db, 요청 #4380, 설계 docs/design/tg-send.md 7절): 묶음 도구 목록·묶음 갈래·도구 목록 함수를 같은 서명·같은 권한으로 다시 만들고
     // 텔레그램 보내기 묶음 도구 셋(app_mcp_w_tg_*)을 더함(시험은 tests/auth-handoff/tg-send-db.test.mjs). 요청 전 함수(L1) 목록은 바꾸지 않는다.
     && f !== '20261215030000_tg_send_db.sql'
+    // ORGNOW ⑤(20261216090000_org_now_mcp_read, 요청 #4511): 조직 현황 읽기 함수(app_mcp_org_status)를 같은 서명·같은 권한으로 다시 만들어
+    // 조직 summary가 내 작업공간 조직의 '지금' 문단을 먼저 읽게 함(시험은 tests/security/org-now-mcp-read-migration.test.mjs·tests/auth-handoff/org-now-mcp-read-db.test.mjs). 새 app_mcp_ 함수는 만들지 않는다.
+    && f !== '20261216090000_org_now_mcp_read.sql'
+    // BARGAIN ⑤(20261216220000_bargaining_mcp_read, 요청 #4399, 설계 docs/design/bargaining-cases.md 7절): 교섭 건 읽기 함수 2개·도우미 2개를 새로 만들고
+    // 문지기를 같은 서명·같은 권한으로 바꿔 두 도구 이름과 기능 bargaining 확인을 더함(시험은 tests/security/bargaining-mcp-read-migration.test.mjs·tests/auth-handoff/bargaining-mcp-read-db.test.mjs).
+    && f !== '20261216220000_bargaining_mcp_read.sql'
     && /function (public|private)\.app_mcp_/.test(readFileSync(`supabase/migrations/${f}`, 'utf8')));
   assert.deepEqual(others, []);
 });

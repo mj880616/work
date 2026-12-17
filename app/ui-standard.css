@@ -26,7 +26,7 @@
 /* 버튼(8-9c2): 높이 하나(--ds-control-height = 홈 빠른 입력 [추가] 높이)·모서리 8px·13px·굵기 500, 그림자·그라데이션 없음.
    종류는 넷만: ① 채운 버튼(계정 테마색, 화면당 1개) ② 종류 색(연한 바탕 + 진한 글자) ③ 흰 바탕 + 0.5px 테두리(기본) ④ 빨간 테두리(삭제).
    목록 행·첨부 클립·× 아이콘·글자 링크·글 본문 안 요소·고르기 시트의 칩은 버튼 모양이 아니므로 뺀다. 노트 [달력]의 날짜 칸(.rv-table)은 사업 관리 달력과 같은 month-cal.css 모양. */
-#appView #basketView :is(button:not(.basket-row,.basket-clip,.icon-btn,.quick-text-link,.home-quick-big,.basket-icon-button,.basket-row-copy,.basket-row-more,.kptu-act,.kptu-sb-act,.basket-file-thumb,.note-photo-open,.basket-file-link,.basket-photo-view *,.md-body *,.ed-editor *,.ed-video *,.md-share-cards *,.home-choice-sheet *,.basket-more-menu *,.inbox-find,.inbox-chip,.ft-btn,.nbx *,.nb-node-bar *,.nb-text *,.ds-seg-btn,.ds-doc-icon,.rv-table *,.ed-grip,.ed-toggle-btn,.nxt-q,.hs-btn,.row-swipe-acts *,.ds-chip,.ds-pick),[data-basket-attachments] a:where(:not(.basket-file-link))):where(:not([hidden])){
+#appView #basketView :is(button:not(.basket-row,.basket-clip,.icon-btn,.quick-text-link,.home-quick-big,.basket-icon-button,.basket-row-copy,.basket-row-more,.kptu-act,.kptu-sb-act,.basket-file-thumb,.note-photo-open,.basket-file-link,.basket-photo-view *,.md-body *,.ed-editor *,.ed-video *,.md-share-cards *,.home-choice-sheet *,.basket-more-menu *,.inbox-find,.inbox-chip,.ft-btn,.nbx *,.nb-node-bar *,.nb-text *,.ds-seg-btn,.ds-doc-icon,.rv-table *,.ed-grip,.ed-toggle-btn,.nxt-q,.ed-qback,.hs-btn,.row-swipe-acts *,.ds-chip,.ds-pick),[data-basket-attachments] a:where(:not(.basket-file-link))):where(:not([hidden])){
   box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; gap:6px;
   height:auto; min-height:var(--ds-compact-height); max-width:100%; margin:0; padding:0 var(--ds-compact-pad-x);
   font-family:inherit; font-size:var(--ds-text-button); font-weight:var(--ds-weight-medium); line-height:1.3; text-align:center; text-decoration:none;
@@ -67,6 +67,8 @@
 #appView #basketView .basket-more-menu :is(button:where(:not(.ui-swatch,.ft-btn)),a){ display:flex; align-items:center; width:100%; min-height:var(--kptu-touch-target,44px); margin:0; padding:0 12px; border:0; border-radius:var(--ds-radius-control); background:transparent; color:var(--kptu-ink); font-size:var(--ds-text-button); font-weight:var(--ds-weight-regular); justify-content:flex-start; text-align:left; white-space:nowrap; text-decoration:none; }
 #appView #basketView .basket-more-menu :is(button:where(:not(.ui-swatch,.ft-btn)),a):hover,#appView #basketView .basket-more-menu :is(button:where(:not(.ui-swatch,.ft-btn)),a):focus-visible{ background:var(--kptu-surface-subtle); }
 #appView #basketView .basket-more-menu button:focus-visible{ outline-offset:-2px; }
+/* RC1-06(요청 #4207): 위 줄이 메뉴 단추 글자를 일반 잉크로 정해 [삭제]의 공용 경고색(base-ui.css)을 덮었다 — 같은 자리에서 경고색으로. */
+#appView #basketView .basket-more-menu :is(.basket-menu-danger,.basket-link-danger){ color:var(--kptu-danger); }
 /* 필터 [미분류]의 메모 수는 폰에서만 보인다. */
 #appView #basketView .basket-filter-count{ display:none; }
 
@@ -124,6 +126,7 @@
 #appView #basketView [data-basket-list]:has(.nbx-group[data-nbx-kind]) > [data-forget-section] > [data-basket-rows]{ display:contents; }
 #appView #basketView [data-basket-list]:has(.nbx-group[data-nbx-kind]) [data-nbx-kind="work"]{ order:2; }
 #appView #basketView [data-basket-list]:has(.nbx-group[data-nbx-kind]) [data-nbx-kind="upcoming"]{ order:1; } /* FW111-4a 다가오는 것: 업무 · 기억할 것 칸 바로 아래 */
+#appView #basketView [data-basket-list]:has(.nbx-group[data-nbx-kind]) [data-nbx-kind="waiting"]{ order:1; } /* FORGETWORK ①-c 기다리는 것: 다가오는 것 바로 아래(같은 order, 그리는 순서) */
 #appView #basketView [data-basket-list]:has(.nbx-group[data-nbx-kind]) [data-nbx-kind="family"]{ order:4; }
 #appView #basketView [data-basket-list]:has(.nbx-group[data-nbx-kind]) [data-forget-status]{ order:5; }
 #appView #basketView .basket-row{ font-weight:var(--ds-weight-regular); gap:2px; margin:0; padding:var(--ds-row-pad-y) var(--ds-row-pad-x); min-height:var(--kptu-touch-target,44px); border:0; border-radius:0; background:transparent; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
@@ -2127,7 +2130,8 @@ button.icon-btn.ds-cam:has(.ds-cam-count){ display:inline-flex; align-items:cent
 .nbx-group[data-nbx-kind] > details > summary{ position:relative; padding:0 var(--ds-row-pad-x,10px); border:0; border-radius:var(--ds-radius-control); font-size:var(--ds-text-row,13px); font-weight:var(--ds-weight-medium,500); gap:var(--ds-chip-row-gap,4px); }
 .nbx-group[data-nbx-kind] > details > summary::before{ order:2; margin-left:auto; width:auto; }
 .nbx-group[data-nbx-kind="work"] > details > summary,
-.nbx-group[data-nbx-kind="upcoming"] > details > summary{ background:var(--kptu-group-work-bg); color:var(--kptu-group-work-ink); }
+.nbx-group:is([data-nbx-kind="upcoming"],[data-nbx-kind="waiting"]) > details > summary{ background:var(--kptu-group-work-bg); color:var(--kptu-group-work-ink); }
+.nbx-group[data-nbx-kind="waiting"] [data-wait-pending] :is(.nbx-body,.nbx-meta){ color:var(--kptu-muted); } /* 아직 기다리는 중 = 흐리게(숫자에 안 셈) */
 .nbx-group[data-nbx-kind="family"] > details > summary{ background:var(--kptu-group-family-bg); color:var(--kptu-group-family-ink); }
 .nbx-group[data-nbx-kind="work"] .nbx-src{ background:var(--kptu-group-work-bg); color:var(--kptu-group-work-ink); }
 .nbx-group[data-nbx-kind="family"] .nbx-src{ background:var(--kptu-group-family-bg); color:var(--kptu-group-family-ink); }

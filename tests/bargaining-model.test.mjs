@@ -92,3 +92,33 @@ test('칸 검사 = 서버 한도', () => {
   assert.equal(countsProblem({eligible: -1}), '숫자는 0 이상 정수예요.');
   assert.equal(countsProblem({eligible: 10, voted: 9, yes: 5}), '');
 });
+
+test('BARGAIN ③ 파일 칸: 요지·교섭 건 폴더 이름(업무 자료 폴더 규칙 1~40자·제어 문자 없음)·연결된 자료', async () => {
+  const {filesGist, caseFolderName, linkedDocIds, sortFiles, FOLDER_NAME_LIMIT} = await import('../app/bargaining-model.mjs');
+  assert.equal(filesGist([]), '없음');
+  assert.equal(filesGist([{file_kind: 'agreement'}, {file_kind: 'demand'}, {file_kind: 'agreement'}]), '3개 · 요구안, 합의서');
+  assert.equal(caseFolderName({title: '  2026 임금교섭 '}), '2026 임금교섭');
+  assert.equal(caseFolderName({title: '', year: 2026, kind: 'collective'}), '2026 단체교섭');
+  const long = caseFolderName({title: '가\n나\t' + '다'.repeat(60)});
+  assert.ok([...long].length <= FOLDER_NAME_LIMIT && !/[\u0000-\u001f]/.test(long) && long === long.trim());
+  assert.deepEqual([...linkedDocIds([{document_id: 'a'}, {document_id: 'b'}])], ['a', 'b']);
+  assert.deepEqual(sortFiles([{id: 'y', sort_order: 1}, {id: 'x', sort_order: 0}]).map(f => f.id), ['x', 'y']);
+});
+
+test('BARGAIN ④ 단협 만료: 6개월 경계(서울 날짜 글자)·지남·여러 단협 중 가장 늦은 것·단협·체결만', async () => {
+  const {addMonths, expiryOf, expiriesByOrg} = await import('../app/bargaining-model.mjs');
+  assert.equal(addMonths('2026-08-31', 6), '2027-02-28');
+  assert.equal(addMonths('2026-12-16', 6), '2027-06-16');
+  assert.equal(addMonths('2027-11-30', 3), '2028-02-29');
+  const c = (valid_to, f = {}) => ({kind: 'collective', status: 'concluded', valid_to, ...f});
+  const today = '2026-12-16';
+  assert.deepEqual(expiryOf([c('2026-12-16')], today), {kind: 'soon', day: '2026-12-16'});
+  assert.deepEqual(expiryOf([c('2027-06-16')], today), {kind: 'soon', day: '2027-06-16'});
+  assert.equal(expiryOf([c('2027-06-17')], today), null);
+  assert.deepEqual(expiryOf([c('2026-12-15')], today), {kind: 'expired', day: '2026-12-15'});
+  // 새 단협이 체결되면 옛 만료 표시는 사라진다(가장 늦은 만료 하나).
+  assert.equal(expiryOf([c('2026-12-15'), c('2028-12-31')], today), null);
+  assert.equal(expiryOf([c('2027-01-31', {kind: 'wage'}), c('2027-01-31', {status: 'tentative'}), c('2027-01-31', {deleted_at: 'x'}), c(null)], today), null);
+  const by = expiriesByOrg([{organization_id: 'a', ...c('2027-01-31')}, {organization_id: 'b', ...c('2029-01-01')}], today);
+  assert.deepEqual([...by.keys()], ['a']);
+});

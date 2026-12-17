@@ -174,3 +174,38 @@ for (const [label, width, height] of [['폰 412', 412, 915], ['PC 1280', 1280, 9
     });
   });
 }
+
+// STAB122(merge 줄 간헐 실패 원인): 크게 보기를 닫으면 되돌리기를 기다리던 지우기를 그때 보낸다. 그 실패가 늦게 와서
+// 그 사이 다른 사진(O2)으로 연 크게 보기가 있으면, 전에는 그 화면이 되돌아온 사진(O1)으로 건너뛰어 다음 [삭제]가 O1을 지웠다.
+// 실패 답을 O2를 연 뒤로 붙잡아 두고 풀어, 새 크게 보기가 보던 사진에 머무는지 본다.
+test.describe('폰 412 크게 보기 지우기 늦은 실패', () => {
+  test.use({ viewport: { width: 412, height: 915 } });
+  test('닫으며 보낸 지우기가 늦게 실패해도 새로 연 크게 보기는 보던 사진에 머문다', async ({ page }) => {
+    const state = await fixture(page);
+    let release = null, asked = 0;
+    const held = new Promise(r => { release = r; });
+    await page.route(u => u.origin === SB && u.pathname === '/functions/v1/onedrive-photos', async r => {
+      if (r.request().postDataJSON().action !== 'photo-delete') return r.fallback();
+      asked++;
+      await held;
+      return r.fulfill({ status: 503, json: { error: 'onedrive_unavailable' } });
+    });
+    await openPhotos(page, 412);
+    await expect.poll(() => ids(page)).toEqual(['gd:G1', 'O1', 'gd:G4', 'O2']);
+    const noteText = viewer(page).locator('[data-diary-viewer-note-text]');
+    await page.locator('#photosRoot [data-photos-list] [data-photos-id="O1"]').click();
+    await expect(viewer(page)).toBeVisible();
+    await viewer(page).locator('.diary-viewer-actions [data-od-delete]').click();
+    await expect(noteText).toHaveText(`휴지통으로 옮겼어요 · ${REMAIN}`);
+    await viewer(page).locator('[data-diary-viewer-close]').click();
+    await expect(viewer(page)).toBeHidden();
+    await expect.poll(() => asked).toBe(1);
+    await page.locator('#photosRoot [data-photos-list] [data-photos-id="O2"]').click();
+    await expect(viewer(page)).toBeVisible();
+    release();
+    await expect.poll(() => ids(page)).toEqual(['gd:G1', 'O1', 'gd:G4', 'O2']);
+    await viewer(page).locator('.diary-viewer-actions [data-od-delete]').click();
+    await expect(noteText).toHaveText('휴지통으로 옮겼어요');
+    expect(state.errors).toEqual([]);
+  });
+});

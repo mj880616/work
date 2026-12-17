@@ -64,3 +64,43 @@
 .bg-fields>*,.bg-sum>*{margin:0}
 .bg-lab{margin:0;padding:0;min-height:0}
 .bg-sum textarea.bg-clamped{padding-bottom:0}
+/* ③ 파일 칸: 종류 줄 = 이름표 | 파일 이름 줄들(말줄임으로 양보) | 작은 +. 단추 글자는 줄바꿈하지 않는다(RC11-10). */
+.bg-files{padding:0 0 8px 14px}
+.bg-fk{display:grid;grid-template-columns:max-content minmax(0,1fr) auto;gap:4px 10px;align-items:start;padding:4px 0;border-bottom:var(--ds-line-width) solid var(--kptu-border);border-radius:var(--ds-radius-control)}
+.bg-fk.drop-active{background:var(--kptu-surface-subtle);outline:1px dashed var(--kptu-border-strong)}
+.bg-fk .bg-lab{padding-top:2px;min-width:8.5em}
+.bg-fl{min-width:0}
+.bg-fl ul{list-style:none;margin:0;padding:0}
+.bg-fl li{display:flex;gap:6px;align-items:center;min-width:0;min-height:var(--ds-compact-height-sm);font-size:var(--ds-text-row)}
+.bg-fa{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;text-decoration:underline;text-decoration-color:var(--kptu-border-strong);text-underline-offset:2px}
+.bg-fd{flex:none;white-space:nowrap;font-size:var(--ds-text-meta);color:var(--kptu-faint)}
+/* 파일 줄이 여러 개 붙어 있어 공용 ③ 글자 버튼(row-act)의 44px 누르는 면(::after)이 이웃 줄 [끊기]를 덮는다(아래 줄이 위 줄을 가림).
+   누르는 면을 끄고 단추를 자기 줄 높이(28px)만큼 세워, 누르는 범위가 자기 줄 안에만 있게 한다(메뉴 편집 줄과 같은 규칙). */
+.bg-fl .bg-link-btn{flex:none;align-self:stretch}
+.bg-fl button.row-act.bg-link-btn::after{content:none}
+.bg-fbusy{display:block;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+.bg-fplus{flex:none}
+/* ④ 단협 만료: '교섭 n' 머리 옆 작은 글씨(6개월 안·지남). */
+.wd-bargain .wd-head>div{display:flex;align-items:baseline;gap:8px;min-width:0}
+.bg-expiry{white-space:nowrap;font-size:var(--ds-text-meta);color:var(--ds-kind-basket-ink)}
+.bg-expiry.is-expired{color:var(--kptu-danger)}
+/* ⑥ 교섭 현황 표 창: 기간 줄 → 표(칸 안에서만 가로 스크롤) → [표 복사]·[엑셀 받기]. */
+.bgr-card{display:flex;flex-direction:column}
+.bgr-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bgr-head h2{margin:0;font-size:var(--ds-text-head);font-weight:var(--ds-weight-strong)}
+.bgr-body{flex:1 1 auto;min-height:0;overflow:auto;padding:4px 2px 16px;display:flex;flex-direction:column;gap:8px}
+.bgr-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bgr-tools .ds-seg-btn{white-space:nowrap}
+.bgr-year{display:inline-flex;align-items:center;gap:2px;font-size:var(--ds-text-row)}
+.bgr-range{display:inline-flex;align-items:center;gap:4px;min-width:0}
+.bgr-range input{box-sizing:border-box;height:var(--ds-field-height);min-width:0;max-width:11em;border:var(--ds-line-width) solid var(--kptu-border);border-radius:var(--ds-radius-control);padding:0 6px;background:var(--kptu-surface-subtle);font-size:var(--ds-text-row);color:var(--kptu-ink)}
+.bgr-period{font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+.bgr-scroll{max-width:100%;overflow-x:auto;border:var(--ds-line-width) solid var(--kptu-border);border-radius:var(--ds-radius-control)}
+.bgr-table{border-collapse:collapse;min-width:100%;font-size:var(--ds-text-meta)}
+.bgr-table th,.bgr-table td{border-bottom:var(--ds-line-width) solid var(--kptu-border);padding:4px 6px;text-align:left;vertical-align:top}
+.bgr-table th{white-space:nowrap;background:var(--kptu-surface-subtle);font-weight:var(--ds-weight-medium)}
+.bgr-table td{min-width:5em;max-width:18em;overflow-wrap:anywhere}
+.bgr-table td:nth-child(n+4):nth-child(-n+6){min-width:12em}
+.bgr-table td:nth-child(7),.bgr-table td:nth-child(9){white-space:nowrap}
+.bgr-actions{display:flex;gap:12px;justify-content:flex-end}
+.bgr-actions .row-act{white-space:nowrap}

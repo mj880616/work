@@ -62,6 +62,23 @@ function kstText(value) {
 export function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])).replace(/\r?\n/g, '<br>');
 }
+// ORGNOW ⑤(요청 #4511, 설계 docs/design/org-now-summary.md 2-6절, 사용자 결정 Q5): 조직 '현재 요약' 한 줄을 고르는 규칙 한 곳.
+// Claude 연결 org_status(DB public.app_mcp_org_status, 20261216090000_org_now_mcp_read)와 같은 규칙이다 — 바꾸면 둘을 함께 바꾼다.
+//   1) '지금' 문단(app_org_key_people_briefs.now_text)이 있고 만든 지 30일 안쪽이면 그 문단
+//   2) 아니면 옛 '최근 1달 요약'(app_suborganizations.recent_month_summary)
+//   3) 옛 요약도 비면 30일 넘은 '지금' 문단(만든 날짜를 함께 보임). 둘 다 없으면 빈 글
+// brief는 이 작업공간 조직의 행만 들어온다(readData가 workspace_id로 거름 — 공유로 본 남의 조직 문단은 읽지 않음).
+export const ORG_NOW_FRESH_DAYS = 30;
+export function orgSummaryOf(org, brief, now) {
+  const nowText = String(brief?.now_text ?? '').trim(), old = String(org?.recent_month_summary ?? '').trim();
+  const at = Date.parse(brief?.now_at ?? '');
+  const day = Number.isFinite(at) ? new Date(at + KST).toISOString().slice(0, 10) : null;
+  if (nowText && Number.isFinite(at) && at >= now.getTime() - ORG_NOW_FRESH_DAYS * DAY) return { text: nowText, from: 'now', day };
+  if (old) return { text: old, from: 'old', day: null };
+  if (nowText) return { text: nowText, from: 'now', day };
+  return { text: '', from: null, day: null };
+}
+const summaryLine = s => `현재 요약: ${s.text || '없음'}${s.from === 'now' && s.day ? ` (${s.day} 정리)` : ''}`;
 const paragraph = text => `<p>${escapeHtml(text)}</p>`;
 const heading = text => `<h2>${escapeHtml(text)}</h2>`;
 const byProject = (rows, id) => rows.filter(row => row.project_id === id);
@@ -79,8 +96,9 @@ function prepareDocuments(data, now) {
   const selected = selectBasketOrganizations(data.organizations, data.organizationAssignees || []);
   const mine = new Set(selected.organizations.map(row => row.id));
   const org = [];
+  const briefs = new Map((data.orgBriefs || []).map(b => [b.organization_id, b]));
   for (const row of selected.organizations.slice().sort(compareOrganizations)) {
-    org.push(heading(row.name), paragraph(`현재 요약: ${row.recent_month_summary || '없음'}`));
+    org.push(heading(row.name), paragraph(summaryLine(orgSummaryOf(row, briefs.get(row.id), now))));
     const updates = data.organizationUpdates.filter(u => u.organization_id === row.id).sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));
     org.push(...updates.map(u => paragraph(`${kstText(u.occurred_at)} (KST) · ${u.raw_text || ''}`)));
     if (!updates.length) org.push(paragraph('최근 4주 기록 없음'));
@@ -340,7 +358,13 @@ export function createHandler({ env, fetcher = fetch, now = () => new Date(), dr
         order: 'organization_id.asc', user_id: `eq.${ownerId}`, 'organization.workspace_id': `eq.${workspaceId}`, 'organization.deleted_at': 'is.null',
       });
     } catch { /* A failed/partial assignment read uses the full active guidance list. */ }
-    return { organizationAssignees, organizations, organizationUpdates, projects, workstreams, progress, milestones, taskLinks, documents, meetings };
+    let orgBriefs = [];
+    try {
+      // ORGNOW ⑤: 조직 '지금' 문단(글·만든 시각만). 이 작업공간 행만(서버 키는 RLS를 건너뛰므로 workspace_id로 직접 거름).
+      // 못 읽으면 지금처럼 옛 요약만 쓴다(사본 갱신은 멈추지 않음).
+      orgBriefs = await dbRows('app_org_key_people_briefs', { select: 'organization_id,now_text,now_at', order: 'organization_id.asc', ...scope, now_text: 'not.is.null' });
+    } catch { orgBriefs = []; }
+    return { organizationAssignees, orgBriefs, organizations, organizationUpdates, projects, workstreams, progress, milestones, taskLinks, documents, meetings };
   }
   async function accessToken() {
     // S71-01: id=1의 갱신 열쇠는 운영자 Drive 연결을 옮겨 적은 것. 그 연결이 운영자 전용 창구(full)로 받은 것이면 그 창구 앱 값으로 새로 받는다.
