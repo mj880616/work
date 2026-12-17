@@ -14,7 +14,7 @@
 -- expect: table grants hash = 기록
 -- expect: policies hash = 기록
 -- expect: triggers = 기록
-select 'new migration absent' as item,case when not exists(select 1 from supabase_migrations.schema_migrations where version='20261217130000') then '예' else '아니오' end as value
+select 'new migration absent' as item,case when not exists(select 1 from supabase_migrations.schema_migrations where version='20261217193000') then '예' else '아니오' end as value
 union all select 'reading trash applied',case when (select count(*) from supabase_migrations.schema_migrations where version='20261213100000' and name='reading_trash')=1 then '예' else '아니오' end
 union all select 'reading and notes tables present',case when to_regclass('public.app_reading_items') is not null and to_regclass('public.app_notes') is not null then '예' else '아니오' end
 union all select 'note column absent',case when not exists(select 1 from pg_attribute where attrelid=to_regclass('public.app_reading_items') and attname='note_id' and not attisdropped) then '예' else '아니오' end

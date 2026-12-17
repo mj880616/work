@@ -14,7 +14,7 @@
 -- expect: table grants hash = 기록
 -- expect: policies hash = 기록
 -- expect: triggers = 기록
-select 'history row' as item,case when (select count(*) from supabase_migrations.schema_migrations where version='20261217130000' and name='reading_note')=1 then '예' else '아니오' end as value
+select 'history row' as item,case when (select count(*) from supabase_migrations.schema_migrations where version='20261217193000' and name='reading_note')=1 then '예' else '아니오' end as value
 union all select 'note column present',case when exists(select 1 from pg_attribute where attrelid=to_regclass('public.app_reading_items') and attname='note_id' and atttypid='uuid'::regtype and not attnotnull and not attisdropped) then '예' else '아니오' end
 union all select 'note foreign key cascades to notes',case when (select count(*) from pg_constraint where conrelid=to_regclass('public.app_reading_items') and conname='app_reading_items_note_fkey' and contype='f' and confrelid=to_regclass('public.app_notes') and confdeltype='c')=1 then '예' else '아니오' end
 union all select 'one row per note index',case when exists(select 1 from pg_index where indexrelid=to_regclass('public.app_reading_items_note_unique') and indisunique and indpred is not null) then '예' else '아니오' end
