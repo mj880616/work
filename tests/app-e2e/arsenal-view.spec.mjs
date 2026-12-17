@@ -150,22 +150,24 @@ test('아스날 PC 1280: 왼쪽 메뉴 [읽기] 아래 하위 줄에서 열고, 
   expect(f.errors).toEqual([]);
 });
 
-// UI-칸안스크롤하나로(2026-10-30 사용자 결정, 시안 A + 접힘 표시)
-test('아스날 PC 1440: 스크롤 막대는 화면 하나, 아래쪽 옛 경기를 눌러도 리뷰가 바로 보이고, 접힌 칸에 펼침 표시', async ({ page }) => {
+// UI-칸안스크롤하나로(2026-10-30 사용자 결정, 시안 A + 접힘 표시) — SPL1 두칸따로(2026-12-12 사용자 요청 4264번): 목록·리뷰 두 칸은 각자 붙은 칸,
+// 길면 그 칸 안에서만 스크롤(문서·옆 칸으로 번지지 않음). 칸 안에 또 작은 스크롤 상자는 없다.
+test('아스날 PC 1440: 목록·리뷰 칸이 각자 스크롤, 아래쪽 옛 경기를 눌러도 리뷰가 바로 보이고, 접힌 칸에 펼침 표시', async ({ page }) => {
   const f = await start(page, 1440);
   await openArsenal(page, 1440);
   await expect(rows(page)).toHaveCount(ALL.length);
   await expect(review(page)).toBeVisible();
-  // 목록 칸·리뷰 칸 어디에도 따로 스크롤이 없고, 문서만 세로로 넘어간다(경기가 많아 화면보다 김).
+  // 붙은 칸 말고는 따로 스크롤 상자가 없고, 가로 넘김이 없다. 목록 칸은 붙은 칸(경기가 많아 칸 안에서 스크롤).
   expect(await innerScrollers(page, '#arsenalView')).toEqual([]);
   const d = await docScroll(page);
-  expect(d.over).toBeGreaterThan(1000); expect(d.wide).toBeLessThanOrEqual(0);
-  await expect(page.locator('#arsenalRoot [data-ars-list]')).toHaveCSS('overflow-y', 'visible');
-  // 맨 아래 옛 경기를 누르면 리뷰가 화면 안에(머리부터) 보인다.
+  expect(d.wide).toBeLessThanOrEqual(0);
+  const list = page.locator('#arsenalRoot [data-ars-list]');
+  await expect.poll(() => list.evaluate(e => e.closest('.kptu-follow-pane') ? getComputedStyle(e.closest('.kptu-follow-pane')).overflowY : 'none')).toBe('auto');
+  // 맨 아래 옛 경기를 누르면 리뷰가 화면 안에(머리부터) 보인다. 문서는 내려가지 않는다(목록 칸 안에서만 내려감).
   const last = rows(page).last();
   await last.scrollIntoViewIfNeeded(); await last.click();
   await expect(review(page)).toHaveAttribute('data-ars-review', await last.getAttribute('data-ars-row'));
-  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
+  expect(await list.evaluate(e => e.closest('.kptu-follow-pane').scrollTop)).toBeGreaterThan(500);
   await expect(review(page)).toBeInViewport();
   const head = await review(page).boundingBox();
   expect(head.y).toBeGreaterThanOrEqual(0); expect(head.y).toBeLessThan(200);
