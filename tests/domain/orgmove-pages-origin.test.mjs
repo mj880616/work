@@ -38,7 +38,7 @@ test('새 주소가 답하면 새 주소 한 번만 묻는다', async () => {
 });
 
 test('새 주소가 404이면 404를 돌려주고 다른 주소로 다시 묻지 않는다(옛 주소 재시도 없음)', async () => {
-  for (const url of ['https://work.bokdoong.com/work/share/share.css?v=1', 'https://workonplus.com/work/app/?view=calendar', 'https://workonplus.com/work/app/missing.js']) {
+  for (const url of ['https://share.workonplus.com/work/share/share.css?v=1', 'https://workonplus.com/work/app/?view=calendar', 'https://workonplus.com/work/app/missing.js']) {
     const { response, calls } = await run(url, notFound);
     assert.equal(response.status, 404, url);
     assert.equal(calls.length, 1, url);
