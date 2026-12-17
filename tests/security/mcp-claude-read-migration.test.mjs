@@ -129,9 +129,9 @@ test('excluded forever: no function names diary, basket, work journal, call, tra
     // BARGAIN ⑤(20261216220000_bargaining_mcp_read, 요청 #4399, 설계 docs/design/bargaining-cases.md 7절): 교섭 건 읽기 함수 2개·도우미 2개를 새로 만들고
     // 문지기를 같은 서명·같은 권한으로 바꿔 두 도구 이름과 기능 bargaining 확인을 더함(시험은 tests/security/bargaining-mcp-read-migration.test.mjs·tests/auth-handoff/bargaining-mcp-read-db.test.mjs).
     && f !== '20261216220000_bargaining_mcp_read.sql'
-    // PHOTOTAG-P1(20261217100000_mcp_clients, 요청 #4521·#4606, 설계 docs/design/photo-tags-muse.md 3절): AI마다 한 줄인 연결 표. 문지기·쓰기 판정·영역 확인·첨부 저장·도구 목록을
+    // PHOTOTAG-P1(20261217130000_mcp_clients, 요청 #4521·#4606, 설계 docs/design/photo-tags-muse.md 3절): AI마다 한 줄인 연결 표. 문지기·쓰기 판정·영역 확인·첨부 저장·도구 목록을
     // 같은 서명·같은 권한으로 다시 만들어 연결 줄을 읽게 하고, 동의 화면 카드(app_mcp_client_card)·기록 연결 이름 트리거 함수를 더함(시험은 tests/auth-handoff/mcp-clients-db.test.mjs).
-    && f !== '20261217100000_mcp_clients.sql'
+    && f !== '20261217130000_mcp_clients.sql'
     && /function (public|private)\.app_mcp_/.test(readFileSync(`supabase/migrations/${f}`, 'utf8')));
   assert.deepEqual(others, []);
 });

@@ -14,5 +14,5 @@ union all select 'table',c.relname::text,c.relrowsecurity::text||':'||coalesce(c
   from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and c.relname in ('app_mcp_settings','app_mcp_read_log','app_mcp_write_log','app_mcp_write_before','app_mcp_clients')
 union all select 'policy',p.polrelid::regclass::text||'.'||p.polname,p.polcmd::text||':'||p.polpermissive::text||':'||p.polroles::text||':'||md5(coalesce(pg_get_expr(p.polqual,p.polrelid),'')||':'||coalesce(pg_get_expr(p.polwithcheck,p.polrelid),''))
   from pg_policy p join pg_class c on c.oid=p.polrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname in ('app_mcp_settings','app_mcp_read_log','app_mcp_write_log','app_mcp_write_before','app_mcp_clients')
-union all select 'history',version,name from supabase_migrations.schema_migrations where version='20261217100000'
+union all select 'history',version,name from supabase_migrations.schema_migrations where version='20261217130000'
 order by 1,2;

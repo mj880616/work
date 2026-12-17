@@ -1,5 +1,5 @@
 // Fresh local PostgreSQL only. No Supabase or production credentials. All data synthetic (가짜 클라이언트 id·가상 노트).
-// PHOTOTAG-P1(20261217100000_mcp_clients, 설계 docs/design/photo-tags-muse.md 3절·8절 P1, 요청 #4521·#4606): AI마다 한 줄인 연결 표.
+// PHOTOTAG-P1(20261217130000_mcp_clients, 설계 docs/design/photo-tags-muse.md 3절·8절 P1, 요청 #4521·#4606): AI마다 한 줄인 연결 표.
 // 지킬 것: 승인형 workflow 확장 규칙·전체 흐름(dry-run 무변화·apply·postcheck·두 번째 apply 거절), 앞 원문이 다르면 멈춤, 복사 수가 다르면 멈춤,
 // Claude 열쇠는 적용 전후 똑같이 통과(끊김 없음), 연결 줄 없는 client_id는 읽기·쓰기 모두 거절, 두 번째 연결(Muse)은 적용 뒤에만 통과(고치기 전 실패·고친 뒤 통과),
 // 한 연결 끊기·끄기는 그 연결만 막음(Claude 통과 그대로), 위임 열쇠로는 어느 연결 줄도 못 고침, 사진 전용 줄은 읽기·쓰기 도구 거절,
@@ -18,7 +18,7 @@ import {trackPool,closePool} from './pg-close.mjs';
 import {fixture,OWNER,STRANGER,WS_A,WS_B} from './basket4-fixture.mjs';
 import {prepareMigration,toDryRun,checkSQL} from '../../scripts/ops/db-migration-plan.mjs';
 import {runMigrationPlan} from '../../scripts/ops/db-migration-run.mjs';
-const version='20261217100000',name='mcp_clients',stem=version+'_'+name;
+const version='20261217130000',name='mcp_clients',stem=version+'_'+name;
 const read=path=>readFile(new URL('../../'+path,import.meta.url),'utf8');
 const root=new URL('../../',import.meta.url).pathname;
 for(const key of Object.keys(process.env))if(key.startsWith('PG'))delete process.env[key];

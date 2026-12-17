@@ -1,4 +1,4 @@
--- SELECT only. 20261217100000_mcp_clients 적용 뒤. 카탈로그·migration 기록과 행 개수(숫자)만 읽는다(행 값 없음).
+-- SELECT only. 20261217130000_mcp_clients 적용 뒤. 카탈로그·migration 기록과 행 개수(숫자)만 읽는다(행 값 없음).
 -- 예/아니오 항목은 모두 예. 'connection rows'(복사된 Claude 줄 수)와 해시는 precheck의 같은 이름 항목과 같은 값이어야 한다.
 -- expect: history row present = 예
 -- expect: clients table owner only = 예
@@ -10,7 +10,7 @@
 -- expect: new functions boundary = 예
 -- expect: connection rows = 기록
 -- expect: existing boundary hash = 기록
-select 'history row present' as item,case when (select count(*) from supabase_migrations.schema_migrations where version='20261217100000' and name='mcp_clients')=1 then '예' else '아니오' end as ok
+select 'history row present' as item,case when (select count(*) from supabase_migrations.schema_migrations where version='20261217130000' and name='mcp_clients')=1 then '예' else '아니오' end as ok
 union all select 'clients table owner only',case when exists(select 1 from pg_class c where c.oid=to_regclass('public.app_mcp_clients') and c.relrowsecurity)
   and has_table_privilege('authenticated','public.app_mcp_clients','select') and not has_table_privilege('authenticated','public.app_mcp_clients','insert') and not has_table_privilege('authenticated','public.app_mcp_clients','delete') and not has_table_privilege('authenticated','public.app_mcp_clients','update')
   and has_column_privilege('authenticated','public.app_mcp_clients','enabled','update') and has_column_privilege('authenticated','public.app_mcp_clients','revoked_before','update')

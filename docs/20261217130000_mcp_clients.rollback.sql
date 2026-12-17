@@ -1,16 +1,16 @@
 begin;
--- 20261217100000_mcp_clients의 짝 되돌리기. SQL Editor 경로 전용(확장 규칙 migration이고 옛 함수 본문을 되살리므로 workflow rollback 모드 밖).
+-- 20261217130000_mcp_clients의 짝 되돌리기. SQL Editor 경로 전용(확장 규칙 migration이고 옛 함수 본문을 되살리므로 workflow rollback 모드 밖).
 -- 무엇: ① Claude 줄의 지금 값(켜짐·영역·쓰기 스위치·끊은 시각)을 옛 설정 표로 돌려 적는다(P2 뒤에는 화면이 연결 줄만 고치므로 — 끊김 없이 되돌리기 위해).
 --   ② 문지기 6개를 바로 앞 판 본문 그대로(같은 이름·서명·보안·권한)로 되살린다. ③ 새 트리거 3개·새 함수 3개·기록 표 client_key 칸·연결 표를 지운다.
 --   ④ 기록 1행을 지운다. Claude 말고 다른 연결 줄(Muse 등)은 표와 함께 사라진다 — 그 연결은 옛 문지기에서 NOT_ALLOWED가 된다(의도).
 -- 멈춤: 이번 기록이 없을 때.
--- 쓰기 전에 snapshot(docs/20261217100000_mcp_clients.snapshot.sql)을 저장해 두고, 실행 뒤 같은 snapshot이 적용 전과 같은지 대조한다.
+-- 쓰기 전에 snapshot(docs/20261217130000_mcp_clients.snapshot.sql)을 저장해 두고, 실행 뒤 같은 snapshot이 적용 전과 같은지 대조한다.
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 
 do $$
 begin
-  if (select count(*) from supabase_migrations.schema_migrations where version = '20261217100000' and name = 'mcp_clients') <> 1
+  if (select count(*) from supabase_migrations.schema_migrations where version = '20261217130000' and name = 'mcp_clients') <> 1
      or to_regclass('public.app_mcp_clients') is null then
     raise exception 'MCP_CLIENTS_ROLLBACK_NOT_APPLIED; stop';
   end if;
@@ -384,5 +384,5 @@ alter table public.app_mcp_write_log drop column client_key;
 drop table public.app_mcp_clients;
 
 -- ④ 기록 1행.
-delete from supabase_migrations.schema_migrations where version = '20261217100000' and name = 'mcp_clients';
+delete from supabase_migrations.schema_migrations where version = '20261217130000' and name = 'mcp_clients';
 commit;

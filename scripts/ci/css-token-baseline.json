@@ -211,7 +211,7 @@
     },
     "app/workplace-detail.css": {
       "fontSize": 28,
-      "buttonHeight": 3
+      "buttonHeight": 1
     },
     "app/workspace-ui.css": {
       "fontSize": 4,
