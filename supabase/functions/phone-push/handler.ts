@@ -45,6 +45,9 @@
 //   - 끈 사람(kinds.evening=false) → skipped_off. 조용한 시간에 걸리면 held_quiet로 적고 그날은 보내지 않는다(저녁 예약은 하루 한 번이고,
 //     다음 날 줄이 마지막으로 본 시각부터 다시 세므로 빠지는 수가 없다).
 //   - 줄이 없으면(둘 다 0) 보내지도 적지도 않는다. 알림 글은 개수만 — 기사 제목·내용은 읽지도 싣지도 않는다(now-line.ts는 id만 읽음).
+// FORGETWORK ④-b(요청 4411, upcoming.ts): 아침 예약(slot=morning)이 '다가오는 것'(내일 업무 일정 준비·곧 기한 할 일)을 종류 morning(아침 묶음)으로
+//   한 통 보낸다. 받는 사람은 기기가 있는 작업공간의 단독 owner, 읽기는 그 사람 자기 Google 연결 토큰(app_google_calendar_connections 그 사람 행,
+//   _shared/google-calendar-token.ts — service_role 읽기, 행에 다시 쓰지 않음)으로만. 일정 제목은 알림 제목에 싣고(사용자 결정 12/14) 기록·응답·로그에는 싣지 않는다.
 import { isDelegatedToken } from "../_shared/delegated-token-guard.mjs";
 import { readBoundedJson } from "../_shared/bounded-json.mjs";
 import { FCM_SECRET_NAME, makeFcmSender, readFcmConfig, type FcmSender } from "../_shared/fcm-send.ts";
@@ -52,6 +55,8 @@ import { nowEveningCounts, nowEveningLine } from "./now-line.ts";
 import { NEWS_FEATURE, newsWorkspaceOf } from "../_shared/news-access.ts";
 import { remindNotePath, remindPatchPath, REMIND_OPEN, remindRef, remindWeek, weekPicks, withRemind } from "./family-remind.ts";
 import { dueByWorkspace, NOTE_KIND, NOTE_PER_WORKSPACE, NOTE_TITLE, noteAlarmPath, noteDecision, noteOpen } from "./note-alarm.ts";
+import { CalendarTokenError, calendarAccessToken } from "../_shared/google-calendar-token.ts";
+import { dueSoonCount, GoogleReadError, morningTitle, prepEvents, readCalendarEvents, readDueTasks, readMarks, UPCOMING_KIND, upcomingRef } from "./upcoming.ts";
 import { doneItems, NOTICE_LOG_KINDS, openPath, RECENT_DAYS, RECENT_LIMIT, recentRows, recentSince, REF_KEY, type DoneItem } from "./done-items.ts";
 
 type Env = (name: string) => string | undefined;
@@ -284,7 +289,7 @@ export const FAMILY_TABLE = "app_family_notes";
 export const FAMILY_OPEN = "/work/app/?view=home&family=1";
 const HM = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 // 보낼지: 끈 사람 = skipped_off, 조용한 시간(기본 22:00~07:00 서울) = held_quiet, 그 밖 = send(meeting-transcribe pushDecision과 같은 규칙, 종류만 다름).
-export function kindDecision(kind: "family" | "signup" | "evening", prefs: unknown, nowMs: number): "send" | "held_quiet" | "skipped_off" {
+export function kindDecision(kind: "family" | "signup" | "evening" | "morning", prefs: unknown, nowMs: number): "send" | "held_quiet" | "skipped_off" {
   const p = prefs && typeof prefs === "object" && !Array.isArray(prefs) ? prefs as Record<string, unknown> : {};
   const kinds = p.kinds && typeof p.kinds === "object" ? p.kinds as Record<string, unknown> : {};
   if (kinds[kind] === false) return "skipped_off";
@@ -534,7 +539,48 @@ async function eveningPush(db: Db, ids: string[], nowMs: number, sender: FcmSend
   return out;
 }
 
-async function runSlot(db: Db, slot: string, nowMs: number, sender: FcmSender | null = null, log: Log = () => {}) {
+// ---- 아침 '다가오는 것' 알림(FORGETWORK ④-b, upcoming.ts) -------------------------------------------------------------
+
+// 살아 있는 기기가 있는 작업공간마다: 단독 owner → 끄기·조용한 시간 → 그날 이미 적었으면 건너뜀 → 그 사람 자기 Google 연결로 내일 일정·할 일 읽기
+// → 줄이 있으면 제목 한 줄로 보냄. 한 작업공간이 실패해도 다음 작업공간은 계속한다(로그에는 단계 코드만).
+async function morningPush(db: Db, ids: string[], nowMs: number, sender: FcmSender | null, log: Log, doFetch: typeof fetch) {
+  const out = { sent: 0, held: 0, off: 0, none: 0, failed: 0 };
+  if (!sender) return out;
+  const day = kstDay(nowMs), tomorrow = kstDay(nowMs + DAY_MS), ref = upcomingRef(day);
+  for (const ws of ids.filter((v) => UUID.test(v)).slice(0, 200)) {
+    try {
+      const owners = (await db.get(`app_workspace_members?workspace_id=eq.${ws}&role=eq.owner&select=user_id&limit=2`)).map((r) => r.user_id).filter((v): v is string => typeof v === "string" && UUID.test(v));
+      if (owners.length !== 1) continue;
+      const logged = await db.get(`app_push_log?workspace_id=eq.${ws}&kind=eq.${UPCOMING_KIND}&ref_key=eq.${encodeURIComponent(ref)}&select=status&limit=1`);
+      if (logged.length) continue; // 하루 한 번
+      const profile = (await db.get(`app_profiles?user_id=eq.${owners[0]}&select=notify_prefs,report_calendar:view_prefs->report_calendar,upcoming_done:view_prefs->upcoming_done&limit=1`))[0] ?? {};
+      const decision = kindDecision("morning", profile.notify_prefs ?? null, nowMs);
+      if (decision === "skipped_off") { out.off++; continue; } // 끈 사람은 Google을 읽지 않는다(기록도 없음)
+      const conn = (await db.get(`app_google_calendar_connections?user_id=eq.${owners[0]}&select=user_id,calendar_ids&limit=1`))[0];
+      if (!conn || conn.user_id !== owners[0]) { out.none++; continue; } // Google을 잇지 않은 사람
+      const token = await calendarAccessToken({ rest: db.get }, owners[0], { fetch: doFetch, now: () => nowMs, log: (code) => log(code) });
+      const marks = readMarks(profile.upcoming_done, day);
+      const [events, tasks] = await Promise.all([
+        readCalendarEvents(doFetch, token, conn.calendar_ids, profile.report_calendar, tomorrow).then((v) => prepEvents(v, tomorrow, marks)),
+        readDueTasks(doFetch, token, tomorrow).then((v) => dueSoonCount(v, tomorrow)).catch(() => 0), // 할 일을 못 읽어도 일정 줄은 보낸다
+      ]);
+      const title = morningTitle(events, tasks);
+      if (!title) { out.none++; continue; }
+      if (decision === "held_quiet") { await logPush(db, ws, UPCOMING_KIND, ref, day, "held_quiet"); out.held++; continue; }
+      const devices = (await activeDevices(db, ws)).slice(0, MAX_DEVICES);
+      if (!devices.length) continue;
+      const sent = await sendToDevices(db, sender, devices, { kind: UPCOMING_KIND, title, open: openPath(UPCOMING_KIND, ref), urgent: false }, new Date(nowMs).toISOString());
+      await logPush(db, ws, UPCOMING_KIND, ref, day, sent.sent ? "sent" : "failed");
+      if (sent.sent) out.sent++; else out.failed++;
+    } catch (e) {
+      out.failed++;
+      log("morning_push_failed", { stage: e instanceof Fail || e instanceof CalendarTokenError || e instanceof GoogleReadError ? e.code : "INTERNAL" });
+    }
+  }
+  return out;
+}
+
+async function runSlot(db: Db, slot: string, nowMs: number, sender: FcmSender | null = null, log: Log = () => {}, doFetch: typeof fetch = fetch) {
   // 30일 지난 기록 정리(설계 4.1). 기록에는 종류·열쇠·날짜·상태만 있다.
   const cutoff = new Date(nowMs - LOG_KEEP_DAYS * DAY_MS).toISOString();
   const pruned = await db.send("DELETE", `app_push_log?sent_at=lt.${encodeURIComponent(cutoff)}&select=day`, undefined, "return=representation");
@@ -548,6 +594,11 @@ async function runSlot(db: Db, slot: string, nowMs: number, sender: FcmSender | 
     const signup = await signupPush(db, nowMs, sender, log);
     const note = await notePush(db, ids, nowMs, sender, log);
     return { ok: true, slot, workspaces: ids.length, sent: fam.sent + remind.sent + signup.sent + note.sent, pruned: pruned.length, family: fam, remind, signup, note };
+  }
+  if (slot === "morning") {
+    // 아침: 내일 일정 준비·곧 기한 할 일(FORGETWORK ④-b). 응답에는 숫자만.
+    const morning = await morningPush(db, ids, nowMs, sender, log, doFetch);
+    return { ok: true, slot, workspaces: ids.length, sent: morning.sent, pruned: pruned.length, morning };
   }
   if (slot !== "evening") return { ok: true, slot, workspaces: ids.length, sent: 0, pruned: pruned.length };
   // 저녁: Now 한 줄('새 성명 n · 새 기사 n', now-line.ts)을 'outside' 작업공간에 폰 알림 하나로(줄 글은 응답·로그에 싣지 않음).
@@ -593,8 +644,8 @@ export function createPhonePushHandler(deps: PhonePushDeps) {
       if (cron) {
         // 몸통은 빈 {}만. 받을 사람·작업공간은 서버가 정한다(요청 값 안 받음).
         if (!exactKeys(b, []) || !(SLOTS as readonly string[]).includes(slot ?? "")) throw new Fail(400, "INVALID_BODY");
-        const fcm = slot === "quarter" || slot === "evening" ? readFcmConfig(deps.env(FCM_SECRET_NAME)) : null;
-        return json(await runSlot(db, slot!, nowMs, fcm ? makeFcmSender(fcm, doFetch, now) : null, log));
+        const fcm = slot === "quarter" || slot === "evening" || slot === "morning" ? readFcmConfig(deps.env(FCM_SECRET_NAME)) : null;
+        return json(await runSlot(db, slot!, nowMs, fcm ? makeFcmSender(fcm, doFetch, now) : null, log, doFetch));
       }
 
       const who = await authorizeUser(sb, key, auth!.slice("Bearer ".length), doFetch, db);

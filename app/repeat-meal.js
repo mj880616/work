@@ -12,10 +12,10 @@
 //   기록 줄 아래 작은 사진 칸 → 누르면 공용 크게 보기. 하루 목표(식사 습관 설정 fields.goal)가 있으면 '오늘' 줄이 목표 대비(글 + 작은 막대, 넘김 경고색).
 // - 음주: HABITCHIP으로 잔 수 칸을 걷어 냄 — 홈 칩·시트 달력 칸 모두 조금 → 적당히 → 많이 → 안 마심(home-repeat.js cycleDrink). 옛 잔·병·캔 기록 줄은 그대로 남는다.
 // - 저장은 챙길 것마다 한 줄로 차례대로(연타해도 누른 수만큼, 순서 그대로). 지우기는 휴지통만.
-import {SLOTS, MEAL_ITEMS_MAX, MEAL_PHOTOS_MAX, slotByHour, slotName, foodName, itemFromRef, cleanItems, editItem, amountOptions, parseAmount, amountText, AMOUNT_N_MAX, slotTotalText, mealTotals, totalText, fmtInt, goalProgress, hasGoal, goalPartText, goalBar, photoRefs, photoWithout, photoValue} from './repeat-meal-model.mjs';
+import {SLOTS, MEAL_ITEMS_MAX, MEAL_PHOTOS_MAX, slotByHour, slotName, foodName, itemFromRef, cleanItems, editItem, amountOptions, AMOUNT_MAX, AMOUNT_N_MAX, parseAmount, amountText, slotTotalText, mealTotals, totalText, fmtInt, goalProgress, hasGoal, goalPartText, goalBar, photoRefs, photoWithout, photoValue} from './repeat-meal-model.mjs';
 import {mealGoalOf} from './repeat-model.mjs';
 import {picsHtml, keepEach, phoneIds, openPics, mountPics} from './repeat-meal-photos.js'; // MEALPHOTO(요청 4344): 식사 사진 남기기·그리기·크게 보기
-import {addEntry, updateEntry, trashEntry, restoreEntry, searchFood, mealText, setEntryPhoto} from './repeat-data.js';
+import {addEntry, updateEntry, trashEntry, restoreEntry, searchFood, mealText, mealParse, setEntryPhoto} from './repeat-data.js';
 import {parseMealPaste, pasteTotalDiff, userValues, PASTE_KEYS} from './repeat-meal-paste.mjs'; // MEALPASTE: 붙여 넣은 영양 표 읽기 한 곳
 import {notify} from './small-notice.js';
 import {iconSvg} from './tree-icons.js';
@@ -167,7 +167,7 @@ export function createMealDrink(ctx) {
     const n = (k, label, cls = '') => `<input type="number" inputmode="decimal" min="0" step="any" class="${cls}" data-meal-k="${k}" value="${esc(it[k] ?? 0)}" aria-label="${esc(it.name)} ${label}">`;
     return `<div class="hrp-meal-it" data-meal-item="${i}"><div class="hrp-meal-l1">`
       + `<input type="text" class="hrp-meal-name" maxlength="40" data-meal-k="name" value="${esc(it.name)}" aria-label="음식 이름">`
-      + `<select class="hrp-meal-amt" data-meal-k="amount" aria-label="${esc(it.name)} 양">${opts.map(a => `<option${a === (it.amount || '1인분') ? ' selected' : ''}>${esc(a)}</option>`).join('')}${parseAmount(it.amount || '1인분') ? '<option value="__own">직접 넣기…</option>' : ''}</select>`
+      + `<select class="hrp-meal-amt" data-meal-k="amount" aria-label="${esc(it.name)} 양">${opts.map(a => `<option${a === (it.amount || '1인분') ? ' selected' : ''}>${esc(a)}</option>`).join('')}<option value="__own">직접 넣기…</option></select>`
       + `<label class="hrp-f">${n('kcal', '열량(kcal)', 'hrp-meal-kcal')}<span>kcal</span></label>`
       + `<button type="button" class="icon-btn hrp-x hrp-meal-x" data-meal-del aria-label="${esc(it.name)} 빼기">✕</button></div>`
       + `<div class="hrp-meal-l2"><span class="hrp-meal-mac"><label class="hrp-f"><span>탄</span>${n('carb_g', '탄수화물(g)')}</label><label class="hrp-f"><span>단</span>${n('protein_g', '단백질(g)')}</label><label class="hrp-f"><span>지</span>${n('fat_g', '지방(g)')}<span>g</span></label></span></div>`
@@ -194,7 +194,7 @@ export function createMealDrink(ctx) {
   function mealHtml(t, day) {
     const s = st(t.id), today = of(t.id, day), mine = today.filter(e => e.data?.slot === s.slot);
     const seg = `<span class="ds-seg ds-seg-sm ds-seg-meta" role="group" aria-label="끼니">${SLOTS.map(x => `<button type="button" class="ds-seg-btn" data-meal-slot="${x.id}" aria-pressed="${s.slot === x.id}">${x.name}${today.some(e => e.data?.slot === x.id && e.data.items?.length) ? '<span class="hrp-dot" aria-label="기록 있음"></span>' : ''}</button>`).join('')}</span>`;
-    const find = `<div class="hrp-meal-find"><textarea class="hrp-meal-q" data-meal-q rows="1" data-autogrow="1" data-keep-breaks wrap="off" enterkeyhint="done" placeholder="음식 찾기·표 붙여 넣기" aria-label="음식 찾기" autocomplete="off" spellcheck="false">${esc(s.q)}</textarea><div class="hrp-meal-res" data-meal-results>${resultsHtml(s)}</div></div>`;
+    const find = `<div class="hrp-meal-find"><div class="hrp-meal-q-row"><textarea class="hrp-meal-q" data-meal-q rows="1" data-autogrow="6" data-keep-breaks enterkeyhint="done" placeholder="음식 찾기·표 붙여 넣기" aria-label="음식 찾기" autocomplete="off" spellcheck="false">${esc(s.q)}</textarea><button type="button" class="row-act hrp-meal-go" data-meal-go${s.busy ? ' disabled aria-busy="true"' : ''}>${s.busy ? '읽는 중…' : '입력'}</button></div><div class="hrp-meal-res" data-meal-results>${resultsHtml(s)}</div></div>`;
     return `<div class="hrp-ex-row">${seg}<button type="button" class="icon-btn" data-meal-photo aria-label="사진" title="사진">${iconSvg('camera', {size: 16})}</button><input type="file" accept="image/*" multiple hidden data-meal-file></div>`
       + mine.map(mealEntryHtml).join('')
       + `<div class="hrp-meal-e-foot"><button type="button" class="row-act" data-meal-add>+ 항목</button></div>` + find
@@ -219,9 +219,9 @@ export function createMealDrink(ctx) {
     return `<p class="hrp-meal-total${goal ? ' hrp-meal-goal' : ''}" data-meal-total${goal ? ' data-goal' : ''}>${dayTotalInner(t, list)}</p>`;
   }
   function resultsHtml(s) {
-    if (!s.q) return '';
+    if (!s.q || /[\r\n\t]/.test(s.q)) return ''; // 여러 줄 글은 [입력]으로 넣는다 — 찾기 결과 없음
     const rows = (s.results || []).map((r, i) => `<button type="button" class="row-act hrp-meal-hit" data-meal-ref="${i}">${esc(r.name)}<small class="hrp-mini">${esc(fmtInt(itemFromRef(r).kcal))}kcal/1인분</small></button>`).join('');
-    return rows + `<button type="button" class="row-act hrp-meal-hit" data-meal-own>직접 넣기 '${esc(s.q)}'</button>`;
+    return rows + `<button type="button" class="row-act hrp-meal-hit" data-meal-own>직접 넣기 '${esc(foodName(qText(s.q)))}'</button>`;
   }
   const NUM_KEYS = PASTE_KEYS;
   const PASTE_NAMES = {carb_g: '탄', protein_g: '단', fat_g: '지'};
@@ -441,9 +441,9 @@ export function createMealDrink(ctx) {
   }
   // 찾기 글: 첫 글줄(탭은 빈칸), 앞 20자. 표가 아닌 여러 줄 글이 들어와도 찾기 칸은 한 줄.
   const qText = v => (String(v).split(/\r\n?|\n/).find(l => l.trim()) || '').replace(/\t/g, ' ').slice(0, Q_MAX);
-  function find(t, q) {
+  function find(t, q, full = q) {
     const s = st(t.id), my = ++s.findSeq;
-    s.q = q; clearTimeout(findTimer);
+    s.q = full; clearTimeout(findTimer);
     const paint = () => { for (const box of document.querySelectorAll(`.hrp-md[data-md-track="${CSS.escape(t.id)}"] [data-meal-results]`)) box.innerHTML = resultsHtml(s); };
     if (!q.trim()) { s.results = null; paint(); return; }
     paint();
@@ -474,7 +474,8 @@ export function createMealDrink(ctx) {
     if (b.matches('[data-meal-save]')) { void save(t, b.dataset.mealSave); return true; }
     if (b.matches('[data-meal-add]')) { blankAdd(t, day, MEAL_BLANK_NAME); return true; }
     if (b.matches('[data-meal-ref]')) { const r = s.results?.[+b.dataset.mealRef]; if (r) addMealItem(t, day, itemFromRef(r)); return true; }
-    if (b.matches('[data-meal-own]')) { const name = foodName(s.q); if (name) blankAdd(t, day, name); return true; }
+    if (b.matches('[data-meal-go]')) { void submit(t, day, box?.querySelector('[data-meal-q]')?.value ?? s.q); return true; }
+    if (b.matches('[data-meal-own]')) { const name = foodName(qText(s.q)); if (name) blankAdd(t, day, name); return true; }
     if (b.matches('[data-meal-swap]')) {
       const eb = b.closest('[data-meal-entry]'), e = byId(eb?.dataset.mealEntry), i = +b.closest('[data-meal-item]')?.dataset.mealItem;
       const key = e && i >= 0 ? keyOf(e.id, i) : '', r = hints.get(key)?.rows?.[+b.dataset.mealSwap], cur = e?.data?.items?.[i];
@@ -501,10 +502,11 @@ export function createMealDrink(ctx) {
       const keepVals = manual.has(key) || (!e.estimated && userValues(base)); // 요청 4323: 붙여 넣은 값·사람 값이 있는 칸은 이름을 바꿔도 추측으로 덮지 않는다(다시 불러온 뒤에도)
       let k = el.dataset.mealK, val = el.value, ownAmount = false;
       if (k === 'amount' && val === '__own') { ownAmountInput(el, base); return true; }
-      if (k === 'amount-n') { // 양 직접 넣기: 숫자 + 그 줄의 단위
-        const v = Number(String(val).replace(',', '.')), unit = el.dataset.unit || '', hi = /^(g|ml|kg|l)$/i.test(unit) ? AMOUNT_N_MAX : 99;
-        if (!(v > 0) || !unit) { ctx.redraw(); return true; }
-        k = 'amount'; val = amountText(Math.min(hi, Math.round(v * 10) / 10), unit); ownAmount = true;
+      if (k === 'amount-t') { // 양 직접 넣기: 숫자와 단위를 글 한 칸에('1그릇'·'200g'·'반 공기'). 같은 단위 숫자만 바뀌면 영양 숫자도 비례(scaleItem), 단위가 달라지면 양 글자만
+        k = 'amount'; val = [...String(val).trim()].slice(0, AMOUNT_MAX).join(''); ownAmount = true;
+        if (!val) { ctx.redraw(); return true; }
+        const bare = /^\d+(?:[.,]\d+)?$/.test(val) ? parseAmount(base.amount || '1인분') : null; // 숫자만 넣으면 그 줄의 단위를 붙인다('5' → '5병')
+        if (bare) val = amountText(Math.min(AMOUNT_N_MAX, Number(val.replace(',', '.'))), bare.unit);
       }
       if (k === 'name' && !foodName(val)) { el.value = base.name; return true; }
       let next = editItem(base, k, val);
@@ -523,47 +525,50 @@ export function createMealDrink(ctx) {
   }
   // [직접 넣기…]를 고르면 그 칸이 숫자 칸으로 바뀐다(단위는 그 줄 그대로). 고치지 않고 나가면 원래 고르기 칸으로 돌려놓는다.
   function ownAmountInput(sel, item) {
-    const p = parseAmount(item.amount || '1인분'); if (!p) { sel.value = item.amount; return; }
     const inp = document.createElement('input');
-    inp.type = 'number'; inp.inputMode = 'decimal'; inp.min = '0.5'; inp.step = 'any'; inp.className = 'hrp-meal-amt'; inp.value = String(p.n);
-    inp.dataset.mealK = 'amount-n'; inp.dataset.unit = p.unit; inp.setAttribute('aria-label', `${item.name} 양 직접 넣기(${p.unit})`);
+    inp.type = 'text'; inp.inputMode = 'text'; inp.maxLength = AMOUNT_MAX; inp.className = 'hrp-meal-amt'; inp.value = item.amount || '1인분'; inp.placeholder = '1그릇';
+    inp.dataset.mealK = 'amount-t'; inp.setAttribute('aria-label', `${item.name} 양 직접 넣기(숫자와 단위)`); inp.autocomplete = 'off'; inp.spellcheck = false;
     sel.value = [...sel.options].some(o => o.value === item.amount || o.text === item.amount) ? item.amount : sel.options[0].value;
     sel.replaceWith(inp); inp.focus(); inp.select();
     inp.addEventListener('blur', () => { if (inp.isConnected) inp.replaceWith(sel); });
   }
-  // MEALPASTE(요청 4483)·MEALPASTE2: 붙여 넣은 글 → 표면 줄로 채우는 곳 한 곳. 표가 아니면 false.
-  // 들어오는 길 두 가지가 모두 여기로 온다: ① paste 사건(PC Ctrl+V·폰 길게 눌러 붙여넣기 — 음식 찾기·이름 칸)
-  // ② 사건 없이 글이 바로 들어온 찾기 칸(폰 키보드 클립보드 패널 등 — onInput). 그래서 찾기 칸은 줄바꿈·길이를 지우지 않는 칸(textarea)이고,
-  // 20자 제한은 표가 아닐 때 찾기 글에만 적용한다(qText).
-  function takeTable(text, t, day, q) {
+  // MEALPASTE3(요청 4483, 사용자 결정 12/16): 식사 칸 입력칸 하나가 처음부터 여러 줄을 받는 칸. 붙여 넣어도 저절로 읽지 않고 [입력](또는 Enter)으로 한 번에 읽는다.
+  // 읽는 순서: ① 앱 안 읽기(parseMealPaste — 표·'항목: 값' 줄) ② 못 읽으면 서버 AI(meal_parse, 4000자까지). 결과는 칸 채우기에만 쓰고 저장은 사용자가 한다.
+  // 영양 글이 아닌 짧은 한 줄(음식 이름)은 지금처럼 찾기·직접 넣기로 간다.
+  const MEAL_TEXT_MAX = 4000;
+  const looksNutrition = v => /[\r\n\t]/.test(v) || /kcal|칼로리|열량|탄수|단백|지방/i.test(v);
+  async function submit(t, day, raw) {
+    const s = st(t.id), text = String(raw ?? '').replace(/\r\n?/g, '\n');
+    if (s.busy || !text.trim()) return;
+    if (!looksNutrition(text)) { addByName(t, day, text); return; }
     const parsed = parseMealPaste(text);
-    if (!parsed) return false;
-    if (q) q.value = '';
-    pasteTable(t, day, parsed);
-    return true;
+    if (parsed) { pasteTable(t, day, parsed); return; }
+    if ([...text].length > MEAL_TEXT_MAX) { notify(`글이 너무 길어요. ${MEAL_TEXT_MAX}자까지 읽을 수 있어요.`, {error: true}); return; }
+    s.busy = true; ctx.redraw();
+    let r = null;
+    try { r = await mealParse(text, ctx.rt); } catch { r = null; }
+    s.busy = false;
+    const items = r && r.ok !== false && r.food ? cleanItems(r.items) : [];
+    if (!items.length) { ctx.redraw(); notify('읽지 못했어요 — 직접 넣어 주세요', {error: true}); return; }
+    pasteTable(t, day, {rows: items.map(item => ({item, bad: !PASTE_KEYS.some(k => Number(item[k]) > 0)})), total: null, over: 0});
   }
-  function onPaste(event, t, day) {
-    if (!takeTable(event.clipboardData?.getData('text/plain') || '', t, day, event.target?.closest?.('[data-meal-q]'))) return false;
-    event.preventDefault();
-    return true;
+  function addByName(t, day, text) {
+    const s = st(t.id), name = foodName(qText(text));
+    if (!name) return;
+    const hit = (s.results || []).find(r => foodName(r.name).toLowerCase() === name.toLowerCase());
+    if (hit) addMealItem(t, day, itemFromRef(hit)); else ownAdd(t, day, name);
+    ctx.focus('[data-meal-q]');
   }
-  // composing: 한글 조합 중에는 칸 글을 고쳐 쓰지 않는다(조합이 깨짐) — 찾기에는 다듬은 글만 쓴다.
+  // composing: 한글 조합 중에는 칸 글을 고쳐 쓰지 않는다. 칸 글은 줄바꿈·길이를 지우지 않는다(찾기에만 첫 줄 앞 20자를 쓴다).
   function onInput(el, t, day, composing = false) {
     if (!el.matches('[data-meal-q]')) return false;
     const v = el.value;
-    if (/[\r\n\t]/.test(v) && takeTable(v, t, day, el)) return true;
-    const q = qText(v);
-    if (q !== v && !composing) el.value = q;
-    find(t, q);
+    find(t, /[\r\n\t]/.test(v) ? '' : qText(v), v);
     return true;
   }
   function onEnter(el, t, day) {
     if (!el.matches('[data-meal-q]')) return false;
-    const s = st(t.id), name = foodName(qText(el.value));
-    if (!name) return true;
-    const hit = (s.results || []).find(r => foodName(r.name).toLowerCase() === name.toLowerCase());
-    if (hit) addMealItem(t, day, itemFromRef(hit)); else ownAdd(t, day, name);
-    ctx.focus('[data-meal-q]');
+    void submit(t, day, el.value);
     return true;
   }
   const flushAll = () => Promise.all([...chains.values()]);
@@ -571,5 +576,5 @@ export function createMealDrink(ctx) {
   // 폰 앱이면 사진 다리를 미리 불러 둔다([사진]을 누른 그 자리에서 선택기·파일 고르기 중 하나를 바로 연다).
   let warming = false;
   const warmPhone = () => { if (warming || !isPhoneApp()) return; warming = true; import('./phone-photos.js').then(m => { const p = m.phonePhotos(); return p.hello().then(() => { phone = p; }); }).catch(() => {}); };
-  return {panelHtml, onClick, onChange, onInput, onEnter, onPaste, flushAll, mount: root => { warmPhone(); mountPics(root); }};
+  return {panelHtml, onClick, onChange, onInput, onEnter, flushAll, mount: root => { warmPhone(); mountPics(root); }};
 }

@@ -35,7 +35,7 @@ const coarse=()=>typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').
 // V91-MD1 ② 매체 고르기 C안: panes:true면 찾지 않을 때 줄을 두 칸으로 그린다(picker-panes.mjs) — 왼쪽 깊이 0 줄(묶음), 오른쪽 그 묶음의 매체(깊이 1 줄, 이름 앞 첫 글자 네모).
 //   왼쪽 묶음 줄을 누르면 오른쪽만 바뀌고(고르지 않음), 오른쪽 맨 위 「묶음」 전체 보기·매체 줄을 눌러야 고른다. 매체 없는 깊이 0 줄(전체 글 등)은 누르면 바로 고른다. 찾는 중에는 전처럼 납작한 한 줄 목록.
 export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기기',findLabel='폴더 찾기',foot:withFoot=true,currentTag='지금 여기',folderIcons=true,find:withFind=true,panes:withPanes=false}){
-  let panel=null,input=null,tabs=null,list=null,note=null,foot=null,state=null,popover=false,closing=null,historyOwned=false,outside=null,keep=null,stopFollow=null;
+  let listHtml='',panel=null,input=null,tabs=null,list=null,note=null,foot=null,state=null,popover=false,closing=null,historyOwned=false,outside=null,keep=null,stopFollow=null;
   const HISTORY_KEY='kptuLibraryMovePicker';
 
   function ensure(){
@@ -118,6 +118,8 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
     return `<button type="button"${attrs}>${lead}${nav?'':extra(r)}<span class="lu-move-name">${esc(name)}</span>${tag?`<span class="lu-move-tag">${esc(tag)}</span>`:''}${r.meta?`<span class="lu-move-meta">${esc(r.meta)}</span>`:''}${nav&&!r.back?chev('›'):''}${r.into?'<span class="lu-move-chev lu-move-into" aria-hidden="true"></span>':''}</button>`;
   };
 
+  // 같은 줄 모양이면 칸을 다시 만들지 않는다(STAB123): 창을 연 뒤 늦게 온 자료가 같은 값이어도 refresh가 칸을 통째로 바꿔 치면 그 순간 칸이 사라져 보인다. 모양이 다를 때만 한 번 바꾼다.
+  function setList(html){if(html===listHtml&&list.firstElementChild)return false;list.innerHTML=html;listHtml=html;return true}
   function paint(){
     if(!state)return;
     const q=input.value.trim(),data=state.rows(q,state.view),searching=!!q;
@@ -136,7 +138,7 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
     const allLabel=data.allLabel||(searching?sec.found:sec.all);
     if(data.all.length)parts.push((data.recent.length||searching||state.sections||data.allLabel?`<p class="lu-move-sec">${esc(allLabel)}</p>`:'')+data.all.map(row).join(''));
     if(!parts.length)parts.push(data.waiting?waitInlineHtml():emptyHtml());
-    list.innerHTML=parts.join('');
+    setList(parts.join(''));
     const reason=[...data.recent,...data.all].find(r=>r.reason)?.reason;
     note.hidden=!reason;note.textContent=reason?`흐린 폴더는 ${reason}. 묶기를 ‘폴더’로 바꾸면 선택할 수 있어요.`:'';
     if(state.multi){
@@ -164,10 +166,10 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
     const keepLeft=list.querySelector('.lu-move-left')?.scrollTop??null;
     // V92-MD3: 칸 높이는 줄 수로 정한다(가장 긴 쪽) — 안쪽 스크롤 없이 줄을 다 보이고, 묶음을 눌러도 높이는 그대로.
     list.style.setProperty('--lu-rows',String(Math.max(sp.left.length,...[...sp.kids.values()].map(k=>k.length+1))));
-    list.innerHTML=`<div class="lu-move-left" role="group" aria-label="묶음">${leftHtml}</div><div class="lu-move-right" role="group" aria-label="${esc(head?.name||'')} 매체">${rightHtml}</div>`;
+    const changed=setList(`<div class="lu-move-left" role="group" aria-label="묶음">${leftHtml}</div><div class="lu-move-right" role="group" aria-label="${esc(head?.name||'')} 매체">${rightHtml}</div>`);
     // 왼쪽 목록은 누르기 전 자리를 지키되(처음 열 때는 맨 위), 열린 묶음 줄이 가려져 있으면 보이게 민다.
     const L=list.querySelector('.lu-move-left'),O=L?.querySelector('.is-open');
-    if(L){if(keepLeft!==null)L.scrollTop=keepLeft;if(O){const lr=L.getBoundingClientRect(),or=O.getBoundingClientRect();if(or.bottom>lr.bottom)L.scrollTop+=or.bottom-lr.bottom;else if(or.top<lr.top)L.scrollTop-=lr.top-or.top}}
+    if(L&&changed){if(keepLeft!==null)L.scrollTop=keepLeft;if(O){const lr=L.getBoundingClientRect(),or=O.getBoundingClientRect();if(or.bottom>lr.bottom)L.scrollTop+=or.bottom-lr.bottom;else if(or.top<lr.top)L.scrollTop-=lr.top-or.top}}
     note.hidden=true;note.textContent='';
     if(!withFoot){paintAct();position();return}
     foot.hidden=true;position();
@@ -199,7 +201,7 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
       if(rows.length)parts.push((!s.at&&data.recent.length?`<p class="lu-move-sec">전체 폴더</p>`:'')+rows.map(r=>item(r,false)).join(''));
     }
     if(!parts.length)parts.push(data.waiting?waitInlineHtml():emptyHtml());
-    list.innerHTML=parts.join('');
+    setList(parts.join(''));
     const reason=all.find(r=>r.reason)?.reason;
     note.hidden=!reason;note.textContent=reason?`흐린 폴더는 ${reason}. 묶기를 ‘폴더’로 바꾸면 선택할 수 있어요.`:'';
     const canNew=!!s.canNew&&typeof s.onNew==='function',canOut=!!s.canOut&&typeof s.onOut==='function';

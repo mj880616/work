@@ -146,3 +146,29 @@ export function recordsSig(updates, links) {
   const l = (links || []).map(x => `${x?.note_id}@${fnv36(String(x?.summary ?? ''))}#${String(x?.raw_text ?? '').length}`);
   return fnv36([...u, ...l].sort().join('|')) + '.' + u.length + '.' + l.length;
 }
+
+// ---- 직접 쓴 글(ORGNOW-수정, 요청 4608, 설계 docs/design/org-now-summary.md 3절) ----------------------------------------
+// 사용자가 쓴 글은 AI 칸(now_text…)과 따로 now_edited에 둔다. 글이 있으면 그 글이 문단이고(고정), AI가 그 뒤 새로 정리했으면
+// (now_at이 now_edited_seen보다 뒤) '새 정리 있음'을 보여 [바꾸기](내 글을 지우고 AI 글로)·[그대로](이번 새 정리는 넘김) 중 고르게 한다.
+export const ORG_NOW_MINE_MAX = 600; // DB 검사 app_org_key_people_briefs_now_edited_check와 같음
+// 입력 글 다듬기: 줄 끝 \r 없애기, 줄바꿈 말고 제어문자 없애기, 앞뒤 공백 걷기. 600자 넘으면 too_long.
+export function cleanMine(v) {
+  const text = String(v ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').replace(/\n{3,}/g, '\n\n').trim();
+  if (!text) return {text: '', empty: true};
+  if (chars(text) > ORG_NOW_MINE_MAX) return {text, tooLong: true};
+  return {text};
+}
+// 저장 행 → 내 글(없으면 null). 믿지 않는 입력: 모양이 틀리면 없는 것으로.
+export function readMine(row) {
+  if (!row || typeof row.now_edited !== 'string' || !row.now_edited.trim()) return null;
+  return {text: row.now_edited, at: typeof row.now_edited_at === 'string' ? row.now_edited_at : '', seen: typeof row.now_edited_seen === 'string' ? row.now_edited_seen : ''};
+}
+// 내 글이 있고, AI 정리가 내가 본 것보다 새로우면 '새 정리 있음'.
+export function hasNewDraft(row) {
+  if (!readMine(row) || !readSaved(row)) return false;
+  const at = ms(row.now_at);
+  if (!at) return false;
+  return !ms(row.now_edited_seen) || at > ms(row.now_edited_seen);
+}
+// 내 글 머리 '12.17. 수정'
+export const editedLabel = day => md(day) ? `${md(day)} 수정` : '';

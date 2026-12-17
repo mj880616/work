@@ -31,7 +31,7 @@
 4. PR 본문을 양식대로 채운다: 완료보고 12항목(`AGENTS.md` 10절) + 영역 + 확정 동작 ID + **원장 반영** 절(행 이름·상태·한 줄 요약·사용자 결정). `docs/roadmap.md`는 고치지 않는다.
 5. 초안을 해제(ready)한다: `gh api -X POST repos/workonplus/work/pulls/<번호>/ccr/ready_for_review`.
 6. CC는 넣기 전에 `node scripts/cc/merge-check.mjs <PR 번호>`로 넣기 점검을 돌린다(쓰기 없음).
-x 명진 결정
+x 사용자 결정
 
 ## 4. 사용량 (OPS-사용량규칙, 2026-11-27 사용자 결정)
 

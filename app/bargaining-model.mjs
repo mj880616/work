@@ -165,3 +165,30 @@ export function caseFolderName(c) {
 }
 // 이미 이 건에 붙은 자료인지(교섭 건 하나에 자료 하나는 한 종류 — DB unique(case_id, document_id)).
 export const linkedDocIds = files => new Set((files ?? []).map(f => f.document_id));
+// ───── 단협 만료 표시(④ PR, 요청 4399번 '단협 만료 6개월 안이면 조직 화면 표시', 설계 3절 경고 ②) ─────
+// day('2026-08-31')에 n달 더하기(달 끝을 넘으면 그 달 마지막 날). 서울 날짜 글자끼리만 다룬다.
+export function addMonths(dayText, n) {
+  if (!isIsoDate(dayText)) return '';
+  const y = Number(dayText.slice(0, 4)), m = Number(dayText.slice(5, 7)) - 1 + n, d = Number(dayText.slice(8, 10));
+  const ty = y + Math.floor(m / 12), tm = ((m % 12) + 12) % 12, last = new Date(Date.UTC(ty, tm + 1, 0)).getUTCDate();
+  return `${ty}-${String(tm + 1).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`;
+}
+// 한 조직의 교섭 건들 → 단협 만료 표시 하나 | null.
+//   대상: 구분 = 단협, 진행상황 = 체결, 휴지통 아님, 만료일 있음. 여럿이면 만료일이 가장 늦은 것 하나(새 단협이 체결되면 옛 만료 표시는 저절로 사라짐).
+//   오늘 ≤ 만료일 ≤ 오늘 + 6개월 → {kind:'soon', day}, 만료일 < 오늘 → {kind:'expired', day}, 그보다 멀면 null.
+export function expiryOf(cases, today) {
+  if (!isIsoDate(today)) return null;
+  const days = (cases ?? []).filter(c => c && c.kind === 'collective' && c.status === 'concluded' && !c.deleted_at && isIsoDate(c.valid_to)).map(c => c.valid_to).sort();
+  const last = days.at(-1);
+  if (!last) return null;
+  if (last < today) return {kind: 'expired', day: last};
+  return last <= addMonths(today, 6) ? {kind: 'soon', day: last} : null;
+}
+// 조직별로 묶어 계산(목록 줄 꼬리표). rows = [{organization_id, kind, status, valid_to, deleted_at}] → Map(조직 id → 표시).
+export function expiriesByOrg(rows, today) {
+  const by = new Map();
+  for (const r of rows ?? []) { if (!r?.organization_id) continue; (by.get(r.organization_id) || by.set(r.organization_id, []).get(r.organization_id)).push(r); }
+  const out = new Map();
+  for (const [org, list] of by) { const e = expiryOf(list, today); if (e) out.set(org, e); }
+  return out;
+}

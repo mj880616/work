@@ -104,3 +104,21 @@ test('BARGAIN ③ 파일 칸: 요지·교섭 건 폴더 이름(업무 자료 폴
   assert.deepEqual([...linkedDocIds([{document_id: 'a'}, {document_id: 'b'}])], ['a', 'b']);
   assert.deepEqual(sortFiles([{id: 'y', sort_order: 1}, {id: 'x', sort_order: 0}]).map(f => f.id), ['x', 'y']);
 });
+
+test('BARGAIN ④ 단협 만료: 6개월 경계(서울 날짜 글자)·지남·여러 단협 중 가장 늦은 것·단협·체결만', async () => {
+  const {addMonths, expiryOf, expiriesByOrg} = await import('../app/bargaining-model.mjs');
+  assert.equal(addMonths('2026-08-31', 6), '2027-02-28');
+  assert.equal(addMonths('2026-12-16', 6), '2027-06-16');
+  assert.equal(addMonths('2027-11-30', 3), '2028-02-29');
+  const c = (valid_to, f = {}) => ({kind: 'collective', status: 'concluded', valid_to, ...f});
+  const today = '2026-12-16';
+  assert.deepEqual(expiryOf([c('2026-12-16')], today), {kind: 'soon', day: '2026-12-16'});
+  assert.deepEqual(expiryOf([c('2027-06-16')], today), {kind: 'soon', day: '2027-06-16'});
+  assert.equal(expiryOf([c('2027-06-17')], today), null);
+  assert.deepEqual(expiryOf([c('2026-12-15')], today), {kind: 'expired', day: '2026-12-15'});
+  // 새 단협이 체결되면 옛 만료 표시는 사라진다(가장 늦은 만료 하나).
+  assert.equal(expiryOf([c('2026-12-15'), c('2028-12-31')], today), null);
+  assert.equal(expiryOf([c('2027-01-31', {kind: 'wage'}), c('2027-01-31', {status: 'tentative'}), c('2027-01-31', {deleted_at: 'x'}), c(null)], today), null);
+  const by = expiriesByOrg([{organization_id: 'a', ...c('2027-01-31')}, {organization_id: 'b', ...c('2029-01-01')}], today);
+  assert.deepEqual([...by.keys()], ['a']);
+});

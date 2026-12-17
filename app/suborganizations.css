@@ -60,6 +60,10 @@
 .so-stage-tag.is-end{background:var(--ds-kind-journal-soft);color:var(--ds-kind-journal-ink)}
 .so-stage-tag.is-quiet{background:var(--ds-kind-other-soft);color:var(--ds-kind-other-ink)}
 #appView #teamView #soOrganizationList .kptu-list-row-main.has-stage{grid-template-columns:8px minmax(0,1fr) auto auto}
+/* BARGAIN ④: 단협 만료 작은 글씨(꼬리표 바탕 없음, 톤다운). 단계 꼬리표와 함께면 칸 하나 더. */
+.so-expiry-tag{white-space:nowrap;font-size:var(--ds-text-meta);color:var(--ds-kind-basket-ink)}
+#appView #teamView #soOrganizationList .kptu-list-row-main.has-expiry{grid-template-columns:8px minmax(0,1fr) auto auto}
+#appView #teamView #soOrganizationList .kptu-list-row-main.has-stage.has-expiry{grid-template-columns:8px minmax(0,1fr) auto auto auto}
 /* UI-표잘림전수: 단계 표는 '…'로 자르지 않는다. 폰에서는 줄바꿈한다. */
 @media(max-width:760px){.so-stage-tag{max-width:9em;white-space:normal;overflow-wrap:anywhere}}
 .stg{display:grid;gap:6px}
