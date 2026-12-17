@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {openHome, OPERATOR_MENU_FEATURES} from './helpers/home-entry.mjs';
-// MULTI-하단바기본노트(사용자 결정 11/13 15:24, 설계 docs/design/new-user-start.md 2-1): 메뉴를 한 번도 바꾸지 않은 새 계정은
-// 폰 하단바 '홈·노트·일정·자료실·사진·메뉴'(S68-37, 사용자 11/23), [메뉴] 창 맨 앞은 읽기(NAV-잊지말기메뉴뺌: 잊지 말기는 메뉴 칸이 아님), 조직 관리·사업 관리는 읽을 거리 다음, PC 왼쪽 메뉴도 같은 순서.
+// MULTI-하단바기본노트(명진 결정 11/13 15:24, 설계 docs/design/new-user-start.md 2-1): 메뉴를 한 번도 바꾸지 않은 새 계정은
+// 폰 하단바 '홈·노트·일정·자료실·사진·메뉴'(S68-37, 명진 11/23), [메뉴] 창 맨 앞은 읽기(NAV-잊지말기메뉴뺌: 잊지 말기는 메뉴 칸이 아님), 조직 관리·사업 관리는 읽을 거리 다음, PC 왼쪽 메뉴도 같은 순서.
 // 메뉴 순서를 저장해 둔 사람(운영자 시험 고정값 OPERATOR_MENU_LAYOUT = 11/13까지의 기본 모양)은 그대로.
 // 화면 사진: SHOT_DIR=docs/design/screens/s62-04a 로 돌릴 때만 남긴다. 합성 값만 쓴다.
 const tabLabels=page=>page.locator('#appView .mobile-tabs > button').evaluateAll(list=>list.map(b=>b.textContent.trim()));

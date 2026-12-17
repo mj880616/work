@@ -1,4 +1,4 @@
-// NOTE-사진자르기(사용자 12/5 "사진 자르기 가능하게. 넣은 후 잘라서 본문에 쓰기"): 노트 본문 사진 → 블록 메뉴 [자르기] → 창에서 틀을 맞추고 [적용]
+// NOTE-사진자르기(명진 12/5 "사진 자르기 가능하게. 넣은 후 잘라서 본문에 쓰기"): 노트 본문 사진 → 블록 메뉴 [자르기] → 창에서 틀을 맞추고 [적용]
 // = 잘린 JPEG 한 장이 노트의 기존 [사진] 길로 올라가고, 본문의 그 사진 마디가 새 파일을 가리킨다(크기·정렬·설명은 그대로, 원본 첨부는 남음).
 // [취소]·뒤로가기·Esc는 아무것도 올리지 않고 본문도 그대로. ↶ 한 번에 이전 모습. 올리기·불러오기 실패·멈춤은 일상어 안내(무한 '처리 중' 없음).
 // 시험 틀 tests/app-e2e/ed-crop-fixture.html(합성 그림 640×480: 왼위 빨강·오른위 초록·왼아래 파랑·오른아래 노랑). 폰 412·폴드 884·PC 1280.
@@ -233,7 +233,7 @@ test('[자르기]는 사진을 올릴 수 있는 노트 편집기에만 (crop �
   for (const f of ['share-photos.js', 'diary.js']) { try { expect(readFileSync(new URL(`../../app/${f}`, import.meta.url), 'utf8')).not.toMatch(/\bcrop: true/); } catch (e) { if (e.code !== 'ENOENT') throw e; } }
 });
 
-// 편집 화면 반영(CROPFIX, 사용자 "자르기 적용했는데 편집화면에서 반영 안 됨, 저장하니 반영"): 이번 편집에서 넣은 사진(하루 기록·노트의 즉시 넣기 = 기기 사본 → 올라가면 서버 주소)도
+// 편집 화면 반영(CROPFIX, 명진 "자르기 적용했는데 편집화면에서 반영 안 됨, 저장하니 반영"): 이번 편집에서 넣은 사진(하루 기록·노트의 즉시 넣기 = 기기 사본 → 올라가면 서버 주소)도
 // [적용] 즉시 편집 화면 그림이 잘린 모양이어야 한다(저장·다시 열기 없이). ↶·[취소]는 위 시험들이 지킨다(즉시 넣은 사진의 ↶는 PR 본문 범위 밖 발견사항).
 const shownSize = page => page.evaluate(() => { const i = document.querySelector('.ed-input .ed-photo-img'); return i ? {w: i.naturalWidth, h: i.naturalHeight, src: i.currentSrc.slice(0, 5)} : null; });
 async function pastePhoto(page) {

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
-// V91-RD1 읽기-머리다시보기(사용자 2026-12-08 12:48, 시안 확인 "맞아", docs/design/approved/read-head-reveal.html):
+// V91-RD1 읽기-머리다시보기(명진 2026-12-08 12:48, 시안 확인 "맞아", docs/design/approved/read-head-reveal.html):
 // 글 읽기 화면(읽을 거리·추천 = 같은 글 화면, 저장한 글)에서 아래로 밀면 글 머리(매체·날짜 줄·제목·원문 막대)가 지금처럼 사라지고,
 // 위로 조금 밀면 그 머리가 화면 맨 위에 붙어 다시 보이며, 맨 위까지 올라가면 원래 자리다. 머리가 나타나도 글이 밀리지 않고(겹쳐 붙음),
 // 작게 흔드는 스크롤에는 반응하지 않고, 원문 막대 단추([복사])는 붙은 채로도 눌린다. 글을 고르는 중에는 새로 보이지 않는다.
