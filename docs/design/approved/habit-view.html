@@ -256,8 +256,8 @@ const TODAY = '2026-12-15';
 const utc = d => Date.UTC(+d.slice(0,4), +d.slice(5,7)-1, +d.slice(8,10));
 const iso = ms => new Date(ms).toISOString().slice(0,10);
 const add = (d,n) => iso(utc(d)+n*864e5);
-const wd = d => (new Date(utc(d)).getUTCDay()+6)%7; // 월=0
-const WD = ['월','화','수','목','금','토','일'];
+const wd = d => new Date(utc(d)).getUTCDay(); // 일=0 (요청 4599: 모든 달력은 일~토)
+const WD = ['일','월','화','수','목','금','토'];
 const md = d => `${+d.slice(5,7)}/${+d.slice(8)}`;
 const weekStart = d => add(d, -wd(d));
 const range = (from, n) => Array.from({length:n}, (_,i) => add(from,i));
@@ -277,7 +277,7 @@ const DRINK = {'2026-11-16':2,'2026-11-20':3,'2026-11-21':2,'2026-11-25':2,'2026
 const DL = ['', '조금', '적당히', '많이'];
 const dlv = v => v ? `on${v > 1 ? ' lv' + v : ''}` : '';
 const runWeeks = [[4.1,5.0],[5.2,4.8,6.0],[5.0,5.5],[5.5,6.1,5.0],[6.0,5.8,7.2],[6.2,6.5],[6.8,7.0,8.1],[5.4]];
-const W8 = Array.from({length:8}, (_,i) => add(weekStart(TODAY), (i-7)*7)); // 8주 시작(월)
+const W8 = Array.from({length:8}, (_,i) => add(weekStart(TODAY), (i-7)*7)); // 8주 시작(일)
 const RUN = {}; runWeeks.forEach((ks,w) => ks.forEach((km,j) => { const d = add(W8[w], [0,2,5][j]); if (d <= TODAY) RUN[d] = {km, min: Math.round(km*6.1)}; }));
 const SETS = {}; [[3200,55],[4100,57.5],[3900,57.5],null,[4500,60],[4800,60],[5200,62.5],null].forEach((v,w) => { if (!v) return; [1,4].forEach((o,j) => { SETS[add(W8[w],o)] = {vol: Math.round(v[0]/2 + (j?150:-150)), max: v[1] - (j?0:2.5)}; }); });
 const STEPS = {}; [11200,8400,10350,null,12800,6100,4200].forEach((v,i) => { if (v != null) STEPS[L7[i]] = v; });
