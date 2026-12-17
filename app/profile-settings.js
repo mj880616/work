@@ -26,7 +26,11 @@ const PAGE_TITLE={name:'이름',home:'홈 칸',edit:'글쓰기 손잡이',push:'
 const titleOf=key=>PAGE_TITLE[key];
 // 모듈이 알려 주는 첫 화면 요약(오른쪽 회색 글). show=false면 그 줄을 그리지 않는다(드라이브 연결 없음·Claude 연결 행 없음·사용 현황 줄 없음 — 서버 답이 정함).
 // known=false: 아직 서버 답을 못 받음(그동안은 주소로 바로 연 그 장을 닫지 않는다).
-const summaries={drive:{show:false,text:'',known:false},mcp:{show:false,text:'',known:false},tgsend:{show:false,text:'',known:false},status:{show:false,text:'',known:false},weekly:{show:false,text:'',known:false}};
+// 첫 화면은 아래 장 요약을 모두 받은 뒤(또는 그 장이 못 읽혀 빈 요약으로 정해진 뒤) 한 번에 그린다 — 오른쪽 회색 글·줄이 나중에 끼어들거나 바뀌지 않게(AGENTS.md 4절).
+const SUMMARY_KEYS=['home','edit','push','backup','drive','mcp','tgsend','weekly','status'];
+const freshSummaries=()=>Object.fromEntries(SUMMARY_KEYS.map(k=>[k,{show:!['drive','mcp','tgsend','status','weekly'].includes(k),text:'',known:false}]));
+const summaries=freshSummaries();
+const summariesKnown=()=>SUMMARY_KEYS.every(k=>summaries[k].known);
 // 요청 3838 LB5: '업무' 묶음 [주간 보고 폴더 ›](weekly-folder-settings.js). 서버 칸이 아직 없으면 줄이 없다. 첫 화면은 이 답을 받은 뒤 한 번에 그린다(줄이 나중에 끼어들지 않게).
 // TGSEND PR4: [텔레그램 보내기 ›]는 서버 화면 확인(운영자 기능 tg_send)이 참일 때만(tg-send-settings.js가 정함).
 const HIDEABLE=['drive','mcp','tgsend','status','weekly'];
@@ -66,7 +70,7 @@ function installView(){
 }
 // 첫 화면: 묶음별 한 줄 메뉴만. 요약은 각 모듈이 읽은 서버 값(onSummary).
 function renderRoot(){
-  const root=$('#psRoot');if(!root||!sl||feeds===null||!summaries.weekly.known)return;
+  const root=$('#psRoot');if(!root||!sl||feeds===null||!summariesKnown())return;
   const nav=(key,sum)=>sl.navRow({label:titleOf(key),sum,attrs:{'data-ps-open':key}});
   const show=key=>summaries[key]?.show!==false;
   const text=key=>summaries[key]?.text||'';
@@ -117,6 +121,7 @@ async function load(){
   // 고치던 칸(서버 값과 달라진 칸)은 덮어쓰지 않는다. 고치지 않은 칸만 서버 값으로 맞춘다.
   for(const [id,key] of FIELDS){const el=$(id);if(el&&el.value.trim()===saved[key])el.value=next[key]}
   saved=next;
+  if(!summaries.status.known)statusMount?.refresh();
   renderRoot();
   void loadPush();
   void loadBackup();
@@ -141,6 +146,8 @@ const summaryTo=key=>next=>setSummary(key,next);
 async function loadPart(key,sel,load,run=(x)=>x.load()){
   try{const part=await mountOnce(key,sel,load);if(part)await run(part)}
   catch(e){console.error('profile '+key,e?.name||'Error')}
+  // 못 읽었거나 장이 요약을 알리지 않았으면 빈 요약으로 정한다(숨길 수 있는 장은 줄 없이) — 첫 화면이 이 장을 기다리며 멈추지 않게.
+  if(!summaries[key].known)setSummary(key,{show:summaries[key].show});
 }
 // APP-폰알림 N4: '알림 설정' 장(이 폰 알림·종류별 켜고 끄기·조용한 시간·시험 알림·등록된 폰)은 phone-push-settings.js.
 const loadPush=()=>loadPart('push','#psPushPanel',host=>import('./phone-push-settings.js').then(m=>m.mountPhonePushSettings(host,{rt,onSummary:summaryTo('push')})));
@@ -153,7 +160,7 @@ const loadMcpRead=()=>loadPart('mcp','#psMcpReadPanel',host=>import('./mcp-read-
 // TGSEND PR4(요청 4380): '텔레그램 보내기' 장은 tg-send-settings.js. 서버 화면 확인이 참인 작업공간에서만 첫 화면 줄이 있다.
 const loadTgSend=()=>loadPart('tgsend','#psTgSendPanel',host=>import('./tg-send-settings.js').then(m=>m.mountTgSendSettings(host,{rt,onSummary:summaryTo('tgsend')})));
 // 요청 3838 LB5: '주간 보고 폴더' 장(weekly-folder-settings.js — LB4와 같은 서버 칸 weekly_folder). 못 불러오면 줄 없이 첫 화면을 그린다.
-const loadWeekly=()=>loadPart('weekly','#psWeeklyFolderPanel',host=>import('./weekly-folder-settings.js').then(m=>m.mountWeeklyFolderSettings(host,{rt,onSummary:summaryTo('weekly')}))).then(()=>{if(!summaries.weekly.known)setSummary('weekly',{show:false})});
+const loadWeekly=()=>loadPart('weekly','#psWeeklyFolderPanel',host=>import('./weekly-folder-settings.js').then(m=>m.mountWeeklyFolderSettings(host,{rt,onSummary:summaryTo('weekly')})));
 // S67-52 HOME-칸끄기: '홈 칸' 장(끌 수 있는 칸마다 스위치 — 서버 화면 기억 view_prefs.home_off에 바로 저장)은 home-off.js.
 const loadHomeOff=()=>loadPart('home','#psHomeOffPanel',host=>import('./home-off.js').then(m=>m.mountHomeOffSettings(host,{onSummary:summaryTo('home')})));
 // EDGRIP2(요청 4326): '글쓰기 손잡이' 장(폰 노트 편집기 줄 손잡이 왼쪽·오른쪽 켜고 끄기 — 서버 화면 기억 view_prefs.ed_grips_off에 바로 저장)은 ed-grips.js.
@@ -219,7 +226,7 @@ function installWidgetLine(){if(!/KPTUAndroid/i.test(navigator.userAgent||''))re
 // HOME-업무일지홈: 마지막 수집 시각·AI 사용량(+ 글자 읽기 끝남 줄)은 '사용 현황' 장(profile-status.js, MULTI-다른담당자맞춤 ⑥).
 // 보일 줄이 하나도 없으면(운영자 기능이 없는 사람 — 서버 허용 표가 정함) 첫 화면에 '사용 현황' 줄이 없다.
 let statusMount=null;
-function installStatus(){import('./profile-status.js').then(m=>{statusMount=statusMount||m.mountProfileStatus($('#psStatusPanel'),{onSummary:summaryTo('status')})}).catch(()=>{})}
+function installStatus(){import('./profile-status.js').then(m=>{statusMount=statusMount||m.mountProfileStatus($('#psStatusPanel'),{onSummary:summaryTo('status')})}).catch(()=>{if(!summaries.status.known)setSummary('status',{show:false})})}
 window.addEventListener('kptu:view-changed',e=>{if(e.detail?.view==='profile')statusMount?.refresh()});
 // S69 STORE-계정삭제: '계정' 장 끝 따로 떨어진 묶음의 [계정 삭제](account-delete.js가 줄·확인 창의 주인). 폰 앱·웹 모두.
 function installAccountDelete(){import('./account-delete.js').then(m=>m.mountAccountDelete($('#profileView [data-ps-account-delete]'))).catch(()=>{})}
@@ -234,6 +241,6 @@ async function boot(){
   // 사용 현황은 로그인·작업공간을 안 뒤에 붙인다(그 전 첫 읽기는 운영자 기능을 '없음'으로 잘못 알아 장을 닫을 수 있다).
   installStatus();bind();await load();window.KPTUProfileSettings={reload:load};return true;
 }
-window.addEventListener('kptu:session-changed',async()=>{user=null;workspaceId=null;saved={...EMPTY_SAVED};feeds=null;summaries.weekly={show:false,text:'',known:false};$('#psRoot')?.replaceChildren();for(const [id] of FIELDS){const el=$(id);if(el)el.value=''}renderRoot();if(await context()){bind();await load()}});
+window.addEventListener('kptu:session-changed',async()=>{user=null;workspaceId=null;saved={...EMPTY_SAVED};feeds=null;Object.assign(summaries,freshSummaries());$('#psRoot')?.replaceChildren();for(const [id] of FIELDS){const el=$(id);if(el)el.value=''}renderRoot();if(await context()){bind();await load()}});
 window.__KPTU_PROFILE_SETTINGS_READY__=boot().catch(err=>{console.error('profile settings init',err);return false});
 })();
