@@ -10,6 +10,8 @@ const orgBase=`${appOrigin}/tests/app-e2e/suborganization-filters-canonical-fixt
 const rowOf=(page,name)=>page.locator('#soOrganizationList .so-row').filter({has:page.locator('.kptu-list-name',{hasText:new RegExp(`^${name}$`)})});
 const gripOf=(page,name)=>rowOf(page,name).locator('[data-so-grip="org"]');
 const groupCard=(page,name)=>page.locator(`#soOrganizationList .so-org-group[data-so-group="${name}"]`);
+// 목록 구분 안 첫 담당조직(가짜 이름) — 그 외 칸으로 끌어 옮길 줄
+const firstOrg=async page=>(await page.locator('#soOrganizationList .so-org-group[data-so-group]:not([data-so-group=""]):not(.so-excluded-group) .so-row .kptu-list-name').first().textContent()).trim();
 const failNotice=page=>page.getByText('저장하지 못했어요').first();
 
 async function slowPrefs(page,{fail=false}={}){
@@ -31,10 +33,11 @@ test('담당조직을 그 외로 끌어 옮기면 서버가 느려도 100ms 안�
   await page.setViewportSize({width:1280,height:900});await page.goto(orgBase+'?orgs=order');
   await expect(page.locator('.so-group-heading').first()).toContainText('철도');
   await slowPrefs(page);
+  const name=await firstOrg(page);
   const before=await page.evaluate(()=>JSON.stringify(window.__orgOrderPrefs.org_order));
-  await dragOrg(page,gripOf(page,'서해선지부'),groupCard(page,'').first());
+  await dragOrg(page,gripOf(page,name),groupCard(page,'').first());
   const t0=Date.now();
-  await expect(groupCard(page,'').first().locator('.so-row').filter({hasText:'서해선지부'})).toHaveCount(1,{timeout:QUICK*1});
+  await expect(groupCard(page,'').first().locator('.so-row').filter({hasText:name})).toHaveCount(1,{timeout:QUICK*1});
   expect(Date.now()-t0).toBeLessThan(QUICK);
   expect(await page.evaluate(()=>window.__flushDone??false)).toBe(false); // 서버 답이 오기 전에 이미 바뀌었다
   await expect.poll(()=>page.evaluate(()=>window.__flushes)).toBeGreaterThan(0);
@@ -47,12 +50,13 @@ test('서버가 저장을 거절하면 옮긴 줄이 제자리로 돌아오고 [
   await page.setViewportSize({width:1280,height:900});await page.goto(orgBase+'?orgs=order');
   await expect(page.locator('.so-group-heading').first()).toContainText('철도');
   await slowPrefs(page,{fail:true});
+  const name=await firstOrg(page);
   const before=await page.evaluate(()=>JSON.stringify(window.__orgOrderPrefs.org_order));
-  await dragOrg(page,gripOf(page,'서해선지부'),groupCard(page,'').first());
-  await expect(groupCard(page,'').first().locator('.so-row').filter({hasText:'서해선지부'})).toHaveCount(1,{timeout:QUICK*1});
+  await dragOrg(page,gripOf(page,name),groupCard(page,'').first());
+  await expect(groupCard(page,'').first().locator('.so-row').filter({hasText:name})).toHaveCount(1,{timeout:QUICK*1});
   await expect(failNotice(page)).toBeVisible({timeout:SLOW+3000});
   await expect(page.getByRole('button',{name:'다시 시도'}).first()).toBeVisible();
-  await expect(groupCard(page,'').first().locator('.so-row').filter({hasText:'서해선지부'})).toHaveCount(0);
+  await expect(groupCard(page,'').first().locator('.so-row').filter({hasText:name})).toHaveCount(0);
   expect(await page.evaluate(()=>JSON.stringify(window.__orgOrderPrefs.org_order))).toBe(before);
 });
 
