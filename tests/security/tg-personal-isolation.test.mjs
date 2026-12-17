@@ -12,6 +12,7 @@ const ALLOWED=new Set([
  'docs/20261025030000_tg_personal_days.postcheck.sql','docs/20261025030000_tg_personal_days.rollback.sql','docs/20261025030000_tg_personal_days.summary.md',
  'docs/migration-history.md','docs/design/tg-personal.md',
  'docs/design/multi-user-audit.md', // 설계 문서(표 이름만 나열, 읽는 코드 아님) — #1451
+ 'docs/design/approved/day-timeline.md', // 고른 안 기록(설계 문서): '중요 표시' 뜻을 밝히며 칸 이름만 나옴, 읽는 코드 아님 — #4583
  // MULTI 단계 ① 운영자 전용 잠금 시험: 이 표를 전제하지 않음을 확인하는 줄만(migration·짝 파일은 이 표를 부르지 않음 — 운영에 없음)
  'tests/auth-handoff/operator-features.test.mjs',
  // Web2에 물어보기(FEAT-1029묶음 ①): 이 표를 읽지 않음을 확인하는 확인 SQL·시험만(읽는 코드 아님).

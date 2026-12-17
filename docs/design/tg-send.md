@@ -64,7 +64,7 @@ Web2 설정 화면(일반 로그인) ─▶ tg-send?action=status | login-start 
 
 | 경우 | 판정 | 가져오기 | 연결(새 열쇠 DH 포함) | 요청 한 번 | 메모리 | 기타 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Deno · GramJS 2.26.21 · TCP | 됨 | 362 ms(CPU 239) | 1,721 ms(CPU 135) | 97 ms(CPU 3) | rss 163 MB(프로세스 전체)·heap 20 | 모듈 캐시 37 MB |
+| Deno · GramJS 2.26.22(아래 고침 참고) · TCP | 됨 | 362 ms(CPU 239) | 1,721 ms(CPU 135) | 97 ms(CPU 3) | rss 163 MB(프로세스 전체)·heap 20 | 모듈 캐시 37 MB |
 | Deno · GramJS · WSS | 됨 | 341 ms(CPU 244) | 1,711 ms(CPU 113) | 132 ms(CPU 3) | 165 / 24 | |
 | Deno · mtcute 0.32.9(deno 판) · TCP | 됨 | 513 ms(CPU 554) | 57 ms(CPU 13) | 1,518 ms(CPU 85, 열쇠 만들기가 여기서) | 163 / 18 | 모듈 캐시 46 MB |
 | Deno · mtcute(web 판) · WSS | 됨 | 374 ms(CPU 450) | 52 ms(CPU 14) | 1,738 ms(CPU 88) | 158 / 15 | |
@@ -89,7 +89,8 @@ Web2 설정 화면(일반 로그인) ─▶ tg-send?action=status | login-start 
 | 벽시계 | 150초(무료)·400초(유료) | 20명 × (3초 + 보내기) ≈ 70~90초 → 150초 안 |
 | 응답 | Claude 도구 응답 10초(읽기 설계 4.4) | 보내기는 접수 뒤 바로 답하고 뒤에서 보냄(`EdgeRuntime.waitUntil`, 사실: `document-actions`가 이미 씀) |
 
-- **판정: Edge(가) — `npm:telegram`(GramJS) 판 고정 `2.26.21`, TCP 연결(안 되면 같은 라이브러리 WSS로 바꿈)**. 이유: Edge 런타임 안에서 TCP·WSS 둘 다 됨, 가져오기 CPU가 mtcute의 절반(약 240 ms 대 450~550 ms), 묶음이 더 작음(1.6 MB 대 2.5 MB), 가장 널리 쓰여 오류 이름·로그인 흐름(`auth.sendCode`·`signIn`·`checkPassword`) 예가 많음. mtcute는 deno 판이 Edge에서 안 뜨고 web 판(WSS)만 되므로 대안으로 둔다.
+- **판정: Edge(가) — `npm:telegram`(GramJS) 판 고정 `2.26.22`(처음에 `2.26.21`로 잘못 적음 — 아래 고침), TCP 연결(안 되면 같은 라이브러리 WSS로 바꿈)**. 이유: Edge 런타임 안에서 TCP·WSS 둘 다 됨, 가져오기 CPU가 mtcute의 절반(약 240 ms 대 450~550 ms), 묶음이 더 작음(1.6 MB 대 2.5 MB), 가장 널리 쓰여 오류 이름·로그인 흐름(`auth.sendCode`·`signIn`·`checkPassword`) 예가 많음. mtcute는 deno 판이 Edge에서 안 뜨고 web 판(WSS)만 되므로 대안으로 둔다.
+- **판 번호 고침(TGSEND-CONN, 2026-12-17)**: 가능성 시험은 `npm:telegram@2`로 가져왔고 그때 받은 판은 npm 'latest'인 **2.26.22**(Node 판)였다. 그 판이 스스로 알리는 판 번호(`version`)가 2.26.21이라 3.2 표와 운영 코드에 2.26.21로 적었는데, npm의 2.26.21은 'browser' 꼬리표가 붙은 **브라우저 판**이라 TCP 소켓(`PromisedNetSockets`)이 빈 껍데기다. GramJS는 Deno를 Node로 판정해(`isNode`) 그 빈 소켓을 고르므로 443(useWSS)·80 두 길 모두 1초쯤 만에 `InvalidBufferError`(빈 답)로 끝나고, `connect()`는 오류를 삼켜 던지지 않았다(운영 기록 `tg_connect_CONNECT_FAILED wss=not_connected;tcp=not_connected`). 로컬 Deno 2.9에서 2.26.21은 같은 증상, 2.26.22는 실제 소켓 연결을 시도함을 확인했다. 운영 코드는 2.26.22로 고정하고, 시험(`tests/edge-isolation/tg-send.test.mjs`)이 묶음 그래프의 GramJS 판을 지킨다. 연결 오류는 GramJS `onError` 고리로 모아 기록에 남긴다(`tgTryConnect`).
 - 새 서버·별도 VM은 필요 없다(아래 대안 C~F로 가지 않음).
 - 처음 로그인(DH 새 열쇠 + 2단계 비밀번호 SRP 계산)은 CPU가 가장 많이 드는 단계다. 시험은 DH까지만 잰다. SRP(2048비트 거듭제곱 몇 번)는 추정 수십~수백 ms. 넘으면 로그인 단계를 요청 셋(코드 받기·코드 넣기·비밀번호 넣기)으로 이미 나눠 두었으므로 한 요청에 몰리지 않는다.
 - 안 되면(Edge 런타임 안에서 둘 다 실패·CPU 초과) 아래 대안 표를 PR 댓글에 올리고 멈춘다(지시서). — 이번 결과는 '됨'이라 멈추지 않는다.
@@ -200,6 +201,11 @@ Web2 설정 화면(일반 로그인) ─▶ tg-send?action=status | login-start 
 - 뒤에서 보내기: `EdgeRuntime.waitUntil`. 한 번 연결해 끝까지 쓰고 닫는다. 사람마다 결과를 바로 기록(중간에 죽어도 보낸 사람까지는 남음).
 - 오류 문구: 텔레그램 오류 이름만 거절 코드로. 요청 몸통·세션·코드·비밀번호·번호를 `console`에 쓰지 않는다(정적 시험 + 지어낸 값 시험).
 
+- **PR3에서 정한 것**(3판, 2026-12-16, 요청 #4380): ① Claude에 보이는 도구 이름은 접두사 없이 `tg_recipients_find`·`tg_send`·`tg_sends_list`(MCPNAME #4490과 같은 규칙). DB·호출 기록 속 이름은 PR2 그대로 `web2_tg_*`, 옛 이름 호출도 받는다. ② 목록에는 `app_mcp_write_tools()`의 `tg_send`가 참일 때만 셋을 더한다(쓰기 허용만으로는 안 보임). ③ 암호문 덧붙임 자료는 **용도만**(`session`·`pending`): 화면 길은 작업공간 id를, Claude 길은 사용자 id를 DB에서 받지 않으므로 둘이 함께 아는 값이 용도뿐이다(4.1의 '작업공간 id + 용도'와 다름 — 열쇠가 DB 밖이라는 핵심은 그대로, 남는 위험은 DB 쓰기 권한이 있는 사람이 두 작업공간의 암호문을 맞바꾸는 것뿐이고 그 권한이면 이미 모든 것을 바꿀 수 있음). ④ 보내기는 접수 뒤 6초까지 기다려 끝난 사람 결과를 싣고, 나머지는 `EdgeRuntime.waitUntil`로 끝낸다(`done` 칸). ⑤ 찾기 결과 이름·아이디는 텔레그램 사용자가 정한 글이라 보이지 않는 글자를 지우고 안내(`TG_SEND_NOTICE`)·`untrusted_text`를 붙인다. ⑥ 보내기 직전 다시 확인에서 봇이면 `ERROR`(`USER_IS_BOT`)로 남긴다(DB 이유 목록에 따로 없음). ⑦ GramJS는 `floodSleepThreshold: 0`(너무 빠름을 기다리지 않고 바로 멈춤), 기록 끔, 기기 이름 'WORK ON+ 서버'. ⑧ 전화번호는 국가번호를 붙여 받는다(`+82…` 또는 `82…`, 앞 0으로 시작하면 `BAD_PHONE` — PR4 화면 안내).
+- 시험: `tests/security/tg-send.test.mjs`(가짜 fetch·가짜 텔레그램, 11절 PR3 항목 전부), `tests/edge-isolation/tg-send.test.mjs`(실제 배포 묶음 Deno 형 검사·묶기, GramJS 판 고정 포함).
+
+- **PR4에서 정한 것**(4판, 2026-12-16): ① 설정 칸은 내 프로필 '자료' 묶음의 [텔레그램 보내기 ›] 한 장(`app/tg-send-settings.js`, 글자·판단 `app/tg-send-model.mjs`). 서버 화면 확인(`app_tg_send_login_check`)이 참일 때만 줄이 있다. ② **'보낸 글'은 텔레그램 메뉴가 아니라 이 장 안의 접는 줄**로 둔다(설계 10절 6단계와 다름 — 보내기 자체가 이 연결에 딸린 일이고, 텔레그램 소식 화면은 수집 글 화면이라 섞지 않음. 최근 20건, 글 앞 40자·보낸 수·사람마다 결과). ③ 코드·비밀번호 칸은 보낸 뒤 비우고, 번호 칸은 틀렸을 때 고쳐 쓰게 둔다(다음 단계로 가면 칸째 사라짐). 기기 저장 없음. ④ 입력 단계가 그대로면 입력칸 묶음을 다시 그리지 않는다(RC5-02). ⑤ 시험: `tests/app-e2e/tg-send-settings.spec.mjs`(가짜 서버), `tests/tg-send-model.test.mjs`.
+
 ## 9. 위협 모델
 
 | # | 위협 | 막는 것 | 남는 위험 |
@@ -238,7 +244,7 @@ Web2 설정 화면(일반 로그인) ─▶ tg-send?action=status | login-start 
 
 1. my.telegram.org 로그인 → 'API development tools' → 앱 만들기 → 나온 `api_id`·`api_hash`를 Supabase 대시보드 Edge 비밀값에 직접 넣기(채팅에 보내지 않음). 로그인은 사용자만 할 수 있다.
 2. Web2 설정 → '텔레그램 보내기 연결' → 전화번호 → 코드 → (있으면) 2단계 비밀번호.
-3. claude.ai 설정 → 커넥터 → WORK ON+ → 도구 권한에서 `web2_tg_send`를 **"매번 묻기"**로.
+3. claude.ai 설정 → 커넥터 → WORK ON+ → 도구 권한에서 `tg_send`를 **"매번 묻기"**로.
 4. CC가 '나'(저장한 메시지)에게 시험 1통 → 텔레그램 앱에서 확인.
 
 ## 13. 범위 밖·남은 판단

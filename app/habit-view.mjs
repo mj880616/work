@@ -9,12 +9,12 @@
 //   무게(sets)      = 했음 줄 = 한 날(칠하기). 옛 무게·횟수 기록 줄은 그대로 두고 보이지 않는다.
 //   숫자 목표 체크  = 했음 줄 num(걸음 등), 목표 = fields.goal.num.
 //   그 밖의 체크    = 했음 줄 = 한 날(칠하기).
-import {addDays, weekStartOf, isoWeekday, mealGoalOf, checkGoalOf, isLog} from './repeat-model.mjs';
+import {addDays, weekStartOf, isoWeekday, viewWeekIndex, WEEK_HEAD_NAMES, mealGoalOf, checkGoalOf, isLog} from './repeat-model.mjs';
 import {emptyHtml} from './wait-state.js'; // 빈 칸 글은 공용 없음 부품(모양은 시안 empty-line — journal.css [data-hv-empty])
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-const WD = ['월', '화', '수', '목', '금', '토', '일'];
-const wd = d => isoWeekday(d) - 1; // 월=0
+const WD = WEEK_HEAD_NAMES; // 화면 주 순서 '일'…'토'(repeat-model 한 곳)
+const wd = viewWeekIndex; // 화면 주의 몇째 칸(일=0)
 const md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
 const range = (from, n) => Array.from({length: n}, (_, i) => addDays(from, i));
 const fmt = v => Math.round(v).toLocaleString('ko-KR');

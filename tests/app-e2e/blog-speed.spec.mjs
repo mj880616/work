@@ -34,6 +34,11 @@ async function open(page, path, {old = false, width = 1280} = {}) {
     if (!existsSync(file) || !statSync(file).isFile()) return route.fulfill({status:404});
     return route.fulfill({status:200, contentType:TYPES[extname(file)] || 'text/plain', body:readFileSync(file)});
   });
+  // STAB122: 보조 키로 연 새 탭은 이 page.route 밖이라, 전에는 진짜 망으로 blog.test를 물으러 나가 CI에서 이름 찾기가 늦으면
+  // 새 탭이 첫 주소에 닿지 못해 'page' 사건이 30초 안에 안 왔다(merge 줄 실패). 새 탭(같은 브라우저 문맥)은 빈 문서로 바로 답한다.
+  // 이 화면의 요청은 위 page.route가 먼저 받는다(page.route가 context.route보다 앞).
+  await page.context().route('**/*', route => (route.request().url().startsWith('https://blog.test')
+    ? route.fulfill({status:200, contentType:'text/html', body:'<!doctype html><title>새 탭</title>'}) : route.abort()));
   const documents = [];
   page.on('request', r => { if (r.resourceType() === 'document') documents.push(r.url()); });
   await page.goto('https://blog.test' + path);

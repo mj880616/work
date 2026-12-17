@@ -15,11 +15,12 @@ function seedCases(){
   {id:'c0',workspace_id:'w',organization_id:'oa',year:2025,kind:'collective',title:'2025 단체교섭',counterpart:'가상공사',status:'concluded',demand_sent_on:null,first_session_on:null,broke_off_on:null,strike_right_on:null,tentative_on:'2025-09-10',
    signed_on:'2025-09-20',valid_from:'2025-10-01',valid_to:'2027-09-30',demand_summary:null,employer_summary:null,agreed_summary:'합의',folder_id:null,deleted_at:null,created_at:'2025-03-01T00:00:00Z',app_bargaining_mandates:[],app_bargaining_ratifications:[]}];
 }
-async function fixture(page,{width,features=['bargaining'],failPatch=false}={}){
+async function fixture(page,{width,features=['bargaining'],failPatch=false,holdExpiry=false}={}){
  await page.setViewportSize({width,height:900});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const f=await openHome(page,{features});
  const db={cases:seedCases(),posts:[],patches:[],deletes:[],reads:0,seq:0};
+ db.expiryGate=new Promise(r=>{db.releaseExpiry=r}); // holdExpiry: 만료 읽기(조직 관리 목록용)를 일부러 늦춘다
  const json=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
  await page.route(SB+'/rest/v1/app_suborganizations?**',route=>{const q=new URL(route.request().url()).searchParams,id=q.get('id');return json(route,id?orgs.filter(o=>'eq.'+o.id===id):orgs)});
  await page.route(SB+'/rest/v1/app_suborganization_assignees?**',route=>{const q=new URL(route.request().url()).searchParams;return json(route,q.get('user_id')?[{user_id:owner}]:orgs.map(o=>({organization_id:o.id,user_id:owner})))});
@@ -27,7 +28,7 @@ async function fixture(page,{width,features=['bargaining'],failPatch=false}={}){
  const idOf=url=>(url.searchParams.get('id')||'').slice(3);
  await page.route(/\/rest\/v1\/app_bargaining_cases(\?|$)/,async route=>{
   const req=route.request(),url=new URL(req.url());
-  if(req.method()==='GET'){db.reads++;const org=(url.searchParams.get('organization_id')||'').slice(3);return json(route,db.cases.filter(c=>c.organization_id===org&&!c.deleted_at))}
+  if(req.method()==='GET'){db.reads++;const org=(url.searchParams.get('organization_id')||'').slice(3);if(!org){db.expiryReads=(db.expiryReads||0)+1;if(holdExpiry)await db.expiryGate}return json(route,db.cases.filter(c=>(!org||c.organization_id===org)&&!c.deleted_at))}
   if(req.method()==='POST'){const b=req.postDataJSON();db.posts.push({table:'cases',...b});const row={id:'cn'+(++db.seq),folder_id:null,deleted_at:null,created_at:'2026-10-06T00:00:0'+db.seq+'Z',counterpart:null,app_bargaining_mandates:[],app_bargaining_ratifications:[],...b};db.cases.push(row);return json(route,[row],201)}
   if(req.method()==='PATCH'){const b=req.postDataJSON();db.patches.push({table:'cases',id:idOf(url),...b});if(failPatch)return json(route,{message:'가짜 실패'},500);Object.assign(db.cases.find(c=>c.id===idOf(url))||{},b);return json(route,[])}
   return route.continue();
@@ -54,7 +55,7 @@ async function openOrg(page,id){
 const openGroup=async(win,key)=>{const d=win.locator(`[data-bg-group="${key}"]`);if(!(await d.evaluate(el=>el.open)))await d.locator('summary').click();await expect(d).toHaveJSProperty('open',true)};
 const noOverflow=async page=>expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 // 단추 글자·이름표가 한 줄인지: 글자 줄 높이 1.6배보다 낮으면 한 줄.
-const oneLine=page=>page.evaluate(()=>[...document.querySelectorAll('#bgModal:not(.hidden) :is(.bg-seg button,.bg-link-btn,.bg-more:not([hidden]),.bg-lab>span,.bg-lab>small,.bg-grp>summary b), #wdBargain :is(.bg-row-s,.bg-row-t,.wd-add-plus)')]
+const oneLine=page=>page.evaluate(()=>[...document.querySelectorAll('#bgModal:not(.hidden) :is(.bg-seg button,.bg-link-btn,.bg-fd,.bg-more:not([hidden]),.bg-lab>span,.bg-lab>small,.bg-grp>summary b), #wdBargain :is(.bg-row-s,.bg-row-t,.wd-add-plus)')]
  .filter(el=>el.offsetParent).filter(el=>{const lh=parseFloat(getComputedStyle(el).lineHeight)||parseFloat(getComputedStyle(el).fontSize)*1.4;const r=document.createRange();r.selectNodeContents(el);const lines=new Set([...r.getClientRects()].map(x=>Math.round(x.top)));return lines.size>1||el.getBoundingClientRect().height>lh*1.6+16}).map(el=>el.className+':'+el.textContent));
 
 test('기능이 꺼진 작업공간은 교섭 칸·낱말·창이 없고 교섭 표를 읽지 않는다',async({page})=>{
@@ -207,5 +208,221 @@ test('저장이 실패하면 화면 값을 되돌리고 알린다',async({page})
  await expect(win.locator('[data-bg-msg]')).toContainText('저장하지 못했어요.');
  await expect(win.locator('[data-bg-seg="status"][aria-pressed="true"]')).toHaveText('교섭진행중');
  await expect(page.locator('#wdBargain [data-bg-case="c1"] .bg-row-s')).toHaveText('교섭진행중');
+ expect(errors).toEqual([]);
+});
+
+// BARGAIN ③(요청 #4399, 사용자 결정 ④): 파일 칸 — 종류 7줄, [+] [기기에서 올리기] = 업무 자료 올리기 길(library-files) + 조직 연결 + 조직 폴더 › 교섭 건 하위 폴더
+// (처음 올릴 때 만들고 folder_id에 이음) + 종류 연결 줄. [끊기]는 연결 줄만 지움(자료는 그대로). 다시 열면 서버에서 읽은 파일이 그대로 보인다.
+async function filesFixture(page,width){
+ const base=await fixture(page,{width});
+ const {db}=base;
+ Object.assign(db,{uploads:[],docPatches:[],folderPosts:[],itemPosts:[],filePosts:[],fileDeletes:[]});
+ db.cases.find(c=>c.id==='c0').app_bargaining_case_files=[{id:'cf0',document_id:'d0',file_kind:'agreement',sort_order:0,created_at:'2025-09-21T00:00:00Z',
+  app_documents:{id:'d0',title:'2025 단체협약 체결본',file_name:'2025 단체협약 체결본.pdf',mime_type:'application/pdf',file_id:'g0',drive_url:'https://drive.google.com/file/d/g0/view',created_at:'2025-09-21T00:00:00Z'}}];
+ const folders=[{id:'fp',workspace_id:'w',parent_id:null,project_id:null,name:'조직',sort_order:1024,created_at:stamp,organization_id:null},
+  {id:'forg',workspace_id:'w',parent_id:'fp',project_id:null,name:'가상 가 지부',sort_order:1024,created_at:stamp,organization_id:'oa'}];
+ const json=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
+ await page.route(SB+'/rest/v1/app_suborganizations?**',route=>{const q=new URL(route.request().url()).searchParams,id=q.get('id')||'';
+  const ids=id.startsWith('in.(')?id.slice(4,-1).split(','):id?[id.slice(3)]:null;return json(route,ids?orgs.filter(o=>ids.includes(o.id)):orgs)});
+ await page.route(/\/rest\/v1\/app_profiles(\?|$)/,route=>route.request().method()==='GET'&&new URL(route.request().url()).searchParams.get('select')==='org_files_folder'?json(route,[{org_files_folder:'fp'}]):route.fallback());
+ await page.route(/\/rest\/v1\/app_library_folders(\?|$)/,route=>{const req=route.request(),url=new URL(req.url()),q=url.searchParams;
+  if(req.method()==='POST'){const b=req.postDataJSON();db.folderPosts.push(b);const row={id:'fcase'+db.folderPosts.length,created_at:stamp,organization_id:null,...b};folders.push(row);return json(route,[row],201)}
+  if(q.get('id'))return json(route,folders.filter(f=>'eq.'+f.id===q.get('id')));
+  if(q.get('organization_id')==='not.is.null')return json(route,folders.filter(f=>f.organization_id).map(f=>({id:f.id,organization_id:f.organization_id})));
+  return json(route,folders)});
+ await page.route(/\/rest\/v1\/app_library_folder_items(\?|$)/,route=>{const req=route.request();if(req.method()==='POST'){db.itemPosts.push(req.postDataJSON());return route.fulfill({status:201,body:''})}return json(route,[])});
+ await page.route(/\/rest\/v1\/app_documents(\?|$)/,route=>{const req=route.request(),url=new URL(req.url());
+  if(req.method()==='PATCH'){const b=req.postDataJSON(),id=(url.searchParams.get('id')||'').slice(3);db.docPatches.push({id,...b});return json(route,[{id,organization_id:b.organization_id}])}
+  return json(route,[])});
+ await page.route(SB+'/functions/v1/library-files**',route=>{const req=route.request();
+  if(!/multipart/.test(req.headers()['content-type']||''))return json(route,{ok:true,added:0});
+  const raw=(req.postDataBuffer()||Buffer.from('')).toString('utf8'),name=raw.match(/filename="([^"]*)"/)?.[1]||'file',n=db.uploads.length+1;
+  const row={id:'dn'+n,workspace_id:'w',title:name.replace(/\.[^.]+$/,''),file_name:name,mime_type:'application/pdf',file_id:'gn'+n,drive_url:'https://drive.google.com/file/d/gn'+n+'/view',created_at:'2026-10-06T00:00:00Z',category:'기타',tags:[],field_origin:{}};
+  db.uploads.push(row);return json(route,{ok:true,document:row})});
+ await page.route(/\/rest\/v1\/app_bargaining_case_files(\?|$)/,route=>{const req=route.request(),url=new URL(req.url());
+  if(req.method()==='POST'){const b=req.postDataJSON();db.filePosts.push(b);return json(route,[{id:'cfn'+db.filePosts.length,created_at:'2026-10-06T00:00:00Z',...b}],201)}
+  if(req.method()==='DELETE'){db.fileDeletes.push((url.searchParams.get('id')||'').slice(3));return json(route,[])}
+  return json(route,[])});
+ return base;
+}
+for(const width of [412,1280])test(`교섭 건 파일 칸: 종류 7줄·기기에서 올리기 → 교섭 건 폴더·종류 연결·끊기·다시 열어도 그대로 ${width}px`,async({page})=>{
+ const {db,errors}=await filesFixture(page,width);
+ await openOrg(page,'oa');
+ // 서버에서 읽은 파일이 종류 줄에 보인다(2025 단체교섭 — 합의서).
+ await page.locator('#wdBargain [data-bg-case="c0"]').click();
+ let win=page.locator('#bgModal');
+ await expect(win.locator('[data-bg-group="files"] .bg-gist')).toHaveText('1개 · 합의서');
+ await openGroup(win,'files');
+ await expect(win.locator('[data-bg-fk]')).toHaveCount(7);
+ await expect(win.locator('[data-bg-fk="agreement"] .bg-fa')).toHaveText('2025 단체협약 체결본');
+ await expect(win.locator('[data-bg-fk="demand"] [data-wait-empty]')).toHaveText('없음');
+ await win.locator('[data-bg-close]').click();
+ // 2026 임금교섭: 요구안 [+] → [기기에서 올리기]
+ await page.locator('#wdBargain [data-bg-case="c1"]').click();
+ win=page.locator('#bgModal');
+ await openGroup(win,'files');
+ await expect(win.locator('[data-bg-group="files"] .bg-gist')).toHaveText('없음');
+ await win.locator('[data-bg-file-add="demand"]').click();
+ const chooser=page.waitForEvent('filechooser');
+ await page.locator('#reportAddMenu [data-report-add="device"]').click();
+ await (await chooser).setFiles({name:'2026 요구안.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 가짜')});
+ await expect(win.locator('[data-bg-fk="demand"] .bg-fa')).toHaveText('2026 요구안');
+ await expect(win.locator('[data-bg-group="files"] .bg-gist')).toHaveText('1개 · 요구안');
+ expect(db.uploads).toHaveLength(1);
+ expect(db.docPatches).toEqual([expect.objectContaining({id:'dn1',organization_id:'oa'})]); // 조직 자료로도 붙음 → 조직 [자료]에 그대로 보임
+ expect(db.folderPosts).toEqual([expect.objectContaining({parent_id:'forg',name:'2026 임금교섭',workspace_id:'w'})]); // 조직 폴더 › 교섭 건 하위 폴더
+ expect(db.patches).toContainEqual(expect.objectContaining({table:'cases',id:'c1',folder_id:'fcase1'}));
+ expect(db.itemPosts).toEqual([expect.objectContaining({document_id:'dn1',folder_id:'fcase1'})]);
+ expect(db.filePosts).toEqual([expect.objectContaining({case_id:'c1',document_id:'dn1',file_kind:'demand',workspace_id:'w'})]);
+ // 두 번째 파일(합의서)은 이미 이은 하위 폴더를 다시 쓴다(폴더를 또 만들지 않음).
+ await win.locator('[data-bg-file-add="agreement"]').click();
+ const chooser2=page.waitForEvent('filechooser');
+ await page.locator('#reportAddMenu [data-report-add="device"]').click();
+ await (await chooser2).setFiles({name:'잠정 합의서.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 가짜')});
+ await expect(win.locator('[data-bg-fk="agreement"] .bg-fa')).toHaveText('잠정 합의서');
+ expect(db.folderPosts).toHaveLength(1);
+ expect(db.itemPosts.at(-1)).toEqual(expect.objectContaining({document_id:'dn2',folder_id:'fcase1'}));
+ await noOverflow(page);
+ expect(await oneLine(page)).toEqual([]);
+ const plusRight=await win.locator('[data-bg-file-add="demand"]').evaluate(b=>{const r=b.getBoundingClientRect(),card=b.closest('.bg-body').getBoundingClientRect();return r.right<=card.right+0.5});
+ expect(plusRight).toBe(true);
+ // [끊기]: 연결 줄만 지운다.
+ await win.locator('[data-bg-fk="demand"] [data-bg-file-unlink]').click();
+ await expect(win.locator('[data-bg-fk="demand"] [data-wait-empty]')).toHaveText('없음');
+ expect(db.fileDeletes).toEqual(['cfn1']);
+ expect(db.deletes).toEqual([]);
+ expect(errors).toEqual([]);
+});
+
+// VF121d 막는 문제: 한 종류에 파일이 2개 이상일 때 위 파일 [끊기]의 가운데를 누르면 위 파일만 끊긴다
+// (공용 row-act의 44px 누르는 면이 붙은 아래 줄 [끊기]에 덮여 아래 파일이 끊기던 것). 마우스 좌표로 실제 누르는 자리를 본다.
+for(const width of [412,1280])test(`교섭 건 파일 칸: 한 종류 파일 2개 — 위 [끊기]는 위 파일만, 아래 [끊기]는 아래 파일만 ${width}px`,async({page})=>{
+ const {db,errors}=await filesFixture(page,width);
+ const c0=db.cases.find(c=>c.id==='c0');
+ c0.app_bargaining_case_files.push({id:'cf1',document_id:'d1',file_kind:'agreement',sort_order:1,created_at:'2025-09-22T00:00:00Z',
+  app_documents:{id:'d1',title:'2025 부속 합의서',file_name:'2025 부속 합의서.pdf',mime_type:'application/pdf',file_id:'g1',drive_url:'https://drive.google.com/file/d/g1/view',created_at:'2025-09-22T00:00:00Z'}});
+ await openOrg(page,'oa');
+ await page.locator('#wdBargain [data-bg-case="c0"]').click();
+ const win=page.locator('#bgModal');
+ await openGroup(win,'files');
+ const btns=win.locator('[data-bg-fk="agreement"] [data-bg-file-unlink]');
+ await expect(btns).toHaveCount(2);
+ // 단추마다 가운데 점에서 잡히는 것이 그 단추 자신이다.
+ const hits=await btns.evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect(),el=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return el?.closest('[data-bg-file-unlink]')?.dataset.bgFileUnlink||''}));
+ const ids=await btns.evaluateAll(bs=>bs.map(b=>b.dataset.bgFileUnlink));
+ expect(hits).toEqual(ids);
+ const upper=ids[0],box=await btns.first().boundingBox();
+ await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
+ await expect(win.locator(`[data-bg-file-unlink="${upper}"]`)).toHaveCount(0);
+ await expect(btns).toHaveCount(1);
+ expect(db.fileDeletes).toEqual([upper]);
+ expect(errors).toEqual([]);
+});
+
+// BARGAIN ④(요청 4399번 '단협 만료 6개월 안이면 조직 화면 표시', 설계 3절 경고 ②): 체결된 단협 만료가 오늘~6개월 안이면 조직 목록 줄 끝 작은 글씨와
+// 조직 상세 '교섭' 머리 옆 같은 글씨. 쟁의 단계 꼬리표와 같은 그리기에서 그린다(따로 늦게 끼우지 않음). 기능이 꺼지면 표를 읽지 않고 아무것도 없다. 시계 2026-10-06.
+for(const width of [412,1280])test(`단협 만료 6개월 안: 조직 목록 줄·상세 '교섭' 머리에 작은 글씨, 먼 만료·다른 구분은 없음 ${width}px`,async({page})=>{
+ const {db,errors}=await fixture(page,{width});
+ db.cases.push({id:'cx',workspace_id:'w',organization_id:'ob',year:2025,kind:'collective',title:'2025 단체교섭',counterpart:'가상공사',status:'concluded',demand_sent_on:null,first_session_on:null,
+  broke_off_on:null,strike_right_on:null,tentative_on:'2025-03-10',signed_on:'2025-03-20',valid_from:'2025-04-01',valid_to:'2027-03-31',demand_summary:null,employer_summary:null,agreed_summary:null,
+  folder_id:null,deleted_at:null,created_at:'2025-03-01T00:00:00Z',app_bargaining_mandates:[],app_bargaining_ratifications:[]},
+  {id:'cy',workspace_id:'w',organization_id:'oa',year:2026,kind:'wage',title:'2026 임금 체결',counterpart:'가상공사',status:'concluded',valid_to:'2026-12-31',deleted_at:null,created_at:'2026-01-01T00:00:00Z',app_bargaining_mandates:[],app_bargaining_ratifications:[]});
+ await clickView(page,'team');
+ await expect(row(page,'ob').locator('.so-expiry-tag')).toHaveText('단협 만료 3.31');
+ await expect(row(page,'oa').locator('.so-expiry-tag')).toHaveCount(0); // 단협은 2027.9.30(6개월 밖), 임협 만료는 보지 않음
+ expect(db.expiryReads).toBe(1);
+ // 쟁의 단계 꼬리표가 보일 때 만료 글씨도 이미 있다(같은 그리기).
+ expect(await row(page,'ob').evaluate(r=>!!r.querySelector('.so-stage-tag')===!!r.querySelector('.so-expiry-tag')||!r.querySelector('.so-stage-tag'))).toBe(true);
+ await noOverflow(page);
+ await row(page,'ob').click();
+ await expect(page.locator('#wdBargain [data-bg-expiry="soon"]')).toHaveText('단협 만료 3.31');
+ expect(errors).toEqual([]);
+});
+test('단협 만료가 지났으면 상세 머리에 만료됨, 목록 줄에는 없음',async({page})=>{
+ const {db,errors}=await fixture(page,{width:412});
+ db.cases.find(c=>c.id==='c0').valid_to='2026-09-30';
+ await openOrg(page,'oa');
+ await expect(page.locator('#wdBargain [data-bg-expiry="expired"]')).toHaveText('단협 만료됨');
+ await expect(row(page,'oa').locator('.so-expiry-tag')).toHaveCount(0);
+ expect(errors).toEqual([]);
+});
+test('기능이 꺼지면 만료 표를 읽지 않고 목록 줄에 글씨가 없다',async({page})=>{
+ const {db,errors}=await fixture(page,{width:1280,features:[]});
+ await clickView(page,'team');
+ await expect(row(page,'ob')).toBeVisible();await page.waitForTimeout(300);
+ await expect(page.locator('#soOrganizationList .so-expiry-tag')).toHaveCount(0);
+ expect(db.reads).toBe(0);
+ expect(errors).toEqual([]);
+});
+
+// BARGAIN ⑥(요청 4399번 '반기 교섭현황 보고 표', 설계 6절): 조직 관리 ⋯ [교섭 현황 표](기능 켠 작업공간만) → 오늘이 든 반기 표 → [표 복사]·[엑셀 받기].
+for(const width of [412,1280])test(`교섭 현황 표: ⋯ 메뉴 → 이번 반기 표·앞 해 넘기기·표 복사·엑셀 받기 ${width}px`,async({page,context})=>{
+ await context.grantPermissions(['clipboard-read','clipboard-write']);
+ const {db,errors}=await fixture(page,{width});
+ db.cases.push({id:'cz',workspace_id:'w',organization_id:'ob',year:2026,kind:'collective',title:'2026 단체교섭',counterpart:'가상 나 공사',status:'tentative',demand_sent_on:'2026-02-01',
+  first_session_on:null,broke_off_on:null,strike_right_on:null,tentative_on:'2026-05-30',signed_on:null,valid_from:null,valid_to:null,demand_summary:'단협 갱신',employer_summary:null,agreed_summary:'잠정 합의',
+  folder_id:null,deleted_at:null,created_at:'2026-02-01T00:00:00Z',app_bargaining_mandates:[],app_bargaining_ratifications:[]});
+ await clickView(page,'team');
+ await expect(row(page,'oa')).toBeVisible();
+ await expect.poll(()=>db.expiryReads||0).toBe(1); // 만료 읽기와 상관없이 메뉴 줄은 기능 목록으로 정해진다(아래 RC5 시험)
+ await page.waitForTimeout(100);
+ await page.locator('#soTeamMore').click();
+ await expect(page.locator('#soTeamMenu [data-so-bargain-report]')).toBeVisible();
+ await page.locator('#soTeamMenu [data-so-bargain-report]').click();
+ const win=page.locator('#bgReportModal');
+ await expect(win).toBeVisible();
+ await expect(win.locator('[data-bgr-mode="2"]')).toHaveAttribute('aria-pressed','true'); // 시계 2026-10-06 → 하반기
+ await expect(win.locator('[data-bgr-period]')).toHaveText('2026-07-01 ~ 2026-12-31');
+ await expect(win.locator('[data-bgr-row]')).toHaveCount(1); // 2026 임금교섭(4.2 시작, 진행 중) — 상반기에 끝난 잠정 단협·개시일 없는 2025 단협은 없음
+ await expect(win.locator('[data-bgr-row="c1"] td').first()).toHaveText('가상 가 지부');
+ await win.locator('[data-bgr-mode="1"]').click();
+ await expect(win.locator('[data-bgr-row]')).toHaveCount(2);
+ await expect(win.locator('[data-bgr-row="cz"] td').nth(8)).toHaveText('2026.5.30(잠정)');
+ await win.locator('[data-bgr-year="-1"]').click();
+ await expect(win.locator('[data-bgr-period]')).toHaveText('2025-01-01 ~ 2025-06-30');
+ await expect(win.locator('[data-bgr-row]')).toHaveCount(0);
+ await win.locator('[data-bgr-year="1"]').click();
+ await win.locator('[data-bgr-copy]').click();
+ await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toContain('조직명\t교섭 구분');
+ expect(await page.evaluate(()=>navigator.clipboard.readText())).toContain('가상 나 지부\t단협\t가상 나 공사');
+ const dl=page.waitForEvent('download');
+ await win.locator('[data-bgr-xlsx]').click();
+ const file=await dl;
+ expect(file.suggestedFilename()).toBe('교섭 현황 2026 상반기.xlsx'); // (로컬 Playwright 1.63 Chromium은 한글 받기 이름을 'download'로 줌 — CI 판에서 확인)
+ const bytes=await (await import('node:fs/promises')).readFile(await file.path());
+ expect([...bytes.subarray(0,2)]).toEqual([0x50,0x4b]);
+ await noOverflow(page);
+ await win.locator('[data-bgr-close]').click();
+ await expect(win).toBeHidden();
+ expect(errors).toEqual([]);
+});
+// FIXD(점검표 RC5): 교섭 표 읽기가 늦어도 화면이 뜨자마자 연 ⋯ 메뉴에 [교섭 현황 표]가 이미 있다(메뉴 구성은 기능 목록 하나로 — 열 때 바뀌지 않음).
+test('교섭 표 읽기가 늦어도 화면이 뜨자마자 연 ⋯ 메뉴 구성이 처음부터 같다',async({page})=>{
+ const {db,errors}=await fixture(page,{width:1280,holdExpiry:true});
+ db.cases.push({id:'cx',workspace_id:'w',organization_id:'ob',year:2025,kind:'collective',title:'2025 단체교섭',counterpart:'가상공사',status:'concluded',valid_to:'2027-03-31',deleted_at:null,created_at:'2025-03-01T00:00:00Z',app_bargaining_mandates:[],app_bargaining_ratifications:[]});
+ await clickView(page,'team');
+ await expect(row(page,'oa')).toBeVisible();
+ await page.locator('#soTeamMore').click();
+ const menu=page.locator('#soTeamMenu');
+ await expect(menu).toBeVisible();
+ await expect(menu.locator('[data-so-bargain-report]')).toBeVisible();
+ const first=await menu.locator('button').allTextContents();
+ expect(db.expiryReads||0).toBeLessThanOrEqual(1); // 만료 읽기는 아직 끝나지 않음(붙잡힘)
+ await page.keyboard.press('Escape');await expect(menu).toBeHidden();
+ db.releaseExpiry();
+ await expect(row(page,'ob').locator('.so-expiry-tag')).toHaveText('단협 만료 3.31');
+ await page.locator('#soTeamMore').click();
+ await expect(menu).toBeVisible();
+ expect(await menu.locator('button').allTextContents()).toEqual(first);
+ expect(errors).toEqual([]);
+});
+test('기능이 꺼진 작업공간은 조직 관리 ⋯에 [교섭 현황 표]가 없다',async({page})=>{
+ const {db,errors}=await fixture(page,{width:1280,features:[]});
+ await clickView(page,'team');
+ await expect(row(page,'oa')).toBeVisible();await page.waitForTimeout(300);
+ await page.locator('#soTeamMore').click();
+ await expect(page.locator('#soTeamMenu')).toBeVisible();
+ await expect(page.locator('#soTeamMenu [data-so-bargain-report]')).toHaveCount(0);
+ expect(db.reads).toBe(0);
  expect(errors).toEqual([]);
 });

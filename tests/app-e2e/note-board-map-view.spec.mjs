@@ -132,7 +132,7 @@ for (const width of [1280, 412]) {
     const find = await screenFind(page);
     await find.fill('가지');
     await expect(page.locator('[data-nb-finds]')).toBeVisible();
-    for (const [a, b] of [['[data-nb-focusbar]', '.nb-tools'], ['[data-nb-finds]', '.nb-tools'], ['[data-nb-focusbar]', '[data-nb-finds]']]) expect(await overlap(page, a, b), `${a} × ${b}`).toBe(false);
+    for (const [a, b] of [['[data-nb-focusbar]', '.nb-rail'], ['[data-nb-finds]', '.nb-rail'], ['[data-nb-focusbar]', '.nb-view'], ['[data-nb-finds]', '.nb-view'], ['[data-nb-focusbar]', '[data-nb-finds]']]) expect(await overlap(page, a, b), `${a} × ${b}`).toBe(false);
     expect(errors).toEqual([]);
   });
 
@@ -146,7 +146,8 @@ for (const width of [1280, 412]) {
     await expect(page.locator('[data-nb-finds]')).toBeVisible();
     await expect(page.locator('[data-nb-bar]')).toBeVisible();
     expect(await overlap(page, '[data-nb-bar]', '[data-nb-finds]')).toBe(false);
-    expect(await overlap(page, '[data-nb-bar]', '.nb-tools')).toBe(false);
+    expect(await overlap(page, '[data-nb-bar]', '.nb-rail')).toBe(false);
+    expect(await overlap(page, '[data-nb-bar]', '.nb-view')).toBe(false);
     // 찾기를 끝내면 막대는 고른 상자 곁으로 돌아온다(목록이 없으니 비킬 곳도 없음).
     await find.fill('');
     await expect(page.locator('[data-nb-finds]')).toBeHidden();
@@ -191,5 +192,21 @@ test('⑪ 보드가 화면 아래로 넘치는 크기(1280×1000)에서도 미�
   // 펼친 지도 몸통도 화면 안.
   const body = await page.locator('[data-nb-mini-body]').boundingBox();
   expect(body.y + body.height).toBeLessThanOrEqual(vh);
+  expect(errors).toEqual([]);
+});
+
+// FIXE-4566(merge 줄 흔들림): 상자 목록이 카드보다 늦게 오면, 보드를 열자마자 누른 [맞추기]가 카드만 보고 맞춰
+// 늦게 온 상자가 판 밖(폰은 머리 줄 밑)에 남았다. 다 읽은 뒤 한 번 더 맞춘다.
+test('⑫ 상자 목록이 늦게 와도 바로 누른 [맞추기]가 상자까지 판 안에 보이게 한다 (412)', async ({ page }) => {
+  const { errors } = await boardFixture(page, 412, { bid: BID, seed: DENSE, open: false });
+  let release; const late = new Promise(r => { release = r; });
+  await page.route(u => u.pathname === '/rest/v1/app_note_board_texts', async r => { if (r.request().method() === 'GET') await late; return r.fallback(); });
+  await page.locator('.nv-switch [data-note-view="board"]').click();
+  await expect(page.locator('[data-note-board] [data-nb-card]')).toHaveCount(1);
+  await page.locator('[data-note-board] [data-nb-fit]').click();
+  release();
+  for (const id of ['R', 'K0', 'K1']) await expect.poll(() => inScroll(page, tx(page, id))).toBe(true);
+  await tx(page, 'K0').locator('.nb-tx').click(); // 머리 줄이 가리지 않는다
+  await expect(page.locator('[data-nb-bar]')).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -3,7 +3,6 @@ import {paintFreshness} from './data-freshness.js';
 import {dayKey,ranges} from './home-read-model.js';
 import {createAnchoredMenu} from './anchored-menu.js';
 import {swatchHtml,swatchColor} from './color-swatch.mjs';
-import {colorLegendHtml,legendOpenIn} from './color-legend.mjs';
 import {DEFAULT_GOOGLE} from './event-color.mjs';
 import {syncEventMilestones} from './event-milestone-sync.js';
 let cpState=null,cpEvents=[],cpSavePromise=null,cpSaveQueued=false,cpOwner=null;
@@ -71,7 +70,7 @@ function cpPaintDot(dot,hex){dot.dataset.cpColor=hex;dot.style.setProperty('--ui
 const cpColorMenu=createAnchoredMenu({id:'cpColorMenu',className:'od-link-menu cp-color-menu',label:'캘린더 색',historyKey:'kptuCalColorMenu',boxWidth:216,actDetached:true,
   key:t=>t.dataset.googleCal||'',
   render:id=>{const now=String(cpDot(id)?.dataset.cpColor||cpColor(id)).toLowerCase();return `<div class="ui-swatches" role="radiogroup" aria-label="캘린더 색">${cpPalette(id).map(c=>swatchHtml({color:c.hex,label:c.label,role:'radio',on:c.hex===now,attrs:{'data-cp-pick':c.hex,title:c.label}})).join('')}</div>`},
-  onAction:(button,{id})=>{const hex=swatchColor(button.dataset.cpPick||''),dot=cpDot(id);if(!hex||!dot||dot.dataset.cpColor===hex)return;cpPaintDot(dot,hex);cpLegend();cpSave()}});
+  onAction:(button,{id})=>{const hex=swatchColor(button.dataset.cpPick||''),dot=cpDot(id);if(!hex||!dot||dot.dataset.cpColor===hex)return;cpPaintDot(dot,hex);cpSave()}});
 function cpOnChip(e){
   const chip=e.currentTarget,dot=chip.querySelector('[data-cp-dot]');
   // 손가락·마우스로 색 점(둘레 6px) 위를 누르면 색 상자, 그 밖(이름)이나 키보드 Enter·Space는 보이기/숨기기.
@@ -81,8 +80,7 @@ function cpOnChip(e){
 function cpOnChipMenu(e){e.preventDefault();cpColorMenu.open(e.currentTarget)}
 // 저장 중(cpSavePromise)에는 누른 칩·고른 색을 서버 값으로 되돌리지 않는다(다음 저장이 화면 값을 읽음).
 // UI-색범례(요청 4514): 달력 일정 색의 뜻 — 기본 색 + 지금 보이는 구글 캘린더마다 색·이름. 글자는 [색 뜻 ›] 한 줄 안(접힘)이라 나중에 채워져도 자리를 밀지 않는다.
-function cpLegend(){const host=document.querySelector('#calendarLegend');if(!host)return;const picked=new Set(cpState?.selected||[]);const cals=cpState?.connected?(cpState.calendars||[]).filter(c=>picked.has(c.id)):[];const items=[{color:DEFAULT_GOOGLE,text:'기본 일정'},...cals.map(c=>({color:cpDot(c.id)?.dataset.cpColor||cpColor(c.id),text:(c.summary||'이름 없음')+(c.primary?' (기본)':'')}))];const html=colorLegendHtml({id:'calendar-colors',label:'일정 색 뜻',items,open:legendOpenIn(host)});if(host.dataset.legendHtml===html)return;host.dataset.legendHtml=html;host.innerHTML=html}
-function cpDecorate(){cpLegend();if(!cpState?.connected)return;const box=document.querySelector('#googleCalendarList');if(!box)return;const selected=new Set(cpState.selected||[]);box.querySelectorAll('[data-google-cal]').forEach(chip=>{const id=chip.dataset.googleCal;const busy=!!cpSavePromise&&!!chip.dataset.cpBound;if(!busy)chip.setAttribute('aria-pressed',selected.has(id)?'true':'false');if(!chip.dataset.cpBound){chip.dataset.cpBound='1';chip.setAttribute('aria-haspopup','true');chip.addEventListener('click',cpOnChip);chip.addEventListener('contextmenu',cpOnChipMenu)}const dot=chip.querySelector('[data-cp-dot]');if(dot&&!(busy&&dot.dataset.cpColor))cpPaintDot(dot,cpColor(id))});cpPaintSaved()}
+function cpDecorate(){if(!cpState?.connected)return;const box=document.querySelector('#googleCalendarList');if(!box)return;const selected=new Set(cpState.selected||[]);box.querySelectorAll('[data-google-cal]').forEach(chip=>{const id=chip.dataset.googleCal;const busy=!!cpSavePromise&&!!chip.dataset.cpBound;if(!busy)chip.setAttribute('aria-pressed',selected.has(id)?'true':'false');if(!chip.dataset.cpBound){chip.dataset.cpBound='1';chip.setAttribute('aria-haspopup','true');chip.addEventListener('click',cpOnChip);chip.addEventListener('contextmenu',cpOnChipMenu)}const dot=chip.querySelector('[data-cp-dot]');if(dot&&!(busy&&dot.dataset.cpColor))cpPaintDot(dot,cpColor(id))});cpPaintSaved()}
 function cpPreferenceSnapshot(){const ids=[...document.querySelectorAll('#googleCalendarList [data-google-cal][aria-pressed="true"]')].map(x=>x.dataset.googleCal),colors={...(cpState?.colors||{})};document.querySelectorAll('#googleCalendarList [data-cp-dot]').forEach(x=>{if(x.dataset.cpColor)colors[x.dataset.cpDot]=x.dataset.cpColor});return{ids,colors,enabled:true}}
 // '자동 저장'은 버튼이 아니라 저장된 뒤 잠깐 '저장됨' 글자만(2초).
 // 칩 줄이 다시 그려져도 2초 안이면 cpDecorate가 다시 쓴다.
@@ -165,6 +163,5 @@ window.KPTUCalendarPersistence={paint:cpPaint,knows:cpKnows,state:()=>cpFresh,fr
 // 일정 생성·수정·삭제 직후 호출된다: 캐시와 진행 중 요청을 무시하고 새로 읽는다.
 window.__KPTU_RELOAD_GOOGLE_EVENTS__=()=>cpLoadEvents({force:true});
 window.__KPTU_CALENDAR_PERSISTENCE_READY__=cpInit().catch(e=>{console.warn('calendar persistence init',e);return false});
-window.addEventListener('kptu:session-changed',e=>{const next=e.detail?.session?.user?.id||'';if(cpOwner&&next===cpOwner)return;cpOwner=next||null;cpInvalidate();cpShownKey='';cpCover=null;cpFromCopy=false;cpAnswered=false;cpCheckedAt=0;cpEventSeq++;cpFreshness('');cpState={connected:false,enabled:false,selected:[],calendars:[],colors:{},eventColors:{},email:null};cpEvents=[];window.KPTUCalendarView?.cancel();cpSyncState();cpSyncEvents();cpLegend()});
+window.addEventListener('kptu:session-changed',e=>{const next=e.detail?.session?.user?.id||'';if(cpOwner&&next===cpOwner)return;cpOwner=next||null;cpInvalidate();cpShownKey='';cpCover=null;cpFromCopy=false;cpAnswered=false;cpCheckedAt=0;cpEventSeq++;cpFreshness('');cpState={connected:false,enabled:false,selected:[],calendars:[],colors:{},eventColors:{},email:null};cpEvents=[];window.KPTUCalendarView?.cancel();cpSyncState();cpSyncEvents()});
 window.addEventListener('focus',()=>{cpOnFocus()});
-cpLegend(); // 처음 열 때 기본 색 한 줄은 바로(구글 상태가 오면 cpDecorate가 캘린더 이름을 더한다)

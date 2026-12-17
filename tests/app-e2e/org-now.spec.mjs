@@ -19,7 +19,7 @@ for(const width of [412,1280]){
     // 재료 읽기가 끝나기 전(늦는 서버)에도 저장된 문단이 최종 모양으로 보인다.
     await expect(nowBox(page)).toBeVisible();
     await expect(nowBox(page).locator('[data-now-state]')).toContainText('조정 신청 뒤 회의를 기다림');
-    await expect(nowBox(page).locator('.wd-now-at')).toHaveText('10.5 정리');
+    await expect(nowBox(page).locator('.wd-now-at')).toHaveText('10.5. 정리');
     await expect(nowBox(page).locator('[data-now-more] summary')).toHaveText('다음 일정 2 · 약속 1');
     const before=await height(page);
     // 자리 순서: 쟁의 단계 줄 → 지금 → 기록 입력칸
@@ -32,6 +32,37 @@ for(const width of [412,1280]){
     expect(errors).toEqual([]);
   });
 
+  test(`${width}: 같은 글이 이어진 사흘이면 '다음 일정'은 기간 한 줄('12.21.~12.23.')이고 숫자도 1이다`,async({page})=>{
+    const parts={v:1,state:{text:'합성 가 지부는 투표를 기다림.',ev:[0]},next:[{day:'2026-12-21',text:'합성 투표 진행',ev:[0]},{day:'2026-12-22',text:'합성 투표 진행',ev:[0]},{day:'2026-12-23',text:'합성 투표 진행',ev:[0]}],promises:[]};
+    const st=makeState({parts});const {errors}=await fixture(page,width,st);
+    await openOrg(page);
+    await expect(nowBox(page).locator('[data-now-more] summary')).toHaveText('다음 일정 1 · 약속 0');
+    await nowBox(page).locator('[data-now-more] summary').click();
+    const rows=nowBox(page).locator('[data-now-next] li');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.locator('.wd-now-d')).toHaveText('12.21.~12.23.');
+    const h=await rows.locator('.wd-now-d').evaluate(e=>{const r=e.getBoundingClientRect();return {h:r.height,lh:parseFloat(getComputedStyle(e).lineHeight)||0}});
+    expect(h.h).toBeLessThan(h.lh*1.6||40);   // 날짜 칸이 두 줄로 꺾이지 않음
+    await expect(rows.locator('[data-now-ref]')).toHaveCount(1);
+    expect(errors).toEqual([]);
+  });
+
+  test(`${width}: 기간 글은 날짜 칸을 넘치지 않고, 한 목록 안 글 시작선은 같다(FIX4542)`,async({page})=>{
+    const parts={v:1,state:{text:'합성 가 지부는 투표를 기다림.',ev:[0]},next:[{day:'2026-12-21',text:'합성 투표 진행',ev:[0]},{day:'2026-12-22',text:'합성 투표 진행',ev:[0]},{day:'2026-12-28',text:'합성 결과 알림 아주 긴 글이 이어져 줄이 꺾이는지 보는 합성 문장',ev:[0]}],promises:[]};
+    const st=makeState({parts});const {errors}=await fixture(page,width,st);
+    await openOrg(page);
+    await nowBox(page).locator('[data-now-more] summary').click();
+    const rows=nowBox(page).locator('[data-now-next] li');
+    await expect(rows).toHaveCount(2);
+    const box=await rows.evaluateAll(lis=>lis.map(li=>{const d=li.querySelector('.wd-now-d'),t=d.nextElementSibling;const dr=d.getBoundingClientRect(),tr=t.getBoundingClientRect();return {dRight:dr.right,tLeft:tr.left,sw:d.scrollWidth,cw:d.clientWidth}}));
+    for(const b of box){
+      expect(b.sw).toBeLessThanOrEqual(b.cw);          // 날짜 글이 칸 안에 다 들어감
+      expect(b.dRight).toBeLessThanOrEqual(b.tLeft);   // 날짜 칸 오른쪽 끝 ≤ 일정 글 왼쪽 시작
+    }
+    expect(Math.abs(box[0].tLeft-box[1].tLeft)).toBeLessThan(1);   // 글 시작선 같음
+    expect(errors).toEqual([]);
+  });
+
   test(`${width}: 펼침은 키보드·터치로 열리고 다음 일정·약속 줄이 나온다(지난 일정은 흐리게, 원장 약속은 '원장')`,async({page})=>{
     const st=makeState();const {errors}=await fixture(page,width,st);
     await openOrg(page);
@@ -39,7 +70,7 @@ for(const width of [412,1280]){
     await expect(nowBox(page).locator('[data-now-next]')).toBeHidden();
     await sum.focus();await page.keyboard.press('Enter');
     await expect(nowBox(page).locator('[data-now-next] li')).toHaveCount(2);
-    await expect(nowBox(page).locator('[data-now-next] li').first()).toContainText('10.9');
+    await expect(nowBox(page).locator('[data-now-next] li').first()).toContainText('10.9.');
     await expect(nowBox(page).locator('[data-now-next] li.wd-now-past')).toContainText('사전 협의(지남)');
     await expect(nowBox(page).locator('[data-now-promises] li')).toContainText('사측 자료 보내 주기로 함');
     await expect(nowBox(page).locator('[data-now-promises] .wd-now-ledger')).toHaveText('원장');
@@ -81,7 +112,7 @@ for(const width of [412,1280]){
     g.open();
     await expect(nowBox(page).locator('[data-now-state]')).toContainText('조정 회의를 마치고 결과를 기다림');
     await expect(nowBox(page).locator('[data-now-busy]')).toHaveText('');
-    await expect(nowBox(page).locator('.wd-now-at')).toHaveText('10.6 정리');
+    await expect(nowBox(page).locator('.wd-now-at')).toHaveText('10.6. 정리');
     expect(st.aiCalls).toEqual([{kind:'org_now',organization_id:ORG}]);
     expect(during).toBeGreaterThan(0);
   });
@@ -114,7 +145,9 @@ for(const width of [412,1280]){
     await fixture(page,width,st);
     await openOrg(page);
     await expect(nowBox(page).locator('[data-now-empty]')).toHaveText('기록이 쌓이면 지금 상태를 정리해 보여 줘요.');
-    await expect(nowBox(page).locator('button')).toHaveCount(0);
+    // 만드는 단추는 없다. 머리 끝 ✎(직접 더하기, ORGNOW-수정)만 있다.
+    await expect(nowBox(page).locator('button:not([data-now-edit])')).toHaveCount(0);
+    await expect(nowBox(page).locator('[data-now-edit]')).toHaveCount(1);
     await settleFacts(page,st);
     expect(st.aiCalls).toHaveLength(0);
   });
