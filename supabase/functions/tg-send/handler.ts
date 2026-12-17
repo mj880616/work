@@ -2,8 +2,13 @@
 // 텔레그램 라이브러리(GramJS)는 telegram.ts에만 있고, 여기서는 주입받은 TgConnect만 쓴다(시험은 가짜 클라이언트로).
 //
 // 길(action, 그 밖은 404):
-//   위임 열쇠(Claude 연결)만: mcp-find(받는 사람 찾기), mcp-send(1:1 보내기)
-//   일반 로그인 열쇠(WORK ON+ 화면)만: status, login-start, login-code, login-password, disconnect
+//   위임 열쇠(Claude 연결)만: mcp-find(받는 사람 찾기), mcp-send(1:1 바로 보내기 — 1단계, TGSEND2 PR7에서 닫음),
+//     mcp-prepare(초안 + 미리 보기 — 보내지 않음), mcp-confirm(대화 확인 — 보통 등급 초안만, DB가 정함)
+//   일반 로그인 열쇠(WORK ON+ 화면)만: status, login-start, login-code, login-password, disconnect,
+//     app-confirm('보낼 글 확인' [보내기] — 엄격·보통 모두, 사람 단추. 위임 열쇠 401 + DB 함수도 위임 열쇠 거절)
+// TGSEND2(요청 #4636, 설계 docs/design/tg-send-2.md 2·8.2절): 초안·확인·등급·해시·만료는 DB가 강제하고, 여기서는 초안 받는 사람을
+//   텔레그램에서 다시 확인해 미리 보기를 채우고(이름만, 해시는 그대로), 확인된 일만 1단계와 같은 길(잡기 → 사람마다 보내기)로 보낸다.
+//   단체방(peer_kind chat·channel)·첨부는 PR5·PR6b — 여기서는 단체방 초안을 거절한다(NOT_YET).
 // 순서(바꾸지 않는다):
 //   ① 열쇠 모양 → Auth 확인(위임: /auth/v1/oauth/userinfo sub 일치 / 일반: /auth/v1/user + 위임 열쇠 401)
 //   ② 같은 열쇠로 DB 확인(위임: app_mcp_write 문지기 + 받는 사람 확인·상한·줄 세우기 / 일반: app_tg_send_login_check)
@@ -73,10 +78,11 @@ const TG_ID = /^[1-9][0-9]{0,15}$/;
 const USERNAME = /^[A-Za-z0-9_]{4,32}$/;
 const BEARER = /^Bearer ([A-Za-z0-9._~+/=-]{20,4096})$/;
 const HIDDEN = /[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g;
-const MCP_ACTIONS = new Set(["mcp-find", "mcp-send"]);
-const SCREEN_ACTIONS = new Set(["status", "login-start", "login-code", "login-password", "disconnect"]);
+const MCP_ACTIONS = new Set(["mcp-find", "mcp-send", "mcp-prepare", "mcp-confirm"]);
+const SCREEN_ACTIONS = new Set(["status", "login-start", "login-code", "login-password", "disconnect", "app-confirm"]);
 // DB 거절 문구 → 코드(DB 오류 원문은 내지 않는다).
 const DB_CODES = [
+  "NEEDS_APP_CONFIRM", "DRAFT_EXPIRED", "DRAFT_USED", "DRAFT_CANCELLED", "CHANGED",
   "RATE_LIMITED", "DISCONNECTED", "WRITE_OFF", "TG_NOT_CONNECTED", "NOT_CONFIRMED", "DAILY_LIMIT", "BUSY", "DUPLICATE",
   "LOGIN_LIMIT", "LOGIN_EXPIRED", "ALREADY_CONNECTED", "NOT_FOUND", "BAD_INPUT", "NOT_ALLOWED",
 ];
@@ -84,7 +90,9 @@ const STATUS_OF: Record<string, number> = {
   RATE_LIMITED: 429, TG_NOT_CONNECTED: 409, DAILY_LIMIT: 429, LOGIN_LIMIT: 429, TG_BLOCKED: 429, BUSY: 409, DUPLICATE: 409, ALREADY_CONNECTED: 409,
   LOGIN_EXPIRED: 409, NOT_FOUND: 404, BAD_INPUT: 400, BAD_PHONE: 400, BAD_CODE: 400, CODE_EXPIRED: 409, BAD_PASSWORD: 400,
   UPSTREAM_UNAVAILABLE: 503, TG_NOT_READY: 503, TG_ERROR: 502,
+  NEEDS_APP_CONFIRM: 403, DRAFT_EXPIRED: 409, DRAFT_USED: 409, DRAFT_CANCELLED: 409, CHANGED: 409, GONE: 409, NOT_YET: 400,
 };
+const HASH = /^[0-9a-f]{64}$/;
 
 // 텔레그램 오류 이름 묶음(설계 5·6절).
 const SESSION_DEAD = /^(AUTH_KEY_UNREGISTERED|AUTH_KEY_INVALID|AUTH_KEY_DUPLICATED|SESSION_REVOKED|SESSION_EXPIRED|USER_DEACTIVATED|USER_DEACTIVATED_BAN)$/;
@@ -437,8 +445,8 @@ export function createTgSendHandler(deps: TgSendDeps) {
   }
 
   // ---------------------------------------------------------------- Claude 길: 보내기 ----
-  type Item = { item_id: string; user_id: string; name: string; access_hash: string | null };
-  type Shown = { user_id: string; name: string; username: string | null; status: string; reason: string | null };
+  type Item = { item_id: string; user_id: string; name: string; access_hash: string | null; peer_kind?: string };
+  type Shown = { user_id?: string; item_id?: string; name: string; username: string | null; status: string; reason: string | null };
 
   async function mcpSend(token: string, args: Record<string, unknown>) {
     const keys = Object.keys(args).sort();
@@ -458,7 +466,11 @@ export function createTgSendHandler(deps: TgSendDeps) {
       user_id: String(r.user_id), name: String(r.name || ""), username: typeof r.username === "string" ? r.username : null,
       status: String(r.status || "sending"), reason: typeof r.reason === "string" ? r.reason : null,
     }));
-    // ③ 서버 키로 일을 잡는다(2분 안·줄 선 것만). 허용·연결이 없으면 DB가 멈춘 일로 끝낸다.
+    return { ok: true, kind: "tg_send", action: "send", ...(await startJob(job, shown)) };
+  }
+
+  // ③ 서버 키로 일을 잡는다(2분 안·줄 선 것만). 허용·연결이 없으면 DB가 멈춘 일로 끝낸다. 6초 안 결과 + 나머지는 뒤에서.
+  async function startJob(job: string, shown: Shown[]) {
     const claim = await svc("app_tg_send_claim", { p_job: job });
     if (!claim || claim.ok !== true) {
       for (const s of shown) if (s.status === "sending") { s.status = "skipped"; s.reason = "TG_NOT_CONNECTED"; }
@@ -471,12 +483,126 @@ export function createTgSendHandler(deps: TgSendDeps) {
       .finally(() => { finished = true; });
     waitUntil(run);
     await Promise.race([run, sleep(TG_SEND_LIMITS.answerMs)]);
-    return { ok: true, kind: "tg_send", action: "send", job_id: job, done: finished, recipients: shown.map((s) => ({ ...s })) };
+    return { job_id: job, done: finished, recipients: shown.map((s) => ({ ...s })) };
+  }
+
+  // ---------------------------------------------------------------- TGSEND2: 초안·확인 ----
+  const TO_ENTRY = (v: unknown) => {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+    const k = Object.keys(v as object);
+    const o = v as Record<string, unknown>;
+    return k.length === 1 && ((k[0] === "contact_id" && typeof o.contact_id === "string" && UUID.test(o.contact_id)) ||
+      (k[0] === "candidate_user_id" && typeof o.candidate_user_id === "string" && TG_ID.test(o.candidate_user_id)));
+  };
+
+  // 초안: DB가 받는 곳 확인·등급·해시·상한(같은 열쇠) → 서버 키로 초안 받는 사람을 텔레그램에서 다시 확인(이름만) → 미리 보기 채움.
+  // 텔레그램 확인이 안 되면(연결 오류) 초안은 그대로 두고 checked=false — 보낼 때 다시 확인한다. 사람이 없어졌으면 초안을 안 보냄으로.
+  async function mcpPrepare(token: string, args: Record<string, unknown>) {
+    const keys = Object.keys(args).sort();
+    const text = args.text, to = args.to;
+    if (keys.join(",") !== "text,to" || typeof text !== "string" || !text.trim() || [...text].length > TG_SEND_LIMITS.textChars ||
+        /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text) || !Array.isArray(to) || to.length < 1 ||
+        to.length > TG_SEND_LIMITS.recipients || !to.every(TO_ENTRY)) {
+      throw new Refusal(400, "BAD_INPUT");
+    }
+    if (!ready()) throw new Refusal(503, "TG_NOT_READY");
+    const db = await userRpc(token, "app_mcp_write", { p_tool: "web2_tg_send_prepare", p_args: { text, to } });
+    const r = db?.result || {};
+    const draft = String(r.draft_id || "");
+    if (!UUID.test(draft) || !HASH.test(String(r.content_hash || ""))) throw new Refusal(503, "UPSTREAM_UNAVAILABLE");
+    const cancel = () => userRpc(token, "app_mcp_write", { p_tool: "web2_tg_send_cancel", p_args: { draft_id: draft } }).catch(() => null);
+    // 여기서부터 서버 키·텔레그램.
+    const opened = await svc("app_tg_send_draft_open", { p_job: draft });
+    const ws = String(opened?.workspace_id || "");
+    const items: { item_id: string; peer_kind: string; peer_id: string; access_hash: string | null }[] = Array.isArray(opened?.items) ? opened.items : [];
+    if (items.some((it) => it.peer_kind !== "user")) {
+      await cancel();
+      throw new Refusal(400, "NOT_YET", { detail: "GROUP" });
+    }
+    let previewText = String(r.preview_text || "");
+    let checked = false;
+    const key = await keyOrFail();
+    const session = await unseal(key, "session", opened?.session_ct);
+    if (!session) {
+      if (UUID.test(ws)) await svc("app_tg_send_session_lost", { p_workspace: ws }).catch(() => null);
+      await cancel();
+      throw new Refusal(409, "TG_NOT_CONNECTED");
+    }
+    let client: TgClient | null = null;
+    try {
+      client = await deps.connect(session, creds());
+      const rows: { item_id: string; tg_name: string }[] = [];
+      for (const it of items) {
+        const user = await client.getUser(String(it.peer_id), it.access_hash);
+        if (!user || user.deleted || String(user.id) !== String(it.peer_id) || user.bot) {
+          await cancel();
+          throw new Refusal(409, "GONE");
+        }
+        rows.push({ item_id: it.item_id, tg_name: personName(user).slice(0, 128) || "?" });
+      }
+      const put = await svc("app_tg_send_preview_put", { p_job: draft, p_preview: { recipients: rows, notified: false } });
+      if (typeof put?.preview_text === "string") previewText = put.preview_text;
+      checked = true;
+    } catch (e) {
+      if (e instanceof Refusal) throw e;
+      const name = tgErrorName(e);
+      if (SESSION_DEAD.test(name)) {
+        await svc("app_tg_send_session_lost", { p_workspace: ws }).catch(() => null);
+        await cancel();
+        throw new Refusal(409, "TG_NOT_CONNECTED");
+      }
+      if (FLOOD.test(name)) throw new Refusal(429, "TG_BLOCKED", { wait_seconds: waitSeconds(e, name) });
+      log(`tg_prepare_${name}`);
+    } finally {
+      await close(client);
+    }
+    const strict = r.confirm_level === "strict";
+    return {
+      ok: true, kind: "tg_send", action: "prepare", draft_id: draft, content_hash: r.content_hash, confirm_level: strict ? "strict" : "normal",
+      expires_at: r.expires_at, checked, notified: false, preview_text: previewText,
+      recipients: Array.isArray(r.recipients) ? r.recipients.map((x: Record<string, unknown>) => ({
+        name: String(x.name || ""), id_tail: String(x.id_tail || ""), contact_id: typeof x.contact_id === "string" ? x.contact_id : null,
+        status: String(x.status || ""), reason: typeof x.reason === "string" ? x.reason : null,
+      })) : [],
+      next: strict ? "app" : "chat",
+    };
+  }
+
+  const confirmArgs = (args: Record<string, unknown>) => {
+    const keys = Object.keys(args).sort();
+    if (keys.join(",") !== "content_hash,draft_id" || typeof args.draft_id !== "string" || !UUID.test(args.draft_id) ||
+        typeof args.content_hash !== "string" || !HASH.test(args.content_hash)) throw new Refusal(400, "BAD_INPUT");
+    return { draft: args.draft_id, hash: args.content_hash };
+  };
+  const shownOf = (list: unknown): Shown[] => (Array.isArray(list) ? list : []).map((x: Record<string, unknown>) => ({
+    item_id: String(x.item_id || ""), name: String(x.name || ""), username: typeof x.username === "string" ? x.username : null,
+    status: String(x.status || "sending"), reason: typeof x.reason === "string" ? x.reason : null,
+  }));
+
+  // 대화 확인: DB가 보통 등급·10분·한 번만·해시를 확인하고 줄 세운다(엄격은 NEEDS_APP_CONFIRM). 그 뒤 1단계와 같이 잡고 보낸다.
+  async function mcpConfirm(token: string, args: Record<string, unknown>) {
+    const { draft, hash } = confirmArgs(args);
+    if (!ready()) throw new Refusal(503, "TG_NOT_READY");
+    const db = await userRpc(token, "app_mcp_write", { p_tool: "web2_tg_send_confirm", p_args: { draft_id: draft, content_hash: hash } });
+    const job = String(db?.result?.job_id || "");
+    if (!UUID.test(job)) throw new Refusal(503, "UPSTREAM_UNAVAILABLE");
+    return { ok: true, kind: "tg_send", action: "send", confirm_via: "chat", ...(await startJob(job, shownOf(db?.result?.recipients))) };
+  }
+
+  // 화면 확인('보낼 글 확인' [보내기]): 일반 로그인(①에서 위임 열쇠 401)만. DB 화면 함수도 위임 열쇠를 거절한다(두 겹).
+  async function appConfirm(token: string, args: Record<string, unknown>) {
+    const { draft, hash } = confirmArgs(args);
+    if (!ready()) throw new Refusal(503, "TG_NOT_READY");
+    const db = await userRpc(token, "app_tg_send_app_confirm", { p_job: draft, p_hash: hash });
+    if (!db || db.ok !== true) throw new Refusal(409, String(db?.reason) === "DRAFT_EXPIRED" ? "DRAFT_EXPIRED" : "NOT_FOUND");
+    const job = String(db.job_id || "");
+    if (!UUID.test(job)) throw new Refusal(503, "UPSTREAM_UNAVAILABLE");
+    return { ok: true, kind: "tg_send", action: "send", confirm_via: "app", ...(await startJob(job, shownOf(db.recipients))) };
   }
 
   async function sendJob(job: string, ws: string, text: string, sessionCt: unknown, items: Item[], shown: Shown[]) {
-    const mark = (userId: string, status: string, reason: string | null) => {
-      const s = shown.find((x) => x.user_id === userId);
+    const mark = (item: Item, status: string, reason: string | null) => {
+      const s = shown.find((x) => (x.item_id ? x.item_id === item.item_id : x.user_id === item.user_id));
       if (s) { s.status = status; s.reason = reason; }
     };
     const stop = async (reason: string) => {
@@ -484,6 +610,11 @@ export function createTgSendHandler(deps: TgSendDeps) {
       const left = reason === "TG_NOT_CONNECTED" || reason === "INTERRUPTED" ? reason : "STOPPED";
       for (const s of shown) if (s.status === "sending") { s.status = "skipped"; s.reason = left; }
     };
+    // 단체방 보내기는 PR5 — 사람(user)만 보낸다(DB가 단체방 초안을 만들 수 있어도 여기서 멈춤).
+    if (items.some((it) => (it.peer_kind ?? "user") !== "user")) {
+      await stop("ERROR");
+      return;
+    }
     const key = await sessionKeyOf(env.sessionKey);
     const session = key ? await unseal(key, "session", sessionCt) : null;
     if (!session) {
@@ -528,7 +659,7 @@ export function createTgSendHandler(deps: TgSendDeps) {
           }
           if (FLOOD.test(name)) {
             await svc("app_tg_send_item_done", { p_item: item.item_id, p_status: "failed", p_reason: "TG_BLOCKED", p_detail: name, p_message_id: null });
-            mark(item.user_id, "failed", "TG_BLOCKED");
+            mark(item, "failed", "TG_BLOCKED");
             await stop("TG_BLOCKED");
             return;
           }
@@ -539,7 +670,7 @@ export function createTgSendHandler(deps: TgSendDeps) {
           p_item: item.item_id, p_status: status, p_reason: status === "sent" ? null : reason,
           p_detail: status === "sent" ? null : detail, p_message_id: status === "sent" ? Math.max(0, Number(messageId) || 0) : null,
         });
-        mark(item.user_id, status, status === "sent" ? null : reason);
+        mark(item, status, status === "sent" ? null : reason);
       }
       await svc("app_tg_send_finish", { p_job: job, p_status: "done", p_reason: null });
     } catch {
@@ -708,6 +839,9 @@ export function createTgSendHandler(deps: TgSendDeps) {
       const a = args as Record<string, unknown>;
       if (action === "mcp-find") return json({ ok: true, result: await mcpFind(token, a) });
       if (action === "mcp-send") return json({ ok: true, result: await mcpSend(token, a) });
+      if (action === "mcp-prepare") return json({ ok: true, result: await mcpPrepare(token, a) });
+      if (action === "mcp-confirm") return json({ ok: true, result: await mcpConfirm(token, a) });
+      if (action === "app-confirm") return json(await appConfirm(token, a));
       if (action === "status") return json(await status(userId));
       if (action === "login-start") return json(await loginStart(userId, a));
       if (action === "login-code") return json(await loginCode(userId, a));
