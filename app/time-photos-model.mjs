@@ -136,7 +136,7 @@ export function suggestPhotos({phone = [], od = [], atMs, span = NEAR_MS, max = 
   return {items:kept, here:kept.filter(it => it.here).length, anchor};
 }
 
-// ---- PHOTO-더하기 P2(요청 #4180 ①, 설계 docs/design/photo-more-features.md 1절): 업무 기록 쓸 때 '같은 날 사진 n장 · 붙일까요?' 제안 ----
+// ---- PHOTO-더하기 P2(요청 4180번 ①, 설계 docs/design/photo-more-features.md 1절): 업무 기록 쓸 때 '같은 날 사진 n장 · 붙일까요?' 제안 ----
 // 그날(서울 날짜) 사진 전부(동영상 뺌·같은 사진은 폰 것 한 장). 그 시각 앞뒤 3시간 사진들이 모인 곳(기준점)이 있으면 그날 그 곳(PLACE_M) 사진에 here를 단다.
 // 답 = {items(찍은 순), here(그 장소 장수), anchor}. 많으면 그 장소 사진을 먼저, 나머지는 기준 시각에 가까운 것부터 max장.
 export function suggestDayPhotos({phone = [], od = [], atMs, max = NEAR_MAX, radius = PLACE_M}) {

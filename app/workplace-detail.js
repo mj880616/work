@@ -449,7 +449,7 @@ let wdAttach=null,wdAttachFlight=null;
 // 맨 위 쟁의 단계 날짜와는 따로다. 고른 날짜는 [저장] 때 occurred_at·end_day·day_none으로 이 조직 기록에 간다(조직을 바꾸거나 저장하면 오늘로).
 let wdDayPick=null;
 function wdMountDayPick(){if(wdDayPick)return;const chip=document.querySelector('#wdInboxDayChip'),panel=document.querySelector('#wdInboxDay');if(!chip||!panel)return;wdDayPick=mountDayPick({chip,panel,prefix:'wdd',noneOn:()=>wdUpCols.day_none===true,isBusy:()=>!!document.querySelector('#wdInboxSave')?.disabled})}
-// PHOTO-더하기 P2(요청 #4180 ①): 기록 입력 칸 아래 '같은 날 사진 n장 · 붙일까요? [보기] [✕]' 한 줄(time-photos.js suggest). 붙이기는 📎와 같은 길(wdAttach.add).
+// PHOTO-더하기 P2(요청 4180번 ①): 기록 입력 칸 아래 '같은 날 사진 n장 · 붙일까요? [보기] [✕]' 한 줄(time-photos.js suggest). 붙이기는 📎와 같은 길(wdAttach.add).
 let wdTimePhotos=null,wdTimePhotosFlight=null;
 function wdMountTimePhotos(){if(wdTimePhotos||wdTimePhotosFlight)return;const host=document.querySelector('#wdTimePhotos');if(!host)return;
  wdTimePhotosFlight=import('./time-photos.js').then(m=>{wdTimePhotos=m.mountTimePhotos(host,{suggest:true,at:()=>new Date().toISOString(),onPick:files=>wdAttach?.add(files),busy:()=>!!document.querySelector('#wdInboxSave')?.disabled,allowed:()=>!!wdOrg?.canEdit&&wdRecordCurrent(wdTargetId)});if(!document.querySelector('#wdModal')?.classList.contains('hidden'))wdTimePhotos.refresh()}).catch(()=>{wdTimePhotosFlight=null})}

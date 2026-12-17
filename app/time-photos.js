@@ -9,7 +9,7 @@
 // - 출처는 사진 메뉴 출처 켜기/끄기(view_prefs.photo_sources)와 끈 폰 폴더(view_prefs.phone_folders_off, 새 폰 폴더는 꺼진 채 — phone-folders-sync.js)를 따른다. 쓸 출처가 없으면 줄을 그리지 않는다.
 // - BIZ-보고할일정 PR D(요청 ⑤, 설계 docs/design/biz-report-plan-link.md 10절): preset()이 참이면(일정에서 연 [보고 쓰기] 창) 창을 열 때 줄을 펼치고
 //   그 시각 사진을 미리 골라 둔다(time-photos-model.mjs presetPicks). 고르기만 한다 — 칸을 누르면 빼기·더하기, [붙이기]는 없다.
-// - PHOTO-더하기 P2(요청 #4180 ①): suggest가 참이면(담당조직 기록 입력 창) 줄이 '같은 날 사진 n장 · 붙일까요? [보기] [✕]'로 먼저 알린다.
+// - PHOTO-더하기 P2(요청 4180번 ①): suggest가 참이면(담당조직 기록 입력 창) 줄이 '같은 날 사진 n장 · 붙일까요? [보기] [✕]'로 먼저 알린다.
 //   사진이 0장(또는 쓸 출처가 없음)이면 줄을 그리지 않는다. [보기]는 이미 센 사진을 같은 칸 줄로 펼치고, [✕]는 이번 창에서만 접는다(저장 없음, 날마다 센 결과만 이 탭 메모리에 둔다).
 //   부르는 쪽이 [저장]을 누른 때 chosen()으로 고른 칸을 받아 창을 닫은 뒤 timePhotoFiles로 파일을 만들어 기존 한 묶음 올리기 길에 넘긴다.
 import {phonePhotos} from './phone-photos.js';
