@@ -40,15 +40,15 @@ export async function readBargainCases({rt, workspaceId, orgId}) {
 }
 
 // ───────────── 단협 만료 표시(④) ─────────────
-// 조직 목록 줄 꼬리표용: 기능이 꺼졌거나 기능 목록을 못 읽으면 null(아무것도 그리지 않음, 표도 읽지 않음). 켰으면 Map(조직 id → {kind, day}).
-// 읽는 칸은 계산에 쓰는 다섯 칸뿐(체결된 단협·만료일 있는 줄만). 읽기 실패도 null(표시 없이 그림).
+// 조직 관리 화면용: {on, map}. 기능이 꺼졌거나 기능 목록을 못 읽으면 {on:false, map:null}(메뉴 줄·꼬리표 없음, 표도 읽지 않음).
+// 켰으면 map = Map(조직 id → {kind, day}) — 읽는 칸은 계산에 쓰는 다섯 칸뿐(체결된 단협·만료일 있는 줄만). 읽기 실패면 map:null(표시 없이 그림).
 export async function readExpiries({rt, workspaceId}) {
   const features = await myFeaturesOrNull(rt).catch(() => null);
-  if (!Array.isArray(features) || !features.includes(BARGAIN_FEATURE) || !workspaceId) return null;
+  if (!Array.isArray(features) || !features.includes(BARGAIN_FEATURE) || !workspaceId) return {on: false, map: null};
   try {
     const rows = await rt.api(`/rest/v1/app_bargaining_cases?workspace_id=eq.${enc(workspaceId)}&deleted_at=is.null&kind=eq.collective&status=eq.concluded&valid_to=not.is.null&select=organization_id,kind,status,valid_to,deleted_at&limit=5000`);
-    return expiriesByOrg(Array.isArray(rows) ? rows : [], seoulDateKey());
-  } catch (e) { console.warn('bargaining expiry read failed', e); return null; }
+    return {on: true, map: expiriesByOrg(Array.isArray(rows) ? rows : [], seoulDateKey())};
+  } catch (e) { console.warn('bargaining expiry read failed', e); return {on: true, map: null}; }
 }
 const shortMd = d => `${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))}`;
 // 화면 글자(목록 꼬리표·상세 머리 공통): 6개월 안 = '단협 만료 5.31', 지남 = '단협 만료됨'.

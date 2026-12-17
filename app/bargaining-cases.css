@@ -84,3 +84,23 @@
 .wd-bargain .wd-head>div{display:flex;align-items:baseline;gap:8px;min-width:0}
 .bg-expiry{white-space:nowrap;font-size:var(--ds-text-meta);color:var(--ds-kind-basket-ink)}
 .bg-expiry.is-expired{color:var(--kptu-danger)}
+/* ⑥ 교섭 현황 표 창: 기간 줄 → 표(칸 안에서만 가로 스크롤) → [표 복사]·[엑셀 받기]. */
+.bgr-card{display:flex;flex-direction:column}
+.bgr-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bgr-head h2{margin:0;font-size:var(--ds-text-head);font-weight:var(--ds-weight-strong)}
+.bgr-body{flex:1 1 auto;min-height:0;overflow:auto;padding:4px 2px 16px;display:flex;flex-direction:column;gap:8px}
+.bgr-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bgr-tools .ds-seg-btn{white-space:nowrap}
+.bgr-year{display:inline-flex;align-items:center;gap:2px;font-size:var(--ds-text-row)}
+.bgr-range{display:inline-flex;align-items:center;gap:4px;min-width:0}
+.bgr-range input{box-sizing:border-box;height:var(--ds-field-height);min-width:0;max-width:11em;border:var(--ds-line-width) solid var(--kptu-border);border-radius:var(--ds-radius-control);padding:0 6px;background:var(--kptu-surface-subtle);font-size:var(--ds-text-row);color:var(--kptu-ink)}
+.bgr-period{font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+.bgr-scroll{max-width:100%;overflow-x:auto;border:var(--ds-line-width) solid var(--kptu-border);border-radius:var(--ds-radius-control)}
+.bgr-table{border-collapse:collapse;min-width:100%;font-size:var(--ds-text-meta)}
+.bgr-table th,.bgr-table td{border-bottom:var(--ds-line-width) solid var(--kptu-border);padding:4px 6px;text-align:left;vertical-align:top}
+.bgr-table th{white-space:nowrap;background:var(--kptu-surface-subtle);font-weight:var(--ds-weight-medium)}
+.bgr-table td{min-width:5em;max-width:18em;overflow-wrap:anywhere}
+.bgr-table td:nth-child(n+4):nth-child(-n+6){min-width:12em}
+.bgr-table td:nth-child(7),.bgr-table td:nth-child(9){white-space:nowrap}
+.bgr-actions{display:flex;gap:12px;justify-content:flex-end}
+.bgr-actions .row-act{white-space:nowrap}

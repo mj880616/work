@@ -15,11 +15,12 @@ function seedCases(){
   {id:'c0',workspace_id:'w',organization_id:'oa',year:2025,kind:'collective',title:'2025 단체교섭',counterpart:'가상공사',status:'concluded',demand_sent_on:null,first_session_on:null,broke_off_on:null,strike_right_on:null,tentative_on:'2025-09-10',
    signed_on:'2025-09-20',valid_from:'2025-10-01',valid_to:'2027-09-30',demand_summary:null,employer_summary:null,agreed_summary:'합의',folder_id:null,deleted_at:null,created_at:'2025-03-01T00:00:00Z',app_bargaining_mandates:[],app_bargaining_ratifications:[]}];
 }
-async function fixture(page,{width,features=['bargaining'],failPatch=false}={}){
+async function fixture(page,{width,features=['bargaining'],failPatch=false,holdExpiry=false}={}){
  await page.setViewportSize({width,height:900});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const f=await openHome(page,{features});
  const db={cases:seedCases(),posts:[],patches:[],deletes:[],reads:0,seq:0};
+ db.expiryGate=new Promise(r=>{db.releaseExpiry=r}); // holdExpiry: 만료 읽기(조직 관리 목록용)를 일부러 늦춘다
  const json=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
  await page.route(SB+'/rest/v1/app_suborganizations?**',route=>{const q=new URL(route.request().url()).searchParams,id=q.get('id');return json(route,id?orgs.filter(o=>'eq.'+o.id===id):orgs)});
  await page.route(SB+'/rest/v1/app_suborganization_assignees?**',route=>{const q=new URL(route.request().url()).searchParams;return json(route,q.get('user_id')?[{user_id:owner}]:orgs.map(o=>({organization_id:o.id,user_id:owner})))});
@@ -27,7 +28,7 @@ async function fixture(page,{width,features=['bargaining'],failPatch=false}={}){
  const idOf=url=>(url.searchParams.get('id')||'').slice(3);
  await page.route(/\/rest\/v1\/app_bargaining_cases(\?|$)/,async route=>{
   const req=route.request(),url=new URL(req.url());
-  if(req.method()==='GET'){db.reads++;const org=(url.searchParams.get('organization_id')||'').slice(3);if(!org)db.expiryReads=(db.expiryReads||0)+1;return json(route,db.cases.filter(c=>(!org||c.organization_id===org)&&!c.deleted_at))}
+  if(req.method()==='GET'){db.reads++;const org=(url.searchParams.get('organization_id')||'').slice(3);if(!org){db.expiryReads=(db.expiryReads||0)+1;if(holdExpiry)await db.expiryGate}return json(route,db.cases.filter(c=>(!org||c.organization_id===org)&&!c.deleted_at))}
   if(req.method()==='POST'){const b=req.postDataJSON();db.posts.push({table:'cases',...b});const row={id:'cn'+(++db.seq),folder_id:null,deleted_at:null,created_at:'2026-10-06T00:00:0'+db.seq+'Z',counterpart:null,app_bargaining_mandates:[],app_bargaining_ratifications:[],...b};db.cases.push(row);return json(route,[row],201)}
   if(req.method()==='PATCH'){const b=req.postDataJSON();db.patches.push({table:'cases',id:idOf(url),...b});if(failPatch)return json(route,{message:'가짜 실패'},500);Object.assign(db.cases.find(c=>c.id===idOf(url))||{},b);return json(route,[])}
   return route.continue();
@@ -350,6 +351,78 @@ test('기능이 꺼지면 만료 표를 읽지 않고 목록 줄에 글씨가 �
  await clickView(page,'team');
  await expect(row(page,'ob')).toBeVisible();await page.waitForTimeout(300);
  await expect(page.locator('#soOrganizationList .so-expiry-tag')).toHaveCount(0);
+ expect(db.reads).toBe(0);
+ expect(errors).toEqual([]);
+});
+
+// BARGAIN ⑥(요청 4399번 '반기 교섭현황 보고 표', 설계 6절): 조직 관리 ⋯ [교섭 현황 표](기능 켠 작업공간만) → 오늘이 든 반기 표 → [표 복사]·[엑셀 받기].
+for(const width of [412,1280])test(`교섭 현황 표: ⋯ 메뉴 → 이번 반기 표·앞 해 넘기기·표 복사·엑셀 받기 ${width}px`,async({page,context})=>{
+ await context.grantPermissions(['clipboard-read','clipboard-write']);
+ const {db,errors}=await fixture(page,{width});
+ db.cases.push({id:'cz',workspace_id:'w',organization_id:'ob',year:2026,kind:'collective',title:'2026 단체교섭',counterpart:'가상 나 공사',status:'tentative',demand_sent_on:'2026-02-01',
+  first_session_on:null,broke_off_on:null,strike_right_on:null,tentative_on:'2026-05-30',signed_on:null,valid_from:null,valid_to:null,demand_summary:'단협 갱신',employer_summary:null,agreed_summary:'잠정 합의',
+  folder_id:null,deleted_at:null,created_at:'2026-02-01T00:00:00Z',app_bargaining_mandates:[],app_bargaining_ratifications:[]});
+ await clickView(page,'team');
+ await expect(row(page,'oa')).toBeVisible();
+ await expect.poll(()=>db.expiryReads||0).toBe(1); // 만료 읽기와 상관없이 메뉴 줄은 기능 목록으로 정해진다(아래 RC5 시험)
+ await page.waitForTimeout(100);
+ await page.locator('#soTeamMore').click();
+ await expect(page.locator('#soTeamMenu [data-so-bargain-report]')).toBeVisible();
+ await page.locator('#soTeamMenu [data-so-bargain-report]').click();
+ const win=page.locator('#bgReportModal');
+ await expect(win).toBeVisible();
+ await expect(win.locator('[data-bgr-mode="2"]')).toHaveAttribute('aria-pressed','true'); // 시계 2026-10-06 → 하반기
+ await expect(win.locator('[data-bgr-period]')).toHaveText('2026-07-01 ~ 2026-12-31');
+ await expect(win.locator('[data-bgr-row]')).toHaveCount(1); // 2026 임금교섭(4.2 시작, 진행 중) — 상반기에 끝난 잠정 단협·개시일 없는 2025 단협은 없음
+ await expect(win.locator('[data-bgr-row="c1"] td').first()).toHaveText('가상 가 지부');
+ await win.locator('[data-bgr-mode="1"]').click();
+ await expect(win.locator('[data-bgr-row]')).toHaveCount(2);
+ await expect(win.locator('[data-bgr-row="cz"] td').nth(8)).toHaveText('2026.5.30(잠정)');
+ await win.locator('[data-bgr-year="-1"]').click();
+ await expect(win.locator('[data-bgr-period]')).toHaveText('2025-01-01 ~ 2025-06-30');
+ await expect(win.locator('[data-bgr-row]')).toHaveCount(0);
+ await win.locator('[data-bgr-year="1"]').click();
+ await win.locator('[data-bgr-copy]').click();
+ await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toContain('조직명\t교섭 구분');
+ expect(await page.evaluate(()=>navigator.clipboard.readText())).toContain('가상 나 지부\t단협\t가상 나 공사');
+ const dl=page.waitForEvent('download');
+ await win.locator('[data-bgr-xlsx]').click();
+ const file=await dl;
+ expect(file.suggestedFilename()).toBe('교섭 현황 2026 상반기.xlsx'); // (로컬 Playwright 1.63 Chromium은 한글 받기 이름을 'download'로 줌 — CI 판에서 확인)
+ const bytes=await (await import('node:fs/promises')).readFile(await file.path());
+ expect([...bytes.subarray(0,2)]).toEqual([0x50,0x4b]);
+ await noOverflow(page);
+ await win.locator('[data-bgr-close]').click();
+ await expect(win).toBeHidden();
+ expect(errors).toEqual([]);
+});
+// FIXD(점검표 RC5): 교섭 표 읽기가 늦어도 화면이 뜨자마자 연 ⋯ 메뉴에 [교섭 현황 표]가 이미 있다(메뉴 구성은 기능 목록 하나로 — 열 때 바뀌지 않음).
+test('교섭 표 읽기가 늦어도 화면이 뜨자마자 연 ⋯ 메뉴 구성이 처음부터 같다',async({page})=>{
+ const {db,errors}=await fixture(page,{width:1280,holdExpiry:true});
+ db.cases.push({id:'cx',workspace_id:'w',organization_id:'ob',year:2025,kind:'collective',title:'2025 단체교섭',counterpart:'가상공사',status:'concluded',valid_to:'2027-03-31',deleted_at:null,created_at:'2025-03-01T00:00:00Z',app_bargaining_mandates:[],app_bargaining_ratifications:[]});
+ await clickView(page,'team');
+ await expect(row(page,'oa')).toBeVisible();
+ await page.locator('#soTeamMore').click();
+ const menu=page.locator('#soTeamMenu');
+ await expect(menu).toBeVisible();
+ await expect(menu.locator('[data-so-bargain-report]')).toBeVisible();
+ const first=await menu.locator('button').allTextContents();
+ expect(db.expiryReads||0).toBeLessThanOrEqual(1); // 만료 읽기는 아직 끝나지 않음(붙잡힘)
+ await page.keyboard.press('Escape');await expect(menu).toBeHidden();
+ db.releaseExpiry();
+ await expect(row(page,'ob').locator('.so-expiry-tag')).toHaveText('단협 만료 3.31');
+ await page.locator('#soTeamMore').click();
+ await expect(menu).toBeVisible();
+ expect(await menu.locator('button').allTextContents()).toEqual(first);
+ expect(errors).toEqual([]);
+});
+test('기능이 꺼진 작업공간은 조직 관리 ⋯에 [교섭 현황 표]가 없다',async({page})=>{
+ const {db,errors}=await fixture(page,{width:1280,features:[]});
+ await clickView(page,'team');
+ await expect(row(page,'oa')).toBeVisible();await page.waitForTimeout(300);
+ await page.locator('#soTeamMore').click();
+ await expect(page.locator('#soTeamMenu')).toBeVisible();
+ await expect(page.locator('#soTeamMenu [data-so-bargain-report]')).toHaveCount(0);
  expect(db.reads).toBe(0);
  expect(errors).toEqual([]);
 });
