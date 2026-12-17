@@ -23,10 +23,10 @@ function fake(calls, { allowed = false, write = { status: 200, body: { result: {
 }
 const rest = (calls) => calls.filter((c) => !c.url.includes('/auth/v1/'));
 
-test('도구 이름 고정: 읽기 19 + 쓰기 15, 쓰기는 모두 app_mcp_write, 이름 겹침 없음, 설명에 쓰기 규칙', () => {
-  assert.equal(TOOLS.length, 19);
+test('도구 이름 고정: 읽기 21 + 쓰기 15, 쓰기는 모두 app_mcp_write, 이름 겹침 없음, 설명에 쓰기 규칙', () => {
+  assert.equal(TOOLS.length, 21);
   assert.equal(WRITE_TOOLS.length, 15);
-  assert.equal(new Set([...TOOLS, ...WRITE_TOOLS].map((t) => t.name)).size, 34); // ③ 첨부 2개는 tests/security/mcp-attach.test.mjs
+  assert.equal(new Set([...TOOLS, ...WRITE_TOOLS].map((t) => t.name)).size, 36); // ③ 첨부 2개는 tests/security/mcp-attach.test.mjs
   for (const t of WRITE_TOOLS) {
     assert.equal(t.rpc, 'app_mcp_write');
     assert.ok(t.description.includes(WRITE_RULE), t.name);
@@ -42,11 +42,11 @@ test('도구 이름 고정: 읽기 19 + 쓰기 15, 쓰기는 모두 app_mcp_writ
   assert.match(WRITE_TOOLS.find((t) => t.name === 'call_edit').description, /전사 원문은 바뀌지 않는다/);
 });
 
-test('허용 안 된 계정: 목록은 읽기 19개 그대로(쓰기 이름 없음), DB 확인 실패도 읽기만', async () => {
+test('허용 안 된 계정: 목록은 읽기 21개 그대로(쓰기 이름 없음), DB 확인 실패도 읽기만', async () => {
   for (const allowed of [false, 'error']) {
     const calls = [];
     const list = await (await createHandler({ env, fetchImpl: fake(calls, { allowed }) })(post({ jsonrpc: '2.0', id: 1, method: 'tools/list' }))).json();
-    assert.equal(list.result.tools.length, 19);
+    assert.equal(list.result.tools.length, 21);
     assert.equal(list.result.tools.some((t) => t.name.startsWith('note_')), false);
     assert.deepEqual(rest(calls).map((c) => [c.url, c.init.method, c.init.headers.Authorization]), [['https://example.supabase.co/rest/v1/rpc/app_mcp_write_tools', 'POST', `Bearer ${tok}`]]);
   }
@@ -63,11 +63,11 @@ test('허용 안 된 계정이 쓰기 도구를 불러도 DB 거절 문구만(NO
   }
 });
 
-test('허용된 계정: 목록 36개(③ 첨부 2개·MCX 열기 4개 포함), 쓰기 호출은 같은 열쇠로 RPC 하나·입력 그대로, 결과는 서버 칸만', async () => {
+test('허용된 계정: 목록 38개(③ 첨부 2개·MCX 열기 4개·교섭 건 읽기 2개 포함), 쓰기 호출은 같은 열쇠로 RPC 하나·입력 그대로, 결과는 서버 칸만', async () => {
   const calls = [];
   const handle = createHandler({ env, fetchImpl: fake(calls, { allowed: true, write: { status: 200, body: { result: { ok: true, kind: 'note', id: 'n1', version: 'v', action: 'edit', title: '비밀 제목', body: '숨은 글' }, records: undefined } } }) });
   const list = await (await handle(post({ jsonrpc: '2.0', id: 3, method: 'tools/list' }))).json();
-  assert.equal(list.result.tools.length, 36);
+  assert.equal(list.result.tools.length, 38);
   assert.equal(list.result.tools.find((t) => t.name === 'trash').annotations.destructiveHint, true);
   assert.equal(list.result.tools.find((t) => t.name === 'record_get').annotations.readOnlyHint, true);
   assert.equal('rpc' in list.result.tools[20], false);
@@ -117,8 +117,10 @@ test('서버 안내에 쓰기 규칙, 입구 코드에 서버 키·표 이름·�
   assert.ok(init.result.instructions.includes(WRITE_RULE));
   const code = readFileSync(new URL('../../supabase/functions/mcp-read/core.mjs', import.meta.url), 'utf8') + readFileSync(new URL('../../supabase/functions/mcp-read/index.ts', import.meta.url), 'utf8');
   // ③ 첨부: 다른 Edge 함수 주소는 basket-files 첨부 길 하나만(같은 열쇠를 넘김, 서버 키 없음).
-  assert.doesNotMatch(code, /SERVICE_ROLE|service_role|\/rest\/v1\/app_|\/storage\/v1|\/functions\/v1\/(?!mcp-read|basket-files\?action=mcp-attach`)/);
+  assert.doesNotMatch(code, /SERVICE_ROLE|service_role|\/rest\/v1\/app_|\/storage\/v1|\/functions\/v1\/(?!mcp-read|basket-files\?action=mcp-attach`|tg-send\?action=\$\{tool\.edge\}`)/);
   assert.equal([...code.matchAll(/\/functions\/v1\/basket-files/g)].length, 1);
+  // TGSEND PR3: 텔레그램 찾기·보내기는 tg-send 위임 길 하나(action은 도구 정의의 고정 값 mcp-find·mcp-send).
+  assert.equal([...code.matchAll(/\/functions\/v1\/tg-send/g)].length, 1);
   assert.deepEqual([...new Set([...code.matchAll(/rpc\/(app_mcp_[a-z_]+)/g)].map((m) => m[1]))].sort(), ['app_mcp_write_tools']);
 });
 
