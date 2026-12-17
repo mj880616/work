@@ -80,3 +80,7 @@
 .bg-fl button.row-act.bg-link-btn::after{content:none}
 .bg-fbusy{display:block;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
 .bg-fplus{flex:none}
+/* ④ 단협 만료: '교섭 n' 머리 옆 작은 글씨(6개월 안·지남). */
+.wd-bargain .wd-head>div{display:flex;align-items:baseline;gap:8px;min-width:0}
+.bg-expiry{white-space:nowrap;font-size:var(--ds-text-meta);color:var(--ds-kind-basket-ink)}
+.bg-expiry.is-expired{color:var(--kptu-danger)}
