@@ -340,7 +340,7 @@ class BackDownTest {
         assertEquals(2, gone.size)
         assertTrue(gone.all { it.name.startsWith(PhoneFilesRules.TEMP_PREFIX) })
         assertTrue(s.batches().isEmpty())
-        assertTrue(BackUploadRules.stateMessage(true, null, down = s).endsWith("\"downs\":[]}"))
+        assertTrue(BackUploadRules.stateMessage(true, null, down = s).endsWith("\"downs\":[],\"puts\":[]}"))
     }
 
     @Test

@@ -174,7 +174,7 @@ test('PC: 넣은 뒤 Ctrl+Z = 칸이 빠지고 파일 노트는 휴지통(드라
   await dropFiles(page, [['되돌릴 자료.pdf', 'application/pdf']], { x: 380, y: 220 });
   await expect(fileCards(page)).toHaveCount(1);
   await expect(undoBtn(page)).toBeVisible();
-  await page.locator('[data-nb-scroll]').click({ position: { x: 30, y: 30 } });
+  await page.locator('[data-nb-scroll]').click({ position: { x: 120, y: 60 } }); // 빈 판 누르기 — 왼쪽 위는 세로 막대(BOARD-세로막대)
   await page.keyboard.press('Control+z');
   await expect(fileCards(page)).toHaveCount(0);
   await expect.poll(() => deleted).toEqual([`eq.${uploads[0].nid}`]);
