@@ -226,7 +226,7 @@ const addBtn = btn('rd-add icon-btn', '＋', {rdAdd: '1', ctxScreenItem: '글 �
 addBtn.setAttribute('aria-label', '글 추가'); addBtn.title = '글 추가';
 tools.append(addBtn);
 // SAVEDWRITE ①(요청 4607번, 사용자 결정 12/17 A①): ＋ 안 두 줄 — [주소로 넣기](지금의 주소 칸) · [직접 쓰기](노트 편집기 그대로, 저장하면 이 목록 맨 위).
-// 직접 쓴 글 칸이 없는 서버(DB 20261217130000 적용 전 — noteColumn() false)면 메뉴 없이 지금처럼 주소 칸을 연다.
+// 직접 쓴 글 칸이 없는 서버(DB 20261217193000 적용 전 — noteColumn() false)면 메뉴 없이 지금처럼 주소 칸을 연다.
 const ADD_ITEMS = [{act: 'url', label: '주소로 넣기'}, {act: 'write', label: '직접 쓰기'}];
 const addMenu = createAnchoredMenu({id: 'rdAddMenu', className: 'feed-menu', label: '글 추가', historyKey: 'kptuReadingAddMenu',
   key: t => (t.dataset.rdAdd ? 'add' : ''),

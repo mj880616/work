@@ -23,7 +23,7 @@ const emit = detail => { try { window.dispatchEvent(new CustomEvent(CHANGED, {de
 // 거절(400/42703)되므로 칸 없이 다시 읽고 folderColumn()이 false — 화면은 모든 글을 '폴더 없음'으로 보이고 폴더 만들기·옮기기를 두지 않는다.
 let folderCol = null;
 export const folderColumn = () => folderCol;
-// SAVEDWRITE ①: 직접 쓴 글 칸(note_id + 노트 끼워 읽기, DB 20261217130000)도 같은 방식 — 칸이 없는 서버면 그 칸만 빼고 다시 읽고 noteColumn()이 false
+// SAVEDWRITE ①: 직접 쓴 글 칸(note_id + 노트 끼워 읽기, DB 20261217193000)도 같은 방식 — 칸이 없는 서버면 그 칸만 빼고 다시 읽고 noteColumn()이 false
 // (화면은 [＋]를 지금처럼 주소 칸으로 열고 [직접 쓰기]를 두지 않는다). 더 새 칸(노트)부터 빼 본다.
 let noteCol = null;
 export const noteColumn = () => noteCol;
