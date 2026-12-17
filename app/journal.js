@@ -61,7 +61,7 @@ import {mountHomeResurface} from './home-resurface.js'; // READ-밑줄다시보�
 import {applyHomeCells} from './home-cells.mjs'; // HOME-줄마다두칸(요청 3949): 폴드 펼침 [하루] 칸을 줄마다 두 칸씩 짝짓는 자리 계산 한 곳
 import {mountDayFill} from './home-day-fill.js'; // HOME-하루채우기: 오늘 사진·읽을 만한 글·이런 기록은 어때요?(세 칸의 renderer)
 import {readDayPicks, askDayPicks, markSuggestDone, setSuggestDone} from './home-day-picks-data.js'; // HOME-하루채우기 ②·③ 서버 결과(ai-assist·owner 표)
-import {urgentLine, readUrgentPromises} from './home-urgent-model.mjs'; // HOME-급한것(요청 #4510): 홈 맨 위 '급한 것' 한 줄 계산은 이 모델 하나
+import {urgentLine, readUrgentPromises} from './home-urgent-model.mjs'; // HOME-급한것(요청 4510): 홈 맨 위 '급한 것' 한 줄 계산은 이 모델 하나
 import {homeCardOff, hideHomeCard, HOME_OFF_EVENT} from './home-off.js'; // S67-52 HOME-칸끄기: 끈 칸은 그리지도 AI에 묻지도 않는다(서버 화면 기억 view_prefs.home_off)
 import {myFeaturesOrNull} from './my-features.js';
 import {notify} from './small-notice.js';
@@ -569,7 +569,7 @@ window.addEventListener('kptu:calendar-changed', () => {
   if (!$('[data-journal-schedule]')) return;
   for (const key of ['events', 'upcoming', 'milestones']) if (materials[key]?.status === 'ok') void loadGroup(key, undefined, undefined, true);
 });
-// HOME-급한것(요청 #4510, 고른 안 docs/design/approved/home-urgent.md A①·B①·C①·D①): 홈(오늘) 맨 위 한 줄 `지남 n · 오늘 마감 n · 약속 지남 n · 다음 HH:MM 제목 ▾`.
+// HOME-급한것(요청 4510, 고른 안 docs/design/approved/home-urgent.md A①·B①·C①·D①): 홈(오늘) 맨 위 한 줄 `지남 n · 오늘 마감 n · 약속 지남 n · 다음 HH:MM 제목 ▾`.
 // 누르면 그 자리에서 항목이 펼쳐지고, 항목 줄은 아래 할 일 칸과 같은 줄(○ 끝냄·글 = 열기·⋯ 메뉴, taskRow)이다. 새 카드 없음.
 // 처음 그리기: 할 일·일정·원장 숫자를 다 받을 때까지는 같은 높이의 빈 줄만 두고, 다 받은 뒤 한 번에 그린다(숫자가 0→2로 바뀌는 깜박임 없음).
 // 할 일을 못 받았으면 '급한 것 없음'이라고 말하지 않고 확인 못 함 한 줄. 일정을 못 받았으면 다음 일정 글만 뺀다. 약속 숫자를 못 받으면 그 칸만 뺀다.
