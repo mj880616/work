@@ -135,7 +135,9 @@ function applyPlace() {
 // ---------- paint (the only renderer of #callsView)
 function paint() {
   const root = view(); if (!root) return;
-  if (placed && state.loaded) { applyPlace(); paint(); return; }
+  // DEBT-RENDER ①: 첫 읽기는 화면이 보이기 전(모듈을 불러올 때)에 끝난다. 주소의 통화함·통화(새로고침 제자리)는 폰에서 라우터 층을 여므로
+  // 화면이 들어온 뒤(kptu:view-changed의 paint — 같은 차례라 보이는 첫 그림에 함께 들어감)에 적용한다.
+  if (placed && state.loaded && window.KPTURouter?.current === 'calls') { applyPlace(); paint(); return; }
   if (!placed) window.KPTURouter?.setPlace?.('calls', {box:state.box === 'personal' ? 'personal' : null, call:state.selected || null});
   const wide = pc.matches, open = !!state.selected;
   paintList(); paintDetail();

@@ -119,12 +119,14 @@ test('운영자: 내 프로필 폰 알림에 새 가입 칩(기본 켬)',async({
   await page.screenshot({path:`${SHOTS}signups-chip-412.png`});
 });
 
-test('이용자: 가입자 줄·새 가입 칩·알림 줄 없음, 주소로 열어도 운영자만 한 줄',async({page})=>{
+// DEBT-RENDER ①(운영자 화면 막기): 주소로 열어도 화면을 받기 전에 홈으로 간다(view-loader.js VIEW_FEATURES). 서버 거절(42501)은 그대로.
+test('이용자: 가입자 줄·새 가입 칩·알림 줄 없음, 주소로 열어도 홈으로',async({page})=>{
   test.setTimeout(60000);
   await page.setViewportSize({width:1280,height:860});
-  await boot(page,{view:'signups'});
-  await expect(page.locator('#signupsView [data-wait-empty]')).toHaveText('운영자만 볼 수 있어요',{timeout:15000});
-  await expect(page.locator('#signupsView .su-row')).toHaveCount(0);
+  const calls=await boot(page,{view:'signups'});
+  await expect.poll(()=>page.evaluate(()=>window.KPTURouter?.current)).toBe('home');
+  await expect(page.locator('#signupsView')).toHaveCount(0);
+  expect(calls.some(c=>c.path==='/rest/v1/rpc/app_signup_list')).toBe(false);
   await expect(page.locator('.kptu-notice-line[data-notice-kind="signup"]')).toHaveCount(0);
   const panel=await openAccount(page,1280);
   await expect(panel.locator('[data-signups-open]')).toBeHidden();
