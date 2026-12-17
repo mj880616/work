@@ -72,7 +72,7 @@ function paintOther(first,end){
     row.append(d,t);row.addEventListener('click',()=>showDay(day));box.append(row);
   }
 }
-// 주간 점검 #7(요청 #4386 E): 찾는 말이 있는데 이 보기·다른 날 어디에도 맞는 것이 없으면 빈 달력만 남아 '일정이 없는 달'과 구별이 안 됐다 → 화면 이름 옆 한 줄(screen-find noteBox, 안내 한 곳 원칙).
+// 주간 점검 7번(요청 4386번 E): 찾는 말이 있는데 이 보기·다른 날 어디에도 맞는 것이 없으면 빈 달력만 남아 '일정이 없는 달'과 구별이 안 됐다 → 화면 이름 옆 한 줄(screen-find noteBox, 안내 한 곳 원칙).
 const findNote=noteBox('calendar');
 function paintFindNone(next){
   const none=!!calFind&&!calFind.empty&&!!findText.trim()&&otherAsked&&otherEvents!==null&&!(next.googleEvents||[]).length&&!shownTasks().length&&!document.querySelector('#calendarFindMore .cfm-row');
