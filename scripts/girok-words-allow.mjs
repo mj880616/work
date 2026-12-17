@@ -61,6 +61,8 @@ export const GIROK_ALLOW = Object.freeze([
   { file: 'app/org-name-match.mjs', text: '노조', reason: '사용자가 쓴 조직 이름 맞추기(노동조합→노조 줄임 비교), 화면에 안 나옴' },
   { file: 'app/bargaining-cases.js', reason: "서버 허용 표 기능 'bargaining'을 켠 작업공간에만 그리는 칸·창(켜지지 않으면 칸·창·메뉴가 없고 교섭 표도 읽지 않음 — 2026-12-14 사용자 결정 ①, 요청 4399번)" },
   { file: 'app/bargaining-model.mjs', reason: "교섭 건 칸·창(서버 허용 표 'bargaining' 켠 작업공간만)의 이름표·값 목록 — 다른 화면은 이 모듈을 부르지 않음" },
+  { file: 'app/bargaining-report.js', reason: "조직 관리 ⋯ [교섭 현황 표] 창 — 서버 허용 표 기능 'bargaining'을 켠 작업공간에만 메뉴 줄이 생김(꺼지면 메뉴·창 없음, 요청 4399번 ⑥)" },
+  { file: 'app/bargaining-report-model.mjs', reason: "교섭 현황 표 칸 이름·파일 이름 — [교섭 현황 표] 창(기능 'bargaining' 켠 작업공간만)만 이 모듈을 부름" },
   { file: 'app/org-dispute-stage-model.mjs', reason: '겸용: 처음 열 때 DB에 넣는 기본 단계 이름(이후 사용자 글). 노조 전용 구조라 기록+에서 끌지 명진 결정 필요' },
 
   // ── 묶음 C 끝 ──

@@ -57,6 +57,9 @@ function headerMap(cells) {
 // 붙여 넣은 글 → 표가 없으면 null. 있으면 {rows: [{item, bad}], total: {kcal,…}|null, over: 15줄을 넘어 뺀 줄 수}.
 // bad = 숫자 칸을 못 읽은 줄(이름·읽은 숫자만 채우고 나머지 0 — 화면이 그 줄만 표시해 손으로 고치게).
 export function parseMealPaste(text) {
+  return parseTable(text) || parseKeyValue(text);
+}
+function parseTable(text) {
   const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
   for (let h = 0; h < lines.length; h++) {
     const kind = tabCells(lines[h]) ? 'tab' : mdCells(lines[h]) ? 'md' : '';
@@ -93,6 +96,47 @@ export function parseMealPaste(text) {
     return {rows: rows.slice(0, MEAL_ITEMS_MAX), total, over: Math.max(0, rows.length - MEAL_ITEMS_MAX)};
   }
   return null;
+}
+
+// MEALPASTE3: '항목: 값' 줄 모양(표가 아닌 채팅 글). 이름 줄 하나 뒤에 '칼로리: 960 kcal' 같은 줄이 이어지고, 새 이름 줄(또는 빈 줄 뒤 이름)이 오면 다음 음식.
+//   홍소육덮밥 / 칼로리: 960 kcal / 탄수화물: 86 g / 단백질: 43 g / 지방: 48 g   (이름 줄에 '음식: ○○'·'양: 1그릇' 줄도 받는다)
+// 합계 줄('합계 칼로리: …')은 줄로 넣지 않고 total로 돌려준다. 숫자가 하나도 없는 이름 줄·설명 글은 버린다. 같은 결과 모양({rows,total,over}).
+const KV_HEAD = HEAD.filter(([k]) => k !== 'name');
+const KV_NAME = /^(?:음식|메뉴|이름|품목|요리|menu|food|name)$/i;
+const KV_TOTAL = /^(?:총\s*)?(?:합계|합|총합|총계|total|sum)/i;
+const KV_LINE = /^(.{1,30}?)\s*[:：]\s*(\S.*)$/;
+const stripLead = l => clean(l).replace(/^(?:[-*•·▪◦▶►>]+|#+|\d{1,2}[.)])\s+/, '').trim();
+function parseKeyValue(text) {
+  const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
+  const blocks = [];
+  let cur = null, total = null;
+  const flush = () => { if (cur && cur.name && PASTE_KEYS.some(k => k in cur.nums)) blocks.push(cur); cur = null; };
+  for (const raw of lines) {
+    const line = stripLead(raw);
+    if (!line) { flush(); continue; }
+    const m = KV_LINE.exec(line);
+    if (!m) { if (/[:：]\s*$/.test(line)) continue; flush(); cur = {name: foodName(line), amount: '', nums: {}, bad: false}; continue; }
+    const label = m[1].replace(/\s+/g, ''), val = m[2];
+    if (KV_TOTAL.test(label)) {
+      const k = KV_HEAD.find(([key, re]) => PASTE_KEYS.includes(key) && re.test(label))?.[0];
+      const n = k ? pasteNumber(val) : null;
+      if (k && Number.isFinite(n) && n >= 0 && n <= HI[k]) { total = total || {kcal: 0, carb_g: 0, protein_g: 0, fat_g: 0}; total[k] = k === 'kcal' ? Math.round(n) : r1(n); }
+      continue;
+    }
+    if (KV_NAME.test(label)) { flush(); cur = {name: foodName(val), amount: '', nums: {}, bad: false}; continue; }
+    const key = KV_HEAD.find(([, re]) => re.test(label))?.[0];
+    if (!key) continue; // 다른 설명 줄('참고: …')은 버린다
+    if (!cur) cur = {name: '', amount: '', nums: {}, bad: false};
+    if (key === 'amount') { cur.amount = [...clean(val)].slice(0, AMOUNT_MAX).join('').trim(); continue; }
+    const n = pasteNumber(val);
+    if (n === null) continue;
+    if (!Number.isFinite(n) || n < 0 || n > HI[key]) { cur.bad = true; continue; }
+    cur.nums[key] = key === 'kcal' ? Math.round(n) : r1(n);
+  }
+  flush();
+  const rows = blocks.map(b => ({item: {name: b.name, ...(b.amount ? {amount: b.amount} : {}), kcal: 0, carb_g: 0, protein_g: 0, fat_g: 0, ...b.nums}, bad: b.bad || PASTE_KEYS.some(k => !(k in b.nums))}));
+  if (!rows.length) return null;
+  return {rows: rows.slice(0, MEAL_ITEMS_MAX), total, over: Math.max(0, rows.length - MEAL_ITEMS_MAX)};
 }
 
 // 붙여 넣은 합계와 앱이 다시 더한 값이 10% 넘게 다른 칸들(붙여 넣은 합계가 0인 칸은 보지 않는다).

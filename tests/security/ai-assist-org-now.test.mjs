@@ -117,7 +117,7 @@ function harness({openai=null,briefs=[],missingCols=false,features=null,ledgerDo
       return new Response(null,{status:204});
     }
     if(method==='DELETE'){
-      assert.equal(table,'app_org_key_people_briefs');assert.match(url.search,/brief=is\.null/);
+      assert.equal(table,'app_org_key_people_briefs');assert.match(url.search,/brief=is\.null/);assert.match(url.search,/now_edited=is\.null/,'a row with the user\'s own text is never deleted');
       db[table]=rows.filter(r=>!(visible(table,r,uid)&&matches(r,url)));
       return new Response(null,{status:204});
     }
@@ -212,6 +212,27 @@ test('no material: no AI call, {empty:true}; a stale now-only paragraph is clear
   cleared.db.app_record_links.length=0;cleared.db.app_ledger_links.length=0;cleared.db.app_suborganization_dispute_stages.length=0;
   assert.equal((await (await post(cleared.handler,{kind:'org_now',organization_id:ORG_A})).json()).empty,true);
   assert.equal(nowRow(cleared.db),undefined,'a now-only row is removed');assert.equal(cleared.calls.openai.length,0);
+});
+
+// ORGNOW-수정(요청 #4608): the user's own text (now_edited*) is never written, cleared or deleted by the server AI.
+test('user text: a new AI paragraph is saved in the AI columns only and the user text stays; no material clears AI columns but keeps the row',async()=>{
+  const mine={organization_id:ORG_A,workspace_id:WS,day:'2026-12-01',brief:null,now_text:'옛 AI 문단',now_parts:null,now_evidence:[],now_key:'v1.old',now_at:'2026-12-01T00:00:00Z',now_day:'2026-12-01',now_count:1,
+    now_edited:'내가 쓴 가상 문단',now_edited_at:'2026-12-02T00:00:00Z',now_edited_seen:'2026-12-01T00:00:00Z'};
+  const {handler,calls,db}=harness({briefs:[{...mine}]});
+  const b=await (await post(handler,{kind:'org_now',organization_id:ORG_A})).json();
+  assert.equal(b.ok,true);assert.equal(calls.openai.length,1);assert.notEqual(b.text,'옛 AI 문단');
+  const row=nowRow(db);
+  assert.equal(row.now_text,b.text,'the new AI paragraph is stored in the AI columns');
+  assert.equal(row.now_edited,'내가 쓴 가상 문단');assert.equal(row.now_edited_at,'2026-12-02T00:00:00Z');assert.equal(row.now_edited_seen,'2026-12-01T00:00:00Z');
+  assert.ok(row.now_at>row.now_edited_seen,'newer AI time than the one the user saw → the screen shows "새 정리 있음"');
+  for(const c of calls.rest.filter(c=>c.method!=='GET'&&c.table==='app_org_key_people_briefs'))assert.doesNotMatch(c.body||'',/now_edited/);
+  // Every record gone: AI columns emptied, the user's text and the row stay.
+  const gone=harness({briefs:[{...mine}],updates:[]});
+  gone.db.app_record_links.length=0;gone.db.app_ledger_links.length=0;gone.db.app_suborganization_dispute_stages.length=0;
+  assert.equal((await (await post(gone.handler,{kind:'org_now',organization_id:ORG_A})).json()).empty,true);
+  const kept=nowRow(gone.db);
+  assert.ok(kept,'the row with the user text is kept');assert.equal(kept.now_text,null);assert.equal(kept.now_edited,'내가 쓴 가상 문단');
+  assert.equal(gone.calls.rest.filter(c=>c.method==='DELETE').length,0);
 });
 
 test('a material read failure (ledger down) keeps the stored paragraph instead of regenerating from less',async()=>{

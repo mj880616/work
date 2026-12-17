@@ -38,6 +38,8 @@ object BackUpload {
     private const val DIR = "back-upload"
     /** APP-뒤에서받기 ①(요청 #4226): 클라우드 → 폰 받기 묶음 기록(BackDownStore). 받는 바이트는 받을 폰 폴더의 숨긴 임시 파일에. */
     private const val DOWN_DIR = "back-down"
+    /** APP-뒤에서올리기 ②(요청 #4226 ②): 이 폰 → 클라우드 올리기 묶음 기록(BackPutStore). 바이트는 두지 않고 폰 원본을 그 자리에서 읽는다. */
+    private const val PUT_DIR = "back-put"
     const val EXTRA_BATCH = "batch"
     /** 묶음 종류(없으면 올리기). BackDownRules.KIND면 받기. */
     const val EXTRA_KIND = "kind"
@@ -53,6 +55,8 @@ object BackUpload {
 
     fun downStore(context: Context): BackDownStore = BackDownStore(File(context.noBackupFilesDir, DOWN_DIR).apply { mkdirs() })
 
+    fun putStore(context: Context): BackPutStore = BackPutStore(File(context.noBackupFilesDir, PUT_DIR).apply { mkdirs() })
+
     /** 위젯 로그인이 있는지(뒤에서 올릴 수 있는지). 서버·세션을 직접 만지지 않고 여기를 거친다. */
     fun signedIn(context: Context): Boolean = WidgetGuard.get { WidgetHub.session(context.applicationContext).signedIn() } == true
 
@@ -64,7 +68,7 @@ object BackUpload {
     fun start(context: Context, batch: String, kind: String? = null) {
         require(QuickPhotoRules.isBatch(batch))
         val data = Data.Builder().putString(EXTRA_BATCH, batch)
-        if (kind == BackDownRules.KIND) data.putString(EXTRA_KIND, kind)
+        if (kind == BackDownRules.KIND || kind == BackPutRules.KIND) data.putString(EXTRA_KIND, kind)
         val builder = OneTimeWorkRequest.Builder(BackUploadWorker::class.java)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setInputData(data.build())
@@ -97,9 +101,23 @@ object BackUpload {
                     start(context, batch, BackDownRules.KIND)
                 }
             }
-            return pending.size + waiting.size
+            return pending.size + waiting.size + resumePut(context)
         }
-        return pending.size
+        return pending.size + resumePut(context)
+    }
+
+    /** 뒤에서 올리기 ②(이 폰 → 클라우드) 묶음도 같은 때 다시 건다. 3일 지난 묶음 기록은 지운다(폰 원본·클라우드에는 손대지 않음). */
+    private fun resumePut(context: Context): Int {
+        val put = WidgetGuard.get { putStore(context) } ?: return 0
+        WidgetGuard.run { put.sweep() }
+        val waiting = WidgetGuard.get { put.pending() }.orEmpty()
+        waiting.forEach { batch ->
+            WidgetGuard.run {
+                put.stop(batch, null)
+                start(context, batch, BackPutRules.KIND)
+            }
+        }
+        return waiting.size
     }
 
     fun changed(batch: String) {
@@ -115,6 +133,7 @@ class BackUploadWorker(context: Context, params: WorkerParameters) : Worker(cont
 
     override fun doWork(): Result {
         if (inputData.getString(BackUpload.EXTRA_KIND) == BackDownRules.KIND) return down()
+        if (inputData.getString(BackUpload.EXTRA_KIND) == BackPutRules.KIND) return put()
         val ctx = applicationContext
         val batch = inputData.getString(BackUpload.EXTRA_BATCH)
         if (!QuickPhotoRules.isBatch(batch)) return Result.success()
@@ -198,6 +217,60 @@ class BackUploadWorker(context: Context, params: WorkerParameters) : Worker(cont
         return Result.success()
     }
 
+    /**
+     * APP-뒤에서올리기 ②(요청 #4226 ②): 이 폰 → 클라우드 올리기 묶음 하나(BackPutRules.run). 같은 앞쪽 작업 알림 자리에 '파일 3/12 클라우드로 올리는 중'.
+     * 끝나면 알림 한 줄, 인터넷·서버 일시 오류는 저절로 다시(최대 3번), 그래도 안 되면 남은 개수를 알리고 앱을 열면 이어 올린다.
+     */
+    private fun put(): Result {
+        val ctx = applicationContext
+        val batch = inputData.getString(BackUpload.EXTRA_BATCH)
+        if (!QuickPhotoRules.isBatch(batch)) return Result.success()
+        val store = BackUpload.putStore(ctx)
+        val job = store.job(batch!!) ?: return Result.success()
+        if (batch !in store.pending()) return Result.success()
+        val total = job.items.size
+        val front: () -> Unit = { if (BuildConfig.FG_SERVICES) WidgetGuard.run { setForegroundAsync(BackUploadNote.putInfo(ctx, store.results(batch).size, total, job.mode)).get() } }
+        front()
+        WidgetGuard.run { store.stop(batch, null) }
+        BackUpload.changed(batch)
+        val root = BackDownFiles.root()
+        val session = WidgetGuard.get { WidgetHub.session(ctx) }
+        val run: BackPutRules.Run = if (root == null || !PhoneFiles.granted()) {
+            BackPutRules.Run.Stopped(BackPutRules.PERMISSION, false, store.left(batch).size, total)
+        } else if (session == null) {
+            BackPutRules.Run.Stopped(BackPutRules.INTERNAL, true, store.left(batch).size, total)
+        } else {
+            var lastDone = -1
+            WidgetGuard.get {
+                BackPutRules.run(
+                    store, batch, root,
+                    stopped = { isStopped },
+                    after = {
+                        BackUpload.changed(batch)
+                        val n = store.results(batch).size
+                        if (n != lastDone) {
+                            lastDone = n
+                            front()
+                        }
+                    },
+                    call = { body -> session.cloudCall(body) },
+                    put = { source, url, file, start, end, size -> session.cloudPut(source, url, file, start, end, size) },
+                )
+            } ?: BackPutRules.Run.Stopped(BackPutRules.INTERNAL, true, store.left(batch).size, total)
+        }
+        when (run) {
+            is BackPutRules.Run.Done -> BackUploadNote.done(ctx, BackPutRules.doneText(run))
+            is BackPutRules.Run.Stopped -> {
+                if (isStopped) return Result.retry()
+                if (BackPutRules.autoRetry(run, runAttemptCount)) return Result.retry()
+                WidgetGuard.run { store.stop(batch, run.reason) }
+                BackUploadNote.done(ctx, BackPutRules.stoppedText(run))
+            }
+        }
+        BackUpload.changed(batch)
+        return Result.success()
+    }
+
     private fun downRun(store: BackDownStore, batch: String, root: File, session: WidgetSession, front: () -> Unit): BackDownRules.Run {
         val ctx = applicationContext
         var lastDone = -1
@@ -239,6 +312,11 @@ object BackUploadNote {
     /** APP-뒤에서받기 ①: 받는 동안 같은 알림 자리에 '파일 12개 폰으로 복사 중 · 파일 3/12 · 앱을 나가거나 화면을 꺼도 끝까지 받아요'. */
     fun downInfo(context: Context, done: Int, total: Int, mode: String): ForegroundInfo =
         ForegroundInfo(NOTE_ID, build(context, BackDownRules.progressTitle(total, mode), BackDownRules.progressText(done, total), done, total, down = true),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+
+    /** APP-뒤에서올리기 ②: 올리는 동안 같은 알림 자리에 '파일 12개 클라우드로 올리는 중 · 파일 3/12 · 앱을 나가거나 화면을 꺼도 끝까지 올려요'. */
+    fun putInfo(context: Context, done: Int, total: Int, mode: String): ForegroundInfo =
+        ForegroundInfo(NOTE_ID, build(context, BackPutRules.progressTitle(total, mode), BackPutRules.progressText(done, total), done, total),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
 
     /** 끝났거나 멈췄다는 한 줄(알림이 꺼져 있으면 조용히 넘어감 — 화면을 열면 진행 줄에 같은 결과가 보인다). */

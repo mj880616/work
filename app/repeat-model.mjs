@@ -1,5 +1,6 @@
 // HAB-홈(요청 4184, 설계 docs/design/repeat-tracks.md 2·5절): '습관' 숫자·글자 계산 한 곳(순수 함수, DOM·서버 없음).
-// 날짜는 모두 서울 날짜 글자 'YYYY-MM-DD'. 주는 월요일 시작. 숫자는 화면이 서버 기록(했음 줄)에서 계산한다(AI 없음, 저장 칸 없음).
+// 날짜는 모두 서울 날짜 글자 'YYYY-MM-DD'. 주는 화면 기준(meeting-time.js VIEW_WEEK_START, 일요일 시작 — WEEK-일요일시작·요청 4599). 숫자는 화면이 서버 기록(했음 줄)에서 계산한다(AI 없음, 저장 칸 없음).
+import {weekStartKey, VIEW_WEEK_START} from './meeting-time.js';
 export const SHAPES = Object.freeze([
   Object.freeze({id: 'check', name: '했다·안 했다만', desc: '했다·안 했다만 적어요', cadence: 'daily'}),
   Object.freeze({id: 'sets', name: '무게·횟수', desc: '무게와 횟수를 적어요', cadence: 'weekly_n', perWeek: 3}),
@@ -25,6 +26,7 @@ export const CADENCES = Object.freeze([
   Object.freeze({id: 'weekdays', name: '요일'}),
   Object.freeze({id: 'log', name: '정하지 않음'}),
 ]);
+// WEEKDAY_NAMES·서버 weekdays 값은 월=1 … 일=7(저장 모양, 바꾸지 않음). 화면에 한 주를 늘어놓는 순서는 아래 VIEW_ISO_ORDER 한 곳이다.
 export const WEEKDAY_NAMES = Object.freeze(['월', '화', '수', '목', '금', '토', '일']);
 export const FIELD_KEYS = Object.freeze(['number_unit', 'minutes', 'memo']);
 export const FIELD_NAMES = Object.freeze({number_unit: '숫자', minutes: '시간', memo: '메모'});
@@ -39,7 +41,12 @@ export const addDays = (day, n) => fmt(utc(day) + n * 86400000);
 export const diffDays = (a, b) => Math.round((utc(a) - utc(b)) / 86400000);
 // 월=1 … 일=7
 export const isoWeekday = day => ((new Date(utc(day)).getUTCDay() + 6) % 7) + 1;
-export const weekStartOf = day => addDays(day, 1 - isoWeekday(day));
+// 화면 주(일요일~토요일): 한 주의 첫날 계산은 meeting-time.js weekStartKey 한 곳(주간보고 REPORT_WEEK_START와 따로).
+export const weekStartOf = day => weekStartKey(day, VIEW_WEEK_START);
+// 화면 주의 요일 순서(isoWeekday 값 [7,1,2,3,4,5,6]), 요일 머리 글자('일'…'토'), 그 날이 화면 주의 몇째 칸인지(0=첫 칸).
+export const VIEW_ISO_ORDER = Object.freeze(Array.from({length: 7}, (_, i) => ((VIEW_WEEK_START + 6 + i) % 7) + 1));
+export const WEEK_HEAD_NAMES = Object.freeze(VIEW_ISO_ORDER.map(n => WEEKDAY_NAMES[n - 1]));
+export const viewWeekIndex = day => ((isoWeekday(day) % 7) - VIEW_WEEK_START + 7) % 7;
 export const weekDaysOf = day => { const s = weekStartOf(day); return Array.from({length: 7}, (_, i) => addDays(s, i)); };
 
 export const shapeOf = id => SHAPES.find(s => s.id === id) || SHAPES[0];
@@ -51,7 +58,7 @@ export const isLog = track => track?.cadence === 'log' || isLogOnlyShape(track?.
 export function cadenceLabel(track) {
   if (isLog(track)) return '정하지 않음';
   if (track?.cadence === 'weekly_n') return `주 ${track.per_week || 1}회`;
-  if (track?.cadence === 'weekdays') return (track.weekdays || []).slice().sort((a, b) => a - b).map(d => WEEKDAY_NAMES[d - 1] || '').join('·');
+  if (track?.cadence === 'weekdays') return (track.weekdays || []).slice().sort((a, b) => VIEW_ISO_ORDER.indexOf(a) - VIEW_ISO_ORDER.indexOf(b)).map(d => WEEKDAY_NAMES[d - 1] || '').join('·');
   return '매일';
 }
 export function fieldsLabel(track) {
@@ -126,7 +133,7 @@ export function chipValue(track, check) {
 }
 export const trimNum = v => { const n = Number(v); return Number.isFinite(n) ? String(Math.round(n * 100) / 100) : ''; };
 
-// 달 격자(월요일 시작): 칸마다 {day, inMonth, done, today, future}. month = 'YYYY-MM'.
+// 달 격자(화면 주 첫날 시작): 칸마다 {day, inMonth, done, today, future}. month = 'YYYY-MM'.
 export function monthCells(month, doneDays, today) {
   const first = `${month}-01`, last = addDays(`${shiftMonth(month, 1)}-01`, -1);
   const cells = [];

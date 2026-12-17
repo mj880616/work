@@ -252,7 +252,12 @@ test('cron run: slot required, body must be {}, prunes 30-day log, counts worksp
  for(const slot of ['','hourly','QUARTER'])assert.equal((await h.cron(slot)).status,400,slot);
  assert.equal((await h.cron('quarter',{workspace_id:WS})).status,400,'no ids from the caller');
  assert.equal((await h.cron('quarter','[]')).status,400);
- for(const slot of H.SLOTS){
+ // FORGETWORK ④-b: 아침 예약은 기기 주인의 Google 연결을 읽어 보낸다(tests/security/phone-push-upcoming.test.mjs). 여기서는 FCM 비밀값이 없을 때 아무것도 읽지 않는 것만 본다.
+ const m=harness({devices:[dev(D1,WS,TOKEN_A),dev(D2,WS2,TOKEN_B)],env:{FCM_SERVICE_ACCOUNT_JSON:undefined}});
+ const mr=await m.cron('morning');assert.equal(mr.status,200);
+ assert.deepEqual(await mr.json(),{ok:true,slot:'morning',workspaces:2,sent:0,pruned:2,morning:{sent:0,held:0,off:0,none:0,failed:0}});
+ assert.ok(m.state.calls.rest.every(c=>c.table!=='app_workspace_members'));
+ for(const slot of H.SLOTS.filter(s=>s!=='morning')){
   const r=await h.cron(slot);assert.equal(r.status,200);
   assert.deepEqual(await r.json(),slot==='evening'?{ok:true,slot,workspaces:2,sent:0,pruned:2,now_lines:0,evening:{sent:0,held:0,off:0}}:slot==='quarter'?{ok:true,slot,workspaces:2,sent:0,pruned:2,family:{sent:0,held:0,off:0},remind:{sent:0,held:0,off:0},signup:{sent:0,held:0,off:0,found:0},note:{sent:0,off:0,failed:0}}:{ok:true,slot,workspaces:2,sent:0,pruned:2}); // FAMILY-잊지말기·OPS-새가입알림·S69-97 노트 알림: FCM 비밀값이 없으면 잊지 말기·새 가입·노트 알림도 보내지 않음(읽지도 않음)
  }

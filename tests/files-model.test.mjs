@@ -407,6 +407,14 @@ test('upload plan: name rule, 2GB cap, count cap; same name; big; resume match; 
   assert.equal(p.blocked.length, 3);
   assert.match(p.blocked.find(b => b.file.name === 'big.iso').reason, /2GB까지/);
   assert.equal(m.uploadPlan(Array.from({length: 201}, (_, i) => ({name: `f${i}`, size: 1})), ok).ok.length, 200);
+  // FIX4561b: 폰 앱에 나눠 맡기는 길은 수 상한을 넘겨 준다(묻기 단계가 200개에서 먼저 자르지 않게).
+  const many = Array.from({length: 450}, (_, i) => ({name: `f${i}`, size: 1}));
+  const big = m.uploadPlan(many, ok, {max: 2000});
+  assert.equal(big.ok.length, 450);
+  assert.deepEqual(big.blocked, []);
+  const cut = m.uploadPlan(many, ok, {max: 300});
+  assert.equal(cut.ok.length, 300);
+  assert.equal(cut.blocked[0].reason, '한 번에 300개까지 올려요');
   assert.equal(m.uploadPlan([], ok).reason, '선택한 파일이 없어요');
   assert.deepEqual(m.upSameName([{name: 'A.TXT', size: 1}, {name: 'b', size: 1}], [{name: 'a.txt'}, {name: 'b', trashed: true}]).map(f => f.name), ['A.TXT']);
   assert.equal(m.upBig({size: m.XFER_BIG_BYTES}), false);
