@@ -848,7 +848,8 @@ async function recPending(user: { id: string }, userDb: ReturnType<typeof userCl
     const files = jobs.map(j => j.drive_file_id).filter(Boolean) as string[];
     if (files.length) {
       // 자료 행은 부른 사람 로그인(owner RLS)으로만 읽는다(서비스 권한으로 app_documents를 읽지 않음).
-      const { data: docs, error: docError } = await userDb.from('app_documents').select('file_id').eq('workspace_id', workspaceId).in('file_id', files);
+      // TRASH-자료실자료 ①: 휴지통 자료가 쓰는 파일도 '저장함'으로 센다 — 공용 참조 확인 함수(주인만, 휴지통 포함, 파일 id만).
+      const { data: docs, error: docError } = await userDb.rpc('app_document_file_refs', { p_workspace_id: workspaceId, p_file_ids: files });
       if (docError) throw new Fail('failed');
       const kept = new Set((docs || []).map(d => d.file_id));
       jobs = jobs.map(j => ({ ...j, saved: kept.has(j.drive_file_id) }));
