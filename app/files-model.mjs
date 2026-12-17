@@ -651,14 +651,16 @@ export const UPLOAD_BIG_HOW = '이 기기가 5MB씩 올려요. 화면을 닫으�
 export const upDropText = name => `여기 놓으면 ${name || '이 폴더'}에 업로드`;
 export const upStartText = n => `${n}개 업로드 시작 · 아래 전송 줄을 누르면 목록`;
 // 고른 파일({name,size}) 거르기: 이름 규칙(공용 checkFileBase는 화면이 넘김)·2GB·수 상한. {ok, blocked:[{file, reason}], reason}.
-export function uploadPlan(files, nameOk = () => true) {
+//   max = 수 상한(기본 UPLOAD_MAX = 화면 안 올리기). 폰 앱에 맡기는 길은 나눠 맡기는 전체 상한(back-put-model PUT_HAND_TOTAL)을 넘긴다
+//   — 묻기 단계가 먼저 200개에서 자르면 나누기까지 가지 못한다(FIX4561b).
+export function uploadPlan(files, nameOk = () => true, {max = UPLOAD_MAX} = {}) {
   const list = [...(files || [])].filter(Boolean), ok = [], blocked = [];
   for (const f of list) {
     const size = Number(f.size);
     if (!Number.isSafeInteger(size) || size < 0) blocked.push({file: f, reason: '크기를 모르는 파일은 올리지 않아요'});
     else if (size > UPLOAD_MAX_BYTES) blocked.push({file: f, reason: `${f.name}: 2GB까지 올려요`});
     else if (!nameOk(String(f.name || ''))) blocked.push({file: f, reason: `${f.name}: 쓸 수 없는 이름이에요`});
-    else if (ok.length >= UPLOAD_MAX) blocked.push({file: f, reason: `한 번에 ${UPLOAD_MAX}개까지 올려요`});
+    else if (ok.length >= max) blocked.push({file: f, reason: `한 번에 ${max}개까지 올려요`});
     else ok.push(f);
   }
   return {ok, blocked, reason: ok.length ? '' : blocked[0]?.reason || '선택한 파일이 없어요'};

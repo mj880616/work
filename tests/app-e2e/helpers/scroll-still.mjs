@@ -18,3 +18,13 @@ export async function stillBox(page, locator) {
   expect(box, '잴 요소가 화면에 붙어 있다').not.toBeNull();
   return box;
 }
+// STAB122·STAB122b: 마우스 휠로 창을 조금(예: 1px) 넘기고, 그 넘기기가 창 스크롤에 실제로 내려앉을 때까지 기다린다(고정 대기 없음).
+// 막대를 깨우려고 넘긴 직후 '사진 열기 전후 자리'를 재면, 바쁜 러너에서는 잰 뒤에 1px가 내려앉아 전후가 1px 어긋났다
+// (photos-thumb-tap-sizes·photos-rail-tap-through). 마우스는 미리 넘길 자리에 둔다. 창이 이미 그 방향 끝이면 쓰지 않는다.
+export async function wheelLanded(page, dy, message = '작은 넘기기가 창 스크롤에 내려앉음') {
+  const at = () => page.evaluate(() => Math.round(window.scrollY));
+  const before = await at();
+  await page.mouse.wheel(0, dy);
+  if (dy > 0) await expect.poll(at, { message }).toBeGreaterThan(before);
+  else await expect.poll(at, { message }).toBeLessThan(before);
+}
