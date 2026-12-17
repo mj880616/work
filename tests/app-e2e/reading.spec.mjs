@@ -194,6 +194,7 @@ test('＋(글 추가): 주소 → 넣기 → note-import로 원문을 받아 글
   const s = await server(page);
   await goReading(page, 1280);
   await page.locator('#appView>.app-topline [data-rd-add]').click(); // S71-26: ＋는 맨 위 줄 검색 칸 오른쪽
+  await page.locator('#rdAddMenu').getByRole('button', { name: '주소로 넣기', exact: true }).click(); // SAVEDWRITE ①: ＋ 안 두 줄 [주소로 넣기]·[직접 쓰기]
   await list(page).locator('input.rd-url').fill('javascript:alert(1)');
   await list(page).getByRole('button', { name: '저장', exact: true }).click(); // S68-34: 줄 ⋯ 이름 '저장한 글 메뉴'와 겹치지 않게 정확히
   await expect(list(page).locator('.rd-bad')).toContainText('가져올 수 없어요');
