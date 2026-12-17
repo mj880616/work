@@ -26,7 +26,7 @@
   color:var(--kptu-ink); background:var(--kptu-surface); border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-control); box-shadow:none; font:inherit; cursor:pointer; }
 #appView #diaryView .diary-blank{ border-color:transparent; background:transparent; cursor:default; }
 /* 날짜 숫자는 늘 같은 작은 동그라미 상자(20px): 고른 날 채운 동그라미(ui-standard.css .ds-day-num)가 이 상자 크기 그대로 칠해져 골라도 크기가 변하지 않는다. */
-#appView #diaryView .diary-cell .diary-num{ position:absolute; top:3px; left:3px; z-index:1; box-sizing:border-box; display:grid; place-items:center; min-width:20px; height:20px; padding:0 4px; border-radius:999px; font-size:var(--ds-text-meta); line-height:1; }
+#appView #diaryView .diary-cell .diary-num{ position:absolute; top:3px; left:3px; z-index:1; box-sizing:border-box; display:grid; place-items:center; min-width:20px; height:20px; padding:0 4px; border-radius:var(--ds-tag-radius); font-size:var(--ds-text-meta); line-height:1; }
 #appView #diaryView .diary-cell .diary-dot{ position:absolute; left:50%; bottom:18%; width:7px; height:7px; margin-left:-3.5px; border-radius:50%; background:var(--kptu-primary-ink); }
 #appView #diaryView .diary-cell.has-photo .diary-num:not(.ds-today-num){ color:var(--ds-photo-ink); background:var(--ds-photo-scrim); }
 /* 오늘 칸(네모 선)·고른 날(숫자 채운 동그라미)은 앱 공용 표시(ui-standard.css .ds-today·.ds-today-num·.ds-day-sel·.ds-day-num, UI-오늘네모·UI-고른날진하게). */

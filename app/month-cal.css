@@ -15,6 +15,6 @@
 :is(#meetingList .rv-cell[data-rv-cell],#noteRows .rv-cell[data-nt-cal-cell]){cursor:pointer}
 @media(hover:hover){:is(#meetingList .rv-cell[data-rv-cell],#noteRows .rv-cell[data-nt-cal-cell]):not(.ds-day-sel):hover{background:var(--kptu-surface-subtle)}}
 /* 날짜 숫자는 숫자만큼의 작은 동그라미 상자(22px): 고른 날 채운 동그라미(ui-standard.css .ds-day-num)가 칸 폭 전체로 번지지 않게 폭은 글자만큼. */
-:is(#meetingList,#noteRows) .rv-num{display:block;box-sizing:border-box;width:fit-content;min-width:22px;height:22px;margin:0;padding:0 4px;border:0;border-radius:var(--kptu-radius-pill);background:none;color:var(--kptu-ink);font-size:var(--kptu-text-meta);line-height:22px;text-align:center}
+:is(#meetingList,#noteRows) .rv-num{display:block;box-sizing:border-box;width:fit-content;min-width:22px;height:22px;margin:0;padding:0 4px;border:0;border-radius:var(--ds-tag-radius);background:none;color:var(--kptu-ink);font-size:var(--kptu-text-meta);line-height:22px;text-align:center}
 :is(#meetingList,#noteRows) .rv-num-out{color:var(--kptu-faint)}
 :is(#meetingList,#noteRows) .rv-day-list{margin-top:var(--kptu-space-2)}
