@@ -84,6 +84,7 @@ import {createSelectKeys, bindEscClear, renameTarget, confirmDelete} from './sel
 import {uploadLabelHtml} from './upload-label.mjs';
 import {bindRowSwipe, PICK, RENAME, DELETE} from './row-swipe.js';
 import {patchHtml} from './dom-patch.mjs';
+import {quickAct, freshRead} from './quick-act.js';
 // UI-끌기가장자리스크롤(S69-15): 이 화면의 HTML 끌기도 끄는 동안 포인터 아래 칸 위·아래 가장자리면 저절로 굴린다(공용 부품 하나, 화면마다 계산 없음).
 installDragEdgeScroll();
 // FILES-클라우드탐색기 ④ 화면(설계 docs/design/files-explorer.md 4·5·6절, 명진 결정 F1~F9 11/02): 메뉴 '파일'(?view=files). #filesView의 유일한 그리기 주인.
@@ -4644,30 +4645,42 @@ function paintStarOne() {
   b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', on ? '별표 빼기' : '별표'); b.title = on ? '별표 빼기' : '별표';
 }
 // ---------- 별표(2-④): 고르기 막대·미리보기 ☆. 서버(app_cloud_stars)가 기억, 나무 '★ 별표' 줄 개수·목록에 바로 ----------
+// 요청 #3885 바로 반영: 누르면 ★이 화면에 먼저 바뀌고 서버 저장은 뒤에서(quick-act.js). 거절되면 줄마다 원래 별표로 되돌린다.
+function paintStarsNow(g, onOf) {
+  const ids = g.rows.map(r => r.item_id), yes = ids.filter(i => onOf(i)), no = ids.filter(i => !onOf(i));
+  const fold = rs => { let x = rs; if (yes.length) x = applyStars(x, g.source, yes, true); if (no.length) x = applyStars(x, g.source, no, false); return x; };
+  for (const p of state.panes) { const rs = fold(p.rows); if (rs !== p.rows) p.rows = rs; if (p.found) { const f = fold(p.found); if (f !== p.found) p.found = f; } }
+  const pv = state.preview;
+  if (pv && pv.row.source === g.source && ids.includes(pv.row.item_id)) { pv.row = {...pv.row, starred: !!onOf(pv.row.item_id)}; paintStarOne(); }
+  // 폰 나무(그 자리 펼친 파일·'최근' 상자)의 ★도 같은 값으로(S51-22 나무 ⋯ 메뉴에서 별표).
+  for (const m of [state.files, state.children]) for (const [k, rs] of m) { const next = fold(rs); if (next !== rs) m.set(k, next); }
+  if (state.recent) state.recent = fold(state.recent);
+}
+function repaintStars() {
+  paintTree();
+  for (const p of panesOn()) paintList(p);
+  paintBar();
+}
 async function starRows(rows) {
   const list = (rows || []).filter(r => r && SOURCES.includes(r.source));
   if (!list.length) return;
   const on = starWant(list);
+  const jobs = [];
   for (const g of groupBySource(list)) {
-    const ids = g.rows.map(r => r.item_id);
-    const d = await write('star', {source: g.source, ids, on}, on ? '별표 넣는 중' : '별표 빼는 중', {timeoutMs: 30000});
-    if (!d) return;
-    for (const p of state.panes) {
-      const rs = applyStars(p.rows, g.source, ids, on); if (rs !== p.rows) p.rows = rs;
-      if (p.found) { const f = applyStars(p.found, g.source, ids, on); if (f !== p.found) p.found = f; }
-    }
-    if (state.preview && state.preview.row.source === g.source && ids.includes(state.preview.row.item_id)) { state.preview.row = {...state.preview.row, starred: on}; paintStarOne(); }
-    // 폰 나무(그 자리 펼친 파일·'최근' 상자)의 ★도 같은 값으로(S51-22 나무 ⋯ 메뉴에서 별표).
-    for (const m of [state.files, state.children]) for (const [k, rs] of m) { const next = applyStars(rs, g.source, ids, on); if (next !== rs) m.set(k, next); }
-    if (state.recent) state.recent = applyStars(state.recent, g.source, ids, on);
+    const ids = g.rows.map(r => r.item_id), was = new Map(g.rows.map(r => [r.item_id, !!r.starred]));
+    jobs.push(quickAct({key: `files:star:${g.source}:${ids.slice().sort().join(',')}`,
+      apply: () => { paintStarsNow(g, () => on); repaintStars(); },
+      revert: () => { paintStarsNow(g, i => was.get(i)); repaintStars(); },
+      send: () => rt().api(FN, {method: 'POST', body: {action: 'star', source: g.source, ids, on, confirm: true}, singleFlight: false, timeoutMs: 30000})}));
   }
-  paintTree();
-  const work = [];
-  for (const p of panesOn()) { if (p.where?.shelf === 'starred' && !p.query) work.push(loadList(p, {quiet: true})); else paintList(p); }
-  if (!work.length) work.push(loadStars());
-  paintBar();
-  await Promise.all(work);
+  const done = await Promise.all(jobs);
+  if (!done.every(r => r.ok)) return;
   notify(on ? `${list.length}개 별표` : `${list.length}개 별표 뺌`, {record: false});
+  // 별표 모음 칸이 열려 있으면 서버 목록으로 맞춘다(끝난 뒤 한 번).
+  const work = [];
+  for (const p of panesOn()) if (p.where?.shelf === 'starred' && !p.query) work.push(freshRead(() => loadList(p, {quiet: true})));
+  if (!work.length) work.push(freshRead(() => loadStars()));
+  await Promise.all(work);
 }
 
 const hereDest = (p = P()) => paneDest(p);
