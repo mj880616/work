@@ -290,6 +290,16 @@ body.kptu-mobile-keyboard #basketView .basket-approval-footer { position:static;
 #appView #basketView .nb-tools .nb-side-btn { padding:0 8px; font-size:var(--ds-text-meta,12px); }
 #appView #basketView .nb-tools .nb-side-btn[hidden] { display:none; }
 #appView #basketView .nb-tools .nb-side-btn[aria-pressed="true"] { background:var(--ds-select-bg); color:var(--ds-select-ink); }
+/* BOARD-세로막대(요청 #3642 머리줄 B 나안, 승인 시안 docs/design/approved/board-tools-vertical.md): 넣기 단추(상자·글자·도형·선·사진·파일·노트)는
+   판 왼쪽 위에 떠 있는 얇은 세로 막대(.nb-rail), 보기 단추(크기·맞추기·전체 화면)는 오른쪽 위 한 줄(.nb-view). 둘 다 화면 기준 제자리, 카드보다 위.
+   세로 막대 단추는 정사각(--ds-compact-height-sm), 누르는 자리는 막대 바깥 좌우로만 넓힌다(위아래 이웃 단추와 겹치지 않게). */
+#appView #basketView .nb-tools.nb-rail { left:8px; right:auto; top:8px; flex-direction:column; width:calc(var(--ds-compact-height-sm,28px) + 2 * var(--ds-line-width,1px)); height:auto; padding:1px 0; }
+#appView #basketView .nb-rail button { display:inline-flex; align-items:center; justify-content:center; flex:0 0 var(--ds-compact-height-sm,28px); width:var(--ds-compact-height-sm,28px); min-width:0; padding:0; } /* 세로 줄이라 높이는 flex 기준 길이로 */
+#appView #basketView .nb-rail button + button { border-left:0; border-top:var(--ds-line-width,1px) solid var(--kptu-border); }
+#appView #basketView .nb-rail button::after { inset:0 -8px; width:auto; max-height:100%; min-width:0; transform:none; } /* 공용 누르는 높이 44px를 단추 높이로 줄임 */
+#appView #basketView .nb-rail button:first-child::after, #appView #basketView .nb-rail button:last-child::after { left:-8px; right:-8px; }
+#appView #basketView .nb-rail [data-nb-insert-open][aria-expanded="true"] { color:var(--kptu-primary-text); } /* 펼친 줄이 열린 단추 */
+#appView #basketView .nbw.nbw-full.nbw-side-open .nb-rail { left:calc(min(260px, 42vw) + 16px); }
 /* 고른 카드 줄(여러 장 고른 동안만, 판 왼쪽 위 — 도구 줄과 겹치지 않게). */
 .nb-selbar { position:relative; display:inline-flex; align-items:center; height:var(--ds-compact-height,32px); box-sizing:border-box; padding:0 0 0 10px; border:var(--ds-line-width,1px) solid var(--ds-select-line,var(--kptu-border)); border-radius:var(--ds-radius-control,8px); background:var(--kptu-surface); box-shadow:var(--kptu-shadow-float,none); font-size:var(--ds-text-meta,12px); color:var(--kptu-ink); }
 .nb-selbar[hidden] { display:none; }
@@ -328,7 +338,7 @@ html.nb-full-on, html.nb-full-on body { overflow:hidden; overscroll-behavior:non
 #appView #basketView .nbw.nbw-full .nb-scroll { height:100%; min-height:0; border:0; border-radius:0; }
 #appView #basketView .nbw.nbw-full .nbb-side { display:none; }
 #appView #basketView .nbw.nbw-full.nbw-side-open .nbb-side:not([hidden]) { display:block; grid-row:2; grid-column:1; justify-self:start; align-self:stretch; position:relative; z-index:3; margin:48px 0 8px 8px; width:min(260px, 42vw); height:auto; min-height:0; contain:size; box-shadow:var(--kptu-shadow-float,none); }
-#appView #basketView .nbw.nbw-full.nbw-side-open .nb-stack { left:calc(min(260px, 42vw) + 16px); }
+#appView #basketView .nbw.nbw-full.nbw-side-open .nb-stack { left:calc(min(260px, 42vw) + 16px + var(--ds-compact-height-sm,28px) + 8px); }
 /* 전체 화면 안에서 여는 노트 메뉴·작은 창은 보드 위에 뜬다. */
 html.nb-full-on #noteDocMenu { z-index:60; }
 .nb-board { position:absolute; left:0; top:0; width:0; height:0; transform-origin:0 0; }
@@ -412,10 +422,36 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 .nb-measure { position:absolute; left:0; top:0; width:0; height:0; visibility:hidden; pointer-events:none; } /* S71-52: 상자 크기만 잠깐 재는 칸(note-board.js renderTexts) */
 .nb-text { --nb-pad:5px 10px; --nb-paper:var(--kptu-surface); position:absolute; box-sizing:border-box; width:max-content; min-width:36px; max-width:260px; padding:var(--nb-pad); border:var(--ds-line-width,1px) solid var(--kptu-border); border-radius:8px; background:var(--nb-paper); color:var(--kptu-ink); font-size:14px; line-height:1.35; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; cursor:default; }
 .nb-text[style*="width"] { max-width:none; }
+.nb-texts .nb-text[data-empty] { min-width:5em; border-style:dashed; border-color:var(--kptu-muted); } /* BOARD-빈상자: 글 없는 상자·글자(자리 잡기) — 점선 테두리로 자리만, 글 한 줄 높이 */
+.nb-texts .nb-text[data-empty] .nb-tx { min-height:1.35em; }
+.nb-texts .nb-text[data-kind="photo"] { --nb-pad:0; padding:0; overflow:hidden; background:var(--kptu-surface-2,var(--kptu-surface)); } /* BOARD-사진칸: 노트 없는 사진 칸 — 칸 가득 사진(가린 쪽은 잘림), 글 없음 */
+.nb-text[data-kind="photo"] .nb-pcell { position:absolute; inset:0; display:block; pointer-events:none; }
+.nb-text[data-kind="photo"] :is(.nb-pcell-in,.diary-photo) { display:block; width:100%; height:100%; }
+.nb-text[data-kind="photo"] .nb-pcell img { width:100%; height:100%; object-fit:cover; display:block; }
+.nb-text[data-kind="photo"] .nb-tx { position:absolute; inset:0; min-height:0; color:transparent; }
+/* BOARD-사진칸 고르기 창(note-board-photo-pick.js): 최신 사진 격자, 누르면 고름(테두리), [넣기 n] */
+.nb-ppick { width:min(560px, calc(100vw - 16px)); max-height:min(640px, calc(100dvh - 32px)); padding:0; border:var(--ds-line-width,1px) solid var(--kptu-border); border-radius:var(--kptu-radius-md,10px); background:var(--kptu-surface); color:var(--kptu-ink); box-shadow:var(--kptu-shadow-float,none); }
+.nb-ppick[open] { display:flex; flex-direction:column; }
+.nb-ppick-head, .nb-ppick-foot { display:flex; align-items:center; gap:6px; padding:6px 8px; }
+.nb-ppick-title { flex:1 1 auto; font-weight:600; font-size:var(--ds-text-row); }
+.nb-ppick-gap { flex:1 1 auto; }
+.nb-ppick-note { margin:0 8px; color:var(--kptu-muted); font-size:var(--ds-text-meta); }
+.nb-ppick-note:empty { display:none; }
+.nb-ppick-grid { flex:1 1 auto; overflow:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(88px, 1fr)); gap:4px; padding:4px 8px; }
+.nb-ppick-cell { position:relative; aspect-ratio:1; padding:0; border:2px solid transparent; border-radius:6px; overflow:hidden; background:var(--kptu-border); cursor:pointer; }
+.nb-ppick-cell :is(.diary-photo,img) { display:block; width:100%; height:100%; object-fit:cover; }
+.nb-ppick-cell[aria-selected="true"] { border-color:var(--nb-link-on, var(--kptu-ink)); }
+.nb-ppick-cell[aria-selected="true"]::after { content:'✓'; position:absolute; right:4px; top:4px; padding:0 4px; border-radius:6px; background:var(--kptu-surface); color:var(--kptu-ink); font-size:var(--ds-text-meta); }
 /* BOARD-칸한종류: 글자 크기 단계는 크기만(굵기는 [굵게] data-bold로만). 뿌리·옛 붙임쪽지(sticky)·노트 카드도 같은 모양 — 만든 길별 차이 없음. */
 :is(.nb-text,.nb-card)[data-font="1"] { font-size:12px; --nb-pad:3px 8px; }
 :is(.nb-text,.nb-card)[data-font="3"] { font-size:17px; --nb-pad:7px 14px; }
 :is(.nb-text,.nb-card)[data-font="4"] { font-size:21px; --nb-pad:9px 18px; }
+:is(.nb-text,.nb-card)[data-font="5"] { font-size:var(--ds-text-board-5); --nb-pad:11px 22px; }
+:is(.nb-text,.nb-card)[data-font="6"] { font-size:var(--ds-text-board-6); --nb-pad:14px 28px; }
+:is(.nb-text,.nb-card)[data-font="7"] { font-size:var(--ds-text-board-7); --nb-pad:18px 34px; }
+:is(.nb-text,.nb-card)[data-font="8"] { font-size:var(--ds-text-board-8); --nb-pad:24px 44px; }
+.nb-text[data-font="5"] { --nb-far-f:1.4; } .nb-text[data-font="6"] { --nb-far-f:1.8; } .nb-text[data-font="7"] { --nb-far-f:2.4; } .nb-text[data-font="8"] { --nb-far-f:3.2; } /* 멀리 보기 이름표 배수(note-board-view-model.mjs farFontFactor와 같음) */
+.nb-text:not([style*="width"]):is([data-font="5"],[data-font="6"],[data-font="7"],[data-font="8"]) { max-width:18em; } /* 글 길이만큼 늘어나는 상자: 큰 글자도 한 줄에 같은 글자 수(기본 260px ≈ 18em) — 손으로 정한 폭(style width)은 그대로 max-width:none */
 :is(.nb-text,.nb-card)[data-shape="rect"] { border-radius:2px; }
 :is(.nb-text,.nb-card)[data-shape="pill"] { border-radius:999px; --nb-pad:5px 16px; }
 :is(.nb-text,.nb-card)[data-shape="plain"] { border-color:transparent; background:transparent; }
@@ -479,8 +515,8 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 .nb-text.nb-poly[data-tone] .nb-shape-art polygon { fill:var(--nb-paper); }
 .nb-text.nb-poly[data-dash] .nb-shape-art polygon { stroke-dasharray:6 4; }
 .nb-text.nb-poly .nb-tx { position:relative; }
-/* 도구 줄 [도형▾]·[선▾] 펼친 줄: 도구 줄 바로 아래 오른쪽. */
-.nb-insert { position:absolute; right:8px; top:calc(8px + var(--ds-compact-height,32px) + 4px); z-index:3; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:var(--ds-chip-row-gap,4px); max-width:calc(100% - 16px); box-sizing:border-box; padding:4px; border:var(--ds-line-width,1px) solid var(--kptu-border); border-radius:var(--ds-radius-control,8px); background:var(--kptu-surface); box-shadow:var(--ds-note-shadow); }
+/* 세로 막대 [도형]·[선]·[이미지] 펼친 줄: 막대 오른쪽(BOARD-세로막대). */
+.nb-insert { position:absolute; left:calc(8px + var(--ds-compact-height-sm,28px) + 8px); top:8px; z-index:3; display:flex; flex-wrap:wrap; justify-content:flex-start; gap:var(--ds-chip-row-gap,4px); max-width:calc(100% - var(--ds-compact-height-sm,28px) - 24px); box-sizing:border-box; padding:4px; border:var(--ds-line-width,1px) solid var(--kptu-border); border-radius:var(--ds-radius-control,8px); background:var(--kptu-surface); box-shadow:var(--ds-note-shadow); }
 .nb-insert[hidden] { display:none; } /* S69-88: 새 상자는 가로가 넉넉한 한 줄 모양으로 시작 */
 .nb-tx-edit { position:absolute; inset:0; box-sizing:border-box; width:100%; height:100%; margin:0; padding:var(--nb-pad); border:0; border-radius:inherit; background:transparent; color:inherit; font:inherit; line-height:inherit; white-space:pre-wrap; overflow-wrap:break-word; resize:none; overflow:hidden; user-select:text; -webkit-user-select:text; touch-action:auto; outline:2px solid var(--kptu-primary); outline-offset:0; }
 /* S69-88 원인: 노트 화면의 넓은 글 칸 규칙(#basketView textarea — 높이 240px·안쪽 12px·테두리·크기 손잡이)이 위 입력칸 규칙을 이겨서
@@ -537,10 +573,8 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 .nb-bar-main, .nb-bar-row { display:flex; flex-wrap:wrap; align-items:center; gap:2px; }
 .nb-bar-row[hidden] { display:none; }
 #appView #basketView .nb-node-bar .nb-bar-btn { width:auto; padding:0 7px; font-size:var(--ds-text-meta,12px); white-space:nowrap; }
-#appView #basketView .nb-tools .nb-add-text { padding:0 6px; font-size:var(--ds-text-meta,12px); } /* S69-91: 넣기 단추 셋이 더해져 폰 390에서도 한 줄에 들도록 6px */
-@media (max-width:420px) { #appView #basketView .nb-tools .nb-add-text { padding:0 4px; } } /* S70-32 ②: [이미지]까지 한 줄 */
-@media (max-width:420px) { #appView #basketView .nb-tools .nb-add-text { padding:0 2px; } #appView #basketView .nb-tools .nb-pct { min-width:40px; padding:0 2px; } #appView #basketView .nb-tools { right:4px; } } /* BOARD-파일바로: 폰 390·412에서 [파일]까지 한 줄 */
-@media (max-width:400px) { #appView #basketView .nb-tools .nb-add-text { padding:0 1px; } #appView #basketView .nb-tools .nb-pct { min-width:36px; } } /* 폰 390: 글꼴 폭이 넓은 기기에서도 여유 */
+#appView #basketView .nb-rail [data-nb-add-label] { font-size:var(--ds-text-button,13px); } /* 세로 막대 '가'(글자 넣기) */
+@media (max-width:420px) { #appView #basketView .nb-tools.nb-view { right:4px; } }
 /* 선 메뉴(누른 자리 옆 작은 창, 본문 맨 끝에 붙음): [실선|점선] [직선으로] [→|↔|없음] [뒤집기] [글자] [삭제]. 버튼은 공용 칩·글자 버튼. 선 위를 끌면 곡선(S68-38c). */
 .nb-link-menu { position:fixed; z-index:60; display:flex; flex-direction:column; gap:6px; box-sizing:border-box; max-width:calc(100vw - 16px); padding:8px; border:var(--ds-line-width,1px) solid var(--kptu-border); border-radius:var(--kptu-radius-md,10px); background:var(--kptu-surface); color:var(--kptu-ink); box-shadow:var(--kptu-shadow-float,none); }
 .nb-link-menu[hidden] { display:none; }
@@ -568,12 +602,6 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 .nbb-drawer-head b { flex:1 1 auto; min-width:0; font-weight:var(--ds-weight-medium,500); }
 .nbb-drawer .nbb-pick-x { width:28px; height:28px; min-height:0; margin:0; padding:0; border:0; background:transparent; color:var(--kptu-muted); font-size:var(--ds-text-title,18px); line-height:1; }
 .nbb-drawer .nbb-menu { z-index:2; }
-/* T1(폰 420px 이하): 도구줄이 판 폭보다 길어지면 줄 안에서 옆으로 밀리고 오른쪽 끝이 흐려진다(단추는 한 줄 그대로). 누르는 자리 높이는 줄 높이로 줄어든다. */
-@media (max-width:420px) {
-  #appView #basketView .nb-tools { max-width:calc(100% - 8px); overflow-x:auto; overflow-y:hidden; scrollbar-width:none; overscroll-behavior-x:contain; -webkit-mask-image:linear-gradient(to right, currentColor calc(100% - 14px), transparent); mask-image:linear-gradient(to right, currentColor calc(100% - 14px), transparent); }
-  #appView #basketView .nb-tools::-webkit-scrollbar { display:none; }
-  #appView #basketView .nb-tools.nb-tools-end { -webkit-mask-image:none; mask-image:none; }
-}
 /* S71-50 NOTE-보드배경색: 보드 메뉴 안 '배경색' 한 묶음(공용 ui-swatch 칸 그대로 — 위 #basketView button 규칙에서 .nbb-bg 안은 뺐다). */
 #appView #basketView .nbb-bg { display:flex; flex-wrap:wrap; align-items:center; gap:2px 0; padding:4px 8px 6px; max-width:220px; }
 #appView #basketView .nbb-bg-label { width:100%; font-size:var(--ds-text-meta,12px); color:var(--kptu-muted); line-height:1.6; }
@@ -897,15 +925,15 @@ html #appView #basketView .note-source-line .note-source-chip { max-width:100%; 
 .nb[data-nb-far] .nb-text[data-deep] { opacity:.45; }
 .nb[data-nb-far] .nb-text .nb-fold { visibility:hidden; }
 .nb[data-nb-far] .nb-text[data-far-hide]::after { display:none; }
-.nb[data-nb-far] .nb-text[data-far-label]::after { content:attr(data-far-label); position:absolute; left:50%; top:50%; z-index:3; transform:translate(-50%,-50%) scale(var(--nb-far-s,1)); transform-origin:center; white-space:nowrap; padding:1px 6px; border-radius:6px; background:var(--kptu-surface); color:var(--kptu-ink); font-size:var(--ds-text-row); font-weight:600; line-height:1.3; pointer-events:none; box-shadow:0 0 0 1px var(--kptu-border); }
+.nb[data-nb-far] .nb-text[data-far-label]::after { content:attr(data-far-label); position:absolute; left:50%; top:50%; z-index:3; transform:translate(-50%,-50%) scale(calc(var(--nb-far-s,1) * var(--nb-far-f,1))); transform-origin:center; white-space:nowrap; padding:1px 6px; border-radius:6px; background:var(--kptu-surface); color:var(--kptu-ink); font-size:var(--ds-text-row); font-weight:600; line-height:1.3; pointer-events:none; box-shadow:0 0 0 1px var(--kptu-border); }
 /* 이 가지만 보기: 고른 가지 밖은 흐리게(누르기는 그대로 — 전체 보기로 돌아가기는 위 줄). */
 .nb[data-nb-focus] .nb-text:not(.nb-in-focus), .nb[data-nb-focus] .nb-card:not(.nb-in-focus), .nb[data-nb-focus] .nb-branch:not(.nb-in-focus), .nb[data-nb-focus] [data-nb-lines] > g:not(.nb-in-focus) { opacity:.18; }
 .nb-focusbar { position:relative; display:inline-flex; align-items:center; gap:6px; height:var(--ds-compact-height,32px); padding:0 4px 0 10px; box-sizing:border-box; border:var(--ds-line-width,1px) solid var(--kptu-border); border-radius:var(--ds-radius-control,8px); background:var(--kptu-surface); color:var(--kptu-muted); font-size:var(--ds-text-button); box-shadow:var(--kptu-shadow-float,none); }
 .nb-focusbar[hidden] { display:none; }
 #appView #basketView .nb-focusbar .nb-focus-all { width:auto; padding:0 8px; color:var(--kptu-primary-text); font-size:var(--ds-text-button); }
 /* 판 왼쪽 위 떠 있는 줄 한 묶음(.nb-stack): 고른 카드 줄 · 이 가지만 보는 중 줄 · 찾은 주제 목록이 위에서 아래로 차례로 서서 서로·도구 줄을 가리지 않는다.
-   폰(600px 이하)은 도구 줄이 판 폭을 거의 다 쓰므로 묶음 전체가 도구 줄 아래 줄에서 시작한다. 묶음 자체는 손짓을 막지 않고(pointer-events:none) 안의 줄만 받는다. */
-.nb-stack { position:absolute; left:8px; top:8px; z-index:3; display:flex; flex-direction:column; align-items:flex-start; gap:6px; max-width:calc(100% - 16px); max-height:calc(100% - 16px); pointer-events:none; }
+   묶음은 왼쪽 세로 막대(.nb-rail) 오른쪽에서 선다(BOARD-세로막대). 폰(600px 이하)은 오른쪽 위 보기 줄과 겹치지 않게 그 줄 아래에서 시작한다. 묶음 자체는 손짓을 막지 않고(pointer-events:none) 안의 줄만 받는다. */
+.nb-stack { position:absolute; left:calc(8px + var(--ds-compact-height-sm,28px) + 8px); top:8px; z-index:3; display:flex; flex-direction:column; align-items:flex-start; gap:6px; max-width:calc(100% - var(--ds-compact-height-sm,28px) - 24px); max-height:calc(100% - 16px); pointer-events:none; }
 .nb-stack > * { pointer-events:auto; }
 @media (max-width:600px) { .nb-stack { top:48px; max-height:calc(100% - 56px); } }
 /* 찾은 주제 목록(맨 위 '노트에서 찾기'가 보드에서 맞춘 주제): 작은 줄. */

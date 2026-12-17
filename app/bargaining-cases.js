@@ -1,25 +1,28 @@
 // BARGAIN ②(요청 4399번): 조직 상세 '교섭' 칸(기록 바로 아래)과 교섭 건 한 건 창. 설계 docs/design/bargaining-cases.md 4절.
 // 계산은 bargaining-model.mjs 한 곳. 표는 app_bargaining_* (20261214100000) — 주인 + 서버 허용 표 기능 'bargaining'만 읽고 쓴다(서버가 막음).
 // 화면은 기능이 켜진 작업공간에만 칸을 그린다(app_my_features). 조직 상세를 열 때 다른 자료와 함께 읽어 첫 그리기에 한 번에 그린다(늦게 끼워 넣지 않음).
-// 저장은 칸마다 바로: 화면에 먼저 반영하고 서버가 실패하면 되돌린다. 기기 저장 없음. 파일 칸은 다음 PR(③).
+// 저장은 칸마다 바로: 화면에 먼저 반영하고 서버가 실패하면 되돌린다. 기기 저장 없음. 파일 칸(③)은 bargaining-files.js.
 import {myFeaturesOrNull} from './my-features.js';
 import {createAnchoredMenu} from './anchored-menu.js';
 import {askConfirm, notify} from './small-notice.js';
-import {seoulParts} from './meeting-time.js';
+import {seoulParts, seoulDateKey} from './meeting-time.js';
+import {word} from './brand/brand.mjs';
 import {emptyHtml} from './wait-state.js';
 import {chevHtml, moreLabel} from './fold-chevron.mjs';
 import {KINDS, STATUSES, METHODS, RESULTS, MANDATE_KINDS, SCOPES, DATE_FIELDS, SUMMARY_FIELDS, TITLE_LIMIT, COUNTERPART_LIMIT, SUMMARY_LIMIT, SERIAL_LIMIT, RECIPIENT_LIMIT, SCOPE_NOTE_LIMIT,
   statusName, defaultTitle, sortCases, sortRounds, sortMandates, nextRoundNo, approvalRate, turnout, warnings, misorderedDates,
-  basicGist, datesGist, roundsGist, mandatesGist, validGist, fieldProblem, periodProblem, countsProblem, ROUND_LIMIT} from './bargaining-model.mjs';
+  basicGist, datesGist, roundsGist, mandatesGist, validGist, filesGist, expiryOf, expiriesByOrg, fieldProblem, periodProblem, countsProblem, ROUND_LIMIT} from './bargaining-model.mjs';
+import {FILE_SELECT, shapeFiles, filesInnerHtml, bindFileDrops, uploadFiles, pickFromLibrary, unlinkFile} from './bargaining-files.js';
 
 export const BARGAIN_FEATURE = 'bargaining';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const enc = encodeURIComponent;
 const errText = e => (e && e.message) || String(e || '');
 const nowIso = () => new Date().toISOString();
-const CASE_SELECT = 'select=*,app_bargaining_mandates(*),app_bargaining_ratifications(*)';
+const CASE_SELECT = 'select=*,app_bargaining_mandates(*),app_bargaining_ratifications(*),' + FILE_SELECT;
 const shape = row => ({...row, mandates: sortMandates(row.app_bargaining_mandates || row.mandates || []), rounds: sortRounds(row.app_bargaining_ratifications || row.rounds || []),
-  app_bargaining_mandates: undefined, app_bargaining_ratifications: undefined});
+  files: row.app_bargaining_case_files ? shapeFiles(row.app_bargaining_case_files) : (row.files || []),
+  app_bargaining_mandates: undefined, app_bargaining_ratifications: undefined, app_bargaining_case_files: undefined});
 
 // ───────────── 읽기 ─────────────
 // 기능이 꺼졌으면 {enabled:false}(칸 없음). 켰으면 그 조직의 교섭 건(휴지통 제외)과 위임장·인준투표 차수를 함께.
@@ -35,6 +38,21 @@ export async function readBargainCases({rt, workspaceId, orgId}) {
     return {enabled: true, cases: [], error: true};
   }
 }
+
+// ───────────── 단협 만료 표시(④) ─────────────
+// 조직 관리 화면용: {on, map}. 기능이 꺼졌거나 기능 목록을 못 읽으면 {on:false, map:null}(메뉴 줄·꼬리표 없음, 표도 읽지 않음).
+// 켰으면 map = Map(조직 id → {kind, day}) — 읽는 칸은 계산에 쓰는 다섯 칸뿐(체결된 단협·만료일 있는 줄만). 읽기 실패면 map:null(표시 없이 그림).
+export async function readExpiries({rt, workspaceId}) {
+  const features = await myFeaturesOrNull(rt).catch(() => null);
+  if (!Array.isArray(features) || !features.includes(BARGAIN_FEATURE) || !workspaceId) return {on: false, map: null};
+  try {
+    const rows = await rt.api(`/rest/v1/app_bargaining_cases?workspace_id=eq.${enc(workspaceId)}&deleted_at=is.null&kind=eq.collective&status=eq.concluded&valid_to=not.is.null&select=organization_id,kind,status,valid_to,deleted_at&limit=5000`);
+    return {on: true, map: expiriesByOrg(Array.isArray(rows) ? rows : [], seoulDateKey())};
+  } catch (e) { console.warn('bargaining expiry read failed', e); return {on: true, map: null}; }
+}
+const shortMd = d => `${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))}`;
+// 화면 글자(목록 꼬리표·상세 머리 공통): 6개월 안 = '단협 만료 5.31', 지남 = '단협 만료됨'.
+export const expiryText = e => (!e ? '' : e.kind === 'soon' ? word`단협 만료 ${shortMd(e.day)}` : word('단협 만료됨'));
 
 // ───────────── ① 조직 상세 '교섭' 칸 ─────────────
 let sec = null; // {host, orgId, workspaceId, canEdit, rt, state, retry}
@@ -53,7 +71,9 @@ function paintSection() {
   const rows = state.error
     ? '<div class="status error" role="status">교섭 건을 불러오지 못했어요. <button type="button" class="row-act" data-bg-retry>다시</button></div>'
     : list.length ? list.map(c => caseRowHtml(c, canEdit)).join('') : emptyHtml('교섭 건 없음');
-  host.innerHTML = `<div class="wd-head"><div><h3>교섭 <span class="wd-count"${list.length ? '' : ' hidden'}>${list.length}</span></h3></div>`
+  const exp = state.error ? null : expiryOf(list, seoulDateKey());
+  host.innerHTML = `<div class="wd-head"><div><h3>교섭 <span class="wd-count"${list.length ? '' : ' hidden'}>${list.length}</span></h3>`
+    + (exp ? `<span class="bg-expiry${exp.kind === 'expired' ? ' is-expired' : ''}" data-bg-expiry="${exp.kind}">${esc(expiryText(exp))}</span>` : '') + '</div>'
     + `<div class="wd-task-actions">${canEdit ? '<button type="button" class="icon-btn wd-add-plus" data-bg-add aria-label="교섭 건 추가">+</button>' : ''}</div></div>`
     + `<div class="bg-list" data-bg-list>${rows}</div>`;
 }
@@ -171,7 +191,7 @@ export function openCase(id, {fresh = false} = {}) {
   if (!findCase(id)) return;
   installWindow();
   const same = win?.id === id;
-  win = {id, open: same ? win.open : new Set(fresh ? ['basic'] : []), more: same ? win.more : new Set(), msg: {text: '', error: false}};
+  win = {id, open: same ? win.open : new Set(fresh ? ['basic'] : []), more: same ? win.more : new Set(), msg: {text: '', error: false}, busy: same ? win.busy : ''};
   paintWindow();
   setVisible(true);
   fitAllSummaries(); // 창이 보인 뒤에야 글 높이를 잴 수 있다
@@ -216,7 +236,9 @@ function paintWindow() {
     + group('rounds', '인준투표', roundsGist(c.rounds), `<div class="bg-rounds">${rounds || emptyHtml()}${can && c.rounds.length < ROUND_LIMIT ? `<button type="button" class="row-act bg-link-btn" data-bg-round-add>+ ${nextRoundNo(c.rounds)}차 더하기</button>` : ''}</div>`)
     + group('mandates', '위임장', mandatesGist(c.mandates), `<div class="bg-mands">${mands}</div>`)
     + group('valid', '유효기간', validGist(c), `<div class="bg-fields">${lab('시작일', '', 'bg_valid_from')}<input id="bg_valid_from" type="date" data-bg-f="valid_from" value="${val(c.valid_from)}"${dis}>`
-      + `${lab('만료일', '', 'bg_valid_to')}<input id="bg_valid_to" type="date" data-bg-f="valid_to" value="${val(c.valid_to)}"${dis}></div>`);
+      + `${lab('만료일', '', 'bg_valid_to')}<input id="bg_valid_to" type="date" data-bg-f="valid_to" value="${val(c.valid_to)}"${dis}></div>`)
+    + group('files', '파일', filesGist(c.files), filesInnerHtml(c, can, win.busy));
+  bindFileDrops(body, {canDrop: () => !!sec?.canEdit && !!win, onFiles: (kind, files) => { const x = win && findCase(win.id); if (x) void uploadFiles(fileCtx(x), x, kind, files); }});
   if (focusId) document.getElementById(focusId)?.focus({preventScroll: true});
   body.scrollTop = scroll;
   fitAllSummaries();
@@ -225,7 +247,7 @@ function refreshWindow() {
   if (!win) return;
   const c = findCase(win.id), body = document.querySelector('#bgBody');
   if (!c || !body) return;
-  const gist = {basic: basicGist(c), dates: datesGist(c), rounds: roundsGist(c.rounds), mandates: mandatesGist(c.mandates), valid: validGist(c)};
+  const gist = {basic: basicGist(c), dates: datesGist(c), rounds: roundsGist(c.rounds), mandates: mandatesGist(c.mandates), valid: validGist(c), files: filesGist(c.files)};
   body.querySelectorAll('[data-bg-group]').forEach(d => { const g = d.querySelector('.bg-gist'); if (g) g.textContent = gist[d.dataset.bgGroup] ?? ''; });
   const warns = warnings(c, c.mandates), box = body.querySelector('[data-bg-warn]');
   if (warns.length) {
@@ -343,6 +365,10 @@ function onWindowClick(e) {
   const more = t.closest('[data-bg-sum-more]');
   if (more) { const ta = more.parentElement.querySelector('[data-bg-sum]'); if (win.more.has(ta.dataset.bgF)) win.more.delete(ta.dataset.bgF); else win.more.add(ta.dataset.bgF); fitSummary(ta); return; }
   if (!sec?.canEdit) return;
+  const fa = t.closest('[data-bg-file-add]');
+  if (fa) { e.preventDefault(); void openFileAdd(c, fa); return; }
+  const fu = t.closest('[data-bg-file-unlink]');
+  if (fu) { void unlinkFile(fileCtx(c), c, fu.dataset.bgFileUnlink); return; }
   const sb = t.closest('[data-bg-seg]');
   if (sb) { const f = sb.dataset.bgSeg, v = sb.dataset.v; if (c[f] !== v) void saveCase(c, f === 'kind' ? {kind: v} : {[f]: v}); return; }
   const rs = t.closest('[data-bg-rseg]');
@@ -395,6 +421,29 @@ function onWindowChange(e) {
 function onWindowInput(e) {
   const ta = e.target.closest?.('[data-bg-sum]');
   if (ta) fitSummary(ta);
+}
+// ───── 파일 칸(③) ─────
+// 올리는 동안 창이 닫히거나 다른 건·다른 조직으로 바뀌면 화면만 다시 그리지 않는다(서버 일은 끝까지 — 붙인 줄은 다음에 열 때 읽힘).
+function fileCtx(c) {
+  const s = sec;
+  return {rt: s.rt, workspaceId: s.workspaceId, orgId: s.orgId,
+    live: () => sec === s && !!s.state.cases.includes(c),
+    changed: () => { if (sec === s && win?.id === c.id) changed(); else if (sec === s) paintSection(); },
+    setMsg: (text, error = false) => { if (sec === s && win?.id === c.id) setMsg(text, error); else if (text) notify(text, {error}); },
+    busy: kind => { if (win?.id === c.id) { win.busy = kind; win.open.add('files'); paintWindow(); } }};
+}
+let fileInput = null;
+function pickDeviceFiles(c, kind) {
+  fileInput ??= Object.assign(document.createElement('input'), {type: 'file', multiple: true, hidden: true, id: 'bgFileInput'});
+  if (!fileInput.isConnected) document.body.append(fileInput);
+  fileInput.onchange = () => { const files = Array.from(fileInput.files || []); fileInput.value = ''; if (files.length) void uploadFiles(fileCtx(c), c, kind, files); };
+  fileInput.click();
+}
+async function openFileAdd(c, btn) {
+  const kind = btn.dataset.bgFileAdd;
+  let pick;
+  try { pick = await import('./report-library-pick.js'); } catch { pickDeviceFiles(c, kind); return; }
+  pick.openAddMenu(btn, {device: () => pickDeviceFiles(c, kind), library: () => void pickFromLibrary(fileCtx(c), c, kind, btn)});
 }
 // 조직이 바뀌거나 상세가 닫히면 창도 닫는다(다른 조직의 교섭 건이 남지 않게).
 export function resetBargain() { closeCase(); sec = null; }
