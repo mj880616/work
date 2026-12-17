@@ -37,13 +37,17 @@ let viewer = null, pending = null;
 async function commitPending({keepalive = false} = {}) {
   const p = pending; if (!p) return;
   pending = null; clearTimeout(p.timer);
-  if (viewer) viewer.undoShown(false);
+  // STAB122: 지운 크게 보기를 닫은 뒤(닫으면 지금 보냄) 실패가 늦게 오면 그 사이 다른 사진으로 연 크게 보기가 있을 수 있다.
+  // 그 화면은 지운 사진으로 건너뛰지 않고 보던 사진에 머문 채 목록만 새로 읽고, 실패 알림은 사진 화면 알림으로 낸다
+  // (전에는 새 크게 보기가 되돌아온 사진으로 건너뛰어, 다음 [삭제]가 다른 사진을 지웠다).
+  const same = () => !!viewer && viewer.box === p.box;
+  if (same()) viewer.undoShown(false);
   try { await p.commit(p.token, {keepalive}); }
   catch (error) {
     p.restore(p.token);
-    viewer?.reload(p.id);
     const text = p.errorText(error, 'delete');
-    if (viewer) viewer.note(text); else p.onError?.(text);
+    if (same()) { viewer.reload(p.id); viewer.note(text); }
+    else { viewer?.reloadKeep(); p.onError?.(text); }
   }
 }
 function undoPending() {
@@ -576,11 +580,11 @@ export function openPhotoStrip(opts) {
   const step = dir => { resetZoom(); stepTo(dir); };
   const stepTo = dir => goTo(Math.max(0, Math.min(items.length - 1, at + dir)), 'smooth');
   // 목록이 바뀐 뒤(지우기·되돌리기) 다시 짠다. id가 주어지면 그 사진으로 간다.
-  const reload = id => {
+  const reload = (id, keep = null) => {
     if (viewer?.box !== box) return;
     items = list().slice();
     if (!items.length) { closePhotoStrip(); return; }
-    const found = id ? items.findIndex(x => x.kind === 'od' && x.id === id) : -1;
+    const found = keep ? items.findIndex(x => x.kind === keep.kind && x.id === keep.id) : id ? items.findIndex(x => x.kind === 'od' && x.id === id) : -1;
     at = found >= 0 ? found : Math.min(at, items.length - 1);
     resetZoom(); dropHires(); buildSlides(); goTo(at); show();
   };
@@ -607,7 +611,7 @@ export function openPhotoStrip(opts) {
     if (pending) commitPending(); // 앞서 지운 사진은 지금 보낸다(되돌리기는 마지막 한 장만)
     const token = take(item);
     if (!token) return;
-    pending = {token, id:item.id, commit, restore, errorText, onError, timer:setTimeout(() => commitPending(), UNDO_MS)};
+    pending = {token, id:item.id, box, commit, restore, errorText, onError, timer:setTimeout(() => commitPending(), UNDO_MS)};
     reload(null);
     if (viewer) { clearTimeout(noteTimer); noteText(remain ? `휴지통으로 옮겼어요 · ${remain}` : '휴지통으로 옮겼어요'); viewer.undoShown(true); }
   }
@@ -781,7 +785,7 @@ export function openPhotoStrip(opts) {
     else if (event.target.closest('[data-diary-info]')) toggleInfo();
   });
   buildSlides(); host.append(box);
-  viewer = {box, trigger, refresh, reload, dropById, paintBar, wordsChanged, current:() => items[at] || null, note, onClose, dispose:() => { resetZoom(); dropHires(); }, starChanged:false, undoShown:on => { undoBtn.hidden = !on; if (!on && !pending) noteText(''); },
+  viewer = {box, trigger, refresh, reload, reloadKeep:() => reload(null, items[at] || null), dropById, paintBar, wordsChanged, current:() => items[at] || null, note, onClose, dispose:() => { resetZoom(); dropHires(); }, starChanged:false, undoShown:on => { undoBtn.hidden = !on; if (!on && !pending) noteText(''); },
     layer:window.KPTURouter?.layer?.open(layerName, {close:() => { closePhotoStrip({fromBack:true}); return true; }}) || null};
   document.documentElement.classList.add('diary-viewer-open');
   goTo(index); show();

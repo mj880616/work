@@ -274,6 +274,7 @@ class MainActivity : ComponentActivity() {
     private val upListener: (String) -> Unit = { batch ->
         val message = WidgetGuard.get { BackUploadRules.jobMessage(BackUpload.store(applicationContext), batch) }
             ?: WidgetGuard.get { BackDownRules.jobMessage(BackUpload.downStore(applicationContext), batch) }
+            ?: WidgetGuard.get { BackPutRules.jobMessage(BackUpload.putStore(applicationContext), batch) }
         if (message != null) ui.post { if (alive) postUp(message) }
     }
 
@@ -1581,7 +1582,7 @@ class MainActivity : ComponentActivity() {
                 // 3일 지난 묶음·받다 만 묶음을 치우고, 멈춰 있던 묶음은 다시 건다(위젯 로그인이 있을 때만).
                 WidgetGuard.run { store?.sweep(upIntake?.batch) }
                 if (on) WidgetGuard.run { BackUpload.resume(app) }
-                answer(BackUploadRules.stateMessage(on, store, down = WidgetGuard.get { BackUpload.downStore(app) }))
+                answer(BackUploadRules.stateMessage(on, store, down = WidgetGuard.get { BackUpload.downStore(app) }, put = WidgetGuard.get { BackUpload.putStore(app) }))
             }
             is BackUploadRules.Message.Start -> saveWorker.execute {
                 dropIntake()
@@ -1650,6 +1651,18 @@ class MainActivity : ComponentActivity() {
                 if (id != null) WidgetGuard.get { BackDownRules.jobMessage(BackUpload.downStore(app), id) }?.let(::answer)
             }
             is BackUploadRules.Message.DownSeen -> saveWorker.execute { WidgetGuard.run { BackUpload.downStore(app).seen(m.batch) } }
+            // APP-뒤에서올리기 ②(요청 #4226 ②): 이 폰 → 클라우드 올리기 묶음을 적고 같은 Worker에 맡긴다. 파일 접근 허용·위젯 로그인이 없으면 거절(웹이 지금 길로).
+            is BackUploadRules.Message.Put -> saveWorker.execute {
+                val on = BackUpload.signedIn(app)
+                val id = if (!on || !PhoneFiles.granted()) null else WidgetGuard.get {
+                    val store = BackUpload.putStore(app)
+                    store.sweep()
+                    store.create(m.job).also { BackUpload.start(app, it, BackPutRules.KIND) }
+                }
+                answer(BackUploadRules.ackMessage(id != null, "put", if (id != null) "" else if (!on) "off" else if (!PhoneFiles.granted()) "permission" else "failed", id))
+                if (id != null) WidgetGuard.get { BackPutRules.jobMessage(BackUpload.putStore(app), id) }?.let(::answer)
+            }
+            is BackUploadRules.Message.PutSeen -> saveWorker.execute { WidgetGuard.run { BackUpload.putStore(app).seen(m.batch) } }
         }
     }
 

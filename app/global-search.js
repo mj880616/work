@@ -449,10 +449,14 @@ function makeInput(id, cls) {
   const input = el('input', 'gs-input'); input.id = id; input.type = 'search'; input.placeholder = '전체 검색'; input.autocomplete = 'off';
   input.setAttribute('role', 'combobox'); input.setAttribute('aria-autocomplete', 'list'); input.setAttribute('aria-expanded', 'false');
   input.enterKeyHint = 'search'; input.spellcheck = false;
-  wrap.append(icon('search', 'gs-field-icon'), label, input);
-  const entry = {wrap, input};
+  // 요청 4512번(2026-12-16 사용자 '어디서든 범위를 예측할 수 있게, 화면 안 검색이면 범위를 검색창에 분명히'): 화면 찾기 칸에 글자를 치면
+  // 안내글(‘노트에서 찾기’)이 사라져도 칸 오른쪽 끝에 작은 회색 '노트에서'가 남는다(전체 검색 칸에는 없음). 글자는 syncScope가 채운다.
+  const tag = el('span', 'gs-scope-tag'); tag.setAttribute('aria-hidden', 'true');
+  wrap.append(icon('search', 'gs-field-icon'), label, input, tag);
+  const entry = {wrap, input, tag};
   inputs.add(entry);
   input.addEventListener('input', () => {
+    wrap.classList.toggle('gs-has-text', !!input.value);
     if (scoped(input)) { entry.sent = input.value; scope.apply(input.value); return; }
     if (input === sfInput?.input) return;
     setText(input.value); if (input === slotInput?.input && router()?.current !== 'search') openPanel();
@@ -680,7 +684,10 @@ function syncScope(next) {
   const key = scope?.key || null, moved = key !== scopeKeyNow;
   const label = scope ? scope.label : '전체 검색';
   // 맨 위 칸이 아무 찾기도 아닌 화면(홈·전체 검색 밖이면서 화면 찾기 없음)은 칸을 두지 않는다.
+  // 요청 4512번: 메뉴 화면은 자기 찾기가 없어도 screen-find.js가 '<화면 이름>에서 찾기'(화면 안 글자 찾기)를 주므로 칸이 사라지지 않는다 —
+  // 칸이 없는 곳은 메뉴 밖 화면(내 프로필·설정 등)뿐이다.
   if (slotInput) slotInput.wrap.hidden = !scope && !ALL_VIEWS.has(current || 'home');
+  const where = scope ? scopeWhere(scope.label) : '';
   const sfBefore = sfInput?.input.value ?? '';
   for (const entry of [slotInput, sfInput]) {
     if (!entry) continue;
@@ -693,6 +700,8 @@ function syncScope(next) {
     const want = scope ? String(scope.value() ?? '') : entry === sfInput ? '' : state.text;
     if (moved || document.activeElement !== input || (scope && input.value !== want && input.value === entry.sent)) input.value = want;
     entry.sent = scope ? want : '';
+    if (entry.tag) { entry.tag.textContent = where; wrap.style.setProperty('--gs-tag-ch', String([...entry.tag.textContent].length)); }
+    wrap.classList.toggle('gs-has-text', !!input.value);
   }
   if (sfOpen) sfOpen.setAttribute('aria-label', label);
   if (scope && panelOpen) void closePanel();
@@ -701,6 +710,8 @@ function syncScope(next) {
   if (moved || sfSet) shellHead()?.classList.toggle('sf-open', !!scope && !!sfInput?.input.value);
   scopeKeyNow = key;
 }
+// '노트에서 찾기' → '노트에서'(칸 오른쪽 끝 작은 범위 글자). '…에서 찾기' 꼴이 아니면 그대로.
+function scopeWhere(label) { const t = String(label || '').trim(); return /에서 찾기$/.test(t) ? t.replace(/ 찾기$/, '') : t; }
 function scopeKey(e, input) {
   if (e.isComposing) return;
   if (e.key === 'Enter') { e.preventDefault(); scope.apply(input.value, {submit: true}); return; }

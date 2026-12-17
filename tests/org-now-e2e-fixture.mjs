@@ -20,7 +20,7 @@ export function makeState(over={}){
     aiCalls:[],factReads:0,gateFacts:null,gateAi:null,aiReply:{status:200,json:null},...over};
 }
 export const keyOf=(st,parts=PARTS)=>orgNowKey(keyInput({updates:keepUpdates(st.updates,ORG),links:keepLinks(st.links,WS,ORG),promises:[],dispute:null,saved:{now_parts:parts},today:TODAY}));
-export const savedRow=(st,over={})=>({organization_id:ORG,now_text:'합성 가 지부는 조정 신청 뒤 회의를 기다림.\n다음 일정: 10.9 1차 조정 회의',now_parts:PARTS,now_evidence:EVID,now_key:st.saved==='stale'?'v1.stale':keyOf(st),now_at:'2026-10-05T01:00:00Z',now_day:st.now_day,now_count:st.now_count,...over});
+export const savedRow=(st,over={})=>({organization_id:ORG,now_text:'합성 가 지부는 조정 신청 뒤 회의를 기다림.\n다음 일정: 10.9 1차 조정 회의',now_parts:st.parts||PARTS,now_evidence:EVID,now_key:st.saved==='stale'?'v1.stale':keyOf(st,st.parts||PARTS),now_at:'2026-10-05T01:00:00Z',now_day:st.now_day,now_count:st.now_count,...over});
 export const NEW_PARTS={v:1,state:{text:'합성 가 지부는 조정 회의를 마치고 결과를 기다림.',ev:[0]},next:[],promises:[]};
 export const okReply=()=>({ok:true,kind:'org_now',organization_id:ORG,text:NEW_PARTS.state.text,parts:NEW_PARTS,evidence:[{kind:'org_update',id:U1}],key:'v1.new',at:'2026-10-06T01:00:00Z',partial:false});
 
