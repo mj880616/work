@@ -94,7 +94,7 @@ import { deleteAttachment } from './file-trash.js';
 import { pressFile, downloadFile, openInDrive, menuItemsHtml, clickKind } from './file-actions.js';
 import { openPhotoView } from './photo-view.js';
 import { attachmentName } from './attachment-name.mjs';
-import { MENU_WORDS } from './menu-words.mjs'; // MNU3(요청 #3791): 메뉴 항목 글자 한 곳
+import { MENU_WORDS } from './menu-words.mjs'; // MNU3: 메뉴 항목 글자 한 곳
 import { markRenameHost, openRenameEditor, applyRenamedNote } from './file-rename.js'; // ATT-이름고치기 · FILE-이름고치기연필먹통: ✎ 대신 ⋯ 안 [이름 수정]
 import { paintHtmlAttachments } from './html-frame.js';
 import { placeAnchored, followAnchor, clearAnchored, isWide } from './anchored-popup.js';
