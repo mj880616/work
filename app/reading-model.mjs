@@ -20,7 +20,7 @@ const oneLine = (v, max) => (typeof v === 'string' ? [...v.replace(/[\u0000-\u00
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isId = v => typeof v === 'string' && UUID.test(v);
 
-// SAVEDWRITE ①(요청 #4607, 설계 docs/design/saved-write.md, 사용자 결정 12/17 "전부 추천대로"): 내가 직접 쓴 글 = 노트 한 장을 가리키는 줄
+// SAVEDWRITE ①(요청 4607번, 설계 docs/design/saved-write.md, 사용자 결정 12/17 "전부 추천대로"): 내가 직접 쓴 글 = 노트 한 장을 가리키는 줄
 // (DB 20261217130000 — origin 'note', note_id, 주소 없음). 제목·본문은 노트가 원본이라 목록은 노트의 제목·글자를 함께 읽는다(PostgREST 끼워 읽기, 노트 owner RLS 그대로).
 // 줄 모양은 주소 글과 같고 두 번째 자리(사이트)만 '직접 씀'(C①). 원문 받아 오기·원래 페이지·공유 링크는 없다(주소가 없으므로).
 export const NOTE_COLS = 'note_id,note:app_notes(title,raw_text)';
