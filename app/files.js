@@ -4645,7 +4645,7 @@ function paintStarOne() {
   b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', on ? '별표 빼기' : '별표'); b.title = on ? '별표 빼기' : '별표';
 }
 // ---------- 별표(2-④): 고르기 막대·미리보기 ☆. 서버(app_cloud_stars)가 기억, 나무 '★ 별표' 줄 개수·목록에 바로 ----------
-// 요청 #3885 바로 반영: 누르면 ★이 화면에 먼저 바뀌고 서버 저장은 뒤에서(quick-act.js). 거절되면 줄마다 원래 별표로 되돌린다.
+// 요청 3885 바로 반영: 누르면 ★이 화면에 먼저 바뀌고 서버 저장은 뒤에서(quick-act.js). 거절되면 줄마다 원래 별표로 되돌린다.
 function paintStarsNow(g, onOf) {
   const ids = g.rows.map(r => r.item_id), yes = ids.filter(i => onOf(i)), no = ids.filter(i => !onOf(i));
   const fold = rs => { let x = rs; if (yes.length) x = applyStars(x, g.source, yes, true); if (no.length) x = applyStars(x, g.source, no, false); return x; };

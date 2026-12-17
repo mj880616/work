@@ -26,7 +26,7 @@ export const folderLook = {
       map = next; emit(); return true;
     } catch { return false; }
   },
-  // 요청 #3885 바로 반영: 색·순서는 화면 사본에 먼저 넣고 서버 저장은 뒤에서(quick-act.js). 거절되면 사본을 되돌리고 '저장하지 못했어요 [다시 시도]'.
+  // 요청 3885 바로 반영: 색·순서는 화면 사본에 먼저 넣고 서버 저장은 뒤에서(quick-act.js). 거절되면 사본을 되돌리고 '저장하지 못했어요 [다시 시도]'.
   async setColor(rt, source, key, color) {
     const c = ctx(rt);
     if (!c.ws) throw new Error('작업공간을 확인하지 못했어요.');
