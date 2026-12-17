@@ -114,4 +114,8 @@ export async function searchFood(q, rt = window.KPTURuntime) {
 export async function mealText(name, amount, rt = window.KPTURuntime) {
   return await rt.api('/functions/v1/ai-assist', {method: 'POST', body: {kind: 'meal_photo', name, amount}, singleFlight: false, timeoutMs: 40000});
 }
+// MEALPASTE3(요청 4483): 앱이 못 읽은 붙여 넣은 글(4000자까지) → 서버 AI(ai-assist meal_parse)가 음식 줄로. 결과는 칸 채우기에만 쓴다.
+export async function mealParse(text, rt = window.KPTURuntime) {
+  return await rt.api('/functions/v1/ai-assist', {method: 'POST', body: {kind: 'meal_parse', text}, singleFlight: false, timeoutMs: 40000});
+}
 // MEALPASTE(요청 4483): 식사 사진 AI 계산(사진 → 음식 줄)은 걷어 냈다 — 사진은 기록용으로 남기기만 한다(repeat-meal.js runPhotos).

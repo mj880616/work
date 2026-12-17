@@ -73,7 +73,7 @@ for (const width of [412, 1280]) {
     await openEditor(page, U(2), width);
     const tpl = editor(page).locator('[data-np-ed-tpl]');
     await expect(tpl).toBeVisible();
-    await expect(tpl.locator('option')).toHaveText(['틀로 시작', '식물']);
+    await expect(tpl.locator('option')).toHaveText(['틀로 시작', '식물', '옷장']); // X1-2a: 옷장 틀이 함께 있다
     await tpl.selectOption('plant');
     await expect.poll(() => f.rpc.length).toBe(1);
     const def = f.rpc[0].p_def;
