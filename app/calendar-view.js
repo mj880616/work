@@ -5,7 +5,7 @@ import {dayItems,calendarDateKey} from './calendar-day-items.js';
 import {dayKey,ranges} from './home-read-model.js';
 import {viewPrefs} from './view-prefs.js';
 // S70-57 UI-검색창하나로(명진 11/26 "메뉴별 검색창은 그 메뉴에서 찾기로 통일"): 맨 위 칸 '일정에서 찾기'.
-import {registerScreenFind,findFor} from './screen-find.js';
+import {registerScreenFind,findFor,noteBox} from './screen-find.js';
 import {loadEvents} from './global-search-data.js'; // S70-67: 다른 달 일정 찾기 = 전체 검색의 일정 읽기 그대로
 // Owns view choice, list/week ranges and list pagination. The choice is remembered on the server (view-prefs.js, profile view_prefs).
 const desktop=matchMedia('(min-width:761px)');
@@ -72,6 +72,12 @@ function paintOther(first,end){
     row.append(d,t);row.addEventListener('click',()=>showDay(day));box.append(row);
   }
 }
+// 주간 점검 #7(요청 #4386 E): 찾는 말이 있는데 이 보기·다른 날 어디에도 맞는 것이 없으면 빈 달력만 남아 '일정이 없는 달'과 구별이 안 됐다 → 화면 이름 옆 한 줄(screen-find noteBox, 안내 한 곳 원칙).
+const findNote=noteBox('calendar');
+function paintFindNone(next){
+  const none=!!calFind&&!calFind.empty&&!!findText.trim()&&otherAsked&&otherEvents!==null&&!(next.googleEvents||[]).length&&!shownTasks().length&&!document.querySelector('#calendarFindMore .cfm-row');
+  findNote.textContent=none?'맞는 일정 없음':'';
+}
 function render(next){
   if(applyPlace())return;
   next=found(next);options=next;
@@ -90,6 +96,7 @@ function render(next){
   title.setAttribute('aria-label',label);
   title.innerHTML=`<span class="calendar-title-full" aria-hidden="true">${full}</span><span class="calendar-title-compact" aria-hidden="true">${year}<span class="calendar-title-month">${seoulParts(first).month+1}월</span></span>`;
   paintOther(first,view==='month'?new Date(addSeoulDays(seoulDate(seoulParts(first).year,seoulParts(first).month+1),-1).getTime()):end);
+  paintFindNone(next);
   if(view==='month')return window.KPTUCalendarMonthView?.render(next);
   const drawn=view==='week'?renderWeek(next,{start:weekStart,tasks:shownTasks()}):renderList(next,{start,days,tasks:shownTasks(),busy,error,more});
   // STAB-main간헐: 일정이 오기 전에 연 그날 창(주간 '+n'·[이날 하루 보기])은 이 그리기의 같은 줄로 다시 채운다.
