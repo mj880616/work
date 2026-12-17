@@ -54,7 +54,7 @@ export function repeatServer(page, { tracks = [], checks = [], entries = [], hol
   });
   if (ai) await page.route(SB + '/functions/v1/ai-assist', async route => {
     const body = route.request().postDataJSON?.() ?? null;
-    if (body?.kind !== 'meal_photo') return route.fallback();
+    if (body?.kind !== 'meal_photo' && body?.kind !== 'meal_parse') return route.fallback(); // MEALPASTE3: meal_parse(붙여 넣은 글 읽기)도 같은 가짜 AI
     state.aiCalls.push(body);
     const r = await ai(body);
     return route.fulfill({ status: r.status ?? 200, contentType: 'application/json', body: JSON.stringify(r.body) });

@@ -96,3 +96,27 @@ test('사람이 준 값인 칸: 참고 표 코드 없이 숫자가 있는 칸만
   assert.equal(userValues({name: '가', kcal: 0, carb_g: 0, protein_g: 0, fat_g: 0}), false, '숫자가 없으면 추측해서 채움');
   assert.equal(userValues({name: '가', kcal: 540, ref: 'D001'}), false, '참고 표 줄은 이름을 바꾸면 다시 찾음');
 });
+
+// MEALPASTE3(요청 #4483, 12/16): 표가 아닌 '항목: 값' 줄 글도 앱이 읽는다(사용자가 붙여 넣은 원문 그대로).
+test("'항목: 값' 줄 글 — 사용자 원문(이름 줄 + 칼로리·탄·단·지 줄)", () => {
+  const r = parseMealPaste('홍소육덮밥\n칼로리: 960 kcal\n탄수화물: 86 g\n단백질: 43 g\n지방: 48 g');
+  assert.deepEqual(r.rows, [{item: {name: '홍소육덮밥', kcal: 960, carb_g: 86, protein_g: 43, fat_g: 48}, bad: false}]);
+  assert.equal(r.total, null);
+});
+test("'항목: 값' 줄 글 — 여러 음식·목록 기호·범위·합계·설명 글 섞임·음식/양 줄·순서 바뀜", () => {
+  const r = parseMealPaste('아래는 계산 결과입니다:\n- **가상 김밥**\n  - 칼로리: 약 480~520 kcal\n  - 탄수화물: 70g\n  - 단백질: 12g\n  - 지방: 14g\n\n음식: 가상 라면\n양: 1그릇\n지방: 16 g\n열량: 500kcal\n탄수화물: 80g\n단백질: 10g\n\n합계 칼로리: 1000 kcal\n참고: 추정치예요');
+  assert.deepEqual(r.rows.map(x => x.item), [
+    {name: '가상 김밥', kcal: 500, carb_g: 70, protein_g: 12, fat_g: 14},
+    {name: '가상 라면', amount: '1그릇', kcal: 500, carb_g: 80, protein_g: 10, fat_g: 16},
+  ]);
+  assert.deepEqual(r.rows.map(x => x.bad), [false, false]);
+  assert.equal(r.total.kcal, 1000);
+});
+test("'항목: 값' 줄 글 — 숫자 일부가 없으면 그 줄만 bad, 숫자 없는 글·한 줄 음식 이름은 null(AI·찾기로)", () => {
+  const r = parseMealPaste('가상 국\n칼로리: 60 kcal\n단백질: 4 g');
+  assert.equal(r.rows[0].bad, true);
+  assert.equal(r.rows[0].item.kcal, 60);
+  assert.equal(parseMealPaste('점심은 가볍게 먹었어요.\n그리고 커피도 마셨어요.'), null);
+  assert.equal(parseMealPaste('닭가슴살 200g'), null);
+  assert.equal(parseMealPaste(''), null);
+});

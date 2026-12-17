@@ -145,7 +145,9 @@ for(const width of [412,1280]){
     await fixture(page,width,st);
     await openOrg(page);
     await expect(nowBox(page).locator('[data-now-empty]')).toHaveText('기록이 쌓이면 지금 상태를 정리해 보여 줘요.');
-    await expect(nowBox(page).locator('button')).toHaveCount(0);
+    // 만드는 단추는 없다. 머리 끝 ✎(직접 더하기, ORGNOW-수정)만 있다.
+    await expect(nowBox(page).locator('button:not([data-now-edit])')).toHaveCount(0);
+    await expect(nowBox(page).locator('[data-now-edit]')).toHaveCount(1);
     await settleFacts(page,st);
     expect(st.aiCalls).toHaveLength(0);
   });

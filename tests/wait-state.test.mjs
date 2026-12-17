@@ -111,6 +111,8 @@ const BASELINE = {
   'journal-weekly.js': 1,
   // - 한글 편집기(약 20MB)·한글 파일 열기의 단계 안내(파일 받음·편집기 준비 중, hwp-drive-edit 시험): 수십 초 걸리는 일이라 단계 글자를 둔다.
   'hwp-lab.js': 7, 'journal-hwpx.js': 4,
+  // - 식사 칸 [입력] 단추의 진행 글자 '읽는 중…'(repeat-meal.js, MEALPASTE3 사용자 결정 문구): 목록 자리의 기다림이 아니라 누른 단추의 상태 글자.
+  'repeat-meal.js': 1,
 };
 const SKIP = ['hwp-lab/', 'editor-lib/', 'pdf-lib/', 'markdown-lib/', 'legacy/', 'release-notes/'];
 const WAIT_WORDS = /불러오는 중|읽는 중|찾는 중|여는 중|받는 중|확인하는 중|기다리는 중|준비하는 중/g;

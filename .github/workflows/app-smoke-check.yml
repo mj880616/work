@@ -1199,6 +1199,9 @@ jobs:
       - name: 습관 이름 바꾸기·본보기 시험 (요청 #4312)
         run: node --test tests/habit-words.test.mjs
 
+      - name: 그날 습관 한 줄·[노트로] 글 모델 시험 (HAB-보기 요청 #4184)
+        run: node --test tests/repeat-day-model.test.mjs
+
       - name: Check resurface model (READ-밑줄다시보기 요청 4214 — random three a day, same all day, 14-day seen, skip, one per source, small saved shape)
         run: node --test tests/resurface-model.test.mjs tests/ed-grips-model.test.mjs tests/app-gesture-model.test.mjs
 
@@ -1686,7 +1689,7 @@ jobs:
         run: node --test tests/press-motion.test.mjs
 
       - name: Check six button kinds rule and debt ratchet (UI-버튼6가지)
-        run: node --test tests/button-six-kinds.test.mjs
+        run: node --test tests/button-six-kinds.test.mjs tests/anchored-menu-row-shape.test.mjs
 
       - name: Check no pill chips come back (PILL-A, 요청 4390번 묶음 A)
         run: node --test tests/pill-shape.test.mjs
