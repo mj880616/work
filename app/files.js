@@ -1382,7 +1382,8 @@ function pcFolderRowHtml(r, curKey) {
 // S69-62 휴지통 보기: 구글 드라이브·원드라이브 상자 맨 아래 회색 '휴지통' 줄(공용 ftTrashRowHtml). 누르면 그 클라우드 휴지통 창(files-trash.js).
 // PHONE-폴더휴지통: 이 폰 상자 맨 아래 '휴지통 n'(앱 휴지통, 비어 있으면 줄 없음). 누르면 이 폰 휴지통 창(files-trash.js openPhoneTrash).
 const phoneTrashN = () => (state.phoneTrash?.items || []).length;
-const trashRowHtml = source => (SOURCES.includes(source) ? ftTrashRowHtml({attrs: {'data-fx-cloud-trash': source, 'aria-haspopup': 'dialog'}, label: '휴지통'})
+// C15(이슈 3636번, 사용자 결정 2026-12-13): 클라우드 휴지통 줄도 우클릭 [휴지통 비우기] 한 줄(emptyKey 'cloud-trash-gd'·'cloud-trash-od' → 아래 kptu:trash-empty).
+const trashRowHtml = source => (SOURCES.includes(source) ? ftTrashRowHtml({attrs: {'data-fx-cloud-trash': source, 'aria-haspopup': 'dialog'}, label: '휴지통', emptyKey: `cloud-trash-${source}`})
   : source === PH && phoneTrashN() ? ftTrashRowHtml({attrs: {'data-fx-phone-trash': '', 'aria-haspopup': 'dialog'}, label: '휴지통', count: phoneTrashN(), countLabel: `${phoneTrashN()}개`}) : '');
 // 앱 휴지통 목록을 다시 받아 나무를 다시 그린다(폴더 [삭제]·복구·영구 삭제 뒤).
 async function reloadPhoneTrash() {
@@ -1401,6 +1402,14 @@ async function openPhoneTrashSheet(anchor) {
       if (restored.length) await phoneRefresh([...new Set(restored.map(p => phoneParent(p)))]);
     }});
 }
+// 휴지통 줄 우클릭 [휴지통 비우기]: 확인·서버 일은 files-trash.js emptyCloudTrashAll 한 곳(필요할 때만 불러옴).
+document.addEventListener('kptu:trash-empty', async e => {
+  const source = /^cloud-trash-(gd|od)$/.exec(e.detail?.key || '')?.[1];
+  if (!source) return;
+  let mod;
+  try { mod = await import('./files-trash.js'); } catch { notify('휴지통을 열지 못했어요. 다시 해 주세요.', {error: true, record: false}); return; }
+  await mod.emptyCloudTrashAll({source, anchor: e.detail?.anchor || null, errorText: err => errorText(codeOf(err))});
+});
 async function openTrash(source, anchor) {
   let mod;
   try { mod = await import('./files-trash.js'); } catch { notify('휴지통을 열지 못했어요. 다시 해 주세요.', {error: true, record: false}); return; }
