@@ -104,7 +104,7 @@ function headHtml() {
   else if (mine && hasNewDraft(ui.row) && !ui.editing) busy = `<span role="button" tabindex="0" class="wd-now-busy wd-now-err" data-now-busy data-now-new aria-expanded="${ui.showNew}">새 정리 있음</span>`;
   else if (ui.phase === 'failed' && ui.saved && !mine) busy = `<span role="button" tabindex="0" class="wd-now-busy wd-now-err" data-now-busy data-now-why aria-expanded="${ui.showWhy}">다시 정리 못 함</span>`;
   // ✎(테두리 없는 아이콘 단추): 내 작업공간 조직을 고칠 수 있을 때만. 고치는 중에는 자리만 남긴다(머리 높이·폭 그대로).
-  const pen = mayEdit() ? `<button type="button" class="icon-btn wd-now-pen" data-now-edit aria-label="지금 문단 수정" title="수정"${ui.editing ? ' disabled' : ''}><span aria-hidden="true">✎</span></button>` : '';
+  const pen = mayEdit() ? `<button type="button" class="wd-now-pen" data-now-edit aria-label="지금 문단 수정" title="수정"${ui.editing ? ' disabled' : ''}><span aria-hidden="true">✎</span></button>` : '';
   return `<div class="wd-now-head" data-now-head><span class="wd-now-k">지금</span>${made ? `<span class="wd-now-at">${esc(made)}</span>` : ''}${busy}${pen}</div>`;
 }
 

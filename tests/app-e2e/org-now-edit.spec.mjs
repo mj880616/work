@@ -60,6 +60,8 @@ for(const width of [412,1280]){
     const st=makeState();const {errors}=await fixture(page,width,st);
     await openOrg(page);
     const before=await nowBox(page).evaluate(e=>Math.round(e.querySelector('[data-now-head]').getBoundingClientRect().height));
+    // ✎(머리 끝)의 누르는 자리가 창 밖으로 나가 가로 넘침을 만들지 않는다.
+    expect(await page.locator('#wdModal').evaluate(m=>{const c=m.querySelector('.modal-card');return {card:c.scrollWidth-c.clientWidth,page:document.documentElement.scrollWidth-innerWidth}})).toEqual({card:0,page:0});
     await nowBox(page).locator('[data-now-edit]').click();
     const input=nowBox(page).locator('[data-now-input]');
     await expect(input).toBeFocused();
