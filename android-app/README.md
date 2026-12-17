@@ -213,6 +213,13 @@
 - 폰 사본이 없으면(앱을 다시 깔았거나 데이터를 지움) 서버의 같은 모델 판 숫자 묶음을 300줄씩 먼저 받아 온다. 모델 판이 바뀌면 옛 판 숫자 묶음을 지운다.
 - 위젯 세션이 보낼 수 있는 주소·본문은 `PhotoLooksRules.allowed`·`allowedBody`가 고정한다(GET 내 숫자 묶음 쪽 읽기, POST 두 표, DELETE 닮은 사진 다시 적기·옛 판 지우기만). 사진·숫자 묶음·열쇠는 로그에 남기지 않는다.
 
+## 닮은 사진 숫자 묶음을 내 드라이브에도 (0.5.58, DBSIZE125 PR-B 1단계)
+
+설계: [docs/design/photo-looks-drive.md](../docs/design/photo-looks-drive.md)(사용자 결정 12/17 '보이는 앱 폴더'), Edge `photo-looks-drive`(새 함수, verify_jwt=true).
+
+- 폰 사본을 사진 번호 2048개 구간마다 조각으로 나눠 내 드라이브 '사진 뜻 숫자' 폴더에 올린다(바뀐 조각만, 한 번 돌 때 8개까지, 지문 기록 `noBackupFilesDir/photo-looks-drive.txt`). 새 Google 권한 없음.
+- 앱을 다시 깔면 드라이브 조각을 먼저 받고, 없거나 안 되면 DB(`app_photo_looks`)에서 받는다. 이번 판은 DB 넣기도 그대로 한다(DB 비우기는 별도 단계).
+
 ## 폰 사진 크게 보기 원본 그대로 (0.5.37, PHOTO-폰사진선명빨리)
 
 - 예전 크게 보기는 `thumb/<번호>?s=large` = 원본을 열어 1600px로 줄이고 JPEG 88로 다시 압축해 넘겼다(사진마다·열 때마다 새로 만듦). 이제 웹(`app/phone-photos.js`·`app/phone-original-model.mjs`)이 `media/<번호>`로 원본 바이트를 그대로 받아 띄운다.

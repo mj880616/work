@@ -199,6 +199,36 @@ object PhotoLooksRules {
 
         fun vector(id: Long): ByteArray? = at[id]?.let { data.copyOfRange(it * dim, it * dim + dim) }
 
+        /** DBSIZE125: 드라이브 조각 — 번호 구간 b(번호 ÷ SPAN)의 사진만 담은 작은 사본(같은 판·차원, 넣은 순서 그대로). */
+        fun part(b: Long): Store {
+            val s = Store(ver, dim)
+            for (i in 0 until size) if (bucketOf(ids[i]) == b) s.put(ids[i], data.copyOfRange(i * dim, i * dim + dim))
+            return s
+        }
+
+        /** 사진이 있는 조각 번호들. */
+        fun buckets(): Set<Long> {
+            val out = HashSet<Long>()
+            for (i in 0 until size) out += bucketOf(ids[i])
+            return out
+        }
+
+        /** 다른 사본(같은 판·차원)의 사진을 더한다. keep이 있으면 그 사진만. 더한 수. */
+        fun addAll(o: Store, keep: Set<Long>? = null): Int {
+            require(o.ver == ver && o.dim == dim)
+            var n = 0
+            for (i in 0 until o.size) {
+                val id = o.ids[i]
+                if (keep != null && id !in keep) continue
+                put(id, o.data.copyOfRange(i * dim, i * dim + dim))
+                n++
+            }
+            return n
+        }
+
+        /** 모든 사진 번호가 조각 b 구간 안인지(드라이브 조각 검사). */
+        fun allIn(b: Long): Boolean = (0 until size).all { bucketOf(ids[it]) == b }
+
         /** q와 가장 닮은 사진(자기 자신 빼고), 문턱 이상, 점수 높은 순 max장. */
         fun top(q: ByteArray, self: Long, max: Int = MAX_ALIKES, threshold: Float = THRESHOLD): List<Alike> {
             require(q.size == dim)
@@ -389,10 +419,123 @@ object PhotoLooksRules {
         else -> PhotoWordsRules.End.Finished
     }
 
+    // ── DBSIZE125 PR-B 1단계(요청 #3646, 조사 docs/qa/db-size-20261217.md 8절 A, 사용자 결정 12/17 '보이는 앱 폴더'):
+    // 숫자 묶음을 그 사람 본인 구글 드라이브 '사진 뜻 숫자' 폴더에도 둔다(Edge photo-looks-drive, 새 권한 없음).
+    // 조각 = 번호 구간(SPAN개)마다 폰 사본 모양 그대로(Store.encode). 다시 깔면 드라이브에서 먼저 받고, 없거나 안 되면 DB(옛 길)에서 받는다.
+    // 이번 단계는 DB 넣기도 그대로 둔다(DB 지우기는 옮기기가 확인된 뒤 별도 단계). 바뀐 조각만, 한 번에 DRIVE_PER_RUN개까지 올린다.
+
+    /** 조각 하나의 번호 구간 크기: 2048장 × (8 + 768바이트) ≈ 1.6MB — 서버 상한 3MB 안. */
+    const val SPAN = 2048L
+    /** 한 번 돌 때 드라이브에 올리는 조각 수 상한. */
+    const val DRIVE_PER_RUN = 8
+    /** 드라이브에서 받아 오는 조각 수 상한(서버 목록 상한과 같음). */
+    const val DRIVE_MAX_PARTS = 2000
+    const val DRIVE_URL = WidgetRules.SUPABASE + "/functions/v1/photo-looks-drive"
+    const val DRIVE_PUT_URL = "$DRIVE_URL?action=put"
+    private val DRIVE_LIST = Regex("^" + Regex.escape(DRIVE_URL) + "\\?action=list&ver=clip%3A\\d{1,4}$")
+    private val DRIVE_GET = Regex("^" + Regex.escape(DRIVE_URL) + "\\?action=get&ver=clip%3A\\d{1,4}&b=(?:0|[1-9]\\d{0,12})$")
+    private const val BUCKET_MAX = 1L shl 40
+
+    fun bucketOf(id: Long): Long = id / SPAN
+
+    fun driveListUrl(ver: String): String {
+        require(VER.matches(ver))
+        return "$DRIVE_URL?action=list&ver=" + ver.replace(":", "%3A")
+    }
+
+    fun driveGetUrl(ver: String, b: Long): String {
+        require(VER.matches(ver) && b in 0 until BUCKET_MAX)
+        return "$DRIVE_URL?action=get&ver=" + ver.replace(":", "%3A") + "&b=" + b
+    }
+
+    fun isDriveListUrl(url: String) = DRIVE_LIST.matches(url)
+    fun isDriveGetUrl(url: String) = DRIVE_GET.matches(url)
+
+    /** 조각 넣기 몸통: {"ver","b","data"(base64 Store.encode)}. 조각의 사진은 모두 b 구간이어야 한다. */
+    fun drivePutBody(ver: String, b: Long, part: Store): String {
+        require(VER.matches(ver) && part.ver == ver && b in 0 until BUCKET_MAX && part.allIn(b) && part.size <= SPAN)
+        return "{\"ver\":" + ShellRules.jsonString(ver) + ",\"b\":" + b + ",\"data\":" +
+            ShellRules.jsonString(java.util.Base64.getEncoder().encodeToString(part.encode())) + "}"
+    }
+
+    private val PUT_FIELDS = setOf("ver", "b", "data")
+
+    /** 조각 넣기 몸통 검사(위젯 세션이 보내도 되는 것만): 정해진 칸, 판 모양, 조각 번호, 사본 모양, 사진 번호가 그 구간. */
+    fun allowedDrivePutBody(body: String?): Boolean {
+        val o = MiniJson.obj(MiniJson.parse(body ?: return false)) ?: return false
+        if (o.keys != PUT_FIELDS) return false
+        val ver = MiniJson.str(o["ver"]) ?: return false
+        val bd = MiniJson.num(o["b"]) ?: return false
+        if (!VER.matches(ver) || bd < 0 || bd >= BUCKET_MAX.toDouble() || bd != Math.floor(bd)) return false
+        val b = bd.toLong()
+        val bytes = try { java.util.Base64.getDecoder().decode(MiniJson.str(o["data"]) ?: return false) } catch (_: IllegalArgumentException) { return false }
+        val part = Store.decode(bytes) ?: return false
+        return part.ver == ver && part.size <= SPAN && part.allIn(b) && part.encode().contentEquals(bytes)
+    }
+
+    /** 조각 목록 답 {"parts":[{"b","size"}]} → 조각 번호(작은 것부터). 모양이 틀리면 null. */
+    fun readDriveList(body: String?): List<Long>? {
+        val o = MiniJson.obj(MiniJson.parse(body)) ?: return null
+        val list = MiniJson.list(o["parts"]) ?: return null
+        if (list.size > DRIVE_MAX_PARTS) return null
+        val out = ArrayList<Long>(list.size)
+        for (item in list) {
+            val bd = MiniJson.num(MiniJson.obj(item)?.get("b")) ?: return null
+            if (bd < 0 || bd >= BUCKET_MAX.toDouble() || bd != Math.floor(bd)) return null
+            out += bd.toLong()
+        }
+        return out.distinct().sorted()
+    }
+
+    /** 조각 하나 답 {"b","data"} → 사본(같은 판·차원, 사진이 모두 b 구간일 때만)과 받은 바이트의 지문. 틀리면 null. */
+    fun readDrivePart(body: String?, ver: String, dim: Int, b: Long): Pair<Store, String>? {
+        val o = MiniJson.obj(MiniJson.parse(body)) ?: return null
+        if (MiniJson.num(o["b"]) != b.toDouble()) return null
+        val bytes = try { java.util.Base64.getDecoder().decode(MiniJson.str(o["data"]) ?: return null) } catch (_: IllegalArgumentException) { return null }
+        val part = Store.decode(bytes) ?: return null
+        if (part.ver != ver || part.dim != dim || !part.allIn(b) || part.size > SPAN) return null
+        return part to digest(bytes)
+    }
+
+    fun digest(bytes: ByteArray): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { String.format(Locale.ROOT, "%02x", it) }
+
+    /**
+     * 이번에 드라이브에 올릴 조각: 사본의 조각과 이미 올린 조각(sent: 번호 → 지문) 중 내용이 달라진 것.
+     * 사진이 모두 지워진 조각은 빈 조각으로 올린다(드라이브의 옛 숫자가 남아 되살아나지 않게). 새 사진(큰 번호) 조각부터 limit개.
+     */
+    fun drivePlan(store: Store, sent: Map<Long, String>, limit: Int = DRIVE_PER_RUN): List<Pair<Long, Store>> {
+        val out = ArrayList<Pair<Long, Store>>()
+        for (b in (store.buckets() + sent.keys).sortedDescending()) {
+            if (out.size >= limit) break
+            val part = store.part(b)
+            if (sent[b] != digest(part.encode())) out += b to part
+        }
+        return out
+    }
+
+    /** 올린 조각 기록 파일 모양: 첫 줄 판, 다음 줄마다 "조각번호 지문". 판이 다르거나 모양이 틀리면 빈 기록. */
+    fun sentEncode(ver: String, sent: Map<Long, String>): String =
+        ver + "\n" + sent.entries.sortedBy { it.key }.joinToString("") { "${it.key} ${it.value}\n" }
+
+    fun sentDecode(text: String?, ver: String): MutableMap<Long, String> {
+        val out = HashMap<Long, String>()
+        val lines = text?.split("\n") ?: return out
+        if (lines.firstOrNull() != ver) return out
+        for (line in lines.drop(1)) {
+            if (line.isEmpty()) continue
+            val (b, d) = line.split(" ").takeIf { it.size == 2 } ?: return HashMap()
+            val n = b.toLongOrNull() ?: return HashMap()
+            if (n !in 0 until BUCKET_MAX || !Regex("^[0-9a-f]{64}$").matches(d)) return HashMap()
+            out[n] = d
+        }
+        return out
+    }
+
     /** 위젯 세션이 이 기능으로 보내도 되는 요청인지(WidgetRules.allowed가 부름). */
     fun allowed(method: String, url: String): Boolean = when (method) {
-        "GET" -> isReadUrl(url)
-        "POST" -> url == LOOKS_URL || url == ALIKES_URL
+        "GET" -> isReadUrl(url) || isDriveListUrl(url) || isDriveGetUrl(url)
+        "POST" -> url == LOOKS_URL || url == ALIKES_URL || url == DRIVE_PUT_URL
         "DELETE" -> isClearUrl(url) || isPruneUrl(url)
         else -> false
     }
@@ -401,6 +544,8 @@ object PhotoLooksRules {
     fun allowedBody(method: String, url: String, body: String?): Boolean? = when {
         url == LOOKS_URL -> method == "POST" && allowedLooksBody(body)
         url == ALIKES_URL -> method == "POST" && allowedAlikesBody(body)
+        url == DRIVE_PUT_URL -> method == "POST" && allowedDrivePutBody(body)
+        isDriveListUrl(url) || isDriveGetUrl(url) -> method == "GET" && body == null
         isClearUrl(url) || isPruneUrl(url) -> method == "DELETE" && body == null
         isReadUrl(url) -> method == "GET" && body == null
         else -> null
