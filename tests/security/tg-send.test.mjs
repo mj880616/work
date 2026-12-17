@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  createTgSendHandler, sessionKeyOf, seal, unseal, tgErrorName, pickCandidates, personName, TG_SEND_LIMITS,
+  createTgSendHandler, sessionKeyOf, seal, unseal, tgErrorName, tgConnectDiag, tgConnectWhy, tgTryConnect, pickCandidates, personName, TG_SEND_LIMITS,
 } from '../../supabase/functions/tg-send/handler.ts';
 import {
   createHandler, TG_SEND_TOOLS, TG_SEND_RULE, TG_SEND_CONFIRM, TG_SEND_NOTICE, validateArguments, findTool, dbToolName, mapRpcFailure,
@@ -122,6 +122,44 @@ test('세션 암호문: 열쇠 모양(32바이트)만, 용도가 다르거나 �
   assert.equal(await unseal(KEY, 'pending', ct), null);
   assert.equal(await unseal(await sessionKeyOf('cd'.repeat(32)), 'session', ct), null);
   assert.equal(await unseal(KEY, 'session', ct.slice(0, -2) + (ct.endsWith('AA') ? 'BB' : 'AA')), null);
+});
+
+// TGSEND-CONN: GramJS connect()는 오류를 삼키고 connected=false로 돌아온다 — onError 고리로 진짜 오류를 diag에 남기는지.
+function fakeGram({ swallow = [], thrown = null, ok = false } = {}) {
+  const c = { connected: false, destroyed: 0, onError: undefined,
+    async connect() { for (const e of swallow) await c.onError?.(e); if (thrown) throw thrown; c.connected = ok; },
+    async destroy() { c.destroyed += 1; } };
+  return c;
+}
+test('연결 시도: 삼킨 오류(onError)의 종류·짧은 글을 diag에, 없으면 not_connected, 되면 notes 없음', async () => {
+  class InvalidBufferError extends Error {}
+  const notes = [];
+  const a = fakeGram({ swallow: [new InvalidBufferError('Invalid response buffer (too short )')] });
+  assert.equal(await tgTryConnect(a, 'wss', notes), false);
+  assert.equal(a.destroyed, 1);
+  const b = fakeGram();
+  assert.equal(await tgTryConnect(b, 'tcp', notes), false);
+  assert.deepEqual(notes, ['wss=InvalidBufferError:Invalid response buffer (too short )', 'tcp=not_connected']);
+  assert.equal(tgConnectDiag({ errorMessage: 'CONNECT_FAILED', diag: notes.join(';') }), 'wss=InvalidBufferError:Invalid response buffer too short ;tcp=not_connected');
+  const ok = fakeGram({ ok: true }), none = [];
+  assert.equal(await tgTryConnect(ok, 'wss', none), true);
+  assert.deepEqual(none, []);
+  assert.equal(ok.destroyed, 0);
+  // 던진 오류도, 많이 삼킨 오류도 짧게(오류 2개 + 던진 것 1개, 하나 60자까지)
+  const many = fakeGram({ swallow: [new Error('a'.repeat(200)), new Error('b'), new Error('c')], thrown: { errorMessage: 'TIMEOUT' } }), n2 = [];
+  await tgTryConnect(many, 'tcp', n2);
+  const parts = n2[0].slice(4).split(' ');
+  assert.equal(parts.length, 3);
+  assert.ok(parts.every((p) => p.length <= 60));
+  assert.equal(parts[2], 'Object:TIMEOUT');
+  assert.equal(tgConnectWhy('글'), 'string:글');
+});
+test('연결 실패 원인(diag)은 글자만 기록: 숫자(주소·번호)·기호는 버리고 120자까지, 없으면 빈 글', () => {
+  assert.equal(tgConnectDiag({ errorMessage: 'CONNECT_FAILED', diag: 'wss=Error:WebSocket closed 1006;tcp=not_connected' }), 'wss=Error:WebSocket closed ;tcp=not_connected');
+  assert.equal(tgConnectDiag({ errorMessage: 'CONNECT_FAILED', diag: `tcp=Error:connect 149.154.167.51:443 ${SESSION}` }).match(/\d/), null);
+  assert.ok(tgConnectDiag({ diag: 'x'.repeat(500) }).length <= 120);
+  assert.equal(tgConnectDiag({ errorMessage: 'CONNECT_FAILED' }), '');
+  assert.equal(tgConnectDiag(null), '');
 });
 
 test('텔레그램 오류는 이름만(번호·세션 등 다른 글은 버림)', () => {
@@ -378,7 +416,11 @@ test('정적: 판단 부분은 Deno 전역·라이브러리·몸통 기록을 �
   const index = readFileSync(new URL('../../supabase/functions/tg-send/index.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(handler, /Deno\.|npm:|console\.(log|info|warn)\(/);
   assert.equal((handler.match(/console\.error\(/g) || []).length, 1); // 기본 기록: 코드 글자만
-  assert.match(adapter, /from "npm:telegram@2\.26\.21"/);
+  // TGSEND-CONN: 2.26.21은 npm 'browser' 꼬리표의 브라우저 판(TCP 소켓이 빈 껍데기) — Deno에서 연결이 늘 조용히 실패했다.
+  assert.match(adapter, /from "npm:telegram@2\.26\.22"/);
+  assert.doesNotMatch(adapter, /"npm:telegram@(?!2\.26\.22["/])/); // 가져오기 모두 같은 판
+  assert.match(adapter, /tgTryConnect\(/); // 연결 오류는 onError 고리로 모아 diag에
+  assert.doesNotMatch(adapter, /\.connect\(\)/); // 연결 시도는 tgTryConnect 한 곳
   assert.match(adapter, /floodSleepThreshold: 0/);
   assert.match(adapter, /setLogLevel\("none"\)/);
   assert.doesNotMatch(adapter, /console\./);

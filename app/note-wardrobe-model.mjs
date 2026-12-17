@@ -1,0 +1,97 @@
+// X1-2a 옷장 폴더 보기(요청 4185, 설계 docs/design/wardrobe.md 4판 1·2·3·7절, 확정 docs/design/approved/wardrobe.md A① 그림 칸) — 화면 없는 계산 한 곳.
+// 옷 1벌 = '옷장' 폴더(table_view.wardrobe.on) 나무 안 노트 1개. 종류 = 옷장 바로 아래 하위 폴더(상의·하의·겉옷·신발·소품 등, 사람이 만든 이름 그대로).
+// 그림 = 노트 metadata.wardrobe.svg(Claude 연결이 서버 검사 뒤 저장, 앱은 data: 주소 그림 요소로만 그림) → 없으면 첫 사진 첨부 → 없으면 종류·색 아이콘(AI 아님).
+// 칸(브랜드·사이즈·색…)은 노트 속성(NTP) 그대로 — 옷장 틀은 note-props-model.mjs PROP_TEMPLATES 'wardrobe'.
+import {effectiveProps, optionOf} from './note-props-model.mjs';
+
+// 폴더 보기 설정(table_view.wardrobe) — 서버 app_note_folder_set_table_view가 같은 모양만 받는다(migration 20261216223000_wardrobe_body).
+export const isWardrobeFolder = folder => folder?.table_view?.wardrobe?.on === true;
+// 그 폴더 또는 위 폴더 중 옷장으로 켠 가장 가까운 폴더 id(없으면 null). 옷장 안 하위 폴더(종류)를 열어도 옷장 보기다.
+export function wardrobeRootOf(folderId, folders = []) {
+  const byId = new Map((folders || []).map(f => [f.id, f]));
+  for (let id = folderId, guard = 0; id && byId.has(id) && guard < 200; guard++) { const f = byId.get(id); if (isWardrobeFolder(f)) return f.id; id = f.parent_id; }
+  return null;
+}
+// 켜기·끄기 다음 table_view.wardrobe 값. 끌 때는 칸째 지운다(다른 설정 — 지역·목표 — 도 함께: 다시 켜면 처음부터).
+export const wardrobeToggle = folder => (isWardrobeFolder(folder) ? null : {...(folder?.table_view?.wardrobe || {}), on:true});
+
+// 옷장 바로 아래 하위 폴더 = 종류 칩(폴더 정렬 차례). '코디' 폴더는 옷이 아니라 코디 보기(X1-2b) 자리라 뺀다.
+export const OUTFIT_FOLDER = '코디';
+export function kindFolders(rootId, folders = []) {
+  return (folders || []).filter(f => f.parent_id === rootId && f.name !== OUTFIT_FOLDER)
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || String(a.created_at || '').localeCompare(String(b.created_at || '')));
+}
+// 폴더 id → 그 폴더가 속한 종류 폴더 id(옷장 바로 아래 폴더). 옷장 바로 안 노트면 null(종류 없음).
+export function kindOf(folderId, rootId, folders = []) {
+  const byId = new Map((folders || []).map(f => [f.id, f]));
+  let id = folderId, prev = null;
+  for (let guard = 0; id && byId.has(id) && guard < 200; guard++) { if (id === rootId) return prev; prev = id; id = byId.get(id).parent_id; }
+  return null;
+}
+// 옷 목록: 옷장 나무 안 노트(코디 폴더 나무는 뺌), 종류 칩으로 거름. 차례 = 종류 폴더 차례 → 같은 종류 안은 이름(가나다).
+export function wardrobeItems({rootId, folders = [], notes = [], folderOf, kind = null, title = n => n.title || ''}) {
+  const kinds = kindFolders(rootId, folders), order = new Map(kinds.map((f, i) => [f.id, i]));
+  const outfit = (folders || []).find(f => f.parent_id === rootId && f.name === OUTFIT_FOLDER)?.id || null;
+  const items = [];
+  for (const note of notes || []) {
+    const fid = folderOf(note); if (!fid) continue;
+    const k = fid === rootId ? null : kindOf(fid, rootId, folders);
+    if (fid !== rootId && !k) continue; // 옷장 나무 밖
+    if (outfit && k === outfit) continue;
+    if (kind && k !== kind) continue;
+    items.push({note, kind:k});
+  }
+  const rank = k => (k && order.has(k) ? order.get(k) : order.size);
+  return items.sort((a, b) => rank(a.kind) - rank(b.kind) || String(title(a.note)).localeCompare(String(title(b.note)), 'ko'));
+}
+// 종류 칩 줄: [전체 n] + 종류마다 [이름 n](0벌인 종류도 보임 — 자리 고정, 깜박임 없음).
+export function kindChips({rootId, folders = [], notes = [], folderOf}) {
+  const all = wardrobeItems({rootId, folders, notes, folderOf});
+  const count = new Map(); for (const it of all) count.set(it.kind, (count.get(it.kind) || 0) + 1);
+  return [{id:null, name:'전체', count:all.length}, ...kindFolders(rootId, folders).map(f => ({id:f.id, name:f.name, count:count.get(f.id) || 0}))];
+}
+
+// 그림 — Claude 그림(SVG)은 노트 metadata.wardrobe.svg. 앱은 문서에 넣지 않고 data: 주소 그림 요소로만(스크립트가 섞여도 실행되지 않음).
+// 서버 검사(private.app_drawing_svg_ok)와 두 겹이라 여기서는 모양만 본다(<svg 시작·48,000자 이하).
+export function drawingOf(note) {
+  const svg = note?.metadata?.wardrobe?.svg;
+  return typeof svg === 'string' && svg.length <= 48000 && /^\s*<svg[\s>]/.test(svg) ? svg : null;
+}
+export const drawingSrc = svg => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+export const firstPhoto = note => (Array.isArray(note?.attachments) ? note.attachments : []).find(f => f && typeof f.mime_type === 'string' && /^image\//.test(f.mime_type) && f.drive_file_id) || null;
+
+// 아이콘 모양: 종류 폴더 이름으로 고른다(사람이 고친 이름이어도 낱말이 들어 있으면 맞춤). 모르면 옷걸이.
+const SHAPES = [
+  ['outer', /겉옷|아우터|코트|패딩|재킷|자켓/],
+  ['bottom', /하의|바지|치마|스커트/],
+  ['shoes', /신발|구두|운동화|부츠/],
+  ['acc', /소품|모자|가방|목도리|장갑|양말|액세서리/],
+  ['top', /상의|셔츠|니트|티|블라우스/],
+];
+export const shapeOf = kindName => (SHAPES.find(([, re]) => re.test(String(kindName || ''))) || ['hanger'])[0];
+// 아이콘 선 모양(viewBox 0 0 24 24). 색은 CSS가 currentColor로 칠한다.
+export const SHAPE_PATHS = Object.freeze({
+  top:'M8 3l-5 3 2 4 2-1v12h10V9l2 1 2-4-5-3c-.5 1.5-2 2.5-4 2.5S8.5 4.5 8 3z',
+  outer:'M8 3L3 6l1 15h5V8l3 4 3-4v13h5l1-15-5-3-4 5-4-5z',
+  bottom:'M6 3h12l1 18h-5l-2-11-2 11H5L6 3z',
+  shoes:'M3 15c0-3 1-6 3-6l2 3c2 1 5 1 8 2 3 1 5 2 5 4v1H3v-4z',
+  acc:'M7 8a5 5 0 0110 0h2l1 12H4L5 8h2zm2 0h6a3 3 0 00-6 0z',
+  hanger:'M12 4a2 2 0 012 2c0 1-1 1.5-2 2.5L3 15v2h18v-2l-9-6.5',
+});
+
+// '색' 칸 값 → 아이콘 색. 칸 이름이 '색'인 고르기 칸의 항목 이름을 보고 정한다(사람이 더한 색 이름은 기본 색).
+const COLOR_WORDS = [
+  [/흰|화이트|아이보리/, '#f4f2ec'], [/검|블랙/, '#2b2b2b'], [/회색|그레이|차콜/, '#8d8f93'], [/남색|네이비/, '#2d3c5c'],
+  [/하늘/, '#9cc3e4'], [/파랑|파란|블루/, '#3f6fb5'], [/카키|올리브/, '#6f7350'], [/초록|녹색|그린/, '#4f8a5b'],
+  [/베이지|크림/, '#d9c8a6'], [/갈색|브라운|카멜/, '#7a5238'], [/분홍|핑크/, '#e2a5b5'], [/빨강|빨간|레드|와인/, '#a83a32'],
+  [/노랑|노란|옐로/, '#e1c14a'], [/보라|퍼플/, '#6e5596'], [/주황|오렌지/, '#d9853b'],
+];
+export function colorOfItem(note, folderId, folders = []) {
+  const prop = effectiveProps(folderId, folders).find(p => p.name === '색' && (p.type === 'select' || p.type === 'text'));
+  if (!prop) return null;
+  const raw = note?.props?.[prop.id];
+  const name = prop.type === 'select' ? optionOf(prop, raw)?.name : (typeof raw === 'string' ? raw : '');
+  if (!name) return null;
+  const hit = COLOR_WORDS.find(([re]) => re.test(name));
+  return {name, css:hit ? hit[1] : null};
+}

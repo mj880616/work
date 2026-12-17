@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 연결·사진 찾는 말 가상 사이트</title>
+<style>
+/* PHOTOTAG123 가상 사이트(설계 docs/design/photo-tags-muse.md 6절). 앱 토큰(app/theme-tokens.css 올리브 기본값)을 옮겨 적은 시안 전용 사본 — 앱에는 쓰지 않는다.
+   가짜 자료만: 사진은 색 칸, 낱말·숫자·시각은 지어낸 값. 실제 기록·이름·주소 없음. */
+:root{
+  --kptu-bg:#f3f1ea;--kptu-surface:#fffefa;--kptu-surface-subtle:#f7f5ee;
+  --kptu-ink:#2a2a23;--kptu-muted:#6e6c60;--kptu-faint:#8f8c7f;
+  --kptu-border:#e2ddd0;--kptu-border-strong:#cfc8b6;
+  --kptu-primary:#5c6a35;--kptu-primary-ink:#47532a;--kptu-primary-soft:#eef0e1;--kptu-on-primary:#fff;
+  --kptu-danger:#a2412f;
+  --kptu-radius-sm:6px;--kptu-radius-md:8px;--kptu-radius-pill:999px;
+  --ds-compact-height:32px;--ds-compact-height-sm:28px;--ds-text-meta:12px;--ds-text-body:13px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --kptu-bg:#161613;--kptu-surface:#1f1f1b;--kptu-surface-subtle:#292924;--kptu-ink:#ebe9e1;--kptu-muted:#b1aea2;--kptu-faint:#938f84;
+  --kptu-border:#34332d;--kptu-border-strong:#4a4840;--kptu-primary:#b4c385;--kptu-primary-ink:#c2d095;--kptu-primary-soft:#2c3120;--kptu-on-primary:#161613;--kptu-danger:#e08a78;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--kptu-bg);color:var(--kptu-ink);font:var(--ds-text-body)/1.45 system-ui,"Noto Sans KR","Malgun Gothic",sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+.top{position:sticky;top:0;z-index:2;background:var(--kptu-surface);border-bottom:.5px solid var(--kptu-border);display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:6px 8px;min-height:44px}
+.top b{font-weight:500;color:var(--kptu-muted);font-size:var(--ds-text-meta);margin-right:6px;white-space:nowrap}
+.tab{height:var(--ds-compact-height-sm);padding:0 10px;border-radius:var(--kptu-radius-pill);color:var(--kptu-muted);white-space:nowrap}
+.tab[aria-selected=true]{background:var(--kptu-primary-soft);color:var(--kptu-primary-ink)}
+.alt{margin-left:auto;display:flex;gap:4px;align-items:center;font-size:var(--ds-text-meta);color:var(--kptu-faint);white-space:nowrap}
+.alt button{height:24px;padding:0 8px;border-radius:var(--kptu-radius-pill)}
+.alt button[aria-pressed=true]{background:var(--kptu-primary);color:var(--kptu-on-primary)}
+main{max-width:720px;margin:0 auto;padding:8px 12px 80px}
+.pane[hidden]{display:none}
+.h{font-size:var(--ds-text-meta);color:var(--kptu-faint);padding:12px 4px 4px}
+.grp{background:var(--kptu-surface);border:.5px solid var(--kptu-border);border-radius:var(--kptu-radius-md);margin-bottom:10px}
+.row{display:flex;align-items:center;gap:8px;min-height:var(--ds-compact-height);padding:6px 12px;border-top:.5px solid var(--kptu-border)}
+.row:first-child{border-top:0}
+.row .t{flex:1;min-width:0}
+.row .t small{display:block;color:var(--kptu-faint);font-size:var(--ds-text-meta)}
+.row .s{color:var(--kptu-muted);font-size:var(--ds-text-meta);white-space:nowrap}
+.head{cursor:pointer}
+.head .t{font-weight:500}
+.sw{width:34px;height:20px;border-radius:10px;background:var(--kptu-border-strong);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--kptu-surface);transition:left .15s}
+.sw[aria-checked=true]{background:var(--kptu-primary)}
+.sw[aria-checked=true]::after{left:16px}
+.sw:disabled{opacity:.4;cursor:default}
+.danger{color:var(--kptu-danger)}
+.body[hidden]{display:none}
+.out{color:var(--kptu-faint)}
+.toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--kptu-ink);color:var(--kptu-surface);padding:8px 14px;border-radius:var(--kptu-radius-md);font-size:var(--ds-text-meta);opacity:0;transition:opacity .2s;pointer-events:none;max-width:92vw}
+.toast.on{opacity:1}
+.card{background:var(--kptu-surface);border:.5px solid var(--kptu-border);border-radius:var(--kptu-radius-md);padding:16px;max-width:420px;margin:12px auto}
+.card h2{font-size:15px;font-weight:500;margin:0 0 6px}
+.card p{margin:4px 0;color:var(--kptu-muted)}
+.card .warn{color:var(--kptu-danger)}
+.btns{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.btn{height:var(--ds-compact-height);padding:0 14px;border-radius:var(--kptu-radius-sm);color:var(--kptu-muted)}
+.btn.main{background:var(--kptu-primary);color:var(--kptu-on-primary)}
+.pick{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;margin:8px 0}
+.pick button{height:24px;padding:0 8px;border-radius:var(--kptu-radius-pill);color:var(--kptu-muted);font-size:var(--ds-text-meta)}
+.pick button[aria-pressed=true]{background:var(--kptu-primary-soft);color:var(--kptu-primary-ink)}
+.find{display:flex;gap:6px;align-items:center;background:var(--kptu-surface);border:.5px solid var(--kptu-border-strong);border-radius:var(--kptu-radius-pill);height:var(--ds-compact-height);padding:0 12px;margin:8px 0}
+.find input{flex:1;border:0;background:none;font:inherit;color:inherit;outline:none;min-width:0}
+.sum{font-size:var(--ds-text-meta);color:var(--kptu-muted);padding:2px 4px 6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:3px}
+.ph{aspect-ratio:1;border-radius:4px;position:relative;cursor:pointer;display:flex;align-items:flex-end;padding:3px;font-size:10px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.ph i{font-style:normal;position:absolute;top:3px;right:3px;background:rgba(0,0,0,.35);border-radius:3px;padding:0 3px}
+.sheet{position:fixed;left:0;right:0;bottom:0;background:var(--kptu-surface);border-top:.5px solid var(--kptu-border-strong);border-radius:12px 12px 0 0;padding:12px 14px 20px;max-height:60vh;overflow:auto;box-shadow:0 -4px 16px rgba(0,0,0,.12)}
+.sheet[hidden]{display:none}
+.sheet .x{float:right;color:var(--kptu-muted);font-size:16px;width:28px;height:28px}
+.chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.chip{height:var(--ds-compact-height-sm);padding:0 4px 0 10px;border-radius:var(--kptu-radius-pill);background:var(--kptu-surface-subtle);border:.5px solid var(--kptu-border);display:inline-flex;align-items:center;gap:2px;font-size:var(--ds-text-meta);white-space:nowrap}
+.chip.me{background:var(--kptu-primary-soft);border-color:transparent;color:var(--kptu-primary-ink)}
+.chip small{color:var(--kptu-faint);font-size:10px;margin-left:2px}
+.chip button{width:20px;height:20px;color:var(--kptu-faint)}
+.lab{font-size:var(--ds-text-meta);color:var(--kptu-faint);margin-top:10px}
+.memo{font-size:var(--ds-text-meta);color:var(--kptu-faint);padding:10px 4px;max-width:720px}
+</style>
+</head>
+<body>
+<nav class="top" role="tablist" aria-label="보기">
+  <b>가상 사이트</b>
+  <button class="tab" role="tab" aria-selected="true" data-tab="conn">AI 연결</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="consent">동의 화면</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="find">사진 찾기</button>
+  <span class="alt" id="altBox">안
+    <button aria-pressed="true" data-alt="ga">(가) 사진 전용 따로</button>
+    <button aria-pressed="false" data-alt="na">(나) 한 연결에 함께</button>
+  </span>
+</nav>
+<main>
+  <section class="pane" id="pane-conn" role="tabpanel"></section>
+  <section class="pane" id="pane-consent" role="tabpanel" hidden>
+    <div class="pick" id="consentPick">
+      <button aria-pressed="true" data-c="claude">Claude</button>
+      <button aria-pressed="false" data-c="muse">Muse</button>
+      <button aria-pressed="false" data-c="photo">Muse 사진</button>
+      <button aria-pressed="false" data-c="bad">등록 안 된 연결</button>
+    </div>
+    <div class="card" id="consentCard"></div>
+  </section>
+  <section class="pane" id="pane-find" role="tabpanel" hidden>
+    <label class="find"><span aria-hidden="true">⌕</span><input id="q" placeholder="사진에서 찾기" autocomplete="off"></label>
+    <div class="sum" id="findSum"></div>
+    <div class="grid" id="grid"></div>
+  </section>
+  <p class="memo">가짜 자료로 만든 눌러 보는 시안입니다. 저장되지 않습니다. 설계: docs/design/photo-tags-muse.md · 위 '안'은 결정 ①(사진 일을 어느 연결로)을 바꿔 봅니다.</p>
+</main>
+<div class="sheet" id="sheet" hidden role="dialog" aria-label="사진 정보"></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+const $ = s => document.querySelector(s);
+const toast = t => { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 1800); };
+let alt = 'ga';
+const AREAS = [['diary','하루 기록'],['calls','통화'],['recordings','녹음'],['basket','자료실'],['family','가족 방'],['telegram','텔레그램']];
+const mk = (name, kind, outside) => ({name, kind, outside, on: false, write: false, photo: kind === 'photo', open: true,
+  areas: Object.fromEntries(AREAS.map(([k]) => [k, true])), cut: ''});
+let conns = [];
+function reset() {
+  conns = [Object.assign(mk('Claude', 'general', false), {on: true, write: true, open: false, cut: '12월 1일 09:10'}), mk('Muse', 'general', true)];
+  if (alt === 'ga') conns.push(mk('Muse 사진', 'photo', true));
+  else conns[1].photo = true;
+}
+const sw = (on, attrs, label, dis) => `<button class="sw" role="switch" aria-checked="${on}" aria-label="${label}" ${dis ? 'disabled' : ''} ${attrs}></button>`;
+function renderConn() {
+  const box = $('#pane-conn');
+  box.innerHTML = `<div class="h">AI 연결</div>` + conns.map((c, i) => {
+    const sum = c.on ? '켜짐' : '꺼짐';
+    let body = `<div class="row"><span class="t">연결 켜기<small>${c.kind === 'photo' ? '원드라이브 사진에 찾는 말 적기만 해요' : `${c.name}가 내 기록을 읽어요(쓰기는 아래 스위치)`}</small></span>${sw(c.on, `data-i="${i}" data-k="on"`, `${c.name} 연결 켜기`)}</div>`;
+    if (c.kind === 'general') {
+      body += `<div class="row"><span class="t" style="color:var(--kptu-faint);font-size:var(--ds-text-meta)">읽을 영역</span></div>` + AREAS.map(([k, l]) =>
+        `<div class="row"><span class="t">${l}${c.outside ? '<small>Muse 회사로 나가요</small>' : ''}</span>${sw(c.areas[k], `data-i="${i}" data-a="${k}"`, `${c.name}가 ${l} 읽기`, !c.on)}</div>`).join('')
+        + `<div class="row"><span class="t">쓰기 켜기<small>내가 대화에서 시킨 것만 써요 · 삭제는 휴지통으로</small></span>${sw(c.write, `data-i="${i}" data-k="write"`, `${c.name} 쓰기 켜기`, !c.on)}</div>`;
+    }
+    if (c.photo || c.kind === 'photo') {
+      body += c.kind === 'photo' ? '' : `<div class="row"><span class="t">사진 도구<small>원드라이브 사진 주소 받기 · 찾는 말 적기</small></span>${sw(c.photo, `data-i="${i}" data-k="photo"`, `${c.name} 사진 도구`, !c.on)}</div>`;
+      body += `<div class="row"><span class="t">원드라이브 사진 찾는 말</span><span class="s">${c.on ? '2,140 / 20,118장 · 오늘 04:12' : '0 / 20,118장'}</span></div>`;
+    } else if (c.name === 'Claude') {
+      body += `<div class="row"><span class="t">사진 도구<small>Muse가 멈췄을 때 대신 처리</small></span>${sw(false, `data-i="${i}" data-k="photo"`, 'Claude 사진 도구', !c.on)}</div>`;
+    }
+    body += `<div class="row"><span class="t">최근 기록</span><span class="s">${c.on ? '8줄' : '없음'}</span></div>`
+      + `<div class="row"><button class="t danger" style="text-align:left" data-cut="${i}">이 연결 끊기${c.cut ? `<small>마지막으로 끊은 때 ${c.cut}</small>` : ''}</button></div>`;
+    return `<div class="grp"><div class="row head" data-open="${i}"><span class="t">${c.name}</span><span class="s">${sum} ${c.open ? '▴' : '▾'}</span></div><div class="body" ${c.open ? '' : 'hidden'}>${body}</div></div>`;
+  }).join('') + `<div class="grp"><div class="row"><button class="t danger" style="text-align:left" data-cutall>모든 연결 끊기</button></div></div>`
+  + `<p class="memo">${alt === 'ga' ? '(가) 예약으로 사진만 처리하는 Muse 사진 연결은 도구 두 개뿐 — 사진 속 글이 무엇을 시켜도 낱말 적기밖에 못 해요.' : '(나) Muse 연결 하나에 사진 도구도 — 커넥터는 하나지만, 사진 속 글 지시에 쓰기 도구 전부가 열려 있어요.'}</p>`;
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('button,[data-open]'); if (!t) return;
+  if (t.dataset.tab) { document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', b === t)); document.querySelectorAll('.pane').forEach(p => p.hidden = p.id !== 'pane-' + t.dataset.tab); return; }
+  if (t.dataset.alt) { alt = t.dataset.alt; document.querySelectorAll('[data-alt]').forEach(b => b.setAttribute('aria-pressed', b === t)); reset(); renderConn(); renderConsent(); return; }
+  if (t.dataset.open !== undefined) { const c = conns[+t.dataset.open]; c.open = !c.open; renderConn(); return; }
+  if (t.classList.contains('sw')) { const c = conns[+t.dataset.i]; if (t.dataset.k) c[t.dataset.k] = !c[t.dataset.k]; else c.areas[t.dataset.a] = !c.areas[t.dataset.a];
+    toast(`${c.name} · ${t.getAttribute('aria-label').replace(c.name, '').trim()} ${t.getAttribute('aria-checked') === 'true' ? '끔' : '켬'}`); renderConn(); return; }
+  if (t.dataset.cut !== undefined) { const c = conns[+t.dataset.cut]; if (!confirm(`${c.name} 연결만 끊을까요? 다른 AI 연결은 그대로예요.`)) return; c.cut = '방금'; toast(`${c.name} 연결을 끊었어요 · 다른 연결은 그대로`); renderConn(); return; }
+  if (t.dataset.cutall !== undefined) { if (!confirm('지금까지 맺은 AI 연결을 모두 끊을까요?')) return; conns.forEach(c => c.cut = '방금'); toast('모든 AI 연결을 끊었어요'); renderConn(); return; }
+  if (t.dataset.c) { document.querySelectorAll('[data-c]').forEach(b => b.setAttribute('aria-pressed', b === t)); renderConsent(t.dataset.c); return; }
+  if (t.dataset.ok) { toast(t.dataset.ok === '1' ? '허락했어요 (가상)' : '거절했어요 (가상)'); return; }
+  if (t.dataset.ph !== undefined) { openSheet(+t.dataset.ph); return; }
+  if (t.dataset.x !== undefined) { $('#sheet').hidden = true; return; }
+  if (t.dataset.del !== undefined) { const [p, w] = t.dataset.del.split('|'); const ph = PHOTOS[+p]; ph.hidden.push(w); toast('찾는 말을 지웠어요 · 다시 붙지 않아요'); openSheet(+p); renderFind(); return; }
+});
+let consentKind = 'claude';
+function renderConsent(k) {
+  if (k) consentKind = k;
+  if (consentKind === 'photo' && alt === 'na') consentKind = 'muse';
+  document.querySelectorAll('[data-c="photo"]').forEach(b => b.hidden = alt === 'na');
+  const C = {
+    claude: ['Claude', '켜 둔 영역 읽기 · 쓰기 스위치를 켜면 시킨 것 쓰기'],
+    muse: ['Muse', alt === 'na' ? '켜 둔 영역 읽기 · 시킨 것 쓰기 · 원드라이브 사진 찾는 말 적기' : '켜 둔 영역 읽기 · 쓰기 스위치를 켜면 시킨 것 쓰기'],
+    photo: ['Muse 사진', '원드라이브 작은 사진 주소 받기 · 찾는 말 적기'],
+  };
+  const card = $('#consentCard');
+  if (consentKind === 'bad') { card.innerHTML = `<h2>WORK ON+ 연결</h2><p class="warn">등록하지 않은 연결이에요. 허락하지 마세요.</p><div class="btns"><button class="btn" data-ok="0">닫기</button></div>`; return; }
+  const [n, d] = C[consentKind];
+  card.innerHTML = `<h2><b>${n}</b>가 WORK ON+에 연결하려고 해요</h2><p>${d}</p>${consentKind === 'claude' ? '' : '<p>읽은 내용은 Muse 회사로 나가요.</p>'}<p style="font-size:var(--ds-text-meta);color:var(--kptu-faint)">AI 연결에서 언제든 이 연결만 끊을 수 있어요.</p><div class="btns"><button class="btn" data-ok="0">거절</button><button class="btn main" data-ok="1">허락</button></div>`;
+}
+const COLORS = ['#7d8f5a','#5a7d8f','#8f6e5a','#6e5a8f','#8f8a5a','#5a8f75','#8f5a6c','#5a648f'];
+const W = [['바다','모래','여름'],['바다','강아지','공원'],['회의','현수막'],['김밥','도시락'],['벚꽃','봄'],['눈','겨울','산'],['강아지','바다'],['행사','무대'],['커피','카페'],['노을','하늘'],['고양이'],['현수막','집회'],['산','등산'],['케이크','생일'],['비','우산'],['바다','배']];
+const PHOTOS = W.map((w, i) => ({src: i % 3 === 0 ? 'phone' : 'onedrive', words: w, me: i === 2 ? ['우리 사무실'] : [], hidden: [], day: `2026.${(i % 12) + 1}.${(i * 3) % 27 + 1}`, color: COLORS[i % 8]}));
+const SRC = {phone: '폰', onedrive: '원드라이브'};
+function renderFind() {
+  const q = $('#q').value.trim();
+  const hit = PHOTOS.map((p, i) => [p, i]).filter(([p]) => !q || [...p.words.filter(w => !p.hidden.includes(w)), ...p.me].some(w => w.startsWith(q) || w.includes(q)));
+  $('#findSum').textContent = q ? `찾은 사진 ${hit.length}장 · 폰 ${hit.filter(([p]) => p.src === 'phone').length} · 원드라이브 ${hit.filter(([p]) => p.src === 'onedrive').length}` : '낱말을 쳐 보세요 (예: 바다, 강아지, 현수막)';
+  $('#grid').innerHTML = hit.map(([p, i]) => `<button class="ph" style="background:${p.color}" data-ph="${i}" aria-label="가짜 사진 ${i + 1}"><i>${SRC[p.src]}</i>${p.day}</button>`).join('');
+}
+function openSheet(i) {
+  const p = PHOTOS[i], sh = $('#sheet');
+  const by = p.src === 'phone' ? '폰' : 'Muse';
+  sh.innerHTML = `<button class="x" data-x aria-label="닫기">✕</button><div>가짜 사진 ${i + 1} · ${SRC[p.src]} · ${p.day}</div>
+    <div class="lab">찾는 말</div><div class="chips">${p.me.map(w => `<span class="chip me">${w}</span>`).join('')}${p.words.filter(w => !p.hidden.includes(w)).map(w => `<span class="chip">${w}<small>자동</small><button data-del="${i}|${w}" aria-label="${w} 지우기">×</button></span>`).join('')}</div>
+    <p class="memo" style="padding:8px 0 0">자동 말은 ${by}가 붙였어요(칩 모양은 같음 — 결정 ⑥). ×로 지우면 다시 붙지 않아요.</p>`;
+  sh.hidden = false;
+}
+$('#q').addEventListener('input', renderFind);
+reset(); renderConn(); renderConsent(); renderFind();
+</script>
+</body>
+</html>

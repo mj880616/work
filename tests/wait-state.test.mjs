@@ -111,6 +111,8 @@ const BASELINE = {
   'journal-weekly.js': 1,
   // - 한글 편집기(약 20MB)·한글 파일 열기의 단계 안내(파일 받음·편집기 준비 중, hwp-drive-edit 시험): 수십 초 걸리는 일이라 단계 글자를 둔다.
   'hwp-lab.js': 7, 'journal-hwpx.js': 4,
+  // - 식사 칸 [입력] 단추의 진행 글자 '읽는 중…'(repeat-meal.js, MEALPASTE3 사용자 결정 문구): 목록 자리의 기다림이 아니라 누른 단추의 상태 글자.
+  'repeat-meal.js': 1,
 };
 const SKIP = ['hwp-lab/', 'editor-lib/', 'pdf-lib/', 'markdown-lib/', 'legacy/', 'release-notes/'];
 const WAIT_WORDS = /불러오는 중|읽는 중|찾는 중|여는 중|받는 중|확인하는 중|기다리는 중|준비하는 중/g;
@@ -270,7 +272,9 @@ test('전수 도구: 로딩 확인 없이 빈 결과 글을 그리는 곳은 기
     // BARGAIN ②: 교섭 건 한 건 창의 위임장 종류 '없음' — 창은 조직 상세가 교섭 건을 다 읽은 뒤에만 열린다(읽는 중·실패는 '교섭' 칸이 먼저 처리).
     'bargaining-cases.js': 1,
     // HABITAPPLY: 습관 카드 '아직 기록 없음' — 카드는 home-repeat.js가 습관 목록·기록을 다 읽은 뒤(status ok)에만 그린다(읽는 중은 카드 없음, 실패는 실패 줄).
-    'habit-view.mjs': 1};
+    'habit-view.mjs': 1,
+    // X1-2a: 옷장 그림 칸 '옷 없음' — 노트 화면이 노트·폴더를 다 읽은 뒤 옷장 폴더를 열었을 때만 그린다(읽는 중은 노트 화면 대기 줄이 먼저).
+    'note-wardrobe.js': 1};
   const over = [];
   for (const r of audit()) if (r.suspects.length > (REVIEWED[r.file] || 0)) over.push(`${r.file}: 로딩 확인 없는 빈 결과 글 ${r.suspects.length}곳(줄 ${r.suspects.join(', ')}) — 불러오는 동안 '없음'이 뜨지 않는지 확인하세요.`);
   assert.deepEqual(over, []);
