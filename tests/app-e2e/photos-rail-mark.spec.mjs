@@ -107,7 +107,9 @@ for (const [width, touch] of [[390, true], [1280, false]]) {
       let y0 = -1; await expect.poll(async () => { const y = await page.evaluate(() => Math.round(scrollY)); const same = y === y0; y0 = y; return same; }, { intervals: [250], timeout: 8000 }).toBe(true);
       await page.clock.runFor(1); await page.clock.runFor(900);
       await expect(mark).toBeVisible(); await expect(chip).toBeVisible();
-      await page.clock.runFor(1100);
+      // 넘김이 막 끝난 직후 늦게 도착하는 스크롤 이벤트가 1초 예약을 다시 걸 수 있어, 100ms씩 흘리며 사라질 때까지 본다(흘린 시계 합계 2초 안).
+      let flowed = 900;
+      while (await mark.isVisible() && flowed < 2000) { await page.clock.runFor(100); flowed += 100; }
       await expect(mark).toBeHidden();
       // 이름표 글자 = 맨 위 줄 아래 처음 보이는 날의 연월(머리 줄이 스크롤로 올라가 있으면 화면 맨 위 기준). 넘김이 끝난 뒤(숨은 뒤)에 본다 —
       // 넘기는 도중에는 이름표 글자가 아직 따라오는 중일 수 있다. 숨겨도 글자는 마지막 값으로 남는다.
@@ -118,8 +120,17 @@ for (const [width, touch] of [[390, true], [1280, false]]) {
         const [y, mo] = d.dataset.photosDay.split('-'); return `${y}년 ${Number(mo)}월`;
       });
       expect(await chip.evaluate(el => el.textContent)).toBe(want);
-      await page.clock.resume();
-      await expect(chip).toBeHidden();
+    });
+    test('막대 끄는 동안: 가만히 있어도(1.5초) 줄·이름표가 그대로, 놓으면 1초쯤 뒤 사라짐', async ({ page }) => {
+      await fixture(page, { width, years: 10 });
+      await openPhotos(page, width);
+      const rail = railOf(page), mark = rail.locator('[data-photos-rail-mark]'), chip = rail.locator('[data-photos-rail-bubble]');
+      await expect(root(page).locator('[data-photos-day]').first()).toBeVisible();
+      await expect(mark).toBeHidden({ timeout: 4000 });
+      await page.mouse.move(width / 2, 500);
+      await page.mouse.wheel(0, 500);
+      await expect(mark).toBeVisible();
+      await expect(mark).toBeHidden({ timeout: 4000 });
       // 막대를 끄는 동안: 가만히 있어도(1.5초) 줄·이름표가 그대로, 놓으면 1초쯤 뒤 사라짐.
       await page.mouse.wheel(0, 1);
       await expect(rail).toHaveClass(/is-awake/);
