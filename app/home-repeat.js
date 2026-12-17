@@ -31,6 +31,8 @@ import {placeAnchored, clearAnchored} from './anchored-popup.js';
 import {bindLineHold} from './event-open.js';
 import {notify, askConfirm} from './small-notice.js';
 import {failHtml} from './wait-state.js';
+import {noteDraft} from './repeat-day-model.mjs'; // HAB-보기 C①(요청 4184): 그날 기록 → 새 노트 글
+import {createAnchoredMenu} from './anchored-menu.js';
 import {habitData, cardHtml, cardsHtml, listHeadHtml, detailHtml, drinkLevelOf, nextDrinkLevel, DRINK_LEVELS, editDraft, editHtml, editValue} from './habit-view.mjs'; // HABITAPPLY: 확정 시안 그대로의 카드·세부 글
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
@@ -368,13 +370,51 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
   host.addEventListener('paste', fieldPaste);
   bindLineHold(host, {selector: '[data-repeat-chip]', onHold: chip => openSheet({trigger: host.querySelector('[data-repeat-open]') || chip, focus: chip.dataset.repeatChip})});
 
+  // ---- HAB-보기 C① [노트로](요청 4184, 고른 안 docs/design/approved/repeat-carry.md): 그날 기록 하나 → 새 노트 한 장 ----
+  // 글은 repeat-day-model.mjs noteDraft 한 곳(제목 '걷기 12.12', 노트 날짜 = 그날, 연결 없음). 습관 기록 원본은 그대로 둔다.
+  // 길: 날짜 고르기 칸 머리 [노트로] + 시트 달력 날짜 칸 꾹 누르기·우클릭·Shift+F10 = 같은 메뉴 [노트로](RC1-01).
+  const dayEntriesOf = (id, day) => S.entries.filter(e => e && !e.deleted_at && e.track_id === id && e.day === day);
+  const draftOf = (t, day) => noteDraft(t, day, checkOf(t.id, day), dayEntriesOf(t.id, day));
+  let noting = false, cellMenu = null;
+  async function toNote(id, day) {
+    const t = S.tracks.find(x => x.id === id), draft = t && draftOf(t, day);
+    if (!draft || noting) return;
+    noting = true;
+    try {
+      const {createNoteDoc} = await import('./basket-data.js');
+      const row = await createNoteDoc({title: draft.title, raw_text: draft.text, day}, rt);
+      notify(`노트 '${draft.title}'를 만들었어요.`, {actions: row?.id ? [{label: '열기', run: ({close}) => { close(); void openNote(row.id); }}] : []});
+    } catch {
+      notify('노트를 만들지 못했어요.', {error: true});
+    } finally { noting = false; }
+  }
+  async function openNote(id) {
+    const {requestNoteDocOpen} = await import('./basket-note-tasks.js');
+    requestNoteDocOpen(id, rt);
+    sheet?.close?.();
+    await window.KPTURouter?.openFrom?.('basket');
+  }
+  const CELL_SEL = '[data-repeat-track][data-repeat-day],[data-repeat-track][data-hv-paint],[data-repeat-track][data-hv-drink]';
+  const cellDay = cell => cell.dataset.repeatDay || cell.dataset.hvPaint || cell.dataset.hvDrink || '';
+  function openCellMenu(cell, x, y) {
+    const t = S.tracks.find(v => v.id === cell.dataset.repeatTrack), day = cellDay(cell);
+    if (!t || !draftOf(t, day)) return;
+    cellMenu ||= createAnchoredMenu({id: 'hrpCellMenu', className: 'basket-link-menu hrp-cell-menu', label: '그날 기록', historyKey: 'kptuRepeatCellMenu',
+      parent: trigger => trigger?.closest?.('#repeatPanel,.hrp-bsheet') || document.body,
+      key: trigger => `${trigger.dataset.repeatTrack}|${cellDay(trigger)}`,
+      render: () => '<button type="button" class="row-act" data-repeat-menu-note>노트로</button>',
+      onAction: (button, active) => { if (button.matches('[data-repeat-menu-note]')) void toNote(active.trigger.dataset.repeatTrack, cellDay(active.trigger)); }});
+    cellMenu.open(cell, Number.isFinite(x) ? {at: {x, y}} : {});
+  }
+
   // ---- 시트 ----
   const dayLabel = d => `${+d.slice(5, 7)}월 ${+d.slice(8)}일`;
   // 날짜 고르기 칸: 고른 날짜 + [오늘로] + 그 날짜의 기록 칸(홈 칸과 같은 부품). 칸이 없는 단순 체크는 여기 오지 않는다(날짜 = 했음 토글).
   function pickHtml(t) {
     const p = sheet?.pick; if (!p || p.id !== t.id) return '';
     const isToday = p.day === today();
-    const head = `<div class="hrp-pick-head"><b class="hrp-pick-day" data-repeat-pick-day>${esc(dayLabel(p.day))}${isToday ? ' (오늘)' : ''}</b>${isToday ? '' : '<button type="button" class="row-act" data-repeat-pick-today>오늘로</button>'}</div>`;
+    const note = draftOf(t, p.day) ? '<button type="button" class="row-act" data-repeat-pick-note>노트로</button>' : ''; // HAB-보기 C①: 그날 기록이 있을 때만
+    const head = `<div class="hrp-pick-head"><b class="hrp-pick-day" data-repeat-pick-day>${esc(dayLabel(p.day))}${isToday ? ' (오늘)' : ''}</b>${isToday ? '' : '<button type="button" class="row-act" data-repeat-pick-today>오늘로</button>'}${note}</div>`;
     let body;
     if (MD_SHAPES.has(t.shape) || EXERCISE_SHAPES.has(t.shape)) body = fieldHtml(t, p.day, p.day);
     else if (!checkOf(t.id, p.day)) body = `<div class="hrp-field" data-repeat-field="${esc(t.id)}" data-pick-day="${esc(p.day)}"><button type="button" class="row-act" data-repeat-pick-do>${esc(dayLabel(p.day))} 했음으로 하기</button></div>`;
@@ -506,6 +546,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     sheet.panel.addEventListener('compositionend', fieldInput);
     sheet.panel.addEventListener('beforeinput', fieldBeforeInput);
     sheet.panel.addEventListener('submit', e => { e.preventDefault(); void saveForm(); });
+    bindLineHold(sheet.panel, {selector: CELL_SEL, onHold: (cell, x, y) => openCellMenu(cell, x, y)}); // HAB-보기 C①: 날짜 칸 꾹 누르기·우클릭·Shift+F10
     // 휴지통 접힘 상태는 화면 메모리만(기기 저장 없음). 펼칠 때 목록을 다시 읽는다.
     sheet.panel.addEventListener('toggle', e => { if (!sheet || !e.target.matches?.('[data-repeat-trash]')) return; if (sheet.trashOpen === e.target.open) return; sheet.trashOpen = e.target.open; paintTrash(); if (sheet.trashOpen) void reloadTrash(); }, true);
     void attachTrash(sheet);
@@ -525,6 +566,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     const p = sheet?.pick, t = p && S.tracks.find(x => x.id === p.id); if (!t) return false;
     if (b.matches('[data-repeat-pick-today]')) { void ex.flushAll(); void md.flushAll(); sheet.pick = {id: t.id, day: today()}; paintSheet(); return true; }
     if (b.matches('[data-repeat-pick-do],[data-repeat-pick-undo]')) { void toggle(t.id, p.day, {from: 'sheet'}); return true; }
+    if (b.matches('[data-repeat-pick-note]')) { void toNote(t.id, p.day); return true; }
     if (b.closest('[data-repeat-field]') && fieldClick(b)) return true;
     return false;
   }
