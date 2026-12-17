@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>옷장 — 눌러 보는 가상 사이트 (요청 #4185)</title>
+<meta name="claude:search" content="옷장 기능을 미리 눌러 보는 가짜 앱 화면. 옷 그림 목록, 입은 모양으로 겹쳐 보는 코디 판, 날씨에 맞춘 오늘 코디, 몸무게·체성분 평가 줄을 폰과 PC 크기로 써 본다. 가짜 옷과 가짜 숫자만 들어 있다.">
+<style>
+/* 앱 공용 토큰 값 복사(app/theme-tokens.css 기본 '먹' 테마·--ds-*). 가짜 자료만 쓴다. 앱 파일을 부르지 않는다. */
+:root{
+ --kptu-bg:#f3f1ea;--kptu-surface:#fffefa;--kptu-surface-subtle:#f7f5ee;--kptu-ink:#2a2a23;--kptu-muted:#6e6c60;--kptu-faint:#8f8c7f;
+ --kptu-border:#e2ddd0;--kptu-border-strong:#cfc8b6;--kptu-primary:#22262b;--kptu-primary-soft:#e7e5df;--kptu-on-primary:#f3f1ea;
+ --kptu-danger:#b42318;--kptu-danger-soft:#fdecea;
+ --ds-text-head:15px;--ds-text-title:18px;--ds-text-row:13px;--ds-text-meta:12px;--ds-text-button:13px;--ds-text-read:15px;--ds-tab-text:11px;
+ --ds-compact-height:32px;--ds-compact-height-sm:28px;--ds-bar-touch:36px;--ds-menu-row-height:28px;--ds-radius-box:12px;--ds-radius-control:8px;
+ --ds-chip-row-height:26px;--ds-line-width:.5px;--ds-weight-medium:500;--ds-weight-strong:600;
+ --good-ink:#2f6b3d;--good-soft:#e4f0e5;--bad-ink:#9a3b2e;--bad-soft:#f8e6e1;--warn-ink:#7a5a12;--warn-soft:#f5ecd2;
+ --t1-soft:#e5eefa;--t1-ink:#1d5291;--t2-soft:#e3f1e6;--t2-ink:#2a6537;--t3-soft:#f7e2cc;--t3-ink:#7a3d06;--t4-soft:#ece6f5;--t4-ink:#4d3a7a;
+ --t5-soft:#f5e1e6;--t5-ink:#7a2e43;--t6-soft:#f6edc3;--t6-ink:#6b5a10;--t7-soft:#e6e8ec;--t7-ink:#3d4752;
+}
+@media (max-width:760px){:root{--ds-menu-row-height:44px}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;height:100dvh;background:#dcd9cf;font-family:system-ui,"Noto Sans KR",sans-serif;font-size:var(--ds-text-row);color:var(--kptu-ink);overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--kptu-primary);outline-offset:1px}
+input,select,textarea{font:inherit;font-size:16px;color:inherit}
+.var{flex:none;width:412px;max-width:100%;margin:0 auto;padding:6px 8px;font-size:11.5px;color:var(--kptu-muted);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+body.pc .var{width:1240px}
+.var b{color:var(--kptu-ink);font-weight:var(--ds-weight-strong)}
+.var .seg{display:inline-flex;border:var(--ds-line-width) solid var(--kptu-border-strong);border-radius:6px;overflow:hidden;background:var(--kptu-surface)}
+.var .seg button{font-size:11.5px;padding:2px 7px;color:var(--kptu-muted)}
+.var .seg button.on{background:var(--kptu-primary);color:var(--kptu-on-primary)}
+.var .rs{margin-left:auto;text-decoration:underline;color:var(--kptu-ink)}
+.app{position:relative;width:412px;max-width:100%;flex:1;min-height:0;max-height:820px;margin:0 auto 8px;background:var(--kptu-bg);display:flex;flex-direction:column;overflow:hidden;border-radius:14px;box-shadow:0 1px 5px #0003}
+body.pc .app{width:1240px;max-height:800px;flex-direction:row}
+@media(max-width:430px){.app{border-radius:0;max-height:none;margin-bottom:0}}
+.rail{display:none}
+body.pc .rail{display:flex;flex-direction:column;width:168px;flex:none;background:var(--kptu-surface);border-right:var(--ds-line-width) solid var(--kptu-border);padding:10px 6px;gap:2px}
+.rail .brand{font-weight:var(--ds-weight-strong);padding:4px 8px 10px}
+.rail button{text-align:left;padding:0 10px;height:var(--ds-compact-height);border-radius:var(--ds-radius-control);color:var(--kptu-muted)}
+.rail button.on{background:var(--kptu-primary-soft);color:var(--kptu-ink);font-weight:var(--ds-weight-medium)}
+.main{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
+.top{flex:none;display:flex;align-items:center;gap:6px;height:44px;padding:0 8px 0 10px;background:var(--kptu-surface);border-bottom:var(--ds-line-width) solid var(--kptu-border)}
+.top .t{font-size:var(--ds-text-head);font-weight:var(--ds-weight-medium);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .sub{font-size:var(--ds-text-meta);color:var(--kptu-muted);white-space:nowrap}
+.top .back{font-size:20px;color:var(--kptu-muted);width:28px;height:var(--ds-bar-touch)}
+.top .r{margin-left:auto;display:flex;gap:2px;align-items:center}
+.ib{min-width:var(--ds-bar-touch);height:var(--ds-bar-touch);border-radius:var(--ds-radius-control);color:var(--kptu-muted);font-size:16px;display:inline-flex;align-items:center;justify-content:center}
+.ib:hover{background:var(--kptu-primary-soft)}
+.body{flex:1;overflow:auto;padding:8px 10px 66px;overscroll-behavior:contain}
+body.pc .body{padding:12px 16px 20px}
+.bar{position:absolute;left:0;right:0;bottom:0;height:52px;background:var(--kptu-surface);border-top:var(--ds-line-width) solid var(--kptu-border);display:flex;justify-content:space-around;align-items:center;font-size:var(--ds-tab-text);color:var(--kptu-muted);z-index:4}
+.bar span{display:flex;flex-direction:column;align-items:center;gap:1px}
+.bar span i{font-style:normal;font-size:16px;line-height:1}
+.bar .on{color:var(--kptu-ink);font-weight:var(--ds-weight-strong)}
+body.pc .bar{display:none}
+.tabs{display:flex;gap:2px;flex:none;padding:4px 10px 0;background:var(--kptu-surface);border-bottom:var(--ds-line-width) solid var(--kptu-border)}
+.tabs button{height:var(--ds-compact-height);padding:0 10px;color:var(--kptu-muted);border-bottom:2px solid transparent;font-size:var(--ds-text-row)}
+.tabs button.on{color:var(--kptu-ink);border-bottom-color:var(--kptu-primary);font-weight:var(--ds-weight-medium)}
+.tabs .n{font-size:11px;color:var(--kptu-faint);margin-left:2px}
+.chips{display:flex;gap:var(--ds-chip-row-gap,4px);overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;height:var(--ds-chip-row-height);padding:0 9px;border-radius:13px;background:var(--kptu-surface);border:var(--ds-line-width) solid var(--kptu-border-strong);font-size:var(--ds-text-meta);color:var(--kptu-muted);white-space:nowrap}
+.chip.on{background:var(--kptu-primary);border-color:var(--kptu-primary);color:var(--kptu-on-primary)}
+.chip.off{opacity:.45;text-decoration:line-through}
+.sec{font-size:var(--ds-text-section,13px);font-weight:var(--ds-weight-medium);color:var(--kptu-muted);margin:12px 2px 4px;display:flex;align-items:center;gap:6px}
+.sec .a{margin-left:auto;font-weight:400;font-size:var(--ds-text-meta);color:var(--kptu-ink);text-decoration:underline;text-underline-offset:2px}
+.box{background:var(--kptu-surface);border:var(--ds-line-width) solid var(--kptu-border);border-radius:var(--ds-radius-box)}
+.row{display:flex;align-items:center;gap:8px;min-height:34px;padding:4px 10px;border-bottom:var(--ds-line-width) solid var(--kptu-border);cursor:pointer}
+.row:last-child{border-bottom:0}
+.row:hover{background:var(--kptu-surface-subtle)}
+.row .m{font-size:var(--ds-text-meta);color:var(--kptu-muted);white-space:nowrap}
+.row .x{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+.tag{display:inline-block;font-size:11px;line-height:18px;padding:0 6px;border-radius:9px;white-space:nowrap}
+.btn{height:var(--ds-compact-height-sm);padding:0 10px;border-radius:var(--ds-radius-control);border:var(--ds-line-width) solid var(--kptu-border-strong);background:var(--kptu-surface);font-size:var(--ds-text-button);white-space:nowrap}
+.btn.p{background:var(--kptu-primary);border-color:var(--kptu-primary);color:var(--kptu-on-primary)}
+.lnk{color:var(--kptu-ink);text-decoration:underline;text-underline-offset:2px;font-size:var(--ds-text-meta)}
+.good{color:var(--good-ink);background:var(--good-soft)}
+.bad{color:var(--bad-ink);background:var(--bad-soft)}
+.warn{color:var(--warn-ink);background:var(--warn-soft)}
+/* 메뉴(테두리 없는 글자 목록, 고른 줄만 연한 바탕) */
+.menu{position:absolute;z-index:30;background:var(--kptu-surface);border-radius:var(--ds-radius-control);box-shadow:0 2px 12px #0003;padding:4px 0;min-width:150px}
+.menu button{display:block;width:100%;text-align:left;height:var(--ds-menu-row-height);padding:0 14px;font-size:var(--ds-text-row);white-space:nowrap}
+.menu button:hover,.menu button:focus{background:var(--kptu-primary-soft);outline:0}
+.menu button.del{color:var(--kptu-danger)}
+.menu hr{border:0;border-top:var(--ds-line-width) solid var(--kptu-border);margin:3px 0}
+/* 아래 창(하단바 위) */
+.shade{position:absolute;inset:0;background:#0003;z-index:20}
+.sheet{position:absolute;left:0;right:0;bottom:52px;max-height:78%;overflow:auto;background:var(--kptu-surface);border-radius:14px 14px 0 0;z-index:21;padding:8px 12px 12px;box-shadow:0 -2px 10px #0002}
+body.pc .sheet{left:auto;right:24px;bottom:24px;width:420px;border-radius:var(--ds-radius-box)}
+.sheet .sh{display:flex;align-items:center;gap:6px;height:36px}
+.sheet .sh b{font-size:var(--ds-text-head);font-weight:var(--ds-weight-medium)}
+.sheet .sh .x{margin-left:auto;font-size:18px;color:var(--kptu-muted);width:32px;height:32px}
+.fld{display:flex;align-items:center;gap:8px;margin:6px 0}
+.fld>span{width:64px;flex:none;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+.fld input,.fld select,.fld textarea{flex:1;height:var(--ds-compact-height);border:var(--ds-line-width) solid var(--kptu-border-strong);border-radius:6px;padding:0 8px;background:var(--kptu-surface)}
+.fld textarea{height:64px;padding:6px 8px;resize:vertical}
+.toast{position:absolute;left:50%;transform:translateX(-50%);bottom:62px;background:#2b2f36;color:#fff;border-radius:8px;padding:7px 12px;font-size:var(--ds-text-meta);z-index:40;display:flex;gap:12px;align-items:center;white-space:nowrap;max-width:92%}
+body.pc .toast{bottom:20px}
+.toast button{color:#cfe3ff;text-decoration:underline}
+.note{flex:none;width:412px;max-width:100%;margin:0 auto 10px;font-size:11.5px;color:#55534a;line-height:1.55;padding:0 8px}
+body.pc .note{width:1240px}
+.empty{color:var(--kptu-faint);text-align:center;padding:30px 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.grid{display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}
+body.pc .grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+.grid.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.pc .grid.g2{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cl{background:var(--kptu-surface);border:var(--ds-line-width) solid var(--kptu-border);border-radius:10px;padding:4px 4px 5px;cursor:pointer;text-align:center;position:relative}
+.cl:hover{border-color:var(--kptu-border-strong)}
+.cl svg{width:100%;height:auto;display:block;aspect-ratio:1/1}
+.cl .nm{font-size:var(--ds-text-meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl .k2{font-size:11px;color:var(--kptu-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;padding:0 2px}
+.g2 .cl .nm{text-align:left;padding:0 2px}
+.cl .st{position:absolute;top:4px;right:4px;font-size:10.5px}
+.li svg{width:40px;height:40px;flex:none}
+.wx{display:flex;align-items:center;gap:8px;padding:6px 10px;font-size:var(--ds-text-meta);min-height:34px}
+.wx b{font-weight:var(--ds-weight-medium);font-size:var(--ds-text-row)}
+.wx .r{margin-left:auto}
+.today{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:2px}
+.today .oc{flex:0 0 31%;scroll-snap-align:start}
+body.pc .today .oc{flex:0 0 150px}
+.oc{background:var(--kptu-surface);border:var(--ds-line-width) solid var(--kptu-border);border-radius:10px;padding:4px;cursor:pointer;text-align:center}
+.oc svg{width:100%;height:auto;display:block;aspect-ratio:120/200}
+.oc .nm{font-size:var(--ds-text-meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oc .k2{font-size:11px;color:var(--kptu-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.board{display:flex;gap:10px;align-items:flex-start}
+.board .fig{flex:none;width:200px;margin:0 auto;background:var(--kptu-surface);border:var(--ds-line-width) solid var(--kptu-border);border-radius:var(--ds-radius-box)}
+.board .fig svg{display:block;width:100%;height:auto}
+.board.col{flex-direction:column}
+.board.col .fig{width:min(180px,50%)}
+.layers{display:flex;flex-direction:column;gap:3px;flex:1}
+.layers.h{flex-direction:row;overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px;width:100%;scrollbar-width:none}
+.lc{display:inline-flex;align-items:center;gap:4px;height:var(--ds-chip-row-height);padding:0 8px;border-radius:13px;background:var(--kptu-surface);border:var(--ds-line-width) solid var(--kptu-border-strong);font-size:var(--ds-text-meta);white-space:nowrap;flex:none}
+.lc .ly{color:var(--kptu-faint);font-size:11px}
+.lc.off{opacity:.45;text-decoration:line-through}
+.lc.sw{padding:0 6px;color:var(--kptu-muted)}
+.lc.on{background:var(--kptu-primary);color:var(--kptu-on-primary);border-color:var(--kptu-primary)}
+.layers:not(.h) .lc{justify-content:flex-start;width:fit-content}
+.prop{display:flex;align-items:baseline;gap:8px;padding:6px 10px;border-bottom:var(--ds-line-width) solid var(--kptu-border);cursor:pointer;min-height:32px}
+.prop:last-child{border-bottom:0}
+.prop:hover{background:var(--kptu-surface-subtle)}
+.prop .l{width:76px;flex:none;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+.prop .v{flex:1}
+.prop .by{font-size:10.5px;color:var(--kptu-faint)}
+details.box>summary{list-style:none;padding:6px 10px;cursor:pointer;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+details.box>summary::before{content:'▸ '}details.box[open]>summary::before{content:'▾ '}
+.hero{display:flex;gap:12px;align-items:center;margin-bottom:8px}
+.hero svg{width:110px;height:110px;flex:none;background:var(--kptu-surface);border:var(--ds-line-width) solid var(--kptu-border);border-radius:var(--ds-radius-box)}
+.tl{padding:6px 10px;border-bottom:var(--ds-line-width) solid var(--kptu-border);display:flex;gap:8px;cursor:pointer}
+.tl:last-child{border-bottom:0}
+.tl .d{font-size:var(--ds-text-meta);color:var(--kptu-muted);width:44px;flex:none}
+.judge{border-radius:8px;padding:6px 10px;font-size:var(--ds-text-meta);margin:6px 0 4px}
+.judge.same{background:none;color:var(--kptu-ink);padding-left:2px}
+.spk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.spk .s{background:var(--kptu-surface);border:var(--ds-line-width) solid var(--kptu-border);border-radius:10px;padding:5px 8px}
+.spk .s b{font-weight:var(--ds-weight-medium)}
+.spk svg{width:100%;height:26px;display:block}
+.jc{display:inline-block;font-size:10.5px;padding:0 5px;border-radius:8px;margin-left:4px}
+.body2{display:flex;gap:12px;align-items:flex-start}
+.body2 .fig{width:120px;flex:none;background:var(--kptu-surface);border:var(--ds-line-width) solid var(--kptu-border);border-radius:var(--ds-radius-box)}
+.body2 .fig svg{display:block;width:100%;height:auto}
+.pcsplit{display:block}
+body.pc .pcsplit{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:16px;align-items:start}
+.pcsplit .side{display:none}
+body.pc .pcsplit .side{display:block;position:sticky;top:0}
+.pick{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 0}
+.pick .cl{flex:0 0 88px;scroll-snap-align:start}
+.pick .cl.cur{outline:2px solid var(--kptu-primary)}
+.ftl{font-size:6.5px}
+</style></head>
+<body>
+<div class="var" id="var"></div>
+<div class="app" id="app"><nav class="rail" id="rail"></nav><div class="main"><div class="top" id="top"></div><div id="tabs"></div><div class="body" id="body"></div><div class="bar" id="bar"></div></div></div>
+<p class="note">가짜 옷·가짜 숫자만 들어 있는 시안(요청 #4185, 설계 <code>docs/design/wardrobe.md</code> 4판 확정 내용을 눌러 보게 만든 것). 해 볼 것: [옷]에서 옷 누르기 → 칸 눌러 고치기 → [오늘 입음] → [기록] 탭 / [코디]에서 오늘 코디 누르기 → 층 칩 눌러 빼 보기·⇅·[넣어 입기]·[핏] / [내 몸]에서 [+ 측정]으로 숫자 넣어 평가 줄이 바뀌는지. 옷·코디 줄은 꾹 누르기·우클릭·Shift+F10이 같은 메뉴. 위 '고를 것' 단추로 안을 바꿔 봅니다. 사진·택 읽기·그림 그리기는 Claude 대화에서 하는 일이라 여기엔 흉내만 있습니다.</p>
+<script>
+/* 공용 흉내 부품(가상 사이트 전용): 안 고르기 줄·뒤로가기 겹·메뉴(꾹 누르기·우클릭·Shift+F10 같은 메뉴)·아래 창·알림+되돌리기·좌우 밀기 */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const APP=()=>$('#app');
+const K={layers:[],toastT:0};
+function varBar(defs,V,onChange){
+  const el=$('#var');
+  const draw=()=>{el.innerHTML='<b>고를 것</b>'+defs.map(d=>`<span>${esc(d.label)} <span class="seg" data-k="${d.k}">${d.opts.map(o=>`<button data-v="${o[0]}" class="${V[d.k]===o[0]?'on':''}">${esc(o[1])}</button>`).join('')}</span></span>`).join('')+
+   `<span>화면 <span class="seg" data-k="__pc"><button data-v="0" class="${document.body.classList.contains('pc')?'':'on'}">폰 412</button><button data-v="1" class="${document.body.classList.contains('pc')?'on':''}">PC 1280</button></span></span><button class="rs" id="rs">처음부터</button>`;};
+  el.addEventListener('click',e=>{const b=e.target.closest('.seg button');if(b){const k=b.parentNode.dataset.k;if(k==='__pc'){document.body.classList.toggle('pc',b.dataset.v==='1');}else V[k]=b.dataset.v;draw();onChange(k);return;}
+    if(e.target.id==='rs'){location.reload();}});
+  if(innerWidth>=1000)document.body.classList.add('pc');
+  K.varDraw=draw;draw();
+}
+function toast(msg,undo){
+  $$('.toast',APP()).forEach(t=>t.remove());clearTimeout(K.toastT);
+  const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.innerHTML=`<span>${esc(msg)}</span>`+(undo?'<button>되돌리기</button>':'');
+  if(undo)t.querySelector('button').onclick=()=>{t.remove();undo();};
+  APP().appendChild(t);K.toastT=setTimeout(()=>t.remove(),4000);
+}
+function closeMenu(){$$('.menu',APP()).forEach(m=>m.remove());}
+function openMenu(x,y,items){
+  closeMenu();const a=APP().getBoundingClientRect();
+  const m=document.createElement('div');m.className='menu';m.setAttribute('role','menu');
+  m.innerHTML=items.map((it,i)=>it==='-'?'<hr>':`<button role="menuitem" data-i="${i}" class="${it.del?'del':''}">${esc(it.t)}</button>`).join('');
+  APP().appendChild(m);
+  const w=m.offsetWidth,h=m.offsetHeight;let L=x-a.left,T=y-a.top;
+  L=Math.max(6,Math.min(L,a.width-w-6));T=Math.max(6,Math.min(T,a.height-h-(document.body.classList.contains('pc')?6:58)));
+  m.style.left=L+'px';m.style.top=T+'px';
+  m.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;closeMenu();items[b.dataset.i].f();});
+  m.addEventListener('keydown',e=>{const bs=$$('button',m);const i=bs.indexOf(document.activeElement);if(e.key==='ArrowDown'){e.preventDefault();bs[(i+1)%bs.length].focus();}if(e.key==='ArrowUp'){e.preventDefault();bs[(i-1+bs.length)%bs.length].focus();}});
+  setTimeout(()=>m.querySelector('button')?.focus(),0);
+}
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.menu'))closeMenu();},true);
+/* 같은 메뉴를 세 길로: 우클릭 · 꾹 누르기(0.5초) · Shift+F10/메뉴 키 · (폰) 줄 끝 ⋯ */
+function bindMenu(root,sel,itemsFor){
+  let tm=0,sx=0,sy=0,fired=false;
+  root.addEventListener('contextmenu',e=>{const el=e.target.closest(sel);if(!el)return;e.preventDefault();openMenu(e.clientX,e.clientY,itemsFor(el));});
+  root.addEventListener('pointerdown',e=>{const el=e.target.closest(sel);if(!el||e.pointerType==='mouse')return;fired=false;sx=e.clientX;sy=e.clientY;tm=setTimeout(()=>{fired=true;openMenu(sx,sy,itemsFor(el));},500);});
+  root.addEventListener('pointermove',e=>{if(tm&&(Math.abs(e.clientX-sx)>8||Math.abs(e.clientY-sy)>8)){clearTimeout(tm);tm=0;}});
+  root.addEventListener('pointerup',()=>{clearTimeout(tm);tm=0;});
+  root.addEventListener('click',e=>{if(fired){e.preventDefault();e.stopPropagation();fired=false;}},true);
+  root.addEventListener('keydown',e=>{const el=e.target.closest(sel);if(!el)return;if((e.shiftKey&&e.key==='F10')||e.key==='ContextMenu'){e.preventDefault();const r=el.getBoundingClientRect();openMenu(r.left+20,r.bottom,itemsFor(el));}});
+}
+function openSheet(title,html,mount){
+  closeSheet();const a=APP();
+  const s=document.createElement('div');s.className='shade';s.onclick=closeSheet;
+  const p=document.createElement('div');p.className='sheet';p.setAttribute('role','dialog');p.innerHTML=`<div class="sh"><b>${esc(title)}</b><button class="x" aria-label="닫기">✕</button></div>`+html;
+  p.querySelector('.x').onclick=closeSheet;a.append(s,p);mount&&mount(p);
+  setTimeout(()=>p.querySelector('input,select,textarea,button:not(.x)')?.focus(),0);return p;
+}
+function closeSheet(){$$('.sheet,.shade',APP()).forEach(n=>n.remove());}
+/* 뒤로가기 겹: 메뉴 → 아래 창 → 화면 한 겹 */
+const NAV={stack:[],render:null};
+function go(scr,p={}){NAV.stack.push({scr,p,y:$('#body')?.scrollTop||0});NAV.render(true);}
+function back(){if($('.menu',APP())){closeMenu();return true;}if($('.sheet',APP())){closeSheet();return true;}if(NAV.stack.length>1){const top=NAV.stack.pop();NAV.render(false,top);return true;}return false;}
+function cur(){return NAV.stack[NAV.stack.length-1];}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'||(e.altKey&&e.key==='ArrowLeft')){if(back())e.preventDefault();}});
+/* 좌우 밀기: 처음 움직인 방향으로 잠금(세로로 밀면 탭이 바뀌지 않음) */
+function swipe(el,onLeft,onRight){
+  let x0=0,y0=0,lock='';
+  el.addEventListener('touchstart',e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY;lock='';},{passive:true});
+  el.addEventListener('touchmove',e=>{const t=e.touches[0];if(!lock){const dx=Math.abs(t.clientX-x0),dy=Math.abs(t.clientY-y0);if(dx>10||dy>10)lock=dx>dy*1.5?'x':'y';}},{passive:true});
+  el.addEventListener('touchend',e=>{if(lock!=='x')return;const t=e.changedTouches[0];const dx=t.clientX-x0;if(e.target.closest('.chips,input,textarea,.noswipe'))return;if(dx<-50)onLeft();else if(dx>50)onRight();});
+}
+function railBar(items,on){
+  return {rail:`<div class="brand">WORK ON+</div>`+items.map(i=>`<button class="${i[0]===on?'on':''}">${esc(i[2])}</button>`).join(''),
+    bar:items.map(i=>`<span class="${i[0]===on?'on':''}"><i>${i[1]}</i>${esc(i[2])}</span>`).join('')};
+}
+
+{
+const V={a:'a1',b:'b1',c:'c1',d:'d1',wx:'cold',rg:'set'};
+const KIND={outer:'겉옷',top:'상의',bottom:'하의',shoes:'신발',acc:'소품'};
+const C=[
+ {id:1,n:'베이지 코트',k:'outer',s:'coat',col:'#c9b28f',br:'가상브랜드A',sz:'M',ms:{어깨:47,가슴:58,총장:104},pr:189000,bd:'2025-10-11',cl:'베이지',mt:'울 60 · 폴리 40',se:['가을','겨울'],th:'두꺼움',wp:false,st:'입음',care:'드라이클리닝',worn:['2026-12-08','2026-11-27','2026-11-19'],by:'Claude'},
+ {id:2,n:'남색 패딩',k:'outer',s:'pad',col:'#34425f',br:'가상브랜드B',sz:'L',ms:{어깨:49,가슴:62,총장:78},pr:159000,bd:'2024-11-30',cl:'남색',mt:'나일론 100 · 거위털',se:['겨울'],th:'아주 두꺼움',wp:true,st:'입음',care:'손빨래 · 눕혀 말리기',worn:['2026-12-12','2026-12-03'],by:'Claude'},
+ {id:3,n:'회색 니트',k:'top',s:'knit',col:'#9b9a96',br:'가상브랜드A',sz:'M',ms:{어깨:46,가슴:54,총장:68},pr:39000,bd:'2026-10-03',cl:'회색',mt:'면 70 · 폴리 30',se:['가을','겨울'],th:'보통',wp:false,st:'입음',care:'손빨래 · 눕혀 말리기',worn:['2026-12-08','2026-11-30'],by:'Claude'},
+ {id:4,n:'흰 셔츠',k:'top',s:'shirt',col:'#f3f1ea',br:'가상브랜드C',sz:'95',ms:{어깨:45,가슴:51,총장:74},pr:45000,bd:'2025-03-02',cl:'흰색',mt:'면 100',se:['봄','가을','겨울'],th:'얇음',wp:false,st:'입음',care:'물빨래 30도 · 다림질 중간',worn:['2026-12-08','2026-12-01'],by:'Claude'},
+ {id:5,n:'줄무늬 티',k:'top',s:'tee',col:'#e8e2d4',br:'가상브랜드B',sz:'M',ms:{어깨:46,가슴:52,총장:66},pr:25000,bd:'2026-05-20',cl:'아이보리',mt:'면 100',se:['봄','여름','가을'],th:'얇음',wp:false,st:'입음',care:'물빨래',worn:['2026-10-11'],by:'손'},
+ {id:6,n:'회색 후드',k:'top',s:'hood',col:'#7d8086',br:'가상브랜드D',sz:'L',ms:{어깨:50,가슴:58,총장:70},pr:52000,bd:'2025-12-24',cl:'회색',mt:'면 80 · 폴리 20',se:['가을','겨울'],th:'보통',wp:false,st:'입음',care:'뒤집어 물빨래',worn:['2026-12-13'],by:'손'},
+ {id:7,n:'면바지',k:'bottom',s:'pants',col:'#b59d76',br:'가상브랜드A',sz:'30',ms:{허리:41,엉덩이:51,총장:100},pr:49000,bd:'2025-09-14',cl:'베이지',mt:'면 98 · 스판 2',se:['봄','가을','겨울'],th:'보통',wp:false,st:'입음',care:'물빨래 · 뒤집어 말리기',worn:['2026-12-08','2026-11-27'],by:'Claude'},
+ {id:8,n:'청바지',k:'bottom',s:'jeans',col:'#4b6688',br:'가상브랜드C',sz:'31',ms:{허리:43,엉덩이:52,총장:102},pr:69000,bd:'2024-04-01',cl:'청색',mt:'면 99 · 스판 1',se:['봄','가을','겨울'],th:'보통',wp:false,st:'입음',care:'뒤집어 찬물',worn:['2026-12-13','2026-12-12'],by:'Claude'},
+ {id:9,n:'검정 슬랙스',k:'bottom',s:'pants',col:'#35363a',br:'가상브랜드B',sz:'30',ms:{허리:42,엉덩이:50,총장:101},pr:59000,bd:'2025-02-11',cl:'검정',mt:'폴리 70 · 레이온 30',se:['봄','가을','겨울'],th:'보통',wp:false,st:'정리 예정',care:'드라이클리닝',worn:['2026-09-30'],by:'손'},
+ {id:10,n:'흰 운동화',k:'shoes',s:'snk',col:'#f1efe8',br:'가상브랜드E',sz:'265',ms:{},pr:89000,bd:'2025-06-06',cl:'흰색',mt:'가죽',se:['봄','여름','가을','겨울'],th:'—',wp:false,st:'입음',care:'솔로 닦기',worn:['2026-12-13','2026-12-08'],by:'손'},
+ {id:11,n:'갈색 구두',k:'shoes',s:'dress',col:'#6b4a33',br:'가상브랜드E',sz:'265',ms:{},pr:139000,bd:'2023-11-02',cl:'갈색',mt:'소가죽',se:['봄','가을','겨울'],th:'—',wp:true,st:'입음',care:'구두약 · 신문지 넣어 보관',worn:['2026-11-27'],by:'손'},
+ {id:12,n:'자주 목도리',k:'acc',s:'scarf',col:'#8a4b52',br:'가상브랜드D',sz:'—',ms:{},pr:29000,bd:'2025-12-01',cl:'자주',mt:'울 100',se:['겨울'],th:'두꺼움',wp:false,st:'입음',care:'손빨래 · 눕혀 말리기',worn:['2026-12-12'],by:'손'},
+];
+let nextId=13;
+const O=[
+ {id:101,n:'가을 출근 1',L:[{c:7,ly:'bottom'},{c:4,ly:'in'},{c:3,ly:'mid'},{c:1,ly:'outer'},{c:11,ly:'shoes'}],star:true,by:'손',pl:'출근',worn:['2026-12-08','2026-11-27','2026-11-19']},
+ {id:102,n:'주말 청바지',L:[{c:8,ly:'bottom'},{c:6,ly:'mid'},{c:2,ly:'outer'},{c:10,ly:'shoes'}],star:false,by:'손',pl:'주말',worn:['2026-12-13']},
+ {id:103,n:'겨울 출근',L:[{c:9,ly:'bottom'},{c:4,ly:'in'},{c:3,ly:'mid'},{c:2,ly:'outer'},{c:12,ly:'acc'},{c:11,ly:'shoes'}],star:true,by:'Claude',pl:'출근',worn:[]},
+ {id:104,n:'가벼운 셔츠',L:[{c:7,ly:'bottom'},{c:4,ly:'mid'},{c:10,ly:'shoes'}],star:false,by:'Claude',pl:'주말',worn:['2026-10-11']},
+ {id:105,n:'니트 + 청바지',L:[{c:8,ly:'bottom'},{c:3,ly:'mid'},{c:1,ly:'outer'},{c:10,ly:'shoes'}],star:false,by:'손',pl:'주말',worn:['2026-11-30']},
+];
+let nextO=106;
+const BODY={drawnAt:'2026-10-02',drawnW:68.0,goal:69,hideHint:false,M:[
+ {d:'2026-09-01',w:67.6,fk:15.4,pct:22.8,mk:29.7,rng:[15,25]},
+ {d:'2026-10-02',w:68.0,fk:15.8,pct:23.2,mk:29.6,rng:[15,25]},
+ {d:'2026-11-14',w:69.4,fk:16.6,pct:23.9,mk:29.8,rng:[15,25]},
+ {d:'2026-12-16',w:71.2,fk:18.4,pct:25.8,mk:29.9,rng:[15,25]},
+]};
+const byId=id=>C.find(c=>c.id===id), oById=id=>O.find(o=>o.id===id);
+const md=d=>d.slice(5).replace('-','-');
+const won=n=>n.toLocaleString('ko-KR')+'원';
+/* ── 그림: 옷 한 벌(정면·평평) ── */
+function shade(hex,f){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;r=Math.round(r*f);g=Math.round(g*f);b=Math.round(b*f);return `rgb(${Math.min(255,r)},${Math.min(255,g)},${Math.min(255,b)})`;}
+function itemSvg(c){
+ const f=c.col,d=shade(c.col,.78),st=`fill="${f}" stroke="${d}" stroke-width="1.2" stroke-linejoin="round"`;let g='';
+ switch(c.s){
+  case 'coat':g=`<path ${st} d="M30 18 L42 14 L50 30 L58 14 L70 18 L84 30 L88 82 L78 84 L76 46 L74 92 L52 92 L50 34 L48 92 L26 92 L24 46 L22 84 L12 82 L16 30Z"/><path fill="none" stroke="${d}" d="M50 30 L50 92 M42 14 L46 40 M58 14 L54 40"/><circle cx="44" cy="56" r="1.6" fill="${d}"/><circle cx="44" cy="70" r="1.6" fill="${d}"/>`;break;
+  case 'pad':g=`<path ${st} d="M30 20 L42 16 Q50 22 58 16 L70 20 L86 32 L88 78 L76 80 L74 48 L74 80 L26 80 L26 48 L24 80 L12 78 L14 32Z"/><path fill="none" stroke="${d}" d="M26 36 H74 M26 50 H74 M26 64 H74 M50 22 V80 M14 46 H26 M74 46 H86 M13 60 H25 M75 60 H87"/>`;break;
+  case 'knit':g=`<path ${st} d="M32 20 L42 16 Q50 24 58 16 L68 20 L86 34 L86 76 L76 78 L74 46 L72 82 L28 82 L26 46 L24 78 L14 76 L14 34Z"/><path fill="none" stroke="${d}" d="M28 78 H72 M28 75 H72 M14 72 H24 M76 72 H86"/><path fill="none" stroke="${d}" stroke-dasharray="1 3" d="M34 30 V74 M42 30 V74 M50 30 V74 M58 30 V74 M66 30 V74"/>`;break;
+  case 'shirt':g=`<path ${st} d="M32 20 L44 15 L50 22 L56 15 L68 20 L86 36 L84 80 L76 80 L74 46 L72 88 L28 88 L26 46 L24 80 L16 80 L14 36Z"/><path fill="${f}" stroke="${d}" d="M44 15 L50 26 L42 30 Z M56 15 L50 26 L58 30Z"/><path fill="none" stroke="${d}" d="M50 26 V88"/><circle cx="52" cy="40" r="1.2" fill="${d}"/><circle cx="52" cy="54" r="1.2" fill="${d}"/><circle cx="52" cy="68" r="1.2" fill="${d}"/>`;break;
+  case 'tee':g=`<path ${st} d="M32 20 L42 16 Q50 24 58 16 L68 20 L84 32 L78 44 L72 40 L72 82 L28 82 L28 40 L22 44 L16 32Z"/><path fill="none" stroke="#5a6f9a" stroke-width="2.4" d="M28 36 H72 M28 48 H72 M28 60 H72 M28 72 H72"/>`;break;
+  case 'hood':g=`<path ${st} d="M32 22 L40 18 Q38 6 50 6 Q62 6 60 18 L68 22 L86 36 L86 76 L76 78 L74 46 L72 82 L28 82 L26 46 L24 78 L14 76 L14 36Z"/><path fill="none" stroke="${d}" d="M40 18 Q50 30 60 18 M34 60 H66 L62 72 H38Z"/>`;break;
+  case 'pants':case 'jeans':g=`<path ${st} d="M28 12 H72 L76 90 H56 L50 36 L44 90 H24Z"/><path fill="none" stroke="${d}" d="M28 18 H72 M50 18 V36"/>`+(c.s==='jeans'?`<path fill="none" stroke="#c9a44a" stroke-dasharray="2 2" d="M30 24 Q38 30 46 24 M54 24 Q62 30 70 24"/>`:'');break;
+  case 'snk':g=`<path ${st} d="M14 62 Q14 48 26 48 L36 50 Q44 58 48 62 L48 70 H14Z"/><path ${st} d="M52 62 Q52 48 64 48 L74 50 Q82 58 86 62 L86 70 H52Z"/><path fill="none" stroke="${d}" d="M14 66 H48 M52 66 H86 M26 52 L32 56 M64 52 L70 56"/>`;break;
+  case 'dress':g=`<path ${st} d="M12 64 Q12 52 22 52 L34 54 Q44 60 48 64 L48 70 H12Z"/><path ${st} d="M52 64 Q52 52 62 52 L74 54 Q84 60 88 64 L88 70 H52Z"/>`;break;
+  case 'scarf':g=`<path ${st} d="M30 20 Q50 34 70 20 L72 28 Q50 44 28 28Z"/><path ${st} d="M56 34 L62 84 L52 86 L48 38Z"/><path fill="none" stroke="${d}" d="M52 80 L62 78 M52 84 L50 90 M56 84 L56 90 M60 83 L62 89"/>`;break;
+ }
+ return `<svg viewBox="0 0 100 100" role="img" aria-label="${esc(c.n)} 그림">${g}</svg>`;
+}
+/* ── 그림: 입은 모양(몸 위에 겹치기) ── */
+function bodyNow(){const m=BODY.M[BODY.M.length-1];return {w:m.w,chest:96+(m.w-68)*.8,waist:80+(m.w-68)};}
+function bodyAt(w){return {w,chest:96+(w-68)*.8,waist:80+(w-68)};}
+function fitOf(c,b){if(c.k==='bottom'&&c.ms.허리){const g=c.ms.허리*2-b.waist;return g<0?['허리','끼임']:g<=3?['허리','딱']:['허리','넉넉'];}
+ if((c.k==='top'||c.k==='outer')&&c.ms.가슴){const g=c.ms.가슴*2-b.chest-(c.k==='outer'?8:0);return g<0?['가슴','끼임']:g<=6?['가슴','딱']:['가슴','넉넉'];}return null;}
+function silhouette(w,dash){const k=Math.sqrt(w/68);const sx=x=>60+(x-60)*k;
+ const p=`M${sx(40)} 46 Q60 40 ${sx(80)} 46 L${sx(84)} 60 L${sx(88)} 122 L${sx(82)} 124 L${sx(78)} 70 L${sx(78)} 112 L${sx(81)} 136 L${sx(70)} 236 L62 236 L60 148 L58 236 L50 236 L${sx(39)} 136 L${sx(42)} 112 L${sx(42)} 70 L${sx(38)} 124 L${sx(32)} 122 L${sx(36)} 60Z`;
+ return dash?`<path d="${p}" fill="none" stroke="#8f8c7f" stroke-dasharray="3 3"/>`:`<circle cx="60" cy="26" r="13" fill="#e4dccd"/><rect x="55" y="36" width="10" height="8" fill="#e4dccd"/><path d="${p}" fill="#e4dccd"/>`;}
+function wornSvg(L,opt={}){
+ const b=opt.body||bodyNow();const k=Math.sqrt(b.w/68);let s=silhouette(b.w);if(opt.ghost)s+=silhouette(opt.ghost,true);
+ const list=L.filter(l=>!l.hidden);const tuck=L.some(l=>l.tuck);
+ const ord={bottom:1,in:2,mid:3,outer:4,acc:5,shoes:6};
+ let arr=[...list].sort((x,y)=>ord[x.ly]-ord[y.ly]);
+ if(tuck){arr=arr.filter(l=>l.ly!=='bottom');const bi=list.find(l=>l.ly==='bottom');if(bi)arr.splice(arr.findIndex(l=>l.ly==='outer'||l.ly==='acc'||l.ly==='shoes')<0?arr.length:arr.findIndex(l=>l.ly==='outer'||l.ly==='acc'||l.ly==='shoes'),0,bi);}
+ let fitTxt='';
+ for(const l of arr){const c=byId(l.c);if(!c)continue;const f=c.col,d=shade(c.col,.78),st=`fill="${f}" stroke="${d}" stroke-width="1" stroke-linejoin="round"`;
+  const ft=fitOf(c,b);const sc=ft?(ft[1]==='끼임'?.97:ft[1]==='넉넉'?1.07:1.01):1.02;const X=x=>60+(x-60)*k*sc;
+  if(l.ly==='bottom'){s+=`<path ${st} d="M${X(41)} 108 H${X(79)} L${X(76)} 232 H62 L60 140 L58 232 H${X(44)}Z"/>`+(c.s==='jeans'?`<path fill="none" stroke="#c9a44a" stroke-dasharray="2 2" d="M${X(44)} 116 Q52 120 58 116"/>`:'');}
+  if(l.ly==='in'||l.ly==='mid'){const lo=tuck&&l.ly!=='in'?112:(l.ly==='in'?138:132);const sl=l.ly==='in'?126:122;
+   s+=`<path ${st} d="M${X(38)} 45 Q60 39 ${X(82)} 45 L${X(87)} 60 L${X(91)} ${sl} L${X(83)} ${sl+2} L${X(79)} 72 L${X(80)} ${lo} H${X(40)} L${X(41)} 72 L${X(37)} ${sl+2} L${X(29)} ${sl} L${X(33)} 60Z"/>`;
+   if(c.s==='shirt')s+=`<path fill="${f}" stroke="${d}" d="M53 40 L60 50 L54 54Z M67 40 L60 50 L66 54Z"/>`;
+   if(c.s==='knit')s+=`<path fill="none" stroke="${d}" d="M${X(40)} ${lo-4} H${X(80)}"/><path fill="none" stroke="${d}" d="M52 42 Q60 50 68 42"/>`;
+   if(c.s==='tee')s+=`<path fill="none" stroke="#5a6f9a" stroke-width="2" d="M${X(40)} 62 H${X(80)} M${X(40)} 78 H${X(80)} M${X(40)} 94 H${X(80)}"/>`;
+   if(c.s==='hood')s+=`<path fill="none" stroke="${d}" d="M50 44 Q60 56 70 44"/>`;}
+  if(l.ly==='outer'){const lo=c.s==='coat'?186:142;
+   s+=`<path ${st} d="M${X(36)} 44 Q48 40 55 44 L57 ${lo} H${X(34)} L${X(35)} 74 L${X(33)} 126 L${X(26)} 124 L${X(31)} 58Z"/><path ${st} d="M${X(84)} 44 Q72 40 65 44 L63 ${lo} H${X(86)} L${X(85)} 74 L${X(87)} 126 L${X(94)} 124 L${X(89)} 58Z"/>`;
+   if(c.s==='pad')s+=`<path fill="none" stroke="${d}" d="M${X(35)} 70 H56 M${X(35)} 96 H56 M${X(35)} 120 H56 M64 70 H${X(85)} M64 96 H${X(85)} M64 120 H${X(85)}"/>`;
+   else s+=`<path fill="none" stroke="${d}" d="M55 44 L50 64 M65 44 L70 64"/>`;}
+  if(l.ly==='acc'&&c.s==='scarf')s+=`<path ${st} d="M48 40 Q60 50 72 40 L73 47 Q60 58 47 47Z"/><path ${st} d="M63 50 L67 92 L60 93 L58 52Z"/>`;
+  if(l.ly==='shoes')s+=c.s==='dress'?`<path ${st} d="M44 230 H59 V240 H40 Q40 233 44 230Z M61 230 H76 Q80 233 80 240 H61Z"/>`:`<path ${st} d="M45 229 H59 V241 H40 Q39 232 45 229Z M61 229 H75 Q81 232 80 241 H61Z"/>`;
+  if(opt.fit&&ft){const y=ft[0]==='허리'?110:66;const cls=ft[1]==='끼임'?'#9a3b2e':ft[1]==='딱'?'#3d4752':'#2f6b3d';const bg=ft[1]==='끼임'?'#f8e6e1':ft[1]==='딱'?'#e6e8ec':'#e4f0e5';
+   fitTxt+=`<line x1="30" x2="90" y1="${y}" y2="${y}" stroke="${cls}" stroke-dasharray="2 2"/><rect x="88" y="${y-5}" width="30" height="10" rx="5" fill="${bg}"/><text class="ftl" x="103" y="${y+2.3}" text-anchor="middle" fill="${cls}">${ft[0]} ${ft[1]}</text>`;}
+ }
+ return `<svg viewBox="0 0 120 250" role="img" aria-label="입은 모양 그림">${s}${fitTxt}</svg>`;
+}
+/* ── 날씨 규칙(앱 안, AI 없음) ── */
+const WX={cold:{t:'맑음',lo:-2,hi:6,feel:-6,pop:10,rain:false},cool:{t:'구름',lo:7,hi:15,feel:5,pop:20,rain:false},rain:{t:'비',lo:9,hi:13,feel:7,pop:80,rain:true}};
+function todayPicks(){const w=WX[V.wx];const T=(w.hi+w.feel)/2;const tops=C.filter(c=>c.k==='top'&&c.st==='입음'),outs=C.filter(c=>c.k==='outer'&&c.st==='입음'),bots=C.filter(c=>c.k==='bottom'&&c.st==='입음');
+ const need=T<5?'아주 두꺼움':T<12?'두꺼움':null;const pick=[];
+ const o1=outs.find(o=>o.th===(need||'두꺼움'))||outs[0],o2=outs.find(o=>o!==o1);
+ const shoes=w.rain?11:10;
+ if(T<12){pick.push({L:[{c:7,ly:'bottom'},{c:4,ly:'in'},{c:3,ly:'mid'},{c:o1.id,ly:'outer'},...(T<5?[{c:12,ly:'acc'}]:[]),{c:shoes,ly:'shoes'}],why:T<5?'3겹 · 아주 두꺼운 겉옷 · 목도리':'3겹 · 두꺼운 겉옷'});
+  pick.push({L:[{c:8,ly:'bottom'},{c:6,ly:'mid'},{c:o2.id,ly:'outer'},{c:shoes,ly:'shoes'}],why:'2겹 · 겉옷'});
+  pick.push({L:[{c:8,ly:'bottom'},{c:4,ly:'in'},{c:3,ly:'mid'},{c:2,ly:'outer'},{c:shoes,ly:'shoes'}],why:'3겹 · 패딩'});}
+ else{pick.push({L:[{c:7,ly:'bottom'},{c:4,ly:'mid'},{c:1,ly:'outer'},{c:shoes,ly:'shoes'}],why:'2겹 · 얇은 겉옷'});pick.push({L:[{c:8,ly:'bottom'},{c:5,ly:'mid'},{c:shoes,ly:'shoes'}],why:'1겹'});pick.push({L:[{c:7,ly:'bottom'},{c:3,ly:'mid'},{c:shoes,ly:'shoes'}],why:'1겹 · 니트'});}
+ if(w.rain)pick.forEach(p=>p.why+=' · 젖어도 되는 신발');return pick;}
+function wxLine(full){const w=WX[V.wx];if(V.rg!=='set')return `<div class="wx"><span class="meta">날씨 없음</span><button class="lnk r" data-act="region">지역 정하기</button></div>`;
+ return `<div class="wx"><b>오늘 ${w.lo}°~${w.hi}°</b><span class="meta">아침 체감 ${w.feel}° · ${w.t} · 비 ${w.pop}%</span><span class="meta r">서울 › 마포구</span>${full?'':''}</div>`;}
+/* ── 몸 평가(앱 규칙, AI 없음) ── */
+function judge(){const M=BODY.M;const n=M[M.length-1];const dn=new Date(n.d);
+ let p=null,word='지난 기록';for(let i=M.length-2;i>=0;i--){const dd=(dn-new Date(M[i].d))/864e5;if(dd>=28&&dd<=40){p=M[i];word='지난달';break;}}if(!p){p=M[M.length-2];}
+ if(!p)return null;const dF=+(n.fk-p.fk).toFixed(1),dM=+(n.mk-p.mk).toFixed(1),dW=+(n.w-p.w).toFixed(1);
+ const wasIn=p.pct<=p.rng[1]&&p.pct>=p.rng[0],isIn=n.pct<=n.rng[1]&&n.pct>=n.rng[0];
+ let kind='same',txt='';
+ if(wasIn&&n.pct>n.rng[1]){kind='bad';txt=`${word}보다 체지방 ${Math.abs(dF)}kg 늘었어요 · 기준 범위 위로 넘어갔어요`;}
+ else if(!wasIn&&isIn){kind='good';txt=`좋아졌어요 · 체지방률 ${n.pct}%, 기준 범위 안으로 돌아왔어요`;}
+ else if(n.pct<n.rng[0]){kind='bad';txt='기준 범위 아래로 내려갔어요';}
+ else if(dF>=.3){kind='bad';txt=`${word}보다 체지방 ${dF}kg 늘었어요`;}
+ else if(dF<=-.3||dM>=.3){kind='good';txt='잘하고 있어요 · '+(dM>=.3&&dF<=-.3?`골격근 ${dM}kg 늘고 체지방 ${Math.abs(dF)}kg 줄었어요`:dM>=.3?`골격근 ${dM}kg 늘었어요`:`체지방 ${Math.abs(dF)}kg 줄었어요`);}
+ else {kind='same';txt=`${word}과 거의 같아요 · 체지방률 ${n.pct}%, 기준 범위 ${isIn?'안쪽':'위'}이에요`;}
+ const goal=BODY.goal?(n.w<=BODY.goal?'목표에 닿았어요':`목표까지 −${(n.w-BODY.goal).toFixed(1)}kg`):'';
+ const before=bodyAt(p.w),now=bodyAt(n.w);let fit='';
+ for(const c of C.filter(c=>c.k==='bottom'||c.k==='top')){const a=fitOf(c,before),b=fitOf(c,now);if(a&&b&&a[1]!=='끼임'&&b[1]==='끼임'){fit={t:`이 ${c.k==='bottom'?'바지':'옷'} 이제 ${b[0]}가 끼어요`,c,kind:'bad'};break;}if(a&&b&&a[1]==='끼임'&&b[1]!=='끼임'){fit={t:`${c.n}이 다시 ${b[0]}에 맞아요`,c,kind:'good'};break;}}
+ return {kind,txt,goal,fit,n,p,dF,dM,dW,word};}
+/* ── 화면 ── */
+const S={tab:'clo',kf:'all',of:'all',btab:'body',wear:null,fitOn:true};
+const TABS=[['clo','옷'],['out','코디'],['me','내 몸']];
+function topBar(t,sub,backable,right){return `${backable?'<button class="back" data-act="back" aria-label="뒤로">‹</button>':''}<span class="t">${esc(t)}</span>${sub?`<span class="sub">${esc(sub)}</span>`:''}<span class="r">${right||''}</span>`;}
+function render(){const c=cur();const rb=railBar([['day','☀','하루'],['todo','✓','할 일'],['note','▤','노트'],['photo','▣','사진'],['more','≡','더보기']],'note');
+ $('#rail').innerHTML=rb.rail;$('#bar').innerHTML=rb.bar;closeMenu();
+ const T=$('#top'),Tb=$('#tabs'),B=$('#body');Tb.innerHTML='';
+ if(c.scr==='folder'){T.innerHTML=topBar('노트','',false,'');B.innerHTML=`<div class="box">${['업무','개인','읽을 거리'].map(n=>`<div class="row"><span>▸</span><span class="x">${n}</span></div>`).join('')}<div class="row" data-act="openCloset"><span>▾</span><span class="x">옷장</span><span class="m">옷 ${C.length} · 코디 ${O.length}</span></div></div><p class="meta" style="margin:8px 4px">가짜 노트 폴더 목록 — '옷장' 폴더를 누르면 옷장 보기로 열려요.</p>`;return;}
+ if(c.scr==='closet'){T.innerHTML=topBar('옷장','노트 › 개인',true,`<button class="ib" data-act="search" aria-label="찾기">⌕</button><button class="ib" data-act="add" aria-label="새 옷">＋</button><button class="ib" data-act="more" aria-label="더보기">⋯</button>`);
+  Tb.innerHTML=`<div class="tabs" role="tablist">${TABS.map(t=>`<button role="tab" data-tab="${t[0]}" class="${S.tab===t[0]?'on':''}">${t[1]}${t[0]==='clo'?`<span class="n">${C.length}</span>`:t[0]==='out'?`<span class="n">${O.length}</span>`:''}</button>`).join('')}</div>`;
+  B.innerHTML=(V.b==='b2'&&S.tab!=='me'?topToday():'')+(S.tab==='clo'?clothes():S.tab==='out'?outfits():me());return;}
+ if(c.scr==='item'){const it=byId(c.p.id);if(!it){back();return;}T.innerHTML=topBar(it.n,KIND[it.k],true,`<button class="ib" data-act="itemMore" aria-label="더보기">⋯</button>`);
+  B.innerHTML=document.body.classList.contains('pc')?`<div class="pcsplit"><div>${clothes(true)}</div><div class="side box" style="padding:10px">${itemDetail(it)}</div></div>`:itemDetail(it);return;}
+ if(c.scr==='board'){const o=c.p.o;T.innerHTML=topBar(o.n||'오늘 추천','코디',true,o.id?`<button class="ib" data-act="boardMore" aria-label="더보기">⋯</button>`:'');B.innerHTML=board(o);return;}}
+NAV.render=(fwd,popped)=>{render();const b=$('#body');if(!fwd&&popped)requestAnimationFrame(()=>{b.scrollTop=cur().y||0;});else if(fwd)b.scrollTop=0;};
+function topToday(){const p=todayPicks()[0];return `<details class="box" style="margin-bottom:6px"><summary style="display:flex;gap:8px;align-items:center">${V.rg==='set'?`<b style="font-weight:500;color:var(--kptu-ink)">오늘 ${WX[V.wx].lo}°~${WX[V.wx].hi}°</b><span>${esc(p.why)}</span>`:'날씨 없음'}</summary><div style="padding:0 8px 8px">${wxLine()}${todayRow()}</div></details>`;}
+function clothes(compact){const ks=[['all','전체'],...Object.entries(KIND)];let L=C.filter(c=>S.kf==='all'||c.k===S.kf);if(S.q)L=L.filter(c=>(c.n+c.br+c.cl).includes(S.q));
+ const chips=`<div class="chips noswipe">${ks.map(k=>`<button class="chip ${S.kf===k[0]?'on':''}" data-kf="${k[0]}">${k[1]} ${k[0]==='all'?C.length:C.filter(c=>c.k===k[0]).length}</button>`).join('')}</div>`+(S.q?`<div class="meta" style="margin:0 2px 6px">'${esc(S.q)}' 찾음 ${L.length}벌 <button class="lnk" data-act="clearq">찾기 지우기</button></div>`:'');
+ if(!L.length)return chips+`<div class="empty"><button class="btn" data-act="add">＋ 새 옷</button></div>`;
+ const tagSt=c=>c.st==='정리 예정'?`<span class="st tag warn">정리 예정</span>`:'';
+ if(V.a==='a3')return chips+`<div class="box li">${L.map(c=>`<div class="row it" data-id="${c.id}" tabindex="0">${itemSvg(c)}<span class="x">${esc(c.n)} <span class="meta">${esc(c.br)} · ${esc(c.sz)}</span></span>${c.st==='정리 예정'?'<span class="tag warn">정리 예정</span>':''}<span class="m">${md(c.worn[0]||'—')}</span></div>`).join('')}</div>`;
+ return chips+`<div class="grid ${V.a==='a2'?'g2':''}">${L.map(c=>`<div class="cl it" data-id="${c.id}" tabindex="0">${itemSvg(c)}<div class="nm">${esc(c.n)}</div>${V.a==='a2'?`<div class="k2">${esc(c.br)} · ${esc(c.sz)} · 마지막 ${md(c.worn[0]||'—')}</div>`:''}${tagSt(c)}</div>`).join('')}</div>`;}
+function todayRow(){return `<div class="today noswipe">${todayPicks().map((p,i)=>`<div class="oc" data-today="${i}" tabindex="0">${wornSvg(p.L)}<div class="nm">오늘 ${i+1}</div><div class="k2">${esc(p.why)}</div></div>`).join('')}</div>`;}
+function outfits(){let L=O.filter(o=>S.of==='all'||(S.of==='star'&&o.star)||(S.of==='cl'&&o.by==='Claude')||o.pl===S.of);
+ return (V.b==='b1'?`<div class="box" style="padding-bottom:6px">${wxLine()}<div style="padding:0 6px">${todayRow()}</div></div>`:'')+
+ `<div class="chips noswipe" style="margin-top:8px">${[['all','전체'],['star','별'],['cl','추천'],['출근','출근'],['주말','주말']].map(k=>`<button class="chip ${S.of===k[0]?'on':''}" data-of="${k[0]}">${k[1]}</button>`).join('')}</div>`+
+ (L.length?`<div class="grid">${L.map(o=>`<div class="oc ot" data-oid="${o.id}" tabindex="0">${wornSvg(o.L)}<div class="nm">${o.star?'★ ':''}${esc(o.n)}</div><div class="k2">${o.by==='Claude'?'추천 · ':''}${o.worn.length?'입음 '+o.worn.length+' · '+md(o.worn[0]):'안 입음'}</div></div>`).join('')}</div>`:`<div class="empty">없음</div>`);}
+function spark(vals,col){const mn=Math.min(...vals),mx=Math.max(...vals),r=mx-mn||1;const pts=vals.map((v,i)=>`${(i/(vals.length-1||1))*96+2},${24-(v-mn)/r*20}`).join(' ');return `<svg viewBox="0 0 100 26" preserveAspectRatio="none"><polyline fill="none" stroke="${col}" stroke-width="1.5" points="${pts}"/></svg>`;}
+function me(){const J=judge();const n=BODY.M[BODY.M.length-1];const M=BODY.M;
+ const jLine=!J?'':V.d==='d1'?`<div class="judge ${J.kind}">${esc(J.txt)}${J.goal?` <span style="opacity:.8">· ${esc(J.goal)}</span>`:''}</div>${J.fit?`<div class="judge ${J.fit.kind}" style="margin-top:0">${esc(J.fit.t)} · <button class="lnk" data-open="${J.fit.c.id}">${esc(J.fit.c.n)}</button></div>`:''}`
+  :`<div style="margin:6px 0;font-size:var(--ds-text-meta)">${[['체중',n.w+'kg',J.dW,J.dW>.5?'bad':J.dW<-.5?'good':'same'],['체지방',n.fk+'kg',J.dF,J.dF>=.3?'bad':J.dF<=-.3?'good':'same'],['체지방률',n.pct+'%',null,n.pct>n.rng[1]?'bad':'same'],['골격근',n.mk+'kg',J.dM,J.dM>=.3?'good':'same']].map(x=>`<span style="margin-right:10px">${x[0]} <b style="font-weight:500">${x[1]}</b>${x[2]!=null?` <span class="meta">${x[2]>0?'+':''}${x[2]}</span>`:''}<span class="jc ${x[3]==='same'?'':x[3]}">${x[3]==='bad'?(x[0]==='체지방률'?'↑ 범위 위':'나빠짐'):x[3]==='good'?'좋아짐':'그대로'}</span></span>`).join('')}</div>${J.fit?`<div class="meta">${esc(J.fit.t)} · <button class="lnk" data-open="${J.fit.c.id}">${esc(J.fit.c.n)}</button></div>`:''}`;
+ const hint=!BODY.hideHint&&Math.abs(n.w-BODY.drawnW)>=2?`<div class="row" style="border:0;padding:4px 2px;cursor:default"><span class="x meta">체형 그림은 ${md(BODY.drawnAt)}(${BODY.drawnW}kg) 때 · 지금 ${n.w}kg — Claude 대화에서 '체형 다시 그려 줘'</span><button class="ib" data-act="hintMore" aria-label="더보기" style="min-width:28px;height:28px">⋯</button></div>`:'';
+ return `<div class="body2"><div class="fig">${wornSvg([],{ghost:BODY.drawnW})}<div class="meta" style="text-align:center;padding-bottom:4px">어림 · 그린 때 ${BODY.drawnW}kg</div></div><div style="flex:1"><div style="font-size:var(--ds-text-title);font-weight:500">${n.w}kg <span class="meta">${md(n.d)} 잰 값</span></div>${jLine}${hint}</div></div>
+ <div class="spk" style="margin-top:8px">${[['체중',M.map(m=>m.w),n.w+'kg','#3d4752'],['체지방량',M.map(m=>m.fk),n.fk+'kg','#9a3b2e'],['골격근량',M.map(m=>m.mk),n.mk+'kg','#2f6b3d']].map(s=>`<div class="s"><div class="meta">${s[0]}</div><b>${s[2]}</b>${spark(s[1],s[3])}</div>`).join('')}</div>
+ <div class="sec">잰 기록<button class="a" data-act="measure">＋ 측정</button></div>
+ <div class="box">${[...M].reverse().map((m,i)=>`<div class="row ms" data-mi="${M.length-1-i}" tabindex="0"><span class="m" style="width:44px">${md(m.d)}</span><span class="x">${m.w}kg · 체지방률 ${m.pct}% · 골격근 ${m.mk}kg</span></div>`).join('')}</div>
+ <p class="meta" style="margin:8px 2px">기준 범위: 측정지 값(체지방률 ${n.rng[0]}~${n.rng[1]}%) · 목표 ${BODY.goal}kg (기준 범위 안만 받아요)</p>`;}
+function itemDetail(it){const tl=[...it.worn.map(d=>({d,ic:'👕',t:'입음',c:(O.find(o=>o.worn.includes(d)&&o.L.some(l=>l.c===it.id))||{}).n})),...(it.wash||[]).map(d=>({d,ic:'🧺',t:'세탁'})),...(it.log||[])].sort((a,b)=>b.d.localeCompare(a.d));
+ const P=[['종류',KIND[it.k]+' › '+({coat:'코트',pad:'패딩',knit:'니트',shirt:'셔츠',tee:'티셔츠',hood:'후드',pants:'바지',jeans:'청바지',snk:'운동화',dress:'구두',scarf:'목도리'})[it.s],'k'],['브랜드',it.br,'br'],['사이즈',it.sz,'sz'],['가격',won(it.pr),'pr'],['산 날',it.bd,'bd'],['색',it.cl,'cl'],['재질',it.mt,'mt'],['계절',it.se.join('·'),'se'],['두께',it.th,'th'],['방수',it.wp?'예':'아니요','wp'],['상태',it.st,'st'],['관리법',it.care,'care'],['마지막 입은 날',it.worn[0]||'—','']];
+ const ft=fitOf(it,bodyNow());
+ return `<div class="hero">${itemSvg(it)}<div style="flex:1"><div style="font-size:var(--ds-text-head);font-weight:500">${esc(it.n)}</div><div class="meta">${esc(it.br)} · ${esc(it.sz)}${ft?` · <span class="tag ${ft[1]==='끼임'?'bad':ft[1]==='딱'?'':'good'}">${ft[0]} ${ft[1]}</span>`:''}</div><div class="meta">입음 ${it.worn.length}번 · 그림 ${it.by==='Claude'?'Claude가 그림':'아이콘'}</div><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn p" data-act="wearItem">오늘 입음</button><button class="btn" data-act="toOutfit">코디 만들기</button></div></div></div>
+ <div class="tabs" style="padding:0;background:none;margin-bottom:6px" role="tablist"><button role="tab" data-it="body" class="${S.btab==='body'?'on':''}">본문</button><button role="tab" data-it="log" class="${S.btab==='log'?'on':''}">기록<span class="n">${tl.length}</span></button></div>
+ ${S.btab==='body'?`<div class="box">${P.map(p=>`<div class="prop" data-f="${p[2]}" tabindex="0"><span class="l">${p[0]}</span><span class="v">${esc(p[1])}</span>${['br','sz','mt','care','cl'].includes(p[2])&&it.by==='Claude'?'<span class="by">Claude</span>':''}</div>`).join('')}</div>
+ <details class="box" style="margin-top:6px"${Object.keys(it.ms).length?'':' hidden'}><summary>실측 ${Object.entries(it.ms).map(([k,v])=>k+' '+v).join(' · ')}</summary><div style="padding:0 10px 8px" class="meta">${it.k==='bottom'?'허리·엉덩이는 단면(cm), 총장':'어깨·가슴 단면(cm), 총장'} — 내 몸 치수와 비교해 핏(끼임·딱·넉넉)을 셈해요. <button class="lnk" data-f="ms">고치기</button></div></details>
+ <div class="box" style="margin-top:6px;padding:8px 10px;min-height:44px;cursor:text" data-f="memo" tabindex="0">${it.memo?esc(it.memo):'<span class="meta">메모</span>'}</div>`
+ :`<div style="display:flex;justify-content:flex-end;margin-bottom:6px"><button class="btn" data-act="addLog">＋ 기록</button></div><div class="box">${tl.length?tl.map((x,i)=>`<div class="tl" data-li="${i}" tabindex="0"><span class="d">${md(x.d)}</span><span>${x.ic} ${esc(x.t)}${x.c?` <span class="meta">· ${esc(x.c)}과</span>`:''}${x.m?` <span class="meta">· ${esc(x.m)}</span>`:''}</span></div>`).join(''):'<div class="empty">기록 없음</div>'}</div>`}`;}
+function board(o){const pc=document.body.classList.contains('pc');const col=V.c==='c1';
+ const L=o.L;const ord={outer:0,acc:1,mid:2,in:3,bottom:4,shoes:5};const nm={outer:'겉옷',acc:'소품',mid:'상의',in:'상의 안',bottom:'하의',shoes:'신발'};
+ const sorted=[...L].sort((a,b)=>ord[a.ly]-ord[b.ly]);let chips='';
+ sorted.forEach((l,i)=>{const c=byId(l.c);chips+=`<button class="lc ${l.hidden?'off':''}" data-li="${L.indexOf(l)}"><span class="ly">${nm[l.ly]}</span>${esc(c?c.n:'빈 옷')}</button>`;
+  const nx=sorted[i+1];if(nx&&l.ly==='mid'&&nx.ly==='in')chips+=`<button class="lc sw" data-swap="${L.indexOf(l)},${L.indexOf(nx)}" aria-label="입는 순서 바꾸기">⇅</button>`;
+  if(nx&&(l.ly==='in'||(l.ly==='mid'&&nx.ly==='bottom'))&&nx.ly==='bottom')chips+=`<button class="lc ${L.some(x=>x.tuck)?'on':''}" data-act="tuck">넣어 입기</button>`;});
+ chips+=`<button class="lc ${S.fitOn?'on':''}" data-act="fit">핏</button><button class="lc sw" data-act="addLayer" aria-label="층 더하기">＋</button>`;
+ const fig=`<div class="fig">${wornSvg(L,{fit:S.fitOn})}</div>`;
+ return `<div class="board ${col?'col':''}">${fig}<div class="layers ${col?'h':''} noswipe">${chips}</div></div>
+ <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;justify-content:${col?'center':'flex-start'}">${o.id?`<button class="btn p" data-act="wearOutfit">오늘 입음</button>`:`<button class="btn p" data-act="saveOutfit">코디로 저장</button><button class="btn" data-act="wearOutfit">오늘 입음</button>`}</div>
+ <p class="meta" style="text-align:${col?'center':'left'};margin:8px 2px">${o.id?`입은 날 ${o.worn.length}번${o.worn.length?' · 마지막 '+md(o.worn[0]):''} · ${o.by==='Claude'?'Claude 추천으로 만듦':'손으로 만듦'}`:esc(o.why||'')}</p>
+ <p class="meta" style="text-align:${col?'center':'left'};margin:0 2px">칩 한 번 = 빼 보기·다시 입기 · 꾹 누르기·우클릭 = [바꾸기][빼기][옷 열기] · 그림 크기는 옷 실측이 정해요</p>`;}
+/* ── 동작 ── */
+function wearItem(it){const d='2026-12-16';if(it.worn[0]===d){toast('이미 오늘 입음으로 적혀 있어요');return;}it.worn.unshift(d);render();toast(`오늘 입음 · ${it.n}`,()=>{it.worn.shift();render();});}
+function wearOutfit(o){const d='2026-12-16';const ch=[];if(o.worn&&o.worn[0]!==d){o.worn.unshift(d);ch.push(()=>o.worn.shift());}
+ o.L.filter(l=>!l.hidden).forEach(l=>{const c=byId(l.c);if(c&&c.worn[0]!==d){c.worn.unshift(d);ch.push(()=>c.worn.shift());}});
+ render();toast(`오늘 입음 · 옷 ${o.L.filter(l=>!l.hidden).length}벌 마지막 입은 날도 바뀜 · 하루 기록에 한 줄`,()=>{ch.forEach(f=>f());render();});}
+function editField(it,f){if(!f)return;
+ const lab={k:'종류',br:'브랜드',sz:'사이즈',pr:'가격',bd:'산 날',cl:'색',mt:'재질',se:'계절',th:'두께',wp:'방수',st:'상태',care:'관리법',memo:'메모',ms:'실측(cm)'}[f];
+ let inp;if(f==='bd')inp=`<input type="date" id="fv" value="${it.bd}">`;
+ else if(f==='st')inp=`<select id="fv">${['입음','보관','정리 예정'].map(x=>`<option ${x===it.st?'selected':''}>${x}</option>`).join('')}</select>`;
+ else if(f==='th')inp=`<select id="fv">${['얇음','보통','두꺼움','아주 두꺼움'].map(x=>`<option ${x===it.th?'selected':''}>${x}</option>`).join('')}</select>`;
+ else if(f==='wp')inp=`<select id="fv"><option ${it.wp?'selected':''}>예</option><option ${it.wp?'':'selected'}>아니요</option></select>`;
+ else if(f==='se')inp=`<span style="display:flex;gap:10px">${['봄','여름','가을','겨울'].map(x=>`<label><input type="checkbox" value="${x}" ${it.se.includes(x)?'checked':''}> ${x}</label>`).join('')}</span>`;
+ else if(f==='memo')inp=`<textarea id="fv">${esc(it.memo||'')}</textarea>`;
+ else if(f==='ms')inp=`<span style="display:flex;gap:6px;flex-wrap:wrap">${Object.entries(it.ms).map(([k,v])=>`<label class="meta">${k} <input data-k="${k}" type="number" value="${v}" style="width:64px;height:30px"></label>`).join('')}</span>`;
+ else if(f==='k'){toast('종류는 노트를 다른 하위 폴더로 옮기면 바뀌어요');return;}
+ else inp=`<input id="fv" value="${esc(f==='pr'?it.pr:it[f])}" ${f==='pr'?'type="number" inputmode="numeric"':''}>`;
+ openSheet(lab,`<div class="fld"><span>${lab}</span>${inp}</div><div style="display:flex;justify-content:flex-end;gap:6px;margin-top:8px"><button class="btn" data-x>취소</button><button class="btn p" data-ok>저장</button></div>`,p=>{
+  p.querySelector('[data-x]').onclick=closeSheet;
+  p.querySelector('[data-ok]').onclick=()=>{const old=JSON.stringify(it);
+   if(f==='se')it.se=$$('input:checked',p).map(x=>x.value);else if(f==='wp')it.wp=$('#fv',p).value==='예';else if(f==='ms')$$('input',p).forEach(x=>it.ms[x.dataset.k]=+x.value);else if(f==='pr')it.pr=+$('#fv',p).value||0;else it[f]=$('#fv',p).value;
+   closeSheet();render();toast(`${lab} 저장됨`,()=>{Object.assign(it,JSON.parse(old));render();});};});}
+function itemMenu(it){return [{t:'열기',f:()=>go('item',{id:it.id})},{t:'오늘 입음',f:()=>wearItem(it)},{t:'코디 만들기',f:()=>newOutfitFrom(it)},{t:it.st==='정리 예정'?'입음으로':'정리 예정으로',f:()=>{const o=it.st;it.st=it.st==='정리 예정'?'입음':'정리 예정';render();toast('상태: '+it.st,()=>{it.st=o;render();});}},'-',{t:'휴지통으로',del:true,f:()=>{const i=C.indexOf(it);C.splice(i,1);if(cur().scr==='item')back();else render();toast(`휴지통으로 · ${it.n} (코디에는 '빈 옷'으로 남아요)`,()=>{C.splice(i,0,it);render();});}}];}
+function newOutfitFrom(it){const ly=it.k==='bottom'?'bottom':it.k==='outer'?'outer':it.k==='shoes'?'shoes':it.k==='acc'?'acc':'mid';const L=[{c:it.id,ly}];if(ly!=='bottom')L.push({c:7,ly:'bottom'});if(ly!=='shoes')L.push({c:10,ly:'shoes'});go('board',{o:{n:'',L,why:'고른 옷으로 시작 — ＋로 층을 더해 보세요'}});}
+function outfitMenu(o){return [{t:'열기',f:()=>go('board',{o})},{t:'오늘 입음',f:()=>wearOutfit(o)},{t:o.star?'별 빼기':'별 달기',f:()=>{o.star=!o.star;render();}},{t:'이름 바꾸기',f:()=>renameOutfit(o)},'-',{t:'휴지통으로',del:true,f:()=>{const i=O.indexOf(o);O.splice(i,1);if(cur().scr==='board')back();else render();toast('휴지통으로 · '+o.n,()=>{O.splice(i,0,o);render();});}}];}
+function renameOutfit(o){openSheet('이름 바꾸기',`<div class="fld"><span>이름</span><input id="fv" value="${esc(o.n)}"></div><div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn p" data-ok>저장</button></div>`,p=>{p.querySelector('[data-ok]').onclick=()=>{o.n=$('#fv',p).value||o.n;closeSheet();render();};});}
+function layerPick(o,li,newKind){const l=li!=null?o.L[li]:null;const k=l?byId(l.c)?.k:newKind;
+ const map={bottom:'bottom',outer:'outer',top:'mid',shoes:'shoes',acc:'acc'};
+ const kinds=newKind===undefined&&!l?Object.keys(KIND):null;
+ if(kinds){openSheet('층 더하기',`<div class="chips">${kinds.map(x=>`<button class="chip" data-k="${x}">${KIND[x]}</button>`).join('')}</div>`,p=>p.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){closeSheet();layerPick(o,null,b.dataset.k);}}));return;}
+ const L=C.filter(c=>c.k===k);
+ openSheet(l?'바꾸기 · '+KIND[k]:KIND[k]+' 더하기',`<div class="pick">${L.map(c=>`<div class="cl ${l&&l.c===c.id?'cur':''}" data-pc="${c.id}" tabindex="0">${itemSvg(c)}<div class="nm">${esc(c.n)}</div></div>`).join('')}</div>`,p=>p.addEventListener('click',e=>{const b=e.target.closest('[data-pc]');if(!b)return;const id=+b.dataset.pc;
+  if(l){const old=l.c;l.c=id;closeSheet();render();toast('바꿈',()=>{l.c=old;render();});}
+  else{let ly=map[k];if(ly==='mid'&&o.L.some(x=>x.ly==='mid'))ly=o.L.some(x=>x.ly==='in')?'mid':'in';o.L.push({c:id,ly});closeSheet();render();toast('층 더함',()=>{o.L.pop();render();});}}));}
+function measureSheet(mi){const M=BODY.M;const m=mi!=null?M[mi]:{d:'2026-12-16',w:'',fk:'',pct:'',mk:'',rng:[15,25]};
+ openSheet(mi!=null?'측정 고치기':'측정 더하기',`<div class="fld"><span>날짜</span><input type="date" id="md" value="${m.d}"></div><div class="fld"><span>체중 kg</span><input id="mw" type="number" step=".1" inputmode="decimal" value="${m.w}"></div><div class="fld"><span>체지방률 %</span><input id="mp" type="number" step=".1" inputmode="decimal" value="${m.pct}"></div><div class="fld"><span>골격근 kg</span><input id="mk" type="number" step=".1" inputmode="decimal" value="${m.mk}"></div><p class="meta">측정지 사진은 Claude 대화에 올리면 칸을 채워 저장해요. 체지방량은 체중 × 체지방률로 셈해요.</p><div style="display:flex;justify-content:flex-end;gap:6px">${mi!=null?'<button class="btn" data-del style="color:var(--kptu-danger)">삭제</button>':''}<button class="btn p" data-ok>저장</button></div>`,p=>{
+  p.querySelector('[data-ok]').onclick=()=>{const w=+$('#mw',p).value,pct=+$('#mp',p).value,mk=+$('#mk',p).value;if(!w||!pct||!mk){toast('세 칸을 모두 넣어 주세요');return;}
+   const n={d:$('#md',p).value,w,pct,mk,fk:+(w*pct/100).toFixed(1),rng:[15,25]};const snap=JSON.stringify(M);
+   if(mi!=null)M[mi]=n;else{const same=M.findIndex(x=>x.d===n.d);if(same>=0)M[same]=n;else M.push(n);}M.sort((a,b)=>a.d.localeCompare(b.d));closeSheet();render();toast('저장됨 · 평가 줄이 다시 셈해졌어요',()=>{BODY.M.splice(0,BODY.M.length,...JSON.parse(snap));render();});};
+  const del=p.querySelector('[data-del]');if(del)del.onclick=()=>{const old=M.splice(mi,1)[0];closeSheet();render();toast('삭제됨',()=>{M.splice(mi,0,old);render();});};});}
+const app=$('#app');
+app.addEventListener('click',e=>{const t=e.target;const a=t.closest('[data-act]')?.dataset.act;const c=cur();
+ if(a==='back'){back();return;}
+ if(a==='openCloset'){go('closet');return;}
+ const tab=t.closest('[data-tab]');if(tab){S.tab=tab.dataset.tab;render();return;}
+ const kf=t.closest('[data-kf]');if(kf){S.kf=kf.dataset.kf;render();return;}
+ const of=t.closest('[data-of]');if(of){S.of=of.dataset.of;render();return;}
+ const itb=t.closest('[data-it]');if(itb){S.btab=itb.dataset.it;render();return;}
+ const op=t.closest('[data-open]');if(op){go('item',{id:+op.dataset.open});return;}
+ if(a==='region'){openSheet('지역 정하기',`<div class="fld"><span>시·도</span><select><option>서울</option><option>경기</option><option>부산</option></select></div><div class="fld"><span>시·군·구</span><select><option>마포구</option><option>종로구</option><option>강남구</option></select></div><p class="meta">기기 위치는 묻지 않아요. 날씨는 이 지역 하나로만 받아요.</p><div style="display:flex;justify-content:flex-end"><button class="btn p" data-ok>저장</button></div>`,p=>p.querySelector('[data-ok]').onclick=()=>{V.rg='set';closeSheet();K.varDraw();render();toast('지역 저장됨 · 서울 › 마포구');});return;}
+ if(a==='search'){openSheet('옷 찾기',`<div class="fld"><span>찾는 말</span><input id="q" placeholder="이름·브랜드·색" value="${esc(S.q||'')}"></div><div style="display:flex;justify-content:flex-end"><button class="btn p" data-ok>찾기</button></div>`,p=>{const f=()=>{S.q=$('#q',p).value.trim();S.tab='clo';closeSheet();render();};p.querySelector('[data-ok]').onclick=f;$('#q',p).onkeydown=e=>{if(e.key==='Enter')f();};});return;}
+ if(a==='clearq'){S.q='';render();return;}
+ if(a==='add'){openSheet('새 옷',`<div class="fld"><span>사진</span><input type="file" accept="image/*" id="ph" style="height:auto;border:0;padding:0"></div><div id="pv"></div><div class="fld"><span>이름</span><input id="nn" placeholder="예: 초록 카디건"></div><div class="fld"><span>종류</span><select id="nk">${Object.entries(KIND).map(([k,v])=>`<option value="${k}" ${k==='top'?'selected':''}>${v}</option>`).join('')}</select></div><div class="fld"><span>색</span><input id="nc" type="color" value="#5f7f62" style="flex:none;width:48px;padding:2px"></div><p class="meta">택·세탁 기호 읽기와 그림은 Claude 대화에서 채워요. 그림이 없으면 색·모양 아이콘으로 보여요.</p><div style="display:flex;justify-content:flex-end"><button class="btn p" data-ok>저장</button></div>`,p=>{
+  $('#ph',p).onchange=e=>{const f=e.target.files[0];if(f){const u=URL.createObjectURL(f);$('#pv',p).innerHTML=`<img src="${u}" alt="고른 사진" style="max-height:90px;border-radius:8px;margin:2px 0 4px 72px">`;}};
+  p.querySelector('[data-ok]').onclick=()=>{const n=$('#nn',p).value.trim()||'새 옷';const k=$('#nk',p).value;const s={outer:'coat',top:'knit',bottom:'pants',shoes:'snk',acc:'scarf'}[k];
+   const it={id:nextId++,n,k,s,col:$('#nc',p).value,br:'—',sz:'—',ms:{},pr:0,bd:'2026-12-16',cl:'—',mt:'—',se:[],th:'보통',wp:false,st:'입음',care:'—',worn:[],by:'손'};C.unshift(it);closeSheet();S.tab='clo';S.kf='all';render();toast('저장됨 · '+n,()=>{C.shift();render();});};});return;}
+ if(a==='more'){const r=t.getBoundingClientRect();openMenu(r.left,r.bottom,[{t:'노트 목록으로 보기',f:()=>toast('흉내: 이 폴더를 보통 노트 목록으로 봐요')},{t:'지역 바꾸기',f:()=>app.querySelector('[data-act=region]')?.click()||($('#top').insertAdjacentHTML('beforeend','<button hidden data-act="region"></button>'),$('#top [data-act=region]').click())},{t:'휴지통',f:()=>toast('흉내: 노트 휴지통')}]);return;}
+ if(a==='itemMore'){const r=t.getBoundingClientRect();openMenu(r.left-120,r.bottom,itemMenu(byId(c.p.id)));return;}
+ if(a==='boardMore'){const r=t.getBoundingClientRect();openMenu(r.left-120,r.bottom,outfitMenu(c.p.o));return;}
+ if(a==='wearItem'){wearItem(byId(c.p.id));return;}
+ if(a==='toOutfit'){newOutfitFrom(byId(c.p.id));return;}
+ if(a==='addLog'){const it=byId(c.p.id);openSheet('기록 더하기',`<div class="fld"><span>날짜</span><input type="date" id="ld" value="2026-12-16"></div><div class="fld"><span>아이콘</span><select id="li"><option value="👕|입음">👕 입음</option><option value="🧺|세탁">🧺 세탁</option><option value="🪡|수선">🪡 수선</option></select></div><div class="fld"><span>코멘트</span><input id="lm" placeholder="한 줄(선택)"></div><div style="display:flex;justify-content:flex-end"><button class="btn p" data-ok>저장</button></div>`,p=>p.querySelector('[data-ok]').onclick=()=>{const [ic,tt]=$('#li',p).value.split('|');const d=$('#ld',p).value;if(tt==='입음'){it.worn.push(d);it.worn.sort().reverse();}else{(it.log=it.log||[]).push({d,ic,t:tt,m:$('#lm',p).value});}closeSheet();render();toast('기록 더함');});return;}
+ if(a==='wearOutfit'){wearOutfit(c.p.o);return;}
+ if(a==='saveOutfit'){const o=c.p.o;o.id=nextO++;o.n='오늘 추천 '+(O.length+1);o.by='손';o.pl='출근';o.star=false;o.worn=o.worn||[];O.unshift(o);render();toast('코디로 저장됨 · '+o.n,()=>{O.shift();delete o.id;render();});return;}
+ if(a==='tuck'){const o=c.p.o;const b=o.L.find(l=>l.ly==='bottom');if(b){b.tuck=!b.tuck;render();}return;}
+ if(a==='fit'){S.fitOn=!S.fitOn;render();return;}
+ if(a==='addLayer'){layerPick(c.p.o,null);return;}
+ if(a==='measure'){measureSheet();return;}
+ if(a==='hintMore'){const r=t.getBoundingClientRect();openMenu(r.left-120,r.bottom,[{t:'오늘은 숨기기',f:()=>{BODY.hideHint=true;render();toast('오늘은 숨김',()=>{BODY.hideHint=false;render();});}}]);return;}
+ const sw=t.closest('[data-swap]');if(sw){const [i,j]=sw.dataset.swap.split(',').map(Number);const o=c.p.o;const a1=o.L[i].ly;o.L[i].ly=o.L[j].ly;o.L[j].ly=a1;render();toast('입는 순서 바꿈',()=>{const b1=o.L[i].ly;o.L[i].ly=o.L[j].ly;o.L[j].ly=b1;render();});return;}
+ const lc=t.closest('.lc[data-li]');if(lc){const l=c.p.o.L[+lc.dataset.li];l.hidden=!l.hidden;render();return;}
+ const it=t.closest('.it');if(it){go('item',{id:+it.dataset.id});return;}
+ const td=t.closest('[data-today]');if(td){const p=todayPicks()[+td.dataset.today];go('board',{o:{n:'',L:p.L.map(x=>({...x})),why:'오늘 날씨 규칙으로 고름: '+p.why}});return;}
+ const ot=t.closest('.ot');if(ot){go('board',{o:oById(+ot.dataset.oid)});return;}
+ const pr=t.closest('[data-f]');if(pr&&c.scr==='item'){editField(byId(c.p.id),pr.dataset.f);return;}
+ const ms=t.closest('.ms');if(ms){measureSheet(+ms.dataset.mi);return;}
+});
+app.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[tabindex="0"]')){e.target.click();}});
+bindMenu(app,'.it',el=>itemMenu(byId(+el.dataset.id)));
+bindMenu(app,'.ot',el=>outfitMenu(oById(+el.dataset.oid)));
+bindMenu(app,'.lc[data-li]',el=>{const o=cur().p.o;const l=o.L[+el.dataset.li];return [{t:'바꾸기',f:()=>layerPick(o,+el.dataset.li)},{t:l.hidden?'다시 입기':'빼기',f:()=>{l.hidden=!l.hidden;render();}},{t:'옷 열기',f:()=>go('item',{id:l.c})},'-',{t:'층에서 지우기',del:true,f:()=>{const i=o.L.indexOf(l);o.L.splice(i,1);render();toast('층에서 지움',()=>{o.L.splice(i,0,l);render();});}}];});
+swipe($('#body'),()=>{if(cur().scr!=='closet')return;const i=TABS.findIndex(t=>t[0]===S.tab);if(i<TABS.length-1){S.tab=TABS[i+1][0];render();}},()=>{if(cur().scr!=='closet')return;const i=TABS.findIndex(t=>t[0]===S.tab);if(i>0){S.tab=TABS[i-1][0];render();}});
+const DEFS=[{k:'a',label:'A 옷 목록',opts:[['a1','①그림 칸'],['a2','②그림+칸 두 줄'],['a3','③줄 목록']]},{k:'b',label:'B 오늘 코디',opts:[['b1','①[코디] 맨 위'],['b2','②옷장 맨 위 접은 줄']]},{k:'c',label:'C 층 칩',opts:[['c1','①그림 아래 한 줄'],['c2','②그림 옆 세로']]},{k:'d',label:'D 몸 평가',opts:[['d1','①평가 한 줄'],['d2','②칸마다 판정']]},{k:'wx',label:'날씨',opts:[['cold','추움'],['cool','선선'],['rain','비']]},{k:'rg',label:'지역',opts:[['set','정함'],['none','안 정함']]}];
+varBar(DEFS,V,()=>render());
+NAV.stack=[{scr:'folder',p:{}},{scr:'closet',p:{}}];render();
+}
+</script>
+</body></html>
