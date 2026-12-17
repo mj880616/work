@@ -65,7 +65,7 @@ const WRAPPED = ['account-delete', 'ai-assist', 'arsenal-photo', 'record-backup'
   'google-calendar', 'google-tasks', 'library-files', 'meeting-ai-draft', 'meeting-ai-ingest', 'meeting-files', 'meeting-transcribe', 'mcp-read', 'news-feed',
   'note-import', 'onedrive-photos', 'outside-feed', 'page-ai-draft', 'phone-push', 'release-notes-sync', 'share-page-media', 'tg-send', 'workspace-drive'];
 // 자기 출처 목록을 따로 가진 공개·로그인 전달 함수, 그리고 410만 돌려주는 퇴역 함수.
-const OWN_ORIGINS = ['auth-handoff', 'pc0914-checklist', 'pc0921-board', 'public-page-edit', 'public-policy-drive', 'share-page-read', 'push-notifications'];
+const OWN_ORIGINS = ['auth-handoff', 'public-policy-drive', 'share-page-read', 'push-notifications'];
 
 test('no Edge function source sends a wildcard CORS origin; Web2 functions go through withWebCors', () => {
   const dirs = readdirSync(FN, { withFileTypes: true }).filter(d => d.isDirectory() && !d.name.startsWith('_')).map(d => d.name).sort();
@@ -83,7 +83,7 @@ test('no Edge function source sends a wildcard CORS origin; Web2 functions go th
 });
 
 const SAFE = ['document-actions', 'document-ai-index', 'event-media', 'google-calendar', 'google-tasks', 'library-files', 'meeting-ai-draft',
-  'meeting-ai-ingest', 'meeting-files', 'page-ai-draft', 'pc0914-checklist', 'pc0921-board', 'public-policy-drive', 'workspace-drive'];
+  'meeting-ai-ingest', 'meeting-files', 'page-ai-draft', 'public-policy-drive', 'workspace-drive'];
 
 test('old functions return no raw error text and log no raw detail', () => {
   for (const name of SAFE) {

@@ -135,6 +135,7 @@
 
 - 조회: 2026-09-26, 로컬 세션, `npx.cmd supabase functions list --project-ref <ref> -o json`(조회만). 모두 `ACTIVE`.
 - 기록 합계 **32개**: verify_jwt `true` **8개**, `false` **24개**(2026-10-10 사용자 basket-files v1 최초 배포 보고 반영; 이번 세션 운영 조회 없음). "production 함수는 모두 false"가 아니다.
+- **2026-12-17**: 옛 Web1 함수 8개(14·16~22행)를 운영에서 지웠다(`functions list`에서 사라짐 확인). 위 합계를 이 표 기준으로 다시 세면 **24개**(true 8, false 16)다. 행은 기록으로 남기고 상태만 '삭제(2026-12-17)'로 적었다. 다시 배포할 원본은 저장소에 두지 않는다(`tests/security/web1-edge-removed.test.mjs`).
 - 배포할 때 대상 함수의 값을 이 표와 직전 `functions list`로 확인하고 그대로 유지한다. `false`면 `--no-verify-jwt`를 붙이고, `true`면 붙이지 않는다. 배포 뒤 값이 바뀌면 이 표를 같은 PR에서 고친다.
 - `false`인 Web2 함수는 함수 코드에서 로그인 사용자를 확인한다. `false`인 Web1 공개 페이지 함수는 로그인 없이 비밀번호·Origin 확인으로 막는다(결정사항, 4절 1번).
 - DRV-요약 PR 1(#401 merge `85195bc`)의 `drive-summary`는 **배포 완료**다. 2026-10-03 12:27 KST에 v1, `verify_jwt=false`로 배포됐으며 아래 31행과 production 31개 합계에 포함한다(사용자 제공 배포·사후 점검 기록; 이 PR 2 세션의 production 조회 없음). 예약 호출은 JWT 없이 비밀 헤더를 쓰므로 `verify_jwt=false`를 선택한다. 함수 내부에서 사용자 JWT를 Auth 서버로 검증하고 `kptu-work` 소유자 역할을 확인하거나, `x-drive-summary-cron-secret`을 `DRIVE_SUMMARY_CRON_SECRET`과 SHA-256 고정 길이 비교한다. 비밀값 미설정·불일치·비소유자는 거절한다.
@@ -154,15 +155,15 @@
 | 11 | `page-ai-draft` | Web2 | v5 | 09-25 20:58 | **true** | work |
 | 12 | `team-ai` | Web2(은퇴. 원본 삭제 SEC-정리묶음 2026-10-30, 운영 삭제는 사용자 대시보드) | v5 | 09-22 07:34 | false | 저장소 원본 없음(git 기록에 남음) |
 | 13 | `workspace-drive` | Web2 | v6 | 09-26 01:58 | false | work |
-| 14 | `public-page-edit` | Web1 | v6 | 09-20 17:16 | false | work |
+| 14 | `public-page-edit` | Web1 | 삭제(2026-12-17) | — | — | 운영에서 지움(요청 #3646 ③). 원본 폴더도 저장소에서 뺌 |
 | 15 | `public-policy-drive` | Web1 | 운영 배포됨(10/31, 버전 번호 미확인) | 2026-10-31 15:38 시작 (승인형 run #171) | false | work — **10/31 배포**: run #171(41177475247, 15:38, main `44705934`=#1622 S46-24 ② Drive 연결: 사진 출처용 drive 권한 요청·받은 권한 확인) success. 이전 운영 소스 SHA는 run summary에만 있어 API로 못 읽음(미확인). |
-| 16 | `pc0921-board` | Web1 공개 페이지 | v23 | 09-21 14:56 | false | work |
-| 17 | `pc0914-checklist` | Web1 공개 페이지 | v4 | 09-11 15:41 | false | work |
-| 18 | `joint-struggle-files` | Web1 공개 페이지 | v3 | 09-12 23:08 | false | 사용자 PC 보관(2.3) |
-| 19 | `press-conference-files` | Web1 공개 페이지 | v4 | 09-14 08:49 | false | 사용자 PC 보관(2.3) |
-| 20 | `rail-1007-plan` | Web1 공개 페이지 | v6 | 09-13 06:27 | false | 사용자 PC 보관(2.3) |
-| 21 | `rail-declaration-comments` | Web1 공개 페이지 | v3 | 09-11 03:57 | false | 사용자 PC 보관(2.3) |
-| 22 | `rail-declaration-content` | Web1 공개 페이지 | v4 | 09-11 04:10 | false | 사용자 PC 보관(2.3) |
+| 16 | `pc0921-board` | Web1 공개 페이지 | 삭제(2026-12-17) | — | — | 운영에서 지움(요청 #3646 ③). 원본 폴더도 저장소에서 뺌 |
+| 17 | `pc0914-checklist` | Web1 공개 페이지 | 삭제(2026-12-17) | — | — | 운영에서 지움(요청 #3646 ③). 원본 폴더도 저장소에서 뺌 |
+| 18 | `joint-struggle-files` | Web1 공개 페이지 | 삭제(2026-12-17) | — | — | 운영에서 지움(요청 #3646 ③). 원본 폴더도 저장소에서 뺌 |
+| 19 | `press-conference-files` | Web1 공개 페이지 | 삭제(2026-12-17) | — | — | 운영에서 지움(요청 #3646 ③). 원본 폴더도 저장소에서 뺌 |
+| 20 | `rail-1007-plan` | Web1 공개 페이지 | 삭제(2026-12-17) | — | — | 운영에서 지움(요청 #3646 ③). 원본 폴더도 저장소에서 뺌 |
+| 21 | `rail-declaration-comments` | Web1 공개 페이지 | 삭제(2026-12-17) | — | — | 운영에서 지움(요청 #3646 ③). 원본 폴더도 저장소에서 뺌 |
+| 22 | `rail-declaration-content` | Web1 공개 페이지 | 삭제(2026-12-17) | — | — | 운영에서 지움(요청 #3646 ③). 원본 폴더도 저장소에서 뺌 |
 | 24 | `rtw-ai-read` | 읽생기 | v7 | 09-21 04:41 | **true** | read-think-write |
 | 25 | `rtw-beta-status` | 읽생기 | v1 | 09-21 13:35 | false | read-think-write |
 | 26 | `rtw-claim-personal-owner` | 읽생기 | v2 | 09-18 23:23 | false | read-think-write |
