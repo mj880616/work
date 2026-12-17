@@ -9,7 +9,7 @@ import {word} from './brand/brand.mjs';
 import {chevHtml} from './fold-chevron.mjs'; // 접기 표시는 공용 꺾쇠 하나(UI-접기꺾쇠)
 import {
   ORG_NOW_QUIET_MS, ORG_NOW_MAX_UPDATES, ORG_NOW_MAX_LINKED, ORG_NOW_MAX_PROMISES, ORG_NOW_IN_CHUNK,
-  orgNowKey, keyInput, keepUpdates, keepLinks, keepDispute, isUuid, readSaved, fromServer, askPlan, isPast, md, madeLabel, numberer, countToday,
+  orgNowKey, keyInput, keepUpdates, keepLinks, keepDispute, isUuid, readSaved, fromServer, askPlan, isPast, md, mdRange, madeLabel, numberer, countToday,
 } from './org-now-model.mjs';
 
 const BRIEFS = '/rest/v1/app_org_key_people_briefs';
@@ -113,7 +113,7 @@ function savedBody() {
   const s = ui.saved, num = numberer();
   const stateHtml = `<p class="wd-now-state" data-now-state>${esc(s.state.text)}${refsHtml(s.state.ev, num)}</p>`;
   if (!s.next.length && !s.promises.length) return stateHtml;
-  const nextRows = s.next.map(n => `<li${isPast(n.day, ui.today) ? ' class="wd-now-past"' : ''}><span class="wd-now-d">${esc(md(n.day))}</span><span>${esc(n.text)}${refsHtml(n.ev, num)}</span></li>`).join('');
+  const nextRows = s.next.map(n => `<li${isPast(n.end, ui.today) ? ' class="wd-now-past"' : ''}><span class="wd-now-d">${esc(mdRange(n.day, n.end))}</span><span>${esc(n.text)}${refsHtml(n.ev, num)}</span></li>`).join('');
   const proRows = s.promises.map(p => `<li><span class="wd-now-d">${esc(p.due ? md(p.due) : '')}</span><span>${esc(p.text)}${refsHtml(p.ev, num)}</span></li>`).join('');
   const sum = `다음 일정 ${s.next.length} · 약속 ${s.promises.length}`;
   return stateHtml + `<details class="wd-now-more" data-now-more${ui.open ? ' open' : ''}><summary>${sum}${chevHtml()}</summary>`

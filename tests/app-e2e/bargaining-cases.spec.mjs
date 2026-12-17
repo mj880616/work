@@ -294,6 +294,31 @@ for(const width of [412,1280])test(`교섭 건 파일 칸: 종류 7줄·기기�
  expect(errors).toEqual([]);
 });
 
+// VF121d 막는 문제: 한 종류에 파일이 2개 이상일 때 위 파일 [끊기]의 가운데를 누르면 위 파일만 끊긴다
+// (공용 row-act의 44px 누르는 면이 붙은 아래 줄 [끊기]에 덮여 아래 파일이 끊기던 것). 마우스 좌표로 실제 누르는 자리를 본다.
+for(const width of [412,1280])test(`교섭 건 파일 칸: 한 종류 파일 2개 — 위 [끊기]는 위 파일만, 아래 [끊기]는 아래 파일만 ${width}px`,async({page})=>{
+ const {db,errors}=await filesFixture(page,width);
+ const c0=db.cases.find(c=>c.id==='c0');
+ c0.app_bargaining_case_files.push({id:'cf1',document_id:'d1',file_kind:'agreement',sort_order:1,created_at:'2025-09-22T00:00:00Z',
+  app_documents:{id:'d1',title:'2025 부속 합의서',file_name:'2025 부속 합의서.pdf',mime_type:'application/pdf',file_id:'g1',drive_url:'https://drive.google.com/file/d/g1/view',created_at:'2025-09-22T00:00:00Z'}});
+ await openOrg(page,'oa');
+ await page.locator('#wdBargain [data-bg-case="c0"]').click();
+ const win=page.locator('#bgModal');
+ await openGroup(win,'files');
+ const btns=win.locator('[data-bg-fk="agreement"] [data-bg-file-unlink]');
+ await expect(btns).toHaveCount(2);
+ // 단추마다 가운데 점에서 잡히는 것이 그 단추 자신이다.
+ const hits=await btns.evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect(),el=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return el?.closest('[data-bg-file-unlink]')?.dataset.bgFileUnlink||''}));
+ const ids=await btns.evaluateAll(bs=>bs.map(b=>b.dataset.bgFileUnlink));
+ expect(hits).toEqual(ids);
+ const upper=ids[0],box=await btns.first().boundingBox();
+ await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
+ await expect(win.locator(`[data-bg-file-unlink="${upper}"]`)).toHaveCount(0);
+ await expect(btns).toHaveCount(1);
+ expect(db.fileDeletes).toEqual([upper]);
+ expect(errors).toEqual([]);
+});
+
 // BARGAIN ④(요청 4399번 '단협 만료 6개월 안이면 조직 화면 표시', 설계 3절 경고 ②): 체결된 단협 만료가 오늘~6개월 안이면 조직 목록 줄 끝 작은 글씨와
 // 조직 상세 '교섭' 머리 옆 같은 글씨. 쟁의 단계 꼬리표와 같은 그리기에서 그린다(따로 늦게 끼우지 않음). 기능이 꺼지면 표를 읽지 않고 아무것도 없다. 시계 2026-10-06.
 for(const width of [412,1280])test(`단협 만료 6개월 안: 조직 목록 줄·상세 '교섭' 머리에 작은 글씨, 먼 만료·다른 구분은 없음 ${width}px`,async({page})=>{

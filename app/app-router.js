@@ -42,7 +42,7 @@
   // (detail.sub) and, for a back/forward step inside the same screen, kptu:sub-changed.
   // NAV-새로고침제자리: [노트] is a side of the same screen too (?view=basket&pane=note), so a reload on the note side stays there.
   // S71-36 PROFILE-설정화면: 내 프로필의 장(이름·홈 칸·알림 설정 …)도 한 겹 아래 쪽이다(?view=profile&pane=push). 뒤로가기 = 내 프로필.
-  const SUB_PARAMS={basket:{param:'pane',values:['todo','note']},profile:{param:'pane',values:['name','home','edit','push','backup','drive','mcp','weekly','account','status']}};
+  const SUB_PARAMS={basket:{param:'pane',values:['todo','note']},profile:{param:'pane',values:['name','home','edit','push','backup','drive','mcp','tgsend','weekly','account','status']}};
   // NAV-새로고침제자리: the place inside a screen (an open note, the folder entered, the day picked) is written to the address as
   // the screen's own parameters, so a reload (pull-to-refresh) opens the same place. Each screen lists its keys here and writes them
   // with setPlace (replaceState: no history entry of its own, so Back still goes to the previous screen); the screen reads them back
@@ -116,11 +116,21 @@
     for(const key of keys){const value=params.get(key);if(value&&PLACE_VALUE.test(value))out[key]=value;}
     return out;
   }
+  let overlayPlace=null;
   function setPlace(view,values={}){
     const keys=PLACE_PARAMS[view];
     if(!keys||api.current!==view)return false;
     // A layer is closing (its history.back() has not arrived yet): the place is written on the entry the screen ends on, after it.
     if(releasing){pendingPlace={view,values:{...(pendingPlace?.view===view?pendingPlace.values:{}),...values}};return true}
+    // 주간 점검 12/13 1번(요청 4386 A): a phone window (mobile-modal-history.js) is closing — its own entry is still the current one and its
+    // history.back() comes right after. The place is written on the entry the screen ends on once that back arrives (a write now would only
+    // change the window's entry, and the screen's entry would keep the old place, so a reload reopened the closed window).
+    const overlay=history.state?.kptuOverlay,overlayEl=typeof overlay==='string'?document.getElementById(overlay):null;
+    if(overlayEl?.dataset.kptuHistoryOpen==='1'&&overlayEl.classList.contains('hidden')){
+      if(!overlayPlace)window.addEventListener('popstate',()=>queueMicrotask(()=>{const p=overlayPlace;overlayPlace=null;if(p)setPlace(p.view,p.values)}),{once:true});
+      overlayPlace={view,values:{...(overlayPlace?.view===view?overlayPlace.values:{}),...values}};
+      return true;
+    }
     if(viewFromUrl()!==view||!authenticatedShellReady())return false;
     const u=new URL(location.href);
     for(const [key,value] of Object.entries(values)){
