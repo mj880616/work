@@ -1,5 +1,5 @@
 // 주간 사용 점검 E(요청 #4386, docs/qa/weekly-use-20261213-calendar-tasks.md #6·#7).
-//  #7 달력에서 찾는 말이 어디에도 없으면 빈 달력만 남지 않고 화면 이름 옆에 '맞는 일정 없음' 한 줄.
+//  #7 달력에서 찾는 말이 어디에도 없으면 빈 달력만 남지 않고 '다른 날 일정' 줄 자리에 '맞는 일정 없음' 한 줄.
 //  #6 PC 할 일 줄의 잘린 제목에 마우스를 올리면 전체 제목(title).
 // 폰 412·PC 1280. 이름·글은 지어낸 것.
 import {test,expect} from '@playwright/test';
@@ -18,12 +18,12 @@ for(const width of [412,1280]){
     test('달력 찾기 결과 없음: 맞는 일정 없음 한 줄, 지우면 사라짐',async({page})=>{
       await openEmphasisFixture(page,{view:'list',now:NOW,events:EVENTS});
       const find=await screenFind(page);
-      const note=page.locator('.sf-note[data-sf-note="calendar"]');
+      const note=page.locator('#calendarFindMore');
       await find.fill('국토부');
       await expect(note).toBeHidden(); // 맞는 것이 있으면 안내 없음
       await find.fill('전혀없는말쿵');
-      await expect(note).toHaveText('맞는 일정 없음');
       await expect(note).toBeVisible();
+      await expect(note).toHaveText('맞는 일정 없음');
       await find.fill('');
       await expect(note).toBeHidden();
     });
