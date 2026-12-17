@@ -157,3 +157,12 @@ test('Worker: 저장해 둔 판(edge cache)을 돌려줄 때도 같은 헤더를
     assert.equal(response.headers.get('X-Frame-Options'), 'SAMEORIGIN');
   } finally { globalThis.caches = original; }
 });
+
+test('Cloudflare 방문 통계: 스크립트 주소·보내는 곳만 좁게 열고, 막는 정책에도 스크립트가 들어간다(2026-12-18 사용자 결정)', async () => {
+  const m = await import('../cloudflare/web2-csp.mjs');
+  const get = (csp, name) => csp.split('; ').find(d => d.startsWith(name + ' ')) || '';
+  assert.ok(get(m.WEB2_CSP, 'script-src').split(' ').includes('https://static.cloudflareinsights.com'));
+  assert.ok(get(m.WEB2_ENFORCE_CSP, 'script-src').split(' ').includes('https://static.cloudflareinsights.com'));
+  assert.ok(get(m.WEB2_CSP, 'connect-src').split(' ').includes('https://cloudflareinsights.com'));
+  assert.ok(!/\*\.cloudflareinsights|'unsafe-inline'|'unsafe-eval'/.test(get(m.WEB2_ENFORCE_CSP, 'script-src')));
+});
