@@ -146,7 +146,8 @@ function paint() {
   window.dispatchEvent(new CustomEvent('kptu:where-item', {detail:{view:'calls', name:wide && row ? topicOf(row) : null}}));
   mountSplitResize({container:$('#cfSplit'), name:'calls', inherit:'tasks', label:'통화 목록과 상세 칸 폭 조절', list:() => $('#cfList'), pane:() => $('#cfDetail'), active:() => pc.matches && !!state.selected && !view()?.classList.contains('hidden')});
   // UI-칸안스크롤하나로: PC는 화면 스크롤 하나. 상세 칸은 화면에 붙어 따라오고, 다른 통화를 고르면 머리부터 보인다.
-  if (wide && open) { followPane($('#cfDetail'), {reset: followed !== state.selected, under: () => $('#cfList > .feed-head')}); followed = state.selected; }
+  // DEBT-RENDER ①: 첫 읽기는 화면이 보이기 전에 그린다 — 칸 높이는 화면이 보인 뒤(kptu:view-changed의 paint) 한 번만 잰다(숨은 채 재면 틀린 값).
+  if (wide && open && !root.classList.contains('hidden')) { followPane($('#cfDetail'), {reset: followed !== state.selected, under: () => $('#cfList > .feed-head')}); followed = state.selected; }
   focusEdit();
   refreshScreenFind();
 }
