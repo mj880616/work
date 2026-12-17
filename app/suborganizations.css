@@ -56,7 +56,7 @@
 .so-team-tools .so-team-more::after{content:"";position:absolute;inset:-6px}
 .so-team-tools .so-team-more:hover,.so-team-tools .so-team-more[aria-expanded="true"]{background:var(--kptu-surface-subtle)}
 .so-team-tools .so-team-more:focus-visible{outline:2px solid var(--kptu-info);outline-offset:-2px}
-.so-stage-tag{white-space:nowrap;padding:1px 7px;border-radius:var(--ds-tag-radius);background:var(--ds-kind-basket-soft);color:var(--ds-kind-basket-ink);font-size:var(--ds-text-meta);line-height:1.5}
+.so-stage-tag{white-space:nowrap;padding:1px 7px;border-radius:var(--kptu-radius-tag);background:var(--ds-kind-basket-soft);color:var(--ds-kind-basket-ink);font-size:var(--ds-text-meta);line-height:1.5}
 .so-stage-tag.is-end{background:var(--ds-kind-journal-soft);color:var(--ds-kind-journal-ink)}
 .so-stage-tag.is-quiet{background:var(--ds-kind-other-soft);color:var(--ds-kind-other-ink)}
 #appView #teamView #soOrganizationList .kptu-list-row-main.has-stage{grid-template-columns:8px minmax(0,1fr) auto auto}

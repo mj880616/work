@@ -97,6 +97,7 @@ test('꼬리표·숫자 배지는 3px 모서리 토큰 하나, 폰 아래 탭 �
   const px = Number(tokens.match(/--ds-tag-radius:\s*(\d+)px;/)?.[1]);
   assert.ok(px > 0 && px <= 4, '--ds-tag-radius는 4px 이하');
   assert.match(tokens, /--ds-mark-radius:var\(--ds-tag-radius\);/);
+  assert.match(read('base-ui.css'), /--kptu-radius-tag:var\(--ds-tag-radius\);/, '앱 CSS는 --kptu-radius-tag로 부른다');
   const ui = strip(read('ui-standard.css'));
   assert.match(ui, /\.mobile-tabs button\[aria-current="page"\]::before\{[^}]*height:var\(--ds-chip-mark-h\);[^}]*background:var\(--ds-select-line\);/);
   assert.doesNotMatch(ui, /\.mobile-tabs button\[aria-current="page"\] svg\{[^}]*background/);

@@ -7,7 +7,7 @@
 .aop-label.is-long { width:auto; margin-right:4px; }
 .aop-chips { display:contents; }
 .aop-row [data-aop-none] { margin:0; }
-.aop-chip { display:inline-flex; align-items:center; max-width:100%; min-width:0; height:24px; box-sizing:border-box; padding:0 2px 0 9px; border:var(--ds-line-width,1px) solid var(--ds-select-line,var(--kptu-border-strong)); border-radius:var(--ds-tag-radius); background:var(--ds-select-bg,var(--kptu-primary-soft)); color:var(--ds-select-ink,var(--kptu-primary-ink)); font-size:var(--ds-text-meta,12px); line-height:1; }
+.aop-chip { display:inline-flex; align-items:center; max-width:100%; min-width:0; height:24px; box-sizing:border-box; padding:0 2px 0 9px; border:var(--ds-line-width,1px) solid var(--ds-select-line,var(--kptu-border-strong)); border-radius:var(--kptu-radius-tag); background:var(--ds-select-bg,var(--kptu-primary-soft)); color:var(--ds-select-ink,var(--kptu-primary-ink)); font-size:var(--ds-text-meta,12px); line-height:1; }
 .aop-chip-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .aop-lines button { font:inherit; cursor:pointer; }
 .aop-lines .aop-chip-x { position:relative; display:inline-grid; place-items:center; flex:none; width:20px; height:20px; margin:0 0 0 2px; padding:0; border:0; border-radius:50%; background:transparent; color:var(--kptu-muted); font-size:11px; line-height:1; }
