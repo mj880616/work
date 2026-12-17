@@ -9,6 +9,8 @@
 // - 출처는 사진 메뉴 출처 켜기/끄기(view_prefs.photo_sources)와 끈 폰 폴더(view_prefs.phone_folders_off, 새 폰 폴더는 꺼진 채 — phone-folders-sync.js)를 따른다. 쓸 출처가 없으면 줄을 그리지 않는다.
 // - BIZ-보고할일정 PR D(요청 ⑤, 설계 docs/design/biz-report-plan-link.md 10절): preset()이 참이면(일정에서 연 [보고 쓰기] 창) 창을 열 때 줄을 펼치고
 //   그 시각 사진을 미리 골라 둔다(time-photos-model.mjs presetPicks). 고르기만 한다 — 칸을 누르면 빼기·더하기, [붙이기]는 없다.
+// - PHOTO-더하기 P2(요청 #4180 ①): suggest가 참이면(담당조직 기록 입력 창) 줄이 '같은 날 사진 n장 · 붙일까요? [보기] [✕]'로 먼저 알린다.
+//   사진이 0장(또는 쓸 출처가 없음)이면 줄을 그리지 않는다. [보기]는 이미 센 사진을 같은 칸 줄로 펼치고, [✕]는 이번 창에서만 접는다(저장 없음, 날마다 센 결과만 이 탭 메모리에 둔다).
 //   부르는 쪽이 [저장]을 누른 때 chosen()으로 고른 칸을 받아 창을 닫은 뒤 timePhotoFiles로 파일을 만들어 기존 한 묶음 올리기 길에 넘긴다.
 import {phonePhotos} from './phone-photos.js';
 import {odStatusCached, odStatusIfWarm, odPhotos, odPhotoElement, odMediaUrl, odPhotoBlob, odErrorText} from './diary-onedrive.js';
@@ -18,7 +20,7 @@ import {readDeviceSources} from './photo-sources-device.js';
 import {viewPrefs} from './view-prefs.js';
 import {iconSvg} from './tree-icons.js';
 import {waitInlineHtml} from './wait-state.js';
-import {reportAtMs, suggestRange, windowMonths, odMonthItems, suggestPhotos, attachName, nearHead, pickLabel, PICK_MAX, presetPicks, presetHead, PRESET_NOTE} from './time-photos-model.mjs';
+import {reportAtMs, seoulDay, suggestRange, dayRange, windowMonths, odMonthItems, suggestPhotos, suggestDayPhotos, suggestHead, attachName, nearHead, pickLabel, PICK_MAX, presetPicks, presetHead, PRESET_NOTE} from './time-photos-model.mjs';
 import {isPhotoFile} from './activity-photo-model.mjs';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
@@ -95,14 +97,16 @@ export async function timePhotoFiles(list, {rt = globalThis.window?.KPTURuntime,
 // busy() = 저장·올리는 중이면 참, allowed() = 지금 이 줄을 보여도 되는가(고칠 수 있는 보고), quiet = 창을 열 때 서버에 묻지 않기,
 // preset() = 다시 맞출 때 그 시각 사진을 미리 골라 둘까(일정에서 연 쓰기 창 — 이때는 원드라이브 연결도 바로 묻는다).
 // 돌려준 함수로 다시 맞춘다(창을 다시 열 때 접기·고른 것 비우기). 그 함수의 chosen() = 미리 골라 둔 줄에서 지금 골라 둔 칸(아니면 빈 목록).
-export function mountTimePhotos(host, {at, onPick, busy = () => false, allowed = () => true, quiet = false, preset = () => false, rt = globalThis.window?.KPTURuntime, phone = phonePhotos()} = {}) {
+export function mountTimePhotos(host, {at, onPick, busy = () => false, allowed = () => true, quiet = false, preset = () => false, suggest = false, rt = globalThis.window?.KPTURuntime, phone = phonePhotos()} = {}) {
   if (!host) { const none = () => {}; none.chosen = () => []; return none; }
-  let run = 0, items = [], picked = new Set(), open = false, src = {phone:false, onedrive:false}, attaching = false, pre = false, waiting = false;
+  let run = 0, items = [], picked = new Set(), sug = {items:[], here:0, day:''}, dismissed = false, armed = false, open = false, src = {phone:false, onedrive:false}, attaching = false, pre = false, waiting = false;
   host.classList.add('tp');
+  if (suggest) host.classList.add('tp-suggest');
   host.hidden = true;
-  host.innerHTML = `<div class="tp-line"><span class="tp-head" data-tp-head>그 시각 사진</span><button type="button" class="mini tp-open" data-tp-open aria-expanded="false">선택해 붙이기</button></div>
+  host.innerHTML = `<div class="tp-line"><span class="tp-head" data-tp-head>그 시각 사진</span><button type="button" class="mini tp-open" data-tp-open aria-expanded="false">선택해 붙이기</button><button type="button" class="mini tp-x" data-tp-x aria-label="이번 창에서 접기" hidden>✕</button></div>
 <div class="tp-pick" data-tp-pick hidden><div class="tp-strip" data-tp-strip role="group" aria-label="그 시각 사진 선택"></div><div class="tp-foot"><span class="tp-note" data-tp-note role="status" aria-live="polite"></span><button type="button" class="mini" data-tp-close>닫기</button><button type="button" class="mini tp-attach" data-tp-attach disabled>붙이기</button></div></div>`;
   const $ = s => host.querySelector(s);
+  if (suggest) { $('[data-tp-open]').textContent = '보기'; $('[data-tp-x]').hidden = false; $('[data-tp-head]').textContent = ''; }
   const note = t => { $('[data-tp-note]').textContent = t || ''; };
   const paintFoot = () => {
     const b = $('[data-tp-attach]');
@@ -120,7 +124,7 @@ export function mountTimePhotos(host, {at, onPick, busy = () => false, allowed =
     open = on;
     $('[data-tp-pick]').hidden = !on;
     $('[data-tp-open]').setAttribute('aria-expanded', String(on));
-    if (!on) { picked = new Set(); items = []; $('[data-tp-strip]').replaceChildren(); $('[data-tp-head]').textContent = '그 시각 사진'; setPreset(false); }
+    if (!on) { picked = new Set(); items = []; $('[data-tp-strip]').replaceChildren(); $('[data-tp-head]').textContent = suggest ? suggestHead(sug.items.length, sug.here) : '그 시각 사진'; setPreset(false); }
   };
   const element = it => (it.kind === 'phone' ? phone.element(it, 'small', {label:''}) : odPhotoElement(it, 'small', {label:'', rt, retry:true}));
   function paintStrip() {
@@ -163,6 +167,19 @@ export function mountTimePhotos(host, {at, onPick, busy = () => false, allowed =
     note(fails.length ? fails.join(' · ') : pre && items.length ? PRESET_NOTE : '');
     if (pre && !items.length && !fails.length) $('[data-tp-pick]').hidden = true;
   }
+  // PHOTO-더하기 P2: 그날 사진 수를 센다(펼치지 않음). 같은 날은 이 탭 메모리에 한 번만 센다 — 창을 다시 열 때 줄이 바로 그려진다.
+  async function countDay(atMs, mine) {
+    const range = dayRange(atMs), fails = [];
+    const [ph, od] = await Promise.all([
+      src.phone ? phoneNear(phone, range).catch(e => { fails.push(phoneErrorText(e)); return []; }) : [],
+      src.onedrive ? odNear(rt, range).catch(e => { fails.push(`원드라이브 사진을 읽지 못했어요: ${odErrorText(e)}`); return []; }) : [],
+    ]);
+    if (mine !== run) return false;
+    const got = suggestDayPhotos({phone:ph, od, atMs});
+    sug = {items:got.items, here:got.here, day:seoulDay(atMs)};
+    return true;
+  }
+  const sugVisible = () => suggest && !dismissed && allowed() && (src.phone || src.onedrive) && sug.items.length > 0;
   async function attach() {
     if (attaching || !picked.size || busy()) return;
     const chosen = items.filter(it => picked.has(it.id));
@@ -172,14 +189,20 @@ export function mountTimePhotos(host, {at, onPick, busy = () => false, allowed =
       const files = made.files, failed = made.failed.length;
       if (files.length) await onPick?.(files);
       const fail = failed ? `${failed}장은 읽지 못했어요` : '';
-      if (files.length) { setOpen(false); note(''); host.querySelector('[data-tp-open]')?.focus({preventScroll:true}); }
+      if (files.length) { setOpen(false); note(''); if (suggest && !failed) { dismissed = true; host.hidden = true; } else host.querySelector('[data-tp-open]')?.focus({preventScroll:true}); }
       if (!files.length || failed) { if (!open) setOpen(true); note(files.length ? `${files.length}장 붙였어요 · ${fail}` : (fail || '붙이지 못했어요')); }
     } finally { attaching = false; paintFoot(); }
   }
   host.addEventListener('click', e => {
     const t = e.target.closest?.('button');
     if (!t || !host.contains(t)) return;
-    if (t.matches('[data-tp-open]')) { if (open) { setOpen(false); note(''); return; } setOpen(true); void load(); return; }
+    if (t.matches('[data-tp-x]')) { run++; setOpen(false); note(''); dismissed = true; host.hidden = true; return; }
+    if (t.matches('[data-tp-open]')) {
+      if (open) { setOpen(false); note(''); return; }
+      setOpen(true);
+      if (suggest && sug.items.length) { items = sug.items; waiting = false; $('[data-tp-head]').textContent = nearHead(items.length, sug.here).replace('그 시각', '같은 날'); paintStrip(); return; }
+      void load(); return;
+    }
     if (t.matches('[data-tp-close]')) { run++; setOpen(false); note(''); t.closest('.tp')?.querySelector('[data-tp-open]')?.focus({preventScroll:true}); return; }
     if (t.matches('[data-tp-attach]')) { void attach(); return; }
     if (t.matches('[data-tp-item]')) {
@@ -194,17 +217,32 @@ export function mountTimePhotos(host, {at, onPick, busy = () => false, allowed =
   });
   // 다시 맞추기: 창을 새로 열 때·일시가 바뀔 때. 출처를 다시 확인하고 접는다. 미리 골라 두기면 펼쳐서 그 시각 사진을 골라 둔다.
   async function reset() {
+    armed = true;
     const mine = ++run, want = !!preset();
     setOpen(false); note('');
     try { src = await timePhotoSources({rt, phone, quiet:quiet && !want}); } catch { src = {phone:false, onedrive:false}; }
     if (mine !== run) return;
+    if (suggest) {
+      dismissed = false;
+      const atMs = reportAtMs(at?.());
+      host.hidden = true;
+      if (Number.isFinite(atMs) && (src.phone || src.onedrive)) {
+        if (sug.day !== seoulDay(atMs) && !(await countDay(atMs, mine))) return;
+        if (mine !== run) return;
+      }
+      $('[data-tp-head]').textContent = suggestHead(sug.items.length, sug.here);
+      host.hidden = !sugVisible();
+      return;
+    }
     host.hidden = !allowed() || !(src.phone || src.onedrive);
     if (!want || host.hidden) return;
     setPreset(true); setOpen(true);
     await load(true);
   }
   // 미리 골라 둔 줄에서 지금 골라 둔 칸(찍은 순). 펼친 줄이 아니면 빈 목록 — 보이지 않은 사진은 붙지 않는다.
+  // suggest: 창을 열기 전에는 사진을 읽지 않는다. 첫 그리기(refresh)나 창 열기(reset)가 한 번 세고, 그 뒤 refresh는 보일지만 다시 정한다.
+  reset.refresh = () => { if (!suggest) return; if (!armed) { void reset(); return; } host.hidden = !sugVisible(); };
   reset.chosen = () => (pre && open ? items.filter(it => picked.has(it.id)).map(it => ({...it})) : []);
-  void reset();
+  if (!suggest) void reset();
   return reset;
 }
