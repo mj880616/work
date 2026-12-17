@@ -1,18 +1,32 @@
-// HAB-홈(요청 4184, 설계 docs/design/repeat-tracks.md 2·5절): '꾸준히' 숫자·글자 계산 한 곳(순수 함수, DOM·서버 없음).
-// 날짜는 모두 서울 날짜 글자 'YYYY-MM-DD'. 주는 월요일 시작. 숫자는 화면이 서버 기록(했음 줄)에서 계산한다(AI 없음, 저장 칸 없음).
+// HAB-홈(요청 4184, 설계 docs/design/repeat-tracks.md 2·5절): '습관' 숫자·글자 계산 한 곳(순수 함수, DOM·서버 없음).
+// 날짜는 모두 서울 날짜 글자 'YYYY-MM-DD'. 주는 화면 기준(meeting-time.js VIEW_WEEK_START, 일요일 시작 — WEEK-일요일시작·요청 4599). 숫자는 화면이 서버 기록(했음 줄)에서 계산한다(AI 없음, 저장 칸 없음).
+import {weekStartKey, VIEW_WEEK_START} from './meeting-time.js';
 export const SHAPES = Object.freeze([
-  Object.freeze({id: 'check', name: '체크', cadence: 'daily'}),
-  Object.freeze({id: 'sets', name: '세트', cadence: 'weekly_n', perWeek: 3}),
-  Object.freeze({id: 'distance', name: '거리·시간', cadence: 'weekly_n', perWeek: 3}),
-  Object.freeze({id: 'meal', name: '식사', cadence: 'log'}),
-  Object.freeze({id: 'drink', name: '음주', cadence: 'log', logOnly: true}), // 음주 = 기록만 고정(설계 13절, 서버 제약 20261212213000)
+  Object.freeze({id: 'check', name: '했다·안 했다만', desc: '했다·안 했다만 적어요', cadence: 'daily'}),
+  Object.freeze({id: 'sets', name: '무게·횟수', desc: '무게와 횟수를 적어요', cadence: 'weekly_n', perWeek: 3}),
+  Object.freeze({id: 'distance', name: '거리·시간', desc: '거리와 시간을 적어요', cadence: 'weekly_n', perWeek: 3}),
+  Object.freeze({id: 'meal', name: '먹은 음식', desc: '먹은 음식을 적어요', cadence: 'log'}),
+  Object.freeze({id: 'drink', name: '마신 술', desc: '마신 술을 적어요', cadence: 'log', logOnly: true}), // 음주 = 기록만 고정(설계 13절, 서버 제약 20261212213000)
 ]);
+// 만들기 칸 본보기(요청 4312): 고르면 이름·기록 방식(서버 값 shape)·자주가 채워지고, 그 방식의 한 줄 설명만 보인다. '직접 만들기'만 방식을 직접 고른다.
+export const PRESETS = Object.freeze([
+  Object.freeze({id: 'walk', name: '걷기·달리기', title: '걷기', shape: 'distance'}),
+  // 요청 4424: 걸음 수 본보기 = 했음 줄 숫자 칸(단위 '보') + 하루 목표(fields.goal.num, 서버 20261214150000). 새 저장소 없음.
+  Object.freeze({id: 'steps', name: '걸음 수', title: '걷기', shape: 'check', desc: '하루 걸음 수를 적어요', fields: Object.freeze({number_unit: '보', goal: Object.freeze({num: 10000})})}),
+  Object.freeze({id: 'strength', name: '근력 운동', title: '근력 운동', shape: 'sets'}),
+  Object.freeze({id: 'meal', name: '식사', title: '식사', shape: 'meal'}),
+  Object.freeze({id: 'drink', name: '음주', title: '음주', shape: 'drink'}),
+  Object.freeze({id: 'read', name: '독서', title: '독서', shape: 'check'}),
+  Object.freeze({id: 'custom', name: '직접 만들기', title: '', shape: 'check', custom: true}),
+]);
+export const presetOf = id => PRESETS.find(p => p.id === id) || null;
 export const CADENCES = Object.freeze([
   Object.freeze({id: 'daily', name: '매일'}),
-  Object.freeze({id: 'weekly_n', name: '주 n회'}),
+  Object.freeze({id: 'weekly_n', name: '주 몇 번'}),
   Object.freeze({id: 'weekdays', name: '요일'}),
-  Object.freeze({id: 'log', name: '기록만'}),
+  Object.freeze({id: 'log', name: '정하지 않음'}),
 ]);
+// WEEKDAY_NAMES·서버 weekdays 값은 월=1 … 일=7(저장 모양, 바꾸지 않음). 화면에 한 주를 늘어놓는 순서는 아래 VIEW_ISO_ORDER 한 곳이다.
 export const WEEKDAY_NAMES = Object.freeze(['월', '화', '수', '목', '금', '토', '일']);
 export const FIELD_KEYS = Object.freeze(['number_unit', 'minutes', 'memo']);
 export const FIELD_NAMES = Object.freeze({number_unit: '숫자', minutes: '시간', memo: '메모'});
@@ -27,7 +41,12 @@ export const addDays = (day, n) => fmt(utc(day) + n * 86400000);
 export const diffDays = (a, b) => Math.round((utc(a) - utc(b)) / 86400000);
 // 월=1 … 일=7
 export const isoWeekday = day => ((new Date(utc(day)).getUTCDay() + 6) % 7) + 1;
-export const weekStartOf = day => addDays(day, 1 - isoWeekday(day));
+// 화면 주(일요일~토요일): 한 주의 첫날 계산은 meeting-time.js weekStartKey 한 곳(주간보고 REPORT_WEEK_START와 따로).
+export const weekStartOf = day => weekStartKey(day, VIEW_WEEK_START);
+// 화면 주의 요일 순서(isoWeekday 값 [7,1,2,3,4,5,6]), 요일 머리 글자('일'…'토'), 그 날이 화면 주의 몇째 칸인지(0=첫 칸).
+export const VIEW_ISO_ORDER = Object.freeze(Array.from({length: 7}, (_, i) => ((VIEW_WEEK_START + 6 + i) % 7) + 1));
+export const WEEK_HEAD_NAMES = Object.freeze(VIEW_ISO_ORDER.map(n => WEEKDAY_NAMES[n - 1]));
+export const viewWeekIndex = day => ((isoWeekday(day) % 7) - VIEW_WEEK_START + 7) % 7;
 export const weekDaysOf = day => { const s = weekStartOf(day); return Array.from({length: 7}, (_, i) => addDays(s, i)); };
 
 export const shapeOf = id => SHAPES.find(s => s.id === id) || SHAPES[0];
@@ -37,9 +56,9 @@ export const isLog = track => track?.cadence === 'log' || isLogOnlyShape(track?.
 
 // 주기 글자: '매일' · '주 3회' · '월·수·금' · '기록만'
 export function cadenceLabel(track) {
-  if (isLog(track)) return '기록만';
+  if (isLog(track)) return '정하지 않음';
   if (track?.cadence === 'weekly_n') return `주 ${track.per_week || 1}회`;
-  if (track?.cadence === 'weekdays') return (track.weekdays || []).slice().sort((a, b) => a - b).map(d => WEEKDAY_NAMES[d - 1] || '').join('·');
+  if (track?.cadence === 'weekdays') return (track.weekdays || []).slice().sort((a, b) => VIEW_ISO_ORDER.indexOf(a) - VIEW_ISO_ORDER.indexOf(b)).map(d => WEEKDAY_NAMES[d - 1] || '').join('·');
   return '매일';
 }
 export function fieldsLabel(track) {
@@ -114,7 +133,7 @@ export function chipValue(track, check) {
 }
 export const trimNum = v => { const n = Number(v); return Number.isFinite(n) ? String(Math.round(n * 100) / 100) : ''; };
 
-// 달 격자(월요일 시작): 칸마다 {day, inMonth, done, today, future}. month = 'YYYY-MM'.
+// 달 격자(화면 주 첫날 시작): 칸마다 {day, inMonth, done, today, future}. month = 'YYYY-MM'.
 export function monthCells(month, doneDays, today) {
   const first = `${month}-01`, last = addDays(`${shiftMonth(month, 1)}-01`, -1);
   const cells = [];
@@ -127,6 +146,49 @@ export const shiftMonth = (month, n) => { const y = +month.slice(0, 4), m = +mon
 export const monthLabel = month => `${+month.slice(0, 4)}년 ${+month.slice(5, 7)}월`;
 
 // 만들기·고치기 칸 → 서버로 보낼 값(틀리면 {error}). 서버 제약(migration 20261212110000)과 같은 규칙.
+// ---- MEALPHOTO: 식사 하루 목표(kcal·탄·단·지). 저장 자리 = 기존 fields 칸의 goal(식사 모양만). ----
+export const MEAL_GOAL_KEYS = Object.freeze(['kcal', 'carb_g', 'protein_g', 'fat_g']);
+export const MEAL_GOAL_NAMES = Object.freeze({kcal: 'kcal', carb_g: '탄', protein_g: '단', fat_g: '지'});
+export const MEAL_GOAL_MAX = Object.freeze({kcal: 10000, carb_g: 2000, protein_g: 2000, fat_g: 2000});
+// 칸 글 → {goal}(빈 칸만이면 goal null = 목표 없음) 또는 {error}. 숫자는 소수 한 자리까지.
+export function cleanMealGoal(raw) {
+  const out = {};
+  for (const k of MEAL_GOAL_KEYS) {
+    const v = raw?.[k];
+    if (v === '' || v == null) continue;
+    const n = typeof v === 'number' ? v : Number(String(v).replace(/,/g, '').trim());
+    const unit = k === 'kcal' ? 'kcal' : 'g';
+    if (!Number.isFinite(n) || n < 1 || n > MEAL_GOAL_MAX[k]) return {error: `하루 목표 ${MEAL_GOAL_NAMES[k]}는 1~${MEAL_GOAL_MAX[k].toLocaleString('ko-KR')}${unit}로 넣어 주세요.`};
+    out[k] = Math.round(n * 10) / 10;
+  }
+  return {goal: Object.keys(out).length ? out : null};
+}
+// 저장된 목표 읽기(이상한 값은 버림). 없으면 null.
+export function mealGoalOf(track) {
+  if (track?.shape !== 'meal') return null;
+  const g = track?.fields?.goal;
+  if (!g || typeof g !== 'object' || Array.isArray(g)) return null;
+  const got = cleanMealGoal(Object.fromEntries(MEAL_GOAL_KEYS.filter(k => typeof g[k] === 'number').map(k => [k, g[k]])));
+  return got.goal || null;
+}
+
+// ---- 요청 4424: 숫자 칸(했음 줄 number_unit)이 있는 '했다·안 했다' 습관의 하루 목표(예: 걸음 10,000보). 저장 자리 = 기존 fields.goal 의 num 하나. ----
+export const CHECK_GOAL_MAX = 1000000;
+export function cleanCheckGoal(raw) {
+  const v = raw?.num;
+  if (v === '' || v == null) return {goal: null};
+  const n = typeof v === 'number' ? v : Number(String(v).replace(/,/g, '').trim());
+  if (!Number.isFinite(n) || n < 1 || n > CHECK_GOAL_MAX) return {error: `하루 목표는 1~${CHECK_GOAL_MAX.toLocaleString('ko-KR')}로 넣어 주세요.`};
+  return {goal: {num: Math.round(n * 10) / 10}};
+}
+// 저장된 목표 읽기(숫자 칸이 있는 했다·안 했다 습관만). 없으면 null.
+export function checkGoalOf(track) {
+  if (track?.shape !== 'check' || !track?.fields || !('number_unit' in track.fields)) return null;
+  const g = track.fields.goal;
+  if (!g || typeof g !== 'object' || Array.isArray(g) || typeof g.num !== 'number') return null;
+  return cleanCheckGoal({num: g.num}).goal?.num ?? null;
+}
+
 export function trackDraft({name, shape = 'check', cadence, perWeek, weekdays, fields}) {
   const nm = String(name ?? '').replace(/\s+/g, ' ').trim();
   if (!nm) return {error: '이름을 적어 주세요.'};
@@ -144,6 +206,12 @@ export function trackDraft({name, shape = 'check', cadence, perWeek, weekdays, f
     if (!days.length) return {error: '요일을 하나 이상 선택해 주세요.'};
     out.weekdays = days;
   }
+  // MEALPHOTO(요청 4344): 식사 모양만 하루 목표(fields.goal, 서버 검사 private.app_repeat_goal_ok와 같은 범위). 비운 칸 = 그 목표 없음.
+  if (shape === 'meal' && fields?.goal) {
+    const g = cleanMealGoal(fields.goal);
+    if (g.error) return {error: g.error};
+    if (g.goal) out.fields = {goal: g.goal};
+  }
   if (shape === 'check' && fields) {
     const f = {};
     for (const k of FIELD_KEYS) if (fields[k] != null && fields[k] !== false) {
@@ -151,6 +219,11 @@ export function trackDraft({name, shape = 'check', cadence, perWeek, weekdays, f
       else f[k] = true;
     }
     if (Object.keys(f).length > FIELDS_MAX) return {error: `기록 칸은 ${FIELDS_MAX}개까지예요.`};
+    if ('number_unit' in f && fields.goal) { // 하루 목표는 숫자 칸이 있을 때만(서버 검사와 같다)
+      const g = cleanCheckGoal(fields.goal);
+      if (g.error) return {error: g.error};
+      if (g.goal) f.goal = g.goal;
+    }
     out.fields = f;
   }
   return {value: out};

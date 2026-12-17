@@ -143,7 +143,7 @@ test('메뉴·화면 연결: [파일] 칸(하위 줄 업무 자료)은 하단바
   // NAV-파일·읽기합침(2026-11-28 사용자 결정): 옛 [자료실]은 [파일] 아래 하위 줄 [업무 자료]. 새 계정 하단바의 자료실 자리가 [파일].
   const {bar} = defaultLayout();
   assert.deepEqual(bar.slice(3), ['files', 'photos']);
-  assert.match(read('app/index.html'), /<a class="nav-btn" data-view="files" data-menu-id="files" data-nav-group="files library" href="\.\/\?view=files">파일<\/a>\n\s*<div class="nav-sub" role="group" aria-label="파일" data-nav-sub="files"><a class="nav-sub-btn" data-nav-key="[^"]+" data-goto="files" href="\.\/\?view=files">드라이브<\/a><a class="nav-sub-btn" data-nav-key="[^"]+" data-view="library" href="\.\/\?view=library">업무 자료<\/a><\/div>/); // V93-FT1: [자료 요약] 줄 없음 · 보강: 하위 [드라이브|업무 자료]
+  assert.match(read('app/index.html'), /<a class="nav-btn" data-view="library" data-menu-id="files" data-nav-group="library files" href="\.\/\?view=library">파일<\/a>\n\s*<div class="nav-sub" role="group" aria-label="파일" data-nav-sub="files"><a class="nav-sub-btn" data-nav-key="[^"]+" data-goto="library" href="\.\/\?view=library">업무 자료<\/a><a class="nav-sub-btn" data-nav-key="[^"]+" data-view="files" href="\.\/\?view=files">드라이브<\/a><\/div>/); // V93-FT1: [자료 요약] 줄 없음 · FILETAB: 하위 [업무 자료|드라이브]
   // S69-62: '옮길 곳' 창 모양은 공용 folder-dest-sheet.css(자료실·노트·사진 폴더 고르기 창과 같은 파일).
   assert.match(read('app/view-loader.js'), /files:\['\.\/od-link\.css','\.\/folder-tree\.css','\.\/source-chips\.css','\.\/folder-dest-sheet\.css','\.\/files\.css'/);
   assert.match(read('app/view-loader.js'), /async function files\(\)\{ await screen\('\.\/files\.js','__KPTU_FILES_READY__'\)/);
@@ -407,6 +407,14 @@ test('upload plan: name rule, 2GB cap, count cap; same name; big; resume match; 
   assert.equal(p.blocked.length, 3);
   assert.match(p.blocked.find(b => b.file.name === 'big.iso').reason, /2GB까지/);
   assert.equal(m.uploadPlan(Array.from({length: 201}, (_, i) => ({name: `f${i}`, size: 1})), ok).ok.length, 200);
+  // FIX4561b: 폰 앱에 나눠 맡기는 길은 수 상한을 넘겨 준다(묻기 단계가 200개에서 먼저 자르지 않게).
+  const many = Array.from({length: 450}, (_, i) => ({name: `f${i}`, size: 1}));
+  const big = m.uploadPlan(many, ok, {max: 2000});
+  assert.equal(big.ok.length, 450);
+  assert.deepEqual(big.blocked, []);
+  const cut = m.uploadPlan(many, ok, {max: 300});
+  assert.equal(cut.ok.length, 300);
+  assert.equal(cut.blocked[0].reason, '한 번에 300개까지 올려요');
   assert.equal(m.uploadPlan([], ok).reason, '선택한 파일이 없어요');
   assert.deepEqual(m.upSameName([{name: 'A.TXT', size: 1}, {name: 'b', size: 1}], [{name: 'a.txt'}, {name: 'b', trashed: true}]).map(f => f.name), ['A.TXT']);
   assert.equal(m.upBig({size: m.XFER_BIG_BYTES}), false);

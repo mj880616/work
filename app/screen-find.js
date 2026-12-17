@@ -14,6 +14,8 @@
 //     ([data-screen-note="head"]), PC 틀은 맨 위 줄 위치(›) 뒤([data-screen-note="top"]). 단추 상자와 같이 지금 화면 것만 보이고, 글자는 그 화면이 채운다.
 // 저장하는 것 없음(화면 찾기 글자·비슷한 말은 이 탭 메모리).
 import {compileFind, inPeriod, markRanges, wantsMeaning, looksSentence} from './find-match-model.mjs';
+import {viewLabel, viewInfo} from './menu-model.mjs'; // 요청 4512번: 메뉴 화면 이름(화면 안 글자 찾기 칸 이름)
+import {word} from './brand/brand.mjs';
 import {lineSlot} from './screen-tools.js'; // S71-59 UI-화면메뉴안으로: PC 틀 단추 상자 자리 = 그 화면 안 첫 줄 오른쪽 끝(표는 screen-tools.js 한 곳)
 const scopes = new Map(), listeners = new Set(), boxes = new Map(), notes = new Map();
 const WIDE = window.matchMedia('(min-width:761px)');
@@ -73,7 +75,62 @@ function pick() {
   for (const spec of scopes.values()) {
     try { if (spec.active()) return spec; } catch { /* 화면이 아직 준비 전 */ }
   }
-  return null;
+  return pageScope();
+}
+
+// ---------- 화면 안 글자 찾기(요청 4512번) ----------
+// 2026-12-16 사용자: "홈 검색창은 전체 검색인데 조직·노트·사진에서는 그 화면 안에서만 찾고, 주간 보고에서는 검색창이 사라진다 /
+// 어디서든 범위를 예측할 수 있게". 메뉴 화면(menu-model.mjs에 이름이 있는 화면)인데 자기 걸러 내기(registerScreenFind)가 없으면
+// 같은 자리 칸이 사라지지 않고 '<화면 이름>에서 찾기'가 된다: 치면 그 화면에 보이는 글자에서 맞은 곳을 칠하고(같은 공용 판정·칠하기)
+// 첫 곳으로 옮기며, Enter는 다음 곳. 줄을 숨기거나 화면을 다시 그리지 않는다(글은 그대로). 메뉴 밖 화면(내 프로필·설정 등)은 지금처럼 칸이 없다.
+// 저장하는 것 없음(글자는 이 탭 메모리, 화면마다 따로).
+const pageScopes = new Map(); // view -> spec
+const visiblePanel = () => [...document.querySelectorAll('#appView .view-panel')].find(p => !p.classList.contains('hidden') && p.getClientRects().length > 0) || null;
+export function pageViewName(view) {
+  if (!view || view === 'home' || view === 'search') return '';
+  const label = viewLabel(view);
+  return label ? word(label, viewInfo(view)?.wordSlot) : '';
+}
+// 자기 걸러 내기(registerScreenFind)를 가진 화면. 그 화면 모듈이 늦게 등록해도 처음 그림부터 글자 찾기 칸을 먼저 그렸다 바꾸지 않게 이름으로 둔다
+// (목록이 가려진 상세 상태 등 자기 찾기가 꺼진 동안은 지금처럼 칸이 없다). tests/screen-page-find.test.mjs가 등록한 화면이 모두 여기 있는지 본다.
+export const OWN_FIND_VIEWS = Object.freeze(['basket', 'calendar', 'tasks', 'diary', 'files', 'library', 'photos', 'outside', 'reading', 'arsenal', 'team', 'meetings', 'telegram', 'calls', 'updates']);
+function pageScope() {
+  const view = window.KPTURouter?.current;
+  if (OWN_FIND_VIEWS.includes(view)) return null;
+  const name = pageViewName(view);
+  if (!name) return null;
+  let spec = pageScopes.get(view);
+  if (!spec) {
+    let text = '', at = -1;
+    const key = 'page:' + view;
+    spec = {
+      key, page: true, label: `${name}에서 찾기`, meaning: false,
+      active: () => window.KPTURouter?.current === view,
+      value: () => text,
+      get marks() { const p = visiblePanel(); return p?.id ? `#${p.id}` : ''; },
+      apply(q, {submit} = {}) {
+        const next = String(q ?? '');
+        if (next !== text) at = -1;
+        text = next;
+        findFor(key, text);
+        // 칠하기는 다음 그림 틀(paintMarks) — 그 뒤 맞은 곳으로 옮긴다. 치는 중엔 첫 곳, Enter는 다음 곳.
+        requestAnimationFrame(() => requestAnimationFrame(() => { at = goToMatch(submit ? at + 1 : Math.max(at, 0)); }));
+      },
+    };
+    spec.apply = ((inner) => (q, opt = {}) => { inner(q, opt); if (!opt.again) afterApply(key, q, opt); })(spec.apply);
+    pageScopes.set(view, spec);
+  }
+  return spec;
+}
+// 칠한 곳 중 n번째(끝이면 처음으로)를 화면 가운데로. 돌려주는 값 = 옮긴 곳 번호(없으면 -1).
+function goToMatch(n) {
+  const marks = canHighlight() ? window.CSS.highlights.get('kptu-find') : null;
+  const ranges = marks ? [...marks].filter(r => !r.collapsed && r.startContainer?.isConnected && r.startContainer.parentElement?.checkVisibility?.() !== false) : [];
+  if (!ranges.length) return -1;
+  ranges.sort((a, b) => a.compareBoundaryPoints(Range.START_TO_START, b));
+  const i = ((n % ranges.length) + ranges.length) % ranges.length;
+  ranges[i].startContainer.parentElement?.scrollIntoView?.({block: 'center', inline: 'nearest'});
+  return i;
 }
 function hostFor(box) {
   // 폰 틀은 S70-53 공용 자리(index.html 앱 머리 줄 [data-screen-tools="head"], screen-tools.js와 같은 칸).

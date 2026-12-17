@@ -214,7 +214,7 @@ test('그날 창 연결: 일정 달력과 같은 창 부품, 줄 누름·우클�
   // 머리 옆 글자: 보고만 있으면 전과 같이 '사업 보고 n'. S58-10: 그날 보고할 일정·보고할까요?가 있으면 뒤에 '일정 n'.
   assert.match(act, /const note = \[list\.length \? (?:word)?`사업 보고 \$\{list\.length\}` : '', items\.length \? `일정 \$\{items\.length\}` : ''\]\.filter\(Boolean\)\.join\(' · '\);/);
   assert.doesNotMatch(act, /insertAdjacentHTML|class="modal/);
-  assert.match(shell, /window\.KPTUCalendarDayOverflow=\{apply,open,refresh\};\n  window\.KPTUCalendarDayOverflow\.show=show;/);
+  assert.match(shell, /window\.KPTUCalendarDayOverflow=\{apply,open,refresh,renew\};\n  window\.KPTUCalendarDayOverflow\.show=show;/);
   // 일정 달력 쪽은 같은 여닫기(reveal)를 기본값으로 탄다: 가운데 창, 연 곳으로 초점, 첫 일정에 초점, Esc = ✕.
   assert.match(shell, /function reveal\(\{anchor=null,trigger=document\.activeElement,initialFocus='#calendarDayList \.cal-event',kind=''\}=\{\}\)/);
   assert.match(shell, /\n    reveal\(\);\n  \}\n  function apply/);
@@ -507,6 +507,10 @@ test('보고 메뉴 한 벌: 창 밖 메뉴(menuAt)는 창 ⋯와 같은 부품,
   assert.match(mrd, /window\.KPTUMeetingRoundDetail=\{open:mrdOpenMeeting,menuAt:mrdMenuAt,/);
   const at = mrd.match(/async function mrdMenuAt\([\s\S]*?\n\}/)[0];
   assert.match(at, /mrdEnsureMoreMenu\(\)\.open\(trigger,\{at\}\)/);
+  // STAB113b: 그 보고를 읽는 사이 다시 그려지면 열 메뉴도 열린 메뉴와 같은 길(keepMenus → outsideMenu.follow)로 같은 보고의 새 줄을 따른다.
+  assert.match(at, /const pending=\{id,trigger\};mrdOutsidePending=pending;/);
+  assert.match(at, /trigger=pending\.trigger;mrdOutside=\{meeting:m,trigger,/);
+  assert.match(mrd, /get active\(\)\{const a=mrdMoreMenu\?\.active;return a&&mrdMenuOut\(a\.trigger\)\?a:mrdOutsidePending\}/);
   assert.doesNotMatch(at, /mrdOpenMeeting|mrdOpen\(|mrdLoadMeeting/);
   assert.match(mrd, /onAction:\(button,active\)=>\{const act=button\.dataset\.mrdMore,out=mrdMenuOut\(active\.trigger\);if\(act==='edit'\)\{if\(out\)void mrdOutsideEdit\(out\);else mrdStartEdit\(\)\}else if\(act==='kind'\)mrdChangeKind\(active\.trigger,out\);else if\(act==='area'\)void mrdChangeArea\(active\.trigger,out\);else if\(act==='delete'\)void mrdDeleteMeeting\(out\);else if\(act==='merge'\|\|act==='unmerge'\)\{const m=out\?out\.meeting:mrdCurrent,/); // REC-한회의로잇기 PR-4: [다른 보고에 합치기]·[두 보고로 되돌리기]도 같은 메뉴의 보고(창 안이면 mrdCurrent, 창 밖이면 그 줄의 보고)
   assert.match(mrd, /parent:trigger=>trigger\.closest\('#meetingRoundDetailModal,\[role="dialog"\]'\)\|\|document\.body/);

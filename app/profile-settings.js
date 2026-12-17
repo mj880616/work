@@ -21,14 +21,15 @@ const $=sel=>document.querySelector(sel);
 // 줄을 누르면 그 화면(?view=profile&pane=…, 라우터 한 겹), 뒤로가기·‹는 내 프로필로. 줄은 공용 설정 줄 부품(settings-list.mjs)이 그린다.
 // 화면 하나에 한 장(data-ps-page)만 보이고, 어떤 장이 보일지는 이 파일의 show() 하나가 정한다(라우터의 sub와 같음).
 // 각 장 안은 지금처럼 각 모듈이 그리고 바로 서버에 저장한다(아래 load*). 맨 아래 큰 [저장]은 없다: 이름도 바꾸면 바로 저장.
-const PAGES=['name','home','push','backup','drive','mcp','weekly','account','status'];
-const PAGE_TITLE={name:'이름',home:'홈 칸',push:'알림 설정',backup:'내 기록 백업',drive:'구글 드라이브',mcp:'Claude 연결',weekly:'주간 보고 폴더',account:'계정',status:'사용 현황'};
+const PAGES=['name','home','edit','push','backup','drive','mcp','tgsend','weekly','account','status'];
+const PAGE_TITLE={name:'이름',home:'홈 칸',edit:'글쓰기 손잡이',push:'알림 설정',backup:'내 기록 백업',drive:'구글 드라이브',mcp:'Claude 연결',tgsend:'텔레그램 보내기',weekly:'주간 보고 폴더',account:'계정',status:'사용 현황'};
 const titleOf=key=>PAGE_TITLE[key];
 // 모듈이 알려 주는 첫 화면 요약(오른쪽 회색 글). show=false면 그 줄을 그리지 않는다(드라이브 연결 없음·Claude 연결 행 없음·사용 현황 줄 없음 — 서버 답이 정함).
 // known=false: 아직 서버 답을 못 받음(그동안은 주소로 바로 연 그 장을 닫지 않는다).
-const summaries={drive:{show:false,text:'',known:false},mcp:{show:false,text:'',known:false},status:{show:false,text:'',known:false},weekly:{show:false,text:'',known:false}};
+const summaries={drive:{show:false,text:'',known:false},mcp:{show:false,text:'',known:false},tgsend:{show:false,text:'',known:false},status:{show:false,text:'',known:false},weekly:{show:false,text:'',known:false}};
 // 요청 3838 LB5: '업무' 묶음 [주간 보고 폴더 ›](weekly-folder-settings.js). 서버 칸이 아직 없으면 줄이 없다. 첫 화면은 이 답을 받은 뒤 한 번에 그린다(줄이 나중에 끼어들지 않게).
-const HIDEABLE=['drive','mcp','status','weekly'];
+// TGSEND PR4: [텔레그램 보내기 ›]는 서버 화면 확인(운영자 기능 tg_send)이 참일 때만(tg-send-settings.js가 정함).
+const HIDEABLE=['drive','mcp','tgsend','status','weekly'];
 let sl=null,page='',entered=false;
 const slReady=import('./settings-list.mjs').then(m=>(sl=m));
 // NAV-프로필안수집(2026-11-29 19:59 사용자 "통화 텔레그램 소식은 아예 내 프로필을 누르면 나오게 하라는 말"): 묶음 '소식' 안 줄 [통화 ›][텔레그램 소식 ›].
@@ -49,12 +50,14 @@ const pageBody=key=>PAGE_BODY[key]||'';
 const PAGE_BODY={
   name:`<div class="sl-group"><div class="sl-row ps-field"><label class="ps-field-label" for="psName">이름</label><input id="psName" type="text" placeholder="이름" aria-label="이름" autocomplete="off"></div><div class="sl-row ps-field"><label class="ps-field-label" for="psAffil">소속</label><input id="psAffil" type="text" placeholder="예: 소속·부서·직책" aria-label="소속" autocomplete="off" maxlength="${AFFIL_MAX}"></div></div><p class="sl-note">닉네임 써도 돼요</p><p class="sl-status" id="psNameState" role="status" aria-live="polite"></p>`,
   home:'<div id="psHomeOffPanel"></div>',
+  edit:'<div id="psEdGripsPanel"></div>',
   push:'<div id="psPushPanel"></div>',
   backup:'<div id="psBackupPanel"></div>',
   drive:'<div id="psDriveFoldersPanel"></div>',
   mcp:'<div id="psMcpReadPanel"></div>',
+  tgsend:'<div id="psTgSendPanel"></div>',
   weekly:'<div id="psWeeklyFolderPanel"></div>',
-  account:'<div id="psAccountPanel"><div class="ps-account-actions" data-ps-account-rows></div><div data-ps-widget></div><div data-ps-phone-words></div><div data-ps-phone-face></div><div data-ps-account-delete></div></div>',
+  account:'<div id="psAccountPanel"><div class="ps-account-actions" data-ps-account-rows></div><div data-ps-widget></div><div data-ps-phone-words></div><div data-ps-phone-face></div><div data-ps-voice></div><div data-ps-account-delete></div></div>',
   status:'<div class="ps-status" id="psStatusPanel"></div>',
 };
 function installView(){
@@ -68,8 +71,8 @@ function renderRoot(){
   const show=key=>summaries[key]?.show!==false;
   const text=key=>summaries[key]?.text||'';
   root.innerHTML=sl.groupHtml([nav('name',saved.name)])
-    +sl.groupHtml([nav('home',text('home')),nav('push',text('push'))],{title:'앱'})
-    +sl.groupHtml([nav('backup',text('backup')),show('drive')&&nav('drive',text('drive')),show('mcp')&&nav('mcp',text('mcp'))],{title:'자료'})
+    +sl.groupHtml([nav('home',text('home')),nav('edit',text('edit')),nav('push',text('push'))],{title:'앱'})
+    +sl.groupHtml([nav('backup',text('backup')),show('drive')&&nav('drive',text('drive')),show('mcp')&&nav('mcp',text('mcp')),show('tgsend')&&nav('tgsend',text('tgsend'))],{title:'자료'})
     +sl.groupHtml([show('weekly')&&nav('weekly',text('weekly'))],{title:'업무'})
     +sl.groupHtml(feeds.filter(v=>v.view!=='blog').map(v=>sl.navRow({label:v.label,attrs:feedAttrs(v)})),{title:'소식'})
     +sl.groupHtml(feeds.filter(v=>v.view==='blog').map(v=>sl.navRow({label:v.label,attrs:feedAttrs(v)})),{title:'블로그'})
@@ -119,7 +122,9 @@ async function load(){
   void loadBackup();
   void loadDriveFolders();
   void loadMcpRead();
+  void loadTgSend();
   void loadHomeOff();
+  void loadEdGrips();
   return true;
 }
 // S71-34 PROFILE-주간캘린더칸삭제(명진 11/26): '주간 정리 일정 캘린더' 칸은 없앴다. 주간 정리는 모든 캘린더 일정을 읽고, 이미 저장된 값
@@ -145,10 +150,14 @@ const loadBackup=()=>loadPart('backup','#psBackupPanel',host=>import('./record-b
 const loadDriveFolders=()=>loadPart('drive','#psDriveFoldersPanel',host=>import('./drive-folders-panel.js').then(m=>m.mountDriveFolders(host,{rt,account:()=>user?.email||'',onSummary:summaryTo('drive')})));
 // MCP-Claude읽기 M-5: 'Claude 연결' 장(2026-11-28 옛 이름 'Claude 읽기 연결')은 mcp-read-settings.js. 설정 행이 있는 작업공간에서만 첫 화면 줄이 있다(행은 SQL로만, 설계 7.6).
 const loadMcpRead=()=>loadPart('mcp','#psMcpReadPanel',host=>import('./mcp-read-settings.js').then(m=>m.mountMcpReadSettings(host,{rt,onSummary:summaryTo('mcp')})));
+// TGSEND PR4(요청 4380): '텔레그램 보내기' 장은 tg-send-settings.js. 서버 화면 확인이 참인 작업공간에서만 첫 화면 줄이 있다.
+const loadTgSend=()=>loadPart('tgsend','#psTgSendPanel',host=>import('./tg-send-settings.js').then(m=>m.mountTgSendSettings(host,{rt,onSummary:summaryTo('tgsend')})));
 // 요청 3838 LB5: '주간 보고 폴더' 장(weekly-folder-settings.js — LB4와 같은 서버 칸 weekly_folder). 못 불러오면 줄 없이 첫 화면을 그린다.
 const loadWeekly=()=>loadPart('weekly','#psWeeklyFolderPanel',host=>import('./weekly-folder-settings.js').then(m=>m.mountWeeklyFolderSettings(host,{rt,onSummary:summaryTo('weekly')}))).then(()=>{if(!summaries.weekly.known)setSummary('weekly',{show:false})});
 // S67-52 HOME-칸끄기: '홈 칸' 장(끌 수 있는 칸마다 스위치 — 서버 화면 기억 view_prefs.home_off에 바로 저장)은 home-off.js.
 const loadHomeOff=()=>loadPart('home','#psHomeOffPanel',host=>import('./home-off.js').then(m=>m.mountHomeOffSettings(host,{onSummary:summaryTo('home')})));
+// EDGRIP2(요청 4326): '글쓰기 손잡이' 장(폰 노트 편집기 줄 손잡이 왼쪽·오른쪽 켜고 끄기 — 서버 화면 기억 view_prefs.ed_grips_off에 바로 저장)은 ed-grips.js.
+const loadEdGrips=()=>loadPart('edit','#psEdGripsPanel',host=>import('./ed-grips.js').then(m=>m.mountEdGripsSettings(host,{onSummary:summaryTo('edit')})));
 // THEME-흙빛·탭색(사용자 2026-11-30): 옛 탭·거르기 바탕색 장은 없앴다. 같은 설정(view_prefs.pick_tone)은 메뉴 › 화면 색 창 아래 '버튼·탭 색' 칸에서 고른다(pick-tone.js).
 function emitProfileChange(){window.dispatchEvent(new CustomEvent('kptu:profile-updated'));window.__KPTU_RELOAD_TEAM_MEMBERS__?.()}
 // 이름: 바꾸면 바로 저장(칸을 벗어날 때·Enter·장을 떠날 때). 빈 이름은 저장하지 않고 저장된 이름으로 되돌린다. 저장은 한 줄로 세운다.
@@ -204,6 +213,8 @@ function renderAccountRows(allowed=window.__KPTU_MYSPACE_ALLOWED__){const box=$(
 window.addEventListener('kptu:myspace-access',event=>renderAccountRows(event.detail?.allowed));
 // UI-업데이트기록입구: 업데이트 기록은 계정 메뉴 [업데이트 기록] 화면(release-notes-ui.js) 한 곳이다. 내 프로필에는 두지 않는다.
 // APP-폰앱새로 ③: 폰 앱에서만 '계정' 장에 폰 위젯 줄(phone-widget-line.js). S73-132: 같은 장에 '폰 사진 찾는 말 만들기' 스위치(phone-photo-words-line.js). 웹 브라우저에서는 아무것도 붙지 않는다.
+// REC-말로남기기: '말하고 바로 넣기' 스위치(받아쓰기가 되는 폰 앱·브라우저만, 서버 화면 기억 voice_auto).
+function installVoiceLine(){import('./voice-auto-line.js').then(m=>m.mountVoiceAutoLine($('#profileView [data-ps-voice]'))).catch(()=>{})}
 function installWidgetLine(){if(!/KPTUAndroid/i.test(navigator.userAgent||''))return;import('./phone-widget-line.js').then(m=>m.mountWidgetLine($('#profileView [data-ps-widget]'))).catch(()=>{});import('./phone-photo-words-line.js').then(m=>m.mountPhotoWordsLine($('#profileView [data-ps-phone-words]'))).catch(()=>{});import('./phone-face-probe-line.js').then(m=>m.mountFaceProbeLine($('#profileView [data-ps-phone-face]'))).catch(()=>{})}
 // HOME-업무일지홈: 마지막 수집 시각·AI 사용량(+ 글자 읽기 끝남 줄)은 '사용 현황' 장(profile-status.js, MULTI-다른담당자맞춤 ⑥).
 // 보일 줄이 하나도 없으면(운영자 기능이 없는 사람 — 서버 허용 표가 정함) 첫 화면에 '사용 현황' 줄이 없다.
@@ -216,7 +227,7 @@ function installAccountDelete(){import('./account-delete.js').then(m=>m.mountAcc
 // (지우는 규칙은 collab-groups-model.mjs dropInviteToken 한 곳, 조직 관리도 같은 것을 부른다). 일반 스크립트라 동적 import.
 function dropInvite(){try{if(new URL(location.href).searchParams.has('join'))import('./collab-groups-model.mjs').then(m=>m.dropInviteToken()).catch(()=>{})}catch{}}
 async function boot(){
-  installView();await slReady;renderRoot();renderAccountRows();installWidgetLine();installAccountDelete();
+  installView();await slReady;renderRoot();renderAccountRows();installWidgetLine();installVoiceLine();installAccountDelete();
   show(window.KPTURouter?.current==='profile'?window.KPTURouter.sub||'':'');
   dropInvite();window.KPTURouter?.on?.('profile',dropInvite);
   if(!(await context()))return false;

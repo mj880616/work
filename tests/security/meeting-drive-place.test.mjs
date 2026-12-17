@@ -129,20 +129,34 @@ test('③ 저장한 회차 폴더가 없음(404)이어도 새로 만든다', asy
   assert.deepEqual(s.saved, [id]);
 });
 
-test('③ 자료실 폴더가 휴지통이면 자료실을 다시 만들어 설정을 고치고 그 아래에 둔다', async () => {
-  const d = fakeDrive({ [ROOT]: { name: '웹2' }, [LIB]: { name: '자료실', parent: ROOT, trashed: true } });
+// DRVFIX(12/15): 저장한 자료실 폴더가 휴지통·없음·이 창구가 못 씀이면 다시 만들지 않고 멈춘다(맨 위 앱 폴더·자료실이 둘 생기지 않게).
+test('③ 저장한 자료실 폴더가 휴지통·없음·못 씀이면 새로 만들지 않고 PlaceFail(library_folder_gone), 설정도 그대로', async () => {
+  for (const lib of [{ name: '자료실', parent: ROOT, trashed: true }, null]) {
+    const d = fakeDrive({ [ROOT]: { name: '웹2' }, ...(lib ? { [LIB]: lib } : {}) });
+    const { db, saved } = fakeDb({ root_folder_id: ROOT, library_folder_id: LIB });
+    await assert.rejects(meetingRecordingFolder({ drive: d.drive, db }, { create: true }), e => e instanceof PlaceFail && e.stage === 'library_folder_gone');
+    const { round } = roundStore(null);
+    await assert.rejects(meetingRoundFolder({ drive: d.drive, db }, { round, label: 'r' }), e => e instanceof PlaceFail && e.stage === 'library_folder_gone');
+    assert.equal(d.posts().length, 0, '드라이브에 새 폴더를 만들지 않는다');
+    assert.deepEqual(saved, [], '저장한 자료실·맨 위 앱 폴더 id를 바꾸지 않는다');
+  }
+  // 이 창구가 그 폴더를 쓸 수 없다(appNotAuthorizedToFile — 구글 창구가 바뀐 경우)도 같다.
+  const d = fakeDrive({ [ROOT]: { name: '웹2' }, [LIB]: { name: '자료실', parent: ROOT } });
+  const drive = async (url, init = {}) => (new URL(url).pathname.endsWith('/' + LIB) && !init.method)
+    ? new Response(JSON.stringify({ error: { errors: [{ reason: 'appNotAuthorizedToFile' }] } }), { status: 403 }) : d.drive(url, init);
   const { db, saved } = fakeDb({ root_folder_id: ROOT, library_folder_id: LIB });
+  await assert.rejects(meetingRecordingFolder({ drive, db }, { create: true }), e => e instanceof PlaceFail && e.stage === 'library_folder_gone');
+  assert.equal(d.posts().length, 0); assert.deepEqual(saved, []);
+});
+
+test('③ 자료실을 만든 적 없고 맨 위 앱 폴더만 저장돼 있으면 그 아래 자료실을 만든다(맨 위 앱 폴더는 새로 만들지 않음)', async () => {
+  const d = fakeDrive({ [ROOT]: { name: 'WORK ON+' } });
+  const { db, saved } = fakeDb({ root_folder_id: ROOT });
   const id = await meetingRecordingFolder({ drive: d.drive, db }, { create: true });
   const lib = saved.find(p => p.library_folder_id)?.library_folder_id;
-  assert.ok(lib && lib !== LIB);
-  assert.equal(d.folders[lib].parent, ROOT);
-  assert.equal(d.folders[lib].name, LIBRARY_FOLDER_NAME);
-  assert.equal(d.folders[lib].appProperties[MIRROR_MARK], '1');
+  assert.equal(d.folders[lib].parent, ROOT); assert.equal(d.folders[lib].appProperties[MIRROR_MARK], '1');
   assert.equal(d.folders[id].parent, lib);
-  // 회차 폴더도 같은 규칙
-  const { round } = roundStore(null);
-  const r = await meetingRoundFolder({ drive: d.drive, db }, { round, label: 'r' });
-  assert.equal(d.folders[r].parent, lib);
+  assert.ok(!saved.some(p => p.root_folder_id), '맨 위 앱 폴더는 그대로');
 });
 
 test('잠깐 실패(5xx)면 다시 만들지 않고 실패로 멈춘다', async () => {

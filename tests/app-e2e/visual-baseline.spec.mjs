@@ -11,6 +11,8 @@ import {chooseBasketKind} from './helpers/basket-kind.mjs';
 import {testOrigin} from './helpers/test-origin.mjs';
 import {SB,libDoc,libFolder} from './helpers/library-folder-server.mjs';
 import {fingerIfPhone} from './helpers/finger.mjs';
+import {repeatServer} from './helpers/repeat-server.mjs';
+import {habitViewFixture,HV_NOW,farSession} from './helpers/habit-view-fixture.mjs';
 
 test.use({timezoneId:'Asia/Seoul',locale:'ko-KR'});
 
@@ -105,6 +107,9 @@ export const SCREENS=[
   {name:'profile',open:openProfile,ready:'#profileView'},
   {name:'settings',open:page=>openSettings(page),ready:'#settingsView'}, // UIU3(요청 3638 ① B): 설정 화면(전체 화면 줄 목록)
   {name:'menu-edit',open:openMenuEdit,ready:'#menuEditModal'},
+  // HABITAPPLY(확정 시안 docs/design/approved/habit-view.html): 홈 › 습관 시트 카드 목록(시안과 같은 가짜 자료, 시계 2026-12-15). 시안과 요소별 비교는 habit-view-match.spec.mjs.
+  {name:'habit',home:{repeatLine:true,now:HV_NOW},data:async page=>{await repeatServer(page,habitViewFixture()).install();await farSession(page);},
+    open:async page=>{await page.locator('#journalRoot [data-journal-repeat] [data-repeat-open]').click();},ready:'[data-repeat-sheet] .hv-cards'},
 ];
 const WIDTHS=[{tag:'pc',width:1280,height:800},{tag:'phone',width:412,height:915}];
 
@@ -116,7 +121,7 @@ for(const {tag,width,height} of WIDTHS){
       // S73-137(C11): 폰 사진은 실제 폰처럼 손가락 기기로 찍는다 — 마우스로 연 412px 창은 '좁은 PC 창'이라 줄 ⋯가 없다(로컬 비교: 손가락으로 바꿔도 다른 폰 사진 19장은 그대로, 업무 자료만 ⋯가 돌아옴).
       await fingerIfPhone(page,width);
       await freeze(page);
-      await openHome(page,{beforeLoad:screen.data?()=>screen.data(page):null});
+      await openHome(page,{...(screen.home||{}),beforeLoad:screen.data?()=>screen.data(page):null});
       await screen.open(page);
       await panel(screen.ready)(page);
       await page.evaluate(()=>document.fonts.ready);

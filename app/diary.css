@@ -35,7 +35,7 @@
 #appView #diaryView .diary-cell:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:2px; }
 @media(hover:hover){ #appView #diaryView .diary-cell:not(.diary-blank):not(.ds-day-sel):hover{ background:var(--kptu-surface-subtle); } }
 /* UI-전수디자인점검 F10(PC): 날마다 둥근 상자 31개 대신 가는 격자선 한 겹(칸 사이 0, 선 0.5px). 빈 날은 높이 56px,
-   사진 있는 날만 4:3 칸(같은 줄 다른 칸은 그 높이로 늘어나 선이 이어진다).
+   넓은 화면 칸은 사진 유무와 상관없이 처음부터 늘 4:3(DAYTHUMB2: 원드라이브 사진이 늦게 와도 줄 높이가 뛰지 않게).
    UI-화면정리 C3(요청함 10/28 20:03 C-3, S48-46): 폰도 둥근 상자 대신 같은 격자선 한 겹(칸 사이 0). 폰 칸은 정사각 그대로라
    한 달 높이는 칸 사이 4px만큼씩 줄고, 그 아래 이 달 일기 목록이 첫 화면에 더 올라온다. */
 #appView #diaryView .diary-week-head{ gap:0; }
@@ -43,8 +43,7 @@
 #appView #diaryView .diary-cell{ border:0; border-right:var(--ds-line-width) solid var(--ds-line); border-bottom:var(--ds-line-width) solid var(--ds-line); border-radius:0; }
 #appView #diaryView .diary-blank{ border-color:var(--ds-line); background:var(--kptu-surface-subtle); }
 @media(min-width:761px){
-  #appView #diaryView .diary-cell{ aspect-ratio:auto; min-height:56px; }
-  #appView #diaryView .diary-cell.has-photo{ aspect-ratio:4/3; }
+  #appView #diaryView .diary-cell{ aspect-ratio:4/3; }
 }
 
 /* 이 달 일기 목록: 달력 아래, 최신 날짜 먼저. 날짜를 고르면 같은 자리에 그날 일기가 나온다. */
@@ -81,6 +80,13 @@
   background:var(--kptu-surface-subtle); border:0; border-radius:6px; box-shadow:none; cursor:zoom-in; }
 #appView :is(#diaryView,#photosView) .diary-grid-item .diary-photo{ position:absolute; inset:0; display:block; }
 #appView :is(#diaryView,#photosView) .diary-grid-item img{ width:100%; height:100%; object-fit:cover; display:block; }
+#appView #diaryView .diary-grid-more{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; aspect-ratio:1/1; width:100%; min-width:0; height:auto; min-height:0; margin:0; padding:0; border:0; border-radius:6px; box-shadow:none; background:var(--kptu-surface-subtle); color:var(--kptu-muted); font-size:var(--ds-text-meta); line-height:1.2; cursor:pointer; }
+#appView #diaryView .diary-grid-more b{ font-size:var(--ds-text-row); font-weight:600; color:inherit; }
+#appView #diaryView .diary-grid-less{ grid-column:1/-1; justify-self:center; margin:0; padding:2px 12px; border:0; border-radius:6px; box-shadow:none; background:transparent; color:var(--kptu-muted); font-size:var(--ds-text-meta); line-height:1.4; min-height:0; cursor:pointer; }
+#appView #diaryView .diary-grid-less{ position:relative; }
+#appView #diaryView .diary-grid-less::after{ content:""; position:absolute; left:min(0px,calc((100% - var(--kptu-touch-target,44px)) / 2)); right:min(0px,calc((100% - var(--kptu-touch-target,44px)) / 2)); top:-4px; height:var(--kptu-touch-target,44px); } /* 보이는 모양은 그대로, 누름 범위만 44px(위로는 사진 칸 사이 4px까지만) */
+#appView #diaryView .diary-grid-less:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:2px; }
+#appView #diaryView .diary-grid-more:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:2px; }
 #appView :is(#diaryView,#photosView) .diary-grid-item:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:2px; }
 
 /* 크게 보기(OD-크게보기): 화면 가득, 옆으로 넘기기. 위 줄 [✕] "3 / 8" … 찍은 때, 아래 작은 버튼줄 [별표][공유][지우기][정보]. 사진 위라 색은 늘 어두운 바탕. */
@@ -172,7 +178,6 @@ html.diary-viewer-open,html.diary-viewer-open body{ overflow:hidden; }
 #appView #diaryView .diary-panel-head .icon-btn:hover{ color:var(--kptu-ink); }
 #appView #diaryView .diary-edit-top{ display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 #appView #diaryView .diary-edit-top input[type="date"]{ box-sizing:border-box; width:auto; min-width:9.5em; height:var(--ds-compact-height); min-height:var(--ds-compact-height); padding:0 10px; }
-#appView #diaryView .diary-photo-pick{ gap:4px; }
 #appView #diaryView .diary-doc{ min-width:0; }
 #appView #diaryView .diary-head-menu-wrap{ position:relative; display:inline-flex; }
 #appView #diaryView .diary-head-menu{ position:absolute; top:calc(100% + 4px); right:0; left:auto; bottom:auto; z-index:30; min-width:8.5em; }
@@ -227,11 +232,7 @@ html.diary-viewer-open,html.diary-viewer-open body{ overflow:hidden; }
 #appView :is(#diaryView,#photosView) .diary-od-tree{ display:flex; flex-direction:column; margin:0; padding:0; list-style:none; max-height:42vh; overflow-y:auto; }
 #appView :is(#diaryView,#photosView) .diary-od-tree li{ display:flex; align-items:center; gap:4px; min-height:var(--kptu-touch-target,44px); }
 #appView :is(#diaryView,#photosView) .diary-od-toprow{ padding-left:4px; color:var(--kptu-muted); min-height:32px!important; }
-#appView :is(#diaryView,#photosView) .diary-od-row[data-depth="1"]{ padding-left:16px; }
-#appView :is(#diaryView,#photosView) .diary-od-row[data-depth="2"]{ padding-left:32px; }
-#appView :is(#diaryView,#photosView) .diary-od-row[data-depth="3"]{ padding-left:48px; }
-#appView :is(#diaryView,#photosView) .diary-od-row[data-depth="4"]{ padding-left:64px; }
-#appView :is(#diaryView,#photosView) .diary-od-row[data-depth="5"]{ padding-left:80px; }
+#appView :is(#diaryView,#photosView) .diary-od-row{ padding-left:calc(var(--ft-depth,0) * var(--ft-indent,12px)); } /* UI-나무들여쓰기12: 사진 폴더 나무도 공용 한 단계 폭, 깊이 제한 없음 */
 #appView :is(#diaryView,#photosView) .diary-od-row.is-dim .diary-od-fname,#appView :is(#diaryView,#photosView) .diary-od-row.is-dim .diary-od-n{ opacity:.45; }
 #appView :is(#diaryView,#photosView) .diary-od-fname{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #appView :is(#diaryView,#photosView) .diary-od-n{ flex:none; font-size:var(--ds-text-meta); color:var(--kptu-muted); font-variant-numeric:tabular-nums; }

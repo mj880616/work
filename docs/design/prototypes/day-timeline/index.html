@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>날짜 타임라인 — 눌러 보는 가상 사이트 (요청 #4520)</title>
+<meta name="claude:search" content="날짜 하나를 고르면 그날의 일정·통화·메시지·사진·결정·약속·할 일이 시간순 한 줄로 나오는 가짜 앱 화면. 전날·다음날 넘기기, 달력, 종류 거르기, 줄 펼치기를 폰과 PC 크기로 써 본다. 가짜 기록만 들어 있다.">
+<style>
+/* 앱 공용 토큰 값 복사(app/theme-tokens.css 기본 '먹' 테마·--ds-*). 가짜 자료만 쓴다. 앱 파일을 부르지 않는다. */
+:root{
+ --kptu-bg:#f3f1ea;--kptu-surface:#fffefa;--kptu-surface-subtle:#f7f5ee;--kptu-ink:#2a2a23;--kptu-muted:#6e6c60;--kptu-faint:#8f8c7f;
+ --kptu-border:#e2ddd0;--kptu-border-strong:#cfc8b6;--kptu-primary:#22262b;--kptu-primary-soft:#e7e5df;--kptu-on-primary:#f3f1ea;
+ --kptu-danger:#b42318;--kptu-danger-soft:#fdecea;
+ --ds-text-head:15px;--ds-text-title:18px;--ds-text-row:13px;--ds-text-meta:12px;--ds-text-button:13px;--ds-text-read:15px;--ds-tab-text:11px;
+ --ds-compact-height:32px;--ds-compact-height-sm:28px;--ds-bar-touch:36px;--ds-menu-row-height:28px;--ds-radius-box:12px;--ds-radius-control:8px;
+ --ds-chip-row-height:26px;--ds-line-width:.5px;--ds-weight-medium:500;--ds-weight-strong:600;
+ --good-ink:#2f6b3d;--good-soft:#e4f0e5;--bad-ink:#9a3b2e;--bad-soft:#f8e6e1;--warn-ink:#7a5a12;--warn-soft:#f5ecd2;
+ --t1-soft:#e5eefa;--t1-ink:#1d5291;--t2-soft:#e3f1e6;--t2-ink:#2a6537;--t3-soft:#f7e2cc;--t3-ink:#7a3d06;--t4-soft:#ece6f5;--t4-ink:#4d3a7a;
+ --t5-soft:#f5e1e6;--t5-ink:#7a2e43;--t6-soft:#f6edc3;--t6-ink:#6b5a10;--t7-soft:#e6e8ec;--t7-ink:#3d4752;
+}
+@media (max-width:760px){:root{--ds-menu-row-height:44px}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;height:100dvh;background:#dcd9cf;font-family:system-ui,"Noto Sans KR",sans-serif;font-size:var(--ds-text-row);color:var(--kptu-ink);overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--kptu-primary);outline-offset:1px}
+input,select,textarea{font:inherit;font-size:16px;color:inherit}
+.var{flex:none;width:412px;max-width:100%;margin:0 auto;padding:6px 8px;font-size:11.5px;color:var(--kptu-muted);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+body.pc .var{width:1240px}
+.var b{color:var(--kptu-ink);font-weight:var(--ds-weight-strong)}
+.var .seg{display:inline-flex;border:var(--ds-line-width) solid var(--kptu-border-strong);border-radius:6px;overflow:hidden;background:var(--kptu-surface)}
+.var .seg button{font-size:11.5px;padding:2px 7px;color:var(--kptu-muted)}
+.var .seg button.on{background:var(--kptu-primary);color:var(--kptu-on-primary)}
+.var .rs{margin-left:auto;text-decoration:underline;color:var(--kptu-ink)}
+.app{position:relative;width:412px;max-width:100%;flex:1;min-height:0;max-height:820px;margin:0 auto 8px;background:var(--kptu-bg);display:flex;flex-direction:column;overflow:hidden;border-radius:14px;box-shadow:0 1px 5px #0003}
+body.pc .app{width:1240px;max-height:800px;flex-direction:row}
+@media(max-width:430px){.app{border-radius:0;max-height:none;margin-bottom:0}}
+.rail{display:none}
+body.pc .rail{display:flex;flex-direction:column;width:168px;flex:none;background:var(--kptu-surface);border-right:var(--ds-line-width) solid var(--kptu-border);padding:10px 6px;gap:2px}
+.rail .brand{font-weight:var(--ds-weight-strong);padding:4px 8px 10px}
+.rail button{text-align:left;padding:0 10px;height:var(--ds-compact-height);border-radius:var(--ds-radius-control);color:var(--kptu-muted)}
+.rail button.on{background:var(--kptu-primary-soft);color:var(--kptu-ink);font-weight:var(--ds-weight-medium)}
+.main{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
+.top{flex:none;display:flex;align-items:center;gap:6px;height:44px;padding:0 8px 0 10px;background:var(--kptu-surface);border-bottom:var(--ds-line-width) solid var(--kptu-border)}
+.top .t{font-size:var(--ds-text-head);font-weight:var(--ds-weight-medium);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .sub{font-size:var(--ds-text-meta);color:var(--kptu-muted);white-space:nowrap}
+.top .back{font-size:20px;color:var(--kptu-muted);width:28px;height:var(--ds-bar-touch)}
+.top .r{margin-left:auto;display:flex;gap:2px;align-items:center}
+.ib{min-width:var(--ds-bar-touch);height:var(--ds-bar-touch);border-radius:var(--ds-radius-control);color:var(--kptu-muted);font-size:16px;display:inline-flex;align-items:center;justify-content:center}
+.ib:hover{background:var(--kptu-primary-soft)}
+.body{flex:1;overflow:auto;padding:8px 10px 66px;overscroll-behavior:contain}
+body.pc .body{padding:12px 16px 20px}
+.bar{position:absolute;left:0;right:0;bottom:0;height:52px;background:var(--kptu-surface);border-top:var(--ds-line-width) solid var(--kptu-border);display:flex;justify-content:space-around;align-items:center;font-size:var(--ds-tab-text);color:var(--kptu-muted);z-index:4}
+.bar span{display:flex;flex-direction:column;align-items:center;gap:1px}
+.bar span i{font-style:normal;font-size:16px;line-height:1}
+.bar .on{color:var(--kptu-ink);font-weight:var(--ds-weight-strong)}
+body.pc .bar{display:none}
+.tabs{display:flex;gap:2px;flex:none;padding:4px 10px 0;background:var(--kptu-surface);border-bottom:var(--ds-line-width) solid var(--kptu-border)}
+.tabs button{height:var(--ds-compact-height);padding:0 10px;color:var(--kptu-muted);border-bottom:2px solid transparent;font-size:var(--ds-text-row)}
+.tabs button.on{color:var(--kptu-ink);border-bottom-color:var(--kptu-primary);font-weight:var(--ds-weight-medium)}
+.tabs .n{font-size:11px;color:var(--kptu-faint);margin-left:2px}
+.chips{display:flex;gap:var(--ds-chip-row-gap,4px);overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;height:var(--ds-chip-row-height);padding:0 9px;border-radius:13px;background:var(--kptu-surface);border:var(--ds-line-width) solid var(--kptu-border-strong);font-size:var(--ds-text-meta);color:var(--kptu-muted);white-space:nowrap}
+.chip.on{background:var(--kptu-primary);border-color:var(--kptu-primary);color:var(--kptu-on-primary)}
+.chip.off{opacity:.45;text-decoration:line-through}
+.sec{font-size:var(--ds-text-section,13px);font-weight:var(--ds-weight-medium);color:var(--kptu-muted);margin:12px 2px 4px;display:flex;align-items:center;gap:6px}
+.sec .a{margin-left:auto;font-weight:400;font-size:var(--ds-text-meta);color:var(--kptu-ink);text-decoration:underline;text-underline-offset:2px}
+.box{background:var(--kptu-surface);border:var(--ds-line-width) solid var(--kptu-border);border-radius:var(--ds-radius-box)}
+.row{display:flex;align-items:center;gap:8px;min-height:34px;padding:4px 10px;border-bottom:var(--ds-line-width) solid var(--kptu-border);cursor:pointer}
+.row:last-child{border-bottom:0}
+.row:hover{background:var(--kptu-surface-subtle)}
+.row .m{font-size:var(--ds-text-meta);color:var(--kptu-muted);white-space:nowrap}
+.row .x{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+.tag{display:inline-block;font-size:11px;line-height:18px;padding:0 6px;border-radius:9px;white-space:nowrap}
+.btn{height:var(--ds-compact-height-sm);padding:0 10px;border-radius:var(--ds-radius-control);border:var(--ds-line-width) solid var(--kptu-border-strong);background:var(--kptu-surface);font-size:var(--ds-text-button);white-space:nowrap}
+.btn.p{background:var(--kptu-primary);border-color:var(--kptu-primary);color:var(--kptu-on-primary)}
+.lnk{color:var(--kptu-ink);text-decoration:underline;text-underline-offset:2px;font-size:var(--ds-text-meta)}
+.good{color:var(--good-ink);background:var(--good-soft)}
+.bad{color:var(--bad-ink);background:var(--bad-soft)}
+.warn{color:var(--warn-ink);background:var(--warn-soft)}
+/* 메뉴(테두리 없는 글자 목록, 고른 줄만 연한 바탕) */
+.menu{position:absolute;z-index:30;background:var(--kptu-surface);border-radius:var(--ds-radius-control);box-shadow:0 2px 12px #0003;padding:4px 0;min-width:150px}
+.menu button{display:block;width:100%;text-align:left;height:var(--ds-menu-row-height);padding:0 14px;font-size:var(--ds-text-row);white-space:nowrap}
+.menu button:hover,.menu button:focus{background:var(--kptu-primary-soft);outline:0}
+.menu button.del{color:var(--kptu-danger)}
+.menu hr{border:0;border-top:var(--ds-line-width) solid var(--kptu-border);margin:3px 0}
+/* 아래 창(하단바 위) */
+.shade{position:absolute;inset:0;background:#0003;z-index:20}
+.sheet{position:absolute;left:0;right:0;bottom:52px;max-height:78%;overflow:auto;background:var(--kptu-surface);border-radius:14px 14px 0 0;z-index:21;padding:8px 12px 12px;box-shadow:0 -2px 10px #0002}
+body.pc .sheet{left:auto;right:24px;bottom:24px;width:420px;border-radius:var(--ds-radius-box)}
+.sheet .sh{display:flex;align-items:center;gap:6px;height:36px}
+.sheet .sh b{font-size:var(--ds-text-head);font-weight:var(--ds-weight-medium)}
+.sheet .sh .x{margin-left:auto;font-size:18px;color:var(--kptu-muted);width:32px;height:32px}
+.fld{display:flex;align-items:center;gap:8px;margin:6px 0}
+.fld>span{width:64px;flex:none;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+.fld input,.fld select,.fld textarea{flex:1;height:var(--ds-compact-height);border:var(--ds-line-width) solid var(--kptu-border-strong);border-radius:6px;padding:0 8px;background:var(--kptu-surface)}
+.fld textarea{height:64px;padding:6px 8px;resize:vertical}
+.toast{position:absolute;left:50%;transform:translateX(-50%);bottom:62px;background:#2b2f36;color:#fff;border-radius:8px;padding:7px 12px;font-size:var(--ds-text-meta);z-index:40;display:flex;gap:12px;align-items:center;white-space:nowrap;max-width:92%}
+body.pc .toast{bottom:20px}
+.toast button{color:#cfe3ff;text-decoration:underline}
+.note{flex:none;width:412px;max-width:100%;margin:0 auto 10px;font-size:11.5px;color:#55534a;line-height:1.55;padding:0 8px}
+body.pc .note{width:1240px}
+.empty{color:var(--kptu-faint);text-align:center;padding:30px 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.dnav{display:flex;align-items:center;gap:4px;margin-bottom:6px}
+.dnav .dd{font-size:var(--ds-text-head);font-weight:var(--ds-weight-medium);position:relative;padding:0 4px;height:var(--ds-bar-touch);display:inline-flex;align-items:center;cursor:pointer}
+.dnav .dd input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.dnav .sum{margin-left:auto;font-size:var(--ds-text-meta);color:var(--kptu-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ln{display:flex;align-items:flex-start;gap:8px;padding:6px 10px;border-bottom:var(--ds-line-width) solid var(--kptu-border);cursor:pointer;min-height:34px}
+.ln:last-child{border-bottom:0}.ln:hover{background:var(--kptu-surface-subtle)}
+.ln .tm{width:38px;flex:none;font-size:var(--ds-text-meta);color:var(--kptu-muted);padding-top:1px;font-variant-numeric:tabular-nums}
+.ln .k{flex:none;margin-top:1px}
+.ln .tx{flex:1;min-width:0}
+.ln .one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ln .more{font-size:var(--ds-text-meta);color:var(--kptu-muted);margin-top:3px;white-space:pre-wrap;line-height:1.5}
+.ln .fx{flex:none;width:24px;height:24px;color:var(--kptu-faint);font-size:12px}
+.ln .ph{display:flex;gap:3px;margin-top:3px}
+.ln .ph i{width:44px;height:34px;border-radius:5px;display:block}
+.k-일정{background:var(--t1-soft);color:var(--t1-ink)}.k-통화{background:var(--t2-soft);color:var(--t2-ink)}.k-메시지{background:var(--t4-soft);color:var(--t4-ink)}.k-사진{background:var(--t6-soft);color:var(--t6-ink)}.k-결정,.k-약속,.k-사건{background:var(--t5-soft);color:var(--t5-ink)}.k-할일{background:var(--t3-soft);color:var(--t3-ink)}.k-기록{background:var(--t7-soft);color:var(--t7-ink)}.k-하루{background:var(--t2-soft);color:var(--t2-ink)}
+.s2{font-size:10.5px;color:var(--kptu-faint);margin-left:4px}
+.rail2{position:relative;padding-left:16px}
+.rail2::before{content:'';position:absolute;left:52px;top:6px;bottom:6px;width:1.5px;background:var(--kptu-border-strong)}
+.rail2 .ln{border-bottom:0;padding-left:0;background:none}
+.rail2 .ln .k{position:relative}
+.rail2 .ln .dot{width:9px;height:9px;border-radius:50%;flex:none;margin:4px 4px 0 2px;position:relative;z-index:1;border:2px solid var(--kptu-surface)}
+.rail2 .hr{font-size:11px;color:var(--kptu-faint);margin:6px 0 2px 0}
+.sk{height:34px;border-bottom:var(--ds-line-width) solid var(--kptu-border);display:flex;align-items:center;gap:8px;padding:0 10px}
+.sk i{display:block;height:10px;border-radius:5px;background:linear-gradient(90deg,#ece8de,#f6f3ec,#ece8de);background-size:200% 100%;animation:sh 1.2s infinite}
+@keyframes sh{to{background-position:-200% 0}}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.cal .wd{font-size:11px;color:var(--kptu-muted);text-align:center}
+.cal .d{background:var(--kptu-surface);border:var(--ds-line-width) solid var(--kptu-border);border-radius:6px;min-height:42px;padding:2px 4px;font-size:11px;cursor:pointer;display:flex;flex-direction:column}
+.cal .d.e{background:none;border-color:transparent;cursor:default}
+.cal .d.on{outline:1.5px solid var(--kptu-primary)}
+.cal .d .c{margin-top:auto;font-size:10.5px;color:var(--kptu-muted)}
+.lay{display:block}
+body.pc .lay{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;align-items:start}
+.lay .side{display:none}body.pc .lay .side{display:block}
+.diary{background:var(--kptu-surface);border:var(--ds-line-width) solid var(--kptu-border);border-radius:var(--ds-radius-box);padding:8px 10px;min-height:60px;font-size:var(--ds-text-read);line-height:1.6;white-space:pre-wrap}
+</style></head>
+<body>
+<div class="var" id="var"></div>
+<div class="app" id="app"><nav class="rail" id="rail"></nav><div class="main"><div class="top" id="top"></div><div id="tabs"></div><div class="body" id="body"></div><div class="bar" id="bar"></div></div></div>
+<p class="note">가짜 기록만 들어 있는 시안(요청 #4520). 기존 '하루 기록' 날짜 화면을 넓혀, 그날 일정·통화·메시지·사진·원장(사건·결정·약속)·할 일·조직 기록·하루 기록 줄을 시간순 한 줄로 모읍니다. 해 볼 것: ‹ ›·좌우 밀기로 전날·다음날(12-13은 빈 날) → 날짜 글자 눌러 달력 → 종류 칩 켜고 끄기 → 줄 ▸ 눌러 펼치기 → 줄 누르기 = 원래 화면으로(흉내). 맨 위 '상황'으로 불러오는 중·영역 꺼짐을 봅니다. '제목만' 줄은 민감도 S2 원장(서버가 본문을 보내지 않음).</p>
+<script>
+/* 공용 흉내 부품(가상 사이트 전용): 안 고르기 줄·뒤로가기 겹·메뉴(꾹 누르기·우클릭·Shift+F10 같은 메뉴)·아래 창·알림+되돌리기·좌우 밀기 */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const APP=()=>$('#app');
+const K={layers:[],toastT:0};
+function varBar(defs,V,onChange){
+  const el=$('#var');
+  const draw=()=>{el.innerHTML='<b>고를 것</b>'+defs.map(d=>`<span>${esc(d.label)} <span class="seg" data-k="${d.k}">${d.opts.map(o=>`<button data-v="${o[0]}" class="${V[d.k]===o[0]?'on':''}">${esc(o[1])}</button>`).join('')}</span></span>`).join('')+
+   `<span>화면 <span class="seg" data-k="__pc"><button data-v="0" class="${document.body.classList.contains('pc')?'':'on'}">폰 412</button><button data-v="1" class="${document.body.classList.contains('pc')?'on':''}">PC 1280</button></span></span><button class="rs" id="rs">처음부터</button>`;};
+  el.addEventListener('click',e=>{const b=e.target.closest('.seg button');if(b){const k=b.parentNode.dataset.k;if(k==='__pc'){document.body.classList.toggle('pc',b.dataset.v==='1');}else V[k]=b.dataset.v;draw();onChange(k);return;}
+    if(e.target.id==='rs'){location.reload();}});
+  if(innerWidth>=1000)document.body.classList.add('pc');
+  K.varDraw=draw;draw();
+}
+function toast(msg,undo){
+  $$('.toast',APP()).forEach(t=>t.remove());clearTimeout(K.toastT);
+  const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.innerHTML=`<span>${esc(msg)}</span>`+(undo?'<button>되돌리기</button>':'');
+  if(undo)t.querySelector('button').onclick=()=>{t.remove();undo();};
+  APP().appendChild(t);K.toastT=setTimeout(()=>t.remove(),4000);
+}
+function closeMenu(){$$('.menu',APP()).forEach(m=>m.remove());}
+function openMenu(x,y,items){
+  closeMenu();const a=APP().getBoundingClientRect();
+  const m=document.createElement('div');m.className='menu';m.setAttribute('role','menu');
+  m.innerHTML=items.map((it,i)=>it==='-'?'<hr>':`<button role="menuitem" data-i="${i}" class="${it.del?'del':''}">${esc(it.t)}</button>`).join('');
+  APP().appendChild(m);
+  const w=m.offsetWidth,h=m.offsetHeight;let L=x-a.left,T=y-a.top;
+  L=Math.max(6,Math.min(L,a.width-w-6));T=Math.max(6,Math.min(T,a.height-h-(document.body.classList.contains('pc')?6:58)));
+  m.style.left=L+'px';m.style.top=T+'px';
+  m.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;closeMenu();items[b.dataset.i].f();});
+  m.addEventListener('keydown',e=>{const bs=$$('button',m);const i=bs.indexOf(document.activeElement);if(e.key==='ArrowDown'){e.preventDefault();bs[(i+1)%bs.length].focus();}if(e.key==='ArrowUp'){e.preventDefault();bs[(i-1+bs.length)%bs.length].focus();}});
+  setTimeout(()=>m.querySelector('button')?.focus(),0);
+}
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.menu'))closeMenu();},true);
+/* 같은 메뉴를 세 길로: 우클릭 · 꾹 누르기(0.5초) · Shift+F10/메뉴 키 · (폰) 줄 끝 ⋯ */
+function bindMenu(root,sel,itemsFor){
+  let tm=0,sx=0,sy=0,fired=false;
+  root.addEventListener('contextmenu',e=>{const el=e.target.closest(sel);if(!el)return;e.preventDefault();openMenu(e.clientX,e.clientY,itemsFor(el));});
+  root.addEventListener('pointerdown',e=>{const el=e.target.closest(sel);if(!el||e.pointerType==='mouse')return;fired=false;sx=e.clientX;sy=e.clientY;tm=setTimeout(()=>{fired=true;openMenu(sx,sy,itemsFor(el));},500);});
+  root.addEventListener('pointermove',e=>{if(tm&&(Math.abs(e.clientX-sx)>8||Math.abs(e.clientY-sy)>8)){clearTimeout(tm);tm=0;}});
+  root.addEventListener('pointerup',()=>{clearTimeout(tm);tm=0;});
+  root.addEventListener('click',e=>{if(fired){e.preventDefault();e.stopPropagation();fired=false;}},true);
+  root.addEventListener('keydown',e=>{const el=e.target.closest(sel);if(!el)return;if((e.shiftKey&&e.key==='F10')||e.key==='ContextMenu'){e.preventDefault();const r=el.getBoundingClientRect();openMenu(r.left+20,r.bottom,itemsFor(el));}});
+}
+function openSheet(title,html,mount){
+  closeSheet();const a=APP();
+  const s=document.createElement('div');s.className='shade';s.onclick=closeSheet;
+  const p=document.createElement('div');p.className='sheet';p.setAttribute('role','dialog');p.innerHTML=`<div class="sh"><b>${esc(title)}</b><button class="x" aria-label="닫기">✕</button></div>`+html;
+  p.querySelector('.x').onclick=closeSheet;a.append(s,p);mount&&mount(p);
+  setTimeout(()=>p.querySelector('input,select,textarea,button:not(.x)')?.focus(),0);return p;
+}
+function closeSheet(){$$('.sheet,.shade',APP()).forEach(n=>n.remove());}
+/* 뒤로가기 겹: 메뉴 → 아래 창 → 화면 한 겹 */
+const NAV={stack:[],render:null};
+function go(scr,p={}){NAV.stack.push({scr,p,y:$('#body')?.scrollTop||0});NAV.render(true);}
+function back(){if($('.menu',APP())){closeMenu();return true;}if($('.sheet',APP())){closeSheet();return true;}if(NAV.stack.length>1){const top=NAV.stack.pop();NAV.render(false,top);return true;}return false;}
+function cur(){return NAV.stack[NAV.stack.length-1];}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'||(e.altKey&&e.key==='ArrowLeft')){if(back())e.preventDefault();}});
+/* 좌우 밀기: 처음 움직인 방향으로 잠금(세로로 밀면 탭이 바뀌지 않음) */
+function swipe(el,onLeft,onRight){
+  let x0=0,y0=0,lock='';
+  el.addEventListener('touchstart',e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY;lock='';},{passive:true});
+  el.addEventListener('touchmove',e=>{const t=e.touches[0];if(!lock){const dx=Math.abs(t.clientX-x0),dy=Math.abs(t.clientY-y0);if(dx>10||dy>10)lock=dx>dy*1.5?'x':'y';}},{passive:true});
+  el.addEventListener('touchend',e=>{if(lock!=='x')return;const t=e.changedTouches[0];const dx=t.clientX-x0;if(e.target.closest('.chips,input,textarea,.noswipe'))return;if(dx<-50)onLeft();else if(dx>50)onRight();});
+}
+function railBar(items,on){
+  return {rail:`<div class="brand">WORK ON+</div>`+items.map(i=>`<button class="${i[0]===on?'on':''}">${esc(i[2])}</button>`).join(''),
+    bar:items.map(i=>`<span class="${i[0]===on?'on':''}"><i>${i[1]}</i>${esc(i[2])}</span>`).join('')};
+}
+
+{
+const V={a:'a1',b:'b1',c:'c1',d:'d1',ld:'ok',ar:'on'};
+const KINDS=[['일정','일정'],['통화','통화'],['메시지','메시지'],['사진','사진'],['원장','원장'],['할일','할 일'],['기록','조직·사업 기록'],['하루','하루 기록']];
+const PH=['#c9d8c5','#d9c9b5','#b8c8d8','#d8c0c8','#c8d0b0'];
+const D={
+'2026-12-16':{diary:'오전 교섭 준비 자료 정리.\n점심 뒤 가상지부 현장 방문, 사진 몇 장.\n저녁엔 다음 주 일정 맞춤.',L:[
+ {t:'08:40',k:'하루',one:'오전 교섭 준비 자료 정리',src:'하루 기록 줄'},
+ {t:'09:30',k:'일정',one:'주간 회의',more:'09:30~10:30 · 사무실 3층\n참석 표시 4명',src:'Google 일정'},
+ {t:'10:12',k:'통화',one:'가상지부 사무장과 통화 6분 — 현장 방문 시간 정함',more:'요약: 오후 2시 방문, 안전 점검 자료 챙기기\n다음 할 일: 점검표 출력',src:'통화'},
+ {t:'10:40',k:'메시지',one:'[가상 공동방] 내일 집회 장소 바뀜 안내 (중요 표시)',more:'방 요약: 장소 광장 → 구민회관 앞, 시간 그대로',src:'텔레그램'},
+ {t:'11:00',k:'할일',one:'점검표 출력 — 오늘 마감',done:true,src:'Google 할 일'},
+ {t:'11:20',k:'원장',sub:'결정',one:'임금 요구안 1차안 확정',more:'근거: 12-16 주간 회의 기록\n다음: 지부 회람',src:'원장'},
+ {t:'14:05',k:'사진',one:'사진 5장 · 가상지부 현장',ph:5,src:'사진'},
+ {t:'14:30',k:'기록',one:'[조직 기록] 가상지부 현장 방문 — 휴게실 개선 요구',more:'휴게실 냉난방 고장 2주째, 사측에 공문 요청하기로',src:'조직 기록'},
+ {t:'15:10',k:'원장',sub:'약속',one:'금요일까지 사측에 공문 보내기',more:'기한 12-18(금) · 상대: 가상회사 인사팀',src:'원장'},
+ {t:'16:45',k:'원장',sub:'사건',one:'(제목만) 개인 상담 건',s2:true,src:'원장'},
+ {t:'17:20',k:'통화',one:'부재중 · 모르는 번호',src:'통화'},
+ {t:'18:00',k:'일정',one:'다음 주 일정 맞춤',more:'18:00~18:30 · 온라인',src:'Google 일정'},
+ {t:'21:30',k:'할일',one:'홍보물 시안 검토 — 오늘 마감, 아직',done:false,src:'Google 할 일'},
+]},
+'2026-12-15':{diary:'하루 종일 문서 작업.',L:[
+ {t:'09:00',k:'일정',one:'정책 자료 검토(종일)',src:'Google 일정'},
+ {t:'11:30',k:'메시지',one:'[가상 실무방] 자료 공유 3건',more:'방 요약: 교섭 자료 초안 3개 올라옴',src:'텔레그램'},
+ {t:'13:10',k:'사진',one:'사진 2장 · 화이트보드',ph:2,src:'사진'},
+ {t:'16:00',k:'기록',one:'[사업 보고] 임금 교섭 준비 회의',more:'요구안 항목 정리, 1차안은 내일 확정',src:'사업 보고'},
+ {t:'17:30',k:'할일',one:'교섭 자료 초안 — 끝냄',done:true,src:'Google 할 일'},
+]},
+'2026-12-14':{diary:'',L:[{t:'10:00',k:'사진',one:'사진 12장 · 산책',ph:4,src:'사진'},{t:'15:20',k:'통화',one:'가족 통화 22분',more:'요약 없음',src:'통화'}]},
+'2026-12-13':{diary:'',L:[]},
+};
+const S={day:'2026-12-16',off:new Set(),open:new Set(),cal:false};
+const wk=d=>'일월화수목금토'[new Date(d+'T00:00:00Z').getUTCDay()];
+const fmt=d=>`${+d.slice(5,7)}월 ${+d.slice(8)}일 (${wk(d)})`;
+function shift(n){const d=new Date(S.day+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);S.day=d.toISOString().slice(0,10);S.open.clear();render();}
+function lines(){const x=D[S.day];if(!x)return [];return x.L.filter(l=>!(V.ar==='off'&&l.k==='통화'));}
+function shown(){return lines().filter(l=>!S.off.has(l.k));}
+function counts(){const c={};lines().forEach(l=>c[l.k]=(c[l.k]||0)+1);return c;}
+function kindLabel(l){return l.k==='원장'?l.sub:l.k==='할일'?'할 일':l.k==='기록'?'기록':l.k==='하루'?'하루':l.k;}
+function lineHtml(l,i){const op=S.open.has(i);const tag=`<span class="tag k ${'k-'+(l.k==='원장'?l.sub:l.k)}">${esc(kindLabel(l))}</span>`;
+ const body=`<div class="tx"><div class="one">${l.k==='할일'?(l.done?'✓ ':'○ '):''}${esc(l.s2?'개인 상담 건':l.one)}${l.s2?'<span class="s2">제목만</span>':''}</div>${l.ph?`<div class="ph">${Array.from({length:Math.min(l.ph,4)},(_,j)=>`<i style="background:${PH[(i+j)%5]}"></i>`).join('')}${l.ph>4?`<span class="meta">+${l.ph-4}</span>`:''}</div>`:''}${op&&l.more?`<div class="more">${esc(l.more)}</div>`:''}</div>`;
+ const fx=l.more?`<button class="fx" data-fold="${i}" aria-label="${op?'접기':'펼치기'}" aria-expanded="${op}">${op?'▾':'▸'}</button>`:'<span class="fx"></span>';
+ if(V.b==='b2')return `<div class="ln" data-i="${i}" tabindex="0"><span class="tm">${l.t}</span><span class="dot" style="background:var(--${{일정:'t1',통화:'t2',메시지:'t4',사진:'t6',원장:'t5',할일:'t3',기록:'t7',하루:'t2'}[l.k]}-ink)"></span>${body}${fx}</div>`;
+ return `<div class="ln" data-i="${i}" tabindex="0"><span class="tm">${l.t}</span>${tag}${body}${fx}</div>`;}
+function timeline(){if(V.ld==='load')return `<div class="box">${[60,80,50,70,40].map(w=>`<div class="sk"><i style="width:30px"></i><i style="width:36px"></i><i style="width:${w}%"></i></div>`).join('')}</div>`;
+ const L=shown();const all=lines();
+ if(!all.length)return `<div class="box" style="padding:22px 10px;text-align:center"><div class="meta" style="margin-bottom:8px">이 날 기록 없음</div><button class="btn" data-act="write">하루 기록 쓰기</button></div>`;
+ if(!L.length)return `<div class="box" style="padding:18px 10px;text-align:center" class="meta"><span class="meta">고른 종류에 해당하는 기록 없음 · </span><button class="lnk" data-act="allon">모두 켜기</button></div>`;
+ const idx=l=>D[S.day].L.indexOf(l);
+ if(V.b==='b2'){let h='',last='';L.forEach(l=>{const hh=l.t.slice(0,2);if(hh!==last){h+=`<div class="hr">${+hh}시</div>`;last=hh;}h+=lineHtml(l,idx(l));});return `<div class="box rail2">${h}</div>`;}
+ return `<div class="box">${L.map(l=>lineHtml(l,idx(l))).join('')}</div>`;}
+function filters(){const c=counts();if(!lines().length||V.ld==='load')return '';
+ if(V.c==='c2'){const offN=S.off.size;return `<div style="display:flex;justify-content:flex-end;margin:-2px 0 6px"><button class="lnk" data-act="fmenu">종류 ${offN?`${KINDS.length-offN}/${KINDS.length} 보임`:'모두'} ▾</button></div>`;}
+ return `<div class="chips noswipe">${KINDS.filter(k=>c[k[0]]||S.off.has(k[0])).map(k=>`<button class="chip ${S.off.has(k[0])?'off':''}" data-k="${k[0]}" aria-pressed="${!S.off.has(k[0])}">${k[1]} ${c[k[0]]||0}</button>`).join('')}</div>`;}
+function summaryLine(){const c=counts();const parts=[];if(c['일정'])parts.push('일정 '+c['일정']);if(c['통화'])parts.push('통화 '+c['통화']);if(c['사진'])parts.push('사진');if(c['원장'])parts.push('원장 '+c['원장']);return parts.join(' · ');}
+function calHtml(){const [y,m]=S.day.split('-').map(Number);const f=new Date(y,m-1,1).getDay(),n=new Date(y,m,0).getDate();let h='';for(let i=0;i<f;i++)h+='<div class="d e"></div>';
+ for(let d=1;d<=n;d++){const k=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;const c=D[k]?D[k].L.length:0;h+=`<div class="d ${k===S.day?'on':''}" data-day="${k}" tabindex="0"><span>${d}</span>${c?`<span class="c">${c}줄</span>`:''}</div>`;}
+ return `<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><b style="font-weight:500">${y}년 ${m}월</b></div><div class="cal">${'일월화수목금토'.split('').map(x=>`<div class="wd">${x}</div>`).join('')}${h}</div>`;}
+function render(){const rb=railBar([['day','☀','하루'],['todo','✓','할 일'],['note','▤','노트'],['photo','▣','사진'],['more','≡','더보기']],'day');$('#rail').innerHTML=rb.rail;$('#bar').innerHTML=rb.bar;closeMenu();
+ const T=$('#top'),Tb=$('#tabs'),B=$('#body');const pc=document.body.classList.contains('pc');
+ T.innerHTML=`<span class="t">하루 기록</span><span class="r"><button class="ib" data-act="today">오늘</button><button class="ib" data-act="more" aria-label="더보기">⋯</button></span>`;
+ const nav=`<div class="dnav"><button class="ib" data-act="prev" aria-label="전날">‹</button><label class="dd">${fmt(S.day)}<input type="date" id="dp" value="${S.day}" aria-label="날짜 고르기"></label><button class="ib" data-act="next" aria-label="다음날">›</button>${V.ld==='ok'?`<span class="sum">${esc(summaryLine())}</span>`:''}</div>`;
+ const diaryBox=()=>{const x=D[S.day];return `<div class="diary" data-act="write">${x&&x.diary?esc(x.diary):'<span class="meta">하루 기록 쓰기</span>'}</div>`;};
+ Tb.innerHTML='';
+ if(V.a==='a1'){Tb.innerHTML=`<div class="tabs" role="tablist"><button role="tab" data-tab="w" class="${S.tab!=='t'?'':'on'}" ${S.tab==='t'?'':''}>글</button><button role="tab" data-tab="t" class="${S.tab==='t'?'on':''}">그날 줄<span class="n">${lines().length}</span></button></div>`;
+  B.innerHTML=nav+(S.tab==='t'?filters()+timeline():diaryBox());}
+ else if(V.a==='a2'){const open=S.fold!==false;B.innerHTML=nav+diaryBox()+`<div class="sec" style="cursor:pointer" data-act="foldAll">${open?'▾':'▸'} 그날 줄 ${lines().length}<span class="meta" style="font-weight:400">${open?'':' · '+esc(summaryLine())}</span></div>`+(open?filters()+timeline():'');}
+ else {B.innerHTML=nav+filters()+timeline().replace(/^<div class="box">/,`<div class="box"><div class="ln" data-act="write" style="background:var(--kptu-surface-subtle)"><span class="tm">글</span><span class="tag k k-하루">하루</span><div class="tx"><div class="one">${esc((D[S.day]?.diary||'하루 기록 쓰기').split('\n')[0])}</div></div><span class="fx"></span></div>`);}
+ if(pc){B.innerHTML=`<div class="lay"><div class="side box" style="padding:10px">${calHtml()}</div><div>${B.innerHTML}</div></div>`;}
+ const dp=$('#dp');if(dp)dp.onchange=()=>{if(dp.value){S.day=dp.value;S.open.clear();render();}};}
+S.tab='t';
+NAV.render=render;
+const app=$('#app');
+app.addEventListener('click',e=>{const t=e.target;const a=t.closest('[data-act]')?.dataset.act;
+ if(a==='prev'){shift(-1);return;}if(a==='next'){shift(1);return;}if(a==='today'){S.day='2026-12-16';render();return;}
+ if(a==='allon'){S.off.clear();render();return;}
+ if(a==='foldAll'){S.fold=S.fold===false;render();return;}
+ if(a==='write'){openSheet('하루 기록 · '+fmt(S.day),`<textarea style="width:100%;height:140px;border:var(--ds-line-width) solid var(--kptu-border-strong);border-radius:8px;padding:8px">${esc(D[S.day]?.diary||'')}</textarea><p class="meta">흉내: 기존 하루 기록 편집기 그대로(글 줄은 '그날 줄'에 '하루'로 함께 나와요)</p><div style="display:flex;justify-content:flex-end"><button class="btn p" data-ok>저장</button></div>`,p=>p.querySelector('[data-ok]').onclick=()=>{const v=$('textarea',p).value;D[S.day]=D[S.day]||{diary:'',L:[]};D[S.day].diary=v;const L=D[S.day].L;const old=L.filter(l=>l.k==='하루');old.forEach(o=>L.splice(L.indexOf(o),1));if(v.trim())L.unshift({t:'—',k:'하루',one:v.split('\n')[0],src:'하루 기록 줄'});closeSheet();render();toast('저장됨');});return;}
+ if(a==='more'){const r=t.getBoundingClientRect();openMenu(r.left-120,r.bottom,[{t:'하루 기록 목록',f:()=>toast('흉내: 하루 기록 목록')},{t:'모든 종류 켜기',f:()=>{S.off.clear();render();}}]);return;}
+ if(a==='fmenu'){const r=t.getBoundingClientRect();const c=counts();openMenu(r.left-60,r.bottom,KINDS.filter(k=>c[k[0]]).map(k=>({t:(S.off.has(k[0])?'☐ ':'☑ ')+k[1]+' '+c[k[0]],f:()=>{S.off.has(k[0])?S.off.delete(k[0]):S.off.add(k[0]);render();}})));return;}
+ const tb=t.closest('[data-tab]');if(tb){S.tab=tb.dataset.tab;render();return;}
+ const k=t.closest('[data-k]');if(k){const x=k.dataset.k;S.off.has(x)?S.off.delete(x):S.off.add(x);render();return;}
+ const dy=t.closest('[data-day]');if(dy){S.day=dy.dataset.day;S.open.clear();render();return;}
+ const f=t.closest('[data-fold]');if(f){e.stopPropagation();const i=+f.dataset.fold;S.open.has(i)?S.open.delete(i):S.open.add(i);render();return;}
+ const ln=t.closest('.ln[data-i]');if(ln){const l=D[S.day].L[+ln.dataset.i];openSheet(l.src+'(으)로',`<p style="margin:4px 0 8px">${esc(l.s2?'개인 상담 건':l.one)}</p><p class="meta">흉내: 실제 앱에서는 이 줄을 누르면 ${esc(l.src)} 화면의 그 항목이 바로 열리고, 뒤로가기로 이 날짜 이 자리로 돌아와요.${l.s2?' 이 줄은 민감도 S2라 서버가 제목만 보냅니다.':''}</p>`);return;}
+});
+app.addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;if(e.key==='Enter'&&e.target.matches('[tabindex="0"]'))e.target.click();if(e.key==='ArrowLeft'&&!e.altKey&&!$('.sheet',app)){shift(-1);}if(e.key==='ArrowRight'&&!$('.sheet',app)){shift(1);}});
+bindMenu(app,'.ln[data-i]',el=>{const i=+el.dataset.i;const l=D[S.day].L[i];return [{t:'원래 화면으로',f:()=>el.click()},...(l.more?[{t:S.open.has(i)?'접기':'펼치기',f:()=>{S.open.has(i)?S.open.delete(i):S.open.add(i);render();}}]:[]),{t:`'${kindLabel(l)}' 숨기기`,f:()=>{S.off.add(l.k);render();}}];});
+swipe($('#body'),()=>shift(1),()=>shift(-1));
+const DEFS=[{k:'a',label:'A 자리',opts:[['a1','①[글|그날 줄] 탭'],['a2','②글 아래 접힌 줄'],['a3','③줄만(글도 한 줄로)']]},{k:'b',label:'B 줄 모양',opts:[['b1','①시각+종류 글자'],['b2','②시간 선+점']]},{k:'c',label:'C 거르개',opts:[['c1','①종류 칩 줄'],['c2','②오른쪽 ▾ 메뉴']]},{k:'ld',label:'상황',opts:[['ok','보통'],['load','불러오는 중']]},{k:'ar',label:'통화 영역',opts:[['on','켬'],['off','꺼짐']]}];
+varBar(DEFS,V,()=>render());
+render();
+}
+</script>
+</body></html>

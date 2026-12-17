@@ -1,4 +1,4 @@
-// HAB-홈(요청 4184): '꾸준히' 표(migration 20261212110000_repeat_tracks) 읽기·쓰기 한 곳. 기존 owner-RLS REST 길(rt.api)만 쓴다.
+// HAB-홈(요청 4184): '습관' 표(migration 20261212110000_repeat_tracks) 읽기·쓰기 한 곳. 기존 owner-RLS REST 길(rt.api)만 쓴다.
 // 기기 저장 없음. 표가 아직 없으면(DB 적용 전, 404·PGRST205) {missing:true}를 돌려주고 화면은 칸을 그리지 않는다.
 // 그만 챙기기 = 보관(archived_at, 기록 남음). [삭제] = 휴지통(trashTrack, 아래). '했음'은 풀기 = 그 줄 지우기(설계 2절).
 const wsId = rt => { const id = rt.context.read()?.workspace?.id; if (!id) throw new Error('작업공간을 확인하지 못했어요.'); return id; };
@@ -7,7 +7,7 @@ export const TRACK_FIELDS = 'id,name,shape,cadence,per_week,weekdays,fields,remi
 export const CHECK_FIELDS = 'track_id,day,num,minutes,memo';
 export const isMissing = error => /(^|\D)404(\D|$)|PGRST205|42P01|app_repeat_/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`);
 
-// 꾸준히 항목 전부(보관 포함, 순서대로) + from~to 했음 줄. 한 번에 두 요청.
+// 습관 항목 전부(보관 포함, 순서대로) + from~to 했음 줄. 한 번에 두 요청.
 export async function readRepeat({from, to}, rt = window.KPTURuntime) {
   try {
     const ws = enc(wsId(rt));
@@ -24,7 +24,7 @@ const one = (rows, what) => { if (!Array.isArray(rows) || rows.length !== 1) thr
 
 export async function createTrack(value, rt = window.KPTURuntime) {
   const body = {workspace_id: wsId(rt), name: value.name, shape: value.shape, cadence: value.cadence, per_week: value.per_week, weekdays: value.weekdays, fields: value.fields || {}, sort: value.sort ?? 0};
-  return one(await rt.api(`/rest/v1/app_repeat_tracks?select=${TRACK_FIELDS}`, {method: 'POST', prefer: 'return=representation', body}), '꾸준히를');
+  return one(await rt.api(`/rest/v1/app_repeat_tracks?select=${TRACK_FIELDS}`, {method: 'POST', prefer: 'return=representation', body}), '습관을');
 }
 // HAB-모양바꾸기(요청 4270): 모양 바꾸기는 서버 함수 하나(app_repeat_track_reshape, migration 20261212213000)만.
 // 주인·판(updated_at) 확인을 서버가 하고, 다른 모양 기록 줄이 있으면 {status:'confirm', count}로 먼저 묻는다(아무것도 안 바뀜).
@@ -34,7 +34,7 @@ export async function reshapeTrack(id, {updatedAt, shape, value, trash = null, r
   const body = {p_track_id: id, p_updated_at: updatedAt, p_shape: shape, p_name: value.name, p_cadence: value.cadence, p_per_week: value.per_week ?? null,
     p_weekdays: value.weekdays ?? null, p_fields: value.fields || {}, p_trash: trash, p_restore_at: restoreAt};
   const r = await rt.api('/rest/v1/rpc/app_repeat_track_reshape', {method: 'POST', body});
-  if (!r || typeof r !== 'object' || !['ok', 'confirm', 'stale'].includes(r.status)) throw new Error('꾸준히 모양을 바꾸지 못했어요.');
+  if (!r || typeof r !== 'object' || !['ok', 'confirm', 'stale'].includes(r.status)) throw new Error('습관 모양을 바꾸지 못했어요.');
   return r;
 }
 // HAB-지우기(요청 4285): [삭제] = 서버 함수 하나(app_repeat_track_trash, migration 20261213030000). 주인·살아 있는 항목만 서버가 확인하고,
@@ -43,7 +43,7 @@ export async function reshapeTrack(id, {updatedAt, shape, value, trash = null, r
 export const REPEAT_TRASH_KIND = 'repeat_track';
 export async function trashTrack(id, rt = window.KPTURuntime) {
   const r = await rt.api('/rest/v1/rpc/app_repeat_track_trash', {method: 'POST', body: {p_track_id: id}, singleFlight: false});
-  if (!r || r.ok !== true || r.id !== id) throw new Error('꾸준히를 삭제하지 못했어요.');
+  if (!r || r.ok !== true || r.id !== id) throw new Error('습관을 삭제하지 못했어요.');
   return r;
 }
 // 고칠 수 있는 칸만(모양은 위 reshapeTrack만 — 표 칸 권한이 없다).
@@ -51,7 +51,7 @@ const TRACK_EDIT = ['name', 'cadence', 'per_week', 'weekdays', 'fields', 'remind
 export async function updateTrack(id, changes, rt = window.KPTURuntime) {
   const body = {};
   for (const k of TRACK_EDIT) if (Object.hasOwn(changes, k)) body[k] = changes[k];
-  return one(await rt.api(`/rest/v1/app_repeat_tracks?id=eq.${enc(id)}&workspace_id=eq.${enc(wsId(rt))}&select=${TRACK_FIELDS}`, {method: 'PATCH', prefer: 'return=representation', body}), '꾸준히를');
+  return one(await rt.api(`/rest/v1/app_repeat_tracks?id=eq.${enc(id)}&workspace_id=eq.${enc(wsId(rt))}&select=${TRACK_FIELDS}`, {method: 'PATCH', prefer: 'return=representation', body}), '습관을');
 }
 
 // 했음 넣기(같은 날 이미 있으면 그대로 — 두 번 눌러 생긴 겹침은 서버 유일 열쇠가 막고 여기서는 성공으로 본다).
@@ -72,7 +72,7 @@ export async function setCheckValues(trackId, day, values, rt = window.KPTURunti
 }
 
 // ---- HAB-운동: 하루 여러 줄 기록(app_repeat_entries). 지우기는 휴지통(deleted_at)만 — 서버에 지우기 권한이 없다. ----
-export const ENTRY_FIELDS = 'id,track_id,day,kind,data,estimated,source,memo,sort,created_at,updated_at';
+export const ENTRY_FIELDS = 'id,track_id,day,kind,data,photo,estimated,source,memo,sort,created_at,updated_at';
 // from~to, 휴지통 줄 빼고, 주어진 모양(kind)만.
 export async function readEntries({from, to, kinds}, rt = window.KPTURuntime) {
   const ws = enc(wsId(rt)), list = (kinds || []).filter(k => /^[a-z]+$/.test(k));
@@ -88,13 +88,15 @@ export async function addEntry({trackId, day, kind, data, sort = 0, estimated}, 
 }
 export async function updateEntry(id, changes, rt = window.KPTURuntime) {
   const body = {};
-  for (const k of ['data', 'memo', 'sort', 'deleted_at', 'estimated']) if (Object.hasOwn(changes, k)) body[k] = changes[k];
+  for (const k of ['data', 'photo', 'memo', 'sort', 'deleted_at', 'estimated']) if (Object.hasOwn(changes, k)) body[k] = changes[k];
   return one(await rt.api(`/rest/v1/app_repeat_entries?id=eq.${enc(id)}&workspace_id=eq.${enc(wsId(rt))}&select=${ENTRY_FIELDS}`, {method: 'PATCH', prefer: 'return=representation', body}), '기록을');
 }
 export const trashEntry = (id, rt) => updateEntry(id, {deleted_at: new Date().toISOString()}, rt);
+// MEALPHOTO(요청 4344): 기록 줄 사진 가리키기(기존 photo 칸, 1~4개 {src:'ph'|'att', id} — 서버 검사 private.app_repeat_photo_ok). 사진 바이트는 보내지 않는다.
+export const setEntryPhoto = (id, photo, rt) => updateEntry(id, {photo: photo ?? null}, rt);
 export const restoreEntry = (id, rt) => updateEntry(id, {deleted_at: null}, rt);
 
-// ---- HAB-식사음주: 공용 영양 참고 표(app_food_ref, 로그인 읽기만) 찾기와 식사 사진 AI(ai-assist meal_photo) ----
+// ---- HAB-식사음주: 공용 영양 참고 표(app_food_ref, 로그인 읽기만) 찾기와 이름+양 AI 추정(ai-assist meal_photo 글 입력) ----
 // 찾는 글은 PostgREST 거르기 기호(* , ( ) " \)를 빼고 넣는다. 표가 아직 없으면(DB 적용 전) 빈 목록.
 export const FOOD_FIELDS = 'code,name,base_g,serving_g,kcal,carb_g,protein_g,fat_g';
 export async function searchFood(q, rt = window.KPTURuntime) {
@@ -108,7 +110,12 @@ export async function searchFood(q, rt = window.KPTURuntime) {
     throw error;
   }
 }
-// 사진 한 장(줄인 data URL) → {food, items}. 서버는 사진을 남기지 않고, 저장은 화면이 내 로그인으로 한다.
-export async function mealPhoto(image, rt = window.KPTURuntime) {
-  return await rt.api('/functions/v1/ai-assist', {method: 'POST', body: {kind: 'meal_photo', image}, singleFlight: false, timeoutMs: 60000});
+// 표에 없는 음식의 이름+양 글 한 줄 → 같은 meal_photo 길(같은 응답 모양)로 서버 AI 추정(요청 4323).
+export async function mealText(name, amount, rt = window.KPTURuntime) {
+  return await rt.api('/functions/v1/ai-assist', {method: 'POST', body: {kind: 'meal_photo', name, amount}, singleFlight: false, timeoutMs: 40000});
 }
+// MEALPASTE3(요청 4483): 앱이 못 읽은 붙여 넣은 글(4000자까지) → 서버 AI(ai-assist meal_parse)가 음식 줄로. 결과는 칸 채우기에만 쓴다.
+export async function mealParse(text, rt = window.KPTURuntime) {
+  return await rt.api('/functions/v1/ai-assist', {method: 'POST', body: {kind: 'meal_parse', text}, singleFlight: false, timeoutMs: 40000});
+}
+// MEALPASTE(요청 4483): 식사 사진 AI 계산(사진 → 음식 줄)은 걷어 냈다 — 사진은 기록용으로 남기기만 한다(repeat-meal.js runPhotos).

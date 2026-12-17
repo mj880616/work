@@ -97,7 +97,8 @@
 .ed-doc .ed-photo{position:relative}
 .ed-doc .ed-photo-wait .ed-photo-img{opacity:.85}
 .ed-doc .ed-photo-fail{position:absolute;left:6px;bottom:6px;right:6px;display:flex;flex-wrap:wrap;gap:4px}
-.ed-doc .ed-photo-retry,.ed-doc .ed-photo-del{min-height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:1px solid var(--kptu-line,currentColor);border-radius:var(--ds-chip-radius);background:var(--kptu-surface);color:var(--kptu-ink);font-size:var(--ds-compact-text);cursor:pointer}
+/* PILL-A(칩모양 가): 사진 못 올림 [다시]·[빼기]·묶음 [+n장 펼치기]는 선·바탕 없는 글자 단추, 누르는 순간만 연한 바탕(공유 화면도 같은 모양이라 ui-standard 없이 여기서 같은 토큰으로). */
+.ed-doc .ed-photo-retry,.ed-doc .ed-photo-del{min-height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:0;border-radius:var(--ds-chip-radius);background:transparent;color:var(--kptu-muted);font-size:var(--ds-compact-text);cursor:pointer}
 .ed-doc .ed-photo[data-ed-zoom]{cursor:zoom-in;touch-action:pan-x pan-y}
 .ed-doc .ed-photo:not(.is-place):not(.ed-photo-sized):not(.ed-wrap-left):not(.ed-wrap-right){width:fit-content}
 .ed-doc .ed-photo-sized{max-width:100%;box-sizing:border-box}
@@ -388,9 +389,10 @@
 .ed-doc .ed-photo-row.ed-lead>.ed-photo.is-place{aspect-ratio:4/3;padding:0;justify-content:center;align-self:stretch}
 .ed-doc .ed-photo-row.ed-lead.is-folded>.ed-photo:nth-child(n+6){display:none}
 .ed-doc .ed-photo-row.ed-lead.is-folded>.ed-photo:nth-child(5)::after{content:var(--ed-more,"");position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--ds-photo-scrim);color:var(--ds-photo-ink);font-size:var(--ds-text-section);font-weight:600;border-radius:inherit;pointer-events:none}
-.ed-doc .ed-stack-more{display:block;margin:4px 0 0;min-height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:var(--ds-line-width,1px) solid var(--kptu-border);border-radius:var(--ds-chip-radius);background:var(--kptu-surface-subtle);color:var(--kptu-muted);font-size:var(--ds-text-meta,12px);cursor:pointer}
+.ed-doc .ed-stack-more{display:block;margin:4px 0 0;min-height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:0;border-radius:var(--ds-chip-radius);background:transparent;color:var(--kptu-muted);font-size:var(--ds-text-meta,12px);cursor:pointer}
 .ed-doc .ed-stack-more[hidden]{display:none}
-.ed-doc .ed-stack-more:hover{border-color:var(--kptu-border-strong)}
+.ed-doc .ed-stack-more:hover{color:var(--kptu-ink)}
+.ed-doc :is(.ed-stack-more,.ed-photo-retry,.ed-photo-del):active{background:var(--kptu-primary-soft)}
 /* 편집기: 묶음 크기를 끄는 손잡이(오른쪽 가장자리·오른쪽 아래 모서리) — 묶음 안 사진을 고르면 보인다. */
 .ed-input .ed-stack-grab{display:none;position:absolute;box-sizing:border-box;border:2px solid var(--kptu-primary);background:var(--kptu-surface);touch-action:none;z-index:3}
 .ed-input .ed-stack-grab-corner{right:-8px;bottom:-8px;width:20px;height:20px;border-radius:50%;cursor:nwse-resize}
@@ -493,11 +495,17 @@
 .ed-grip:hover,.ed-grip[aria-expanded="true"]{background:var(--kptu-surface-subtle);color:var(--kptu-ink)}
 .ed-grip:focus-visible{outline:2px solid var(--kptu-info);outline-offset:1px}
 .ed-grip[hidden],.ed-drop-line[hidden]{display:none}
-/* NOTE-폰줄손잡이(요청 3723, 추천안 docs/design/mockups/phone-line-grips.html): 폰 노트 편집기는 맨 위 블록마다 글 칸의 원래 왼쪽 여백 안에 연한 ⠿.
-   여백을 넓히지 않으므로 글 폭·줄 간격은 그대로. 누르는 칸 = 여백 폭 × 기준 높이(--ds-compact-height-sm), 끄는 동안은 숨긴다. 자리는 ed-blocks.js paintRail 한 곳. */
+/* NOTE-폰줄손잡이(요청 3723, 추천안 docs/design/mockups/phone-line-grips.html) + EDGRIP2(요청 4326, 시안 phone-grip-side.html ③ 양쪽 안): 폰 노트 편집기는 맨 위 블록마다 연한 ⠿를
+   왼쪽·오른쪽 가장자리(화면 끝에서 --ds-line-grip-edge 안쪽)에 둔다. 켠 쪽(설정 view_prefs.ed_grips_off — root 클래스 ed-grip-l·ed-grip-r)만 글 칸 여백을
+   손잡이 폭(--ds-line-grip-w + edge)만큼 넓혀 글과 겹치지 않게 하고, 꺼진 쪽은 원래 여백 그대로. 누르는 칸 = 가로 --ds-line-grip-w × 세로 --ds-line-grip-h
+   (이웃 줄과 겹치면 ed-blocks.js가 사이를 반씩 나눈다). 끄는 동안은 숨긴다. 자리는 ed-blocks.js paintRail 한 곳. 여백은 이 CSS 한 곳. */
 .ed-line-grips{position:absolute;top:0;z-index:3;height:0}
 .ed-line-grips[hidden],.ed-dragging .ed-line-grips{display:none}
-.ed-line-grip{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center;height:var(--ds-compact-height-sm);min-height:0;margin:0;padding:0;border:0;border-radius:var(--ds-radius-control,6px);background:transparent;color:var(--kptu-faint);transform:translateY(-50%);touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.ed-grip-l .ed-input{padding-left:calc(var(--ds-line-grip-edge) + var(--ds-line-grip-w))}
+.ed-grip-r .ed-input{padding-right:calc(var(--ds-line-grip-edge) + var(--ds-line-grip-w))}
+.ed-line-grip{position:absolute;display:flex;align-items:center;justify-content:center;width:var(--ds-line-grip-w);min-height:0;margin:0;padding:0;border:0;border-radius:var(--ds-radius-control,6px);background:transparent;color:var(--kptu-faint);touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.ed-line-grip[data-ed-side="left"]{left:var(--ds-line-grip-edge)}
+.ed-line-grip[data-ed-side="right"]{right:var(--ds-line-grip-edge)}
 .ed-line-grip svg{width:14px;height:14px}
 .ed-line-grip[aria-expanded="true"],.ed-line-grip[data-ed-armed]{background:var(--kptu-surface-subtle);color:var(--kptu-ink)}
 .ed-dragging,.ed-dragging *{cursor:grabbing}
@@ -552,16 +560,16 @@
 .ed-fmtpop-sep{align-self:stretch;width:var(--ds-line-width,1px);margin:4px 3px;background:var(--ds-line,var(--kptu-border))}
 /* NTR2 기록 노트(docs/design/note-records-stage2.md): 날짜 줄 = 날짜 칩 + 한 줄, 상세·결과 = 왼쪽 가는 선. NTR3: 편집기에서 날짜 줄·상세는 고치고(칩 = 달력 칸 + ✕), 결과는 고르기만. */
 .ed-doc .ed-rec-line{display:flex;align-items:baseline;gap:.5em;margin:.9em 0 .3em;font-weight:var(--ds-weight-medium,500)}
-.ed-doc .ed-rec-date{flex:none;padding:.05em .55em;border-radius:var(--ds-chip-radius,999px);background:var(--kptu-surface-subtle);color:var(--kptu-muted);font-size:var(--ds-text-meta);font-weight:var(--ds-weight-regular,400);font-variant-numeric:tabular-nums}
+.ed-doc .ed-rec-date{flex:none;padding:.05em .55em;border-radius:var(--ds-mark-radius);background:var(--kptu-surface-subtle);color:var(--kptu-muted);font-size:var(--ds-text-meta);font-weight:var(--ds-weight-regular,400);font-variant-numeric:tabular-nums}
 .ed-doc .ed-rec-text{min-width:0;overflow-wrap:anywhere}
 .ed-doc .ed-rec-block{margin:.2em 0 .6em;padding-left:.75em;border-left:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border))}
 .ed-doc .ed-record-body{margin-top:0}
 .ed-input .ed-rec-locked{cursor:default}
 .ed-input .ed-rec-locked.ProseMirror-selectednode{outline:var(--ds-line-width,1px) solid var(--kptu-accent,var(--ds-line));outline-offset:.15em;border-radius:var(--ds-radius-control,8px)}
 /* NTR3 편집기 날짜 칩: 달력 칸(input date)을 읽기 칩과 같은 모양으로, ✕는 칩 안 작은 글자 버튼. */
-.ed-input .ed-rec-chip{flex:none;display:inline-flex;align-items:center;gap:.15em;padding:0 .2em 0 .45em;border-radius:var(--ds-chip-radius,999px);background:var(--kptu-surface-subtle);color:var(--kptu-muted);font-size:var(--ds-text-meta);font-weight:var(--ds-weight-regular,400);user-select:none}
+.ed-input .ed-rec-chip{flex:none;display:inline-flex;align-items:center;gap:.15em;padding:0 .2em 0 .45em;border-radius:var(--ds-mark-radius);background:var(--kptu-surface-subtle);color:var(--kptu-muted);font-size:var(--ds-text-meta);font-weight:var(--ds-weight-regular,400);user-select:none}
 .ed-input .ed-rec-date-input{min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-variant-numeric:tabular-nums}
-.ed-input .ed-rec-unchip{min-width:var(--ds-touch-min,1.6em);min-height:1.6em;padding:0;border:0;border-radius:var(--ds-chip-radius,999px);background:transparent;color:inherit;font:inherit;line-height:1;cursor:pointer}
+.ed-input .ed-rec-unchip{min-width:var(--ds-touch-min,1.6em);min-height:1.6em;padding:0;border:0;border-radius:var(--ds-mark-radius);background:transparent;color:inherit;font:inherit;line-height:1;cursor:pointer}
 .ed-input .ed-rec-unchip:hover,.ed-input .ed-rec-unchip:focus-visible{background:var(--kptu-surface);color:var(--kptu-text)}
 .ed-input .ed-rec-line .ed-rec-text{flex:1;min-width:1em}
 /* NRI2(docs/design/note-record-input.md 2-2 가안): 조직 노트의 날짜 줄 = 조직 기록에 등록된 줄 — 칩을 옅은 초록으로 채우고 작은 ✓(색을 못 봐도 보임).
@@ -583,3 +591,27 @@
 .ed-doc .ed-subnote-mark{flex:0 0 auto;width:1.15em;height:1.15em;background:var(--kptu-muted);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h7'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h7'/%3E%3C/svg%3E") center/contain no-repeat}
 .ed-doc .ed-subnote-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline;text-decoration-color:var(--kptu-border-strong);text-underline-offset:.2em}
 .ed-input .ed-subnote{cursor:default}
+/* NTB3(요청 4475): 편집 중 하위 노트 줄 — 제목 칸(그 자리에서 고침)과 [열기]. 줄 높이·글자는 읽기 줄과 같다. */
+.ed-input .ed-subnote-input{flex:1 1 auto;min-width:0;width:100%;box-sizing:border-box;margin:0;padding:.05em .25em;border:var(--ds-line-width,1px) solid transparent;border-radius:var(--ds-radius-control,8px);background:transparent;color:inherit;font:inherit;line-height:inherit;text-decoration:underline;text-decoration-color:var(--kptu-border-strong);text-underline-offset:.2em;text-overflow:ellipsis}
+.ed-input .ed-subnote-input:hover{border-color:var(--kptu-border-strong)}
+.ed-input .ed-subnote-input:focus{outline:none;border-color:var(--kptu-primary);background:var(--kptu-surface);text-decoration:none}
+.ed-input .ed-subnote-go{cursor:pointer}
+.ed-input .ed-subnote-open{flex:0 0 auto;margin:0;padding:.1em .6em;min-height:var(--ds-field-height);border:var(--ds-line-width,1px) solid var(--kptu-border-strong);border-radius:var(--ds-radius-control,8px);background:transparent;color:var(--kptu-ink);font:inherit;font-size:.85em;cursor:pointer}
+.ed-input .ed-subnote-open:hover,.ed-input .ed-subnote-open:focus-visible{background:var(--kptu-surface-subtle)}
+@media (pointer:coarse){.ed-input .ed-subnote-input,.ed-input .ed-subnote-open{min-height:var(--kptu-touch-target)}}
+/* QUOTEJUMP(요청 4474, docs/design/quotejump.md): 인용한 원래 글은 옅은 점선 밑줄(늘), 인용 칸을 눌러 오면 형광(--ds-project-yellow-soft)으로 잠깐 깜박인다.
+   원래 글을 기억하는 인용 칸은 읽는 화면에서 누를 수 있고(quote-jump.js가 .ed-quote-jump를 붙임), 원래 글이 지워진 칸은 '원래 글 없음' 한 줄. */
+.ed-qsrc{text-decoration-line:underline;text-decoration-style:dotted;text-decoration-color:var(--kptu-primary-ink);text-decoration-thickness:.08em;text-underline-offset:.22em;border-radius:.15em}
+.ed-qsrc.is-flash{animation:ed-qsrc-flash 2.6s ease-in-out 1}
+@keyframes ed-qsrc-flash{0%,100%{background:transparent}12%,38%,64%,90%{background:var(--ds-project-yellow-soft)}25%,51%,77%{background:transparent}}
+.ed-doc .ed-quote.ed-quote-jump{cursor:pointer}
+.ed-doc .ed-quote.ed-quote-jump:hover{background:var(--kptu-primary-soft)}
+.ed-doc .ed-quote.ed-quote-jump:focus-visible{outline:2px solid var(--kptu-primary);outline-offset:.15em}
+.ed-doc .ed-quote-meta{display:block;margin-top:.15em;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+/* QUOTEJUMP PR2: 원래 글로 왔을 때만 그 글 뒤에 붙는 작은 '↩ 인용' 단추(누르거나 뒤로 가기 = 인용 칸으로), 돌아온 인용 칸 깜박임. */
+.ed-qback{display:inline-block;vertical-align:baseline;margin-left:.25em;padding:0 .5em;border:0;border-radius:var(--ds-chip-radius);background:var(--kptu-primary-soft);color:var(--kptu-primary-ink);font:inherit;font-size:var(--ds-text-meta);line-height:1.7;white-space:nowrap;cursor:pointer;user-select:none;-webkit-user-select:none}
+.ed-qback:hover{text-decoration:underline}
+.ed-qback:focus-visible{outline:2px solid var(--kptu-primary);outline-offset:.1em}
+@media (pointer:coarse){.ed-qback{line-height:2.2;padding:0 .75em}}
+.ed-doc .ed-quote.is-flash{animation:ed-qsrc-flash 2.6s ease-in-out 1}
+@media (prefers-reduced-motion:reduce){.ed-qsrc.is-flash,.ed-doc .ed-quote.is-flash{animation:none;background:var(--ds-project-yellow-soft)}}

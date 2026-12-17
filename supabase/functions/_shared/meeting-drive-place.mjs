@@ -6,7 +6,9 @@
 //   예전 '맨 위 앱 폴더/회의자료' 폴더(meetings_folder_id)는 새로 만들지 않는다. 칸은 지우지 않고(데이터 보존) 쓰기도 하지 않는다.
 // - 자료실 폴더가 아직 없는 새 사용자는 자료실 폴더를 만드는 기존 길(library-files ensureLibrary: 맨 위 앱 폴더 → '자료실', 맞춤 표시 MIRROR_MARK)과
 //   같은 모양으로 만든다. 맨 위 앱 폴더를 처음 만들면 부르는 쪽이 넣은 gather(앱 폴더 모으기, 최선만)를 한 번 부른다.
-// - 저장한 폴더 id가 휴지통·없음이면 다시 만들고 설정을 고친다(회차 폴더 id·자료실 폴더 id). 드라이브에 묻는 수는
+// - 저장한 회차 폴더 id가 휴지통·없음이면 다시 만들고 저장을 고친다. DRVFIX(12/15): 저장한 자료실 폴더(앱 폴더)가 휴지통·없음·이 창구가 못 씀이면
+//   다시 만들지 않고 멈춘다(PlaceFail 'library_folder_gone') — 구글 창구가 바뀌면 살아 있는 폴더도 '없음'으로 보여 맨 위 앱 폴더·자료실이 둘 생길 수 있다.
+//   자료실·맨 위 앱 폴더는 저장한 id가 한 번도 없었던 새 사용자만 만든다. 드라이브에 묻는 수는
 //   회차 올리기 한 번에 폴더 확인 한 번(저장한 회차 폴더가 살아 있으면 그것만). 새 회차·다시 만들 때만 자료실 확인이 한 번 더.
 // - '회의 녹음'은 자료실 폴더 아래에서 이름으로 찾는다(같은 이름 폴더 중 가장 먼저 만든 것). 화면 자료실 맨 위 '회의 녹음' 폴더
 //   (meeting-transcribe recordingLibraryFolder)와 드라이브 자리가 같아진다.
@@ -24,7 +26,7 @@ export const FOLDER_MIME = 'application/vnd.google-apps.folder';
 export const LIBRARY_FOLDER_NAME = '자료실';
 export const RECORDING_FOLDER = '회의 녹음';
 export const MEETING_MARK = 'kptu_meeting';
-// 드라이브가 '이 앱은 그 폴더를 쓸 수 없음'으로 답하는 이유(_shared/drive-trash.ts와 같은 표). 이때는 없는 폴더로 보고 다시 만든다.
+// 드라이브가 '이 앱은 그 폴더를 쓸 수 없음'으로 답하는 이유(_shared/drive-trash.ts와 같은 표). 이때는 없는 폴더로 본다(회차 폴더는 다시 만들고, 자료실은 멈춤).
 const GONE_REASONS = new Set(['forbidden', 'insufficientFilePermissions', 'appNotAuthorizedToFile', 'notFound']);
 
 export const isDriveId = v => typeof v === 'string' && /^[A-Za-z0-9_-]{10,200}$/.test(v);
@@ -84,17 +86,19 @@ async function markRecordings(drive, folder) {
 }
 
 /**
- * 자료실 드라이브 폴더 id. 저장한 값이 없으면(새 사용자) 맨 위 앱 폴더 → '자료실'을 만들고 설정에 적는다.
- * verify=true면 저장한 값이 휴지통·없음인지 한 번 확인하고, 그러면 다시 만든다(맨 위 앱 폴더도 같은 확인).
+ * 자료실 드라이브 폴더 id. 저장한 값이 없으면(새 사용자) 맨 위 앱 폴더(저장한 것, 없으면 새로) → '자료실'을 만들고 설정에 적는다.
+ * verify=true면 저장한 값이 휴지통·없음인지 한 번 확인하고, 그러면 새로 만들지 않고 PlaceFail('library_folder_gone')(DRVFIX).
  * ctx = { drive, db: { settings() → {root_folder_id, library_folder_id, meetings_folder_id}|null, save(patch) }, gather?(rootId) }
  */
 export async function meetingLibraryFolder(ctx, { verify = true, settings } = {}) {
   const s = settings ?? (await ctx.db.settings()) ?? {};
   const lib = s.library_folder_id;
-  if (isDriveId(lib) && (!verify || await folderAlive(ctx.drive, lib))) return lib;
+  if (isDriveId(lib)) {
+    if (!verify || await folderAlive(ctx.drive, lib)) return lib;
+    throw new PlaceFail('library_folder_gone');
+  }
+  // 자료실을 아직 만든 적 없는 사용자: 저장한 맨 위 앱 폴더 아래에(library-files ensureLibrary와 같은 길), 없으면 맨 위 앱 폴더부터.
   let root = isDriveId(s.root_folder_id) ? s.root_folder_id : null;
-  // 자료실 폴더가 저장돼 있었는데 죽었으면 맨 위 앱 폴더도 확인한다(새 사용자처럼 저장값이 없으면 기존 길 그대로 확인 없이).
-  if (root && isDriveId(lib) && !(await folderAlive(ctx.drive, root))) root = null;
   if (!root) {
     root = await createFolder(ctx.drive, ROOT_FOLDER_NAME, null);
     await ctx.db.save({ root_folder_id: root });

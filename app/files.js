@@ -2,6 +2,7 @@ import {waitHtml, barHtml, failHtml, emptyHtml} from './wait-state.js';
 import {sendUpload} from './upload-send.mjs';
 import {appUpload} from './app-upload.js'; // APP-뒤에서받기 ①(요청 4226): 클라우드 → 이 폰 받기를 폰 앱 뒤에서 받기에 맡김
 import {downItems, downChunks, downStrip, downDoneText, downReasonText} from './back-down-model.mjs';
+import {putItems, putChunks, putHandAll, putMerge, putStrip, putDoneText, putReasonText, PUT_MAX, PUT_HAND_TOTAL} from './back-put-model.mjs';
 import {trackUpload, mountUploadRows, announceDock} from './upload-progress.js'; // UI-올리기진행표시 ②: 기기 → 클라우드 올리기의 막대·%
 import {requestLibraryDocument} from './basket-library-send.js';
 import {slotBox, slotImg, slotFailed} from './img-slot.js';
@@ -202,6 +203,11 @@ const phone = createPhoneFiles(window);
 //   앱을 나가도·화면을 꺼도 이어 받고, 앱으로 돌아오면 전송 줄이 그 상태를 잇는다. 다리가 없으면(PC·폰 브라우저·옛 앱·위젯 로그인 없음) 지금 길(화면 안 받기).
 const appUp = appUpload(window);
 const downDone = new Set();
+// APP-뒤에서올리기 ②(요청 4226 ②): 이 폰 → 클라우드 올리기도 앱에 맡긴다(appUp.puts — 이 화면이 따로 저장하지 않음). 끝난 묶음은 한 번만 알린다.
+const putDone = new Set();
+// FIX4561: 한 번에 나눠 맡긴 묶음들(한 무리): 묶음 id → {ids:Set, handing}(이 탭 메모리만). 전송 줄은 전체 수로, 끝 알림·옮기기 원본은 무리가 다 끝난 뒤 한 번.
+const putGroups = new Map();
+const putLinked = id => putGroups.get(id)?.ids || null;
 let phoneOff = false;
 // '내 PC' 다리(윈도우 PC 브라우저에서만). 문에는 지금 Web2 로그인 토큰을 매 요청 싣는다(문이 같은 계정인지 본다). pcOff = 이번 접속에서 [내 PC]를 끔.
 const pc = createPcFiles(window, {enabled: pcDeviceOk({ua: navigator.userAgent || '', kind: DEVICE}), token: async () => {
@@ -745,6 +751,18 @@ function recordCounts(p, scope) {
   counts.set(countKey(scope, where.source, where.parent), {folders: rows.filter(r => r.is_folder).length, files: rows.filter(r => !r.is_folder).length});
 }
 const countOf = (source, id) => folderCountText(counts.get(countKey(state.scope, source, id)));
+// STAB110a(이슈 4130): 바로 읽기가 끝나기 전에 그 폴더를 떠났으면(위 폴더로 가기 등) 그 폴더를 보는 칸이 없어 위에서 개수를 적지 못했고,
+// 그 폴더 줄의 '폴더 n · 파일 n'은 다시 들어가기 전까지 비어 있었다(읽기는 끝났는데 개수가 안 나옴). 그때는 색인에서 그 폴더 줄을 읽어
+// 같은 셈(recordCounts)으로 적고, 보이는 칸·나무를 다시 그린다(바뀐 곳만 — patchHtml). 개수는 '읽은 뒤에만' 그대로다.
+async function countLeftFolder(where, scope) {
+  try {
+    const rows = await indexList(where.source, where.parent);
+    if (state.scope !== scope || counts.has(countKey(scope, where.source, where.parent))) return;
+    recordCounts({where, rows: Array.isArray(rows) ? rows : []}, scope);
+    for (const q of panesOn()) if (q.loaded) paintPane(q);
+    paintTree();
+  } catch { /* 이번엔 개수 없이 둔다. 그 폴더를 다시 읽을 때 적는다 */ }
+}
 async function directRead(p, where, scope) {
   const key = scope + '|' + folderKey(where.source, where.parent);
   if (directDone.has(key) || !connected().includes(where.source)) return;
@@ -759,11 +777,14 @@ async function directRead(p, where, scope) {
     directBusy.delete(key);
     if (state.scope !== scope) return;
     // 두 칸이 같은 폴더를 보고 있으면 둘 다 고친다.
+    let shown = false;
     for (const q of panesOn()) {
       if (q.where?.source !== where.source || (q.where.parent || null) !== (where.parent || null) || q.where.shelf) continue;
+      shown = true;
       if (d?.added > 0 || d?.reload) await loadList(q, {quiet: true});
       else { recordCounts(q, scope); paintPane(q); }
     }
+    if (!shown) await countLeftFolder(where, scope);
     for (const q of panesOn()) if (here(q) && !directPending(q)) q.fresh = false;
     paintTree();
     paintTop();
@@ -961,11 +982,11 @@ const visible = () => window.KPTURouter?.current === 'files' && document.visibil
 // S52-44 ④: 찾기 거르기(이 폴더/전체 · 종류 · 날짜 · 크기)는 받은 줄 안에서 화면이 거른다(files-find-model.mjs). 고르기·키·미리보기 ←→도 이 줄을 쓴다.
 const findBase = p => { const w = p.where; return w && !w.shelf && SOURCES.includes(w.source) ? {source: w.source, path: baseOf(trailNames(w.source, p.trail))} : null; };
 const foundShown = p => findFilter((p.found || []).filter(r => !isLockedItem(r)), {...p.ff, scope: findBase(p) ? p.ff.scope : 'all'}, {base: findBase(p)});
-// 찾기 거르기 줄: [이 폴더|전체](폴더를 연 칸에서만) + 종류·날짜·크기 칩(누르면 작은 메뉴).
+// 찾기 거르기 줄: [이 폴더|전체](폴더를 연 칸에서만) + 종류·날짜·크기 ▾ 거르기 상자(공용 .ds-pick, 고른 값이면 .is-set — PILL-A, 누르면 작은 메뉴).
 function findBarHtml(p) {
   const base = findBase(p), f = p.ff;
   const seg = base ? `<div class="ds-seg fx-find-scope" role="radiogroup" aria-label="찾을 곳">${FIND_SCOPES.map(o => `<button type="button" class="ds-seg-btn" role="radio" aria-checked="${f.scope === o.value}" data-fx-fscope="${o.value}">${esc(o.value === 'here' && base.path ? base.path.split(' › ').at(-1) : o.value === 'here' ? SOURCE_NAME[base.source] : o.label)}</button>`).join('')}</div>` : '';
-  const chips = Object.keys(FIND_DIMS).map(d => `<button type="button" class="ds-chip" data-fx-fdim="${d}" aria-pressed="${f[d] !== 'all'}" aria-haspopup="true" aria-label="${esc(FIND_DIM_NAME[d])} 거르기: ${esc(dimLabel(f, d))}">${esc(dimLabel(f, d))}<span class="fx-psrc-caret" aria-hidden="true"></span></button>`).join('');
+  const chips = Object.keys(FIND_DIMS).map(d => `<button type="button" class="ds-pick${f[d] !== 'all' ? ' is-set' : ''}" data-fx-fdim="${d}" aria-haspopup="true" aria-label="${esc(FIND_DIM_NAME[d])} 거르기: ${esc(dimLabel(f, d))}"><span class="ds-pick-v">${esc(dimLabel(f, d))}</span></button>`).join('');
   return `<div class="fx-find-bar" data-fx-find-bar>${seg}${chips}</div>`;
 }
 function findDimMenu(b) {
@@ -1159,7 +1180,8 @@ function paintTop() {
   // 두 칸이면 위치 줄·정렬은 칸 위 줄에 있다(위 줄에는 새 폴더·출처·[두 칸], 찾기는 맨 위 칸).
   const twoNow = two(), p = P();
   const crumbNow = twoNow ? '' : crumbHtml(p);
-  if (crumb) { crumb.hidden = !crumbNow; crumb.innerHTML = crumbNow; }
+  // STAB108: 같은 위치 줄을 다시 그릴 때(폴더를 읽은 뒤 등) 단추를 통째로 갈아 끼우지 않는다 — 바뀐 곳만 고친다(patchHtml). 갈아 끼우면 누르던 단추가 떨어져 나간다.
+  if (crumb) { crumb.hidden = !crumbNow; patchHtml(crumb, crumbNow); }
   const sort = $('.fx-top [data-fx-sort]');
   if (sort) { sort.hidden = twoNow; syncSortSelect(sort, p); }
   refreshScreenFind(); // S70-57: 맨 위 칸 글자는 지금 칸의 찾기(두 칸에서 칸을 옮기면 그 칸 글자)
@@ -1366,7 +1388,8 @@ function pcFolderRowHtml(r, curKey) {
 // S69-62 휴지통 보기: 구글 드라이브·원드라이브 상자 맨 아래 회색 '휴지통' 줄(공용 ftTrashRowHtml). 누르면 그 클라우드 휴지통 창(files-trash.js).
 // PHONE-폴더휴지통: 이 폰 상자 맨 아래 '휴지통 n'(앱 휴지통, 비어 있으면 줄 없음). 누르면 이 폰 휴지통 창(files-trash.js openPhoneTrash).
 const phoneTrashN = () => (state.phoneTrash?.items || []).length;
-const trashRowHtml = source => (SOURCES.includes(source) ? ftTrashRowHtml({attrs: {'data-fx-cloud-trash': source, 'aria-haspopup': 'dialog'}, label: '휴지통'})
+// C15(이슈 3636번, 사용자 결정 2026-12-13): 클라우드 휴지통 줄도 우클릭 [휴지통 비우기] 한 줄(emptyKey 'cloud-trash-gd'·'cloud-trash-od' → 아래 kptu:trash-empty).
+const trashRowHtml = source => (SOURCES.includes(source) ? ftTrashRowHtml({attrs: {'data-fx-cloud-trash': source, 'aria-haspopup': 'dialog'}, label: '휴지통', emptyKey: `cloud-trash-${source}`})
   : source === PH && phoneTrashN() ? ftTrashRowHtml({attrs: {'data-fx-phone-trash': '', 'aria-haspopup': 'dialog'}, label: '휴지통', count: phoneTrashN(), countLabel: `${phoneTrashN()}개`}) : '');
 // 앱 휴지통 목록을 다시 받아 나무를 다시 그린다(폴더 [삭제]·복구·영구 삭제 뒤).
 async function reloadPhoneTrash() {
@@ -1385,6 +1408,14 @@ async function openPhoneTrashSheet(anchor) {
       if (restored.length) await phoneRefresh([...new Set(restored.map(p => phoneParent(p)))]);
     }});
 }
+// 휴지통 줄 우클릭 [휴지통 비우기]: 확인·서버 일은 files-trash.js emptyCloudTrashAll 한 곳(필요할 때만 불러옴).
+document.addEventListener('kptu:trash-empty', async e => {
+  const source = /^cloud-trash-(gd|od)$/.exec(e.detail?.key || '')?.[1];
+  if (!source) return;
+  let mod;
+  try { mod = await import('./files-trash.js'); } catch { notify('휴지통을 열지 못했어요. 다시 해 주세요.', {error: true, record: false}); return; }
+  await mod.emptyCloudTrashAll({source, anchor: e.detail?.anchor || null, errorText: err => errorText(codeOf(err))});
+});
 async function openTrash(source, anchor) {
   let mod;
   try { mod = await import('./files-trash.js'); } catch { notify('휴지통을 열지 못했어요. 다시 해 주세요.', {error: true, record: false}); return; }
@@ -3608,6 +3639,13 @@ async function treeUp(mode, folders, dest) {
     const group = mode === 'move' && !drop ? {source: f.source, left: new Set(), rows: [], failed: false, sealed: false, warned: false, trashed: false} : null;
     const groups = new Map();
     for (const r of send) { const at = map.get(r._at); if (!at) { skipped++; if (group) group.failed = true; continue; } if (!groups.has(at)) groups.set(at, []); groups.get(at).push(r); }
+    // APP-뒤에서올리기 ②: 이 폰 폴더는 폴더를 만든 뒤 안의 파일을 폰 앱 뒤에서 올리기에 한 묶음으로 맡긴다(앱을 나가도 이어 올림).
+    //   옮기기는 하나라도 못 올리면 원본 모두 둔다(whole — 지금 길 groupGone과 같은 뜻). 못 맡으면 아래 지금 길로.
+    if (f.source === PH && send.length) {
+      const handed = await putTree(mode, send, dest, at => map.get(at));
+      if (state.scope !== scope) return;
+      if (handed) { doneFiles += send.length; continue; }
+    }
     for (const [parent, rows] of groups) {
       const n = await openUploads(rows.map(upStub), {source: dest.source, parent}, {group, rows});
       if (state.scope !== scope) return;
@@ -3642,12 +3680,12 @@ async function groupGone(g) {
 function paintXfer() {
   const box = $('[data-fx-xfer]');
   if (!box) return;
-  const r = state.run, dn = r ? null : downStrip(appUp.downs()), s = r || dn ? null : jobStrip(state.jobs, state.jobsBatch);
+  const r = state.run, dn = r ? null : downStrip(appUp.downs()) || putStrip(appUp.puts(), putLinked), s = r || dn ? null : jobStrip(state.jobs, state.jobsBatch);
   const on = !!(r || dn || s) && !state.jobsOpen;
   box.hidden = !on;
   root.classList.toggle('fx-xfer-on', on);
   if (!on) { box.innerHTML = ''; return; }
-  // 폰 앱이 뒤에서 받는 중(APP-뒤에서받기 ①): 앱이 알려 준 개수·바이트 그대로 한 줄.
+  // 폰 앱이 뒤에서 받는 중(APP-뒤에서받기 ①)·올리는 중(②): 앱이 알려 준 개수·바이트 그대로 한 줄.
   if (dn) { box.innerHTML = `<span class="fx-xfer-bar" style="width:${dn.percent}%"></span><span aria-hidden="true">↗</span><b>${esc(dn.text)}</b><span class="fx-xfer-nm">${esc(dn.note)}</span>`; return; }
   if (r) { box.innerHTML = `<span class="fx-xfer-bar" style="width:${xferPercent(r.done + r.failed, r.total)}%"></span><span aria-hidden="true">↗</span><b>${esc(xferLine(r.at, r.total))}</b><span class="fx-xfer-nm">${esc(r.name)}</span>`; return; }
   box.innerHTML = `<span class="fx-xfer-bar" style="width:${s.percent}%"></span><button type="button" class="fx-xfer-go" data-fx-jobs-open aria-haspopup="dialog">`
@@ -3676,8 +3714,13 @@ function setJobs(full) {
   // FILES-기기멈춤줄없앰: 기기 줄(올리기)은 이 탭이 올리는 것만 목록에 둔다. 이 탭이 쥐지 않은 멈춤·실패 줄은 서버에서 끝내고(devDrop) 빼고,
   //   기다림·보내는 중 줄(다른 탭일 수 있음)은 끝내지 않고 보이지만 않는다(deviceStalled).
   const drop = [];
+  // APP-뒤에서올리기 ②: 폰 앱이 뒤에서 올리는 줄은 앱 묶음 줄(전송 줄 위 '클라우드로 올리는 중')로 보이므로 목록에서 빼고, 끝내지도 않는다.
+  //   앱이 아직 답하지 않았으면(어느 줄이 앱 것인지 모름) 멈춘 기기 줄을 끝내지 않고 보이지만 않는다(앱이 이어 올릴 줄을 끝내지 않게).
+  const appPut = appUp.usable ? appUp.putJobIds() : new Set(), appUnknown = appUp.usable && !appUp.known();
   const list = full.filter(j => {
+    if (appPut.has(j?.id)) return false;
     const how = deviceStalled(j, upOurs(j?.id));
+    if (how === 'drop' && appUnknown) return false;
     if (how === 'drop' && !devDropping.has(j.id)) drop.push(j);
     return !how;
   });
@@ -4029,6 +4072,7 @@ const PHONE_UP_MAX = 20;
 async function phoneToCloud(rows, dest, mode = 'copy') {
   const files = rows.filter(r => !r.is_folder);
   if (!files.length) return;
+  if (await putHand(files, dest, mode)) return;
   if (files.length > PHONE_UP_MAX) notify(`폰 파일은 한 번에 ${PHONE_UP_MAX}개까지 보내요. 앞 ${PHONE_UP_MAX}개만 보냅니다.`, {record: false});
   const scope = state.scope, out = [], from = new Map();
   state.busy = '폰 파일 가져오는 중'; paintBar();
@@ -4044,6 +4088,95 @@ async function phoneToCloud(rows, dest, mode = 'copy') {
   } finally { if (state.scope === scope) { state.busy = ''; paintBar(); } }
   if (out.length) await uploadFiles(out, dest, {devMove: mode === 'move' ? from : null});
 }
+// APP-뒤에서올리기 ②(요청 4226 ②): 이 폰 파일을 폰 앱 뒤에서 올리기에 맡긴다. 답 = 맡겼거나 사람이 그만둠(true) / 앱이 못 맡음(false → 부른 곳이 지금 길로).
+//   물을 것(같은 이름·200MB 넘음)은 지금 길과 같은 창(upChoose)으로, 파일 대신 이름·크기만 든 칸으로 묻는다.
+//   한 묶음은 200개까지 — 더 고르면 200개씩 나눠 차례로 맡기고(FIX4561, 한 번에 PUT_HAND_TOTAL개까지), 전송 줄·끝 알림은 한 무리로(putGroups).
+//   옮기기: 앱이 다 올린 뒤 이 화면이 보일 때 원본을 폰 휴지통으로(putChanged — 지금 길과 같은 trashOriginals).
+async function putHand(files, dest, mode) {
+  if (!appUp.usable || !dest?.source || !SOURCES.includes(dest.source) || state.ask || state.busy) return false;
+  let on = await appUp.ready();
+  if (!on && appUp.canLogin()) on = await appUp.login();
+  if (!on || !appUp.canPut()) return false;
+  if (files.length > PUT_HAND_TOTAL) {
+    // 지금 길은 앞 20개만 보내므로 넘기지 않고, 고른 것을 그대로 두고 알린다(아무것도 빠뜨리지 않음).
+    notify(`폰 파일은 한 번에 ${PUT_HAND_TOTAL}개까지 올려요. 나눠서 선택해 주세요`, {error: true, record: false});
+    return true;
+  }
+  if (!putChunks(files, dest)) return false;
+  const scope = state.scope;
+  // 묻기는 고른 것 전부를(수 상한 = 나눠 맡기는 전체 상한 하나 — FIX4561b: 화면 안 올리기 상한 200에서 먼저 잘리면 나머지가 조용히 빠졌다).
+  const pick = await upChoose(files.map(r => ({name: r.name, size: Number(r.size_bytes), type: r.mime || '', row: r})), dest, {max: PUT_HAND_TOTAL});
+  if (state.scope !== scope || !pick) return true;
+  if (!pick.go.length) { if (pick.skipped) notify(`${pick.skipped}개 건너뜀`, {record: false}); return true; }
+  const chunks = putChunks(pick.go.map(f => f.row), dest);
+  const group = {ids: new Set(), handing: true};
+  const r = chunks ? await putHandAll(p => appUp.put(p), {mode, chunks, onId: id => { group.ids.add(id); putGroups.set(id, group); }})
+    : {ids: [], handed: 0, left: pick.go.length, error: 'bad'};
+  group.handing = false;
+  const why = putReasonText(r.error === 'permission' ? 'permission' : 'internal');
+  const verb = mode === 'move' ? '옮기기' : '업로드';
+  if (!r.handed) {
+    if (state.scope === scope) notify(`폰 앱에 맡기지 못했어요(${why})`, {error: true, note: '다시 해 주세요', record: false});
+    return true;
+  }
+  // 맡기는 사이 먼저 끝난 묶음이 있으면 이제 무리로 한 번 알린다.
+  const ended = appUp.puts().find(j => group.ids.has(j.id) && j.state !== 'run');
+  if (ended) putChanged(ended).catch(() => {});
+  if (state.scope !== scope) return true;
+  paintXfer();
+  if (r.left) {
+    notify(`클라우드로 ${r.handed}개 ${verb} 시작 · 남은 ${r.left}개는 폰 앱에 맡기지 못했어요`, {error: true, note: `${why} · 남은 것은 다시 선택해 주세요`, record: false});
+    return true;
+  }
+  notify(`클라우드로 ${r.handed}개 ${verb} 시작 · 앱을 나가도 이어 올려요`, {note: pick.skipped ? `${pick.skipped}개 건너뜀` : '', record: false});
+  return true;
+}
+// 폴더째(treeUp): 만든 클라우드 하위 폴더(parentOf(r._at))로 안의 폰 파일을 한 묶음으로 맡긴다. 답 = 맡겼나(false면 부른 곳이 지금 길로).
+//   200개를 넘거나 앱이 못 맡으면 지금 길(나누면 옮기기의 '하나라도 못 하면 원본 그대로'가 묶음마다 갈라진다).
+async function putTree(mode, rows, dest, parentOf) {
+  if (!appUp.usable || rows.length > PUT_MAX) return false;
+  let on = await appUp.ready();
+  if (!on && appUp.canLogin()) on = await appUp.login();
+  if (!on || !appUp.canPut()) return false;
+  const items = putItems(rows, dest, r => parentOf(r._at));
+  if (!items) return false;
+  const r = await appUp.put({mode, whole: mode === 'move', items});
+  if (r.ok) paintXfer();
+  return r.ok;
+}
+// 앱이 올리기 묶음 상태를 알릴 때마다(올리는 중·끝남·멈춤) 전송 줄을 다시 그리고, 끝난 묶음은 한 번만 알린 뒤 클라우드 목록을 맞춘다.
+//   옮기기는 다 끝난 묶음의 올린 폰 원본(moved)을 이 화면이 휴지통으로 보낸 뒤(사진·동영상은 안드로이드 확인 창) 앱 기록을 지운다.
+//   이 화면이 보일 때만 끝을 반영한다(다른 화면이면 앱에 남겨 두었다가 [파일]로 돌아왔을 때 — 앱이 끝난 묶음을 다시 알려 준다).
+async function putChanged(job) {
+  if (!root) return;
+  paintXfer();
+  if (job.state === 'run' || !visible()) return;
+  // 나눠 맡긴 무리는 모두 끝나야(또는 멈춰야) 한 번 알린다(FIX4561). 아직 맡기는 중·앱이 알리지 않은 묶음이 있으면 기다린다.
+  const group = putGroups.get(job.id);
+  const members = group ? appUp.puts().filter(j => group.ids.has(j.id)) : [job];
+  if (group && (group.handing || members.length < group.ids.size || members.some(j => j.state === 'run'))) return;
+  const all = putMerge(members);
+  const key = `${members.map(j => j.id).join(',')}:${all.state}:${all.left}`;
+  if (putDone.has(key)) return;
+  putDone.add(key);
+  // 옮기기 원본: 다 끝난 묶음 것만(무리 안 다른 묶음이 멈췄어도 — 아래에서 그 묶음 기록을 지우므로 지금 보낸다).
+  let kept = 0;
+  const moved = members.filter(j => j.state === 'done' && j.mode === 'move').flatMap(j => j.moved);
+  if (moved.length) {
+    try { kept = await trashOriginals(PH, moved.map(path => ({item_id: path}))); } catch { kept = moved.length; }
+    await phoneRefresh(all.dirs, {gone: moved.map(path => rowKey({source: PH, item_id: path}))});
+  }
+  const t = putDoneText(all, {kept});
+  notify(t.text, {error: t.error, note: t.note, record: false});
+  // 끝난 묶음만 앱 기록을 지우고 무리에서 뺀다(멈춘 묶음은 앱이 이어 올린 뒤 다시 알린다).
+  for (const j of members) {
+    if (j.state !== 'done') continue;
+    appUp.putSeen(j.id);
+    group?.ids.delete(j.id); putGroups.delete(j.id);
+  }
+  if (all.done > 0) sync({reason: 'put'});
+}
+appUp.onPut(putChanged);
 // ---------- 내 PC ↔ 클라우드(S52-41 FILES-내PC클라우드옮기기) ----------
 // 옮기기로 올리는 기기 파일(내 PC·이 폰): 작업표 줄 id → {source, path}(이 탭 메모리만). 서버가 올린 파일을 맞춘 뒤(upload_done)에만
 //   원본을 그 기기 휴지통으로(내 PC = 윈도우 휴지통, 이 폰 = 안드로이드 휴지통 — 폰 앱이 파일만 받음).
@@ -4296,21 +4429,35 @@ async function uploadNewFiles(files, dest) {
 async function uploadFiles(files, dest, {devMove = null} = {}) {
   if (!dest?.source || !SOURCES.includes(dest.source)) return;
   if (state.ask || state.busy) { notify('다른 일을 묻는 중이에요. 끝난 뒤 다시 해 주세요.', {record: false}); return; }
-  const plan = uploadPlan(files, n => checkFileBase(n).ok);
-  if (!plan.ok.length) { if (plan.blocked.length) notify(plan.reason, {error: true, record: false}); return; }
+  const scope = state.scope;
+  const pick = await upChoose(files, dest);
+  if (!pick || state.scope !== scope) return;
+  const {go, skipped} = pick;
+  if (!go.length) { if (skipped) notify(`${skipped}개 건너뜀`, {record: false}); return; }
+  const opened = await openUploads(go, dest, {devMove});
+  if (!opened || state.scope !== scope) return;
+  notify(upStartText(opened), {note: skipped ? `${skipped}개 건너뜀` : '', record: false});
+  upPump();
+}
+// 올릴 파일 고르기(고르기·끌어 놓기·이 폰에서 올리기 공용): 못 올리는 것은 알리고, 받을 폴더에 같은 이름·200MB 넘는 것은 묻는다.
+//   files = File 또는 {name, size, type} 칸(APP-뒤에서올리기 ② — 바이트 없이 묻기만). 답 = {go, skipped} 또는 null(고를 것 없음·창을 닫음·화면이 바뀜).
+//   max = 수 상한(uploadPlan, 기본 화면 안 올리기 200). skipped = 못 올리는 것(이름·2GB·수 상한) + 사람이 건너뛴 것 — 시작 알림이 덮어도 빠진 수가 남게(FIX4561b).
+async function upChoose(files, dest, {max} = {}) {
+  const plan = uploadPlan(files, n => checkFileBase(n).ok, max ? {max} : {});
+  if (!plan.ok.length) { if (plan.blocked.length) notify(plan.reason, {error: true, record: false}); return null; }
   if (plan.blocked.length) notify(plan.blocked[0].reason, {error: true, record: false});
   const scope = state.scope;
   let destRows = [];
   try { const v = await rpc('app_cloud_list', {p_source: dest.source, p_parent_id: dest.parent}); destRows = Array.isArray(v) ? v : []; } catch { /* 모르면 묻지 않고 서버가 번호를 붙인다 */ }
   const same = new Set(upSameName(plan.ok, destRows));
   const go = [];
-  let sameAll = null, bigAll = null, skipped = 0;
+  let sameAll = null, bigAll = null, skipped = plan.blocked.length;
   for (const f of plan.ok) {
     if (same.has(f)) {
       let c = sameAll;
       if (!c) {
         const res = await ask({name: f.name, text: sameNameAsk('up'), go: '그래도 하기', many: plan.ok.filter(y => same.has(y)).length > 1});
-        if (res.closed) return;
+        if (res.closed) return null;
         c = res.choice; if (res.all) sameAll = c;
       }
       if (c === 'skip') { skipped++; continue; }
@@ -4319,19 +4466,15 @@ async function uploadFiles(files, dest, {devMove = null} = {}) {
       let c = bigAll;
       if (!c) {
         const res = await ask({name: f.name, text: bigAsk({size_bytes: f.size}, 'up'), note: UPLOAD_BIG_HOW, go: '그래도 업로드', many: plan.ok.filter(upBig).length > 1});
-        if (res.closed) return;
+        if (res.closed) return null;
         c = res.choice; if (res.all) bigAll = c;
       }
       if (c !== 'go') { skipped++; continue; }
     }
     go.push(f);
   }
-  if (state.scope !== scope) return;
-  if (!go.length) { if (skipped) notify(`${skipped}개 건너뜀`, {record: false}); return; }
-  const opened = await openUploads(go, dest, {devMove});
-  if (!opened || state.scope !== scope) return;
-  notify(upStartText(opened), {note: skipped ? `${skipped}개 건너뜀` : '', record: false});
-  upPump();
+  if (state.scope !== scope) return null;
+  return {go, skipped};
 }
 // 줄을 모두 먼저 연다(전송 목록에 한 줄씩 '기다림'으로 보이게) → 부른 곳이 upPump로 차례로 보낸다. 답 = 연 줄 수.
 //   group·rows(S53-8 폴더째 옮기기): 연 줄을 묶음에 넣고(rows[i] = go[i]의 원본 줄), 하나라도 못 열면 묶음은 원본을 지우지 않는다.

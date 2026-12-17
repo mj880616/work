@@ -3,14 +3,15 @@
 //   meal  = {slot:'breakfast'|'lunch'|'dinner'|'snack', items:[{name 1~40, amount? ≤20, kcal? 0~5000, carb_g?·protein_g?·fat_g? 0~1000, ref? 1~30}]} 15줄까지
 //   drink = {items:[{type:'beer'|'soju'|'wine'|'makgeolli'|'other', unit:'glass'|'bottle'|'can', n 0.5~50(0.5 단위)}]} 1~6줄
 // 숫자는 화면이 기록 줄에서 계산한다(합계·주간). 목표·연속·경고는 두지 않는다(음주는 합계만).
-import {addDays, weekStartOf} from './repeat-model.mjs';
+import {addDays, weekStartOf, MEAL_GOAL_KEYS, MEAL_GOAL_NAMES} from './repeat-model.mjs';
 
 export const SLOTS = Object.freeze([
   Object.freeze({id: 'breakfast', name: '아침'}), Object.freeze({id: 'lunch', name: '점심'}),
   Object.freeze({id: 'dinner', name: '저녁'}), Object.freeze({id: 'snack', name: '간식'}),
 ]);
 export const AMOUNTS = Object.freeze(['½인분', '1인분', '1½인분', '2인분']);
-export const MEAL_ITEMS_MAX = 15, FOOD_NAME_MAX = 40, AMOUNT_MAX = 20, RECENT_FOODS = 6;
+export const MEAL_PHOTOS_MAX = 4; // 한 번에 보낼 사진 장수(서버 meal-photo.ts MEAL_IMAGES_MAX와 같다)
+export const MEAL_ITEMS_MAX = 15, FOOD_NAME_MAX = 40, AMOUNT_MAX = 20;
 export const DRINK_TYPES = Object.freeze([
   Object.freeze({id: 'beer', name: '맥주'}), Object.freeze({id: 'soju', name: '소주'}), Object.freeze({id: 'wine', name: '와인'}),
   Object.freeze({id: 'makgeolli', name: '막걸리'}), Object.freeze({id: 'other', name: '기타'}),
@@ -37,12 +38,40 @@ export function servings(amount) {
   const n = (m[1] ? Number(m[1]) : 0) + (m[2] ? 0.5 : 0);
   return n > 0 && n <= 10 ? n : null;
 }
-// 양을 바꾸면 숫자도 같은 비율로(둘 다 'n인분'일 때만). 아니면 양 글자만 바꾼다.
+// 양 글자 '숫자 + 단위'(1병·½병·1½조각·2인분·200g) → {n, unit}. 숫자·단위가 없으면 null. 단위는 글자만(숫자·빈칸 없이 1~8자).
+export function parseAmount(amount) {
+  const m = /^(\d+(?:\.\d+)?)?\s*(½)?\s*([^\d½\s.,][^\d½\s]{0,7})$/.exec(String(amount ?? '').trim());
+  if (!m || (!m[1] && !m[2])) return null;
+  const n = (m[1] ? Number(m[1]) : 0) + (m[2] ? 0.5 : 0);
+  return n > 0 && n <= AMOUNT_N_MAX ? {n, unit: m[3]} : null;
+}
+export const AMOUNT_N_MAX = 5000; // 넣을 수 있는 숫자(g·ml 같은 큰 단위까지). 직접 넣기 칸의 상한은 화면이 단위별로 따로 둔다
+// 숫자 → 양 글자의 숫자 부분: 0.5 단위는 ½로(1½), 그 밖 소수는 한 자리.
+export const fmtAmountN = n => (n * 2 === Math.round(n * 2) ? fmtCount(n) : String(Math.round(n * 10) / 10));
+export const amountText = (n, unit) => `${fmtAmountN(n)}${unit}`;
+// 단위별로 고르는 값(요청 issue 4344): 병·캔·잔은 ½~4, 조각·개 같은 셈 단위는 1~4, 인분·그릇 같은 접시 단위는 ½~2. 모르는 단위는 작은 수(≤10)일 때만 ½~2.
+const STEPS_DRINK = [0.5, 1, 1.5, 2, 3, 4], STEPS_PIECE = [1, 2, 3, 4], STEPS_PLATE = [0.5, 1, 1.5, 2];
+const UNIT_STEPS = new Map([
+  ...['병', '캔', '잔', '컵'].map(u => [u, STEPS_DRINK]),
+  ...['조각', '개', '알', '장', '줄', '마리', '봉지', '토막'].map(u => [u, STEPS_PIECE]),
+  ...['인분', '그릇', '공기', '접시', '판', '대접'].map(u => [u, STEPS_PLATE]),
+]);
+// 그 줄의 양 고르기 목록(글자들): 그 줄의 단위로 만들고, 지금 값이 목록에 없으면 알맞은 자리에 끼워 넣는다.
+// 단위를 알 수 없는 글자('큰 거')는 지금 값 + 인분 목록. 'g'처럼 큰 수는 지금 값만.
+export function amountOptions(amount) {
+  const cur = String(amount || '1인분').trim() || '1인분', p = parseAmount(cur);
+  if (!p) return [...new Set([cur, ...AMOUNTS])];
+  const steps = UNIT_STEPS.get(p.unit) || (p.n <= 10 ? STEPS_PLATE : []);
+  const ns = [...new Set([...steps, p.n])].sort((a, b) => a - b);
+  const out = ns.map(n => (n === p.n ? cur : amountText(n, p.unit)));
+  return [...new Set(out)];
+}
+// 양을 바꾸면 숫자도 같은 비율로(같은 단위일 때만 — 1병 → 2병, 1인분 → 2인분). 단위가 다르거나 모르면 양 글자만 바꾼다.
 export function scaleItem(item, amount) {
-  const a = servings(item.amount || '1인분'), b = servings(amount);
+  const a = parseAmount(item.amount || '1인분'), b = parseAmount(amount);
   const out = {...item, amount};
-  if (!a || !b) return out;
-  const k = b / a;
+  if (!a || !b || a.unit !== b.unit) return out;
+  const k = b.n / a.n;
   for (const key of ['kcal', 'carb_g', 'protein_g', 'fat_g']) if (typeof item[key] === 'number') out[key] = key === 'kcal' ? Math.min(5000, Math.round(item[key] * k)) : Math.min(1000, r1(item[key] * k));
   return out;
 }
@@ -63,6 +92,13 @@ export function cleanItems(items) {
     return out;
   }).filter(Boolean);
 }
+// 같은 음식 이름(빈칸·대소문자 무시)이 겹치면 첫 줄만(사진 여러 장에서 같은 음식이 여러 번 나온 경우 — 서버도 같은 규칙으로 한 번 거른다).
+export function dedupeItems(items) {
+  const seen = new Set();
+  return (items || []).filter(it => { const k = foodName(it.name).replace(/\s+/g, '').toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+}
+// 끼니 하나(그날 그 끼니 줄들) 합계 글자: '점심 600kcal · 탄 …'. 줄이 없으면 0.
+export const slotTotalText = (slot, entries) => `${slotName(slot)} ${totalText(mealTotals(entries.filter(e => e?.data?.slot === slot)))}`;
 // 칸 하나 고치기: 숫자 칸은 범위 안 숫자(빈칸 = 0), 이름은 1~40자(비우면 그대로 둠).
 export function editItem(item, key, raw) {
   if (key === 'name') { const n = foodName(raw); return n ? {...item, name: n} : item; }
@@ -80,25 +116,67 @@ export function mealTotals(entries) {
 }
 export const totalText = t => `${fmtInt(t.kcal)}kcal · 탄 ${fmtG(t.carb_g)} · 단 ${fmtG(t.protein_g)} · 지 ${fmtG(t.fat_g)}g`;
 export const itemMacroText = it => `탄 ${fmtG(it.carb_g)} · 단 ${fmtG(it.protein_g)} · 지 ${fmtG(it.fat_g)}g`;
-// 최근 먹은 음식(그날 앞 기록에서, 최근 순, 이름 하나에 한 번) — 누르면 그때 숫자 그대로 한 줄.
-export function recentFoods(entries, beforeDay, n = RECENT_FOODS) {
-  const out = [], seen = new Set();
-  for (const e of [...entries].filter(x => x.day < beforeDay).sort((a, b) => (b.day + (b.created_at || '')).localeCompare(a.day + (a.created_at || '')))) {
-    for (const it of [...(e.data?.items || [])].reverse()) {
-      const key = foodName(it.name).toLowerCase();
-      if (!key || seen.has(key)) continue;
-      seen.add(key); out.push(it);
-      if (out.length >= n) return out;
-    }
-  }
-  return out;
+// ---- MEALPHOTO(요청 4344) 하루 목표 대비: 홈 칸 '오늘' 줄·시트 주간 줄이 함께 쓰는 계산 한 곳. 성과 = 목표 대비 %(4314 결정). ----
+// goal = repeat-model.mjs mealGoalOf(track)(없으면 null). 칸마다 {key, name, cur, goal(없으면 null), pct(목표 대비 %, 없으면 null), over(넘김)}.
+export function goalProgress(totals, goal) {
+  return MEAL_GOAL_KEYS.map(key => {
+    const cur = num(totals?.[key]), g = Number(goal?.[key]) > 0 ? Number(goal[key]) : null;
+    return {key, name: MEAL_GOAL_NAMES[key], cur, goal: g, pct: g ? Math.round((cur / g) * 100) : null, over: !!g && cur > g};
+  });
 }
+export const hasGoal = goal => !!goal && MEAL_GOAL_KEYS.some(k => Number(goal[k]) > 0);
+// 칸 하나 글자: 'kcal 1,799 / 2,000'(목표 있음) · 'kcal 1,799'(없음) · '탄 199/250' · '탄 199g'.
+export function goalPartText(p) {
+  if (p.key === 'kcal') return p.goal ? `kcal ${fmtInt(p.cur)} / ${fmtInt(p.goal)}` : `kcal ${fmtInt(p.cur)}`;
+  return p.goal ? `${p.name} ${fmtG(p.cur)}/${fmtG(p.goal)}` : `${p.name} ${fmtG(p.cur)}g`;
+}
+// '오늘' 줄 글자: 목표가 없으면 지금 모양 그대로('오늘 1,850kcal · 탄 … g'), 있으면 'kcal 1,799 / 2,000 · 탄 199/250 · …'.
+export function dayGoalText(totals, goal) {
+  if (!hasGoal(goal)) return `오늘 ${totalText(totals)}`;
+  return `오늘 ${goalProgress(totals, goal).map(goalPartText).join(' · ')}`;
+}
+// 막대 폭(%) — 0~100으로 자른다(넘으면 가득 + 넘김 표시).
+export const goalBar = pct => Math.max(0, Math.min(100, Number(pct) || 0));
+
+// ---- MEALPHOTO 사진 가리키기: 기록 줄 photo 칸(서버 검사 private.app_repeat_photo_ok와 같은 모양) ----
+// 'ph' = 폰 사진첩 번호(폰 앱에서만 그림), 'att' = 하루 기록 첨부 '<노트 id>:<파일 id>', 'gd' = 내 사진 목록 사진(이번 화면은 그리지 않음).
+export const MEAL_PHOTO_REFS_MAX = 4;
+const PHONE_ID = /^\d{1,18}$/, REF_ID = /^[^\s\u0000-\u001f\u007f]{1,300}$/;
+export function photoRefs(photo) {
+  const list = Array.isArray(photo) ? photo : photo && typeof photo === 'object' ? [photo] : [];
+  return list.filter(r => r && typeof r === 'object' && typeof r.id === 'string'
+    && ((r.src === 'ph' && PHONE_ID.test(r.id)) || ((r.src === 'att' || r.src === 'gd') && REF_ID.test(r.id)))).slice(0, MEAL_PHOTO_REFS_MAX).map(r => ({src: r.src, id: r.id}));
+}
+// 하루 기록 첨부 열쇠 나누기: '<노트 id>:<파일 id>' → {note, file} (틀리면 null).
+export function attRef(id) {
+  const m = /^([0-9a-f-]{36}):([A-Za-z0-9_-]{1,255})$/i.exec(String(id || ''));
+  return m ? {note: m[1], file: m[2]} : null;
+}
+export const attId = (noteId, fileId) => `${noteId}:${fileId}`;
+// 저장할 값: 고른 순서대로(빈 칸 빼고) 1~4개, 없으면 null.
+export function photoValue(refs) {
+  const list = photoRefs(refs);
+  return list.length ? list : null;
+}
+
+// MEALFIX4: 사진 한 장 빼기 — i번째 가리키기만 지운 새 값(다 빠지면 null). 폰 원본·하루 기록 첨부 파일은 건드리지 않는다(번호만 지움).
+export function photoWithout(photo, i) {
+  return photoValue(photoRefs(photo).filter((_, k) => k !== i));
+}
+
 // 이번 주 식사: 기록한 날 수와 하루 평균 kcal.
 export function weekMeal(entries, today) {
   const from = weekStartOf(today), to = addDays(from, 6), days = new Map();
   for (const e of entries) if (e.day >= from && e.day <= to) days.set(e.day, (days.get(e.day) || 0) + mealTotals([e]).kcal);
   const total = [...days.values()].reduce((a, b) => a + b, 0);
   return {days: days.size, avg: days.size ? Math.round(total / days.size) : 0};
+}
+// 시트 주간 줄: '이번 주 3일 기록 · 하루 평균 1,850kcal'(+ kcal 목표가 있으면 ' · 목표 대비 93%'). 계산은 goalProgress 한 곳.
+export function weekMealText(w, goal) {
+  if (!w.days) return '이번 주 없음';
+  const base = `이번 주 ${w.days}일 기록 · 하루 평균 ${fmtInt(w.avg)}kcal`;
+  const k = goalProgress({kcal: w.avg}, goal)[0];
+  return k.goal ? `${base} · 목표 대비 ${k.pct}%` : base;
 }
 
 // ---- 음주 ----
@@ -134,6 +212,18 @@ export function drinkAdd(items, type, unit, n = 1) {
   if (list.length >= DRINK_ITEMS_MAX) return null;
   return [...list, {type, unit, n}];
 }
+// i번째 줄의 단위를 바꾼다(요청 issue 4344): 같은 종류·단위 줄이 이미 있으면 합치고(맨 뒤로 옮겨 '지난번'이 되게), 합이 50을 넘으면 null.
+export function drinkRetag(items, i, unit) {
+  const list = (items || []).map(x => ({...x})), cur = list[i];
+  if (!cur || cur.unit === unit) return list;
+  const j = list.findIndex((x, k) => k !== i && x.type === cur.type && x.unit === unit);
+  if (j < 0) { list[i] = {...cur, unit}; return [...list.slice(0, i), ...list.slice(i + 1), list[i]]; }
+  const n = list[j].n + cur.n;
+  if (n > DRINK_N_MAX) return null;
+  return [...list.filter((_, k) => k !== i && k !== j), {...list[j], n}];
+}
+// 잔 → 병 → 캔 → 잔.
+export const nextDrinkUnit = id => DRINK_UNITS[(DRINK_UNITS.findIndex(u => u.id === id) + 1) % DRINK_UNITS.length].id;
 // 이번 주 음주: 종류·단위별 합 + 마신 날 수.
 export function weekDrink(entries, today) {
   const from = weekStartOf(today), to = addDays(from, 6), days = new Set(), sum = new Map();

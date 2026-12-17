@@ -42,10 +42,10 @@ test('prRefs: 제목·본문 앞부분의 요청 #번호와 #번호', () => {
 
 test('classify: 진행 + 가리키는 열린 PR → 검사 중, 없으면 만드는 중, 요청 없는 PR은 따로', () => {
   const requests = [
-    { number: 4001, title: '[요청] 가', body: '### ③ 지금 상태\n진행 — 세션', url: 'https://github.com/mj880616/work/issues/4001' },
-    { number: 4002, title: '[요청] 나', body: '### ③ 지금 상태\n**진행** · 밤샘', url: 'https://github.com/mj880616/work/issues/4002' },
-    { number: 4003, title: '[요청] 다', body: '### ③ 지금 상태\n사용자 결정 · 시안', url: 'https://github.com/mj880616/work/issues/4003' },
-    { number: 4004, title: '[요청] 라', body: '', url: 'https://github.com/mj880616/work/issues/4004' }
+    { number: 4001, title: '[요청] 가', body: '### ③ 지금 상태\n진행 — 세션', url: 'https://github.com/workonplus/work/issues/4001' },
+    { number: 4002, title: '[요청] 나', body: '### ③ 지금 상태\n**진행** · 밤샘', url: 'https://github.com/workonplus/work/issues/4002' },
+    { number: 4003, title: '[요청] 다', body: '### ③ 지금 상태\n사용자 결정 · 시안', url: 'https://github.com/workonplus/work/issues/4003' },
+    { number: 4004, title: '[요청] 라', body: '', url: 'https://github.com/workonplus/work/issues/4004' }
   ];
   const prs = [
     { number: 4110, title: '[A] 가 고침 (요청 #4001)', body: '', draft: false },
@@ -97,10 +97,10 @@ function sampleData(nowMs) {
   return {
     fetchedAt: nowMs,
     requests: [
-      { number: 4218, title: '[요청] 현황판', body: `### ③ 지금 상태\n진행 — ${NAME} 확인 뒤`, url: 'https://github.com/mj880616/work/issues/4218' },
+      { number: 4218, title: '[요청] 현황판', body: `### ③ 지금 상태\n진행 — ${NAME} 확인 뒤`, url: 'https://github.com/workonplus/work/issues/4218' },
       { number: 4219, title: '[요청] <script>alert(1)</script>', body: '### ③ 지금 상태\n대기', url: 'javascript:alert(1)' }
     ],
-    prs: [{ number: 4300, title: '[X] 요청 #4218 페이지', body: '', draft: false, url: 'https://github.com/mj880616/work/pull/4300' }],
+    prs: [{ number: 4300, title: '[X] 요청 #4218 페이지', body: '', draft: false, url: 'https://github.com/workonplus/work/pull/4300' }],
     merged: [{ number: 4299, title: '오늘 것 (#4299)', at: new Date(nowMs - 60000).toISOString() }],
     manual: { todo: [`${NAME}: 폰으로 확인`], claude: [['요약', 'API', '대화', '열림']], note: '' }
   };
@@ -144,7 +144,7 @@ test('ccBoardRoute: work.bokdoong.com의 두 경로만', () => {
 });
 
 function issue(number, extra = {}) {
-  return { number, title: `[요청] 일 ${number}`, body: '### ③ 지금 상태\n대기', html_url: `https://github.com/mj880616/work/issues/${number}`, labels: [{ name: '요청' }], ...extra };
+  return { number, title: `[요청] 일 ${number}`, body: '### ③ 지금 상태\n대기', html_url: `https://github.com/workonplus/work/issues/${number}`, labels: [{ name: '요청' }], ...extra };
 }
 
 class MemoryCache {
@@ -170,7 +170,7 @@ async function call(url, fetchImpl, { method = 'GET', cache = null, env = {} } =
 
 function fakeGitHub(url) {
   if (url.includes('/issues?state=open')) {
-    return Response.json([issue(4218, { body: '### ③ 지금 상태\n진행' }), issue(4217), { number: 4300, title: '[X] 요청 #4218', body: '', draft: false, html_url: 'https://github.com/mj880616/work/pull/4300', pull_request: {}, labels: [] }, { number: 9, title: '라벨 없는 이슈', body: '', labels: [] }]);
+    return Response.json([issue(4218, { body: '### ③ 지금 상태\n진행' }), issue(4217), { number: 4300, title: '[X] 요청 #4218', body: '', draft: false, html_url: 'https://github.com/workonplus/work/pull/4300', pull_request: {}, labels: [] }, { number: 9, title: '라벨 없는 이슈', body: '', labels: [] }]);
   }
   if (url.includes('/issues?state=closed')) return Response.json([]);
   if (url.endsWith('/issues/3460')) return Response.json({ number: 3460, body: '<!-- board:note -->\n알림 한 줄\n<!-- /board:note -->' });
@@ -186,7 +186,7 @@ test('Worker: GitHub 공개 REST로 그리고 noindex·CSP·nosniff, 쿠키를 G
   const html = await response.text();
   assert.ok(html.includes('검사 중 1') && html.includes('시작 전 1') && html.includes('알림 한 줄'));
   assert.ok(!html.includes('라벨 없는 이슈'));
-  assert.ok(seen.every(({ url }) => url.startsWith('https://api.github.com/repos/mj880616/work/')));
+  assert.ok(seen.every(({ url }) => url.startsWith('https://api.github.com/repos/workonplus/work/')));
   assert.ok(seen.every(({ init }) => !init?.headers?.Cookie && !init?.headers?.Authorization), '익명 요청');
   const withToken = await call('https://work.bokdoong.com/cc-board', fakeGitHub, { env: { GITHUB_READ_TOKEN: 'read-only' } });
   assert.ok(withToken.seen.every(({ init }) => init.headers.Authorization === 'Bearer read-only'));
@@ -219,7 +219,7 @@ test('Worker: 5분 캐시 — 두 번째 열기는 GitHub를 부르지 않음, �
 
 test('Worker: 개발 기록은 Pages 배포물 history.json을 그대로, 실패는 503', async () => {
   const body = '{"count":2,"rows":[{"n":1}]}';
-  const ok = await call('https://work.bokdoong.com/cc-board/history.json', url => (url === 'https://mj880616.github.io/work/cc-board/history.json' ? new Response(body) : new Response('', { status: 404 })));
+  const ok = await call('https://work.bokdoong.com/cc-board/history.json', url => (url === 'https://workonplus.github.io/work/cc-board/history.json' ? new Response(body) : new Response('', { status: 404 })));
   assert.equal(ok.response.status, 200);
   assert.equal(await ok.response.text(), body);
   assert.equal(ok.response.headers.get('X-Robots-Tag'), 'noindex, nofollow, noarchive');

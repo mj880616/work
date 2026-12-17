@@ -1,7 +1,7 @@
 (()=>{
 'use strict';
 if(window.KPTUViewLoader)return;
-const flights=new Map(),loaded=new Set(),styleFlights=new Map();
+const flights=new Map(),loaded=new Set(),styleFlights=new Map(),justLoaded=new Set();
 const background=promise=>Promise.resolve(promise).catch(err=>console.warn('background feature load',err));
 
 // 모양 파일 불러오기는 여기 하나다. 화면 목록(아래 routeStyles)과 공용 부품 표(part-styles.js PART_STYLES, S67-41)가 같이 쓴다.
@@ -34,7 +34,7 @@ const routeStyles={
   projects:['./project-system-v3.css','./record-sheet.css','./markdown-view.css','./google-tasks.css','./area-org-picker.css','./basket-picker.css','./choice-sheet.css','./folder-look.css','./folder-tree.css','./row-swipe.css','./od-link.css','./ui-standard.css'],
   library:['./filter-chips.css','./choice-sheet.css','./library-upload.css','./folder-tree.css','./compact-list.css','./markdown-view.css','./folder-look.css','./list-edit.css','./area-org-picker.css','./row-swipe.css','./marquee-select.css','./od-link.css','./folder-dest-sheet.css','./record-sheet.css','./ui-standard.css'],
   meetings:['./filter-chips.css','./weekly-org-lines.css','./biz-summary.css','./choice-sheet.css','./od-link.css','./month-cal.css','./meeting-ui.css','./markdown-view.css','./ed-doc.css','./google-tasks.css','./area-org-picker.css','./todo-radar.css','./basket-picker.css','./folder-look.css','./folder-tree.css','./row-swipe.css','./memo-thread.css','./ui-standard.css'],
-  team:['./suborganizations.css','./weekly-org-lines.css','./workplace-detail.css','./library-upload.css','./basket-picker.css','./markdown-view.css','./ed-doc.css','./record-sheet.css','./google-tasks.css','./area-org-picker.css','./list-edit.css','./ui-standard.css'],
+  team:['./suborganizations.css','./weekly-org-lines.css','./workplace-detail.css','./bargaining-cases.css','./library-upload.css','./basket-picker.css','./markdown-view.css','./ed-doc.css','./record-sheet.css','./google-tasks.css','./area-org-picker.css','./list-edit.css','./ui-standard.css'],
   hwp:['./hwp-lab.css','./ui-standard.css'],
   profile:['./profile-settings.css','./home-quick.css','./ui-standard.css'],
   // UIU3(요청 3638 ① B): 설정 화면(?view=settings) — 내 프로필과 같은 설정 줄 부품(ui-standard.css UI-설정줄).
@@ -158,10 +158,13 @@ async function projects(){
   await module('./project-system-v3.js','__KPTU_PROJECT_V3_READY__');
   return {ok:true}
 }
+// SPEED117(요청 4488): 업무 자료 첫 열기는 프로젝트 목록 읽기(team 'library')와 자료실 프로그램·자료 읽기를 나란히 한다 — 전에는 목록을 다 받은 뒤에야
+// 자료실 프로그램을 불러 자료·폴더 읽기가 한 단 늦게 떠났다(직렬 단계 3 → 2, docs/design/speed-home-nav.md). 화면은 둘 다 끝난 뒤 보인다(그대로).
 async function library(){
-  await team('library');
-  await module('./project-catalog.js');
-  await module('./library-upload.js','__KPTU_LIBRARY_UPLOAD_READY__');
+  await Promise.all([
+    team('library'),
+    module('./project-catalog.js').then(()=>module('./library-upload.js','__KPTU_LIBRARY_UPLOAD_READY__'))
+  ]);
   return {ok:true}
 }
 async function meetings(){
@@ -255,6 +258,10 @@ function load(view){
     // 막힌 화면(ok:false, 예: 기능 키 없는 News)은 불러온 것으로 치지 않는다 — 다음에 다시 판정.
     if(result&&result.ok===false)return {...result,view:key};
     loaded.add(key);
+    // SPEED117(요청 4488): 방금 불러옴 — 이 불러오기 바로 뒤에 이어지는 화면 들어오기(같은 차례의 라우터 go, 약속 줄 안)만 '첫 들어오기'로 본다.
+    // 화면 모듈이 불러올 때 막 읽은 자료를 들어오기 새로 고침이 같은 읽기로 한 번 더 보내지 않게 묻는다(justLoaded). 다음 틱이면 지운다 —
+    // 미리 불러 둔 화면을 나중에 열 때는 늘 새로 읽는다.
+    justLoaded.add(key);setTimeout(()=>justLoaded.delete(key),0);
     window.dispatchEvent(new CustomEvent('kptu:view-loader-ready',{detail:{view:key}}));
     return {...(result||{ok:true}),view:key}
   }).finally(()=>{flights.delete(key);resumeWarm()});
@@ -335,7 +342,7 @@ function warm(){
 // 부르는 쪽은 /*static-chain*/ 목록(뿌리만, 빌드가 사슬을 채움)을 넘긴다. 받기만 하고 실행은 부르는 쪽 import() 그대로.
 function preload(paths){for(const path of paths||[])hint('modulepreload',path)}
 // loading(view): 그 화면 프로그램을 지금 불러오는 중인지(V93-PF1 — 화면 모듈이 '이번 들어오기에 방금 읽었음'을 알아 같은 읽기를 두 번 하지 않게).
-window.KPTUViewLoader={load,loadAll,prepare,normalize,warm,preload,style,isLoaded:view=>loaded.has(normalize(view)),loading:view=>flights.has(normalize(view))};
+window.KPTUViewLoader={load,loadAll,prepare,normalize,warm,preload,style,isLoaded:view=>loaded.has(normalize(view)),loading:view=>flights.has(normalize(view)),justLoaded:view=>justLoaded.has(normalize(view))};
 // S67-41: 공용 부품(part-styles.js)이 이 도구를 기다리고 있으면 알려 준다.
 window.dispatchEvent(new Event('kptu:view-loader-installed'));
 })();

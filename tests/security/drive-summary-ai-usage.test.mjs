@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHandler } from '../../supabase/functions/drive-summary/core.mjs';
+import { fakeFolderStore } from '../helpers/fake-drive.mjs';
 import { parseAiUsageReport, summarizeAiUsage, openAiPrice, readStart, readAiUsage, usageKind } from '../../supabase/functions/drive-summary/ai-usage.mjs';
 import * as model from '../../supabase/functions/_shared/ai-model.ts';
 import * as prices from '../../supabase/functions/_shared/ai-prices.mjs';
@@ -153,7 +154,7 @@ test('GET ?action=status도 같은 요약을 ai_usage 칸에 싣고, 표가 없�
       if (data.missing === table) return Response.json({}, { status: 404 });
       return Response.json([]);
     };
-    const handler = createHandler({ env, fetcher, now: () => now });
+    const handler = createHandler({ env, fetcher, now: () => now, folderStore: fakeFolderStore() });
     const r = await handler(new Request('https://edge.test/drive-summary?action=status', { headers: { Authorization: 'Bearer owner-jwt' } }));
     assert.equal(r.status, 200);
     const body = await r.json();

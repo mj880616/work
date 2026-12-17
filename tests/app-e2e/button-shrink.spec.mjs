@@ -36,9 +36,9 @@ for(const width of [390,1280]){
   const errors=await boot(page,width);
   // NOTE-입력줄높이(S71-67): 빠른 입력 줄 [추가]는 입력칸과 같은 40px, 칸 안 [+]는 칸 안쪽 높이 38px.
   // QUICK-입력정리(2026-11-28): 홈·잊지 말기 손 입력칸은 지웠다 — [할 일] 화면 입력 줄을 본다.
-  await go(page,'tasks');await check(page.locator('#tasksView .home-quick [data-quick-save]'),40,'할 일 [추가]');
-  if(width<761)await check(page.locator('#tasksView .home-quick .home-quick-detail'),38,'할 일 [상세 설정으로 추가]');
-  await page.locator('#tasksView .home-quick-detail').click();await expect(page.locator('#eventModal')).toBeVisible();
+  await go(page,'tasks');await check(page.locator('#tasksView .home-quick [data-quick-save]'),32,'할 일 [추가]'); // CAMPOS: 칸 아래 글자 단추 32px
+  await check(page.locator('#tasksView .home-quick [data-quick-detail]'),32,'할 일 [상세 설정으로 추가]');
+  await page.locator('#tasksView [data-quick-detail]').click();await expect(page.locator('#eventModal')).toBeVisible();
   await modalSave(page,'#eventModal','#saveEventBtn','할 일 창 [저장]');
   await check(page.locator('#eventTaskProject'),32,'[프로젝트 선택 ▾]');
   await check(page.locator('#eventModal .gt-pick-btn'),32,'[파일 붙이기]');
@@ -98,7 +98,7 @@ for(const width of [390,1280]){
 
  test(`업무일지·HWP 버튼 ${width}`,async({page})=>{
   const errors=await boot(page,width);
-  await go(page,'home');await check(page.locator('#homeView [data-journal-save]'),36,'업무일지 [저장]');
+  await go(page,'home');await check(page.locator('#homeView [data-journal-save]'),32,'업무일지 [저장]'); // CAMPOS: 칸 아래 글자 단추 32px
   await go(page,'hwp');
   if(width<761){
    // HWP-화면가득: 폰은 위 얇은 줄의 [파일 ▾]·[저장 ▾]만 작은 버튼(32px)으로 보인다.

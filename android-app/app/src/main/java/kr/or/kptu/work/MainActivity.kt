@@ -133,6 +133,25 @@ class MainActivity : ComponentActivity() {
         PhoneMedia.forget()
         postPhotos(PhoneMedia.stateMessage(this))
     }
+    /**
+     * PHOTOPICK(0.5.53, 요청 #4379 ②): 웹이 'photos:pick'으로 연 사진 선택기. 고른 사진은 사진첩 번호로만 웹에 돌려준다(바이트 안 보냄).
+     * 고르는 중이면 그 요청(장수·동영상), 아니면 null.
+     */
+    private var pickWant: PhotoPickRules.Pick? = null
+    private val photoPick = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(PhotoPickRules.PICK_MAX)) { uris ->
+        val want = pickWant ?: return@registerForActivityResult
+        pickWant = null
+        if (uris.isNullOrEmpty()) {
+            postPhotos(PhotoPickRules.pickedMessage(true, cancel = true))
+            return@registerForActivityResult
+        }
+        val app = applicationContext
+        val list = uris.toList()
+        Thread {
+            val text = PhoneMedia.pickAnswer(app, list, want.max)
+            ui.post { if (alive) postPhotos(text) }
+        }.start()
+    }
     /** 폰 휴지통으로 보내기: 시스템 확인 창 결과. */
     private var trashCount = 0
     private val photoTrash = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -232,6 +251,7 @@ class MainActivity : ComponentActivity() {
     private val upListener: (String) -> Unit = { batch ->
         val message = WidgetGuard.get { BackUploadRules.jobMessage(BackUpload.store(applicationContext), batch) }
             ?: WidgetGuard.get { BackDownRules.jobMessage(BackUpload.downStore(applicationContext), batch) }
+            ?: WidgetGuard.get { BackPutRules.jobMessage(BackUpload.putStore(applicationContext), batch) }
         if (message != null) ui.post { if (alive) postUp(message) }
     }
 
@@ -416,6 +436,7 @@ class MainActivity : ComponentActivity() {
                 else if (data.startsWith("update:")) onUpdateMessage(data, reply)
                 else if (data.startsWith("words:")) onPhotoWordsMessage(data, reply)
                 else if (data.startsWith("face:")) onFaceProbeMessage(data, reply)
+                else if (data.startsWith(GestureRules.PREFIX)) onGestureMessage(data)
             }
         }
 
@@ -472,6 +493,7 @@ class MainActivity : ComponentActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                 super.onPageStarted(view, url, favicon)
+                if (view.systemGestureExclusionRects.isNotEmpty()) view.systemGestureExclusionRects = emptyList() // EDGRIP2: 앞 화면의 손잡이 자리를 남기지 않는다
                 // APP-다시열림: 웹2 화면을 통째로 다시 열기 시작함 → 까닭 한 줄(종류·시각만).
                 if (ShellRules.isInternalApp(url)) ReopenBook.log.started(System.currentTimeMillis(), ShellRules.isLoginPage(url))
                 // 새 화면을 열기 시작하면 앞 화면의 '로그인됨'·쓰기 창 다리는 더 쓰지 않는다.
@@ -833,6 +855,15 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
+     * EDGRIP2(요청 #4326): 노트 편집기 줄 손잡이 자리(화면 양쪽 끝)를 시스템 뒤로가기 제스처에서 뺀다(View.setSystemGestureExclusionRects, API 29).
+     * 웹2 화면이 'gesture:l,t,r,b;…'(CSS px)나 'gesture:clear'를 보낸다. 거르기·시스템 한도(가장자리마다 세로 합 200dp)는 GestureRules.
+     */
+    private fun onGestureMessage(data: String) {
+        val boxes = GestureRules.parse(data, resources.displayMetrics.density, webView.width, webView.height) ?: return
+        webView.systemGestureExclusionRects = boxes.map { android.graphics.Rect(it.left, it.top, it.right, it.bottom) }
+    }
+
+    /**
      * PHOTO-사람 ① 시험판: 내 프로필 '얼굴 묶기 시험' 줄(app/phone-face-probe-line.js)과 주고받는다. 허용 Origin 최상위 화면만 이 다리를 본다.
      * face:state → 상태 글, face:run → 시험 한 번(뒤 스레드, 진행·끝 글을 같은 다리로). 글에는 숫자 요약만 있다(사진·얼굴·숫자값 없음).
      */
@@ -1022,6 +1053,12 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        val pick = PhotoPickRules.message(data)
+        if (pick != null) {
+            photoReply = reply
+            startPick(pick)
+            return
+        }
         val m = PhoneMediaRules.message(data) ?: return
         photoReply = reply
         when (m) {
@@ -1058,6 +1095,30 @@ class MainActivity : ComponentActivity() {
                     postPhotos(PhoneMediaRules.trashedMessage(false, 0, "failed"))
                 }
             }
+        }
+    }
+
+    /** PHOTOPICK: 사진 선택기 열기. 접근 허용이 없으면 none(웹은 예전 파일 고르기 길로), 고르는 중이면 busy. */
+    private fun startPick(m: PhotoPickRules.Message) {
+        if (m !is PhotoPickRules.Message.Start) {
+            postPhotos(PhotoPickRules.pickedMessage(false, error = "bad"))
+            return
+        }
+        if (pickWant != null) {
+            postPhotos(PhotoPickRules.pickedMessage(false, error = "busy"))
+            return
+        }
+        if (PhoneMedia.access(this) == PhoneMediaRules.Access.NONE) {
+            postPhotos(PhotoPickRules.pickedMessage(false, error = "none"))
+            return
+        }
+        val type = if (m.pick.video) ActivityResultContracts.PickVisualMedia.ImageAndVideo else ActivityResultContracts.PickVisualMedia.ImageOnly
+        try {
+            pickWant = m.pick
+            photoPick.launch(androidx.activity.result.PickVisualMediaRequest.Builder().setMediaType(type).build())
+        } catch (_: Exception) {
+            pickWant = null
+            postPhotos(PhotoPickRules.pickedMessage(false, error = "failed"))
         }
     }
 
@@ -1412,7 +1473,7 @@ class MainActivity : ComponentActivity() {
                 // 3일 지난 묶음·받다 만 묶음을 치우고, 멈춰 있던 묶음은 다시 건다(위젯 로그인이 있을 때만).
                 WidgetGuard.run { store?.sweep(upIntake?.batch) }
                 if (on) WidgetGuard.run { BackUpload.resume(app) }
-                answer(BackUploadRules.stateMessage(on, store, down = WidgetGuard.get { BackUpload.downStore(app) }))
+                answer(BackUploadRules.stateMessage(on, store, down = WidgetGuard.get { BackUpload.downStore(app) }, put = WidgetGuard.get { BackUpload.putStore(app) }))
             }
             is BackUploadRules.Message.Start -> saveWorker.execute {
                 dropIntake()
@@ -1481,6 +1542,18 @@ class MainActivity : ComponentActivity() {
                 if (id != null) WidgetGuard.get { BackDownRules.jobMessage(BackUpload.downStore(app), id) }?.let(::answer)
             }
             is BackUploadRules.Message.DownSeen -> saveWorker.execute { WidgetGuard.run { BackUpload.downStore(app).seen(m.batch) } }
+            // APP-뒤에서올리기 ②(요청 #4226 ②): 이 폰 → 클라우드 올리기 묶음을 적고 같은 Worker에 맡긴다. 파일 접근 허용·위젯 로그인이 없으면 거절(웹이 지금 길로).
+            is BackUploadRules.Message.Put -> saveWorker.execute {
+                val on = BackUpload.signedIn(app)
+                val id = if (!on || !PhoneFiles.granted()) null else WidgetGuard.get {
+                    val store = BackUpload.putStore(app)
+                    store.sweep()
+                    store.create(m.job).also { BackUpload.start(app, it, BackPutRules.KIND) }
+                }
+                answer(BackUploadRules.ackMessage(id != null, "put", if (id != null) "" else if (!on) "off" else if (!PhoneFiles.granted()) "permission" else "failed", id))
+                if (id != null) WidgetGuard.get { BackPutRules.jobMessage(BackUpload.putStore(app), id) }?.let(::answer)
+            }
+            is BackUploadRules.Message.PutSeen -> saveWorker.execute { WidgetGuard.run { BackUpload.putStore(app).seen(m.batch) } }
         }
     }
 

@@ -1,7 +1,8 @@
 // 재발 방지 점검표 RC1-06(docs/design/regression-checklist.md, 요청 #4207): 메뉴 모양은 하나 — 모든 줄 메뉴에서
 // 구분선은 메뉴 맨 위·맨 아래에 오지 않고(한 줄짜리 메뉴엔 맨 위 구분선 없음), 두 줄 겹치지 않으며, 한 메뉴 안 구분선 모양(두께·색)이 같다.
 // RC12-05: 메뉴 항목 이름 끝에 ▾·▼·›·▸가 붙지 않는다.
-// ([삭제] 경고색 전수는 지금 main에서 여러 메뉴가 어겨 이슈 #4207 고침 줄에 올렸다 — 고친 PR이 이 파일에 더한다.) 기준: standard-interactions.md 19절 MN, design-decisions 'UI-메뉴창정리'.
+// RC1-06 [삭제] 경고색: 모든 줄 메뉴에서 지우기 항목([삭제]·[휴지통으로]·[영구 삭제] 등) 글자는 경고색(--kptu-danger)이다(이슈 #4207 고침 줄, 2026-12-16).
+// 기준: standard-interactions.md 19절 MN, design-decisions 'UI-메뉴창정리'.
 // 화면 표는 helpers/row-menu-screens.mjs SCREENS(가짜 서버만, menu-no-scroll.spec.mjs와 같은 열기).
 import { test, expect } from '@playwright/test';
 import { SCREENS, SCREEN_MENUS, MENUS } from './helpers/row-menu-screens.mjs';
@@ -21,14 +22,22 @@ const look = page => page.locator(MENUS).filter({ visible: true }).first().evalu
     return `${Math.round(el.getBoundingClientRect().height)}px ${s.backgroundColor}`;
   });
     const labels = leaves.filter(el => !isSep(el)).map(el => el.textContent.replace(/\s+/g, ' ').trim());
-  return { order, seps, labels };
+  // RC1-06: 경고색 = 메뉴 안에서 var(--kptu-danger)를 실제로 풀어 본 색(테마마다 값이 달라 글자로 비교하지 않음).
+  const probe = document.createElement('span');
+  probe.style.color = 'var(--kptu-danger)';
+  box.appendChild(probe);
+  const danger = getComputedStyle(probe).color;
+  probe.remove();
+  const removes = leaves.filter(el => !isSep(el) && /삭제|휴지통으로/.test(el.textContent) && !/취소|되살리/.test(el.textContent))
+    .map(el => ({ label: el.textContent.replace(/\s+/g, ' ').trim(), color: getComputedStyle(el).color }));
+  return { order, seps, labels, danger, removes };
 });
 
 for (const [name, open, opt] of [...SCREENS, ...SCREEN_MENUS]) {
   for (const [label, width, touch] of [['PC 1280', 1280, false], ['폰 412', 412, true]]) {
     test.describe(`${name} ${label}`, () => {
       test.use({ hasTouch: touch, isMobile: touch });
-      test('RC1-06·RC12-05 구분선이 맨 위·맨 아래에 없고 겹치지 않으며 모양이 같다, 항목 이름에 ▾·› 없음', async ({ page }) => {
+      test('RC1-06·RC12-05 구분선이 맨 위·맨 아래에 없고 겹치지 않으며 모양이 같다, [삭제]는 경고색, 항목 이름에 ▾·› 없음', async ({ page }) => {
         const screen = await open(page, width);
         const mouse = !touch && opt?.rowOnly;
         const target = page.locator(`${screen.root} ${mouse ? screen.row : screen.pick}`).filter({ visible: true }).first();
@@ -45,6 +54,8 @@ for (const [name, open, opt] of [...SCREENS, ...SCREEN_MENUS]) {
         expect(new Set(s.seps).size, `구분선 모양이 하나 ${JSON.stringify(s.seps)}`).toBeLessThanOrEqual(1);
         // RC12-05: 메뉴 안 단추 이름에 펼침 기호(▾·▼)나 옛 하위 창 표시(›·▸)가 붙어 보이지 않는다(하위 창 표시는 '…' 하나, MN4).
         for (const t of s.labels) expect(t, `메뉴 항목 '${t}'`).not.toMatch(/[▾▼›▸]/);
+        // RC1-06: 지우기 항목 글자는 경고색.
+        for (const r of s.removes) expect(r.color, `지우기 항목 '${r.label}' 글자색 = 경고색`).toBe(s.danger);
         expect(screen.errors).toEqual([]);
       });
     });

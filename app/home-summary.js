@@ -4,11 +4,14 @@
 //   옛 기준(업데이트 미분류 수·챙길 것 후보 수를 따로 세어 더하던 forgetCount)은 지웠다.
 // - QUICK-입력정리(2026-11-28 사용자 결정 '홈 막대 통째로 없앰'): 홈 아래 고정 막대와 [잊지 말기 n] 칩은 지웠다 — 이 파일은 화면에 아무것도 그리지 않는다.
 // - RADAR-AI없앰(2026-12-12 사용자 결정): 그날 처음 홈을 열 때 서버에 한 번 하던 잊지 말기 찾기(ai-assist todo_radar)는 없앴다 — 홈은 AI를 부르지 않는다.
+// - FORGETWORK(2026-12-14 사용자 결정, 요청 4411): 업무 쪽 잊지 말기 제안(챙길 것 후보·통화·텔레그램 소식)은 세지 않고, 소식 고르기(ai-assist journal_memorable)도
+//   부르지 않는다 — 홈은 AI를 부르지 않는다. 셈 재료 = 미분류 업데이트 + 가족 제안.
 // 기기 저장 없음. 가족 줄은 세기만 한다(내용을 이 화면에 그리지 않음).
 import {readForgetCount, readInboxParts} from './inbox-count.js';
 import {setHomeAsks} from './home-asks.js';
-import {readNewsForCount} from './forget-news-data.js';
 import {hasFamily, readNotes} from './family-notes-data.js';
+import {readUpcomingCount} from './forget-upcoming.js';
+import {readWaitingCount} from './forget-waiting.js'; // FORGETWORK ①-c: 기다리는 것(지난 것만)
 
 export function mountHomeSummary({root, rt = window.KPTURuntime}) {
   if (!root) return null;
@@ -23,14 +26,16 @@ export function mountHomeSummary({root, rt = window.KPTURuntime}) {
     if (!ws || !(await hasFamily(rt).catch(() => false))) return null;
     try { return await readNotes(rt, ws); } catch { return null; }
   }
-  // early: 들어올 때 미리 시작한 읽기(PERF-첫로딩 요청 합치기, S48-59). 빼야 할 할 일 제목은 할 일을 읽은 뒤에야 알므로 세기만 그 뒤에 한다.
+  // early: 들어올 때 미리 시작한 읽기(PERF-첫로딩 요청 합치기, S48-59).
   async function refresh(early = null) {
     const mine = ++run, owner = scope();
-    const titles = (window.KPTUGoogleTasks?.peekTasks?.()?.tasks || []).filter(t => t?.status !== 'completed').map(t => t.title);
-    const parts = early?.parts || readInboxParts(rt); // 세 읽기를 함께 시작한다(실패는 readForgetCount가 받는다)
+    const parts = early?.parts || readInboxParts(rt); // 가족 줄 읽기와 함께 시작한다(실패는 readForgetCount가 받는다)
     parts.catch(() => {});
-    const [family, news] = await Promise.all([familyRows(), readNewsForCount(rt).catch(() => null)]);
-    const count = await readForgetCount(rt, {taskTitles: titles, parts, family, news});
+    // FW111-4a: 다가오는 것 줄 수(일정·할 일 읽기는 잊지 말기 묶음과 같은 재료·같은 읽기 한 번, 못 읽으면 0). 가족 줄 읽기와 함께 시작한다.
+    const upcomingRead = readUpcomingCount(rt).catch(() => 0), waitingRead = readWaitingCount(rt).catch(() => 0);
+    const family = await familyRows();
+    const upcoming = await upcomingRead, waiting = await waitingRead;
+    const count = await readForgetCount(rt, {parts, family, upcoming, waiting});
     if (mine !== run || owner !== scope()) return;
     // HOME-잊지말기한줄: 셈이 실패해도 '받음(0)'으로 둔다 — 틀린 숫자 대신 줄 없음, 홈 할 일 칸이 숫자를 끝없이 기다리지 않게.
     paint(Number.isInteger(count) ? count : 0);
@@ -49,8 +54,8 @@ export function mountHomeSummary({root, rt = window.KPTURuntime}) {
   return {
     // 홈에 들어올 때마다: 숫자 다시 읽기.
     // 옛 홈처럼 들어올 때 Google 할 일 목록을 한 번 읽어 공용 사본(달력 하루 목록·정리함 '이미 할 일' 거르기·요약 숫자)이 최신이 되게 한다.
-    //   숫자는 그 뒤 한 번 센다('이미 할 일로 만든 것'을 빼려고). 할 일을 못 읽어도 센다.
-    //   PERF-첫로딩 요청 합치기(S48-59): 숫자 재료(정리함·챙길 것) 읽기는 할 일 읽기를 기다리지 않고 바로 시작한다 — 업무일지가 같은 때
+    //   숫자는 그 뒤 한 번 센다. 할 일을 못 읽어도 센다.
+    //   PERF-첫로딩 요청 합치기(S48-59): 숫자 재료(정리함) 읽기는 할 일 읽기를 기다리지 않고 바로 시작한다 — 업무일지가 같은 때
     //   정리함을 읽으므로 같은 주소 요청이 한 번만 나간다(runtime single flight). 세기는 전처럼 할 일 읽기 뒤.
     enter() {
       const parts = readInboxParts(rt);

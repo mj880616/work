@@ -7,17 +7,29 @@
 // - FORGET-업무노트(2026-11-28 사용자 결정): 같은 부품을 kind 'work'로 한 번 더 붙이면 '업무 · 기억할 것'(업무 노트, family-note-send.mjs LISTS.work).
 //   규칙·본 기록·[↻ 다른 줄]·줄 ⋯ [과거 기록으로]가 모두 같고, 칸 이름과 읽는 노트만 다르다.
 // - FORGET-업무메모입력(2026-12-12 사용자 결정 "잊지말기 창에 업무 기록으로 수기로 입력해서 보낼 입력창 하나 … 랜덤으로 3개씩 보여주는 건 유지"):
-//   업무 칸에만 한 줄 입력칸. Enter = 업무 노트 맨 아래 '☐ 메모' 한 줄(family-note-send.js addLineHere — [업무 노트에]와 같은 길, 서버 저장,
+//   업무 칸에만 한 줄 입력칸. Enter = 업무 노트 맨 위 '☐ 메모' 한 줄(family-note-send.js addLineHere — [업무 노트에]와 같은 길, 서버 저장,
 //   업무 노트가 아직 없으면 처음 한 번 폴더를 골라 만든다). 빈 글은 막고, 더한 뒤 입력칸을 비우고 초점은 그대로, 실패하면 글을 남기고 상태 줄에 알린다.
 //   업무 칸은 처음부터 늘 머리 줄 + 입력칸을 그리고(열 때 최종 모양, basket.js가 정적으로 붙임), 줄은 읽은 뒤 칸 안에 채운다.
-//   노트를 못 읽은 채로는 쓰지 않는다(있는 업무 노트를 모른 채 새로 만들지 않게). 가족 칸은 위 규칙 그대로 — 입력칸 없음.
+//   노트를 못 읽은 채로는 쓰지 않는다(있는 업무 노트를 모른 채 새로 만들지 않게).
+// - FORGET-가족메모입력(2026-12-13 사용자 결정 "가족에도 위에처럼 입력창 하나 추가"): 가족 칸에도 같은 한 줄 입력칸.
+//   Enter = 가족 '잊지 말기' 노트 맨 위 '☐ 메모' 한 줄([가족 노트에]와 같은 길). 가족 칸은 가족 노트가 있을 때만 그리므로(없으면 칸 없음) 입력칸도 그때만 보인다.
 //   입력칸은 처음 한 번 만들고 다시 그리기(paintNow)는 그 위 칸만 바꾼다(입력 글·초점·폰 자판을 빼앗지 않음).
 import {esc} from './notice-box.mjs';
 import {seoulDateKey} from './meeting-time.js';
 import {readRemind, remindLines, pickToday, pickOther} from './family-remind-model.mjs';
 import {openRemindMenu, remindMenuFollower} from './family-remind-menu.js';
 import {keepMenus} from './anchored-menu.js';
-import {listSpec, listLine, REMIND_CHANGED} from './family-note-send.mjs';
+import {listSpec, listLine, listDocOf, REMIND_CHANGED} from './family-note-send.mjs';
+
+// 기준 노트: 가장 최근에 고친 '잊지 말기' 노트 하나(홈 [노트 열기 ›]·openListNote와 같은 노트, kind 'work'면 업무 노트). 줄과 본 기록(metadata.remind)을 함께 읽는다.
+// STAB113c: 칸을 그리는 이 부품이 직접 읽는다 — 예전에는 family-note-send.js(노트 폴더·나무 등 사슬)를 import()한 뒤 읽어, 그 사슬을 받는 동안
+// 칸이 비어 있다가 목록이 그려진 뒤에 줄이 채워져 목록이 밀렸다. 더하기·옮기기(쓰기)는 그대로 family-note-send.js.
+export async function readRemindNote(rt, kind = 'family') {
+  const ws = rt.context?.read?.()?.workspace?.id || '';
+  if (!ws) return null;
+  const rows = await rt.api(`/rest/v1/app_notes?workspace_id=eq.${encodeURIComponent(ws)}&kind=eq.note&metadata->>${listSpec(kind).listKey}=eq.true&select=id,title,doc,raw_text,updated_at,ai_export_allowed,metadata&order=updated_at.desc&limit=1`, {singleFlight: false});
+  return Array.isArray(rows) && rows[0]?.id ? rows[0] : null;
+}
 
 export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, kind = 'family'} = {}) {
   if (!host) return null;
@@ -30,14 +42,14 @@ export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, 
   main.className = 'fam-remind-main';
   host.replaceChildren(main);
   let input = null;
-  if (work) {
+  {
     const form = doc.createElement('form');
     form.className = 'fam-remind-add';
     form.dataset.famAdd = '';
     form.noValidate = true;
     input = doc.createElement('input');
     Object.assign(input, {type: 'text', className: 'fam-remind-input', placeholder: '메모 한 줄 쓰고 Enter', autocomplete: 'off', enterKeyHint: 'send'});
-    input.setAttribute('aria-label', '업무 메모 더하기');
+    input.setAttribute('aria-label', `${work ? '업무' : '가족'} 메모 더하기`);
     input.dataset.famInput = '';
     form.append(input);
     form.addEventListener('submit', event => { event.preventDefault(); void add(); });
@@ -50,8 +62,8 @@ export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, 
   function paintNow() {
     const lines = !!note && picks.length > 0;
     // 업무 칸은 처음부터 늘 머리 줄 + 입력칸(열 때 최종 모양 — 노트를 읽은 뒤 칸이 새로 끼어들어 아래 목록·열린 메뉴를 밀지 않게).
-    // 줄은 읽은 뒤에 칸 안에 채운다. 가족 칸은 전처럼 줄이 있을 때만.
-    if (!lines && !work) { host.hidden = true; main.innerHTML = ''; return; }
+    // 줄은 읽은 뒤에 칸 안에 채운다. 가족 칸은 가족 노트가 있을 때만(줄이 없어도 노트가 있으면 머리 줄 + 입력칸).
+    if (!note && !work) { host.hidden = true; main.innerHTML = ''; return; }
     host.hidden = false;
     // 공용 상자(notice-box: .nbx 머리 줄·줄·⋯·상태 줄) 그대로. 이 칸 CSS는 자리만 정한다(basket.css).
     const other = total > picks.length ? '<button type="button" class="row-act" data-fam-other>↻ 다른 줄</button>' : '';
@@ -72,7 +84,7 @@ export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, 
     const mine = ++run, owner = ws();
     if (!owner) { note = null; picks = []; loaded = false; paint(); return; }
     let row = null, ok = true;
-    try { const {readRemindNote} = await import('./family-note-send.js'); row = await readRemindNote(rt, spec.kind); } catch { row = null; ok = false; }
+    try { row = await readRemindNote(rt, spec.kind); } catch { row = null; ok = false; }
     if (mine !== run || owner !== ws()) return;
     // 다시 읽기를 못 했으면 이미 읽은 노트를 그대로 둔다(입력칸이 사라지거나 줄이 지워지지 않게).
     if (!ok && loaded) return;
@@ -82,17 +94,17 @@ export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, 
     if (got.next) await save({...got.next});
   }
   function compute() {
-    const got = pickToday(note ? remindLines(note.doc) : [], readRemind(note?.metadata), seoulDateKey());
+    const got = pickToday(note ? remindLines(listDocOf(note)) : [], readRemind(note?.metadata), seoulDateKey());
     picks = got.picks; total = got.total;
     return got;
   }
   async function other() {
     if (!note) return;
-    const got = pickOther(remindLines(note.doc), readRemind(note.metadata), seoulDateKey());
+    const got = pickOther(remindLines(listDocOf(note)), readRemind(note.metadata), seoulDateKey());
     picks = got.picks; total = got.total; status = ''; paint();
     await save(got.next);
   }
-  // FORGET-업무메모입력: 입력칸의 글을 업무 노트 맨 아래 한 줄로. 같은 글을 두 번 보내지 않게 보내는 동안은 다시 받지 않는다.
+  // FORGET-업무메모입력: 입력칸의 글을 업무 노트 맨 위 한 줄로. 같은 글을 두 번 보내지 않게 보내는 동안은 다시 받지 않는다.
   async function add() {
     if (!input || adding) return;
     const text = input.value.trim();
@@ -102,10 +114,10 @@ export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, 
     // 업무 노트를 아직 못 읽었으면 먼저 읽는다(있는 업무 노트를 모른 채 새로 만들지 않게). 그래도 못 읽으면 쓰지 않고 알린다.
     if (!loaded) await refresh();
     if (!loaded) failed = true;
-    else try { const {addLineHere} = await import('./family-note-send.js'); sent = await addLineHere(rt, {kind: 'work', line: listLine(text), anchor: input}); }
+    else try { const {addLineHere} = await import('./family-note-send.js'); sent = await addLineHere(rt, {kind: spec.kind, line: listLine(text), anchor: input}); }
     catch { failed = true; }
     adding = false; input.removeAttribute('aria-busy');
-    if (failed) { status = '업무 노트에 넣지 못했어요. 다시 해 주세요.'; paint(); }
+    if (failed) { status = `${work ? '업무' : '가족'} 노트에 넣지 못했어요. 다시 해 주세요.`; paint(); }
     else if (sent) {
       if (input.value.trim() === text) input.value = '';
       if (status) { status = ''; paint(); }

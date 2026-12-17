@@ -7,14 +7,16 @@ import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const cid=n=>`c0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
-const cand=n=>({id:cid(n),kind:'request',summary:`가짜 요청 ${n}`,due:null,source_kind:'basket',source_id:cid(90+n),source_day:'2026-10-06',evidence:'근거',project_id:null,organization_id:null,status:'open',task_id:null,task_due:null,created_at:`2026-10-06T00:0${n}:00Z`,decided_at:null});
+// FORGETWORK(2026-12-14 사용자 결정, 요청 4411): 숫자 재료는 미분류 업데이트(+ 가족 제안) — 후보 줄은 세지 않는다.
+const note=n=>({id:cid(n),workspace_id:'w',kind:'basket',title:null,raw_text:`지어낸 업데이트 ${n}`,occurred_at:`2026-10-06T00:0${n}:00Z`,created_at:'2026-10-06T00:00:00Z',updated_at:'2026-10-06T00:00:00Z',archived_at:null,ai_export_allowed:true,metadata:{},attachments:[]});
 
 for(const width of [412,1280])test(`${width}px: 같은 사람의 로그인 이어 가기 뒤에도 잊지 말기 숫자가 남는다`,async({page})=>{
   await page.setViewportSize({width,height:900});
-  const cands=[1,2,3,4,5].map(cand);
+  const notes=[1,2,3,4,5].map(note);
   await openHome(page,{beforeLoad:async()=>{
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/rpc/app_my_features',r=>r.fulfill({json:[]}));
-    await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_todo_candidates',r=>{const st=new URL(r.request().url()).searchParams.get('status');return r.fulfill({json:st==='eq.open'?cands:[]});});
+    await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_notes',r=>{const q=new URL(r.request().url()).searchParams;if(q.get('metadata'))return r.fulfill({json:[]});return r.fulfill({json:notes.filter(n=>!q.get('kind')||'eq.'+n.kind===q.get('kind'))});});
+    await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_record_links',r=>r.fulfill({json:[]}));
   }});
   await expect(page.locator('#appView')).toHaveAttribute('data-home-asks','5');
   // 같은 사람의 토큰을 새로 받은 것처럼: 같은 세션 값을 다시 써서(runtime-client.js write) 실제 알림을 낸다.

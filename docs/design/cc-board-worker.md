@@ -6,7 +6,7 @@
 
 - 열 때 Worker(`cloudflare/cc-board.mjs`, `bokdoong-router.mjs`가 부름)가 GitHub 공개 REST를 읽어 그린다: 열린 이슈·PR(`issues?state=open`, 요청 라벨 이슈와 PR이 함께 옴), 최근 이틀 닫힌 것(`issues?state=closed&since=…`, merge 시각), 현황판 이슈 #3460 본문. 한 번에 GitHub 요청 3~5개.
 - Cache API로 **5분** 같은 자료를 쓴다(새 자료 칸). 같은 자료를 하루 보관 칸에도 둬, GitHub가 실패하면 옛 자료로 그리고 맨 위에 '새 자료를 불러오지 못했어요 — 시각 자료예요' 한 줄. 옛 자료도 없으면 '불러오지 못했어요' 한 줄(503).
-- **개발 기록** 탭은 Pages 배포(`pages-deploy.yml`, main에 merge될 때마다)가 `scripts/cc-board-history.mjs`로 만든 배포물 `cc-board/history.json`(`https://mj880616.github.io/work/cc-board/history.json`)을 Worker가 1시간 캐시해 `/cc-board/history.json`으로 내준다. 만들 때 지금 배포된 판을 앞 판으로 읽어 최근에 바뀐 PR만 더하므로 GitHub 요청은 몇 개뿐이고, 앞 판이 없으면 처음부터 모두 읽는다(요청 40여 개). 실패하면 그 배포만 파일 없이 나간다. 저장소에는 쓰지 않는다. 탭을 처음 열 때만 불러온다.
+- **개발 기록** 탭은 Pages 배포(`pages-deploy.yml`, main에 merge될 때마다)가 `scripts/cc-board-history.mjs`로 만든 배포물 `cc-board/history.json`(`https://workonplus.github.io/work/cc-board/history.json`)을 Worker가 1시간 캐시해 `/cc-board/history.json`으로 내준다. 만들 때 지금 배포된 판을 앞 판으로 읽어 최근에 바뀐 PR만 더하므로 GitHub 요청은 몇 개뿐이고, 앞 판이 없으면 처음부터 모두 읽는다(요청 40여 개). 실패하면 그 배포만 파일 없이 나간다. 저장소에는 쓰지 않는다. 탭을 처음 열 때만 불러온다.
 - 쓰기 동작 없음(GET·HEAD만). 응답마다 `X-Robots-Tag: noindex, nofollow, noarchive`, `<meta name="robots">`, CSP(`default-src 'none'`, 스크립트·스타일은 해시 하나씩, `connect-src 'self'`), `Referrer-Policy: no-referrer`, `nosniff`, `X-Frame-Options: DENY`.
 - 토큰은 선택이다. Worker 비밀값 `GITHUB_READ_TOKEN`(이 저장소 읽기 전용 fine-grained)이 있으면 붙이고, 없으면 익명으로 부른다. 저장소·로그에는 두지 않는다.
 
@@ -30,7 +30,7 @@
 
 ## 현황판 이슈 #3460 본문 구조 (손으로 적는 칸)
 
-Worker는 #3460 본문에서 아래 **표시 사이만** 읽는다. 표시 밖 글(옛 기록 등)은 화면에 나오지 않는다. 어느 계정 CC든 `gh api -X PATCH repos/mj880616/work/issues/3460 -F body=@본문.md`로 고친다. 공개 저장소이므로 실제 이름·단체·업무 내용은 쓰지 않는다.
+Worker는 #3460 본문에서 아래 **표시 사이만** 읽는다. 표시 밖 글(옛 기록 등)은 화면에 나오지 않는다. 어느 계정 CC든 `gh api -X PATCH repos/workonplus/work/issues/3460 -F body=@본문.md`로 고친다. 공개 저장소이므로 실제 이름·단체·업무 내용은 쓰지 않는다.
 
 ```markdown
 <!-- board:note -->

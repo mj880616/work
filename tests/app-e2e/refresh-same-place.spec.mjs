@@ -132,7 +132,7 @@ for (const width of [390, 1280]) test.describe(`새로고침 뒤 같은 화면 $
     await press(page, menuButton(page, 'f:fa'), width); await press(page, folderMenuItem(page, '이 폴더로 들어가기'), width);
     const path = page.locator('#libraryPath');
     // S69-28 LIB-한칸탐색기: 폰 '그 폴더만'도 위치 줄 끝에 지금 폴더 이름(머리 줄 대신 한 번) — 넓은 화면과 같은 글자.
-    const here = '‹업무 자료›가상 A';
+    const here = width >= 761 ? '‹업무 자료' : '‹업무 자료›가상 A'; // 넓은 탐색기는 지금 폴더를 왼쪽 나무 강조가 알린다(UI-중복제목)
     await expect(path).toHaveText(here); await expect(page).toHaveURL(/[?&]folder=fa(?:&|$)/);
     await reload(page);
     await expect(path).toHaveText(here);

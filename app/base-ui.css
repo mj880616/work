@@ -343,6 +343,10 @@ button.back-text:focus-visible{outline:2px solid var(--kptu-info);outline-offset
    바탕은 옅은 강조색(--kptu-primary-soft, 불투명 — 위에 붙어도 뒤 글이 비치지 않고 흰 띠도 아님). 모든 색은 테마 변수. 막대의 자리(위 붙기 sticky 등)는 화면 CSS가 맡는다. */
 .kptu-selbar{position:relative;display:flex;flex-wrap:nowrap;align-items:center;gap:2px;box-sizing:border-box;min-width:0;height:var(--kptu-selbar-h,36px);min-height:0;margin:0 0 2px;padding:0 4px 0 2px;overflow:hidden;border:0;border-bottom:var(--ds-line-width,1px) solid var(--kptu-border);border-radius:0;background:var(--kptu-primary-soft);color:var(--kptu-ink);font-size:var(--ds-compact-text,13px);line-height:1.2}
 .kptu-selbar[hidden]{display:none}
+/* SELBAR112(2026-12-15 사용자 "꾹 눌러 선택 됐을 때 저 맨 위 메뉴가 틀고정되어야할듯"): 고르기 상태인 동안 막대는 화면 위에 붙어 목록을 끝까지 내려도 보이고 눌린다.
+   붙는 자리는 공용 값 --kptu-stick-top(PC = 맨 위 줄 아래, 폰 = 0; desktop-ui.css) — 앱 머리 줄 밑. 막대는 목록 흐름 안에 있어(position:sticky) 첫 줄을 가리지 않고, 하단바와는 위·아래로 갈려 겹치지 않는다.
+   화면마다 따로 쓰지 않는다(예외: 파일 두 칸 화면은 맨 위 줄 높이만큼 더 아래 = files.css, 아래쪽 휴지통 창 막대 .tr-bar). 막대의 바로 윗 상자가 막대 하나만 품으면 붙을 곳이 없으니 그 상자는 display:contents(자료실 .lu-select-row). */
+:where(#appView) .kptu-selbar:not([hidden],.tr-bar){position:sticky;top:var(--kptu-stick-top,0px);z-index:3}
 .kptu-selbar .kptu-sb-count{flex:0 1 auto;min-width:0;margin:0 auto 0 2px;padding:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--kptu-primary-text);font-size:var(--ds-compact-text,13px);font-weight:600}
 .kptu-selbar.kptu-sb-measure .kptu-sb-count{flex-shrink:0;max-width:55%}
 /* S70-64b(명진 11/26 07:46 "그만은 필요없어"): 고르기 막대는 [✕]·'n개 선택됨' 글자 없이 단추만(전체 선택 맨 왼쪽 … 삭제 맨 끝).
@@ -451,6 +455,9 @@ html .img-slot[data-img-preview="shown"]:not([data-img-state="shown"]){backgroun
 @keyframes wait-run{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
 .wait-row{display:block;height:var(--wait-h,20px);border-radius:4px;background:color-mix(in srgb,var(--kptu-border) 55%,transparent)}
 .wait-row:nth-child(3n+3){width:72%}
+/* 요청 4513번: 회색 빈 줄 위로 옅은 빛이 지나가 '불러오는 중'으로 읽히게(빈 줄 자체가 움직임 — 칸 안 막대는 여전히 없음). 0.4초 늦은 표시는 .wait 그대로. */
+.wait-row{background-image:linear-gradient(90deg,transparent 0,color-mix(in srgb,var(--kptu-surface) 70%,transparent) 50%,transparent 100%);background-size:50% 100%;background-repeat:no-repeat;background-position:-100% 0;animation:wait-shine 1.4s ease-in-out infinite}
+@keyframes wait-shine{to{background-position:200% 0}}
 .wait.wait-inline{display:inline;padding:0;color:var(--kptu-muted)}
 .wait.wait-inline::after{content:"…"}
 .wait.wait-only-bar{padding:0;gap:0;display:block;height:0}
@@ -460,13 +467,17 @@ html .img-slot[data-img-preview="shown"]:not([data-img-state="shown"]){backgroun
 .wait-fail .wait-retry:focus-visible{outline:2px solid var(--kptu-info);outline-offset:1px}
 .wait-empty{margin:4px 0;font-size:var(--kptu-text-meta,12px);color:var(--kptu-muted)}
 .wait-empty[hidden]{display:none}
+.wait-empty .wait-hint{color:inherit}
+/* 없음 + 작은 단추 한 줄(emptyActionHtml): 글자와 단추가 한 줄에, 좁으면 단추가 아래로. */
+.wait-empty-act{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wait-empty-act[hidden]{display:none}
 /* S62-16 연결 안내 공용 부품(connect-note.mjs): 안내 한 줄 → 그 아래 줄 왼쪽에 버튼 하나. 폭과 상관없이 늘 두 줄(HOME-연결안내한줄아래와 같은 모양). */
 .connect-note{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin:4px 0}
 .connect-note-line{margin:0;font-size:var(--kptu-text-meta,12px);color:var(--kptu-muted)}
 .connect-note-why{margin-left:4px;font-size:11px;color:var(--kptu-muted)}
 .connect-note-btns{display:flex;flex-wrap:wrap;gap:6px}
 .connect-note .connect-note-btn{width:auto;min-width:0;min-height:28px;padding:0 10px;font-size:var(--kptu-text-meta,12px);white-space:nowrap}
-@media (prefers-reduced-motion:reduce){.top-wait-run{animation:none;width:100%;opacity:.25}}
+@media (prefers-reduced-motion:reduce){.top-wait-run{animation:none;width:100%;opacity:.25}.wait-row{animation:none;background-image:none}}
 /* UI-창잘림·끌어옮기기: 넓은 화면(761px~)에서 버튼 옆에 뜬 작은 창(data-anchor-side, anchored-popup.js)은 제목 줄을 잡고 끌어 옮긴다.
    제목 왼쪽 작은 손잡이(∷)와 손 모양 커서. 폰 아래 창에는 data-anchor-side가 없어 보이지 않는다. 제목 없는 ⋯ 메뉴 판은 손잡이 없음. */
 @media (min-width:761px){
@@ -474,12 +485,22 @@ html .img-slot[data-img-preview="shown"]:not([data-img-state="shown"]){backgroun
   [data-anchor-side].anchored-dragging .anchored-drag-title{cursor:grabbing}
   [data-anchor-side] .anchored-drag-title>:first-child::before{content:"∷";display:inline-block;margin-right:6px;font-weight:400;font-size:12px;line-height:1;color:var(--kptu-faint,var(--kptu-muted));vertical-align:1px}
 }
+/* FIXD-4585: 공용 ⋯·우클릭 메뉴 상자 .basket-link-menu(createAnchoredMenu — 조직 관리·조직 기록·교섭 건·홈 습관 날짜 칸 등). 전에는 workplace-detail.css에만 있어
+   그 CSS를 부르지 않은 화면(홈)에서 열면 브라우저 기본 팝오버 모양(검은 테두리·가운데 자리)으로 떴다. 앱 전체가 부르는 이 파일 한 곳에 둔다. */
+.basket-link-menu{position:fixed;inset:auto;margin:0;box-sizing:border-box;padding:4px;border:1px solid var(--kptu-border);border-radius:var(--kptu-radius-md);background:var(--kptu-surface);color:var(--kptu-ink);box-shadow:var(--kptu-shadow-float);z-index:1600;overflow:auto}
+.basket-link-menu[hidden]{display:none}
+.basket-link-menu :is(button,button.row-act){display:block;width:100%;height:var(--kptu-touch-target,44px);min-height:var(--kptu-touch-target,44px);padding:0 12px;text-align:left;border:0;border-radius:var(--kptu-radius-md);background:transparent;color:var(--kptu-ink);font-size:var(--kptu-text-meta);font-weight:400;cursor:pointer}/* BIZ-버튼줄정리 4번: 메뉴 항목은 다른 화면 메뉴와 같은 보통 굵기 글자 줄 */
+.basket-link-menu button.row-act::after{content:none}/* 줄 높이가 곧 누르는 범위(공용 ③ row-act의 넓힌 ::after가 옆 줄을 덮지 않게) */
+.basket-link-menu button:hover{background:var(--kptu-surface-subtle)}
+.basket-link-menu button:focus-visible{outline:2px solid var(--kptu-primary);outline-offset:2px}
 /* UI-메뉴잘림(2026-10-30): ⋯·우클릭 메뉴와 버튼 옆 작은 창은 항목을 끝까지 다 보인다. 창보다 정말 길 때만 안쪽 스크롤이 생기고, 그때 아래 끝을 흐리게 해
    '더 있음'을 보인다(anchored-popup.js markScrollMore가 data-scroll-below를 단다. 끝까지 내리면 사라짐). 지우기 같은 위험 항목은 메뉴 맨 끝에 두고 위에 가는 선으로 나눈다. */
 /* STD-C12(2026-12-04): 창보다 정말 긴 작은 메뉴만 줄 높이를 기준값 안에서 줄인다(anchored-popup.js placeMenuBox가 data-dense를 단다). */
 [role="group"][data-dense]>button{min-height:var(--ds-field-height,28px)}
 [data-scroll-below]{-webkit-mask-image:linear-gradient(to bottom,currentColor calc(100% - 28px),transparent);mask-image:linear-gradient(to bottom,currentColor calc(100% - 28px),transparent)}
 [role="group"]>button:is(.basket-menu-danger,.feed-menu-danger,.gt-menu-danger,.lu-menu-danger,.rb-menu-danger,.diary-menu-danger,.ql-menu-danger,.task-inline-danger,.ps3-record-danger,.od-link-danger,.basket-link-danger):last-child:not(:first-child){box-shadow:inset 0 var(--ds-line-width,1px) 0 var(--ds-line,var(--kptu-border))}
+/* RC1-06(요청 #4207): 지우기 항목([삭제]·[휴지통으로])은 모든 줄 메뉴에서 경고색. 위 클래스들이 가는 선만 받고 글자색이 없어 일반 잉크로 보였다. */
+[role="group"]>button:is(.basket-menu-danger,.feed-menu-danger,.gt-menu-danger,.lu-menu-danger,.rb-menu-danger,.diary-menu-danger,.ql-menu-danger,.task-inline-danger,.ps3-record-danger,.od-link-danger,.basket-link-danger){color:var(--kptu-danger)}
 /* APP-공유노트할일: 폰 공유 '웹2 노트'·'웹2 할 일' 작은 창(share-target.js). 한 줄 업데이트 창과 같은 모양(위쪽에 뜸, 하단바에 안 가림), 기한은 낮은 칩 한 줄. */
 .share-target-dialog{width:min(520px,calc(100vw - 16px));padding:0;border:1px solid var(--kptu-border);border-radius:var(--kptu-radius-md);background:var(--kptu-surface-subtle);color:var(--kptu-ink)}
 .share-target-dialog::backdrop{background:color-mix(in srgb,var(--kptu-ink) 46%,transparent)}
@@ -542,7 +563,10 @@ mark.hl-mark:focus-visible{outline:2px solid currentColor;outline-offset:1px}
 mark.hl-mark.hl-pen{background:var(--hl-c)}
 /* V89-HL2 결정 G: 고른 글에 단 메모는 그 문단 아래 한 줄(길면 …, 누르면 펼침). 글자는 data-memo를 ::before로만 그려 글 칸 글자(밑줄 자리 계산)에 섞이지 않는다. */
 .hl-memo-line{display:block;margin:2px 0 6px 10px;-webkit-tap-highlight-color:transparent;padding-left:8px;border-left:2px solid var(--hl-line,var(--kptu-hl-yellow));color:var(--kptu-muted);font-size:var(--ds-text-meta,12px);line-height:1.5;text-indent:0;cursor:pointer;-webkit-user-select:none;user-select:none}
-.hl-memo-line::before{content:attr(data-memo);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hl-memo-line::before{content:attr(data-memo-head);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 요청 #4324: 누르면 그 자리에서 전체 펼침(줄 안 shadow 칸에 서식대로), 다시 누르면 접힘. 펼친 글은 골라 복사할 수 있다. */
+.hl-memo-line.is-open{-webkit-user-select:text;user-select:text}
+.hl-memo-line.is-open::before{display:none}
 .hl-memo-line:focus-visible{outline:2px solid var(--kptu-link);outline-offset:1px}
 .hl-dots,.hl-menu-dots{display:inline-flex;flex-wrap:nowrap;align-items:center}
 .hl-menu-dots{padding:2px 6px}
@@ -600,8 +624,8 @@ textarea[data-autogrow][data-enter-field]{line-height:1.4}
 /* S73-06(명진 11/27 정정): 막대는 창 오른쪽 끝에 붙인 채, 평소엔 가늘고 톤다운 · 마우스를 막대 위에 올리면 굵어지고 진해진다.
    막대 칸(--ds-scrollbar-size)은 늘 같아 글이 흔들리지 않는다. 손잡이 칸 전체가 잡히는 범위이고, 보이는 굵기만 투명 테두리(안쪽 쪽만, 끝쪽 틈 없음)로 바꾼다. */
 :where(html, body, *)::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--kptu-muted) 28%,transparent);background-clip:padding-box;border:0 solid transparent;border-radius:var(--ds-scrollbar-radius,999px)}
-:where(html, body, *)::-webkit-scrollbar-thumb:vertical{border-left-width:var(--ds-scrollbar-inset-rest,0px)}
-:where(html, body, *)::-webkit-scrollbar-thumb:horizontal{border-top-width:var(--ds-scrollbar-inset-rest,0px)}
+:where(html, body, *)::-webkit-scrollbar-thumb:vertical{border-left-width:var(--ds-scrollbar-inset-rest,0px);min-height:var(--ds-scrollbar-thumb-min,0px)}
+:where(html, body, *)::-webkit-scrollbar-thumb:horizontal{border-top-width:var(--ds-scrollbar-inset-rest,0px);min-width:var(--ds-scrollbar-thumb-min,0px)}
 :where(*):hover::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--kptu-muted) 40%,transparent);background-clip:padding-box}
 :where(html, body, *)::-webkit-scrollbar-thumb:hover,:where(html, body, *)::-webkit-scrollbar-thumb:active{background:color-mix(in srgb,var(--kptu-muted) 72%,transparent);background-clip:padding-box}
 :where(html, body, *)::-webkit-scrollbar-thumb:vertical:hover,:where(html, body, *)::-webkit-scrollbar-thumb:vertical:active{border-left-width:var(--ds-scrollbar-inset-hover,0px)}

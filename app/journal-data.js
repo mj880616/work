@@ -35,6 +35,7 @@ import {reportKindOf, reportKindLabel, DEFAULT_KIND} from './report-kinds.mjs';
 import {callAiAssist} from './basket-ai-summary.js';
 import {word} from './brand/brand.mjs';
 import {dayLines, applyDayLines} from './day-lines-model.mjs';
+import {eventsPath, CALENDAR_STATUS_PATH, tasksPath, HOME_TASK_DAYS} from './home-first-reads.mjs';
 
 export const WORK_LINE_MAX = 300;
 export const WORK_LINES_PER_DAY = 50;
@@ -111,6 +112,7 @@ export const restoreLine = (index, text) => lines => { const next = [...lines]; 
 // for a text written in the new editor, its other paragraphs as they are). A new day that another device wrote meanwhile (409), or a known row
 // that changed (no row back from the guarded write), is read again and the same change is applied once more on its current lines.
 // A new day's row is AI material like any record (2026-12-12 사용자 결정, migration 20261213010000 — before it the database refuses it).
+const tooLong = () => Object.assign(new Error(`하루 기록 글은 ${DAY_TEXT_MAX.toLocaleString('ko-KR')}자까지 쓸 수 있어요.`), {code:'too_long'});
 export async function changeWorkDay({day, row = null, change}, rt = window.KPTURuntime) {
   checkDay(day);
   let current = row;
@@ -118,13 +120,15 @@ export async function changeWorkDay({day, row = null, change}, rt = window.KPTUR
     const before = workLines(current), next = change(before);
     try {
       if (!current) {
-        if (!next.length) return {row:null};
-        const raw_text = next.map(validateWorkLine).join('\n');
+        // 줄 하나 300자는 홈 입력칸 규칙(addLine·editLine·restoreLine이 본다). 여기서는 하루 기록 글 전체 상한만 — 말로 남기기 긴 줄도 같은 길.
+        const raw_text = next.map(line => String(line ?? '').trim()).filter(Boolean).join('\n');
+        if (!raw_text) return {row:null};
+        if ([...raw_text].length > DAY_TEXT_MAX) throw tooLong();
         return {row:one(await rt.api('/rest/v1/app_notes', {method:'POST', prefer:'return=representation', body:{workspace_id:workspace(rt), kind:'diary', journal_day:day, raw_text, ai_export_allowed:true}}))};
       }
       const out = applyDayLines(current, before, next);
       if (!out.changed) return {row:current};
-      if ([...out.raw_text].length > DAY_TEXT_MAX) throw Object.assign(new Error(`하루 기록 글은 ${DAY_TEXT_MAX.toLocaleString('ko-KR')}자까지 쓸 수 있어요.`), {code:'too_long'});
+      if ([...out.raw_text].length > DAY_TEXT_MAX) throw tooLong();
       const path = `${base(rt)}&id=eq.${encode(current.id)}&updated_at=eq.${encode(current.updated_at)}`;
       const keep = Array.isArray(current.attachments) && current.attachments.length;
       const body = {raw_text:out.raw_text, updated_at:new Date().toISOString()};
@@ -174,7 +178,8 @@ export async function readWeekCalls(start, rt = window.KPTURuntime) {
 // Google Calendar events from the first day (Korea time) up to, not including, the end day — the same google-calendar read
 // as the calendar screen (owner's selected calendars). One read per range.
 async function readEventsBetween(first, end, rt) {
-  const data = await rt.api(`/functions/v1/google-calendar?action=events&timeMin=${encode(dayStartIso(checkDay(first)))}&timeMax=${encode(dayStartIso(checkDay(end)))}`);
+  // SPEED117: 주소는 home-first-reads.mjs 한 곳(앱 시작이 미리 보낸 읽기와 같은 주소여야 받아 쓴다).
+  const data = await rt.api(eventsPath(checkDay(first), checkDay(end)));
   const events = Array.isArray(data?.events) ? data.events : null;
   if (!events || data?.connected === false || data?.needs_reconnect || data?.authorized === false || (data?.warning && !events.length)) throw new Error('calendar');
   return events;
@@ -192,7 +197,7 @@ export const scheduleDays = start => Array.from({length:SCHEDULE_WEEKS * 7}, (_,
 // calendarName, and the list keeps every calendar name (calendarNames) so the screen can tell "no such calendar" from "no event".
 // The list is read with the events; when it cannot be read the whole read fails, so another calendar never slips in.
 const readCalendarStatus = async rt => {
-  const data = await rt.api('/functions/v1/google-calendar?action=status');
+  const data = await rt.api(CALENDAR_STATUS_PATH);
   if (!Array.isArray(data?.calendars) || data?.connected === false || data?.warning) throw new Error('calendar');
   return data;
 };
@@ -215,11 +220,11 @@ export async function readScheduleEvents(start, rt = window.KPTURuntime) {
 // 1..8, capped by the server). An older Edge ignores the field and answers the last 3 days without echoing it, so the days
 // actually covered are the echoed number or, without an echo, DONE_TASK_DAYS (3).
 export const DONE_TASK_DAYS = 3;
-export const DONE_TASK_DAYS_MAX = 8;
+export const DONE_TASK_DAYS_MAX = HOME_TASK_DAYS;
 // The same answer also holds the pending tasks in the server's default range (overdue, and due up to 6 days ahead in Korea
 // time — google-tasks pendingDueWindow; undated ones are not sent): 할 일 예정 uses them, so one read feeds both groups.
 export async function readDoneTasksWindow(rt = window.KPTURuntime, ask = DONE_TASK_DAYS_MAX) {
-  const data = await rt.api(`/functions/v1/google-tasks?action=tasks&completed_days=${ask}`);
+  const data = await rt.api(tasksPath(ask));
   if (!Array.isArray(data?.tasks) || data?.needs_reconnect || data?.error) throw new Error('tasks');
   const echoed = Number(data.completed_days);
   const days = Number.isInteger(echoed) && echoed >= 1 && echoed <= DONE_TASK_DAYS_MAX ? echoed : DONE_TASK_DAYS;

@@ -60,11 +60,9 @@ test('주 1회 비율: 참고함 칸이 무시와 따로 있다', () => {
 
 test('잊지 말기 목록: [참고함]은 출처마다 무시와 다른 값으로, [조직][사업] 길은 없다', () => {
   const fl = read('app/forget-list.js');
-  assert.match(fl, /if \(kind === 'noted'\) return decideCandidate\(c, \(\) => dismissCandidate\(c\.id, rt\), 'noted', NOTED_DONE, 'dismissed'\);/);
-  assert.match(fl, /if \(act === 'noted'\) return newsMark\(r, 'noted', NOTED_DONE, true\);/);
+  // FORGETWORK(2026-12-14): 후보·소식 줄은 목록에서 뺐다. 남은 출처는 가족 줄(아래)과 업데이트 줄(basket.js).
   assert.match(fl, /if \(kind === 'noted'\) \{ if \(await familyChange\(n, 'noted', NOTED_DONE\)\) familyUndo\(n, NOTED_DONE\); return; \}/);
   assert.match(fl, /const NOTED_DONE = '참고했어요\.';/);
-  assert.match(fl, /outcome === 'noted' \? 'dismissed'/);
   assert.doesNotMatch(fl, /act === 'org'|act === 'area'|kind === 'org'|kind === 'area'|pickOrg|pickArea|saveOrg|saveArea|feed-link\.js|area-org-picker\.js/);
   assert.match(read('app/basket.js'), /act === 'done' \|\| act === 'noted' \|\| act === 'dismissed'/);
 });

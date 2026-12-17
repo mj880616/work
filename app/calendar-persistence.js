@@ -3,6 +3,7 @@ import {paintFreshness} from './data-freshness.js';
 import {dayKey,ranges} from './home-read-model.js';
 import {createAnchoredMenu} from './anchored-menu.js';
 import {swatchHtml,swatchColor} from './color-swatch.mjs';
+import {DEFAULT_GOOGLE} from './event-color.mjs';
 import {syncEventMilestones} from './event-milestone-sync.js';
 let cpState=null,cpEvents=[],cpSavePromise=null,cpSaveQueued=false,cpOwner=null;
 // 메모리 캐시: status는 연결 상태일 때만 5분, 범위별 events는 5분 동안 먼저 보여주고 항상 뒤에서 다시 읽는다.
@@ -78,6 +79,7 @@ function cpOnChip(e){
 }
 function cpOnChipMenu(e){e.preventDefault();cpColorMenu.open(e.currentTarget)}
 // 저장 중(cpSavePromise)에는 누른 칩·고른 색을 서버 값으로 되돌리지 않는다(다음 저장이 화면 값을 읽음).
+// UI-색범례(요청 4514): 달력 일정 색의 뜻 — 기본 색 + 지금 보이는 구글 캘린더마다 색·이름. 글자는 [색 뜻 ›] 한 줄 안(접힘)이라 나중에 채워져도 자리를 밀지 않는다.
 function cpDecorate(){if(!cpState?.connected)return;const box=document.querySelector('#googleCalendarList');if(!box)return;const selected=new Set(cpState.selected||[]);box.querySelectorAll('[data-google-cal]').forEach(chip=>{const id=chip.dataset.googleCal;const busy=!!cpSavePromise&&!!chip.dataset.cpBound;if(!busy)chip.setAttribute('aria-pressed',selected.has(id)?'true':'false');if(!chip.dataset.cpBound){chip.dataset.cpBound='1';chip.setAttribute('aria-haspopup','true');chip.addEventListener('click',cpOnChip);chip.addEventListener('contextmenu',cpOnChipMenu)}const dot=chip.querySelector('[data-cp-dot]');if(dot&&!(busy&&dot.dataset.cpColor))cpPaintDot(dot,cpColor(id))});cpPaintSaved()}
 function cpPreferenceSnapshot(){const ids=[...document.querySelectorAll('#googleCalendarList [data-google-cal][aria-pressed="true"]')].map(x=>x.dataset.googleCal),colors={...(cpState?.colors||{})};document.querySelectorAll('#googleCalendarList [data-cp-dot]').forEach(x=>{if(x.dataset.cpColor)colors[x.dataset.cpDot]=x.dataset.cpColor});return{ids,colors,enabled:true}}
 // '자동 저장'은 버튼이 아니라 저장된 뒤 잠깐 '저장됨' 글자만(2초).

@@ -60,7 +60,7 @@ test.describe('PC 1280 한 칸 탐색기',()=>{
     await expect(page.locator('#documentList [data-lu-node="x:out"]')).toHaveCount(0);
     // 왼쪽 '가상 묶음 1' 이름 누르기 = 그 폴더 내용.
     await treeEnter(page.locator(nav('t1')));
-    await expect(page.locator('#libraryPath')).toContainText('가상 묶음 1');
+    await expect(page.locator('#libraryPath')).not.toContainText('가상 묶음 1'); // UI-중복제목(요청 #4515): 지금 폴더 이름은 왼쪽 나무 강조에만(아래 ft-current)
     expect(await rightKeys(page)).toEqual(Array.from({length:KIDS},(_,j)=>`f:c1_${j}`));
     expect(await rightDocs(page)).toEqual(['d4']); // 손주 폴더 안 자료(d1·d2)는 보이지 않는다
     await expect(page.locator('#documentList details[open]')).toHaveCount(0); // 오른쪽에 나무를 다시 그리지 않음
@@ -78,7 +78,8 @@ test.describe('PC 1280 한 칸 탐색기',()=>{
     await expect(c12).not.toHaveAttribute('open','');
     // 들어가기는 왼쪽 나무. 왼쪽 나무는 그 폴더까지 펼치고 강조.
     await treeEnter(page.locator(nav('c1_2')));
-    await expect(page.locator('#libraryPath')).toContainText('가상 칸 1-2');
+    await expect(page.locator(nav('c1_2')).locator('xpath=..')).toHaveClass(/ft-current/); // 지금 폴더는 왼쪽 나무 강조(위치 줄 끝에는 없음 — UI-중복제목)
+    await expect(page.locator('#libraryPath')).not.toContainText('가상 칸 1-2');
     expect(await rightKeys(page)).toEqual(['f:g1']);
     expect((await rightDocs(page)).sort()).toEqual(['d1','d2']);
     await expect(page.locator(nav('c1_2')).locator('xpath=..')).toHaveClass(/ft-current/);
