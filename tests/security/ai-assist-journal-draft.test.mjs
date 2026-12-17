@@ -78,7 +78,8 @@ test('evening, no line yet: one AI call, the draft stored only in app_journal_dr
 
 for(const [name,opts,body,reason,draft] of [
   ['a draft already made today',{drafts:[{workspace_id:WS,journal_day:DAY,draft_text:'이미 만든 초안임.'}]},{},'done','이미 만든 초안임.'],
-  ['a line already written today',{work:[{id:'n1',workspace_id:WS,kind:'work',journal_day:DAY,raw_text:'직접 쓴 한 줄'}]},{},'has_line',null],
+  // DAY-합치기: '그날 줄' = 그날 하루 기록(kind=diary) 글의 줄.
+  ['a line already written today',{work:[{id:'n1',workspace_id:WS,kind:'diary',journal_day:DAY,raw_text:'직접 쓴 한 줄'}]},{},'has_line',null],
   ['before 18:00 KST',{now:MORNING},{},'not_evening',null],
   ['another day than today',{},{day:'2026-10-28'},'not_today',null],
   ['only secret-looking material',{},{lines:['와이파이 비밀번호: 가상값']},'no_material',null],
@@ -94,7 +95,7 @@ for(const [name,opts,body,reason,draft] of [
 
 test('another owner\'s draft and line are not seen (owner RLS); a draft made meanwhile on another device is kept',async()=>{
   // The stranger's rows are invisible to the owner, so the owner still gets a draft of their own.
-  const h=harness({drafts:[{workspace_id:OTHER_WS,journal_day:DAY,draft_text:'남의 초안임.'}],work:[{id:'n9',workspace_id:OTHER_WS,kind:'work',journal_day:DAY,raw_text:'남의 줄'}]});
+  const h=harness({drafts:[{workspace_id:OTHER_WS,journal_day:DAY,draft_text:'남의 초안임.'}],work:[{id:'n9',workspace_id:OTHER_WS,kind:'diary',journal_day:DAY,raw_text:'남의 줄'}]});
   const r=await post(h.handler,{kind:'journal_draft',day:DAY,lines:LINES});
   assert.equal((await r.json()).draft,DRAFT);
   // Another device inserts first while the AI is answering: the insert is ignored and that draft is returned.
