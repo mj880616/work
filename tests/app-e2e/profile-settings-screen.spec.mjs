@@ -134,10 +134,16 @@ for (const width of [390, 1280]) test(`첫 화면은 묶음별 한 줄 메뉴만
 test('내 프로필 첫 화면은 처음 그려질 때 이미 최종 줄·요약을 다 가지고 있다', async ({page}) => {
   await page.addInitScript(() => {
     window.__firstRoot = null;
+    window.__rootShots = [];
     const watch = () => {
       const el = document.querySelector('#psRoot');
       if (!el) return false;
-      new MutationObserver(() => { if (!window.__firstRoot && el.querySelector('[data-ps-open]')) window.__firstRoot = [...el.querySelectorAll('[data-ps-open]')].map(r => r.innerText.replace(/\s+/g, ' ').trim()); }).observe(el, {childList: true, subtree: true});
+      new MutationObserver(() => {
+        if (!el.querySelector('[data-ps-open]')) return;
+        const rows = [...el.querySelectorAll('[data-ps-open]')].map(r => r.innerText.replace(/\s+/g, ' ').trim());
+        window.__rootShots.push(rows);
+        if (!window.__firstRoot) window.__firstRoot = rows;
+      }).observe(el, {childList: true, subtree: true});
       return true;
     };
     const t = setInterval(() => { if (watch()) clearInterval(t); }, 1);
@@ -148,6 +154,10 @@ test('내 프로필 첫 화면은 처음 그려질 때 이미 최종 줄·요약
   expect(first, '처음 그려진 첫 화면 줄').toHaveLength(9);
   const want = [/이름\s*처음 이름/, /홈 칸.*켜짐/, /글쓰기 손잡이.*양쪽/, /알림 설정.*폰 없음 · 조용한 시간 22–07/, /내 기록 백업.*마지막 11\/20/, /구글 드라이브.*WORK ON\+ 폴더/, /Claude 연결.*꺼짐/, /계정/, /사용 현황/];
   want.forEach((re, i) => expect(first[i], `처음 그려진 ${i + 1}번째 줄`).toMatch(re));
+  // 열고 가만히 둔 동안 줄·요약이 한 번도 바뀌지 않는다(그려진 횟수가 아니라 '모양이 바뀐 적 없음'을 본다 — 같은 모양을 두 번 그리는 것은 눈에 안 보이므로 세지 않는다).
+  await page.waitForTimeout(300);
+  const shots = await page.evaluate(() => window.__rootShots);
+  shots.forEach((rows, i) => expect(rows, `${i + 1}번째로 그려진 모양`).toEqual(first));
 });
 
 test('주소로 바로 연 장(새로고침): ‹는 내 프로필 첫 화면으로', async ({page}) => {

@@ -69,12 +69,13 @@ function installView(){
   $('#appView')?.insertAdjacentHTML('beforeend',`<section id="profileView" class="view-panel hidden" aria-label="내 프로필"><div class="sl-page ps-page ps-root" data-ps-page="" id="psRoot"></div>${PAGES.map(pageHtml).join('')}</section>`);
 }
 // 첫 화면: 묶음별 한 줄 메뉴만. 요약은 각 모듈이 읽은 서버 값(onSummary).
+let rootHtml='';
 function renderRoot(){
   const root=$('#psRoot');if(!root||!sl||feeds===null||!summariesKnown())return;
   const nav=(key,sum)=>sl.navRow({label:titleOf(key),sum,attrs:{'data-ps-open':key}});
   const show=key=>summaries[key]?.show!==false;
   const text=key=>summaries[key]?.text||'';
-  root.innerHTML=sl.groupHtml([nav('name',saved.name)])
+  const html=sl.groupHtml([nav('name',saved.name)])
     +sl.groupHtml([nav('home',text('home')),nav('edit',text('edit')),nav('push',text('push'))],{title:'앱'})
     +sl.groupHtml([nav('backup',text('backup')),show('drive')&&nav('drive',text('drive')),show('mcp')&&nav('mcp',text('mcp')),show('tgsend')&&nav('tgsend',text('tgsend'))],{title:'자료'})
     +sl.groupHtml([show('weekly')&&nav('weekly',text('weekly'))],{title:'업무'})
@@ -84,6 +85,9 @@ function renderRoot(){
     // MENU-폰막대(요청 4123번, 2026-12-11 사용자 "로그아웃은 둘 다에서 프로필 안으로 넣어"): 로그아웃은 내 프로필 맨 아래 따로 떨어진 묶음 한 줄.
     // 폰·펼친 폴드 [메뉴] 창에는 없다(topbar-actions.js syncMobile). 누르면 공용 로그아웃(team.js KPTUTeamAuth.logout) 하나를 부른다.
     +sl.groupHtml([sl.actionRow({label:'로그아웃',danger:true,attrs:{'data-ps-logout':''}})]);
+  // 같은 모양이면 다시 그리지 않는다 — 첫 화면의 그리는 곳은 이 함수 하나이고, 달라진 때만 바꾼다(여러 장이 비슷한 때에 알려도 같은 줄을 두 번 갈아 끼우지 않게).
+  if(html===rootHtml&&root.firstChild)return;
+  rootHtml=html;root.innerHTML=html;
 }
 function setSummary(key,next){summaries[key]={show:next?.show!==false,text:String(next?.text||''),known:true};renderRoot();if(page===key&&summaries[key].show===false&&HIDEABLE.includes(key))leavePage()}
 const pageAvailable=key=>key===''||(PAGES.includes(key)&&(!HIDEABLE.includes(key)||summaries[key].show||!summaries[key].known));
@@ -241,6 +245,6 @@ async function boot(){
   // 사용 현황은 로그인·작업공간을 안 뒤에 붙인다(그 전 첫 읽기는 운영자 기능을 '없음'으로 잘못 알아 장을 닫을 수 있다).
   installStatus();bind();await load();window.KPTUProfileSettings={reload:load};return true;
 }
-window.addEventListener('kptu:session-changed',async()=>{user=null;workspaceId=null;saved={...EMPTY_SAVED};feeds=null;Object.assign(summaries,freshSummaries());$('#psRoot')?.replaceChildren();for(const [id] of FIELDS){const el=$(id);if(el)el.value=''}renderRoot();if(await context()){bind();await load()}});
+window.addEventListener('kptu:session-changed',async()=>{user=null;workspaceId=null;saved={...EMPTY_SAVED};feeds=null;Object.assign(summaries,freshSummaries());rootHtml='';$('#psRoot')?.replaceChildren();for(const [id] of FIELDS){const el=$(id);if(el)el.value=''}renderRoot();if(await context()){bind();await load()}});
 window.__KPTU_PROFILE_SETTINGS_READY__=boot().catch(err=>{console.error('profile settings init',err);return false});
 })();
