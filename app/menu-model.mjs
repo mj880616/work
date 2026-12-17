@@ -34,6 +34,11 @@
 // 화면 내용은 그대로이고 들어가는 길과 이름만 바뀌었다(라우터 화면 이름·주소·서버 이름은 그대로).
 const ICON = Object.freeze({
   files: 'M3 6h7l2 2h9v11H3zM3 10h18',
+  // LIFE-L1: [생활] 칸과 하위 줄(습관·옷장·식물)
+  life: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
+  habits: 'M5 12l4 4 10-10M5 20h14',
+  wardrobe: 'M12 4a2 2 0 0 1 2 2c0 1-1 1.5-2 2v1.5L21 15v3H3v-3l9-5.5M12 8',
+  plants: 'M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6zM12 14c0-3 2-5 6-5 0 3-2 5-6 5z',
   library: 'M4 4h16v5H4zM5 9v11h14V9M10 13h4',
   outside: 'M4 5h11v14H4zM15 8h5v9a2 2 0 0 1-2 2h-3M7 9h5M7 12h5M7 15h3',
   reading: 'M6 3h12v18l-6-4-6 4zM9 8h6M9 11h4',
@@ -93,6 +98,10 @@ export const ITEMS = Object.freeze([
   // 노트 화면 ⋯ [HWP 편집]과 업무 자료·파일의 한글 [편집]으로만 연다. 화면·주소 ?view=hwp는 그대로다.
   // 저장된 메뉴 순서의 'hwp'는 모르는 이름이라 버려진다(normalizeLayout — 저장값은 손대지 않음).
   // MULTI-처음쓰는사람 ④·LEDGER-화면에서빼기(2026-11-25): [원장] 메뉴·화면은 없다(옛 주소는 홈). 저장된 메뉴 순서의 'ledger'는 모르는 이름이라 버려진다.
+  // LIFE-L1(요청 #4634, 2026-12-17 사용자 결정 "생활 추천대로", docs/design/approved/life-tab.md): [생활] 한 칸 아래 하위 줄 [습관][옷장][식물].
+  // 하위 탭 줄은 [파일]처럼 하단바 바로 위(subDock). 하단바는 9칸 그대로(일정 뒤) — 기본 구성에서 [생활]은 일정 바로 뒤.
+  {id: 'life', label: '생활', view: 'habits', firstSub: true, group: ['habits', 'wardrobe', 'plants'], subDock: 'bottom', icon: ICON.life,
+    sub: Object.freeze([sub('habits', '습관'), sub('wardrobe', '옷장'), sub('plants', '식물')])},
   {id: 'photos', label: '사진', view: 'photos', icon: 'M3 6h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9.5h.01'}
 ].map(item => Object.freeze(item)));
 // 내 프로필 화면 안 묶음 '소식'의 줄로 옮긴 화면(NAV-파일·읽기합침 D → NAV-프로필안수집). 서버 허용 표의 키가 있는 사람에게만 줄이 있다(데이터는 서버가 같은 표로 거절).
@@ -115,14 +124,16 @@ export const BAR_MAX = 5;
 // 위 메뉴 잊지 말기·읽을 거리 다음. 저장된 순서가 있는 사람(운영자 포함)은 그대로다.
 // NAV-파일·읽기합침: 하단바의 [자료실] 자리는 [파일](하위 업무 자료). 위 메뉴의 저장한 글 자리는 [읽기], 옛 [파일]·[읽을 거리] 칸은 합쳐져 없다.
 // 아래 칸(통화·텔레그램 소식·아스날)은 비었다 — 통화·텔레그램은 내 프로필 화면 안, 아스날은 [읽기] 안.
-export const DEFAULT_BAR = Object.freeze(['home', 'note', 'calendar', 'files', 'photos']);
+export const DEFAULT_BAR = Object.freeze(['home', 'note', 'calendar', 'life', 'files']); // LIFE-L1: [생활]이 일정 뒤 하단바 칸, [사진]은 위 메뉴 첫 칸으로 — 폰·PC 순서(홈·노트·일정·생활·파일·사진·읽기·조직·사업)는 그대로 9칸
 // NAV-조직사업합침: 위 메뉴의 [조직 관리]·[사업 관리] 두 칸 자리는 [조직·사업] 한 칸(team)이다.
 // NAV-파일안브리핑: 위 메뉴 끝의 [브리핑 룸] 칸은 [파일] 안으로 들어가 없다.
 // NAV-잊지말기메뉴뺌: 위 메뉴 맨 앞이던 잊지 말기는 메뉴에서 빠졌다.
-export const DEFAULT_REST = Object.freeze(['read', 'team']);
+export const DEFAULT_REST = Object.freeze(['photos', 'read', 'team']);
 export const DEFAULT_TAIL = Object.freeze([]);
 // 저장된 순서에 빠진 항목을 끼워 넣을 자리의 기준(placeMissing). S68-37 전 기본 위 메뉴 순서 그대로 둔다:
 // 처음 구성(DEFAULT_BAR·DEFAULT_REST)이 바뀌어도 저장값이 있는 사람의 메뉴 모양은 한 칸도 달라지지 않게(파일 = 자료실 바로 아래 F5 등).
+const LIFE_ORDER = Object.freeze(['calendar', 'life']); // LIFE-L1: 저장된 순서에 없는 [생활]은 위 메뉴에 일정이 있으면 그 바로 뒤, 없으면 위 메뉴 끝(남의 칸을 옮기지 않음)
+const placeAll = (list, missing) => { const out = placeMissing(list, missing.filter(id => id !== 'life'), PLACE_ORDER); return missing.includes('life') ? placeMissing(out, ['life'], LIFE_ORDER) : out; };
 const PLACE_ORDER = Object.freeze(['read', 'files', 'photos']); // NAV-잊지말기메뉴뺌: 맨 앞 basket은 메뉴가 아니라 뺐다(읽기는 기준 맨 앞 = 칸 끝, 전과 같은 결과)
 // 서버 저장 모양은 그대로 {bar, rest}(DB 검사가 다른 칸 이름을 받지 않는다). 아래 칸은 rest 안 이 표시 뒤에 이어 담는다:
 // rest = [...위 메뉴, 'bottom', ...아래 칸]. 이 표시가 없는 옛 저장값은 rest 끝에 이어진 통화·텔레그램·아스날(feed)을 아래 칸으로 읽어
@@ -244,14 +255,14 @@ export function normalizeLayout(raw) {
     const listed = [...spill, ...rest], missing = ITEMS.map(item => item.id).filter(id => !have.has(id));
     let end = listed.length;
     while (end > 0 && KNOWN.get(listed[end - 1])?.feed) end--;
-    return {bar: [FIXED_ID, ...bar], rest: placeMissing(listed.slice(0, end), missing.filter(id => !DEFAULT_TAIL.includes(id)), PLACE_ORDER), tail: [...listed.slice(end), ...missing.filter(id => DEFAULT_TAIL.includes(id))], hidden};
+    return {bar: [FIXED_ID, ...bar], rest: placeAll(listed.slice(0, end), missing.filter(id => !DEFAULT_TAIL.includes(id))), tail: [...listed.slice(end), ...missing.filter(id => DEFAULT_TAIL.includes(id))], hidden};
   }
   const inRest = new Set(rest);
   const tail = unique(known(rawTail)).filter(id => id !== FIXED_ID && !bar.includes(id) && !spill.includes(id) && !inRest.has(id) && !hidden.includes(id));
   const have = new Set([FIXED_ID, ...bar, ...spill, ...rest, ...tail, ...hidden]);
   const missing = ITEMS.map(item => item.id).filter(id => !have.has(id));
   // 빠진 항목은 기본에서 하단바 칸이던 것도 위 메뉴에 둔다: 사용자가 고른 하단바를 새 항목이 밀어내지 않게.
-  return {bar: [FIXED_ID, ...bar], rest: placeMissing([...spill, ...rest], missing.filter(id => !DEFAULT_TAIL.includes(id)), PLACE_ORDER), tail: [...tail, ...missing.filter(id => DEFAULT_TAIL.includes(id))], hidden};
+  return {bar: [FIXED_ID, ...bar], rest: placeAll([...spill, ...rest], missing.filter(id => !DEFAULT_TAIL.includes(id))), tail: [...tail, ...missing.filter(id => DEFAULT_TAIL.includes(id))], hidden};
 }
 // MULTI-처음쓰는사람 ④: 운영자 기능이 없는 메뉴를 목록에서 뺀 '보이는 순서'. features가 아직 없으면(null: 서버 답 전) 그대로 둔다 —
 // 운영자(명진) 화면이 답을 기다리는 동안 메뉴가 빠졌다 다시 생기지 않게. 뺀 이름은 off에 담는다(저장값에는 손대지 않음).

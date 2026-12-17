@@ -19,9 +19,9 @@ test('기본 구성은 지금 화면과 같고 모든 항목이 정확히 한 �
   const d = defaultLayout();
   // MULTI-하단바기본노트(명진 11/13 15:24): 잊지 말기는 위 메뉴 맨 앞. S68-37(명진 11/23 08:01): 처음 하단바는 홈·노트·일정·자료실·사진.
   // NAV-파일·읽기합침: 하단바 자료실 자리는 [파일](하위 업무 자료).
-  assert.deepEqual(d.bar, ['home', 'note', 'calendar', 'files', 'photos']);
+  assert.deepEqual(d.bar, ['home', 'note', 'calendar', 'life', 'files']); // LIFE-L1: [생활]은 일정 바로 뒤
   // S68-09: 저장한 글(지금 [읽기]) 자리는 위 메뉴 맨 앞(NAV-잊지말기메뉴뺌: 그 앞 잊지 말기 칸은 없다). NAV-조직사업합침: [조직·사업](team) 한 칸. 아래 칸은 비었다.
-  assert.deepEqual(d.rest, ['read', 'team'], 'NAV-파일안브리핑: 위 메뉴 끝 [자료 요약] 칸 없음');
+  assert.deepEqual(d.rest, ['photos', 'read', 'team'], 'NAV-파일안브리핑: 위 메뉴 끝 [자료 요약] 칸 없음');
   assert.equal(ITEMS.some(i => i.id === 'basket' || i.view === 'basket'), false, 'NAV-잊지말기메뉴뺌: 잊지 말기 메뉴 칸 없음');
   assert.deepEqual(d.tail, []);
   assert.equal(ITEMS.some(i => i.id === 'projects'), false, '[프로젝트] 메뉴 항목은 없다');
@@ -48,7 +48,7 @@ test('옛 저장값({bar, rest}, 표시 없음)은 지금 화면 그대로 옮�
   const old = normalizeLayout({bar: ['home', 'basket', 'calendar', 'reading'], rest: ['team', 'note', 'library', 'hwp', 'ledger', 'photos', 'calls', 'telegram', 'arsenal']});
   assert.deepEqual(old.bar, ['home', 'note', 'calendar', 'read'], '옛 저장한 글 자리 = [읽기](NAV-잊지말기홈맨아래: 옛 잊지 말기 자리에는 하단바에 없는 첫 기본 칸 [노트])');
   assert.deepEqual(old.tail, []);
-  assert.deepEqual(old.rest, ['team', 'files', 'photos'], '옛 자료실 자리 = [파일], 아스날은 [읽기]가 이미 있어 빠짐');
+  assert.deepEqual(old.rest, ['team', 'files', 'photos', 'life'], '옛 자료실 자리 = [파일], 아스날은 [읽기]가 이미 있어 빠짐');
   const back = normalizeLayout(layoutToPrefs(old));
   assert.deepEqual(back, old, '새 모양으로 저장해도 같은 구성으로 읽는다');
 });
@@ -83,7 +83,7 @@ test('키보드 한 칸 옮기기는 세 칸 경계를 넘나든다', () => {
   l = stepItem(l, 'team', -1).layout;
   assert.equal(l.bar.at(-1), 'team', '위 메뉴 맨 위에서 위로 = 하단바 맨 아래');
   assert.equal(stepItem(oldLayout(), 'files', -1).reason, 'full');
-  assert.equal(stepItem(defaultLayout(), 'read', -1).reason, 'full', '처음 구성: 위 메뉴 맨 위 [읽기]도 가득 찬 하단바로는 못 올라간다');
+  assert.equal(stepItem(defaultLayout(), 'photos', -1).reason, 'full', '처음 구성: 위 메뉴 맨 위 [사진]도 가득 찬 하단바로는 못 올라간다');
   const down = stepItem(defaultLayout(), 'team', 1).layout;
   assert.equal(down.tail[0], 'team', '위 메뉴 맨 아래에서 아래로 = 아래 칸 맨 위');
   const up = stepItem(oldLayout(), 'photos', -1).layout;
@@ -95,8 +95,8 @@ test('PC 왼쪽 메뉴: 하단바·위 메뉴가 위, 맨 아래 묶음은 저�
   const l = moveItem(defaultLayout(), 'team', 'rest', 0).layout;
   assert.deepEqual(pcOrder(l), [...l.bar, ...l.rest, ...l.tail]);
   // MULTI-하단바기본노트: 바꾸지 않은 사람도 같은 규칙 — PC 왼쪽 메뉴가 폰 하단바 기본값 순서로 시작한다.
-  assert.deepEqual(pcOrder(defaultLayout()).slice(0, 6), ['home', 'note', 'calendar', 'files', 'photos', 'read']);
-  assert.deepEqual(pcOrder(oldLayout()), [...SAVED_OLD.bar, ...SAVED_OLD.rest.filter(x => x !== TAIL_MARK)], '저장값이 있는 사람은 그 순서 그대로');
+  assert.deepEqual(pcOrder(defaultLayout()).slice(0, 7), ['home', 'note', 'calendar', 'life', 'files', 'photos', 'read']);
+  assert.deepEqual(pcOrder(oldLayout()), [...SAVED_OLD.bar, 'files', 'life', 'photos'], '저장값이 있는 사람은 그 순서 그대로(LIFE-L1: 새 [생활]은 위 메뉴 끝, 아래 칸 앞)');
   assert.deepEqual(pcSplit(defaultLayout()), {main: pcOrder(defaultLayout()), tail: []}, '처음 구성은 맨 아래 묶음이 없다');
   const photo = moveItem(defaultLayout(), 'photos', 'tail', 0).layout;
   assert.deepEqual(pcSplit(photo).tail, ['photos'], '어느 메뉴든 맨 아래 묶음에 붙는다');
@@ -142,8 +142,8 @@ test('MULTI-하단바기본노트: 기본값이 바뀌어도 저장값이 있는
   const saved = oldLayout();
   assert.deepEqual(saved.bar, SAVED_OLD.bar);
   assert.equal(isDefaultLayout(SAVED_OLD), false, '옛 기본 모양 저장값은 이제 처음 구성이 아니다');
-  assert.deepEqual(layoutToPrefs(saved), SAVED_OLD, '다시 저장해도 같은 값(처음대로 지워지지 않음)');
-  assert.deepEqual(normalizeLayout(null).bar, ['home', 'note', 'calendar', 'files', 'photos'], '저장값 없음 = 새 기본');
+  assert.deepEqual(layoutToPrefs(saved), {bar: SAVED_OLD.bar, rest: ['files', 'life', TAIL_MARK, 'photos']}, '다시 저장해도 같은 구성(처음대로 지워지지 않음, LIFE-L1: 새 [생활]만 위 메뉴 끝에 붙음)');
+  assert.deepEqual(normalizeLayout(null).bar, ['home', 'note', 'calendar', 'life', 'files'], '저장값 없음 = 새 기본');
   // S68-37: 11/13~11/22 기본 모양(홈·노트·일정·조직·사업)을 저장해 둔 사람도 그대로 — 새 기본으로 바뀌지 않고 다시 저장해도 같은 값.
   // NAV-조직사업합침: 그 하단바의 조직·사업 두 칸은 [조직·사업] 한 칸(먼저 나온 조직 자리)이 되고, 하단바 한 칸이 빈다(새 기본으로 바뀌지 않음).
   // NAV-파일·읽기합침: 위 메뉴의 옛 저장한 글·자료실·파일·읽을 거리 칸은 먼저 나온 자리의 [읽기]·[파일], 아래 칸의 통화·텔레그램은 빠지고 아스날은 [읽기]가 이미 있어 빠진다.
@@ -151,7 +151,7 @@ test('MULTI-하단바기본노트: 기본값이 바뀌어도 저장값이 있는
   // NAV-파일안브리핑: 옛 [브리핑 룸] 칸은 [파일]이 이미 앞에 있어 빠진다.
   // NAV-잊지말기메뉴뺌: 위 메뉴 맨 앞의 옛 잊지 말기 칸은 빠진다.
   const merged = {bar: ['home', 'note', 'calendar', 'team'], rest: ['read', 'files', 'photos', TAIL_MARK]};
-  assert.deepEqual(normalizeLayout(prev).bar, merged.bar); assert.equal(isDefaultLayout(prev), false); assert.deepEqual(layoutToPrefs(prev), merged);
+  assert.deepEqual(normalizeLayout(prev).bar, merged.bar); assert.equal(isDefaultLayout(prev), false); assert.deepEqual(layoutToPrefs(prev), {...merged, rest: ['read', 'files', 'photos', 'life', TAIL_MARK]}, 'LIFE-L1: 새 [생활]은 위 메뉴 끝에 붙음');
 });
 
 test('끌어 놓을 자리: 가운데 위치 목록과 y로 몇 번째 앞인지', () => {
@@ -162,7 +162,7 @@ test('끌어 놓을 자리: 가운데 위치 목록과 y로 몇 번째 앞인지
 test('FILES-클라우드탐색기 ④ → NAV-파일·읽기합침: 옛 [자료실] 칸은 [파일] 칸으로, 둘 다 있으면 먼저 나온 자리 하나', () => {
   const saved = normalizeLayout({bar: ['home', 'basket', 'calendar', 'meetings', 'team'], rest: ['note', 'library', 'hwp', 'ledger', 'photos', 'outside', 'news', TAIL_MARK, 'calls', 'telegram', 'arsenal']});
   assert.deepEqual(saved.bar, ['home', 'note', 'calendar', 'team'], 'NAV-잊지말기홈맨아래: 하단바의 옛 잊지 말기 자리에 다른 기본 칸([노트])');
-  assert.deepEqual(saved.rest, ['files', 'photos', 'read'], '자료실 자리에 [파일](자료 요약은 그 안), 읽을 거리 자리에 [읽기]');
+  assert.deepEqual(saved.rest, ['files', 'photos', 'read', 'life'], '자료실 자리에 [파일](자료 요약은 그 안), 읽을 거리 자리에 [읽기]');
   assert.deepEqual(saved.tail, [], '통화·텔레그램은 빠지고 아스날은 [읽기]가 이미 있어 빠진다');
   const moved = normalizeLayout({bar: ['home', 'library', 'calendar', 'meetings'], rest: ['note', 'basket', 'files', 'hwp', TAIL_MARK, 'calls', 'telegram', 'arsenal']});
   assert.deepEqual(moved.bar, ['home', 'files', 'calendar', 'team'], '하단바 자료실 자리에 [파일](위 메뉴의 파일 칸은 빠짐)');
@@ -272,12 +272,12 @@ const pcMain = l => pcSplit(l).main.filter(x => x !== 'home');
 const changed = () => moveItem(oldLayout(), 'photos', 'rest', 0).layout;
 test('MENU-왼쪽메뉴바로끌기: 위 메뉴 줄을 같은 칸 안에서 끌면 그 칸 순서만 바뀐다', () => {
   const l = changed(), base = pcMain(l);
-  assert.deepEqual(base, ['note', 'calendar', 'read', 'team', 'photos', 'files']);
+  assert.deepEqual(base, ['note', 'calendar', 'read', 'team', 'photos', 'files', 'life']);
   // [파일]을 [사진] 앞으로: 위 메뉴 안에서만 움직인다(하단바 그대로).
   const r = applyPc(l, 'files', {part: 'main', index: base.filter(x => x !== 'files').indexOf('photos')});
   assert.ok(r.ok && r.changed);
   assert.deepEqual(r.layout.bar, l.bar);
-  assert.deepEqual(r.layout.rest, ['files', 'photos']);
+  assert.deepEqual(r.layout.rest, ['files', 'photos', 'life']);
   // 하단바 칸 안에서도(홈 아래 첫 줄 앞 = 하단바 칸 맨 앞 자리, 홈은 그대로 맨 앞).
   const b = applyPc(l, 'team', {part: 'main', index: 0});
   assert.deepEqual(b.layout.bar, ['home', 'team', 'note', 'calendar', 'read']);
@@ -371,17 +371,17 @@ test('MULTI-처음쓰는사람 ④ → NAV-파일·읽기합침: withFeatures �
   assert.equal(ITEMS.some(i => i.feature), false, '메뉴 칸 자체에는 운영자 기능 키가 없다');
   const before = withFeatures(d, null);
   assert.deepEqual(before.off, []); assert.deepEqual(before.rest, d.rest); assert.deepEqual(before.tail, d.tail);
-  assert.deepEqual(before.subs, {read: ['outside', 'recs', 'reading', 'arsenal'], files: ['library', 'files'], team: ['team', 'meetings', 'weekly']}, '답 전(null)에는 빼지 않는다');
-  assert.deepEqual(before.views, {read: 'outside', files: 'library', team: 'team'}); assert.equal(before.trimmed, false);
+  assert.deepEqual(before.subs, {read: ['outside', 'recs', 'reading', 'arsenal'], files: ['library', 'files'], life: ['habits', 'wardrobe', 'plants'], team: ['team', 'meetings', 'weekly']}, '답 전(null)에는 빼지 않는다');
+  assert.deepEqual(before.views, {read: 'outside', files: 'library', life: 'habits', team: 'team'}); assert.equal(before.trimmed, false);
   const none = withFeatures(d, []);
   assert.deepEqual(none.off, []);
   assert.deepEqual({bar: none.bar, rest: none.rest, tail: none.tail, hidden: none.hidden}, d, '기능 키 없는 새 계정도 메뉴 칸은 같다');
-  assert.deepEqual(none.subs, {read: ['reading'], files: ['library', 'files'], team: ['team', 'meetings', 'weekly']}, 'V93-FT1 보강: [파일] 하위 줄은 드라이브·업무 자료 둘 · NAV-조직사업하위줄: [조직·사업] 하위 줄도 모두에게');
-  assert.deepEqual(none.views, {read: 'reading', files: 'library', team: 'team'}, '[읽기]를 누르면 보이는 첫 하위 화면(저장한 글)');
+  assert.deepEqual(none.subs, {read: ['reading'], files: ['library', 'files'], life: ['habits', 'wardrobe', 'plants'], team: ['team', 'meetings', 'weekly']}, 'V93-FT1 보강: [파일] 하위 줄은 드라이브·업무 자료 둘 · NAV-조직사업하위줄: [조직·사업] 하위 줄도 모두에게');
+  assert.deepEqual(none.views, {read: 'reading', files: 'library', life: 'habits', team: 'team'}, '[읽기]를 누르면 보이는 첫 하위 화면(저장한 글)');
   assert.equal(none.trimmed, true);
   const op = withFeatures(d, ['calls', 'telegram', 'files', 'gdrive_photos', 'arsenal', 'outside', 'family']);
   assert.deepEqual(op.off, []); assert.deepEqual({bar: op.bar, rest: op.rest, tail: op.tail, hidden: op.hidden}, d);
-  assert.deepEqual(op.views, {read: 'outside', files: 'library', team: 'team'}); assert.equal(op.trimmed, false);
+  assert.deepEqual(op.views, {read: 'outside', files: 'library', life: 'habits', team: 'team'}); assert.equal(op.trimmed, false);
   // 일부만(예: 아스날 키만 있는 계정): 아스날 줄만 남고 [읽기]는 저장한 글을 먼저 연다.
   assert.deepEqual(withFeatures(d, ['arsenal']).subs.read, ['reading', 'arsenal']);
   assert.equal(withFeatures(d, ['arsenal']).views.read, 'reading');
@@ -394,7 +394,7 @@ test('NAV-파일·읽기합침: 하위 줄·누르면 여는 화면·내 프로�
   assert.equal(filesItem.label, '파일', '큰 메뉴 이름은 그대로'); assert.equal(filesItem.firstSub, true, '칸을 누르면 첫 하위 줄 [업무 자료]');
   assert.equal(iconOfView('files'), filesItem.icon, '[드라이브] 줄 그림 = [파일] 칸 그림');
   assert.equal(viewLabel('brief'), ''); assert.equal(iconOfView('brief'), '');
-  assert.equal(ITEMS.find(i => i.id === 'files').subDock, 'bottom', 'V93-FT1: 폰 [파일] 하위 탭 줄은 하단바 위'); assert.equal(ITEMS.filter(i => i.subDock).length, 1, '[읽기]는 그대로(칸 맨 위)');
+  assert.equal(ITEMS.find(i => i.id === 'files').subDock, 'bottom', 'V93-FT1: 폰 [파일] 하위 탭 줄은 하단바 위'); assert.deepEqual(ITEMS.filter(i => i.subDock).map(i => i.id), ['files', 'life'], '[파일]·[생활]만 하단바 위(LIFE-L1), [읽기]는 그대로(칸 맨 위)');
   assert.deepEqual(subsOf('read').map(s => [s.view, s.label, s.feature || '']), [['outside', '읽을 거리', 'outside'], ['recs', '추천', 'outside'], ['reading', '저장한 글', ''], ['arsenal', '아스날', 'arsenal']]);
   assert.deepEqual(subsOf('calendar'), [], '일정 하위 줄은 index.html 그대로(이 표 밖)');
   // RLN1(2026-12-10 사용자 결정, 요청 4014): [읽기] 보이는 줄 = 아래 막대와 같은 4줄. 추천·아스날은 '읽을 거리' 줄이 맡는 화면.
@@ -550,7 +550,7 @@ test('NAV-잊지말기메뉴뺌: 잊지 말기는 메뉴 칸이 아니고, 저�
   const n = normalizeLayout(saved);
   // NAV-잊지말기홈맨아래(지시 '다른 기본 칸으로'): 그 자리에 하단바에 없는 첫 기본 칸([노트])이 서고, 위 메뉴의 노트 칸은 빠진다. 칸 수 그대로.
   assert.deepEqual(n.bar, ['home', 'note', 'calendar', 'read', 'team'], '하단바 잊지 말기 자리에 다른 기본 칸');
-  assert.deepEqual(n.rest, ['files']); assert.deepEqual(n.tail, ['photos']);
+  assert.deepEqual(n.rest, ['files', 'life']); assert.deepEqual(n.tail, ['photos']);
   assert.deepEqual(flat(n), ALL());
   assert.deepEqual(normalizeLayout(structuredClone(saved)), n, '읽을 때마다 같은 모양(칸 수가 바뀌지 않음)');
   for (const other of [
@@ -564,7 +564,7 @@ test('NAV-잊지말기메뉴뺌: 잊지 말기는 메뉴 칸이 아니고, 저�
   assert.equal(moveItem(d, 'basket', 'rest', 0).reason, 'unknown', '잊지 말기는 메뉴 수정으로 옮기지 않는다');
   assert.deepEqual(normalizeLayout({bar: ['basket'], rest: ['basket']}).bar, ['home', 'note'], 'basket만 저장돼 있던 하단바도 그 자리에 기본 칸');
   // 기본 칸이 이미 모두 하단바에 있거나 숨겼으면 그 자리만 빠진다.
-  assert.deepEqual(normalizeLayout({bar: ['home', 'basket', 'note', 'calendar'], rest: ['read', TAIL_MARK, HIDDEN_MARK, 'files', 'photos']}).bar, ['home', 'note', 'calendar']);
+  assert.deepEqual(normalizeLayout({bar: ['home', 'basket', 'note', 'calendar'], rest: ['read', TAIL_MARK, HIDDEN_MARK, 'files', 'photos', 'life']}).bar, ['home', 'note', 'calendar']);
   const full = normalizeLayout({bar: ['home', 'basket', 'note'], rest: ['read', TAIL_MARK, HIDDEN_MARK, 'calendar']});
-  assert.deepEqual(full.bar, ['home', 'files', 'note'], '숨긴 기본 칸(일정)은 건너뛰고 다음 기본 칸'); assert.deepEqual(full.hidden, ['calendar']);
+  assert.deepEqual(full.bar, ['home', 'life', 'note'], '숨긴 기본 칸(일정)은 건너뛰고 다음 기본 칸'); assert.deepEqual(full.hidden, ['calendar']);
 });

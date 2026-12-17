@@ -30,7 +30,7 @@ import {openBottomSheet, sheetWide} from './bottom-sheet.js';
 import {placeAnchored, clearAnchored} from './anchored-popup.js';
 import {bindLineHold} from './event-open.js';
 import {notify, askConfirm} from './small-notice.js';
-import {failHtml} from './wait-state.js';
+import {failHtml, waitHtml} from './wait-state.js';
 import {noteDraft} from './repeat-day-model.mjs'; // HAB-보기 C①(요청 4184): 그날 기록 → 새 노트 글
 import {createAnchoredMenu} from './anchored-menu.js';
 import {habitData, cardHtml, cardsHtml, listHeadHtml, detailHtml, drinkLevelOf, nextDrinkLevel, DRINK_LEVELS, editDraft, editHtml, editValue} from './habit-view.mjs'; // HABITAPPLY: 확정 시안 그대로의 카드·세부 글
@@ -456,7 +456,8 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     // 설정([수정]) = 확정 시안 설정 화면(세부 자리를 바꿔 그림, [취소]·‹ = 세부로). [+ 습관] 만들기 칸은 지금 그대로 카드 목록 위.
     const edit = detail && sheet.form?.mode === 'edit' && sheet.form.id === detail.id ? sheet.form : null;
     const form = sheet.form?.mode === 'new' ? `<div class="hv-pad">${formHtml(sheet.form)}</div>` : '';
-    const body = S.status === 'error' ? `<div class="hv-pad">${failHtml({text: '습관을 불러오지 못했어요.'})}</div>`
+    const body = sheet.page && (S.status === 'idle' || S.status === 'loading') ? waitHtml({rows: 3}) // 생활 › 습관: 읽는 동안은 자리만(빈 목록을 먼저 그렸다 바꾸지 않게)
+      : S.status === 'error' ? `<div class="hv-pad">${failHtml({text: '습관을 불러오지 못했어요.'})}</div>`
       : edit ? editHtml(detail, edit.draft, {canTrash: sheet?.trash?.state() !== TRASH_MISSING, error: edit.error || ''})
       : detail ? itemHtml(detail, month)
       : `${listHeadHtml()}${form}${list.length ? cardsHtml(list.map(cardOf)) : ''}`;
@@ -533,6 +534,10 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
       sheet = {panel, close, month, form};
       if (trigger) placeAnchored(panel, trigger, {maxWidth: 720, maxHeight: window.innerHeight}); // 확정 시안 PC 창 폭(카드 두 줄)
     }
+    wireSheet(focus);
+  }
+  // LIFE-L1: 시트(openSheet)와 생활 › 습관 화면(openPage)이 같은 본문 renderer(sheetHtml·paintSheet·onSheetClick)를 쓰도록, 그리는 곳(panel)에 거는 일을 한 곳으로 모았다.
+  function wireSheet(focus = '') {
     sheet.panel.addEventListener('input', e => { onSheetInput(e); fieldInput(e); });
     sheet.panel.addEventListener('change', e => { if (fieldChange(e)) draw(); });
     sheet.panel.addEventListener('keydown', fieldKey);
@@ -547,6 +552,15 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     const target = !focus ? null : sheet.panel.querySelector(`[data-repeat-card-item="${CSS.escape(focus)}"]`);
     if (target) target.scrollIntoView({block: 'nearest'});
     (sheet.panel.querySelector('[data-repeat-name]') || target?.querySelector('button'))?.focus({preventScroll: true});
+  }
+  // 생활 › 습관: 시트 껍데기(바닥 판·PC 창·바깥 누르기·Esc) 없이 화면 안 자리(el)에 같은 본문을 그린다. 한 번만 부른다(자리가 다시 만들어지면 다시).
+  function openPage(el, {focus = ''} = {}) {
+    if (sheet?.panel === el) { paintSheet(); return; }
+    if (sheet && sheet.page) sheet = null;
+    el.innerHTML = '<div data-repeat-sheet-body></div>';
+    sheet = {panel: el, close: () => {}, month: monthOf(isDay(S.day) ? S.day : today()), form: null, page: true};
+    el.addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && el.contains(b)) onSheetClick(b); }); // PC 창과 같은 누르기 처리(시트 껍데기 없는 자리)
+    wireSheet(focus);
   }
   function onSheetInput(e) {
     const d = sheet?.form?.draft; if (!d) return;
@@ -782,5 +796,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     }});
   }
 
-  return {render, reload: () => { S.status = 'idle'; render(S.day); }, closeSheet: () => sheet?.close()};
+  // 다른 화면(생활 › 습관)이 값을 고친 뒤 홈 줄이 옛 값을 그리지 않게: 그 화면이 떠날 때 이 알림을 보낸다.
+  window.addEventListener('kptu:repeat-stale', () => { if (!sheet?.page) S.status = 'idle'; });
+  return {render, reload: () => { S.status = 'idle'; render(S.day); }, closeSheet: () => sheet?.close(), openPage, closePage: () => { if (sheet?.page) sheet = null; }};
 }
