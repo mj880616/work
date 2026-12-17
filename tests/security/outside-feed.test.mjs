@@ -798,7 +798,7 @@ test('노동자연대: 기사가 하루 수십 건이어도 한 번에 MAX_NEW_P
   assert.equal(postView({kind:'statement'}).kind,'성명');assert.equal(postView({kind:'article'}).kind,'');
 });
 
-// 공공운수노조 robots 예외(사용자 결정 11/01 16:49): 소속 노조의 공개 성명 게시판 한 곳만. 일반 robots 검사는 약하게 하지 않는다.
+// A노조 robots 예외(사용자 결정 11/01 16:49): 소속 노조의 공개 성명 게시판 한 곳만. 일반 robots 검사는 약하게 하지 않는다.
 const KPTU_ROBOTS='User-agent: *\nDisallow: /\n\nUser-agent: Yeti\nDisallow: /adm\nDisallow: /member\n';
 test('robots 예외: 예외 목록은 kptu·laborparty 두 곳뿐, 카탈로그 robotsException도 두 곳뿐(명진 결정 주석)', () => {
   assert.deepEqual([...H.ROBOTS_EXEMPT_KEYS],['kptu','laborparty']);
@@ -843,7 +843,7 @@ test('공공운수노조: 바로 읽기는 하지 않는다(하루 3번 예약 �
   assert.deepEqual(r,{ok:true,source:'kptu',status:'scheduled_only',inserted:0});assert.equal(h.calls.site.length,0);
 });
 
-// 노동당 robots 예외(사용자 결정 11/01 21:08): 공공운수노조 예외와 같은 조건.
+// 한 정당 robots 예외(사용자 결정 11/01 21:08): A노조 예외와 같은 조건.
 test('노동당: robots.txt를 거절(403)해도 목록 한 쪽 + 새 글만 읽는다 — robots.txt는 묻지 않고, 요청 머리 그대로, 바로 읽기 없음', async () => {
   const sites={'https://laborparty.kr/?page_id=13642':FX('laborparty.html'),
     'https://laborparty.kr/?mod=document&page_id=13642&uid=5001':FX('article-ko.html'),
