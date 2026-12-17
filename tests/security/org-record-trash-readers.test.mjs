@@ -41,6 +41,10 @@ function latestFunctions() {
   return latest;
 }
 
+// DAY-타임라인 ①(20261216210000_day_lines, 요청 #4520): 휴지통 migration 뒤에 생긴 INVOKER 읽기 함수. 숨김 정책이 거르고,
+// 함수도 조직 기록에 deleted_at is null을 직접 건다(아래 검사). 앞 migration의 사전 확인 목록(그때 있던 7개)과는 따로 둔다.
+const LATER_READERS = ['public.app_day_lines'];
+
 const KNOWN_READERS = [
   'private.app_record_overlap_guard',
   'private.app_report_line_marks_guard',
@@ -77,9 +81,10 @@ test('세 표를 읽는 DB 함수: INVOKER 7개(숨김 정책이 거른다) + �
   const readers = [...latestFunctions()].filter(([, f]) => TABLE_RX.test(f.body));
   const definers = readers.filter(([, f]) => /security\s+definer/i.test(f.header));
   const invokers = readers.filter(([, f]) => !/security\s+definer/i.test(f.header));
-  assert.deepEqual(invokers.map(([n]) => n).sort(), KNOWN_READERS,
+  assert.deepEqual(invokers.map(([n]) => n).sort(), [...KNOWN_READERS, ...LATER_READERS].sort(),
     '세 표를 읽는 함수가 바뀌었다: INVOKER면 이 목록과 migration 사전 확인 목록에 더하고, DEFINER면 deleted_at is null 거르기를 넣는다');
   for (const [name, f] of invokers) assert.match(f.header, /security\s+invoker/i, `${name}(${f.file}): INVOKER여야 숨김 정책이 닿는다`);
+  for (const [name, f] of invokers.filter(([n]) => LATER_READERS.includes(n))) assert.match(f.body, /u\.deleted_at is null/, `${name}: 조직 기록에 휴지통 밖 조건`);
   assert.deepEqual(definers.map(([n]) => n).sort(), [...TRASH_DEFINERS, ...MIRROR_DEFINERS, ...SAVE_DEFINERS, ...BACKFILL_DEFINERS, ...AUTO_PURGE_DEFINERS].sort(), '세 표를 읽는 새 DEFINER 함수: 휴지통 함수가 아니면 deleted_at is null 거르기와 주인 확인을 넣는다');
   for (const [name, f] of definers.filter(([n]) => MIRROR_DEFINERS.includes(n))) {
     assert.match(f.header, /set\s+search_path\s*=\s*''/i, name);

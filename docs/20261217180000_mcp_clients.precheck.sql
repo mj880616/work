@@ -1,4 +1,4 @@
--- SELECT only. 20261217130000_mcp_clients 적용 전(시험 적용 전후 비교에도 씀). 카탈로그·migration 기록과 행 개수(숫자)만 읽는다(행 값 없음).
+-- SELECT only. 20261217180000_mcp_clients 적용 전(시험 적용 전후 비교에도 씀). 카탈로그·migration 기록과 행 개수(숫자)만 읽는다(행 값 없음).
 -- 기대: 예/아니오 항목은 모두 예. 'connection rows'(허용 클라이언트가 있는 옛 설정 행 수)와 해시는 기록만 하고 사후 확인에서 같은 값이어야 한다
 -- (Claude 줄이 빠짐없이 복사됐다는 뜻 / 바꾸지 않는 MCP 함수·설정·기록 표의 권한·정책이 그대로라는 뜻).
 -- expect: new migration absent = 예
@@ -10,7 +10,7 @@
 -- expect: auth redirect column text = 예
 -- expect: connection rows = 기록
 -- expect: existing boundary hash = 기록
-select 'new migration absent' as item,case when not exists(select 1 from supabase_migrations.schema_migrations where version='20261217130000') then '예' else '아니오' end as value
+select 'new migration absent' as item,case when not exists(select 1 from supabase_migrations.schema_migrations where version='20261217180000') then '예' else '아니오' end as value
 union all select 'previous editions applied',case when (select count(*) from supabase_migrations.schema_migrations where (version='20261128120000' and name='mcp_claude_attach') or (version='20261212130000' and name='mcp_claude_open_all') or (version='20261215030000' and name='tg_send_db') or (version='20261216220000' and name='bargaining_mcp_read'))=4 then '예' else '아니오' end
 union all select 'clients table absent',case when to_regclass('public.app_mcp_clients') is null and not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in('public','private') and p.proname in ('app_mcp_client_card','app_mcp_log_client_key','app_mcp_settings_sync')) then '예' else '아니오' end
 union all select 'replaced functions previous source',case when (select count(*) from pg_proc p where p.proconfig=array['search_path=""'] and ((p.oid=to_regprocedure('private.app_mcp_gate(text)') and p.prosecdef and md5(p.prosrc)='327dc4808ce5d6f9663088791f6753c7') or (p.oid=to_regprocedure('private.app_mcp_write_check(boolean)') and p.prosecdef and md5(p.prosrc)='5c4ba3f9fb5800eff92d71e37c9d54b5') or (p.oid=to_regprocedure('private.app_mcp_write_gate(text)') and p.prosecdef and md5(p.prosrc)='e023431fe99a8ff8be0c081e3f2413fa') or (p.oid=to_regprocedure('private.app_mcp_w_area_open(text)') and p.prosecdef and md5(p.prosrc)='12228c4e1a20fe0167b0ba0e2f96bda5') or (p.oid=to_regprocedure('public.app_mcp_attach_commit(uuid,uuid,timestamptz,jsonb)') and p.prosecdef and md5(p.prosrc)='d75a26e99dbf8ef2a7d1eb1f0610b873') or (p.oid=to_regprocedure('public.app_mcp_write_tools()') and not p.prosecdef and md5(p.prosrc)='0f7d9548e731187df5cd190a74522071')))=6 then '예' else '아니오' end

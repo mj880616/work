@@ -19,13 +19,13 @@ begin;
 --   새 public.app_mcp_client_card(클라이언트 id) — 동의 화면용(일반 로그인만, INVOKER, 주인 RLS): 우리 표에 있는 연결이면 이름·되돌아올 주소·종류.
 -- 안 하는 것: 사진 도구·사진 표(P4), 화면(P2), Edge(P3·P5), Muse 줄 넣기(P6 — CC가 운영에서), 동적 클라이언트 등록, 요청 전 함수(L1) 목록 변경,
 --   기존 정책·표 권한 변경, rtw 객체. 새 anon·PUBLIC 권한 없음.
--- 짝: docs/20261217130000_mcp_clients.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
+-- 짝: docs/20261217180000_mcp_clients.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 
 do $$
 begin
-  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261217130000')
+  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261217180000')
      or (select count(*) from supabase_migrations.schema_migrations where (version = '20261128120000' and name = 'mcp_claude_attach')
            or (version = '20261212130000' and name = 'mcp_claude_open_all') or (version = '20261215030000' and name = 'tg_send_db')
            or (version = '20261216220000' and name = 'bargaining_mcp_read')) <> 4
@@ -586,5 +586,5 @@ revoke all on function public.app_mcp_client_card(text) from public, anon, servi
 grant execute on function public.app_mcp_client_card(text) to authenticated;
 
 insert into supabase_migrations.schema_migrations (version, name, statements)
-values ('20261217130000', 'mcp_clients', array['PHOTOTAG-P1 AI connection table: new public.app_mcp_clients (one row per workspace and OAuth client: client_key, name, redirect_uri, kind general|photo, enabled, 6 read area switches, write_on, photo_on, revoked_before; RLS on, owner select, owner update only without a delegated client_id token, column update for the screen switches only, no insert/delete grants, no anon/PUBLIC/service_role); the existing app_mcp_settings allowed client rows copied as claude rows (redirect uri read at apply time from auth.oauth_clients, no id in the file) and an invoker after-update trigger on app_mcp_settings that carries screen switches to that row until the screen moves; client_key column on app_mcp_read_log and app_mcp_write_log (old rows claude) filled by a definer before-insert trigger from the caller connection row; private.app_mcp_gate, private.app_mcp_write_check, private.app_mcp_write_gate, private.app_mcp_w_area_open and public.app_mcp_attach_commit replaced with the same name, signature, security, empty search_path and grants after a source md5 check, reading the caller connection row (missing row NOT_ALLOWED, photo rows refused for read and write tools) and counting limits per connection; public.app_mcp_write_tools answer gains kind and photo; new invoker public.app_mcp_client_card(text) for the consent screen (normal login only); no pre-request list, policy or existing grant change']);
+values ('20261217180000', 'mcp_clients', array['PHOTOTAG-P1 AI connection table: new public.app_mcp_clients (one row per workspace and OAuth client: client_key, name, redirect_uri, kind general|photo, enabled, 6 read area switches, write_on, photo_on, revoked_before; RLS on, owner select, owner update only without a delegated client_id token, column update for the screen switches only, no insert/delete grants, no anon/PUBLIC/service_role); the existing app_mcp_settings allowed client rows copied as claude rows (redirect uri read at apply time from auth.oauth_clients, no id in the file) and an invoker after-update trigger on app_mcp_settings that carries screen switches to that row until the screen moves; client_key column on app_mcp_read_log and app_mcp_write_log (old rows claude) filled by a definer before-insert trigger from the caller connection row; private.app_mcp_gate, private.app_mcp_write_check, private.app_mcp_write_gate, private.app_mcp_w_area_open and public.app_mcp_attach_commit replaced with the same name, signature, security, empty search_path and grants after a source md5 check, reading the caller connection row (missing row NOT_ALLOWED, photo rows refused for read and write tools) and counting limits per connection; public.app_mcp_write_tools answer gains kind and photo; new invoker public.app_mcp_client_card(text) for the consent screen (normal login only); no pre-request list, policy or existing grant change']);
 commit;
