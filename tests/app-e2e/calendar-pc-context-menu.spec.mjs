@@ -164,3 +164,53 @@ test('1280: 글자 칸 우클릭은 브라우저 기본 메뉴 그대로, Shift+
   expect(await labels(page)).toEqual(['이날 일정 등록','이날 할 일','이날 하루 보기']);
   await expect(menu(page).getByRole('button',{name:'이날 일정 등록'})).toBeFocused();
 });
+
+// 주간 사용 점검 12/13 4번(요청 #4386 D): 일정 우클릭 [삭제]는 수정 창을 통째로 열지 않고, 누른 일정 옆에서 한 번 묻는다.
+// 취소 = 아무것도 안 지움·창 안 열림. [삭제] = 창 안 [삭제]와 같은 서버 요청(delete-event) 한 번, 달력에서 빠짐.
+test('1280 월간: 일정 우클릭 [삭제] = 수정 창 없이 그 일정 옆에서 한 번 묻기, 취소·확인',async({page})=>{
+  const state=await open(page);
+  const chip=page.locator('#calendarGrid [data-google-event="e0"]').first();
+  await rightAt(page,chip);
+  await menu(page).getByRole('button',{name:'삭제',exact:true}).click();
+  const ask=page.locator('.kptu-ask');
+  await expect(ask).toContainText('이 Google 일정을 삭제할까요?');
+  await expect(page.locator('#ciGoogleModal')).toBeHidden();
+  const [a,c]=[await ask.boundingBox(),await chip.boundingBox()];
+  const gap=Math.max(0,a.x-(c.x+c.width),c.x-(a.x+a.width))+Math.max(0,a.y-(c.y+c.height),c.y-(a.y+a.height));
+  expect(gap,'묻기 창이 누른 일정 옆(창 구석이 아님)').toBeLessThanOrEqual(24);
+  await ask.locator('.kptu-ask-actions .secondary').click();
+  await expect(ask).toHaveCount(0);
+  await expect(page.locator('#ciGoogleModal')).toBeHidden();
+  expect(state.creates).toEqual([]);
+  state.events=state.events.filter(e=>e.id!=='e0');
+  await rightAt(page,chip);
+  await menu(page).getByRole('button',{name:'삭제',exact:true}).click();
+  await ask.locator('.kptu-ask-actions .danger').click();
+  await expect.poll(()=>state.creates.length).toBe(1);
+  expect(state.creates[0]).toMatchObject({action:'delete-event',calendar_id:'own',event_id:'e0'});
+  await expect(page.locator('#ciGoogleModal')).toBeHidden();
+  await expect(page.locator('#calendarGrid [data-google-event="e0"]')).toHaveCount(0);
+});
+
+// VF121e: 그날 창(하루 보기) 안 일정 줄 우클릭 [삭제] → [삭제]면 그날 창은 열린 채로 두고, 지운 줄이 그날 창 목록에서도 바로 빠진다
+// (전에는 다시 읽은 뒤 달력 칸에서만 빠지고 그날 창에는 남아, 누르면 지운 일정의 수정 창이 열렸다).
+test('1280 월간: 그날 창 안 일정 우클릭 [삭제] → 그날 창 목록에서도 바로 빠지고 창은 그대로',async({page})=>{
+  const state=await open(page);
+  await rightAt(page,cell(page,FULL).locator('.cmv-date-list'),0.8,0.5);
+  await menu(page).getByRole('button',{name:'이날 하루 보기'}).click();
+  const day=page.locator('#calendarDayModal');
+  await expect(day).toBeVisible();
+  const row=day.locator('[data-google-event="e3"]');
+  await expect(row).toBeVisible();
+  await rightAt(page,row);
+  await menu(page).getByRole('button',{name:'삭제',exact:true}).click();
+  state.events=state.events.filter(e=>e.id!=='e3');
+  await page.locator('.kptu-ask .kptu-ask-actions .danger').click();
+  await expect.poll(()=>state.creates.length).toBe(1);
+  expect(state.creates[0]).toMatchObject({action:'delete-event',calendar_id:'own',event_id:'e3'});
+  await expect(day.locator('[data-google-event="e3"]')).toHaveCount(0);
+  await expect(day).toBeVisible();
+  await expect(day.locator('[data-google-event="e2"]')).toBeVisible();
+  await expect(page.locator('#ciGoogleModal')).toBeHidden();
+  await expect(page.locator('#calendarGrid [data-google-event="e3"]')).toHaveCount(0);
+});

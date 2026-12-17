@@ -92,3 +92,15 @@ test('칸 검사 = 서버 한도', () => {
   assert.equal(countsProblem({eligible: -1}), '숫자는 0 이상 정수예요.');
   assert.equal(countsProblem({eligible: 10, voted: 9, yes: 5}), '');
 });
+
+test('BARGAIN ③ 파일 칸: 요지·교섭 건 폴더 이름(업무 자료 폴더 규칙 1~40자·제어 문자 없음)·연결된 자료', async () => {
+  const {filesGist, caseFolderName, linkedDocIds, sortFiles, FOLDER_NAME_LIMIT} = await import('../app/bargaining-model.mjs');
+  assert.equal(filesGist([]), '없음');
+  assert.equal(filesGist([{file_kind: 'agreement'}, {file_kind: 'demand'}, {file_kind: 'agreement'}]), '3개 · 요구안, 합의서');
+  assert.equal(caseFolderName({title: '  2026 임금교섭 '}), '2026 임금교섭');
+  assert.equal(caseFolderName({title: '', year: 2026, kind: 'collective'}), '2026 단체교섭');
+  const long = caseFolderName({title: '가\n나\t' + '다'.repeat(60)});
+  assert.ok([...long].length <= FOLDER_NAME_LIMIT && !/[\u0000-\u001f]/.test(long) && long === long.trim());
+  assert.deepEqual([...linkedDocIds([{document_id: 'a'}, {document_id: 'b'}])], ['a', 'b']);
+  assert.deepEqual(sortFiles([{id: 'y', sort_order: 1}, {id: 'x', sort_order: 0}]).map(f => f.id), ['x', 'y']);
+});

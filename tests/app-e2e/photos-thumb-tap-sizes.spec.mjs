@@ -120,7 +120,11 @@ for (const [width, input] of WIDTHS) {
         }, [mid]);
         for (const [name, c] of Object.entries(picks)) {
           expect(c, `${width}px ${cols}칸 ${name}`).toBeTruthy();
+          // STAB122: 작은 넘기기(1px)가 실제로 내려앉은 뒤에 자리(y0)를 잰다. 막대는 앞 사진에서 이미 깨어 있어 'is-awake'로는
+          // 넘기기가 끝났는지 알 수 없었다 — 느린 CI에서 y0를 잰 뒤에야 1px가 내려앉아 '사진 열기 전후 자리'가 1px 어긋났다(merge 줄 3번).
+          const before = await scrollY(p);
           await p.mouse.move(Math.round(width / 2), 500); await p.mouse.wheel(0, 1);
+          await expect.poll(() => p.evaluate(() => Math.round(window.scrollY)), { message: `${width}px ${cols}칸 ${name} 작은 넘기기` }).toBeGreaterThan(before);
           await expect(rail).toHaveClass(/is-awake/);
           expect(await keepAwake(rail)).toBe(true);
           const y0 = await scrollY(p);
