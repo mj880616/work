@@ -331,18 +331,13 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
   function fieldInput(event) {
     const rin = event.target.closest?.('[data-repeat-input]'); if (rin) { rin.closest('[data-repeat-field]')?.setAttribute('data-dirty', ''); return; } // 아직 안 보낸 값 표시(flushInputs)
     const el = event.target.closest?.('.hrp-md [data-meal-q]'); if (!el) return;
-    const t = trackOf(el); if (t) md.onInput(el, t, dayOf(el), !!event.isComposing); // MEALPASTE2: 사건 없이 들어온 붙여 넣기 글도 여기서 표로
+    const t = trackOf(el); if (t) md.onInput(el, t, dayOf(el), !!event.isComposing); // MEALPASTE3: 글은 그대로 두고 찾기만(읽기는 [입력])
   }
   // MEALPASTE2: 찾기 칸(여러 줄을 받는 칸)에서 폰 키보드의 줄바꿈 키 = Enter(keydown Enter가 없는 키보드 대비). 줄바꿈은 넣지 않는다.
   function fieldBeforeInput(event) {
     if (event.inputType !== 'insertLineBreak' && event.inputType !== 'insertParagraph') return;
     const q = event.target.closest?.('.hrp-md [data-meal-q]'); if (!q) return;
     event.preventDefault(); const t = trackOf(q); if (t) md.onEnter(q, t, dayOf(q));
-  }
-  // MEALPASTE(요청 4483): 식사 칸 안에 붙여 넣은 영양 표 → 줄마다 채움(표가 아니면 그대로 글로 들어감).
-  function fieldPaste(event) {
-    const el = event.target.closest?.('.hrp-md'); if (!el) return;
-    const t = trackOf(el); if (t) md.onPaste(event, t, dayOf(el));
   }
   function fieldKey(event) {
     if (event.key !== 'Enter' || event.isComposing) return;
@@ -367,7 +362,6 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
   host.addEventListener('compositionend', fieldInput); // 조합이 끝나면 찾기 글 다듬기(onInput)
   host.addEventListener('beforeinput', fieldBeforeInput);
   host.addEventListener('keydown', fieldKey);
-  host.addEventListener('paste', fieldPaste);
   bindLineHold(host, {selector: '[data-repeat-chip]', onHold: chip => openSheet({trigger: host.querySelector('[data-repeat-open]') || chip, focus: chip.dataset.repeatChip})});
 
   // ---- HAB-보기 C① [노트로](요청 4184, 고른 안 docs/design/approved/repeat-carry.md): 그날 기록 하나 → 새 노트 한 장 ----
@@ -542,7 +536,6 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     sheet.panel.addEventListener('input', e => { onSheetInput(e); fieldInput(e); });
     sheet.panel.addEventListener('change', e => { if (fieldChange(e)) draw(); });
     sheet.panel.addEventListener('keydown', fieldKey);
-    sheet.panel.addEventListener('paste', fieldPaste);
     sheet.panel.addEventListener('compositionend', fieldInput);
     sheet.panel.addEventListener('beforeinput', fieldBeforeInput);
     sheet.panel.addEventListener('submit', e => { e.preventDefault(); void saveForm(); });
