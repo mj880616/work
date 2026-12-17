@@ -129,6 +129,9 @@ test('excluded forever: no function names diary, basket, work journal, call, tra
     // BARGAIN ⑤(20261216220000_bargaining_mcp_read, 요청 #4399, 설계 docs/design/bargaining-cases.md 7절): 교섭 건 읽기 함수 2개·도우미 2개를 새로 만들고
     // 문지기를 같은 서명·같은 권한으로 바꿔 두 도구 이름과 기능 bargaining 확인을 더함(시험은 tests/security/bargaining-mcp-read-migration.test.mjs·tests/auth-handoff/bargaining-mcp-read-db.test.mjs).
     && f !== '20261216220000_bargaining_mcp_read.sql'
+    // TGSEND2 PR2(20261217140000_tg_send_2_db, 요청 #4636, 설계 docs/design/tg-send-2.md 8.1절): 묶음 도구 목록·묶음 갈래를 같은 서명·같은 권한으로 다시 만들고
+    // 텔레그램 보내기 2단계 묶음 도구 다섯(app_mcp_w_tg_*)을 더함(시험은 tests/auth-handoff/tg-send-2-db.test.mjs). 요청 전 함수(L1) 목록은 바꾸지 않는다.
+    && f !== '20261217140000_tg_send_2_db.sql'
     && /function (public|private)\.app_mcp_/.test(readFileSync(`supabase/migrations/${f}`, 'utf8')));
   assert.deepEqual(others, []);
 });
