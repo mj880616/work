@@ -68,11 +68,6 @@ for (const [width, touch] of [[390, true], [1280, false]]) {
       const rail = railOf(page), mark = rail.locator('[data-photos-rail-mark]'), chip = rail.locator('[data-photos-rail-bubble]');
       await expect(root(page).locator('[data-photos-day]').first()).toBeVisible();
       await expect(mark).toBeHidden({ timeout: 4000 });
-      // 앱은 마지막 넘김 뒤 MARK_MS(1초)에 줄을 스스로 숨긴다. 그 1초를 실제 시계로 재면 느린 CI에서 흔들린다
-      // (같은 작업 안 배치 계산이 길면 브라우저가 예약 시각을 작업 시작 기준으로 잡아 1초보다 짧게 숨은 것처럼 보인다).
-      // 그래서 앱 시계를 시험이 쥔다: 넘기는 동안 시계를 멈추고, 멈춘 시계를 정확히 흘려 보내 1초 직전·직후를 확인한다.
-      await page.clock.install();
-      await page.clock.pauseAt(new Date(Date.now() + 5000));
       // 넘기면 줄과 이름표가 뜬다.
       // 앱은 마지막 넘김 1초 뒤(MARK_MS) 줄을 스스로 숨긴다. 시험이 여러 번 화면 밖에서 재면(느린 CI) 그 사이 숨어 이름표 위치가 null이 된다.
       // 그래서 줄·이름표가 뜨는 바로 그 순간(숨김 속성이 풀리는 변화 관찰, 같은 작업 안)에 위치·글자·기대 연월을 한 번에 잰다 — 시간에 기대지 않는다.
@@ -103,14 +98,17 @@ for (const [width, touch] of [[390, true], [1280, false]]) {
       // 줄 높이 = 손잡이 가운데.
       const th = shot.th;
       expect(Math.abs((th.y + th.height / 2) - (m.y + m.height / 2))).toBeLessThanOrEqual(2);
-      // 멈추면 1초 뒤 사라진다(막대 손잡이보다 먼저): 넘김이 끝난 뒤 멈춘 시계를 999ms 흘리면 그대로, 1ms 더 흘리면 사라진다.
-      let y0 = -1; await expect.poll(async () => { const y = await page.evaluate(() => Math.round(scrollY)); const same = y === y0; y0 = y; return same; }, { intervals: [250], timeout: 8000 }).toBe(true);
-      await page.clock.runFor(1); await page.clock.runFor(900);
-      await expect(mark).toBeVisible(); await expect(chip).toBeVisible();
-      // 넘김이 막 끝난 직후 늦게 도착하는 스크롤 이벤트가 1초 예약을 다시 걸 수 있어, 100ms씩 흘리며 사라질 때까지 본다(흘린 시계 합계 2초 안).
-      let flowed = 900;
-      while (await mark.isVisible() && flowed < 2000) { await page.clock.runFor(100); flowed += 100; }
-      await expect(mark).toBeHidden();
+      // 계속 넘기는 동안은 안 사라진다: 앱은 넘길 때마다 1초 예약을 새로 건다(MARK_MS). 0.3초 간격으로 여러 번 넘기며 매번 떠 있는지 본다
+      // (예약 1초 대비 간격 0.3초 — 느린 CI에서 작업 하나가 길어져도 남는 여유 0.7초). 실제 시계로 '1초 뒤'를 재지 않는다(브라우저가
+      // 긴 작업 안에서 건 예약을 작업 시작 기준으로 잡아 842~896ms로 보이던 흔들림의 원인). 멈추면 사라지는지는 위쪽 제한 시간만 본다.
+      for (let i = 0; i < 6; i++) {
+        await page.mouse.wheel(0, 120);
+        await page.waitForTimeout(300);
+        await expect(mark).toBeVisible({ timeout: 500 });
+        await expect(chip).toBeVisible({ timeout: 500 });
+      }
+      // 멈추면 사라진다(막대 손잡이보다 먼저).
+      await expect(mark).toBeHidden({ timeout: 4000 });
       // 이름표 글자 = 맨 위 줄 아래 처음 보이는 날의 연월(머리 줄이 스크롤로 올라가 있으면 화면 맨 위 기준). 넘김이 끝난 뒤(숨은 뒤)에 본다 —
       // 넘기는 도중에는 이름표 글자가 아직 따라오는 중일 수 있다. 숨겨도 글자는 마지막 값으로 남는다.
       const want = await page.evaluate(() => {
