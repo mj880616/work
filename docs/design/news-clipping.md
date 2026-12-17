@@ -212,7 +212,7 @@
 | 분류 | 매체 | 홈 | 볼 피드 [추정] |
 | --- | --- | --- | --- |
 | 노동·운동 | 참여와혁신 | `www.labor21.com` | `/rss/allArticle.xml` |
-| 노동·운동 | 노동과세계(민주노총) | `worknworld.kctu.org` | `/rss/allArticle.xml` |
+| 노동·운동 | 노동과세계(C총연맹) | `worknworld.kctu.org` | `/rss/allArticle.xml` |
 | 노동·운동 | 레디앙 | `www.redian.org` | 홈의 RSS 링크(`/feed` 등) |
 | 노동·운동 | 뉴스민 | `www.newsmin.co.kr` | 홈의 RSS 링크 |
 | 노동·운동 | 미디어오늘 | `www.mediatoday.co.kr` | `/rss/allArticle.xml` |
@@ -240,7 +240,7 @@
 | 경제·정책 | 서울경제(`news-sedaily`) | 안내 쪽 `www.sedaily.com/rss` [사실] | 사회·경제·정치 `/rss/society` 등 [사실]. 사회 피드 열림(item 50·description 없음·기사 링크 `https://www.sedaily.com/article/…`) [사실] | '개인 이용자의 비상업적 사용에만', **AI 학습 금지** [사실] | **넣음**(사용자 11/08 기준) |
 | 지역(대구) | 매일신문(`news-imaeil`) | 안내 쪽 `www.imaeil.com/rss_service` [사실] | 사회·경제·정치 `/rss?cate=society` 등 [사실: 안내 쪽]. 피드 실물은 열지 못함 | 조건 문구 없음(저작권 표기만) [사실] | **넣음** — 배포 뒤 probe 확인 |
 | 노동·운동 | 참여와혁신 | 홈 하단 RSS 링크 `www.laborplus.co.kr/rssIndex.html` [사실](요청함의 `labor21.com`이 아니라 `laborplus.co.kr`) | 안내 쪽을 이 도구로 못 염 → 피드 주소 [추정](`/rss/allArticle.xml`) | '유료기사' 메뉴 있음(3.1 표) | RSS는 안 넣음 — 11/11 다시 확인: 홈 하단 RSS 링크 [사실], 안내 쪽·피드·robots는 **세션에서 못 엶** → 구글 뉴스 매체 단위(3.1g, `news-laborplus`). CC가 크롬으로 피드·robots를 보면 RSS 줄로 바꿀 수 있음 |
-| 노동·운동 | 노동과세계(민주노총) | 기사 쪽 `https://worknworld.kctu.org/…`가 **http로 넘김(302)** [사실] | — | — | RSS는 안 넣음 — 사이트가 https를 안 씀. 수집기는 https만 허용(보안 시험) → 구글 뉴스 매체 단위(3.1g, `news-worknworld`) |
+| 노동·운동 | 노동과세계(C총연맹) | 기사 쪽 `https://worknworld.kctu.org/…`가 **http로 넘김(302)** [사실] | — | — | RSS는 안 넣음 — 사이트가 https를 안 씀. 수집기는 https만 허용(보안 시험) → 구글 뉴스 매체 단위(3.1g, `news-worknworld`) |
 | 노동·운동 | 레디앙 | 기사 쪽 머리·하단에 RSS 링크 없음 [사실] | — | 하단 '무단전재 및 재배포 금지' [사실] | RSS는 안 넣음 — 11/11 다시 확인: 기사 쪽(https, `/news/articleView.html`)에 RSS 링크 없음 [사실], 옛 주소(`/archive/…`)는 http로 넘김(302) [사실] → 구글 뉴스 매체 단위(3.1g, `news-redian`) |
 | 노동·운동 | 뉴스민 | 기사 쪽이 쿠키 확인 후 넘기는 빈 쪽(봇 확인) [사실] | — | — | RSS는 안 넣음 — 자동 읽기 막힘(풀지 않음) → 구글 뉴스 매체 단위(3.1g, `news-newsmin`) |
 | 통신사 | 뉴스1 | 사이트 한정 검색 결과 없음. 11/11 다시 확인: 노동 섹션 쪽(`www.news1.kr/society/labor`)에 RSS 링크 없음 [사실] | — | — | RSS는 안 넣음(공식 RSS 링크 없음) → 구글 뉴스 매체 단위(3.1g, `news-newsone`) |
@@ -408,7 +408,7 @@
 | Dissent | `https://www.dissentmagazine.org/feed` | — | — | — | 뺌(HTTP 403) |
 | Boston Review | `https://www.bostonreview.net/home/feed/` | 허용 | — | — | 뺌(피드 링크가 HTML을 돌려줌) |
 | LAB2050 | `https://lab2050.org/` | 못 읽음 | — | — | 뺌 |
-| 참여연대 | `https://www.peoplepower21.org/` | — | — | — | 뺌(밖 주소로 넘김) |
+| 시민단체R | `https://www.peoplepower21.org/` | — | — | — | 뺌(밖 주소로 넘김) |
 | 이로운넷 | `https://www.eroun.net/rss/allArticle.xml` | 허용 | 무료 | 50(3일 50) | 뺌(일반 기사 위주·양 많음 — 원하면 한 줄로 넣을 수 있음) |
 
 ### 3.3 구글 뉴스 검색 RSS (② 키워드)

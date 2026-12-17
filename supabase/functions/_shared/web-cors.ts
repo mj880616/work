@@ -1,6 +1,6 @@
 // Web2 화면이 브라우저에서 부르는 Edge 함수의 CORS 출처 제한(EDGE-서버함수정리).
 // 허용 출처는 auth-handoff·public-policy-drive와 같은 7곳(운영 주소·새 주소 nojoplus.com·workonplus.com·옛 Pages 주소·단체 이전 뒤 Pages 주소·Windows/폰 앱 내부 주소)이다.
-// (옛 Web1 함수 public-page-edit·pc0921-board는 Web2가 부르지 않으므로 새 주소를 넣지 않는다 — DOMAIN-nojoplus.)
+// (옛 Web1 함수는 2026-12-17 운영에서 지웠고 원본도 저장소에서 뺐다.)
 // 출처 머리글이 없는 호출(폰 앱 위젯·바구니 PC·예약 호출·Apps Script)은 CORS와 무관하므로 그대로 둔다.
 // 허용되지 않은 브라우저 출처에는 Access-Control-Allow-Origin을 붙이지 않는다(브라우저가 응답을 막음). 인증 검사는 각 함수가 그대로 한다.
 

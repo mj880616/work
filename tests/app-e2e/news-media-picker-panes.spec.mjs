@@ -76,6 +76,27 @@ for (const width of [412, 1280]) {
   });
 }
 
+// STAB123: 창을 연 뒤 늦게 온 자료(새 글·매체 표 읽기 끝)가 같은 값이면 열린 두 칸을 다시 만들지 않는다 — 칸을 통째로 바꿔 치면 그 순간 칸이 사라져 보여 시험이 간헐로 깨졌다.
+for (const width of [412, 1280]) {
+  test(`매체 고르기 C안 ${width}: 열린 뒤 같은 값의 자료가 다시 와도 두 칸은 그대로(다시 만들지 않음)`, async ({ page }) => {
+    test.setTimeout(90000);
+    const { errors } = await start(page, width);
+    await openNews(page, width);
+    const dd = page.locator('.sf-tools [data-nw-media]');
+    await dd.click();
+    const pick = mediaPicker(page);
+    await expect(pick.locator('.lu-move-left')).toBeVisible();
+    await expect(pick.locator('.lu-move-right')).toBeVisible();
+    await page.evaluate(() => {
+      for (const c of ['.lu-move-left', '.lu-move-right']) document.querySelector(`#nwMediaPicker ${c}`).dataset.same = 'yes';
+      window.KPTUNow.metaChanged(null); window.KPTUNow.metaChanged(null); // 같은 값으로 다시 그리라는 신호(늦게 온 자료와 같은 길: 화면 머리 글자 다시 그리기 → 열린 창 refresh)
+    });
+    await expect(pick.locator('.lu-move-left[data-same="yes"]')).toBeVisible();
+    await expect(pick.locator('.lu-move-right[data-same="yes"]')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+}
+
 // 키보드: 찾기 칸에서 ↓로 줄에 들어가 ↓·↑로 오가고, 묶음 줄에서 Enter로 오른쪽이 바뀌며, Esc로 닫으면 [매체 ▾]로 돌아온다.
 test('매체 고르기 C안 1280: 키보드로 묶음 줄 열기·매체 고르기·Esc', async ({ page }) => {
   test.setTimeout(90000);

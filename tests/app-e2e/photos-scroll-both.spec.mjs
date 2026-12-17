@@ -59,8 +59,17 @@ const dayOf = (page, key) => root(page).locator(`[data-photos-day^="${key}"]`);
 async function jumpDown(page, k) {
   const rail = root(page).locator('[data-photos-rail]');
   await expect(rail).toHaveAttribute('aria-valuemax', /\d+/);
+  // STAB122: 숨은 막대는 초점을 받지 못해 화살표가 아무 데도 안 간다 — 보이고 초점이 간 뒤에 누른다. 또 화살표를 누르는 사이
+  // 목록이 스크롤되면(첫 화면이 아직 자리를 잡는 중) 막대가 '지금 보는 달'로 돌아가 k칸을 다 못 간 채 Enter가 눌렸다
+  // (merge 줄 390에서 [최신으로]가 안 생김 — 이미 받은 달로 건너뜀). 막대가 그 달(k칸 아래)을 가리킬 때 Enter를 누른다.
+  await expect(rail).toBeVisible();
   await rail.focus();
-  for (let i = 0; i < k; i++) await page.keyboard.press('ArrowDown');
+  await expect(rail).toBeFocused();
+  await expect.poll(async () => {
+    const now = Number(await rail.getAttribute('aria-valuenow'));
+    if (now !== k) await page.keyboard.press(now < k ? 'ArrowDown' : 'ArrowUp');
+    return now;
+  }, { message: `막대가 맨 위에서 ${k}칸 아래 달을 가리킴`, intervals: [50] }).toBe(k);
   await page.keyboard.press('Enter');
 }
 

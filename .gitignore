@@ -25,4 +25,5 @@ android-app/photo-face-assets/
 # TGBACK ①: 텔레그램 백필 스크립트의 사용자 PC 전용 설정·상태·측정·로그인 파일(방 번호·경로가 들어 있어 저장소에 두지 않음)
 scripts/tg-backfill/*.local.json
 scripts/tg-backfill/*.session
+scripts/tg-backfill/*.local.txt
 scripts/tg-backfill/*.session-journal
