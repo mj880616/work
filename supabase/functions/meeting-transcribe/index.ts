@@ -851,7 +851,7 @@ async function recPending(user: { id: string }, userDb: ReturnType<typeof userCl
       // TRASH-자료실자료 ①: 휴지통 자료가 쓰는 파일도 '저장함'으로 센다 — 공용 참조 확인 함수(주인만, 휴지통 포함, 파일 id만).
       const { data: docs, error: docError } = await userDb.rpc('app_document_file_refs', { p_workspace_id: workspaceId, p_file_ids: files });
       if (docError) throw new Fail('failed');
-      const kept = new Set((docs || []).map(d => d.file_id));
+      const kept = new Set(((docs || []) as {file_id: string}[]).map((d) => d.file_id));
       jobs = jobs.map(j => ({ ...j, saved: kept.has(j.drive_file_id) }));
     }
   }
