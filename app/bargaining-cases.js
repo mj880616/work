@@ -91,7 +91,7 @@ function rowMenu() {
     parent: t => t?.closest?.('#bgModal') || document.querySelector('#wdModal') || document.body,
     key: t => t.dataset.bgMenu || t.dataset.bgWinMenu,
     canOpen: () => !!sec?.canEdit,
-    render: () => '<button type="button" data-bg-act="open">열기</button><button type="button" class="basket-link-danger" data-bg-act="trash">삭제</button>',
+    render: () => '<button type="button" class="row-act" data-bg-act="open">열기</button><button type="button" class="row-act basket-link-danger" data-bg-act="trash">삭제</button>',
     onAction: (button, active) => {
       const id = active.id || active.trigger?.dataset.bgMenu || active.trigger?.dataset.bgWinMenu;
       if (button.dataset.bgAct === 'open') openCase(id);

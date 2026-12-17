@@ -402,7 +402,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     cellMenu ||= createAnchoredMenu({id: 'hrpCellMenu', className: 'basket-link-menu hrp-cell-menu', label: '그날 기록', historyKey: 'kptuRepeatCellMenu',
       parent: trigger => trigger?.closest?.('#repeatPanel,.hrp-bsheet') || document.body,
       key: trigger => `${trigger.dataset.repeatTrack}|${cellDay(trigger)}`,
-      render: () => '<button type="button" data-repeat-menu-note>노트로</button>',
+      render: () => '<button type="button" class="row-act" data-repeat-menu-note>노트로</button>',
       onAction: (button, active) => { if (button.matches('[data-repeat-menu-note]')) void toNote(active.trigger.dataset.repeatTrack, cellDay(active.trigger)); }});
     cellMenu.open(cell, Number.isFinite(x) ? {at: {x, y}} : {});
   }
