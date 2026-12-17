@@ -1,5 +1,5 @@
-// S67-59: 홈 '오늘 사진' 칸 잠김은 '사진' 잠금만 따른다(2026-11-21 명진 "사진은 잠그지 않았는데 홈 화면에 사진이 잠겨있었음").
-// ① 하루 기록만 잠금 → 오늘 사진은 모두 보인다(하루 기록에 넣은 사진 포함, 2026-11-21 08:32 명진). 그때 하루 기록 글은 읽지 않는다(S67-69).
+// S67-59: 홈 '오늘 사진' 칸 잠김은 '사진' 잠금만 따른다(2026-11-21 사용자 "사진은 잠그지 않았는데 홈 화면에 사진이 잠겨있었음").
+// ① 하루 기록만 잠금 → 오늘 사진은 모두 보인다(하루 기록에 넣은 사진 포함, 2026-11-21 08:32 사용자). 그때 하루 기록 글은 읽지 않는다(S67-69).
 // ② 사진 잠금 → '잠김' 한 줄(사진을 읽지 않음, 그 자리 창 제목 '사진 잠김'). ③ 잠금 설정을 아직 모름 → 자리만(사진도 '잠김'도 없음).
 // 가짜 서버만 쓴다(값은 모두 합성). 시계는 2026-10-06 10:00 KST(home-entry.mjs).
 import { test, expect } from '@playwright/test';
@@ -57,7 +57,7 @@ test('하루 기록만 잠금 → 오늘 사진은 보이고(잠김 아님) 하�
   await expect(box(page).locator('[data-journal-photos-locked]')).toHaveCount(0);
   await expect.poll(() => seen.diaryReads).toBeGreaterThan(0);
   // DAY-합치기(요청 4273)·HOMEFOLD2: 홈에는 하루 기록 줄 목록이 없다 — 잠겨 있어도 '오늘 하루 기록 ›' 링크 하나만(누르면 하루 기록 화면의 잠금 풀기), 글은 읽지 않음(아래).
-  // HOMEFOLD(명진 "입력칸은 안잠궈"): 잠금은 보기만 막는다 — 입력·[📷]·[저장]은 켜져 있다.
+  // HOMEFOLD(사용자 "입력칸은 안잠궈"): 잠금은 보기만 막는다 — 입력·[📷]·[저장]은 켜져 있다.
   await expect(page.locator('#journalRoot [data-journal-diary-open]')).toHaveText('오늘 하루 기록 ›');
   await expect(page.locator('#journalRoot [data-journal-lines]')).toHaveCount(0);
   await expect(page.locator('#journalRoot [data-journal-input]')).toBeEnabled();
