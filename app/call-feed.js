@@ -78,7 +78,9 @@ registerScreenFind('calls', {
 });
 
 // ---------- data
-function load() { return (loadP = loadNow()); }
+// DEBT-RENDER ①: 읽는 중인 첫 읽기는 다시 보내지 않는다(inFlight). 첫 읽기는 모듈을 불러올 때 시작하고 그 약속이 첫 그림 약속이다(맨 아래).
+let inFlight = null;
+function load() { const p = loadP = loadNow(); inFlight = p; p.finally(() => { if (inFlight === p) inFlight = null; }); return p; }
 async function loadNow() {
   const owner = scopeOf(rt), me = ++run; state.loading = true; if (!state.loaded) paint();
   try {
@@ -622,11 +624,11 @@ function bind() {
 bind();
 
 window.addEventListener('kptu:view-changed', e => {
-  if (e.detail?.view === 'calls') { if (!state.loaded || state.owner !== scopeOf(rt)) void load(); else paint(); return; }
+  if (e.detail?.view === 'calls') { if (!state.loaded || state.owner !== scopeOf(rt)) { if (!inFlight) void load(); } else paint(); return; }
   layer = null; boxLayer = null; state.link = null; state.who = null; state.sum = null; state.edit = null; state.confirm = null; state.box = 'work'; menu.close?.(null, true);
   window.dispatchEvent(new CustomEvent('kptu:where-item', {detail:{view:'calls', name:null}}));
 });
-window.addEventListener('kptu:session-changed', () => { run++; layer = null; boxLayer = null; undo = null; state = fresh(); if (view()) paint(); });
+window.addEventListener('kptu:session-changed', () => { run++; inFlight = null; layer = null; boxLayer = null; undo = null; state = fresh(); if (view()) paint(); });
 pc.addEventListener?.('change', () => { if (view() && !view().classList.contains('hidden')) { if (pc.matches) for (const l of [layer, boxLayer]) l?.close(); if (pc.matches) { layer = null; boxLayer = null; } paint(); } });
 paint();
 // 원장 근거 ‹원문›이 부른다: 목록을 읽은 뒤 그 통화를 연다. 지워졌거나 목록에 없으면 열지 않는다.
@@ -646,3 +648,5 @@ async function showCall(id) {
   select(id); return true;
 }
 window.KPTUCallFeed = {reload:() => load(), open:openCall, show:showCall};
+// RULE-한번에그리기(AGENTS.md 4절, DEBT-RENDER ①): 첫 목록을 받아 그린 뒤 화면이 보인다 — view-loader.js screen()이 이 약속을 기다린다.
+window.__KPTU_CALLS_READY__ = load();
