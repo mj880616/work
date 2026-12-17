@@ -894,6 +894,9 @@ test('1280 하루 기록 날짜 칸 우클릭: 그날을 고르고 그날 하루
  const f=await fixture(page,{width:1280});await openDiary(page,1280);
  await page.evaluate(()=>{window.__kept=[];window.addEventListener('contextmenu',e=>window.__kept.push(!e.defaultPrevented));});
  const menu=page.locator('#diaryDetailMenu'),detail=page.locator('#diaryRoot [data-diary-detail]');
+ // STAB122b(#4592 첫 실행 갈래 13): 달 격자는 이 달 기록을 받기 전에 먼저 그려진다(loadMonth). 받기 전에 우클릭하면 그날 상세에 ⋯가 없어
+ // 메뉴를 열지 않고(빈 날과 같은 길), 곧 기록이 와 글만 보였다. 그날 칸에 기록(글·사진)이 붙은 뒤 누른다.
+ await expect(cell(page,'2026-10-03')).toHaveAttribute('aria-label',/, (사진|글)/);
  const b=await cell(page,'2026-10-03').boundingBox(),x=Math.round(b.x+b.width/2),y=Math.round(b.y+b.height/2);
  await page.mouse.click(x,y,{button:'right'});
  await expect(cell(page,'2026-10-03')).toHaveAttribute('aria-pressed','true');
