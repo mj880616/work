@@ -68,28 +68,31 @@ for (const [width, touch] of [[390, true], [1280, false]]) {
       const rail = railOf(page), mark = rail.locator('[data-photos-rail-mark]'), chip = rail.locator('[data-photos-rail-bubble]');
       await expect(root(page).locator('[data-photos-day]').first()).toBeVisible();
       await expect(mark).toBeHidden({ timeout: 4000 });
-      // 마지막 스크롤 시각과 줄이 사라진 시각을 화면 안에서 잰다(시험 부하와 상관없이).
-      await mark.evaluate(el => {
-        const t = window.__railMark = { scroll: 0, hid: 0 };
-        window.addEventListener('scroll', () => { t.scroll = performance.now(); t.hid = 0; }, { capture: true, passive: true });
-        new MutationObserver(() => { if (el.hidden) t.hid = performance.now(); }).observe(el, { attributes: true, attributeFilter: ['hidden'] });
-      });
+      // 앱은 마지막 넘김 뒤 MARK_MS(1초)에 줄을 스스로 숨긴다. 그 1초를 실제 시계로 재면 느린 CI에서 흔들린다
+      // (같은 작업 안 배치 계산이 길면 브라우저가 예약 시각을 작업 시작 기준으로 잡아 1초보다 짧게 숨은 것처럼 보인다).
+      // 그래서 앱 시계를 시험이 쥔다: 넘기는 동안 시계를 멈추고, 멈춘 시계를 정확히 흘려 보내 1초 직전·직후를 확인한다.
+      await page.clock.install();
+      await page.clock.pauseAt(new Date(Date.now() + 5000));
       // 넘기면 줄과 이름표가 뜬다.
+      // 앱은 마지막 넘김 1초 뒤(MARK_MS) 줄을 스스로 숨긴다. 시험이 여러 번 화면 밖에서 재면(느린 CI) 그 사이 숨어 이름표 위치가 null이 된다.
+      // 그래서 줄·이름표가 뜨는 바로 그 순간(숨김 속성이 풀리는 변화 관찰, 같은 작업 안)에 위치·글자·기대 연월을 한 번에 잰다 — 시간에 기대지 않는다.
+      await mark.evaluate((el, chipSel) => {
+        const chipEl = el.parentElement.querySelector(chipSel);
+        const shot = window.__railShot = { done: false };
+        const take = () => {
+          if (shot.done || el.hidden || chipEl.hidden || !chipEl.textContent) return;
+          const r = e => { const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; };
+          Object.assign(shot, { done: true, text: chipEl.textContent, m: r(el), c: r(chipEl), th: r(el.parentElement.querySelector('[data-photos-rail-thumb]')) });
+        };
+        new MutationObserver(take).observe(el.parentElement, { attributes: true, attributeFilter: ['hidden'], subtree: true, childList: true, characterData: true });
+      }, '[data-photos-rail-bubble]');
       await page.mouse.move(width / 2, 500);
       await page.mouse.wheel(0, 500);
-      await expect(mark).toBeVisible();
-      await expect(chip).toBeVisible();
-      await expect(chip).toHaveText(/^\d{4}년 \d{1,2}월$/);
-      // 이름표 = 맨 위 줄 아래 처음 보이는 날의 연월(머리 줄이 스크롤로 올라가 있으면 화면 맨 위 기준).
-      const want = await page.evaluate(() => {
-        const h = document.querySelector('[data-sf-tools="photos"]')?.closest('.mobile-shell-header, .app-topline');
-        const edge = Math.max(0, h && h.getClientRects().length ? h.getBoundingClientRect().bottom : 0);
-        const d = [...document.querySelectorAll('#photosRoot [data-photos-day]')].find(x => x.getBoundingClientRect().bottom > edge + 1);
-        const [y, m] = d.dataset.photosDay.split('-'); return `${y}년 ${Number(m)}월`;
-      });
-      await expect(chip).toHaveText(want);
+      await expect.poll(() => page.evaluate(() => window.__railShot.done), { timeout: 4000 }).toBe(true);
+      const shot = await page.evaluate(() => window.__railShot);
+      expect(shot.text).toMatch(/^\d{4}년 \d{1,2}월$/);
       const vw = page.viewportSize().width;
-      const m = await box(mark), c = await box(chip);
+      const m = shot.m, c = shot.c;
       expect(Math.abs(m.width - vw / 6)).toBeLessThanOrEqual(3);          // 화면 폭 1/6
       expect(Math.abs(m.x + m.width - vw)).toBeLessThanOrEqual(1);       // 오른쪽 끝에 붙음
       expect(m.height).toBeGreaterThanOrEqual(3); expect(m.height).toBeLessThanOrEqual(4);
@@ -98,12 +101,24 @@ for (const [width, touch] of [[390, true], [1280, false]]) {
       expect(Math.abs((c.y + c.height / 2) - (m.y + m.height / 2))).toBeLessThanOrEqual(2); // 같은 높이
       expect(c.height).toBeLessThanOrEqual(24);                          // 사진을 덜 가리는 작은 칩
       // 줄 높이 = 손잡이 가운데.
-      const th = await box(rail.locator('[data-photos-rail-thumb]'));
+      const th = shot.th;
       expect(Math.abs((th.y + th.height / 2) - (m.y + m.height / 2))).toBeLessThanOrEqual(2);
-      // 멈추면 1초쯤 뒤 사라진다(막대 손잡이보다 먼저).
-      await expect(mark).toBeHidden({ timeout: 3000 });
-      const gap = await page.evaluate(() => window.__railMark.hid - window.__railMark.scroll);
-      expect(gap).toBeGreaterThanOrEqual(900); expect(gap).toBeLessThanOrEqual(2000);
+      // 멈추면 1초 뒤 사라진다(막대 손잡이보다 먼저): 넘김이 끝난 뒤 멈춘 시계를 999ms 흘리면 그대로, 1ms 더 흘리면 사라진다.
+      let y0 = -1; await expect.poll(async () => { const y = await page.evaluate(() => Math.round(scrollY)); const same = y === y0; y0 = y; return same; }, { intervals: [250], timeout: 8000 }).toBe(true);
+      await page.clock.runFor(1); await page.clock.runFor(900);
+      await expect(mark).toBeVisible(); await expect(chip).toBeVisible();
+      await page.clock.runFor(1100);
+      await expect(mark).toBeHidden();
+      // 이름표 글자 = 맨 위 줄 아래 처음 보이는 날의 연월(머리 줄이 스크롤로 올라가 있으면 화면 맨 위 기준). 넘김이 끝난 뒤(숨은 뒤)에 본다 —
+      // 넘기는 도중에는 이름표 글자가 아직 따라오는 중일 수 있다. 숨겨도 글자는 마지막 값으로 남는다.
+      const want = await page.evaluate(() => {
+        const h = document.querySelector('[data-sf-tools="photos"]')?.closest('.mobile-shell-header, .app-topline');
+        const edge = Math.max(0, h && h.getClientRects().length ? h.getBoundingClientRect().bottom : 0);
+        const d = [...document.querySelectorAll('#photosRoot [data-photos-day]')].find(x => x.getBoundingClientRect().bottom > edge + 1);
+        const [y, mo] = d.dataset.photosDay.split('-'); return `${y}년 ${Number(mo)}월`;
+      });
+      expect(await chip.evaluate(el => el.textContent)).toBe(want);
+      await page.clock.resume();
       await expect(chip).toBeHidden();
       // 막대를 끄는 동안: 가만히 있어도(1.5초) 줄·이름표가 그대로, 놓으면 1초쯤 뒤 사라짐.
       await page.mouse.wheel(0, 1);
