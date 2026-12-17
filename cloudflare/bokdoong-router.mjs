@@ -1,5 +1,5 @@
 import { ccBoardResponse, ccBoardRoute } from './cc-board.mjs';
-import { WEB2_CSP, WEB2_REFERRER_POLICY, WEB2_REPORTING_ENDPOINTS, WEB2_SECURITY_HEADERS, web2CspPage } from './web2-csp.mjs';
+import { WEB2_CSP, WEB2_ENFORCE_CSP, WEB2_REFERRER_POLICY, WEB2_REPORTING_ENDPOINTS, WEB2_SECURITY_HEADERS, web2CspPage } from './web2-csp.mjs';
 
 // ORGMOVE2: the repository lives in the workonplus organization; Pages answers only on this one address.
 const PAGES_ORIGIN = 'https://workonplus.github.io';
@@ -11,7 +11,11 @@ const SERVICES = Object.freeze({
   'arsenal.bokdoong.com': {
     root: '/work/personal/arsenal-match-archive/',
     prefix: '/work/personal/arsenal-match-archive/'
-  }
+  },
+  // BLOG 주소 ①(docs/design/blog.md 6-4 ①, 요청 #3650): the new share address. Only the share page, the few app files it
+  // draws with and favicon.svg are answered here (allowedPath); everything else is 404. It is a different origin from the
+  // app (workonplus.com), so a fault in the page that draws shared writing never reaches the app's sign-in.
+  'share.workonplus.com': { root: '/work/share/', prefix: '/work/share/' }
 });
 
 // DOMAIN-주소이전 ①-D1: Web2 (/work/app/**) is served on bokdoong.com only, with the Web2 rules (HTML freshness,
@@ -216,8 +220,12 @@ export const SHARE_APP_FILES = Object.freeze([
   '/work/app/share-pages-model.mjs', '/work/app/ed-schema.mjs', '/work/app/ed-render.mjs', '/work/app/video-embed.mjs'
 ]);
 
+// The hosts that answer the share page (/work/share/**). work.bokdoong.com keeps answering until the 301 step (blog.md 6-4 ③).
+export const SHARE_NEW_HOST = 'share.workonplus.com';
+export const SHARE_HOSTS = Object.freeze(new Set(['work.bokdoong.com', SHARE_NEW_HOST]));
+
 export function shareAppFile(host, path) {
-  return host === 'work.bokdoong.com' && SHARE_APP_FILES.includes(path);
+  return SHARE_HOSTS.has(host) && SHARE_APP_FILES.includes(path);
 }
 
 function movesToWeb2(host, path) {
@@ -276,6 +284,9 @@ function web1ClosedResponse(method) {
 }
 
 function allowedPath(host, path) {
+  if (host === SHARE_NEW_HOST) {
+    return path.startsWith(SERVICES[host].prefix) || SHARE_APP_FILES.includes(path) || path === '/work/favicon.svg';
+  }
   if (web2Host(host)) {
     return path === '/favicon.png' || path === '/favicon.ico' || path.startsWith(WEB2_PREFIX) || newHostKept(host, path);
   }
@@ -463,7 +474,7 @@ export function cleanShareDescription(raw) {
 }
 
 // info = {title, description?, image?}; ask = {token}|{slug} decides the (token-checked) picture address.
-export function withSharePreview(html, info, ask) {
+export function withSharePreview(html, info, ask, host = 'work.bokdoong.com') {
   const safe = escapeHtml(info.title);
   // Replacement functions, so "$&" and similar in a title stay literal.
   let out = html
@@ -479,7 +490,8 @@ export function withSharePreview(html, info, ask) {
   }
   if (info.image) {
     const query = ask.token ? `t=${ask.token}` : `s=${ask.slug}`;
-    const src = escapeHtml(`https://work.bokdoong.com${SHARE_IMAGE_PATH}?${query}`);
+    // The picture is answered on the share host the card was asked on (SHARE_HOSTS), never on another host.
+    const src = escapeHtml(`https://${SHARE_HOSTS.has(host) ? host : 'work.bokdoong.com'}${SHARE_IMAGE_PATH}?${query}`);
     // The shared icon (512px) and its size are replaced; the real size is unknown, so none is claimed.
     out = out
       .replace(/<meta property="og:image" content="[^"]*">/, () => `<meta property="og:image" content="${src}">`)
@@ -534,7 +546,7 @@ async function sharePreviewImage(request, incoming) {
     'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' } });
 }
 
-async function sharePreview(originUrl, init, ask) {
+async function sharePreview(originUrl, init, ask, host) {
   const [upstream, info] = await Promise.all([fetch(new Request(originUrl, init)), shareInfo(ask)]);
   const headers = new Headers(upstream.headers);
   headers.set('Cache-Control', 'no-store');
@@ -545,7 +557,7 @@ async function sharePreview(originUrl, init, ask) {
   }
   const html = await upstream.text();
   for (const name of ['Content-Length', 'Content-Encoding', 'ETag', 'Last-Modified']) headers.delete(name);
-  return new Response(info ? withSharePreview(html, info, ask) : html, { status: 200, headers });
+  return new Response(info ? withSharePreview(html, info, ask, host) : html, { status: 200, headers });
 }
 
 // info = {title, description?, image?}. The blog page has no card tags of its own, so they are added (HTML-escaped).
@@ -644,9 +656,9 @@ export default {
         Location: `https://work.bokdoong.com${SHARE_PAGE}?s=${slug}`,
         'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } });
     }
-    if (host === 'work.bokdoong.com' && incoming.pathname === SHARE_IMAGE_PATH) return sharePreviewImage(request, incoming);
-    const sharePage = host === 'work.bokdoong.com' && incoming.pathname === SHARE_PAGE;
-    if (host === 'work.bokdoong.com' && incoming.pathname === '/work/share' && (incoming.searchParams.has('t') || incoming.searchParams.has('s'))) {
+    if (SHARE_HOSTS.has(host) && incoming.pathname === SHARE_IMAGE_PATH) return sharePreviewImage(request, incoming);
+    const sharePage = SHARE_HOSTS.has(host) && incoming.pathname === SHARE_PAGE;
+    if (SHARE_HOSTS.has(host) && incoming.pathname === '/work/share' && (incoming.searchParams.has('t') || incoming.searchParams.has('s'))) {
       // GitHub Pages would add the slash but drop the link value (it is never sent there).
       incoming.pathname = SHARE_PAGE;
       return Response.redirect(incoming.href, 301);
@@ -692,7 +704,7 @@ export default {
     if (shareAsk && request.method === 'GET' && previewBot(request)) {
       // The bot gets the full page every time: no conditional or partial answers to rewrite.
       for (const name of ['If-None-Match', 'If-Modified-Since', 'Range']) headers.delete(name);
-      return sharePreview(originUrl, { method: 'GET', headers, redirect: 'manual', cache: 'no-store' }, shareAsk);
+      return sharePreview(originUrl, { method: 'GET', headers, redirect: 'manual', cache: 'no-store' }, shareAsk, host);
     }
     const upstream = await fetch(new Request(originUrl, {
       method: request.method,
@@ -740,16 +752,18 @@ export default {
       responseHeaders.set('Clear-Site-Data', '"cache"');
       responseHeaders.append('Set-Cookie', `${EPOCH_COOKIE}=${CACHE_EPOCH}; Path=/work/app/; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax`);
     }
-    // SEC-Web2CSP 1단계: Web2 첫 화면·로그인 화면에만 보고 전용 CSP(막지 않음)와 Referrer-Policy. 304에도 붙여 저장된 헤더를 갱신한다.
-    if (web2Path(host, incoming.pathname) && web2CspPage(incoming.pathname) && (upstream.status === 200 || upstream.status === 304)) {
-      responseHeaders.set('Content-Security-Policy-Report-Only', WEB2_CSP);
-      // 보고 받는 곳(I-5): CSP의 report-to 이름이 가리키는 주소. 막는 단계로 바꾸지 않는다.
-      responseHeaders.set('Reporting-Endpoints', WEB2_REPORTING_ENDPOINTS);
-      responseHeaders.set('Referrer-Policy', WEB2_REFERRER_POLICY);
-    }
     // SEC-보안헤더: bokdoong.com의 Web2 응답(화면·파일·오류 모두)에 끼워 넣기 금지·형식 추측 금지를 붙인다.
     if (web2Path(host, incoming.pathname)) {
       for (const [name, value] of WEB2_SECURITY_HEADERS) responseHeaders.set(name, value);
+    }
+    // SEC-Web2CSP: Web2 첫 화면·로그인 화면에만 보고 전용 CSP(정책 전체)와 Referrer-Policy. 304에도 붙여 저장된 헤더를 갱신한다.
+    // OPS1(#3646) 2단계 첫 판: 같은 두 화면의 막는 CSP는 스크립트 쪽 정책(frame-ancestors 포함)으로 바꾼다(위 frame-ancestors 한 줄을 대신함).
+    if (web2Path(host, incoming.pathname) && web2CspPage(incoming.pathname) && (upstream.status === 200 || upstream.status === 304)) {
+      responseHeaders.set('Content-Security-Policy', WEB2_ENFORCE_CSP);
+      responseHeaders.set('Content-Security-Policy-Report-Only', WEB2_CSP);
+      // 보고 받는 곳(I-5): 보고 전용 정책의 report-to 이름이 가리키는 주소.
+      responseHeaders.set('Reporting-Endpoints', WEB2_REPORTING_ENDPOINTS);
+      responseHeaders.set('Referrer-Policy', WEB2_REFERRER_POLICY);
     }
     const response = new Response(body, { status: upstream.status, headers: responseHeaders });
     if (immutableAsset && edgeCache) {

@@ -361,8 +361,12 @@ test('다른 화면으로 가면 조직 관리 ⋯는 빠지고, 폭이 바뀌�
 });
 test('조직 관리 빈 곳 우클릭은 화면 ⋯ 메뉴를 연다 1280px',async({page})=>{
  await fixture(page,{width:1280});await clickView(page,'team');await expect(page.locator('#teamView [data-screen-tools="line"] #soTeamMore')).toBeVisible();
- const pane=await page.locator('#soOrganizationList').boundingBox();
- await page.mouse.click(pane.x+pane.width/2,pane.y+pane.height+40,{button:'right'});
+ // SPL1(2026-12-12): 두 칸 보기의 목록 칸은 창 남은 높이까지만 자라는 자기 스크롤 틀이다. 줄이 많아 칸이 창 아래 끝까지 차면 '목록 아래 빈 곳'은
+ // 칸 안 마지막 줄 아래이고, 줄이 적어 칸이 줄 높이만큼이면 칸 바로 아래다(칸 안 아래 끝은 마지막 줄 위라 줄 우클릭이 된다).
+ const pane=await page.locator('#soOrganizationList').boundingBox(),last=await page.locator('#soOrganizationList [data-so-org]').last().boundingBox();
+ const paneBottom=pane.y+pane.height,lastBottom=last.y+last.height,y=paneBottom-lastBottom>=24?lastBottom+Math.min(40,(paneBottom-lastBottom)/2):paneBottom+40;
+ expect(y,'빈 곳이 창 안').toBeLessThan(page.viewportSize().height);
+ await page.mouse.click(pane.x+pane.width/2,y,{button:'right'});
  await expect(page.locator('#soTeamMenu [data-so-settings]')).toBeVisible();
 });
 
