@@ -43,11 +43,12 @@ function sentMessageId(result: Any): number {
   return Number(created?.message?.id) || 0;
 }
 
-export const connectGramjs: TgConnect = async (session, creds) => {
-  const client = new TelegramClient(new sessions.StringSession(session), creds.apiId, creds.apiHash, {
+// 운영 Edge에서 TCP 연결이 막혀 CONNECT_FAILED(2026-12-17 첫 로그인 시도) → 설계 3절 판정대로 같은 라이브러리 웹소켓(WSS, 443)으로 한 번 더.
+const makeClient = (session: string, creds: { apiId: number; apiHash: string }, useWSS: boolean) =>
+  new TelegramClient(new sessions.StringSession(session), creds.apiId, creds.apiHash, {
     connectionRetries: 1, // 0이면 연결을 한 번도 시도하지 않는다(가능성 시험 2차)
     autoReconnect: false,
-    useWSS: false,
+    useWSS,
     timeout: 10,
     floodSleepThreshold: 0,
     deviceModel: "WORK ON+ 서버", // 텔레그램 '기기' 목록에 보이는 이름(사용자가 알아보고 끊을 수 있게)
@@ -57,11 +58,31 @@ export const connectGramjs: TgConnect = async (session, creds) => {
     systemLangCode: "ko",
     baseLogger: new Logger(LogLevel.NONE), // 만들 때 찍는 판 안내까지 끈다
   });
+
+// 연결 실패 원인은 여기서 찍지 않는다(어댑터는 기록하지 않음). 오류 종류·짧은 글을 diag에 담아 던지고,
+// 기록은 판단 부분(handler)의 log 한 곳이 글자만 남겨 쓴다(tgConnectDiag).
+const why = (e: unknown) => {
+  const x = e as Any;
+  const kind = String(x?.constructor?.name || typeof e);
+  const msg = String(x?.errorMessage || x?.message || x || "");
+  return `${kind}:${msg}`;
+};
+
+const tryConnect = async (client: TelegramClient, way: string, notes: string[]): Promise<boolean> => {
   try { (client as Any).setLogLevel("none"); } catch { /* 옛 판 */ }
-  await client.connect();
-  if (!client.connected) {
-    try { await client.destroy(); } catch { /* 이미 끊김 */ }
-    throw { errorMessage: "CONNECT_FAILED" };
+  try { await client.connect(); } catch (e) { notes.push(`${way}=${why(e)}`); }
+  if (client.connected) return true;
+  if (!notes.some((n) => n.startsWith(`${way}=`))) notes.push(`${way}=not_connected`);
+  try { await client.destroy(); } catch { /* 이미 끊김 */ }
+  return false;
+};
+
+export const connectGramjs: TgConnect = async (session, creds) => {
+  const notes: string[] = [];
+  let client = makeClient(session, creds, true);
+  if (!(await tryConnect(client, "wss", notes))) {
+    client = makeClient(session, creds, false);
+    if (!(await tryConnect(client, "tcp", notes))) throw { errorMessage: "CONNECT_FAILED", diag: notes.join(";") };
   }
   const api: TgClient = {
     save: () => String((client.session as Any).save() || ""),

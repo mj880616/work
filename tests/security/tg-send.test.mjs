@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  createTgSendHandler, sessionKeyOf, seal, unseal, tgErrorName, pickCandidates, personName, TG_SEND_LIMITS,
+  createTgSendHandler, sessionKeyOf, seal, unseal, tgErrorName, tgConnectDiag, pickCandidates, personName, TG_SEND_LIMITS,
 } from '../../supabase/functions/tg-send/handler.ts';
 import {
   createHandler, TG_SEND_TOOLS, TG_SEND_RULE, TG_SEND_CONFIRM, TG_SEND_NOTICE, validateArguments, findTool, dbToolName, mapRpcFailure,
@@ -122,6 +122,14 @@ test('세션 암호문: 열쇠 모양(32바이트)만, 용도가 다르거나 �
   assert.equal(await unseal(KEY, 'pending', ct), null);
   assert.equal(await unseal(await sessionKeyOf('cd'.repeat(32)), 'session', ct), null);
   assert.equal(await unseal(KEY, 'session', ct.slice(0, -2) + (ct.endsWith('AA') ? 'BB' : 'AA')), null);
+});
+
+test('연결 실패 원인(diag)은 글자만 기록: 숫자(주소·번호)·기호는 버리고 120자까지, 없으면 빈 글', () => {
+  assert.equal(tgConnectDiag({ errorMessage: 'CONNECT_FAILED', diag: 'wss=Error:WebSocket closed 1006;tcp=not_connected' }), 'wss=Error:WebSocket closed ;tcp=not_connected');
+  assert.equal(tgConnectDiag({ errorMessage: 'CONNECT_FAILED', diag: `tcp=Error:connect 149.154.167.51:443 ${SESSION}` }).match(/\d/), null);
+  assert.ok(tgConnectDiag({ diag: 'x'.repeat(500) }).length <= 120);
+  assert.equal(tgConnectDiag({ errorMessage: 'CONNECT_FAILED' }), '');
+  assert.equal(tgConnectDiag(null), '');
 });
 
 test('텔레그램 오류는 이름만(번호·세션 등 다른 글은 버림)', () => {
