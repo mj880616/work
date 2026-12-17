@@ -93,9 +93,11 @@ const sec = ms => (Math.max(0, ms) / 1000).toFixed(1);
 export function loadTimeText(t) {
   if (!t || !Number.isFinite(t.start)) return '';
   if (!Number.isFinite(t.shown)) return '';
-  const total = sec(t.shown - t.start);
-  if (!Number.isFinite(t.url)) return `${total}초`;
-  return `${total}초 (주소 ${sec(t.url - t.start)} · 사진 ${sec(t.shown - t.url)})`;
+  const all = Math.max(0, t.shown - t.start);
+  if (!Number.isFinite(t.url)) return `${sec(all)}초`;
+  // 주소·사진은 총합 안에서 나눈다(STAB124e): 느린 기기에서 주소 시각이 다 뜬 때보다 늦거나 시작보다 이르게 잡혀도 한 줄이 서로 어긋나 보이지 않는다.
+  const address = Math.min(all, Math.max(0, t.url - t.start));
+  return `${sec(all)}초 (주소 ${sec(address)} · 사진 ${sec(all - address)})`;
 }
 
 // PHOTO-전체화면확대(요청함 10/31 19:23): 크게 보기 안 사진 확대·축소(갤럭시 갤러리와 같은 손동작). 화면 없는 순수 함수(단위 시험 대상).

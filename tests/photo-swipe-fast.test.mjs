@@ -62,6 +62,17 @@ test('load time line: total (address · picture) in seconds, nothing before the 
   assert.equal(model.loadTimeText({start:0, url:200, shown:null}), '');
   assert.equal(model.loadTimeText(null), '');
 });
+test('load time line: 주소·사진은 총합 안에서 나뉜다(시각 순서가 어긋나도 한 줄이 서로 안 어긋남, STAB124e)', () => {
+  // 주소 시각이 다 뜬 때보다 늦거나(시작보다 이르거나) 해도 '주소 + 사진 = 총합'이 지켜진다.
+  assert.equal(model.loadTimeText({start:0, url:1800, shown:1500}), '1.5초 (주소 1.5 · 사진 0.0)');
+  assert.equal(model.loadTimeText({start:300, url:0, shown:1800}), '1.5초 (주소 0.0 · 사진 1.5)');
+  const parse = text => text.match(/^(\d+\.\d)초 \(주소 (\d+\.\d) · 사진 (\d+\.\d)\)$/).slice(1).map(Number);
+  for (let i = 0; i < 2000; i++) {
+    const start = Math.random() * 3000, url = Math.random() * 6000, shown = start + Math.random() * 4000;
+    const [total, a, b] = parse(model.loadTimeText({start, url, shown}));
+    assert.ok(Math.abs(total - (a + b)) <= 0.11, JSON.stringify({start, url, shown, total, a, b}));
+  }
+});
 test('loader peek: only what is already in memory, no request', async () => {
   let calls = 0;
   const l = createThumbLoader({fetchUrls:async ids => { calls++; return {urls:Object.fromEntries(ids.map(id => [id, 'https://t.example.test/' + id])), failed:{}}; }});
