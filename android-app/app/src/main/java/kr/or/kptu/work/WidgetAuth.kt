@@ -61,6 +61,7 @@ object WidgetRules {
     /**
      * APP-뒤에서받기 ①(요청 #4226, BackDown.kt): [파일] 클라우드 → 이 폰 받기. 물음표 없는 정확한 주소에 JSON 두 모양만 보낸다(BackDownRules.allowedBody):
      * media(원본 읽기, Range) 하나, 또는 trash(옮기기 원본 휴지통, confirm) 하나. 웹 화면이 쓰는 같은 서버 요청이다. 그 밖의 action·multipart는 보내지 않는다.
+     * APP-뒤에서올리기 ②(요청 #4226 ②, BackPut.kt): 이 폰 → 클라우드 올리기의 upload_open·upload_resume·upload_progress·upload_done 네 모양(BackPutRules.allowedBody)도.
      */
     const val CLOUD_FILES = "$SUPABASE/functions/v1/cloud-files"
 
@@ -75,7 +76,8 @@ object WidgetRules {
         if (url == PhotoWordsRules.URL) return parts == null && method == "POST" && PhotoWordsRules.allowedBody(body)
         // PHO5 ⑤: 사진 생김새 숫자 묶음·닮은 사진은 정해진 줄 모양·주소만(PhotoLooksRules.allowedBody).
         PhotoLooksRules.allowedBody(method, url, body)?.let { return parts == null && it }
-        if (url == CLOUD_FILES) return parts == null && method == "POST" && BackDownRules.allowedBody(body)
+        // APP-뒤에서올리기 ②(요청 #4226 ②): 이 폰 → 클라우드 올리기 네 모양(BackPutRules.allowedBody)도 같은 주소에.
+        if (url == CLOUD_FILES) return parts == null && method == "POST" && (BackDownRules.allowedBody(body) || BackPutRules.allowedBody(body))
         if (parts == null) return url != BASKET_FILES && url != LIBRARY_FILES
         if (method != "POST" || body != null) return false
         if (url == LIBRARY_FILES) return BackUploadRules.allowedParts(parts)
@@ -753,6 +755,54 @@ class WidgetSession(
             return BackDownRules.trashResult(res.status, MiniJson.parse(res.body), ids.size)
         }
         return BackDownRules.Trashed.SignedOut
+    }
+
+    // ── 뒤에서 올리기 ②: 이 폰 → 클라우드(APP-뒤에서올리기 ②, 요청 #4226 ②, BackPut.kt) ──
+
+    /**
+     * cloud-files 올리기 요청 한 번(본문은 BackPutRules의 네 모양만 — send가 다시 본다). 401이면 토큰을 버리고 한 번만 다시.
+     * 작업공간·받을 폴더 색인 확인은 서버가 로그인 사용자로 한다(요청에 작업공간 id 없음).
+     */
+    fun cloudCall(body: String): BackPutRules.Reply {
+        if (!BackPutRules.allowedBody(body)) return BackPutRules.Reply.Failed(BackPutRules.INTERNAL, false)
+        for (attempt in 0..1) {
+            val token = when (val t = accessToken()) {
+                is Outcome.Ok -> t.value
+                is Outcome.SignedOut -> return BackPutRules.Reply.SignedOut
+                is Outcome.Failed -> return BackPutRules.Reply.Failed(if (t.reason == "network") BackPutRules.NETWORK else BackPutRules.SERVER, true)
+            }
+            val headers = mapOf("Authorization" to "Bearer $token", "apikey" to WidgetRules.PUBLIC_KEY, "Content-Type" to "application/json")
+            val res = try {
+                send(WidgetRequest("POST", WidgetRules.CLOUD_FILES, headers, body))
+            } catch (_: IOException) {
+                // 같은 요청을 다시 보내도 겹치지 않는다(열기는 다시 걸리면 이미 연 줄 id로 잇고, 진행·끝은 같은 줄을 다시 맞춘다).
+                return BackPutRules.Reply.Failed(BackPutRules.NETWORK, true)
+            }
+            if (res.status == 401) {
+                synchronized(lock) {
+                    if (access == token) {
+                        access = null
+                        accessUntil = 0L
+                    }
+                }
+                if (attempt == 0) continue
+                return BackPutRules.Reply.SignedOut
+            }
+            val parsed = try { MiniJson.parse(res.body) } catch (_: Exception) { null }
+            return BackPutRules.reply(res.status, parsed)
+        }
+        return BackPutRules.Reply.SignedOut
+    }
+
+    /** 이어 올리기 주소에 조각 하나(로그인 머리글 없이). 주소가 그 클라우드 올리기 주소가 아니면 보내지 않는다. */
+    fun cloudPut(source: String, url: String, file: File, start: Long, end: Long, total: Long): BackPutRules.Sent {
+        if (!BackPutRules.isUploadUrl(source, url)) return BackPutRules.Sent.Failed(BackPutRules.REFUSED, false)
+        val res = try {
+            http.put(url, file, start, end, total)
+        } catch (_: IOException) {
+            return BackPutRules.Sent.Failed(BackPutRules.NETWORK, true)
+        }
+        return BackPutRules.sent(res.status, res.body)
     }
 
     // ── 위젯 로그아웃(설계 5절 폐기 1) ──

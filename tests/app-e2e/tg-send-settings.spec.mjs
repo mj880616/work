@@ -20,7 +20,7 @@ const ITEMS = [
   {job_id: JOBS[0].id, position: 2, name: '가상 둘', status: 'failed', reason: 'PRIVACY'},
 ];
 
-async function boot(page, {allowed = true, status = 'off', ready = true, needPassword = false, jobs = JOBS} = {}) {
+async function boot(page, {allowed = true, status = 'off', ready = true, needPassword = false, jobs = JOBS, items = ITEMS} = {}) {
   const state = {calls: [], checks: [], errors: [], current: status};
   page.on('pageerror', e => state.errors.push(e.message));
   await page.route(SB, async route => {
@@ -43,7 +43,7 @@ async function boot(page, {allowed = true, status = 'off', ready = true, needPas
       else if (action === 'disconnect') { state.current = 'off'; data = {ok: true, status: 'off'}; }
     }
     else if (path === '/rest/v1/app_tg_sends') data = jobs;
-    else if (path === '/rest/v1/app_tg_send_items') data = ITEMS;
+    else if (path === '/rest/v1/app_tg_send_items') data = items;
     else if (path === '/rest/v1/app_workspace_members') data = [{workspace_id: workspace.id, user_id: user.id, role: 'owner'}];
     else if (path === '/rest/v1/app_workspaces') data = [workspace];
     else if (path === '/rest/v1/app_profiles') data = [{user_id: user.id, display_name: 'QA'}];
@@ -147,4 +147,27 @@ test('서버 준비 전(비밀값 없음): [코드 받기]를 누를 수 없고 
   await expect(p.locator('[data-tgs-start]')).toBeDisabled();
   await expect(p).toContainText('서버 준비가 아직 안 됐어요');
   expect(state.calls.map(c => c.action)).toEqual(['status']);
+});
+
+// VF121f 남은 문제 ①②: 보낸 글 사람 이름은 글자 바꾸기를 한 번만 한다('&'·'<'가 든 이름이 '&amp;'처럼 보이지 않음, HTML로 실행되지도 않음).
+// 폰 412에서 설명이 길어도 오른쪽 요약('1/2명 보냄')은 잘리지 않는다.
+test('보낸 글: 이름의 &·<·>는 글자 그대로 한 번만, 폰에서 요약 칸이 잘리지 않음 (412px)', async ({page}) => {
+  await page.setViewportSize({width: 412, height: 915});
+  const items = [
+    {job_id: JOBS[0].id, position: 1, name: '가상&셋 <b>굵게</b>', status: 'sent', reason: null},
+    {job_id: JOBS[0].id, position: 2, name: '아주 긴 가상 이름 하나 둘 셋 넷 다섯 여섯 일곱', status: 'failed', reason: 'PRIVACY'},
+  ];
+  const state = await boot(page, {status: 'connected', items});
+  await openProfile(page);
+  await enter(page);
+  const p = panel(page);
+  await p.locator('[data-tgs-sends] summary').click();
+  const line = p.locator('.mr-log li').first();
+  await expect(line).toContainText('가상&셋 <b>굵게</b> 보냄');
+  await expect(line).not.toContainText('&amp;');
+  await expect(line.locator('b')).toHaveCount(0);
+  const sum = line.locator('.sl-sum');
+  await expect(sum).toHaveText('1/2명 보냄');
+  expect(await sum.evaluate(el => el.scrollWidth <= el.clientWidth + 0.5)).toBe(true);
+  expect(state.errors).toEqual([]);
 });

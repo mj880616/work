@@ -59,7 +59,8 @@ export function mountTgSendSettings(host, {rt = window.KPTURuntime, onSummary} =
     if (!sends.jobs.length) return '';
     return `<ol class="mr-log">${sends.jobs.map(job => {
       const line = sendLine(job, sends.items);
-      const people = line.people.map(p => `${esc(p.name)} ${esc(p.result)}`).join(' · ');
+      // 글자 바꾸기(esc)는 infoRow가 desc에 한 번만 한다(여기서 또 하면 '&'가 '&amp;'로 보임).
+      const people = line.people.map(p => `${p.name} ${p.result}`).join(' · ');
       return `<li>${infoRow({label: line.text || '(빈 글)', desc: [when(job.created_at), people].filter(Boolean).join(' · '), sum: line.sum})}</li>`;
     }).join('')}</ol>`;
   }
