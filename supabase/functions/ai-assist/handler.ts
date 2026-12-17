@@ -900,8 +900,8 @@ async function readLinkNote(ctx: Ctx, noteId: string, withFiles: boolean) {
   if (!note || String(note.id).toLowerCase() !== noteId || String(note.workspace_id).toLowerCase() !== ctx.workspaceId) {
     throw new Fail(404, "not_found");
   }
-  // 일기·보관됨·AI 제외는 보내지 않는다(todo-radar 결정 7, app_basket_confirm_links와 같은 조건).
-  if (note.kind === "diary" || note.archived_at != null || note.ai_export_allowed !== true) throw new Fail(422, "note_excluded");
+  // 보관됨·AI 제외는 보내지 않는다(todo-radar 결정 7). DAY-합치기(2026-12-12 사용자 결정): 하루 기록도 AI 재료라 종류로는 빼지 않는다.
+  if (note.archived_at != null || note.ai_export_allowed !== true) throw new Fail(422, "note_excluded");
   // NOTE-AI제외정리: 통째로 빼지 않고 비밀번호·토큰·키 모양 부분만 가린다(note-secret.ts aiNoteRow).
   return aiNoteRow(note);
 }
@@ -1374,17 +1374,18 @@ async function loadRadarSources(ctx: Ctx, sinceIso: string): Promise<{ sources: 
   const full = (rows: unknown[]) => { if (rows.length >= RADAR_READ_LIMIT) partial = true; };
 
   // NOTE-AI제외정리: 노트는 통째로 빼지 않고 비밀 모양 부분만 가린 복사본을 쓴다(note-secret.ts aiNoteRow).
-  const notes = (await readList(ctx, `app_notes?workspace_id=eq.${ws}&kind=in.(basket,note,work)&archived_at=is.null&ai_export_allowed=is.true&updated_at=gte.${since}&select=id,workspace_id,kind,title,raw_text,occurred_at,updated_at,journal_day,archived_at,ai_export_allowed&order=updated_at.desc&limit=${RADAR_READ_LIMIT}`)).map(aiNoteRow);
+  const notes = (await readList(ctx, `app_notes?workspace_id=eq.${ws}&kind=in.(basket,note,diary)&archived_at=is.null&ai_export_allowed=is.true&updated_at=gte.${since}&select=id,workspace_id,kind,title,raw_text,occurred_at,updated_at,journal_day,archived_at,ai_export_allowed&order=updated_at.desc&limit=${RADAR_READ_LIMIT}`)).map(aiNoteRow);
   full(notes);
   for (const n of notes) {
     if (!isUuid(n.id) || String(n.workspace_id).toLowerCase() !== ctx.workspaceId) continue;
-    if (!["basket", "note", "work"].includes(String(n.kind)) || n.archived_at != null || n.ai_export_allowed !== true) continue;
+    if (!["basket", "note", "diary"].includes(String(n.kind)) || n.archived_at != null || n.ai_export_allowed !== true) continue;
     const text = [typeof n.title === "string" ? n.title : "", typeof n.raw_text === "string" ? n.raw_text : ""].filter(Boolean).join("\n");
     const at = timeOf(n.updated_at);
-    const day = n.kind === "work" && typeof n.journal_day === "string" && DAY_RE.test(n.journal_day) ? n.journal_day
+    const day = n.kind === "diary" && typeof n.journal_day === "string" && DAY_RE.test(n.journal_day) ? n.journal_day
       : kstDay(n.kind === "basket" && Number.isFinite(timeOf(n.occurred_at)) ? timeOf(n.occurred_at) : at);
     if (!text || !Number.isFinite(at)) continue;
-    sources.push({ kind: n.kind as "basket" | "note" | "work", id: n.id.toLowerCase(), day, at, text });
+    // DAY-합치기: 하루 기록(kind=diary)은 '오늘 한 일' 재료(work)로 넘긴다.
+    sources.push({ kind: n.kind === "diary" ? "work" : n.kind as "basket" | "note", id: n.id.toLowerCase(), day, at, text });
   }
 
   const meetings = await readList(ctx, `app_meetings?workspace_id=eq.${ws}&updated_at=gte.${since}&select=id,workspace_id,title,series_name,meeting_at,transcript_text,updated_at,project_id&order=updated_at.desc&limit=50`);
@@ -1957,6 +1958,12 @@ async function readAutoRuns(ctx: Ctx, nowMs: number): Promise<AutoRunInfo> {
 export const ORG_MOVED_KINDS = Object.freeze(["status_row", "weekly_line"] as const);
 // 옛 사업 진행 기록에서 옮긴 사업 기록 줄의 출처 종류(migration 20261109130000_record_one_biz_move). 원장 자동 기록 재료에서 뺀다.
 export const BIZ_MOVED_KIND = "progress";
+// DAY-합치기: 옮기기 migration이 붙인 뒤 고친 적 없는 하루 기록(metadata.day_merge.at = updated_at).
+export function mergedUntouched(n: Record<string, unknown>): boolean {
+  const meta = n.metadata && typeof n.metadata === "object" ? n.metadata as Record<string, unknown> : null;
+  const merge = meta?.day_merge && typeof meta.day_merge === "object" ? meta.day_merge as Record<string, unknown> : null;
+  return !!merge && typeof merge.at === "string" && typeof n.updated_at === "string" && timeOf(merge.at) === timeOf(n.updated_at);
+}
 async function loadAutoSources(ctx: Ctx, sinceIso: string, log: Log, nowMs: number): Promise<{ sources: AutoSource[]; stampOnly: AutoSource[]; partial: boolean }> {
   const ws = encodeURIComponent(ctx.workspaceId), since = encodeURIComponent(sinceIso);
   const sources: AutoSource[] = [];
@@ -1965,17 +1972,20 @@ async function loadAutoSources(ctx: Ctx, sinceIso: string, log: Log, nowMs: numb
   const full = (rows: unknown[], limit = AUTO_READ_LIMIT) => { if (rows.length >= limit) partial = true; };
 
   // NOTE-AI제외정리: 노트는 통째로 빼지 않고 비밀 모양 부분만 가린 복사본을 쓴다(note-secret.ts aiNoteRow).
-  const notes = (await readList(ctx, `app_notes?workspace_id=eq.${ws}&kind=in.(basket,note,work)&archived_at=is.null&ai_export_allowed=is.true&updated_at=gte.${since}&select=id,workspace_id,kind,title,raw_text,occurred_at,updated_at,journal_day,archived_at,ai_export_allowed&order=updated_at.desc&limit=${AUTO_READ_LIMIT}`)).map(aiNoteRow);
+  const notes = (await readList(ctx, `app_notes?workspace_id=eq.${ws}&kind=in.(basket,note,diary)&archived_at=is.null&ai_export_allowed=is.true&updated_at=gte.${since}&select=id,workspace_id,kind,title,raw_text,occurred_at,updated_at,journal_day,archived_at,ai_export_allowed,metadata&order=updated_at.desc&limit=${AUTO_READ_LIMIT}`)).map(aiNoteRow);
   full(notes);
   for (const n of notes) {
     if (!isUuid(n.id) || String(n.workspace_id).toLowerCase() !== ctx.workspaceId) continue;
-    if (!["basket", "note", "work"].includes(String(n.kind)) || n.archived_at != null || n.ai_export_allowed !== true) continue;
+    if (!["basket", "note", "diary"].includes(String(n.kind)) || n.archived_at != null || n.ai_export_allowed !== true) continue;
     const text = [typeof n.title === "string" ? n.title : "", typeof n.raw_text === "string" ? n.raw_text : ""].filter(Boolean).join("\n");
     const at = timeOf(n.updated_at);
     if (!text || !Number.isFinite(at)) continue;
-    const day = n.kind === "work" && typeof n.journal_day === "string" && DAY_RE.test(n.journal_day) ? n.journal_day
+    const day = n.kind === "diary" && typeof n.journal_day === "string" && DAY_RE.test(n.journal_day) ? n.journal_day
       : kstDay(n.kind === "basket" && Number.isFinite(timeOf(n.occurred_at)) ? timeOf(n.occurred_at) : at);
-    sources.push({ kind: n.kind as "basket" | "note" | "work", id: n.id.toLowerCase(), stamp: n.updated_at as string, day, at, text });
+    // DAY-합치기: 하루 기록(kind=diary)은 '오늘 한 일' 재료(work)로 넘긴다. 옮기기 migration(20261213020000)이 옛 '오늘 한 일'을 붙인 뒤
+    // 아무도 고치지 않은 하루 기록은 그 글을 옛 업무일지 행에서 이미 읽었으므로 AI에 다시 보내지 않고 처리 표에만 적는다.
+    const src: AutoSource = { kind: n.kind === "diary" ? "work" : n.kind as "basket" | "note", id: n.id.toLowerCase(), stamp: n.updated_at as string, day, at, text };
+    if (n.kind === "diary" && mergedUntouched(n)) stampOnly.push(src); else sources.push(src);
   }
 
   const meetings = await readList(ctx, `app_meetings?workspace_id=eq.${ws}&updated_at=gte.${since}&select=id,workspace_id,title,series_name,meeting_at,transcript_text,activity_kind,updated_at&order=updated_at.desc&limit=50`);
@@ -3523,15 +3533,15 @@ async function loadScheduleMaterial(ctx: Ctx, from: string, toExclusive: string)
       if (text) records.push({ day: kstDay(at), at, type: "org_update", label: orgName.get(org)!, text });
     }
   }
-  const notes = (await readList(ctx, `app_notes?workspace_id=eq.${ws}&kind=in.(basket,work)&archived_at=is.null&ai_export_allowed=is.true&occurred_at=gte.${fromIso}&occurred_at=lt.${toIso}&select=id,workspace_id,kind,raw_text,occurred_at,journal_day,archived_at,ai_export_allowed&order=occurred_at.desc&limit=${RADAR_READ_LIMIT}`)).map(aiNoteRow);
+  const notes = (await readList(ctx, `app_notes?workspace_id=eq.${ws}&kind=in.(basket,diary)&archived_at=is.null&ai_export_allowed=is.true&occurred_at=gte.${fromIso}&occurred_at=lt.${toIso}&select=id,workspace_id,kind,raw_text,occurred_at,journal_day,archived_at,ai_export_allowed&order=occurred_at.desc&limit=${RADAR_READ_LIMIT}`)).map(aiNoteRow);
   full(notes, RADAR_READ_LIMIT);
   for (const n of notes) {
-    if (!isUuid(n.id) || String(n.workspace_id).toLowerCase() !== ctx.workspaceId || !["basket", "work"].includes(String(n.kind))) continue;
+    if (!isUuid(n.id) || String(n.workspace_id).toLowerCase() !== ctx.workspaceId || !["basket", "diary"].includes(String(n.kind))) continue;
     if (n.archived_at != null || n.ai_export_allowed !== true || typeof n.raw_text !== "string" || !n.raw_text.trim()) continue;
     const at = timeOf(n.occurred_at);
     if (!Number.isFinite(at)) continue;
-    const day = n.kind === "work" && typeof n.journal_day === "string" && DAY_RE.test(n.journal_day) ? n.journal_day : kstDay(at);
-    records.push({ day, at, type: n.kind === "work" ? "work" : "update", label: "", text: n.raw_text });
+    const day = n.kind === "diary" && typeof n.journal_day === "string" && DAY_RE.test(n.journal_day) ? n.journal_day : kstDay(at);
+    records.push({ day, at, type: n.kind === "diary" ? "work" : "update", label: "", text: n.raw_text });
   }
   const projectIds = [...projectName.keys()];
   for (let i = 0; i < projectIds.length; i += IN_CHUNK) {
@@ -3980,12 +3990,13 @@ async function runJournalDraft(ctx: Ctx, input: JournalDraftInput, deps: RadarDe
   if (existing) return skip("done", existing);
   let lines: unknown;
   try {
-    lines = await rest(ctx, `app_notes?workspace_id=eq.${ws}&kind=eq.work&journal_day=eq.${day}&select=id&limit=1`);
+    // DAY-합치기: '그날 줄 있음' = 그날 하루 기록 글에 빈 줄 아닌 줄이 있음(사진만 있는 하루 기록은 줄 없음).
+    lines = await rest(ctx, `app_notes?workspace_id=eq.${ws}&kind=eq.diary&journal_day=eq.${day}&select=raw_text&limit=1`);
   } catch {
     throw new Fail(503, "read_unavailable");
   }
   if (!Array.isArray(lines)) throw new Fail(503, "read_unavailable");
-  if (lines.length) return skip("has_line");
+  if (lines.some((r) => typeof (r as Record<string, unknown>)?.raw_text === "string" && String((r as Record<string, unknown>).raw_text).trim())) return skip("has_line");
   const material = journalDraftMaterial(day, input.lines);
   if (!material) return skip("no_material");
 
@@ -4565,7 +4576,7 @@ async function runWorkScope(ctx: Ctx, input: WorkScopeInput, deps: RadarDeps): P
   const ws = encodeURIComponent(ctx.workspaceId), days = weekDayKeys(input.week_start);
   let rows: unknown;
   try {
-    rows = await rest(ctx, `app_notes?workspace_id=eq.${ws}&kind=eq.work&journal_day=gte.${days[0]}&journal_day=lte.${days[6]}&select=id,workspace_id,kind,raw_text,journal_day,archived_at,ai_export_allowed&order=journal_day.asc&limit=8`);
+    rows = await rest(ctx, `app_notes?workspace_id=eq.${ws}&kind=eq.diary&journal_day=gte.${days[0]}&journal_day=lte.${days[6]}&select=id,workspace_id,kind,raw_text,journal_day,archived_at,ai_export_allowed&order=journal_day.asc&limit=8`);
   } catch {
     throw new Fail(503, "read_unavailable");
   }
@@ -4956,7 +4967,7 @@ async function runFileName(ctx: Ctx, input: FileNameInput, deps: RadarDeps): Pro
     if (!note || String(note.id).toLowerCase() !== input.id) throw new Fail(404, "not_found");
     const att = (Array.isArray(note.attachments) ? note.attachments : []).find((a: unknown) => !!a && typeof a === "object" && (a as Record<string, unknown>).drive_file_id === input.drive_file_id) as Record<string, unknown> | undefined;
     if (!att || typeof att.file_name !== "string") throw new Fail(404, "not_found");
-    if (note.kind === "diary" || note.archived_at != null || note.ai_export_allowed !== true) return skip("not_allowed");
+    if (note.archived_at != null || note.ai_export_allowed !== true) return skip("not_allowed");
     fileName = att.file_name; text = noteOcrText(att);
   } else if (input.target === "task") {
     const row = await readOne(ctx, `app_task_attachments?google_task_id=eq.${encodeURIComponent(input.id)}&drive_file_id=eq.${file}&workspace_id=eq.${ws}&select=drive_file_id,file_name&limit=2`);
@@ -5432,7 +5443,7 @@ async function markNoteSendable(ctx: Ctx, sources: AskSource[]) {
   try {
     const rows = await rest(ctx, `app_notes?workspace_id=eq.${encodeURIComponent(ctx.workspaceId)}&id=in.(${notes.map((s) => s.id).join(",")})&select=id,kind,title,raw_text,ai_export_allowed&limit=${notes.length}`);
     if (Array.isArray(rows)) {
-      const ok = (rows as Record<string, unknown>[]).filter((r) => r?.ai_export_allowed === true && r.kind !== "diary");
+      const ok = (rows as Record<string, unknown>[]).filter((r) => r?.ai_export_allowed === true);
       allowed = new Set(ok.map((r) => String(r.id).toLowerCase()));
       for (const r of ok) { const t = askNoteAiText(r); if (t !== undefined) aiText.set(String(r.id).toLowerCase(), t); }
     }

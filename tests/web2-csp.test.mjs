@@ -51,7 +51,7 @@ test('정책: 옛 Web1 게시판 원문 주소·wss: 없음, 앱 코드도 그 �
   for (const file of ['app/index.html', 'app/app.js', 'app/loader-v2.js']) assert.doesNotMatch(readFileSync(file, 'utf8'), /raw\.githubusercontent\.com/);
 });
 
-// OPS1(#3646) 2단계 준비(Worker가 붙이는 것은 다음 PR): 막는 정책은 스크립트 쪽 지시어만, 값은 보고 전용 정책과 한 글자도 다르지 않고, 넓히는 값이 없다.
+// OPS1(#3646) 2단계 첫 판: 막는 정책은 스크립트 쪽 지시어만, 값은 보고 전용 정책과 한 글자도 다르지 않고, 넓히는 값이 없다.
 test('막는 정책: 스크립트·작업자·플러그인·base·끼워 넣기만, 1단계 값 그대로, 보고 지시어 없음', () => {
   const enforce = WEB2_ENFORCE_CSP.split('; ');
   assert.deepEqual(enforce.map(part => part.split(' ')[0]), [...WEB2_ENFORCE_DIRECTIVES]);
@@ -92,8 +92,8 @@ test('Worker: workonplus.com의 Web2 첫 화면·로그인 화면에만 보고 �
       assert.equal(response.headers.get('Content-Security-Policy-Report-Only'), WEB2_CSP, `${url} ${status}`);
       assert.equal(response.headers.get('Referrer-Policy'), 'strict-origin-when-cross-origin');
       assert.equal(response.headers.get('Reporting-Endpoints'), WEB2_REPORTING_ENDPOINTS, `${url} ${status}`);
-      // 1단계 정책 전체는 막지 않는다. 막는 CSP는 SEC-보안헤더의 frame-ancestors 하나뿐이다.
-      assert.equal(response.headers.get('Content-Security-Policy'), "frame-ancestors 'self'");
+      // OPS1 2단계 첫 판: 이 두 화면의 막는 CSP는 스크립트 쪽 정책(frame-ancestors 포함). 나머지 지시어는 계속 보고만.
+      assert.equal(response.headers.get('Content-Security-Policy'), WEB2_ENFORCE_CSP, `${url} ${status}`);
     }
   }
 });
@@ -128,11 +128,12 @@ test('Worker: workonplus.com의 Web2 응답 전부에 frame-ancestors·X-Frame-O
     ['https://workonplus.com/work/app/login/missing/', page(404)]
   ]) {
     const response = await request(url, upstream);
-    assert.equal(response.headers.get('Content-Security-Policy'), "frame-ancestors 'self'", url);
+    const cspPage = url.endsWith('/work/app/') || url.endsWith('/work/app/?view=calendar') || url.endsWith('/work/app/login/');
+    assert.equal(response.headers.get('Content-Security-Policy'), cspPage ? WEB2_ENFORCE_CSP : "frame-ancestors 'self'", url);
     assert.equal(response.headers.get('X-Frame-Options'), 'SAMEORIGIN', url);
     assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff', url);
   }
-  // 첫 화면은 막는 헤더(frame-ancestors)와 보고 전용 CSP가 함께 붙는다.
+  // 첫 화면은 막는 헤더(스크립트 쪽 + frame-ancestors)와 보고 전용 CSP가 함께 붙는다.
   const home = await request('https://workonplus.com/work/app/', page());
   assert.equal(home.headers.get('Content-Security-Policy-Report-Only'), WEB2_CSP);
 });
