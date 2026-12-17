@@ -101,7 +101,7 @@ import {
   type FamilyMessage, type FamilyRecent, parseFamily,
 } from "./family.ts";
 import {
-  parseTelegram, rawLines, TELEGRAM_INSTRUCTIONS, TELEGRAM_SCHEMA, telegramMaterial, tgOrgEvidenced, TG_LIMITS, type TgDay, type TgEarlier, type TgMessage, type TgPromise,
+  parseTelegram, rawLines, TELEGRAM_INSTRUCTIONS, TELEGRAM_SCHEMA, telegramMaterial, tgOrgEvidenced, TG_LIMITS, type TgDay, type TgEarlier, type TgMessage, type TgOpenPromise, type TgPromise,
 } from "./telegram.ts";
 
 export type Env = (name: string) => string | undefined;
@@ -954,6 +954,48 @@ export async function saveWaiting(db: Db, rows: WaitingRow[], log: Log) {
   }
 }
 
+// FORGETWORK ①-b2 저절로 닫힘(요청 4411, 설계 2-2절): 이 묶음에 '나'가 아닌 보낸 사람의 이름표 열쇠가 있으면, 그 사람이 전에 한 약속 중 아직 기다리는 것(최근 20줄)을
+// 재료(w1…)로 붙여 AI가 '이번 메시지에서 해 줬다'를 함께 답하게 한다(추가 호출 0). 읽기 실패·표 없음은 빈 목록(소식 처리는 그대로).
+export type OpenWaiting = TgOpenPromise & { id: string };
+const UUID_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export async function openWaiting(db: Db, ws: string, input: TelegramInput, self: ReadonlySet<string>, log: Log): Promise<OpenWaiting[]> {
+  const labelOf = new Map<string, string>();
+  const present = new Set(input.messages.map((m) => m.sender));
+  for (const s of input.senders) {
+    if (typeof s.key !== "string" || !WHO_KEY.test(s.key) || !present.has(s.label) || self.has(s.label)) continue;
+    if (!labelOf.has(s.key)) labelOf.set(s.key, s.label);
+  }
+  if (!labelOf.size) return [];
+  try {
+    const keys = [...labelOf.keys()].slice(0, 30).map((k) => encodeURIComponent(k)).join(",");
+    const rows = await db.get(`${WAITING_TABLE}?workspace_id=eq.${ws}&status=eq.waiting&who_key=in.(${keys})&select=id,who_key,what,due_day&order=said_day.desc&limit=${TG_LIMITS.openPromises}`);
+    const out: OpenWaiting[] = [];
+    for (const r of rows) {
+      const label = typeof r.who_key === "string" ? labelOf.get(r.who_key) : undefined;
+      if (!label || typeof r.id !== "string" || !UUID_ID.test(r.id) || typeof r.what !== "string" || !r.what) continue;
+      out.push({ id: r.id, ref: `w${out.length + 1}`, sender: label, what: r.what, due: typeof r.due_day === "string" ? r.due_day : null });
+    }
+    return out;
+  } catch {
+    log("telegram_waiting_open_failed", { stage: "READ" });
+    return [];
+  }
+}
+// AI가 '왔다'고 한 줄만 '받음(저절로)'으로 옮긴다(되돌리기는 화면 몫). 아직 기다리는 줄만 고치고, 실패해도 던지지 않는다.
+export async function closeKeptWaiting(db: Db, ws: string, open: OpenWaiting[], kept: number[] | undefined, nowMs: number, log: Log) {
+  const ids = (kept ?? []).map((i) => open[i]?.id).filter((id): id is string => typeof id === "string");
+  if (!ids.length) return 0;
+  try {
+    const at = new Date(nowMs).toISOString();
+    const n = await db.patch(`${WAITING_TABLE}?workspace_id=eq.${ws}&status=eq.waiting&id=in.(${ids.join(",")})&select=id`, { status: "received", auto_closed: true, decided_at: at, updated_at: at });
+    log("telegram_waiting_auto_closed", { count: n });
+    return n;
+  } catch {
+    log("telegram_waiting_auto_close_failed", { count: ids.length });
+    return 0;
+  }
+}
+
 async function runTelegram(db: Db, ws: string, input: TelegramInput, nowMs: number, deps: AiDeps) {
   const today = kstDay(nowMs);
   if (await isFamilyRoom(db, ws, input.room_key, deps.log)) throw new Fail(400, "FAMILY_ROOM");
@@ -999,8 +1041,9 @@ async function runTelegram(db: Db, ws: string, input: TelegramInput, nowMs: numb
   const { names, self } = settledValue(settled[3]);
   const earlier = settledValue(settled[4]);
   const filter = settledValue(settled[5]);
+  const open = await openWaiting(db, ws, input, self, deps.log);
   const partial = input.part > 1 || input.cont || input.total > input.messages.length;
-  const material = telegramMaterial(input.day, input.room_label, input.messages, orgs, projects, partial, names, earlier.items, self, input.chat_kind, filter.notMine);
+  const material = telegramMaterial(input.day, input.room_label, input.messages, orgs, projects, partial, names, earlier.items, self, input.chat_kind, filter.notMine, open);
   // 부르기 전에 횟수를 먼저 센다(ai-assist와 같음).
   await addDay(db, ws, today, "telegram", { ai_requests: 1 }, nowMs);
   const result = await callOpenAi({ doFetch: deps.doFetch, sleep: deps.sleep, log: deps.log }, config.key, {
@@ -1020,7 +1063,7 @@ async function runTelegram(db: Db, ws: string, input: TelegramInput, nowMs: numb
     await recordAiEvent(db, ws, today, config.model, usage, deps.log);
   }
   const text = result.ok ? outputText(result.raw) : null;
-  const parsedAi = result.ok ? parseTelegram(text, input.messages.length, orgs, projects, (i) => self.has(input.messages[i].sender)) : null;
+  const parsedAi = result.ok ? parseTelegram(text, input.messages.length, orgs, projects, (i) => self.has(input.messages[i].sender), open.length) : null;
   if (!parsedAi) {
     // 실패하면 아무것도 저장하지 않는다(설계 3.2절). 앱 스크립트가 다시 보낸다. 3번째 실패면 판정 실패로 센다.
     const code = result.ok ? "AI_INVALID_RESPONSE" : result.code.toUpperCase();
@@ -1080,6 +1123,7 @@ async function runTelegram(db: Db, ws: string, input: TelegramInput, nowMs: numb
   if (asksFound) deps.log("telegram_ask_not_saved", { count: asksFound });
   if (parsedAi.promiseDropped) deps.log("telegram_promise_dropped", { count: parsedAi.promiseDropped });
   await saveWaiting(db, waiting, deps.log);
+  await closeKeptWaiting(db, ws, open, parsedAi.kept, nowMs, deps.log);
   return callResult({ kept });
 }
 

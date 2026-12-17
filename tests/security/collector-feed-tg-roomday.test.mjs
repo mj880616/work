@@ -79,7 +79,7 @@ test('day가 있으면 AI는 한 번, 소식 저장 뒤 touch → day_add 순서
   assert.deepEqual(Object.keys(add.p_part).sort(),['batch','first_at','headline','lines','open_ref']);
   // 지시문·답 형식에 day가 있고, 요약 재료도 같은 호출 하나에 담긴다
   const req=h.calls.openai[0];
-  assert.deepEqual(req.text.format.schema.required,['day','items']);
+  assert.deepEqual(req.text.format.schema.required,['day','items','kept_promises']); // FORGETWORK ①-b2: 저절로 닫힘 칸
   assert.match(req.input[0].content,/day/);
 });
 
