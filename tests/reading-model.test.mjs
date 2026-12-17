@@ -308,8 +308,29 @@ test('readingNote: 원문·출처·저장 시각을 노트 한 장으로, 긴 �
 test('[노트로 만들기]: 글 보기 머리 ⋯ 메뉴 · 기존 노트 만들기 길 · 원문을 받은 뒤에만', () => {
   const src = readFileSync(new URL('../app/reading.js', import.meta.url), 'utf8');
   // S70-40b 글 보기 머리: 테두리 단추 줄이 없어져 [노트로 만들기]도 머리 ⋯(headMenu) 안 — 목록 줄 ⋯에는 없다.
-  assert.match(src, /const making = headMenu \? `<button type="button" class="row-act" data-rd-act="make"/);
+  assert.match(src, /const making = headMenu (&& !isNoteRow\(row\) )?\? `<button type="button" class="row-act" data-rd-act="make"/); // SAVEDWRITE ①: 직접 쓴 글에는 [노트로] 없음
   assert.match(src, /state\.noteBusy === id \|\| state\.bodyFor !== id \? ' disabled' : ''/);
   assert.match(src, /else if \(act === 'make' && state\.open === id\) void makeNote\(id\);/);
   assert.match(src, /createNoteDoc\(\{title: made\.title, raw_text: made\.raw_text, source: made\.source\}/);
+});
+
+// SAVEDWRITE ①(요청 #4607): 직접 쓴 글 줄 = 노트를 가리키는 줄(주소 없음). 제목·글자는 끼워 읽은 노트, 두 번째 자리 '직접 씀', 원문 받기·다시 가져오기 없음.
+test('직접 쓴 글 줄: 노트 제목(없으면 노트 첫 줄)·직접 씀·원문 받기 대상 아님', async () => {
+  const m = await import('../app/reading-model.mjs');
+  const base = {id: 'a7800000-0000-4000-8000-000000000009', origin: 'note', note_id: 'c7800000-0000-4000-8000-000000000001', url: null, title: null, site: null,
+    saved_at: '2026-12-17T03:00:00Z', read_at: '2026-12-17T03:00:00Z', body_state: 'pending', body_at: null};
+  assert.equal(m.isNoteRow(base), true);
+  assert.equal(m.isNoteRow({...base, origin: 'direct'}), false);
+  assert.equal(m.isNoteRow({...base, note_id: 'x'}), false);
+  assert.deepEqual(m.lineOf({...base, note: {title: '가상 제목', raw_text: '가상 본문'}}),
+    {id: base.id, url: '', title: '가상 제목', site: m.NOTE_SITE, day: '12/17', unread: false, area: null, state: 'ok'});
+  assert.equal(m.lineOf({...base, note: {title: null, raw_text: '\n  첫 줄 글  \n둘째'}}).title, '첫 줄 글');
+  assert.equal(m.lineOf({...base, note: null}).title, '제목 없음'); // 노트가 휴지통에 갔으면 끼워 읽기가 비어 온다
+  assert.equal(m.noteText({...base, note: {raw_text: '가상 본문'}}), '가상 본문');
+  assert.equal(m.noteText({...base, origin: 'direct', note: {raw_text: '가상 본문'}}), '');
+  assert.equal(m.stateLine(base), '');
+  assert.equal(m.canRetry(base), false);
+  assert.equal(m.needsRefetch(base), false);
+  assert.deepEqual(m.refetchBatches([base]), []);
+  assert.equal(m.NOTE_COLS, 'note_id,note:app_notes(title,raw_text)');
 });
