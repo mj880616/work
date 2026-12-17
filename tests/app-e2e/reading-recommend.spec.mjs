@@ -123,9 +123,9 @@ test('추천 PC 1280: 읽기 아래 [추천]에서 열고, 열 때 한 번에 �
   // DEBT-RENDER ①: 화면 불러오기가 첫 그림 약속(__KPTU_RECS_READY__)을 기다린다 — 서버 답이 오기 전에는 추천 화면이 아직 보이지 않고
   // (위쪽 가는 줄만), 답이 오면 12줄이 다 그려진 채로 보인다(빈 자리 → 일부 → 전부로 바뀌는 모양이 없다).
   await page.evaluate(() => {
+    // 화면이 들어오는 순간(라우터가 보인 같은 차례 — kptu:view-changed)의 모양을 적는다.
     window.__rcSeen = [];
-    const tick = () => { const v = document.querySelector('#recsView'); if (v && !v.classList.contains('hidden') && v.getClientRects().length) window.__rcSeen.push(v.querySelectorAll('[data-rc-row]').length + ':' + v.querySelectorAll('kptu-wait').length); requestAnimationFrame(tick); };
-    requestAnimationFrame(tick);
+    window.addEventListener('kptu:view-changed', e => { if (e.detail?.view !== 'recs') return; const v = document.querySelector('#recsView'); window.__rcSeen.push(v.querySelectorAll('[data-rc-row]').length + ':' + v.querySelectorAll('kptu-wait').length); });
   });
   await page.waitForFunction(() => window.KPTURouter && document.querySelector('#appView.kptu-ui-ready'));
   // 여는 약속은 기다리지 않는다(기다리면 첫 그림 상한 FIRST_PAINT_MS를 넘겨 버린다).
@@ -304,9 +304,9 @@ test('의견 폰 412: 숫자는 첫 그림에 함께 채워져 보이고(0 → n
   const f = await boot(page, 412, { seedNotes: SEED, hold });
   // DEBT-RENDER ①: 의견 수도 첫 그림 약속(__KPTU_RECS_READY__)에 들어 있다 — 받기 전에는 추천 화면이 아직 보이지 않고, 받으면 숫자가 채워진 채 보인다.
   await page.evaluate(() => {
+    // 화면이 들어오는 순간(라우터가 보인 같은 차례 — kptu:view-changed)의 모양을 적는다.
     window.__fbSeen = [];
-    const tick = () => { const v = document.querySelector('#recsView'); if (v && !v.classList.contains('hidden') && v.getClientRects().length) window.__fbSeen.push(v.querySelector('[data-fb-n]')?.textContent ?? '-'); requestAnimationFrame(tick); };
-    requestAnimationFrame(tick);
+    window.addEventListener('kptu:view-changed', e => { if (e.detail?.view !== 'recs') return; const v = document.querySelector('#recsView'); window.__fbSeen.push(v.querySelector('[data-fb-n]')?.textContent ?? '-'); });
   });
   await page.locator('#mobileMenuTab').click();
   const opening = clickSheetSub(page, 'recs'); // 추천 화면은 의견 수를 받은 뒤에야 보이므로 여기서 기다리지 않는다
