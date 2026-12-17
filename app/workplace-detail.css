@@ -287,6 +287,12 @@ details.okp-brief>summary{display:flex;gap:6px;align-items:baseline;cursor:point
 #wdUpdates [data-link-summary-form] .basket-link-file-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--ds-text-meta)}
 #wdUpdates [data-link-summary-form] .basket-link-file[data-removed] .basket-link-file-name{text-decoration:line-through;color:var(--kptu-muted)}
 
+/* PHOTO-더하기 P2(요청 #4180 ①): 기록 입력 칸 아래 '같은 날 사진 n장 · 붙일까요? [보기] [✕]' 한 줄. 테두리 없는 글자 단추, 줄 높이는 공용 기준값. */
+.wd-inbox-timephotos:not([hidden]){margin-top:var(--kptu-space-2)}
+.wd-inbox-timephotos .tp-suggest .tp-line,.wd-inbox-timephotos.tp-suggest .tp-line{min-height:var(--ds-compact-height-sm)}
+.wd-inbox-timephotos.tp-suggest .tp-line .mini{border:0;background:none;color:var(--kptu-ink);padding:0 var(--kptu-space-2);min-height:var(--ds-compact-height-sm);white-space:nowrap}
+.wd-inbox-timephotos.tp-suggest .tp-x{margin-left:auto;color:var(--kptu-muted)}
+.wd-inbox-timephotos.tp-suggest .tp-head{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* ORGNOW ④(요청 4511): 맨 위 '지금' 문단. 테두리·굵은 카드 없이 톤다운 바탕 한 줄, 글자·간격은 --ds-*만(px 직접값 없음).
    머리 오른쪽 '정리 중' 자리(.wd-now-busy)는 늘 잡혀 있어 글이 바뀌어도 높이가 바뀌지 않고, 저장된 것이 없을 때(회색 줄·기록 없음·실패)는 같은 최소 높이를 쓴다. */
 .wd-now{margin:0 0 var(--ds-gap-pane);padding:var(--ds-gap-bar) var(--ds-row-pad-x);border-radius:var(--kptu-radius-md);background:var(--kptu-surface-subtle);font-size:var(--ds-text-row);color:var(--kptu-ink)}
@@ -329,9 +335,3 @@ details.okp-brief>summary{display:flex;gap:6px;align-items:baseline;cursor:point
 .wd-now-new{margin-top:.4em;padding-top:.3em;border-top:.0625rem dashed var(--kptu-border)}
 .wd-now-new>.wd-now-sub{margin-top:0}
 .wd-now-acts{margin-top:.3em}
-/* PHOTO-더하기 P2(요청 #4180 ①): 기록 입력 칸 아래 '같은 날 사진 n장 · 붙일까요? [보기] [✕]' 한 줄. 테두리 없는 글자 단추, 줄 높이는 공용 기준값. */
-.wd-inbox-timephotos:not([hidden]){margin-top:var(--kptu-space-2)}
-.wd-inbox-timephotos .tp-suggest .tp-line,.wd-inbox-timephotos.tp-suggest .tp-line{min-height:var(--ds-compact-height-sm)}
-.wd-inbox-timephotos.tp-suggest .tp-line .mini{border:0;background:none;box-shadow:none;color:var(--kptu-ink);padding:0 var(--kptu-space-2);min-height:var(--ds-compact-height-sm);white-space:nowrap}
-.wd-inbox-timephotos.tp-suggest .tp-x{margin-left:auto;color:var(--kptu-muted)}
-.wd-inbox-timephotos.tp-suggest .tp-head{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
