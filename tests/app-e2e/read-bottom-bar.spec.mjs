@@ -162,7 +162,10 @@ for (const width of WIDTHS) {
     await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe(null);
     // 목록 마지막 줄이 막대에 가리지 않는다(끝까지 내렸을 때 — 막대가 있는 폰 틀).
     if (phone(width)) {
+      // SPL1 두칸따로(2026-12-12 사용자 요청 4264번): 두 칸 보기(600px~)의 목록은 자기 칸 안에서 스크롤한다 — 칸과 화면을 모두 끝까지 내린다.
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await list.evaluate(e => { const p = e.closest('.kptu-follow-pane') || e; p.scrollTop = p.scrollHeight; });
+      await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
       const last = await box(list.locator('.rd-row').last()), b = await box(bar(page));
       expect(last.y + last.height).toBeLessThanOrEqual(b.y + 0.5);
     }

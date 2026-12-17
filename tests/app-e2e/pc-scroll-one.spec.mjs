@@ -50,7 +50,8 @@ test('1280: 창이 떠 있는 동안 창 바깥 휠로 뒤 화면이 움직이�
   await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(0);
 });
 
-test('1280: 조직 보고 상세 칸 위 휠 — 칸 끝에 닿아도 문서(왼쪽 목록)는 그대로, 왼쪽 목록 위 휠은 문서가 내려가고 칸은 맨 위 줄 아래에 붙는다',async({page})=>{
+// SPL1 두칸따로(2026-12-12 사용자 요청 #4264): 왼쪽 목록도 붙은 칸이라 목록 위 휠은 목록만 굴린다(문서·상세 칸 그대로).
+test('1280: 조직 보고 상세 칸 위 휠 — 칸 끝에 닿아도 문서(왼쪽 목록)는 그대로, 왼쪽 목록 위 휠은 목록만 굴러가고, 두 칸은 맨 위 줄 아래에 붙는다',async({page})=>{
   await page.setViewportSize({width:1280,height:800});await openHome(page);
   await clickView(page,'team');
   const pane=page.locator('#wdDetailPane.kptu-follow-pane');await expect(pane).toBeVisible();
@@ -63,10 +64,13 @@ test('1280: 조직 보고 상세 칸 위 휠 — 칸 끝에 닿아도 문서(왼
   expect(await page.evaluate(()=>scrollY),'칸 끝에서 넘어가지 않음').toBe(0);
   const list=await page.locator('#soOrganizationList').boundingBox();await page.mouse.move(list.x+Math.min(list.width/2,120),Math.min(list.y+40,700));
   await page.mouse.wheel(0,400);
-  await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(0);
-  // 칸이 붙는 자리 = 맨 위 줄(40px) + 간격(8px) + 12px.
+  await expect.poll(()=>page.locator('#soOrganizationList').evaluate(e=>e.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(()=>scrollY),'왼쪽 목록 위 휠도 문서는 그대로').toBe(0);
+  // 칸이 붙는 자리 = 맨 위 줄(40px) + 간격(8px) + 12px. 두 칸 위에 긴 내용이 있어 문서를 내리면 두 칸은 그 자리에 붙는다.
+  await page.addStyleTag({content:'#teamView::before{content:"";display:block;height:900px}'});await settle(page);
   await page.evaluate(()=>scrollTo(0,1500));await settle(page);
   expect(await pane.evaluate(e=>Math.round(e.getBoundingClientRect().top))).toBe(60);
+  expect(await page.locator('#soOrganizationList').evaluate(e=>Math.round(e.getBoundingClientRect().top))).toBe(60);
   expect(await top(page)).toBe(0);
 });
 
