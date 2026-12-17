@@ -923,7 +923,7 @@ async function roomCore(room, folder, archived, text, current, isUndo = false, r
   if (repin && pinned) void fillPinLines();
   return true;
 }
-// 요청 #3885(바로 반영): [고정]·[고정 풀기]는 누르면 화면부터 바꾸고 서버 저장은 뒤에서 한다(공용 quick-act). 거절·실패하면 원래 모양으로 되돌리고 '저장하지 못했어요 [다시 시도]'.
+// 요청 3885번(바로 반영): [고정]·[고정 풀기]는 누르면 화면부터 바꾸고 서버 저장은 뒤에서 한다(공용 quick-act). 거절·실패하면 원래 모양으로 되돌리고 '저장하지 못했어요 [다시 시도]'.
 function pinRoom(room, on, isUndo = false) {
   const owner = scopeOf(rt), prev = roomRow(room), was = prev.pinned_at || null, at = on ? (was || new Date().toISOString()) : null;
   if (on === !!was) return Promise.resolve(false);
