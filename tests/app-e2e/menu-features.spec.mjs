@@ -29,7 +29,7 @@ for(const width of [1280,760,412]){
     const p=await placed(page);
     // MENU-폰막대(요청 4123번): 폰 하단바는 어느 폭이든 숨긴 메뉴 뺀 모든 메뉴, [메뉴] 창에는 메뉴 줄이 없다.
     expect(p.sheet).toEqual([]); // NAV-잊지말기메뉴뺌: 잊지 말기 칸 없음(홈 줄로만). // NAV-파일안브리핑: 브리핑 룸은 [파일] 안. // S71-61: HWP 편집은 메뉴가 아님(노트 안).
-    expect(p.bar).toEqual(['home','note','calendar','files','photos','read','team']);
+    expect(p.bar).toEqual(['home','note','calendar','life','files','photos','read','team']); // LIFE-L1
     // [읽기] 칸은 있고(저장한 글은 모두에게), 그 안 운영자 줄(읽을 거리·아스날)만 빠진다 — 칸을 누르면 저장한 글.
     expect(await page.locator('#appView [data-menu-id="read"]').first().getAttribute('data-view')).toBe('reading');
     if(width>760)await expect(page.locator('#appNav [data-nav-sub="read"] .nav-sub-btn')).toHaveText(['저장한 글','밑줄','메모']); // RLN1: 아래 막대와 같은 줄, 읽을 거리 줄만 빠짐
@@ -53,8 +53,8 @@ for(const width of [1280,760,412]){
     // NAV-파일·읽기합침: 저장값의 옛 자료실·파일은 [파일] 한 칸, 읽을 거리·저장한 글·아스날은 [읽기] 한 칸, 통화·텔레그램은 내 프로필 줄이라 빠진다.
     expect(p.sheet).toEqual([]); // MENU-폰막대: [메뉴] 창에 메뉴 줄 없음(모두 하단바). NAV-파일안브리핑: 저장값 brief는 [파일]로 읽음. // S71-61: 저장값의 hwp는 건너뜀
     // 운영자는 메뉴 순서를 저장해 둔 사람(OPERATOR_MENU_LAYOUT)이라 PC 왼쪽 메뉴도 그 저장 순서(하단바 칸 → 위 메뉴 → 아래 칸)다.
-    expect(p.pc).toEqual(['home','note','calendar','team','files','photos','read']); // NAV-잊지말기메뉴뺌: 저장값의 하단바 잊지 말기 자리에는 다른 기본 칸(노트)이 선다. // S69-71: '쓰는 법'은 계정 메뉴 안
-    expect(p.bar).toEqual(['home','note','calendar','team','files','photos','read']); // MENU-폰막대: 하단바 = PC 왼쪽 메뉴와 같은 순서
+    expect(p.pc).toEqual(['home','note','calendar','team','files','photos','read','life']); // LIFE-L1: 저장값에 없던 [생활]은 위 메뉴 끝 // NAV-잊지말기메뉴뺌: 저장값의 하단바 잊지 말기 자리에는 다른 기본 칸(노트)이 선다. // S69-71: '쓰는 법'은 계정 메뉴 안
+    expect(p.bar).toEqual(['home','note','calendar','team','files','photos','read','life']); // MENU-폰막대: 하단바 = PC 왼쪽 메뉴와 같은 순서
     await page.screenshot({path:`docs/design/screens/s61-41/menu-operator-${width}.png`});
     expect(errors).toEqual([]);
   });

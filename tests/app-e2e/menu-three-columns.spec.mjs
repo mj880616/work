@@ -14,7 +14,7 @@ async function openEdit(page,width){
 // 폰 하단바 순서(MENU-폰막대, 요청 4123번: 숨긴 메뉴 뺀 모든 메뉴, [메뉴] 창에는 메뉴 줄 없음)와 PC 왼쪽 메뉴의 위 줄·맨 아래 묶음.
 // 화면 폭과 관계없이 둘 다 같은 저장값으로 그려진다. 하단바에서는 아래 칸도 끝에 이어진다(선 없음).
 const sheetOrder=page=>page.evaluate(()=>[...document.querySelectorAll('#appView .mobile-tabs > button:not(#mobileMenuTab)')]
-  .map(el=>el.dataset.menuId||el.dataset.view||el.dataset.basketKindNav||'').filter(id=>!['home','note','calendar','files','photos'].includes(id)));
+  .map(el=>el.dataset.menuId||el.dataset.view||el.dataset.basketKindNav||'').filter(id=>!['home','note','calendar','life','files','photos'].includes(id)));
 const pcSide=page=>page.evaluate(()=>{
   const nav=document.querySelector('#appNav'),spacer=nav.querySelector('.sidebar-spacer');
   const below=id=>!!(spacer.compareDocumentPosition(nav.querySelector(`.nav-btn[data-menu-id="${id}"],.nav-btn[data-view="${id}"]`))&Node.DOCUMENT_POSITION_FOLLOWING);
@@ -56,7 +56,7 @@ for(const width of [1440,884,412]){
     expect((await ids(page,'rest')).at(-1)).toBe('team');
 
     // 서버 저장 모양은 {bar, rest}뿐이고 아래 칸은 rest 안 'bottom' 표시 뒤(DB 검사가 받는 모양 그대로).
-    await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['team','bottom','read']);
+    await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['photos','team','bottom','read']);
     expect(Object.keys(prefs.value.menu_layout).sort()).toEqual(['bar','rest']);
     await modal(page).locator('[data-close="menuEditModal"]').click();
     await expect(modal(page)).toBeHidden();
@@ -75,7 +75,7 @@ for(const width of [1440,884,412]){
     await openEdit(page,width);
     await modal(page).locator('[data-menu-edit-reset]').click();
     await expect.poll(()=>ids(page,'tail')).toEqual([]);
-    expect(await ids(page,'rest')).toEqual(['read','team']);
+    expect(await ids(page,'rest')).toEqual(['photos','read','team']);
     await expect.poll(()=>prefs.value?.menu_layout??null).toBeNull();
     await modal(page).locator('[data-close="menuEditModal"]').click();
     await expect.poll(()=>pcSide(page)).toEqual({moved:false,team:false,feed:[],first:''});

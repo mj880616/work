@@ -61,7 +61,7 @@ test('폰 하단 탭(모든 메뉴): 탭 아이콘 색, [메뉴] 탭이 메뉴 �
  const {errors}=await boot(page,390);
  const tabs=page.locator('.mobile-tabs > button');
  // MULTI-하단바기본노트(명진 11/13 15:24)·S68-37(명진 11/23): 메뉴를 바꾸지 않은 계정의 하단바는 홈·노트·일정·자료실·사진.
- await expect(tabs).toHaveText(['홈','노트','일정','파일','사진','읽기','조직·사업','메뉴']); // NAV-파일·읽기합침: 자료실 자리는 [파일] · MENU-폰막대(요청 4123번): 숨긴 메뉴 뺀 모든 메뉴
+ await expect(tabs).toHaveText(['홈','노트','일정','생활','파일','사진','읽기','조직·사업','메뉴']); // NAV-파일·읽기합침: 자료실 자리는 [파일] · MENU-폰막대(요청 4123번): 숨긴 메뉴 뺀 모든 메뉴
  for(const tab of await tabs.all()){const b=await box(tab);expect(b.width).toBeGreaterThanOrEqual(44);expect(b.height).toBeGreaterThanOrEqual(44);}
  // 8-9e-3(사용자 결정): 바구니 아이콘도 다른 탭과 같다 — 고르지 않으면 회색(흐린 색), 고르면 같은 선택 색. 바구니 종류 색(주황)은 쓰지 않는다.
  const tabColor=view=>page.locator(view==='note'?'.mobile-tabs [data-basket-kind-nav="note"] svg':`.mobile-tabs :is([data-view="${view}"],[data-menu-id="${view}"]) svg`).first().evaluate(el=>getComputedStyle(el).color);

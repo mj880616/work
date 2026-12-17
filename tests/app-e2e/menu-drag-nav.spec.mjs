@@ -41,9 +41,9 @@ async function drag(page,from,x,y){
 // NAV-파일·읽기합침(2026-11-29): 옛 자료실·파일은 [파일], 저장한 글·읽을 거리·아스날은 [읽기] 한 칸, 통화·텔레그램은 내 프로필 줄이라 처음 구성의 아래 칸은 비었다.
 // 맨 아래 묶음을 보는 시험은 [사진]을 아래 칸에 둔 가득 찬 하단바 저장값으로 연다.
 // NAV-잊지말기메뉴뺌(2026-11-30): [잊지 말기] 칸이 없어 메뉴는 일곱 칸이다. 가득 찬 하단바(일정·조직·사업·읽기·파일) + 위 메뉴 [노트] + 아래 칸 [사진].
-const FULL_BAR={bar:['home','calendar','team','read','files'],rest:['note','brief','hwp','pages','bottom','photos']};
+const FULL_BAR={bar:['home','calendar','team','read','files'],rest:['note','brief','hwp','pages','bottom','photos','hidden','life']}; // LIFE-L1: 저장값에 없던 [생활]은 이 시험이 보는 줄이 아니라 숨겨 둔다
 // NAV-파일안브리핑: [브리핑 룸]은 [파일] 안 하위 줄이라 메뉴 칸이 아니다(FULL_BAR의 옛 brief 칸은 [파일]이 앞에 있어 빠진다).
-const DEFAULT_MAIN=['note','calendar','files','photos','read','team']; // S71-61: HWP 편집은 메뉴가 아님
+const DEFAULT_MAIN=['note','calendar','life','files','photos','read','team']; // S71-61: HWP 편집은 메뉴가 아님
 const DEFAULT_TAIL=[];
 
 for(const width of [1280,1440]){
@@ -74,11 +74,11 @@ for(const width of [1280,1440]){
     await expect(photos).not.toHaveClass(/re-dragging/);
     await expect(nav(page).locator('.re-drop-before,.re-drop-end')).toHaveCount(0);
     // PC 위 줄은 메뉴 편집 창 미리보기와 같은 규칙(하단바 칸 메뉴가 위, 위 메뉴가 그 아래)이다. 위 메뉴 안 순서는 끌어 놓은 대로.
-    const main=['note','calendar','files','photos','team','read'];
+    const main=['note','calendar','life','files','photos','team','read'];
     await expect.poll(()=>pcOrder(page)).toEqual({main,tail:DEFAULT_TAIL});
     // 서버 저장 모양은 {bar, rest}뿐(DB 검사가 받는 모양 그대로)이고, 하단바 칸은 그대로다.
-    await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['team','read','bottom']);
-    expect(prefs.value.menu_layout.bar).toEqual(['home','note','calendar','files','photos']);
+    await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['photos','team','read','bottom']);
+    expect(prefs.value.menu_layout.bar).toEqual(['home','note','calendar','life','files']);
     expect(Object.keys(prefs.value.menu_layout).sort()).toEqual(['bar','rest']);
     // 폰 하단바도 같은 순서(같은 저장값).
     await expect.poll(()=>phoneBar(page)).toEqual(['home',...main]);
@@ -101,7 +101,7 @@ for(const width of [1280,1440]){
     const modal=page.locator('#menuEditModal');
     await expect(modal).toBeVisible();
     await expect.poll(()=>modal.locator('[data-reorder-list="rest"] [data-reorder-id]').evaluateAll(rows=>rows.map(row=>row.dataset.reorderId)))
-      .toEqual(['team','read']);
+      .toEqual(['photos','team','read']);
     await modal.locator('[data-menu-edit-reset]').click();
     await expect.poll(()=>prefs.value?.menu_layout??null).toBeNull();
     await modal.locator('[data-close="menuEditModal"]').click();
@@ -120,7 +120,7 @@ test('PC 왼쪽 메뉴 끌기: 맨 아래 묶음으로 옮기고 다시 위 줄�
   await drag(page,head(page,'note'),sb.x+sb.width/2,sb.y+sb.height-2);
   await expect.poll(()=>pcOrder(page)).toEqual({main:['calendar','team','read','files'],tail:['note','photos']});
   await expect(head(page,'note')).toHaveClass(/nav-feed-first/);
-  await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['bottom','note','photos']);
+  await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['bottom','note','photos','hidden','life']);
   // 맨 아래 묶음의 [사진]을 위 줄 맨 끝(빈 공간 위쪽 반)으로: 위 메뉴로 들어가고 하단바 칸은 그대로(하단바 칸은 메뉴들 사이에 놓을 때만 바뀐다).
   await drag(page,head(page,'photos'),sb.x+sb.width/2,sb.y+4);
   await expect.poll(()=>pcOrder(page)).toEqual({main:['calendar','team','read','files','photos'],tail:['note']});
@@ -168,10 +168,10 @@ test('PC 왼쪽 메뉴: 키보드 Alt+↑·↓로 한 칸 옮기고 포커스는
   await files.focus();
   // 위 메뉴 끝 줄에서 아래로 = 맨 아래 묶음 맨 위, 맨 아래 묶음 첫 줄에서 위로 = 위 메뉴 맨 끝(메뉴 편집 창 화살표와 같은 규칙).
   await page.keyboard.press('Alt+ArrowDown');
-  await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['bottom','note','photos']);
+  await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['bottom','note','photos','hidden','life']);
   await expect(files).toBeFocused();
   await page.keyboard.press('Alt+ArrowUp');
-  await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['note','bottom','photos']);
+  await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['note','bottom','photos','hidden','life']);
   await expect(files).toBeFocused();
   // 위 메뉴 맨 위 줄에서 위로 = 하단바 칸 끝으로 넘어가는데 하단바가 가득이라 옮기지 않고 한 줄로 알린다. 일반 화살표·다른 조합은 아무 일도 하지 않는다.
   const before=JSON.stringify(prefs.value);

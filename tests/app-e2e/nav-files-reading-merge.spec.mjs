@@ -56,7 +56,7 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
     await expect(page.locator('#appView > .app-nav [data-nav-sub="read"]')).toHaveClass(/nav-sub/);
   } else {
     // MENU-폰막대(요청 4123번): 폰 하단바는 어느 폭이든 숨긴 메뉴 뺀 모든 메뉴.
-    await expect(page.locator('#appView .mobile-tabs > button')).toHaveText(['홈', '노트', '일정', '파일', '사진', '읽기', '조직·사업', '메뉴']);
+    await expect(page.locator('#appView .mobile-tabs > button')).toHaveText(['홈', '노트', '일정', '생활', '파일', '사진', '읽기', '조직·사업', '메뉴']);
   }
   // [파일] → 첫 탭 [업무 자료](옛 자료실) 화면(FILETAB 순서 바꿈), 하위 [드라이브] → 드라이브 파일 화면.
   await openMenuItem(page, width, 'files');
@@ -161,7 +161,7 @@ test('저장된 메뉴 구성의 옛 칸은 합쳐 먼저 나온 자리를 지�
   await openHome(page, { menuLayout: { bar: ['home', 'library', 'calls', 'reading', 'telegram'], rest: ['note', 'files', 'outside', 'basket', 'bottom', 'arsenal', 'photos'] } });
   const bar = page.locator('#appView .mobile-tabs > button');
   // MENU-폰막대(요청 4123번): 저장 칸 다음에 위 메뉴(노트)·아래 칸(사진)이 하단바에 이어진다. [메뉴] 창에는 메뉴 줄이 없다.
-  await expect(bar).toHaveText(['홈', '파일', '읽기', '노트', '일정', '조직·사업', '사진', '메뉴']);
+  await expect(bar).toHaveText(['홈', '파일', '읽기', '노트', '일정', '생활', '조직·사업', '사진', '메뉴']); // LIFE-L1: 저장값에 없던 [생활]은 일정 뒤(위 메뉴에 일정이 있을 때)
   const items = await texts(bar);
   expect(items).not.toContain('잊지 말기'); // NAV-잊지말기홈맨아래: 저장값의 잊지 말기 칸은 빠진다
   for (const gone of GONE) expect(items).not.toContain(gone);
@@ -195,5 +195,5 @@ for (const features of [[], ['arsenal', 'calls', 'files', 'outside', 'telegram']
   await page.waitForTimeout(800);
   const seen = await page.evaluate(() => [...new Set(window.__menuSeen)]);
   expect(seen).toHaveLength(1);
-  expect(seen[0]).toBe(features.length ? '7:4:outside:' : '7:3:reading:'); // NAV-파일안브리핑: 브리핑 룸 칸 없음 · NAV-잊지말기홈맨아래: 잊지 말기 칸 없음(메뉴 칸 7) · MENU-폰막대: [메뉴] 창 메뉴 줄 없음
+  expect(seen[0]).toBe(features.length ? '8:4:outside:' : '8:3:reading:'); // NAV-파일안브리핑: 브리핑 룸 칸 없음 · NAV-잊지말기홈맨아래: 잊지 말기 칸 없음(메뉴 칸 8, LIFE-L1: [생활] 더함) · MENU-폰막대: [메뉴] 창 메뉴 줄 없음
 });

@@ -33,7 +33,7 @@ test('WORK ON+ 폰 412: 하단바·머리줄 이름이 그대로다([메뉴] 창
   await openHome(page,{menuLayout:null});await settle(page);
   // MENU-폰막대(요청 4123번): 폰 하단바는 숨긴 메뉴 뺀 모든 메뉴, [메뉴] 창에는 메뉴 칸이 없다.
   const bar=await texts(page,'#appView .mobile-tabs button[data-view] span, #appView .mobile-tabs button[data-basket-kind-nav] span');
-  expect(bar).toEqual(['홈','노트','일정','파일','사진','읽기','조직·사업']);
+  expect(bar).toEqual(['홈','노트','일정','생활','파일','사진','읽기','조직·사업']);
   for(const gone of ['잊지 말기','자료 요약','사업 관리','HWP 편집'])expect(bar).not.toContain(gone); // 메뉴 칸 아님(홈 줄·[파일] 안·[조직·사업] 안·노트 안)
   await expect(page.locator('#mobileMenu nav')).toHaveCount(0);
   for(const [view,name] of [['team','조직·사업'],['meetings','조직·사업']]){

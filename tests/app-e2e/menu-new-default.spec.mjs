@@ -15,11 +15,11 @@ const pcMain=page=>page.evaluate(()=>{
 const shot=async(page,name)=>{if(process.env.SHOT_DIR)await page.screenshot({path:`${process.env.SHOT_DIR}/${name}.png`})};
 
 for(const width of [360,412]){
-  test(`새 계정 폰 하단바 (${width}px): 홈·노트·일정·파일·사진·읽기·조직·사업·메뉴, [메뉴] 창에 메뉴 줄 없음`,async({page})=>{
+  test(`새 계정 폰 하단바 (${width}px): 홈·노트·일정·생활·파일·사진·읽기·조직·사업·메뉴, [메뉴] 창에 메뉴 줄 없음`,async({page})=>{
     await page.setViewportSize({width,height:900});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await openHome(page,{features:[],menuLayout:null});
-    await expect.poll(()=>tabLabels(page)).toEqual(['홈','노트','일정','파일','사진','읽기','조직·사업','메뉴']); // MENU-폰막대(요청 4123번)
+    await expect.poll(()=>tabLabels(page)).toEqual(['홈','노트','일정','생활','파일','사진','읽기','조직·사업','메뉴']); // MENU-폰막대(요청 4123번) · LIFE-L1: [생활]은 일정 뒤
     await shot(page,`${width}-1-bar`);
     // [노트] 칸을 누르면 노트가 열리고 그 칸이 켜진다.
     await page.locator('.mobile-tabs [data-basket-kind-nav="note"]').click();
@@ -46,7 +46,7 @@ for(const width of [840,1280]){
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await openHome(page,{features:[],menuLayout:null});
     // 홈은 왼쪽 메뉴 맨 위 이름 줄(홈 줄은 폭에 따라 숨음)이라 비교에서 뺀다.
-    await expect.poll(async()=>(await pcMain(page)).filter(id=>id!=='home')).toEqual(['note','calendar','files','photos','read','team']);
+    await expect.poll(async()=>(await pcMain(page)).filter(id=>id!=='home')).toEqual(['note','calendar','life','files','photos','read','team']);
     await shot(page,`${width}-1-side`);
     expect(errors).toEqual([]);
   });
@@ -55,7 +55,7 @@ for(const width of [840,1280]){
 test('메뉴 순서를 저장해 둔 사람(운영자)은 그대로: 하단바 홈·노트·일정·조직·사업(저장값의 잊지 말기 자리는 NAV-잊지말기메뉴뺌으로 다른 기본 칸 노트)',async({page})=>{
   await page.setViewportSize({width:412,height:900});
   const {prefs}=await openHome(page,{features:OPERATOR_MENU_FEATURES});
-  await expect.poll(()=>tabLabels(page)).toEqual(['홈','노트','일정','조직·사업','파일','사진','읽기','메뉴']); // MENU-폰막대: 저장 칸 다음 위 메뉴가 이어짐
+  await expect.poll(()=>tabLabels(page)).toEqual(['홈','노트','일정','조직·사업','파일','사진','읽기','생활','메뉴']); // MENU-폰막대: 저장 칸 다음(LIFE-L1: 저장값에 없던 [생활]은 위 메뉴 끝) 위 메뉴가 이어짐
   await page.locator('#mobileMenuTab').click();
   await expect.poll(()=>sheetIds(page)).toEqual([]) // NAV-파일안브리핑: 저장값 brief는 [파일]로. NAV-파일·읽기합침: 옛 칸은 합쳐 먼저 나온 자리, 통화·텔레그램은 내 프로필 줄(아래 칸이 비어 선도 없음);
   await shot(page,'412-3-saved-operator');

@@ -29,15 +29,15 @@ async function closeSheet(page){await page.goBack();await expect(page.locator('#
 const labelsFit=page=>page.locator('#appView .mobile-tabs > button > span').evaluateAll(list=>list.map(s=>{const lh=parseFloat(getComputedStyle(s).lineHeight)||parseFloat(getComputedStyle(s).fontSize)*1.3;return {t:s.textContent,ok:s.scrollWidth<=s.clientWidth+1&&s.getBoundingClientRect().height<=lh*1.5};}).filter(x=>!x.ok).map(x=>x.t));
 
 for(const width of [412,700,760]){
-  test(`MENU-폰막대 ${width}px: 하단바 = 모든 메뉴(사용자 순서) + 메뉴 8칸, 처음부터 8칸, 이름 한 줄, [메뉴] 창은 계정 줄 넷(로그아웃 없음)`,async({page})=>{
+  test(`MENU-폰막대 ${width}px: 하단바 = 모든 메뉴(사용자 순서) + 메뉴 9칸, 처음부터 9칸, 이름 한 줄, [메뉴] 창은 계정 줄 넷(로그아웃 없음)`,async({page})=>{
     test.setTimeout(90000);
     await page.setViewportSize({width,height:width<600?844:820});
     await watchCounts(page);
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await openHome(page,{features:OPERATOR_MENU_FEATURES,menuLayout:USER});
-    await expect.poll(()=>barIds(page)).toEqual(['home','note','calendar','team','photos','read','files','menu']);
-    expect(await page.evaluate(()=>window.__fbbCounts)).toEqual([8]);
-    expect(await page.locator('#appView .mobile-tabs').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(8);
+    await expect.poll(()=>barIds(page)).toEqual(['home','note','calendar','team','photos','read','files','life','menu']); // LIFE-L1: 저장값에 없던 [생활]은 위 메뉴 끝
+    expect(await page.evaluate(()=>window.__fbbCounts)).toEqual([9]);
+    expect(await page.locator('#appView .mobile-tabs').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(9);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     expect(await labelsFit(page)).toEqual([]);
     await openSheet(page);
@@ -51,13 +51,13 @@ for(const width of [412,700,760]){
 }
 
 for(const width of [412,700]){
-  test(`MENU-폰막대 ${width}px · 저장값 없는 기본 구성: 처음 모양 그대로 8칸(읽기·조직·사업 포함), 칸 수 안 바뀜`,async({page})=>{
+  test(`MENU-폰막대 ${width}px · 저장값 없는 기본 구성: 처음 모양 그대로 9칸(읽기·조직·사업 포함), 칸 수 안 바뀜`,async({page})=>{
     test.setTimeout(90000);
     await page.setViewportSize({width,height:820});
     await watchCounts(page);
     await openHome(page,{features:OPERATOR_MENU_FEATURES,menuLayout:null});
-    await expect.poll(()=>barIds(page)).toEqual(['home','note','calendar','files','photos','read','team','menu']);
-    expect(await page.evaluate(()=>window.__fbbCounts)).toEqual([8]);
+    await expect.poll(()=>barIds(page)).toEqual(['home','note','calendar','life','files','photos','read','team','menu']);
+    expect(await page.evaluate(()=>window.__fbbCounts)).toEqual([9]);
     expect(await labelsFit(page)).toEqual([]);
   });
 }
@@ -66,7 +66,7 @@ test('MENU-폰막대 412px: 숨긴 메뉴는 하단바에 없고, 아래 붙는 
   test.setTimeout(90000);
   await page.setViewportSize({width:412,height:844});
   await openHome(page,{features:OPERATOR_MENU_FEATURES,menuLayout:{bar:['home','note','calendar','files'],rest:['read','bottom','team','hidden','photos']}});
-  await expect.poll(()=>barIds(page)).toEqual(['home','note','calendar','files','read','team','menu']);
+  await expect.poll(()=>barIds(page)).toEqual(['home','note','calendar','files','read','life','team','menu']);
   await openSheet(page);
   expect(await sheetShape(page)).toEqual({nav:false,sep:false,rows:['내 프로필','설정','업데이트','잠금'],logout:0});
   await closeSheet(page);
@@ -76,7 +76,7 @@ test('MENU-폰막대 접기·펼치기(412 → 700 → 412): 칸이 바뀌지 �
   test.setTimeout(90000);
   await page.setViewportSize({width:412,height:844});
   await openHome(page,{features:OPERATOR_MENU_FEATURES,menuLayout:USER});
-  const all=['home','note','calendar','team','photos','read','files','menu'];
+  const all=['home','note','calendar','team','photos','read','files','life','menu'];
   await expect.poll(()=>barIds(page)).toEqual(all);
   await page.locator('#appView .mobile-tabs [data-menu-id="read"]').click();
   await expect(page.locator('#appView .mobile-tabs [data-menu-id="read"]')).toHaveAttribute('aria-current','page');
