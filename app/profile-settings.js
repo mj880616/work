@@ -147,11 +147,16 @@ async function mountOnce(key,sel,load){
   return m.ready;
 }
 const summaryTo=key=>next=>setSummary(key,next);
+// 내 프로필 읽기가 겹쳐 불리면(처음 열기 + 화면 이동 알림) 장 읽기도 겹친다. 앞 읽기는 뒤 읽기에 밀려 요약을 알리지 않고 끝나므로,
+// 같은 장의 읽기가 하나라도 남아 있는 동안은 '요약 없음'으로 정하지 않는다(그러면 알림 설정 줄 요약이 비어 먼저 그려진다).
+const partsInFlight={};
 async function loadPart(key,sel,load,run=(x)=>x.load()){
+  partsInFlight[key]=(partsInFlight[key]||0)+1;
   try{const part=await mountOnce(key,sel,load);if(part)await run(part)}
   catch(e){console.error('profile '+key,e?.name||'Error')}
+  finally{partsInFlight[key]--}
   // 못 읽었거나 장이 요약을 알리지 않았으면 빈 요약으로 정한다(숨길 수 있는 장은 줄 없이) — 첫 화면이 이 장을 기다리며 멈추지 않게.
-  if(!summaries[key].known)setSummary(key,{show:summaries[key].show});
+  if(!partsInFlight[key]&&!summaries[key].known)setSummary(key,{show:summaries[key].show});
 }
 // APP-폰알림 N4: '알림 설정' 장(이 폰 알림·종류별 켜고 끄기·조용한 시간·시험 알림·등록된 폰)은 phone-push-settings.js.
 const loadPush=()=>loadPart('push','#psPushPanel',host=>import('./phone-push-settings.js').then(m=>m.mountPhonePushSettings(host,{rt,onSummary:summaryTo('push')})));
