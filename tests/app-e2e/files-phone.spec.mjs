@@ -34,7 +34,8 @@ const TEXT = '폰 안 가짜 글';
 
 // write = 앱 3-③ 판 흉내(새 폴더·이름·휴지통·받기). 폰 쪽 상태는 Node(st.fs)에 두고 __phone 읽기와 같은 것을 본다.
 // mv·rmdir = 0.5.33+ 앱 흉내(폰 안 옮기기 move 한 번 · 빈 폴더 지우기 rmdir). extra = 더 둘 폴더({경로: [줄…]}), sneak = rmdir 직전에 파일이 새로 생기는 폴더.
-async function phoneApp(page, { granted = false, write = false, mv = false, rmdir = false, extra = null } = {}) {
+// put = 0.5.57+ 앱 흉내(APP-뒤에서올리기 ②: up:hello에 kinds ['put'], up:put 묶음마다 ack — 받은 묶음은 window.__putSent).
+async function phoneApp(page, { granted = false, write = false, mv = false, rmdir = false, extra = null, put = false } = {}) {
   const st = { reads: [], granted, ops: [], fs: { ...JSON.parse(JSON.stringify(PHONE)), ...(extra || {}) }, saved: {}, sneak: new Set() };
   const parentOf = p => (p.includes('/') ? p.replace(/\/[^/]*$/, '') : '');
   if (write) {
@@ -85,9 +86,11 @@ async function phoneApp(page, { granted = false, write = false, mv = false, rmdi
       return '';
     });
   }
-  await page.addInitScript(({ key, granted, write, mv, rmdir }) => {
+  await page.addInitScript(({ key, granted, write, mv, rmdir, put }) => {
     const listeners = [];
     window.__pfilesSent = [];
+    window.__putSent = [];
+    const reply = data => setTimeout(() => listeners.forEach(fn => fn({ data })), 0);
     let all = granted;
     const tell = () => setTimeout(() => listeners.forEach(fn => fn({ data: `pfiles:state:${JSON.stringify(all ? { v: write ? 2 : 1, write, ...(mv ? { mv: true } : {}), ...(rmdir ? { rmdir: true } : {}), can: true, all: true, key } : { v: 1, can: true, all: false })}` })), 0);
     // 설정에서 '모든 파일 접근'을 켜고 돌아온 것처럼(앱 onResume): 시험이 부르면 켜짐을 알린다.
@@ -97,12 +100,18 @@ async function phoneApp(page, { granted = false, write = false, mv = false, rmdi
       postMessage(m) {
         window.__pfilesSent.push(String(m).slice(0, 200));
         if (m === 'pfiles:hello') tell();
+        if (put && m === 'up:hello') reply(`up:state:${JSON.stringify({ v: 2, on: true, login: true, kinds: ['put'], jobs: [], downs: [], puts: [] })}`);
+        if (put && String(m).startsWith('up:put:')) {
+          const o = JSON.parse(String(m).slice(7));
+          window.__putSent.push({ mode: o.mode, whole: o.whole, confirm: o.confirm, n: o.items.length, first: o.items[0]?.path, last: o.items.at(-1)?.path });
+          reply(`up:ack:${JSON.stringify({ ok: true, step: 'put', id: `gajja-put-batch-${String(window.__putSent.length).padStart(4, '0')}` })}`);
+        }
         if (write && /^pfiles:(op|save):/.test(m)) window.__pfilesWrite(String(m)).then(reply => { if (reply) listeners.forEach(fn => fn({ data: reply })); });
         prev?.postMessage?.(m);
       },
       addEventListener(type, fn) { if (type === 'message') listeners.push(fn); prev?.addEventListener?.(type, fn); },
     };
-  }, { key: KEY, granted, write, mv, rmdir });
+  }, { key: KEY, granted, write, mv, rmdir, put });
   await page.route('**/__phone/**', r => {
     const u = new URL(r.request().url());
     st.reads.push(u.pathname.replace(/^.*__phone\/[^/]+\//, '') + u.search);
@@ -276,6 +285,47 @@ test.describe('폰 앱 412', () => {
       'pfiles:save:begin:{"dir":"Download","name":"가짜 메모.txt","size":' + Buffer.byteLength('가짜 메모 첫 줄\n둘째 줄') + ',"confirm":true}']);
     expect(errors).toEqual([]);
   });
+
+  // FIX4561b(요청 #4226 ②): 이 폰 파일을 200개 넘게 골라 [클라우드에 복사]해도 실제 화면 흐름(고르기 → 묻기 upChoose → 맡기기)으로
+  //   고른 것 전부가 200개씩 나뉘어 폰 앱에 맡겨진다(전에는 묻기 단계가 200개에서 잘라 나머지가 조용히 빠졌다). 시작 알림은 전체 수.
+  for (const [n, want] of [[200, [200]], [201, [200, 1]], [450, [200, 200, 50]]]) {
+    test(`앱 뒤에서 올리기 판: 이 폰 ${n}개 고르기 → 원드라이브 복사 = 폰 앱에 ${want.join('+')}개 묶음으로 모두 맡김`, async ({ page }) => {
+      test.setTimeout(180000);
+      const { errors, server } = await start(page, 412);
+      const many = Array.from({ length: n }, (_, i) => {
+        const name = `가짜 자료 ${String(i + 1).padStart(3, '0')}.pdf`;
+        return { p: `Many/${name}`, n: name, d: false, s: 1000 + i, m: ms('2026-10-05T00:00:00Z') - i * 60000, t: 'application/pdf' };
+      });
+      const st = await phoneApp(page, { granted: true, write: true, put: true, extra: { Many: many } });
+      st.fs[''].push({ p: 'Many', n: 'Many', d: true, s: 0, m: ms('2026-10-05T00:00:00Z') });
+      await installViewPrefsServer(page);
+      await page.reload();
+      await openFiles(page, 412);
+      await phoneFolder(page, 'ph', 'Many');
+      const rows = list(page).locator('[data-fx-row^="ph:Many/"]');
+      await expect(rows).toHaveCount(n);
+      await rows.first().click({ modifiers: ['Control'] });
+      await rows.last().click({ modifiers: ['Shift'] });
+      const pbar = root(page).locator('[data-fx-bar]');
+      await expect(pbar).toContainText(`${n}`);
+      await pbar.locator('[data-fx-copy]').click();
+      const sheet = root(page).locator('[data-fx-dest]');
+      await sheet.locator('[data-fx-dest-pick="od:"]').first().click();
+      await sheet.locator('[data-fx-dest-go]').click();
+      await expect.poll(() => page.evaluate(() => window.__putSent.map(b => b.n)), { timeout: 20000 }).toEqual(want);
+      const sent = await page.evaluate(() => window.__putSent);
+      expect(sent.every(b => b.mode === 'copy' && b.whole === false && b.confirm === true)).toBe(true);
+      // 빠지거나 겹친 것 없이 고른 순서대로 이어진다.
+      expect(sent[0].first).toBe(many[0].p);
+      expect(sent.at(-1).last).toBe(many.at(-1).p);
+      await expect(page.locator('body')).toContainText(`클라우드로 ${n}개 업로드 시작`);
+      await expect(page.locator('body')).not.toContainText('200개까지');
+      // 앱에 맡기므로 화면 안 올리기 길(서버 upload_open·폰 파일 읽기)은 쓰지 않는다.
+      expect(edgeCalls(server, 'upload_open')).toEqual([]);
+      expect(st.reads.filter(r => r.startsWith('files/raw'))).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+  }
 
   // S52-43 ② FILES-저장소사이: 폰 ↔ 클라우드 옮기기 = 복사한 뒤 원본을 휴지통으로(폰 → 클라우드는 서버가 올린 파일을 맞춘 뒤에만 폰 휴지통).
   test('앱 3-③ 판: 폰 파일 [옮기기] → 원드라이브(올린 뒤 폰 휴지통), 원드라이브 파일 [옮기기] → 이 폰(받은 뒤 원드라이브 휴지통)', async ({ page }) => {
