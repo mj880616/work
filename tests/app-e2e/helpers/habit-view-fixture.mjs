@@ -7,7 +7,7 @@ export const HV_NOW = '2026-12-15T01:00:00Z'; // 10:00 KST
 const utc = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
 const iso = ms => new Date(ms).toISOString().slice(0, 10);
 const add = (d, n) => iso(utc(d) + n * 864e5);
-const wd = d => (new Date(utc(d)).getUTCDay() + 6) % 7;
+const wd = d => new Date(utc(d)).getUTCDay(); // 일=0(요청 4599, 시안과 같은 주 첫날)
 const weekStart = d => add(d, -wd(d));
 const range = (from, n) => Array.from({ length: n }, (_, i) => add(from, i));
 
