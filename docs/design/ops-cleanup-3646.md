@@ -162,6 +162,14 @@
 - 결론은 12/10 표와 같다: 8개 모두 부르는 곳이 없다. **삭제는 사용자가 대시보드에서** 한다(AGENTS.md 1절·8절: Edge 삭제는 커맨드센터 승인 뒤 사용자). 순서·되돌리기는 ③-2.
 - 지운 뒤에만: 원본 폴더 3개와 이름이 남은 시험·설명 정리 PR(별도, 지우기 전에 원본을 빼면 되돌릴 길이 사라짐).
 
+### ③-4. 끝남 기록(2026-12-17)
+
+- 사용자 결정(CC 방 12/17): 8개 모두 지움. CC가 운영에서 삭제했고 `functions list`에서 사라진 것을 확인했다.
+- 정리 PR: 원본 폴더 3개(`public-page-edit`·`pc0921-board`·`pc0914-checklist`), 그 원본을 읽던 시험(`tests/domain/supabase-origin.test.mjs` 삭제, 다른 시험의 이름 목록에서 뺌), `_shared/web-cors.ts` 설명 줄, `AGENTS.md` 8절 예시, `docs/web2-env6b-edge-source.md` 5절 행 상태('삭제(2026-12-17)').
+- 새 시험 `tests/security/web1-edge-removed.test.mjs`: 8개 폴더가 저장소에 없음을 지킨다(다시 배포할 길이 남지 않게).
+- 남긴 것: `app-smoke-check.yml`의 `public-page-editor.js` 없음 검사(앱 파일 검사, 함수와 무관), DB 권한 시험 `authz_web1_4_delete_pages_removed.sql`(DB 함수 권한 확인), 지난 기록 문서.
+- 되돌리기: 원본이 있던 3개는 이 PR 앞 main 커밋에서 되살릴 수 있고, 나머지 5개는 저장소에 원본이 없다(사용자 PC 보관본만).
+
 ## 범위 밖 발견사항(고치지 않음)
 
 - `page-ai-draft`·`event-media`·`document-ai-index`(Web2 함수): 앱·폰 앱·PC 앱·Worker 어디에도 부르는 곳이 없다. 서버끼리 부르거나 예약으로 도는지는 이 세션에서 확인 못 함 → 별도 조사 후보.
