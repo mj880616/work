@@ -1308,7 +1308,9 @@
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-e-foot{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-est{ padding:0 .4em; border-radius:var(--kptu-radius-sm,4px); background:var(--ds-kind-journal-soft); color:var(--kptu-muted); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-find{ display:flex; flex-direction:column; gap:2px; border-top:var(--ds-line-width) solid var(--ds-line); padding-top:2px; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-q{ box-sizing:border-box; width:100%; height:var(--ds-field-height); min-height:0; margin:0; padding:calc((var(--ds-field-height) - 1.25em) / 2 - 2 * var(--ds-line-width)) .5em; font-size:var(--ds-text-meta); line-height:1.25; resize:none; overflow:hidden; white-space:pre; } /* MEALPASTE2: 여러 줄을 받는 칸(textarea, 공용 늘어나는 칸 1줄)을 한 줄 칸 모양으로 */
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-q-row{ display:flex; align-items:flex-start; gap:var(--ds-button-gap); }
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-q{ box-sizing:border-box; flex:1 1 auto; min-width:0; width:auto; min-height:var(--ds-field-height); margin:0; padding:calc((var(--ds-field-height) - 1.25em) / 2 - 2 * var(--ds-line-width)) .5em; font-size:var(--ds-text-meta); line-height:1.25; resize:none; overflow-y:hidden; white-space:pre-wrap; overflow-wrap:anywhere; } /* MEALPASTE3: 여러 줄을 그대로 받는 칸(공용 늘어나는 칸, 처음 한 줄 → 글만큼 늘어남) */
+#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-go{ flex:none; min-height:var(--ds-field-height); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-res{ display:flex; flex-wrap:wrap; gap:2px var(--ds-button-gap); }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-res:empty{ display:none; }
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-hit small{ margin-left:.35em; }

@@ -5,7 +5,8 @@
 // 숫자는 새로 읽지 않는다: 홈(home-summary.js)과 잊지 말기 목록(forget-list.js)이 같은 셈 함수로 센 값을 알려 준다.
 // 화면에는 #appView의 data-home-asks·--kptu-home-asks 두 값만 둔다. 메뉴 버튼은 그 주인(index.html·menu-layout.js)이 그리고, 모양은 CSS(notice-bar.css)가 이 값을 읽어 그린다.
 // 기기 저장 없음(이 탭 메모리). 로그인한 사람이 바뀌면 지운다.
-import {homeAsksWord} from './color-legend.mjs';
+// 홈 메뉴 숫자 = 처리 전 '잊지 말기' 건수. 메뉴·읽어 주는 이름에 쓰는 말 하나.
+export const homeAsksWord = n => `잊지 말기 ${Number.isInteger(n) && n > 0 ? n : 0}건`;
 export const HOME_ASKS_EVENT = 'kptu:home-asks-changed';
 let count = 0;
 let known = false; // 이 사람의 숫자를 한 번이라도 받았는지(홈 줄은 받은 뒤에 한 번에 그린다 — 깜박임 없음)

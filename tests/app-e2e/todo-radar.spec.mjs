@@ -63,7 +63,9 @@ for(const width of [412,884,1440])test(`home: opening home never asks the server
  await expect(page.locator('#homeView')).toBeVisible();
  const radarCalls=()=>f.calls.ai.filter(c=>c.kind==='todo_radar');
  await page.waitForTimeout(500);expect(radarCalls()).toEqual([]);
- await page.waitForLoadState('networkidle');
+ // STAB122: 'networkidle'(0.5초 동안 요청 0개)은 홈이 늦게 여는 요청이 이어지면 끝내 오지 않아 30초를 넘겼다(merge 줄 실패).
+ // 기다릴 것은 '홈이 잊지 말기 숫자를 다 셌다'이다 — 그 값의 주인(home-asks.js)이 셈을 받았는지 본다(legend-and-titles와 같은 길).
+ await expect.poll(()=>page.evaluate(async()=>(await import('/app/home-asks.js')).homeAsksKnown()),{message:'홈 잊지 말기 숫자를 셈'}).toBe(true);
  // 처리 전 후보 셋이 있어도 메뉴 '홈' 표시에 세지 않는다(미분류 업데이트 0 → 표시 없음).
  await expect(page.locator('#appView')).not.toHaveAttribute('data-home-asks',/.*/);
  await expect(page.locator('#homeView [data-journal-radar],#homeView [data-home-card="radar"],#homeView [data-radar-row]')).toHaveCount(0);
@@ -83,7 +85,8 @@ test('home: a candidate table that is not applied counts as 0; nothing else brea
  const f=await fixture(page,{tables:false});
  await expect(page.locator('#homeView [data-journal-schedule]')).toBeVisible();
  await page.waitForTimeout(300);
- await page.waitForLoadState('networkidle');
+ // STAB122: 'networkidle' 대신 홈이 잊지 말기 숫자를 다 셌는지(표가 없으면 0으로 셈)를 기다린다 — 위 시험과 같은 까닭.
+ await expect.poll(()=>page.evaluate(async()=>(await import('/app/home-asks.js')).homeAsksKnown()),{message:'홈 잊지 말기 숫자를 셈'}).toBe(true);
  await expect(page.locator('#appView')).not.toHaveAttribute('data-home-asks',/.*/);
  expect(f.errors).toEqual([]);
 });
