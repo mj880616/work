@@ -59,7 +59,8 @@ test('PC 1280: drag a row onto a sibling saves sort_order and every list shows t
  // 1단 교섭 사업 → before 정책 사업 (upper half of the row).
  await row(page,'pe').dragTo(row(page,'pa'),{targetPosition:{x:40,y:4}});
  await expect.poll(()=>listIds(page)).toEqual(['pe','pa','pc','pd','pg','pb']);
- expect(state.writes.map(w=>[w.id,w.body])).toEqual([['pe',{sort_order:10}],['pa',{sort_order:20}]]);
+ // 요청 3885: 화면이 먼저 바뀌고 서버 쓰기는 뒤에서 간다 — 쓰기는 기다려서 본다.
+ await expect.poll(()=>state.writes.map(w=>[w.id,w.body])).toEqual([['pe',{sort_order:10}],['pa',{sort_order:20}]]);
  expect(state.writes.every(w=>w.owner==='eq.home-test'&&!('parent_id' in w.body))).toBe(true);
  // 2단 설명회 → before 토론회 (siblings under 정책 사업); the 3단 사안 stays under 토론회.
  await row(page,'pg').dragTo(row(page,'pc'),{targetPosition:{x:40,y:4}});
@@ -68,6 +69,7 @@ test('PC 1280: drag a row onto a sibling saves sort_order and every list shows t
  await expect(page.locator('#ps3-children [data-ps3-project]')).toHaveText([/합성 하위 설명회/,/합성 하위 토론회/]);
  if(SHOT)await page.screenshot({path:SHOT+'/prj-order-pc-1280.png'});
  // Not siblings: 2단 onto 1단, and 1단 onto 2단 — nothing is written.
+ await expect.poll(()=>state.writes.length).toBe(3); // 앞 끌기의 쓰기가 다 간 뒤에 센다
  const before=state.writes.length;
  await row(page,'pc').dragTo(row(page,'pb'),{targetPosition:{x:40,y:4}});
  await row(page,'pb').dragTo(row(page,'pg'),{targetPosition:{x:40,y:30}});
