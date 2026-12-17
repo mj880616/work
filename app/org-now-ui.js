@@ -104,7 +104,8 @@ function headHtml() {
   else if (mine && hasNewDraft(ui.row) && !ui.editing) busy = `<span role="button" tabindex="0" class="wd-now-busy wd-now-err" data-now-busy data-now-new aria-expanded="${ui.showNew}">새 정리 있음</span>`;
   else if (ui.phase === 'failed' && ui.saved && !mine) busy = `<span role="button" tabindex="0" class="wd-now-busy wd-now-err" data-now-busy data-now-why aria-expanded="${ui.showWhy}">다시 정리 못 함</span>`;
   // ✎(테두리 없는 아이콘 단추): 내 작업공간 조직을 고칠 수 있을 때만. 고치는 중에는 자리만 남긴다(머리 높이·폭 그대로).
-  const pen = mayEdit() ? `<button type="button" class="wd-now-pen" data-now-edit aria-label="지금 문단 수정" title="수정"${ui.editing ? ' disabled' : ''}><span aria-hidden="true">✎</span></button>` : '';
+  // 머리 줄 안 작은 글자 단추라 번호·'다시 정리 못 함'과 같이 role=button 글자로 둔다(단추 6가지 모양을 쓰면 32px로 머리 높이가 커진다).
+  const pen = mayEdit() ? `<span role="button" tabindex="0" class="wd-now-pen" data-now-edit aria-label="지금 문단 수정" title="수정"${ui.editing ? ' aria-disabled="true"' : ''}><span aria-hidden="true">✎</span></span>` : '';
   return `<div class="wd-now-head" data-now-head><span class="wd-now-k">지금</span>${made ? `<span class="wd-now-at">${esc(made)}</span>` : ''}${busy}${pen}</div>`;
 }
 
@@ -280,7 +281,7 @@ function bind(host) {
   });
   // 글자 단추(번호·'다시 정리 못 함')는 줄 안 작은 글자라 단추 6가지 모양을 쓰지 않고 role=button 글자로 둔다 — Enter·Space로도 눌린다.
   host.addEventListener('keydown', e => {
-    if ((e.key === 'Enter' || e.key === ' ') && e.target?.matches?.('[role="button"][data-now-ref], [role="button"][data-now-why], [role="button"][data-now-new]')) { e.preventDefault(); e.target.click(); }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target?.matches?.('[role="button"][data-now-ref], [role="button"][data-now-why], [role="button"][data-now-new], [role="button"][data-now-edit]')) { e.preventDefault(); e.target.click(); }
   });
   host.addEventListener('toggle', e => {
     if (ui && e.target?.matches?.('[data-now-more]')) ui.open = e.target.open;
