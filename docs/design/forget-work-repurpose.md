@@ -97,6 +97,7 @@ A 위원장 · 임단협 요구안 초안 보내 주기              기한 12/1
 
 ### 2-6. 개인정보·공개 저장소
 
+- **①-a DB 초안(요청 #4411)**: migration `20261216200000_waiting_items` — 표 `app_waiting_items`(누가 = 이름표 열쇠 `who_key` + 표시 이름 40자, 무엇 100자, 기한 `due_day`, 말한 날 `said_day`, 출처 `origin`·`feed_item_id`·`source_ref`, 상태 waiting·received·dropped, 저절로 닫힘 `auto_closed`, 다시 알림 `remind_at`). 소유자 읽기·상태 고치기 + 출처별 운영자 기능 restrictive, service_role은 넣기·읽기 열 칸·상태 칸 고치기, 지우기 없음, 기능 없는 작업공간은 트리거가 거절.
 - **①-b 수집(요청 #4411)**: `collector-feed` 텔레그램 AI 답에 `promise_to_me`(promise·what·quote·due) 칸을 **더함**(같은 호출, 추가 호출 0 — `ask_me`는 개수 로그용으로 남김). 상대가 보낸 메시지(quote가 '나'가 아님)만, 저장된 소식마다 한 줄 `app_waiting_items`(누가 = 이름표 열쇠 + 표시 이름, source_ref `wait:<소식 source_ref>`). 표가 없으면 개수만 로그. **저절로 닫힘·통화 쪽은 다음 PR**.
 
 - 저장: 새 표 `app_waiting_items`(주인만 RLS, 운영자 기능 calls·telegram restrictive 정책 — `app_journal_memorable`과 같은 모양). 칸 = 누가(이름표 열쇠 + 표시 이름), 무엇(한 줄, 100자), 기한, 출처(소식 id), 상태(waiting·received·dropped·snoozed), 다시 알림 시각.
