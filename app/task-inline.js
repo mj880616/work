@@ -17,6 +17,7 @@ import {holdToast as kptuHoldToast,askConfirm} from './small-notice.js'; // UI-�
 import {noteChecked, noteUnchecked} from './check-motion.js';
 import {createAnchoredMenu} from './anchored-menu.js';
 import {offerUndoNotice} from './basket-record-delete.js';
+import {quickAct} from './quick-act.js'; // UI-바로반영(요청 #3885 묶음 6): 기한 바꾸기·지우기는 화면부터 바꾸고 서버는 뒤에서
 import {moveTaskToDay, todayDueKey, tomorrowKey, dueDay, shortDay} from './task-due.mjs';
 import {openTaskDue, closeTaskDue} from './task-due-pick.js'; // TASK-기한창: ⋯ [기한 바꾸기] 창 하나
 
@@ -57,9 +58,10 @@ const openDue = openTaskDue, closeDue = closeTaskDue;
 //   begin(id) / end(id)         around every save (the screen may redraw busy lines or ignore its own change event)
 //   apply(id, done, original)   draw the new completion at once; done === null puts the original back after a failure; screens whose list is
 //                               drawn by google-tasks.js itself (home, linked lists) leave it out
-//   saved(id, task)             the due date was saved; removed(id) the task was deleted
+//   saved(id, task)             the due date was saved (called at once with the new due, and again with the server's task); removed(id) the task was deleted (at once)
+//   restored(id, task)          the server refused 기한 바꾸기·지우기: put the task back as it was (요청 #3885: 화면이 먼저 바뀌므로 되돌릴 길이 필요)
 //   reopenedText(task)          the toast after ⋯ [다시 할 일로]
-export function createTaskInline({menuId, historyKey, parent = dialogOf, menuAttr, find, extras = () => [], edit, begin, end, apply, saved, removed,
+export function createTaskInline({menuId, historyKey, parent = dialogOf, menuAttr, find, extras = () => [], edit, begin, end, apply, saved, removed, restored,
   reopenedText = () => '다시 할 일로 돌려놨어요.'} = {}) {
   // Saves under way per task (a count: the circle may be pressed again while the first toggle is still saving — toggleTask keeps
   // only the last wish — but 내일로·기한 바꾸기·지우기 wait until nothing is being saved for that task).
@@ -100,18 +102,23 @@ export function createTaskInline({menuId, historyKey, parent = dialogOf, menuAtt
   async function moveDue(id, day, el = null) {
     const task = look(id, el), api = tasksApi();
     if (!task || busy.has(id) || day === dueDay(task)) return;
-    const owner = ownerNow(), name = shortName(task.title);
+    const owner = ownerNow(), name = shortName(task.title), original = {...task};
+    const guess = {...base(id, task), due: day ? `${day}T00:00:00.000Z` : null};
     start(id);
+    let next = null;
     try {
-      const next = await moveTaskToDay(base(id, task), day, window.KPTURuntime);
-      if (owner !== ownerNow()) return;
-      saved?.(id, next);
-      // The task screen's copy, the linked lists and every listening screen follow (google-tasks.js taskSaved).
-      if (api?.taskSaved) api.taskSaved(next); else window.dispatchEvent(new CustomEvent('kptu:google-tasks-changed'));
+      // 누르면 줄이 곧바로 새 기한 자리로 가고, 서버 저장은 뒤에서 한다(거절하면 줄이 돌아오고 '저장하지 못했어요 [다시 시도]').
+      const out = await quickAct({key:`task-due:${id}`, fail:'기한을 바꾸지 못했어요',
+        apply:() => saved?.(id, guess), revert:() => (restored || saved)?.(id, original),
+        send:async () => {
+          const t = await moveTaskToDay(base(id, task), day, window.KPTURuntime);
+          if (owner !== ownerNow()) return;
+          next = t; saved?.(id, t);
+          // The task screen's copy, the linked lists and every listening screen follow (google-tasks.js taskSaved).
+          if (api?.taskSaved) api.taskSaved(t); else window.dispatchEvent(new CustomEvent('kptu:google-tasks-changed'));
+        }});
+      if (!out.ok || !next || owner !== ownerNow()) return;
       toast(!day ? `'${name}' 기한을 없앴어요.` : day === todayDueKey() ? `'${name}' 기한을 오늘로 옮겼어요.` : day === tomorrowKey() ? `'${name}' 기한을 내일로 옮겼어요.` : `'${name}' 기한을 ${shortDay(day)}로 바꿨어요.`);
-    } catch (error) {
-      if (owner !== ownerNow()) return;
-      toast(error?.message && !error.status ? error.message : '기한을 바꾸지 못했어요. 다시 시도해 주세요.');
     } finally { stop(id); }
   }
   async function remove(id, el = null) {
@@ -120,14 +127,16 @@ export function createTaskInline({menuId, historyKey, parent = dialogOf, menuAtt
     const asker = ownerNow();
     if (!(await askConfirm(el?.isConnected ? el : document.activeElement, {text: '이 Google 할 일을 삭제할까요?', ok: '삭제', danger: true}))) return;
     if (busy.has(id) || asker !== ownerNow()) return;
-    const owner = ownerNow();
+    const owner = ownerNow(), original = {...task};
     start(id);
-    let result;
-    try { result = await api.deleteTask(base(id, task)); } catch { result = {ok:false}; }
-    finally { stop(id); }
-    if (owner !== ownerNow()) return;
-    if (result?.ok) { removed?.(id, task); toast('할 일을 삭제했어요.'); }
-    else toast(result?.message || '할 일을 삭제하지 못했어요.');
+    let done = false;
+    try {
+      // 확인을 누르면 줄이 곧바로 빠지고, 서버 삭제는 뒤에서 한다(거절하면 줄이 돌아오고 '저장하지 못했어요 [다시 시도]').
+      const out = await quickAct({key:`task-del:${id}`, fail:'할 일을 삭제하지 못했어요',
+        apply:() => removed?.(id, original), revert:() => restored?.(id, original),
+        send:async () => { const r = await api.deleteTask(base(id, task)); if (r?.ok !== true) throw new Error(r?.message || 'delete failed'); done = owner === ownerNow(); }});
+      if (out.ok && done) toast('할 일을 삭제했어요.');
+    } finally { stop(id); }
   }
   function openEditor(id, el = null) {
     const task = look(id, el), api = tasksApi() || missing();

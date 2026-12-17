@@ -2,6 +2,7 @@ import {emptyHtml} from './wait-state.js';
 import {createTaskInline} from './task-inline.js';
 import {applyCheckPop} from './check-motion.js'; // UI-누름움직임: 끝낸 줄의 체크 움직임
 import {moveTaskToDay,dueDay} from './task-due.mjs';
+import {quickAct} from './quick-act.js'; // UI-바로반영(요청 #3885 묶음 6)
 (()=>{
 'use strict';
 if(window.KPTUCalendarTasks)return;
@@ -80,11 +81,22 @@ function paint(b,value){
   b.setAttribute('aria-label',label);
 }
 // A row leaves the date list (deleted, or its due date moved to another day); the empty list says so.
+const gone=new Map(); // 빠진 줄을 서버가 거절했을 때 되살리려고 잠시 쥐고 있는 줄(메모리만)
 function dropRow(id){
-  const line=lineOf(id),section=line?.parentElement;line?.remove();
+  const line=lineOf(id),section=line?.parentElement;
+  if(line&&section)gone.set(id,{line,section,ref:line.nextSibling,host:section.parentElement,after:section.nextSibling});
+  line?.remove();
   if(section?.id==='calendarDayTasks'&&!section.querySelector('[data-calendar-task]'))section.remove();
   const list=document.querySelector('#calendarDayList');
-  if(list&&!list.querySelector('#calendarDayEvents,#calendarDayTasks,#calendarDayDiary'))list.innerHTML=emptyHtml('일정 없음');
+  if(list&&!list.querySelector('#calendarDayEvents,#calendarDayTasks,#calendarDayDiary')){const g=gone.get(id);if(g)g.listNodes=[...list.childNodes];list.innerHTML=emptyHtml('일정 없음')}
+}
+// 요청 #3885: 서버가 기한 바꾸기·지우기를 거절하면 빠졌던 줄을 그 자리로 되돌린다.
+function restoreRow(id){
+  const g=gone.get(id);if(!g)return;gone.delete(id);
+  const list=document.querySelector('#calendarDayList');
+  if(g.listNodes&&list)list.replaceChildren(...g.listNodes);
+  if(!g.section.isConnected&&g.host?.isConnected)g.host.insertBefore(g.section,g.after&&g.after.parentNode===g.host?g.after:null);
+  if(!g.line.isConnected&&g.section.isConnected)g.section.insertBefore(g.line,g.ref&&g.ref.parentNode===g.section?g.ref:null);
 }
 const findTask=id=>{const raw=tasks.find(x=>x.id===id);if(!raw)return null;const row=rowOf(id);return {...(api()?.taskState?.(id)?.task||raw),...(row?{status:row.classList.contains('cmv-task-done')?'completed':'needsAction'}:{})}};
 const line=createTaskInline({menuId:'calendarTaskMenu',historyKey:'kptuCalendarTaskMenu',menuAttr:'calendarTaskMenu',find:findTask,
@@ -95,7 +107,8 @@ const line=createTaskInline({menuId:'calendarTaskMenu',historyKey:'kptuCalendarT
   // S51-27: 칸 안 할 일 막대에는 동그라미가 없어 PC 우클릭 메뉴에 [완료]를 더한다(동그라미와 같은 완료·되돌리기).
   extras:(task,el)=>el&&!el.closest('#calendarDayTasks')&&task.status!=='completed'?[{key:'done',label:'완료',run:()=>void line.complete(task.id,el)}]:[],
   saved:(id,task)=>{tasks=tasks.map(x=>x.id===id?{...x,...task}:x);publish(tasks,Date.now());dropRow(id)},
-  removed:id=>{tasks=tasks.filter(x=>x.id!==id);publish(tasks,Date.now());dropRow(id)}});
+  removed:id=>{tasks=tasks.filter(x=>x.id!==id);publish(tasks,Date.now());dropRow(id)},
+  restored:(id,task)=>{tasks=tasks.some(x=>x.id===id)?tasks.map(x=>x.id===id?{...x,...task}:x):[...tasks,task];publish(tasks,Date.now());restoreRow(id)}});
 function boot(){
   owner=currentOwner();
   document.addEventListener('click',e=>{
@@ -126,17 +139,23 @@ async function moveDue(id,day){
   if(!base)return {status:'blocked',text:'할 일을 찾지 못했어요.'};
   if(base.status==='completed')return {status:'blocked',text:'끝낸 할 일은 옮길 수 없어요.'};
   const before=dueDay(base);if(before===day)return {status:'same'};
-  const me=currentOwner();
-  try{
-    const next=await moveTaskToDay(base,day,window.KPTURuntime);
-    if(me!==currentOwner())return {status:'stale'};
-    tasks=tasks.map(x=>x.id===id?{...x,...next}:x);publish(tasks,Date.now());
-    const g=api();if(g?.taskSaved)g.taskSaved(next);else window.dispatchEvent(new CustomEvent('kptu:google-tasks-changed'));
-    return {status:'saved',before,task:next};
-  }catch(e){
-    if(me!==currentOwner())return {status:'stale'};
-    return {status:'failed',text:e?.message&&!e.status?e.message:'기한을 바꾸지 못했어요. 다시 시도해 주세요.'};
-  }
+  const me=currentOwner(),was={...(raw||base)};
+  let next=null;
+  // 요청 #3885: 놓자마자 달력이 새 날짜로 바뀌고, 저장은 뒤에서 한다. 거절하면 원래 날짜로 돌아오고 '저장하지 못했어요 [다시 시도]'가 뜬다.
+  // 키는 할 일 줄 ⋯의 기한 바꾸기(task-inline.js)와 같아, 같은 할 일의 저장이 차례대로 간다.
+  const out=await quickAct({key:`task-due:${id}`,fail:'기한을 바꾸지 못했어요',
+    apply:()=>{tasks=tasks.map(x=>x.id===id?{...x,due:`${day}T00:00:00.000Z`}:x);publish(tasks,Date.now())},
+    revert:()=>{tasks=tasks.map(x=>x.id===id?{...x,...was}:x);publish(tasks,Date.now())},
+    send:async()=>{
+      const t=await moveTaskToDay(base,day,window.KPTURuntime);
+      if(me!==currentOwner())return;
+      next=t;tasks=tasks.map(x=>x.id===id?{...x,...t}:x);publish(tasks,Date.now());
+      const g=api();if(g?.taskSaved)g.taskSaved(t);else window.dispatchEvent(new CustomEvent('kptu:google-tasks-changed'));
+    }});
+  if(me!==currentOwner())return {status:'stale'};
+  if(out.superseded)return {status:'same'};
+  if(!out.ok||!next)return {status:'failed',text:''}; // 실패 알림은 공용 작은 알림이 이미 보였다
+  return {status:'saved',before,task:next};
 }
 // S51-27 UI-PC우클릭: 달력 칸·주간의 할 일 줄(data-calendar-task)을 우클릭한 자리에 그 줄의 ⋯ 메뉴(task-inline.js)를 연다.
 function menuAt(el,at){const id=el?.dataset?.calendarTask;if(!id||!findTask(id))return false;line.openMenu(el,{id,at});return true}
