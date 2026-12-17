@@ -17,7 +17,7 @@ import {holdToast as kptuHoldToast,askConfirm} from './small-notice.js'; // UI-�
 import {noteChecked, noteUnchecked} from './check-motion.js';
 import {createAnchoredMenu} from './anchored-menu.js';
 import {offerUndoNotice} from './basket-record-delete.js';
-import {quickAct} from './quick-act.js'; // UI-바로반영(요청 #3885 묶음 6): 기한 바꾸기·지우기는 화면부터 바꾸고 서버는 뒤에서
+import {quickAct} from './quick-act.js'; // UI-바로반영(요청 3885 묶음 6): 기한 바꾸기·지우기는 화면부터 바꾸고 서버는 뒤에서
 import {moveTaskToDay, todayDueKey, tomorrowKey, dueDay, shortDay} from './task-due.mjs';
 import {openTaskDue, closeTaskDue} from './task-due-pick.js'; // TASK-기한창: ⋯ [기한 바꾸기] 창 하나
 
@@ -59,7 +59,7 @@ const openDue = openTaskDue, closeDue = closeTaskDue;
 //   apply(id, done, original)   draw the new completion at once; done === null puts the original back after a failure; screens whose list is
 //                               drawn by google-tasks.js itself (home, linked lists) leave it out
 //   saved(id, task)             the due date was saved (called at once with the new due, and again with the server's task); removed(id) the task was deleted (at once)
-//   restored(id, task)          the server refused 기한 바꾸기·지우기: put the task back as it was (요청 #3885: 화면이 먼저 바뀌므로 되돌릴 길이 필요)
+//   restored(id, task)          the server refused 기한 바꾸기·지우기: put the task back as it was (요청 3885: 화면이 먼저 바뀌므로 되돌릴 길이 필요)
 //   reopenedText(task)          the toast after ⋯ [다시 할 일로]
 export function createTaskInline({menuId, historyKey, parent = dialogOf, menuAttr, find, extras = () => [], edit, begin, end, apply, saved, removed, restored,
   reopenedText = () => '다시 할 일로 돌려놨어요.'} = {}) {

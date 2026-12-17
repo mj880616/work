@@ -1522,7 +1522,7 @@ const taskLine = createTaskInline({menuId:'journalTaskMenu', historyKey:'kptuJou
   },
   saved:(id, task) => { patchTask(id, {...task}); redraw(); focusAfter(id, 'todo'); },
   removed:(id, task) => { materials.tasks = {status:'ok', items:materials.tasks.items.filter(t => t.id !== id)}; redraw(); focusAfter('', task.status === 'completed' ? 'done' : 'todo'); },
-  // 요청 #3885: 기한 바꾸기·지우기는 줄이 먼저 바뀐다 — 서버가 거절하면 줄을 원래 모양으로 돌려놓는다.
+  // 요청 3885: 기한 바꾸기·지우기는 줄이 먼저 바뀐다 — 서버가 거절하면 줄을 원래 모양으로 돌려놓는다.
   restored:(id, task) => {
     const items = materials.tasks?.items || [];
     materials.tasks = {status:'ok', items:items.some(t => t.id === id) ? items.map(t => t.id === id ? {...t, ...task} : t) : [...items, task]};

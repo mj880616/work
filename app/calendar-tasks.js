@@ -2,7 +2,7 @@ import {emptyHtml} from './wait-state.js';
 import {createTaskInline} from './task-inline.js';
 import {applyCheckPop} from './check-motion.js'; // UI-누름움직임: 끝낸 줄의 체크 움직임
 import {moveTaskToDay,dueDay} from './task-due.mjs';
-import {quickAct} from './quick-act.js'; // UI-바로반영(요청 #3885 묶음 6)
+import {quickAct} from './quick-act.js'; // UI-바로반영(요청 3885 묶음 6)
 (()=>{
 'use strict';
 if(window.KPTUCalendarTasks)return;
@@ -90,7 +90,7 @@ function dropRow(id){
   const list=document.querySelector('#calendarDayList');
   if(list&&!list.querySelector('#calendarDayEvents,#calendarDayTasks,#calendarDayDiary')){const g=gone.get(id);if(g)g.listNodes=[...list.childNodes];list.innerHTML=emptyHtml('일정 없음')}
 }
-// 요청 #3885: 서버가 기한 바꾸기·지우기를 거절하면 빠졌던 줄을 그 자리로 되돌린다.
+// 요청 3885: 서버가 기한 바꾸기·지우기를 거절하면 빠졌던 줄을 그 자리로 되돌린다.
 function restoreRow(id){
   const g=gone.get(id);if(!g)return;gone.delete(id);
   const list=document.querySelector('#calendarDayList');
@@ -141,7 +141,7 @@ async function moveDue(id,day){
   const before=dueDay(base);if(before===day)return {status:'same'};
   const me=currentOwner(),was={...(raw||base)};
   let next=null;
-  // 요청 #3885: 놓자마자 달력이 새 날짜로 바뀌고, 저장은 뒤에서 한다. 거절하면 원래 날짜로 돌아오고 '저장하지 못했어요 [다시 시도]'가 뜬다.
+  // 요청 3885: 놓자마자 달력이 새 날짜로 바뀌고, 저장은 뒤에서 한다. 거절하면 원래 날짜로 돌아오고 '저장하지 못했어요 [다시 시도]'가 뜬다.
   // 키는 할 일 줄 ⋯의 기한 바꾸기(task-inline.js)와 같아, 같은 할 일의 저장이 차례대로 간다.
   const out=await quickAct({key:`task-due:${id}`,fail:'기한을 바꾸지 못했어요',
     apply:()=>{tasks=tasks.map(x=>x.id===id?{...x,due:`${day}T00:00:00.000Z`}:x);publish(tasks,Date.now())},
