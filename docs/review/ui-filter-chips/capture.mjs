@@ -12,7 +12,7 @@ for(const width of [390,1280]){
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  // All remote requests are intercepted; snapshots contain synthetic fixtures only.
  await page.route('**/*',r=>r.request().url().startsWith(origin)||r.request().url().includes('.supabase.co/')?r.continue():r.abort());
- const s=baseState();s.meetingWrites=[];s.meetings=['궤도협의회','노사협의회','안전위원회','정책회의','현안회의','후속회의',''].map((name,i)=>({id:`meeting-${i}`,workspace_id:s.workspace.id,title:name,series_name:name,round_no:i+1,meeting_at:'2026-10-11T01:00:00Z',transcript_text:'원문',created_by:s.user.id}));
+ const s=baseState();s.meetingWrites=[];s.meetings=['가상협의회','노사협의회','안전위원회','정책회의','현안회의','후속회의',''].map((name,i)=>({id:`meeting-${i}`,workspace_id:s.workspace.id,title:name,series_name:name,round_no:i+1,meeting_at:'2026-10-11T01:00:00Z',transcript_text:'원문',created_by:s.user.id}));
  s.docs.push({id:'meeting-doc',workspace_id:s.workspace.id,project_id:'child-a1',title:'회의 연결 자료',meeting_id:'meeting-0',category:'회의자료'});await mockApp(page,s);
  if(stage.startsWith('main493')){
   await page.route(/\/auth\/v1\/token(?:\?|$)/,r=>r.fulfill({json:{access_token:'e2e-access',refresh_token:'e2e-refresh',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,user:s.user}}));
