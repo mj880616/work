@@ -317,10 +317,10 @@ function empty(){return {clothes:[],plants:[],habits:[]};}
 D=sample();
 
 /* ---------- 이동(뒤로가기 = 이전 화면) ---------- */
-function go(patch){NAV={...NAV,...patch};history.pushState({nav:NAV},'');closeMenu();render();}
+function go(patch){NAV={...NAV,...patch};try{history.pushState({nav:NAV},'');}catch(e){}closeMenu();render();}
 function back(){history.back();}
 window.addEventListener('popstate',e=>{NAV=e.state?.nav||{view:'life',tab:'wardrobe',wsub:'clothes',kind:'전체',item:null,sheet:null};closeMenu();render();});
-history.replaceState({nav:NAV},'');
+try{history.replaceState({nav:NAV},'');}catch(e){}
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){if($('.menu')){closeMenu();return;}if(NAV.sheet||NAV.item){e.preventDefault();back();}}
  if(e.altKey&&e.key==='ArrowLeft'){e.preventDefault();back();}
@@ -347,7 +347,7 @@ function renderVar(){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-opt]');if(!b)return;const k=b.dataset.opt;let v=b.dataset.v;
  if(k==='bar'||k==='cols')v=+v;if(k==='homeHabit')v=v==='true';OPT[k]=v;
- if(k==='data'){D=v==='empty'?empty():sample();NAV={...NAV,item:null,sheet:null};history.replaceState({nav:NAV},'');}
+ if(k==='data'){D=v==='empty'?empty():sample();NAV={...NAV,item:null,sheet:null};try{history.replaceState({nav:NAV},'');}catch(e){}}
  document.body.classList.toggle('pc',OPT.dev==='pc');renderVar();render();});
 
 /* ---------- 틀 ---------- */
