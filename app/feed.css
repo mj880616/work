@@ -144,6 +144,8 @@
 .feed-menu{position:fixed;inset:auto;margin:0;box-sizing:border-box;padding:4px;border:var(--ds-line-width) solid var(--ds-line);border-radius:var(--ds-radius-control);background:var(--kptu-surface);color:var(--kptu-ink);box-shadow:var(--kptu-shadow-float);z-index:1600;overflow:auto}
 .feed-menu[hidden]{display:none}
 .feed-menu button,.feed-menu button.row-act{display:block;width:100%;height:var(--kptu-touch-target);min-height:var(--kptu-touch-target);padding:0 12px;text-align:left;border:0;border-radius:var(--ds-radius-control);background:transparent;color:var(--kptu-ink);font:inherit;font-size:var(--ds-compact-text);cursor:pointer}
+/* RC1-06(요청 #4207): 위 줄의 일반 잉크가 [삭제]의 공용 경고색(base-ui.css)을 덮었다 — 같은 자리에서 경고색으로. */
+.feed-menu button.feed-menu-danger{color:var(--kptu-danger)}
 .feed-menu button.row-act::after{content:none}
 .feed-menu button:hover,.feed-menu button.row-act:hover{background:var(--kptu-surface-subtle)}
 .feed-menu button:focus-visible,.feed-menu button.row-act:focus-visible{outline:2px solid var(--kptu-info);outline-offset:-2px}

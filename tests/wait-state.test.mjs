@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {readdirSync, readFileSync, statSync} from 'node:fs';
 import {join, relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {waitHtml, waitInlineHtml, failHtml, emptyHtml, barHtml, WAIT_LABEL, FAIL_TEXT} from '../app/wait-state.js';
+import {waitHtml, waitInlineHtml, failHtml, emptyHtml, emptyActionHtml, barHtml, WAIT_LABEL, FAIL_TEXT, HINT_MAX} from '../app/wait-state.js';
 
 const APP = fileURLToPath(new URL('../app/', import.meta.url));
 const read = path => readFileSync(join(APP, path), 'utf8');
@@ -41,6 +41,24 @@ test('실패는 빨간 작은 글자 + 작은 [다시], 없음은 회색 글자'
   assert.doesNotMatch(failHtml({retry: 'onclick=alert(1)'}), /onclick/, '속성 이름만 받는다');
   assert.equal(emptyHtml(), '<p class="wait-empty" data-wait-empty>없음</p>');
   assert.equal(emptyHtml('<b>'), '<p class="wait-empty" data-wait-empty>&lt;b&gt;</p>');
+});
+
+// 요청 #4513(2026-12-16 사용자): 불러오는 중과 빈 상태를 구분 — 회색 빈 줄 자체가 천천히 빛나고(막대 아님), 빈 칸에는 다음 할 일 한 줄.
+test('없음 + 다음 할 일: 같은 회색 한 줄에 안내(hint) 또는 작은 단추 하나', () => {
+  assert.equal(emptyHtml('자료 없음', {hint: '[+]로 올려요'}), '<p class="wait-empty" data-wait-empty>자료 없음<span class="wait-hint" data-wait-hint> · [+]로 올려요</span></p>');
+  assert.equal(emptyHtml('없음', {hint: '  '}), '<p class="wait-empty" data-wait-empty>없음</p>', '빈 안내는 붙이지 않음');
+  assert.equal(text(emptyHtml('없음', {hint: 'ㄱ'.repeat(200)})).length, '없음 · '.length + HINT_MAX, '안내는 짧게 자른다');
+  assert.match(emptyHtml('x', {hint: '<i>'}), /&lt;i&gt;/);
+  const act = emptyActionHtml('담당조직 없음', {label: '새 담당조직', action: 'data-empty-create-action="team"', attrs: 'data-empty-create="team"'});
+  assert.equal(act, '<p class="wait-empty wait-empty-act" data-wait-empty data-empty-create="team"><span class="wait-empty-text">담당조직 없음</span><button type="button" class="secondary wait-act" data-empty-create-action="team">새 담당조직</button></p>');
+  assert.doesNotMatch(emptyActionHtml('x', {label: 'y', action: 'onclick="alert(1)"'}), /onclick/, '단추 속성은 data-* 하나만');
+  assert.doesNotMatch(emptyActionHtml('x', {label: 'y', attrs: 'onclick="a"'}), /onclick/);
+  assert.equal((act.match(/<button/g) || []).length, 1, '단추는 하나');
+  const css = read('base-ui.css');
+  assert.match(css, /\.wait-row\{background-image:linear-gradient\([^}]*animation:wait-shine 1\.4s ease-in-out infinite\}/, '회색 빈 줄이 움직인다');
+  assert.match(css, /@keyframes wait-shine\{/);
+  assert.match(css, /prefers-reduced-motion:reduce\)\{[^\n]*\.wait-row\{animation:none;background-image:none\}/, '움직임 줄이기면 멈춤');
+  assert.match(css, /\.wait-empty-act\{display:flex;align-items:center;[^}]*flex-wrap:wrap\}/, '글자와 단추가 한 줄');
 });
 
 test('모양: 0.4초 늦은 표시, 회색 빈 줄은 그림 칸과 같은 색, 실패는 빨강, 민트는 완료에만', () => {
@@ -93,6 +111,8 @@ const BASELINE = {
   'journal-weekly.js': 1,
   // - 한글 편집기(약 20MB)·한글 파일 열기의 단계 안내(파일 받음·편집기 준비 중, hwp-drive-edit 시험): 수십 초 걸리는 일이라 단계 글자를 둔다.
   'hwp-lab.js': 7, 'journal-hwpx.js': 4,
+  // - 식사 칸 [입력] 단추의 진행 글자 '읽는 중…'(repeat-meal.js, MEALPASTE3 사용자 결정 문구): 목록 자리의 기다림이 아니라 누른 단추의 상태 글자.
+  'repeat-meal.js': 1,
 };
 const SKIP = ['hwp-lab/', 'editor-lib/', 'pdf-lib/', 'markdown-lib/', 'legacy/', 'release-notes/'];
 const WAIT_WORDS = /불러오는 중|읽는 중|찾는 중|여는 중|받는 중|확인하는 중|기다리는 중|준비하는 중/g;
@@ -215,12 +235,13 @@ test('3차로 옮긴 화면은 공용 없음 부품을 쓴다', () => {
     'workplace-detail.js', 'google-tasks.js', 'team.js', 'meeting-columns.js', 'quick-links.js', 'arsenal.js',
     'library-folders.js', 'library-move-picker.js', 'calendar-day-overflow.js', 'calendar-tasks.js', 'calendar-day-items.js', 'choice-sheet.js',
     'pick-fold.mjs', 'journal-hwpx.js', 'od-settings.js', 'record-sheet.js',
-    'weekly-summary-table.js', 'task-files.js', 'task-workflow.js', 'basket-notes.js', 'global-search.js', 'inbox-todos.js']) {
+    'weekly-summary-table.js', 'task-files.js', 'task-workflow.js', 'basket-notes.js', 'global-search.js', 'inbox-todos.js', 'suborganizations.js']) {
     assert.match(read(rel), /import \{[^}]*\bempty(Html|El)\b[^}]*\} from '\.\/wait-state\.js';/, rel);
   }
   // 옛 모양 파일(즉시 실행 함수)은 창에 둔 같은 부품(window.KPTUWait)을 쓴다.
   // S62-16 PROFILE-없음칸제목: 프로필 담당조직 칸은 제목 없는 '없음' 대신 제목 + 안내 + [조직 관리로](connect-note.mjs)라 빠졌다.
-  for (const rel of ['library-upload.js', 'suborganizations.js', 'task-layout.js', 'workplace-report.js']) {
+  // 요청 #4513: 조직 목록(suborganizations.js)은 빈 칸·기다림·실패를 모두 공용 부품에서 바로 가져온다(위 목록으로 옮김).
+  for (const rel of ['library-upload.js', 'task-layout.js', 'workplace-report.js']) {
     assert.match(read(rel), /globalThis\.KPTUWait\?\.emptyHtml\?\.\(/, rel);
   }
 });
@@ -251,7 +272,9 @@ test('전수 도구: 로딩 확인 없이 빈 결과 글을 그리는 곳은 기
     // BARGAIN ②: 교섭 건 한 건 창의 위임장 종류 '없음' — 창은 조직 상세가 교섭 건을 다 읽은 뒤에만 열린다(읽는 중·실패는 '교섭' 칸이 먼저 처리).
     'bargaining-cases.js': 1,
     // HABITAPPLY: 습관 카드 '아직 기록 없음' — 카드는 home-repeat.js가 습관 목록·기록을 다 읽은 뒤(status ok)에만 그린다(읽는 중은 카드 없음, 실패는 실패 줄).
-    'habit-view.mjs': 1};
+    'habit-view.mjs': 1,
+    // X1-2a: 옷장 그림 칸 '옷 없음' — 노트 화면이 노트·폴더를 다 읽은 뒤 옷장 폴더를 열었을 때만 그린다(읽는 중은 노트 화면 대기 줄이 먼저).
+    'note-wardrobe.js': 1};
   const over = [];
   for (const r of audit()) if (r.suspects.length > (REVIEWED[r.file] || 0)) over.push(`${r.file}: 로딩 확인 없는 빈 결과 글 ${r.suspects.length}곳(줄 ${r.suspects.join(', ')}) — 불러오는 동안 '없음'이 뜨지 않는지 확인하세요.`);
   assert.deepEqual(over, []);

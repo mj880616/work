@@ -19,7 +19,7 @@
 //   모양 바꾸기(요청 4270)는 서버 함수 하나(reshapeTrack): 다른 모양 기록 줄이 있으면 확인 한 번 → 그 줄은 휴지통 + 알림 [되돌리기].
 //   음주는 주기 '기록만' 고정 — 주기 고르기 줄 대신 글자만, 목표·연속 숫자 없음(repeat-model isLog).
 // 기기 저장 없음(모든 값·지난번 값은 서버 기록에서). 숫자는 repeat-model.mjs가 계산한다.
-import {SHAPES, CADENCES, WEEKDAY_NAMES, FIELD_KEYS, FIELD_NAMES, NAME_MAX, MEMO_MAX, STAT_DAYS, addDays, chipValue,
+import {SHAPES, CADENCES, WEEKDAY_NAMES, VIEW_ISO_ORDER, FIELD_KEYS, FIELD_NAMES, NAME_MAX, MEMO_MAX, STAT_DAYS, addDays, chipValue,
   monthOf, shiftMonth, monthLabel, trackDraft, checkValues, shapeOf, isDay, isLogOnlyShape, PRESETS, presetOf, CHECK_GOAL_MAX,
   MEAL_GOAL_KEYS, MEAL_GOAL_NAMES, MEAL_GOAL_MAX} from './repeat-model.mjs';
 import {readRepeat, readEntries, createTrack, updateTrack, reshapeTrack, trashTrack, REPEAT_TRASH_KIND, addCheck, removeCheck, setCheckValues} from './repeat-data.js';
@@ -31,6 +31,8 @@ import {placeAnchored, clearAnchored} from './anchored-popup.js';
 import {bindLineHold} from './event-open.js';
 import {notify, askConfirm} from './small-notice.js';
 import {failHtml} from './wait-state.js';
+import {noteDraft} from './repeat-day-model.mjs'; // HAB-보기 C①(요청 4184): 그날 기록 → 새 노트 글
+import {createAnchoredMenu} from './anchored-menu.js';
 import {habitData, cardHtml, cardsHtml, listHeadHtml, detailHtml, drinkLevelOf, nextDrinkLevel, DRINK_LEVELS, editDraft, editHtml, editValue} from './habit-view.mjs'; // HABITAPPLY: 확정 시안 그대로의 카드·세부 글
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
@@ -329,18 +331,13 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
   function fieldInput(event) {
     const rin = event.target.closest?.('[data-repeat-input]'); if (rin) { rin.closest('[data-repeat-field]')?.setAttribute('data-dirty', ''); return; } // 아직 안 보낸 값 표시(flushInputs)
     const el = event.target.closest?.('.hrp-md [data-meal-q]'); if (!el) return;
-    const t = trackOf(el); if (t) md.onInput(el, t, dayOf(el), !!event.isComposing); // MEALPASTE2: 사건 없이 들어온 붙여 넣기 글도 여기서 표로
+    const t = trackOf(el); if (t) md.onInput(el, t, dayOf(el), !!event.isComposing); // MEALPASTE3: 글은 그대로 두고 찾기만(읽기는 [입력])
   }
   // MEALPASTE2: 찾기 칸(여러 줄을 받는 칸)에서 폰 키보드의 줄바꿈 키 = Enter(keydown Enter가 없는 키보드 대비). 줄바꿈은 넣지 않는다.
   function fieldBeforeInput(event) {
     if (event.inputType !== 'insertLineBreak' && event.inputType !== 'insertParagraph') return;
     const q = event.target.closest?.('.hrp-md [data-meal-q]'); if (!q) return;
     event.preventDefault(); const t = trackOf(q); if (t) md.onEnter(q, t, dayOf(q));
-  }
-  // MEALPASTE(요청 4483): 식사 칸 안에 붙여 넣은 영양 표 → 줄마다 채움(표가 아니면 그대로 글로 들어감).
-  function fieldPaste(event) {
-    const el = event.target.closest?.('.hrp-md'); if (!el) return;
-    const t = trackOf(el); if (t) md.onPaste(event, t, dayOf(el));
   }
   function fieldKey(event) {
     if (event.key !== 'Enter' || event.isComposing) return;
@@ -365,8 +362,44 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
   host.addEventListener('compositionend', fieldInput); // 조합이 끝나면 찾기 글 다듬기(onInput)
   host.addEventListener('beforeinput', fieldBeforeInput);
   host.addEventListener('keydown', fieldKey);
-  host.addEventListener('paste', fieldPaste);
   bindLineHold(host, {selector: '[data-repeat-chip]', onHold: chip => openSheet({trigger: host.querySelector('[data-repeat-open]') || chip, focus: chip.dataset.repeatChip})});
+
+  // ---- HAB-보기 C① [노트로](요청 4184, 고른 안 docs/design/approved/repeat-carry.md): 그날 기록 하나 → 새 노트 한 장 ----
+  // 글은 repeat-day-model.mjs noteDraft 한 곳(제목 '걷기 12.12', 노트 날짜 = 그날, 연결 없음). 습관 기록 원본은 그대로 둔다.
+  // 길: 날짜 고르기 칸 머리 [노트로] + 시트 달력 날짜 칸 꾹 누르기·우클릭·Shift+F10 = 같은 메뉴 [노트로](RC1-01).
+  const dayEntriesOf = (id, day) => S.entries.filter(e => e && !e.deleted_at && e.track_id === id && e.day === day);
+  const draftOf = (t, day) => noteDraft(t, day, checkOf(t.id, day), dayEntriesOf(t.id, day));
+  let noting = false, cellMenu = null;
+  async function toNote(id, day) {
+    const t = S.tracks.find(x => x.id === id), draft = t && draftOf(t, day);
+    if (!draft || noting) return;
+    noting = true;
+    try {
+      const {createNoteDoc} = await import('./basket-data.js');
+      const row = await createNoteDoc({title: draft.title, raw_text: draft.text, day}, rt);
+      notify(`노트 '${draft.title}'를 만들었어요.`, {actions: row?.id ? [{label: '열기', run: ({close}) => { close(); void openNote(row.id); }}] : []});
+    } catch {
+      notify('노트를 만들지 못했어요.', {error: true});
+    } finally { noting = false; }
+  }
+  async function openNote(id) {
+    const {requestNoteDocOpen} = await import('./basket-note-tasks.js');
+    requestNoteDocOpen(id, rt);
+    sheet?.close?.();
+    await window.KPTURouter?.openFrom?.('basket');
+  }
+  const CELL_SEL = '[data-repeat-track][data-repeat-day],[data-repeat-track][data-hv-paint],[data-repeat-track][data-hv-drink]';
+  const cellDay = cell => cell.dataset.repeatDay || cell.dataset.hvPaint || cell.dataset.hvDrink || '';
+  function openCellMenu(cell, x, y) {
+    const t = S.tracks.find(v => v.id === cell.dataset.repeatTrack), day = cellDay(cell);
+    if (!t || !draftOf(t, day)) return;
+    cellMenu ||= createAnchoredMenu({id: 'hrpCellMenu', className: 'basket-link-menu hrp-cell-menu', label: '그날 기록', historyKey: 'kptuRepeatCellMenu',
+      parent: trigger => trigger?.closest?.('#repeatPanel,.hrp-bsheet') || document.body,
+      key: trigger => `${trigger.dataset.repeatTrack}|${cellDay(trigger)}`,
+      render: () => '<button type="button" class="row-act" data-repeat-menu-note>노트로</button>',
+      onAction: (button, active) => { if (button.matches('[data-repeat-menu-note]')) void toNote(active.trigger.dataset.repeatTrack, cellDay(active.trigger)); }});
+    cellMenu.open(cell, Number.isFinite(x) ? {at: {x, y}} : {});
+  }
 
   // ---- 시트 ----
   const dayLabel = d => `${+d.slice(5, 7)}월 ${+d.slice(8)}일`;
@@ -374,7 +407,8 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
   function pickHtml(t) {
     const p = sheet?.pick; if (!p || p.id !== t.id) return '';
     const isToday = p.day === today();
-    const head = `<div class="hrp-pick-head"><b class="hrp-pick-day" data-repeat-pick-day>${esc(dayLabel(p.day))}${isToday ? ' (오늘)' : ''}</b>${isToday ? '' : '<button type="button" class="row-act" data-repeat-pick-today>오늘로</button>'}</div>`;
+    const note = draftOf(t, p.day) ? '<button type="button" class="row-act" data-repeat-pick-note>노트로</button>' : ''; // HAB-보기 C①: 그날 기록이 있을 때만
+    const head = `<div class="hrp-pick-head"><b class="hrp-pick-day" data-repeat-pick-day>${esc(dayLabel(p.day))}${isToday ? ' (오늘)' : ''}</b>${isToday ? '' : '<button type="button" class="row-act" data-repeat-pick-today>오늘로</button>'}${note}</div>`;
     let body;
     if (MD_SHAPES.has(t.shape) || EXERCISE_SHAPES.has(t.shape)) body = fieldHtml(t, p.day, p.day);
     else if (!checkOf(t.id, p.day)) body = `<div class="hrp-field" data-repeat-field="${esc(t.id)}" data-pick-day="${esc(p.day)}"><button type="button" class="row-act" data-repeat-pick-do>${esc(dayLabel(p.day))} 했음으로 하기</button></div>`;
@@ -399,7 +433,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     const cad = isLogOnlyShape(d.shape) ? `<p class="hrp-form-row" data-repeat-cadence-fixed><span class="hrp-form-k">자주</span><span>${esc(CADENCES.find(c => c.id === 'log').name)}</span></p>`
       : `<div class="hrp-form-row" role="group" aria-label="자주"><span class="hrp-form-k">자주</span><span class="ds-seg ds-seg-sm">${CADENCES.map(c => `<button type="button" class="ds-seg-btn" data-repeat-cadence="${c.id}" ${pressed(d.cadence === c.id)}>${esc(c.name)}</button>`).join('')}</span></div>`;
     const per = d.cadence === 'weekly_n' && !isLogOnlyShape(d.shape) ? `<div class="hrp-form-row" role="group" aria-label="주 몇 번"><span class="hrp-form-k">주</span><span class="hrp-form-chips">${[1, 2, 3, 4, 5, 6, 7].map(n => `<button type="button" class="ds-chip" data-repeat-per="${n}" ${pressed(+d.perWeek === n)}>${n}회</button>`).join('')}</span></div>` : '';
-    const wd = d.cadence === 'weekdays' && !isLogOnlyShape(d.shape) ? `<div class="hrp-form-row" role="group" aria-label="요일"><span class="hrp-form-k">요일</span><span class="hrp-form-chips">${WEEKDAY_NAMES.map((w, i) => `<button type="button" class="ds-chip" data-repeat-wd="${i + 1}" ${pressed(d.weekdays.includes(i + 1))}>${w}</button>`).join('')}</span></div>` : '';
+    const wd = d.cadence === 'weekdays' && !isLogOnlyShape(d.shape) ? `<div class="hrp-form-row" role="group" aria-label="요일"><span class="hrp-form-k">요일</span><span class="hrp-form-chips">${VIEW_ISO_ORDER.map(n => `<button type="button" class="ds-chip" data-repeat-wd="${n}" ${pressed(d.weekdays.includes(n))}>${WEEKDAY_NAMES[n - 1]}</button>`).join('')}</span></div>` : '';
     const fields = d.shape === 'check' && showShape ? `<div class="hrp-form-row" role="group" aria-label="기록 칸(2개까지)"><span class="hrp-form-k">기록 칸</span><span class="hrp-form-chips">${FIELD_KEYS.map(k => `<button type="button" class="ds-chip" data-repeat-fieldkey="${k}" ${pressed(k in d.fields)}>${FIELD_NAMES[k]}</button>`).join('')}${'number_unit' in d.fields ? `<input type="text" class="hrp-unit" maxlength="6" data-repeat-unit value="${esc(d.fields.number_unit === true ? '' : d.fields.number_unit || '')}" placeholder="단위" aria-label="숫자 단위">` : ''}</span></div>` : '';
     // MEALPHOTO(요청 4344): 식사 모양만 '하루 목표' 줄(kcal·탄·단·지, 비우면 그 목표 없음). 저장은 이 창의 [저장]/[만들기](서버 fields.goal).
     const goalIn = k => `<input type="number" inputmode="decimal" min="1" max="${MEAL_GOAL_MAX[k]}" step="any" class="hrp-goal-in" data-repeat-goal="${k}" value="${esc(d.fields.goal?.[k] ?? '')}" placeholder="없음" aria-label="하루 목표 ${MEAL_GOAL_NAMES[k]}${k === 'kcal' ? '' : '(g)'}">`;
@@ -502,10 +536,10 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     sheet.panel.addEventListener('input', e => { onSheetInput(e); fieldInput(e); });
     sheet.panel.addEventListener('change', e => { if (fieldChange(e)) draw(); });
     sheet.panel.addEventListener('keydown', fieldKey);
-    sheet.panel.addEventListener('paste', fieldPaste);
     sheet.panel.addEventListener('compositionend', fieldInput);
     sheet.panel.addEventListener('beforeinput', fieldBeforeInput);
     sheet.panel.addEventListener('submit', e => { e.preventDefault(); void saveForm(); });
+    bindLineHold(sheet.panel, {selector: CELL_SEL, onHold: (cell, x, y) => openCellMenu(cell, x, y)}); // HAB-보기 C①: 날짜 칸 꾹 누르기·우클릭·Shift+F10
     // 휴지통 접힘 상태는 화면 메모리만(기기 저장 없음). 펼칠 때 목록을 다시 읽는다.
     sheet.panel.addEventListener('toggle', e => { if (!sheet || !e.target.matches?.('[data-repeat-trash]')) return; if (sheet.trashOpen === e.target.open) return; sheet.trashOpen = e.target.open; paintTrash(); if (sheet.trashOpen) void reloadTrash(); }, true);
     void attachTrash(sheet);
@@ -525,6 +559,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     const p = sheet?.pick, t = p && S.tracks.find(x => x.id === p.id); if (!t) return false;
     if (b.matches('[data-repeat-pick-today]')) { void ex.flushAll(); void md.flushAll(); sheet.pick = {id: t.id, day: today()}; paintSheet(); return true; }
     if (b.matches('[data-repeat-pick-do],[data-repeat-pick-undo]')) { void toggle(t.id, p.day, {from: 'sheet'}); return true; }
+    if (b.matches('[data-repeat-pick-note]')) { void toNote(t.id, p.day); return true; }
     if (b.closest('[data-repeat-field]') && fieldClick(b)) return true;
     return false;
   }

@@ -101,7 +101,7 @@ import {
   type FamilyMessage, type FamilyRecent, parseFamily,
 } from "./family.ts";
 import {
-  parseTelegram, rawLines, TELEGRAM_INSTRUCTIONS, TELEGRAM_SCHEMA, telegramMaterial, tgOrgEvidenced, TG_LIMITS, type TgDay, type TgEarlier, type TgMessage,
+  parseTelegram, rawLines, TELEGRAM_INSTRUCTIONS, TELEGRAM_SCHEMA, telegramMaterial, tgOrgEvidenced, TG_LIMITS, type TgDay, type TgEarlier, type TgMessage, type TgPromise,
 } from "./telegram.ts";
 
 export type Env = (name: string) => string | undefined;
@@ -926,6 +926,34 @@ async function earlierItems(db: Db, ws: string, input: TelegramInput, log: Log):
     return { ok: false, items: [] };
   }
 }
+// ---- 기다리는 것(FORGETWORK ①-b, 요청 4411) --------------------------------------------------------------------------
+// 표 app_waiting_items(migration 20261216200000, service_role은 칸별 넣기만). 누가 = 약속 메시지를 보낸 사람의 이름표 열쇠(앱 스크립트 HMAC, 번호 원문 아님)와
+// 표시 이름(손 이름 → 요청 이름 → 라벨). 무엇·기한은 AI가 고른 한 줄. 원문은 넣지 않는다(출처 소식은 source_ref로 이어짐).
+// 표가 아직 없거나(DB 적용 전) 쓰기에 실패해도 소식 저장은 그대로 두고 개수만 로그에 남긴다.
+export const WAITING_TABLE = "app_waiting_items";
+export type WaitingRow = { workspace_id: string; origin: "telegram"; who_key: string | null; who_name: string; what: string; due_day: string | null; said_day: string; source_ref: string };
+const WHO_KEY = /^[A-Za-z0-9_.:-]{1,80}$/;
+export function waitingRow(ws: string, input: TelegramInput, p: TgPromise, feedRef: string, names: ReadonlyMap<string, string>, keyOf: ReadonlyMap<string, string>): WaitingRow | null {
+  const m = input.messages[p.quote];
+  if (!m) return null;
+  const key = keyOf.get(m.sender) ?? null;
+  const who = [...(cleanName(names.get(m.sender) ?? "") || m.sender)].slice(0, 40).join("");
+  const ref = `wait:${feedRef}`;
+  if (!who || !/^wait:(tg|call):[A-Za-z0-9_.:-]{1,190}$/.test(ref)) return null;
+  return { workspace_id: ws, origin: "telegram", who_key: key && WHO_KEY.test(key) ? key : null, who_name: who, what: p.what, due_day: p.due, said_day: input.day, source_ref: ref };
+}
+export async function saveWaiting(db: Db, rows: WaitingRow[], log: Log) {
+  if (!rows.length) return 0;
+  try {
+    const saved = await db.insertIgnore(WAITING_TABLE, "workspace_id,source_ref", rows, "id");
+    log("telegram_waiting_saved", { count: saved });
+    return saved;
+  } catch {
+    log("telegram_waiting_failed", { count: rows.length });
+    return 0;
+  }
+}
+
 async function runTelegram(db: Db, ws: string, input: TelegramInput, nowMs: number, deps: AiDeps) {
   const today = kstDay(nowMs);
   if (await isFamilyRoom(db, ws, input.room_key, deps.log)) throw new Fail(400, "FAMILY_ROOM");
@@ -1014,6 +1042,8 @@ async function runTelegram(db: Db, ws: string, input: TelegramInput, nowMs: numb
   }
   if (orgDropped) deps.log("telegram_org_unevidenced", { count: orgDropped });
   let kept = 0, groupAsksSkipped = 0, asksFound = 0;
+  const waiting: WaitingRow[] = [];
+  const keyOf = new Map(input.senders.filter((x) => typeof x.key === "string").map((x) => [x.label, x.key as string]));
   // FORGET-이미한일빼기: 내가 보낸 메시지인지는 이름표의 '나'(self)로만 본다. 1:1 방이면 요청 뒤 6시간 안 내 메시지도 답으로 본다(replied.ts).
   const replyMsgs: ReplyMsg[] = input.messages.map((m) => ({ ref: m.ref, at: m.at, self: self.has(m.sender), reply_to: m.reply_to, forwarded: m.forwarded }));
   const personal = input.chat_kind === "user";
@@ -1034,6 +1064,9 @@ async function runTelegram(db: Db, ws: string, input: TelegramInput, nowMs: numb
       kept++;
       if (item.ask && item.ask.to === "all" && !allowAll) groupAsksSkipped++;
       else if (item.ask) asksFound++; // FORGETWORK: 후보로 넣지 않고 개수만(글·이름·번호 없음)
+      // FORGETWORK ①-b: 상대가 나에게 한 약속은 '기다리는 것' 한 줄로(저장된 소식마다 하나, 같은 소식이면 다시 넣지 않음).
+      const w = item.promise ? waitingRow(ws, input, item.promise, `${prefix}${n + 1}`, names, keyOf) : null;
+      if (w) waiting.push(w);
     }
   }
   await addDay(db, ws, input.day, "telegram", counts(kept), nowMs);
@@ -1045,6 +1078,8 @@ async function runTelegram(db: Db, ws: string, input: TelegramInput, nowMs: numb
   await autoDoneEarlier(db, ws, input.room_key, replyMsgs, personal, deps.log);
   if (personal) await autoDoneOtherRooms(db, ws, input.room_key, replyMsgs, deps.log);
   if (asksFound) deps.log("telegram_ask_not_saved", { count: asksFound });
+  if (parsedAi.promiseDropped) deps.log("telegram_promise_dropped", { count: parsedAi.promiseDropped });
+  await saveWaiting(db, waiting, deps.log);
   return callResult({ kept });
 }
 

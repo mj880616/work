@@ -141,3 +141,62 @@ for (const width of [412, 1280]) {
     expect(errors).toEqual([]);
   });
 }
+
+// C15 휴지통 우클릭(이슈 3636번, 사용자 결정 2026-12-13 "[파일] 클라우드 휴지통 줄도 우클릭 [휴지통 비우기] 한 줄, 누르면 확인 뒤 그 클라우드 쪽 휴지통 영구 삭제"):
+// 구글 드라이브 휴지통 줄 우클릭 → 공용 줄 메뉴 [휴지통 비우기] 하나 → 휴지통 목록을 끝까지 읽어 'N개를 모두 비울까요?' 확인 → [취소]면 서버를 부르지 않음,
+// [휴지통 비우기]면 목록에 보인 내 파일만 같은 영구 삭제 길(purge, confirm:true)로. 빈 휴지통은 '휴지통 비어 있음' 한 줄.
+// 원드라이브는 비우는 API가 없어 확인 창이 그 사실을 말하고 [원드라이브 휴지통 열기](웹 새 창).
+test('C15 [파일] 구글 드라이브 휴지통 줄 우클릭 = [휴지통 비우기] 한 줄 → 확인 뒤 모두 영구 삭제 (1280)', async ({ page }) => {
+  const { errors, server } = await start(page, 1280);
+  server.gdTrash = GD_TRASH.map(x => ({ ...x }));
+  await openFiles(page, 1280);
+  const trashRow = root(page).locator('[data-fx-box="gd"] [data-fx-cloud-trash="gd"]');
+  await expect(trashRow).toBeVisible();
+  const menu = page.locator('#rowMenu'), ask = page.locator('.kptu-ask');
+  await trashRow.click({ button: 'right' });
+  await expect(menu).toBeVisible();
+  await expect(menu.locator('[data-row-item]')).toHaveText(['휴지통 비우기']); // 메뉴는 공용 줄 메뉴를 받은 뒤 열린다(상태로 기다림)
+  await menu.locator('[data-row-item="trash-empty"]').click();
+  await expect(ask).toContainText('구글 드라이브 휴지통 3개를 모두 비울까요?');
+  await expect(ask).toContainText('되돌릴 수 없어요');
+  await ask.locator('.kptu-ask-actions button').nth(0).click(); // 취소
+  await expect(ask).toHaveCount(0);
+  expect(edge(server, 'purge')).toHaveLength(0);
+  expect(server.gdTrash).toHaveLength(3);
+  await trashRow.click({ button: 'right' });
+  await menu.locator('[data-row-item="trash-empty"]').click();
+  await expect(ask.locator('.kptu-ask-actions button').nth(1)).toHaveText('휴지통 비우기');
+  await ask.locator('.kptu-ask-actions button').nth(1).click();
+  await expect.poll(() => edge(server, 'purge').length).toBe(1);
+  expect(edge(server, 'purge')[0].body).toEqual({ action: 'purge', source: 'gd', ids: ['gdT1', 'gdT2', 'gdT3'], confirm: true });
+  await expect(page.locator('#kptuNotice')).toContainText('휴지통에서 3개를 영구 삭제했어요');
+  expect(server.gdTrash).toHaveLength(0);
+  // 빈 휴지통: 확인 없이 '휴지통 비어 있음' 한 줄, 서버 삭제 없음.
+  await trashRow.click({ button: 'right' });
+  await menu.locator('[data-row-item="trash-empty"]').click();
+  await expect(page.locator('#kptuNotice')).toContainText('휴지통 비어 있음');
+  await expect(ask).toHaveCount(0);
+  expect(edge(server, 'purge')).toHaveLength(1);
+  // 휴지통 줄을 눌러 여는 창은 그대로(우클릭 메뉴가 누르기를 바꾸지 않음).
+  await trashRow.click();
+  await expect(sheet(page)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('C15 [파일] 원드라이브 휴지통 줄 우클릭 [휴지통 비우기] = 웹에서 비운다는 확인 → [원드라이브 휴지통 열기] 새 창 (1280)', async ({ page }) => {
+  const { errors, server } = await start(page, 1280);
+  await openFiles(page, 1280);
+  const trashRow = root(page).locator('[data-fx-box="od"] [data-fx-cloud-trash="od"]');
+  await expect(trashRow).toBeVisible();
+  await trashRow.click({ button: 'right' });
+  const menu = page.locator('#rowMenu'), ask = page.locator('.kptu-ask');
+  await expect(menu.locator('[data-row-item]')).toHaveText(['휴지통 비우기']); // 메뉴는 공용 줄 메뉴를 받은 뒤 열린다(상태로 기다림)
+  await menu.locator('[data-row-item="trash-empty"]').click();
+  await expect(ask).toContainText('원드라이브 휴지통은 원드라이브 웹에서 비워요.');
+  await page.context().route('https://onedrive.live.com/**', route => route.fulfill({ status: 200, contentType: 'text/html', body: '<p>가짜 휴지통</p>' }));
+  const popup = page.waitForEvent('popup');
+  await ask.getByRole('button', { name: '원드라이브 휴지통 열기' }).click();
+  expect((await popup).url()).toBe('https://onedrive.live.com/?v=recyclebin');
+  expect(edge(server, 'purge')).toHaveLength(0);
+  expect(errors).toEqual([]);
+});

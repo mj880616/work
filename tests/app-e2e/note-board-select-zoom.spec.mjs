@@ -171,7 +171,7 @@ test('PC: 비율 글자·80~120% 목록·[맞추기]·전체 화면(Esc·뒤로�
     expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-note-board-wrap]'), [x, y]), `${x},${y}`).toBe(true);
   const covered = async sel => { const c = await center(page.locator(sel).first()); return page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-note-board-wrap]'), [c.x, c.y]); };
   expect(await covered('.nv-switch')).toBe(true); // 보기 탭은 덮였다
-  const tb = await page.locator('[data-note-board] .nb-tools').boundingBox();
+  const tb = await page.locator('[data-note-board] .nb-view').boundingBox(); // BOARD-세로막대: 오른쪽 위 보기 줄
   expect(vb.width - (tb.x + tb.width)).toBeLessThanOrEqual(16); expect(tb.y - sb.y).toBeLessThanOrEqual(16);
   await expect(full).toHaveAttribute('aria-label', '전체 화면 끝내기 (Esc)');
   // 왼쪽 노트 목록은 [노트 목록]으로 옆에 펼친다.
