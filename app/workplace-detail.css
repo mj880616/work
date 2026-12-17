@@ -115,12 +115,12 @@ a.wd-doc-main:focus-visible{outline:2px solid var(--kptu-info);outline-offset:2p
 #wdUpdates .wd-log-main p.md-body,#wdUpdates [data-link-summary-text].md-body{white-space:normal}
 #wdUpdates .wd-up-more{width:44px;height:44px;min-height:44px;margin:-6px -6px 0 0;padding:0;border:0;border-radius:var(--kptu-radius-md);background:transparent;color:var(--kptu-muted);font-size:20px;line-height:1;cursor:pointer}
 #wdUpdates .wd-up-more:hover{background:var(--kptu-surface-subtle)}
-#wdUpdates .wd-up-editor{display:grid;gap:6px;margin-top:4px}
-#wdUpdates .wd-up-editor textarea{width:100%;box-sizing:border-box;min-height:96px;resize:none;font:inherit;font-size:var(--kptu-text-body);line-height:1.55}
-#wdUpdates .wd-up-editor .status:empty{display:none}
-#wdUpdates .wd-up-edit-actions{display:flex;justify-content:flex-end;gap:8px}
-#wdUpdates .wd-up-edit-actions button{position:relative;min-height:var(--ds-compact-height,32px);padding:0 12px}
-#wdUpdates .wd-up-edit-actions button::after{content:"";position:absolute;left:0;right:0;top:calc(50% - var(--kptu-touch-target,44px) / 2);height:var(--kptu-touch-target,44px)}
+#wdUpdates .wd-up-editor,#wdNow .wd-up-editor{display:grid;gap:6px;margin-top:4px}
+#wdUpdates .wd-up-editor textarea,#wdNow .wd-up-editor textarea{width:100%;box-sizing:border-box;min-height:96px;resize:none;font:inherit;font-size:var(--kptu-text-body);line-height:1.55}
+#wdUpdates .wd-up-editor .status:empty,#wdNow .wd-up-editor .status:empty{display:none}
+#wdUpdates .wd-up-edit-actions,#wdNow .wd-up-edit-actions{display:flex;justify-content:flex-end;gap:8px}
+#wdUpdates .wd-up-edit-actions button,#wdNow .wd-up-edit-actions button{position:relative;min-height:var(--ds-compact-height,32px);padding:0 12px}
+#wdUpdates .wd-up-edit-actions button::after,#wdNow .wd-up-edit-actions button::after{content:"";position:absolute;left:0;right:0;top:calc(50% - var(--kptu-touch-target,44px) / 2);height:var(--kptu-touch-target,44px)}
 #wdUpdates :is(.wd-up-edit-actions [data-wd-field-big],[data-link-summary-form] [data-link-summary-big]){display:inline-flex;align-items:center;justify-content:center;min-width:44px;margin-right:auto;padding:6px 10px;color:var(--kptu-muted)}
 
 /* ORG-PC상세정리 (요청 14:10, PC 상세 칸만 — 폰 상세 창은 그대로).
@@ -323,3 +323,13 @@ details.okp-brief>summary{display:flex;gap:6px;align-items:baseline;cursor:point
 .wd-now-skel{display:flex;flex-direction:column;justify-content:center;gap:.5em}
 .wd-now-skel>i{display:block;height:.8em;border-radius:var(--kptu-radius-sm);background:var(--kptu-border)}
 .wd-now-skel>i+i{width:60%}
+/* ORGNOW-수정(요청 #4608): 머리 끝 ✎(테두리 없는 아이콘 단추, 머리 한 줄 높이 안 — 머리 높이를 바꾸지 않음, 누르는 자리는 ::after로 넓힘),
+   내 글(줄바꿈 그대로), '새 정리' 미리 보기(옅은 선 하나로 내 글과 나눔), 고치는 칸은 조직 기록 고치기 부품(wd-up-editor)을 같이 쓴다. */
+.wd-now-pen{position:relative;flex:none;width:1.75em;height:1.5em;min-height:0;margin:0;padding:0;border:0;border-radius:var(--ds-radius-control);background:transparent;color:var(--kptu-muted);font:inherit;font-size:var(--ds-text-meta);line-height:1;cursor:pointer}
+.wd-now-pen::after{content:"";position:absolute;inset:-.6em -.4em}
+.wd-now-pen:disabled{color:var(--kptu-faint);cursor:default}
+.wd-now-pen:focus-visible{outline:.15em solid var(--kptu-info);outline-offset:-.15em}
+.wd-now-mine{white-space:pre-line}
+.wd-now-new{margin-top:.4em;padding-top:.3em;border-top:.0625rem dashed var(--kptu-border)}
+.wd-now-new>.wd-now-sub{margin-top:0}
+.wd-now-acts{margin-top:.3em}

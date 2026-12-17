@@ -3198,9 +3198,11 @@ async function runOrgPeopleBrief(ctx: Ctx, input: OrgPeopleBriefInput, deps: Rad
 // 다른 작업공간 조직·공유받은 조직은 owner RLS + 작업공간 확인으로 읽히지 않아 404(공유 함수는 이 표를 열지 않는다).
 // 순서: 조직 확인 → 저장된 '지금' 행 → 재료 읽기(실패한 재료는 빼고 partial) → 지문이 같으면 저장된 것(AI 안 부름)
 //   → 재료 0이면 {empty:true}(AI 안 부름, 남아 있던 문단은 비움) → 같은 조직 하루 6번·사람 하루 60번·공용 한도 → AI → 검사 → 저장.
-// 저장은 app_org_key_people_briefs의 now_* 칸만(주요 인물 '요즘' 칸은 건드리지 않음). '지금'만 있는 새 행은 day(NOT NULL)도 채운다.
-type StoredNow = { organization_id: string; brief: unknown; now_text: unknown; now_parts: unknown; now_evidence: unknown; now_key: unknown; now_at: unknown; now_day: unknown; now_count: unknown };
-const NOW_COLS = "organization_id,brief,now_text,now_parts,now_evidence,now_key,now_at,now_day,now_count";
+// 저장은 app_org_key_people_briefs의 now_* AI 칸만(주요 인물 '요즘' 칸은 건드리지 않음). '지금'만 있는 새 행은 day(NOT NULL)도 채운다.
+// 사용자가 직접 쓴 글(now_edited·now_edited_at·now_edited_seen, ORGNOW-수정 요청 #4608)은 서버 AI가 쓰지도 지우지도 않는다:
+// AI 새 정리는 지금처럼 AI 칸에만 저장되고, 화면이 now_at > now_edited_seen이면 '새 정리 있음'을 보여 사용자가 고른다(설계 3절).
+type StoredNow = { organization_id: string; brief: unknown; now_text: unknown; now_parts: unknown; now_evidence: unknown; now_key: unknown; now_at: unknown; now_day: unknown; now_count: unknown; now_edited: unknown };
+const NOW_COLS = "organization_id,brief,now_text,now_parts,now_evidence,now_key,now_at,now_day,now_count,now_edited";
 
 async function readNowRows(ctx: Ctx, path: string): Promise<Record<string, unknown>[]> {
   let rows: unknown;
@@ -3307,10 +3309,11 @@ async function runOrgNow(ctx: Ctx, input: OrgNowInput, deps: RadarDeps): Promise
     if (!flags.partial && saved && typeof saved.now_text === "string") {
       try {
         const where = `${PEOPLE_BRIEF_TABLE}?organization_id=eq.${org}&workspace_id=eq.${ws}`;
-        if (typeof saved.brief === "string") {
+        // 주요 인물 '요즘' 문장이나 사용자가 쓴 글이 있는 행은 AI 칸만 비운다(사용자 글은 그대로). 둘 다 없으면 행을 지운다.
+        if (typeof saved.brief === "string" || typeof saved.now_edited === "string") {
           await rest(ctx, where, { method: "PATCH", prefer: "return=minimal", body: { now_text: null, now_parts: null, now_evidence: null, now_key: null, now_at: null } });
         } else {
-          await rest(ctx, `${where}&brief=is.null`, { method: "DELETE", prefer: "return=minimal" });
+          await rest(ctx, `${where}&brief=is.null&now_edited=is.null`, { method: "DELETE", prefer: "return=minimal" });
         }
       } catch {
         throw new Fail(503, "org_now_unavailable");
