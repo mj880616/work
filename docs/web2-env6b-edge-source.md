@@ -111,12 +111,12 @@
 | --- | --- |
 | `auth-handoff` | Web2 안드로이드 앱 로그인 전달에 지금 쓰임(`app/auth-handoff-client.js`, `app/native-auth-bridge.js`). 찌꺼기 아님 |
 | `rtw-beta-status` | 읽생기 `src/api.js`가 매일 부름 |
-| `rail-1007-plan` | Web1 공개 페이지(10/7 대의원) |
-| `rail-declaration-comments` | Web1 공개 페이지(수련회 선언) |
-| `rail-declaration-content` | Web1 공개 페이지(수련회 선언) |
-| `pc0914-checklist` | Web1 공개 페이지(9/14 기자회견) |
-| `press-conference-files` | Web1 공개 페이지(9/14 기자회견) |
-| `joint-struggle-files` | Web1 공개 페이지(9/21 공동투쟁) |
+| `rail-1007-plan` | 옛 공개 페이지 |
+| `rail-declaration-comments` | 옛 공개 페이지 |
+| `rail-declaration-content` | 옛 공개 페이지 |
+| `pc0914-checklist` | 옛 공개 페이지 |
+| `press-conference-files` | 옛 공개 페이지 |
+| `joint-struggle-files` | 옛 공개 페이지 |
 | `wedding-mc-shared` | 사용자 결정: 유지 → **2026-10-29 00:37 KST 운영에서 삭제**(5.2) |
 
 ### 3.3 삭제 때 함께 볼 것 (ENV-6c)
