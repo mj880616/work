@@ -108,7 +108,7 @@ async function drag(page, from, to, steps = 10) { await saved(page); await page.
 
 test('PC: 주제 → Tab 하위·Enter 형제, 가로 글·자동 배치(양쪽·겹침 없음), 접기, 가지째 끌어 옮겨 붙이기·떼기 (1440)', async ({ page }) => {
   const { errors, textCalls, textRows } = await fixture(page, 1440);
-  await expect(page.locator('[data-nb-add-text]')).toHaveText('+ 상자');
+  await expect(page.locator('[data-nb-add-text]')).toHaveAttribute('aria-label', '상자 더하기'); // BOARD-세로막대: 세로 막대 그림 단추(이름은 aria-label)
   // 주제 하나 → Enter = 저장(고른 채로).
   await page.locator('[data-nb-add-text]').click();
   await expect(editor(page)).toBeFocused();

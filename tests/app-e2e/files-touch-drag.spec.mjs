@@ -57,6 +57,9 @@ test('폰 412 두 칸: 위 칸 파일을 꾹 눌러 아래 칸으로 끌어 놓�
   await page.reload();
   await openFiles(page, 412);
   await expect(root(page)).toHaveAttribute('data-fx-two', 'phone');
+  // STAB122b(merge 줄 12/16 15:08 시간 초과): 두 칸이 첫 목록을 받는 사이에는 칸 위 ▾를 눌러도 창이 열리지 않는다(단추 aria-expanded가
+  // false 그대로 — PR #4595 재현 시험 10번 중 10번, 원인 미특정이라 PR #4595 범위 밖 발견으로 보고). 이 시험은 끌어 놓기를 보므로 두 칸 첫 목록이 다 그려진 뒤 누른다.
+  for (const i of [0, 1]) await expect(pane(page, i).locator('[data-fx-list] [data-fx-row]').first()).toBeAttached();
   // 아래 칸: 원드라이브 › 가짜 문서함, 위 칸: 구글 드라이브 › 가짜 업무 공간.
   await pane(page, 1).locator('[data-fx-pdrop]').click();
   await pane(page, 1).locator('[data-fx-ptree] [data-fx-go="od"][data-fx-id=""]').click();

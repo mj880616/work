@@ -12,7 +12,7 @@
 //   카드는 나무에 kind 'card'인 뿌리로만 들어간다(cardNode — 자리·크기는 카드 자리, 그리기는 카드 쪽). 그 칸이 아직 없는 서버면 buildTree(..., {free:false})로 옛 규칙.
 // - 기기 저장 없음. 서버 check와 같은 범위만 받는다(migration 20261125000000_note_board_mindmap, 20261125020000_note_board_box_size, 20261125040000_note_board_decor).
 import { clampCoord } from './note-board-coord.mjs';
-import { FREE_KINDS, SHAPE_KINDS, decorShape, FONT_MIN, FONT_MAX, FONT_DEFAULT, BOX_SHAPES } from './note-board-decor-model.mjs';
+import { FREE_KINDS, SHAPE_KINDS, decorShape, FONT_MIN, FONT_MAX, FONT_DEFAULT, BOX_SHAPES, photoRef } from './note-board-decor-model.mjs';
 
 export const NODE_COLORS = Object.freeze([
   {n:0, name:'연두'}, {n:1, name:'하늘'}, {n:2, name:'연보라'}, {n:3, name:'살구'},
@@ -42,6 +42,7 @@ const at = clampCoord; // S71-52: 음수 좌표도(note-board-coord.mjs)
 export function nodeShape(base, row = {}) {
   if (!base) return null;
   const kind = NODE_KINDS.includes(row.kind) ? row.kind : 'topic';
+  const ref = kind === 'photo' ? photoRef(row) : null; if (kind === 'photo' && !ref) return null; // 사진 칸은 가리키는 사진이 있어야 한다
   const ok = v => typeof v === 'string' && v && v !== base.id;
   // S71-51: 부모는 글 상자(parent_id) 또는 노트 카드(parent_note) — 서버는 둘 중 하나만 받는다. 화면 줄이 이미 합친 값(parent_card)이면 그대로.
   const card = ok(row.parent_note) && !ok(row.parent_id);
@@ -61,6 +62,7 @@ export function nodeShape(base, row = {}) {
     h:int(row.h, H_MIN, H_MAX),
     collapsed:row.collapsed === true,
     pinned:row.pinned === true && !!parent, // 뿌리는 늘 자기 자리이므로 손으로 둔 표시는 가지에만 뜻이 있다
+    ...(ref || {}),
   };
 }
 

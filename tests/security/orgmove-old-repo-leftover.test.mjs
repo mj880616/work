@@ -21,11 +21,6 @@ const KEEP_FILES = [
   ['basket-pc/src/BasketDrop.Core/UpdatePolicy.cs', 'PC 도우미 옛 주인 받기 — 다음 판'],
   ['basket-pc/tests/', 'PC 도우미 옛 주인 받기 시험 — 다음 판'],
   ['basket-pc/README.md', 'PC 도우미 옛 주인 받기 설명 — 다음 판'],
-  // 옛 Web1 함수: Web2가 부르지 않고 배포하지 않는다. 함수를 지울 때 함께 정리한다.
-  ['supabase/functions/pc0914-checklist/', '옛 Web1 함수(부르는 곳 없음)'],
-  ['supabase/functions/pc0921-board/', '옛 Web1 함수'],
-  ['supabase/functions/public-page-edit/', '옛 Web1 함수'],
-  ['tests/domain/supabase-origin.test.mjs', '옛 Web1 함수 허용 출처 시험'],
 ];
 // 지금 쓰는 운영 문서는 docs/ 예외 안에 있어도 깨끗해야 한다.
 const MUST_BE_CLEAN_DOCS = ['docs/command-center-ops.md', 'docs/ops-db-workflow.md', 'docs/visual-baseline.md', 'docs/design/cc-board-worker.md', 'docs/ops/session-brief.md'];

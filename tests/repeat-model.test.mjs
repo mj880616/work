@@ -1,18 +1,19 @@
 // HAB-홈(요청 #4184): '습관' 숫자·글자 계산(app/repeat-model.mjs). 가짜 날짜만 쓴다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {addDays, isoWeekday, weekStartOf, dueOn, lineCount, dailyStreak, filledWeeks, trackStat, chipValue, cadenceLabel, monthCells, shiftMonth,
+import {addDays, isoWeekday, weekStartOf, weekDaysOf, VIEW_ISO_ORDER, WEEK_HEAD_NAMES, viewWeekIndex, dueOn, lineCount, dailyStreak, filledWeeks, trackStat, chipValue, cadenceLabel, monthCells, shiftMonth,
   trackDraft, checkValues, isDay, cleanMealGoal, mealGoalOf, cleanCheckGoal, checkGoalOf} from '../app/repeat-model.mjs';
 
 const T = '2026-12-12'; // 토요일
 const set = (...days) => new Set(days);
 
-test('날짜 셈: 서울 날짜 글자, 월요일 시작 주', () => {
+test('날짜 셈: 서울 날짜 글자, 일요일 시작 주(요청 4599)', () => {
   assert.equal(addDays('2026-12-31', 1), '2027-01-01');
   assert.equal(isoWeekday(T), 6);
-  assert.equal(weekStartOf(T), '2026-12-07');
-  assert.equal(weekStartOf('2026-12-07'), '2026-12-07');
-  assert.equal(weekStartOf('2026-12-13'), '2026-12-07');
+  assert.equal(weekStartOf(T), '2026-12-06');
+  assert.equal(weekStartOf('2026-12-06'), '2026-12-06');
+  assert.equal(weekStartOf('2026-12-07'), '2026-12-06');
+  assert.equal(weekStartOf('2026-12-13'), '2026-12-13'); // 일요일 = 새 주 첫날
   assert.equal(isDay('2026-02-30'), false);
   assert.equal(shiftMonth('2026-12', 1), '2027-01');
   assert.equal(shiftMonth('2026-01', -1), '2025-12');
@@ -48,11 +49,12 @@ test('칩 값·주기 글자·달 격자', () => {
   assert.equal(chipValue({fields: {number_unit: '잔', minutes: true}}, {num: 6, minutes: 30}), '6잔 · 30분');
   assert.equal(chipValue({fields: {memo: true}}, {memo: '메모'}), '');
   assert.equal(cadenceLabel({cadence: 'weekdays', weekdays: [5, 1, 3]}), '월·수·금');
+  assert.equal(cadenceLabel({cadence: 'weekdays', weekdays: [6, 1, 7]}), '일·월·토'); // 화면 순서(일요일 먼저), 저장 값(월=1…일=7)은 그대로
   assert.equal(cadenceLabel({cadence: 'weekly_n', per_week: 3}), '주 3회');
   const cells = monthCells('2026-12', set('2026-12-01'), T);
   assert.equal(cells.length % 7, 0);
-  assert.equal(cells[0].day, '2026-11-30');
-  assert.equal(cells.at(-1).day, '2027-01-03');
+  assert.equal(cells[0].day, '2026-11-29'); // 일요일부터
+  assert.equal(cells.at(-1).day, '2027-01-02'); // 토요일까지
   assert.equal(cells.filter(c => c.inMonth).length, 31);
   assert.equal(cells.find(c => c.day === '2026-12-01').done, true);
   assert.equal(cells.find(c => c.day === T).today, true);
@@ -130,4 +132,20 @@ test('걸음 목표(요청 4424): 숫자 칸이 있는 했다·안 했다 습관
   assert.equal(checkGoalOf({shape: 'check', fields: {goal: {num: 10000}}}), null);
   assert.equal(checkGoalOf({shape: 'meal', fields: {number_unit: '보', goal: {num: 10000}}}), null);
   assert.equal(checkGoalOf({shape: 'check', fields: {number_unit: '보', goal: {num: '1'}}}), null, '글자 값은 버린다');
+});
+
+test('화면 주 일~토(요청 4599): 요일 머리 첫 칸 일, 칸 자리, 주 경계 토→일 횟수', () => {
+  assert.deepEqual(WEEK_HEAD_NAMES, ['일', '월', '화', '수', '목', '금', '토']);
+  assert.deepEqual(VIEW_ISO_ORDER, [7, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual([...Array(7)].map((_, i) => viewWeekIndex(addDays('2026-12-06', i))), [0, 1, 2, 3, 4, 5, 6]); // 12-06 = 일요일
+  assert.equal(WEEK_HEAD_NAMES[viewWeekIndex(T)], '토'); // 오늘 칸 자리
+  assert.deepEqual(weekDaysOf(T), ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12']);
+  assert.deepEqual(weekDaysOf('2026-12-13')[0], '2026-12-13');
+  // 주 경계: 토요일(12-05)은 지난 주, 일요일(12-06)부터 이번 주. 일요일은 월요일 시작이었을 땐 지난 주로 셌다.
+  const done = set('2026-12-05', '2026-12-06', '2026-12-12');
+  assert.deepEqual(trackStat({cadence: 'weekly_n', per_week: 3}, done, T).big, '이번 주 2/3');
+  assert.deepEqual(trackStat({cadence: 'weekly_n', per_week: 3}, set('2026-12-05', '2026-12-13'), '2026-12-13').big, '이번 주 1/3'); // 일요일 오늘 = 새 주 첫날
+  assert.equal(filledWeeks(set('2026-12-05', '2026-12-04', '2026-12-06'), T, 2), 1); // 지난 주(11-29~12-05) 2번 = 채움, 이번 주는 1번
+  assert.equal(dueOn({id: 'w', cadence: 'weekly_n', per_week: 1}, '2026-12-06', set('2026-12-05')), true); // 토요일 한 것은 새 주를 채우지 않음
+  assert.equal(dueOn({id: 'w', cadence: 'weekly_n', per_week: 1}, '2026-12-07', set('2026-12-06')), false);
 });
