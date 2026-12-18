@@ -1,5 +1,9 @@
 name: Library previous files prune
 
+# 하루 한 번 자료실 정리 두 가지(서로 따로 돈다 — 하나가 실패해도 다른 하나는 한다):
+#  1) prune — 아래 LIB-이전파일정리.
+#  2) document-trash — TRASH-자료실자료 ④(요청 #3636): 휴지통에 든 지 30일이 지난 업무 자료를 영구 삭제(Drive 원본은 Drive 휴지통으로). 다른 종류 휴지통의
+#     30일 자동 비우기(DB 예약 web2_trash_auto_purge)와 같은 약속이라 따로 켜는 변수가 없다. 대상은 지운 지 30일이 지난 것뿐이다.
 # LIB-이전파일정리: 자료실 [수정]에서 파일을 교체해 밀려난 '이전 파일'을 교체한 지 30일이 지나면 하루 한 번 서버가 Drive 휴지통으로 옮긴다(영구 삭제 없음).
 # 예약 실행은 저장소 변수 LIBRARY_PREV_PRUNE_ENABLED 가 'true'일 때만 일한다(기본 꺼짐). 켜기 전에 아래 수동 실행의 dry_run(기본 켜짐)으로 개수만 본다.
 # drive-summary-refresh.yml 과 같은 방식(같은 비밀값 DRIVE_SUMMARY_CRON_SECRET). 시각(KST) 03:47.
@@ -41,3 +45,24 @@ jobs:
           DRIVE_SUMMARY_CRON_SECRET: ${{ secrets.DRIVE_SUMMARY_CRON_SECRET }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
         run: node scripts/ops/library-prev-prune.mjs
+
+  document-trash:
+    if: github.repository == 'workonplus/work'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/ops
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Empty library documents trashed over 30 days ago
+        env:
+          DRIVE_SUMMARY_CRON_SECRET: ${{ secrets.DRIVE_SUMMARY_CRON_SECRET }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
+        run: node scripts/ops/document-trash-purge.mjs
