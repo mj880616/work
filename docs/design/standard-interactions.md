@@ -279,7 +279,7 @@ W2 화면별 칸(2026-11-26, S70-65 — 결정 장부 W2 — 왼쪽으로 밀었
 | 업무 자료 | 탐색기 왼쪽 나무·두 칸 폴더 줄 | `luOnCardContext`(줄 이름 단추) | ① ⋯ 없음 | — |
 | 업무 자료 | 최근 올린 파일 줄 | `luBindRecent` 우클릭 | 전부터 ⋯ 없음 | — |
 | 브리핑 룸 | 자료 줄 | 자기 우클릭 | 전부터 ⋯ 없음(S63-08) | — |
-| 잊지 말기 | 업무 제안·가족·소식 줄(`data-forget-more`) | 공용이 ⋯ 누름 | PCM2 넓은 화면 ⋯ 없음 · 줄 자체가 메뉴 주인(`li[data-forget-more]`) · 우클릭·Shift+F10·꾹 누르기 = `bindRowMenuInput` | 업데이트 줄(제 ⋯, `basket.js`)·상대 약속 줄은 그대로 |
+| 잊지 말기 | 가족 줄(`data-forget-more`) — 메뉴 항목이 [보낼 곳…] 하나뿐이라 ⋯ 대신 모든 폭에서 [보낼 곳] 단추(2026-12-18 사용자 결정, `notice-box.mjs` `soloItem`) | 공용이 ⋯ 누름(지금은 단추) | PCM2 넓은 화면 ⋯ 없음 · 줄 자체가 메뉴 주인(`li[data-forget-more]`) · 우클릭·Shift+F10·꾹 누르기 = `bindRowMenuInput` | 업데이트 줄(제 ⋯, `basket.js`)·상대 약속 줄은 그대로 |
 | 읽을 거리(News) 글 줄(`now-row-acts.js` `bindNowRows` — 지금 글·보관·언론·홈 하루 채우기·노트 'News에서') | 줄 | 자기 우클릭(`openRowMenu`) | 전부터 ⋯ 없음 · PCM2 꾹 누르기 = 같은 메뉴 더함 | 노트 'News에서' 줄 ⋯(`data-now-more`)는 그대로 |
 | 저장한 글(`reading.js`) | 글 줄(`.rd-row[data-rd-pick]`) | 공용이 ⋯ 누름 | PCM5 ⋯ 없음(touchPath — 폰은 오른쪽 밀기, 넓은 화면은 꾹 누르기 = 고르기 뒤 막대 [메뉴]) · 줄 자체가 메뉴 주인(`rowContext` — 우클릭·Shift+F10·막대 [메뉴]) | 글 보기 머리 ⋯(칸 머리)는 그대로 |
 | 사진 [폴더] | 폴더 줄(원드라이브·폰·구글 드라이브 — PC 나무·폰·폴드 하위 줄) | 공용이 ⋯ 누름 | PCM5 ⋯ 없음(touchPath — 꾹 누르기 = 고르기 뒤 사진 폴더 막대 [메뉴], 원드라이브 맨 위 줄은 고를 수 없어 마우스 없는 넓은 화면에서 ⋯ 그대로) · 줄 자체가 메뉴 주인(`photos.js` 폴더 줄 우클릭) | 폴드 맨 위 단계 표지 카드 ⋯·작은 그림 칸 ⋯·앨범 카드 ⋯는 그대로(카드·칸) |
@@ -464,7 +464,7 @@ W2 화면별 칸(2026-11-26, S70-65 — 결정 장부 W2 — 왼쪽으로 밀었
 | --- | --- | --- | --- |
 | MN1 | 한 메뉴는 구분선 빼고 **8줄 안쪽**. 넘으면 같은 갈래를 하위 창(MN2)으로 묶거나 다른 입구에 이미 있는 항목을 뺀다(조사 3절 기준). | `tests/menu-words.test.mjs` 검사기 `menuRuleIssues` + 'MN1 남은 곳' 기준표(늘면 실패). 새 항목 표는 `menuRuleIssues(...)`가 빈 목록이어야 한다. | `app/menu-words.mjs` `MENU_RULES.maxItems` |
 | MN2 | 같은 갈래(보낼 곳·공유·내보내기·설정 등)가 **3줄 이상**이면 `…` 하위 창 하나로 묶는다(예: 노트 [공유…], 잊지 말기 줄 [보낼 곳…] — MU2-2 `notice-box.mjs` `forgetMenu` 한 표, 하위 창은 공용 고르기 창; 읽을 거리 머리 ⋯ [수집 설정…] — MU2-5 `outside-statements-model.mjs` `OS_HEAD_MENU`·`osSetItems`, 머리 ⋯는 [지금 채우기]·[수집 설정…]·[숨긴 글] 3줄; 자료실 폴더 ⋯ [폴더 설정…] — MU2-5 `library-receive.js` `folderSetItems`, 창 안 켜고 끄는 줄(받는 폴더·주간 보고 저장 폴더 둘), 설정 줄이 하나라도 있으면 늘 같은 자리). | 같은 시험 검사기 `group` | 같은 곳 `groupMin` |
-| MN3 | **항목 1개짜리 ⋯는 두지 않는다** — 그 일을 바깥 단추로. 예외: ⋯ 그림이 없고 우클릭만 있는 줄(우클릭이 유일한 입구 — C11)은 1개여도 된다. | 같은 시험 검사기 `single` | 같은 곳 `minItems` |
+| MN3 | **항목 1개짜리 ⋯는 두지 않는다** — 그 일을 바깥 단추로(예: 잊지 말기 가족 줄 [보낼 곳], 2026-12-18 사용자 결정 — 항목이 둘 이상인 줄은 ⋯ 그대로). 예외: ⋯ 그림이 없고 우클릭만 있는 줄(우클릭이 유일한 입구 — C11)은 1개여도 된다. | 같은 시험 검사기 `single` | 같은 곳 `minItems` |
 | MN4 | 하위 창(작은 메뉴·고르기 창)을 여는 항목의 표시는 늘 **`…` 하나**(글자 끝). 꺾쇠 `›`·세모 `▸`·표시 없음은 쓰지 않는다. 공용 줄 메뉴는 `popup` 항목을 그릴 때 저절로 `…`를 붙인다. | 같은 시험 'MN4 전수'(화면 코드에 메뉴 단추 끝 꺾쇠 없음)·`subLabel`·`rowMenuHtml` | `row-menu.js` `rowMenuHtml` · `menu-words.mjs` `subLabel` |
 | MN5 | 메뉴 항목 글자는 `MENU_WORDS` 한 곳의 말을 쓴다(이름 바꾸기·내려받기·삭제/영구 삭제·빼기·새 폴더·폴더로 옮기기…·노트로·하루 기록으로·연결하기/연결 해제/연결 끊기·수정한 날·Drive에서 열기·선택 갈래). 말 기준은 `docs/design/ui-words.md` '메뉴 항목 말(MU1)' 행. | `tests/menu-words.test.mjs` '항목 표가 한 곳의 말을 쓴다' + `tests/ui-words.test.mjs`(옛 말이 늘지 않음) | `app/menu-words.mjs` `MENU_WORDS` |
 | MN6 | **파일 줄 ⋯ 한 표**(조사 가-3, V91-MU1 ②): 일정 첨부·할 일 파일 창·할 일 수정 창 첨부·조직 자료·기록 사진·사업 보고 자료·사업영역 자료·사진 크게 보기 ⋯는 **[열기](사진 줄은 [크게 보기]) · [내려받기] · [이름 바꾸기] · (그 화면 곁 항목: 교체·정보 수정… 등) — [빼기] · [삭제]** 순서·글자 하나. 화면은 할 수 있는 칸만 켜고(없는 일은 빠짐), 표 밖에서 덧붙이지 않는다. 노트 첨부 ⋯는 열린 노트 PR(NM1) 뒤 같은 표로. | `tests/file-actions.test.mjs` '파일 줄 ⋯ 한 표'·'파일 줄 ⋯ 전수', E2E `event-attach`·`google-tasks-files`·`meeting-columns`·`file-row-rename-in-more` | `app/file-actions.js` `fileRowItems`·`menuItemsHtml`(`FILE_ROW_ORDER`) |

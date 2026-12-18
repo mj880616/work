@@ -2107,9 +2107,11 @@ button.icon-btn.ds-cam:has(.ds-cam-count){ display:inline-flex; align-items:cent
 .nbx-badge{ display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; min-width:1.5em; height:1.5em; padding:0 .4em; border-radius:999px; background:var(--kptu-danger); color:var(--kptu-on-primary); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-medium); font-variant-numeric:tabular-nums; line-height:1; }
 .nbx-below{ position:relative; z-index:1; display:flex; flex-wrap:wrap; gap:4px 10px; margin-top:6px; padding-bottom:var(--ds-row-pad-y); }
 /* FORGET-줄단추정리(2026-11-29 사용자 결정 20:27 — 옛 UI-잊지말기줄단추의 폭별 접기·PC 마우스 올린 줄만 보이기를 대체): 모든 폭 같은 규칙(notice-box.mjs rowHtml).
-   줄에 늘 [이미 함][참고함][무시] ⋯ (③ 글자 버튼 + ⑥ 아이콘, 누르는 범위 44px 그대로). 나머지는 ⋯ 메뉴(맨 위 [할 일로][업무 노트에][가족 노트에] · 가는 줄 · 나머지).
+   줄에 늘 [이미 함][참고함][무시] ⋯ (③ 글자 버튼 + ⑥ 아이콘, 누르는 범위 44px 그대로). 메뉴 항목이 [보낼 곳…] 하나뿐인 줄은 ⋯ 대신 [보낼 곳](③, 2026-12-18 사용자 결정).
    작은 줄(.nbx-row2)은 꺾지 않는다 — 폭이 모자라면 출처·날짜 글(.nbx-meta)이 먼저 '…'로 줄고 단추는 줄지 않는다. 크기 값은 새로 정하지 않는다. */
 .nbx-acts > .nbx-act{ flex:none; white-space:nowrap; }
+/* FORGET-보낼곳바깥단추: 폰에서 ⋯(높이 --ds-compact-height)가 빠진 줄도 ⋯ 있는 줄과 같은 높이 — 낮아지면 단추의 누르는 범위(44px)가 위 글 가운데까지 덮어 글을 눌러도 [이미 함]이 눌린다. */
+@media (max-width:760px){ .nbx-row2:has(> .nbx-acts > [data-nbx-act="send"]){ min-height:var(--ds-compact-height); } }
 /* AI가 고른 동작이 ⋯ 안이면 메뉴 항목을 줄 버튼과 같은 표시(중간 굵기·밑줄)로. */
 /* MU2-2 FORGET-보낼곳: 고른 동작이 [보낼 곳…] 하위 창 안이면 메뉴의 [보낼 곳…]과 창 안의 그 줄을 같은 표시로(notice-box.mjs menuHint·sendHtml). */
 .radar-row-menu > button.row-act.nbx-hint,
