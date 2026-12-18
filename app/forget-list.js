@@ -2,7 +2,7 @@
 // 텔레그램 요청·챙길 것·가족(잊지 말기 제안)·업데이트는 들어오는 곳만 다를 뿐 같은 결정이라, 칸을 나누지 않고 같은 줄·같은 버튼으로 한 목록(새 것이 위)에 둔다.
 // - 줄 = 공용 부품 notice-box.mjs rowHtml 하나(새 모양 없음). 다른 점은 아래 작은 줄 맨 앞 흐린 출처 꼬리표뿐.
 // - 출처와 상관없이 모든 줄이 같은 버튼. FORGET-줄단추정리(2026-11-29 사용자 결정 20:27, 모든 폭 같은 규칙 — 옛 UI-잊지말기줄단추의 폭별 접기를 대체):
-//   줄에 늘 [이미 함][참고함][무시] ⋯. MU2-2 FORGET-보낼곳(2026-12-08 사용자 결정): ⋯ = [할 일로][보낼 곳…](+ 챙길 것 줄 [내 일 아님]),
+//   줄에 늘 [이미 함][참고함][무시] ⋯(메뉴 항목이 하나뿐인 가족 줄은 ⋯ 대신 [보낼 곳] 단추, 2026-12-18 사용자 결정). MU2-2 FORGET-보낼곳(2026-12-08 사용자 결정): ⋯ = [보낼 곳…] …,
 //   [보낼 곳…] 하위 창(공용 고르기 창) = [가족 노트에][업무 노트에][일정으로][할 일로][다른 노트에](notice-box.mjs NB_ROW_ACTS·forgetMenu 한 표).
 //   줄 버튼·메뉴 항목·하위 창 항목은 같은 길 rowAct 하나.
 // - FORGET-참고함(2026-11-29 사용자 결정 "참고함은 무시와 구분하기 위한 개념. 도움은 됐다는 소리. 무시는 도움도 안 됐다는 소리. 조직 사업 삭제 잘 안 씀"):
@@ -39,7 +39,7 @@ import {bindRowMenuInput} from './row-menu.js';
 import {rowDotsShown} from './input-kind.mjs'; // PCM2: 넓은 화면이면 줄 ⋯ 없이 줄 우클릭·꾹 누르기
 import {setHomeAsks} from './home-asks.js';
 import {forgetOpenCount} from './inbox-count.js';
-import {esc, rowHtml, groupHtml, forgetMenu, menuHtml, sendHtml, openFromMeta, NB_NOTE_ACTS, NB_SEND_ACT} from './notice-box.mjs';
+import {esc, rowHtml, groupHtml, forgetMenu, soloItem, menuHtml, sendHtml, openFromMeta, NB_NOTE_ACTS, NB_SEND_ACT} from './notice-box.mjs';
 import {createChoiceSheet} from './choice-sheet.js';
 import {waitHtml, emptyHtml} from './wait-state.js';
 import {viewPrefs, FORGET_GROUPS} from './view-prefs.js';
@@ -107,9 +107,10 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
       if (act === NB_SEND_ACT) { openSend(key, active.trigger); return; }
       rowAct(key, act, active.trigger);
     }});
-  const openSend = (key, trigger) => void openForgetSend(trigger, {send: rowMenu(key).send, hint: rowHint(key), onPick: a => rowAct(key, a, trigger.isConnected ? trigger : host.querySelector(`[data-forget-more="${CSS.escape(key)}"]`) || trigger)});
-  // FORGET-보낼곳순서: [할 일로]를 창 안으로 옮겨 이 줄들의 ⋯ 메뉴에는 [보낼 곳…] 하나만 남는다 — 항목 1개짜리 메뉴는 두지 않으니(MN3) ⋯가 곧바로 그 창을 연다.
-  const openRow = (trigger, at) => { const key = trigger.dataset.forgetMore; if (rowMenu(key).items.length === 1) { if (!trigger.disabled) openSend(key, trigger); } else more.open(trigger, {at}); };
+  const openSend = (key, trigger) => void openForgetSend(trigger, {send: rowMenu(key).send, hint: rowHint(key), onPick: a => rowAct(key, a, trigger.isConnected ? trigger : host.querySelector(`button[data-forget-more="${CSS.escape(key)}"]`) || trigger)});
+  // FORGET-보낼곳바깥단추(2026-12-18 사용자 결정): 항목이 [보낼 곳…] 하나뿐인 줄은 ⋯ 없이 [보낼 곳] 단추를 줄에 바로 둔다(rowHtml solo). 단추·우클릭·꾹 누르기 모두 보낼 곳 창을 연다.
+  // 항목이 둘 이상인 줄은 ⋯ 메뉴 그대로(업데이트 줄 ⋯는 basket.js).
+  const openRow = (trigger, at) => { const key = trigger.dataset.forgetMore; if (soloItem(rowMenu(key))) { if (!trigger.disabled) openSend(key, trigger); } else more.open(trigger, {at}); };
 
   function items() {
     const out = [];
@@ -120,7 +121,7 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     const famOut = [];
     if (fOn) {
       for (const n of notes) { if (hit(n.body, metaLine(n))) famOut.push({at: n.at || n.day, html: rowHtml({id: `f:${n.id}`, body: n.body, meta: metaLine(n), src: SOURCE_TAG.family, busy: busy.has(`f:${n.id}`), notes: noteActsFor('f', fOn),
-        prefix: FIRM_LABEL[n.firmness] ? `<span class="nbx-tag">${esc(FIRM_LABEL[n.firmness])}</span> ` : '', more: `data-forget-more="f:${esc(n.id)}"`, dots, attrs: 'data-forget-src="family"'})}); }
+        prefix: FIRM_LABEL[n.firmness] ? `<span class="nbx-tag">${esc(FIRM_LABEL[n.firmness])}</span> ` : '', more: `data-forget-more="f:${esc(n.id)}"`, dots, solo: soloItem(rowMenu(`f:${n.id}`)), attrs: 'data-forget-src="family"'})}); }
     }
     for (const u of updates().items || []) if (hit(u.text ?? u.body, u.meta)) out.push({at: u.at, html: rowHtml({id: `u:${u.id}`, body: u.body, meta: u.meta, src: SOURCE_TAG.update, busy: !!u.busy,
       notes: noteActsFor('u', fOn), open: u.open, tail: u.tail || '', below: u.below || '', attrs: `data-forget-src="update" ${u.attrs || ''}`})});

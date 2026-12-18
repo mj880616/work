@@ -166,6 +166,28 @@ test('PCM2 rowHtml dots:false — ⋯ 없음, 줄이 메뉴 주인', async () =>
   assert.doesNotMatch(rowHtml({id: 'c:1', body: 'x', more: 'data-forget-more="c:1"', dots: false, busy: true}), /data-forget-more/);
 });
 
+// FORGET-보낼곳바깥단추(2026-12-18 사용자 결정 "바깥으로 빼는 방법도 좋겠는데. 어차피 하나만 더 나오는 거잖아"):
+// 메뉴 항목이 하나뿐인 줄은 ⋯ 대신 그 항목 단추, 둘 이상이면 ⋯ 그대로.
+test('항목 하나뿐인 줄은 ⋯ 없이 [보낼 곳] 단추(모든 폭), 둘 이상은 ⋯ 그대로', () => {
+  const one = nb.soloItem(nb.forgetMenu({notes: [nb.NB_NOTE_ACTS.family]}));
+  assert.deepEqual([one.act, one.label], ['send', '보낼 곳']);
+  assert.equal(nb.soloItem(nb.forgetMenu({notes: [nb.NB_NOTE_ACTS.family], notMine: true})), null);
+  assert.equal(nb.soloItem(nb.forgetMenu({notes: [], update: {copy: false, link: false, journal: '', report: 'x'}})), null);
+  assert.equal(nb.soloItem({items: []}), null);
+  const more = 'data-forget-more="f:1"', btn = /무시<\/button><button type="button" class="row-act nbx-act" data-nbx-act="send" data-forget-more="f:1" aria-haspopup="dialog">보낼 곳<\/button><\/span>/;
+  for (const dots of [true, false]) {
+    const html = nb.rowHtml({id: 'f:1', body: '가상 약속', more, dots, solo: one});
+    assert.match(html, btn, `dots ${dots}`);
+    assert.doesNotMatch(html, /nbx-more/);
+  }
+  assert.match(nb.rowHtml({id: 'f:1', body: 'x', more, solo: one, busy: true}), /data-nbx-act="send"[^>]* disabled>/);
+  assert.doesNotMatch(nb.rowHtml({id: 'f:1', body: 'x', more, solo: one, done: '이미 함'}), /data-nbx-act/);
+  const two = nb.rowHtml({id: 'f:1', body: 'x', more, solo: null});
+  assert.match(two, /nbx-more/);
+  assert.doesNotMatch(two, /data-nbx-act="send"/);
+  assert.match(read('forget-list.js'), /solo: soloItem\(rowMenu\(/, '목록은 항목 수로 정한다(줄 종류를 따로 적지 않음)');
+});
+
 // MU2-2 FORGET-보낼곳(2026-12-08 사용자 결정 결정 2 "'할 일로'는 맨 위에 두고 나머지 보낼 곳을 하위 창으로", 조사 docs/qa/menu-audit-20261208.md 가-2):
 // 잊지 말기 줄 ⋯ 한 표(forgetMenu)가 메뉴 규칙 MN1~MN4(menu-words.mjs menuRuleIssues)를 지킨다. 업데이트 줄 13 → 7, AI 제안·소식 줄 6 → 3 안쪽.
 test('MU2-2 잊지 말기 ⋯ 한 표: [할 일로]는 창 안 · [보낼 곳…] 하위 창 · MN1~MN4 위반 없음', async () => {
@@ -183,7 +205,7 @@ test('MU2-2 잊지 말기 ⋯ 한 표: [할 일로]는 창 안 · [보낼 곳…
   for (const m of menus) {
     assert.ok(m.items.every(it => it.act !== 'task'), '[할 일로]는 ⋯ 맨 위가 아니라 창 안(두 곳에 두지 않는다)');
     assert.deepEqual(m.items[0], {act: nb.NB_SEND_ACT, label: '보낼 곳…', popup: true});
-    // 항목이 [보낼 곳…] 하나뿐인 줄(AI 제안·소식·가족)은 메뉴를 두지 않고 ⋯가 그 창을 곧바로 연다(forget-list.js openRow, MN3).
+    // 항목이 [보낼 곳…] 하나뿐인 줄은 ⋯ 메뉴를 두지 않고 [보낼 곳] 단추를 줄에 둔다(soloItem → rowHtml solo, MN3 — 아래 시험).
     assert.deepEqual(menuRuleIssues(m.items, {group}).filter(x => !(m.items.length === 1 && x.startsWith('MN3'))), [], m.items.map(it => it.label).join());
     assert.ok(m.items.every(it => !SEND.has(it.act)), '보낼 곳 갈래는 메뉴에 남지 않는다');
   }

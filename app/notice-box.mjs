@@ -46,6 +46,7 @@ export function headHtml({title, count = 0, faint = '', open = null, countAttr =
 // - acts: 버튼 목록과 × 대신 쓸 버튼 목록(같은 ③ 글자 버튼, 없앨 수 없는 줄만 — 상대 약속 [원장으로]).
 // UI-잊지말기줄단추 → FORGET-줄단추정리(2026-11-29 사용자 결정 20:27, 폴드 접힘 시안을 보고 "나는 밖에 이미함 참고함 무시 세개가 나와있고 ... 안에 할일로 업무노트에 가족노트에 세개 있으면"):
 //   모든 폭(폰·폴드 접힘·폴드 펼침·PC) 같은 규칙. 줄에 늘 보이는 단추는 [이미 함][참고함][무시] 세 개(NB_ROW_ACTS, 이 순서) + 그 오른쪽 ⋯.
+//   메뉴 항목이 하나뿐인 줄은 ⋯ 대신 그 항목 단추(FORGET-보낼곳바깥단추, 아래 soloItem).
 //   ⋯ 메뉴는 아래 forgetMenu() 한 곳(MU2-2: [할 일로][보낼 곳…] — 노트 갈래·[일정으로] 등 보낼 곳은 하위 창, 옛 '⋯ 맨 위 노트 갈래'를 대체).
 //   같은 일을 두 곳에 두지 않는다: [참고함]·[무시]는 ⋯ 안에 없다. 옛 '폰은 접기·380px 이하는 [참고함]도 접기·PC는 마우스 올린 줄만'은 이 결정으로 대체.
 //   모양 규칙은 ui-standard.css 'FORGET-줄단추정리' 한 곳(작은 줄은 꺾지 않고 출처·날짜 글이 먼저 '…'로 준다).
@@ -80,6 +81,9 @@ export function forgetMenu({notes = null, update = null, notMine = false} = {}) 
   if (notMine) items.push({act: 'not-mine', label: '내 일 아님', sep: true});
   return {items, send};
 }
+// FORGET-보낼곳바깥단추(2026-12-18 사용자 결정 "바깥으로 빼는 방법도 좋겠는데. 어차피 하나만 더 나오는 거잖아"): 메뉴 항목이 하나뿐인 줄은 ⋯ 대신 그 항목을 줄 단추로 둔다(MN3).
+// 하나면 그 항목(rowHtml solo에 넘김), 둘 이상이면 null(⋯ 그대로). 줄 단추 글자는 메뉴 표시 '…'를 뺀 이름([보낼 곳]).
+export const soloItem = ({items = []} = {}) => items.length === 1 ? {...items[0], label: items[0].label.replace(/…$/, '')} : null;
 // AI가 고른 동작(hint)이 하위 창 안이면 메뉴에서는 [보낼 곳…]을 굵게(창 안에서는 그 항목을 굵게 — sendHtml).
 export const menuHint = ({items = [], send = []}, hint) => !hint ? '' : items.some(it => it.act === hint) ? hint : send.some(it => it.act === hint) ? NB_SEND_ACT : '';
 // 메뉴 HTML(⋯ 안). 항목은 ③ 글자 버튼(row-act)이고 메뉴 안 모양(높이·폭·글자)은 메뉴 쪽 CSS(todo-radar.css .radar-row-menu·ui-standard.css .basket-more-menu)가 정한다.
@@ -92,7 +96,7 @@ export function menuHtml(menu, {attr = 'data-nbx-menu-act', hint = '', danger = 
 export function sendHtml(send = [], hint = '') {
   return send.map(({act, label}) => `<button type="button" class="home-choice-row${act === hint ? ' nbx-hint' : ''}" style="--home-choice-depth:0" data-depth="0" data-sheet-value="${esc(act)}" data-nbx-send="${esc(act)}"><span class="home-choice-name">${esc(label)}</span></button>`).join('');
 }
-export function rowHtml({id, body: rawBody, meta = '', prefix = '', busy = false, src = '', hint = '', why: rawWhy = '', done = '', open = null, attrs = '', tail = '', more = '', dots: drawDots = true, below = '', acts = null, notes = null}) {
+export function rowHtml({id, body: rawBody, meta = '', prefix = '', busy = false, src = '', hint = '', why: rawWhy = '', done = '', open = null, attrs = '', tail = '', more = '', dots: drawDots = true, below = '', acts = null, notes = null, solo = null}) {
   const body = plainText(rawBody), why = plainText(rawWhy), dis = busy ? ' disabled' : '';
   // FORGET-줄단추정리: 줄 버튼은 [이미 함][참고함][무시](acts를 준 줄 — 상대 약속 — 만 그 목록). 나머지는 ⋯ 메뉴(forgetMenu). notes는 메뉴를 그리는 쪽이 쓴다.
   void notes;
@@ -102,8 +106,10 @@ export function rowHtml({id, body: rawBody, meta = '', prefix = '', busy = false
     : `<button type="button" class="row-act nbx-act" data-nbx-act="${act}"${dis}>${esc(label)}</button>`;
   // AI가 고른 버튼이 ⋯ 안에 있으면 ⋯에 그 이름을 적어 둔다(메뉴를 그리는 쪽이 그 항목을 굵게).
   const menuHint = hint && !list.some(([a]) => a === hint) ? ` data-nbx-menu-hint="${esc(hint)}"` : '';
-  const dots = !acts && !tail && more && drawDots
-    ? `<button type="button" class="icon-btn nbx-more" ${more}${menuHint} aria-label="메뉴: ${esc(body)}" aria-haspopup="true" aria-expanded="false"${dis}><span class="more-dots" aria-hidden="true">⋯</span></button>` : '';
+  // solo(soloItem): ⋯ 자리에 그 항목 단추 하나 — 다른 줄 단추와 같은 부품이고 모든 폭에서 보인다(넓은 화면에서 안 그리는 것은 ⋯뿐).
+  const dots = acts || tail || !more ? '' : solo
+    ? `<button type="button" class="row-act nbx-act${menuHint ? ' nbx-hint' : ''}" data-nbx-act="${esc(solo.act)}" ${more}${menuHint}${solo.popup ? ' aria-haspopup="dialog"' : ''}${dis}>${esc(solo.label)}</button>`
+    : drawDots ? `<button type="button" class="icon-btn nbx-more" ${more}${menuHint} aria-label="메뉴: ${esc(body)}" aria-haspopup="true" aria-expanded="false"${dis}><span class="more-dots" aria-hidden="true">⋯</span></button>` : '';
   const right = done
     ? `<span class="nbx-done">${esc(done)}</span>${tail}`
     : `<span class="nbx-acts" role="group" aria-label="${esc(body)}">${list.map(btn).join('')}${tail}${dots}</span>`;

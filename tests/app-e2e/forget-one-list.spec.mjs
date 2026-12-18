@@ -10,7 +10,7 @@ import {openHome} from './helpers/home-entry.mjs';
 import {pressRowAct} from './helpers/nbx-act.mjs';
 import {openRowMenuOn,fingerIfPhone} from './helpers/finger.mjs'; // PCM2: 넓은 화면은 줄 ⋯ 없음 — 우클릭·꾹 누르기
 // PCM2: 넓은 화면(761px~)은 업무 제안·가족·소식 줄 ⋯ 없음(우클릭·꾹 누르기) — 업데이트 줄(u:)은 제 ⋯ 그대로.
-const rowActs4=(width,row='')=>String(row).startsWith('u:')||width<=760?['이미 함','참고함','무시','⋯']:['이미 함','참고함','무시'];
+const rowActs4=(width,row='')=>['이미 함','참고함','무시',String(row).startsWith('u:')?'⋯':'보낼 곳']; // FORGET-보낼곳바깥단추(2026-12-18 사용자 결정): 메뉴 항목이 하나뿐인 가족 줄은 모든 폭에서 ⋯ 대신 [보낼 곳]
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const cid=n=>`c0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const fid=n=>`a0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
@@ -227,7 +227,7 @@ for(const width of [412,1280])test(`[참고함]: 줄이 빠지고 '참고했어�
   await expect(line(page,`f:${famId}`)).toHaveCount(0);
   expect(await noWide(page)).toBe(true);
 });
-test('PC 1280: 줄 버튼은 마우스를 올리지 않아도 보이고, 우클릭은 그 줄 ⋯ 메뉴(맨 위 [할 일로] 노트 갈래) — [무시]는 줄 버튼·되돌리기',async({page},info)=>{
+test('PC 1280: 줄 버튼은 마우스를 올리지 않아도 보이고, 우클릭은 [보낼 곳] 단추와 같은 창 — [무시]는 줄 버튼·되돌리기',async({page},info)=>{
   // FORGETWORK(2026-12-14): 업무 제안 줄 대신 같은 줄 메뉴(#forgetRowMenu)를 쓰는 가족 줄로 본다.
   const {famPatches}=await fixture(page,{width:1280});
   const a=line(page,`f:${famId}`),b=a;
@@ -239,7 +239,7 @@ test('PC 1280: 줄 버튼은 마우스를 올리지 않아도 보이고, 우클�
   // 우클릭(줄 내용 위) = 그 줄 ⋯ 메뉴. ([내 일 아님]은 업무 제안 줄과 함께 없앴다.)
   await a.locator('.nbx-meta').click({button:'right'});
   const menu=page.locator('#forgetRowMenu');
-  // FORGET-보낼곳순서: 가족 줄 ⋯는 항목이 [보낼 곳…] 하나뿐이라 메뉴 없이 곧바로 보낼 곳 창(MN3) — 순서 [가족 노트에][일정으로][할 일로][다른 노트에].
+  // FORGET-보낼곳순서: 가족 줄은 항목이 [보낼 곳…] 하나뿐이라 우클릭도 [보낼 곳] 단추처럼 곧바로 보낼 곳 창(MN3) — 순서 [가족 노트에][일정으로][할 일로][다른 노트에].
   await expect(page.locator('#forgetSendSheet [data-nbx-send]')).toHaveText(['가족 노트에','일정으로','할 일로','다른 노트에']);
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();await expect(page.locator('#forgetSendSheet')).toBeHidden();
@@ -252,7 +252,7 @@ test('PC 1280: 줄 버튼은 마우스를 올리지 않아도 보이고, 우클�
 });
 
 // 폴드 접힘(344)·폰 412·폴드 펼침 884(터치): 같은 규칙, 줄 버튼은 한 줄·넘침 없음, 출처·날짜 글이 먼저 줄어든다. 동작은 기존 길 그대로.
-for(const width of [344,412,884])test(`폰 ${width}(터치): 줄에는 [이미 함][참고함][무시] ⋯, ⋯ 맨 위 [할 일로] 노트 갈래, 각 동작은 기존 길`,async({browser},info)=>{
+for(const width of [344,412,884])test(`폰 ${width}(터치): 줄에는 [이미 함][참고함][무시] + [보낼 곳] 또는 ⋯, 각 동작은 기존 길`,async({browser},info)=>{
   const ctx=await browser.newContext({hasTouch:true,isMobile:width<761,viewport:{width,height:900}});
   const page=await ctx.newPage();
   const {famPatches,notePatches}=await fixture(page,{width});
@@ -265,8 +265,8 @@ for(const width of [344,412,884])test(`폰 ${width}(터치): 줄에는 [이미 �
   expect(await noWide(page)).toBe(true);
   if(ROW_SHOTS)await page.screenshot({path:`${ROW_SHOTS}/forget-row-phone-${width}.png`});
   await page.screenshot({path:info.outputPath(`forget-row-phone-${width}.png`)});
-  // 가족 줄 ⋯: [할 일로][가족 노트에](업무 노트 없음) · 나머지. [무시]는 줄 버튼(가족 상태 dismissed).
-  await openRowMenuOn(line(page,`f:${famId}`),'.nbx-more');
+  // 가족 줄 [보낼 곳] 단추 → 창(업무 노트 없음). [무시]는 줄 버튼(가족 상태 dismissed).
+  await line(page,`f:${famId}`).getByRole('button',{name:'보낼 곳',exact:true}).tap();
   const menu=page.locator('#forgetRowMenu');
   await expect(page.locator('#forgetSendSheet [data-nbx-send]')).toHaveText(['가족 노트에','일정으로','할 일로','다른 노트에']);
   if(ROW_SHOTS&&width===412)await page.screenshot({path:`${ROW_SHOTS}/forget-row-phone-menu-412.png`});
@@ -285,12 +285,12 @@ for(const width of [344,412,884])test(`폰 ${width}(터치): 줄에는 [이미 �
 });
 
 
-for(const width of [344,412,1280])test(`FORGET-줄단추정리 ${width}px: 줄 [이미 함][참고함][무시][⋯] · ⋯ [할 일로][보낼 곳…] · 하위 창 노트 갈래 · ⋯ 안 [참고함][무시] 없음 · 한 줄`,async({page})=>{
+for(const width of [344,412,1280])test(`FORGET-줄단추정리 ${width}px: 줄 [이미 함][참고함][무시] + (항목 하나 줄 [보낼 곳] · 둘 이상 줄 ⋯) · 하위 창 노트 갈래 · ⋯ 안 [참고함][무시] 없음 · 한 줄`,async({page})=>{
   await fixture(page,{width,features:['telegram','family']});
   const keys=[`f:${famId}`,`u:${uid(1)}`]; // FORGETWORK(2026-12-14): 업무 제안(c:) 줄은 없다
   for(const k of keys)await expect(line(page,k)).toBeVisible();
   for(const k of keys){
-    expect(await rowActs(line(page,k)),k).toEqual(k.startsWith('u:')||width<=760?[...ROW_ACTS,'more']:ROW_ACTS); // PCM2: 넓은 화면은 줄 ⋯ 없음(업데이트 줄은 제 ⋯)
+    expect(await rowActs(line(page,k)),k).toEqual([...ROW_ACTS,k.startsWith('u:')?'more':'send']); // 항목 둘 이상 = ⋯ 유지, 하나 = [보낼 곳] 단추(모든 폭)
     await expect(line(page,k).locator('[data-nbx-act="dismissed"]')).toHaveText('무시');
     // 작은 줄은 한 줄(단추·⋯ 세로 범위가 겹침), 오른쪽 끝이 화면 안, 단추는 줄지 않음(글자 그대로), 누르는 범위 44px.
     const g=await line(page,k).locator('.nbx-row2').evaluate(r=>{const kids=[...r.querySelectorAll('.nbx-acts > *')].filter(b=>b.getClientRects().length).map(b=>b.getBoundingClientRect());const meta=r.firstElementChild.getBoundingClientRect();
@@ -302,10 +302,10 @@ for(const width of [344,412,1280])test(`FORGET-줄단추정리 ${width}px: 줄 [
   // MU2-2 FORGET-보낼곳: 줄 ⋯ = [할 일로][보낼 곳…], [참고함]·[무시]·[이미 함] 없음. [보낼 곳…] 하위 창 = 그 줄의 노트 갈래 · [일정으로] · [다른 노트에].
   const menu=page.locator('#forgetRowMenu'),sheet=page.locator('#forgetSendSheet');
   const items=async()=>menu.locator('button, hr').evaluateAll(xs=>xs.map(x=>x.tagName==='HR'?'—':x.textContent.trim()));
-  const sendOf=async row=>{await openRowMenuOn(line(page,row),'.nbx-more');if(!row.startsWith('f:'))await menu.getByRole('button',{name:'보낼 곳…',exact:true}).click();await expect(sheet).toBeVisible();
+  const sendOf=async row=>{await expect(line(page,row).locator('.nbx-more')).toHaveCount(0);await line(page,row).getByRole('button',{name:'보낼 곳',exact:true}).click();await expect(sheet).toBeVisible();
     const t=await sheet.locator('[data-nbx-send]').allTextContents();await page.keyboard.press('Escape');await expect(sheet).toBeHidden();return t;};
   // 가족 줄: 업무 노트로 보내지 않으므로 하위 창에 [업무 노트에] 없음(FORGET-업무노트).
-  // 가족 줄 ⋯는 [보낼 곳…] 하나뿐이라 메뉴 없이 보낼 곳 창이 곧바로 열린다(MN3). 순서: 가족 노트에 · 일정으로 · 할 일로 · 다른 노트에.
+  // 가족 줄은 메뉴 항목이 하나뿐이라 ⋯ 없이 [보낼 곳] 단추 → 보낼 곳 창(MN3). 순서: 가족 노트에 · 일정으로 · 할 일로 · 다른 노트에.
   expect(await sendOf(`f:${famId}`)).toEqual(['가족 노트에','일정으로','할 일로','다른 노트에']);
   await expect(menu).toBeHidden();
   // 업데이트 줄 ⋯(basket.js 메뉴, 같은 표): [할 일로][보낼 곳…] · 가는 줄 · 나머지, [참고함]·[보류로](=[무시]) 없음.

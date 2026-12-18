@@ -7,11 +7,9 @@ const BASKET = {task: 'task', event: 'event', note: 'to-note', 'note-work': 'not
 export const sendSheet = page => page.locator('#forgetSendSheet');
 export async function pressRowAct(page, row, act) {
   if (!MENU.has(act)) { await row.locator(`[data-nbx-act="${act}"]`).click(); return; }
-  await openRowMenuOn(row,'.nbx-more');
   const update = String(await row.getAttribute('data-nbx-row')).startsWith('u:'), a = update ? BASKET[act] : act;
-  const item = name => page.locator(update ? `#basketRowMenu [data-basket-row-act="${name}"]` : `#forgetRowMenu [data-nbx-menu-act="${name}"]`);
-  // FORGET-보낼곳순서: [할 일로]도 창 안. 업데이트 줄은 ⋯ 메뉴 [보낼 곳…] → 창, 그 밖 줄은 ⋯가 곧바로 창을 연다(항목 1개짜리 메뉴 없음, MN3).
-  if (update) await item('send').click();
-  else await sendSheet(page).waitFor({state: 'visible'});
+  // FORGET-보낼곳순서: [할 일로]도 창 안. 업데이트 줄은 ⋯ 메뉴 [보낼 곳…] → 창, 항목이 하나뿐인 줄은 ⋯ 없이 [보낼 곳] 단추 → 창(FORGET-보낼곳바깥단추, MN3).
+  if (update) { await openRowMenuOn(row,'.nbx-more'); await page.locator('#basketRowMenu [data-basket-row-act="send"]').click(); }
+  else await row.locator('[data-nbx-act="send"]').click();
   await sendSheet(page).locator(`[data-nbx-send="${a}"]`).click();
 }
