@@ -44,7 +44,7 @@
 #profileView .tgc-text.tgc-open{display:block;overflow:visible}
 #profileView .tgc-file{max-width:100%;margin:0;color:var(--kptu-muted);font-size:var(--ds-text-meta);line-height:1.4;overflow-wrap:anywhere}
 #profileView .tgc-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(8em,1fr));gap:var(--ds-button-gap);width:100%;margin:0;padding:0;list-style:none}
-#profileView .tgc-photo{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;border-radius:var(--ds-radius-control);background:var(--kptu-surface-subtle);color:var(--kptu-muted);font-size:var(--ds-text-meta);overflow:hidden}
+#profileView .tgc-photo{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;border-radius:var(--kptu-radius-sm);background:var(--kptu-surface-subtle);color:var(--kptu-muted);font-size:var(--ds-text-meta);overflow:hidden}
 #profileView .tgc-photo img{width:100%;height:100%;object-fit:contain}
 #profileView .tgc-outcome .sl-label{white-space:normal}
 #profileView .tgc-actions{position:sticky;bottom:calc(var(--kptu-mobile-tab-height,0px) + var(--kptu-switch-dock,0px) + env(safe-area-inset-bottom,0px));z-index:1;justify-content:flex-end;padding:var(--ds-gap-bar) 0;background:var(--kptu-bg)}
