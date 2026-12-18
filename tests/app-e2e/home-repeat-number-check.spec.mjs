@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { repeatServer, repeatTrack as T, REPEAT_TODAY as TODAY, gotoRepeatDetail } from './helpers/repeat-server.mjs';
 // STEPNUM(요청 #4707): 숫자 칸이 있는 체크(걸음 수 등)는 '했음' 단추 없이 숫자가 곧 그날 기록이다.
-// 날짜·칩을 누르면 바로 숫자 칸, 저장하면 기록됨, 비우면 풀림(되돌리기). 단순 체크·시간/메모 칸은 그대로. 가짜 서버·가짜 이름만. 시계 2026-10-06(화).
+// 날짜·칩을 누르면 바로 숫자 칸, 저장하면 기록됨, 비우면 풀림(되돌리기). 단순 체크는 그대로. 가짜 서버·가짜 이름만. 시계 2026-10-06(화).
 const PAST = '2026-10-02';
 const line = page => page.locator('#journalRoot [data-journal-repeat]');
 const chip = (page, name) => line(page).locator('[data-repeat-chip]', { hasText: name });
@@ -76,10 +76,10 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     await sheet.locator(`[data-repeat-track="c"][data-hv-paint="${PAST}"]`).click();
     await expect.poll(() => on(f, 'c', PAST).length).toBe(1);
     await expect(sheet.locator('[data-repeat-pick-panel]')).toHaveCount(0);
-    // 시간 칸만 있는 것(명상)은 '했음으로 하기' 단추 그대로.
+    // 시간 칸만 있는 것(명상)도 바로 입력 칸(요청 #4732, 자세히는 home-repeat-entry-check.spec.mjs).
     await gotoRepeatDetail(sheet, 'm');
     await sheet.locator(`[data-repeat-track="m"][data-repeat-day="${PAST}"]`).click();
-    await expect(sheet.locator('[data-repeat-pick-do]')).toHaveText('10월 2일 했음으로 하기');
+    await expect(sheet.locator('[data-repeat-pick-panel="m"] [data-repeat-input="minutes"]')).toBeVisible();
     expect(f.errors).toEqual([]);
   });
 

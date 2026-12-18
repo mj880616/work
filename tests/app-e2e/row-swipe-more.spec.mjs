@@ -253,8 +253,8 @@ test('자료실 390: 왼쪽 밀기 [옮기기]·[삭제] 칸 — 끝까지 밀�
   await expect(luRows(page)).toHaveCount(5);
   await touchTap(cell(list, 'delete'));
   await expect(luRows(page)).toHaveCount(4);
-  await expect(page.locator('#kptuNotice .kptu-notice-text')).toHaveText('삭제했어요');
-  await page.locator('#kptuNotice .kptu-notice-undo').click();
+  await expect(page.locator('[data-undo-notice] [data-undo-text]')).toHaveText('자료를 휴지통으로 옮겼어요.');
+  await page.locator('[data-undo-notice] [data-undo-action]').click();
   await expect(luRows(page)).toHaveCount(5);
   // [옮기기] = ⋯ [폴더로 옮기기]와 같은 폴더 고르기.
   await tick(page);
@@ -263,8 +263,7 @@ test('자료실 390: 왼쪽 밀기 [옮기기]·[삭제] 칸 — 끝까지 밀�
   await expect(folderSheet(page)).toBeVisible(); // S69-62: [파일] '옮길 곳' 창과 같은 창
   await page.keyboard.press('Escape');
   await expect(folderSheet(page)).toHaveCount(0);
-  await page.waitForTimeout(7000);
-  expect(state.deletes).toEqual([]);
+  expect(state.docTrash).toEqual([]); // 되돌린 자료는 휴지통에 남지 않는다
   expect(state.errors).toEqual([]);
 });
 

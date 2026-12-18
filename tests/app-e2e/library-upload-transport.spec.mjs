@@ -112,6 +112,8 @@ for(const width of [390,1280])test.describe(`native library transport ${width}px
   expect(posts()[0].headers['content-type']).toMatch(/^multipart\/form-data; boundary=/);
   // 로그인 정보(쿠키)를 싣지 않고, XMLHttpRequest 자체 시간 한도 없이(한도는 아래 올리기 한도 하나), 머리글은 apikey·Authorization뿐.
   expect(await page.evaluate(()=>window.__uploadOptions)).toEqual([{xhr:true,method:'POST',withCredentials:false,timeout:0,headers:['Authorization','apikey']}]);
+  // 자료실을 열 때 '휴지통 N'을 읽는 POST는 나가지만, 읽기라 '저장됨'으로 알리지 않는다(TRASH-자료실자료 ③).
+  expect(requests.some(r=>r.path==='/rest/v1/rpc/app_trash_list'&&r.method==='POST')).toBe(true);
   expect(await page.evaluate(()=>window.__saved)).toEqual([{path:'/functions/v1/library-files',method:'POST',fields:[],action:'',projectLinked:true,epoch:1}]);
   expect(await page.evaluate(()=>window.__changed)).toBe(1);
   expect(await page.evaluate(()=>window.__deadlines)).toEqual([94000]);

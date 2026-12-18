@@ -57,6 +57,7 @@ for (const width of [390, 1280]) {
     // ＋ → 글 저장 칸 열림, 다시 ＋ → 닫힘.
     await expect(add).toHaveAttribute('aria-expanded', 'false');
     await add.click();
+    await page.locator('#rdAddMenu').getByRole('button', { name: '주소로 넣기', exact: true }).click(); // SAVEDWRITE ①: ＋ 안 두 줄
     await expect(page.locator('#readingView [data-rd-form] input.rd-url')).toBeVisible();
     await expect(add).toHaveAttribute('aria-expanded', 'true');
     await add.click();

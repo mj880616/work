@@ -74,10 +74,12 @@ function harness(o = {}) {
       return Response.json(rows, { headers: { 'Content-Range': rows.length ? '0-0/1' : '*/0' } });
     }
     if (table === 'app_notes') return Response.json([], { headers: { 'Content-Range': '*/0' } });
+    if (table === 'app_task_attachments') return Response.json([]);
     if (table === 'app_drive_download_tokens') return new Response(null, { status: 204 });
     if (table === 'app_documents') {
       if (method === 'GET') {
         const id = eq('id');
+        if (u.searchParams.get('id')?.startsWith('neq.')) return Response.json([]); // 같은 파일을 쓰는 다른 자료 없음
         if (id) return Response.json(state.documents.filter(d => d.id === id));
         return Response.json(state.documents.filter(d => d.workspace_id === eq('workspace_id') && d.file_id === eq('file_id') && (!u.searchParams.has('meeting_id') || d.meeting_id === eq('meeting_id'))).slice(0, 1).map(({ id, title }) => ({ id, title })));
       }
@@ -280,10 +282,20 @@ test('넘기기: 쓰기 결과를 모르면 503으로 한 번만 알리고 다�
   assert.equal(posts(h).length, 1);
 });
 
+// TRASH-자료실자료 ②: Drive 원본을 다루는 지우기는 휴지통 자료의 영구 삭제(purge)다. 그 자료를 휴지통에 든 것으로 두고 부른다.
+const DOC_ID = '00000000-0000-4000-8000-0000000000e1';
+async function purge(h) {
+  Object.assign(h.state.documents[0], { id: DOC_ID, deleted_at: '2026-12-01T00:00:00Z' });
+  const r = await h.send({ action: 'purge', document_ids: [DOC_ID] });
+  const { id, ...one } = r.body.results[0];
+  assert.equal(id, DOC_ID);
+  return { status: one.ok ? 200 : 400, body: one };
+}
+
 test('지우기: 사업 보고로 넘긴 일정 사진 자료를 지우면 자료 행만 지우고 Drive 원본은 둔다(일정 첨부가 계속 열림)', async () => {
   const h = harness();
   const made = await link(h);
-  const r = await h.send({ action: 'delete', document_id: made.body.document.id });
+  const r = await purge(h);
   assert.equal(r.status, 200);
   assert.deepEqual(r.body, { ok: true, drive_result: 'preserved', drive_preserved: true, reason: 'event_attachment' });
   assert.deepEqual(driveWrites(h), []);
@@ -294,25 +306,25 @@ test('지우기: 사업 보고로 넘긴 일정 사진 자료를 지우면 자�
 test('지우기: \'일정 첨부\' 폴더 원본이면 어떤 길로 등록된 자료든 Drive 원본을 두고, 그 밖의 자료실 원본은 지금처럼 휴지통으로', async () => {
   const eventDoc = { id: 'doc-ev', workspace_id: 'ws-1', file_id: PHOTO, meeting_id: null, title: '예시', classification_note: '사용자 수정' };
   const kept = harness({ documents: [eventDoc] });
-  const r1 = await kept.send({ action: 'delete', document_id: 'doc-ev' });
+  const r1 = await purge(kept);
   assert.equal(r1.body.reason, 'event_attachment');
   assert.deepEqual(driveWrites(kept), []);
   const plainDoc = { id: 'doc-lib', workspace_id: 'ws-1', file_id: 'lib-photo_2', meeting_id: MEETING, title: '예시 자료 사진' };
   const plain = harness({ documents: [plainDoc] });
-  const r2 = await plain.send({ action: 'delete', document_id: 'doc-lib' });
+  const r2 = await purge(plain);
   assert.deepEqual(r2.body, { ok: true, drive_result: 'trashed', drive_preserved: false, reason: 'ordinary_library' });
   assert.equal(driveWrites(plain).length, 1);
   assert.match(driveWrites(plain)[0].path, /\/drive\/v3\/files\/lib-photo_2$/);
   // 자료실 폴더가 없는 작업공간(일정 첨부 폴더도 없음)은 Drive를 더 부르지 않고 지금처럼.
   const noLib = harness({ documents: [plainDoc], settings: { library_folder_id: null, basket_folder_id: null } });
-  const r3 = await noLib.send({ action: 'delete', document_id: 'doc-lib' });
+  const r3 = await purge(noLib);
   assert.equal(r3.body.drive_result, 'trashed');
 });
 
 test('지우기: 일정 첨부 원본인지 확인하지 못하면 자료 행도 Drive도 그대로 두고 멈춘다', async () => {
   for (const o of [{ driveStatus: { [EVENT_FOLDER]: 500 } }, { settings: { library_folder_id: '../bad', basket_folder_id: null } }]) {
     const h = harness({ ...o, documents: [{ id: 'doc-ev', workspace_id: 'ws-1', file_id: PHOTO, meeting_id: MEETING, title: '예시' }] });
-    const r = await h.send({ action: 'delete', document_id: 'doc-ev' });
+    const r = await purge(h);
     assert.equal(r.status, 400);
     assert.equal(r.body.code, 'EVENT_ORIGIN_UNKNOWN');
     assert.deepEqual(driveWrites(h), []);

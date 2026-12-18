@@ -4,7 +4,6 @@
 // - 그 주에 저장해 둔 draft.hand 의 details(손으로 더한 줄)·details_edits(고친 글·뺀 줄)는 그때 보고한 그대로 반영해 보인다(weekly-hand.mjs, journal-weekly.js 가 줄을 만든다).
 //   고치기·빼기·[+ 추가]·[되돌리기] 쓰기 길은 지웠다(옛 자료는 지우지 않음). 줄 끝 ⋯ 에는 [이 종류 늘 빼기](서버 '빼는 회의 종류' 목록, journal.js toggleKind)만 남는다.
 // 자리 하나의 그리기 주인은 이 모듈 하나(journal.js 는 자리만 찾아 부른다). 브라우저 저장소에 아무것도 두지 않는다. 글은 로그에 쓰지 않는다.
-import {HAND_TAG} from './weekly-hand.mjs';
 import {validKindKey} from './journal-meeting-kinds.js';
 import {shortDay} from './task-due.mjs';
 import {rowMore} from './row-more.js';
@@ -25,7 +24,7 @@ export function paintDetailLines(slot, {model}) {
     if (item.kind) li.dataset.journalKindLine = item.kind;
     if (item.day) li.append(el('span', 'journal-weekly-day', shortDay(item.day)));
     li.append(el('span', 'weekly-flow-text', item.text));
-    if (item.hand) { const tag = el('span', 'journal-exec-carried', HAND_TAG); tag.title = '손으로 더한 줄'; tag.dataset.journalDetailHand = ''; li.append(' ', tag); }
+    if (item.hand) li.dataset.journalDetailHand = '';
     if (item.edited) li.dataset.journalDetailEdited = '';
     // 그 회의 종류를 앞으로 늘 빼기(서버 '빼는 회의 종류' 목록, journal.js toggleKind) — 목록을 읽었을 때만. 옛 주 줄 자체는 바꾸지 않는다.
     if (mt.editable && validKindKey(item.kind)) li.append(rowMore(doc, {label:`줄 메뉴: ${item.text}`, data:{journalDetailMore:item.kind},

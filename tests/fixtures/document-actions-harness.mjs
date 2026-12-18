@@ -34,6 +34,10 @@ export const note = (id, attachments = []) => ({
   workspace_id: "ws-1",
   attachments,
 });
+// TRASH-자료실자료 ②: 영구 삭제(purge)는 uuid 자료·휴지통 자료만 받는다. 시험 글의 'doc-1'은 이 자료로 바꿔 읽고, 따로 적지 않으면 휴지통에 든 것으로 본다.
+export const DOC = "00000000-0000-4000-8000-00000000d0c1";
+const IN_TRASH = "2026-12-01T00:00:00.000Z";
+const asDoc = (d) => ({ ...d, id: d.id === "doc-1" ? DOC : d.id, deleted_at: "deleted_at" in d ? d.deleted_at : IN_TRASH });
 export function harness(options = {}) {
   const o = {
     trashed: false,
@@ -79,8 +83,26 @@ export function harness(options = {}) {
         return Response.json(conns[ws] ? [{ workspace_id: ws, google_refresh_token: conns[ws] }] : []);
       }
       if (table === "app_documents") {
-        // S70 묶음 삭제 시험: docsById를 주면 id로 찾아 돌려주고, 지우기도 그 id 줄을 돌려준다.
-        const byId = o.docsById && (u.searchParams.get("id") || "").replace(/^eq\./, "");
+        const idParam = u.searchParams.get("id") || "";
+        // 같은 파일을 쓰는 다른 자료 찾기(id=neq.…): docRefs(함수 또는 행 배열), 기본은 없음.
+        if (idParam.startsWith("neq.")) {
+          if (o.docRefStatus) return Response.json({ message: "x" }, { status: o.docRefStatus });
+          return Response.json(typeof o.docRefs === "function" ? o.docRefs(u) : o.docRefs || []);
+        }
+        // 휴지통으로 보내기: 여럿을 한 번에 읽고(in) 한 번에 표시(PATCH)한다. store(id → 자료)가 실제로 바뀐다.
+        if (idParam.startsWith("in.(")) {
+          const ids = idParam.slice(4, -1).split(","), store = o.docsById || {};
+          const rows = ids.map((id) => store[id]).filter(Boolean);
+          if (method === "GET") return Response.json(rows);
+          if (method !== "PATCH") throw Error(`Unexpected ${method} many`);
+          if (o.docPatchStatus) return Response.json({ message: "x" }, { status: o.docPatchStatus });
+          const ws = (u.searchParams.get("workspace_id") || "").replace(/^eq\./, "");
+          const hit = rows.filter((d) => d.workspace_id === ws && !d.deleted_at);
+          for (const d of hit) Object.assign(d, JSON.parse(init.body));
+          return Response.json(hit.map(({ id }) => ({ id })));
+        }
+        // S70 묶음 시험: docsById를 주면 id로 찾아 돌려주고, 지우기도 그 id 줄을 돌려준다.
+        const byId = o.docsById && idParam.replace(/^eq\./, "");
         if (byId) {
           if (method === "GET") return Response.json(o.docsById[byId] ? [o.docsById[byId]] : []);
           if (o.docDeleteStatus) return Response.json({ message: "delete unavailable" }, { status: o.docDeleteStatus });
@@ -90,7 +112,7 @@ export function harness(options = {}) {
           const d =
             o.documents?.[Math.min(docReads++, o.documents.length - 1)] ??
               { id: "doc-1", workspace_id: "ws-1", file_id: "file-1" };
-          return Response.json(d === "missing" ? [] : [d]);
+          return Response.json(d === "missing" ? [] : [asDoc(d)]);
         }
         if (o.docDeleteStatus) {
           return Response.json({ message: "delete unavailable" }, {
@@ -98,9 +120,10 @@ export function harness(options = {}) {
           });
         }
         return init.headers?.Prefer === "return=representation"
-          ? Response.json(o.docDeleteEmpty ? [] : [{ id: "doc-1" }])
+          ? Response.json(o.docDeleteEmpty ? [] : [{ id: DOC }])
           : new Response(null, { status: 204 });
       }
+      if (table === "app_task_attachments") return Response.json(o.taskRefs || []);
       if (table === "app_drive_download_tokens") {
         return o.tokenDeleteStatus
           ? Response.json({ message: "delete unavailable" }, {
@@ -134,7 +157,8 @@ export function harness(options = {}) {
           });
         }
         const range = new Headers(init.headers).get("Range");
-        if (!range) return Response.json(rows);
+        // 부른 사람의 작업공간 찾기(Range 없음, callerOwnerWorkspace)는 운영 규칙대로 하나다. 여러 작업공간(owned)은 원본 판정의 넓은 노트 검사(Range 있음)만 본다.
+        if (!range) return Response.json(table === "app_workspace_members" ? rows.slice(0, 1) : rows);
         const [start, end] = range.split("-").map(Number);
         const page = rows.slice(
           start,
@@ -205,21 +229,24 @@ export function harness(options = {}) {
     () => { throw Error("briefAction is not part of this harness"); },
     class BriefError extends Error {},
   );
+  const send = async (body = {}) => {
+    const r = await handler(
+      new Request("https://sb.example/functions/v1/document-actions", {
+        method: "POST",
+        headers: { Authorization: "Bearer user-token" },
+        body: JSON.stringify(body),
+      }),
+    );
+    return { status: r.status, body: await r.json() };
+  };
   return {
     calls,
-    send: async (body = {}) => {
-      const r = await handler(
-        new Request("https://sb.example/functions/v1/document-actions", {
-          method: "POST",
-          headers: { Authorization: "Bearer user-token" },
-          body: JSON.stringify({
-            action: "delete",
-            document_id: "doc-1",
-            ...body,
-          }),
-        }),
-      );
-      return { status: r.status, body: await r.json() };
+    send,
+    // 자료 하나 영구 삭제. 그 자료의 결과를 꺼내 돌려준다(성공 200, 거절·실패 400 — 요청 자체가 거절되면 그 답 그대로).
+    purge: async (extra = {}) => {
+      const r = await send({ action: "purge", document_ids: [DOC], ...extra });
+      const one = r.body?.results?.[0];
+      return one ? { status: one.ok ? 200 : 400, body: one } : r;
     },
   };
 }

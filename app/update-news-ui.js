@@ -45,5 +45,7 @@ function draw(){
 
 install();
 document.querySelector('#whatsnewView')?.addEventListener('click',event=>{if(event.target.closest?.('[data-un-retry]'))void draw()});
-window.KPTURouter?.on?.('whatsnew',()=>draw());
-void draw();
+// RULE-한번에그리기(AGENTS.md 4절, DEBT-RENDER ①): 첫 읽기는 모듈을 불러올 때 시작하고, 그린 뒤 화면이 보인다(첫 그림 약속 — view-loader.js screen()이 기다린다).
+// 방금 불러온 첫 들어오기는 같은 읽기를 다시 보내지 않는다(KPTUViewLoader.justLoaded). 다음 들어오기부터는 새로 읽는다.
+window.KPTURouter?.on?.('whatsnew',()=>{if(!window.KPTUViewLoader?.justLoaded?.('whatsnew'))void draw()});
+window.__KPTU_WHATSNEW_READY__=draw();

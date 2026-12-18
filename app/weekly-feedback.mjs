@@ -17,7 +17,7 @@ import {readPicks, mergePicks} from './weekly-picks.mjs';
 import {readLayout, layoutHabit} from './weekly-layout.mjs';
 import {word} from './brand/brand.mjs';
 
-export const EXTRA_KEYS = Object.freeze(['proposed', 'feedback', 'rules', 'picks', 'places']); // picks: S46-22 제안 [×]·받음 기록(weekly-picks.mjs), places: 아래 readPlaces
+export const EXTRA_KEYS = Object.freeze(['proposed', 'feedback', 'rules', 'picks', 'places', 'org_text']); // picks: S46-22 제안 [×]·받음 기록(weekly-picks.mjs), places: 아래 readPlaces, org_text: 아래 readOrgText
 export const FEEDBACK_LINE_CHARS = 300;
 export const FEEDBACK_LIST_MAX = 60;      // 고침·뺌·더함 목록마다(넘으면 숫자만 맞고 줄은 앞 60개)
 export const PROPOSED_CELLS_MAX = 200;
@@ -253,7 +253,27 @@ export function readExtras(draft) {
   if (k) out.picks = k;
   const pl = readPlaces(draft.places);
   if (pl) out.places = pl;
+  const ot = readOrgText(draft.org_text);
+  if (ot) out.org_text = ot;
   return out;
+}
+// 조직 보고 줄을 [요약|원문] 가운데 무엇으로 쓰나(요청 4728, 2026-12-18) — 그 주 draft 칸(서버). 글은 담지 않고 '원문을 쓴다'는 표시만 둔다(기록을 고치면 따라감).
+//   org_text = {at, all: 그 주 전체(참 = 원문), lines: {'<조직 기록 id>': 'full'|'short'}(전체와 다르게 고른 줄만)}.
+//   그 주에 없으면 가장 가까운 지난주 값을 이어 쓴다(weekly-draft-store.js readOrgTextFor). 어느 글로 보일지는 record-window-model.mjs(wantsWhole) 한 곳.
+export const ORG_TEXT_LINES_MAX = 300;
+const ORG_TEXT_KEY = /^[A-Za-z0-9_-]{1,64}$/;
+export function readOrgText(raw) {
+  if (!isObj(raw) || typeof raw.all !== 'boolean') return null;
+  const lines = {};
+  for (const [k, v] of Object.entries(isObj(raw.lines) ? raw.lines : {}).slice(-ORG_TEXT_LINES_MAX)) if (ORG_TEXT_KEY.test(k) && (v === 'full' || v === 'short') && (v === 'full') !== raw.all) lines[k] = v;
+  return {at: typeof raw.at === 'string' ? raw.at.slice(0, 40) : '', all: raw.all, lines};
+}
+// 고르기 한 번. change = {all: 참|거짓}(그 주 전체 — 줄마다 고른 것은 비움) | {key, whole: 참|거짓}(그 줄만).
+export function withOrgText(orgText, change, at) {
+  const was = readOrgText(orgText) ?? {at: '', all: false, lines: {}};
+  if (typeof change?.all === 'boolean') return readOrgText({at: stamp(was.at, at), all: change.all, lines: {}});
+  const {[change.key]: _old, ...rest} = was.lines;
+  return readOrgText({at: stamp(was.at, at), all: was.all, lines: {...rest, [change.key]: change.whole ? 'full' : 'short'}});
 }
 // WEEKLY-사업영역묶음 ①-b(시안 docs/design/mockups/weekly-tidy.html ②): 양식(지난주 확정본)에 자리가 없는 내 사업영역을 한 번 고른 자리.
 //   places = {at, map:{'<사업영역 이름>': {area:'양식 첫 칸 이름', task:'양식 둘째 칸 이름'} | {area:'', task:''}(= 새 줄로 둠)}}.

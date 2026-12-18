@@ -115,6 +115,31 @@ test('NOTE-첨부한도없애기 DB: 20개 상한이 풀리고 높은 보호선�
    for(const [k,x] of yesNo((await pool.query(postcheck)).rows))assert.equal(x,'예',k);
    await put(list(20));await assert.rejects(put(list(21)),/app_notes_attachments_check/);
   });
+  // 요청 #4724: 서버가 저장하는 찍은 시각(taken_at)을 DB 검사가 거절해 하루 기록 사진이 올라가지 않던 고장.
+  await t.test('taken_at: refused before, accepted after (UTC ISO text only), other keys still refused, rollback guards stored values',async()=>{
+   const stem2='20261218180000_note_attach_taken_at',version2='20261218180000';
+   const [mig2,roll2,pre2,post2,snap2]=await Promise.all(['supabase/migrations/'+stem2+'.sql',...['rollback','precheck','postcheck','snapshot'].map(x=>'docs/'+stem2+'.'+x+'.sql')].map(read));
+   for(const sql of [pre2,post2,snap2])assert.equal(checkSQL(sql).baselineNull,false);
+   assert.equal(prepareMigration({mode:'apply',version:version2,runId:'1',root}).rules,'expanded');
+   await assert.rejects(pool.query(mig2),/NOTE_ATTACH_TAKEN_AT_PREREQUISITE_CHANGED/);await pool.query('rollback');
+   await pool.query('delete from public.app_notes');await pool.query(migration);
+   const taken=x=>JSON.stringify([att(1),{...att(2),taken_at:x}]);
+   await assert.rejects(put(taken('2026-12-18T02:30:00.000Z')),/app_notes_attachments_check/);
+   for(const [k,x] of yesNo((await pool.query(pre2)).rows))assert.equal(x,'예',k);
+   const was=(await pool.query(snap2)).rows;
+   await pool.query(mig2.replace(/commit;\s*$/,'rollback;'));assert.deepEqual((await pool.query(snap2)).rows,was);
+   await pool.query(mig2);
+   for(const [k,x] of yesNo((await pool.query(post2)).rows))assert.equal(x,'예',k);
+   for(const ok of ['2026-12-18T02:30:00.000Z','1999-01-02T03:04:05Z'])await put(taken(ok));
+   await put(list(80));await assert.rejects(put(list(1001)),/app_notes_attachments_check/);
+   for(const bad of [1,null,'','어제','2026-12-18','2026-12-18T02:30:00+09:00',{a:1},['2026-12-18T02:30:00Z']])await assert.rejects(put(taken(bad)),/app_notes_attachments_check/,JSON.stringify(bad));
+   await assert.rejects(put(JSON.stringify([{...att(1),secret:'x'}])),/app_notes_attachments_check/);
+   await assert.rejects(pool.query(roll2),/NOTE_ATTACH_TAKEN_AT_ROLLBACK_BLOCKED/);await pool.query('rollback');
+   await pool.query('delete from public.app_notes');await pool.query(roll2);
+   assert.deepEqual((await pool.query(snap2)).rows,was);
+   for(const [k,x] of yesNo((await pool.query(post2)).rows))assert.equal(x,'예',k);
+   await assert.rejects(put(taken('2026-12-18T02:30:00.000Z')),/app_notes_attachments_check/);
+  });
  }finally{
   if(pool)await closePool(pool);
   await cluster.stop();

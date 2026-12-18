@@ -91,7 +91,7 @@ export const SCREEN_SPECS = [
   [/^app\/photos?[^/]*\.(m?js|css)$/, ['standard-interactions.spec.mjs']],
   [/^app\/brief-[^/]+\.(m?js|css)$/, ['standard-interactions.spec.mjs']], // 브리핑 룸
   [/^app\/reading[^/]*\.(m?js|css)$/, ['standard-interactions.spec.mjs']], // 저장한 글
-  [/^app\/life[^/]*\.(m?js|css)$/, ['life-tab.spec.mjs']], // LIFE-L1: [생활] 화면 틀·습관 칸
+  [/^app\/(life|note-wardrobe)[^/]*\.(m?js|css)$/, ['life-tab.spec.mjs', 'life-wardrobe.spec.mjs']], // LIFE-L1·L2: [생활] 화면 틀·습관·옷장 칸
   [/^app\/(outside-statements|news-clipping)[^/]*\.(m?js|css)$/, ['standard-interactions.spec.mjs']], // 읽을 거리
   [/^app\/recs[^/]*\.(m?js|css)$/, ['reading-recommend.spec.mjs']], // 읽기 › 추천(READ-추천 ③)
   [/^app\/google-tasks[^/]*\.(m?js|css)$/, ['standard-interactions.spec.mjs']], // 할 일
