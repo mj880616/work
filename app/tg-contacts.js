@@ -42,11 +42,12 @@ export function mountTgContacts(host, {rt = window.KPTURuntime} = {}) {
 
   // 찾기 칸: 입력 + [찾기], 아래에 찾은 사람 줄(누르면 넣기). 이미 있는 사람인지는 넣을 때 서버가 본다.
   const foundHtml = (p, i) => `<button type="button" class="row-act sl-row tgk-found" data-tgk-pick="${i}"${finder.busy ? ' disabled' : ''}><span class="sl-text"><span class="sl-label">${esc(cleanName(p.name))}${p.self ? ' (나)' : ''}</span><span class="sl-desc">${esc([p.username ? `@${p.username}` : '', p.is_contact ? '연락처' : '', p.last_chat_on ? `마지막 대화 ${p.last_chat_on.slice(2).replaceAll('-', '. ')}.` : ''].filter(Boolean).join(' · '))}</span></span></button>`;
+  const findFoot = () => `<div class="btn-row tgk-foot"><button type="button" class="secondary" data-tgk-find-close>취소</button><button type="submit" class="primary"${finder.busy ? ' disabled' : ''}>찾기</button></div>`;
   const finderHtml = () => finder ? `<form class="tgk-form" data-tgk-finder aria-label="텔레그램에서 사람 찾기">
     <div class="sl-row ps-field"><label class="ps-field-label" for="tgkFind">찾기</label><input id="tgkFind" type="text" data-tgk-query value="${esc(finder.query)}" maxlength="64" placeholder="이름이나 @아이디" autocomplete="off" enterkeyhint="search"></div>
-    ${(finder.rows || []).map(foundHtml).join('')}
+    ${finder.rows ? finder.rows.map(foundHtml).join('') : finder.busy ? waitHtml({rows: 2}) : ''}
     <p class="sl-status${finder.error ? ' sl-error' : ''}" role="status" data-tgk-say>${esc(finder.text || '')}</p>
-    <div class="btn-row tgk-foot"><button type="button" class="secondary" data-tgk-find-close>취소</button><button type="submit" class="primary"${finder.busy ? ' disabled' : ''}>찾기</button></div></form>`
+    ${findFoot()}</form>`
     : '<button type="button" class="row-act tgk-new" data-tgk-new>+ 사람</button>';
   // 찾기 칸만 다시 그린다(쓰던 글·목록 자리 그대로).
   function drawFinder({focus = ''} = {}) {
@@ -57,7 +58,7 @@ export function mountTgContacts(host, {rt = window.KPTURuntime} = {}) {
   async function findPeople() {
     const query = host.querySelector('[data-tgk-query]').value.replace(/\s+/g, ' ').trim(); if (!finder || finder.busy) return;
     if (!query) { host.querySelector('[data-tgk-query]').focus(); return; }
-    const mine = finder = {query, rows: null, busy: true, text: '찾는 중…'}; drawFinder();
+    const mine = finder = {query, rows: null, busy: true}; drawFinder();
     try {
       const out = await rt.api(FIND, {method: 'POST', body: {query}, refreshSession: false, singleFlight: false});
       if (finder !== mine) return;
