@@ -5,6 +5,14 @@
 
 > **진행(2026-12-17, 작업 세션 ALL124-I): ① Expand PR 올림** — migration `20261217150000_document_trash_cols`(칸 `deleted_at` + 숨김 정책 `app_documents_trash_hidden` + `app_cloud_find_in` 거르기 + 공용 참조 확인 `public.app_document_file_refs`) 및 Edge: 서버 키 읽기 5곳(`document-actions` 글자 읽기·`library-files` 교체 둘·`document-ai-index`·`workspace-drive` 열기 검사·`_shared/hwp-edit` 편집 대상)에 `deleted_at` 거르기, 함정 세 곳(`basket-files/note-delete`·`google-calendar/event-files`·`meeting-transcribe` 녹음 '저장함' 표시)을 공용 참조 확인 함수로. 함정 넷째 `document-actions/file-rename.ts`(사용자 토큰 이름 바꾸기)는 5절 '정할 것'이라 ②에서 정한 뒤 고친다. `registeredDocument`(같은 파일 다시 넣기)·`app_meeting_join_*`(합치기)도 정할 것이라 ①에서는 그대로(아직 휴지통 자료가 없어 동작 같음). 시험: `tests/auth-handoff/document-trash-cols-db.test.mjs`, `tests/security/document-trash-readers.test.mjs`.
 
+> **진행(2026-12-18, 작업 세션 TRASHDOC2): ①은 DB 적용·Edge 배포 끝. ② 휴지통 길 PR** — migration `20261218100000_document_trash_db`(가로채기 트리거 + 휴지통 함수 종류 `document` + 색인) 및 Edge `document-actions`: [삭제]는 `deleted_at`만 채움, 새 action `purge`(휴지통 자료만, 공용 `_shared/document-purge.ts`).
+> 정한 것(모두 위 표의 권장안, 합치기 하나만 다름 — CC 검토 대상):
+> - `registeredDocument`: 같은 파일이 휴지통에만 있으면 새로 만들지 않고 '휴지통에서 되살려 주세요'(`DOCUMENT_IN_TRASH`). 자료실 나무 자동 등록(`library-files` `drive-auto`)은 서버 키로 휴지통까지 보므로 지운 자료가 저절로 다시 들어오지 않는다.
+> - `checkDocumentAccess`: 휴지통 자료는 열지 않음(① 그대로). 이름 바꾸기: 같은 파일을 쓰는 휴지통 자료 행 이름도 맞춤.
+> - `app_meeting_join_*`: **바꾸지 않음**. 합칠 때 휴지통 자료도 남는 보고로 함께 옮겨 가야, 되살렸을 때 휴지통에 간 옛 보고가 아니라 합친 보고에 붙는다.
+> - 가로채기는 로그인한 사람의 지우기에만 건다. 서버 키 지우기까지 휴지통으로 돌리면 회의 합치기 되돌리기가 지운 자료 행이 휴지통에 남았다가 30일 뒤 녹음 원본까지 Drive 휴지통으로 보낸다.
+> - 영구 삭제 때 같은 파일을 다른 자료(휴지통·이전 파일 포함)·할 일이 쓰면 Drive 원본은 둔다.
+
 ## 1. 지금
 
 - 자료 줄 [삭제]: 화면은 6초 '삭제 대기 [되돌리기]'(`library-upload.js` `luQueueDelete`) 뒤 Edge `document-actions` `deleteDocument`가 **자료 행을 영구 삭제**하고, 일반 자료의 Drive 원본은 Drive 휴지통으로 보낸다. 6초가 지나면 제목·분류·폴더·연결·브리핑·AI 요약이 되살릴 수 없게 사라진다(파일만 Drive 휴지통에 남음).
