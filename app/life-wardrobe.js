@@ -45,7 +45,7 @@ const shirt = `<svg class="lw-act-ico" viewBox="0 0 24 24" aria-hidden="true" fo
 export function mountWardrobe(el, rt = window.KPTURuntime) {
   const S = {phase: 'idle', folders: [], notes: [], kind: null, open: null, month: null, fresh: [], seq: 0, scope: ''};
   const previews = new Map(), photos = new Map(); // 옷 id → 방금 고른 사진(이번 접속 미리보기) / 'id:파일' → 이미 만든 사진 요소(다시 그려도 깜박이지 않게)
-  const dirty = new Map(), lines = new Map();     // 옷 id → 서버에 아직 안 간 칸 열쇠 / 옷 하나의 서버 쓰기 줄(판 확인이 서로 부딪히지 않게 한 번에 하나)
+  const wantKind = new Map(), dirty = new Map(), lines = new Map();     // 옷 id → 서버에 아직 안 간 칸 열쇠 / 옷 하나의 서버 쓰기 줄(판 확인이 서로 부딪히지 않게 한 번에 하나)
   el.innerHTML = '<div class="lw"><div class="lw-list" data-lw-list></div><div class="lw-detail" data-lw-detail hidden></div></div><input type="file" accept="image/*" hidden data-lw-file>';
   const list = el.querySelector('[data-lw-list]'), detail = el.querySelector('[data-lw-detail]'), filePick = el.querySelector('[data-lw-file]'), frame = el.querySelector('.lw');
   const router = () => window.KPTURouter, here = () => router()?.current === VIEW;
@@ -58,6 +58,8 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
   const noteOf = id => S.notes.find(n => n.id === id) || null;
   const kindFolderOf = note => { const r = root(), id = r ? kindOf(folderOf(note), r.id, S.folders) : null; return id ? S.folders.find(f => f.id === id) : null; };
   const propsOf = note => effectiveProps(folderOf(note), S.folders);
+  // 서버 일이 끝나며 받은 폴더 목록: 새 폴더와 칸 세트만 받는다. 그사이 화면에서 바꾼 보기 설정([자세히] 등)은 옛 목록으로 되돌리지 않는다.
+  const takeFolders = next => { const now = new Map(S.folders.map(f => [f.id, f])); for (const f of next) now.set(f.id, now.has(f.id) ? {...now.get(f.id), props_def: f.props_def} : f); S.folders = [...now.values()]; };
   const hidden = note => lock.noteHidden(note);
   async function load() {
     const seq = ++S.seq, scope = ownerScope(rt);
@@ -264,7 +266,13 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
   // ---------- 고치기(화면부터, 서버는 뒤에서) ----------
   const patchNote = (id, fn) => { S.notes = S.notes.map(n => n.id === id ? fn(n) : n); if (here()) draw(); };
   function inLine(id, job) { const run = (lines.get(id) || Promise.resolve()).then(job); lines.set(id, run.catch(() => {})); return run; }
-  const merge = (id, row) => { if (row) S.notes = S.notes.map(n => n.id === id ? mergeSaved(n, row, dirty.get(id)) : n); };
+  // 답에 다른 기기가 적은 칸이 섞여 있으면(화면 값과 다르면) 그때만 다시 그린다.
+  const merge = (id, row) => {
+    const old = row && noteOf(id); if (!old) return;
+    const next = mergeSaved(old, row, dirty.get(id)), all = new Set([...Object.keys(old.props || {}), ...Object.keys(next.props || {})]);
+    S.notes = S.notes.map(n => n.id === id ? next : n);
+    if (here() && [...all].some(k => old.props?.[k] !== next.props?.[k])) draw();
+  };
   // 칸 값: 열쇠가 같으면 마지막 뜻만 가고, 보낼 때는 아직 안 간 칸을 모두 함께 보낸다. 그사이 다른 기기가 고쳤으면 그 판을 다시 읽어 내 칸만 얹는다.
   function setProps(id, patch) {
     const note = noteOf(id); if (!note) return;
@@ -313,7 +321,7 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
     const name = label === FAVORITE ? FAVORITE : CONDITION, find = () => { const n = noteOf(id); return n && propNamed(propsOf(n), name); };
     if (!find()) {
       const scope = ownerScope(rt);
-      try { adding ||= ensureDetailProps(root(), S.folders, rt).finally(() => { adding = null; }); const folders = await adding; if (scope !== ownerScope(rt)) return; S.folders = folders; }
+      try { adding ||= ensureDetailProps(root(), S.folders, rt).finally(() => { adding = null; }); const folders = await adding; if (scope !== ownerScope(rt)) return; takeFolders(folders); }
       catch { notify('상태를 저장하지 못했어요. 다시 눌러 주세요.', {error: true, record: false}); return; }
     }
     const note = noteOf(id), prop = find(); if (!note) return;
@@ -351,9 +359,10 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
     const note = noteOf(id), r = root(); if (!note || !r || !value) return;
     const choice = value.startsWith('+') ? {id: null, name: value.slice(1)} : kindChoices(r.id, S.folders).find(k => k.id === value); if (!choice || choice.id === kindFolderOf(note)?.id) return;
     const before = note.metadata, at = meta => patchNote(id, n => ({...n, metadata: meta}));
+    wantKind.set(id, choice); // 빠르게 두 번 바꾸면 늦게 끝난 앞 저장이 화면을 되돌리지 않게, 마지막으로 고른 종류만 반영
     // 아직 없는 기본 종류는 폴더가 생긴 뒤에 화면을 바꾼다(없는 폴더를 가리키지 않게).
     void quickAct({key: `cloth:${id}:kind`, apply: () => { if (choice.id) at({...before, folder_id: choice.id, folder: choice.name}); }, revert: () => at(before),
-      send: () => inLine(id, async () => { const got = await moveCloth({id}, S.folders, choice, rt); S.folders = got.folders; patchNote(id, n => ({...n, metadata: {...n.metadata, folder_id: got.kind.id, folder: got.kind.name}})); detail.dataset.lwId = ''; drawDetail(); return got.saved; })});
+      send: () => inLine(id, async () => { const got = await moveCloth({id}, S.folders, choice, rt); takeFolders(got.folders); if (wantKind.get(id) === choice) { wantKind.delete(id); patchNote(id, n => ({...n, metadata: {...n.metadata, folder_id: got.kind.id, folder: got.kind.name}})); } return got.saved; })});
   }
 
   // ---------- 시트에서 가져오기(life-wardrobe-sheet.js) ----------
@@ -480,7 +489,7 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
         }}, rt);
         if (scope !== ownerScope(rt)) return;
         const file = F.file, id = got.note.id;
-        S.folders = got.folders; S.notes = [got.note, ...S.notes]; S.fresh = [id, ...S.fresh]; S.phase = 'ready'; if (S.kind && S.kind !== got.kind.id) S.kind = null;
+        takeFolders(got.folders); S.notes = [got.note, ...S.notes]; S.fresh = [id, ...S.fresh]; S.phase = 'ready'; if (S.kind && S.kind !== got.kind.id) S.kind = null;
         await sheet.close({focus: false});
         if (file) setPhoto(id, file); else draw();
         cardEl(id)?.querySelector('[data-lw-open]')?.focus({preventScroll: true});
