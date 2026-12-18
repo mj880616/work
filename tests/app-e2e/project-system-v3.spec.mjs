@@ -1219,8 +1219,9 @@ for(const width of [412,1280])test(`TRASH-자료실자료 ③(요청 #3636) ${wi
     {id:'dc-t2',workspace_id:state.workspace.id,title:'',file_name:'합성 통계.xlsx',has_file:true,deleted_at:'2026-12-17T03:00:00Z'},
   ]}};
   await mockApp(page,state);
-  await page.route('**/functions/v1/document-actions',route=>{
+  await page.route('**/functions/v1/document-actions',async route=>{
     const body=route.request().postDataJSON();purges.push(body);
+    await new Promise(r=>setTimeout(r,600)); // 지우는 중에 다른 줄을 누르는 경우를 늘 지나가게(누른 것을 버리지 않는다)
     state.trash.others.document=state.trash.others.document.filter(x=>!body.document_ids.includes(x.id));
     return route.fulfill({json:{ok:true,stopped:false,results:body.document_ids.map(id=>({id,ok:true,drive_result:'trashed',drive_preserved:false,reason:'ordinary_library'}))}});
   });
