@@ -124,6 +124,9 @@ test('PC 1280 ③ 오른쪽 자료 여러 개를 왼쪽 나무 폴더에 끌어 
   await dragByName(page.locator('#documentList [data-lu-document="d1"]'), page.locator(nav('t3')));
   await expect.poll(()=>[folderOf(s,'d1'),folderOf(s,'d2'),folderOf(s,'d3')]).toEqual(['t3','t3','t1']);
   expect(await page.evaluate(()=>window.__ghost)).toEqual(['자료 2개']);
+  // 앞 옮기기가 화면까지 끝난 뒤(옮김 알림 + 목록에서 빠짐) 다음 것을 끈다. 서버 값만 보고 끌면 목록이 다시 그려지며 잡은 줄이 바뀌어 끌기가 끊긴다.
+  await expect(page.getByText('옮겼어요 2개').first()).toBeVisible();
+  await expect(page.locator('#documentList [data-lu-document="d1"], #documentList [data-lu-document="d2"]')).toHaveCount(0);
   // 하나만 끌면 그 제목.
   await dragByName(page.locator('#documentList [data-lu-document="d3"]'), page.locator(nav('t2')));
   await expect.poll(()=>folderOf(s,'d3')).toBe('t2');
