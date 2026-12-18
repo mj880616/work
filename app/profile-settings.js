@@ -108,6 +108,8 @@ function openPage(key){
   if(!PAGES.includes(key))return;
   if(window.KPTURouter?.current==='profile'&&window.KPTURouter.setSub?.('profile',key))entered=true;
   show(key);
+  // 내 프로필을 연 뒤 생긴 '보낼 글 확인'도 장을 열 때 보이게(맨 위 알림 줄은 이 장에서 내려감).
+  if(key==='tgsend')import('./tg-confirm-data.js').then(m=>m.refreshWaiting(rt)).catch(()=>{});
 }
 // ‹: 이 화면 안에서 들어온 장이면 한 걸음 뒤로(폰 뒤로가기와 같음), 주소로 바로 열린 장이면 내 프로필로 바꿔 쓴다(뒤로 가면 앞 화면).
 function leavePage(){
@@ -120,6 +122,8 @@ const affilValue=()=>($('#psAffil')?.value||'').replace(/\s+/g,' ').trim();
 const FIELDS=[['#psName','name'],['#psAffil','affil']];
 async function load(){
   if(!user&&!(await context()))return false;
+  // 휴대폰 알림으로 바로 연 '텔레그램 보내기' 장(10분 안에 확인)은 이름·소식 읽기를 기다리지 않고 먼저 읽는다.
+  const tgFirst=page==='tgsend'?loadTgSend():null;
   const [profile]=await Promise.all([api(`/rest/v1/app_profiles?user_id=eq.${user.id}&select=user_id,display_name,union_name,department_name,job_title&limit=1`),loadFeeds(),loadWeekly()]);
   const p=profile?.[0]||{},next={name:p.display_name||user.user_metadata?.display_name||'',affil:affilOf(p)};
   // 고치던 칸(서버 값과 달라진 칸)은 덮어쓰지 않는다. 고치지 않은 칸만 서버 값으로 맞춘다.
@@ -131,7 +135,7 @@ async function load(){
   void loadBackup();
   void loadDriveFolders();
   void loadMcpRead();
-  void loadTgSend();
+  if(!tgFirst)void loadTgSend();
   void loadHomeOff();
   void loadEdGrips();
   return true;

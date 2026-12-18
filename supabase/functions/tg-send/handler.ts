@@ -5,7 +5,9 @@
 //   위임 열쇠(Claude 연결)만: mcp-find(받는 사람 찾기), mcp-send(1:1 바로 보내기 — 1단계, TGSEND2 PR7에서 닫음),
 //     mcp-prepare(초안 + 미리 보기 — 보내지 않음), mcp-confirm(대화 확인 — 보통 등급 초안만, DB가 정함)
 //   일반 로그인 열쇠(WORK ON+ 화면)만: status, login-start, login-code, login-password, disconnect,
-//     app-confirm('보낼 글 확인' [보내기] — 엄격·보통 모두, 사람 단추. 위임 열쇠 401 + DB 함수도 위임 열쇠 거절)
+//     app-confirm('보낼 글 확인' [보내기] — 엄격·보통 모두, 사람 단추. 위임 열쇠 401 + DB 함수도 위임 열쇠 거절),
+//     app-file(확인 칸의 첨부 그림 작은 보기 — 본인의 열린 초안에 서버가 적어 둔 파일만, 읽기만)
+// TGSEND2 PR4: WORK ON+에서만 확인되는 초안(strict)이 만들어지면 휴대폰 알림 하나(notify.ts — 받는 사람 수만, 이름·글 없음).
 // TGSEND2(요청 #4636, 설계 docs/design/tg-send-2.md 2·8.2절): 초안·확인·등급·해시·만료는 DB가 강제하고, 여기서는 초안 받는 사람을
 //   텔레그램에서 다시 확인해 미리 보기를 채우고(이름만, 해시는 그대로), 확인된 일만 1단계와 같은 길(잡기 → 사람마다 보내기)로 보낸다.
 //   단체방(peer_kind chat·channel)은 PR5 — 여기서는 단체방 초안을 거절한다(NOT_YET).
@@ -20,6 +22,9 @@
 // 세션 문자열·로그인 중 값은 AES-256-GCM 암호문으로만 DB에 둔다(열쇠 TG_SEND_SESSION_KEY는 Edge 비밀값).
 // 인증 코드·2단계 비밀번호·전화번호·세션은 응답·기록(console)·DB 기록 칸 어디에도 쓰지 않는다. 텔레그램 오류는 이름만 코드로 바꾼다.
 import { isDelegatedToken } from "../_shared/delegated-token-guard.mjs";
+import { createDrivePhoto, PHOTO_IMAGE, PhotoError } from "../_shared/drive-photo.ts";
+import type { UploadAdmin } from "../_shared/drive-upload.ts";
+import { notifyPhones } from "./notify.ts";
 import { createTgFiles, type FileAsk, FileRefusal, parseFileAsks, TG_FILE_LIMITS, type TgFile } from "./files.ts";
 
 export type TgUser = {
@@ -59,6 +64,7 @@ export type TgSendEnv = {
   apiId: string;
   apiHash: string;
   sessionKey: string;
+  fcm?: string; // 폰 알림 비밀값(없으면 알림만 꺼짐)
 };
 export type TgSendDeps = {
   env: TgSendEnv;
@@ -88,7 +94,7 @@ const USERNAME = /^[A-Za-z0-9_]{4,32}$/;
 const BEARER = /^Bearer ([A-Za-z0-9._~+/=-]{20,4096})$/;
 const HIDDEN = /[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g;
 const MCP_ACTIONS = new Set(["mcp-find", "mcp-send", "mcp-prepare", "mcp-confirm"]);
-const SCREEN_ACTIONS = new Set(["status", "login-start", "login-code", "login-password", "disconnect", "app-confirm"]);
+const SCREEN_ACTIONS = new Set(["status", "login-start", "login-code", "login-password", "disconnect", "app-confirm", "app-file"]);
 // DB 거절 문구 → 코드(DB 오류 원문은 내지 않는다).
 const DB_CODES = [
   "NEEDS_APP_CONFIRM", "DRAFT_EXPIRED", "DRAFT_USED", "DRAFT_CANCELLED", "CHANGED",
@@ -338,6 +344,7 @@ export function createTgSendHandler(deps: TgSendDeps) {
     return await res.json();
   }
   const files = createTgFiles({ fetch: request, rest: svcRest, log });
+  const drivePhoto = createDrivePhoto({ rest: svcRest } as unknown as UploadAdmin, { fetch: request, log });
 
   async function verifyDelegated(token: string): Promise<string> {
     if (!isDelegatedToken(token)) throw new Refusal(401, "NOT_ALLOWED");
@@ -588,9 +595,9 @@ export function createTgSendHandler(deps: TgSendDeps) {
       }
     }
     let client: TgClient | null = null;
+    const rows: { item_id: string; tg_name: string }[] = [];
     try {
       client = await deps.connect(session, creds());
-      const rows: { item_id: string; tg_name: string }[] = [];
       for (const it of items) {
         const user = await client.getUser(String(it.peer_id), it.access_hash);
         if (!user || user.deleted || String(user.id) !== String(it.peer_id) || user.bot) {
@@ -616,9 +623,12 @@ export function createTgSendHandler(deps: TgSendDeps) {
       await close(client);
     }
     const strict = r.confirm_level === "strict";
+    // 대화의 "예"로는 못 보내는 초안만 휴대폰 알림. 실패해도 초안은 그대로(화면을 열면 보인다).
+    const notified = strict && await notifyPhones({ fetch: request, url: env.supabaseUrl, key: env.serviceKey, fcm: env.fcm, log }, ws, items.length);
+    if (notified && checked) await svc("app_tg_send_preview_put", { p_job: draft, p_preview: { recipients: rows, notified } }).catch(() => null);
     return {
       ok: true, kind: "tg_send", action: "prepare", draft_id: draft, content_hash: contentHash, confirm_level: strict ? "strict" : "normal",
-      expires_at: r.expires_at, checked, notified: false, preview_text: previewText,
+      expires_at: r.expires_at, checked, notified, preview_text: previewText,
       recipients: Array.isArray(recipients) ? recipients.map((x: Record<string, unknown>) => ({
         name: String(x.name || ""), id_tail: String(x.id_tail || ""), contact_id: typeof x.contact_id === "string" ? x.contact_id : null,
         status: String(x.status || ""), reason: typeof x.reason === "string" ? x.reason : null,
@@ -657,6 +667,26 @@ export function createTgSendHandler(deps: TgSendDeps) {
     const job = String(db.job_id || "");
     if (!UUID.test(job)) throw new Refusal(503, "UPSTREAM_UNAVAILABLE");
     return { ok: true, kind: "tg_send", action: "send", confirm_via: "app", ...(await startJob(job, shownOf(db.recipients))) };
+  }
+
+  // 확인 칸의 그림 작은 보기: 같은 로그인으로 읽히는(주인 읽기 정책) 열린 초안의 첨부 자리 번호만 받는다 — 파일 id는 요청에서 받지 않는다.
+  async function appFile(token: string, args: Record<string, unknown>) {
+    const at = args.index;
+    if (Object.keys(args).sort().join(",") !== "draft_id,index" || typeof args.draft_id !== "string" || !UUID.test(args.draft_id) ||
+        typeof at !== "number" || !Number.isInteger(at) || at < 0 || at >= TG_FILE_LIMITS.files) throw new Refusal(400, "BAD_INPUT");
+    const res = await request(`${env.supabaseUrl}/rest/v1/app_tg_sends?id=eq.${args.draft_id}&status=eq.draft&select=workspace_id,files&limit=1`, {
+      headers: { apikey: env.anonKey, Authorization: `Bearer ${token}` }, redirect: "error",
+    }).catch(() => null);
+    if (!res?.ok) throw new Refusal(503, "UPSTREAM_UNAVAILABLE");
+    const rows = await res.json().catch(() => null);
+    const row = Array.isArray(rows) ? rows[0] : null;
+    const file = Array.isArray(row?.files) ? row.files[at] : null;
+    if (!UUID.test(String(row?.workspace_id || "")) || typeof file?.id !== "string" || !PHOTO_IMAGE.test(String(file.mime || ""))) throw new Refusal(404, "FILE_NOT_FOUND");
+    try {
+      return await drivePhoto(file.id, file.mime, "small", row.workspace_id);
+    } catch (e) {
+      throw e instanceof PhotoError && e.status === 404 ? new Refusal(404, "FILE_NOT_FOUND") : new Refusal(503, "UPSTREAM_UNAVAILABLE");
+    }
   }
 
   async function sendJob(job: string, ws: string, text: string, sessionCt: unknown, items: Item[], shown: Shown[], attached: TgFile[]) {
@@ -962,6 +992,7 @@ export function createTgSendHandler(deps: TgSendDeps) {
       if (action === "mcp-prepare") return json({ ok: true, result: await mcpPrepare(token, a) });
       if (action === "mcp-confirm") return json({ ok: true, result: await mcpConfirm(token, a) });
       if (action === "app-confirm") return json(await appConfirm(token, a));
+      if (action === "app-file") return await appFile(token, a);
       if (action === "status") return json(await status(userId));
       if (action === "login-start") return json(await loginStart(userId, a));
       if (action === "login-code") return json(await loginCode(userId, a));
