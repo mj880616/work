@@ -19,7 +19,7 @@ const rects = page => page.evaluate(() => {
     day: r('[data-journal-day]'), dday: r('[data-journal-dday]'),
     // 폴드 두 단에서는 일정 칸(section)이 display:contents라 상자가 없다 → 그 안 머리·목록 묶음을 잰다.
     sched: sched.getBoundingClientRect().width ? r('[data-journal-schedule]') : r('.journal-schedule-body'),
-    tasks: r('[data-journal-tasks]'), done: r('[data-journal-done-day]'), fill: getComputedStyle(document.querySelector('#journalRoot [data-journal-fill]')).display === 'contents' ? r('.journal-photos') : r('[data-journal-fill]'), mats: r('[data-journal-materials]'),
+    sheet: r('[data-today-sheet]'), tasks: r('[data-journal-tasks]'), done: r('[data-journal-done-day]'), fill: getComputedStyle(document.querySelector('#journalRoot [data-journal-fill]')).display === 'contents' ? r('.journal-photos') : r('[data-journal-fill]'), mats: r('[data-journal-materials]'),
     right: r('.journal-day-right'), rightDisplay: getComputedStyle(document.querySelector('#journalRoot .journal-day-right')).display,
     dayDisplay: getComputedStyle(document.querySelector('#journalRoot [data-journal-day]')).display,
     quick: document.querySelectorAll('#homeView .home-quick').length, // QUICK-입력정리: 홈 입력 막대 없음
@@ -47,18 +47,18 @@ for (const [width, height] of FOLD) {
     // 다가오는 일: 카드 맨 위 두 단 폭 전체 한 줄(일정·오른쪽 칸보다 위).
     expect(m.dday.y).toBeGreaterThanOrEqual(m.day.y - 1);
     expect(m.dday.bottom).toBeLessThanOrEqual(m.sched.y + 1);
-    expect(m.dday.w).toBeGreaterThan(m.tasks.right - m.sched.x - 2);
-    // HOME-줄마다두칸(요청 #3949 재발): 칸을 읽는 순서대로 줄마다 두 칸씩 짝짓는다 — [일정 | 할 일], [오늘 한 일 | 오늘 사진], 그 아래 줄들. 줄 안 두 칸은 위끝이 같다.
-    expect(m.tasks.x).toBeGreaterThanOrEqual(m.sched.right - 1);
-    expect(Math.abs(m.tasks.y - m.sched.y)).toBeLessThanOrEqual(2);
-    expect(Math.abs(m.done.x - m.sched.x)).toBeLessThanOrEqual(1);
-    expect(m.done.y).toBeGreaterThanOrEqual(Math.max(m.sched.bottom, m.tasks.bottom) - 1);
-    expect(m.fill.x).toBeGreaterThanOrEqual(m.done.right - 1);
-    expect(Math.abs(m.fill.y - m.done.y)).toBeLessThanOrEqual(2);
+    expect(m.dday.w).toBeGreaterThan(m.sheet.right - m.sched.x - 2);
+    // HOME-줄마다두칸(요청 #3949 재발): 칸을 읽는 순서대로 줄마다 두 칸씩 짝짓는다 — [일정 | 오늘 한 장](HOME-오늘한장), [할 일 | 오늘 한 일], 그 아래 줄들. 줄 안 두 칸은 위끝이 같다.
+    expect(m.sheet.x).toBeGreaterThanOrEqual(m.sched.right - 1);
+    expect(Math.abs(m.sheet.y - m.sched.y)).toBeLessThanOrEqual(2);
+    expect(Math.abs(m.tasks.x - m.sched.x)).toBeLessThanOrEqual(1);
+    expect(m.tasks.y).toBeGreaterThanOrEqual(Math.max(m.sched.bottom, m.sheet.bottom) - 1);
+    expect(m.done.x).toBeGreaterThanOrEqual(m.tasks.right - 1);
+    expect(Math.abs(m.done.y - m.tasks.y)).toBeLessThanOrEqual(2);
     expect(m.mats.y).toBeGreaterThanOrEqual(m.done.bottom - 1);
     // 5:5(두 단 폭이 같다, 사이 여백·선은 각 단 안쪽 16px) · 두 단이 카드 안쪽 폭을 끝까지 쓴다(오른쪽 단 끝 = 카드 끝 − 안쪽 여백 12px − 테두리).
-    expect(Math.abs(m.sched.w - m.tasks.w)).toBeLessThanOrEqual(2);
-    expect(Math.abs(m.tasks.right - (m.day.right - 13))).toBeLessThanOrEqual(2);
+    expect(Math.abs(m.sched.w - m.sheet.w)).toBeLessThanOrEqual(2);
+    expect(Math.abs(m.sheet.right - (m.day.right - 13))).toBeLessThanOrEqual(2);
     // 한 덩어리로 같이 스크롤: 두 단 어느 쪽도 안쪽 스크롤 칸이 아니다.
     const scrolls = await page.evaluate(() => ['[data-journal-done-day]', '.journal-schedule-body', '[data-journal-tasks]'].map(sel => { const e = document.querySelector('#journalRoot ' + sel); const o = getComputedStyle(e).overflowY; return { sel, o, inner: e.scrollHeight > e.clientHeight + 1 && o !== 'visible' }; }));
     for (const s of scrolls) expect(s.inner, s.sel).toBe(false);
@@ -148,13 +148,16 @@ test('폴드 펼침 884: 날짜를 눌러(터치)·키보드로 고르면 고른
   await expect(page.locator('#journalRoot [data-journal-schedule] .journal-schedule-head')).toBeVisible();
   const m = await rects(page);
   expect(m.dayDisplay).toBe('grid');
-  expect(m.tasks.x).toBeGreaterThanOrEqual(m.sched.right - 1); expect(Math.abs(m.tasks.y - m.sched.y)).toBeLessThanOrEqual(2);
-  expect(m.done.y).toBeGreaterThanOrEqual(Math.max(m.sched.bottom, m.tasks.bottom) - 1);
+  // HOME-줄마다두칸: 첫 줄 [일정 | 오늘 한 장(이 날은 잊지 말기 입구 한 줄)], 그다음 줄 [할 일 | 오늘 한 일].
+  expect(m.sheet.x).toBeGreaterThanOrEqual(m.sched.right - 1); expect(Math.abs(m.sheet.y - m.sched.y)).toBeLessThanOrEqual(2);
+  expect(Math.abs(m.tasks.x - m.sched.x)).toBeLessThanOrEqual(1);
+  expect(m.tasks.y).toBeGreaterThanOrEqual(Math.max(m.sched.bottom, m.sheet.bottom) - 1);
+  expect(Math.abs(m.done.y - m.tasks.y)).toBeLessThanOrEqual(2);
   // 이번 주 단추로 돌아오면 다가오는 일 줄이 다시 두 단 폭 전체로.
   await page.locator('#journalRoot [data-journal-today]').click();
   await expect(page.locator('#journalRoot [data-journal-dday] .journal-dday-chip')).toHaveCount(1);
   const back = await rects(page);
-  expect(back.dday.w).toBeGreaterThan(back.tasks.right - back.sched.x - 2);
+  expect(back.dday.w).toBeGreaterThan(back.sheet.right - back.sched.x - 2);
   expect(errors).toEqual([]);
 });
 

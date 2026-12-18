@@ -23,6 +23,7 @@ const weekTitle=(page,long)=>{
 };
 import {dueBox,pickDueDate} from './helpers/task-due-pick.mjs';
 import {docInput,expectDocOpen,expectDocValue,setDocValue,saveDoc} from './helpers/cell-doc.mjs';
+import { openSheetRow, sheetRow } from './helpers/today-sheet.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 // JOURNAL-일지 2단계: [일정] [달력|할 일|일지|일기] → [일지]. The clock is 2026-10-06 10:00 KST (Tuesday); the week is
 // 10/5(월)~10/11(일). The mock keeps one app_notes store, honours PostgREST filters and the database's work-line rules
@@ -339,16 +340,18 @@ for(const width of [390,1280]){
   await expect(eventTexts(page)).toHaveText(['종일 여러 날 일정']);
   await expect(page.locator('#journalRoot [data-journal-report-empty][data-wait-empty]')).toHaveText('없음');
   await expect(group(page,'orgs')).toHaveCount(0);await expect(group(page,'activities')).toHaveCount(0);
-  // 목요일: 회의 결과(차수까지). 마감이 목요일 전(수)인 남은 할 일은 '기한 지난 것' 목록(늘 펼침, HOME-기한지남펼침)으로 간다.
+  // 목요일: 회의 결과(차수까지). HOME-오늘한장: 기한 지난 것('못 한 것')은 오늘을 볼 때만 '오늘 한 장'에 — 다른 날은 할 일 칸에도 접힌 줄에도 없다.
   await date(page,'2026-10-08').click();await expect(itemTexts(page,'activities')).toHaveText(['10:00 운영위원회 3차']);
-  const overdue=group(page,'todo').locator('[data-journal-overdue]');
-  await expect(overdue.locator('[data-journal-overdue-head]')).toHaveText('기한 지난 것 2');await expect(overdue.locator('summary')).toHaveCount(0);await expect(overdue.locator('li')).toHaveCount(2);
+  await expect(page.locator('#journalRoot [data-sheet-row]')).toHaveCount(0);await expect(group(page,'todo').locator('li[data-journal-task]')).toHaveCount(0);
   // 수요일 0시(한국 시간)의 조직 기록은 화요일이 아니라 수요일. 마감이 수요일인 할 일은 수요일 할 일.
   await date(page,'2026-10-07').click();await expect(itemTexts(page,'orgs')).toHaveText(['수요일 0시 기록']);
   await expectTodo(page,['남은 할 일']);
   await date(page,'2026-10-04').click();await expectNoOthers(page);
-  // app_notes 읽기는 모두 종류를 가린다(일지 한 줄은 kind=work, 업데이트는 basket). S49-12: 하루 카드는 노트(note)를 더 읽지 않는다.
-  expect(f.reads.filter(q=>!q.table&&q.kind==='eq.note')).toHaveLength(0);
+  // app_notes 읽기는 모두 종류를 가린다(일지 한 줄은 kind=work, 업데이트는 basket). S49-12: 하루 카드는 노트(note)를 더 읽지 않는다 —
+  // HOME-오늘한장 TODAY-1의 '기억할 것' 줄만 예외: 업무·가족 기억 노트를 하나씩(가장 최근 1개, 잊지 말기 화면과 같은 읽기) 홈에 들어올 때마다.
+  const remindRead=q=>q.limit==='1'&&(q['metadata->>work_list']==='eq.true'||q['metadata->>family_list']==='eq.true');
+  expect(f.reads.filter(q=>!q.table&&q.kind==='eq.note'&&!remindRead(q))).toHaveLength(0);
+  for(const key of ['metadata->>work_list','metadata->>family_list'])expect(f.reads.filter(q=>q.kind==='eq.note'&&q[key]==='eq.true').length).toBeGreaterThan(0);
   // HOME-하루채우기 ①: '오늘 사진' 한 줄은 그날 일기 사진을 읽는다(kind=diary, 그날 하루만). DAY-합치기: 오늘 한 일 줄은 그 주 하루 기록(kind=diary, 한 주).
   expect(f.reads.filter(q=>!q.table&&q.kind==='eq.diary').every(q=>/^eq\.\d{4}-\d{2}-\d{2}$/.test(q.journal_day||'')||/^gte\.\d{4}-\d{2}-\d{2}&lte\.\d{4}-\d{2}-\d{2}$/.test(q.journal_day||''))).toBe(true);
   expect(f.reads.filter(q=>!q.table&&!['eq.note','eq.diary'].includes(q.kind)).every(q=>/^eq\.basket$/.test(q.kind||''))).toBe(true);
@@ -704,9 +707,9 @@ for(const width of [1024,1279,1280,1920]){
   // HOME-업무일지홈: [그날 일정 | 할 일]은 좌우(같은 줄, 할 일이 오른쪽, 폭 절반쯤), 끝낸 할 일(한 일)은 그 아래 '오늘 한 일' 칸. 주간보고 재료 세 칸은 보고서 순서대로 위아래.
   if(width<1200){
    // FOLD-넓은화면 ④(S57-16): 폴드 펼침·작은 창(600~1199)은 5:5 두 단.
-   // HOME-줄마다두칸(요청 3949): 줄마다 두 칸 — [일정 | 할 일] 같은 줄, 그 아래 줄 왼쪽에 오늘 한 일.
-   expect(Math.round(j.todo.y)).toBe(Math.round(j.schedule.y));expect(j.todo.x).toBeGreaterThan(j.schedule.x+j.schedule.width-1);
-   expect(Math.round(j.done.x)).toBe(Math.round(j.schedule.x));expect(j.done.y).toBeGreaterThan(j.todo.y);expect(j.todo.width).toBeLessThan(j.root*0.6);
+   // HOME-줄마다두칸(요청 3949): 줄마다 두 칸 — HOME-오늘한장 뒤 첫 줄 [일정 | 오늘 한 장], 그 아래 줄 [할 일 | 오늘 한 일].
+   expect(Math.round(j.todo.x)).toBe(Math.round(j.schedule.x));expect(j.todo.y).toBeGreaterThan(j.schedule.y);
+   expect(j.done.y).toBeGreaterThanOrEqual(j.todo.y-1);expect(j.done.x).toBeGreaterThan(j.todo.x+j.todo.width-1);expect(j.todo.width).toBeLessThan(j.root*0.6);
   }else{
   expect(Math.round(j.todo.y)).toBe(Math.round(j.schedule.y));expect(j.todo.x).toBeGreaterThan(j.schedule.x+j.schedule.width-1);
   expect(j.todo.width).toBeLessThan(j.root*0.6);expect(j.done.y).toBeGreaterThan(j.todo.y);
@@ -2689,10 +2692,10 @@ for(const width of [390,1280])test(`[업무일지] 줄 ⋯ 내일로·기한 바
  await page.keyboard.press('Escape');await expect(dueBox(page)).toHaveCount(0);
  await expect(taskRowOf(page,'todo','t-open').locator('.journal-more-btn')).toBeFocused();
  expect(m.calls.update.length).toBe(2);
- // 기한 지난 것(10/5): 늘 펼친 목록의 줄에도 같은 ⋯.
+ // 기한 지난 것(10/5): '오늘 한 장' '못 한 것' 줄(HOME-오늘한장)을 펼치면 같은 할 일 줄·같은 ⋯.
  await date(page,'2026-10-06').click();
- const overdue=group(page,'todo').locator('[data-journal-overdue]');
- await expect(overdue.locator('[data-journal-overdue-head]')).toHaveText('기한 지난 것 1');await expect(overdue.locator('li').first()).toBeVisible();
+ const overdue=await openSheetRow(page,'missed');
+ await expect(overdue.locator('[data-sheet-count]')).toHaveText('1');await expect(overdue.locator('li').first()).toBeVisible();
  await expect(overdue.locator('.journal-item-open')).toHaveText(['기한 지난 일']);
  await expect(overdue.locator('[data-journal-task-due]')).toHaveText(['지남 10.5']);
  await overdue.locator('li').first().locator('.journal-check').click();

@@ -31,10 +31,11 @@ export async function readRemindNote(rt, kind = 'family') {
   return Array.isArray(rows) && rows[0]?.id ? rows[0] : null;
 }
 
-export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, kind = 'family'} = {}) {
+export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, kind = 'family', onState = null} = {}) {
   if (!host) return null;
   const spec = listSpec(kind), head = esc(spec.head), work = spec.kind === 'work';
-  let note = null, picks = [], total = 0, run = 0, status = '', loaded = false, adding = false;
+  // known: 서버에서 한 번 읽어 본 뒤(없음·실패 포함) 참. onState(HOME-오늘한장 홈 '기억할 것' 줄)는 그릴 때마다 {known, count, first}를 받는다.
+  let note = null, picks = [], total = 0, run = 0, status = '', loaded = false, adding = false, known = false;
   const ws = () => rt.context?.read?.()?.workspace?.id || '';
   // 다시 그리는 칸(main)과 처음 한 번만 만드는 입력 줄(업무 칸만).
   const doc = host.ownerDocument;
@@ -60,6 +61,7 @@ export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, 
   function paint() { return keepMenus([remindMenuFollower], {attrs: ['data-fam-more'], root: host}, paintNow); }
   // 잠금 대상 아님(명진 12/3 15:55 "가족 기억할 것 업무 기억할 것도 잠그지말고"): 이 카드는 노트 폴더·통화·텔레그램 잠금과 상관없이 늘 줄을 그린다(화면 가림이지 보안 경계가 아님). 노트 화면에서 그 노트를 열 때의 잠금은 그대로.
   function paintNow() {
+    onState?.({known, count: note ? picks.length : 0, first: note ? (picks[0]?.text || '') : ''});
     const lines = !!note && picks.length > 0;
     // 업무 칸은 처음부터 늘 머리 줄 + 입력칸(열 때 최종 모양 — 노트를 읽은 뒤 칸이 새로 끼어들어 아래 목록·열린 메뉴를 밀지 않게).
     // 줄은 읽은 뒤에 칸 안에 채운다. 가족 칸은 가족 노트가 있을 때만(줄이 없어도 노트가 있으면 머리 줄 + 입력칸).
@@ -82,13 +84,13 @@ export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, 
   }
   async function refresh() {
     const mine = ++run, owner = ws();
-    if (!owner) { note = null; picks = []; loaded = false; paint(); return; }
+    if (!owner) { note = null; picks = []; loaded = false; known = true; paint(); return; }
     let row = null, ok = true;
     try { row = await readRemindNote(rt, spec.kind); } catch { row = null; ok = false; }
     if (mine !== run || owner !== ws()) return;
     // 다시 읽기를 못 했으면 이미 읽은 노트를 그대로 둔다(입력칸이 사라지거나 줄이 지워지지 않게).
     if (!ok && loaded) return;
-    note = row; loaded = ok;
+    note = row; loaded = ok; known = true;
     const got = compute();
     paint();
     if (got.next) await save({...got.next});
@@ -143,7 +145,7 @@ export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, 
       onUndone: () => { status = ''; },
       onFail: message => { status = message; paint(); }});
   });
-  win.addEventListener('kptu:session-changed', () => { run++; note = null; picks = []; total = 0; status = ''; loaded = false; if (input) input.value = ''; paint(); });
+  win.addEventListener('kptu:session-changed', () => { run++; note = null; picks = []; total = 0; status = ''; loaded = false; known = false; if (input) input.value = ''; paint(); });
   // 노트 화면에서 줄을 옮기거나 노트를 고치면 다시 읽는다(family-remind-menu.js가 보냄).
   win.addEventListener(REMIND_CHANGED, () => { if (host.isConnected) void refresh(); });
   paint();

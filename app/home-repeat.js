@@ -227,7 +227,8 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
   function placeField() {
     const box = host.querySelector('[data-repeat-field][data-under]'), chip = box && host.querySelector(`[data-repeat-chip="${CSS.escape(box.dataset.repeatField)}"]`);
     if (!chip) return;
-    const wide = box.clientWidth, key = `${box.dataset.repeatField}|${box.dataset.fieldDay}|${wide}`;
+    // 폭은 내림한다: 반 폭 칸은 소수 폭(494.8)이라 반올림 값(495)으로 자리를 정하면 1px이 모자라 [저장]이 다음 줄로 떨어진다.
+    const wide = Math.floor(box.getBoundingClientRect().width), key = `${box.dataset.repeatField}|${box.dataset.fieldDay}|${wide}`;
     box.style.removeProperty('--hrp-at'); box.style.width = 'max-content';
     if (S.at?.key !== key) box.removeAttribute('data-tail-first');
     const at = box.getBoundingClientRect(), w = Math.ceil(at.width);
@@ -243,7 +244,8 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     box.toggleAttribute('data-tail-first', S.at.flip);
     box.style.setProperty('--hrp-at', `${Math.max(0, Math.min(S.at.left, wide - w))}px`);
   }
-  window.addEventListener('resize', () => { if (S.field) placeField(); });
+  // 창 크기뿐 아니라 이 칸의 폭만 바뀌어도(오늘 한 장 옆 칸이 생기거나 빠질 때) 다시 잰다.
+  new ResizeObserver(() => { if (S.field) placeField(); }).observe(host);
 
   async function toggle(id, day, {from = 'line'} = {}) {
     const t = S.tracks.find(x => x.id === id); if (!t) return;
