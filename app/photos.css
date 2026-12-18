@@ -22,7 +22,7 @@
 #appView [data-sf-tools="photos"] .photos-src-now-ic[data-src="phone"]{ color:var(--ds-project-yellow); }
 #appView [data-sf-tools="photos"] .photos-src-now-ic[data-src="phone"] .photos-src-ic path{ fill:currentColor; fill-opacity:.35; }
 #appView [data-sf-tools="photos"] .photos-src-now-ic:is([data-state="off"],[data-state="none"]) svg{ filter:grayscale(1); opacity:.45; }
-#appView [data-sf-tools="photos"] .photos-src-pick[data-problem]::before{ content:""; position:absolute; top:3px; right:3px; width:7px; height:7px; border-radius:50%; background:var(--kptu-danger); box-shadow:0 0 0 1.5px var(--kptu-surface); }
+#appView [data-sf-tools="photos"] .photos-head-ic[data-problem]::before{ content:""; position:absolute; top:3px; right:3px; width:7px; height:7px; border-radius:50%; background:var(--kptu-danger); box-shadow:0 0 0 1.5px var(--kptu-surface); }
 /* 폰·폴드(~760px) 앱 머리 줄 차례: 아이콘 · 이름 · [사진 ▾][전체 ▾] …… [순서][가져올 곳] · 찾기(돋보기) · ⋯.
    단추 자리와 상자는 자리만 내주고(display:contents) 단추가 머리 줄에 바로 선다 — 찾기를 가져올 곳과 ⋯ 사이에 세우려고. 줄은 넘어가지 않는다. */
 @media(max-width:760px){
@@ -34,6 +34,12 @@
   #appView > .mobile-shell-header > .screen-tools-slot > [data-sf-tools="photos"] > .photos-head-more{ order:3; }
   #appView > .mobile-shell-header:has(> .screen-tools-slot > [data-sf-tools="photos"]:not([hidden])) > .mobile-shell-find{ order:2; flex:none; }
   #appView > .mobile-shell-header:has(> .screen-tools-slot > [data-sf-tools="photos"]:not([hidden])) > [data-mobile-view-name]{ flex:0 1 auto; }
+}
+/* 접은 폴드·좁은 폰(~380px, photos.js TIGHT와 같은 값): [순서]·[가져올 곳]은 ⋯ 안(photos.js) — 이름과 고르기 상자 글자가 다 읽히게 남은 폭을 쓴다. */
+@media(max-width:380px){
+  #appView > .mobile-shell-header:has(> .screen-tools-slot > [data-sf-tools="photos"]:not([hidden])){ gap:var(--ds-seg-inset); }
+  #appView > .mobile-shell-header:has(> .screen-tools-slot > [data-sf-tools="photos"]:not([hidden])) > [data-mobile-view-name]{ flex:none; }
+  #appView > .mobile-shell-header > .screen-tools-slot > [data-sf-tools="photos"] > :is(.photos-view-select,.photos-filter){ padding:0 var(--ds-seg-pad-x); }
 }
 /* 폴드 펼침(600~760px): 찾기 칸이 늘 펼쳐져 있으니 남은 폭은 찾기 칸이 쓴다. */
 @media(min-width:600px) and (max-width:760px){

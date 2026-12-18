@@ -185,3 +185,58 @@ test('앨범 탭: [－][＋]로 큰 칸 → 작은 그림 목록 → 한 줄 목
   await expect.poll(() => f.server.value?.album_view).toBe('thumb');
   expect(f.errors).toEqual([]);
 });
+
+// 요청 4203번 검증(12/18): 접은 폴드 344에서 묶어 보기 단추까지 한 줄에 서며 화면 이름·고르기 상자가 한 글자만 남던 회귀.
+// [사진] 보기에서만 덜 쓰는 [순서]·[가져올 곳]이 ⋯ 안 줄이 되고, 이름·두 상자·[묶어 보기]는 다 보인다. 넓은 폰(412)은 위 시험의 단추 차례 그대로.
+const cut = page => page.evaluate(() => {
+  const name = document.querySelector('#appView > .mobile-shell-header > [data-mobile-view-name]');
+  const out = [];
+  if (name.scrollWidth > name.clientWidth) out.push('이름 ' + name.clientWidth + '/' + name.scrollWidth);
+  for (const el of document.querySelectorAll('[data-sf-tools="photos"] > select')) {
+    if (!el.getClientRects().length) continue;
+    const free = el.cloneNode(true); free.value = el.value; free.style.cssText = 'flex:none;position:absolute;visibility:hidden'; // 같은 글자에 필요한 제 폭
+    el.parentElement.append(free);
+    const want = free.getBoundingClientRect().width, has = el.getBoundingClientRect().width; free.remove();
+    if (has + .5 < want) out.push(el.getAttribute('aria-label') + ' ' + has + '/' + want);
+  }
+  return out;
+});
+for (const width of [344, 360]) test(`좁은 머리 줄: 이름·고르기 상자 글자가 다 읽히고 순서·가져올 곳은 ⋯ 안 ${width}`, async ({ page }) => {
+  const f = await fixture(page, width);
+  await openPhotos(page, width);
+  const head = page.locator('[data-sf-tools="photos"]'), view = head.locator('[data-photos-view]'), more = head.locator('[data-photos-head-more]');
+  await expect.poll(async () => (await barShape(page)).order.filter(x => x !== 'sp')).toEqual(['view', 'filter', 'burst', 'more']);
+  for (const tab of [...TABS, 'all']) {
+    await view.selectOption(tab);
+    const s = await barShape(page);
+    expect([tab, s.lines, s.inside, await cut(page)]).toEqual([tab, 1, true, []]);
+  }
+  // 가장 긴 거르기 이름, 달로 건너뛴 동안의 [최신으로]가 함께 있어도 잘리지 않는다.
+  await head.locator('[data-photos-newest]').evaluate(b => { b.hidden = false; });
+  expect(await cut(page)).toEqual([]);
+  await head.locator('[data-photos-newest]').evaluate(b => { b.hidden = true; });
+  const longest = await head.locator('[data-photos-filter]').evaluate(el => [...el.options].sort((a, b) => b.text.length - a.text.length)[0].value);
+  await head.locator('[data-photos-filter]').selectOption(longest);
+  expect(await cut(page)).toEqual([]);
+  await head.locator('[data-photos-filter]').selectOption('all');
+  // 출처 문제 점은 [가져올 곳]이 들어간 ⋯에 선다.
+  await expect(more).toHaveAttribute('data-problem', '');
+  // ⋯ › [순서] = 머리 줄 단추와 같은 메뉴, 고르면 서버에 저장.
+  await more.click();
+  await expect(page.locator('#photosHeadMenu [data-photos-tuck]')).toHaveText([/^순서: /, /^가져올 곳: 원드라이브·구글 드라이브$/]);
+  await page.locator('#photosHeadMenu [data-photos-tuck="sort"]').click();
+  await expect(page.locator('#photosSortMenu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#photosSortMenu')).toBeHidden();
+  // ⋯ › [가져올 곳] = 켜고 끄기.
+  await more.click();
+  await page.locator('#photosHeadMenu [data-photos-tuck="src"]').click();
+  await expect(page.locator('#photosSrcMenu')).toBeVisible();
+  await page.locator('#photosSrcMenu [data-photos-src="onedrive"]').click();
+  await expect.poll(() => f.server.value.photo_sources_phone?.onedrive ?? f.server.value.photo_sources_pc?.onedrive).toBe(false);
+  // 폴드를 펴면(412 이상) 두 단추가 머리 줄로 돌아온다.
+  await page.setViewportSize({ width: 412, height: 900 });
+  await expect.poll(async () => (await barShape(page)).order.filter(x => x !== 'sp')).toEqual(['view', 'filter', 'burst', 'sort', 'src', 'more']);
+  await expect(more).not.toHaveAttribute('data-problem', '');
+  expect(f.errors).toEqual([]);
+});
