@@ -31,7 +31,7 @@ export const driveLink = (id: string) => `https://drive.google.com/file/d/${id}/
 
 export type EventFile = { drive_file_id: string; file_name: string; mime_type: string };
 type Result = { status: number; body: Record<string, unknown> };
-type Db = { from: (table: string) => any };
+type Db = { from: (table: string) => any; rpc: (name: string, args: Record<string, unknown>) => any };
 type Deps = {
   // index.ts normEvent와 같은 첨부 정리(화이트리스트)를 받는다 — 같은 규칙을 두 곳에 두지 않는다.
   files: (raw: unknown) => EventFile[];
@@ -167,7 +167,8 @@ export function createEventFiles(admin: UploadAdmin, deps: Deps) {
   async function usedElsewhere(db: Db, workspaceId: string, fileId: string) {
     try {
       const reads = await Promise.all([
-        db.from("app_documents").select("id").eq("workspace_id", workspaceId).eq("file_id", fileId).limit(1),
+        // TRASH-자료실자료 ①: 휴지통 자료가 쓰는 파일도 '쓰는 중' — 공용 참조 확인 함수(주인만, 파일 id만)로 묻는다.
+        db.rpc("app_document_file_refs", { p_workspace_id: workspaceId, p_file_ids: [fileId] }),
         db.from("app_task_attachments").select("drive_file_id").eq("workspace_id", workspaceId).eq("drive_file_id", fileId).limit(1),
         db.from("app_notes").select("id").eq("workspace_id", workspaceId).contains("attachments", JSON.stringify([{ drive_file_id: fileId }])).limit(1),
       ]);

@@ -247,7 +247,7 @@ test('⋯가 있는 파일 줄 전수: ✎(renameButtonHtml)를 그리지 않고
   assert.match(read('../app/project-system-v3.js'), /menuItemsHtml\(fa,\{attrs:fileAttrs\(fa\),attr:'data-fa-menu',rename:renameMenuAttrs\(rn\),side:\[\[`data-ps3-edit-doc=/);
   assert.match(read('../app/meeting-columns.js'), /export function fileMoreHtml\(d,name=d\?\.file_name\|\|d\?\.title\|\|'파일',extra='',rename='',own=\{\}\)/);
   const notes = read('../app/basket-notes.js');
-  assert.match(notes, /\['data-note-file-rename', '이름 수정'\], \['data-note-file-detach', '빼기'\]/);
+  assert.match(notes, /\['data-note-file-rename', MENU_WORDS\.rename\], \['data-note-file-detach', '빼기'\]/);
   assert.match(notes, /b\.hasAttribute\('data-note-file-rename'\)[^\n]*\[data-fr-host\][^\n]*openRenameEditor\(host\)/);
   assert.match(notes, /end:link \+ more,/); // 노트 첨부 줄 끝: [Drive에서 열기]·⋯만
   // ⋯가 없는 줄(바구니 파일 카드·할 일 첨부 편집 줄)은 ✎를 그대로 둔다.
