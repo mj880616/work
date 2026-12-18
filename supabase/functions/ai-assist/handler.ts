@@ -137,10 +137,12 @@ import {
   parseLedgerCandidates, type KnownEvent,
 } from "./ledger-candidates.ts";
 import {
-  AUTO_KNOWN_DAYS, AUTO_KNOWN_RECORDS, AUTO_MAX_OUTPUT_TOKENS, AUTO_SOURCE_KINDS, autoMaterial, buildAutoBatch, type AutoSource, type KnownRecord,
+  AUTO_ENDED_COMMITMENTS, AUTO_ENDED_DAYS, AUTO_KNOWN_DAYS, AUTO_KNOWN_RECORDS, AUTO_MAX_OUTPUT_TOKENS, AUTO_OPEN_COMMITMENTS, AUTO_OUR_KNOWN_DAYS, AUTO_SOURCE_KINDS,
+  AUTO_TIMEOUT_MS, autoMaterial, buildAutoBatch, type AutoExtra, type AutoSource, type AutoTopic, type KnownRecord, type OurKnown,
   CALL_FROM_ISO, CALL_KNOWN_DAYS, stripPhones,
   LEDGER_AUTO_INSTRUCTIONS, LEDGER_AUTO_SCHEMA, packAuto, type PackedAuto, parseLedgerAuto, sendable, sourceKey, web2Location,
 } from "./ledger-auto.ts";
+import type { LedgerOrg } from "./ledger-match.ts";
 import {
   WEEKLY_FROM_ISO, WEEKLY_MAX_DOCS, compareWeekly, draftWeekOf, issuedBaseline, personalCategories, sectionNames, weeklyLines, weeklyMaterial, weeklyProfileOf, type WeeklyProfile,
 } from "./ledger-weekly.ts";
@@ -1084,11 +1086,12 @@ async function callOpenAi(
   deps: { doFetch: typeof fetch; sleep: (ms: number) => Promise<void>; log: Log },
   key: string,
   body: Record<string, unknown>,
+  timeoutMs = OPENAI_TIMEOUT_MS,
 ): Promise<OpenAiResult> {
   const limit = tokenCount(body.max_output_tokens);
   const sent = limit > 0 ? { ...body, max_output_tokens: limit + AI_REASONING_TOKEN_HEADROOM } : body;
   const result = await callSharedOpenAi(deps, key, sent, {
-    url: OPENAI_URL, timeoutMs: OPENAI_TIMEOUT_MS, retryDelayMs: RETRY_DELAY_MS, maxResponseBytes: OPENAI_RESPONSE_BYTES,
+    url: OPENAI_URL, timeoutMs, retryDelayMs: RETRY_DELAY_MS, maxResponseBytes: OPENAI_RESPONSE_BYTES,
   });
   if (result.ok && isIncomplete(result.raw)) {
     const format = (body.text as { format?: { name?: unknown } } | undefined)?.format?.name;
@@ -1892,7 +1895,9 @@ async function runLedgerCandidates(ctx: Ctx, deps: RadarDeps): Promise<Response>
 // ---- 쓰임 ledger_auto: 원장 자동 기록(LEDGER-자동기록 2단계, docs/design/ledger-auto-record.md 3·4절·10절 2번) ------------
 // 화면은 {kind:"ledger_auto"}만 보낸다(원문·ID 없음). 서버가 명진 로그인 토큰으로 "아직 안 본 기록"만 읽고, AI 한 번, 답을 검사해
 // DB 함수 app_auto_ledger_begin → app_auto_ledger_record(한 거래)로 원장에 더한다. 서버 관리자 키를 쓰지 않는다(owner RLS·INVOKER 함수).
-// 자동 기록이 하는 일은 더하기(새 기록·변화로 이어 붙이기·근거 추가)와 이미 뽑은 기록 '확인필요' 표시뿐이다. 기존 기록을 고치거나 폐기하지 않는다.
+// 자동 기록이 하는 일(요청 #4696, docs/design/ledger-commitment-auto.md): 새 기록·머리에 매달기·근거 추가·'확인필요' 표시, 그리고 글이 분명히 보여 줄 때
+// 기다리는 약속을 '대체됨 + 새 기록'으로 잇기(하루 10건, 사람이 고친 것 우선 — DB가 판정). 제목·요지 덮어쓰기와 폐기는 하지 않는다.
+// 우리 쪽 약속은 원장이 아니라 보낼 줄 표(app_ledger_task_outbox)에 적고, 앱(app/ledger-auto.js)이 구글 할 일로 보낸다.
 // 시작점: 처음 실행(자동 기록 실행 표의 가장 이른 시작) 30분 전부터 저장·고친 기록만 본다(켜기 전 기록은 보지 않음, 3.1).
 // 하루 16회(DB도 같은 숫자로 막음), 전체 하루 50회·월 한도는 다른 쓰임과 함께 센다. 새로 볼 원문이 없으면 실행도 AI도 만들지 않는다.
 
@@ -1959,6 +1964,12 @@ export const ORG_MOVED_KINDS = Object.freeze(["status_row", "weekly_line"] as co
 // 옛 사업 진행 기록에서 옮긴 사업 기록 줄의 출처 종류(migration 20261109130000_record_one_biz_move). 원장 자동 기록 재료에서 뺀다.
 export const BIZ_MOVED_KIND = "progress";
 // DAY-합치기: 옮기기 migration이 붙인 뒤 고친 적 없는 하루 기록(metadata.day_merge.at = updated_at).
+const writtenAt = (r: Record<string, unknown>) => (typeof r.created_at === "string" ? r.created_at : null);
+// 주소·파일로 가져온 글, 뉴스·바깥 글에 단 메모: 글쓴이가 사용자가 아니다. 이 글로는 우리 쪽 할 일을 만들지 않는다(원장 기록 기준은 그대로).
+function noteFromOutside(n: Record<string, unknown>): boolean {
+  const meta = n.metadata && typeof n.metadata === "object" && !Array.isArray(n.metadata) ? n.metadata as Record<string, unknown> : {};
+  return ["source", "news_item_id", "outside_post_id"].some((k) => meta[k] != null && meta[k] !== "");
+}
 export function mergedUntouched(n: Record<string, unknown>): boolean {
   const meta = n.metadata && typeof n.metadata === "object" ? n.metadata as Record<string, unknown> : null;
   const merge = meta?.day_merge && typeof meta.day_merge === "object" ? meta.day_merge as Record<string, unknown> : null;
@@ -1972,7 +1983,7 @@ async function loadAutoSources(ctx: Ctx, sinceIso: string, log: Log, nowMs: numb
   const full = (rows: unknown[], limit = AUTO_READ_LIMIT) => { if (rows.length >= limit) partial = true; };
 
   // NOTE-AI제외정리: 노트는 통째로 빼지 않고 비밀 모양 부분만 가린 복사본을 쓴다(note-secret.ts aiNoteRow).
-  const notes = (await readList(ctx, `app_notes?workspace_id=eq.${ws}&kind=in.(basket,note,diary)&archived_at=is.null&ai_export_allowed=is.true&updated_at=gte.${since}&select=id,workspace_id,kind,title,raw_text,occurred_at,updated_at,journal_day,archived_at,ai_export_allowed,metadata&order=updated_at.desc&limit=${AUTO_READ_LIMIT}`)).map(aiNoteRow);
+  const notes = (await readList(ctx, `app_notes?workspace_id=eq.${ws}&kind=in.(basket,note,diary)&archived_at=is.null&ai_export_allowed=is.true&updated_at=gte.${since}&select=id,workspace_id,kind,title,raw_text,occurred_at,created_at,updated_at,journal_day,archived_at,ai_export_allowed,metadata&order=updated_at.desc&limit=${AUTO_READ_LIMIT}`)).map(aiNoteRow);
   full(notes);
   for (const n of notes) {
     if (!isUuid(n.id) || String(n.workspace_id).toLowerCase() !== ctx.workspaceId) continue;
@@ -1984,11 +1995,11 @@ async function loadAutoSources(ctx: Ctx, sinceIso: string, log: Log, nowMs: numb
       : kstDay(n.kind === "basket" && Number.isFinite(timeOf(n.occurred_at)) ? timeOf(n.occurred_at) : at);
     // DAY-합치기: 하루 기록(kind=diary)은 '오늘 한 일' 재료(work)로 넘긴다. 옮기기 migration(20261213020000)이 옛 '오늘 한 일'을 붙인 뒤
     // 아무도 고치지 않은 하루 기록은 그 글을 옛 업무일지 행에서 이미 읽었으므로 AI에 다시 보내지 않고 처리 표에만 적는다.
-    const src: AutoSource = { kind: n.kind === "diary" ? "work" : n.kind as "basket" | "note", id: n.id.toLowerCase(), stamp: n.updated_at as string, day, at, text };
+    const src: AutoSource = { kind: n.kind === "diary" ? "work" : n.kind as "basket" | "note", id: n.id.toLowerCase(), stamp: n.updated_at as string, day, at, text, written: writtenAt(n), outside: noteFromOutside(n) };
     if (n.kind === "diary" && mergedUntouched(n)) stampOnly.push(src); else sources.push(src);
   }
 
-  const meetings = await readList(ctx, `app_meetings?workspace_id=eq.${ws}&updated_at=gte.${since}&select=id,workspace_id,title,series_name,meeting_at,transcript_text,activity_kind,updated_at&order=updated_at.desc&limit=50`);
+  const meetings = await readList(ctx, `app_meetings?workspace_id=eq.${ws}&updated_at=gte.${since}&select=id,workspace_id,title,series_name,meeting_at,transcript_text,activity_kind,created_at,updated_at&order=updated_at.desc&limit=50`);
   full(meetings, 50);
   for (const m of meetings) {
     if (!isUuid(m.id) || String(m.workspace_id).toLowerCase() !== ctx.workspaceId || typeof m.transcript_text !== "string") continue;
@@ -1996,7 +2007,7 @@ async function loadAutoSources(ctx: Ctx, sinceIso: string, log: Log, nowMs: numb
     if (!Number.isFinite(at)) continue;
     const label = typeof m.series_name === "string" && m.series_name.trim() ? m.series_name : typeof m.title === "string" ? m.title : "";
     sources.push({ kind: "meeting", id: m.id.toLowerCase(), stamp: m.updated_at as string, day: kstDay(Number.isFinite(when) ? when : at), at,
-      text: m.transcript_text, label, activity_kind: typeof m.activity_kind === "string" ? m.activity_kind : null });
+      text: m.transcript_text, label, activity_kind: typeof m.activity_kind === "string" ? m.activity_kind : null, written: writtenAt(m) });
   }
 
   const orgs = await readList(ctx, `app_suborganizations?workspace_id=eq.${ws}&select=id,workspace_id,name&order=id.asc&limit=500`);
@@ -2007,13 +2018,15 @@ async function loadAutoSources(ctx: Ctx, sinceIso: string, log: Log, nowMs: numb
     const ids = orgIds.slice(i, i + IN_CHUNK).join(",");
     // ORG-기록하나로 O-6(설계 docs/design/record-one.md 3-1 '원장 자동 기록 중복 막기'): 옛 표에서 옮긴 줄(source_kind status_row·weekly_line)은
     // 이미 원장에 같은 사실이 있거나 옛 사본이라 재료에서 뺀다(읽기 조건 + 아래 한 번 더). 직접 쓴 줄(null·user)·통화·소식·업데이트에서 온 줄은 그대로.
-    const rows = await readList(ctx, `app_suborganization_updates?organization_id=in.(${ids})&occurred_at=gte.${since}&or=(source_kind.is.null,source_kind.not.in.(${ORG_MOVED_KINDS.join(",")}))&select=id,organization_id,occurred_at,raw_text,source_kind&order=occurred_at.desc&limit=${AUTO_READ_LIMIT}`);
+    const rows = await readList(ctx, `app_suborganization_updates?organization_id=in.(${ids})&occurred_at=gte.${since}&or=(source_kind.is.null,source_kind.not.in.(${ORG_MOVED_KINDS.join(",")}))&select=id,organization_id,occurred_at,raw_text,source_kind,created_at&order=occurred_at.desc&limit=${AUTO_READ_LIMIT}`);
     full(rows);
     for (const u of rows) {
       const org = String(u.organization_id).toLowerCase(), at = timeOf(u.occurred_at);
       if (!isUuid(u.id) || !orgName.has(org) || typeof u.raw_text !== "string" || !Number.isFinite(at)) continue;
       if ((ORG_MOVED_KINDS as readonly unknown[]).includes(u.source_kind)) continue;
-      sources.push({ kind: "org_update", id: u.id.toLowerCase(), stamp: u.occurred_at as string, day: kstDay(at), at, text: u.raw_text, label: orgName.get(org), organization_id: org });
+      sources.push({ kind: "org_update", id: u.id.toLowerCase(), stamp: u.occurred_at as string, day: kstDay(at), at, text: u.raw_text, label: orgName.get(org), organization_id: org,
+        // 통화·텔레그램·소식에서 옮겨 온 줄(feed)과 AI가 골라 준 줄(memorable)로는 우리 쪽 할 일을 만들지 않는다.
+        written: writtenAt(u), outside: u.source_kind === "feed" || u.source_kind === "memorable" });
     }
   }
 
@@ -2029,7 +2042,7 @@ async function loadAutoSources(ctx: Ctx, sinceIso: string, log: Log, nowMs: numb
       const project = String(u.project_id).toLowerCase(), at = timeOf(u.created_at);
       if (!isUuid(u.id) || !projectName.has(project) || typeof u.summary !== "string" || !Number.isFinite(at)) continue;
       const day = typeof u.effective_on === "string" && DAY_RE.test(u.effective_on) ? u.effective_on : kstDay(at);
-      sources.push({ kind: "project_update", id: u.id.toLowerCase(), stamp: u.created_at as string, day, at, text: u.summary, label: projectName.get(project), project_id: project });
+      sources.push({ kind: "project_update", id: u.id.toLowerCase(), stamp: u.created_at as string, day, at, text: u.summary, label: projectName.get(project), project_id: project, written: writtenAt(u) });
     }
   }
 
@@ -2040,7 +2053,7 @@ async function loadAutoSources(ctx: Ctx, sinceIso: string, log: Log, nowMs: numb
   try {
     for (let i = 0; i < projectIds.length; i += IN_CHUNK) {
       const ids = projectIds.slice(i, i + IN_CHUNK).join(",");
-      const rows = await readList(ctx, `app_business_records?workspace_id=eq.${ws}&space_id=in.(${ids})&updated_at=gte.${since}&source_kind=neq.${BIZ_MOVED_KIND}&select=id,workspace_id,space_id,day,end_day,body,source_kind,updated_at&order=updated_at.desc&limit=${AUTO_READ_LIMIT}`);
+      const rows = await readList(ctx, `app_business_records?workspace_id=eq.${ws}&space_id=in.(${ids})&updated_at=gte.${since}&source_kind=neq.${BIZ_MOVED_KIND}&select=id,workspace_id,space_id,day,end_day,body,source_kind,created_at,updated_at&order=updated_at.desc&limit=${AUTO_READ_LIMIT}`);
       full(rows);
       for (const r of rows) {
         const project = String(r.space_id).toLowerCase(), at = timeOf(r.updated_at);
@@ -2049,7 +2062,7 @@ async function loadAutoSources(ctx: Ctx, sinceIso: string, log: Log, nowMs: numb
         const end = typeof r.end_day === "string" && DAY_RE.test(r.end_day) && r.end_day !== r.day ? ` (~${r.end_day})` : "";
         const text = maskSecret(r.body + end);
         if (!text.trim()) continue;
-        sources.push({ kind: "biz_record", id: r.id.toLowerCase(), stamp: r.updated_at as string, day: r.day, at, text, label: projectName.get(project), project_id: project });
+        sources.push({ kind: "biz_record", id: r.id.toLowerCase(), stamp: r.updated_at as string, day: r.day, at, text, label: projectName.get(project), project_id: project, written: writtenAt(r) });
       }
     }
   } catch {
@@ -2083,6 +2096,7 @@ async function loadAutoSources(ctx: Ctx, sinceIso: string, log: Log, nowMs: numb
           label: orgOk ? stripPhones(orgName.get(orgOk) ?? "") || undefined : undefined,
           when: Number.isFinite(when) ? new Date(when + 9 * 3600000).toISOString().slice(11, 16) : undefined,
           organization_id: orgOk,
+          written: writtenAt(c),
         });
       }
     }
@@ -2151,7 +2165,7 @@ async function loadWeeklySources(ctx: Ctx, sinceIso: string, log: Log): Promise<
     const extractedAt = timeOf(d.extracted_at);
     if (!isUuid(d.id) || String(d.workspace_id).toLowerCase() !== ctx.workspaceId || typeof d.document_date !== "string" || !DAY_RE.test(d.document_date) || !Number.isFinite(extractedAt)) continue;
     const day = d.document_date, id = d.id.toLowerCase();
-    const base: AutoSource = { kind: "weekly_personal", id, stamp: d.extracted_at as string, day, at: extractedAt, text: "" };
+    const base: AutoSource = { kind: "weekly_personal", id, stamp: d.extracted_at as string, day, at: extractedAt, text: "", written: writtenAt(d) };
     const lines = weeklyLines(typeof d.extracted_text === "string" ? d.extracted_text : "", profile);
     // 기준 1: 같은 주 앞 개인본(만든 시각이 더 이른 것 중 가장 늦은 것, 읽을 수 있는 줄이 있는 것).
     if (!weekDocsCache.has(day)) {
@@ -2267,15 +2281,21 @@ async function unseenSources(ctx: Ctx, sources: AutoSource[]): Promise<AutoSourc
 // 글 비교용: 대괄호·괄호 꼬리표를 빼고 글자·숫자만 남긴 소문자 모양(길이 제한 없음).
 const plainKey = (text: string) => String(text ?? "").replace(/\[[^\]]*\]|\([^)]*\)/g, "").toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, "");
 const quoteIn = (values: string[]) => values.map((v) => `"${v.replace(/["\\,()]/g, "")}"`).join(",");
-const RECORD_COLS = "id,ledger_id,title,kind,validity,sensitivity";
-const toKnown = (rows: Record<string, unknown>[]): (KnownRecord & { id: string })[] => rows
+const RECORD_COLS = "id,ledger_id,title,kind,validity,sensitivity,date_start,counterparty,commitment_status,follow_up_on,superseded_by";
+type KnownRow = KnownRecord & { id: string; superseded_by: string | null };
+const textOrNull = (v: unknown) => (typeof v === "string" && v !== "" ? v : null);
+const toKnown = (rows: Record<string, unknown>[]): KnownRow[] => rows
   .filter((r) => isUuid(r.id) && typeof r.ledger_id === "string" && typeof r.title === "string" && typeof r.kind === "string"
     && typeof r.validity === "string" && typeof r.sensitivity === "string")
   .map((r) => ({ id: String(r.id).toLowerCase(), ledger_id: r.ledger_id as string, title: r.title as string, kind: r.kind as string,
-    validity: r.validity as string, sensitivity: r.sensitivity as string }));
+    validity: r.validity as string, sensitivity: r.sensitivity as string, date_start: textOrNull(r.date_start), counterparty: textOrNull(r.counterparty),
+    commitment_status: textOrNull(r.commitment_status), follow_up_on: textOrNull(r.follow_up_on), follow_up_basis: textOrNull(r.follow_up_basis),
+    superseded_by: isUuid(r.superseded_by) ? r.superseded_by.toLowerCase() : null }));
 
-// 중복 2·3겹 재료: 원문마다 이미 뽑은 기록, 같은 담당조직·프로젝트(없으면 최근)의 현재유효 기록(사건·결정·약속, 90일, 80건).
-// S2 기록은 읽어도 AI 재료에는 넣지 않는다(sendable). 원장 조직 대응표도 함께(연결 줄용).
+const KNOWN_FILTER = "validity=in.(current,needs_check)&kind=in.(event,change,decision,evidence)&scope=eq.work";
+// 겹침을 막는 재료(설계 4.2·부록 A2.1): 원문마다 이미 뽑은 기록(폐기한 것도 — 다시 만들지 않게), 같은 담당조직·프로젝트(없으면 최근)의 살아 있는
+// 사건·변화·결정·근거(90일, 80건), 기다리는 약속 전부(날짜 제한 없음, 100건)와 최근 30일 안에 끝난 약속. '확인필요'와 S2도 넣는다.
+// 원장 조직·주제 목록, 최근 할 일로 보낸 우리 쪽 약속, 1단계 DB가 들어갔는지(v2)도 함께.
 async function readAutoContext(ctx: Ctx, packed: PackedAuto[], nowMs: number) {
   const ws = encodeURIComponent(ctx.workspaceId);
   const read = async (path: string) => {
@@ -2288,13 +2308,36 @@ async function readAutoContext(ctx: Ctx, packed: PackedAuto[], nowMs: number) {
       throw new Fail(503, "ledger_unavailable");
     }
   };
-  const orgs = await read(`app_ledger_organizations?workspace_id=eq.${ws}&status=eq.active&suborganization_id=not.is.null&select=id,ledger_id,suborganization_id&limit=1000`);
-  const orgBySuborg = new Map<string, string>(), orgUuidBySuborg = new Map<string, string>();
-  for (const o of orgs) {
-    if (typeof o.ledger_id !== "string" || !isUuid(o.suborganization_id) || !isUuid(o.id)) continue;
+  const orgRows = await read(`app_ledger_organizations?workspace_id=eq.${ws}&status=eq.active&select=id,ledger_id,name,aliases,suborganization_id&limit=1000`);
+  const orgBySuborg = new Map<string, string>(), orgUuidBySuborg = new Map<string, string>(), orgNameById = new Map<string, string>();
+  const orgs: LedgerOrg[] = [];
+  for (const o of orgRows) {
+    if (typeof o.ledger_id !== "string" || !isUuid(o.id)) continue;
+    if (typeof o.name === "string" && o.name.trim()) {
+      orgs.push({ ledger_id: o.ledger_id, name: o.name, aliases: Array.isArray(o.aliases) ? o.aliases.filter((a): a is string => typeof a === "string") : [] });
+      orgNameById.set(String(o.id).toLowerCase(), o.name);
+    }
+    if (!isUuid(o.suborganization_id)) continue;
     orgBySuborg.set(String(o.suborganization_id).toLowerCase(), o.ledger_id);
     orgUuidBySuborg.set(String(o.suborganization_id).toLowerCase(), String(o.id).toLowerCase());
   }
+  const topics: AutoTopic[] = (await read(`app_ledger_topics?workspace_id=eq.${ws}&status=eq.active&select=ledger_id,name,aliases,description&order=sort_order.asc&limit=40`))
+    .filter((t) => typeof t.ledger_id === "string" && typeof t.name === "string")
+    .map((t) => ({ ledger_id: t.ledger_id as string, name: t.name as string, aliases: Array.isArray(t.aliases) ? t.aliases.filter((a): a is string => typeof a === "string") : [], description: typeof t.description === "string" ? t.description : "" }));
+  // 1단계 DB(20261218110000·110100)가 아직 없으면 보낼 줄 표도 없다(404): 옛 함수가 받는 모양만 보낸다.
+  let v2 = true, our: OurKnown[] = [], evidence = false;
+  try {
+    const since = encodeURIComponent(new Date(nowMs - AUTO_OUR_KNOWN_DAYS * 86400000).toISOString());
+    const rows = await rest(ctx, `app_ledger_task_outbox?workspace_id=eq.${ws}&created_at=gte.${since}&select=title,counterparty,due_on,created_at&order=created_at.desc&limit=60`);
+    if (!Array.isArray(rows)) throw new Error("shape");
+    our = (rows as Record<string, unknown>[]).filter((r) => typeof r.title === "string").map((r) => ({ title: r.title as string, counterparty: textOrNull(r.counterparty), due_on: textOrNull(r.due_on) }));
+  } catch (e) {
+    if ((e as Error)?.message !== "rest_404") throw new Fail(503, "ledger_unavailable");
+    v2 = false;
+  }
+  // 근거 번호 머리말이 없는 작업공간에 근거를 보내면 DB가 실행 전체를 취소한다. 있을 때만 받는다.
+  if (v2) evidence = (await read(`app_ledger_id_counters?workspace_id=eq.${ws}&scope=eq.evidence&select=scope&limit=1`)).length > 0;
+  const cols = v2 ? `${RECORD_COLS},follow_up_basis` : RECORD_COLS;
 
   // 2겹: 원문 위치(web2:<종류>:<id>) → 출처 → 기록-출처 → 기록.
   const prior = new Map<string, KnownRecord[]>();
@@ -2342,16 +2385,31 @@ async function readAutoContext(ctx: Ctx, packed: PackedAuto[], nowMs: number) {
     for (const r of rows) if (isUuid(r.record_id) && srcByLoc.has(String(r.source_id).toLowerCase())) lines.push({ record: String(r.record_id).toLowerCase(), loc: srcByLoc.get(String(r.source_id).toLowerCase())! });
   }
   const priorIds = [...new Set(lines.map((l) => l.record))];
-  const byId = new Map<string, KnownRecord>();
-  for (let i = 0; i < priorIds.length; i += IN_CHUNK) {
-    for (const r of toKnown(await read(`app_ledger_records?workspace_id=eq.${ws}&id=in.(${priorIds.slice(i, i + IN_CHUNK).join(",")})&select=${RECORD_COLS}&limit=${IN_CHUNK}`))) byId.set(r.id, r);
+  const byId = new Map<string, KnownRow>();
+  // '대체됨'은 이어진 새 기록으로 바꿔 보인다(고친 약속의 원문을 다시 읽어도 새 약속과 견주게). 사슬은 다섯 번까지 따라간다.
+  for (let ids = priorIds, hop = 0; ids.length && hop <= 5; hop++) {
+    for (let i = 0; i < ids.length; i += IN_CHUNK) {
+      for (const r of toKnown(await read(`app_ledger_records?workspace_id=eq.${ws}&id=in.(${ids.slice(i, i + IN_CHUNK).join(",")})&select=${cols}&limit=${IN_CHUNK}`))) byId.set(r.id, r);
+    }
+    ids = [...new Set([...byId.values()].map((r) => r.superseded_by).filter((x): x is string => !!x && !byId.has(x)))];
   }
+  const headOf = (id: string): KnownRow | undefined => {
+    let r = byId.get(id);
+    for (let hop = 0; r?.superseded_by && hop < 6; hop++) r = byId.get(r.superseded_by);
+    return r?.validity === "superseded" ? undefined : r;
+  };
+  const own = new Map<string, Set<string>>();
   const keysByLoc = new Map<string, string[]>();
   for (const s of packed) keysByLoc.set(web2Location(s), [sourceKey(s)]);
   for (const [loc, keys] of twinKeys) keysByLoc.set(loc, [...(keysByLoc.get(loc) ?? []), ...keys]);
   for (const l of lines) {
-    const rec = byId.get(l.record);
+    const rec = headOf(l.record);
     if (!rec) continue;
+    // 근거 줄이 그 기록에 바로 붙어 있을 때만 '이미 근거'다(Claude 연결로 고친 옛 기록은 근거 줄이 새 기록으로 안 옮겨졌을 수 있다).
+    if (rec.id === l.record) {
+      const direct = l.loc.replace(/^web2:/, "");
+      own.set(direct, (own.get(direct) ?? new Set()).add(rec.ledger_id));
+    }
     for (const key of keysByLoc.get(l.loc) ?? []) {
       const list = prior.get(key) ?? [];
       if (!list.some((x) => x.ledger_id === rec.ledger_id)) list.push(rec);
@@ -2359,9 +2417,9 @@ async function readAutoContext(ctx: Ctx, packed: PackedAuto[], nowMs: number) {
     }
   }
 
-  // 3겹: 같은 담당조직·프로젝트에 걸린 최근 현재유효 기록, 모자라면 최근 기록으로 채움.
+  // 3겹: 같은 담당조직·프로젝트에 걸린 최근 기록, 모자라면 최근 기록으로 채움. 약속은 아래에서 따로 모두 읽는다.
   const since = encodeURIComponent(new Date(nowMs - AUTO_KNOWN_DAYS * 86400000).toISOString());
-  const recentFilter = `validity=eq.current&kind=in.(event,decision,commitment)&scope=eq.work&sensitivity=in.(S0,S1)&updated_at=gte.${since}`;
+  const recentFilter = `${KNOWN_FILTER}&updated_at=gte.${since}`;
   const orgUuids = [...new Set(packed.map((s) => s.organization_id ? orgUuidBySuborg.get(s.organization_id) : undefined).filter(Boolean) as string[])];
   const projectIds = [...new Set(packed.map((s) => s.kind === "project_update" || s.kind === "biz_record" ? s.project_id : null).filter(isUuid))];
   const linked = new Set<string>();
@@ -2371,24 +2429,63 @@ async function readAutoContext(ctx: Ctx, packed: PackedAuto[], nowMs: number) {
       for (const r of rows) if (isUuid(r.record_id)) linked.add(String(r.record_id).toLowerCase());
     }
   }
-  const related: KnownRecord[] = [];
-  const add = (list: KnownRecord[]) => { for (const r of list) if (related.length < AUTO_KNOWN_RECORDS && !related.some((x) => x.ledger_id === r.ledger_id)) related.push(r); };
+  const related: KnownRow[] = [];
+  const add = (list: KnownRow[]) => { for (const r of list) if (related.length < AUTO_KNOWN_RECORDS && !related.some((x) => x.ledger_id === r.ledger_id)) related.push(r); };
   const linkedIds = [...linked];
   for (let i = 0; i < linkedIds.length && related.length < AUTO_KNOWN_RECORDS; i += IN_CHUNK) {
-    add(toKnown(await read(`app_ledger_records?workspace_id=eq.${ws}&id=in.(${linkedIds.slice(i, i + IN_CHUNK).join(",")})&${recentFilter}&select=${RECORD_COLS}&order=updated_at.desc&limit=${IN_CHUNK}`)));
+    add(toKnown(await read(`app_ledger_records?workspace_id=eq.${ws}&id=in.(${linkedIds.slice(i, i + IN_CHUNK).join(",")})&${recentFilter}&select=${cols}&order=updated_at.desc&limit=${IN_CHUNK}`)));
   }
   // 통화(조직이 없거나 틀릴 수 있음): 같은 묶음 통화 날짜 앞뒤 7일에 기준일이 있는 현재유효 기록(S0·S1)도 같은 상한 안에서 보낸다(설계 2.3-1). 조직이 맞는 기록이 먼저.
   // 주간보고 개인본도 조직 연결이 없어 보고 주 앞뒤 7일 기록을 함께 보낸다(같은 일을 same_as로 잇게).
   const callDays = packed.filter((s) => s.kind === "call" || s.kind === "calendar_ref" || s.kind === "weekly_personal").map((s) => s.day).sort();
   if (callDays.length && related.length < AUTO_KNOWN_RECORDS) {
     const shift = (day: string, d: number) => new Date(Date.parse(day + "T00:00:00Z") + d * 86400000).toISOString().slice(0, 10);
-    add(toKnown(await read(`app_ledger_records?workspace_id=eq.${ws}&validity=eq.current&kind=in.(event,decision,commitment)&scope=eq.work&sensitivity=in.(S0,S1)&date_start=gte.${shift(callDays[0], -CALL_KNOWN_DAYS)}&date_start=lte.${shift(callDays[callDays.length - 1], CALL_KNOWN_DAYS)}&select=${RECORD_COLS}&order=updated_at.desc&limit=${AUTO_KNOWN_RECORDS}`)));
+    add(toKnown(await read(`app_ledger_records?workspace_id=eq.${ws}&${KNOWN_FILTER}&date_start=gte.${shift(callDays[0], -CALL_KNOWN_DAYS)}&date_start=lte.${shift(callDays[callDays.length - 1], CALL_KNOWN_DAYS)}&select=${cols}&order=updated_at.desc&limit=${AUTO_KNOWN_RECORDS}`)));
   }
   if (related.length < AUTO_KNOWN_RECORDS) {
-    add(toKnown(await read(`app_ledger_records?workspace_id=eq.${ws}&${recentFilter}&select=${RECORD_COLS}&order=updated_at.desc&limit=${AUTO_KNOWN_RECORDS}`)));
+    add(toKnown(await read(`app_ledger_records?workspace_id=eq.${ws}&${recentFilter}&select=${cols}&order=updated_at.desc&limit=${AUTO_KNOWN_RECORDS}`)));
   }
-  return { prior, related: related.filter(sendable), orgBySuborg };
+  // 기다리는 약속 전부(확인일이 빠른 순). 100건이 넘으면 이번 글과 담당조직·사업이 같은 약속부터 채우고 잘린 수를 남긴다.
+  const waiting = toKnown(await read(`app_ledger_records?workspace_id=eq.${ws}&kind=eq.commitment&commitment_status=eq.waiting&validity=in.(current,needs_check)&select=${cols}&order=follow_up_on.asc.nullslast,id.asc&limit=1000`));
+  const near = waiting.length > AUTO_OPEN_COMMITMENTS ? [...waiting.filter((r) => linked.has(r.id)), ...waiting.filter((r) => !linked.has(r.id))] : waiting;
+  const ended = toKnown(await read(`app_ledger_records?workspace_id=eq.${ws}&kind=eq.commitment&commitment_status=in.(fulfilled,cancelled,broken)&validity=in.(current,needs_check,fulfilled)&updated_at=gte.${encodeURIComponent(new Date(nowMs - AUTO_ENDED_DAYS * 86400000).toISOString())}&select=${cols}&order=updated_at.desc&limit=${AUTO_ENDED_COMMITMENTS}`));
+  const commitments = [...near.slice(0, AUTO_OPEN_COMMITMENTS), ...ended];
+  // 사건·결정·근거에는 조직 이름을 함께 보낸다(같은 날 같은 조직의 같은 일인지 보게).
+  const named = new Map([...related, ...[...prior.values()].flat() as KnownRow[]].map((r) => [r.id, r]));
+  const namedIds = [...named.keys()];
+  for (let i = 0; i < namedIds.length; i += IN_CHUNK) {
+    for (const l of await read(`app_ledger_links?workspace_id=eq.${ws}&record_id=in.(${namedIds.slice(i, i + IN_CHUNK).join(",")})&target_organization_id=not.is.null&select=record_id,target_organization_id&limit=500`)) {
+      const rec = named.get(String(l.record_id).toLowerCase()), name = orgNameById.get(String(l.target_organization_id).toLowerCase());
+      if (rec && name && !rec.orgs?.includes(name)) rec.orgs = [...(rec.orgs ?? []), name];
+    }
+  }
+  const extra: AutoExtra = { commitments, topics, orgs, own, our, evidence };
+  return { prior, related: related.filter(sendable) as KnownRecord[], orgBySuborg, extra, v2, cut: Math.max(0, near.length - AUTO_OPEN_COMMITMENTS) };
 }
+
+// 사용자가 직접 넣거나 고친 기록은 자동으로 '확인필요'로 바꾸지 않는다(고치기는 DB가 같은 기준으로 막는다). 확인하지 못하면 바꾸지 않는 쪽으로 둔다.
+async function untouchedOnly(ctx: Ctx, ledgerIds: string[], log: Log): Promise<string[]> {
+  if (!ledgerIds.length) return [];
+  const ws = encodeURIComponent(ctx.workspaceId);
+  try {
+    const rows = await rest(ctx, `app_ledger_records?workspace_id=eq.${ws}&ledger_id=in.(${ledgerIds.join(",")})&select=id,ledger_id&limit=${ledgerIds.length}`) as Record<string, unknown>[];
+    const name = new Map(rows.filter((r) => isUuid(r.id)).map((r) => [String(r.id).toLowerCase(), String(r.ledger_id)]));
+    const ids = [...name.keys()];
+    if (!ids.length) return [];
+    // 이 기록이 대체한 바로 앞 기록을 사용자가 고쳤어도 손댄 것으로 본다.
+    const before = await rest(ctx, `app_ledger_records?workspace_id=eq.${ws}&superseded_by=in.(${ids.join(",")})&select=id,superseded_by&limit=200`) as Record<string, unknown>[];
+    for (const r of before) if (isUuid(r.id) && isUuid(r.superseded_by) && name.has(r.superseded_by.toLowerCase())) name.set(r.id.toLowerCase(), name.get(r.superseded_by.toLowerCase())!);
+    const all = [...name.keys()].join(",");
+    const changes = await rest(ctx, `app_ledger_record_changes?workspace_id=eq.${ws}&record_id=in.(${all})&or=(route.eq.correction,action.eq.restored)&select=record_id&limit=1000`) as Record<string, unknown>[];
+    const writes = await rest(ctx, `app_mcp_write_log?workspace_id=eq.${ws}&kind=eq.ledger&target_id=in.(${all})&action=neq.read&undone_at=is.null&select=target_id&limit=1000`) as Record<string, unknown>[];
+    const touched = new Set([...changes.map((r) => r.record_id), ...writes.map((r) => r.target_id)].map((id) => name.get(String(id).toLowerCase())));
+    return ledgerIds.filter((id) => [...name.values()].includes(id) && !touched.has(id));
+  } catch {
+    log("ledger_auto_touched_unknown");
+    return [];
+  }
+}
+
 
 // 실행을 실패로 닫는다(이미 끝났으면 바뀌지 않음). 못 닫아도 DB가 2분 뒤 정리한다.
 async function failAutoRun(ctx: Ctx, runId: string, code: string, used: { input: number; output: number }, nowMs: number, log: Log) {
@@ -2450,7 +2547,7 @@ async function runLedgerAuto(ctx: Ctx, deps: RadarDeps): Promise<Response> {
     } catch {
       throw new Fail(503, "usage_unavailable");
     }
-    const material = autoMaterial(packed, context.prior, context.related, today);
+    const material = autoMaterial(packed, context.prior, context.related, today, context.extra);
     const result = await callOpenAi({ doFetch: deps.doFetch, sleep: deps.sleep, log: deps.log }, config.key, {
       model: config.model,
       store: false,
@@ -2460,7 +2557,7 @@ async function runLedgerAuto(ctx: Ctx, deps: RadarDeps): Promise<Response> {
         { role: "user", content: material },
       ],
       text: { format: { type: "json_schema", name: "ledger_auto", strict: true, schema: LEDGER_AUTO_SCHEMA } },
-    });
+    }, AUTO_TIMEOUT_MS);
     used = result.ok ? result.usage : result.charged ? { input: chars(material) * 2, output: AUTO_MAX_OUTPUT_TOKENS } : { input: 0, output: 0 };
     if (used.input || used.output) {
       try {
@@ -2474,12 +2571,13 @@ async function runLedgerAuto(ctx: Ctx, deps: RadarDeps): Promise<Response> {
       const status = result.code === "ai_timeout" ? 504 : result.code === "ai_not_configured" ? 503 : result.code === "ai_busy" ? 503 : 502;
       throw new Fail(status, result.code);
     }
-    const parsed = parseLedgerAuto(outputText(result.raw, 128 * 1024), packed, context.prior, context.related, today);
+    const parsed = parseLedgerAuto(outputText(result.raw, 128 * 1024), packed, context.prior, context.related, today, context.extra);
     if (!parsed) {
       deps.log("ai_invalid_response");
       throw new Fail(502, "ai_invalid_response");
     }
-    const batch = buildAutoBatch(parsed, packed, context.orgBySuborg, used, stampOnly);
+    if (context.v2) parsed.outdated = await untouchedOnly(ctx, parsed.outdated, deps.log);
+    const batch = buildAutoBatch(parsed, packed, context.orgBySuborg, used, stampOnly, { v2: context.v2, counts: context.cut ? { commitments_cut: context.cut } : {} });
     let out: unknown;
     try {
       out = await ledgerRpc(ctx, "app_auto_ledger_record", { p_run_id: runId, p_batch: batch });
@@ -2493,9 +2591,9 @@ async function runLedgerAuto(ctx: Ctx, deps: RadarDeps): Promise<Response> {
       deps.log("ledger_auto_rejected", { reason });
       return json({ ok: false, error: "ledger_record_failed", message: MESSAGES.ledger_record_failed, reason }, 503);
     }
-    const counts = Object.fromEntries(["sources_seen", "records_new", "changes_linked", "sources_added", "needs_check", "skipped", "excluded"]
-      .map((k) => [k, tokenCount(o[k])]));
-    deps.log("ledger_auto_done", { ...counts, items: parsed.items.length, outdated: parsed.outdated.length, dropped: parsed.dropped, reference: parsed.reference, calendar_new: parsed.calendar_new, partial });
+    const counts = Object.fromEntries([...["sources_seen", "records_new", "changes_linked", "sources_added", "needs_check", "skipped", "excluded"],
+      ...(context.v2 ? ["replaced", "held", "attached", "tasks", "tasks_dropped"] : [])].map((k) => [k, tokenCount(o[k])]));
+    deps.log("ledger_auto_done", { ...parsed.counts, ...counts, items: parsed.items.length, outdated: parsed.outdated.length, dropped: parsed.dropped, reference: parsed.reference, calendar_new: parsed.calendar_new, partial });
     return json({ ok: true, kind: "ledger_auto", run_id: runId, ...counts, partial });
   } catch (e) {
     await failAutoRun(ctx, runId, e instanceof Fail ? `LEDGER_AUTO_${e.code.toUpperCase()}`.slice(0, 80) : "LEDGER_AUTO_ERROR", used, deps.now(), deps.log);

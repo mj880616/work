@@ -24,7 +24,8 @@ export function linkLineText(sources) {
   if (!sources.length) return '';
   return sources.length > 1 ? `${LINK_TEXT[sources[0]]} 외 ${sources.length - 1}` : LINK_TEXT[sources[0]];
 }
-function makeLine(key, label, action) {
+// 손봐야 하는 일 한 줄의 모양(다른 손님 tg-confirm-notice.js도 쓴다).
+export function makeLine(key, label, action) {
   const el = document.createElement('aside');
   el.className = 'kptu-notice-line'; el.dataset.tone = 'warn'; el.dataset.notice = key; el.setAttribute('aria-label', label);
   el.innerHTML = `${WARN_ICON}<span role="status"></span><button type="button" class="kptu-notice-line-action" data-notice-act>${action}</button><button type="button" class="kptu-notice-line-close" data-notice-close aria-label="닫기">✕</button>`;

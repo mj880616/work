@@ -246,7 +246,7 @@
 #appView #projectsView .ps3-prow-kids .ps3-kid-row[data-ps3-depth="2"]{ padding-left:60px; }
 #appView #projectsView .ps3-prow-kids .ps3-kid-row[data-ps3-depth="2"]::before,#appView #projectsView .ps3-prow-kids .ps3-kid-row[data-ps3-depth="2"]::after{ left:40px; }
 #appView #projectsView .ps3-plist .ps3-kid-row[data-ps3-depth="2"] .kptu-list-name{ font-size:var(--ds-text-meta); }
-#appView #projectsView .ps3-dday{ display:inline-flex; align-items:center; min-height:22px; padding:0 8px; border-radius:var(--kptu-radius-pill,999px); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-medium); line-height:1; color:var(--ds-kind-other-ink); background:var(--ds-kind-other-soft); }
+#appView #projectsView .ps3-dday{ display:inline-flex; align-items:center; min-height:22px; padding:0 8px; border-radius:var(--kptu-radius-tag); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-medium); line-height:1; color:var(--ds-kind-other-ink); background:var(--ds-kind-other-soft); }
 #appView #projectsView .ps3-dday.ps3-dday-soon{ color:var(--kptu-danger); background:var(--kptu-danger-soft); }
 #appView #projectsView .ps3-dday.ps3-dday-none{ font-weight:var(--ds-weight-regular); color:var(--kptu-faint); background:transparent; }
 
@@ -690,7 +690,7 @@
 #appView #basketView .basket-note-meta .note-meta-day-field .date-field::after{ left:.3em; right:1.2em; color:var(--kptu-primary-ink,var(--kptu-primary)); }
 #appView #basketView .basket-note-meta .note-meta-made{ font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #appView #basketView .basket-note-state{ display:contents; }
-#appView #basketView .basket-chip{ display:inline-flex; align-items:center; gap:6px; min-height:24px; padding:0 8px; border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--kptu-radius-pill,999px); color:var(--kptu-ink); background:var(--kptu-surface); }
+#appView #basketView .basket-chip{ display:inline-flex; align-items:center; gap:6px; min-height:24px; padding:0 8px; border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--kptu-radius-tag); color:var(--kptu-ink); background:var(--kptu-surface); }
 #appView #basketView .basket-chip-dot{ background:var(--ds-kind-other-ink); } /* 크기·모양은 공용 .ui-color-dot */
 #appView #basketView .basket-chip[data-chip-kind="project"] .basket-chip-dot{ background:var(--ds-kind-note-ink); }
 #appView #basketView .basket-chip[data-chip-kind="organization"] .basket-chip-dot{ background:var(--ds-kind-journal-ink); }
@@ -873,7 +873,7 @@
 .modal .file-line:has(.file-line-more):not(:has(.file-line-x)) .file-line-open{right:var(--kptu-touch-target,44px)}
 
 /* UI-바구니첨부메모 ⑪: 자료 줄마다 작은 분류 꼬리표(교섭·투쟁·교육·선전·정책·회의·기타). 확장자 표시와 같은 회색 바탕. */
-.doc-category-tag{ display:inline-flex; align-items:center; box-sizing:border-box; height:20px; padding:0 6px; border-radius:var(--kptu-radius-pill,999px); font-size:var(--ds-text-meta,12px); font-weight:var(--ds-weight-medium,500); line-height:1; vertical-align:1px; color:var(--ds-kind-other-ink); background:var(--ds-kind-other-soft); }
+.doc-category-tag{ display:inline-flex; align-items:center; box-sizing:border-box; height:20px; padding:0 6px; border-radius:var(--kptu-radius-tag); font-size:var(--ds-text-meta,12px); font-weight:var(--ds-weight-medium,500); line-height:1; vertical-align:1px; color:var(--ds-kind-other-ink); background:var(--ds-kind-other-soft); }
 
 /* UI-일기손질 ⑥: 노트 읽기의 첨부도 공용 파일 한 줄(meeting-compact.js fileLine) — 종류 색 · 이름 / 크기 · 줄 끝 작은 [Drive에서 열기]. */
 #appView #basketView .note-files:empty{ display:none; }
@@ -1187,7 +1187,7 @@ body:has(.basket-photo-view) > :is(.kptu-ask,.kptu-notice,.kptu-undo-notice,.toa
 #appView :is(#basketView,#homeView) .update-request-tags{ display:inline-flex; flex-wrap:wrap; gap:4px; vertical-align:baseline; }
 #appView #basketView .basket-row .update-request-tags{ display:flex; margin-top:2px; }
 #appView #homeView .update-request-tags{ margin-right:6px; }
-#appView :is(#basketView,#homeView) .update-request-tag{ display:inline-flex; align-items:center; padding:1px 6px; font-size:12px; line-height:1.4; font-weight:var(--ds-weight-medium); border:var(--ds-line-width) solid transparent; border-radius:var(--ds-mark-radius); white-space:nowrap; }
+#appView :is(#basketView,#homeView) .update-request-tag{ display:inline-flex; align-items:center; padding:1px 6px; font-size:12px; line-height:1.4; font-weight:var(--ds-weight-medium); border:var(--ds-line-width) solid transparent; border-radius:var(--kptu-radius-tag); white-space:nowrap; }
 
 /* ───────── UI-선택표시톤다운(2026-10-28 명진 결정, 2026-10-22 UI-테마선택색을 바꿈) ─────────
    선택 표시 규칙(docs/design-decisions.md '선택 표시 규칙'): 고른 쪽 = 연한 바탕(--ds-select-bg) + 얇은 선(--ds-select-line) + 보통 글자(--ds-select-ink).
@@ -1234,12 +1234,15 @@ html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):not(.active,[
 
 /* ② 폰 하단 탭 */
 @media(max-width:760px){
-  html #appView > .mobile-tabs button svg{ box-sizing:content-box; width:22px; height:22px; padding:3px var(--ds-tab-icon-pad-x); border-radius:var(--ds-mark-radius); background:transparent; }
+  html #appView > .mobile-tabs button svg{ box-sizing:content-box; width:22px; height:22px; padding:3px var(--ds-tab-icon-pad-x); }
   /* MENU-폰막대(요청 4123번): 하단바 칸이 많아(숨긴 메뉴 뺀 모든 메뉴 + [메뉴]) 칸 이름은 한 줄·작은 글자로. 칸이 화면 밖으로 밀리지 않게 최소 폭은 두지 않는다(칸 = 화면 폭 ÷ 칸 수). */
   html #appView > .mobile-tabs button{ min-width:0; }
   html #appView > .mobile-tabs button > span{ max-width:100%; overflow:hidden; text-overflow:clip; white-space:nowrap; font-size:var(--ds-tab-text); }
   html #appView > .mobile-tabs button[aria-current="page"]{ color:var(--kptu-primary-text); font-weight:var(--ds-weight-medium); }
-  html #appView > .mobile-tabs button[aria-current="page"] svg{ color:var(--kptu-primary-text); background:var(--ds-select-bg); stroke-width:1.9; }
+  html #appView > .mobile-tabs button[aria-current="page"]{ position:relative; }
+  /* PILL-D(요청 #4390): 고른 탭은 아이콘 뒤 둥근 바탕 대신 위쪽 짧은 줄(글자 굵기는 하단바 기준 500 그대로, S67-64 시험이 지킴) */
+  html #appView > .mobile-tabs button[aria-current="page"]::before{ content:""; position:absolute; top:0; left:50%; width:var(--ds-tab-mark-w); height:var(--ds-chip-mark-h); transform:translateX(-50%); background:var(--ds-select-line); }
+  html #appView > .mobile-tabs button[aria-current="page"] svg{ color:var(--kptu-primary-text); stroke-width:1.9; }
 }
 
 /* UI-엔터저장: enter-save.js가 창·옆 수정 칸의 칸에 초점이 있을 때 저장 버튼에 붙이는 작은 안내(↵ · Ctrl+↵ · ⌘↵).
@@ -2104,7 +2107,7 @@ button.icon-btn.ds-cam:has(.ds-cam-count){ display:inline-flex; align-items:cent
    AI가 고른 맞는 버튼만 중간 굵기·밑줄, 내용 아래 흐린 이유 한 줄. */
 .nbx .row-act.nbx-hint{ color:var(--kptu-ink); font-weight:var(--ds-weight-medium); text-decoration:underline; text-underline-offset:2px; }
 .nbx-why{ margin:1px 0 0; color:var(--kptu-info); font-size:var(--ds-text-meta); line-height:1.4; overflow-wrap:anywhere; }
-.nbx-badge{ display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; min-width:1.5em; height:1.5em; padding:0 .4em; border-radius:999px; background:var(--kptu-danger); color:var(--kptu-on-primary); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-medium); font-variant-numeric:tabular-nums; line-height:1; }
+.nbx-badge{ display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; min-width:1.5em; height:1.5em; padding:0 .4em; border-radius:var(--kptu-radius-tag); background:var(--kptu-danger); color:var(--kptu-on-primary); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-medium); font-variant-numeric:tabular-nums; line-height:1; }
 .nbx-below{ position:relative; z-index:1; display:flex; flex-wrap:wrap; gap:4px 10px; margin-top:6px; padding-bottom:var(--ds-row-pad-y); }
 /* FORGET-줄단추정리(2026-11-29 사용자 결정 20:27 — 옛 UI-잊지말기줄단추의 폭별 접기·PC 마우스 올린 줄만 보이기를 대체): 모든 폭 같은 규칙(notice-box.mjs rowHtml).
    줄에 늘 [이미 함][참고함][무시] ⋯ (③ 글자 버튼 + ⑥ 아이콘, 누르는 범위 44px 그대로). 메뉴 항목이 [보낼 곳…] 하나뿐인 줄은 ⋯ 대신 [보낼 곳](③, 2026-12-18 사용자 결정).

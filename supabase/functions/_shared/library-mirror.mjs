@@ -189,20 +189,27 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
  * 잠금이 없으면(부르는 쪽이 안 넣으면) 그대로 돈다. 못 잡으면 tries번 기다렸다 다시 잡고, 그래도 못 잡으면 busy.
  */
 export async function mirrorLibrary(args) {
-  const { libraryId, db, sleep = pause, lockTries = LOCK_TRIES, lockWaitMs = LOCK_WAIT_MS } = args;
+  const { libraryId, db, sleep, lockTries, lockWaitMs } = args;
   const lock = typeof db?.lock === 'function' && typeof libraryId === 'string' && DRIVE_ID.test(libraryId) ? db.lock() : null;
-  if (!lock) return mirrorOnce(args);
+  return withMirrorLock(lock, { sleep, tries: lockTries, waitMs: lockWaitMs }, () => mirrorOnce(args), () => ({ ...emptyOut(), busy: true, more: true, stage: 'lock' }));
+}
+/**
+ * 작업공간 잠금을 잡고 run을 돌린다(끝나면 놓음). 못 잡으면 onBusy()의 값. 드라이브 맞추기(위)와 자료실 자동 등록(library-files drive-auto)이
+ * 같은 잠금을 쓴다 — 두 창·두 기기가 겹쳐 같은 파일·폴더를 두 번 만들지 않게(DRIVEIN126).
+ */
+export async function withMirrorLock(lock, { sleep = pause, tries = LOCK_TRIES, waitMs = LOCK_WAIT_MS } = {}, run, onBusy) {
+  if (!lock) return run();
   let held = false;
-  for (let i = 0; i < Math.max(1, lockTries); i++) {
+  for (let i = 0; i < Math.max(1, tries); i++) {
     let got;
     try { got = await lock.take(); } catch { got = false; }
-    if (got === null) return mirrorOnce(args); // 서버 잠금 함수가 아직 없음(DB 적용 전) — 지금까지처럼 잠금 없이
+    if (got === null) return run(); // 서버 잠금 함수가 아직 없음(DB 적용 전) — 지금까지처럼 잠금 없이
     held = got === true;
     if (held) break;
-    if (i + 1 < lockTries) await sleep(lockWaitMs);
+    if (i + 1 < tries) await sleep(waitMs);
   }
-  if (!held) return { ...emptyOut(), busy: true, more: true, stage: 'lock' };
-  try { return await mirrorOnce(args); }
+  if (!held) return onBusy();
+  try { return await run(); }
   finally { try { await lock.drop(); } catch { /* 시간이 지나면 저절로 풀림 */ } }
 }
 const emptyOut = () => ({ ok: true, state: 'not_aligned', folders_made: 0, folders_fixed: 0, files_moved: 0, cant: 0, pending: 0, left: 0, more: false, stopped: false, stage: null, app_renamed: 0, app_moved: 0, conflicts: 0, stamped: 0, drive_wins: 0, not_owned: 0, folders_trashed: 0, folders_restored: 0, trash_kept: 0 });

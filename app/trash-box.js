@@ -2,8 +2,8 @@
 // PC 우클릭 [휴지통 비우기](C15 공용 길 'kptu:trash-empty'). 노트 휴지통(note-trash.js)에서 그대로 옮겨 왔고, 조직 기록 휴지통(org-record-trash.js)이 같은 부품을 쓴다.
 // 줄 모양은 공용 trash-row.js(시안 '마'), 서버 길은 app_trash_list / app_trash_restore / app_trash_purge(종류 kind) 뿐이다(trash-rpc.js).
 // 그리기 자리(나무 줄·머리·폰 상자 등)는 부르는 화면이 정하고, 이 부품은 목록 HTML과 동작만 맡는다. 상태는 화면 메모리만(기기 저장 없음).
-import {readTrashKind, restoreFromTrashKind, purgeFromTrashKind} from './trash-rpc.js';
-import {TRASH_STATE, TRASH_TEXT, purgeConfirmText} from './project-trash-model.mjs';
+import {readTrashKind, restoreFromTrashKind, purgeFromTrashKind, purgeDocuments, PURGE_CHUNK} from './trash-rpc.js';
+import {DOCUMENT_TRASH_KIND, TRASH_STATE, TRASH_TEXT, purgeConfirmText} from './project-trash-model.mjs';
 import {waitHtml, failHtml, emptyHtml} from './wait-state.js';
 import {formatSeoulTime} from './meeting-time.js';
 import {askConfirm, notify} from './small-notice.js';
@@ -94,12 +94,27 @@ export function createTrashBox({box, kind, pickRows = rows => rows, unit, listLa
     } finally { busy = false; }
     return {done, fail, current:owner === scope()};
   }
+  // 여럿 영구 삭제: 업무 자료는 서버가 여럿을 한 요청에 지우므로 묶어서, 나머지 종류는 줄마다.
+  async function eachPurge(ids) {
+    if (kind !== DOCUMENT_TRASH_KIND) return each(ids, purgeFromTrashKind);
+    busy = true; onChange();
+    const owner = scope();
+    let done = 0, fail = '';
+    try {
+      for (let i = 0; i < ids.length && !fail; i += PURGE_CHUNK) {
+        const r = await purgeDocuments(ids.slice(i, i + PURGE_CHUNK), rt);
+        done += r.done.length; fail = r.message;
+        if (owner === scope()) { r.done.forEach(drop); onChange(); }
+      }
+    } finally { busy = false; }
+    return {done, fail, current:owner === scope()};
+  }
   // 비우기: 되돌릴 수 없다는 확인을 거친 뒤에만, 지금 보이는 줄을 하나씩 영구 삭제한다.
   async function purgeAll(anchor) {
     if (busy || !rows || !rows.length) return;
     const ids = rows.map(r => r.id), n = ids.length;
     if (!(await askConfirm(anchor, {text:`휴지통의 ${unit} ${n}개를 영구 삭제할까요?`, note:'삭제하면 되돌릴 수 없어요.', ok:'영구 삭제', danger:true})) || busy) return;
-    const {done, fail, current} = await each(ids, purgeFromTrashKind);
+    const {done, fail, current} = await eachPurge(ids);
     if (!current) return;
     notify(fail ? `${done}개를 영구 삭제했어요. ${fail}` : `${unit} ${done}개를 영구 삭제했어요.`, {error:!!fail, record:false});
     onChange();
@@ -119,7 +134,7 @@ export function createTrashBox({box, kind, pickRows = rows => rows, unit, listLa
   async function bulkPurge(anchor) {
     const ids = pick.ids(); if (busy || !ids.length) return;
     if (!(await askConfirm(anchor, {text:`선택한 ${unit} ${ids.length}개를 영구 삭제할까요?`, note:'삭제하면 되돌릴 수 없어요.', ok:'영구 삭제', danger:true})) || busy) return;
-    const {done, fail, current} = await each(ids, purgeFromTrashKind);
+    const {done, fail, current} = await eachPurge(ids);
     if (!current) return;
     pick.select.stop();
     notify(fail ? `${done}개를 영구 삭제했어요. ${fail}` : `${unit} ${done}개를 영구 삭제했어요.`, {error:!!fail, record:false});

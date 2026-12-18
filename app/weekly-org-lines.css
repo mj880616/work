@@ -50,7 +50,7 @@ th .wl-btn{margin-left:6px;vertical-align:middle}
 .wl-f-body{box-sizing:border-box;flex:1 1 14em;min-width:0;min-height:var(--ds-compact-height-sm,26px);padding:3px 6px;line-height:18px;resize:none;border:1px solid var(--kptu-info);border-radius:4px;background:var(--kptu-surface);color:var(--kptu-ink);font:inherit;font-size:var(--wl-form-text);font-weight:var(--ds-weight-regular)}
 .wl-form [aria-invalid="true"]{border-color:var(--kptu-danger)}
 /* ORG-줄순서: 표 위 오른쪽 [⋯](줄 순서). 담당조직 [전체 표]는 위쪽 줄 오른쪽 끝에 둔다. */
-.wl-tools{display:flex;justify-content:flex-end;margin:0 0 2px}
+.wl-tools{display:flex;align-items:center;justify-content:flex-end;gap:var(--kptu-space-1);margin:0 0 2px}
 .oa-bar .wl-tools{margin:0 0 0 auto}
 /* 주간보고 4. 조직보고 표(weekTableHtml) — 담당조직 [전체 표]·홈 [주간 정리] 공용. 칸 선(안팎 모두)·13px 글은 주간보고 표 그대로.
    폰(화면 760 이하)은 표 모양을 지키되 한 조직을 두 줄로 쌓는다(윗줄 조직, 아랫줄 현황) — 담당조직 [전체 표](.oa-table)만 예외로 어느 폭에서나 두 열(ORG-폴드두열표, 아래 블록). */
@@ -155,7 +155,7 @@ button.row-act.wl-text:is(.rw-expand,.rw-text-edit){all:unset;position:relative;
 /* 줄마다 있는 글 누르기 단추(이슈 3818): 공용 글자 단추의 위아래 44px 누르는 범위가 이웃 줄 글을 가리지 않게 글 칸만 누르는 범위로 둔다. */
 button.row-act.wl-text.rw-text-edit::after{content:none}
 button.row-act.wl-text:is(.rw-expand,.rw-text-edit):focus-visible{outline:2px solid var(--kptu-info);outline-offset:1px}
-button.row-act.wl-text.rw-expand.is-open{white-space:pre-line}
+button.row-act.wl-text.rw-expand.is-open,.wl-text.is-whole,button.row-act.wl-text.rw-text-edit.is-whole{white-space:pre-line} /* 원문으로 쓰는 줄([요약|원문])도 줄바꿈 그대로 */
 /* RECORD-수정한상자(시안 docs/design/approved/weekly-tidy.md ⑥): 줄 ⋯ [수정]·날짜 누름 = 그 줄 자리 한 상자(얇은 강조 테두리, 굵은 글자 없음).
    1줄 [하루|기간|없음] + 달력(record-day-edit.js 칸, 여기서는 테두리 없이) · 2줄 보고용 글 · 3줄 흐린 안내 + [원래 글로] [취소] [저장]. */
 .wl-form.rw-edit-box{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:4px;margin:0 0 2px} /* 상자 틀은 공용 base-ui.css .row-edit-box(주간보고 줄 수정과 한 부품) */

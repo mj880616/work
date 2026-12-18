@@ -135,3 +135,26 @@ test('칸 줄 밖 동작 기록(withLinePick): 1. 요청사항·5. 주요 일정
   assert.deepEqual(sigLabel('line|hand|notes', TITLES.groups), '보고서 줄 · 손 · 참고');
   assert.equal(typeof learnPicks, 'function');
 });
+test('요청 4729: 기간 줄 — 끝나는 날(until)은 시작일보다 뒤일 때만, 2주에 걸치면 들어가고 날짜 글은 시작~끝, 해를 넘기면 해도', () => {
+  const what = h => [h.time, h.title].join(' / ');
+  const add = (hand, row) => withHandRow(hand, 'calendar', row).hand;
+  let hand = add(null, {day:'2026-12-22', until:'2026-12-23', time:'종일', title:'가상 1박 2일'});
+  hand = add(hand, {day:'2026-12-19', until:'2026-12-21', time:'09:00', title:'가상 걸친 기간'});
+  hand = add(hand, {day:'2026-12-31', until:'2027-01-01', time:'종일', title:'가상 해넘이'});
+  hand = add(hand, {day:'2026-12-10', until:'2026-12-20', time:'종일', title:'가상 지난 기간'});
+  hand = add(hand, {day:'2026-12-24', until:'2026-12-24', time:'종일', title:'가상 하루'});
+  assert.deepEqual(handRows(hand, 'calendar').map(r => r.until ?? ''), ['2026-12-23', '2026-12-21', '2027-01-01', '2026-12-20', '']);
+  const days = Array.from({length:14}, (_, i) => new Date(Date.parse('2026-12-21T00:00:00Z') + i * 864e5).toISOString().slice(0, 10));
+  const cal = {days, rows:[{day:'2026-12-22', label:'12.22.(화)~12.23.(수)', items:[{what:'달력 여러 날', multi:true, key:'e1', time:'종일', title:'달력 여러 날', place:''}]}]};
+  const out = withHandCalendar(cal, handRows(hand, 'calendar'), what);
+  assert.deepEqual(out.rows.map(r => [r.day, r.label, r.items.map(i => i.title)]), [
+    ['2026-12-21', '12.19.(토)~12.21.(월)', ['가상 걸친 기간']],
+    ['2026-12-22', '12.22.(화)~12.23.(수)', ['달력 여러 날', '가상 1박 2일']],
+    ['2026-12-24', '12.24.(목)', ['가상 하루']],
+    ['2026-12-31', '2026.12.31.(목)~2027.1.1.(금)', ['가상 해넘이']],
+  ]);
+  assert.equal(handText('calendar', handRows(hand, 'calendar')[0]), '12.22.(화)~12.23.(수) 종일 / 가상 1박 2일');
+  // 다시 하루로 바꾸면 끝나는 날은 남지 않는다.
+  const id = handRows(hand, 'calendar')[0].id;
+  assert.equal(handRows(add(hand, {id, day:'2026-12-22', time:'종일', title:'가상 1박 2일'}), 'calendar')[0].until, undefined);
+});

@@ -147,7 +147,9 @@ root?.querySelector('[data-rc-kw]')?.addEventListener('toggle', event => {
   if (event.target.open && !kwLoaded) { kwLoaded = true; void interests.load(); }
 });
 onReads(() => { if (window.KPTURouter?.current === 'recs' && phase === 'ready') paint(); });
-window.KPTURouter?.on?.('recs', enter);
+// RULE-한번에그리기(AGENTS.md 4절, DEBT-RENDER ①): 첫 읽기(묶음·글·평가·읽음·의견 수)는 모듈을 불러올 때 시작하고, 다 그린 뒤 화면이 보인다
+// (첫 그림 약속 — view-loader.js screen()이 기다린다). 방금 불러온 첫 들어오기는 같은 읽기를 다시 보내지 않는다(KPTUViewLoader.justLoaded).
+window.KPTURouter?.on?.('recs', () => { if (!window.KPTUViewLoader?.justLoaded?.('recs')) void enter(); });
 window.KPTURecs = {refresh: () => load(day || kstToday())};
-if (window.KPTURouter?.current === 'recs') void enter();
+window.__KPTU_RECS_READY__ = enter();
 })();

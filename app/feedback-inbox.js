@@ -34,30 +34,36 @@ function install(){
   for(const [key,label] of FILTERS){const b=el('button','mini fb-filter',label);b.type='button';b.dataset.fbFilter=key;b.setAttribute('aria-pressed',String(key===state));filters.append(b)}
 }
 
-function draw(){
+// 목록 그리기는 마지막 요청이 이긴다: 같은 거르기로 읽는 중이면 그 읽기를 같이 쓰고(fresh가 아니면), 거르기가 바뀌었거나
+// 처리함 뒤처럼 새로 읽어야 하면(fresh) 새 읽기를 보낸다. 앞 읽기의 늦은 답은 그리지 않는다(뒤 읽기가 그린다).
+let drawingState=null;
+function draw({fresh=false}={}){
   const root=document.querySelector('#feedbackView [data-fb-root]');
   if(!root)return Promise.resolve();
-  if(drawing)return drawing;
+  if(drawing&&!fresh&&drawingState===state)return drawing;
+  const want=state;
   root.innerHTML=waitHtml();
-  drawing=rpc('app_feedback_list',{p_state:state}).then(items=>{
+  const mine=rpc('app_feedback_list',{p_state:want}).then(items=>{
+    if(drawing!==mine)return;
     if(!Array.isArray(items)){root.innerHTML=failHtml({retry:'data-fb-retry'});return}
-    if(!items.length){root.innerHTML=emptyHtml(state==='open'?'처리 전 의견이 없어요':'없음');return}
+    if(!items.length){root.innerHTML=emptyHtml(want==='open'?'처리 전 의견이 없어요':'없음');return}
     const list=el('div','fb-list');for(const item of items)list.append(row(item));
     root.replaceChildren(list);
-  }).catch(error=>{root.innerHTML=/42501|OPERATOR_FEATURE_REQUIRED/.test(String(error?.message||error))?emptyHtml('운영자만 볼 수 있어요'):failHtml({retry:'data-fb-retry'})})
-    .finally(()=>{drawing=null;window.dispatchEvent(new CustomEvent('kptu:feedback-changed'))});
-  return drawing;
+  }).catch(error=>{if(drawing!==mine)return;root.innerHTML=/42501|OPERATOR_FEATURE_REQUIRED/.test(String(error?.message||error))?emptyHtml('운영자만 볼 수 있어요'):failHtml({retry:'data-fb-retry'})})
+    .finally(()=>{if(drawing===mine){drawing=null;drawingState=null}window.dispatchEvent(new CustomEvent('kptu:feedback-changed'))});
+  drawing=mine;drawingState=want;
+  return mine;
 }
 
 async function onClick(event){
-  if(event.target.closest('[data-fb-retry]')){void draw();return}
+  if(event.target.closest('[data-fb-retry]')){void draw({fresh:true});return}
   const filter=event.target.closest('[data-fb-filter]');
   if(filter){state=filter.dataset.fbFilter;document.querySelectorAll('#feedbackView [data-fb-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b===filter)));void draw();return}
   const item=event.target.closest('[data-fb-id]');if(!item)return;
   const done=event.target.closest('[data-fb-done]');
   if(done){
     done.disabled=true;
-    try{await rpc('app_feedback_done',{p_id:item.dataset.fbId,p_done:done.dataset.fbDone==='1'});notify(done.dataset.fbDone==='1'?'처리함으로 표시했어요':'처리 전으로 돌렸어요',{record:false});void draw()}
+    try{await rpc('app_feedback_done',{p_id:item.dataset.fbId,p_done:done.dataset.fbDone==='1'});notify(done.dataset.fbDone==='1'?'처리함으로 표시했어요':'처리 전으로 돌렸어요',{record:false});void draw({fresh:true})}
     catch{done.disabled=false;notify('바꾸지 못했어요. 잠시 뒤 다시 해 주세요',{record:false,error:true})}
     return;
   }
@@ -74,5 +80,7 @@ async function onClick(event){
 
 install();
 document.querySelector('#feedbackView')?.addEventListener('click',event=>{void onClick(event)});
-window.KPTURouter?.on?.('feedback',()=>draw());
-void draw();
+// RULE-한번에그리기(AGENTS.md 4절, DEBT-RENDER ①): 첫 읽기는 모듈을 불러올 때 시작하고, 그린 뒤 화면이 보인다(첫 그림 약속 — view-loader.js screen()이 기다린다).
+// 방금 불러온 첫 들어오기는 같은 읽기를 다시 보내지 않는다(KPTUViewLoader.justLoaded). 다음 들어오기부터는 새로 읽는다.
+window.KPTURouter?.on?.('feedback',()=>{if(!window.KPTUViewLoader?.justLoaded?.('feedback'))void draw()});
+window.__KPTU_FEEDBACK_READY__=draw();

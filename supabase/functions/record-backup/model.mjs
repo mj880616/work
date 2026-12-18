@@ -85,6 +85,7 @@ export const CATEGORIES = Object.freeze([
     { name: 'app_ledger_audit', label: '원장 감사 기록', ...ws },
     { name: 'app_ledger_auto_runs', label: '원장 자동 기록 실행', ...ws },
     { name: 'app_ledger_auto_sources', label: '원장 자동 기록 처리 표시', ...ws, order: 'source_kind,source_id' },
+    { name: 'app_ledger_task_outbox', label: '원장에서 할 일로 보낼 줄', ...ws },
     { name: 'app_news_highlights', label: '뉴스 밑줄', ...ws },
     { name: 'app_profiles', label: '프로필', by: 'user' },
   ] },

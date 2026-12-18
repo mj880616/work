@@ -122,7 +122,10 @@ function startReads(from, today) {
   const pick = names => Promise.all(names.map(n => got[n])).then(vals => Object.fromEntries(names.map((n, i) => [n, vals[i]])));
   return {first:pick(LOAD_PLAN.first), later:pick(LOAD_PLAN.later.filter(n => n !== 'senders')), senders:got.senders};
 }
-async function load() {
+// DEBT-RENDER ①: 읽는 중인 읽기는 다시 보내지 않는다(inFlight). 첫 읽기는 모듈을 불러올 때 시작하고 그 약속이 첫 그림 약속이다(맨 아래).
+let inFlight = null;
+function load() { const p = loadNow(); inFlight = p; p.finally(() => { if (inFlight === p) inFlight = null; }); return p; }
+async function loadNow() {
   const owner = scopeOf(rt), me = ++run; if (!state.loaded) paint();
   const today = kstDay(), first = firstWindow(today), from = state.from && state.from < first.from ? state.from : first.from;
   const reads = startReads(from, today), pinsWas = state.pins; // 읽는 사이 화면에서 바꾼 고정은 덮지 않는다(같은 목록일 때만 바꿈)
@@ -1301,7 +1304,9 @@ bind();
 window.addEventListener('kptu:view-changed', e => {
   if (e.detail?.view === 'telegram') {
     void loadHighlights().catch(() => {}); // 원문 밑줄(S53-5) — 읽히면 onHighlights가 칠한다
-    if (!state.loaded || state.owner !== scopeOf(rt)) void load(); else { paint(); void refreshAsks(); }
+    // 방금 불러오며 읽은 첫 들어오기(KPTUViewLoader.justLoaded)는 요청·봤음을 다시 읽지 않는다 — 같은 읽기로 한 번 더 그리지 않게.
+    if (!state.loaded || state.owner !== scopeOf(rt)) { if (!inFlight) void load(); }
+    else { paint(); if (!window.KPTUViewLoader?.justLoaded?.('telegram')) void refreshAsks(); }
     // 다시 들어오면 주소에 방별·열린 방을 다시 적는다(새로고침 제자리).
     if (state.loaded && byNow() === 'room') window.KPTURouter?.setPlace?.('telegram', {by:'room', room:state.rsel || null});
     return;
@@ -1309,7 +1314,7 @@ window.addEventListener('kptu:view-changed', e => {
   layer = null; shelfLayer = null; editLayer = null; state.link = null; state.sedit = null; state.sman = null; state.fedit = null; state.se = null; closeSwipe(); state.mode = 'live'; menu.close?.(null, true); pmenu.close?.(null, true); rmenu.close?.(null, true); fmenu.close?.(null, true); femenu.close?.(null, true);
   window.dispatchEvent(new CustomEvent('kptu:where-item', {detail:{view:'telegram', name:null}}));
 });
-window.addEventListener('kptu:session-changed', () => { run++; layer = null; shelfLayer = null; editLayer = null; undo = null; clearTimeout(undoTimer); state = fresh(); if (view()) paint(); });
+window.addEventListener('kptu:session-changed', () => { run++; inFlight = null; layer = null; shelfLayer = null; editLayer = null; undo = null; clearTimeout(undoTimer); state = fresh(); if (view()) paint(); });
 pc.addEventListener?.('change', () => { if (view() && !view().classList.contains('hidden')) { if (pc.matches && layer) { const l = layer; layer = null; l.close(); } paint(); } });
 paint();
 // ORG-주요인물: 담당조직 [주요 인물] 탭의 텔레그램 줄이 부른다. 그 방·날 상세를 열고(item이 있으면 그 소식 원문을 펼침).
@@ -1322,3 +1327,6 @@ async function showDay(room, day, item = '', {highlight = ''} = {}) {
   return true;
 }
 window.KPTUTelegramFeed = {reload:() => load(), show:showDay};
+// RULE-한번에그리기(AGENTS.md 4절, DEBT-RENDER ①): 첫 목록과 늦게 오는 재료(요청·꼬리표·봤음 — fillLater)를 모두 받아 그린 뒤 화면이 보인다.
+// view-loader.js screen()이 이 약속을 기다린다(상한 FIRST_PAINT_MS를 넘으면 열고, 그때는 받은 뒤 한 번 더 그린다).
+window.__KPTU_TELEGRAM_READY__ = load().then(() => laterWait);
