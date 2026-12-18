@@ -74,7 +74,7 @@ test('linked originals are the Drive-import notes only, and the confirm line say
 });
 
 test('server and screen use the same linked-original marks', () => {
-  const src = readFileSync(new URL('../supabase/functions/document-actions/index.ts', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../supabase/functions/_shared/document-purge.ts', import.meta.url), 'utf8');
   const m = src.match(/const LINKED_NOTES = \[([^\]]*)\]/);
   assert.ok(m);
   assert.deepEqual(m[1].split(',').map(x => x.trim().replace(/^'|'$/g, '')), [...LINKED_NOTES]);
