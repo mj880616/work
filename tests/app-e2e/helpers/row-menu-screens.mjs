@@ -15,7 +15,8 @@ import { start as startFiles, openFiles } from './files-server.mjs';
 import { appOrigin } from './test-origin.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
-export const MENUS = '#rowMenu, #luMorePanel, #luFolderMenu, #noteDocMenu, #forgetRowMenu, #rdRowMenu, #photosFolderMenu, #photosPhoneFolderMenu, #photosGdFolderMenu, #soTeamMenu, [role="menu"]';
+// sheet = 줄 메뉴 항목이 하나뿐이라 메뉴 대신 공용 고르기 창(#forgetSendSheet)이 열리는 줄.
+export const MENUS = '#rowMenu, #luMorePanel, #luFolderMenu, #noteDocMenu, #forgetRowMenu, #forgetSendSheet, #rdRowMenu, #photosFolderMenu, #photosPhoneFolderMenu, #photosGdFolderMenu, #soTeamMenu, [role="menu"]';
 const U = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
 
@@ -134,8 +135,8 @@ async function reading(page, width) {
   await expect(list.locator('.rd-row[data-rd-pick]')).toHaveCount(3);
   return { errors, root: '#readingView [data-rd-list]', pick: '.rd-row [data-rd-more]', row: '.rd-row[data-rd-pick]', focus: '.rd-row[data-rd-pick]', dots: '[data-rd-more]', rowOnly: true, menus: '#rdRowMenu' };
 }
-// 잊지 말기: 홈 맨 아래 입구 → 줄마다 [이미 함][참고함][무시] ⋯(그 줄 메뉴).
-// FORGETWORK(2026-12-14 사용자 결정, 요청 4411): 업무 제안(후보) 줄은 목록에 없다 — 같은 줄 메뉴(#forgetRowMenu)를 쓰는 가족 제안 줄로 본다(가족 기능 작업공간).
+// 잊지 말기: 홈 맨 아래 입구 → 줄마다 [이미 함][참고함][무시][보낼 곳](메뉴 항목이 하나뿐이라 ⋯ 대신 단추 — FORGET-보낼곳바깥단추, 2026-12-18 사용자 결정). 우클릭·꾹 누르기도 같은 보낼 곳 창.
+// FORGETWORK(2026-12-14 사용자 결정, 요청 4411): 업무 제안(후보) 줄은 목록에 없다 — 가족 제안 줄로 본다(가족 기능 작업공간).
 async function forget(page, width) {
   await page.setViewportSize({ width, height: 900 });
   const errors = [];
@@ -151,7 +152,7 @@ async function forget(page, width) {
   await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();
   await expect(page.locator('#basketView [data-forget-section] [data-nbx-row^="f:"]')).toHaveCount(2);
   // PCM2: 넓은 화면은 줄 ⋯ 없이 줄 우클릭·Shift+F10·손가락 꾹 누르기(holdMenu — 꾹 누르기가 다른 일에 쓰이지 않는 줄).
-  return { errors, root: '#basketView [data-forget-section]', pick: '.nbx-more', row: '[data-nbx-row^="f:"]', focus: '[data-nbx-row^="f:"] [data-nbx-act]', dots: '.nbx-more', rowOnly: true, holdMenu: true };
+  return { errors, root: '#basketView [data-forget-section]', pick: width > 760 ? '.nbx-more' : '[data-nbx-act="send"]', row: '[data-nbx-row^="f:"]', focus: '[data-nbx-row^="f:"] [data-nbx-act]', dots: '[data-nbx-act="send"]', rowOnly: true, holdMenu: true };
 }
 
 export const SCREENS = [
@@ -164,7 +165,7 @@ export const SCREENS = [
   ['노트 · 노트 줄', notesNoteRows, { rowOnly: true }],
   ['사진', photos, { rowOnly: true }],
   ['저장한 글', reading, { rowOnly: true }],
-  ['잊지 말기', forget, { rowOnly: true, holdMenu: true }],
+  ['잊지 말기', forget, { rowOnly: true, holdMenu: true, sheet: true }],
 ];
 
 // MNU2(요청 #3791): 줄이 아니라 화면 머리 ⋯가 여는 메뉴 표. menu-no-scroll·menu-look-all이 SCREENS와 함께 돌고(줄 메뉴 전용 시험은 SCREENS만),

@@ -37,6 +37,16 @@ async function dropFiles(page, target, files) {
   await target.dispatchEvent('dragover', { dataTransfer: dt });
   return dt;
 }
+// 다음에 여는 화면부터 뜬 작은 알림 글을 차례로 적는다. 알림은 2초 뒤(화면을 옮기면 바로) 사라지므로, 떠 있는 순간이 아니라 '떴다'는 기록으로 본다.
+async function recordNotices(page) {
+  await page.addInitScript(() => {
+    window.__noticeTexts = [];
+    new MutationObserver(list => {
+      for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1 && n.matches('.kptu-notice-text')) window.__noticeTexts.push(n.textContent);
+    }).observe(document, { childList: true, subtree: true });
+  });
+  return text => page.evaluate(t => window.__noticeTexts.filter(x => x.includes(t)), text);
+}
 
 test('PC 1440: 바탕화면 파일 끌어 놓기 → 점선 안내 → 같은 이름 한 번 묻기 → 조각으로 직접 올림(토큰 없이) → 전송 목록·목록에 바로', async ({ page }) => {
   test.setTimeout(90000);
@@ -100,16 +110,27 @@ test('PC 1440 H-6: 올리는 중 화면을 숨기면 일시 정지(서버 줄) �
   await pane.dispatchEvent('drop', { dataTransfer: dt2 });
   await expect.poll(() => server.puts.filter(p => p.url.endsWith('/slot/2')).length).toBe(1);
   server.jobs[1].status = 'paused';
+  const notices = await recordNotices(page);
   await page.reload();
   server.slotHold = false;
-  await openFiles(page, 1440);
+  // 주소가 [파일] 드라이브 화면이라 새로 고치면 그 화면이 저절로 다시 열리고, 끝냄 요청과 알림(2초)도 그때 나온다.
+  //   여기서 openFiles로 다른 화면([업무 자료])에 갔다 오면 느린 기계에서는 그 사이 알림이 사라진다(STAB126).
+  // 앱 시작이 끝난 신호(openFiles와 같은 것)를 먼저 기다린다.
+  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
   // 전송 목록은 들어온 폴더 목록을 그린 다음에 읽는다(enter 끝). 그 목록(지난번 폴더)이 보인 뒤에 끝냄 요청을 본다.
   await expect(row(page, 'od:OD!U01')).toBeVisible();
   try { await expect.poll(() => edgeCalls(server, 'job_cancel').length).toBe(1); } catch (e) {
     throw new Error(`${e.message}\n줄 상태: ${server.jobs.map(x => x.status).join(',')} · 요청: ${server.calls.filter(c => c.what === 'edge').slice(-14).map(c => c.action).join(',')}`);
   }
   expect(edgeCalls(server, 'job_cancel')[0].body).toEqual({ action: 'job_cancel', confirm: true, ids: [server.jobs[1].id] });
-  await expect(page.locator('.kptu-notice-text', { hasText: '올리다 멈춘 1개는 목록에서 뺐어요' })).toHaveCount(1);
+  await expect.poll(() => notices('목록에서 뺐어요')).toEqual(['올리다 멈춘 1개는 목록에서 뺐어요']);
+  // 다른 화면에 갔다 다시 들어와 전송 목록을 또 읽어도 끝냄 요청·알림은 한 번뿐이다.
+  const lists = edgeCalls(server, 'job_list').length;
+  await openFiles(page, 1440);
+  await expect(row(page, 'od:OD!U01')).toBeVisible();
+  await expect.poll(() => edgeCalls(server, 'job_list').length).toBeGreaterThan(lists);
+  expect(edgeCalls(server, 'job_cancel')).toHaveLength(1);
+  expect(await notices('목록에서 뺐어요')).toHaveLength(1);
   await expect(root(page).locator('[data-fx-xfer]')).toBeHidden();
   await expect(root(page).locator('[data-fx-refile]')).toHaveCount(0);
   await shot(page, 'files-upload-reopen-1440');

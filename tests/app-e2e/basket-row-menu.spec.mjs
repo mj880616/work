@@ -54,7 +54,7 @@ const menu = page => page.locator('#basketRowMenu');
 const rowMore = (page, id) => page.locator(`[data-basket-row-more="${id}"]`);
 const detail = page => page.locator('[data-basket-detail]');
 // MU2-2 FORGET-보낼곳: 보낼 곳 갈래(노트 갈래·일정으로·노트로·하루 기록으로·사업 보고로 옮기기)는 ⋯ [보낼 곳…] 하위 창(공용 고르기 창) 안.
-const SEND = new Set(['업무 노트에', '가족 노트에', '일정으로', '노트로', '하루 기록으로', '사업 보고로 옮기기']);
+const SEND = new Set(['업무 노트에', '가족 노트에', '일정으로', '할 일로', '노트로', '하루 기록으로', '사업 보고로 옮기기']);
 const sendSheet = page => page.locator('#forgetSendSheet');
 async function choose(page, id, label, width) {
   await press(page, rowMore(page, id), width);
@@ -81,11 +81,11 @@ for (const width of [390, 1280]) {
     await expect(row).toBeVisible();
     // A row with nothing to copy keeps only the ⋯, in the same place.
     const mc = await rowMore(page, C).boundingBox(); expect(Math.round(mc.x)).toBe(Math.round(mb.x));
-    { await press(page, rowMore(page, C), width); await expect(menu(page).getByRole('button', { name: '복사', exact: true })).toHaveCount(0); await expect(menu(page).locator('button').nth(2)).toHaveText('수정'); await page.keyboard.press('Escape'); await expect(menu(page)).toBeHidden(); }
+    { await press(page, rowMore(page, C), width); await expect(menu(page).getByRole('button', { name: '복사', exact: true })).toHaveCount(0); await expect(menu(page).locator('button').nth(1)).toHaveText('수정'); await page.keyboard.press('Escape'); await expect(menu(page)).toBeHidden(); }
     await press(page, more, width);
     await expect(menu(page)).toBeVisible(); await expect(more).toHaveAttribute('aria-expanded', 'true');
-    // MU2-2 FORGET-보낼곳: 잊지 말기 줄 ⋯ = [할 일로][보낼 곳…] · 가는 줄 · 나머지(13 → 7), [참고함]·[보류로]는 줄 단추([참고함][무시])라 없음.
-    await expect(menu(page).locator('button')).toHaveText(['할 일로', '보낼 곳…', '복사', '수정', '연결하기', '업무일지에 남기기', '삭제']);
+    // MU2-2 FORGET-보낼곳: 잊지 말기 줄 ⋯ = [보낼 곳…] · 가는 줄 · 나머지(13 → 7), [참고함]·[보류로]는 줄 단추([참고함][무시])라 없음.
+    await expect(menu(page).locator('button')).toHaveText(['보낼 곳…', '복사', '수정', '연결하기', '업무일지에 남기기', '삭제']);
     await expect(menu(page).getByRole('button', { name: '보낼 곳…', exact: true })).toHaveAttribute('aria-haspopup', 'dialog');
     await expect(menu(page).locator('hr.nbx-menu-sep')).toHaveCount(1);
     await expect(menu(page).locator('button').last()).toHaveClass(/basket-menu-danger/);
@@ -204,7 +204,7 @@ for (const width of [390, 1280]) test(`update row ⋯ [보낼 곳…]: sub sheet
   await expect(menu(page)).toBeHidden();
   await expect(sendSheet(page)).toBeVisible();
   await expect(sendSheet(page).locator('h2')).toHaveText('보낼 곳');
-  await expect(sendSheet(page).locator('[data-nbx-send]')).toHaveText(['업무 노트에', '일정으로', '노트로', '하루 기록으로', '사업 보고로 옮기기']);
+  await expect(sendSheet(page).locator('[data-nbx-send]')).toHaveText(['업무 노트에', '일정으로', '할 일로', '노트로', '하루 기록으로', '사업 보고로 옮기기']);
   await expect(sendSheet(page).locator('[data-nbx-send]').first()).toBeFocused();
   await expectChoiceAtButton(page, sendSheet(page), more); // 공용 고르기 창 기준: ⋯ 바로 아래(위)·화면 안·하단바 위·첫 줄 보임
   for (const b of await sendSheet(page).locator('[data-nbx-send]').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(36);
