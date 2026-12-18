@@ -3,8 +3,8 @@
 // 자료는 노트 그대로다. 노트 화면은 이 폴더 나무와 그 안 노트를 자료 모델에서 빼고(CSS 숨김 아님), 찾기에서는 '생활' 표시로 남겨 생활 화면을 연다.
 import {noteFolderId} from './note-tree.mjs';
 
-// life 값 → 여는 화면(라우터 이름). 화면이 있는 값만 둔다 — 식물은 L3가 화면과 함께 더한다(그 전에는 노트에 그대로 보임).
-export const LIFE_VIEWS = Object.freeze({wardrobe: 'wardrobe'});
+// life 값 → 여는 화면(라우터 이름). 화면이 있는 값만 둔다(옷장 L2, 식물 L3).
+export const LIFE_VIEWS = Object.freeze({wardrobe: 'wardrobe', plants: 'plants'});
 export const lifeOf = folder => { const v = folder?.table_view?.life; return Object.hasOwn(LIFE_VIEWS, String(v)) ? v : null; };
 export const lifeFolder = (folders, kind) => (folders || []).find(f => lifeOf(f) === kind) || null;
 

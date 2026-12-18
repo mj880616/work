@@ -11,7 +11,8 @@ const N = (id, metadata) => ({id, metadata});
 test('표시가 붙은 폴더와 그 아래 모두, 화면이 아직 없는 값·모르는 값은 노트에 그대로', () => {
   assert.deepEqual([...lifeFolderMap(folders)], [[U(1), 'wardrobe'], [U(2), 'wardrobe'], [U(3), 'wardrobe']]);
   assert.deepEqual(withoutLife(folders).map(f => f.id), [U(4), U(5)]);
-  for (const life of ['plants', 'constructor', null, true]) assert.equal(lifeOf({table_view: {life}}), null);
+  for (const life of ['constructor', 'plant', null, true]) assert.equal(lifeOf({table_view: {life}}), null);
+  assert.equal(lifeOf({table_view: {life: 'plants'}}), 'plants'); // LIFE-L3: 식물 화면이 생겨 이제 아는 값
   const plain = [F(4, null, '서랍')]; assert.equal(withoutLife(plain), plain);
 });
 
