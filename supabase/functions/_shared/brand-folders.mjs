@@ -55,6 +55,10 @@ export const BOARD_PHOTO_FOLDER_NAME = '보드 사진';
 // 예전 자리(바구니 폴더 안 같은 이름 폴더). 앱 이름이 붙지 않는 이름이라 브랜드가 바뀌어도 그대로다.
 export const NOTE_FILES_FOLDER_NAME = '노트 첨부';
 
+// TGSEND2-FILE(요청 #4636, 설계 docs/design/tg-send-2.md 5.1 ①): Claude 대화에 올린 파일을 확인 전까지 잠깐 두는 폴더 이름. 맨 위 앱 폴더(root_folder_id)
+// 바로 아래에 tg-send가 찾거나 만든다. 보낸 뒤(또는 안 보낸 초안은 다음 첨부 때) 안의 사본은 드라이브 휴지통으로 간다.
+export const TG_SEND_FILES_FOLDER_NAME = '텔레그램 보낼 파일';
+
 // BOARD-파일바로(사용자 결정 2026-11-28 "첨부된 파일은 '보드에서 올린 파일'이나 '잡동사니'로 자동으로 올라가"): 노트 보드에 끌어 놓거나
 // [파일] › [기기에서 올리기]로 올린 사진 아닌 파일이 들어가는 폴더 이름. 보드 사진과 같은 규칙으로 맨 위 앱 폴더(root_folder_id) 바로 아래에
 // 서버가 찾거나 만든다(_shared/drive-upload.ts boardFilesFolder). 두 후보 중 무엇이 든 폴더인지 뜻이 분명한 쪽.
