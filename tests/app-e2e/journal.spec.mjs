@@ -277,12 +277,10 @@ for(const width of [390,1280]){
   const ys=await row.evaluateAll(els=>els.map(e=>Math.round(e.getBoundingClientRect().y)));expect(new Set(ys).size).toBe(1);
   await expect(date(page,'2026-10-06')).toHaveAttribute('aria-current','date');
   await expect(date(page,'2026-10-06')).toHaveAttribute('aria-pressed','true');
-  // J4 ①: 한 줄을 쓴 날만 점(재료가 있는 오늘·일기가 있는 오늘은 점 없음). 색은 업무일지 초록.
-  await expect(date(page,'2026-10-05').locator('[data-journal-dot]')).toBeVisible();
-  await expect(page.locator('#journalRoot [data-journal-dot]')).toHaveCount(1);
+  // 점 없음(요청 #4710): 한 줄을 쓴 날도 날짜 칸에 점을 그리지 않는다(읽기 이름의 '한 줄 있음'만 남는다).
+  await expect(page.locator('#journalRoot [data-journal-dot]')).toHaveCount(0);
+  await expect(page.locator('#journalRoot .journal-dot')).toHaveCount(0);
   await expect(date(page,'2026-10-05')).toHaveAttribute('aria-label','10월 5일 월요일, 한 줄 있음');
-  const green=await page.evaluate(()=>{const e=document.createElement('span');e.style.backgroundColor='var(--ds-kind-journal-ink)';document.body.append(e);const c=getComputedStyle(e).backgroundColor;e.remove();return c;});
-  expect(await date(page,'2026-10-05').locator('[data-journal-dot]').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(green);
   // 고른 날: 머리줄 제목이 그 날, 그 아래 요약·입력줄·[그날 일정 | 할 일]·오늘 한 일·재료.
   await expectJournalDay(page,'10월 6일 화요일');
   const input=page.locator('#journalRoot [data-journal-input]');
@@ -383,7 +381,7 @@ for(const width of [390,1280]){
   await expect(save).toHaveText('저장');
   expect(f.writes[0]).toMatchObject({method:'POST',body:{workspace_id:'w',kind:'diary',journal_day:'2026-10-06',raw_text:'교섭 준비 회의 정리',ai_export_allowed:true}});
   expect(Object.keys(f.writes[0].body).sort()).toEqual(['ai_export_allowed','journal_day','kind','raw_text','workspace_id']);
-  await expect(date(page,'2026-10-06').locator('[data-journal-dot]')).toBeVisible();
+  await expect(date(page,'2026-10-06')).toHaveAttribute('aria-label','10월 6일 화요일, 한 줄 있음');
   await input.fill('현장 간담회 자료 공유');await save.click();
   await expect(input).toHaveValue('');
   await input.fill('보도자료 초안');await input.press('Enter');
@@ -490,7 +488,7 @@ test('줄마다 300자: 301자·줄바꿈·빈 줄은 저장하지 않고 이유
 });
 
 // HOME-업무일지홈: [하루]의 머리줄 제목은 고른 날(주를 넘기면 같은 요일).
-test('주 단위 넘기기: › 다음 주, ‹‹ 지난주(그 주 한 줄 점), [이번 주]로 돌아오기',async({page})=>{
+test('주 단위 넘기기: › 다음 주, ‹‹ 지난주(점 없음), [이번 주]로 돌아오기',async({page})=>{
  const f=await fixture(page,{width:1280});await openJournal(page,1280);
  await page.locator('#journalRoot [data-journal-next]').click();
  await expect(page.locator('#journalRoot [data-journal-title]')).toHaveText('10월 13일 화요일');
@@ -502,7 +500,8 @@ test('주 단위 넘기기: › 다음 주, ‹‹ 지난주(그 주 한 줄 점
  await expect.poll(()=>f.reads.some(q=>q.kind==='eq.diary'&&q.journal_day==='gte.2026-10-11&lte.2026-10-17')).toBe(true);
  await page.locator('#journalRoot [data-journal-prev]').click();await page.locator('#journalRoot [data-journal-prev]').click();
  await expect(page.locator('#journalRoot [data-journal-title]')).toHaveText('9월 29일 화요일');
- await expect(date(page,'2026-09-30').locator('[data-journal-dot]')).toBeVisible();
+ await expect(date(page,'2026-09-30')).toHaveAttribute('aria-label',/한 줄 있음/);
+ await expect(page.locator('#journalRoot [data-journal-dot]')).toHaveCount(0);
  await date(page,'2026-09-29').click();
  // 지난주 그 날의 한 줄 목록이 그 주 범위로 다시 읽힌다(어디에도 안 보낸 메모는 하루 카드에 없다 — JOURNAL-그밖의기록삭제).
  await expectNoOthers(page);
