@@ -55,7 +55,8 @@
 @media (min-width:761px) and (hover:hover){ #profileView .tgk-more{display:none} }
 #profileView .tgk-form{padding-bottom:var(--ds-gap-bar)}
 #profileView .tgk-role > input{flex:1 1 0}
-#profileView .tgk-role > select{flex:0 1 auto;min-width:0;max-width:7em}
+#profileView .tgk-role > select{flex:0 1 auto;min-width:0;max-width:6em}
+#profileView .tgk-form .ps-field-label{flex-basis:2.8em;font-weight:var(--ds-weight-regular)}
 #profileView .tgk-past{flex:1 1 auto;color:var(--kptu-muted);font-size:var(--ds-text-meta)}
 #profileView .tgk-foot{padding:0 var(--ds-row-pad-x)}
 #profileView .tgk-add{margin-right:auto}
