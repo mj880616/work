@@ -760,8 +760,7 @@ for(const width of [412,884,1280])test(`[전체 표] 긴 조직 줄: 날짜 옆�
   const box=e=>{const b=e.getBoundingClientRect();return{x:b.x,y:b.y,w:b.width,h:b.height}};
   return {rows,day:box(l.querySelector('.wl-day')),dayRects:l.querySelector('.wl-day').getClientRects().length,sum:box(l.querySelector('summary')),line:box(l)};
  });
- await expect.poll(async()=>(await measure()).rows.length,{timeout:8000}).toBeGreaterThan(1); // 긴 글이 여러 줄
- const g=await measure();
+ let g;await expect.poll(async()=>(g=await measure()).rows.length,{timeout:8000}).toBeGreaterThan(1); // 긴 글이 여러 줄 — 그때 잰 값으로 본다(다시 재는 사이 표가 새로 그려지면 빈 값)
  expect(Math.abs(g.rows[0].y-g.day.y)).toBeLessThan(g.day.h); // 첫 줄은 날짜와 같은 줄(날짜 아래로 안 떨어짐)
  expect(g.rows[0].x).toBeGreaterThan(g.day.x+g.day.w-1); // 날짜 바로 오른쪽에서 시작
  for(const row of g.rows.slice(1))expect(Math.abs(row.x-g.rows[0].x)).toBeLessThan(1); // 둘째 줄부터 = 내용 첫 글자 x(날짜 아래는 빈칸)
