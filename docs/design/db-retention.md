@@ -10,7 +10,7 @@
 | 언론 기사(News [언론] 탭: 공용 `app_news_articles` + 옛 `app_news_items`, 모든 lane) | 받은 지 72시간 | `created_at` | `public.app_news_prune` — 수집 때마다(Edge news-feed 'prune' 단계) + 매일 정리 |
 | 사회운동 글(공용 `app_outside_articles` + 옛 `app_outside_posts`) | 받은 지 2개월 | `fetched_at` | `public.app_outside_prune` — 매일 정리 |
 | 예약 실행 기록 `cron.job_run_details` | 7일 | `end_time`(없으면 `start_time`) | 매일 정리 |
-| 백업 사본 `ops_backup.*` | 그 migration 기록이 있고(적용 끝남) 처음 본 지 14일 | `private.app_ops_backup_seen.first_seen_at` | 매일 정리 |
+| 백업 사본 `ops_backup.*` | 그 migration 기록이 있고(적용 끝남) 처음 본 지 7일(2026-12-17 `20261217130000_db_size_trim`부터, 그 전 14일) | `private.app_ops_backup_seen.first_seen_at` | 매일 정리 |
 
 매일 정리 = pg_cron 예약 `web2_retention_daily`(02:43 KST) → `private.app_retention_daily()`.
 

@@ -117,6 +117,30 @@ export function tgConnectDiag(error: unknown): string {
   if (typeof d !== "string") return "";
   return d.replace(/[^A-Za-z_=;: ]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
 }
+// 연결 시도 한 번(어댑터가 GramJS 클라이언트를 넘김). GramJS connect()는 연결 오류를 스스로 잡아 삼키고(던지지 않음)
+// connected=false로 돌아오므로, 라이브러리 공식 오류 고리(onError)로 진짜 오류의 종류·짧은 글을 모아 notes에 남긴다.
+// 기록은 하지 않는다(handler의 log 한 곳이 tgConnectDiag로 숫자·기호를 버린 뒤 남김). 연결 단계 오류라 세션·번호는 들어가지 않는다.
+export type TgConnectable = {
+  connect(): Promise<unknown>;
+  destroy(): Promise<unknown>;
+  readonly connected?: boolean;
+  onError?: (error: unknown) => unknown;
+};
+export function tgConnectWhy(error: unknown): string {
+  const x = error as { constructor?: { name?: unknown }; errorMessage?: unknown; message?: unknown } | null;
+  const kind = String((x && typeof x === "object" && x.constructor?.name) || typeof error);
+  const msg = String((x && (x.errorMessage ?? x.message)) || error || "");
+  return `${kind}:${msg}`.slice(0, 60);
+}
+export async function tgTryConnect(client: TgConnectable, way: string, notes: string[]): Promise<boolean> {
+  const seen: string[] = [];
+  try { client.onError = (e) => { if (seen.length < 2) seen.push(tgConnectWhy(e)); }; } catch { /* 고리 없는 판 */ }
+  try { await client.connect(); } catch (e) { if (seen.length < 3) seen.push(tgConnectWhy(e)); }
+  if (client.connected) return true;
+  notes.push(`${way}=${seen.length ? seen.join(" ") : "not_connected"}`);
+  try { await client.destroy(); } catch { /* 이미 끊김 */ }
+  return false;
+}
 function waitSeconds(error: unknown, name: string): number | null {
   const s = Number((error as { seconds?: unknown } | null)?.seconds);
   if (Number.isFinite(s) && s >= 0) return Math.min(Math.round(s), 86400);
