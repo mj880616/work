@@ -536,21 +536,25 @@ function renderScheduleBody(card) {
   const head = document.createElement('div'); head.className = 'journal-schedule-head';
   head.innerHTML = `<span class="journal-head-name"><h4 class="journal-heading">${selected === todayKey() ? '오늘 일정' : '그날 일정'}</h4><small class="journal-head-count" data-journal-events-count>${part.loading ? '' : part.items.length}</small></span><button type="button" class="journal-schedule-cal" data-journal-calendar aria-label="이 날 달력 보기">달력 ›</button>`;
   body.append(head);
-  host.replaceChildren(body);
+  // HOME-오늘한장: '오늘 한 장'(sheet.el, 습관 줄이 들어 있다)은 떼었다 붙이지 않는다 — 떼면 넘친 습관 칩 줄의 옆 밀림이 0으로 돌아가
+  // 열린 습관 입력 칸이 누른 이름에서 떨어진다(1280 끝 칩). 그 앞 내용만 새로 그린다.
+  for (const kid of [...host.children]) if (kid !== sheet.el) kid.remove();
+  host.prepend(body);
   bindScheduleMenu(host);
   // HOME-오늘한장 TODAY-1(설계 3-4): 오늘을 볼 때 이 칸은 일정·할 일·기억할 것 값이 다 온 뒤 한 번 그린다(줄 수가 그 뒤에 바뀌지 않게).
   // 기억할 것만 1.5초 넘게 늦으면 그 줄을 '…'로 그리고 값만 나중에 채운다(home-today-sheet.js). 그 전까지는 칸 전체가 기다림 모양 하나.
   const today = selected === todayKey(), tasksWait = today && card.tasks.loading;
   const remindWait = today && !part.loading && !tasksWait && !sheet.remindReady() && !remindLate;
   if (remindWait && !remindTimer) remindTimer = setTimeout(() => { remindTimer = 0; remindLate = true; if ($('[data-journal-schedule] [data-journal-sheet-wait]')) renderSchedule(currentCard()); }, 1500);
-  if (part.loading || tasksWait || remindWait) { body.insertAdjacentHTML('beforeend', waitHtml({rows:2})); body.lastElementChild?.setAttribute('data-journal-sheet-wait', ''); return; }
+  if (part.loading || tasksWait || remindWait) { sheet.el.remove(); body.insertAdjacentHTML('beforeend', waitHtml({rows:2})); body.lastElementChild?.setAttribute('data-journal-sheet-wait', ''); return; }
   if (part.items.length) { const ul = document.createElement('ul'); ul.className = 'journal-events'; ul.append(...part.items.map(eventRow)); body.append(ul); }
   else if (!part.failed) body.insertAdjacentHTML('beforeend', emptyHtml('없음', {attrs: 'data-journal-events-empty'}));
   partNotes(body, part);
   // S49-12: 앞으로 다가오는 큰 일(D-n)은 그날 일정이 아니므로 일정 목록·'없음' 아래에 '다가오는 일' 작은 이름표와 따로 둔다.
   const dday = ddayLine();
-  if (dday) host.append(dday);
-  host.append(sheet.paint({today, missed:today && !card.tasks.failed ? (card.tasks.overdue || []) : today ? [] : null, taskRow}));
+  if (dday) host.insertBefore(dday, sheet.el.parentNode === host ? sheet.el : null);
+  const sheetEl = sheet.paint({today, missed:today && !card.tasks.failed ? (card.tasks.overdue || []) : today ? [] : null, taskRow});
+  if (host.lastElementChild !== sheetEl) host.append(sheetEl);
 }
 // HOME-업무일지홈: 옛 홈 '주요 일정' D-day 칩(사업영역 주요 일정, 오늘부터 3개)은 오늘을 볼 때 그날 일정 칸 맨 위 한 줄. 3일 안은 진한 테두리.
 // 달력에 이어진 것은 그 일정 수정 창(event-open.js), 아니면 그 사업영역 창. 못 읽거나 없으면 줄 없음.
