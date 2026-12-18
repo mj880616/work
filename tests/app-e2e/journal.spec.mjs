@@ -3077,6 +3077,60 @@ for(const width of [412,1280])test(`[주간 정리] 3. 투쟁 사업장 줄: 확
  expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
 });
 
+// 요청 4728: 조직 보고 [요약 | 원문] — 그 주 전체 전환(표 위 오른쪽)과 줄 ⋯ [원문으로]·[요약으로](그 줄만). 화면·복사·한글 파일·확정 사진·3. 투쟁 사업장이 같은 글.
+// 저장은 그 주 임시저장 draft.org_text 에 표시만(글은 담지 않음 — 기록을 고치면 따라감), 새로 열어도 그대로. 직접 쓴 보고용 글은 어느 쪽에서도 그대로. 이름·글은 합성 값.
+for(const width of [412,1280])test(`[주간 정리] 4. 조직보고 [요약|원문]: 주 전체·줄마다, 한글 파일·3장 같은 글, 새로 열어도 그대로 ${width}`,async({page})=>{
+ test.setTimeout(120000);
+ const f=await weekLinesFixture(page,{width,hwpx:true,team:{sites:[{org:['나 지역 모임'],status:['- 지난 사업장 줄']}]}});
+ const rec=(id,org,day,text)=>({id,organization_id:org,occurred_at:`${day}T03:00:00Z`,raw_text:text,detail_text:null,doc:null,end_day:null,source_kind:null,created_at:`${day}T03:00:00Z`});
+ const raw=n=>`가상 ${n} 교섭 경과를 자세히 적은 첫 줄이고 사측 답변은 다음 주까지 받기로 했으며 쟁점은 셋으로 좁혀짐\n- 임금은 **2안** 다시 검토\n1) 인력 충원은 다음 교섭에서`;
+ const shown=n=>`가상 ${n} 교섭 경과를 자세히 적은 첫 줄이고 사측 답변은 다음 주까지 받기로 했으며 쟁점은 셋으로 좁혀짐\n임금은 2안 다시 검토\n1) 인력 충원은 다음 교섭에서`;
+ f.more.orgUpdates.push(rec('t-1',OA,'2026-11-17',raw('갑')),rec('t-2',OA,'2026-11-18',raw('을')),rec('t-3',OA,'2026-11-19',raw('병')),rec('t-9',OB,'2026-11-17',raw('정')));
+ const marks=[{id:'mk0',week_start:'2026-11-16',section:'org',ref_kind:'org_update',ref_key:'t-3',report_body:'가상 직접 쓴 보고용 글',choice:null,detail:null,updated_at:'2026-11-19T01:00:00Z'}],snaps=[];
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_line_marks',r=>{const sec=(new URL(r.request().url()).searchParams.get('section')||'').slice(3);return r.request().method()==='GET'?r.fulfill({json:marks.filter(m=>m.section===sec)}):r.fulfill({status:405,json:{}});});
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_snapshots',r=>{const m=r.request().method();if(m==='GET')return r.fulfill({json:[]});const b=r.request().postDataJSON();if(m==='PATCH')return r.fulfill({json:[]});snaps.push(b);return r.fulfill({status:201,json:[{week_start:b.week_start,confirmed_at:'2026-11-20T05:00:00Z'}]});});
+ const go=async()=>{await openJournal(page,width);await openWeekly(page);for(let i=0;i<6;i++)await page.locator('#journalRoot [data-journal-next]').click();
+  await expect(orgRow(page,OA).locator('.rw-line')).toHaveCount(3,{timeout:15000});await expect(page.locator('#journalRoot[data-journal-refreshing]')).toHaveCount(0);await expect(page.locator('#journalRoot [data-biz-summary-box] table').first()).toBeVisible();await expect(page.locator('#journalRoot [data-weekly-file="final"]')).toBeVisible();};
+ await go();
+ const row=orgRow(page,OA),text=id=>row.locator(`[data-rw-line="org_update:${id}"] .wl-text`),seg=orgTable(page).locator('.rw-text-seg'),site=page.locator(`#journalRoot [data-weekly-flow-cells="sites"] [data-wl-cell="${OB}"] [data-rw-line="org_update:t-9"] .wl-text`);
+ const press=async(id,item)=>{const l=row.locator(`[data-rw-line="org_update:${id}"]`);await l.locator('summary').click();await l.locator('.row-more').getByText(item,{exact:true}).click();};
+ const saved=()=>f.exec.rows.find(r=>r.week_start==='2026-11-16')?.draft?.org_text;
+ // 처음은 지금처럼 요약. 직접 쓴 줄 ⋯ 에는 고르기가 없다.
+ await expect(seg.locator('[aria-pressed="true"]')).toHaveText('요약');
+ await expect(text('t-1')).toHaveText(/…$/);
+ await expect(row.locator('[data-rw-line="org_update:t-3"] [data-rw-whole]')).toHaveCount(0);
+ // 두 칸 모두 잘리지 않고 눌린다.
+ for(const b of await seg.getByRole('button').all()){const box=await b.boundingBox();expect(box.x>=0&&box.x+box.width<=width).toBe(true);expect(await b.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);}
+ // 줄 하나만 원문으로.
+ await press('t-2','원문으로');
+ await expect.poll(()=>text('t-2').evaluate(e=>e.innerText)).toBe(shown('을'));
+ await expect(text('t-1')).toHaveText(/…$/);
+ expect(saved()).toMatchObject({all:false,lines:{'t-2':'full'}});
+ // 그 주 전체를 원문으로: 직접 쓴 글은 그대로, 3. 투쟁 사업장도 같은 글. 저장에는 기록 글이 들어가지 않는다.
+ await seg.getByRole('button',{name:'원문'}).click();
+ await expect.poll(()=>text('t-1').evaluate(e=>e.innerText)).toBe(shown('갑'));
+ await expect(text('t-3')).toHaveText('가상 직접 쓴 보고용 글');
+ await expect.poll(()=>site.evaluate(e=>e.innerText)).toBe(shown('정'));
+ expect(saved()).toMatchObject({all:true,lines:{}});expect(JSON.stringify(saved())).not.toContain('가상');
+ // 줄 하나만 요약으로, 새로 열어도 그대로.
+ await press('t-2','요약으로');await expect(text('t-2')).toHaveText(/…$/);
+ await page.reload();await go();
+ await expect(seg.locator('[aria-pressed="true"]')).toHaveText('원문');
+ await expect.poll(()=>text('t-1').evaluate(e=>e.innerText)).toBe(shown('갑'));
+ await expect(text('t-2')).toHaveText(/…$/);await expect(text('t-3')).toHaveText('가상 직접 쓴 보고용 글');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await seg.scrollIntoViewIfNeeded();await page.screenshot({path:`docs/design/screens/org-text/weekly-${width}.png`});
+ // 한글 파일 4. 1)·3. 2)와 확정 사진: 화면과 같은 글(줄바꿈은 문단 하나씩).
+ const short=await text('t-2').innerText();
+ const [d]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {report}=await savedHwpReport(d),linesOf=n=>shown(n).split('\n');
+ expect(report.orgs.find(o=>o.org.join(' ')==='가상 노동조합').status).toEqual([`- 11.17. ${linesOf('갑')[0]}`,...linesOf('갑').slice(1),`- 11.18. ${short}`,'- 11.19. 가상 직접 쓴 보고용 글']);
+ expect(report.sites.find(o=>o.org.join(' ')==='나 지역 모임').status.slice(-3)).toEqual([`- 11.17. ${linesOf('정')[0]}`,...linesOf('정').slice(1)]);
+ await expect.poll(()=>snaps.length).toBe(1);
+ expect(snaps[0].rows.find(r=>r.section==='org'&&r.ref_key===OA).lines.map(l=>[l.full===true,l.text])).toEqual([[true,shown('갑')],[false,short],[false,'가상 직접 쓴 보고용 글']]);
+ expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
+});
+
 // WEEKLY-세부내용표(2026-11-29 사용자 결정, docs/design/approved/weekly-tidy.md ⑦): 전환 주(11.9)부터 2) 세부 내용 = 제목만 제안 + 하나씩 넣는 회의 결과 표.
 // 머리 '2) 세부 내용'(뒤 설명 없음) · 제안 줄마다 [불러오기][넣기][빼기] 같은 자리 · 회의 결과 없는 줄 [불러오기] 꺼짐(누르면 요청 없음) · (1)(2) 차례 + 바로 밑 표 ·
 // [넣기] = 제목·일시·장소 · [불러오기] = 모든 칸 · [빼기] → 되돌리기 · [+ 표 추가] 빈 표 자리표시 · ⋮ [회의 결과 불러오기] 칸에 글이 있으면 묻기 · 끌어 순서(키보드 Alt+↑) ·

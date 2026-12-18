@@ -8,7 +8,7 @@
 // - 내용은 업무 글이다. 로그·오류 보고에 내용을 쓰지 않는다. 브라우저 저장소에 아무것도 두지 않는다.
 
 import {readIssued, newerIssued} from './weekly-lines.mjs';
-import {readExtras, mergeExtras, EXTRA_KEYS, readProposed, readPlaces, FEEDBACK_LINE_CHARS} from './weekly-feedback.mjs';
+import {readExtras, mergeExtras, EXTRA_KEYS, readProposed, readPlaces, readOrgText, withOrgText, FEEDBACK_LINE_CHARS} from './weekly-feedback.mjs';
 import {withPick, pickKey, readPicks, PICK_KIND, ANSWER_ACTS, LINE_ACTS, HAVE_ACT} from './weekly-picks.mjs';
 import {cleanTitleEdit, titleFields, readHq, readSiteLayout} from './weekly-schedule-rows.mjs';
 import {readDiscuss} from './weekly-discuss.mjs';
@@ -609,4 +609,21 @@ export async function readCarriedLayout(start, rt = window.KPTURuntime) {
     for (const row of Array.isArray(rows) ? rows : []) { const l = readSiteLayout(row?.layout); if (l) return l; }
     return null;
   } catch { return null; }
+}
+// 조직 보고 [요약|원문](요청 4728): 그 주에 쓰이는 고르기 = 그 주까지 가운데 값이 있는 가장 나중 주의 것('그 주부터' 이어짐 — 보고용 표시와 같은 규칙).
+// 반환 {missing, orgText: {week, at, all, lines} | null}. 표·칸이 아직 없으면 missing. 읽기 실패는 던진다(원문으로 고른 주가 조용히 요약으로 나가지 않게).
+export async function readOrgTextFor(start, rt = window.KPTURuntime) {
+  if (!DAY.test(String(start))) throw new Error('week');
+  let rows;
+  try { rows = await rt.api(`${TABLE}?workspace_id=eq.${encode(workspaceOf(rt))}&week_start=lte.${start}&draft->org_text=not.is.null&select=week_start,org_text:draft->org_text&order=week_start.desc&limit=8`, {singleFlight:false}); }
+  catch (error) { if (missingDraft(error)) return {missing:true, orgText:null}; throw error; }
+  for (const row of Array.isArray(rows) ? rows : []) { const value = readOrgText(row?.org_text); if (value) return {missing:false, orgText:{week:String(row.week_start), ...value}}; }
+  return {missing:false, orgText:null};
+}
+// 고르기 한 번 쓰기: 그 주 행을 다시 읽고 org_text 만 바꾼다(carried = 지난주에서 이어 쓰던 값 — 그 주에 처음 고를 때의 바탕).
+export async function changeOrgText({start, carried = null, change}, rt = window.KPTURuntime) {
+  const at = new Date().toISOString();
+  const r = await changeWeekDocs({start, change:draft => { const out = draft ? {...draft} : emptyDraft(), extras = readExtras(out); return putExtras(out, {...extras, org_text:withOrgText(extras.org_text ?? carried, change, at)}); }}, rt);
+  if (r.missing) return {missing:true};
+  return {missing:false, row:r.row, orgText:{week:start, ...readOrgText(r.row.draft?.org_text)}};
 }
