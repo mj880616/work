@@ -214,7 +214,7 @@ test('두 기기가 같이 처음 저장: 서버가 이미 옷장이 있다고 �
   expect(s.folders.filter(f => f.name === '옷장').map(f => f.id)).toEqual([U(70)]); expect(s.folders.find(f => f.name === '상의').parent_id).toBe(U(70));
 });
 
-test('노트 폴더 ⋯: 옷장이 이미 있으면 [생활 › 옷장으로]가 없고, 없으면 그 폴더가 생활 옷장이 됨', async ({ page }) => {
+test('노트 폴더 ⋯: 옷장이 이미 있으면 [생활 옷장으로]가 없고, 없으면 그 폴더가 생활 옷장이 됨', async ({ page }) => {
   const { s } = await open(page, 1280, 900, { query: '?view=home', folders: [folder(5, '가상 서랍')], notes: [note(U(105), '가상 외투', U(5))] });
   await page.evaluate(() => window.KPTURouter.go('basket', { source: 'delegated' })); await chooseBasketKind(page, 'note');
   await page.locator(`#basketView [data-nx-tree] [data-nx-folder="${U(5)}"]`).first().click({ button: 'right' });
