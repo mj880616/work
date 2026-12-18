@@ -105,9 +105,13 @@ export async function clickView(page,view){
         }
         await page.waitForFunction(()=>['basket','outside','recs','reading','arsenal'].includes(window.KPTURouter?.current)&&!document.getElementById((window.KPTURouter.current)+'View')?.classList.contains('hidden'));
         // 메뉴 정리 ①만 든 화면: 폰 노트 화면에 아래 막대가 아직 없다(②가 놓는다). 그때만 다른 화면의 바로 가기와 같은 한 걸음 길로 연다 — ②가 들어가면 이 줄을 지운다.
-        if(!await page.locator('[data-read-bar-item]:visible').count())await page.evaluate(v=>(window.KPTUDeferredFeatures?.openView?.(v)??window.KPTURouter.go(v,{source:'delegated'})),view);
+        if(!await page.locator('[data-read-bar-item]:visible').count()){
+          await page.evaluate(v=>(window.KPTUDeferredFeatures?.openView?.(v)??window.KPTURouter.go(v,{source:'delegated'})),view);
+          await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden'),view);
+          return;
+        }
       }
-      if(await page.evaluate(()=>window.KPTURouter?.current)!==view)await openReadPlace(page,view);
+      await openReadPlace(page,view);
       await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden'),view);
       return;
     }
