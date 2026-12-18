@@ -28,6 +28,20 @@ export async function openSettings(page){
 }
 /** 설정 화면을 열고 그 줄(선택자)을 누른다. */
 export async function clickSettingsRow(page,selector){const view=await openSettings(page);const row=view.locator(selector);await row.click();return row}
+// MENU125: 폰에서 하단바 [노트] 칸을 누르고 그 안 읽기 화면으로 가는 길(읽기 화면에 있다가 눌러도 노트를 거쳐 새로 들어간다).
+async function openReadFromNote(page,view){
+  const noteCell=page.locator('.mobile-tabs [data-menu-id="note"]:visible');
+  if(await noteCell.count())await noteCell.click();
+  else{
+    await accountButton(page).click();
+    await page.locator('#mobileMenu [data-menu-id="note"]:visible').click();
+    await page.locator('#mobileMenu').waitFor({state:'hidden'});
+  }
+  await page.waitForFunction(()=>window.KPTURouter?.current==='basket'&&!document.getElementById('basketView')?.classList.contains('hidden'));
+  if(await page.locator('[data-read-bar-item]:visible').count())return openReadPlace(page,view);
+  // 메뉴 정리 ①만 든 화면: 폰 노트 화면에 아래 막대가 아직 없다(②가 놓는다). 그때만 다른 화면의 바로 가기와 같은 한 걸음 길로 연다 — ②가 들어가면 이 줄을 지운다.
+  await page.evaluate(v=>(window.KPTUDeferredFeatures?.openView?.(v)??window.KPTURouter.go(v,{source:'delegated'})),view);
+}
 export async function clickView(page,view){
   // HOME-업무일지홈: 업무일지는 홈이다(메뉴 [홈]).
   if(view==='journal')view='home';
@@ -95,23 +109,8 @@ export async function clickView(page,view){
     // MENU125b: 읽을 거리·저장한 글은 [노트] 칸 안 칸이다 — 폰은 [노트] 칸을 누른 뒤 아래 막대·제목 고르기(openReadPlace).
     if(SUB_GROUP[view]==='note'){
       const inNote=await page.evaluate(()=>['basket','outside','recs','reading','arsenal'].includes(window.KPTURouter?.current));
-      if(!(inNote&&await page.locator('[data-read-bar-item]:visible').count())){
-        const noteCell=page.locator('.mobile-tabs [data-menu-id="note"]:visible');
-        if(await noteCell.count())await noteCell.click();
-        else{
-          await accountButton(page).click();
-          await page.locator('#mobileMenu [data-menu-id="note"]:visible').click();
-          await page.locator('#mobileMenu').waitFor({state:'hidden'});
-        }
-        await page.waitForFunction(()=>['basket','outside','recs','reading','arsenal'].includes(window.KPTURouter?.current)&&!document.getElementById((window.KPTURouter.current)+'View')?.classList.contains('hidden'));
-        // 메뉴 정리 ①만 든 화면: 폰 노트 화면에 아래 막대가 아직 없다(②가 놓는다). 그때만 다른 화면의 바로 가기와 같은 한 걸음 길로 연다 — ②가 들어가면 이 줄을 지운다.
-        if(!await page.locator('[data-read-bar-item]:visible').count()){
-          await page.evaluate(v=>(window.KPTUDeferredFeatures?.openView?.(v)??window.KPTURouter.go(v,{source:'delegated'})),view);
-          await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden'),view);
-          return;
-        }
-      }
-      await openReadPlace(page,view);
+      if(inNote&&await page.locator('[data-read-bar-item]:visible').count())await openReadPlace(page,view);
+      else await openReadFromNote(page,view);
       await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden'),view);
       return;
     }
@@ -186,9 +185,11 @@ export async function openHwpFromNote(page){
 // 그 칸이 연 첫 화면이 원하는 화면이 아니면 화면 맨 위 하위 탭 줄을 누른다. 옛 [저장한 글]·[읽을 거리]·[아스날]·[자료실] 칸을 바로 누르던 시험이 쓴다.
 export async function clickSheetSub(page,view){
   const group={library:'files',files:'files',photos:'files',outside:'note',recs:'note',reading:'note',arsenal:'note'}[view];
-  if(group==='note'){ // MENU125: 읽기 화면은 [노트] 칸 안 — 창을 닫고 clickView와 같은 길
+  if(group==='note'){ // MENU125: 읽기 화면은 [노트] 칸 안 — 창을 닫고 [노트] 칸부터 누른다
     if(await page.locator('#mobileMenu:not([hidden])').count()){await page.keyboard.press('Escape');await page.locator('#mobileMenu').waitFor({state:'hidden'});}
-    return clickView(page,view);
+    await openReadFromNote(page,view);
+    await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden'),view);
+    return;
   }
   // 칸이 여는 화면은 그 칸의 data-view(menu-layout.js가 viewOf로 적음)다. 그 화면이 열릴 때까지 기다린다 — '묶음 안 어느 화면'만 기다리면
   // 이미 그 묶음의 다른 화면(예: 저장한 글)에 있을 때 이동이 끝나기 전에 통과해, 사라지는 앞 화면의 하위 탭을 누르려다 멈췄다.
