@@ -4,6 +4,7 @@ import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
 import { readPicked } from './helpers/read-switch.mjs';
 import { readingTrashRoutes, toTrash } from './helpers/reading-trash-server.mjs';
+import { marksTab } from './helpers/note-view.mjs';
 // S62-13 NOTE-News밑줄보관보기(명진 11/15 '가'·'추천대로', 시안 docs/design/mockups/note-news-marks.html ①~④):
 // 노트 [폴더] 목록 맨 아래 'News에서' + [밑줄 n]·[보관한 글 n]. 복사본 없이 News와 같은 서버 자료(app_news_highlights, app_outside_marks·app_news_items 별표)를 읽는다.
 // 밑줄 ⋯ = News 밑줄 메뉴 + [원문에서 보기], 보관한 글 [전체|뉴스|사회운동 글], 노트 검색이 밑줄·보관도 찾음('노트 n · 밑줄 n · 보관 n'),
@@ -97,7 +98,7 @@ const navRow = (page, id, width) => page.locator(`${width < 600 ? '#noteRows' : 
 const box = page => page.locator('#basketView [data-nnm]');
 // NOTE-밑줄탭(2026-11-30 사용자 "밑줄도 메모처럼 따로 탭을 만들어 주는 게 어때요? 그리고 폴더에서는 밑줄이랑 메모를 빼는 거죠"):
 // 밑줄 목록은 노트 보기 [밑줄](폴더 아래 '밑줄' 줄은 없음). 줄 모양·메뉴·누르면 원문 그 자리는 그대로("밑줄은 지금이 좋아 유지").
-const hlView = (page, width) => press(page, page.locator('.nv-switch [data-note-view="highlight"]'), width);
+const hlView = async (page, width) => press(page, await marksTab(page, 'highlight'), width); // MENU125b: [밑줄·메모] 칸 안 [밑줄]
 
 for (const width of [412, 880, 1280]) {
   test(`${width}: 폴더 아래는 저장한 글·휴지통만(밑줄·메모 줄 없음) · 보기 [밑줄] = 밑줄 목록(출처 칩·⋯ 메뉴에 원문에서 보기) · 내 작업공간 자료만 읽음`, async ({ page }) => {

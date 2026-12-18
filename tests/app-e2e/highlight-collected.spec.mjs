@@ -11,6 +11,7 @@ import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
 import { readPicked } from './helpers/read-switch.mjs';
+import { marksTab } from './helpers/note-view.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const A = 'a9140000-0000-4000-8000-000000000001', NT = 'a9140000-0000-4000-8000-0000000000c1';
@@ -110,7 +111,7 @@ async function readingMarks(page) {
 async function noteMarks(page, n) {
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  const tab = page.locator('.nv-switch [data-note-view="highlight"]');
+  const tab = await marksTab(page, 'highlight'); // MENU125b: [밑줄·메모] 칸을 열고 그 안 전환
   await expect(tab).toBeVisible();
   if ((await tab.getAttribute('aria-pressed')) !== 'true') await tab.click();
   await expect(page.locator('[data-nt-chips] [data-hl-group=""]')).toHaveText(`전체 ${n}`);

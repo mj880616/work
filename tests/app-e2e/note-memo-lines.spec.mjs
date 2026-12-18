@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { routeMemos } from './helpers/memo-server.mjs';
+import { marksTab } from './helpers/note-view.mjs';
 
 // MML1(요청 #3961, 2026-12-09 사용자 "밑줄은 화면이 예쁜데 메모는 칙칙. 메모를 밑줄처럼."):
 // - 노트 › [메모] 보기 줄 = [밑줄] 보기 줄과 같은 공용 줄 부품(.nh-row · .nh-open · .nh-q 색 막대 · .nh-meta · ⋯), 같은 흰 카드(.nnm-card).
@@ -68,12 +69,12 @@ for (const width of [412, 1280]) {
   test(`[메모] 줄 = [밑줄] 줄과 같은 공용 줄 부품·색 막대·여러 줄, 칩 개수 그대로, ⋯ 메뉴로 수정·삭제 (${width})`, async ({ page }) => {
     const { errors, memos } = await fixture(page, width);
     // 밑줄 보기 줄의 모양(기준).
-    await press(page, tab(page, 'highlight'), width);
+    await press(page, await marksTab(page, 'highlight'), width);
     const hlRow = page.locator('#basketView [data-nnm] .nh-row').first();
     await expect(hlRow).toBeVisible();
     const hl = await shape(hlRow);
 
-    await press(page, tab(page, 'comment'), width);
+    await press(page, await marksTab(page, 'comment'), width);
     await expect(page.locator('[data-memo-group]')).toHaveText(['전체 2', '노트 2']);
     const pen = line(page, '첫째 줄 가상 생각'), plain = line(page, '노트 전체에 단 가상 메모');
     await expect(pen).toBeVisible();

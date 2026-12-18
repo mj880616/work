@@ -5,6 +5,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
+import { marksTab } from './helpers/note-view.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const A = 'a7000000-0000-4000-8000-000000000001';
@@ -57,7 +58,7 @@ async function server(page, { bodyDelay = 0 } = {}) {
 async function openNoteMarks(page, width) {
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  const tab = page.locator('.nv-switch [data-note-view="highlight"]');
+  const tab = await marksTab(page, 'highlight'); // MENU125b: [밑줄·메모] 칸을 열고 그 안 전환
   await expect(tab).toBeVisible();
   if ((await tab.getAttribute('aria-pressed')) !== 'true') await tab.click();
   await expect(page.locator('#basketView [data-nnm] .nh-row').first()).toBeVisible();

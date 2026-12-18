@@ -3,6 +3,7 @@ import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { routeMemos } from './helpers/memo-server.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
+import { marksTab } from './helpers/note-view.mjs';
 
 // S69-94 NOTE-메모통일(명진 11/25 03:14~03:17 "생각 질문 인용 구분은 불필요 / 걍 다 메모로 통일 / 남기는 형식은 댓글인데 부르는 명칭은 메모 남기기 /
 // 메모를 모아두는 화면에서는 메모도 보이지만 그 메모를 남긴 원문 기록으로 연결도 되어야"):
@@ -134,6 +135,7 @@ for (const width of [390, 1280]) {
 
     // 노트 › [메모] 보기(옛 [댓글]): 탭 이름 '메모', 생각·질문·인용 칩 없음, 출처 칩.
     await notes(page);
+    await marksTab(page, 'comment'); // MENU125b: [밑줄·메모] 칸을 열면 그 안 [메모] 전환이 보인다
     await expect(view(page)).toHaveText('메모');
     await expect(page.locator('.nv-switch')).not.toContainText('댓글');
     await tap(page, view(page), width);
@@ -170,6 +172,7 @@ for (const width of [390, 1280]) {
 
     // 노트 메모 줄 → 그 노트가 열리고 그 메모로.
     await notes(page);
+    await marksTab(page, 'comment');
     await tap(page, view(page), width);
     await tap(page, line(page, '옛 댓글 질문?').locator('[data-memo-open]'), width);
     await expect(page.locator('[data-note-detail]')).toBeVisible();
@@ -210,6 +213,7 @@ test('[폴더]에는 메모·밑줄 줄이 없고 [메모] 보기 단추로 모�
   await notes(page);
   await expect(page.locator('#noteRows [data-nx-trash-item]')).toBeVisible();
   await expect(page.locator('#noteRows [data-nx-memo-item], #noteRows [data-nx-memos], #noteRows [data-nx-news-item="news-hl"]')).toHaveCount(0);
+  await marksTab(page, 'comment');
   await view(page).tap();
   await expect(view(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#noteRows [data-memo-line]')).toHaveCount(4);

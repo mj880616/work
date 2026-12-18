@@ -5,6 +5,7 @@ import { segBox } from './helpers/seg-box.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { nbBlank } from './helpers/note-board-fixture.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
+import { noteViewBtn } from './helpers/note-view.mjs';
 
 // NOTE-보기3가지 (요청함 10/29 15:05, 명진 15:10 '추천대로'): 노트 검색 칸 오른쪽 [폴더|목록|보드](S68-38 옛 이름 포스트잇).
 // 목록 = 모든 노트 최근 고친 순 한 줄(폴더 꼬리표·날짜), 보드 = 끝없이 넓은 판 위 제목만 보이는 같은 크기 작은 카드(S68-38), 끌어 놓으면
@@ -43,7 +44,7 @@ async function fixture(page, width) {
   await expect(page.locator('[data-nx-count]')).toHaveText('노트 · 3');
   return { rows, writes, errors };
 }
-const view = (page, name) => page.locator(`.nv-switch [data-note-view="${name}"]`);
+const view = (page, name) => noteViewBtn(page, name); // MENU125b: 보드·달력은 아래 막대·왼쪽 메뉴 칸
 const press = async (page, l, width) => { await expect(l).toBeVisible(); if (width < 761) await l.tap(); else await l.click(); };
 
 for (const width of [412, 884, 1440]) {

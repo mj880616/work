@@ -4,6 +4,7 @@
 // 새 길을 고치거나 만들면 여기에 한 줄 더한다.
 import { expect } from '@playwright/test';
 import { notesNewsFixture, noteNewsRow, noteNewsBox, SAVED_COUNT } from './notes-news.mjs';
+import { marksTab } from '../note-view.mjs';
 
 const press = async (loc, width) => { await loc.scrollIntoViewIfNeeded(); if (width < 761) await loc.tap(); else await loc.click(); };
 const newsOpen = async page => {
@@ -28,7 +29,7 @@ export const BACK_PATHS = [
     id: 'note-mark', name: '노트 [밑줄] 보기 → 원문 글(읽을 거리 글 보기)', widths: [390, 1280], view: 'basket',
     async boot(page, width) {
       const s = await notesNewsFixture(page, width);
-      await press(page.locator('.nv-switch [data-note-view="highlight"]'), width); // NOTE-밑줄탭: 옛 폴더 '밑줄' 줄 자리
+      await press(await marksTab(page, 'highlight'), width); // NOTE-밑줄탭: 옛 폴더 '밑줄' 줄 자리
       await expect(noteNewsBox(page).locator('.nh-row')).toHaveCount(2);
       return s;
     },

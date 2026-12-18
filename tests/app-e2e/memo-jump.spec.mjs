@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { routeMemos } from './helpers/memo-server.mjs';
+import { marksTab } from './helpers/note-view.mjs';
 // HLJ1(요청 3958번, 2026-12-09 사용자 — 폰 412 노트 › [메모] 탭): 읽을 거리 글에 단 형광펜 메모 줄을 누르면
 //  ① 한 번에(처음 누를 때도) ② 맨 아래 메모 칸이 아니라 본문 속 그 형광펜·메모 한 줄 자리로 간다 — 머리 줄 아래·하단바 위에 보인다.
 //  ③ 뒤로 가기 한 번 = 메모 모아 보기. ④ 본문이 늦게 오거나 글 안 사진이 늦게 와도 한 번에. ⑤ 글 전체 메모(형광펜 없음)는 지금처럼 아래 메모 칸 그 줄.
@@ -76,7 +77,7 @@ async function start(page, width, opts) {
 async function openMemoView(page) {
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  const tab = page.locator('.nv-switch [data-note-view="comment"]');
+  const tab = await marksTab(page, 'comment'); // MENU125b: [밑줄·메모] 칸을 열고 그 안 전환
   await expect(tab).toBeVisible();
   if ((await tab.getAttribute('aria-pressed')) !== 'true') await tab.click();
   await expect(page.locator(`#noteRows [data-memo-line="${MQ}"]`)).toBeVisible();

@@ -6,6 +6,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
+import { marksTab } from './helpers/note-view.mjs';
 
 test.use({ hasTouch: true });
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -140,7 +141,7 @@ test('[달력] 폰 밀기: 밑줄 → 달력 → 밑줄 (412)', async ({ page })
   await page.evaluate(() => window.KPTURouter.go('basket', { source: 'delegated' }));
   await chooseBasketKind(page, 'note');
   await expect(page.locator('[data-nx-count]')).toHaveText('노트 · 3');
-  await page.locator('.nv-switch [data-note-view="highlight"]').tap(); // NOTE-밑줄탭: [달력] 바로 앞은 [밑줄]
+  await (await marksTab(page, 'highlight')).tap(); // MENU125b: [밑줄·메모] 칸 안 [밑줄]
   // 손가락 밀기는 다른 화면 시험(calendar-month-view)과 같이 touches 값을 붙인 사건으로 낸다.
   const swipe = dx => page.locator('[data-nx-body]').evaluate((el, dx) => {
     const r = el.getBoundingClientRect(), x = 206, y = r.top + 60;
