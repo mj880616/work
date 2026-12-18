@@ -7,6 +7,7 @@ import {seoulDateKey} from './meeting-time.js';
 import {asPicture} from './picture-file.mjs';
 import {uploadBasketFile, driveFileUrl} from './basket-upload.js';
 import {trackUpload} from './upload-progress.js';
+import {cutoutPicBlob} from './wardrobe-cutout-blob.js';
 import {holdPhotoMaker, forgetPhotoBlob, localImageBlob} from './photo-share.js';
 import {slotBox, slotLoading, slotShown, slotFailed, slotPreview, slotTiming} from './img-slot.js';
 import {diaryDocToStore, diaryDocError, docPhotoIds} from './diary-doc.mjs';
@@ -402,7 +403,8 @@ export function diaryPhotoUrl(noteId, fileId, size = 'small', {rt = window.KPTUR
     const response = await fetcher(`${rt.config.url}/functions/v1/${via ? 'wardrobe-sheet' : 'basket-files'}?${query}`, {headers:{apikey:rt.config.key, Authorization:'Bearer ' + token}});
     const type = response.headers.get('content-type') || '';
     if (!response.ok || !/^image\//.test(type)) throw new Error('photo');
-    return URL.createObjectURL(await response.blob());
+    const blob = await response.blob();
+    return URL.createObjectURL(via === 'pic' ? await cutoutPicBlob(blob) : blob); // 시트 그림은 옷만 남겨 붙인다(별 표시 제거, 깜박임 없이 한 번에)
   })();
   photoCache.set(key, flight);
   flight.then(url => { if (photoCache.get(key) === flight) photoReady.set(key, url); }, () => { if (photoCache.get(key) === flight) photoCache.delete(key); });
