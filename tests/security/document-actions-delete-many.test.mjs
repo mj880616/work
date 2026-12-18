@@ -1,18 +1,18 @@
-// S70 LIB-묶음삭제: document-actions 'delete-many'(여러 자료 한 요청) — 같은 owner 검사·같은 지우기 순서,
+// S70 LIB-묶음삭제 → TRASH-자료실자료 ②: document-actions 'purge'(휴지통 자료 여럿을 한 요청으로 영구 삭제) — 같은 owner 검사·같은 지우기 순서,
 // 드라이브에서 가져온(연결만 한) 원본은 Drive를 건드리지 않음, 다른 작업공간 자료 거절, Drive 연결 문제면 남은 것 멈춤.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { harness } from '../fixtures/document-actions-harness.mjs';
 
 const uid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const made = (n, ws = 'ws-1') => ({ id: uid(n), workspace_id: ws, file_id: `file-${n}`, classification_note: '파일명 기반 자동분류' });
-const linked = (n, note = '드라이브에서 가져옴 · 파일명 기반 자동분류') => ({ id: uid(n), workspace_id: 'ws-1', file_id: `file-${n}`, classification_note: note });
+const made = (n, ws = 'ws-1') => ({ id: uid(n), workspace_id: ws, file_id: `file-${n}`, classification_note: '파일명 기반 자동분류', deleted_at: '2026-12-01T00:00:00Z' });
+const linked = (n, note = '드라이브에서 가져옴 · 파일명 기반 자동분류') => ({ id: uid(n), workspace_id: 'ws-1', file_id: `file-${n}`, classification_note: note, deleted_at: '2026-12-01T00:00:00Z' });
 const byId = docs => Object.fromEntries(docs.map(d => [d.id, d]));
 const drivePatches = calls => calls.filter(c => c.path.includes('googleapis.com/drive/v3/files/') && c.method === 'PATCH');
 const docDeletes = calls => calls.filter(c => c.method === 'DELETE' && c.path.includes('/rest/v1/app_documents'));
-const send = (h, ids) => h.send({ action: 'delete-many', document_id: undefined, document_ids: ids });
+const send = (h, ids) => h.send({ action: 'purge', document_ids: ids });
 
-test('delete-many removes every listed own document in one request and trashes only app-made Drive files', async () => {
+test('purge removes every listed own document in one request and trashes only app-made Drive files', async () => {
   const docs = [made(1), made(2), linked(3), linked(4, '드라이브 정리 대기에서 등록 · 파일명 기반 자동분류'), made(5)];
   const h = harness({ docsById: byId(docs), fileIds: docs.map(d => d.file_id) });
   const r = await send(h, docs.map(d => d.id));
@@ -31,7 +31,7 @@ test('delete-many removes every listed own document in one request and trashes o
   assert.equal(h.calls.filter(c => new URL(c.path).pathname === '/token').length, 1);
 });
 
-test('delete-many refuses another workspace document without touching it', async () => {
+test('purge refuses another workspace document without touching it', async () => {
   const docs = [made(1), made(2, 'ws-other')];
   const h = harness({ docsById: byId(docs), fileIds: docs.map(d => d.file_id) });
   const r = await send(h, docs.map(d => d.id));
@@ -41,7 +41,7 @@ test('delete-many refuses another workspace document without touching it', async
   assert.ok(!drivePatches(h.calls).some(c => c.path.includes('file-2')));
 });
 
-test('delete-many needs an owner workspace and a clean id list', async () => {
+test('purge needs an owner workspace and a clean id list', async () => {
   const docs = [made(1)];
   const none = harness({ docsById: byId(docs), owned: [] });
   const r = await send(none, [uid(1)]);
@@ -57,7 +57,7 @@ test('delete-many needs an owner workspace and a clean id list', async () => {
   }
 });
 
-test('delete-many stops the rest when the Drive connection is gone, but still drops linked originals that need no Drive', async () => {
+test('purge stops the rest when the Drive connection is gone, but still drops linked originals that need no Drive', async () => {
   const docs = [made(1), made(2), made(3)];
   const h = harness({ docsById: byId(docs), fileIds: docs.map(d => d.file_id), driveConnections: {} });
   const r = await send(h, docs.map(d => d.id));
@@ -71,9 +71,9 @@ test('delete-many stops the rest when the Drive connection is gone, but still dr
   assert.equal(keep.calls.filter(c => c.path.includes('googleapis.com')).length, 0);
 });
 
-test('single delete keeps a Drive-imported original in Drive too', async () => {
+test('purge of one keeps a Drive-imported original in Drive too', async () => {
   const h = harness({ docsById: byId([linked(9)]), fileIds: ['file-9'] });
-  const r = await h.send({ document_id: uid(9) });
+  const r = await h.purge({ document_ids: [uid(9)] });
   assert.equal(r.status, 200);
   assert.deepEqual([r.body.drive_result, r.body.drive_preserved, r.body.reason], ['preserved', true, 'linked_original']);
   assert.equal(drivePatches(h.calls).length, 0);
