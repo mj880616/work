@@ -90,7 +90,7 @@ async function fixture(page, { features = ['calls', 'gdrive_photos'], status = {
 async function openPhotos(page, width) {
   if (width <= 760) {
     // S68-37: 저장된 메뉴 순서가 없는 계정은 [사진]이 기본 하단바 칸, 순서를 저장한 계정은 [메뉴] 창 칸이다.
-    await page.locator('.mobile-tabs [data-view="photos"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
+    { await page.locator('.mobile-tabs [data-menu-id="files"]:visible').click(); await page.locator('#appView [data-menu-sub-tabs] [data-view="photos"]:visible').click(); } // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '사진', exact: true }).click();
   await expect(page.locator('#photosView')).toBeVisible();
 }
@@ -380,7 +380,7 @@ for (const width of [412, 840, 1280]) {
   });
 }
 
-// S62-36 UI-클라우드연결안내통일(명진 11/16): 원드라이브·구글 드라이브 둘 다 연결 전이면 [파일]과 같은 한 칸
+// S62-36 UI-클라우드연결안내통일(사용자 11/16): 원드라이브·구글 드라이브 둘 다 연결 전이면 [파일]과 같은 한 칸
 // ('연결된 클라우드가 없어요.' + 아래 줄 [원드라이브 연결][구글 드라이브 연결]). 구글 드라이브 칩이 꺼져 있어도(PC 처음 기본값) 두 버튼,
 // [구글 드라이브 연결]을 누르면 칩을 먼저 켜고(서버 view_prefs) drive-start로 간다. 화면 사진은 SHOT_DIR을 줄 때만.
 for (const width of [412, 1280]) {

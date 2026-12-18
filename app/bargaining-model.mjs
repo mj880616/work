@@ -2,12 +2,19 @@
 // 화면(조직 상세 '교섭' 칸·한 건 창)·뒤 단계(만료 표시·보고 표·Claude 읽기 도구)가 모두 이 모듈 하나로 계산한다.
 // 값 목록은 DB 검사(supabase/migrations/20261214100000_bargaining_cases.sql)와 같아야 한다 — tests/bargaining-model.test.mjs가 대조한다.
 
+import {orgKind} from './org-name-match.mjs';
+
 export const KINDS = Object.freeze([['wage', '임협'], ['collective', '단협'], ['supplement', '보충협약'], ['subcontract', '원하청']]);
 export const KIND_TITLE = Object.freeze({wage: '임금교섭', collective: '단체교섭', supplement: '보충교섭', subcontract: '원하청교섭'});
 export const STATUSES = Object.freeze([['preparing', '준비중'], ['bargaining', '교섭진행중'], ['tentative', '잠정합의'], ['concluded', '체결']]);
 export const METHODS = Object.freeze([['assembly', '총회'], ['electronic', '전자투표'], ['delegates', '대의원대회']]);
 export const RESULTS = Object.freeze([['passed', '가결'], ['failed', '부결']]);
 export const MANDATE_KINDS = Object.freeze([['negotiate', '교섭권 위임장'], ['conclude', '체결권 위임장']]);
+// 위임장은 지부 조직만 쓴다(2026-12-18 사용자 요청: 노조 본조는 해당 없음). 'union'만 칸을 빼고, 종류를 모르면 지금처럼 둔다. 이미 저장된 자료는 지우지 않는다(안 보일 뿐).
+export const needsMandate = orgName => orgKind(orgName) !== 'union';
+export const MANDATE_FILE_KINDS = Object.freeze(['negotiate_mandate', 'conclude_mandate']);
+export const fileKindsFor = orgName => needsMandate(orgName) ? FILE_KINDS : FILE_KINDS.filter(([k]) => !MANDATE_FILE_KINDS.includes(k));
+export const visibleFiles = (files, orgName) => needsMandate(orgName) ? (files ?? []) : (files ?? []).filter(f => !MANDATE_FILE_KINDS.includes(f.file_kind));
 export const SCOPES = Object.freeze([['wage_only', '임협만'], ['wage_collective', '임단협'], ['other', '기타']]);
 // 파일 종류 7개(③ PR 화면에서 씀). 셋째 칸은 이름표 아래 작은 회색 줄.
 export const FILE_KINDS = Object.freeze([

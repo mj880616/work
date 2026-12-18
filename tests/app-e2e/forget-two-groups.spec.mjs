@@ -54,8 +54,8 @@ for(const width of [412,1280])test(`가족 기능이 있으면 '업무 n'·'가�
   // 색만으로 가르지 않는다: 두 머리 줄의 글자('업무'·'가족')가 다르다. 앞 표시(■·●)는 없다. (머리 줄 보이는 높이·누르는 범위는 아래 별도 시험)
   await expect(list(page).locator('.nbx-gmark')).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  // 줄 모양·버튼은 그대로(같은 부품): 가족 줄에도 [이미 함][참고함][무시] ⋯.
-  await expect(grp(page,'family').locator('[data-nbx-row] [data-nbx-act]')).toHaveCount(3);
+  // 줄 모양·버튼은 그대로(같은 부품): 가족 줄은 [이미 함][참고함][무시] + ⋯ 대신 [보낼 곳](메뉴 항목이 하나뿐, 2026-12-18 사용자 결정).
+  await expect(grp(page,'family').locator('[data-nbx-row] [data-nbx-act]')).toHaveText(['이미 함','참고함','무시','보낼 곳']);
 });
 
 // V90-HM3 ① 시안 C: 머리 줄 보이는 높이는 시안대로 가늘게(--ds-compact-height 32px 상당, ≤34px), 누르는 범위는 공용 규칙처럼 44px 이상(::after).

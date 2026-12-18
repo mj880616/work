@@ -33,7 +33,7 @@ async function boot(page, path, { features = ['outside', 'arsenal'] } = {}) {
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
 }
 const nav = page => page.locator('#appView>.app-nav');
-const readRows = page => nav(page).locator('[data-nav-sub="read"] .nav-sub-btn');
+const readRows = page => nav(page).locator('[data-nav-sub="note"] .nav-sub-btn');
 const current = page => page.evaluate(() => window.KPTURouter?.current);
 // 지금 보는 줄 = .active 또는 aria-current. 이름(보이는 글자)으로 돌려준다.
 const picked = loc => loc.evaluateAll(rows => rows.filter(r => r.matches('.active,[aria-current]')).map(r => r.textContent.trim()));

@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 
 const current = page => page.evaluate(() => window.KPTURouter?.current);
-const navRow = (page, item) => page.locator(`#appView > .app-nav [data-nav-sub="read"] [data-read-bar-item="${item}"]`);
+const navRow = (page, item) => page.locator(`#appView > .app-nav [data-nav-sub="note"] [data-read-bar-item="${item}"]`);
 const bar = page => page.locator('[data-read-bar]');
 const pick = page => page.locator('[data-read-pick]:visible');
 
@@ -44,7 +44,7 @@ for (const width of [1280, 884]) test(`PC 틀 ${width}: 네 화면(읽을 거리
   for (const [item, view, tab] of [['saved', 'reading', null], ['marks', 'reading', 'marks'], ['memos', 'reading', 'memos'], ['feed', 'arsenal', null]]) {
     // '읽을 거리' = 마지막으로 고른 읽을 거리 칸(아스날). 그 줄이 안 보이는 폭(884)은 칸 머리 [읽기]가 맡는다(첫 하위 화면).
     if (await navRow(page, item).isVisible()) await navRow(page, item).click();
-    else { await page.locator('#appView > .app-nav .nav-btn[data-menu-id="read"]').click(); await expect.poll(() => current(page)).toMatch(/^(outside|recs|arsenal)$/); await none(); continue; }
+    else { await page.locator('#appView > .app-nav [data-nav-sub="note"] [data-read-bar-item="feed"]').click(); await expect.poll(() => current(page)).toMatch(/^(outside|recs|arsenal)$/); await none(); continue; }
     await expect.poll(() => current(page)).toBe(view);
     await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe(tab);
     await none();
