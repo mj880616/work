@@ -11,6 +11,7 @@ import {tgState, summaryText, phoneValue, codeValue, errorText, sendLine} from '
 import {myFeatures} from './my-features.js';
 import {formatSeoulTime} from './meeting-time.js';
 import {mountTgConfirm} from './tg-confirm.js';
+import {mountTgContacts} from './tg-contacts.js';
 import {onWaiting, waitingNow, setAlways} from './tg-confirm-data.js';
 import {waitHtml, failHtml} from './wait-state.js';
 import {askConfirm} from './small-notice.js';
@@ -28,7 +29,8 @@ const day = at => formatSeoulTime(at, {year: 'numeric', month: 'numeric', day: '
 export function mountTgSendSettings(host, {rt = window.KPTURuntime, onSummary} = {}) {
   let state = null, loaded = false, busy = false, error = '', loading = null, stepDrawn = '';
   let sends = null, sendsFailed = false;
-  host.innerHTML = '<div data-tgs-confirm></div><div data-tgs-main></div>';
+  host.innerHTML = '<div data-tgs-confirm></div><div data-tgs-main></div><div class="tgk" data-tgs-contacts></div>';
+  const contacts = mountTgContacts(host.querySelector('[data-tgs-contacts]'), {rt});
   const main = host.querySelector('[data-tgs-main]');
   const confirm = mountTgConfirm(host.querySelector('[data-tgs-confirm]'), {rt, onSettled: () => { if (state) void loadSends(); }});
   const call = (action, body) => rt.api(`${FN}?action=${action}`, {method: 'POST', body: body || {}, refreshSession: false, singleFlight: false});
@@ -206,10 +208,10 @@ export function mountTgSendSettings(host, {rt = window.KPTURuntime, onSummary} =
         await asked;
         state = next;
       } catch { state = null; } // 허용 안 됨·함수 배포 전·읽기 실패 → 첫 화면 줄 없음
-      if (!state) confirm.clear();
+      if (!state) { confirm.clear(); contacts.clear(); }
       loaded = true;
       render();
-      if (state) await loadSends();
+      if (state) { void contacts.load(); await loadSends(); }
     })().finally(() => { loading = null; });
     return loading;
   }
