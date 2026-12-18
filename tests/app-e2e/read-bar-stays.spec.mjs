@@ -75,7 +75,7 @@ for (const width of WIDTHS) {
     const { errors } = await start(page, width);
     await savedServer(page);
     if (phone(width)) { await page.locator('#mobileMenuTab').click(); await clickSheetSub(page, 'outside'); }
-    else await page.locator('#appView>.app-nav .nav-btn[data-menu-id="read"]').click();
+    else await page.locator('#appView>.app-nav [data-nav-sub="note"] [data-read-bar-item="feed"]').click();
     await expect.poll(() => current(page)).toBe('outside');
     await barsShown(page, width, '읽을 거리');
     await titleIs(page, width, { pickText: '전체' });

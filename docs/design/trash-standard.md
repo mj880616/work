@@ -47,6 +47,7 @@
 | 사업영역 진행상황(`app_project_workstreams`) | 영구 | 있음 | ✕ | `project-system-v3.js` `delWs` |
 | 사업영역 주요 일정(`app_project_milestones`) | 영구(연결된 Google 일정도 지움) | 있음 | ✕ | `project-system-v3.js` |
 | 저장한 글 — 직접 넣은 글(`app_reading_items`) | 영구(밑줄은 남음) | 있음 | ✕ | `reading.js`·`reading-data.js` |
+| 교섭 건(`app_bargaining_cases`) | 휴지통(지운 시각) → 보관 창 [휴지통] 탭에서 되살리기·영구 삭제, 30일 자동 삭제(`20261217160000_bargaining_trash`, 종류 `bargaining_case`) | 있음 | 있음 | `bargaining-cases.js`, `project-trash-model.mjs` |
 | 주요 인물(`app_org_key_people`) | 영구 | 있음 | ○(새 id로 다시 넣음) | `org-key-people.js` |
 | 메모(`app_memos`) | 영구 | 없음 | ○ | `memo-thread.js` |
 | 하루 기록(일기)·업무일지 한 줄(`app_notes` kind `diary`·`work`) | 영구(사진은 Drive 휴지통) | 없음 | ○ | 하루 1행 고유 색인이라 휴지통에서 일부러 뺌(`20261026100000`) |

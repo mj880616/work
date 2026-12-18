@@ -1,6 +1,5 @@
-// CI-초안관련만·CI-main연속merge(2026-12-09 사용자 결정, 요청 #3852 1·4번).
-// 1번: 초안(draft) PR은 관련 시험만, 전체는 준비됨 때 한 번(초안 동안 미룬 결과 칸은 통과로 보이지 않게 '대기' 실패).
-// 4번: main에 연달아 merge하면 돌던 시험은 끝까지, 기다리는 것은 가장 새 커밋 하나만(밤 정기·수동은 밀리지 않음).
+// CI-PR관련만(2026-12-18 사용자 결정): PR은 초안이든 준비됨이든 관련 시험만, 전체는 merge 줄(merge_group)에서 한 번.
+// CI-main연속merge(2026-12-09 사용자 결정, 요청 #3852 4번): main에 연달아 merge하면 돌던 시험은 끝까지, 기다리는 것은 가장 새 커밋 하나만(밤 정기·수동은 밀리지 않음).
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
@@ -10,50 +9,28 @@ const wf = readFileSync(new URL('../.github/workflows/app-e2e-check.yml', import
 const full = (over = {}) => ({mode: 'full', specs: [], visual: true, shards: MAX_SHARDS, ...over});
 const some = {mode: 'some', specs: ['tests/app-e2e/a.spec.mjs', 'tests/app-e2e/b.spec.mjs'], shards: 2};
 
-test('초안 + 전체 → 미룸(시험 칸 없음, deferred)', () => {
-  const p = prPlan(full(), {draft: true});
-  assert.equal(p.e2e, 'false');
-  assert.equal(p.full, 'false');
-  assert.equal(p.deferred, 'true');
-  assert.match(p.note, /준비됨/);
-  // 사진 시험을 뺀 전체여도 초안이면 미룸.
-  assert.equal(prPlan(full({visual: false, fullSpecs: ['tests/app-e2e/a.spec.mjs']}), {draft: true}).deferred, 'true');
+test('영향이 넓은 변경(full)도 PR에서는 관련 시험만 — 전체(tests/app-e2e 통째)로 가는 길이 없다', () => {
+  const p = prPlan(full({related: ['tests/app-e2e/a.spec.mjs', 'tests/app-e2e/b.spec.mjs'], shards: 2}));
+  assert.deepEqual([p.e2e, p.full, p.specs, p.shards], ['true', 'false', 'tests/app-e2e/a.spec.mjs tests/app-e2e/b.spec.mjs', '[1,2]']);
+  assert.match(p.note, /merge 줄/);
+  // 고른 시험이 비면 통과로 넘기지 않고 실패.
+  assert.throws(() => prPlan(full({related: []})), /고른 시험이 없음/);
+  assert.throws(() => prPlan({mode: 'some', specs: []}), /고른 시험이 없음/);
 });
 
-test('준비됨 + 전체 → 전체(16갈래), 화면 파일이 없으면 사진 시험 뺀 목록', () => {
-  const p = prPlan(full(), {draft: false});
-  assert.deepEqual([p.e2e, p.full, p.deferred, p.specs], ['true', 'true', 'false', 'tests/app-e2e']);
-  assert.deepEqual(JSON.parse(p.shards), Array.from({length: MAX_SHARDS}, (_, i) => i + 1));
-  const narrow = prPlan(full({visual: false, fullSpecs: ['tests/app-e2e/a.spec.mjs', 'tests/app-e2e/b.spec.mjs']}), {draft: false});
-  assert.equal(narrow.specs, 'tests/app-e2e/a.spec.mjs tests/app-e2e/b.spec.mjs');
-  assert.equal(narrow.full, 'true');
-  assert.throws(() => prPlan(full({visual: false, fullSpecs: []}), {draft: false}), /비었음/);
+test('관련 → 고른 시험 그대로, 시험 없음 → 없음, 모르는 모드 → 실패', () => {
+  const p = prPlan(some);
+  assert.equal(planOutputLines(p), 'e2e=true\nfull=false\nshards=[1,2]\nspecs=tests/app-e2e/a.spec.mjs tests/app-e2e/b.spec.mjs\n');
+  assert.equal(planOutputLines(prPlan({mode: 'none', specs: []})), 'e2e=false\nfull=false\nshards=[1]\nspecs=\n');
+  assert.throws(() => prPlan({mode: 'odd'}), /unknown/);
 });
 
-test('초안 + 관련 → 관련 시험 그대로(준비됨과 같은 판정)', () => {
-  const d = prPlan(some, {draft: true});
-  const r = prPlan(some, {draft: false});
-  assert.deepEqual([d.e2e, d.full, d.deferred, d.specs, d.shards], ['true', 'false', 'false', 'tests/app-e2e/a.spec.mjs tests/app-e2e/b.spec.mjs', '[1,2]']);
-  for (const k of ['e2e', 'full', 'deferred', 'specs', 'shards']) assert.equal(d[k], r[k], k);
-});
-
-test('시험 없음은 초안이든 아니든 없음, 모르는 모드는 실패', () => {
-  for (const draft of [true, false]) assert.deepEqual(['e2e', 'deferred'].map(k => prPlan({mode: 'none', specs: []}, {draft})[k]), ['false', 'false']);
-  assert.throws(() => prPlan({mode: 'odd'}, {draft: false}), /unknown/);
-  assert.equal(planOutputLines(prPlan(full(), {draft: true})), 'e2e=false\nfull=false\ndeferred=true\nshards=[1]\nspecs=\n');
-});
-
-test('workflow: 초안 판단은 prPlan 한 곳, 시험 칸은 초안이어도 돌 수 있고 결과 칸은 미룸을 실패로 본다', () => {
-  assert.match(wf, /node scripts\/ci\/e2e-select\.mjs --plan \/tmp\/e2e-select\.json "\$PR_DRAFT" "\$GITHUB_OUTPUT"/);
-  assert.match(wf, /PR_DRAFT: \$\{\{ github\.event\.pull_request\.draft \}\}/);
+test('workflow: PR 판단은 prPlan 한 곳, 초안인지 보지 않고 미룸(대기)도 없다', () => {
+  assert.match(wf, /node scripts\/ci\/e2e-select\.mjs --plan \/tmp\/e2e-select\.json "\$GITHUB_OUTPUT"/);
   assert.match(wf, /types: \[opened, synchronize, reopened, ready_for_review\]/);
-  assert.match(wf, /deferred: \$\{\{ steps\.decide\.outputs\.deferred \}\}/);
-  // 결과 칸 이름은 그대로(필수 검사), 늘 돌고(always), 미룸이면 exit 1.
-  const agg = wf.slice(wf.indexOf('\n  browser-e2e:\n'));
-  assert.match(agg, /^    if: always\(\)\n/m);
-  assert.match(agg, /if \[ "\$E2E_DEFERRED" = "true" \]; then\n.*대기.*\n\s+exit 1/);
-  assert.ok(agg.indexOf('"$E2E_DEFERRED" = "true"') < agg.indexOf('"$E2E_NEEDED" = "false"'), '미룸 확인이 불필요(성공)보다 먼저');
-  assert.doesNotMatch(wf, /pull_request\.draft == false/);
+  assert.doesNotMatch(wf, /pull_request\.draft|PR_DRAFT|deferred|DEFERRED/);
+  // 결과 칸 이름은 그대로(필수 검사), 늘 돈다(always).
+  assert.match(wf.slice(wf.indexOf('\n  browser-e2e:\n')), /^    if: always\(\)\n/m);
 });
 
 test('concurrency: workflow 글과 계산 사본이 같다', () => {
