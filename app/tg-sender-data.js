@@ -8,9 +8,10 @@ export {senderError};
 const enc = encodeURIComponent;
 const workspaceOf = rt => { const id = rt?.context?.read?.()?.workspace?.id; if (!id) throw Error('업무 공간을 확인할 수 없어요.'); return id; };
 
-// TG-불러오기속도(S70-31): 방·날짜·라벨 줄은 날마다 쌓여 많다. 100줄씩 하나 끝나고 다음을 부르면 줄 수만큼 기다리므로,
-// 첫 쪽을 읽고 꽉 찼으면 다음 여섯 쪽을 함께 부른다(같은 정렬·같은 100줄 쪽, 짧은 쪽에서 멈춤). 그 사이 로그인·업무 공간이 바뀌면 던진다.
-const PAGE = 100, LANES = 6;
+// TG-불러오기속도(S70-31): 방·날짜·라벨 줄은 날마다 쌓여 많다(12/19 약 6천 줄). 쪽마다 서버가 전체 줄의 주인을 확인하고 정렬하므로
+// 쪽 수가 곧 DB 부담이다(100줄씩 60번 읽어 DB CPU 경고가 왔다). 서버가 한 번에 주는 최대인 1000줄씩, 첫 쪽이 꽉 찼을 때만 다음 두 쪽을 함께 부른다.
+// 짧은 쪽에서 멈춘다. 그 사이 로그인·업무 공간이 바뀌면 던진다.
+const PAGE = 1000, LANES = 2;
 const scopeKey = rt => { const c = rt?.context?.read?.() || {}; return `${c?.user?.id || ''}:${c?.workspace?.id || ''}`; };
 export async function readLinkPages(path, rt = window.KPTURuntime) {
   const owner = scopeKey(rt), rows = [];
