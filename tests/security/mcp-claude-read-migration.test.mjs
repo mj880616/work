@@ -102,6 +102,9 @@ test('excluded forever: no function names diary, basket, work journal, call, tra
     // TRASH-조직기록 ②(20261208200000_org_record_trash_db): 쓰기 되돌리기(app_mcp_write_undo)를 같은 서명·같은 권한으로 바꿔 조직 기록 '만들기' 되돌리기를 휴지통으로
     // (시험은 tests/auth-handoff/org-record-trash-db.test.mjs). 새 app_mcp_ 함수는 만들지 않는다.
     && f !== '20261208200000_org_record_trash_db.sql'
+    // LEDGER 1단계(20261218110100_ledger_commitment_fns, 설계 docs/design/ledger-commitment-auto.md 8절): 원장 고치기 도우미(private.app_mcp_w_ledger_supersede)를
+    // 같은 서명·같은 권한으로 다시 만들어 근거 줄을 새 기록으로 옮긴다(시험은 tests/auth-handoff/ledger-commitment-db.test.mjs). 새 app_mcp_ 함수는 만들지 않는다.
+    && f !== '20261218110100_ledger_commitment_fns.sql'
     // MCL1(20261210150000_mcp_note_body_100k): 쓰기 함수(app_mcp_write)를 같은 서명·같은 권한으로 다시 만들어 노트 본문 상한만 10만 자로
     // (시험은 tests/auth-handoff/mcp-claude-write-db.test.mjs MCL1 절·tests/security/mcp-note-body-limit.test.mjs). 새 app_mcp_ 함수는 만들지 않는다.
     && f !== '20261210150000_mcp_note_body_100k.sql'
@@ -135,6 +138,9 @@ test('excluded forever: no function names diary, basket, work journal, call, tra
     // TGSEND2 PR2(20261217140000_tg_send_2_db, 요청 #4636, 설계 docs/design/tg-send-2.md 8.1절): 묶음 도구 목록·묶음 갈래를 같은 서명·같은 권한으로 다시 만들고
     // 텔레그램 보내기 2단계 묶음 도구 다섯(app_mcp_w_tg_*)을 더함(시험은 tests/auth-handoff/tg-send-2-db.test.mjs). 요청 전 함수(L1) 목록은 바꾸지 않는다.
     && f !== '20261217140000_tg_send_2_db.sql'
+    // TGSEND2-FILE(20261218190000_tg_send_files_db, 요청 #4636, 설계 docs/design/tg-send-2.md 5절): 초안 도구·보낸 기록 목록(app_mcp_w_tg_send_prepare·app_mcp_w_tg_sends_list)을
+    // 같은 서명·같은 권한으로 다시 만들어 첨부 개수·첨부 이름을 더함(시험은 tests/auth-handoff/tg-send-files-db.test.mjs). 새 app_mcp_ 함수는 만들지 않는다.
+    && f !== '20261218190000_tg_send_files_db.sql'
     && /function (public|private)\.app_mcp_/.test(readFileSync(`supabase/migrations/${f}`, 'utf8')));
   assert.deepEqual(others, []);
 });
