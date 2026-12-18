@@ -36,7 +36,7 @@ async function fixture(page, width, media = MEDIA) {
 }
 async function openPhotos(page, width, media = MEDIA) {
   if (width <= 760) {
-    await page.locator('.mobile-tabs [data-view="photos"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
+    { await page.locator('.mobile-tabs [data-menu-id="files"]:visible').click(); await page.locator('#appView [data-menu-sub-tabs] [data-view="photos"]:visible').click(); } // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '사진', exact: true }).click();
   await expect(page.locator('#photosView')).toBeVisible();
   await expect(page.locator('#photosRoot [data-photos-list] [data-photos-id]')).toHaveCount(media.length);

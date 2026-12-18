@@ -3,7 +3,9 @@
 // 다른 화면·기기가 바꾼 것은 화면을 열 때·창으로 돌아올 때 load()로 다시 읽어 같아진다.
 import {prefsMapFrom, prefKey, prefStepPlan, colorOf, orderByPrefs} from './folder-look-model.mjs';
 import {readFolderPrefs, applyFolderPrefs} from './folder-prefs-data.js';
+import {quickAct, freshRead} from './quick-act.js';
 let map = new Map(), scope = '', listeners = new Set();
+const unsent = new Map(); // 순서 단계가 연달아 눌려 '마지막 뜻만'으로 버려져도 앞 단계가 서버에서 빠지지 않게: 아직 못 보낸 순서를 모았다가 한 번에 보낸다
 const ctx = rt => { const c = rt?.context?.read?.(); return {scope: `${c?.user?.id || ''}:${c?.workspace?.id || ''}`, ws: c?.workspace?.id || ''}; };
 const emit = () => { for (const fn of [...listeners]) try { fn(); } catch { /* 한 화면의 그리기 실패가 다른 화면을 막지 않는다 */ } };
 export const folderLook = {
@@ -18,20 +20,23 @@ export const folderLook = {
     if (!c.ws) return false;
     if (c.scope !== scope) { map = new Map(); scope = c.scope; }
     try {
-      const next = prefsMapFrom(await readFolderPrefs(rt.api, c.ws));
+      const next = prefsMapFrom(await freshRead(() => readFolderPrefs(rt.api, c.ws)));
       const same = next.size === map.size && [...next].every(([k, v]) => map.get(k)?.color === v.color && map.get(k)?.sort_order === v.sort_order);
       if (same) return false;
       map = next; emit(); return true;
     } catch { return false; }
   },
+  // 요청 3885 바로 반영: 색·순서는 화면 사본에 먼저 넣고 서버 저장은 뒤에서(quick-act.js). 거절되면 사본을 되돌리고 '저장하지 못했어요 [다시 시도]'.
   async setColor(rt, source, key, color) {
     const c = ctx(rt);
     if (!c.ws) throw new Error('작업공간을 확인하지 못했어요.');
     if (folderLook.color(source, key) === color) return false; // 이미 그 색이면 저장하지 않는다
-    await applyFolderPrefs(rt.api, c.ws, source, [{k: key, c: color}]);
-    const was = map.get(prefKey(source, key)) || {color: null, sort_order: null};
-    map = new Map(map).set(prefKey(source, key), {...was, color}); emit();
-    return true;
+    const k = prefKey(source, key), before = map.get(k);
+    const put = v => { const next = new Map(map); if (v) next.set(k, v); else next.delete(k); map = next; emit(); };
+    const out = await quickAct({key: `folderlook:${c.scope}:${source}:${key}:color`,
+      apply: () => put({...(before || {color: null, sort_order: null}), color}), revert: () => put(before),
+      send: () => applyFolderPrefs(rt.api, c.ws, source, [{k: key, c: color}]), fail: '폴더 색을 저장하지 못했어요'});
+    return out.ok;
   },
   // 한 칸 위(-1)·아래(+1). keys = 지금 보이는 형제 열쇠 순서. 움직일 곳이 없으면 false.
   async step(rt, source, keys, key, dir) {
@@ -39,10 +44,21 @@ export const folderLook = {
     if (!c.ws) throw new Error('작업공간을 확인하지 못했어요.');
     const plan = prefStepPlan(keys, key, dir, k => folderLook.order(source, k));
     if (!plan.length) return false;
-    await applyFolderPrefs(rt.api, c.ws, source, plan);
-    const next = new Map(map);
-    for (const p of plan) next.set(prefKey(source, p.k), {color: next.get(prefKey(source, p.k))?.color ?? null, sort_order: p.o});
-    map = next; emit();
-    return true;
+    const before = new Map(plan.map(p => [prefKey(source, p.k), map.get(prefKey(source, p.k))]));
+    const set = (pick) => {
+      const next = new Map(map);
+      for (const p of plan) { const kk = prefKey(source, p.k), was = before.get(kk); const v = pick(p, was); if (v) next.set(kk, v); else next.delete(kk); }
+      map = next; emit();
+    };
+    for (const p of plan) unsent.set(prefKey(source, p.k), {k: p.k, o: p.o});
+    const out = await quickAct({key: `folderlook:${c.scope}:${source}:order`,
+      apply: () => set((p, was) => ({color: was?.color ?? null, sort_order: p.o})), revert: () => set((p, was) => was),
+      send: async () => {
+        const items = [...unsent].filter(([kk]) => kk.startsWith(`${source}:`)).map(([, v]) => v);
+        const sent = items.length ? items : plan;
+        await applyFolderPrefs(rt.api, c.ws, source, sent);
+        for (const it of sent) unsent.delete(prefKey(source, it.k));
+      }, fail: '폴더 순서를 저장하지 못했어요'});
+    return out.ok;
   }
 };

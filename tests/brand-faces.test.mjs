@@ -14,8 +14,8 @@ const NOJO_MENU_LABELS = Object.freeze({
   // NAV-조직사업합침(2026-11-28 사용자 결정): 옛 [사업 관리]·[조직 관리] 두 메뉴는 [조직·사업] 하나(id team)다.
   // NAV-파일·읽기합침(2026-11-28·11-29 사용자 결정): [파일](하위 업무 자료) · [읽기](하위 읽을 거리·저장한 글·아스날), 통화·텔레그램은 내 프로필 줄.
   // NAV-잊지말기메뉴뺌(2026-11-30 사용자 결정): [잊지 말기]는 메뉴 칸이 아니다(홈 줄로만 들어감).
-  home: '홈', read: '읽기', calendar: '일정', note: '노트', files: '파일',
-  team: '조직·사업', photos: '사진' // NAV-파일안브리핑(2026-11-29): [브리핑 룸]은 [파일] 안 하위 줄(메뉴 칸 아님)
+  home: '홈', calendar: '일정', note: '노트', files: '파일',
+  team: '조직·사업', life: '생활' // MENU125: [읽기]는 [노트] 안, [사진]은 [파일] 안(메뉴 6칸). LIFE-L1: [생활]. NAV-파일안브리핑(2026-11-29): [브리핑 룸]은 [파일] 안 하위 줄(메뉴 칸 아님)
 });
 
 test('저장소의 얼굴은 nojo(지금 운영) 한 줄이고, 단어표가 비어 모든 글자가 그대로다', () => {
@@ -59,7 +59,7 @@ test('얼굴 두 벌은 같은 칸을 모두 갖고, 켜진 메뉴·화면은 �
   {
   }
   for (const view of ['basket']) assert.ok(FACES.girok.views.includes(view) && !FACES.girok.menu.includes(view), `기록+ 잊지 말기는 화면만(메뉴 칸 아님) ${view}`);
-  for (const kept of ['home', 'read', 'calendar', 'note', 'files', 'team', 'photos']) {
+  for (const kept of ['home', 'calendar', 'note', 'files', 'team', 'life']) {
     assert.ok(FACES.girok.menu.includes(kept), `기록+에 남는 ${kept}`);
   }
 });

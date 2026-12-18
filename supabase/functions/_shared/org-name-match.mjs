@@ -53,3 +53,12 @@ export function mentionedOrgs(text, orgs) {
   }
   return hits.filter(h => !hits.some(g => g !== h && h.keys.every(k => g.keys.some(gk => gk.length > k.length && gk.includes(k))))).map(h => h.o);
 }
+
+// BARGAIN 위임장: 조직 종류를 이름 끝말로 가른다(조직 표에 종류 칸이 없다). 끝이 '노동조합'·'노조' = 'union'(본조), '지부'·'지회' = 'branch'(지부), 그 밖·빈 이름 = 'unknown'.
+// 'unknown'은 종류를 모르는 것이라 화면은 지금처럼 그대로 둔다(숨기는 쪽은 'union'만).
+export function orgKind(name) {
+  const key = orgKey(name);
+  if (/(지부|지회)$/.test(key)) return 'branch';
+  if (/노조$/.test(key)) return 'union';
+  return 'unknown';
+}
