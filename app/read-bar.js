@@ -101,5 +101,6 @@ document.addEventListener('click', event => {
 window.addEventListener('kptu:view-changed', event => place(event.detail?.view));
 window.addEventListener('kptu:read-place', () => place());
 window.addEventListener('kptu:note-view-changed', () => place());
+window.addEventListener('kptu:basket-kind', () => place()); // [정리함] ↔ [노트] 쪽이 바뀌면(노트 쪽일 때만 막대가 선다)
 PHONE.addEventListener?.('change', () => place());
 place();
