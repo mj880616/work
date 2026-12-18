@@ -94,7 +94,7 @@ test('wardrobe look db: plan, dry-run, apply, owner only, two values, rollback',
    assert.deepEqual((await pool.query(snapshot)).rows,before);assert.deepEqual(await rowsNow(),rows);
    for(const r of await readOnly(precheck))if(/^(예|아니오)$/.test(r.value))assert.equal(r.value,'예',r.item);
    await assert.rejects(owner(setView(A1,{wardrobe:{on:true,look:'detail'}})),{code:'22023'});
-   await assert.rejects(pool.query(rollbackSQL),/NOTE_FOLDER_LIFE_ROLLBACK_BLOCKED/);
+   await assert.rejects(pool.query(rollbackSQL),/WARDROBE_LOOK_ROLLBACK_BLOCKED/);
   });
  }finally{
   await closePool(pool);

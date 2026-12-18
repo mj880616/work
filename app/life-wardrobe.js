@@ -290,7 +290,7 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
       catch { notify('상태를 저장하지 못했어요. 다시 눌러 주세요.', {error: true, record: false}); return; }
     }
     const note = noteOf(id), prop = find(); if (!note) return;
-    if (!prop) { notify(`'${name}' 칸을 지워 두어 저장할 곳이 없어요`, {error: true, record: false}); return; }
+    if (!prop) { notify(`'${name}' 칸이 삭제되어 있어 저장할 곳이 없어요`, {error: true, record: false}); return; }
     const now = note.props?.[prop.id], want = name === FAVORITE ? true : (prop.options || []).find(o => o.name === label)?.id;
     if (want) setProps(id, {[prop.id]: now === want ? null : want});
   }
