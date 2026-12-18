@@ -236,7 +236,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
       const mid = (Math.max(c.left, line.left) + Math.min(c.right, line.right)) / 2 - at.left, want = Math.max(0, mid - (inp.left + inp.width / 2 - at.left));
       // '저장됨' 빈자리가 칸을 왼쪽으로 밀어내지 않게, 오른쪽이 모자라면 그 자리를 칸 앞에 둔다.
       const tail = box.querySelector('.hrp-tail,.hrp-saved'), gap = tail ? w - (tail.previousElementSibling.getBoundingClientRect().right - at.left) : 0;
-      const flip = !!tail && w <= wide && want + w > wide && want >= gap;
+      const flip = !!tail && w <= wide && want + w > wide && (want >= gap || (mid >= gap && mid > wide - gap)); // 좁은 칸(오늘 한 장)에서 오른쪽 끝 이름이면 빈자리를 앞으로 보내야 칸이 이름 아래에 닿는다
       S.at = {key, flip, left: Math.floor(flip ? Math.min(want, wide - w + gap) - gap : want)};
     }
     box.style.width = '';
