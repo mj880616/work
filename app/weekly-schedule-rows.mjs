@@ -9,7 +9,7 @@
 //     그 주에 구성이 없으면 가장 가까운 지난주 구성을 이어 쓴다(다음 주에도 이어짐). 뺀 사업장의 적은 글은 지우지 않는다(칸은 그대로, 보이지만 않음).
 // 한글 파일 모양은 그대로다: 일정 칸 글은 '10:30 / 제목 / 장소' 한 줄(schedule.mjs formWhat), 2) 주요 일정은 '- 11.6.(금) 13:00 / 내용 / 장소' 줄.
 // 브라우저 저장소에 아무것도 두지 않는다. 내용은 업무 글이라 로그에 쓰지 않는다.
-import {formDay, realDay, newId} from './weekly-exec-requests.js';
+import {rangeDay, realDay, newId} from './weekly-exec-requests.js';
 import {splitScheduleFields} from './schedule-line-split.mjs';
 
 export const HQ_MAX = 40;
@@ -90,6 +90,7 @@ export function cleanHqRow(r) {
   const id = typeof r.id === 'string' && ID.test(r.id) ? r.id : null;
   if (!id) return null;
   const out = {id, day:typeof r.day === 'string' && realDay(r.day) ? r.day : '', time:(typeof r.time === 'string' && cleanTime(r.time)) || '', title:cut(r.title, TITLE_MAX), place:cut(r.place, PLACE_MAX)};
+  if (out.day && typeof r.until === 'string' && realDay(r.until) && r.until > out.day) out.until = r.until; // 기간 줄의 끝나는 날(5. 주요 일정에 직접 쓴 줄, 요청 4729)
   if (typeof r.event === 'string' && r.event && r.event.length <= 300) out.event = r.event;
   if (!out.title && !out.event) return null;
   return out;
@@ -109,7 +110,7 @@ export function hqFields(row, {events = new Map(), titles = new Map()} = {}) {
 // 한글 파일·복사 줄: '- 11.6.(금) 13:00 / 내용 / 장소' (시간·장소가 없으면 그 부분 없이).
 export function hqLine(f) {
   const what = [f.time, f.title, f.place].map(one).filter(Boolean).join(' / ');
-  return `- ${f.day ? `${formDay(f.day)} ` : ''}${what}`.trimEnd();
+  return `- ${f.day ? `${rangeDay(f.day, f.until)} ` : ''}${what}`.trimEnd();
 }
 export const hqLines = (rows, ctx) => rows.map(r => hqLine(hqFields(r, ctx))).filter(line => line.length > 2);
 // 줄 더하기·바꾸기·빼기·옮기기(순수). 넘치면 null.

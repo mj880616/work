@@ -755,6 +755,7 @@ function renderWeekly_({refreshBox = true, only = ''} = {}) {
   weekModel.titles = hwpx?.formTitles?.() ?? null; // ⑤-3b: 절 제목 = '내 양식' 글(아직 모르면 null — 읽히면 onBase 로 다시 그림)
   lastWeekModel = weekModel;
   weekModel.scheduleView = hwpx?.scheduleView?.(start) ?? null; // S52-31: 5. 주요 일정 줄 제자리 고치기(열린 줄·표 아래 한 줄)
+  weekModel.handEdit = W.handEditing?.('calendar', start) ?? ''; // 요청 4729: 직접 쓴 줄 [수정] 상자도 그 줄 자리에
   // S67-30: 5. 주요 일정 줄 [수정] 칸 열기·닫기·저장됨은 그 칸만 다시 그린다(위쪽 칸을 새로 끼우면 브라우저가 화면 자리를 다시 잡아 위로 튐).
   // S67-31: 1. 1) 임원 배정 요청 줄 [수정]·[+ 추가] 칸 열기·닫기·저장도 같은 방식으로 그 칸만(only 'ask').
   if (W.renderWeekly(host, weekModel, esc, orgUi, execUi, memoryUi, fileUi, {only}) === true) {
@@ -793,7 +794,10 @@ function renderWeekly_({refreshBox = true, only = ''} = {}) {
 }
 function paintCalendarHand(host, weekModel, part = 'calendar') {
   const aiLead = part === 'calendar' && weekModel.calendar?.rows?.length ? [{text:'제목 다듬기', data:'journalScheduleAi', aria:`${weekModel.titles?.calendar ?? ''} 제목 다듬기`.trim(), disabled:!!weekModel.scheduleView?.aiBusy}] : [];
-  slotPaint(W.paintHandLines, host.querySelector(`[data-journal-hand-slot="${part}"]`), {part, model:weekModel, start, rt, onSaved:draftSaved(start), lead:aiLead});
+  const slot = host.querySelector(`[data-journal-hand-slot="${part}"]`), args = {part, model:weekModel, start, rt, onSaved:draftSaved(start), lead:aiLead};
+  // 5. 주요 일정은 [수정] 상자가 표의 그 줄 자리에 열리므로 표까지 한 번에 다시 그린다(달력 일정 줄 [수정]과 같은 길). 참고 메모는 그 자리만.
+  if (part === 'calendar') W.paintHandLines(slot, {...args, redraw:() => renderWeekly_({refreshBox:false, only:'calendar'})});
+  else slotPaint(W.paintHandLines, slot, args);
 }
 // 칸 하나를 그리는 모듈에 '그 칸만 다시 그리기'를 redraw로 넘긴다(같은 자리·같은 재료로 다시 부름).
 function slotPaint(paint, slot, args) { const go = () => paint(slot, {...args, redraw:go}); go(); }
