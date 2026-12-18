@@ -433,6 +433,7 @@
 | `20261205030000_profile_view_prefs_photo_burst.sql` | 적용 완료(승인형 DB workflow apply 성공 기록 있음 — 2026-12-15 자동 점검 #4522 대조, run 번호는 그 점검이 읽은 실행 로그. 이전 표기: 미적용·초안(PHOTO-연속묶기 다시 만듦 — 옛 PR #3238의 20261127040000_profile) |
 | `20261205140000_note_boards_folders.sql` | 적용 완료(승인형 DB workflow apply 성공 기록 있음 — 2026-12-15 자동 점검 #4522 대조, run 번호는 그 점검이 읽은 실행 로그. 이전 표기: 미적용·초안(NOTE-보드폴더 1/2 — 노트 › 보드 목록을 폴더로 정리하고 100개까지 담는 새 표 2개) |
 | `20261206010000_note_attach_limit_high.sql` | 적용 완료(승인형 DB workflow apply 성공 기록 있음 — 2026-12-15 자동 점검 #4522 대조, run 번호는 그 점검이 읽은 실행 로그. 이전 표기: 미적용·초안(NOTE-첨부한도없애기 ② — 노트 한 개의 첨부 개수 DB 검사 app_notes_attach) |
+| `20261218180000_note_attach_taken_at.sql` | 미적용(요청 #4724 급한 고침 — CC가 merge 뒤 승인형 DB workflow로 dry-run → apply). `app_notes_attachments_check`에 선택 칸 `taken_at`(UTC ISO 글자) 허용, 나머지 검사 그대로. 표·칸·정책·권한·행 변경 없음 | `20261206010000_note_attach_limit_high` 뒤. 짝 파일 5개 |
 | `20261207120000_news_topic_retention.sql` | 적용 완료(승인형 DB workflow apply 성공 기록 있음 — 2026-12-15 자동 점검 #4522 대조, run 번호는 그 점검이 읽은 실행 로그. 이전 표기: 미적용·초안(V88-N2 READ-새카테고리수집 — 읽을 거리 주제 묶음 매체(카탈로그 life·cultur) |
 | `20261208100000_org_record_trash_cols.sql` | 적용 완료(승인형 DB workflow apply 성공 기록 있음 — 2026-12-15 자동 점검 #4522 대조, run 번호는 그 점검이 읽은 실행 로그. 이전 표기: 미적용·초안(TRASH-조직기록 ①, 이슈 #3636 2단계 Expand — 조직 기록 세 표 app_sub) |
 | `20261208140000_meeting_doc_columns.sql` | 적용 완료(승인형 DB workflow apply 성공 기록 있음 — 2026-12-15 자동 점검 #4522 대조, run 번호는 그 점검이 읽은 실행 로그. 이전 표기: 미적용·초안(V90-BR1 사업 보고 서식 저장 ①, 이슈 #3757 — app_meetings에 trans) |
