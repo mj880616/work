@@ -1695,9 +1695,16 @@ rail.addEventListener('pointerup', e => { if (railOwn(e)) railStop(true); });
 // 손가락을 대면 브라우저가 누른 요소(가로 줄·손잡이)에 포인터를 자동으로 붙잡아 둔다. railGrab이 막대로 옮겨 잡으면 그 요소의 lostpointercapture가
 // 막대까지 번져 올라와 잡은 직후 곧바로 놓은 것으로 처리되던 탓에 끌기가 시작되자마자 끝났다(12/3 이벤트 기록으로 확인). 막대 자신이 놓친 것만 본다.
 rail.addEventListener('lostpointercapture', e => { if (e.target === rail && railOwn(e) && !railByTouch) railStop(); });
+// 잡았다 놓은 손가락이 조금(약 15px 안)만 움직였으면 브라우저는 그것도 누르기로 보고 click을 보낸다. 요청 4203번으로 머리 줄이 숨고 보이면서
+// 놓는 순간 막대가 새 자리로 옮겨 앉아(placeRail), 그 click이 막대가 아니라 그 아래 사진으로 가서 사진이 열렸다 — 화면 전체에서 그 한 번을 먹는다.
+// 다음 손가락을 대면(새 누르기) 풀린다. 키보드·코드가 낸 click(detail 0)은 먹지 않는다.
+window.addEventListener('pointerdown', () => { railAte = false; }, {capture:true, passive:true});
+window.addEventListener('click', e => {
+  if (!railAte || e.detail === 0) return;
+  railAte = false; e.preventDefault(); e.stopPropagation();
+}, true);
 rail.addEventListener('click', e => {
   e.preventDefault(); e.stopPropagation();
-  if (railAte) { railAte = false; return; } // 꾹 눌러 잡았다 놓은 뒤의 click은 사진으로 가지 않는다
   if (e.detail === 0) return; // 키보드(Enter·Space)로 막대를 누른 것은 넘기지 않는다
   railTapThrough(e);
 });

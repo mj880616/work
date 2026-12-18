@@ -214,6 +214,10 @@ for (const width of [344, 360]) test(`좁은 머리 줄: 이름·고르기 상�
   // 가장 긴 거르기 이름, 달로 건너뛴 동안의 [최신으로]가 함께 있어도 잘리지 않는다.
   await head.locator('[data-photos-newest]').evaluate(b => { b.hidden = false; });
   expect(await cut(page)).toEqual([]);
+  // 폰마다 글꼴 폭이 조금 다르다: 두 상자가 4px씩 더 넓어도 들어가는 여유.
+  const wider = await page.addStyleTag({ content: '#appView [data-sf-tools="photos"] > select{letter-spacing:2px}' });
+  expect(await cut(page)).toEqual([]);
+  await wider.evaluate(el => el.remove());
   await head.locator('[data-photos-newest]').evaluate(b => { b.hidden = true; });
   const longest = await head.locator('[data-photos-filter]').evaluate(el => [...el.options].sort((a, b) => b.text.length - a.text.length)[0].value);
   await head.locator('[data-photos-filter]').selectOption(longest);
