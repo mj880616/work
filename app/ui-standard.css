@@ -1239,8 +1239,8 @@ html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):not(.active,[
   html #appView > .mobile-tabs button{ min-width:0; }
   html #appView > .mobile-tabs button > span{ max-width:100%; overflow:hidden; text-overflow:clip; white-space:nowrap; font-size:var(--ds-tab-text); }
   html #appView > .mobile-tabs button[aria-current="page"]{ color:var(--kptu-primary-text); font-weight:var(--ds-weight-medium); }
-  html #appView > .mobile-tabs button[aria-current="page"]{ position:relative; font-weight:var(--ds-weight-strong); }
-  /* PILL-D(요청 #4390): 고른 탭은 아이콘 뒤 둥근 바탕 대신 위쪽 짧은 줄 + 굵은 글자 */
+  html #appView > .mobile-tabs button[aria-current="page"]{ position:relative; }
+  /* PILL-D(요청 #4390): 고른 탭은 아이콘 뒤 둥근 바탕 대신 위쪽 짧은 줄(글자 굵기는 하단바 기준 500 그대로, S67-64 시험이 지킴) */
   html #appView > .mobile-tabs button[aria-current="page"]::before{ content:""; position:absolute; top:0; left:50%; width:var(--ds-tab-mark-w); height:var(--ds-chip-mark-h); transform:translateX(-50%); background:var(--ds-select-line); }
   html #appView > .mobile-tabs button[aria-current="page"] svg{ color:var(--kptu-primary-text); stroke-width:1.9; }
 }
