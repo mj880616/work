@@ -47,7 +47,7 @@ const routeStyles={
   // LIFE-L1: [생활] 세 칸(습관·옷장·식물) — 습관은 홈 습관 시트와 같은 카드 모양(habit-view·home-repeat)
   habits:['./journal.css','./life.css','./folder-look.css','./basket-picker.css','./folder-tree.css','./ui-standard.css'],
   wardrobe:['./life.css','./folder-look.css','./basket-picker.css','./folder-tree.css','./ui-standard.css'],
-  plants:['./life.css','./folder-look.css','./basket-picker.css','./folder-tree.css','./ui-standard.css'],
+  plants:['./life.css','./od-link.css','./marquee-select.css','./folder-look.css','./basket-picker.css','./folder-tree.css','./ui-standard.css'],
   recs:['./recs.css','./folder-look.css','./folder-tree.css','./ui-standard.css'],
   // OUTSIDE-글상세·관심환류 ③: Now 한 메뉴(사회운동·뉴스·보관·문장 찾기 탭 + 글 상세). 옛 news 화면은 Now [뉴스] 탭.
   outside:['./od-link.css','./outside-statements.css','./news-clipping.css','./row-swipe.css','./library-upload.css','./now.css','./ed-doc.css','./news-mark-rows.css','./folder-look.css','./folder-tree.css','./folder-dest-sheet.css','./memo-thread.css','./ui-standard.css'],
@@ -219,6 +219,8 @@ async function outside(){ await module('./outside-statements.js'); await module(
 // FILES-클라우드탐색기 ④: [파일](?view=files, 위 메뉴 자료실 바로 아래). loadAll에 넣지 않고 열 때만 불러온다(모듈이 #filesView를 만든다).
 // LIFE-L1: [생활](?view=habits·wardrobe·plants). 열 때만 불러온다(모듈 life.js가 #habitsView·#wardrobeView·#plantsView를 만든다).
 async function life(){ await module('./life.js'); return {ok:true} }
+// LIFE-L3: 식물은 첫 그림 약속(__KPTU_PLANTS_READY__)을 기다린 뒤에야 화면을 보인다 — 목록은 받은 자료로 한 번에 그린다(RULE-한번에그리기).
+async function plants(){ await module('./life.js'); await screen('./life-plants.js','__KPTU_PLANTS_READY__'); return {ok:true} }
 async function files(){ await screen('./files.js','__KPTU_FILES_READY__'); return {ok:true} }
 // UI-업데이트기록입구: [업데이트 기록](?view=updates, 계정 메뉴 [내 프로필] 아래). loadAll에 넣지 않고 열 때만 불러온다(모듈이 #updatesView를 만든다).
 // UPDATE-기록숨김: 지금은 아래 VIEW_ALIAS·라우터가 updates를 홈으로 돌려 이 불러오기가 불리지 않는다(다시 켤 때를 위해 둔다).
@@ -238,7 +240,7 @@ async function reading(){ await screen('./reading.js','__KPTU_READING_READY__');
 async function lock(){ await module('./lock-ui.js'); return {ok:true} }
 // UIU3(요청 3638 ① B, 2026-12-10 사용자 결정): [⚙ 설정](?view=settings, 오른쪽 위·폰 [메뉴] 창). 열 때만 불러온다(모듈이 #settingsView를 만들고, 운영자 줄 판정을 받은 뒤 한 번에 그린다 — 첫 그림 약속 __KPTU_SETTINGS_READY__).
 async function settings(){ await screen('./settings-view.js','__KPTU_SETTINGS_READY__'); return {ok:true} }
-const loaders={home,weekly,basket,calendar,tasks,diary,projects,library,meetings,team:organizations,hwp:hwpLab,profile,search,photos,calls,telegram,arsenal,habits:life,wardrobe:life,plants:life,recs,outside,files,updates,whatsnew,feedback,signups,blog,reading,lock,settings};
+const loaders={home,weekly,basket,calendar,tasks,diary,projects,library,meetings,team:organizations,hwp:hwpLab,profile,search,photos,calls,telegram,arsenal,habits:life,wardrobe:life,plants,recs,outside,files,updates,whatsnew,feedback,signups,blog,reading,lock,settings};
 // Retired addresses that open another view (옛 시험판 ?view=hwp-lab → hwp, 새 주소 ?view=reports → meetings 화면, 옛 ?view=media(성명·보도자료) → 자료실). The router uses the same map.
 // NOTE-게시 ③: 옛 [공유 페이지] 화면(?view=pages)은 없앴다 — 노트(정리함 노트 쪽, 라우터 ALIAS_SUB)를 연다.
 // UPDATE-기록숨김(2026-11-28 사용자 결정): 업데이트 기록 화면은 입구를 뺐다 — ?view=updates는 홈(라우터 VIEW_ALIAS와 같은 값, 처음 여는 주소도 화면 모듈을 받지 않음).
@@ -312,7 +314,7 @@ const warmModules={
   calls:/*static-chain*/['./call-feed.js'],
   telegram:/*static-chain*/['./telegram-feed.js'],
   photos:/*static-chain*/['./photos.js'],
-  habits:/*static-chain*/['./life.js'], wardrobe:/*static-chain*/['./life.js'], plants:/*static-chain*/['./life.js'],
+  habits:/*static-chain*/['./life.js'], wardrobe:/*static-chain*/['./life.js'], plants:/*static-chain*/['./life.js','./life-plants.js'],
   outside:/*static-chain*/['./outside-statements.js','./news-clipping.js'],
   files:/*static-chain*/['./files.js'],
   reading:/*static-chain*/['./reading.js']

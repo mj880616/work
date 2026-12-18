@@ -1,0 +1,78 @@
+// 식물(요청 4187·4634, 설계 docs/design/plants.md·docs/design/life-tab.md 3-2절, 확정 docs/design/approved/life-tab.md 3번) — 화면 없는 계산 한 곳.
+// 그리는 곳은 생활 › 식물(life-plants.js) 하나. 식물 한 그루 = '식물' 폴더(table_view.life = 'plants') 나무 안 노트 한 장(새 표 없음).
+// 칸(번호·종류·심은 때·장소·상태·문제)은 노트 속성 그대로(틀 PROP_TEMPLATES.plant), 기록은 app_note_timeline(#4576)의 그 노트 줄들.
+import {effectiveProps, ownProps, optionOf, patchTableView, ageText} from './note-props-model.mjs';
+import {lifeFolder} from './life-folders.mjs';
+import {TIMELINE_TEMPLATES, daysAgo, dayHead} from './note-timeline-model.mjs';
+
+export const PLANT_MARKS = Object.freeze(TIMELINE_TEMPLATES.plant.marks);
+export const PLANT_DEF = Object.freeze({on: true, marks: PLANT_MARKS});
+export const PLANT_FOLDER_NAME = '식물';
+const PREFIX = 'P-';
+
+// 식물 틀 칸(번호 'P-')이 깔린 폴더(생활 표시가 아직 없는 옛 폴더 — 열 때 life를 붙인다). 옷장으로 쓰는 폴더는 뺀다.
+export const hasPlantTemplate = folder => ownProps(folder).some(p => p.type === 'autonum' && p.prefix === PREFIX);
+export const plantCandidates = (folders = []) => (folders || []).filter(f => !f.table_view?.life && hasPlantTemplate(f))
+  .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+export const plantFolder = (folders = []) => lifeFolder(folders, 'plants') || plantCandidates(folders)[0] || null;
+export const plantsOnView = folder => patchTableView(folder?.table_view, {life: 'plants'});
+
+// 식물 칸 이름으로 찾기(사람이 이름을 바꿔도 종류로 찾는다).
+export const plantProp = (props, name, type = null) => (props || []).find(p => p.name === name && (!type || p.type === type)) || null;
+export const PLACE = '장소', STARTED = '심은 때', STATE = '상태', KIND = '종류', ISSUE = '문제', NUMBER = '번호';
+
+// 식물 노트들(맨 위 노트만, 그 폴더 나무 안). folderOf(note) → 폴더 id.
+export function treeIds(rootId, folders = []) {
+  const out = new Set([rootId]);
+  for (let grew = true; grew;) { grew = false; for (const f of folders) if (f.parent_id && out.has(f.parent_id) && !out.has(f.id)) { out.add(f.id); grew = true; } }
+  return out;
+}
+export const placeOf = (note, props) => { const p = plantProp(props, PLACE, 'select'); return p ? optionOf(p, note?.props?.[p.id]) : null; };
+export function plantItems({rootId, folders = [], notes = [], folderOf, place = null}) {
+  const tree = treeIds(rootId, folders), props = effectiveProps(rootId, folders);
+  const rows = notes.filter(n => !n.parent_note_id && tree.has(folderOf(n)));
+  return place ? rows.filter(n => placeOf(n, props)?.id === place) : rows;
+}
+// 장소 칩 한 줄: 전체 n · 장소 n(그루가 있는 장소만, 장소 칸 차례).
+export function placeChips({rootId, folders = [], notes = [], folderOf}) {
+  const props = effectiveProps(rootId, folders), all = plantItems({rootId, folders, notes, folderOf});
+  const prop = plantProp(props, PLACE, 'select'), count = new Map();
+  for (const n of all) { const o = prop && optionOf(prop, n.props?.[prop.id]); if (o) count.set(o.id, (count.get(o.id) || 0) + 1); }
+  const chips = (prop?.options || []).filter(o => count.has(o.id)).map(o => ({id: o.id, name: o.name, count: count.get(o.id)}));
+  return [{id: null, name: '전체', count: all.length}, ...chips];
+}
+export const placeOptions = props => plantProp(props, PLACE, 'select')?.options || [];
+
+// 번호 'P-001'(서버가 붙임)·장소·나이 한 줄: '집 거실 · 들인 지 3개월'. 오늘 들였으면 '오늘 들임'(0일이라고 쓰지 않음).
+export function ageLine(note, props, today) {
+  const start = plantProp(props, STARTED, 'date'), day = start ? note?.props?.[start.id] : null, age = day ? ageText(day, today) : '';
+  return age ? (age === '오늘' ? '오늘 들임' : `들인 지 ${age}`) : '';
+}
+export const factsOf = (note, props, today) => [placeOf(note, props)?.name, ageLine(note, props, today)].filter(Boolean);
+export const numberOf = (note, props) => { const p = plantProp(props, NUMBER, 'autonum'); const v = p ? note?.props?.[p.id] : ''; return typeof v === 'string' ? v : ''; };
+// 물 준 날 줄: '물 오늘'·'물 3일 전'·기록이 없으면 '물 기록 없음'. day = 마지막으로 물 준 날(YYYY-MM-DD) 또는 null.
+export const waterText = (day, today) => (day ? `물 ${daysAgo(day, today)}` : '물 기록 없음');
+
+// 기록 줄들에서 식물마다 마지막으로 물 준 날: Map(note_id → day).
+export function lastWater(rows) {
+  const out = new Map();
+  for (const r of rows || []) { if (r?.deleted_at || !Array.isArray(r?.marks) || !r.marks.includes('water')) continue; if (!out.has(r.note_id) || r.day > out.get(r.note_id)) out.set(r.note_id, r.day); }
+  return out;
+}
+// 그 노트 기록 중 가장 최근 키(📏). 한 그루 화면 머리 줄에 '키 64cm'로 보인다.
+export function lastMeasure(rows) {
+  const live = (rows || []).filter(r => !r?.deleted_at && typeof r?.nums?.measure === 'number').sort((a, b) => (a.day === b.day ? String(b.created_at || '').localeCompare(String(a.created_at || '')) : b.day.localeCompare(a.day)));
+  return live[0] ? {day: live[0].day, cm: live[0].nums.measure} : null;
+}
+// 상태 칩: 진행(doing) 묶음 옵션만(좋음·보통·나쁨). 쉼·떠나보냄은 '더 적기' 안 고르기.
+export const stateChips = props => (plantProp(props, STATE, 'status')?.options || []).filter(o => o.group === 'doing');
+
+// 새 식물 저장 전 검사. 이름 하나만 필수.
+export function newPlantInput({name, place, day}, today) {
+  const title = String(name ?? '').replace(/\s+/g, ' ').trim();
+  if (!title) throw new Error('이름을 적어 주세요.');
+  const d = String(day || '');
+  if (d && (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d > today)) throw new Error('들인 날을 확인해 주세요.');
+  return {title, place: String(place ?? '').replace(/\s+/g, ' ').trim(), day: d || today};
+}
+export {dayHead};

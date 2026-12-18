@@ -16,6 +16,8 @@ import { DOC_SCREENS, DOC_SPLITS } from './helpers/doc-view.mjs';
 import { checkSplit } from './helpers/split-check.mjs';
 import { screenFindLocator } from './helpers/screen-find.mjs';
 import { noteTrash } from './helpers/note-trash.mjs';
+import { plantsServer } from './helpers/plants-server.mjs'; // LIFE-L3: 생활 칸
+import { wardrobeServer } from './helpers/wardrobe-server.mjs';
 import { readFileSync } from 'node:fs';
 import { visibleText } from './helpers/visible-text.mjs';
 import { start as startNews, openNews } from './helpers/news-server.mjs';
@@ -128,6 +130,22 @@ for (const [name, open] of SCREENS) test(`K4 ${name} PC 1280: 폴더 나무에�
 for (const [name, open] of SCREENS) for (const width of [360, 412, 1280]) test(`Z3 ${name} ${width}: 가로로 넘치지 않는다`, async ({ page }) => {
   const { errors } = await open(page, width);
   await page.waitForTimeout(300);
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(over).toBeLessThanOrEqual(1);
+  expect(errors).toEqual([]);
+});
+
+// LIFE-L3(요청 #4634): 생활 › 옷장·식물 그림 칸도 같은 가로 넘침 기준표(Z3, 폴드 접힘 344 포함). 폴더 나무가 없는 칸이라 나무 시험(K4 등)은 해당 없음 — 그 밖의 동작은 life-wardrobe·life-plants.spec.mjs가 지킨다.
+const lifeOpen = (server, view) => async (page, width) => {
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.setViewportSize({ width, height: 860 });
+  const srv = server(page); await openHome(page, { menuLayout: null, query: `?view=${view}`, beforeLoad: srv.install });
+  await expect(page.locator(`#${view}View [data-lw-new]`)).toBeVisible(); await expect(page.locator(`#${view}View [data-lw-card]`).first()).toBeVisible();
+  return { errors };
+};
+const LIFE_SCREENS = [['생활 › 옷장', lifeOpen(wardrobeServer, 'wardrobe')], ['생활 › 식물', lifeOpen(plantsServer, 'plants')]];
+for (const [name, open] of LIFE_SCREENS) for (const width of [344, 412, 1280]) test(`Z3 ${name} ${width}: 가로로 넘치지 않는다`, async ({ page }) => {
+  const { errors } = await open(page, width);
   const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(over).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
