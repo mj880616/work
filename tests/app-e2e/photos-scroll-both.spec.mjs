@@ -119,7 +119,8 @@ for (const [width, touch] of [[390, true], [1280, false]]) {
       await expect(dayOf(page, '2026-02').first()).toBeAttached();
       // [최신으로]: 맨 위 최신 사진부터, 단추는 사라진다.
       // 요청 #4203: 아래로 넘기면 머리 줄이 비켜 숨는다 — 사용자처럼 위로 조금 밀어 머리 줄을 다시 보이게 한 뒤 누른다.
-      await page.waitForTimeout(300);
+      // 숨는 모습(0.15초 흐려짐)이 끝나야 '숨음'이다 — 시간을 재지 않고 숨은 것을 본 뒤 민다. 덜 숨은 때를 '보임'으로 읽으면 밀지 않고 눌러, 곧 숨은 단추를 기다리다 멈춘다(CI 반복 시험 흔들림).
+      await expect(newestBtn).toBeHidden();
       for (let i = 0; i < 3 && !(await newestBtn.isVisible()); i++) await page.mouse.wheel(0, -40).then(() => page.waitForTimeout(200));
       await expect(newestBtn).toBeVisible();
       await newestBtn.click();
