@@ -57,7 +57,7 @@ for (const width of [1280, 412]) test.describe(`${width}`, () => {
     await press(trashRow(page).locator('[data-lu-trash]'));
     await press(sheet(page).getByRole('button', { name: '휴지통 비우기' }));
     expect(await answerAsk(page, false)).toBe('휴지통의 자료 1개를 영구 삭제할까요?');
-    expect(state.trash.map(d => d.id)).toEqual(['a2']);
+    expect(state.docTrash.map(d => d.id)).toEqual(['a2']);
     await press(sheet(page).getByRole('button', { name: '휴지통 비우기' }));
     await answerAsk(page, true);
     await expect(sheet(page).locator('[data-nxt-empty]')).toHaveText('휴지통 비어 있음');
@@ -76,14 +76,14 @@ for (const width of [1280, 412]) test.describe(`${width}`, () => {
     await expect(docRow(page, 'n1')).toHaveCount(0);
     await press(page.locator('[data-undo-notice] [data-undo-action]'));
     await expect(docRow(page, 'n1')).toHaveCount(1);
-    expect(state.trash).toEqual([]);
+    expect(state.docTrash).toEqual([]);
     let go; state.deleteHold = new Promise(r => { go = r; });
     await remove(page, 'n2');
     await expect(docRow(page, 'n2')).toHaveCount(0);
     await expect(undoText(page)).toHaveText('자료를 휴지통으로 옮겼어요.');
-    expect(state.trash).toEqual([]);
+    expect(state.docTrash).toEqual([]);
     go(); state.deleteHold = null;
-    await expect.poll(() => state.trash.map(d => d.id)).toEqual(['n2']);
+    await expect.poll(() => state.docTrash.map(d => d.id)).toEqual(['n2']);
     state.failIds = ['a1'];
     await remove(page, 'a1');
     await expect(page.locator('#kptuNotice.error .kptu-notice-text')).toContainText('저장하지 못했어요');
@@ -106,7 +106,7 @@ test('업무 자료 1280: 휴지통을 모르는 서버(DB 적용 전)면 휴지
 
 test('업무 자료 1280: 휴지통 줄 우클릭 = [휴지통 비우기] 한 줄(C15), 일부만 지워지면 남은 줄과 까닭을 보인다', async ({ page }) => {
   const state = await setup(page, 1280); await openLibrary(page, BASE);
-  for (const id of ['a1', 'a3']) { await remove(page, id); await expect.poll(() => state.trash.some(d => d.id === id)).toBe(true); }
+  for (const id of ['a1', 'a3']) { await remove(page, id); await expect.poll(() => state.docTrash.some(d => d.id === id)).toBe(true); }
   await expect(trashRow(page).locator('.ft-num')).toHaveText('2');
   state.purgeFailIds = ['a1'];
   await trashRow(page).click({ button: 'right' });
@@ -115,7 +115,7 @@ test('업무 자료 1280: 휴지통 줄 우클릭 = [휴지통 비우기] 한 �
   await page.locator('#rowMenu [data-row-item="trash-empty"]').click();
   expect(await answerAsk(page, true)).toBe('휴지통의 자료 2개를 영구 삭제할까요?');
   await expect(page.locator('#kptuNotice .kptu-notice-text')).toContainText('Google Drive 연결을 확인한 뒤');
-  await expect.poll(() => state.trash.map(d => d.id)).toEqual(['a1']);
+  await expect.poll(() => state.docTrash.map(d => d.id)).toEqual(['a1']);
   expect(state.errors).toEqual([]);
 });
 

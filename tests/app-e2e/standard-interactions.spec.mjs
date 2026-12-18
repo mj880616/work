@@ -1390,17 +1390,18 @@ async function keyLibrary(page) {
     renameOpen: async i => { const input = rows.nth(i).locator('.lu-rename-input'); await expect(input).toBeFocused(); await expect(input).toHaveValue(/가상 . 자료/); await input.press('Escape'); },
     field: screenFindLocator(page), // S70-54: 화면 안 찾기 칸 대신 맨 위 칸이 겸함(옛 #documentSearch)
     id: i => rows.nth(i).getAttribute('data-lu-document'),
+    // TRASH-자료실자료 ③: 지우기 = 휴지통으로. 되돌리기 알림은 휴지통 공용(basket-record-delete.js offerUndoNotice)이라 노트·저장한 글과 같다.
     deleteOne: async id => {
       await expect(page.locator(`#documentList [data-lu-document="${id}"]`)).toHaveCount(0);
       await expect(askShown(page)).toHaveCount(0);
-      await page.locator('#kptuNotice .kptu-notice-undo').click();
+      await page.locator('[data-undo-notice] [data-undo-action]').click();
       await expect(page.locator(`#documentList [data-lu-document="${id}"]`)).toHaveCount(1);
     },
     deleteMany: async () => {
       // K1 한 규칙(I-6): 여럿도 [되돌리기]가 있으니 묻지 않는다.
       await expect(rows).toHaveCount(2);
       await expect(askShown(page)).toHaveCount(0);
-      await page.locator('#kptuNotice .kptu-notice-undo').click();
+      await page.locator('[data-undo-notice] [data-undo-action]').click();
       await expect(rows).toHaveCount(4);
     } };
 }
@@ -2792,7 +2793,9 @@ test('D10·D11 자료실 PC 1280: 나무 밑 빈 곳에 놓으면 자료실 전�
   await page.waitForTimeout(400);
   expect(L.s.writes.length).toBe(n);
   // 맨 끝 폴더 줄(가상 Z)의 아래 끝에 가상 N을 놓기 = 줄 사이가 아니라 빈 곳 → 이미 맨 위라 쓰기 없음('순서를 바꿨어요' 없음).
-  const rows = page.locator('#libraryFolderNav .ft-row'), last = await rows.last().boundingBox(), nn = await page.locator(lnav('fn')).boundingBox();
+  // 나무 맨 아래 '휴지통 N' 줄은 폴더가 아니다 — 그 줄이 밑에 있어도 맨 끝 '폴더' 줄의 규칙은 같다.
+  await expect(page.locator('#libraryFolderNav .ft-row').last()).toHaveClass(/ft-trash/);
+  const rows = page.locator('#libraryFolderNav .ft-row:not(.ft-trash)'), last = await rows.last().boundingBox(), nn = await page.locator(lnav('fn')).boundingBox();
   await mouseDrag(page, { x: nn.x + 60, y: nn.y + nn.height / 2 }, { x: last.x + 80, y: last.y + last.height - 3 });
   await page.waitForTimeout(400);
   expect(L.s.writes.length).toBe(n);

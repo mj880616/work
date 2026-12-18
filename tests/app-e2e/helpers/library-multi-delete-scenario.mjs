@@ -11,7 +11,7 @@ const doc=(id,project_id,i)=>({id,workspace_id:'ws',project_id,file_name:id+'.pd
 export const manyDocs=n=>Array.from({length:n},(_,i)=>doc((i%2?'n':'b')+i,'p1',i));
 export async function setup(page,width,{failIds=[],docs=null}={}){
   await page.setViewportSize({width,height:900});
-  const state={docs:docs||[doc('a1','p1',0),doc('a2','p1',1),doc('a3','p1',2),doc('n1',null,3),doc('n2',null,4)],deletes:[],trash:[],trashRpc:[],failIds,errors:[]};
+  const state={docs:docs||[doc('a1','p1',0),doc('a2','p1',1),doc('a3','p1',2),doc('n1',null,3),doc('n2',null,4)],deletes:[],docTrash:[],trashRpc:[],failIds,errors:[]};
   page.on('pageerror',e=>state.errors.push(e.message));
   await page.route(`${SB}/**`,async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname,ok=data=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});
@@ -83,7 +83,7 @@ export async function run(page,base,width,check,{shot=null}={}){
   // 되돌리기: 모두 되살린다
   await page.locator('[data-undo-notice] [data-undo-action]').click();
   await left(5);
-  check(state.trash.length,0,'undo restores from the trash');
+  check(state.docTrash.length,0,'undo restores from the trash');
   // 다시 고르고 지우기: a2만 서버가 거절해 되살아난다
   state.failIds=['a2'];state.deletes.length=0;
   await libraryTopMenu(page,'select');
@@ -92,7 +92,7 @@ export async function run(page,base,width,check,{shot=null}={}){
   await left(1);
   check(state.deletes.length,1,'one server request for all');
   check(await page.locator('[data-lu-document="a2"]').count(),1,'refused row comes back');
-  check(state.trash.map(d=>d.id).sort(),['a1','a3','n1','n2'],'the rest are in the trash');
+  check(state.docTrash.map(d=>d.id).sort(),['a1','a3','n1','n2'],'the rest are in the trash');
   check(dialogs,[],'no browser dialogs');
   check(await page.locator('#documentList .lu-pick').count(),0,'select mode ends after delete');
   check(await page.locator('#librarySelectBar').isVisible(),false,'bar hidden');

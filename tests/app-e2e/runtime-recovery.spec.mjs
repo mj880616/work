@@ -257,7 +257,7 @@ const fixtureSession=()=>({...liveSession(),user:{id:'owner'}});
 function gate(){let release;const promise=new Promise(resolve=>release=resolve);return {promise,release}}
 async function deleteConsumerFixture(page,view,width=390){
   await page.setViewportSize({width,height:900});
-  const state={docs:[0,1].map(i=>({id:'doc-'+i,workspace_id:'ws',meeting_id:'meeting-1',title:'자료 '+i,file_name:'file-'+i+'.pdf',tags:[],category:'회의자료'})),deletes:[],trash:[],trashRpc:[],driveCalls:0,uploadCalls:0,refreshes:0,checkGate:null,checks:0,driveGate:null,pageErrors:[],oauthRequests:0,oauthNavigations:0};
+  const state={docs:[0,1].map(i=>({id:'doc-'+i,workspace_id:'ws',meeting_id:'meeting-1',title:'자료 '+i,file_name:'file-'+i+'.pdf',tags:[],category:'회의자료'})),deletes:[],docTrash:[],trashRpc:[],driveCalls:0,uploadCalls:0,refreshes:0,checkGate:null,checks:0,driveGate:null,pageErrors:[],oauthRequests:0,oauthNavigations:0};
   consumerStates.set(page,state);
   state.cdp=await page.context().newCDPSession(page);await state.cdp.send('Page.enable');
   state.cdp.on('Page.frameRequestedNavigation',e=>{if(e.url.includes('delete-oauth=1'))state.oauthNavigations++});
@@ -367,14 +367,14 @@ for(const width of [390,1280])for(const view of ['library','meetings']){
       await startConsumerDelete(page,view);
       await expect(page.locator('#kptuNotice .kptu-notice-text')).toHaveText('로그인 세션을 확인하지 못했어요.');
     }
-    expect(state.deletes).toEqual([]);expect(state.trash).toEqual([]);expect(state.docs).toHaveLength(2);expect(state.pageErrors).toEqual([]);
+    expect(state.deletes).toEqual([]);expect(state.docTrash).toEqual([]);expect(state.docs).toHaveLength(2);expect(state.pageErrors).toEqual([]);
   });
   test(`delete is not sent when the session changes while the trash is being checked ${view} ${width}`,async({page})=>{
     const state=await deleteConsumerFixture(page,view,width);state.checkGate=gate();const before=state.checks;
     await startConsumerDelete(page,view);await expect.poll(()=>state.checks).toBeGreaterThan(before);
     await changeSession(page,'owner');state.checkGate.release();state.checkGate=null;
     await page.waitForTimeout(800);
-    expect(state.deletes).toEqual([]);expect(state.trash).toEqual([]);expect(state.docs).toHaveLength(2);expect(state.pageErrors).toEqual([]);
+    expect(state.deletes).toEqual([]);expect(state.docTrash).toEqual([]);expect(state.docs).toHaveLength(2);expect(state.pageErrors).toEqual([]);
   });
   test(`delete pressed twice sends one request; undo brings the document back ${view} ${width}`,async({page})=>{
     const state=await deleteConsumerFixture(page,view,width);state.checkGate=gate();
@@ -384,11 +384,11 @@ for(const width of [390,1280])for(const view of ['library','meetings']){
     state.checkGate.release();state.checkGate=null;
     await expect(consumerRows(page,view)).toHaveCount(1);
     await expect(page.locator('[data-undo-notice] [data-undo-text]')).toHaveText('자료를 휴지통으로 옮겼어요.');
-    await expect.poll(()=>state.trash.map(d=>d.id)).toEqual(['doc-0']);
+    await expect.poll(()=>state.docTrash.map(d=>d.id)).toEqual(['doc-0']);
     expect(state.deletes).toEqual([{action:'delete-many',document_ids:['doc-0']}]);
     await page.locator('[data-undo-notice] [data-undo-action]').click();
     await expect(consumerRows(page,view)).toHaveCount(2);
-    expect(state.trash).toEqual([]);expect(state.refreshes).toBe(0);expect(state.pageErrors).toEqual([]);
+    expect(state.docTrash).toEqual([]);expect(state.refreshes).toBe(0);expect(state.pageErrors).toEqual([]);
   });
 }
 for(const width of [390,1280]){

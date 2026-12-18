@@ -480,7 +480,7 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
     // STD-빈곳놓기·순서는줄사이만(S71-45, 2026-11-26 사용자 "폴더 밑에 여백 등에 마우스 가져가면 그냥 자료실 전체에 드롭"): 왼쪽 나무의 줄 밖 빈 곳(맨 아래 폴더 밑·칸 위아래 여백)과
     // 한 칸 목록 상자의 줄·묶음 밖 빈 곳은 '자료실 전체'(맨 위) — 표시도 그 줄. 폴더를 끌 때 나무 맨 끝 줄의 아래 끝은 줄 사이가 아니라 빈 곳(공용 lineOrBlank).
     // 폴더 줄 위(이름 오른쪽 같은 줄 포함)는 지금처럼 그 폴더. 판정은 공용 blankRootAt 하나.
-    if(nav&&drag.kind==='folder'&&nav.dataset.luNav&&nav.closest('#libraryFolderNav')){const row=nav.closest('.ft-row'),rows=[...document.querySelectorAll('#libraryFolderNav .ft-row')];if(row&&row===rows.at(-1)&&lineOrBlank(dropZone(row.getBoundingClientRect(),e.clientY),{last:true})==='blank')nav=rootNav()||nav}
+    if(nav&&drag.kind==='folder'&&nav.dataset.luNav&&nav.closest('#libraryFolderNav')){const row=nav.closest('.ft-row'),rows=[...document.querySelectorAll('#libraryFolderNav .ft-row:not(.ft-trash)')];/* 맨 아래 '휴지통 N'은 폴더가 아니라 맨 끝 폴더 줄 판정에서 뺀다 */if(row&&row===rows.at(-1)&&lineOrBlank(dropZone(row.getBoundingClientRect(),e.clientY),{last:true})==='blank')nav=rootNav()||nav}
     if(!nav&&!spot&&s().free&&blankRoot(e.target))nav=rootNav();
     if(nav||spot){
       const head=nav?nav.closest('.ft-row')||nav:spot.place,id=nav?nav.dataset.luNav||'':spot.id,group=spot?.group||null;
