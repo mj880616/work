@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
+import { noteViewBtn } from './helpers/note-view.mjs';
 // NTP-달력2(요청 #3640 ⑤, 설계 docs/design/note-properties.md 4절 나, 표준 동작 D1~D4): PC·펼친 폴드 [달력] 칸 안에 노트 제목 3줄까지('+n'),
 // 제목을 다른 날 칸으로 끌어 놓으면 그 노트의 노트 날짜가 바뀐다(읽은 판 조건 저장). Esc = 취소(저장 없음), 날짜 줄이 있는 기록 노트는 끌 수 없다.
 // 폰(손가락)은 칸에 수만 있다. 서버는 page.route로 흉내 낸다. 이름·날짜는 모두 지어낸 것(오늘 = openHome 고정 시각 2026-10-06).
@@ -30,7 +31,7 @@ async function fixture(page, width) {
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
   await page.waitForFunction(() => window.KPTURouter?.go); await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  const tab = page.locator('#basketView [data-note-view="calendar"]');
+  const tab = noteViewBtn(page, 'calendar');
   await (width >= 761 ? tab.click() : tab.tap());
   await expect(page.locator('#noteRows [data-nt-cal]')).toBeVisible();
   return { rows, patches, errors };
