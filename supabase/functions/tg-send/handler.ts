@@ -94,7 +94,7 @@ const USERNAME = /^[A-Za-z0-9_]{4,32}$/;
 const BEARER = /^Bearer ([A-Za-z0-9._~+/=-]{20,4096})$/;
 const HIDDEN = /[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g;
 const MCP_ACTIONS = new Set(["mcp-find", "mcp-send", "mcp-prepare", "mcp-confirm"]);
-const SCREEN_ACTIONS = new Set(["status", "login-start", "login-code", "login-password", "disconnect", "app-confirm", "app-file"]);
+const SCREEN_ACTIONS = new Set(["status", "login-start", "login-code", "login-password", "disconnect", "app-confirm", "app-file", "app-find"]);
 // DB 거절 문구 → 코드(DB 오류 원문은 내지 않는다).
 const DB_CODES = [
   "NEEDS_APP_CONFIRM", "DRAFT_EXPIRED", "DRAFT_USED", "DRAFT_CANCELLED", "CHANGED",
@@ -434,6 +434,10 @@ export function createTgSendHandler(deps: TgSendDeps) {
       await svc("app_tg_send_session_lost", { p_workspace: ws }).catch(() => null);
       throw new Refusal(409, "TG_NOT_CONNECTED");
     }
+    return await findPeople(ws, session, query, (rows) => svc("app_tg_send_candidates_put", { p_find_id: findId, p_rows: rows }));
+  }
+  // 찾기 한 벌(Claude 찾기·화면 [+ 사람]이 함께 씀): 연락처 + 찾기 결과에서 사람만, 후보 저장(put) 뒤 서버 전용 칸(access_hash)을 뺀 줄을 돌려준다.
+  async function findPeople(ws: string, session: string, query: string, put: (rows: unknown[]) => Promise<unknown>) {
     let client: TgClient | null = null;
     try {
       client = await connectWith(session);
@@ -454,7 +458,7 @@ export function createTgSendHandler(deps: TgSendDeps) {
         last_chat_on: Number.isFinite(last[u.id]) && last[u.id] > 0 ? seoulDay(last[u.id]) : null,
         is_contact: Boolean(u.contact),
       }));
-      await svc("app_tg_send_candidates_put", { p_find_id: findId, p_rows: rows });
+      await put(rows);
       return {
         ok: true, kind: "tg_send", action: "find",
         candidates: rows.map((r, i) => ({
@@ -667,6 +671,23 @@ export function createTgSendHandler(deps: TgSendDeps) {
     const job = String(db.job_id || "");
     if (!UUID.test(job)) throw new Refusal(503, "UPSTREAM_UNAVAILABLE");
     return { ok: true, kind: "tg_send", action: "send", confirm_via: "app", ...(await startJob(job, shownOf(db.recipients))) };
+  }
+
+  // 주소록 [+ 사람](설계 3.5): 일반 로그인을 확인한 사용자의 연결로 찾는다. 글을 보내지 않고, 넣기는 화면이 DB 함수(app_tg_contact_app_add)로 따로 한다.
+  async function appFind(userId: string, args: Record<string, unknown>) {
+    const query = clean(args.query, 64);
+    if (Object.keys(args).join(",") !== "query" || typeof args.query !== "string" || !query || /[\u0000-\u001f\u007f]/.test(args.query)) throw new Refusal(400, "BAD_INPUT");
+    if (!ready()) throw new Refusal(503, "TG_NOT_READY");
+    const opened = await svc("app_tg_app_find_open", { p_user: userId });
+    const ws = String(opened?.workspace_id || "");
+    if (!UUID.test(ws)) throw new Refusal(503, "UPSTREAM_UNAVAILABLE");
+    const session = await unseal(await keyOrFail(), "session", opened?.session_ct);
+    if (!session) {
+      await svc("app_tg_send_session_lost", { p_workspace: ws }).catch(() => null);
+      throw new Refusal(409, "TG_NOT_CONNECTED");
+    }
+    const found = await findPeople(ws, session, query, (rows) => svc("app_tg_app_candidates_put", { p_user: userId, p_rows: rows }));
+    return { ok: true, candidates: found.candidates };
   }
 
   // 확인 칸의 그림 작은 보기: 같은 로그인으로 읽히는(주인 읽기 정책) 열린 초안의 첨부 자리 번호만 받는다 — 파일 id는 요청에서 받지 않는다.
@@ -970,7 +991,6 @@ export function createTgSendHandler(deps: TgSendDeps) {
     }
     const action = new URL(req.url).searchParams.get("action") || "";
     const mcp = MCP_ACTIONS.has(action);
-    if (!mcp && !SCREEN_ACTIONS.has(action)) return json({ ok: false, code: "NOT_FOUND" }, 404);
     if (req.method !== "POST") return json({ ok: false, code: "BAD_INPUT" }, 405);
     try {
       if (!env.supabaseUrl || !env.anonKey) throw new Refusal(503, "UPSTREAM_UNAVAILABLE");
@@ -979,6 +999,7 @@ export function createTgSendHandler(deps: TgSendDeps) {
       const token = match[1];
       // ① 열쇠 확인(몸통은 그 뒤에만 읽는다).
       const userId = mcp ? await verifyDelegated(token) : await verifyLogin(token);
+      if (!mcp && !SCREEN_ACTIONS.has(action)) throw new Refusal(404, "NOT_FOUND"); // 모르는 길도 로그인부터 본다(비로그인은 늘 401)
       const text = await readCapped(req, action === "mcp-prepare" ? TG_FILE_LIMITS.bodyBytes : TG_SEND_LIMITS.bodyBytes).catch(() => null);
       if (text === null) throw new Refusal(413, "BAD_INPUT");
       let args: unknown = {};
@@ -993,6 +1014,7 @@ export function createTgSendHandler(deps: TgSendDeps) {
       if (action === "mcp-confirm") return json({ ok: true, result: await mcpConfirm(token, a) });
       if (action === "app-confirm") return json(await appConfirm(token, a));
       if (action === "app-file") return await appFile(token, a);
+      if (action === "app-find") return json(await appFind(userId, a));
       if (action === "status") return json(await status(userId));
       if (action === "login-start") return json(await loginStart(userId, a));
       if (action === "login-code") return json(await loginCode(userId, a));

@@ -52,7 +52,9 @@
 /* TGSEND2 PR4 ②: 같은 장의 [주소록](tg-contacts.js). 줄은 공용 .sl-row, 여기서는 고치는 칸의 자리만. */
 #profileView .tgk{margin-top:var(--ds-gap-pane)}
 #profileView .tgk-row{cursor:pointer}
-@media (min-width:761px) and (hover:hover){ #profileView .tgk-more{display:none} }
+@media (min-width:761px) and (hover:hover){ #profileView .tgk-row:not(:hover,:focus-within) .tgk-more{visibility:hidden} }
+#profileView .tgk-new{margin-left:var(--ds-row-pad-x)}
+#profileView button.tgk-found{width:100%;text-align:left;cursor:pointer}
 #profileView .tgk-form{padding-bottom:var(--ds-gap-bar)}
 #profileView .tgk-role > input{flex:1 1 0}
 #profileView .tgk-role > select{flex:0 1 auto;min-width:0;max-width:6em}

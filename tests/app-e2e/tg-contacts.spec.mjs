@@ -23,6 +23,15 @@ async function boot(page) {
     else if (path === '/rest/v1/rpc/app_my_features') data = ['tg_send'];
     else if (path === '/rest/v1/rpc/app_tg_send_login_check') data = {allowed: true};
     else if (path === '/rest/v1/rpc/app_tg_send_drafts_open') data = {allowed: true, always_app: false, drafts: []};
+    else if (path === '/functions/v1/tg-send' && url.searchParams.get('action') === 'app-find') {
+      state.finds = [...(state.finds || []), JSON.parse(req.postData())];
+      data = {ok: true, candidates: state.found || []};
+    }
+    else if (path === '/rest/v1/rpc/app_tg_contact_app_add') {
+      const id = JSON.parse(req.postData()).p_candidate; state.adds = [...(state.adds || []), id];
+      if (id === '11') return route.fulfill({status: 409, contentType: 'application/json', body: JSON.stringify({code: 'PT409', message: 'EXISTS'})});
+      state.rows.push(person('90000000-0000-4000-8000-000000000003', '가상 동료')); data = {ok: true, id: '90000000-0000-4000-8000-000000000003'};
+    }
     else if (path === '/functions/v1/tg-send') data = {ok: true, status: 'connected', display_name: '가상 계정', connected_at: '2026-12-15T03:00:00Z', ready: true};
     else if (path === '/rest/v1/app_suborganizations') data = [{id: ORG, name: '가상지부', active: true}];
     else if (path === '/rest/v1/app_tg_contacts' && method === 'PATCH') {
@@ -51,7 +60,7 @@ test('폰 412: 줄을 눌러 그 자리에서 이름·별칭·직책 고치기, 
   await page.setViewportSize({width: 412, height: 900});
   const state = await boot(page);
   await expect(row(page, ONE)).toContainText('가상지부 위원장');
-  await expect(row(page, TWO)).toContainText('부터 대화에서');
+  await expect(row(page, TWO)).toContainText('까지 앱에서 확인');
   await row(page, ONE).locator('.sl-label').click();
   await expect(form(page)).toBeVisible();
   await form(page).locator('[data-tgk-aliases]').fill('위원장님, 가상 선배');
@@ -101,4 +110,23 @@ test('PC 1280 우클릭과 폰 ⋯는 같은 차례 메뉴, 삭제는 휴지통�
   await expect(page.locator('[data-tgk-trash]')).toHaveCount(0);
   await expect.poll(() => state.patches.map(p => p.body.deleted_at === null)).toEqual([false, true, false, true]);
   expect(state.errors).toEqual([]);
+});
+
+for (const [width, height] of [[412, 900], [1280, 900]]) test(`${width}: [+ 사람] 찾기 → 고르면 주소록에 들어가고 바로 고치는 칸, 이미 있으면 알림, Esc는 찾기 칸만 닫음`, async ({page}) => {
+  await page.setViewportSize({width, height});
+  const state = await boot(page), add = page.locator('[data-tgk-new]'), query = page.locator('[data-tgk-query]'), found = page.locator('[data-tgk-pick]');
+  await add.click(); await expect(query).toBeFocused();
+  await query.press('Escape'); await expect(query).toHaveCount(0); await expect(add).toBeFocused(); await expect(page.locator('#profileView [data-ps-page="tgsend"]')).toBeVisible();
+  await add.click(); await query.fill('없는 사람'); await query.press('Enter');
+  await expect(page.locator('[data-tgk-say]')).toContainText('찾은 사람이 없어요'); await expect(query).toHaveValue('없는 사람');
+  state.found = [{user_id: '11', name: '가상 위원장', username: 'gasang_1', last_chat_on: '2026-12-18', is_contact: true}, {user_id: '12', name: '가상 동료', username: null, last_chat_on: null, is_contact: false}];
+  await query.fill('  가상   사람 '); await page.locator('[data-tgk-finder] button[type=submit]').click();
+  await expect(found).toHaveCount(2); expect(state.finds.at(-1)).toEqual({query: '가상 사람'});
+  await expect(found.first()).toContainText('@gasang_1 · 연락처 · 마지막 대화 26. 12. 18.');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+  await found.first().click(); await expect(page.locator('[data-tgk-say]')).toHaveText('이미 주소록에 있어요.');
+  if (process.env.SHOT) await page.screenshot({path: `${process.env.SHOT}-tgk-${width}.png`});
+  await found.nth(1).click();
+  await expect(form(page).locator('[data-tgk-name]')).toHaveValue('가상 동료'); await expect(query).toHaveCount(0);
+  expect(state.adds).toEqual(['11', '12']); expect(state.errors).toEqual([]);
 });
