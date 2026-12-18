@@ -13,7 +13,7 @@ function env({server=null,status=0,legacy={},patchFail=false,oldCheck=false,refu
       return [{view_prefs:row}]}};
   const timers=[];
   const api=createViewPrefs({runtime:()=>rt,storage:()=>({getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}),
-    setTimer:(fn,ms)=>{timers.push({fn,ms});return timers.length},clearTimer:id=>{if(timers[id-1])timers[id-1].fn=null},delay:1,retryDelay:2,loadTimeout:50});
+    setTimer:(fn,ms)=>{timers.push({fn,ms});return timers.length},clearTimer:id=>{if(timers[id-1])timers[id-1].fn=null},delay:1,retryDelay:2,loadTimeout:50,today:()=>'2026-10-23'}); // FORGET(4686): 보낼 때 지난 하루 숨김 날짜를 버리므로 시험 날짜를 고정
   const fire=async()=>{for(const t of timers.splice(0)){if(t.fn&&t.ms<50)await t.fn()}};
   return {api,calls,store,fire,get row(){return row}};
 }
