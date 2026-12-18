@@ -19,3 +19,31 @@ test('달력 글: 제목 줄 오른쪽 도구·달력 아래 글을 부르는 �
   assert.match(html, /<\/table><p data-y>없음 1<\/p>/);
   assert.doesNotMatch(noteCalendarHtml({month: {year: 2026, month: 9}, selectedDay: '', todayKey: '2026-10-06', byDay: new Map(), rowsHtml: () => ''}), /nt-cal-tools/);
 });
+
+// NTP-달력2(요청 3640번 ⑤): 칸 안 제목 3줄 + '+n', 끌 수 없는 노트는 손잡이 표시 없음, 놓기 규칙.
+import {cellChips, dropDay} from '../app/note-calendar.mjs';
+test('칸 안 제목: 3줄까지, 넘치면 +n, 끌 수 없는 노트는 drag=false', () => {
+  const list = ['a', 'b', 'c', 'd', 'e'].map(id => ({id, title: `${id} 노트`}));
+  const c = cellChips(list, x => x.title, x => x.id !== 'b');
+  assert.deepEqual(c.shown.map(x => [x.id, x.drag]), [['a', true], ['b', false], ['c', true]]);
+  assert.equal(c.more, 2);
+  assert.equal(cellChips(list.slice(0, 2), x => x.title).more, 0);
+});
+test('달력 글: titles이면 수 대신 제목·+n, 끌 수 있는 것만 data-nt-cal-drag, 폰(titles 없음)은 수 그대로', () => {
+  const day = '2026-10-05', list = ['a', 'b', 'c', 'd'].map(id => ({id, title: `<${id}>`}));
+  const args = {month: {year: 2026, month: 9}, selectedDay: '', todayKey: '2026-10-06', byDay: new Map([[day, list]]), rowsHtml: () => ''};
+  const on = noteCalendarHtml({...args, titles: true, titleOf: x => x.title, canDrag: x => x.id !== 'a'});
+  assert.equal((on.match(/class="nt-cal-chip[ "]/g) || []).length, 3);
+  assert.equal((on.match(/data-nt-cal-drag/g) || []).length, 2);
+  assert.match(on, /nt-cal-more[^>]*>\+1</);
+  assert.match(on, /&lt;a&gt;/);
+  assert.doesNotMatch(on, /nt-cal-count/);
+  const off = noteCalendarHtml(args);
+  assert.match(off, /nt-cal-count/); assert.doesNotMatch(off, /nt-cal-chip/);
+});
+test('놓기 규칙: 같은 날·날짜 아님은 저장 없음', () => {
+  assert.equal(dropDay('2026-10-05', '2026-10-09'), '2026-10-09');
+  assert.equal(dropDay('2026-10-05', '2026-10-05'), '');
+  assert.equal(dropDay('2026-10-05', undefined), '');
+  assert.equal(dropDay('2026-10-05', 'x'), '');
+});
