@@ -227,7 +227,8 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
   function placeField() {
     const box = host.querySelector('[data-repeat-field][data-under]'), chip = box && host.querySelector(`[data-repeat-chip="${CSS.escape(box.dataset.repeatField)}"]`);
     if (!chip) return;
-    const wide = box.clientWidth, key = `${box.dataset.repeatField}|${box.dataset.fieldDay}|${wide}`;
+    // 폭은 내림한다: 반 폭 칸은 소수 폭(494.8)이라 반올림 값(495)으로 자리를 정하면 1px이 모자라 [저장]이 다음 줄로 떨어진다.
+    const wide = Math.floor(box.getBoundingClientRect().width), key = `${box.dataset.repeatField}|${box.dataset.fieldDay}|${wide}`;
     box.style.removeProperty('--hrp-at'); box.style.width = 'max-content';
     if (S.at?.key !== key) box.removeAttribute('data-tail-first');
     const at = box.getBoundingClientRect(), w = Math.ceil(at.width);
@@ -236,7 +237,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
       const mid = (Math.max(c.left, line.left) + Math.min(c.right, line.right)) / 2 - at.left, want = Math.max(0, mid - (inp.left + inp.width / 2 - at.left));
       // '저장됨' 빈자리가 칸을 왼쪽으로 밀어내지 않게, 오른쪽이 모자라면 그 자리를 칸 앞에 둔다.
       const tail = box.querySelector('.hrp-tail,.hrp-saved'), gap = tail ? w - (tail.previousElementSibling.getBoundingClientRect().right - at.left) : 0;
-      const flip = !!tail && w <= wide && want + w > wide && (want >= gap || (mid >= gap && mid > wide - gap)); // 좁은 칸(오늘 한 장)에서 오른쪽 끝 이름이면 빈자리를 앞으로 보내야 칸이 이름 아래에 닿는다
+      const flip = !!tail && w <= wide && want + w > wide && want >= gap;
       S.at = {key, flip, left: Math.floor(flip ? Math.min(want, wide - w + gap) - gap : want)};
     }
     box.style.width = '';

@@ -224,3 +224,19 @@ test('1280: 창은 그대로인데 칸 폭만 바뀌어도 입력 칸이 이름 
   await expect.poll(async () => { const p = await place(page, 'w'); return p.mid >= p.l - 1 && p.mid <= p.r + 1; }).toBe(true);
   expect(f.errors).toEqual([]);
 });
+
+test('1280: 칸 폭이 소수여도 오른쪽 끝 이름의 입력과 [저장]이 한 줄이고 이름 바로 아래', async ({ page }) => {
+  const f = await boot(page, 1280, 900, { tracks: ROW });
+  const host = page.locator('#journalRoot [data-journal-repeat]');
+  for (const [box, save] of [[480.5, 40], [480.6, 40.2], [480.7, 40.4], [480.8, 40.6], [480.9, 40.8], [480.5, 40.9], [480.6, 40.7]]) {
+    await page.evaluate(([box, save]) => {
+      let st = document.querySelector('#zzFrac'); if (!st) { st = document.createElement('style'); st.id = 'zzFrac'; document.head.append(st); }
+      st.textContent = `#journalRoot [data-journal-repeat]{max-width:${box}px!important} #journalRoot [data-repeat-field] [data-repeat-save]{box-sizing:border-box!important;width:${save}px!important;min-width:0!important}`;
+    }, [box, save]);
+    await chip(page, 'w').click(); await expect(host.locator('[data-repeat-field="w"]')).toBeVisible();
+    const p = await place(page, 'w');
+    expect(p.oneRow, `${box}·${save} 한 줄`).toBe(true); expect(p.mid, `${box}·${save} 이름 아래`).toBeLessThanOrEqual(p.r + 1);
+    await chip(page, 'w').click(); await expect(host.locator('[data-repeat-field="w"]')).toHaveCount(0);
+  }
+  expect(f.errors).toEqual([]);
+});
