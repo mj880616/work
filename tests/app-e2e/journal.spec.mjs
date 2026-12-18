@@ -5087,7 +5087,7 @@ for(const width of [390,1280])test(`[주간 정리] 조직 참고 캘린더: '�
 });
 
 // FORM-시간숫자 + WEEKLY-장소칸(요청함 10/31 00:28·00:31): 상자 5. 주요 일정 칸의 흐린 글자는 칸 이름(시간·제목·장소·참석), 빈 장소는 파일에 '미정'.
-// 시간 칸은 숫자 자판(1030 → 10:30), 틀린 시간은 칸 아래 '시간을 확인해 주세요'(저장 안 함), 옆 작은 [종일]은 누르면 종일·다시 누르면 풀림.
+// 시간 칸은 숫자 자판(1030 → 10:30), 틀린 시간은 칸 아래 '시간을 확인해 주세요'(저장 안 함), 옆 작은 단추는 시간이면 [종일], 종일이면 [시간].
 // 예전 한 줄 모양('10:30 / 제목 / 장소')으로 저장된 기억은 읽을 때 시간·제목·장소 칸으로 나뉘고 파일 칸도 한 번만 들어간다(서버 값은 그대로). 이름은 모두 합성.
 for(const width of [412,1440])test(`[주간 정리] 5. 주요 일정 줄 수정 칸: 칸 이름표, 숫자 시간 칸·[종일], 한 줄 모양 기억은 칸별로 나눠 읽기 ${width}`,async({page})=>{
  const f=await memoryFixture(page,{width,memory:[{key:'가상수련회',origin:'가상 수련회',title:'10:30 / 가상 결의대회 / 가상 시의회',saved:'2026-10-01'}]});
@@ -5108,11 +5108,11 @@ for(const width of [412,1440])test(`[주간 정리] 5. 주요 일정 줄 수정 
  await time.fill('1100');await expect(time).toHaveValue('11:00');await expect(form.locator('.time-input-hint')).toBeHidden();
  // [종일]: 누르면 종일(시간을 비움), 다시 누르면 누르기 전 시간. 종일에서 숫자를 치면 그 시간(S67-30).
  const allDay=form.locator('[data-time-all-day-toggle]');
- await expect(allDay).toHaveText('종일');await expect(allDay).toHaveAttribute('aria-pressed','false');
+ await expect(allDay).toHaveText('종일');await expect(allDay).not.toHaveAttribute('aria-pressed');
  await allDay.click();
- await expect(time).toHaveValue('종일');await expect(allDay).toHaveAttribute('aria-pressed','true');
+ await expect(time).toHaveValue('종일');await expect(allDay).toHaveText('시간');
  await allDay.click();
- await expect(time).toHaveValue('11:00');await expect(allDay).toHaveAttribute('aria-pressed','false');
+ await expect(time).toHaveValue('11:00');await expect(allDay).toHaveText('종일');
  await allDay.click();
  await saveSchedule(page);
  let [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
@@ -5140,7 +5140,7 @@ for(const width of [412,1440])test(`[주간 정리] 5. 주요 일정 줄 수정 
 });
 
 // S67-30 C(요청함 11/20 13:09): 5. 주요 일정 [수정]을 누르면 그 줄 자리에 칸이 열리고 화면이 움직이지 않는다(주간 정리 전체를 다시 끼우지 않고 그 칸만).
-// 종일인 줄의 시간 칸에 숫자를 치면 그 시간이 되고 [종일]이 꺼진다(전에는 칸이 읽기만이라 계속 종일). [종일]을 누르면 시간이 비고 켜진다. 칸 높이는 모두 같다. 이름·글은 합성 값.
+// 종일인 줄의 시간 칸에 숫자를 치면 그 시간이 되고 단추가 [종일]로 돌아온다(전에는 칸이 읽기만이라 계속 종일). [종일]을 누르면 시간이 비고 켜진다. 칸 높이는 모두 같다. 이름·글은 합성 값.
 for(const width of [412,1280])test(`[주간 정리] 5. 주요 일정 [수정]: 그 자리에서 열림(화면 그대로), 시간·종일 한 곳에서 맞음, 칸 높이 같음 ${width}`,async({page})=>{
  const f=await hwpxFixture(page,{width});
  await openJournal(page,width);await openWeekly(page);await openDraft(page);
@@ -5165,15 +5165,15 @@ for(const width of [412,1280])test(`[주간 정리] 5. 주요 일정 [수정]: �
  const heights=await schedForm(page).evaluate(f=>['day','time','title','place','who'].map(n=>Math.round(f.querySelector(`[data-journal-sched-field="${n}"]`).getBoundingClientRect().height)));
  expect(new Set(heights).size).toBe(1);
  await page.screenshot({path:`docs/design/screens/s67-30/c-schedule-edit-${width}.png`});
- // 종일인 줄: 켜짐 → 시간을 치면 그 시간, [종일] 꺼짐.
+ // 종일인 줄: 옆 단추는 [시간] → 시간을 치면 그 시간, 단추는 [종일].
  const time=schedField(page,'time'),allDay=schedForm(page).locator('[data-time-all-day-toggle]');
- await expect(time).toHaveValue('종일');await expect(allDay).toHaveAttribute('aria-pressed','true');
+ await expect(time).toHaveValue('종일');await expect(allDay).toHaveText('시간');
  await expect(allDay).toHaveClass(/row-act/); // WEEKLY-일정정돈 B: 줄 고치기 칸의 [종일]은 글자 토글(공용 ③)
  await time.click();await page.keyboard.type('1000');
- await expect(time).toHaveValue('10:00');await expect(allDay).toHaveAttribute('aria-pressed','false');
+ await expect(time).toHaveValue('10:00');await expect(allDay).toHaveText('종일');
  // [종일]을 누르면 시간이 비고(종일) 켜짐, 다시 누르면 친 시간.
- await allDay.click();await expect(time).toHaveValue('종일');await expect(allDay).toHaveAttribute('aria-pressed','true');
- await allDay.click();await expect(time).toHaveValue('10:00');await expect(allDay).toHaveAttribute('aria-pressed','false');
+ await allDay.click();await expect(time).toHaveValue('종일');await expect(allDay).toHaveText('시간');
+ await allDay.click();await expect(time).toHaveValue('10:00');await expect(allDay).toHaveText('종일');
  await saveSchedule(page);
  await expect.poll(()=>schedText(calRow('가상 수련회').locator('.journal-weekly-what'))).toEqual(['10:00 / 가상 수련회']);
  await expect.poll(()=>f.exec.rows.find(r=>r.week_start==='2026-10-05')?.draft?.titles?.find(t=>t.event==='c:camp')?.time,{timeout:15000}).toBe('10:00');

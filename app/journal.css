@@ -383,9 +383,8 @@
   #appView #homeView .journal-row-edit .journal-exec-day .date-field::after{ content:attr(data-date-short); right:13px; text-overflow:clip; }
   #appView #homeView .journal-row-edit .journal-exec-day .date-field::before{ background-position:right 5px center; }
 }
-/* 종일 = 글자 토글(공용 ③ 글자 단추 row-act — timeCell kind:'text'), 켜지면 강조 글자색 + 밑줄만(모양은 공용 규칙). */
+/* 종일 = 글자 토글(공용 ③ 글자 단추 row-act — timeCell kind:'text'), 글자 = 누르면 바뀔 것(종일 ↔ 시간), 켜짐 밑줄 없음(모양은 공용 규칙). */
 #appView #homeView .journal-row-edit button.time-all-day{ font-size:var(--ds-text-meta); }
-#appView #homeView .journal-row-edit button.time-all-day[aria-pressed="true"]{ color:var(--kptu-primary-ink); text-decoration:underline; text-underline-offset:3px; }
 #appView #homeView .journal-row-edit > .journal-edit-actions{ flex-wrap:nowrap; gap:6px; margin:0; min-height:var(--ds-compact-height-sm); }
 #appView #homeView .journal-row-edit .journal-row-edit-note{ display:block; font-weight:var(--ds-weight-regular); flex:1 1 auto; min-width:0; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #appView #homeView .journal-row-edit .journal-row-edit-note .journal-exec-carried{ margin-left:4px; }
