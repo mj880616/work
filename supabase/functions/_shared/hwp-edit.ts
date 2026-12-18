@@ -174,9 +174,10 @@ export function createHwpEdit(deps: Deps) {
         throw refuse("INVALID_REQUEST", "열 문서를 확인할 수 없습니다.");
       }
       const rows = await deps.db(
+        // TRASH-자료실자료 ①: 휴지통 자료는 편집하지 않는다(서버 키는 숨김 정책을 건너뛰므로 직접 거른다).
         `app_documents?id=eq.${
           encodeURIComponent(documentId)
-        }&select=id,workspace_id,file_id,file_name&limit=1`,
+        }&deleted_at=is.null&select=id,workspace_id,file_id,file_name&limit=1`,
       );
       const doc = Array.isArray(rows) ? rows[0] : null;
       if (!doc || doc.id !== documentId || typeof doc.workspace_id !== "string") {
