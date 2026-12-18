@@ -13,7 +13,7 @@
 //   요약이 없는 옛 개인 기록(3.2~3.4)·status '애매'가 아닌 구분 없음(옛 3.1·비어 있음)은 box가 null이라 개수만 센다. 모양이 다르면 failed.
 // 순수 함수만 둔다(네트워크·로그 없음). 바깥에서 온 글이므로 제어 문자를 지우고 길이를 자른다.
 import { matchOrg, mentionedOrgs, orgAllNames, orgKey, orgKeys } from "../_shared/org-name-match.mjs";
-import { parseContact, resolveCallCounterpart } from "../_shared/call-counterpart.mjs";
+import { callTitlePerson, parseContact, personPart, resolveCallCounterpart } from "../_shared/call-counterpart.mjs";
 
 export const CALL_LIMITS = Object.freeze({
   analysisBytes: 64 * 1024,
@@ -405,7 +405,7 @@ export function analysisPerson(meta: Record<string, string>, body: string): { na
 // 소속: 담당조직과 맞는 연락처 소속(confirmed)이 있으면 그 정식 이름, 없으면 연락처의 소속 글 중 담당조직 낱말이 아닌 것(사용자가 붙인 글).
 export function confirmedCounterpart(
   meta: Record<string, string>, body: string, at: number | null, clues: CallClues | undefined, orgs: OrgRow[], confirmed: OrgRow | null,
-): { text: string; basis: CounterpartBasis; conflict: boolean } | null {
+): { text: string; basis: CounterpartBasis; conflict: boolean; name: string; role: string } | null {
   const contact = transcriptName(meta.source_txt_name).contact;
   const r = resolveCallCounterpart({
     contact, analysis: analysisPerson(meta, body), calendar: clues?.calendar ?? [], telegram: clues?.telegram ?? [], orgs, atMs: at ?? NaN,
@@ -413,7 +413,7 @@ export function confirmedCounterpart(
   if (!r.name || (r.basis !== "contact" && r.basis !== "calendar" && r.basis !== "telegram")) return null;
   const prefix = confirmed?.name ?? (r.orgText ? dropOrgWords(r.orgText, orgs) : "");
   const text = cleanLine([prefix, r.name, r.role].filter(Boolean).join(" "), CALL_LIMITS.counterpart);
-  return text && !hasPhone(text) ? { text, basis: r.basis as CounterpartBasis, conflict: !!r.conflict } : null;
+  return text && !hasPhone(text) ? { text, basis: r.basis as CounterpartBasis, conflict: !!r.conflict, name: r.name, role: r.role } : null;
 }
 // 연락처 이름에 사람 이름이 있나(있으면 일정·텔레그램 재료를 읽을 필요가 없다).
 export function contactHasPerson(analysisMd: string): boolean {
@@ -425,6 +425,13 @@ export function cluesWanted(analysisMd: string): { calendar: boolean; telegram: 
   const fm = frontmatter(analysisMd);
   if (!fm || contactHasPerson(analysisMd)) return { calendar: false, telegram: false };
   return { calendar: true, telegram: !!analysisPerson(fm.meta, fm.body)?.name };
+}
+// 제목 속 사람의 기준(요청 #4723): 상대 칸과 같은 사람. 확정한 이름(연락처·일정·텔레그램)이 있으면 그 이름, 없으면 분석의 상대 칸 이름.
+// wrong = 분석이 상대로 잘못 본 이름(확정 이름과 다를 때) — 제목에 있으면 직함이 없어도 바꾼다.
+function titlePerson(fixed: { name: string; role: string } | null, meta: Record<string, string>, body: string): { name: string; role: string; wrong: string } | null {
+  const a = analysisPerson(meta, body), seen = a ? personPart(a.name) : { name: "", role: "" };
+  if (fixed) return { name: fixed.name, role: fixed.role, wrong: seen.name && seen.name !== fixed.name ? seen.name : "" };
+  return a && !a.unsure && seen.name ? { name: seen.name, role: seen.role || personPart(`가나 ${a.role}`).role, wrong: "" } : null;
 }
 // 화자 이름표의 상대 칸 바꾸기: '나'가 아닌 화자가 딱 하나일 때만(두 사람 통화) 확정한 상대 글로 바꾼다.
 function relabelOther(labels: Record<string, string>, text: string | null): Record<string, string> {
@@ -506,7 +513,7 @@ function boxCallOf(kind: "personal" | "unsure", meta: Record<string, string>, bo
   const labels = relabelOther(speakerLabelsOf(meta.speaker_labels), fixed?.text ?? null);
   const title0 = cleanLine(meta.call_title, CALL_LIMITS.title) ?? firstSentence(summary[0]);
   if (!title0) return null;
-  const title = applySpeakerLabelsInText(title0, labels);
+  const title1 = applySpeakerLabelsInText(title0, labels);
   let counterpart: string | null = null;
   const okPart = (v: string | null) => (v && !hasPhone(v) && !EMPTY_ITEM.test(v) ? v : null);
   const cpName = okPart(cleanLine(meta.counterparty_name, 60)), cpTitle = okPart(cleanLine(meta.counterparty_title, 60));
@@ -520,6 +527,7 @@ function boxCallOf(kind: "personal" | "unsure", meta: Record<string, string>, bo
     }
   }
   if (fixed) counterpart = fixed.text;
+  const title = cleanLine(callTitlePerson(title1, titlePerson(fixed, meta, body)), CALL_LIMITS.title) ?? title1;
   const counterpart_basis: CounterpartBasis | null = fixed ? fixed.basis : counterpart ? "analysis" : null;
   const transcript = rawTranscript.normalize("NFC").replace(CONTROL, "").trim();
   const judged = parseKstDateTime(meta.analysis_at);
@@ -607,7 +615,7 @@ function parseCallAs(input: { ref: string; analysis_md: string; transcript: stri
   const organization_id = confirmed ? confirmed.id : null;
   counterpart = fixed ? fixed.text : counterpartWith(counterpart, confirmed, active, cpOrgText);
   const counterpart_basis: CounterpartBasis | null = fixed ? fixed.basis : counterpart ? "analysis" : null;
-  const title = titleWith(title1, confirmed, active);
+  const title = cleanLine(callTitlePerson(titleWith(title1, confirmed, active), titlePerson(fixed, fm.meta, fm.body)), CALL_LIMITS.title) ?? title1;
   const transcript = input.transcript.normalize("NFC").replace(CONTROL, "").trim();
   const judged = parseKstDateTime(meta.analysis_at);
   return {

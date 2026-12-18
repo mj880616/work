@@ -165,3 +165,31 @@ export function counterpartText(r, max = 100) {
   return text && !PHONE.test(text) ? text : null;
 }
 
+
+// 통화 제목('조직 · 사람 직함 · 주제')의 사람을 상대 칸과 같은 사람으로 맞춘다(요청 #4723 — 제목 이름은 분석 AI가 쓴 글이라 상대 칸과 어긋날 수 있다).
+// 바꾸는 자리는 주제(끝 조각) 앞 조각 안의 사람 이름 하나뿐: ① 분석이 상대로 잘못 본 이름(wrong) ② 바로 뒤에 직책이 붙은 이름 ③ 세 조각 제목의 사람 조각(끝에서 둘째)이 이름 한 낱말일 때.
+// 이름이 이미 앞 조각에 있거나, 상대를 모르거나, 앞 조각에 사람 이름이 없으면 그대로. 주제 글은 내용이라 건드리지 않는다.
+/** @param {string} title @param {{name: string, role?: string, wrong?: string}|null} person */
+export function callTitlePerson(title, person) {
+  const name = clean(person?.name, 10);
+  if (!name || typeof title !== "string") return title;
+  const parts = title.split(/\s+·\s+/).map((p) => p.trim()).filter(Boolean);
+  if (parts.length < 2) return title;
+  const head = parts.slice(0, -1).map((p) => p.split(/\s+/));
+  const nameOf = (w) => { const g = ROLE_TAIL.exec(w); return g && isPersonName(g[1]) ? g[1] : isPersonName(w) ? w : ""; };
+  if (head.some((ws) => ws.some((w) => w === name || nameOf(w) === name))) return title;
+  for (let i = head.length - 1; i >= 0; i--) {
+    const ws = head[i];
+    for (let j = 0; j < ws.length; j++) {
+      const found = nameOf(ws[j]);
+      if (!found) continue;
+      const glued = found !== ws[j], roleNext = !glued && ROLE_RE.test(ws[j + 1] ?? "");
+      const alone = parts.length >= 3 && i === head.length - 1 && ws.length === 1;
+      if (!(found === person?.wrong || glued || roleNext || alone)) continue;
+      // 다른 사람의 직함은 남기지 않는다.
+      ws.splice(j, roleNext ? 2 : 1, ...[name, clean(person?.role, 30)].filter(Boolean));
+      return [...head.map((x) => x.join(" ")), parts[parts.length - 1]].join(" · ");
+    }
+  }
+  return title;
+}
