@@ -43,6 +43,9 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
   // onDragState(v)(LIB-끄는중막대 S69): 자료를 끄는 동안 {count}, 놓은 뒤 옮기는 동안 {count,moving:true}, 끝나면 null — 고르기 막대 주인(library-upload.js)이 그 모양으로 다시 그린다.
   // tidy(LIB-정돈제안 S61-13): {open(trigger, folderId)} — 폴더 메뉴 [정돈 제안]은 그 폴더 안만(창·묶음·옮기기는 library-sort.js createTidySuggest).
   let busy=false,dialog=null;
+  // 앞 일(저장 + 목록 다시 읽기)이 끝나기를 기다린다. 끌어 놓기는 놓은 차례대로 하나씩 하고, 도는 동안 놓은 것을 말없이 버리지 않는다.
+  const idleWaits=[],endBusy=()=>{busy=false;for(const go of idleWaits.splice(0))go()};
+  async function whenIdle(){while(busy)await new Promise(go=>idleWaits.push(go))}
   const s=()=>state();
   const folder=id=>s().folders.find(f=>f.id===id);
   const frameName=pid=>pid?s().projectName(pid):word('사업영역 없음');
@@ -61,7 +64,7 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
     // STAB111: 실패해도 목록을 다시 읽은 뒤에 알린다(성공 알림과 같은 차례). 전에는 알림을 먼저 띄우고 다시 읽는 동안(busy) 사람이 바로 한
     // 다음 옮기기를 아무 말 없이 버렸다 — 알림이 보이는 때 = 다음 일을 받을 수 있는 때로 맞춘다.
     catch(e){lastError=folderErrorText(e);try{await reload()}catch{}status(lastError,true);return false}
-    finally{busy=false}
+    finally{endBusy()}
   }
   const where=id=>`?id=eq.${enc(id)}&workspace_id=eq.${enc(s().workspace)}`;
 
@@ -118,7 +121,7 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
       if(r.status==='failed')status(folderErrorText(r.error),true);
       return r.status==='moved';
     }catch(e){try{await reload()}catch{}status(folderErrorText(e),true);return false} // STAB111: 다시 읽은 뒤 알림(run과 같은 차례)
-    finally{busy=false}
+    finally{endBusy()}
   }
   // 자료를 폴더로: 연결이 있으면 folder_id만 고치고(어긋난 연결도 고쳐 씀), 없으면 새로 넣는다. 폴더 밖으로 = 연결 지우기.
   function fileToFolder(doc,folderId){
@@ -392,7 +395,7 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
       if(r.error)status(folderErrorText(r.error),true);
       return r;
     }catch(e){try{await reload()}catch{}status(folderErrorText(e),true);return {status:'failed',moved:[]}} // STAB111: 다시 읽은 뒤 알림
-    finally{busy=false}
+    finally{endBusy()}
   }
   // ---- 끌어 놓기(LIB-토글트리 ④ + LIB-폴더탐색기, 설계 6·12절) ----
   // 끌 수 있는 것: 폴더 머리, 파일 줄(고른 줄이 여럿이면 고른 것 모두). 놓을 곳:
@@ -701,6 +704,9 @@ export function mountLibraryFolders({api,esc,state,reload,render=()=>{},status,r
   }
   function commitDrop(d,t){
     if(!d||!t?.ok)return;
+    if(busy)void whenIdle().then(()=>applyDrop(d,t));else applyDrop(d,t);
+  }
+  function applyDrop(d,t){
     // S70-08: 고른 것 모두 — 메뉴 [폴더로 옮기기]와 같은 movePicked(폴더째 + 자료, 알림 한 줄 '옮겼어요 폴더 n개 · 자료 m개 → 곳 · 되돌리기', 되돌리기 = 모두).
     if(d.kind==='many'){const docs=d.docs.map(x=>docById(x.id)).filter(Boolean),fids=d.folders.filter(id=>folder(id));if(!fids.length)return;void movePicked(docs,fids,t.kind==='top'?null:t.target).then(ok=>{if(ok)try{onPickedMoved()}catch{}});return}
     // LIBDRAG112: 노트는 메뉴 [폴더로 옮기기]와 같은 저장(library-notes.js moveTo — 짝 노트 폴더로 setNoteFolderRef, '노트를 옮겼어요 · 되돌리기', 실패 알림).

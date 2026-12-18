@@ -121,10 +121,11 @@ test('PC 1280 ③ 오른쪽 자료 여러 개를 왼쪽 나무 폴더에 끌어 
   await page.locator('#documentList [data-lu-document="d1"] .lu-row-title').click({modifiers:['Control']});
   await page.locator('#documentList [data-lu-document="d2"] .lu-row-title').click({modifiers:['Control']});
   await expect(page.locator('#librarySelectCount')).toHaveText('2개 선택됨');
+  await page.route('**/rest/v1/app_library_folder_items*',async route=>{if(route.request().method()==='GET')await new Promise(go=>setTimeout(go,1200));await route.fallback()});
   await dragByName(page.locator('#documentList [data-lu-document="d1"]'), page.locator(nav('t3')));
   await expect.poll(()=>[folderOf(s,'d1'),folderOf(s,'d2'),folderOf(s,'d3')]).toEqual(['t3','t3','t1']);
   expect(await page.evaluate(()=>window.__ghost)).toEqual(['자료 2개']);
-  // 하나만 끌면 그 제목.
+  // 하나만 끌면 그 제목. 앞 옮기기 뒤 목록을 다시 읽는 동안 놓아도 버려지지 않고 이어서 옮겨진다(아래에서 다시 읽기를 늦춰 늘 이 경우를 지난다).
   await dragByName(page.locator('#documentList [data-lu-document="d3"]'), page.locator(nav('t2')));
   await expect.poll(()=>folderOf(s,'d3')).toBe('t2');
   expect(await page.evaluate(()=>window.__ghost)).toEqual(['자료 2개','가상 자료 3']);
