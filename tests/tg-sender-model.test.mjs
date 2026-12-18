@@ -105,10 +105,10 @@ test('화면 코드: 로컬 스토리지·옛 덮어쓰기 없음, 표는 읽기
   assert.doesNotMatch(data, /sender_key\s*:/);
 });
 
-// TG-불러오기속도(S70-31): 방·날짜·라벨 줄은 첫 쪽 뒤 여섯 쪽씩 함께 부르고, 짧은 쪽에서 멈춘다(빠짐·겹침 없음).
-test('readLinkPages: first page alone, then six pages at once, stops at the short page with rows in order', async () => {
+// TG-불러오기속도(S70-31): 방·날짜·라벨 줄은 1000줄씩, 첫 쪽 뒤 두 쪽씩 함께 부르고, 짧은 쪽에서 멈춘다(빠짐·겹침 없음). 쪽마다 DB가 전체를 다시 확인하므로 쪽 수를 늘리지 않는다.
+test('readLinkPages: first page alone, then two pages at once, few big pages, stops at the short page with rows in order', async () => {
   const {readLinkPages} = await import('../app/tg-sender-data.js');
-  const total = 750, calls = [];
+  const total = 5925, calls = [];
   let inFlight = 0, most = 0;
   const rt = {context:{read:() => ({user:{id:'u'}, workspace:{id:'w'}})}, api:async path => {
     const offset = Number(/offset=(\d+)/.exec(path)[1]), limit = Number(/limit=(\d+)/.exec(path)[1]);
@@ -118,8 +118,8 @@ test('readLinkPages: first page alone, then six pages at once, stops at the shor
   const rows = await readLinkPages('/rest/v1/app_tg_day_senders?workspace_id=eq.w&order=day.desc', rt);
   assert.deepEqual(rows.map(r => r.n), Array.from({length:total}, (_, i) => i));
   assert.deepEqual(calls.slice(0, 1), [0]);
-  assert.ok(most >= 6, '여섯 쪽을 함께 부른다');
-  assert.ok(calls.length <= 1 + 12);
+  assert.equal(most, 2, '두 쪽을 함께 부른다');
+  assert.ok(calls.length <= 7, `6천 줄에 ${calls.length}번`);
   const small = {context:rt.context, api:async () => [{n:1}]};
   assert.equal((await readLinkPages('/x?a=1', small)).length, 1);
 });
