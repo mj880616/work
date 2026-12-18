@@ -4,7 +4,7 @@
 // 짝 없는 마지막 칸은 두 칸 폭 한 줄(solo)이 된다 — 칸마다 자리를 따로 정하는 땜질을 하지 않는다.
 // 새 칸을 홈에 더할 때는 HOME_CELLS에 한 줄만 더한다(위에서 아래, 왼쪽에서 오른쪽 읽는 순서 = DOM 순서).
 export const HOME_CELLS = Object.freeze([
-  '.journal-schedule-body', '.journal-tasks', '.journal-done-day', '.journal-photos', '.journal-reads', '.journal-suggests', '.journal-materials',
+  '.journal-schedule-body', '.journal-sheet', '.journal-tasks', '.journal-done-day', '.journal-photos', '.journal-reads', '.journal-suggests', '.journal-materials',
 ]);
 // 보이는 칸 수 → 칸마다 자리. 홀수면 마지막은 solo.
 export function pairCols(count) {

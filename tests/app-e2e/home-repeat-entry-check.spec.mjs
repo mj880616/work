@@ -213,3 +213,51 @@ test('지난 날 칸도 그 이름 아래 — 날짜 글자는 남고, 폴드를
   }
   expect(f.errors).toEqual([]);
 });
+
+test('1280: 창은 그대로인데 칸 폭만 바뀌어도 입력 칸이 이름 바로 아래로 따라온다', async ({ page }) => {
+  const f = await boot(page, 1280, 900, { tracks: ROW });
+  const host = page.locator('#journalRoot [data-journal-repeat]');
+  await host.evaluate(el => { el.style.maxWidth = '360px'; });
+  await chip(page, 'w').click();
+  await expect(line(page).locator('[data-repeat-field="w"]')).toBeVisible();
+  await host.evaluate(el => { el.style.maxWidth = ''; });
+  await expect.poll(async () => { const p = await place(page, 'w'); return p.mid >= p.l - 1 && p.mid <= p.r + 1; }).toBe(true);
+  expect(f.errors).toEqual([]);
+});
+
+test('1280: 칸 폭이 소수여도 오른쪽 끝 이름의 입력과 [저장]이 한 줄이고 이름 바로 아래', async ({ page }) => {
+  const f = await boot(page, 1280, 900, { tracks: ROW });
+  const host = page.locator('#journalRoot [data-journal-repeat]');
+  for (const [box, save] of [[480.5, 40], [480.6, 40.2], [480.7, 40.4], [480.8, 40.6], [480.9, 40.8], [480.5, 40.9], [480.6, 40.7]]) {
+    await page.evaluate(([box, save]) => {
+      let st = document.querySelector('#zzFrac'); if (!st) { st = document.createElement('style'); st.id = 'zzFrac'; document.head.append(st); }
+      st.textContent = `#journalRoot [data-journal-repeat]{max-width:${box}px!important} #journalRoot [data-repeat-field] [data-repeat-save]{box-sizing:border-box!important;width:${save}px!important;min-width:0!important}`;
+    }, [box, save]);
+    await chip(page, 'w').click(); await expect(host.locator('[data-repeat-field="w"]')).toBeVisible();
+    const p = await place(page, 'w');
+    expect(p.oneRow, `${box}·${save} 한 줄`).toBe(true); expect(p.mid, `${box}·${save} 이름 아래`).toBeLessThanOrEqual(p.r + 1);
+    await chip(page, 'w').click(); await expect(host.locator('[data-repeat-field="w"]')).toHaveCount(0);
+  }
+  expect(f.errors).toEqual([]);
+});
+
+// HOME-오늘한장: '그날 일정' 칸을 다시 그려도(일정·할 일 값이 늦게 와서) 습관 줄은 떼었다 붙이지 않는다 — 떼면 넘친 칩 줄의 옆 밀림이 0으로 돌아가
+// 입력 칸만 예전 자리에 남는다(CI 글꼴처럼 칩 줄이 많이 넘칠 때 1280 끝 칩에서 칸이 이름 왼쪽에 남던 원인).
+test('1280: 일정 칸을 다시 그려도 습관 줄 밀림·입력 칸 자리 그대로', async ({ page }) => {
+  const f = await boot(page, 1280, 900, { tracks: ROW });
+  const host = page.locator('#journalRoot [data-journal-repeat]');
+  await host.evaluate(el => { el.style.maxWidth = '300px'; });
+  await chip(page, 'w').click();
+  await expect(line(page).locator('[data-repeat-field="w"]')).toBeVisible();
+  const before = await line(page).locator('[data-repeat-chips]').evaluate(el => el.scrollLeft);
+  expect(before).toBeGreaterThan(0);
+  const same = await host.evaluate(el => { window.__repeatHost = el; return true; });
+  expect(same).toBe(true);
+  await page.evaluate(() => window.dispatchEvent(new Event('kptu:calendar-changed')));
+  await page.waitForLoadState('networkidle');
+  expect(await host.evaluate(el => el === window.__repeatHost && el.isConnected)).toBe(true);
+  expect(await line(page).locator('[data-repeat-chips]').evaluate(el => el.scrollLeft)).toBe(before);
+  const p = await place(page, 'w');
+  expect(p.mid).toBeGreaterThanOrEqual(p.l - 1); expect(p.mid).toBeLessThanOrEqual(p.r + 1);
+  expect(f.errors).toEqual([]);
+});

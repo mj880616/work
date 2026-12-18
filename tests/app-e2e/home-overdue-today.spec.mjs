@@ -1,6 +1,8 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
-// HOME-기한지남펼침(2026-11-29 사용자 요청): 홈 할 일 칸의 '기한 지난 것'은 늘 펼친 목록(접는 단추 없음), 머리 '오늘 할 일' 숫자는 그날 할 일만,
+import {openSheetRow,sheetRow} from './helpers/today-sheet.mjs';
+// HOME-기한지남펼침(2026-11-29 사용자 요청) → HOME-오늘한장 TODAY-1(2026-12-12 사용자 결정 2·4): 기한 지난 할 일 전부는 '오늘 한 장'의 '못 한 것' 접힌 줄(누르면 그 자리 펼침),
+// 할 일 칸에는 없다(중복 없음). 머리 '오늘 할 일' 숫자는 그날 할 일만,
 // 할 일 ⋯ 메뉴(task-inline 공용)는 기한이 오늘보다 앞인 할 일에만 맨 위 [오늘로]. 모의 자료만 쓴다(openHome, 오늘 = 2026-10-06). 이름은 합성 값.
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 async function taskCalls(page,c){
@@ -12,15 +14,17 @@ async function taskCalls(page,c){
  });
  return calls;
 }
-for(const width of [412,1280])test(`홈 기한 지난 것 늘 펼침 · ⋯ [오늘로] · 머리 숫자 ${width}`,async({page},info)=>{
+for(const width of [412,1280])test(`홈 못 한 것 줄(오늘 한 장) · ⋯ [오늘로] · 머리 숫자 ${width}`,async({page},info)=>{
  await page.setViewportSize({width,height:1000});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const c=await openHome(page);const calls=await taskCalls(page,c);
  const card=page.locator('#homeView [data-journal-group="todo"]'),menu=page.locator('#journalTaskMenu');
- const lateBox=card.locator('[data-journal-overdue]'),late=lateBox.locator('li[data-journal-task="overdue"]'),today=card.locator('li[data-journal-task="today"]');
- // 늘 펼침: 접는 단추(details·summary) 없이 머리 줄 + 줄이 바로 보인다.
- await expect(lateBox.locator('[data-journal-overdue-head]')).toHaveText('기한 지난 것 1');
- await expect(card.locator('details, summary')).toHaveCount(0);
+ const lateBox=sheetRow(page,'missed'),late=lateBox.locator('li[data-journal-task="overdue"]'),today=card.locator('li[data-journal-task="today"]');
+ // 접힌 한 줄 '못 한 것 1 · 지연 항목 ›'(열 때 늘 접힘), 할 일 칸에는 없다.
+ await expect(lateBox.locator('[data-sheet-count]')).toHaveText('1');await expect(lateBox.locator('[data-sheet-first]')).toHaveText('지연 항목');
+ await expect(lateBox).not.toHaveAttribute('open','');await expect(late).toBeHidden();
+ await expect(card.locator('li[data-journal-task="overdue"]')).toHaveCount(0);
+ await openSheetRow(page,'missed');
  await expect(late).toBeVisible();
  // 머리 숫자는 그날 할 일만(오늘 항목 1개).
  await expect(card.locator('[data-journal-todo-count]')).toHaveText('1');
@@ -37,11 +41,11 @@ for(const width of [412,1280])test(`홈 기한 지난 것 늘 펼침 · ⋯ [오
  await expect.poll(()=>calls.update.length).toBe(1);
  expect(calls.update[0]).toEqual({action:'update',task_id:'overdue',task_list_id:'default',title:'지연 항목',notes:'',due:'2026-10-06'});
  await expect(page.locator('#toast')).toHaveText("'지연 항목' 기한을 오늘로 옮겼어요.");
- // '오늘 할 일'로 올라가고 기한 지난 것 목록은 사라진다.
+ // '오늘 할 일'로 올라가고 '못 한 것'은 이번 접속 동안 그 자리 '없음'(줄 수가 바뀌지 않음).
  const moved=card.locator(':scope > ul.journal-items li[data-journal-task="overdue"]');
- await expect(moved).toBeVisible();await expect(lateBox).toHaveCount(0);
+ await expect(moved).toBeVisible();await expect(late).toHaveCount(0);await expect(lateBox.locator('[data-sheet-count]')).toHaveText('없음');
  await expect(card.locator('[data-journal-todo-count]')).toHaveText('2');
- // 새로고침 뒤에도 그대로(구글 할 일 서버 저장 — 모의 서버가 바뀐 기한을 돌려준다).
+ // 새로고침(다음 열기) 뒤에는 처음부터 '못 한 것' 줄이 없다. 기한은 그대로(구글 할 일 서버 저장 — 모의 서버가 바뀐 기한을 돌려준다).
  await page.reload();
  await expect(moved).toBeVisible();await expect(lateBox).toHaveCount(0);
  await expect(card.locator('[data-journal-todo-count]')).toHaveText('2');

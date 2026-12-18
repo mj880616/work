@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { openSheetRow, sheetRow } from './helpers/today-sheet.mjs';
 // HOME-업무일지홈(2026-10-30 명진 시안 v2 확정): 업무일지 화면이 홈이다. PC 1440·폴드 884·폰 412에서
 // ① 앱을 열면 새 홈(오늘 업무일지) ② 입력줄로 저장 ③ [일정] 아래·폰 전환 줄에 업무일지 없음 ④ 옛 주소(?view=journal·?view=home)
 // ⑤ 뒤로 가기·새로고침 제자리 ⑥ 마지막 수집 시각·AI 사용량은 내 프로필 ⑦ '사업 보고 후속' 칸 없음 ⑧ 할 일 줄 기한은 작은 진회색, 연결된 사업 보고 이름은 흐린 글씨.
@@ -73,9 +74,9 @@ for (const [width, height] of WIDTHS) {
     });
     expect(colors.due).toBe(colors.muted);expect(colors.due).not.toBe(colors.warning);expect(colors.due).not.toBe(colors.ink);
     expect(colors.meeting).toBe(colors.faint);
-    // 기한 지난 것(10/3)은 접힌 줄 안에 '지남 10.3'.
-    const overdue = root(page).locator('[data-journal-overdue]');
-    await expect(overdue.locator('[data-journal-overdue-head]')).toHaveText('기한 지난 것 1');
+    // 기한 지난 것(10/3)은 '오늘 한 장' '못 한 것' 접힌 줄 안에 '지남 10.3'(HOME-오늘한장).
+    const overdue = await openSheetRow(page, 'missed');
+    await expect(overdue.locator('[data-sheet-count]')).toHaveText('1');
     await expect(overdue.locator('li[data-journal-task="overdue"] [data-journal-task-due]')).toHaveText('지남 10.3');
     // ③ [일정] 아래(PC)·폰 전환 줄에 업무일지가 없다.
     await expect(page.locator('[data-view="journal"]')).toHaveCount(0);
