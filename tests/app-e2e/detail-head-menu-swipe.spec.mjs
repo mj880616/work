@@ -128,7 +128,9 @@ for (const width of [412, 884]) {
       expect(fit.inner).toBeLessThanOrEqual(1); expect(fit.more).toBe('');
       const m = await boxOf(page, '#basketRowMenu'), d = await del.boundingBox(), vh = page.viewportSize().height;
       expect(d.y).toBeGreaterThanOrEqual(m.top - 0.5); expect(d.y + d.height).toBeLessThanOrEqual(m.bottom + 0.5); expect(m.bottom).toBeLessThanOrEqual(vh);
-      expect(await del.evaluate(el => getComputedStyle(el).boxShadow)).toContain('inset');
+      // DANGER125 · RC1-06: [삭제] 위 구분선은 안쪽 그림자가 아니라 위 테두리 한 줄(직각).
+      expect(await del.evaluate(el => { const s = getComputedStyle(el); return {top: parseFloat(s.borderTopWidth), shadow: s.boxShadow}; })).toEqual({top: expect.any(Number), shadow: 'none'});
+      expect(await del.evaluate(el => parseFloat(getComputedStyle(el).borderTopWidth))).toBeGreaterThan(0);
       await page.keyboard.press('Escape');
       await expect(menu).toBeHidden();
     }
