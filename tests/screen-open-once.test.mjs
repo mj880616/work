@@ -52,7 +52,7 @@ test('걸러보기 칩: 처음 보일 때 다음 프레임으로 미루지 않�
 // 아직 screen()으로 옮기지 못한 화면은 아래 목록에만 있을 수 있고, 목록은 줄이기만 한다(새 화면을 더하면 실패, 옮긴 화면이 남아 있어도 실패).
 // 묶음 ②~⑧이 옮기면 이 목록에서 뺀다.
 // habits·wardrobe·plants(생활, 모두 life.js)는 이 규칙보다 먼저 main에 들어온 화면이라 합칠 때 목록에 넣었다 — 옮기면 뺀다.
-const NOT_YET_SCREEN = ['home', 'weekly', 'basket', 'calendar', 'tasks', 'diary', 'projects', 'library', 'meetings', 'team', 'hwp', 'profile', 'search', 'photos', 'arsenal', 'habits', 'wardrobe', 'plants', 'outside', 'updates', 'blog', 'lock'];
+const NOT_YET_SCREEN = ['home', 'weekly', 'basket', 'calendar', 'tasks', 'diary', 'projects', 'library', 'meetings', 'team', 'hwp', 'profile', 'search', 'photos', 'arsenal', 'habits', 'wardrobe', 'outside', 'updates', 'blog', 'lock'];
 const loaderEntries = () => {
   const m = loader.match(/const loaders=\{([^}]*)\};/);
   assert.ok(m, 'loaders 표');
