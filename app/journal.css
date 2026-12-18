@@ -1330,7 +1330,6 @@
 #appView #homeView .journal-urgent-parts{ flex:none; display:inline-flex; align-items:center; white-space:nowrap; }
 #appView #homeView .journal-urgent-dot{ flex:none; white-space:pre; color:var(--kptu-muted); }
 #appView #homeView .journal-urgent-part.is-late{ padding:0 6px; border-radius:var(--ds-radius-control); background:var(--kptu-danger-soft); color:var(--kptu-danger); }
-#appView #homeView .journal-urgent-next{ flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--kptu-muted); }
 #appView #homeView .journal-urgent-caret{ flex:none; width:6px; height:6px; margin:0 2px 0 8px; border:solid var(--kptu-muted); border-width:0 1.5px 1.5px 0; transform:translateY(-2px) rotate(45deg); }
 #appView #homeView .journal-urgent-line.is-open .journal-urgent-caret{ transform:translateY(2px) rotate(-135deg); }
 #appView #homeView .journal-urgent-line:disabled .journal-urgent-caret{ visibility:hidden; }
