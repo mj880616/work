@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {orgKey, orgKeys, sameOrgName, matchOrgs, matchOrg, orgAllNames} from '../app/org-name-match.mjs';
+import {orgKey, orgKeys, sameOrgName, matchOrgs, matchOrg, orgAllNames, orgKind} from '../app/org-name-match.mjs';
 import {nearestTarget, weekMaterial, rowNames} from './fixtures/weekly-engine.mjs';
 import {personalReportFromTeam, isMyOrg} from '../app/weekly-hwpx/delta.mjs';
 
@@ -109,4 +109,15 @@ test('mentionedOrgs: 이름·약칭이 글에 있을 때만, 짧은 약칭은 �
   assert.deepEqual(ids('김가상 위원장'),[]);
   assert.deepEqual(ids(''),[]);
   assert.equal(readFileSync(new URL('../app/org-name-match.mjs',import.meta.url),'utf8'),readFileSync(new URL('../supabase/functions/_shared/org-name-match.mjs',import.meta.url),'utf8'));
+});
+
+// BARGAIN 위임장(2026-12-18 사용자 요청): 조직 종류는 이름 끝말로 가른다. 노조(본조)만 'union', 지부·지회는 'branch', 모르면 'unknown'(화면은 그대로).
+test('orgKind: 이름 끝말로 노조·지부를 가른다', () => {
+  assert.equal(orgKind('A노조'), 'union');
+  assert.equal(orgKind('가상 철도 노동조합'), 'union');
+  assert.equal(orgKind('A노조 가상지부'), 'branch');
+  assert.equal(orgKind('가상 가 지회'), 'branch');
+  assert.equal(orgKind('가상협의회'), 'unknown');
+  assert.equal(orgKind(''), 'unknown');
+  assert.equal(orgKind(null), 'unknown');
 });

@@ -6,7 +6,7 @@ const texts=(page,selector)=>page.locator(selector).evaluateAll(els=>els.map(el=
 const settle=async page=>{await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:20000});await page.waitForTimeout(300);};
 // NAV-조직사업합침(2026-11-28): 조직 관리·사업 관리 두 메뉴는 [조직·사업] 하나(id team).
 // NAV-파일·읽기합침(2026-11-29): [파일]·[읽기] 칸(칸 이름 data-menu-id), 통화·텔레그램은 내 프로필 줄.
-const PC_LABELS={home:'홈',calendar:'일정',team:'조직·사업',files:'파일',read:'읽기',photos:'사진'}; // NAV-파일안브리핑: 브리핑 룸은 [파일] 하위 줄(메뉴 칸 아님)
+const PC_LABELS={home:'홈',calendar:'일정',team:'조직·사업',files:'파일',life:'생활'}; // NAV-파일안브리핑: 브리핑 룸은 [파일] 하위 줄(메뉴 칸 아님)
 
 test('WORK ON+ PC 1280: 메뉴 이름·상단 줄·탭 제목이 그대로다',async({page})=>{
   await page.setViewportSize({width:1280,height:900});
@@ -33,8 +33,8 @@ test('WORK ON+ 폰 412: 하단바·머리줄 이름이 그대로다([메뉴] 창
   await openHome(page,{menuLayout:null});await settle(page);
   // MENU-폰막대(요청 4123번): 폰 하단바는 숨긴 메뉴 뺀 모든 메뉴, [메뉴] 창에는 메뉴 칸이 없다.
   const bar=await texts(page,'#appView .mobile-tabs button[data-view] span, #appView .mobile-tabs button[data-basket-kind-nav] span');
-  expect(bar).toEqual(['홈','노트','일정','생활','파일','사진','읽기','조직·사업']);
-  for(const gone of ['잊지 말기','자료 요약','사업 관리','HWP 편집'])expect(bar).not.toContain(gone); // 메뉴 칸 아님(홈 줄·[파일] 안·[조직·사업] 안·노트 안)
+  expect(bar).toEqual(['홈','노트','일정','생활','파일','조직·사업']); // MENU125(2026-12-17 사용자 결정): 하단 메뉴 6칸 — [읽기]는 [노트] 안, [사진]은 [파일] 안
+  for(const gone of ['읽기','사진','잊지 말기','자료 요약','사업 관리','HWP 편집'])expect(bar).not.toContain(gone); // 메뉴 칸 아님(홈 줄·[파일] 안·[조직·사업] 안·노트 안)
   await expect(page.locator('#mobileMenu nav')).toHaveCount(0);
   for(const [view,name] of [['team','조직·사업'],['meetings','조직·사업']]){
     await page.evaluate(v=>window.KPTURouter.go(v),view);

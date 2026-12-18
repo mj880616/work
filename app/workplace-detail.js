@@ -103,7 +103,7 @@ function wdPaintReports(){const box=document.querySelector('#wdReportBody'),n=do
 let wdBargain=null;
 let wdNowRow=null; // ORGNOW ④: wdLoad가 다른 값과 함께 읽은 저장된 '지금' 문단 행(첫 그리기에 한 번에 그림)
 // BARGAIN ②: 교섭 칸은 wdLoad가 다른 자료와 함께 읽은 값으로 첫 그리기에 한 번에 그린다. [다시]는 그 조직만 다시 읽는다.
-function wdPaintBargain(){if(!wdOrg)return;const id=wdOrg.id;paintBargainSection({host:document.querySelector('#wdBargain'),orgId:id,workspaceId:wdWorkspace,canEdit:!!wdOrg.canEdit,rt:wdRt,state:wdBargain,retry:()=>void readBargainCases({rt:wdRt,workspaceId:wdWorkspace,orgId:id}).then(s=>{if(wdOrg?.id!==id)return;wdBargain=s;wdPaintBargain()})})}
+function wdPaintBargain(){if(!wdOrg)return;const id=wdOrg.id;paintBargainSection({host:document.querySelector('#wdBargain'),orgId:id,orgName:wdOrg.name,workspaceId:wdWorkspace,canEdit:!!wdOrg.canEdit,rt:wdRt,state:wdBargain,retry:()=>void readBargainCases({rt:wdRt,workspaceId:wdWorkspace,orgId:id}).then(s=>{if(wdOrg?.id!==id)return;wdBargain=s;wdPaintBargain()})})}
 async function wdLoadReports(){const id=wdTargetId,run=++wdReportRun;try{const r=await readLinkedReports({kind:'organization',id});if(run!==wdReportRun||wdTargetId!==id)return;const photos=await readReportPhotos(r.rows).catch(e=>{console.warn('org report photos read failed',e);return new Map()});if(run!==wdReportRun||wdTargetId!==id)return;wdReports=r.rows;wdReportPhotos=photos;wdReportsFor=id;wdReportsFailed=false}catch(e){if(run!==wdReportRun||wdTargetId!==id)return;console.warn('org reports read failed',e);wdReports=[];wdReportPhotos=new Map();wdReportsFor=id;wdReportsFailed=true}wdPaintReports()}
 async function wdReportLinkPick(trigger){
   const id=wdTargetId;if(!id||!wdOrg?.canEdit)return;

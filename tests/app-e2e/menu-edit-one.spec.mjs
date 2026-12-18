@@ -69,7 +69,7 @@ for(const width of [1280,390]){
     // 서버 저장 모양은 그대로 {bar, rest}, 폰 하단바도 그 순서로 바로 바뀐다.
     await expect.poll(()=>prefs.value?.menu_layout?.bar).toEqual(['home','note','calendar','life','team']);
     expect(Object.keys(prefs.value.menu_layout).sort()).toEqual(['bar','rest']);
-    if(width<=760)await expect.poll(()=>bar(page)).toEqual(['home','note','calendar','life','team','files','photos','read']); // MENU-폰막대(요청 4123번): 저장 칸 다음 나머지 메뉴가 이어짐
+    if(width<=760)await expect.poll(()=>bar(page)).toEqual(['home','note','calendar','life','team','files']); // MENU-폰막대(요청 4123번): 저장 칸 다음 나머지 메뉴가 이어짐
     // [완료]는 창을 닫고(이름을 안 고쳤으면 다시 열지 않는다), [처음대로]는 기본 순서로.
     await modal(page).locator('[data-close="menuEditModal"]').click();
     await expect(modal(page)).toBeHidden();
@@ -87,7 +87,7 @@ test('메뉴 수정 (390px): 폰은 줄을 길게 눌러 줄 아래로 끌어 �
   const {prefs}=await openHome(page,{menuLayout:null});
   await openEdit(page,390);
   const row=list(page,'bar').locator('[data-reorder-id="files"]');
-  const r=await row.boundingBox(),to=await list(page,'rest').locator('[data-reorder-id]').nth(1).boundingBox();
+  const r=await row.boundingBox(),to=await list(page,'rest').locator('[data-reorder-id]').first().boundingBox(); // MENU125: 위 메뉴는 [조직·사업] 한 줄
   const cdp=await context.newCDPSession(page);
   const point=(x,y)=>[{x,y,id:1}];
   const x=r.x+r.width/2-40,y=r.y+r.height/2;

@@ -73,8 +73,12 @@ for (const width of [390, 344]) {
     await threeDown(page);
     // 왼쪽 끝이 아닌 곳에서 민 것·왼쪽 끝에서 세로로 끈 것은 아무 일도 없다.
     const b = await box(page).boundingBox();
-    // FILETAB: [드라이브]는 [파일] 하위 탭의 맨 끝이라 왼쪽 밀기는 탭도 안 옮긴다(오른쪽 밀기는 앞 탭 [업무 자료]로 간다).
+    // MENU125: [드라이브] 다음 하위 탭은 [사진]이라 가운데 왼쪽 밀기는 폴더가 아니라 탭을 옮긴다. 뒤로 오면 보던 폴더 그대로.
     await swipeAt(page, Math.round(width / 2), b.y + b.height / 2, -140);
+    await expect(page.locator('#photosView')).toBeVisible();
+    await page.goBack();
+    await expect(page.locator('#filesView')).toBeVisible();
+    await expect(here(page)).toHaveText('가짜 3단');
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 4, y: b.y + 10, id: 0 }] });
     for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 4 + i * 4, y: b.y + 10 + i * 30, id: 0 }] });
