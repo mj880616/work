@@ -969,8 +969,9 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const want = typeof ask === 'string' && ask ? ask : fromUrl;
     if (!want) return;
     const next = want === 'folder' && ask === 'folder' && !['folder', 'list', 'tag'].includes(fromUrl || '') ? lastPlain() : want;
-    if (ALL_VIEWS.includes(next) && next !== view) { viewChosen = true; view = next; if (loaded && !selected) renderList(); }
-    else if (!ALL_VIEWS.includes(next)) window.KPTURouter?.setPlace?.('basket', {nv:''});
+    // 부탁·주소가 정한 보기면 지금 보기와 같아도 '정해진 것'이다 — 늦게 온 기억한 보기(note_view)가 뒤에서 바꾸지 않는다.
+    if (ALL_VIEWS.includes(next)) { viewChosen = true; if (next !== view) { view = next; if (loaded && !selected) renderList(); } }
+    else window.KPTURouter?.setPlace?.('basket', {nv:''});
   }
   window.addEventListener('kptu:note-view', e => {
     if (!host.isConnected || busy) return;

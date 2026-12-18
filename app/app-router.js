@@ -803,12 +803,15 @@
     return true;
   }
 
-  // MENU125b(2026-12-17 사용자 결정, 안 A): 옛 저장한 글 [밑줄]·[메모] 보기 주소(?view=reading&tab=marks|memos)는 노트 안 [밑줄·메모] 칸(?view=basket&pane=note&nv=highlight|comment)으로 연다.
+  // MENU125b(2026-12-17 사용자 결정, 안 A): 옛 밑줄·메모 주소 둘 — 저장한 글 보기(?view=reading&tab=marks|memos)와 노트의 옛 '밑줄' 폴더
+  // (?view=basket&pane=note&folder=news-hl) — 는 노트 안 [밑줄·메모] 칸(?view=basket&pane=note&nv=highlight|comment)으로 연다.
+  // 옛 이름을 새 주소로 바꾸는 곳은 여기 하나다: 이 파일이 붙을 때(첫 화면을 고르기 전 — 맨 아래) 한 번, 그 뒤 뒤로·앞으로 올 때마다(restoreFromUrl).
+  // 그래서 화면들은 처음부터 새 주소만 읽고, 옛 화면·옛 전환 줄을 먼저 그렸다가 바꾸지 않는다(RC5-01).
   // 주소만 고쳐 쓰고(기록 칸을 늘리지 않음 — replaceState) 저장된 보기 값은 건드리지 않는다.
   function legacyAddress(){
-    const params=new URLSearchParams(location.search);
-    if(params.get(VIEW_PARAM)!=='reading')return;
-    const nv={marks:'highlight',memos:'comment'}[params.get('tab')];
+    const params=new URLSearchParams(location.search),view=params.get(VIEW_PARAM);
+    const nv=view==='reading'?{marks:'highlight',memos:'comment'}[params.get('tab')]
+      :view==='basket'&&params.get('pane')==='note'&&params.get('folder')==='news-hl'?'highlight':null;
     if(!nv)return;
     params.set(VIEW_PARAM,'basket');params.set('pane','note');params.set('nv',nv);params.delete('tab');params.delete('folder');
     history.replaceState(history.state,'',location.pathname+'?'+params+location.hash);
@@ -920,6 +923,7 @@
   const askGo=()=>++goSeq;
   const stillLatest=token=>token===goSeq;
   const api={current:null,sub:null,panelOf,go,leaveToBrowser,askGo,stillLatest,setSub,place,setPlace,dropPlaces,on,noteAlias,takeEntry,detect,bind,restoreFromUrl,keepActiveNavigationVisible,back,forward,canBack,canForward,openFrom,adoptSourceWindow,layer:{open:openLayer,settling:layerSettling},pick:{record:recordPick,on:onPick},syncNavigation:()=>{if(api.current)syncNavigationState(api.current)}};
+  legacyAddress(); // 첫 화면 이름을 정하는 loader-v2.js·화면 모듈이 주소를 읽기 전에
   window.KPTURouter=api;
   // NAV-PC앞뒤통일: one notice after the history position or the screen changed, so the top line repaints ‹ › from canBack/canForward.
   let moveQueued=false;

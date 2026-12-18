@@ -119,3 +119,61 @@ for (const width of [412, 1280]) for (const [name, query, nv] of [['밑줄', '?v
     expect(await settled()).toEqual(want);
     expect(errors).toEqual([]);
   });
+
+// RC5-01: 여섯 칸 모두에서 — 주소로 바로 열기·새로고침·칸 옮기기 — 전환 줄과 고른 칸이 처음 그림부터 최종 모양이고 한 번도 바뀌지 않는다.
+// 위 시험은 노트 목록이 보인 뒤만 본다. 여기서는 앱이 보인 첫 그림부터 어느 화면이든 다 적는다(옛 주소가 [저장한 글]·[폴더|목록|태그]를 먼저 그렸다 바꾸던 회귀).
+// 고른 칸 = 폰은 아래 막대, PC는 왼쪽 메뉴 [노트] 아래 줄. 두 폭에서 같은 값으로 본다.
+const watchSix = page => page.addInitScript(() => {
+  window.__six = [];
+  const shown = e => e.getClientRects().length > 0;
+  const tick = () => {
+    if (document.querySelector('#appView.kptu-ui-ready')) {
+      const s = JSON.stringify([[...document.querySelectorAll('[data-nv-group]')].filter(shown).map(g => [g.dataset.nvGroup, g.querySelector('[aria-pressed="true"]')?.dataset.noteView || '']),
+        [...document.querySelectorAll('button[data-read-bar-item][aria-pressed="true"], a[data-read-bar-item].active')].filter(shown).map(b => b.dataset.readBarItem)]);
+      if (window.__six.at(-1) !== s) window.__six.push(s);
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+});
+const SIX = { note: [[['note', 'folder']], ['note']], board: [[], ['board']], calendar: [[], ['calendar']], marks: [[['marks', 'highlight']], ['marks']], feed: [[], ['feed']], saved: [[], ['saved']] };
+const OPEN = [['노트', 'note', '?view=basket&pane=note'], ['보드', 'board', '?view=basket&pane=note&nv=board'], ['달력', 'calendar', '?view=basket&pane=note&nv=calendar'],
+  ['밑줄·메모', 'marks', '?view=basket&pane=note&nv=highlight'], ['읽을 거리', 'feed', '?view=news'], ['저장한 글', 'saved', '?view=reading'],
+  ['옛 노트 밑줄 폴더 주소', 'marks', '?view=basket&pane=note&folder=news-hl'], ['옛 저장한 글 밑줄 주소', 'marks', '?view=reading&tab=marks']];
+const slowServer = page => page.route(`${SB}/**`, async r => { await new Promise(done => setTimeout(done, 250)); return r.fallback(); });
+const sixSeen = async page => { await expect.poll(() => page.evaluate(() => window.__six.length)).toBeGreaterThan(0); await page.waitForTimeout(1200); return page.evaluate(() => window.__six.splice(0).map(s => JSON.parse(s))); };
+for (const width of [412, 1280]) {
+  for (const [name, cell, query] of OPEN) test(`여섯 칸 주소로 열기·새로고침: ${name} — 전환 줄·고른 칸이 한 번도 안 바뀜 (${width})`, async ({ page }) => {
+    const errors = watch(page);
+    await page.setViewportSize({ width, height: 860 });
+    await watchSix(page);
+    await openHome(page, { query, beforeLoad: () => slowServer(page) });
+    expect(await sixSeen(page)).toEqual([SIX[cell]]);
+    await page.goto(new URL(query, page.url()).href); // 새로고침(처음 적힌 주소 그대로 다시)
+    await page.locator('#appView.kptu-ui-ready').waitFor();
+    expect(await sixSeen(page)).toEqual([SIX[cell]]);
+    await page.reload(); // 앱이 고쳐 쓴 주소로 새로고침
+    await page.locator('#appView.kptu-ui-ready').waitFor();
+    expect(await sixSeen(page)).toEqual([SIX[cell]]);
+    expect(errors).toEqual([]);
+  });
+
+  test(`여섯 칸 옮기기: 앞 칸에서 새 칸으로 한 번에 바뀐다 (${width})`, async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors = watch(page);
+    await page.setViewportSize({ width, height: 860 });
+    await watchSix(page);
+    await openHome(page, { query: '?view=basket&pane=note', beforeLoad: () => slowServer(page) });
+    let before = (await sixSeen(page)).at(-1);
+    expect(before).toEqual(SIX.note);
+    // 노트 화면 안끼리·읽기 화면 ↔ 노트 화면을 모두 지난다(떠날 때 보던 보기와 다른 칸으로 돌아오기 포함).
+    for (const id of ['marks', 'board', 'calendar', 'feed', 'marks', 'saved', 'board', 'feed', 'calendar', 'saved', 'note', 'feed', 'note']) {
+      await page.evaluate(() => { window.__six.length = 0; });
+      await noteCell(page, id).click();
+      const seen = await sixSeen(page);
+      expect([id, seen.filter((s, i) => i > 0 || JSON.stringify(s) !== JSON.stringify(before))]).toEqual([id, [SIX[id]]]);
+      before = SIX[id];
+    }
+    expect(errors).toEqual([]);
+  });
+}
