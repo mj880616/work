@@ -1,4 +1,4 @@
-// X1-2a 옷장 폴더 보기 계산(app/note-wardrobe-model.mjs) — 화면 없는 시험. 자료는 가짜.
+// 생활 › 옷장 계산(app/note-wardrobe-model.mjs) — 화면 없는 시험. 자료는 가짜.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as m from '../app/note-wardrobe-model.mjs';
@@ -11,20 +11,28 @@ const N = (id, title, folder, extra = {}) => ({id, title, metadata: {folder_id: 
 const notes = [N('1', '나 니트', 't'), N('2', '가 바지', 'b'), N('3', '다 셔츠', 'tt'), N('4', '코디 1', 'c'), N('5', '다른', 'x'), N('6', '종류 없는 옷', 'r')];
 const folderOf = n => n.metadata.folder_id;
 
-test('옷장 뿌리: 켠 폴더와 그 아래 폴더는 옷장, 밖은 아님', () => {
-  assert.equal(m.wardrobeRootOf('r', folders), 'r');
-  assert.equal(m.wardrobeRootOf('tt', folders), 'r');
-  assert.equal(m.wardrobeRootOf('x', folders), null);
-  assert.equal(m.wardrobeRootOf(null, folders), null);
-  assert.equal(m.isWardrobeFolder({table_view: {wardrobe: {on: 'yes'}}}), false);
+test('생활 옷장 폴더: life 표시가 먼저, 없으면 예전에 켠 폴더 · 붙이기·되돌리기 값은 다른 설정을 남김', () => {
+  assert.equal(m.wardrobeFolder(folders).id, 'r');
+  assert.equal(m.wardrobeFolder([...folders, F('life', null, '새 옷장', {table_view: {life: 'wardrobe'}})]).id, 'life');
+  assert.equal(m.wardrobeFolder([F('x', null, '다른 폴더', {table_view: {wardrobe: {on: 'yes'}}})]), null);
+  assert.deepEqual(m.wardrobeOnView({table_view: {cols: ['a'], wardrobe: {on: false, region: '가상구'}}}), {cols: ['a'], wardrobe: {on: true, region: '가상구'}, life: 'wardrobe'});
+  assert.deepEqual(m.wardrobeOffView({table_view: {cols: ['a'], wardrobe: {on: true}, life: 'wardrobe'}}), {cols: ['a']});
+  assert.equal(m.wardrobeOffView({table_view: {wardrobe: {on: true}, life: 'wardrobe'}}), null);
+  // 노트 화면이 표 설정을 고쳐도 생활 표시는 지워지지 않는다
+  assert.deepEqual(patchTableView({life: 'plants', wardrobe: {on: true}}, {cols: ['a']}), {life: 'plants', wardrobe: {on: true}, cols: ['a']});
 });
 
-test('켜기·끄기 값: 켜면 on:true(다른 설정 유지), 끄면 칸째 지움 · 표 설정을 고쳐도 wardrobe는 남음', () => {
-  assert.deepEqual(m.wardrobeToggle({table_view: null}), {on: true});
-  assert.deepEqual(m.wardrobeToggle({table_view: {wardrobe: {on: false, region: '가상구'}}}), {on: true, region: '가상구'});
-  assert.equal(m.wardrobeToggle(folders[0]), null);
-  assert.deepEqual(patchTableView({cols: ['a'], wardrobe: {on: true}}, {sort: {key: 'a', dir: 'asc'}}), {cols: ['a'], wardrobe: {on: true}, sort: {key: 'a', dir: 'asc'}});
-  assert.equal(patchTableView({wardrobe: {on: true}}, {wardrobe: null}), null);
+test('새 옷 종류: 있는 종류 폴더(코디 빼고) + 아직 없는 기본 종류', () => {
+  assert.deepEqual(m.kindChoices('r', folders).map(k => [k.id, k.name]), [['t', '상의'], ['b', '하의'], [null, '겉옷'], [null, '신발'], [null, '소품']]);
+  assert.deepEqual(m.kindChoices(null, []).map(k => k.name), [...m.DEFAULT_KINDS]);
+});
+
+test('입은 날·며칠 전·가격', () => {
+  assert.deepEqual(m.cleanWorn(['2026-10-01', '2026-10-05', '2026-10-01', 'x', 3]), ['2026-10-05', '2026-10-01']);
+  assert.equal(m.cleanWorn(Array.from({length: 400}, (_, i) => new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10))).length, 365);
+  assert.deepEqual(['2026-10-06', '2026-10-05', '2026-09-30', '2026-10-09', ''].map(d => m.agoText(d, '2026-10-06')), ['오늘', '어제', '6일 전', '오늘', '']);
+  assert.deepEqual(['39,000원', '', '비쌈', ' 41000 '].map(m.parsePrice), [39000, null, undefined, 41000]);
+  assert.equal(m.priceText(39000), '39,000'); assert.equal(m.priceText(null), '');
 });
 
 test('옷 목록: 옷장 나무 안 노트만, 코디 폴더는 빼고, 종류 차례 → 이름 차례, 종류 칩 거르기', () => {

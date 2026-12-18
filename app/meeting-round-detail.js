@@ -166,19 +166,19 @@ function mrdRenderMaterials(allDocs){
     document.querySelector('#mrdMaterials').innerHTML=(docs||[]).length?docs.map(d=>{const name=d.file_name||d.title;return fileLine({name,meta:[d.title&&d.title!==name?d.title:'',d.file_size?Math.max(1,Math.round(d.file_size/1024))+'KB':''].filter(Boolean).join(' · '),cls:'mrd-file-row',attrs:` data-fr-row data-mrd-doc-row="${mrdEsc(d.id)}"`,end:`<button class="file-line-open" type="button" data-mrd-download="${mrdEsc(d.id)}" aria-label="${mrdEsc(name)} 열기"></button>${fileMoreHtml(d,name,'',mrdRename(d),mrdFileOwn(d,name))}`})}).join(''):''; // S59-20: 회의자료가 하나도 없으면 칸 제목 [+]만 둔다(후속 할 일·사진 칸과 같은 빈 칸 규칙)
     // ATT-이름고치기: 이름 글자(두 번 누르기·꾹 누르기)와 ⋯ [이름 수정]으로 파일 이름을 그 자리에서 고친다(file-rename.js, ✎는 따로 두지 않는다). 자료는 고친 뒤 kptu:documents-changed로 다시 읽는다.
     document.querySelectorAll('#mrdMaterials [data-mrd-doc-row]').forEach(row=>{const d=(docs||[]).find(x=>x.id===row.dataset.mrdDocRow);if(d?.file_id&&d.file_name)markRenameHost(row.querySelector('.file-line-main b'),{target:'document',id:d.id,driveId:d.file_id,name:d.file_name})});
-    document.querySelectorAll('#mrdMaterials [data-mrd-delete-document]').forEach(b=>b.onclick=e=>{e.stopPropagation();const box=b.closest('details');box?.removeAttribute('open');return mrdDeleteMaterial(b,allDocs,box?.querySelector('summary'))});
+    document.querySelectorAll('#mrdMaterials [data-mrd-delete-document]').forEach(b=>b.onclick=e=>{e.stopPropagation();const box=b.closest('details');box?.removeAttribute('open');return mrdDeleteMaterial(b,allDocs)});
     document.querySelectorAll('#mrdMaterials [data-mrd-detach-document]').forEach(b=>b.onclick=e=>{e.stopPropagation();const box=b.closest('details');box?.removeAttribute('open');return mrdDetachMaterial(b,allDocs,box?.querySelector('summary'))});
     document.querySelectorAll('[data-mrd-download]').forEach(b=>b.onclick=e=>{e.stopPropagation();mrdDownload(b.dataset.mrdDownload,docs)});
 }
 // FILE-첨부삭제 ② 뒤 결정 3(2026-11-11 명진 '추천대로'): 자료 줄 끝 ×(지우기)를 없애고 같은 줄 ⋯ 안에 [빼기]·[삭제]로 나눈다.
 // [빼기] = 이 회의(사업 보고)에서만 떼기 — 자료실 자료·Drive 파일은 그대로. 담당조직 자료 [조직에서 빼기]와 같은 서버 길(app_documents PATCH,
-// 내 작업공간·이 회의에 붙은 줄만, 소유자 확인은 DB RLS). [삭제] = 예전 ×와 같은 삭제 길(document-delete.js: 자료 행 삭제 + Drive 휴지통, 한 번 묻기).
+// 내 작업공간·이 회의에 붙은 줄만, 소유자 확인은 DB RLS). [삭제] = 업무 자료 휴지통으로(library-trash.js, 묻지 않고 되돌리기 알림 — Drive 원본은 그대로).
 // V91-MU1 ②(파일 줄 ⋯ 한 표, file-actions.js FILE_ROW_ORDER): [빼기]·[삭제]는 공용 표가 [열기]·[내려받기]·[이름 바꾸기] 뒤 가는 선 아래에 그린다.
 // 열기·내려받기가 없는 옛 자료도 [빼기]·[삭제]가 있어 ⋯가 생긴다. 누르기는 위 data-mrd-detach-document·data-mrd-delete-document 처리 그대로.
 function mrdFileOwn(d,name){return d?.id?{remove:`data-mrd-detach-document="${mrdEsc(d.id)}"`,del:`data-mrd-delete-document="${mrdEsc(d.id)}"`,removeAria:`${name} 이 보고에서 빼기`,delAria:`${name} 삭제`}:{}}
-async function mrdDeleteMaterial(button,docs,anchor=null){
+async function mrdDeleteMaterial(button,docs){
   if(button.disabled)return false;
-  return mrdDeleteDocumentById(button.dataset.mrdDeleteDocument,docs,button,anchor);
+  return mrdDeleteDocumentById(button.dataset.mrdDeleteDocument,docs,button);
 }
 let mrdDetaching=false;
 function mrdDetachMaterial(button,docs,anchor=null){return mrdDetachDocumentById(button.dataset.mrdDetachDocument,docs,{button,anchor})}
@@ -217,7 +217,7 @@ async function mrdOpenAddMenu(btn){
   pick.openAddMenu(btn,{device:()=>void mrdAddFiles([]),library:()=>void pick.pickFromLibrary(btn,{meetingId:m.id,onPick:docs=>{if(mrdCurrent?.id!==m.id||!mrdCanEdit(mrdCurrent))return;void pick.attachToReport(m,docs.map(d=>d.id))}})});
 }
 // 자료 줄 ×와 사진 크게 보기 ⋯ [지우기]가 같은 삭제 길 하나를 쓴다. 지웠으면 true.
-async function mrdDeleteDocumentById(id,docs,button=null,anchor=null){
+async function mrdDeleteDocumentById(id,docs,button=null){
   const scope=mrdDeleteScope(),meetingId=mrdCurrent?.id;
   if(typeof id!=='string'||!id.trim())return false;
   if(!scope){notify('로그인 세션을 확인하지 못했어요.',{error:true,note:'다시 로그인한 뒤 자료 목록과 원본 상태를 먼저 확인해 주세요.'});return false}
@@ -228,11 +228,15 @@ async function mrdDeleteDocumentById(id,docs,button=null,anchor=null){
   try{
     const d=docs.find(d=>d.id===token.id);
     if(!isCurrent()||d?.id!==token.id||d.workspace_id!==scope.workspace)return false;
-    const registration=Object.freeze({...d});
-    let helper;
-    try{helper=await import('./document-delete.js')}
-    catch{if(isCurrent())notify('자료를 삭제하지 못했어요.',{error:true,note:'관리자에게 오류 확인을 요청해 주세요.'});return false}
-    return isCurrent()?(await helper.deleteDocument(registration,{api:mrdApi,role:mrdRole,expectedSessionEpoch:scope.epoch,isCurrent,...(anchor?{anchor}:{})}))===true:false;
+    // TRASH-자료실자료 ③: 묻지 않고 휴지통으로(되돌리기 알림) — 업무 자료 화면의 [삭제]와 같은 길. Drive 원본은 그대로다.
+    const detail={project_id:d.project_id||null,meeting_id:d.meeting_id||null};
+    let trash;
+    try{trash=await import('./library-trash.js')}
+    catch{if(isCurrent())notify('자료를 삭제하지 못했어요 · 잠시 뒤 다시',{error:true});return false}
+    if(!isCurrent())return false;
+    const r=await trash.trashDocuments([token.id],{epoch:scope.epoch,isCurrent:()=>{const now=mrdDeleteScope();return !!now&&['owner','workspace','epoch'].every(key=>now[key]===scope[key])},afterChange:async()=>{window.dispatchEvent(new CustomEvent('kptu:documents-changed',{detail}))}});
+    if(r.status==='failed'&&isCurrent())notify('자료를 삭제하지 못했어요 · 잠시 뒤 다시',{error:true});
+    return r.status==='moved'||r.status==='partial';
   }finally{mrdDeleteTokens.delete(token);if(button)button.disabled=false}
 }
 // ACT-사진 3단계: 사진 줄. 편집할 수 없는 사람은 사진이 없으면 줄을 감춘다. 크게 보기 ⋯ [지우기]는 자료 줄 ×와 같은 삭제 길이다.

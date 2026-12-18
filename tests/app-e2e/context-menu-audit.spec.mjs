@@ -335,6 +335,7 @@ test('S70-28 A 1280: 저장한 글 빈 곳 우클릭 [글 추가] = 맨 위 줄 
   expect(r.result).toBe('app');
   await page.locator('#rowMenu').getByRole('button', { name: '글 추가', exact: true }).click();
   await expect(add).toHaveAttribute('aria-expanded', 'true');
+  await page.locator('#rdAddMenu').getByRole('button', { name: '주소로 넣기', exact: true }).click(); // SAVEDWRITE ①: ＋ 안 두 줄 [주소로 넣기]·[직접 쓰기]
   // 입력 칸은 브라우저 메뉴 그대로.
   const input = page.locator('#readingView input:visible').first();
   await expect(input).toBeVisible();

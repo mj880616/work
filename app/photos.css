@@ -238,7 +238,7 @@
 .photo-info-dialog .pi-words[hidden]{display:none}
 .photo-info-dialog .pi-words-lab{margin:0;font-size:var(--ds-text-meta);font-weight:var(--ds-weight-regular);color:var(--kptu-muted)}
 :is(.photo-info-dialog,.diary-viewer-info) .pi-chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-chip-row-gap)}
-:is(.photo-info-dialog,.diary-viewer-info) .pi-chip{display:inline-flex;align-items:center;height:var(--ds-chip-row-height);border-radius:var(--ds-mark-radius);font-size:var(--ds-text-meta)}
+:is(.photo-info-dialog,.diary-viewer-info) .pi-chip{display:inline-flex;align-items:center;height:var(--ds-chip-row-height);border-radius:var(--kptu-radius-tag);font-size:var(--ds-text-meta)}
 /* PHO3-fix(UI-버튼기준): 찾는 말 칩 안 누르는 칸 — 보이는 칩은 --ds-chip-row-height 그대로 두고, 칩 안 단추는 칩 높이를 채우며 누르는 범위는 ::after로 --kptu-touch-target. 범위가 칩 밖으로 나가야 해 칩은 잘라 내지 않는다(옛 overflow:hidden이 단추를 칩 높이 안으로 잘라 폰에서 19~26px만 눌렸다). 크게 보기 정보 칸·정보 수정 창 공통. */
 :is(.photo-info-dialog,.diary-viewer-info) .pi-chip > button{position:relative;align-self:stretch}
 :is(.photo-info-dialog,.diary-viewer-info) :is(button.pi-chip,.pi-chip-add){position:relative}
@@ -255,7 +255,7 @@
 :is(.photo-info-dialog,.diary-viewer-info) .pi-chip .pi-chip-word em{font-style:normal;font-size:var(--ds-text-meta);color:var(--pi-auto-tag,var(--kptu-muted));margin-right:3px}
 .photo-info-dialog .pi-chip .pi-chip-x{padding-right:var(--ds-chip-row-pad-x);color:var(--kptu-muted)}
 .photo-info-dialog .pi-chips .pi-chip-add{padding:0 4px;color:var(--kptu-primary-text,var(--kptu-primary))}
-.photo-info-dialog .pi-chip-input{font-size:var(--ds-text-meta);min-height:var(--ds-chip-row-height);padding:0 var(--ds-chip-row-pad-x);border:1px solid var(--kptu-primary);border-radius:var(--ds-mark-radius);background:var(--kptu-surface);color:var(--kptu-ink);width:9em;max-width:100%}
+.photo-info-dialog .pi-chip-input{font-size:var(--ds-text-meta);min-height:var(--ds-chip-row-height);padding:0 var(--ds-chip-row-pad-x);border:1px solid var(--kptu-primary);border-radius:var(--kptu-radius-tag);background:var(--kptu-surface);color:var(--kptu-ink);width:9em;max-width:100%}
 .photo-info-dialog .pi-words-hint{margin:0;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
 .photo-info-dialog .pi-words-hint:empty{display:none}
 
@@ -333,7 +333,7 @@
 .photo-desc-sheet .pd-body{display:flex;flex-direction:column;gap:6px;padding:0 12px;min-height:0;overflow:auto}
 .photo-desc-sheet .pd-text{width:100%;box-sizing:border-box;min-height:4.2em;resize:vertical;font:inherit;font-size:14px;line-height:1.4;padding:6px 8px;border:1px solid var(--kptu-border);border-radius:var(--kptu-radius-sm);background:var(--kptu-surface);color:var(--kptu-ink)}
 .photo-desc-sheet .pd-words{display:flex;flex-wrap:wrap;gap:4px}
-.photo-desc-sheet .pd-word{min-height:26px;padding:0 8px;border:1px solid var(--kptu-border);border-radius:var(--kptu-radius-pill,999px);background:var(--kptu-surface);color:var(--kptu-ink);font-size:12px;box-shadow:none}
+.photo-desc-sheet .pd-word{min-height:26px;padding:0 8px;border:1px solid var(--kptu-border);border-radius:var(--kptu-radius-tag);background:var(--kptu-surface);color:var(--kptu-ink);font-size:12px;box-shadow:none}
 .photo-desc-sheet .pd-word[aria-pressed="true"]{border-color:var(--kptu-primary);color:var(--kptu-primary-ink,var(--kptu-primary))}
 .photo-desc-sheet .pd-foot .status{flex:1;margin:0;font-size:12px;color:var(--kptu-muted)}
 .photo-desc-sheet .pd-count{font-size:11px;color:var(--kptu-muted);font-variant-numeric:tabular-nums}
