@@ -132,7 +132,7 @@
   },
   {
    "file": "ui-standard.css",
-   "selector": "#appView :is(#homeView,#diaryView,#meetingsView,#calendarView,#photosView,#basketView) .ds-day-sel .ds-day-num:not(#ds-none)",
+   "selector": "#appView :is(#homeView,#diaryView,#meetingsView,#calendarView,#photosView,#basketView,#wardrobeView) .ds-day-sel .ds-day-num:not(#ds-none)",
    "role": "deco"
   },
   {
