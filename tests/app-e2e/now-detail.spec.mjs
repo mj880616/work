@@ -409,9 +409,11 @@ for (const query of ['?view=news', '?view=outside', '?view=now']) {
     await nowServer(page);
     await expect(page.locator('#outsideView')).toBeVisible({ timeout: 20000 });
     await expect(page.locator('#osTitle')).toHaveText('읽을 거리');
-    // NAV-파일·읽기합침: 칸 머리 [읽기]가 이 화면(page), 하위 줄 [읽을 거리]는 [일정]의 [달력]처럼 같은 화면 줄(true).
-    await expect(page.locator('#appView>.app-nav .nav-btn[data-menu-id="note"]')).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true })).toHaveAttribute('aria-current', 'true');
+    // MENU125: 칸 머리 [노트]는 노트 화면이라 묶음 머리로 켜지기만 하고(active), 이 화면의 현재 쪽 표시(page)는 그 아래 [읽을 거리] 줄 하나다.
+    const head = page.locator('#appView>.app-nav .nav-btn[data-menu-id="note"]');
+    await expect(head).toHaveClass(/active/);
+    await expect(head).not.toHaveAttribute('aria-current', /.+/);
+    await expect(page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(root(page)).toHaveAttribute('data-tab', 'all');
     if (query === '?view=now') await expect.poll(() => new URL(page.url()).searchParams.get('view')).toBe('news');
     expect(errors).toEqual([]);

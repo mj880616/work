@@ -30,14 +30,18 @@ export async function openSettings(page){
 export async function clickSettingsRow(page,selector){const view=await openSettings(page);const row=view.locator(selector);await row.click();return row}
 // MENU125: 폰에서 하단바 [노트] 칸을 누르고 그 안 읽기 화면으로 가는 길(읽기 화면에 있다가 눌러도 노트를 거쳐 새로 들어간다).
 async function openReadFromNote(page,view){
-  const noteCell=page.locator('.mobile-tabs [data-menu-id="note"]:visible');
-  if(await noteCell.count())await noteCell.click();
-  else{
-    await accountButton(page).click();
-    await page.locator('#mobileMenu [data-menu-id="note"]:visible').click();
-    await page.locator('#mobileMenu').waitFor({state:'hidden'});
+  // 이미 노트 화면이면 다시 누르지 않는다 — 같은 칸을 또 누르면 그 이동이 끝났는지 화면만 보고는 알 수 없어, 바로 다음 이동을 늦게 덮을 수 있다.
+  const onNote=()=>page.evaluate(()=>window.KPTURouter?.current==='basket'&&document.querySelector('#basketView:not(.hidden)')?.dataset.kind==='note');
+  if(!await onNote()){
+    const noteCell=page.locator('.mobile-tabs [data-menu-id="note"]:visible');
+    if(await noteCell.count())await noteCell.click();
+    else{
+      await accountButton(page).click();
+      await page.locator('#mobileMenu [data-menu-id="note"]:visible').click();
+      await page.locator('#mobileMenu').waitFor({state:'hidden'});
+    }
+    await page.waitForFunction(()=>window.KPTURouter?.current==='basket'&&document.querySelector('#basketView:not(.hidden)')?.dataset.kind==='note');
   }
-  await page.waitForFunction(()=>window.KPTURouter?.current==='basket'&&!document.getElementById('basketView')?.classList.contains('hidden'));
   if(await page.locator('[data-read-bar-item]:visible').count())return openReadPlace(page,view);
   // 메뉴 정리 ①만 든 화면: 폰 노트 화면에 아래 막대가 아직 없다(②가 놓는다). 그때만 다른 화면의 바로 가기와 같은 한 걸음 길로 연다 — ②가 들어가면 이 줄을 지운다.
   await page.evaluate(v=>(window.KPTUDeferredFeatures?.openView?.(v)??window.KPTURouter.go(v,{source:'delegated'})),view);
