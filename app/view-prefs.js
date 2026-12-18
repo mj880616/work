@@ -20,6 +20,8 @@
 import {PICK_TONE_IDS} from './pick-tone-model.mjs';
 import {noteOpenOk} from './note-open-model.mjs';
 import {gripsOffOk} from './ed-grips-model.mjs';
+import {compactPrefs} from './view-prefs-size.mjs';
+import {seoulDateKey} from './meeting-time.js';
 // THEME-흙빛·탭색(사용자 2026-11-30): 고르는 창 차례 그대로. 뺀 이름(lavender·sky·mint·coral·lemon·red)은 parsePrefs가 버려 기본(먹)으로 보이고 다음 저장 때 서버 값이 바뀐다.
 export const THEMES = Object.freeze(['olive', 'khaki', 'army', 'beige', 'sage', 'mocha', 'navy', 'ink', 'teal']);
 export const DEFAULT_THEME = 'ink'; // S67-64: 기본 색은 먹(명진 2026-11-21)
@@ -442,7 +444,9 @@ const defaultStorage = () => { try { return globalThis.localStorage || null; } c
 const getPath = (prefs, path) => path.startsWith('split_ratio.') ? prefs.split_ratio?.[path.slice(12)] : path.startsWith('col_widths.') ? prefs.col_widths?.[colScreen(path)]
   : devKeyOf(path) ? prefs[devKeyOf(path)]?.[devOf(path)] : prefs[path];
 
-export function createViewPrefs({ runtime = () => globalThis.window?.KPTURuntime, storage = defaultStorage, setTimer = setTimeout, clearTimer = clearTimeout, delay = 400, retryDelay = 5000, loadTimeout = 4000 } = {}) {
+export function createViewPrefs({ runtime = () => globalThis.window?.KPTURuntime, storage = defaultStorage, setTimer = setTimeout, clearTimer = clearTimeout, delay = 400, retryDelay = 5000, loadTimeout = 4000, today = () => seoulDateKey(new Date()) } = {}) {
+  // FORGET(요청 4686): 보낼 값은 이 한 곳에서 정리한다(지난 날짜 열쇠 버리기·전체 한도 넘으면 기록형 칸 줄이기, view-prefs-size.mjs).
+  const outgoing = (base, part) => compactPrefs(applyChanges(base, part), today());
   let prefs = {};          // 화면이 쓰는 값(이번 접속). 서버 값 + 옮긴 기기 값 + 이번 접속에서 바꾼 값.
   let state = 'idle';      // idle | loading | ok | pending(칸이 아직 없음) | error
   let loading = null, owner = '';
@@ -515,7 +519,7 @@ export function createViewPrefs({ runtime = () => globalThis.window?.KPTURuntime
       let outcome = 'error', merged = null;
       const rejected = [];
       const send = async (base, part) => {
-        const saved = await rt().api(url(id), { method: 'PATCH', prefer: 'return=representation', body: { view_prefs: serialize(applyChanges(base, part)) } });
+        const saved = await rt().api(url(id), { method: 'PATCH', prefer: 'return=representation', body: { view_prefs: serialize(outgoing(base, part)) } });
         return Array.isArray(saved) && saved.length === 1;
       };
       try {
@@ -570,7 +574,7 @@ export function createViewPrefs({ runtime = () => globalThis.window?.KPTURuntime
     if (flushing || !Object.keys(changes).length || state === 'pending' || !owner || userId() !== owner || !rt()?.api) return;
     const batch = changes; changes = {};
     try {
-      await rt().api(url(owner), { method: 'PATCH', prefer: 'return=minimal', keepalive: true, refreshSession: false, body: { view_prefs: serialize(applyChanges(lastRead, batch)) } });
+      await rt().api(url(owner), { method: 'PATCH', prefer: 'return=minimal', keepalive: true, refreshSession: false, body: { view_prefs: serialize(outgoing(lastRead, batch)) } });
       lastRead = applyChanges(lastRead, batch);
       for (const path of Object.keys(batch)) { const keys = written.get(path); if (keys) { removeKeys(keys); written.delete(path); } }
     } catch { changes = { ...batch, ...changes }; }
