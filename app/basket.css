@@ -882,6 +882,8 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 .nl-ph { display:none; }
 @media (max-width:599px) {
   #basketView .note-list-head { margin:0; }
+  /* MENU125b: 보기 전환([폴더|목록|태그]·[밑줄|메모])이 이 머리 줄에 있다 — 얇은 머리 줄(.nl-ph, 제 밑선이 있음)이 없을 때만 첫 상자와 8px 띄운다. */
+  #basketView .note-list-head:has(> .nv-switch:not([hidden])):not(:has(> .nl-ph:not([hidden]))) { margin-bottom:8px; }
   #basketView [data-note-list]:is([data-notes-view="list"],[data-notes-view="folder"]) .note-list-head:has(> .nl-ph:not([hidden])) { position:sticky; top:calc(var(--kptu-stick-top,0px) + var(--nx-bar-h,0px)); z-index:2; background:var(--kptu-bg); border-bottom:var(--ds-line-width,.5px) solid var(--ds-line,var(--kptu-border)); }
   #basketView [data-note-list]:is([data-notes-view="list"],[data-notes-view="folder"]) .nl-ph { display:flex; flex:1; min-width:0; align-items:center; justify-content:space-between; gap:8px; box-sizing:border-box; height:var(--ds-compact-height-sm); padding:0 var(--ds-row-pad-x); font-size:var(--ds-text-meta); line-height:1; color:var(--kptu-muted); }
   /* NOTE-머리한줄(docs/design/approved/notes-head-one-line.md): 왼쪽 '최근 ⌄'+'· 노트 N'(목록만), 오른쪽 정렬·칸(목록만)·'+ 새 폴더'(폴더 첫 화면).
