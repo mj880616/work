@@ -643,7 +643,7 @@
 :is(#librarySortModal,#libraryTidyModal) .lu-sort-why{color:var(--kptu-muted)}
 :is(#librarySortModal,#libraryTidyModal) .lu-sort-wait{color:var(--kptu-muted)}
 :is(#librarySortModal,#libraryTidyModal) .lu-sort-pick{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
-:is(#librarySortModal,#libraryTidyModal) .lu-sort-nf{flex:none;padding:0 6px;border:1px solid var(--kptu-warning,var(--kptu-border));border-radius:999px;color:var(--kptu-warning,var(--kptu-muted));font-size:11px}
+:is(#librarySortModal,#libraryTidyModal) .lu-sort-nf{flex:none;padding:0 6px;border:1px solid var(--kptu-warning,var(--kptu-border));border-radius:var(--kptu-radius-tag);color:var(--kptu-warning,var(--kptu-muted));font-size:11px}
 :is(#librarySortModal,#libraryTidyModal) .lu-sort-edit{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:2px}
 :is(#librarySortModal,#libraryTidyModal) .lu-sort-edit-label{color:var(--kptu-muted)}
 :is(#librarySortModal,#libraryTidyModal) .lu-sort-edit input{width:11em;min-height:26px;padding:0 6px;font-size:var(--ds-text-meta,12px)}
@@ -666,7 +666,7 @@
 #libraryTidyModal .lu-tidy-past-row{display:flex;align-items:center;gap:6px;padding:2px 2px 2px 14px}
 #libraryTidyModal .lu-tidy-past-row>span{flex:1;min-width:0;overflow-wrap:anywhere}
 #libraryTidyModal .lu-tidy-past>p{margin:2px 0 0 14px}
-#libraryTidyModal .lu-tidy-mix{padding:0 6px;border:1px solid var(--kptu-border);border-radius:999px;color:var(--kptu-muted);font-size:11px}
+#libraryTidyModal .lu-tidy-mix{padding:0 6px;border:1px solid var(--kptu-border);border-radius:var(--kptu-radius-tag);color:var(--kptu-muted);font-size:11px}
 /* LIB-폴더끌어순서(S61-14): 왼쪽 나무·두 칸 칸의 폴더 줄 위·아래 끝에 놓을 때 가는 선(한 칸 목록 머리 lu-drop-before·after와 같은 선. 이 파일은 그림자 대신 선을 쓴다 — smoke 검사). */
 #libraryFolderNav .ft-row.lu-drop-before,#documentList [data-lu-pane-i] .ft-row.lu-drop-before{border-top:2px solid var(--kptu-primary-ink);margin-top:-2px}
 #libraryFolderNav .ft-row.lu-drop-after,#documentList [data-lu-pane-i] .ft-row.lu-drop-after{border-bottom:2px solid var(--kptu-primary-ink);margin-bottom:-2px}
