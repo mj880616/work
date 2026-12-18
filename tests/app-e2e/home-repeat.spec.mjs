@@ -54,7 +54,7 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
   });
 }
 
-test('412: 기록 칸 있는 것 — 했음과 함께 줄 아래 칸이 열리고(어제 값은 따라오지 않음, 요청 4506), 칸을 떠나면 저장', async ({ page }) => {
+test('412: 기록 칸 있는 것 — 줄 아래 입력 칸이 열리고(어제 값은 따라오지 않음, 요청 4506), 칸을 떠나면 저장', async ({ page }) => {
   const f = await boot(page, 412, 915, { tracks: TRACKS, checks: [{ track_id: 'a', day: '2026-10-05', minutes: 25 }] });
   await chip(page, '걷기').click();
   const field = line(page).locator('[data-repeat-field="a"]');
