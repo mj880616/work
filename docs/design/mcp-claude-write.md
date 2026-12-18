@@ -229,6 +229,8 @@ claude.ai ─도구 호출(위임 열쇠)─▶ mcp-read ─같은 열쇠 그대
 - L1(요청 전 함수) 허용 목록에 `app_mcp_attach_check` 하나 더(19 → 20개). `app_mcp_attach_commit`은 **서버 키 전용**(authenticated 실행권 없음, L1 목록에도 없음) — 새 열쇠로 직접 불러 아무 Drive id나 첨부 칸에 넣는 길이 없다. `app_mcp_attach_undone`은 화면 전용(위임 열쇠 거절, L1 목록에 없음).
 - 위임 열쇠로 `basket-files?action=mcp-attach`를 `mcp-read`를 거치지 않고 바로 불러도 같은 확인을 모두 거친다(입구 검사는 편의, 믿는 곳은 `basket-files` + DB).
 
+- **더한 예외(TGSEND2-FILE, 2026-12-18):** `tg-send?action=mcp-prepare`·`mcp-confirm`도 위임 열쇠로 시작해 본인 Drive를 읽는다. 순서는 같다(Auth → 같은 열쇠 DB 문지기 → 그 뒤에만 서버 키·Drive, 시험 `tests/security/tg-send-files.test.mjs`). 원본은 읽기만, 쓰기는 '텔레그램 보낼 파일' 폴더의 사본 만들기·휴지통뿐(설계 `docs/design/tg-send-2.md` 5.3).
+
 ### 11.6 기록·되돌리기
 
 - 기록: 1판 `app_mcp_write_log`에 칸 2개(`files` — 첨부 파일마다 `drive_file_id`·`mime_type`·`size_bytes`만, 이름 없음 / `file_bytes`). 도구 이름 2개·동작 `attach` 더함. DB 확인 때 1행(시도)이 생기고, 붙이면 같은 행에 파일·쓴 뒤 판이 채워진다. 끝까지 못 붙인 시도는 '첨부 못 함'으로 남는다(되돌릴 것 없음).
