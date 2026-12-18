@@ -71,7 +71,7 @@ for (const width of WIDTHS) {
     test.setTimeout(120000);
     const { errors } = await start(page, width);
     if (phone(width)) { await page.locator('#mobileMenuTab').click(); await clickSheetSub(page, 'outside'); }
-    else await page.locator('#appView>.app-nav .nav-btn[data-menu-id="read"]').click();
+    else await page.locator('#appView>.app-nav [data-nav-sub="note"] [data-read-bar-item="feed"]').click();
     await expect(page.locator('#outsideView')).toBeVisible();
     await expect(page.locator('#outsideView .os-tabs')).toHaveCount(0); // 화면 안 [글|밑줄|메모] 탭 줄도 없음
     await barState(page, width, { pressed: '읽을 거리', viewName: '전체' });
@@ -136,7 +136,7 @@ for (const width of WIDTHS) {
     await openHome(page);
     await readingServer(page);
     if (phone(width)) { await page.locator('#mobileMenuTab').click(); await clickSheetSub(page, 'outside'); }
-    else await page.locator('#appView>.app-nav .nav-btn[data-menu-id="read"]').click();
+    else await page.locator('#appView>.app-nav [data-nav-sub="note"] [data-read-bar-item="feed"]').click();
     await expect.poll(() => current(page)).toBe('outside');
 
     await barItem(page, 'saved').click();

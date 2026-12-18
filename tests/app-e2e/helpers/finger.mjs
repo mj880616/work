@@ -44,7 +44,7 @@ export async function holdTouch(locator, ms = 650) {
 // PCM3 고르기 막대 [메뉴](app/select-bar.js)와 열린 줄 메뉴 상자.
 // 사진 폴더 고르기는 사진 화면 자기 막대(공용 고르기 막대가 아님)의 [메뉴](PCM5 — 줄 ⋯가 없는 줄은 그 줄 우클릭과 같은 메뉴).
 export const SEL_BAR_MENU = '.kptu-selbar .kptu-sb-menu, [data-photos-fact]:not([hidden]) [data-photos-fact-more]';
-const OPEN_MENUS = '#rowMenu, #luMorePanel, #luFolderMenu, #noteDocMenu, #forgetRowMenu, #rdRowMenu, #photosFolderMenu, #photosPhoneFolderMenu, #photosGdFolderMenu, [role="menu"]';
+const OPEN_MENUS = '#rowMenu, #luMorePanel, #luFolderMenu, #noteDocMenu, #forgetRowMenu, #forgetSendSheet, #rdRowMenu, #photosFolderMenu, #photosPhoneFolderMenu, #photosGdFolderMenu, [role="menu"]';
 export async function openRowMenuOn(row, dots) {
   // 줄이 그려진 뒤에 ⋯가 있는지 본다(STAB-main간헐 #4132): 줄 목록이 아직 기다림 표시면 ⋯ 개수가 0이라, 그때 고르면 '⋯ 없는 줄' 길로 잘못 들어가
   // 폰에서는 줄 내용을 꾹 누른다 — ⋯가 있는 줄은 꾹 누르기 메뉴가 없어 손을 떼면 그냥 누르기(출처 열기)가 되어 다른 화면으로 넘어갔다(CPU가 느린 CI 러너).

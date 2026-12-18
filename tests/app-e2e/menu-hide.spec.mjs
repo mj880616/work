@@ -12,7 +12,7 @@ async function openEdit(page,width){
 }
 // 폰 하단바와 PC 왼쪽 메뉴에 그려진 메뉴 이름, 그리고 '숨긴 메뉴' 글자가 든 줄(있으면 안 됨). MENU-폰막대(요청 4123번): 폰 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음).
 const placed=page=>page.evaluate(()=>{
-  const view=el=>el.dataset.menuId==='files'?'files':(el.dataset.view||el.dataset.basketKindNav||''); // FILETAB: [파일] 칸의 data-view는 첫 탭 library — 칸 이름(menuId)으로 files
+  const view=el=>el.dataset.menuId||el.dataset.view||el.dataset.basketKindNav||''; // 하위 줄이 있는 칸은 칸 이름(menuId — 파일·생활)으로 본다
   const sheet=document.querySelector('#appView .mobile-tabs'),nav=document.querySelector('#appNav');
   const rows=root=>[...root.querySelectorAll('details,summary')].filter(el=>/숨긴 메뉴/.test(el.textContent)).length;
   return {
@@ -23,14 +23,14 @@ const placed=page=>page.evaluate(()=>{
 });
 
 for(const width of [1440,412]){
-  test(`메뉴 숨기기 (${width}px): 파일·사진(NAV-파일안브리핑: 자료 요약은 [파일] 안. S71-61: HWP 편집은 메뉴가 아님)을 숨기고 새로고침에도 그대로, 다시 꺼내기, 홈은 못 숨김`,async({page})=>{
+  test(`메뉴 숨기기 (${width}px): 파일·생활(NAV-파일안브리핑: 자료 요약은 [파일] 안. S71-61: HWP 편집은 메뉴가 아님)을 숨기고 새로고침에도 그대로, 다시 꺼내기, 홈은 못 숨김`,async({page})=>{
     test.setTimeout(90000);
     await page.setViewportSize({width,height:900});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     const {prefs}=await openHome(page,{features:OPERATOR_MENU_FEATURES});
     let now=await placed(page);
     expect(now.leftoverRows).toBe(0);
-    expect(now.sheetShown).toEqual(expect.arrayContaining(['files','photos']));
+    expect(now.sheetShown).toEqual(expect.arrayContaining(['files','life']));
 
     await openEdit(page,width);
     // UI-줄버튼: 줄 안 [숨기기]는 테두리·바탕 없는 작은 회색 글자, 누르는 범위는 44px.
@@ -41,19 +41,19 @@ for(const width of [1440,412]){
     await expect(modal(page).locator('.me-bar-line')).toContainText('폰 하단바 · 숨긴 메뉴 빼고 모두') /* MENU-폰막대 */;await expect(modal(page).locator('.me-one > .me-sub')).toHaveText([/^아래 붙는 메뉴/,/^숨긴 메뉴/]);
     await expect(modal(page).locator('[data-reorder-id="home"] [data-menu-edit-hide]')).toHaveCount(0);
     await modal(page).locator('[data-reorder-id="files"] [data-menu-edit-hide]').click();
-    await modal(page).locator('[data-reorder-id="photos"] [data-menu-edit-hide]').click();
-    await expect.poll(()=>ids(page,'hidden')).toEqual(['files','photos']);
+    await modal(page).locator('[data-reorder-id="life"] [data-menu-edit-hide]').click();
+    await expect.poll(()=>ids(page,'hidden')).toEqual(['files','life']);
     expect(await ids(page,'rest')).not.toContain('files');
     await expect(modal(page).locator('.me-pv-hidden')).toHaveCount(0);
 
     // 서버 저장: {bar, rest}뿐, 숨긴 메뉴는 'hidden' 표시 뒤.
-    await expect.poll(()=>prefs.value?.menu_layout?.rest?.slice(-3)).toEqual(['hidden','files','photos']);
+    await expect.poll(()=>prefs.value?.menu_layout?.rest?.slice(-3)).toEqual(['hidden','files','life']);
     expect(Object.keys(prefs.value.menu_layout).sort()).toEqual(['bar','rest']);
     await modal(page).locator('[data-close="menuEditModal"]').click();
     await expect(modal(page)).toBeHidden();
 
     const check=async()=>{
-      await expect.poll(async()=>{const p=await placed(page);return JSON.stringify([p.sheetShown.filter(v=>v==='files'||v==='photos'),p.pcShown.filter(v=>v==='files'||v==='photos'),p.leftoverRows])}).toBe(JSON.stringify([[],[],0]));
+      await expect.poll(async()=>{const p=await placed(page);return JSON.stringify([p.sheetShown.filter(v=>v==='files'||v==='life'),p.pcShown.filter(v=>v==='files'||v==='life'),p.leftoverRows])}).toBe(JSON.stringify([[],[],0]));
     };
     await check();
     await page.reload();
@@ -63,12 +63,12 @@ for(const width of [1440,412]){
     // 다시 꺼내기: 서버 칸에 'hidden' 표시가 남지 않는다.
     await openEdit(page,width);
     await modal(page).locator('[data-reorder-id="files"] [data-menu-edit-show]').click();
-    await modal(page).locator('[data-reorder-id="photos"] [data-menu-edit-show]').click();
+    await modal(page).locator('[data-reorder-id="life"] [data-menu-edit-show]').click();
     await expect.poll(()=>ids(page,'hidden')).toEqual([]);
     await expect.poll(()=>prefs.value?.menu_layout?.rest?.includes('hidden')).toBe(false);
     await modal(page).locator('[data-close="menuEditModal"]').click();
     // 꺼내면 [메뉴] 창과 PC 왼쪽 메뉴에 다시 나타난다.
-    await expect.poll(async()=>{const p=await placed(page);return JSON.stringify([p.sheetShown.includes('files')&&p.sheetShown.includes('photos'),p.pcShown.includes('files')&&p.pcShown.includes('photos'),p.leftoverRows])}).toBe(JSON.stringify([true,true,0]));
+    await expect.poll(async()=>{const p=await placed(page);return JSON.stringify([p.sheetShown.includes('files')&&p.sheetShown.includes('life'),p.pcShown.includes('files')&&p.pcShown.includes('life'),p.leftoverRows])}).toBe(JSON.stringify([true,true,0]));
     expect(errors).toEqual([]);
   });
 }

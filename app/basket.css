@@ -656,6 +656,14 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 /* NTP-달력(요청 3640번 ④): 달 제목 줄 오른쪽 [폴더 ▾]·'기준: … ▾'(글자 단추), 달력 아래 '날짜 없음 n'. */
 #basketView .nt-cal .nt-cal-tools { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; margin-left:auto; min-width:0; }
 #basketView .nt-cal .nt-cal-tool { max-width:12em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* NTP-달력2(요청 3640번 ⑤): PC·펼친 폴드 칸 안 노트 제목 3줄까지('+n'), 끌 수 있는 제목은 끌기 모양. 새 글자 크기·px 없음(기준값만). */
+#basketView .nt-cal-chips { display:flex; flex-direction:column; gap:1px; min-width:0; padding:0 2px 2px; }
+#basketView .nt-cal-chip { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:0 var(--ds-gap-tight,4px); border-radius:var(--kptu-radius-sm); background:var(--kptu-surface-subtle); font-size:var(--ds-text-meta); line-height:1.4; color:var(--kptu-ink); }
+#basketView .nt-cal-chip.is-drag { cursor:grab; touch-action:none; user-select:none; }
+#basketView .nt-cal-chip.is-dragging { opacity:.4; }
+#basketView .nt-cal-more { padding:0 var(--ds-gap-tight,4px); font-size:var(--ds-text-meta); line-height:1.3; color:var(--kptu-muted); }
+#basketView .nt-cal.is-dragging { user-select:none; cursor:grabbing; }
+#basketView .nt-cal .rv-cell.nt-cal-drop { outline:2px solid var(--kptu-link); outline-offset:-2px; background:var(--kptu-surface-subtle); }
 #basketView .nt-cal-undated { margin:4px 0 0; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #basketView .basket-note-meta .note-meta-tags { display:inline-flex; flex-wrap:wrap; gap:4px; }
 #appView #basketView .basket-note-meta .note-meta-tag { position:relative; min-height:0; height:auto; margin:0; padding:0; border:0; background:transparent; box-shadow:none; font:inherit; font-size:12px; color:var(--kptu-primary-ink,var(--kptu-primary)); cursor:pointer; }

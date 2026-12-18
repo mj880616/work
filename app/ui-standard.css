@@ -378,8 +378,8 @@
   #appView #teamView.view-panel{ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
   /* S68-48·RTB2: [읽기] 칸 화면도 목록 끝 여백을 아래 전환 줄 몫만큼 — 마지막 줄이 아래 막대 [읽을 거리|저장한 글|밑줄|메모]에 가리지 않게. */
   #appView :is(#outsideView,#recsView,#arsenalView,#readingView).view-panel{ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
-  /* V93-FT1: [파일]·[업무 자료]도 목록 끝 여백을 아래 전환 줄 몫만큼 — 마지막 줄이 [파일|업무 자료]에 가리지 않게. */
-  #appView :is(#filesView,#libraryView).view-panel{ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
+  /* V93-FT1·MENU125(사진이 [파일] 하위 탭이 됨): [파일]·[업무 자료]·[사진]도 목록 끝 여백을 아래 전환 줄 몫만큼 — 마지막 줄이 [파일|업무 자료]에 가리지 않게. */
+  #appView :is(#filesView,#libraryView,#photosView).view-panel{ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
   /* 일정은 달력 칸이 화면 아래까지 차도록 높이를 재므로(calendar-month-view.js) 여백 대신 기존 끝 여백(::after)을 탭·전환 줄만큼 둔다.
      S48-6: [+]는 전환 줄 안(아래 'UI-폰달력월보기 결정 6')이라 [+] 몫은 더하지 않는다 — 달력 아래끝이 전환 줄 바로 위(8px 띄움). */
   #appView #calendarView:not(.hidden)::after{ height:calc(var(--kptu-mobile-tab-height,0px) + var(--kptu-switch-dock,0px) + 8px); }
@@ -928,8 +928,8 @@
   html:has(:where(#appView :is(#teamView,#meetingsView,#homeView):not(.hidden) > [data-orgbiz-tabs].orgbiz-tabs:not([hidden]))){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
   /* V93-FT1(2026-12-09 사용자 결정, 요청 3879 "파일 업무자료 탭 위치를 하단바 위 중앙으로"): 폰·폴드(~760px) [파일] 칸(파일·업무 자료)의 하위 탭 줄 [파일|업무 자료]
      (menu-sub-tabs.js, menu-model.mjs subDock 'bottom' → .menu-sub-tabs-dock)도 같은 전환 줄(아래 가운데)이다 — 칸 맨 위 탭 줄은 없다. 화면 머리 줄에 같이 서던 단추는 앱 머리 줄 제목 오른쪽.
-     목록 끝 여백은 아래 #filesView·#libraryView 규칙이 --kptu-switch-dock 몫을 비운다. */
-  html:has(:where(#appView :is(#filesView,#libraryView):not(.hidden) > .menu-sub-tabs-dock:not([hidden]))){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
+     목록 끝 여백은 아래 #filesView·#libraryView 규칙이 --kptu-switch-dock 몫을 비운다. 화면 이름을 늘어놓지 않는다 — 이 줄이 선 화면이면 모두([생활] 포함) 같은 몫. */
+  html:has(:where(#appView .view-panel:not(.hidden) > .menu-sub-tabs-dock:not([hidden]))){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
   /* RTB2(2026-12-10 사용자 결정, 요청 3992 "D안 + 고르기는 C안처럼 제목에서"): [읽기] 칸 화면(읽을 거리·추천·아스날·저장한 글)의 아래 막대
      [읽을 거리 · 저장한 글 · 밑줄 · 메모](read-bar.js .rd-bar)도 같은 전환 줄(아래 가운데) — 맨 위 하위 탭 줄은 없다. 글을 연 폰 화면(저장한 글 목록 숨김·
      읽을 거리 좁은 폰 상세)에는 없다 — 그 숨김과 이 값 0은 같은 조건으로 그 화면 CSS가 함께 둔다(reading.css·now.css, :has 안에 :has를 넣을 수 없어서).
@@ -2110,9 +2110,11 @@ button.icon-btn.ds-cam:has(.ds-cam-count){ display:inline-flex; align-items:cent
 .nbx-badge{ display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; min-width:1.5em; height:1.5em; padding:0 .4em; border-radius:var(--kptu-radius-tag); background:var(--kptu-danger); color:var(--kptu-on-primary); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-medium); font-variant-numeric:tabular-nums; line-height:1; }
 .nbx-below{ position:relative; z-index:1; display:flex; flex-wrap:wrap; gap:4px 10px; margin-top:6px; padding-bottom:var(--ds-row-pad-y); }
 /* FORGET-줄단추정리(2026-11-29 사용자 결정 20:27 — 옛 UI-잊지말기줄단추의 폭별 접기·PC 마우스 올린 줄만 보이기를 대체): 모든 폭 같은 규칙(notice-box.mjs rowHtml).
-   줄에 늘 [이미 함][참고함][무시] ⋯ (③ 글자 버튼 + ⑥ 아이콘, 누르는 범위 44px 그대로). 나머지는 ⋯ 메뉴(맨 위 [할 일로][업무 노트에][가족 노트에] · 가는 줄 · 나머지).
+   줄에 늘 [이미 함][참고함][무시] ⋯ (③ 글자 버튼 + ⑥ 아이콘, 누르는 범위 44px 그대로). 메뉴 항목이 [보낼 곳…] 하나뿐인 줄은 ⋯ 대신 [보낼 곳](③, 2026-12-18 사용자 결정).
    작은 줄(.nbx-row2)은 꺾지 않는다 — 폭이 모자라면 출처·날짜 글(.nbx-meta)이 먼저 '…'로 줄고 단추는 줄지 않는다. 크기 값은 새로 정하지 않는다. */
 .nbx-acts > .nbx-act{ flex:none; white-space:nowrap; }
+/* FORGET-보낼곳바깥단추: 폰에서 ⋯(높이 --ds-compact-height)가 빠진 줄도 ⋯ 있는 줄과 같은 높이 — 낮아지면 단추의 누르는 범위(44px)가 위 글 가운데까지 덮어 글을 눌러도 [이미 함]이 눌린다. */
+@media (max-width:760px){ .nbx-row2:has(> .nbx-acts > [data-nbx-act="send"]){ min-height:var(--ds-compact-height); } }
 /* AI가 고른 동작이 ⋯ 안이면 메뉴 항목을 줄 버튼과 같은 표시(중간 굵기·밑줄)로. */
 /* MU2-2 FORGET-보낼곳: 고른 동작이 [보낼 곳…] 하위 창 안이면 메뉴의 [보낼 곳…]과 창 안의 그 줄을 같은 표시로(notice-box.mjs menuHint·sendHtml). */
 .radar-row-menu > button.row-act.nbx-hint,
