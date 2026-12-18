@@ -34,3 +34,8 @@ test('1600×1600 그림도 빠르게 끝난다', () => {
   const t = performance.now(); const n = run(g); const ms = performance.now() - t;
   assert.equal(n, 1600); assert.equal(alpha(g, 1520, 1520), 0); assert.ok(ms < 500, `${ms}ms`); console.log(`1600x1600: ${ms.toFixed(0)}ms`);
 });
+test('반투명한 별이 소매에 닿아 있어도 옷 밖으로 나온 부분은 사라지고 옷은 그대로', () => {
+  const g = make(400, 400); rect(g, 20, 20, 300, 300); const before = g.d.slice(); rect(g, 301, 280, 340, 320, 90);
+  run(g); assert.equal(alpha(g, 320, 300), 0); for (let y = 20; y < 300; y++) for (let x = 20; x < 300; x++) assert.equal(alpha(g, x, y), before[(y * 400 + x) * 4 + 3]);
+});
+test('전체가 비치는 옷은 지워지지 않는다', () => { const g = make(200, 200); rect(g, 20, 20, 160, 160, 120); run(g); assert.equal(alpha(g, 90, 90), 120); });
