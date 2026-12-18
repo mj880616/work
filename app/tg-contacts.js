@@ -6,6 +6,7 @@
 import {contactDesc, contactPatch, nameOf, waitUntil} from './tg-contacts-model.mjs';
 import {bindRowMenuInput, openRowMenu} from './row-menu.js';
 import {MENU_WORDS} from './menu-words.mjs';
+import {pickMyOrganizations} from './my-organizations.js';
 import {word} from './brand/brand.mjs';
 import {notify} from './small-notice.js';
 import {formatSeoulTime, seoulDateKey} from './meeting-time.js';
@@ -14,9 +15,11 @@ import {esc, foldRow, groupHtml} from './settings-list.mjs';
 
 const TABLE = '/rest/v1/app_tg_contacts';
 const when = at => formatSeoulTime(at, {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'});
+// 고치는 칸은 한 번에 하나만 열린다(줄마다 되풀이되는 단추가 아님).
+const FORM_FOOT = '<div class="btn-row tgk-foot"><button type="button" class="row-act tgk-add" data-tgk-add>직책 추가</button><button type="button" class="secondary" data-tgk-close>취소</button><button type="submit" class="primary">저장</button></div>';
 
 export function mountTgContacts(host, {rt = window.KPTURuntime} = {}) {
-  let people = null, trash = [], orgs = new Map(), failed = false, editing = null, roles = [], busy = false, turn = 0, layer = null;
+  let people = null, trash = [], orgs = new Map(), picks = [], failed = false, editing = null, roles = [], busy = false, turn = 0, layer = null;
   const find = id => people?.find(c => c.id === id);
 
   const row = c => {
@@ -24,13 +27,13 @@ export function mountTgContacts(host, {rt = window.KPTURuntime} = {}) {
     return `<div class="sl-row tgk-row" data-tgk="${esc(c.id)}" tabindex="0"><span class="sl-text"><span class="sl-label">${esc(nameOf(c))}</span><span class="sl-desc">${esc(contactDesc(c, orgs))}</span></span>${wait ? `<span class="sl-sum">${esc(when(wait))}부터 대화에서</span>` : ''}<button type="button" class="icon-btn tgk-more" data-tgk-more aria-label="${esc(nameOf(c))} 메뉴"><span class="more-dots" aria-hidden="true">⋯</span></button></div>`;
   };
   const roleHtml = (r, i) => `<div class="sl-row ps-field tgk-role" data-tgk-role="${i}"><span class="ps-field-label">${i ? '' : '직책'}</span>${r.until ? `<span class="tgk-past">전 ${esc([orgs.get(r.org_id), r.title].filter(Boolean).join(' '))}</span>`
-    : `<select class="ds-pick" data-tgk-org aria-label="${esc(word('조직'))}"><option value="">${esc(word('조직'))} 없음</option>${[...orgs].map(([id, name]) => `<option value="${esc(id)}"${id === r.org_id ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select><input type="text" data-tgk-title value="${esc(r.title || '')}" maxlength="40" placeholder="직책" aria-label="직책" autocomplete="off">${r.saved ? '<button type="button" class="row-act" data-tgk-past>지난 직책</button>' : ''}`}<button type="button" class="icon-btn" data-tgk-role-x aria-label="직책 빼기">✕</button></div>`;
+    : `<select class="ds-pick" data-tgk-org aria-label="${esc(word('조직'))}"><option value="">${esc(word('조직'))} 없음</option>${[...new Set([...picks, r.org_id].filter(id => orgs.has(id)))].map(id => `<option value="${esc(id)}"${id === r.org_id ? ' selected' : ''}>${esc(orgs.get(id))}</option>`).join('')}</select><input type="text" data-tgk-title value="${esc(r.title || '')}" maxlength="40" placeholder="직책" aria-label="직책" autocomplete="off">${r.saved ? '<button type="button" class="row-act" data-tgk-past>지난 직책</button>' : ''}`}<button type="button" class="icon-btn" data-tgk-role-x aria-label="직책 빼기">✕</button></div>`;
   const form = c => `<form class="tgk-form" data-tgk-form="${esc(c.id)}" aria-label="${esc(nameOf(c))} 수정">
     <div class="sl-row ps-field"><label class="ps-field-label" for="tgkName">이름</label><input id="tgkName" type="text" data-tgk-name value="${esc(c.name)}" maxlength="64" autocomplete="off"></div>
     <div class="sl-row ps-field"><label class="ps-field-label" for="tgkAliases">별칭</label><input id="tgkAliases" type="text" data-tgk-aliases value="${esc((c.aliases || []).join(', '))}" placeholder="쉼표로 나눠 쓰기" autocomplete="off"></div>
     <div data-tgk-roles>${roles.map(roleHtml).join('')}</div>
     <p class="sl-status sl-error" role="alert" data-tgk-error></p>
-    <div class="btn-row tgk-foot"><button type="button" class="row-act tgk-add" data-tgk-add>직책 추가</button><button type="button" class="secondary" data-tgk-close>취소</button><button type="submit" class="primary">저장</button></div></form>`;
+    ${FORM_FOOT}</form>`;
   const trashHtml = () => (trash.length ? foldRow({label: '휴지통', sum: `${trash.length}`, attrs: {'data-tgk-trash': true}, open: !!host.querySelector('[data-tgk-trash][open]'),
     body: trash.map(c => `<div class="sl-row sl-info"><span class="sl-text"><span class="sl-label">${esc(nameOf(c))}</span></span><button type="button" class="row-act" data-tgk-back="${esc(c.id)}">복구</button></div>`).join('')}) : '');
 
@@ -43,14 +46,17 @@ export function mountTgContacts(host, {rt = window.KPTURuntime} = {}) {
   async function load() {
     const mine = ++turn;
     try {
-      const [rows, teams] = await Promise.all([
+      const [rows, teams, assignees] = await Promise.all([
         rt.api(`${TABLE}?kind=eq.person&select=id,name,aliases,roles,tg_name,trusted_at,updated_at,deleted_at&order=send_count.desc,name.asc&limit=1000`, {singleFlight: false}),
-        rt.api('/rest/v1/app_suborganizations?active=eq.true&select=id,name&order=name.asc&limit=1000', {singleFlight: false}),
+        rt.api('/rest/v1/app_suborganizations?select=id,name,active&order=name.asc&limit=1000', {singleFlight: false}),
+        rt.api(`/rest/v1/app_suborganization_assignees?user_id=eq.${encodeURIComponent(rt.context?.read?.()?.user?.id || '')}&select=organization_id&limit=1000`, {singleFlight: false}).catch(() => []),
       ]);
       if (mine !== turn || editing) return; // 고치는 중이면 칸을 빼앗지 않는다
       const list = Array.isArray(rows) ? rows : [];
       people = list.filter(c => !c.deleted_at); trash = list.filter(c => c.deleted_at);
-      orgs = new Map((Array.isArray(teams) ? teams : []).map(o => [o.id, o.name])); failed = false;
+      const allOrgs = Array.isArray(teams) ? teams : [], mine = pickMyOrganizations(allOrgs, Array.isArray(assignees) ? assignees : []);
+      orgs = new Map(allOrgs.map(o => [o.id, o.name])); failed = false; // 이름은 모두, 고르기는 내 담당조직만(앱 공용 규칙)
+      picks = (window.KPTUOrganizationOrder?.forPicker?.(mine) ?? mine).map(o => o.id);
     } catch { if (mine !== turn || people) return; failed = true; }
     render();
   }
