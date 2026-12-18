@@ -1,0 +1,58 @@
+// X2-2 노트 기록 계산(app/note-timeline-model.mjs): 폴더 물려받기·날짜 묶음·한 문장 요약·저장 몸통 검사(서버 검사와 같은 규칙).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {timelineDefOf, groupByDay, timelineSummary, dayHead, entryBody, validateTimelineDef, timelineTemplate, notePhotoFiles, entryLine, parseNum} from '../app/note-timeline-model.mjs';
+
+const PLANT = timelineTemplate('plant');
+
+test('folder setting: nearest folder decides, off stops inheritance', () => {
+  const folders = [{id: 'a', parent_id: null, timeline_def: PLANT}, {id: 'b', parent_id: 'a', timeline_def: null}, {id: 'c', parent_id: 'b', timeline_def: {on: false, marks: []}}, {id: 'd', parent_id: 'c'}];
+  assert.equal(timelineDefOf('b', folders), PLANT);
+  assert.equal(timelineDefOf('a', folders), PLANT);
+  assert.equal(timelineDefOf('c', folders), null);
+  assert.equal(timelineDefOf('d', folders), null);
+  assert.equal(timelineDefOf('x', folders), null);
+  // 고리(잘못된 부모)여도 멈춘다.
+  assert.equal(timelineDefOf('p', [{id: 'p', parent_id: 'q'}, {id: 'q', parent_id: 'p'}]), null);
+});
+
+test('groups by day, newest first, trash rows left out; summary and head', () => {
+  const rows = [{id: 1, day: '2026-10-01', created_at: '1'}, {id: 2, day: '2026-10-03', created_at: '1'}, {id: 3, day: '2026-10-01', created_at: '2'}, {id: 4, day: '2026-10-04', deleted_at: 'x'}];
+  assert.deepEqual(groupByDay(rows).map(g => [g.day, g.rows.map(r => r.id)]), [['2026-10-03', [2]], ['2026-10-01', [3, 1]]]);
+  assert.equal(timelineSummary(rows, '2026-10-06'), '기록 3개 · 마지막 3일 전');
+  assert.equal(timelineSummary([], '2026-10-06'), '기록 없음');
+  assert.equal(timelineSummary([{id: 1, day: '2026-10-06'}], '2026-10-06'), '기록 1개 · 마지막 오늘');
+  assert.equal(dayHead('2026-12-14'), '2026. 12. 14. (월)');
+  assert.equal(dayHead('bad'), '');
+});
+
+test('entry body: keeps only checked marks numbers, note photos, trims memo; refuses wrong input', () => {
+  const ctx = {today: '2026-10-06', def: PLANT, photoIds: ['ph1', 'ph2']};
+  assert.deepEqual(entryBody({day: '2026-10-06', marks: ['measure', 'water'], nums: {measure: '64.5', water: '3'}, memo: '  잎 둘 \r\n', photos: ['ph2']}, ctx),
+    {day: '2026-10-06', marks: ['measure', 'water'], nums: {measure: 64.5}, memo: '잎 둘', photo_files: ['ph2']});
+  assert.deepEqual(entryBody({day: '2026-10-01', marks: [], nums: {measure: '9'}, memo: '', photos: ['ph1']}, ctx), {day: '2026-10-01', marks: [], nums: {}, memo: null, photo_files: ['ph1']});
+  const bad = [
+    [{day: '2026-10-07', marks: ['water']}, /오늘 뒤/], [{day: '2026-02-30', marks: ['water']}, /날짜/], [{day: '', marks: ['water']}, /날짜/],
+    [{day: '2026-10-01'}, /하나는/], [{day: '2026-10-01', marks: ['measure'], nums: {measure: 'abc'}}, /숫자/],
+    [{day: '2026-10-01', photos: ['other']}, /붙은 사진/], [{day: '2026-10-01', memo: 'x'.repeat(1001)}, /1,000자/],
+    [{day: '2026-10-01', marks: ['Bad']}, /아이콘/],
+  ];
+  for (const [input, re] of bad) assert.throws(() => entryBody(input, ctx), re, JSON.stringify(input));
+});
+
+test('folder setting shape matches the server function', () => {
+  assert.equal(validateTimelineDef(PLANT), PLANT);
+  assert.equal(validateTimelineDef(null), null);
+  const m = k => ({key: k, icon: '·', label: k});
+  for (const bad of [[], {on: true}, {on: true, marks: [], x: 1}, {on: true, marks: [m('a'), m('a')]}, {on: true, marks: [{...m('a'), unit: 'cm'}]},
+    {on: true, marks: ['a', 'b', 'c', 'd'].map(k => ({...m(k), num: true}))}, {on: true, marks: [], summary: {start: ''}}])
+    assert.throws(() => validateTimelineDef(bad), /기록 설정/, JSON.stringify(bad));
+  assert.doesNotThrow(() => validateTimelineDef({on: true, marks: [{...m('old'), num: true, hidden: true}, ...['a', 'b', 'c'].map(k => ({...m(k), num: true}))]}));
+});
+
+test('photos, line text and numbers', () => {
+  assert.deepEqual(notePhotoFiles({attachments: [{drive_file_id: 'a1', mime_type: 'image/png'}, {drive_file_id: 'b1', mime_type: 'application/pdf'}, {drive_file_id: 'bad id', mime_type: 'image/png'}]}).map(f => f.drive_file_id), ['a1']);
+  assert.equal(entryLine({marks: ['measure', 'issue'], nums: {measure: 72}, memo: '큰 화분\n둘째 줄'}, PLANT), '키 72cm · 문제 · 큰 화분');
+  assert.equal(entryLine({marks: [], photo_files: ['a', 'b']}, PLANT), '사진 2장');
+  assert.equal(parseNum('1,200'), 1200); assert.equal(parseNum(''), null); assert.ok(Number.isNaN(parseNum('1.2.3')));
+});
