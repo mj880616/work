@@ -47,15 +47,17 @@ function harness(o = {}) {
     // FILES-자료실로보내기: [파일] 색인(서버만 씀). 그 작업공간·구글·그 id만 돌려준다.
     if (table === 'app_cloud_items') return Response.json((state.cloudItems || []).filter(i => 'eq.' + i.workspace_id === u.searchParams.get('workspace_id') && 'eq.' + i.source === u.searchParams.get('source') && 'eq.' + i.item_id === u.searchParams.get('item_id')).slice(0, 1));
     if (table === 'app_drive_settings') return Response.json([], { headers: { 'Content-Range': '*/0' } });
+    if (table === 'app_task_attachments') return Response.json([]);
     if (table === 'app_drive_download_tokens') return new Response(null, { status: 204 });
     if (table === 'app_documents') {
       if (method === 'GET') {
         const id = u.searchParams.get('id'), file = u.searchParams.get('file_id');
+        if (id?.startsWith('neq.')) return Response.json([]); // 같은 파일을 쓰는 다른 자료 없음
         if (id) return Response.json(state.documents.filter(d => 'eq.' + d.id === id));
         if (state.lookupStatus) return Response.json({ message: 'x' }, { status: state.lookupStatus });
         state.lookups = (state.lookups || 0) + 1;
         if (state.raceAt === state.lookups) state.documents.push({ id: 'doc-race', title: '먼저', workspace_id: 'ws-1', file_id: FILE });
-        return Response.json(state.documents.filter(d => 'eq.' + d.file_id === file && 'eq.' + d.workspace_id === u.searchParams.get('workspace_id')).slice(0, 1).map(({ id, title }) => ({ id, title })));
+        return Response.json(state.documents.filter(d => 'eq.' + d.file_id === file && 'eq.' + d.workspace_id === u.searchParams.get('workspace_id')).sort((a, b) => (a.deleted_at ? 1 : 0) - (b.deleted_at ? 1 : 0)).slice(0, 1).map(({ id, title, deleted_at }) => ({ id, title, deleted_at: deleted_at ?? null })));
       }
       if (method === 'POST') {
         if (state.insertThrows) throw new TypeError('network');
@@ -181,13 +183,27 @@ test('deleting the registered library document keeps the basket original out of 
   const h = harness();
   const created = await register(h);
   assert.equal(created.body.result, 'created');
-  const r = await h.send({ action: 'delete', document_id: 'doc-new' });
+  // TRASH-자료실자료 ②: 휴지통에 든 뒤의 영구 삭제(purge)에서도 바구니 원본은 그대로 둔다.
+  const one = h.state.documents[0]; one.id = '00000000-0000-4000-8000-0000000000f1'; one.deleted_at = '2026-12-01T00:00:00Z';
+  const all = await h.send({ action: 'purge', document_ids: [one.id] });
+  const r = { status: all.body.results[0].ok ? 200 : 400, body: all.body.results[0] };
   assert.equal(r.status, 200);
   assert.equal(r.body.drive_preserved, true);
   assert.equal(r.body.reason, 'note_reference');
   assert.equal(r.body.drive_result, 'preserved');
   assert.deepEqual(driveWrites(h), []);
   assert.deepEqual(h.state.documents, []);
+});
+
+test('the same file sitting in the trash is not registered twice: the person is told to restore it', async () => {
+  const h = harness();
+  assert.equal((await register(h)).body.result, 'created');
+  h.state.documents[0].deleted_at = '2026-12-01T00:00:00Z';
+  const r = await register(h);
+  assert.equal(r.status, 400);
+  assert.equal(r.body.code, 'DOCUMENT_IN_TRASH');
+  assert.match(r.body.error, /휴지통에서 되살려 주세요/);
+  assert.equal(posts(h).length, 1);
 });
 
 test('the existing delete contract still needs a document id', async () => {
