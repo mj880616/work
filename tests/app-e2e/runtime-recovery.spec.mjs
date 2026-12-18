@@ -1,5 +1,6 @@
 import {closeMeetingResult,openMeetingResult} from './helpers/meeting-open.mjs';
 import { appOrigin } from './helpers/test-origin.mjs';
+import {documentTrashReply} from './helpers/document-trash-server.mjs';
 import {noticeText} from './helpers/small-notice.mjs';
 import {expandLibraryTree,revealLibraryRow} from './helpers/library-tree.mjs';
 import { test, expect } from '@playwright/test';
@@ -248,26 +249,16 @@ test('session changes during initial ensure reject before the save dispatch',asy
 // Consumer lifecycle probes compose actual runtime/router/a11y/modules and app
 // DOM in the existing runtime fixture. Shell Auth bootstrap is excluded because
 // its independent identity listener navigates away on B/null snapshots.
-const DELETE_UNKNOWN='삭제 결과를 확인하지 못했어요. 다시 삭제하지 말고 자료실 목록 또는 사업 보고 자료를 다시 열어 확인해 주세요. Drive 원본 상태도 직접 확인해 주세요.';
-const DELETE_LEGACY='자료 등록을 삭제했어요. Drive 파일 처리 결과는 확인하지 못했어요. 원본 상태를 직접 확인해 주세요.';
 const LIB_SESSION_NOTICE='로그인 세션을 확인하지 못했어요. 다시 로그인한 뒤 자료 목록을 먼저 확인해 주세요.';
-const libraryNotice=page=>page.locator('#kptuNotice .kptu-notice-text');
-const DELETE_DRIVE='Google Drive 연결을 확인해 주세요. 다시 삭제하기 전에 자료 목록과 원본 상태를 먼저 확인해 주세요.';
 const appMarkup=readFileSync(new URL('../../app/index.html',import.meta.url),'utf8');
-const helperSource=readFileSync(new URL('../../app/document-delete.js',import.meta.url),'utf8');
-const librarySource=readFileSync(new URL('../../app/library-upload.js',import.meta.url),'utf8');
-const meetingSource=readFileSync(new URL('../../app/meeting-round-detail.js',import.meta.url),'utf8');
 const consumerStates=new WeakMap();
-test.afterEach(async({page})=>{const state=consumerStates.get(page);if(state)for(const key of ['lookupGate','deleteGate','driveGate'])state[key]?.release()});
+test.afterEach(async({page})=>{const state=consumerStates.get(page);if(state)for(const key of ['checkGate','deleteHoldGate','driveGate'])state[key]?.release()});
 const fixtureSession=()=>({...liveSession(),user:{id:'owner'}});
 function gate(){let release;const promise=new Promise(resolve=>release=resolve);return {promise,release}}
-async function deleteConsumerFixture(page,view,width=390,{holdImport=false}={}){
+async function deleteConsumerFixture(page,view,width=390){
   await page.setViewportSize({width,height:900});
-  const state={docs:[0,1].map(i=>({id:'doc-'+i,workspace_id:'ws',meeting_id:'meeting-1',title:'자료 '+i,file_name:'file-'+i+'.pdf',tags:[],category:'회의자료'})),calls:[],driveCalls:0,uploadCalls:0,refreshes:0,deleteGate:null,lookupGate:null,driveGate:null,status:200,driveStatus:200,lookupStatus:200,result:{ok:true},lookupRow:null,options:[],pageErrors:[],oauthRequests:0,oauthNavigations:0,settled:false};
+  const state={docs:[0,1].map(i=>({id:'doc-'+i,workspace_id:'ws',meeting_id:'meeting-1',title:'자료 '+i,file_name:'file-'+i+'.pdf',tags:[],category:'회의자료'})),deletes:[],trash:[],trashRpc:[],driveCalls:0,uploadCalls:0,refreshes:0,checkGate:null,checks:0,driveGate:null,pageErrors:[],oauthRequests:0,oauthNavigations:0};
   consumerStates.set(page,state);
-  // Settlement lives in the runner so a real native OAuth navigation cannot
-  // erase the observation by replacing the old document's execution context.
-  await page.exposeBinding('__observeDeleteSettlement',(_source,settled,cacheIds)=>{state.settled=settled;if(cacheIds)state.settlementCacheIds=cacheIds});
   state.cdp=await page.context().newCDPSession(page);await state.cdp.send('Page.enable');
   state.cdp.on('Page.frameRequestedNavigation',e=>{if(e.url.includes('delete-oauth=1'))state.oauthNavigations++});
   page.on('pageerror',e=>state.pageErrors.push(e.message));
@@ -277,18 +268,14 @@ async function deleteConsumerFixture(page,view,width=390,{holdImport=false}={}){
     if(path==='/auth/v1/token'){state.refreshes++;return route.fulfill({json:fixtureSession()})}
     if(path==='/rest/v1/app_documents'){
       const id=url.searchParams.get('id')?.replace(/^eq\./,''),mid=url.searchParams.get('meeting_id')?.replace(/^eq\./,'');
-      if(id&&state.lookupGate){state.lookupStarted=true;await state.lookupGate.promise}
-      if(id&&state.lookupStatus!==200)return route.fulfill({status:state.lookupStatus,json:{message:'controlled lookup failure'}});
-      return route.fulfill({json:id&&state.lookupRow?[state.lookupRow]:state.docs.filter(d=>(!id||d.id===id)&&(!mid||d.meeting_id===mid))});
+      return route.fulfill({json:state.docs.filter(d=>(!id||d.id===id)&&(!mid||d.meeting_id===mid))});
     }
+    if(path.endsWith('/rpc/app_trash_list')&&req.postDataJSON()?.p_kind==='document'&&state.checkGate){state.checks++;await state.checkGate.promise}
+    if(req.method()==='POST'&&(path.includes('/rpc/app_trash_')||path==='/functions/v1/document-actions')){const reply=await documentTrashReply(state,path,req.postDataJSON());if(reply!==undefined)return route.fulfill({json:reply})}
     if(path==='/rest/v1/app_meetings')return route.fulfill({json:[{id:'meeting-1',workspace_id:'ws',title:'회의',series_name:'회의',transcript_text:'기존 회의 원문',created_by:'owner'}]});
-    if(path==='/functions/v1/document-actions'){
-      state.calls.push(req.postDataJSON());if(state.deleteGate)await state.deleteGate.promise;
-      return route.fulfill({status:state.status,json:state.result});
-    }
     if(path==='/functions/v1/public-policy-drive'){
       state.driveCalls++;if(state.driveGate)await state.driveGate.promise;
-      return route.fulfill({status:state.driveStatus,json:state.driveStatus===200?{url:`${appOrigin}/tests/app-e2e/library-open-fixture.html?delete-oauth=1`}:{error:'controlled reconnect failure'}});
+      return route.fulfill({json:{url:`${appOrigin}/tests/app-e2e/library-open-fixture.html?delete-oauth=1`}});
     }
     if(path==='/functions/v1/library-files'&&/^\{"action":"drive-auto"\}$/.test(route.request().postData()||''))return route.fulfill({status:200,json:{ok:true,added:0}}); // S70-73: 자료실을 열 때 자동 등록 부탁 — 올리기가 아님
     if(path==='/functions/v1/library-files'){state.uploadCalls++;return route.fulfill({status:400,json:{error:'invalid_grant'}})}
@@ -296,18 +283,6 @@ async function deleteConsumerFixture(page,view,width=390,{holdImport=false}={}){
     return route.fulfill({json:[]});
   });
   await page.route('**/library-open-fixture.html?delete-oauth=1',async route=>{return route.fulfill({contentType:'text/html',body:'<p>Controlled OAuth target</p>'})});
-  // The cache-clear/settlement hooks observe existing calls; they contain no
-  // product deletion logic and are never served outside this routed test.
-  await page.route('**/app/library-upload.js',route=>route.fulfill({contentType:'text/javascript',body:librarySource+`;window.__clearDeleteCache=()=>{luDocuments=[]};window.__fixtureLibraryRows=()=>luDocuments;const observedDelete=luDeleteDocument,observedSend=luSendDelete;
-// LIB-바로지우기: 자료실 지우기는 '줄 빼기·기다리기(luDeleteDocument)'와 '뒤에서 보내기(luSendDelete)' 둘로 나뉘었다. 기다리는 6초 대신
-// 실제 제품 길인 '창 숨김(visibilitychange) → 바로 보내기'를 일으키고, 보내기가 끝난 때(또는 아무것도 줄 세우지 않은 때)를 끝남으로 본다.
-luDeleteDocument=async(...args)=>{await window.__observeDeleteSettlement(false);observedDelete(...args);
-  if(luGoneBatches.length){Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden}
-  if(!luGoneBatches.length&&!luSentBatches.size)await window.__observeDeleteSettlement(true,luDocuments.map(row=>row.id))};
-luSendDelete=async(...args)=>{try{return await observedSend(...args)}finally{if(!luSentBatches.size)await window.__observeDeleteSettlement(true,luDocuments.map(row=>row.id))}};
-window.__fixtureDelete=id=>luDeleteDocument(id);`}));
-  await page.route('**/app/meeting-round-detail.js',route=>route.fulfill({contentType:'text/javascript',body:meetingSource+`;const observedMaterials=mrdRenderMaterials;mrdRenderMaterials=docs=>{window.__fixtureMaterialRows=docs;return observedMaterials(docs)};`}));
-  if(holdImport)await page.route('**/app/document-delete.js*',route=>route.fulfill({contentType:'text/javascript',body:`window.__helperImportStarted=true;await new Promise(resolve=>window.__releaseHelperImport=resolve);${helperSource}\nwindow.__helperImportSettled=true;`}));
   await loadRuntime(page,fixtureSession());
   await page.evaluate(({markup,view})=>{
     const parsed=new DOMParser().parseFromString(markup,'text/html');document.body.replaceChildren(...parsed.body.childNodes);
@@ -364,211 +339,58 @@ async function consumerDialogs(page,{reconnect=false}={}){
   return seen;
 }
 async function startConsumerDelete(page,view,id='doc-0'){
-  if(view==='library'){
-    await openRowMenuOn(page.locator(`[data-lu-document="${id}"]`).first(),'[data-lu-menu]');await page.locator(`[data-lu-delete="${id}"]`).click();
-  }else{
-    await page.evaluate(id=>{
-      const b=document.querySelector(`[data-mrd-delete-document="${id}"]`),handler=b.onclick;
-      b.onclick=async e=>{await window.__observeDeleteSettlement(false);try{return await handler(e)}finally{await window.__observeDeleteSettlement(true)}};
-    },id);
-    await page.locator(`#mrdMaterials [data-mrd-doc-row="${id}"] .file-line-more > summary`).click(); // FILE-첨부삭제 결정 3: [삭제]는 줄 ⋯ 안
-    await page.locator(`[data-mrd-delete-document="${id}"]`).click();
-  }
+  if(view==='library'){await openRowMenuOn(page.locator(`[data-lu-document="${id}"]`).first(),'[data-lu-menu]');await page.locator(`[data-lu-delete="${id}"]`).click();return}
+  await page.locator(`#mrdMaterials [data-mrd-doc-row="${id}"] .file-line-more > summary`).click(); // FILE-첨부삭제 결정 3: [삭제]는 줄 ⋯ 안
+  await page.locator(`[data-mrd-delete-document="${id}"]`).click();
 }
-async function settleConsumer(page){await expect.poll(()=>consumerStates.get(page).settled).toBe(true)}
-async function settleOrOAuth(page){
-  const state=consumerStates.get(page);
-  await expect.poll(()=>state.settled||state.oauthNavigations>0||state.oauthRequests>0).toBe(true);
-}
-async function releaseImport(page){await page.evaluate(()=>window.__releaseHelperImport());await settleConsumer(page)}
-async function observedSession(page,change){
-  await page.evaluate(change=>{
-    const rt=window.KPTURuntime,key=rt.config.sessionKey,s=rt.session.read();
-    const bad=change.includes('null')?null:change.includes('empty')?{...s,access_token:''}:{...s,user:{id:'other-owner'}};
-    const write=value=>value?localStorage.setItem(key,JSON.stringify(value)):localStorage.removeItem(key);
-    if(change.startsWith('snapshot'))window.dispatchEvent(new CustomEvent('kptu:session-changed',{detail:{session:bad,epoch:rt.session.epoch()}}));
-    else{write(bad);window.dispatchEvent(new CustomEvent('kptu:session-changed',{detail:{session:bad,epoch:rt.session.epoch()}}));write(s)}
-    // Restore the router via its actual accepted route API; scope/epoch/context
-    // did not change because this probe never calls runtime.session.write.
-    window.KPTURouter.go(new URLSearchParams(location.search).get('view'),{source:'session',updateUrl:false});
-  },change);
-}
-async function actualAwayBack(page,view){
-  await page.evaluate(view=>{window.__routeTrace=[];const record=e=>window.__routeTrace.push(e.detail);window.addEventListener('kptu:view-changed',record);window.KPTURouter.go('home',{updateUrl:false});window.KPTURouter.go(view,{updateUrl:false});window.removeEventListener('kptu:view-changed',record)},view);
-  expect(await page.evaluate(()=>window.__routeTrace.map(e=>e.view))).toEqual(['home',view]);
-}
+const consumerRows=(page,view)=>page.locator(view==='library'?'#documentList [data-lu-document]':'#mrdMaterials .mrd-file-row');
+// 다른 탭에서 로그인이 바뀐 모양(저장된 로그인만 바뀌고 이 화면의 자료·작업공간은 그대로).
+const changeSession=(page,change)=>page.evaluate(change=>{
+  const rt=window.KPTURuntime,key=rt.config.sessionKey,s=rt.session.read();
+  const bad=change==='null'?null:change==='empty token'?{...s,access_token:''}:{...s,user:{id:'other-owner'}};
+  if(bad)localStorage.setItem(key,JSON.stringify(bad));else localStorage.removeItem(key);
+  window.dispatchEvent(new CustomEvent('kptu:session-changed',{detail:{session:bad,epoch:rt.session.epoch()}}));
+},change);
 
+// TRASH-자료실자료 ③: 자료 [삭제]는 업무 자료·사업 보고 모두 휴지통 길(library-trash.js) 하나다. 로그인 보호는 그대로 본다:
+// 누를 때 로그인이 다르면 요청이 없고, 누른 뒤 서버 확인을 기다리는 사이 로그인이 바뀌면 지우기 요청을 보내지 않는다(누를 때의 로그인 번호로만 보냄).
 for(const width of [390,1280])for(const view of ['library','meetings']){
-  for(const changed of ['owner','null','empty token'])test(`delete lifecycle entry refuses actual ${changed} with unchanged context ${view} ${width}`,async({page})=>{
-    const state=await deleteConsumerFixture(page,view,width),seen=await consumerDialogs(page);
-    await page.evaluate(changed=>{const rt=window.KPTURuntime,s=rt.session.read();if(changed==='null')localStorage.removeItem(rt.config.sessionKey);else localStorage.setItem(rt.config.sessionKey,JSON.stringify(changed==='owner'?{...s,user:{id:'other-owner'}}:{...s,access_token:''}))},changed);
-    await startConsumerDelete(page,view);await settleConsumer(page);
-    expect(state.calls).toEqual([]);expect(seen.some(d=>d.type==='confirm')).toBe(false);
-    expect(await page.evaluate(()=>window.__deleteEvents)).toBe(0);
-    if(view==='library'){expect(seen).toEqual([]);await expect(libraryNotice(page)).toHaveText(LIB_SESSION_NOTICE);await expect(page.locator('[data-lu-document="doc-0"]')).toHaveCount(1)}
-    else{expect(seen).toEqual([]);expect(await noticeText(page)).toBe('로그인 세션을 확인하지 못했어요.')}
-  });
-  for(const changed of ['owner','null','empty token','snapshot owner','snapshot null','snapshot empty token'])test(`delete lifecycle import observed ${changed} restoration stays cancelled ${view} ${width}`,async({page})=>{
-    const state=await deleteConsumerFixture(page,view,width,{holdImport:true}),seen=await consumerDialogs(page);
-    await startConsumerDelete(page,view);await page.waitForFunction(()=>window.__helperImportStarted);
-    const before=await page.evaluate(()=>({epoch:window.KPTURuntime.session.epoch(),ctx:window.KPTURuntime.context.read()}));
-    await observedSession(page,changed);await releaseImport(page);
-    expect(state.calls).toEqual([]);expect(seen).toEqual([]);expect(state.oauthRequests).toBe(0);
-    expect(await page.evaluate(()=>({epoch:window.KPTURuntime.session.epoch(),ctx:window.KPTURuntime.context.read()}))).toEqual(before);
-    expect(await page.evaluate(()=>window.__deleteEvents)).toBe(0);
-  });
-  test(`delete lifecycle actual route away back during import stays cancelled ${view} ${width}`,async({page})=>{
-    const state=await deleteConsumerFixture(page,view,width,{holdImport:true}),seen=await consumerDialogs(page);
-    await startConsumerDelete(page,view);await page.waitForFunction(()=>window.__helperImportStarted);
-    await actualAwayBack(page,view);await releaseImport(page);
-    // LIB-바로지우기: 자료실은 지우기를 누른 순간 사용자가 정한 일이라 화면을 떠나도 취소하지 않고 한 번만 보낸다(떠나면 바로 보냄). 확인·알림창은 없다.
-    if(view==='library'){expect(state.calls).toEqual([{action:'delete',document_id:'doc-0'}]);expect(seen).toEqual([]);expect(await page.evaluate(()=>window.__deleteEvents)).toBe(1);return}
-    expect(state.calls).toEqual([]);expect(seen).toEqual([]);expect(await page.evaluate(()=>window.__deleteEvents)).toBe(0);
-  });
-  test(`delete lifecycle same owner valid token rotation and session route preserve success ${view} ${width}`,async({page})=>{
-    const state=await deleteConsumerFixture(page,view,width,{holdImport:true}),seen=await consumerDialogs(page);
-    await startConsumerDelete(page,view);await page.waitForFunction(()=>window.__helperImportStarted);
-    const epoch=await page.evaluate(()=>window.KPTURuntime.session.epoch());
-    await page.evaluate(()=>{const rt=window.KPTURuntime;rt.session.write({...rt.session.read(),access_token:'rotated-valid-token'});window.KPTURouter.go(window.KPTURouter.current,{source:'session',updateUrl:false})});
-    await releaseImport(page);
-    expect(state.calls).toEqual([{action:'delete',document_id:'doc-0'}]);
-    if(view==='library')expect(seen).toEqual([]);else{expect(seen.map(d=>d.type)).toEqual(['confirm']);await expect.poll(()=>consumerNotices.get(page)).toContain(DELETE_LEGACY)}
-    expect(await page.evaluate(()=>window.__deleteEvents)).toBe(1);
-    expect(await page.evaluate(()=>window.__deleteOptions[0])).toMatchObject({expectedSessionEpoch:epoch,refreshSession:false});
-  });
-  for(const departure of ['session cycle','route cycle'])test(`delete lifecycle sent response ${departure} cannot publish stale success ${view} ${width}`,async({page})=>{
-    const state=await deleteConsumerFixture(page,view,width),seen=await consumerDialogs(page);state.deleteGate=gate();
-    await startConsumerDelete(page,view);await expect.poll(()=>state.calls.length).toBe(1);
-    if(departure==='session cycle')await observedSession(page,'owner');else await actualAwayBack(page,view);
-    state.deleteGate.release();await settleConsumer(page);
+  for(const changed of ['owner','null','empty token'])test(`delete entry refuses a changed session (${changed}) ${view} ${width}`,async({page})=>{
+    const state=await deleteConsumerFixture(page,view,width);
+    await changeSession(page,changed);
     if(view==='library'){
-      // LIB-바로지우기: 보낸 뒤 로그인이 바뀌면 결과(성공 알림·목록 갱신 신호)를 내지 않는다. 화면 이동은 취소 사유가 아니라 한 번 보낸 결과를 그대로 낸다.
-      expect(state.calls).toEqual([{action:'delete',document_id:'doc-0'}]);expect(seen).toEqual([]);
-      expect(await page.evaluate(()=>window.__deleteEvents)).toBe(departure==='session cycle'?0:1);
-      return;
+      await page.evaluate(()=>window.KPTULibrary.render());
+      await startConsumerDelete(page,view);
+      await expect(page.locator('#kptuNotice .kptu-notice-text')).toHaveText(LIB_SESSION_NOTICE);
+    }else{
+      await startConsumerDelete(page,view);
+      await expect(page.locator('#kptuNotice .kptu-notice-text')).toHaveText('로그인 세션을 확인하지 못했어요.');
     }
-    expect(state.calls).toEqual([{action:'delete',document_id:'doc-0'}]);expect(seen.map(d=>d.type)).toEqual(['confirm']);
-    expect(await page.evaluate(()=>window.__deleteEvents)).toBe(0);
-    if(view==='library'){
-      // Capture cache at the consumer's final checkpoint before restoring the
-      // actual route's filter, so a later GET cannot mask optimistic removal.
-      expect(state.settlementCacheIds).toContain('doc-0');
-      // UI-PC자료실: 다른 화면을 거쳐 다시 들어오면 분류 칩이 기본 상태([회의] 꺼짐)로 돌아가므로, 회의자료 분류인 doc-0을 보려면 다시 켠다.
-      // 로그인 정보 갱신(session cycle)은 들어오기가 아니라 칩이 그대로여야 한다.
-      if(departure==='route cycle')await showAllLibraryCategories(page);
-      else await expect(page.locator('#libraryCategoryPick')).toHaveAccessibleName('분류: 전체');
-    }
-    await expect(page.locator(view==='library'?'[data-lu-document="doc-0"]':'[data-mrd-delete-document="doc-0"]')).toHaveCount(1);
+    expect(state.deletes).toEqual([]);expect(state.trash).toEqual([]);expect(state.docs).toHaveLength(2);expect(state.pageErrors).toEqual([]);
   });
-}
-
-for(const width of [390,1280]){
-  test(`delete lifecycle meeting a11y deactivate reactivate without close epoch revokes import ${width}`,async({page})=>{
-    const state=await deleteConsumerFixture(page,'meetings',width,{holdImport:true}),seen=await consumerDialogs(page);
-    await startConsumerDelete(page,'meetings');await page.waitForFunction(()=>window.__helperImportStarted);
-    await page.evaluate(()=>{const m=document.querySelector('#meetingRoundDetailModal');window.KPTUA11y.dialog.deactivate(m,{restoreFocus:false});window.KPTUA11y.dialog.activate(m)});
-    await releaseImport(page);expect(state.calls).toEqual([]);expect(seen).toEqual([]);
+  test(`delete is not sent when the session changes while the trash is being checked ${view} ${width}`,async({page})=>{
+    const state=await deleteConsumerFixture(page,view,width);state.checkGate=gate();const before=state.checks;
+    await startConsumerDelete(page,view);await expect.poll(()=>state.checks).toBeGreaterThan(before);
+    await changeSession(page,'owner');state.checkGate.release();state.checkGate=null;
+    await page.waitForTimeout(800);
+    expect(state.deletes).toEqual([]);expect(state.trash).toEqual([]);expect(state.docs).toHaveLength(2);expect(state.pageErrors).toEqual([]);
   });
-  // LIB-바로지우기: 자료실은 화면이 들고 있는 자료만 지운다(서버에서 다시 찾아 지우는 길이 없어짐). 들고 있지 않은 자료·다른 업무공간 자료는 요청하지 않는다.
-  test(`delete lifecycle library held lookup route return remains cancelled ${width}`,async({page})=>{
-    const state=await deleteConsumerFixture(page,'library',width),seen=await consumerDialogs(page);state.lookupGate=gate();
-    await page.evaluate(()=>window.__clearDeleteCache());await page.evaluate(()=>window.__fixtureDelete('doc-0'));
-    await actualAwayBack(page,'library');state.lookupGate.release();await settleConsumer(page);
-    expect(state.lookupStarted).toBeFalsy();expect(state.calls).toEqual([]);expect(seen).toEqual([]);
-  });
-  test(`delete lifecycle library held lookup rejects returned registration workspace ${width}`,async({page})=>{
-    const state=await deleteConsumerFixture(page,'library',width),seen=await consumerDialogs(page);
-    await page.evaluate(()=>{window.__fixtureLibraryRows().find(row=>row.id==='doc-0').workspace_id='other-workspace'});await startConsumerDelete(page,'library');await settleConsumer(page);
-    expect(state.calls).toEqual([]);expect(seen.some(d=>d.type==='confirm')).toBe(false);
-  });
-  test(`delete lifecycle library guarded OAuth await cannot navigate after away return ${width}`,async({page})=>{
-    const state=await deleteConsumerFixture(page,'library',width),seen=await consumerDialogs(page,{reconnect:true});
-    state.status=400;state.result={error:'invalid_grant'};state.driveGate=gate();
-    await startConsumerDelete(page,'library');await expect.poll(()=>state.driveCalls).toBe(1);
-    // LIB-바로지우기: 결과 안내는 알림창 대신 작은 알림(줄 되살림), 그다음 Drive 다시 연결을 한 번 묻는다.
-    expect(seen.map(d=>d.type)).toEqual(['confirm']);await expect(page.locator('#kptuNotice.error .kptu-notice-text')).toHaveText('삭제하지 못해 목록에 되살렸어요.');
-    await actualAwayBack(page,'library');state.driveGate.release();await settleOrOAuth(page);
-    await state.cdp.send('Page.getFrameTree');expect(state.oauthNavigations).toBe(0);
-    expect(state.oauthRequests).toBe(0);expect(page.url()).toContain('runtime-client-fixture.html');
-    expect(seen[0].message).toContain('재연결 후 자료 목록과 원본 상태를 먼저 확인해 주세요.');
-    expect(state.calls).toEqual([{action:'delete',document_id:'doc-0'}]);expect(state.driveCalls).toBe(1);expect(state.refreshes).toBe(0);
-    expect(seen).toHaveLength(1);expect(await page.evaluate(()=>window.__deleteEvents)).toBe(0);
-  });
-}
-
-for(const width of [390,1280])for(const view of ['library','meetings']){
-  for(const unavailable of ['api','epoch method','negative epoch','fractional epoch','context owner','context workspace'])test(`delete lifecycle unavailable shared runtime ${unavailable} cannot take fallback ${view} ${width}`,async({page})=>{
-    const state=await deleteConsumerFixture(page,view,width),seen=await consumerDialogs(page);
-    await page.evaluate(unavailable=>{const rt=window.KPTURuntime;
-      if(unavailable==='api')rt.api=null;
-      else if(unavailable==='epoch method')rt.session.epoch=null;
-      else if(unavailable==='negative epoch')rt.session.epoch=()=>-1;
-      else if(unavailable==='fractional epoch')rt.session.epoch=()=>0.5;
-      else{const ctx=rt.context.read();if(unavailable==='context owner')ctx.user={id:'other-owner'};else ctx.workspace={id:''}}
-    },unavailable);await startConsumerDelete(page,view);await settleConsumer(page);
-    expect(state.calls).toEqual([]);expect(seen.some(d=>d.type==='confirm')).toBe(false);
-    if(view==='library'){expect(seen).toEqual([]);await expect(libraryNotice(page)).toHaveText(LIB_SESSION_NOTICE)}
-    else{expect(seen).toEqual([]);expect(await noticeText(page)).toBe('로그인 세션을 확인하지 못했어요.')}
-  });
-  test(`delete lifecycle stale failed import suppresses import error ${view} ${width}`,async({page})=>{
-    const state=await deleteConsumerFixture(page,view,width),seen=await consumerDialogs(page);
-    await page.route('**/app/document-delete.js*',route=>route.fulfill({contentType:'text/javascript',body:'window.__helperImportStarted=true;await new Promise(resolve=>window.__releaseHelperImport=resolve);throw new Error("controlled import failure");'}));
-    await startConsumerDelete(page,view);await page.waitForFunction(()=>window.__helperImportStarted);
-    await actualAwayBack(page,view);await releaseImport(page);
-    expect(state.calls).toEqual([]);expect(seen).toEqual([]);expect(state.pageErrors).toEqual([]);
-  });
-  test(`delete lifecycle rerender duplicate sends one request ${view} ${width}`,async({page})=>{
-    const state=await deleteConsumerFixture(page,view,width),seen=await consumerDialogs(page);state.deleteGate=gate();
-    await startConsumerDelete(page,view);await expect.poll(()=>state.calls.length).toBe(1);
-    if(view==='library'){
-      // LIB-바로지우기: 보내는 중에 다시 그려도 지운 줄은 돌아오지 않고, 같은 자료를 다시 지워도(같은 입구) 두 번째 요청은 없다.
-      await page.evaluate(()=>window.KPTULibrary.render());await expect(page.locator('[data-lu-document="doc-0"]')).toHaveCount(0);
-      await page.evaluate(()=>window.__fixtureDelete('doc-0'));
-      state.deleteGate.release();await settleConsumer(page);
-      expect(state.calls).toEqual([{action:'delete',document_id:'doc-0'}]);expect(seen).toEqual([]);
-      return;
-    }
-    await page.evaluate(()=>window.dispatchEvent(new CustomEvent('kptu:documents-changed')));await expect(page.locator('[data-mrd-delete-document="doc-0"]')).toBeEnabled();
+  test(`delete pressed twice sends one request; undo brings the document back ${view} ${width}`,async({page})=>{
+    const state=await deleteConsumerFixture(page,view,width);state.checkGate=gate();
     await startConsumerDelete(page,view);
-    // S67-43: 두 번째 누름이 잠금(document-delete.js pendingDeletes)에 닿아 끝난 뒤에 첫 요청을 풀어 준다. 예전에는 누른 직후 바로 풀어,
-    // 두 번째 누름의 처리(모듈 불러오기 한 번)가 첫 요청 끝보다 늦으면 잠금이 이미 풀려 두 번 보내는 시험 순서 경합이 있었다.
-    // 두 번째가 잠금에 막히지 않으면 확인창·보내기(문 닫힘)에서 멈춰 끝나지 않으므로 여기서 실패한다.
-    await settleConsumer(page);expect(state.calls).toHaveLength(1);
-    state.deleteGate.release();await expect.poll(()=>consumerNotices.get(page)).toContain(DELETE_LEGACY);await settleConsumer(page);
-    expect(state.calls).toEqual([{action:'delete',document_id:'doc-0'}]);expect(seen.map(d=>d.type)).toEqual(['confirm']);
-  });
-  test(`delete lifecycle sent revoked error after session return never starts OAuth ${view} ${width}`,async({page})=>{
-    const state=await deleteConsumerFixture(page,view,width),seen=await consumerDialogs(page,{reconnect:true});state.deleteGate=gate();state.status=400;state.result={error:'invalid_grant'};
-    await startConsumerDelete(page,view);await expect.poll(()=>state.calls.length).toBe(1);
-    await observedSession(page,'null');state.deleteGate.release();await settleConsumer(page);
-    expect(state.calls).toHaveLength(1);expect(state.driveCalls).toBe(0);expect(state.oauthRequests).toBe(0);expect(seen.map(d=>d.type)).toEqual(view==='library'?[]:['confirm']);
+    if(view==='library')await page.evaluate(()=>window.KPTULibrary.render());
+    else await page.evaluate(()=>document.querySelector('[data-mrd-delete-document="doc-0"]').click());
+    state.checkGate.release();state.checkGate=null;
+    await expect(consumerRows(page,view)).toHaveCount(1);
+    await expect(page.locator('[data-undo-notice] [data-undo-text]')).toHaveText('자료를 휴지통으로 옮겼어요.');
+    await expect.poll(()=>state.trash.map(d=>d.id)).toEqual(['doc-0']);
+    expect(state.deletes).toEqual([{action:'delete-many',document_ids:['doc-0']}]);
+    await page.locator('[data-undo-notice] [data-undo-action]').click();
+    await expect(consumerRows(page,view)).toHaveCount(2);
+    expect(state.trash).toEqual([]);expect(state.refreshes).toBe(0);expect(state.pageErrors).toEqual([]);
   });
 }
 for(const width of [390,1280]){
-  test(`delete lifecycle library stale lookup failure cannot alert ${width}`,async({page})=>{
-    const state=await deleteConsumerFixture(page,'library',width),seen=await consumerDialogs(page);state.lookupGate=gate();state.lookupStatus=400;
-    await page.evaluate(()=>window.__clearDeleteCache());await page.evaluate(()=>window.__fixtureDelete('doc-0'));
-    await actualAwayBack(page,'library');state.lookupGate.release();await settleConsumer(page);
-    expect(state.lookupStarted).toBeFalsy();expect(state.calls).toEqual([]);expect(seen).toEqual([]);expect(state.pageErrors).toEqual([]);
-  });
-  test(`delete lifecycle library stale reconnect failure cannot alert ${width}`,async({page})=>{
-    const state=await deleteConsumerFixture(page,'library',width),seen=await consumerDialogs(page,{reconnect:true});state.status=400;state.result={error:'invalid_grant'};state.driveGate=gate();state.driveStatus=400;
-    await startConsumerDelete(page,'library');await expect.poll(()=>state.driveCalls).toBe(1);
-    const epoch=await page.evaluate(()=>window.KPTURuntime.session.epoch());
-    expect(await page.evaluate(()=>window.__driveOptions[0])).toMatchObject({expectedSessionEpoch:epoch});
-    await observedSession(page,'empty token');state.driveGate.release();await settleOrOAuth(page);
-    expect(state.oauthNavigations).toBe(0);expect(state.oauthRequests).toBe(0);expect(seen.map(d=>d.type)).toEqual(['confirm']);
-    expect(state.calls).toHaveLength(1);expect(state.driveCalls).toBe(1);expect(state.refreshes).toBe(0);
-  });
-  test(`delete lifecycle current library reconnect navigates with captured epoch ${width}`,async({page})=>{
-    const state=await deleteConsumerFixture(page,'library',width),seen=await consumerDialogs(page,{reconnect:true});state.status=400;state.result={error:'invalid_grant'};state.driveGate=gate();
-    const epoch=await page.evaluate(()=>window.KPTURuntime.session.epoch());
-    await startConsumerDelete(page,'library');await expect.poll(()=>state.driveCalls).toBe(1);
-    expect(await page.evaluate(()=>window.__driveOptions[0])).toMatchObject({expectedSessionEpoch:epoch});
-    state.driveGate.release();await page.waitForURL('**/library-open-fixture.html?delete-oauth=1');
-    expect(state.oauthNavigations).toBe(1);expect(state.oauthRequests).toBe(1);expect(state.driveCalls).toBe(1);expect(state.calls).toHaveLength(1);
-    expect(seen.map(d=>d.type)).toEqual(['confirm']);expect(seen[0].message).toContain('재연결 후 자료 목록과 원본 상태를 먼저 확인해 주세요.');
-  });
   test(`library upload one argument reconnect keeps its existing navigation contract ${width}`,async({page})=>{
     const state=await deleteConsumerFixture(page,'library',width),seen=await consumerDialogs(page,{reconnect:true});
     await page.locator('#newDocumentBtn').click();
@@ -579,35 +401,7 @@ for(const width of [390,1280]){
     state.driveGate=gate();await page.locator('#saveDocumentBtn').click();await expect.poll(()=>state.driveCalls).toBe(1);
     expect(await page.evaluate(()=>window.__driveOptions[0])).toMatchObject({expectedSessionEpoch:null,refreshSession:true});
     state.driveGate.release();await page.waitForURL('**/library-open-fixture.html?delete-oauth=1');
-    expect(state.uploadCalls).toBe(1);expect(state.calls).toEqual([]);expect(state.oauthNavigations).toBe(1);expect(state.oauthRequests).toBe(1);
+    expect(state.uploadCalls).toBe(1);expect(state.deletes).toEqual([]);expect(state.oauthNavigations).toBe(1);expect(state.oauthRequests).toBe(1);
     expect(seen).toEqual([{type:'confirm',message:'Google Drive 연결이 만료됐습니다. 지금 관리자 계정을 다시 연결할까요?\n재연결 후 같은 작업을 다시 실행하면 됩니다.'}]);
   });
-  test(`delete lifecycle library held lookup session snapshot remains revoked ${width}`,async({page})=>{
-    const state=await deleteConsumerFixture(page,'library',width),seen=await consumerDialogs(page);state.lookupGate=gate();
-    await page.evaluate(()=>window.__clearDeleteCache());await page.evaluate(()=>window.__fixtureDelete('doc-0'));
-    await observedSession(page,'snapshot null');state.lookupGate.release();await settleConsumer(page);expect(state.lookupStarted).toBeFalsy();expect(state.calls).toEqual([]);expect(seen).toEqual([]);
-  });
-  test(`delete lifecycle meeting close reopen same ID invalidates held import ${width}`,async({page})=>{
-    const state=await deleteConsumerFixture(page,'meetings',width,{holdImport:true}),seen=await consumerDialogs(page);
-    await startConsumerDelete(page,'meetings');await page.waitForFunction(()=>window.__helperImportStarted);
-    await closeMeetingResult(page);await openMeetingResult(page,'meeting-1');await expect(page.locator('#mrdMaterials .mrd-file-row')).toHaveCount(2);
-    await releaseImport(page);expect(state.calls).toEqual([]);expect(seen).toEqual([]);
-  });
-  test(`delete lifecycle library OAuth session snapshot restoration cannot navigate ${width}`,async({page})=>{
-    const state=await deleteConsumerFixture(page,'library',width),seen=await consumerDialogs(page,{reconnect:true});state.status=400;state.result={error:'invalid_grant'};state.driveGate=gate();
-    await startConsumerDelete(page,'library');await expect.poll(()=>state.driveCalls).toBe(1);
-    await observedSession(page,'snapshot owner');state.driveGate.release();await settleOrOAuth(page);
-    await state.cdp.send('Page.getFrameTree');expect(state.oauthNavigations).toBe(0);expect(state.oauthRequests).toBe(0);expect(state.calls).toHaveLength(1);expect(state.driveCalls).toBe(1);expect(seen).toHaveLength(1);
-  });
 }
-
-for(const width of [390,1280])for(const view of ['library','meetings'])test(`delete lifecycle initial registration ID stays immutable during held import ${view} ${width}`,async({page})=>{
-  const state=await deleteConsumerFixture(page,view,width,{holdImport:true}),seen=await consumerDialogs(page);
-  await startConsumerDelete(page,view);await page.waitForFunction(()=>window.__helperImportStarted);
-  // LIB-바로지우기: 자료실은 지울 줄을 붙잡을 때 사본으로 고정하고 목록에서 뺀다 — 남은 목록 값을 바꿔도 보낼 ID는 그대로.
-  await page.evaluate(view=>{const rows=view==='library'?window.__fixtureLibraryRows():window.__fixtureMaterialRows;Object.assign(rows.find(row=>row.id===(view==='library'?'doc-1':'doc-0')),{id:view==='library'?'doc-0':'doc-1',title:'Changed after capture'})},view);
-  await releaseImport(page);
-  expect(state.calls).toEqual([{action:'delete',document_id:'doc-0'}]);
-  if(view==='library')expect(seen).toEqual([]);else{expect(seen.map(d=>d.type)).toEqual(['confirm']);expect(seen[0].message).toContain('file-0.pdf');await expect.poll(()=>consumerNotices.get(page)).toContain(DELETE_LEGACY)}
-  expect(await page.evaluate(()=>window.__deleteEvents)).toBe(1);
-});
