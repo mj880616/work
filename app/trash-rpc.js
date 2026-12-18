@@ -2,11 +2,11 @@
 // trash-actions.js(deleteToTrash)와 basket-record-delete.js(노트·업데이트 [지우기])가 함께 쓴다. 브라우저 저장소는 쓰지 않는다.
 import {DOCUMENT_TRASH_KIND, TRASH_TEXT, classifyTrashError, classifyTrashList, normalizeTrashRows, trashErrorText} from './project-trash-model.mjs';
 
-const rpc = (rt, fn, body) => rt.api(`/rest/v1/rpc/${fn}`, {method: 'POST', body, singleFlight: false});
+const rpc = (rt, fn, body, options = {}) => rt.api(`/rest/v1/rpc/${fn}`, {method: 'POST', body, singleFlight: false, ...options});
 
 export async function readTrashKind(kind, rt = window.KPTURuntime) {
   try {
-    const data = await rpc(rt, 'app_trash_list', {p_kind: kind});
+    const data = await rpc(rt, 'app_trash_list', {p_kind: kind}, {readOnly: true}); // 읽기만 — '저장됨'(kptu:api-saved)으로 알리지 않는다
     return {state: classifyTrashList(data), rows: normalizeTrashRows(data, kind)};
   } catch (error) {
     return {state: classifyTrashError(error, kind), rows: []};
