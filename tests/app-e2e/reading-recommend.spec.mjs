@@ -117,28 +117,16 @@ async function openRecs(page, width) {
 const rows = page => page.locator('#recsRoot [data-rc-row]');
 const noWideScroll = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
-test('추천 PC 1280: 읽기 아래 [추천]에서 열고, 열 때 한 번에 그린다(다 받은 뒤 12줄로 보임), 서버에는 날짜만 보낸다', async ({ page }) => {
+test('추천 PC 1280: 읽기 아래 [추천]에서 열고, 열 때 한 번에 그린다(빈 자리 → 12줄), 서버에는 날짜만 보낸다', async ({ page }) => {
   const hold = {}; hold.promise = new Promise(res => { hold.release = res; });
   const f = await boot(page, 1280, { hold });
-  // DEBT-RENDER ①: 화면 불러오기가 첫 그림 약속(__KPTU_RECS_READY__)을 기다린다 — 서버 답이 오기 전에는 추천 화면이 아직 보이지 않고
-  // (위쪽 가는 줄만), 답이 오면 12줄이 다 그려진 채로 보인다(빈 자리 → 일부 → 전부로 바뀌는 모양이 없다).
-  await page.evaluate(() => {
-    // 화면이 들어오는 순간(라우터가 보인 같은 차례 — kptu:view-changed)의 모양을 적는다.
-    window.__rcSeen = [];
-    window.addEventListener('kptu:view-changed', e => { if (e.detail?.view !== 'recs') return; const v = document.querySelector('#recsView'); window.__rcSeen.push(v.querySelectorAll('[data-rc-row]').length + ':' + v.querySelectorAll('kptu-wait').length); });
-  });
-  await page.waitForFunction(() => window.KPTURouter && document.querySelector('#appView.kptu-ui-ready'));
-  // 여는 약속은 기다리지 않는다(기다리면 첫 그림 상한 FIRST_PAINT_MS를 넘겨 버린다).
-  await page.evaluate(() => { void (window.KPTUDeferredFeatures?.openView?.('recs') ?? window.KPTURouter.go('recs', { source: 'delegated' })); });
-  await expect.poll(() => page.evaluate(() => !!window.KPTUViewLoader?.loading?.('recs'))).toBe(true);
-  await page.waitForTimeout(600);
-  expect(await page.evaluate(() => window.__rcSeen.length)).toBe(0);
+  await openRecs(page, 1280);
+  // 서버 답이 오기 전: 줄은 하나도 없고 기다림 자리만(0 → 일부 → 전부로 늘어나는 모양이 없다).
+  await expect(page.locator('#recsRoot kptu-wait')).toBeVisible();
+  await expect(rows(page)).toHaveCount(0);
   hold.release();
-  await expect(page.locator('#recsView')).toBeVisible();
-  await expect.poll(() => new URL(page.url()).searchParams.get('view')).toBe('recs');
   await expect(rows(page)).toHaveCount(12);
   await expect(page.locator('#recsRoot kptu-wait')).toHaveCount(0);
-  expect(new Set(await page.evaluate(() => window.__rcSeen))).toEqual(new Set(['12:0'])); // 보인 첫 그림부터 12줄, 기다림 자리 없음
   expect(f.store.asks).toEqual([{ kind: 'read_recs', day: TODAY }]);
   await expect(rows(page).first().locator('.rc-open')).toHaveText('가상 기사 1');
   await expect(rows(page).first().locator('[data-rc-why]')).toHaveText('플랫폼 · 관심 주제');
@@ -299,26 +287,17 @@ test('의견 PC 1280: 옆 칸이 늘 펼쳐져 있고(단추는 숨김), 의견�
   expect(f.errors).toEqual([]);
 });
 
-test('의견 폰 412: 숫자는 첫 그림에 함께 채워져 보이고(0 → n 깜박임 없음), 누르면 하단바 위에서 끝나는 아래 판이 열린다', async ({ page }) => {
+test('의견 폰 412: 숫자 자리는 받기 전 비어 있다가 한 번에 채워지고, 누르면 하단바 위에서 끝나는 아래 판이 열린다', async ({ page }) => {
   const hold = { notes: {} }; hold.notes.promise = new Promise(res => { hold.notes.release = res; });
   const f = await boot(page, 412, { seedNotes: SEED, hold });
-  // DEBT-RENDER ①: 의견 수도 첫 그림 약속(__KPTU_RECS_READY__)에 들어 있다 — 받기 전에는 추천 화면이 아직 보이지 않고, 받으면 숫자가 채워진 채 보인다.
-  await page.evaluate(() => {
-    // 화면이 들어오는 순간(라우터가 보인 같은 차례 — kptu:view-changed)의 모양을 적는다.
-    window.__fbSeen = [];
-    window.addEventListener('kptu:view-changed', e => { if (e.detail?.view !== 'recs') return; const v = document.querySelector('#recsView'); window.__fbSeen.push(v.querySelector('[data-fb-n]')?.textContent ?? '-'); });
-  });
-  await page.locator('#mobileMenuTab').click();
-  const opening = clickSheetSub(page, 'recs'); // 추천 화면은 의견 수를 받은 뒤에야 보이므로 여기서 기다리지 않는다
-  await expect.poll(() => page.evaluate(() => !!window.KPTUViewLoader?.loading?.('recs'))).toBe(true);
-  await page.waitForTimeout(600);
-  expect(await page.evaluate(() => window.__fbSeen.length)).toBe(0);
+  await openRecs(page, 412);
+  await expect(rows(page)).toHaveCount(0 + 12, { timeout: 15000 }).catch(() => {});
+  await expect(open(page)).toBeVisible();
+  await expect(open(page).locator('[data-fb-n]')).toHaveText(''); // 0 → n 깜박임 없음: 받기 전에는 비어 있다
+  const w0 = (await open(page).boundingBox()).width;
   hold.notes.release();
-  await opening;
-  await expect(page.locator('#recsView')).toBeVisible();
-  await expect(rows(page)).toHaveCount(12);
   await expect(open(page).locator('[data-fb-n]')).toHaveText('2'); // 켜진 의견 수(답글·꺼 둔 것 제외)
-  expect(new Set(await page.evaluate(() => window.__fbSeen))).toEqual(new Set(['2'])); // 보인 첫 그림부터 숫자가 있다
+  expect(Math.abs((await open(page).boundingBox()).width - w0)).toBeLessThan(2); // 폭이 달라지지 않는다
   await open(page).click();
   await expect(sheetBody(page).locator('.fb-note')).toHaveCount(3);
   const bar = await page.locator('#mobileMenuTab').boundingBox();

@@ -74,7 +74,5 @@ async function onClick(event){
 
 install();
 document.querySelector('#feedbackView')?.addEventListener('click',event=>{void onClick(event)});
-// RULE-한번에그리기(AGENTS.md 4절, DEBT-RENDER ①): 첫 읽기는 모듈을 불러올 때 시작하고, 그린 뒤 화면이 보인다(첫 그림 약속 — view-loader.js screen()이 기다린다).
-// 방금 불러온 첫 들어오기는 같은 읽기를 다시 보내지 않는다(KPTUViewLoader.justLoaded). 다음 들어오기부터는 새로 읽는다.
-window.KPTURouter?.on?.('feedback',()=>{if(!window.KPTUViewLoader?.justLoaded?.('feedback'))void draw()});
-window.__KPTU_FEEDBACK_READY__=draw();
+window.KPTURouter?.on?.('feedback',()=>draw());
+void draw();

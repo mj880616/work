@@ -68,8 +68,6 @@ routeStyles.weekly=routeStyles.home;
 const firstModules={team:/*static-chain*/['./suborganizations.js','./org-groups-drag.js','./org-overview.js']};
 async function prepare(view){
   const key=normalize(view);
-  // 운영자 화면 막기(아래 VIEW_FEATURES): 기능 키가 없는 계정에는 그 화면의 모양·프로그램을 미리 받아 두지도 않는다.
-  if(!await featureAllowed(key))return key;
   if(!loaded.has(key))for(const path of firstModules[key]||warmModules[key]||[])hint('modulepreload',path);
   await Promise.all((routeStyles[key]||[]).map(style));
   return key
@@ -199,30 +197,38 @@ async function profile(){ await organizationOrder(); await module('./profile-set
 // SEARCH-전체검색: 상단 줄 검색칸·결과 창·검색 결과 화면(?view=search)·폰 메뉴 검색 입구. loader-v2가 첫 화면 뒤에 한 번 불러온다.
 async function search(){ await module('./global-search.js','__KPTU_GLOBAL_SEARCH_READY__'); return {ok:true} }
 // CALL-통화메뉴·TG-소식메뉴: [통화](?view=calls)·[텔레그램 소식](?view=telegram), 사이드바 맨 아래·폰 메뉴 판. loadAll에 넣지 않고 열 때만 불러온다.
-// DEBT-RENDER ①: 첫 목록을 받아 그린 뒤 보인다(첫 그림 약속 __KPTU_CALLS_READY__·__KPTU_TELEGRAM_READY__).
-async function calls(){ await organizationOrder(); await screen('./call-feed.js','__KPTU_CALLS_READY__'); return {ok:true} }
-async function telegram(){ await organizationOrder(); await screen('./telegram-feed.js','__KPTU_TELEGRAM_READY__'); return {ok:true} }
+async function calls(){ await organizationOrder(); await module('./call-feed.js'); return {ok:true} }
+async function telegram(){ await organizationOrder(); await module('./telegram-feed.js'); return {ok:true} }
 // PHOTO-사진메뉴: [사진](?view=photos, 폰 메뉴 판·사이드바). loadAll에 넣지 않고 열 때만 불러온다(모듈이 #photosView를 만든다).
 async function photos(){ await module('./photos.js'); return {ok:true} }
 // 주소 개편 ② E1: [아스날](?view=arsenal, 메뉴 창 맨 아래·사이드바 맨 아래). loadAll에 넣지 않고 열 때만 불러온다(모듈이 #arsenalView를 만들고 경기 자료도 그때 불러온다).
 async function arsenal(){ await module('./arsenal.js'); return {ok:true} }
 // READ-추천 ③: [추천](?view=recs, 메뉴 읽기 아래 하위 줄). loadAll에 넣지 않고 열 때만 불러온다(모듈이 #recsView를 만든다).
-async function recs(){ await screen('./recs.js','__KPTU_RECS_READY__'); return {ok:true} }
+async function recs(){ await module('./recs.js'); return {ok:true} }
 // OUTSIDE-바깥성명 ④: [바깥 성명](?view=outside, 위 메뉴 사진 다음). loadAll에 넣지 않고 열 때만 불러온다(모듈이 #outsideView를 만든다).
 // OUTSIDE-글상세·관심환류 ③: Now 껍데기(outside-statements.js)가 #outsideView와 [뉴스] 탭 자리를 만든 뒤 뉴스 클리핑(news-clipping.js)이 그 자리에 들어간다.
-// News는 운영자 기능 키 'outside'가 있는 작업공간만 연다 — 판정은 아래 VIEW_FEATURES 표 한 곳(load()가 화면을 받기 전에 본다).
-async function outside(){ await module('./outside-statements.js'); await module('./news-clipping.js'); return {ok:true} }
+// NEWS-운영자만(S63-03, 명진 11/16): News는 서버 운영자 기능 키 'outside'가 있는 작업공간만. 키가 없다는 답이면 화면 모듈을 불러오지 않고
+// 홈으로 보낸다(주소 ?view=news·옛 ?view=outside·now를 직접 열어도). 답을 못 읽었으면(null) 막지 않는다 — 운영자 화면이 잠깐 못 읽었다고 닫히지 않게
+// (메뉴 myFeaturesOrNull 규칙과 같음). 화면 판정은 보안이 아니다: 수집·AI는 Edge가 같은 키로 막는다.
+async function outsideAllowed(){
+  try{const {myFeaturesOrNull}=await import('./my-features.js');const got=await myFeaturesOrNull();return !Array.isArray(got)||got.includes('outside')}
+  catch{return true}
+}
+async function outside(){
+  if(!await outsideAllowed()){window.KPTURouter?.go?.('home',{replaceUrl:true});return {ok:false,denied:true}}
+  await module('./outside-statements.js'); await module('./news-clipping.js'); return {ok:true}
+}
 // FILES-클라우드탐색기 ④: [파일](?view=files, 위 메뉴 자료실 바로 아래). loadAll에 넣지 않고 열 때만 불러온다(모듈이 #filesView를 만든다).
 async function files(){ await screen('./files.js','__KPTU_FILES_READY__'); return {ok:true} }
 // UI-업데이트기록입구: [업데이트 기록](?view=updates, 계정 메뉴 [내 프로필] 아래). loadAll에 넣지 않고 열 때만 불러온다(모듈이 #updatesView를 만든다).
 // UPDATE-기록숨김: 지금은 아래 VIEW_ALIAS·라우터가 updates를 홈으로 돌려 이 불러오기가 불리지 않는다(다시 켤 때를 위해 둔다).
 async function updates(){ await module('./release-notes-ui.js'); return {ok:true} }
 // UPDATE-운영자전용기록업데이트소식 PR3: [업데이트 소식](?view=whatsnew, 계정 메뉴 — 모든 이용자). 열 때만 불러온다(모듈이 #whatsnewView를 만든다).
-async function whatsnew(){ await screen('./update-news-ui.js','__KPTU_WHATSNEW_READY__'); return {ok:true} }
+async function whatsnew(){ await module('./update-news-ui.js'); return {ok:true} }
 // FEEDBACK-의견보내기 PR5: 운영자 '받은 의견'(?view=feedback, 운영자 계정 메뉴). 열 때만 불러온다(모듈이 #feedbackView를 만든다, 읽기는 서버가 운영자만).
-async function feedback(){ await screen('./feedback-inbox.js','__KPTU_FEEDBACK_READY__'); return {ok:true} }
+async function feedback(){ await module('./feedback-inbox.js'); return {ok:true} }
 // OPS-새가입알림 ③·OPS-가입자현황: 운영자 '가입자 현황'(?view=signups, 운영자 계정 메뉴·새 가입 알림). 열 때만 불러온다(모듈이 #signupsView를 만든다, 읽기는 서버가 운영자만).
-async function signups(){ await screen('./signups-view.js','__KPTU_SIGNUPS_READY__'); return {ok:true} }
+async function signups(){ await module('./signups-view.js'); return {ok:true} }
 // BLOG ③: 운영자 [블로그](?view=blog, 운영자 기능 키 blog인 계정의 메뉴). 열 때만 불러온다(모듈이 #blogView를 만든다, 쓰기는 서버가 blog 허용 계정만).
 async function blog(){ await module('./blog-view.js'); return {ok:true} }
 // SUMMARY-자료요약노트 ③: 옛 [브리핑 룸] 화면(?view=brief)은 없앴다. V93-FT1(2026-12-09 사용자 결정): 그 옛 주소는 [파일] 화면을 연다(라우터 ALIAS, 이 파일 VIEW_ALIAS와 같은 값).
@@ -237,18 +243,6 @@ const loaders={home,weekly,basket,calendar,tasks,diary,projects,library,meetings
 // NOTE-게시 ③: 옛 [공유 페이지] 화면(?view=pages)은 없앴다 — 노트(정리함 노트 쪽, 라우터 ALIAS_SUB)를 연다.
 // UPDATE-기록숨김(2026-11-28 사용자 결정): 업데이트 기록 화면은 입구를 뺐다 — ?view=updates는 홈(라우터 VIEW_ALIAS와 같은 값, 처음 여는 주소도 화면 모듈을 받지 않음).
 const VIEW_ALIAS={updates:'home',help:'home','hwp-lab':'hwp',reports:'meetings',media:'library',news:'outside',now:'outside',journal:'home',pages:'basket',brief:'files'};
-// 운영자 화면 막기(NEWS-운영자만 S63-03을 넓힘, DEBT-RENDER ① — docs/qa/render-debt-20261217.md 5절): 운영자 전용 화면은 서버 허용 표
-// (app_operator_features → app_my_features)의 기능 키가 있는 작업공간만 연다. 키가 없다는 답이면 화면 모양·프로그램을 받기 전에 멈추고 홈으로 보낸다
-// (메뉴·주소 ?view=…·뒤로가기 모두 load()를 지난다). 답을 못 읽었으면(null) 막지 않는다 — 운영자 화면이 잠깐 못 읽었다고 닫히지 않게
-// (메뉴 myFeaturesOrNull 규칙과 같음). 화면 판정은 편의일 뿐 보안이 아니다: 자료 읽기·쓰기는 서버(RLS·함수·Edge)가 같은 키로 막는다(그대로).
-// 운영자 전용 화면을 새로 만들면 여기에 한 줄 더한다(tests/screen-open-once.test.mjs가 표를 지킨다).
-const VIEW_FEATURES={outside:'outside',calls:'calls',telegram:'telegram',feedback:'dev_inbox',signups:'dev_inbox'};
-async function featureAllowed(key){
-  const need=VIEW_FEATURES[key];
-  if(!need)return true;
-  try{const {myFeaturesOrNull}=await import('./my-features.js');const got=await myFeaturesOrNull();return !Array.isArray(got)||got.includes(need)}
-  catch{return true}
-}
 function normalize(view){
   view=VIEW_ALIAS[view]||view;
   return loaders[view]?view:'home'
@@ -260,12 +254,8 @@ function load(view){
   if(window.KPTUFeatureLock?.locked?.(key))return Promise.resolve({ok:false,locked:true,view:key});
   if(loaded.has(key))return Promise.resolve({ok:true,view:key,cached:true});
   if(flights.has(key))return flights.get(key);
-  const flight=featureAllowed(key).then(allowed=>{
-    if(allowed)return prepare(key).then(()=>loaders[key]());
-    window.KPTURouter?.go?.('home',{replaceUrl:true});
-    return {ok:false,denied:true};
-  }).then(result=>{
-    // 막힌 화면(ok:false, 예: 기능 키 없는 운영자 화면)은 불러온 것으로 치지 않는다 — 다음에 다시 판정.
+  const flight=Promise.resolve().then(()=>prepare(key)).then(()=>loaders[key]()).then(result=>{
+    // 막힌 화면(ok:false, 예: 기능 키 없는 News)은 불러온 것으로 치지 않는다 — 다음에 다시 판정.
     if(result&&result.ok===false)return {...result,view:key};
     loaded.add(key);
     // SPEED117(요청 4488): 방금 불러옴 — 이 불러오기 바로 뒤에 이어지는 화면 들어오기(같은 차례의 라우터 go, 약속 줄 안)만 '첫 들어오기'로 본다.
@@ -331,7 +321,7 @@ const idle=fn=>window.requestIdleCallback?window.requestIdleCallback(fn,{timeout
 function warm(){
   if(navigator.connection?.saveData)return false;
   const have=new Set([...document.querySelectorAll('link[rel="stylesheet"]')].map(link=>link.href));
-  const queue=[];
+  const queue=Object.entries(warmModules);
   const next=()=>{
     while(queue.length){
       // S52-08 ①: 화면을 부르는 중이면(누른 화면의 받기·실행) 다음 화면 미리 받기를 걸지 않고, 다 부른 뒤 쉬는 틈에 잇는다.
@@ -345,9 +335,7 @@ function warm(){
       return;
     }
   };
-  // 운영자 화면 막기(VIEW_FEATURES): 기능 키가 없는 계정은 운영자 화면을 미리 받지 않는다 — 기능 답을 본 뒤 받을 목록을 정한다(순서는 위 목록 그대로).
-  const views=Object.keys(warmModules);
-  void Promise.all(views.map(featureAllowed)).then(allowed=>{queue.push(...views.filter((_,i)=>allowed[i]).map(view=>[view,warmModules[view]]));next()});
+  next();
   return true
 }
 // PERF-첫로딩 P5-c: 화면 안에서 뒤늦게 부르는 묶음(예: 홈의 [주간 정리] 묶음)도 같은 받기 도구로 사슬을 한꺼번에 받아만 둔다.

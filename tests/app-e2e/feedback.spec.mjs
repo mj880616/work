@@ -79,12 +79,9 @@ for(const width of [412,880,1280])test(`이용자: 설정 [의견 보내기] →
   expect(calls.some(c=>/list|open_count|photo$|done/.test(c.path))).toBe(false);
 });
 
-// DEBT-RENDER ①(운영자 화면 막기): 주소로 열어도 화면을 받기 전에 홈으로 간다(view-loader.js VIEW_FEATURES). 서버 거절(42501)은 그대로.
-test('이용자: 받은 의견 주소로 열어도 홈으로',async({page})=>{
-  const calls=await boot(page,{view:'feedback'});
-  await expect.poll(()=>page.evaluate(()=>window.KPTURouter?.current)).toBe('home');
-  await expect(page.locator('#feedbackView')).toHaveCount(0);
-  expect(calls.some(c=>/list|photo$|done/.test(c.path))).toBe(false);
+test('이용자: 받은 의견 주소로 열어도 운영자만 한 줄',async({page})=>{
+  await boot(page,{view:'feedback'});
+  await expect(page.locator('#feedbackView [data-wait-empty]')).toHaveText('운영자만 볼 수 있어요',{timeout:15000});
 });
 
 test('이용자: 하루 상한이면 한 줄 안내, 창은 열린 채',async({page})=>{

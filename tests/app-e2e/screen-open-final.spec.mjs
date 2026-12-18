@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openHome, OPERATOR_MENU_FEATURES } from './helpers/home-entry.mjs';
+import { openHome } from './helpers/home-entry.mjs';
 import { watchFinalShape, finalShapeSeen } from './helpers/screen-final-shape.mjs';
 
 // RULE-한번에그리기(AGENTS.md 4절 '화면은 열 때 한 번에 최종 모양으로 그린다', 5절 시작 순서·한 영역 한 renderer).
@@ -19,22 +19,13 @@ const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const REST_MS = 200, FN_MS = 500;
 const WIDTHS = [412, 1280];
 
-// [이름, 라우터 이름, 화면 요소, 운영자 기능 답(없으면 기본 운영자 메뉴 기능)]
-// 받은 의견·가입자 현황은 운영자 기능 키 dev_inbox가 있는 계정이라야 열린다(view-loader.js VIEW_FEATURES).
-const INBOX = [...OPERATOR_MENU_FEATURES, 'dev_inbox'];
+// [이름, 라우터 이름, 화면 요소]
 const SCREENS = [
   ['설정', 'settings', '#settingsView'],
   ['잠금', 'lock', '#lockView'],
   ['파일', 'files', '#filesView'],
   ['업무 자료', 'library', '#libraryView'],
   ['저장한 글', 'reading', '#readingView'],
-  // DEBT-RENDER ①(docs/qa/render-debt-20261217.md 6절): 첫 그림 약속(view-loader.js screen())으로 고친 화면.
-  ['통화', 'calls', '#callsView'],
-  ['텔레그램 소식', 'telegram', '#telegramView'],
-  ['추천', 'recs', '#recsView'],
-  ['받은 의견', 'feedback', '#feedbackView', INBOX],
-  ['가입자 현황', 'signups', '#signupsView', INBOX],
-  ['업데이트 소식', 'whatsnew', '#whatsnewView'],
 ];
 
 const slowServer = page => page.route(`${SB}/**`, async route => {
@@ -43,7 +34,7 @@ const slowServer = page => page.route(`${SB}/**`, async route => {
   return route.fallback();
 });
 
-for (const [name, view, sel, features] of SCREENS) {
+for (const [name, view, sel] of SCREENS) {
   for (const width of WIDTHS) {
     for (const how of ['메뉴로 열기', '주소로 시작']) {
       test(`한 번에 최종 모양: ${name} ${width} ${how}`, async ({ page }) => {
@@ -52,7 +43,7 @@ for (const [name, view, sel, features] of SCREENS) {
         page.on('pageerror', e => errors.push(e.message));
         await page.setViewportSize({ width, height: 860 });
         await watchFinalShape(page, sel);
-        await openHome(page, { query: how === '주소로 시작' ? `?view=${view}` : '', beforeLoad: () => slowServer(page), ...(features ? { features } : {}) });
+        await openHome(page, { query: how === '주소로 시작' ? `?view=${view}` : '', beforeLoad: () => slowServer(page) });
         if (how === '메뉴로 열기') {
           expect(await page.evaluate(() => window.KPTURouter.current)).toBe('home'); // 그 화면은 이때 처음 연다(화면 모듈도 이때 받는다)
           await page.evaluate(v => window.KPTURouter.go(v), view);

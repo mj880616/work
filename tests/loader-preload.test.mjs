@@ -57,8 +57,7 @@ test('첫 화면 프로그램 사슬은 화면을 처음 부를 때 받기 시�
   const firstFiles = first[1].split(',').map(x => x.trim().replace(/^'\.\/|'$/g, ''));
   assert.deepEqual(firstFiles, ['suborganizations.js', 'org-groups-drag.js', 'org-overview.js']);
   for (const root of firstFiles) for (const file of ['workplace-detail.js', 'google-tasks.js']) assert.ok(!closure(root).has(file), root + ' 사슬에 조직 상세(' + file + ')가 있음');
-  // DEBT-RENDER ①: 운영자 화면 막기 판정(featureAllowed — 운영자 화면이 아니면 바로 통과)만 앞에 둔다.
-  assert.match(views, /async function prepare\(view\)\{\n\s*const key=normalize\(view\);\n(?:\s*\/\/[^\n]*\n)*\s*if\(!await featureAllowed\(key\)\)return key;\n\s*if\(!loaded\.has\(key\)\)for\(const path of firstModules\[key\]\|\|warmModules\[key\]\|\|\[\]\)hint\('modulepreload',path\);/);
+  assert.match(views, /async function prepare\(view\)\{\n\s*const key=normalize\(view\);\n\s*if\(!loaded\.has\(key\)\)for\(const path of firstModules\[key\]\|\|warmModules\[key\]\|\|\[\]\)hint\('modulepreload',path\);/);
   for (const file of ['workplace-detail.js', 'google-tasks.js']) assert.ok(!closure('suborganizations.js').has(file), '조직 상세(' + file + ')는 목록이 보인 뒤');
   // loader-v2는 view-loader가 실행되는 즉시 첫 화면을 prepare한다(그 순간 사슬 받기 시작).
   assert.match(loader, /import\('\.\/view-loader\.js'\)\.then\(\(\)=>\{const v=window\.KPTUViewLoader;void v\.prepare\(startRoute\(v\)\.requested\)\}\)/);
@@ -102,9 +101,7 @@ test('P5-c: 홈 주간 정리 묶음은 부르기 직전에 정적 사슬을 한
 // 한꺼번에 걸면 폰에서 받기·해석이 몰려 먼저 누를 화면이 늦어진다(S48-34 측정: 달력 첫 전환 775 → 1359ms).
 test('P5-c: 쉬는 틈 미리 받기는 화면마다 차례로', () => {
   const warm = views.slice(views.indexOf('function warm(){'), views.indexOf('// PERF-첫로딩 P5-c: 화면 안에서'));
-  // DEBT-RENDER ①: 받을 목록은 warmModules 순서 그대로, 기능 키가 없는 운영자 화면만 뺀다(featureAllowed).
-  assert.match(warm, /const queue=\[\];/);
-  assert.match(warm, /const views=Object\.keys\(warmModules\);\n\s*void Promise\.all\(views\.map\(featureAllowed\)\)\.then\(allowed=>\{queue\.push\(\.\.\.views\.filter\(\(_,i\)=>allowed\[i\]\)\.map\(view=>\[view,warmModules\[view\]\]\)\);next\(\)\}\);/);
+  assert.match(warm, /const queue=Object\.entries\(warmModules\);/);
   assert.match(warm, /if\(loaded\.has\(view\)\)continue;/);
   assert.match(warm, /Promise\.all\(links\.map\(settled\)\)\.then\(\(\)=>idle\(next\)\)/);
   assert.match(views, /const settled=link=>new Promise\(resolve=>\{link\.addEventListener\('load',resolve,\{once:true\}\);link\.addEventListener\('error',resolve,\{once:true\}\)\}\);/);
