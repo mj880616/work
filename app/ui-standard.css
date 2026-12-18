@@ -378,8 +378,8 @@
   #appView #teamView.view-panel{ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
   /* S68-48·RTB2: [읽기] 칸 화면도 목록 끝 여백을 아래 전환 줄 몫만큼 — 마지막 줄이 아래 막대 [읽을 거리|저장한 글|밑줄|메모]에 가리지 않게. */
   #appView :is(#outsideView,#recsView,#arsenalView,#readingView).view-panel{ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
-  /* V93-FT1: [파일]·[업무 자료]도 목록 끝 여백을 아래 전환 줄 몫만큼 — 마지막 줄이 [파일|업무 자료]에 가리지 않게. */
-  #appView :is(#filesView,#libraryView).view-panel{ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
+  /* V93-FT1·MENU125(사진이 [파일] 하위 탭이 됨): [파일]·[업무 자료]·[사진]도 목록 끝 여백을 아래 전환 줄 몫만큼 — 마지막 줄이 [파일|업무 자료]에 가리지 않게. */
+  #appView :is(#filesView,#libraryView,#photosView).view-panel{ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
   /* 일정은 달력 칸이 화면 아래까지 차도록 높이를 재므로(calendar-month-view.js) 여백 대신 기존 끝 여백(::after)을 탭·전환 줄만큼 둔다.
      S48-6: [+]는 전환 줄 안(아래 'UI-폰달력월보기 결정 6')이라 [+] 몫은 더하지 않는다 — 달력 아래끝이 전환 줄 바로 위(8px 띄움). */
   #appView #calendarView:not(.hidden)::after{ height:calc(var(--kptu-mobile-tab-height,0px) + var(--kptu-switch-dock,0px) + 8px); }

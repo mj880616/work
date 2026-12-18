@@ -145,14 +145,14 @@ test('밑줄 출처: 종류 reading, 공용 밑줄 부품이 받는 모양', () 
 
 test('메뉴: [저장한 글](옛 이름 읽을 거리, S68-34)은 [읽기] 칸 안 하위 줄로 모든 사람(기능 키 없음), 칸 자리는 위 메뉴 맨 앞, 화면·모양·폰 공유 칸이 이어져 있다', () => {
   // NAV-파일·읽기합침(2026-11-28 사용자 결정): 메뉴 칸은 [읽기](id read), 그 안 하위 줄 [읽을 거리][저장한 글][아스날].
-  const item = ITEMS.find(i => i.id === 'read');
+  const item = ITEMS.find(i => i.id === 'note'); // MENU125: 옛 [읽기] 칸은 [노트] 안
   const sub = item.sub.find(s => s.view === 'reading');
   assert.equal(sub.label, '저장한 글');
   assert.equal(sub.feature, undefined);
-  assert.equal(DEFAULT_REST[1], 'read', 'NAV-잊지말기메뉴뺌: 그 앞 잊지 말기 칸은 없다(LIFE-L1: 앞은 [사진] 하나)');
+  assert.ok(defaultLayout().bar.includes('note') && !defaultLayout().rest.includes('read'), 'MENU125: [노트]는 하단바 칸이고 [읽기] 칸은 없다');
   const none = withFeatures(defaultLayout(), []);
-  assert.ok(none.rest.includes('read') && none.subs.read.includes('reading'), '운영자 기능이 없어도 보인다');
-  assert.equal(none.views.read, 'reading', '운영자 기능이 없으면 [읽기]는 저장한 글을 연다');
+  assert.ok(none.bar.includes('note') && none.subs.note.includes('reading'), '운영자 기능이 없어도 보인다');
+  assert.equal(none.views.note, null, '[노트]를 누르면 노트가 열린다(읽기 줄은 노트 아래 하위 줄)');
   const loader = read('app/view-loader.js');
   assert.match(loader, /async function reading\(\)\{ await screen\('\.\/reading\.js','__KPTU_READING_READY__'\); return \{ok:true\} \}/);
   assert.match(loader, /reading:\['\.\/feed\.css',[^\]]*'\.\/reading\.css'/);

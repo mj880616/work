@@ -30,7 +30,7 @@ async function swipe(page, dx) {
 test('폰 412: 하단바 9칸([생활]은 일정 뒤), 글자 안 잘림·가로 넘침 없음, 생활 칸이 눌린 칸', async ({ page }) => {
   const { errors } = await open(page, 412, 860);
   const bar = page.locator('#appView .mobile-tabs');
-  await expect(bar.locator('button span')).toHaveText(['홈', '노트', '일정', '생활', '파일', '사진', '읽기', '조직·사업', '메뉴']);
+  await expect(bar.locator('button span')).toHaveText(['홈', '노트', '일정', '생활', '파일', '조직·사업', '메뉴']);
   const m = await bar.evaluate(el => ({ clipped: [...el.querySelectorAll('button span')].filter(s => s.scrollWidth > s.clientWidth).map(s => s.textContent), over: document.documentElement.scrollWidth - innerWidth, w: [...el.querySelectorAll('button')].map(b => Math.round(b.getBoundingClientRect().width)) }));
   expect(m.clipped).toEqual([]); expect(m.over).toBeLessThanOrEqual(0);
   await expect(bar.locator('button[data-menu-id="life"]')).toHaveAttribute('aria-current', /page|true/);

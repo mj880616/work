@@ -143,7 +143,7 @@ test('메뉴·화면 연결: [파일] 칸(하위 줄 업무 자료)은 하단바
   // NAV-파일·읽기합침(2026-11-28 사용자 결정): 옛 [자료실]은 [파일] 아래 하위 줄 [업무 자료]. 새 계정 하단바의 자료실 자리가 [파일].
   const {bar} = defaultLayout();
   assert.deepEqual(bar.slice(3), ['life', 'files']); // LIFE-L1: [생활]이 일정 뒤, [사진]은 위 메뉴 첫 칸(폰·PC 순서는 그대로)
-  assert.match(read('app/index.html'), /<a class="nav-btn" data-view="library" data-menu-id="files" data-nav-group="library files" href="\.\/\?view=library">파일<\/a>\n\s*<div class="nav-sub" role="group" aria-label="파일" data-nav-sub="files"><a class="nav-sub-btn" data-nav-key="[^"]+" data-goto="library" href="\.\/\?view=library">업무 자료<\/a><a class="nav-sub-btn" data-nav-key="[^"]+" data-view="files" href="\.\/\?view=files">드라이브<\/a><\/div>/); // V93-FT1: [자료 요약] 줄 없음 · FILETAB: 하위 [업무 자료|드라이브]
+  assert.match(read('app/index.html'), /<a class="nav-btn" data-view="library" data-menu-id="files" data-nav-group="library files photos" href="\.\/\?view=library">파일<\/a>\n\s*<div class="nav-sub" role="group" aria-label="파일" data-nav-sub="files"><a class="nav-sub-btn" data-nav-key="[^"]+" data-goto="library" href="\.\/\?view=library">업무 자료<\/a><a class="nav-sub-btn" data-nav-key="[^"]+" data-view="files" href="\.\/\?view=files">드라이브<\/a><a class="nav-sub-btn" data-nav-key="[^"]+" data-view="photos" href="\.\/\?view=photos">사진<\/a><\/div>/); // MENU125: [사진]은 [파일] 하위 줄 셋째 · V93-FT1: [자료 요약] 줄 없음 · FILETAB: 하위 [업무 자료|드라이브]
   // S69-62: '옮길 곳' 창 모양은 공용 folder-dest-sheet.css(자료실·노트·사진 폴더 고르기 창과 같은 파일).
   assert.match(read('app/view-loader.js'), /files:\['\.\/od-link\.css','\.\/folder-tree\.css','\.\/source-chips\.css','\.\/folder-dest-sheet\.css','\.\/files\.css'/);
   assert.match(read('app/view-loader.js'), /async function files\(\)\{ await screen\('\.\/files\.js','__KPTU_FILES_READY__'\)/);
@@ -154,7 +154,7 @@ test('메뉴·화면 연결: [파일] 칸(하위 줄 업무 자료)은 하단바
   // 읽기: 색인 읽기 함수 3개 + Edge 읽기 동작. 쓰기(S48-45): Edge write()로 다섯 가지만(confirm:true를 붙임). 표에 직접 쓰지 않는다.
   assert.deepEqual([...new Set([...js.matchAll(/rpc\('(\w+)'/g)].map(m => m[1]))].sort(), ['app_cloud_find_in', 'app_cloud_list', 'app_cloud_trail']);
   // S51-20 ③: 같은 저장소 옮기기 알림의 [되돌리기]는 사람이 누른 것만 같은 move(confirm:true)로 원래 폴더에 보낸다.
-  assert.deepEqual([...new Set([...js.matchAll(/(?:edge\('|action: (?:kind === 'office' \? )?')([\w-]+)'/g)].map(m => m[1]))].sort(), ['folder', 'job_add', 'job_cancel', 'job_list', 'job_pause', 'media', 'mkdir', 'move', 'open-url', 'preview', 'rename', 'status', 'sync', 'thumb',
+  assert.deepEqual([...new Set([...js.matchAll(/(?:edge\('|action: (?:kind === 'office' \? )?')([\w-]+)'/g)].map(m => m[1]))].sort(), ['folder', 'job_add', 'job_cancel', 'job_list', 'job_pause', 'media', 'mkdir', 'move', 'open-url', 'preview', 'rename', 'star', 'status', 'sync', 'thumb',
     'upload_done', 'upload_open', 'upload_progress', 'upload_resume']);
   // S52-43 ②: 이름 바꾸기 [되돌리기](원래 이름으로 rename)·폴더째 다른 저장소로(받을 곳에 같은 폴더 모양 mkdir)도 사람이 누른 것만 confirm:true.
   assert.match(js, /body: \{action: 'rename', source: r\.source, id: r\.item_id, name: r\.name, confirm: true\}/);
@@ -170,7 +170,9 @@ test('메뉴·화면 연결: [파일] 칸(하위 줄 업무 자료)은 하단바
   assert.match(js, /body: \{action: 'job_cancel', confirm: true, ids: want\.slice\(i, i \+ 200\)\}/);
   assert.match(js, /body: \{action, confirm: true, \.\.\.\(ids \? \{ids\} : \{all: true\}\)\}/);
   assert.deepEqual([...new Set([...js.matchAll(/jobsDo\((b\.dataset[^,)]+)/g)].map(m => m[1]))].sort(), ["b.dataset.fxJobAct === 'pause' ? 'job_pause' : 'job_resume'", "b.dataset.fxJobsAll === 'pause' ? 'job_pause' : 'job_resume'"]);
-  assert.deepEqual([...new Set([...js.matchAll(/await write\('(\w+)'/g)].map(m => m[1]))].sort(), ['mkdir', 'rename', 'star', 'trash']);
+  assert.deepEqual([...new Set([...js.matchAll(/await write\('(\w+)'/g)].map(m => m[1]))].sort(), ['mkdir', 'rename', 'trash']);
+  // 요청 #3885: 별표는 화면부터 바꾸고 quickAct 뒤에서 보낸다(write()의 '처리 중' 막기 없이). 보내는 몸에도 confirm:true.
+  assert.match(js, /body: \{action: 'star', source: g\.source, ids, on, confirm: true\}/);
   assert.deepEqual([...new Set([...js.matchAll(/await call\('(\w+)'/g), ...js.matchAll(/await call\(mode === 'move' \? '(\w+)' : '(\w+)'/g)].flatMap(m => m.slice(1)))].sort(), ['move']);
   assert.equal([...js.matchAll(/body: \{action, \.\.\.body, confirm: true\}/g)].length, 2);
   // S49-51: 미리보기 바이트는 rowBlob 한 곳(클라우드는 Edge thumb·preview·media, 이 폰은 앱 다리).

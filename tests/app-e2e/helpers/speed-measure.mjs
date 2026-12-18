@@ -4,7 +4,7 @@
 // ② 요청 수: 그 사이 보낸 구글(google-calendar·google-tasks)·다른 서버 함수·REST 요청 수.
 // ③ 직렬 단계 수: 앞 요청이 끝난 뒤에야 시작한 요청이 몇 단으로 이어졌는지(최대 길이). 서버 요청과 JS 모듈 받기를 따로 센다.
 // ②·③은 기계 빠르기와 상관없이 같은 값이 나오므로 시험(speed-home-nav.spec.mjs)은 이것으로 판정한다.
-export const SPEED_TABS = ['노트', '일정', '파일', '사진', '읽기', '조직·사업', '메뉴', '홈'];
+export const SPEED_TABS = ['노트', '일정', '생활', '파일', '조직·사업', '메뉴', '홈'];
 const kindOf = url => {
   const u = new URL(url);
   if (/\/functions\/v1\/google-(calendar|tasks)$/.test(u.pathname)) return 'google';
