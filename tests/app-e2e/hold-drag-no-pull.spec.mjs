@@ -32,7 +32,9 @@ test('폰 앱 사진 412: 맨 위 칸 꾹 누름 → 떼지 않고 아래로 끌
   const cdp = await page.context().newCDPSession(page);
   // MENU125: [사진]은 [파일] 칸 하위 줄이라 폰에서 하단바 바로 위에 전환 줄이 뜬다 — 그 줄에 가린 칸은 손가락이 닿지 못하니 끌 곳(끝 칸)은 줄 위에 온전히 보이는 칸까지로 본다.
   const dockTop = await page.evaluate(() => { const el = document.querySelector('#photosView [data-menu-sub-tabs]'), r = el?.getBoundingClientRect(); return r && r.height ? r.top : innerHeight; });
-  const boxes = (await cells.evaluateAll(list => list.map(el => { const r = el.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height}; }))).filter(r => r.y + r.height / 2 < dockTop - 2);
+  // 고르기가 시작되면 그 전환 줄 바로 위에 아래 줄([공유]·[삭제] …, .photos-act)이 하나 더 서므로, 가운데가 그 줄 자리까지 가리지 않는 칸만 센다.
+  const ACT_ROW = 52;
+  const boxes = (await cells.evaluateAll(list => list.map(el => { const r = el.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height}; }))).filter(r => r.y + r.height / 2 < dockTop - ACT_ROW);
   const first = boxes[0], last = boxes.at(-1);
   const a = [first.x + first.width / 2, first.y + first.height / 2], b = [last.x + last.width / 2, last.y + last.height / 2];
   expect(b[1], '끝 칸이 첫 칸보다 아래(아래로 끄는 손가락)').toBeGreaterThan(a[1] + 20);
