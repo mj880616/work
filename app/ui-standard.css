@@ -213,7 +213,7 @@
 #appView .ds-today .ds-today-num{ color:var(--ds-today-ink); background:transparent; box-shadow:none; font-weight:var(--ds-weight-medium); }
 #appView .ds-today:has(img) .ds-today-num{ padding:1px 5px; color:var(--ds-photo-ink); background:var(--ds-photo-scrim); border-radius:6px; box-shadow:none; text-shadow:none; }
 /* 고른 날: 화면 숫자 규칙(#appView #화면 .칸 .숫자, id 2개)·오늘 숫자 규칙보다 CSS 불러오는 순서와 상관없이 이기도록 :not(#ds-none)으로 id 하나만큼 높인다. */
-#appView :is(#homeView,#diaryView,#meetingsView,#calendarView,#photosView,#basketView) .ds-day-sel .ds-day-num:not(#ds-none){ color:var(--ds-day-sel-ink); background:var(--ds-day-sel-bg); border-color:var(--ds-day-sel-bg); border-radius:999px; box-shadow:none; text-shadow:none; font-weight:var(--ds-weight-medium); }
+#appView :is(#homeView,#diaryView,#meetingsView,#calendarView,#photosView,#basketView,#wardrobeView) .ds-day-sel .ds-day-num:not(#ds-none){ color:var(--ds-day-sel-ink); background:var(--ds-day-sel-bg); border-color:var(--ds-day-sel-bg); border-radius:999px; box-shadow:none; text-shadow:none; font-weight:var(--ds-weight-medium); }
 #appView #calendarView #calendarList :is(.clv-event,.clv-tasks,.clv-more,.clv-day:not(.clv-day-empty) .clv-empty,.clv-day-empty){ border-bottom:var(--ds-line-width) solid var(--ds-line); border-radius:0; }
 #appView #calendarView #calendarList .clv-title{ font-size:var(--ds-text-row); }
 #appView #calendarView #calendarList :is(.clv-time,.clv-tasks,.clv-more,.clv-empty){ font-size:var(--ds-text-meta); }

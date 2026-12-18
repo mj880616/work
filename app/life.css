@@ -86,8 +86,6 @@
 #appView .lw button.lw-cal-d{ display:flex; align-items:center; justify-content:center; width:100%; min-width:0; padding:0; color:var(--kptu-ink); font-size:var(--ds-text-row); }
 #appView .lw button.lw-cal-d:disabled{ color:var(--kptu-faint); }
 .lw-cal-d span{ display:grid; place-items:center; width:2em; height:2em; border-radius:50%; }
-.lw-cal-d.is-today span{ box-shadow:inset 0 0 0 var(--ds-line-width) var(--kptu-ink); }
-.lw-cal-d[aria-pressed="true"] span{ background:var(--kptu-primary); color:var(--kptu-on-primary,var(--kptu-surface)); }
 .lw-worn{ margin:var(--ds-gap-bar) 0 0; padding:0; list-style:none; font-size:var(--ds-text-row); }
 .lw-worn li{ display:flex; align-items:center; justify-content:space-between; max-width:24em; min-height:var(--ds-bar-touch); border-bottom:var(--ds-line-width) solid var(--ds-line); }
 #appView .lw .lw-acts button.row-act[aria-pressed="true"]{ color:var(--kptu-primary-text); }

@@ -149,7 +149,7 @@ for (const [label, width, height, touch] of SIZES) test.describe(label, () => {
     await card(103).locator('[data-lw-open]').click(); await detail(page).locator('[data-lw-more]').click();
     await page.getByRole('menuitem', { name: '삭제' }).or(page.locator('.row-menu, [role="menu"]').getByText('삭제', { exact: true })).first().click();
     await expect(cards(page)).toHaveCount(1); await expect(detail(page)).toBeHidden();
-    await expect(page.locator('body')).toContainText('옷 1벌을 휴지통으로 옮겼어요'); expect(s.trash.length).toBe(2);
+    await expect(page.locator('body')).toContainText('옷 1벌을 휴지통으로 옮겼어요'); await expect.poll(() => s.trash.length).toBe(2);
     await page.getByRole('button', { name: '되돌리기' }).last().click(); await expect(cards(page)).toHaveCount(2);
     expect(errors).toEqual([]);
   });
@@ -354,7 +354,7 @@ for (const [label, width, height, touch] of SIZES) test.describe(`입은 날·�
     const { errors, row } = await open(page, width, height);
     await openCloth(page, 101);
     const d = detail(page), wear = d.locator('[data-lw-wear]'), day = k => d.locator(`[data-lw-day="${k}"]`), worn = () => row(U(101)).metadata.wardrobe?.worn || [];
-    await wear.click(); await expect(wear).toHaveAttribute('aria-pressed', 'true'); await expect(day('2026-10-06')).toHaveAttribute('aria-pressed', 'true'); await expect.poll(worn).toEqual(['2026-10-06']);
+    await wear.click(); await expect(wear).toHaveAttribute('aria-pressed', 'true'); await expect(day('2026-10-06')).toHaveAttribute('aria-pressed', 'true'); expect(await day('2026-10-06').locator('.ds-day-num').evaluate(e => getComputedStyle(e).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)'); await expect.poll(worn).toEqual(['2026-10-06']);
     await wear.click(); await expect(wear).toHaveAttribute('aria-pressed', 'false'); await expect.poll(worn).toEqual([]);
     await expect(day('2026-10-07')).toBeDisabled(); await expect(d.locator('[data-lw-month="1"]')).toBeDisabled();
     await day('2026-10-03').click(); await d.locator('[data-lw-month="-1"]').click(); await expect(d.locator('.lw-cal-head')).toContainText('2026년 9월');

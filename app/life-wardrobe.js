@@ -334,7 +334,7 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
     const nav = (step, label, off) => `<button type="button" class="icon-btn" data-lw-month="${step}" aria-label="${label}"${off ? ' disabled' : ''}>${step < 0 ? '‹' : '›'}</button>`;
     return `<p class="lw-sec">입은 날</p><div class="lw-cal-head">${nav(-1, '앞 달')}<span>${monthLabel(month)}</span>${nav(1, '다음 달', month >= monthOf(today))}</div>`
       + `<div class="lw-cal" role="group" aria-label="${monthLabel(month)} 입은 날">${cells.slice(0, 7).map(c => `<span class="lw-cal-w" aria-hidden="true">${names[new Date(c.day + 'T00:00:00Z').getUTCDay()]}</span>`).join('')}`
-      + cells.map(c => c.inMonth ? `<button type="button" class="row-act lw-cal-d${c.today ? ' is-today' : ''}" data-lw-day="${c.day}" aria-pressed="${c.done}" aria-label="${esc(dateLabel(c.day, {today}))} 입음"${c.future ? ' disabled' : ''}><span>${+c.day.slice(8)}</span></button>` : '<span></span>').join('') + '</div>'
+      + cells.map(c => c.inMonth ? `<button type="button" class="row-act lw-cal-d${c.today ? ' ds-today ds-today-sm' : ''}${c.done ? ' ds-day-sel' : ''}" data-lw-day="${c.day}" aria-pressed="${c.done}" aria-label="${esc(dateLabel(c.day, {today}))} 입음"${c.future ? ' disabled' : ''}><span class="ds-day-num${c.today ? ' ds-today-num' : ''}">${+c.day.slice(8)}</span></button>` : '<span></span>').join('') + '</div>'
       + (worn.length ? `<ul class="lw-worn">${worn.map(d => `<li><span>${esc(dateLabel(d, {today}))}</span><button type="button" class="row-act" data-lw-day-off="${d}" aria-label="${esc(dateLabel(d, {today}))} 빼기">빼기</button></li>`).join('')}</ul>` : '');
   }
   function setKind(id, value) {
