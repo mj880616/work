@@ -34,7 +34,7 @@ function harness({ rows = [baseDoc(), baseDoc({ id: OTHER, workspace_id: 'worksp
       update(patch) { b._op = 'update'; b._patch = patch; return b; },
       maybeSingle: async () => {
         if (readError) return { data: null, error: readError };
-        const r = rows.find(x => b._f.every(([k, , v]) => x[k] === v));
+        const r = rows.find(x => b._f.every(([k, op, v]) => op === 'is' ? (x[k] ?? null) === null : x[k] === v));
         return { data: r ? structuredClone(r) : null, error: null };
       },
       then(resolve, reject) {
