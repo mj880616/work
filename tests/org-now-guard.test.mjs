@@ -35,3 +35,15 @@ test("서버 AI는 화면이 조직 id만 보내는 길이다: 화면 코드는 
   assert.match(ui, /callAiAssist\(\{kind: 'org_now', organization_id: orgId\}/);
   assert.doesNotMatch(ui, /raw_text\s*:/, '본문을 보내는 줄 없음');
 });
+
+// ORGNOW-수정(요청 #4608): 직접 쓰기 길의 구조 지킴.
+test('✎와 내 글 쓰기는 고칠 수 있는 내 조직에서만, 쓰기는 내 글 칸 3개만·작업공간 조건을 건다', () => {
+  const ui = read('app/org-now-ui.js');
+  assert.match(ui, /const mayEdit = \(\) => !!ui\.canEdit && !ui\.noMine;/);
+  assert.match(ui, /const pen = mayEdit\(\) \?/, '✎는 mayEdit일 때만 그린다');
+  for (const fn of ['writeMine', 'keepMine']) assert.match(ui, new RegExp(`async function ${fn}\\([^)]*\\) \\{\\n  if \\(!ui \\|\\| !mayEdit\\(\\)`), fn + '는 mayEdit로 먼저 막는다');
+  assert.match(ui, /const whereRow = \(\) => `\$\{BRIEFS\}\?organization_id=eq\.\$\{enc\(ui\.orgId\)\}&workspace_id=eq\.\$\{enc\(ui\.workspaceId\)\}`/);
+  // 화면이 쓰는 칸은 내 글 칸 3개(+ 새 행의 조직·작업공간·날)뿐 — AI 칸(now_text…)을 화면이 쓰지 않는다.
+  const writes = ui.slice(ui.indexOf('// ───────────── 내 글 쓰기'));
+  assert.doesNotMatch(writes, /[{,]\s*now_(text|parts|evidence|key|at|day|count)\s*:/, 'AI 칸을 쓰지 않는다');
+});

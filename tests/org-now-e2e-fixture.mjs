@@ -17,7 +17,7 @@ export const EVID=[{kind:'org_update',id:U1},{kind:'note',id:N1},{kind:'ledger',
 // 한 시험 하나의 가짜 서버 상태.
 export function makeState(over={}){
   return {updates:[upd(U1,'2026-10-05','조정 신청서 제출 합성 기록'),upd(U2,'2026-10-02','사전 협의 합성 기록')],links:[link()],saved:'fresh',now_day:'2026-10-05',now_count:1,
-    aiCalls:[],factReads:0,gateFacts:null,gateAi:null,aiReply:{status:200,json:null},...over};
+    aiCalls:[],writes:[],factReads:0,gateFacts:null,gateAi:null,aiReply:{status:200,json:null},...over};
 }
 export const keyOf=(st,parts=PARTS)=>orgNowKey(keyInput({updates:keepUpdates(st.updates,ORG),links:keepLinks(st.links,WS,ORG),promises:[],dispute:null,saved:{now_parts:parts},today:TODAY}));
 export const savedRow=(st,over={})=>({organization_id:ORG,now_text:'합성 가 지부는 조정 신청 뒤 회의를 기다림.\n다음 일정: 10.9 1차 조정 회의',now_parts:st.parts||PARTS,now_evidence:EVID,now_key:st.saved==='stale'?'v1.stale':keyOf(st,st.parts||PARTS),now_at:'2026-10-05T01:00:00Z',now_day:st.now_day,now_count:st.now_count,...over});
@@ -37,7 +37,20 @@ export async function fixture(page,width,st){
       const id=q(r).get('organization_id');return r.fulfill({json:id==='eq.'+ORG?st.updates:[]});
     });
     await route('app_record_links',r=>r.fulfill({json:(q(r).get('organization_id')==='eq.'+ORG||q(r).has('or'))?st.links:[]}));
-    await route('app_org_key_people_briefs',r=>r.fulfill({json:q(r).get('organization_id')==='eq.'+ORG&&st.saved?[savedRow(st)]:[]}));
+    // ORGNOW-수정: 행 하나를 들고 GET·PATCH·POST·DELETE를 흉내 낸다(내 글 칸 now_edited*). st.noMineCols면 내 글 칸을 모르는 옛 DB(400).
+    await route('app_org_key_people_briefs',async r=>{
+      const m=r.request().method(),qs=q(r),mine=qs.get('organization_id')==='eq.'+ORG;
+      if(st.row===undefined)st.row=st.saved?{...savedRow(st),...(st.mine||{})}:st.mine?{organization_id:ORG,workspace_id:WS,brief:null,now_text:null,now_at:null,...st.mine}:null;
+      if(st.noMineCols&&/now_edited/.test(qs.get('select')||''))return r.fulfill({status:400,json:{code:'42703',message:'column does not exist'}});
+      if(m==='GET')return r.fulfill({json:mine&&st.row?[st.row]:[]});
+      const body=m==='DELETE'?null:r.request().postDataJSON();
+      st.writes.push({method:m,query:Object.fromEntries(qs),body});
+      if(st.failWrite)return r.fulfill({status:500,json:{message:'synthetic failure'}});
+      if(m==='PATCH'){if(!mine||!st.row)return r.fulfill({json:[]});Object.assign(st.row,body);return r.fulfill({json:[st.row]})}
+      if(m==='POST'){if(st.row)return r.fulfill({status:409,json:{code:'23505'}});st.row={brief:null,now_text:null,now_at:null,...body};return r.fulfill({status:201,json:[st.row]})}
+      if(m==='DELETE'){if(mine&&st.row&&st.row.brief==null&&st.row.now_text==null){st.row=null;return r.fulfill({json:[{organization_id:ORG}]})}return r.fulfill({json:[]})}
+      return r.fulfill({status:405,json:{}});
+    });
     await route('app_suborganization_dispute_stages',async r=>{
       if(q(r).get('select')==='id,organization_id,stage_name,stage_date,created_at'&&q(r).get('limit')==='1'){st.factReads++;if(st.gateFacts)await st.gateFacts}
       return r.fulfill({json:[]});
@@ -46,7 +59,10 @@ export async function fixture(page,width,st){
     await page.route(u=>u.origin===SB&&u.pathname==='/functions/v1/ai-assist',async r=>{
       const b=r.request().postDataJSON();if(b?.kind!=='org_now')return r.fulfill({json:{ok:false,error:'unsupported_kind'},status:400});
       st.aiCalls.push(b);if(st.gateAi)await st.gateAi;
-      const rep=st.aiReply;return r.fulfill({status:rep.status,json:rep.json??okReply()});
+      const rep=st.aiReply,json=rep.json??okReply();
+      // 진짜 서버처럼 새 AI 정리는 AI 칸에만 쓴다(내 글 칸은 건드리지 않음).
+      if(rep.status===200&&json?.ok&&json.text&&st.row!==undefined)st.row={...(st.row||{organization_id:ORG,workspace_id:WS,brief:null}),now_text:json.text,now_parts:json.parts,now_evidence:json.evidence,now_key:json.key,now_at:json.at};
+      return r.fulfill({status:rep.status,json});
     });
   }});
   return {errors};

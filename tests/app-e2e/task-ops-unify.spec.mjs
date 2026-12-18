@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { openSignedIn } from './helpers/session-login.mjs';
-import { answerAsk } from './helpers/small-notice.mjs';
+import { answerAsk, noticeText } from './helpers/small-notice.mjs';
 import { dueBox } from './helpers/task-due-pick.mjs';
 
 // UI-할일조작통일: (1) a home task row (HOME-업무일지홈: the home is the work journal; its 할 일 칸) opens the task screen's editor and saves through the same Edge call,
@@ -44,7 +44,7 @@ for (const width of [412, 1280]) {
   });
 }
 
-async function fixture(page, { width = 412, onDelete } = {}) {
+async function fixture(page, { width = 412, onDelete, onUpdate } = {}) {
   await page.setViewportSize({ width, height: 844 });
   await page.clock.setFixedTime(new Date(NOW));
   const make = (id, date, title = 'QA task') => ({ id, title, notes: '', due: date + 'T00:00:00.000Z', status: 'needsAction', completed: null, taskListId: '@default', taskListTitle: 'QA', source: 'google-task' });
@@ -72,11 +72,14 @@ async function fixture(page, { width = 412, onDelete } = {}) {
         return ok({ ok: true, task: tasks[i] });
       }
       if (action === 'update') {
+        if (onUpdate?.slow) await new Promise((r) => setTimeout(r, onUpdate.slow));
+        if (onUpdate?.fail) return ok({ error: 'QA update failure' }, 500);
         const i = tasks.findIndex((t) => t.id === body.task_id);
         tasks[i] = { ...tasks[i], title: body.title, notes: body.notes, due: body.due ? body.due + 'T00:00:00.000Z' : null };
         return ok({ ok: true, task: tasks[i] });
       }
       if (action === 'delete') {
+        if (onDelete?.slow) await new Promise((r) => setTimeout(r, onDelete.slow));
         if (onDelete?.fail) return ok({ error: 'QA delete failure' }, 500);
         const i = tasks.findIndex((t) => t.id === body.task_id);
         if (i >= 0) tasks.splice(i, 1);
@@ -215,9 +218,58 @@ test('date list delete failure keeps the row and says so', async ({ page }) => {
   await page.locator('#calendarTaskMenu').getByRole('button', { name: '삭제', exact: true }).click();
   await answerAsk(page, true);
   await expect.poll(() => actions(calls, 'delete').length).toBe(1);
-  await expect(page.locator('#toast')).toContainText('삭제하지 못했어요');
+  expect(await noticeText(page)).toContain('못했어요');
   await expect(chip(page, 'cell')).toBeVisible();
   await expect(line(page, 'cell')).not.toHaveAttribute('data-busy', '1');
+});
+
+// 요청 #3885 묶음 6: 지우기·내일로는 누른 즉시 줄이 바뀌고(서버가 2초 늦어도), 서버가 거절하면 줄이 돌아오고 '저장하지 못했어요 [다시 시도]'.
+test('date list delete: the row goes at once while the server is slow, then the server call lands', async ({ page }) => {
+  const { calls } = await fixture(page, { width: 412, onDelete: { slow: 2000 } });
+  await showDay(page);
+  await line(page, 'cell').hover();
+  await menuButton(page, 'cell').click();
+  await page.locator('#calendarTaskMenu').getByRole('button', { name: '삭제', exact: true }).click();
+  await answerAsk(page, true);
+  await expect(chip(page, 'cell')).toHaveCount(0, { timeout: 700 });
+  await expect(chip(page, 'other')).toBeVisible();
+  await expect.poll(() => actions(calls, 'delete').length).toBe(1);
+  await expect(page.locator('#toast')).toHaveText('할 일을 삭제했어요.', { timeout: 6000 });
+});
+test('date list delete refused: the row comes back with a retry notice', async ({ page }) => {
+  const { calls } = await fixture(page, { width: 412, onDelete: { slow: 1500, fail: true } });
+  await showDay(page);
+  await line(page, 'cell').hover();
+  await menuButton(page, 'cell').click();
+  await page.locator('#calendarTaskMenu').getByRole('button', { name: '삭제', exact: true }).click();
+  await answerAsk(page, true);
+  await expect(chip(page, 'cell')).toHaveCount(0, { timeout: 700 });
+  expect(await noticeText(page)).toContain('못했어요');
+  await expect(page.locator('#kptuNotice').getByRole('button', { name: '다시 시도' })).toBeVisible();
+  await expect(chip(page, 'cell')).toBeVisible();
+  await expect(chip(page, 'other')).toBeVisible();
+  expect(actions(calls, 'delete')).toHaveLength(1);
+});
+test('date list 내일로: the row leaves at once while the server is slow, and returns when refused', async ({ page }) => {
+  const { calls } = await fixture(page, { width: 412, onUpdate: { slow: 1500 } });
+  await showDay(page);
+  await line(page, 'cell').hover();
+  await menuButton(page, 'cell').click();
+  await page.locator('#calendarTaskMenu').getByRole('button', { name: '내일로' }).click();
+  await expect(chip(page, 'cell')).toHaveCount(0, { timeout: 700 });
+  await expect.poll(() => actions(calls, 'update').length).toBe(1);
+  await expect(page.locator('#toast')).toHaveText("'하나' 기한을 내일로 옮겼어요.", { timeout: 6000 });
+});
+test('date list 내일로 refused: the row comes back with a retry notice', async ({ page }) => {
+  await fixture(page, { width: 412, onUpdate: { slow: 1500, fail: true } });
+  await showDay(page);
+  await line(page, 'cell').hover();
+  await menuButton(page, 'cell').click();
+  await page.locator('#calendarTaskMenu').getByRole('button', { name: '내일로' }).click();
+  await expect(chip(page, 'cell')).toHaveCount(0, { timeout: 700 });
+  expect(await noticeText(page)).toContain('못했어요');
+  await expect(chip(page, 'cell')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => KPTUCalendarMonthView.dayEvents('2026-10-20').filter((e) => e.source === 'task').length)).toBe(2);
 });
 
 test('date list row still opens the editor from the title and the circle still toggles', async ({ page }) => {

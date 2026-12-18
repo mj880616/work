@@ -3,7 +3,7 @@ import { openHome } from './helpers/home-entry.mjs';
 import { repeatServer, repeatTrack as T, repeatEntry as E, gotoRepeatDetail } from './helpers/repeat-server.mjs';
 // 요청 #4314(HABITCARD) → HABITAPPLY(확정 시안 가안, 12/15): 습관 시트 = 습관마다 모양에 맞는 카드(식사 표·음주/근력 달력·달리기 막대·체크 칸), 카드를 누르면 세부(달력·지난 날짜 기록).
 // 글 계산은 tests/habit-view-model.test.mjs, 시안과 똑같은지는 habit-view-match.spec.mjs. 가짜 서버·가짜 이름만.
-// 시계 2026-10-06(화) 10:00 KST: 이번 주 10-05~, 지난주 09-28~10-04, 30일 09-07~10-06.
+// 시계 2026-10-06(화) 10:00 KST: 이번 주 10-04(일)~, 지난주 09-27~10-03(요청 4599: 일요일 시작), 30일 09-07~10-06.
 const line = page => page.locator('#journalRoot [data-journal-repeat]');
 const sheetBox = page => page.locator('#repeatSheet[open], #repeatPanel');
 const writes = s => s.calls.filter(c => c.method !== 'GET');
@@ -51,9 +51,9 @@ for (const [width, height] of [[412, 915], [884, 915], [1280, 900]]) {
     await expect(card(sheet, 'm').locator('.hv-td-i')).toHaveCount(4);
     await expect(card(sheet, 'm').locator('.hv-td-v').first()).toHaveText('1,800/2,000');
     await expect(card(sheet, 'm').locator('.hv-mt .hv-rl')).toHaveText(['열량', '단백질']); // 목표가 있는 줄만
-    await expect(card(sheet, 'd').locator('.hv-dcal [data-hv-drink]')).toHaveCount(30);
+    await expect(card(sheet, 'd').locator('.hv-dcal [data-hv-drink]')).toHaveCount(31);
     await expect(card(sheet, 'd').locator('[data-hv-drink="2026-10-04"]')).toHaveAttribute('aria-label', '10/4 적당히'); // 단계 없는 옛 기록 = 적당히
-    await expect(card(sheet, 'w').locator('.hv-dcal.hv-wc [data-hv-paint]')).toHaveCount(30);
+    await expect(card(sheet, 'w').locator('.hv-dcal.hv-wc [data-hv-paint]')).toHaveCount(31);
     await expect(card(sheet, 'w').locator('.hv-wn')).toHaveText(['0회', '0회', '0회', '0회', '1회']);
     await expect(card(sheet, 'r').locator('.hv-cmp-v')).toHaveText(['5km', '10km']);
     await expect(card(sheet, 'r').locator('.hv-bar')).toHaveCount(8);
@@ -187,7 +187,7 @@ test('412: 기록이 없는 습관 카드는 제목 줄 + 아직 기록 없음 �
   await expect(card(sheet, 'a').locator('[data-hv-empty]')).toHaveText('아직 기록 없음');
   await expect(card(sheet, 'a').locator('.hv-bar, .hv-cmp')).toHaveCount(0);
   await expect(card(sheet, 'c').locator('[data-hv-empty]')).toHaveText('아직 기록 없음');
-  await expect(card(sheet, 'd').locator('[data-hv-drink]')).toHaveCount(30);
+  await expect(card(sheet, 'd').locator('[data-hv-drink]')).toHaveCount(31);
   expect(await noOverflow(page)).toBe(true);
   expect(f.errors).toEqual([]);
 });

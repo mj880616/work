@@ -301,7 +301,8 @@ export function noteTitleFromText(text) {
 // FORGET-업무노트: work_list:true / work_past:true(optional) = 같은 일을 하는 업무 쪽 노트 표시(metadata.work_list·work_past, 일반 노트 — AI 설정은 보내는 값 그대로).
 // SUMMARY-자료요약노트 ①: summary(optional, {doc, by, name, sig}) = 자료 요약 노트 표시(metadata.summary). 다른 값·모르는 칸은 보내지 않는다.
 // NOTE-주소로 가져오기 2단계: source(optional, 원문 정보 객체 — note-import-model.mjs makeSource가 만든 모양) = 주소로 가져온 노트(metadata.source). 다른 값은 보내지 않는다.
-export async function createNoteDoc({title, raw_text, markdown, doc, ai_export_allowed, news_item_id, outside_post_id, folder, family_list, family_past, work_list, work_past, source, block_edit, parent_note_id, summary}, rt = window.KPTURuntime) {
+// HAB-보기 [노트로](요청 4184): day(optional, 'YYYY-MM-DD') = 노트 날짜(occurred_at, saveNoteDay와 같은 서울 그날 정오). 날짜가 아니면 보내지 않는다(만든 때).
+export async function createNoteDoc({title, raw_text, markdown, doc, ai_export_allowed, news_item_id, outside_post_id, folder, family_list, family_past, work_list, work_past, source, block_edit, parent_note_id, summary, day}, rt = window.KPTURuntime) {
   const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v : null;
   const newsId = uuid(news_item_id), postId = newsId ? null : uuid(outside_post_id);
   const folderId = uuid(folder?.id), folderName = folderId ? String(folder.name || '').trim() : '';
@@ -314,7 +315,7 @@ export async function createNoteDoc({title, raw_text, markdown, doc, ai_export_a
     ...(typeof block_edit === 'boolean' ? {block_edit} : {}),
     // SUMMARY-자료요약노트 ①: 자료 요약 표시(metadata.summary = {doc?, by, name?, sig?}). 고정 모양으로만 만들어 쓴다(summary-note-model.mjs), 새 칸·DB 변경 없음.
     ...(buildSummaryMeta(summary) ? {summary:buildSummaryMeta(summary)} : {})};
-  const body = {kind:'note', title:validateNoteTitle(title), raw_text:validateNoteBody(raw_text), ...(Object.keys(metadata).length ? {metadata} : {}), ...(doc ? {doc} : {}), ...(ai_export_allowed === false ? {ai_export_allowed:false} : {}), ...(uuid(parent_note_id) && parentColumn ? {parent_note_id:uuid(parent_note_id).toLowerCase()} : {})};
+  const body = {kind:'note', title:validateNoteTitle(title), raw_text:validateNoteBody(raw_text), ...(Object.keys(metadata).length ? {metadata} : {}), ...(doc ? {doc} : {}), ...(ai_export_allowed === false ? {ai_export_allowed:false} : {}), ...(uuid(parent_note_id) && parentColumn ? {parent_note_id:uuid(parent_note_id).toLowerCase()} : {}), ...(noteDayValue(day) ? {occurred_at:noteDayValue(day)} : {})};
   const workspace_id = rt.context.read()?.workspace?.id;
   workspace(rt);
   return savedRow(await rt.api('/rest/v1/app_notes', {method:'POST', prefer:'return=representation', body:{workspace_id, ...body}}));

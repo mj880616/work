@@ -52,9 +52,10 @@ test('음주: 1잔 더하기는 같은 종류·단위에 합치고 맨 뒤로(= 
 });
 
 test('음주 주간 합계(마신 날 수 포함, 목표·경고 없음)·칩 글자', () => {
-  const list = [E('2026-10-05', 'drink', {items: [{type: 'beer', unit: 'glass', n: 2}]}), E('2026-10-06', 'drink', {items: [{type: 'beer', unit: 'glass', n: 2}, {type: 'soju', unit: 'bottle', n: 1}]}), E('2026-10-04', 'drink', {items: [{type: 'wine', unit: 'glass', n: 9}]})];
+  const list = [E('2026-10-05', 'drink', {items: [{type: 'beer', unit: 'glass', n: 2}]}), E('2026-10-06', 'drink', {items: [{type: 'beer', unit: 'glass', n: 2}, {type: 'soju', unit: 'bottle', n: 1}]}), E('2026-10-03', 'drink', {items: [{type: 'wine', unit: 'glass', n: 9}]})]; // 10-03 = 토요일(지난 주), 10-04 = 일요일(이번 주 첫날)
   assert.equal(m.weekDrinkText(m.weekDrink(list, '2026-10-06')), '이번 주 맥주 4잔 · 소주 1병 · 2일');
   assert.equal(m.weekDrinkText(m.weekDrink([], '2026-10-06')), '이번 주 없음');
+  assert.equal(m.weekDrinkText(m.weekDrink([E('2026-10-04', 'drink', {items: [{type: 'wine', unit: 'glass', n: 1}]}), list[2]], '2026-10-06')), '이번 주 와인 1잔 · 1일'); // 일요일부터 이번 주, 토요일은 지난 주
   assert.equal(m.chipExtraMd('drink', [list[0]]), '맥주 2잔');
   assert.equal(m.chipExtraMd('drink', [list[1]]), '소주 1병 외');
   assert.equal(m.chipExtraMd('meal', [E('2026-10-06', 'meal', {slot: 'lunch', items: [{name: '가', kcal: 1850}]})]), '1,850kcal');
