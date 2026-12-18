@@ -2069,13 +2069,14 @@ async function loadAutoSources(ctx: Ctx, sinceIso: string, log: Log, nowMs: numb
     log("ledger_auto_biz_skipped");
   }
 
-  // 업무 통화(CALL-원장재료 L-2, 설계 6절): 통화 메뉴 표(app_feed_items)에 이미 저장된 업무 통화의 제목·핵심내용만. 전사 원문(raw_text)·상대 표기(counterpart)는 읽지 않는다.
+  // 업무 통화(CALL-원장재료 L-2, 설계 6절): 통화 메뉴 표(app_feed_items)에 이미 저장된 업무 통화의 제목·상대 표기·핵심내용만. 전사 원문(raw_text)은 읽지 않는다.
+  // 상대 표기는 제목 속 이름이 틀려도 약속한 쪽을 바로 적게 하려고 함께 보낸다(요청 #4723).
   // 통화 때문에 원장 자동 기록 전체가 깨지면 안 된다: 읽기 실패나 DB 미적용이면 통화만 건너뛴다.
   // 통화가 허용되지 않은 작업공간(운영자 외)은 통화를 읽지 않고 건너뛴다(MULTI 단계 ①, 원장 자동 기록 자체는 모두 씀 — 결정 D3).
   try {
     if (!(await hasFeature(ctx, "calls"))) throw new Error("calls_not_allowed");
     const callSince = encodeURIComponent(new Date(Math.max(Date.parse(sinceIso), Date.parse(CALL_FROM_ISO))).toISOString());
-    const calls = await rest(ctx, `app_feed_items?workspace_id=eq.${ws}&source=eq.call&hidden_at=is.null&or=(created_at.gte.${callSince},moved_at.gte.${callSince})&select=id,workspace_id,title,points,day,occurred_at,organization_id,project_id,created_at,moved_at&order=created_at.desc&limit=${AUTO_READ_LIMIT}`);
+    const calls = await rest(ctx, `app_feed_items?workspace_id=eq.${ws}&source=eq.call&hidden_at=is.null&or=(created_at.gte.${callSince},moved_at.gte.${callSince})&select=id,workspace_id,title,points,counterpart,day,occurred_at,organization_id,project_id,created_at,moved_at&order=created_at.desc&limit=${AUTO_READ_LIMIT}`);
     if (Array.isArray(calls) && calls.length && await callKindReady(ctx)) {
       full(calls);
       // CALL-손고치기: 명진이 손으로 고친 제목·조직·핵심내용(app_call_edits)이 있으면 AI 값 대신 그 값을 재료로 쓴다. 표가 아직 없으면(DB 적용 전) 그대로 AI 값.
@@ -2087,7 +2088,8 @@ async function loadAutoSources(ctx: Ctx, sinceIso: string, log: Log, nowMs: numb
         const moved = timeOf(c.moved_at), stampAt = Number.isFinite(moved) && moved > created ? c.moved_at as string : c.created_at as string;
         if (!isUuid(c.id) || String(c.workspace_id).toLowerCase() !== ctx.workspaceId || !Number.isFinite(created) || typeof c.day !== "string" || !DAY_RE.test(c.day)) continue;
         const points = Array.isArray(c.points) ? c.points.filter((p): p is string => typeof p === "string" && p.trim() !== "") : [];
-        const text = stripPhones([typeof c.title === "string" ? c.title : "", ...points.map((p) => `- ${p}`)].filter(Boolean).join("\n"));
+        const who = typeof c.counterpart === "string" && c.counterpart.trim() ? `통화 상대: ${c.counterpart.trim()}` : "";
+        const text = stripPhones([typeof c.title === "string" ? c.title : "", who, ...points.map((p) => `- ${p}`)].filter(Boolean).join("\n"));
         const org = isUuid(c.organization_id) ? String(c.organization_id).toLowerCase() : null;
         const orgOk = org && orgName.has(org) ? org : null;
         if (!text.trim()) continue;

@@ -2,7 +2,7 @@
 // 그리는 곳은 생활 › 옷장(life-wardrobe.js) 하나. 옷 1벌 = '옷장' 폴더(table_view.life = 'wardrobe') 나무 안 노트 1개. 종류 = 옷장 바로 아래 하위 폴더(상의·하의·겉옷·신발·소품 등, 사람이 만든 이름 그대로).
 // 그림 = 노트 metadata.wardrobe.svg(Claude 연결이 서버 검사 뒤 저장, 앱은 data: 주소 그림 요소로만 그림) → 없으면 첫 사진 첨부 → 없으면 종류·색 아이콘(AI 아님).
 // 칸(브랜드·사이즈·색…)은 노트 속성(NTP) 그대로 — 옷장 틀은 note-props-model.mjs PROP_TEMPLATES 'wardrobe'.
-import {effectiveProps, optionOf, patchTableView} from './note-props-model.mjs';
+import {effectiveProps, optionOf, patchTableView, templateDef} from './note-props-model.mjs';
 import {lifeFolder} from './life-folders.mjs';
 
 // 생활 › 옷장이 쓰는 폴더: life 표시가 붙은 것, 없으면 예전에 노트에서 [옷장으로 보기]로 켜 둔 폴더(정렬 차례로 첫째 — 열 때 life를 붙인다).
@@ -121,3 +121,25 @@ export function parsePrice(raw) {
   return /^\d{1,12}$/.test(t) ? Number(t) : undefined;
 }
 export const priceText = v => (typeof v === 'number' && Number.isFinite(v) ? v.toLocaleString('ko-KR') : '');
+
+// ---------- [자세히] 보기(요청 4749번) ----------
+// 보기 모양은 옷장 폴더 보기 설정 table_view.wardrobe.look('detail', 없으면 그림 칸)에 서버 저장. 다른 설정은 그대로 둔다.
+export const wardrobeLook = folder => (folder?.table_view?.wardrobe?.look === 'detail' ? 'detail' : 'grid');
+export function wardrobeLookView(folder, look) {
+  const {look:_, ...rest} = folder?.table_view?.wardrobe || {};
+  return patchTableView(folder?.table_view, {wardrobe:{...rest, on:true, ...(look === 'detail' ? {look} : {})}});
+}
+export const CONDITION = '옷 상태', FAVORITE = '애착템', CONDITIONS = Object.freeze(['좋음', '보통', '수선 필요']);
+export const DETAIL_PROPS = Object.freeze([CONDITION, FAVORITE, '특이사항', '실측']);
+// 예전에 만든 옷장에 없는 [자세히] 칸을 더한 칸 세트. 사람이 지운 칸은 되살리지 않는다. 더할 것이 없으면 null.
+export function withDetailProps(folder, folders, rand) {
+  const def = Array.isArray(folder?.props_def) ? folder.props_def : [], have = new Set([...def, ...effectiveProps(folder?.id, folders)].map(p => p.name));
+  const need = DETAIL_PROPS.filter(n => !have.has(n));
+  return need.length ? templateDef(def, 'wardrobe', rand, need) : null;
+}
+// 사진 옆 한 줄: 브랜드 · 색 · 사이즈 · 계절. 빈 칸은 건너뛴다.
+export function detailLine(note, props) {
+  const text = name => { const p = propNamed(props, name), v = p && note?.props?.[p.id]; return p && (p.type === 'select' ? optionOf(p, v)?.name : typeof v === 'string' ? v : '') || ''; };
+  const seasons = SEASONS.filter(s => { const p = propNamed(props, s, 'check'); return p && note?.props?.[p.id] === true; }).join('·');
+  return [text('브랜드'), text('색'), text('사이즈'), seasons].filter(Boolean);
+}

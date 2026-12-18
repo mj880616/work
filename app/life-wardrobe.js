@@ -1,10 +1,11 @@
 // LIFE-L2 생활 › 옷장(요청 4634번, 설계 docs/design/life-tab.md 3-1절, 확정 docs/design/approved/{life-tab,wardrobe}.md).
 // #wardrobeView 안 [data-life-wardrobe] 자리의 유일한 상태 주인·renderer. 계산은 note-wardrobe-model.mjs, 서버 길은 life-wardrobe-data.js(옷 = 노트 그대로).
 // - 목록: 종류 칩 한 줄 + [＋ 새 옷] + 그림 칸(폰 3열·PC 6열). 자료를 다 받은 뒤 한 번 그린다(RC5-01).
+// - [자세히](요청 4749번): 같은 목록을 사진 옆 글(브랜드·색·사이즈·계절·특이사항)·상태·바로 적는 메모로. 보기 모양은 폴더 보기 설정에 서버 저장.
 // - 한 벌: 폰은 목록 자리에, PC는 오른쪽 칸. 노트 머리·본문 안내·'관련' 칸이 없다. 칸은 그 자리에서 고치면 화면부터, 서버는 뒤에서(quick-act, 실패하면 되돌림).
 // - 뒤로가기: 판(bottom-sheet) → 고르기 → 한 벌 → 앞 화면, 한 겹씩. 기기 저장 없음(고른 종류·새 사진 미리보기는 화면 메모리).
-import {wardrobeFolder, wardrobeItems, kindChips, kindChoices, kindOf, drawingOf, drawingSrc, firstPhoto, shapeOf, SHAPE_PATHS, colorOfItem, colorCss, propNamed, SEASONS, wornDays, agoText, parsePrice, priceText} from './note-wardrobe-model.mjs';
-import {readWardrobe, createCloth, moveCloth, releaseFolder} from './life-wardrobe-data.js';
+import {wardrobeFolder, wardrobeItems, kindChips, kindChoices, kindOf, drawingOf, drawingSrc, firstPhoto, shapeOf, SHAPE_PATHS, colorOfItem, colorCss, propNamed, SEASONS, wornDays, agoText, parsePrice, priceText, wardrobeLook, wardrobeLookView, detailLine, CONDITION, CONDITIONS, FAVORITE} from './note-wardrobe-model.mjs';
+import {readWardrobe, createCloth, moveCloth, releaseFolder, saveLook, ensureDetailProps} from './life-wardrobe-data.js';
 import {readNoteFolders} from './note-folders-data.js';
 import {effectiveProps, optionOf, setValue, PROP_TEMPLATES, TEXT_MAX} from './note-props-model.mjs';
 import {noteFolderId, noteLineTitle} from './note-tree.mjs';
@@ -26,6 +27,7 @@ import {waitHtml, failHtml, emptyHtml} from './wait-state.js';
 import {dateLabel} from './date-field.js';
 import {iconSvg} from './tree-icons.js';
 import {notify} from './small-notice.js';
+import {fitAll} from './auto-grow.js';
 import * as lock from './feature-lock.js';
 
 const VIEW = 'wardrobe', EMPTY = '아직 옷이 없어요', EMPTY_HINT = '위 [＋ 새 옷]으로 사진부터 넣어요';
@@ -98,6 +100,21 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
     return `<div class="lw-card${on ? ' is-on' : ''}" data-lw-card="${esc(note.id)}"${locked ? ' data-lw-locked' : ''}>${dots}<button type="button" class="row-act lw-open" data-lw-open="${esc(note.id)}"${pick.active ? ` aria-pressed="${on}"` : on ? ' aria-current="true"' : ''}>`
       + `<span class="lw-pic">${locked ? shapeHtml('', null) : picHtml(note)}</span><span class="lw-name">${color?.css ? dotHtml(color.css) : ''}<span class="lw-t">${esc(name)}</span></span>${color ? `<span class="a11y-only">, ${esc(color.name)}</span>` : ''}</button></div>`;
   }
+  const detailed = () => wardrobeLook(root()) === 'detail';
+  function rowHtml({note}) {
+    const locked = hidden(note), name = locked ? '잠김' : noteLineTitle(note), props = propsOf(note), id = esc(note.id);
+    const on = pick.active ? pick.has(note.id) : S.open === note.id, edit = !pick.active && !locked;
+    const color = locked ? null : colorOfItem(note, folderOf(note), S.folders), valueOf = n => { const p = propNamed(props, n); return p ? note.props?.[p.id] : null; };
+    const cond = propNamed(props, CONDITION, 'select'), condNow = cond && optionOf(cond, valueOf(CONDITION))?.name, fav = valueOf(FAVORITE) === true, memo = String(note.raw_text || '');
+    const line = locked ? [] : detailLine(note, props), more = locked ? [] : ['특이사항', '실측'].map(valueOf).filter(v => typeof v === 'string' && v);
+    const dots = edit && rowDotsShown({touchPath: true}) ? `<button type="button" class="icon-btn lw-more" data-lw-more="${id}" aria-label="${esc(name)} 메뉴" aria-haspopup="true" aria-expanded="false"><span class="more-dots" aria-hidden="true">⋯</span></button>` : '';
+    const chip = (label, pressed) => `<button type="button" class="ds-chip" data-lw-cond="${esc(label)}" aria-pressed="${pressed}">${esc(label)}</button>`;
+    return `<div class="lw-card lw-row${on ? ' is-on' : ''}" data-lw-card="${id}"${locked ? ' data-lw-locked' : ''}>${dots}<button type="button" class="row-act lw-open" data-lw-open="${id}"${pick.active ? ` aria-pressed="${on}"` : on ? ' aria-current="true"' : ''}>`
+      + `<span class="lw-pic">${locked ? shapeHtml('', null) : picHtml(note)}</span><span class="lw-name"><span class="lw-t">${esc(name)}</span></span>`
+      + (line.length ? `<span class="lw-line">${color?.css ? dotHtml(color.css) : ''}<span>${esc(line.join(' · '))}</span></span>` : '') + more.map(v => `<span class="lw-note">${esc(v)}</span>`).join('') + '</button>'
+      + (edit ? `<div class="lw-set"><span class="lw-conds" role="group" aria-label="${esc(name)} 상태">${CONDITIONS.map(c => chip(c, c === condNow)).join('')}${chip(FAVORITE, fav)}</span>`
+        + (note.doc ? (memo.trim() ? `<span class="lw-memo-read">${esc(memo)}</span>` : '') : `<textarea class="lw-memo-in" data-lw-memo-in="${id}" rows="1" placeholder="메모" aria-label="${esc(name)} 메모" data-autogrow>${esc(memo)}</textarea>`) + '</div>' : '') + '</div>';
+  }
   function headHtml(shown) {
     if (pick.active) {
       const ids = pickable(shown), all = ids.length > 0 && ids.every(id => pick.has(id));
@@ -105,9 +122,10 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
     }
     const r = root(), chips = r && S.notes.length ? kindChips({rootId: r.id, folders: S.folders, notes: S.notes, folderOf}) : [];
     return `<div class="lw-head"><div class="lw-chips" role="group" aria-label="종류">${chips.map(c => `<button type="button" class="ds-chip" data-lw-kind="${esc(c.id ?? '')}" aria-pressed="${c.id === S.kind}">${esc(c.name)} ${c.count}</button>`).join('')}</div>`
-      + `<button type="button" class="row-act lw-add" data-lw-new>＋ 새 옷</button>${r ? '<button type="button" class="icon-btn" data-lw-screen data-ctx="screen" aria-label="옷장 메뉴" aria-haspopup="true" aria-expanded="false"><span class="more-dots" aria-hidden="true">⋯</span></button>' : ''}</div>`;
+      + `${r && S.notes.length ? `<button type="button" class="ds-chip lw-look" data-lw-look aria-pressed="${detailed()}">자세히</button>` : ''}<button type="button" class="row-act lw-add" data-lw-new>＋ 새 옷</button>${r ? '<button type="button" class="icon-btn" data-lw-screen data-ctx="screen" aria-label="옷장 메뉴" aria-haspopup="true" aria-expanded="false"><span class="more-dots" aria-hidden="true">⋯</span></button>' : ''}</div>`;
   }
   const pickable = rows => rows.filter(x => !hidden(x.note)).map(x => x.note.id);
+  let drawing = false;
   function drawList() {
     if (S.phase === 'loading' || S.phase === 'idle') { list.innerHTML = waitHtml({rows: 3, h: 96}); return; }
     if (S.phase === 'fail') { list.innerHTML = failHtml({retry: 'data-lw-retry'}); return; }
@@ -116,15 +134,20 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
     const rows = items();
     pick.prune(pickable(rows));
     const chipsAt = list.querySelector('.lw-chips')?.scrollLeft || 0;
-    const held = list.contains(document.activeElement) ? document.activeElement.closest('[data-lw-open],[data-lw-kind]') : null;
-    const back = held?.matches('[data-lw-open]') ? `[data-lw-open="${CSS.escape(held.dataset.lwOpen)}"]` : held ? `[data-lw-kind="${CSS.escape(held.dataset.lwKind)}"]` : '';
-    const body = rows.length ? `<div class="lw-grid" role="group" aria-label="옷 ${rows.length}벌">${rows.map(cardHtml).join('')}</div>` : emptyHtml(S.notes.length ? '이 종류의 옷 없음' : EMPTY, {hint: S.notes.length ? '' : EMPTY_HINT});
-    list.innerHTML = headHtml(rows) + body;
+    // 메모를 쓰는 중에 다시 그려도 쓰던 글·커서가 남는다.
+    const pen = list.contains(document.activeElement) && document.activeElement.matches('[data-lw-memo-in]') ? document.activeElement : null;
+    const writing = pen && {id: pen.dataset.lwMemoIn, value: pen.value, start: pen.selectionStart, end: pen.selectionEnd};
+    const held = list.contains(document.activeElement) ? document.activeElement.closest('[data-lw-open],[data-lw-kind],[data-lw-look],[data-lw-cond]') : null;
+    const back = held?.matches('[data-lw-look]') ? '[data-lw-look]' : held?.matches('[data-lw-cond]') ? `[data-lw-card="${CSS.escape(held.closest('[data-lw-card]').dataset.lwCard)}"] [data-lw-cond="${CSS.escape(held.dataset.lwCond)}"]` : held?.matches('[data-lw-open]') ? `[data-lw-open="${CSS.escape(held.dataset.lwOpen)}"]` : held ? `[data-lw-kind="${CSS.escape(held.dataset.lwKind)}"]` : '';
+    const body = rows.length ? `<div class="${detailed() ? 'lw-rows' : 'lw-grid'}" role="group" aria-label="옷 ${rows.length}벌">${rows.map(detailed() ? rowHtml : cardHtml).join('')}</div>` : emptyHtml(S.notes.length ? '이 종류의 옷 없음' : EMPTY, {hint: S.notes.length ? '' : EMPTY_HINT});
+    drawing = true; list.innerHTML = headHtml(rows) + body; drawing = false;
     const chipBox = list.querySelector('.lw-chips'); if (chipBox) chipBox.scrollLeft = chipsAt;
     for (const slot of list.querySelectorAll('[data-lw-photo]')) fillPhoto(slot, noteOf(slot.dataset.lwPhoto), 'small');
+    fitAll(list); // 여러 줄 메모는 처음부터 다 보인다
     const bar = list.querySelector('[data-lw-bar]');
     if (bar) { bindSelectBarMenu(bar, {rows: () => [...pick.items || []].map(id => cardEl(id)).filter(Boolean), count: () => pick.size}); fitSelectBar(bar); }
-    if (back) list.querySelector(back)?.focus({preventScroll: true});
+    if (writing) { const t = list.querySelector(`[data-lw-memo-in="${CSS.escape(writing.id)}"]`); if (t) { t.value = writing.value; t.focus({preventScroll: true}); t.setSelectionRange(writing.start, writing.end); } }
+    else if (back) list.querySelector(back)?.focus({preventScroll: true});
   }
   function fillPhoto(slot, note, size) {
     const file = note && firstPhoto(note); if (!file) return;
@@ -243,8 +266,33 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
   }
   function setMemo(id, text) {
     const note = noteOf(id), before = String(note?.raw_text || ''); if (!note || note.doc || text === before) return;
-    void quickAct({key: `cloth:${id}:memo`, apply: () => patchNote(id, n => ({...n, raw_text: text})), revert: () => patchNote(id, n => ({...n, raw_text: before})),
+    // 목록을 다시 그리지 않고 그 칸 글만 맞춘다 — 메모를 쓰다가 다른 단추를 누르면 초점이 먼저 빠지는데, 그때 단추를 새로 그리면 그 누름이 사라진다.
+    const put = value => {
+      S.notes = S.notes.map(n => n.id === id ? {...n, raw_text: value} : n); if (!here()) return;
+      const t = list.querySelector(`[data-lw-memo-in="${CSS.escape(id)}"]`); if (t && t !== document.activeElement && t.value !== value) { t.value = value; fitAll(list); }
+      if (S.open === id) drawDetail();
+    };
+    void quickAct({key: `cloth:${id}:memo`, apply: () => put(text), revert: () => put(before),
       send: () => inLine(id, async () => { const row = await saveNoteDoc(id, {title: noteOf(id)?.title || note.title, raw_text: text}, rt); merge(id, row); return row; })});
+  }
+  function setLook(look) {
+    const r = root(); if (!r) return;
+    const before = r.table_view, put = view => { S.folders = S.folders.map(f => f.id === r.id ? {...f, table_view: view} : f); if (here()) drawList(); };
+    void quickAct({key: 'wardrobe:look', apply: () => put(wardrobeLookView(r, look)), revert: () => put(before), send: () => saveLook(r, look, rt)});
+  }
+  // 상태 한 번 누르기: 좋음·보통·수선 필요는 하나만(다시 누르면 비움), 애착템은 따로. 예전 옷장이라 칸이 없으면 칸부터 더한다.
+  let adding = null;
+  async function setCondition(id, label) {
+    const name = label === FAVORITE ? FAVORITE : CONDITION, find = () => { const n = noteOf(id); return n && propNamed(propsOf(n), name); };
+    if (!find()) {
+      const scope = ownerScope(rt);
+      try { adding ||= ensureDetailProps(root(), S.folders, rt).finally(() => { adding = null; }); const folders = await adding; if (scope !== ownerScope(rt)) return; S.folders = folders; }
+      catch { notify('상태를 저장하지 못했어요. 다시 눌러 주세요.', {error: true, record: false}); return; }
+    }
+    const note = noteOf(id), prop = find(); if (!note) return;
+    if (!prop) { notify(`'${name}' 칸이 삭제되어 있어 저장할 곳이 없어요`, {error: true, record: false}); return; }
+    const now = note.props?.[prop.id], want = name === FAVORITE ? true : (prop.options || []).find(o => o.name === label)?.id;
+    if (want) setProps(id, {[prop.id]: now === want ? null : want});
   }
   function setWorn(id, day, on) {
     const note = noteOf(id); if (!note) return;
@@ -389,6 +437,8 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
     if (b.matches('[data-lw-retry]')) { void load(); return; }
     if (b.matches('[data-lw-new]')) { openNew(b); return; }
     if (b.matches('[data-lw-screen]')) { screenMenu(b); return; }
+    if (b.matches('[data-lw-look]')) { setLook(detailed() ? 'grid' : 'detail'); return; }
+    if (b.dataset.lwCond) { void setCondition(b.closest('[data-lw-card]').dataset.lwCard, b.dataset.lwCond); return; }
     if (b.hasAttribute('data-lw-kind')) { const id = b.dataset.lwKind || null; S.kind = id === S.kind ? null : id; drawList(); return; }
     if (b.matches('[data-lw-pick-close]')) { pick.stop(); drawList(); return; }
     if (b.matches('[data-lw-pick-all]')) { const ids = idsNow(); pick.items = ids.every(id => pick.has(id)) ? new Set() : new Set(ids); drawList(); return; }
@@ -396,7 +446,9 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
     if (b.dataset.lwMore) { clothMenu(b, b.dataset.lwMore); return; }
     if (b.dataset.lwOpen) { if (pick.active || e.ctrlKey || e.metaKey || e.shiftKey) pickTap(b.dataset.lwOpen, e); else show(b.dataset.lwOpen); }
   });
+  list.addEventListener('focusout', e => { if (!drawing && e.target.matches?.('[data-lw-memo-in]')) setMemo(e.target.dataset.lwMemoIn, e.target.value); });
   list.addEventListener('contextmenu', e => {
+    if (e.target.closest?.('textarea')) return; // 글 칸은 브라우저 붙여 넣기 메뉴 그대로
     const card = e.target.closest?.('[data-lw-card]'); if (!card) return;
     if (e.pointerType === 'touch') { e.preventDefault(); return; }
     const at = appMenuPoint(e, card, {rowOnly: true}); if (!at) return;
@@ -407,7 +459,7 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
   const dropHold = () => { clearTimeout(hold?.timer); hold = null; };
   list.addEventListener('pointerdown', e => {
     dropHold(); held = false;
-    const card = e.pointerType === 'touch' && e.isPrimary && !e.target.closest('[data-lw-more]') ? e.target.closest('[data-lw-card]') : null; if (!card || card.hasAttribute('data-lw-locked')) return;
+    const card = e.pointerType === 'touch' && e.isPrimary && !e.target.closest('[data-lw-more],.lw-set') ? e.target.closest('[data-lw-card]') : null; if (!card || card.hasAttribute('data-lw-locked')) return;
     hold = {x: e.clientX, y: e.clientY, timer: setTimeout(() => { hold = null; held = true; try { navigator.vibrate?.(10); } catch { /* 진동 없음 */ } pick.hold([card.dataset.lwCard]); drawList(); }, LONG_PRESS_MS)};
   });
   window.addEventListener('pointermove', e => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > LONG_PRESS_MOVE) dropHold(); }, {passive: true});
@@ -423,7 +475,7 @@ export function mountWardrobe(el, rt = window.KPTURuntime) {
   // 그림 칸 화살표: 좌우 한 칸, 위아래 한 줄.
   list.addEventListener('keydown', e => {
     const now = e.target.closest?.('[data-lw-open]'); if (!now || e.ctrlKey || e.metaKey || e.altKey) return;
-    const cards = [...list.querySelectorAll('[data-lw-open]')], cols = getComputedStyle(list.querySelector('.lw-grid')).gridTemplateColumns.split(' ').length;
+    const cards = [...list.querySelectorAll('[data-lw-open]')], cols = getComputedStyle(list.querySelector('.lw-grid,.lw-rows')).gridTemplateColumns.split(' ').length;
     const step = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols}[e.key]; if (!step) return;
     const next = cards[cards.indexOf(now) + step]; if (next) { e.preventDefault(); next.focus(); }
   });
