@@ -19,6 +19,7 @@ const TABLE = '/rest/v1/app_tg_contacts', FIND = '/functions/v1/tg-send?action=a
 const when = at => formatSeoulTime(at, {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'});
 // 고치는 칸은 한 번에 하나만 열린다(줄마다 되풀이되는 단추가 아님).
 const FORM_FOOT = '<div class="btn-row tgk-foot"><button type="button" class="row-act tgk-add" data-tgk-add>직책 추가</button><button type="button" class="secondary" data-tgk-close>취소</button><button type="submit" class="primary">저장</button></div>';
+const findFoot = busy => `<div class="btn-row tgk-foot"><button type="button" class="secondary" data-tgk-find-close>취소</button><button type="submit" class="primary"${busy ? ' disabled' : ''}>찾기</button></div>`;
 
 export function mountTgContacts(host, {rt = window.KPTURuntime} = {}) {
   let people = null, trash = [], orgs = new Map(), picks = [], failed = false, editing = null, roles = [], busy = false, turn = 0, layer = null;
@@ -42,12 +43,11 @@ export function mountTgContacts(host, {rt = window.KPTURuntime} = {}) {
 
   // 찾기 칸: 입력 + [찾기], 아래에 찾은 사람 줄(누르면 넣기). 이미 있는 사람인지는 넣을 때 서버가 본다.
   const foundHtml = (p, i) => `<button type="button" class="row-act sl-row tgk-found" data-tgk-pick="${i}"${finder.busy ? ' disabled' : ''}><span class="sl-text"><span class="sl-label">${esc(cleanName(p.name))}${p.self ? ' (나)' : ''}</span><span class="sl-desc">${esc([p.username ? `@${p.username}` : '', p.is_contact ? '연락처' : '', p.last_chat_on ? `마지막 대화 ${p.last_chat_on.slice(2).replaceAll('-', '. ')}.` : ''].filter(Boolean).join(' · '))}</span></span></button>`;
-  const findFoot = () => `<div class="btn-row tgk-foot"><button type="button" class="secondary" data-tgk-find-close>취소</button><button type="submit" class="primary"${finder.busy ? ' disabled' : ''}>찾기</button></div>`;
   const finderHtml = () => finder ? `<form class="tgk-form" data-tgk-finder aria-label="텔레그램에서 사람 찾기">
     <div class="sl-row ps-field"><label class="ps-field-label" for="tgkFind">찾기</label><input id="tgkFind" type="text" data-tgk-query value="${esc(finder.query)}" maxlength="64" placeholder="이름이나 @아이디" autocomplete="off" enterkeyhint="search"></div>
     ${finder.rows ? finder.rows.map(foundHtml).join('') : finder.busy ? waitHtml({rows: 2}) : ''}
     <p class="sl-status${finder.error ? ' sl-error' : ''}" role="status" data-tgk-say>${esc(finder.text || '')}</p>
-    ${findFoot()}</form>`
+    ${findFoot(finder.busy)}</form>`
     : '<button type="button" class="row-act tgk-new" data-tgk-new>+ 사람</button>';
   // 찾기 칸만 다시 그린다(쓰던 글·목록 자리 그대로).
   function drawFinder({focus = ''} = {}) {
