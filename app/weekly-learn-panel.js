@@ -4,7 +4,7 @@
 // - 규칙은 확정·후보·폐기(WEEKLY-규칙합의, weekly-feedback.mjs readRules). AI 초안은 확정만 본다. 후보는 환류 보고 '새 규칙 후보'에만
 //   뜨고 [넣기](확정) · ⋯ [고쳐서 넣기]·[빼기](폐기, 이유 한 줄은 안 써도 됨 — 요청함 11/01 23:42). 폐기 줄은 화면에 두지 않는다(접힘·[다시 후보로] 없음 — 명진 11/13, 데이터는 서버에 그대로). 확정 줄 [지우기]는 폐기로 옮긴다.
 // - 개선 제안도 같은 네 동작(WEEKLY-개발후보연결 6, 명진 11/02 00:07): [만들기](만들기로 보냄) · ⋯ [고쳐서 만들기]·[빼기](이유) + 묶음 [+ 추가]
-//   (내 개선 생각 한 줄 → 동작 기록, '만들기로 보낸 것'에 '손'으로 보임). 제안은 두 줄 — 굵게 '무엇이 좋아지나'(text), 엷게 '어떻게'(how).
+//   (내 개선 생각 한 줄 → 동작 기록, '만들기로 보낸 것'에 보임). 제안은 두 줄 — 굵게 '무엇이 좋아지나'(text), 엷게 '어떻게'(how).
 // - 성공 알림은 화면에 남기지 않고 작은 알림(small-notice.js notify, 2초)으로. 저장 중·오류만 그 자리 한 줄.
 // - 쓰기: 규칙 고치기·지우기·더하기·후보 답은 그 규칙이 든 행에, 개선 제안 [승인]/[아니]는 그 주 행에(weekly-draft-store.js changeWeekDocs —
 //   다시 읽고 그 칸만 바꿔 draft_saved_at 조건으로 씀). 브라우저 저장소에 아무것도 두지 않는다. 글은 로그에 쓰지 않는다.
@@ -233,7 +233,7 @@ export async function devInboxNotice(rc, rt = window.KPTURuntime) {
 }
 export const answerSuggestion = (week, id, answer, rt = window.KPTURuntime, fix = {}) =>
   changeWeekDocs({start:week, change:d => answerChange(d, id, answer, nowIso(), fix)}, rt);
-// [+ 추가]로 더한 내 개선 생각(동작 기록 'add', 개선 제안 칸) — 개발 후보 목록에 '손'으로.
+// [+ 추가]로 더한 내 개선 생각(동작 기록 'add', 개선 제안 칸) — 개발 후보 목록에.
 export const handIdeas = (rows = []) => rows.flatMap(r => (readPicks(r.picks)?.items ?? []).filter(x => x.kind === 'review' && x.cell === '개선 제안' && x.act === 'add').map(x => ({week:r.week_start, text:x.text, hand:true})));
 // 화면 상태(ui: {fixing, dropping, sfix, sdrop, sadd, value}) 하나를 단추에 맞게 바꾼다. 쓰기 단추면 {week, change, done} 를, 화면만 바뀌면 'ui' 를, 아니면 null.
 export function learnPress(b, root, ui, at = nowIso()) {
@@ -390,7 +390,7 @@ function draw(slot, start, s, rt) {
     d.append(el('h5', 'journal-weekly-sub', '만들기로 보낸 것'));
     // CC 전달 길(설계 25.2, PR 1793 dev-inbox)이 생겨 '준비 중' 한 줄은 지웠다(S61-27). 보낸 결과는 [만들기] 때 알림 끝 한 마디가 말한다.
     const list = el('ul', 'journal-kinds-off-list');
-    for (const x of dev) { const li = el('li'); li.append(el('span', 'journal-weekly-day', slash(x.week)), ' '); if (x.area) li.append(el('small', 'journal-learn-area', SUGGESTION_AREA[x.area]), ' '); if (x.hand) li.append(el('small', 'journal-learn-area', '손'), ' '); li.append(suggestionText(doc, x)); if (x.made) { const m = el('small', 'journal-muted', `만듦 #${x.made}`); m.dataset.learnMade = String(x.made); li.append(' ', m); } list.append(li); }
+    for (const x of dev) { const li = el('li'); li.append(el('span', 'journal-weekly-day', slash(x.week)), ' '); if (x.area) li.append(el('small', 'journal-learn-area', SUGGESTION_AREA[x.area]), ' '); li.append(suggestionText(doc, x)); if (x.made) { const m = el('small', 'journal-muted', `만듦 #${x.made}`); m.dataset.learnMade = String(x.made); li.append(' ', m); } list.append(li); }
     d.append(list); box.append(d);
   }
   const say = el('p', 'journal-line-status', s.ui.msg); say.dataset.journalLearnStatus = ''; say.setAttribute('role', 'status'); say.setAttribute('aria-live', 'polite');

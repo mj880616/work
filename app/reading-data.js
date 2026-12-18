@@ -3,7 +3,7 @@
 // - 원문 받아 오기(News에서 온 줄은 News 쪽 본문이 있으면 그것 먼저 — S68-32): 기존 Edge note-import(노트 '주소로 가져오기'와 같은 입구, 읽기 전용·로그인 owner만·내부 주소 차단·크기/시간/리다이렉트/robots 검사)에
 //   주소 하나만 보낸다. 답의 글자 블록을 글자로만 원문 사본 칸에 넣는다(HTML 없음). AI·발송·공유로 잇지 않는다.
 // - 한 번에 하나씩 차례로 받는다(같은 줄은 한 번). 바뀌면 'kptu:reading-changed'. 기기에 아무것도 저장하지 않는다(메모리뿐).
-import {LIST_COLS, LIST_LIMIT, newRow, bodyPatch, keepOwn, isId, linkOf, copyPatch, titleFixes, ownTitle} from './reading-model.mjs';
+import {LIST_COLS, NOTE_COLS, LIST_LIMIT, newRow, bodyPatch, keepOwn, isId, linkOf, copyPatch, titleFixes, ownTitle} from './reading-model.mjs';
 import {requestFailReason} from './note-import-model.mjs';
 import {openOnScreen} from './source-open.js';
 
@@ -23,22 +23,33 @@ const emit = detail => { try { window.dispatchEvent(new CustomEvent(CHANGED, {de
 // 거절(400/42703)되므로 칸 없이 다시 읽고 folderColumn()이 false — 화면은 모든 글을 '폴더 없음'으로 보이고 폴더 만들기·옮기기를 두지 않는다.
 let folderCol = null;
 export const folderColumn = () => folderCol;
-const colMissing = (e, col) => new RegExp(`(^|\\D)400(\\D|$)|42703|PGRST204|${col}`).test(`${e?.status || ''} ${e?.code || ''} ${e?.message || ''}`);
+// SAVEDWRITE ①: 직접 쓴 글 칸(note_id + 노트 끼워 읽기, DB 20261217193000)도 같은 방식 — 칸이 없는 서버면 그 칸만 빼고 다시 읽고 noteColumn()이 false
+// (화면은 [＋]를 지금처럼 주소 칸으로 열고 [직접 쓰기]를 두지 않는다). 더 새 칸(노트)부터 빼 본다.
+let noteCol = null;
+export const noteColumn = () => noteCol;
+const colMissing = (e, col) => new RegExp(`(^|\\D)400(\\D|$)|42703|PGRST204|PGRST200|${col}`).test(`${e?.status || ''} ${e?.code || ''} ${e?.message || ''}`);
+const listCols = () => LIST_COLS + (folderCol !== false ? ',folder_id' : '') + (noteCol !== false ? ',' + NOTE_COLS : '');
+const itemCols = () => LIST_COLS + (noteCol === true ? ',' + NOTE_COLS : '');
 export async function listItems() {
   const w = ws();
   if (!w) return [];
   const url = cols => `${T}?workspace_id=eq.${enc(w)}&select=${cols}&order=saved_at.desc&limit=${LIST_LIMIT}`;
-  let rows;
-  if (folderCol !== false) {
-    try { rows = await api(url(LIST_COLS + ',folder_id')); folderCol = true; }
-    catch (e) { if (!colMissing(e, 'folder_id')) throw e; folderCol = false; }
+  for (;;) {
+    try {
+      const rows = await api(url(listCols()));
+      if (folderCol === null) folderCol = true;
+      if (noteCol === null) noteCol = true;
+      return Array.isArray(rows) ? rows : [];
+    } catch (e) {
+      if (noteCol === null && colMissing(e, 'note')) { noteCol = false; continue; }
+      if (folderCol === null && colMissing(e, 'folder_id')) { folderCol = false; continue; }
+      throw e;
+    }
   }
-  if (folderCol === false) rows = await api(url(LIST_COLS));
-  return Array.isArray(rows) ? rows : [];
 }
 export async function getItem(id) {
   if (!isId(id) || !ws()) return null;
-  return first(await api(`${T}?id=eq.${enc(id)}&workspace_id=eq.${enc(ws())}&select=${LIST_COLS},body&limit=1`));
+  return first(await api(`${T}?id=eq.${enc(id)}&workspace_id=eq.${enc(ws())}&select=${itemCols()},body&limit=1`));
 }
 async function byUrl(url) {
   return first(await api(`${T}?workspace_id=eq.${enc(ws())}&url=eq.${enc(url)}&select=${LIST_COLS}&limit=1`));
@@ -59,6 +70,23 @@ export async function addItem(url, title = '') {
     }
     throw e;
   }
+}
+// SAVEDWRITE ①: 내 노트 한 장을 저장한 글 줄로(서버 함수 app_reading_add_note — 내 작업공간의 살아 있는 노트만 받는다, 같은 노트는 같은 줄).
+// → {row, created}. 줄은 노트 글자까지 다시 읽어 돌려준다(목록 첫 줄을 한 번에 그리게).
+export async function addNoteItem(noteId) {
+  if (!isId(noteId) || !ws()) throw Object.assign(new Error('login'), {code: 'session_required'});
+  const got = await api('/rest/v1/rpc/app_reading_add_note', {method: 'POST', body: {p_note_id: noteId}});
+  const out = Array.isArray(got) ? got[0] : got;
+  if (!isId(out?.id)) throw new Error('shape');
+  const row = await getItem(out.id);
+  if (!row?.id) throw Object.assign(new Error('gone'), {code: 'gone'});
+  emit({id: row.id, kind: 'add'});
+  return {row, created: out.created === true};
+}
+// 되돌리기·함께 지우기: 노트를 휴지통으로(노트 화면 [삭제]와 같은 owner RLS DELETE — 서버 가로채기가 휴지통 표시로 바꾼다).
+export async function trashNote(noteId) {
+  if (!isId(noteId) || !ws()) return;
+  await api(`/rest/v1/app_notes?id=eq.${enc(noteId)}&workspace_id=eq.${enc(ws())}`, {method: 'DELETE', prefer: 'return=minimal'});
 }
 // opts.keepalive: 화면을 바로 바꾸고 뒤에서 보내는 쪽(quick-act.js)이 넘긴다 — 화면을 닫아도 끝까지 보낸다.
 export async function patchItem(id, body, {keepalive = false} = {}) {

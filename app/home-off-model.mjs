@@ -8,6 +8,7 @@ export const HOME_OFF_CARDS = Object.freeze([
   Object.freeze({id: 'suggests', name: '이런 기록은 어때요?'}),
   Object.freeze({id: 'repeat', name: '습관'}), // HAB-홈(요청 4184): 홈 [하루] 맨 위 습관 한 줄
   Object.freeze({id: 'resurface', name: '다시 볼 밑줄'}), // READ-밑줄다시보기(요청 4214): 홈 [하루] 맨 아래 다시 볼 밑줄 한 줄
+  Object.freeze({id: 'review', name: '지난주 돌아보기'}), // MY-주간월간정리 1단계: 홈 [하루] 일·월요일 한 줄
 ]);
 const KNOWN = new Set(HOME_OFF_CARDS.map(c => c.id));
 export const homeOffCard = id => HOME_OFF_CARDS.find(c => c.id === id) || null;

@@ -1,0 +1,86 @@
+// LIFE-L2(요청 #4634): 생활 › 옷장이 쓰는 서버 길을 흉내 내는 가짜 서버(시험 메모리). 가짜 이름·값만. openHome의 beforeLoad로 설치한다.
+// - 노트 폴더 보기 설정 함수는 운영 판(20261218091000_note_folder_life)처럼 life를 작업공간에 값마다 폴더 하나만 받는다.
+// - 노트 고치기는 읽은 판(updated_at)이 같을 때만 1행이 바뀐다. fail(요청 종류) = 한 번 거절할 일 이름 모음.
+const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
+export const U = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+export const P = Object.fromEntries([['brand', '브랜드'], ['size', '사이즈'], ['price', '가격'], ['color', '색'], ['spring', '봄'], ['summer', '여름'], ['fall', '가을'], ['winter', '겨울'], ['bought', '산 날']].map(([k, name], i) => [k, { id: `p_cloth00${i}`, name }]));
+export const GRAY = 'o_gray0001', NAVY = 'o_navy0001';
+export const DEF = [{ ...P.brand, type: 'text' }, { ...P.size, type: 'text' }, { ...P.price, type: 'number', unit: '원' }, { ...P.bought, type: 'date' },
+  { ...P.color, type: 'select', options: [{ id: GRAY, name: '회색', color: 8 }, { id: NAVY, name: '남색', color: 1 }] }, ...['spring', 'summer', 'fall', 'winter'].map(k => ({ ...P[k], type: 'check' }))];
+export const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M20 10 L80 10 L85 90 L15 90 Z" fill="#c8b48c" stroke="#333"/></svg>';
+export const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
+export const note = (id, title, folder, extra = {}) => ({ id, workspace_id: 'w', kind: 'note', title, raw_text: '', occurred_at: '2026-10-01T01:00:00Z', created_at: '2026-10-01T01:00:00Z', updated_at: '2026-10-01T01:00:00Z',
+  archived_at: null, ai_export_allowed: true, attachments: [], metadata: folder ? { folder_id: folder } : {}, doc: null, tags: [], props: null, parent_note_id: null, record_kind: null, record_ref: null, ...extra });
+export const folder = (n, name, parent = null, extra = {}) => ({ id: U(n), workspace_id: 'w', parent_id: parent, name, sort_order: n * 1024, created_at: '2026-09-01T00:00:00Z', color: null, note_sort: null, props_def: null, table_view: null, record_role: null, record_ref: null, ...extra });
+export const closet = (view = { wardrobe: { on: true }, life: 'wardrobe' }) => [folder(1, '가상 옷장', null, { props_def: DEF, table_view: view }), folder(2, '상의', U(1)), folder(3, '하의', U(1)), folder(4, '코디', U(1)), folder(5, '가상 서랍')];
+export const clothes = () => [
+  note(U(101), '가상 회색 니트', U(2), { props: { [P.color.id]: GRAY, [P.price.id]: 39000, [P.fall.id]: true } }),
+  note(U(102), '가상 면바지', U(3), { metadata: { folder_id: U(3), wardrobe: { svg: SVG } } }),
+  note(U(103), '가상 남색 셔츠', U(2), { props: { [P.color.id]: NAVY }, attachments: [{ drive_file_id: 'f1', file_name: 'a.png', mime_type: 'image/png', size: 70 }] }),
+  note(U(104), '가상 코디 1', U(4)),
+  note(U(105), '다른 노트', U(5)),
+];
+
+export function wardrobeServer(page, { folders = closet(), notes = clothes(), taken = null } = {}) {
+  const s = { folders, notes, trash: [], writes: [], views: [], uploads: 0, fail: new Set(), hold: null };
+  let clock = 0, seq = 500;
+  const stamp = () => `2026-10-06T01:00:${String(++clock % 60).padStart(2, '0')}.${String(clock).padStart(3, '0')}Z`;
+  const eq = (q, k) => (q.get(k) || '').replace(/^eq\./, '');
+  const json = (r, data, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
+  const failed = name => s.fail.delete(name);
+  const install = async () => {
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes', async r => {
+      const req = r.request(), q = new URL(req.url()).searchParams, m = req.method(), id = eq(q, 'id');
+      if (m === 'GET') {
+        if (q.get('kind') !== 'eq.note') return r.fallback();
+        const or = q.get('or') || '', only = or.match(/folder_id\.in\.\(([^)]*)\)/)?.[1].split(','), many = (q.get('id') || '').match(/^in\.\((.*)\)$/)?.[1].split(',');
+        const rows = s.notes.filter(n => (!only || only.includes(n.metadata?.folder_id)) && (many ? many.includes(n.id) : !id || n.id === id));
+        if ((q.get('select') || '').includes('folder_id:metadata')) return json(r, rows.map(n => ({ id: n.id, folder_id: n.metadata.folder_id || null, folder: n.metadata.folder || null })));
+        return json(r, rows);
+      }
+      const body = req.postDataJSON?.() || null;
+      if (m === 'POST' && body?.kind !== 'note') return r.fallback();
+      s.writes.push({ m, id, body });
+      if (s.hold) await s.hold;
+      if (m === 'POST') { if (failed('create')) return json(r, { message: 'x' }, 500); const row = note(U(++seq), body.title, null, { ...body, updated_at: stamp(), created_at: stamp() }); s.notes.unshift(row); return json(r, [row], 201); }
+      const row = s.notes.find(n => n.id === id);
+      if (m === 'DELETE') { if (failed('delete') || !row) return json(r, [], 200); s.notes = s.notes.filter(n => n !== row); s.trash.push(row); return json(r, [{ id }]); }
+      if (failed('patch')) return json(r, { message: 'x' }, 500);
+      if (!row || (q.get('updated_at') && eq(q, 'updated_at') !== row.updated_at)) return json(r, []);
+      Object.assign(row, body); return json(r, [row]);
+    });
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_folders', r => {
+      const req = r.request(), q = new URL(req.url()).searchParams, m = req.method(), id = eq(q, 'id');
+      if (m === 'GET') return json(r, id ? s.folders.filter(f => f.id === id) : s.folders);
+      if (m === 'POST') { const b = req.postDataJSON(), row = { ...folder(++seq, b.name, b.parent_id), sort_order: b.sort_order }; s.folders.push(row); s.writes.push({ m: 'FOLDER', body: b }); const { id: fid, parent_id, name, sort_order, created_at } = row; return json(r, [{ id: fid, parent_id, name, sort_order, created_at }], 201); }
+      if (m === 'DELETE') { s.folders = s.folders.filter(f => f.id !== id); s.writes.push({ m: 'FOLDER-DELETE', id }); return json(r, [{ id }]); }
+      return json(r, { message: 'x' }, 500);
+    });
+    await page.route(u => u.origin === SB && u.pathname.startsWith('/rest/v1/rpc/app_note_folder_set_'), r => {
+      const b = r.request().postDataJSON(), x = s.folders.find(f => f.id === b.p_id);
+      if (r.request().url().includes('props_def')) { x.props_def = b.p_def; return json(r, { ok: true, id: b.p_id, props_def: b.p_def }); }
+      s.views.push(b);
+      if (failed('view')) return json(r, { message: 'x' }, 500);
+      if (taken && b.p_view?.life) { s.folders.push(...taken()); taken = null; }
+      if (b.p_view?.life && s.folders.some(f => f !== x && f.table_view?.life === b.p_view.life)) return json(r, { code: '23505', message: 'NOTE_FOLDER_LIFE_TAKEN' }, 409);
+      x.table_view = b.p_view; return json(r, { ok: true, id: b.p_id, table_view: b.p_view });
+    });
+    await page.route(u => u.origin === SB && u.pathname === '/functions/v1/basket-files', r => {
+      const req = r.request();
+      if (req.method() === 'GET') return r.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+      const id = (req.postDataBuffer()?.toString('latin1') || '').match(/name="note_id"\r\n\r\n([0-9a-f-]+)/)?.[1], row = s.notes.find(n => n.id === id);
+      if (!row) return r.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+      s.uploads++; if (failed('upload')) return json(r, { error: 'x', code: 'x' }, 500);
+      const file = `up${s.uploads}`; row.attachments = [...row.attachments, { drive_file_id: file, file_name: 'n.jpg', mime_type: 'image/jpeg', size: 10 }]; row.updated_at = stamp();
+      return json(r, { ok: true, note_id: id, attachments: row.attachments, added: [file] });
+    });
+    await page.route(u => u.origin === SB && /\/rpc\/app_trash_(list|restore)$/.test(u.pathname), r => {
+      const b = r.request().postDataJSON(); if (b?.p_kind !== 'note') return r.fallback();
+      if (r.request().url().endsWith('restore')) { const row = s.trash.find(n => n.id === b.p_id); s.trash = s.trash.filter(n => n !== row); s.notes.push(row); return json(r, true); }
+      return json(r, s.trash.map(n => ({ kind: 'note', note_kind: 'note', id: n.id, title: n.title, deleted_at: '2026-10-06T01:00:00Z' })));
+    });
+    await page.route(SB + '/rest/v1/app_record_links?**', r => json(r, []));
+  };
+  return { s, install, row: id => s.notes.find(n => n.id === id), patches: id => s.writes.filter(w => w.m === 'PATCH' && w.id === id) };
+}

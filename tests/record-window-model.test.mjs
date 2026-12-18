@@ -245,3 +245,58 @@ test('확정 뒤 고친 보고용 글·뺀 줄은 사진 줄 위에 보인다(si
   const before = [mk(b.key, {choice: 'out'}, '2026-11-17T00:00:00Z')];
   assert.deepEqual(m.snapshotView({org: A, week: W, snapshot, records: [a, b], marks: before, section: 'site'}).lines.map(l => l.text), ['가상 찬반투표', '가상 선전전']);
 });
+
+// ---- 요청 4728: [요약|원문] ----
+const LONG_TEXT = '11/17 가짜 교섭 1차 경과를 공유함. 사측은 다음 주까지 답을 주기로 했고 쟁점은 세 가지로 좁혀짐\n\n- 임금: **2안** 다시 검토\n1) 인력 충원은 다음 교섭에서';
+const WHOLE = '가짜 교섭 1차 경과를 공유함. 사측은 다음 주까지 답을 주기로 했고 쟁점은 세 가지로 좁혀짐\n임금: 2안 다시 검토\n1) 인력 충원은 다음 교섭에서';
+const mark = (key, report_body, x = {}) => ({id: 'm' + key, week_start: W, section: 'org', ref_kind: 'org_update', ref_key: key, report_body, choice: null, detail: null, updated_at: '2026-11-17T00:00:00Z', ...x});
+test('원문으로 쓰기: 그 주 전체·줄마다, 줄바꿈 그대로·표시 기호만 걷고, 직접 쓴 글은 그대로', () => {
+  const a = R('2026-11-17', LONG_TEXT), b = R('2026-11-18', LONG_TEXT.replace('11/17 ', '')), c = R('2026-11-19', '짧은 기록'), d = R('2026-11-20', LONG_TEXT);
+  const marks = [mark(b.key, '직접 쓴 보고용 글')], cell = (orgText, x = {}) => m.orgCell({org: A, week: W, records: [a, b, c, d], marks, orgText, ...x}).shown;
+  const short = cell(null);
+  assert.deepEqual(short.map(l => l.whole), [false, false, false, false]);
+  assert.deepEqual(short.map(l => l.canWhole), [true, false, false, true]); // 직접 쓴 글·원래 한 줄인 기록에는 고를 것이 없다
+  assert.match(short[0].text, /…$/);
+  const all = cell({week: W, all: true, lines: {[d.key]: 'short'}});
+  assert.deepEqual(all.map(l => l.text), [WHOLE, '직접 쓴 보고용 글', '짧은 기록', short[3].text]);
+  assert.equal(cell({week: W, all: false, lines: {[a.key]: 'full'}})[0].text, WHOLE);
+  assert.deepEqual(m.lineTexts(all[0]), [`- 11.17. ${WHOLE.split('\n')[0]}`, '임금: 2안 다시 검토', '1) 인력 충원은 다음 교섭에서']);
+  assert.deepEqual(m.lineTexts(short[0]), [m.lineText(short[0])]);
+  // 3. 투쟁 사업장 칸도 같은 글.
+  assert.equal(m.siteCell({org: A, week: W, records: [a], orgText: {week: W, all: true, lines: {}}}).shown[0].text, WHOLE);
+});
+test('옛 [수정]이 원문을 통째로 저장한 줄: 요약에서는 예전처럼 한 줄, 원문에서는 원문', () => {
+  const a = R('2026-11-17', LONG_TEXT), marks = [mark(a.key, LONG_TEXT.trim())];
+  const one = t => m.orgCell({org: A, week: W, records: [a], marks, orgText: t}).shown[0];
+  assert.equal(one(null).text, m.orgCell({org: A, week: W, records: [a]}).shown[0].text);
+  assert.equal(one({week: W, all: true, lines: {}}).text, WHOLE);
+});
+test('원문으로 쓰는 줄의 [수정]: 칸은 보이는 원문, 그대로 저장하면 표시 없음, 1000자를 넘으면 저장하지 않음', () => {
+  const l = m.orgCell({org: A, week: W, records: [R('2026-11-17', LONG_TEXT)], orgText: {week: W, all: true, lines: {}}}).shown[0];
+  assert.equal(m.editBase(l), WHOLE);
+  assert.deepEqual(m.reportChange(l, WHOLE), {ok: true, value: null});
+  assert.equal(m.reportChange(l, `${WHOLE}\n덧붙임`).value, `${WHOLE}\n덧붙임`);
+  assert.equal(m.reportChange(l, '가'.repeat(1001)).ok, false);
+});
+test('[요약|원문]을 바꿔도 같은 날 줄 차례는 그대로', () => {
+  const recs = [R('2026-11-17', LONG_TEXT, {one_line: '하 한 줄'}), R('2026-11-17', '나 ' + LONG_TEXT, {one_line: '가 한 줄'})];
+  const ids = t => m.orgCell({org: A, week: W, records: recs, orgText: t}).shown.map(l => l.key);
+  assert.deepEqual(ids({week: W, all: true, lines: {}}), ids(null));
+});
+test('확정 사진: 원문으로 쓴 줄은 줄바꿈까지 남고, 확정한 그 주에 고르기를 바꾼 줄만 다시 쓴다', () => {
+  const a = R('2026-11-17', LONG_TEXT), b = R('2026-11-18', LONG_TEXT.replace('11/17', '11/18')), on = {week: W, all: true, lines: {}};
+  const row = m.snapshotRow({org: A, lines: m.orgCell({org: A, week: W, records: [a, b], orgText: on}).shown});
+  assert.deepEqual(row.lines.map(l => [l.full, l.text]), [[true, WHOLE], [true, WHOLE]]);
+  const snapshot = {week_start: W, confirmed_at: '2026-11-20T00:00:00Z', rows: [row]};
+  const edited = [m.recordItem({id: a.key, organization_id: A, raw_text: '확정 뒤 고친 기록', occurred_at: `2026-11-17T12:00:00+09:00`}), b];
+  const view = (orgText, records = [a, b]) => m.snapshotView({org: A, week: W, snapshot, records, orgText}).lines;
+  assert.deepEqual(view(on, edited).map(l => l.text), [WHOLE, WHOLE]); // 확정한 글은 기록을 고쳐도 그대로
+  assert.deepEqual(view(null).map(l => l.whole), [true, true]);
+  const back = view({week: W, all: true, lines: {[b.key]: 'short'}});
+  assert.equal(back[0].text, WHOLE); assert.match(back[1].text, /…$/);
+  // 이 기능 전에 확정한 사진(full 없음)은 앞 주에서 이어 쓴 원문 고르기로 바뀌지 않는다 — 그 주에 직접 바꾼 때만.
+  const old = {...snapshot, rows: [{...row, lines: row.lines.map(({full, ...l}) => ({...l, text: l.text.split('\n')[0]}))}]};
+  const was = t => m.snapshotView({org: A, week: W, snapshot: old, records: [a, b], orgText: t}).lines;
+  assert.ok(was({week: '2026-11-09', all: true, lines: {}}).every(l => !l.whole && !l.text.includes('\n')));
+  assert.deepEqual(was(on).map(l => l.text), [WHOLE, WHOLE]);
+});
