@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+// TRASH-자료실자료 ②: 파일을 Drive 휴지통으로 보내고 자료 행을 지우는 길은 휴지통 자료의 영구 삭제(action 'purge')로 옮겼다. [삭제]는 휴지통 표시만(document-actions-document-trash.test.mjs).
 import { harness } from '../fixtures/document-actions-harness.mjs';
 
 const drive = calls => calls.filter(c => c.path.includes('googleapis.com/drive/v3/files/'));
@@ -8,7 +9,7 @@ const recordDeletes = calls => calls.filter(c => c.method === 'DELETE' && c.path
 
 test('moves Drive file to trash before removing the library record, with no Drive DELETE', async () => {
   const h = harness();
-  assert.equal((await h.send()).status, 200);
+  assert.equal((await h.purge()).status, 200);
   assert.deepEqual(drive(h.calls).map(c => c.method), ['GET', 'PATCH']);
   assert.deepEqual(JSON.parse(drive(h.calls)[1].body), { trashed: true });
   assert.equal(drive(h.calls).filter(c => c.method === 'DELETE').length, 0);
@@ -18,23 +19,24 @@ test('moves Drive file to trash before removing the library record, with no Driv
 
 test('failed trash move leaves the library record and returns an error', async () => {
   const h = harness({ patchStatus: 503 });
-  const result = await h.send();
+  const result = await h.purge();
   assert.equal(result.status, 400);
-  assert.match(result.body.error, /휴지통 이동에 실패/);
+  assert.equal(result.body.code, 'RESULT_UNKNOWN');
+  assert.equal(result.body.drive_result, 'unknown');
   assert.equal(recordDeletes(h.calls).length, 0);
   assert.equal(drive(h.calls).filter(c => c.method === 'DELETE').length, 0);
 });
 
 test('already trashed file removes only the library record', async () => {
   const h = harness({ trashed: true });
-  assert.equal((await h.send()).status, 200);
+  assert.equal((await h.purge()).status, 200);
   assert.deepEqual(drive(h.calls).map(c => c.method), ['GET']);
   assert.equal(recordDeletes(h.calls).length, 2);
 });
 
 test('missing Drive file at lookup removes the library record without Drive DELETE', async () => {
   const h = harness({ getStatus: 404 });
-  assert.equal((await h.send()).status, 200);
+  assert.equal((await h.purge()).status, 200);
   assert.deepEqual(drive(h.calls).map(c => c.method), ['GET']);
   assert.equal(drive(h.calls).filter(c => c.method === 'DELETE').length, 0);
   assert.equal(recordDeletes(h.calls).length, 2);
@@ -42,22 +44,22 @@ test('missing Drive file at lookup removes the library record without Drive DELE
 
 test('missing Drive file at trash move removes the library record', async () => {
   const h = harness({ patchStatus: 404 });
-  assert.equal((await h.send()).status, 200);
+  assert.equal((await h.purge()).status, 200);
   assert.deepEqual(drive(h.calls).map(c => c.method), ['GET', 'PATCH']);
   assert.equal(recordDeletes(h.calls).length, 2);
 });
 
 for (const getStatus of [500, 403]) test(`Drive lookup ${getStatus} leaves the library record`, async () => {
   const h = harness({ getStatus });
-  const result = await h.send();
+  const result = await h.purge();
   assert.equal(result.status, 400);
-  assert.match(result.body.error, /상태를 확인하지 못했습니다/);
+  assert.equal(result.body.code, 'FAILED');
   assert.equal(recordDeletes(h.calls).length, 0);
 });
 
 test('non-owner cannot touch Drive or remove a record', async () => {
   const h = harness({ role: 'member' });
-  assert.equal((await h.send()).status, 400);
+  assert.equal((await h.purge()).status, 400);
   assert.equal(drive(h.calls).length, 0);
   assert.equal(recordDeletes(h.calls).length, 0);
 });
