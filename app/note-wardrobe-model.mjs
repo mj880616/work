@@ -2,7 +2,7 @@
 // 그리는 곳은 생활 › 옷장(life-wardrobe.js) 하나. 옷 1벌 = '옷장' 폴더(table_view.life = 'wardrobe') 나무 안 노트 1개. 종류 = 옷장 바로 아래 하위 폴더(상의·하의·겉옷·신발·소품 등, 사람이 만든 이름 그대로).
 // 그림 = 노트 metadata.wardrobe.svg(Claude 연결이 서버 검사 뒤 저장, 앱은 data: 주소 그림 요소로만 그림) → 없으면 첫 사진 첨부 → 없으면 종류·색 아이콘(AI 아님).
 // 칸(브랜드·사이즈·색…)은 노트 속성(NTP) 그대로 — 옷장 틀은 note-props-model.mjs PROP_TEMPLATES 'wardrobe'.
-import {effectiveProps, optionOf, patchTableView, templateDef} from './note-props-model.mjs';
+import {effectiveProps, optionOf, patchTableView, propsDef, templateDef} from './note-props-model.mjs';
 import {lifeFolder} from './life-folders.mjs';
 
 // 생활 › 옷장이 쓰는 폴더: life 표시가 붙은 것, 없으면 예전에 노트에서 [옷장으로 보기]로 켜 둔 폴더(정렬 차례로 첫째 — 열 때 life를 붙인다).
@@ -61,7 +61,7 @@ export const firstPhoto = note => (Array.isArray(note?.attachments) ? note.attac
 // 아이콘 모양: 종류 폴더 이름으로 고른다(사람이 고친 이름이어도 낱말이 들어 있으면 맞춤). 모르면 옷걸이.
 const SHAPES = [
   ['outer', /겉옷|아우터|코트|패딩|재킷|자켓/],
-  ['bottom', /하의|바지|치마|스커트/],
+  ['bottom', /하의|바지|팬츠|치마|스커트/],
   ['shoes', /신발|구두|운동화|부츠/],
   ['acc', /소품|모자|가방|목도리|장갑|양말|액세서리/],
   ['top', /상의|셔츠|니트|티|블라우스/],
@@ -137,9 +137,34 @@ export function withDetailProps(folder, folders, rand) {
   const need = DETAIL_PROPS.filter(n => !have.has(n));
   return need.length ? templateDef(def, 'wardrobe', rand, need) : null;
 }
-// 사진 옆 한 줄: 브랜드 · 색 · 사이즈 · 계절. 빈 칸은 건너뛴다.
+// ---------- 핏·실측 숫자 칸(요청 4749번, 설계 docs/design/wardrobe.md 11-5 결정 15) ----------
+// 종류 폴더(상의·하의·겉옷…)마다 맞는 칸만 그 폴더의 칸 세트에 둔다 — 종류를 바꾸면 그 종류의 칸이 나온다. 신발·소품 등은 없음.
+export const FIT = '핏', FITS = Object.freeze(['끼임', '딱', '적당', '큼']), MEASURE_MEMO = '실측';
+const TOP = ['어깨', '가슴 단면', '총장', '소매'], BOTTOM = ['허리 단면', '엉덩이 단면', '허벅지 단면', '밑위', '밑단', '총장'];
+export const measureNames = kindName => ({top:TOP, outer:TOP, bottom:BOTTOM})[shapeOf(kindName)] || [];
+// 종류 폴더에 아직 없는 핏·실측 칸을 더한 칸 세트. 사람이 지운 칸은 되살리지 않는다. 더할 것이 없거나 자리가 없으면 null.
+export function withMeasureProps(folder, folders, rand) {
+  const names = measureNames(folder?.name); if (!names.length) return null;
+  const def = Array.isArray(folder.props_def) ? folder.props_def : [], have = new Set([...def, ...effectiveProps(folder.id, folders)].map(p => p.name));
+  const need = [{name:FIT, type:'select', options:[['끼임', 4], ['딱', 2], ['적당', 3], ['큼', 1]]}, ...names.map(name => ({name, type:'number', unit:'cm'}))].filter(p => !have.has(p.name));
+  if (!need.length) return null;
+  try { return propsDef(def, need, rand); } catch { return null; }
+}
+// cm 칸: 'cm'·공백을 떼고 0~999.99. 빈 글 = null(지움), 숫자가 아니면 undefined(저장 안 함).
+export function parseMeasure(raw) {
+  const t = String(raw ?? '').replace(/cm|\s/gi, '');
+  if (!t) return null;
+  return /^\d{1,3}(\.\d{1,2})?$/.test(t) ? Number(t) : undefined;
+}
+// 목록 한 줄: '어깨 47.5 · 가슴 단면 55.5 · 총장 66cm'. 적은 칸이 없으면 ''.
+export function measureText(note, props, kindName) {
+  const got = measureNames(kindName).map(name => [name, note?.props?.[propNamed(props, name, 'number')?.id]]).filter(([, v]) => typeof v === 'number');
+  return got.length ? got.map(([name, v]) => `${name} ${v}`).join(' · ') + 'cm' : '';
+}
+// 사진 옆 한 줄: 브랜드 · 색 · 사이즈 · 핏 · 계절. 빈 칸은 건너뛴다.
 export function detailLine(note, props) {
   const text = name => { const p = propNamed(props, name), v = p && note?.props?.[p.id]; return p && (p.type === 'select' ? optionOf(p, v)?.name : typeof v === 'string' ? v : '') || ''; };
   const seasons = SEASONS.filter(s => { const p = propNamed(props, s, 'check'); return p && note?.props?.[p.id] === true; }).join('·');
-  return [text('브랜드'), text('색'), text('사이즈'), seasons].filter(Boolean);
+  const fit = text(FIT);
+  return [text('브랜드'), text('색'), text('사이즈'), fit && `핏 ${fit}`, seasons].filter(Boolean);
 }

@@ -8,6 +8,17 @@ export const LIFE_VIEWS = Object.freeze({wardrobe: 'wardrobe', plants: 'plants'}
 export const lifeOf = folder => { const v = folder?.table_view?.life; return Object.hasOwn(LIFE_VIEWS, String(v)) ? v : null; };
 export const lifeFolder = (folders, kind) => (folders || []).find(f => lifeOf(f) === kind) || null;
 
+// 저장한 답(row)을 화면의 노트에 합친다. 새 판(updated_at)만 받고 칸 값은 옛것으로 두면, 다음 저장이 다른 기기가 적은 칸을 지운다 —
+// 그래서 칸 값도 답의 것으로 바꾸고, 이 화면에서 아직 보내지 않은 칸(mark)만 화면 값을 남긴다. 옷장·식물이 함께 쓴다.
+export function mergeSaved(note, row, mark = null) {
+  if (!row) return note;
+  const out = {...note, updated_at: row.updated_at || note.updated_at, ...(row.attachments ? {attachments: row.attachments} : {})};
+  if (!('props' in row)) return out;
+  const props = {...(row.props || {})};
+  for (const k of mark || []) { const v = note.props?.[k]; if (v == null) delete props[k]; else props[k] = v; }
+  return {...out, props};
+}
+
 // 생활이 관리하는 폴더와 그 아래 모든 폴더: 폴더 id → life 값.
 export function lifeFolderMap(folders = []) {
   const byId = new Map((folders || []).map(f => [f.id, f])), out = new Map();
