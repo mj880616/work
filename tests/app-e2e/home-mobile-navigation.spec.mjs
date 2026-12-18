@@ -42,7 +42,7 @@ for(const width of [390,760,761,1024,1440])test(`home and navigation at ${width}
   await expect(page.locator('#appView>.app-nav')).toBeVisible({visible:!mobile});
   if(mobile){
     // MENU-폰막대(요청 #4123): 폰 하단바는 어느 폭이든 숨긴 메뉴 뺀 모든 메뉴(menu-model.mjs phoneSplit).
-    expect(await page.locator('.mobile-tabs > button:not(#mobileMenuTab)').evaluateAll(ns=>ns.map(n=>n.dataset.menuId||n.dataset.view||n.dataset.basketKindNav))).toEqual(['home','note','calendar','files','photos','read','team']);
+    expect(await page.locator('.mobile-tabs > button:not(#mobileMenuTab)').evaluateAll(ns=>ns.map(n=>n.dataset.menuId||n.dataset.view||n.dataset.basketKindNav))).toEqual(['home','note','calendar','life','files','photos','read','team']); // LIFE-L1: [생활]은 일정 뒤
     const box=await page.locator('.mobile-tabs').boundingBox();expect(box.y+box.height).toBe(844);expect(box.height).toBe(48); // S48-6 하단바 44px → S49-8 UI-하단바위여백: 아이콘 위 4px 더해 48px
     for(const view of tabs){
       const tab=page.locator(`.mobile-tabs :is([data-view="${view}"],[data-menu-id="${view}"])`),r=await tab.boundingBox();expect(r.width).toBeGreaterThanOrEqual(44);expect(r.height).toBeGreaterThanOrEqual(44);
