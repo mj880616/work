@@ -400,7 +400,7 @@ const callRow=(n,over={})=>({id:id(900+n),workspace_id:WS,source:'call',day:'202
 const callOnly=(feed,extra={})=>({feed,seen:['basket:'+id(1),'note:'+id(5),'work:'+id(6),'meeting:'+id(10),'meeting:'+id(14),'org_update:'+id(11),'project_update:'+id(13)]
   .map(k=>{const [kind,sid]=k.split(':');return {workspace_id:WS,source_kind:kind,source_id:sid,seen_updated_at:RECENT,last_run_id:id(500)};}),...extra});
 
-test('call: only title·points·org name are sent (no raw text, counterpart, phone numbers), hidden/foreign/pre-start calls are skipped, new records are needs_check with S1 floor and a call source',async()=>{
+test('call: only title·counterpart·points·org name are sent (no raw text, phone numbers), hidden/foreign/pre-start calls are skipped, new records are needs_check with S1 floor and a call source',async()=>{
   assert.equal(auto.sensitivityFloor({kind:'call'}),'S1');
   assert.equal(auto.stripPhones('연락 010-1234-5678 / 021234567 / 02-123-4567 / 2026-10-24 14:05 / 01012345678'),'연락  /  /  / 2026-10-24 14:05 / ');
   const feed=[callRow(1,{points:['담당자 010-1234-5678 로 연락','자료는 금요일까지']}),callRow(2,{hidden_at:RECENT,title:'HIDDEN_CALL'}),
@@ -411,7 +411,8 @@ test('call: only title·points·org name are sent (no raw text, counterpart, pho
     item({title:'가 지부 3차 교섭 일정 합의.',source:refOf(o,'임금교섭 일정 협의'),sure:true,sensitivity:'S0',date:'2026-10-27'})]))]});
   const res=await post(h.handler,run);assert.equal(res.status,200);
   const o=h.calls.openai[0],material=o.input[1].content,sent=sentOf(o);
-  for(const hidden of ['RAW_TRANSCRIPT_TEXT','COUNTERPART_NAME','HIDDEN_CALL','FOREIGN_CALL','PRE_START_CALL','TELEGRAM_ROW','010-1234-5678','01012345678',id(901),WS])assert.ok(!material.includes(hidden),hidden+' must not be sent');
+  assert.ok(material.includes('통화 상대: COUNTERPART_NAME 팀장'),'상대 칸을 함께 보낸다(요청 #4723)');assert.match(o.input[0].content,/제목에 다른 이름이 있어도 counterparty에는 통화 상대를 쓴다/);assert.match(o.input[0].content,/상대가 부탁하고 기록 주인이 해 주기로 했으면 우리 쪽 일/);
+  for(const hidden of ['RAW_TRANSCRIPT_TEXT','HIDDEN_CALL','FOREIGN_CALL','PRE_START_CALL','TELEGRAM_ROW','010-1234-5678','01012345678',id(901),WS])assert.ok(!material.includes(hidden),hidden+' must not be sent');
   const calls=sent.records.filter(r=>r.type==='통화');
   assert.equal(calls.length,2);
   const main=calls.find(r=>r.text.includes('자료는 금요일까지'));
@@ -420,7 +421,7 @@ test('call: only title·points·org name are sent (no raw text, counterpart, pho
   const foreign=calls.find(r=>r.text.includes('외부 조직 연결'));assert.equal(foreign.place,undefined,'an org of another workspace is never named');
   const q=h.calls.rest.find(c=>c.table==='app_feed_items').query;
   assert.match(q,/source=eq\.call/);assert.match(q,/hidden_at=is\.null/);assert.match(q,/or=\(created_at\.gte\.2026-10-24T15:00:00[^,]*,moved_at\.gte\.2026-10-24T15:00:00[^)]*\)/);
-  assert.ok(!/raw_text|counterpart/.test(q.replace(/&workspace_id.*$/,'')) && !/select=[^&]*(raw_text|counterpart|summary|drive_url)/.test(q),'only the six columns are selected');
+  assert.ok(!/raw_text/.test(q.replace(/&workspace_id.*$/,'')) && !/select=[^&]*(raw_text|summary|drive_url)/.test(q),'only the needed columns are selected');
   const b=batchOf(h);
   assert.deepEqual(b.sources.map(s=>s.kind).sort(),['call','call']);
   const com=b.items.find(i=>i.kind==='commitment');
