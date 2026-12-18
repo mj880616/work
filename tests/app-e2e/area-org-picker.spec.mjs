@@ -103,13 +103,13 @@ test('PC: 그 줄 바로 아래 작은 창, 찾기가 접힌 하위도 찾음, �
   await page.evaluate(()=>window.KPTUGoogleTasks.openEditor({id:'g1',title:'g1',taskListId:'@default',taskListTitle:'내 할 일',status:'needsAction',source:'google-task'}));
   await expect(page.locator(`${LINKS} [data-aop-line="area"] .aop-chip-text`)).toHaveText(['철도지하철 › 민자철도 사업']);
   await expect(page.locator(`${LINKS} [data-aop-line="org"] .aop-chip-text`)).toHaveText(['서울교통공사노동조합']);
-  const line=await page.locator(`${LINKS} [data-aop-line="area"]`).boundingBox();
   await openPicker(page,LINKS,'area');
   const sheet=page.locator(SHEET);
   await expect(sheet).toHaveClass(/home-choice-anchored/);
   // 그 줄 바로 아래(아래 자리가 모자라면 바로 위) — 줄에 붙어 뜬다.
+  // 줄과 창은 같은 순간에 잰다(창은 열린 뒤에도 줄을 따라가 자리를 맞춘다 — 열기 전에 잰 줄 자리와 견주면 그 사이 밀린 만큼 어긋난다).
+  await expect.poll(()=>sheet.evaluate((el,sel)=>{const b=el.getBoundingClientRect(),l=document.querySelector(sel).getBoundingClientRect();return Math.min(Math.abs(b.top-l.bottom),Math.abs(b.bottom-l.top))},`${LINKS} [data-aop-line="area"]`)).toBeLessThan(12);
   const box=await sheet.boundingBox();
-  expect(Math.min(Math.abs(box.y-(line.y+line.height)),Math.abs(box.y+box.height-line.y))).toBeLessThan(12);
   expect(box.width).toBeLessThanOrEqual(400);
   // 고른 것이 든 묶음은 처음부터 펼쳐져 있다.
   await expect(sheet.locator('.aop-list [data-sheet-value="p:p2"]')).toBeVisible();
