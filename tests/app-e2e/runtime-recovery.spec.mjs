@@ -348,7 +348,8 @@ const consumerRows=(page,view)=>page.locator(view==='library'?'#documentList [da
 const changeSession=(page,change)=>page.evaluate(change=>{
   const rt=window.KPTURuntime,key=rt.config.sessionKey,s=rt.session.read();
   const bad=change==='null'?null:change==='empty token'?{...s,access_token:''}:{...s,user:{id:'other-owner'}};
-  if(bad)localStorage.setItem(key,JSON.stringify(bad));else localStorage.removeItem(key);
+  const write=value=>value?localStorage.setItem(key,JSON.stringify(value)):localStorage.removeItem(key);
+  write(bad);
   window.dispatchEvent(new CustomEvent('kptu:session-changed',{detail:{session:bad,epoch:rt.session.epoch()}}));
 },change);
 
