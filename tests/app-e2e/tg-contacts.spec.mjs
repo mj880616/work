@@ -25,6 +25,7 @@ async function boot(page) {
     else if (path === '/rest/v1/rpc/app_tg_send_drafts_open') data = {allowed: true, always_app: false, drafts: []};
     else if (path === '/functions/v1/tg-send' && url.searchParams.get('action') === 'app-find') {
       state.finds = [...(state.finds || []), JSON.parse(req.postData())];
+      if (state.findError) return route.fulfill({status: 429, contentType: 'application/json', body: JSON.stringify({ok: false, code: state.findError, error: state.findError})});
       data = {ok: true, candidates: state.found || []};
     }
     else if (path === '/rest/v1/rpc/app_tg_contact_app_add') {
@@ -129,4 +130,18 @@ for (const [width, height] of [[412, 900], [1280, 900]]) test(`${width}: [+ 사�
   await found.nth(1).click();
   await expect(form(page).locator('[data-tgk-name]')).toHaveValue('가상 동료'); await expect(query).toHaveCount(0);
   expect(state.adds).toEqual(['11', '12']); expect(state.errors).toEqual([]);
+});
+
+test('찾기 칸: 뒤로가기는 찾기 칸만 닫고, 못 찾은 까닭을 그대로 알린다. 고치는 동안은 [+ 사람]이 없다 (412px)', async ({page}) => {
+  await page.setViewportSize({width: 412, height: 900});
+  const state = await boot(page), add = page.locator('[data-tgk-new]'), query = page.locator('[data-tgk-query]'), pane = page.locator('#profileView [data-ps-page="tgsend"]');
+  await add.click(); await expect(query).toBeFocused();
+  await page.goBack(); await expect(query).toHaveCount(0); await expect(add).toBeFocused(); await expect(pane).toBeVisible();
+  await add.click(); state.findError = 'RATE_LIMITED'; await query.fill('가상'); await query.press('Enter');
+  await expect(page.locator('[data-tgk-say]')).toContainText('너무 많이 찾았어요');
+  state.findError = ''; state.found = [{user_id: '12', name: '가상 동료', username: null, last_chat_on: null, is_contact: false}];
+  await query.press('Enter'); await page.locator('[data-tgk-pick]').click();
+  await expect(form(page).locator('[data-tgk-name]')).toHaveValue('가상 동료'); await expect(add).toHaveCount(0);
+  await page.goBack(); await expect(form(page)).toHaveCount(0); await expect(add).toBeVisible(); await expect(pane).toBeVisible();
+  expect(state.errors).toEqual([]);
 });

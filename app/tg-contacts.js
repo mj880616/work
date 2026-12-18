@@ -48,7 +48,7 @@ export function mountTgContacts(host, {rt = window.KPTURuntime} = {}) {
     ${finder.rows ? finder.rows.map(foundHtml).join('') : finder.busy ? waitHtml({rows: 2}) : ''}
     <p class="sl-status${finder.error ? ' sl-error' : ''}" role="status" data-tgk-say>${esc(finder.text || '')}</p>
     ${findFoot(finder.busy)}</form>`
-    : '<button type="button" class="row-act tgk-new" data-tgk-new>+ 사람</button>';
+    : editing === null ? '<button type="button" class="row-act tgk-new" data-tgk-new>+ 사람</button>' : '';
   // 찾기 칸만 다시 그린다(쓰던 글·목록 자리 그대로).
   function drawFinder({focus = ''} = {}) {
     const el = host.querySelector('[data-tgk-finder-slot]'); if (!el) return;
@@ -64,7 +64,7 @@ export function mountTgContacts(host, {rt = window.KPTURuntime} = {}) {
       if (finder !== mine) return;
       const rows = Array.isArray(out?.candidates) ? out.candidates : [];
       finder = {query, rows, busy: false, text: rows.length ? '' : '찾은 사람이 없어요. @아이디로도 찾아보세요.'};
-    } catch (e) { if (finder !== mine) return; finder = {query, rows: null, busy: false, error: true, text: FIND_SAY[e?.code || e?.payload?.code] || '찾지 못했어요. 다시 눌러 주세요.'}; }
+    } catch (e) { if (finder !== mine) return; finder = {query, rows: null, busy: false, error: true, text: FIND_SAY[e?.serverCode] || '찾지 못했어요. 다시 눌러 주세요.'}; }
     drawFinder({focus: finder.rows?.length ? '[data-tgk-pick]' : '[data-tgk-query]'});
   }
   async function addPerson(p) {
@@ -72,8 +72,8 @@ export function mountTgContacts(host, {rt = window.KPTURuntime} = {}) {
     const mine = finder = {...finder, busy: true, error: false, text: '넣는 중…'}; drawFinder();
     try {
       const out = await rt.api(ADD, {method: 'POST', body: {p_candidate: String(p.user_id)}, singleFlight: false});
-      if (finder !== mine) return;
-      finder = null; await load(); if (find(out?.id)) edit(out.id); else render();
+      if (finder !== mine) { if (editing === null) void load(); return; } // 넣는 사이 닫았으면 목록만 새로
+      finder = null; await load(); if (find(out?.id)) edit(out.id); else { dropLayer(); render(); }
     } catch (e) {
       if (finder !== mine) return;
       const text = /EXISTS/.test(String(e?.message || '') + JSON.stringify(e?.payload || '')) ? '이미 주소록에 있어요.' : /TOO_MANY/.test(String(e?.message || '')) ? '주소록이 가득 찼어요(500명).' : '넣지 못했어요. 다시 찾아서 눌러 주세요.';
@@ -110,15 +110,19 @@ export function mountTgContacts(host, {rt = window.KPTURuntime} = {}) {
       {method: 'PATCH', body, prefer: 'return=representation', singleFlight: false});
     return Array.isArray(out) && out[0]?.id === c.id ? {...out[0], n: c.n} : null;
   }
+  // 뒤로가기 = 열린 칸(찾기 또는 고치기, 한 번에 하나)만 닫기. 저장하는 중에는 그대로.
+  function openLayer() { layer ||= window.KPTURouter?.layer?.open('tg-contact-edit', {close: () => { if (busy) return false; layer = null; if (finder) closeFinder(); else close(); return true; }}) || null; }
+  function dropLayer() { if (layer) { const l = layer; layer = null; l.close(); } }
+  function openFinder() { finder = {query: '', rows: null, busy: false, text: ''}; openLayer(); drawFinder({focus: '[data-tgk-query]'}); }
+  function closeFinder() { dropLayer(); finder = null; drawFinder({focus: '[data-tgk-new]'}); }
   function edit(id) {
     const c = find(id); if (!c || busy) return;
-    editing = id; roles = (c.roles || []).map(r => ({...r, saved: true})); render();
-    // 뒤로가기 = 고치는 칸만 닫기(저장하는 중에는 그대로).
-    layer ||= window.KPTURouter?.layer?.open('tg-contact-edit', {close: () => { if (busy) return false; layer = null; close(); return true; }}) || null;
+    editing = id; finder = null; roles = (c.roles || []).map(r => ({...r, saved: true})); render();
+    openLayer();
     host.querySelector('[data-tgk-name]')?.focus({preventScroll: true});
   }
   function close() {
-    if (layer) { const l = layer; layer = null; l.close(); }
+    dropLayer();
     const id = editing; editing = null; render();
     host.querySelector(`[data-tgk="${id}"]`)?.focus({preventScroll: true});
   }
@@ -170,15 +174,15 @@ export function mountTgContacts(host, {rt = window.KPTURuntime} = {}) {
     }
     const back = on('[data-tgk-back]');
     if (back) { const c = trash.find(v => v.id === back.dataset.tgkBack); if (c) void move(c, false); return; }
-    if (on('[data-tgk-new]')) { finder = {query: '', rows: null, busy: false, text: ''}; drawFinder({focus: '[data-tgk-query]'}); return; }
-    if (on('[data-tgk-find-close]')) { finder = null; drawFinder({focus: '[data-tgk-new]'}); return; }
+    if (on('[data-tgk-new]')) { openFinder(); return; }
+    if (on('[data-tgk-find-close]')) { closeFinder(); return; }
     const pick = on('[data-tgk-pick]'); if (pick) { void addPerson(finder?.rows?.[Number(pick.dataset.tgkPick)]); return; }
     const el = on('[data-tgk]'); if (el) edit(el.dataset.tgk);
   });
   host.addEventListener('submit', e => { if (e.target.matches('[data-tgk-finder]')) { e.preventDefault(); void findPeople(); return; } if (e.target.matches('[data-tgk-form]')) { e.preventDefault(); void save(); } });
   host.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.matches?.('[data-tgk]')) { e.preventDefault(); edit(e.target.dataset.tgk); }
-    if (e.key === 'Escape' && e.target.closest?.('[data-tgk-finder]')) { e.preventDefault(); e.stopPropagation(); finder = null; drawFinder({focus: '[data-tgk-new]'}); return; }
+    if (e.key === 'Escape' && e.target.closest?.('[data-tgk-finder]')) { e.preventDefault(); e.stopPropagation(); closeFinder(); return; }
     if (e.key === 'Escape' && e.target.closest?.('[data-tgk-form]') && !busy) { e.preventDefault(); close(); }
   });
   return {load, clear: () => { turn++; people = null; trash = []; editing = null; finder = null; failed = false; host.replaceChildren(); }};
