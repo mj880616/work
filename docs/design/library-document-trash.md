@@ -3,6 +3,8 @@
 이슈 #3636(휴지통 통일)의 마지막 남은 것. `docs/design/trash-standard.md` 2절 순위 3·6-2의 5번("자료실 자료, Edge 33곳 전수 — 별도 설계 문서부터")이 이 문서다.
 2026-12-16 main(`1abe325`) 저장소 원문으로 조사했다(코드 변경 없음). 이 문서 뒤 DB·Edge·화면 PR을 아래 5절 순서로 줄 세운다.
 
+> **진행(2026-12-17, 작업 세션 ALL124-I): ① Expand PR 올림** — migration `20261217150000_document_trash_cols`(칸 `deleted_at` + 숨김 정책 `app_documents_trash_hidden` + `app_cloud_find_in` 거르기 + 공용 참조 확인 `public.app_document_file_refs`) 및 Edge: 서버 키 읽기 5곳(`document-actions` 글자 읽기·`library-files` 교체 둘·`document-ai-index`·`workspace-drive` 열기 검사·`_shared/hwp-edit` 편집 대상)에 `deleted_at` 거르기, 함정 세 곳(`basket-files/note-delete`·`google-calendar/event-files`·`meeting-transcribe` 녹음 '저장함' 표시)을 공용 참조 확인 함수로. 함정 넷째 `document-actions/file-rename.ts`(사용자 토큰 이름 바꾸기)는 5절 '정할 것'이라 ②에서 정한 뒤 고친다. `registeredDocument`(같은 파일 다시 넣기)·`app_meeting_join_*`(합치기)도 정할 것이라 ①에서는 그대로(아직 휴지통 자료가 없어 동작 같음). 시험: `tests/auth-handoff/document-trash-cols-db.test.mjs`, `tests/security/document-trash-readers.test.mjs`.
+
 ## 1. 지금
 
 - 자료 줄 [삭제]: 화면은 6초 '삭제 대기 [되돌리기]'(`library-upload.js` `luQueueDelete`) 뒤 Edge `document-actions` `deleteDocument`가 **자료 행을 영구 삭제**하고, 일반 자료의 Drive 원본은 Drive 휴지통으로 보낸다. 6초가 지나면 제목·분류·폴더·연결·브리핑·AI 요약이 되살릴 수 없게 사라진다(파일만 Drive 휴지통에 남음).

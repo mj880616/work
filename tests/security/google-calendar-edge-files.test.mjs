@@ -39,9 +39,18 @@ function harness({ attachments = [], readOnly = false, conflicts = 0, used = {},
   };
   // 내 로그인 토큰(RLS)으로 읽는 '다른 기록이 이 파일을 쓰나'. 그 밖의 표는 만지지 않는다.
   const userDb = authorization => ({
+    // TRASH-자료실자료 ①: 자료가 같은 파일을 쓰는지는 공용 참조 확인 서버 함수(주인만, 휴지통 자료 포함, 파일 id만)로 묻는다.
+    rpc: (name, args) => {
+      assert.equal(authorization, 'Bearer token-a');
+      assert.equal(name, 'app_document_file_refs');
+      assert.equal(args.p_workspace_id, WS);
+      assert.deepEqual(args.p_file_ids.length, 1);
+      userReads.push('app_documents');
+      return Promise.resolve({ data: used.app_documents ? [{ file_id: args.p_file_ids[0] }] : [], error: null });
+    },
     from: table => {
       assert.equal(authorization, 'Bearer token-a');
-      assert.ok(['app_documents', 'app_task_attachments', 'app_notes'].includes(table), 'unexpected user table ' + table);
+      assert.ok(['app_task_attachments', 'app_notes'].includes(table), 'unexpected user table ' + table);
       userReads.push(table);
       const b = { select: () => b, eq: () => b, contains: () => b, limit: () => b, then: (ok, f) => Promise.resolve({ data: used[table] ? [{ id: 'x' }] : [], error: null }).then(ok, f) };
       return b;
