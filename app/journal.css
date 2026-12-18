@@ -1024,7 +1024,6 @@
 #appView #homeView .hrp-add{ margin-left:2px; }
 #appView #homeView .hrp-line > .wait-fail{ margin:0; font-size:var(--ds-text-meta); }
 #appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-field{ display:flex; align-items:center; flex-wrap:wrap; gap:var(--ds-chip-row-gap) var(--ds-button-gap); padding:2px 0 4px; border-top:var(--ds-line-width) solid var(--ds-line); font-size:var(--ds-text-meta); color:var(--kptu-muted); }
-#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-field-name{ color:var(--kptu-ink); }
 /* WALKSAVE(요청 4506): 지난 날 칸의 날짜 글자, [저장] 옆 '저장됨' 자리(글자 폭을 미리 잡아 나타나도 줄이 움직이지 않음). */
 #appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-field-day{ color:var(--kptu-muted); }
 #appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-field .hrp-saved{ display:inline-block; min-width:3.5em; color:var(--kptu-muted); }
@@ -1036,6 +1035,14 @@
 #appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) :is(.hrp-meal-it,.hrp-set,.hrp-run,.hrp-field,.hrp-stp) input[type="number"]::-webkit-inner-spin-button,
 #appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) :is(.hrp-meal-it,.hrp-set,.hrp-run,.hrp-field,.hrp-stp) input[type="number"]::-webkit-outer-spin-button{ -webkit-appearance:none; margin:0; }
 #appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-memo{ flex:1 1 8em; min-width:6em; }
+/* 요청 4732: 홈의 한 줄 칸은 누른 칩 바로 아래(자리 = home-repeat.js placeField의 --hrp-at). 메모는 짧게 두어 [저장]이 멀어지지 않는다. '저장됨'·[했음 풀기]는 한 자리를 나눠 쓴다. */
+#appView #homeView .hrp-field[data-under]{ padding-left:var(--hrp-at,0); }
+#appView #homeView .hrp-field[data-under] .hrp-memo{ flex:1 1 6em; width:12em; max-width:12em; }
+#appView #homeView .hrp-field[data-tail-first] :is(.hrp-tail,.hrp-saved){ order:-1; }
+#appView #homeView .hrp-field[data-under] .hrp-run:first-child{ border-top:0; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-tail{ display:inline-grid; align-items:center; justify-items:start; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-tail > *{ grid-area:1 / 1; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) :is(.hrp-tail:not([data-blank]) > button,.hrp-tail[data-blank] > .hrp-saved){ visibility:hidden; }
 /* READ-밑줄다시보기(요청 4214, 설계 docs/design/highlight-resurface.md 5-1, 사용자 결정 매일·무작위 3줄·그 자리 펼침):
    홈 맨 아래 흐린 작은 한 줄 '다시 볼 밑줄 3 ›'(줄 전체가 단추, 굵은 글자 없음 — 잊지 말기 입구와 같은 결). 숫자 칸은 처음부터 폭을 잡아 숫자가 와도 줄이 흔들리지 않는다.
    펼침 = 그 자리 3줄: 밑줄 글 한 줄 말줄임 + 흐린 제목·날짜 한 줄(+ 메모 한 줄). 줄 왼쪽 2px 띠 = 그 밑줄의 형광 색(장식 없음, hl-c-* 색 값 그대로). 카드·큰 단추 없음. */
