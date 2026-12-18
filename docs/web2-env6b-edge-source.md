@@ -111,12 +111,12 @@
 | --- | --- |
 | `auth-handoff` | Web2 안드로이드 앱 로그인 전달에 지금 쓰임(`app/auth-handoff-client.js`, `app/native-auth-bridge.js`). 찌꺼기 아님 |
 | `rtw-beta-status` | 읽생기 `src/api.js`가 매일 부름 |
-| `rail-1007-plan` | Web1 공개 페이지(10/7 대의원) |
-| `rail-declaration-comments` | Web1 공개 페이지(수련회 선언) |
-| `rail-declaration-content` | Web1 공개 페이지(수련회 선언) |
-| `pc0914-checklist` | Web1 공개 페이지(9/14 기자회견) |
-| `press-conference-files` | Web1 공개 페이지(9/14 기자회견) |
-| `joint-struggle-files` | Web1 공개 페이지(9/21 공동투쟁) |
+| `rail-1007-plan` | 옛 공개 페이지 |
+| `rail-declaration-comments` | 옛 공개 페이지 |
+| `rail-declaration-content` | 옛 공개 페이지 |
+| `pc0914-checklist` | 옛 공개 페이지 |
+| `press-conference-files` | 옛 공개 페이지 |
+| `joint-struggle-files` | 옛 공개 페이지 |
 | `wedding-mc-shared` | 사용자 결정: 유지 → **2026-10-29 00:37 KST 운영에서 삭제**(5.2) |
 
 ### 3.3 삭제 때 함께 볼 것 (ENV-6c)
@@ -135,6 +135,7 @@
 
 - 조회: 2026-09-26, 로컬 세션, `npx.cmd supabase functions list --project-ref <ref> -o json`(조회만). 모두 `ACTIVE`.
 - 기록 합계 **32개**: verify_jwt `true` **8개**, `false` **24개**(2026-10-10 사용자 basket-files v1 최초 배포 보고 반영; 이번 세션 운영 조회 없음). "production 함수는 모두 false"가 아니다.
+- **2026-12-17**: 옛 Web1 함수 8개(14·16~22행)를 운영에서 지웠다(`functions list`에서 사라짐 확인). 위 합계를 이 표 기준으로 다시 세면 **24개**(true 8, false 16)다. 행은 기록으로 남기고 상태만 '삭제(2026-12-17)'로 적었다. 다시 배포할 원본은 저장소에 두지 않는다(`tests/security/web1-edge-removed.test.mjs`).
 - 배포할 때 대상 함수의 값을 이 표와 직전 `functions list`로 확인하고 그대로 유지한다. `false`면 `--no-verify-jwt`를 붙이고, `true`면 붙이지 않는다. 배포 뒤 값이 바뀌면 이 표를 같은 PR에서 고친다.
 - `false`인 Web2 함수는 함수 코드에서 로그인 사용자를 확인한다. `false`인 Web1 공개 페이지 함수는 로그인 없이 비밀번호·Origin 확인으로 막는다(결정사항, 4절 1번).
 - DRV-요약 PR 1(#401 merge `85195bc`)의 `drive-summary`는 **배포 완료**다. 2026-10-03 12:27 KST에 v1, `verify_jwt=false`로 배포됐으며 아래 31행과 production 31개 합계에 포함한다(사용자 제공 배포·사후 점검 기록; 이 PR 2 세션의 production 조회 없음). 예약 호출은 JWT 없이 비밀 헤더를 쓰므로 `verify_jwt=false`를 선택한다. 함수 내부에서 사용자 JWT를 Auth 서버로 검증하고 `kptu-work` 소유자 역할을 확인하거나, `x-drive-summary-cron-secret`을 `DRIVE_SUMMARY_CRON_SECRET`과 SHA-256 고정 길이 비교한다. 비밀값 미설정·불일치·비소유자는 거절한다.
@@ -154,15 +155,15 @@
 | 11 | `page-ai-draft` | Web2 | v5 | 09-25 20:58 | **true** | work |
 | 12 | `team-ai` | Web2(은퇴. 원본 삭제 SEC-정리묶음 2026-10-30, 운영 삭제는 사용자 대시보드) | v5 | 09-22 07:34 | false | 저장소 원본 없음(git 기록에 남음) |
 | 13 | `workspace-drive` | Web2 | v6 | 09-26 01:58 | false | work |
-| 14 | `public-page-edit` | Web1 | v6 | 09-20 17:16 | false | work |
+| 14 | `public-page-edit` | Web1 | 삭제(2026-12-17) | — | — | 운영에서 지움(요청 #3646 ③). 원본 폴더도 저장소에서 뺌 |
 | 15 | `public-policy-drive` | Web1 | 운영 배포됨(10/31, 버전 번호 미확인) | 2026-10-31 15:38 시작 (승인형 run #171) | false | work — **10/31 배포**: run #171(41177475247, 15:38, main `44705934`=#1622 S46-24 ② Drive 연결: 사진 출처용 drive 권한 요청·받은 권한 확인) success. 이전 운영 소스 SHA는 run summary에만 있어 API로 못 읽음(미확인). |
-| 16 | `pc0921-board` | Web1 공개 페이지 | v23 | 09-21 14:56 | false | work |
-| 17 | `pc0914-checklist` | Web1 공개 페이지 | v4 | 09-11 15:41 | false | work |
-| 18 | `joint-struggle-files` | Web1 공개 페이지 | v3 | 09-12 23:08 | false | 사용자 PC 보관(2.3) |
-| 19 | `press-conference-files` | Web1 공개 페이지 | v4 | 09-14 08:49 | false | 사용자 PC 보관(2.3) |
-| 20 | `rail-1007-plan` | Web1 공개 페이지 | v6 | 09-13 06:27 | false | 사용자 PC 보관(2.3) |
-| 21 | `rail-declaration-comments` | Web1 공개 페이지 | v3 | 09-11 03:57 | false | 사용자 PC 보관(2.3) |
-| 22 | `rail-declaration-content` | Web1 공개 페이지 | v4 | 09-11 04:10 | false | 사용자 PC 보관(2.3) |
+| 16 | `pc0921-board` | Web1 공개 페이지 | 삭제(2026-12-17) | — | — | 운영에서 지움(요청 #3646 ③). 원본 폴더도 저장소에서 뺌 |
+| 17 | `pc0914-checklist` | Web1 공개 페이지 | 삭제(2026-12-17) | — | — | 운영에서 지움(요청 #3646 ③). 원본 폴더도 저장소에서 뺌 |
+| 18 | `joint-struggle-files` | Web1 공개 페이지 | 삭제(2026-12-17) | — | — | 운영에서 지움(요청 #3646 ③). 원본 폴더도 저장소에서 뺌 |
+| 19 | `press-conference-files` | Web1 공개 페이지 | 삭제(2026-12-17) | — | — | 운영에서 지움(요청 #3646 ③). 원본 폴더도 저장소에서 뺌 |
+| 20 | `rail-1007-plan` | Web1 공개 페이지 | 삭제(2026-12-17) | — | — | 운영에서 지움(요청 #3646 ③). 원본 폴더도 저장소에서 뺌 |
+| 21 | `rail-declaration-comments` | Web1 공개 페이지 | 삭제(2026-12-17) | — | — | 운영에서 지움(요청 #3646 ③). 원본 폴더도 저장소에서 뺌 |
+| 22 | `rail-declaration-content` | Web1 공개 페이지 | 삭제(2026-12-17) | — | — | 운영에서 지움(요청 #3646 ③). 원본 폴더도 저장소에서 뺌 |
 | 24 | `rtw-ai-read` | 읽생기 | v7 | 09-21 04:41 | **true** | read-think-write |
 | 25 | `rtw-beta-status` | 읽생기 | v1 | 09-21 13:35 | false | read-think-write |
 | 26 | `rtw-claim-personal-owner` | 읽생기 | v2 | 09-18 23:23 | false | read-think-write |
@@ -190,7 +191,7 @@
 | 48 | `account-delete` | Web2 내 프로필 [계정 삭제](S69 STORE-계정삭제, 구글 플레이 '앱 안 계정 삭제'): 로그인한 본인 열쇠로 DB `app_account_delete_check`·`app_account_delete('삭제')`만 부름(무엇을 지울지는 DB가 auth.uid()로 정함, 화면이 보낸 id 없음). 서버 키는 DB가 돌려준 사진 파일 경로(`share-page-media`·`team-event-media`, 모양 다시 확인)를 버킷에서 지우는 데만. 끝나면 그 사람 모든 로그인 끊기(`/auth/v1/logout?scope=global`, 본인 열쇠). Auth 계정은 지우지 않음 | 운영 중(버전은 functions list) | 2026-11-24 13:16 시작 승인형 workflow run 45325260547, ref `1c3b7b32`(첫 배포 2026-11-24 13:16, 성공 1번; 2026-11-25 S70-50 실행 로그 대조) | **true** | work (코드·시험, 운영 배포됨) |
 | 49 | `csp-report` | Web2 화면 보안 규칙(CSP) 위반 보고 받는 곳(SEC-Web2CSP I-5, 2026-11-25 사용자 결정: 막는 단계 전 2주 숫자로 보기): 첫 화면·로그인 화면의 보고 전용 CSP가 `report-to`·`report-uri`로 보낸 위반에서 지시어·막힌 주소 출처(origin)·개수만 골라 service_role로 `app_csp_report_add`에 넘김(날짜는 DB가 서울 날짜로). 쿼리·경로·토큰·사용자 id·문서 주소·코드 조각은 남기지 않음. 16KB·보고 20개·초당 30번 상한, Web2 허용 출처 문서의 보고만 셈 | 배포 대기 | 없음(첫 배포 전) | false | work (코드·시험, 배포 대기) |
 | 50 | `arsenal-photo` | Web2 아스날 화면 바깥 사진 중계(사용자 요청 2026-12-04): 로그인한 운영자 작업공간 owner(+ 서버 허용 표 기능 키 `arsenal`)가 준 https 사진 주소 하나를 서버가 대신 받아 이미지 바이트만 돌려줌(저장 없음). 주소 모양·이름 풀이·리다이렉트 재검사는 note-import와 같은 `guard.ts`, 읽기는 공용 `feed-fetch.ts`. 8MB·8초·분당 60번·동시 4(사용자)·12(전체), 사진 5종(jpeg·png·webp·gif·avif)만 | 배포 대기 | 없음(첫 배포 전) | **true** | work (코드·시험, 배포 대기) |
-| 51 | `tg-send` | Web2 텔레그램 보내기(TGSEND PR3, 요청 #4380, 설계 `docs/design/tg-send.md` 8절): Claude 연결 위임 길 `mcp-find`·`mcp-send`(위임 열쇠 + OAuth userinfo + 같은 열쇠 DB 문지기 뒤에만 서버 키·텔레그램)와 화면 길 `status`·`login-*`·`disconnect`(일반 로그인 + 위임 열쇠 401 + `app_tg_send_login_check`). GramJS `npm:telegram@2.26.21`. 비밀값 `TG_API_ID`·`TG_API_HASH`·`TG_SEND_SESSION_KEY`(없으면 TG_NOT_READY) | 배포 대기 | — | false | work — **첫 배포**: `first_deploy=true`, `verify_jwt=false`, `expect_unauth_401=true`. 되돌리기: 이전 버전 없음 → `mcp-read`를 직전 ref로 되돌리면 이 함수를 부르는 곳이 없어짐(화면은 PR4 전까지 안 부름) |
+| 51 | `tg-send` | Web2 텔레그램 보내기(TGSEND PR3, 요청 #4380, 설계 `docs/design/tg-send.md` 8절): Claude 연결 위임 길 `mcp-find`·`mcp-send`(위임 열쇠 + OAuth userinfo + 같은 열쇠 DB 문지기 뒤에만 서버 키·텔레그램)와 화면 길 `status`·`login-*`·`disconnect`(일반 로그인 + 위임 열쇠 401 + `app_tg_send_login_check`). GramJS `npm:telegram@2.26.22`(Node 판, 2.26.21은 브라우저 판이라 연결 안 됨 — TGSEND-CONN). 비밀값 `TG_API_ID`·`TG_API_HASH`·`TG_SEND_SESSION_KEY`(없으면 TG_NOT_READY) | 배포 대기 | — | false | work — **첫 배포**: `first_deploy=true`, `verify_jwt=false`, `expect_unauth_401=true`. 되돌리기: 이전 버전 없음 → `mcp-read`를 직전 ref로 되돌리면 이 함수를 부르는 곳이 없어짐(화면은 PR4 전까지 안 부름) |
 
 `arsenal-photo`(50행)는 **배포 대기**다(사용자 요청 2026-12-04). 로그인한 운영자 화면만 부르므로 `verify_jwt=true`. 함수 코드가 다시 Auth 확인 → owner 정확히 1 → `app_operator_feature_workspace('arsenal')`가 그 작업공간인지 확인한다. 새 비밀값·DB·RLS·CSP 변경 없음. 첫 배포는 `first_deploy=true`·`verify_jwt=true`·`expect_unauth_401=true`. 이전 버전이 없으므로 되돌리기는 화면이 아직 이 함수를 쓰지 않는 상태 유지, 필요 시 대시보드에서 함수 삭제 판단.
 

@@ -464,7 +464,8 @@ const textReader = (userId: string, workspaceId: string) => createDocumentText({
 async function readDocumentText(userId: string, body: { document_id?: unknown }) {
   const id = String(body?.document_id || '').toLowerCase();
   if (!UUID.test(id)) throw fail('자료를 확인할 수 없습니다.', 'INVALID_REQUEST');
-  const rows = await db(`app_documents?id=eq.${encodeURIComponent(id)}&select=id,workspace_id,file_id,file_name,mime_type,file_size,extraction_status&limit=1`);
+  // TRASH-자료실자료 ①: 휴지통 자료는 글자를 읽지 않는다(서버 키는 숨김 정책을 건너뛰므로 직접 거른다).
+  const rows = await db(`app_documents?id=eq.${encodeURIComponent(id)}&deleted_at=is.null&select=id,workspace_id,file_id,file_name,mime_type,file_size,extraction_status&limit=1`);
   const doc = rows?.[0];
   if (!doc || doc.id !== id || typeof doc.workspace_id !== 'string') throw fail('자료를 찾을 수 없습니다.', 'DOCUMENT_NOT_FOUND');
   try { await assertDeleteAccess(userId, doc); } catch { throw fail('워크스페이스 소유자 권한이 필요합니다.', 'FORBIDDEN'); }

@@ -22,6 +22,9 @@ test('real tg-send graph checks/bundles with functions-only sources and the pinn
    assert.ok(path!=='..'&&!path.startsWith('..'+sep)&&!isAbsolute(path),'import outside deployment artifact');
    local.push(relative(functions,file).split(sep).join('/'));
   }
+  // TGSEND-CONN: GramJS는 Node 판 2.26.22만(2.26.21은 TCP 소켓이 빈 껍데기인 브라우저 판).
+  const gram=[...npm].filter(s=>/^npm:\/?telegram@/.test(s));assert.ok(gram.length>0,'GramJS not in graph');
+  assert.deepEqual(gram.filter(s=>!/^npm:\/?telegram@2\.26\.22(\/|$)/.test(s)),[]);
   assert.deepEqual(local.sort(),['_shared/delegated-token-guard.mjs','_shared/web-cors.ts','tg-send/handler.ts','tg-send/index.ts','tg-send/telegram.ts']);
   run(['check','--no-config',entry]);const bundle=join(isolated,'tg-send.bundle.js');run(['bundle','--no-config',entry,'--output',bundle]);
   const size=(await stat(bundle)).size;assert.ok(size>0&&size<20*1024*1024,`bundle ${size}`);

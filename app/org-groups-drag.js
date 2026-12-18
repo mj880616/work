@@ -36,18 +36,23 @@ export function sectionsHtml(list, row) {
 }
 
 // ---- 저장 ----
+// 요청 3885 묶음 7: 화면은 바로 바뀌고(writeOrder가 기억 칸에 먼저 넣고 다시 그림) 서버 저장은 뒤에서. 거절되면 값·화면을 되돌리고 공용 알림이 알린다.
 async function save(result, okText) {
   if (result.error) { deps.notify(result.error, {error: true}); return false; }
   if (!result.changed) { deps.rerender(); return true; }
-  if (result.emptied && !pendingNow().includes(result.emptied)) pending.push(result.emptied); // 비게 된 묶음은 빈 묶음으로 남긴다
-  const ok = await deps.writeOrder(orderValue(result.value));
-  if (!ok) deps.notify(`${OW.section}을 저장하지 못했어요. 잠시 뒤 다시 해 주세요.`, {error: true});
-  else {
-    pending = pendingNow().filter(n => !savedNames().includes(n));
-    if (okText) deps.toast(okText);
+  const added = result.emptied && !pendingNow().includes(result.emptied) ? result.emptied : null;
+  if (added) pending.push(added); // 비게 된 묶음은 빈 묶음으로 남긴다
+  const w = await deps.writeOrder(orderValue(result.value));
+  if (!w) {
+    pending = pendingNow().filter(n => n !== added);
+    deps.notify(`${OW.section}을 저장하지 못했어요. 잠시 뒤 다시 해 주세요.`, {error: true});
+    deps.rerender();
+    return false;
   }
-  deps.rerender();
-  return ok;
+  pending = pendingNow().filter(n => !savedNames().includes(n));
+  if (okText) deps.toast(okText);
+  void w.done.then(ok => { if (!ok) { pending = pendingNow().filter(n => n !== added); deps.rerender(); } });
+  return true;
 }
 
 function moveOrgTo(name, group, before) {

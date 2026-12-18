@@ -36,7 +36,8 @@ async function boot(page, { customWords = null, features = [], at = origin, now 
 
 // 화면이 그려질 때까지: 그 화면 칸이 보이고, '불러오는 중' 같은 기다림 글이 사라질 때까지.
 async function settle(page, view) {
-  const panel = { home: '#homeView', meetings: '#meetingsView', team: '#teamView', calendar: '#calendarView', note: '#basketView[data-kind="note"]' }[view];
+  // 내 프로필 첫 화면은 장 요약을 다 받은 뒤 한 번에 그린다(app/profile-settings.js renderRoot) — 네트워크가 조용해진 것만으로는 아직 안 그려졌을 수 있어 첫 줄을 기다린다.
+  const panel = { home: '#homeView', meetings: '#meetingsView', team: '#teamView', calendar: '#calendarView', note: '#basketView[data-kind="note"]', profile: '#psRoot [data-ps-open="name"]' }[view];
   if (panel) await expect(page.locator(panel)).toBeVisible();
   await page.waitForLoadState('networkidle');
   // 공용 기다림 표시(wait-state.js waitInlineHtml: [data-wait], aria-label '불러오는 중')가 화면에 남아 있으면 아직 그리는 중이다.

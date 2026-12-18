@@ -84,7 +84,7 @@ for (const width of [412, 884, 1280, 1440]) test(`${width}: 맨 위 한 줄 + �
   const state = makeState();
   await open(page, state, width);
   const bar = page.locator('#reportFilterBar');
-  // S67-75 UI-걸러보기칩하나(명진 A안): 폰(412)은 고르기 상자들이 줄에 다 안 들어가 칩 하나 — 칩이 윗줄 [+]와 같은 줄, 상자는 칩이 여는 창 안(한 줄에 하나씩).
+  // S67-75 UI-걸러보기칩하나(사용자 A안): 폰(412)은 고르기 상자들이 줄에 다 안 들어가 칩 하나 — 칩이 윗줄 [+]와 같은 줄, 상자는 칩이 여는 창 안(한 줄에 하나씩).
   // ORG-탭안보기메뉴 ②(사용자 "B안"): PC(761px~)는 늘 거르기 단추 하나(큰 탭 줄 오른쪽), 상자는 단추가 여는 창 안.
   const inChip = width >= 761 || await reportBoxesInChip(page);
   if (inChip) {
@@ -159,7 +159,7 @@ test('412: [종류 ▾]로 선택하면 그 칸만 보이고 글자가 진해지
   await open(page, state, 412);
   const kind = page.locator('#reportKindSelect');
   await expect(kind.locator('option').first()).toHaveText('전체'); // FILTER-전체글자: 거르지 않는 줄은 '전체'(이름은 앞 이름 칸)
-  // MTG-기본종류전체(11/15 명진): 처음은 [종류 전체](진하지 않음, 회의명 묶음 없음). [회의]를 고르면 회의명도 같은 상자에.
+  // MTG-기본종류전체(11/15 사용자): 처음은 [종류 전체](진하지 않음, 회의명 묶음 없음). [회의]를 고르면 회의명도 같은 상자에.
   await expect(kind).toHaveValue('kind:all');
   await expect(kind).not.toHaveClass(/is-on/);
   await expect(kind.locator('optgroup[label="회의명"]')).toHaveCount(0);

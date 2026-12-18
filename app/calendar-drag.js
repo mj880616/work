@@ -164,9 +164,10 @@ async function dropCopy(){
 async function dropTask(){
   const drop=g,day=drop.next?.start;
   if(drop.blocked||!day||day===drop.fromCell){cancel();return}
-  drop.saving=true;paint();
-  const api=window.KPTUCalendarTasks,result=await api?.moveDue?.(drop.key.id,day)||{status:'failed',text:'기한을 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.'};
+  // 요청 3885: 놓자마자 달력의 할 일이 새 날짜로 바뀐다(moveDue가 곧바로 그리고 저장은 뒤에서). 끌기 표시는 저장을 기다리지 않고 끝낸다.
+  const api=window.KPTUCalendarTasks,pending=api?.moveDue?.(drop.key.id,day);
   if(g===drop){g=null;show(null,drop.view)}
+  const result=await pending||{status:'failed',text:'기한을 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.'};
   if(result.status==='stale'||result.status==='same')return;
   if(result.status!=='saved'){if(result.text)toast(result.text);return}
   const before=result.before;

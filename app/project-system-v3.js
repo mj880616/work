@@ -38,6 +38,7 @@ import {takeBasketReturn} from './basket-note-tasks.js';
 import {openRecordSheet} from './record-sheet.js'; // RECORD-기록하나로: 기록 ⋯ [메모] 창
 import {fitHeight} from './auto-grow.js'; // UI-줄입력늘어나기
 import {word} from './brand/brand.mjs';
+import {quickAct,freshRead} from './quick-act.js'; // 요청 3885 묶음 7: 사업영역 순서·완료·보관·복구는 누르면 화면부터 바꾸고 서버는 뒤에서
 import {readPlaceWorkNotes,placeNoteRowHtml,bindPlaceNotes,mixByDate} from './work-notes-place.js'; // WORKNOTE PR-4(요청 4393): 자료 칸의 업무 메모 노트
 import {installDragEdgeScroll} from './drag-edge-scroll.js';
 import {setDragGhostImage} from './drag-ghost.js'; // S70-79 STD-끌기모양: 끄는 줄은 공용 이름 조각 하나
@@ -320,9 +321,9 @@ async function context(epoch=projectEpoch){
 }
 async function loadProjects(epoch=projectEpoch){
   if(!wid||!user?.id)return projects;
-  const rows=await catalog.fetchSpaces(wid,user.id);
+  const rows=await freshRead(()=>catalog.fetchSpaces(wid,user.id)); // 누른 뜻이 서버에 다 들어간 뒤에 읽는다(옛 목록이 방금 누른 화면을 덮지 않게)
   if(epoch!==projectEpoch)return projects;
-  spaces=rows||[];
+  spaces=rows||[];serverSort.clear();for(const x of spaces)serverSort.set(x.id,x.sort_order);
   projects=catalog.publish({workspaceId:wid,userId:user.id,spaces}).projects;
   return projects
 }
@@ -387,9 +388,9 @@ function foldedListHtml(){
  const fs=foldSummary(shut.map(b=>b.head.name));
  return open.map(one).join('')+(shut.length?`<details class="ps3-fold" data-ps3-fold${foldOpen?' open':''}><summary class="ps3-fold-summary"><span class="ps3-fold-label">접어 둔 것 ${fs.count}</span><span class="ps3-fold-names">· ${esc(fs.names)}</span></summary><div class="ps3-fold-body">${shut.map(one).join('')}</div></details>`:'')
 }
-async function renderGrid({isCurrent=()=>true}={}){
+async function renderGrid({isCurrent=()=>true,local=false}={}){
  const grid=$('#projectGrid');if(!grid)return;
- const epoch=projectEpoch;await loadProjects(epoch);if(epoch!==projectEpoch||!isCurrent())return;
+ const epoch=projectEpoch;if(!local)await loadProjects(epoch);if(epoch!==projectEpoch||!isCurrent())return;
  const rows=tops(),listed=listedProjects();grid.dataset.ps3Ready='1';
  const add=$('#newProjectBtn'),archiveBtn=$('#ps3ArchiveBtn');
  // UI-PC프로젝트좌우: the list is replaced in place (keeping its own scroll); the detail pane beside it stays.
@@ -642,7 +643,7 @@ function addBlockItem(form){const id=form.dataset.ps3Editing,b=form._newBlock||d
 // the list onto another row of the same level (before or after it). Phone: the list's [순서 바꾸기] mode (↑ ↓ on each row; the detail ⋯ menu has no move buttons). Both save
 // app_spaces.sort_order through the owner's PATCH path (siblings renumbered 10, 20, …; project-order.mjs). parent_id is never
 // written, so the 3단 trigger is not involved. The catalog then shows the new order everywhere (project-catalog.js).
-let reordering=false,dragId=null,orderMode=false;
+let dragId=null,orderMode=false;
 // 순서 바꾸기는 같은 칸(접힌 쪽끼리 / 펼친 쪽끼리) 형제끼리만 한다.
 const groupSiblings=p=>{const f=foldedSet(projects);return catalog.siblings(projects,p).filter(x=>f.has(x.id)===f.has(p.id))};
 const dragReady=p=>!!PC?.matches&&canManage(p)&&groupSiblings(p).length>1;
@@ -653,20 +654,27 @@ function orderToggle(){const b=document.createElement('button');b.type='button';
 function orderButtons(p){const row=groupSiblings(p),i=row.findIndex(x=>x.id===p.id);if(!canManage(p)||row.length<2||i<0)return '';const b=(step,ch,word,off)=>`<button type="button" class="ps3-order-move" data-ps3-order-move="${step}" data-ps3-order-id="${esc(p.id)}" aria-label="${esc(p.name)} ${word}"${off?' disabled':''}>${ch}</button>`;return b(-1,'↑','위로',i===0)+b(1,'↓','아래로',i===row.length-1)}
 function setOrderMode(on){on=!!on&&!PC?.matches;if(orderMode===on)return;orderMode=on;if($('#projectGrid'))void renderGrid()}
 async function moveProject(id,step){const p=projects.find(x=>x.id===id),group=p?groupSiblings(p):[],i=group.findIndex(x=>x.id===id),next=group[i+step];if(i<0||!step||!next)return;await reorderProject(id,catalog.siblings(projects,p).findIndex(x=>x.id===next.id),{step})}
+// 요청 3885 묶음 7: 누른 뜻(순서·완료·보관·복구)을 화면 자료(spaces·projects)에 먼저 넣고 목록을 다시 그린다. 서버 쓰기는 공용 quickAct가 뒤에서 한다.
+// serverSort = 서버에 실제로 들어간 순서 값(마지막 뜻만 보내도 빠진 바뀜이 없게, 보낼 때 서버 값과 다른 형제만 보낸다).
+const serverSort=new Map();
+function patchLocal(map){spaces=spaces.map(x=>map[x.id]?{...x,...map[x.id]}:x);projects=catalog.publish({workspaceId:wid,userId:user.id,spaces}).projects;if(current&&map[current.id])current=projects.find(x=>x.id===current.id)||current}
+function repaintDetail(){if(current&&detail&&detail.p.id===current.id){detail={...detail,p:current};renderDetail(detail)}}
+async function repaintLocal(epoch){if(epoch!==projectEpoch)return;await renderGrid({local:true});if(epoch===projectEpoch)repaintDetail()}
 async function reorderProject(id,to,{step=0}={}){
- const p=projects.find(x=>x.id===id);if(reordering||!p||!canManage(p))return;
+ const p=projects.find(x=>x.id===id);if(!p||!canManage(p))return;
  const plan=catalog.reorderPlan(projects,id,to);if(!plan.length)return;
- reordering=true;const epoch=projectEpoch,owner=user.id;let saved=false;
- try{for(const w of plan)await api(`/rest/v1/app_spaces?id=eq.${encodeURIComponent(w.id)}&owner_id=eq.${encodeURIComponent(owner)}`,{method:'PATCH',body:{sort_order:w.sort_order}});saved=true}
- catch(e){console.error('project reorder failed',e);if(epoch===projectEpoch)toast('순서를 저장하지 못했어요. 다시 해 주세요.')}
- finally{reordering=false}
- if(epoch!==projectEpoch)return;
- await renderGrid();if(epoch!==projectEpoch)return;
- // The open detail's 하위 프로젝트 list follows the new order too (as after 완료).
- if(current)await refreshDetail();if(epoch!==projectEpoch)return;
+ const epoch=projectEpoch,owner=user.id,sibIds=[...plan.map(w=>w.id),...catalog.siblings(projects,p).map(x=>x.id).filter(x=>!plan.some(w=>w.id===x))],old={},fresh={};
+ for(const w of plan){old[w.id]={sort_order:projects.find(x=>x.id===w.id)?.sort_order};fresh[w.id]={sort_order:w.sort_order}}
+ let painted=null;
+ const job=quickAct({key:`project-order:${p.parent_id||''}`,
+  apply:()=>{patchLocal(fresh);painted=repaintLocal(epoch)},
+  revert:()=>{patchLocal(old);void repaintLocal(epoch)},
+  send:async()=>{for(const sid of sibIds){const v=spaces.find(x=>x.id===sid)?.sort_order;if(v==null||v===serverSort.get(sid))continue;await api(`/rest/v1/app_spaces?id=eq.${encodeURIComponent(sid)}&owner_id=eq.${encodeURIComponent(owner)}`,{method:'PATCH',body:{sort_order:v}});serverSort.set(sid,v)}}});
+ const saved=job.then(r=>r.ok&&!r.superseded);
+ await painted;if(epoch!==projectEpoch)return;
  // 순서 바꾸기: the moved row keeps the focus on the same arrow (the other one when it just switched off) for the next step.
  if(step&&orderMode){const line=document.querySelector(`#projectGrid [data-ps3-order-row="${CSS.escape(id)}"]`);(line?.querySelector(`[data-ps3-order-move="${step}"]:not([disabled])`)||line?.querySelector('[data-ps3-order-move]:not([disabled])'))?.focus()}
- if(saved)toast('순서를 바꿨어요.')
+ void saved.then(ok=>{if(ok&&epoch===projectEpoch)toast('순서를 바꿨어요.')})
 }
 function clearDropMarks(){document.querySelectorAll('#projectGrid .ps3-plist .ps3-drop-before,#projectGrid .ps3-plist .ps3-drop-after,#projectGrid .ps3-plist .ps3-dragging').forEach(x=>x.classList.remove('ps3-drop-before','ps3-drop-after','ps3-dragging'))}
 // The row under the pointer when it is a sibling of the dragged project, and whether the drop goes after it.
@@ -932,8 +940,18 @@ async function deleteProject(){
   else toast(TRASH_TEXT.DELETED)
  }catch(e){st.textContent=e.message||String(e);st.className='status error'}
 }
-async function archiveProject(){if(!current)return;const ch=descendants(current,{activeOnly:true});const note=ch.length?word`하위 사업영역 ${ch.length}개는 함께 숨겨지고 상위 사업영역을 복구하면 다시 표시됩니다.`:'';const target=current;if(!(await askConfirm(document.activeElement,{text:word`“${target.name}” 사업영역을 보관할까요?`,ok:'보관',note}))||current!==target)return;await api(`/rest/v1/app_spaces?id=eq.${target.id}`,{method:'PATCH',body:{status:'archived',updated_at:new Date().toISOString()}});closeDetail(true);await renderGrid();if(splitWanted())void resumeProjects();toast(word('사업영역을 보관했습니다.'))}
-async function toggleProjectDone(){if(!current||!canManage(current))return;const next=current.status==='done'?'active':'done';try{await api(`/rest/v1/app_spaces?id=eq.${encodeURIComponent(current.id)}`,{method:'PATCH',body:{status:next,updated_at:new Date().toISOString()}});await renderGrid();await refreshDetail();toast(next==='done'?word('사업영역을 완료했습니다.'):word('사업영역을 다시 진행합니다.'))}catch(e){console.error('project status update failed',e);toast(word('사업영역 상태를 변경하지 못했어요.'))}}
+async function archiveProject(){if(!current)return;const ch=descendants(current,{activeOnly:true});const note=ch.length?word`하위 사업영역 ${ch.length}개는 함께 숨겨지고 상위 사업영역을 복구하면 다시 표시됩니다.`:'';const target=current;if(!(await askConfirm(document.activeElement,{text:word`“${target.name}” 사업영역을 보관할까요?`,ok:'보관',note}))||current!==target)return;closeDetail(true);await setStatusQuick(target.id,'archived',{done:()=>toast(word('사업영역을 보관했습니다.'))});if(splitWanted())void resumeProjects()}
+// 요청 3885 묶음 7: 상태(완료·진행·보관·복구) 바꾸기 공통 길. 화면 자료에 먼저 넣고 서버 쓰기는 뒤에서(거절하면 이전 상태로 되돌리고 알림).
+function setStatusQuick(id,next,{done}){
+ const was=projects.find(x=>x.id===id),prev=was?.status,epoch=projectEpoch;if(!was)return Promise.resolve({ok:false});
+ const at=new Date().toISOString();let painted=Promise.resolve();
+ const job=quickAct({key:`project-status:${id}`,
+  apply:()=>{patchLocal({[id]:{status:next,updated_at:at}});painted=repaintLocal(epoch)},
+  revert:()=>{patchLocal({[id]:{status:prev}});void repaintLocal(epoch)},
+  send:async()=>{await api(`/rest/v1/app_spaces?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',body:{status:next,updated_at:at}})}});
+ return painted.then(()=>{void job.then(r=>{if(r.ok&&!r.superseded&&epoch===projectEpoch)done?.()});return job})
+}
+async function toggleProjectDone(){if(!current||!canManage(current))return;const next=current.status==='done'?'active':'done';await setStatusQuick(current.id,next,{done:()=>toast(next==='done'?word('사업영역을 완료했습니다.'):word('사업영역을 다시 진행합니다.'))})}
 async function renderArchiveList(){const box=$('#ps3ArchiveList'),rows=archived();if(!box)return;if(!rows.length){box.innerHTML=empty();return}const under=p=>descendants(p);box.innerHTML=`<div class="ps3-plist">${rows.map(p=>listRowHtml(p,under(p),{open:false,trail:`<span class="row-acts"><button type="button" class="row-act is-now ps3-prow-restore" data-ps3-restore="${p.id}" aria-label="${esc(p.name)} 복구">복구</button></span>`})).join('')}</div>`;void loadListSummaries([...listedProjects(),...rows.flatMap(p=>[p,...under(p).map(x=>x.project)])])}
 // 보관 모달 하나가 보관 탭과 휴지통 탭을 가진다. 그리기는 paintArchive 하나가 맡는다.
 function trashSig(){return trash.merged+'|'+TRASH_KINDS.map(k=>trash.kinds[k]||'').join(',')+'|'+trash.rows.map(r=>`${r.kind}:${r.id}:${r.child_count}:${r.file_count}:${r.parent_in_trash}`).join(',')}
@@ -1023,7 +1041,7 @@ async function purgeFromTrash(id){
  tellOtherViews(row.kind);await reloadAfterTrash();paintArchive()
 }
 function openArchive(){trash.tab=firstArchiveTab({archived:archived().length});paintArchive();openModal('ps3ArchiveModal');void syncTrash()}
-async function restoreArchive(id){await api(`/rest/v1/app_spaces?id=eq.${id}`,{method:'PATCH',body:{status:'active',updated_at:new Date().toISOString()}});await loadProjects();paintArchive();await renderGrid();toast(word('사업영역을 복구했습니다.'))}
+async function restoreArchive(id){await setStatusQuick(id,'active',{done:()=>toast(word('사업영역을 복구했습니다.'))});paintArchive()}
 // 사업 보고 [연결](모든 종류에서 고름). 연결 풀기는 사업 보고 [수정] › [연결할 곳](S71-73). 저장은 report-links.js 한 곳.
 async function repaintReports(){if(!current)return;const id=current.id;try{const r=await readLinkedReports({kind:'project',id},rt);if(!current||current.id!==id||!detail)return;const photos=await readReportPhotos(r.rows,rt).catch(e=>{console.warn('project report photos repaint failed',e);return new Map()});if(!current||current.id!==id||!detail)return;detail.meetings=r.rows;detail.reportPhotos=photos;const box=$('#ps3-meetings');if(box){box.outerHTML=meetingsHtml(detail);mountReportPhotos($('#ps3-meetings'),{rt,isCurrent:()=>current?.id===id})}}catch(e){console.warn('project reports repaint failed',e)}}
 async function reportLink(trigger){
