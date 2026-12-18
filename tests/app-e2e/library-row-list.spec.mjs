@@ -1,5 +1,6 @@
 import { appOrigin } from './helpers/test-origin.mjs';
 import {THEMES} from './helpers/theme-list.mjs';
+import {documentTrashReply} from './helpers/document-trash-server.mjs';
 import {selectFilter,filterOptions} from './helpers/filter-chips.mjs';
 import {onlyLibraryCategories,openLibraryCategoryEditor,toggleLibraryCategory,showAllLibraryCategories} from './helpers/library-categories.mjs';
 import {clickView} from './helpers/shell-navigation.mjs';
@@ -70,7 +71,7 @@ async function mockApp(page,state){
     }
     if(path==='/functions/v1/workspace-drive'&&String(url.searchParams.get('action')).startsWith('drive-'))return ok({ok:true,place:null}); // S69-20: 저장 위치 한 줄(이 시험과 무관)
     if(path==='/functions/v1/workspace-drive'){state.downloads.push(body);return ok({url:`${appOrigin}/tests/app-e2e/library-open-fixture.html?download=1`})}
-    if(path==='/functions/v1/document-actions'){state.deletes.push(body);state.docs=state.docs.filter(d=>d.id!==body.document_id);return ok({ok:true})}
+    {const reply=method==='POST'?await documentTrashReply(state,path,body):undefined;if(reply!==undefined)return ok(reply)} // TRASH-자료실자료 ③
     if(path.startsWith('/functions/v1/'))return ok({});
     if(path.startsWith('/rest/v1/rpc/'))return ok(null);
     if(path==='/rest/v1/app_workspace_members')return ok([{workspace_id:'workspace-1',user_id:state.user.id,role:'owner',workspace:state.workspace,created_at:now()}]);
@@ -214,12 +215,12 @@ for(const width of [390,1440]){
     expect(await page.evaluate(()=>history.state?.kptuLibraryMenu||null)).toBe(null);
     await page.locator('#libraryEditTitle').fill('수정한 자료');await page.locator('#libraryEditSave').click();await expect(page.locator('#libraryEditModal')).toBeHidden();
     await expect(page.locator('.lu-row-title').first()).toHaveText('수정한 자료');expect(state.patches).toHaveLength(1);
-    // LIB-바로지우기: 묻지 않고 줄이 빠지고 '지웠어요 · 되돌리기'(6초). [되돌리기]는 요청을 보내지 않고, 그대로 두면 6초 뒤 한 번만 보낸다. 알림창은 없다.
+    // TRASH-자료실자료 ③: 묻지 않고 줄이 빠지고 '휴지통으로 옮겼어요 · 되돌리기'. [되돌리기]는 휴지통에서 꺼낸다. 알림창은 없다.
     const dialogs=[];const onDialog=async d=>{dialogs.push(d.type());await d.dismiss()};page.on('dialog',onDialog);
     await menu(page);await page.locator('[data-lu-delete]').click();await expect(page.locator('.lu-more-panel')).toBeHidden();await expect(page.locator('[data-lu-document="row-0"]')).toHaveCount(0);
-    await page.locator('#kptuNotice .kptu-notice-undo').click();await expect(page.locator('[data-lu-document="row-0"]')).toHaveCount(1);expect(state.deletes).toHaveLength(0);
+    await page.locator('[data-undo-notice] [data-undo-action]').click();await expect(page.locator('[data-lu-document="row-0"]')).toHaveCount(1);expect(state.trash).toEqual([]);
     await menu(page);await page.locator('[data-lu-delete]').click();await expect(page.locator('[data-lu-document="row-0"]')).toHaveCount(0);
-    await expect.poll(()=>state.deletes,{timeout:12000}).toEqual([{action:'delete',document_id:'row-0'}]);expect(dialogs).toEqual([]);page.off('dialog',onDialog);
+    await expect.poll(()=>state.trash.map(d=>d.id)).toEqual(['row-0']);expect(state.deletes).toEqual([1,2].map(()=>({action:'delete-many',document_ids:['row-0']})));expect(dialogs).toEqual([]);page.off('dialog',onDialog);
     await menu(page,'row-1');await expect(page.locator('.lu-more-panel button').filter({hasText:/^(Drive에서 열기|내려받기)$/})).toHaveText(['Drive에서 열기','내려받기']);await page.locator('[data-lu-download]').click();await expect(page).toHaveURL(/library-open-fixture.*download=1/);
     expect(state.downloads).toEqual([{document_id:'row-1'}]);
   });

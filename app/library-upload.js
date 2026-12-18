@@ -25,8 +25,9 @@ import {createChoiceSheet} from './choice-sheet.js';
 // S52-01 ③c UI-사업영역조직고르기창: 자료 올리기·정보 수정의 사업영역, 여러 개 바꾸기의 사업영역·담당조직은 모든 화면과 같은 고르기 창.
 import {openAreaOrgPicker,usedKeysNow,catalogAreas,orderedOrgGroups,areaTree,areaChipText} from './area-org-picker.js';
 import {pickedFrom,offFrom,togglePick,isPicked,pickLabel,pickValue,pickCount} from './library-category-pick.mjs';
-import {nodeDocumentIds,toggleAll,allSelected,someSelected,pruneSelected,deleteSequentially} from './library-select.js';
-import {deleteInChunks,confirmNote as luDeleteNote,progressText as luDeleteProgress,resultLine as luDeleteResult,preservedNote as luPreservedNote,isLinkedOriginal} from './library-delete-many.mjs';
+import {nodeDocumentIds,toggleAll,allSelected,someSelected,pruneSelected} from './library-select.js';
+import {readTrashKind} from './trash-rpc.js'; // TRASH-자료실자료 ③: '휴지통 N' 건수만 여기서 읽는다(휴지통 창·지우기 길 library-trash.js는 누를 때 부른다)
+import {DOCUMENT_TRASH_KIND,DOCUMENT_TRASH_KEY,TRASH_STATE} from './project-trash-model.mjs';
 import {isLibraryPhoto,hydrateLibraryThumbs} from './library-photo.js';
 import {isPictureDoc,recentSplit} from './photo-fold-model.mjs'; // LIB-사진숨김: 묶음 안 사진은 줄에서 빼고 끝에 '사진 n'
 import {photoToggleHtml,photoTilesHtml,bindPhotoTileMenus} from './photo-fold.js';
@@ -54,7 +55,7 @@ import {createLibraryTwo} from './library-two-pane.js';
 import {iconHtml,treeIconHtml} from './tree-icons.js';
 import {patchHtml} from './dom-patch.mjs';
 import {ftBindTreeArrows,ftKeepPlace,ftExplorePress} from './folder-tree-press.mjs'; // UI-폴더누르기한규칙: 폴더 누르기 = 그 자리 펼치기·접기(들어가지 않음), ←/→
-import {ftFolderRowHtml} from './folder-tree-ui.mjs'; // 공용 폴더 줄(노트·파일·사진과 같은 부품)
+import {ftFolderRowHtml,ftTrashRowHtml} from './folder-tree-ui.mjs'; // 공용 폴더 줄(노트·파일·사진과 같은 부품)
 import {createBulkEditor,BULK_FIELDS,bulkChoices,commonValue,bulkResultText,rangeIds} from './library-bulk.js';
 import {createAnchoredMenu,moveMenuTrigger} from './anchored-menu.js';
 import {notify,NOTICE_UNDO_MS,askConfirm,askActions,recordUndo,dropUndo} from './small-notice.js';
@@ -1026,7 +1027,7 @@ async function luToggleSummary(button,forceOpen=false){
     onPick:choice=>{luCloseMenu(()=>{if(choice==='ai')void luAiSummary(id,anchor);else void luOpenSummary(id)})}});
   button.setAttribute('aria-expanded','true');
 }
-async function luLoadAll(){void loadMemos();await Promise.all([luLoadDocuments(),luLoadFolders(),luLoadSummaryDocs()]);void import('./summary-ai-start.js').then(m=>m.resumeSummaryJobs()).catch(()=>{})} // S69-95: 자료 ⋯ [메모 n]
+async function luLoadAll(){void loadMemos();await Promise.all([luLoadDocuments(),luLoadFolders(),luLoadSummaryDocs(),luLoadTrashCount()]);void import('./summary-ai-start.js').then(m=>m.resumeSummaryJobs()).catch(()=>{})} // S69-95: 자료 ⋯ [메모 n]
 // TRASH-다른삭제 3단계: 보관 창 휴지통에서 폴더를 되돌리거나 영구 삭제하면 이미 열려 있는 자료실도 폴더 표를 다시 읽는다(안 열렸으면 처음 열 때 읽는다).
 window.addEventListener('kptu:library-folders-changed',()=>{if(!luWorkspace)return;void luLoadFolders().then(()=>luRenderLibrary()).catch(()=>{})});
 // WORKNOTE PR-3: 노트를 휴지통에서 되돌리거나(노트 화면·되돌리기 알림) 노트 폴더 잠금이 바뀌면 노트 줄을 다시 맞춘다(같은 읽기·같은 그리기 주인).
@@ -1173,7 +1174,7 @@ let luTwo=null;
 const luTwoActive=()=>!!luTwo&&!!LU_SPLIT?.matches&&luGroupBy==='folder'&&luFoldersReady&&viewPrefs.getLibraryTwo?.()!==false;
 function luMakeTwo(){
   if(luTwo||!document.querySelector('#libraryListCard'))return;
-  luTwo=createLibraryTwo({on:luTwoActive,ready:()=>luFoldersReady,folders:()=>luFolders_,rightFolder:()=>luInFolder,enterRight:id=>luEnterFolder(id),render:()=>luRenderLibrary(),
+  luTwo=createLibraryTwo({on:luTwoActive,trashRow:()=>luTrashRowHtml(false),ready:()=>luFoldersReady,folders:()=>luFolders_,rightFolder:()=>luInFolder,enterRight:id=>luEnterFolder(id),render:()=>luRenderLibrary(),
     rowHtml:(d,node)=>luDragRowHtml(d,node),isPhoto:luIsPhotoRow,photoTail:(node,photos)=>luPhotoTail(node,photos),canDrag:()=>luCanDrag(),ui:()=>luFolders(),picked:()=>luPick.items?[...luPick.items].filter(id=>luDocuments.some(d=>d.id===id)):[],
     sortBtn:id=>luSortReady(id)?sortButtonHtml('lu-pane-sort-btn'):'',outIcon:()=>treeIconHtml('outside',{className:'ft-ico'}),busy:()=>luSelBusy||!!luFolderUi?.busy,say:text=>notify(text,{record:false}),esc:luEsc});
   luTwo.bind();
@@ -1237,7 +1238,7 @@ function luRenderFolderNav(tree){
   let inner=nav.querySelector(':scope > .lu-fnav-in');
   if(!inner){nav.innerHTML='<div class="lu-fnav-in" role="tree" aria-label="업무 자료 폴더 나무"></div>';inner=nav.firstElementChild}
   // FILES-기억목록(요청 4266): 같은 줄은 같은 노드로 두고 바뀐 줄만 고친다(공용 dom-patch.mjs) — 다시 그려도 누르던 줄·펼침·초점이 튀지 않게.
-  patchHtml(inner,`${top}${out}${rows.join('')}`);
+  patchHtml(inner,`${top}${out}${rows.join('')}${luTrashRowHtml(true)}`); // 맨 아래 '휴지통 N'(trash-standard 3-1 — 나무가 있는 화면은 나무 맨 아래)
   size();
 }
 // S51-25 FOLDER-PC나무 → UI-폴더누르기한규칙(S57-5): 줄(이름·아이콘) 누르기 = 오른쪽은 그대로 두고 그 자리에서 펼치기·접기만(세모 없음). 들어가기 = 우클릭 [이 폴더로 들어가기].
@@ -1318,7 +1319,7 @@ luLastTree=shown;const matched=filtering?matchedKeys(luTwoActive()?tree:shown):n
 luSuggest=luGroupBy==='folder'&&!luPick.items?folderSuggestions((tree.find(n=>n.key==='x:out')?.files||[]).filter(d=>!d.note),{docs:luDocuments,items:luFolderItems,folders:luFolders_,categoryOf}):new Map();
 luExplorerNow=luExplorerOn(filtering,inKey);const treeOpts={isOpen:k=>k===inKey||luIsOpen(k,filtering,matched),showAll:k=>luShowAll.has(k),fileHtml:luDragRowHtml,esc:luEsc,menu:luNodeMenuLabel,canDrag:n=>luCanDrag()&&n.kind==='folder',pick:luNodePick,emoji:luGroupBy==='folder',isPhoto:luIsPhotoRow,photoTail:luPhotoTail};
 const html=luTwoActive()?luTwo.html(tree):luExplorerNow?luExplorerHtml(tree,shown,{...treeOpts,isOpen:k=>luXOpen.has(k)}):((inKey?shown.length>0:(matches.length||tree.some(n=>n.children.length)||(luGroupBy==='folder'&&!filtering)))?treeHtml(shown,treeOpts):'');
-luRenderPath(box);luRenderFolderNav(tree);box.innerHTML=(html||(globalThis.KPTUWait?.emptyHtml?.(!inKey&&topDocumentCategories().every(n=>luCategoryOff.has(n))?'선택한 분류 없음':'없음',/* 요청 4513번: 거르지 않은 맨 위가 비었으면 다음 할 일 한 줄 */!inKey&&!filtering&&!luDocuments.length?{hint:'[+]로 자료를 올려요'}:{})||''))+(q?luOffHint(found.filter(d=>!luCategoryShown(categoryOf(d.category),hiddenNow))):'');// 다시 그려도 초점이 있던 자료 줄에 초점을 돌려준다(다른 화면이 짚어 연 줄이 늦게 끝난 읽기의 다시 그리기로 초점을 잃지 않게).
+luRenderPath(box);luRenderFolderNav(tree);box.innerHTML=(html||(globalThis.KPTUWait?.emptyHtml?.(!inKey&&topDocumentCategories().every(n=>luCategoryOff.has(n))?'선택한 분류 없음':'없음',/* 요청 4513번: 거르지 않은 맨 위가 비었으면 다음 할 일 한 줄 */!inKey&&!filtering&&!luDocuments.length?{hint:'[+]로 자료를 올려요'}:{})||''))+(q?luOffHint(found.filter(d=>!luCategoryShown(categoryOf(d.category),hiddenNow))):'')+(!inKey&&!filtering&&!luTwoActive()&&!document.querySelector('#libraryFolderNav')?luTrashRowHtml(false):'');/* TRASH-자료실자료 ③: 왼쪽 나무가 없는 모양(폰·다른 묶기)은 맨 위 목록 맨 아래에 '휴지통 N'(두 칸은 칸마다 — library-two-pane.js) */// 다시 그려도 초점이 있던 자료 줄에 초점을 돌려준다(다른 화면이 짚어 연 줄이 늦게 끝난 읽기의 다시 그리기로 초점을 잃지 않게).
 {const reading=luNotes().placeRead(box,{two:luTwoActive(),folder:luInFolder||null,loose:!luTwoActive()&&!luInFolder&&!(luExplorerNow&&LU_SPLIT?.matches)});document.querySelector('#libraryPath')?.toggleAttribute('hidden',!!reading)} // 요청 4420 LIBNOTE: 읽는 노트가 있으면 내용 칸(두 칸이면 그 폴더 칸)을 그 노트 읽기로 바꾼다(그리기 끝 한 곳). 읽는 동안 칸 맨 위 폴더 길 줄은 읽기 머리의 길 한 줄로 합쳐 숨긴다(FIX111: 두 겹 없음)
 if(focusId)box.querySelector(`[data-lu-document="${CSS.escape(focusId)}"],[data-lu-note="${CSS.escape(focusId)}"]`)?.focus({preventScroll:true});luRenderExpandAll(filtering,matched);luMarkLongNames(box);if(luTwoActive())luTwo.after(SPLIT_QUERY);hydrateLibraryThumbs(box);mountReportPhotos(box,{isCurrent:()=>box.isConnected});luRenderRecent(matches);luFollowMenus(...menuSpots);luAfterRender()}
 // LIB-최근올린파일 (2026-10-27 17:01 요청): 묶기 칩 바로 아래 작은 칸. 서버에 있는 올린 시각(created_at) 기준 최근 5개(더보기 15개)를 줄마다
@@ -1835,107 +1836,49 @@ window.addEventListener('kptu:view-changed',()=>{luEditView++;if(luEditor)luClos
 window.addEventListener('kptu:dialog-closed',event=>{if(event.detail?.modal?.id==='libraryEditModal'&&luEditor){luEditSequence++;luEditor=null}});
 window.addEventListener('kptu:session-changed',()=>{if(luEditSameScope(luEditObservedScope))return;luEditObservedScope=null;luEditAttempts.clear();luEditSequence++;luEditor=null;luEditOriginal=null;luEditBaseline=null;luClose('libraryEditModal');luEditSelectors.forEach(key=>{const input=document.querySelector('#libraryEdit'+key);if(input)input.value=''})});
 function luDeleteScope(){const rt=window.KPTURuntime;if(typeof rt?.api!=='function'||typeof rt.session?.read!=='function'||typeof rt.context?.read!=='function')return null;const scope=luEditScope(),session=rt.session.read();return scope&&typeof scope.owner==='string'&&scope.owner.trim()&&typeof scope.workspace==='string'&&scope.workspace.trim()&&typeof session?.access_token==='string'&&session.access_token.trim()?scope:null}
-// LIB-바로지우기 (2026-10-28 명진 요청 08:28 ①, 11:53 결정 ②): 지우기를 누르면 확인 없이 그 줄을 목록에서 바로 빼고 위쪽 작은 알림 '지웠어요 · 되돌리기'(6초).
-// 서버·Drive 처리(document-actions delete, 하나씩 삭제와 같은 길)는 6초가 지난 뒤 뒤에서 보낸다. [되돌리기]·Ctrl+Z는 아무 요청도 보내지 않고 줄을 되살린다.
-// 서버에 휴지통 되살리기 길이 없어서 되돌리기는 '보내기 전 기다림'으로 만든다(보낸 뒤에는 '이미 지웠어요'로 답함 — 명진 결정: 서버 되살리기는 이번에 만들지 않음).
-// - 로그인·업무공간이 바뀌면(epoch·owner·workspace, 또는 바뀐 로그인 알림을 받음) 보내지 않고 취소한다. 보낸 뒤의 결과도 그 로그인에서만 화면에 반영한다.
-// - 자료실을 떠나거나 창이 숨겨지면 기다리지 않고 바로 보낸다(사용자가 이미 지우기로 한 것). 결과 알림은 작은 알림으로, Drive 다시 연결은 자료실에 있을 때만 묻는다.
-// - 실패하면 그 줄을 목록에 되살리고 작은 알림. 기다리는 동안 목록을 다시 읽어도 지울 줄(luGone)은 보이지 않고, 같은 자료를 두 번 보내지 않는다(luGone + document-delete.js 잠금).
-const LU_DELETE_WAIT_MS=6000;
-const luGone=new Set(),luSentBatches=new Set();let luGoneBatches=[],luDeleteRouteSeq=0;
+// TRASH-자료실자료 ③(이슈 3636): 자료 [삭제]는 묻지 않고 휴지통으로 — 줄은 누르는 순간 빠지고 '자료를 휴지통으로 옮겼어요 · 되돌리기', 서버는 뒤에서(library-trash.js → 공용 trash-actions.js).
+// 전에는 서버에 되살리기 길이 없어 6초 기다렸다가 자료 행을 영구로 지웠다(LIB-바로지우기). 이제 되돌리기는 휴지통에서 꺼내기라 기다리지 않고, 놓쳐도 '휴지통 N'에서 되살린다.
+// 서버가 거절하면 줄이 다시 보이고 '저장하지 못했어요 [다시 시도]'. 로그인·업무공간이 바뀐 뒤의 답은 화면에 반영하지 않는다(luSameScope). 넣는 중인 줄(luGone)은 목록을 다시 읽어도 보이지 않는다.
+const luGone=new Set();
 function luRestoreRows(rows){const have=new Set(luDocuments.map(d=>d.id));const back=rows.filter(d=>!have.has(d.id));if(back.length){luDocuments=[...luDocuments,...back].sort((a,b)=>String(b.document_date||'').localeCompare(String(a.document_date||''))||String(b.created_at||'').localeCompare(String(a.created_at||'')));}luRenderLibrary()}
-function luBatchCurrent(batch){return !batch.revoked&&luSameScope(batch.scope)}
+function luSameScope(a){const b=luDeleteScope();return !!b&&['owner','workspace','epoch'].every(k=>a[k]===b[k])}
 function luQueueDelete(ids){
   const scope=luDeleteScope();
   if(!scope){notify('로그인 세션을 확인하지 못했어요. 다시 로그인한 뒤 자료 목록을 먼저 확인해 주세요.',{error:true});return false}
   // 화면이 들고 있는 자료(같은 업무공간)만 지운다. 붙잡을 때의 사본을 고정해 뒤에 목록 값이 바뀌어도 보낼 ID는 그대로.
   const rows=ids.map(id=>luDocuments.find(d=>d.id===id)).filter(d=>d&&!luGone.has(d.id)&&!isPhotoSet(d)&&d.workspace_id===scope.workspace).map(d=>Object.freeze({...d}));
   if(!rows.length)return false;
-  const batch={rows,scope:Object.freeze({...scope}),timer:0,sent:false,revoked:false};
-  for(const d of rows)luGone.add(d.id);
-  luDocuments=luDocuments.filter(d=>!luGone.has(d.id));
-  if(luPick.items){for(const d of rows)luPick.items.delete(d.id);if(!luPick.items.size)luPick.items=null}
-  luRenderLibrary();luGoneBatches.push(batch);
-  const undo=()=>{
-    if(batch.sent)return {status:'failed',message:'이미 삭제해서 되돌릴 수 없어요.'};
-    clearTimeout(batch.timer);batch.sent=true;batch.revoked=true;luGoneBatches=luGoneBatches.filter(b=>b!==batch);for(const d of rows)luGone.delete(d.id);
-    if(!luSameScope(batch.scope))return {status:'stale'};
-    luRestoreRows(rows);return true;
+  for(const d of rows)luGone.add(d.id); // 같은 자료를 두 번 보내지 않는다
+  const release=()=>{for(const d of rows)luGone.delete(d.id)};
+  const hide=()=>{
+    for(const d of rows)luGone.add(d.id);
+    if(!luSameScope(scope))return;
+    luDocuments=luDocuments.filter(d=>!luGone.has(d.id));
+    if(luPick.items){for(const d of rows)luPick.items.delete(d.id);if(!luPick.items.size)luPick.items=null}
+    luRenderLibrary();
   };
-  // S70: 드라이브에서 가져온(연결만 한) 원본은 드라이브에 그대로 둔다는 한 줄.
-  const keep=rows.filter(isLinkedOriginal).length;
-  notify(rows.length>1?`${rows.length}개를 삭제했어요`:'삭제했어요',{undo,label:rows.length>1?`삭제 ${rows.length}개`:'삭제',ms:LU_DELETE_WAIT_MS,note:keep?(keep===rows.length?'드라이브 원본은 그대로 둬요.':`드라이브에서 가져온 ${keep}개는 드라이브 원본을 그대로 둬요.`):''});
-  batch.timer=setTimeout(()=>void luSendDelete(batch),LU_DELETE_WAIT_MS);
+  const show=list=>{const back=new Set(list);for(const id of back)luGone.delete(id);if(luSameScope(scope))luRestoreRows(rows.filter(d=>back.has(d.id)))};
+  // 서버 일이 끝났거나 되돌린 뒤: 다른 화면(사업 보고 자료 등)과 이 화면이 같은 알림으로 목록을 다시 읽는다.
+  const afterChange=async()=>{release();if(luSameScope(scope))window.dispatchEvent(new CustomEvent('kptu:documents-changed',{detail:{project_id:null,meeting_id:null}}))};
+  void luTrashMod().then(m=>m.trashDocuments(rows.map(d=>d.id),{hide,show,afterChange,epoch:scope.epoch,isCurrent:()=>luSameScope(scope)}))
+    .then(r=>{if(r?.status!=='moved')release()})
+    .catch(()=>{release();notify('삭제하지 못했어요 · 잠시 뒤 다시',{error:true,record:false})});
   return true;
 }
-function luSameScope(a){const b=luDeleteScope();return !!b&&['owner','workspace','epoch'].every(k=>a[k]===b[k])}
-async function luSendDelete(batch){
-  if(batch.sent)return;batch.sent=true;clearTimeout(batch.timer);luGoneBatches=luGoneBatches.filter(b=>b!==batch);
-  const {rows,scope}=batch,isCurrent=()=>luBatchCurrent(batch);
-  const release=list=>{for(const d of list)luGone.delete(d.id)};
-  luSentBatches.add(batch);
-  try{
-    if(!isCurrent()){release(rows);return}
-    if(rows.length>1){await luSendDeleteMany(batch,release);return}
-    let helper;try{helper=await import('./document-delete.js')}catch{release(rows);if(isCurrent()){luRestoreRows(rows);notify('자료를 삭제하지 못했어요. 다시 시도해 주세요.',{error:true})}return}
-    let stopped=null;
-    const result=await deleteSequentially(rows.map(d=>d.id),async id=>{
-      const d=rows.find(x=>x.id===id),bulk={};
-      const ok=await helper.deleteDocument(d,{api:luApi,maybeReconnect:luMaybeReconnectDrive,expectedSessionEpoch:scope.epoch,isCurrent,bulk});
-      if(bulk.stop)stopped=bulk.error||null;
-      return {ok:!!ok,stop:!!bulk.stop};
-    },{isCurrent});
-    const done=new Set(result.done),bad=rows.filter(d=>!done.has(d.id));
-    release(rows);
-    if(!isCurrent())return;// 보낸 뒤 로그인이 바뀌었으면 결과를 화면에 반영하지 않는다(다음 목록 읽기가 서버 상태를 보여 줌).
-    if(bad.length){luRestoreRows(bad);notify(bad.length===rows.length?(rows.length>1?`${bad.length}개를 삭제하지 못해 목록에 되살렸어요.`:'삭제하지 못해 목록에 되살렸어요.'):`${done.size}개를 삭제했고 ${bad.length}개는 삭제하지 못해 되살렸어요.`,{error:true,note:'로그인·Google Drive 연결을 확인한 뒤 다시 삭제해 주세요.'})}
-    if(done.size)window.dispatchEvent(new CustomEvent('kptu:documents-changed',{detail:{project_id:null,meeting_id:null}}));
-    // Drive 연결이 만료돼 멈췄으면, 자료실에 있을 때만 다시 연결을 묻는다(보낼 때 잡은 로그인 번호로).
-    // 묻는 동안·연결 주소를 받는 동안 다른 화면을 다녀오면(로그인 갱신으로 같은 화면을 다시 그린 것은 빼고) 이동하지 않는다.
-    const routeSeq=luDeleteRouteSeq,here=()=>isCurrent()&&window.KPTURouter?.current==='library'&&routeSeq===luDeleteRouteSeq;
-    if(stopped&&luIsDriveAuthError(stopped)&&here())await luMaybeReconnectDrive(stopped,{isCurrent:here,expectedSessionEpoch:scope.epoch});
-  }finally{luSentBatches.delete(batch)}
-}
-// S70 LIB-묶음삭제 ②(명진 11/24 18:07): 여러 개는 서버 'delete-many'로 DELETE_CHUNK개씩 묶어 보낸다(서버 안에서 같은 검사·같은 순서로 여러 개 함께).
-// 진행은 작은 알림 '삭제하는 중 n/전체'(다른 화면에서도 보임 — 자료실을 떠나도 이 차례는 끝까지 간다). 끝나면 'N개를 삭제했어요'(+ 드라이브 원본을 둔 수).
-// 답을 못 받은 묶음은 서버가 지웠을 수 있어 되살리지 않고 목록을 다시 읽는다. 못 지운 것만 목록에 되살린다. Drive 연결 문제면 남은 것은 보내지 않고 되살린다.
-async function luSendDeleteMany(batch,release){
-  const {rows,scope}=batch,isCurrent=()=>luBatchCurrent(batch),ids=rows.map(d=>d.id);
-  let stopError=null;
-  const progress=({index,total})=>{if(isCurrent()&&index<total)notify(luDeleteProgress({index,total}),{ms:120000,record:false})};
-  progress({index:0,total:ids.length});
-  const r=await deleteInChunks(ids,async part=>{
-    try{return await luApi('/functions/v1/document-actions',{method:'POST',body:{action:'delete-many',document_ids:part},refreshSession:false,expectedSessionEpoch:scope.epoch,singleFlight:false,timeoutMs:120000})}
-    catch(e){if(luIsDriveAuthError(e)||e?.status===401){stopError=e;return {ok:true,stopped:true,results:part.map(id=>({id,ok:false,code:'SKIPPED'}))}}throw e}
-  },{isCurrent,onProgress:progress});
-  release(rows);
-  if(!isCurrent())return;
-  const done=new Set(r.done),unknown=new Set(r.unknown),back=rows.filter(d=>!done.has(d.id)&&!unknown.has(d.id));
-  if(back.length)luRestoreRows(back);
-  if(unknown.size){try{await luLoadDocuments();await luLoadFolders()}catch{}if(isCurrent())luRenderLibrary()}
-  if(done.size||unknown.size)window.dispatchEvent(new CustomEvent('kptu:documents-changed',{detail:{project_id:null,meeting_id:null}}));
-  const bad=back.length>0||unknown.size>0;
-  notify(luDeleteResult(r),{error:bad,note:back.length?'로그인·Google Drive 연결을 확인한 뒤 다시 삭제해 주세요.':luPreservedNote(r.preserved),record:false});
-  const routeSeq=luDeleteRouteSeq,here=()=>isCurrent()&&window.KPTURouter?.current==='library'&&routeSeq===luDeleteRouteSeq;
-  if(r.stopped&&here()){const e=stopError||Object.assign(new Error('Google Drive 토큰 갱신'),{status:424});if(luIsDriveAuthError(e))await luMaybeReconnectDrive(e,{isCurrent:here,expectedSessionEpoch:scope.epoch})}
-}
-function luFlushDeletes(){for(const b of [...luGoneBatches])void luSendDelete(b)}
-window.addEventListener('kptu:view-changed',e=>{if(!(e.detail?.view==='library'&&e.detail?.source==='session'))luDeleteRouteSeq++;if(e.detail?.view!=='library')luFlushDeletes()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)luFlushDeletes()});
-// 바뀐 로그인 알림을 받으면(다른 사람·로그아웃·빈 토큰·다른 번호) 기다리는 것은 취소, 보내는 중인 것은 결과를 화면에 반영하지 않는다.
-// 알림 뒤 원래 로그인으로 돌아와도 취소는 그대로(되살아나 몰래 보내지 않음). 같은 사람의 토큰 갱신은 그대로 둔다.
-window.addEventListener('kptu:session-changed',event=>{
-  const detail=event.detail,session=detail?.session;
-  for(const b of [...luGoneBatches,...luSentBatches]){
-    const changed=!luSameScope(b.scope)||(detail&&Object.prototype.hasOwnProperty.call(detail,'session')&&(!session?.access_token?.trim?.()||session.user?.id!==b.scope.owner))||(detail&&Object.prototype.hasOwnProperty.call(detail,'epoch')&&detail.epoch!==b.scope.epoch);
-    if(!changed)continue;
-    b.revoked=true;
-    if(!b.sent){clearTimeout(b.timer);b.sent=true;luGoneBatches=luGoneBatches.filter(x=>x!==b);for(const d of b.rows)luGone.delete(d.id);if(luSameScope(b.scope))luRestoreRows(b.rows)}
-  }
-});
+// '휴지통 N' 건수(서버 답, 화면 메모리만). null = 서버가 이 종류를 모름(DB 적용 전 — 줄 없음), '' = 못 읽음(건수 없이 줄만). 목록과 함께 읽어 한 번에 그린다(luLoadAll).
+let luTrashN=null,luTrashReady=false;
+async function luLoadTrashCount(){if(!luWorkspace)return;const r=await readTrashKind(DOCUMENT_TRASH_KIND).catch(()=>({state:TRASH_STATE.FAILED,rows:[]}));luTrashN=r.state===TRASH_STATE.READY?r.rows.length:r.state===TRASH_STATE.MISSING?null:''}
+// 휴지통 창·지우기 길은 누를 때 부른다(첫 그림이 창 모양 파일을 기다리지 않게).
+const luTrashClosed=()=>{void luLoadTrashCount().then(()=>luRenderLibrary())};
+const luTrashMod=()=>import('./library-trash.js').then(m=>{if(!luTrashReady){luTrashReady=true;m.setLibraryTrashClosed(luTrashClosed)}return m});
+const luTrashRowHtml=tree=>luTrashN===null?'':ftTrashRowHtml({label:'휴지통',count:luTrashN===''?'':luTrashN,countLabel:luTrashN===''?'':`휴지통 자료 ${luTrashN}개`,tree,emptyKey:DOCUMENT_TRASH_KEY,attrs:{'data-lu-trash':'','aria-haspopup':'dialog'}});
+const luTrashFail=()=>notify('휴지통을 불러오지 못했어요.',{error:true,record:false});
+document.addEventListener('click',e=>{const b=e.target.closest?.('#libraryListCard [data-lu-trash]');if(!b)return;e.preventDefault();void luTrashMod().then(m=>m.openLibraryTrash({trigger:b})).catch(luTrashFail)});
+// C15 우클릭 [휴지통 비우기]: 휴지통 창 모듈이 받는다 — 아직 부르지 않았으면 불러서 같은 요청을 다시 보낸다(저장한 글과 같음).
+document.addEventListener('kptu:trash-empty',e=>{if(e.detail?.key!==DOCUMENT_TRASH_KEY||luTrashReady)return;void luTrashMod().then(()=>document.dispatchEvent(new CustomEvent('kptu:trash-empty',{detail:e.detail}))).catch(luTrashFail)});
 function luDeleteDocument(id){if(typeof id!=='string'||!id.trim())return;luQueueDelete([id])}
 // LIB-여러개삭제: [선택] → 자료 줄 왼쪽 네모 칸 → 위쪽 줄 '[전체] n개 골랐음 [삭제] [취소]'. 상태 주인은 luPick.items(null이면 선택 모드 아님, 화면 기억만).
-// 삭제는 하나면 document-delete.js(서버 'delete'), 여럿이면 서버 'delete-many' 묶음(S70 luSendDeleteMany). 여럿은 삭제 전 확인 한 번, 보내기 전 6초 [되돌리기].
+// 삭제는 하나든 여럿이든 휴지통으로(luQueueDelete, 묻지 않고 [되돌리기]).
 // NOTE-탐색기 후속 ⑦: 선택 상태 코드는 노트와 같은 공용 부품(select-mode.js). luPick.items(null = 선택 모드 아님)·luPick.anchor(Shift 시작 줄).
 // 폰 뒤로가기(갤럭시 뒤로) = 선택 풀기(노트와 같은 규칙, 요청 2026-10-28). 옮기거나 지우는 중에는 풀지 않고 그대로 둔다.
 const luPick=createSelectMode({layer:'library-select',onBack:()=>luRenderLibrary(),canLeave:()=>!luSelBusy});let luSelBusy=false;
@@ -2313,12 +2256,11 @@ async function luSelDelete(anchor=document.querySelector('#librarySelectDelete')
   // FOLDMOVE112: 폴더째 고른 폴더 안 자료는 폴더와 함께 휴지통으로 간다 — 따로 지우지 않는다(따로 지우면 폴더를 되살려도 그 자료는 돌아오지 않았다).
   const ids=luLooseIds([...luPick.items].filter(id=>have.has(id)),fids).sort((a,b)=>(at.get(a)??1e9)-(at.get(b)??1e9));// 화면에 보이는 차례로
   if(!ids.length&&!fids.length)return;
-  // K1 한 규칙(I-6, select-keys.js confirmDelete): 자료는 줄이 바로 빠지고 '삭제했어요 · 되돌리기'(luQueueDelete), 폴더는 휴지통 + '· 되돌리기'(trashFolders) —
+  // K1 한 규칙(I-6, select-keys.js confirmDelete): 자료는 줄이 바로 빠지고 휴지통 + '· 되돌리기'(luQueueDelete), 폴더는 휴지통 + '· 되돌리기'(trashFolders) —
   // 둘 다 [되돌리기]가 있으니 여럿·폴더여도 묻지 않는다(되돌리기가 없어지면 아래 확인 창이 다시 나온다).
   const ok=await confirmDelete({undo:true,ask:()=>{
-    const docs=ids.map(id=>have.get(id));
     const what=fids.length?[`폴더 ${fids.length}개`,ids.length?`자료 ${ids.length}개`:''].filter(Boolean).join('·'):`${ids.length}개`;
-    const note=[fids.length?'폴더는 안의 것과 함께 휴지통으로 가요(휴지통에서 되살릴 수 있어요).':'',ids.length?luDeleteNote(docs):''].filter(Boolean).join(' ');
+    const note=[fids.length?'폴더는 안의 것과 함께 휴지통으로 가요(휴지통에서 되살릴 수 있어요).':'',ids.length?'자료는 휴지통에서 되살릴 수 있어요.':''].filter(Boolean).join(' ');
     return askConfirm(anchor?.isConnected?anchor:null,{text:`${what}를 삭제할까요?`,note,ok:'삭제',danger:true});
   }});
   if(!ok||!luPick.items||luSelBusy)return;
@@ -2330,7 +2272,7 @@ async function luSelDelete(anchor=document.querySelector('#librarySelectDelete')
   }
 }
 // UI-줄밀기 Raindrop식(S68-26 2/2, 명진 11/22 21:31): 폰 자료실 자료 줄 — 왼쪽으로 밀면 [옮기기](⋯ [폴더로 옮기기]와 같은 폴더 고르기, 폴더 표를 읽었을 때만)·[삭제]
-// (⋯ [삭제]와 같은 길: 줄이 바로 빠지고 '삭제했어요 [되돌리기]', 끝까지 밀어도 바로 지우지 않고 칸만 열림). 오른쪽으로 밀면 [선택] → 자료실에 이미 있는 선택 모드(luPick)가 그 줄이 골라진 채로 열린다.
+// (⋯ [삭제]와 같은 길: 줄이 바로 빠지고 '휴지통으로 옮겼어요 [되돌리기]', 끝까지 밀어도 바로 지우지 않고 칸만 열림). 오른쪽으로 밀면 [선택] → 자료실에 이미 있는 선택 모드(luPick)가 그 줄이 골라진 채로 열린다.
 // 사진 묶음 줄은 묶음 메뉴가 따로라 밀지 않는다. 공유 길은 자료 줄에 없어 칸을 두지 않는다. PC·중간 폭은 ⋯·우클릭 그대로(공용 부품이 폰 폭만 본다).
 // S70-65 UI-밀기메뉴통일(명진 11/26 08:16 가안): [옮기기][이름 바꾸기][삭제] — [이름 바꾸기] = ⋯ [이름 바꾸기](F2)와 같은 그 자리 이름 칸.
 function luBindRowSwipe(list){
