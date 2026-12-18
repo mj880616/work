@@ -53,12 +53,13 @@ object WidgetIntents {
         WidgetAction.TASK -> R.drawable.widget_tile_task
         WidgetAction.NOTE -> R.drawable.widget_tile_note
         WidgetAction.PHOTO -> R.drawable.widget_tile_photo
+        WidgetAction.VOICE -> R.drawable.widget_tile_voice
     }
 }
 
 /**
  * 빠른 쓰기(4×1·2×1, APP-위젯다시 ②): 단추마다 한 칸 위젯과 같은 정사각 둥근 먹색 칸 + 흰 그림, 칸 아래 먹색 이름(APP-위젯먹색 S68-06).
- * 4×1: [할 일] [노트] [사진]. 2×1: 자주 쓰는 [할 일] [노트] 두 개(같은 칸 번호, 위젯 폭으로 고름).
+ * 4×1: [할 일] [노트] [사진] [말](REC-말로남기기). 2×1: 자주 쓰는 [할 일] [노트] 두 개(같은 칸 번호, 위젯 폭으로 고름).
  * 먹색 칸 크기는 화면 틀이 받은 공간에 맞춘다(S68-11, fitCenter 그림 한 장).
  */
 class QuickWidget : AppWidgetProvider() {
@@ -72,7 +73,7 @@ class QuickWidget : AppWidgetProvider() {
 
     companion object {
         const val WIDGET = 1
-        private val CELLS = intArrayOf(R.id.quick_cell0, R.id.quick_cell1, R.id.quick_cell2)
+        private val CELLS = intArrayOf(R.id.quick_cell0, R.id.quick_cell1, R.id.quick_cell2, R.id.quick_cell3)
 
         /**
          * S68-08: 크기마다 4칸(폭 250dp 이상)·2칸 그림을 고른다. 11 이하는 4칸 그림 하나.
@@ -82,7 +83,7 @@ class QuickWidget : AppWidgetProvider() {
             val views = HomeWidgets.perSize(HomeWidgets.cellSizes(manager, id)) { size ->
                 val wide = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || size == null || WidgetTileRules.quickWide(size.width.toInt())
                 val v = RemoteViews(context.packageName, if (wide) R.layout.quick_widget else R.layout.quick_widget_small)
-                val count = if (wide) 3 else 2
+                val count = if (wide) WidgetActions.QUICK.size else 2
                 for (i in 0 until count) {
                     v.setOnClickPendingIntent(CELLS[i], WidgetIntents.pending(context, WIDGET, WidgetActions.QUICK[i]))
                 }
@@ -201,6 +202,7 @@ class OneWidgetConfigActivity : Activity() {
         WidgetAction.NOTE -> "노트 추가"
         WidgetAction.TASK -> "할 일 추가"
         WidgetAction.PHOTO -> "사진 올리기"
+        WidgetAction.VOICE -> "말로 남기기"
     }
 
     private fun pick(action: WidgetAction) {
