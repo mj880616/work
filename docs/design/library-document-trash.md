@@ -13,6 +13,8 @@
 > - 가로채기는 로그인한 사람의 지우기에만 건다. 서버 키 지우기까지 휴지통으로 돌리면 회의 합치기 되돌리기가 지운 자료 행이 휴지통에 남았다가 30일 뒤 녹음 원본까지 Drive 휴지통으로 보낸다.
 > - 영구 삭제 때 같은 파일을 다른 자료(휴지통·이전 파일 포함)·할 일이 쓰면 Drive 원본은 둔다.
 
+> **④ 30일 자동 비우기 PR(2026-12-18)**: SQL cron은 Drive를 못 다루므로(명령 안 외부 주소 호출 금지, `docs/ops-db-workflow.md`) 이미 있는 매일 예약 `.github/workflows/library-prev-prune.yml`에 `document-trash` 일을 더해 `drive-summary` `POST ?action=document_trash_purge`(크론 비밀값만)를 부른다. 지우는 길은 사람이 [영구 삭제]를 누를 때와 같은 `_shared/document-purge.ts`. 작업공간마다 그 주인·그 Drive 연결로만, 하룻밤 200개까지 작업공간을 돌아가며. Drive 연결이 끊긴 작업공간의 파일 달린 자료는 연결될 때까지 휴지통에 남는다. 답·실행 기록에는 개수만.
+
 ## 1. 지금
 
 - 자료 줄 [삭제]: 화면은 6초 '삭제 대기 [되돌리기]'(`library-upload.js` `luQueueDelete`) 뒤 Edge `document-actions` `deleteDocument`가 **자료 행을 영구 삭제**하고, 일반 자료의 Drive 원본은 Drive 휴지통으로 보낸다. 6초가 지나면 제목·분류·폴더·연결·브리핑·AI 요약이 되살릴 수 없게 사라진다(파일만 Drive 휴지통에 남음).
