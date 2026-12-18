@@ -17,9 +17,9 @@ const PATHS = Object.freeze({
 export const TIMELINE_ICON_NAMES = Object.freeze(Object.keys(PATHS));
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 /** 아이콘 칸 하나(이름이면 SVG, 아니면 그 글자). 읽기 프로그램은 옆 이름표를 읽으므로 그림은 숨긴다. */
-export function markIconHtml(icon) {
+export function markIconHtml(icon, cls = 'note-tl-ic') {
   const key = String(icon ?? '');
   return PATHS[key]
-    ? `<svg class="note-tl-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${PATHS[key]}</svg>`
+    ? `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${PATHS[key]}</svg>`
     : `<span class="note-tl-ic-text" aria-hidden="true">${esc(key)}</span>`;
 }

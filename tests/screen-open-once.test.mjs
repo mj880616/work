@@ -12,7 +12,7 @@ test('view-loader: screen()은 첫 그림 약속을 시간 상한과 함께 기�
   assert.match(loader, /async function screen\(path,readyName\)\{[\s\S]*?await import\(path\);[\s\S]*?Promise\.race\(\[[\s\S]*?FIRST_PAINT_MS/);
 });
 
-for (const [view, file, ready] of [['files', './files.js', '__KPTU_FILES_READY__'], ['reading', './reading.js', '__KPTU_READING_READY__']]) {
+for (const [view, file, ready] of [['files', './files.js', '__KPTU_FILES_READY__'], ['reading', './reading.js', '__KPTU_READING_READY__'], ['plants', './life-plants.js', '__KPTU_PLANTS_READY__']]) {
   test(`${view}: 화면 불러오기가 ${ready}를 기다리고, 모듈이 그 약속을 둔다`, () => {
     assert.ok(loader.includes(`await screen('${file}','${ready}')`), `${view} loader가 screen()을 쓰지 않음`);
     assert.ok(read(file.slice(2)).includes(`window.${ready} =`) || read(file.slice(2)).includes(`window.${ready}=`), `${file}가 ${ready}를 두지 않음`);
