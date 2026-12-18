@@ -30,6 +30,7 @@ function harness({items=[item()],names=[{label:'A',name:'가상 위원장'},{lab
     if(path==='app_feed_items'){if(method==='GET')return respond([]);calls.items.push(JSON.parse(init.body));return new Response(null,{status:201});}
     if(path==='app_feed_days'){if(method==='GET')return respond([]);return new Response(null,{status:201});}
     if(path===WAITING_TABLE){
+      if(method==='GET')return respond([]);
       assert.equal(method,'POST');
       assert.equal(url.searchParams.get('on_conflict'),'workspace_id,source_ref');
       if(waiting==='missing')return respond({code:'42P01'},404);
