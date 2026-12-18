@@ -43,11 +43,14 @@ for (const [label, width, height, touch] of SIZES) test.describe(label, () => {
     await expect.poll(() => s.sheetCalls.filter(c => c.action === 'read').at(-1)?.stamp).toBe('s1'); expect(s.writes.length).toBe(writes); expect(await over(page)).toBeLessThanOrEqual(0); expect(errors).toEqual([]);
   });
 
-  test('한 벌: 그림이 크게 보이고 내 사진은 그 아래 남으며, 그림은 첨부가 아니라 [사진 바꾸기]·[삭제]와 상관없다', async ({ page }) => {
+  test('한 벌: 그림만 크게 보이고 내 사진은 [원본 사진]을 누를 때만 그 아래 보이며, 그림은 첨부가 아니라 [사진 바꾸기]·[삭제]와 상관없다', async ({ page }) => {
     const { s, errors } = await open(page, width, height, { folders: linked({ stamp: 's1' }), sheet: sheet([]), notes: clothes().map(n => n.id === U(103) ? { ...n, metadata: { ...n.metadata, wardrobe: { sheet: { code: 'K-03', last: {}, pic: PIC_ID } } } } : n) });
     await view(page).locator(`[data-lw-open="${U(103)}"]`).click(); const d = detail(page);
-    await expect(d.locator('[data-lw-art] img').last()).toHaveAttribute('src', /^blob:/); await expect(d.locator('.lw-hero .lw-photo img').last()).toHaveAttribute('src', /^blob:/);
-    const [art, hero] = [await d.locator('[data-lw-art]').boundingBox(), await d.locator('[data-lw-hero]').boundingBox()]; expect(hero.y).toBeGreaterThanOrEqual(art.y + art.height); expect(art.height).toBeGreaterThan(hero.height);
+    await expect(d.locator('[data-lw-art] img').last()).toHaveAttribute('src', /^blob:/);
+    const orig = d.locator('[data-lw-orig] > summary'); await expect(orig).toHaveText('원본 사진'); await expect(d.locator('[data-lw-hero]')).toBeHidden();
+    await orig.click(); await expect(d.locator('.lw-hero .lw-photo img').last()).toHaveAttribute('src', /^blob:/); await expect(d.locator('[data-lw-hero]')).toBeVisible();
+    const [art, hero] = [await d.locator('[data-lw-art]').boundingBox(), await d.locator('[data-lw-hero]').boundingBox()]; expect(hero.y).toBeGreaterThanOrEqual(art.y + art.height); expect(hero.height).toBeGreaterThan(150);
+    await orig.click(); await expect(d.locator('[data-lw-hero]')).toBeHidden();
     expect(s.sheetCalls.filter(c => c.action === 'picture').every(c => c.note_id === U(103) && c.which === 'pic' && c.file_id === PIC_ID)).toBe(true);
     await d.locator('[data-lw-more]').click(); await page.getByRole('menuitem', { name: '삭제' }).or(page.locator('.row-menu, [role="menu"]').getByText('삭제', { exact: true })).first().click();
     await expect(cards(page)).toHaveCount(2); await expect.poll(() => s.folders[0].table_view.wardrobe.source.gone).toEqual(['K-03']);
