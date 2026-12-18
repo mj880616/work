@@ -45,9 +45,10 @@ const MENU=[
   ['파일','.nav-btn[data-menu-id="files"]','library'], // FILETAB: [파일]을 누르면 첫 탭 [업무 자료](첫 하위 줄은 머리와 같은 화면이라 좁은 메뉴에서 보이지 않음 — 머리가 그 길)
   ['드라이브','.nav-sub-btn:is([data-view="files"],[data-goto="files"])','files',false,true],
   ['조직·사업','.nav-btn[data-view="team"]','team'], // NAV-조직사업합침: 조직 관리·사업 관리 한 메뉴(맨 앞 [조직 관리] 탭)
-  ['사진','.nav-btn[data-view="photos"]','photos'],
-  ['읽기','.nav-btn[data-menu-id="read"]','outside'],
-  // RLN1(2026-12-10 사용자 결정, 요청 4014): [읽기] 아래 줄 = 아래 막대 [읽을 거리·저장한 글·밑줄·메모](읽을 거리 줄은 머리와 같은 화면). 아스날은 제목 고르기.
+  // MENU125(2026-12-17 사용자 결정): [사진]은 [파일] 아래 줄, 읽기 줄들은 [노트] 아래 — 칸 머리 [노트]는 노트 화면이라 [읽을 거리] 줄이 좁은 메뉴에도 보인다.
+  ['사진','.nav-sub-btn[data-view="photos"]','photos',false,true],
+  ['읽을 거리','.nav-sub-btn[data-read-bar-item="feed"]','outside',false,true],
+  // RLN1(2026-12-10 사용자 결정, 요청 4014): [노트] 아래 줄 = 아래 막대 [읽을 거리·저장한 글·밑줄·메모]. 아스날은 제목 고르기.
   ['저장한 글','.nav-sub-btn[data-read-bar-item="saved"]','reading',false,true],
   ['밑줄','.nav-sub-btn[data-read-bar-item="marks"]','reading',false,true],
   ['메모','.nav-sub-btn[data-read-bar-item="memos"]','reading',false,true]

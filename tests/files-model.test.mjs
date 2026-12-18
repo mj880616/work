@@ -142,8 +142,8 @@ test('메뉴·화면 연결: [파일] 칸(하위 줄 업무 자료)은 하단바
   assert.ok(ITEMS.some(i => i.id === 'files' && i.view === 'files' && i.label === '파일'));
   // NAV-파일·읽기합침(2026-11-28 사용자 결정): 옛 [자료실]은 [파일] 아래 하위 줄 [업무 자료]. 새 계정 하단바의 자료실 자리가 [파일].
   const {bar} = defaultLayout();
-  assert.deepEqual(bar.slice(3), ['files', 'photos']);
-  assert.match(read('app/index.html'), /<a class="nav-btn" data-view="library" data-menu-id="files" data-nav-group="library files" href="\.\/\?view=library">파일<\/a>\n\s*<div class="nav-sub" role="group" aria-label="파일" data-nav-sub="files"><a class="nav-sub-btn" data-nav-key="[^"]+" data-goto="library" href="\.\/\?view=library">업무 자료<\/a><a class="nav-sub-btn" data-nav-key="[^"]+" data-view="files" href="\.\/\?view=files">드라이브<\/a><\/div>/); // V93-FT1: [자료 요약] 줄 없음 · FILETAB: 하위 [업무 자료|드라이브]
+  assert.deepEqual(bar.slice(3), ['life', 'files']); // LIFE-L1: [생활]이 일정 뒤, [사진]은 위 메뉴 첫 칸(폰·PC 순서는 그대로)
+  assert.match(read('app/index.html'), /<a class="nav-btn" data-view="library" data-menu-id="files" data-nav-group="library files photos" href="\.\/\?view=library">파일<\/a>\n\s*<div class="nav-sub" role="group" aria-label="파일" data-nav-sub="files"><a class="nav-sub-btn" data-nav-key="[^"]+" data-goto="library" href="\.\/\?view=library">업무 자료<\/a><a class="nav-sub-btn" data-nav-key="[^"]+" data-view="files" href="\.\/\?view=files">드라이브<\/a><a class="nav-sub-btn" data-nav-key="[^"]+" data-view="photos" href="\.\/\?view=photos">사진<\/a><\/div>/); // MENU125: [사진]은 [파일] 하위 줄 셋째 · V93-FT1: [자료 요약] 줄 없음 · FILETAB: 하위 [업무 자료|드라이브]
   // S69-62: '옮길 곳' 창 모양은 공용 folder-dest-sheet.css(자료실·노트·사진 폴더 고르기 창과 같은 파일).
   assert.match(read('app/view-loader.js'), /files:\['\.\/od-link\.css','\.\/folder-tree\.css','\.\/source-chips\.css','\.\/folder-dest-sheet\.css','\.\/files\.css'/);
   assert.match(read('app/view-loader.js'), /async function files\(\)\{ await screen\('\.\/files\.js','__KPTU_FILES_READY__'\)/);

@@ -1,7 +1,7 @@
 import {waitHtml, waitInlineHtml, emptyHtml, failHtml} from './wait-state.js';
 import {HEAD_MARK_HTML} from './head-mark.mjs'; // S67-64 UI-윗줄한줄: 폰 윗줄 맨 앞 WORK ON 아이콘(공용 글자)
 // JOURNAL-일지 2단계(업무일지): the [일지] side of the schedule tab (?view=journal). This module is the only renderer of
-// #journalRoot: the week's day-number row (Monday to Sunday, ‹ › moves a week, a green dot on days with a line — J4 ①)
+// #journalRoot: the week's day-number row (Monday to Sunday, ‹ › moves a week)
 // → the chosen day: "오늘 한 줄" on top, then that day's materials (일정·끝낸 할 일·조직 소식·회의·행사 결과 — JOURNAL-일지카드정리,
 // then 프로젝트 소식·할 일 예정·자료실 새 자료·공유 페이지 — JOURNAL-주간보고허브),
 // gathered on screen and never stored. [주간 정리]'s [복사] (beside [주간보고 한글 파일 만들기], journal-hwpx.js) copies the week as
@@ -321,7 +321,7 @@ function renderWeek() {
     if (day === today) { button.setAttribute('aria-current', 'date'); button.classList.add('ds-today'); }
     button.setAttribute('aria-pressed', String(day === selected)); button.classList.toggle('ds-day-sel', day === selected);
     button.setAttribute('aria-label', `${longDay(day)}${line ? ', 한 줄 있음' : ''}`);
-    button.innerHTML = `<span class="journal-weekday" aria-hidden="true">${WEEKDAYS[weekday]}</span><span class="journal-num ds-day-num${day === today ? ' ds-today-num' : ''}" aria-hidden="true">${seoulParts(day).day}</span>${line ? '<span class="journal-dot" data-journal-dot aria-hidden="true"></span>' : ''}`;
+    button.innerHTML = `<span class="journal-weekday" aria-hidden="true">${WEEKDAYS[weekday]}</span><span class="journal-num ds-day-num${day === today ? ' ds-today-num' : ''}" aria-hidden="true">${seoulParts(day).day}</span>`;
     return button;
   }));
 }
@@ -569,10 +569,10 @@ window.addEventListener('kptu:calendar-changed', () => {
   if (!$('[data-journal-schedule]')) return;
   for (const key of ['events', 'upcoming', 'milestones']) if (materials[key]?.status === 'ok') void loadGroup(key, undefined, undefined, true);
 });
-// HOME-급한것(요청 4510, 고른 안 docs/design/approved/home-urgent.md A①·B①·C①·D①): 홈(오늘) 맨 위 한 줄 `지남 n · 오늘 마감 n · 약속 지남 n · 다음 HH:MM 제목 ▾`.
+// HOME-급한것(요청 4510·4696, 고른 안 docs/design/approved/home-urgent.md): 홈(오늘) 맨 위 한 줄 `지남 n · 오늘 마감 n · 약속 지남 n ▾`. 급한 것이 없으면 줄 자체를 그리지 않는다. 일정은 아래 '오늘 일정' 카드에만.
 // 누르면 그 자리에서 항목이 펼쳐지고, 항목 줄은 아래 할 일 칸과 같은 줄(○ 끝냄·글 = 열기·⋯ 메뉴, taskRow)이다. 새 카드 없음.
-// 처음 그리기: 할 일·일정·원장 숫자를 다 받을 때까지는 같은 높이의 빈 줄만 두고, 다 받은 뒤 한 번에 그린다(숫자가 0→2로 바뀌는 깜박임 없음).
-// 할 일을 못 받았으면 '급한 것 없음'이라고 말하지 않고 확인 못 함 한 줄. 일정을 못 받았으면 다음 일정 글만 뺀다. 약속 숫자를 못 받으면 그 칸만 뺀다.
+// 처음 그리기: 할 일·원장 약속을 다 받을 때까지는 같은 높이의 빈 줄만 두고, 다 받은 뒤 한 번에 그린다(숫자가 0→2로 바뀌는 깜박임 없음).
+// 할 일을 못 받았으면 '급한 것 없음'이라고 말하지 않고 확인 못 함 한 줄. 약속을 못 받으면 그 칸만 뺀다. 펼친 약속은 한 줄씩 보기만(열기·고치기 없음).
 // 펼침 여부는 이 화면 메모리(urgentOpen) — 항목을 열었다 뒤로 오면 그대로. (서버 저장은 view_prefs 칸 추가 = DB 변경이라 이 PR 범위 밖.)
 let urgentOpen = false, urgentPromises = {key:'', status:'loading', count:0, at:0};
 function ensureUrgentPromises() {
@@ -588,37 +588,28 @@ function ensureUrgentPromises() {
     if (changed && $('[data-journal-urgent]')) renderUrgent(currentCard());
   });
 }
-function urgentEvents() {
-  const read = materials.events, today = todayKey();
-  if (!read || read.status === 'loading') return {loading:true, items:[]};
-  if (read.status !== 'ok') return {loading:false, failed:true, items:[]};
-  return {loading:false, items:read.items.filter(e => e?.start && seoulDateKey(e.start) === today)};
-}
 function renderUrgent(card) {
   const host = $('[data-journal-urgent]'); if (!host) return;
   const show = mode === 'day' && selected === todayKey();
   host.hidden = !show;
   if (!show) return;
   ensureUrgentPromises();
-  const line = urgentLine({tasks:card.tasks, events:urgentEvents(), promises:urgentPromises, today:todayKey(), now:Date.now()});
+  const line = urgentLine({tasks:card.tasks, promises:urgentPromises, today:todayKey()});
   if (!line.ready) { host.setAttribute('aria-busy', 'true'); host.innerHTML = '<div class="journal-urgent-line is-wait" data-journal-urgent-wait aria-hidden="true"></div>'; return; }
   host.removeAttribute('aria-busy');
-  const eventsFailed = !!urgentEvents().failed;
+  const tasksFailed = !!card.tasks.failed;
+  if (line.empty && !tasksFailed) { host.hidden = true; host.replaceChildren(); return; } // 급한 것 없음: 줄 자체를 그리지 않는다
   const wrap = document.createElement('div'); wrap.className = 'journal-urgent-box';
   const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'journal-urgent-line'; toggle.dataset.journalUrgentToggle = '';
   toggle.setAttribute('aria-controls', 'journalUrgentList');
-  const tasksFailed = !!card.tasks.failed;
   const bits = [];
   if (tasksFailed) bits.push('<span class="journal-urgent-part">급한 것을 확인하지 못했어요</span>');
-  else if (line.calm) bits.push('<span class="journal-urgent-part">급한 것 없음</span>');
   else for (const part of line.parts) bits.push(`<span class="journal-urgent-part${part.late ? ' is-late' : ''}" data-journal-urgent-part="${part.key}">${esc(part.label)} ${esc(part.text)}</span>`);
-  const next = eventsFailed ? '' : `<span class="journal-urgent-next" data-journal-urgent-next>${esc(line.nextText)}</span>`;
-  toggle.innerHTML = `<span class="journal-urgent-parts">${bits.join('<span class="journal-urgent-dot" aria-hidden="true"> · </span>')}</span>${next ? `<span class="journal-urgent-dot" aria-hidden="true"> · </span>${next}` : ''}<span class="journal-urgent-caret" aria-hidden="true"></span>`;
+  toggle.innerHTML = `<span class="journal-urgent-parts">${bits.join('<span class="journal-urgent-dot" aria-hidden="true"> · </span>')}</span><span class="journal-urgent-caret" aria-hidden="true"></span>`;
   const list = document.createElement('div'); list.id = 'journalUrgentList'; list.className = 'journal-urgent-list'; list.dataset.journalUrgentList = '';
   const ul = document.createElement('ul'); ul.className = 'journal-items';
   for (const item of line.items) {
-    if (item.key === 'event') { const li = eventRow({time:item.time, title:item.text + (item.now ? ' (지금)' : ''), text:item.text, open:item.open, color:''}); li.dataset.journalUrgentItem = 'event'; ul.append(li); continue; }
-    if (item.key === 'promise') { const li = document.createElement('li'); li.className = 'journal-item journal-urgent-promise'; li.dataset.journalUrgentItem = 'promise'; li.innerHTML = `<div class="journal-item-body"><span class="journal-item-open">${esc(item.text)}</span></div>`; ul.append(li); continue; }
+    if (item.key === 'promise' || item.key === 'promise-more') { const li = document.createElement('li'); li.className = 'journal-item journal-urgent-promise'; li.dataset.journalUrgentItem = item.key; li.innerHTML = `<div class="journal-item-body"><span class="journal-item-open">${esc(item.text)}</span></div>`; ul.append(li); continue; }
     const li = taskRow({id:item.id, text:item.text, task:item.task, open:item.open}, {pending:true}); li.dataset.journalUrgentItem = item.key;
     if (item.dayText && item.key === 'over') li.querySelector('.journal-item-body')?.insertAdjacentHTML('beforeend', `<small class="journal-urgent-late" data-journal-urgent-late>${esc(item.dayText)}</small>`);
     ul.append(li);

@@ -79,9 +79,9 @@ test('한 목록의 가족 줄: [할 일로][일정으로][가족 노트에][이
   const first=box(page).locator(`[data-nbx-row="f:${id(1)}"]`);
   await expect(first.locator('.nbx-tag')).toHaveText('예정');
   await expect(first.locator('.nbx-meta')).toHaveText('가족말한 때: 토요일 저녁 · 텔레그램 · 10/5');
-  // FORGET-줄단추정리: 모든 폭에서 줄에 [이미 함][참고함][무시] ⋯, [할 일로][가족 노트에]는 ⋯ 맨 위(가족 줄은 업무 노트 없음).
-  await expect(first.locator('.nbx-acts button')).toHaveText(['이미 함','참고함','무시','⋯']);
-  await expect(first.locator('.nbx-acts button:visible')).toHaveText(['이미 함','참고함','무시','⋯']);
+  // FORGET-줄단추정리: 모든 폭에서 줄에 [이미 함][참고함][무시] + [보낼 곳](메뉴 항목이 하나뿐이라 ⋯ 대신 단추, 2026-12-18 사용자 결정).
+  await expect(first.locator('.nbx-acts button')).toHaveText(['이미 함','참고함','무시','보낼 곳']);
+  await expect(first.locator('.nbx-acts button:visible')).toHaveText(['이미 함','참고함','무시','보낼 곳']);
   const second=box(page).locator(`[data-nbx-row="f:${id(2)}"]`);
   await expect(second.locator('.nbx-tag')).toHaveCount(0);
   await expect(second.locator('b')).toHaveCount(0);
@@ -92,10 +92,10 @@ test('한 목록의 가족 줄: [할 일로][일정으로][가족 노트에][이
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
-test('접은 폰 폭(344): 줄 버튼 [이미 함][참고함][무시] ⋯ 가 한 줄(공용 줄 버튼, FORGET-줄단추정리), 가로 넘침 없음',async({page})=>{
+test('접은 폰 폭(344): 줄 버튼 [이미 함][참고함][무시][보낼 곳]이 한 줄(공용 줄 버튼, FORGET-줄단추정리), 가로 넘침 없음',async({page})=>{
   await fixture(page,{width:344,touch:true});
   const first=box(page).locator(`[data-nbx-row="f:${id(1)}"]`);
-  await expect(first.locator('.nbx-acts button:visible')).toHaveText(['이미 함','참고함','무시','⋯']);
+  await expect(first.locator('.nbx-acts button:visible')).toHaveText(['이미 함','참고함','무시','보낼 곳']);
   const mids=await first.locator('.nbx-acts button:visible').evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect();return r.top+r.height/2;}));
   expect(Math.max(...mids)-Math.min(...mids)).toBeLessThanOrEqual(2);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
