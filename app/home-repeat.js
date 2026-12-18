@@ -243,7 +243,8 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     box.toggleAttribute('data-tail-first', S.at.flip);
     box.style.setProperty('--hrp-at', `${Math.max(0, Math.min(S.at.left, wide - w))}px`);
   }
-  window.addEventListener('resize', () => { if (S.field) placeField(); });
+  // 창 크기뿐 아니라 이 칸의 폭만 바뀌어도(오늘 한 장 옆 칸이 생기거나 빠질 때) 다시 잰다.
+  new ResizeObserver(() => { if (S.field) placeField(); }).observe(host);
 
   async function toggle(id, day, {from = 'line'} = {}) {
     const t = S.tracks.find(x => x.id === id); if (!t) return;

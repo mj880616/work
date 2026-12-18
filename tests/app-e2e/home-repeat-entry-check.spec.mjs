@@ -213,3 +213,14 @@ test('지난 날 칸도 그 이름 아래 — 날짜 글자는 남고, 폴드를
   }
   expect(f.errors).toEqual([]);
 });
+
+test('1280: 창은 그대로인데 칸 폭만 바뀌어도 입력 칸이 이름 바로 아래로 따라온다', async ({ page }) => {
+  const f = await boot(page, 1280, 900, { tracks: ROW });
+  const host = page.locator('#journalRoot [data-journal-repeat]');
+  await host.evaluate(el => { el.style.maxWidth = '360px'; });
+  await chip(page, 'w').click();
+  await expect(line(page).locator('[data-repeat-field="w"]')).toBeVisible();
+  await host.evaluate(el => { el.style.maxWidth = ''; });
+  await expect.poll(async () => { const p = await place(page, 'w'); return p.mid >= p.l - 1 && p.mid <= p.r + 1; }).toBe(true);
+  expect(f.errors).toEqual([]);
+});
