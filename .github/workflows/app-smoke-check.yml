@@ -909,8 +909,8 @@ jobs:
       - name: Check attachment delete and undo (FILE-첨부삭제)
         run: node --test tests/file-trash.test.mjs
 
-      - name: Check library many delete in server batches (S70 LIB-묶음삭제)
-        run: node --test tests/library-delete-many.test.mjs
+      - name: Check library trash - move, undo, purge in server batches (TRASH-자료실자료 ③)
+        run: node --test tests/library-trash.test.mjs
 
       - name: Check library marquee picks folder rows (S69-69 LIB-사각형폴더)
         run: node --test tests/library-pick-folders.test.mjs
@@ -1145,9 +1145,6 @@ jobs:
 
       - name: Check meeting draft parser
         run: node --test tests/meeting-draft-parser.test.mjs
-
-      - name: Check shared document deletion client
-        run: node --test tests/document-delete.test.mjs
 
       - name: Check home KST day and week boundaries
         run: node --test tests/home-read-model.test.mjs tests/event-milestone-model.test.mjs tests/event-color.test.mjs tests/data-freshness.test.mjs tests/collection-status.test.mjs tests/multi-owner-ledger.test.mjs tests/collection-cadence.test.mjs

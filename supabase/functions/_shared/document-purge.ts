@@ -22,7 +22,7 @@ const fail = (message: string, code: string, extra: Record<string, unknown> = {}
 
 // S70 LIB-묶음삭제 ③: [드라이브에서 가져오기]·'드라이브 정리 대기'에서 등록한 자료는 앱이 만든 파일이 아니라 사용자 드라이브 원본을 '연결만' 한 것이다.
 // 그 자료는 자료실 행만 지우고 드라이브 파일은 건드리지 않는다(drive_result 'preserved', reason 'linked_original').
-// 표식은 등록할 때 남기는 classification_note 앞머리(library-files drive-import.mjs·top-files.mjs). 화면 쪽 같은 목록: app/library-delete-many.mjs LINKED_NOTES(시험이 맞춘다).
+// 표식은 등록할 때 남기는 classification_note 앞머리(library-files drive-import.mjs·top-files.mjs).
 const LINKED_NOTES = ['드라이브에서 가져옴', '드라이브 정리 대기에서 등록'];
 const isLinkedOriginal = (doc: { classification_note?: unknown }) => LINKED_NOTES.some((p) => String(doc?.classification_note || '').startsWith(p));
 

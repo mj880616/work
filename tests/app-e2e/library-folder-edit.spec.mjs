@@ -232,7 +232,9 @@ for(const width of [390,1280])test.describe(`폴더 수정 ${width}`,()=>{
     let asked=0;page.on('dialog',d=>{asked++;d.dismiss()});await libraryTopMenu(page,'expand');
     await press(page,menuOf(page,'f:fa'),width);await press(page,action(page,'삭제'),width);
     await expect(page.locator('#libraryFolderStatusLine')).toContainText('업무 자료 폴더 휴지통은 준비 중입니다');
-    expect(asked).toBe(0);expect(s.writes.filter(w=>w.method==='DELETE')).toEqual([]);expect(s.rpc.map(r=>r.fn)).toEqual(['app_trash_list']);
+    expect(asked).toBe(0);expect(s.writes.filter(w=>w.method==='DELETE')).toEqual([]);
+    // 휴지통 부르기는 목록 읽기 둘뿐: 화면을 열 때 '휴지통 N' 건수(자료)와 폴더 삭제 전 상태 확인(폴더).
+    expect(s.rpc.map(r=>`${r.fn}:${r.kind}`)).toEqual(['app_trash_list:document','app_trash_list:library_folder']);
     await expect(libraryNode(page,'f:fa')).toBeAttached();expect(s.folders.map(f=>f.id)).toEqual(['fa']);
     expect(errors).toEqual([]);
   });
