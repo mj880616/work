@@ -2018,7 +2018,7 @@ async function loadAutoSources(ctx: Ctx, sinceIso: string, log: Log, nowMs: numb
     const ids = orgIds.slice(i, i + IN_CHUNK).join(",");
     // ORG-기록하나로 O-6(설계 docs/design/record-one.md 3-1 '원장 자동 기록 중복 막기'): 옛 표에서 옮긴 줄(source_kind status_row·weekly_line)은
     // 이미 원장에 같은 사실이 있거나 옛 사본이라 재료에서 뺀다(읽기 조건 + 아래 한 번 더). 직접 쓴 줄(null·user)·통화·소식·업데이트에서 온 줄은 그대로.
-    const rows = await readList(ctx, `app_suborganization_updates?organization_id=in.(${ids})&occurred_at=gte.${since}&or=(source_kind.is.null,source_kind.not.in.(${ORG_MOVED_KINDS.join(",")}))&select=id,organization_id,occurred_at,created_at,raw_text,source_kind&order=occurred_at.desc&limit=${AUTO_READ_LIMIT}`);
+    const rows = await readList(ctx, `app_suborganization_updates?organization_id=in.(${ids})&occurred_at=gte.${since}&or=(source_kind.is.null,source_kind.not.in.(${ORG_MOVED_KINDS.join(",")}))&select=id,organization_id,occurred_at,raw_text,source_kind,created_at&order=occurred_at.desc&limit=${AUTO_READ_LIMIT}`);
     full(rows);
     for (const u of rows) {
       const org = String(u.organization_id).toLowerCase(), at = timeOf(u.occurred_at);
