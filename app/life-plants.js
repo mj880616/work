@@ -312,7 +312,13 @@ export function mountPlants(el, rt = window.KPTURuntime) {
   // ---------- 고치기(화면부터, 서버는 뒤에서) ----------
   const patchNote = (id, fn) => { S.notes = S.notes.map(n => n.id === id ? fn(n) : n); if (here()) draw(); };
   function inLine(id, job) { const run = (lines.get(id) || Promise.resolve()).then(job); lines.set(id, run.catch(() => {})); return run; }
-  const merge = (id, row) => { if (row) S.notes = S.notes.map(n => n.id === id ? mergeSaved(n, row, dirty.get(id)) : n); };
+  // 답에 다른 기기가 적은 칸이 섞여 있으면(화면 값과 다르면) 그때만 다시 그린다.
+  const merge = (id, row) => {
+    const old = row && noteOf(id); if (!old) return;
+    const next = mergeSaved(old, row, dirty.get(id)), all = new Set([...Object.keys(old.props || {}), ...Object.keys(next.props || {})]);
+    S.notes = S.notes.map(n => n.id === id ? next : n);
+    if (here() && [...all].some(k => old.props?.[k] !== next.props?.[k])) draw();
+  };
   function setProps(id, patch) {
     const note = noteOf(id); if (!note) return;
     const before = Object.fromEntries(Object.keys(patch).map(k => [k, note.props?.[k] ?? null]));
