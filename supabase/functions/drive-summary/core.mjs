@@ -340,7 +340,8 @@ export function createHandler({ env, fetcher = fetch, now = () => new Date(), dr
       dbRows('app_project_progress_updates', timeParams(projectSelect('id,project_id,workstream_id,effective_on,status_label,summary,next_step'), { ...projectScope, deleted_at: 'is.null' }, 'effective_on', window.startDate, window.today)),
       dbRows('app_project_milestones', { select: projectSelect('id,project_id,title,start_at'), ...projectScope, start_at: `gte.${window.start}` }),
       dbRows('app_record_links', { select: 'id,project_id', ...scope, project_id: 'not.is.null', google_task_id: 'not.is.null', task_completed: 'eq.false', status: 'eq.confirmed' }),
-      dbRows('app_documents', { select: 'id,project_id', ...scope, project_id: 'not.is.null' }),
+      // TRASH-자료실자료 ②: 서버 키는 숨김 정책을 건너뛰므로 휴지통 자료는 자료 수에서 직접 뺀다.
+      dbRows('app_documents', { select: 'id,project_id', ...scope, project_id: 'not.is.null', deleted_at: 'is.null' }),
       // Strict metadata allowlist: transcript_text/notes/decisions are never selected.
       dbRows('app_meetings', timeParams('id,series_name,title,meeting_at,round_no,project_id', { ...scope, deleted_at: 'is.null' }, 'meeting_at', window.start, window.end)),
     ]);
