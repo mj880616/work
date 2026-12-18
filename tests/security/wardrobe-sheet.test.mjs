@@ -1,0 +1,112 @@
+// 옷장 시트 읽기(Edge wardrobe-sheet, 요청 #4756) 안전 범위. 네트워크 없음(지어낸 Auth·드라이브·노트). 자료는 모두 가짜.
+// 로그인이 동작·방법보다 먼저(401) · 위임 열쇠 거절 · owner 하나(403) · 작업공간은 서버가 정함 · 본인 소유 파일만 · 드라이브는 읽기만(GET) ·
+// 상한(줄·칸·크기·압축 폭탄) · 그림은 본인 로그인으로 읽은 옷 노트에 적힌 파일만 · 로그는 코드만.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fakeXlsx, zipOf } from '../helpers/fake-xlsx.mjs';
+
+const H = await import('../../supabase/functions/wardrobe-sheet/handler.ts');
+const X = await import('../../supabase/functions/wardrobe-sheet/xlsx.mjs');
+const { createDrivePhoto } = await import('../../supabase/functions/_shared/drive-photo.ts');
+const SB = 'https://synthetic.supabase.test', FN = `${SB}/functions/v1/wardrobe-sheet`;
+const WS = 'a0000000-0000-4000-8000-000000000001', OWNER = 'b0000000-0000-4000-8000-000000000001', NOTE = 'c0000000-0000-4000-8000-000000000001';
+const SHEET = 'sheetFileAAAAAAAAAAAA', FOLDER = 'folderFileAAAAAAAAAAA', PIC = 'picFileAAAAAAAAAAAAAA', SHEET_MIME = 'application/vnd.google-apps.spreadsheet', FOLDER_MIME = 'application/vnd.google-apps.folder';
+const jwt = p => ['e30', Buffer.from(JSON.stringify(p)).toString('base64url'), 'sig'].join('.');
+const TOKEN = jwt({ sub: OWNER, role: 'authenticated' }), DELEGATED = jwt({ sub: OWNER, role: 'authenticated', client_id: 'claude-connector' });
+const send = (body, status = 200, type = 'application/json') => new Response(body instanceof Uint8Array ? body : JSON.stringify(body), { status, headers: { 'Content-Type': type } });
+const ROWS = [['코드', '제품명', '어깨'], ['K-01', '가상 <img src=x onerror=alert(1)> & 니트', 47.5], ['', '', ''], ['K-02', '=IMPORTXML("http://x")', '']];
+
+function harness({ owner = true, connected = true, files = {}, xlsx = fakeXlsx({ '코디': [['이름'], ['비밀']], '전체목록': ROWS }, { deflate: true }), sheetMeta = { code: 'K-01', pic: PIC } } = {}) {
+  const all = new Map(Object.entries({
+    [SHEET]: { name: '가상 옷 시트', mimeType: SHEET_MIME, modifiedTime: '2026-12-01T00:00:00Z' }, [FOLDER]: { name: '가상 그림', mimeType: FOLDER_MIME, modifiedTime: '2026-12-01T00:00:00Z' },
+    [PIC]: { name: 'K-01.png', mimeType: 'image/png', parents: [FOLDER], modifiedTime: '2026-12-02T00:00:00Z', size: '4' }, ...files }));
+  const calls = { logs: [], drive: [], notes: [], driveFor: [], auth: 0 };
+  const fetch = async (url, init = {}) => {
+    const u = new URL(url); assert.equal(init.method ?? 'GET', 'GET', '읽기만'); assert.equal(init.redirect, 'error'); assert.ok(init.signal, '시간 제한');
+    if (u.href === `${SB}/auth/v1/user`) { calls.auth++; return [TOKEN, DELEGATED].includes(init.headers.Authorization.slice(7)) ? send({ id: OWNER }) : send({}, 401); }
+    if (u.pathname === '/rest/v1/app_notes') { calls.notes.push([u.searchParams, init.headers]); return send(u.searchParams.get('id') === `eq.${NOTE}` && u.searchParams.get('workspace_id') === `eq.${WS}` ? [{ id: NOTE, sheet: sheetMeta }] : []); }
+    if (u.hostname === 'oauth2.googleapis.com') throw new Error('not here');
+    calls.drive.push(u); assert.equal(init.headers.Authorization, 'Bearer drive-token-for-' + WS);
+    if (u.pathname === '/drive/v3/files') {
+      const q = u.searchParams.get('q'); assert.match(q, /'me' in owners and trashed=false/);
+      return send({ files: [...all].filter(([, f]) => (q.startsWith(`'${FOLDER}' in parents`) ? f.parents?.includes(FOLDER) : q.includes(`mimeType='${f.mimeType}'`)) && f.ownedByMe !== false).map(([id, f]) => ({ id, ...f })) });
+    }
+    const m = u.pathname.match(/^\/drive\/v3\/files\/([^/]+)(\/export)?$/), f = all.get(m?.[1]);
+    if (!f) return send({}, 404);
+    if (m[2]) return f.exportStatus ? send({}, f.exportStatus) : send(xlsx, 200, 'application/octet-stream');
+    if (u.searchParams.get('alt') === 'media') return send(new Uint8Array([1, 2, 3, 4]), 200, 'image/png');
+    return send({ id: m[1], ownedByMe: true, trashed: false, ...f });
+  };
+  const handler = H.createWardrobeSheetHandler({
+    env: n => ({ SUPABASE_URL: SB, SUPABASE_ANON_KEY: 'anon-synthetic' })[n],
+    ownerWorkspace: async uid => (owner && uid === OWNER ? WS : null),
+    driveToken: async ws => { calls.driveFor.push(ws); if (connected !== true) throw Object.assign(new Error('x'), { code: connected }); return 'drive-token-for-' + ws; },
+    photo: async (id, mime, size, ws) => { calls.photo = [id, mime, size, ws]; return send(new Uint8Array([1]), 200, 'image/png'); },
+    fetch, log: c => calls.logs.push(c),
+  });
+  const req = async (query, { token = TOKEN, method = 'GET' } = {}) => { const r = await handler(new Request(`${FN}?${query}`, { method, headers: token ? { Authorization: 'Bearer ' + token } : {} })); return { status: r.status, type: r.headers.get('content-type'), body: /json/.test(r.headers.get('content-type') || '') ? await r.json() : null }; };
+  return { req, calls };
+}
+const READ = `action=read&sheet=${SHEET}&folder=${FOLDER}`, PICTURE = `action=picture&note_id=${NOTE}&which=pic&file_id=${PIC}`;
+
+test('로그인이 먼저: 동작 이름·방법과 상관없이 401, 위임 열쇠 401, 주인 아님 403 — 드라이브는 부르지 않음', async () => {
+  const h = harness();
+  for (const q of [READ, PICTURE, 'action=pick&kind=sheet', 'action=nope', '']) for (const method of ['GET', 'POST', 'DELETE']) for (const token of [null, 'bad', DELEGATED]) assert.equal((await h.req(q, { token, method })).status, 401, q + method);
+  assert.deepEqual([h.calls.driveFor, h.calls.drive, h.calls.notes], [[], [], []]);
+  assert.equal((await h.req(READ, { method: 'POST' })).status, 405); assert.equal((await h.req('action=nope')).status, 400);
+  const n = harness({ owner: false }); assert.deepEqual((await n.req(READ)).body, { ok: false, error: 'FORBIDDEN' }); assert.deepEqual(n.calls.driveFor, []);
+  for (const [c, want] of [['drive_not_connected', 'DRIVE_NOT_CONNECTED'], ['drive_auth_expired', 'DRIVE_AUTH_EXPIRED']]) assert.deepEqual((await harness({ connected: c }).req(READ)), { status: 409, type: 'application/json; charset=utf-8', body: { ok: false, error: want } });
+});
+test('읽기: 이름으로 찾은 탭만 글자 그대로, 작업공간은 서버가 정함, 판이 같으면 시트를 다시 받지 않음', async () => {
+  const h = harness(), got = await h.req(READ + '&workspace_id=a0000000-0000-4000-8000-000000000009');
+  assert.equal(got.status, 200); assert.deepEqual(got.body.rows, [['코드', '제품명', '어깨'], ['K-01', '가상 <img src=x onerror=alert(1)> & 니트', '47.5'], ['K-02', '=IMPORTXML("http://x")', '']]);
+  assert.deepEqual(got.body.pics, [{ id: PIC, name: 'K-01.png' }]); assert.equal(got.body.over, false); assert.doesNotMatch(JSON.stringify(got.body), /비밀/); assert.deepEqual([...new Set(h.calls.driveFor)], [WS]);
+  const n = h.calls.drive.length, same = await h.req(`${READ}&stamp=${encodeURIComponent(got.body.stamp)}`); assert.deepEqual(same.body, { same: true, stamp: got.body.stamp });
+  assert.equal(h.calls.drive.slice(n).some(u => u.pathname.endsWith('/export')), false);
+  const more = await harness({ files: { picFileBBBBBBBBBBBBBB: { name: 'K-02.png', mimeType: 'image/png', parents: [FOLDER], modifiedTime: '2026-11-01T00:00:00Z' } } }).req(READ); assert.notEqual(more.body.stamp, got.body.stamp, '옛 시각 그림을 더해도 판이 바뀜');
+});
+test('본인 소유가 아니거나 휴지통·다른 종류·이상한 id는 읽지 않음', async () => {
+  for (const bad of [{ ownedByMe: false }, { trashed: true }, { mimeType: 'text/plain' }]) {
+    const h = harness({ files: { [SHEET]: { name: 'x', mimeType: SHEET_MIME, ...bad } } }); assert.deepEqual([(await h.req(READ)).status, h.calls.drive.some(u => u.pathname.endsWith('/export'))], [404, false], JSON.stringify(bad));
+    assert.equal((await harness({ files: { [FOLDER]: { name: 'x', mimeType: FOLDER_MIME, ...bad } } }).req(READ)).body.error, 'FOLDER_NOT_FOUND');
+  }
+  const h = harness(); for (const id of ['', '../../x', "a' or 'b", 'a'.repeat(200), 'a/b/cdefghijk']) { assert.equal((await h.req('action=read&sheet=' + encodeURIComponent(id))).status, 400, id); if (id) assert.equal((await h.req(`${READ.split('&folder')[0]}&folder=${encodeURIComponent(id)}`)).status, 400, id); }
+  assert.deepEqual(h.calls.drive, []);
+});
+test('고르기: 내 시트·폴더만, 찾는 말은 따옴표를 막고, 지금 고른 것은 맨 앞', async () => {
+  const h = harness(), got = await h.req(`action=pick&kind=sheet&q=${encodeURIComponent("가상' or '1'='1\\")}`);
+  assert.deepEqual(got.body.files, [{ id: SHEET, name: '가상 옷 시트' }]); assert.ok(h.calls.drive[0].searchParams.get('q').endsWith("name contains '가상\\' or \\'1\\'=\\'1\\\\'"));
+  assert.deepEqual((await h.req(`action=pick&kind=folder&id=${FOLDER}`)).body.files, [{ id: FOLDER, name: '가상 그림' }]);
+  assert.equal((await h.req(`action=pick&kind=sheet&id=goneFileAAAAAAAAAAAA`)).status, 200); assert.equal((await h.req('action=pick&kind=all')).status, 400);
+});
+test('상한: 500줄·칸 300자·40열, 탭 없음 422, 깨진 파일 422, 압축 폭탄 413', async () => {
+  const big = [['코드'], ...Array.from({ length: 700 }, (_, i) => ['A-' + i])];
+  const many = (await harness({ xlsx: fakeXlsx({ '전체목록': big }) }).req(READ)).body; assert.deepEqual([many.rows.length, many.over], [501, true]);
+  const wide = (await harness({ xlsx: fakeXlsx({ '전체목록': [Array.from({ length: 60 }, () => '가'.repeat(900))] }) }).req(READ)).body.rows[0]; assert.deepEqual([wide.length, wide[0].length], [40, 300]);
+  assert.deepEqual((await harness({ xlsx: fakeXlsx({ '다른 탭': ROWS }) }).req(READ)).body, { ok: false, error: 'SHEET_TAB_MISSING' });
+  assert.equal((await harness({ xlsx: new Uint8Array(50) }).req(READ)).body.error, 'SHEET_BROKEN'); assert.equal((await harness({ xlsx: zipOf({ a: 'b' }) }).req(READ)).body.error, 'SHEET_BROKEN');
+  assert.equal((await harness({ xlsx: new Uint8Array(11 * 1024 * 1024) }).req(READ)).body.error, 'SHEET_TOO_LARGE');
+  await assert.rejects(X.readTab(fakeXlsx({ '전체목록': [['가'.repeat(200000)]] }, { deflate: true }), '전체목록', { maxXml: 100000 }), { code: 'XLSX_TOO_LARGE' });
+});
+test('그림: 본인 로그인으로 읽은 옷 노트에 적힌 파일만, 화면이 보낸 다른 id·다른 노트는 404', async () => {
+  const h = harness(), ok = await h.req(PICTURE + '&size=large'); assert.equal(ok.status, 200); assert.equal(ok.type, 'image/png'); assert.deepEqual(h.calls.photo, [PIC, 'image/png', 'large', WS]);
+  const [q, head] = h.calls.notes[0]; assert.deepEqual([q.get('workspace_id'), q.get('kind'), head.Authorization, head.apikey], [`eq.${WS}`, 'eq.note', 'Bearer ' + TOKEN, 'anon-synthetic']);
+  delete h.calls.photo;
+  for (const bad of [`action=picture&note_id=${NOTE}&which=pic&file_id=otherFileAAAAAAAAAAA`, `action=picture&note_id=${NOTE}&which=photo&file_id=${PIC}`, PICTURE.replace(NOTE, 'c0000000-0000-4000-8000-000000000009')]) assert.equal((await h.req(bad)).status, 404, bad);
+  for (const bad of [PICTURE.replace('which=pic', 'which=code'), PICTURE + '&size=full', PICTURE.replace(NOTE, 'x'), PICTURE.replace(PIC, '..%2Fx')]) assert.equal((await h.req(bad)).status, 400, bad);
+  assert.equal(h.calls.photo, undefined); assert.equal((await harness({ sheetMeta: null }).req(PICTURE)).status, 404);
+});
+test('그림 바이트는 공용 drive-photo가 본인 소유·휴지통 아님·이미지를 다시 본다', async () => {
+  for (const bad of [null, { ownedByMe: false }, { trashed: true }, { mimeType: 'text/html' }]) {
+    const photo = createDrivePhoto({ from: t => { const b = { select: () => b, eq: () => b, maybeSingle: async () => ({ data: t === 'app_drive_connections' ? { google_refresh_token: 'r', workspace_id: WS } : { google_client_id: 'c', google_client_secret: 's' }, error: null }) }; return b; } },
+      { fetch: async u => (String(u).includes('alt=media') ? send(new Uint8Array([1]), 200, 'image/png') : String(u).includes('oauth2') ? send({ access_token: 't' }) : send({ id: PIC, mimeType: 'image/png', ownedByMe: true, trashed: false, size: '4', ...bad })), log: () => {} });
+    if (!bad) { assert.equal((await photo(PIC, 'image/png', 'small', WS)).status, 200); continue; }
+    await assert.rejects(photo(PIC, 'image/png', 'small', WS), { status: 404 });
+  }
+});
+test('로그·오류에는 코드만, 저장소 원문에 쓰기 호출이 없다', async () => {
+  const h = harness({ files: { [SHEET]: { name: '가상 옷 시트', mimeType: SHEET_MIME, exportStatus: 500 } } }); await h.req(READ); await h.req(PICTURE.replace(PIC, 'otherFileAAAAAAAAAAA')); assert.deepEqual(h.calls.logs, ['DRIVE_READ_FAILED', 'PICTURE_NOT_FOUND']);
+  const src = ['handler.ts', 'index.ts', 'xlsx.mjs'].map(f => readFileSync(new URL('../../supabase/functions/wardrobe-sheet/' + f, import.meta.url), 'utf8')).join('\n').replace(/^\s*\/\/.*$/gm, '');
+  assert.doesNotMatch(src, /method:\s*["']|\.insert\(|\.update\(|\.upsert\(|\.delete\(|\.rpc\(|\beval\b|new Function/);
+});

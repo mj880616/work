@@ -4,6 +4,7 @@
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 export const U = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 export const P = Object.fromEntries([['brand', '브랜드'], ['size', '사이즈'], ['price', '가격'], ['color', '색'], ['spring', '봄'], ['summer', '여름'], ['fall', '가을'], ['winter', '겨울'], ['bought', '산 날']].map(([k, name], i) => [k, { id: `p_cloth00${i}`, name }]));
+export const SHEET_ID = 'sheetFileAAAAAAAAAAAAAAAA', FOLDER_ID = 'folderFileAAAAAAAAAAAAAAA', PIC_ID = 'picFileAAAAAAAAAAAAAAAAAA';
 export const GRAY = 'o_gray0001', NAVY = 'o_navy0001';
 export const DEF = [{ ...P.brand, type: 'text' }, { ...P.size, type: 'text' }, { ...P.price, type: 'number', unit: '원' }, { ...P.bought, type: 'date' },
   { ...P.color, type: 'select', options: [{ id: GRAY, name: '회색', color: 8 }, { id: NAVY, name: '남색', color: 1 }] }, ...['spring', 'summer', 'fall', 'winter'].map(k => ({ ...P[k], type: 'check' }))];
@@ -22,8 +23,8 @@ export const clothes = () => [
   note(U(105), '다른 노트', U(5)),
 ];
 
-export function wardrobeServer(page, { folders = closet(), notes = clothes(), taken = null } = {}) {
-  const s = { folders, notes, trash: [], writes: [], views: [], uploads: 0, fail: new Set(), hold: null };
+export function wardrobeServer(page, { folders = closet(), notes = clothes(), taken = null, sheet = null } = {}) {
+  const s = { folders, notes, trash: [], writes: [], views: [], uploads: 0, sheet, sheetCalls: [], fail: new Set(), hold: null };
   let clock = 0, seq = 500;
   const stamp = () => `2026-10-06T01:00:${String(++clock % 60).padStart(2, '0')}.${String(clock).padStart(3, '0')}Z`;
   const eq = (q, k) => (q.get(k) || '').replace(/^eq\./, '');
@@ -43,7 +44,7 @@ export function wardrobeServer(page, { folders = closet(), notes = clothes(), ta
       if (m === 'POST' && body?.kind !== 'note') return r.fallback();
       s.writes.push({ m, id, body });
       if (s.hold) await s.hold;
-      if (m === 'POST') { if (failed('create')) return json(r, { message: 'x' }, 500); const row = note(U(++seq), body.title, null, { ...body, updated_at: stamp(), created_at: stamp() }); s.notes.unshift(row); return json(r, [row], 201); }
+      if (m === 'POST') { if (failed('create')) return json(r, { message: 'x' }, 500); if (body.id && [...s.notes, ...s.trash].some(n => n.id === body.id)) return json(r, { code: '23505', message: 'duplicate key' }, 409); const row = note(U(++seq), body.title, null, { ...body, updated_at: stamp(), created_at: stamp() }); s.notes.unshift(row); return json(r, [row], 201); }
       const row = s.notes.find(n => n.id === id);
       if (m === 'DELETE') { if (failed('delete') || !row) return json(r, [], 200); s.notes = s.notes.filter(n => n !== row); s.trash.push(row); return json(r, [{ id }]); }
       if (failed('patch')) return json(r, { message: 'x' }, 500);
@@ -74,6 +75,15 @@ export function wardrobeServer(page, { folders = closet(), notes = clothes(), ta
       s.uploads++; if (failed('upload')) return json(r, { error: 'x', code: 'x' }, 500);
       const file = `up${s.uploads}`; row.attachments = [...row.attachments, { drive_file_id: file, file_name: 'n.jpg', mime_type: 'image/jpeg', size: 10 }]; row.updated_at = stamp();
       return json(r, { ok: true, note_id: id, attachments: row.attachments, added: [file] });
+    });
+    // 옷장 시트(요청 #4756): s.sheet = {rows, pics, stamp, error}. 서버 함수 wardrobe-sheet의 답 모양 그대로.
+    await page.route(u => u.origin === SB && u.pathname === '/functions/v1/wardrobe-sheet', r => {
+      const q = new URL(r.request().url()).searchParams, action = q.get('action'); s.sheetCalls.push(Object.fromEntries(q));
+      if (action === 'picture') return r.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+      if (s.sheet?.error) return json(r, { ok: false, error: s.sheet.error }, 422);
+      if (action === 'pick') return json(r, { files: (q.get('kind') === 'sheet' ? [{ id: SHEET_ID, name: '가상 옷 시트' }, { id: 'sheetFileBBBBBBBBBBBBBBBB', name: '<b>가상</b> 다른 시트' }] : [{ id: FOLDER_ID, name: '가상 그림 폴더' }]).filter(f => f.name.includes(q.get('q') || '')) });
+      if (q.get('stamp') === s.sheet.stamp) return json(r, { same: true, stamp: s.sheet.stamp });
+      return json(r, { stamp: s.sheet.stamp, rows: s.sheet.rows, over: false, pics: s.sheet.pics || [] });
     });
     await page.route(u => u.origin === SB && /\/rpc\/app_trash_(list|restore)$/.test(u.pathname), r => {
       const b = r.request().postDataJSON(); if (b?.p_kind !== 'note') return r.fallback();

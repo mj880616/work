@@ -1,12 +1,13 @@
 // LIFE-L2 생활 › 옷장의 서버 길(요청 4634번, 설계 docs/design/life-tab.md 4절 — 확정 5번 '지금처럼 노트에 저장, 화면만 생활 전용').
 // 새 저장소 없음: 옷 = 노트(basket-data.js 소유자 RLS 길), 종류 = 하위 폴더, 칸 = 폴더 속성(옷장 틀), 옷장 표시 = 폴더 보기 설정 life(note-folders-data.js).
 // 화면은 이 파일의 함수만 부른다. 기기 저장 없음.
-import {readFolderNotes, createNoteDoc, setNoteFolderRef} from './basket-data.js';
+import {readFolderNotes, readNoteDoc, createNoteDoc, setNoteFolderRef, saveNoteSheet} from './basket-data.js';
 import {readNoteFolders, createNoteFolder, deleteNoteFolder, setNoteFolderTableView, setNoteFolderProps} from './note-folders-data.js';
-import {templateDef, effectiveProps} from './note-props-model.mjs';
+import {templateDef, effectiveProps, propsDef} from './note-props-model.mjs';
 import {noteFolderId} from './note-tree.mjs';
 import {nextSortOrder, folderSiblings} from './library-tree.js';
-import {wardrobeFolder, wardrobeOnView, wardrobeOffView, wardrobeLookView, withDetailProps, withMeasureProps, kindFolders, OUTFIT_FOLDER} from './note-wardrobe-model.mjs';
+import {wardrobeFolder, wardrobeOnView, wardrobeOffView, wardrobeLookView, withDetailProps, withMeasureProps, wardrobeSourceView, kindChoices, kindFolders, kindOf, OUTFIT_FOLDER} from './note-wardrobe-model.mjs';
+import {COLOR_NOTE, KIND, clothId, isFileId, kindFor, mergeItem, readItems, sourceValue, ROOT_PROPS} from './wardrobe-sheet-model.mjs';
 import {lifeOf} from './life-folders.mjs';
 
 export const WARDROBE_NAME = '옷장';
@@ -97,4 +98,77 @@ export async function saveLook(root, look, rt = window.KPTURuntime) { return set
 export async function ensureDetailProps(root, folders, rt = window.KPTURuntime) {
   const def = withDetailProps(root, folders);
   return def ? replace(folders, root.id, {props_def: await setNoteFolderProps(root.id, def, rt)}) : folders;
+}
+
+// ---------- 시트에서 가져오기(요청 4756번, 설계 docs/design/wardrobe-sheet.md) ----------
+// 시트·그림은 사용자 드라이브 원본을 읽기만 한다(서버 함수 wardrobe-sheet). 옷에는 파일 id만 적고(metadata.wardrobe.sheet) 첨부로 넣지 않는다 —
+// 그래서 옷 삭제·사진 바꾸기·휴지통 비우기(모두 첨부만 다룸)가 원본 파일에 닿지 않는다.
+const SHEET_FN = '/functions/v1/wardrobe-sheet';
+const askSheet = (query, rt) => rt.api(`${SHEET_FN}?${new URLSearchParams(query)}`, {singleFlight: false, timeoutMs: 60000});
+export async function pickFiles(kind, {q = '', id = ''} = {}, rt = window.KPTURuntime) {
+  const got = await askSheet({action: 'pick', kind, ...(q ? {q} : {}), ...(id ? {id} : {})}, rt);
+  return (Array.isArray(got?.files) ? got.files : []).filter(f => isFileId(f?.id)).map(f => ({id: f.id, name: String(f.name || '')}));
+}
+export async function readSheet(source, {force = false} = {}, rt = window.KPTURuntime) {
+  const got = await askSheet({action: 'read', sheet: source.sheet, ...(source.folder ? {folder: source.folder} : {}), ...(!force && source.stamp ? {stamp: source.stamp} : {})}, rt);
+  if (got?.same === true) return {same: true};
+  if (!Array.isArray(got?.rows) || typeof got.stamp !== 'string') throw new Error('시트를 읽지 못했어요.');
+  return {stamp: got.stamp, over: got.over === true, ...readItems(got.rows, got.pics)};
+}
+// 연결 저장. 옷장 폴더가 아직 없으면 만든다. 바뀐 폴더 목록을 돌려준다.
+export async function saveSource(folders, source, rt = window.KPTURuntime) {
+  const a = await ensureRoot(folders, rt), view = await setNoteFolderTableView(a.root.id, wardrobeSourceView(a.root, sourceValue(source)), rt);
+  return replace(a.folders, a.root.id, {table_view: view});
+}
+// 시트 값이 들어갈 칸이 옷장에 없으면 더한다(예전 옷장에는 특이사항 등이 없다). 사람이 지운 칸은 되살리지 않고, 자리가 모자라면 들어가는 데까지만 — 나머지 칸은 그대로 들어간다.
+async function ensureSheetProps(root, folders, rt) {
+  const now = Array.isArray(root.props_def) ? root.props_def : [], have = new Set([...now, ...effectiveProps(root.id, folders)].map(p => p.name));
+  let def = now;
+  for (const name of ROOT_PROPS) if (!have.has(name)) { try { def = name === COLOR_NOTE ? propsDef(def, [{name, type: 'text'}]) : templateDef(def, 'wardrobe', undefined, [name]); } catch { break; } }
+  if (def === now) return folders;
+  try { return replace(folders, root.id, {props_def: await setNoteFolderProps(root.id, def, rt)}); } catch { return folders; }
+}
+const FALLBACK_KIND = '소품'; // 모르는 종류 낱말의 새 옷이 갈 곳(종류 폴더를 시트 낱말대로 늘리지 않는다)
+const placeOf = (folder, folders) => folder && {id: folder.id, name: folder.name, defs: effectiveProps(folder.id, folders)};
+// jobs = [{item, id|null}](id null = 새 옷). 폴더를 먼저 차례로 갖춘 뒤 옷은 네 벌씩 함께 저장한다. line(id, 일) = 그 옷의 다른 쓰기 뒤에 줄 세우기.
+// 돌려줌 {folders, rows:[{row, changed, made}], failed, gone:[휴지통에 있어 만들지 않은 코드]}. isCurrent가 거짓이 되면 남은 옷은 보내지 않는다.
+export async function applySheet(folders, jobs, {line = (id, run) => run(), isCurrent = () => true} = {}, rt = window.KPTURuntime) {
+  const out = {folders, rows: [], failed: 0, gone: []}; if (!jobs.length) return out;
+  const a = await ensureRoot(folders, rt);
+  out.folders = await ensureSheetProps(a.root, a.folders, rt);
+  const kinds = new Map();
+  for (const {item, id} of jobs) {
+    const word = item.values[KIND] || '', key = word + (id ? '' : '+'); if (kinds.has(key)) continue;
+    const choices = kindChoices(a.root.id, out.folders), choice = kindFor(word, choices) || (id ? null : choices.find(c => c.name === FALLBACK_KIND) || choices[0]);
+    if (!choice) { kinds.set(key, null); continue; }
+    const got = await ensurePlace(out.folders, choice, rt); out.folders = got.folders; kinds.set(key, got.kind.id);
+  }
+  const at = id => out.folders.find(f => f.id === id) || null, ws = rt.context.read()?.workspace?.id;
+  const one = async ({item, id}) => {
+    const to = placeOf(at(kinds.get((item.values[KIND] || '') + (id ? '' : '+'))), out.folders);
+    if (!id) {
+      const next = mergeItem(null, item, null, to), noteId = await clothId(ws, a.root.id, item.code);
+      try { out.rows.push({row: await createNoteDoc({id: noteId, title: next.title, raw_text: '', folder: at(to.id), props: next.props, wardrobe_sheet: next.sheet}, rt), changed: true, made: true}); }
+      catch (error) {
+        if (error?.status !== 409) throw error;
+        const row = await readNoteDoc(noteId, rt); // 다른 기기가 먼저 만들었으면 그 옷을 쓰고, 안 보이면 휴지통에 있는 것이다
+        if (row) out.rows.push({row, changed: true, made: false}); else out.gone.push(item.code);
+      }
+      return;
+    }
+    let changed = false, moved = false;
+    const row = await line(id, () => saveNoteSheet(id, fresh => {
+      const here = noteFolderId(fresh, out.folders), kind = here && kindOf(here, a.root.id, out.folders), from = {...placeOf(at(here) || a.root, out.folders), name: at(kind)?.name || null};
+      // 종류 폴더 안 더 깊은 폴더에 있는 옷은 같은 종류면 그 자리에 둔다.
+      const next = mergeItem(fresh, item, from, to);
+      changed = next.changed; moved = !!next.kind;
+      return next.same ? null : {title: next.title, props: next.props, sheet: next.sheet, folder: next.kind && at(next.kind.id)};
+    }, rt));
+    if (row) out.rows.push({row, changed, moved, made: false});
+  };
+  const queue = [...jobs];
+  await Promise.all(Array.from({length: 4}, async () => {
+    while (queue.length && isCurrent()) { const job = queue.shift(); try { await one(job); } catch { out.failed++; } }
+  }));
+  return out;
 }
