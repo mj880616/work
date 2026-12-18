@@ -34,7 +34,13 @@
 // 화면 내용은 그대로이고 들어가는 길과 이름만 바뀌었다(라우터 화면 이름·주소·서버 이름은 그대로).
 const ICON = Object.freeze({
   files: 'M3 6h7l2 2h9v11H3zM3 10h18',
+  // LIFE-L1: [생활] 칸과 하위 줄(습관·옷장·식물)
+  life: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
+  habits: 'M5 12l4 4 10-10M5 20h14',
+  wardrobe: 'M12 4a2 2 0 0 1 2 2c0 1-1 1.5-2 2v1.5L21 15v3H3v-3l9-5.5M12 8',
+  plants: 'M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6zM12 14c0-3 2-5 6-5 0 3-2 5-6 5z',
   library: 'M4 4h16v5H4zM5 9v11h14V9M10 13h4',
+  photos: 'M3 6h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9.5h.01',
   outside: 'M4 5h11v14H4zM15 8h5v9a2 2 0 0 1-2 2h-3M7 9h5M7 12h5M7 15h3',
   reading: 'M6 3h12v18l-6-4-6 4zM9 8h6M9 11h4',
   marks: 'M7 4v7a5 5 0 0 0 10 0V4M5 20h14',
@@ -55,16 +61,19 @@ const sub = (view, label, feature, short, wordSlot) => Object.freeze({view, labe
 const row = (id, label, views, tab = '', icon = ICON[tab || views[0]]) => Object.freeze({id, label, views: Object.freeze(views), tab, icon});
 export const ITEMS = Object.freeze([
   {id: 'home', label: '홈', view: 'home', icon: 'M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9'},
+  // MENU125(요청 4688번, 2026-12-17 03:24 사용자 결정 "읽기는 노트 안으로" · "목표는 7개 유지"): 옛 [읽기] 칸은 [노트] 안으로 들어왔다. 이 칸의 하위 줄(읽을 거리·저장한 글·밑줄·메모)과
+  // 아래 막대(read-bar.js)·옛 주소(?view=outside·recs·reading·arsenal)는 그대로이고 들어가는 자리만 [노트] 아래다. 노트 자체는 여전히 노트 화면(kind note — view 없음)이라
+  // 칸을 누르면 노트가 열리고(firstSub 아님), 읽기 화면에서는 이 칸이 묶음 머리처럼 켜진다(group). 폰 맨 위 탭 줄은 없고 아래 막대가 그 자리다(bottomBar).
+  // 노트 안 6칸 통폐합(노트·보드·달력·밑줄·메모·읽을 거리·저장한 글)은 이 표 위에서 다음 PR이 맡는다.
+  {id: 'note', label: '노트', kind: 'note', tabSwipe: false, bottomBar: true, group: ['outside', 'recs', 'reading', 'arsenal'], icon: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
+    sub: Object.freeze([sub('outside', '읽을 거리', 'outside'), sub('recs', '추천', 'outside'), sub('reading', '저장한 글'), sub('arsenal', '아스날', 'arsenal')]),
+    rows: Object.freeze([row('feed', '읽을 거리', ['outside', 'recs', 'arsenal']), row('saved', '저장한 글', ['reading']), row('marks', '밑줄', ['reading'], 'marks'), row('memos', '메모', ['reading'], 'memos')])},
   // NAV-잊지말기메뉴뺌(2026-11-30 16:45 사용자 결정 "메뉴에 잊지 말기는 아예 없애주고 … 그 소식이 있을 때마다 보이는 그걸로만 하자"): [잊지 말기]는 메뉴 칸이 아니다
   // (PC 왼쪽 메뉴·폰 하단바·[메뉴] 창·메뉴 수정 어디에도 없음). 들어가는 길은 홈 맨 아래 늘 있는 입구 + 폰 하단 탭 위 띠(있을 때만) — 둘 다 home-forget-line.js(NAV-잊지말기홈맨아래, 23:41 사용자 결정). 화면·주소 ?view=basket·서버 자료는 그대로다.
   // 저장된 메뉴 순서의 'basket'은 메뉴 이름이 아니다(normalizeLayout — 저장값은 손대지 않음): 하단바에 있었으면 그 자리에 다른 기본 하단바 칸이 서고(barFill), 다른 칸이면 버려진다.
   // S68-09 READ-읽을거리함: 저장한 글은 모든 사람. NEWS-운영자만(S63-03): 읽을 거리(id outside 시절)는 운영자 기능 키 'outside'. 주소 개편 ② E1: 아스날은 키 'arsenal'.
   // NAV-파일·읽기합침: 셋을 [읽기] 한 칸으로. 자리는 옛 저장한 글 자리(위 메뉴 맨 앞), 옛 reading·outside·news·arsenal 칸은 OLD_IDS가 read로 읽는다.
-  {id: 'read', label: '읽기', view: 'outside', firstSub: true, tabSwipe: false, bottomBar: true, group: ['outside', 'recs', 'reading', 'arsenal'], icon: ICON.reading,
-    sub: Object.freeze([sub('outside', '읽을 거리', 'outside'), sub('recs', '추천', 'outside'), sub('reading', '저장한 글'), sub('arsenal', '아스날', 'arsenal')]),
-    rows: Object.freeze([row('feed', '읽을 거리', ['outside', 'recs', 'arsenal']), row('saved', '저장한 글', ['reading']), row('marks', '밑줄', ['reading'], 'marks'), row('memos', '메모', ['reading'], 'memos')])},
   {id: 'calendar', label: '일정', view: 'calendar', group: ['calendar', 'tasks', 'diary'], icon: 'M5 5h14v16H5zM8 3v4m8-4v4M5 10h14', pc: ['tasks', 'diary']},
-  {id: 'note', label: '노트', kind: 'note', icon: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'},
   // MTG-프로젝트합치기 3단계: [프로젝트] 메뉴는 없다. 사업영역 관리 화면(라우터 이름 projects)은 사업 보고 ⋯ 안에서 열고, 하단바·왼쪽 메뉴에서는 사업 보고 칸이 그 화면을 맡는다.
   // FILES-클라우드탐색기 ④·S62-11: [파일](원드라이브·구글 드라이브 탐색기)은 모두에게 — 각자 자기 드라이브·자기 작업공간만(서버 cloud-files·RLS가 owner로 막음).
   // NAV-파일·읽기합침: 옛 [자료실]은 [파일] 아래 하위 줄 [업무 자료](라우터 library 그대로). 옛 library 칸은 OLD_IDS가 files로 읽는다(하단바 자리 그대로).
@@ -75,8 +84,8 @@ export const ITEMS = Object.freeze([
   //   (PC 왼쪽 메뉴는 [읽기]·[조직·사업]처럼 하위 줄에 머리와 같은 화면 줄, 폰 하단바 위 탭 줄도 이 두 줄 그대로). 사람이 고치는 이름 칸이 없는 글자라 서버 설정은 손대지 않는다.
   // subDock: 폰·폴드(~760px)에서 이 칸 하위 탭 줄의 자리 — 'bottom'이면 하단바 바로 위 가운데 전환 줄(menu-sub-tabs.js, V93-FT1 — [조직·사업] 큰 탭 V90-TB1과 같은 자리),
   //   그 화면 머리 줄의 같은 줄 단추([data-sub-tabs-line])는 앱 머리 줄 제목 오른쪽(V90-TB1 [목록|전체 표]와 같은 자리)으로 올라간다. 없으면 지금처럼 칸 맨 위(화면 머리 줄 맨 앞).
-  {id: 'files', label: '파일', view: 'files', firstSub: true, group: ['files', 'library'], subDock: 'bottom', icon: ICON.files,
-    sub: Object.freeze([sub('library', '업무 자료'), sub('files', '드라이브')])}, // V93-FT1: 짧은 이름 '업무'는 없앴다(하단바 위 줄은 폭이 넉넉해 늘 긴 이름)
+  {id: 'files', label: '파일', view: 'files', firstSub: true, group: ['files', 'library', 'photos'], subDock: 'bottom', icon: ICON.files,
+    sub: Object.freeze([sub('library', '업무 자료'), sub('files', '드라이브'), sub('photos', '사진')])}, // V93-FT1: 짧은 이름 '업무'는 없앴다(하단바 위 줄은 폭이 넉넉해 늘 긴 이름)
   // NOTE-게시 ③(사용자 11/24 21:41 "별도 메뉴에서 공유 페이지 삭제"): [공유 페이지] 메뉴·화면은 없다. 공유는 노트 ⋯ [공유 링크 만들기]로 하고,
   // 옛 주소 ?view=pages는 라우터 별칭으로 노트를 연다. 저장된 메뉴 순서의 'pages'는 모르는 이름이라 버려진다. 표·데이터·받는 화면(share/)은 그대로.
   // NAV-조직사업합침(2026-11-28 사용자 결정 10:22~10:55): 옛 [조직 관리](team)·[사업 관리](meetings) 두 메뉴를 [조직·사업] 하나로 합쳤다.
@@ -93,7 +102,10 @@ export const ITEMS = Object.freeze([
   // 노트 화면 ⋯ [HWP 편집]과 업무 자료·파일의 한글 [편집]으로만 연다. 화면·주소 ?view=hwp는 그대로다.
   // 저장된 메뉴 순서의 'hwp'는 모르는 이름이라 버려진다(normalizeLayout — 저장값은 손대지 않음).
   // MULTI-처음쓰는사람 ④·LEDGER-화면에서빼기(2026-11-25): [원장] 메뉴·화면은 없다(옛 주소는 홈). 저장된 메뉴 순서의 'ledger'는 모르는 이름이라 버려진다.
-  {id: 'photos', label: '사진', view: 'photos', icon: 'M3 6h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9.5h.01'}
+  // LIFE-L1(요청 4634번, 2026-12-17 사용자 결정 "생활 추천대로", docs/design/approved/life-tab.md): [생활] 한 칸 아래 하위 줄 [습관][옷장][식물].
+  // 하위 탭 줄은 [파일]처럼 하단바 바로 위(subDock). 하단바는 9칸 그대로(일정 뒤) — 기본 구성에서 [생활]은 일정 바로 뒤.
+  {id: 'life', label: '생활', view: 'habits', firstSub: true, group: ['habits', 'wardrobe', 'plants'], subDock: 'bottom', icon: ICON.life,
+    sub: Object.freeze([sub('habits', '습관'), sub('wardrobe', '옷장'), sub('plants', '식물')])}
 ].map(item => Object.freeze(item)));
 // 내 프로필 화면 안 묶음 '소식'의 줄로 옮긴 화면(NAV-파일·읽기합침 D → NAV-프로필안수집). 서버 허용 표의 키가 있는 사람에게만 줄이 있다(데이터는 서버가 같은 표로 거절).
 export const PROFILE_VIEWS = Object.freeze([
@@ -115,15 +127,17 @@ export const BAR_MAX = 5;
 // 위 메뉴 잊지 말기·읽을 거리 다음. 저장된 순서가 있는 사람(운영자 포함)은 그대로다.
 // NAV-파일·읽기합침: 하단바의 [자료실] 자리는 [파일](하위 업무 자료). 위 메뉴의 저장한 글 자리는 [읽기], 옛 [파일]·[읽을 거리] 칸은 합쳐져 없다.
 // 아래 칸(통화·텔레그램 소식·아스날)은 비었다 — 통화·텔레그램은 내 프로필 화면 안, 아스날은 [읽기] 안.
-export const DEFAULT_BAR = Object.freeze(['home', 'note', 'calendar', 'files', 'photos']);
+export const DEFAULT_BAR = Object.freeze(['home', 'note', 'calendar', 'life', 'files']); // LIFE-L1: [생활]이 일정 뒤 하단바 칸, [사진]은 위 메뉴 첫 칸으로 — 폰·PC 순서(홈·노트·일정·생활·파일·사진·읽기·조직·사업)는 그대로 9칸
 // NAV-조직사업합침: 위 메뉴의 [조직 관리]·[사업 관리] 두 칸 자리는 [조직·사업] 한 칸(team)이다.
 // NAV-파일안브리핑: 위 메뉴 끝의 [브리핑 룸] 칸은 [파일] 안으로 들어가 없다.
 // NAV-잊지말기메뉴뺌: 위 메뉴 맨 앞이던 잊지 말기는 메뉴에서 빠졌다.
-export const DEFAULT_REST = Object.freeze(['read', 'team']);
+export const DEFAULT_REST = Object.freeze(['team']); // MENU125: [사진]은 [파일] 안, [읽기]는 [노트] 안 — 처음 구성은 홈·노트·일정·생활·파일·조직·사업 6칸
 export const DEFAULT_TAIL = Object.freeze([]);
 // 저장된 순서에 빠진 항목을 끼워 넣을 자리의 기준(placeMissing). S68-37 전 기본 위 메뉴 순서 그대로 둔다:
 // 처음 구성(DEFAULT_BAR·DEFAULT_REST)이 바뀌어도 저장값이 있는 사람의 메뉴 모양은 한 칸도 달라지지 않게(파일 = 자료실 바로 아래 F5 등).
-const PLACE_ORDER = Object.freeze(['read', 'files', 'photos']); // NAV-잊지말기메뉴뺌: 맨 앞 basket은 메뉴가 아니라 뺐다(읽기는 기준 맨 앞 = 칸 끝, 전과 같은 결과)
+const LIFE_ORDER = Object.freeze(['calendar', 'life']); // LIFE-L1: 저장된 순서에 없는 [생활]은 위 메뉴에 일정이 있으면 그 바로 뒤, 없으면 위 메뉴 끝(남의 칸을 옮기지 않음)
+const placeAll = (list, missing) => { const out = placeMissing(list, missing.filter(id => id !== 'life'), PLACE_ORDER); return missing.includes('life') ? placeMissing(out, ['life'], LIFE_ORDER) : out; };
+const PLACE_ORDER = Object.freeze(['files']); // NAV-잊지말기메뉴뺌: 맨 앞 basket은 메뉴가 아니라 뺐다(읽기는 기준 맨 앞 = 칸 끝, 전과 같은 결과)
 // 서버 저장 모양은 그대로 {bar, rest}(DB 검사가 다른 칸 이름을 받지 않는다). 아래 칸은 rest 안 이 표시 뒤에 이어 담는다:
 // rest = [...위 메뉴, 'bottom', ...아래 칸]. 이 표시가 없는 옛 저장값은 rest 끝에 이어진 통화·텔레그램·아스날(feed)을 아래 칸으로 읽어
 // 지금까지 보이던 모양 그대로 옮겨 담는다. 'bottom'은 메뉴 항목 이름이 아니라서 옛 화면은 그냥 버리고 읽는다.
@@ -173,7 +187,7 @@ export function navRowAt(id, view, tab = '', features = null) {
 export function viewOf(id, features = null) {
   const item = KNOWN.get(id);
   if (!item) return null;
-  return item.firstSub ? subsOf(id, features)[0]?.view || item.view : item.view;
+  return (item.firstSub ? subsOf(id, features)[0]?.view || item.view : item.view) || null; // MENU125: [노트]는 화면 이름이 없는 칸(노트 화면) — null
 }
 /** 내 프로필 화면 '소식' 묶음 줄(통화·텔레그램 소식) 중 이 사람에게 있는 것. 서버 답 전(null)에는 없다 — 다른 사람 화면에 잠깐이라도 생기지 않게. */
 export const profileViews = features => Array.isArray(features) ? PROFILE_VIEWS.filter(v => features.includes(v.feature)) : [];
@@ -198,7 +212,9 @@ function placeMissing(list, missing, order) {
 // 옛 [통화]·[텔레그램 소식] 칸은 내 프로필 화면으로 옮겨 메뉴 구성에서 빠진다(모르는 이름이라 버려짐 — 하단바였으면 뒤 칸들이 한 자리씩 당겨 채운다.
 // NAV-조직사업합침과 같은 규칙: 합쳐지거나 빠진 하단바 칸 수만큼 하단바가 짧아지고, 새 기본으로 바뀌거나 위 메뉴 칸이 끌려 올라오지 않는다).
 // NAV-파일안브리핑: 옛 [브리핑 룸](brief) 칸은 [파일](files) — 하단바에 브리핑 룸을 둔 사람은 그 자리에 [파일]이 선다(파일이 이미 앞에 있으면 한 칸).
-export const OLD_IDS = Object.freeze({news: 'read', outside: 'read', reading: 'read', arsenal: 'read', library: 'files', brief: 'files', meetings: 'team'});
+// MENU125(2026-12-17 사용자 결정 "읽기는 노트 안으로", "사진은 파일 안으로"): 옛 [읽기](read)·그 전 읽을 거리·저장한 글·아스날 칸은 [노트](note), 옛 [사진](photos) 칸은 [파일](files)로 읽는다.
+// 저장값은 손대지 않고(다음에 메뉴를 고쳐 저장할 때 합쳐진 모양으로 남는다), 둘 다 있으면 먼저 나온 자리(unique), 하단바 칸 수가 줄면 뒤 칸들이 한 자리씩 당겨진다.
+export const OLD_IDS = Object.freeze({news: 'note', outside: 'note', reading: 'note', arsenal: 'note', read: 'note', photos: 'files', library: 'files', brief: 'files', meetings: 'team'});
 const known = list => Array.isArray(list) ? list.map(id => OLD_IDS[id] || id).filter(id => typeof id === 'string' && KNOWN.has(id)) : [];
 const unique = list => [...new Set(list)];
 
@@ -244,14 +260,14 @@ export function normalizeLayout(raw) {
     const listed = [...spill, ...rest], missing = ITEMS.map(item => item.id).filter(id => !have.has(id));
     let end = listed.length;
     while (end > 0 && KNOWN.get(listed[end - 1])?.feed) end--;
-    return {bar: [FIXED_ID, ...bar], rest: placeMissing(listed.slice(0, end), missing.filter(id => !DEFAULT_TAIL.includes(id)), PLACE_ORDER), tail: [...listed.slice(end), ...missing.filter(id => DEFAULT_TAIL.includes(id))], hidden};
+    return {bar: [FIXED_ID, ...bar], rest: placeAll(listed.slice(0, end), missing.filter(id => !DEFAULT_TAIL.includes(id))), tail: [...listed.slice(end), ...missing.filter(id => DEFAULT_TAIL.includes(id))], hidden};
   }
   const inRest = new Set(rest);
   const tail = unique(known(rawTail)).filter(id => id !== FIXED_ID && !bar.includes(id) && !spill.includes(id) && !inRest.has(id) && !hidden.includes(id));
   const have = new Set([FIXED_ID, ...bar, ...spill, ...rest, ...tail, ...hidden]);
   const missing = ITEMS.map(item => item.id).filter(id => !have.has(id));
   // 빠진 항목은 기본에서 하단바 칸이던 것도 위 메뉴에 둔다: 사용자가 고른 하단바를 새 항목이 밀어내지 않게.
-  return {bar: [FIXED_ID, ...bar], rest: placeMissing([...spill, ...rest], missing.filter(id => !DEFAULT_TAIL.includes(id)), PLACE_ORDER), tail: [...tail, ...missing.filter(id => DEFAULT_TAIL.includes(id))], hidden};
+  return {bar: [FIXED_ID, ...bar], rest: placeAll([...spill, ...rest], missing.filter(id => !DEFAULT_TAIL.includes(id))), tail: [...tail, ...missing.filter(id => DEFAULT_TAIL.includes(id))], hidden};
 }
 // MULTI-처음쓰는사람 ④: 운영자 기능이 없는 메뉴를 목록에서 뺀 '보이는 순서'. features가 아직 없으면(null: 서버 답 전) 그대로 둔다 —
 // 운영자(사용자) 화면이 답을 기다리는 동안 메뉴가 빠졌다 다시 생기지 않게. 뺀 이름은 off에 담는다(저장값에는 손대지 않음).
@@ -362,7 +378,9 @@ export function barItemIn(bar, view, noteMode = false) {
   if (noteMode) return bar.includes('note') ? 'note' : null;
   for (const id of bar) {
     const item = KNOWN.get(id);
-    if (!item || id === 'note') continue;
+    if (!item) continue;
+    if (id === 'note') { if (item.group?.includes(view)) return id; continue; } // MENU125: 읽기 화면은 [노트] 칸의 것
+
     if (item.view === view || item.group?.includes(view)) return id;
   }
   return null;
@@ -370,5 +388,5 @@ export function barItemIn(bar, view, noteMode = false) {
 // 하단바에 칸이 없어 [메뉴] 칸이 지금 화면이 되는 화면 이름들.
 export function menuSheetViews(layout) {
   const bar = new Set(normalizeLayout(layout).bar);
-  return ITEMS.filter(item => !bar.has(item.id) && item.view).flatMap(item => item.group || [item.view]);
+  return ITEMS.filter(item => !bar.has(item.id) && (item.view || item.group)).flatMap(item => item.group || [item.view]);
 }

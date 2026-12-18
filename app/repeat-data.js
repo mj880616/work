@@ -54,13 +54,25 @@ export async function updateTrack(id, changes, rt = window.KPTURuntime) {
   return one(await rt.api(`/rest/v1/app_repeat_tracks?id=eq.${enc(id)}&workspace_id=eq.${enc(wsId(rt))}&select=${TRACK_FIELDS}`, {method: 'PATCH', prefer: 'return=representation', body}), '습관을');
 }
 
+const isDuplicate = error => /23505|duplicate|409/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`);
 // 했음 넣기(같은 날 이미 있으면 그대로 — 두 번 눌러 생긴 겹침은 서버 유일 열쇠가 막고 여기서는 성공으로 본다).
 export async function addCheck(trackId, day, values = {}, rt = window.KPTURuntime) {
   const body = {track_id: trackId, workspace_id: wsId(rt), day, ...values};
   try {
     return one(await rt.api(`/rest/v1/app_repeat_checks?select=${CHECK_FIELDS}`, {method: 'POST', prefer: 'return=representation', body}), '했음을');
   } catch (error) {
-    if (/23505|duplicate|409/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`)) return {track_id: trackId, day, ...values};
+    if (isDuplicate(error)) return {track_id: trackId, day, ...values};
+    throw error;
+  }
+}
+// 숫자 칸 체크(요청 4707)의 그날 기록: 줄이 있으면 고치고 없으면 값과 함께 넣는다. 다른 기기가 먼저 넣었거나 지웠어도 이 값이 남는다.
+export async function recordCheck(trackId, day, values, {had = false} = {}, rt = window.KPTURuntime) {
+  const patch = () => rt.api(`/rest/v1/app_repeat_checks?track_id=eq.${enc(trackId)}&day=eq.${enc(day)}&workspace_id=eq.${enc(wsId(rt))}&select=${CHECK_FIELDS}`, {method: 'PATCH', prefer: 'return=representation', body: values});
+  if (had) { const rows = await patch(); if (rows?.length) return rows[0]; }
+  try {
+    return one(await rt.api(`/rest/v1/app_repeat_checks?select=${CHECK_FIELDS}`, {method: 'POST', prefer: 'return=representation', body: {track_id: trackId, workspace_id: wsId(rt), day, ...values}}), '기록을');
+  } catch (error) {
+    if (isDuplicate(error)) return one(await patch(), '기록을');
     throw error;
   }
 }
@@ -113,5 +125,9 @@ export async function searchFood(q, rt = window.KPTURuntime) {
 // 표에 없는 음식의 이름+양 글 한 줄 → 같은 meal_photo 길(같은 응답 모양)로 서버 AI 추정(요청 4323).
 export async function mealText(name, amount, rt = window.KPTURuntime) {
   return await rt.api('/functions/v1/ai-assist', {method: 'POST', body: {kind: 'meal_photo', name, amount}, singleFlight: false, timeoutMs: 40000});
+}
+// MEALPASTE3(요청 4483): 앱이 못 읽은 붙여 넣은 글(4000자까지) → 서버 AI(ai-assist meal_parse)가 음식 줄로. 결과는 칸 채우기에만 쓴다.
+export async function mealParse(text, rt = window.KPTURuntime) {
+  return await rt.api('/functions/v1/ai-assist', {method: 'POST', body: {kind: 'meal_parse', text}, singleFlight: false, timeoutMs: 40000});
 }
 // MEALPASTE(요청 4483): 식사 사진 AI 계산(사진 → 음식 줄)은 걷어 냈다 — 사진은 기록용으로 남기기만 한다(repeat-meal.js runPhotos).

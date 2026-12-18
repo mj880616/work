@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { start, openNews } from './helpers/news-server.mjs';
 import { mediaPicker, openPane } from './helpers/media-picker.mjs';
+import { clickView } from './helpers/shell-navigation.mjs';
 // V93-MD5 (요청 #3862 "매체 수집을 아예 멈추는 기능도 … 골라서 멈출 수 있게 아예 목록에서 삭제"): 읽을 거리 [매체 ▾] 창.
 // ① 창 아래 [매체 삭제] → 같은 창이 여러 개 고르기(켠 매체 한 줄 목록)로 열린다 ② 둘 고르고 [삭제 2개] → 확인 한 번 → 서버에 끔(enabled=false) 저장
 // ③ 다시 열면 그 매체가 목록에서 빠져 있다 ④ ⋯ [언론 매체 켜고 끄기]에서 켜면(다시 받기) 창에 돌아온다. 매체는 가짜.
@@ -133,7 +134,7 @@ test('매체 창 1280: 매체 표가 늦게 와도 열린 창에 매체 줄이 �
     if (route.request().method() === 'GET') await gate;
     await route.fallback();
   });
-  await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click();
+  await clickView(page, 'outside');
   await expect(page.locator('#outsideView')).toBeVisible();
   const pick = mediaPicker(page);
   await page.locator('.sf-tools [data-nw-media]').click();

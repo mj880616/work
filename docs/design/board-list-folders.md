@@ -112,15 +112,15 @@
 
 ## 6. 구현 단계(안, 시안 결정 뒤)
 
-0. (결정) §7 열린 질문을 명진이 정한다.
+0. (결정) §7 열린 질문을 사용자이 정한다.
 1. **DB**: 새 표 2개 migration(정지 지점, 커맨드센터가 승인형 workflow로 시험 적용 → 적용 → 사후 확인). 같은 `view_prefs` 검사를 건드리지 않으므로 #3238 등과 순서 충돌 없음.
 2. **저장소·모델**(`note-boards-model.mjs`, 새 `note-boards-data.js`): 표 읽기·쓰기, 옛 목록 한 번 옮기기, 한도 100(질문 1), 폴더 규칙은 `note-tree.mjs`·`folder-limits.mjs` 재사용. 순수 모델 시험.
 3. **화면**: `note-boards.js`(칸 줄 → 목록 칸·서랍), `basket-notes.js`(껍데기 HTML `data-nbb`·`data-nbb-side`), `basket.css`, 도구줄 단추(`note-board.js`·`basket.css`). 기존 `fold`·`ftBoxHtml`·`mountReorder`·`askText`·`askConfirm`·폴더 고르기 창 재사용.
 4. **시험**: `tests/app-e2e/note-boards.spec.mjs` 갱신(40개·폴더·이동·삭제·뒤로가기·접힘), `standard-interactions.spec.mjs` 화면 표에 한 줄, `note-board-tools-fit.spec.mjs`(도구줄 단추 하나 추가, 390·412·884·1280), `tests/security`(새 표 owner 경계). 업데이트 기록 `app/release-notes/*.json` 1개. 화면 열 때 구성이 안 바뀌는지(U1)를 공통 시험 표에 더한다.
-5. 공용 부품(`folder-tree-ui.mjs`·`reorder-drag.js`)은 건드리지 않는 것이 목표지만 건드리면 PR 본문 5항에 `--repeat-each=5` 결과를 적고 전체 E2E를 돈다(AGENTS 9절).
+5. 공용 부품(`folder-tree-ui.mjs`·`reorder-drag.js`)은 건드리지 않는 것이 목표지만 건드리면 PR 본문 5항에 `--repeat-each=5` 결과를 적는다(PR은 관련 시험만, 전체 E2E는 merge 줄에서, AGENTS 9절).
 6. 정리 단계(별도 작업): 옛 `note_boards`·`note_board_bg` 칸 읽기 완전 중단. 지울 때 = 새 표로 옮겨진 것이 확인된 뒤.
 
-## 7. 열린 질문 (명진 결정 필요, 일상어)
+## 7. 열린 질문 (사용자 결정 필요, 일상어)
 
 1. **A(왼쪽 목록 칸, 폰은 ≡ 서랍)로 갈까요, B(위에서 내려오는 목록)로 갈까요?** 추천 A.
 2. **보드 개수를 몇 개까지 허용할까요?** 지금 12개. 40개를 예로 드셨는데 넉넉히 100개까지로 추천.

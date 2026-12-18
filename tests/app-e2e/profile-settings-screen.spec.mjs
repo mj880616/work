@@ -13,7 +13,7 @@ const ANDROID = 'Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 Chrome/1
 const TOKEN = 'fake_fcm_token-0123456789abcdefghij:XYZ';
 const FOLDER = 'https://drive.google.com/drive/folders/abcdefghij12';
 
-async function boot(page, {app = false, features = ['calls', 'telegram'], mcp = true} = {}) {
+async function boot(page, {app = false, features = ['calls', 'telegram'], mcp = true, hold = null} = {}) {
   const user = {id: 'ps-user', email: 'ps@example.org'}, workspace = {id: 'ps-workspace', name: 'QA', slug: 'qa'};
   const state = {name: '처음 이름', prefs: null, viewPrefs: {}, devices: [], mcp: mcp ? {workspace_id: workspace.id, enabled: false, revoked_before: null} : null,
     patches: [], push: [], backups: [], mcpPatches: [], errors: []};
@@ -39,6 +39,8 @@ async function boot(page, {app = false, features = ['calls', 'telegram'], mcp = 
   }
   await page.route('https://xmlkxfjeagycwttklxjw.supabase.co/**', async route => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname, method = req.method();
+    // hold: 시험이 정한 요청의 답을 시험이 풀 때까지 붙잡는다(읽기 순서를 시험이 정하는 경우만).
+    if (hold) await hold({path, url, method});
     const body = () => JSON.parse(req.postData() || '{}');
     let data = [], status = 200;
     if (path === '/auth/v1/token') data = {access_token: 'qa', refresh_token: 'qa-refresh', expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, user};
@@ -127,6 +129,79 @@ for (const width of [390, 1280]) test(`첫 화면은 묶음별 한 줄 메뉴만
   }
   // 첫 화면에서 한 번 더 뒤로가면 내 프로필 앞 화면(앱 밖이 아니라 앱 안 이전 화면)이다.
   expect(state.errors).toEqual([]);
+});
+
+// STAB124: 첫 화면은 장 요약(알림·백업·드라이브 …)을 다 받은 뒤 한 번에 그린다 — 처음 그려진 모양이 이미 최종 줄·요약을 다 가지고 있어야 한다(AGENTS.md 4절).
+// (그 뒤 장 안에서 일어나는 정당한 새로 읽기는 보지 않는다 — 처음 그려진 모양만 본다.)
+test('내 프로필 첫 화면은 처음 그려질 때 이미 최종 줄·요약을 다 가지고 있다', async ({page}) => {
+  await page.addInitScript(() => {
+    window.__firstRoot = null;
+    window.__rootShots = [];
+    const watch = () => {
+      const el = document.querySelector('#psRoot');
+      if (!el) return false;
+      new MutationObserver(() => {
+        if (!el.querySelector('[data-ps-open]')) return;
+        const rows = [...el.querySelectorAll('[data-ps-open]')].map(r => r.innerText.replace(/\s+/g, ' ').trim());
+        window.__rootShots.push(rows);
+        if (!window.__firstRoot) window.__firstRoot = rows;
+      }).observe(el, {childList: true, subtree: true});
+      return true;
+    };
+    const t = setInterval(() => { if (watch()) clearInterval(t); }, 1);
+  });
+  await boot(page);
+  await expect(root(page).locator('[data-ps-open]')).toHaveCount(9);
+  const first = await page.evaluate(() => window.__firstRoot);
+  expect(first, '처음 그려진 첫 화면 줄').toHaveLength(9);
+  const want = [/이름\s*처음 이름/, /홈 칸.*켜짐/, /글쓰기 손잡이.*양쪽/, /알림 설정.*폰 없음 · 조용한 시간 22–07/, /내 기록 백업.*마지막 11\/20/, /구글 드라이브.*WORK ON\+ 폴더/, /Claude 연결.*꺼짐/, /계정/, /사용 현황/];
+  want.forEach((re, i) => expect(first[i], `처음 그려진 ${i + 1}번째 줄`).toMatch(re));
+  // 열고 가만히 둔 동안 줄·요약이 한 번도 바뀌지 않는다(그려진 횟수가 아니라 '모양이 바뀐 적 없음'을 본다 — 같은 모양을 두 번 그리는 것은 눈에 안 보이므로 세지 않는다).
+  await page.waitForTimeout(300);
+  const shots = await page.evaluate(() => window.__rootShots);
+  shots.forEach((rows, i) => expect(rows, `${i + 1}번째로 그려진 모양`).toEqual(first));
+});
+
+// STAB124d: 내 프로필 읽기가 겹치면(처음 열기 + 화면 이동 알림 등) 같은 장의 읽기도 겹친다. 밀린 앞 읽기는 요약을 알리지 않고 끝나고
+// 뒤 읽기가 이어서 알리는데, 앞 읽기가 끝날 때 '요약 없음'으로 정하면 첫 화면이 빈 '알림 설정' 줄로 먼저 그려진다(merge 줄 거듭 시험에서 110번 중 2번).
+// 운에 맡기지 않고 순서를 정한다: '알림 설정' 장의 설정 읽기를 모두 붙잡고 → 내 프로필 읽기를 한 번 더 부르고 → 앞 읽기들을 먼저 풀고 → 마지막 읽기를 늦게 푼다.
+test('같은 장의 읽기가 겹쳐도 앞 읽기가 먼저 끝날 때 첫 화면을 빈 요약으로 그리지 않는다', async ({page}) => {
+  await page.addInitScript(() => {
+    window.__firstRoot = null;
+    const watch = () => {
+      const el = document.querySelector('#psRoot');
+      if (!el) return false;
+      new MutationObserver(() => {
+        if (!el.querySelector('[data-ps-open]') || window.__firstRoot) return;
+        window.__firstRoot = [...el.querySelectorAll('[data-ps-open]')].map(r => r.innerText.replace(/\s+/g, ' ').trim());
+      }).observe(el, {childList: true, subtree: true});
+      return true;
+    };
+    const t = setInterval(() => { if (watch()) clearInterval(t); }, 1);
+  });
+  const held = [];
+  let free = false;
+  const hold = ({path, url, method}) => {
+    if (free || method !== 'GET' || path !== '/rest/v1/app_profiles' || !(url.searchParams.get('select') || '').includes('notify_prefs')) return;
+    return new Promise(release => held.push(release));
+  };
+  const booted = boot(page, {hold});
+  await expect.poll(() => held.length, {timeout: 15000}).toBeGreaterThan(0);
+  await page.waitForFunction(() => typeof window.KPTUProfileSettings?.reload === 'function');
+  const before = held.length;
+  await page.evaluate(() => { void window.KPTUProfileSettings.reload(); });
+  await expect.poll(() => held.length).toBeGreaterThan(before);
+  // 앞 읽기들을 먼저 끝낸다(밀린 읽기 — 요약을 알리지 않는다). 그 사이 첫 화면이 그려지면 안 된다.
+  const last = held.length - 1;
+  held.slice(0, last).forEach(release => release());
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => window.__firstRoot), '앞 읽기만 끝난 사이에 그려진 첫 화면').toBeNull();
+  free = true;
+  held.slice(last).forEach(release => release());
+  await booted;
+  await expect(root(page).locator('[data-ps-open]')).toHaveCount(9);
+  const first = await page.evaluate(() => window.__firstRoot);
+  expect(first[3], '처음 그려진 알림 설정 줄').toMatch(/알림 설정.*폰 없음 · 조용한 시간 22–07/);
 });
 
 test('주소로 바로 연 장(새로고침): ‹는 내 프로필 첫 화면으로', async ({page}) => {

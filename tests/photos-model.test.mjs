@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {EMPTY_STOP, validTab, TABS, TAB_TEXT, monthKey, prevMonth, nextMonth, parseMonth, monthItems, groupByDay, dayHead, applyFilter, calendarMonth, starPlan, takePhoto, putPhoto, setFolderOrderLook} from '../app/photos-model.mjs';
-import {ITEMS, defaultLayout} from '../app/menu-model.mjs';
+import {ITEMS, defaultLayout, pcOrder as pcOrderOf} from '../app/menu-model.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const month = () => ({days: {
@@ -69,9 +69,12 @@ test('지우기는 달 목록에서 빼고 되돌리면 같은 자리로', () =>
   assert.equal(takePhoto(undefined, item), null);
 });
 
-test('메뉴 한 줄·화면 연결: [사진]은 처음 하단바 칸(S68-37), 크게 보기·선택 모드·아이콘·[－][＋]는 공용 부품, 기기 저장 없음', () => {
-  assert.ok(ITEMS.some(i => i.id === 'photos' && i.view === 'photos' && i.label === '사진' && !i.feature));
-  assert.ok(defaultLayout().bar.includes('photos') && !defaultLayout().rest.includes('photos'));
+test('메뉴 한 줄·화면 연결: [사진]은 [파일] 안 하위 줄(MENU125), 크게 보기·선택 모드·아이콘·[－][＋]는 공용 부품, 기기 저장 없음', () => {
+  // MENU125(2026-12-17 사용자 결정 "사진은 파일 안으로"): [사진]은 메뉴 칸이 아니라 [파일] 칸 하위 줄 — 화면·주소(?view=photos)는 그대로.
+  assert.equal(ITEMS.some(i => i.id === 'photos'), false);
+  const filesItem = ITEMS.find(i => i.id === 'files');
+  assert.ok(filesItem.group.includes('photos') && filesItem.sub.some(s => s.view === 'photos' && s.label === '사진' && !s.feature));
+  assert.deepEqual(pcOrderOf(defaultLayout()).slice(3, 6), ['life', 'files', 'team'], 'MENU125: 폰·PC 순서는 홈·노트·일정·생활·파일·조직·사업 6칸');
   const screen = read('app/photos.js'), diary = read('app/diary.js'), strip = read('app/photo-strip.js');
   for (const part of ["from './photo-strip.js'", "from './select-mode.js'", "from './od-link.js'", "from './photo-grid-size.js'", "from './small-notice.js'"]) assert.ok(screen.includes(part), part);
   assert.ok(diary.includes("from './photo-strip.js'"), '일기도 같은 크게 보기');
@@ -81,7 +84,7 @@ test('메뉴 한 줄·화면 연결: [사진]은 처음 하단바 칸(S68-37), �
   for (const f of ['app/photos.js', 'app/photos-model.mjs', 'app/photo-strip.js']) assert.doesNotMatch(read(f), deviceStores, f);
   assert.match(read('app/view-loader.js'), /photos:\['\.\/diary\.css','\.\/od-link\.css','\.\/source-chips\.css','\.\/photos\.css'/);
   assert.match(read('app/app-router.js'), /photos:\['tab','pf'\]/);
-  assert.match(read('app/index.html'), /data-view="photos" href="\.\/\?view=photos">사진<\/a>/);
+  assert.match(read('app/index.html'), /data-nav-key="photos:v:photos::사진" data-view="photos" href="\.\/\?view=photos">사진<\/a>/);
 });
 
 // ---- PHOTO-사진메뉴 2차: 서버 library·months·days·휴지통과 결정 4~7 ----

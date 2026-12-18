@@ -88,7 +88,10 @@ test.describe('폰 앱 홈 뒤로', () => {
     await phonePhotosFixture(page, { app: true });
     await expect(page.locator('#homeView')).toBeVisible();
     const sent = () => page.evaluate(() => window.__photoSent.filter(m => m === 'share:back').length);
-    await openPhotos(page, 412);
+    await openPhotos(page, 412); // MENU125: 홈 → [파일](업무 자료) → [사진] 하위 탭 — 뒤로가기는 그 길을 거꾸로
+    expect(await nativeBack(page)).toBe(true);
+    await expect(page.locator('#libraryView')).toBeVisible();
+    expect(await sent()).toBe(0);
     expect(await nativeBack(page)).toBe(true);
     await expect(page.locator('#homeView')).toBeVisible();
     expect(await sent()).toBe(0);

@@ -88,7 +88,7 @@ async function fixture(page, { app = false, edit = true, out = true } = {}) {
 async function openPhotos(page, width) {
   if (width <= 760) {
     // S68-37: 저장된 메뉴 순서가 없는 계정은 [사진]이 기본 하단바 칸, 순서를 저장한 계정은 [메뉴] 창 칸이다.
-    await page.locator('.mobile-tabs [data-view="photos"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
+    { await page.locator('.mobile-tabs [data-menu-id="files"]:visible').click(); await page.locator('#appView [data-menu-sub-tabs] [data-view="photos"]:visible').click(); } // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '사진', exact: true }).click();
   await expect(page.locator('#photosView')).toBeVisible();
 }
@@ -112,7 +112,7 @@ const press = async (page, locator, { hold = 700, move = 0 } = {}) => {
 
 const bar = page => page.locator('[data-diary-viewer] .diary-viewer-actions');
 const barNames = async page => (await bar(page).locator('button:visible .kptu-act-tx').allTextContents()).map(t => t.replace('▾', '').trim());
-// PHOTO-아래줄정돈(S49-34, 명진 결정 11/04 12:06 A안): 아래 줄 다섯 칸, 나머지는 [공유 ▾]·[편집 ▾]·[더보기] 안 글자 항목.
+// PHOTO-아래줄정돈(S49-34, 사용자 결정 11/04 12:06 A안): 아래 줄 다섯 칸, 나머지는 [공유 ▾]·[편집 ▾]·[더보기] 안 글자 항목.
 const BAR_NAMES = ['별표', '공유', '수정', '삭제', '메뉴'];
 const barMenu = page => page.locator('#photoBarMenu, #shareMenu').locator('button:visible');
 const menuTexts = async (page, trigger) => { await trigger.click(); const t = await barMenu(page).allTextContents(); await page.keyboard.press('Escape'); await expect(page.locator('#photoBarMenu, #shareMenu').locator('button:visible')).toHaveCount(0); return t; };

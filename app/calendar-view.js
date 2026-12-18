@@ -58,12 +58,15 @@ function askOther(){
   loadEvents().then(r=>{otherEvents=Array.isArray(r?.list)?r.list:[];if(findText.trim())paint()},()=>{otherAsked=false});
 }
 const shortDay=d=>{const [y,m,day]=d.split('-').map(Number),ty=seoulParts(today()).year;return `${y!==ty?y+'년 ':''}${m}월 ${day}일`};
-function paintOther(first,end){
+// 주간 점검 7번(요청 4386번 E): 찾는 말이 있는데 이 보기·다른 날 어디에도 맞는 것이 없으면 빈 달력만 남아 '일정이 없는 달'과 구별이 안 됐다 → 이 줄 자리(#calendarFindMore)에 '맞는 일정 없음' 한 줄.
+// 폰은 찾기 칸을 펼치면 화면 이름 옆 안내 칸이 비켜 주므로(screen-find noteBox) 이 파일이 주인인 줄을 쓴다.
+const findNone=next=>!!calFind&&!calFind.empty&&!!findText.trim()&&otherAsked&&otherEvents!==null&&!(next.googleEvents||[]).length&&!shownTasks().length;
+function paintOther(first,end,none=false){
   const box=document.querySelector('#calendarFindMore');if(!box)return;
   const from=seoulDateKey(first),to=seoulDateKey(end);
   const rows=calFind&&!calFind.empty&&otherEvents?calFind.rank(otherEvents.filter(e=>{const d=eventDay(e);return d&&(d<from||d>to)}),e=>[e.title],eventDay).slice(0,8):[];
-  box.hidden=!rows.length;box.replaceChildren();
-  if(!rows.length)return;
+  box.hidden=!rows.length&&!none;box.replaceChildren();
+  if(!rows.length){if(none){const n=document.createElement('div');n.className='cfm-head cfm-none';n.textContent='맞는 일정 없음';box.append(n)}return}
   const head=document.createElement('div');head.className='cfm-head';head.textContent=`다른 날 일정 ${rows.length}개`;box.append(head);
   for(const e of rows){
     const day=eventDay(e),row=document.createElement('button');row.type='button';row.className='cfm-row';row.dataset.day=day;
@@ -89,7 +92,7 @@ function render(next){
   const title=document.querySelector('#monthTitle'),year=seoulParts(first).year===seoulParts(today()).year?'':`<span class="calendar-title-year">${seoulParts(first).year}</span>`;
   title.setAttribute('aria-label',label);
   title.innerHTML=`<span class="calendar-title-full" aria-hidden="true">${full}</span><span class="calendar-title-compact" aria-hidden="true">${year}<span class="calendar-title-month">${seoulParts(first).month+1}월</span></span>`;
-  paintOther(first,view==='month'?new Date(addSeoulDays(seoulDate(seoulParts(first).year,seoulParts(first).month+1),-1).getTime()):end);
+  paintOther(first,view==='month'?new Date(addSeoulDays(seoulDate(seoulParts(first).year,seoulParts(first).month+1),-1).getTime()):end,findNone(next));
   if(view==='month')return window.KPTUCalendarMonthView?.render(next);
   const drawn=view==='week'?renderWeek(next,{start:weekStart,tasks:shownTasks()}):renderList(next,{start,days,tasks:shownTasks(),busy,error,more});
   // STAB-main간헐: 일정이 오기 전에 연 그날 창(주간 '+n'·[이날 하루 보기])은 이 그리기의 같은 줄로 다시 채운다.

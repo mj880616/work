@@ -88,7 +88,10 @@ test('existing structures untouched; rollback drops only what this file made', (
   const later = new Set(['20261119233000_note_folder_lock.sql', '20261124080000_app_lock_whole_app.sql', '20261124130000_account_delete.sql',
     '20261127120000_mcp_claude_read_areas.sql',
     // TG-수집함찾기 ②(20261201153000_tg_archive)는 같은 잠금 영역 도우미가 telegram 이름도 읽게 같은 본문으로 교체만 한다(tests/auth-handoff/tg-archive-db.test.mjs가 본다).
-    '20261201153000_tg_archive.sql']);
+    '20261201153000_tg_archive.sql',
+    // DAY-타임라인 ①(20261216210000_day_lines)은 부른 사람 자신의 잠금 이름(features)만 DEFINER 도우미로 읽는다 — 비밀번호 칸·쓰기 없음
+    // (tests/auth-handoff/day-lines-db.test.mjs가 본다).
+    '20261216210000_day_lines.sql']);
   const others = readdirSync('supabase/migrations').filter(f => f.endsWith('.sql') && f !== `${version}_${name}.sql` && !later.has(f)
     && /function (public|private)\.app_lock_|app_feature_locks/.test(readFileSync(`supabase/migrations/${f}`, 'utf8')));
   assert.deepEqual(others, []);

@@ -21,6 +21,11 @@ export const ONEDRIVE_MEDIA = Object.freeze([
 export const YOUTUBE_THUMB = 'https://i.ytimg.com';
 export const YOUTUBE_PLAYER = 'https://www.youtube-nocookie.com';
 
+// Cloudflare 방문 통계(Web Analytics): Cloudflare가 응답에 자동으로 붙이는 스크립트와 그 스크립트가 숫자를 보내는 곳.
+// 2026-12-18 사용자 결정 "통계 허용"(CSP 2단계 뒤 이 스크립트가 막혀 통계가 끊김). 이 두 주소만 좁게 연다.
+export const CF_INSIGHTS_SCRIPT = 'https://static.cloudflareinsights.com';
+export const CF_INSIGHTS_BEACON = 'https://cloudflareinsights.com';
+
 // 바구니 PC 앱 문 번호(app/pc-files-model.mjs PC_PORTS와 같게, tests/pc-files-model.test.mjs가 맞춰 본다).
 export const PC_DOOR = Object.freeze(['http://127.0.0.1:47620', 'http://127.0.0.1:47621', 'http://127.0.0.1:47622']);
 
@@ -39,7 +44,7 @@ export const WEB2_REPORTING_ENDPOINTS = web2ReportingEndpoints();
 const DIRECTIVES = Object.freeze([
   ['default-src', ["'self'"]],
   // 'wasm-unsafe-eval': 저장소 안 pdf.js(app/pdf-lib)가 WebAssembly를 쓸 수 있다. eval·new Function은 허용하지 않는다.
-  ['script-src', ["'self'", THEME_BOOTSTRAP_HASH, "'wasm-unsafe-eval'"]],
+  ['script-src', ["'self'", THEME_BOOTSTRAP_HASH, "'wasm-unsafe-eval'", CF_INSIGHTS_SCRIPT]],
   // on…= 속성은 두 화면 어디에도 없다(PR 본문 표). 생기면 위반으로 바로 보인다.
   ['script-src-attr', ["'none'"]],
   // 2단계 정리 대상: 화면 코드의 style="…" 약 50곳·JS가 만드는 <style> 7곳과 편집기·수식(KaTeX)·도표(mermaid)가 쓰는 인라인 스타일.
@@ -50,7 +55,7 @@ const DIRECTIVES = Object.freeze([
   // OPS1(#3646): 옛 Web1 게시판 원문 읽기(raw.githubusercontent.com, app/web1-board.js 삭제됨)와 쓰지 않던 Supabase 실시간(wss:)은 뺐다.
   // www.googleapis.com: [파일] 올리기(FILES-통합 2-④) — 서버가 연 구글 이어 올리기 자리로 조각을 직접 보낸다. 원드라이브 자리(*.1drv.com·*.sharepoint.com)는 ONEDRIVE_MEDIA에 있다.
   // http://127.0.0.1:47620~47622: [파일] '내 PC'(S50-27) — 그 PC 안 바구니 PC 앱 문(basket-pc PcDoor.cs, app/pc-files-model.mjs PC_PORTS). 그 PC 안에서만 열리고 문이 Origin·로그인을 본다.
-  ['connect-src', ["'self'", 'blob:', 'data:', SUPABASE_ORIGIN, 'https://www.googleapis.com', ...ONEDRIVE_MEDIA, ...PC_DOOR]],
+  ['connect-src', ["'self'", 'blob:', 'data:', SUPABASE_ORIGIN, 'https://www.googleapis.com', ...ONEDRIVE_MEDIA, ...PC_DOOR, CF_INSIGHTS_BEACON]],
   // pdf.js worker(app/pdf-lib), 서비스워커(app/sw.js).
   ['worker-src', ["'self'", 'blob:']],
   // HWP 편집기(app/hwp-lab, 같은 주소)와 srcdoc 칸막이(HTML 보기·공유 페이지 상세). blob:은 HWP 미리보기 여유분.

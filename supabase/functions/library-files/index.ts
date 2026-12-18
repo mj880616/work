@@ -149,7 +149,7 @@ const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PREVIOUS_FILES_MAX=50;
 async function replaceDocument(workspaceId:string,file:File,documentId:string,db?:any){
   if(!UUID_RE.test(documentId))throw new UploadError('교체할 자료를 확인할 수 없습니다.',{code:'invalid_request',stage:'validate'});
-  const {data:doc,error:readError}=await admin.from('app_documents').select('id,workspace_id,file_id,file_name,mime_type,file_size,drive_url,previous_files').eq('id',documentId).maybeSingle();
+  const {data:doc,error:readError}=await admin.from('app_documents').select('id,workspace_id,file_id,file_name,mime_type,file_size,drive_url,previous_files').eq('id',documentId).is('deleted_at',null).maybeSingle(); // TRASH-자료실자료 ①: 휴지통 자료는 못 바꾼다(서버 키는 숨김 정책을 건너뜀)
   // previous_files 칸이 없는 DB(적용 전)이면 읽기 자체가 실패한다. 파일은 올리지 않고 끝낸다.
   if(readError){console.error('library-files replace read failed',{code:readError.code});throw new UploadError('파일 교체를 지금은 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.',{status:503,code:'replace_unavailable',stage:'db_read'})}
   if(!doc||doc.workspace_id!==workspaceId)throw new UploadError('교체할 자료를 찾을 수 없습니다.',{status:404,code:'document_not_found',stage:'project'});
@@ -188,7 +188,7 @@ async function replaceDocument(workspaceId:string,file:File,documentId:string,db
 async function previousKeep(workspaceId:string,input:any){
   const documentId=String(input?.document_id||''),fileId=String(input?.file_id||'');
   if(!UUID_RE.test(documentId)||!/^[A-Za-z0-9_-]{1,255}$/.test(fileId)||typeof input?.keep!=='boolean'||Object.keys(input).sort().join(',')!=='action,document_id,file_id,keep')throw new UploadError('보관 요청을 확인할 수 없습니다.',{code:'invalid_request',stage:'validate'});
-  const {data:doc,error:readError}=await admin.from('app_documents').select('id,workspace_id,previous_files,updated_at').eq('id',documentId).maybeSingle();
+  const {data:doc,error:readError}=await admin.from('app_documents').select('id,workspace_id,previous_files,updated_at').eq('id',documentId).is('deleted_at',null).maybeSingle(); // TRASH-자료실자료 ①
   if(readError){console.error('library-files keep read failed',{code:readError.code});throw new UploadError('지금은 보관 표시를 바꿀 수 없습니다. 잠시 후 다시 시도해 주세요.',{status:503,code:'keep_unavailable',stage:'db_read'})}
   if(!doc||doc.workspace_id!==workspaceId)throw new UploadError('자료를 찾을 수 없습니다.',{status:404,code:'document_not_found',stage:'project'});
   const now=new Date().toISOString();

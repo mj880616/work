@@ -136,6 +136,34 @@ export function suggestPhotos({phone = [], od = [], atMs, span = NEAR_MS, max = 
   return {items:kept, here:kept.filter(it => it.here).length, anchor};
 }
 
+// ---- PHOTO-더하기 P2(요청 4180번 ①, 설계 docs/design/photo-more-features.md 1절): 업무 기록 쓸 때 '같은 날 사진 n장 · 붙일까요?' 제안 ----
+// 그날(서울 날짜) 사진 전부(동영상 뺌·같은 사진은 폰 것 한 장). 그 시각 앞뒤 3시간 사진들이 모인 곳(기준점)이 있으면 그날 그 곳(PLACE_M) 사진에 here를 단다.
+// 답 = {items(찍은 순), here(그 장소 장수), anchor}. 많으면 그 장소 사진을 먼저, 나머지는 기준 시각에 가까운 것부터 max장.
+export function suggestDayPhotos({phone = [], od = [], atMs, max = NEAR_MAX, radius = PLACE_M}) {
+  if (!Number.isFinite(atMs)) return {items:[], here:0, anchor:null};
+  const ph0 = lendPlaces(phone.filter(isStill), od);
+  const anchor = placeAnchor([...ph0, ...od], atMs);
+  const day = seoulDay(atMs);
+  const sameDay = it => { const t = takenMs(it); return Number.isFinite(t) && seoulDay(t) === day; };
+  const ph = ph0.filter(sameDay);
+  const phDup = ph.length ? dupFinder(ph) : () => false;
+  const seen = new Set();
+  const all = [...ph, ...od.filter(it => isStill(it) && sameDay(it) && !phDup(it))]
+    .filter(it => (it?.id && !seen.has(it.id) ? seen.add(it.id) : false))
+    .map(it => (!!anchor && hasPlace(it) && it.approx !== true && distanceM(anchor, it) <= radius ? {...it, here:true} : it));
+  const gap = it => Math.abs(takenMs(it) - atMs);
+  const kept = all.sort((a, b) => (b.here === true) - (a.here === true) || gap(a) - gap(b)).slice(0, max);
+  kept.sort((a, b) => takenMs(a) - takenMs(b) || String(a.id).localeCompare(String(b.id)));
+  return {items:kept, here:kept.filter(it => it.here).length, anchor};
+}
+// 제안 한 줄 글: 0장이면 빈 글(줄을 그리지 않음). 그 장소 사진이 있으면 '같은 날·같은 곳 사진 4장 · 붙일까요?'.
+export const suggestHead = (n, here = 0) => (n ? (here ? `같은 날·같은 곳 사진 ${here}장 · 붙일까요?` : `같은 날 사진 ${n}장 · 붙일까요?`) : '');
+// 제안으로 읽을 범위: 그 서울 날 하루(0시~끝).
+export function dayRange(atMs) {
+  const end = dayEndMs(seoulDay(atMs));
+  return {from:end - 24 * 60 * 60 * 1000, to:end - 1};
+}
+
 // 일기 그날 폰 사진: 그날 찍은 사진만(동영상 빼고), 원드라이브에 같은 사진이 있으면 뺀다, 찍은 시각 순.
 export function phoneDayItems(phone, day, odDay = []) {
   const od = (odDay || []).map(p => odToItem({...p, day}));

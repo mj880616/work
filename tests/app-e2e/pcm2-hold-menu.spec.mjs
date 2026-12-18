@@ -75,7 +75,7 @@ test.describe('터치 되는 PC 1280', () => {
 
 for (const [name, open] of HOLD) test.describe(`${name} 폰 412`, () => {
   test.use({ hasTouch: true, isMobile: true });
-  test('폰은 지금처럼 줄 ⋯가 있고 눌러 열린다', async ({ page }) => {
+  test('폰은 줄 ⋯(항목 하나뿐인 줄은 그 단추)가 있고 눌러 열린다', async ({ page }) => {
     const screen = await open(page, 412);
     const more = (await firstRow(page, screen)).locator(screen.dots).first();
     await expect(more).toBeVisible();
