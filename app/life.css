@@ -23,6 +23,20 @@
 .lw-name{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); min-width:0; font-size:var(--ds-text-meta); line-height:1.3; }
 .lw-t{ min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .lw-card > .lw-more{ position:absolute; top:0; right:0; z-index:1; }
+/* [자세히] 보기(요청 4749번): 사진 옆에 글·상태·메모. 폰 한 줄에 하나, 넓으면 둘·셋. 사진은 왼쪽에 고정 폭. */
+.lw-rows{ --lw-side:88px; display:grid; grid-template-columns:minmax(0,1fr); gap:0 var(--ds-gap-pane); padding:0 var(--ds-gap-bar); }
+@media (min-width:600px){ .lw-rows{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (min-width:1100px){ .lw-rows{ grid-template-columns:repeat(3,minmax(0,1fr)); } .lw.has-detail .lw-rows{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.lw-row{ box-sizing:border-box; min-height:calc(var(--lw-side) + var(--ds-gap-bar) * 2); padding:var(--ds-gap-bar) 0 var(--ds-gap-bar) calc(var(--lw-side) + var(--ds-button-gap)); border-bottom:var(--ds-line-width) solid var(--ds-line); }
+#appView .lw .lw-row button.lw-open{ position:static; gap:0; white-space:normal; }
+.lw-row .lw-pic{ position:absolute; left:0; top:var(--ds-gap-bar); width:var(--lw-side); }
+.lw-row .lw-name{ padding-right:var(--ds-bar-touch); font-size:var(--ds-text-row); font-weight:var(--ds-weight-medium); }
+.lw-line{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); color:var(--kptu-ink); font-size:var(--ds-text-meta); line-height:1.4; }
+.lw-note{ color:var(--kptu-muted); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); line-height:1.4; overflow-wrap:anywhere; }
+.lw-set{ overflow:hidden; } /* 칩의 넓힌 누르는 범위가 위 이름 줄을 덮지 않게 */
+.lw-conds{ display:flex; flex-wrap:wrap; margin-left:calc(var(--ds-chip-row-pad-x) * -1); }
+#appView .lw textarea.lw-memo-in{ box-sizing:border-box; display:block; width:100%; min-height:0; margin:0; padding:2px; border:0; border-radius:0; background:transparent; box-shadow:none; color:var(--kptu-ink); font-size:var(--ds-text-meta); resize:none; user-select:text; }
+#appView .lw textarea.lw-memo-in:focus{ outline:0; box-shadow:inset 0 -1.5px 0 var(--kptu-primary); }
 .lw-card.is-on .lw-pic{ outline:2px solid var(--kptu-primary); outline-offset:-2px; }
 #appView .lw button.lw-open:focus-visible{ outline:none; }
 .lw-open:focus-visible .lw-pic{ outline:2px solid var(--kptu-primary); outline-offset:1px; }
