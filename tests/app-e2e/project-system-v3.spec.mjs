@@ -1211,6 +1211,40 @@ test('TRASH-화면2: 휴지통 탭에 담당조직·사업 보고가 함께 보�
   await expect(page.locator('#ps3ArchiveList [data-wait-empty]')).toHaveText('없음');
 });
 
+for(const width of [412,1280])test(`TRASH-자료실자료 ③(요청 #3636) ${width}px: 휴지통 탭에 지운 업무 자료가 보이고, 되돌리기는 휴지통 함수·영구 삭제(확인창)는 서버 함수(Drive 원본까지)로 간다`,async({page})=>{
+  await page.setViewportSize({width,height:860});
+  const state=baseState(),purges=[];
+  state.trash={items:[],others:{document:[
+    {id:'dc-t1',workspace_id:state.workspace.id,title:'합성 검토안',file_name:'a.pdf',has_file:true,deleted_at:'2026-12-18T03:00:00Z'},
+    {id:'dc-t2',workspace_id:state.workspace.id,title:'',file_name:'합성 통계.xlsx',has_file:true,deleted_at:'2026-12-17T03:00:00Z'},
+  ]}};
+  await mockApp(page,state);
+  await page.route('**/functions/v1/document-actions',route=>{
+    const body=route.request().postDataJSON();purges.push(body);
+    state.trash.others.document=state.trash.others.document.filter(x=>!body.document_ids.includes(x.id));
+    return route.fulfill({json:{ok:true,stopped:false,results:body.document_ids.map(id=>({id,ok:true,drive_result:'trashed',drive_preserved:false,reason:'ordinary_library'}))}});
+  });
+  await page.goto(testOrigin+'/app/');await signIn(page);
+  await clickView(page,'projects');
+  const button=page.locator('#ps3ArchiveBtn');
+  await expect(button).toHaveText('휴지통 2');
+  await button.click();
+  const first=page.locator('[data-ps3-trash-row="dc-t1"]'),second=page.locator('[data-ps3-trash-row="dc-t2"]');
+  await expect(first).toContainText('합성 검토안');await expect(first).toContainText('업무 자료');
+  await expect(second).toContainText('합성 통계.xlsx');
+  await second.locator('summary').click();
+  await second.locator('[data-ps3-trash-purge]').click();
+  expect(await answerAsk(page,false)).toContain('자료를 영구 삭제할까요');
+  expect(purges).toEqual([]);
+  await second.locator('summary').click();
+  await second.locator('[data-ps3-trash-purge]').click();await answerAsk(page,true);
+  await expect.poll(()=>purges).toEqual([{action:'purge',document_ids:['dc-t2']}]);
+  await first.locator('[data-ps3-trash-restore]').click();
+  await expect.poll(()=>state.trash.others.document.length).toBe(0);
+  expect(state.trash.done).toEqual([{fn:'app_trash_restore',kind:'document',id:'dc-t1'}]);
+  await expect(page.locator('#ps3ArchiveList [data-wait-empty]')).toHaveText('없음');
+});
+
 for(const width of [412,1280])test(`TRASH-교섭 건(요청 #4399) ${width}px: 휴지통 탭에 교섭 건이 '교섭 건' 이름으로 보이고, 되돌리기·영구 삭제(확인창)가 bargaining_case로 간다`,async({page})=>{
   await page.setViewportSize({width,height:860});
   const state=baseState();
@@ -1393,7 +1427,7 @@ test('TRASH-화면2: 프로젝트 휴지통만 준비되고 담당조직·사업
   await clickView(page,'projects');
   await page.locator('#ps3ArchiveBtn').click();
   await expect(page.locator('[data-ps3-trash-row="main-1"]')).toBeVisible();
-  await expect(page.locator('[data-ps3-trash-pending]')).toHaveText('담당조직·사업 보고·업무 자료 폴더·노트·잊지 말기·공유 페이지·조직 기록·사업 기록·교섭 건 휴지통은 준비 중입니다.');
+  await expect(page.locator('[data-ps3-trash-pending]')).toHaveText('담당조직·사업 보고·업무 자료 폴더·노트·잊지 말기·공유 페이지·조직 기록·사업 기록·교섭 건·업무 자료 휴지통은 준비 중입니다.');
 });
 
 test('TRASH 2단계: 휴지통 함수가 아직 없으면 삭제는 지금 문구로 바로 지워지고 휴지통 자리에는 준비 중만 보인다',async({page})=>{

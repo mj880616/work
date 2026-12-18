@@ -199,7 +199,8 @@ for (const width of [412, 1440]) {
     expect(fetchSecs).not.toBeNull();
     expect(fetchSecs).toBeGreaterThanOrEqual(1.4); // 가짜 지연이 실제로 걸렸다(브라우저가 직접 잰 값).
     expect(Math.abs(total - (url + photoSecs))).toBeLessThanOrEqual(0.11); // 한 줄 안의 두 값이 맞다(소수 첫째 자리 반올림).
-    // ('사진 ≤ 총합'은 두지 않는다: CI에서 주소 값이 시작보다 앞서 사진 1.6 > 총합 1.5가 한 번 나왔다. 앱 쪽 시작 시점 의문으로 남김, PR 본문 9항.)
+    // 주소·사진은 총합 안에서 나뉜다(STAB124e, 앱이 시각 순서가 어긋나도 한 줄을 서로 맞게 그린다): 둘 다 총합을 넘지 않는다.
+    expect(url).toBeLessThanOrEqual(total + 0.001); expect(photoSecs).toBeLessThanOrEqual(total + 0.001);
     expect(total).toBeGreaterThanOrEqual(fetchSecs - 0.3); // 표시가 브라우저가 잰 받기 시간을 대체로 따른다.
     expect(total).toBeLessThanOrEqual(fetchSecs + 3);
     expect(f.errors).toEqual([]);

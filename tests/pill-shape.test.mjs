@@ -87,9 +87,20 @@ test('재발 방지: 알약 모서리(999px·--kptu-radius-pill 등)는 정해 �
   const fresh = now.filter(r => !known.has(key(r))).map(r => `${key(r)} → ${r.value}`);
   const gone = allow.filter(a => !now.some(r => key(r) === key(a))).map(key);
   if (gone.length) console.info('PILL-A: 알약 모서리가 사라진 곳 — tests/pill-shape-allow.json에서 지워 주세요:\n' + gone.join('\n'));
-  assert.deepEqual(fresh, [], '새 알약 모서리 — 칩은 공용 button.ds-chip, ▾ 거르기는 .ds-pick, 꼬리표·배지·스위치는 다음 묶음 부품을 쓰세요(docs/design/pill-audit.md)');
+  assert.deepEqual(fresh, [], '새 알약 모서리 — 칩은 공용 button.ds-chip, ▾ 거르기는 .ds-pick, 꼬리표·숫자 배지는 --ds-tag-radius(3px), 스위치·아래 탭은 다음 묶음 부품을 쓰세요(docs/design/pill-audit.md)');
   // 남은 몫은 장식·④⑤⑥⑦뿐이다(①②③ 칩·▾·작은 단추는 0)
-  assert.deepEqual([...new Set(allow.map(a => a.role))].sort(), ['badge', 'deco', 'switch', 'tab', 'tag']);
+  assert.deepEqual([...new Set(allow.map(a => a.role))].sort(), ['deco', 'switch']);
+});
+
+test('꼬리표·숫자 배지는 3px 모서리 토큰 하나, 폰 아래 탭 고른 칸은 위쪽 짧은 줄(둥근 바탕 없음)', () => {
+  const tokens = read('theme-tokens.css');
+  const px = Number(tokens.match(/--ds-tag-radius:\s*(\d+)px;/)?.[1]);
+  assert.ok(px > 0 && px <= 4, '--ds-tag-radius는 4px 이하');
+  assert.match(tokens, /--ds-mark-radius:var\(--ds-tag-radius\);/);
+  assert.match(read('base-ui.css'), /--kptu-radius-tag:var\(--ds-tag-radius\);/, '앱 CSS는 --kptu-radius-tag로 부른다');
+  const ui = strip(read('ui-standard.css'));
+  assert.match(ui, /\.mobile-tabs button\[aria-current="page"\]::before\{[^}]*height:var\(--ds-chip-mark-h\);[^}]*background:var\(--ds-select-line\);/);
+  assert.doesNotMatch(ui, /\.mobile-tabs button\[aria-current="page"\] svg\{[^}]*background/);
 });
 
 test('검사기: 알약 모서리를 찾는다', () => {

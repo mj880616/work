@@ -1,5 +1,5 @@
 // OPS-새가입알림 ③(S62-25, 사용자 11/15 21:04)·OPS-가입자현황(S62-29)·S68-58(11/23): 운영자 계정 메뉴 '가입자 현황' → 숫자 한 줄·가입자 표(칸 셋), 새 가입 알림 줄,
-// 내 프로필 폰 알림의 '새 가입' 칩. 이용자(운영자 아님)는 줄·칩이 없고, 주소로 열어도 '운영자만 볼 수 있어요'.
+// 내 프로필 폰 알림의 '새 가입' 칩. 이용자(운영자 아님)는 줄·칩이 없고, 주소로 열어도 화면을 받지 않고 홈으로(DEBT-RENDER ①).
 // 서버는 page.route로 흉내 낸다(app_signup_list — 운영자만, phone-push notices — 운영자에게만 signup 줄). 모두 가상 메일.
 // 화면 사진: S62-25는 docs/design/screens/s62-25/, 이번 판은 docs/design/screens/s62-29/(S62_29_SHOTS=1, 폰 412·폴드 펼침 880·PC 1280).
 import { appOrigin } from './helpers/test-origin.mjs';
@@ -119,12 +119,14 @@ test('운영자: 내 프로필 폰 알림에 새 가입 칩(기본 켬)',async({
   await page.screenshot({path:`${SHOTS}signups-chip-412.png`});
 });
 
-test('이용자: 가입자 줄·새 가입 칩·알림 줄 없음, 주소로 열어도 운영자만 한 줄',async({page})=>{
+// DEBT-RENDER ①(운영자 화면 막기): 주소로 열어도 화면을 받기 전에 홈으로 간다(view-loader.js VIEW_FEATURES). 서버 거절(42501)은 그대로.
+test('이용자: 가입자 줄·새 가입 칩·알림 줄 없음, 주소로 열어도 홈으로',async({page})=>{
   test.setTimeout(60000);
   await page.setViewportSize({width:1280,height:860});
-  await boot(page,{view:'signups'});
-  await expect(page.locator('#signupsView [data-wait-empty]')).toHaveText('운영자만 볼 수 있어요',{timeout:15000});
-  await expect(page.locator('#signupsView .su-row')).toHaveCount(0);
+  const calls=await boot(page,{view:'signups'});
+  await expect.poll(()=>page.evaluate(()=>window.KPTURouter?.current)).toBe('home');
+  await expect(page.locator('#signupsView')).toHaveCount(0);
+  expect(calls.some(c=>c.path==='/rest/v1/rpc/app_signup_list')).toBe(false);
   await expect(page.locator('.kptu-notice-line[data-notice-kind="signup"]')).toHaveCount(0);
   const panel=await openAccount(page,1280);
   await expect(panel.locator('[data-signups-open]')).toBeHidden();

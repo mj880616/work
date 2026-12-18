@@ -154,7 +154,7 @@ export function createLibraryTwo(h) {
     const rows = paneRows({...c, node}, paneOpen(i), sorts[i]).map(r => (r.kind === 'folder' ? folderRow(r) : r.kind === 'out' ? outRow(r) : r.kind === 'empty' ? emptyIn(r) : filesHtml(r))).join('');
     return `<section class="lu-pane" data-lu-pane-i="${i}" data-lu-pane-folder="${h.esc(id || '')}" aria-label="${side} 칸">`
       + `<div class="lu-pane-head">${up}<nav class="lu-pane-path" aria-label="${side} 칸 위치">${steps}</nav>${h.sortBtn?.(id) || ''}${sort}</div>`
-      + `<div class="lu-pane-list" role="list">${rows || (h.ready() ? (c.found && id ? emptyUpHtml(emptyHtml(FOLDER_EMPTY_TEXT)) : emptyHtml(c.found ? FOLDER_EMPTY_TEXT : '없음')) : waitHtml({rows: 3}))}</div></section>`;
+      + `<div class="lu-pane-list" role="list">${rows || (h.ready() ? (c.found && id ? emptyUpHtml(emptyHtml(FOLDER_EMPTY_TEXT)) : emptyHtml(c.found ? FOLDER_EMPTY_TEXT : '없음')) : waitHtml({rows: 3}))}${!id && h.ready() ? h.trashRow?.() || '' : ''}</div></section>`; // 맨 위 자리 맨 아래에 '휴지통 N'(TRASH-자료실자료 ③)
   }
   // #documentList 안에 넣을 두 칸 HTML. tree = 거르기까지 한 폴더 묶기 나무(폴더 밖 묶음 포함, 들어가기 전 전체).
   function html(tree) {

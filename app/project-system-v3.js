@@ -29,6 +29,7 @@ import {readReportPhotos,reportPhotosHtml,mountReportPhotos} from './report-phot
 import {openReport} from './report-open.js';
 import {reportTitle,reportKindTag} from './report-links-model.mjs';
 import {TRASH_KIND,TRASH_KINDS,TRASH_KIND_LABEL,TRASH_STATE,TRASH_TEXT,classifyTrashError,classifyTrashList,normalizeTrashRows,mergeTrashStates,restoredText,parentFirstText,deleteDialogText,trashErrorText,purgeConfirmText,archiveButtonLabel,firstArchiveTab,noteKindWord,sharePrevWord,projectRecordWord} from './project-trash-model.mjs';
+import {purgeDocuments} from './trash-rpc.js';
 import {deleteProjectRecordToTrash} from './project-record-delete.js'; // TRASH-사업기록 ②: 진행 기록·진행상황 [삭제] = 휴지통으로(사업 보고 창과 같은 서버 길)
 import {BIZ_NOW_EVENT} from './business-now-data.js';
 import {purgePage as purgeSharePage} from './share-pages-archive.mjs';
@@ -1021,7 +1022,7 @@ async function trashRestore(id,kind=TRASH_KIND){
  catch(e){return{ok:false,message:trashErrorText(e,TRASH_TEXT.UNDO_FAILED,kind)}}
 }
 // 담당조직·사업 보고를 되돌리거나 영구 삭제하면 그 화면도 다시 읽게 알린다(프로젝트는 reloadAfterTrash가 그린다).
-function tellOtherViews(kind){if(kind==='organization')window.dispatchEvent(new Event('kptu:suborganization-updated'));else if(kind==='report')window.dispatchEvent(new CustomEvent('kptu:meetings-changed'));else if(kind==='library_folder')window.dispatchEvent(new Event('kptu:library-folders-changed'));else if(kind==='note')window.dispatchEvent(new Event('kptu:basket-notes-restored'));else if(kind==='share_page')window.dispatchEvent(new Event('kptu:share-pages-changed'));else if(kind==='org_record')window.dispatchEvent(new Event('kptu:org-records-changed'));else if(kind==='project_record'){window.dispatchEvent(new CustomEvent(BIZ_NOW_EVENT,{detail:{records:true}}));if(current)void refreshDetail().catch(()=>{})}}
+function tellOtherViews(kind){if(kind==='organization')window.dispatchEvent(new Event('kptu:suborganization-updated'));else if(kind==='report')window.dispatchEvent(new CustomEvent('kptu:meetings-changed'));else if(kind==='library_folder')window.dispatchEvent(new Event('kptu:library-folders-changed'));else if(kind==='document')window.dispatchEvent(new CustomEvent('kptu:documents-changed'));else if(kind==='note')window.dispatchEvent(new Event('kptu:basket-notes-restored'));else if(kind==='share_page')window.dispatchEvent(new Event('kptu:share-pages-changed'));else if(kind==='org_record')window.dispatchEvent(new Event('kptu:org-records-changed'));else if(kind==='project_record'){window.dispatchEvent(new CustomEvent(BIZ_NOW_EVENT,{detail:{records:true}}));if(current)void refreshDetail().catch(()=>{})}}
 async function restoreFromTrash(id){
  const row=trash.rows.find(x=>x.id===id);if(!row||trash.busy)return;trash.busy=true;
  try{const r=await trashRestore(id,row.kind);toast(r.ok?restoredText(row.kind):r.message)}finally{trash.busy=false}
@@ -1035,6 +1036,8 @@ async function purgeFromTrash(id){
  try{
   // 공유 페이지: 사진 파일(비공개 버킷)을 서버 함수가 먼저 지우고 페이지를 영구 삭제한다. 나머지 종류는 DB 함수 하나.
   if(row.kind==='share_page'){const r=await purgeSharePage(id,{rt});if(!r.ok)toast(r.message);else toast(TRASH_TEXT.PURGED)}
+  // 업무 자료: Drive 원본까지 서버 함수가 다룬다(trash-rpc.js purgeDocuments).
+  else if(row.kind==='document'){const r=await purgeDocuments([id],rt);toast(r.ok?TRASH_TEXT.PURGED:r.message)}
   else{await api('/rest/v1/rpc/app_trash_purge',{method:'POST',body:{p_kind:row.kind,p_id:id},singleFlight:false});toast(TRASH_TEXT.PURGED)}}
  catch(e){toast(trashErrorText(e,'영구 삭제하지 못했어요. 다시 시도해 주세요.'))}
  finally{trash.busy=false}

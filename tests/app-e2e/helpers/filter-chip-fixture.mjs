@@ -1,5 +1,6 @@
 import { appOrigin } from './test-origin.mjs';
 import {clickView} from './shell-navigation.mjs';
+import {documentTrashReply} from './document-trash-server.mjs';
 import { expect } from '@playwright/test';
 import {execFileSync} from 'node:child_process';
 import { enterLogin } from './login-entry.mjs';
@@ -69,7 +70,7 @@ async function mockApp(page,state){
     if(path==='/functions/v1/workspace-drive'&&url.searchParams.get('action')==='drive-mirror')(state.mirrors||(state.mirrors=[])).push(body?.mode); // S69-67: 맞추기 부탁 기록
     if(path==='/functions/v1/workspace-drive'&&String(url.searchParams.get('action')).startsWith('drive-'))return ok({ok:true,place:null}); // S69-20: 저장 위치 한 줄(이 시험들과 무관)
     if(path==='/functions/v1/workspace-drive'){state.downloads.push(body);return ok({url:`${appOrigin}/tests/app-e2e/library-open-fixture.html?download=1`})}
-    if(path==='/functions/v1/document-actions'){state.deletes.push(body);state.docs=state.docs.filter(d=>d.id!==body.document_id);return ok({ok:true})}
+    {const reply=req.method()==='POST'?await documentTrashReply(state,path,body):undefined;if(reply!==undefined)return ok(reply)} // TRASH-자료실자료 ③
     if(path.startsWith('/functions/v1/'))return ok({});
     // S51-28: state.documentCategories(분류 목록)를 주면 분류 함수 셋(추가·이름 바꾸기·지우기)을 DB 규칙만큼 흉내 낸다(state.categoryCalls에 쌓음).
     if(state.documentCategories&&/^\/rest\/v1\/rpc\/app_document_(category|subcategory)_/.test(path)){
