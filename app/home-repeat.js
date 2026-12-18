@@ -276,7 +276,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
     }
     return commitValues(t, day, next, {button});
   }
-  // 같은 습관·같은 날짜의 보내기는 한 줄로(앞 것이 끝난 뒤 다음 것) — 넣기·고치기·지우기가 서버에서 순서가 바뀌지 않게.
+  // 같은 습관·같은 날짜의 보내기는 한 줄로(앞 것이 끝난 뒤 다음 것) — 넣기·수정·삭제가 서버에서 순서가 바뀌지 않게.
   async function sendField(key, value, work) {
     const prev = inflight.get(key), run = (prev ? prev.then(work) : work()).then(() => true, () => false);
     pending.set(key, value); inflight.set(key, run);
@@ -313,7 +313,7 @@ export function mountHomeRepeat({host, rt, today, scope, isOff, onHide}) {
       saveFail(`'${t.name}' 기록을`, () => void clearRecord(t, day));
       return false;
     }
-    if (last) notify(`${+day.slice(5, 7)}/${+day.slice(8)} '${t.name}' 기록을 지웠어요.`, {label: `'${t.name}' 기록 지우기`, undo: async () => {
+    if (last) notify(`${+day.slice(5, 7)}/${+day.slice(8)} '${t.name}' 기록을 삭제했어요.`, {label: `'${t.name}' 기록 삭제`, undo: async () => {
       const row = await recordCheck(id, day, {num: was.num ?? null, minutes: was.minutes ?? null, memo: was.memo ?? null}, {}, rt);
       putCheck({...was, ...row, track_id: id, day}); draw(); paintSheet();
       return {silent: true};
