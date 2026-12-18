@@ -15,7 +15,7 @@ import {bindDropTarget} from './meeting-compact.js';
 import {createLibraryFolder, putDocumentInFolder} from './library-folder-data.js';
 import {folderSiblings, nextSortOrder} from './library-tree.js';
 import {askDriveFollow} from './drive-follow.mjs';
-import {FILE_KINDS, FILE_LIMIT_PER_CASE, fileKindName, sortFiles, caseFolderName, linkedDocIds} from './bargaining-model.mjs';
+import {FILE_KINDS, fileKindsFor, FILE_LIMIT_PER_CASE, fileKindName, sortFiles, caseFolderName, linkedDocIds} from './bargaining-model.mjs';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const enc = encodeURIComponent;
@@ -37,8 +37,8 @@ function fileLine(f, can) {
     + `<span class="bg-fd">${esc(shortDate(f.doc_created_at || f.created_at))}</span>`
     + (can ? `<button type="button" class="row-act bg-link-btn" data-bg-file-unlink="${esc(f.id)}" aria-label="${esc(f.title)} 연결 끊기">끊기</button>` : '') + '</li>';
 }
-export function filesInnerHtml(c, can, busy = '') {
-  const rows = FILE_KINDS.map(([k, n, sub]) => {
+export function filesInnerHtml(c, can, busy = '', orgName = '') {
+  const rows = fileKindsFor(orgName).map(([k, n, sub]) => {
     const list = (c.files || []).filter(f => f.file_kind === k);
     return `<div class="bg-fk" data-bg-fk="${k}"><span class="bg-lab"><span>${esc(n)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</span>`
       + `<div class="bg-fl">${list.length ? `<ul>${list.map(f => fileLine(f, can)).join('')}</ul>` : emptyHtml()}${busy === k ? '<span class="bg-fbusy" role="status">업로드 중…</span>' : ''}</div>`
