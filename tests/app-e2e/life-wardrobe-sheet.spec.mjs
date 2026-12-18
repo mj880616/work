@@ -84,3 +84,12 @@ test('새 옷 저장이 하나 실패하면 다음에 다시 읽고, 같은 옷�
   await page.reload(); s.sheet.stamp = 's9'; await expect(view(page).locator('[data-lw-screen]')).toBeVisible(); await menu(page, '시트 다시 읽기');
   await expect.poll(() => s.folders[0].table_view.wardrobe.source.gone).toEqual(['K-11']); await expect(cards(page)).toHaveCount(0);
 });
+
+test('어두운 화면: 투명 배경 그림 아래에 밝은 바탕이 깔려 어두운 옷이 묻히지 않는다', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const notes = clothes().map(n => n.id === U(101) ? { ...n, metadata: { ...n.metadata, wardrobe: { sheet: { code: 'K-01', last: {}, pic: PIC_ID } } } } : n);
+  await open(page, 412, 860, { notes });
+  const art = view(page).locator('.lw-photo.is-art').first(); await expect(art).toBeVisible();
+  const light = await art.evaluate(el => { const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); c.fillStyle = getComputedStyle(el).backgroundColor; c.fillRect(0, 0, 1, 1); const [r, g, b] = c.getImageData(0, 0, 1, 1).data; return (r + g + b) / 3; });
+  expect(light).toBeGreaterThan(140);
+});
