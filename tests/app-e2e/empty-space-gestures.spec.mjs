@@ -125,17 +125,18 @@ test('News 폰 412: 글 아래 빈 곳에서 좌우로 밀어도 탭은 그대�
   expect(errors).toEqual([]);
 });
 
-test('사진 폰 412: 본문 아래 빈 곳도 손짓 칸(아래 바 바로 위까지)', async ({ page }) => {
+test('사진 폰 412: 본문 아래 빈 곳도 손짓 칸(아래 하위 탭 줄 바로 위까지)', async ({ page }) => {
   const { phonePhotosFixture, openPhotos } = await import('./helpers/phone-photos-fixture.mjs');
   await page.setViewportSize({ width: 412, height: 915 });
   const state = await phonePhotosFixture(page);
   await openPhotos(page, 412);
   const body = page.locator('#photosView [data-photos-body]');
   await expect(body).toBeVisible();
-  // 본문 아래 끝이 아래 바 위 끝까지(사진을 그린 뒤 다시 재므로 잠깐 기다린다).
+  // MENU125: [사진]은 [파일] 하위 탭이라 하단바 바로 위에 [업무 자료|드라이브|사진] 줄이 있다 — 본문은 그 줄 위 끝까지(줄에 가리지도, 틈이 남지도 않게).
+  // 본문 아래 끝이 그 줄 위 끝까지(사진을 그린 뒤 다시 재므로 잠깐 기다린다).
   await expect.poll(() => page.evaluate(() => {
-    const b = document.querySelector('#photosView [data-photos-body]'), bar = document.querySelector('nav.mobile-tabs');
-    return b.getBoundingClientRect().bottom >= bar.getBoundingClientRect().top - 2;
+    const b = document.querySelector('#photosView [data-photos-body]'), bar = document.querySelector('#photosView > [data-menu-sub-tabs]');
+    return Math.abs(b.getBoundingClientRect().bottom - bar.getBoundingClientRect().top) <= 2;
   })).toBe(true);
   expect(state.errors || []).toEqual([]);
 });

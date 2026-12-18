@@ -7,7 +7,7 @@ const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 // 8-9e-2: 폰 하단 탭 6칸 중 화면 탭 다섯(메뉴 탭은 메뉴 창을 연다). 할 일은 [일정] 탭의 [할 일] 쪽.
 // MTG-프로젝트합치기 3단계: 사업영역 관리는 [사업 보고] 화면 ⋯ 안에서 연다.
 // MULTI-하단바기본노트·S68-37: 메뉴를 바꾸지 않은 계정의 하단바는 홈·노트·일정·자료실·사진. [노트] 칸은 화면 이름이 아니라 노트 쪽 열기(data-basket-kind-nav)라 아래에서 따로 본다.
-const tabs=['home','calendar','files','photos']; // NAV-파일·읽기합침: 하단바 자료실 자리는 [파일]
+const tabs=['home','calendar','habits','files','team']; // NAV-파일·읽기합침: 하단바 자료실 자리는 [파일]. MENU125: 사진은 [파일] 안이라 칸이 아니다, 생활(첫 하위 습관)·조직·사업 칸을 함께 본다
 async function open(page,url=app+'?view=home',{operator=false}={}){
   const user={id:'home-qa',email:'home-qa@example.org'};
   await page.route(`${SB}/**`,route=>{
@@ -42,7 +42,7 @@ for(const width of [390,760,761,1024,1440])test(`home and navigation at ${width}
   await expect(page.locator('#appView>.app-nav')).toBeVisible({visible:!mobile});
   if(mobile){
     // MENU-폰막대(요청 #4123): 폰 하단바는 어느 폭이든 숨긴 메뉴 뺀 모든 메뉴(menu-model.mjs phoneSplit).
-    expect(await page.locator('.mobile-tabs > button:not(#mobileMenuTab)').evaluateAll(ns=>ns.map(n=>n.dataset.menuId||n.dataset.view||n.dataset.basketKindNav))).toEqual(['home','note','calendar','files','photos','read','team']);
+    expect(await page.locator('.mobile-tabs > button:not(#mobileMenuTab)').evaluateAll(ns=>ns.map(n=>n.dataset.menuId||n.dataset.view||n.dataset.basketKindNav))).toEqual(['home','note','calendar','life','files','team']); // MENU125: 메뉴 6칸(읽기는 노트 안, 사진은 파일 안)
     const box=await page.locator('.mobile-tabs').boundingBox();expect(box.y+box.height).toBe(844);expect(box.height).toBe(48); // S48-6 하단바 44px → S49-8 UI-하단바위여백: 아이콘 위 4px 더해 48px
     for(const view of tabs){
       const tab=page.locator(`.mobile-tabs :is([data-view="${view}"],[data-menu-id="${view}"])`),r=await tab.boundingBox();expect(r.width).toBeGreaterThanOrEqual(44);expect(r.height).toBeGreaterThanOrEqual(44);
@@ -177,9 +177,9 @@ test('horizontal swipes never change the tab; the bottom tabs do',async({page})=
     await page.waitForTimeout(300);
   };
   // UI-밀기탭이동삭제: 어느 탭에서 어느 쪽으로 밀어도 하단 탭은 그대로다.
-  // [파일]만 하위 탭 줄(파일·업무 자료·자료 요약)이 있어 왼쪽 밀기 = 옆 하위 탭 [업무 자료](결정 장부 P1·V89-SW1), 오른쪽 밀기 = 다시 [파일].
+  // 하위 탭 줄이 있는 칸([파일]·[생활]·[조직·사업])만 그 안에서 옆 하위 탭으로 간다. [파일]은 왼쪽 밀기 = 옆 하위 탭 [업무 자료](결정 장부 P1·V89-SW1), 오른쪽 밀기 = 다시 [파일].
   // 옮긴 화면이 열려 보일 때까지 기다린 뒤 다음 손짓을 한다 — 시간만 기다리면 열기가 늦을 때 앞 화면 칸(곧 숨을 칸)을 밀게 된다(#3925).
-  const afterLeft={library:'files'}, firstView={files:'library'}; // FILETAB: [파일] 탭은 첫 탭 [업무 자료](library)를 열고, 왼쪽 밀기 = 둘째 탭 [드라이브](files)
+  const afterLeft={library:'files',habits:'wardrobe',team:'meetings'}, firstView={files:'library'}; // FILETAB: [파일] 탭은 첫 탭 [업무 자료](library)를 열고, 왼쪽 밀기 = 둘째 탭 [드라이브](files)
   const settled=async view=>{
     await expect.poll(()=>page.evaluate(()=>KPTURouter.current)).toBe(view);
     await expect(page.locator('#'+view+'View')).toBeVisible();

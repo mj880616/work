@@ -120,7 +120,7 @@ test('아스날 PC 1280: 왼쪽 메뉴 [읽기] 아래 하위 줄에서 열고, 
   const f = await start(page, 1280);
   // NAV-파일·읽기합침: [아스날]은 왼쪽 메뉴 [읽기] 아래 하위 줄 맨 끝.
   // RLN1(2026-12-10 사용자 결정, 요청 4014): 왼쪽 [읽기] 아래 줄은 [읽을 거리·저장한 글·밑줄·메모] — 아스날은 '읽을 거리' 줄이 맡는 화면(제목 고르기).
-  await expect(page.locator('#appView>.app-nav [data-nav-sub="read"] .nav-sub-btn')).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']);
+  await expect(page.locator('#appView>.app-nav [data-nav-sub="note"] .nav-sub-btn')).toHaveText(['읽을 거리', '저장한 글', '밑줄', '메모']);
   expect(f.data).toEqual([]);
   await openArsenal(page, 1280);
   await expect(rows(page)).toHaveCount(ALL.length);
