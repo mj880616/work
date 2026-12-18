@@ -15,6 +15,8 @@
 
 > **③ 화면 PR(2026-12-18)**: 자료 [삭제](줄 ⋯·우클릭·폰 밀기·Delete·고른 여럿, 사업 보고 자료·사진)는 묻지 않고 휴지통으로 + [되돌리기](`library-trash.js` → 공용 `trash-actions.js`). 업무 자료 폴더 나무 맨 아래(나무가 없는 폰·다른 묶기는 목록 맨 아래, 두 칸은 칸마다 맨 아래) '휴지통 N' → 공용 휴지통 창, 우클릭 [휴지통 비우기](C15), 사업 관리 보관 창 [휴지통] 탭 종류 '업무 자료'. 6초 뒤 영구 삭제하던 길과 그 안내(`document-delete.js`·`library-delete-many.mjs`)는 지웠다.
 
+> **④ 30일 자동 비우기 PR(2026-12-18)**: SQL cron은 Drive를 못 다루므로(명령 안 외부 주소 호출 금지, `docs/ops-db-workflow.md`) 이미 있는 매일 예약 `.github/workflows/library-prev-prune.yml`에 `document-trash` 일을 더해 `drive-summary` `POST ?action=document_trash_purge`(크론 비밀값만)를 부른다. 지우는 길은 사람이 [영구 삭제]를 누를 때와 같은 `_shared/document-purge.ts`. 작업공간마다 그 주인·그 Drive 연결로만, 하룻밤 200개까지 작업공간을 돌아가며. Drive 연결이 끊긴 작업공간의 파일 달린 자료는 연결될 때까지 휴지통에 남는다. 답·실행 기록에는 개수만.
+
 ## 1. 지금(바꾸기 전 — 2026-12-16 조사)
 
 - 자료 줄 [삭제]: 화면은 6초 '삭제 대기 [되돌리기]'(`library-upload.js` `luQueueDelete`) 뒤 Edge `document-actions` `deleteDocument`가 **자료 행을 영구 삭제**하고, 일반 자료의 Drive 원본은 Drive 휴지통으로 보낸다. 6초가 지나면 제목·분류·폴더·연결·브리핑·AI 요약이 되살릴 수 없게 사라진다(파일만 Drive 휴지통에 남음).
