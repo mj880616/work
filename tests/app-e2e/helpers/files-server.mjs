@@ -42,7 +42,7 @@ export function fakePdf() {
   return Buffer.from(out, 'latin1');
 }
 
-export async function filesServer(page, { connected = { od: true, gd: true }, prefs = [], prefsFail = false, prefsMissing = false } = {}) {
+export async function filesServer(page, { connected = { od: true, gd: true }, prefs = [], prefsFail = false, prefsMissing = false, slowMs = 0, starFail = false } = {}) {
   // findFail: {status, message} — 찾기·묶음 읽기를 그 오류로 실패시킨다(서버 시간 초과 흉내 등).
   const server = { items: ITEMS(), calls: [], pendingSync: null, directItems: [], findFail: null, jobs: [], jobSeq: 0, jobsHold: false, jobFail: '',
     slots: {}, upChunk: 4, slotHold: false, puts: [], prefs: prefs.map(x => ({ ...x })), prefCalls: [], prefReads: 0 };
@@ -184,6 +184,9 @@ export async function filesServer(page, { connected = { od: true, gd: true }, pr
         const taken = (src, parent) => server.items.filter(i => i.source === src && (i.parent_id ?? null) === (parent ?? null) && !i.trashed).map(i => i.name);
         const numbered = (name, list) => { if (!list.some(n => n.toLowerCase() === name.toLowerCase())) return name; const m = /^(.*?)(\.[A-Za-z0-9]{1,10})?$/.exec(name); for (let i = 2; ; i++) { const n = `${m[1]} (${i})${m[2] || ''}`; if (!list.some(x => x.toLowerCase() === n.toLowerCase())) return n; } };
         if (a === 'star') {
+          server.starCalls = (server.starCalls || 0) + 1;
+          if (slowMs) await new Promise(r => setTimeout(r, slowMs)); // 요청 #3885: 쓰기가 느린 서버 흉내
+          if (starFail) return ok({ ok: false, error: 'denied' }, 403);
           for (const id of body.ids) { const it = server.items.find(i => i.source === body.source && i.item_id === id); if (it) it.starred = body.on; }
           return ok({ ok: true, source: body.source, ids: body.ids, starred: body.on });
         }
@@ -256,6 +259,7 @@ export async function filesServer(page, { connected = { od: true, gd: true }, pr
     }
     if (p === '/rest/v1/rpc/app_folder_prefs_apply' && method === 'POST') {
       server.prefCalls.push({ source: body.p_source, items: body.p_items, ws: body.p_workspace_id });
+      if (slowMs) await new Promise(r => setTimeout(r, slowMs)); // 요청 #3885: 쓰기가 느린 서버 흉내
       if (prefsFail || prefsMissing) return ok({ code: prefsMissing ? 'PGRST202' : '42501', message: prefsMissing ? 'function not found' : 'FOLDER_PREFS_FORBIDDEN' }, prefsMissing ? 404 : 403);
       for (const it of body.p_items) {
         let row = server.prefs.find(x => x.source === body.p_source && x.folder_key === it.k);

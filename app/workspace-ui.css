@@ -26,8 +26,9 @@ html,body{min-height:100%;scroll-padding-bottom:24px}
   /* FOLD-칸창저장(요청 4256): 펼친 폴드(600~760px, 폰 틀) 두 칸 보기에서 오른쪽 칸에 앉은 창(사업 보고·할 일·담당조직 상세 — 칸에 붙이는 곳이 모두 role=region으로 바꿈)은
      팝업이 아니다. 이 팝업 규칙(창·카드를 각각 스크롤 틀로, 카드 높이 100dvh)을 받으면 칸 안에 스크롤 틀이 셋 겹쳐, 카드가 칸보다 길어지고 끝까지 내리면
      바깥 창이 카드째 올라가 칸 맨 위에 붙은 [취소][저장] 줄이 칸 밖으로 사라졌다. 칸에 앉은 창은 여기서 빼고, 스크롤은 칸(follow-pane.js) 하나가 맡는다. */
+  /* POPUP125(요청 #4684): 하단바 위에서 끝나도록 아래를 들어 올린 창(.modal의 bottom = 하단바 + 안전 여백)은 그 높이를 --kptu-modal-lift에 적는다. 아래 카드 높이 한도가 그만큼 빼서, 카드가 창보다 커 위가 화면 밖(상태 줄 밑)으로 밀리지 않는다. 들어 올리는 창마다 따로 높이를 덮어쓰지 않는다(창 높이 규칙은 이 한 곳). */
   .modal:not([id^="pm2"]):where(:not(#areaWindow,[role="region"])){padding:max(8px,env(safe-area-inset-top)) 0 calc(8px + env(safe-area-inset-bottom))!important;align-items:end!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch}
-  .modal:not([id^="pm2"]):where(:not(#areaWindow,[role="region"]))>.modal-card{width:100%!important;max-height:calc(100dvh - 16px - env(safe-area-inset-bottom))!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch;scroll-padding-bottom:24px!important;padding-bottom:24px!important}
+  .modal:not([id^="pm2"]):where(:not(#areaWindow,[role="region"]))>.modal-card{width:100%!important;max-height:calc(100dvh - 16px - env(safe-area-inset-bottom) - var(--kptu-modal-lift,0px))!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch;scroll-padding-bottom:24px!important;padding-bottom:24px!important}
   [id^="pm2"][id$="Modal"].modal{padding-bottom:calc(10px + env(safe-area-inset-bottom))!important;scroll-padding-bottom:calc(10px + env(safe-area-inset-bottom))!important}
   [id^="pm2"][id$="Modal"].modal .modal-card{padding-bottom:28px!important}
   #pm2DetailModal .pm2-detail-card{min-height:calc(100dvh - 12px - env(safe-area-inset-bottom))!important}
