@@ -52,11 +52,11 @@ export function mountTgContacts(host, {rt = window.KPTURuntime} = {}) {
         rt.api(`/rest/v1/app_suborganization_assignees?user_id=eq.${encodeURIComponent(rt.context?.read?.()?.user?.id || '')}&select=organization_id&limit=1000`, {singleFlight: false}).catch(() => []),
       ]);
       if (mine !== turn || editing) return; // 고치는 중이면 칸을 빼앗지 않는다
-      const list = Array.isArray(rows) ? rows : [];
+      const list = (Array.isArray(rows) ? rows : []).map((c, n) => ({...c, n})); // n: 받은 차례(되돌리면 그 자리로)
       people = list.filter(c => !c.deleted_at); trash = list.filter(c => c.deleted_at);
-      const allOrgs = Array.isArray(teams) ? teams : [], mine = pickMyOrganizations(allOrgs, Array.isArray(assignees) ? assignees : []);
+      const allOrgs = Array.isArray(teams) ? teams : [], choices = pickMyOrganizations(allOrgs, Array.isArray(assignees) ? assignees : []);
       orgs = new Map(allOrgs.map(o => [o.id, o.name])); failed = false; // 이름은 모두, 고르기는 내 담당조직만(앱 공용 규칙)
-      picks = (window.KPTUOrganizationOrder?.forPicker?.(mine) ?? mine).map(o => o.id);
+      picks = (window.KPTUOrganizationOrder?.forPicker?.(choices) ?? choices).map(o => o.id);
     } catch { if (mine !== turn || people) return; failed = true; }
     render();
   }
@@ -64,7 +64,7 @@ export function mountTgContacts(host, {rt = window.KPTURuntime} = {}) {
   async function patch(c, body) {
     const out = await rt.api(`${TABLE}?id=eq.${c.id}&updated_at=eq.${encodeURIComponent(c.updated_at)}&select=id,name,aliases,roles,tg_name,trusted_at,updated_at,deleted_at`,
       {method: 'PATCH', body, prefer: 'return=representation', singleFlight: false});
-    return Array.isArray(out) && out[0]?.id === c.id ? out[0] : null;
+    return Array.isArray(out) && out[0]?.id === c.id ? {...out[0], n: c.n} : null;
   }
   function edit(id) {
     const c = find(id); if (!c || busy) return;
@@ -98,7 +98,7 @@ export function mountTgContacts(host, {rt = window.KPTURuntime} = {}) {
   async function move(c, out) {
     const from = [people, trash];
     const next = {...c, deleted_at: out ? new Date().toISOString() : null};
-    people = out ? people.filter(x => x.id !== c.id) : [...people, next]; trash = out ? [next, ...trash] : trash.filter(x => x.id !== c.id); render();
+    people = out ? people.filter(x => x.id !== c.id) : [...people, next].sort((a, b) => a.n - b.n); trash = out ? [next, ...trash] : trash.filter(x => x.id !== c.id); render();
     const saved = await patch(c, {deleted_at: next.deleted_at}).catch(() => null);
     if (!saved) { [people, trash] = from; render(); notify(out ? '삭제하지 못했어요' : '복구하지 못했어요', {error: true}); void load(); return false; }
     const swap = list => list.map(x => (x.id === c.id ? saved : x));

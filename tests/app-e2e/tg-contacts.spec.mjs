@@ -90,7 +90,7 @@ test('PC 1280 우클릭과 폰 ⋯는 같은 차례 메뉴, 삭제는 휴지통�
   await items.nth(1).click();
   await expect(row(page, ONE)).toHaveCount(0);
   await page.locator('#kptuNotice button', {hasText: '되돌리기'}).click();
-  await expect(row(page, ONE)).toBeVisible();
+  await expect(page.locator('[data-tgk] .sl-label')).toHaveText(['가상 위원장', '가상 새 사람']); // 원래 자리로
   await page.setViewportSize({width: 412, height: 900});
   await row(page, ONE).locator('[data-tgk-more]').click();
   await expect(items).toHaveText(['수정', '삭제']);
