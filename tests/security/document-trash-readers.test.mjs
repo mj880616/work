@@ -37,7 +37,16 @@ function latestFunctions() {
 
 test('app_documents를 읽는 SECURITY DEFINER 함수는 migration 사전 확인의 알려진 목록뿐이다', () => {
   const known = new Set([...MIGRATION.matchAll(/p\.proname in \(([^)]*)\)/g)].flatMap((m) => [...m[1].matchAll(/'([a-z_0-9]+)'/g)].map((x) => x[1])));
-  const definers = [...latestFunctions()].filter(([, f]) => /security\s+definer/i.test(f.header) && /app_documents(?![a-z0-9_])/.test(f.body)).map(([n]) => n.split('.')[1]);
+  // ②(20261218100000_document_trash_db): 휴지통 함수 셋은 주인에게 휴지통 자료만 다룬다(살아 있는 자료를 내보내지 않음), 가로채기는 지우는 그 행만.
+  const latest = latestFunctions();
+  for (const name of ['app_trash_list', 'app_trash_restore', 'app_trash_purge']) {
+    const body = latest.get(`public.${name}`).body, part = body.slice(body.indexOf("p_kind = 'document'"));
+    assert.ok(part.length > 1 && part.includes('private.app_is_workspace_owner('), name);
+    for (const m of part.matchAll(/(?:from|update) public\.app_documents d[\s\S]*?(?:;|order by|\), '\[\]'|\) then)/g)) assert.match(m[0], /d\.deleted_at is not null/, `${name}: 휴지통 행만`);
+    known.add(name);
+  }
+  known.add('app_trash_document_before_delete');
+  const definers = [...latest].filter(([, f]) => /security\s+definer/i.test(f.header) && /app_documents(?![a-z0-9_])/.test(f.body)).map(([n]) => n.split('.')[1]);
   assert.ok(definers.length >= 6, '목록을 못 찾음');
   for (const name of definers) assert.ok(known.has(name), `${name}: 사전 확인 알려진 목록에 없음 — 휴지통 자료를 거르는지 정하고 목록에 더하세요`);
 });
@@ -48,6 +57,7 @@ test('서버 키로 자료를 읽는 Edge는 휴지통 자료를 직접 거른�
   assert.equal((lib.match(/\.eq\('id',documentId\)\.is\('deleted_at',null\)\.maybeSingle\(\)/g) || []).length, 2);
   assert.match(read('supabase/functions/document-ai-index/index.ts'), /\.in\('id',ids\)\.is\('deleted_at',null\)/);
   assert.match(read('supabase/functions/workspace-drive/index.ts'), /\.eq\('id',documentId\)\.is\('deleted_at',null\)\.maybeSingle\(\)/);
+  assert.match(read('supabase/functions/drive-summary/core.mjs'), /dbRows\('app_documents', \{[^}]*deleted_at: 'is\.null' \}\)/);
   assert.match(read('supabase/functions/_shared/hwp-edit.ts'), /&deleted_at=is\.null&select=id,workspace_id,file_id,file_name&limit=1/);
 });
 
@@ -67,6 +77,18 @@ test('Drive 원본을 지워도 되는지 묻는 곳은 휴지통 자료까지 �
     assert.ok(lines.length > 0, path);
     for (const l of lines) assert.doesNotMatch(l, /deleted_at/, `${path}: 참조 확인은 휴지통 자료도 센다`);
   }
+});
+
+// TRASH-자료실자료 ②: 자료 행을 지우는 서버 길은 공용 document-purge.ts 하나이고, 휴지통 행만 지운다. 앱 화면은 자료 행을 직접 지우지 않는다.
+test('자료 행을 지우는 Edge 길은 _shared/document-purge.ts 하나뿐이고 휴지통 조건이 붙는다', () => {
+  const dir = new URL('supabase/functions/', root), hits = [];
+  for (const f of readdirSync(dir, { recursive: true })) {
+    if (!/\.(ts|mjs)$/.test(f)) continue;
+    for (const line of readFileSync(new URL(f, dir), 'utf8').split('\n')) {
+      if (/app_documents[`'"?]/.test(line) && (/method: 'DELETE'/.test(line) || /from\(['"]app_documents['"]\)[^;]*\.delete\(/.test(line))) { hits.push(f); assert.match(line, /deleted_at=not\.is\.null/, f); }
+    }
+  }
+  assert.deepEqual(hits, ['_shared/document-purge.ts']);
 });
 
 test('migration: 칸·숨김 정책·찾기 거르기·공용 참조 확인(주인만·authenticated만)', () => {
