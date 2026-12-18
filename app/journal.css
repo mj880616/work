@@ -859,8 +859,9 @@
   #appView #homeView .journal-schedule-body[data-cell-col]{ display:flex; flex-direction:column; gap:2px; }
   #appView #homeView .journal-top-cols > .journal-tasks > .journal-task-col{ border-top:0; padding-top:0; }
   #appView #homeView .journal-day-right > .journal-materials:empty{ display:none; }
-  /* 두 칸 폭 한 줄: 다시 볼 밑줄 → 잊지 말기(홈 내용 맨 아래, NAV-잊지말기홈맨아래). 자리를 정하지 않으면 빈 첫 줄로 올라가 맨 위에 빈 띠가 생겼다(FHM1). */
+  /* 두 칸 폭 한 줄: 다시 볼 밑줄 → 지난주 돌아보기(MY-주간월간정리, 일·월요일만, 없는 날은 숨김) → 잊지 말기(홈 내용 맨 아래, NAV-잊지말기홈맨아래). 자리를 정하지 않으면 빈 첫 줄로 올라가 맨 위에 빈 띠가 생겼다(FHM1). */
   #appView #homeView .journal-resurface,
+  #appView #homeView .journal-review-slot,
   #appView #homeView .journal-forget-end-slot{ grid-column:1 / -1; }
 }
 /* WEEKLY-주간정리다듬기 ④: ⋯ [배운 것 보기]로 여는 맨 아래 '배운 것'(주간보고 기억·규칙·환류) — 머리 줄 = 제목 + 작은 [닫기]. */
@@ -890,6 +891,13 @@
 #appView #homeView .journal-forget-dot{ flex:0 0 auto; width:6px; height:6px; border-radius:50%; background:var(--kptu-warning); }
 #appView #homeView .journal-forget-name{ flex:1 1 auto; min-width:0; font-variant-numeric:tabular-nums; }
 #appView #homeView .journal-forget-go{ flex:0 0 auto; font-size:var(--ds-text-row); }
+/* MY-주간월간정리 1단계: [하루] 카드 맨 아래(잊지 말기 입구 바로 위) '지난주 돌아보기 · 12월 1주 ›' 가는 한 줄(일·월요일만) + 오른쪽 작은 ×(칸 끄기). 잊지 말기 줄과 같은 흐린 작은 글자, 굵은 카드 없음. */
+#appView #homeView .journal-review-slot[hidden]{ display:none; }
+#appView #homeView .journal-review-line{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); border-top:var(--ds-line-width) solid var(--ds-line); }
+#appView #homeView .journal-review-go{ display:flex; flex:1 1 auto; min-width:0; align-items:center; gap:6px; padding:0 2px; border:0; background:transparent; color:var(--kptu-muted); font:inherit; font-size:var(--ds-text-meta); text-align:left; cursor:pointer; min-height:var(--kptu-touch-target); }
+#appView #homeView .journal-review-go:hover{ color:var(--kptu-ink); }
+#appView #homeView .journal-review-name{ color:var(--kptu-ink); }
+#appView #homeView .journal-review-week{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 /* HOME-잊지말기줄하단(2026-11-30 사용자 결정, docs/design/approved/home-forget-line.md '하단 탭 위 얇은 줄'): 폰 틀(760px 이하 — 하단 탭이 있는 폭,
    접은 폴드·펼친 폴드 기본 폭 포함)에서는 같은 줄(같은 요소, 그리는 곳은 칸 주인 journal.js 하나)의 자리만 하단 탭 바로 위 화면 기준 고정 얇은 줄로 옮긴다
    (일정 전환 줄 .schedule-switch와 같은 방식 — 다른 곳에 따로 그리지 않는다). 할 일 칸 안에는 남지 않는다. 0이면 요소가 없어 줄도 자리도 없다.
