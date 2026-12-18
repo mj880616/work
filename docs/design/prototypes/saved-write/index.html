@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>저장한 글에 새 글 직접 쓰기 — 눌러 보는 가상 사이트 (요청 #4607)</title>
+<meta name="claude:search" content="저장한 글 화면에서 주소 없이 새 글을 노트 편집기로 직접 써서 목록에 추가하는 흐름과 메모 붙이기·본문 고치기를 눌러 보는 가짜 자료 사이트">
+<style>
+/* 앱 공용 토큰 값 복사(app/theme-tokens.css 기본 '먹' 테마·--ds-*). 가짜 자료만. 앱 파일·바깥 주소를 부르지 않는다. */
+:root{--kptu-bg:#f3f1ea;--kptu-surface:#fffefa;--kptu-ink:#2a2a23;--kptu-muted:#6e6c60;--kptu-faint:#8f8c7f;--kptu-border:#e2ddd0;--kptu-border-strong:#cfc8b6;--kptu-primary:#22262b;--kptu-primary-soft:#e7e5df;--kptu-on-primary:#f3f1ea;--kptu-danger:#b42318;
+ --ds-text-head:15px;--ds-text-title:18px;--ds-text-row:13px;--ds-text-meta:12px;--ds-text-read:15px;--ds-compact-height:32px;--ds-bar-touch:36px;--ds-radius-box:12px;--ds-radius-control:8px;--ds-line-width:.5px;--ds-weight-medium:500;--ds-weight-strong:600;--good:#2f6b3d}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;height:100dvh;background:#dcd9cf;font-family:system-ui,"Noto Sans KR",sans-serif;font-size:var(--ds-text-row);color:var(--kptu-ink)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outline:2px solid var(--kptu-primary);outline-offset:1px}
+.var{flex:none;width:412px;max-width:100%;margin:0 auto;padding:6px 8px;font-size:11.5px;color:var(--kptu-muted);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+body.pc .var{width:1000px}.var b{color:var(--kptu-ink)}
+.seg{display:inline-flex;border:var(--ds-line-width) solid var(--kptu-border-strong);border-radius:6px;overflow:hidden;background:var(--kptu-surface)}
+.seg button{font-size:11.5px;padding:2px 7px;color:var(--kptu-muted)}.seg button.on{background:var(--kptu-primary);color:var(--kptu-on-primary)}
+.app{position:relative;width:412px;max-width:100%;flex:1;min-height:0;max-height:780px;margin:0 auto 8px;background:var(--kptu-bg);display:flex;flex-direction:column;overflow:hidden;border-radius:14px;box-shadow:0 1px 6px #0003}
+body.pc .app{width:1000px;flex-direction:row}
+@media(max-width:430px){.app{border-radius:0;max-height:none;margin-bottom:0}}
+.pane{display:flex;flex-direction:column;min-height:0;flex:1}
+body.pc .list{flex:none;width:380px;border-right:var(--ds-line-width) solid var(--kptu-border)}
+body.pc .side{flex:1}
+body:not(.pc) .side{position:absolute;inset:0;background:var(--kptu-bg);z-index:3;display:none}
+body:not(.pc) .side.open{display:flex}
+.top{flex:none;display:flex;align-items:center;gap:6px;height:44px;padding:0 6px 0 12px;background:var(--kptu-surface);border-bottom:var(--ds-line-width) solid var(--kptu-border)}
+.top .t{font-size:var(--ds-text-head);font-weight:var(--ds-weight-medium)}.top .r{margin-left:auto;display:flex;gap:2px;align-items:center;position:relative}
+.ib{min-width:var(--ds-bar-touch);height:var(--ds-bar-touch);border-radius:var(--ds-radius-control);color:var(--kptu-muted);font-size:16px;display:inline-flex;align-items:center;justify-content:center;padding:0 6px}
+.ib:hover{background:var(--kptu-primary-soft)}
+.chips{display:flex;gap:4px;padding:6px 10px;flex:none}.chips span{height:26px;padding:0 9px;border-radius:13px;display:inline-flex;align-items:center;color:var(--kptu-muted)}.chips .on{background:var(--kptu-primary-soft);color:var(--kptu-ink)}
+.rows{flex:1;overflow:auto;padding:0 6px 10px}
+.row{display:flex;align-items:center;gap:8px;width:100%;text-align:left;min-height:48px;padding:6px 8px;border-radius:var(--ds-radius-control);border-bottom:var(--ds-line-width) solid var(--kptu-border)}
+.row:hover,.row.sel{background:var(--kptu-primary-soft)}
+.row .dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--kptu-primary)}.row .dot.read{background:transparent}
+.row .tt{flex:1}.row b{display:block;font-weight:var(--ds-weight-medium);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row small{color:var(--kptu-muted);font-size:var(--ds-text-meta)}.row .own{margin-left:4px;color:var(--good)}
+.row .day{flex:none;color:var(--kptu-faint);font-size:var(--ds-text-meta)}
+.pop{position:absolute;right:0;top:40px;z-index:5;background:var(--kptu-surface);border-radius:var(--ds-radius-control);box-shadow:0 2px 10px #0003;padding:4px 0;min-width:150px}
+.pop button{display:block;width:100%;text-align:left;height:var(--ds-compact-height);padding:0 12px;white-space:nowrap}.pop button:hover{background:var(--kptu-primary-soft)}
+.topadd{display:flex;gap:6px;padding:0 10px 6px}.topadd button{height:var(--ds-compact-height);padding:0 10px;color:var(--kptu-muted);border-radius:var(--ds-radius-control)}.topadd button:hover{background:var(--kptu-primary-soft)}
+.edbar{flex:none;display:flex;gap:2px;padding:4px 8px;background:var(--kptu-surface);border-bottom:var(--ds-line-width) solid var(--kptu-border);overflow-x:auto}
+.edbar span{min-width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;color:var(--kptu-muted);border-radius:6px}
+.edtitle{border:0;background:none;font-size:var(--ds-text-title);font-weight:var(--ds-weight-medium);padding:12px 14px 4px;width:100%}
+.edbody{flex:1;padding:6px 14px;font-size:var(--ds-text-read);line-height:1.7;overflow:auto;outline:0}
+.edbody:empty:before{content:"여기에 쓰거나 붙여 넣기";color:var(--kptu-faint)}
+.read{flex:1;overflow:auto;padding:12px 14px}.read h2{font-size:var(--ds-text-title);margin:0 0 4px}.read .meta{color:var(--kptu-muted);margin-bottom:10px}
+.read p{font-size:var(--ds-text-read);line-height:1.7;margin:0 0 10px}.read .gap{background:#f5ecd2;border-radius:4px;padding:0 3px}
+.memo{margin-top:14px;border-top:var(--ds-line-width) solid var(--kptu-border);padding-top:8px}.memo .m{padding:6px 0;border-bottom:var(--ds-line-width) solid var(--kptu-border)}
+.memo textarea{width:100%;font:inherit;font-size:16px;border:var(--ds-line-width) solid var(--kptu-border-strong);border-radius:var(--ds-radius-control);background:var(--kptu-surface);padding:6px 8px;resize:vertical}
+.txt{color:var(--kptu-muted);padding:0 8px;height:var(--ds-compact-height)}.txt.pri{color:var(--kptu-ink);font-weight:var(--ds-weight-strong)}
+.toast{position:absolute;left:10px;right:10px;bottom:62px;z-index:9;background:var(--kptu-primary);color:var(--kptu-on-primary);border-radius:var(--ds-radius-control);padding:9px 12px;display:flex;gap:10px}
+.toast u{margin-left:auto;cursor:pointer}
+.bar{flex:none;height:52px;background:var(--kptu-surface);border-top:var(--ds-line-width) solid var(--kptu-border);display:flex;justify-content:space-around;align-items:center;color:var(--kptu-muted);font-size:11px}
+body.pc .bar{display:none}.empty{padding:30px 14px;color:var(--kptu-faint);text-align:center}
+</style></head><body class="">
+<div class="var"><b>가상 사이트</b> 가짜 자료만 · 화면
+ <span class="seg" id="sz"><button data-v="phone" class="on">폰 412</button><button data-v="pc">PC 1000</button></span>
+ 입구(A)<span class="seg" id="va"><button data-v="menu" class="on">① [＋] 안 두 줄</button><button data-v="head">② 머리 [✎ 쓰기]</button></span>
+ 줄 표시(C)<span class="seg" id="vc"><button data-v="tag" class="on">① 글자 '직접 씀'</button><button data-v="ico">② 아이콘</button></span>
+ <button class="txt" id="rs" style="margin-left:auto;text-decoration:underline">처음으로</button></div>
+<div class="app" id="app">
+ <div class="pane list"><div class="top"><span class="t">저장한 글</span><span class="r" id="topr"></span></div>
+  <div class="chips"><span class="on">전체</span><span>안 읽음 2</span><span>밑줄 1</span><span>메모 1</span></div>
+  <div class="rows" id="rows"></div>
+  <div class="bar"><span>홈</span><span>노트</span><span>일정</span><span><b style="color:var(--kptu-ink)">저장한 글</b></span><span>더보기</span></div></div>
+ <div class="pane side" id="side"></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const seed=()=>[{id:1,t:'가상구 지역 소식 모음(가짜 글)',site:'sample.example',day:'12/16',unread:true,body:['첫째 문단: 가짜 기사 본문입니다. 가상구에서 열린 가짜 행사 소식을 정리했습니다.','둘째 문단: [본문이 빠진 부분] 이 문단은 가져올 때 빠졌어요.','셋째 문단: 마지막 가짜 문단입니다.'],memos:['가짜 메모: 다음 회의 때 다시 보기']},
+ {id:2,t:'가짜 정책 해설 — 읽을 거리',site:'news.example',day:'12/14',unread:true,body:['가짜 해설 본문 한 문단.'],memos:[]},
+ {id:3,t:'예시 사이트 연재 3회',site:'blog.example',day:'12/10',unread:false,body:['가짜 연재 본문.'],memos:[]}];
+let S;const st={size:'phone',a:'menu',c:'tag',menu:false,open:null,edit:false,toast:null,fixing:false};
+function reset(){S=seed();Object.assign(st,{menu:false,open:null,edit:false,toast:null,fixing:false});draw()}
+function draw(){
+ document.body.classList.toggle('pc',st.size==='pc');
+ for(const [id,k] of [['sz','size'],['va','a'],['vc','c']])document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('on',b.dataset.v===st[k]));
+ const r=$('#topr');
+ r.innerHTML=(st.a==='head'?'<button class="ib" id="w" aria-label="새 글 쓰기">✎</button>':'')+'<button class="ib" id="plus" aria-label="추가">＋</button><button class="ib" aria-label="더보기">⋯</button>'+(st.menu?'<div class="pop"><button id="m1">주소로 넣기</button><button id="m2">직접 쓰기</button></div>':'');
+ $('#plus').onclick=()=>{if(st.a==='head'){note('주소로 넣기 칸이 열려요(지금 앱 그대로).')}else{st.menu=!st.menu;draw()}};
+ const w=$('#w');if(w)w.onclick=()=>startWrite();
+ const m1=$('#m1');if(m1){m1.onclick=()=>{st.menu=false;note('주소로 넣기 칸이 열려요(지금 앱 그대로).')};$('#m2').onclick=()=>startWrite()}
+ $('#rows').innerHTML=S.length?S.map(x=>`<button class="row${st.open===x.id?' sel':''}" data-id="${x.id}"><i class="dot${x.unread?'':' read'}"></i><span class="tt"><b>${x.t}</b><small>${x.own?(st.c==='ico'?'✎ 노트':'<span class="own" style="margin:0">직접 씀</span>'):x.site}</small></span><span class="day">${x.day}</span></button>`).join(''):'<div class="empty">저장한 글이 없어요</div>';
+ document.querySelectorAll('.row').forEach(b=>b.onclick=()=>{st.open=+b.dataset.id;st.edit=false;st.fixing=false;draw()});
+ side();
+ document.querySelectorAll('.toast').forEach(e=>e.remove());
+ if(st.toast){const d=document.createElement('div');d.className='toast';d.innerHTML=st.toast.t+(st.toast.undo?'<u id="un">되돌리기</u>':'');$('#app').appendChild(d);const u=$('#un');if(u)u.onclick=()=>{S=S.filter(x=>x.id!==st.toast.undo);st.open=null;st.toast=null;draw()}}
+}
+function note(t){st.menu=false;st.toast={t};draw();setTimeout(()=>{if(st.toast&&st.toast.t===t){st.toast=null;draw()}},2600)}
+function startWrite(){st.menu=false;st.edit=true;st.open=null;st.fixing=false;draw()}
+function side(){
+ const el=$('#side');el.classList.toggle('open',!!(st.edit||st.open));
+ if(st.edit){
+  el.innerHTML=`<div class="top"><button class="ib" id="bk" aria-label="뒤로">‹</button><span class="t">새 글</span><span class="r"><button class="txt pri" id="sv">저장</button></span></div>
+  <div class="edbar"><span>B</span><span>I</span><span>H</span><span>•</span><span>1.</span><span>❝</span><span>🖼</span><span>⋯</span></div>
+  <input class="edtitle" id="ti" placeholder="제목" aria-label="제목"><div class="edbody" id="eb" contenteditable="true" role="textbox" aria-multiline="true"></div>`;
+  $('#bk').onclick=()=>{st.edit=false;draw()};
+  $('#sv').onclick=()=>{const t=$('#ti').value.trim()||'제목 없음';const b=$('#eb').innerText.trim();if(!b&&t==='제목 없음'){note('쓴 글이 없어요');return}
+   const id=Date.now();S.unshift({id,t,site:'',own:true,day:'12/17',unread:false,body:(b||'').split(/\n+/),memos:[]});st.edit=false;st.open=id;st.toast={t:'저장한 글에 넣었어요',undo:id};draw();setTimeout(()=>{if(st.toast&&st.toast.undo===id){st.toast=null;draw()}},4000)};
+  return}
+ const x=S.find(v=>v.id===st.open);
+ if(!x){el.innerHTML=st.size==='pc'?'<div class="empty">글을 누르면 여기에 열려요</div>':'';return}
+ el.innerHTML=`<div class="top"><button class="ib" id="bk" aria-label="뒤로">‹</button><span class="t">${x.own?'직접 쓴 글':'글 보기'}</span><span class="r"><button class="txt" id="fx">${st.fixing?'고치기 끝':'본문 고치기'}</button><button class="ib" aria-label="더보기">⋯</button></span></div>
+ <div class="read"><h2>${x.t}</h2><div class="meta">${x.own?'직접 씀 · 노트 편집기':x.site} · ${x.day}</div>
+ ${x.body.map((p,i)=>st.fixing?`<p contenteditable="true" data-i="${i}" style="border-bottom:1px dashed var(--kptu-border-strong)">${p}</p>`:`<p>${p.replace(/\[본문이 빠진 부분\]/,'<span class="gap">[본문이 빠진 부분]</span>')}</p>`).join('')}
+ <div class="memo"><b>메모 ${x.memos.length||''}</b>${x.memos.map(m=>`<div class="m">${m}</div>`).join('')}<div style="margin-top:6px"><textarea id="mt" rows="2" placeholder="메모 남기기"></textarea><button class="txt pri" id="ms">메모 남기기</button></div></div></div>`;
+ $('#bk').onclick=()=>{st.open=null;draw()};
+ $('#fx').onclick=()=>{if(st.fixing){document.querySelectorAll('.read p[data-i]').forEach(p=>{x.body[+p.dataset.i]=p.innerText});st.fixing=false;st.toast={t:'본문을 고쳤어요'};draw();setTimeout(()=>{st.toast=null;draw()},2000)}else{st.fixing=true;draw()}};
+ $('#ms').onclick=()=>{const v=$('#mt').value.trim();if(!v)return;x.memos.push(v);draw()};
+}
+$('#sz').onclick=e=>{if(e.target.dataset.v){st.size=e.target.dataset.v;draw()}};
+$('#va').onclick=e=>{if(e.target.dataset.v){st.a=e.target.dataset.v;st.menu=false;draw()}};
+$('#vc').onclick=e=>{if(e.target.dataset.v){st.c=e.target.dataset.v;draw()}};
+$('#rs').onclick=reset;reset();
+</script></body></html>

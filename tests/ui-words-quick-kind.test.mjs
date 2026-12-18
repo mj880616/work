@@ -72,10 +72,10 @@ test("사진 메뉴에 [업데이트로 보내기]가 없다 — 보내기 줄�
   assert.ok(!Object.values(PHOTO_ACT_TEXT).some(v => String(v).includes('업데이트')));
 });
 
-test("폰 앱 위젯에 [업데이트] 칸이 없다 — 칸은 할 일·노트·사진", () => {
+test("폰 앱 위젯에 [업데이트] 칸이 없다 — 칸은 할 일·노트·사진·말(REC-말로남기기)", () => {
   const src = readFileSync('android-app/app/src/main/java/kr/or/kptu/work/WidgetActions.kt', 'utf8');
   const labels = [...src.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/^\s*[A-Z]+\("[a-z]+",\s*"([^"]+)"\)/gm)].map(m => m[1]);
-  assert.deepEqual(labels, ['할 일', '노트', '사진']);
+  assert.deepEqual(labels, ['할 일', '노트', '사진', '말']);
 });
 
 test("잊지 말기 목록: 업데이트 줄은 출처 꼬리표가 없고(빈 글자), 다른 꼬리표는 그대로", () => {

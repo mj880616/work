@@ -38,7 +38,14 @@ export function navMonth(month, to, now = new Date()) {
 
 // 달력. byDay = notesByDay(보일 노트), rowsHtml(list) = 그날 노트 줄 글(부르는 쪽 부품), noneHtml = 그날 노트가 없을 때 글(공용 빈 줄).
 // tools: 달 제목 줄 오른쪽에 붙일 글(부르는 쪽 — [폴더 ▾]·'기준: … ▾'), after: 달력 아래 글(부르는 쪽 — '날짜 없음 n').
-export function noteCalendarHtml({month, selectedDay, todayKey, byDay, rowsHtml, noneHtml = '', tools = '', after = ''}) {
+// NTP-달력2(요청 3640번 ⑤, 설계 4절): titles = true(PC·펼친 폴드)면 칸 안에 노트 제목 3줄까지(넘치면 '+n') — 수 대신. titleOf(note) = 칸 안 글,
+// canDrag(note) = 끌어 날짜를 바꿀 수 있는 노트(기록 노트·잠긴 폴더 노트는 아님 — 손잡이 없음, 누르면 하루 고르기 그대로).
+export const CELL_TITLES = 3;
+export const cellChips = (list, titleOf, canDrag = () => true, max = CELL_TITLES) => {
+  const shown = list.slice(0, max), more = list.length - shown.length;
+  return {shown: shown.map(n => ({id: n.id, title: String(titleOf(n) ?? ''), drag: !!canDrag(n)})), more: more > 0 ? more : 0};
+};
+export function noteCalendarHtml({month, selectedDay, todayKey, byDay, rowsHtml, noneHtml = '', tools = '', after = '', titles = false, titleOf = n => n?.title, canDrag = () => true}) {
   const selected = pickDay(byDay, month, selectedDay, todayKey);
   const head = `<div class="rv-cal-head"><button type="button" class="icon-btn" data-nt-cal-nav="prev" aria-label="이전 달">‹</button><strong class="rv-cal-title" aria-live="polite">${esc(monthTitle(month))}</strong><button type="button" class="icon-btn" data-nt-cal-nav="next" aria-label="다음 달">›</button><button type="button" class="secondary" data-nt-cal-nav="today">오늘</button>${tools ? `<span class="nt-cal-tools">${tools}</span>` : ''}</div>`;
   const weekdays = `<thead><tr>${WEEKDAYS.map((w, i) => `<th scope="col"${i === 0 ? ' class="rv-sun"' : i === 6 ? ' class="rv-sat"' : ''}>${w}</th>`).join('')}</tr></thead>`;
@@ -47,10 +54,17 @@ export function noteCalendarHtml({month, selectedDay, todayKey, byDay, rowsHtml,
     const cls = ['rv-cell', c.inMonth ? '' : 'rv-out', c.key === todayKey ? (c.inMonth ? 'rv-now ds-today' : 'rv-now') : '', c.inMonth && c.key === selected ? 'rv-sel ds-day-sel' : ''].filter(Boolean).join(' ');
     const label = `${dayHeading(c.key)}${count ? ` 노트 ${count}개` : ''}`;
     const num = c.inMonth ? `<button type="button" class="rv-num icon-btn ds-day-num${c.key === todayKey ? ' ds-today-num' : ''}" data-nt-cal-day="${c.key}" aria-pressed="${c.key === selected}" aria-label="${esc(label)}">${c.day}</button>` : `<span class="rv-num rv-num-out" aria-hidden="true">${c.day}</span>`;
-    const mark = count ? `<span class="nt-cal-count" aria-hidden="true">${count}</span>` : '';
+    let mark = count ? `<span class="nt-cal-count" aria-hidden="true">${count}</span>` : '';
+    if (titles && count) {
+      const chips = cellChips(byDay.get(c.key), titleOf, canDrag);
+      mark = `<span class="nt-cal-chips">${chips.shown.map(x => `<span class="nt-cal-chip${x.drag ? ' is-drag' : ''}" data-nt-cal-note="${esc(x.id)}"${x.drag ? ' data-nt-cal-drag' : ''} title="${esc(x.title)}">${esc(x.title) || '제목 없음'}</span>`).join('')}${chips.more ? `<span class="nt-cal-more" aria-hidden="true">+${chips.more}</span>` : ''}</span>`;
+    }
     return `<td class="${cls}"${c.inMonth ? ` data-nt-cal-cell="${c.key}"` : ''}>${num}${mark}</td>`;
   }).join('')}</tr>`).join('');
   const list = selected ? byDay.get(selected) || [] : [];
   const day = selected ? `<section class="rv-day-list nt-cal-day" data-nt-cal-list="${selected}" aria-label="${esc(dayHeading(selected))}"><h3 class="rv-day-title">${esc(dayHeading(selected))}${list.length ? ` <span class="nt-cal-num">${list.length}</span>` : ''}</h3>${list.length ? rowsHtml(list) : noneHtml}</section>` : '';
   return `<div class="rv-cal nt-cal" data-nt-cal="${monthKeyOf(month)}">${head}<table class="rv-table">${weekdays}<tbody>${body}</tbody></table>${after}${day}</div>`;
 }
+
+// 끌어 놓기 규칙(순수): 끄는 노트의 지금 날짜(from)와 놓은 칸 날짜(to) → 저장할 날짜 'YYYY-MM-DD' | ''(같은 날·날짜 아님이면 저장 없음).
+export const dropDay = (from, to) => (DAY_RE.test(String(to || '')) && to !== from ? to : '');

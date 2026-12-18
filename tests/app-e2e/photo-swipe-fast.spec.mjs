@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
-// 요청함 10/30(명진 결정 확정) 세 건을 지어낸 서버로 본다(네트워크 없음, 사진은 1×1 그림). 폰 412·PC 1440.
+// 요청함 10/30(사용자 결정 확정) 세 건을 지어낸 서버로 본다(네트워크 없음, 사진은 1×1 그림). 폰 412·PC 1440.
 // A PHOTO-스와이프안내: 위로 밀면 사진이 손가락을 따라 올라가고 정해진 거리를 넘겨야 별표(덜 밀면 제자리), 아래로 밀면 따라 내려가다 닫힘.
 //   처음 3번만 손동작 안내(본 횟수는 서버 view_prefs.photo_hint).
 // B PHOTO-크게보기빨리: 누르면 이미 있는 작은 그림이 바로 뜨고 큰 그림이 오면 바뀐다. [ⓘ 정보]에 '불러오기' 한 줄.
@@ -72,7 +72,7 @@ async function fixture(page, width, { warm = false, largeDelay = 0, prefs = null
 async function openPhotos(page, width) {
   if (width <= 760) {
     // S68-37: 저장된 메뉴 순서가 없는 계정은 [사진]이 기본 하단바 칸, 순서를 저장한 계정은 [메뉴] 창 칸이다.
-    await page.locator('.mobile-tabs [data-view="photos"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
+    { await page.locator('.mobile-tabs [data-menu-id="files"]:visible').click(); await page.locator('#appView [data-menu-sub-tabs] [data-view="photos"]:visible').click(); } // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '사진', exact: true }).click();
   await expect(page.locator('#photosView')).toBeVisible();
   await expect(page.locator('#photosRoot [data-photos-open="5"] .diary-photo')).toHaveAttribute('data-img-state', 'shown', { timeout: 15000 });

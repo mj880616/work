@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
-import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { clickSheetSub, clickView } from './helpers/shell-navigation.mjs';
 import { start as startNews, openNews } from './helpers/news-server.mjs';
 // V91-TT3 READ-번역기본(이슈 #3806, 확정 동작): 한 번 번역한 글(서버에 body_ko가 저장된 글)은 다시 열 때 처음부터 번역본으로 보인다.
 // - 원문을 먼저 그렸다가 번역으로 바꾸지 않는다(한 번에 최종 모양). 번역을 다시 요청하지 않는다(하루 번역 한도 안 씀).
@@ -65,7 +65,7 @@ async function startOutside(page, width) {
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
     await clickSheetSub(page, 'outside');
-  } else await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click();
+  } else await clickView(page, 'outside');
   await expect(page.locator('#outsideView')).toBeVisible();
   await pickNowGroup(page, 'movement');
   await page.locator('#outsideRoot [data-os-list] details[data-os-intl] > summary').click();
