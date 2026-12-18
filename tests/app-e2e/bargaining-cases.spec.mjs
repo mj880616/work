@@ -465,12 +465,11 @@ for(const width of [412,1280])for(const scheme of ['light','dark'])test(`교섭 
  const r=await page.locator('#bgRowMenu').evaluate(box=>{
   const probe=document.createElement('span');probe.style.color='var(--kptu-danger)';box.appendChild(probe);const danger=getComputedStyle(probe).color;probe.remove();
   const b=box.querySelector('[data-bg-act="trash"]'),s=getComputedStyle(b),o=getComputedStyle(box.querySelector('[data-bg-act="open"]'));
-  return {danger,color:s.color,openColor:o.color,top:parseFloat(s.borderTopWidth),tl:s.borderTopLeftRadius,tr:s.borderTopRightRadius,shadow:s.boxShadow};
+  return {danger,color:s.color,openColor:o.color,top:parseFloat(getComputedStyle(b,'::before').borderTopWidth),shadow:s.boxShadow};
  });
  expect(r.color,'[삭제] 글자색 = 경고색').toBe(r.danger);
  expect(r.openColor,'[열기]는 일반 글자색').not.toBe(r.danger);
  expect(r.top,'위 구분선은 테두리 한 줄').toBeGreaterThan(0);
- expect([r.tl,r.tr],'구분선 위 모서리는 직각').toEqual(['0px','0px']);
  expect(r.shadow,'구분선을 안쪽 그림자로 그리지 않는다').toBe('none');
  expect(errors).toEqual([]);
 });

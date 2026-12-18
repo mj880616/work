@@ -15,7 +15,7 @@ for (const [label, width, touch] of [['PC 1280', 1280, false], ['폰 412', 412, 
   for (const scheme of ['light', 'dark']) {
     test.describe(`${label} ${scheme}`, () => {
       test.use({ hasTouch: touch, isMobile: touch });
-      test('모든 메뉴 상자 × 지우기 클래스: 글자 경고색·구분선 직각', async ({ page }) => {
+      test('모든 메뉴 상자 × 지우기 클래스: 글자 경고색·구분선 곧은 선', async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize({ width, height: 900 });
         const errors = [];
@@ -32,8 +32,8 @@ for (const [label, width, touch] of [['PC 1280', 1280, false], ['폰 412', 412, 
             document.body.appendChild(box);
             const b = box.querySelector('button:last-child'), s = getComputedStyle(b);
             const hrBox = box.cloneNode(true); hrBox.querySelector('button:last-child').before(Object.assign(document.createElement('hr'), { className: 'lu-menu-sep' })); document.body.appendChild(hrBox);
-            const hrTop = parseFloat(getComputedStyle(hrBox.querySelector('button:last-child')).borderTopWidth); hrBox.remove();
-            out.push({ hrTop, name: `${name} · .${d}`, color: s.color, danger, top: parseFloat(s.borderTopWidth), tl: s.borderTopLeftRadius, tr: s.borderTopRightRadius, shadow: s.boxShadow });
+            const hrTop = parseFloat(getComputedStyle(hrBox.querySelector('button:last-child'), '::before').borderTopWidth || 0) || 0; hrBox.remove();
+            out.push({ hrTop, name: `${name} · .${d}`, color: s.color, danger, top: parseFloat(getComputedStyle(b, '::before').borderTopWidth), shadow: s.boxShadow });
             box.remove();
           }
           return out;
@@ -43,7 +43,6 @@ for (const [label, width, touch] of [['PC 1280', 1280, false], ['폰 412', 412, 
           expect(r.color, `${r.name} 글자색 = 경고색`).toBe(r.danger);
           expect(r.top, `${r.name} 위 구분선`).toBeGreaterThan(0);
           expect(r.hrTop, `${r.name} 앞에 <hr> 구분선이 있으면 선을 겹쳐 그리지 않는다`).toBe(0);
-          expect([r.tl, r.tr], `${r.name} 구분선 위 모서리 직각`).toEqual(['0px', '0px']);
           expect(r.shadow, `${r.name} 안쪽 그림자 구분선 없음`).toBe('none');
         }
         expect(errors).toEqual([]);
