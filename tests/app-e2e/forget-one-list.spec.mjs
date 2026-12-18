@@ -298,6 +298,9 @@ for(const width of [344,412,1280])test(`FORGET-줄단추정리 ${width}px: 줄 [
         touch:[...r.querySelectorAll('.nbx-act')].every(b=>parseFloat(getComputedStyle(b,'::after').height)>=44)};});
     expect(g.one,k).toBe(true);expect(g.right,k).toBeLessThanOrEqual(width);expect(g.fits,`fits ${k}`).toBe(true);expect(g.touch,`touch ${k}`).toBe(true);
   }
+  // 폰: 단추의 누르는 범위(44px)가 위 글의 가운데를 덮지 않는다(글을 눌렀는데 [이미 함]이 눌리지 않게) — 줄 단추 바로 위, 글 가운데 높이에서 본다.
+  if(width<=760)for(const k of keys)expect(await line(page,k).evaluate(r=>{const b=r.querySelector('.nbx-body').getBoundingClientRect(),y=b.top+b.height/2;
+    return [...r.querySelectorAll('.nbx-acts > button')].filter(x=>{const q=x.getBoundingClientRect();return document.elementFromPoint(q.left+q.width/2,y)?.closest('button')===x;}).map(x=>x.textContent);}),`글 가운데를 덮는 단추 ${k}`).toEqual([]);
   expect(await noWide(page)).toBe(true);
   // MU2-2 FORGET-보낼곳: 줄 ⋯ = [할 일로][보낼 곳…], [참고함]·[무시]·[이미 함] 없음. [보낼 곳…] 하위 창 = 그 줄의 노트 갈래 · [일정으로] · [다른 노트에].
   const menu=page.locator('#forgetRowMenu'),sheet=page.locator('#forgetSendSheet');
