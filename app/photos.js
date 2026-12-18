@@ -163,6 +163,10 @@ const h$ = sel => srcBox.querySelector(sel);
 // 요청 4203번: 이 머리 줄(폰 앱 머리 줄·PC 화면 안 첫 줄)은 아래로 밀면 사라지고 위로 조금 밀면 맨 위에 붙어 다시 보인다(공용 screen-head-reveal.js).
 // 고르는 중(위 고르기 막대)에는 새로 보이지 않는다. 화면에 들어올 때 on, 나갈 때 off.
 const headReveal = createScreenHeadReveal('photos', {picking:() => select.active});
+// 요청 4203번(검증 12/18): 접은 폴드(344)·좁은 폰에서는 묶어 보기 단추까지 한 줄에 서면 화면 이름과 고르기 상자가 한 글자만 남는다.
+// 단추가 가장 많은 [사진] 보기에서만 덜 쓰는 둘(순서·가져올 곳)을 ⋯ 메뉴 줄로 넣는다 — 보이기는 paintTools 한 곳이 정하고, 폭은 photos.css 같은 이름 규칙과 같은 값.
+const TIGHT = window.matchMedia('(max-width:380px)');
+const tucked = () => TIGHT.matches && tab === 'all';
 let srcMenu = null, headMenu = null; // 가져올 곳·⋯ 메뉴는 아래(다른 작은 메뉴들 뒤)에서 만든다. 그 전 처음 그리기에서는 건너뛴다.
 root.innerHTML = `<div class="photos-sel kptu-selbar" data-photos-sel role="toolbar" aria-label="선택한 사진" hidden>${sbCloseHtml('data-photos-sel-off', '선택 끝내기')}<span class="kptu-sb-count" data-photos-sel-count>0개 선택됨</span></div><div class="photos-sel kptu-selbar" data-photos-fsel role="toolbar" aria-label="선택한 폴더" hidden>${sbCloseHtml('data-photos-fsel-off', '선택 끝내기')}<span class="kptu-sb-count" data-photos-fsel-count>0개 선택됨</span></div><form class="photos-name" data-photos-name hidden><input type="text" data-photos-name-input autocomplete="off" enterkeyhint="done" maxlength="200"><button type="submit" class="mini" data-photos-name-ok>만들기</button><button type="button" class="mini photos-name-x" data-photos-name-cancel aria-label="닫기">×</button></form><p class="photos-note" data-photos-note role="status"></p><div class="photos-od" data-photos-od></div><div class="photos-body" data-photos-body></div><div class="photos-rail" data-photos-rail role="slider" tabindex="0" aria-label="달 빠른 이동" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="" hidden><span class="photos-rail-thumb" data-photos-rail-thumb></span><span class="photos-rail-mark" data-photos-rail-mark aria-hidden="true" hidden></span><span class="photos-rail-bubble" data-photos-rail-bubble aria-hidden="true" hidden></span></div><div class="photos-act kptu-actbar kptu-actbar-icon" data-photos-act role="group" aria-label="선택한 사진" hidden>${photoActButtons(PHOTO_MENUS.selectBar, id => `data-photos-act-${id}`)}</div><div class="photos-act kptu-actbar" data-photos-fact role="group" aria-label="선택한 폴더" hidden><button type="button" class="kptu-act" data-photos-fact-enter>들어가기</button><button type="button" class="kptu-act" data-photos-fact-move>${actInner(ACT_ICON.move,'옮기기')}</button><button type="button" class="kptu-act" data-photos-fact-sw>끄기</button><button type="button" class="kptu-act" data-photos-fact-more aria-label="폴더 메뉴">${actInner(ACT_ICON.more,'메뉴')}</button></div><div class="photos-act kptu-actbar kptu-actbar-icon" data-photos-trash-act role="group" aria-label="선택한 휴지통 사진" hidden><button type="button" class="kptu-act" data-photos-restore>${actInner(ACT_ICON.restore,'되살리기')}</button><button type="button" class="kptu-act kptu-act-danger" data-photos-purge>${actInner(ACT_ICON.delete,'영구 삭제')}</button></div>`;
 const $ = sel => root.querySelector(sel);
@@ -176,6 +180,7 @@ let tab = 'all', filter = 'all', colsSaved = null, prefsRead = false, sort = DEF
 // S70-57: 맨 위 칸 '사진에서 찾기' = 보이는 사진 칸(그림 이름)·앨범 이름 거르기. 화면 메모리만(새 서버 찾기 없음).
 // photoQ = 다듬은 소문자 글자(빈 글자 = 거르지 않음), photoQRaw = 칸에 친 그대로.
 let photoQ = '', photoQRaw = '';
+let srcProblem = false; // 켠 출처 중 권한·오류 문제가 있는지(paintSources가 적음)
 // S70-67 SEARCH-비슷한것찾기: 공용 판정(띄어쓰기 무시·오타·초성·앞부분, 비슷한 말).
 const photoFinder = finderOf('photos', () => photoQRaw);
 const hitText = text => !photoQ || !!photoFinder().hit(String(text ?? ''));
@@ -1449,9 +1454,10 @@ const albumSizing = () => tab === 'albums' && !album;
 const headMenuEmpty = () => tab === 'calendar';
 function paintTools() {
   h$('[data-photos-filter]').hidden = tab !== 'all' && tab !== 'calendar';
-  h$('[data-photos-sort]').hidden = tab === 'calendar' || tab === 'trash';
+  h$('[data-photos-sort]').hidden = tab === 'calendar' || tab === 'trash' || tucked();
+  h$('[data-photos-src-pick]').hidden = tucked();
   h$('[data-photos-head-more]').hidden = headMenuEmpty();
-  paintNewest(); paintSize(); paintBurstButton();
+  paintSrcProblem(); paintNewest(); paintSize(); paintBurstButton();
 }
 const SIZE_LABEL = {'-1':['사진 작게(한 줄 칸 늘리기)', '앨범 작게 보기'], '1':['사진 크게(한 줄 칸 줄이기)', '앨범 크게 보기']};
 // 크기 [－][＋]는 ⋯ 메뉴 안(#photosHeadMenu)에만 있다 — 메뉴가 열려 있을 때만 칠한다(열 때 onOpen이 다시 칠함).
@@ -1689,9 +1695,16 @@ rail.addEventListener('pointerup', e => { if (railOwn(e)) railStop(true); });
 // 손가락을 대면 브라우저가 누른 요소(가로 줄·손잡이)에 포인터를 자동으로 붙잡아 둔다. railGrab이 막대로 옮겨 잡으면 그 요소의 lostpointercapture가
 // 막대까지 번져 올라와 잡은 직후 곧바로 놓은 것으로 처리되던 탓에 끌기가 시작되자마자 끝났다(12/3 이벤트 기록으로 확인). 막대 자신이 놓친 것만 본다.
 rail.addEventListener('lostpointercapture', e => { if (e.target === rail && railOwn(e) && !railByTouch) railStop(); });
+// 잡았다 놓은 손가락이 조금(약 15px 안)만 움직였으면 브라우저는 그것도 누르기로 보고 click을 보낸다. 요청 4203번으로 머리 줄이 숨고 보이면서
+// 놓는 순간 막대가 새 자리로 옮겨 앉아(placeRail), 그 click이 막대가 아니라 그 아래 사진으로 가서 사진이 열렸다 — 화면 전체에서 그 한 번을 먹는다.
+// 다음 손가락을 대면(새 누르기) 풀린다. 키보드·코드가 낸 click(detail 0)은 먹지 않는다.
+window.addEventListener('pointerdown', () => { railAte = false; }, {capture:true, passive:true});
+window.addEventListener('click', e => {
+  if (!railAte || e.detail === 0) return;
+  railAte = false; e.preventDefault(); e.stopPropagation();
+}, true);
 rail.addEventListener('click', e => {
   e.preventDefault(); e.stopPropagation();
-  if (railAte) { railAte = false; return; } // 꾹 눌러 잡았다 놓은 뒤의 click은 사진으로 가지 않는다
   if (e.detail === 0) return; // 키보드(Enter·Space)로 막대를 누른 것은 넘기지 않는다
   railTapThrough(e);
 });
@@ -4599,14 +4612,19 @@ function srcRows() {
   return sourceButtons(sources, {phone:phone.available(), gdrive:gd.allowed, gdriveProblem:gd.problem}).filter(b => b.name !== 'onedrive' || odState !== 'hidden')
     .map(b => b.name !== 'onedrive' ? b : {...b, state:odState, label:odState === 'ok' ? `원드라이브 · ${b.on ? '켜짐' : '꺼짐'}` : odLinkLabel(odState, od)});
 }
+// 문제 점(권한·오류)은 지금 [가져올 곳]이 있는 자리에: 머리 줄 단추, 좁은 폭에서 ⋯ 안에 있으면 ⋯에.
+function paintSrcProblem() {
+  const at = tucked() ? 'photosHeadMore' : 'photosSrcPick';
+  for (const b of [h$('[data-photos-src-pick]'), h$('[data-photos-head-more]')]) b.toggleAttribute('data-problem', srcProblem && at in b.dataset);
+}
+TIGHT.addEventListener?.('change', () => { if (window.KPTURouter?.current === 'photos') void closeHeadMenus().then(paintTools); });
 function paintSources() {
   const pick = h$('[data-photos-src-pick]'); if (!pick) return;
   const rows = srcRows(), on = rows.filter(b => b.on);
   pick.querySelector('[data-photos-src-now]').innerHTML = on.length
     ? on.map(b => `<span class="photos-src-now-ic" data-src="${b.name}"${b.state && b.state !== 'ok' ? ` data-state="${b.state}"` : ''}>${SRC_ICON[b.name]}</span>`).join('')
     : `<span class="photos-src-now-ic" data-state="none">${PHONE_SVG}</span>`;
-  const problem = rows.some(b => b.problem || b.state === 'error');
-  if (problem) pick.dataset.problem = ''; else delete pick.dataset.problem;
+  srcProblem = rows.some(b => b.problem || b.state === 'error'); paintSrcProblem();
   const t = `가져올 곳: ${on.length ? on.map(b => SRC_NAME[b.name]).join('·') : '없음'}`;
   pick.setAttribute('aria-label', t); pick.title = t;
 }
@@ -4645,13 +4663,17 @@ srcMenu = createAnchoredMenu({id:'photosSrcMenu', className:'od-link-menu photos
     if (b.matches('[data-photos-src-gd]')) return gdMenu.open(trigger);
     if (b.dataset.photosSrc) return sourceClick(b.dataset.photosSrc, trigger);
   }});
-// ⋯ 사진 메뉴: 크기 [－][＋](달력 빼고) · [새 앨범](앨범 목록만). [－][＋]는 눌러도 메뉴가 닫히지 않는다(여러 번 바꾸기).
+// ⋯ 사진 메뉴: 크기 [－][＋](달력 빼고) · 좁은 폭(tucked)의 [순서]·[가져올 곳](누르면 머리 줄 단추와 같은 메뉴가 ⋯ 자리에) · [새 앨범](앨범 목록만). [－][＋]는 눌러도 메뉴가 닫히지 않는다(여러 번 바꾸기).
 headMenu = createAnchoredMenu({id:'photosHeadMenu', className:'od-link-menu photos-head-menu', label:'사진 메뉴', historyKey:'kptuPhotosHeadMenu',
   key:() => 'more',
   render:() => (tab === 'calendar' ? '' : `<div class="photos-menu-size"><span class="photos-menu-size-label" aria-hidden="true">크기</span>${SIZE_BUTTONS}</div>`)
+    + (tucked() ? menuBtn('data-photos-tuck="sort"', esc(h$('[data-photos-sort]').title)) + menuBtn('data-photos-tuck="src"', esc(h$('[data-photos-src-pick]').title)) : '')
     + (albumSizing() ? menuBtn('data-photos-al-new', '새 앨범') : ''),
   onOpen:() => paintSize(),
-  onAction:b => { if (b.matches('[data-photos-al-new]')) newAlbum(); }});
+  onAction:(b, {trigger}) => {
+    if (b.matches('[data-photos-al-new]')) return newAlbum();
+    if (b.dataset.photosTuck) return (b.dataset.photosTuck === 'sort' ? sortMenu : srcMenu).open(trigger);
+  }});
 // PHOTO-연속묶기 스위치: 서버 view_prefs.photo_view.burst(사람별, 폰·PC 같음). 목록은 다시 받지 않고 칸 모양만 바꾼다.
 // 요청 4203번: 켜고 끌 때 보던 사진이 제자리(keepPlace). 묶음 안 사진을 보고 있었으면 묶을 때 그 대표 칸이 그 자리에 선다.
 function setBurst(on) {

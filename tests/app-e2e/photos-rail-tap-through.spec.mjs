@@ -186,6 +186,12 @@ test.describe('사진 오른쪽 줄 누르기는 사진으로 412 터치', () =>
     await touch('touchEnd');
     await expect(root(page).locator(`[data-photos-day^="${yy}-${pad(Number(mm))}"]`).first()).toBeInViewport();
     await expect(viewer(page)).toHaveCount(0);
+    // 잡았다 놓은 그 한 번의 click만 먹는다: 그다음 사진 누르기는 열린다(요청 4203번).
+    await scrollY(page);
+    await rail.evaluate(el => el.blur());
+    const c = await rightCell(page, { avoid: await thumbMid(page), gap: 70 });
+    await page.touchscreen.tap(c.x, c.y);
+    await expect(viewer(page)).toBeVisible();
   });
 });
 
