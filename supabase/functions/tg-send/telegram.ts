@@ -1,10 +1,14 @@
 // TGSEND PR3: GramJS(npm:telegram, 판 고정 — 설계 docs/design/tg-send.md 3.3 가능성 시험에서 고른 판) 얇은 어댑터.
+// 판은 2.26.22(npm 'latest', Node 판). 2.26.21은 npm 'browser' 꼬리표의 브라우저 판이라 TCP 소켓(PromisedNetSockets)이
+// 빈 껍데기다 — Deno는 GramJS가 Node로 보므로 그 빈 소켓을 골라 연결이 늘 조용히 실패했다(TGSEND-CONN, 설계 3.3).
+// 가능성 시험은 `npm:telegram@2`(= 2.26.22)로 돌았고, 그 판이 스스로 알리는 판 번호가 2.26.21이라 판을 잘못 적었었다.
 // handler.ts의 TgClient 모양만 맞춘다. 판단(누구에게·언제·몇 명)은 handler.ts와 DB가 한다.
 // 기록: 라이브러리 기록은 끈다(세션·번호가 기록에 남지 않게). 텔레그램 '너무 빠름'은 기다리지 않고 바로 오류로 받는다(floodSleepThreshold 0).
-import { Api, password as tgPassword, sessions, TelegramClient } from "npm:telegram@2.26.21";
-import { Logger } from "npm:telegram@2.26.21/extensions/index.js";
-import { LogLevel } from "npm:telegram@2.26.21/extensions/Logger.js";
+import { Api, password as tgPassword, sessions, TelegramClient } from "npm:telegram@2.26.22";
+import { Logger } from "npm:telegram@2.26.22/extensions/index.js";
+import { LogLevel } from "npm:telegram@2.26.22/extensions/Logger.js";
 import bigInt from "npm:big-integer@1.6.52";
+import { tgTryConnect } from "./handler.ts";
 import type { TgClient, TgConnect, TgUser } from "./handler.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -43,11 +47,13 @@ function sentMessageId(result: Any): number {
   return Number(created?.message?.id) || 0;
 }
 
-export const connectGramjs: TgConnect = async (session, creds) => {
-  const client = new TelegramClient(new sessions.StringSession(session), creds.apiId, creds.apiHash, {
+// 연결: 443 포트(useWSS) 먼저, 안 되면 80 포트. Deno에서 GramJS는 Node로 판정돼 두 길 모두 node:net 소켓(MTProto)을 쓴다.
+// 가능성 시험(설계 3.2)에서 Edge 런타임 안 두 길 모두 됨.
+const makeClient = (session: string, creds: { apiId: number; apiHash: string }, useWSS: boolean) =>
+  new TelegramClient(new sessions.StringSession(session), creds.apiId, creds.apiHash, {
     connectionRetries: 1, // 0이면 연결을 한 번도 시도하지 않는다(가능성 시험 2차)
     autoReconnect: false,
-    useWSS: false,
+    useWSS,
     timeout: 10,
     floodSleepThreshold: 0,
     deviceModel: "WORK ON+ 서버", // 텔레그램 '기기' 목록에 보이는 이름(사용자가 알아보고 끊을 수 있게)
@@ -57,11 +63,20 @@ export const connectGramjs: TgConnect = async (session, creds) => {
     systemLangCode: "ko",
     baseLogger: new Logger(LogLevel.NONE), // 만들 때 찍는 판 안내까지 끈다
   });
+
+// 연결 실패 원인은 여기서 찍지 않는다(어댑터는 기록하지 않음). 진짜 오류는 tgTryConnect가 onError 고리로 모아 diag에 담고,
+// 기록은 판단 부분(handler)의 log 한 곳이 글자만 남겨 쓴다(tgConnectDiag).
+const tryConnect = (client: TelegramClient, way: string, notes: string[]) => {
   try { (client as Any).setLogLevel("none"); } catch { /* 옛 판 */ }
-  await client.connect();
-  if (!client.connected) {
-    try { await client.destroy(); } catch { /* 이미 끊김 */ }
-    throw { errorMessage: "CONNECT_FAILED" };
+  return tgTryConnect(client as Any, way, notes);
+};
+
+export const connectGramjs: TgConnect = async (session, creds) => {
+  const notes: string[] = [];
+  let client = makeClient(session, creds, true);
+  if (!(await tryConnect(client, "wss", notes))) {
+    client = makeClient(session, creds, false);
+    if (!(await tryConnect(client, "tcp", notes))) throw { errorMessage: "CONNECT_FAILED", diag: notes.join(";") };
   }
   const api: TgClient = {
     save: () => String((client.session as Any).save() || ""),

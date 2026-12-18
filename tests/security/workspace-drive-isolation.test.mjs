@@ -162,20 +162,19 @@ test('library-files index: id=1의 갱신 열쇠를 읽지 않고, 업로드·�
 });
 
 // document-actions: 로그인한 B(owner 행 ws-2)의 자료 삭제. A(ws-1)만 Drive 연결이 있으면 A 열쇠로 Drive를 건드리지 않는다.
-test('document-actions: B 자료 삭제는 B 연결로만 — 연결 없으면 거절·기록 그대로, 있으면 B 열쇠만', async () => {
+test('document-actions: B 자료 영구 삭제는 B 연결로만 — 연결 없으면 거절·기록 그대로, 있으면 B 열쇠만', async () => {
   const doc = { id: 'doc-1', workspace_id: 'ws-2', file_id: 'file-1' };
   const tokenCalls = h => h.calls.filter(c => c.path.includes('/token') && !c.path.includes('/rest/'));
   const none = actionsHarness({ owned: ['ws-2'], documents: [doc], driveConnections: { 'ws-1': A_REFRESH } });
-  const refused = await none.send();
+  const refused = await none.purge();
   assert.notEqual(refused.status, 200);
-  // 바구니 원본 확인 단계에서 토큰을 못 받아 '삭제하지 않음'으로 끝난다(문구는 그 단계의 것).
-  assert.match(refused.body.error, /삭제하지 않고|Drive/);
+  assert.equal(refused.body.code, 'DRIVE_AUTH');
   assert.equal(tokenCalls(none).length, 0);
   assert.equal(none.calls.filter(c => c.method === 'DELETE' && c.path.includes('/rest/v1/')).length, 0, '자료 기록은 지우지 않는다');
   assert.equal(none.calls.filter(c => c.path.includes('/drive/v3/') && c.method !== 'GET').length, 0);
 
   const both = actionsHarness({ owned: ['ws-2'], documents: [doc], driveConnections: { 'ws-1': A_REFRESH, 'ws-2': B_REFRESH } });
-  assert.equal((await both.send()).status, 200);
+  assert.equal((await both.purge()).status, 200);
   const bodies = tokenCalls(both).map(c => String(c.body));
   assert.equal(bodies.length, 1);
   assert.match(bodies[0], new RegExp(B_REFRESH));

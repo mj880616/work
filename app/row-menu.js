@@ -169,15 +169,20 @@ export function bindRowMenuInput(root, {item, open, skip = '', enabled = () => t
     e.preventDefault();
     open(el, at);
   };
-  const click = e => { if (swallow && root.contains(e.target)) { swallow = false; e.preventDefault(); e.stopImmediatePropagation(); } };
+  // 손을 뗀 뒤 따라오는 누름 하나를 삼킨다. 손을 떼며 연 것이 화면을 덮는 창(고르기 창)이면 그 누름은 줄이 아니라 창에 떨어져 창을 바로 닫거나 그 자리 항목을 골랐다
+  // (잊지 말기 가족 줄 [보낼 곳] 창) — 그래서 떨어진 곳을 가리지 않는다. 다음에 새로 누르면(pointerdown, 화면 어디든) 풀리고, 키보드로 누른 것(detail 0)은 삼키지 않는다.
+  const click = e => { if (swallow && e.detail > 0) { swallow = false; e.preventDefault(); e.stopImmediatePropagation(); } };
+  const fresh = () => { swallow = false; };
   root.addEventListener('pointerdown', down);
   for (const t of ['pointermove', 'pointerup', 'pointercancel']) root.addEventListener(t, end);
   root.addEventListener('contextmenu', context);
   window.addEventListener('click', click, true);
+  window.addEventListener('pointerdown', fresh, true);
   return () => {
     root.removeEventListener('pointerdown', down);
     for (const t of ['pointermove', 'pointerup', 'pointercancel']) root.removeEventListener(t, end);
     root.removeEventListener('contextmenu', context);
     window.removeEventListener('click', click, true);
+    window.removeEventListener('pointerdown', fresh, true);
   };
 }

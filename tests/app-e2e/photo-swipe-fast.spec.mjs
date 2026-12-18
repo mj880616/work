@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
-// 요청함 10/30(명진 결정 확정) 세 건을 지어낸 서버로 본다(네트워크 없음, 사진은 1×1 그림). 폰 412·PC 1440.
+// 요청함 10/30(사용자 결정 확정) 세 건을 지어낸 서버로 본다(네트워크 없음, 사진은 1×1 그림). 폰 412·PC 1440.
 // A PHOTO-스와이프안내: 위로 밀면 사진이 손가락을 따라 올라가고 정해진 거리를 넘겨야 별표(덜 밀면 제자리), 아래로 밀면 따라 내려가다 닫힘.
 //   처음 3번만 손동작 안내(본 횟수는 서버 view_prefs.photo_hint).
 // B PHOTO-크게보기빨리: 누르면 이미 있는 작은 그림이 바로 뜨고 큰 그림이 오면 바뀐다. [ⓘ 정보]에 '불러오기' 한 줄.
@@ -72,7 +72,7 @@ async function fixture(page, width, { warm = false, largeDelay = 0, prefs = null
 async function openPhotos(page, width) {
   if (width <= 760) {
     // S68-37: 저장된 메뉴 순서가 없는 계정은 [사진]이 기본 하단바 칸, 순서를 저장한 계정은 [메뉴] 창 칸이다.
-    await page.locator('.mobile-tabs [data-view="photos"]').click(); // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
+    { await page.locator('.mobile-tabs [data-menu-id="files"]:visible').click(); await page.locator('#appView [data-menu-sub-tabs] [data-view="photos"]:visible').click(); } // MENU-폰막대(요청 4123번): 메뉴 칸은 모두 하단바([메뉴] 창에 메뉴 줄 없음)
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '사진', exact: true }).click();
   await expect(page.locator('#photosView')).toBeVisible();
   await expect(page.locator('#photosRoot [data-photos-open="5"] .diary-photo')).toHaveAttribute('data-img-state', 'shown', { timeout: 15000 });
@@ -169,6 +169,10 @@ for (const width of [412, 1440]) {
   });
 
   test(`B 누르면 작은 그림이 바로, 큰 그림이 오면 바뀜 + 정보의 불러오기 한 줄 ${width}`, async ({ page }) => {
+    // 브라우저가 직접 잰 그 큰 그림 받기 시간(앱이 자원 기록을 지워도 남도록 시작 전에 붙인 관찰자가 적는다).
+    await page.addInitScript(() => {
+      new PerformanceObserver(list => { for (const e of list.getEntries()) if (e.initiatorType === 'img' && /\/large\/P005\.png/.test(e.name) && window.__largeP005 == null) window.__largeP005 = (e.responseEnd - e.startTime) / 1000; }).observe({ type: 'resource', buffered: true });
+    });
     const f = await fixture(page, width, { largeDelay: 1500, prefs: { photo_hint: 3 } });
     await openPhotos(page, width);
     await openViewer(page);
@@ -188,8 +192,16 @@ for (const width of [412, 1440]) {
     await expect(line).toHaveCount(0);
     await viewer(page).locator('[data-strip-act="more"]').click(); await page.locator('#photoBarMenu').getByRole('button', { name: '정보', exact: true }).click();
     await expect(line).toHaveText(/^\d+\.\d초 \(주소 \d+\.\d · 사진 \d+\.\d\)$/);
-    const secs = Number((await line.textContent()).match(/^(\d+\.\d)/)[1]);
-    expect(secs).toBeGreaterThanOrEqual(1.4);
+    // 값은 시험이 아는 '가짜 지연 1.5초'가 아니라 브라우저가 같은 시계(performance)로 잰 그 사진 받기와 견준다(STAB123b).
+    // 가짜 서버의 지연은 시험(Node) 시계, 표시는 앱(브라우저) 시계라, 둘을 숫자 하나로 맞대면 시작 시점·반올림(0.1초) 차이만큼 흔들린다.
+    const [, total, url, photoSecs] = (await line.textContent()).match(/^(\d+\.\d)초 \(주소 (\d+\.\d) · 사진 (\d+\.\d)\)$/).map(Number);
+    const fetchSecs = await page.evaluate(() => window.__largeP005 ?? null);
+    expect(fetchSecs).not.toBeNull();
+    expect(fetchSecs).toBeGreaterThanOrEqual(1.4); // 가짜 지연이 실제로 걸렸다(브라우저가 직접 잰 값).
+    expect(Math.abs(total - (url + photoSecs))).toBeLessThanOrEqual(0.11); // 한 줄 안의 두 값이 맞다(소수 첫째 자리 반올림).
+    // ('사진 ≤ 총합'은 두지 않는다: CI에서 주소 값이 시작보다 앞서 사진 1.6 > 총합 1.5가 한 번 나왔다. 앱 쪽 시작 시점 의문으로 남김, PR 본문 9항.)
+    expect(total).toBeGreaterThanOrEqual(fetchSecs - 0.3); // 표시가 브라우저가 잰 받기 시간을 대체로 따른다.
+    expect(total).toBeLessThanOrEqual(fetchSecs + 3);
     expect(f.errors).toEqual([]);
   });
 

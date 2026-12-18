@@ -40,7 +40,7 @@ test('④ 화면 칸 전체의 버튼 기본 모양(#화면 button)이 글 편�
   // S69-82: 노트 보드 생각 지도 상자 안·선택한 상자 막대(.nb-node-bar·.nb-text)도 뺀다(모양은 공용 icon-btn·ds-chip·ui-swatch).
   // S71-59 UI-화면메뉴안으로: PC 틀 보기 탭 줄 끝 화면 단추 자리(.screen-line-slot)의 ⋯도 뺀다(맨 위 줄에 있을 때와 같은 공용 icon-btn).
   // RT1(UI-원문막대A안): 노트 읽기 머리 공용 아이콘 단추(.ds-doc-icon)도 뺀다(모양은 ui-standard.css .ds-doc-icon 한 곳).
-  assert.match(read('basket.css'), /#basketView button:not\(\.ed-editor \*(?:, \.ft-btn)?(?:, \.nbx \*)?(?:, \.nb-node-bar \*, \.nb-text \*(?:, \.nbb-bg \*)?(?:, \.nb-vx \*)?)?(?:, \.up-rows \*)?(?:, \.ds-seg-btn)?(?:, \.ds-doc-icon)?(?:, \.screen-line-slot \*)?(?:, \.ed-video \*)?(?:, \.rv-cal-head \*, \.rv-table \*)?(?:, \.nxt-q)?(?:, \.ed-qback)?(?:, \.hs-btn)?(?:, \.fr-edit)?(?:, \.fr-acts \*)?(?:, \.row-swipe-acts \*)?(?:, \.ds-chip, \.ds-pick)?(?:, \.split-fold-btn)?\) \{/ /* PILL-A: 공용 칩·▾ 상자도 뺀다(모양은 UI-버튼6가지 한 곳). MAINFIX110: 공용 칸 접기 단추(split-resize.js 32px)도 */);
+  assert.match(read('basket.css'), /#basketView button:not\(\.ed-editor \*(?:, \.ft-btn)?(?:, \.nbx \*)?(?:, \.nb-node-bar \*, \.nb-text \*(?:, \.nbb-bg \*)?(?:, \.nb-vx \*)?)?(?:, \.up-rows \*)?(?:, \.ds-seg-btn)?(?:, \.ds-doc-icon)?(?:, \.screen-line-slot \*)?(?:, \.ed-video \*)?(?:, \.rv-cal-head \*, \.rv-table \*)?(?:, \.nxt-q)?(?:, \.ed-qback)?(?:, \.hs-btn)?(?:, \.fr-edit)?(?:, \.fr-acts \*)?(?:, \.row-swipe-acts \*)?(?:, \.ds-chip, \.ds-pick)?(?:, \.split-fold-btn)?(?:, \.nw-open)?\) \{/ /* PILL-A: 공용 칩·▾ 상자도 뺀다(모양은 UI-버튼6가지 한 곳). MAINFIX110: 공용 칸 접기 단추(split-resize.js 32px)도 */);
 });
 
 test('④ 편집 도구줄은 폰·PC 같은 [· ▾] 한 칸(따로 떨어진 [·][▾] 두 칸 없음)', () => {
@@ -119,7 +119,7 @@ test('C4 업데이트 줄: 복사 아이콘 없이 ⋯ 하나, [복사]는 ⋯ �
   // MU2-2 FORGET-보낼곳(2026-12-08 사용자 결정): 업데이트 줄 ⋯도 잊지 말기 한 표(notice-box.mjs forgetMenu) — [할 일로][보낼 곳…] · 가는 줄 · [복사] ….
   assert.match(js, /update:\{copy:!!String\(note\.raw_text\|\|''\)\.trim\(\)/);
   const {forgetMenu} = await import('../app/notice-box.mjs');
-  assert.deepEqual(forgetMenu({notes: [], update: {copy: true, link: false, journal: '', report: 'x'}}).items.slice(0, 3).map(it => it.label), ['할 일로', '보낼 곳…', '복사']);
+  assert.deepEqual(forgetMenu({notes: [], update: {copy: true, link: false, journal: '', report: 'x'}}).items.slice(0, 2).map(it => it.label), ['보낼 곳…', '복사']);
   // S52-20 HOME-잊지말기한목록: 업데이트 줄도 한 목록의 공용 줄(notice-box rowHtml)이고 ⋯은 줄 끝 ⑥ 아이콘(늘 보임).
   // FORGET-처리전만(S71-58): 목록은 늘 처리 전(미분류)이라 '미분류'는 쓰지 않는다.
   assert.match(js, /label !== '미분류' \? label : ''/);

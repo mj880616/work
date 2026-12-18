@@ -28,12 +28,13 @@ test('음주 단계: 했음 줄 num 1~3, 단계 없는 옛 기록은 적당히(2
   assert.deepEqual(H.DRINK, {'2026-12-14': 3, '2026-12-10': 2});
 });
 
-test('음주 카드: 최근 5주 달력(월요일 시작 35칸), 지난 날·오늘은 누르는 칸, 앞날은 빈 칸, 단계 색', () => {
+test('음주 카드: 최근 5주 달력(일요일 시작 35칸, 요청 4599), 지난 날·오늘은 누르는 칸, 앞날은 빈 칸, 단계 색', () => {
   const t = T('d', {shape: 'drink', cadence: 'log'});
   const html = cardHtml(t, habitData(t, data({done: ['2026-12-14'], checks: {'2026-12-14': {num: 3}}})), TODAY);
-  assert.equal(count(html, /data-hv-drink="/g), 30); // 11/16(월) ~ 12/15(화)
-  assert.equal(count(html, /hv-dc hv-future/g), 5); // 12/16 ~ 12/20
-  assert.match(html, /data-hv-drink="2026-11-16"/);
+  assert.equal(count(html, /data-hv-drink="/g), 31); // 11/15(일) ~ 12/15(화)
+  assert.equal(count(html, /hv-dc hv-future/g), 4); // 12/16 ~ 12/19(토)
+  assert.match(html, /data-hv-drink="2026-11-15"/);
+  assert.match(html, /<div class="hv-dcal"><span class="hv-h">일<\/span><span class="hv-h">월<\/span><span class="hv-h">화<\/span><span class="hv-h">수<\/span><span class="hv-h">목<\/span><span class="hv-h">금<\/span><span class="hv-h">토<\/span>/); // 요일 머리 일~토
   assert.match(html, /class="hv-dc hv-on hv-lv3" data-hv-drink="2026-12-14"[^>]*aria-label="12\/14 많이"/);
   assert.match(html, /class="hv-dc\s+hv-today" data-hv-drink="2026-12-15"[^>]*aria-label="12\/15 안 마심"/);
   assert.match(html, />12\/1<\/button>/); // 달 첫날은 '월/1'
@@ -44,8 +45,9 @@ test('근력: 한 날 칠하기 달력 + 오른쪽 그 주 횟수, 주 n회를 �
   const t = T('g', {shape: 'sets', cadence: 'weekly_n', per_week: 2});
   const html = cardHtml(t, habitData(t, data({done: ['2026-12-08', '2026-12-11', '2026-12-15']})), TODAY);
   assert.equal(perOf(t), 2);
-  assert.equal(count(html, /data-hv-paint="/g), 30);
-  assert.match(html, /<span class="hv-wn hv-hit">2회<\/span>/); // 12/7 주
+  assert.equal(count(html, /data-hv-paint="/g), 31);
+  assert.match(html, /<span class="hv-wn hv-hit">2회<\/span>/); // 12/6(일) 주
+  assert.match(html, /<div class="hv-dcal hv-wc"><span class="hv-h">일<\/span><span class="hv-h">월<\/span>/); // 요일 머리 첫 칸 일
   assert.match(html, /<span class="hv-wn">1회<\/span><\/div><\/div><\/li>$/); // 이번 주(오늘 1번)
   assert.doesNotMatch(html, /kg|세트/); // 무게·횟수는 보이지 않는다
 });
