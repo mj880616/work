@@ -54,13 +54,25 @@ export async function updateTrack(id, changes, rt = window.KPTURuntime) {
   return one(await rt.api(`/rest/v1/app_repeat_tracks?id=eq.${enc(id)}&workspace_id=eq.${enc(wsId(rt))}&select=${TRACK_FIELDS}`, {method: 'PATCH', prefer: 'return=representation', body}), '습관을');
 }
 
+const isDuplicate = error => /23505|duplicate|409/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`);
 // 했음 넣기(같은 날 이미 있으면 그대로 — 두 번 눌러 생긴 겹침은 서버 유일 열쇠가 막고 여기서는 성공으로 본다).
 export async function addCheck(trackId, day, values = {}, rt = window.KPTURuntime) {
   const body = {track_id: trackId, workspace_id: wsId(rt), day, ...values};
   try {
     return one(await rt.api(`/rest/v1/app_repeat_checks?select=${CHECK_FIELDS}`, {method: 'POST', prefer: 'return=representation', body}), '했음을');
   } catch (error) {
-    if (/23505|duplicate|409/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`)) return {track_id: trackId, day, ...values};
+    if (isDuplicate(error)) return {track_id: trackId, day, ...values};
+    throw error;
+  }
+}
+// 숫자 칸 체크(요청 4707)의 그날 기록: 줄이 있으면 고치고 없으면 값과 함께 넣는다. 다른 기기가 먼저 넣었거나 지웠어도 이 값이 남는다.
+export async function recordCheck(trackId, day, values, {had = false} = {}, rt = window.KPTURuntime) {
+  const patch = () => rt.api(`/rest/v1/app_repeat_checks?track_id=eq.${enc(trackId)}&day=eq.${enc(day)}&workspace_id=eq.${enc(wsId(rt))}&select=${CHECK_FIELDS}`, {method: 'PATCH', prefer: 'return=representation', body: values});
+  if (had) { const rows = await patch(); if (rows?.length) return rows[0]; }
+  try {
+    return one(await rt.api(`/rest/v1/app_repeat_checks?select=${CHECK_FIELDS}`, {method: 'POST', prefer: 'return=representation', body: {track_id: trackId, workspace_id: wsId(rt), day, ...values}}), '기록을');
+  } catch (error) {
+    if (isDuplicate(error)) return one(await patch(), '기록을');
     throw error;
   }
 }

@@ -148,6 +148,7 @@ import { listedNotes, childrenOf, pathOf, canAddSubnote, subtreeIds, newSubnote,
 import { openMemoSource, memoLocked } from './memo-open.js';
 // NOTE-달력보기(S67-42): [달력] 보기 — 사업 관리 [달력]과 같은 달력 부품(report-views-model.mjs + rv-* 칸, month-cal.css), 기준은 노트 날짜(NOTE-날짜3가지).
 import { noteCalendarHtml, notesByDay, monthNow, navMonth, propDayKey, noteDayKey } from './note-calendar.mjs';
+import { mountCalendarDrag } from './note-calendar-drag.js'; // NTP-달력2: 칸 안 제목을 끌어 날짜 바꾸기(PC)
 import {fitHeight} from './auto-grow.js'; // UI-줄입력늘어나기
 import { SPLIT_QUERY } from './screen-width.mjs'; // FILES-폴드나무목록 ⑦: 노트 폴더 나무 | 목록은 펼친 폴드(600px~)부터 — 공용 판정 한 곳
 // NOTE-주소로 가져오기 2단계: 가져오는 중인 노트 줄('○○에서 가져오는 중…')과 열린 노트 맨 위 원문 칸(그리는 곳은 note-import-view.js 한 곳).
@@ -1375,6 +1376,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       + (fid && calDateProps(fid).length ? `<button type="button" class="row-act nt-cal-tool" data-nt-cal-key aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu" aria-label="달력 기준 날짜: ${esc(prop?.name || '노트 날짜')}">기준: ${esc(prop?.name || '노트 날짜')}<span aria-hidden="true"> ▾</span></button>` : '');
     rowsBox.innerHTML = noteCalendarHtml({month:calMonth, selectedDay:calDay, todayKey:seoulDateKey(), byDay, noneHtml:loaded ? emptyHtml(m ? '맞는 노트 없음' : key ? '이날 노트 없음' : '이날 쓴 노트 없음') : '', // 다 읽은 뒤에만 '없음'
       rowsHtml:list => list.map(note => rowHtml(listRowOf(note))).join(''), tools,
+      // NTP-달력2: PC·펼친 폴드는 칸 안에 제목 3줄까지. 기록 노트(날짜는 기록이 정함)·잠긴 폴더 노트는 끌 수 없다(손잡이 없음).
+      titles:window.matchMedia(PROP_CELL_QUERY).matches, titleOf:n => (pinLock.noteHidden(n) ? '잠김' : noteLineTitle(n)), canDrag:n => !isRecordLineNote(n) && !pinLock.noteHidden(n),
       after:undated ? `<p class="nt-cal-undated" data-nt-cal-undated>${esc(prop.name)} 없음 ${undated}</p>` : ''});
     if (focus) rowsBox.querySelector(focus)?.focus({preventScroll:true});
   }
@@ -3596,6 +3599,24 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (view !== 'calendar' || busy || e.target.closest('button')) return;
     const cell = e.target.closest('[data-nt-cal-cell]'); if (!cell || !host.contains(cell)) return;
     closeMenu(); calDay = cell.dataset.ntCalCell; renderList();
+  });
+  // NTP-달력2: 칸 안 제목을 다른 날 칸에 놓으면 그 노트의 기준 날짜가 바뀐다(기준이 속성이면 그 속성 값, 아니면 노트 날짜 — 둘 다 읽은 판 조건 저장). 실패하면 그대로 두고 한 줄.
+  let calDropBusy = false;
+  mountCalendarDrag(host, {
+    enabled:() => view === 'calendar' && !busy && !calDropBusy && window.matchMedia(PROP_CELL_QUERY).matches,
+    titleOf:id => { const n = notes.find(x => x.id === id); return n ? (pinLock.noteHidden(n) ? '잠김' : noteLineTitle(n)) : ''; },
+    onDrop: async (id, day) => {
+      const note = notes.find(x => x.id === id); if (!note || calDropBusy || isRecordLineNote(note) || pinLock.noteHidden(note)) return;
+      const key = calKeyNow(); calDropBusy = true;
+      try {
+        const saved = key ? await saveNoteProps(id, {props:{...(note.props || {}), [key]:day}, version:note.updated_at}, rt) : await saveNoteDay(id, {day, version:note.updated_at}, rt);
+        notes = notes.map(n => n.id === id ? {...n, ...saved} : n);
+        if (selected?.id === id) { selected = {...selected, ...saved}; paintMeta(); }
+        calDay = day; renderList();
+        showToast(key ? '날짜를 바꿨어요.' : '노트 날짜를 바꿨어요.');
+      } catch (error) { showToast(error?.message || '날짜를 바꾸지 못했어요.'); renderList(); }
+      finally { calDropBusy = false; }
+    },
   });
   // V91-NM1(이슈 3788, 2026-12-08 사용자 "이 ... 은 거의 쓰질 않아 아예 없애줘" / "이렇게 빈칸에서 우클릭하면 다 나와"): 노트 화면 머리 ⋯ 단추는 없다
   // (숨김이 아니라 없음). 그 메뉴(빈 곳 메뉴 = from 'head', 고르기 중이면 'picked')는 목록 빈 곳에서 연다 — 기준표 C2·C5:
