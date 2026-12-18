@@ -263,7 +263,7 @@ test('자료실 390: 왼쪽 밀기 [옮기기]·[삭제] 칸 — 끝까지 밀�
   await expect(folderSheet(page)).toBeVisible(); // S69-62: [파일] '옮길 곳' 창과 같은 창
   await page.keyboard.press('Escape');
   await expect(folderSheet(page)).toHaveCount(0);
-  expect(state.trash).toEqual([]); // 되돌린 자료는 휴지통에 남지 않는다
+  expect(state.docTrash).toEqual([]); // 되돌린 자료는 휴지통에 남지 않는다
   expect(state.errors).toEqual([]);
 });
 

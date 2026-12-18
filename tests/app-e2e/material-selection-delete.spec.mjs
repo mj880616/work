@@ -100,7 +100,7 @@ for(const width of [390,1280]){
     await expect(page.locator('.kptu-ask')).toHaveCount(0);
     await expect(page.locator('[data-undo-notice] [data-undo-text]')).toHaveText('자료를 휴지통으로 옮겼어요.');
     await page.locator('[data-undo-notice] [data-undo-action]').click();
-    await expect(page.locator('#mrdMaterials .mrd-file-row')).toHaveCount(2);expect(state.trash).toEqual([]);
+    await expect(page.locator('#mrdMaterials .mrd-file-row')).toHaveCount(2);expect(state.docTrash).toEqual([]);
     await mrdMore(page);await remove.click();
     await expect(page.locator('#mrdMaterials .mrd-file-row')).toHaveCount(1);
     expect(state.deletes).toEqual([1,2].map(()=>({action:'delete-many',document_ids:['doc-0']})));
