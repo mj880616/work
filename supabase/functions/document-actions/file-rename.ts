@@ -16,6 +16,9 @@ export type RenameInput = { target: RenameTarget; id: string; driveFileId: strin
 export type RenameDeps = {
   // 내 로그인 토큰으로 PostgREST를 부른다. 실패하면 던진다({status}).
   userDb: (path: string, opts?: { method?: string; body?: unknown; prefer?: string }) => Promise<any>;
+  // TRASH-자료실자료 ②: 휴지통에 든 같은 파일 자료의 이름도 맞추는 읽기·쓰기(서버 키 — 내 토큰은 숨김 정책 때문에 휴지통 행을 못 본다).
+  // 작업공간은 ①에서 내 토큰(RLS)으로 읽은 행의 값만 넣고, 늘 휴지통 행(deleted_at=not.is.null)만 다룬다.
+  trashDb?: (path: string, opts?: { method?: string; body?: unknown; prefer?: string }) => Promise<any>;
   driveToken: () => Promise<string>;
   fetch: typeof fetch;
   now: () => number;
@@ -140,8 +143,9 @@ async function syncTasks(workspaceId: string, fileId: string, name: string, deps
 }
 
 // ④-3 자료: file_name을 바꾸고, 제목이 옛 파일 이름(확장자 있거나 없거나)과 같던 자료는 제목도 새 이름 부분으로.
-async function syncDocuments(workspaceId: string, fileId: string, oldName: string, name: string, deps: RenameDeps): Promise<number> {
-  const rows = await deps.userDb(`app_documents?workspace_id=eq.${enc(workspaceId)}&file_id=eq.${enc(fileId)}&select=id,title,file_name&limit=20`);
+// only: 휴지통 행을 맞출 때 붙는 조건(db = trashDb). 되살린 뒤 자료 이름과 Drive 이름이 어긋나지 않게 한다.
+async function syncDocuments(workspaceId: string, fileId: string, oldName: string, name: string, db: RenameDeps['userDb'], only = ''): Promise<number> {
+  const rows = await db(`app_documents?workspace_id=eq.${enc(workspaceId)}&file_id=eq.${enc(fileId)}${only}&select=id,title,file_name&limit=20`);
   const oldBase = splitFileName(oldName).base, newBase = splitFileName(name).base;
   let count = 0;
   for (const d of Array.isArray(rows) ? rows : []) {
@@ -149,7 +153,7 @@ async function syncDocuments(workspaceId: string, fileId: string, oldName: strin
     const title = String(d.title ?? '').trim();
     const body: Record<string, unknown> = { file_name: name };
     if (title && (title === oldName || title === oldBase || title === d.file_name || title === splitFileName(String(d.file_name ?? '')).base)) body.title = newBase;
-    const done = await deps.userDb(`app_documents?id=eq.${enc(d.id)}&workspace_id=eq.${enc(workspaceId)}&file_id=eq.${enc(fileId)}&select=id,file_name`, { method: 'PATCH', prefer: 'return=representation', body });
+    const done = await db(`app_documents?id=eq.${enc(d.id)}&workspace_id=eq.${enc(workspaceId)}&file_id=eq.${enc(fileId)}${only}&select=id,file_name`, { method: 'PATCH', prefer: 'return=representation', body });
     if (!Array.isArray(done) || done.length !== 1 || done[0].file_name !== name) throw fail('자료의 파일 이름을 맞추지 못했습니다.', 'RESULT_UNKNOWN', { drive_result: 'renamed' });
     count++;
   }
@@ -167,6 +171,7 @@ export async function renameFile(body: any, deps: RenameDeps) {
   // 이름이 같아도 어긋난 줄이 있으면 맞춘다(전에 일부만 맞춘 경우).
   const notes = await syncNotes(workspaceId, input.driveFileId, name, deps);
   const tasks = await syncTasks(workspaceId, input.driveFileId, name, deps);
-  const documents = await syncDocuments(workspaceId, input.driveFileId, oldName, name, deps);
+  const documents = await syncDocuments(workspaceId, input.driveFileId, oldName, name, deps.userDb);
+  if (deps.trashDb) await syncDocuments(workspaceId, input.driveFileId, oldName, name, deps.trashDb, '&deleted_at=not.is.null');
   return { ok: true, drive_file_id: input.driveFileId, name, unchanged: name === oldName, notes, updated: { notes: notes.length, tasks, documents } };
 }

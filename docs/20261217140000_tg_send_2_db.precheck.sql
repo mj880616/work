@@ -1,0 +1,28 @@
+-- SELECT only. Run before dry-run/apply (approved DB workflow or SQL Editor, phone path C). pg_catalog·information_schema·migration 기록만 읽는다(앱 표 줄·행 수·이름·본문 없음).
+-- 적용 전 기대: 예/아니오 항목은 모두 예. 권한 항목은 사후 확인과 비교용으로 값만 남긴다(기록).
+-- expect: new migration absent = 예
+-- expect: tg send db applied = 예
+-- expect: bundle tool list matches repository = 예
+-- expect: bundle router matches repository = 예
+-- expect: claim matches repository = 예
+-- expect: enqueue matches repository = 예
+-- expect: write log checks without new tools = 예
+-- expect: send checks without draft = 예
+-- expect: new table and columns absent = 예
+-- expect: new functions absent = 예
+-- expect: helpers present = 예
+-- expect: bundle router grants = 기록
+-- expect: claim grants = 기록
+select 'new migration absent' as item,case when not exists(select 1 from supabase_migrations.schema_migrations where version='20261217140000') then '예' else '아니오' end as value
+union all select 'tg send db applied',case when (select count(*) from supabase_migrations.schema_migrations where version='20261215030000' and name='tg_send_db')=1 then '예' else '아니오' end
+union all select 'bundle tool list matches repository',case when (select count(*) from pg_proc where oid=to_regprocedure('private.app_mcp_write_ext_tools()') and not prosecdef and md5(prosrc)='24ca9e7f927f62700a42783be35f1c8a')=1 then '예' else '아니오' end
+union all select 'bundle router matches repository',case when (select count(*) from pg_proc where oid=to_regprocedure('private.app_mcp_write_ext(text,jsonb)') and not prosecdef and md5(prosrc)='ccc370405e80b48b54737f099fffb115')=1 then '예' else '아니오' end
+union all select 'claim matches repository',case when (select count(*) from pg_proc where oid=to_regprocedure('public.app_tg_send_claim(uuid)') and prosecdef and md5(prosrc)='72f5cfa190e58ac29f636c9648944910')=1 then '예' else '아니오' end
+union all select 'enqueue matches repository',case when (select count(*) from pg_proc where oid=to_regprocedure('private.app_tg_send_enqueue(uuid,text,bigint[])') and prosecdef and md5(prosrc)='6d67e102ca24aa1e77e92b6bbc721d60')=1 then '예' else '아니오' end
+union all select 'write log checks without new tools',case when (select count(*) from pg_constraint where conrelid=to_regclass('public.app_mcp_write_log') and conname in ('app_mcp_write_log_tool_check','app_mcp_write_log_kind_check','app_mcp_write_log_action_check') and pg_get_constraintdef(oid) !~ 'prepare|tg_contact')=3 then '예' else '아니오' end
+union all select 'send checks without draft',case when (select count(*) from pg_constraint where conrelid=to_regclass('public.app_tg_sends') and conname in ('app_tg_sends_status_check','app_tg_sends_reason_check','app_tg_sends_source_check') and pg_get_constraintdef(oid) !~ 'draft|CANCELLED|''app''')=3 and (select count(*) from pg_constraint where conrelid=to_regclass('public.app_tg_send_items') and conname in ('app_tg_send_items_status_check','app_tg_send_items_reason_check') and pg_get_constraintdef(oid) !~ 'draft|CANCELLED')=2 then '예' else '아니오' end
+union all select 'new table and columns absent',case when to_regclass('public.app_tg_contacts') is null and not exists(select 1 from information_schema.columns where table_schema='public' and ((table_name='app_tg_sends' and column_name in ('drafted_at','draft_expires_at','content_hash','confirm_level','confirm_via','confirmed_at','preview','files')) or (table_name='app_tg_send_items' and column_name in ('peer_kind','contact_id')) or (table_name='app_tg_send_sessions' and column_name='always_app'))) then '예' else '아니오' end
+union all select 'new functions absent',case when (select count(*) from unnest(array['private.app_tg_aliases_ok(text[])','private.app_tg_roles_ok(jsonb)','private.app_tg_contacts_touch()','private.app_tg_norm(text)','private.app_tg_contact_view(uuid)','private.app_tg_contacts_match(uuid,text)','private.app_mcp_w_tg_contacts_resolve(jsonb)','private.app_tg_roles_in(uuid,jsonb)','private.app_tg_aliases_in(jsonb)','private.app_tg_version(text)','private.app_tg_contact_save_core(uuid,jsonb)','private.app_mcp_w_tg_contact_save(jsonb)','private.app_mcp_w_tg_contact_trash(jsonb)','private.app_tg_send_hash(uuid)','private.app_tg_send_drafts_expire(uuid)','private.app_tg_send_preview_text(uuid)','private.app_tg_send_always(uuid)','private.app_tg_send_prepare_core(uuid,text,jsonb)','private.app_tg_send_confirm_core(uuid,uuid,text,text)','private.app_tg_send_cancel_core(uuid,uuid)','private.app_mcp_w_tg_send_prepare(jsonb)','private.app_mcp_w_tg_send_confirm(jsonb)','private.app_mcp_w_tg_send_cancel(jsonb)','private.app_tg_send_always_put(uuid,boolean)','public.app_tg_send_app_confirm(uuid,text)','public.app_tg_send_app_cancel(uuid)','public.app_tg_send_drafts_open()','public.app_tg_send_always_set(boolean)','public.app_tg_send_draft_open(uuid)','public.app_tg_send_preview_put(uuid,jsonb)']) f where to_regprocedure(f) is not null)=0 then '예' else '아니오' end
+union all select 'helpers present',case when to_regprocedure('private.app_mcp_write_gate(text)') is not null and to_regprocedure('private.app_mcp_write_note(uuid,text,text,uuid,date,text,jsonb,integer,integer,timestamptz)') is not null and to_regprocedure('private.app_tg_send_ready(uuid,boolean)') is not null and to_regprocedure('private.app_tg_send_my_ws()') is not null and to_regprocedure('private.app_mcp_uuid(text)') is not null and to_regclass('public.app_suborganizations') is not null then '예' else '아니오' end
+union all select 'bundle router grants',(select coalesce(proacl::text,'default') from pg_proc where oid=to_regprocedure('private.app_mcp_write_ext(text,jsonb)'))
+union all select 'claim grants',(select coalesce(proacl::text,'default') from pg_proc where oid=to_regprocedure('public.app_tg_send_claim(uuid)'));

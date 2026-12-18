@@ -1,0 +1,14 @@
+-- SELECT only. Save before apply. System catalogs, information_schema and the migration history only (no app table rows).
+-- 이번에 바꾸는 함수 셋·제약 여덟의 정의 해시와, 새 표·새 칸·새 함수가 없음(또는 있음)과 migration 기록을 남긴다(되돌린 뒤 같은지 대조).
+select 'function' as kind,p.oid::regprocedure::text as name,p.prosecdef::text||':'||coalesce(array_to_string(p.proconfig,','),'')||':'||coalesce(p.proacl::text,'default')||':'||md5(p.prosrc) as definition
+  from pg_proc p where p.oid in (to_regprocedure('private.app_mcp_write_ext_tools()'),to_regprocedure('private.app_mcp_write_ext(text,jsonb)'),to_regprocedure('public.app_tg_send_claim(uuid)'))
+union all select 'new function',f,coalesce(to_regprocedure(f)::text,'absent') from unnest(array['private.app_tg_aliases_ok(text[])','private.app_tg_roles_ok(jsonb)','private.app_tg_contacts_touch()','private.app_tg_norm(text)','private.app_tg_contact_view(uuid)','private.app_tg_contacts_match(uuid,text)','private.app_mcp_w_tg_contacts_resolve(jsonb)','private.app_tg_roles_in(uuid,jsonb)','private.app_tg_aliases_in(jsonb)','private.app_tg_version(text)','private.app_tg_contact_save_core(uuid,jsonb)','private.app_mcp_w_tg_contact_save(jsonb)','private.app_mcp_w_tg_contact_trash(jsonb)','private.app_tg_send_hash(uuid)','private.app_tg_send_drafts_expire(uuid)','private.app_tg_send_preview_text(uuid)','private.app_tg_send_always(uuid)','private.app_tg_send_prepare_core(uuid,text,jsonb)','private.app_tg_send_confirm_core(uuid,uuid,text,text)','private.app_tg_send_cancel_core(uuid,uuid)','private.app_mcp_w_tg_send_prepare(jsonb)','private.app_mcp_w_tg_send_confirm(jsonb)','private.app_mcp_w_tg_send_cancel(jsonb)','private.app_tg_send_always_put(uuid,boolean)','public.app_tg_send_app_confirm(uuid,text)','public.app_tg_send_app_cancel(uuid)','public.app_tg_send_drafts_open()','public.app_tg_send_always_set(boolean)','public.app_tg_send_draft_open(uuid)','public.app_tg_send_preview_put(uuid,jsonb)']) f
+union all select 'table',t,coalesce(to_regclass(t)::text,'absent') from unnest(array['public.app_tg_contacts']) t
+union all select 'column',c.table_name||'.'||c.column_name,c.data_type||':'||c.is_nullable||':'||coalesce(c.column_default,'') from information_schema.columns c
+  where c.table_schema='public' and c.table_name in ('app_tg_sends','app_tg_send_items','app_tg_send_sessions')
+union all select 'constraint',conrelid::regclass::text||'.'||conname,md5(pg_get_constraintdef(oid)) from pg_constraint
+  where (conrelid='public.app_mcp_write_log'::regclass and conname in ('app_mcp_write_log_tool_check','app_mcp_write_log_kind_check','app_mcp_write_log_action_check'))
+     or (conrelid='public.app_tg_sends'::regclass and conname like 'app_tg_sends_%')
+     or (conrelid='public.app_tg_send_items'::regclass and conname like 'app_tg_send_items_%')
+union all select 'history',version,name from supabase_migrations.schema_migrations where version in ('20261215030000','20261217140000')
+order by 1,2,3;
