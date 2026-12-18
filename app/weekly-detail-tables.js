@@ -4,18 +4,22 @@
 //   [넣기] = 표 하나(회의제목·일시/장소만). [빼기] = 이번 주 제안에서 뺌(되돌리기 알림). 답은 지금 길(동작 기록 칸 'details' take·drop·none) 그대로.
 // - 본문: 넣을 때마다 '(1) 제목', '(2) 제목'… + 바로 밑에 표(칸: 회의제목·일시/장소·참석자·내용·차기일정 — 서식 상자 칸 그대로, weekly-detail-tables.mjs).
 //   (n) 머리 = 초록((1) 단계 토큰) + ⋮([회의 결과 불러오기](넣은 회의에 결과가 있을 때)·[삭제]). 줄을 끌어 순서를 바꾸면 번호를 다시 매긴다(키보드 Alt+↑↓ — reorder-drag.js).
-//   칸은 눌러 바로 쓴다(빈 칸은 흐린 칸 이름 자리표시). 칸을 떠나면 그 칸만 저장. 맨 아래 [+ 표 추가](빈 표).
+//   칸은 눌러 바로 쓴다(빈 칸은 흐린 칸 이름 자리표시). 칸을 떠나면 그 칸만 저장. 맨 아래 [+ 표 추가].
+// - 요청 4726(2026-12-18): 제안 아래 접힌 '늘 빼는 회의 n' = 늘 빼기 목록(낱말·이름)에 걸리거나 이번 주에 [빼기]한 회의 + 까닭 + [불러오기](결과가 없으면 [넣기]). 제안이 없어도 보인다.
+//   그 안 [늘 빼기 목록] = 항목마다 이번 주에 걸린 회의와 [삭제], 맨 아래 [낱말 | 이름] 칸 [추가](서버 칸은 그대로 app_profiles.weekly_hidden_meeting_kinds, journal-meeting-kinds.js).
+//   [+ 표 추가] = 작은 고르기창: 빈 표 / 그 주 사업 보고 모두(빠진 것도 까닭과 함께). 그 주 사업 보고가 없으면 바로 빈 표.
 // - 저장: 그 주 주간보고 행 draft.hand.tables(weekly-hand.mjs) — 누름 한 번 = changeWeekDocs 한 번(다시 읽고 그 칸만, 동작 기록 picks 를 같은 쓰기에).
 // 자리 하나의 그리기 주인은 이 모듈 하나(journal.js 는 자리만 찾아 부른다). 브라우저 저장소에 아무것도 두지 않는다. 글은 로그에 쓰지 않는다.
 import {changeWeekDocs, draftHand, withHand, withLinePick, detailPick} from './weekly-draft-store.js';
 import {handTables, withHandTables, withDetailDrop} from './weekly-hand.mjs';
 import * as T from './weekly-detail-tables.mjs';
 import {meetingName} from './journal-data.js';
+import {isWordEntry, ruleEntry, ruleText, ruleOf, WORD_MIN} from './journal-meeting-kinds.js';
 import {mountReorder} from './reorder-drag.js';
 import {rowMore} from './row-more.js';
 import {fitAll} from './auto-grow.js';
 import {waitHtml} from './wait-state.js';
-import {notify, askConfirm} from './small-notice.js';
+import {notify, askConfirm, askChoice} from './small-notice.js';
 import {newId} from './weekly-exec-requests.js';
 
 export const TEXT = Object.freeze({
@@ -26,10 +30,13 @@ export const TEXT = Object.freeze({
   full:`표는 ${T.TABLES_MAX}개까지예요.`,
   ask:'칸에 쓴 글을 회의 결과로 바꿀까요?',
   noResult:'회의 결과 없음',
+  skip:'늘 빼는 회의', rules:'늘 빼기 목록', dropped:'이번 주에 뺌', used:'넣음', blank:'빈 표', pick:'사업 보고에서 선택',
+  ruleBad:`낱말은 ${WORD_MIN}글자 이상, 쉼표와 * 없이 적어 주세요.`, ruleHave:'이미 목록에 있어요.', noRules:'늘 빼는 것이 없어요.',
 });
 const MEETING_COLS = 'id,title,series_name,round_no,meeting_at,location,attendees,transcript_text,decisions,next_plan,activity_kind';
 const enc = encodeURIComponent;
 let ui = null, drag = null;
+let live = () => {}; // 이 자리를 가장 최근 재료로 다시 그리기 — 5초 [되돌리기]처럼 늦게 눌린 것이 옛 목록으로 그리지 않게
 // 앞 칸 저장이 도는 동안 떠난 칸의 글(칸 → 글). 예전에는 저장 중이면 그 칸 저장을 그냥 버리고, 저장 뒤 다시 그릴 때 서버 글로 덮어 쓴 글이 사라졌다.
 // 저장이 끝나 새 판을 그린 뒤 하나씩 이어 저장한다(그 사이 그 칸은 서버 글로 덮지 않음). 탭 메모리뿐.
 const queued = new Map();
@@ -37,14 +44,17 @@ const queued = new Map();
 // 예전에는 그 누름을 그냥 버려 [+ 표 추가]를 눌러도 아무 일이 없었다. 저장이 끝나 새 판을 그린 뒤, 기다리던 칸 저장 다음에 한 번 이어서 한다(겹쳐 누르면 첫 누름 하나만). 탭 메모리뿐.
 const ACTS = Object.freeze(['wdtAdd', 'wdtPut', 'wdtLoad', 'wdtDrop', 'wdtReload', 'wdtDel']);
 let waiting = null;
-const fresh = start => ({start, saving:false, status:'', error:false, sugOpen:true, focus:''});
+// 접고 편 것과 쓰던 낱말은 저장 뒤 새로 그려도 그대로.
+const keepOpen = u => ({sugOpen:u.sugOpen, skipOpen:u.skipOpen, rulesOpen:u.rulesOpen, ruleMode:u.ruleMode, ruleDraft:u.ruleDraft});
+const why = item => (item.dropped && !item.rule ? TEXT.dropped : item.rule ? `${isWordEntry(item.rule) ? '낱말' : '이름'} ‘${ruleText(item.rule)}’` : '');
+const fresh = start => ({start, saving:false, status:'', error:false, sugOpen:true, skipOpen:false, rulesOpen:false, ruleMode:'word', ruleDraft:'', ruleBusy:false, focus:''});
 const makeId = () => newId().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || `t${Date.now().toString(36)}`;
 
 // slot: 자리, model: weeklySummary 결과(hand·meetings), meetings: 그 주 읽은 사업 보고 행(회의 결과가 있는지·이름), start: 그 주 월요일.
-export function paintDetailTables(slot, {model, meetings = [], start, rt = window.KPTURuntime, onSaved = () => {}, redraw = () => {}}) {
+export function paintDetailTables(slot, {model, meetings = [], start, rt = window.KPTURuntime, onSaved = () => {}, redraw = () => {}, rules = null, setRule = null}) {
   if (!slot) return;
   if (!ui || ui.start !== start) { ui = fresh(start); queued.clear(); waiting = null; }
-  drag?.destroy(); drag = null;
+  drag?.destroy(); drag = null; live = redraw;
   const doc = slot.ownerDocument;
   const el = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const btn = (text, data, cls = 'row-act wdt-act') => { const b = el('button', cls, text); b.type = 'button'; Object.assign(b.dataset, data); return b; };
@@ -55,6 +65,8 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
   const tables = T.readTables(hand.tables), busy = ui.saving;
   const raw = new Map((Array.isArray(meetings) ? meetings : []).filter(m => m?.id).map(m => [`meeting:${String(m.id).toLowerCase()}`, m]));
   const sugg = mt && !mt.loading ? T.suggestions(mt.items, tables) : [];
+  const all = mt && !mt.loading ? mt.all ?? [] : [], skipped = T.skippedMeetings(all, tables), canRule = Array.isArray(rules) && !!setRule;
+  const nameText = item => { const m = raw.get(item.ref); return `${item.day ? `${T.dotDay(item.day)} ` : ''}${m ? meetingName(m) : item.text}`; }; // '날짜 제목'(시각 없이)
   // 다시 그리기 전에 쓰던 칸(아직 저장 안 한 글·커서)을 잡아 두었다가 새 칸에 되살린다(저장 뒤 화면 전체가 다시 그려져도 쓰던 글이 사라지지 않게).
   const active = slot.contains(doc.activeElement) && doc.activeElement?.dataset?.wdtCell ? {cell:doc.activeElement.dataset.wdtCell, value:doc.activeElement.value, at:[doc.activeElement.selectionStart, doc.activeElement.selectionEnd]} : null;
 
@@ -62,6 +74,7 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
   // 바뀐 칸만 맞춘다 — 쓰던 칸(초점·커서·한글 조합)과 화면 자리를 건드리지 않게. 초점이 있는 칸은 밖에서 온 글로 덮지 않는다(떠날 때 그 칸만 저장, 위 active 와 같은 규칙).
   const shape = JSON.stringify({busy, status:ui.status || '', error:!!ui.error, n:tables.length >= T.TABLES_MAX,
     sugg:sugg.map(item => { const m = raw.get(item.ref); return [item.ref, item.day ?? '', m ? meetingName(m) : item.text, !!m && T.hasResult(m)]; }),
+    skip:skipped.map(i => [i.ref, nameText(i), why(i), !!raw.get(i.ref) && T.hasResult(raw.get(i.ref))]), open:[ui.rulesOpen, ui.ruleMode, ui.ruleBusy], rules:canRule ? rules : null, caught:all.map(i => i.rule ?? ''),
     tables:tables.map(t => t.id)});
   const drawnRoot = slot.firstElementChild;
   if (drawnRoot?.matches?.('[data-wdt]') && drawnRoot.dataset.wdtShape === shape && !ui.focus) { refresh(drawnRoot); return; }
@@ -73,7 +86,7 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
     const sum = el('summary', 'wdt-sugg-head', `제안 ${sugg.length}`); box.append(sum);
     const ul = el('ul', 'wdt-sugg-list');
     for (const item of sugg) {
-      const m = raw.get(item.ref), can = !!m && T.hasResult(m), text = `${item.day ? `${T.dotDay(item.day)} ` : ''}${m ? meetingName(m) : item.text}`; // '날짜 제목'(시각 없이)
+      const m = raw.get(item.ref), can = !!m && T.hasResult(m), text = nameText(item);
       const li = el('li', 'wdt-sugg-row'); li.dataset.wdtSuggRow = item.ref;
       const t = el('span', 'wdt-sugg-text', text); t.title = text;
       const acts = el('span', 'wdt-acts btn-row');
@@ -87,6 +100,7 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
     }
     box.append(ul); parts.push(box);
   }
+  if (skipped.length || (canRule && (sugg.length || rules.length))) parts.push(skipBox());
   // ---- 표 ----
   const list = el('ol', 'wdt-list'); list.dataset.reorderList = 'wdt'; list.dataset.wdtList = '';
   tables.forEach((t, i) => {
@@ -116,6 +130,7 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
   }
   fitAll(root);
   root.querySelector('[data-wdt-sugg]')?.addEventListener('toggle', e => { ui.sugOpen = e.target.open; });
+  root.querySelector('[data-wdt-skip]')?.addEventListener('toggle', e => { ui.skipOpen = e.target.open; });
   for (const [cell, value] of queued) { const x = root.querySelector(`[data-wdt-cell="${CSS.escape(cell)}"]`); if (x && x !== doc.activeElement) { x.value = value; fitAll(x); } }
   bind(root);
   if (ui.focus && !active) { root.querySelector(ui.focus)?.focus({preventScroll:false}); ui.focus = ''; }
@@ -136,8 +151,80 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
     }
     if (!waiting) return;
     const w = waiting; waiting = null;
+    if (w.run) { w.run(); return; }
     const b = [...box.querySelectorAll('button')].find(x => x.dataset[w.act] === w.value);
     if (b && !b.disabled) act(b);
+  }
+
+  // '늘 빼는 회의 n'(접기): 회의마다 까닭과 단추 하나, 맨 아래 [늘 빼기 목록].
+  function skipBox() {
+    const box = el('details', 'wdt-sugg'); box.dataset.wdtSkip = ''; box.open = ui.skipOpen;
+    box.append(el('summary', 'wdt-sugg-head', `${TEXT.skip} ${skipped.length}`));
+    const ul = el('ul', 'wdt-sugg-list');
+    for (const item of skipped) {
+      const m = raw.get(item.ref), can = !!m && T.hasResult(m), text = nameText(item);
+      const li = el('li', 'wdt-sugg-row'); li.dataset.wdtSkipRow = item.ref;
+      const t = el('span', 'wdt-sugg-text', text); t.title = text; t.append(' ', el('small', 'wdt-why', why(item)));
+      const b = btn(can ? '불러오기' : '넣기', can ? {wdtLoad:item.ref} : {wdtPut:item.ref}); b.setAttribute('aria-label', `${can ? '회의 결과 불러오기' : '표로 넣기'}: ${text}`); b.disabled = busy;
+      li.append(t, b); ul.append(li);
+    }
+    if (skipped.length) box.append(ul);
+    if (canRule) {
+      const open = btn(TEXT.rules, {wdtRules:''}); open.setAttribute('aria-expanded', String(!!ui.rulesOpen));
+      const foot = el('div', 'wdt-rules-foot'); foot.append(open); box.append(foot);
+      if (ui.rulesOpen) box.append(rulesPart());
+    }
+    return box;
+  }
+  function rulesPart() {
+    const part = el('div', 'wdt-rules'); part.dataset.wdtRulesPart = '';
+    const ul = el('ul', 'wdt-sugg-list');
+    for (const entry of rules) {
+      const hits = all.filter(i => ruleOf(raw.get(i.ref), [entry])).map(nameText);
+      const li = el('li', 'wdt-sugg-row'); li.dataset.wdtRule = entry;
+      const t = el('span', 'wdt-rule-text', ruleText(entry)); t.append(' ', el('small', 'wdt-why', [isWordEntry(entry) ? '낱말' : '이름', ...hits].join(' · ')));
+      const del = btn('삭제', {wdtRuleDel:entry}, 'row-act wdt-act is-danger'); del.setAttribute('aria-label', `늘 빼기에서 삭제: ${ruleText(entry)}`); del.disabled = busy || ui.ruleBusy;
+      li.append(t, del); ul.append(li);
+    }
+    part.append(rules.length ? ul : el('p', 'journal-muted', TEXT.noRules));
+    const form = el('div', 'wdt-rule-form');
+    const seg = el('span', 'ds-seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', '늘 빼기 종류');
+    for (const [mode, text] of [['word', '낱말'], ['name', '이름']]) { const b = btn(text, {wdtRuleMode:mode}, 'ds-seg-btn'); b.setAttribute('aria-pressed', String(ui.ruleMode === mode)); seg.append(b); }
+    const input = el('input', 'wdt-rule-input'); input.type = 'text'; input.value = ui.ruleDraft; input.maxLength = 60; input.autocomplete = 'off'; input.dataset.wdtRuleInput = ''; input.id = 'wdt-rule-input'; input.disabled = ui.ruleBusy;
+    input.placeholder = ui.ruleMode === 'word' ? '이름에 든 낱말' : '회의 이름 그대로'; input.setAttribute('aria-label', input.placeholder);
+    const add = btn('추가', {wdtRuleAdd:''}); add.disabled = busy || ui.ruleBusy;
+    const hint = el('small', 'wdt-why wdt-rule-hint'); hint.dataset.wdtRuleHint = ''; hint.setAttribute('aria-live', 'polite');
+    const show = () => { const entry = ruleEntry(ui.ruleMode, ui.ruleDraft), hits = entry ? all.filter(i => ruleOf(raw.get(i.ref), [entry])).map(nameText) : []; hint.textContent = entry ? `이번 주에 걸리는 회의: ${hits.length ? hits.join(' · ') : '없음'}` : ''; };
+    input.addEventListener('input', () => { ui.ruleDraft = input.value; show(); });
+    input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); void addRule(); } });
+    show(); form.append(seg, input, add); part.append(form, hint);
+    return part;
+  }
+  function askRedraw(focus) { ui.focus = focus; live(); }
+  async function addRule() {
+    if (ui.ruleBusy) return;
+    const entry = ruleEntry(ui.ruleMode, ui.ruleDraft), bad = !entry ? TEXT.ruleBad : rules.includes(entry) ? TEXT.ruleHave : '';
+    if (bad) { notify(bad, {error:true}); slot.querySelector('[data-wdt-rule-input]')?.focus(); return; }
+    ui.ruleDraft = '';
+    if (!(await changeRules(entry, true))) ui.ruleDraft = ruleText(entry);
+  }
+  async function changeRules(entry, on, undo = true) {
+    ui.ruleBusy = true; askRedraw('');
+    // 저장되면 journal.js 가 새 목록으로 이 자리를 다시 그린다(done = 그리기 직전). 실패하면 여기서 그대로 다시.
+    const done = () => { ui.ruleBusy = false; ui.focus = '[data-wdt-rule-input]'; };
+    const ok = await setRule(entry, on, done);
+    if (ok && undo) notify(on ? '늘 빼기에 더했어요.' : '늘 빼기에서 삭제했어요.', {ms:5000, undo:() => { void changeRules(entry, !on, false); }});
+    if (!ok) { notify(TEXT.saveFailed, {error:true}); done(); live(); }
+    return ok;
+  }
+  // [+ 표 추가]: 빈 표 / 그 주 사업 보고 모두. 앞 저장이 도는 동안 골랐으면 끝난 뒤 이어서(waiting).
+  async function addTable(anchor) {
+    const list = T.pickable(all, tables);
+    const notes = i => [i.used ? TEXT.used : why(i), raw.get(i.ref) && T.hasResult(raw.get(i.ref)) ? '' : TEXT.noResult].filter(Boolean).join(' · ');
+    const picked = list.length ? await askChoice(anchor, {text:TEXT.pick, doc, choices:[{value:'', label:TEXT.blank}, ...list.map(i => ({value:i.ref, label:nameText(i), note:notes(i), disabled:i.used}))]}) : '';
+    if (picked == null) return;
+    const run = () => { if (picked) { const m = raw.get(picked); void insert(picked, !!m && T.hasResult(m)); } else { const id = makeId(); void save(l => T.withTable(l, {id}), '표를 더했어요.', `[data-wdt-cell="${id}:title"]`); } };
+    if (ui.saving) waiting ||= {run}; else run();
   }
 
   // (n) 머리 줄: 차례 + 제목 + ⋮([회의 결과 불러오기](넣은 회의에 결과가 있을 때)·[삭제]).
@@ -176,18 +263,23 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
       onStep:(id, dir) => { const at = tables.findIndex(x => x.id === id); if (at >= 0) save(l => T.movedTable(l, id, Math.max(0, at + dir)), '순서를 바꿨어요.', `[data-wdt-table="${id}"] [data-wdt-more] > summary`); }});
   }
 
-  function itemOf(ref) { return sugg.find(s => s.ref === ref) ?? (mt?.items ?? []).find(s => s.ref === ref) ?? null; }
+  function itemOf(ref) { return sugg.find(s => s.ref === ref) ?? (mt?.items ?? []).find(s => s.ref === ref) ?? all.find(s => s.ref === ref) ?? null; }
   function onClick(event) {
     const b = event.target.closest?.('button');
     if (!b || !event.currentTarget.contains(b) || b.disabled) return;
     const menu = b.closest('details.row-more'); if (menu) menu.open = false;
+    if ('wdtRules' in b.dataset || b.dataset.wdtRuleMode) { act(b); return; } // 접고 펴는 것은 앞 저장을 기다리지 않는다
     if (ui.saving) { const key = ACTS.find(k => k in b.dataset); if (key && !waiting) waiting = {act:key, value:b.dataset[key]}; return; } // 저장이 끝나면 이어서(flush)
     act(b);
   }
   // 단추 하나의 일(바로 누를 때와 저장 뒤 이어서 할 때 같은 길).
   function act(b) {
     const d = b.dataset, menu = b.closest('details.row-more');
-    if ('wdtAdd' in d) { const id = makeId(); void save(l => T.withTable(l, {id}), '표를 더했어요.', `[data-wdt-cell="${id}:title"]`); return; }
+    if ('wdtAdd' in d) { void addTable(b); return; }
+    if ('wdtRules' in d) { ui.rulesOpen = !ui.rulesOpen; askRedraw('[data-wdt-rules]'); return; }
+    if (d.wdtRuleMode) { ui.ruleMode = d.wdtRuleMode; askRedraw('[data-wdt-rule-input]'); return; }
+    if ('wdtRuleAdd' in d) { void addRule(); return; }
+    if (d.wdtRuleDel) { void changeRules(d.wdtRuleDel, false); return; }
     if (d.wdtPut) { void insert(d.wdtPut, false); return; }
     if (d.wdtLoad) { if (b.getAttribute('aria-disabled') === 'true') return; void insert(d.wdtLoad, true); return; }
     if (d.wdtDrop) { void dropSugg(d.wdtDrop, true); return; }
@@ -268,7 +360,7 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
         return out;
       }}, rt);
       if (r.missing) { ui = {...fresh(start), status:TEXT.missing, error:true}; waiting = null; redraw(); return false; }
-      ui = {...fresh(start), sugOpen:ui.sugOpen, status:full ? TEXT.full : '', error:full, focus};
+      ui = {...fresh(start), ...keepOpen(ui), status:full ? TEXT.full : '', error:full, focus};
       if (done && !full) notify(done, {ms:5000});
       onSaved(r.row);
       return !full;

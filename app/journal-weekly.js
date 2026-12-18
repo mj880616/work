@@ -26,7 +26,7 @@ import {weekDays, workLines, shortDay, reportDay, tasksOn, pendingOn, meetingsOn
   compareOrgSections, journalMemosOn, documentLine, docDay, sharePageLine, UNSORTED, OTHERS, DONE_TASK_DAYS, doneCoverFrom, pendingCoverTo, PENDING_DAYS, todayKey, WEEK_READ_CAP} from './journal-data.js';
 import {requestTagsHtml, requestPrefix} from './update-requests.js';
 import {seoulDateKey, addSeoulDays, seoulClock} from './meeting-time.js';
-import {meetingKindKey, meetingKindName, reportsMeeting, validKindKey} from './journal-meeting-kinds.js';
+import {meetingKindKey, meetingKindName, reportsMeeting, ruleOf, validKindKey} from './journal-meeting-kinds.js';
 import {itemWhat} from './weekly-hwpx/schedule.mjs';
 import {colGripHtml} from './weekly-cols.js'; // WEEKLY-조직이름한줄 덧붙임: 표 칸 폭 끌기 손잡이(공용 col-resize.js)
 import {annotateCalendar, memoryTitle, idleWeeks, visibleCalendar} from './weekly-schedule-memory.js';
@@ -277,15 +277,18 @@ export function weeklySummary({start, lines, linesState = 'ok', materials = {}, 
   const rawOrg = days.flatMap(day => orgNewsOn({basket:ok(m, 'basket'), orgUpdates:ok(m, 'orgUpdates')}, day, {open:true, body:true}).flatMap(section =>
     section.items.map((text, i) => ({day, name:section.name, text, requests:section.tags?.[i] || [], ref:refOfOpen(section.opens?.[i]), open:section.opens?.[i] || null, ...(section.bodies?.[i] ? {body:section.bodies[i]} : {})})).map(withPhotos)));
   const rawMeetings = kinds?.status === 'loading' ? [] : (() => {
-    const list = kinds?.status === 'ok' ? kinds.list : null, read = ok(m, 'meetings'), items = [], off = new Map();
+    const list = kinds?.status === 'ok' ? kinds.list : null, read = ok(m, 'meetings'), items = [], off = new Map(), all = [];
     for (const day of days) for (const meeting of read ? meetingsOn(read, day) : []) {
+      // 요청 4726: 그 주 사업 보고 모두(한 줄 업데이트·늘 빼는 회의도) — 2) 세부 내용 [+ 표 추가]에서 고른다. rule = 이 회의를 빼는 '늘 빼기' 항목.
+      const rule = ruleOf(meeting, list);
+      all.push({day, text:meetingLine(meeting), kind:meetingKindKey(meetingKindName(meeting)), ref:meetingRef(meeting.id), ...(rule ? {rule} : {}), ...(isOneline(meeting) ? {oneline:true} : {})});
       // MTG-한줄업데이트: 한 줄 업데이트는 ② 사업 요약 표에만(③ 회의·활동 결과에는 넣지 않음 — 겹침 방지).
       if (isOneline(meeting)) continue;
       const name = meetingKindName(meeting), key = meetingKindKey(name);
       if (!reportsMeeting(meeting, list)) { const entry = off.get(key) || off.set(key, {key, name, count:0}).get(key); entry.count++; continue; }
       items.push({day, text:meetingLine(meeting), kind:key, kindName:name, ref:meetingRef(meeting.id), targets:meeting.link_targets || []});
     }
-    return {items, off:[...off.values()]};
+    return {items, off:[...off.values()], all};
   })();
   const ovRows = m.overlaps?.status === 'ok' && !m.overlaps.items?.missing ? m.overlaps.items.rows : null;
   const shownRefs = new Set([...rawRecords, ...rawOrg, ...(rawMeetings.items || [])].map(i => i.ref).filter(Boolean));
@@ -339,7 +342,8 @@ export function weeklySummary({start, lines, linesState = 'ok', materials = {}, 
       .filter(item => !(item.ref && edits.get(item.ref)?.drop))
       .map(item => { const e = item.ref ? edits.get(item.ref) : null; return e?.text ? {...item, text:e.text, edited:true, original:item.text} : item; });
     const added = handRows(detailHand, 'details').map(r => ({day:'', text:r.text, hand:r.id}));
-    return {items:[...items, ...added], hidden:rawMeetings.off, editable:kinds?.status === 'ok' && !!kinds.list,
+    const all = (rawMeetings.all ?? []).map(item => (item.ref && edits.get(item.ref)?.drop ? {...item, dropped:true} : item));
+    return {items:[...items, ...added], all, hidden:rawMeetings.off, editable:kinds?.status === 'ok' && !!kinds.list,
       detailEditable:fileEdits.editable, row:draftRead?.row ?? null};
   });
 

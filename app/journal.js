@@ -52,7 +52,7 @@ import {requestBasketNoteFrom, requestNoteDocFrom, requestTaskOpen, takeBasketRe
 import {flashRecord, orgRecordSelector} from './record-flash.js';
 import {scopeKey, hasLines, keepLines} from './work-scope-model.mjs';
 import {requestLibraryDocument} from './basket-library-send.js';
-import {readKinds, changeKind} from './journal-meeting-kinds.js';
+import {readKinds, changeKind, changeRule} from './journal-meeting-kinds.js';
 import {mountHomeSummary} from './home-summary.js';
 import {homeAsks, homeAsksKnown, HOME_ASKS_EVENT} from './home-asks.js'; // HOME-잊지말기한줄: 할 일 칸 맨 아래 '잊지 말기 n ›'(숫자 주인 하나)
 import {forgetLine} from './home-forget-line.js';
@@ -1081,7 +1081,7 @@ function paintDetailSlot(host = $('[data-journal-weekly]'), weekModel = null) {
   const slot = host?.querySelector('[data-journal-weekly-detail-slot]');
   if (mode !== 'week' || !W || !slot || !isRecordWeek(start)) return; // 그 자리가 지금 없으면 그릴 것도 없다(다음 그리기가 새 판으로)
   const model = weekModel ?? W.weeklySummary({start, ...reportLines(), materials, doneDays, kinds, memory});
-  slotPaint(W.paintDetailTables, slot, {model, meetings:materials.meetings?.status === 'ok' && Array.isArray(materials.meetings.items) ? materials.meetings.items : [], start, rt, onSaved:detailSaved(start)});
+  slotPaint(W.paintDetailTables, slot, {model, meetings:materials.meetings?.status === 'ok' && Array.isArray(materials.meetings.items) ? materials.meetings.items : [], start, rt, onSaved:detailSaved(start), rules:kinds.status === 'ok' ? kinds.list : null, setRule:setMeetingRule});
 }
 // 한글 파일 상자가 임시저장을 쓴 뒤 돌려준 판: 글(draft)이 화면이 이미 그린 판과 같으면(방금 화면에서 저장한 것을 상자가 맞춰 다시 쓴 것 등) 전체를 다시 그리지 않는다.
 // 상자 쪽 상태(일정 고침·기억)로 그리는 5. 주요 일정 칸만 그 칸 자리에서 다시(S67-30 길 — 위쪽 칸은 그대로라 화면이 움직이지 않음), 2. 2) 표는 바뀐 칸만.
@@ -1660,6 +1660,17 @@ async function toggleKind(key, hide, name) {
     if (result.ok) { kinds = {status:'ok', list:result.list}; status.textContent = hide ? `'${name}' 종류는 앞으로 주간 보고에서 빼요.` : `'${name}' 종류를 주간 보고에 다시 올려요.`; }
     else status.textContent = '저장하지 못했어요. 다시 시도해 주세요.';
     renderDay(); renderWeekly_();
+  } finally { kindsBusy = false; }
+}
+// 요청 4726: 2) 세부 내용의 '늘 빼기 목록'에서 낱말·이름 하나를 더하거나 지운다(같은 서버 칸). 반환 true = 저장됨.
+async function setMeetingRule(entry, on, beforeDraw = () => {}) {
+  if (kindsBusy || kinds.status !== 'ok') return false;
+  const scope = ownerScope(rt); kindsBusy = true;
+  try {
+    const result = await changeRule(entry, on, rt);
+    if (scope !== ownerScope(rt) || !result.ok) return false;
+    kinds = {status:'ok', list:result.list}; beforeDraw(); renderDay(); renderWeekly_();
+    return true;
   } finally { kindsBusy = false; }
 }
 // ---- S46-22 제안 [×]·학습: 이번 주 picks 는 그 주 행(materials.weekDraft), 지난 주들은 weekly-picks.js 가 읽어 둔다. ----

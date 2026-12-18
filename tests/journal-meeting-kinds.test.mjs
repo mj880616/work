@@ -181,3 +181,19 @@ test('주간 정리: 회의를 못 읽으면 지금처럼 못 읽음 표시(거�
   const w = (await weekly).weeklySummary({...base, materials:{...sources, meetings:{status:'failed'}}, kinds:DEFAULT}).meetings;
   assert.deepEqual(w.failed, ['meetings']); assert.deepEqual(w.items, []);
 });
+test('요청 4726 늘 빼기 목록: 낱말·이름 항목 만들기, 어느 항목에 걸렸나, 하나씩 더하고 지우기', async () => {
+  const m = await import('../app/journal-meeting-kinds.js'), meet = name => ({series_name:name});
+  assert.equal(m.ruleEntry('word', ' 가상 집행위 '), '*가상집행위*');
+  assert.equal(m.ruleEntry('name', '가상 정례 모임'), '가상정례모임');
+  for (const bad of ['', '회', 'a*b', '가,나']) assert.equal(m.ruleEntry('word', bad), '');
+  const list = ['가상정례모임', '*집행위*'];
+  assert.equal(m.ruleOf(meet('가상 협의체 집행위원회'), list), '*집행위*');
+  assert.equal(m.ruleOf(meet('가상 정례 모임'), list), '가상정례모임');
+  assert.equal(m.ruleOf(meet('가상 간담회'), list), '');
+  // 까닭이 있는 회의 = 주간 보고에서 빠지는 회의(reportsMeeting)와 늘 같다.
+  for (const n of ['가상 협의체 집행위원회', '가상 정례 모임', '가상 간담회', '']) assert.equal(!!m.ruleOf(meet(n), list), !m.reportsMeeting(meet(n), list));
+  assert.deepEqual(m.withRuleEntry(list, '*집행위*', false), ['가상정례모임']);
+  assert.deepEqual(m.withRuleEntry(list, '*집행위*', true), list);
+  assert.equal(m.withRuleEntry(Array.from({length:100}, (_, i) => `k${i}`), '*새낱말*', true), null);
+  assert.equal(m.ruleText('*집행위*'), '집행위');
+});

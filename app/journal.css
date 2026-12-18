@@ -926,6 +926,14 @@
 #appView #homeView .wdt-sugg-text{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--ds-text-row); font-weight:var(--ds-weight-regular); color:var(--kptu-ink); }
 #appView #homeView .wdt-acts{ display:grid; grid-template-columns:repeat(3, auto); gap:var(--ds-button-gap); flex-wrap:nowrap; }
 #appView #homeView .wdt-act{ font-size:var(--ds-text-row); font-weight:var(--ds-weight-regular); }
+#appView #homeView .wdt-why{ font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+/* 요청 4726: '늘 빼는 회의' 접기와 [늘 빼기 목록] — 제안 상자와 같은 줄 모양, 목록 글은 걸린 회의까지 보이게 줄을 바꾼다. */
+#appView #homeView [data-wdt-skip] .wdt-sugg-text{ white-space:normal; overflow-wrap:anywhere; } /* 까닭까지 보이게 */
+#appView #homeView .wdt-rules-foot{ display:flex; justify-content:flex-end; min-height:var(--ds-compact-height); align-items:center; border-top:var(--ds-line-width) solid var(--ds-line); }
+#appView #homeView .wdt-rule-text{ min-width:0; overflow-wrap:anywhere; font-size:var(--ds-text-row); font-weight:var(--ds-weight-regular); color:var(--kptu-ink); }
+#appView #homeView .wdt-rule-form{ display:flex; align-items:center; gap:var(--ds-button-gap); padding-top:4px; border-top:var(--ds-line-width) solid var(--ds-line); }
+#appView #homeView .wdt-rule-input{ flex:1 1 0; min-width:0; box-sizing:border-box; height:var(--ds-compact-height); padding:0 8px; font-size:var(--ds-text-row); color:var(--kptu-ink); }
+#appView #homeView .wdt-rule-hint{ display:block; padding:2px 0 4px; }
 #appView #homeView .wdt-act.is-off{ color:var(--kptu-muted); opacity:.45; cursor:default; }
 #appView #homeView .wdt-list{ margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:var(--ds-gap-pane); }
 #appView #homeView .wdt-item{ display:flex; flex-direction:column; gap:2px; }
