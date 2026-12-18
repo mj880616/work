@@ -1126,7 +1126,7 @@ jobs:
         run: node --test tests/ci-e2e-select.test.mjs
       - name: Check signed-in start helper and login-boundary specs (OPS-CI속도 ③)
         run: node --test tests/ci-e2e-signed-in.test.mjs
-      - name: Check draft PR plan and main push queue (CI-초안관련만·CI-main연속merge)
+      - name: Check PR plan and main push queue (CI-PR관련만·CI-main연속merge)
         run: node --test tests/ci-e2e-draft-plan.test.mjs
       - name: Check usage map record and merge (CI-사용지도)
         run: node --test tests/ci-e2e-usage.test.mjs
