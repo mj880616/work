@@ -9,6 +9,7 @@
 // - mcp-read: 초안·확인은 같은 열쇠를 tg-send 한 길에, 주소록·안 보냄은 app_mcp_write 하나에. 응답은 고른 칸만(access_hash 없음), 미리 보기 글은 보이지 않는 글자를 지움.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createTgSendHandler, sessionKeyOf, seal, TG_SEND_LIMITS } from '../../supabase/functions/tg-send/handler.ts';
 import { createHandler, findTool, validateArguments, mapRpcFailure, tgDbResult, tgSendResult } from '../../supabase/functions/mcp-read/core.mjs';
@@ -223,6 +224,77 @@ test('화면 확인: 일반 로그인 → 화면 확인 함수(같은 열쇠, �
     const res = await make(db, tg).handler(req('app-confirm', LOGIN, { draft_id: DRAFT, content_hash: HASH }));
     assert.equal((await res.json()).code, code);assert.deepEqual(db.svc(), []);assert.deepEqual(tg.log, []);
   }
+});
+
+// ---------------------------------------------------------------- PR4: 휴대폰 알림·그림 작은 보기 ----
+const PAIR = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
+const FCM = JSON.stringify({ type: 'service_account', project_id: 'synthetic-project', client_email: 'push@synthetic-project.iam.gserviceaccount.com', private_key: PAIR.privateKey });
+const DEVICE = 'a0000000-0000-4000-8000-000000000001';
+// strict 초안을 만들고, 폰 기기·FCM을 가짜로 답한다.
+function phoneWorld({ level = 'strict', devices = [{ id: DEVICE, fcm_token: 'synthetic-device-token-0001' }], fcm = FCM, send = () => ok({ name: 'sent' }) } = {}) {
+  const db = fakeDb({ write: (b) => b.p_tool === 'web2_tg_send_prepare' ? ok({ result: { draft_id: DRAFT, content_hash: HASH, confirm_level: level, expires_at: 'x', preview_text: PREVIEW, recipients: [] } }) : null });
+  const pushes = [], device = [], inner = db.fn;
+  const fetch = async (url, init = {}) => {
+    if (url === 'https://oauth2.googleapis.com/token') return ok({ access_token: 'synthetic-google-access' });
+    if (url.startsWith('https://fcm.googleapis.com/')) { pushes.push(JSON.parse(init.body)); return send(); }
+    if (url.includes('/rest/v1/app_push_devices')) { device.push([init.method || 'GET', url, init.headers.Authorization]); return init.method === 'PATCH' ? new Response(null, { status: 204 }) : ok(devices); }
+    return inner(url, init);
+  };
+  const tg = fakeTg();
+  const handler = createTgSendHandler({ env: { ...env, fcm }, fetch, connect: tg.connect, log: () => {}, sleep: async () => {}, waitUntil: () => {} });
+  return { db, tg, pushes, device, handler };
+}
+const prepareBody = { text: '가상 공지 비밀 낱말', to: [{ contact_id: CONTACT }] };
+test('휴대폰 알림: WORK ON+에서만 확인되는 초안만, 정해진 제목·자리만 싣고(이름·글 없음) notified=true', async () => {
+  const w = phoneWorld();
+  const r = (await (await w.handler(req('mcp-prepare', DELEGATED, prepareBody))).json()).result;
+  assert.equal(r.notified, true);assert.equal(r.next, 'app');assert.equal(w.pushes.length, 1);
+  assert.deepEqual(w.pushes[0].message.data, { kind: 'test', title: '텔레그램 보낼 글 확인 · 2명', open: '/work/app/?view=profile&pane=tgsend' });
+  assert.doesNotMatch(JSON.stringify(w.pushes), /홍길동|가상 공지|사람101/);
+  assert.ok(w.device[0][1].includes(`workspace_id=eq.${WS}`));assert.equal(w.device[0][2], `Bearer ${SERVICE}`);
+  assert.equal(w.db.calls.filter((c) => c.url.endsWith('app_tg_send_preview_put')).at(-1).body.p_preview.notified, true);
+  assert.equal(w.tg.log.some((l) => l[0] === 'send'), false);
+});
+test('휴대폰 알림: 보통 초안·비밀값 없음·기기 없음·보내기 실패는 알림 없이 초안 그대로, 등록 풀린 기기는 끊음', async () => {
+  for (const over of [{ level: 'normal' }, { fcm: '' }, { devices: [] }, { send: () => ok({ error: {} }, 500) }]) {
+    const w = phoneWorld(over);
+    const res = await w.handler(req('mcp-prepare', DELEGATED, prepareBody));
+    assert.equal(res.status, 200);const r = (await res.json()).result;
+    assert.equal(r.notified, false);assert.equal(r.draft_id, DRAFT);
+    if (over.level) assert.deepEqual(w.device, []);
+  }
+  const w = phoneWorld({ send: () => ok({ error: { status: 'NOT_FOUND', details: [{ '@type': 'type.googleapis.com/google.firebase.fcm.v1.FcmError', errorCode: 'UNREGISTERED' }] } }, 404) });
+  await w.handler(req('mcp-prepare', DELEGATED, prepareBody));
+  assert.deepEqual(w.device.map((d) => d[0]), ['GET', 'PATCH']);assert.ok(w.device[1][1].endsWith(`id=eq.${DEVICE}`));
+});
+test('그림 작은 보기(app-file): 일반 로그인만, 본인의 열린 초안에 적힌 첨부만(요청은 자리 번호뿐) 드라이브에서 읽음', async () => {
+  const FILES = [{ src: 'drive', id: 'drive-photo-0001', name: '가상.jpg', size: 10, mime: 'image/jpeg', as: 'photo' }, { src: 'drive', id: 'drive-pdf-0001', name: '가상.pdf', size: 10, mime: 'application/pdf', as: 'file' }];
+  const run = async (token, body, { rows = [{ workspace_id: WS, files: FILES }], owned = true } = {}) => {
+    const db = fakeDb(), seen = [];
+    const fetch = async (url, init = {}) => {
+      if (url.includes('/rest/v1/app_tg_sends?')) { seen.push(['draft', url, init.headers.Authorization]); return ok(rows); }
+      if (url.includes('/rest/v1/public_policy_drive_config')) return ok([{ google_client_id: 'synthetic', google_client_secret: 'synthetic' }]);
+      if (url.includes('/rest/v1/app_drive_connections?')) { assert.ok(url.includes(WS)); return ok([{ google_refresh_token: 'synthetic-refresh' }]); }
+      if (url.includes('/rest/v1/app_drive_connection_clients?')) return ok([]);
+      if (url === 'https://oauth2.googleapis.com/token') return ok({ access_token: 'synthetic-access' });
+      if (url.startsWith('https://www.googleapis.com/drive/v3/files/')) { seen.push(['drive', url]); return ok({ id: 'drive-photo-0001', mimeType: 'image/jpeg', ownedByMe: owned, trashed: false, size: '10', thumbnailLink: 'https://lh3.googleusercontent.com/synthetic=s220' }); }
+      if (url.startsWith('https://lh3.googleusercontent.com/')) return new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'image/jpeg' } });
+      return db.fn(url, init);
+    };
+    const res = await createTgSendHandler({ env, fetch, connect: async () => assert.fail('텔레그램 연결 없음'), log: () => {} })(req('app-file', token, body));
+    return { res, seen };
+  };
+  const good = await run(LOGIN, { draft_id: DRAFT, index: 0 });
+  assert.equal(good.res.status, 200);assert.equal(good.res.headers.get('content-type'), 'image/jpeg');
+  assert.equal(good.seen[0][2], `Bearer ${LOGIN}`, '초안은 같은 로그인으로 읽는다(주인 읽기 정책)');assert.match(good.seen[0][1], /status=eq\.draft/);
+  const denied = await run(DELEGATED, { draft_id: DRAFT, index: 0 });
+  assert.equal(denied.res.status, 401);assert.deepEqual(denied.seen, []);
+  for (const [body, over, status] of [[{ draft_id: DRAFT, index: 1 }, {}, 404], [{ draft_id: DRAFT, index: 5 }, {}, 404], [{ draft_id: DRAFT, index: 0 }, { rows: [] }, 404],
+    [{ draft_id: DRAFT, index: 0, id: 'other' }, {}, 400], [{ draft_id: 'x', index: 0 }, {}, 400], [{ draft_id: DRAFT, index: -1 }, {}, 400]]) {
+    const r = await run(LOGIN, body, over);
+    assert.equal(r.res.status, status);assert.equal(r.seen.some((x) => x[0] === 'drive'), false);
+  }
+  assert.equal((await run(LOGIN, { draft_id: DRAFT, index: 0 }, { owned: false })).res.status, 404);
 });
 
 // ---------------------------------------------------------------- mcp-read ----
