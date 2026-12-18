@@ -1318,3 +1318,23 @@
 #appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-drink-week{ margin:0; }
 /* HOMEFOLD(명진 "홈에서는 접혀있는 걸 기본으로" · "사진은 이모티콘으로 / 저장 맨 우측"): 홈 오늘 한 일 줄 글은 처음부터 한 줄 높이(말줄임), 누르면 그 자리에서 펼침.
    접힘 모양은 공용 .kptu-clamp(base-ui.css)를 한 줄로 쓴다. 입력칸 오른쪽 단추 차례 = [📷 아이콘(테두리 없음)] [저장](맨 오른쪽), 크기는 공용 작은 단추 기준값. */
+
+/* HOME-급한것(요청 #4510, 고른 안 docs/design/approved/home-urgent.md): 홈 맨 위 한 줄. 새 카드가 아니라 날짜 줄 아래 한 줄 띠(습관 줄 .journal-repeat와 같은 테두리·바탕).
+   자리는 처음부터 한 줄 높이(--ds-compact-height)로 잡고(받는 중 .is-wait), 다 받은 뒤 한 번에 채운다. 숫자 칸은 줄지 않고 다음 일정 제목만 말줄임(폰 412에서 넘치지 않게). */
+#appView #homeView .journal-urgent{ margin:0 0 var(--ds-gap-pane); background:var(--kptu-surface); border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-box); }
+#appView #homeView .journal-urgent[hidden]{ display:none; }
+#appView #homeView .journal-urgent-line{ display:flex; align-items:center; gap:0; box-sizing:border-box; width:100%; min-height:var(--ds-compact-height); margin:0; padding:2px var(--ds-row-pad-x,10px);
+  border:0; border-radius:var(--ds-radius-box); background:transparent; box-shadow:none; color:var(--kptu-ink); font:inherit; font-size:var(--ds-text-row); text-align:left; cursor:pointer; }
+#appView #homeView .journal-urgent-line:disabled{ cursor:default; opacity:1; }
+#appView #homeView .journal-urgent-line:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:-2px; }
+#appView #homeView .journal-urgent-parts{ flex:none; display:inline-flex; align-items:center; white-space:nowrap; }
+#appView #homeView .journal-urgent-dot{ flex:none; white-space:pre; color:var(--kptu-muted); }
+#appView #homeView .journal-urgent-part.is-late{ padding:0 6px; border-radius:var(--ds-radius-control); background:var(--kptu-danger-soft); color:var(--kptu-danger); }
+#appView #homeView .journal-urgent-next{ flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--kptu-muted); }
+#appView #homeView .journal-urgent-caret{ flex:none; width:6px; height:6px; margin:0 2px 0 8px; border:solid var(--kptu-muted); border-width:0 1.5px 1.5px 0; transform:translateY(-2px) rotate(45deg); }
+#appView #homeView .journal-urgent-line.is-open .journal-urgent-caret{ transform:translateY(2px) rotate(-135deg); }
+#appView #homeView .journal-urgent-line:disabled .journal-urgent-caret{ visibility:hidden; }
+#appView #homeView .journal-urgent-list{ padding:0 var(--ds-row-pad-x,10px) 4px; border-top:var(--ds-line-width) solid var(--ds-line); }
+#appView #homeView .journal-urgent-list[hidden]{ display:none; }
+#appView #homeView .journal-urgent-late{ color:var(--kptu-danger); font-size:var(--ds-text-meta); }
+#appView #homeView .journal-urgent-promise .journal-item-open{ color:var(--kptu-danger); cursor:default; }
