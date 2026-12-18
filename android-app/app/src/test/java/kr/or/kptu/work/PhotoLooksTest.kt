@@ -266,4 +266,119 @@ class PhotoLooksTest {
         assertNull(PhotoLooksRules.readPage("{}", 4))
         assertEquals(0, PhotoLooksRules.readPage("[]", 4)!!.count)
     }
+
+    // ── DBSIZE125 PR-B: 드라이브 조각(Edge photo-looks-drive) ──
+
+    /** 서버가 돌려주는 조각 답 모양({"b","data"}) — 넣을 때 보낸 data를 그대로 돌려준다(서버는 내용을 바꾸지 않음). */
+    private fun serverAnswer(putBody: String): String {
+        val o = MiniJson.obj(MiniJson.parse(putBody))!!
+        return "{\"b\":" + MiniJson.num(o["b"])!!.toLong() + ",\"data\":\"" + MiniJson.str(o["data"]) + "\"}"
+    }
+
+    @Test
+    fun drivePartsRestoreTheSameSimilarPhotos() {
+        val dim = 32
+        val s = PhotoLooksRules.Store(ver, dim)
+        val a = vec(40, dim)
+        // 세 구간(0·1·5)에 걸친 사진. 닮은 무리와 다른 사진이 섞임.
+        val ids = listOf(3L, 700L, 2047L, 2048L, 2100L, 4000L, 5 * 2048L + 9, 5 * 2048L + 2000)
+        ids.forEachIndexed { i, id -> s.put(id, PhotoLooksRules.quantize(if (i % 3 == 2) vec(500 + i, dim) else near(a, 300 + i, 0.02f * (i + 1)))!!) }
+        assertEquals(setOf(0L, 1L, 5L), s.buckets())
+        val plan = PhotoLooksRules.drivePlan(s, emptyMap(), limit = 100)
+        assertEquals(listOf(5L, 1L, 0L), plan.map { it.first }) // 새 사진(큰 번호) 조각부터
+        val back = PhotoLooksRules.Store(ver, dim)
+        val sent = HashMap<Long, String>()
+        for ((b, part) in plan) {
+            val body = PhotoLooksRules.drivePutBody(ver, b, part)
+            assertTrue(PhotoLooksRules.allowedDrivePutBody(body))
+            val (got, digest) = PhotoLooksRules.readDrivePart(serverAnswer(body), ver, dim, b)!!
+            back.addAll(got)
+            sent[b] = digest
+        }
+        assertEquals(s.size, back.size)
+        // 옮긴 뒤에도 사진마다 닮은 사진·점수가 같다(사진 찾기가 같게 동작).
+        for (id in ids) {
+            val q = s.vector(id)!!
+            assertTrue(q.contentEquals(back.vector(id)!!))
+            assertEquals(s.top(q, id), back.top(q, id))
+        }
+        // 받은 그대로면 다시 올릴 것이 없다.
+        assertTrue(PhotoLooksRules.drivePlan(back, sent).isEmpty())
+        // 이 폰에 없는 사진은 받을 때 버린다.
+        val kept = PhotoLooksRules.Store(ver, dim)
+        for ((b, part) in plan) kept.addAll(PhotoLooksRules.readDrivePart(serverAnswer(PhotoLooksRules.drivePutBody(ver, b, part)), ver, dim, b)!!.first, keep = setOf(3L, 2100L))
+        assertEquals(2, kept.size)
+    }
+
+    @Test
+    fun drivePlanSendsOnlyChangedPartsAndEmptiesGoneOnes() {
+        val dim = 8
+        val s = PhotoLooksRules.Store(ver, dim)
+        for (id in listOf(1L, 2L, 2049L, 3 * 2048L)) s.put(id, PhotoLooksRules.quantize(vec(id.toInt(), dim))!!)
+        val sent = PhotoLooksRules.drivePlan(s, emptyMap(), limit = 100).associate { (b, p) -> b to PhotoLooksRules.digest(p.encode()) }
+        assertTrue(PhotoLooksRules.drivePlan(s, sent).isEmpty())
+        s.put(3 * 2048L + 1, PhotoLooksRules.quantize(vec(77, dim))!!)
+        assertEquals(listOf(3L), PhotoLooksRules.drivePlan(s, sent).map { it.first })
+        // 구간 1의 사진이 모두 지워지면 빈 조각을 올린다(드라이브의 옛 숫자가 되살아나지 않게).
+        s.retain(setOf(1L, 2L, 3 * 2048L, 3 * 2048L + 1))
+        val plan = PhotoLooksRules.drivePlan(s, sent)
+        assertEquals(listOf(3L, 1L), plan.map { it.first })
+        assertEquals(0, plan.first { it.first == 1L }.second.size)
+        assertTrue(PhotoLooksRules.allowedDrivePutBody(PhotoLooksRules.drivePutBody(ver, 1L, plan.first { it.first == 1L }.second)))
+        // 한 번에 limit개까지.
+        val many = PhotoLooksRules.Store(ver, dim)
+        for (b in 0L until 20L) many.put(b * 2048L, PhotoLooksRules.quantize(vec(b.toInt() + 1, dim))!!)
+        assertEquals(PhotoLooksRules.DRIVE_PER_RUN, PhotoLooksRules.drivePlan(many, emptyMap()).size)
+        assertEquals(19L, PhotoLooksRules.drivePlan(many, emptyMap()).first().first)
+    }
+
+    @Test
+    fun driveRequestsAreNarrow() {
+        val dim = 4
+        val part = PhotoLooksRules.Store(ver, dim).apply { put(2048L + 5, PhotoLooksRules.quantize(vec(1, dim))!!) }
+        val body = PhotoLooksRules.drivePutBody(ver, 1L, part)
+        assertTrue(WidgetRules.allowed("POST", PhotoLooksRules.DRIVE_PUT_URL))
+        assertTrue(WidgetRules.allowedParts("POST", PhotoLooksRules.DRIVE_PUT_URL, body, null))
+        assertTrue(WidgetRules.allowed("GET", PhotoLooksRules.driveListUrl(ver)))
+        assertTrue(WidgetRules.allowed("GET", PhotoLooksRules.driveGetUrl(ver, 12L)))
+        assertTrue(WidgetRules.allowedParts("GET", PhotoLooksRules.driveGetUrl(ver, 12L), null, null))
+        assertFalse(WidgetRules.allowedParts("GET", PhotoLooksRules.driveGetUrl(ver, 12L), "{}", null))
+        assertFalse(WidgetRules.allowed("DELETE", PhotoLooksRules.DRIVE_PUT_URL))
+        assertFalse(WidgetRules.allowed("GET", PhotoLooksRules.DRIVE_URL + "?action=get&ver=clip%3A7&b=007"))
+        assertFalse(WidgetRules.allowed("GET", PhotoLooksRules.DRIVE_URL + "?action=list&ver=clip%3A7&workspace_id=$ws"))
+        assertFalse(WidgetRules.allowed("POST", PhotoLooksRules.DRIVE_URL + "?action=delete"))
+        // 몸통: 다른 구간 사진·다른 판·칸 더하기·깨진 base64는 보내지 않는다.
+        val data = MiniJson.str(MiniJson.obj(MiniJson.parse(body))!!["data"])!!
+        for (bad in listOf(
+            body.replace("\"b\":1", "\"b\":2"),
+            body.replace("\"ver\":\"$ver\"", "\"ver\":\"clip:8\""),
+            body.dropLast(1) + ",\"workspace_id\":\"$ws\"}",
+            body.replace(data, data.dropLast(4)),
+            body.replace("\"b\":1", "\"b\":1.5"),
+        )) assertFalse(bad.take(80), PhotoLooksRules.allowedDrivePutBody(bad))
+        assertFalse(WidgetRules.allowedParts("POST", PhotoLooksRules.DRIVE_PUT_URL, body.replace("\"b\":1", "\"b\":2"), null))
+        // 답: 다른 조각 번호·다른 차원·구간 밖 사진은 받지 않는다.
+        val ans = serverAnswer(body)
+        assertTrue(PhotoLooksRules.readDrivePart(ans, ver, dim, 1L) != null)
+        assertNull(PhotoLooksRules.readDrivePart(ans, ver, dim, 2L))
+        assertNull(PhotoLooksRules.readDrivePart(ans, ver, dim + 1, 1L))
+        assertNull(PhotoLooksRules.readDrivePart(ans.replace("\"b\":1", "\"b\":0"), ver, dim, 0L))
+        assertNull(PhotoLooksRules.readDrivePart("{\"b\":1,\"data\":\"!!\"}", ver, dim, 1L))
+    }
+
+    @Test
+    fun driveListAndSentRecordShapes() {
+        assertEquals(listOf(0L, 3L, 9L), PhotoLooksRules.readDriveList("{\"parts\":[{\"b\":9,\"size\":20},{\"b\":0,\"size\":20},{\"b\":3,\"size\":20}]}"))
+        assertEquals(emptyList<Long>(), PhotoLooksRules.readDriveList("{\"parts\":[]}"))
+        assertNull(PhotoLooksRules.readDriveList("[]"))
+        assertNull(PhotoLooksRules.readDriveList("{\"parts\":[{\"b\":-1}]}"))
+        assertNull(PhotoLooksRules.readDriveList("{\"parts\":[{\"b\":1.5}]}"))
+        val d = "a".repeat(64)
+        val text = PhotoLooksRules.sentEncode(ver, mapOf(5L to d, 1L to d))
+        assertEquals("$ver\n1 $d\n5 $d\n", text)
+        assertEquals(mapOf(1L to d, 5L to d), PhotoLooksRules.sentDecode(text, ver))
+        assertTrue(PhotoLooksRules.sentDecode(text, "clip:8").isEmpty())
+        assertTrue(PhotoLooksRules.sentDecode("$ver\nx y\n", ver).isEmpty())
+        assertTrue(PhotoLooksRules.sentDecode(null, ver).isEmpty())
+    }
 }
