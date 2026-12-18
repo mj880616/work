@@ -186,7 +186,7 @@ test('저장된 메뉴 구성의 옛 두 칸(사업 관리·조직 관리)은 [�
   await page.setViewportSize({ width: 412, height: 860 });
   await openHome(page, { menuLayout: { bar: ['home', 'meetings', 'calendar', 'team'], rest: ['note', 'basket', 'library', 'files', 'photos', 'bottom', 'calls', 'telegram', 'arsenal'] } });
   const bar = page.locator('#appView .mobile-tabs button');
-  await expect(bar).toHaveText(['홈', '조직·사업', '일정', '노트', '파일', '사진', '읽기', '메뉴']); // MENU-폰막대(요청 4123번): 저장 칸 다음 위 메뉴가 이어짐
+  await expect(bar).toHaveText(['홈', '조직·사업', '일정', '노트', '파일', '생활', '메뉴']); // MENU-폰막대(요청 4123번): 저장 칸 다음 위 메뉴가 이어짐. LIFE-L1: 저장값에 없는 [생활]은 위 메뉴 끝. MENU125: 옛 사진은 [파일], 옛 아스날은 [노트]로 합쳐 따로 칸이 없다
   await bar.nth(1).click();
   await expectTab(page, 'team');
   await expect(bar.nth(1)).toHaveAttribute('aria-current', 'page');

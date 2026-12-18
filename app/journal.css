@@ -15,7 +15,7 @@
 #appView #homeView .journal-status{ margin:0; color:var(--kptu-muted); font-size:var(--ds-text-meta); }
 #appView #homeView .journal-status:empty{ display:none; }
 
-/* 날짜 숫자 줄: 7칸, 고른 날(채운 동그라미)은 앱 공용 표시(ui-standard.css .ds-day-sel·.ds-day-num, UI-고른날진하게), 오늘은 아래 홈 예외(동그라미 선), 한 줄 쓴 날은 아래 초록 점(J4 ①). */
+/* 날짜 숫자 줄: 7칸, 고른 날(채운 동그라미)은 앱 공용 표시(ui-standard.css .ds-day-sel·.ds-day-num, UI-고른날진하게), 오늘은 아래 홈 예외(동그라미 선). */
 #appView #homeView .journal-days{ display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
 #appView #homeView .journal-date{ position:relative; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; gap:2px; min-width:0; width:100%; height:auto;
   min-height:60px; margin:0; padding:6px 0 14px; color:var(--kptu-ink); background:var(--kptu-surface); border:var(--ds-line-width) solid var(--ds-line);
@@ -24,7 +24,6 @@
 #appView #homeView .journal-weekday{ color:var(--kptu-muted); font-size:var(--ds-text-meta); line-height:1.2; }
 #appView #homeView .journal-date.sunday .journal-weekday{ color:var(--kptu-danger); }
 #appView #homeView .journal-num{ box-sizing:border-box; display:grid; place-items:center; min-width:24px; height:24px; padding:0 4px; font-size:var(--ds-text-row); line-height:1; border-radius:999px; }
-#appView #homeView .journal-dot{ position:absolute; left:50%; bottom:6px; width:7px; height:7px; margin-left:-3.5px; border-radius:50%; background:var(--ds-kind-journal-ink); }
 #appView #homeView .journal-date:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:2px; }
 @media(hover:hover){ #appView #homeView .journal-date:not([aria-pressed="true"]):hover{ background:var(--kptu-surface-subtle); } }
 /* HOME-날짜줄고른날(명진 2026-11-12, 시안 #2431): 요일은 위에 작게, 날짜는 아래(폰·폴드·PC 모두 두 줄). 고른 날 = 진한 채운 동그라미·흰 숫자(앱 공용 .ds-day-sel·.ds-day-num,
@@ -545,11 +544,10 @@
 #appView #homeView .journal-head .journal-days{ display:flex; gap:2px; }
 #appView #homeView .journal-head .journal-date{ flex:0 0 auto; width:auto; min-width:32px; min-height:32px; height:32px; padding:0 4px 2px; flex-direction:column; justify-content:flex-start; align-items:center; gap:0; border-color:transparent; background:transparent; }
 /* HOME-날짜줄고른날(S60-2, 명진 11/12 "그리고 일 요일 지금 방식 어색", 시안 #2431이 S57-16 한 줄 '수 11'을 대체): 요일은 위에 작게, 날짜는 아래 두 줄(폰·폴드·PC 모두). 높이는 옆 단추와 같은 32px 그대로.
-   오늘·고른 날 표시는 위 HOME-날짜줄고른날 묶음(동그라미)이다. 한 줄 쓴 날 점은 그대로. */
+   오늘·고른 날 표시는 위 HOME-날짜줄고른날 묶음(동그라미)이다. */
 #appView #homeView .journal-head .journal-weekday{ margin:0; line-height:1; }
 #appView #homeView .journal-head .journal-num{ min-width:18px; width:18px; height:18px; padding:0; }
 @media(min-width:761px){ #appView #homeView .journal-head .journal-date{ min-width:44px; } }
-#appView #homeView .journal-head .journal-dot{ top:3px; bottom:auto; left:calc(50% + 8px); width:4px; height:4px; margin-left:0; }
 /* 폰: 첫 줄 = 날짜 제목(+ 찾기), 둘째 줄 = ‹ 날짜 7칸 › 이번 주(폭에 맞춰 줄어듦, 가로 넘침 없음). */
 @media(max-width:760px){
   #appView #homeView .journal-day-title{ flex:1 1 0; order:-2; } /* S71-41: 바탕 폭 0 — 날짜가 길어도 첫 줄이 꺾이지 않고(돋보기가 아래로 안 감) 날짜가 줄어든다 */
@@ -998,7 +996,7 @@
 /* HABITCHIPC(명진 결정 12/16 '칩은 크고 아침 점심 저녁은 작게'): ① 칩 글자 = --ds-text-row(13px). 폰 412에서 5개가 한 줄을 넘으면 칩 줄을 가로로 밀어 본다(마지막 칩이 잘려 보여 밀 수 있음을 알림, 줄 높이·간격 그대로).
    열린 칸 안(입력·+ 항목·끼니 단추)은 모두 --ds-text-meta(12px) 한 단계 — 끼니 단추는 공용 보기 탭의 작은 글자 판(.ds-seg-meta)으로, 화면 CSS가 덮어쓰지 않는다.
    ② 지금 열린 칩 = 진한 글자 + 아래 짧은 줄(굵기는 안 바꿔 폭이 흔들리지 않음). '오늘 했음'은 아이콘 색, '지금 열림'은 글자 색·아래 줄 — 서로 다른 표시. */
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field .row-act{ font-size:var(--ds-text-meta); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-field .row-act{ font-size:var(--ds-text-meta); }
 /* HABITCHIP A안(요청 #4484, 시안 docs/design/approved/habit-chip.md): 모든 칩 앞에 테두리 없는 작은 아이콘. 안 한 칩 = 흐린 아이콘, 한 칩 = 아이콘만 종류 색으로 진하게(✓·밑줄·굵은 글자 없음).
    음주는 단계(조금·적당히·많이)를 아이콘 색 진하기로 보인다(시트 달력 칸과 같은 단계). 칩 모양(선·바탕·모서리·높이)은 공용 칩 그대로. 아이콘 그림은 habit-icons.mjs 한 곳. */
 #appView #homeView .hrp-chip{ --hc:var(--ds-kind-journal-ink); }
@@ -1017,19 +1015,19 @@
 #appView #homeView .hrp-more{ flex:none; margin-left:auto; }
 #appView #homeView .hrp-add{ margin-left:2px; }
 #appView #homeView .hrp-line > .wait-fail{ margin:0; font-size:var(--ds-text-meta); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field{ display:flex; align-items:center; flex-wrap:wrap; gap:var(--ds-chip-row-gap) var(--ds-button-gap); padding:2px 0 4px; border-top:var(--ds-line-width) solid var(--ds-line); font-size:var(--ds-text-meta); color:var(--kptu-muted); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field-name{ color:var(--kptu-ink); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-field{ display:flex; align-items:center; flex-wrap:wrap; gap:var(--ds-chip-row-gap) var(--ds-button-gap); padding:2px 0 4px; border-top:var(--ds-line-width) solid var(--ds-line); font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-field-name{ color:var(--kptu-ink); }
 /* WALKSAVE(요청 4506): 지난 날 칸의 날짜 글자, [저장] 옆 '저장됨' 자리(글자 폭을 미리 잡아 나타나도 줄이 움직이지 않음). */
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field-day{ color:var(--kptu-muted); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field .hrp-saved{ display:inline-block; min-width:3.5em; color:var(--kptu-muted); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field .hrp-f{ display:inline-flex; flex-direction:row; align-items:center; flex:none; gap:4px; margin:0; white-space:nowrap; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field input{ box-sizing:border-box; height:var(--ds-field-height); min-height:0; margin:0; padding:0 6px; font-size:var(--ds-text-meta); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field input[type="number"]{ flex:none; width:5.5em; min-width:var(--ds-habit-num-w); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-field-day{ color:var(--kptu-muted); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-field .hrp-saved{ display:inline-block; min-width:3.5em; color:var(--kptu-muted); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-field .hrp-f{ display:inline-flex; flex-direction:row; align-items:center; flex:none; gap:4px; margin:0; white-space:nowrap; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-field input{ box-sizing:border-box; height:var(--ds-field-height); min-height:0; margin:0; padding:0 6px; font-size:var(--ds-text-meta); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-field input[type="number"]{ flex:none; width:5.5em; min-width:var(--ds-habit-num-w); }
 /* HABFIX(요청 4424): 습관 숫자 칸 위아래 화살표(PC)가 칸 안쪽 폭을 먹어 '7.5'가 '7.!'로 잘리던 것 — 화살표를 없앤다(숫자판·직접 입력은 그대로). */
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) :is(.hrp-meal-it,.hrp-set,.hrp-run,.hrp-field,.hrp-stp) input[type="number"]{ -moz-appearance:textfield; appearance:textfield; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) :is(.hrp-meal-it,.hrp-set,.hrp-run,.hrp-field,.hrp-stp) input[type="number"]::-webkit-inner-spin-button,
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) :is(.hrp-meal-it,.hrp-set,.hrp-run,.hrp-field,.hrp-stp) input[type="number"]::-webkit-outer-spin-button{ -webkit-appearance:none; margin:0; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-memo{ flex:1 1 8em; min-width:6em; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) :is(.hrp-meal-it,.hrp-set,.hrp-run,.hrp-field,.hrp-stp) input[type="number"]{ -moz-appearance:textfield; appearance:textfield; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) :is(.hrp-meal-it,.hrp-set,.hrp-run,.hrp-field,.hrp-stp) input[type="number"]::-webkit-inner-spin-button,
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) :is(.hrp-meal-it,.hrp-set,.hrp-run,.hrp-field,.hrp-stp) input[type="number"]::-webkit-outer-spin-button{ -webkit-appearance:none; margin:0; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-memo{ flex:1 1 8em; min-width:6em; }
 /* READ-밑줄다시보기(요청 4214, 설계 docs/design/highlight-resurface.md 5-1, 사용자 결정 매일·무작위 3줄·그 자리 펼침):
    홈 맨 아래 흐린 작은 한 줄 '다시 볼 밑줄 3 ›'(줄 전체가 단추, 굵은 글자 없음 — 잊지 말기 입구와 같은 결). 숫자 칸은 처음부터 폭을 잡아 숫자가 와도 줄이 흔들리지 않는다.
    펼침 = 그 자리 3줄: 밑줄 글 한 줄 말줄임 + 흐린 제목·날짜 한 줄(+ 메모 한 줄). 줄 왼쪽 2px 띠 = 그 밑줄의 형광 색(장식 없음, hl-c-* 색 값 그대로). 카드·큰 단추 없음. */
@@ -1238,24 +1236,24 @@
 #appView .hrp-trash button.row-act.nxt-empty{ color:var(--kptu-danger); }
 
 /* HAB-운동(요청 4184, 시안 ⑤⑥): 습관 줄 아래 웨이트·달리기·수영 빠른 입력 칸(repeat-exercise.js)과 시트의 추이 줄. 값은 --ds-*만, 단추는 공용 6가지. */
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-field-ex{ display:block; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-ex-row{ display:flex; align-items:center; gap:var(--ds-button-gap); min-width:0; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-ex-row > .hrp-ex-chips{ flex:1 1 auto; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-ex{ display:flex; flex-direction:column; gap:2px; min-width:0; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-ex-chips{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); min-width:0; overflow-x:auto; scrollbar-width:none; padding:2px 0; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-ex-new{ flex:1 1 8em; min-width:6em; box-sizing:border-box; height:var(--ds-field-height); font-size:var(--ds-text-meta); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-ex-head{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); color:var(--kptu-ink); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-ex-vol{ margin-left:auto; color:var(--ds-kind-journal-ink,var(--kptu-primary-ink)); font-variant-numeric:tabular-nums; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-set{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); border-top:var(--ds-line-width) solid var(--ds-line); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-set-k{ width:1.5em; text-align:right; color:var(--kptu-muted); font-variant-numeric:tabular-nums; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-stp{ display:inline-flex; align-items:center; gap:2px; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-stp input{ width:var(--ds-habit-num-w); text-align:center; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-set-x{ margin-left:auto; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-ex-foot{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-run{ display:flex; align-items:center; flex-wrap:wrap; gap:var(--ds-chip-row-gap) var(--ds-button-gap); min-height:var(--ds-compact-height); border-top:var(--ds-line-width) solid var(--ds-line); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-run .hrp-f{ display:inline-flex; flex-direction:row; align-items:center; gap:4px; margin:0; white-space:nowrap; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-run input{ box-sizing:border-box; width:var(--ds-habit-num-w); min-width:5em; height:var(--ds-field-height); min-height:0; margin:0; padding:0 6px; font-size:var(--ds-text-meta); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-pace{ color:var(--ds-kind-journal-ink,var(--kptu-primary-ink)); font-variant-numeric:tabular-nums; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-field-ex{ display:block; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-ex-row{ display:flex; align-items:center; gap:var(--ds-button-gap); min-width:0; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-ex-row > .hrp-ex-chips{ flex:1 1 auto; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-ex{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-ex-chips{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); min-width:0; overflow-x:auto; scrollbar-width:none; padding:2px 0; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-ex-new{ flex:1 1 8em; min-width:6em; box-sizing:border-box; height:var(--ds-field-height); font-size:var(--ds-text-meta); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-ex-head{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); color:var(--kptu-ink); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-ex-vol{ margin-left:auto; color:var(--ds-kind-journal-ink,var(--kptu-primary-ink)); font-variant-numeric:tabular-nums; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-set{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); border-top:var(--ds-line-width) solid var(--ds-line); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-set-k{ width:1.5em; text-align:right; color:var(--kptu-muted); font-variant-numeric:tabular-nums; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-stp{ display:inline-flex; align-items:center; gap:2px; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-stp input{ width:var(--ds-habit-num-w); text-align:center; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-set-x{ margin-left:auto; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-ex-foot{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-run{ display:flex; align-items:center; flex-wrap:wrap; gap:var(--ds-chip-row-gap) var(--ds-button-gap); min-height:var(--ds-compact-height); border-top:var(--ds-line-width) solid var(--ds-line); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-run .hrp-f{ display:inline-flex; flex-direction:row; align-items:center; gap:4px; margin:0; white-space:nowrap; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-run input{ box-sizing:border-box; width:var(--ds-habit-num-w); min-width:5em; height:var(--ds-field-height); min-height:0; margin:0; padding:0 6px; font-size:var(--ds-text-meta); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-pace{ color:var(--ds-kind-journal-ink,var(--kptu-primary-ink)); font-variant-numeric:tabular-nums; }
 .hrp-ex-sum{ margin-top:2px; }
 .hrp-ex-sum .hrp-mini{ margin:0; }
 .hrp-trend{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-chip-row-height); }
@@ -1264,58 +1262,58 @@
 .hrp-spark i{ display:block; width:5px; background:var(--kptu-border); border-radius:1px; }
 .hrp-spark i.hrp-spark-now{ background:var(--ds-kind-journal-ink,var(--kptu-primary-ink)); }
 /* HAB-식사음주(요청 4184, 설계 repeat-tracks.md 5-3·15-2 E·F): 식사·음주 칸. 높이·글자는 --ds-* 기준값만, 채운 큰 단추 없음. */
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-md{ display:flex; flex-direction:column; gap:2px; min-width:0; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-md .hrp-ex-row{ flex-wrap:wrap; row-gap:2px; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-md .hrp-ex-row > .ds-seg{ flex:none; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-dot{ display:inline-block; width:.4em; height:.4em; margin-left:.25em; vertical-align:middle; border-radius:50%; background:currentColor; opacity:.6; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-e{ display:flex; flex-direction:column; border-top:var(--ds-line-width) solid var(--ds-line); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-it{ display:flex; flex-direction:column; gap:2px; padding:2px 0; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-md{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-md .hrp-ex-row{ flex-wrap:wrap; row-gap:2px; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-md .hrp-ex-row > .ds-seg{ flex:none; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-dot{ display:inline-block; width:.4em; height:.4em; margin-left:.25em; vertical-align:middle; border-radius:50%; background:currentColor; opacity:.6; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-e{ display:flex; flex-direction:column; border-top:var(--ds-line-width) solid var(--ds-line); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-it{ display:flex; flex-direction:column; gap:2px; padding:2px 0; }
 /* 첫 줄 = 이름·양·kcal·✕(한 줄 고정 — ✕는 늘 이름 줄 오른쪽 끝, 줄바꿈 없음). 둘째 줄 = 탄·단·지. */
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-l1{ display:flex; align-items:center; gap:var(--ds-button-gap); min-width:0; min-height:var(--ds-compact-height); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-l2{ display:flex; align-items:center; min-width:0; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-hint{ display:flex; align-items:center; flex-wrap:wrap; gap:2px var(--ds-button-gap); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-it input,#appView #homeView .hrp-meal-it select{ box-sizing:border-box; height:var(--ds-field-height); min-height:0; margin:0; padding:0 .4em; font-size:var(--ds-text-meta); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-name{ flex:1 1 0; min-width:2em; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-amt{ flex:none; width:var(--ds-habit-select-w); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-it .hrp-f{ display:inline-flex; flex-direction:row; align-items:center; gap:.25em; margin:0; white-space:nowrap; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-it input.hrp-meal-kcal[type="number"]{ width:var(--ds-habit-num-w); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-mac{ display:inline-flex; align-items:center; flex-wrap:wrap; gap:2px var(--ds-button-gap); flex:1 1 auto; min-width:0; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-mac input[type="number"]{ width:var(--ds-habit-num-w); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-l1{ display:flex; align-items:center; gap:var(--ds-button-gap); min-width:0; min-height:var(--ds-compact-height); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-l2{ display:flex; align-items:center; min-width:0; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-hint{ display:flex; align-items:center; flex-wrap:wrap; gap:2px var(--ds-button-gap); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-it input,#appView #homeView .hrp-meal-it select{ box-sizing:border-box; height:var(--ds-field-height); min-height:0; margin:0; padding:0 .4em; font-size:var(--ds-text-meta); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-name{ flex:1 1 0; min-width:2em; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-amt{ flex:none; width:var(--ds-habit-select-w); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-it .hrp-f{ display:inline-flex; flex-direction:row; align-items:center; gap:.25em; margin:0; white-space:nowrap; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-it input.hrp-meal-kcal[type="number"]{ width:var(--ds-habit-num-w); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-mac{ display:inline-flex; align-items:center; flex-wrap:wrap; gap:2px var(--ds-button-gap); flex:1 1 auto; min-width:0; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-mac input[type="number"]{ width:var(--ds-habit-num-w); }
 /* 줄 빼기 ✕ 공용(식사 줄·운동 세트 줄): 테두리 없는 작은 아이콘 — 글자는 --ds-text-meta(기본 20px보다 작게), 칸은 세트 줄 다른 단추와 같은 폭, 누르는 범위 44px는 공용 icon-btn ::after. 자리는 줄 오른쪽 끝(각 줄 규칙). */
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-x{ flex:none; width:var(--ds-compact-height); min-width:0; height:var(--ds-compact-height); min-height:0; padding:0; font-size:var(--ds-text-meta); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-x{ margin-left:auto; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-e{ padding-bottom:var(--ds-meal-pic-gap); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-e-foot{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-est{ padding:0 .4em; border-radius:var(--kptu-radius-sm,4px); background:var(--ds-kind-journal-soft); color:var(--kptu-muted); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-find{ display:flex; flex-direction:column; gap:2px; border-top:var(--ds-line-width) solid var(--ds-line); padding-top:2px; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-q-row{ display:flex; align-items:flex-start; gap:var(--ds-button-gap); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-q{ box-sizing:border-box; flex:1 1 auto; min-width:0; width:auto; min-height:var(--ds-field-height); margin:0; padding:calc((var(--ds-field-height) - 1.25em) / 2 - 2 * var(--ds-line-width)) .5em; font-size:var(--ds-text-meta); line-height:1.25; resize:none; overflow-y:hidden; white-space:pre-wrap; overflow-wrap:anywhere; } /* MEALPASTE3: 여러 줄을 그대로 받는 칸(공용 늘어나는 칸, 처음 한 줄 → 글만큼 늘어남) */
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-go{ flex:none; min-height:var(--ds-field-height); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-res{ display:flex; flex-wrap:wrap; gap:2px var(--ds-button-gap); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-res:empty{ display:none; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-hit small{ margin-left:.35em; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-total{ margin:0; min-height:var(--ds-compact-height-sm); display:flex; align-items:center; color:var(--ds-kind-journal-ink,var(--kptu-primary-ink)); font-variant-numeric:tabular-nums; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-x{ flex:none; width:var(--ds-compact-height); min-width:0; height:var(--ds-compact-height); min-height:0; padding:0; font-size:var(--ds-text-meta); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-x{ margin-left:auto; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-e{ padding-bottom:var(--ds-meal-pic-gap); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-e-foot{ display:flex; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height-sm); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-est{ padding:0 .4em; border-radius:var(--kptu-radius-sm,4px); background:var(--ds-kind-journal-soft); color:var(--kptu-muted); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-find{ display:flex; flex-direction:column; gap:2px; border-top:var(--ds-line-width) solid var(--ds-line); padding-top:2px; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-q-row{ display:flex; align-items:flex-start; gap:var(--ds-button-gap); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-q{ box-sizing:border-box; flex:1 1 auto; min-width:0; width:auto; min-height:var(--ds-field-height); margin:0; padding:calc((var(--ds-field-height) - 1.25em) / 2 - 2 * var(--ds-line-width)) .5em; font-size:var(--ds-text-meta); line-height:1.25; resize:none; overflow-y:hidden; white-space:pre-wrap; overflow-wrap:anywhere; } /* MEALPASTE3: 여러 줄을 그대로 받는 칸(공용 늘어나는 칸, 처음 한 줄 → 글만큼 늘어남) */
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-go{ flex:none; min-height:var(--ds-field-height); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-res{ display:flex; flex-wrap:wrap; gap:2px var(--ds-button-gap); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-res:empty{ display:none; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-hit small{ margin-left:.35em; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-total{ margin:0; min-height:var(--ds-compact-height-sm); display:flex; align-items:center; color:var(--ds-kind-journal-ink,var(--kptu-primary-ink)); font-variant-numeric:tabular-nums; }
 /* MEALPHOTO: 기록 줄 사진 칸(공용 .act-photo-thumb를 작게) · '오늘' 목표 대비 줄(칸마다 얇은 막대, 넘김 = 톤다운 경고색) */
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic-cell{ display:inline-flex; align-items:stretch; flex:none; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic-x{ flex:none; align-self:stretch; min-width:0; width:calc(var(--ds-chip-row-height) * .7); min-height:0; height:auto; padding:0; line-height:1; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pics{ display:inline-flex; align-items:center; gap:var(--ds-button-gap); flex:none; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic{ position:relative; width:calc(var(--ds-compact-height) * 1.1); height:calc(var(--ds-compact-height) * 1.1); padding:0; overflow:hidden; border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--kptu-radius-sm,3px); background:var(--kptu-surface-subtle); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic .diary-photo{ position:absolute; inset:0; display:block; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic-cell{ display:inline-flex; align-items:stretch; flex:none; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic-x{ flex:none; align-self:stretch; min-width:0; width:calc(var(--ds-chip-row-height) * .7); min-height:0; height:auto; padding:0; line-height:1; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-pics{ display:inline-flex; align-items:center; gap:var(--ds-button-gap); flex:none; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic{ position:relative; width:calc(var(--ds-compact-height) * 1.1); height:calc(var(--ds-compact-height) * 1.1); padding:0; overflow:hidden; border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--kptu-radius-sm,3px); background:var(--kptu-surface-subtle); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic .diary-photo{ position:absolute; inset:0; display:block; }
 /* PHOTOSPEED(요청 4379 ①): 고르자마자 그린 기기 안 미리보기 칸 — 남기는 중은 흐리게(진행 표시는 이것만, 작게), 못 남긴 칸은 더 흐리게 + 톤다운 경고색 테두리 + [다시] */
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic .diary-photo img{ width:100%; height:100%; object-fit:cover; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic[data-pic-state="wait"]{ cursor:progress; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic[data-pic-state="wait"] img{ opacity:.5; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic[data-pic-state="fail"]{ border-color:var(--kptu-warning); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic[data-pic-state="fail"] img{ opacity:.35; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic-retry{ flex:none; align-self:center; margin-left:var(--ds-button-gap); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-goal{ flex-wrap:wrap; column-gap:.3em; row-gap:2px; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-goal-k{ display:inline-flex; flex-direction:column; white-space:nowrap; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-goal-bar{ display:block; height:.18em; border-radius:var(--kptu-radius-sm,3px); background:linear-gradient(to right, currentColor var(--hrp-goal, 0%), var(--ds-line) var(--hrp-goal, 0%)); opacity:.7; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-meal-goal-k[data-over]{ color:var(--kptu-warning); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic .diary-photo img{ width:100%; height:100%; object-fit:cover; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic[data-pic-state="wait"]{ cursor:progress; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic[data-pic-state="wait"] img{ opacity:.5; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic[data-pic-state="fail"]{ border-color:var(--kptu-warning); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic[data-pic-state="fail"] img{ opacity:.35; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-pic-retry{ flex:none; align-self:center; margin-left:var(--ds-button-gap); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-goal{ flex-wrap:wrap; column-gap:.3em; row-gap:2px; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-goal-k{ display:inline-flex; flex-direction:column; white-space:nowrap; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-goal-bar{ display:block; height:.18em; border-radius:var(--kptu-radius-sm,3px); background:linear-gradient(to right, currentColor var(--hrp-goal, 0%), var(--ds-line) var(--hrp-goal, 0%)); opacity:.7; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-meal-goal-k[data-over]{ color:var(--kptu-warning); }
 .basket-photo-view .hrp-meal-pic-away{ display:grid; place-items:center; padding:1em; color:var(--kptu-muted); font-size:var(--ds-text-meta); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-drink-name{ min-width:3.5em; color:var(--kptu-ink); }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-drink-n{ min-width:1.5em; text-align:center; font-weight:var(--ds-weight-medium); font-variant-numeric:tabular-nums; }
-#appView :is(#homeView,.hrp-bsheet,.hrp-panel) .hrp-drink-week{ margin:0; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-drink-name{ min-width:3.5em; color:var(--kptu-ink); }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-drink-n{ min-width:1.5em; text-align:center; font-weight:var(--ds-weight-medium); font-variant-numeric:tabular-nums; }
+#appView :is(#homeView,#habitsView,.hrp-bsheet,.hrp-panel) .hrp-drink-week{ margin:0; }
 /* HOMEFOLD(명진 "홈에서는 접혀있는 걸 기본으로" · "사진은 이모티콘으로 / 저장 맨 우측"): 홈 오늘 한 일 줄 글은 처음부터 한 줄 높이(말줄임), 누르면 그 자리에서 펼침.
    접힘 모양은 공용 .kptu-clamp(base-ui.css)를 한 줄로 쓴다. 입력칸 오른쪽 단추 차례 = [📷 아이콘(테두리 없음)] [저장](맨 오른쪽), 크기는 공용 작은 단추 기준값. */
 
@@ -1330,7 +1328,6 @@
 #appView #homeView .journal-urgent-parts{ flex:none; display:inline-flex; align-items:center; white-space:nowrap; }
 #appView #homeView .journal-urgent-dot{ flex:none; white-space:pre; color:var(--kptu-muted); }
 #appView #homeView .journal-urgent-part.is-late{ padding:0 6px; border-radius:var(--ds-radius-control); background:var(--kptu-danger-soft); color:var(--kptu-danger); }
-#appView #homeView .journal-urgent-next{ flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--kptu-muted); }
 #appView #homeView .journal-urgent-caret{ flex:none; width:6px; height:6px; margin:0 2px 0 8px; border:solid var(--kptu-muted); border-width:0 1.5px 1.5px 0; transform:translateY(-2px) rotate(45deg); }
 #appView #homeView .journal-urgent-line.is-open .journal-urgent-caret{ transform:translateY(2px) rotate(-135deg); }
 #appView #homeView .journal-urgent-line:disabled .journal-urgent-caret{ visibility:hidden; }

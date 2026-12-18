@@ -6,7 +6,7 @@ import { segBox } from './helpers/seg-box.mjs'; // UI-보기탭한모양(S52-17)
 import {screenFind} from './helpers/screen-find.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { openPane, pickMedia, leftNames, rightNames } from './helpers/media-picker.mjs';
-import { clickSheetSub, clickSettingsRow} from './helpers/shell-navigation.mjs';
+import { clickSheetSub, clickSettingsRow, clickView } from './helpers/shell-navigation.mjs';
 import { readRows, readPicked } from './helpers/read-switch.mjs';
 // OUTSIDE-바깥성명 ④ 화면 1 → S51-8 NEWS-전면개편 P4b(docs/design/news-overhaul.md 6.1·6.3절, 시안 mockups/news-overhaul.html): News 목록(?view=outside).
 // 탭 [전체][사회운동][언론][밑줄] + 길 '보관 ↗'(S68-24, [보관] 탭 없앰 — 읽을 거리 [News]로) — 폰 아래 떠 있는 탭 줄·폴드 오른쪽 아래·PC 위, 좌우 밀기 = 탭 이동, 고른 탭은 서버 view_prefs.news_tab.
@@ -147,7 +147,7 @@ async function openOutside(page, width) {
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
     await clickSheetSub(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 → 읽을 거리
-  } else await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click(); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
+  } else await clickView(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
   await expect(page.locator('#outsideView')).toBeVisible();
   await expect.poll(() => new URL(page.url()).searchParams.get('view')).toBe('news');
 }

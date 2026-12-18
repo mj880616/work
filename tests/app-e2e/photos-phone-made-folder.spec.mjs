@@ -69,7 +69,7 @@ async function fixture(page, initial = {}, { extraFolders = [] } = {}) {
   return { state, prefs };
 }
 async function openPhotos(page, width) {
-  if (width <= 760) await page.locator('.mobile-tabs [data-view="photos"]').click();
+  if (width <= 760) { await page.locator('.mobile-tabs [data-menu-id="files"]:visible').click(); await page.locator('#appView [data-menu-sub-tabs] [data-view="photos"]:visible').click(); }
   else await page.locator('#appView>.app-nav').getByRole('link', { name: '사진', exact: true }).click();
   await expect(page.locator('#photosView')).toBeVisible();
 }
